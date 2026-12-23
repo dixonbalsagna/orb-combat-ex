@@ -186,7 +186,8 @@ static func load_all() -> void:
 	var g_flag: bool = RenderAnim.ground_poses and not OS.get_cmdline_user_args().has("--no-ground-poses")
 	var b_flag: bool = RenderAnim.air_brake and not OS.get_cmdline_user_args().has("--no-air-brake")
 	var c_flag: bool = RenderAnim.chain_poses and not OS.get_cmdline_user_args().has("--no-chain-poses")
-	var sp_flag: bool = RenderAnim.slide_proud or OS.get_cmdline_user_args().has("--slide-proud")
+	RenderAnim.slide_switches(_read("slide.json"))   # the data keys, before the waves are picked: a slide turned on in data needs its wave
+	var sp_flag: bool = RenderAnim.slide_proud
 	var w_flag: bool = RenderAnim.wall_body and not OS.get_cmdline_user_args().has("--no-wall-body")
 	var r_flag: bool = RenderAnim.recoil_flips and not OS.get_cmdline_user_args().has("--no-recoil-flips")
 	var p_flag: bool = RenderAnim.press_ack and not OS.get_cmdline_user_args().has("--no-press-ack")

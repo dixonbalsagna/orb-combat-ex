@@ -4,10 +4,12 @@
   "title": "anim-slide (schema \"anim.slide/1\")",
   "description": "data/anim/slide.json: the performed slide (docs/animation/slide-performance.md). Beats move on by the share of the starting slide speed still left; ticks are sixtieths of a second. Policy: closed except keys starting with an underscore.",
   "type": "object",
-  "required": ["schema", "who", "weight", "short_below", "turn_at", "stand_at", "pitch_by", "min_ticks", "pitch_ticks", "blend_ticks", "gap_ticks", "crest_rise", "lead", "max_deg", "flat_ticks", "air_from", "air_to", "upright_slope", "air_beat_ticks", "hop_ticks", "stand_ticks", "claw_ticks", "claw_below", "rise_below", "ride_ease", "tilt_ease", "swing_ticks", "swing_lift"],
+  "required": ["schema", "who", "enabled", "tumbleBrace", "weight", "short_below", "turn_at", "stand_at", "pitch_by", "min_ticks", "pitch_ticks", "blend_ticks", "gap_ticks", "crest_rise", "lead", "max_deg", "flat_ticks", "air_from", "air_to", "upright_slope", "air_beat_ticks", "hop_ticks", "stand_ticks", "claw_ticks", "claw_below", "rise_below", "ride_ease", "tilt_ease", "swing_ticks", "swing_lift"],
   "properties": {
     "schema": { "const": "anim.slide/1" },
     "who": { "type": "array", "minItems": 1, "items": { "type": "string" } },
+    "enabled": { "type": "boolean" },
+    "tumbleBrace": { "type": "boolean" },
     "weight": { "type": "number", "minimum": 0, "maximum": 1 },
     "short_below": { "type": "number", "minimum": 0 },
     "turn_at": { "type": "number", "minimum": 0, "maximum": 1 },

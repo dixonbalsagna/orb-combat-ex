@@ -19,11 +19,12 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
-const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "crater_bands", "building_collapse", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts"]   # an aura look, a Settings row,
+const NOT_SIM: Array = ["random_planet", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "crater_bands", "building_collapse", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open"]   # an aura look, a Settings row,
                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
                          # pieces.reducedPanCap and reducedLayoutCalm): the picture's pan and layout only, read by render/camera/split_rig.gd and nothing in sim/ or net/. Its
+                         # throw framing (pieces.throwOpen): when the split opens and where a thrown body sits in its pane, by the same rig, which reads the sim and writes none of it. Its
                          # calm Pile-On (pieces.pileOnCalm): one player's horde view, by the same rig, which reads the sim (the seats, DirHorde.wouldPick with no side
                          # effect) and writes none of it. UI's
                          # planet map and Where you flew (ui/data/features.json planet_map, planet_map_over): the HUD's globe and the match-over card's, fed from the sim read
@@ -42,7 +43,9 @@ const NOT_SIM: Array = ["look_profiles", "split_line_choice", "dev_keys", "music
                          # UI's Pile-On teaching (ui/data/features.json pile_on_teaching): a How to play page, the legend and Controls page less the refused presses, and a teaching line for a swing
                          # from behind, read by ui/ alone from the sim's own state and cues
                          # World's starts (data/biomes/starts.json enabled): the game reads the planet's baked start as it composes a setup (render/core/main.gd) and the arena travels in that
-                         # setup, so both PCs build it. No check here composes a setup through the game.
+                         # setup, so both PCs build it. No check here composes a setup through the game. The random planet (World's data/biomes/world.json random.enabled): only the host's
+                         # choice of planet for a new match (sim/world/default.gd draw), which travels in the setup; the sim's own default stays the fixed planet.
+                         # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
 const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap

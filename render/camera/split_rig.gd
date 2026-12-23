@@ -409,6 +409,15 @@ var _ft_v: Array = [Vector2.ZERO, Vector2.ZERO]
 var lead_ahead: bool = true               # flying fast, more of the pane ahead of him, launched or not (docs/camera/split-unequal.md). Off: the pane's small lead, and none for a launch
 var split_share: float = 0.0               # against a CPU, the player's pane takes this share of the split, 0.5 to 1 (Orb's first play: about 0.7; docs/camera/split-unequal.md). 0: off, none of it runs
 var _sh_slot: int = -1                     # the player the share is for, -1 none
+var throw_open: bool = CamPlaces.piece("throwOpen")     # throw-open (data/camera/swing.json pieces; docs/camera/pending/throw-open): the stick's throw along the ground is a launch from the thrower's tier 2, whatever its speed; from tier 3 it opens the split at its release, not when the pair is seen to part; against a computer the thrown side has the large share
+var _ts_lean: float = 0.0                  # throw-open: how far his picture leans the way he is going before his first dash, px
+var _ts_u: float = 0.0                     # ... and how far its height is in, which begins sooner
+var _to_n: int = -1                        # ... ticks since that throw's release, -1 none
+var _sh_side: float = 1.0                  # ... whose the large share is: 1 the player's, -1 the thrown computer's
+var _ts_n: int = -1                        # ... ticks since the release of a throw whose slide is framed, -1 none
+var _ts_slot: int = -1                     # ... whose slide
+var _ts_w: float = 0.0                     # ... how far that framing is in, 0 to 1
+var _ts_x: float = 0.0                     # ... how far from his usual place he settles, px
 var _sh_w: float = 1.0                     # 1, or easing to 0 in a beam struggle: the beams meet at the middle
 var readable: bool = false                 # wide while a body's really flying, readable within about a second of it stopping (Orb: fighters seem too small; docs/camera/launch-director.md). Off: none of it runs
 var _rd_t: Array = [0.0, 0.0]              # how long each body has been slow
@@ -789,6 +798,14 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	ht = 0.0   # (the height tilt starts level)
 	_ht_goal = 0.0
 	_ht_v = 0.0
+	_to_n = -1   # (throw-open: no throw under way, and the large share is the player's)
+	_sh_side = 1.0
+	_ts_n = -1
+	_ts_slot = -1
+	_ts_w = 0.0
+	_ts_u = 0.0
+	_ts_x = 0.0
+	_ts_lean = 0.0
 	_poc_ok = false   # (pile-on-calm: a new match starts the follower from the picture)
 	_poc_push_t = -100.0
 	_poc_focus = [-1, -1]
@@ -1074,6 +1091,8 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 	r_now = _metric(S)
 	if split_share > 0.0:
 		_sh_slot = _human_slot(S)
+		if chase_slot < 0 or sep <= 0.001 and _to_n < 0 and _ts_n < 0:
+			_sh_side = move_toward(_sh_side, 1.0, DT / CamParams.SHARE_EVEN)
 		_sh_w = move_toward(_sh_w, 0.0 if S.game.clash != null else 1.0, DT / CamParams.SHARE_EVEN)
 	if peak_launch:
 		_peak_tick(S)
@@ -1356,6 +1375,8 @@ func _update_trigger(S: SimState) -> void:
 		# waiting for the layout's age. Right after a slam closed the split the age was 0, so the split opened 0.25 s after
 		# he left, with him 9,000 units away and out of his pane for the opening (the jolt scan's remaining failures).
 		var knocked_apart: bool = chase_slot >= 0 and (out_of_frame or _sep_rate > CamParams.KNOCK_APART_RATE)
+		if _to_n >= CamParams.THROW_OPEN_AT and chase_slot >= 0:
+			knocked_apart = true   # (throw-open: the freeze of the hit holds them together, so the pair's own parting says so eight ticks late)
 		if knocked_apart:
 			age_ok = true
 		# While they are still moving apart the shared zoom-out holds a little longer (a wide "flying around the world" beat).
@@ -2439,19 +2460,65 @@ func _end_solo(S: SimState) -> void:
 	_solo_decisions.append(time)
 
 
+## throw-open: whether the send slot i has just had is the stick's throw along the ground (DirHorde.T_TW, set as the throw sends him).
+func _is_throw(S: SimState, i: int) -> bool:
+	var at: int = DirHorde._tg(_F[i], DirHorde.T_TW)
+	return at != 0 and S.tick - (at - 1) <= CamParams.THROW_OPEN_FRESH
+
+
+## ... and one too slow for LAUNCH_MIN_SPEED (a tier 2 thrower with little power) is a launch all the same, where a launch would have the split: with no launch
+## rule at all he slid along the one view's edge to his stop.
+func _throw_low(S: SimState, i: int) -> bool:
+	return throw_open and not _horde and sep <= 0.0 and e <= 0.0 and swing_t < 0.0 and _F[1 - i].tier >= CamParams.THROW_FRAME_TIER and _is_throw(S, i) and _launch_mode(S, i) == "split"
+
+
+## throw-open: the throw's send begins its count here; any other ends it.
+func _throw_seen(S: SimState, i: int) -> void:
+	_to_n = -1
+	_ts_n = -1
+	if not throw_open or _horde:
+		return
+	if sep > 0.0 or e > 0.0 or swing_t >= 0.0 or not _is_throw(S, i):
+		return   # (the split open or still closing at the release: nothing can be set unseen, so that throw keeps today's picture)
+	if _F[1 - i].tier >= CamParams.THROW_FRAME_TIER:
+		if _ts_slot != i:
+			_ts_w = 0.0
+			_ts_u = 0.0
+			_ts_x = 0.0
+			_ts_lean = 0.0
+		_ts_slot = i
+		_ts_n = 0
+	if _F[1 - i].tier >= CamParams.THROW_SHARE_TIER and _sh_slot >= 0 and i != _sh_slot:
+		_sh_side = -1.0   # (set with one view on the screen, so nobody sees it change)
+	if _F[1 - i].tier < CamParams.THROW_FRAME_TIER:
+		return
+	# the sides are the throw's: a pair that has only just passed each other still has the old ones (they wait for HYST_M0 between them, which today's later split
+	# gives them), and the split would open with him on the wrong side and carry him round through the edge. In the one view nobody sees which half is whose, so
+	# they change at once
+	var way: int = (1 if _F[i].vx > 0.0 else -1) * (1 if i == 1 else -1)
+	if sigma_shown != way:
+		sigma_u = way
+		sigma_shown = way
+		_flip_age = 0.0
+		theta = _theta_of(sigma_shown, phi)
+	if _F[1 - i].tier >= CamParams.THROW_OPEN_TIER:
+		_to_n = 0
+
+
 func _update_solo(S: SimState) -> void:
 	# Polling the sim for launches until Encounter's launch event exists (S2).
 	for i in range(2):
 		var f = _F[i]
 		if f.state == "launched" and (_prev_state[i] != "launched" or _launch_evt[i]):
 			var sp: float = sqrt(f.vx * f.vx + f.vy * f.vy)
-			if sp >= CamParams.LAUNCH_MIN_SPEED and not fold_active:
+			if (sp >= CamParams.LAUNCH_MIN_SPEED or _throw_low(S, i)) and not fold_active:
 				var lmode: String = _launch_mode(S, i)
 				if lmode == "hold":
 					_launch_victim = i
 				elif lmode == "split":
 					chase_slot = i
 					_chase_land_t = 0.0
+					_throw_seen(S, i)
 				elif solo_kind == "launch" and solo_slot == i:
 					solo_phase = "follow"
 					solo_t = 0.0
@@ -2464,6 +2531,22 @@ func _update_solo(S: SimState) -> void:
 		_rally_on = false   # no link came after the landing: the rally is over (its own end cue may come first)
 	if _launch_victim >= 0 and _F[_launch_victim].state != "launched" and solo_kind != "hold" and solo_kind != "cut":
 		_launch_victim = -1
+	if _to_n >= 0:
+		_to_n = _to_n + 1 if chase_slot >= 0 and _F[chase_slot].state == "launched" else -1
+	if _ts_slot >= 0:
+		_ts_n = _ts_n + 1 if _ts_n >= 0 and _F[_ts_slot].state == "launched" else -1
+		var ts_in: bool = _ts_n >= CamParams.THROW_FRAME_AT
+		_ts_w = move_toward(_ts_w, 1.0 if ts_in else 0.0, DT / (CamParams.THROW_FRAME_IN if ts_in else CamParams.THROW_FRAME_OUT))
+		_ts_u = move_toward(_ts_u, 1.0 if _ts_n >= CamParams.THROW_FRAME_UP_AT else 0.0, DT / (CamParams.THROW_FRAME_IN if _ts_n >= 0 else CamParams.THROW_FRAME_OUT))
+		_slide_steer()   # (reads the last frame, so before the lean moves on)
+		# before he leaves the freeze his picture leans the way he is going, so his first dash begins from further inside it; then it lets go,
+		# and eases out too when the throw ends early
+		var lean: float = 0.0
+		if _to_n >= 0:
+			lean = CamParams.THROW_LEAN * vw * _smootherstep(float(_to_n) / CamParams.THROW_LEAN_IN) * (1.0 - _smootherstep((float(_to_n) - CamParams.THROW_LEAN_HOLD) / CamParams.THROW_LEAN_OUT))
+		_ts_lean = move_toward(_ts_lean, lean, CamParams.THROW_LEAN_RATE * vw)
+		if _ts_n < 0 and _ts_w <= 0.0 and _ts_u <= 0.0 and _ts_lean <= 0.0:
+			_ts_slot = -1
 	if chase_slot >= 0:
 		if _F[chase_slot].state != "launched":
 			_chase_land_t += DT
@@ -3727,6 +3810,8 @@ func _update_layout() -> void:
 		# ... and so does one just after a snap missed a fleeing rival (the well on; docs/camera/pending/snap-miss-fast-open): at the normal rate his pane's
 		# edge cut half of him for six ticks before it eased to him.
 		var t_open: float = CamParams.T_OPEN_URGENT if (_view_lost or chase_slot >= 0 or time - _snap_miss_t <= CamParams.SNAP_MISS_SPLIT_WINDOW) else CamParams.T_OPEN
+		if _to_n >= 0:
+			t_open = CamParams.THROW_OPEN_T   # (throw-open: its own speed)
 		if calm_panes and _poc_two():
 			# (calm-panes: one speed for the whole opening, quick when it opened for a player on his way out: the hurry used to stop halfway, and the picture with it)
 			if sep <= 0.0 or not split_wanted:
@@ -5207,11 +5292,16 @@ func _anchor_rest(i: int) -> Vector2:
 	return Vector2(vw * 0.5, vh * 0.5 + CamParams.ANCHOR_DROP * vh) + s * Vector2(n.x * CamParams.ANCHOR_LX * vw, n.y * CamParams.ANCHOR_LY * vh) + n * _share_delta(n) * 0.5
 
 
+## Whose side has the large share: 1 the player's, -1 the thrown computer's (throw-open), eased between.
+func _side_now() -> float:
+	return 2.0 * smoothstep(-1.0, 1.0, _sh_side) - 1.0
+
+
 ## This pane's width against an even split's: more than 1 for the large pane, less for the small one, 1 with no share.
 func _pane_k(i: int) -> float:
 	if split_share <= 0.0 or _sh_slot < 0:
 		return 1.0
-	var mine: float = split_share if i == _sh_slot else 1.0 - split_share
+	var mine: float = 0.5 + (split_share - 0.5) * _side_now() * (1.0 if i == _sh_slot else -1.0)
 	return lerpf(1.0, mine / 0.5, _smootherstep(sep) * smoothstep(0.0, 1.0, _sh_w))
 
 
@@ -5219,15 +5309,48 @@ func _pane_k(i: int) -> float:
 func _share_delta(n: Vector2) -> float:
 	if split_share <= 0.0 or _sh_slot < 0:
 		return 0.0
-	return _half_extent_along_n(n) * (2.0 * split_share - 1.0) * (1.0 if _sh_slot == 0 else -1.0) * _smootherstep(sep) * smoothstep(0.0, 1.0, _sh_w)
+	return _half_extent_along_n(n) * (2.0 * split_share - 1.0) * _side_now() * (1.0 if _sh_slot == 0 else -1.0) * _smootherstep(sep) * smoothstep(0.0, 1.0, _sh_w)
 
 
 func _half_extent_along_n(n: Vector2) -> float:
 	return 0.5 * (absf(n.x) * vw + absf(n.y) * vh)
 
 
+## throw-open, the slide: how far from the line he should be drawn, px, at this zoom.
+func _slide_want(i: int, z: float) -> float:
+	var bh: float = CamParams.BODY_H * z
+	return minf(CamParams.THROW_FRAME_BACK * bh, _half_extent_along_n(Vector2(cos(theta), sin(theta))) * _pane_k(i) - CamParams.THROW_FRAME_AHEAD * bh)
+
+
+## throw-open, the slide: steered by where he was drawn in the last frame, a little each tick, until his trench is in his pane (his place in the camera's
+## aim won't do: the leads, the filters and Reduce flashing's cap all come between it and the picture).
+func _slide_steer() -> void:
+	var i: int = _ts_slot
+	if _cur == null or sep < 0.5 or not _cur.shows(i) or _ts_n < CamParams.THROW_FRAME_AT:
+		return
+	var n := Vector2(cos(theta), sin(theta))
+	var s: float = -1.0 if i == 0 else 1.0
+	var at: float = SimWrap.sdx(float(_cur.cam_x[i]), float(_ppx[i])) * float(_cur.cam_z[i])
+	var far: float = at * n.x * s - _share_delta(n) * s + _ts_lean   # from the line to him, the lean apart (it lets go by itself)
+	_ts_x = clampf(_ts_x + clampf((_slide_want(i, float(_cur.cam_z[i])) - far) * CamParams.THROW_FRAME_GAIN, -CamParams.THROW_FRAME_RATE * vw, CamParams.THROW_FRAME_RATE * vw) * _smootherstep(_ts_w), 0.0, CamParams.THROW_FRAME_MOST * vw)
+
+
+## ... and what it moves him by: away from the line, and up for the ground under him.
+func _slide_shift(i: int, rest: Vector2) -> Vector2:
+	if i != _ts_slot:
+		return Vector2.ZERO
+	var w: float = _smootherstep(_ts_w) * _smootherstep(sep)
+	var n := Vector2(cos(theta), sin(theta))
+	var s: float = -1.0 if i == 0 else 1.0
+	# what his place and the two leads (which hold him back toward the line) leave short, and the steering's correction on top
+	var led := Vector2(float(_plead[i]) - float(_lead[i]) * float(_zo[i]), 0.0)
+	var far: float = (rest + led - Vector2(vw * 0.5, vh * 0.5)).dot(n) * s - _share_delta(n) * s
+	return n * s * (-_ts_lean + maxf(0.0, _slide_want(i, float(_zo[i])) - far) * w + _ts_x * (w if _ts_n < 0 else 1.0)) - Vector2(0.0, CamParams.THROW_FRAME_UP * vh * _smootherstep(_ts_u) * _smootherstep(sep))
+
+
 func _anchor(S: SimState, i: int) -> Vector2:
 	var rest: Vector2 = _anchor_rest(i)
+	rest += _slide_shift(i, rest)
 	var n: Vector2 = Vector2(cos(theta), sin(theta))
 	var q: float = 0.0
 	var target: Vector2 = rest
@@ -5807,6 +5930,8 @@ func _update_cameras(S: SimState) -> void:
 		var vym: float = (f.y - _ppy[i]) / DT
 		_ppx[i] = f.x
 		_ppy[i] = f.y
+		if _to_n >= 0 and _to_n <= CamParams.THROW_OPEN_LEAD and chase_slot == i and absf(vxm) < 1.0:
+			vxm = f.vx   # (throw-open: held still by the freeze, and this is the speed he leaves it with: his pane is on its way before he is)
 		# The lead follows the velocity with its change per tick limited. A body that goes from rest to 7,900 units a second
 		# in one tick (a beam's launch out of hit-stop, ground that falls away under him) was followed by a camera that went
 		# from rest to a tenth of the screen a tick in that tick, because the lead cancels the filter's lag exactly: a step of
@@ -7089,7 +7214,7 @@ func _make_frame(S: SimState) -> SplitFrame:
 	f.e_slot = e_slot
 	var share_on: bool = split_share > 0.0 and _sh_slot >= 0 and _sh_w >= 0.5
 	f.share = split_share if share_on else 0.0
-	f.share_slot = _sh_slot if share_on else -1
+	f.share_slot = (_sh_slot if _sh_side >= 0.0 else 1 - _sh_slot) if share_on else -1
 	f.sliver = sliver if e_slot >= 0 else 0.0
 	f.many_off = _many_marks.duplicate(true)
 	f.theta = theta

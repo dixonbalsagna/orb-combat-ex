@@ -2,6 +2,8 @@
   "schema": "anim.slide/1",
   "_note": "The performed slide, docs/animation/slide-performance.md. Beats move on by the share of the starting speed left; a crest under the leading heel makes the failed try.",
   "who": ["RIVAL"],
+  "enabled": false,
+  "tumbleBrace": false,
   "weight": 0.92,
   "short_below": 1400,
   "turn_at": 0.95,

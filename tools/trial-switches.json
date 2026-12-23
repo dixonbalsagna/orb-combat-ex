@@ -549,6 +549,44 @@
       "path": ["enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "throw_open",
+      "what": "When a fighter is thrown along the ground, the picture stays with them all the way to where they stop: the screen splits as they go, with the ground under them and the trench behind them in view. Against the computer, the thrown fighter's side is the large one.",
+      "owner": "Camera (docs/camera/pending/throw-open)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "throwOpen"],
+      "from": false,
+      "to": true,
+      "needs": ["ground_throw"]
+    },
+    {
+      "id": "slide_proud",
+      "what": "When the Anti-hero is thrown along the ground they fight it: they try to get up and are thrown down again, then brace low on both feet with a hand dragging, and finish on a knee and a hand.",
+      "owner": "Animation (docs/animation/slide-performance.md)",
+      "file": "data/anim/slide.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "tumble_brace",
+      "what": "When a skid turns into a tumble, the fighter tucks up to brace: chin down, forearms in front of the face, knees up.",
+      "owner": "Animation (docs/animation/slide-performance.md)",
+      "file": "data/anim/slide.json",
+      "path": ["tumbleBrace"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "random_planet",
+      "what": "After your first match, each quick match is on one of four planets, and never the one you just played.",
+      "owner": "World (docs/world/world-default.md); the EP's go, 2026-12-22",
+      "file": "data/biomes/world.json",
+      "path": ["random", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["starts", "trench"]
     }
   ]
 }

@@ -1357,7 +1357,7 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 			WorldCrater.carveSegment(S, xa, f.x, td, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z, tw, from_)
 	elif b.mode == SKID:
 		WorldCrater.carveSegment(S, xa, f.x, depth, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z)
-	elif K_FUR[1] > 0.0 and not deepThrow:   # (a thrown body's tumble is cut below, as deep as the rest of its trench)
+	elif K_FUR[1] > 0.0 and (not deepThrow or _keepsFurrow(S, f, b, xa)):
 		var fd: float = depth * K_FUR[1]
 		if WorldTrench.on():   # one column wide, so only so deep: no side of it at 45 degrees either (trench.json maxSide)
 			fd = WorldTrench.furrowDepth(fd, SimConst.COL)
@@ -1387,6 +1387,14 @@ static func _thrownCut(S: SimState, f, by, b: Body, xa: float) -> void:
 	var was: int = maxi(0, int(floor((SimWrap.sdx(f.slideX0, xa) * b.dir - lag - start) / step_)))
 	if now > was:
 		_thrownPiece(S, f, by, b, start + float(was) * step_, start + float(now) * step_, 1.0, start)
+
+
+## Where a thrown body's tumble keeps the old furrow as well (elsewhere the trench, which comes tailBH behind him, stands for it): in the first tailBH of a stretch, or one shorter than that would be left with no
+## mark; and over a crater, where a landing takes the plowed slope from four columns behind him and must read what it read before.
+static func _keepsFurrow(S: SimState, f, b: Body, xa: float) -> bool:
+	if SimWrap.sdx(f.slideX0, f.x) * b.dir - _downAt(f) <= float(WorldTrench.data().thrown.tailBH) * WorldTrench.BH:
+		return true
+	return _holeAt(S, f.x) > 0.0 or _holeAt(S, xa) > 0.0
 
 
 ## ... and a stretch's end, where the body stops or leaves the ground (`end` units from the first touch): the last full piece to tailBH short of it, then an even slope up to level there, in short pieces.

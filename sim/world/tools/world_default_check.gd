@@ -59,6 +59,23 @@ func _init() -> void:
 	ok(det, "the same seed draws the same planet and touch, every time (300 seeds)")
 	ok(inPool, "every draw is a planet in the data's pool")
 	ok(seen.size() == pool.size() and seenT.size() == WorldDefault.K_TOUCHES.size(), "300 seeds use the whole pool (%d of %d planets, %d of %d touches)" % [seen.size(), pool.size(), seenT.size(), WorldDefault.K_TOUCHES.size()])
+	var next: Array = [0]
+	var fresh: Callable = func() -> int:
+		next[0] += 1
+		return next[0]
+	var again: int = 0
+	var played: int = 7
+	var drawn: Dictionary = {}
+	for i in range(300):
+		var got: int = int(WorldDefault.draw(WorldDefault.unlike(fresh, played if not negative else 0))[0])
+		again += 1 if got == played else 0
+		drawn[got] = true
+		played = got
+	ok(again == 0 and drawn.size() == pool.size(), "the host's next seed never draws the planet just played, over 300 matches in a row (%d repeats, %d of %d planets seen)" % [again, drawn.size(), pool.size()])
+	WorldDefault.setForTest("planet", false)
+	next[0] = 0
+	ok(WorldDefault.unlike(fresh, 7) == 1, "with the random planet off the host's seed is the first one offered, as before")
+	WorldDefault.setForTest("planet", true)
 	var p1: Dictionary = WorldDefault.part(11)
 	var pf: Dictionary = WorldDefault.part(11, true)
 	ok(int(pf.planet) == 7 and int(pf.touch) == 3, "a newcomer's first match plays the fixed planet whatever the seed")

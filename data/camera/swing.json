@@ -21,6 +21,8 @@
     "flightReveal": true,
     "calmSweep": false,
     "_calmSweep": "off on main; calm-sweep (docs/camera/pending/calm-sweep): near the ground, while one player flies up or down fast, his calm picture eases out until the ground crosses it no faster than 1.5 screen heights a second, never drawing him under 4.8% of the height",
+    "throwOpen": false,
+    "_throwOpen": "off; throw-open (docs/camera/pending/throw-open): the stick's throw along the ground opens the split at its release, during the hit's freeze, so the thrown body stays in its view; from tier 2, against a computer the thrown side has the large share, and he settles further from the line and higher while he slides, so his trench and the ground are in his pane. The early opening is for tiers 3 and 4",
     "heightTilt": false,
     "_heightTilt": "off on main; the height tilt (docs/camera/height-tilt-plan.md): flying up, the one view tips down just enough to hold the horizon at 0.80 of the height, at most 22.5 degrees (Orb's picks, playtest of 2026-12-19), eased; Orb's dev-key dials set the horizon (Ctrl+F5) and the cap (Ctrl+F4)",
     "partnerInset": false,

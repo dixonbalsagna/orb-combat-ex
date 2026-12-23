@@ -6205,6 +6205,8 @@ func _sp_run(o: Dictionary) -> Dictionary:
 		main.frame(DT)
 	var S: SimState = main.host.S
 	RenderAnim._fighters.clear()
+	var was_on: bool = RenderAnim.slide_proud
+	var was_brace: bool = RenderAnim.tumble_brace
 	RenderAnim.slide_proud = bool(o.on)
 	RenderAnim.tumble_brace = bool(o.get("brace", false))
 	var who: int = int(o.get("who", 1))
@@ -6296,8 +6298,8 @@ func _sp_run(o: Dictionary) -> Dictionary:
 				res.at[b] = float(f.slide)
 	AnimData.slide.claw_below = brace_under
 	AnimData.slide.max_deg = tilt_cap
-	RenderAnim.slide_proud = false
-	RenderAnim.tumble_brace = false
+	RenderAnim.slide_proud = was_on
+	RenderAnim.tumble_brace = was_brace
 	return res
 
 
@@ -6397,6 +6399,22 @@ func _test_slide_proud() -> void:
 	ba._tumble_brace_read(bf, 10.02)
 	if int(ba.debug.get("tumble_brace", 0)) != 1 or ba._gc_hold_w <= 0.0:
 		bad.append("a skid that became a tumble did not brace once")
+	# the switches follow the data (what a trial build turns on) and stay off without it; the command line is checked by hand, a run can't give its own
+	var kept: Array = [RenderAnim.slide_proud, RenderAnim.tumble_brace]
+	RenderAnim.slide_proud = false
+	RenderAnim.tumble_brace = false
+	RenderAnim.slide_switches({})
+	RenderAnim.slide_switches({"enabled": false, "tumbleBrace": false})
+	if RenderAnim.slide_proud or RenderAnim.tumble_brace:
+		bad.append("a switch came on with its data key off")
+	RenderAnim.slide_switches({"enabled": true})
+	if not RenderAnim.slide_proud or RenderAnim.tumble_brace:
+		bad.append("`enabled` alone did not turn on the slide alone")
+	RenderAnim.slide_switches({"tumbleBrace": true})
+	if not RenderAnim.tumble_brace:
+		bad.append("`tumbleBrace` did not turn on the brace")
+	RenderAnim.slide_proud = kept[0]
+	RenderAnim.tumble_brace = kept[1]
 	_expect(bad.is_empty(), "the proud slide %s" % str(bad))
 
 

@@ -583,6 +583,71 @@ func _end(way: float, t: float) -> Dictionary:
 	return {"pieces": pieces, "even": even, "cratered": cratered, "shares": shares.strip_edges()}
 
 
+## Down from a long hop with less than tailBH left to run: no full piece and little slope fits, so the tumble's old furrow is what marks it. QA's three spots (planet 4, tier 3, a landing force of 24): wherever
+## he lies or slid in the last tailBH, the ground is cut at least as deep with thrown on as with it off.
+func _shortStretch() -> void:
+	WorldTrench.setOn(true)
+	var T: Dictionary = WorldTrench.data().thrown
+	var was: bool = bool(T.enabled)
+	var rows: String = ""
+	var less: int = 0
+	var marked: int = 0
+	for x in [22720.0, 31680.0, 32960.0]:
+		var got: Array = []
+		var end: float = 0.0
+		for on_ in [true, false]:
+			T["enabled"] = on_ and not control
+			var S: SimState = SimCore.createSim()
+			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+			S.powerOn = true
+			var by = S.fighters[0]
+			var f = S.fighters[1]
+			by.tier = 3.0
+			by.power = 50.0
+			WorldBrunt.arm(S, f, by, {"throw": true})
+			S.out.fx.clear()
+			f.launchBy = by
+			f.launchT = 1.0
+			f.launchTier = 3.0
+			f.state = "launched"
+			f.x = x
+			f.y = WorldTerrain.groundY(S, x) + 2.0
+			var speed: float = 900.0 * sqrt(24.0)
+			f.vx = speed * cos(deg_to_rad(20.0))
+			f.vy = -speed * sin(deg_to_rad(20.0))
+			f.slide = 0.0
+			f.tumbleT = -1
+			f.bounces = 0.0
+			f.stateT = 0.0
+			for _k in range(900):
+				S.out.fx.clear()
+				WorldContact.stepFighter(S, f, SimConst.DT)
+				S.tick += 1
+				if f.state != "launched":
+					break
+			if on_:
+				end = f.x
+			var cuts: Array = []
+			var d: float = float(T.tailBH) * WorldTrench.BH
+			while d >= 0.0:
+				cuts.append(WorldContact._grooveAt(S, SimWrap.wrap(end - d)))
+				d -= 8.0
+			got.append(cuts)
+			SimCore.dispose(S)
+		var deepest: float = 0.0
+		var short_: float = 0.0
+		for i in range(got[0].size()):
+			deepest = maxf(deepest, got[1][i])
+			short_ = maxf(short_, got[1][i] - got[0][i])
+		marked += 1 if deepest > 0.15 * WorldTrench.BH else 0
+		less += 1 if short_ > 1.0 else 0
+		rows += " %.0f: furrow %.2f bh, short by %.2f at most;" % [x, deepest / WorldTrench.BH, short_ / WorldTrench.BH]
+	T["enabled"] = was
+	print("  note: down from a hop close to the stop, last %.0f bh:%s" % [float(T.tailBH), rows])
+	ok(marked >= 2, "the throws that come down close to their stop leave a furrow with thrown off (%d of 3)" % marked)
+	ok(less == 0, "and with it on there is at least that mark (%d of 3 with less)" % less)
+
+
 func _byTier(t: float):
 	var f := SimState.Fighter.new()
 	f.tier = t
@@ -916,6 +981,7 @@ func _init() -> void:
 	_allTheWay()
 	_hops()
 	_slope()
+	_shortStretch()
 	WorldTrench.setOn(false)
 	print("TRENCH: %d check(s) failed" % bad)
 	end_check(0 if bad == 0 else 1)

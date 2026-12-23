@@ -65,6 +65,7 @@ With `trench.json thrown` on, a thrown body's trench keeps at least Game Design'
 - **Behind the body.** The deeper part is cut 3 body heights behind him, in pieces `pieceBH` long, and the last 3 when he stops. Nothing under or ahead of him changes, so the throw is the same throw: `trench_check` compares every tick with and without it.
 - **Grooves don't add.** The deepest wins at a spot, so where the skid already cut deeper (the start) it stays.
 - **The end** is `steps` pieces over the last `tailBH`. A piece shorter than one ground column is not dug at all, so `dataErrors` refuses a `steps` or `pieceBH` that makes one.
+- **Short stretches.** For the first `tailBH` of each stretch a tumble's old furrow is cut as well: down from a long hop with little way left, no full piece fits, and the furrow is the mark. Over a crater it is cut too: the plow takes a landing's slope from 128 units behind him.
 - **Hops.** What the body touched is cut and what it flew over is not: the trench is finished up to where it left the ground, with the same even slope, and starts afresh where it comes down (`splashed` keeps how far along each was). A hop of `hopBH` (1 body height) or less is run straight through, or it would leave a bump in the trench.
 - **A crater on the way** counts: where it is already deeper than the trench, little more is dug there.
 - **Holes** keep the plow's rule: through one, the depth is measured from the ground around it.
