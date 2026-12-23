@@ -4,5 +4,5 @@
   "mode": "planet",
   "fixed": { "planet": 7, "touch": 3, "planetGen": 3 },
   "_fixed": "fixed.planet and the tile ground's own default (TILE_PLANET in render/core/look.gd) are both 7 and must change together: a New match names no planet, its baked start is looked up by fixed.planet, and the tile ground then plays TILE_PLANET, so a mismatch puts one planet's start line on another.",
-  "random": { "enabled": false, "pool": [7, 12, 3, 13, 17], "touches": [1, 2, 3] }
+  "random": { "enabled": false, "pool": [7, 4, 5, 9, 11], "touches": [1, 2, 3] }
 }
