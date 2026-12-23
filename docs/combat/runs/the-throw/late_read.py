@@ -1,6 +1,6 @@
 """Reads late_throw.gd's and first_throw.gd's logs (Combat, 22 December 2026; docs/combat/the-throw.md sections 8 to 10).
   python late_read.py <log> [<log> ...] [--before <log> ...] [--list] [--same <log> ...]   the counts; with --before, the same counts of the older run beside them; --list, every throw over 5 bh up or not good;
-  --same, first throws row by row against an older run: whose length, height or stop changed
+  --same, first throws row by row: whose length, height or stop changed, both arms against the older run's game arm, and one against the other
 A good throw: a trench at least a third as long as the slide, a slide over 5 bh, and no stop over 900 u/s."""
 import json, sys
 
@@ -26,25 +26,58 @@ SHARE = {'paving': .7, 'sand': .5, 'rubble': .8, 'ice': .25, 'frost': .7, 'ash':
 
 
 def deep3(R):
-    """The depth 3 bh before the body, by tier, against Game Design's end size for the ground there."""
+    """The depth 3 bh before the body, by tier and by ground, against Game Design's end size there. A body in the air over that spot is counted apart: nothing touched the ground."""
     R = [r for r in R if 'deep3' in r]
-    for t in sorted(set(r['tier'] for r in R)):
-        Q = [r for r in R if r['tier'] == t]; d = sorted(r['deep3'] for r in Q)
-        need = lambda r, T: min(T[t] * SHARE.get(r['look3'], 1), .3 if r['look3'] == 'ice' else 9) - .005
-        print('    tier %d, 3 bh before the body: least %.2f, middle %.2f, most %.2f bh; at the end size %d of %d, at the copy\'s least %d; in the air over it %d%s' % (
-            t, d[0], d[len(d) // 2], d[-1], sum(r['deep3'] >= need(r, END) for r in Q), len(Q), sum(r['deep3'] >= need(r, COPY) for r in Q), sum(r['air3'] for r in Q), '; READ OFF THE SPOT %d' % sum(abs(r['at3'] - 3) > .5 for r in Q) if any(abs(r['at3'] - 3) > .5 for r in Q) else ''))
+    air = [r for r in R if r['air3']]; Q = [r for r in R if not r['air3']]
+    if not Q: return
+    size = lambda r: min(END[r['tier']] * SHARE.get(r['look3'], 1), .3 if r['look3'] == 'ice' else 9)
+    mid = lambda v: sorted(v)[len(v) // 2]
+    who = lambda r: 'planet %d tier %d %s' % (r['planet'], r['tier'], r['side'])
+    print('    3 bh before the body. In the air there, left out below: %d of %d%s' % (len(air), len(R), ' (%s)' % ', '.join(map(who, air)) if air else ''))
+    for key, name in (('seen3', 'ON THE LINE AS IT IS AT THE STOP'), ('deep3', 'WHERE THE BODY PASSED')):
+        if key not in Q[0]: continue
+        share = lambda r: r[key] / size(r)
+        low = lambda r: r[key] < COPY[r['tier']] * SHARE.get(r['look3'], 1) - .005
+        print('    ' + name)
+        for t in sorted(set(r['tier'] for r in Q)):
+            q = [r for r in Q if r['tier'] == t]; w = min(q, key=share)
+            print('    tier %d, %2d throws: end size %.1f; depth middle %.2f, worst %.2f bh on %s, %s (%.2f of the end size there); under 0.9 of the end size %d; under the 26th\'s limit %d' % (
+                t, len(q), END[t], mid([r[key] for r in q]), w[key], w['look3'], who(w), share(w), sum(share(r) < .9 for r in q), sum(map(low, q))))
+        for g in sorted(set(r['look3'] for r in Q)):
+            q = [r for r in Q if r['look3'] == g]
+            print('    on %-8s %2d throws: depth middle at tiers 1 to 4 %s bh; share of the end size there, middle %.2f, worst %.2f' % (
+                g, len(q), ' '.join('%.2f' % mid([r[key] for r in q if r['tier'] == t]) if any(r['tier'] == t for r in q) else '-' for t in (1, 2, 3, 4)), mid(list(map(share, q))), min(map(share, q))))
+    off = [r for r in R if abs(r['at3'] - 3) > .5]
+    if off: print('    READ MORE THAN HALF A BH OFF THE SPOT: %s' % ', '.join(map(who, off)))
+    if 'bare' not in R[0]: return
+    for turned in (False, True):   # a line that turns puts a cut made 3 bh behind the body beside its track
+        q = [r for r in R if (r['turn'] >= 1) == turned]
+        if not q: continue
+        print('    THE LINE %s: %d throws, %d that hop, %d of them only by 1 bh or less; trench depth where the body stopped, %.2f bh at most' % ('TURNED' if turned else 'DID NOT TURN', len(q), sum(bool(r['hops']) for r in q), sum(bool(r['hops']) and all(h[1] - h[0] <= 1 for h in r['hops']) for r in q), max(r.get('under0', 0) for r in q)))
+        if turned:
+            for t in sorted(set(r['tier'] for r in q)):
+                v = [r for r in q if r['tier'] == t]
+                print('        tier %d, %d throws: the cut beside the track, middle %.1f, most %.1f bh; by more than 1 bh for %.0f bh of the slide, most %.0f' % (t, len(v), mid([r['aside'] for r in v]), max(r['aside'] for r in v), mid([r['asideBh'] for r in v]), max(r['asideBh'] for r in v)))
+        for name, k in (('bare ground the body touched (under a fifth of the end size)', 'bare'), ('thin there (under half of it)', 'thin'), ('trench under a body in the air (over a fifth of it)', 'dug'), ('deep under it (over half)', 'dugDeep')):
+            h = [r for r in q if r[k]]
+            print('        %s: %d throws' % (name, len(h)))
+            if not turned or k in ('dug', 'dugDeep'):
+                for r in h: print('            %s, slid %.1f: at %s bh; hops %s' % (who(r), r['len'], ', '.join('%.1f to %.1f' % tuple(x) for x in r[k]), ', '.join('%.1f to %.1f%s' % (x[0], x[1], ' tumbling' if x[2] else '') for x in r['hops']) or 'none'))
 
 
 def same(new, old):
-    k = lambda r: (r['planet'], r['side'], r['tier'], r.get('arm', 'game'))
-    O = {k(r): r for r in load(old)[1]}; N = [r for r in load(new)[1] if k(r) in O]
-    print('== THE SAME THROWS, row by row: %d' % len(N))
-    if not N: sys.exit('no throw is in both')
+    """Whose length, height or stop changed: each arm against the older run's own arm (game), and the two arms of this run against each other."""
+    k = lambda r: (r['planet'], r['side'], r['tier'])
+    arm = lambda R, a: {k(r): r for r in R if r.get('arm', 'game') == a}
+    N, O = load(new)[1], arm(load(old)[1], 'game')
     F = ['len', 'offHigh', 'how', 'v', 'bounces']
-    for a in sorted(set(k(r)[3] for r in N)):
-        Q = [r for r in N if k(r)[3] == a]; ch = [r for r in Q if any(r[f] != O[k(r)][f] for f in F)]
-        print('%s: %d of %d unchanged in length, height and stop' % (a, len(Q) - len(ch), len(Q)))
-        for r in ch: print('    planet %2d tier %d %-4s: %s' % (r['planet'], r['tier'], r['side'], ', '.join('%s %s -> %s' % (f, O[k(r)][f], r[f]) for f in F if r[f] != O[k(r)][f])))
+    print('== THE SAME THROWS, row by row')
+    for name, A, B in [('game against the older run', arm(N, 'game'), O), ('try against the older run', arm(N, 'try'), O), ('game against try', arm(N, 'game'), arm(N, 'try'))]:
+        both = [q for q in A if q in B]
+        if not both: continue
+        ch = [q for q in both if any(A[q][f] != B[q][f] for f in F)]
+        print('%s: %d of %d unchanged in length, height and stop' % (name, len(both) - len(ch), len(both)))
+        for q in ch: print('    planet %2d tier %d %-4s: %s' % (q[0], q[2], q[1], ', '.join('%s %s -> %s' % (f, B[q][f], A[q][f]) for f in F if A[q][f] != B[q][f])))
 
 
 def late_line(name, R):

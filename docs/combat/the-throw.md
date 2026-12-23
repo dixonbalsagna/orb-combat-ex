@@ -62,7 +62,7 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 - **The table follows the ground here, not the other way round.** World's first real trenches, thrown at today's 25° on uneven ground, came out 2.8 x 0.7, 3.6 x 1.0, 4.5 x 1.4 and 6.4 x 2.0 just past the scoop. The sum for 25° on soil gives 2.9 x 0.7, 3.6 x 1.0, 4.7 x 1.4 and 6.6 x 2.0. He slows while the scoop opens, and the trench goes by his speed.
 - **It opens with a scoop about one and a half times as wide,** for the first trench's width of the way, and no deeper. It was written as twice. World's comes out at 1.5 to 1.7, because it can't open behind the spot he touched. That's enough to read as the start, and a longer scoop would only eat into the trench.
 - **The trench runs all the way to the body** (Game Design, 22 December: [ground-that-breaks.md](../design/ground-that-breaks.md) section 1.9, "All the way to the body"). It keeps at least its end size until 3 bh before them, through the roll too, then climbs evenly to level under them. This page had a thin furrow there. It's cut behind the body, so the throw keeps its length, its hops and its stop. The heap lies past the body.
-- **Not built yet.** In the runs of section 10 the trench is 8, 9, 11 and 12 bh shorter than the slide, in the middle throw at tiers 1 to 4.
+- **World's patch builds it; it hasn't landed.** Section 11 has the 96 throws with it and without it. It does this on every throw whose line stays put. Where the ring turns under the slide, the trench bends away from where the body went.
 - **Nothing in the throw needs one constant size.** Length and time come from his speed, the ground's grip and the slope. The floor rises about 1° along the way, so it can't stop or lift anyone. The last 3 bh are steeper, up to 22° at tier 4, but they open behind the body and nobody rides them.
 - **The heap he stops against** is half the rule's depth where he touched (ruled 22 December): 0.4, 0.6, 0.8 and 1.1 bh at tiers 1 to 4.
 
@@ -313,3 +313,45 @@ Only planet 1's two are a body thrown up by a crater. They start as a bounce in 
 - **The landing's freeze holds the body in the ground.** In 35 of the 48 first throws at tiers 3 and 4, the frozen ticks of the hit show them more than half a body under the ground as drawn, because the trench only opens behind them. Moving, they are under by one body at most in the first throws, and 1.9 late in a fight (planet 3, toward, tier 4, 6 ticks).
 
 Logs: `runs/the-throw/2026-12-22-first-throws-plow.txt` and `2026-12-22-late-throws-plow.txt`. `late_read.py --list` names every throw that isn't good.
+
+## 11. The trench to the body, on and off
+
+**22 December 2026, `proof/throw` 8ca7b932d with World's patch `trench-to-the-body` (sha1 dda3eb1d), in Orb's state.** The 96 first throws, each made twice from the same tick, with the new end and without it (`thrown.enabled` in `data/biomes/trench.json`). World's crater cure is on in both. The run was made four times with the same throws every time.
+
+**The throw is the same.** Length, height and stop are equal in 96 of 96.
+
+**How deep the trench is 3 bh before the body.** Nine of the 96 are in the air there and aren't counted. Depths are under the ground around the trench. "Limit" is the 26 December copy's lower limit (none at tier 1).
+
+| | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| The end size on rock and soil, bh | 0.5 | 0.7 | 0.9 | 1.2 |
+| Throws counted | 24 | 20 | 23 | 20 |
+| Off: middle, bh | 0.15 | 0.00 | 0.08 | 0.18 |
+| Off: under the limit | - | 20 | 23 | 20 |
+| **On, along the line as it is when they stop:** middle, bh | 0.50 | 0.70 | 0.90 | 1.20 |
+| the worst, as a share of the end size on its ground | 1.00 | 0.99 | 0.99 | 0.97 |
+| under the limit | - | 0 | 0 | 0 |
+| **On, where the body really went:** middle, bh | 0.50 | 0.10 | 0.45 | 1.20 |
+| the worst, as a share of the end size on its ground | 0.96 | 0.00 | 0.00 | 0.00 |
+| under the limit | - | 13 | 10 | 3 |
+
+**The two "on" readings differ because the ring turns under the slide** (section 8). The new end is cut 3 bh behind the body, on the line as it is at that moment. If the line has turned since the body passed, the cut lies beside the body's track.
+
+- **The line holds still in 50 throws,** all 24 at tier 1 among them. There the trench lies where the body went, at full depth.
+- **It turns in 46:** 20 at tier 2, 13 at tier 3 and 13 at tier 4. The cut is beside the track by 2.4, 2.9 and 3.6 bh at its widest in the middle throw, 6.7 at most (planet 12, back, tier 3). In 31 of these throws the body crossed ground with less than a fifth of the end size.
+- **The trench bends, it doesn't break.** No throw has undug ground between one piece and the next, except across a long hop. Behind the slope up to the body, about 2 bh of trench lies on the final line at tiers 2 and 3 and 5.5 at tier 4, before it bends off.
+
+What that looks like isn't known: the view turns with the ring, and no picture has been taken. Worst to look at: planet 12 back tier 3, planet 8 toward tier 3, planet 5 back tier 4.
+
+**By ground,** along the line at the stop, the worst is 0.97 of that ground's own end size: crust (1 throw), frost (4), rock (13), sand (13), snow (38), soil (8), turf (10). None was on ice, paving, rubble, ash or shingle.
+
+**Bare ground and trench under the air,** in the 50 throws whose line holds still:
+- **Bare: 3 throws,** all in the last 1.2 bh before a long hop (planet 2 back tiers 3 and 4, planet 3 back tier 4). That's the bottom of the slope up to level, as ruled.
+- **Under the air: 3 throws,** for 1.0 to 1.4 bh just before the landing after a long hop (planet 2 toward tier 1, and back tiers 3 and 4). Without the new end it's 3.4 to 4.4 bh. The bar was half a body height.
+- **A hop of 1 bh or less is run straight through.** 13 throws have only such hops, but 12 of them are on a line that turns, so this list hardly tests them.
+
+**Hops.** 20 throws leave the ground after the first touch, 7 of them for more than 1 bh along it. Of the nine in the air 3 bh before the body, five have the full depth there and four have none, all four after a hop of more than 1 bh.
+
+**Not comparable with section 10:** the trench's length. The new end is cut over the old trench, so the sum of the pieces is longer than the slide. By the measure of "good" here, 94 of 96 are (92 without). Planets 6 and 8 have new start spots since section 10; the other 80 throws are the same as there.
+
+Log: `runs/the-throw/2026-12-22-first-throws-to-the-body.txt`, read with `late_read.py`.

@@ -6,9 +6,11 @@ extends SceneTree
 ## --intro: skip, the entrance's end state as the game leaves it (the default); play, the entrance played out as the game does; flat, no entrance and no craters. --off: the rival stands this many bh further from the thrower's own start than the match puts them.
 ## --dish=R,D,K,ramp (needs SimIntro.dishShape, a scratch line: docs/combat/the-throw.md section 9): the entrance craters as dishes R units across the radius and D deep, their rim K of the depth high; ramp 0 takes them off the
 ## list the lip rule reads (leave.rimLift), so they are ground like any other. --energy=E: today's bowl at that energy.
-## --arms=game,try with --try=<script>:<static>=<value> (several with commas): the same throws as the game is and with those statics set, so a cure is judged throw against throw.
+## --arms=game,try with --try=<script>:<static>=<value> (several with commas; a data key is <script>:data/thrown/enabled=false, read through the script's data()): the same throws as the game is and with those statics set, so a cure is judged throw against throw.
 ## over and under: how far above and below the ground as drawn the body was while it still counted as sliding (bh), and for how many ticks by more than half a bh; still: of the ticks under, those the hit-stop held them there; dugIn: ticks a tumble, which cuts no trench, was more than a quarter of a bh under; rest: how far off the ground they are 90 ticks after it ended.
-## deep3: the trench's depth 3 bh before the body, once it has stopped (bh), look3 the ground there, at3 how far before the body the reading really is, air3 whether the body was in the air over that spot (then nothing cut it).
+## deep3: the trench's depth 3 bh before the body, once it has stopped (bh), look3 the ground there, at3 how far before the body the reading really is, air3 whether the body was in the air over that spot (then nothing cut it), need3 Game Design's end size for that tier and ground.
+## bare and dug: stretches [from, to] along the slide, from 4 bh past the touch to 3 bh before the stop and leaving out half a bh either side of a take-off or a landing: ground the body touched with less than a fifth of the end size (thin: less than half), and ground it flew over with more than a fifth of it (dugDeep: more than half). hops: [left at, landed at, tumbling when it left].
+## under0: the trench's depth at the last spot the body touched, where it should be level.
 ## The trench is read from the planet's store of marks at the planet points the body passed, never at strip x: the ring may turn during a throw (World's finding, the same day).
 
 const BH: float = 75.0
@@ -16,6 +18,8 @@ const BH: float = 75.0
 
 var dish: PackedFloat64Array = PackedFloat64Array()
 var tries: Array = []   # [script, name, the value tried, the game's own]
+const STEP: float = 0.25   # bh between two readings of the trench along the slide
+const END: Array = [0.5, 0.7, 0.9, 1.2]   # Game Design's end size, bh deep on rock and soil (ground-that-breaks.md section 1.9)
 
 
 func _init() -> void:
@@ -94,7 +98,78 @@ func _slope(S: SimState, x: float, d: float, bh: float) -> float:
 
 func _arm(on: bool) -> void:
 	for t in tries:
-		t[0].set(t[1], type_convert(t[2], typeof(t[3])) if on else t[3])
+		var v = type_convert(t[2], typeof(t[3])) if on else t[3]
+		if "/" in t[1]:
+			_table(t)[t[1].get_slice("/", t[1].get_slice_count("/") - 1)] = v
+		else:
+			t[0].set(t[1], v)
+		assert(_peek(t) == v, "not set: " + t[1])
+
+
+## The dictionary a data key sits in, looked up each time (the match may have loaded the file again).
+func _table(t: Array) -> Dictionary:
+	var at: Dictionary = t[0].call(t[1].get_slice("/", 0))
+	for k in range(1, t[1].get_slice_count("/") - 1):
+		at = at[t[1].get_slice("/", k)]
+	return at
+
+
+func _peek(t: Array):
+	return _table(t).get(t[1].get_slice("/", t[1].get_slice_count("/") - 1)) if "/" in t[1] else t[0].get(t[1])
+
+
+## How deep the ground lies under the ground around it (bh): the trench, and a crater's bowl where the trench runs through one (there it is cut from the ground around, not from the bowl's floor).
+func _depth(S: SimState, qx: float, qy: float, qz: float) -> float:
+	var p: PackedFloat64Array = WorldStore.parts(S, qx, qy, qz)
+	return (absf(p[1]) + maxf(0.0, -p[3] - p[4])) / BH
+
+
+## A cut made 3 bh behind the body lies on the line as it is then. If the line has turned since the body passed, that is beside its track: aside, how far at most (bh); asideBh, along how much of the slide by more than 1 bh;
+## aside3, at the stop; seen3, the depth 3 bh behind the body on the line as it is at the stop (deep3 is where the body really passed);
+## seenBh, from there back along that line, how far the trench goes on at half the end size or more.
+func _aside(S: SimState, r: Dictionary, ways: Array, behind: Array) -> void:
+	var most: float = 0.0
+	var long: float = 0.0
+	var side: float = 0.0
+	var was: float = 0.0
+	var j: int = 0
+	for b in behind:
+		if b[0] < 0.0:
+			continue
+		while j + 1 < ways.size() and absf(ways[j + 1][0] - b[0]) <= absf(ways[j][0] - b[0]):
+			j += 1
+		var k: int = j   # between the two ticks round that distance
+		if ways[j][0] < b[0] and j + 1 < ways.size():
+			k = j + 1
+		elif j > 0:
+			k = j - 1
+		var u: float = 0.0 if absf(ways[k][0] - ways[j][0]) < 1.0e-6 else clampf((b[0] - ways[j][0]) / (ways[k][0] - ways[j][0]), 0.0, 1.0)
+		var dx: float = lerpf(ways[j][1], ways[k][1], u) - b[1]
+		var dy: float = lerpf(ways[j][2], ways[k][2], u) - b[2]
+		var dz: float = lerpf(ways[j][3], ways[k][3], u) - b[3]
+		side = sqrt(dx * dx + dy * dy + dz * dz) * SimField.R / BH
+		most = maxf(most, side)
+		if side > 1.0:
+			long += maxf(0.0, b[0] - was)
+		was = b[0]
+	r["aside"] = snappedf(most, 0.1)
+	r["asideBh"] = snappedf(long, 0.1)
+	r["aside3"] = snappedf(side, 0.1)
+	if not behind.is_empty():
+		r["seen3"] = snappedf(_depth(S, behind[-1][1], behind[-1][2], behind[-1][3]), 0.01)
+
+
+## Adds a reading to the last stretch, or starts a new one.
+func _span(list: Array, at: float) -> void:
+	if not list.is_empty() and absf(at - list[-1][1]) <= 1.5 * STEP:
+		list[-1][1] = snappedf(at, 0.01)
+	else:
+		list.append([snappedf(at - STEP, 0.01), snappedf(at, 0.01)])
+
+
+func _need(look: String, tier: int) -> float:
+	var g: Array = WorldTrench.data().ground.get(look, [1.0, 1.0, 9.0])
+	return minf(END[tier - 1] * float(g[1]), float(g[2]))
 
 
 func _one(planet: int, side: String, tier: int, tried: bool = false) -> Dictionary:
@@ -108,7 +183,7 @@ func _one(planet: int, side: String, tier: int, tried: bool = false) -> Dictiona
 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
 	for t in tries:   # read once, when the first match has loaded the data
 		if t[3] == null:
-			t[3] = t[0].get(t[1])
+			t[3] = _peek(t)
 			assert(t[3] != null, "no static " + t[1])
 	_arm(tried)
 	var dug: Array = []
@@ -182,6 +257,7 @@ func _one(planet: int, side: String, tier: int, tried: bool = false) -> Dictiona
 	var n0: int = S.storeN
 	var path: Array = []   # each tick on the ground: [bh slid, planet point, ground]
 	var ways: Array = []   # ... and every tick from the first touch, in the air too
+	var behind: Array = []
 	var tx: float = NAN
 	var off: int = 0
 	var was: float = NAN
@@ -229,16 +305,27 @@ func _one(planet: int, side: String, tier: int, tried: bool = false) -> Dictiona
 			if S.frame != null:
 				SimField.pointIn(S.frame, D.x)
 				path.append([absf(SimWrap.sdx(tx, D.x)) / BH, SimField.ox, SimField.oy, SimField.oz, WorldContact.lookAt(S, D.x)])
-				ways.append(path[-1] + [false])
+				ways.append(path[-1] + [false, D.tumbleT >= 0])
+				SimField.pointIn(S.frame, SimWrap.wrap(D.x - d * 3.0 * BH))   # the spot 3 bh behind the body on the line as it is now
+				behind.append([ways[-1][0] - 3.0, SimField.ox, SimField.oy, SimField.oz])
 		elif not is_nan(tx):
 			if S.frame != null:
 				SimField.pointIn(S.frame, D.x)
-				ways.append([absf(SimWrap.sdx(tx, D.x)) / BH, SimField.ox, SimField.oy, SimField.oz, WorldContact.lookAt(S, D.x), true])
+				ways.append([absf(SimWrap.sdx(tx, D.x)) / BH, SimField.ox, SimField.oy, SimField.oz, WorldContact.lookAt(S, D.x), true, false])
 			off += 1
 			r.offMost = maxi(r.offMost, off)
 			r.offHigh = maxf(r.offHigh, snappedf((D.y - WorldTerrain.groundY(S, D.x, D.z)) / BH, 0.01))
 	r.len = 0.0 if is_nan(tx) else snappedf(absf(SimWrap.sdx(tx, D.x)) / BH, 0.1)
 	_trench(S, r, n0, path, ways)
+	_aside(S, r, ways, behind)
+	var back: float = 3.0
+	while S.frame != null and back < r.len:
+		var xb: float = SimWrap.wrap(D.x - d * back * BH)
+		SimField.pointIn(S.frame, xb)
+		if _depth(S, SimField.ox, SimField.oy, SimField.oz) < 0.5 * _need(WorldContact.lookAt(S, xb), tier):
+			break
+		back += STEP
+	r["seenBh"] = snappedf(back - 3.0, 0.1)
 	for _k in range(90):
 		SimCore.step(S, [none, none])
 		S.out.fx.clear(); S.out.feed.clear()
@@ -275,6 +362,29 @@ func _trench(S: SimState, r: Dictionary, n0: int, path: Array, ways: Array) -> v
 		var dz: float = S.store[o + 3] - S.store[o + 6]
 		long += 2.0 * asin(minf(1.0, sqrt(dx * dx + dy * dy + dz * dz) * 0.5)) * SimField.R / BH
 	r["pieces"] = pieces
+	var gap: float = 0.0   # undug ground between the end of a piece and the nearest later piece's start, most (bh): over 0, the trench is in pieces
+	var step: float = 0.0   # the same between their middles: how far the trench steps aside
+	for k in range(n0, S.storeN):
+		var o: int = k * WorldStore.STRIDE
+		if int(S.store[o]) != WorldStore.KIND_TRENCH or S.store[o + 8] <= SimConst.COL + 0.5:
+			continue
+		var clear: float = INF
+		var mid: float = INF
+		for j in range(k + 1, S.storeN):
+			var q: int = j * WorldStore.STRIDE
+			if int(S.store[q]) != WorldStore.KIND_TRENCH or S.store[q + 8] <= SimConst.COL + 0.5:
+				continue
+			var ex: float = S.store[o + 4] - S.store[q + 1]
+			var ey: float = S.store[o + 5] - S.store[q + 2]
+			var ez: float = S.store[o + 6] - S.store[q + 3]
+			var apart: float = sqrt(ex * ex + ey * ey + ez * ez) * SimField.R
+			mid = minf(mid, apart)
+			clear = minf(clear, apart - S.store[o + 8] - S.store[q + 8])
+		if clear < INF:
+			gap = maxf(gap, clear / BH)
+			step = maxf(step, mid / BH)
+	r["gap3"] = snappedf(gap, 0.01)
+	r["step3"] = snappedf(step, 0.01)
 	r["trench"] = snappedf(long, 0.1)
 	r["deepest"] = snappedf(most / BH, 0.01)
 	var at: Array = []
@@ -294,9 +404,49 @@ func _trench(S: SimState, r: Dictionary, n0: int, path: Array, ways: Array) -> v
 		if three.is_empty() or absf(r.len - 3.0 - q[0]) < absf(r.len - 3.0 - three[0]):
 			three = q
 	if r.len > 3.0 and not three.is_empty():
-		r["deep3"] = snappedf(absf(WorldStore.parts(S, three[1], three[2], three[3])[1]) / BH, 0.01)
+		r["deep3"] = snappedf(_depth(S, three[1], three[2], three[3]), 0.01)
 		r["look3"] = three[4]
 		r["at3"] = snappedf(r.len - three[0], 0.1)
 		r["air3"] = three[5]
+		r["need3"] = snappedf(_need(three[4], r.tier), 0.01)
+	var hops: Array = []
+	for i in range(1, ways.size()):
+		if ways[i][5] and not ways[i - 1][5]:
+			hops.append([snappedf(ways[i - 1][0], 0.01), -1.0, ways[i - 1][6]])
+		elif ways[i - 1][5] and not ways[i][5] and not hops.is_empty():
+			hops[-1][1] = snappedf(ways[i][0], 0.01)
+	var bare: Array = []   # [from, to] along the slide
+	var thin: Array = []
+	var dug: Array = []
+	var dugDeep: Array = []
+	for i in range(1, ways.size()):   # between two ticks too: at full speed they are over a body height apart
+		var a: Array = ways[i - 1]
+		var b: Array = ways[i]
+		var n: int = maxi(1, ceili(absf(b[0] - a[0]) / STEP))
+		for k in range(1, n + 1):
+			var u: float = float(k) / float(n)
+			var at_: float = lerpf(a[0], b[0], u)
+			if at_ < 4.0 or at_ > r.len - 3.0 or hops.any(func(h): return absf(at_ - h[0]) <= 0.5 or absf(at_ - h[1]) <= 0.5):
+				continue
+			var q: Array = [lerpf(a[1], b[1], u), lerpf(a[2], b[2], u), lerpf(a[3], b[3], u)]
+			var w: float = sqrt(q[0] * q[0] + q[1] * q[1] + q[2] * q[2])
+			var part: float = (absf(WorldStore.parts(S, q[0] / w, q[1] / w, q[2] / w)[1]) / BH if a[5] or b[5] else _depth(S, q[0] / w, q[1] / w, q[2] / w)) / _need(b[4], r.tier)
+			if a[5] or b[5]:
+				if part > 0.2:
+					_span(dug, at_)
+				if part > 0.5:
+					_span(dugDeep, at_)
+			else:
+				if part < 0.2:
+					_span(bare, at_)
+				if part < 0.5:
+					_span(thin, at_)
+	r["bare"] = bare
+	r["thin"] = thin
+	r["dug"] = dug
+	r["dugDeep"] = dugDeep
+	r["hops"] = hops
+	if not ways.is_empty():
+		r["under0"] = snappedf(absf(WorldStore.parts(S, ways[-1][1], ways[-1][2], ways[-1][3])[1]) / BH, 0.01)
 	r["deep"] = at   # bh deep at a tenth, a quarter, half, three quarters and all but the end of the slide
 	r["ground"] = looks
