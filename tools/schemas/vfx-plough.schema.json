@@ -31,6 +31,8 @@
     "turf_share",
     "grass_face",
     "bright",
+    "bright_lift",
+    "settle_ticks",
     "edge_bh",
     "close_bh",
     "rise_ticks",
@@ -49,6 +51,8 @@
   ],
   "properties": {
     "version": {"const": 1},
+    "settle_ticks": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 600}, "minItems": 3, "maxItems": 3},
+    "bright_lift": {"type": "number", "minimum": 0, "maximum": 0.6},
     "tip_dim": {"type": "number", "minimum": 0, "maximum": 0.6},
     "grass_tip": {"type": "number", "minimum": 0, "maximum": 1.6},
     "pile_size_bh": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 2, "maxItems": 2},

@@ -20,7 +20,8 @@ const DEFAULTS: Dictionary = {
 	"end_big": 1.3,
 	"lay_bh": [0.07, 0.12],         # how far a piece may follow the ground up or down from its middle: the far lip, the near lip
 	"hang_share": 0.6,              # on the near lip, how often a place's first piece hangs over the edge (the others lie out on the ground)
-	"bright": ["forest", "jungle"],  # where the ground's grass is too dark to show on the sods: they take its brighter one
+	"bright": ["forest", "jungle"],  # where the ground's grass is too dark to show on the sods: they take it lightened
+	"bright_lift": 0.22,
 	"crumbs": [0.15, 0.3, 0.6, 1.0],  # by the thrower's tier: how often a piece has a crumb broken off beside it
 	"crumb_size": 0.35,
 	"end_clear_bh": 1.5,             # nothing lies this near where the body stops
@@ -252,7 +253,7 @@ static func shape(rng: SimRng, kind: String, id: int, dir: float, side: float, s
 	var grass: Color = VfxSkid.pal_of(id)["top"]
 	for name in c["bright"]:
 		if RenderBiomeLook.id_of(str(name)) == id:
-			grass = VfxSkid.pal_of(id)["lit"]
+			grass = grass.lightened(float(c["bright_lift"]))
 	var p := Piece.new()
 	p.kind = kind
 	var long_: float = bh * float(c["long_bh"]) * size * rng.range_(0.85, 1.0)

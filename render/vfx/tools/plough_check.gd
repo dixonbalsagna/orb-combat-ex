@@ -170,6 +170,13 @@ func _plough_rows() -> void:
 	view.ground_over = func(_x, _z): return 0.0
 	view.update(four, S, x0 + 30.0 * bh, 8000.0)
 	_check(view.drawn >= four.pieces.size() * 0.9 and view.get_child_count() == 2, "the view draws them in two instanced meshes (%d)" % view.drawn)
+	view.ground_over = func(_x, _z): return 60.0      # the ground rises under what lies there, as the end's heap does
+	for t in range(int(c["settle_ticks"][2])):
+		four.tick += 1
+		view.update(four, S, x0 + 30.0 * bh, 8000.0)
+	var lain: Array = four.pieces.filter(func(p): return not is_nan(p.y0) and four.at(p).k >= 1.0)
+	var up: int = lain.filter(func(p): return p.y1 == 60.0).size()
+	_check(not lain.is_empty() and up == lain.size(), "what has landed rises with the ground within %d ticks: %d of %d" % [int(c["settle_ticks"][2]), up, lain.size()])
 	view.clear()
 	_check(view.drawn == 0, "a new match leaves none")
 	view.queue_free()

@@ -96,12 +96,17 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 	plough.field = _field
 	var bh: float = VfxSkidSteps.BH
 	var list: Array = []          # [x, y, z, size, turf, basis, side, top]
+	var settle: Array = VfxPlough.cfg()["settle_ticks"]      # [every so many ticks while newly landed, for how long, every so many after]
+	var nth: int = 0
 	for p: VfxPlough.Piece in plough.pieces:
+		nth += 1
 		var a: Dictionary = plough.at(p)
 		if absf(SimWrap.sdx(cam_x, a.x)) > half_w + 200.0:
 			continue
 		if is_nan(p.y0):      # read once: where it leaves the ground and where it lands
 			p.y0 = _ground(S, p.x0, p.z0)
+			p.y1 = _ground(S, p.x1, p.z1)
+		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
 			p.y1 = _ground(S, p.x1, p.z1)
 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
 		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat])

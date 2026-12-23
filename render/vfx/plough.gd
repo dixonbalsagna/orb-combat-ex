@@ -21,6 +21,7 @@ const DEFAULTS: Dictionary = {
 	"turf_share": 0.22,                  # pieces that are flaps of turf, grass up
 	"grass_face": 0.12,                  # and of the clods, those with grass on a face: about one in three carry grass in all
 	"bright": ["forest", "jungle"],      # biomes whose turf takes the brighter grass
+	"bright_lift": 0.22,                 # how much brighter than the ground's own green
 	"pile_size_bh": [0.36, 0.66],        # a lump of the pile, smallest to biggest
 	"crumbs": 0.9,                       # small bits of earth among them, this many to a lump
 	"crumb_bh": [0.13, 0.27],
@@ -29,6 +30,7 @@ const DEFAULTS: Dictionary = {
 	"pile_turf_share": 0.32,             # in the pile more are sods, and more carry grass, than of what is thrown
 	"pile_grass_face": 0.34,
 	"grass_tip": 0.75,                   # a grassed lump lying in the pile leans its grass to the camera by this, radians: it looks level
+	"settle_ticks": [6, 45, 40],         # a landed piece reads its height again: every 6 ticks for its first 45, then every 40
 	"tip_dim": 0.22,                     # and that grass is the biome's own green, this much darker to sit with the ground round it
 	"sand_flat": 0.6,                    # on sand the pile is wider than high: this share of a lump's height
 	"sand_size": 1.3,                    # and this much larger
@@ -249,7 +251,7 @@ static func colours(rng: SimRng, kind: String, id: int, turf: bool, grass_face: 
 	var tones: Array = RenderCraterBands.tones_of(id)      # topsoil or paving, subsoil, rock A, rock B
 	var grass: Color = VfxSkid.pal_of(id)["top"]
 	if RenderBiomeLook.name_of(id) in cfg()["bright"]:
-		grass = VfxSkid.pal_of(id)["lit"]
+		grass = (grass as Color).lightened(float(cfg()["bright_lift"]))
 	var soil: Color = tones[1]
 	match kind:
 		"sand":
