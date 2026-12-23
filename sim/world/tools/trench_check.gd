@@ -180,7 +180,7 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array 
 	f.splashed = PackedInt32Array([WorldBrunt.MARK_THROWN] if mark else [])
 	var y0: float = f.y
 	var n0: int = S.storeN
-	var r: Dictionary = {"up": 0.0, "apex": 0.0, "len": 0.0, "trench": 0.0, "how": "", "v": 0.0, "end": Vector2.ZERO, "over": 0.0, "hopped": 0, "under": 0.0, "underT": 0, "path": [], "down": [], "rise": 0.0}
+	var r: Dictionary = {"up": 0.0, "apex": 0.0, "len": 0.0, "trench": 0.0, "how": "", "v": 0.0, "end": Vector2.ZERO, "over": 0.0, "hopped": 0, "under": 0.0, "underT": 0, "wetFirst": false, "path": [], "down": [], "rise": 0.0}
 	var touch: float = NAN
 	var leftY: float = NAN   # where he last left the ground
 	for _t in range(900):
@@ -189,6 +189,8 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array 
 		WorldContact.stepFighter(S, f, SimConst.DT)
 		S.tick += 1
 		for e in S.out.fx:
+			if String(e.type) == "bounce" and String(e.get("surface")) == "water" and is_nan(touch):
+				r["wetFirst"] = true
 			if String(e.type) == "journey_end":
 				r.how = String(e.kind)
 				r.v = was
@@ -229,6 +231,40 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array 
 
 func _good(r: Dictionary) -> bool:
 	return r.len > 1.0 and r.up <= 5.0 and r.trench >= r.len / 3.0 and not (r.how == "wall" and r.v > 900.0)
+
+
+## A throw out of shallow water skips off it before it first touches the ground (Combat, 22 December 2026; docs/combat/pending/water-skip/). The skip counted as its first contact, so no landing force was
+## taken where it came down and nothing was dug. QA's three places on planet 4, both ways, tiers 2 to 4.
+func _skip() -> void:
+	WorldTrench.setOn(true)
+	var T: Dictionary = WorldTrench.data().thrown
+	var P: Dictionary = WorldTrench.data().plow
+	var was: Array = [bool(T.enabled), bool(P.enabled)]
+	T["enabled"] = true
+	P["enabled"] = true
+	var skipped: int = 0
+	var marked: int = 0
+	var rows: String = ""
+	for x in [22720.0, 31680.0, 32960.0]:
+		for way in [1.0, -1.0]:
+			for t in [2.0, 3.0, 4.0]:
+				var S: SimState = SimCore.createSim()
+				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+				var y0: float = WorldTerrain.groundY(S, x)
+				var r: Dictionary = _send(S, x, way, t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
+				if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+					var deep: float = 0.0
+					for i in r.path.size():
+						if r.down[i]:
+							deep = maxf(deep, WorldContact._grooveAt(S, r.path[i].x) / 75.0)
+					skipped += 1
+					marked += 1 if deep >= 0.25 else 0
+					rows += " x%.0f%+.0ft%.0f:%.0f/%.2f" % [x, way, t, r.len, deep]
+				SimCore.dispose(S)
+	T["enabled"] = was[0]
+	P["enabled"] = was[1]
+	print("  note: skipped off water, then slid (spot, way, tier: bh slid / deepest groove under its way, bh):%s" % rows)
+	ok(skipped >= 3 and marked == skipped, "a throw that skips off water and then lands takes its landing force there: it leaves a trench (%d of %d)" % [marked, skipped])
 
 
 ## The highest ground of the hole at `at` as it was dug (its lip), and how far over that a run's path went while near it, bh.
@@ -982,6 +1018,7 @@ func _init() -> void:
 	_hops()
 	_slope()
 	_shortStretch()
+	_skip()
 	WorldTrench.setOn(false)
 	print("TRENCH: %d check(s) failed" % bad)
 	end_check(0 if bad == 0 else 1)

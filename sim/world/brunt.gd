@@ -60,6 +60,7 @@ const BRUNT_STRINGS: Dictionary = {   # the switches that are words: their value
 const MARK_TOWER: int = -1                 # in Fighter.splashed (a list of building ids): a -1 for each tower this flight went through ...
 const MARK_HOUSE: int = -2                 # ... and a -2 for each house
 const MARK_THROWN: int = -4                # ... and one -4 on a player's throw along the ground, with trench.json plow on: how it meets a crater (WorldContact)
+const MARK_LANDED: int = -5                # ... and one -5 once that thrown body has had its first touch of the ground: a skip off water before it is not one (WorldContact)
 const MARK_ROOF: int = -3                  # ... and one -3 on a launch aimed down into a roof (the roof send)
 const MARK_PASS: int = -500000             # ... and MARK_PASS minus a building's index on a flight that went through it with the projectile meeting on (S.meetOn): it is not met again
 const MARK_DOWN: int = -100000             # ... and MARK_DOWN minus how far from its first touch a thrown body last came down again (WorldContact, the deeper trench: its stretch starts there)

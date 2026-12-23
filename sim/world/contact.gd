@@ -1541,7 +1541,10 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 	f.contactT = 0
 	var sea: bool = WorldTerrain.seaAt(S, f.x)
 	var E: float = WorldCrater.impactEnergy(sp, tier, S)
-	if first:
+	var landing: bool = first or (b.thrown and not f.splashed.has(WorldBrunt.MARK_LANDED))   # a throw that skipped off water first: the game counts the skip as its first contact, so the slide starts here
+	if landing and b.thrown:
+		f.splashed.append(WorldBrunt.MARK_LANDED)
+	if landing:
 		f.slideE = E
 		f.slideX0 = f.x
 		f.slideD = 0.0
