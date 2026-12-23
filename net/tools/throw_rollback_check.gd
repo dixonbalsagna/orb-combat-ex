@@ -5,11 +5,14 @@ extends SceneTree
 ## once: the same send, the same end of the slide, every tick's digest, the whole state's hash and the ground. Two sessions with the LAN game's
 ## own settings, no transport: the inputs are handed across by hand, so how late they are is exact.
 ##
-## Run: godot --headless --path . --script res://net/tools/throw_rollback_check.gd -- [--trial] [--stack] [--negative-control]
+## Run: godot --headless --path . --script res://net/tools/throw_rollback_check.gd -- [--trial] [--stack] [--entry] [--house] [--negative-control]
 ## Cases: a standing rival at tier 1 and at tier 3 (thrown along the ground), and one over the sea (sent across).
 ## --stack: World's trench and slide-out on, at tiers 3 and 4 (a tree without the trench fails); both sticks also move for a few ticks
 ## mid-slide, so each PC takes back ticks in which the ground was being dug. Implies --trial, which turns the trench and the slide-out on; stay-down is
 ## the trench's own.
+## --entry: --stack, begun as the game begins a match (World's baked start, the entrance skipped), so both stand in the holes they landed in: the throw from the
+## rival's hole, each way (one of them across the thrower's), tiers 2 to 4.
+## --house: --stack with a house in the way, tiers 2 to 4; the mid-slide ticks are the ones the house is first hit in.
 ## --trial: the same with Orb's trial switches all on (net/tools/trial.gd), as a build that is played has them.
 ## --negative-control: (with --stack the ground must differ too) from the release's arrival on, the other PC runs no tick again (NetSession.rollbackOn off), with everything before it
 ## corrected as usual, so the one thing not run again is the release. Every case must then differ.
@@ -33,6 +36,19 @@ const STACK_CASES: Array = [
 	{"what": "tier 3, a standing rival, on the trench", "seat": 1, "tier": 3.0, "sea": false, "fam": "throw"},
 	{"what": "tier 4, a standing rival, on the trench", "seat": 0, "tier": 4.0, "sea": false, "fam": "throw"},
 ]
+const ENTRY_CASES: Array = [
+	{"what": "tier 2, from the entrance's hole, one way", "seat": 1, "tier": 2.0, "sea": false, "fam": "throw", "entry": true, "dir": 1.0},
+	{"what": "tier 2, from the entrance's hole, the other way", "seat": 0, "tier": 2.0, "sea": false, "fam": "throw", "entry": true, "dir": -1.0},
+	{"what": "tier 3, from the entrance's hole, one way", "seat": 1, "tier": 3.0, "sea": false, "fam": "throw", "entry": true, "dir": 1.0},
+	{"what": "tier 3, from the entrance's hole, the other way", "seat": 0, "tier": 3.0, "sea": false, "fam": "throw", "entry": true, "dir": -1.0},
+	{"what": "tier 4, from the entrance's hole, one way", "seat": 1, "tier": 4.0, "sea": false, "fam": "throw", "entry": true, "dir": 1.0},
+	{"what": "tier 4, from the entrance's hole, the other way", "seat": 0, "tier": 4.0, "sea": false, "fam": "throw", "entry": true, "dir": -1.0},
+]
+const HOUSE_CASES: Array = [
+	{"what": "tier 2, a house in the way", "seat": 0, "tier": 2.0, "sea": false, "fam": "throw", "house": true},
+	{"what": "tier 3, a house in the way", "seat": 1, "tier": 3.0, "sea": false, "fam": "throw", "house": true},
+	{"what": "tier 4, a house in the way", "seat": 0, "tier": 4.0, "sea": false, "fam": "throw", "house": true},
+]
 
 var stack: bool = false
 var fails: int = 0
@@ -48,7 +64,9 @@ func ok(c: bool, what: String) -> void:
 func _init() -> void:
 	var negative: bool = "--negative-control" in OS.get_cmdline_user_args()
 	print("Orb Combat EX throw rollback check   Godot %s%s" % [Engine.get_version_info().string, "   negative control" if negative else ""])
-	stack = "--stack" in OS.get_cmdline_user_args()
+	var entry: bool = "--entry" in OS.get_cmdline_user_args()
+	var house: bool = "--house" in OS.get_cmdline_user_args()
+	stack = entry or house or "--stack" in OS.get_cmdline_user_args()
 	var trial: bool = stack or "--trial" in OS.get_cmdline_user_args()
 	if trial:
 		var why: String = NetTrial.apply(true)
@@ -68,7 +86,7 @@ func _init() -> void:
 		print("      trench on by the trial setup")
 	DirStick.throwForce = 1
 	var differed: int = 0
-	var cases: Array = STACK_CASES if stack else CASES
+	var cases: Array = ENTRY_CASES if entry else (HOUSE_CASES if house else (STACK_CASES if stack else CASES))
 	for c in cases:
 		differed += 1 if _case(c, negative) else 0
 	DirStick.throwForce = -1
@@ -88,6 +106,8 @@ func _case(c: Dictionary, negative: bool) -> bool:
 	var one: Dictionary = _alone(spec)   # one PC that knows at once: it finds where to stand and the tick the charge is full
 	if stack and not one.is_empty() and one.launched >= 0 and one.end >= 0:
 		spec.M = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+		if c.get("house", false) and one.hit >= 0:
+			spec.M = one.hit - 2   # ... or the ticks the house is first hit in
 		one = _alone(spec)
 	if one.is_empty():
 		return false
@@ -173,12 +193,79 @@ func _case(c: Dictionary, negative: bool) -> bool:
 			var pieces: int = 0   # trench records written in the ticks run again: the store only grows, so they are the ones between the two counts
 			for k in range(int(one.stores.get(M - 1, 0)), int(one.stores.get(M + LATE - 1, 0))):
 				pieces += 1 if int(Sa.store[k * WorldStore.STRIDE]) == WorldStore.KIND_TRENCH else 0
-			ok(not ra.is_empty() and not rb.is_empty() and pieces > 0, "%s: mid-slide, both PCs took back ticks %d to %d and ran them again, and the trench was being dug in them (%d pieces written)" % [c.what, M, M + LATE - 1, pieces])
+			if c.get("house", false):   # here the ticks are the hit's own, which can come before the body is down: the house's rows are below
+				ok(not ra.is_empty() and not rb.is_empty(), "%s: both PCs took back ticks %d to %d and ran them again (%d trench pieces written in them)" % [c.what, M, M + LATE - 1, pieces])
+			else:
+				ok(not ra.is_empty() and not rb.is_empty() and pieces > 0, "%s: mid-slide, both PCs took back ticks %d to %d and ran them again, and the trench was being dug in them (%d pieces written)" % [c.what, M, M + LATE - 1, pieces])
+	if c.get("house", false) and not negative:
+		var H: int = one.hit
+		ok(H >= int(spec.M) and H < int(spec.M) + LATE and not one.struck.is_empty(), "%s: a house was hit at tick %d, one of the ticks both PCs ran again (%d to %d); %d hurt" % [c.what, H, spec.M, int(spec.M) + LATE - 1, one.struck.size()])
+		ok(_houses(Sa, one.struck) == one.houses and _houses(Sb, one.struck) == one.houses, "%s: what is left of it, whole and floor by floor, is the same on all three" % c.what)
 	a.close()
 	b.close()
 	SimCore.dispose(Sa)
 	SimCore.dispose(Sb)
 	return not same and not (stack and sameGround)   # --stack's control: the ground must differ too, or it proves nothing about the trench
+
+
+## The case's setup. An entrance case is composed as the game composes one: the planet's baked start in it, and the entrance, skipped.
+func _setupOf(spec: Dictionary) -> Dictionary:
+	var d: Dictionary = su.duplicate(true)
+	if spec.get("entry", false):
+		WorldStarts.data()["enabled"] = true
+		d["intro"] = "skip"
+		var st: Dictionary = WorldStarts.baked(d)
+		if not st.is_empty():
+			d["arena"] = st.arena
+	return d
+
+
+## [x, the way, the rival's height] after the entrance, where the rival stands in its own hole; fills spec.from (the entrance's end) and spec.hold.
+func _entrySpot(spec: Dictionary) -> Array:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, _setupOf(spec))
+	var n: int = 0
+	while n < 1200 and S.intro != null and S.intro.left > 0:
+		SimCore.step(S, [NetSession.intentOf(NetSession.NEUTRAL, 0), NetSession.intentOf(NetSession.NEUTRAL, 0)])
+		n += 1
+	var D = S.fighters[1 - int(spec.seat)]
+	spec["from"] = n
+	spec["hold"] = n + HOLD_FROM
+	var sunk: float = WorldContact.aroundY(S, D.x) - D.y
+	print("      %s: the entrance ends at tick %d, the rival %.1f bh under the ground around" % [spec.what, n, sunk / BH])
+	var out: Array = [D.x, float(spec.dir), D.y]
+	SimCore.dispose(S)
+	return out
+
+
+## Open flat ground with a house 500 to 1800 units on and none before it. [x, the way, y]; [] when the planet has none.
+func _houseSpot(S: SimState, skip: int) -> Array:
+	var steep: float = tan(deg_to_rad(16.0)) * 256.0
+	var last: float = -1.0e9
+	var found: int = 0
+	for i in range(int(SimConst.W / 80.0)):
+		var x: float = SimWrap.wrap(float(i) * 80.0)
+		if absf(SimWrap.sdx(last, x)) <= 1500.0:
+			continue
+		for way in [1.0, -1.0]:
+			var span := func(a: float, b: float) -> Array: return WorldStructures.along(S, SimWrap.wrap(x + minf(way * a, way * b)), SimWrap.wrap(x + maxf(way * a, way * b)), 10.0)
+			if not span.call(-300.0, 450.0).is_empty() or span.call(550.0, 1800.0).is_empty():
+				continue
+			var good: bool = true
+			for k in range(-4, 56):
+				var xk: float = SimWrap.wrap(x + way * 32.0 * float(k))
+				var g: float = WorldTerrain.groundY(S, xk)
+				if WorldTerrain.seaAt(S, xk) or WorldWater.surfaceAt(S, xk) > g + 1.0 or absf(g - WorldTerrain.groundY(S, SimWrap.wrap(xk - way * 256.0))) > steep:
+					good = false
+					break
+			if not good:
+				continue
+			last = x
+			found += 1
+			if found > skip:
+				return [x, way, WorldTerrain.groundY(S, x)]
+			break
+	return []
 
 
 ## One PC: the stick held toward the rival until the charge is full, then let go. Fills in where the two stand (spec.x, way, y), the release
@@ -189,10 +276,14 @@ func _alone(spec: Dictionary) -> Dictionary:
 	spec["y"] = 0.0
 	spec["R"] = MOST
 	spec["last"] = MOST
+	spec["from"] = 0
+	spec["hold"] = HOLD_FROM
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, su.duplicate(true))
-	var spot: Array = _spot(S, bool(spec.sea), int(spec.seat))
+	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, _setupOf(spec))
+	var spot: Array = [] if spec.get("entry", false) else (_houseSpot(S, int(spec.tier) - 2) if spec.get("house", false) else _spot(S, bool(spec.sea), int(spec.seat)))
 	SimCore.dispose(S)
+	if spec.get("entry", false):
+		spot = _entrySpot(spec)
 	if spot.is_empty():
 		ok(false, "%s: no place on this planet for it" % spec.what)
 		return {}
@@ -205,9 +296,12 @@ func _alone(spec: Dictionary) -> Dictionary:
 	var launched: int = -1
 	var end: int = -1
 	var from: float = spec.x
+	var hit: int = -1   # the first tick of the slide a building is hurt
+	var struck: Array = []   # the buildings hurt
+	var hp0 := PackedFloat64Array()
 	for t in range(MOST):
 		var A = S.fighters[seat]
-		if spec.R == MOST and t > HOLD_FROM + 2 and (DirBeamMove.stage(A) >= DirBeamMove._g(A, DirBeamMove.M_COUNT) and DirBeamMove._g(A, DirBeamMove.M_COUNT) > 0 if DirBeamMove.strikeOn() else t >= HOLD_FROM + 60):
+		if spec.R == MOST and t > int(spec.hold) + 2 and (DirBeamMove.stage(A) >= DirBeamMove._g(A, DirBeamMove.M_COUNT) and DirBeamMove._g(A, DirBeamMove.M_COUNT) > 0 if DirBeamMove.strikeOn() else t >= int(spec.hold) + 60):
 			spec.R = t
 		_pin(S, t, spec)
 		var mine: Array = _stick(t, spec)
@@ -215,8 +309,14 @@ func _alone(spec: Dictionary) -> Dictionary:
 		if t >= DELAY:
 			ins[seat] = NetSession.intentOf(mine[0], mine[1])
 			ins[1 - seat] = NetSession.intentOf(_other(t, spec), 0)
+		hp0 = S.bHp.duplicate()
 		SimCore.step(S, ins)
 		_note(S, t, spec, rec)
+		if launched >= 0 and end < 0 and S.bHp != hp0:
+			hit = t if hit < 0 else hit
+			for bi in range(S.bHp.size()):
+				if S.bHp[bi] != hp0[bi] and not struck.has(bi):
+					struck.append(bi)
 		S.out.fx.clear()
 		S.out.feed.clear()
 		var D = S.fighters[1 - seat]
@@ -230,15 +330,23 @@ func _alone(spec: Dictionary) -> Dictionary:
 		if spec.R < MOST and launched < 0 and t > spec.R + 200:
 			break
 	var out: Dictionary = {"dig": rec.dig, "end": end, "state": String(S.fighters[1 - seat].state), "far": absf(SimWrap.sdx(from, S.fighters[1 - seat].x)),
-		"launched": launched, "stores": rec.store, "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec)}
+		"launched": launched, "stores": rec.store, "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec), "hit": hit, "struck": struck, "houses": _houses(S, struck)}
 	SimCore.dispose(S)
 	return out
+
+
+## The named buildings' strength, whole and floor by floor.
+func _houses(S: SimState, which: Array) -> String:
+	var v: PackedStringArray = []
+	for bi in which:
+		v.append("%d:%s:%s" % [bi, str(S.bHp[bi]), str(S.bFdmg[bi])])
+	return ",".join(v)
 
 
 ## A match with the two standing where the case puts them, the thrower a body and a quarter short of the rival.
 func _world(spec: Dictionary) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, su.duplicate(true))
+	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, _setupOf(spec))
 	var A = S.fighters[int(spec.seat)]
 	var D = S.fighters[1 - int(spec.seat)]
 	for f in S.fighters:
@@ -246,6 +354,8 @@ func _world(spec: Dictionary) -> SimState:
 		f.hp = 100000.0
 		f.ki = 100.0
 	A.tier = float(spec.tier)
+	if spec.get("entry", false):   # the entrance places them; _pin takes over when it ends
+		return S
 	D.x = float(spec.x)
 	D.y = float(spec.y)
 	A.x = SimWrap.wrap(D.x - float(spec.way) * 95.0)
@@ -258,8 +368,13 @@ func _world(spec: Dictionary) -> SimState:
 func _pin(S: SimState, t: int, spec: Dictionary) -> void:
 	var A = S.fighters[int(spec.seat)]
 	var D = S.fighters[1 - int(spec.seat)]
-	if t > int(spec.last) or D.state == "launched":
+	if t < int(spec.from) or t > int(spec.last) or D.state == "launched":
 		return
+	if spec.get("entry", false):
+		A.tier = float(spec.tier)
+		if t <= int(spec.R):   # placed until the release: from there the throw moves them
+			A.x = SimWrap.wrap(float(spec.x) - float(spec.way) * 95.0)
+			A.y = maxf(float(spec.y), WorldTerrain.groundY(S, A.x))
 	D.x = float(spec.x)
 	D.y = float(spec.y)
 	D.vx = 0.0
@@ -273,10 +388,10 @@ func _pin(S: SimState, t: int, spec: Dictionary) -> void:
 func _stick(t: int, spec: Dictionary) -> Array:
 	var i := SimIntent.new()
 	var R: int = int(spec.R)
-	if t >= HOLD_FROM and t <= R:
+	if t >= int(spec.hold) and t <= R:
 		i.rsDir = SimStrikeRead.RIGHT if float(spec.way) > 0.0 else SimStrikeRead.LEFT
-		i.rsLevel = 3 if t >= HOLD_FROM + 60 or t == R else 0
-		i.rsStart = t == HOLD_FROM
+		i.rsLevel = 3 if t >= int(spec.hold) + 60 or t == R else 0
+		i.rsStart = t == int(spec.hold)
 		i.rsHeld = t < R
 		i.rsRelease = t == R
 	if int(spec.M) >= 0 and t >= int(spec.M) and t < int(spec.M) + MID:

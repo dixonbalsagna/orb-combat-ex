@@ -1562,6 +1562,14 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --stack'
       - name: Throw rollback on the trench, negative control (a release heard and not run again must be seen, in the ground too)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --stack --negative-control'
+      - name: Throw rollback from the entrance's holes (as the game begins a match, both ways at tiers 2 to 4, late release and mid-slide; Netcode)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --entry'
+      - name: Throw rollback from the entrance's holes, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --entry --negative-control'
+      - name: Throw rollback with a house in the way (tiers 2 to 4, the ticks it is hit in are run again; Netcode)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --house'
+      - name: Throw rollback with a house in the way, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --house --negative-control'
 
   net-8:
     name: Network checks 8 (the trial setup's desync row on p120, the field desync pair)
