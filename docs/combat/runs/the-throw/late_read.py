@@ -1,5 +1,6 @@
 """Reads late_throw.gd's and first_throw.gd's logs (Combat, 22 December 2026; docs/combat/the-throw.md sections 8 to 10).
-  python late_read.py <log> [<log> ...] [--before <log> ...] [--list]   the counts; with --before, the same counts of the older run beside them; --list, every throw over 5 bh up or not good
+  python late_read.py <log> [<log> ...] [--before <log> ...] [--list] [--same <log> ...]   the counts; with --before, the same counts of the older run beside them; --list, every throw over 5 bh up or not good;
+  --same, first throws row by row against an older run: whose length, height or stop changed
 A good throw: a trench at least a third as long as the slide, a slide over 5 bh, and no stop over 900 u/s."""
 import json, sys
 
@@ -17,6 +18,33 @@ def load(files):
 def good(r): return r.get('trench', 0) >= r['len'] / 3 and r['len'] > 5 and r['v'] <= 900
 def high(r): return r['offHigh'] if 'offHigh' in r else max([r['high']] + [l['high'] for l in r['leaves']])   # a bounce as they land counts: the probe's own `high` starts at the first slide
 def ups(Q): return sum(high(r) > 5 for r in Q)
+
+
+END = {1: .5, 2: .7, 3: .9, 4: 1.2}   # Game Design's end size, ground-that-breaks.md section 1.9: the depth until 3 bh before the body, on rock and soil
+COPY = {1: 0, 2: .35, 3: .55, 4: .8}   # ... and the least of it for the 26 December copy
+SHARE = {'paving': .7, 'sand': .5, 'rubble': .8, 'ice': .25, 'frost': .7, 'ash': .8, 'crust': .8, 'shingle': .7}   # trench.json's ground table, depth; the rest 1
+
+
+def deep3(R):
+    """The depth 3 bh before the body, by tier, against Game Design's end size for the ground there."""
+    R = [r for r in R if 'deep3' in r]
+    for t in sorted(set(r['tier'] for r in R)):
+        Q = [r for r in R if r['tier'] == t]; d = sorted(r['deep3'] for r in Q)
+        need = lambda r, T: min(T[t] * SHARE.get(r['look3'], 1), .3 if r['look3'] == 'ice' else 9) - .005
+        print('    tier %d, 3 bh before the body: least %.2f, middle %.2f, most %.2f bh; at the end size %d of %d, at the copy\'s least %d; in the air over it %d%s' % (
+            t, d[0], d[len(d) // 2], d[-1], sum(r['deep3'] >= need(r, END) for r in Q), len(Q), sum(r['deep3'] >= need(r, COPY) for r in Q), sum(r['air3'] for r in Q), '; READ OFF THE SPOT %d' % sum(abs(r['at3'] - 3) > .5 for r in Q) if any(abs(r['at3'] - 3) > .5 for r in Q) else ''))
+
+
+def same(new, old):
+    k = lambda r: (r['planet'], r['side'], r['tier'], r.get('arm', 'game'))
+    O = {k(r): r for r in load(old)[1]}; N = [r for r in load(new)[1] if k(r) in O]
+    print('== THE SAME THROWS, row by row: %d' % len(N))
+    if not N: sys.exit('no throw is in both')
+    F = ['len', 'offHigh', 'how', 'v', 'bounces']
+    for a in sorted(set(k(r)[3] for r in N)):
+        Q = [r for r in N if k(r)[3] == a]; ch = [r for r in Q if any(r[f] != O[k(r)][f] for f in F)]
+        print('%s: %d of %d unchanged in length, height and stop' % (a, len(Q) - len(ch), len(Q)))
+        for r in ch: print('    planet %2d tier %d %-4s: %s' % (r['planet'], r['tier'], r['side'], ', '.join('%s %s -> %s' % (f, O[k(r)][f], r[f]) for f in F if r[f] != O[k(r)][f])))
 
 
 def late_line(name, R):
@@ -53,7 +81,7 @@ def show(title, files, full):
             Q = [r for r in R if r['tier'] == t]
             m = lambda k: sorted(r[k] for r in Q)[len(Q) // 2]
             print('  tier %d: %d of %d good, %d over 5 bh up; middle slide %.0f bh, trench %.0f' % (t, sum(map(good, Q)), len(Q), ups(Q), m('len'), m('trench')))
-        buried(R)
+        buried(R); deep3(R)
         if full:
             for r in R:
                 if high(r) > 5 or not good(r): print(row(r))
@@ -86,7 +114,10 @@ def show(title, files, full):
 a = sys.argv[1:]
 full = '--list' in a
 a = [x for x in a if x != '--list']
+j = a.index('--same') if '--same' in a else len(a)
+older = a[j + 1:]; a = a[:j]
 if not a: sys.exit(__doc__)
 i = a.index('--before') if '--before' in a else len(a)
 if a[i + 1:]: show('BEFORE', a[i + 1:], False)
 show('NOW' if a[i + 1:] else 'THE RUN', a[:i], full)
+if older: same(a[:i], older)

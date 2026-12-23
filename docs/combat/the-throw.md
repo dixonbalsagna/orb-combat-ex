@@ -54,15 +54,16 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 | :--- | ---: | ---: | ---: | ---: |
 | The rule's size where he touches, rock | 2.6 x 0.8 | 3.6 x 1.1 | 5.1 x 1.6 | 7.1 x 2.2 |
 | **Rock: just past the scoop, the biggest you see** | 2.4 x 0.8 | 3.4 x 1.1 | **4.8 x 1.5** | 6.7 x 2.1 |
-| where the trench ends | 1.9 x 0.5 | 2.3 x 0.7 | **3.0 x 0.9** | 4.0 x 1.2 |
+| the end size, until 3 bh before the body | 1.9 x 0.5 | 2.3 x 0.7 | **3.0 x 0.9** | 4.0 x 1.2 |
 | The rule's size where he touches, soil | 3.1 x 0.8 | 3.8 x 1.1 | 5.1 x 1.6 | 7.1 x 2.2 |
 | **Soil: just past the scoop** | 3.0 x 0.7 | 3.7 x 1.0 | 4.8 x 1.5 | 6.7 x 2.1 |
-| where the trench ends | 2.4 x 0.5 | 2.8 x 0.7 | 3.4 x 0.9 | 4.1 x 1.2 |
+| the end size, until 3 bh before the body | 2.4 x 0.5 | 2.8 x 0.7 | 3.4 x 0.9 | 4.1 x 1.2 |
 
 - **The table follows the ground here, not the other way round.** World's first real trenches, thrown at today's 25° on uneven ground, came out 2.8 x 0.7, 3.6 x 1.0, 4.5 x 1.4 and 6.4 x 2.0 just past the scoop. The sum for 25° on soil gives 2.9 x 0.7, 3.6 x 1.0, 4.7 x 1.4 and 6.6 x 2.0. He slows while the scoop opens, and the trench goes by his speed.
 - **It opens with a scoop about one and a half times as wide,** for the first trench's width of the way, and no deeper. It was written as twice. World's comes out at 1.5 to 1.7, because it can't open behind the spot he touched. That's enough to read as the start, and a longer scoop would only eat into the trench.
-- **The last 4 bh on rock, 3 on soil, are only a thin furrow,** because he's rolling by then. The heap lies past that.
-- **Nothing in the throw needs one constant size.** Length and time come from his speed, the ground's grip and the slope. The floor rises about 1° along the way, so it can't stop or lift anyone.
+- **The trench runs all the way to the body** (Game Design, 22 December: [ground-that-breaks.md](../design/ground-that-breaks.md) section 1.9, "All the way to the body"). It keeps at least its end size until 3 bh before them, through the roll too, then climbs evenly to level under them. This page had a thin furrow there. It's cut behind the body, so the throw keeps its length, its hops and its stop. The heap lies past the body.
+- **Not built yet.** In the runs of section 10 the trench is 8, 9, 11 and 12 bh shorter than the slide, in the middle throw at tiers 1 to 4.
+- **Nothing in the throw needs one constant size.** Length and time come from his speed, the ground's grip and the slope. The floor rises about 1° along the way, so it can't stop or lift anyone. The last 3 bh are steeper, up to 22° at tier 4, but they open behind the body and nobody rides them.
 - **The heap he stops against** is half the rule's depth where he touched (ruled 22 December): 0.4, 0.6, 0.8 and 1.1 bh at tiers 1 to 4.
 
 **Half power** gives nearly the length and depth of the tier below at full power.

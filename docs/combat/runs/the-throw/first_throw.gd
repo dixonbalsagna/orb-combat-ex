@@ -8,6 +8,7 @@ extends SceneTree
 ## list the lip rule reads (leave.rimLift), so they are ground like any other. --energy=E: today's bowl at that energy.
 ## --arms=game,try with --try=<script>:<static>=<value> (several with commas): the same throws as the game is and with those statics set, so a cure is judged throw against throw.
 ## over and under: how far above and below the ground as drawn the body was while it still counted as sliding (bh), and for how many ticks by more than half a bh; still: of the ticks under, those the hit-stop held them there; dugIn: ticks a tumble, which cuts no trench, was more than a quarter of a bh under; rest: how far off the ground they are 90 ticks after it ended.
+## deep3: the trench's depth 3 bh before the body, once it has stopped (bh), look3 the ground there, at3 how far before the body the reading really is, air3 whether the body was in the air over that spot (then nothing cut it).
 ## The trench is read from the planet's store of marks at the planet points the body passed, never at strip x: the ring may turn during a throw (World's finding, the same day).
 
 const BH: float = 75.0
@@ -180,6 +181,7 @@ func _one(planet: int, side: String, tier: int, tried: bool = false) -> Dictiona
 	r.slope20 = snappedf(_slope(S, D.x, d, 20.0), 0.1)
 	var n0: int = S.storeN
 	var path: Array = []   # each tick on the ground: [bh slid, planet point, ground]
+	var ways: Array = []   # ... and every tick from the first touch, in the air too
 	var tx: float = NAN
 	var off: int = 0
 	var was: float = NAN
@@ -227,12 +229,16 @@ func _one(planet: int, side: String, tier: int, tried: bool = false) -> Dictiona
 			if S.frame != null:
 				SimField.pointIn(S.frame, D.x)
 				path.append([absf(SimWrap.sdx(tx, D.x)) / BH, SimField.ox, SimField.oy, SimField.oz, WorldContact.lookAt(S, D.x)])
+				ways.append(path[-1] + [false])
 		elif not is_nan(tx):
+			if S.frame != null:
+				SimField.pointIn(S.frame, D.x)
+				ways.append([absf(SimWrap.sdx(tx, D.x)) / BH, SimField.ox, SimField.oy, SimField.oz, WorldContact.lookAt(S, D.x), true])
 			off += 1
 			r.offMost = maxi(r.offMost, off)
 			r.offHigh = maxf(r.offHigh, snappedf((D.y - WorldTerrain.groundY(S, D.x, D.z)) / BH, 0.01))
 	r.len = 0.0 if is_nan(tx) else snappedf(absf(SimWrap.sdx(tx, D.x)) / BH, 0.1)
-	_trench(S, r, n0, path)
+	_trench(S, r, n0, path, ways)
 	for _k in range(90):
 		SimCore.step(S, [none, none])
 		S.out.fx.clear(); S.out.feed.clear()
@@ -254,7 +260,7 @@ func _note(r: Dictionary, key: String, a: Array, b: Array, S: SimState) -> void:
 
 
 ## The trench: its length over the planet from the pieces this throw cut (their own ends), and its depth where the body passed (the deepest groove of the store there).
-func _trench(S: SimState, r: Dictionary, n0: int, path: Array) -> void:
+func _trench(S: SimState, r: Dictionary, n0: int, path: Array, ways: Array) -> void:
 	var long: float = 0.0
 	var pieces: int = 0
 	var most: float = 0.0
@@ -283,5 +289,14 @@ func _trench(S: SimState, r: Dictionary, n0: int, path: Array) -> void:
 				best = q
 		if not best.is_empty():
 			at.append(snappedf(absf(WorldStore.parts(S, best[1], best[2], best[3])[1]) / BH, 0.01))
+	var three: Array = []   # Game Design's row 27b: 3 bh before the body, not where the trench ends
+	for q in ways:
+		if three.is_empty() or absf(r.len - 3.0 - q[0]) < absf(r.len - 3.0 - three[0]):
+			three = q
+	if r.len > 3.0 and not three.is_empty():
+		r["deep3"] = snappedf(absf(WorldStore.parts(S, three[1], three[2], three[3])[1]) / BH, 0.01)
+		r["look3"] = three[4]
+		r["at3"] = snappedf(r.len - three[0], 0.1)
+		r["air3"] = three[5]
 	r["deep"] = at   # bh deep at a tenth, a quarter, half, three quarters and all but the end of the slide
 	r["ground"] = looks
