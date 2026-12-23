@@ -2684,6 +2684,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	if sliding and not _sp_was:   # once a journey: a hop off a crest or a second touch carries on from the beat he was in
 		_sp_dir = 1.0 if f.vx > 0.0 else -1.0
 		_sp_v0 = float(f.slide)
+		_sp_touch = maxf(_sp_touch, _sp_v0)
 		var backwards: bool = _sp_dir * m < 0.0   # he travels behind himself, boots toward the foe: the shapes are drawn for that
 		_sp_beat = ("short" if _sp_v0 < float(C.short_below) else "flat") if backwards else ""
 		_sp_prev = _sp_beat
@@ -2694,6 +2695,8 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 		_sp_snap = true   # the first touch is a blow from the ground: the shape is there on that frame
 		_sp_mood = _mood_of(S, f)   # read once as the slide starts and held to its end (rulings-2026-12-22 section 1)
 	_sp_gap = 0.0 if sliding else _sp_gap + dt * 60.0
+	if f.state != "launched":
+		_sp_touch = 0.0
 	var air: bool = not sliding and f.state == "launched" and _sp_gap <= float(C.gap_ticks) and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
 	var lying: bool = f.state == "down" and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
 	_sp_was = sliding or (_sp_was and (air or lying))
@@ -2703,6 +2706,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	_sp_hop = 0.0 if grounded else _sp_hop + dt * 60.0
 	if hold and not lying:   # the slide hops: the ground beats need ground under him, and a hop is a beat of its own
 		var r: float = float(f.slide) / maxf(_sp_v0, 1.0)
+		var ploughing: float = float(f.slide) / maxf(_sp_touch, 1.0)   # the share of the first touch's speed: what holds him down in the cut
 		var age: float = (S.T - _sp_bt) * 60.0
 		var on: bool = grounded and sliding
 		var was_on: bool = _sp_on
@@ -2713,10 +2717,12 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 		var next: String = ""
 		match _sp_beat:
 			"flat":   # the first hop is where he twists round to get his boots under him
-				if (not grounded and seen) or (on and r < float(C.turn_at) and _sp_gt >= float(C.flat_ticks)):
+				if (not grounded and seen) or (on and ploughing < float(C.turn_at) and _sp_gt >= float(C.flat_ticks)):
 					next = "turn"
 			"turn":
-				if on and age >= float(C.min_ticks) and r < float(C.stand_at):
+				if on and ploughing >= float(C.turn_at):
+					next = "flat"   # back down from a hop while the ground still passes fast: he lands flat again, in the cut he is ploughing
+				elif on and age >= float(C.min_ticks) and ploughing < float(C.stand_at):
 					next = "stand"
 			"stand":   # the try fails: the ground throws him off it, a crest catches his heel, or the speed beats him
 				if seen and not grounded:
@@ -2739,7 +2745,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 		if next == "ride" and _sp_beat != "ride":
 			_sp_rv = float(C.rise_below)
 		if next != "" and (dt > 0.0 or (on and not was_on)):   # nothing moves on inside a hit-stop, but a touchdown that starts one brings its shape
-			var landing: bool = next == "stand" or (not was_on and (next == "claw" or next == "sprawl"))   # a touchdown is a blow: the shape is there on that frame, and a hit-stop holds it
+			var landing: bool = next == "stand" or (not was_on and (next == "claw" or next == "sprawl" or next == "flat"))   # a touchdown is a blow: the shape is there on that frame, and a hit-stop holds it
 			_sp_prev = _sp_beat
 			_sp_beat = next
 			_sp_bt = S.T
@@ -6395,6 +6401,7 @@ var _sp_prev: String = ""
 var _sp_u: float = 1.0
 var _sp_w: float = 0.0
 var _sp_v0: float = 0.0
+var _sp_touch: float = 0.0          # the speed of the first touch of this flight: a second touch after a long hop is still the same plough
 var _sp_bt: float = 0.0
 var _sp_dir: float = 1.0
 var _sp_x: float = 0.0

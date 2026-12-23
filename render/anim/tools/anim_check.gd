@@ -6245,6 +6245,8 @@ func _sp_run(o: Dictionary) -> Dictionary:
 	var tilt_cap: float = float(AnimData.slide.max_deg)
 	if bool(o.get("level", false)):
 		AnimData.slide.max_deg = 0.0   # the shapes alone: the staged ground is rough, and the switches change it under the body
+	if bool(o.get("hip", false)):
+		AnimData.slide.claw_below = 600.0   # this staged ground has no slide fast enough to be on the hip when the fall ends at the data's own brace speed
 	for t in range(220):
 		if f.state == "launched" or f.state == "down":
 			f.face = face
@@ -6312,7 +6314,7 @@ func _test_slide_proud() -> void:
 	var fwd: Dictionary = _sp_run({"on": true, "vx": 3000.0})
 	var other: Dictionary = _sp_run({"on": true, "vx": -3000.0, "who": 0})
 	var br: Dictionary = _sp_run({"on": false, "brace": true, "vx": -3000.0})
-	var fast: Array = [_sp_run({"on": true, "vx": -4500.0}), _sp_run({"on": true, "vx": -6000.0})]
+	var fast: Array = [_sp_run({"on": true, "vx": -4500.0}), _sp_run({"on": true, "vx": -6000.0}), _sp_run({"on": true, "vx": -3000.0, "hip": true})]
 	var spr: bool = false
 	for res in [on] + fast:
 		print("proud slide: beats %s, first speed seen in each %s" % [str(res.beats), str(res.at)])
@@ -6329,8 +6331,8 @@ func _test_slide_proud() -> void:
 		hip_vx = -4500.0
 	if fast[1].beats.has("sprawl"):
 		hip_vx = -6000.0
-	var rolled: Dictionary = _sp_run({"on": true, "vx": hip_vx, "roll": true, "level": true})
-	var slow: Dictionary = _sp_run({"on": true, "vx": hip_vx, "from_hip": true, "level": true})
+	var rolled: Dictionary = _sp_run({"on": true, "vx": hip_vx, "hip": true, "roll": true, "level": true})
+	var slow: Dictionary = _sp_run({"on": true, "vx": hip_vx, "hip": true, "from_hip": true, "level": true})
 	var jump: float = float(slow.jump)
 	print("proud slide: rolling, the lowest end of the body hangs %.1f units at most; from the hip into the brace (beats %s) the furthest end moves %.1f in a tick, the lower foot reaches %.1f" % [rolled.hang, str(slow.beats), jump, slow.sunk])
 	# the ride is one low stance on both feet (no steps), and the stop is a knee and a hand; the head stays toward the thrower (ends: head, hands, feet, pelvis;
@@ -6378,8 +6380,13 @@ func _test_slide_proud() -> void:
 	print("proud slide: " + line)
 	if int(on.slid) < 20:
 		bad.append("the long slide was not staged")
-	if not (on.beats.has("flat") and on.beats.has("stand") and on.beats.has("claw") and on.beats.has("stop")) or on.beats.has("short"):
+	if not (on.beats.has("flat") and on.beats.has("turn") and on.beats.has("stand") and on.beats.has("claw") and on.beats.has("stop")) or on.beats.has("short"):
 		bad.append("the long slide did not play its beats: %s" % str(on.beats))
+	# he ploughs on his back while the ground passes fast: nothing gets him up until about half the touch's speed, and a hop taken while still that fast lands him flat again
+	for res in [on] + fast:
+		for up in ["turn", "stand"]:
+			if res.at.has(up) and res.at.has("flat") and float(res.at[up]) > 0.6 * float(res.at.flat):
+				bad.append("up (%s) at %d of a slide that began at %d" % [up, int(res.at[up]), int(res.at.flat)])
 	if not short.beats.has("short"):
 		bad.append("the short slide has no shape of its own: %s" % str(short.beats))
 	if not fwd.beats.is_empty() or not other.beats.is_empty() or not off.beats.is_empty():
@@ -6399,6 +6406,28 @@ func _test_slide_proud() -> void:
 	ba._tumble_brace_read(bf, 10.02)
 	if int(ba.debug.get("tumble_brace", 0)) != 1 or ba._gc_hold_w <= 0.0:
 		bad.append("a skid that became a tumble did not brace once")
+	# back on the ground from a hop: still fast, he lands flat again in the cut; slow, the turn stays (the landing is read straight, the sim gives no hop to order)
+	var landed: Array = []
+	var was_proud: bool = RenderAnim.slide_proud
+	RenderAnim.slide_proud = true
+	for speed in [2500.0, 900.0]:
+		ba._sp_beat = "turn"
+		ba._sp_was = true
+		ba._sp_on = false
+		ba._sp_v0 = 3000.0
+		ba._sp_touch = 3000.0
+		ba._sp_dir = -1.0
+		ba._sp_gap = 8.0
+		ba._sp_bt = main.host.S.T
+		bf.slide = speed
+		bf.slideFeet = false
+		bf.embedT = 0
+		bf.y = WorldWater.floorAt(main.host.S, bf.x, bf.z)
+		ba._slide_layer(main.host.S, bf, 1.0 / 60.0)
+		landed.append(ba._sp_beat)
+	RenderAnim.slide_proud = was_proud
+	if landed != ["flat", "turn"]:
+		bad.append("a landing from a hop gave %s, not flat while fast and the turn once slow" % str(landed))
 	# the switches follow the data (what a trial build turns on) and stay off without it; the command line is checked by hand, a run can't give its own
 	var kept: Array = [RenderAnim.slide_proud, RenderAnim.tumble_brace]
 	RenderAnim.slide_proud = false
