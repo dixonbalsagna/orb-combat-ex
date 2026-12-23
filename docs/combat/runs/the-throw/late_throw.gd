@@ -10,8 +10,10 @@ extends SceneTree
 ## over and under: how far above and below the ground as drawn the body was while it still counted as sliding (bh), and for how many ticks by more than half a bh. still: of the ticks under, those the hit-stop held them there; dugIn: ticks a tumble, which cuts no trench, was more than a quarter of a bh under.
 ## top: the highest they rose over the spot where they left the ground, bounces on landing too (high is over the ground beneath them, and starts at the first slide).
 ## --trace=1: one line a tick of the body's path (skid or tumble, speed, height over the ground as drawn, over the ground with no crater, the hole's depth there, the slope of each a step ahead).
+## --chase=none,tap,fly and the trench's readings: as first_throw.gd's (trench_read.gd, copied beside this file). --try takes a data key too: <script>:data/thrown/enabled=false.
 ## sides: on, thrown the way they already face each other; back, the thrower stands on the rival's other side.
 
+const Trench = preload("trench_read.gd")
 const BH: float = 75.0
 
 var tries: Array = []   # [script, name, the value tried, the game's own]
@@ -78,7 +80,7 @@ func _match(planet: int) -> void:
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, int(_arg("seed", "100")) + planet, {"p1": true, "p2": true}, su)   # true: the computer plays it
 	for t in tries:   # read once the match has loaded the data
-		t[3] = t[0].get(t[1])
+		t[3] = _peek(t)
 		assert(t[3] != null, "no static " + t[1])
 	var ax0: Array = _axis(S)
 	for at in _arg("times", "60,120").split(","):
@@ -101,20 +103,49 @@ func _match(planet: int) -> void:
 			var still: NetSnapshot = NetSnapshot.take(S)
 			for side in _arg("sides", "on,back").split(","):
 				for t in _arg("tiers", "2,3,4").split(","):
-					for arm in _arg("arms", "game").split(","):
-						NetSnapshot.restore(S, still)
-						_arm(arm == "try")
-						var r: Dictionary = _throw(S, side, int(t))
-						_arm(false)
-						r.merge({"planet": planet, "at": float(at), "side": side, "tier": int(t), "arm": arm, "how0": why})
-						print("L " + JSON.stringify(r))
+					for chase in _arg("chase", "none").split(","):
+						for arm in _arg("arms", "game").split(","):
+							NetSnapshot.restore(S, still)
+							_arm(arm == "try")
+							var r: Dictionary = _throw(S, side, int(t), chase)
+							_arm(false)
+							r.merge({"planet": planet, "at": float(at), "side": side, "tier": int(t), "arm": arm, "chase": chase, "how0": why})
+							print("L " + JSON.stringify(r))
 		NetSnapshot.restore(S, fight)
 	SimCore.dispose(S)
 
 
 func _arm(on: bool) -> void:
 	for t in tries:
-		t[0].set(t[1], type_convert(t[2], typeof(t[3])) if on else t[3])
+		var v = type_convert(t[2], typeof(t[3])) if on else t[3]
+		if "/" in t[1]:
+			_table(t)[t[1].get_slice("/", t[1].get_slice_count("/") - 1)] = v
+		else:
+			t[0].set(t[1], v)
+		assert(_peek(t) == v, "not set: " + t[1])
+
+
+## The dictionary a data key sits in, looked up each time (the match may have loaded the file again).
+func _table(t: Array) -> Dictionary:
+	var at: Dictionary = t[0].call(t[1].get_slice("/", 0))
+	for k in range(1, t[1].get_slice_count("/") - 1):
+		at = at[t[1].get_slice("/", k)]
+	return at
+
+
+func _peek(t: Array):
+	return _table(t).get(t[1].get_slice("/", t[1].get_slice_count("/") - 1)) if "/" in t[1] else t[0].get(t[1])
+
+
+## What the thrower does k ticks after the send.
+func _chase(how: String, k: int, d: float, started: bool) -> SimIntent:
+	var i := SimIntent.new()
+	if how == "tap" and not started and k % 12 == 0:   # tapped again until it takes
+		i.light = true
+	elif how == "fly":
+		i.mx = d
+		i.sprint = true
+	return i
 
 
 ## Both computers let go and everything comes to rest; a rival who hangs in the air after 5 seconds is set down where they are.
@@ -162,7 +193,7 @@ func _near(S: SimState, n: int, qx: float, qy: float, qz: float) -> Array:
 	return best
 
 
-func _throw(S: SimState, side: String, tier: int) -> Dictionary:
+func _throw(S: SimState, side: String, tier: int, chase: String = "none") -> Dictionary:
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	for f in S.fighters:
@@ -180,7 +211,7 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 	for _k in range(10):
 		_step(S)
 		_clear(S)
-	var r: Dictionary = {"fam": "", "how": "", "v": 0.0, "len": 0.0, "high": 0.0, "lands": 0.0, "u0": 0.0, "cross": false, "bowl": false, "deepest": 0.0, "widest": 0.0, "leaves": [], "ghost": 0, "missed": 0, "ticks": 0, "slope2": 0.0, "slope20": 0.0, "trench": 0.0, "turn": 0.0, "dtier": int(D.tier), "wet": 0, "over": 0.0, "under": 0.0, "overT": 0, "underT": 0, "still": 0, "dugIn": 0, "top": 0.0}
+	var r: Dictionary = {"fam": "", "how": "", "v": 0.0, "len": 0.0, "high": 0.0, "lands": 0.0, "u0": 0.0, "cross": false, "bowl": false, "deepest": 0.0, "widest": 0.0, "leaves": [], "ghost": 0, "missed": 0, "ticks": 0, "slope2": 0.0, "slope20": 0.0, "trench": 0.0, "turn": 0.0, "turnSlide": 0.0, "dtier": int(D.tier), "wet": 0, "over": 0.0, "under": 0.0, "overT": 0, "underT": 0, "still": 0, "dugIn": 0, "top": 0.0}
 	var dir: int = SimStrikeRead.RIGHT if d > 0.0 else SimStrikeRead.LEFT
 	var held: int = 0
 	var top: int = 0
@@ -211,6 +242,9 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 	var n0: int = S.storeN
 	SimField.pointIn(S.frame, D.x)
 	r.u0 = snappedf(_near(S, n0, SimField.ox, SimField.oy, SimField.oz)[0], 0.01)
+	var read := Trench.new()
+	var n1: int = D.launchN
+	var started := false
 	var tx: float = NAN
 	var ax: Array = _axis(S)
 	var last: Array = [99.0, 0.0, 0.0, false]
@@ -219,11 +253,15 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 	for k in range(900):
 		var v0: float = D.slide
 		var rule: bool = WorldContact._nearRim(S, D.x)
-		_step(S)
+		_step(S, _chase(chase, k, d, started))
 		var a2: Array = _axis(S)
 		r.turn += _turn(ax, a2)
+		r.turnSlide += 0.0 if is_nan(tx) else _turn(ax, a2)
 		ax = a2
 		for e in S.out.fx:
+			if String(e.type) == "cue" and String(e.kind) == "chase" and int(e.actor) == 0:
+				started = true
+				r["chased"] = r.get("chased", []) + ["%s +%d" % [e.text, k]]
 			if e.get("actor") == null or int(e.actor) != 1:
 				continue
 			if String(e.type) == "journey_end":
@@ -235,8 +273,14 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 		_clear(S)
 		if _arg("trace", "0") == "1":
 			_tell(S, D, k, tx, d)
+		if D.launchN != n1:   # the thrower's chase caught them: this throw's trench is as long as it gets
+			r.how = "CAUGHT"
+			r["caught"] = -1.0 if read.ways.is_empty() else snappedf(read.ways[-1][0], 0.1)
+			r["caughtAir"] = not read.ways.is_empty() and read.ways[-1][5]
+			break
 		if D.state != "launched":
 			break
+		read.tick(S, D, d)
 		if WorldTerrain.seaAt(S, D.x) or WorldWater.surfaceAt(S, D.x) > WorldTerrain.groundY(S, D.x) + 1.0:
 			r.wet += 1
 		if D.slide > 0.0:
@@ -270,13 +314,9 @@ func _throw(S: SimState, side: String, tier: int) -> Dictionary:
 			r.high = maxf(r.high, h if not is_nan(tx) else 0.0)
 			if not r.leaves.is_empty():
 				r.leaves[-1].high = maxf(r.leaves[-1].high, h)
-	r.len = 0.0 if is_nan(tx) else snappedf(absf(SimWrap.sdx(tx, D.x)) / BH, 0.1)
 	r.turn = snappedf(r.turn, 0.1)
-	for k in range(n0, S.storeN):
-		var o: int = k * WorldStore.STRIDE
-		if int(S.store[o]) == WorldStore.KIND_TRENCH and S.store[o + 8] > SimConst.COL + 0.5:
-			r.trench += Vector3(S.store[o + 1] - S.store[o + 4], S.store[o + 2] - S.store[o + 5], S.store[o + 3] - S.store[o + 6]).length() * SimField.R / BH
-	r.trench = snappedf(r.trench, 0.1)
+	r.turnSlide = snappedf(r.turnSlide, 0.1)
+	read.done(S, r, n0, d, tier, null if r.how == "CAUGHT" else D)
 	return r
 
 

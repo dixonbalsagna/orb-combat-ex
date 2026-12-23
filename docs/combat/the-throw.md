@@ -62,7 +62,7 @@ Combat, 22 December 2026, for the first milestone in `docs/ep/week-plan-2026-12-
 - **The table follows the ground here, not the other way round.** World's first real trenches, thrown at today's 25° on uneven ground, came out 2.8 x 0.7, 3.6 x 1.0, 4.5 x 1.4 and 6.4 x 2.0 just past the scoop. The sum for 25° on soil gives 2.9 x 0.7, 3.6 x 1.0, 4.7 x 1.4 and 6.6 x 2.0. He slows while the scoop opens, and the trench goes by his speed.
 - **It opens with a scoop about one and a half times as wide,** for the first trench's width of the way, and no deeper. It was written as twice. World's comes out at 1.5 to 1.7, because it can't open behind the spot he touched. That's enough to read as the start, and a longer scoop would only eat into the trench.
 - **The trench runs all the way to the body** (Game Design, 22 December: [ground-that-breaks.md](../design/ground-that-breaks.md) section 1.9, "All the way to the body"). It keeps at least its end size until 3 bh before them, through the roll too, then climbs evenly to level under them. This page had a thin furrow there. It's cut behind the body, so the throw keeps its length, its hops and its stop. The heap lies past the body.
-- **World's patch builds it; it hasn't landed.** Section 11 has the 96 throws with it and without it. It does this on every throw whose line stays put. Where the ring turns under the slide, the trench bends away from where the body went.
+- **World's patch builds it; it hasn't landed.** Section 11 has the 96 throws with it and without it. Where the line stays put it keeps its depth until 3 bh before the body, but the slope up to them isn't dug yet. Where the ring turns under the slide, the trench bends away from where the body went, so the ring is to stop turning until they've stopped.
 - **Nothing in the throw needs one constant size.** Length and time come from his speed, the ground's grip and the slope. The floor rises about 1° along the way, so it can't stop or lift anyone. The last 3 bh are steeper, up to 22° at tier 4, but they open behind the body and nobody rides them.
 - **The heap he stops against** is half the rule's depth where he touched (ruled 22 December): 0.4, 0.6, 0.8 and 1.1 bh at tiers 1 to 4.
 
@@ -339,14 +339,14 @@ Logs: `runs/the-throw/2026-12-22-first-throws-plow.txt` and `2026-12-22-late-thr
 
 - **The line holds still in 50 throws,** all 24 at tier 1 among them. There the trench lies where the body went, at full depth.
 - **It turns in 46:** 20 at tier 2, 13 at tier 3 and 13 at tier 4. The cut is beside the track by 2.4, 2.9 and 3.6 bh at its widest in the middle throw, 6.7 at most (planet 12, back, tier 3). In 31 of these throws the body crossed ground with less than a fifth of the end size.
-- **The trench bends, it doesn't break.** No throw has undug ground between one piece and the next, except across a long hop. Behind the slope up to the body, about 2 bh of trench lies on the final line at tiers 2 and 3 and 5.5 at tier 4, before it bends off.
+- **The trench bends, it doesn't break.** No throw has undug ground between one piece and the next, except across a long hop. From 3 bh before the body back, about 2 bh of trench lies on the final line at tiers 2 and 3 and 5.5 at tier 4, before it bends off.
 
-What that looks like isn't known: the view turns with the ring, and no picture has been taken. Worst to look at: planet 12 back tier 3, planet 8 toward tier 3, planet 5 back tier 4.
+**Decided (the Executive Producer, the same evening): the line stops turning.** From the release of a player's throw until the thrown body stops, the ring eases to rest and no new turn starts. Encounter builds it. The trench keeps being cut on the line, and "where the body really went" is the pass line from here on.
 
 **By ground,** along the line at the stop, the worst is 0.97 of that ground's own end size: crust (1 throw), frost (4), rock (13), sand (13), snow (38), soil (8), turf (10). None was on ice, paving, rubble, ash or shingle.
 
 **Bare ground and trench under the air,** in the 50 throws whose line holds still:
-- **Bare: 3 throws,** all in the last 1.2 bh before a long hop (planet 2 back tiers 3 and 4, planet 3 back tier 4). That's the bottom of the slope up to level, as ruled.
+- **Bare: 3 throws,** all in the last 1.2 bh before a long hop (planet 2 back tiers 3 and 4, planet 3 back tier 4). That's the slope up to the take-off, which isn't dug yet (below).
 - **Under the air: 3 throws,** for 1.0 to 1.4 bh just before the landing after a long hop (planet 2 toward tier 1, and back tiers 3 and 4). Without the new end it's 3.4 to 4.4 bh. The bar was half a body height.
 - **A hop of 1 bh or less is run straight through.** 13 throws have only such hops, but 12 of them are on a line that turns, so this list hardly tests them.
 
@@ -354,4 +354,42 @@ What that looks like isn't known: the view turns with the ring, and no picture h
 
 **Not comparable with section 10:** the trench's length. The new end is cut over the old trench, so the sum of the pieces is longer than the slide. By the measure of "good" here, 94 of 96 are (92 without). Planets 6 and 8 have new start spots since section 10; the other 80 throws are the same as there.
 
+**The slope up to the body isn't dug in this version** (World's finding, being mended). Its pieces are 28 units long, and a piece shorter than a ground column (32) is skipped. Along the line at the stop, the trench is at 0.74, 0.21 and 0.00 of the end size at 2.25, 1.5 and 0.75 bh before the body, where an even slope has 0.75, 0.50 and 0.25 (the late throws below, middle). A body that comes down from a hop and lies still often leaves no mark: 5 of the 21 late throws that came down again.
+
 Log: `runs/the-throw/2026-12-22-first-throws-to-the-body.txt`, read with `late_read.py`.
+
+### When the thrower chases at once
+
+**The 96 first throws again, on the same version, before Encounter's change,** with the thrower doing two things from the release on:
+
+| The thrower | Caught mid-slide | The ring turns under the slide | At the pass line |
+| :--- | ---: | ---: | ---: |
+| Stands still (above) | 0 | 46 of 96, 24° at most | 56 of 87 |
+| **Flies after them** (stick and sprint) | 0 | 46 of 96, 24° at most | 55 of 89 |
+| **Taps X** (the chase) | **96 of 96** | **82 of 96**, 27° at most | 90 of 91 |
+
+- **Flying after them changes nothing about the ring.** The turn is the brawl's own, as with a thrower who stands still.
+- **Tapping X turns the ring by itself.** The chase asks for a turn of its own in 36 throws, up to 27°, and the brawl's turn runs in 46. All 48 throws at tiers 1 and 2 turn.
+- **The chase always catches the body before it stops,** 11, 18, 30 and 44 bh along in the middle throw at tiers 1 to 4, and sends it on. So a rule that lasts "until the thrown body stops" has to say what a catch does.
+- **The trench is fine there,** because the body is caught at speed, while the skid still cuts right under it. The one that isn't, planet 11 back tier 4, was caught in its last roll: 0.41 of 1.2 bh.
+
+### Late in a fight
+
+**108 throws from 18 places, the new end on and off.** These had never been run with it.
+
+- **At the pass line: 88 of 95 with it, 14 without.** Eight more are in the air 3 bh before the stop, and five slid too short to read.
+- **The seven that miss are the seven where the ring turned,** and no others: planet 7 toward tier 2, planet 2 back tier 2, planet 3 back tier 2, planet 12 back tiers 2, 3 and 4 (all after 60 s), and planet 3 back tier 2 after 120 s.
+- **The throw is the same in 107 of 108.** Planet 8, 60 s, toward, tier 3 slides 8.7 bh instead of 8.6 and ends at 316 u/s instead of 308.
+- **None got worse.** Good throws are 97 with it and 89 without; 8 go over 5 bh up either way.
+- Old trenches and craters count in these depths, so compare the two columns and not one alone.
+
+Logs: `runs/the-throw/2026-12-22-chased-throws-before.txt` and `2026-12-22-late-throws-to-the-body.txt`. The trench is read by `trench_read.gd`, which both probes use.
+
+### The last run
+
+On World's new cut and Encounter's change together: the 96 with the new end on and off, the 192 chased throws, and the 108 late ones. Passing is:
+- where the body went, 0.9 of the end size or more 3 bh before the stop, in every throw that isn't in the air there;
+- the slope up to the body at least half of an even one at all three spots;
+- the ring turning less than 1° between the first touch and the stop;
+- a mark wherever a body comes down and lies;
+- the throw itself unchanged, on against off.
