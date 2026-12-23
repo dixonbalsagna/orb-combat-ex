@@ -1,0 +1,149 @@
+Netcode, 2026-12-22: rollback on proof/throw a5af24179 (World's plow), headless on the development machine.
+
+Throw rows, as committed:
+  ok  tier 1, a standing rival: let go at tick 39, sent 'throw' (DRIVE DOWN); the slide ends at tick 87, the rival free, 7.4 bh on
+  ok  tier 1, a standing rival: the other PC first ran tick 39 with the stick still held (word 65)
+  ok  tier 1, a standing rival: the release reached it 7 ticks late, and it went back to tick 38 and ran them again (both at tick 117)
+  ok  tier 1, a standing rival: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 1, a standing rival: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 87 and 87
+  ok  tier 1, a standing rival: at tick 117 the whole state's hash and the ground along the line are the same on all three (cd6d12bc8c23)
+  ok  tier 3, a standing rival: let go at tick 77, sent 'throw' (DRIVE DOWN); the slide ends at tick 160, the rival free, 34.8 bh on
+  ok  tier 3, a standing rival: the other PC first ran tick 77 with the stick still held (word 449)
+  ok  tier 3, a standing rival: the release reached it 7 ticks late, and it went back to tick 76 and ran them again (both at tick 190)
+  ok  tier 3, a standing rival: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 3, a standing rival: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 160 and 160
+  ok  tier 3, a standing rival: at tick 190 the whole state's hash and the ground along the line are the same on all three (c6121bc780d0)
+  ok  tier 3, a rival over the sea: let go at tick 77, sent 'across' (SMASH ACROSS); the slide ends at tick 230, the rival down, 88.3 bh on
+  ok  tier 3, a rival over the sea: the other PC first ran tick 77 with the stick still held (word 449)
+  ok  tier 3, a rival over the sea: the release reached it 7 ticks late, and it went back to tick 76 and ran them again (both at tick 260)
+  ok  tier 3, a rival over the sea: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 3, a rival over the sea: one send on each PC, the same ('across' and 'across'), the slide ending at tick 230 and 230
+  ok  tier 3, a rival over the sea: at tick 260 the whole state's hash and the ground along the line are the same on all three (5ab62581dbce)
+THROW ROLLBACK: 0 check(s) failed
+
+Mid-slide on the trench:
+  ok  tier 3, a standing rival, on the trench: let go at tick 77, sent 'throw' (DRIVE DOWN); the slide ends at tick 172, the rival free, 34.2 bh on
+  ok  tier 3, a standing rival, on the trench: the other PC first ran tick 77 with the stick still held (word 449)
+  ok  tier 3, a standing rival, on the trench: the release reached it 7 ticks late, and it went back to tick 76 and ran them again (both at tick 202)
+  ok  tier 3, a standing rival, on the trench: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 3, a standing rival, on the trench: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 172 and 172
+  ok  tier 3, a standing rival, on the trench: at tick 202 the whole state's hash and the ground along the line are the same on all three (9c5e62cc6f9d)
+  ok  tier 3, a standing rival, on the trench: the slide dug a trench, 1.0 bh deep at the most, at 54 of the 94 points the body passed
+  ok  tier 3, a standing rival, on the trench: mid-slide, both PCs took back ticks 101 to 107 and ran them again, and the trench was being dug in them (7 pieces written)
+  ok  tier 4, a standing rival, on the trench: let go at tick 101, sent 'throw' (DRIVE DOWN); the slide ends at tick 198, the rival free, 50.0 bh on
+  ok  tier 4, a standing rival, on the trench: the other PC first ran tick 101 with the stick still held (word 449)
+  ok  tier 4, a standing rival, on the trench: the release reached it 7 ticks late, and it went back to tick 100 and ran them again (both at tick 228)
+  ok  tier 4, a standing rival, on the trench: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 4, a standing rival, on the trench: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 198 and 198
+  ok  tier 4, a standing rival, on the trench: at tick 228 the whole state's hash and the ground along the line are the same on all three (8bac5a42b360)
+  ok  tier 4, a standing rival, on the trench: the slide dug a trench, 1.8 bh deep at the most, at 77 of the 96 points the body passed
+  ok  tier 4, a standing rival, on the trench: mid-slide, both PCs took back ticks 126 to 132 and ran them again, and the trench was being dug in them (7 pieces written)
+THROW ROLLBACK: 0 check(s) failed
+
+From the entrance's holes (--entry):
+  ok  tier 2, from the entrance's hole, one way: let go at tick 57, sent 'throw' (DRIVE DOWN); the slide ends at tick 130, the rival free, 18.2 bh on
+  ok  tier 2, from the entrance's hole, one way: the other PC first ran tick 57 with the stick still held (word 65)
+  ok  tier 2, from the entrance's hole, one way: the release reached it 7 ticks late, and it went back to tick 56 and ran them again (both at tick 160)
+  ok  tier 2, from the entrance's hole, one way: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 2, from the entrance's hole, one way: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 130 and 130
+  ok  tier 2, from the entrance's hole, one way: at tick 160 the whole state's hash and the ground along the line are the same on all three (55bd93f7ca61)
+  ok  tier 2, from the entrance's hole, one way: the slide dug a trench, 0.9 bh deep at the most, at 33 of the 72 points the body passed
+  ok  tier 2, from the entrance's hole, one way: mid-slide, both PCs took back ticks 76 to 82 and ran them again, and the trench was being dug in them (7 pieces written)
+  ok  tier 2, from the entrance's hole, the other way: let go at tick 57, sent 'throw' (DRIVE DOWN); the slide ends at tick 145, the rival free, 22.7 bh on
+  ok  tier 2, from the entrance's hole, the other way: the other PC first ran tick 57 with the stick still held (word 49)
+  ok  tier 2, from the entrance's hole, the other way: the release reached it 7 ticks late, and it went back to tick 56 and ran them again (both at tick 175)
+  ok  tier 2, from the entrance's hole, the other way: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 2, from the entrance's hole, the other way: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 145 and 145
+  ok  tier 2, from the entrance's hole, the other way: at tick 175 the whole state's hash and the ground along the line are the same on all three (2293e55fd8b9)
+  ok  tier 2, from the entrance's hole, the other way: the slide dug a trench, 1.1 bh deep at the most, at 40 of the 86 points the body passed
+  ok  tier 2, from the entrance's hole, the other way: mid-slide, both PCs took back ticks 80 to 86 and ran them again, and the trench was being dug in them (7 pieces written)
+  ok  tier 3, from the entrance's hole, one way: let go at tick 77, sent 'throw' (DRIVE DOWN); the slide ends at tick 167, the rival free, 30.8 bh on
+  ok  tier 3, from the entrance's hole, one way: the other PC first ran tick 77 with the stick still held (word 449)
+  ok  tier 3, from the entrance's hole, one way: the release reached it 7 ticks late, and it went back to tick 76 and ran them again (both at tick 197)
+  ok  tier 3, from the entrance's hole, one way: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 3, from the entrance's hole, one way: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 167 and 167
+  ok  tier 3, from the entrance's hole, one way: at tick 197 the whole state's hash and the ground along the line are the same on all three (158b23fd176d)
+  ok  tier 3, from the entrance's hole, one way: the slide dug a trench, 1.3 bh deep at the most, at 54 of the 89 points the body passed
+  ok  tier 3, from the entrance's hole, one way: mid-slide, both PCs took back ticks 100 to 106 and ran them again, and the trench was being dug in them (7 pieces written)
+  ok  tier 3, from the entrance's hole, the other way: let go at tick 77, sent 'throw' (DRIVE DOWN); the slide ends at tick 175, the rival free, 34.2 bh on
+  ok  tier 3, from the entrance's hole, the other way: the other PC first ran tick 77 with the stick still held (word 433)
+  ok  tier 3, from the entrance's hole, the other way: the release reached it 7 ticks late, and it went back to tick 76 and ran them again (both at tick 205)
+  ok  tier 3, from the entrance's hole, the other way: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 3, from the entrance's hole, the other way: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 175 and 175
+  ok  tier 3, from the entrance's hole, the other way: at tick 205 the whole state's hash and the ground along the line are the same on all three (373c06b72d0c)
+  ok  tier 3, from the entrance's hole, the other way: the slide dug a trench, 1.3 bh deep at the most, at 57 of the 96 points the body passed
+  ok  tier 3, from the entrance's hole, the other way: mid-slide, both PCs took back ticks 103 to 109 and ran them again, and the trench was being dug in them (7 pieces written)
+  ok  tier 4, from the entrance's hole, one way: let go at tick 101, sent 'throw' (DRIVE DOWN); the slide ends at tick 215, the rival free, 53.2 bh on
+  ok  tier 4, from the entrance's hole, one way: the other PC first ran tick 101 with the stick still held (word 449)
+  ok  tier 4, from the entrance's hole, one way: the release reached it 7 ticks late, and it went back to tick 100 and ran them again (both at tick 245)
+  ok  tier 4, from the entrance's hole, one way: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 4, from the entrance's hole, one way: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 215 and 215
+  ok  tier 4, from the entrance's hole, one way: at tick 245 the whole state's hash and the ground along the line are the same on all three (26605f40a037)
+  ok  tier 4, from the entrance's hole, one way: the slide dug a trench, 1.8 bh deep at the most, at 80 of the 113 points the body passed
+  ok  tier 4, from the entrance's hole, one way: mid-slide, both PCs took back ticks 130 to 136 and ran them again, and the trench was being dug in them (7 pieces written)
+  ok  tier 4, from the entrance's hole, the other way: let go at tick 101, sent 'throw' (DRIVE DOWN); the slide ends at tick 214, the rival free, 52.2 bh on
+  ok  tier 4, from the entrance's hole, the other way: the other PC first ran tick 101 with the stick still held (word 433)
+  ok  tier 4, from the entrance's hole, the other way: the release reached it 7 ticks late, and it went back to tick 100 and ran them again (both at tick 244)
+  ok  tier 4, from the entrance's hole, the other way: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 4, from the entrance's hole, the other way: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 214 and 214
+  ok  tier 4, from the entrance's hole, the other way: at tick 244 the whole state's hash and the ground along the line are the same on all three (d3df86349d60)
+  ok  tier 4, from the entrance's hole, the other way: the slide dug a trench, 1.9 bh deep at the most, at 78 of the 111 points the body passed
+  ok  tier 4, from the entrance's hole, the other way: mid-slide, both PCs took back ticks 130 to 136 and ran them again, and the trench was being dug in them (7 pieces written)
+THROW ROLLBACK: 0 check(s) failed
+
+... negative control:
+Orb Combat EX throw rollback check   Godot 4.7.2-stable (official)   negative control
+PASS  negative control: with the release heard and not run again, the two PCs differed in 6 of 6 cases
+
+A house in the way (--house; the three '0 pieces' rows were the check's condition, mended since):
+  ok  tier 2, a house in the way: let go at tick 57, sent 'throw' (DRIVE DOWN); the slide ends at tick 138, the rival free, 19.5 bh on
+  ok  tier 2, a house in the way: the other PC first ran tick 57 with the stick still held (word 65)
+  ok  tier 2, a house in the way: the release reached it 7 ticks late, and it went back to tick 56 and ran them again (both at tick 168)
+  ok  tier 2, a house in the way: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 2, a house in the way: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 138 and 138
+  ok  tier 2, a house in the way: at tick 168 the whole state's hash and the ground along the line are the same on all three (6ae92b46c5c9)
+  ok  tier 2, a house in the way: the slide dug a trench, 0.6 bh deep at the most, at 53 of the 80 points the body passed
+  ok  tier 2, a house in the way: both PCs took back ticks 59 to 65 and ran them again (0 trench pieces written in them)
+  ok  tier 2, a house in the way: a house was hit at tick 61, one of the ticks both PCs ran again (59 to 65); 8 hurt
+  ok  tier 2, a house in the way: what is left of it, whole and floor by floor, is the same on all three
+  ok  tier 3, a house in the way: let go at tick 77, sent 'throw' (DRIVE DOWN); the slide ends at tick 158, the rival free, 29.0 bh on
+  ok  tier 3, a house in the way: the other PC first ran tick 77 with the stick still held (word 449)
+  ok  tier 3, a house in the way: the release reached it 7 ticks late, and it went back to tick 76 and ran them again (both at tick 188)
+  ok  tier 3, a house in the way: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 3, a house in the way: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 158 and 158
+  ok  tier 3, a house in the way: at tick 188 the whole state's hash and the ground along the line are the same on all three (413ecf2bf56b)
+  ok  tier 3, a house in the way: the slide dug a trench, 1.3 bh deep at the most, at 47 of the 80 points the body passed
+  ok  tier 3, a house in the way: both PCs took back ticks 79 to 85 and ran them again (0 trench pieces written in them)
+  ok  tier 3, a house in the way: a house was hit at tick 81, one of the ticks both PCs ran again (79 to 85); 51 hurt
+  ok  tier 3, a house in the way: what is left of it, whole and floor by floor, is the same on all three
+  ok  tier 4, a house in the way: let go at tick 101, sent 'throw' (DRIVE DOWN); the slide ends at tick 234, the rival free, 56.9 bh on
+  ok  tier 4, a house in the way: the other PC first ran tick 101 with the stick still held (word 433)
+  ok  tier 4, a house in the way: the release reached it 7 ticks late, and it went back to tick 100 and ran them again (both at tick 264)
+  ok  tier 4, a house in the way: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 4, a house in the way: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 234 and 234
+  ok  tier 4, a house in the way: at tick 264 the whole state's hash and the ground along the line are the same on all three (d1314205be84)
+  ok  tier 4, a house in the way: the slide dug a trench, 1.8 bh deep at the most, at 58 of the 132 points the body passed
+  ok  tier 4, a house in the way: both PCs took back ticks 103 to 109 and ran them again (0 trench pieces written in them)
+  ok  tier 4, a house in the way: a house was hit at tick 105, one of the ticks both PCs ran again (103 to 109); 55 hurt
+  ok  tier 4, a house in the way: what is left of it, whole and floor by floor, is the same on all three
+THROW ROLLBACK: 0 check(s) failed
+
+... negative control:
+Orb Combat EX throw rollback check   Godot 4.7.2-stable (official)   negative control
+PASS  negative control: with the release heard and not run again, the two PCs differed in 3 of 3 cases
+
+rollback_check --setup=trial --profiles=lan,p120:
+seed 1  delay 2  straight: 21 exchanges, 1200 ticks with feed or fx, replay verified, KO false, aliases none
+  ok   lan     delay 2  hashes  2400  outs  2400  rollbacks     0  resim      0  max depth  0  stalls    0  lost    0/2400  a heap record was laid inside 0 and 0 rollbacks  a body at a wall in 0 and 0 rollbacks  
+  ok   p120    delay 2  hashes  2400  outs  2400  rollbacks   774  resim   1679  max depth  4  stalls    0  lost   77/2406  a heap record was laid inside 12 and 14 rollbacks  a body at a wall in 0 and 0 rollbacks  
+seed 2  delay 2  straight: 13 exchanges, 1200 ticks with feed or fx, replay verified, KO false, aliases none
+  ok   lan     delay 2  hashes  2400  outs  2400  rollbacks     0  resim      0  max depth  0  stalls    0  lost    0/2400  a heap record was laid inside 0 and 0 rollbacks  a body at a wall in 0 and 0 rollbacks  
+  ok   p120    delay 2  hashes  2400  outs  2400  rollbacks   830  resim   1777  max depth  4  stalls    0  lost   71/2404  a heap record was laid inside 11 and 7 rollbacks  a body at a wall in 0 and 0 rollbacks  
+seed 3  delay 2  straight: 14 exchanges, 1200 ticks with feed or fx, replay verified, KO false, aliases none
+  ok   lan     delay 2  hashes  2400  outs  2400  rollbacks     0  resim      0  max depth  0  stalls    0  lost    0/2400  a heap record was laid inside 0 and 0 rollbacks  a body at a wall in 0 and 0 rollbacks  
+  ok   p120    delay 2  hashes  2400  outs  2400  rollbacks   835  resim   1814  max depth  4  stalls    0  lost   75/2406  a heap record was laid inside 8 and 14 rollbacks  a body at a wall in 0 and 0 rollbacks  
+seed 4  delay 2  straight: 10 exchanges, 1200 ticks with feed or fx, replay verified, KO false, aliases none
+  ok   lan     delay 2  hashes  2400  outs  2400  rollbacks     0  resim      0  max depth  0  stalls    0  lost    0/2400  a heap record was laid inside 0 and 0 rollbacks  a body at a wall in 0 and 0 rollbacks  
+  ok   p120    delay 2  hashes  2400  outs  2400  rollbacks   812  resim   1753  max depth  4  stalls    0  lost   64/2406  a heap record was laid inside 14 and 17 rollbacks  a body at a wall in 0 and 0 rollbacks  
+  ok   snapshot rows at tick 300 (the new copy = the classic = the reflective; an in-place restore after 30 ticks of other play = the save; 120 ticks on = the straight run)
+PASS  8 sessions, 19200 confirmed-tick hash comparisons, 0 failure(s)
