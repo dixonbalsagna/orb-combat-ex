@@ -549,6 +549,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/split_share_check.gd'
       - name: Camera split vision check (the split view)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/split_vision_check.gd'
+      - name: Camera throw open check (a throw along the ground stays in the picture)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd'
       - name: Camera swing places check (the swing places)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_places_check.gd'
       - name: Camera swing real check (the swing on the real ground)

@@ -27,6 +27,7 @@
         "followThrough": { "type": "boolean" },
         "flightReveal": { "type": "boolean" },
         "calmSweep": { "type": "boolean" },
+        "throwOpen": { "type": "boolean" },
         "heightTilt": { "type": "boolean" },
         "layoutCalmNormal": { "type": "boolean" },
         "partnerInset": { "type": "boolean" },
