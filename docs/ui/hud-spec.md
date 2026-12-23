@@ -1782,5 +1782,6 @@ Camera's view of a throw lifts the thrown fighter in their picture, into the row
 
 - **While its own player is thrown or sliding** (the sim's "launched") and the body is where the row is, the row **steps once** to the top of its column, under the plate and any wound card, and stays there until the flight ends. No fade, no following the body.
 - **It moves rather than hides** because GUARD and DODGE carry the buttons that hold them: a thrown player can want them.
+- **It reads the body's place and height, not the camera's "visible".** In the one full picture that answers no for player two, and for player one past its middle, with the body on the screen.
 - **No room there above the body, or the body reaching it there too:** the row is left out until the flight ends.
 - The other player's row, a body that is not thrown, and a touch screen's row (it is the touch targets) are as before.

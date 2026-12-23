@@ -20786,6 +20786,7 @@ func _row_way_rules() -> void:
 	var covers: PackedStringArray = []   # any moment the row drawn lies over its body
 	var broken: PackedStringArray = []
 	var stayed_out: PackedStringArray = []   # sizes where the throw leaves no room above and the row is left out
+	var unseen: PackedStringArray = []   # the row left over a body the camera calls "not visible", or moved for one that is not on the screen
 	for size in [Vector2(1920, 1080), Vector2(1280, 720), Vector2(1024, 576), Vector2(960, 540), Vector2(854, 480)]:
 		for mult in [1.0, 1.25, 1.5]:
 			var at := "%dx%d x%.2f" % [int(size.x), int(size.y), mult]
@@ -20794,8 +20795,9 @@ func _row_way_rules() -> void:
 			hud.set_option("show_prompts", true)
 			var body: Array = [Vector2(-999.0, -999.0), Vector2(-999.0, -999.0)]
 			var tall := [size.y * 0.09]
+			var says := [true, true]   # what the camera's "visible" answers for each
 			hud.anchor_fn = func(slot: int) -> Dictionary:
-				return {"pos": body[slot], "h": tall[0], "visible": (body[slot] as Vector2).x > -900.0}
+				return {"pos": body[slot], "h": tall[0], "visible": says[slot] and (body[slot] as Vector2).x > -900.0}
 			var step := func() -> void:
 				hud.advance(1.0 / 60.0)
 				await process_frame
@@ -20849,6 +20851,29 @@ func _row_way_rules() -> void:
 			hud.hub.patch(0, {"flung": false})
 			await step.call()
 			want.call(drawn.call(0) == home, "the flight over, it is not back home")
+			# The one full picture: the camera answers "not visible" for player two (and for player one past its middle) with the body on the screen.
+			for slot in 2:
+				var its_home: Rect2 = drawn.call(slot)
+				says[slot] = false
+				hud.hub.patch(slot, {"flung": true})
+				body[slot] = its_home.get_center()
+				await step.call()
+				var now: Rect2 = drawn.call(slot)
+				if now.size.x > 0.0 and now.intersects(Rect2((body[slot] as Vector2) - Vector2(tall[0], tall[0]) * 0.6, Vector2(tall[0], tall[0]) * 1.2)):
+					unseen.append("%s player %d: left over the body" % [at, slot + 1])
+				hud.hub.patch(slot, {"flung": false})
+				await step.call()
+				# Far off the screen (not merely "not visible"): there is no body to give way to.
+				hud.hub.patch(slot, {"flung": true})
+				body[slot] = Vector2(-size.x * 2.0, its_home.get_center().y)
+				await step.call()
+				if drawn.call(slot) != its_home:
+					unseen.append("%s player %d: moved for a body off the screen" % [at, slot + 1])
+				hud.hub.patch(slot, {"flung": false})
+				says[slot] = true
+				body[slot] = Vector2(-999.0, -999.0)
+				await step.call()
+			body[0] = low
 			# A body so big there is no room above it: left out at once, not moved under or beside.
 			tall[0] = (home.end.y - hud.layout.cards[0].position.y) * 1.3
 			hud.hub.patch(0, {"flung": true})
@@ -20880,4 +20905,5 @@ func _row_way_rules() -> void:
 	UiText.size_mult = 1.0
 	_ok(covers.is_empty(), "throw: the prompt row never lies over its own thrown body (%s)" % ", ".join(covers))
 	_ok(broken.is_empty(), "throw: one step above the body and back after; left out where there is no room (%s)" % "; ".join(broken.slice(0, 8)))
+	_ok(unseen.is_empty(), "throw: a body the camera calls not visible counts all the same, player two's in the one full picture too (%s)" % "; ".join(unseen.slice(0, 8)))
 	print("row gives way: left out for lack of room at %s" % ("none" if stayed_out.is_empty() else ", ".join(stayed_out)))

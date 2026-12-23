@@ -6760,7 +6760,9 @@ func _prompt_give_way(m: UiFighterModel, touch_on: bool) -> void:
 	var a: Dictionary = _anchor(slot)
 	var at: Vector2 = a.get("pos", Vector2.ZERO)
 	var tall: float = float(a.get("h", 0.0))
-	if not bool(a.get("visible", false)) or at == Vector2.ZERO or tall <= 0.0:
+	# Not the anchor's "visible": in the one full picture the camera answers no for player two, and for player one past the middle of it, with the body on the
+	# screen (split_frame.gd, hud_anchor). The place and height say whether there is a body to give way to.
+	if at == Vector2.ZERO or tall <= 0.0 or not Rect2(Vector2.ZERO, layout.vp).grow(tall).has_point(at):
 		return
 	var gap: float = maxf(8.0 * layout.s, 5.0)
 	var body := Rect2(at - Vector2(tall, tall) * 0.6, Vector2(tall, tall) * 1.2).grow(gap)   # a thrown body tumbles: the same room every way

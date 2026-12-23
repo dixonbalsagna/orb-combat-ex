@@ -184,13 +184,24 @@ func apparent_height(i: int, wx: float, wy: float, wz: float = 0.0) -> float:
 	return (screen_pos(i, wx, wy, wz) - screen_pos(i, wx, wy + CamParams.BODY_H, wz)).length()
 
 
+## Whether both panes are drawn. With one picture on the screen there is no divider to be on a side of, and the other pane's camera draws nothing.
+func two_up() -> bool:
+	return bool(active[0]) and bool(active[1])
+
+
+## The pane a point is read in for `slot`: its own while both are drawn, else the one on the screen.
+func read_pane(slot: int) -> int:
+	return slot if two_up() else (0 if bool(active[0]) else 1)
+
+
 ## Whether the fighter's chest point is in pane `slot`'s picture: hud_anchor's "visible" without the rest of the record.
 func sees(slot: int, wx: float, wy: float, wz: float = 0.0) -> bool:
-	if not shows(slot):
+	var pane: int = read_pane(slot)
+	if not shows(pane):
 		return false
-	var p: Vector2 = screen_pos(slot, wx, wy + CamParams.CHEST, wz)
+	var p: Vector2 = screen_pos(pane, wx, wy + CamParams.CHEST, wz)
 	var on: bool = Rect2(Vector2(-200.0, -200.0), Vector2(vw, vh) + Vector2(400.0, 400.0)).has_point(p)
-	if on and feather <= 0.001:
+	if on and two_up() and feather <= 0.001:
 		var side: float = (p - c).dot(n)
 		on = side <= 0.0 if slot == 0 else side > 0.0
 	return on
@@ -200,15 +211,16 @@ const HUD_FAR: float = 4.0   # hud_anchor: the most screens past an edge it ever
 
 
 func hud_anchor(slot: int, wx: float, wy: float, wz: float = 0.0) -> Dictionary:
-	var p: Vector2 = screen_pos(slot, wx, wy + CamParams.CHEST, wz)
-	var on: bool = shows(slot) and Rect2(Vector2(-200.0, -200.0), Vector2(vw, vh) + Vector2(400.0, 400.0)).has_point(p)
-	if on and feather <= 0.001:
+	var pane: int = read_pane(slot)
+	var p: Vector2 = screen_pos(pane, wx, wy + CamParams.CHEST, wz)
+	var on: bool = shows(pane) and Rect2(Vector2(-200.0, -200.0), Vector2(vw, vh) + Vector2(400.0, 400.0)).has_point(p)
+	if on and two_up() and feather <= 0.001:
 		var side: float = (p - c).dot(n)
 		on = side <= 0.0 if slot == 0 else side > 0.0
 	# A point level with the camera or behind it has no real place on the screen: its projection runs to the millions. What is given stays within
 	# HUD_FAR screens, on the side it is off; nothing within reach of the screen changes.
 	var far := Vector2(vw, vh) * HUD_FAR
-	return {"pos": p.clamp(-far, Vector2(vw, vh) + far), "h": minf(apparent_height(slot, wx, wy, wz), vh * HUD_FAR), "visible": on, "pane": slot}
+	return {"pos": p.clamp(-far, Vector2(vw, vh) + far), "h": minf(apparent_height(pane, wx, wy, wz), vh * HUD_FAR), "visible": on, "pane": pane}
 
 
 ## The width of the world pane i shows at the fighter plane, in radians of planet angle.

@@ -133,9 +133,38 @@ func _anchor() -> void:
 	_ok(wild > 0, "the spread has no point that used to run away, so it shows nothing")
 
 
+## One picture on the screen: both fighters are read in it. Whichever slot is asked, and on whichever side of where the divider would be, a body in the
+## picture is "visible" at the place it is drawn; a body off the picture is not. With both panes up, each slot is still read in its own, on its own side.
+func _one_picture() -> void:
+	var f := SplitFrame.new()
+	f.vw = 1280.0
+	f.vh = 720.0
+	f.cam_x = [1000.0, 1300.0]
+	f.cam_y = [2000.0, 2000.0]
+	f.cam_z = [0.7, 0.7]
+	f.focus_z = [0.0, 0.0]
+	f.feather = 0.0
+	for shown in [0, 1]:
+		f.active = [shown == 0, shown == 1]
+		for slot in [0, 1]:
+			for dx in [-500.0, -10.0, 10.0, 500.0]:
+				var wx: float = float(f.cam_x[shown]) + dx
+				var drawn: Vector2 = f.screen_pos(shown, wx, 2000.0 + CamParams.CHEST)
+				var h: Dictionary = f.hud_anchor(slot, wx, 2000.0, 0.0)
+				_ok(bool(h["visible"]) and (h["pos"] as Vector2) == drawn and f.sees(slot, wx, 2000.0), "one picture (pane %d), slot %d, %.0f off its middle: visible %s at %s, drawn at %s" % [shown, slot, dx, h["visible"], h["pos"], drawn])
+			var far_x: float = float(f.cam_x[shown]) + 3000.0
+			_ok(not bool(f.hud_anchor(slot, far_x, 2000.0, 0.0)["visible"]) and not f.sees(slot, far_x, 2000.0), "one picture (pane %d), slot %d: a body off the picture reads visible" % [shown, slot])
+	f.active = [true, true]
+	for slot in [0, 1]:
+		var side: float = -200.0 if slot == 0 else 200.0
+		_ok(bool(f.hud_anchor(slot, float(f.cam_x[slot]) + side, 2000.0, 0.0)["visible"]), "two panes, slot %d on its own side: not visible" % slot)
+		_ok(not bool(f.hud_anchor(slot, float(f.cam_x[slot]) - side, 2000.0, 0.0)["visible"]), "two panes, slot %d past the divider: visible" % slot)
+
+
 func _initialize() -> void:
 	_merge()
 	_power()
 	_anchor()
+	_one_picture()
 	print("split_vision_check: %d checks, %d failed" % [checks, fails] if fails > 0 else "split_vision_check: %d checks passed" % checks)
 	quit(1 if fails > 0 else 0)
