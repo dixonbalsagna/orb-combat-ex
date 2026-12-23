@@ -41,6 +41,12 @@
   "10": 2
  },
  "_throwPick": "The first fight's start of a planet whose own first choice throws badly: the number of the folded range's start to bake instead (WorldStarts.bakeEntry), each found by throwing along it at all four tiers, both ways, from the entrance's craters (22 December 2026). Planet 3 has no line that passes the whole first-fight test, so its pick is one of the kind's ordinary starts. So are the picks of planets 1, 4, 8 and 10, whose own lines ran over ice (22 December 2026: the seen rule).",
+ "dealSpot": {
+  "4": {
+   "folded range": {"at": [0.201626347628378, -0.97701040841639, -0.0692638274143031], "arena": {"cols": 4800, "c": ["3feceb34b36e0066", "3fcb3e3604b18f36", "bfd7c685102aea0d"], "t": ["3fc9cee46489b430", "bfef43ab55000000", "bfb1bb46318a4bdf"]}}
+  }
+ },
+ "_dealSpot": "A scene Surprise me deals in place of one of a card's own spots, by planet and kind: the line itself, as starts-baked.json holds one. A kind picked by hand keeps its own spots. Planet 4's folded card is the snow ground under the evening sky, the planet's first start until the seen rule of 22 December 2026: the rule that a picked kind must show its rock doesn't bind the deal (the Executive Producer, 22 December 2026). Served only where the planet's baked spots are (the ground's data unchanged, the trench as read).",
  "seen": {
   "nearBH": 12,
   "wideBH": 30,

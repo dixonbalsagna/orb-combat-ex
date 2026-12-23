@@ -23,6 +23,8 @@
   "seen",
   "throwPick",
   "_throwPick",
+  "dealSpot",
+  "_dealSpot",
   "repeat"
  ],
  "additionalProperties": false,
@@ -50,6 +52,33 @@
     "minimum": 0
    }
   },
+  "dealSpot": {
+   "type": "object",
+   "propertyNames": {"pattern": "^([1-9]|1[0-2])$"},
+   "additionalProperties": {
+    "type": "object",
+    "propertyNames": {"enum": ["lava field", "rift", "folded range", "worn range", "old high ground", "old sea bed", "beds"]},
+    "additionalProperties": {
+     "type": "object",
+     "required": ["at", "arena"],
+     "additionalProperties": false,
+     "properties": {
+      "at": {"type": "array", "items": {"type": "number", "minimum": -1, "maximum": 1}, "minItems": 3, "maxItems": 3},
+      "arena": {
+       "type": "object",
+       "required": ["cols", "c", "t"],
+       "additionalProperties": false,
+       "properties": {
+        "cols": {"type": "integer", "minimum": 1},
+        "c": {"type": "array", "items": {"type": "string", "pattern": "^[0-9a-f]{16}$"}, "minItems": 3, "maxItems": 3},
+        "t": {"type": "array", "items": {"type": "string", "pattern": "^[0-9a-f]{16}$"}, "minItems": 3, "maxItems": 3}
+       }
+      }
+     }
+    }
+   }
+  },
+  "_dealSpot": {"type": "string"},
   "_throwPick": {
    "type": "string"
   },

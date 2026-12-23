@@ -16,6 +16,8 @@ It gives `{}`, and the match starts as today, when: the switch is off; the setup
 
 **Some planets take a later start** (`starts.json` `throwPick`): planets 1, 3, 4, 8, 9 and 10. Each pick is the folded range's start of that number, found by throwing from it at all four tiers, both ways, from the entrance's holes. Planets 1, 4, 8 and 10 take one because their own first-fight lines ran over ice.
 
+**Surprise me may have its own scene** (`starts.json` `dealSpot`): a line the deal gives a card on a planet in place of the card's own spots. Today one: planet 4's folded card is the snow ground under the evening sky, the planet's first start before the rule that a kind's ground must show its rock. That rule binds a kind picked by hand, not the deal. A hand pick keeps its own spots. It is served where the planet's baked spots are (the ground's data unchanged, the trench as read), to a searched job and a filed one alike, so two PCs draw the same.
+
 ## The call (`sim/world/starts.gd`, `WorldStarts`)
 
 ```gdscript

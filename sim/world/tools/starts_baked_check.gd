@@ -66,6 +66,33 @@ func _init() -> void:
 			empty.append(p)
 	ok(empty.is_empty(), "all twelve planets come with their kinds: the menu's job is done at once and Surprise me has a start (%s)" % str(empty))
 	ok(not WorldStarts.job(_setup(13)).done and not WorldStarts.job(_setup(7), true).done, "a planet not in the file, or a search asked for, is still searched")
+	# starts.json dealSpot: Surprise me's own scene for a card on a planet; a kind picked by hand keeps its own spots
+	var control: bool = "--negative-control" in OS.get_cmdline_user_args()
+	var spots: Dictionary = WorldStarts.data().get("dealSpot", {})
+	if control:
+		WorldStarts.data()["dealSpot"] = {}
+	var missed: Array = []
+	var leaked: Array = []
+	var dealt: int = 0
+	for key in spots:
+		var Q := WorldStarts.job(_setup(int(key)))
+		for kind in spots[key]:
+			var want: Dictionary = spots[key][kind].arena
+			var got: int = 0
+			for m in range(8):
+				var d: Dictionary = Q.start("surprise", m, {"mode": "duel"})
+				if d.get("kind", "") == kind:
+					got += 1
+					if str(d.arena.c) != str(want.c) or str(d.arena.t) != str(want.t):
+						missed.append("%s %s match %d" % [key, kind, m])
+				var h: Dictionary = Q.start(kind, m, {"mode": "duel"})
+				if str(h.get("arena", {}).get("c", "")) == str(want.c) and str(h.arena.t) == str(want.t):
+					leaked.append("%s %s hand pick %d" % [key, kind, m])
+			dealt += got
+	if control:
+		WorldStarts.data()["dealSpot"] = spots
+	ok(dealt > 0 and missed.is_empty(), "where the data gives the deal a scene, Surprise me deals that one for the card (%d dealt, other spots: %s)" % [dealt, str(missed.slice(0, 3))])
+	ok(leaked.is_empty(), "a kind picked by hand keeps its own spots (%s)" % str(leaked.slice(0, 3)))
 	var was = WorldStarts.data().enabled
 	WorldStarts.data()["enabled"] = false
 	ok(WorldStarts.baked(_setup(7)).is_empty(), "switch off: nothing")

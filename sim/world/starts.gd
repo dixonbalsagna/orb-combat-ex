@@ -654,6 +654,9 @@ class Job extends RefCounted:
 			return {}
 		var used: Array = []   # the starts of the matches before this one: a new start keeps away from the last few
 		var out: Dictionary = {}
+		var deals: Dictionary = {}   # the deal's own scenes on this planet, where the baked file serves this setup (a searched job answers the same)
+		if kind == "surprise" and not WorldStarts._bakedKinds(setup).is_empty():
+			deals = WorldStarts.data().get("dealSpot", {}).get(str(int(setup.planet)), {})
 		for m in range(n + 1):
 			var k: String = kind
 			if kind == "surprise":
@@ -666,6 +669,10 @@ class Job extends RefCounted:
 			var spot: Dictionary = _spot(k, m, used, opts)
 			if spot.is_empty():
 				return {}
+			if deals.has(k):   # starts.json dealSpot: the scene the deal gives this card on this planet
+				var kept: Dictionary = deals[k]
+				var a: Dictionary = kept.arena
+				spot = {"t": kept.at, "arena": {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}}
 			used.append(spot.t)
 			var arena: Dictionary
 			if spot.has("arena"):   # from the file

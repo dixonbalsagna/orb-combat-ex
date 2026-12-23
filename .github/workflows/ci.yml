@@ -1059,8 +1059,7 @@ jobs:
           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
       - name: "With the throw on: the long tear of a skid (tear_check; here because this job has room)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tear_check.gd'
-      - name: "... and the slabs beside its trench (skid_check)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/skid_check.gd'
+      # The slabs' own check (render/vfx/tools/skid_check.gd) joins here when it can run with the trench on (VFX): its made-up skid sets no force, so World's trench gives it no depth.
 
   orb-state-horde-b:
     name: Orb's full state 1b (the Pile-On horde check, part b, t14 to t22)
