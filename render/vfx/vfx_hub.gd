@@ -73,6 +73,7 @@ var rings_small_enabled: bool = true                    # the sim's own expandin
 var speed := VfxSpeed.new()
 var rocks_enabled: bool = VfxLook.ROCKS_DEFAULT   # prototype: rocks hang about a tier 3 or 4 fighter (rocks.gd)
 var rocks := VfxRocks.new()
+var skid: VfxSkid = VfxSkid.new() if VfxSkidSteps.on() else null   # what a trench-tearing slide leaves standing (data/vfx/skid.json)
 var blast_enabled: bool = VfxLook.BLAST_DEFAULT   # craters are bigger to look at by the causer's tier: shock ring, rim chunks, dust dome, a second fall, settling dust (blast.gd)
 var blast_powerup_enabled: bool = VfxLook.BLAST_POWERUP_DEFAULT   # ... also for ground-level power-up craters, at the transformation's break only (Legal, RL-059)
 var blast := VfxBlast.new()
@@ -199,6 +200,8 @@ func reset(S: SimState, p_seed: int) -> void:
 	react.reset()
 	speed.reset(seed)
 	rocks.reset(seed)
+	if skid != null:
+		skid.reset(seed)
 	blast.reset()
 	pressure.reset()
 	shots.reset()
@@ -375,6 +378,10 @@ func _consume(S: SimState, events: Array) -> void:
 	for e in events:
 		if e.type == "cue" and String(e.kind) == "horde_carry":
 			_carry_slot(S, int(String(e.text)), int(e.actor))
+	debris.keep_behind.clear()
+	for f in S.fighters:
+		if f.state == "down" or f.state == "launched":     # thrown, sliding, slamming in, or lying
+			debris.keep_behind.append(Vector3(f.x, f.y, f.z))
 	debris.clear_query = clear_query
 	if perf_level != debris.perf:
 		debris.perf = perf_level
@@ -546,6 +553,8 @@ func _consume(S: SimState, events: Array) -> void:
 		water.begin_tick()
 		if rocks_enabled and not frozen:
 			rocks.step(S, xform.forms, [trails[0].speed_bh, trails[1].speed_bh], VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced_motion else 1.0))
+		if skid != null and not frozen:
+			skid.step(S)
 		if earth_enabled and not frozen:
 			earth.step_skid(S)
 		if forest_fire_enabled and not frozen:

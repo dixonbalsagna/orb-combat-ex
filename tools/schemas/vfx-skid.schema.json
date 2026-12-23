@@ -1,0 +1,126 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-skid",
+  "title": "vfx skid steps (version 1)",
+  "description": "data/vfx/skid.json: the one step list of a trench-tearing skid, for picture and sound. Presentation only. Version field: version. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "version",
+    "enabled",
+    "full_speed",
+    "close_k",
+    "min_gap_ticks",
+    "max_steps",
+    "base_bh",
+    "gap_min",
+    "gap_max",
+    "stands"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "full_speed": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "close_k": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "min_gap_ticks": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "max_steps": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 96
+    },
+    "gap_min": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 1
+    },
+    "gap_max": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 3
+    },
+    "near_from_bh": {
+      "type": "number",
+      "exclusiveMinimum": 0
+    },
+    "near_high_bh": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "exclusiveMinimum": 0,
+        "maximum": 3
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "stands": {
+      "type": "object",
+      "propertyNames": {
+        "enum": ["paving", "rock", "soil", "sand", "rubble", "ice", "snow", "frost", "mud", "turf", "litter", "ash", "crust", "shingle"]
+      },
+      "additionalProperties": {
+        "type": "array",
+        "minItems": 4,
+        "maxItems": 4,
+        "items": {"enum": ["slab", "sod", "plate", "none"]}
+      }
+    },
+    "base_bh": {
+      "type": "object",
+      "required": [
+        "rock",
+        "soil",
+        "sand",
+        "mud",
+        "ice",
+        "paving"
+      ],
+      "properties": {
+        "rock": {
+          "type": "number",
+          "minimum": 1
+        },
+        "soil": {
+          "type": "number",
+          "minimum": 1
+        },
+        "sand": {
+          "type": "number",
+          "minimum": 1
+        },
+        "mud": {
+          "type": "number",
+          "minimum": 1
+        },
+        "ice": {
+          "type": "number",
+          "minimum": 1
+        },
+        "paving": {
+          "type": "number",
+          "minimum": 1
+        }
+      },
+      "patternProperties": {
+        "^_": true
+      },
+      "additionalProperties": false
+    }
+  },
+  "patternProperties": {
+    "^_": true
+  },
+  "additionalProperties": false
+}

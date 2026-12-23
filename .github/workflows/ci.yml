@@ -1004,6 +1004,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/score_check.gd'
       - name: Audio chunk check (the brawl pass off and on, its takes, and that it is no brighter than before)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/chunk_check.gd'
+      - name: "The long tear of a skid, on the slabs' own step list (tear_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tear_check.gd'
+      - name: "The slabs beside a thrown body's trench (skid_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/skid_check.gd'
       - name: Audio snap check (the snap's push-off, miss and held-charge sounds; real snaps only in a build with the gravity well)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/snap_check.gd'
       - name: Audio horde check (the horde's sounds, every cue a sound or a named silence; a real horde match only in a build with the horde)
@@ -1053,6 +1057,10 @@ jobs:
         run: |
           rows="$(node tools/horde-split.mjs a)"
           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
+      - name: "With the throw on: the long tear of a skid (tear_check; here because this job has room)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tear_check.gd'
+      - name: "... and the slabs beside its trench (skid_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/skid_check.gd'
 
   orb-state-horde-b:
     name: Orb's full state 1b (the Pile-On horde check, part b, t14 to t22)

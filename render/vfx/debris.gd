@@ -11,6 +11,7 @@ extends RefCounted
 enum { GLASS, TRI, STEEL, CHUNK, PUFF, RING, EMBER, SPRAY, FLAME, LEAF, SNOW, ASH, SPLINTER, STAR }   # the shard shader's shape numbers; the last five are the biome's (biome.gd)
 
 class Bit:
+	var floor: float = NAN   # a flame standing on the ground: that ground, as drawn
 	var kind: int = 0
 	var x: float = 0.0
 	var y: float = 0.0
@@ -73,6 +74,21 @@ var _tone: int = 0              # 0 mid, 1 shadow (a back layer), 2 light (a fro
 var _tint: Color = Color(0.0, 0.0, 0.0, 0.0)   # a puff's own colour instead of the biome's, while set (dust_puff)
 var _aw: float = 1.0          # the area weight of the puff being made (dust_puff)
 var jobs: Array = []          # Job, waiting
+# Nothing stands in front of a fighter: what is thrown up near a thrown or downed body goes behind its line (the hub sets these each tick), as much of it and as long.
+const BEHIND := 30.0            # units behind the body's line
+const NEAR_BODY := 300.0        # units along and up (4 body heights)
+var keep_behind: Array = []     # Vector3(x, y, z) of each such body
+
+
+func behind(x: float, y: float, z: float) -> float:
+	for b: Vector3 in keep_behind:
+		if z > b.z - BEHIND and absf(SimWrap.sdx(b.x, x)) < NEAR_BODY and absf(y - b.y) < NEAR_BODY:
+			return b.z - BEHIND - clampf(z - b.z, 0.0, BEHIND) * 0.5
+	return z
+
+
+const STAND_REACH := 3.0        # body heights: a flame whose maker's ground is this near the drawn one stands on the drawn one (a trench, not a roof)
+var ground_of: Callable = Callable()   # (x, z) -> the height of the ground as a pane draws it (PaneWorld.ground_drawn); not set: the maker's own
 var now: float = 0.0           # the effects clock (hub.fx_now): sim time plus the intro's pre-clock ticks, so a landing's jobs run during the intro, when the sim clock stands still
 var spawned: int = 0          # counters for the tests
 var dropped: int = 0
@@ -170,6 +186,10 @@ func step(S: SimState, dt: float) -> void:
 			rubble_n += 1
 		if b.kind == FLAME:
 			flame_n += 1
+			if not is_nan(b.floor) and ground_of.is_valid() and fposmod(b.age, 0.1) < dt:      # about every 6 ticks
+				var g: float = ground_of.call(b.x, b.z)
+				b.y += g - b.floor
+				b.floor = g
 		if b.amb:
 			amb_n += 1
 		if b.kind == EMBER:
@@ -590,6 +610,7 @@ func _puffs(x: float, y: float, z: float, n: int, s0: float, s1: float, q: float
 
 
 func _puff_at(x: float, y: float, z: float, vx: float, vy: float, s0: float, s1: float, life: float, big: bool) -> void:
+	z = behind(x, y, z)
 	var b := Bit.new()
 	b.kind = PUFF
 	b.x = SimWrap.wrap(x)
@@ -950,6 +971,7 @@ func _blow(_S: SimState, a: Dictionary) -> void:
 ## ground twice and fades. tones: [mid, light, shadow] colours of its material. mode 2 draws it with a lit and a shaded side of
 ## its own colour (the shared concrete rim is only for steel and concrete).
 func chunk(x: float, y: float, z: float, vx: float, vy: float, size: float, life: float, tones: Array, mode: int, spin: float = 9.0) -> void:
+	z = behind(x, y, z)
 	var b := Bit.new()
 	b.kind = CHUNK
 	b.x = SimWrap.wrap(x)
@@ -972,6 +994,7 @@ func chunk(x: float, y: float, z: float, vx: float, vy: float, size: float, life
 ## A fleck of a biome's material (biome.gd): kind CHUNK, SNOW, LEAF, ASH, SPLINTER or SPRAY; col its body, col2 the chunk's lit tone; mode the chunk's; grav a share of DEBRIS_GRAV; drag a share lost a
 ## tick; spin the most it turns; rsp a number in -1..1 the caller drew (the bit's turn and seed come from it, so this draws nothing from the pool's streams); ky a spray's kill height; flat a chunk's width over its length.
 func fleck(kind: int, x: float, y: float, z: float, vx: float, vy: float, size: float, life: float, col: Color, col2: Color, mode: int, grav: float, drag: float, spin: float, rsp: float, ky: float = -1e9, stay: bool = false, amb: bool = false, flat: float = 0.8) -> void:
+	z = behind(x, y, z)
 	if kind == SPRAY and _spray_alive >= 120:
 		return
 	var b := Bit.new()
@@ -1018,6 +1041,7 @@ func fleck(kind: int, x: float, y: float, z: float, vx: float, vy: float, size: 
 
 ## An ember of a biome's fire (a burned or volcanic ground): the same bit as a scorch's, on Art's ramp, under the pool's ember budget, cap and drawn-area limit.
 func ember_bit(x: float, y: float, z: float, vx: float, vy: float, length: float, life: float, grav: float) -> void:
+	z = behind(x, y, z)
 	if _ember_tick >= VfxLook.EMBER_PER_TICK or _ember_alive >= VfxLook.EMBER_CAP:
 		return
 	if _ember_area + length * 9.0 > ember_area_cap:
@@ -1045,6 +1069,7 @@ func ember_bit(x: float, y: float, z: float, vx: float, vy: float, length: float
 
 ## The biome's burst star (biome.gd): one flat pale star on the first frame, r its diameter, life a hundredth or two of a second (it is never a flicker: it is drawn once).
 func star(x: float, y: float, z: float, r: float, life: float, col: Color) -> void:
+	z = behind(x, y, z)
 	var b := Bit.new()
 	b.kind = STAR
 	b.x = SimWrap.wrap(x)
@@ -1061,6 +1086,7 @@ func star(x: float, y: float, z: float, r: float, life: float, col: Color) -> vo
 
 ## A flat ring on the ground in a colour (biome.gd: the ring wave of the sea ice, a beach's dark wet sand): a band that widens and thins out as it goes.
 func ring_tint(x: float, y: float, z: float, r0: float, r1: float, life: float, col: Color, rise: float = 0.0) -> void:
+	z = behind(x, y, z)
 	var b := Bit.new()
 	b.kind = RING
 	b.mode = 3
@@ -1080,7 +1106,10 @@ func ring_tint(x: float, y: float, z: float, r0: float, r1: float, life: float, 
 
 ## A cel flame: a three-banded tongue that rises with a wobble and shrinks as it burns out. size: its width (the tongue is
 ## 1.35 times as tall). Counted for the cap (the caller checks it).
-func flame(x: float, y: float, z: float, vx: float, vy: float, size: float, life: float) -> void:
+## was: the ground height its maker placed it from, when it stands on the ground: it then takes the drawn ground's, and follows it (a trench is cut
+## under it a tick or more after the event).
+func flame(x: float, y: float, z: float, vx: float, vy: float, size: float, life: float, was: float = NAN) -> void:
+	z = behind(x, y, z)
 	var b := Bit.new()
 	b.kind = FLAME
 	b.x = SimWrap.wrap(x)
@@ -1097,6 +1126,11 @@ func flame(x: float, y: float, z: float, vx: float, vy: float, size: float, life
 	b.drag = 0.03
 	b.col = Color("#ff9a2e")
 	b.seed = _rd.next()
+	if not is_nan(was) and ground_of.is_valid():
+		var g: float = ground_of.call(b.x, z)
+		if absf(was - g) <= STAND_REACH * VfxLook.BH:
+			b.y += g - was
+			b.floor = g
 	_flame_alive += 1
 	_add(b)
 

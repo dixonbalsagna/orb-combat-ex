@@ -700,6 +700,10 @@
       "schema": "vfx-biome.schema.json"
     },
     {
+      "match": "data/vfx/skid.json",
+      "schema": "vfx-skid.schema.json"
+    },
+    {
       "match": "data/vfx/power.json",
       "schema": "vfx-power.schema.json"
     },
@@ -934,6 +938,10 @@
     {
       "match": "audio/data/snap_cues.json",
       "schema": "audio-snap-cues.schema.json"
+    },
+    {
+      "match": "audio/data/tear_cues.json",
+      "schema": "audio-tear-cues.schema.json"
     },
     {
       "match": "audio/data/music.json",

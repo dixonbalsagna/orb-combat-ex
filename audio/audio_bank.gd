@@ -34,6 +34,7 @@ var scene: Dictionary = {}        # scene_cues.json: the building and menu sound
 var chunk: Dictionary = {}        # chunk_cues.json: the brawl pass's hits (replacing impacts.json ids while on) and its launch
 var chunk_force: int = -1         # a tool's switch for them: -1 as the data says, 0 off, 1 on (set before anything is rendered)
 var beam: Dictionary = {}         # beam_trial_cues.json: the beam trial's sounds and its two loops (amb.drain, amb.press)
+var tear: Dictionary = {}         # tear_cues.json: the long tear of a skid (ids tear.piece.*, tear.heap.*, tear.after.*, and the loops tear.bed.*)
 var snap: Dictionary = {}         # snap_cues.json: the snap's two sounds and its held-charge loop (amb.snaphold)
 var horde: Dictionary = {}        # horde_cues.json: the horde's four new sounds (horde.wave, .heart, .down, .up)
 var _cache: Dictionary = {}       # "id#variant" -> AudioStreamWAV
@@ -78,6 +79,7 @@ func _init() -> void:
 	beam = load_json(BEAM_PATH)
 	chunk = load_json(CHUNK_PATH)
 	snap = load_json(SNAP_PATH)
+	tear = load_json(AudioTear.PATH)
 	horde = load_json(HORDE_PATH)
 
 
@@ -180,6 +182,8 @@ func buffer(id: String, variant: int) -> PackedFloat32Array:
 		return AmbienceSynth.render(r)
 	if id.begins_with("drone."):
 		return DroneSynth.render(r)
+	if id.begins_with("tear.bed."):
+		return TearSynth.render(r, int(impacts.get("bank_seed", 0)), id)
 	if id.begins_with("babble."):
 		var bp: PackedStringArray = id.split(".")
 		if bp.size() == 3:
@@ -266,6 +270,9 @@ func extra_ids() -> Array:
 			if String(k) == "horde.half" and not bool(load_json(HORDE_DATA_PATH).get("blow", {}).get("flurry", {}).get("enabled", false)):      # only with the flurry on (horde.json blow.flurry)
 				continue
 			out.append(String(k))
+	if bool(tear.get("enabled", false)) and FileAccess.file_exists(AudioTear.STEPS):      # only with the tear on and VFX's step list in the build
+		for k in tear.get("sounds", {}):
+			out.append(String(k))
 	return out
 
 
@@ -326,6 +333,8 @@ func buffer_a(id: String, variant: int) -> PackedFloat32Array:
 		return await AmbienceSynth.render_a(r)
 	if id.begins_with("drone."):
 		return await DroneSynth.render_a(r)
+	if id.begins_with("tear.bed."):
+		return await TearSynth.render_a(r, int(impacts.get("bank_seed", 0)), id)
 	if id.begins_with("babble."):
 		var bp: PackedStringArray = id.split(".")
 		if bp.size() == 3:
@@ -527,6 +536,8 @@ func _recipe(id: String) -> Dictionary:
 		return scene.get("beds", {}).get(bed, world.get("beds", {}).get(bed, {}))
 	if id.begins_with("surf."):
 		return world.get("sounds", {}).get(id, {})
+	if id.begins_with("tear."):
+		return tear.get("sounds", {}).get(id, {})
 	if id.begins_with("drone."):
 		return drones.get(id.substr(6), {})
 	if id.begins_with("babble."):

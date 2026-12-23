@@ -160,7 +160,7 @@ func on_fire(e) -> void:
 		var keep: float = debris._rd.next()
 		if keep >= _q() or debris._flame_alive >= cap:
 			continue
-		debris.flame(x, y, z, vx, vy, size, life)
+		debris.flame(x, y, z, vx, vy, size, life, float(e.y))
 		flames_made += 1
 		_fire_n += 1
 		if not debris.reduced and _fire_n % maxi(int(p("flame", "smoke_every")), 1) == 0:

@@ -14,6 +14,7 @@ var energy_view := VfxEnergyView.new()      # L3: a looked fighter's aura (look/
 var collapse_view := VfxCollapseView.new()  # a fallen building's chunks and dust (collapse_view.gd)
 var dash_view := VfxDashView.new()          # the record a fast move leaves (dash_view.gd): copies of the body, tracers
 var rocks_view := VfxRocksView.new()
+var skid_view = VfxSkidView.new() if VfxSkidSteps.on() else null
 var crack_view := VfxCrackView.new()
 var hole_view := VfxHoleView.new()
 var shard_view := VfxShardView.new()
@@ -42,6 +43,8 @@ func _init() -> void:
 	collapse_view.name = "Collapse"
 	add_child(collapse_view)
 	add_child(rocks_view)
+	if skid_view != null:
+		add_child(skid_view)
 
 
 ## A new match (PaneWorld.build, after the planet has built): nothing kept between matches on the drawing side. The
@@ -51,6 +54,8 @@ func build(_S: SimState) -> void:
 	crack_view.clear()
 	dash_view.clear()
 	collapse_view.clear()
+	if skid_view != null:
+		skid_view.clear()
 	trail_view.visible = true
 	var pw = get_parent()
 	if pw != null and pw.get("mats") != null and pw.get("planet") != null:
@@ -68,7 +73,18 @@ func update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> vo
 	stat_update_max = maxi(stat_update_max, dt_us)
 
 
+var _host: SimHost = null
+
+
+## The height of the ground as this pane draws it (Rendering's ground_drawn), for what stands on the ground beside or under the line.
+func _floor(x: float, z: float) -> float:
+	return get_parent().ground_drawn(_host.S, x, z)
+
+
 func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> void:
+	_host = host
+	if hub != null and get_parent() != null and get_parent().has_method("ground_drawn"):
+		hub.debris.ground_of = _floor
 	if hub == null or not hub.enabled:
 		trail_view.visible = false
 		transform_view.visible = false
@@ -102,6 +118,8 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 		collapse_view.update(hub, cam_x, half_w)
 	dash_view.visible = true
 	dash_view.update(hub, host, a, cam_x, zoom, half_w, pw as PaneWorld)
+	if skid_view != null and hub.skid != null:
+		skid_view.update(hub.skid, host.S, cam_x, half_w, pw as PaneWorld)
 	rocks_view.visible = hub.rocks_enabled
 	if hub.rocks_enabled:
 		rocks_view.update(hub, host, a, cam_x, half_w)

@@ -597,6 +597,26 @@
       "from": false,
       "to": true,
       "needs": ["starts", "trench"]
+    },
+    {
+      "id": "skid_slabs",
+      "what": "Slabs of rock and torn turf are left standing beside the trench a thrown body cuts.",
+      "owner": "VFX (docs/vfx/ground-breaks.md)",
+      "file": "data/vfx/skid.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["trench"]
+    },
+    {
+      "id": "skid_tear",
+      "what": "A body tearing a trench makes a long tearing sound, with a crack where each slab comes up and a thud where the body stops.",
+      "owner": "Audio (docs/audio/ground-breaks.md)",
+      "file": "audio/data/tear_cues.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["trench"]
     }
   ]
 }

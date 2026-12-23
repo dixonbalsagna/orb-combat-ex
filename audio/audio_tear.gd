@@ -1,0 +1,218 @@
+class_name AudioTear
+extends RefCounted
+## The long tear of a skid that opens a trench (docs/audio/ground-breaks.md §9), on VFX's one step list
+## (render/vfx/skid_steps.gd, VfxSkidSteps): a low loop under the body that follows its speed, a sound on a step for what stands
+## there (Step.stands: a slab's crack with its thud 5 ticks into the same recipe, a faint pat for a sod, a tick for an ice plate,
+## nothing for "none"), the heap where the body stops, and the ground settling after it. A step sounds on the tick the list gives it.
+## A skid on the feet plays nothing here, and a rolling body raises no steps. A hop off a bump is the same skid: the bed stops while the
+## body is in the air and the step count goes on where it was, as in the picture. Presentation only: reads the fighters, never writes them.
+## Off by `enabled` in data/tear_cues.json, and off while the step list is not in the build (it lands with VFX's skid-slabs park), so
+## the list is loaded by path and not by class name.
+
+const PATH := "res://audio/data/tear_cues.json"
+const STEPS := "res://render/vfx/skid_steps.gd"
+
+var cues
+var cfg: Dictionary = {}
+var _steps = null
+var _tracks: Dictionary = {}     # fighter slot -> the skid being heard
+var _due: Array = []             # {tick, cue}: the last pieces, after the heap
+
+
+func _init(p_cues) -> void:
+	cues = p_cues
+	cfg = AudioBank.load_json(PATH)
+	if ResourceLoader.exists(STEPS):
+		_steps = load(STEPS)
+
+
+func enabled() -> bool:
+	return _steps != null and bool(cfg.get("enabled", false))
+
+
+func reset() -> void:
+	_tracks.clear()
+	_due.clear()
+
+
+## True while a tear is being heard near x: the ordinary slide sound stands down there (AudioWorld).
+func covers(x: float) -> bool:
+	for k in _tracks:
+		if absf(SimWrap.sdx(float(_tracks[k].x), x)) <= float(cfg.covers_within):
+			return true
+	return false
+
+
+## One tick: the cues appended to out. Call it after the fight's own cues are in out (a hit or a line ducks the bed) and before
+## AudioWorld (which asks `covers`).
+func consume(S: SimState, events: Array, out: Array) -> void:
+	if not enabled():
+		return
+	var hit: bool = events.any(func(e): return String(e.type) == "damage") or out.any(func(c): return c.kind == "voice")
+	var frozen: bool = events.any(func(e): return String(e.type) == "tick" and bool(e.frozen))
+	for i in range(S.fighters.size()):
+		var f = S.fighters[i]
+		var sliding: bool = f.slide > 0.0 and not f.slideFeet
+		if _tracks.has(i):
+			var T: Dictionary = _tracks[i]
+			if not frozen:
+				T.n = int(T.n) + 1      # every tick that runs, in the air too, as the picture counts them
+			if absf(SimWrap.sdx(float(T.x0), f.slideX0)) > 1.0 or f.slideD < float(T.d) - 1.0:
+				_stop(S, i, f, out)      # another journey
+			elif not sliding:
+				if not f.slideFeet and f.state == "launched" and not events.any(func(e): return String(e.type) == "journey_end" and int(e.actor) == i):
+					_lift(i, out)      # off a bump or an edge: the same skid, if it comes down sliding
+					continue
+				_stop(S, i, f, out)
+		if not sliding:
+			continue
+		if not _tracks.has(i):
+			if _tracks.size() >= int(cfg.max_tears):
+				continue
+			_tracks[i] = _start(S, f)
+		_follow(S, i, f, hit, out)
+	for k in range(_due.size() - 1, -1, -1):
+		if S.tick >= int(_due[k].tick):
+			out.append(_due[k].cue)
+			_due.remove_at(k)
+
+
+func _look(S: SimState, x: float) -> String:
+	return String(WorldContact.lookAt(S, x))
+
+
+# which bed, heap and settling a look takes (data `looks`)
+func _family(look: String) -> String:
+	return String(cfg.looks.get(look, "soil"))
+
+
+# the tier the picture hands the list: the sliding body's own launch tier, whole, and never under 1
+static func tier_of(f) -> int:
+	return maxi(int(floor(f.launchTier + 0.001)), 1)
+
+
+# the same start as VfxSkid.step, so the picture and the sound walk the same list
+func _start(S: SimState, f) -> Dictionary:
+	var tr = _steps.new()
+	tr.begin(f.slideX0, _look(S, f.x), tier_of(f))
+	var way: float = SimWrap.sdx(f.slideX0, f.x)
+	var dir: float = signf(f.vx) if absf(f.vx) > 1.0 else (signf(way) if absf(way) > 1.0 else 1.0)
+	return {"tr": tr, "x0": float(f.slideX0), "dir": dir, "fam": "", "stood": "none", "d": -1.0, "n": 0, "air": false, "made": 0, "x": float(f.x), "bed": "", "group": "", "upd": 0, "duck_to": 0}
+
+
+func _follow(S: SimState, slot: int, f, hit: bool, out: Array) -> void:
+	var T: Dictionary = _tracks[slot]
+	T.x = float(f.x)
+	if hit:
+		T.duck_to = S.tick + int(cfg.bed.duck_ticks)
+	if f.slideD <= float(T.d):
+		return      # a held frame: the body has not moved
+	T.d = float(f.slideD)
+	T.air = false
+	var u: float = absf(f.vx) / float(cfg.speed.full)
+	var look: String = _look(S, f.x)
+	var fam: String = _family(look)
+	T.fam = fam
+	var F: Dictionary = cfg.families[fam]
+	# a rolling body leaves only the thin furrow: no steps, as in the picture; the bed goes on
+	var steps: Array = T.tr.advance(f.slideD, float(T.dir), absf(f.vx), int(T.n), look) if f.tumbleT < 0 else []
+	for st in steps:
+		T.made = int(T.made) + 1
+		T.stood = String(st.stands)
+		if not cfg.stands.has(st.stands):
+			continue      # nothing stands here, so nothing is heard: the bed carries the scrape
+		var K: Dictionary = cfg.stands[st.stands]
+		var P: Dictionary = cfg.piece
+		var pitches: Array = F.pitches
+		var pitch: float = float(pitches[int(st.k) % pitches.size()]) * (float(P.pitch_fast) + float(P.pitch_slow_add) * (1.0 - minf(float(st.u), 1.0)))
+		var db: float = float(F.piece_db) + float(K.db) + float(P.db_per_log) * log(clampf(float(st.u), float(P.u_min), float(P.u_max))) / log(10.0)
+		if float(st.u) < float(F.thin_u):
+			db += float(P.thin_db)
+		out.append(_piece_cue(S, _piece(K, F), float(st.x), db, pitch))
+	_bed(S, slot, f, u, F, out)
+
+
+func _bed(S: SimState, slot: int, f, u: float, F: Dictionary, out: Array) -> void:
+	var T: Dictionary = _tracks[slot]
+	var B: Dictionary = cfg.bed
+	var id: String = String(F.bed)
+	var db: float = float(F.bed_db) + float(B.db_per_log) * log(clampf(u, float(B.u_min), float(B.u_max))) / log(10.0)
+	if S.tick < int(T.duck_to):
+		db += float(B.duck_db)
+	# the last stretch is only a thin furrow (4 body heights on rock, 3 on soil, by the speed share that leaves): thin out before the heap
+	db += float(B.thin_db) * clampf((float(F.thin_u) - u) / maxf(float(F.thin_u) - float(B.thin_floor), 0.01), 0.0, 1.0)
+	var pitch: float = float(B.pitch_base) + float(B.pitch_per_u) * minf(u, float(B.pitch_u_max))
+	if String(T.bed) != "" and String(T.bed) != id:
+		_stop_group(out, String(T.group), int(B.cross_ms))      # the ground changed: the old bed goes out under the new one
+		T.bed = ""
+	if String(T.bed) == "":
+		if u < float(B.start_u) and int(T.made) == 0:
+			return      # a slow bump: nothing until it has covered a step
+		T.bed = id
+		T.group = "tear.%d.%s" % [slot, id]
+		var start = _cue(S, id, f.x, float(B.start_db), pitch, B)
+		start.group = T.group
+		start.loop = true
+		start.ttl_ms = int(B.ttl_ms)
+		out.append(start)
+		T.upd = S.tick
+	if S.tick >= int(T.upd):
+		T.upd = S.tick + int(B.update_every)
+		var up = _cue(S, id, f.x, db, pitch, B)
+		up.group = T.group
+		up.update = true
+		up.ramp_ms = int(B.ramp_ms)
+		up.ttl_ms = int(B.ttl_ms)
+		out.append(up)
+
+
+# in the air: the bed goes quiet, and the list and its count are kept
+func _lift(slot: int, out: Array) -> void:
+	var T: Dictionary = _tracks[slot]
+	if String(T.bed) != "":
+		_stop_group(out, String(T.group), int(cfg.bed.out_ms))
+		T.bed = ""
+	T.air = true
+
+
+func _stop(S: SimState, slot: int, f, out: Array) -> void:
+	var T: Dictionary = _tracks[slot]
+	_tracks.erase(slot)
+	if String(T.bed) != "":
+		_stop_group(out, String(T.group), int(cfg.bed.out_ms))
+	if int(T.made) == 0 or String(T.fam) == "":
+		return      # too short to have torn anything
+	if bool(T.air) or f.y - WorldTerrain.groundY(S, f.x) > float(cfg.heap.airborne_above):
+		return      # it left over an edge: nothing is shoved up
+	var F: Dictionary = cfg.families[String(T.fam)]
+	if String(F.heap) != "":
+		out.append(_cue(S, String(F.heap), f.x, float(F.heap_db), 1.0, cfg.heap))
+	out.append(_cue(S, String(F.after), f.x, float(F.after_db), 1.0, cfg.after))
+	var K: Dictionary = cfg.stands.get(String(T.stood), {})
+	if String(F.heap) != "" and bool(K.get("last", false)):
+		for L in cfg.last:      # the last pieces, further apart and quieter: only where slabs stood
+			_due.append({"tick": S.tick + int(round(float(L[0]) * 60.0)), "cue": _piece_cue(S, _piece(K, F), f.x, float(F.piece_db) + float(K.db) + float(L[1]), float(L[2]))})
+
+
+# the kind that stands names its own sound; a slab's ("") is the ground's
+func _piece(K: Dictionary, F: Dictionary) -> String:
+	var id: String = String(K.piece)
+	return id if id != "" else String(F.piece)
+
+
+# a piece is never quieter than the floor, after the random spread a cue is made with
+func _piece_cue(S: SimState, sound: String, x: float, gain_db: float, pitch: float):
+	var c = _cue(S, sound, x, gain_db, pitch, cfg.piece)
+	c.gain_db = maxf(c.gain_db, float(cfg.piece.floor_db))
+	return c
+
+
+func _cue(S: SimState, sound: String, x: float, gain_db: float, pitch: float, meta: Dictionary):
+	return cues.make_cue(sound, x, WorldTerrain.groundY(S, x), gain_db, pitch, int(meta.priority), "Sfx", String(meta.cls), int(meta.cap), String(meta.caption), S)
+
+
+func _stop_group(out: Array, group: String, fade_ms: int) -> void:
+	var s = cues.Cue.new()
+	s.stop_group = group
+	s.fade_ms = fade_ms
+	out.append(s)

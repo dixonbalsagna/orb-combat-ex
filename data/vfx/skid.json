@@ -1,0 +1,24 @@
+{
+  "version": 1,
+  "_note": "A skid that tears a trench (docs/vfx/ground-breaks.md): the one step list shared with Audio (render/vfx/skid_steps.gd) and what it leaves standing. Presentation only. base_bh: body heights of slide between steps at full speed, by ground family; the step closes to close_k of it as the body slows (soil is long: its sods are long strips). gap_min, gap_max: each gap is this much of that, drawn from the touch point. stands: what stands beside the trench by the ground's look class, tiers 1 to 4 (slab, sod, plate, none; Game Design, docs/design/ground-that-breaks.md 1.9); a class not listed stands nothing. near_high_bh: from near_from_bh body heights short of the stop in to the heap, a slab stands this high by the thrower's tier (1 to 4), so a harder throw leaves more where the body ends up. Off until it has been seen and passed both flash readings.",
+  "enabled": false,
+  "full_speed": 3600,
+  "close_k": 0.55,
+  "min_gap_ticks": 6,
+  "max_steps": 24,
+  "base_bh": { "rock": 4, "soil": 7, "sand": 4, "mud": 4, "ice": 4, "paving": 4 },
+  "gap_min": 0.6,
+  "gap_max": 1.4,
+  "near_from_bh": 10,
+  "near_high_bh": [0.8, 0.8, 1.1, 1.5],
+  "stands": {
+    "rock": ["none", "slab", "slab", "slab"],
+    "frost": ["none", "slab", "slab", "slab"],
+    "crust": ["none", "slab", "slab", "slab"],
+    "paving": ["slab", "slab", "slab", "slab"],
+    "turf": ["sod", "sod", "sod", "sod"],
+    "litter": ["sod", "sod", "sod", "sod"],
+    "soil": ["sod", "sod", "sod", "sod"],
+    "ice": ["none", "none", "plate", "plate"]
+  }
+}

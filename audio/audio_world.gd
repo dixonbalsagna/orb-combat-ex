@@ -216,6 +216,8 @@ func _on_land(S: SimState, e, out: Array, L: Dictionary) -> void:
 
 ## A sample along a slide (every few): the drag of the ground, louder for a faster one.
 func _on_slide(S: SimState, e, out: Array) -> void:
+	if cues.tear.covers(float(e.x)):
+		return      # the long tear is the sound of this skid
 	var D: Dictionary = cfg.slide
 	if int(e.n) % maxi(int(D.every), 1) != 0:
 		return

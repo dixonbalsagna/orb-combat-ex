@@ -2,6 +2,99 @@
   "_about": "Invalid-data cases for `node tools/validate.js --self-test`. Each case takes the live data (fighters: tools/fixtures/virtual/data/fighters), applies the mutation, and must produce the expected finding, which the unmutated data must not already produce. `set` maps a JSON pointer to a new value; `del` lists pointers to remove. `expect.rule` is a schema keyword or an `xref:` rule; `expect.pointer` is optional; `expect.file` defaults to the first mutated file. At least three cases per schema are required. A case whose pointer no longer exists fails with 'fixture path missing': update the case when the data's shape changes.",
   "cases": [
     {
+      "id": "audio-tear-cues-valid",
+      "schema": "audio-tear-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/tear_cues.json",
+          "set": {
+            "/max_tears": 2
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "audio-tear-cues-enabled-required",
+      "schema": "audio-tear-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/tear_cues.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "audio-tear-cues-duck-positive",
+      "schema": "audio-tear-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/tear_cues.json",
+          "set": {
+            "/bed/duck_db": 3
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/bed/duck_db"
+      }
+    },
+    {
+      "id": "audio-tear-cues-unknown-look-family",
+      "schema": "audio-tear-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/tear_cues.json",
+          "set": {
+            "/looks/rock": "lava"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/looks/rock"
+      }
+    },
+    {
+      "id": "audio-tear-cues-unknown-stands",
+      "schema": "audio-tear-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/tear_cues.json",
+          "set": {
+            "/stands/wall": {}
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/stands/wall"
+      }
+    },
+    {
+      "id": "audio-tear-cues-unknown-family",
+      "schema": "audio-tear-cues.schema.json",
+      "mutate": [
+        {
+          "file": "audio/data/tear_cues.json",
+          "set": {
+            "/families/lava": {}
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/families/lava"
+      }
+    },
+    {
       "id": "templates-sigmartial-name-ok",
       "schema": "combat-templates.schema.json",
       "mutate": [
@@ -320930,7 +321023,10 @@
         "rule": "minItems",
         "pointer": "/starts/0/arena/c"
       }
-    }
+    },
+    {"id": "vfx-skid-close-over-one", "schema": "vfx-skid.schema.json", "mutate": [{"file": "data/vfx/skid.json", "set": {"/close_k": 1.5}}], "expect": {"rule": "maximum", "pointer": "/close_k"}},
+    {"id": "vfx-skid-no-full-speed", "schema": "vfx-skid.schema.json", "mutate": [{"file": "data/vfx/skid.json", "set": {"/full_speed": 0}}], "expect": {"rule": "exclusiveMinimum", "pointer": "/full_speed"}},
+    {"id": "vfx-skid-enabled-not-bool", "schema": "vfx-skid.schema.json", "mutate": [{"file": "data/vfx/skid.json", "set": {"/enabled": 1}}], "expect": {"rule": "type", "pointer": "/enabled"}}
   ],
   "text": [
     {

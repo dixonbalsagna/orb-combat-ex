@@ -1,0 +1,789 @@
+{
+ "schema": 1,
+ "enabled": false,
+ "_": "The long tear of a skid that opens a trench (docs/audio/ground-breaks.md §9; audio/audio_tear.gd). Off until Orb has heard it. It reads VFX's step list (render/vfx/skid_steps.gd) and stays off while that is not in the build. `looks`: which family's bed, heap and settling each ground look takes. `stands`: the sound for what the step list says stands on a step (piece '' is the family's own slab sound, db is added to the family's piece_db, last is whether small pieces fall after the heap: off, because the picture throws nothing loose there now); a kind not listed, 'none', is silent. Levels are first values taken from the mock clip; nothing here has been listened to.",
+ "max_tears": 2,
+ "covers_within": 400,
+ "speed": {
+  "full": 3600
+ },
+ "bed": {
+  "start_u": 0.4,
+  "u_min": 0.2,
+  "u_max": 1.4,
+  "db_per_log": 12,
+  "pitch_base": 0.8,
+  "pitch_per_u": 0.2,
+  "pitch_u_max": 1.2,
+  "start_db": -38,
+  "ramp_ms": 80,
+  "update_every": 4,
+  "ttl_ms": 400,
+  "out_ms": 100,
+  "cross_ms": 120,
+  "duck_db": -6,
+  "duck_ticks": 9,
+  "priority": 30,
+  "cls": "tear.bed",
+  "cap": 2,
+  "caption": "[ground tearing]",
+  "thin_db": -10,
+  "thin_floor": 0.08
+ },
+ "piece": {
+  "u_min": 0.15,
+  "u_max": 1.3,
+  "db_per_log": 6,
+  "pitch_fast": 0.9,
+  "pitch_slow_add": 0.16,
+  "priority": 32,
+  "cls": "tear.piece",
+  "cap": 2,
+  "caption": "",
+  "thin_db": -8,
+  "floor_db": -20
+ },
+ "heap": {
+  "airborne_above": 60,
+  "priority": 45,
+  "cls": "tear.heap",
+  "cap": 2,
+  "caption": "[ground piles up]"
+ },
+ "after": {
+  "priority": 28,
+  "cls": "tear.after",
+  "cap": 2,
+  "caption": ""
+ },
+ "last": [
+  [
+   0.25,
+   -11,
+   1
+  ],
+  [
+   0.48,
+   -15,
+   1.1
+  ],
+  [
+   0.8,
+   -19,
+   0.95
+  ]
+ ],
+ "looks": {
+  "paving": "paving",
+  "rock": "rock",
+  "soil": "soil",
+  "sand": "sand",
+  "rubble": "rock",
+  "ice": "ice",
+  "snow": "sand",
+  "frost": "rock",
+  "mud": "mud",
+  "turf": "soil",
+  "litter": "soil",
+  "ash": "sand",
+  "crust": "rock",
+  "shingle": "rock",
+  "water": "mud"
+ },
+ "stands": {
+  "slab": {
+   "piece": "",
+   "db": 0,
+   "last": false
+  },
+  "sod": {
+   "piece": "tear.piece.clod",
+   "db": -11,
+   "last": false
+  },
+  "plate": {
+   "piece": "tear.piece.ice",
+   "db": 0,
+   "last": false
+  }
+ },
+ "families": {
+  "rock": {
+   "bed": "tear.bed.rock",
+   "piece": "tear.piece.slab",
+   "heap": "tear.heap.rock",
+   "after": "tear.after.rock",
+   "bed_db": -7,
+   "piece_db": -6,
+   "heap_db": -2,
+   "after_db": -5,
+   "pitches": [
+    1,
+    0.93,
+    1.05,
+    0.96
+   ],
+   "thin_u": 0.3
+  },
+  "soil": {
+   "bed": "tear.bed.soft",
+   "piece": "tear.piece.slab",
+   "heap": "tear.heap.soft",
+   "after": "tear.after.soft",
+   "bed_db": -6,
+   "piece_db": -5,
+   "heap_db": -2,
+   "after_db": -5,
+   "pitches": [
+    1,
+    1.1,
+    0.92,
+    1.05
+   ],
+   "thin_u": 0.25
+  },
+  "mud": {
+   "bed": "tear.bed.wet",
+   "piece": "tear.piece.slab",
+   "heap": "tear.heap.soft",
+   "after": "tear.after.soft",
+   "bed_db": -4,
+   "piece_db": -4,
+   "heap_db": -2,
+   "after_db": -5,
+   "pitches": [
+    1,
+    1.12,
+    0.9,
+    1.05,
+    0.94
+   ],
+   "thin_u": 0.25
+  },
+  "sand": {
+   "bed": "tear.bed.soft",
+   "piece": "tear.piece.slab",
+   "heap": "tear.heap.soft",
+   "after": "tear.after.soft",
+   "bed_db": -5,
+   "piece_db": -6,
+   "heap_db": -2,
+   "after_db": -5,
+   "pitches": [
+    1,
+    0.94,
+    1.06
+   ],
+   "thin_u": 0.25
+  },
+  "ice": {
+   "bed": "tear.bed.rock",
+   "piece": "tear.piece.slab",
+   "heap": "",
+   "after": "tear.after.rock",
+   "bed_db": -12,
+   "piece_db": -7,
+   "heap_db": -2,
+   "after_db": -5,
+   "pitches": [
+    1,
+    1.08,
+    0.95
+   ],
+   "thin_u": 0.3
+  },
+  "paving": {
+   "bed": "tear.bed.rock",
+   "piece": "tear.piece.flat",
+   "heap": "tear.heap.rock",
+   "after": "tear.after.rock",
+   "bed_db": -7,
+   "piece_db": -6,
+   "heap_db": -2,
+   "after_db": -5,
+   "pitches": [
+    1,
+    0.96,
+    1.04
+   ],
+   "thin_u": 0.3
+  }
+ },
+ "sounds": {
+  "tear.piece.slab": {
+   "rate": 24000,
+   "variants": 3,
+   "drive": 1.8,
+   "peak_db": -4,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 820,
+     "attack": 0.002,
+     "t60": 0.06,
+     "gain": 0.6,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 112,
+     "f_to": 78,
+     "tau": 0.03,
+     "attack": 0.004,
+     "t60": 0.14,
+     "gain": 0.7,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 70,
+     "f_to": 44,
+     "tau": 0.05,
+     "attack": 0.004,
+     "t60": 0.32,
+     "gain": 1,
+     "at": 0.0833
+    },
+    {
+     "type": "rumble",
+     "lp": 260,
+     "attack": 0.004,
+     "t60": 0.26,
+     "gain": 0.85,
+     "at": 0.0833
+    }
+   ]
+  },
+  "tear.piece.clod": {
+   "rate": 24000,
+   "variants": 3,
+   "drive": 1.2,
+   "peak_db": -7,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 330,
+     "attack": 0.004,
+     "t60": 0.11,
+     "gain": 1,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 105,
+     "f_to": 230,
+     "tau": 0.07,
+     "attack": 0.004,
+     "t60": 0.13,
+     "gain": 0.35,
+     "at": 0.03
+    },
+    {
+     "type": "rumble",
+     "lp": 560,
+     "attack": 0.006,
+     "t60": 0.07,
+     "gain": 0.3,
+     "at": 0.05
+    }
+   ]
+  },
+  "tear.piece.ice": {
+   "rate": 24000,
+   "variants": 3,
+   "drive": 1.4,
+   "peak_db": -8,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 1100,
+     "attack": 0.002,
+     "t60": 0.04,
+     "gain": 0.6,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 330,
+     "f_to": 250,
+     "tau": 0.03,
+     "attack": 0.004,
+     "t60": 0.09,
+     "gain": 0.5,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 96,
+     "f_to": 62,
+     "tau": 0.04,
+     "attack": 0.004,
+     "t60": 0.2,
+     "gain": 0.7,
+     "at": 0.083
+    }
+   ]
+  },
+  "tear.piece.flat": {
+   "rate": 24000,
+   "variants": 3,
+   "drive": 1.6,
+   "peak_db": -6,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 700,
+     "attack": 0.002,
+     "t60": 0.05,
+     "gain": 0.7,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 96,
+     "f_to": 66,
+     "tau": 0.03,
+     "attack": 0.004,
+     "t60": 0.18,
+     "gain": 0.8,
+     "at": 0.083
+    },
+    {
+     "type": "rumble",
+     "lp": 340,
+     "attack": 0.003,
+     "t60": 0.14,
+     "gain": 0.8,
+     "at": 0.083
+    }
+   ]
+  },
+  "tear.heap.rock": {
+   "rate": 24000,
+   "variants": 2,
+   "drive": 1.8,
+   "peak_db": -3,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "f": 82,
+     "f_to": 42,
+     "tau": 0.07,
+     "attack": 0.004,
+     "t60": 0.6,
+     "gain": 1,
+     "at": 0
+    },
+    {
+     "type": "rumble",
+     "lp": 240,
+     "attack": 0.006,
+     "t60": 0.7,
+     "gain": 0.8,
+     "at": 0
+    },
+    {
+     "type": "rumble",
+     "lp": 800,
+     "attack": 0.002,
+     "t60": 0.09,
+     "gain": 0.35,
+     "at": 0
+    },
+    {
+     "type": "grains",
+     "rate0": 30,
+     "tau": 0.25,
+     "len": 0.5,
+     "f": [
+      100,
+      280
+     ],
+     "t60": 0.07,
+     "gain": 0.4,
+     "at": 0.08,
+     "click": 0
+    }
+   ]
+  },
+  "tear.heap.soft": {
+   "rate": 24000,
+   "variants": 2,
+   "drive": 1.3,
+   "peak_db": -5,
+   "jitter": {
+    "f": 0.09,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "f": 78,
+     "f_to": 44,
+     "tau": 0.08,
+     "attack": 0.004,
+     "t60": 0.45,
+     "gain": 1,
+     "at": 0
+    },
+    {
+     "type": "rumble",
+     "lp": 280,
+     "attack": 0.01,
+     "t60": 0.55,
+     "gain": 0.9,
+     "at": 0
+    },
+    {
+     "type": "rumble",
+     "lp": 620,
+     "attack": 0.003,
+     "t60": 0.12,
+     "gain": 0.35,
+     "at": 0
+    },
+    {
+     "type": "tone",
+     "f": 95,
+     "f_to": 210,
+     "tau": 0.09,
+     "attack": 0.004,
+     "t60": 0.16,
+     "gain": 0.25,
+     "at": 0.22
+    }
+   ]
+  },
+  "tear.after.rock": {
+   "rate": 24000,
+   "variants": 1,
+   "drive": 0.5,
+   "peak_db": -11,
+   "jitter": {
+    "f": 0.07,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "tone",
+     "f": 120,
+     "f_to": 58,
+     "tau": 0.03,
+     "attack": 0.003,
+     "t60": 0.2,
+     "gain": 1,
+     "at": 0.43,
+     "h2": 0.3
+    },
+    {
+     "type": "tone",
+     "f": 111,
+     "f_to": 55,
+     "tau": 0.03,
+     "attack": 0.003,
+     "t60": 0.2,
+     "gain": 0.75,
+     "at": 0.62,
+     "h2": 0.3
+    },
+    {
+     "type": "tone",
+     "f": 102,
+     "f_to": 52,
+     "tau": 0.03,
+     "attack": 0.003,
+     "t60": 0.2,
+     "gain": 0.85,
+     "at": 0.95,
+     "h2": 0.3
+    },
+    {
+     "type": "tone",
+     "f": 93,
+     "f_to": 49,
+     "tau": 0.03,
+     "attack": 0.003,
+     "t60": 0.2,
+     "gain": 0.5,
+     "at": 1.17,
+     "h2": 0.3
+    },
+    {
+     "type": "rumble",
+     "lp": 314,
+     "attack": 0.002,
+     "t60": 0.06,
+     "gain": 0.75,
+     "at": 0.43
+    },
+    {
+     "type": "rumble",
+     "lp": 418,
+     "attack": 0.002,
+     "t60": 0.06,
+     "gain": 0.55,
+     "at": 0.62
+    },
+    {
+     "type": "rumble",
+     "lp": 314,
+     "attack": 0.002,
+     "t60": 0.06,
+     "gain": 0.6,
+     "at": 0.95
+    },
+    {
+     "type": "rumble",
+     "lp": 418,
+     "attack": 0.002,
+     "t60": 0.06,
+     "gain": 0.35,
+     "at": 1.17
+    },
+    {
+     "type": "grains",
+     "rate0": 26,
+     "tau": 0.7,
+     "len": 1.5,
+     "f": [
+      170,
+      480
+     ],
+     "t60": 0.05,
+     "gain": 0.35,
+     "at": 0.5,
+     "click": 0
+    }
+   ]
+  },
+  "tear.after.soft": {
+   "rate": 24000,
+   "variants": 1,
+   "drive": 0,
+   "peak_db": -12,
+   "jitter": {
+    "f": 0.07,
+    "t60": 0.1,
+    "gain": 0.1
+   },
+   "layers": [
+    {
+     "type": "noise",
+     "filter": "lp",
+     "f": 850,
+     "q": 3,
+     "attack": 0.012,
+     "t60": 0.13,
+     "gain": 1,
+     "at": 0.37,
+     "f_to": 190,
+     "tau": 0.04
+    },
+    {
+     "type": "noise",
+     "filter": "lp",
+     "f": 760,
+     "q": 3,
+     "attack": 0.012,
+     "t60": 0.13,
+     "gain": 0.75,
+     "at": 0.6,
+     "f_to": 190,
+     "tau": 0.04
+    },
+    {
+     "type": "noise",
+     "filter": "lp",
+     "f": 670,
+     "q": 3,
+     "attack": 0.012,
+     "t60": 0.13,
+     "gain": 0.6,
+     "at": 0.93,
+     "f_to": 190,
+     "tau": 0.04
+    },
+    {
+     "type": "noise",
+     "filter": "lp",
+     "f": 580,
+     "q": 3,
+     "attack": 0.012,
+     "t60": 0.13,
+     "gain": 0.35,
+     "at": 1.35,
+     "f_to": 190,
+     "tau": 0.04
+    },
+    {
+     "type": "tone",
+     "f": 95,
+     "f_to": 300,
+     "tau": 0.08,
+     "attack": 0.003,
+     "t60": 0.15,
+     "gain": 0.75,
+     "at": 0.4,
+     "h2": 0.3
+    },
+    {
+     "type": "tone",
+     "f": 80,
+     "f_to": 250,
+     "tau": 0.08,
+     "attack": 0.003,
+     "t60": 0.15,
+     "gain": 0.65,
+     "at": 0.6,
+     "h2": 0.3
+    },
+    {
+     "type": "tone",
+     "f": 108,
+     "f_to": 330,
+     "tau": 0.08,
+     "attack": 0.003,
+     "t60": 0.15,
+     "gain": 0.5,
+     "at": 0.87,
+     "h2": 0.3
+    },
+    {
+     "type": "tone",
+     "f": 70,
+     "f_to": 215,
+     "tau": 0.08,
+     "attack": 0.003,
+     "t60": 0.15,
+     "gain": 0.35,
+     "at": 1.42,
+     "h2": 0.3
+    },
+    {
+     "type": "noise",
+     "filter": "lp",
+     "f": 260,
+     "q": 0.7,
+     "attack": 0.2,
+     "t60": 0.8,
+     "gain": 0.2,
+     "at": 0.45
+    }
+   ]
+  },
+  "tear.bed.rock": {
+   "rate": 24000,
+   "seconds": 1.3,
+   "fold": 0.2,
+   "drive": 1.6,
+   "peak_db": -6,
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 360,
+     "gain": 1
+    },
+    {
+     "type": "rumble",
+     "lp": 700,
+     "gain": 0.3,
+     "wobble": 0.7,
+     "wobble_hz": 11
+    },
+    {
+     "type": "grains",
+     "rate0": 34,
+     "f": [
+      110,
+      300
+     ],
+     "t60": 0.05,
+     "gain": 0.5
+    }
+   ]
+  },
+  "tear.bed.wet": {
+   "rate": 24000,
+   "seconds": 1.3,
+   "fold": 0.2,
+   "drive": 1.2,
+   "peak_db": -8,
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 260,
+     "gain": 1,
+     "wobble": 0.45,
+     "wobble_hz": 5
+    },
+    {
+     "type": "rumble",
+     "lp": 520,
+     "gain": 0.28,
+     "wobble": 0.9,
+     "wobble_hz": 8
+    },
+    {
+     "type": "grains",
+     "rate0": 14,
+     "f": [
+      120,
+      240
+     ],
+     "t60": 0.09,
+     "gain": 0.35
+    }
+   ]
+  },
+  "tear.bed.soft": {
+   "rate": 24000,
+   "seconds": 1.3,
+   "fold": 0.2,
+   "drive": 1.1,
+   "peak_db": -9,
+   "layers": [
+    {
+     "type": "rumble",
+     "lp": 300,
+     "gain": 1,
+     "wobble": 0.3,
+     "wobble_hz": 4
+    },
+    {
+     "type": "rumble",
+     "lp": 620,
+     "gain": 0.25,
+     "wobble": 0.6,
+     "wobble_hz": 9
+    }
+   ]
+  }
+ }
+}

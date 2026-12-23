@@ -114,7 +114,7 @@ func step(S: SimState, dt: float, q: float, reduced: bool) -> void:
 			var k: float = fade(float(S.aftermathT[c]) - now, _g("fire", "fade", 90.0))
 			var x: float = (float(c) + 0.5 + (rj - 0.5)) * SimConst.COL
 			var size: float = _r("fire", "size", rs, 30.0, 58.0) * (0.55 + 0.45 * k)
-			debris.flame(x, WorldTerrain.groundY(S, x) + size * 0.25, z0 + 4.0 + rz * 10.0, 0.0, _r("fire", "rise", rv, 40.0, 110.0), size, _r("fire", "life", rl, 0.5, 0.9))
+			debris.flame(x, WorldTerrain.groundY(S, x) + size * 0.25, z0 + 4.0 + rz * 10.0, 0.0, _r("fire", "rise", rv, 40.0, 110.0), size, _r("fire", "life", rl, 0.5, 0.9), WorldTerrain.groundY(S, x))
 			_make("flame")
 		while _take("fsmoke"):
 			var sc: float = rd.next()
