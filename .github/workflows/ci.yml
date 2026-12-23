@@ -962,9 +962,9 @@ jobs:
   # Not here on purpose: the audio host check (in the landing gate), the audio async warm check (its timing rows fail under load: tools/check-scripts.json), and the two browser checks of the pad start and the web voices (by hand).
   # The VFX hash check is its own job since 2026-11-22 (job godot-vfx-hash): on GW1b's planet it outgrew this job's 30 minutes (run 45053322332: cancelled at 21 minutes inside it; 18.2 on the last green run).
   godot-audio-vfx:
-    name: Godot headless checks (audio sets and VFX effects)
+    name: Godot headless checks (audio sets)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30   # budget 20 min; about 16: 22.8 on run 49033167537 with UI's steps, now in godot-director
+    timeout-minutes: 30   # budget 20 min; about 12.9 without VFX's four steps (18.6 with them on run 51332395547); about 20 on the slower runner of run 51332386125
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1006,18 +1006,31 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/chunk_check.gd'
       - name: "The long tear of a skid, on the slabs' own step list (tear_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tear_check.gd'
-      - name: "The slabs beside a thrown body's trench (skid_check)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/skid_check.gd'
-      - name: "The torn turf along its lips (lips_check)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/lips_check.gd'
-      - name: "The earth a sliding body ploughs up (plough_check)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/plough_check.gd'
       - name: Audio snap check (the snap's push-off, miss and held-charge sounds; real snaps only in a build with the gravity well)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/snap_check.gd'
       - name: Audio horde check (the horde's sounds, every cue a sound or a named silence; a real horde match only in a build with the horde)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/horde_sound_check.gd'
       - name: Audio proof from the project (a fixed list of sounds comes out of the mixer, not silent, not clipped; A-AUDIO-04)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/audio_proof_main.gd'
+
+  # VFX's checks, out of godot-audio-vfx on 2026-12-23 (it was cancelled at its 30 minute limit on a slow runner, run 51332386125). A new VFX check goes here.
+  godot-vfx:
+    name: Godot headless checks (VFX effects, slabs, turf and ploughed earth)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30   # budget 20 min; about 6.3 (skid 16, lips 32, plough 39 and effects 253 s on run 51332395547, and set-up); about 11 on the slower runner of run 51332386125
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "The slabs beside a thrown body's trench (skid_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/skid_check.gd'
+      - name: "The torn turf along its lips (lips_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/lips_check.gd'
+      - name: "The earth a sliding body ploughs up (plough_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/plough_check.gd'
       - name: VFX effects check (the effects that have no picture test)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
 
@@ -1289,7 +1302,7 @@ jobs:
       - name: "Render determinism, in Orb's state (gameplay hashes match with the scene running; both seeds, 5,400 ticks; Simulation's one-line fix to the check, 1c54e14eb; 6 to 8 min)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
 
-  # Rendering's checks that had no row here (2026-12-22): all headless, none needs a graphics card. Eight on main's data, all twenty in Orb's state in two jobs.
+  # Rendering's checks that had no row here (2026-12-22): all headless, none needs a graphics card. Eight on main's data, all twenty in Orb's state in two jobs (three since 2026-12-23: the sliding body is render-checks-orb-c).
   render-checks:
     name: Rendering checks (main's data)
     runs-on: ubuntu-24.04
@@ -1321,9 +1334,9 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,4 --spots=1 --slow'
 
   render-checks-orb:
-    name: Rendering checks in Orb's full state 1 (openings, flashes, panes)
+    name: Rendering checks in Orb's full state 1 (openings, flashes, panes, craters)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; measured 10.4 min
+    timeout-minutes: 45   # budget 30 min; about 19 (13.7 from the step times of run 51332395547 and about 5 for the crater still pair, timed only on the development machine); the sliding body is in state 3
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1357,40 +1370,6 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/depth_check.gd'
       - name: "The drawn-ground reader against the mesh (drawn_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/drawn_check.gd -- --tiles'
-      - name: "A thrown body slides on the ground that's drawn, and his trench opens right behind him: split screen, the least fill (slide_feet_check)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3,4 --spots=2 --dirs=toward --split --slow'
-      - name: "... thrown out of the holes the entrance leaves, both ways, where the match takes him under its own ground: never drawn under it"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --holes --tiers=2,3,4 --dirs=toward --split --slow'
-      - name: "... and a throw the network takes back: its trench is gone in the same frame"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --undo --after=20 --tiers=3,4 --spots=1 --dirs=toward --split --slow'
-      - name: "... and the match held on the very tick he stops, as by a pause or the match-over card: the slope his trench ends in is there"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --freeze --tiers=3 --spots=1 --dirs=toward --split --slow'
-      - name: "... and a smash down that skids over the heap an earlier throw left, and hops off it: the ground it's drawn on keeps still under him (whole screen, tier 3)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3 --spots=2'
-      - name: "The sliding body, negative controls (his feet at the match's height; drawn under the ground in a hole; the trench cut, and taken back, by the tiles' own re-bakes, as until 2026-12-22: each must fail)"
-        run: |
-          out="${RUNNER_TEMP}/slide-neg.txt"
-          for a in "--holes --tiers=3 --no-lift" "--holes --tiers=3 --bury" "--tiers=3 --spots=1 --old-cut" "--undo --tiers=4 --spots=1 --old-cut"; do
-            if "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- $a --dirs=toward --slow > "$out" 2>&1; then cat "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
-            cat "$out"
-            if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
-            grep -qE '^slide feet check FAILED' "$out"
-          done
-      - name: "The body ploughs: the ground is open under him and full deep a body height behind him on every frame, in every tier, and the match is the same without it (plough_check)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=1,2,3,4 --spots=2 --slow'
-      - name: "... and a hole on the way, 150 units deep: tier 2 flies out of it, tiers 3 and 4 go through it"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,3,4 --spots=2 --slow --dip=150'
-      - name: "... in split screen, and taken out of a slide (a catch): nothing drawn that the match hasn't cut"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=3 --spots=1 --split --slow --catch'
-      - name: "The body ploughs, negative controls (without it; drawn a tick late; the trench at full depth under him: each must fail)"
-        run: |
-          out="${RUNNER_TEMP}/plough-neg.txt"
-          for a in --off --late --deep; do
-            if "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- $a --tiers=3 --spots=1 --slow > "$out" 2>&1; then cat "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
-            cat "$out"
-            if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
-            grep -qE '^plough check FAILED' "$out"
-          done
       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
       - name: "A crater nobody touches stays still as the camera turns, with more of them in the picture than sixteen (crater_still_check)"
@@ -1436,6 +1415,57 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lane_check.gd'
       - name: "Developer keys do nothing when they are off (dev_keys_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/dev_keys_check.gd'
+
+  # The sliding body in Orb's state, out of render-checks-orb on 2026-12-23 (that job would have run about 31 of its 30 minutes, and 42 on a slow runner). A new slide or plough check goes here.
+  render-checks-orb-c:
+    name: Rendering checks in Orb's full state 3 (the sliding body, slide feet and plough)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; about 13 (the ten steps below and set-up, from run 51332395547 and, for the two newest, the development machine)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "A thrown body slides on the ground that's drawn, and his trench opens right behind him: split screen, the least fill (slide_feet_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3,4 --spots=2 --dirs=toward --split --slow'
+      - name: "... thrown out of the holes the entrance leaves, both ways, where the match takes him under its own ground: never drawn under it"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --holes --tiers=2,3,4 --dirs=toward --split --slow'
+      - name: "... and a throw the network takes back: its trench is gone in the same frame"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --undo --after=20 --tiers=3,4 --spots=1 --dirs=toward --split --slow'
+      - name: "... and the match held on the very tick he stops, as by a pause or the match-over card: the slope his trench ends in is there"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --freeze --tiers=3 --spots=1 --dirs=toward --split --slow'
+      - name: "... and a smash down that skids over the heap an earlier throw left, and hops off it: the ground it's drawn on keeps still under him (whole screen, tier 3)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3 --spots=2'
+      - name: "The sliding body, negative controls (his feet at the match's height; drawn under the ground in a hole; the trench cut, and taken back, by the tiles' own re-bakes, as until 2026-12-22: each must fail)"
+        run: |
+          out="${RUNNER_TEMP}/slide-neg.txt"
+          for a in "--holes --tiers=3 --no-lift" "--holes --tiers=3 --bury" "--tiers=3 --spots=1 --old-cut" "--undo --tiers=4 --spots=1 --old-cut"; do
+            if "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- $a --dirs=toward --slow > "$out" 2>&1; then cat "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
+            cat "$out"
+            if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+            grep -qE '^slide feet check FAILED' "$out"
+          done
+      - name: "The body ploughs: the ground is open under him and full deep a body height behind him on every frame, in every tier, and the match is the same without it (plough_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=1,2,3,4 --spots=2 --slow'
+      - name: "... and a hole on the way, 150 units deep: tier 2 flies out of it, tiers 3 and 4 go through it"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,3,4 --spots=2 --slow --dip=150'
+      - name: "... in split screen, and taken out of a slide (a catch): nothing drawn that the match hasn't cut"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=3 --spots=1 --split --slow --catch'
+      - name: "The body ploughs, negative controls (without it; drawn a tick late; the trench at full depth under him: each must fail)"
+        run: |
+          out="${RUNNER_TEMP}/plough-neg.txt"
+          for a in --off --late --deep; do
+            if "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- $a --tiers=3 --spots=1 --slow > "$out" 2>&1; then cat "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
+            cat "$out"
+            if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+            grep -qE '^plough check FAILED' "$out"
+          done
 
   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
@@ -1813,7 +1843,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, render-checks, render-checks-orb, render-checks-orb-b, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
