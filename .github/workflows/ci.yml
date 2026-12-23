@@ -1325,6 +1325,25 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/depth_check.gd'
       - name: "The drawn-ground reader against the mesh (drawn_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/drawn_check.gd -- --tiles'
+      - name: "A thrown body slides on the ground that's drawn, and his trench opens right behind him: split screen, the least fill (slide_feet_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3,4 --spots=2 --dirs=toward --split --slow'
+      - name: "... thrown out of the holes the entrance leaves, both ways, where the match takes him under its own ground: never drawn under it"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --holes --tiers=2,3,4 --dirs=toward --split --slow'
+      - name: "... and a throw the network takes back: its trench is gone in the same frame"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --undo --after=20 --tiers=3,4 --spots=1 --dirs=toward --split --slow'
+      - name: "... and the match held on the very tick he stops, as by a pause or the match-over card: the slope his trench ends in is there"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --freeze --tiers=3 --spots=1 --dirs=toward --split --slow'
+      - name: "The sliding body, negative controls (his feet at the match's height; drawn under the ground in a hole; the trench cut, and taken back, by the tiles' own re-bakes, as until 2026-12-22: each must fail)"
+        run: |
+          out="${RUNNER_TEMP}/slide-neg.txt"
+          for a in "--holes --tiers=3 --no-lift" "--holes --tiers=3 --bury" "--tiers=3 --spots=1 --old-cut" "--undo --tiers=4 --spots=1 --old-cut"; do
+            if "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- $a --dirs=toward --slow > "$out" 2>&1; then cat "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
+            cat "$out"
+            if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+            grep -qE '^slide feet check FAILED' "$out"
+          done
+      - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
 
   render-checks-orb-b:
     name: Rendering checks in Orb's full state 2 (evacuation, cues, ground)

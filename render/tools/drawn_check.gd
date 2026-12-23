@@ -57,7 +57,7 @@ static func _fore(y: float, p: Vector2, fc: Vector3, span: float, drop: float, p
 	var pu: float = clampf((p.x / (1.0 - t) - _po) / _pd, 0.0, float(um)) if f2 else clampf((p.x / (1.0 - t) + span) / (2.0 * span), 0.0, 1.0) * 63.0
 	var ua: int = int(pu)
 	var rm: int = 5 if f2 else 4
-	var lk: float = _pk if f2 else 0.0
+	var lk: float = _pk * minf(p.y / 128.0, 1.0) if f2 else 0.0   # (FORE_AT_LINE, the shader's own number)
 	var pr: int = clampi(int(floor(log(1.0 / (1.0 - t)) / log(2.0) + lk + 0.5)), 0, rm)
 	var pl: float = lerpf(prof[pr * n + ua], prof[pr * n + mini(ua + 1, um)], pu - float(ua))
 	if _relief > 0.5:
@@ -67,6 +67,7 @@ static func _fore(y: float, p: Vector2, fc: Vector3, span: float, drop: float, p
 		var a0: float = lerpf(prof[r0 * n + ua], prof[r0 * n + mini(ua + 1, um)], pu - float(ua))
 		var a1: float = lerpf(prof[r1 * n + ua], prof[r1 * n + mini(ua + 1, um)], pu - float(ua))
 		pl = lerpf(a0, a1, lv - float(r0))
+	pl -= lerpf(prof[(rm + 1) * n + ua], prof[(rm + 1) * n + mini(ua + 1, um)], pu - float(ua)) * minf(p.y / 128.0, 1.0)   # the last row: how deep a groove is there
 	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
 
 

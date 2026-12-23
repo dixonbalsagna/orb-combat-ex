@@ -83,6 +83,10 @@ static var _clear_live: Array = []      # the panes with a see-through region (a
 static var clouds_on: bool = true          # the sky's clouds (main's --noclouds)
 static var sky_calm: bool = false          # reduced motion: the clouds stand still and nothing parts (main sets it)
 static var sky_react_on: bool = false      # the clouds part for a fighter at tier 3 or more: off unless asked for (main's --skyreact; QA's GB-002)
+static var _run_tick: int = -1            # _throw_calm's: the match's tick it was last worked out for, ...
+static var _run: float = 0.0              # ... how much of the calm is on, ...
+static var _run_at: Array = []            # ... where each fighter was then, ...
+static var _run_mid: float = 0.2          # ... and the middle tone of the ground he's crossing, read as the throw begins
 static var flash_calm: bool = false        # reduced flashing or reduced motion: the grooves' glow and char are drawn calm (main sets it)
 static var pan_haze_on: bool = RenderLook.PAN_HAZE_DEFAULT   # the buildings melt toward the sky while this pane's camera travels fast (main's --panhaze and --nopanhaze)
 var _tiles: RenderTileGround = null   # the tile ground (main's --tiles)
@@ -228,6 +232,36 @@ func _new_shadow(nm: String) -> MeshInstance3D:
 	return sh
 
 
+## How much of the throw's calm the ground wears, 0 to 1 (RenderLook.CALM_THROW): by the speed of the fastest fighter in a launch, up at once and
+## down no faster than over CALM_THROW_BACK ticks. The same in both halves, so the ground's tone doesn't change at the divider. Reads the match, never writes it.
+func _throw_calm(S: SimState) -> float:
+	if S.tick == _run_tick:
+		return _run
+	var dt: int = S.tick - _run_tick
+	var v: float = 0.0
+	var now_at: Array = []
+	var from: Variant = null
+	for i in range(S.fighters.size()):
+		var f = S.fighters[i]
+		now_at.append(Vector2(f.x, f.y))
+		if f.state == "launched" and dt > 0 and dt < 8 and i < _run_at.size():
+			var sp: float = Vector2(SimWrap.sdx(_run_at[i].x, f.x), f.y - _run_at[i].y).length() / (float(dt) * SimConst.DT)
+			if sp > v:
+				v = sp
+				from = f
+	var was: float = _run if dt > 0 and dt < 8 else 0.0
+	_run = maxf(smoothstep(RenderLook.CALM_THROW_SPEED.x, RenderLook.CALM_THROW_SPEED.y, v), was - float(maxi(dt, 0)) / RenderLook.CALM_THROW_BACK)
+	if was <= 0.0 and _run > 0.0 and planet.tile_field != null:
+		# the tone it goes toward: the middle of the ground's own, where he is and along his way, on the line and nearer the camera
+		var on: float = signf(from.vx) * RenderLook.CALM_THROW_AHEAD
+		_run_mid = 0.0
+		for q in range(6):
+			_run_mid += RenderBiomeLook.mid_y(planet.tile_field.palette_at(planet.tile_field.dir_at(from.x + on * float(q % 3), from.z + (RenderLook.CALM_THROW_NEAR if q > 2 else 0.0), S.frame))) / 6.0
+	_run_tick = S.tick
+	_run_at = now_at
+	return _run
+
+
 ## Draw one frame from a camera: its wrapped world x (float64), cam.y and cam.z (the reference camera's height and
 ## zoom, as SimHost.camera gives them), its screen shake in pixels and its pitch in degrees (CameraRig). The first pane
 ## also applies the world's changes.
@@ -257,6 +291,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	_fore_low(host, a, cam_x, vp)
 	planet.set_calm(flash_calm)
 	planet.set_apart(apart)
+	planet.set_run(_throw_calm(S), _run_mid)
 	_view_cues(cam, vp)
 	if source == null and host.vfx.enabled and host.vfx.react_enabled:
 		planet.blow_windows(S, host.vfx.react.blowouts)   # the facades' windows go out with VFX's glass
@@ -275,7 +310,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	if RenderTileGround.on and planet.tile_field != null:
 		if _tiles == null:
 			_tiles = RenderTileGround.new(self, planet.tile_field)
-		_tiles.apply(host, cam_x, vp)
+		_tiles.apply(host, cam_x, vp, a)
 		if sweep_late:
 			_sweep(host, S, cam_x, vp)
 	else:
@@ -297,7 +332,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 		v.depth = host.fighter_z(i, a)
 		v.sag = mats.sag(vx, v.depth)
 		if _tiles != null:
-			v.sag -= _tiles.field.lift(wx, pose.y, v.depth) * _roof_lift(S, i, pose.y)   # the body offset: he stands on what's drawn
+			v.sag -= _tiles.body_lift(S, wx, pose.y, v.depth, host.ground_under(i, a)) * _roof_lift(S, i, pose.y)   # the body offset: he stands on what this pane draws
 		v.markers = markers and not host.intro_running()   # no head badge before the clock: UI's HUD is hidden too
 		# The intro: a fighter is out of sight until his fall starts (the sim holds him high above his spot until
 		# then), and so is his shadow on the ground he will land on.
@@ -1470,6 +1505,8 @@ func _draw_others(host: SimHost, a: float, cam_x: float, cam: Vector3, vp: Vecto
 		var pose: Vector3 = host.other_pose(j, a)
 		v.depth = z
 		v.sag = mats.sag(vx, z)
+		if _tiles != null:
+			v.sag -= _tiles.body_lift(S, wx, pose.y, z, host.other_ground_under(j, a))   # he stands on what's drawn, as the fighters above
 		var k: int = host.other_k(j)
 		if not views.has(k):
 			views[k] = RenderAnim.fight_view(S, k)
@@ -1477,20 +1514,34 @@ func _draw_others(host: SimHost, a: float, cam_x: float, cam: Vector3, vp: Vecto
 		_shadow_at(sh, S, wx, vx, pose.y, z, true)
 
 
+## The height of the ground this pane draws at strip x and depth z: the triangle that's on the screen (RenderTileGround.surface_at), the near ground held down as it is drawn. For what must stand on the
+## picture's ground beside the line: WorldTerrain.groundY(S, x, z) gives the line's own there, a trench's floor while a body digs one. Nothing drawn there: the match's. Read only. It works out three
+## corners of the mesh, so ask when a piece lands or now and then, not for every piece every frame; and what the bend shader draws gets the shared table's lift too (_shadow_at takes it off).
+func ground_drawn(S: SimState, x: float, z: float) -> float:
+	var h: float = _tiles.surface_at(S, _tiles.under(x, z)) if _tiles != null and RenderTileGround.on and S.frame != null else NAN
+	return h if not is_nan(h) else WorldTerrain.groundY(S, x, z)
+
+
 ## A fighter's ground shadow, placed: see _place_shadow. slot: his place in the fight (-1: the other fights' bodies, read by each view).
 func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float, z: float, shown: bool = true, slot: int = -1) -> void:
 	var at: PackedFloat64Array = _shadow_ground(S, wx, y, z, shown, slot)
 	var g: float = at[0]
 	var up: float = clampf((y - g) / RenderLook.SHADOW_FADE_H, 0.0, 1.0)
-	sh.visible = shown and y >= g - 1.0
+	sh.visible = shown and (y >= g - 1.0 or (at[4] > 0.0 and _tiles != null and RenderTileGround.above))   # (under the match's ground on land, he's drawn on it: RenderTileGround.body_lift)
 	var w: float = RenderLook.SHADOW_W * (1.0 + 0.5 * up)
 	var d: float = RenderLook.SHADOW_D * (1.0 + 0.5 * up)
 	sh.basis = Basis(Vector3(w, at[1] * w, 0.0), Vector3(0.0, 1.0, 0.0), Vector3(0.0, at[2] * d, d))
-	sh.position = Vector3(vx, g + RenderLook.SHADOW_LIFT + at[3], z)
+	var clear: float = RenderLook.SHADOW_LIFT + at[3]
+	if at[4] > 0.0 and _tiles != null and up < 1.0 and sh.visible:
+		# on this pane's own mesh, as his feet are (RenderTileGround.body_lift): its shader adds the shared table's lift, so that is taken off here
+		var h: float = _tiles.surface_at(S, _tiles.under(wx, z))
+		if not is_nan(h):
+			clear += h - g - _tiles.field.lift(wx, g, z)
+	sh.position = Vector3(vx, g + clear, z)
 	(sh.material_override as ShaderMaterial).set_shader_parameter("strength", RenderLook.SHADOW_ALPHA * lerpf(1.0, 0.25, up))
 
 
-## What his shadow lies on: [its height, the ground's slope along the line and in depth, how far it's raised clear of a hollow]. Nothing in it is a
+## What his shadow lies on: [its height, the ground's slope along the line and in depth, how far it's raised clear of a hollow, 1 on the tile ground's land]. Nothing in it is a
 ## view's own: every pane draws from the first's ground and tiles (PlanetView.ground and tile_field, one object each), so in a frame the first pane to
 ## ask reads it and the others take it. On ground a brawl has cratered that was a third of drawing the fighters, half of it the second view reading the
 ## same five points again. It is taken only while everything it was read from is the same: the body's place, the tick, the store, the tiles stored and
@@ -1536,7 +1587,7 @@ func _read_shadow(S: SimState, wx: float, y: float, z: float, shown: bool) -> Pa
 		sx = (gx1 - gx0) / w
 		sz = (gz1 - gz0) / d
 		lift = maxf(0.0, maxf(0.5 * (gx0 + gx1), 0.5 * (gz0 + gz1)) - g)   # a hollow under him: the plane through his centre runs under its edges by this much
-	return PackedFloat64Array([g, sx, sz, lift])
+	return PackedFloat64Array([g, sx, sz, lift, 1.0 if on_land and RenderTileGround.on and S.frame != null else 0.0])
 
 
 ## A fighter's rectangle on this pane's screen (feet to the top of the head, a body's width), a little grown. (For

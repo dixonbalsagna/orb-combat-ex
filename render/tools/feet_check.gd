@@ -1,19 +1,22 @@
 extends SceneTree
 ## The feet check (Rendering, A1 clipping; the stand-in's planet design §6): a fighter's feet as drawn against the ground as drawn,
 ## computer against computer on the tile ground, through the game's own main with its own setup (so the opening plays), every frame
-## for each fighter standing (his y within 1 unit of the sim's ground):
-##   the ground drawn under him: the finest tile (RenderTileField.height_at; it carries the store's grooves), the strip rows' offset
-##   (GroundField.offset_at), and the store's bowls read from the tile material itself (tile_bowls, opening included);
-##   his feet as drawn: the sim's y plus the lift the shared placement gives him (RenderTileField.lift, the shader's twin).
+## for each fighter standing (his y within 1 unit of the sim's ground at both ticks the picture lies between: on the tick he lands he is still drawn coming down):
+##   the ground drawn under him: the triangle of the pane's own mesh at the place he is drawn (DrawnGround: the tile on screen, not the finest there is);
+##   his feet as drawn: his view's own place.
+## Until 2026-12-22 it read the finest tile (RenderTileField.height_at) at the match's place and worked his feet out from the same lift the game does, so it passed while a
+## thrown body slid up to 88 units over the ground on screen. --no-lift puts his feet at the height the match has him at, whatever ground is drawn: it must fail.
 ## Passes when no sample is more than WORST units off either way and at most SHARE of them are more than OVER off.
 ## Needs the tile ground on (the globe ground by default, or --tiles). A long gate: about 20 minutes, run it at below-normal priority.
 ## The tiles fill on the work clock (RenderTileField.steady_fill, as a capture's: play's slice at an ordinary frame), so what's baked by a
 ## frame doesn't hang on this machine's speed or load, and a run reads the same every time. On the wall clock a headless frame is slow,
 ## the fill took play's least slice, and the same seed passed on one run and failed on the next.
-##   godot --headless --path . --script res://render/tools/feet_check.gd [-- --seeds=1,2,... --ticks=1800 --size=small --split --slow]
+##   godot --headless --path . --script res://render/tools/feet_check.gd [-- --seeds=1,2,... --ticks=1800 --size=small --split --slow --no-lift]
 ## --size: World's planetSize (a size the data holds plays as named: WorldPlanetSize.heldOverride, a tool's way in). --split: the split screen attached,
 ## as the game has it, each fighter read through the pane nearest him (at big the panes part, and the single view's tiles are not his).
 ## --slow: a slow machine, on the same work clock: the fill gets play's least slice (TILE_FILL_US) and no frame room for its urgent budget.
+
+const DrawnGround = preload("res://render/tools/drawn_ground.gd")
 
 var main: Node
 var seeds: Array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
@@ -21,6 +24,7 @@ var ticks: int = 1800
 var SIZE: String = ""   # --size: the planet size to play (World's setup key planetSize)
 var SPLIT: bool = false   # --split: the split screen attached, as the game has it (main attaches it unless --nosplit); each fighter read through the pane nearest him
 var SLOW: bool = false   # --slow: a slow machine's fill (the header)
+var BARE: bool = false   # --no-lift: his feet at the match's own height (the header)
 const OVER: float = 8.0
 const WORST: float = 25.0
 const SHARE: float = 0.03   # a ratchet (the EP, 2026-11-14): 4% while feet stood on grooves the tiles didn't draw, 3% once a body's own column took his own lift, then lower
@@ -38,6 +42,8 @@ func _initialize() -> void:
 			SPLIT = true
 		elif a == "--slow":
 			SLOW = true
+		elif a == "--no-lift":
+			BARE = true
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -45,41 +51,6 @@ func _initialize() -> void:
 	main.manual = true
 	vpn.add_child(main)
 	_run.call_deferred()
-
-
-## tile_read.gdshaderinc tile_bowls, from the tile material's own uniforms.
-func _bowls(tg, d: Vector3) -> float:
-	var m: ShaderMaterial = tg.mat
-	var n: int = int(m.get_shader_parameter("cb_n"))
-	if n <= 0:
-		return 0.0
-	var A = m.get_shader_parameter("cb_a")
-	var B = m.get_shader_parameter("cb_b")
-	var now: float = float(m.get_shader_parameter("cb_now"))
-	var opn: float = float(m.get_shader_parameter("cb_open"))
-	var rim: Vector2 = m.get_shader_parameter("cb_rim")
-	var R: float = float(tg._reff)
-	var s: float = 0.0
-	for k in range(n):
-		var a: Vector4 = A[k]
-		var b: Vector4 = B[k]
-		var u: float = (d - Vector3(a.x, a.y, a.z)).length() * R / a.w
-		if u >= 1.0 + rim.y:
-			continue
-		var h: float = 0.0
-		if u < 1.0:
-			var t: float = 1.0 - u * u
-			h = -b.x * t * t
-			var lo: float = 1.0 - rim.x
-			if u > lo:
-				var q: float = (u - lo) / rim.x
-				h += b.y * q * q * (3.0 - 2.0 * q)
-		else:
-			var w: float = (u - 1.0) / rim.y
-			h = b.y * (1.0 - w * w * (3.0 - 2.0 * w))
-		var o: float = clampf((now - b.z) / opn, 0.0, 1.0)
-		s += h * o * o * (3.0 - 2.0 * o)
-	return s
 
 
 func _run() -> void:
@@ -114,17 +85,22 @@ func _run() -> void:
 		var n: int = 0
 		var over: int = 0
 		var w: float = 0.0
+		var stood: Array = [[], []]   # which fighters stood at the last tick, and at this one
+		var stood_t: int = -1
 		var off_pane: int = 0   # --split: samples of a fighter outside every rendered pane's view (no picture shows his feet)
 		while main.host.ticks < t_end and not (S.game.ko != null and S.game.koT > 3.0):
 			main.frame(1.0 / 60.0)
 			if main.host.loading() or S != main.host.S:
 				break
-			var fr = RenderTileGround._shown_frame(S)
-			for F in S.fighters:
+			var al: float = main.host.alpha()
+			if main.host.ticks != stood_t:
+				stood_t = main.host.ticks
+				stood = [stood[1], S.fighters.map(func(q): return absf(float(q.y) - WorldTerrain.groundY(S, float(q.x))) <= 1.0)]
+			for i in range(S.fighters.size()):
+				var F = S.fighters[i]
 				var x: float = float(F.x)
-				var foot: float = float(F.y)
 				var z: float = float(F.z) if "z" in F else 0.0
-				if absf(foot - WorldTerrain.groundY(S, x)) > 1.0:
+				if i >= stood[0].size() or not bool(stood[0][i]) or not bool(stood[1][i]):
 					continue
 				if SPLIT:
 					# the pane whose camera is nearest him, of the panes the split renders this frame (SplitFrame.active): a pane not rendered keeps its last
@@ -147,11 +123,13 @@ func _run() -> void:
 				var tg = pane._tiles
 				if tg == null or tf == null:
 					continue
-				var d: Vector3 = tf.dir_at(x, z, fr)
-				var xw: float = SimWrap.wrap(x)
-				var col: int = int(xw / SimConst.COL) % SimConst.NC
-				var drawn: float = tf.height_at(d) + P.ground.offset_at(S, col, xw, z) + _bowls(tg, d)
-				var gap: float = absf(drawn - (foot + tf.lift(x, foot, z)))
+				var wx: float = main.host.fighter_x(i, al)
+				var wz: float = main.host.fighter_z(i, al)
+				var got: Array = DrawnGround.at(S, pane, tg, tf, DrawnGround.under(pane, tg, wx, wz))
+				if got.is_empty():
+					continue   # past the last tile drawn: no picture shows his feet
+				var feet: float = DrawnGround.feet(pane, i, wx, wz) if not BARE else main.host.fighter_pose(i, al).y
+				var gap: float = absf(feet - float(got[0]))
 				n += 1
 				w = maxf(w, gap)
 				if gap > OVER:

@@ -1,7 +1,8 @@
 extends SceneTree
 ## The ground's re-bakes read only the nodes a new mark reaches (RenderTileField._reached), and the body offset's table only the columns whose ground changed
 ## (_off_tile). The rule rests on two things: a mark adds exactly nothing past its reach, and every mark asks for itself. So every stored tile near the marks is baked
-## WHOLE again here, node by node through _field_node, and its height and water must be the stored ones bit for bit, and its country (the biome, which no mark
+## WHOLE again here, node by node through _field_node, and its height and water must be the stored ones bit for bit (a point
+## a trench was cut into at once, RenderTileField._cut_nodes, within ROUND: its height is a sum of 32-bit steps), and its country (the biome, which no mark
 ## changes) what it was before any mark. In a Pile-On with two players, headless:
 ## 1. each kind of mark World's store holds, by itself and over those before it, at three places: under the fight, at a corner where tiles of every level meet, and at
 ##    an edge of the planet's cube, where a tile's outer nodes are its rim's;
@@ -10,11 +11,13 @@ extends SceneTree
 ## 4. less is read: fewer nodes than the marks' boxes hold, and a mark that falls between nodes stores no tile (and a tile wanted meanwhile still comes);
 ## 5. the table: after each of these, where no fine tile is stored, and after the line has turned by a little and by a lot, every column in reach is what reading it
 ##    now gives.
+## 6. burns under a trench, where World's trenches are on (Orb's state): a draft over a beam's burn is the ground that was on screen, and a trench taken back off a burn is gone in the first frame.
 ##   godot --headless --path . --script res://render/tools/rebake_reach_check.gd [-- --negative-control]   (a mark's reach taken two fifths short: every row of 1 but the
-## crack's, which moves no ground (nor, with World's cut-only craters on, as in Orb's state, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
+## crack's, which moves no ground (nor, with World's cut-only craters on and its trenches off, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
 ## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
 
 const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "merged mark", "scorch", "trench", "trench with a lip", "scar with a lip", "heap", "crack"]
+const ROUND: float = 0.01
 const READ_SHARE: float = 0.7     # of the marks' boxes, the share of nodes read (36 in 100 in the brawl it was made for)
 
 var main: Node
@@ -46,6 +49,7 @@ func _ok(cond: bool, what: String) -> void:
 
 
 func _frame() -> void:
+	main.host._marks0 = int(S.storeN)   # the marks made here are a tick old: a groove is cut into the tiles from the tick after it came (RenderTileField._late_ask), and no tick runs
 	tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
 	if fd.version != _seen:
 		_seen = fd.version
@@ -165,7 +169,8 @@ func _whole(spots: Array, sum: Dictionary) -> void:
 			var was: float = (fd._hs[lay] as PackedFloat32Array)[q]
 			var ws: PackedFloat32Array = fd._wets[lay]
 			var cs: PackedByteArray = fd._cs[lay]
-			if h != was or wet != (ws[q] if not ws.is_empty() else 0.0) or cs[q * 4] != own[q] or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8):
+			var cut: bool = float(r[5]) != 0.0 or (not (fd._gs[lay] as PackedFloat32Array).is_empty() and (fd._gs[lay] as PackedFloat32Array)[q] != 0.0)
+			if (h != was and not (cut and WorldTrench.cutsFromFloor() and absf(h - was) < ROUND)) or wet != (ws[q] if not ws.is_empty() else 0.0) or cs[q * 4] != own[q] or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8):
 				bad += 1
 				sum.worst = maxf(sum.worst, absf(h - was))
 		fd._job_key = -1
@@ -292,7 +297,7 @@ func _run() -> void:
 			moved += fd.version - v0
 			_whole([[d, 1300.0]], sum)
 			table += _table()
-		var still: bool = kind == "crack" or (kind == "scorch" and WorldCraters.globeCutOnly())   # these move no ground: a crack; a scorch once craters only cut (World's cut-only)
+		var still: bool = kind == "crack" or (kind == "scorch" and WorldCraters.globeCutOnly() and not WorldTrench.cutsFromFloor())   # these move no ground: a crack; a scorch once craters only cut (World's cut-only)
 		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (not still) and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
 	_ok(table == 0, "the table: every column in reach right after each mark (%d not)" % table)
 	var share: float = float(fd.rebake_nodes - reads) / maxf(float(fd.rebake_boxes - boxes), 1.0)
@@ -445,8 +450,82 @@ func _run() -> void:
 		_settle()
 		var tb6: int = _table()
 		_ok(tb6 == 0, "the line turned by %.5f radians: the table is its own again (%d columns wrong)" % [a, tb6])
+	if WorldTrench.cutsFromFloor():
+		_burns()
+	else:
+		print("row 6 (burns under a trench) not run: by the older groove rule nothing is cut into the tiles at once, so there is no draft and no closing (RenderTileField._cuts_in); they run in Orb's state")
 	print("REBAKE REACH: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## 7. a draft (the finer tile a trench opens before it's made, RenderTileField._draft) starts as the ground on screen: at every point the height of the wider tile it's a copy of, a beam's burn and all. From a tile too
+##    coarse to hold the burn it hasn't the burn either, as nothing on screen had. And a point of either, read again as a new mark's re-bake reads it, is the point as it stands, with a trench across it: but for what the
+##    wider tile's triangles cut off a burn (a unit or two) or off a bowl's edge in it (some 13; the whole draft is copied again a few frames later).
+## 8. a trench a rollback takes back off a burn: the ground it had, in the first frame (the re-bake comes some 30 frames later).
+func _burns() -> void:
+	for how in ["", " with a newer bowl on its side", ", from a tile too coarse for it"]:
+		var d: Vector3 = _near(tg._pv, 0.0, {"": 7000.0, " with a newer bowl on its side": -7000.0}.get(how, 14000.0))
+		_ground(d)
+		WorldStore.addScorch(S, _arr(d), 460.0, 92.0, 1.0, S.T, 0)
+		if how.begins_with(" with"):
+			var e: Vector3 = _near(d, 200.0, 0.0)
+			WorldStore.add(S, e.x, e.y, e.z, 260.0, 60.0, 0.2, 1.0, 0, 0, S.T, 0)
+		_settle()
+		var k: int = RenderTileField.key_at(d, 4)
+		var from: int = 2 if how.begins_with(",") else 3
+		# on the tile made whole
+		if from == 3 and fd.has(k):
+			var was: PackedFloat32Array = (fd._hs[int(fd._layer[k])] as PackedFloat32Array).duplicate()
+			var keep: PackedFloat64Array = S.store.duplicate()
+			var keep_n: int = S.storeN
+			var keep_h: int = S.storeHash
+			WorldStore.addTrench(S, _arr(_near(d, -300.0, 0.0)), _arr(_near(d, 300.0, 0.0)), 100.0, 150.0, S.T, 0)
+			_settle()
+			var cut: float = _apart(fd._hs[int(fd._layer[k])], was)
+			S.store = keep
+			S.storeN = keep_n
+			S.storeHash = keep_h
+			_frame()
+			var left: float = _apart(fd._hs[int(fd._layer[k])], was)
+			_ok(cut > 5.0 and left < 0.05, "a trench taken back off a burn%s: the ground it cut by up to %.0f is back in the first frame, %.2f units off at most" % [how, cut, left])
+			_settle()
+		for L in range(from + 1, 5):
+			var kl: int = RenderTileField.key_at(d, L)
+			if fd.has(kl):
+				fd._keys[int(fd._layer[kl])] = -1
+				fd._layer.erase(kl)
+		var made: bool = fd.has(RenderTileField.key_at(d, from)) and fd._draft(k)
+		if not made:
+			_ok(false, "a draft over a burn%s was made" % how)
+			continue
+		var h: PackedFloat32Array = fd._hs[int(fd._layer[k])]
+		var wide := PackedFloat32Array()
+		var dug: float = 0.0
+		for q in range(h.size()):
+			var at: Vector3 = RenderTileField.node_dir(k & 7, RenderTileField.level_n(4), (k >> 6) & 511, (k >> 15) & 511, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
+			wide.append(fd.height_at(at, from))
+			dug = maxf(dug, fd.dug_there())
+		var off: float = _apart(h, wide)
+		_ok(off < 0.05 and (dug > 20.0) == (from == 3), "a draft over a burn%s: %.2f units off the ground that was on screen; the burn is %.0f deep there" % [how, off, dug])
+		WorldStore.addTrench(S, _arr(_near(d, -300.0, 0.0)), _arr(_near(d, 300.0, 0.0)), 100.0, 150.0, S.T, 0)
+		fd._draft(k)
+		h = fd._hs[int(fd._layer[k])]
+		var again := PackedFloat32Array()
+		fd._job_key = k
+		fd._job_c = (fd._cs[int(fd._layer[k])] as PackedByteArray).duplicate()
+		for q in range(h.size()):
+			again.append(fd._draft_node(RenderTileField.node_dir(k & 7, RenderTileField.level_n(4), (k >> 6) & 511, (k >> 15) & 511, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1), q)[0])
+		fd._job_key = -1
+		_ok(_apart(h, wide) > 20.0 and _apart(h, again) < (20.0 if how.begins_with(" with") else (3.0 if from == 3 else 0.05)), "... with a trench across it, its points read again: %.2f units off" % _apart(h, again))
+
+
+## The most two readings of a tile's own points differ.
+func _apart(a: PackedFloat32Array, b: PackedFloat32Array) -> float:
+	var most: float = 0.0
+	for v in range(1, RenderTileField.CELLS + 2):
+		for q in range(v * RenderTileField.TEX + 1, v * RenderTileField.TEX + RenderTileField.CELLS + 2):
+			most = maxf(most, absf(a[q] - b[q]))
+	return most
 
 
 func _mark_big(d: Vector3) -> void:

@@ -1,7 +1,7 @@
 extends SceneTree
 ## The foreground rule's sight line (RenderTileGround._profile) over the marks kept by column (RenderLineMarks), in a Pile-On with two players, headless. The fight moves
 ## the camera; the ground is marked as a brawl marks it, a crater, a burn or a groove near the line every MARK_EVERY ticks, so the rows don't hang on how this fight goes:
-## 1. exact: every line read in play is World's store's own ground at its 64 points (WorldStore.marksLessCarried, asked again here), within ERR_WORST units at
+## 1. exact: every line read in play is the ground on screen at its 64 points (the tile there and WorldStore.bowlsAt, asked again here: the tiles carry every other mark), within ERR_WORST units at
 ##    the worst point and ERR_P99 at 99 in 100: between two columns the marks are taken as straight;
 ## 2. kept: over the brawl a read asks the store for at most COLUMNS_A_READ columns on average (asked at all 64 points, it was most of a brawl's frame);
 ## Then the camera stands still and the planet is edited:
@@ -11,13 +11,17 @@ extends SceneTree
 ## 5. near: a crater in view is in the line at the next frame, and the line is the store's there;
 ## 6. again: a record that supersedes it gives its ground back, at the next frame;
 ## 7. rollback: other records put in the same places of the store are read, not the old ones' columns, and the line away from both is kept;
-## 8. turning: a line at another heading is the store's own, point for point.
+## 8. turning: a line at another heading is the store's own, point for point;
+## 9. true: on the planet's ground as it was before the brawl, a groove GROOVE deep moves the line as it moves the match's own ground (World's field and every mark, no tile asked), within TRUE_WORST. With the groove counted twice, as
+##    the line did until 2026-12-22 (WorldStore.marksLessCarried on tiles that hold it already), it'd go the groove's depth too low: the row prints that and it must be past the bar.
 ##   godot --headless --path . --script res://render/tools/fore_line_check.gd [-- --ticks=1500]
 
 const ERR_WORST: float = 4.0      # units: a fighter is 75 tall
 const ERR_P99: float = 0.75
 const COLUMNS_A_READ: float = 24.0
 const MARK_EVERY: int = 24        # two or three a second, the rate of a hard brawl
+const GROOVE: float = 40.0
+const TRUE_WORST: float = 8.0     # units: the groove's own round floor between the tile's points
 const EXACT: float = 0.002        # float32 against float64 at these heights
 
 var main: Node
@@ -61,7 +65,7 @@ func _errors(tg: RenderTileGround, S: SimState) -> PackedFloat64Array:
 	for k in range(64):
 		var d: Vector3 = tg._prof_at[k]
 		var h: float = tg.field.height_at(d)
-		var ex: float = 0.0 if h < 0.0 else h + minf(WorldStore.marksLessCarried(S, d.x, d.y, d.z), 0.0)
+		var ex: float = 0.0 if h < 0.0 else h + minf(WorldStore.bowlsAt(S, d.x, d.y, d.z), 0.0)
 		out.append(absf(ex - float(tg._prof[k])))
 	return out
 
@@ -85,6 +89,7 @@ func _kept(tg: RenderTileGround) -> int:
 ## The ground's frame again with the camera where it is and no tick.
 func _again(tg: RenderTileGround, n: int) -> int:
 	var r0: int = tg.line_reads
+	main.host._marks0 = int(main.host.S.storeN)   # the marks made here are a tick old: a groove is cut into the tiles from the tick after it came (RenderTileField._late_ask), and no tick runs
 	for k in range(n):
 		tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
 	return tg.line_reads - r0
@@ -133,6 +138,7 @@ func _run() -> void:
 	var S: SimState = main.host.S
 	var tg: RenderTileGround = main.pane._tiles
 	_ok(S.hordeOn and tg != null and tg.field.field_world, "a Pile-On on the planet's own ground")
+	var bare: Array = [S.store.duplicate(), S.storeN, S.storeHash]
 	var errs := PackedFloat64Array()
 	var last: int = tg.line_reads
 	var reads: int = 0
@@ -224,5 +230,52 @@ func _run() -> void:
 	var e8: float = _worst(_errors(tg, S))
 	_ok(got == 1 and tg._hd.dot(hd) < 0.999 and e8 <= EXACT, "turning: the line at another heading is the store's own (worst %.5f units)" % e8)
 	RenderTileGround.shown = PackedFloat64Array()
+	S.store = bare[0]   # on ground with no mark: over craters a groove adds, or only takes the deeper, point by point, and the triangles between two such points are neither
+	S.storeN = bare[1]
+	S.storeHash = bare[2]
+	_true(S, tg)
 	print("FORE LINE: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## Row 9: what a groove along the line does to it, against what it does to the match's own ground there.
+func _true(S: SimState, tg: RenderTileGround) -> void:
+	_settle(tg)
+	_reread(tg)
+	var at0: Array = tg._prof_at.duplicate()
+	var line0: Array = Array(tg._prof)
+	var own0: Array = []
+	for d in at0:
+		own0.append(_own(S, tg, d))
+	var a: Vector3 = tg._prof_at[24]
+	var b: Vector3 = tg._prof_at[40]
+	WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], GROOVE, 90.0, S.T, 0)
+	_settle(tg)
+	_reread(tg)
+	var n: int = 0
+	var worst: float = 0.0
+	var twice: float = 0.0
+	for k in range(tg._prof.size()):
+		var d: Vector3 = tg._prof_at[k]
+		var q: int = at0.find(d)
+		var h: float = tg.field.height_at(d)
+		if q < 0 or h < 0.0 or absf(WorldStore.trenchAt(S, d.x, d.y, d.z)) < GROOVE * 0.75:
+			continue
+		var went: float = _own(S, tg, d) - float(own0[q])
+		n += 1
+		worst = maxf(worst, absf(float(tg._prof[k]) - float(line0[q]) - went))
+		twice = maxf(twice, absf(h + minf(WorldStore.marksLessCarried(S, d.x, d.y, d.z), 0.0) - float(line0[q]) - went))
+	_ok(n >= 8 and worst <= TRUE_WORST and twice > TRUE_WORST * 2.0, "true: a groove %.0f deep moves the line as it moves the match's own ground, at %d points (worst %.2f units apart, at most %.1f; the groove counted twice: %.2f)" % [GROOVE, n, worst, TRUE_WORST, twice])
+
+
+## The line read again where the camera stands (the forced read of the rows above).
+func _reread(tg: RenderTileGround) -> void:
+	tg._prof_x += 64.0
+	tg._prof_o = NAN
+	_again(tg, 1)
+
+
+## The match's own ground at a planet direction: World's field and every mark, no tile asked.
+func _own(S: SimState, tg: RenderTileGround, d: Vector3) -> float:
+	WorldField.sample(tg.field._F, d.x, d.y, d.z, 1)
+	return tg.field._F.oh + WorldStore.heightDelta(S, d.x, d.y, d.z)

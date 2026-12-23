@@ -4,7 +4,9 @@ extends RefCounted
 ## The sight line is read again whenever the camera moves 8 units or zooms, which in a brawl is most frames, and each read asked World's store
 ## about 64 points, each of them every mark in a 1,024 unit box: on ground a brawl has cratered, several milliseconds a frame (docs/perf/runs/e3e708949/pile-on-feel).
 ## The marks stand still while the camera moves, so a column's are read once and kept, and a new mark forgets only the columns it can reach.
-## Between two columns the marks are taken as straight. Read only: nothing here writes the sim, and the store's own formula (WorldStore.marksLessCarried) gives every number.
+## Between two columns the marks are taken as straight. Read only: nothing here writes the sim, and the store's own read (WorldStore.bowlsAt) gives every number:
+## the bowls, and nothing else. The tiles carry every other mark, the grooves too (RenderTileField._field_node); while this added the grooves again (marksLessCarried), the ground in front
+## of a trench was held down by the trench's depth twice, and dropped under a sliding body.
 ## A line that is turning (a swing) is never kept: each read is the store's, as before.
 
 const STEP: float = 2.0                  # a column's width, units: a groove a brawl cuts is some tens of units wide
@@ -50,7 +52,7 @@ func marks_at(S, x: float, d: Vector3) -> float:
 	var q0: int = posmod(k, _nc)
 	var q1: int = posmod(k + 1, _nc)
 	if room <= 0 and (is_nan(_m[q0]) or is_nan(_m[q1])):
-		return WorldStore.marksLessCarried(S, d.x, d.y, d.z)
+		return WorldStore.bowlsAt(S, d.x, d.y, d.z)
 	return lerpf(_col(S, q0), _col(S, q1), u - float(k))
 
 
@@ -135,7 +137,7 @@ func _col(S, q: int) -> float:
 		var an: float = float(q) * STEP / _r
 		var co: float = cos(an)
 		var si: float = sin(an)
-		v = WorldStore.marksLessCarried(S, _a[0] * co + _b[0] * si, _a[1] * co + _b[1] * si, _a[2] * co + _b[2] * si)
+		v = WorldStore.bowlsAt(S, _a[0] * co + _b[0] * si, _a[1] * co + _b[1] * si, _a[2] * co + _b[2] * si)
 		_m[q] = v
 		reads += 1
 		room -= 1

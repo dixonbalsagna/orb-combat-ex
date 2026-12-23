@@ -490,6 +490,16 @@ const CALM_STEP: float = 0.08
 ## widths a second, and its lit and shaded faces trading places is most of what the analyser counts. It comes and goes with the divider (SplitFrame.sep), never by itself:
 ## eased by speed instead, the ground changed tone while the players fought. In one view the ground is drawn as ever.
 const CALM_SPLIT_ON: bool = true
+## While a thrown fighter goes fast, and only then (2026-12-22): the view chases him over paving, grass and the layers his own trench has just opened, 0.04 to 0.31 in
+## luminance, and their bands crossing the near ground three times in a sixth of a second is what the analyser counts. Every ground colour, paving, trench and crater too,
+## goes CALM_THROW of the way to the middle tone of the ground he's crossing (CALM_THROW_FULL with Reduce flashing off), its hue kept. It comes with the blow and goes back with his own
+## speed (units a second, CALM_THROW_SPEED: none under x, all of it over y), never faster than over CALM_THROW_BACK ticks.
+const CALM_THROW: float = 0.8
+const CALM_THROW_FULL: float = 0.5        # ... and this much with Reduce flashing off
+const CALM_THROW_AHEAD: float = 1500.0   # units: the middle tone is read at his place and at one and two of these along his way, ...
+const CALM_THROW_NEAR: float = 500.0     # ... on the line and this far toward the camera
+const CALM_THROW_SPEED := Vector2(600.0, 1800.0)
+const CALM_THROW_BACK: float = 45.0
 ## B, CALM_SNOW: the snow on the peaks at most this over the lit rock beside it, and a white accent on the cover (spruce snow, snow patches)
 ## at most this over the cover's lit vegetation; its hue kept.
 const CALM_SNOW_ON: bool = false
@@ -622,7 +632,19 @@ const TILE_FILL_STEADY_US: int = 5000      # a capture's slice (RenderTileField.
 const TILE_STEADY_NODE_US: int = 40        # the work clock's cost of a tile node (about what one takes on the web build)
 const TILE_STEADY_SKIP_US: int = 2         # ... of a node a re-bake looked at and kept
 const TILE_STEADY_FOOT_US: int = 15        # ... of a thing's foot
+const TILE_STEADY_CUT_US: int = 4          # ... of a point asked how deep one groove cuts it
+const TILE_STEADY_DRAFT_US: int = 1        # ... of a draft's point, copied from the wider tile
 const VISIT_STEADY_US: int = 150           # ... of a building's visit
+const TILE_GROOVE_LEVEL: int = 3           # the coarsest tiles a groove (a trench, a beam's scar, a burn) is cut into: points 64 units apart. On points 128 or 256 apart a trench was a pit at each point it
+										   # happened to pass, the ground between tilted toward it, and a body sliding in it bobbed by up to 50 units a tick. Coarser tiles lie past about 7,500 units
+const TILE_FIRST_STEPS: int = 4            # the tiles under a body, and under where a fast one will be at each of this many steps
+const TILE_FIRST_SPEED: float = 400.0      # ... one faster than this along the line,
+const TILE_FIRST_STEP_S: float = 0.12      # ... this far apart in time, or this share of the time a tile takes if that's more, are made before any other (RenderTileGround._under_bodies)
+const TILE_FIRST_STEP_X: float = 0.4
+const TILE_THROW_NEAR: float = 400.0       # while one body holds a charge, the wide tiles where the one this near him would be thrown are made as well,
+const TILE_THROW_STEPS: int = 2            # ... at this many steps
+const TILE_THROW_STEP: float = 1600.0      # ... this far apart, both ways (a throw slides up to 3,000 units),
+const TILE_THROW_BESIDE: float = 400.0     # ... and this far beside the line
 const TILE_URGENT_NEAR: float = 3000.0     # a wanted tile this near the camera's ground: the fill runs at
 const TILE_URGENT_X: int = 6               # ... this many times its slice
 const TILE_REBAKE_NEAR: float = 400.0      # a tile a new mark reached, this near a body (the ground he stands on, or a step off it): baked again first, at once,
@@ -635,6 +657,7 @@ const TILE_OFF_STALE_FRAMES: int = 8       # ... while the line turns, its table
 const TILE_PROFILE_FRAMES: int = 4         # the sight line is read again at most this often while only the view turns,
 const LINE_EASE_FRAMES: int = 10           # swing-line: where the sight line changes its points (a swing's first and last frames), the old line eases into the new over this many frames
 const TILE_PROFILE_MOVE: float = 128.0     # ... at once if the camera has moved this far along the line
+const FORE_AT_LINE: float = 128.0          # the rule reads the line's own ground at the line, and the lowest round it from this far in front of it (tile_read.gdshaderinc keeps the same number)
 const FORE_PROFILE_STEP: float = 8.0       # out of a turn, the sight line is read again once the camera has moved this far along the line
 const FORE_PROFILE_FRESH: int = 32         # ... one reading of it fills at most this many columns of the kept marks (RenderLineMarks); past that a point asks the store itself, and the columns wait
 const FORE_PROFILE_ZOOM: float = 0.005     # ... or its view's width changed by this share (the shader reads it from where the camera is now)
@@ -649,6 +672,9 @@ const TILE_WATER_EDGE: bool = true
 ## through the water they read as stepped slabs (Orb's 17:43 match, the harbour bay).
 const TILE_STREET_DRY: bool = true
 const TILE_PLACE_DEPTH: float = 3400.0     # ... and this deep
+const TILE_CUT_LEAST: int = 4              # new grooves cut in a frame whatever its time: a slide digs two a tick, and nine on the tick it stops (trench.json thrown), and none may come more than 3 frames late
+const TILE_CLOSE_MOST: int = 64            # grooves a rollback took back, closed in the frame it's known (RenderTileField._close): a body cuts two a tick, and the network goes back 20 ticks at most (NetSession.maxAhead). More than this isn't one
+const TILE_STOOD_MOST: int = 1024          # ... and the grass and rocks kept in mind to give back with them, one entry each time a groove takes or lowers one: 40 ticks of a tier-4 slide wrote more than 256, and the network goes back 20 at most (NetSession.maxAhead)
 const TILE_LIFT_FROM: float = 75.0         # the lift fades with height over the sim's ground (bend.gdshaderinc globe_place keeps the same numbers)
 const TILE_LIFT_TO: float = 150.0
 const TILE_LIFT_Z0: float = 300.0

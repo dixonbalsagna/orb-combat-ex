@@ -36,6 +36,7 @@ static var fore_relief: bool = RenderLook.FORE_RELIEF   # the near ground keeps 
 static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles end at their edge (RenderLook.TILE_WATER_EDGE); --nowateredge
 static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint under the sea (RenderLook.TILE_STREET_DRY); --nostreetdry
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
+static var above: bool = true          # no body is drawn under the ground on screen (body_lift). slide_feet_check --bury to compare
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
 static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
 static var street_laid: bool = false   # streets-laid (docs/rendering/pending/streets-laid): the streets painted on the line they were laid on, S.frame0 (data/render/streets.json laid; --streetlaid)
@@ -105,6 +106,7 @@ var _prof := PackedFloat32Array()
 var _street_x: float = NAN              # streets-laid: the laid line's place the nearest districts were picked about, the state they were picked from,
 var _street_s: SimState = null
 var _laid: Dictionary = {}              # ... and World's read of the laid line for that state (WorldLanes.laid: {} off a field world, painted as before)
+var _prof_dug := PackedFloat32Array()    # how deep a groove is at each of the profile's points
 var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
 var _prof_img: Image
 # swing-line's ease (docs/rendering/pending/swing-ease): a swing's first frame swaps F2's 128 points fixed to the planet for 64 about the camera,
@@ -207,7 +209,7 @@ func carry_marks(p: int, q: int) -> void:
 
 ## Reads this frame's camera and places the world. After the planet's update, in place of the split's culling (which
 ## would put the strip's ground back).
-func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
+func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 	var S: SimState = host.S
 	if S == null or not (S.planetRing is Dictionary) or S.planetRing.is_empty():
 		return
@@ -286,7 +288,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		water_mat.set_shader_parameter("tile_l0", float(_l0))
 	for wk in ["pv", "pv0", "hd", "sd", "hd0", "sd0", "pvp", "hdp", "sdp", "strip_x"]:
 		water_mat.set_shader_parameter(wk, mat.get_shader_parameter(wk))
-	for ck in ["calm_step", "calm_part"]:   # they come and go with the split (PlanetView.set_apart): every frame, not with the ground's copy every 30
+	for ck in ["calm_step", "calm_part", "calm_run"]:   # they come and go with the split (PlanetView.set_apart): every frame, not with the ground's copy every 30
 		mat.set_shader_parameter(ck, pane.planet._terrain_mat.get_shader_parameter(ck))
 	for k in ["wl_mul", "wl_add", "fore_cam"]:
 		mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))
@@ -315,6 +317,13 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 	if _copy_t % 30 == 1:
 		_copy_ground(pane.planet._terrain_mat)
 		_copy_to(water_mat, pane.planet._water_mat)
+	if pane.planet.source == null:
+		# This frame's tiles first, then what's drawn of them, then the bodies' lift from it: filled last, a tile was in the lift a frame before it was in the picture.
+		_look_ahead(S, tk)
+		field.first = _under_bodies(host, a)
+		field.new_from = host.marks_before()
+		field.still = host.paused
+		field.fill(_fill_slice())
 	# The tiles again once the view has moved enough to change them.
 	if absf(cam_x - _walk_x) > RenderLook.TILE_WALK_STEP or _hd.dot(_walk_hd) < 0.99999 or absf(cam_d - _walk_z) > 0.02 * cam_d or absf(cam_h - _walk_y) > 0.05 * cam_h or field.walks != _walk_v:
 		_walk_hd = _hd
@@ -387,9 +396,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2) -> void:
 		pane._sky_mat.set_shader_parameter("horizon", hz)
 	pane.mats.set_sky("horizon", hz)
 	if pane.planet.source == null:
-		_look_ahead(S, tk)
+		field.bodies = host.bodies_drawn(a)
 		field.keep_off(cam_x, RenderLook.TILE_OFF_COLS / 2 if S.swing != null and S.swing.active else RenderLook.TILE_OFF_COLS)
-		field.fill(_fill_slice())
 
 
 ## The fill's slice: its least, and a share of the room this machine has under the frame's target, by the frame time smoothed over a few frames.
@@ -556,6 +564,49 @@ func _look_ahead(S: SimState, tk: int) -> void:
 			field.ask_around(float(f.x) + float(f.vx) * RenderLook.TILE_AHEAD_S, S.frame)
 
 
+## The tiles under every body near the ground and under where a fast one will be in the next moments, coarsest first. By distance from the camera and level by level they came last of all a view's,
+## 160 of them, so a thrown body slid over ground of points 256 units apart, where a trench narrower than that is a row of pits. A level he'd have crossed before its tile is made is left out:
+## on a slow machine a tile takes most of a second, and at full speed only the two coarsest are wide enough to be there in time. The finer ones come as he slows.
+func _under_bodies(host: SimHost, a: float) -> Array:
+	var out: Array = []
+	var S: SimState = host.S
+	if not field.field_world:
+		return out
+	var at: Array = []   # [direction, his speed]
+	var by: Array = []   # where a throw being wound up will send the one beside him
+	var step: float = maxf(RenderLook.TILE_FIRST_STEP_S, field.tile_frames / 60.0 * RenderLook.TILE_FIRST_STEP_X)
+	for i in range(S.fighters.size()):
+		var g: float = host.ground_under(i, a)
+		if is_nan(g) or host.away(i) or host.fighter_pose(i, a).y - g > RenderLook.TILE_LIFT_TO:
+			continue
+		var v: float = float(S.fighters[i].vx)
+		for s in range(RenderLook.TILE_FIRST_STEPS if absf(v) >= RenderLook.TILE_FIRST_SPEED else 1):
+			at.append([field.dir_at(SimWrap.wrap(host.fighter_x(i, a) + v * step * float(s)), host.fighter_z(i, a), S.frame), absf(v)])
+		if DirBeamMove.stage(S.fighters[i]) <= 0:
+			continue
+		for j in range(S.fighters.size()):   # he holds a charge: the wide tiles the other will slide over are made while it lasts, away from him first. Made as he slid, they changed the ground's shape beside the new trench
+			var gap: float = SimWrap.sdx(float(S.fighters[i].x), float(S.fighters[j].x))
+			if j == i or host.away(j) or absf(gap) > RenderLook.TILE_THROW_NEAR:
+				continue
+			for way in [1.0, -1.0]:
+				for s in range(1, RenderLook.TILE_THROW_STEPS + 1):
+					for z in [0.0, -RenderLook.TILE_THROW_BESIDE, RenderLook.TILE_THROW_BESIDE]:
+						by.append(field.dir_at(SimWrap.wrap(float(S.fighters[j].x) + (1.0 if gap >= 0.0 else -1.0) * way * RenderLook.TILE_THROW_STEP * float(s)), z, S.frame))
+	for L in range(1, RenderTileField.LEVELS):
+		var over: float = field.edge() / float(RenderTileField.level_n(L)) * 60.0 / field.tile_frames   # the speed that crosses one of this level in the time it takes to make
+		for e in at:
+			if float(e[1]) > over and L > 1:
+				continue
+			var k: int = RenderTileField.key_at(e[0], L)
+			if not field.has(k) and not out.has(k):
+				out.append(k)
+		for d in by if L < RenderLook.TILE_GROOVE_LEVEL else []:
+			var k: int = RenderTileField.key_at(d, L)
+			if not field.has(k) and not out.has(k):
+				out.append(k)
+	return out
+
+
 ## The planet is being built again, so its copies are going: this drive ends with them.
 func drop() -> void:
 	field.forget_wants(get_instance_id())
@@ -606,8 +657,8 @@ func _make_tiles() -> void:
 	mat.set_shader_parameter("hts", field.hts)
 	mat.set_shader_parameter("ids", field.ids)
 	_prof.resize(64)
-	_prof_rows.resize(64 * 5)
-	_prof_img = Image.create_from_data(64, 5, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+	_prof_rows.resize(64 * 6)
+	_prof_img = Image.create_from_data(64, 6, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
 	_prof_tex = ImageTexture.create_from_image(_prof_img)
 	mat.set_shader_parameter("plane_tex", _prof_tex)
 	_old_tex = ImageTexture.create_from_image(_prof_img)
@@ -877,6 +928,7 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 	_tan = tan(deg_to_rad(pane.cam_rig.fov * 0.5)) * vp.x / maxf(vp.y, 1.0)
 	_drawn = 0
 	_drawn_w = 0
+	_mesh_at.clear()
 	var n0: int = RenderTileField.LEVEL0
 	if n0 != _centres_l0:
 		_centres.clear()
@@ -895,6 +947,7 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 
 ## The tile walk's centres, kept by key (RenderTileField.key_of) for one LEVEL0 (one planet's size): the walk runs again every frame of a swing
 ## (the swing cost, docs/perf/rotation-drops-2026-12-19.md), and a tile's centre never changes.
+var _mesh_at: Dictionary = {}   # the mesh tiles drawn: RenderTileField.key_of at the mesh's own level -> its instance (surface_at)
 static var _centres: Dictionary = {}
 static var _centres_l0: int = -1
 
@@ -933,13 +986,11 @@ func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
 		return
 	var split: bool = L < TILE_MAX_LEVEL and maxf(d - w * 0.75, 0.0) < RenderLook.TILE_K * w
 	if split and L + 1 < RenderTileField.LEVELS:
-		# A finer level comes when all four of its data are there; meanwhile the parent draws and they're on their way. Below 128 the mesh
-		# goes on anyway, for what lies on the ground, and reads the finest data it has (_emit).
+		# The mesh goes on whether or not the finer data are there, for what lies on the ground, and each part reads the finest it has (_emit). It waited for
+		# all four of a finer level under 128: with one of them on its way, the ground under a fighter was drawn from points 256 units apart while his
+		# lift was read from the finer tile already there (RenderTileField.height_at), and a thrown body slid up to 47 units over the ground.
 		for q in range(4):
-			var ck: int = RenderTileField.key_of(f, L + 1, i * 2 + (q & 1), j * 2 + (q >> 1))
-			field.want(ck, d)
-			if not field.has(ck) and L < RenderTileField.BASE_LEVEL:
-				split = false
+			field.want(RenderTileField.key_of(f, L + 1, i * 2 + (q & 1), j * 2 + (q >> 1)), d)
 	if split:
 		for q in range(4):
 			_walk(f, L + 1, i * 2 + (q & 1), j * 2 + (q >> 1), cam_d)
@@ -955,7 +1006,7 @@ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
 	var di: int = i >> (L - dl)
 	var dj: int = j >> (L - dl)
 	var lay: int = field.layer_of(RenderTileField.key_of(f, dl, di, dj))
-	while lay < 0 and dl > RenderTileField.BASE_LEVEL:
+	while lay < 0 and dl > 0:
 		dl -= 1
 		di = i >> (L - dl)
 		dj = j >> (L - dl)
@@ -969,6 +1020,7 @@ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
 	var v: Vector3 = fc[2]
 	var size: float = 2.0 / float(RenderTileField.level_n(L))
 	var o: int = _drawn * 16
+	_mesh_at[RenderTileField.key_of(f, L, i, j)] = o
 	_buf[o] = nn.x
 	_buf[o + 1] = u.x
 	_buf[o + 2] = v.x
@@ -1046,12 +1098,15 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		_ease_left = RenderLook.LINE_EASE_FRAMES + 1
 	if _prof.size() != n:
 		_prof.resize(n)
-	_prof_rows.resize(n * nr)
+	_prof_rows.resize(n * (nr + 1))   # the last row: how deep a groove is there (tile_fore)
+	_prof_dug.resize(n)
+	_prof_dug.fill(0.0)
+	var dug: bool = field.field_world and field.grooves > 0
 	_prof_seq = field.line.seq
 	_prof_at.resize(n)
 	line_reads += 1
 	# A turning line (u0 NAN: RenderLineMarks keeps nothing while it turns) asks the store once for all its points at or over the sea
-	# (WorldStore.marksLessCarriedBatch: the bits the single read gives, one lookup a box; docs/world/store-batch.md). Most of the sight line's
+	# (WorldStore.bowlsAtBatch: the bits the single read gives, one lookup a box; docs/world/store-batch.md). Most of the sight line's
 	# cost on a turn was these 64 reads one at a time (docs/perf/rotation-drops-2026-12-19.md).
 	var bat: bool = marks and is_nan(u0)
 	var bat_k := PackedInt32Array()
@@ -1062,10 +1117,11 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		var a: float = along / field.R
 		var pd: Vector3 = _pv * cos(a) + _hd * sin(a)
 		var h: float = field.height_at(pd)
+		if dug:
+			_prof_dug[k] = field.dug_there()
 		_prof_at[k] = pd
 		# A dent on the line is the sim's, not the tile's: on a field world it's in the store, and a read of the sim's ground here would cost a cold column every time a swing moves the frame.
-		# The tile already carries the store's sum less its bowls (a level floor's lift): only the rest is added. WorldStore.marksLessCarried is that rest, read without the lift
-		# where the lift cancels out of it (combine(parts) - (parts[0] - parts[3]), to rounding), and as the whole read where a groove or a height limit makes the lift matter.
+		# The tile already carries every mark but the bowls, the grooves too: only the bowls are added (WorldStore.bowlsAt).
 		if h < 0.0:
 			_prof[k] = 0.0
 		elif field.field_world:
@@ -1082,7 +1138,7 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		else:
 			_prof[k] = minf(h, WorldTerrain.groundY(S, SimWrap.wrap(cam_x + along)))
 	if not bat_k.is_empty():
-		var got: PackedFloat64Array = WorldStore.marksLessCarriedBatch(S, bat_at)
+		var got: PackedFloat64Array = WorldStore.bowlsAtBatch(S, bat_at)
 		for i in range(bat_k.size()):
 			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
 	for k in range(n):
@@ -1094,6 +1150,9 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 			for q in range(maxi(k - w, 0), mini(k + w, n - 1) + 1):
 				lo = minf(lo, _prof[q])
 			_prof_rows[r * n + k] = lo
+	for k in range(n):   # over five points, so a groove's end doesn't step the ground in front of it
+		_prof_rows[nr * n + k] = 0.2 * (_prof_dug[maxi(k - 2, 0)] + _prof_dug[maxi(k - 1, 0)] + _prof_dug[k] + _prof_dug[mini(k + 1, n - 1)] + _prof_dug[mini(k + 2, n - 1)]) if dug else 0.0
+	nr += 1
 	_line_n = n
 	_line_nr = nr
 	_line_d = _prof_d
@@ -1171,6 +1230,136 @@ func drawn_at(d: Vector3, y: float = NAN) -> float:
 	return fore_at(field.height_at(d) if is_nan(y) else y, chart(d))
 
 
+## The height this pane's mesh draws at planet direction d, as its vertex stage builds it (tile_read.gdshaderinc tile_node and tile_fore, tile_vertex.gdshaderinc):
+## the triangle over d of the tile drawn there, each corner at its morph's place, from the data its instance carries, with the strip rows' offset, the
+## bowls as open as they're drawn and the foreground rule. NAN: no tile is drawn there. drawn_at is a height at a point; this is the flat triangle the
+## screen shows between three of them, up to tens of units under it beside a trench. Read only.
+func surface_at(S: SimState, d: Vector3) -> float:
+	var o: int = _mesh_over(d)
+	if o < 0:
+		return NAN
+	var h: float = _surface_in(S, o, d)
+	if is_nan(h):
+		# the morph moves a tile's far rim in by up to a cell, and the next tile's near one with it: the place is on that one
+		var cell: float = _buf[o + 11] * PI / 4.0 / float(RenderTileField.CELLS)
+		var u: Vector3 = Vector3(_buf[o + 1], _buf[o + 5], _buf[o + 9]) * cell
+		var v: Vector3 = Vector3(_buf[o + 2], _buf[o + 6], _buf[o + 10]) * cell
+		for w in [Vector2(1, 0), Vector2(0, 1), Vector2(1, 1)]:
+			var q: int = _mesh_over((d + u * w.x + v * w.y).normalized())
+			if q >= 0 and q != o:
+				h = _surface_in(S, q, d)
+				if not is_nan(h):
+					break
+	return h
+
+
+## The mesh tile drawn over planet direction d, its place in _buf; -1: none.
+func _mesh_over(d: Vector3) -> int:
+	for L in range(TILE_MAX_LEVEL, -1, -1):
+		var o: int = int(_mesh_at.get(RenderTileField.key_at(d, L), -1))
+		if o >= 0:
+			return o
+	return -1
+
+
+func _surface_in(S: SimState, o: int, d: Vector3) -> float:
+	var nn := Vector3(_buf[o], _buf[o + 4], _buf[o + 8])
+	var u := Vector3(_buf[o + 1], _buf[o + 5], _buf[o + 9])
+	var v := Vector3(_buf[o + 2], _buf[o + 6], _buf[o + 10])
+	var org := Vector2(_buf[o + 3], _buf[o + 7])
+	var size: float = _buf[o + 11]
+	var cells: float = float(RenderTileField.CELLS)
+	var w: float = d.dot(nn)
+	var p: Vector2 = (Vector2(atan(d.dot(u) / w), atan(d.dot(v) / w)) * (4.0 / PI) - org) / size * cells
+	if p.x < -1.001 or p.y < -1.001 or p.x > cells + 0.001 or p.y > cells + 0.001:
+		return NAN
+	var ci: int = clampi(int(p.x), 0, RenderTileField.CELLS - 1)
+	var cj: int = clampi(int(p.y), 0, RenderTileField.CELLS - 1)
+	var odd := Vector2(fposmod(floor((org.x + 1.0) / size + 0.5), 2.0), fposmod(floor((org.y + 1.0) / size + 0.5), 2.0))
+	# the nodes round him where the morph has them: it moves a node toward the lower side by up to a cell, so the triangle over him is in his cell or one of the three after it
+	var at: Array = []
+	for b in range(3):
+		for a in range(3):
+			var g := Vector2(minf(float(ci + a), cells), minf(float(cj + b), cells))
+			var st: Vector2 = org + g / cells * size
+			var d0: Vector3 = (nn + u * tan(st.x * PI / 4.0) + v * tan(st.y * PI / 4.0)).normalized()
+			var mk: float = smoothstep(_buf[o + 13] * 1000.0, _buf[o + 14] * 1000.0, atan2(d0.cross(_pv).length(), d0.dot(_pv)) * _reff)
+			at.append(g - Vector2(fposmod(g.x + odd.x, 2.0), fposmod(g.y + odd.y, 2.0)) * mk)
+	for c in [0, 1, 3, 4]:
+		for tri in [[c, c + 1, c + 3], [c + 3, c + 1, c + 4]]:
+			var a0: Vector2 = at[tri[0]]
+			var e: Vector2 = (at[tri[1]] as Vector2) - a0
+			var f: Vector2 = (at[tri[2]] as Vector2) - a0
+			var det: float = e.cross(f)
+			if absf(det) < 1.0e-6:
+				continue
+			var k1: float = (p - a0).cross(f) / det
+			var k2: float = e.cross(p - a0) / det
+			if k1 < -1.0e-4 or k2 < -1.0e-4 or k1 + k2 > 1.0002:
+				continue
+			var h0: float = _node_y(S, o, nn, u, v, org, org + a0 / cells * size)
+			return h0 + k1 * (_node_y(S, o, nn, u, v, org, org + (at[tri[1]] as Vector2) / cells * size) - h0) + k2 * (_node_y(S, o, nn, u, v, org, org + (at[tri[2]] as Vector2) / cells * size) - h0)
+	return NAN
+
+
+## One corner of it: the height the vertex stage gives the node of instance o (its tile's corner org on the face) at st.
+func _node_y(S: SimState, o: int, nn: Vector3, u: Vector3, v: Vector3, org: Vector2, st: Vector2) -> float:
+	var d: Vector3 = (nn + u * tan(st.x * PI / 4.0) + v * tan(st.y * PI / 4.0)).normalized()
+	var ds: float = 2.0 / float(RenderTileField.level_n(int(_buf[o + 15] / 16.0)))
+	var gx: float = (st.x - (floor((org.x + 1.0) / ds + 1.0e-3) * ds - 1.0)) / ds * float(RenderTileField.CELLS) + 1.0
+	var gy: float = (st.y - (floor((org.y + 1.0) / ds + 1.0e-3) * ds - 1.0)) / ds * float(RenderTileField.CELLS) + 1.0
+	var h: float = field.layer_height(int(_buf[o + 12] + 0.01), gx, gy)
+	var xw: float = SimWrap.wrap(pane.view_cam_x + atan2(d.dot(_hd0), d.dot(_pv0)) * _reff)
+	h += pane.planet.ground.offset_at(S, int(xw / SimConst.COL) % SimConst.NC, xw, asin(clampf(d.dot(_sd0), -1.0, 1.0)) * _reff) + _bowls_drawn(d)
+	return fore_at(h, chart(d))
+
+
+## tile_bowls' twin (tile_read.gdshaderinc), from what the material was last given: the bowls near the camera, as open as they are drawn.
+func _bowls_drawn(d: Vector3) -> float:
+	var s: float = 0.0
+	var got = mat.get_shader_parameter("cb_n")
+	for k in range(int(got) if got != null else 0):
+		var a: Vector4 = _cb_a[k]
+		var x: float = (d - Vector3(a.x, a.y, a.z)).length() * _reff / a.w
+		if x >= 1.0 + WorldCrater.RIM_OUT:
+			continue
+		var b: Vector4 = _cb_b[k]
+		var h: float = 0.0
+		if x < 1.0:
+			var t: float = 1.0 - x * x
+			var q: float = maxf(x - (1.0 - WorldCrater.RIM_IN), 0.0) / WorldCrater.RIM_IN
+			h = -b.x * t * t + b.y * q * q * (3.0 - 2.0 * q)
+		else:
+			var r: float = (x - 1.0) / WorldCrater.RIM_OUT
+			h = b.y * (1.0 - r * r * (3.0 - 2.0 * r))
+		var o: float = clampf((_clock - b.z) / RenderLook.TILE_BOWL_OPEN, 0.0, 1.0)
+		s += h * o * o * (3.0 - 2.0 * o)
+	return s
+
+
+## The planet direction this pane's mesh has under what is drawn at strip x and depth z (bend.gdshaderinc globe_dir's place, in the mesh's own axes): through a swing they turn,
+## and the match's frame (RenderTileField.dir_at) is up to a tick's turn away, which is another place on the ground.
+func under(x: float, z: float) -> Vector3:
+	var xr: float = SimWrap.sdx(pane.view_cam_x, x) / _reff
+	var zr: float = z / _reff
+	return (_pv * (cos(xr) * cos(zr)) + _hd * (sin(xr) * cos(zr)) + _sd * sin(zr)).normalized()
+
+
+## What a body's height y at strip x and depth z is raised by in this pane, so that on the ground his feet are on what THIS pane draws under him: its mesh less g, the ground his
+## drawn height stood on (SimHost.ground_under). The field's table (RenderTileField.lift) is one for every pane and by column: it can't know the mesh's triangles, nor the
+## foreground rule, which each pane works out from its own lens. Off the ground (the table's fade), over water, or where nothing is drawn, it's the table's.
+## A throw's line runs UNDER the match's own ground while it plows through a hole's side (trench.json plow), and the trench is cut behind him: at that height he was drawn inside the bank, up to 0.9 of a
+## body height deep for 8 to 11 frames, five of them the hit's freeze. So his height counts as no lower than the ground: he slides up the side in full view, and the trench opens behind him as on flat ground.
+func body_lift(S: SimState, x: float, y: float, z: float, g: float) -> float:
+	if is_nan(g) or y - g >= RenderLook.TILE_LIFT_TO or absf(z) >= RenderLook.TILE_LIFT_Z1 or not field.field_world:
+		return field.lift(x, y, z)
+	var d: Vector3 = under(x, z)
+	var h: float = surface_at(S, d)
+	if is_nan(h) or (h < WorldWater.SHORE_WET and field.height_at(d) < WorldWater.SHORE_WET):   # (over water: but a crater on low ground takes the tile's own height under the shore's where the ground drawn is dry)
+		return field.lift(x, y, z)
+	return (h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_TO, y - g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z)))
+
+
 ## tile_chart's twin (tile_read.gdshaderinc): d's place in this pane's chart, along the view and toward the camera, in units.
 func chart(d: Vector3) -> Vector2:
 	var x: float = d.dot(_hd)
@@ -1207,7 +1396,7 @@ func fore_at(y: float, p: Vector2) -> float:
 	return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size())
 
 
-## tile_fore, transcribed from the shader's text, on given numbers: rows is the profile texture's data (n points a row, 5 rows, or 6 with F2).
+## tile_fore, transcribed from the shader's text, on given numbers: rows is the profile texture's data (n points a row, 5 rows, or 6 with F2, and one more: how deep a groove is there).
 ## Shared by fore_at and render/tools/drawn_check.gd's independent evaluation.
 static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: float, relief: float, pd: float, po: float, pk: float, rows: PackedFloat32Array, n: int,
 		old_rows := PackedFloat32Array(), old_n: int = 0, old_o: float = 0.0, old_d: float = 1.0, old_k: float = 0.0, mixv: float = 1.0) -> float:
@@ -1219,7 +1408,9 @@ static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: floa
 	var ua: int = int(pu)
 	var ub: int = mini(ua + 1, um)
 	var rm: int = 5 if pd > 0.0 else 4
-	var lk: float = pk if pd > 0.0 else 0.0
+	var at_line: float = minf(p.y / RenderLook.FORE_AT_LINE, 1.0)
+	var lk: float = pk * at_line if pd > 0.0 else 0.0
+	var dg: float = lerpf(rows[(rm + 1) * n + ua], rows[(rm + 1) * n + ub], pu - float(ua))   # how deep a groove is on the line there
 	var l2: float = log(1.0 / (1.0 - t)) / log(2.0)
 	var pr: int = clampi(int(floor(l2 + lk + 0.5)), 0, rm)
 	var pl: float = lerpf(rows[pr * n + ua], rows[pr * n + ub], pu - float(ua))
@@ -1232,11 +1423,11 @@ static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: floa
 		pl = lerpf(a0, a1, lv - float(r0))
 	if mixv < 1.0 and old_n > 0:   # swing-line's ease: the old line's height, mixed in (plane_mix)
 		var om: int = old_n - 1
-		var orm: int = old_rows.size() / old_n - 1
+		var orm: int = old_rows.size() / old_n - 2
 		var ou: float = clampf((p.x / (1.0 - t) - old_o) / old_d, 0.0, float(om))
 		var oa: int = int(ou)
 		var ob: int = mini(oa + 1, om)
-		var ov: float = l2 + old_k
+		var ov: float = l2 + old_k * at_line
 		if relief <= 0.5:
 			ov = floor(ov + 0.5)
 		ov = clampf(ov, 0.0, float(orm))
@@ -1245,4 +1436,5 @@ static func fore_eval(y: float, p: Vector2, fc: Vector3, span: float, drop: floa
 		var b0: float = lerpf(old_rows[o0 * old_n + oa], old_rows[o0 * old_n + ob], ou - float(oa))
 		var b1: float = lerpf(old_rows[o1 * old_n + oa], old_rows[o1 * old_n + ob], ou - float(oa))
 		pl = lerpf(lerpf(b0, b1, ov - float(o0)), pl, mixv)
-	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+		dg = lerpf(lerpf(old_rows[(orm + 1) * old_n + oa], old_rows[(orm + 1) * old_n + ob], ou - float(oa)), dg, mixv)
+	return minf(y, lerpf(pl - dg * at_line, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))

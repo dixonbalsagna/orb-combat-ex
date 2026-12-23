@@ -300,6 +300,7 @@ func _run() -> void:
 	main.manual = true
 	print("stepped build: a huge planet's match built over %d frames, the longest %.1f ms" % [b_frames, b_worst])
 	_expect(b_frames >= 10 and b_worst < 1000.0 and b_share_ok and not b_ticked and main.build_share() == -1.0, "stepped build: a huge planet's match is built a few steps a frame (%d frames, the longest %.1f ms; whole it took one frame of 1.5 to 3.8 s headless), its share only going up, the sim held until the last step" % [b_frames, b_worst])
+	_start_again()
 	print("Pane check  %d checks; a drawn chest is at most %.3f px from where the rig says it is drawn" % [checks, worst_px])
 	if fails.is_empty():
 		print("\npane check passed")
@@ -308,3 +309,38 @@ func _run() -> void:
 			print("FAIL  " + f)
 		print("\npane check FAILED (%d)" % fails.size())
 	quit(0 if fails.is_empty() else 1)
+
+
+## 9: Start pressed while the match before still has its buildings to stand on the ground (PlanetView.stand_opening, in the boot's last steps): the new match, on the same SimState and a planet with
+## fewer buildings, must stand its own, each once. Until 2026-12-22 it went on through the old planet's list: "Out of bounds" errors, and buildings of its own left out.
+func _start_again() -> void:
+	var pv = main.panes[0].planet
+	var old: SimState = main.host.S
+	var mid: bool = not pv.stand_opening(old, true) and pv._tb_at > 0   # (the huge planet's thousands take longer than a step's share)
+	var had: int = pv._tb_list.size()
+	main.manual = false
+	var su: Dictionary = main._match_setup(14)
+	su["planetSize"] = "small"
+	su["horde"] = false
+	main.start_match(14, {"p1": true, "p2": true}, su)
+	var stood: Array = []   # the building each visit of the standing was for
+	var done: bool = false
+	for f in range(20000):
+		if main._build_queue.is_empty() and not main.host.loading():
+			done = true
+			break
+		if main._build_queue.is_empty():
+			main.frame(1.0 / 60.0)
+			continue
+		var from: int = pv._tb_at
+		var ready: bool = (main._build_queue[0] as Callable).call()   # a step at a time, so that the standing is seen as it goes
+		if pv._tb_at > 0 or (from > 0 and ready):
+			stood = Array(pv._tb_list)
+		if ready:
+			main._build_queue.pop_front()
+	main.manual = true
+	var n: int = main.host.S.buildings.size()
+	var beyond: int = stood.filter(func(bi): return int(bi) >= n).size()
+	stood.sort()
+	_expect(mid and done and main.host.S == old and n < had and beyond == 0 and (stood.is_empty() or stood == range(n)), "a match started while the last one's %d buildings are being stood stands its own %d: a list of %d, %d of them past its last building (caught in the middle %s, the same SimState %s, built %s)" % [had, n, stood.size(), beyond, mid, main.host.S == old, done])
+	print("start again: %d buildings before, %d now, a list of %d, %d past the last" % [had, n, stood.size(), beyond])

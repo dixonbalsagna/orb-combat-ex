@@ -296,6 +296,7 @@ func stand_opening(S: SimState, every: bool) -> bool:
 
 
 func _bs_begin(S: SimState) -> bool:
+	_tb_at = -1   # a match started while the last one's buildings were still being stood (stand_opening) is often on the same SimState: its list is of the planet before
 	tile_field = null   # the tile ground's: a build starts it again, once its copies are made
 	_tile_for = null
 	if ground != null and source == null:   # a second pane's ground is its source's, already linked this match by its build (GB-010)
@@ -2402,6 +2403,7 @@ func _mm_child(parent: Node3D, n: String, mm: MultiMesh, mat: Material = null) -
 
 
 var _calm: bool = false              # the grooves are drawn calm (set_calm)
+var _run_sent := Vector2.ZERO        # the throw's calm as last sent (set_run)
 var _apart: float = 0.0              # how much of the ground's step cap the open split has on (set_apart)
 var _drift_sent: float = 0.0         # the slow drift's tan last sent to the ground's materials (set_drift)
 var _far_sent: int = -1              # the far land's version last sent to the ground's materials (set_far)
@@ -2663,6 +2665,7 @@ func _calm_ground() -> void:
 	_terrain_mat.set_shader_parameter("char_gain", RenderLook.CHAR_CALM if _calm else 1.0)
 	_terrain_mat.set_shader_parameter("calm_ease", 1.0 if _calm else 0.0)   # a new crater's colours spread in (RenderLook.CRATER_CALM_S)
 	_calm_steps()
+	_terrain_mat.set_shader_parameter("calm_run", _run_sent)
 	_terrain_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
 	_terrain_mat.set_shader_parameter("calm_crater", RenderLook.CALM_CRATER if _calm and calm_crater_on else 0.0)
 	if _cover_mat != null:
@@ -2682,6 +2685,15 @@ func set_apart(part: float) -> void:
 		return
 	_apart = v
 	_calm_steps()
+
+
+## How much of the throw's calm the ground wears (PaneWorld._throw_calm, RenderLook.CALM_THROW), and the luminance it goes toward. Sent only when it changes.
+func set_run(part: float, mid: float) -> void:
+	var v := Vector2(part * (RenderLook.CALM_THROW if _calm else RenderLook.CALM_THROW_FULL), mid if part > 0.0 else 0.0)
+	if _terrain_mat == null or v == _run_sent:
+		return
+	_run_sent = v
+	_terrain_mat.set_shader_parameter("calm_run", v)
 
 
 ## The depth of this pane's focus plane (Camera's dolly; 0: the fighter plane): the rows' haze is measured from it.

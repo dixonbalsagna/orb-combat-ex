@@ -147,7 +147,10 @@ float bowl_new(vec3 d, float dur, float calm, out bool any) {
 	return keep;
 }
 
-// The foreground rule: in front of the plane nothing stands above the sight line to the line's own ground behind it.
+// The foreground rule: in front of the plane nothing stands above the sight line to the line's own ground behind it. At the line itself that is the line's ground where it is
+// read, not the lowest round it (plane_k's window comes in over FORE_AT_LINE units of depth, RenderLook.FORE_AT_LINE): the lowest took in the trench a sliding body leaves
+// behind him, and the ground dropped under his feet.
+const float FORE_AT_LINE = 128.0;
 float tile_fore(float y, vec2 p) {
 	if (p.y <= 0.0) {
 		return y;
@@ -159,7 +162,8 @@ float tile_fore(float y, vec2 p) {
 	// near the lens a vertex's step spans many of the profile's points (the read is at p.x / (1 - t)): read the lowest within a window that
 	// grows with that spread (rows 1 to 4: 1, 2, 4, 8 points either side; RenderTileGround._profile), so neighbours agree and nothing folds
 	int rm = plane_d > 0.0 ? 5 : 4;   // F2: a fifth window row
-	float lk = plane_d > 0.0 ? plane_k : 0.0;
+	float at_line = min(p.y / FORE_AT_LINE, 1.0);
+	float lk = plane_d > 0.0 ? plane_k * at_line : 0.0;
 	int pr = clamp(int(floor(log2(1.0 / (1.0 - t)) + lk + 0.5)), 0, rm);
 	float pl = mix(texelFetch(plane_tex, ivec2(ua, pr), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), pr), 0).r, pu - float(ua));
 	if (fore_relief > 0.5) {
@@ -171,24 +175,28 @@ float tile_fore(float y, vec2 p) {
 		float a1 = mix(texelFetch(plane_tex, ivec2(ua, r1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), r1), 0).r, pu - float(ua));
 		pl = mix(a0, a1, lv - float(r0));
 	}
+	// the last row: how deep a trench or a beam's scar is on the line there. The near ground opens by as much again over FORE_AT_LINE units, so the view looks down into it: held at the
+	// sight line to its floor, the untouched ground in front stood as a flat wall up to the feet of whoever lay in it.
+	float dg = mix(texelFetch(plane_tex, ivec2(ua, rm + 1), 0).r, texelFetch(plane_tex, ivec2(min(ua + 1, um), rm + 1), 0).r, pu - float(ua));
 	if (plane_mix < 1.0) {
 		// swing-line's ease: the old line's height read the same way, its share falling to none over RenderLook.LINE_EASE_FRAMES
 		ivec2 osz = textureSize(plane_old_tex, 0);
 		float ou = clamp((p.x / (1.0 - t) - plane_old_o) / plane_old_d, 0.0, float(osz.x - 1));
 		int oa = int(ou);
 		int ob = min(oa + 1, osz.x - 1);
-		float ov = log2(1.0 / (1.0 - t)) + plane_old_k;
+		float ov = log2(1.0 / (1.0 - t)) + plane_old_k * at_line;
 		if (fore_relief <= 0.5) {
 			ov = floor(ov + 0.5);
 		}
-		ov = clamp(ov, 0.0, float(osz.y - 1));
+		ov = clamp(ov, 0.0, float(osz.y - 2));
 		int o0 = int(floor(ov));
-		int o1 = min(o0 + 1, osz.y - 1);
+		int o1 = min(o0 + 1, osz.y - 2);
 		float b0 = mix(texelFetch(plane_old_tex, ivec2(oa, o0), 0).r, texelFetch(plane_old_tex, ivec2(ob, o0), 0).r, ou - float(oa));
 		float b1 = mix(texelFetch(plane_old_tex, ivec2(oa, o1), 0).r, texelFetch(plane_old_tex, ivec2(ob, o1), 0).r, ou - float(oa));
 		pl = mix(mix(b0, b1, ov - float(o0)), pl, plane_mix);
+		dg = mix(mix(texelFetch(plane_old_tex, ivec2(oa, osz.y - 1), 0).r, texelFetch(plane_old_tex, ivec2(ob, osz.y - 1), 0).r, ou - float(oa)), dg, plane_mix);
 	}
 	// past where t stops (0.95 of the way to the lens) the line stops dropping too: the mesh runs on past the camera, and a vertex there held ever
 	// lower pulled the triangles reaching it into steep teeth along the frame's bottom edge
-	return min(y, mix(pl, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z));
+	return min(y, mix(pl - dg * at_line, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z));
 }

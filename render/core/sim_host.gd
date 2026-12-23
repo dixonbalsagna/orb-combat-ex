@@ -46,6 +46,10 @@ var _others: Array = []          # the other fights' bodies at the last tick, fi
 var _others_k: Array = []        # ... and the fight each is in (its index in S.stage.fights)
 var _oprev := PackedFloat64Array()
 var _ocur := PackedFloat64Array()
+var _gprev := PackedFloat64Array()   # the match's ground under each body at the last two ticks (_under_capture)
+var _gcur := PackedFloat64Array()
+var _marks0: int = 0                   # the store's marks at the same two ticks (marks_before)
+var _marks1: int = 0
 var fx_usec: int = 0            # cost of the last fx consume and camera step
 var _prev := PackedFloat64Array()
 var _cur := PackedFloat64Array()
@@ -160,6 +164,10 @@ func _started(su: Dictionary, remember: bool) -> void:
 	_prev = _cur
 	_ocur = _ocapture()
 	_oprev = _ocur
+	_gcur = _under_capture()
+	_gprev = _gcur
+	_marks1 = int(S.storeN)
+	_marks0 = _marks1
 
 
 ## What a planet's making depends on, for telling a choice that changed from one that did not: the planet, its generation, the touch-down, the arena and the size. The size goes in as its columns
@@ -660,6 +668,10 @@ func tick(vw: float, vh: float) -> void:
 	_cur = _capture()
 	_oprev = _ocur
 	_ocur = _ocapture()
+	_gprev = _gcur
+	_gcur = _under_capture()
+	_marks0 = _marks1
+	_marks1 = int(S.storeN)
 	ticked.emit(ticks)
 
 
@@ -757,6 +769,10 @@ func follow(vw: float, vh: float) -> void:
 	_cur = _capture()
 	_oprev = _ocur
 	_ocur = _ocapture()
+	_gprev = _gcur
+	_gcur = _under_capture()
+	_marks0 = _marks1
+	_marks1 = int(S.storeN)
 
 
 ## VFX's big pieces that came down this tick are heard (Audio's rubble_land; presentation only, nothing in the sim). The tick test: a frozen
@@ -869,6 +885,56 @@ func other_count() -> int:
 
 func other_fighter(j: int):
 	return _others[j]
+
+
+## The ground the match has under each body at this tick, S's fighters and then the other fights' bodies: what his height stood on THEN. A picture is up to a tick
+## behind the match, and a skid cuts its trench in that tick, so the ground asked at the drawn place now is already lower than the ground he was on.
+## Empty off a planet of World's field (nothing asks for it there). Read only: it fills the ground's own memo, as every read of the drawing does.
+func _under_capture() -> PackedFloat64Array:
+	var v := PackedFloat64Array()
+	if S.frame == null or not RenderTileGround.on:
+		return v
+	for i in range(S.fighters.size()):
+		v.append(RenderTileField.sim_under(S, S.fighters[i].x) if not away(i) else NAN)
+	for f in _others:
+		v.append(RenderTileField.sim_under(S, f.x))
+	return v
+
+
+## The ground fighter i's drawn height stands over at interpolation a, and the other fights' body j's: the match's under him at the two ticks he is drawn between. NAN: not read here.
+func ground_under(i: int, a: float) -> float:
+	if i >= _gcur.size() or _gcur.size() != S.fighters.size() + _others.size():
+		return NAN
+	var g0: float = _gprev[i] if i < _gprev.size() and not _jumped(i) else NAN
+	return _gcur[i] if is_nan(g0) or is_nan(_gcur[i]) else lerpf(g0, _gcur[i], a)
+
+
+func other_ground_under(j: int, a: float) -> float:
+	var k: int = S.fighters.size() + j
+	if k >= _gcur.size() or _gcur.size() != S.fighters.size() + _others.size():
+		return NAN
+	var still: bool = _gprev.size() == _gcur.size() and j * 4 + 3 < _oprev.size() and absf(SimWrap.sdx(_oprev[j * 4], _ocur[j * 4])) <= OTHER_JUMP   # as other_pose
+	return lerpf(_gprev[k], _gcur[k], a) if still else _gcur[k]
+
+
+## How many of the store's marks there were at the tick the picture starts from: a mark from there on came in the tick on show (RenderTileField.new_from).
+func marks_before() -> int:
+	return _marks0
+
+
+## Every body as it is DRAWN at interpolation a, for the ground's lift under it (RenderTileField.bodies): [strip x, depth, the ground its drawn height stood on].
+func bodies_drawn(a: float) -> Array:
+	var out: Array = []
+	var n: int = S.fighters.size()
+	for i in range(n):
+		var g: float = ground_under(i, a)
+		if not away(i) and not is_nan(g):
+			out.append([fighter_x(i, a), fighter_z(i, a), g])
+	for j in range(_others.size()):
+		var g: float = other_ground_under(j, a)
+		if not is_nan(g):
+			out.append([other_x(j, a), other_z(j, a), g])
+	return out
 
 
 ## The fight the other fights' body j is in, its index in S.stage.fights: what Animation's view of it is asked by

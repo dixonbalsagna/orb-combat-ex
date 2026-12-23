@@ -33,6 +33,7 @@ const SHADERS: Array = [
 	["res://render/vfx/shaders/clash_glow.gdshader", "mesh"],      # VFX: the clash's glow (tick 141)
 	["res://render/vfx/shaders/meteor.gdshader", "mesh"],          # VFX: the meteor trail (on by default since GW1a; an empty mesh until a fighter burns)
 	["res://render/vfx/shaders/energy_head.gdshader", "multimesh"],   # VFX: the heads of blasts, charged shots and travelling beams (energy_head.gd)
+	["res://render/vfx/shaders/skid.gdshader", "mesh"],            # VFX: the slabs and sods beside a thrown body's trench (skid_view.gd), first drawn in the middle of a throw
 	["res://render/vfx/shaders/struggle_trial.gdshader", "multimesh"],   # VFX: the beam trial's struggle (struggle_trial_view.gd)
 	["res://render/shaders/particle.gdshader", "multimesh"],     # Rendering: particles
 	["res://render/shaders/flash.gdshader", "multimesh"],        # Rendering: hit flashes

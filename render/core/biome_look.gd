@@ -43,6 +43,7 @@ const ROCK_ABOVE: Dictionary = {"mountains": 900.0, "highland": 700.0}   # units
 static var _tex: ImageTexture = null
 static var _data = null
 static var _loaded: bool = false
+static var _mid: Dictionary = {}   # mid_y's answers
 
 
 ## Art's data (data/art/biomes.json), read once; null when it is missing.
@@ -78,6 +79,14 @@ static func id_of(name: String) -> int:
 		return VILLAGE
 	var i: int = FINE.find(name)
 	return i if i >= 0 else FINE.find("plains")
+
+
+## How bright palette column k's ground is at its mid tone, as the ground's shader measures it: the weighted sum of its colours as they reach the shader, which are the data's own (sRGB),
+## before the world's light.
+static func mid_y(k: int) -> float:
+	if not _mid.has(k):
+		_mid[k] = (tones(data(), k)[1] as Color).get_luminance()   # not a darker one: the blow would then pull the ground down just before the view's turn lifts it, one more change
+	return float(_mid[k])
 
 
 ## The palette texture (made once): RGBA8, sRGB colours as the data writes them (the shaders read it as a source colour).

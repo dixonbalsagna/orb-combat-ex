@@ -55,6 +55,7 @@ uniform vec3 tone_k = vec3(1.06, 1.0, 0.86);
 // C: a crater's colours around the ground's mid tone, and no lit lip.
 uniform float calm_step = 0.0;
 uniform float calm_part = 1.0;   // how much of A is on: 1 all of it; less while the split screen opens or closes (RenderLook.CALM_SPLIT_ON)
+uniform vec2 calm_run = vec2(0.0);   // while a thrown fighter goes fast: how far every ground colour goes (x) toward this luminance (y), before the world's light (RenderLook.CALM_THROW)
 uniform float calm_snow = 0.0;
 uniform float calm_crater = 0.0;
 // Biome rendering window 3: the far land's ridges (RenderLook.FAR_LADDER_*; RenderBiomeLook rows ladder_row to + 2).
@@ -515,6 +516,11 @@ void fragment() {
 		c *= min(1.0, ice_cap / max(max(c.r, c.g), max(c.b, 0.001)));
 	}
 #endif
+	if (calm_run.x > 0.0 && lk < 0) {
+		// a thrown fighter is going fast: the ground's light and dark closer together (RenderLook.CALM_THROW). Last, on the colour as it's drawn: the near ground's floor and the light have been
+		float calm_ry = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		c *= mix(calm_ry, calm_run.y * calm_l, calm_run.x) / max(calm_ry, 0.004);   // its hue kept
+	}
 #ifdef TILE_GROUND
 	vec4 cue = lane_cue_at(v_pv, fwidth(v_pv.y));
 #else

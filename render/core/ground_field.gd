@@ -483,10 +483,9 @@ func ground_at(S: SimState, x: float, z: float) -> float:
 	var fi: float = floor(c)
 	var i: int = int(fi)
 	if tile_field != null:
-		# The tile ground: what's drawn there, and today's marks on top, less what the tile already carries (the store's sum less its bowls: a level floor's lift).
-		# WorldStore.marksLessCarried reads that without the lift where it cancels out, and as the whole read where a groove or a height limit makes it matter.
+		# The tile ground: what's drawn there, and the bowls the vertex stage draws on it. The tile carries every other mark (RenderTileField._field_node).
 		var td: Vector3 = tile_field.dir_at(x, z, S.frame)
-		return tile_field.height_at(td) + offset_at(S, i, fi * SimConst.COL, z) + WorldStore.marksLessCarried(S, td.x, td.y, td.z)
+		return tile_field.height_at(td) + offset_at(S, i, fi * SimConst.COL, z) + WorldStore.bowlsAt(S, td.x, td.y, td.z)
 	var j: int = (i + 1) % SimConst.NC
 	var a: float = S.base[i] + offset_at(S, i, fi * SimConst.COL, z)
 	var b: float = S.base[j] + offset_at(S, j, (fi + 1.0) * SimConst.COL, z)

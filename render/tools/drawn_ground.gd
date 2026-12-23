@@ -1,0 +1,142 @@
+extends RefCounted
+## The ground as a pane really DRAWS it (Rendering, 2026-12-22), for the checks that ask whether a body stands on it. Not RenderTileField.height_at: that answers from
+## the finest tile the field holds, whether or not this pane draws it, and it is what the bodies' lift is worked out from, so a check that reads it can't see
+## the two part. This reads the pane's own instance buffer (RenderTileGround._buf) and builds the triangle under a point as the vertex stage does
+## (tile_vertex.gdshaderinc, tile_read.gdshaderinc): each corner's morph, the tile's data at the instance's own level, the strip rows' offset, the bowls as
+## open as they are drawn, the foreground rule (RenderTileGround.fore_at, held to the shader's text by drawn_check.gd). It copies the shaders and calls nothing
+## the bodies' lift uses. Headless tools only: no frame of the game calls it.
+
+
+## tile_read.gdshaderinc tile_bowls, from the tile material's own uniforms.
+static func bowls(tg, d: Vector3) -> float:
+	var m: ShaderMaterial = tg.mat
+	var got = m.get_shader_parameter("cb_n")
+	var n: int = int(got) if got != null else 0
+	if n <= 0:
+		return 0.0
+	var A = m.get_shader_parameter("cb_a")
+	var B = m.get_shader_parameter("cb_b")
+	var now: float = float(m.get_shader_parameter("cb_now"))
+	var opn: float = float(m.get_shader_parameter("cb_open"))
+	var rim: Vector2 = m.get_shader_parameter("cb_rim")
+	var s: float = 0.0
+	for k in range(n):
+		var a: Vector4 = A[k]
+		var b: Vector4 = B[k]
+		var u: float = (d - Vector3(a.x, a.y, a.z)).length() * float(tg._reff) / a.w
+		if u >= 1.0 + rim.y:
+			continue
+		var h: float = 0.0
+		if u < 1.0:
+			var t: float = 1.0 - u * u
+			h = -b.x * t * t
+			var lo: float = 1.0 - rim.x
+			if u > lo:
+				var q: float = (u - lo) / rim.x
+				h += b.y * q * q * (3.0 - 2.0 * q)
+		else:
+			var w: float = (u - 1.0) / rim.y
+			h = b.y * (1.0 - w * w * (3.0 - 2.0 * w))
+		var o: float = clampf((now - b.z) / opn, 0.0, 1.0)
+		s += h * o * o * (3.0 - 2.0 * o)
+	return s
+
+
+## Everything the vertex stage lays on the tile's own height at a direction: the strip rows' offset and the bowls.
+static func laid(S: SimState, pw, tg, d: Vector3) -> float:
+	var z0: float = asin(clampf(d.dot(tg._sd0), -1.0, 1.0)) * float(tg._reff)
+	var xw: float = SimWrap.wrap(pw.view_cam_x + atan2(d.dot(tg._hd0), d.dot(tg._pv0)) * float(tg._reff))
+	return pw.planet.ground.offset_at(S, int(xw / SimConst.COL) % SimConst.NC, xw, z0) + bowls(tg, d)
+
+
+## One corner of the drawn mesh: [its place on the tile in cells, its height as drawn].
+static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int) -> Array:
+	var B: PackedFloat32Array = tg._buf
+	var n := Vector3(B[o], B[o + 4], B[o + 8])
+	var u := Vector3(B[o + 1], B[o + 5], B[o + 9])
+	var v := Vector3(B[o + 2], B[o + 6], B[o + 10])
+	var px: float = B[o + 3]
+	var py: float = B[o + 7]
+	var size: float = B[o + 11]
+	var lay: int = int(B[o + 12] + 0.01)
+	var dl: float = floor(B[o + 15] / 16.0)
+	var g := Vector2(float(a), float(b))
+	var d0: Vector3 = _dir(n, u, v, px + g.x / 25.0 * size, py + g.y / 25.0 * size)
+	var dist: float = atan2(d0.cross(tg._pv).length(), d0.dot(tg._pv)) * float(tg._reff)
+	var mk: float = smoothstep(B[o + 13] * 1000.0, B[o + 14] * 1000.0, dist)
+	var ox: float = fposmod(floor((px + 1.0) / size + 0.5), 2.0)
+	var oy: float = fposmod(floor((py + 1.0) / size + 0.5), 2.0)
+	var gm := Vector2(g.x - fposmod(g.x + ox, 2.0) * mk, g.y - fposmod(g.y + oy, 2.0) * mk)
+	var sx: float = px + gm.x / 25.0 * size
+	var sy: float = py + gm.y / 25.0 * size
+	var dsize: float = 2.0 / (float(RenderTileField.LEVEL0) * pow(2.0, dl))
+	var dg := Vector2((sx - (floor((px + 1.0) / dsize + 0.001) * dsize - 1.0)) / dsize * 25.0 + 1.0, (sy - (floor((py + 1.0) / dsize + 0.001) * dsize - 1.0)) / dsize * 25.0 + 1.0)
+	var i0: int = int(floor(dg.x + 1.0e-4))   # (a node's own place, whatever the last bit)
+	var j0: int = int(floor(dg.y + 1.0e-4))
+	var fx: float = clampf(dg.x - float(i0), 0.0, 1.0)
+	var fy: float = clampf(dg.y - float(j0), 0.0, 1.0)
+	var hs: PackedFloat32Array = tf._hs[lay]
+	var at := func(i: int, j: int) -> float: return hs[clampi(j, 0, 27) * 28 + clampi(i, 0, 27)]
+	var h00: float = at.call(i0, j0)
+	var h10: float = at.call(i0 + 1, j0)
+	var h01: float = at.call(i0, j0 + 1)
+	var h11: float = at.call(i0 + 1, j0 + 1)
+	var h: float = h00 + fx * (h10 - h00) + fy * (h01 - h00) if fx + fy <= 1.0 else h11 + (1.0 - fx) * (h01 - h11) + (1.0 - fy) * (h10 - h11)
+	var d: Vector3 = _dir(n, u, v, sx, sy)
+	var y: float = h + laid(S, pw, tg, d)
+	return [gm, tg.fore_at(y, tg.chart(d)), y]
+
+
+static func _dir(n: Vector3, u: Vector3, v: Vector3, s: float, t: float) -> Vector3:
+	return (n + u * tan(s * PI / 4.0) + v * tan(t * PI / 4.0)).normalized()
+
+
+## The place on the planet under what this pane draws at strip x and depth z: bend.gdshaderinc's globe_dir at its place on the plane, in the axes the mesh is laid with
+## (tile_vertex.gdshaderinc hd, pv, sd). Not the match's frame: through a swing the picture's turn is its own.
+static func under(pw, tg, x: float, z: float) -> Vector3:
+	var ax: float = SimWrap.sdx(pw.view_cam_x, x) / float(tg._reff)
+	var az: float = z / float(tg._reff)
+	return ((tg._hd as Vector3) * (cos(az) * sin(ax)) + (tg._pv as Vector3) * (cos(az) * cos(ax)) + (tg._sd as Vector3) * sin(az)).normalized()
+
+
+## The ground this pane's mesh draws at a planet direction: [height, the data's level, the mesh tile's width, the height with no foreground rule], or [] where no tile lies.
+static func at(S: SimState, pw, tg, tf, d: Vector3) -> Array:
+	for q in range(tg._drawn):
+		var o: int = q * 16
+		var B: PackedFloat32Array = tg._buf
+		var w: float = d.dot(Vector3(B[o], B[o + 4], B[o + 8]))
+		if w < 0.5:
+			continue
+		var s: float = atan(d.dot(Vector3(B[o + 1], B[o + 5], B[o + 9])) / w) / (PI / 4.0)
+		var t: float = atan(d.dot(Vector3(B[o + 2], B[o + 6], B[o + 10])) / w) / (PI / 4.0)
+		var p := Vector2((s - B[o + 3]) / B[o + 11], (t - B[o + 7]) / B[o + 11]) * 25.0
+		if p.x < -1.001 or p.y < -1.001 or p.x > 25.001 or p.y > 25.001:   # (the morph moves a tile's near rim out by up to a cell, over the next one's far cells)
+			continue
+		var c: Dictionary = {}
+		for b in range(maxi(int(p.y) - 1, 0), mini(int(p.y) + 3, 25) + 1):
+			for a in range(maxi(int(p.x) - 1, 0), mini(int(p.x) + 3, 25) + 1):
+				c[Vector2i(a, b)] = _corner(S, pw, tg, tf, o, a, b)
+		for k in c:
+			for tri in [[k, k + Vector2i(1, 0), k + Vector2i(0, 1)], [k + Vector2i(0, 1), k + Vector2i(1, 0), k + Vector2i(1, 1)]]:
+				if not (c.has(tri[1]) and c.has(tri[2]) and c.has(tri[0])):
+					continue
+				var A: Vector2 = c[tri[0]][0]
+				var U: Vector2 = (c[tri[1]][0] as Vector2) - A
+				var V: Vector2 = (c[tri[2]][0] as Vector2) - A
+				var det: float = U.cross(V)
+				if absf(det) < 1.0e-6:
+					continue
+				var P: Vector2 = p - A
+				var e1: float = P.cross(V) / det
+				var e2: float = U.cross(P) / det
+				if e1 >= -1.0e-4 and e2 >= -1.0e-4 and e1 + e2 <= 1.0002:
+					var hh: Array = [0.0, 0.0]
+					for q3 in [0, 1]:
+						hh[q3] = c[tri[0]][q3 + 1] + e1 * (c[tri[1]][q3 + 1] - c[tri[0]][q3 + 1]) + e2 * (c[tri[2]][q3 + 1] - c[tri[0]][q3 + 1])
+					return [hh[0], int(floor(B[o + 15] / 16.0)), B[o + 11] * RenderTileField.edge() * 1.5, hh[1]]
+	return []
+
+
+## A body's feet as this pane draws them: his view's own height, the planet's bend taken back out.
+static func feet(pw, i: int, wx: float, z: float) -> float:
+	return pw.fighter_views[i].position.y + pw.mats.sag(SimWrap.sdx(pw.view_cam_x, wx), z)

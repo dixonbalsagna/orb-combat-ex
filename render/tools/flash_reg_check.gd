@@ -453,6 +453,36 @@ func _run() -> void:
 	PlanetView.calm_split_on = split_was
 	pw.planet.set_apart(0.0)
 	pw.planet.set_calm(PaneWorld.flash_calm)
+	# 10a2. The ground's light and dark closer together while a thrown fighter goes fast (RenderLook.CALM_THROW): it comes with the blow, goes back as he slows, and an ordinary knock has none of it.
+	var TF = host.S.fighters[1]
+	var tf_was: Array = [TF.x, TF.y, TF.state, host.S.tick]
+	var runs: Callable = func(speeds: Array) -> Array:   # what the ground wears, tick by tick, as he's carried along at these speeds
+		var out: Array = []
+		for v in speeds:
+			host.S.tick += 1
+			TF.x = SimWrap.wrap(TF.x + float(v) * SimConst.DT)
+			pw.planet.set_run(pw._throw_calm(host.S), PaneWorld._run_mid)
+			out.append((gm.get_shader_parameter("calm_run") as Vector2).x)
+		return out
+	pw.planet.set_calm(true)
+	TF.state = "idle"
+	var stands: Array = runs.call([0.0, 4000.0])
+	TF.state = "launched"
+	var knock: Array = runs.call([RenderLook.CALM_THROW_SPEED.x * 0.9, RenderLook.CALM_THROW_SPEED.x * 0.9])
+	var flung: Array = runs.call([4000.0, 4000.0])
+	var tone: float = (gm.get_shader_parameter("calm_run") as Vector2).y
+	var slows: Array = runs.call(range(90).map(func(q: int) -> float: return maxf(4000.0 - 60.0 * float(q), 0.0)))
+	pw.planet.set_calm(false)
+	var full_look: Array = runs.call([4000.0, 4000.0])
+	_expect(stands.max() == 0.0 and knock.max() == 0.0 and is_equal_approx(flung[0], RenderLook.CALM_THROW) and tone > 0.05 and tone < 0.9, "a thrown fighter's ground: none for one who flies himself (%.2f) or takes an ordinary knock (%.2f), all of it from the throw's first tick (%.2f, toward %.2f)" % [stands.max(), knock.max(), flung[0], tone])
+	_expect(slows[89] == 0.0 and _turns(slows) == 0 and is_equal_approx(slows[20], RenderLook.CALM_THROW), "... it goes back once, as he slows (%.2f after 20 ticks, %.2f after 60, %.2f after 90)" % [slows[20], slows[60], slows[89]])
+	_expect(is_equal_approx(full_look[1], RenderLook.CALM_THROW_FULL) and RenderLook.CALM_THROW_FULL < RenderLook.CALM_THROW, "... and it's the weaker one with Reduce flashing off (%.2f)" % full_look[1])
+	TF.x = tf_was[0]
+	TF.y = tf_was[1]
+	TF.state = tf_was[2]
+	host.S.tick = tf_was[3]
+	pw.planet.set_run(0.0, 0.0)
+	pw.planet.set_calm(PaneWorld.flash_calm)
 	# 10b. The whip haze (RenderLook.PAN_WHIP): off since 2026-10-18; when PAN_WHIP_ON brings it back, in every match, with
 	# the whole town's switch off.
 	for k in range(60):   # the camera stands: what the tests above left of it clears

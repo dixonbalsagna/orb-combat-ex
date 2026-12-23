@@ -129,27 +129,30 @@ func _fore(tg: RenderTileGround, y: float, p: Vector2) -> float:
 	var ub: int = mini(ua + 1, n - 1)
 	var f2: bool = pdv != null and float(pdv) > 0.0
 	var rm: int = 5 if f2 else 4
-	var lk: float = float(tg.mat.get_shader_parameter("plane_k")) if f2 else 0.0
+	var at_line: float = minf(p.y / 128.0, 1.0)   # FORE_AT_LINE, the shader's own number
+	var lk: float = float(tg.mat.get_shader_parameter("plane_k")) * at_line if f2 else 0.0
 	var lv: float = clampf(log(1.0 / (1.0 - t)) / log(2.0) + lk, 0.0, float(rm))
 	var r0: int = int(floor(lv))
 	var r1: int = mini(r0 + 1, rm)
 	var a0: float = lerpf(tg._prof_rows[r0 * n + ua], tg._prof_rows[r0 * n + ub], pu - float(ua))
 	var a1: float = lerpf(tg._prof_rows[r1 * n + ua], tg._prof_rows[r1 * n + ub], pu - float(ua))
 	var pl: float = lerpf(a0, a1, lv - float(r0))
+	var dg: float = lerpf(tg._prof_rows[(rm + 1) * n + ua], tg._prof_rows[(rm + 1) * n + ub], pu - float(ua))   # the last row: how deep a groove is there
 	var mv = tg.mat.get_shader_parameter("plane_mix")
 	if mv != null and float(mv) < 1.0 and tg._old_n > 0:   # swing-line's ease: the old line's height mixed in, as the shader does
 		var on: int = tg._old_n
-		var orm: int = tg._old_rows.size() / on - 1
+		var orm: int = tg._old_rows.size() / on - 2
 		var ou: float = clampf((p.x / (1.0 - t) - float(tg.mat.get_shader_parameter("plane_old_o"))) / float(tg.mat.get_shader_parameter("plane_old_d")), 0.0, float(on - 1))
 		var oa: int = int(ou)
 		var ob: int = mini(oa + 1, on - 1)
-		var ov: float = clampf(log(1.0 / (1.0 - t)) / log(2.0) + float(tg.mat.get_shader_parameter("plane_old_k")), 0.0, float(orm))
+		var ov: float = clampf(log(1.0 / (1.0 - t)) / log(2.0) + float(tg.mat.get_shader_parameter("plane_old_k")) * at_line, 0.0, float(orm))
 		var o0: int = int(floor(ov))
 		var o1: int = mini(o0 + 1, orm)
 		var b0: float = lerpf(tg._old_rows[o0 * on + oa], tg._old_rows[o0 * on + ob], ou - float(oa))
 		var b1: float = lerpf(tg._old_rows[o1 * on + oa], tg._old_rows[o1 * on + ob], ou - float(oa))
 		pl = lerpf(lerpf(b0, b1, ov - float(o0)), pl, float(mv))
-	return minf(y, lerpf(pl, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
+		dg = lerpf(lerpf(tg._old_rows[(orm + 1) * on + oa], tg._old_rows[(orm + 1) * on + ob], ou - float(oa)), dg, float(mv))
+	return minf(y, lerpf(pl - dg * at_line, fc.y, t) - drop * minf(p.y, 0.95 * fc.z))
 
 
 ## 9 x 8 planet points over a crater at d0; no row on the line itself (there a float's sign decides held or not).
