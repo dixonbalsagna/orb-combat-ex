@@ -1,0 +1,72 @@
+{
+ "$schema": "https://json-schema.org/draft/2020-12/schema",
+ "$id": "meridian/biomes-starts-baked",
+ "title": "biomes.starts-baked/1",
+ "description": "data/biomes/starts-baked.json: each planet's starts worked out ahead: the first fight's (arena, two; WorldStarts.baked) and every kind's spots (r, kinds; WorldStarts.job). Written by sim/world/tools/starts_bake.gd. Policy: every top key required, an entry requires planet only (no arena: the planet has no first-fight start), additionalProperties false.",
+ "type": "object",
+ "required": ["schema", "_about", "size", "gen", "trench", "ground", "starts"],
+ "additionalProperties": false,
+ "properties": {
+  "schema": {"const": "biomes.starts-baked/1"},
+  "_about": {"type": "string"},
+  "size": {"const": "medium"},
+  "gen": {"type": "integer", "minimum": 3, "maximum": 3},
+  "trench": {"type": "boolean"},
+  "ground": {"type": "string", "minLength": 64, "maxLength": 64},
+  "starts": {
+   "type": "array",
+   "minItems": 1,
+   "items": {
+    "type": "object",
+    "required": ["planet"],
+    "additionalProperties": false,
+    "properties": {
+     "planet": {"type": "integer", "minimum": 1},
+     "two": {"type": "boolean"},
+     "r": {"type": "number", "exclusiveMinimum": 0},
+     "kinds": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {"enum": ["lava field", "rift", "folded range", "worn range", "old high ground", "old sea bed", "beds"]},
+      "additionalProperties": {
+       "type": "array",
+       "minItems": 1,
+       "items": {
+        "type": "object",
+        "required": ["at", "one", "two", "town", "sea", "arena"],
+        "additionalProperties": false,
+        "properties": {
+         "at": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number"}},
+         "one": {"type": "boolean"},
+         "two": {"type": "boolean"},
+         "town": {"type": "number"},
+         "sea": {"type": "number", "minimum": 0, "maximum": 1},
+         "arena": {
+          "type": "object",
+          "required": ["cols", "c", "t"],
+          "additionalProperties": false,
+          "properties": {
+           "cols": {"type": "integer", "minimum": 600, "maximum": 4800},
+           "c": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}},
+           "t": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}}
+          }
+         }
+        }
+       }
+      }
+     },
+     "arena": {
+      "type": "object",
+      "required": ["cols", "c", "t"],
+      "additionalProperties": false,
+      "properties": {
+       "cols": {"type": "integer", "minimum": 600, "maximum": 4800},
+       "c": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}},
+       "t": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "string"}}
+      }
+     }
+    }
+   }
+  }
+ }
+}

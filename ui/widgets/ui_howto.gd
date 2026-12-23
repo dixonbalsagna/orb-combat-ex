@@ -13,7 +13,7 @@ const FIRST_PAGE := 0
 
 
 ## The pages that are reference, not gameplay: the first run's card leaves them out (the player finds them from the pause menu's About entry).
-const REFERENCE_PAGES: Array = ["about", "about_more", "licences"]
+const REFERENCE_PAGES: Array = ["about", "about_privacy", "about_more", "licences"]
 
 
 ## The pages the card shows: all of them, or for the first run only the gameplay pages (they come first, so the page indexes are the same).
@@ -169,7 +169,7 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 	var stances_page: bool = str(page.get("id", "")) == "stances"   # its items are the page's notes; the table is laid out below
 	if stances_page:
 		items = []
-	var cols: int = 2 if body.size.x >= float(fs_body) * 38.0 else 1
+	var cols: int = 2 if body.size.x >= float(fs_body) * 38.0 and int(page.get("cols", 2)) > 1 else 1   # a page of one long paragraph says `cols` 1 and takes the whole width
 	var gap: float = maxf(pad * 0.7, 8.0)
 	var colw: float = (body.size.x - gap * float(cols - 1)) / float(cols)
 	var heights: Array = [0.0, 0.0]

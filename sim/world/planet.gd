@@ -476,6 +476,7 @@ class Planet extends RefCounted:
 	var plates = null                        # gen 2: the plates (WorldLand.Plates), made when first asked
 	var platesB = null                       # gen 2 with land.json's b on: the B plates (WorldPlateB.State), made when first asked
 	var platesBJob = null                    # their make in steps (WorldPlateB.step): the state it has reached
+	var bones = null                         # WorldBones.Cache: node columns read so far (derived, outside the sim state)
 
 
 ## The memo's key: the seed and the generation, and the planet's size when it is not medium (a planet is a pure function of its seed, the data and its size: docs/world/planet-sizes.md). Medium's key is today's.

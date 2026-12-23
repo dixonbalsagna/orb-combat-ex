@@ -46,6 +46,8 @@ const LEGAL_AI = 'Orb Combat EX is a one-person project. Orb directs it, and AI 
 const PRIVACY = {
   none: 'This game collects and sends no personal data. The web version is hosted on GitHub Pages, which keeps its own server logs. The feedback button copies a report to your clipboard for you to paste to Orb; nothing is sent by the game.',
 };
+// The game's About line, Legal's RL-510 (docs/legal/privacy-words.md PW-11 and PW-12): its own words, since a copy of the game can carry Play online and the website page cannot.
+const GAME_ABOUT = "This game has no accounts and collects no personal data for its makers. Where it offers Play online and you choose it, your game connects straight to the other player's: you each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours. The web version is hosted on GitHub Pages, which keeps its own server logs. The feedback button copies a report to your clipboard for you to paste to Orb; the game does not send it.";
 const GODOT_LINE = 'Made with Godot Engine. Copyright (c) 2014-present Godot Engine contributors; copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur. Released under the MIT License.';
 const SANS_LINE = 'Open Sans: Copyright 2020 The Open Sans Project Authors. Released under the SIL Open Font License 1.1.';
 // Legal's fixed lines for the owner-approved page, word for word (docs/legal/page-fixed-lines.md, RL-166, 2026-10-22): the flash notice (the gate and the About page carry the same words) and the lock line
@@ -253,16 +255,16 @@ for (const p of ALLOWED.filter((x) => x !== 'play/index.html')) {
   }
 }
 
-// The game's own About line (ui/data/howto.json, the "none" variant) says what the page says.
+// The game's own About line (ui/data/howto.json, the "none" variant) is Legal's, word for word.
 {
   const hf = join(root, 'ui/data/howto.json');
   if (existsSync(hf)) {
     let found = null;
     const walkJ = (n) => { if (found !== null || !n || typeof n !== 'object') return; if (n.icon === 'about_privacy_none' && typeof n.text === 'string') { found = n.text; return; } for (const v of Object.values(n)) walkJ(v); };
     try { walkJ(JSON.parse(readFileSync(hf, 'utf8'))); } catch (e) { bad(`ui/data/howto.json could not be read: ${e.message}`); }
-    const want = PRIVACY.none;
+    const want = GAME_ABOUT;
     if (found === null) bad('ui/data/howto.json has no about_privacy_none line');
-    else if (found !== want) bad("the game's own About line (ui/data/howto.json about_privacy_none) must stay exactly as Legal wrote it for the page");
+    else if (found !== want) bad("the game's own About line (ui/data/howto.json about_privacy_none) must stay exactly as Legal wrote it (docs/legal/privacy-words.md)");
   }
 }
 

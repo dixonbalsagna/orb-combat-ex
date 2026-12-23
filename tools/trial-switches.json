@@ -522,6 +522,33 @@
       "from": false,
       "to": true,
       "needs": ["pile_charge"]
+    },
+    {
+      "id": "ground_throw",
+      "what": "Hold the right stick toward your rival until it's fully charged and let go while they're on the ground: they're thrown along the ground and dig a trench as they slide. A building close ahead takes them instead. If they're in the air they fly across, as before.",
+      "owner": "Encounter (docs/director/pending/ground-throw; Game Design's rulings-2026-12-22.md sections 4, 7, 8 and 9; Combat's the-throw.md)",
+      "file": "data/director/stick.json",
+      "path": ["fullSend", "groundThrow", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "starts",
+      "what": "A match starts on a clean, open stretch of the planet, picked ahead of time, so a throw has room to slide.",
+      "owner": "World (docs/world/pick-a-kind.md)",
+      "file": "data/biomes/starts.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "trench",
+      "what": "A body sliding along the ground digs a trench as it goes, with a heap where it stops.",
+      "owner": "World (docs/world/trench.md)",
+      "file": "data/biomes/trench.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }

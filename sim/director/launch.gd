@@ -151,6 +151,40 @@ static func driveDir(alt: float) -> Array:
 	return [SimDetMath.cos(a), -SimDetMath.sin(a)]
 
 
+## The throw's direction: deg below the ground ahead of D toward f (1 or -1), its slope over stick.json fullSend.groundThrow.slopeBh. [along f, up]. No draw.
+## Held between fromLevel's two angles below level: a throw up a steep bank still goes down into it, never up off its top, and one off a drop never points
+## at the ground like a slam. `by` is the thrower: how deep a hole the throw goes through is by their strength (WorldContact.throwGround).
+static func throwDir(S: SimState, D, f: float, deg: float, by) -> Array:
+	var gt: Dictionary = DirStick.cfg().fullSend.groundThrow
+	var run: float = float(gt.slopeBh) * BH
+	var lo: float = (deg - float(gt.fromLevel[0])) * SimMathx.PI / 180.0   # the rise that leaves it at the first
+	var hi: float = (float(gt.fromLevel[1]) - deg) * SimMathx.PI / 180.0   # ... and the fall that leaves it at the second
+	var m: float = clampf((WorldContact.throwGround(S, D, SimWrap.wrap(D.x + f * run), by) - WorldContact.throwGround(S, D, D.x, by)) / run, -SimDetMath.sin(hi) / SimDetMath.cos(hi), SimDetMath.sin(lo) / SimDetMath.cos(lo))
+	var q: float = sqrt(1.0 + m * m)
+	var a: float = deg * SimMathx.PI / 180.0
+	var co: float = SimDetMath.cos(a)
+	var si: float = SimDetMath.sin(a)
+	return [(co + si * m) / q, (co * m - si) / q]
+
+
+## The throw a launch was asked for (args throwDeg and throwX, DirStick._fullSend): [the way, along it, up, where the thrower stood as the stick was let go], or [].
+## Asked before DirSwing.atLaunch: from there to atPlanned the ground may be the line a swing ends on.
+static func throwLine(S: SimState, A, D, tilt: int, args) -> Array:
+	var deg: float = float(args.get("throwDeg", 0.0)) if args != null else 0.0
+	if deg <= 0.0:
+		return []
+	var way: float = 1.0 if tilt == 3 else (-1.0 if tilt == 7 else (1.0 if SimWrap.sdx(A.x, D.x) >= 0.0 else -1.0))   # toward the rival, whichever way the sender faces
+	var tv: Array = throwDir(S, D, way, deg, A)
+	return [way, tv[0], tv[1], float(args.get("throwX", A.x))]
+
+
+## How far the near wall of the building a brunt plan names stands from where the thrower let go (strip x `x`), the way of `way`: measured as the planner's cone
+## is (_coneAt), on the blow's own line.
+static func wallAhead(S: SimState, A, plan: Dictionary, x: float, way: float, slope: float, fr) -> float:
+	var w: PackedFloat64Array = _coneAt(S, A, int(plan.brunt.b), way, slope, fr)
+	return SimDetMath.hypot(w[0] + SimWrap.sdx(x, A.x) * way, w[1])
+
+
 ## S.dirS.craterT holds the match time of each slot's last CRATER SLAM; it is sized here on first use. With the town
 ## rules one more number follows them: the match time the planner last paid its new-biome bonus (0 never).
 static func _sizeCraterT(S: SimState) -> void:
@@ -190,10 +224,12 @@ static func craterOffered(S: SimState, A, D) -> bool:
 ## MOUNTAINSIDE), SMASH ACROSS always offered, and no "no launch".
 ## crater (the stick's slam, stick.json fullSend.craterSlam): CRATER SLAM is offered whatever its gates say, and it is the only
 ## candidate: the slam digs a crater at every tier.
+## thrown (the stick's throw, stick.json fullSend.groundThrow; throwLine's four): a building ahead that the send would arrive at and whose near wall is within
+## groundThrow.buildingBh of where the thrower stood as the stick was let go, else DRIVE DOWN along the ground, and nothing else.
 ## drawKey (the horde's, docs/design/horde-first-size.md G5): 0 or more, each candidate's noise is a keyed draw on it, never the match's
 ## stream; -1, the stream, as ever.
 ## roof, roofBonus, roofMul (DirHorde._send only): ROOF SMASH is offered, scored with the bonus, aimed at roofMul of the force (the horde flies it so).
-static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1, roof: bool = false, roofBonus: float = 0.0, roofMul: float = 1.0) -> Dictionary:
+static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false, sends: String = "", tilt: int = 0, noKnock: bool = false, fresh: bool = false, crater: bool = false, drawKey: int = -1, roof: bool = false, roofBonus: float = 0.0, roofMul: float = 1.0, thrown: Array = []) -> Dictionary:
 	_gBegin(S)
 	chooseN += 1
 	var g: float = WorldTerrain.groundY(S, D.x)
@@ -302,6 +338,12 @@ static func chooseLaunch(S: SimState, A, D, force: float, longOnly: bool = false
 				for k in c:
 					if k.has("brunt"):
 						k.s += float(town.get("stickWins", 0.0))   # the player's stick is a vote that wins: a building on the side he leans to is taken when a plan to it exists
+	if not thrown.is_empty() and not longOnly:
+		var way: float = float(thrown[0])
+		var wall: float = float(DirStick.cfg().fullSend.groundThrow.buildingBh) * BH
+		c = c.filter(func(k): return k.has("brunt") and float(k.ux) * way > 0.0 and wallAhead(S, A, k, float(thrown[3]), way, coneSlope, coneFr) <= wall)   # a building close ahead that World's plan arrives at: into it, as without the throw
+		if c.is_empty():
+			c = [{"name": "DRIVE DOWN", "ux": float(thrown[1]) * way, "uy": float(thrown[2]), "s": 0.0, "throw": true}]
 	var preferW: float = float(DirBrawl.la().get("fresh", {}).get("preferW", 0.0)) if DirBrawl.anywhere() else 0.0   # launch anywhere: a fresh kind is preferred
 	var ci: int = 0
 	var plain := DirPlainFight.on()   # the plain fight: no care or lived-in term, and no town gate (rulings-2026-12-18.md section 1)

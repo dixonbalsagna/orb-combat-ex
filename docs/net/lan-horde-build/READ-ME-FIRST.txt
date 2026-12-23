@@ -1,17 +1,18 @@
 Orb Combat EX: Pile-On for two, one of you on each PC
 
-What this is: Pile-On, the two of you together against waves of weaker fighters, one of you on each PC. This game opens a network link between the two PCs, over your home network only. It's a private test and it has rough edges.
+What this is: Pile-On, the two of you together against waves of weaker fighters, one of you on each PC. The two PCs connect over your home network (Play over a network), or, if your game has a Play online row, over the internet. It's a private test and it has rough edges.
 
-WHO PLAYS: Only Orb and Orb 2 play and watch, one on each PC, with nobody else in either room. This build has a flashing-effects warning; each of you reads it first. Don't copy, record, share or post this folder, the screens or the main PC's address.
+WHO PLAYS: Only Orb and Orb 2 play and watch, one on each PC, with nobody else in either room. This build has a flashing-effects warning; each of you reads it first. Don't copy, record, share or post this folder, the screens, the main PC's address or an online code. Send a code only to the other player, in a private message.
 
 BEFORE YOU START
 1. Copy this whole folder to both PCs (your own USB stick or home share is fine). Both PCs need this same copy.
-2. Both PCs on the same home network: no guest or shared Wi-Fi, no ZeroTier or other member network, no port forwarding, no tunnel. On both PCs, Windows must call that network Private: Settings, Network and internet, your network, then Private.
+2. For Play over a network, both PCs must be on the same home network, with no guest or shared Wi-Fi. For Play online they need not be. Either way: no ZeroTier or other member network, no port forwarding, no tunnel, and Windows on each PC must call its network Private: Settings, Network and internet, your network, then Private.
 
 PLAYING
 3. Start the game on both PCs. Each of you reads the flashing-effects warning on your own PC: don't click through it for the other. Either of you may stop at any moment. Flashing stays reduced in this build, and you can't turn that off.
 4. On the main PC: Play over a network, then Host a match. It shows your code.
 5. On the old PC: Play over a network, then Join a match, and pick that code.
+If your game has a Play online row, you can play over the internet instead: choose it on both PCs and follow the screen. You each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours.
 6. If a Windows Security Alert appears, on either PC: leave only "Private networks" ticked and click "Allow access". Don't click Cancel: that blocks the game.
 7. The run starts on both PCs. The main PC plays the first fighter and the old PC the second.
 

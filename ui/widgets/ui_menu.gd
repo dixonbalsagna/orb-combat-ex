@@ -695,44 +695,24 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var tog_h: float = maxf(26.0 * cs, 22.0)
 	var fs_r: int = fs_row
 	var lo: int = maxi(int(floor(float(fs_row) * 0.8)), maxi(floor_px, 12))
+	if scroll:   # a small window has room to the right: the rail takes it before the rows' words give up their size
+		var full: float = _rows_width(rail_drawn, cfg, fs_row, fs_val, rh, opt_pad, gap, cs, tog_w)
+		rw = clampf(ceilf(full + rx * 2.0), rw, maxf(rw, vp.x * 0.46))
+		rail = Rect2(0.0, 0.0, rw, vp.y)
+		row_w = rw - rx * 2.0
 	var rows_fit: bool = false
 	while fs_r >= lo:
-		rows_fit = true
-		var fs_o: int = maxi(int(round(float(fs_val) * float(fs_r) / float(fs_row))), 11)
-		for id1 in rail_drawn:
-			var need: float = UiText.width(_label(id1, cfg), fs_r) + maxf(rh * 0.7, 24.0)
-			if _is_radio(id1):
-				for o in _rail_options(id1):
-					need += UiText.width(str(o[1]), fs_o) + opt_pad * 2.0 + gap
-				need += 16.0 * cs
-			elif _is_cycle(id1):
-				need += _widest_cycle(id1, fs_o) + maxf(rh * 1.0, 48.0) + 16.0 * cs
-			else:
-				need += tog_w + 16.0 * cs
-			if need > row_w:
-				rows_fit = false
+		rows_fit = _rows_width(rail_drawn, cfg, fs_r, maxi(int(round(float(fs_val) * float(fs_r) / float(fs_row))), 11), rh, opt_pad, gap, cs, tog_w) <= row_w
 		if rows_fit:
 			break
 		fs_r -= 1
 	fs_r = maxi(fs_r, lo)
-	if scroll and not rows_fit:   # longer words (another language): the last step takes a wider rail before it gives up, or every mode would go with the page
-		var need_most: float = 0.0
-		var fs_o3: int = maxi(int(round(float(fs_val) * float(fs_r) / float(fs_row))), 11)
-		for id3 in rail_drawn:
-			var need3: float = UiText.width(_label(id3, cfg), fs_r) + maxf(rh * 0.7, 24.0)
-			if _is_radio(id3):
-				for o3 in _rail_options(id3):
-					need3 += UiText.width(str(o3[1]), fs_o3) + opt_pad * 2.0 + gap
-				need3 += 16.0 * cs
-			elif _is_cycle(id3):
-				need3 += _widest_cycle(id3, fs_o3) + maxf(rh * 1.0, 48.0) + 16.0 * cs
-			else:
-				need3 += tog_w + 16.0 * cs
-			need_most = maxf(need_most, need3)
-		rw = minf(ceilf(need_most + rx * 2.0), maxf(rw, vp.x * 0.55))
+	if scroll and not rows_fit:   # longer words still (another language): a little wider yet before it gives up, or every mode would go with the page
+		var need: float = _rows_width(rail_drawn, cfg, fs_r, maxi(int(round(float(fs_val) * float(fs_r) / float(fs_row))), 11), rh, opt_pad, gap, cs, tog_w)
+		rw = minf(ceilf(need + rx * 2.0), maxf(rw, vp.x * 0.55))
 		rail = Rect2(0.0, 0.0, rw, vp.y)
 		row_w = rw - rx * 2.0
-		rows_fit = need_most <= row_w
+		rows_fit = need <= row_w
 	# The hint strip at the foot of the rail.
 	var hint_gh: float = maxf(26.0 * cs, 22.0)
 	var back_word: String = UiData.t("prompt.rail_hint_back") if page == PAGE_SETUP else (UiData.t("prompt.rail_hint_not_now") if not_now else (word("back") if mid else ""))
@@ -982,6 +962,23 @@ static func _rail_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 		"sub_lines": sub_lines, "sub_pos": sub_pos, "version": version, "version_pos": ver["pos"], "hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_sep": hint_sep, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,
 		"slide": UiRail.slide(float(st.get("since", 99.0)), reduced), "bar_t": 1.0 if (reduced or prev < 0) else clampf(bar_since / UiRail.BAR_SECS, 0.0, 1.0),
 		"bar_y": UiRail.bar_y(row_ys, focus, prev, bar_since, reduced) if bar_vis else 0.0, "bar_vis": bar_vis}
+
+
+## The widest of the setup rows at these type sizes: the label, and what the row shows at its right.
+static func _rows_width(ids: Array, cfg: Dictionary, fs: int, fs_o: int, rh: float, opt_pad: float, gap: float, cs: float, tog_w: float) -> float:
+	var most: float = 0.0
+	for id in ids:
+		var need: float = UiText.width(_label(id, cfg), fs) + maxf(rh * 0.7, 24.0)
+		if _is_radio(id):
+			for o in _rail_options(id):
+				need += UiText.width(str(o[1]), fs_o) + opt_pad * 2.0 + gap
+			need += 16.0 * cs
+		elif _is_cycle(id):
+			need += _widest_cycle(id, fs_o) + maxf(rh * 1.0, 48.0) + 16.0 * cs
+		else:
+			need += tog_w + 16.0 * cs
+		most = maxf(most, need)
+	return most
 
 
 static func _is_radio(id: String) -> bool:
@@ -1256,19 +1253,28 @@ static func _list_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var lo: int = maxi(int(floor(float(fs_row) * 0.8)), maxi(int(UiLook.text_floor), 12))
 	var rows_fit: bool = false
 	var row_pad: float = maxf(rh * 1.2, 40.0) if tight == 0 else maxf(rh * 0.7, 24.0) + 10.0   # the small steps keep only what the words' margins and the space between them need
+	if tight > 0:   # a small window has room to the right: the rail takes it before the names give up their size (large text stays large)
+		var full: float = 0.0
+		for i in range(list.size()):
+			full = maxf(full, UiText.width(str(labels[i]), fs_row) + UiText.width(str(values[i]), mini(fs_val, fs_row)) + row_pad)
+		rw = clampf(ceilf(full + rx * 2.0), rw, maxf(rw, vp.x * 0.46))
+		rail = Rect2(0.0, 0.0, rw, vp.y)
+		row_w = rw - rx * 2.0
+	var fs_v: int = fs_val
 	while fs_r >= lo:
 		rows_fit = true
+		fs_v = fs_val if tight == 0 else mini(fs_val, fs_r)   # "Coming" is never larger than the name beside it
 		for i in range(list.size()):
-			if UiText.width(str(labels[i]), fs_r) + UiText.width(str(values[i]), fs_val) + row_pad > row_w:
+			if UiText.width(str(labels[i]), fs_r) + UiText.width(str(values[i]), fs_v) + row_pad > row_w:
 				rows_fit = false
 		if rows_fit:
 			break
 		fs_r -= 1
 	fs_r = maxi(fs_r, lo)
-	if scroll and not rows_fit:   # longer words (another language): the last step takes a wider rail before it gives up, or the entries would go with the list
+	if scroll and not rows_fit:   # longer words still (another language): the last step goes a little wider yet before it gives up, or the entries would go with the list
 		var need: float = 0.0
 		for i in range(list.size()):
-			need = maxf(need, UiText.width(str(labels[i]), fs_r) + UiText.width(str(values[i]), fs_val) + row_pad)
+			need = maxf(need, UiText.width(str(labels[i]), fs_r) + UiText.width(str(values[i]), fs_v) + row_pad)
 		rw = minf(ceilf(need + rx * 2.0), maxf(rw, vp.x * 0.55))
 		rail = Rect2(0.0, 0.0, rw, vp.y)
 		row_w = rw - rx * 2.0
@@ -1407,7 +1413,7 @@ static func _list_layout(vp: Vector2, s: float, dp: float, st: Dictionary, tight
 	var bar_since: float = float(st.get("bar_since", 99.0))
 	var prev: int = int(st.get("prev", -1))
 	return {"rail": true, "page": page, "card": Rect2(Vector2.ZERO, vp), "rail_rect": rail, "title": title, "title_lines": title_lines, "title_pos": title_pos, "kicker": UiData.t("prompt.rail_kicker") if tight == 0 else "", "kicker_pos": Vector2(x0, top + UiText.ascent(fs_kicker)), "lh_title": lh_title,
-		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": list, "radio_rows": [], "fs": fs_r, "fs_o": fs_val, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_val, "fs_n": fs_n, "fs_b": fs_r,
+		"items": items, "rows": list, "row_boxes": row_boxes, "row_ys": row_ys, "rail_ids": list, "radio_rows": [], "fs": fs_r, "fs_o": fs_v, "fs_s": fs_small, "fs_kicker": fs_kicker, "fs_title": fs_title, "fs_val": fs_v, "fs_n": fs_n, "fs_b": fs_r,
 		"fits": fits, "tm": tm, "pad": cp, "gap": gap, "cs": cs, "focus": focus, "touch": false, "cfg": cfg, "stack": false, "total_h": vp.y, "area_h": vp.y, "x0": x0, "tog": Vector2.ZERO,
 		"labels": labels, "values": values, "enabled": enabled, "card_rect": card, "card_kicker": card_kicker, "card_lines": card_lines, "mid": mid, "note_text": "", "version": version, "version_pos": version_pos, "ai_lines": ai_lines, "ai_pos": ai_pos, "ai_fs": ai_fs, "ai_rect": ai_rect, "tip_lines": tip_lines, "tip_pos": tip_pos, "tip_lh": tip_lh,
 		"hints": entries, "hint_lines": hint_lines, "hint_gh": hint_gh, "hint_fs": fs_small, "hint_top": hint_top, "hint_lh": hint_lh, "device": device, "style": style, "vp_y": vp.y,

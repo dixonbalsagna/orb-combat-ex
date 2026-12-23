@@ -58,8 +58,8 @@ jobs:
       - name: A virtual display and the software GL it needs
         run: |
           start=$(date +%s)
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 x11-utils imagemagick
+          sudo apt-get -o Acquire::Retries=5 update -qq
+          sudo apt-get -o Acquire::Retries=5 install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 x11-utils imagemagick
           echo "installed in $(( $(date +%s) - start )) s" | tee "${RUNNER_TEMP}/apt.txt"
       - name: Start the game under Xvfb and take one still
         env:

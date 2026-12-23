@@ -68,15 +68,16 @@ static func ringMean(S, q: Array, radius: float, skip: int = -1) -> float:
 	var sum: float = 0.0
 	for bi in range(bearings().size()):
 		var p: Array = pointAt(q, b, bi, radius)
-		sum += WorldStore.heightDeltaX(S, p[0], p[1], p[2], skip, readFlat)
+		sum += WorldStore.heightDeltaX(S, p[0], p[1], p[2], skip, readFlat, WorldTrench.on())
 	return sum / float(bearings().size())
 
 
+## With the trench on (trench.json), both reads here leave the grooves out: a newer bowl takes the grooves under it, so it is dug as if they were not there (read with them, a bowl over a body's own trench was cut short or refused).
 ## The relief at q: the ring at `ringR` against the centre (positive where the centre is lower), both without record `skip`.
 static func relief(S, q: Array, ringR: float, skip: int = -1) -> float:
 	if int(S.storeN) == 0 or blind:
 		return 0.0
-	return ringMean(S, q, ringR, skip) - WorldStore.heightDeltaX(S, q[0], q[1], q[2], skip, readFlat)
+	return ringMean(S, q, ringR, skip) - WorldStore.heightDeltaX(S, q[0], q[1], q[2], skip, readFlat, WorldTrench.on())
 
 
 ## The steepest wall the ground would have with a bowl of radius R, depth d and rim hr added at q: the largest drop between neighbouring samples (WALL_STEPS bowl radii out along eight bearings) of the store's
@@ -92,7 +93,7 @@ static func steepest(S, q: Array, R: float, d: float, hr: float, skip: int = -1)
 			var h: float = WorldCrater.profile(u, d, hr)
 			if haveStore:
 				var p: Array = pointAt(q, b, bi, u * R) if u > 0.0 else q
-				h += WorldStore.heightDeltaX(S, p[0], p[1], p[2], skip, readFlat)
+				h += WorldStore.heightDeltaX(S, p[0], p[1], p[2], skip, readFlat, WorldTrench.on())
 			if si > 0:
 				worst = maxf(worst, absf(h - prev) / ((u - WALL_STEPS[si - 1]) * R))
 			prev = h

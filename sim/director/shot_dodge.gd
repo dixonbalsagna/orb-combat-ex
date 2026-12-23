@@ -76,8 +76,8 @@ static func aiSidestep(S: SimState, f, i) -> bool:
 		return true   # the dash goes on until the shot passes
 	if until != 0:
 		_s(f, SD_UNTIL, 0)
-	if (f.state != "free" and f.state != "charging") or f.stunTicks > 0 or DirBrawl.inBrawl(S, f):
-		return false
+	if (f.state != "free" and f.state != "charging") or f.stunTicks > 0 or DirBrawl.inBrawl(S, f) or DirBeamMove._g(f, DirBeamMove.M_AIT) != 0:
+		return false   # (the last: it's charging a beam, armoured, and goes on: a dash lets its stick go, which would fire the beam at the stage it has)
 	var slot: int = S.fighters.find(f)
 	var win: Dictionary = cfg().get("window", {})
 	for sh in S.shots:

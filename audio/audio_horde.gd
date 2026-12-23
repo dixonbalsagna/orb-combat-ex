@@ -16,6 +16,7 @@ var cues                                   # AudioCues
 var _fallen: Dictionary = {}               # slot -> true: a body that has fallen once, so its second word (away) is not a second fall
 var _knocks: Dictionary = {}               # player slot -> the sim ticks its change knocks sounded on, the last window's worth
 var _halves: Array = []                    # this batch's flurry halves, {actor, source}, each used up by the light hit it belongs to
+var _carried: Dictionary = {}              # flight slot -> the place its body left in this batch (the body's keys stay with the place)
 var _guards: Array = []                    # this batch's guarding bruisers (their slots), each used up by the hit it met
 var _catches: Dictionary = {}              # slot -> the number of this batch's catch on a broken body, used up by its hit
 var _slammed: Array = []                   # this batch's slam landings (the bodies' slots): their craters wait for them
@@ -62,6 +63,7 @@ func enabled() -> bool:
 ## them, before any event of the tick is read: the flight is heard as if it had stayed in its place. With the switch off the cue never comes.
 func begin(events: Array) -> void:
 	_halves.clear()
+	_carried.clear()
 	_guards.clear()
 	_catches.clear()
 	_slammed.clear()
@@ -80,6 +82,7 @@ func begin(events: Array) -> void:
 		if String(e.type) == "cue" and String(e.kind) == "horde_carry":
 			var a: int = int(e.actor)
 			var b: int = int(String(e.text))
+			_carried[a] = b
 			swap_slots(_fallen, a, b)
 			cues.world.carried(a, b)
 
@@ -91,7 +94,7 @@ func begin(events: Array) -> void:
 func take_half(S: SimState, attacker: int, victim: int):
 	if _halves.is_empty() or victim < 0 or victim >= S.fighters.size():
 		return null
-	var keys: String = String(S.fighters[victim].keys)
+	var keys: String = String(S.fighters[int(_carried.get(victim, victim))].keys)      # the keys it had when the half was said
 	for i in range(_halves.size()):
 		if int(_halves[i].actor) == attacker and String(_halves[i].source) == keys:
 			_halves.remove_at(i)

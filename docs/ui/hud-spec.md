@@ -1516,6 +1516,7 @@ A globe at the top left, under the left plate: the planet's own land, the ring y
 - **Words** (`docs/accessibility/swing-motion.md`): the Hand layout help says the shoulders trade places and the face buttons and the D-pad trade places; the D-pad mirror help says that thumb is off the move stick; Brace style says Button only needs a brace button, set in Remap controls. Reduced motion's help no longer says swing or fade: the split screen changes sides in one step. Swing is the world turning, and only the World turning row says it.
 - **Button only** says its button: L3 on Arena (R3 if swapped), change it in Remap controls (Controls gave Arena's pad a default brace button, so no pad player is stranded and nothing is dimmed).
 - **World turning** (`world_turning`: auto, full, cut; auto follows Reduced motion): a Camera-section row listed only while the feature `swing` (features.json, off) is on. UI only holds the option; Camera reads it and the sim flag stays internal. Whoever lands the swing switch turns the feature on.
+- **No marker at zero (2026-12-22):** while the distance would read "0" (under 2.5 body heights: the screen opening after a throw, the two still together) the split draws no distance chip.
 - **The peak launch's shot:** the distance chips are off while the split record carries `peak_launch: true` (Camera adds the key to `split_record`; `SplitRig.peak_launch` is not in the tree yet), as they are for a beam struggle, and return when it clears.
 
 ## 73. The legend gets out of the way of a fighter, and comes and goes as a cut (2026-11-01, the feature `legend_clear`, ON by the EP's ruling)
@@ -1757,3 +1758,12 @@ It said "Player two: press any button to join". A press on the card goes to the 
 ## Player two leaving a Pile-On (2026-12-21)
 
 Nobody takes over when player two goes in a Pile-On. The note reads "P2 left" and the pause card's button "Player two leaves". A one-on-one still says the computer takes over.
+
+## Privacy has its own About page (2026-12-22; Legal's RL-510)
+
+With Play online in a copy, the game can no longer say it sends no personal data. Legal's two changes (PW-11 and PW-12, [privacy-words.md](../legal/privacy-words.md)) make the privacy line about three times as long, and it no longer fitted beside the licence lines: not on the narrowest card or a dense wide one even at normal text, and the type size is shared by every page of How to play.
+
+- **The About entry now leads to four pages:** About, **Privacy**, **License and credits** (was "License and privacy"), Third-party licenses. Privacy sits before the licence pages, so "are on the next page" stays true. How to play has eight pages in all.
+- **Privacy is one paragraph across the whole card** (`"cols": 1` on the page in `ui/data/howto.json`). The Open Sans line moved to the right-hand column of the licence page to balance it.
+- **Large text:** the three pages fit at 1.25 and 1.5 from 960x540 up (their own row in the check). Some gameplay pages (Controls among them) still do not at large text, as before this change.
+- Phone-sized screens gain: four recorded overflows are gone from `tools/l10n/overflow_known.json`.

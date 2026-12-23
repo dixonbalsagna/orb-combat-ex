@@ -82,6 +82,7 @@ static var stick_pre: Dictionary = {}    # data/anim/stick_pre.json: the right s
 static var horde: Dictionary = {}        # data/anim/horde.json: the pack's tells, swings and falls, a player's flinch, down and worn read (wave horde1)
 static var press_ack: Dictionary = {}    # data/anim/press_ack.json: the anticipation of a press that has to wait (Encounter's press_ack queued)
 static var recoil: Dictionary = {}       # data/anim/recoil.json: recoil exits and ricochets (docs/combat/choreography-feel.md)
+static var slide: Dictionary = {}        # data/anim/slide.json: the performed slide (docs/animation/slide-performance.md)
 static var wall_body: Dictionary = {}    # data/anim/wall_body.json: the body at a building (docs/animation/wall-body.md)
 static var chain: Dictionary = {}        # data/anim/chain.json: the chain inside a tower (docs/animation/ragdoll-physics-paper.md section 4)
 static var ground: Dictionary = {}       # data/anim/ground.json: how ground contact scales its poses (surface, speed, hold times)
@@ -185,6 +186,7 @@ static func load_all() -> void:
 	var g_flag: bool = RenderAnim.ground_poses and not OS.get_cmdline_user_args().has("--no-ground-poses")
 	var b_flag: bool = RenderAnim.air_brake and not OS.get_cmdline_user_args().has("--no-air-brake")
 	var c_flag: bool = RenderAnim.chain_poses and not OS.get_cmdline_user_args().has("--no-chain-poses")
+	var sp_flag: bool = RenderAnim.slide_proud or OS.get_cmdline_user_args().has("--slide-proud")
 	var w_flag: bool = RenderAnim.wall_body and not OS.get_cmdline_user_args().has("--no-wall-body")
 	var r_flag: bool = RenderAnim.recoil_flips and not OS.get_cmdline_user_args().has("--no-recoil-flips")
 	var p_flag: bool = RenderAnim.press_ack and not OS.get_cmdline_user_args().has("--no-press-ack")
@@ -192,14 +194,14 @@ static func load_all() -> void:
 	var q_flag: bool = RenderAnim.grip_feed and not OS.get_cmdline_user_args().has("--no-grip-feed")
 	var k_flag: bool = RenderAnim.grip_layer and not OS.get_cmdline_user_args().has("--no-grip-layer")
 	var s3_flag: bool = (OS.get_cmdline_user_args().has("--step3-cues") or RenderAnim.step3_cues) and not OS.get_cmdline_user_args().has("--no-step3-cues")
-	if load_waves or live_flag or s3_flag or g_flag or i_flag or l_flag or a_flag or b_flag or c_flag or w_flag or k_flag or r_flag or p_flag or q_flag or n_flag or OS.get_cmdline_user_args().has("--waves"):
+	if load_waves or live_flag or s3_flag or g_flag or i_flag or l_flag or a_flag or b_flag or c_flag or w_flag or sp_flag or k_flag or r_flag or p_flag or q_flag or n_flag or OS.get_cmdline_user_args().has("--waves"):
 		var da := DirAccess.open(DIR + "waves")
 		if da != null:
 			var names: Array = []
 			for fn in da.get_files():
 				if fn.ends_with(".poses.json"):
 					var wn0: String = fn.trim_suffix(".poses.json")
-					if load_waves or OS.get_cmdline_user_args().has("--waves") or (live_flag and wn0 == "wave1") or (s3_flag and wn0 == "step3") or (g_flag and wn0 == "ground1") or (i_flag and wn0 == "intro1") or (l_flag and wn0 == "laststand1") or (a_flag and wn0 == "agency1") or (b_flag and (wn0 == "brake1" or wn0 == "brake2")) or (c_flag and (wn0 == "chain1" or wn0 == "lodge1")) or (w_flag and wn0 == "wall1") or (k_flag and wn0 == "cl1") or (r_flag and wn0 == "recoil1") or (p_flag and wn0 == "ack1") or (n_flag and wn0 == "snap1") or (q_flag and (wn0 == "cl2" or wn0 == "pair3")):   # the live flag loads wave 1 only, the step 3 flag its own cues
+					if load_waves or OS.get_cmdline_user_args().has("--waves") or (live_flag and wn0 == "wave1") or (s3_flag and wn0 == "step3") or (g_flag and wn0 == "ground1") or (i_flag and wn0 == "intro1") or (l_flag and wn0 == "laststand1") or (a_flag and wn0 == "agency1") or (b_flag and (wn0 == "brake1" or wn0 == "brake2")) or (c_flag and (wn0 == "chain1" or wn0 == "lodge1")) or (w_flag and wn0 == "wall1") or (sp_flag and wn0 == "slide1") or (k_flag and wn0 == "cl1") or (r_flag and wn0 == "recoil1") or (p_flag and wn0 == "ack1") or (n_flag and wn0 == "snap1") or (q_flag and (wn0 == "cl2" or wn0 == "pair3")):   # the live flag loads wave 1 only, the step 3 flag its own cues
 						names.append(wn0)
 			names.sort()
 			for wn in names:
@@ -225,6 +227,7 @@ static func load_all() -> void:
 	brake = _read("brake.json")
 	chain = _read("chain.json")
 	wall_body = _read("wall_body.json")
+	slide = _read("slide.json")
 	clinch = _read("clinch.json")
 	recoil = _read("recoil.json")
 	press_ack = _read("press_ack.json")

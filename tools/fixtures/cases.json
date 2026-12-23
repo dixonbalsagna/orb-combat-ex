@@ -1659,6 +1659,67 @@
       }
     },
     {
+      "id": "anim-slide-valid",
+      "schema": "anim-slide.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/slide.json",
+          "set": {
+            "/schema": "anim.slide/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "anim-slide-weight-over",
+      "schema": "anim-slide.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/slide.json",
+          "set": {
+            "/weight": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/weight"
+      }
+    },
+    {
+      "id": "anim-slide-blend-zero",
+      "schema": "anim-slide.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/slide.json",
+          "set": {
+            "/blend_ticks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/blend_ticks"
+      }
+    },
+    {
+      "id": "anim-slide-unknown-key",
+      "schema": "anim-slide.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/slide.json",
+          "set": {
+            "/extra": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
       "id": "wall-body-share",
       "schema": "anim-wall-body.schema.json",
       "mutate": [
@@ -249531,7 +249592,11 @@
         {
           "file": "data/director/ai.json",
           "set": {
-            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": 0.1}
+            "/levels/easy/brinkHunt": {
+              "press": 2.4,
+              "urge": 5.5,
+              "close": 0.1
+            }
           }
         }
       ],
@@ -249544,7 +249609,11 @@
         {
           "file": "data/director/ai.json",
           "set": {
-            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": 0}
+            "/levels/easy/brinkHunt": {
+              "press": 2.4,
+              "urge": 5.5,
+              "close": 0
+            }
           }
         }
       ],
@@ -249557,7 +249626,11 @@
         {
           "file": "data/director/ai.json",
           "set": {
-            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": 1.1}
+            "/levels/easy/brinkHunt": {
+              "press": 2.4,
+              "urge": 5.5,
+              "close": 1.1
+            }
           }
         }
       ],
@@ -249573,7 +249646,11 @@
         {
           "file": "data/director/ai.json",
           "set": {
-            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": -0.1}
+            "/levels/easy/brinkHunt": {
+              "press": 2.4,
+              "urge": 5.5,
+              "close": -0.1
+            }
           }
         }
       ],
@@ -249653,7 +249730,11 @@
         {
           "file": "data/director/ai.json",
           "set": {
-            "/levels/easy/brinkHunt": {"press": 2.4, "urge": 5.5, "close": "0.1"}
+            "/levels/easy/brinkHunt": {
+              "press": 2.4,
+              "urge": 5.5,
+              "close": "0.1"
+            }
           }
         }
       ],
@@ -296562,7 +296643,9 @@
       "mutate": [
         {
           "file": "data/biomes/dials.json",
-          "set": {"/enabled":"yes"}
+          "set": {
+            "/enabled": "yes"
+          }
         }
       ],
       "expect": {
@@ -296576,7 +296659,14 @@
       "mutate": [
         {
           "file": "data/biomes/dials.json",
-          "set": {"/cities":[0.33,0.58,1,1.5]}
+          "set": {
+            "/cities": [
+              0.33,
+              0.58,
+              1,
+              1.5
+            ]
+          }
         }
       ],
       "expect": {
@@ -296590,7 +296680,9 @@
       "mutate": [
         {
           "file": "data/biomes/dials.json",
-          "set": {"/climate/4":9}
+          "set": {
+            "/climate/4": 9
+          }
         }
       ],
       "expect": {
@@ -296604,7 +296696,9 @@
       "mutate": [
         {
           "file": "data/biomes/dials.json",
-          "set": {"/water/0":"dry"}
+          "set": {
+            "/water/0": "dry"
+          }
         }
       ],
       "expect": {
@@ -297305,7 +297399,10 @@
         {
           "file": "data/biomes/roof.json",
           "set": {
-            "/aimWall": [0.5, 1.5]
+            "/aimWall": [
+              0.5,
+              1.5
+            ]
           }
         }
       ],
@@ -298452,7 +298549,9 @@
       "mutate": [
         {
           "file": "data/fight/horde.json",
-          "set": {"/enabled":"yes"}
+          "set": {
+            "/enabled": "yes"
+          }
         }
       ],
       "expect": {
@@ -298466,7 +298565,9 @@
       "mutate": [
         {
           "file": "data/fight/horde.json",
-          "set": {"/seats":3}
+          "set": {
+            "/seats": 3
+          }
         }
       ],
       "expect": {
@@ -298480,7 +298581,9 @@
       "mutate": [
         {
           "file": "data/fight/horde.json",
-          "set": {"/waves":[]}
+          "set": {
+            "/waves": []
+          }
         }
       ],
       "expect": {
@@ -298494,7 +298597,9 @@
       "mutate": [
         {
           "file": "data/fight/horde.json",
-          "set": {"/pack/fodder/worth":0}
+          "set": {
+            "/pack/fodder/worth": 0
+          }
         }
       ],
       "expect": {
@@ -298508,7 +298613,9 @@
       "mutate": [
         {
           "file": "data/fight/horde.json",
-          "set": {"/rest/extra":1}
+          "set": {
+            "/rest/extra": 1
+          }
         }
       ],
       "expect": {
@@ -320510,6 +320617,318 @@
       "expect": {
         "rule": "additionalProperties",
         "pointer": "/stray"
+      }
+    },
+    {
+      "id": "trench-no-side-guard-ok",
+      "schema": "biomes-trench.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/trench.json",
+          "set": {
+            "/maxSide": 0
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "trench-enabled-not-boolean",
+      "schema": "biomes-trench.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/trench.json",
+          "set": {
+            "/enabled": "on"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "trench-side-guard-negative",
+      "schema": "biomes-trench.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/trench.json",
+          "set": {
+            "/maxSide": -1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/maxSide"
+      }
+    },
+    {
+      "id": "trench-erase-from-the-edge",
+      "schema": "biomes-trench.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/trench.json",
+          "set": {
+            "/eraseFrom": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/eraseFrom"
+      }
+    },
+    {
+      "id": "trench-ground-row-short",
+      "schema": "biomes-trench.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/trench.json",
+          "set": {
+            "/ground/ice": [
+              1.0,
+              0.25
+            ]
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/ground/ice"
+      }
+    },
+    {
+      "id": "bones-thickness-ok",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/beds/thickness": 38
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "bones-enabled-not-boolean",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/enabled": "on"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "bones-bed-too-thin",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/beds/thickness": 5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/beds/thickness"
+      }
+    },
+    {
+      "id": "bones-unknown-sound",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/materials/8/sound": "glass"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/materials/8/sound"
+      }
+    },
+    {
+      "id": "bones-bed-tone-out-of-range",
+      "schema": "biomes-bones.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/bones.json",
+          "set": {
+            "/beds/sequences/0/beds/0/4": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/beds/sequences/0/beds/0/4"
+      }
+    },
+    {
+      "id": "starts-points-ok",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/points": 900
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "starts-enabled-type",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "starts-bearings-low",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/bearings": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/bearings"
+      }
+    },
+    {
+      "id": "starts-ground-unknown",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/first/ground": "mud"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/first/ground"
+      }
+    },
+    {
+      "id": "starts-first-unknown-key",
+      "schema": "biomes-starts.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/starts.json",
+          "set": {
+            "/first/downDeg": 20
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/first/downDeg"
+      }
+    },
+    {
+      "id": "starts-baked-planet-without-a-start-ok",
+      "schema": "biomes-starts-baked.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/starts/0": {
+              "planet": 3
+            }
+          },
+          "file": "data/biomes/starts-baked.json"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "starts-baked-unknown-size",
+      "schema": "biomes-starts-baked.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/size": "small"
+          },
+          "file": "data/biomes/starts-baked.json"
+        }
+      ],
+      "expect": {
+        "rule": "const",
+        "pointer": "/size"
+      }
+    },
+    {
+      "id": "starts-baked-ground-not-a-hash",
+      "schema": "biomes-starts-baked.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ground": "abc"
+          },
+          "file": "data/biomes/starts-baked.json"
+        }
+      ],
+      "expect": {
+        "rule": "minLength",
+        "pointer": "/ground"
+      }
+    },
+    {
+      "id": "starts-baked-axis-short",
+      "schema": "biomes-starts-baked.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/starts/0": {
+              "planet": 1,
+              "two": true,
+              "arena": {
+                "cols": 4800,
+                "c": [
+                  "a",
+                  "b"
+                ],
+                "t": [
+                  "a",
+                  "b",
+                  "c"
+                ]
+              }
+            }
+          },
+          "file": "data/biomes/starts-baked.json"
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/starts/0/arena/c"
       }
     }
   ],

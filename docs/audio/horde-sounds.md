@@ -40,9 +40,9 @@ No sound is silent without its reason in the data (`horde_cues.json`, the `silen
 
 ## The finish (a light that fells)
 
-With the tougher pack a weak enemy takes three lights, so the third has to read as a finish and not as more of the same (the stand-in's ask, 2026-12-11). The first two are the brawl's light hit. The one that fells is that hit plus `horde.fell`, one voice in the falls' class and cap: two falling tones (135 to 52 Hz and 250 to 100 Hz), a low smack, a crunch and a little rubble, three takes so a run of knock-outs does not sound stamped. Heard centroid 525 Hz (limit 600, in `tone_check`), lower than the medium and heavy hits.
+With the tougher pack a weak enemy takes three lights, so the third has to read as a finish and not as more of the same (the stand-in's ask, 2026-12-11). The first two are the brawl's light hit. The one that fells is that hit plus `horde.fell`, one voice in the falls' class and cap: two falling tones (118 to 46 Hz and 190 to 78 Hz), a soft low noise, a sub rumble and a little rubble, three takes so a run of knock-outs does not sound stamped. **Retuned 2026-12-12 beside the chunky light** (the build Orb plays: `chunk_cues` on, the plain light's heard centroid 555 Hz, not the thin light's 1,020): the first version was tuned beside the thin light and its mids put it above the chunky one. The new one has less drive, no mid noise and a stronger low body, and sits 2 dB hotter (`horde_fall` "dropped" -1 dB, was -3). Beside the chunky light the felling blow's heard centroid is 440, 452 and 405 Hz (fodder, bruiser, speedster) against the light's 555; beside the thin light 834, 769 and 661 against 1,020.
 
-Measured as the blows play (`horde_sound_check`, "the felling blow"):
+Measured as the blows play on main's data, thin light (`horde_sound_check`, "the felling blow"; the table is the first version, before the retune):
 
 | | Peak | First 250 ms | Audible |
 | :--- | ---: | ---: | ---: |
@@ -52,6 +52,8 @@ Measured as the blows play (`horde_sound_check`, "the felling blow"):
 | A heavy launches a fodder | +1.4 dB | -11.2 dB | 881 ms |
 
 So the finish is about 7 dB over the lights before it and stays about 8 dB under a launch (a bruiser: 10 dB over, 6 dB under; a speedster: 7 over, 8 under). The levels are one number each in `horde_fall` "dropped". Nobody has listened to it.
+
+After the retune, beside the chunky light (first 250 ms, fodder / bruiser / speedster): 6.1 / 8.0 / 6.2 dB over the plain light (was 4.4 / 6.8 / 4.5), peak 1.7 / 0.4 / 1.2 dB under 0 dB, still under a launch's. The check compares each sound with the light the state really plays, so it holds on main's data and in Orb's state. Nobody has listened to the new one either.
 
 ## The roof send (a felled body down through a house)
 
@@ -91,7 +93,7 @@ Checked (`horde_sound_check`, "the fall flight"): one fall flown twice from the 
 Game Design's rulings 2026-12-11 section 7 (Encounter's `gb020-flurry`; `data/fight/horde.json` `blow.flurry.enabled`, off on main until the look gate): a light, or a bolt, that lands on a bruiser or a speedster within 12 ticks of the same seat's last light on that body counts half, and the blow's cue says so: `horde_blow` text `half`, its actor the seat, its source the body's keys. Game Design asked for a lighter hit: the spark smaller and the sound duller.
 
 - **The cue has no voice of its own.** The light's hit is the brawl's (`impact.light`, from the damage event), and a second voice on top would be louder, not lighter. So `audio_horde.gd` keeps this tick's halves, and `audio_brawl.gd` asks (`take_half`) for each plain light hit it makes whether it is one of them: the seat's light on the body with those keys. If so it plays `horde.half` at the level and pitch the `half` rule names (-3 dB, pitch 0.9, on top of the light's own flurry climb), in the plain light's own class, cap and rank. Each half lightens one hit; a guarded light and a medium are never lightened.
-- **The sound.** `horde.half` is new, four takes: the light's two bodies (a tone falling 230 to 100 Hz and one falling 120 to 58 Hz) and a low noise, with the click and the bright noise left out, and shorter. Heard centroid about 540 Hz against the plain light's 1,000 (the ear weighting of `horde_sound_check`); 1.4% of its first 64 ms above 2 kHz against 3.9%; 30 ms audible against 65 ms; about 7 dB under the plain light's peak and 8 dB under its first 250 ms. In a run (the brawl's rattle from the fourth light), each half is still at least 2 dB under the plain light of its place.
+- **The sound.** `horde.half` is new, four takes: two soft low tones (165 to 78 Hz and 98 to 50 Hz) and a low noise, with the click and every bright part left out, and short. **Retuned 2026-12-12 beside the chunky light:** heard centroid 404 Hz against the chunky light's 555 (and the thin light's 1,020); 28 ms audible against 81 (65); 8.0 dB under the plain light's peak and 10.4 dB under its first 250 ms (7.0 and 7.9 beside the thin light). The first version's 540 Hz was no duller than the chunky light. In a run (the brawl's rattle from the fourth light), each half is still at least 2 dB under the plain light of its place.
 - **Behind the flurry.** With the flurry off the sim sends no `half`, so nothing changes; the sound is warmed only when `blow.flurry.enabled` is on. With the horde cues' `enabled` false, no light is lightened.
 - **Not done: bolts.** A bolt that counts half says `half` too, but a bolt's hit is not the brawl's light hit (it goes through the shot's own damage and the blast rules, and I did not follow how a bolt on a pack body sounds today), so its sound is not lightened and the cue is left unused for it. If Orb wants bolt halves lighter too, that is a second small piece of work.
 

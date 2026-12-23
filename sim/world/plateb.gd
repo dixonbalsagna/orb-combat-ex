@@ -158,6 +158,8 @@ class State extends RefCounted:
 	var hotB := PackedFloat64Array()    # 4 a chain: x y z of its first island, and the square of its reach
 	var pe := PackedFloat64Array()      # 9 a pair of cells a < b at (a * cells + b) * 9: edge normal, edge axis, a's motion less b's
 	var dots := PackedFloat64Array()
+	var rangeS: float = 0.0             # the closing edges' range strength of the last ground read (0 to 1), as volc: a side output
+	var riftS: float = 0.0              # ... and the rift's
 	var volc: float = 0.0               # the volcanic score of the last ground read (0 to 1), a side output
 	var lx: float = 2.0                 # the point of that read (a unit vector's parts are within 1, so 2 is "none yet")
 	var ly: float = 2.0
@@ -552,6 +554,27 @@ static func volcAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 	return S.volc
 
 
+## [the range's strength, the rift's] at a point, from the ground read there (as volcAt).
+static func strengthAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> PackedFloat64Array:
+	var S: State = P.platesB if P.platesB != null else stateOf(P)
+	if S.lx != px or S.ly != py or S.lz != pz:
+		ground(P, px, py, pz)
+	return PackedFloat64Array([S.rangeS, S.riftS])
+
+
+## The plate of the cell nearest a point.
+static func plateAt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> int:
+	var S: State = P.platesB if P.platesB != null else stateOf(P)
+	var best: float = -2.0
+	var at: int = 0
+	for i in range(S.cells):
+		var dot: float = px * S.cf[3 * i] + py * S.cf[3 * i + 1] + pz * S.cf[3 * i + 2]
+		if dot > best:
+			best = dot
+			at = i
+	return S.plate[at]
+
+
 ## The ground at a point of the unit sphere: Research's plateGround (the full read, not the climate march's coarse one). Sets State.volc as a side output.
 static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> float:
 	var S: State = P.platesB if P.platesB != null else stateOf(P)
@@ -676,6 +699,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 	var volc: float = 0.0
 	var gsum: float = 0.0
 	var isles: float = 0.0
+	var rift: float = 0.0
 	var wig: float = (rel - 0.5) * 2.0 * Pm.edgeWiggle + (coastN - 0.5) * 2.0 * Pm.edgeWiggle2
 	var wr: float = Pm.bw * widthMul
 	var sea: float = 1.0 - land
@@ -795,6 +819,7 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 					var xr: float = x - (r - 0.5) * 2.0 * Pm.riftOff
 					var side: float = -1.0 if _frac(r * 64.0) < 0.5 else 1.0
 					down += Pm.riftH * dep * _bump(xr / Pm.riftW)
+					rift = maxf(rift, dep * _bump(xr / 0.8))
 					var tb: float = side * xr
 					up += Pm.shoulderH * dep * (0.6 + 0.8 * along) * WorldPlanet._ss((tb - 0.15) / 0.25) * (1.0 - WorldPlanet._ss((tb - 0.4) / 0.4))
 					volc += 0.7 * dep * _bump(xr / 0.22)
@@ -855,6 +880,8 @@ static func ground(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> fl
 			dn = WorldPlanet._fbm(P.nm, R, px, py, pz, Pm.detailScale, Pm.detailOct, seed + Pm.sDetail)
 		h += (dn - 0.5) * 2.0 * Pm.detailAmp * WorldPlanet._ss(h / Pm.detailRamp)
 	S.volc = 1.0 if volc > 1.0 else volc
+	S.rangeS = clampf((apr + crest) / Pm.rangeH, 0.0, 1.0)
+	S.riftS = clampf(rift, 0.0, 1.0)
 	S.lx = px
 	S.ly = py
 	S.lz = pz

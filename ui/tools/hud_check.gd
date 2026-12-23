@@ -3767,6 +3767,7 @@ func _start_pages_rules() -> void:
 	var no_way := PackedStringArray()
 	var scrolled_somewhere := false
 	var whole_at_720 := true
+	var names := {}   # "960x540 x1.5" -> [the list's name size, the size of "Coming" beside it]
 	for sz in sizes:
 		for step in [1.0, 1.5]:
 			var h: UiHud = await _lan_hud(sz)
@@ -3777,6 +3778,8 @@ func _start_pages_rules() -> void:
 			var at := "%dx%d x%.1f" % [int(sz.x), int(sz.y), step]
 			var w: Dictionary = h.menu_where()
 			var rows: Array = w["rows"]
+			var first: Dictionary = h.menu_plan()
+			names[at] = [int(first.get("fs", 0)), int(first.get("fs_o", 0))]
 			if str(w["page"]) != "modes" or not rows.has("practice") or not rows.has("lan") or not rows.has("online"):
 				no_list.append("%s page %s" % [at, str(w["page"])])
 			else:
@@ -3822,6 +3825,13 @@ func _start_pages_rules() -> void:
 	_ok(lost.is_empty() and wrong.is_empty(), "start pages: walking the list and the setup page down and up, by keys and by pad, the lit row is on screen every time, and nothing drawn is off screen or on the hints (%s; %s)" % [str(lost.slice(0, 3)), str(wrong.slice(0, 3))])
 	_ok(no_way.is_empty(), "start pages: Against the computer, Play over a network and Play online each open their page, which fits (%s)" % str(no_way.slice(0, 4)))
 	_ok(scrolled_somewhere and whole_at_720, "start pages: a small window scrolls; 1280x720 at normal text shows them whole")
+	var small_text := PackedStringArray()
+	for sz2 in sizes:
+		var k0 := "%dx%d x1.0" % [int(sz2.x), int(sz2.y)]
+		var k1 := "%dx%d x1.5" % [int(sz2.x), int(sz2.y)]
+		if int(names[k1][0]) <= int(names[k0][0]) or int(names[k1][1]) > int(names[k1][0]) or int(names[k0][1]) > int(names[k0][0]):
+			small_text.append("%dx%d normal %s large %s" % [int(sz2.x), int(sz2.y), str(names[k0]), str(names[k1])])
+	_ok(small_text.is_empty(), "start pages: large text makes the list's names larger at every one of these windows, and \"Coming\" is never larger than the name beside it (%s)" % str(small_text.slice(0, 4)))
 	# The mouse, on the smallest window: the marks and the wheel reach the last entry.
 	var m: UiHud = await _lan_hud(Vector2(960, 540))
 	m.set_option("text_size", 1.5)
@@ -6815,6 +6825,13 @@ func _split_rules() -> void:
 	var chips_p: Array = UiSplit.pointers(lay_p, held_rec, anc_p, lay_p.s)
 	_ok(UiSplit.rival_side(held_rec, 0) == -1 and UiSplit.rival_side(held_rec, 1) == 1 and chips_p.size() == 2 and (chips_p[0]["dir"] as Vector2).x < -0.99 and (chips_p[1]["dir"] as Vector2).x > 0.99, "pointers: the layout still holds the old side but the rival has flown past, so each arrow follows the rival's real direction")
 	_ok((chips_p[0]["pos"] as Vector2).x < 640.0 and (chips_p[1]["pos"] as Vector2).x > 640.0 and lay_p.safe.grow(1.0).has_point(chips_p[0]["pos"]) and lay_p.safe.grow(1.0).has_point(chips_p[1]["pos"]), "pointers: and each chip sits at the edge toward him, inside the safe area")
+	# As the screen opens after a throw the two are still together and the number would read "0": no marker then (nothing under 2.5 body heights, which rounds to 0).
+	var near_counts := PackedInt32Array()
+	for bh in [0.0, 1.0, 2.4, 2.6, 40.0]:
+		var near_rec: Dictionary = held_rec.duplicate(true)
+		near_rec["dist_bh"] = bh
+		near_counts.append(UiSplit.pointers(lay_p, near_rec, anc_p, lay_p.s).size())
+	_ok(near_counts == PackedInt32Array([0, 0, 0, 2, 2]) and UiSplit.dist_text(2.4) == "0" and UiSplit.dist_text(2.6) == "5", "hud split: no distance marker while its number would read 0 (%s)" % str(near_counts))
 	var agree_rec: Dictionary = held_rec.duplicate(true)
 	agree_rec["ring"]["angle_B"] = 1.0 + 3000.0 / SimConst.W * TAU
 	var chips_a: Array = UiSplit.pointers(lay_p, agree_rec, anc_p, lay_p.s)
@@ -7335,7 +7352,7 @@ func _responsive() -> void:
 ## The How to play card: every page fits at every size, every button is a target, and the flow works (docs/ui/hud-spec.md section 17).
 func _howto_rules() -> void:
 	var n: int = UiHowto.page_count()
-	_ok(n == 7, "howto: seven pages (the idea, the controls, the stances, reading the fight, About, licence and privacy, third-party licences)")
+	_ok(n == 8, "howto: eight pages (the idea, the controls, the stances, reading the fight, About, privacy, licence and credits, third-party licences)")
 	# Orb's direction: the player IS the fighter. The copy says bluntly what they control and what is automatic, and never frames the
 	# player as directing someone else.
 	var all_text := ""
@@ -9029,7 +9046,7 @@ func _stances_plan(sz: Vector2, dpv: float, touch: bool, preset: String, extra: 
 
 func _stances_page_rules() -> void:
 	var pages: Array = UiData.howto()["pages"]
-	_ok(str(pages[2]["id"]) == "stances" and str(pages[2]["title"]) == "Stances" and UiHowto.page_count() == 7, "stances page: the third of seven pages, titled Stances")
+	_ok(str(pages[2]["id"]) == "stances" and str(pages[2]["title"]) == "Stances" and UiHowto.page_count() == 8, "stances page: the third of eight pages, titled Stances")
 	var stances_d: Dictionary = UiData.stances()["stances"]
 	var set_live := func(flags: Array) -> void:
 		for i in range(5):
@@ -10833,8 +10850,8 @@ const ABOUT_MUSIC := "The music was generated with Suno."
 const ABOUT_VOICE := "There is no voice acting. Character vocal sounds are synthesized by code."
 const ABOUT_PROCEDURAL := "Nothing in the game is generated by AI while you play: its procedural systems (planets, fight choreography, the computer-controlled opponent) are ordinary code, not AI models. Orb directs the project, makes the creative decisions, and tests and plays the game. No part of this game is described as human-made unless this page says so."
 const ABOUT_LICENCE := 'License: all rights are reserved during the Alpha. See "What you may do with Orb Combat EX". Whether the code is made public is decided at Beta.'   # RL-265, docs/legal/permission-page.md
-const ABOUT_PRIVACY_HEAD := "This game collects and sends no personal data. The web version is hosted on GitHub Pages, which keeps its own server logs."
-const ABOUT_PRIVACY_NONE := ABOUT_PRIVACY_HEAD + " The feedback button copies a report to your clipboard for you to paste to Orb; nothing is sent by the game."
+const ABOUT_PRIVACY_HEAD := "This game has no accounts and collects no personal data for its makers. Where it offers Play online and you choose it, your game connects straight to the other player's: you each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours. The web version is hosted on GitHub Pages, which keeps its own server logs."
+const ABOUT_PRIVACY_NONE := ABOUT_PRIVACY_HEAD + " The feedback button copies a report to your clipboard for you to paste to Orb; the game does not send it."
 const ABOUT_PRIVACY_GITHUB := ABOUT_PRIVACY_HEAD + " The feedback button opens a public GitHub issue page only when you click it."
 const ABOUT_PRIVACY_PRIVATE := ABOUT_PRIVACY_HEAD + " The feedback button opens a private email or form only when you click it. What you send reaches Orb only: please leave out personal details."
 const ABOUT_GODOT := "Made with Godot Engine. Copyright (c) 2014-present Godot Engine contributors; copyright (c) 2007-2014 Juan Linietsky, Ariel Manzur. Released under the MIT license."
@@ -10857,9 +10874,10 @@ func _about_rules() -> void:
 	UiData.set_feature("about_voice", null)
 	var pages: Array = UiData.howto().get("pages", [])
 	var a: int = UiHowto.page_index("about")
+	var c: int = UiHowto.page_index("about_privacy")
 	var b: int = UiHowto.page_index("about_more")
 	var lp: int = UiHowto.page_index("licences")
-	_ok(a == 4 and b == 5 and lp == 6 and lp == pages.size() - 1 and str(pages[a]["title"]) == "About" and str(pages[b]["title"]) == "License and privacy" and str(pages[lp]["title"]) == "Third-party licenses", "about: the last three pages of How to play are About, Licence and privacy, and Third-party licences")
+	_ok(a == 4 and c == 5 and b == 6 and lp == 7 and lp == pages.size() - 1 and str(pages[a]["title"]) == "About" and str(pages[c]["title"]) == "Privacy" and str(pages[b]["title"]) == "License and credits" and str(pages[lp]["title"]) == "Third-party licenses", "about: the last three pages of How to play are About, Licence and privacy, and Third-party licences")
 	UiFeedback.target_override = ""
 	_ok(UiData.feature("about_music") == false and UiData.feature("about_voice") == false, "about: the music and voice flags are off today")
 	# The words in the data are Legal's, verbatim; the page lays out exactly the data's text.
@@ -10868,27 +10886,30 @@ func _about_rules() -> void:
 		for it in pages[pi]["items"]:
 			out.append(str(it["text"]))
 		return out
-	_ok(data_text.call(a) == [ABOUT_MADE, ABOUT_MUSIC, ABOUT_VOICE, ABOUT_PROCEDURAL] and data_text.call(b) == [ABOUT_LICENCE, ABOUT_GODOT, ABOUT_OPENSANS, ABOUT_FULLTEXTS, ABOUT_PRIVACY_NONE, ABOUT_PRIVACY_GITHUB, ABOUT_PRIVACY_PRIVATE, ABOUT_CREDITS], "about: the data holds Legal's statement, the licence line, the Godot and Open Sans notices, the privacy line for each feedback target and the credits line word for word")
+	_ok(data_text.call(a) == [ABOUT_MADE, ABOUT_MUSIC, ABOUT_VOICE, ABOUT_PROCEDURAL] and data_text.call(c) == [ABOUT_PRIVACY_NONE, ABOUT_PRIVACY_GITHUB, ABOUT_PRIVACY_PRIVATE] and data_text.call(b) == [ABOUT_LICENCE, ABOUT_GODOT, ABOUT_OPENSANS, ABOUT_FULLTEXTS, ABOUT_CREDITS], "about: the data holds Legal's statement, the licence line, the Godot and Open Sans notices, the privacy line for each feedback target and the credits line word for word")
 	var sz := Vector2(1280, 720)
 	var lay := UiLayout.new()
 	lay.compute(sz, false)
 	var p_off: Dictionary = UiHowto.plan(sz, lay.s, 1.0, false, a, "kbd", 0)
 	var p_more: Dictionary = UiHowto.plan(sz, lay.s, 1.0, false, b, "kbd", 0)
-	_ok(_paragraphs(p_off) == [ABOUT_MADE, ABOUT_PROCEDURAL] and _paragraphs(p_more) == [ABOUT_LICENCE, ABOUT_GODOT, ABOUT_OPENSANS, ABOUT_FULLTEXTS, ABOUT_PRIVACY_NONE, ABOUT_CREDITS], "about: with the flags off the page shows the statement without the Suno and voice sentences, and the second page shows the licence, the notices, the privacy line for the target in use (none today) and the credits line as the data has them")
-	# RL-265's line is two lines longer: the pointer to the next page sits in the right-hand column, and only the narrowest card leaves it out.
+	var p_priv: Dictionary = UiHowto.plan(sz, lay.s, 1.0, false, c, "kbd", 0)
+	_ok(_paragraphs(p_priv) == [ABOUT_PRIVACY_NONE] and _paragraphs(p_off) == [ABOUT_MADE, ABOUT_PROCEDURAL] and _paragraphs(p_more) == [ABOUT_LICENCE, ABOUT_GODOT, ABOUT_OPENSANS, ABOUT_FULLTEXTS, ABOUT_CREDITS], "about: with the flags off the page shows the statement without the Suno and voice sentences, and the second page shows the licence, the notices, the privacy line for the target in use (none today) and the credits line as the data has them")
+	# The pointer to the next page sits in the right-hand column of the License page.
 	var said := func(w: Vector2, dp: float) -> Array:
 		var l := UiLayout.new()
 		l.dp = dp
 		l.compute(w, false)
 		return _paragraphs(UiHowto.plan(w, l.s, dp, false, b, "kbd", 0))
-	_ok(said.call(Vector2(360, 640), 1.0) == [ABOUT_LICENCE, ABOUT_GODOT, ABOUT_OPENSANS, ABOUT_PRIVACY_NONE, ABOUT_CREDITS] and said.call(Vector2(1560, 720), 2.0) == [ABOUT_LICENCE, ABOUT_GODOT, ABOUT_OPENSANS, ABOUT_FULLTEXTS, ABOUT_PRIVACY_NONE, ABOUT_CREDITS] and said.call(Vector2(1280, 800), 1.0).has(ABOUT_FULLTEXTS), "about: the pointer to the licence texts is left out only on the narrowest card (360x640), and shown at 1560x720 and 1280x800")
+	var narrow: Array = said.call(Vector2(360, 640), 1.0)
+	narrow.erase(ABOUT_FULLTEXTS)   # the narrowest card drops the pointer where any page of the card needs the tight layout
+	_ok(narrow == [ABOUT_LICENCE, ABOUT_GODOT, ABOUT_OPENSANS, ABOUT_CREDITS] and said.call(Vector2(1560, 720), 2.0) == [ABOUT_LICENCE, ABOUT_GODOT, ABOUT_OPENSANS, ABOUT_FULLTEXTS, ABOUT_CREDITS] and said.call(Vector2(1280, 800), 1.0).has(ABOUT_FULLTEXTS), "about: the licence lines and credits are all there at 360x640, and the pointer to the licence texts at 1560x720 and 1280x800")
 	# The privacy line follows the feedback button's target, so it cannot drift: one case per target, and the page against send.json itself.
 	var sd: Dictionary = UiData.send()
 	var tg: Dictionary = sd["_targets"]
 	var keep_to: String = str(tg["mailto"]["to"])
 	var keep_form: String = str(tg["form"]["url"])
 	var privacy_of := func() -> Array:
-		var pp: Dictionary = UiHowto.plan(sz, lay.s, 1.0, false, b, "kbd", 0)
+		var pp: Dictionary = UiHowto.plan(sz, lay.s, 1.0, false, c, "kbd", 0)
 		var out: Array = []
 		for t in _paragraphs(pp):
 			if str(t).begins_with(ABOUT_PRIVACY_HEAD):
@@ -10929,7 +10950,7 @@ func _about_rules() -> void:
 	_ok(_paragraphs(p_voice) == [ABOUT_MADE, ABOUT_VOICE, ABOUT_PROCEDURAL], "about: the voice flag on adds the voice sentence, and only it")
 	UiData.set_feature("about_voice", null)
 	# Every layout and size, flags off and both on: the page fits, its text is inside the card, in order, and the buttons are targets.
-	var sizes: Array = [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(2532, 1170), 3.0], [Vector2(1560, 720), 2.0], [Vector2(2560, 1600), 2.0], [Vector2(3840, 2160), 1.0],
+	var sizes: Array = [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(960, 540), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(2532, 1170), 3.0], [Vector2(1560, 720), 2.0], [Vector2(2560, 1600), 2.0], [Vector2(3840, 2160), 1.0],
 		[Vector2(1170, 2532), 3.0], [Vector2(1080, 2340), 2.75], [Vector2(1125, 2436), 3.0], [Vector2(828, 1792), 2.0], [Vector2(750, 1334), 2.0], [Vector2(390, 844), 1.0], [Vector2(360, 640), 1.0]]
 	var bad := PackedStringArray()
 	var cells := 0
@@ -10942,7 +10963,7 @@ func _about_rules() -> void:
 			lay2.compute(cs[0], false)
 			for touch in [false, true]:
 				for dev in ["kbd", "xbox"]:
-					for pg in [a, b, lp]:
+					for pg in [a, c, b, lp]:
 						cells += 1
 						var p: Dictionary = UiHowto.plan(cs[0], lay2.s, cs[1], touch, pg, dev, 0)
 						var card: Rect2 = p["card"]
@@ -10958,7 +10979,26 @@ func _about_rules() -> void:
 							bad.append("%s dp %.1f touch=%s %s page %d flags=%s" % [str(cs[0]), cs[1], str(touch), dev, pg, str(both_on)])
 	UiData.set_feature("about_music", null)
 	UiData.set_feature("about_voice", null)
-	_ok(bad.is_empty(), "about: both pages fit inside the card at %d sizes, both devices, touch off and on, with the flags off and on (%d cells, %d bad %s)" % [sizes.size(), cells, bad.size(), str(bad.slice(0, 3))])
+	_ok(bad.is_empty(), "about: every About page fits inside the card at %d sizes, both devices, touch off and on, with the flags off and on (%d cells, %d bad %s)" % [sizes.size(), cells, bad.size(), str(bad.slice(0, 3))])
+	# Large text, from the smallest window the Rail opens in: each About page by itself at the smallest type, laid out tight as the card would.
+	# (The card shares one type size over every page, and gameplay pages already overflow it at large text, so `fits` cannot say this.)
+	var big := PackedStringArray()
+	var all_pages: Array = UiHowto.pages_for(false)
+	for mult in [1.25, 1.5]:
+		UiText.size_mult = mult
+		for vp in [Vector2(960, 540), Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080)]:
+			var lay3 := UiLayout.new()
+			lay3.compute(vp, false)
+			var mx: float = maxf(vp.x * 0.03, 12.0)
+			var my3: float = maxf(vp.y * 0.04, 10.0)
+			var wide: float = minf(vp.x - 2.0 * mx, maxf(1500.0 * lay3.s, 560.0))
+			var card3 := Rect2((vp.x - wide) * 0.5, my3, wide, vp.y - 2.0 * my3)
+			for pg in [a, c, b]:
+				var r: Dictionary = UiHowto._layout(card3, UiLook.text_floor / 24.0, 48.0, false, all_pages[pg], pg, all_pages.size(), "kbd", 0, UiData.howto(), "", "neutral", {"tight": true, "tall": false})
+				if not bool(r["fits"]):
+					big.append("%s text x%.2f page %d (%.0f of %.0f)" % [str(vp), mult, pg, float(r["need_h"]), card3.size.y])
+	UiText.size_mult = 1.0
+	_ok(big.is_empty(), "about: with large text the About, Privacy and License pages still fit, from 960x540 up (%s)" % str(big.slice(0, 3)))
 	# The pause menu's About entry opens How to play on the About page, from the menu and by a tap.
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
@@ -14117,7 +14157,7 @@ func _first_run_rules() -> void:
 	var ids_first: Array = []
 	for pg in UiHowto.pages_for(true):
 		ids_first.append(str(pg["id"]))
-	_ok(ids_first == ["idea", "controls", "stances", "reads"] and UiHowto.page_count(true) == 4 and UiHowto.page_count(false) == 7 and UiHowto.page_count() == 7, "first run: the card has the four gameplay pages (the idea, the controls, stances, reading the fight); the full card has seven")
+	_ok(ids_first == ["idea", "controls", "stances", "reads"] and UiHowto.page_count(true) == 4 and UiHowto.page_count(false) == 8 and UiHowto.page_count() == 8, "first run: the card has the four gameplay pages (the idea, the controls, stances, reading the fight); the full card has eight")
 	var sizes: Array = [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(2532, 1170), 3.0], [Vector2(1560, 720), 2.0], [Vector2(2560, 1600), 2.0], [Vector2(3840, 2160), 1.0],
 		[Vector2(1170, 2532), 3.0], [Vector2(1080, 2340), 2.75], [Vector2(1125, 2436), 3.0], [Vector2(828, 1792), 2.0], [Vector2(750, 1334), 2.0], [Vector2(390, 844), 1.0], [Vector2(360, 640), 1.0]]
 	var bad := PackedStringArray()
@@ -14136,13 +14176,13 @@ func _first_run_rules() -> void:
 					var in_full: int = _paragraphs(full).count(line)
 					var card: Rect2 = p["card"]
 					var ok: bool = bool(p["fits"]) and int(p["pages"]) == 4 and (p["dots"] as Array).size() == 4 and bool(p["is_last"]) == (pg == 3) and card.size.y > 0.0 and Rect2(Vector2.ZERO, cs[0]).encloses(card)
-					ok = ok and has_line == (1 if pg == 3 else 0) and in_full == 0 and int(full["pages"]) == 7 and bool(full["is_last"]) == false
+					ok = ok and has_line == (1 if pg == 3 else 0) and in_full == 0 and int(full["pages"]) == 8 and bool(full["is_last"]) == false
 					for rec in p["items"]:
 						ok = ok and card.encloses(rec["rect"])
 					if not ok:
 						bad.append("%s dp %.1f touch=%s %s page %d" % [str(cs[0]), cs[1], str(touch), dev, pg])
 	_ok(bad.is_empty(), "first run: at 15 sizes, both device families, touch off and on, the card has four pages that fit, GOT IT on the fourth, and the line \"%s\" on the last page only, never on the full card (%d cells, %d bad %s)" % [line, cells, bad.size(), str(bad.slice(0, 3))])
-	# The flow in the HUD: the first run walks four pages and closes (and is then marked seen); the pause menu's How to play walks all seven.
+	# The flow in the HUD: the first run walks four pages and closes (and is then marked seen); the pause menu's How to play walks all eight.
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
 	hud.size = Vector2(1280, 720)
@@ -14167,9 +14207,9 @@ func _first_run_rules() -> void:
 		seen_pages.append(hud.howto_page())
 		hud.howto_action("next")
 		guard += 1
-	_ok(seen_pages == [0, 1, 2, 3, 4, 5, 6], "pause menu: How to play keeps all seven pages (%s)" % str(seen_pages))
+	_ok(seen_pages == [0, 1, 2, 3, 4, 5, 6, 7], "pause menu: How to play keeps all eight pages (%s)" % str(seen_pages))
 	hud.pause_menu_choose("about")
-	_ok(hud.is_howto_open() and hud.howto_page() == UiHowto.page_index("about") and int(hud.howto_plan()["pages"]) == 7, "pause menu: About still opens on the About page of the full card")
+	_ok(hud.is_howto_open() and hud.howto_page() == UiHowto.page_index("about") and int(hud.howto_plan()["pages"]) == 8, "pause menu: About still opens on the About page of the full card")
 	hud.hide_howto()
 	hud.queue_free()
 	await process_frame

@@ -321,6 +321,20 @@
           "type": "boolean",
           "description": "Down at the top on a foe in the air is always CRATER SLAM, past the planner's crater gates (DirLaunch.chooseLaunch crater)."
         },
+        "groundThrow": {
+          "type": "object",
+          "required": ["enabled", "upBh", "deg", "slopeBh", "fromLevel", "buildingBh"],
+          "additionalProperties": false,
+          "description": "Toward at the top throws a foe on the ground along it (DirStick.throwOn; rulings-2026-12-22.md section 4).",
+          "properties": {
+            "enabled": {"type": "boolean"},
+            "upBh": {"type": "number", "minimum": 0, "maximum": 5, "description": "How high over the ground a foe still counts as on it for the throw, in body heights (rulings-2026-12-22.md section 9). Right stick down keeps fullSend.airBh."},
+            "deg": {"type": "number", "minimum": 0, "maximum": 90, "description": "Degrees below the ground ahead."},
+            "slopeBh": {"type": "number", "exclusiveMinimum": 0, "description": "How much of the ground ahead gives the slope, in body heights."},
+            "fromLevel": {"type": "array", "minItems": 2, "maxItems": 2, "items": {"type": "number", "minimum": 0, "maximum": 60}, "description": "The least and the most degrees below level it may leave at, whatever the slope."},
+            "buildingBh": {"type": "number", "minimum": 0, "description": "A building ahead that the send would arrive at still takes the foe when its near wall is within this many body heights of the thrower as the stick is let go; 0, never."}
+          }
+        },
         "families": {
           "type": "object",
           "additionalProperties": {

@@ -201,7 +201,7 @@ static func _landmarks(S: SimState, A, D) -> Array:
 ## A launch candidate with no target of its own (Game Design section 16): the base kinds the planner offers anywhere, not a place it arrives
 ## at (DirVisit), a building it's aimed into, or ground it lands on by name.
 static func _noTarget(k: Dictionary) -> bool:
-	return ["UPPERCUT", "DRIVE DOWN", "CRATER SLAM", "SMASH ACROSS"].has(String(k.get("name", ""))) and not k.has("arrive") and not k.has("brunt") and not k.has("land")
+	return ["UPPERCUT", "DRIVE DOWN", "CRATER SLAM", "SMASH ACROSS"].has(String(k.get("name", ""))) and not k.has("arrive") and not k.has("brunt") and not k.has("land") and not k.has("throw")   # (the throw along the ground stays on the line it was thrown on)
 
 
 ## The planner's fit term (section 16a; launch.json landmarkFit): a candidate with no target whose planned flight lasts at least a landmark's
@@ -899,7 +899,7 @@ static func atPlanned(S: SimState, best: Dictionary) -> void:
 		_lm = []
 	if _plan == null:
 		return
-	if String(best.get("name", "")) == "KNOCK BACK" or not (best.get("p") is Dictionary):
+	if String(best.get("name", "")) == "KNOCK BACK" or not (best.get("p") is Dictionary) or best.has("throw"):
 		_plan = null
 
 

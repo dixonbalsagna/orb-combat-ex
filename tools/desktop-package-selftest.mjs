@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { scanRoutes } from './site-routes.mjs';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
+import { ADDON_DLL, LICENCE_POINTER, WEBRTC_MARK, activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -98,7 +98,7 @@ try {
     check('lock: the command locks an export without .git', ok.status === 0 && /"lock_reduce_flashing": true/.test(feat(plain)), ok.stderr);
     // the EP's case: an export that runs its OWN copy of the script on itself (its tools folder is in it)
     const own = mkTree(false); mkdirSync(join(own, 'tools'), { recursive: true });
-    for (const n of ['desktop-package.mjs', 'site-routes.mjs', 'site-name-scan.mjs', 'third-party.mjs']) writeFileSync(join(own, 'tools', n), readFileSync(join(here, n)));
+    for (const n of ['desktop-package.mjs', 'site-routes.mjs', 'site-name-scan.mjs', 'third-party.mjs', 'webrtc.mjs']) writeFileSync(join(own, 'tools', n), readFileSync(join(here, n)));
     const self = spawnSync(process.execPath, [join(own, 'tools', 'desktop-package.mjs'), 'lock', '--root', own], { encoding: 'utf8', env });
     check('lock: an export running its own copy of the script on itself is a scratch tree, not refused', self.status === 0 && /"lock_reduce_flashing": true/.test(feat(own)), self.stderr);
   }
@@ -223,6 +223,36 @@ try {
     check('windows: a README without the log-files paragraph is refused (RL-342)', has(V('windows', winLike('windows', { readme: without })), /log-files paragraph/));
     check('windows: a README that speaks of a network the program does not hold is refused', has(V('windows', winLike('windows', { readme: readmeText('windows', notice, info, { private: true, net: true }) }), { private: true }), /holds no network/));
     check('windows: a packed network with no network paragraph is refused for that too', has(V('windows', winLike('windows', { extra: 'res://net/session.gd' })), /does not carry Legal's network paragraph/));
+  }
+  {
+    // Orb's online build (Legal RL-509): the words, the license texts, the library beside the program; every other package as strict as before
+    const texts = readFileSync(join(here, 'webrtc-licenses.txt'), 'utf8').split('\r').join('');
+    const readme = readmeText('windows', notice, info, { private: true, net: true, online: true });
+    const notices = noticesText(lic, null, [WEBRTC_NOTICE, `${WEBRTC_MARK}\n\n${texts}`].join('\n\n'));
+    const packed = `res://net/lan_link.gd "lan_play": true ${LICENCE_POINTER}`;
+    const built = (o = {}) => { const d = winLike('windows', { readme: o.readme ?? readme, notices: o.notices ?? notices, extra: o.extra ?? packed, packed: o.paths }); if (o.dll !== false) writeFileSync(join(d, ADDON_DLL), 'x'); return d; };
+    const on = (o, as = {}) => V('windows', built(o), { private: true, online: true, ...as });
+    const beyondLan = (list) => list.filter((m) => !m.startsWith('the package carries scripts from res://net/'));
+    check('online: a whole online build differs from a public one only by net/, the difference a LAN build is allowed', beyondLan(on()).length === 0 && on().length === 1, JSON.stringify(on()));
+    check('online: the README is PW-7 then the log files and the network paragraph, with private networks only and how to remove it', readme.includes(`PRIVACY\n${PW7}\n${LOG_FILES}\n${NETWORK}\n\n`) && !readme.includes(PRIVACY) && readme.includes(FRIEND_WIN_LINES[3]) && readme.includes(FRIEND_WIN_LINES[5]));
+    check('online: a README that keeps PW-1 is refused', has(on({ readme: readmeText('windows', notice, info, { private: true, net: true }) }), /PW-1, which is untrue/));
+    check('online: a README without the way to remove the firewall permission is refused', has(on({ readme: readme.replace(FRIEND_WIN_LINES[5], '') }), /firewall lines/));
+    check('online: NOTICES.txt without the add-on\'s block, or without its license texts word for word, is refused', has(on({ notices: noticesText(lic) }), /add-on's block/) && has(on({ notices: notices.replaceAll('Sergey Podobry', 'Sergey P') }), /full license texts/) && has(on({ notices: noticesText(lic, null, WEBRTC_NOTICE) }), /full license texts/));
+    check('online: a licenses page that does not point to NOTICES.txt is refused', has(on({ extra: 'res://net/lan_link.gd' }), /licenses page does not point/));
+    check('online: the build without the add-on\'s library beside the program is refused', has(on({ dll: false }), /is not beside the program/));
+    check('online: only Orb\'s own Windows package may be checked so: not testers\', not a friend\'s, not one without the ORB-PRIVATE check', ['testers', 'friend'].every((k) => has(on({}, { [k]: true }), /only Orb's own Windows package/)) && has(on({}, { private: false }), /only Orb's own Windows package/));
+    check('online: any other package holding the library is refused, and any pack holding the add-on\'s folder', has(V('windows', built({ readme: readmeText('windows', notice, info, { private: true, net: true }), notices: noticesText(lic) }), { private: true }), new RegExp(`${ADDON_DLL.split('.')[0]}.*not in its manifest`)) && has(V('windows', winLike('windows', { packed: ['addons/webrtc_native/webrtc_native.gdextension'] })), /online add-on goes only into/) && !has(on({ paths: ['addons/webrtc_native/webrtc_native.gdextension'] }), /online add-on goes only into/));
+    check('online: online_play on where no add-on is packed is refused', has(on({ dll: false, extra: `${packed} "online_play": true` }), /online_play true and no online add-on/) && !has(on({ extra: `${packed} "online_play": true` }), /online_play/));
+    check('online: the words are refused without the network, without owner-private, and off Windows', [['windows', { private: true, online: true }], ['windows', { net: true, online: true }], ['linux', { private: true, net: true, online: true }]].every(([p, o]) => { try { readmeText(p, notice, info, o); return false; } catch { return true; } }));
+    {
+      const d = mkdtempSync(join(tmpdir(), 'orb-online-'));
+      try {
+        writeFileSync(join(d, 'build_info.json'), JSON.stringify(info));
+        const run = (extra) => spawnSync(process.execPath, [join(here, 'desktop-package.mjs'), 'text', '--platform', 'windows', '--out', join(d, 'out'), '--build-info', join(d, 'build_info.json'), ...extra], { encoding: 'utf8' });
+        const good = run(['--private', '--net', '--online']), n = good.status === 0 ? readFileSync(join(d, 'out', 'NOTICES.txt'), 'utf8') : '', r = good.status === 0 ? readFileSync(join(d, 'out', 'README.txt'), 'utf8') : '';
+        check('online: the text command writes PW-7, the block and the license texts, and refuses --online without --private and --net', good.status === 0 && r.includes(PW7) && n.includes(`${WEBRTC_MARK}\n\n${texts}`) && run(['--net', '--online']).status !== 0 && run(['--private', '--online']).status !== 0, good.stderr);
+      } finally { rmSync(d, { recursive: true, force: true }); }
+    }
   }
   {
     // nothing beside the folder in an archive (RL-320 (1))
@@ -450,6 +480,18 @@ try {
       ];
       const passedTwo = badTwo.filter(([, g]) => !found(withMain({ guard: g }), /outside its guarded load/)).map(([n]) => n);
       check('online: any other "or", online_play alone, and the bracket without the web or the exists test are found', passedTwo.length === 0, JSON.stringify(passedTwo));
+      // the home network's switch: the link's lanOn starts true
+      const LOAD = 'lan_link = load(LAN_LINK).new(self)', SET = 'lan_link.lanOn = UiData.feature("lan_play")';
+      const noHome = /offer the home network|names lanOn|sets a member of the link/;
+      const home = [
+        ['the line left out', { body: [LOAD] }], ['set true', { body: [LOAD, 'lan_link.lanOn = true'] }], ['set from online_play', { body: [LOAD, SET.replace('lan_play', 'online_play')] }],
+        ['set on another thing', { body: [LOAD, SET.replace('lan_link', 'other')] }], ['a line between', { body: [LOAD, 'ui_hud.lan_link = lan_link', SET] }], ['set only after the block', { body: [LOAD], after: [SET] }],
+        ['set true later on', { body: [LOAD, SET, 'lan_link.lanOn = true'] }], ['set by name', { body: [LOAD, SET, 'lan_link.set("lan" + "On", true)'] }], ['the load handed straight on', { body: ['ui_hud.take(load(LAN_LINK))', SET] }],
+      ];
+      const slipped = home.filter(([, o]) => !found(withMain({ guard: either, ...o }), noHome)).map(([n]) => n);
+      check('online: behind the bracket the link\'s lanOn comes from lan_play on the next line, and no other write of it passes', slipped.length === 0, JSON.stringify(slipped));
+      const otherScript = (line) => withMain({ guard: either, body: [LOAD, SET] }, { 'ui/core/ui_modes.gd': readFileSync(join(repo, 'ui', 'core', 'ui_modes.gd'), 'utf8') + NL + 'func _e9(o) -> void:' + NL + T + line + NL });
+      check('online: another script writing lanOn is found; a name that only holds those letters is not', found(otherScript('o.lan_link.lanOn = true'), /names lanOn/) && found(otherScript('o.set("lanOn", true)'), /names lanOn/) && found(otherScript('o.lan_link.set_deferred("x", true)'), /sets a member of the link/) && !found(otherScript('o._planOn(1)'), noHome));
       const featsOnline = (v) => { const o = JSON.parse(lockedFeatures); o.features.online_play = v; return withMain({}, { 'ui/data/features.json': JSON.stringify(o, null, 1) }); };
       check('online: online_play off passes, on (or anything that is not false) is found', featsOnline(false).length === 0 && found(featsOnline(true), /online_play is on/) && found(featsOnline('false'), /online_play is on/), JSON.stringify([featsOnline(false), featsOnline(true)]));
       const demoTwo = (line) => withMain({}, { 'ui/core/ui_modes.gd': readFileSync(join(repo, 'ui', 'core', 'ui_modes.gd'), 'utf8') + NL + 'func _e9(args, key) -> void:' + NL + T + line + NL });

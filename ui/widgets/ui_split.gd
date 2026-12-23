@@ -191,6 +191,8 @@ static func pointers(lay: UiLayout, sp: Dictionary, anchors: Array, s: float, bi
 		return out
 	var dist: float = distance_bh(sp)
 	var txt: String = _dist_text(dist)
+	if txt == "0":
+		return out   # under half a step the number would read 0 (as the screen opens after a throw, the two still together): no distance marker then
 	var half: float = pointer_size(s, big).x * 0.5
 	var margin: float = 24.0 * s   # the reserve band UI keeps around the clear zone
 	var split_open: bool = divider_active(sp)

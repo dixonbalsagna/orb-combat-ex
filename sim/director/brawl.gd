@@ -269,7 +269,7 @@ static func starts(S: SimState, ex, kind: String, opn: int, fu: bool, dState: St
 
 
 static func _wouldBrawl(S: SimState, A, D, kind: String, opn: int, fu: bool, dState: String) -> bool:
-	if not on() or kind == "sig" or opn != 0 or fu or dState != "free":
+	if not on() or kind == "sig" or opn != 0 or fu or (dState != "free" and not (dState == "down" and DirStick.throwsLying(S, A, D))):   # (the throw: a rival lying there is struck where they lie)
 		return false
 	if DirExchange.planDefStance >= 0 or DirExchange.planMeet or (DirExchange.planCharge and not _gcGoing(S, A)) or DirData.contact().is_empty():
 		return false   # (grabCharge: a full charge let go outside a brawl arrives into one, which lets it go at 1)

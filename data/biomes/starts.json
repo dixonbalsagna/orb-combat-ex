@@ -1,0 +1,44 @@
+{
+ "schema": "biomes.starts/1",
+ "_about": "Where a fight could start, by kind of ground (WorldStarts, sim/world/starts.gd; docs/world/pick-a-kind.md; Game Design, where-a-fight-starts.md and rulings-2026-12-22.md section 5). Read only: the match reads the arena the call gives, never this file. Distances in body heights (75 units), slopes in degrees. enabled false: no menu asks. first: the first fight's line (Game Design, rulings-2026-12-22.md sections 5 and 8): over aheadBH nothing lifts a tier 3 throw off the ground (with trench.json stayDown on: no hop higher than the trench is deep there), nowhere steeper uphill than upDeg; throwSpeed until halfFromBH, half after; if no spot passes the whole way there is none, start() gives {} and the match starts as today. Only the folded range has spots for a first fight. The call reads the planet's surface first, then checks what it kept (keep spots a kind, until enough pass) on the ground the match reads, away from places and lakes.",
+ "enabled": false,
+ "points": 1500,
+ "bearings": 8,
+ "keep": 30,
+ "enough": 6,
+ "stepBH": 2.5,
+ "levelBH": 2,
+ "standDeg": 45,
+ "patchBH": 10,
+ "first": {
+  "aheadBH": 60,
+  "upDeg": 10,
+  "fallDeg": 19,
+  "throwSpeed": 3700,
+  "boost": 1.35,
+  "halfFromBH": 20,
+  "throwForce": 24.2,
+  "ground": "rock"
+ },
+ "any": {
+  "aheadBH": 20,
+  "upDeg": 15
+ },
+ "sea": {
+  "lineBH": 150,
+  "share": 0.34
+ },
+ "town": {
+  "nearBH": 32,
+  "farBH": 100
+ },
+ "throwPick": {
+  "3": 2,
+  "9": 1
+ },
+ "_throwPick": "The first fight's start of a planet whose own first choice throws badly: the number of the folded range's start to bake instead (WorldStarts.bakeEntry), each found by throwing along it at all four tiers, both ways, from the entrance's craters (22 December 2026). Planet 3 has no line that passes the whole first-fight test, so its pick is one of the kind's ordinary starts.",
+ "repeat": {
+  "bh": 300,
+  "n": 5
+ }
+}

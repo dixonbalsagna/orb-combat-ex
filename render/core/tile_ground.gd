@@ -171,7 +171,10 @@ static func setup_of(su: Dictionary) -> Dictionary:
 		out["planet"] = RenderLook.TILE_PLANET
 		out["touch"] = 3
 	out["planetGen"] = gen
-	out.erase("arena")
+	var a = out.get("arena")   # a whole ring the arena names (the start call's pick) is a great circle too: kept
+	var n = a.get("cols") if a is Dictionary else null
+	if not (a is Dictionary and a.has("c") and a.has("t") and (n is int or n is float) and int(n) == WorldPlanetSize.colsOf(out)):
+		out.erase("arena")
 	return out
 
 

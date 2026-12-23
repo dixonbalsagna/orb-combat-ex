@@ -10,6 +10,7 @@
     "grab_charge",
     "ballistic_shots",
     "slide_out",
+    "ground_throw",
     "flee_rules",
     "beam_segments",
     "well",

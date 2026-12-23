@@ -1,0 +1,143 @@
+{
+ "schema": "biomes.trench/1",
+ "_about": "The trench a skidding body leaves (WorldTrench, sim/world/trench.gd; docs/world/trench.md; Game Design's table, docs/design/ground-that-breaks.md section 1.9). Body heights (75 units). body: at force refForce (a full blow at tier 1, landing speed squared over 900 squared) the trench is widthBH by depthBH, growing as force to widthPow and depthPow; at a standstill it is slowWidth and slowDepth of that; never narrower than minHalfWidth units or deeper than maxDepthBH; it opens scoopWide times as wide for scoopLengths of its own width. ground: by look class [width multiplier, depth multiplier, deepest]. feet: a knock-back slide on the feet leaves a scuff, depth by form tier; none on hard ground, softMul on soft. heap: what the body stops against; radiusShare of the trench's half width at its slow end, heightShare of its depth where the body touched (0.4, 0.6, 0.8 and 1.1 body heights by tier on rock and soil); asSoil: the loose grounds whose heap takes soil's height, however shallow their own trench (so it isn't lower than their banks). maxSide: the steepest side, rise over run; the trench widens to keep under it, because a skid stops dead at 45 degrees read over one step (0 = no limit, once it reads over two body heights). cutFromFloor: a groove inside dug ground cuts down from its floor, and a newer bowl takes older grooves with it inside eraseFrom of its radius, fading to its edge. Off by default: with it on, trench records and heights differ, and the replay's data hash carries this file. stayDown: a skid whose hop would never rise higher above the ground than its trench is deep there stays down and cuts through.",
+ "enabled": false,
+ "plow": {
+  "enabled": true,
+  "holeShare": 1.5,
+  "rise": 0.18,
+  "liftBH": 3.0
+ },
+ "_plow": "A player's throw along the ground and a crater in its way (Game Design, rulings-2026-12-22.md, 'Holes in the way of a throw'; docs/world/trench.md). Read only with the trench on. It goes through a hole no deeper than holeShare times its own trench there, its line between the ground around the hole and the trench's floor under it (the loose rim goes), climbing no more than rise (over what the ground around climbs); out of a deeper one it flies no higher than liftBH over the lip. Every other skid meets a crater as before.",
+ "thrown": {
+  "enabled": true,
+  "depthBH": [0.5, 0.7, 0.9, 1.2],
+  "widthBH": [2.4, 2.8, 3.4, 4.1],
+  "rockWidthBH": [1.9, 2.3, 3.0, 4.0],
+  "tailBH": 3.0,
+  "pieceBH": 0.64,
+  "steps": 6,
+  "hopBH": 1.0
+ },
+ "_thrown": "A player's throw along the ground, all the way to the body (Game Design, ground-that-breaks.md section 1.9, 'All the way to the body', 22 December). Read only with the trench on. depthBH and widthBH by the thrower's form tier are the least its trench keeps, to tailBH short of where it stops: through the skid and the tumble, in pieces pieceBH long, cut tailBH behind the body, so the ground under and ahead of it, and so the throw, are as without them. The last tailBH are cut when it stops: an even slope up to level under it, in steps pieces (each at least one ground column long, or it is not dug); it takes the place of the tumble's thin furrow. A body that leaves the ground has its trench finished to that spot the same way and starts afresh where it comes down; a hop no longer than hopBH is run straight through. widthBH is soil's (other grounds take their row's width share), rockWidthBH is rock's; depth takes the ground row's share and deepest, so ice stays at 0.3 at most.",
+ "body": {
+  "refForce": 5.9,
+  "widthBH": 3.1,
+  "widthPow": 0.31,
+  "depthBH": 0.8,
+  "depthPow": 0.5,
+  "maxDepthBH": 4.5,
+  "minHalfWidth": 32.0,
+  "slowWidth": 0.667,
+  "slowDepth": 0.5,
+  "scoopWide": 2.0,
+  "scoopLengths": 1.0
+ },
+ "ground": {
+  "paving": [
+   0.85,
+   0.7,
+   1.7
+  ],
+  "rock": [
+   0.8,
+   1.0,
+   4.5
+  ],
+  "soil": [
+   1.0,
+   1.0,
+   4.5
+  ],
+  "sand": [
+   1.3,
+   0.5,
+   4.5
+  ],
+  "rubble": [
+   1.0,
+   0.8,
+   4.5
+  ],
+  "ice": [
+   1.0,
+   0.25,
+   0.3
+  ],
+  "snow": [
+   1.2,
+   1.0,
+   4.5
+  ],
+  "frost": [
+   0.9,
+   0.7,
+   4.5
+  ],
+  "mud": [
+   1.2,
+   1.0,
+   4.5
+  ],
+  "turf": [
+   1.0,
+   1.0,
+   4.5
+  ],
+  "litter": [
+   1.0,
+   1.0,
+   4.5
+  ],
+  "ash": [
+   1.2,
+   0.8,
+   4.5
+  ],
+  "crust": [
+   0.9,
+   0.8,
+   4.5
+  ],
+  "shingle": [
+   1.1,
+   0.7,
+   4.5
+  ]
+ },
+ "feet": {
+  "depthBH": [
+   0.02,
+   0.05,
+   0.1,
+   0.2
+  ],
+  "halfWidthBH": 0.25,
+  "hard": [
+   "rock",
+   "ice",
+   "paving"
+  ],
+  "soft": [
+   "sand",
+   "snow",
+   "mud"
+  ],
+  "softMul": 2.0
+ },
+ "heap": {
+  "heightShare": 0.5,
+  "radiusShare": 1.5,
+  "asSoil": [
+   "sand",
+   "ash",
+   "shingle",
+   "rubble",
+   "snow"
+  ]
+ },
+ "cutFromFloor": true,
+ "eraseFrom": 0.6,
+ "maxSide": 0.95,
+ "stayDown": true
+}
