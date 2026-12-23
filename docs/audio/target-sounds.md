@@ -25,7 +25,7 @@ The refused shot (`press_refused` with `horde_none`) is Audio's coop set (`audio
 ## The knock
 
 - **Low, short and round,** like a knuckle on a heavy door: two tones (250 to 190 Hz and 110 to 80 Hz) and a tick of low noise, 54 ms long, audible to about 30 ms, no ring. Its heard centroid is 283 Hz (limit 340, in `tone_check`).
-- **About 10 dB under a landed light blow:** its peak is 10.0 dB under `impact.light`'s, and its average level over the first 120 ms 10.7 dB under. 68% of its energy is above 180 Hz, where a small speaker plays (the light blow's 50%), so it is not lost on a laptop.
+- **About 10 dB under a landed light blow** (raised 0.8 dB on 2026-12-12, to -9.2 dB in the rules, so it sits there beside the chunky light as well: beside the thin light 9.2 dB under by peak and 9.9 by its first 120 ms, beside the chunky light 10.2 and 12.4; it was 10.0 and 10.7, and 11.0 and 13.2): before the raise its peak was 10.0 dB under `impact.light`'s, and its average level over the first 120 ms 10.7 dB under. 68% of its energy is above 180 Hz, where a small speaker plays (the light blow's 50%), so it is not lost on a laptop.
 - **From the new target's side,** at the new target's place, its pan held to 60% (`far.pan`; the distance does not take it down). With nobody, at the player.
 - **Caption:** `[new target]`; UI's rule `horde_target` (`horde.target`, "New target") is already in `ui/data/sound_captions.json`. The let-go has none.
 - **A player's own knock replaces their last:** one voice a player (`horde.target.<slot>`).

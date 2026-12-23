@@ -607,7 +607,7 @@ func _guard_real() -> void:
 		var ac := AudioCues.new(bank)
 		ac.reset(sd)
 		S.game.seed = sd
-		for t in range(3600):
+		for t in range(12000):      # bruisers come with the second wave, later with the juggle on
 			var i := SimIntent.new()
 			i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
 			i.light = t % 8 == 0
@@ -634,7 +634,7 @@ func _guard_real() -> void:
 					blocked += 1
 			S.out.fx.clear()
 			S.out.feed.clear()
-			if SimCore.ended(S):
+			if SimCore.ended(S) or said >= 20 * (sd - 40):      # twenty a match is enough
 				break
 		SimCore.dispose(S)
 	ok(said > 0 and blocked >= said and unknown.is_empty(), "three matches of lights: %d knocks said, %d guards met by a blow, %d blocked sounds, every horde cue in the data %s" % [knocks, said, blocked, ", ".join(unknown.keys())])
@@ -1837,6 +1837,11 @@ func _half() -> void:
 	ok(guarded.size() == 1 and guarded[0].sound == "impact.guard" and medium.size() == 1 and medium[0].sound == "impact.medium", "a guarded light and a medium keep their sounds")
 	ok(twice.size() == 2 and twice.filter(func(c): return c.sound == "horde.half").size() == 1, "one half makes one hit lighter, not both lights it comes with")
 	ok(nothing.is_empty(), "the half cue is not a sound of its own")
+	var j: int = SimHorde.placeEnd()
+	if S.fighters.size() > j:      # the flight on: a blow that breaks a body open moves it to a flight slot in the same tick
+		ac.reset(41)
+		var moved: Array = _hits(ac, S, 100, [_half_cue(S, 0, v), _event(S, j, "horde_carry", str(v))[0], _dmg(S, 0, j, "light")])
+		ok(moved.filter(func(c): return c.sound == "horde.half").size() == 1, "a half on a blow that moves its body to a flight slot is still heard as a half")
 	# a run: the brawl's flurry mode (from the fourth light in a second the lite rattle) at each place of a run of lights 8 ticks apart: the half is never the louder
 	var worst: float = -99.0
 	var worst_rms: float = -99.0
@@ -1880,17 +1885,21 @@ func _half_real() -> void:
 	var lighter: int = 0
 	var plain: int = 0
 	var timeline: Array = []
-	for t in range(5000):
+	for t in range(12000):      # bruisers and speedsters come with the later waves
 		var i := SimIntent.new()
 		i.mx = 1.0 if (t / 90) % 2 == 0 else -1.0
 		i.light = t % 8 == 0
 		SimCore.step(S, [i, null, null, null, null])
 		var halves: int = 0
+		var blocked: int = 0      # a half on a blow that met a guard is heard as the block
 		for e in S.out.fx:
 			if String(e.type) == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "half":
 				halves += 1
+			elif String(e.type) == "damage" and String(e.kind) == "guard" and int(e.attacker) == 0:
+				blocked += 1
 			elif String(e.type) == "damage" and String(e.kind) == "light" and int(e.attacker) == 0 and int(e.victim) >= SimHorde.seats:
 				lights += 1
+		halves = maxi(halves - blocked, 0)
 		said += halves
 		var made: Array = ac.consume(S, S.out.fx)
 		var here: int = 0
@@ -1906,7 +1915,7 @@ func _half_real() -> void:
 			break
 		S.out.fx.clear()
 		S.out.feed.clear()
-		if S.horde != null and S.horde.over != 0:
+		if said >= 60 or (S.horde != null and S.horde.over != 0):
 			break
 	ok(said > 0 and lighter == said, "a masher's lights: %d of %d on grunts were halves, each heard as one lighter hit (%d); %d plain light hits besides" % [said, lights, lighter, plain])
 	_wav("flurry-half", timeline)
@@ -2196,7 +2205,8 @@ func _flight() -> void:
 	print("--- the fall flight")
 	var S := _match({"horde": true, "hordeFlight": true, "assists": [[], []]}, true)
 	var j: int = SimHorde.placeEnd()
-	ok(SimHorde.flights(S) == 4 and S.fighters.size() == j + 4, "with the flight on a horde match has %d slots, the flight slots %d to %d" % [S.fighters.size(), j, S.fighters.size() - 1])
+	var want: int = SimHorde.seats * SimHorde.perSeatOf(S)      # flight.perSeat, or perSeatJuggle with the juggle on
+	ok(SimHorde.flights(S) == want and S.fighters.size() == j + want, "with the flight on a horde match has %d slots, the flight slots %d to %d (%d a seat)" % [S.fighters.size(), j, S.fighters.size() - 1, SimHorde.perSeatOf(S)])
 	var ac := AudioCues.new(bank)
 	ac.reset(41)
 	var carry: SimState.FxEvent = _one(S, j, "horde_carry", "2", "fodder")
