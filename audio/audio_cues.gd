@@ -112,6 +112,7 @@ func consume(S: SimState, events: Array) -> Array:
 	out.append_array(brawl.begin(S, events))
 	beamtrial.begin(events)
 	horde.begin(events)
+	tear.begin(events)
 	for e in events:
 		match e.type:
 			"damage":
@@ -220,7 +221,8 @@ func _damage(S: SimState, e, out: Array) -> void:
 			break
 	if id == "":
 		return
-	out.append(make_sfx(S, id, e.x, e.y, e.amount, d))
+	if not tear.end_wear(S, e):      # the wear as a torn slide stops is no blow
+		out.append(make_sfx(S, id, e.x, e.y, e.amount, d))
 	for rule in cfg.get("grunts", []):
 		if rule.on == "damage" and e.amount >= float(rule.get("min_amount", 0.0)):
 			_grunt(S, rule, e, out)

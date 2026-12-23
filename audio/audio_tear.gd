@@ -17,6 +17,7 @@ var cfg: Dictionary = {}
 var _steps = null
 var _tracks: Dictionary = {}     # fighter slot -> the skid being heard
 var _due: Array = []             # {tick, cue}: the last pieces, after the heap
+var _walls: Array = []           # where this tick dug a crater: a slide that rising ground stops digs one (sim/world/slide.gd finish)
 
 
 func _init(p_cues) -> void:
@@ -41,6 +42,24 @@ func covers(x: float) -> bool:
 		if absf(SimWrap.sdx(float(_tracks[k].x), x)) <= float(cfg.covers_within):
 			return true
 	return false
+
+
+## Before the tick's events are read.
+func begin(events: Array) -> void:
+	_walls = events.filter(func(e): return String(e.type) == "crater").map(func(e): return float(e.x))
+
+
+## True for the friction's wear the world takes on the tick a torn slide just stops (sim/world/slide.gd finish): nothing strikes the
+## body, and the heap is that moment's sound, so no hit sounds. A stop against rising ground is a real touch and keeps its hit; a
+## blow (it shows a number) does too, and the wear along the way is left as it was.
+func end_wear(S: SimState, e) -> bool:
+	var i: int = int(e.victim)
+	if not enabled() or bool(e.number) or String(e.kind) != "impact" or not _tracks.has(i):
+		return false
+	var f = S.fighters[i]
+	if f.slide > 0.0 or f.state != "down":
+		return false
+	return not _walls.any(func(x): return absf(SimWrap.sdx(x, f.x)) <= float(cfg.covers_within))
 
 
 ## One tick: the cues appended to out. Call it after the fight's own cues are in out (a hit or a line ducks the bed) and before
