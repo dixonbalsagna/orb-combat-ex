@@ -17,6 +17,7 @@
 // in line. Nothing is ever stopped by this file: only a job's owner stops it.
 // It fails OPEN: if anything here cannot be read or written, the job runs and says why. A broken turnstile must never stop a gate.
 import { spawnSync } from 'node:child_process';
+import { sweep as sweepBoxes } from './crash-boxes.mjs';
 import { appendFileSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { dirname, join, resolve, basename } from 'node:path';
@@ -281,6 +282,7 @@ function main(argv) {
     if (procs) try { locked(d, () => noteBig(d, readTickets(d), procs)); } catch { /* the next look writes it */ }
     for (const l of statusLines(all, limitOf(), Date.now(), first, procs)) console.log(l);
     for (const l of memoryLines(all, free, floor, limitOf(), Date.now(), first, procs)) console.log(l);
+    try { sweepBoxes(d, Date.now() - 86400000, all.filter((t) => t.state === 'running')); } catch { /* the next run asks again */ }   // a box from a start outside the launcher
     const crashed = recentCrashes(d);
     if (crashed.length) console.log(['crashes in the past day (newest last; exit 127 may only be a stop from outside):', ...crashed.map((l) => '  ' + l.slice(0, 200))].join('\n'));
     return 0;

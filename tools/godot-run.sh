@@ -277,6 +277,10 @@ crash_note() {   # crash_note <rc> <seconds> <engine> <args...>
   local rc="$1" secs="$2" how id line head=CRASH
   shift 2
   [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] || return 0
+  # a crash box the exit code does not show (a child that died, a quit that faulted): Windows' own log is asked after every run (tools/machine/crash-boxes.mjs)
+  if [ "$win" = 1 ] && [ "${ORB_BOX_CHECK:-1}" != 0 ] && command -v node > /dev/null 2>&1 && [ -f "${turnstile%/*}/crash-boxes.mjs" ]; then
+    node "$(native "${turnstile%/*}/crash-boxes.mjs")" after --dir "$(native "$tdir")" --seconds "$secs" --label "$what" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --rc "$rc" --pid "$(cat "/proc/$$/winpid" 2> /dev/null || echo 0)" || true
+  fi
   case "$rc" in
     127) [ "$win" = 1 ] && command -v "$1" > /dev/null 2>&1 || return 0; head="STOPPED OR CRASHED"   # Stop-Process ends a process with -1, which reads 127 too (2026-12-22: 13 "crashes" were stops)
       how="NOT a proven crash, and not a missing command. PowerShell's Stop-Process ends a process with -1, which this shell reads as 127, and so does a Windows crash code such as 0xC06D007F: if a script just stopped this run, that is all it is (taskkill /F shows 1 instead)" ;;

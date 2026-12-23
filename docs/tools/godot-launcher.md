@@ -77,6 +77,12 @@ and a line in `<home>/.orb-turnstile/crashes.log` (time, code, seconds, run, ses
 
 So start the engine through the launcher, never straight from PowerShell. `turnstile-selftest.mjs` reads the mode through the launcher from a PowerShell parent. This does not explain the box of 21:33: a run started as above should have shown none, so either something started the engine another way, or Windows showed it in spite of the mode. That second case was not tested, as testing it risks another box.
 
+## The box the exit code does not show (2026-12-22)
+
+Four boxes (`0xC06D007F`, 21 and 22 December) reached Orb's screen while the launcher's crash list held nothing. Windows writes each one to its System log (Application Popup, event 26), so after every run on a person's Windows PC the launcher now reads that log (`tools/machine/crash-boxes.mjs`, about 0.2 s) and writes a new box to `crashes.log` as `BOX record N` with **every run open at that moment**; the event names no process, so two runs open at once are both listed. `--status` looks back a day, and says `no launched run` for a box from a start outside the launcher. `ORB_BOX_CHECK=0` turns it off.
+
+What was measured about the four (not proven which run): the address is inside `KERNELBASE.dll`, where a raised exception is reported from; the engine program itself has no delay-loaded library, so the missing function is in some library loaded into it; Windows' error reporting is off on the development machine, so there is no dump and no other record. Every engine running when looked at, the console wrapper and its child among them, had both error-mode bits set. The window starter now sets them itself before it starts anything.
+
 ## At most 10 Godot jobs at once (2026-12-21)
 
 The launcher waits for a place before it starts a run: `--class gate|normal|short`, `--status`. See `docs/tools/turnstile.md`.

@@ -108,6 +108,7 @@ public static class WinProbe {
     PROCESS_INFORMATION pi;
     uint flags = 0x08000000u | 0x00004000u | 0x00000004u;   // CREATE_NO_WINDOW | BELOW_NORMAL_PRIORITY_CLASS | CREATE_SUSPENDED (so it is in the job before it runs a line)
     var sb = new StringBuilder(commandLine);
+    SetErrorMode(0x0003);   // no crash box from what is started here, or from anything it starts (PowerShell's own mode shows one; a child inherits this)
     if (!CreateProcessW(null, sb, IntPtr.Zero, IntPtr.Zero, false, flags, IntPtr.Zero, cwd, ref si, out pi)) throw new Exception("CreateProcess failed: " + Marshal.GetLastWin32Error());
     if (!AssignProcessToJobObject(job, pi.hProcess)) { TerminateJobObject(job, 1); throw new Exception("the job object refused the process: " + Marshal.GetLastWin32Error()); }
     ResumeThread(pi.hThread);
@@ -116,6 +117,7 @@ public static class WinProbe {
     return pi.dwProcessId;
   }
   [DllImport("kernel32.dll")] static extern uint ResumeThread(IntPtr h);
+  [DllImport("kernel32.dll")] static extern uint SetErrorMode(uint mode);
   public static bool Exited(IntPtr hProcess, out uint code) { code = 0; if (WaitForSingleObject(hProcess, 0) == 0) { GetExitCodeProcess(hProcess, out code); return true; } return false; }
 
   // The foreground window's changes, exactly (the OS's own event, not a poll): each is (milliseconds since the start, window handle, process id)
