@@ -9,7 +9,8 @@ extends SceneTree
 ## --arms=game,try with --try=<script>:<static>=<value> (several with commas; a data key is <script>:data/thrown/enabled=false, read through the script's data()): the same throws as the game is and with those statics set, so a cure is judged throw against throw.
 ## over and under: how far above and below the ground as drawn the body was while it still counted as sliding (bh), and for how many ticks by more than half a bh; still: of the ticks under, those the hit-stop held them there; dugIn: ticks a tumble, which cuts no trench, was more than a quarter of a bh under; rest: how far off the ground they are 90 ticks after it ended.
 ## --chase=none,tap,fly: what the thrower does from the release on. none, nothing (the default); tap, X until the chase starts, and nothing after; fly, the stick held at them and sprinting. A chase that catches the body mid-slide sends it on,
-## which ends the throw read here: how CAUGHT, and caught how far along the slide. turnSlide: how far the ring turned from the first touch on (turn: from the send on).
+## which ends the throw read here: how CAUGHT, and caught how far along the slide. turn: how far the ring turned from the send on; turnRest, from 10 ticks after the release on (its ease: Game Design's
+## docs/world/ring-any-angle/game-design.md section 17); turnSlide, the same but no sooner than the first touch. Both stop short of the tick the body stops or is caught, which ends the hold. sentAfter: ticks from the release to the send.
 ## The trench's readings are trench_read.gd's, copied beside this file; its head says what each is.
 
 const Trench = preload("trench_read.gd")
@@ -159,7 +160,7 @@ func _one(planet: int, side: String, tier: int, tried: bool = false, chase: Stri
 	A.y = WorldTerrain.groundY(S, A.x, A.z)
 	D.y = WorldTerrain.groundY(S, D.x, D.z)
 	var r: Dictionary = {"planet": planet, "start": "none" if st.is_empty() else ("two" if st.two else "one"), "side": side, "tier": tier, "gap": snappedf(gap, 0.1), "fam": "", "plan": "", "how": "", "v": 0.0, "len": 0.0, "bounces": 0,
-		"hits": [], "wet": 0, "offMost": 0, "offHigh": 0.0, "dug": dug, "slope2": 0.0, "slope20": 0.0, "turnHold": 0.0, "turn": 0.0, "turnAfter": 0.0, "turnSlide": 0.0, "over": 0.0, "under": 0.0, "overT": 0, "underT": 0, "still": 0, "dugIn": 0, "causes": {}}
+		"hits": [], "wet": 0, "offMost": 0, "offHigh": 0.0, "dug": dug, "slope2": 0.0, "slope20": 0.0, "turnHold": 0.0, "turn": 0.0, "turnAfter": 0.0, "turnSlide": 0.0, "turnRest": 0.0, "over": 0.0, "under": 0.0, "overT": 0, "underT": 0, "still": 0, "dugIn": 0, "causes": {}}
 	for _k in range(10):
 		SimCore.step(S, [none, none])
 		S.out.fx.clear(); S.out.feed.clear()
@@ -168,6 +169,7 @@ func _one(planet: int, side: String, tier: int, tried: bool = false, chase: Stri
 	var held: int = 0
 	var top: int = 0
 	var gone := false
+	var since: int = 0   # ticks since the release
 	for _k in range(420):
 		var w: SimIntent = none
 		if not gone and (top >= 6 or held >= 300):
@@ -180,6 +182,7 @@ func _one(planet: int, side: String, tier: int, tried: bool = false, chase: Stri
 			held += 1
 		A.ki = 100.0
 		SimCore.step(S, [w, none])
+		since += 1 if gone else 0
 		var a1: Array = _axis(S)
 		_note(r, "turnHold", ax, a1, S)
 		ax = a1
@@ -200,6 +203,7 @@ func _one(planet: int, side: String, tier: int, tried: bool = false, chase: Stri
 		return r
 	r.slope2 = snappedf(_slope(S, D.x, d, 2.0), 0.1)
 	r.slope20 = snappedf(_slope(S, D.x, d, 20.0), 0.1)
+	r["sentAfter"] = since
 	var n0: int = S.storeN
 	var read := Trench.new()
 	var n1: int = D.launchN
@@ -214,8 +218,10 @@ func _one(planet: int, side: String, tier: int, tried: bool = false, chase: Stri
 		SimCore.step(S, [_chase(chase, k, d, started), none])
 		var a2: Array = _axis(S)
 		_note(r, "turn", ax, a2, S)
-		if not is_nan(tx):
-			r.turnSlide = snappedf(r.turnSlide + _turn(ax, a2), 0.001)
+		since += 1
+		if since > Trench.EASE and D.launchN == n1 and D.state == "launched":
+			r.turnRest += _turn(ax, a2)
+			r.turnSlide += 0.0 if is_nan(tx) else _turn(ax, a2)
 		ax = a2
 		for e in S.out.fx:
 			var ty: String = String(e.type)
@@ -263,6 +269,8 @@ func _one(planet: int, side: String, tier: int, tried: bool = false, chase: Stri
 			off += 1
 			r.offMost = maxi(r.offMost, off)
 			r.offHigh = maxf(r.offHigh, snappedf((D.y - WorldTerrain.groundY(S, D.x, D.z)) / BH, 0.01))
+	r.turnRest = snappedf(r.turnRest, 0.001)
+	r.turnSlide = snappedf(r.turnSlide, 0.001)
 	read.done(S, r, n0, d, tier, null if r.how == "CAUGHT" else D)
 	for _k in range(90):
 		SimCore.step(S, [none, none])

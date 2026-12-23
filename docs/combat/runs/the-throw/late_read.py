@@ -85,10 +85,14 @@ def ends(R, size, mid, who):
 
 
 def ring(R):
-    """How far the ring turned: from the send on, and from the first touch on, which is what bends the trench."""
+    """How far the ring turned: under the slide, which is what bends the trench, from the first touch or 10 ticks after the release, whichever is later (logs before 22 December 21:00: from the touch); from 10 ticks after the release on, Game Design's row; and whether it still turns after the throw."""
     if not R or 'turnSlide' not in R[0]: return
     t = [r for r in R if r['turnSlide'] >= 1]
     print('    the ring turned 1 deg or more after the touch in %d of %d, %.1f deg at most; from the send on, %d, %.1f at most' % (len(t), len(R), max(r['turnSlide'] for r in R), sum(r['turn'] >= 1 for r in R), max(r['turn'] for r in R)))
+    if 'turnRest' in R[0]:
+        z = [r for r in R if r['turnRest'] >= .01]
+        print('    from 10 ticks after the release until the stop or the catch: %s, it turned in %d of %d, %.2f deg at most; sent %d to %d ticks after the release' % ('PASS' if not z else 'FAIL', len(z), len(R), max(r['turnRest'] for r in R), min(r['sentAfter'] for r in R), max(r['sentAfter'] for r in R)))
+    if 'turnAfter' in R[0]: print('    in the 1.5 s after the throw the ring turned again in %d of %d' % (sum(r['turnAfter'] >= .1 for r in R), len(R)))
     c = [r for r in R if r['how'] == 'CAUGHT']
     if c: print('    caught by the chase: %d of %d, %d of them before the first touch, %d in the air on a hop; caught %.0f bh along at the middle' % (len(c), len(R), sum(r['caught'] < 0 for r in c), sum(r['caughtAir'] for r in c), sorted(r['caught'] for r in c)[len(c) // 2]))
 

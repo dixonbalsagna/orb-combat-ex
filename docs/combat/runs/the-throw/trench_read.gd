@@ -10,6 +10,7 @@ extends RefCounted
 ## Trenches and craters that were there before the throw count too: late in a fight, judge the two arms against each other.
 
 const BH: float = 75.0
+const EASE: int = 10   # ticks the ring takes to come to rest after the release
 const STEP: float = 0.25   # bh between two readings of the trench along the slide
 const END: Array = [0.5, 0.7, 0.9, 1.2]   # Game Design's end size, bh deep on rock and soil (ground-that-breaks.md section 1.9)
 

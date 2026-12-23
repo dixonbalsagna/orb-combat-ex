@@ -390,6 +390,6 @@ Logs: `runs/the-throw/2026-12-22-chased-throws-before.txt` and `2026-12-22-late-
 On World's new cut and Encounter's change together: the 96 with the new end on and off, the 192 chased throws, and the 108 late ones. Passing is:
 - where the body went, 0.9 of the end size or more 3 bh before the stop, in every throw that isn't in the air there;
 - the slope up to the body at least half of an even one at all three spots;
-- the ring turning less than 1° between the first touch and the stop;
+- the ring turning less than 1° under the slide: from the first touch, or from 10 ticks after the release if that's later (its ease), until the stop or the catch, which ends the hold. Game Design's own row asks for 0° from those 10 ticks on ([game-design.md](../world/ring-any-angle/game-design.md) section 17), so both are read;
 - a mark wherever a body comes down and lies;
 - the throw itself unchanged, on against off.

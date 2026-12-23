@@ -211,11 +211,12 @@ func _throw(S: SimState, side: String, tier: int, chase: String = "none") -> Dic
 	for _k in range(10):
 		_step(S)
 		_clear(S)
-	var r: Dictionary = {"fam": "", "how": "", "v": 0.0, "len": 0.0, "high": 0.0, "lands": 0.0, "u0": 0.0, "cross": false, "bowl": false, "deepest": 0.0, "widest": 0.0, "leaves": [], "ghost": 0, "missed": 0, "ticks": 0, "slope2": 0.0, "slope20": 0.0, "trench": 0.0, "turn": 0.0, "turnSlide": 0.0, "dtier": int(D.tier), "wet": 0, "over": 0.0, "under": 0.0, "overT": 0, "underT": 0, "still": 0, "dugIn": 0, "top": 0.0}
+	var r: Dictionary = {"fam": "", "how": "", "v": 0.0, "len": 0.0, "high": 0.0, "lands": 0.0, "u0": 0.0, "cross": false, "bowl": false, "deepest": 0.0, "widest": 0.0, "leaves": [], "ghost": 0, "missed": 0, "ticks": 0, "slope2": 0.0, "slope20": 0.0, "trench": 0.0, "turn": 0.0, "turnSlide": 0.0, "turnRest": 0.0, "dtier": int(D.tier), "wet": 0, "over": 0.0, "under": 0.0, "overT": 0, "underT": 0, "still": 0, "dugIn": 0, "top": 0.0}
 	var dir: int = SimStrikeRead.RIGHT if d > 0.0 else SimStrikeRead.LEFT
 	var held: int = 0
 	var top: int = 0
 	var gone := false
+	var since: int = 0   # ticks since the release
 	for _k in range(420):
 		var w = null
 		if not gone and (top >= 6 or held >= 300):
@@ -226,6 +227,7 @@ func _throw(S: SimState, side: String, tier: int, chase: String = "none") -> Dic
 			held += 1
 		A.ki = 100.0
 		_step(S, w)
+		since += 1 if gone else 0
 		if not gone and DirBeamMove._g(A, DirBeamMove.M_COUNT) > 0 and DirBeamMove.stage(A) >= DirBeamMove._g(A, DirBeamMove.M_COUNT):
 			top += 1
 		for e in S.out.fx:
@@ -239,6 +241,7 @@ func _throw(S: SimState, side: String, tier: int, chase: String = "none") -> Dic
 		return r
 	for b in [["slope2", 2.0], ["slope20", 20.0]]:
 		r[b[0]] = snappedf(rad_to_deg(atan((WorldTerrain.groundY(S, SimWrap.wrap(D.x + d * b[1] * BH)) - WorldTerrain.groundY(S, D.x)) / (b[1] * BH))), 0.1)
+	r["sentAfter"] = since
 	var n0: int = S.storeN
 	SimField.pointIn(S.frame, D.x)
 	r.u0 = snappedf(_near(S, n0, SimField.ox, SimField.oy, SimField.oz)[0], 0.01)
@@ -256,7 +259,10 @@ func _throw(S: SimState, side: String, tier: int, chase: String = "none") -> Dic
 		_step(S, _chase(chase, k, d, started))
 		var a2: Array = _axis(S)
 		r.turn += _turn(ax, a2)
-		r.turnSlide += 0.0 if is_nan(tx) else _turn(ax, a2)
+		since += 1
+		if since > Trench.EASE and D.launchN == n1 and D.state == "launched":
+			r.turnRest += _turn(ax, a2)
+			r.turnSlide += 0.0 if is_nan(tx) else _turn(ax, a2)
 		ax = a2
 		for e in S.out.fx:
 			if String(e.type) == "cue" and String(e.kind) == "chase" and int(e.actor) == 0:
@@ -315,7 +321,8 @@ func _throw(S: SimState, side: String, tier: int, chase: String = "none") -> Dic
 			if not r.leaves.is_empty():
 				r.leaves[-1].high = maxf(r.leaves[-1].high, h)
 	r.turn = snappedf(r.turn, 0.1)
-	r.turnSlide = snappedf(r.turnSlide, 0.1)
+	r.turnSlide = snappedf(r.turnSlide, 0.01)
+	r.turnRest = snappedf(r.turnRest, 0.01)
 	read.done(S, r, n0, d, tier, null if r.how == "CAUGHT" else D)
 	return r
 
