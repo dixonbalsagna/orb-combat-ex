@@ -25,13 +25,15 @@ A tier 3 knock-back on bare rock, 3,000 units a second at first touch, thrown ba
 
 About 20 body heights. **Beats are keyed to the speed, not the tick**, so a shorter or longer slide plays the same story. Ticks below are for this one.
 
-**The try that works waits for 900 units a second** (22 December, after Camera's framing, `docs/camera/slide-framing.md`): a long slide's close picture only arrives once the body has slowed, so it is seen at about 90 pixels and growing, not at 77. The body starts to get up at 400. Sums on smooth ground, soil, rock and downhill: it starts at 865 to 900 at tiers 2 to 4 and about 770 at tier 1 (the pose before it ends late there), and it is finished 19 to 29 ticks before the body stops. Hops and crests are not in those sums. This is proud as built; heavy and reckless take the same speed when they are built.
+**The try that works waits for 900 units a second** (22 December, after Camera's framing, `docs/camera/slide-framing.md`): a long slide's close picture only arrives once the body has slowed, so it is seen at about 90 pixels and growing, not at 77. At 400 the brace becomes the ride, still low; the body comes up only when the sim lets it. Sums on smooth ground, soil, rock and downhill: it starts at 865 to 900 at tiers 2 to 4 and about 770 at tier 1 (the pose before it ends late there), and it is reached 19 to 29 ticks before the body stops. Hops and crests are not in those sums. This is proud as built; heavy and reckless take the same speed when they are built.
 
-**Seen in the game** (22 December, mountain ground, tier 3): the ground does not give one long skid. The body hops: a touch of a few ticks, a hop of 10 to 25, another touch. So **the hops carry beats**. The first hop is the turn (upright in the air, arms wide, one knee up), and a hop that takes the body out of the stand is the pitch. The ground beats (flat, stand, sprawl, claw) count only time on the ground, a held hit-stop included, because the eye has had it. A landing puts its new shape on at once, and a landing that arrives under 900 goes straight to the brace. A bounce of 6 ticks or fewer still counts as ground: fading the pose out for it threw the body upright for a single frame. A knock-down that arrives early still gets the hand-down brace before the body stands.
+**Seen in the game** (22 December, mountain ground, tier 3): the ground does not give one long skid. The body hops: a touch of a few ticks, a hop of 10 to 25, another touch. So **the hops carry beats**. The first hop is the turn (upright in the air, arms wide, one knee up), and a hop that takes the body out of the stand is the pitch. The ground beats (flat, stand, sprawl, claw) count only time on the ground, a held hit-stop included, because the eye has had it. A landing puts its new shape on at once, and a landing that arrives under 900 goes straight to the brace; a brace reached while he is already on the ground comes over ten ticks, the hips lifted as the legs come through, because at once it was a jump and the leading foot passed under the ground. A bounce of 6 ticks or fewer still counts as ground: fading the pose out for it threw the body upright for a single frame. A knock-down that arrives early still gets the hand-down brace before the body stands.
+
+**The real throw** (22 December, Combat's throw along the ground on World's trench, tiers 2 to 4) is one long skid instead: no hops. So the beats run on the ground, and the fall holds for ten ticks (`pitch_ticks`), which leaves it whole on screen for about five. The body rolls under it as it slows; the beat takes the flight's own lean out whole, its shift included, or the figure hangs in the air.
 
 On folded rock the beds stand in waves: every crest is a **jolt** (a 3-unit kick of the hips and one limb thrown, 8 ticks) and every trough swallows a heel. `art/concepts/broken-ground/rock-kinds.png`.
 
-**The short slide** (the commonest in a match) has one shape of its own: down on one knee, chin up, hands low and open. He gives the ground a knee and nothing else, then comes up into the ride. **The failed try falls on a real crest** under the leading heel, never on a clock tick.
+**The short slide** (the commonest in a match) has one shape of its own: down on one knee, chin up, hands low and open. He gives the ground a knee and nothing else, and takes the stop's knee and hand when he stops. **The failed try falls on a real crest** under the leading heel, never on a clock tick.
 
 Proud is written as off parks: `pending/slide-performance/README.md`.
 
@@ -65,12 +67,14 @@ He does not fight the fall. He makes himself bigger and lets the rock pay.
 | 14 | 2,800 | lands on boots and one hand, too fast |
 | 20 | 2,500 | **the try:** stands up into the slide, one hand out, as if to stop by will. A crest takes a heel; he pitches over |
 | 30 | 2,000 | down on a hip and elbow, legs thrown past him, and there he stays while the ground takes the speed |
-| 56 | 900 | **the one that works:** swings the legs round into a low stance, one leg braced behind, the free hand's fingers clawing a line in front |
-| 76 | 400 | **get-up starts:** rises through the crouch as he goes, back straight first |
-| 84 | 250 | upright, riding the last of it on both boots, not looking down |
-| 104 | stop | already standing. Flicks grit from one shoulder; the cloth arrives after |
+| 56 | 900 | **the one that works:** swings the legs round into the brace: low and wide, one leg dug out far toward the travel, the other bent under, a hand dragging on the side he came from, the free arm up, the head up to the thrower |
+| 76 | 400 | **the ride:** the same stance on both boots, no steps, sinking as the speed goes |
+| 104 | stop | down on a knee and a hand, the other hand back at the heap, for as long as the sim holds him (0.35 s after a slide) |
+| 125 | | up. Flicks grit from one shoulder; the cloth arrives after |
 
-**The still (tick 60):** one long low diagonal: a straight leg propped out behind, the fingers clawing a line in front, the other knee up, face level on the foe, the cloth a flat line toward the foe.
+**The still (tick 60):** low and wide: one long leg dug out ahead of the travel, the other bent under, a hand on the ground behind, the face level on the foe, the cloth a flat line toward the foe.
+
+**The body shows the speed until it stops.** While the ground is still being torn open it stays low with both feet dug in; nobody strolls out of a slide (the EP's read of the first real throw, 22 December, replacing the ride out standing).
 
 ## Three: reckless (he enjoys it, or looks like it)
 
@@ -102,20 +106,20 @@ Read from: `docs/design/rulings-2026-12-22.md` section 1 (Game Design). Beaten i
 
 The beaten versions must still end inside the sim's 21 ticks of down after a slide (45 is an ordinary knock-down): they look slower by starting later, not by taking control away longer.
 
-**Room left for the dig-in** (`rulings-2026-12-22.md` section 7, built after the milestone): with LT held the first try to stop works and the fighter ends on their feet with no time down. For proud that is flat, turn, stand, and straight into the ride; the failed try and the claw are what holding LT buys off.
+**Room left for the dig-in** (`rulings-2026-12-22.md` section 7, built after the milestone): with LT held the first try to stop works and the fighter ends on their feet with no time down. For proud that is flat, turn, stand, and straight into a ride out on his feet (a shape still to draw); the failed try and the claw are what holding LT buys off.
 
 ## Poses
 
 | Version | New | Reused |
 | :--- | :--- | :--- |
-| Proud | 7: `sp.flat`, `sp.turn`, `sp.stand`, `sp.pitch`, `sp.sprawl`, `sp.claw`, `sp.ride` (first sketches: `pending/slide-performance/`) | `gc.lip_launch` for the arch, `gc.getup_quick.rise`, the stance |
+| Proud | 10: `sp.flat`, `sp.turn`, `sp.stand`, `sp.pitch`, `sp.sprawl`, `sp.claw` (the brace), `sp.ride`, `sp.ride_mid`, `sp.ride_low`, `sp.stop`; `sp.short` for the short slide (first sketches: `pending/slide-performance/`) | `gc.lip_launch` for the arch, `gc.getup_quick.rise`, the stance |
 | Heavy | 5: `hv.shoulder`, `hv.fist_skip`, `hv.plough_elbow`, `hv.knee_fist`, `hv.look_up` | `skid.back`, `gc.getup_slow.kneel` and `rise` |
 | Reckless | 7: seat ride, face drag, arm caught, cartwheel (2), spin up, loose end | `gc.tech_flip.*` for the turn |
 | Beaten and furious | 0: timing, weights and the two end poses above (2) | |
 
 ## Build first: proud
 
-It has the clearest story to read from the side (flat, stands and fails, claws, rides out standing), so it tells us soonest whether Orb likes a performed slide at all. Heavy is cheaper and second; it mostly re-times and re-weights what exists. Reckless is last: it turns the whole body over while sliding and needs the most care not to fight the sim's own roll.
+It has the clearest story to read from the side (flat, stands and fails, braces, rides it low to the stop), so it tells us soonest whether Orb likes a performed slide at all. Heavy is cheaper and second; it mostly re-times and re-weights what exists. Reckless is last: it turns the whole body over while sliding and needs the most care not to fight the sim's own roll.
 
 **What it needs from others**
 - **Nothing from Simulation** to draw it: speed, `f.slide`, `f.tumbleT`, the `land` and `bounce` events and hit points are there.
