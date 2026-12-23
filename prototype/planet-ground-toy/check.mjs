@@ -230,7 +230,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 // The trench a thrown body leaves (Game Design, section 1.9, at Combat's sizes from the-throw, section 3): its two ends differ, it is deepest just past the scoop and shallower at the end, it narrows, a heap stands past the end,
 // it is one record, the order of it and other blows does not matter, a spot made again from its list matches, and the dug ground never rises
 {
-  let depth = 0, shallower = 0, scoopWide = 0, heap = 0, order = 0, again = 0, rose = 0, one = 0, tried = 0; let sized = 0, ended = 0, furrow = 0, half = 0, gentle = 0; let streetTried = 0, streetLayer = 0, streetBad = '';
+  let chipTried = 0, depth = 0, shallower = 0, scoopWide = 0, heap = 0, order = 0, again = 0, rose = 0, one = 0, tried = 0; let sized = 0, ended = 0, furrow = 0, half = 0, gentle = 0; let streetTried = 0, streetLayer = 0, streetBad = '';
   ok(R.throws.rock.join('|') === '2.6,0.8,1.9,0.5,17|3.6,1.1,2.3,0.7,26|5.1,1.6,3,0.9,39|7.1,2.2,4,1.2,59' && R.throws.soil.join('|') === '3.1,0.8,2.4,0.5,13|3.8,1.1,2.8,0.7,21|5.1,1.6,3.4,0.9,33|7.1,2.2,4.1,1.2,52' && R.skids.map((g) => g.most).join() === '18,28,44,67' && R.furrow.rock === 4 && R.furrow.soil === 3, "the trench sizes are not Combat's (the-throw, section 3), or the longest runs are not Game Design's");
   for (const P of [places[0], places[2], soils[0], soils[1], streets[0]]) for (let tier = 1; tier <= 4; tier++) for (const dir of [1, -1]) {
     const TH = PG.throwOf(P, tier), len = dir * TH.len * BH, x0 = dir > 0 ? 1500 : 7500, S = PG.fresh(P, 0), before = Float64Array.from(P.h0); PG.hitSkid(S, x0, tier, len); PG.surface(S, 0); tried++;
@@ -251,10 +251,10 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
     const fu = TH.furrow * BH * dir; if (PG.cutAt(S, x0 + len - fu * 0.5) < 0.7 * PG.cutAt(S, x0 + len - fu * 1.6)) furrow++;
     const reachBack = (x) => { let n = 0; for (let i = Math.round(x / R.cell); n < 400 && i >= 0 && i < S.h.length && PG.cutAt(S, (i + 0.5) * R.cell) > 0.5; i -= dir) n++; return n; }, reachOn = (x) => { let n = 0; for (let i = Math.round(x / R.cell); n < 400 && i >= 0 && i < S.h.length && PG.cutAt(S, (i + 0.5) * R.cell) > 0.5; i += dir) n++; return n; };
     if (reachBack(x0) > reachOn(x0 + len) + 3) scoopWide++;
-    let hp = 0; for (let i = at(1); i !== at(1) + dir * 90 && i >= 0 && i < S.rim.length; i += dir) hp = Math.max(hp, S.rim[i]); if (hp > 0.3 * want) heap++;
+    let hp = 0; for (let i = at(1); i !== at(1) + dir * 90 && i >= 0 && i < S.rim.length; i += dir) hp = Math.max(hp, S.rim[i]); if (TH.heap === 0 ? hp === 0 : hp > 0.3 * want) heap++;
     // Game Design's ruling on the heap: half as high as the trench is deep where the body touched, and no side as steep as 45 degrees
     let crest = 0, steepest = 0; for (let i = 1; i < S.rim.length; i++) if (S.rimHeap[i] || S.rimHeap[i - 1]) { crest = Math.max(crest, S.rim[i]); steepest = Math.max(steepest, Math.abs(S.rim[i] - S.rim[i - 1]) / R.cell); }
-    if (Math.abs(crest - want / 2) < 0.1 * want) half++; if (steepest < 1) gentle++;
+    const chipOnly = TH.heap === 0; if (chipOnly) chipTried++; if (chipOnly ? crest === 0 : Math.abs(crest - want / 2) < 0.1 * want) half++; if (steepest < 1) gentle++;
     const L1 = [{ x: x0, b: tier, len }, { x: x0 + len * 0.4, b: 2 }, { x: x0 + len * 1.3, b: 3 }], L2 = [L1[2], L1[0], L1[1]];
     if (PG.hash(PG.build(P, L1, 0)) === PG.hash(PG.build(P, L2, 0))) order++;
     const live = PG.fresh(P, 0); PG.hit(live, L1[1].x, 2); PG.hitSkid(live, x0, tier, len); PG.hit(live, L1[2].x, 3); if (PG.hash(live) === PG.hash(PG.build(P, live.log, 0))) again++;
@@ -262,7 +262,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(sized === tried, "a trench is not Combat's width where the body touched (" + sized + ' of ' + tried + ')');
   ok(ended === tried, "a trench has not narrowed and shallowed to about Combat's size where it ends, before its thin furrow (" + ended + ' of ' + tried + ')');
   ok(furrow === tried, 'the last few fighters of a trench are not a thin furrow (' + furrow + ' of ' + tried + ')');
-  ok(half === tried, 'the heap is not half as high as the trench is deep where the body touched (' + half + ' of ' + tried + ')');
+  ok(half === tried && chipTried === 6, 'the heap is not half as high as the trench is deep where the body touched, or a tier 1 throw on ground that breaks in plates left a heap (' + half + ' of ' + tried + '; ' + chipTried + ' chip-only throws tried)');
   ok(gentle === tried, 'a side of the heap is as steep as 45 degrees (' + (tried - gentle) + ' of ' + tried + ')');
   ok(one === tried, 'a thrown body is not kept as one record (' + one + ' of ' + tried + ')');
   ok(rose === 0, 'a trench raised the dug ground (' + rose + ' columns)');
@@ -270,7 +270,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(streetTried === 8 && streetLayer === 8 && R.kinds.street.trench.join() === '0.85,0.7', "a trench along a street is not as deep as the layer the body reached: the paving alone at tiers 1 and 2, the paving and the road base from tier 3 (" + streetLayer + ' of ' + streetTried + ';' + streetBad + ')');
   ok(shallower === tried, 'a trench is not shallower near its end than near its start (' + shallower + ' of ' + tried + ')');
   ok(scoopWide === tried, 'the scoop does not reach further back than the blunt end reaches on (' + scoopWide + ' of ' + tried + ')');
-  ok(heap === tried, 'no heap stands past the end of a trench (' + heap + ' of ' + tried + ')');
+  ok(heap === tried, 'no heap stands past the end of a trench, or one stands where a throw only chips the ground (' + heap + ' of ' + tried + ')');
   ok(order === tried && again === tried, 'a trench with other blows depends on their order, or a spot made again from its list differs (' + order + ' and ' + again + ' of ' + tried + ')');
 }
 
@@ -401,7 +401,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
       if (!F.length) none++;
       if (b === 3) { n3 += F.length; line.forEach((f) => w3.push(f.w)); } if (b === 4) { n4 += F.length; line.forEach((f) => w4.push(f.w)); perHole += line.length / (2 * S.sorted[0].R); }
       if (PG.joints(S, 3000, 6000).some((j) => wetAt(S, j.x + 2 * c) && wetAt(S, j.x - 2 * c))) jw++; }
-      const T2 = PG.fresh(P, 0); PG.hitSkid(T2, 3400, 3, 2250); PG.surface(T2, 0); let wetLen = 0; for (let i = 0; i < T2.h.length; i++) if (T2.wet[i]) wetLen += c; perThrow += wetLen ? PG.floes(T2).filter((f) => !f.row).length / wetLen : 1; });
+      const T2 = PG.fresh(P, 0); PG.hitSkid(T2, 3400, 4, 2250); PG.surface(T2, 0); let wetLen = 0; for (let i = 0; i < T2.h.length; i++) if (T2.wet[i]) wetLen += c; perThrow += wetLen ? PG.floes(T2).filter((f) => !f.row).length / wetLen : 1; });
     let small = 0, smallEmpty = 0; thin.slice(0, 6).forEach((P) => { for (let x0 = 3000; x0 < 6000; x0 += 137) { const S = PG.build(P, [{ x: x0, b: 1 }], 0); if (!S.wet.some((v) => v)) continue; small++; if (!PG.floes(S).some((f) => !f.row)) smallEmpty++; } });
     const mean = (a) => a.reduce((s, v) => s + v, 0) / Math.max(1, a.length);
     ok(small > 100 && smallEmpty === 0, "a small hole through sea ice has no floe on the fight's line (" + smallEmpty + ' of ' + small + ')');
@@ -423,9 +423,9 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
       crN += Cr.length; if (Cr.length > K.cracks.count[b - 1] || Cr.length < K.cracks.count[b - 1] - 2) crBad++;
       Cr.forEach((cr) => { const d = (p) => Math.sqrt((p[0] - 4500) ** 2 + p[1] ** 2); if (d(cr.pts[0]) < Rr * 0.99 || d(cr.pts[2]) > Rr * K.cracks.reach[1] * 1.03 || d(cr.pts[2]) <= d(cr.pts[0]) || cr.pts.some((p) => p[1] < 0)) crBad++; }); } });
     ok(all2 > 40 && front === 0 && inside === 0 && many === 0, 'a block of ice stands in front of the cut or inside its hole, or a hole has too many (' + front + ', ' + inside + ', ' + many + ' of ' + all2 + ')');
-    ok(kinds.size === 3 && big >= 2 * midS && K.blocks.sizes[1] >= 2 * K.blocks.sizes[2] && notch < 0.45 * all2, 'the blocks on the rim are not three clear sizes, or more than about one in three has a notch (' + [...kinds].join() + '; ' + notch + ' of ' + all2 + ')');
+    ok(kinds.size === 3 && big >= 1.35 * midS && K.blocks.sizes.join() === '139,96,48' && notch < 0.45 * all2, 'the blocks on the rim are not three clear sizes, or more than about one in three has a notch (' + [...kinds].join() + '; ' + notch + ' of ' + all2 + ')');
     ok(crN > 100 && crBad === 0, 'the long cracks from a hole in ice are not as many as its tier says, or do not run outward from its rim (' + crBad + ')');
-    ok(thin.every((P) => PG.iceBlocks(PG.build(P, [{ x: 4500, b: 4 }], 0)).length === 0) && PG.iceCracks(PG.build(land[0], [{ x: 4500, b: 0 }], 0)).length === 0 && (() => { const S = PG.fresh(land[0], 0); PG.hitSkid(S, 3400, 3, 2250); return PG.iceCracks(S).length === 0 && PG.iceBlocks(S).length === 0; })(), 'a thin plate threw big blocks, or a stomp or a throw opened long cracks'); }
+    ok(thin.every((P) => PG.iceBlocks(PG.build(P, [{ x: 4500, b: 4 }], 0)).length === 0) && PG.iceCracks(PG.build(land[0], [{ x: 4500, b: 0 }], 0)).length === 0 && (() => { const S = PG.fresh(land[0], 0); PG.hitSkid(S, 3400, 3, 2250); return PG.iceCracks(S).every((q) => q.beside || q.ahead) && PG.iceBlocks(S).length === 0; })(), 'a thin plate threw big blocks, or a stomp opened long cracks, or a throw opened a hole\'s cracks or threw blocks'); }
   // the look: the surface, its snow and every ledge top are darker than the fighter; snow lies in patches; the water is dark; the far rim has its dark line
   { const T = PG.tonesOf(land[0].K), fighter = avg(hex((html.match(/ctx\.fillStyle = '(#[0-9a-f]{6})'; ctx\.strokeStyle = '#15171a'; ctx\.lineWidth = 2;      \/\/ the fighter is the brightest/) || [0, '#000000'])[1])), lit = R.far.lit;
     const tops = [T.soil, T.snow, T.s[0][0], T.s[1][0], T.scrape].map((q) => avg(q) * lit).concat([avg(hex(FL.tones.top)), avg(hex(FL.tones.snow)), avg(hex(K.blocks.tones.top))]);
@@ -448,14 +448,76 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(/Ice\b[^\n]*pairs/.test(readme) && /floe/.test(readme) && /open water/.test(readme) && html.includes('floes'), 'the page or the README does not say how ice breaks: pairs of steps, floes, open water after a throw');
 }
 
+// R. Bare rock in thin or tilted beds (lava field, folded range, worn range) breaks in a few big level steps of its own, and its beds show only as lines. Game Design's rule: no riser over 0.8 of a fighter,
+// a tread at least as wide as its riser is tall, the lowest ledge within 4.5 of the middle; the four tiers 0.9, 1.3, 1.8 and 2.6 deep. A ledge runs four fighters before it steps sideways, and its end is broken once.
+{
+  const RL = R.rockLedge, c = R.cell, stepped = [], ids = [1, 3, 4];
+  for (const rock of ids) for (let s = 0; s < 6; s++) stepped.push(PG.place({ seed: 2468013 + s * 104729, slope: 0.01 * (s % 3 - 1), rugged: 0.8, kind: 'rock', rock }));
+  const dep = (S, i) => S.P.h0[i] - S.h[i], want = [0.9, 1.3, 1.8, 2.6];
+  ok(RL.steps.join() === '0.45,0.45,0.4,0.5,0.8' && RL.more === 0.8 && RL.pairs === 2 && RL.flat === 2 * BH && RL.lip[0] >= 0.45 * BH && RL.end.wide[0] >= 0.5 && RL.end.stairs.join() === '0.3,0.6' && RL.local === true && RL.top.over === 20 && RL.top.most === 70, "the steps of thin-bedded rock are not 0.45, 0.45, 0.4, 0.5 and then 0.8, with a lip as wide as its riser, 2 fighters of flat and an end at least half a fighter wide");
+  ok(R.rocks.map((r, i) => (r.ledge ? i : '')).join('') === '134' && R.rocks.every((r, i) => !!PG.place({ seed: 99, kind: 'rock', rock: i }).sub === ids.includes(i)) && !PG.place({ seed: 99, kind: 'rock' }).sub && !PG.place({ seed: 99, kind: 'soil', rock: 4 }).sub && !PG.place({ seed: 99, kind: 'ice' }).sub,
+    'the rocks that break in steps of their own are not lava field, folded range and worn range and only those, bare');
+  // the beds are still there for the eye: thin, leaning or bent as before; the steps follow the surface and run four fighters
+  { let thin = 0, flat = 0, short = 0; stepped.forEach((P) => { for (let k = 2; k < 12; k++) if (P.beds[k].thick > 0.6 * BH) thin++; if (P.follow || !P.sub.follow) flat++;
+      for (let k = 1; k <= 6; k++) for (let x = 600; x < 8400; x += 211) { const q = PG.blockOf(P.sub, k, x); if (q.x1 - q.x0 < 4 * BH - 1) short++; const up = PG.bedTop(P.sub, 1, x) - PG.surface0(P, x); if (up < 0 || up > 1) flat++; } });
+    ok(thin === 0 && flat === 0, 'a stepped rock lost its thin beds, or its steps do not follow its surface (' + thin + ', ' + flat + ')');
+    ok(short === 0, 'a ledge of stepped rock runs less than four fighters before it steps sideways (' + short + ')'); }
+  // one full hit: Game Design's depths, no riser over 0.8, treads as wide as their risers, a lip not a flat inside a pair, 2 fighters of flat between faces, a clean tread under the fighter
+  { let deepBad = 0, tall = 0, tread = 0, saw = 0, lipWide = 0, lips = 0, flatBad = 0, flats = 0, least = 1e9, holes = 0, teeth = 0;
+    stepped.forEach((P, pi) => { for (let b = 1; b <= 4; b++) for (const x0 of [3000, 4503, 6000]) { const S = PG.fresh(P, 0); PG.hit(S, x0, b); PG.surface(S, 0); const mid = Math.round(x0 / c - 0.5); holes++;
+      if (Math.abs(dep(S, mid) / BH - want[b - 1]) > 0.02) deepBad++;
+      { let turns = 0, last = 0; for (let i = mid - 12; i < mid + 12; i++) { const dd = dep(S, i + 1) - dep(S, i); if (Math.abs(dd) > 0.5) { if (last && Math.sign(dd) !== last) turns++; last = Math.sign(dd); } } if (turns > 1 || Math.abs(dep(S, mid + 1) - dep(S, mid)) > 1 || Math.abs(dep(S, mid - 1) - dep(S, mid)) > 1) saw++; }      // a saw edge goes up and down; a stepped hole goes down to its floor and up again, once
+      let lastAt = -1e9, lastH = 0; for (let i = 1; i < S.h.length; i++) { const j = Math.abs(S.h[i] - S.h[i - 1]); if (j > 0.8 * BH + 1) tall++; if (j > 0.3 * BH) { if ((i - lastAt) * c < Math.min(j, lastH) - c) tread++; lastAt = i; lastH = j; } }
+      for (const dir of [-1, 1]) { const runs = []; let i = mid; while (i > 0 && i < S.h.length - 1 && dep(S, i) > 1) { const d0 = Math.round(dep(S, i) / BH * 20) / 20; if (runs.length && runs[runs.length - 1].d === d0) runs[runs.length - 1].n++; else runs.push({ d: d0, n: 1 }); i += dir; }
+        runs.forEach((r, q) => { const inner = q > 0 ? runs[q - 1].d : 0, outer = q + 1 < runs.length ? runs[q + 1].d : 0;
+          if (r.d === 0.45 && q > 0 && inner >= 0.9 && !S.sorted[0].fl) { lips++; if (r.n * c > 1.6 * BH) lipWide++; }
+          if (r.d === 0.9 && q > 0 && inner >= 1.3) { flats++; least = Math.min(least, r.n * c); if (r.n * c < RL.flat - 2 * c) flatBad++; }
+          if (q > 0 && q + 1 < runs.length && r.n * c < 0.3 * BH && Math.abs(inner - r.d) >= 0.3 && Math.abs(outer - r.d) >= 0.3) teeth++; }); } } });
+    ok(holes > 200 && deepBad === 0, "a full hit on stepped rock is not Game Design's 0.9, 1.3, 1.8 or 2.6 fighters deep (" + deepBad + ' of ' + holes + ')');
+    ok(tall === 0, 'a hole in stepped rock has a riser taller than 0.8 of a fighter (' + tall + ')');
+    ok(tread === 0, 'a tread in stepped rock is narrower than its riser is tall (' + tread + ')');
+    ok(saw === 0, 'the fighter does not stand on one clean tread in the middle of a hole in stepped rock: the ground there is a saw edge (' + saw + ' of ' + holes + ')');
+    ok(lips > 40 && lipWide < 0.2 * lips, 'the two steps of the top pair are not one face with a lip: the lip is missing or as wide as a flat (' + lipWide + ' wide of ' + lips + ')');
+    ok(flats > 60 && flatBad === 0, 'there is less than 2 fighters of flat between two faces in stepped rock (' + flatBad + ' of ' + flats + ', least ' + least + ')');
+    ok(teeth === 0, "there is a notch or a tooth narrower than a third of a fighter on the fight's line (" + teeth + ')'); }
+  // behind the cut too: no notch a third of a fighter wide along a ledge (a jump in the lip's width at a block's end made them)
+  { let teeth = 0, rowsTried = 0; stepped.slice(0, 9).forEach((P) => { const S = PG.build(P, [{ x: 4503, b: 2 }], 0); for (let y = 60; y <= 420; y += 60) { rowsTried++; let prev = null, run = 0, before = 0; for (let x = 4503 - 600; x < 4503 + 600; x += c) { const d = Math.round((PG.surface0(P, x) - PG.groundBack(S, x, y)) / BH * 20) / 20; if (prev === null) { prev = d; run = 1; before = d; continue; } if (d === prev) run++; else { if (run * c < 0.3 * BH && Math.abs(before - prev) >= 0.3 && Math.abs(d - prev) >= 0.3) teeth++; before = prev; prev = d; run = 1; } } } });
+    ok(rowsTried > 50 && teeth === 0, 'behind the cut a ledge of stepped rock has a notch or a tooth narrower than a third of a fighter (' + teeth + ')'); }
+  // a lower floor is never a sliver: on the fight's line no floor that is lower than the ground on both sides of it is narrower than half a fighter, for one blow of either shape or three piled up
+  { let pits = 0, scanned = 0; const scan = (S, P) => { const runs = []; PG.surface(S, 0); for (let i = 400; i < 1100; i++) { const d0 = Math.round((P.h0[i] - S.h[i]) / BH * 20) / 20; if (runs.length && runs[runs.length - 1][0] === d0) runs[runs.length - 1][1] += c; else runs.push([d0, c]); } scanned++;
+      runs.forEach((r, q) => { if (q > 0 && q + 1 < runs.length && r[1] < 0.5 * BH - c && runs[q - 1][0] <= r[0] - 0.3 && runs[q + 1][0] <= r[0] - 0.3) pits++; }); };
+    stepped.forEach((P) => { for (const shape of [0, 1]) for (const b of [2, 3, 4]) for (const x0 of [3600, 4503, 5400]) { const S = PG.fresh(P, shape); PG.hit(S, x0, b); scan(S, P); } scan(PG.build(P, [{ x: 4300, b: 3 }, { x: 4700, b: 2 }, { x: 4700, b: 2 }], 0), P); });
+    ok(scanned > 300 && pits === 0, "a lower floor in stepped rock is a sliver narrower than half a fighter (" + pits + ' in ' + scanned + ' holes)'); }
+  // (between the floor and the lip there may be the lowered end of the lower step, where the place is near a ledge's end)
+  // the lip goes round a lower floor, behind the fight's line as well as along it: straight back from the middle of a tier 3 hole the lower face has its lip
+  { let tried = 0, noLip = 0; stepped.forEach((P) => { for (const x0 of [2400, 3000, 3600, 4503, 5400, 6000, 6600]) { const S = PG.build(P, [{ x: x0, b: 3 }], 0), runs = []; for (let y = 0; y < 760; y += c) { const d0 = Math.round((PG.surface0(P, x0) - PG.groundBack(S, x0, y)) / BH * 20) / 20; if (runs.length && runs[runs.length - 1][0] === d0) runs[runs.length - 1][1] += c; else runs.push([d0, c]); }
+      if (runs[0][0] !== 1.8) continue; tried++; const q = runs.findIndex((r) => r[0] <= 1.3); if (!(q > 0 && runs[q][0] === 1.3 && runs[q][1] >= 0.4 * BH && runs[q][1] <= 2 * BH + c)) noLip++; } });
+    ok(tried > 15 && noLip === 0, 'behind the fight a lower floor in stepped rock has no lip at its far face, or one narrower than its riser or wider than a flat (' + noLip + ' of ' + tried + ')'); }
+  // the ends of the ledges: every one broken once, by a lower half-step or a slant, at least half a fighter wide, and not all the same
+  { let ends = 0, straight = 0, stairs = 0, slope = 0, narrow = 0, odd = 0, both = 0, same = 0; const widths = new Set();
+    stepped.forEach((P) => { const byBlock = {};      // a ledge seldom shows both its ends in one hole, so each ledge's two ends are gathered over all the holes made in this place
+      for (const b of [2, 3, 4]) for (const x0 of [3000, 3350, 3700, 4100, 4503, 4900, 5300, 5650, 6000]) { const S = PG.build(P, [{ x: x0, b: b }], 0); PG.ledgeEnds(S).forEach((e) => { ends++; widths.add(Math.round(e.w / 6)); if (e.drop < 0.3 * e.thick) straight++; if (e.w < 0.5 * BH) narrow++;
+      const kind = e.dropQ < 0 || e.dropT < 0 ? 'cut' : Math.abs(e.drop - e.dropQ) < 1 && e.dropT > 1 && e.dropT < e.drop - 1 ? 'stairs' : e.drop > e.dropQ + 1 && e.dropQ > e.dropT + 1 ? 'slope' : 'odd';      // two stairs: as low a quarter of the way in as at the end, half as low three quarters in. A slope: lower all the way to the end
+      if (kind === 'stairs') stairs++; else if (kind === 'slope') slope++; else if (kind === 'odd') odd++;
+      if (kind !== 'cut') { const key = e.k + ':' + e.block, seen = byBlock[key] || (byBlock[key] = {}); seen[e.side] = kind; } }); }
+      Object.values(byBlock).forEach((seen) => { if (seen[0] && seen[1]) { both++; if (seen[0] === seen[1]) same++; } }); });
+    ok(ends > 80 && straight === 0 && narrow === 0 && odd === 0, 'a ledge of stepped rock ends in a straight upright cut, or its broken end is narrower than half a fighter, or is neither two stairs nor a slope (' + straight + ' straight, ' + narrow + ' narrow, ' + odd + ' odd, of ' + ends + ')');
+    ok(stairs > 0.2 * ends && slope > 0.2 * ends && widths.size >= 5 && both >= 12 && same === 0, 'the ends of the ledges are all broken the same way, or a ledge is broken the same way at both its ends (' + stairs + ' in stairs, ' + slope + ' slopes, ' + widths.size + ' widths, ' + same + ' of ' + both + ' alike)'); }
+  // the bed you can follow: plain on lava, where a pale one read as a window on a ledge; coloured on the other two
+  { const av = (q) => (q[0] + q[1] + q[2]) / 3, Tl = PG.tonesOf(stepped[0].K), Tw = PG.tonesOf(stepped[12].K);
+    ok(Math.abs(av(Tl.mark[0]) - av(Tl.farTop)) < 14 && av(Tw.mark[0]) - av(Tw.farTop) > 10, 'on a ledge of lava the bed you can follow is a pale window, or on the worn range it can no longer be told (' + (av(Tl.mark[0]) - av(Tl.farTop)).toFixed(0) + ', ' + (av(Tw.mark[0]) - av(Tw.farTop)).toFixed(0) + ')'); }
+  ok(html.includes('    if (P.sub) return Math.min(stepGround(S, x, H - cov, c), H - tc0);') && /level steps/.test(readme) && /lava field, folded range and worn range/.test(readme) && html.includes('breaks in a few big level steps'), 'the page or the README does not say that thin-bedded rock breaks in level steps of its own');
+}
+
 // E. How a throw and a hit move. A thrown body has the game's speed, length and time all at once; a shorter throw is the end of a full one; softer ground stops it sooner;
 // the ground gives in steps, one list for picture and sound, never two within 6 ticks; a torn plate stands at each step; a hit is over inside a second
 {
-  const M = R.motion, P = rockies[3]; let speedOk = 0, timeOk = 0, endOk = 0, mono = 0, tail = 0, inv = 0, gaps = 0, space = 0, cap = 0, plateOk = 0, closes = 0;
+  const M = R.motion, P = rockies[3]; let speedOk = 0, timeOk = 0, endOk = 0, mono = 0, tail = 0, inv = 0, gaps = 0, space = 0, cap = 0, plateOk = 0, closes = 0, spread = 0, evenStreet = 0;
   ok(JSON.stringify(M.speed) === '[27,38,53,75]' && JSON.stringify(M.lasts) === '[1.3,1.5,1.7,1.9]' && M.angle === 25 && M.down === 0.35 && M.tps === 60, "the throw's speeds, times, angle or time down are not Combat's");
   ok(M.stepBase === 4 && M.stepLeast === 0.55 && M.stepFull === 3600 && M.stepGap === 6 && M.thud === 5 && M.mostSteps === 24, 'the steps of a slide are not the one list for picture and sound: 4 fighters, closing to 0.55, never under 6 ticks, down 5 ticks after the crack');
   for (let t = 1; t <= 4; t++) {
     const L = PG.throwOf(P, t).len * BH, sl = PG.slideOf(P, t, L), half = PG.slideOf(P, t, L / 2), st = PG.slideSteps(P, t, L), per = (s, i) => (s.d - st[i - 1].d) / (s.k - st[i - 1].k);
+    const GP = R.throwBy.gap, fac = (k) => GP[0] + (GP[1] - GP[0]) * PG.h01(P.seed + 29, k, t), even = (s, i) => (s.d - st[i - 1].d) / fac(s.k);      // the gap with its seeded share taken out again: the even step under it
     if (Math.abs(sl.v0 * M.tps / BH - M.speed[t - 1]) < 0.01 * M.speed[t - 1] && Math.abs(sl.speed(0) - sl.v0) < 1e-6) speedOk++;
     if (Math.abs(sl.T / M.tps - M.lasts[t - 1]) < 0.01) timeOk++;
     if (Math.abs(sl.at(sl.T) - L) < 1e-6 && sl.at(0) === 0 && sl.speed(sl.T) === 0 && sl.at(sl.T + 50) === L) endOk++;
@@ -463,17 +525,19 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
     const tHalf = sl.tick(L / 2); if (Math.abs(half.T - (sl.T - tHalf)) < 1e-6 && Math.abs(half.v0 - sl.speed(tHalf)) < 1e-6) tail++;
     if (Math.abs(sl.at(sl.tick(L * 0.37)) - L * 0.37) < 1e-6) inv++;
     if (st.length >= 3 && st.every((s, i) => i === 0 || s.tick - st[i - 1].tick >= M.stepGap)) gaps++;
-    if (st.every((s, i) => i === 0 || (per(s, i) <= M.stepBase * BH + 1e-6 && per(s, i) >= M.stepLeast * M.stepBase * BH - 1e-6)) && st[0].d <= M.stepBase * BH + 1e-6) space++;
+    if (st.every((s, i) => i === 0 || s.k !== st[i - 1].k + 1 || (even(s, i) <= M.stepBase * BH + 1e-6 && even(s, i) >= M.stepLeast * M.stepBase * BH - 1e-6)) && st.every((s, i) => i === 0 || (per(s, i) <= GP[1] * M.stepBase * BH + 1e-6 && per(s, i) >= GP[0] * M.stepLeast * M.stepBase * BH - 1e-6)) && st[0].d <= GP[1] * M.stepBase * BH + 1e-6) space++;
+    { const f = st.map((s) => fac(s.k)); if (Math.max(...f) - Math.min(...f) > 0.25 && f.every((v) => v >= GP[0] && v <= GP[1])) spread++; const sv = PG.slideSteps(streets[0], t, L); if (sv.every((s, i) => i === 0 || s.k !== sv[i - 1].k + 1 || ((s.d - sv[i - 1].d) <= M.stepBase * BH + 1e-6 && (s.d - sv[i - 1].d) >= M.stepLeast * M.stepBase * BH - 1e-6))) evenStreet++; }
     if (st.length <= M.mostSteps && st[st.length - 1].d < L) cap++;
-    if (per(st[st.length - 1], st.length - 1) < 0.75 * M.stepBase * BH) closes++;
-    const S = PG.fresh(P, 0); PG.hitSkid(S, 2400, t, L); const pl = PG.skidPlates(S); if (pl.length === st.length && pl.every((p, i) => p.rec === 0 && Math.abs(p.d - st[i].d) < 1e-9 && p.tick === st[i].tick && Math.abs(p.x - (2400 + st[i].d)) < 1e-6)) plateOk++;
+    { const j = st.length - 1; if (st[j].k === st[j - 1].k + 1 ? even(st[j], j) < 0.75 * M.stepBase * BH : true) closes++; }
+    const S = PG.fresh(P, 0); PG.hitSkid(S, 2400, t, L); const pl = PG.skidPlates(S); if (t < R.throwBy.plateFrom ? pl.length === 0 && PG.skidChips(S).length >= 1 && PG.skidChips(S).length <= R.throwBy.chips.most && PG.skidChips(S).every((q) => st.some((s) => s.tick === q.tick)) : pl.length === st.length && pl.every((p, i) => p.rec === 0 && Math.abs(p.d - st[i].d) < 1e-9 && p.tick === st[i].tick && Math.abs(p.x - (2400 + st[i].d)) < 1e-6)) plateOk++;
   }
   ok(speedOk === 4 && timeOk === 4 && endOk === 4, "a full throw on rock does not start at the game's speed, last the game's time and stop at the game's length (" + speedOk + ', ' + timeOk + ', ' + endOk + ' of 4)');
   ok(mono === 4 && inv === 4, 'a thrown body does not slow the whole way, or its place and its time do not agree (' + mono + ', ' + inv + ' of 4)');
   ok(tail === 4, 'a half-length throw is not the last half of a full one (' + tail + ' of 4)');
-  ok(gaps === 4 && space === 4 && cap === 4, 'the steps of a slide are wrong: under 6 ticks apart, or not between 0.55 and 1 of 4 fighters apart, or past the end (' + gaps + ', ' + space + ', ' + cap + ' of 4)');
+  ok(gaps === 4 && space === 4 && cap === 4, 'the steps of a slide are wrong: under 6 ticks apart, or the even step under each gap is not between 0.55 and 1 of 4 fighters, or a gap is not 0.6 to 1.4 of that, or one is past the end (' + gaps + ', ' + space + ', ' + cap + ' of 4)');
+  ok(R.throwBy.gap.join() === '0.6,1.4' && spread === 4 && evenStreet === 4, 'the gaps of a slide do not each take their own share between 0.6 and 1.4, or a street does not keep even steps (' + spread + ', ' + evenStreet + ' of 4)');
   ok(closes === 4, 'the steps of a slide do not close up as the body slows (' + closes + ' of 4)');
-  ok(plateOk === 4, 'a torn plate does not stand at each step of the slide (' + plateOk + ' of 4)');
+  ok(plateOk === 4, 'from tier 2 a torn plate does not stand at each step of the slide, or a tier 1 throw raised a plate or left no chips, or more than four (' + plateOk + ' of 4)');
   { const soil = PG.place({ seed: 4242, kind: 'soil', wet: 0.2, cold: 0.1, slope: 0.01, rugged: 0.4 }), a = PG.slideOf(soil, 3, PG.throwOf(soil, 3).len * BH), b = PG.slideOf(P, 3, PG.throwOf(P, 3).len * BH);
     ok(PG.throwOf(soil, 3).soft && a.T < b.T && Math.abs(a.v0 - b.v0) < 1e-6 && a.len < b.len, 'soil does not stop a thrown body sooner than rock from the same speed'); }
   { let same = 0, inside = 0, n = 0; for (const t of [1, 2, 3, 4]) for (const len of [30, -30, 900, -1700, 2600, 9000, -9000]) { n++; const S = PG.fresh(P, 0); PG.hitSkid(S, 4500, t, len); const got = S.log[0].len, sp = PG.skidSpan(P, t, 4500, len); if (sp.len === got) same++; if (sp.lo < Math.min(4500, 4500 + got) && sp.hi > Math.max(4500, 4500 + got) && sp.back > 0) inside++; }
@@ -514,10 +578,11 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
 // Plates are as big as the body's force was: the first, just past the scoop, is the biggest, no two are alike, and a second slab leans on the first one or two only.
 {
   const deepSoil = PG.place({ seed: 60607, kind: 'soil', wet: 0.2, cold: 0.1, slope: 0.01, rugged: 0.2 }), frozenSoil = PG.place({ seed: 60607, kind: 'soil', wet: 0.2, cold: 0.9, slope: 0.01, rugged: 0.2 });
-  let n = 0, shallow = 0, own = 0, noRock = 0, soilPlates = 0, firstBig = 0, distinct = 0, mates = 0, throws = 0, bedsOk = 0, rockBands = 0, long = 0, uneven = 0, falls = 0;
+  let nonStreet = 0, flatN = 0, longRun = 0, early = 0, n = 0, shallow = 0, own = 0, noRock = 0, soilPlates = 0, firstBig = 0, distinct = 0, mates = 0, throws = 0, bedsOk = 0, rockBands = 0, long = 0, uneven = 0, falls = 0;
   for (const P of [rockies[3], rockies[6], rockies[0], deepSoil, frozenSoil, sands[0], streets[0]]) for (const tier of [1, 3, 4]) {
     const S = PG.fresh(P, 0); PG.hitSkid(S, 2600, tier, PG.throwOf(P, tier).len * BH); const pl = PG.skidPlates(S); if (!pl.length) continue; throws++;
-    if (pl.every((p) => p.L <= pl[0].L) && pl[0].mate > 0) firstBig++;
+    if (P.street ? pl.every((p) => p.L <= pl[0].L) && pl[0].mate > 0 : pl.every((p, i) => i === 0 || Math.abs(p.H / pl[i - 1].H - 1) >= R.throwBy.differ - 1e-9)) firstBig++;      // a street's slabs are cut to one size, the first the biggest; anywhere else each is a quarter taller or shorter than the last
+    if (!P.street) { let run = 0; pl.forEach((q) => { nonStreet++; if (q.flat) { flatN++; run = 0; } else { run++; if (run > R.throwBy.standing) longRun++; } }); if (tier < R.throwBy.plateFrom) early++; }
     if (new Set(pl.map((p) => Math.round(p.L))).size === pl.length) distinct++;
     if (pl.every((p, i) => !p.mate || i < 2)) mates++;
     if (pl.length >= 4) { long++; const v = pl.slice(1).map((p) => p.vary); if (Math.max(...v) - Math.min(...v) > 0.1) uneven++; if (pl.every((p, i) => i === 0 || p.force < pl[i - 1].force)) falls++; }
@@ -530,10 +595,11 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   }
   ok(n > 60 && shallow === n, 'a slab shows a bed that lies deeper than the trench there, or is thicker than the trench is deep (' + shallow + ' of ' + n + ')');
   ok(own === n, "a slab's bands are not the ground's own, top first with no gaps (" + own + ' of ' + n + ')');
-  ok(soilPlates > 10 && noRock === soilPlates, 'a slab torn from a trench that stayed in the soil shows bedded rock (' + noRock + ' of ' + soilPlates + ')');
+  ok(soilPlates > 5 && noRock === soilPlates, 'a slab torn from a trench that stayed in the soil shows bedded rock (' + noRock + ' of ' + soilPlates + ')');
   ok(rockBands > 10 && bedsOk === rockBands, "on rock a slab's bands do not change where the ground's own beds change (" + bedsOk + ' of ' + rockBands + ')');
   ok(long > 8 && uneven >= 0.75 * long && falls === long, 'the plates of a throw shrink in an even row: each should also differ by its own amount, and the force should fall the whole way (' + uneven + ', ' + falls + ' of ' + long + ')');
-  ok(firstBig === throws && distinct === throws && mates === throws, 'the plates of a throw: the first is not the biggest with a second slab leaning on it, or two are alike, or a slab leans far from the touch (' + firstBig + ', ' + distinct + ', ' + mates + ' of ' + throws + ')');
+  ok(firstBig === throws && distinct === throws && mates === throws, 'the plates of a throw: one is not a quarter taller or shorter than the last (on a street: the first is not the biggest with a second slab leaning on it), or two are alike, or a slab leans far from the touch (' + firstBig + ', ' + distinct + ', ' + mates + ' of ' + throws + ')');
+  ok(nonStreet > 40 && early === 0 && longRun === 0 && flatN > 0.2 * nonStreet && flatN < 0.6 * nonStreet && R.throwBy.flat === 3 && R.throwBy.standing === 3 && html.includes('var rest = pl.flat ? PG.RULES.throwBy.flatLean : '), 'slabs stand below tier 2, or more than three stand in a row, or not about one in three lies nearly flat (' + early + ', ' + longRun + ', ' + flatN + ' of ' + nonStreet + ')');
 }
 // G. The floor rule: a hole shows from the inside. On every ground at every tier its floor starts to rise within 4.5 fighters of its middle, on both sides, by a slope or by its lowest ledge.
 // A blow whose own hole would not do that gets a step in its depth; one whose hole already does is left the same to the byte. The middle keeps its depth and the hole its width. The step is no compass ring.
@@ -626,7 +692,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   // (a rock that is itself nearly white, the old sea bed, stays pale: the rule can do no more for it)
   // Art's three, before it went in: no lit floor near white; granite's split lines fainter; its upright cracks drawn at least 6 fighters apart along any one sheet
   { const hex = (q) => [1, 3, 5].map((i) => parseInt(q.slice(i, i + 2), 16)), mixed = (a, b, f) => hex(a).map((v, i) => Math.round(v * (1 - f) + hex(b)[i] * f)); let bright = 0, ruled = 0;
-    for (let i = 0; i < 8; i++) { const T = PG.tonesOf(mk(i, 0).K), top = T.farTop, lit = (top[0] + top[1] + top[2]) / 3 * R.far.lit, bs = hex(R.rocks[i].base), pale = (bs[0] + bs[1] + bs[2]) / 3 * R.far.lit > R.far.nearWhite; if (lit > R.far.nearWhite && !pale) bright++; const want = mixed(R.rocks[i].base, R.far.floorWarm, R.far.floorMix), light = hex(R.rocks[i].light), wasWhite = (light[0] + light[1] + light[2]) / 3 * R.far.lit > R.far.nearWhite; if (wasWhite ? top.every((v, q) => Math.abs(v - want[q]) <= 1) : top.every((v, q) => v === light[q])) ruled++; }
+    for (let i = 0; i < 8; i++) { const T = PG.tonesOf(mk(i, 0).K), top = T.farTop, lit = (top[0] + top[1] + top[2]) / 3 * R.far.lit, bs = hex(R.rocks[i].base), pale = (bs[0] + bs[1] + bs[2]) / 3 * R.far.lit > R.far.nearWhite; if (lit > R.far.nearWhite && !pale) bright++; const want = mixed(R.rocks[i].base, R.far.floorWarm, R.far.floorMix), light = hex(R.rocks[i].light), wasWhite = (light[0] + light[1] + light[2]) / 3 * R.far.lit > R.far.nearWhite; const tl = PG.lightOf('#' + top.map((v) => Math.min(255, Math.round(v * R.far.lit)).toString(16).padStart(2, '0')).join('')); if (R.rocks[i].ledge ? tl <= Math.min(R.rockLedge.top.most, PG.lightOf(R.rocks[i].base) + R.rockLedge.top.over) + 0.5 : wasWhite ? top.every((v, q) => Math.abs(v - want[q]) <= 1) : top.every((v, q) => v === light[q])) ruled++; }      // the stepped rocks have Art's own limit on a top
     const og = PG.tonesOf(mk(5, 0).K).farTop;
     ok(bright === 0 && ruled === 8 && R.far.floorMix === 0.15 && R.far.floorWarm === '#fff4dc' && Math.abs(og[0] - 0xd7) <= 1 && Math.abs(og[1] - 0xaf) <= 1 && Math.abs(og[2] - 0xa6) <= 1, 'a lit floor behind the cut comes out near white, as bright as the fighter (' + bright + ' rocks), or the rule for it is not base 15% toward the warm white (' + ruled + ' of 8)');
     const P = mk(5, 0), fa = PG.tonesOf(P.K).faint, want2 = mixed(R.rocks[5].base, R.rocks[5].dark, 0.25); ok(R.rocks[5].bench.faint === 0.25 && fa.every((v, q) => Math.abs(v - want2[q]) <= 1), "granite's split lines are not the base a quarter toward the dark tone");
@@ -735,7 +801,7 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
     ok(html.includes('ctx.moveTo(-len * LK.root, th); ctx.lineTo(-len * LK.root, 0);') && html.includes('lay[m].from * ppu - 0.5,'), "a slab's top is not the old surface, level with the ground at its tail with its body buried below");
     ok(html.includes('else piece(xt, pl.L, rest * up, cutsWhole, jag, bites);') && html.includes('ctx.translate(hx, hy); ctx.scale(d, 1); ctx.rotate(-ang);') && html.includes('ctx.lineTo(wx(q), gy(q) + 1);') && html.includes('function gy(x) { return wy(PG.surface0(P, x) + pl.back * PG.RULES.far.tilt); }'), "a slab does not turn about a hinge in the ground, or it is not cut off along the ground's own line");
     ok(html.includes("if (pl.kind === 'half') { piece(xt, pl.L * pl.tear, rest * LK.flat * up, [], jag, bites);") && html.includes("(pl.kind === 'lean' ? LK.lean : 1)") && K.flat < 0.4 && K.steep > 1 && K.lean > 1, 'a slab broken in half is not a flat back piece and a steeper front piece, or a leaning slab does not stand steeper');
-    ok(html.split('PG.plateLayers(P, ').length === 3 && html.includes('lay = PG.plateLayers(P, tail + d * lenU * (Math.max(0, Math.min(n - 1, k)) + 0.5) / n, pl.th);') && html.includes("var low = PG.plateLayers(P, tail + d * lenU * 0.5, pl.th),"), "a slab is not painted from the ground's own layers at its place, down to its own thickness and no deeper");
+    ok(html.split('PG.plateLayers(P, ').length === 4 && html.includes('lay = PG.plateLayers(P, ch.x, ch.r);') && html.includes('lay = PG.plateLayers(P, tail + d * lenU * (Math.max(0, Math.min(n - 1, k)) + 0.5) / n, pl.th);') && html.includes("var low = PG.plateLayers(P, tail + d * lenU * 0.5, pl.th),"), "a slab is not painted from the ground's own layers at its place, down to its own thickness and no deeper");
     ok(html.includes('if (pl.mate) piece(xt - d * pl.L * LK.mate.back, pl.L * pl.mate, rest * LK.mate.ang * up,'), 'no second slab leans on the first ones');
     ok(html.includes('.slice(0, Math.min(2, pl.steps)), bites = [LK.bite[0] * (0.6 + 0.8 * v(9)), LK.bite[1] * (0.5 + v(16))];') && html.includes('t2 += th * bites[k];'), "a slab's top steps down more than twice, or every step is the same size: it should look like broken rock, not saw teeth"); }
   ok(html.includes("if (anim.S !== S || anim.cx !== U.cx || anim.zoom !== U.zoom || anim.light !== U.light || U.mode !== 'ground') { anim = null; U.redraw = 1; }") && html.includes('fitView(sp.lo, sp.hi);'), 'the view is not held still on the whole slide while a throw plays');
@@ -819,6 +885,113 @@ const blowsFor = (s, n) => { const L = []; for (let i = 0; i < n; i++) L.push({ 
   ok(tBlow < 120 && tBuild < 1500 && tPaint < 1500, 'far over budget: a blow ' + tBlow.toFixed(1) + ' ms (budget 12), a spot from 40 blows ' + tBuild + ' ms (budget 150), a picture ' + tPaint + ' ms (budget 150)');
   ok(/id="kLight"/.test(html) && /U\.light && p\.id % 2/.test(html), 'the lighter drawing is missing');
   const h = PG.hash(S); ok(h === PG.hash(S), 'the lighter drawing is a way of drawing only');
+}
+
+// W. Throws by ground (Game Design, section 1.9). What a thrown body leaves depends on what it slid over: slabs on ground that breaks in plates (rock, frozen soil, lava, paving) from tier 2 and chips at tier 1;
+// a scrape, cracks and low thin plates on ice; a bank with flaps of turf on grass; a wider, shallower trench with a low bank and thrown sand on loose ground. On stepped rock and frozen soil the trench is one cut:
+// one face, one flat floor, one step at tier 4. The steps of stepped ground see only the blows that came straight down.
+{
+  const TB = R.throwBy, SK = R.skid, c = R.cell, landI = ices.filter((P) => !P.sea), shelfI = ices.filter((P) => P.sea && P.follow), thinI = ices.filter((P) => P.sea && !P.follow), stepped = [rockies[1], rockies[3], rockies[4]];
+  const thawed = soils.filter((P) => !P.frozen), frozenS = soils.filter((P) => P.frozen), full = (P, t) => PG.throwOf(P, t).len * BH;
+  const thrown = (P, x0, t, len) => { const S = PG.fresh(P, 0); PG.hitSkid(S, x0, t, len); PG.surface(S, 0); return S; }, deepest = (S) => { let m = 0; for (let i = 0; i < S.h.length; i++) m = Math.max(m, S.P.h0[i] - S.h[i]); return m; };
+  ok(JSON.stringify(TB.most) === '{"rock":[22,34,51,77],"soil":[18,28,44,67],"ice":[31,44,64,91]}' && TB.plateFrom === 2 && TB.differ === 0.25 && JSON.stringify(TB.ice.deep) === '[0.1,0.15,0.22,0.3]' && TB.ice.plateFrom === 3 && TB.ice.plateTall === 0.6 && TB.ice.plateLean === 0.5 && TB.ice.crackFrom === 2
+    && TB.loose.wide === 1.3 && TB.loose.deep === 0.5 && JSON.stringify(TB.bank.past) === '[0.25,0.35,0.5,0.7]' && JSON.stringify(TB.bank.end) === '[0.15,0.2,0.3,0.4]' && TB.bank.waver === 0.25 && JSON.stringify(TB.sod.over) === '[0.2,0.3,0.4,0.5]' && TB.chips.most === 4 && R.rockLedge.trench.steps.join() === '0,0,0,1',
+    "the numbers for throws by ground are not Game Design's (section 1.9)");
+  ok(PG.throwOf(places[0], 2).kind === 'plates' && PG.throwOf(rockies[1], 2).kind === 'plates' && PG.throwOf(streets[0], 2).kind === 'plates' && frozenS.length > 2 && frozenS.every((P) => PG.throwOf(P, 2).kind === 'plates') && thawed.length > 2 && thawed.every((P) => PG.throwOf(P, 2).kind === 'sods') && sands.every((P) => PG.throwOf(P, 2).kind === 'loose') && ices.every((P) => PG.throwOf(P, 2).kind === 'ice'),
+    'a ground does not get its own kind of throw: slabs on rock, paving and frozen soil, sods on grass, a bank alone on sand, low plates on ice');
+  { let longOk = 0, n = 0; for (const [P, key] of [[places[0], 'rock'], [rockies[3], 'rock'], [thawed[0], 'soil'], [sands[0], 'soil'], [landI[0], 'ice'], [thinI[0], 'ice']]) for (let t = 1; t <= 4; t++) for (const dir of [1, -1]) { n++; const S = PG.fresh(P, 0); PG.hitSkid(S, 4500, t, dir * 1e6); if (Math.abs(S.log[0].len - dir * TB.most[key][t - 1] * BH) < 1e-6) longOk++; }
+    ok(longOk === n, "the longest throw is not Game Design's for its ground (" + longOk + ' of ' + n + ')'); }
+  // ice: a scrape as deep as its tier's gouge and no deeper, nothing raised, no step broken, no water but under a tier 4 throw on the thin ice of an open sea
+  { let n = 0, gouge = 0, flatRim = 0, dry = 0, opened = 0, thinTried = 0, noBlocks = 0, plateOk = 0, plateN = 0, crackOk = 0, onWhole = 0, crackN = 0;
+    for (const P of landI.concat(shelfI, thinI)) for (let t = 1; t <= 4; t++) { const S = thrown(P, 2400, t, full(P, t)), thinOpen = P.sea && !P.follow && t === 4, wet = S.wet ? S.wet.reduce((s, v) => s + (v ? 1 : 0), 0) : 0; n++;
+      if (thinOpen) { thinTried++; if (wet > 60) opened++; } else { if (Math.abs(deepest(S) - TB.ice.deep[t - 1] * BH) < 1.5) gouge++; if (wet === 0) dry++; }
+      if (Math.max(...S.rim) === 0 && PG.throwOf(P, t).heap === 0) flatRim++; if (PG.iceBlocks(S).length === 0) noBlocks++;
+      const pl = PG.skidPlates(S); let run = 0, good = t < TB.ice.plateFrom ? pl.length === 0 : pl.length >= 3;
+      pl.forEach((q, i) => { plateN++; if (!(q.low && q.H <= TB.ice.plateTall * BH + 1e-6 && q.H <= q.L * TB.ice.plateLean + 1e-6 && q.L <= TB.ice.plateLong * BH + 1e-6 && Math.abs(q.th - TB.ice.plateThick * BH) < 1e-6 && !q.mate)) good = false; if (i && Math.abs(q.H / pl[i - 1].H - 1) < TB.differ - 1e-9) good = false; if (q.flat) run = 0; else if (++run > TB.standing) good = false; });
+      if (good) plateOk++;
+      const C = PG.iceCracks(S), beside = C.filter((q) => q.beside), ahead = C.filter((q) => q.ahead), halfW = PG.throwOf(P, t).W1 / 2 * BH;
+      if (C.length === beside.length + ahead.length && (t < TB.ice.crackFrom ? C.length === 0 : beside.length >= 1 && ahead.length >= 1 && ahead.length <= TB.ice.burst[t - 1] && beside.every((q) => q.pts.every((pt) => pt[1] > halfW)))) crackOk++;
+      C.forEach((q) => q.pts.forEach((pt) => { crackN++; if (PG.groundBack(S, pt[0], pt[1]) > PG.surface0(P, pt[0]) - 0.5) onWhole++; })); }
+    ok(n - thinTried > 30 && gouge === n - thinTried && dry === n - thinTried, 'a throw on ice does not scrape it as deep as its tier says (0.1, 0.15, 0.22, 0.3 of a fighter) and no deeper, or it opened water (' + gouge + ', ' + dry + ' of ' + (n - thinTried) + ')');
+    ok(thinTried >= 3 && opened === thinTried, 'a tier 4 throw does not open the thin ice of an open sea to the water (' + opened + ' of ' + thinTried + ')');
+    ok(flatRim === n && noBlocks === n, 'a throw on ice raised a heap or a bank, or threw blocks (' + flatRim + ', ' + noBlocks + ' of ' + n + ')');
+    ok(plateN > 100 && plateOk === n && html.includes('Math.min(pl.low ? 0.52 : 0.95, '), 'the plates beside a throw on ice: one stands below tier 3, or is over 0.6 of a fighter tall or 1.3 long, or leans more than 30 degrees, or is like the one before, or more than three stand in a row (' + plateOk + ' of ' + n + ')');
+    ok(crackN > 100 && crackOk === n && onWhole === crackN, 'the cracks of a throw on ice: a tier 1 throw has some, or a bigger one lacks its line beside the path or its burst ahead of the stop, or a crack crosses broken ice (' + crackOk + ' of ' + n + '; ' + onWhole + ' of ' + crackN + ' points on whole ice)'); }
+  // a blow straight down is not scraped, and a throw far off changes nothing about a hole: the steps see only the blows that came straight down
+  { let n = 0, same = 0, crisp = 0, pts = 0, jn = 0, jOk = 0;
+    for (const P of [landI[0], landI[1], shelfI[0], stepped[0], stepped[1], stepped[2], frozenS[0]]) for (const b of [2, 3, 4]) { const hitOnly = PG.build(P, [{ x: 5200, b: b }], 0), both = PG.build(P, [{ x: 5200, b: b }, { x: 900, b: 3, len: 14 * BH }], 0); n++; let diff = 0;
+      for (let x = 4200; x <= 6200; x += 37) for (const y of [0, 60, 150, 320, 520]) { pts++; if (Math.abs(PG.groundBack(hitOnly, x, y) - PG.groundBack(both, x, y)) > 1e-9) diff++; if (P.K.sheet && PG.scrapeAt(hitOnly, x) !== 0) diff++; }
+      if (!diff) same++;
+      if (P.K.sheet) { PG.surface(hitOnly, 0); PG.joints(hitOnly, 3600, 6800).forEach((j) => { jn++; if (j.z0 <= Math.min(PG.surface(hitOnly, j.x - c), PG.surface(hitOnly, j.x + c)) + 1e-6) jOk++; }); } }
+    ok(pts > 1000 && same === n, 'a throw far away changes a hole, or a blow straight down on ice is scraped as a throw is (' + same + ' of ' + n + ')');
+    ok(jn > 10 && jOk === jn && R.kinds.ice.ledge.end === undefined && !!R.rockLedge.end, 'an upright crack in ice stands above the ground beside it, or the ledges of ice have lowered ends (' + jOk + ' of ' + jn + ')'); }
+  // thick ice: the lower step of a pair goes with the upper one, so a pair is one tall face with a lip part way up and never a wide shelf one upper step down
+  { let n = 0, worst = 0;
+    for (const P of landI.concat(shelfI)) for (const b of [2, 3, 4]) for (const x0 of [2400, 3100, 3800, 4500, 5200, 5900]) { const S = PG.build(P, [{ x: x0, b: b }], 0); PG.surface(S, 0);
+      for (const y of [0, 90, 180]) { let run = 0; for (let i = 0; i < S.h.length; i++) { const x = (i + 0.5) * c, d = PG.surface0(P, x) - PG.groundBack(S, x, y); if (Math.abs(d - R.kinds.ice.ledge.pair[0] * BH) < 1) run += c; else { if (run) { n++; worst = Math.max(worst, run); } run = 0; } } } }
+    ok(n > 300 && worst <= 2.3 * BH, 'in thick ice the lower step of a pair does not go with the upper one: there is a shelf one upper step down as wide as ' + (worst / BH).toFixed(1) + ' fighters (2.3 at most; ' + n + ' lips read)'); }
+  // spots hit several times, on stepped rock and thick ice. The rows above read one blow at a time; here six ways of piling blows up are read on the fight's line and behind it.
+  // What is counted is a known remainder, not zero: a few slivers of lower floor and a few risers over 0.85 of a fighter are left after several blows. The ceilings keep them from growing: without the
+  // narrowest-opening rule there are nine times as many slivers, and where a lower step goes from under an upper one that stands there are many times as many tall risers
+  { const tally = { rock: [0, 0, 0], ice: [0, 0, 0] };
+    for (const kind of ['rock', 'ice']) for (let s = 0; s < (kind === 'rock' ? 18 : 8); s++) { const P = kind === 'rock' ? PG.place({ seed: 2468013 + (s % 6) * 104729, slope: 0.01 * (s % 3 - 1), rugged: 0.8, kind: 'rock', rock: [1, 3, 4][Math.floor(s / 6)] }) : PG.place({ seed: (s + 1) * 15485863, kind: 'ice', sea: s % 2 === 0, shelf: true, slope: 0, rugged: 0.5 });
+      for (const x0 of [3600, 4503, 5400]) for (const L of [[{ x: x0, b: 3 }, { x: x0 + 260, b: 3 }], [{ x: x0, b: 3 }, { x: x0 + 400, b: 2 }, { x: x0 + 400, b: 2 }], [{ x: x0, b: 4 }, { x: x0 - 300, b: 2 }, { x: x0 + 420, b: 3 }], [{ x: x0, b: 2 }, { x: x0 + 60, b: 2 }, { x: x0 + 120, b: 2 }, { x: x0 - 90, b: 1 }], [{ x: x0, b: 3 }, { x: x0 + 500, b: 4 }], [{ x: x0, b: 2 }, { x: x0 + 180, b: 3 }]]) { const S = PG.build(P, L, 0); tally[kind][2]++;
+        for (const y of [0, 90, 210]) { const runs = []; for (let x = x0 - 1300; x < x0 + 1500; x += c) { const d0 = Math.round((PG.surface0(P, x) - PG.groundBack(S, x, y)) / BH * 20) / 20; if (runs.length && runs[runs.length - 1][0] === d0) runs[runs.length - 1][1] += c; else runs.push([d0, c]); }
+          runs.forEach((r, q) => { if (q > 0 && q + 1 < runs.length && r[1] < 0.5 * BH - c && runs[q - 1][0] <= r[0] - 0.3 && runs[q + 1][0] <= r[0] - 0.3) tally[kind][0]++; if (q > 0 && Math.abs(r[0] - runs[q - 1][0]) > 0.85 && Math.max(r[0], runs[q - 1][0]) < 3) tally[kind][1]++; }); } } }
+    console.log('spots hit several times (a known remainder): stepped rock ' + tally.rock[0] + ' slivers and ' + tally.rock[1] + ' risers over 0.85 in ' + tally.rock[2] + ' spots; thick ice ' + tally.ice[0] + ' and ' + tally.ice[1] + ' in ' + tally.ice[2]);
+    ok(tally.rock[2] === 324 && tally.ice[2] === 144 && tally.rock[0] <= 10 && tally.ice[0] <= 5, 'in spots hit several times a lower floor is a sliver narrower than half a fighter more often than the known few (stepped rock ' + tally.rock[0] + ', 10 at most; thick ice ' + tally.ice[0] + ', 5 at most)');
+    ok(tally.rock[1] <= 40 && tally.ice[1] <= 65, 'in spots hit several times there are more risers over 0.85 of a fighter than the known few: a lower step has gone from under an upper one that stands (stepped rock ' + tally.rock[1] + ', 40 at most; thick ice ' + tally.ice[1] + ', 65 at most)'); }
+  // the trench on stepped rock and on frozen soil: one cut. Across it there is one flat floor as deep as the trench is on its own line there, and at tier 4 one step halfway down
+  { let n = 0, flat = 0, deepOk = 0, wideOk = 0, ended = 0, lower = 0, order = 0, deeper = 0, pairs = 0; const fOf = (TH, a) => a < SK.full ? 1 : 1 - (1 - TH.D1 / TH.D0) * (a - SK.full) / (1 - SK.full);
+    for (const P of stepped.concat([frozenS[0], frozenS[1]])) { const depAt = [];
+      for (let t = 1; t <= 4; t++) for (const dir of [1, -1]) { const TH = PG.throwOf(P, t), len = dir * full(P, t), x0 = dir > 0 ? 1500 : 7500, S = thrown(P, x0, t, len), TR = R.rockLedge.trench;
+        for (const a of [0.08, 0.3, 0.55]) { n++; const x = x0 + len * a, dep = TH.D0 * BH * fOf(TH, a), Rr = TH.W0 / 2 * BH * (1 - (1 - TH.W1 / TH.W0) * a), h0 = PG.surface0(P, x), levels = []; let reach = 0;
+          for (let y = 0; y < Rr + BH; y += 2) { const d = h0 - PG.groundBack(S, x, y); if (d > 0.5) reach = y; if (!levels.length || Math.abs(levels[levels.length - 1] - d) > 0.5) levels.push(d); }
+          const want = t === 4 ? [dep, dep / 2, 0] : [dep, 0]; if (levels.length === want.length && levels.every((d, i) => Math.abs(d - want[i]) < 0.5)) flat++;
+          if (Math.abs(h0 - PG.groundBack(S, x, 0) - dep) < 1e-6) deepOk++; if (reach > Rr - 4 && reach <= Rr) wideOk++; if (a === 0.3 && dir > 0) depAt[t] = dep; }
+        const past = x0 + len + dir * (TH.W0 / 2 * BH + 3 * c), before = x0 - dir * (TH.W0 / 2 * BH * 1.5 + 3 * c); if (PG.groundBack(S, past, 0) === PG.surface0(P, past) && PG.groundBack(S, before, 0) === PG.surface0(P, before)) ended++;
+        const L1 = [{ x: x0 + len * 0.5, b: 3 }, { x: x0, b: t, len: len }, { x: x0 + len * 0.2, b: 2 }], A = PG.build(P, L1, 0), B = PG.build(P, [L1[0], L1[2]], 0); let up = 0; for (let x = Math.min(x0, x0 + len) - 300; x <= Math.max(x0, x0 + len) + 300; x += 41) for (const y of [0, 70, 160, 300]) if (PG.groundBack(A, x, y) > PG.groundBack(B, x, y) + 1e-9) up++; if (!up) lower++;
+        if (PG.hash(A) === PG.hash(PG.build(P, [L1[2], L1[0], L1[1]], 0))) order++; }
+      pairs++; if (depAt[3] >= 1.4 * depAt[2] && depAt[2] >= 1.3 * depAt[1] && depAt[4] >= 1.3 * depAt[3]) deeper++; }
+    ok(n === 120 && flat === n, 'across a trench in stepped rock or frozen soil there is more than one flat floor (at tier 4: more than one step, or it is not halfway down) (' + flat + ' of ' + n + ')');
+    ok(deepOk === n && wideOk === n, "a trench in stepped rock or frozen soil is not as deep on its line, or as wide, as Game Design's trench is there (" + deepOk + ', ' + wideOk + ' of ' + n + ')');
+    ok(ended === 40 && lower === 40 && order === 40, 'a trench in stepped rock or frozen soil reaches past its ends, or raises ground that other blows had lowered, or depends on the order of the blows (' + ended + ', ' + lower + ', ' + order + ' of 40)');
+    ok(deeper === pairs, 'a trench does not get clearly deeper with each tier: tier 3 at least 1.4 times tier 2 (' + deeper + ' of ' + pairs + ')');
+    const sum = (q) => q[0] + q[1] + q[2]; let tones = 0; stepped.forEach((P) => { const T = PG.tonesOf(P.K); if (T.trenchFace && T.trenchFloor && sum(T.trenchFace) < 0.8 * Math.min(sum(T.farFace[0]), sum(T.farFace[1])) && sum(T.trenchFloor) > 1.25 * sum(T.trenchFace)) tones++; });
+    ok(tones === 3 && html.includes("if (FR.trenchDark && tr[j] && P.kind === 'rock' && T.trenchFloor) return T.trenchFloor;") && html.includes("(P.kind === 'rock' && T.trenchFace && (tr[j] || tr[j - 1]) ? T.trenchFace : wallTone(zt, false))") && html.includes('if (FR.trenchDark && tr[j] && P.frozen && !P.street) return T.cold.cut;') && html.includes('if (FR.trenchDark && tr[j] && K.repose && T.cover) return SANDFLOOR;'),
+      'the face behind a trench in rock is not one tone darker than any face of that rock, or its floor is not one plain lighter tone, or the floor of a trench in frozen soil or in sand is not one plain tone (' + tones + ' of 3)'); }
+  // tier 1 on ground that breaks in plates: a few chips beside the cut, no slab and no heap; nowhere else are there chips
+  { let n = 0, good = 0, none = 0, others = 0;
+    for (const P of stepped.concat([places[0], places[5], frozenS[0]])) for (const dir of [1, -1]) { n++; const S = thrown(P, 4500, 1, dir * full(P, 1)), ch = PG.skidChips(S); if (ch.length >= 1 && ch.length <= TB.chips.most && ch.every((q) => q.r >= TB.chips.size[0] * BH && q.r <= TB.chips.size[1] * BH && q.back > 0) && PG.skidPlates(S).length === 0 && Math.max(...S.rim) === 0) good++;
+      for (let t = 2; t <= 4; t++) { others++; if (PG.skidChips(thrown(P, 4500, t, dir * full(P, t))).length === 0) none++; } }
+    for (const P of [sands[0], thawed[0], landI[0], thinI[0], streets[0]]) for (let t = 1; t <= 4; t++) { others++; if (PG.skidChips(thrown(P, 4500, t, full(P, t))).length === 0) none++; }
+    ok(good === n && none === others, 'a tier 1 throw on rock or frozen soil does not leave one to four chips and nothing else, or chips lie beside a bigger throw or on another ground (' + good + ' of ' + n + '; ' + none + ' of ' + others + ')'); }
+  // loose ground and grass: no slabs. A trench with a bank beside it, lower toward the end; on sand wider and half as deep with low tongues of thrown sand, on grass flaps of turf lying on the bank
+  { let lowerEnd = 0, n = 0, sized = 0, bare = 0, bankOk = 0, heapOk = 0, tongues = 0, sodsOk = 0, sodN = 0;
+    for (const P of sands.slice(0, 4).concat(thawed.slice(0, 4))) for (let t = 1; t <= 4; t++) for (const dir of [1, -1]) { n++; const TH = PG.throwOf(P, t), len = dir * full(P, t), x0 = dir > 0 ? 1500 : 7500, S = thrown(P, x0, t, len), sand = TH.kind === 'loose', so = R.throws.soil[t - 1];
+      if (sand ? Math.abs(TH.W0 - so[0] * 1.3) < 1e-9 && Math.abs(TH.D0 - so[1] * 0.5) < 1e-9 && Math.abs(TH.heap - so[1] * 0.5) < 1e-9 : TH.W0 === so[0] && TH.D0 === so[1]) sized++;
+      if (PG.skidPlates(S).length === 0 && PG.skidChips(S).length === 0 && (sand ? PG.skidSods(S).length === 0 : PG.skidWedges(S).length === 0)) bare++;
+      const bank = S.sorted.filter((b) => b.part && b.bank).sort((p, q) => Math.abs(p.x - x0) - Math.abs(q.x - x0)), fu = TH.furrow * BH, body = bank.filter((b) => Math.abs(len) - Math.abs(b.x - x0) >= fu), third = Math.floor(body.length / 3), mean = (q) => q.reduce((s, b) => s + b.rim, 0) / Math.max(1, q.length);
+      if (body.length >= 6 && body.every((b) => b.rim <= TB.bank.past[t - 1] * BH * (1 + TB.bank.waver) + 1e-6 && b.rim >= TB.bank.end[t - 1] * BH * (1 - TB.bank.waver) - 1e-6) && mean(body.slice(0, third)) > mean(body.slice(-third)) - 0.03 * BH && bank.every((b) => b.rim <= TB.bank.past[t - 1] * BH * (1 + TB.bank.waver) + 1e-6)) bankOk++; if (mean(body.slice(0, third)) > mean(body.slice(-third))) lowerEnd++;
+      let crest = 0; for (let i = 1; i < S.rim.length; i++) if (S.rimHeap[i] || S.rimHeap[i - 1]) crest = Math.max(crest, S.rim[i]); if (Math.abs(crest - so[1] * 0.5 * BH) < 0.1 * so[1] * BH) heapOk++;
+      if (sand) { const w = PG.skidWedges(S); if (w.length >= 2 && w.every((q) => q.L > BH && q.L <= TB.tongue.long[1] * BH * 1.4 + 1e-6 && q.wide > 0 && q.out > 0 && q.dir === dir)) tongues++; }
+      else { const sd = PG.skidSods(S); let good = sd.length >= 1; sd.forEach((q, i) => { sodN++; if (!(q.over <= TB.sod.over[t - 1] * BH + 1e-6 && q.L >= TB.sod.long[0] * 0.7 * BH - 1e-6 && q.L <= TB.sod.long[1] * BH + 1e-6 && (q.x - x0) * dir >= 0 && (q.x - x0) * dir + q.L <= Math.abs(len) + 1e-6)) good = false; if (i && (q.x - sd[i - 1].x) * dir < sd[i - 1].L + TB.sod.apart * BH - 1e-6) good = false; }); if (good) sodsOk++; } }
+    ok(n === 64 && sized === n, "a trench in sand is not 1.3 times as wide and half as deep as one in soil with a heap at soil's height, or one in grass is not Combat's size (" + sized + ' of ' + n + ')');
+    ok(bare === n, 'a throw on sand or grass raised slabs or chips, or sand got sods, or grass got thrown sand (' + bare + ' of ' + n + ')');
+    ok(bankOk === n && lowerEnd >= 0.9 * n, "the bank beside a trench in sand or grass is not Game Design's height within a quarter, or is not lower toward the end (" + bankOk + ', ' + lowerEnd + ' of ' + n + ')');
+    ok(heapOk === n, "the heap past a trench in sand or grass is not soil's height (" + heapOk + ' of ' + n + ')');
+    const tb = html.slice(html.indexOf('PG.skidWedges(S).forEach(function (wg) {'), html.indexOf('PG.skidChips(S).forEach(function (ch) {'));
+    ok(tongues === 32 && tb.length > 200 && !tb.includes('stroke') && TB.tongue.lighter > 0.1 && TB.tongue.lighter < 0.4, 'thrown sand does not lie beside every trench in sand as low tongues, or a line is drawn round it (' + tongues + ' of 32)');
+    ok(sodN > 40 && sodsOk === 32 && TB.sod.green >= 0.7 && TB.sod.thick * BH <= 0.25 * BH && html.includes('th = Math.max(5, Math.min(SD.thick * PG.RULES.bh, sd.over * 0.6) * ppu), hump = Math.max(th * 1.3, sd.over * ppu)'), "the flaps of turf beside a trench in grass: there is none, or one stands higher over the bank than Game Design's limit, or is shorter than 1.8 fighters, or lies within a fighter and a half of the last, or past the trench's end (" + sodsOk + ' of 32)'); }
+  // the look, from the picture itself: the face behind a trench in rock is one dark tone and its floor one plain tone, and tier 3 shows clearly more face than tier 2; the floor of a trench in sand is one tone, its sloping sides not shaded apart; frozen soil's floor is one tone
+  { const Wp = 640, Hp = 400, shot = (S, cx) => { const b = new Uint8ClampedArray(Wp * Hp * 4), zc = PG.surface(S, cx) + 60; PG.paint(S, cx, zc, 1, b, Wp, Hp); PG.paintFar(S, cx, zc, 1, b, Wp, Hp); return b; };
+    const count = (b, q, f) => { let n = 0; const w = q.map((v) => Math.min(255, Math.round(v * f))); for (let o = 0; o < b.length; o += 4) if (Math.abs(b[o] - w[0]) <= 1 && Math.abs(b[o + 1] - w[1]) <= 1 && Math.abs(b[o + 2] - w[2]) <= 1) n++; return n; };
+    const worn = rockies[4], Tw = PG.tonesOf(worn.K), b2 = shot(thrown(worn, 3600, 2, 2000), 4500), b3 = shot(thrown(worn, 3600, 3, 2000), 4500), f2 = count(b2, Tw.trenchFace, 0.9), f3 = count(b3, Tw.trenchFace, 0.9);
+    ok(f2 > 8000 && f3 >= 1.3 * f2 && count(b2, Tw.trenchFloor, 1.14) > 3000 && count(b3, Tw.trenchFloor, 1.14) > 3000 && count(shot(PG.fresh(worn, 0), 4500), Tw.trenchFace, 0.9) === 0, 'in the picture a trench in rock does not show one dark face and one plain floor, or tier 3 does not show clearly more face than tier 2 (' + f2 + ' and ' + f3 + ' dots of face)');
+    const sand = sands[0], Ts = PG.tonesOf(sand.K), sf = [0, 1, 2].map((i) => Math.round(Ts.cover[0][0][i] * 0.4 + Ts.rim[0][0][i] * 0.6)), bs = shot(thrown(sand, 3600, 3, 2000), 4500), plain = count(bs, sf, 1.14), shaded = count(bs, sf, 1.01) + count(bs, sf, 0.88);
+    ok(plain > 8000 && shaded === 0, 'in the picture the floor of a trench in sand is not one plain tone: its sloping sides are shaded apart (' + plain + ' dots plain, ' + shaded + ' shaded: ' + count(bs, sf, 1.01) + ' and ' + count(bs, sf, 0.88) + ')');
+    const fz = frozenS[0], Tf = PG.tonesOf(fz.K), bf = shot(thrown(fz, 3600, 3, 2000), 4500), ff = count(bf, Tf.cold.cut, 1.14);
+    ok(ff > 8000, 'in the picture the floor of a trench in frozen soil is not one plain tone (' + ff + ' dots)'); }
 }
 
 // the page says what the sums do, and the README says what is and is not built

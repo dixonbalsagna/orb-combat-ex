@@ -5,8 +5,9 @@ extends SceneTree
 ## another match. A full hold = right stick toward held to its top stage by a person's fighter. For each: the tier, the rival's height at the release
 ## and at the landing, and whether it went along the ground, across or into a building. Holds with the rival over the sea at either moment are left out.
 ## "A throw that lands" is the game's own word for it (the cue's family "throw"): along the ground, or into a near building. One that bounces off steep
-## ground is still a throw that landed, never one that went across. For the throws along the ground it also prints how many were on ground under 35
-## degrees (the slope over the 2 bh ahead, as the blow lands, uphill counted up) and how many of those never slid within a second (section 9).
+## ground is still a throw that landed, never one that went across. For the throws along the ground it also prints how many were on ground between 35
+## degrees up and 35 down (the slope over the 2 bh ahead, as the blow lands) and how many of those never slid within a second (section 9). A steeper
+## drop is counted on its own line; a steeper rise is the wall the bounce is meant for.
 
 const SEND_WAIT: int = 240    # ticks after the release in which its blow must have sent, or it sent nothing
 const SLIDE_WAIT: int = 60     # a second: a throw that hasn't slid on the ground by then failed to slide
@@ -118,7 +119,7 @@ func _read(path: String, match_n: int) -> bool:
 			elif t - int(w.sent) >= SLIDE_WAIT or SimCore.ended(S):
 				if not SimCore.ended(S):
 					w.h.slid = false
-					if float(w.h.slope) < STEEP_DEG and not w.h.sea:
+					if absf(float(w.h.slope)) < STEEP_DEG and not w.h.sea:
 						print("NOSLIDE match=%d tick=%d slope=%.0f" % [w.h.match, w.h.rel, w.h.slope])
 				sliding.erase(w)
 		for s in range(S.fighters.size()):
@@ -245,12 +246,11 @@ func _report(matches: int) -> void:
 	var rate: float = landed_late / late if late > 0.0 else 0.0
 	print("  tiers 3 and 4 together: %d landed in %.2f minutes%s" % [landed_late, late, "" if late <= 0.0 else " = %.2f a minute" % rate])
 	print("  across with the rival 1 to 2 bh up: %d of %d counted holds%s" % [mid.size(), dry.size(), "" if dry.is_empty() else " (%.0f%%)" % (100.0 * mid.size() / dry.size())])
-	var flat: Array = dry.filter(func(h): return h.out == "along" and h.has("slid") and float(h.slope) < STEEP_DEG)
+	var flat: Array = dry.filter(func(h): return h.out == "along" and h.has("slid") and absf(float(h.slope)) < STEEP_DEG)
 	var stuck: int = flat.filter(func(h): return not h.slid).size()
-	print("  throws on ground under %.0f degrees: %d, of which %d failed to slide within a second%s" % [STEEP_DEG, flat.size(), stuck, "" if flat.size() >= NOSLIDE_N else " (under %d throws: no verdict on the bounce)" % NOSLIDE_N])
-	var drops: int = flat.filter(func(h): return not h.slid and float(h.slope) <= -STEEP_DEG).size()
-	if drops > 0:
-		print("    (a drop counts as under %.0f degrees here; %d of those failures were off a drop steeper than that)" % [STEEP_DEG, drops])
+	print("  throws on ground from %.0f degrees down to %.0f up: %d, of which %d failed to slide within a second%s" % [STEEP_DEG, STEEP_DEG, flat.size(), stuck, "" if flat.size() >= NOSLIDE_N else " (under %d throws: no verdict on the bounce)" % NOSLIDE_N])
+	var drops: Array = dry.filter(func(h): return h.out == "along" and h.has("slid") and float(h.slope) <= -STEEP_DEG)
+	print("  throws off a drop of %.0f degrees or more: %d, of which %d failed to slide within a second (counted apart)" % [STEEP_DEG, drops.size(), drops.filter(func(h): return not h.slid).size()])
 	if flat.size() >= NOSLIDE_N:
 		print("BOUNCE: %s" % ("more than 1 in 10 failed to slide: Game Design reopens the rule" if stuck * 10 > flat.size() else "1 in 10 or fewer failed to slide: the rule stands"))
 	if dry.size() < MIN_HOLDS:

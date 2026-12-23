@@ -427,6 +427,10 @@ Held readings are at 960 by 540 and 1024 by 768. Inside the failing seconds the 
 **Severity:** S4. **Owner:** Simulation. **Horizon:** private. **Closing step:** the same saved match shows one event at that tick, or a named push between the two.
 **Closed 2026-12-22, not a fault.** The push is a second blow: Simulation read the speeds as one, and replaying the saved match with `juggle_send` logged shows the third send of the juggle at tick 13703, after the bounce and before the glance. The smoke's probe now logs `juggle_send` and counts the next contact as a new meeting.
 
+### GB-036: a thrown pack body bounces off the same house twice on two ticks running
+
+**Found by:** QA 2026-12-22, smoking the built copy of `2438f49e5`; for Encounter after 26 December (EP). Pile-On for two, seed 14155797, ticks 14236 and 14237 (match 237.3 s), body 4, building 443, face `end`: two `bounce` events with the same speed in and out (270, 163), no send between. Once in 25 building hits. At most a doubled thud; not seen or heard. **Severity:** S4.
+
 ## Problems Orb reported in play, 2026-11-01 to 2026-11-09 (the 52 of `docs/ep/alpha/audit-2026-11-13/reads/RR-08.md`)
 
 Added 2026-11-14 (A-QA-03). Numbers `PR-001` to `PR-052` are RR-08's rows 1 to 52. Statuses are QA's reading from the records named; "not re-read at HEAD" means QA has not opened the thing since the report, so the status is the report's. **Severity** (A-QA-07): **S1 Blocker** a tester cannot start, finish, leave or report (a menu or pause that does not show, a crash, a lost save); **S2 Major** a fight moment the game promises fails or misleads, or control is taken from the player; **S3 Minor** looks or feels wrong and play goes on; **S4 Polish**. The proposed criterion X-35 reads S1 as "no open one on the candidate" and S2 as "every open one seen by Orb and carried by name". **Horizon** is the earliest release the bug blocks (private: Orb's own PC and LAN; web: a public page or pin; store: a store page). **Closing step** for every row: open it at its pin and at HEAD (read the code, data or a replay), mark it fixed with the commit, or leave it open with what is left.

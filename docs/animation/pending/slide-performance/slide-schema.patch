@@ -1,5 +1,5 @@
 diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
-index a65424d..052ac60 100644
+index 8e7dd14..ddaa1c0 100644
 --- a/tools/fixtures/cases.json
 +++ b/tools/fixtures/cases.json
 @@ -1658,6 +1658,67 @@
@@ -72,17 +72,17 @@ index a65424d..052ac60 100644
        "schema": "anim-wall-body.schema.json",
 diff --git b/tools/schemas/anim-slide.schema.json b/tools/schemas/anim-slide.schema.json
 new file mode 100644
-index 0000000..7b185db
+index 0000000..41c6adb
 --- /dev/null
 +++ b/tools/schemas/anim-slide.schema.json
-@@ -0,0 +1,37 @@
+@@ -0,0 +1,40 @@
 +{
 +  "$schema": "https://json-schema.org/draft/2020-12/schema",
 +  "$id": "meridian/anim-slide",
 +  "title": "anim-slide (schema \"anim.slide/1\")",
 +  "description": "data/anim/slide.json: the performed slide (docs/animation/slide-performance.md). Beats move on by the share of the starting slide speed still left; ticks are sixtieths of a second. Policy: closed except keys starting with an underscore.",
 +  "type": "object",
-+  "required": ["schema", "who", "weight", "short_below", "turn_at", "stand_at", "pitch_by", "ride_at", "min_ticks", "pitch_ticks", "blend_ticks", "gap_ticks", "crest_rise", "lead", "max_deg", "flat_ticks", "air_from", "air_to", "upright_slope", "air_beat_ticks", "hop_ticks", "stand_ticks", "claw_ticks", "claw_below", "rise_below"],
++  "required": ["schema", "who", "weight", "short_below", "turn_at", "stand_at", "pitch_by", "min_ticks", "pitch_ticks", "blend_ticks", "gap_ticks", "crest_rise", "lead", "max_deg", "flat_ticks", "air_from", "air_to", "upright_slope", "air_beat_ticks", "hop_ticks", "stand_ticks", "claw_ticks", "claw_below", "rise_below", "ride_ease", "tilt_ease", "swing_ticks", "swing_lift"],
 +  "properties": {
 +    "schema": { "const": "anim.slide/1" },
 +    "who": { "type": "array", "minItems": 1, "items": { "type": "string" } },
@@ -91,7 +91,6 @@ index 0000000..7b185db
 +    "turn_at": { "type": "number", "minimum": 0, "maximum": 1 },
 +    "stand_at": { "type": "number", "minimum": 0, "maximum": 1 },
 +    "pitch_by": { "type": "number", "minimum": 0, "maximum": 1 },
-+    "ride_at": { "type": "number", "minimum": 0, "maximum": 1 },
 +    "min_ticks": { "type": "integer", "minimum": 0 },
 +    "pitch_ticks": { "type": "integer", "minimum": 0 },
 +    "blend_ticks": { "type": "integer", "minimum": 1 },
@@ -107,6 +106,10 @@ index 0000000..7b185db
 +    "claw_ticks": { "type": "integer", "minimum": 0 },
 +    "claw_below": { "type": "number", "minimum": 0 },
 +    "rise_below": { "type": "number", "minimum": 0 },
++    "ride_ease": { "type": "number", "minimum": 0 },
++    "tilt_ease": { "type": "number", "minimum": 0 },
++    "swing_ticks": { "type": "integer", "minimum": 1 },
++    "swing_lift": { "type": "number", "minimum": 0 },
 +    "lead": { "type": "number", "minimum": 0 },
 +    "max_deg": { "type": "number", "minimum": 0, "maximum": 90 }
 +  },
@@ -114,10 +117,10 @@ index 0000000..7b185db
 +  "additionalProperties": false
 +}
 diff --git a/tools/schemas/map.json b/tools/schemas/map.json
-index d57dc55..379b470 100644
+index 3e7e446..a217f32 100644
 --- a/tools/schemas/map.json
 +++ b/tools/schemas/map.json
-@@ -803,6 +803,10 @@
+@@ -819,6 +819,10 @@
        "match": "data/anim/chain.json",
        "schema": "anim-chain.schema.json"
      },

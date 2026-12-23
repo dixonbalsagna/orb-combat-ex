@@ -1,0 +1,384 @@
+extends SceneTree
+## The throw along the ground under rollback (Netcode, 2026-12-22; docs/director/pending/ground-throw). The thrower's PC holds the right stick
+## toward the rival and lets go. The other PC hasn't heard of the release yet: it predicts the stick still held and runs on. The release reaches
+## it LATE ticks late, it runs those ticks again, and then it must have the match the thrower's PC has, and the one a single PC has that knew at
+## once: the same send, the same end of the slide, every tick's digest, the whole state's hash and the ground. Two sessions with the LAN game's
+## own settings, no transport: the inputs are handed across by hand, so how late they are is exact.
+##
+## Run: godot --headless --path . --script res://net/tools/throw_rollback_check.gd -- [--trial] [--stack] [--negative-control]
+## Cases: a standing rival at tier 1 and at tier 3 (thrown along the ground), and one over the sea (sent across).
+## --stack: on a tree with World's trench and slide-out (their parks of 22 December), both on, at tiers 3 and 4; both sticks also move for a few ticks
+## mid-slide, so each PC takes back ticks in which the ground was being dug. Implies --trial, which turns the trench and the slide-out on; stay-down is
+## the trench's own.
+## --trial: the same with Orb's trial switches all on (net/tools/trial.gd), as a build that is played has them.
+## --negative-control: from the release's arrival on, the other PC runs no tick again (NetSession.rollbackOn off), with everything before it
+## corrected as usual, so the one thing not run again is the release. Every case must then differ.
+
+const BH: float = 75.0
+const DELAY: int = 2        # the LAN game's input delay
+const LATE: int = 7         # ticks after the other PC has run the release's tick that the release reaches it
+const HOLD_FROM: int = 10   # the tick the stick goes across
+const AFTER: int = 30       # ticks compared past the slide's end
+const MOST: int = 1500      # the most ticks a case may take
+const SEED: int = 11
+const SETUP: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium", "v2": [true, true], "slots": ["PROTAGONIST", "RIVAL"]}
+const CASES: Array = [
+	{"what": "tier 1, a standing rival", "seat": 0, "tier": 1.0, "sea": false, "fam": "throw"},
+	{"what": "tier 3, a standing rival", "seat": 1, "tier": 3.0, "sea": false, "fam": "throw"},
+	{"what": "tier 3, a rival over the sea", "seat": 0, "tier": 3.0, "sea": true, "fam": "across"},
+]
+
+const MID: int = 4          # --stack: the ticks both sticks are held mid-slide
+const STACK_CASES: Array = [
+	{"what": "tier 3, a standing rival, on the trench", "seat": 1, "tier": 3.0, "sea": false, "fam": "throw"},
+	{"what": "tier 4, a standing rival, on the trench", "seat": 0, "tier": 4.0, "sea": false, "fam": "throw"},
+]
+
+var stack: bool = false
+var fails: int = 0
+var su: Dictionary = SETUP.duplicate(true)   # the match's setup; --trial adds the trial's per-match switches
+
+
+func ok(c: bool, what: String) -> void:
+	if not c:
+		fails += 1
+	print("%s  %s" % ["  ok" if c else "FAIL", what])
+
+
+func _init() -> void:
+	var negative: bool = "--negative-control" in OS.get_cmdline_user_args()
+	print("Orb Combat EX throw rollback check   Godot %s%s" % [Engine.get_version_info().string, "   negative control" if negative else ""])
+	stack = "--stack" in OS.get_cmdline_user_args()
+	var trial: bool = stack or "--trial" in OS.get_cmdline_user_args()
+	if trial:
+		var why: String = NetTrial.apply(true)
+		if why != "":
+			print("FAIL  " + why)
+			quit(1)
+			return
+		su.merge(NetTrial.SETUP, true)
+		su["horde"] = false
+		print("      %s" % NetTrial.line())
+	if stack:   # the trial setup's trench row and arm turn it on: asked here, so a tree without them cannot pass
+		var trench: GDScript = load("res://sim/world/trench.gd") if ResourceLoader.exists("res://sim/world/trench.gd") else null
+		if trench == null or not trench.on():
+			print("FAIL  --stack: the trial setup turned no trench on (World's trench and its row are needed)")
+			quit(1)
+			return
+		print("      trench on by the trial setup")
+	DirStick.throwForce = 1
+	var differed: int = 0
+	var cases: Array = STACK_CASES if stack else CASES
+	for c in cases:
+		differed += 1 if _case(c, negative) else 0
+	DirStick.throwForce = -1
+	if negative:
+		var good: bool = differed == cases.size() and fails == 0
+		print("%s  negative control: with the release heard and not run again, the two PCs differed in %d of %d cases" % ["PASS" if good else "FAIL", differed, cases.size()])
+		quit(0 if good else 1)
+		return
+	print("THROW ROLLBACK: %d check(s) failed" % fails)
+	quit(0 if fails == 0 else 1)
+
+
+## One case. True when the late PC ended up with a different match from the thrower's (what the control must see).
+func _case(c: Dictionary, negative: bool) -> bool:
+	var spec: Dictionary = c.duplicate()
+	spec["M"] = -1
+	var one: Dictionary = _alone(spec)   # one PC that knows at once: it finds where to stand and the tick the charge is full
+	if stack and not one.is_empty() and one.launched >= 0 and one.end >= 0:
+		spec.M = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+		one = _alone(spec)
+	if one.is_empty():
+		return false
+	if not negative:
+		ok(one.fam == c.fam and one.end >= 0, "%s: let go at tick %d, sent '%s' (%s); the slide ends at tick %d, the rival %s, %.1f bh on" % [c.what, spec.R, one.fam, one.plan, one.end, one.state, one.far / BH])
+	var F: int = one.end + AFTER if one.end >= 0 else int(spec.R) + 300
+	var seat: int = int(c.seat)
+	var Sa: SimState = _world(spec)
+	var Sb: SimState = _world(spec)
+	var a := NetSession.new(Sa, seat, DELAY, 2)       # the thrower's PC
+	var b := NetSession.new(Sb, 1 - seat, DELAY, 2)   # the other one
+	var recA: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}, "dug": {}}
+	var recB: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}, "dug": {}}
+	var rollsA: Array = []
+	var first: Dictionary = {}   # tick -> the thrower's second word as the other PC first ran it
+	var rolls: Array = []        # [the save it went back to, the other PC's frame]
+	var lateBy: int = -1         # ticks the other PC had run from the release's on, when the release reached it
+	var rolled: Array = []       # the rollback the release caused
+	for s in [a, b]:
+		NetLan.tune(s, null)
+		s.hashChecks = false
+	var usedB: Array = b.usedW   # not the session: a hook that holds its own session is never freed
+	a.beforeTick = func(S: SimState, t: int) -> void: _pin(S, t, spec)
+	b.beforeTick = func(S: SimState, t: int) -> void:
+		_pin(S, t, spec)
+		if not first.has(t):
+			first[t] = int(usedB[seat].get(t, 0))
+	a.perturb = func(S: SimState, t: int) -> void: _note(S, t, spec, recA)   # after every run of tick t: a re-run's replaces the one before
+	b.perturb = func(S: SimState, t: int) -> void: _note(S, t, spec, recB)
+	a.onRollback = func(s: int, f: int) -> void: rollsA.append([s, f])
+	b.onRollback = func(s: int, f: int) -> void: rolls.append([s, f])
+	for f in range(F + LATE + 60):
+		var heard: int = f - LATE   # the other side's input for this tick arrives now
+		var n: int = rolls.size()
+		if heard >= DELAY and a.hasInput(seat, heard):
+			if heard == int(spec.R):
+				lateBy = b.frame - heard
+				b.rollbackOn = not negative
+			b.addInput(seat, heard, a.inputFor(seat, heard), a.wordFor(seat, heard))
+		if heard >= DELAY and b.hasInput(1 - seat, heard):
+			a.addInput(1 - seat, heard, b.inputFor(1 - seat, heard), b.wordFor(1 - seat, heard))
+		if a.frame <= F:
+			var mine: Array = _stick(a.frame + DELAY, spec)
+			a.advance(mine[0], mine[1])
+		if b.frame <= F:
+			b.advance(_other(b.frame + DELAY, spec), 0)
+		if heard == int(spec.R) and rolls.size() > n:
+			rolled = rolls[n]
+	a.sync()
+	b.sync()
+
+	var apart: int = -1   # the first tick whose digest differs between the two PCs
+	var off: int = -1     # ... and between the thrower's and the one that knew at once
+	for t in range(F + 1):
+		if apart < 0 and recA.dig.get(t, "") != recB.dig.get(t, "-"):
+			apart = t
+		if off < 0 and recA.dig.get(t, "") != one.dig.get(t, "-"):
+			off = t
+	var hashA: String = str(SimHash.stateHash(Sa).gameplay)
+	var hashB: String = str(SimHash.stateHash(Sb).gameplay)
+	var same: bool = apart < 0 and hashA == hashB
+	if negative:
+		print("  %s: the two PCs first differ at tick %d (the release was tick %d); hashes %s, the ground %s" % [c.what, apart, spec.R, "the same" if hashA == hashB else "differ", "the same" if _ground(Sa, spec) == _ground(Sb, spec) else "differs"])
+	else:
+		var R: int = spec.R
+		var held: int = int(first.get(R, 0))
+		ok((held & 1) == 1 and (held & 4) == 0, "%s: the other PC first ran tick %d with the stick still held (word %d)" % [c.what, R, held])
+		ok(lateBy >= 6 and not rolled.is_empty() and int(rolled[0]) <= R and a.frame == F + 1 and b.frame == F + 1, "%s: the release reached it %d ticks late, and it went back to tick %d and ran them again (both at tick %d)" % [c.what, lateBy, int(rolled[0]) if not rolled.is_empty() else -1, F])
+		ok(apart < 0 and off < 0, "%s: every tick's digest the same on both PCs and on one that knew at once (first difference: between them %d, from it %d)" % [c.what, apart, off])
+		var fa: Array = recA.fam.values()
+		var fb: Array = recB.fam.values()
+		ok(fa == [one.fam] and fb == [one.fam] and recA.plan.values() == recB.plan.values() and _end(recA) == one.end and _end(recB) == one.end,
+			"%s: one send on each PC, the same ('%s' and '%s'), the slide ending at tick %d and %d" % [c.what, ",".join(fa), ",".join(fb), _end(recA), _end(recB)])
+		ok(hashA == hashB and hashA == one.hash and _ground(Sa, spec) == _ground(Sb, spec) and _ground(Sa, spec) == one.ground,
+			"%s: at tick %d the whole state's hash and the ground along the line are the same on all three (%s)" % [c.what, F, hashA.left(12)])
+		if stack:
+			var M: int = spec.M
+			var deep: Array = _dug(Sa, spec)
+			ok(float(deep[0]) >= 0.5 * BH and M > 0, "%s: the slide dug a trench, %.1f bh deep at the most, over %.0f bh of the line" % [c.what, deep[0] / BH, deep[1] * 40.0 / BH])
+			var ra: Array = rollsA.filter(func(r): return r[1] == M + LATE and r[0] <= M)
+			var rb: Array = rolls.filter(func(r): return r[1] == M + LATE and r[0] <= M)
+			var before: float = float(one.sums.get(M - 1, 0.0))
+			var after: float = float(one.sums.get(M + LATE - 1, 0.0))
+			ok(not ra.is_empty() and not rb.is_empty() and after > before, "%s: mid-slide, both PCs took back ticks %d to %d and ran them again, and the ground was being dug in them (%.1f bh of depth, summed every 40 units, added in that window)" % [c.what, M, M + LATE - 1, (after - before) / BH])
+	a.close()
+	b.close()
+	SimCore.dispose(Sa)
+	SimCore.dispose(Sb)
+	return not same
+
+
+## One PC: the stick held toward the rival until the charge is full, then let go. Fills in where the two stand (spec.x, way, y), the release
+## tick (spec.R) and the last tick they are held in place (spec.last), and returns what happened.
+func _alone(spec: Dictionary) -> Dictionary:
+	spec["x"] = 0.0
+	spec["way"] = 1.0
+	spec["y"] = 0.0
+	spec["R"] = MOST
+	spec["last"] = MOST
+	spec["g0"] = PackedFloat64Array()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, su.duplicate(true))
+	var spot: Array = _spot(S, bool(spec.sea), int(spec.seat))
+	SimCore.dispose(S)
+	if spot.is_empty():
+		ok(false, "%s: no place on this planet for it" % spec.what)
+		return {}
+	spec.x = spot[0]
+	spec.way = spot[1]
+	spec.y = spot[2]
+	S = _world(spec)
+	spec.g0 = _heights(S, spec)
+	var seat: int = int(spec.seat)
+	var rec: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}, "dug": {}}
+	var launched: int = -1
+	var end: int = -1
+	var from: float = spec.x
+	for t in range(MOST):
+		var A = S.fighters[seat]
+		if spec.R == MOST and t > HOLD_FROM + 2 and (DirBeamMove.stage(A) >= DirBeamMove._g(A, DirBeamMove.M_COUNT) and DirBeamMove._g(A, DirBeamMove.M_COUNT) > 0 if DirBeamMove.strikeOn() else t >= HOLD_FROM + 60):
+			spec.R = t
+		_pin(S, t, spec)
+		var mine: Array = _stick(t, spec)
+		var ins: Array = [NetSession.intentOf(NetSession.NEUTRAL, 0), NetSession.intentOf(NetSession.NEUTRAL, 0)]
+		if t >= DELAY:
+			ins[seat] = NetSession.intentOf(mine[0], mine[1])
+			ins[1 - seat] = NetSession.intentOf(_other(t, spec), 0)
+		SimCore.step(S, ins)
+		_note(S, t, spec, rec)
+		S.out.fx.clear()
+		S.out.feed.clear()
+		var D = S.fighters[1 - seat]
+		if launched < 0 and D.state == "launched":
+			launched = t
+			spec.last = t
+		elif launched >= 0 and end < 0 and D.state != "launched":
+			end = t
+		if end >= 0 and t >= end + AFTER:
+			break
+		if spec.R < MOST and launched < 0 and t > spec.R + 200:
+			break
+	var out: Dictionary = {"dig": rec.dig, "end": end, "state": String(S.fighters[1 - seat].state), "far": absf(SimWrap.sdx(from, S.fighters[1 - seat].x)),
+		"launched": launched, "sums": rec.dug, "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec)}
+	SimCore.dispose(S)
+	return out
+
+
+## A match with the two standing where the case puts them, the thrower a body and a quarter short of the rival.
+func _world(spec: Dictionary) -> SimState:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, su.duplicate(true))
+	var A = S.fighters[int(spec.seat)]
+	var D = S.fighters[1 - int(spec.seat)]
+	for f in S.fighters:
+		f.ai = null
+		f.hp = 100000.0
+		f.ki = 100.0
+	A.tier = float(spec.tier)
+	D.x = float(spec.x)
+	D.y = float(spec.y)
+	A.x = SimWrap.wrap(D.x - float(spec.way) * 95.0)
+	A.y = D.y
+	return S
+
+
+## Both held where they stand until the blow lands (Encounter's way, ground_throw_check.gd): a function of the state and the tick alone, so a
+## tick run again does it again.
+func _pin(S: SimState, t: int, spec: Dictionary) -> void:
+	var A = S.fighters[int(spec.seat)]
+	var D = S.fighters[1 - int(spec.seat)]
+	if t > int(spec.last) or D.state == "launched":
+		return
+	D.x = float(spec.x)
+	D.y = float(spec.y)
+	D.vx = 0.0
+	D.vy = 0.0
+	A.vx = 0.0
+	A.vy = 0.0
+	A.ki = 100.0
+
+
+## The thrower's inputs for tick t: [first word, second word].
+func _stick(t: int, spec: Dictionary) -> Array:
+	var i := SimIntent.new()
+	var R: int = int(spec.R)
+	if t >= HOLD_FROM and t <= R:
+		i.rsDir = SimStrikeRead.RIGHT if float(spec.way) > 0.0 else SimStrikeRead.LEFT
+		i.rsLevel = 3 if t >= HOLD_FROM + 60 or t == R else 0
+		i.rsStart = t == HOLD_FROM
+		i.rsHeld = t < R
+		i.rsRelease = t == R
+	if int(spec.M) >= 0 and t >= int(spec.M) and t < int(spec.M) + MID:
+		i.mx = 1.0
+	return [SimIntent.pack(i), SimIntent.pack2(i)]
+
+
+## The thrown player's first word for tick t: the stick at rest, but for --stack's mid-slide ticks.
+func _other(t: int, spec: Dictionary) -> int:
+	var i := SimIntent.new()
+	if int(spec.M) >= 0 and t >= int(spec.M) and t < int(spec.M) + MID:
+		i.mx = -1.0
+	return SimIntent.pack(i)
+
+
+## The ground's height every 40 units along the line.
+func _heights(S: SimState, spec: Dictionary) -> PackedFloat64Array:
+	var v := PackedFloat64Array()
+	for k in range(-10, 160):
+		v.append(WorldTerrain.groundY(S, SimWrap.wrap(float(spec.x) + float(spec.way) * 40.0 * float(k))))
+	return v
+
+
+## Against the ground before the throw: [the deepest drop, the samples dug a fifth of a body height or more, the drops summed].
+func _dug(S: SimState, spec: Dictionary) -> Array:
+	var now := _heights(S, spec)
+	var g0: PackedFloat64Array = spec.g0
+	var most: float = 0.0
+	var n: int = 0
+	var sum: float = 0.0
+	for k in range(now.size()):
+		var d: float = maxf(0.0, g0[k] - now[k])
+		most = maxf(most, d)
+		sum += d
+		n += 1 if d >= 0.2 * BH else 0
+	return [most, n, sum]
+
+
+## What tick t left: its digest, the rival's state, and the send and its plan if this tick made them.
+func _note(S: SimState, t: int, spec: Dictionary, rec: Dictionary) -> void:
+	rec.dig[t] = NetDesync.digest(S)
+	if stack:
+		rec.dug[t] = float(_dug(S, spec)[2])
+	rec.state[t] = String(S.fighters[1 - int(spec.seat)].state)
+	rec.fam.erase(t)
+	rec.plan.erase(t)
+	for e in S.out.fx:
+		if String(e.type) == "cue" and String(e.kind) == "stick_full_send" and int(e.actor) == int(spec.seat):
+			rec.fam[t] = String(e.source)
+		if String(e.type) == "launch_plan" and int(e.target) == 1 - int(spec.seat):
+			rec.plan[t] = String(e.chosen)
+
+
+## The first tick after the launch on which the rival isn't launched.
+func _end(rec: Dictionary) -> int:
+	var was: bool = false
+	var ticks: Array = rec.state.keys()
+	ticks.sort()
+	for t in ticks:
+		if rec.state[t] == "launched":
+			was = true
+		elif was:
+			return t
+	return -1
+
+
+## The ground's height every 40 units from behind the two to well past where a tier 3 send goes.
+func _ground(S: SimState, spec: Dictionary) -> String:
+	return _heights(S, spec).to_byte_array().hex_encode().md5_text()
+
+
+## [x, the way, the rival's height]: open flat ground with no building on the line (Encounter's test), or open sea, half a body height up.
+## The second seat's case takes the next place along.
+func _spot(S: SimState, sea: bool, skip: int) -> Array:
+	var steep: float = tan(deg_to_rad(16.0)) * 256.0
+	var last: float = -1.0e9
+	var found: int = 0
+	for i in range(int(SimConst.W / 80.0)):
+		var x: float = SimWrap.wrap(float(i) * 80.0)
+		var way: float = 1.0
+		if absf(SimWrap.sdx(last, x)) <= 1500.0:
+			continue
+		var good: bool = true
+		if sea:
+			for k in range(-10, 60):
+				var xk: float = SimWrap.wrap(x + way * 32.0 * float(k))
+				if not WorldTerrain.seaAt(S, xk) or WorldWater.surfaceAt(S, xk) <= WorldTerrain.groundY(S, xk) + 1.0:
+					good = false
+					break
+		else:
+			if not WorldStructures.along(S, SimWrap.wrap(minf(x - way * 300.0, x + way * 3500.0)), SimWrap.wrap(maxf(x - way * 300.0, x + way * 3500.0)), 10.0).is_empty():
+				continue
+			for k in range(-4, 108):
+				var xk: float = SimWrap.wrap(x + way * 32.0 * float(k))
+				var g: float = WorldTerrain.groundY(S, xk)
+				if WorldTerrain.seaAt(S, xk) or WorldWater.surfaceAt(S, xk) > g + 1.0 or absf(g - WorldTerrain.groundY(S, SimWrap.wrap(xk - way * 256.0))) > steep:
+					good = false
+					break
+		if not good:
+			continue
+		last = x
+		found += 1
+		if found > skip:
+			return [x, way, WorldWater.surfaceAt(S, x) + 0.5 * BH if sea else WorldTerrain.groundY(S, x)]
+	return []

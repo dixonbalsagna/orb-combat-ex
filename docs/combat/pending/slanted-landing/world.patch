@@ -1,23 +1,23 @@
 diff --git a/data/biomes/trench.json b/data/biomes/trench.json
-index 168f466c..f7a7e0bb 100644
+index e62aaf7..78bb360 100644
 --- a/data/biomes/trench.json
 +++ b/data/biomes/trench.json
-@@ -113,5 +113,9 @@
-  },
+@@ -114,5 +114,9 @@
   "cutFromFloor": true,
   "eraseFrom": 0.6,
-- "maxSide": 0.95
-+ "maxSide": 0.95,
+  "maxSide": 0.95,
+- "stayDown": true
++ "stayDown": true,
 + "split": {
 +  "enabled": false,
 +  "_note": "Combat, docs/combat/blows-on-ground.md section 4 (the EP's ruling of 2026-12-21). On, with the switch at the top on too: a slanted landing leaves a bowl where it touched, by the part of its force going into the ground, and a trench by the part going along it, instead of only one or the other either side of 70 degrees. A slam (70 degrees and up) and the body's own path are as they were"
 + }
  }
 diff --git a/sim/world/contact.gd b/sim/world/contact.gd
-index 4a5c4d76..636b3a5a 100644
+index b913a7a..3eaf804 100644
 --- a/sim/world/contact.gd
 +++ b/sim/world/contact.gd
-@@ -829,6 +829,7 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
+@@ -831,6 +831,7 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
  			b.spin = _spinFor(b, vt)
  			info["k"] = "bounce"
  			info["n"] = int(b.bounces)
@@ -25,7 +25,16 @@ index 4a5c4d76..636b3a5a 100644
  			info["keep"] = SimDetMath.hypot(vxn2, vyn2) / maxf(sp, 1.0e-9)
  			ev.append(info)
  			ev.append({"k": "left_ground", "cause": "bounce", "x": b.x, "y": g, "vx": b.vx, "vy": b.vy, "speed": SimDetMath.hypot(vxn2, vyn2), "slope": s})
-@@ -1128,6 +1129,7 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
+@@ -844,6 +845,8 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
+ 			b.tumbleT = maxi(0, K_TUMT - K_TAILT)
+ 			b.capped = true
+ 	b.dir = dir
++	if first and not b.feet and WorldTrench.splitOn():
++		b.E *= 1.0 - sin2   # the split: his trench is dug by the force along the ground (_contact keeps it so), and stayDown asks how deep that one is
+ 	b.vN = absf(vt) / q
+ 	b.vx = dir * b.vN * tv
+ 	b.vy = 0.0
+@@ -1164,6 +1167,7 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
  	_hk = hookOf(S, f)   # biomes W6: the plan's biome fields for this tick ({} for nearly every launch)
  	var by = f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
  	var b: Body = toBody(S, f)
@@ -33,7 +42,7 @@ index 4a5c4d76..636b3a5a 100644
  	var ev: Array = _ev
  	ev.clear()
  	f.contactT = mini(f.contactT + 1, CONTACT_MAX)   # saturating ticks since the last contact (the early-recovery window)
-@@ -1158,6 +1160,7 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
+@@ -1194,6 +1198,7 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
  			_skateCheck(S, f, b)
  	for e in ev:
  		_apply(S, f, by, b, e)
@@ -41,7 +50,7 @@ index 4a5c4d76..636b3a5a 100644
  	if b.done:
  		_finish(S, f, by, b)
  	_hk = _NO_HOOK
-@@ -1198,6 +1201,83 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
+@@ -1237,6 +1242,83 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
  			f.slideAcc = 0.0
  
  
@@ -125,7 +134,7 @@ index 4a5c4d76..636b3a5a 100644
  ## Wear is paid through here: a journey takes at most K_WCAP of its single-impact budget (the first contact's speed times 0.018) in all.
  static func _pay(S: SimState, f, by, amount: float) -> void:
  	if amount <= 0.0:
-@@ -1283,6 +1363,11 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
+@@ -1322,6 +1404,11 @@ static func _contact(S: SimState, f, by, b: Body, e: Dictionary) -> void:
  	var cArea: float = 0.22 + 0.12 * tier
  	var area: float = 0.0
  	var reached: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(f.slideE)   # what this contact's mark reaches: the trench's half width, or the bowl's radius below
@@ -137,7 +146,7 @@ index 4a5c4d76..636b3a5a 100644
  	if first:
  		area = sp * cArea * (K_AREA_SLAM if k == "slam" else K_AREA_TOUCH)
  	elif not f.hopped:   # after a hard slam's hop the slam has paid the whole budget; otherwise a later contact pays by the speed it removes
-@@ -1366,6 +1451,8 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
+@@ -1405,6 +1492,8 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
  		f.skateTv = b.launchT
  		b.end = "stop"
  	var how: String = b.end
@@ -146,7 +155,7 @@ index 4a5c4d76..636b3a5a 100644
  	var E: float = f.slideE
  	if how == "wall":
  		pass
-@@ -1418,6 +1505,7 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
+@@ -1457,6 +1546,7 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
  ## is, as a recovery. journey_end says so (kind "brake"), the flight's aim and chain are released, and he is free, with
  ## the speed he has (SimBrake has divided the traversal factor out of it).
  static func brakeEnd(S: SimState, f, kind: String = "brake") -> void:
@@ -154,7 +163,7 @@ index 4a5c4d76..636b3a5a 100644
  	var je := SimFx.contactEvent(S, "journey_end", f, f.x, f.y, SimDetMath.hypot(f.vx, f.vy))
  	je.contacts = f.jContacts
  	je.lips = f.jLips
-@@ -1444,6 +1532,7 @@ static func brakeEnd(S: SimState, f, kind: String = "brake") -> void:
+@@ -1483,6 +1573,7 @@ static func brakeEnd(S: SimState, f, kind: String = "brake") -> void:
  ## the slide so far is paid and recorded as a skid's end would be, and the journey ends where he is, as the brake's
  ## does (journey_end kind "recoil"). He is free, at rest: the director carries him through his flip.
  static func recoilEnd(S: SimState, f) -> void:
@@ -164,10 +173,10 @@ index 4a5c4d76..636b3a5a 100644
  		if f.slideAcc > 0.0:
 diff --git a/sim/world/tools/split_landing_check.gd b/sim/world/tools/split_landing_check.gd
 new file mode 100644
-index 00000000..67dd6c14
+index 0000000..cc6c17f
 --- /dev/null
 +++ b/sim/world/tools/split_landing_check.gd
-@@ -0,0 +1,204 @@
+@@ -0,0 +1,219 @@
 +extends "res://sim/world/tools/check_base.gd"
 +## A slanted landing is part bowl, part trench by its angle (WorldTrench split, data/biomes/trench.json; docs/combat/blows-on-ground.md section 4). Ends on "SPLIT: N check(s) failed".
 +##   godot --headless --path . --script res://sim/world/tools/split_landing_check.gd [-- --negative-control]
@@ -327,6 +336,8 @@ index 00000000..67dd6c14
 +	control = OS.get_cmdline_user_args().has("--negative-control")
 +	ok(WorldTrench.dataErrors().is_empty() and not WorldTrench.splitOn() and WorldTrench.data().split.enabled == false, "the split is off in the data")
 +	WorldTrench.setOn(true)
++	var stay: bool = bool(WorldTrench.data().get("stayDown", false))
++	WorldTrench.data()["stayDown"] = false   # these rows ask what the marks do to the body; stayDown is meant to change its way, and has its own rows below
 +	for tier in [1.0, 2.0, 3.0, 4.0]:
 +		for deg in [15.0, 30.0, 45.0, 60.0]:
 +			var was: Dictionary = _throw(false, deg, tier)
@@ -353,6 +364,19 @@ index 00000000..67dd6c14
 +				ok(absi(now.ends.size() - was.ends.size()) <= 2 and apart <= 37.5 and now.end == was.end, say + "he goes the same way to the same place (%d ticks, %d without; %.1f apart; %s, %s)" % [now.ends.size(), was.ends.size(), apart, now.end, was.end])
 +			ok(now.steep < 1.0, say + "the steepest step of the marks rises %.2f" % now.steep)
 +			ok(now.second != "" and now.second != "wall", say + "a second body crosses them (its end: %s)" % now.second)
++	WorldTrench.data()["stayDown"] = true
++	var other: int = 0
++	var most: float = 0.0
++	for tier in [1.0, 2.0, 3.0, 4.0]:
++		for deg in [15.0, 30.0]:
++			var bare: Dictionary = _throw(false, deg, tier)
++			var both: Dictionary = _throw(not control, deg, tier)
++			var gone: float = absf(SimWrap.sdx(bare.ends[-1][0], both.ends[-1][0]))
++			other += 1 if gone > 37.5 else 0
++			most = maxf(most, gone)
++			ok(both.bowls.size() == 1 and both.bowls[0][3] >= 0.97 * both.bowls[0][1] and both.steep < 1.0, "tier %d, %d degrees, stayDown on: one bowl, opened behind him, the steepest step %.2f (%d dug)" % [int(tier), int(deg), both.steep, both.bowls.size()])
++	print("  note: with stayDown on, %d of 8 skids end over half a body from where they do without the split, %.0f units at most (its trench is shallower, so it cuts a lower hop)" % [other, most])
++	WorldTrench.data()["stayDown"] = stay
 +	for cut in ["brake", "recoil", "hit"]:
 +		var c: Dictionary = _throw(not control, 30.0, 3.0, false, cut)
 +		var went: float = (c.speed / WorldCrater.IMPACT_SPEED_REF) * (c.speed / WorldCrater.IMPACT_SPEED_REF) * c.sin2
@@ -373,7 +397,7 @@ index 00000000..67dd6c14
 +	print("SPLIT: %d check(s) failed" % bad)
 +	end_check(0 if bad == 0 else 1)
 diff --git a/sim/world/trench.gd b/sim/world/trench.gd
-index 9e1bc38f..680680f4 100644
+index 74f50da..4f4ef83 100644
 --- a/sim/world/trench.gd
 +++ b/sim/world/trench.gd
 @@ -16,6 +16,7 @@ static var _errors: Array = []
@@ -414,20 +438,20 @@ index 9e1bc38f..680680f4 100644
  
  
 diff --git a/tools/schemas/biomes-trench.schema.json b/tools/schemas/biomes-trench.schema.json
-index 8648eddd..2bde014e 100644
+index a3059c9..9aa4077 100644
 --- a/tools/schemas/biomes-trench.schema.json
 +++ b/tools/schemas/biomes-trench.schema.json
-@@ -15,7 +15,8 @@
-   "heap",
+@@ -16,7 +16,8 @@
    "cutFromFloor",
    "eraseFrom",
--  "maxSide"
-+  "maxSide",
+   "maxSide",
+-  "stayDown"
++  "stayDown",
 +  "split"
   ],
   "properties": {
    "schema": {
-@@ -28,6 +29,22 @@
+@@ -29,6 +30,22 @@
     "type": "boolean",
     "description": "false: trenches are as they were."
    },
@@ -451,7 +475,7 @@ index 8648eddd..2bde014e 100644
     "type": "object",
     "additionalProperties": false,
 diff --git a/tools/world-checks.json b/tools/world-checks.json
-index 98375eb9..e393b16d 100644
+index 98375eb..e393b16 100644
 --- a/tools/world-checks.json
 +++ b/tools/world-checks.json
 @@ -3,7 +3,7 @@

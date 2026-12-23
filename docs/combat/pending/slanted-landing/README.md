@@ -22,11 +22,13 @@ Combat, 21 December 2026, on the Executive Producer's ruling. The why is in `doc
 
 ## The patches
 
-They go on top of World's `trench-by-force.patch` and `grant-tools-cases.patch`, as committed in 93d2fdf04. All ten ground patches (World's two, these two, `slam-crater`'s three and `beam-line`'s three) apply one after another on that commit.
+**Run on World's current stack, 22 December 2026, f4c7cc53a.** Apply in this order: World's `trench-by-force`, its `grant-tools-cases`, `trench-paths`, `trench-nose`, `stay-down`, `slide-out` with its two grants, the throw (`ground-throw.patch`, then `ground-throw-2.patch`), then these two. The throw isn't needed. It was there because it lands first and touches `launch.gd` too.
+
+**With World's stay-down on, the trench is dug by the slide's share of the force,** not all of it. The check runs its older rows with stay-down off, and 8 with it on.
 
 | Patch | sha1 | Owner | What |
 | :--- | :--- | :--- | :--- |
-| `world.patch` | d3d3e38641c7 | World | `contact.gd`, `trench.gd`, `trench.json` `split`, its schema, the check, and its line in `tools/world-checks.json` |
+| `world.patch` | 022f8636f497 | World | `contact.gd`, `trench.gd`, `trench.json` `split`, its schema, the check, and its line in `tools/world-checks.json` |
 | `encounter.patch` | d555f1623560 | Encounter | One line in `launch.gd`: a body hit again in mid-skid leaves its bowl before the new launch overwrites the old one |
 
 No new state, so nothing changes in the match's hash with it off.
@@ -39,22 +41,27 @@ No new state, so nothing changes in the match's hash with it off.
 
 ## Gates
 
-**This does not prove World's trench.** The path row below compares this switch on and off with the trench on both times. World's own `trench_check` compares the trench on and off, and it fails 3 rows, with or without this on top: 4 of 12 skids differ, by up to 31 steps and 224 units. World looks at that first after the reset, and everything here is then run again.
-
-**`split_landing_check` passes: 123 rows, 0 failed** (22 December, 00:31), at 15°, 30°, 45° and 60° and four tiers.
-
-| | Result |
+| What ran | Result |
 | :--- | :--- |
-| The body's path, this switch on against off | All 12 skids last the same number of steps and end within 0.1 units |
+| `split_landing_check`, main's data: 15°, 30°, 45° and 60°, four tiers | 131 rows, 0 failed. Its negative control fails 72, as it should |
+| The same with World's slide-out at 900, as in Orb's copy | 0 failed |
+| World's `trench_check`, `field_trench_check` and `slide_out_check`, this in and off | 0 failed. (`trench_check` failed 3 rows before World's mend) |
+| The 24 throws along the ground at Orb's settings, this on against off | Every slide the same length to the body height |
+| Switch off, against the same tree without these patches, 18,000 ticks: on main's data, and at Orb's settings with World's trench on | The same to the bit, both |
+| Director load, data check | Pass. (The data check needs Tools' schema patch for the throw's switch) |
+
+What the check's rows say:
+
+| | |
+| :--- | :--- |
+| The body's path, this switch on against off | Every skid lasts the same number of steps and ends in the same place |
 | The bowl's depth | Within 2% of what the same blow digs in untouched ground, at every angle |
-| The 45° rule | The steepest step is 0.88, where 1 would stop a skid |
+| The 45° rule | The steepest step is 0.73, where 1 would stop a skid |
 | A second body across the marks | Crosses all sixteen, and never ends on a wall |
 | Cut short by the brake, a flip or a new hit | One bowl each, behind the body |
-| Ending on the very step it passes its bowl | One bowl. World found that the version before this lost it, and the new row fails on that version |
+| Ending on the very step it passes its bowl | One bowl |
 | A slam at 80° | Unchanged |
-
-The data check (373 files, 0 errors) and `load_split` pass. The negative control fails 63 rows, as it should; it ran before the last row was added.
 
 **What it took.** The first version failed 16 rows. World fixed two causes in `trench-by-force`: a trench piece reached ahead of the body, and a new dig counted the trench it was about to take away as depth already there. The second version failed 12, all on the path, and that cause was here: the bowl opened at 1.3 radii, inside the ground it levels, and it opened at once when the body hopped.
 
-Owed after those: the world job, a golden run with it off, Rendering's 15 checks, and the look gate at 30°, 45° and 60°.
+Owed when it lands: the world job, a golden run with it off, Rendering's 15 checks, and the look gate at 30°, 45° and 60°.

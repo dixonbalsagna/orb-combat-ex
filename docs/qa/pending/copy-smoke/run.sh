@@ -13,6 +13,7 @@
 # crashn  the same with Normal, the comparison for health lost.
 # endcard GB-033: a Pile-On end card, script errors counted. Always on the tree: the released program swallows them.
 # two     two players join a Pile-On (the earlier smoke's case).
+# A named seed (QSEED) gives the run its own pilot dice and its own planet and landing place; QOLD=1 runs it as before 22 December.
 # The verdict lines go to <work>/copysmoke-<commit>/verdict.txt. One Godot job at a time.
 set -u
 repo="$(cd "$(dirname "$0")/../../../.." && pwd)"
@@ -41,7 +42,10 @@ if [ ! -f "$tree/.ready" ]; then
   bash tools/godot-run.sh --class short --time-limit 900 --path "$tree" --import > "$S/logs/import.log" 2>&1 || { say "FAIL import (logs/import.log)"; exit 1; }
   touch "$tree/.ready"
 fi
-printf '[autoload]\n\nQProbe="*%s"\n' "$(W "$here/q_probe.gd")" > "$tree/override.cfg"
+# the probe is copied, so an edit while a run is on does not change it, and it is parsed on this commit before anything is run
+cp "$here/q_probe.gd" "$S/probe/q_probe.gd" || exit 1
+printf '[autoload]\n\nQProbe="*%s"\n' "$(W "$S/probe/q_probe.gd")" > "$tree/override.cfg"
+ORB_RUN_DATA="$S/data/check" bash tools/godot-run.sh --class "${QCLASS:-short}" --time-limit 300 --path "$tree" --headless --check-only --script "$(W "$S/probe/q_probe.gd")" > "$S/logs/check-probe.log" 2>&1 || { say "FAIL the probe does not load on this commit, nothing run (logs/check-probe.log)"; exit 1; }
 
 game=""
 if [ "$zip" != - ]; then
@@ -65,9 +69,10 @@ one() {   # $1 = case
   if [ -n "$game" ] && [ "$c" != endcard ]; then
     bash tools/godot-run.sh --class "${QCLASS:-short}" --time-limit "${QLIMIT:-900}" --program "$game" --max-fps 60 -- --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
   else
-    bash tools/godot-run.sh --class "${QCLASS:-short}" --time-limit "${QLIMIT:-900}" --path "$tree" ${QFIXED:+--fixed-fps 60} --max-fps 60 -- ${QSEED:+--q-seed=$QSEED} ${QELIG:+--q-elig=$QELIG} ${QCAP:+--q-cap=$QCAP} --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
+    bash tools/godot-run.sh --class "${QCLASS:-short}" --time-limit "${QLIMIT:-900}" --path "$tree" ${QFIXED:+--fixed-fps 60} --max-fps 60 -- ${QSEED:+--q-seed=$QSEED} ${QOLD:+--q-old=1} ${QELIG:+--q-elig=$QELIG} ${QCAP:+--q-cap=$QCAP} --q-case="$c" --q-token="copysmoke" --q-keys="$(W "$S/probe/keys.json")" > "$log" 2>&1
   fi
   local code=$? errs
+  if grep -qE "Failed to load script|Failed to instantiate an autoload" "$log"; then say "FAIL $c: the probe did not load; stopping (logs/$c.log)"; exit 1; fi
   errs=$(grep -cE "SCRIPT ERROR|Parse Error" "$log")
   say "== $c exit=$code script_errors=$errs $(date +%H:%M)"
   grep -E "^Q (page|beam|send|release|hit|saved|join |SMOKE|FAIL|switch|setup pace|crash [a-z]+ sim_pace|refused|result|partner)" "$log" | tee -a "$V"

@@ -2,7 +2,8 @@
   "_about": "Which runs may open a window on Orb's PC (Orb's decision of 2026-12-21; tools/machine/window-guard.mjs, docs/tools/window-launcher.md): picture and clip capture and native frame benches only. Checks stay headless. A script is named here with the argument that marks it as a capture or bench run (`needs`); a built program (--program) opens a window only with one of programFlags. Adding a tool is a change to this file, which is Tools'.",
   "scripts": {
     "res://tools/flash/flash_worst.gd": { "needs": "--capture", "why": "Tools' native capture: plays a worst case and takes a picture of every tick (ADR 0016, spike (a); docs/tools/browser-retirement-plan.md section 4)" },
-    "res://tools/ground/workbench.gd": { "needs": "--capture", "why": "The ground workbench's pictures: every kind of ground hit by every kind of blow, on a contact sheet (docs/tools/ground-workbench.md)" }
+    "res://tools/ground/workbench.gd": { "needs": "--capture", "why": "The ground workbench's pictures: every kind of ground hit by every kind of blow, on a contact sheet (docs/tools/ground-workbench.md)" },
+    "res://sim/world/tools/planet_shots.gd": { "needs": "--capture", "why": "World's stills of planets 4, 5, 7, 9 and 11 in the real game, three views each (script sha1 3c388a9c, docs/world/pending/planet-shots); take this row out after its capture" }
   },
   "programFlags": ["--bench", "--write-movie"]
 }

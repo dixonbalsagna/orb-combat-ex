@@ -60,7 +60,7 @@
     <fieldset>
       <legend>Hit the ground</legend>
       <div class="row" id="blows"></div>
-      <p class="hint">On the ground, point and click to hit there. Drag along the ground to throw a body along it: it leaves a scoop, a trench and a heap. <kbd>1</kbd> to <kbd>5</kbd> pick the blow. <kbd>A</kbd> and <kbd>D</kbd> walk along. <kbd>Z</kbd> and <kbd>X</kbd> move closer and further.</p>
+      <p class="hint">On the ground, point and click to hit there. Drag along the ground to throw a body along it: what it leaves depends on the ground. <kbd>1</kbd> to <kbd>5</kbd> pick the blow. <kbd>A</kbd> and <kbd>D</kbd> walk along. <kbd>Z</kbd> and <kbd>X</kbd> move closer and further.</p>
       <div class="row"><button id="bMend">Mend this spot</button> <button id="bAgain">Play it again</button> <button id="bSlow">Slow</button></div>
       <p class="hint">A hit or a throw plays at the game's speed. Slow plays the last one again at a quarter of it.</p>
     </fieldset>
@@ -807,20 +807,20 @@ var PG = (function () {
       // sand: loose sand over the same kind of bedded rock. A crater in it is wider and shallower than in rock by the ground toy's own shares (sand against rock), it has no slabs,
       // and sand cannot stand steeper than its angle of repose: where a cut leaves it steeper, it slumps. Deep enough, a blow reaches the rock underneath.
       sand: { name: 'sand', steep: 2.2, cover: [280, 640], repose: 0.6, size: { R: 1, D: 1 },
-              sizes: [[3.5, 1.1], [4.9, 1.5], [6.8, 2.1], [9.5, 2.9]], pit: 0.55, rest: [0.7, 140],      // Game Design's holes. The blow digs a steep pit 0.55 as wide; its walls slide at once to rest, between 0.7 and 1 of the steepest sand can stand, so the hole ends about as wide as sized and its walls are uneven
+              sizes: [[3.5, 1.1], [4.9, 1.5], [6.8, 2.1], [9.5, 2.9]], pit: 0.55, rest: [0.7, 140], rim: [0, 0, 0, 0], rimTone: '#bfa372',      // Game Design's holes. The blow digs a steep pit 0.55 as wide; its walls slide at once to rest, between 0.7 and 1 of the steepest sand can stand, so the hole ends about as wide as sized and its walls are uneven
 
               coverTones: [['#dcc38f', '#c2a673', '#a2875b'], ['#c9ad7a', '#ad9164', '#8d744e'], ['#b59a6b', '#997f57', '#7a6444']], coverBand: 46,
               strata: [['#9a938a', '#787169', '#56504a'], ['#827b73', '#625c55', '#45403b'], ['#6b655e', '#4f4a44', '#383430']], bedLine: '#3b3632', soil: '#dcc38f', soilDeep: 0,
               bedMix: [{ share: 0.3, thick: [58, 82] }, { share: 0.5, thick: [36, 56] }, { share: 0.2, thick: [12, 20] }], hardShare: 0.8, hills: [70, 20, 3], slabs: 0 },
       // ice: a sheet of ice in flat beds, every bed hard, cut into plates much longer than they are thick. It cracks further out than rock and throws pale slabs.
       // On land the sheet lies on bedded rock. On the sea it floats: break right through and there is open water, at one level in every hole.
-      ice: { name: 'ice', steep: 3, size: { R: 1, D: 1 }, sizes: [[3.5, 0.9], [4.9, 1.3], [6.8, 1.8], [9.5, 2.6]], sheet: { land: [300, 620], shelf: [170, 300], sea: [56, 72] }, iceBed: [44, 60], plate: 1.7, reach: 3.2, seaDeep: 520, edgeLine: true, pieceShape: [1.25, 0.62],
+      ice: { name: 'ice', steep: 3, size: { R: 1, D: 1 }, sizes: [[3.5, 0.9], [4.9, 1.3], [6.8, 1.8], [9.5, 2.6]], sheet: { land: [300, 620], shelf: [170, 300], sea: [56, 72] }, iceBed: [44, 60], plate: 1.7, reach: 3.2, seaDeep: 520, edgeLine: true, scrapeDeep: 0.3, pieceShape: [1.25, 0.62],
              floe: { cell: 138, wide: [0.56, 0.9], share: [0.86, 0.62], crack: 0.45, grow: [510, 1.4], row: 104, rows: 10, deep: [0.55, 0.95], tilt: 0.44, flat: 3, raft: 4, thick: [0.82, 1], most: 84, free: 0.12, stand: 10,
                      tones: { top: '#b9cfda', snow: '#cbd9e0', face: '#6f9eb5', side: '#4b7d96', sub: '#2c5a77' } },      // floes: pieces of a broken floating plate, afloat in the hole. A cell of the strip holds one at most, so they never overlap
              cracks: { count: [3, 4, 6, 8], reach: [1.22, 1.58], bend: 0.16, tone: '#1f4257', seaTone: '#152f45' },      // long cracks run out from the rim of a hole in ice, far past it (Game Design: to 1.54 radii and past)
-             blocks: { sizes: [208, 96, 48], pick: [1, 3, 5], gap: 300, from: 1.04, to: 1.3, tall: [0.26, 0.46], lean: 0.34, thin: 90, tones: { top: '#bdd2dc', face: '#6f9eb5', side: '#3f718c', under: '#8aa3b1' } },      // big blocks of ice thrown out onto the far rim of a hole, tipped
+             blocks: { sizes: [139, 96, 48], pick: [1, 3, 5], gap: 300, from: 1.04, to: 1.3, tall: [0.26, 0.46], lean: 0.34, thin: 90, tones: { top: '#bdd2dc', face: '#6f9eb5', side: '#3f718c', under: '#8aa3b1' } },      // big blocks of ice thrown out onto the far rim of a hole, tipped
              snowTone: '#b4c4cc', lipTone: '#b9ccd6', scrape: '#8ea6b3', snowPatch: { len: [420, 300, 150, 110], fine: 0.6, over: 1.02 },      // the surface is ice, a pale blue-gray darker than the fighter; snow lies on it only in patches
-             strata: [['#a3bcc8', '#5a8ba3', '#4a7a92'], ['#98b3c0', '#2f5f7a', '#285369']], bedLine: '#1f4257', ledge: { pair: [0.5, 0.8], past: 0.55, reach: 0.2, step: [0.86, 0.55, 1.3], nearer: [1, 0.8, 0.62, 0.45, 0.3, 0.05], rimCut: 0.35, len: [160, 220], jitter: 0.15, row: [150, 200], lip: [14, 56], flat: 150 }, soil: '#9fb3bf', soilDeep: 4,      // one tone for each depth, not three in turn: a ledge's top is pale, its face is blue, and deeper faces are darker
+             strata: [['#a3bcc8', '#5a8ba3', '#4a7a92'], ['#98b3c0', '#2f5f7a', '#285369']], bedLine: '#1f4257', ledge: { pair: [0.5, 0.8], past: 0.55, reach: 0.2, nearer: [1, 0.8, 0.62], len: [340, 400], jitter: 0.1, row: [150, 200], lip: [14, 56], flat: 150, hold: 0.9, local: true, least: 42 }, soil: '#9fb3bf', soilDeep: 4,      // one tone for each depth, not three in turn: a ledge's top is pale, its face is blue, and deeper faces are darker
              rockStrata: [['#9a938a', '#787169', '#56504a'], ['#827b73', '#625c55', '#45403b'], ['#6b655e', '#4f4a44', '#383430']], rockLine: '#3b3632', water: ['#1f4460', '#152f45'],
              bedMix: [{ share: 0.3, thick: [58, 82] }, { share: 0.5, thick: [36, 56] }, { share: 0.2, thick: [12, 20] }], hardShare: 0.8, hills: [6, 3, 1], slabs: 1 },
       // soil: ordinary ground, a skin and loose soil over bedded rock (Research's rule and numbers). The rock below is the same rule as bare rock: it sees what is left of the cut once it is through the soil.
@@ -863,10 +863,10 @@ var PG = (function () {
     // The planet does not choose the rock yet; you do.
     rocks: [
       { id: 'sea', name: 'Sea floor', base: '#47858c', light: '#74aaa8', dark: '#2c5860', says: 'round pillows packed together', beds: [[1, 90, 130]], hard: 1, lean: 0.02, waves: [8, 900, 3, 260], block: 1.2, pattern: 'pillow', flat: true, bench: { kind: 'pillow', each: 38, wide: 52, dip: 9, round: 20 } },      // it breaks round its pillows: a bench is one pillow high, and its top is a row of pillow backs
-      { id: 'lava', name: 'Lava field', base: '#38312e', light: '#5a4c45', dark: '#1f1a19', accent: '#e2662b', says: 'thin wavy flows with a few glowing cracks', beds: [[1, 12, 22]], hard: 0.8, lean: 0.03, waves: [10, 30, 4, 11], block: 1, pattern: 'glow', plainMark: true },
-      { id: 'rift', name: 'Rift', base: '#5e3552', light: '#7c4d6c', dark: '#3c2036', accent: '#a95f4a', says: 'upright columns, and one red band of ash', beds: [[0.85, 90, 140], [0.15, 14, 20]], hard: 0.9, lean: 0.02, waves: [6, 700, 2, 200], block: 0.3, pattern: 'column', bench: { kind: 'snap', each: [42, 62], off: 36, top: 0.5, joint: 45 } },      // its columns snap across at uneven heights, neighbours within half a fighter of each other
-      { id: 'folded', name: 'Folded range', base: '#546199', light: '#97a3cc', dark: '#343c68', says: 'beds bent into waves', beds: [[1, 24, 38]], hard: 0.8, lean: 0.04, waves: [70, 95, 22, 37], block: 1.4, pattern: 'stripe', stand: true },
-      { id: 'worn', name: 'Worn range', base: '#a8834c', light: '#cfaa6c', dark: '#6e5330', says: 'thin sheets all leaning the same way', beds: [[1, 12, 20]], hard: 0.7, lean: 0.45, leanSame: true, waves: [4, 500, 1, 150], block: 1.6, pattern: 'stripe' },
+      { id: 'lava', name: 'Lava field', base: '#38312e', light: '#5a4c45', dark: '#1f1a19', accent: '#e2662b', says: 'thin wavy flows with a few glowing cracks', beds: [[1, 12, 22]], hard: 0.8, lean: 0.03, waves: [10, 30, 4, 11], block: 1, pattern: 'glow', plainMark: true, ledge: { len: [360, 400], row: [150, 190] } },
+      { id: 'rift', name: 'Rift', base: '#5e3552', light: '#7c4d6c', dark: '#3c2036', accent: '#a95f4a', says: 'upright columns, and one orange band of ash', beds: [[0.85, 90, 140], [0.15, 14, 20]], hard: 0.9, lean: 0.02, waves: [6, 700, 2, 200], block: 0.3, pattern: 'column', bench: { kind: 'snap', each: [42, 62], off: 36, top: 0.5, joint: 45 } },      // its columns snap across at uneven heights, neighbours within half a fighter of each other
+      { id: 'folded', name: 'Folded range', base: '#546199', light: '#97a3cc', dark: '#343c68', says: 'beds bent into waves', beds: [[1, 24, 38]], hard: 0.8, lean: 0.04, waves: [70, 95, 22, 37], block: 1.4, pattern: 'stripe', stand: true, ledge: { len: [380, 440], row: [160, 210] } },
+      { id: 'worn', name: 'Worn range', base: '#a8834c', light: '#cfaa6c', dark: '#6e5330', says: 'thin sheets all leaning the same way', beds: [[1, 12, 20]], hard: 0.7, lean: 0.45, leanSame: true, waves: [4, 500, 1, 150], block: 1.6, pattern: 'stripe', ledge: { len: [420, 500], row: [180, 240] } },
       { id: 'old', name: 'Old high ground', base: '#d0a39d', light: '#f1d9d2', dark: '#7d5a5a', says: 'no beds: it splits in sheets that follow the surface', beds: [[1, 260, 400]], hard: 1, lean: 0, waves: [0, 900, 0, 200], block: 0.6, pattern: 'speck', flat: true, bench: { kind: 'sheet', first: 0.5, last: 1.2, by: 2.6, long: 3.2, faint: 0.25, cracks: 6, inside: 1.5, through: 0.25, part: 0.22 } },      // granite splits in sheets that follow the surface: half a fighter thick at the top, 1.2 by the depth of a tier 4 hole
       { id: 'bed', name: 'Old sea bed', base: '#e9e4bd', light: '#f6f2d6', dark: '#a49d77', says: 'flat beds stepping down like stairs', beds: [[0.6, 14, 22], [0.4, 30, 46]], hard: 1, lean: 0.01, waves: [3, 1200, 1, 300], block: 6, pattern: 'stripe' },
       { id: 'river', name: 'River and desert beds', base: '#ab4122', light: '#e3a45a', dark: '#62302c', accent: '#e3a45a', says: 'tall red cliffs with one pale band', beds: [[0.6, 90, 120], [0.4, 22, 34]], hard: 0.65, lean: 0.02, waves: [8, 1100, 2, 300], block: 1.3, pattern: 'none', bench: { kind: 'half', from: 60, wander: 6, most: 3 } }      // a thick bed may break once, half way, along a faint line of its own; only blows up to tier 3 open it
@@ -877,6 +877,13 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     throws: { rock: [[2.6, 0.8, 1.9, 0.5, 17], [3.6, 1.1, 2.3, 0.7, 26], [5.1, 1.6, 3.0, 0.9, 39], [7.1, 2.2, 4.0, 1.2, 59]],
               soil: [[3.1, 0.8, 2.4, 0.5, 13], [3.8, 1.1, 2.8, 0.7, 21], [5.1, 1.6, 3.4, 0.9, 33], [7.1, 2.2, 4.1, 1.2, 52]] },
     furrow: { rock: 4, soil: 3, wide: 0.45, deep: 0.4 },
+    // What a throw leaves beside its trench, by ground (Game Design, section 1.9): only ground that breaks in plates raises slabs, and from tier 2. Ice: scratches at tiers 1 and 2, low thin plates from tier 3,
+    // a gouge 0.3 deep at most; thin ice opens to water at tier 4. Grass: a bank of earth with thin bent sods on it. Sand and other loose ground: no slabs, a low bank and the heap.
+    // Wherever slabs stand no two are alike: each differs from the one before by a quarter in height, one in three lies nearly flat, never more than three stand in a row, and the gaps are 0.6 to 1.4 of the usual
+    throwBy: { most: { rock: [22, 34, 51, 77], soil: [18, 28, 44, 67], ice: [31, 44, 64, 91] }, plateFrom: 2, gap: [0.6, 1.4], flat: 3, flatLean: 0.14, differ: 0.25, standing: 3, sizes: [1, 0.7, 0.48],
+               ice: { deep: [0.1, 0.15, 0.22, 0.3], end: 0.6, wide: 0.7, plateFrom: 3, plateTall: 0.6, plateLean: 0.5, plateLong: 1.3, plateThick: 0.12, split: 0.62, crackFrom: 2, burst: [0, 2, 3, 5] },
+               loose: { wide: 1.3, deep: 0.5 }, bank: { past: [0.25, 0.35, 0.5, 0.7], end: [0.15, 0.2, 0.3, 0.4], from: 0.7, to: 1.5, waver: 0.25, furrow: 0.3 },
+               sod: { over: [0.2, 0.3, 0.4, 0.5], long: [2.6, 4.4], thick: 0.2, wide: 1, apart: 1.6, fold: [0.34, 0.5], green: 0.8, longEvery: 4, longBlade: 2.4 }, tongue: { long: [2.4, 4.4], wide: 0.42, out: 0.5, lighter: 0.22, apart: 0.5 }, chips: { most: 4, size: [0.16, 0.3] } },
     // the floor rule (Game Design, 22 December): in a close fight the picture shows only 5 to 7 fighter heights of ground each way, so a hole has to show from the inside: its floor starts to rise
     // within 4.5 of its middle, by at least rise. A blow whose own hole would not do that gets a step in its depth: from about r out from its middle it cuts less, so the lowest ledge stands there.
     // The step's place wanders by vary with the direction from the middle, so it is no ring drawn with a compass, and it eases in over ramp. A hard bed breaks in whole blocks, so the ledge stands at a joint
@@ -885,6 +892,9 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     // A step is only taken if the hole keeps its depth at the middle and its width exactly, and is nowhere deeper than before. Where the floor ran downhill along a tilted bed, so that the hole's
     // deepest spot lay beyond the step, that spot comes up: it is the very thing the rule asks for.
     benches: { on: true },      // the rocks' own splits (the bench of each rock, below): off draws and breaks every thick bed whole, as before
+    // Rock in thin or tilted beds (lava field, folded range, worn range) breaks in a few big level steps of its own, as thick ice does, and its beds show only as lines on the faces and in the cut.
+    // Steps of 0.45, 0.45, 0.4 and 0.5 of a fighter, in two pairs, then 0.8 each: so the four tiers come out 0.9, 1.3, 1.8 and 2.6 deep with no riser over 0.8 (Game Design). A lip is at least as wide as its riser is tall
+    rockLedge: { steps: [0.45, 0.45, 0.4, 0.5, 0.8], more: 0.8, pairs: 2, past: 0.55, reach: 0.2, nearer: [1, 0.8, 0.62], len: [360, 440], jitter: 0.15, row: [170, 230], lip: [36, 54], flat: 150, deep: 40, hold: 0.9, local: true, least: 42, top: { over: 20, most: 70 }, trench: { steps: [0, 0, 0, 1], tread: 0.8, face: 0.3 }, end: { wide: [0.5, 1], stairs: [0.3, 0.6], slant: 0.7 } },
     floor: { on: true, within: 4.5, rise: 0.1, r: 3.4, nearer: [1, 0.8, 0.62], vary: 0.4, ramp: 0.4, drops: [0.3, 0.45, 0.6, 0.8, 1, 1.3, 1.7, 2.2], most: 0.7, rimFrom: 0.7, rimTo: 0.9 },
     // a torn plate of a throw is a slab of the ground itself: as thick as a quarter to a third of its length but never thicker than the trench is deep at its place, so it holds only what the trench cut through.
     // Its top is the old surface: at its tail the top is still level with the ground and the slab's body is buried, and it is tipped up from there a little past the plate's own steepness, so its front comes clear of the ground.
@@ -913,6 +923,8 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   function clamp(v, a, b) { return v < a ? a : v > b ? b : v; }
 
   function hex2(v) { v = Math.max(0, Math.min(255, Math.round(v))); return (v < 16 ? '0' : '') + v.toString(16); }
+  // how light a colour is to the eye, 0 to 100 (the L of Lab), for the limits Art sets on tones
+  function lightOf(hex) { var v = [1, 3, 5].map(function (i) { var c = parseInt(hex.slice(i, i + 2), 16) / 255; return c <= 0.04045 ? c / 12.92 : Math.pow((c + 0.055) / 1.055, 2.4); }), Y = 0.2126 * v[0] + 0.7152 * v[1] + 0.0722 * v[2]; return Y > 0.008856 ? 116 * Math.pow(Y, 1 / 3) - 16 : 903.3 * Y; }
   function mixHex(a, b, t) { var i, o = '#'; for (i = 1; i < 7; i += 2) o += hex2(parseInt(a.slice(i, i + 2), 16) * (1 - t) + parseInt(b.slice(i, i + 2), 16) * t); return o; }
   var rockKinds = {};
   // A kind of ground with one of Art's rocks in it: bare rock made of it, or soil, sand, ice or a street lying on it. Only the rock changes: its tones, its beds, how they lean and bend, how long its blocks are.
@@ -924,11 +936,15 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     if (K.sheet) { Q.rockStrata = tones; Q.rockLine = R.dark; } else { Q.strata = tones; Q.bedLine = R.dark; }
     if (bare) { Q.soil = mixHex(R.base, R.light, 0.45); Q.soilDeep = 3; Q.rimTone = mid; }
     if (R.flat) Q.mark = null;      // a rock with no beds has no one bed to follow
-    else if (K.mark) Q.mark = { down: K.mark.down, tones: [mixHex(acc, '#ffffff', 0.2), acc, mixHex(acc, '#000000', 0.25)] };
+    else if (K.mark) Q.mark = { down: K.mark.down, tones: R.plainMark ? [mixHex(R.base, R.light, 0.7), mixHex(R.base, R.light, 0.3), R.base] : [mixHex(acc, '#ffffff', 0.2), acc, mixHex(acc, '#000000', 0.25)] };      // on a rock with no colour of its own for it (lava) the bed you can follow is only a little paler than the rock, so on a ledge it does not read as a window
     Q.bedMix = R.beds.map(function (b) { return { share: b[0], thick: [b[1], b[2]] }; }); Q.hardShare = R.hard; Q.blockMul = R.block;
     var lt = parseInt(R.light.slice(1, 3), 16) + parseInt(R.light.slice(3, 5), 16) + parseInt(R.light.slice(5, 7), 16);
     Q.farTop = lt * RULES.far.lit / 3 > RULES.far.nearWhite ? mixHex(R.base, RULES.far.floorWarm, RULES.far.floorMix) : R.light;      // a lit floor is never as bright as the fighter: a rock whose light tone would come out near white gets its base, a little toward a warm white
     Q.farFace = R.flat ? [R.base, mixHex(R.base, R.dark, 0.18)] : [R.base, mid]; Q.accent = R.accent || null;
+    if (bare && R.ledge) { Q.ledge = Object.create(RULES.rockLedge); Q.ledge.len = R.ledge.len; Q.ledge.row = R.ledge.row;      // each such rock has ledges of its own length
+      // Art's limit on a ledge's top, as it is drawn (lit): within 20 of the rock's own middle tone in lightness, and never over 70. A stack of pale bars competes with the fighter
+      var TL = RULES.rockLedge.top, lim = Math.min(TL.most, lightOf(R.base) + TL.over), tq, lit = function (h) { var o = '#', i2; for (i2 = 1; i2 < 7; i2 += 2) o += hex2(Math.min(255, parseInt(h.slice(i2, i2 + 2), 16) * RULES.far.lit)); return o; };
+      for (tq = 1; tq > 0 && lightOf(lit(mixHex(R.base, R.light, tq))) > lim; tq -= 0.02); Q.farTop = mixHex(R.base, R.light, Math.max(0, tq)); }
     rockKinds[key] = Q; return Q;
   }
   // Which kind of rock lies at each place on a planet, from why the ground is there (Research's order of reasons, as far as this generator gives them) and never from the climate,
@@ -1001,7 +1017,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
       while (z > P.zb + 1e-9) {
         var it = thin ? z - P.zb : Math.min(z - P.zb, LG.pair[k % 2] * RULES.bh); if (z - it - P.zb < 8) it = z - P.zb;
         pr = k >> 1; bq = { thick: it, hard: true, tone: Math.min(1, pr), ice: true, sp: K.plate };
-        if (!thin) { bq.len = LG.len[0] + (LG.len[1] - LG.len[0]) * h01(seed, 14, pr); bq.jit = LG.jitter; bq.row = LG.row[0] + (LG.row[1] - LG.row[0]) * h01(seed, 15, pr); bq.grid = 100 + pr; bq.pairTop = k % 2 === 0; bq.pairLow = k % 2 === 1; }
+        if (!thin) { bq.len = LG.len[0] + (LG.len[1] - LG.len[0]) * h01(seed, 14, 0); bq.jit = LG.jitter; bq.row = LG.row[0] + (LG.row[1] - LG.row[0]) * h01(seed, 15, pr); bq.grid = 100; bq.phase = (pr % 3) / 3; bq.pairTop = k % 2 === 0; bq.pairLow = k % 2 === 1; bq.head = bq.pairTop; }
         P.top0.push(z); P.beds.push(bq); z -= it; k++;
       }
       if (P.sea) { P.top0.push(z); P.beds.push({ thick: 1e6, hard: false, tone: 0, water: true }); P.top0.push(z - 1e6); return P; }
@@ -1024,6 +1040,16 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
         else if (BN.kind === 'snap') { sd = 0; sl = 0; var list = []; for (;;) { sd += BN.each[0] + (BN.each[1] - BN.each[0]) * h01(seed + 97, kb, sl++); if (sd > bd.thick - BN.each[0] * 0.7) break; list.push(sd); } if (list.length) bd.subs = list; }
         else if (BN.kind === 'half' && bd.thick >= BN.from) bd.subs = [bd.thick * (0.42 + 0.16 * h01(seed + 99, kb, 1))];
       } }
+    if (P.kind === 'rock' && K.ledge && !K.sheet) {      // the steps this rock breaks in: they follow its surface, whatever way its beds lean. The beds stay as they are, for the eye
+      var RL = K.ledge, sub = Object.create(P), zs = hi + 0.5, ks = 0, th2, pr2, sb; sub.follow = true; sub.beds = [{ thick: 1e9, hard: false, tone: 0 }]; sub.top0 = [1e9];
+      while (zs > hi - RL.deep * RULES.bh) {
+        th2 = (ks < RL.steps.length ? RL.steps[ks] : RL.more) * RULES.bh; pr2 = ks < 2 * RL.pairs ? ks >> 1 : ks - RL.pairs;
+        sb = { thick: th2, hard: true, step: true, len: RL.len[0] + (RL.len[1] - RL.len[0]) * h01(seed, 14, 0), jit: RL.jitter, row: RL.row[0] + (RL.row[1] - RL.row[0]) * h01(seed, 15, pr2), grid: 100, phase: (pr2 % 3) / 3,      // every face is cut by the same lines, moved a third of a block along from the face above: so the ends of two ledges never stand in one line, and are at least a fighter and a half apart (Art)
+           pairTop: ks < 2 * RL.pairs && ks % 2 === 0, pairLow: ks < 2 * RL.pairs && ks % 2 === 1 };
+        sb.head = !sb.pairLow; sub.top0.push(zs); sub.beds.push(sb); zs -= th2; ks++;
+      }
+      sub.top0.push(zs); P.sub = sub;
+    }
     if (K.mark && !K.sheet) { var xm = W / 2, km = bedAt(P, xm, surface0(P, xm) - (K.mark.down[0] + K.mark.down[1]) / 2 * RULES.bh); if (km > 0) P.beds[km].mark = true; }
     return P;
   }
@@ -1036,7 +1062,8 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   // ----- the joints of a hard bed: it is cut into blocks along the strip, wider for a thicker bed, each bed with its own offsets (Research's rule)
   function blockOf(P, k, x) {
     var J = RULES.joint, sp = P.beds[k].len || Math.max(J.min, J.spacing * (P.beds[k].sp || 1) * P.beds[k].thick), jit = P.beds[k].jit !== undefined ? P.beds[k].jit : J.jitter, s = P.seed + 53 + (P.beds[k].grid !== undefined ? P.beds[k].grid : k) * 7, j = Math.floor(x / sp), e0, e1;      // the two beds of a pair of ice steps share their lines
-    function edge(n) { return sp * (n + jit * (h01(s, n, 3) - 0.5)); }
+    var ph = (P.beds[k].phase || 0) * sp; j = Math.floor((x - ph) / sp);
+    function edge(n) { return sp * (n + jit * (h01(s, n, 3) - 0.5)) + ph; }
     if (x < edge(j)) j--; else if (x >= edge(j + 1)) j++;
     e0 = edge(j); e1 = edge(j + 1);
     return { x0: e0, x1: e1, mid: (e0 + e1) / 2, id: hash3(s, j, 977) };
@@ -1097,7 +1124,8 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     return t <= 0 || u >= F.rimTo ? 0 : (t >= 1 ? 1 : smooth(t)) * (u <= F.rimFrom ? 1 : (F.rimTo - u) / (F.rimTo - F.rimFrom));
   }
   // the whole cut at x: every blow's depth added together, in an order that does not depend on when each blow came
-  function cutAt(S, x) { var c = 0, i, L = S.sorted; for (i = 0; i < L.length; i++) c += bowl(S.P, L[i], x); return c; }
+  var NOPART = false;      // set while frozen soil's ground is worked out: its plates see only the blows that came straight down, and a thrown body's trench is cut by its own rule
+  function cutAt(S, x) { var c = 0, i, L = S.sorted; for (i = 0; i < L.length; i++) if (!NOPART || !L[i].part) c += bowl(S.P, L[i], x); return c; }
   function surface0(P, x) { var c = RULES.cell, n = P.h0.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return P.h0[0]; if (i >= n - 1) return P.h0[n - 1]; return P.h0[i] * (1 - f) + P.h0[i + 1] * f; }
   function coverAt(P, x) { var c = RULES.cell, n = P.cov.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return P.cov[0]; if (i >= n - 1) return P.cov[n - 1]; return P.cov[i] * (1 - f) + P.cov[i + 1] * f; }
   // The benches a thick bed can break into at x: the height of each split, top first, with the bed's own top and bottom at the ends. flat = true leaves out the bend of the beds
@@ -1157,53 +1185,158 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     }
     return H - P.sheets[P.sheets.length - 1];
   }
-  // Thick ice. A block of it has gone when the cut at its middle is a little past the middle of its bed (iceOwn), so the four tiers come out 0.5, 1.3, 1.8 and 2.6 deep. Two things more make the pairs (Game Design):
-  // the upper step of a lower pair goes only where the pair above has gone for 2 fighters further on every side, so there is that much flat between two tall faces (iceGone);
-  // (a block a blow lands on is not held back);
-  // and where an upper step ends against one that has gone, its last half a fighter or so has gone too, so the lower step's top shows as a narrow lip, wider at one block than at the next (iceLip)
-  function iceOwn(S, k, x, past) {      // past: how far through its bed the cut must be; left out, the rule's own share. The other share asked for is the smaller one that lets a lower step go with its upper step
-    var P = S.P, blk = blockOf(P, k, x), yb = YO, spb = P.beds[k].row, ry = Math.round(yb / spb), M = S.memo || (S.memo = {}), key = (past === undefined ? 'i' : 'r') + k + ':' + Math.round(blk.x0) + ':' + ry, v = M[key]; if (past === undefined) past = P.K.ledge.past;
-    if (v === undefined) { var cm, a, bb, uu; YO = ry * spb; cm = cutAt(S, blk.mid);
-      if (!ry) for (a = 0; a < S.sorted.length; a++) { bb = S.sorted[a]; uu = Math.abs(blk.mid - bb.x) / bb.R; if (bb.D && bb.fl && bb.x >= blk.x0 && bb.x < blk.x1 && uu < 1) cm = Math.max(cm, bb.D * (1 - Math.pow(uu, 2 * P.K.steep))); }      // the block a blow lands on takes that blow whole: the floor's step is laid round it, never under the blow
-      v = M[key] = surface0(P, blk.mid) - cm - fold(P, blk.mid) < P.top0[k] - past * (P.top0[k] - P.top0[k + 1]) ? 1 : 0; YO = yb; }
-    return v === 1;
-  }
-  function iceGone(S, k, x) {
-    if (!iceOwn(S, k, x)) return false; var P = S.P, B = P.beds[k]; if (!B.pairTop || k < 3 || !P.beds[k - 1].row) return true;
-    var blk = blockOf(P, k, x), fl = P.K.ledge.flat, yb = YO, spb = B.row, ry = Math.round(yb / spb), a, ok;
-    if (!ry) for (a = 0; a < S.sorted.length; a++) if (S.sorted[a].D && S.sorted[a].x >= blk.x0 && S.sorted[a].x < blk.x1) return true;      // a block a blow lands on goes by its own test alone: the flat is kept round it, not under the blow, so a second blow in an old hole still digs
-    ok = iceLow(S, k - 1, blk.x0 - fl) && iceLow(S, k - 1, blk.x1 + fl);
-    if (ok) { YO = (ry + 0.5) * spb + fl; ok = iceLow(S, k - 1, blk.mid); }
-    if (ok && ry > 0) { YO = (ry - 0.5) * spb - fl; ok = iceLow(S, k - 1, blk.mid); }
-    YO = yb; return ok;
-  }
-  // The lower step of a pair goes with its upper step: by its own test, or wherever its upper step has gone and the cut is a fifth of the way through the lower step, and that stretch reaches a place where a lower step went by its own test.
-  // So a hole deep enough to take the lower step anywhere takes both steps right out to its edge, and its edge is one tall face; a shallow hole takes the upper step alone and is 0.5 deep (iceLow)
-  function iceLow(S, k, x) {
-    if (iceOwn(S, k, x)) return true; if (!iceOwn(S, k, x, S.P.K.ledge.reach) || !iceGone(S, k - 1, x)) return false;
-    var P = S.P, yb = YO, spb = P.beds[k].row, ry0 = Math.abs(Math.round(yb / spb)), M = S.memo || (S.memo = {}), b0 = blockOf(P, k, x), key0 = 'L' + k + ':' + Math.round(b0.x0) + ':' + ry0;
-    if (M[key0] !== undefined) return M[key0] === 1;
-    var todo = [[b0, ry0]], seen = {}, list = [], found = false, q, blk, ry, key, nb, i; seen[key0] = 1;
-    while (todo.length) {
-      q = todo.pop(); blk = q[0]; ry = q[1]; list.push('L' + k + ':' + Math.round(blk.x0) + ':' + ry); YO = ry * spb; if (iceOwn(S, k, blk.mid)) found = true;
-      nb = [[blockOf(P, k, blk.x0 - 1), ry], [blockOf(P, k, blk.x1 + 1), ry], [blk, ry + 1]]; if (ry > 0) nb.push([blk, ry - 1]);
-      for (i = 0; i < nb.length; i++) { key = 'L' + k + ':' + Math.round(nb[i][0].x0) + ':' + nb[i][1]; if (seen[key] || nb[i][0].x1 < 0 || nb[i][0].x0 > P.W || list.length > 4000) continue; seen[key] = 1; YO = nb[i][1] * spb; if (iceOwn(S, k, nb[i][0].mid, P.K.ledge.reach) && iceGone(S, k - 1, nb[i][0].mid)) todo.push(nb[i]); }
+  // ----- Ground that breaks in steps of its own: thick ice, and rock in thin or tilted beds. The steps lie along the surface; each is cut into long blocks, in rows behind the fight's line.
+  // The rules are worked out once for a spot, over the whole of its holes, on a grid of the strip's own columns and of rows as far apart (stepGrid). The ground at a place is then read off the grid.
+  // It is kept in the spot's memo, which settle clears at every blow, so it is never anything but the place and its list of blows. The rules, for each step from the top down:
+  //  own    a block of the step has gone when the cut at its middle is a little past the middle of the step. The block a blow lands on takes that blow whole: the floor's step is laid round it, never under it
+  //  low    the lower step of a pair goes with its upper step: by its own test, or wherever its upper step has gone and the cut is a fifth of the way through the lower step,
+  //         and that stretch of blocks reaches one where a lower step went by its own test. So a hole deep enough to take the lower step anywhere has one tall face at its edge
+  //  free   the first step of a lower face goes at a place only where the step above has gone 2 fighters further on every side of that very place, so the flat is kept round every lower floor.
+  //         Where more than one blow has cut and together they have gone right through the step and as far again it goes, flat or no flat: a hole too narrow for another flat still deepens
+  //  reach  on stepped rock a step goes only where the cut at that very place has reached a fifth of the way through it, so a face can follow the blow's round edge inside a long block
+  //  least  on stepped rock a lower floor is never a sliver: it is there only where it is half a fighter wide, along the strip and behind it
+  //  lip    the last of a pair's upper step, within a lip's width of where that step has gone, has gone too: the lower step's top shows as a lip, wider here and narrower there
+  //  end    on stepped rock the end of a ledge is broken once: its last half a fighter to a whole one stands lower by half its height, or slants down to the end, by the seed
+  function stepNeed(P, k) { return P.top0[1] - P.top0[k] + P.K.ledge.reach * P.beds[k].thick; }
+  function stepGrid(S) {
+    var M = S.memo || (S.memo = {}); if (M.grid) return M.grid;
+    var Q = S.P.sub || S.P, LG = Q.K.ledge, c = RULES.cell, L = S.sorted.filter(function (bd) { return !bd.part; }), keep = YO,      // a thrown body's mark is made by its own rule (a trench on rock, a scrape on ice), so the steps see only the blows that came straight down
+        i, j, k, a, q, d, r, lo = 1e9, hi = -1e9, far = 0, x, y;
+    for (a = 0; a < L.length; a++) if (L[a].D) { lo = Math.min(lo, L[a].x - L[a].R); hi = Math.max(hi, L[a].x + L[a].R); far = Math.max(far, L[a].R); }
+    var G = M.grid = { none: lo > hi, kEnd: 1 }; if (G.none) return G;
+    var pad = LG.local ? 2 * c : 306, st = Q.beds, last = Q.top0.length - 2, i0, nx, ny, n, cut, big, kOf, drop, alive, has, gone, prevHas, prevGone, tmp, sw, R0, todoB = L, bv;      // on thick ice a block that has gone may reach past the blow's own edge; on stepped rock nothing goes where the cut has not reached
+    function room(nn) { return { cut: new Float32Array(nn), big: new Float32Array(nn), kOf: new Uint8Array(nn), drop: new Float32Array(nn), alive: new Uint8Array(nn), has: new Uint8Array(nn), gone: new Uint8Array(nn), prevHas: new Uint8Array(nn), prevGone: new Uint8Array(nn), tmp: new Uint8Array(nn), dist: new Uint16Array(nn) }; }
+    if (S.log) {      // a spot's own state: the grid is the whole strip, and the cut of each blow is added to it once, when the blow comes. It is kept between blows as a saving only: it is the sum of the list and nothing else
+      i0 = 0; nx = S.P.h0.length; ny = Math.ceil((far + pad) / c) + 1; R0 = S.raster; var now = new Set(L), stale = !R0 || R0.nx !== nx || R0.ny < ny || R0.Q !== Q;
+      if (!stale) R0.done.forEach(function (bd) { if (!now.has(bd)) stale = true; });
+      if (stale) { R0 = S.raster = room(nx * ny); R0.nx = nx; R0.ny = ny; R0.Q = Q; R0.done = new Set(); }
+      ny = R0.ny; todoB = L.filter(function (bd) { return bd.D && !R0.done.has(bd); }); todoB.forEach(function (bd) { R0.done.add(bd); });
+      R0.kOf.fill(1); R0.drop.fill(0); R0.alive.fill(0); R0.prevHas.fill(0); R0.prevGone.fill(0);
+    } else { i0 = Math.floor((lo - pad) / c); nx = Math.ceil((hi + pad) / c) - i0; ny = Math.ceil((far + pad) / c) + 1; R0 = room(nx * ny); R0.kOf.fill(1); }      // a trial state for one blow: a small grid of its own
+    n = nx * ny; cut = R0.cut; big = R0.big; kOf = R0.kOf; drop = R0.drop; alive = R0.alive; has = R0.has; gone = R0.gone; prevHas = R0.prevHas; prevGone = R0.prevGone; tmp = R0.tmp; var dist = R0.dist;
+    G.i0 = i0; G.nx = nx; G.ny = ny; G.k = kOf; G.drop = drop;
+    // the cut at every place of the grid, and the deepest single blow there: each blow is added over its own reach only
+    for (a = 0; a < todoB.length; a++) { var b = todoB[a]; if (!b.D) continue; var ca = Math.max(0, Math.floor((b.x - b.R) / c) - i0), cb = Math.min(nx - 1, Math.ceil((b.x + b.R) / c) - i0), rb = Math.min(ny - 1, Math.ceil(b.R / c));
+      for (j = 0; j <= rb; j++) { YO = j * c; for (i = ca; i <= cb; i++) { bv = bowl(Q, b, (i0 + i + 0.5) * c); if (bv > 0) { q = j * nx + i; cut[q] += bv; if (bv > big[q]) big[q] = bv; } } } }
+    YO = keep;
+    function at(arr, ii, jj) { if (jj < 0) jj = -jj; return ii >= 0 && ii < nx && jj < ny ? arr[jj * nx + ii] : 0; }      // what lies in front of the fight's line is the mirror of what lies behind it
+    // Every place starts standing on the first step. Only the places a step's gone blocks cover are looked at, and after each step only the places that fell through it
+    var A0 = nx, A1 = -1, AJ = -1, left = -1;      // the columns and rows that hold the places still falling through
+    for (k = 1; k <= last && st[k].row && left !== 0; k++) {
+      var B = st[k], th = B.thick, need = LG.local ? stepNeed(Q, k) : -1e9, spb = B.row, bidx = new Int32Array(nx), bx0 = [], bx1 = [], bmid = [], bid = [], fc = [], lc = [], nb = 0;
+      for (i = 0; i < nx; i++) { x = (i0 + i + 0.5) * c; if (!nb || x >= bx1[nb - 1]) { var blk = blockOf(Q, k, x); bx0.push(blk.x0); bx1.push(blk.x1); bmid.push(blk.mid); bid.push(blk.id); fc.push(i); lc.push(i); nb++; } bidx[i] = nb - 1; lc[nb - 1] = i; }
+      var nr = Math.ceil(ny * c / spb) + 2, ownT = new Uint8Array(nb * nr), passT = new Uint8Array(nb * nr), bq, base, cm, bb, uu, C0 = nx, C1 = -1, CJ = -1;
+      for (r = 0; r < nr; r++) for (bq = 0; bq < nb; bq++) {      // own: by block and by row
+        YO = r * spb; cm = 0; for (d = 1; d <= 3; d++) { var xq = bx0[bq] + (bx1[bq] - bx0[bq]) * d / 4, cq = 0; for (a = 0; a < L.length; a++) cq += bowl(Q, L[a], xq); if (cq > cm) cm = cq; }      // the deepest of the cut at the block's middle and at its two quarters: a long block is not left whole because its middle lies just past the blow
+        if (!r) for (a = 0; a < L.length; a++) { bb = L[a]; uu = Math.abs(bmid[bq] - bb.x) / bb.R; if (bb.D && bb.fl && bb.x >= bx0[bq] && bb.x < bx1[bq] && uu < 1) cm = Math.max(cm, bb.D * (1 - Math.pow(uu, 2 * Q.K.steep))); }
+        base = surface0(Q, bmid[bq]) - cm - fold(Q, bmid[bq]); ownT[r * nb + bq] = base < Q.top0[k] - LG.past * th ? 1 : 0; passT[r * nb + bq] = base < Q.top0[k] - LG.reach * th ? 1 : 0;
+        if (passT[r * nb + bq]) { C0 = Math.min(C0, Math.max(0, Math.floor(bx0[bq] / c) - i0)); C1 = Math.max(C1, Math.min(nx - 1, Math.ceil(bx1[bq] / c) - i0)); CJ = Math.max(CJ, Math.min(ny - 1, Math.ceil((r + 0.5) * spb / c))); }
+      }
+      YO = keep; has.fill(0); gone.fill(0);
+      if (!B.pairLow) {
+        var prot = B.head && k >= 3 && st[k - 1].row, flc = Math.round((LG.flat + (B.pairTop ? LG.lip[1] : 0)) / c), exitAt = Q.top0[1] - Q.top0[k + 1] + th, nn = prot && LG.least ? Math.ceil(LG.least / c) : 0, ok, cnt;      // a pair's own lip is not counted in the flat
+        if (nn) tmp.fill(0);
+        for (j = 0; j <= CJ; j++) { r = Math.round(j * c / spb); for (i = C0; i <= C1; i++) { q = j * nx + i; ok = ownT[r * nb + bidx[i]] === 1;
+          if (ok && prot) { if (cut[q] < need) ok = false; else { ok = at(prevHas, i - flc, j) && at(prevHas, i + flc, j) && at(prevHas, i, j + flc) && at(prevHas, i, j - flc); if (!ok) ok = cut[q] >= exitAt && cut[q] - big[q] >= 0.25 * th; } }
+          if (nn) tmp[q] = ok ? 1 : 0; else if (ok) { gone[q] = 1; if (cut[q] >= need) has[q] = 1; } } }
+        if (nn) for (j = 0; j <= CJ; j++) for (i = C0; i <= C1; i++) { q = j * nx + i; if (!tmp[q]) continue;
+          cnt = 1; for (d = 1; cnt < nn && at(tmp, i - d, j); d++) cnt++; for (d = 1; cnt < nn && at(tmp, i + d, j); d++) cnt++; if (cnt < nn) continue;
+          cnt = 1; for (d = 1; cnt < nn && at(tmp, i, j - d); d++) cnt++; for (d = 1; cnt < nn && at(tmp, i, j + d); d++) cnt++; if (cnt < nn) continue;
+          gone[q] = 1; if (cut[q] >= need) has[q] = 1; }
+      } else if (C1 >= 0) {
+        // low: blocks through which the lower step goes with its upper step, joined into stretches; a stretch counts if one of its blocks went by its own test
+        var inN = new Uint8Array(nb * nr), comp = new Int32Array(nb * nr).fill(-1), compOwn = [], lowB = new Uint8Array(nb * nr), nc = 0, todo, v, w, e, f, p, u, NB = [[-1, 0], [1, 0], [0, 1], [0, -1]];
+        for (r = 0; r < nr; r++) for (bq = 0; bq < nb; bq++) if (passT[r * nb + bq] && at(prevGone, Math.floor(bmid[bq] / c) - i0, Math.round(r * spb / c))) inN[r * nb + bq] = 1;
+        for (v = 0; v < nb * nr; v++) { if (!inN[v] || comp[v] >= 0) continue; todo = [v]; comp[v] = nc; compOwn.push(0);
+          while (todo.length) { w = todo.pop(); if (ownT[w]) compOwn[nc] = 1; e = w % nb; f = (w - e) / nb; for (p = 0; p < 4; p++) { if (e + NB[p][0] < 0 || e + NB[p][0] >= nb || f + NB[p][1] < 0 || f + NB[p][1] >= nr) continue; u = (f + NB[p][1]) * nb + e + NB[p][0]; if (inN[u] && comp[u] < 0) { comp[u] = nc; todo.push(u); } } }
+          nc++; }
+        for (r = 0; r < nr; r++) for (bq = 0; bq < nb; bq++) { v = r * nb + bq; if (ownT[v]) { lowB[v] = 1; continue; } if (!passT[v]) continue;
+          for (p = 0; p < 4; p++) { if (bq + NB[p][0] < 0 || bq + NB[p][0] >= nb || r + NB[p][1] < 0 || r + NB[p][1] >= nr) continue; u = (r + NB[p][1]) * nb + bq + NB[p][0]; if (inN[u] && compOwn[comp[u]]) lowB[v] = 1; } }
+        for (j = 0; j <= CJ; j++) { r = Math.round(j * c / spb); for (i = C0; i <= C1; i++) { q = j * nx + i; if (prevGone[q] && lowB[r * nb + bidx[i]]) { gone[q] = 1; if (cut[q] >= need) has[q] = 1; } } }      // never from under an upper step that stands, or that only lost its lip
+      }
+      // the ground: a place where every step so far has gone falls through to this one, and stands on it unless this one has gone there too
+      var E = LG.end, lp, lq, dq, rem, s2, dd, id, ww, best, lipc = B.pairTop ? Math.ceil(LG.lip[1] / c) + 2 : 0, N0 = nx, N1 = -1, NJ = -1;
+      // lip: how far every place is from the nearest place where this upper step has gone, in thirds of a column, worked out in three sweeps over the places near them
+      var D0 = Math.max(0, C0 - lipc), D1 = Math.min(nx - 1, C1 + lipc), DJ = Math.min(ny - 1, CJ + lipc), dv, up;
+      if (B.pairTop && C1 >= 0) {
+        for (j = 0; j <= DJ; j++) for (i = D0; i <= D1; i++) dist[j * nx + i] = has[j * nx + i] ? 0 : 60000;
+        for (d = 0; d < 3; d++) {
+          if (d !== 1) for (j = 0; j <= DJ; j++) { up = j ? j - 1 : Math.min(1, DJ); for (i = D0; i <= D1; i++) { q = j * nx + i; dv = dist[q]; if (i > D0) { dv = Math.min(dv, dist[q - 1] + 3, dist[up * nx + i - 1] + 4); } dv = Math.min(dv, dist[up * nx + i] + 3); if (i < D1) dv = Math.min(dv, dist[up * nx + i + 1] + 4); dist[q] = dv; } }
+          else for (j = DJ; j >= 0; j--) { up = j < DJ ? j + 1 : j; for (i = D1; i >= D0; i--) { q = j * nx + i; dv = dist[q]; if (i < D1) { dv = Math.min(dv, dist[q + 1] + 3, dist[up * nx + i + 1] + 4); } dv = Math.min(dv, dist[up * nx + i] + 3); if (i > D0) dv = Math.min(dv, dist[up * nx + i - 1] + 4); dist[q] = dv; } }
+        }
+      }
+      if (k === 1) { A0 = Math.max(0, C0 - lipc); A1 = Math.min(nx - 1, C1 + lipc); AJ = Math.min(ny - 1, CJ + lipc); for (j = 0; j <= AJ; j++) for (i = A0; i <= A1; i++) alive[j * nx + i] = 1; }
+      left = 0;
+      for (j = 0; j <= AJ; j++) for (i = A0; i <= A1; i++) { q = j * nx + i; if (!alive[q]) continue;
+        if (cut[q] <= 0 && (LG.local || k === 1)) { alive[q] = 0; kOf[q] = k; continue; }      // the blows never reached this place: the ground there is asked for nowhere, and on stepped rock nothing has gone
+        x = (i0 + i + 0.5) * c; y = j * c; rem = has[q];
+        if (!rem && B.pairTop) { lp = LG.lip[0] + (LG.lip[1] - LG.lip[0]) * noise1(x / 400 + y / 270, Q.seed + 61);
+          if (lp >= 6 && C1 >= 0 && i >= D0 && i <= D1 && j <= DJ) rem = dist[q] * c / 3 <= lp; }
+        if (rem) { left++; if (i < N0) N0 = i; if (i > N1) N1 = i; if (j > NJ) NJ = j; continue; }
+        alive[q] = 0; kOf[q] = k; best = 0;
+        if (E && !B.pairTop) for (s2 = 0; s2 < 2; s2++) { bq = bidx[i]; dd = s2 ? bx1[bq] - x : x - bx0[bq]; id = hash3(Q.seed + 311 + s2, bid[bq] & 65535, k); ww = (E.wide[0] + (E.wide[1] - E.wide[0]) * (id % 1000) / 1000) * RULES.bh;
+          if (dd < ww && at(has, s2 ? lc[bq] + 1 : fc[bq] - 1, j)) best = Math.max(best, ((hash3(Q.seed + 313, bid[bq] & 65535, k) >>> 10) + s2) % 2 ? th * E.stairs[dd < ww / 2 ? 1 : 0] : th * E.slant * (1 - dd / ww)); }      // one end is two small stairs and the other a slope: never the same on both sides
+        if (B.pairLow) best = Math.min(best, 0.8 * RULES.bh - st[k - 1].thick - 1);      // under a pair's upper step the lowered end is never so low that the two together make a riser over 0.8
+        drop[q] = best; }
+      A0 = N0; A1 = N1; AJ = NJ; sw = prevHas; prevHas = has; has = sw; sw = prevGone; prevGone = gone; gone = sw; G.kEnd = k + 1;
     }
-    YO = yb; for (i = 0; i < list.length; i++) M[list[i]] = found ? 1 : 0; return found;
+    if (left > 0) for (j = 0; j <= AJ; j++) for (i = A0; i <= A1; i++) if (alive[j * nx + i]) kOf[j * nx + i] = 255;      // every step there has gone
+    return G;
   }
-  function iceLip(S, k, x) {
-    var P = S.P, B = P.beds[k]; if (!B.pairTop) return false;
-    var blk = blockOf(P, k, x), LG = P.K.ledge, lp = LG.lip[0] + (LG.lip[1] - LG.lip[0]) * h01(P.seed + 61, blk.id & 65535, 3), yb = YO, spb = B.row, ry = Math.round(yb / spb), r = false;
-    if (lp < 6) return false;
-    if (x - blk.x0 < lp && iceGone(S, k, blk.x0 - 1)) return true;
-    if (blk.x1 - x < lp && iceGone(S, k, blk.x1 + 1)) return true;
-    if (ry > 0 && yb - (ry - 0.5) * spb < lp) { YO = (ry - 1) * spb; r = iceGone(S, k, x); YO = yb; }
-    else if ((ry + 0.5) * spb - yb < lp) { YO = (ry + 1) * spb; r = iceGone(S, k, x); YO = yb; }
-    return r;
+  // which step stands at x (and behind the line by YO): its number, 255 if every step there has gone, -1 where no blow reaches. The place in the grid is left in G.q
+  function stepAt(S, x) { var G = stepGrid(S), c = RULES.cell, i, j; if (G.none) return -1; i = Math.floor(x / c) - G.i0; j = Math.round(Math.abs(YO) / c); if (i < 0 || i >= G.nx || j >= G.ny) return -1; G.q = j * G.nx + i; return G.k[G.q]; }
+  // The ground of a rock that breaks in steps of its own (thin or tilted beds): the top of the first step still standing, lowered where it is a ledge's broken end
+  function stepGround(S, x, H, c) {
+    var Q = S.P.sub, k = stepAt(S, x); return k < 0 ? H : k === 255 ? Math.min(H, H - c) : Math.min(H, Q.top0[k] + fold(Q, x) - S.memo.grid.drop[S.memo.grid.q]);
   }
+  // A thrown body's trench in stepped rock: one cut. Its floor is flat across and as deep as the trench is on its own line there, and its sides are upright: one face at tiers 1 to 3,
+  // and at tier 4 one step halfway down, 0.8 of a fighter wide. How deep the trench is at x (behind the line by YO)
+  function trenchCut(S, x) {
+    var P = S.P, TR = (P.K.ledge && P.K.ledge.trench) || RULES.rockLedge.trench, SK = RULES.skid, bh = RULES.bh, y = Math.abs(YO), best = 0, i, log = S.log || [];
+    for (i = 0; i < log.length; i++) { var r = log[i]; if (!r.len) continue;      // worked out from the throw's own record, so its edges are straight lines and not the scallops of the pieces it is made of
+      var TH = throwOf(P, r.b), R0 = TH.W0 / 2 * bh, D = TH.D0 * bh, Ln = Math.abs(r.len), s = (x - r.x) * (r.len < 0 ? -1 : 1), a = s / Ln, R, dep, f, thin;
+      if (s < -R0 * 1.5 || s > Ln + R0) continue;
+      if (s < 0) { f = 1 + s / (R0 * 1.5); R = R0 * (1 + 0.5 * (1 - f)) * Math.min(1, Math.sqrt(2.5 * f)); dep = D; }      // the scoop where the body touched: wider than the trench, no deeper, and round at its back end
+      else if (a <= 1) { f = a < SK.full ? 1 : 1 - (1 - TH.D1 / TH.D0) * (a - SK.full) / (1 - SK.full); thin = Ln * (1 - a) < TH.furrow * bh && Ln > 2.5 * TH.furrow * bh; R = R0 * (1 - (1 - TH.W1 / TH.W0) * a) * (thin ? RULES.furrow.wide : 1); dep = D * f * (thin ? RULES.furrow.deep : 1); }
+      else { R = R0 * TH.W1 / TH.W0 * RULES.furrow.wide * Math.sqrt(Math.max(0, 1 - (s - Ln) / R0)); dep = D * TH.D1 / TH.D0 * RULES.furrow.deep; }      // it ends just past where the body stopped, round and at its full depth there
+      var edge = R - y; if (edge <= 0 || dep <= 0) continue;
+      var n = 1 + TR.steps[r.b - 1], tread = Math.min(TR.tread * bh, R / (n + 1)), m = Math.min(n - 1, Math.floor(edge / tread));
+      best = Math.max(best, dep * (m + 1) / n);
+    }
+    return Math.max(0, best);
+  }
+  // the ground at a place behind the fight's line (for the check)
+  function groundBack(S, x, y) { var keep = YO, g; settle(S); YO = y; g = groundAt(S, x); YO = keep; return g; }
+  // the broken ends of the ledges on the fight's line (for the check): the step, where its block ends, which side, how wide the broken end is, and how far its top is lowered at the end, a quarter of the way along it and three quarters
+  function ledgeEnds(S) {
+    var P = S.P, Q = P.sub, out = [], k, s, i, lo = 1e9, hi = -1e9, c = RULES.cell, keep = YO; if (!Q || !S.sorted.length) return out; settle(S); YO = 0;
+    var G = stepGrid(S), E = Q.K.ledge.end; if (G.none) { YO = keep; return out; }
+    function cell(x) { var ii = Math.floor(x / c) - G.i0; return ii >= 0 && ii < G.nx ? ii : -1; }
+    function dropAt(x) { var ii = cell(x); return ii >= 0 && G.k[ii] === k ? G.drop[ii] : -1; }
+    for (i = 0; i < S.sorted.length; i++) { lo = Math.min(lo, S.sorted[i].x - S.sorted[i].R); hi = Math.max(hi, S.sorted[i].x + S.sorted[i].R); }
+    for (k = 1; k <= 8; k++) { if (Q.beds[k].pairTop) continue; var blk = blockOf(Q, k, lo - 600), guard = 0;
+      while (blk.x0 < hi + 600 && guard++ < 200) {
+        for (s = 0; s < 2; s++) { var ex = s ? blk.x1 : blk.x0, id = hash3(Q.seed + 311 + s, blk.id & 65535, k), w = (E.wide[0] + (E.wide[1] - E.wide[0]) * (id % 1000) / 1000) * RULES.bh, fi = Math.ceil(ex / c - 0.5), a = cell((s ? fi - 1 : fi) * c + 1), b = cell((s ? fi : fi - 1) * c + 1);      // the column just inside the block's end, and the one just beyond it
+          if (ex > 0 && ex < P.W && a >= 0 && b >= 0 && G.k[a] === k && G.k[b] > k) out.push({ k: k, x: ex, side: s, w: w, thick: Q.beds[k].thick, drop: G.drop[a], dropQ: dropAt(s ? ex - w / 4 : ex + w / 4), dropT: dropAt(s ? ex - 3 * w / 4 : ex + 3 * w / 4), block: blk.id }); }
+        blk = blockOf(Q, k, blk.x1 + 1);
+      } }
+    YO = keep; return out;
+  }
+  // the step that the floor rule holds back on such a rock, as a drop in fighters: the whole lowest face where there is a face above it to stand on, else the lowest step alone
+  function stepDrop(P, mid) {
+    var Q = P.sub || P, RL = P.K.ledge, m = 0, k, top = function (q) { return Q.top0[1] - Q.top0[q]; }, h, thr;
+    for (k = 1; k < Q.top0.length - 1 && Q.beds[k].row; k++) if (top(k + 1) <= mid + 2) m = k;
+    if (!m) return 0;
+    h = Q.beds[m].pairLow && m > 2 ? m - 1 : m; thr = stepNeed(Q, h);      // the cut beyond the floor's edge is brought to just under what that step needs
+    return Math.max(0, mid - RL.hold * thr) / RULES.bh;
+  }
+  // how deep a thrown body has scraped the ice at x: the cut of its trench there, a third of a fighter at most. A blow straight down scrapes nothing: the rim of its hole stays crisp
+  function scrapeAt(S, x) { var M = S.memo || (S.memo = {}), L, s = 0, most = 0, i, v, dp = RULES.throwBy.ice.deep; if (!M.parts) M.parts = S.sorted.filter(function (bd) { return bd.part; }); L = M.parts;
+    for (i = 0; i < L.length; i++) { v = bowl(S.P, L[i], x); if (v > 0) { s += v; most = Math.max(most, dp[L[i].b - 1]); } } return Math.min(s, most * RULES.bh, S.P.K.scrapeDeep * RULES.bh); }
   // the ground at x, from the place and the whole cut. Soft beds wear back to the cut. A hard bed's block holds, flat along its top,
   // until the cut at the block's own middle is past the middle of the bed; then the block goes and the bed below is tried.
-  function groundAt(S, x) {
+  function groundAt(S, x) { var P = S.P, g; if (!(P.frozen && !P.street)) return groundOld(S, x); NOPART = true; g = groundOld(S, x); NOPART = false; return S.log && S.log.length ? Math.min(g, surface0(P, x) - trenchCut(S, x)) : g; }      // a trench in frozen soil is one cut with a flat floor, like stepped rock's: never above it, whatever plates and blocks would still stand
+  function groundOld(S, x) {
     var P = S.P, H = surface0(P, x), c = cutAt(S, x), cov = coverAt(P, x);
     if (P.soil) { if (!S.sorted.length) return H; var top0 = soilAt(S, x, H, cov); if (top0 > -1e8) return top0;
       if (P.street) {      // the paving has gone here. The road base under it is hard too and breaks in bigger plates of its own: one stands whole, flat at the base's top, until the cut at its middle is half way through it
@@ -1212,13 +1345,15 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
         var hs = Math.min(H - KS.crust - KS.base, H - c); if (hs > H - cov) return hs;      // under the base: a seam of gravel, then the town's own earth, both worn back to the cut
       }
       else if (c <= 0) return H - cov; }      // soil still there: it decides. Soil gone: the rock under it does
-    else { if (c <= 0) return H; if (c <= cov) return H - c; }      // still in the loose cover: a smooth cut (it slumps afterwards, in settle)
+    else { var tc0 = P.sub && S.log && S.log.length ? trenchCut(S, x) : 0; if (c <= 0 && tc0 <= 0) return H; if (c <= cov && tc0 <= cov) return H - Math.max(c, tc0); }      // still in the loose cover: a smooth cut (it slumps afterwards, in settle). A trench in stepped rock is cut by its own rule, to its own straight edge, whatever the round pieces it is made of reach
     if (P.bench && P.bench.kind === 'sheet') return sheetGround(S, x, H - cov);
+    if (P.sub) return Math.min(stepGround(S, x, H - cov, c), H - tc0);      // the trench is measured from the surface, like every cut
     var G = Math.min(H - c, H - cov), o = fold(P, x), k, last = P.top0.length - 2, top, bot, blk, g; H -= cov; k = bedAt(P, x, H);      // from here H is the top of the rock
+    if (P.follow) { var ks = stepAt(S, x); if (ks < 0) return H - scrapeAt(S, x); if (ks !== 255) return Math.min(ks === 1 ? H - scrapeAt(S, x) : H, P.top0[ks] + o - S.memo.grid.drop[S.memo.grid.q]); k = S.memo.grid.kEnd; }      // thick ice: the first step still standing; where every step has gone, what lies under the ice
     for (; k <= last; k++) {
       top = P.top0[k] + o; bot = P.top0[k + 1] + o;
       if (P.beds[k].water) return Math.min(H, P.zb - P.K.seaDeep);      // through the ice: nothing solid until the sea bed. The water stands in the hole at its own level
-      if (k > 0 && P.beds[k].row) { if (P.beds[k].pairLow ? iceLow(S, k, x) && c >= P.K.ledge.rimCut * RULES.bh : iceGone(S, k, x) || iceLip(S, k, x)) continue; return Math.min(H, top); }      // at the very rim of a blow the lower step stands a little further in than the upper one: the lip, where the rim does not fall on a block's edge
+      if (k > 0 && P.beds[k].row) continue;      // the steps of thick ice were dealt with above, from the grid
       if (k > 0 && P.beds[k].hard) {
         blk = blockOf(P, k, x); var yb = YO; if (yb) { var spb = P.beds[k].row || blk.x1 - blk.x0; YO = Math.round(yb / spb) * spb; }      // behind the cut, a block is as deep as it is long
         g = surface0(P, blk.mid) - Math.max(cutAt(S, blk.mid), coverAt(P, blk.mid)) - fold(P, blk.mid); YO = yb;      // the rock's own top at the block's middle, or the cut if that is lower
@@ -1236,7 +1371,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
           continue;
         }
         if (P.bench && P.bench.kind === 'snap' && H > top + 1 && benchAny(S, blk.mid)) return Math.min(H, top - h01(P.seed + 823 + k, blk.id & 65535, 7) * P.bench.off * P.bench.top);      // a column laid bare within reach of any blow that opened the splits has snapped a little lower than its neighbours, so there is no long level run of column tops. This only ever lowers, so any one such blow is enough
-        return Math.min(H, top);
+        return P.beds[k].ice ? Math.min(H, top, H - scrapeAt(S, x)) : Math.min(H, top);      // a plate of ice that still stands is scraped where a blow or a body passed, a third of a fighter deep at most
       }
       if (G < bot) continue;                                      // a soft bed worn right through
       if (P.beds[k].ice) return Math.min(H, top, G);
@@ -1307,12 +1442,12 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   }
   // how much of its full height a blow's rim has at u radii from its middle: nothing inside, tallest at the lip, gone further out. A heap is wider and comes in folds
   function rimShare(b, u) {
-    var RS = RULES.rimShape, SK = RULES.skid, r0 = b.heap ? SK.heapFrom : RS.from, r1 = b.heap ? SK.heapTo : b.rt || RS.to, t;
+    var RS = RULES.rimShape, SK = RULES.skid, BK = RULES.throwBy.bank, r0 = b.heap ? SK.heapFrom : b.bank ? BK.from : RS.from, r1 = b.heap ? SK.heapTo : b.bank ? BK.to : b.rt || RS.to, t;      // a bank is wider than a crater's rim, so neither side is steeper than 30 degrees
     if (u <= r0 || u >= r1) return 0;
     if (u < 1) return smooth((u - r0) / (1 - r0));
     t = (u - 1) / (r1 - 1); return (1 - t) * (1 - t) * (b.heap ? 1 - SK.foldDeep + SK.foldDeep * Math.cos(6.2832 * SK.folds * t) : 1);
   }
-  function rimReach(b) { return b.heap ? RULES.skid.heapTo : b.rt || RULES.rimShape.to; }
+  function rimReach(b) { return b.heap ? RULES.skid.heapTo : b.bank ? RULES.throwBy.bank.to : b.rt || RULES.rimShape.to; }
   // the ground for the picture: an upright face stays upright, and is not drawn as a slope between two columns
   function face(S, x) { var c = RULES.cell, n = S.h.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return S.top[0]; if (i >= n - 1) return S.top[n - 1]; return Math.abs(S.top[i] - S.top[i + 1]) > 8 ? S.top[f < 0.5 ? i : i + 1] : S.top[i] * (1 - f) + S.top[i + 1] * f; }
   function rimAt(S, x) { settle(S); var c = RULES.cell, n = S.h.length, u = x / c - 0.5, i = Math.floor(u), f = u - i; if (i < 0) return S.rim[0]; if (i >= n - 1) return S.rim[n - 1]; return Math.abs(S.top[i] - S.top[i + 1]) > 8 ? S.rim[f < 0.5 ? i : i + 1] : S.rim[i] * (1 - f) + S.rim[i + 1] * f; }
@@ -1328,8 +1463,10 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   // Does this blow's own hole, alone on untouched ground, start to rise within 4.5 fighters of its middle on both sides? Going out from the middle, the floor has started to rise
   // once the hole is shallower, by at least rise, than the deepest it has been on the way: so a ledge counts, and so does a floor that climbs. A blow that makes no hole passes: there is nothing to show.
   // It is tried at the middles of the strip's own columns, where the ground is worked out.
+  // one trial state for a blow on its own, shared by the two questions asked of it while its floor step is chosen: it is made again whenever the step tried changes
+  function trial(P, b) { var sig = (b.fl || 0) + ':' + (b.fr || 1) + ':' + (b.bn || 0); if (!b.trial || b.trial.sig !== sig || b.trial.P !== P) b.trial = { sig: sig, P: P, T: { P: P, sorted: [b] } }; return b.trial.T; }
   function floorPass(P, b) {
-    var F = RULES.floor, c = RULES.cell, T = { P: P, sorted: [b] }, keep = YO, k, n = Math.floor(F.within * RULES.bh / c), need = F.rise * RULES.bh, i0 = Math.round(b.x / c - 0.5), last = P.h0.length - 1, mid = 0, right = false, left = false, mr, ml, d; YO = 0;
+    var F = RULES.floor, c = RULES.cell, T = trial(P, b), keep = YO, k, n = Math.floor(F.within * RULES.bh / c), need = F.rise * RULES.bh, i0 = Math.round(b.x / c - 0.5), last = P.h0.length - 1, mid = 0, right = false, left = false, mr, ml, d; YO = 0;
     function dep(i) { i = clamp(i, 0, last); return P.h0[i] - groundAt(T, (i + 0.5) * c); }
     for (k = -3; k <= 3; k++) mid = Math.max(mid, dep(i0 + k));
     if (mid < need) right = left = true;
@@ -1341,7 +1478,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   }
   // The shape of a blow's own hole, alone on untouched ground: how deep at the middle, how deep at its deepest, and its first and last cut columns
   function holeShape(P, b) {
-    var c = RULES.cell, T = { P: P, sorted: [b] }, keep = YO, i0 = Math.round(b.x / c - 0.5), n = Math.ceil(b.R / c) + 2, last = P.h0.length - 1, o = { mid: 0, deep: 0, a: -1, e: -1 }, k, i, d; YO = 0;
+    var c = RULES.cell, T = trial(P, b), keep = YO, i0 = Math.round(b.x / c - 0.5), n = Math.ceil(b.R / c) + 2, last = P.h0.length - 1, o = { mid: 0, deep: 0, a: -1, e: -1 }, k, i, d; YO = 0;
     for (k = -n; k <= n; k++) { i = i0 + k; if (i < 0 || i > last) continue; d = P.h0[i] - groundAt(T, (i + 0.5) * c); if (Math.abs(k) <= 3 && d > o.mid) o.mid = d; if (d > o.deep) o.deep = d; if (d > 0.5) { if (o.a < 0) o.a = i; o.e = i; } }
     YO = keep; return o;
   }
@@ -1353,8 +1490,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     if (!F.on || P.K.repose || !b.D || b.R <= F.r * RULES.bh || floorPass(P, b)) return 0;
     was = holeShape(P, b);
     if (B) { b.bn = 1; if (floorPass(P, b)) { now = holeShape(P, b); if (now.a === was.a && now.e === was.e && now.deep <= was.deep) return 0; } }      // the rock's own splits, opened, are enough
-    var drops = F.drops; if (P.follow) drops = [was.mid > 2.5 * RULES.bh ? P.K.ledge.step[2] : was.mid > 1.7 * RULES.bh ? P.K.ledge.step[1] : P.K.ledge.step[0]];      // on thick ice the floor's step is one of the ice's own: a whole pair where there is a pair above it to stand on, else the lowest step alone
-    var nearer = P.follow ? P.K.ledge.nearer : F.nearer;
+    var drops = F.drops, nearer = F.nearer; if (P.follow || P.sub) { drops = [stepDrop(P, was.mid)]; nearer = P.K.ledge.nearer; }      // on ground that breaks in steps of its own the floor's step is one of those: the whole lowest face where there is a face above it to stand on, else the lowest step alone
     for (t = B ? 1 : 0; t >= 0; t--) for (j = 0; j < nearer.length; j++) for (i = 0; i < drops.length; i++) {      // else a step: with the splits open if the rock has them, and failing that without
       b.bn = t; b.fr = nearer[j]; b.fl = Math.min(F.most, drops[i] * RULES.bh / b.D); if (!floorPass(P, b)) continue;
       now = holeShape(P, b); if ((b.bn || now.mid === was.mid) && now.a === was.a && now.e === was.e && now.deep <= was.deep) return b.fl;
@@ -1363,7 +1499,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   }
   // One blow of kind bi (an index into RULES.blows) at x. It only ever takes ground away, and an old crater is the base for a new one, because the cuts add up.
   function hit(S, x, bi) {
-    var P = S.P, R = radius(P, bi, S.shape), D = depth(P, bi, S.shape), b = { x: x, b: bi, R: R, D: D }, i, j, g; if (P.K.rimTo) b.rt = P.K.rimTo; floorStep(P, b);      // on a street the thrown-up ring is narrower
+    var P = S.P, R = radius(P, bi, S.shape), D = depth(P, bi, S.shape), b = { x: x, b: bi, R: R, D: D }, i, j, g; if (P.K.rimTo) b.rt = P.K.rimTo; floorStep(P, b); delete b.trial;      // on a street the thrown-up ring is narrower
     for (i = 0; i < S.sorted.length; i++) if (S.sorted[i].x > x || (S.sorted[i].x === x && S.sorted[i].b > bi)) break;
     settle(S); var before = 0, after = 0, c = RULES.cell, i0 = Math.max(0, Math.floor((x - R) / c)), i1 = Math.min(S.h.length - 1, Math.ceil((x + R) / c)), ii;
     for (ii = i0; ii <= i1; ii++) before += S.h[ii];
@@ -1392,22 +1528,27 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   // A thrown body that lands shallow at x0 and skids len units along the strip (to the right if len is more than nothing). One record; the cuts it is made of are worked out again from it each time.
   // the sizes of a full-power throw on this ground: soil, sand and other loose ground by the soil row, rock, streets and ice by the rock row
   function throwOf(P, tier) {
-    var soft = (P.soil && !P.street) || !!P.K.repose, t = RULES.throws[soft ? 'soil' : 'rock'][tier - 1];
-    var tw = P.K.trench ? P.K.trench[0] : 1, td = P.K.trench ? P.K.trench[1] : 1;      // on a street a trench is 0.85 as wide and 0.7 as deep as on rock, and as long (Game Design, section 1.9)
-    return { soft: soft, W0: t[0] * tw, D0: t[1] * td, W1: t[2] * tw, D1: t[3] * td, len: t[4], furrow: RULES.furrow[soft ? 'soil' : 'rock'] };
+    var soft = (P.soil && !P.street) || !!P.K.repose, t = RULES.throws[soft ? 'soil' : 'rock'][tier - 1], TB = RULES.throwBy;
+    var kind = P.K.sheet ? 'ice' : P.K.repose ? 'loose' : P.soil && !P.street && !P.frozen ? 'sods' : 'plates';      // what stands up beside the trench: slabs, low plates of ice, sods on a bank, or a bank alone
+    var tw = P.K.trench ? P.K.trench[0] : 1, td = P.K.trench ? P.K.trench[1] : 1, te = 1;      // on a street a trench is 0.85 as wide and 0.7 as deep as on rock, and as long (Game Design, section 1.9)
+    if (kind === 'loose') { tw = TB.loose.wide; td = TB.loose.deep; }      // loose ground: wider and half as deep
+    if (kind === 'ice') { tw = TB.ice.wide; td = TB.ice.deep[tier - 1] / t[1]; te = TB.ice.end * t[1] / t[3]; }      // ice: hardly any depth
+    return { kind: kind, soft: soft, W0: t[0] * tw, D0: t[1] * td, W1: t[2] * tw, D1: t[3] * td * te, len: t[4], furrow: RULES.furrow[soft ? 'soil' : 'rock'], most: TB.most[kind === 'ice' ? 'ice' : soft ? 'soil' : 'rock'][tier - 1], heap: kind === 'ice' || (kind === 'plates' && !P.street && tier < TB.plateFrom) ? 0 : RULES.skid.heap * t[1] * (P.K.trench ? td : 1) };      // no heap on ice, nor where a throw only chips the ground
   }
   function hitSkid(S, x0, tier, len) {
-    var P = S.P, K = P.K, G = RULES.skids[tier - 1], SK = RULES.skid, TH = throwOf(P, tier), wide = P.soil && !P.plates, R = TH.W0 / 2 * RULES.bh / (wide ? K.widen * 0.97 : 1), D = TH.D0 * RULES.bh, pw = 2 * K.steep, norm = 0, k, m, u;
+    var P = S.P, K = P.K, G = { most: throwOf(P, tier).most }, SK = RULES.skid, TB = RULES.throwBy, BK = TB.bank, TH = throwOf(P, tier), wide = P.soil && !P.plates, R = TH.W0 / 2 * RULES.bh / (wide ? K.widen * 0.97 : 1), D = TH.D0 * RULES.bh, pw = 2 * K.steep, norm = 0, k, m, u;
+    if (P.sea && !P.follow && tier >= 4) D = TB.ice.split * (P.top0[1] - P.zb);      // at tier 4 the thin ice of an open sea splits along the line and opens to the water
+    var banked = TH.kind === 'loose' || TH.kind === 'sods', bankAt = function (a2, xx) { return (BK.past[tier - 1] + (BK.end[tier - 1] - BK.past[tier - 1]) * a2) * RULES.bh * (1 - BK.waver + 2 * BK.waver * noise1(xx / 170, P.seed + 87)); };      // the bank beside a trench in loose ground or grass: lower toward the end, its top wavering by a quarter
     var narrowTo = TH.W1 / TH.W0, endTo = TH.D1 / TH.D0;
     len = clamp(len, -G.most * RULES.bh, G.most * RULES.bh); if (Math.abs(len) < 2 * R) len = (len < 0 ? -2 : 2) * R;
-    for (m = -3; m <= 3; m++) { u = Math.abs(m) * SK.space / (wide ? K.widen : 1); if (u < 1) norm += (wide ? K.deepen : 1) * (1 - Math.pow(u, pw)); }
+    for (m = -6; m <= 6; m++) { u = Math.abs(m) * (TH.kind === 'loose' ? SK.space / 2 : SK.space) / (wide ? K.widen : 1); if (u < 1) norm += (wide ? K.deepen : 1) * (1 - Math.pow(u, pw)); }
     function put(b) { var i; for (i = 0; i < S.sorted.length; i++) if (S.sorted[i].x > b.x) break; S.sorted.splice(i, 0, b); }
-    var n = Math.max(3, Math.ceil(Math.abs(len) / (SK.space * R)));
+    var space = TH.kind === 'loose' ? SK.space / 2 : SK.space, n = Math.max(3, Math.ceil(Math.abs(len) / (space * R)));      // in loose ground the pieces a trench is made of lie twice as close, so its floor is smooth and not scalloped
     put({ x: x0, b: tier, R: R * SK.scoopR, D: D * SK.scoopD / (wide ? K.deepen : 1), D0: D * SK.scoopD, rim: 0, part: 1 });
     for (k = 0; k <= n; k++) {
       var a = k / n, f = a < SK.full ? 1 : 1 - (1 - endTo) * (a - SK.full) / (1 - SK.full), thin = k < n && Math.abs(len) * (1 - a) < TH.furrow * RULES.bh && Math.abs(len) > 2.5 * TH.furrow * RULES.bh;
       if (thin) f *= RULES.furrow.deep;
-      put({ x: x0 + len * a, b: tier, R: R * (1 - (1 - narrowTo) * a) * (thin ? RULES.furrow.wide : 1), D: D * f / norm, D0: D * f, rim: k === n ? SK.heap * D : SK.side * D * f, part: 1, heap: k === n ? 1 : 0 });
+      put({ x: x0 + len * a, b: tier, R: R * (1 - (1 - narrowTo) * a) * (thin ? RULES.furrow.wide : 1), D: D * f / norm, D0: D * f, rim: k === n ? TH.heap * RULES.bh : banked ? bankAt(a, x0 + len * a) * (thin ? BK.furrow : 1) : 0, part: 1, heap: k === n ? 1 : 0, bank: banked && k < n ? 1 : 0 });      // no raised edge on ground that breaks in plates, nor on ice; the heap takes soil's height on every ground that has one
     }
     S.log.push({ x: x0, b: tier, len: len }); S.stale = true; settle(S); return S;
   }
@@ -1440,7 +1581,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   function slideSteps(P, tier, len) {
     var M = RULES.motion, sl = slideOf(P, tier, len), out = [], d = 0, last = -1e9, k = 0, t, u;
     while (out.length < M.mostSteps && k < 400) {
-      u = Math.min(1, sl.speed(sl.tick(d)) * M.tps / M.stepFull); d += M.stepBase * RULES.bh * (M.stepLeast + (1 - M.stepLeast) * u); if (d >= sl.len * 0.97) break;
+      u = Math.min(1, sl.speed(sl.tick(d)) * M.tps / M.stepFull); d += M.stepBase * RULES.bh * (M.stepLeast + (1 - M.stepLeast) * u) * (P.street ? 1 : RULES.throwBy.gap[0] + (RULES.throwBy.gap[1] - RULES.throwBy.gap[0]) * h01(P.seed + 29, k, tier)); if (d >= sl.len * 0.97) break;      // each gap is 0.6 to 1.4 of the usual one, the same for the picture and the sound; a street's slabs are cut to one size and keep even steps
       t = sl.tick(d); if (t - last >= M.stepGap) { out.push({ k: k, d: d, tick: t }); last = t; }
       k++;
     }
@@ -1449,7 +1590,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   // How far a throw reaches along the strip, with its scoop behind and its heap ahead, and the length it really gets: the same limits hitSkid applies
   function skidSpan(P, tier, x0, len) {
     var K = P.K, G = RULES.skids[tier - 1], SK = RULES.skid, Rw = throwOf(P, tier).W0 / 2 * RULES.bh, R = Rw / (P.soil && !P.plates ? K.widen * 0.97 : 1);
-    len = clamp(len, -G.most * RULES.bh, G.most * RULES.bh); if (Math.abs(len) < 2 * R) len = (len < 0 ? -2 : 2) * R;
+    len = clamp(len, -throwOf(P, tier).most * RULES.bh, throwOf(P, tier).most * RULES.bh); if (Math.abs(len) < 2 * R) len = (len < 0 ? -2 : 2) * R;
     var dir = len < 0 ? -1 : 1, a = x0 - dir * Rw * SK.scoopR * 1.2, b = x0 + len + dir * Rw * (SK.heapTo + 0.6);
     return { len: len, lo: Math.min(a, b), hi: Math.max(a, b), back: Rw * SK.scoopR * 1.2 };
   }
@@ -1458,6 +1599,8 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
     var P = S.P, K = P.K, SK = RULES.skid, out = [], i, k, j;
     for (i = 0; i < S.log.length; i++) {
       var r = S.log[i]; if (!r.len) continue;
+      var TB = RULES.throwBy, kindT = throwOf(P, r.b).kind; if (kindT === 'loose' || kindT === 'sods' || r.b < (kindT === 'ice' ? TB.ice.plateFrom : TB.plateFrom)) continue;      // only ground that breaks in plates raises them, and only from tier 2; ice from tier 3
+      var row0 = out.length, standing = 0, lastH = 0, lastF = -1;
       var TH = throwOf(P, r.b), R = TH.W0 / 2 * RULES.bh, ST = slideSteps(P, r.b, r.len), SL = slideOf(P, r.b, r.len), LK = RULES.slabLook, n = ST.length, dir = r.len < 0 ? -1 : 1;      // a plate stands at each step of the slide's one list, so it can go up as the body passes
       var id0 = hash3(P.seed, i, 991), halfAt = n >= 4 ? 1 + id0 % (n - 2) : -1, leanAt = n >= 6 ? 1 + (halfAt + 1 + (id0 >>> 8) % (n - 3)) % (n - 2) : -1;      // one plate of a throw is broken in half, and on a long throw one more leans on the next
       for (k = 0; k < n; k++) {
@@ -1465,7 +1608,60 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
         var thin = Math.abs(r.len) * (1 - a) < TH.furrow * RULES.bh && Math.abs(r.len) > 2.5 * TH.furrow * RULES.bh, deep = TH.D0 * RULES.bh * (a < SK.full ? 1 : 1 - (1 - TH.D1 / TH.D0) * (a - SK.full) / (1 - SK.full)) * (thin ? RULES.furrow.deep : 1);      // how deep the trench is cut at this plate's place
         for (j = 0; j < S.sorted.length; j++) if (!S.sorted[j].part && S.sorted[j].D && Math.abs(S.sorted[j].x - x) < 0.9 * S.sorted[j].R) gone = true;
         if (!gone && x > 0 && x < P.W) out.push({ x: x, back: R * (1 - (1 - TH.W1 / TH.W0) * a) * 1.05, L: L, H: L * (SK.plateRise - 0.13 + 0.3 * ((pid >>> 10) % 1000) / 1000), dir: dir, a: a, steps: 1 + (pid >>> 4) % 3, tear: 0.28 + 0.45 * ((pid >>> 20) % 1000) / 1000, shift: !P.street ? 0 : k % 2 === 0 ? (k + 1 < n ? SK.cardPair * (ST[k + 1].d - ST[k].d) : 0) : -SK.cardPair * (ST[k].d - ST[k - 1].d), kind: k === halfAt ? 'half' : k === leanAt ? 'lean' : 'whole', force: force, vary: vary, deep: deep, th: Math.min(deep, L * (LK.thick[0] + LK.thick[1] * ((pid >>> 6) % 100) / 100)), mate: n >= 3 && k !== halfAt && (k === 0 || (k === 1 && (id0 >>> 5) % 2)) ? LK.mate.len[0] + LK.mate.len[1] * ((pid >>> 13) % 100) / 100 : 0, rec: i, d: ST[k].d, tick: ST[k].tick, id: pid });
+        if (!gone && x > 0 && x < P.W && !P.street) {      // no two alike (a street's slabs are cut to one size and differ by tilt and slide instead)
+          var pq = out[out.length - 1], fi, f0 = (pid >>> 17) % 3, tries, icy = kindT === 'ice';
+          if (icy) { pq.low = true; pq.H = TB.ice.plateTall * RULES.bh; pq.L = TB.ice.plateLong * RULES.bh / (0.6 + 0.4 * TB.sizes[0]); pq.th = TB.ice.plateThick * RULES.bh; pq.kind = 'whole'; pq.mate = 0; }      // ice: thin plates tipped forward, the biggest 0.6 of a fighter tall and 1.3 long
+          var pick = -1, far2 = -1, farAt = 0, dv; for (tries = 0; tries < 3 && pick < 0; tries++) { fi = (f0 + tries) % 3; dv = lastH ? Math.abs(pq.H * TB.sizes[fi] / lastH - 1) : 1; if (dv >= TB.differ && fi !== lastF) pick = fi; else if (dv > far2) { far2 = dv; farAt = fi; } }
+          fi = pick < 0 ? farAt : pick;      // one of three sizes: a quarter taller or shorter than the last, and not the last one's size if that can be had as well
+          pq.H *= TB.sizes[fi]; pq.L *= 0.6 + 0.4 * TB.sizes[fi]; if (!icy) pq.th = Math.min(pq.deep, pq.th * (0.7 + 0.3 * TB.sizes[fi])); if (icy) pq.H = Math.min(pq.H, pq.L * TB.ice.plateLean); lastF = fi; lastH = pq.H;      // an ice plate leans 30 degrees at most
+          if (standing >= TB.standing || h01(P.seed + 41, pid & 65535, 5) < 1 / TB.flat) { pq.flat = true; pq.kind = 'whole'; pq.mate = 0; standing = 0; } else standing++;      // one in three lies nearly flat, by chance, and never more than three stand in a row
+        }
       }
+    }
+    return out;
+  }
+  // The sods along a trench in grass: thin strips of turf torn up and lying bent on the bank at the far side, soil side up. One for each place the ground gave; none stands, and none reaches higher
+  // over the bank than Game Design's limit for the tier. Pieces worked out from the records each time; they change no ground
+  function skidSods(S) {
+    var P = S.P, TB = RULES.throwBy, SD = TB.sod, BK = TB.bank, out = [], i, k;
+    for (i = 0; i < S.log.length; i++) {
+      var r = S.log[i]; if (!r.len) continue; var TH = throwOf(P, r.b); if (TH.kind !== 'sods') continue;
+      var ST = slideSteps(P, r.b, r.len), SL = slideOf(P, r.b, r.len), dir = r.len < 0 ? -1 : 1, R = TH.W0 / 2 * RULES.bh, free = 0;
+      for (k = 0; k < ST.length; k++) { var id = hash3(P.seed + 43, i, ST[k].k), a = ST[k].d / Math.abs(r.len), x = r.x + dir * ST[k].d, force = Math.pow(SL.speed(ST[k].tick) / SL.v0, 0.5), gone = false, j;
+        var L = (SD.long[0] + (SD.long[1] - SD.long[0]) * (id % 1000) / 1000) * RULES.bh * (0.7 + 0.3 * force);
+        if (ST[k].d < free || ST[k].d + L > Math.abs(r.len)) continue;      // few of them: each lies clear of the last by more than a fighter and a half, and none lies past the trench's end
+        for (j = 0; j < S.sorted.length; j++) if (!S.sorted[j].part && S.sorted[j].D && Math.abs(S.sorted[j].x - (x + dir * L / 2)) < 0.9 * S.sorted[j].R + L / 2) gone = true;
+        if (gone || x < 0 || x + dir * L < 0 || x >= P.W || x + dir * L >= P.W) continue;
+        free = ST[k].d + L + SD.apart * RULES.bh;
+        out.push({ x: x, back: R * (1 - (1 - TH.W1 / TH.W0) * a) * 1.12, bank: (BK.past[r.b - 1] + (BK.end[r.b - 1] - BK.past[r.b - 1]) * a) * RULES.bh, L: L, over: SD.over[r.b - 1] * RULES.bh * (0.7 + 0.3 * ((id >>> 10) % 1000) / 1000), fold: (SD.fold[0] + (SD.fold[1] - SD.fold[0]) * ((id >>> 20) % 100) / 100) * RULES.bh, dir: dir, rec: i, tick: ST[k].tick, id: id }); }
+    }
+    return out;
+  }
+  // The thrown sand beside a trench in loose ground: low rounded tongues lying on the far bank and past it, forward and outward, a little lighter than the bank. No points and no hard edges
+  function skidChips(S) {
+    var P = S.P, TB = RULES.throwBy, out = [], i, k;
+    for (i = 0; i < S.log.length; i++) {
+      var r = S.log[i]; if (!r.len || P.street) continue; var TH = throwOf(P, r.b); if (TH.kind !== 'plates' || r.b >= TB.plateFrom) continue;
+      var ST = slideSteps(P, r.b, r.len), dir = r.len < 0 ? -1 : 1, R = TH.W0 / 2 * RULES.bh, n = 0;
+      for (k = 0; k < ST.length && n < TB.chips.most; k++) { var id = hash3(P.seed + 53, i, ST[k].k), a = ST[k].d / Math.abs(r.len), x = r.x + dir * ST[k].d, gone = false, j; if (k % 2) continue;
+        for (j = 0; j < S.sorted.length; j++) if (!S.sorted[j].part && S.sorted[j].D && Math.abs(S.sorted[j].x - x) < 0.9 * S.sorted[j].R) gone = true;
+        if (gone || x < 0 || x >= P.W) continue; n++;
+        out.push({ x: x, back: R * (1 - (1 - TH.W1 / TH.W0) * a) * (1.08 + 0.5 * ((id >>> 12) % 100) / 100), r: (TB.chips.size[0] + (TB.chips.size[1] - TB.chips.size[0]) * (id % 1000) / 1000) * RULES.bh, lean: ((id >>> 20) % 100) / 100 - 0.5, rec: i, tick: ST[k].tick, id: id }); }
+    }
+    return out;
+  }
+  function skidWedges(S) {
+    var P = S.P, out = [], i, k;
+    for (i = 0; i < S.log.length; i++) {
+      var r = S.log[i]; if (!r.len) continue; var TH = throwOf(P, r.b); if (TH.kind !== 'loose') continue;
+      var ST = slideSteps(P, r.b, r.len), SL = slideOf(P, r.b, r.len), dir = r.len < 0 ? -1 : 1, R = TH.W0 / 2 * RULES.bh, WG = RULES.throwBy.tongue, free = 0;
+      for (k = 0; k < ST.length; k++) { var id = hash3(P.seed + 47, i, ST[k].k), a = ST[k].d / Math.abs(r.len), x = r.x + dir * ST[k].d, force = Math.pow(SL.speed(ST[k].tick) / SL.v0, 0.6), gone = false, j;
+        var L = (WG.long[0] + (WG.long[1] - WG.long[0]) * (id % 1000) / 1000) * RULES.bh * (0.5 + 0.5 * force) * (0.6 + 0.2 * r.b);
+        if (ST[k].d < free) continue;
+        for (j = 0; j < S.sorted.length; j++) if (!S.sorted[j].part && S.sorted[j].D && Math.abs(S.sorted[j].x - x) < 0.9 * S.sorted[j].R) gone = true;
+        if (gone || x < 0 || x >= P.W) continue;
+        free = ST[k].d + L * WG.apart;
+        out.push({ x: x, back: R * (1 - (1 - TH.W1 / TH.W0) * a) * 1.02, L: L, wide: WG.wide * (0.75 + 0.5 * ((id >>> 10) % 100) / 100), out: WG.out * (0.7 + 0.6 * ((id >>> 18) % 100) / 100), dir: dir, rec: i, tick: ST[k].tick, id: id }); }
     }
     return out;
   }
@@ -1534,6 +1730,14 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
         for (m = 0; m <= 2 && ok; m++) { var uu = u0 + (u1 - u0) * m / 2, tt = th + (m === 1 ? bend : m === 2 ? -bend * 0.5 : 0), x = b.x + Math.cos(tt) * b.R * uu, y = Math.max(0, Math.sin(tt) * b.R * uu); if (!whole(x, y)) ok = false; else pts.push([x, y]); }
         if (ok && pts.length === 3) out.push({ pts: pts, id: id });
       }
+    }
+    var TB = RULES.throwBy.ice, li;
+    for (li = 0; li < S.log.length; li++) { var rc = S.log[li]; if (!rc.len || rc.b < TB.crackFrom) continue;
+      var THc = throwOf(P, rc.b), dirc = rc.len < 0 ? -1 : 1, yc = THc.W0 / 2 * RULES.bh * 1.25, line = [], seg = Math.max(3, Math.round(Math.abs(rc.len) / 260)), xe = rc.x + rc.len, q2, nbu = TB.burst[rc.b - 1];
+      for (q2 = 0; q2 <= seg; q2++) { var xl = rc.x + rc.len * q2 / seg, yl = yc * (1 - 0.35 * q2 / seg) + 14 * (h01(P.seed + 133, li, q2) - 0.5); if (xl > 0 && xl < P.W && whole(xl, yl)) line.push([xl, yl]); else if (line.length > 1) { out.push({ pts: line, id: li, beside: 1 }); line = []; } else line = []; }
+      if (line.length > 1) out.push({ pts: line, id: li, beside: 1 });
+      for (q2 = 0; q2 < nbu; q2++) { var ang = (q2 + 0.5) / nbu * 1.4 - 0.2 + 0.2 * (h01(P.seed + 135, li, q2) - 0.5), lb = RULES.bh * (1.6 + 2.2 * h01(P.seed + 137, li, q2)), r0 = THc.W1 / 2 * RULES.bh * 1.15 + 12, pa = [xe + dirc * r0 * Math.cos(ang), r0 * Math.sin(ang)], pb = [xe + dirc * (r0 + lb * 0.5) * Math.cos(ang + 0.12), (r0 + lb * 0.5) * Math.sin(ang + 0.12)], pc = [xe + dirc * (r0 + lb) * Math.cos(ang), (r0 + lb) * Math.sin(ang)];      // it starts just clear of the scrape's end
+        if ([pa, pb, pc].every(function (pp) { return pp[0] > 0 && pp[0] < P.W && pp[1] >= 0 && whole(pp[0], pp[1]); })) out.push({ pts: [pa, pb, pc], id: li * 97 + q2, ahead: 1 }); }
     }
     YO = keep; return out;
   }
@@ -1618,7 +1822,8 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
       var blk = blockOf(P, k, x), key = k + ':' + blk.id; if (seen[key]) continue; seen[key] = 1;
       var q = 1e9; for (i = 0; i < S.sorted.length; i++) q = Math.min(q, Math.abs(blk.mid - S.sorted[i].x) / S.sorted[i].R);
       var far = P.K.reach || J.reach; if (q > far) continue; var f = 1 - Math.max(0, q - 0.9) / (far - 0.9); if (h01(P.seed + 71, blk.id, 5) > f * f * 1.15) continue;
-      [blk.x0, blk.x1].forEach(function (ex) { if (ex <= 0 || ex >= P.W) return; if (S.wet && S.wet[clamp(Math.round((ex - st) / st - 0.5), 0, S.h.length - 1)] && S.wet[clamp(Math.round((ex + st) / st - 0.5), 0, S.h.length - 1)]) return; var z0 = Math.min(h, bedTop(P, k, ex)), z1 = bedTop(P, k + 1, ex); if (z0 > z1 + 1) out.push({ x: ex, z0: z0, z1: z1 }); });      // from this block's own top, down through its bed
+      [blk.x0, blk.x1].forEach(function (ex) { if (ex <= 0 || ex >= P.W) return; if (S.wet && S.wet[clamp(Math.round((ex - st) / st - 0.5), 0, S.h.length - 1)] && S.wet[clamp(Math.round((ex + st) / st - 0.5), 0, S.h.length - 1)]) return; var z0 = P.K.sheet ? Math.min(h, bedTop(P, k, ex), Math.min(surface(S, ex - st), surface(S, ex + st))) : Math.min(h, bedTop(P, k, ex)), z1 = bedTop(P, k + 1, ex);      // in ice, never above the lower of the ground on its two sides: there a crack is a line in the cut, not a tick standing on a ledge
+          if (z0 > z1 + 1) out.push({ x: ex, z0: z0, z1: z1 }); });      // from this block's own top, down through its bed
     }
     return out;
   }
@@ -1634,7 +1839,7 @@ skids: [ { most: 18 }, { most: 28 }, { most: 44 }, { most: 67 } ],      // the l
   function rgb(hex) { return [parseInt(hex.slice(1, 3), 16), parseInt(hex.slice(3, 5), 16), parseInt(hex.slice(5, 7), 16)]; }
   var PIPEDARK = [30, 34, 33];
   var SKY = [rgb('#8fb9da'), rgb('#aacde6'), rgb('#c6deee')], EDGE = rgb('#15171a'), OUTLINE = rgb('#1e1b19'), SCORCH = rgb('#2b2622'), tones = {};
-  function tonesOf(K) { var id = K.key || K.name; if (!tones[id]) tones[id] = { s: K.strata.map(function (b) { return b.map(rgb); }), line: rgb(K.bedLine), soil: rgb(K.soil), mark: K.mark ? K.mark.tones.map(rgb) : null, rim: (function () { var a = rgb(K.rimTone || '#6f6860'), b = rgb(K.rimCold || K.rimTone || '#6f6860'), dk = function (q) { return [q[0] * 0.8 | 0, q[1] * 0.8 | 0, q[2] * 0.8 | 0]; }; return [[a, dk(a)], [b, dk(b)]]; })(), warm: K.warm ? { turf: rgb(K.warm.turf), turfLow: rgb(K.warm.turfLow), soil: rgb(K.warm.soil), subsoil: rgb(K.warm.subsoil), cut: rgb(K.warm.cut) } : null, cold: K.cold ? { snow: rgb(K.cold.snow), bare: rgb(K.cold.bare), skin: rgb(K.cold.skin), frozen: rgb(K.cold.frozen), lens: rgb(K.cold.lens), cut: rgb(K.cold.cut) } : null, fwater: K.frozenWater ? K.frozenWater.map(rgb) : null, heap: K.tones ? [rgb('#4a4d58'), rgb('#63666f'), null] : K.warm ? [rgb('#6b4e33'), rgb('#57402a'), rgb(K.warm.turf)] : K.rock ? [rgb(mixHex(K.rock.dark, '#000000', 0.28)), rgb(mixHex(K.rock.dark, K.rock.base, 0.3)), null] : [rgb('#4b453f'), rgb('#625b53'), null], heapCold: K.cold ? [rgb(K.cold.frozen), rgb(K.cold.cut), rgb(K.cold.snow)] : null, pat: K.rock ? [rgb(K.rock.light), rgb(K.rock.base), rgb(K.rock.dark)] : null, acc: K.accent ? rgb(K.accent) : null, farTop: K.farTop ? rgb(K.farTop) : null, farFace: K.farFace ? K.farFace.map(rgb) : null, faint: K.rock ? rgb(mixHex(K.rock.base, K.rock.dark, K.rock.bench && K.rock.bench.faint || 0.42)) : null, st: K.tones ? { asphalt: rgb(K.tones.asphalt), worn: rgb(K.tones.worn), base: rgb(K.tones.base), baseDark: rgb(K.tones.baseDark), gravel: rgb(K.tones.gravel), kerb: rgb(K.tones.kerb), walk: rgb(K.tones.walk), walkJoint: rgb(K.tones.walkJoint), plot: rgb(K.tones.plot), paint: rgb(K.tones.paint), fill: rgb(K.tones.fill), fillDark: rgb(K.tones.fillDark), clay: K.tones.clay.map(rgb), cut: rgb(K.tones.cut), main: K.tones.main.map(rgb), gas: K.tones.gas.map(rgb) } : null, rock: K.rockStrata ? K.rockStrata.map(function (b) { return b.map(rgb); }) : null, rockLine: K.rockLine ? rgb(K.rockLine) : null, water: K.water ? K.water.map(rgb) : null, snow: K.snowTone ? rgb(K.snowTone) : null, lip: K.lipTone ? rgb(K.lipTone) : null, scrape: K.scrape ? rgb(K.scrape) : null, skin: K.snowTone ? [rgb(K.soil), rgb(K.snowTone)].map(function (q) { return q.map(function (v) { return Math.min(255, v * RULES.far.lit); }); }) : null, cover: K.coverTones ? K.coverTones.map(function (b) { return b.map(rgb); }) : null }; return tones[id]; }
+  function tonesOf(K) { var id = K.key || K.name; if (!tones[id]) tones[id] = { s: K.strata.map(function (b) { return b.map(rgb); }), line: rgb(K.bedLine), soil: rgb(K.soil), mark: K.mark ? K.mark.tones.map(rgb) : null, rim: (function () { var a = rgb(K.rimTone || '#6f6860'), b = rgb(K.rimCold || K.rimTone || '#6f6860'), dk = function (q) { return [q[0] * 0.8 | 0, q[1] * 0.8 | 0, q[2] * 0.8 | 0]; }; return [[a, dk(a)], [b, dk(b)]]; })(), warm: K.warm ? { turf: rgb(K.warm.turf), turfLow: rgb(K.warm.turfLow), soil: rgb(K.warm.soil), subsoil: rgb(K.warm.subsoil), cut: rgb(K.warm.cut) } : null, cold: K.cold ? { snow: rgb(K.cold.snow), bare: rgb(K.cold.bare), skin: rgb(K.cold.skin), frozen: rgb(K.cold.frozen), lens: rgb(K.cold.lens), cut: rgb(K.cold.cut) } : null, fwater: K.frozenWater ? K.frozenWater.map(rgb) : null, heap: K.tones ? [rgb('#4a4d58'), rgb('#63666f'), null] : K.warm ? [rgb('#6b4e33'), rgb('#57402a'), rgb(K.warm.turf)] : K.rock ? [rgb(mixHex(K.rock.dark, '#000000', 0.28)), rgb(mixHex(K.rock.dark, K.rock.base, 0.3)), null] : [rgb('#4b453f'), rgb('#625b53'), null], heapCold: K.cold ? [rgb(K.cold.frozen), rgb(K.cold.cut), rgb(K.cold.snow)] : null, pat: K.rock ? [rgb(K.rock.light), rgb(K.rock.base), rgb(K.rock.dark)] : null, acc: K.accent ? rgb(K.accent) : null, farTop: K.farTop ? rgb(K.farTop) : null, farFace: K.farFace ? K.farFace.map(rgb) : null, trenchFace: K.farFace ? rgb(mixHex(K.farFace[1], '#000000', RULES.rockLedge.trench.face)) : null, trenchFloor: K.farFace && K.farTop ? rgb(mixHex(K.farTop, K.farFace[0], 0.55)) : null, faint: K.rock ? rgb(mixHex(K.rock.base, K.rock.dark, K.rock.bench && K.rock.bench.faint || 0.42)) : null, st: K.tones ? { asphalt: rgb(K.tones.asphalt), worn: rgb(K.tones.worn), base: rgb(K.tones.base), baseDark: rgb(K.tones.baseDark), gravel: rgb(K.tones.gravel), kerb: rgb(K.tones.kerb), walk: rgb(K.tones.walk), walkJoint: rgb(K.tones.walkJoint), plot: rgb(K.tones.plot), paint: rgb(K.tones.paint), fill: rgb(K.tones.fill), fillDark: rgb(K.tones.fillDark), clay: K.tones.clay.map(rgb), cut: rgb(K.tones.cut), main: K.tones.main.map(rgb), gas: K.tones.gas.map(rgb) } : null, rock: K.rockStrata ? K.rockStrata.map(function (b) { return b.map(rgb); }) : null, rockLine: K.rockLine ? rgb(K.rockLine) : null, water: K.water ? K.water.map(rgb) : null, snow: K.snowTone ? rgb(K.snowTone) : null, lip: K.lipTone ? rgb(K.lipTone) : null, scrape: K.scrape ? rgb(K.scrape) : null, skin: K.snowTone ? [rgb(K.soil), rgb(K.snowTone)].map(function (q) { return q.map(function (v) { return Math.min(255, v * RULES.far.lit); }); }) : null, cover: K.coverTones ? K.coverTones.map(function (b) { return b.map(rgb); }) : null }; return tones[id]; }
   // the painted tell of a kind of rock at a point of its face; q is the colour the bed gave, zz the height along the bed
   function tell(K, T, x, zz, q, bed) {
     var R = K.rock; if (!R || bed.mark) return q;
@@ -1724,7 +1929,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     for (i = 0; i < L.length; i++) if (L[i].D && L[i].x + 2 * L[i].R > cx - W / 2 / ppu && L[i].x - 2 * L[i].R < cx + W / 2 / ppu) ymax = Math.max(ymax, L[i].R * (wide ? K.widen : 1) * RULES.rimShape.to + FR.land * 0.5);
     ymax = Math.min(ymax, FR.most);
     var dy = Math.max(c, 1 / (FR.tilt * ppu)), rows = Math.ceil(ymax / dy), hs = new Float64Array(rows + 1), cs = new Float64Array(rows + 1), rs = new Float64Array(rows + 1), ws = new Float64Array(rows + 1), es = new Float64Array(rows + 1), tr = new Uint8Array(rows + 1), last = -1, h0c = 0, rockTop = 0, f = 0, RS = RULES.rimShape, col;
-    var grid = null, gA = 0, gN = 0, heapHere = false, earthHere = false, hk = new Uint8Array(4096), ek = new Uint8Array(4096);
+    var grid = null, gA = 0, gN = 0, heapHere = false, earthHere = false, bankHere = false, hk = new Uint8Array(4096), ek = new Uint8Array(4096), bk = new Uint8Array(4096);
     if (K.repose) {      // loose cover slides to rest behind the cut as it does on it: the same limit, worked along each row and then from row to row
       for (i = 0; i < L.length; i++) if (L[i].D) ymax = Math.max(ymax, L[i].R / (K.pit || 1) * 1.25 + FR.land * 0.5);
       ymax = Math.min(ymax, FR.most); rows = Math.ceil(ymax / dy); hs = new Float64Array(rows + 1); cs = new Float64Array(rows + 1); rs = new Float64Array(rows + 1); ws = new Float64Array(rows + 1); es = new Float64Array(rows + 1); tr = new Uint8Array(rows + 1);
@@ -1743,11 +1948,13 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     var ROCKTOP = [168, 160, 148], ROCKFACE = [112, 105, 97], SOILFACE = [[84, 60, 39], [112, 84, 55]], eLast = 0;
     var footRows = P.bench && P.bench.kind === 'sheet' ? Math.ceil(FR.foot * RULES.bh / dy) : 0;
     var skyTint = SKY[2], sx = 0, LIP = K.sheet ? T.lip : P.soil && !P.street ? (P.frozen ? [232, 236, 240] : [150, 118, 82]) : [190, 182, 168];
+    var ownCut = (!!P.sub || (P.frozen && !P.street)) && S.log && S.log.length > 0;      // stepped rock and frozen soil: a trench is where its own rule cut it, to its straight edge, not where the round pieces it is made of reach
+    var nearL = [];      // the blows whose rim, heap or bank can reach this column of ground: found once for the column, not once for each row behind it
     function rimHere(x, cc) {      // the same rim as in the cut, at a point behind it
-      var v = 0, a, b, u, own, w, Rw; heapHere = false; earthHere = false;
-      for (a = 0; a < L.length; a++) { b = L[a]; if (!b.D) continue; Rw = b.R * (wide ? K.widen : 1); u = away(x, b) / Rw; var sh2 = rimShare(b, u); if (!sh2) continue;
+      var v = 0, a, b, u, own, w, Rw; heapHere = false; earthHere = false; bankHere = false;
+      for (a = 0; a < nearL.length; a++) { b = nearL[a]; Rw = b.R * (wide ? K.widen : 1); u = away(x, b) / Rw; var sh2 = rimShare(b, u); if (!sh2) continue;
         own = u < 1 ? b.D * (wide ? K.deepen : 1) * (1 - Math.pow(u, 2 * K.steep)) : 0;
-        w = (b.rim !== undefined ? b.rim : K.rim[b.b - 1] * RULES.bh) * sh2 * clamp(1 - (cc - own) / (b.heap ? Math.max(RS.fade, RULES.skid.heapFade * b.rim) : RS.fade), 0, 1); if (w > v) { v = w; heapHere = !!b.heap; earthHere = P.street && b.D > K.crust + K.base; } }
+        w = (b.rim !== undefined ? b.rim : K.rim[b.b - 1] * RULES.bh) * sh2 * clamp(1 - (cc - own) / (b.heap ? Math.max(RS.fade, RULES.skid.heapFade * b.rim) : RS.fade), 0, 1); if (w > v) { v = w; heapHere = !!b.heap; bankHere = !!b.bank; earthHere = P.street && b.D > K.crust + K.base; } }
       return v;
     }
     function wallTone(z, lit) {      // what the ground is made of at this height in this column: the same beds and layers as in the cut
@@ -1759,13 +1966,14 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       }
       var zz = z - f, a = 1, b = P.top0.length - 2, m; if (zz >= P.top0[1]) a = 1; else while (a < b) { m = (a + b + 1) >> 1; if (P.top0[m] > zz) a = m; else b = m - 1; }
       var bed = P.beds[a]; if (bed.water) return T.water[1];
-      if (bed.mark && T.mark) return T.mark[lit ? 0 : 1];
+      if (bed.mark && T.mark && !(lit && P.sub)) return T.mark[lit ? 0 : 1];      // on a stepped rock the bed you can follow shows on the faces only: on a ledge's top it was a pale patch (Art)
       if (bed.rock && T.farFace) return lit ? (P.bench && P.bench.kind === 'snap' && sx % P.bench.joint < RULES.cell ? T.farFace[1] : T.farTop) : tell(K, T, sx, zz, T.farFace[bed.tone % 2], bed);      // on the rift's ledges the column joints show: an upright every 0.6 of a fighter
       if (bed.rock) return lit ? ROCKTOP : ROCKFACE;      // behind the cut, rock is two tones: a lit top and a face. The marker bed keeps its colour, so it can still be followed
       if (!lit && bed.hard && !bed.pairLow && (P.top0[a] - zz) * ppu < 1.3) return T.line;
       return T.s[bed.tone][lit ? 0 : bed.hard ? 1 : 2];
     }
     function streetTop(yy) { var ka = P.kerbAt; return yy < ka ? (yy >= ka - K.lane.edge[0] && yy < ka - K.lane.edge[1] ? T.st.paint : T.st.worn) : yy < ka + K.kerbWide ? T.st.kerb : yy < ka + K.walkWide ? (sx % K.walkTile < RULES.cell || (yy - ka) % K.walkTile < dy ? T.st.walkJoint : T.st.walk) : T.st.plot; }
+    var SANDFLOOR = T.cover ? [0, 1, 2].map(function (q3) { return Math.round(T.cover[0][0][q3] * 0.4 + T.rim[0][0][q3] * 0.6); }) : null;
     function topTone(j, hy) {      // what a floor or the open land wears, seen from just above
       if (rs[j] > 2 && P.street && !hk[j]) return T.rim[0][1];      // on a street the ring is plain and dark: the broken road lying on it is drawn as chunks, by the page
       if (rs[j] > 2) return hk[j] ? (HP[2] || HP[0]) : T.rim[P.frozen ? 1 : 0][0];
@@ -1774,6 +1982,9 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       if (P.street && hy > rockTop) return h0c - hy < K.crust + K.base - 1 ? T.st.base : T.st.fill;      // a floor in a street's hole: the road base where it still stands, earth below it, in one tone each
       if (P.soil && !P.street && !P.frozen && hy > rockTop) return T.warm.cut;
       if (FR.trenchDark && tr[j] && K.sheet) return T.scrape;      // a trough scraped in ice is one plain tone, a little darker than the surface: no lines across it
+      if (FR.trenchDark && tr[j] && P.kind === 'rock' && T.trenchFloor) return T.trenchFloor;      // a trench in rock is one clean cut: its floor and its treads one plain tone, no lines across them
+      if (FR.trenchDark && tr[j] && P.frozen && !P.street) return T.cold.cut;      // frozen soil's trench floor: one plain tone, as on rock
+      if (FR.trenchDark && tr[j] && K.repose && T.cover) return SANDFLOOR;      // and sand's: between the sand's own tone and its bank's
       if (FR.trenchDark && tr[j] && j % FR.trenchLight) return wallTone(hy - 1, false);      // the floor of a throw's trench is drawn one step darker, with a light bed line on every fourth row only, so the fighter standing in it is not lost
       return wallTone(hy - 1, true);
     }
@@ -1782,7 +1993,8 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       col = Math.min(S.h.length - 1, Math.floor(x / c));
       if (col !== last) {      // the sums are made once for each column of ground, not for each dot of the picture
         last = col; sx = (col + 0.5) * c; h0c = P.h0[col]; rockTop = h0c - P.cov[col]; f = fold(P, sx);
-        for (j = 1; j <= rows; j++) { YO = j * dy; cs[j] = wide ? cutWide(S, sx) : cutAt(S, sx); hs[j] = grid && col >= gA && col < gA + gN ? grid[j * gN + col - gA] : groundAt(S, sx); rs[j] = K.rim && cs[j] < 400 ? rimHere(sx, cs[j]) : 0; hk[j] = rs[j] > 0 && heapHere ? 1 : 0; ek[j] = rs[j] > 0 && earthHere ? 1 : 0; ws[j] = -1e9; tr[j] = 0; if (FR.trenchDark) for (i = 0; i < L.length; i++) if (L[i].part && away(sx, L[i]) < L[i].R) { tr[j] = 1; break; } es[j] = wide && cs[j] > 0 ? thawOf(S, sx, P.cov[col], cs[j]).edge : 0; if (P.street && YO >= P.kerbAt && hs[j] > h0c - 0.5) hs[j] += K.kerbHigh;      // the sidewalk stands a kerb's height above the road
+        nearL.length = 0; if (K.rim) for (i = 0; i < L.length; i++) if (L[i].D && Math.abs(sx - L[i].x) < L[i].R * (wide ? K.widen : 1) * rimReach(L[i])) nearL.push(L[i]);
+        for (j = 1; j <= rows; j++) { YO = j * dy; cs[j] = wide ? cutWide(S, sx) : cutAt(S, sx); hs[j] = grid && col >= gA && col < gA + gN ? grid[j * gN + col - gA] : groundAt(S, sx); rs[j] = K.rim && cs[j] < 400 ? rimHere(sx, cs[j]) : 0; hk[j] = rs[j] > 0 && heapHere ? 1 : 0; ek[j] = rs[j] > 0 && earthHere ? 1 : 0; bk[j] = rs[j] > 0 && bankHere ? 1 : 0; ws[j] = -1e9; tr[j] = 0; if (FR.trenchDark) { if (ownCut) tr[j] = trenchCut(S, sx) > 0 ? 1 : 0; else for (i = 0; i < L.length; i++) if (L[i].part && away(sx, L[i]) < L[i].R) { tr[j] = 1; break; } } es[j] = wide && cs[j] > 0 ? thawOf(S, sx, P.cov[col], cs[j]).edge : 0; if (P.street && YO >= P.kerbAt && hs[j] > h0c - 0.5) hs[j] += K.kerbHigh;      // the sidewalk stands a kerb's height above the road
           if (S.lv) for (i = 0; i < L.length; i++) if (S.lv[i] > ws[j] && away(sx, L[i]) < L[i].R * (wide ? K.widen * 1.1 : 1)) ws[j] = S.lv[i];      // each hole's own water level, as far back as the hole goes
           if (P.riv && col >= P.riv.i0 && col <= P.riv.i1 && P.riv.L > ws[j]) ws[j] = P.riv.L; }
         YO = 0;
@@ -1796,7 +2008,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
         if (K.edgeLine && wasFresh && !isFresh && sy >= lim && lim < H) { for (py = lim; py < Math.min(H, lim + EL); py++) { o = (py * W + px) * 4; buf[o] = OUTLINE[0]; buf[o + 1] = OUTLINE[1]; buf[o + 2] = OUTLINE[2]; } }      // the near lip of a hole in ice: the last of the unbroken surface before the ground drops out of sight
         wasFresh = isFresh;
         if (sy < lim) {
-          var wall = !wet && (hy - prev > FR.wall * dy || (hy - prev > FR.wall * dy * 0.3 && hy - prev2 > FR.wall * dy * 1.7)), tn = FR.tint[y > FR.most * 0.66 ? 2 : y > FR.most * 0.33 ? 1 : 0], tt = wall ? null : wet ? (P.frozen && !P.sea ? T.fwater[0] : T.water[0]) : topTone(j, hy), q, sl = wall || wet ? 0 : (hy - prev) / dy, dk = sl > FR.shade[1] ? 0.26 : sl > FR.shade[0] ? 0.13 : sl < -FR.shade[0] ? -0.1 : 0;      // a floor that climbs away from you is in its own shade, in two flat steps
+          var wall = !wet && !bk[j] && (hy - prev > FR.wall * dy || (hy - prev > FR.wall * dy * 0.3 && hy - prev2 > FR.wall * dy * 1.7)), tn = FR.tint[y > FR.most * 0.66 ? 2 : y > FR.most * 0.33 ? 1 : 0], tt = wall ? null : wet ? (P.frozen && !P.sea ? T.fwater[0] : T.water[0]) : topTone(j, hy), q, sl = wall || wet ? 0 : (hy - prev) / dy, dk = FR.trenchDark && tr[j] && K.repose && T.cover && !(rs[j] > 2) ? 0 : sl > FR.shade[1] ? 0.26 : sl > FR.shade[0] ? 0.13 : sl < -FR.shade[0] ? -0.1 : 0;      // a floor that climbs away from you is in its own shade, in two flat steps; a trench in sand is one plain tone, sides and all
           var soft = wide && !wet && hs[j] > rockTop + 0.5, fresh2 = cs[j] < 0.5 && hy > h0c - 0.5; if (es[j] > 0) eLast = es[j];
           // in sheeted rock a block still standing behind the cut draws its face right down to the floor under it: a narrow strip of floor at the foot of a face is drawn as face, so the block does not seem to hang in the air
           if (footRows && !wall && !wet && !fresh2) { for (var jf = j + 1; jf <= j + footRows && jf <= rows; jf++) if (hs[jf] + rs[jf] - (hs[jf - 1] + rs[jf - 1]) > FR.wall * dy) { tt = wallTone(hy - 1, false); dk = 0.24; break; } }
@@ -1806,7 +2018,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
           for (py = Math.max(0, sy); py < lim; py++) {
             var zt = wall ? zc - (py + 0.5 - H / 2) / ppu - y * FR.tilt : 0, rub = wall && rubble && lim - py <= rubble;
             if (soft && !rs[j]) { var dz = h0c - (zc - (py + 0.5 - H / 2) / ppu - y * FR.tilt); q = dz < Math.max(4, 2 / ppu) && fresh2 ? T.warm.turf : dz < eLast ? SOILFACE[dz < (h0c - rockTop) * 0.45 ? 0 : 1] : fresh2 ? SOILFACE[1] : tt; }
-            else q = wall ? (K.edgeLine && isFresh && py < sy + EL ? OUTLINE : rub ? (lim - py === rubble ? OUTLINE : LIP) : py === lim - 1 && lim - sy > 3 ? OUTLINE : zt > hs[j] ? (hk[j] ? HP[hash3(P.seed, Math.floor(sx / 9), Math.floor(zt / 7)) % 4 ? 0 : 1] : T.rim[P.frozen ? 1 : 0][0]) : wallTone(zt, false)) : tt;
+            else q = wall ? (K.edgeLine && isFresh && py < sy + EL ? OUTLINE : rub ? (lim - py === rubble ? OUTLINE : LIP) : py === lim - 1 && lim - sy > 3 ? OUTLINE : zt > hs[j] ? (hk[j] ? HP[hash3(P.seed, Math.floor(sx / 9), Math.floor(zt / 7)) % 4 ? 0 : 1] : T.rim[P.frozen ? 1 : 0][0]) : (P.kind === 'rock' && T.trenchFace && (tr[j] || tr[j - 1]) ? T.trenchFace : wallTone(zt, false))) : tt;      // the face behind a trench in rock is one dark tone, so at fight size it reads as a cut and not as lines
             var m = rub ? 0.12 : wall ? 0.1 : dk - 0.14;      // a wall face is a little darker than a floor; a lip catches the light
             o = (py * W + px) * 4; buf[o] = (q[0] * (1 - m)) * (1 - tn) + skyTint[0] * tn; buf[o + 1] = (q[1] * (1 - m)) * (1 - tn) + skyTint[1] * tn; buf[o + 2] = (q[2] * (1 - m)) * (1 - tn) + skyTint[2] * tn; buf[o + 3] = 255;
           }
@@ -1829,7 +2041,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     }
   }
 
-  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, rockMap: rockMap, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, streetPlates: streetPlates, rimChunks: rimChunks, floes: floes, floeTop: floeTop, iceBlocks: iceBlocks, iceCracks: iceCracks, snowAt: snowAt, plateLayers: plateLayers, floorPass: floorPass, floorStep: floorStep, holeShape: holeShape, floorEdge: floorEdge, groundAt: groundAt, slices: slices, blockOf: blockOf, sheetBlock: sheetBlock, sheetCrack: sheetCrack, benchOn: benchOn, tonesOf: tonesOf, slideOf: slideOf, slideSteps: slideSteps, skidSpan: skidSpan, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
+  return { RULES: RULES, hash3: hash3, h01: h01, place: place, fold: fold, bedAt: bedAt, bedTop: bedTop, blockOf: blockOf, plateOf: plateOf, cutWide: cutWide, coverAt: coverAt, rockMap: rockMap, holeRadius: holeRadius, holeDepth: holeDepth, fresh: fresh, cutAt: cutAt, groundAt: groundAt, face: face, rimAt: rimAt, surface: surface, surface0: surface0, radius: radius, depth: depth, hit: hit, hitSkid: hitSkid, throwOf: throwOf, skidPlates: skidPlates, streetPlates: streetPlates, skidSods: skidSods, skidChips: skidChips, trenchCut: trenchCut, stepAt: stepAt, scrapeAt: scrapeAt, skidWedges: skidWedges, rimChunks: rimChunks, floes: floes, floeTop: floeTop, lightOf: lightOf, mixHex: mixHex, stepDrop: stepDrop, groundBack: groundBack, ledgeEnds: ledgeEnds, iceBlocks: iceBlocks, iceCracks: iceCracks, snowAt: snowAt, plateLayers: plateLayers, floorPass: floorPass, floorStep: floorStep, holeShape: holeShape, floorEdge: floorEdge, groundAt: groundAt, slices: slices, blockOf: blockOf, sheetBlock: sheetBlock, sheetCrack: sheetCrack, benchOn: benchOn, tonesOf: tonesOf, slideOf: slideOf, slideSteps: slideSteps, skidSpan: skidSpan, rimSlabs: rimSlabs, build: build, joints: joints, hash: hash, paint: paint, paintFar: paintFar };
 })();
 </script>
 
@@ -1905,6 +2117,20 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
       ctx.stroke();
     }
     if (!U.light) PG.skidPlates(S).forEach(function (pl) { if (!skip || pl.rec !== skip.rec) drawPlate(pl, 1); });      // torn plates along the far edge of a throw's trench: all rise the way the body went, so one look says which way that was
+    if (!U.light) PG.skidWedges(S).forEach(function (wg) {      // low rounded tongues of thrown sand, lying on the far bank and past it: a soft outer tone and the lighter sand on it, no line round either
+      if (skip && wg.rec === skip.rec) return; var tilt = PG.RULES.far.tilt, TG = PG.RULES.throwBy.tongue, X = function (dx) { return wx(wg.x + wg.dir * dx); }, Y = function (dx, dy) { return wy(PG.surface0(P, wg.x + wg.dir * dx) + (wg.back + dy) * tilt); }, pass, k, s, hw;
+      if (X(0) < -500 || X(0) > W + 500) return;
+      for (pass = 0; pass < 2; pass++) { var grow = pass ? 1 : 1.25; ctx.fillStyle = PG.mixHex(P.K.rimTone, '#fff6dc', TG.lighter * (pass ? 1 : 0.45)); ctx.beginPath();
+        for (k = 0; k <= 32; k++) { s = k <= 16 ? k / 16 : (32 - k) / 16; hw = wg.L * wg.wide * 0.5 * grow * Math.pow(Math.sin(Math.PI * Math.pow(s, 0.8)), 0.6); var px = wg.L * (s * grow - (grow - 1) * 0.3), py = wg.L * wg.out * s * grow + (k <= 16 ? hw : -hw) + wg.L * wg.wide * 0.5; if (k) ctx.lineTo(X(px), Y(px, py)); else ctx.moveTo(X(px), Y(px, py)); }
+        ctx.closePath(); ctx.fill(); }
+    });
+    if (!U.light) PG.skidChips(S).forEach(function (ch) {      // a tier 1 throw on rock leaves a few chips beside its cut, no more
+      if (skip && ch.rec === skip.rec) return; var cx2 = wx(ch.x), cy2 = wy(PG.surface0(P, ch.x) + ch.back * PG.RULES.far.tilt), r = Math.max(3, ch.r * ZOOMS[U.zoom]), lay = PG.plateLayers(P, ch.x, ch.r);
+      if (cx2 < -40 || cx2 > W + 40) return;
+      ctx.beginPath(); ctx.moveTo(cx2 - r, cy2); ctx.lineTo(cx2 - r * (0.5 + ch.lean * 0.4), cy2 - r * 0.75); ctx.lineTo(cx2 + r * (0.35 + ch.lean * 0.5), cy2 - r * (0.55 + ch.lean * 0.3)); ctx.lineTo(cx2 + r, cy2); ctx.closePath();
+      ctx.fillStyle = css(lay[Math.min(1, lay.length - 1)].c); ctx.fill(); ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ZOOMS[U.zoom] * 1.6)); ctx.stroke();
+    });
+    if (!U.light) PG.skidSods(S).forEach(function (sd) { if (!skip || sd.rec !== skip.rec) drawSod(sd); });      // thin bent sods lying on the bank beside a trench in grass
     if (!U.light) PG.rimChunks(S).forEach(function (q) {      // the broken road lying on the ring round a hole in a street: each chunk a lit top over a dark side, the furthest drawn first
       var K = P.K, sz = q.size * ppu, gx = wx(q.x), gy = wy(q.z + q.y * PG.RULES.far.tilt), h = sz * 0.5, dp = sz * 0.32, tn = K.chunks.tones[q.tone], w2 = sz * (0.8 + 0.4 * ((q.id >>> 7) & 7) / 7);
       if (gx < -sz || gx > W + sz) return;
@@ -1947,7 +2173,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     var ppu = ZOOMS[U.zoom], P = S.P, LK = PG.RULES.slabLook, d = pl.dir, Lp = pl.L * ppu, xt = pl.x - d * pl.L / 2;
     if (wx(xt) < -2 * Lp - 20 || wx(xt) > W + 2 * Lp + 20) return;
     function gy(x) { return wy(PG.surface0(P, x) + pl.back * PG.RULES.far.tilt); }      // the ground's own line where the plate stands, at the far edge of the trench
-    var rest = Math.min(0.95, Math.asin(Math.min(0.8, pl.H / pl.L)) * LK.tip * (pl.kind === 'lean' ? LK.lean : 1)), edge = Math.max(1, Math.min(2, ppu * 1.6));
+    var rest = pl.flat ? PG.RULES.throwBy.flatLean : Math.min(pl.low ? 0.52 : 0.95, Math.asin(Math.min(0.8, pl.H / pl.L)) * LK.tip * (pl.kind === 'lean' ? LK.lean : 1)), edge = Math.max(1, Math.min(2, ppu * 1.6));
     // one piece of slab: its top leaves the ground at tail (a place along the strip) and rises from there; so long, tipped so far, with these steps in its top. Its body hangs below its top, so near the tail it is still in the ground
     function piece(tail, lenU, ang, cuts, jag, bites) {
       var len = lenU * ppu, th = Math.max(3, pl.th * ppu), hx = wx(tail), hy = gy(tail), ca = Math.cos(ang), sa = Math.sin(ang), n = Math.max(3, Math.round(len / 4)), k, m, lay, q;
@@ -2015,6 +2241,28 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     for (m = Math.floor(q.x0 / lane.every) - 1; m * lane.every < q.x1; m++) { a = Math.max(q.x0, m * lane.every); b2 = Math.min(q.x1, m * lane.every + lane.dash); if (b2 > a) ctx.fillRect((d > 0 ? a - q.x0 : q.x1 - b2) * ppu, y0, (b2 - a) * ppu, Math.max(2, th * 0.16)); }
     ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = Math.max(1, Math.min(2, ppu * 1.6)); ctx.strokeRect(0, y0, len, th);
     ctx.restore();
+  }
+  // one sod: a thin strip of turf torn up by a thrown body, lying bent on the bank, soil side up. It droops at both ends and never stands
+  function drawSod(sd) {
+    // a flap of turf torn from the trench's edge and folded over once, so it lies on the bank soil side up: a thick strip seen a little from above, its soil on top, its grass a band along the bottom of its near edge
+    // with blades sticking out under it, humped where it folds over at its rooted end and torn ragged at the other. Its edges waver: turf, not a board. Nothing of it stands higher than Game Design's limit
+    var ppu = ZOOMS[U.zoom], P = S.P, cw = P.K.warm, SD = PG.RULES.throwBy.sod, tilt = PG.RULES.far.tilt, gx = wx(sd.x), gy = wy(PG.surface0(P, sd.x) + sd.back * tilt + sd.bank), L = sd.L * ppu, th = Math.max(5, Math.min(SD.thick * PG.RULES.bh, sd.over * 0.6) * ppu), hump = Math.max(th * 1.3, sd.over * ppu), wd = Math.max(4, SD.wide * PG.RULES.bh * tilt * ppu), r = Math.min(sd.fold * ppu, L * 0.2), d = sd.dir, line = Math.max(1, Math.min(2, ppu * 1.6)), v = function (b) { return ((sd.id >>> (b % 28)) & 15) / 15; }, k, n = Math.max(6, Math.round(L / 14));
+    if (gx < -L - 40 || gx > W + L + 40) return;
+    function top(x) { var u = x / L, hf = x < 2.2 * r ? Math.pow(Math.sin(Math.PI * Math.min(1, x / (2.2 * r))), 1.5) : 0; return -th - (hump - th) * hf - th * 0.14 * Math.sin(u * 17 + sd.id % 7) - th * 0.3 * u * v(9); }      // the top of its near edge: humped at the fold, wavering, a little thinner toward the torn end
+    function sag(x) { return th * 0.1 * Math.sin(x / L * 11 + sd.id % 5); }
+    var e0 = L - th * (0.3 + 0.9 * v(3)), e1 = L - th * (0.9 + 0.9 * v(7)), e2 = L - th * (0.1 + 0.8 * v(11));      // the torn end: three places, none in line
+    ctx.save(); ctx.translate(gx, gy + 1); ctx.scale(d, 1); ctx.lineJoin = 'round';
+    function edge() { ctx.beginPath(); ctx.moveTo(-r * 0.2, 0); for (k = 0; k <= n; k++) ctx.lineTo(e0 * k / n, top(e0 * k / n)); ctx.lineTo(e0 + th * 0.25, -th * 0.45); ctx.lineTo(e0 - th * 0.1, 0); ctx.closePath(); }
+    function face() { ctx.beginPath(); for (k = 0; k <= n; k++) ctx.lineTo(e0 * k / n, top(e0 * k / n)); ctx.lineTo(e1, -th - wd * 0.5); for (k = n; k >= 0; k--) ctx.lineTo(r * 0.5 + (e2 - r * 0.5) * k / n, top((e2 - r * 0.5) * k / n + r * 0.2) - wd + sag(e2 * k / n)); ctx.closePath(); }
+    ctx.fillStyle = cw.turf; ctx.strokeStyle = '#1e1b19'; ctx.lineWidth = line;      // blades of grass sticking out from under it
+    for (k = 0; k < n; k++) { var bx = r * 0.4 + (e0 - r * 0.4) * (k + 0.2 + 0.6 * v(3 * k)) / n; var long = k % SD.longEvery === 1 ? SD.longBlade : 1; ctx.beginPath(); ctx.moveTo(bx - 3, -1); ctx.lineTo(bx + (v(5 * k + 1) - 0.5) * 6 * long, (3 + 3 * v(7 * k)) * long); ctx.lineTo(bx + 3, -1); ctx.closePath(); ctx.fill(); ctx.stroke(); }      // every few, a longer one
+    edge(); ctx.fillStyle = cw.soil; ctx.fill();
+    ctx.save(); edge(); ctx.clip(); ctx.fillStyle = cw.turf; ctx.fillRect(-r, -th * SD.green, L + r, th * SD.green + 1); ctx.fillStyle = cw.cut; for (k = 0; k < n; k++) ctx.fillRect(e0 * k / n, -th * SD.green - line + (k % 2 ? 1 : 0), e0 / n + 1, line); ctx.restore();      // the grass, underneath now, and the uneven line where the soil begins
+    face(); ctx.fillStyle = cw.subsoil; ctx.fill();
+    ctx.save(); face(); ctx.clip(); ctx.fillStyle = cw.soil; for (k = 0; k < 5; k++) { ctx.beginPath(); ctx.ellipse(r + (L - 2 * r) * (0.08 + 0.2 * k + 0.1 * v(4 * k + 2)), -th - wd * (0.3 + 0.4 * v(4 * k + 5)), th * (0.4 + 0.7 * v(4 * k + 1)), wd * 0.18, 0, 0, 2 * Math.PI); ctx.fill(); } ctx.restore();      // clods on the soil side
+    edge(); ctx.stroke(); face(); ctx.stroke();
+    ctx.restore();
+
   }
   // one big block of ice on the far rim: a front face, a paler top seen from just above, and a darker end where it leans away
   function drawIceBlock(q) {
@@ -2233,9 +2481,11 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
   // drag along the ground to throw a body along it: where the drag began is where it touched down
   function throwBody(px0, px1) {
     var ppu = ZOOMS[U.zoom], x0 = U.cx + (px0 - W / 2) / ppu, len = (px1 - px0) / ppu, tier = Math.max(1, U.blow); if (x0 < 30 || x0 > S.P.W - 30) return;
+    var openWater = function () { var n = 0, i; PG.surface(S, 0); if (S.wet) for (i = 0; i < S.wet.length; i++) if (S.wet[i]) n++; return n; }, sea0 = openWater();      // how much of the fight's line is open water
     var wet0 = riverReach(); PG.hitSkid(S, x0, tier, len); U.spots[spotKey()].log = S.log.map(function (r) { return { x: r.x, b: r.b, len: r.len }; }); U.redraw = 1;
-    var got = S.log[S.log.length - 1].len, wet1 = riverReach();
-    say('A body thrown along the ground at tier ' + tier + ': it touched down at the open scoop, cut a trench ' + (Math.abs(got) / PG.RULES.bh).toFixed(0) + ' fighters long that narrows and shallows, and stopped at the heap. In the game, a full-power throw at this tier should slide up to about ' + PG.throwOf(S.P, tier).len + ' fighters on this ground.' + (wet1 > wet0 && !wet0 ? ' The river has run into the trench.' : ''));
+    var got = S.log[S.log.length - 1].len, wet1 = riverReach(), sea1 = openWater();
+    var THs = PG.throwOf(S.P, tier), longS = (Math.abs(got) / PG.RULES.bh).toFixed(0);
+    say('A body thrown along the ground at tier ' + tier + ': ' + (THs.kind === 'ice' ? 'it scraped the ice for ' + longS + ' fighters and dug no trench.' + (sea1 > sea0 ? ' The thin ice has split open to the water.' : '') : 'it touched down at the open scoop and cut a trench ' + longS + ' fighters long that narrows and shallows' + (THs.heap ? ', and stopped at the heap.' : ', and left a few chips beside it.') + (wet1 > wet0 && !wet0 ? ' The river has run into the trench.' : '')) + ' In the game, a full-power throw at this tier should slide up to about ' + THs.len + ' fighters on this ground.');
     playLast(1);
   }
   // the first look: a place where the planet itself puts folded range under thawed soil, with no river and no street. The spot is chosen, never the rock
@@ -2367,6 +2617,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     'Soil, sand and ice have Game Design\'s own hole sizes, tiers 1 to 4, radius by depth in fighter heights: soil ' + G.kinds.soil.sizes.map(function (z) { return z[0] + ' by ' + z[1]; }).join(', ') + '; sand ' + G.kinds.sand.sizes.map(function (z) { return z[0] + ' by ' + z[1]; }).join(', ') + '; ice ' + G.kinds.ice.sizes.map(function (z) { return z[0] + ' by ' + z[1]; }).join(', ') + '. The shape switch changes rock and streets only.',
     'Sand is loose sand lying over bedded rock. A blow digs a steep pit and its walls slide at once to rest, so the hole is a soft cone with no edge, and its walls are uneven because the slope sand can hold varies along the ground. Sand next to a cut cannot stand steeper than about ' + Math.round(Math.atan(G.kinds.sand.repose) * 57.3) + ' degrees: where a cut would leave it steeper, it slumps, so blows piled on one spot make a wider crater, not a steeper one. A deep enough blow reaches the rock underneath, and that breaks as rock does.',
     'Under the ground lie beds of rock, about 0.8 of a fighter thick on average, some thicker, some thin, that tilt and bend along the strip. One is rust-coloured so you can follow it. They belong to the place, not to a crater, so two craters side by side show the same beds.',
+    'Rock in thin or tilted beds (lava field, folded range and worn range) breaks in a few big level steps of its own, and its beds show as lines on the faces and in the cut. The steps are ' + G.rockLedge.steps.slice(0, 4).join(', ') + ' of a fighter, in two pairs with a lip between the two of a pair, then ' + G.rockLedge.more + ' each, so a full hit comes out 0.9, 1.3, 1.8 and 2.6 fighters deep. No riser is over 0.8, a tread is at least as wide as its riser is tall, there are at least ' + (G.rockLedge.flat / G.bh) + ' fighters of flat between two faces, a ledge runs at least four fighters before it steps sideways, and its end is broken once, by a lower half-step or a slant. A step goes only where the blow has reached it, so a face can follow the round edge of the blow. The other six kinds of rock break along their own beds and splits.',
     'The craters are Game Design\'s sizes for a full-power hit straight down on bare rock, tiers 1 to 4: ' + G.blows.slice(1).map(function (b) { return (2 * b.R).toFixed(1) + ' wide by ' + b.D.toFixed(1) + ' deep'; }).join(', ') + ', in fighter heights. A stomp opens cracks and never makes a hole.',
     'Narrower and deeper removes the same rock: ' + Math.round(G.shapes[1].R * 100) + ' parts in a hundred as wide, ' + G.shapes[1].D.toFixed(2) + ' times as deep.',
     'A fresh crater on rock or soil has a raised rim of thrown-up ground, taller for a harder hit: ' + G.kinds.rock.rim.join(', ') + ' fighter heights on rock and ' + G.kinds.soil.rim.join(', ') + ' on soil, tiers 1 to 4 (Game Design\'s heights). Inside an old crater a new blow raises no rim: the old floor is the base, and the cuts add up. Under the rim, a blow only ever takes ground away. Sand and ice raise no rim here yet.',
@@ -2428,7 +2679,7 @@ if (R.pattern === 'pillow') {      // the nearest of nine uneven middles; near t
     seed: function (n) { U.seed = n; document.getElementById('iSeed').value = n; remake(); },
     view: function (cx, zoom) { U.cx = cx; U.zoom = zoom; U.zc = zcFor(cx); U.mx = W / 2; draw(); },
     up: function () { up(); draw(); },
-    state: function () { return { mode: U.mode, at: U.at, hash: S ? PG.hash(S) : 0, blows: S ? S.log.length : 0 }; }
+    state: function () { return { mode: U.mode, at: U.at, hash: S ? PG.hash(S) : 0, blows: S ? S.log.length : 0, frozen: !!(S && S.P.frozen) }; }
   };
 })();
 </script>

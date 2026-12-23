@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { AGE_MS, BIG_GB, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, jobGB, memoryLines, memoryShort, noteBig, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
+import { openAt, parseBoxes } from './crash-boxes.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 let ran = 0, failed = 0;
@@ -190,7 +191,7 @@ try {
     writeFileSync(eng, '#!/bin/bash\nfor a in "$@"; do case "$a" in --nap=*) n="${a#--nap=}" ;; --tag=*) t="${a#--tag=}" ;; --code=*) c="${a#--code=}" ;; esac; done\necho "$t start" >> "$ORDER"\nsleep "${n:-1}"\necho "$t end" >> "$ORDER"\necho DONE\nexit "${c:-0}"\n');
     chmodSync(eng, 0o755);
     const order = join(dir, 'order.txt');
-    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_RUN_MEMORY: '', ORB_PROCS_FILE: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_MIN_FREE_GB: '0', ORB_FREE_COMMIT_GB: '', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
+    const base = { ...process.env, CI: '', GITHUB_ACTIONS: '', GODOT: '', ORB_FRESH: '', ORB_TEMPLATES: '', ORB_RUN_TIMEOUT: '', ORB_RUN_CLASS: '', ORB_RUN_MEMORY: '', ORB_PROCS_FILE: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE: '1', ORB_BOX_CHECK: '0', ORB_CRASH_BOX_XML: '', ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_MIN_FREE_GB: '0', ORB_FREE_COMMIT_GB: '', ORB_TURNSTILE_DIR: fwd(join(dir, 'q')), ORB_GODOT_EXE: fwd(eng), ORB_RUN_DATA: fwd(join(dir, 'data')), ORDER: fwd(order) };
     // a Node script starting the launcher straight, as the tools do
     const start = (tag, nap, opts = [], env = {}, script = true) => {
       const p = spawn(bash, [launcher, ...opts, '--path', '.', ...(script ? ['--script', 'res://x.gd'] : []), '--', `--nap=${nap}`, `--tag=${tag}`], { env: { ...base, ORB_SESSION: `s-${tag}`, ...env }, stdio: ['ignore', 'pipe', 'pipe'] });
@@ -275,6 +276,31 @@ try {
     check('every crash is written down with its time, code, run and arguments', log.length >= 2 && log.every((l) => /^\d{4}-\d\d-\d\d \d\d:\d\d:\d\d  exit (139|127)  after \d+ s  (probe_x\.gd|a scene run)  session s-crash  in .+  args: .*--code=/.test(l)), log.join(' | '));
     const seen = spawnSync(process.execPath, [join(HERE, 'turnstile.mjs'), 'status', '--dir', join(dir, 'qc')], { encoding: 'utf8', env: crashEnv, timeout: 30000 }).stdout;
     check('--status lists the day\'s crashes', /crashes in the past day/.test(seen) && /exit 139/.test(seen), seen);
+
+    // a crash box Windows showed and no exit code saw: read from its log after each run, written once, with every run open then (the events here are made up)
+    const event = (id, at, exe = 'Godot_v4.7.2-stable_win64.exe', code = '0xc06d007f') => `<Event><System><EventID>26</EventID><TimeCreated SystemTime='${new Date(at).toISOString().replace('Z', '4567Z')}'/><EventRecordID>${id}</EventRecordID></System><EventData><Data Name='Caption'>${exe} - Application Error</Data><Data Name='Message'>The exception unknown software exception (${code}) occurred in the application at location 0x00007FFA00001234.\n</Data></EventData></Event>`;
+    const T = Date.parse('2026-01-02T03:04:05.000Z');
+    const parsed = parseBoxes(event(7, T) + event(8, T, 'notepad.exe') + event(9, T, 'orb-combat-ex.exe', '0xc0000005'));
+    check('a box from the engine or a built game is read with its code and address; another program\'s is not', parsed.map((b) => b.id).join() === '7,9' && parsed[0].at === T && parsed[0].code === '0xc06d007f' && parsed[0].address === '0x00007FFA00001234', JSON.stringify(parsed));
+    const open = openAt({ at: T }, [{ s: T - 60000, e: T - 5000, what: 'ended-just-before', session: 'aaaaaaaa1', rc: 0 }, { s: T - 90000, e: T - 60000, what: 'long-done', session: 'b', rc: 0 }, { s: T + 30000, e: T + 40000, what: 'later', session: 'c', rc: 0 }], [{ label: 'still-going', session: 'dddddddd1', started: T - 1000 }, { label: 'started-after', session: 'e', started: T + 30000 }]);
+    check('the runs open at that moment are those that ran then or ended just before, and those still running', open.join('; ') === 'ended-just-before (session aaaaaaaa, exit 0); still-going (session dddddddd, still running)', open.join('; '));
+    {
+      const q = join(dir, 'boxq'), xml = join(dir, 'boxes.xml');   // a folder of its own: the big-job rows' made-up pids (10, 12, 20) are live processes on Linux
+      const env = { ...crashEnv, ORB_TURNSTILE_DIR: fwd(q), ORB_BOX_CHECK: '1', ORB_CRASH_BOX_XML: xml };
+      writeFileSync(xml, event(41, Date.now()));
+      if (process.platform === 'win32') {
+        const first = ran1(0, true, env), again = ran1(0, true, env);
+        const lines = () => readFileSync(join(q, 'crashes.log'), 'utf8').split('\n').filter(Boolean);
+        check('through the launcher: a box during a run that exits 0 is said and written down with the run\'s name', first.status === 0 && /A WINDOWS CRASH BOX was shown/.test(first.stderr) && lines().length === 1 && /BOX record 41  Godot_v4\.7\.2-stable_win64\.exe  0xc06d007f at 0x\w+  open then: probe_x\.gd \(session s-crash, exit 0\)/.test(lines()[0]), `${first.status} ${first.stderr}`);
+        check('the same box is written once', again.status === 0 && !/CRASH BOX/.test(again.stderr) && lines().length === 1, again.stderr);
+        const off = ran1(0, true, { ...env, ORB_TURNSTILE_DIR: fwd(join(dir, 'qoff')), ORB_BOX_CHECK: '0' });
+        check('ORB_BOX_CHECK=0 asks nothing', off.status === 0 && !/CRASH BOX/.test(off.stderr), off.stderr);
+      }
+      writeFileSync(xml, event(42, Date.now() - 3600000));
+      const status = spawnSync(process.execPath, [join(HERE, 'turnstile.mjs'), 'status', '--dir', q], { encoding: 'utf8', env, timeout: 30000 }).stdout;
+      check('--status finds a box no launched run saw, and says so', /BOX record 42 .*open then: no launched run/.test(readFileSync(join(q, 'crashes.log'), 'utf8')) && /BOX record 42/.test(status), status);
+    }
+    check('the window starter sets the no-box mode before it starts anything', /SetErrorMode\(0x0003\);[\s\S]{0,400}CreateProcessW\(null, sb/.test(readFileSync(join(HERE, 'window-probe.ps1'), 'utf8')));
 
     // Windows: a crash puts a box on the screen unless the engine inherits SEM_FAILCRITICALERRORS (1) and SEM_NOGPFAULTERRORBOX (2). Read from a small program in the engine's place; nothing here raises a
     // real fault, as a box that came up anyway would be in front of the PC's owner.

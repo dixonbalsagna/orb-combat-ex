@@ -1,19 +1,14 @@
 # The next copy: what it carries, what holds it up, who has it
 
-22 December, about 05:50. Production Operations. Aim: 22 or 23 December (docs/ep/week-plan-2026-12-22.md). "Next copy" means the one after 790c2477. The Executive Producer decides what it carries; this is the list as it stands.
+22 December, about 12:50. Production Operations. "Next copy" means the one after the second copy of 22 December. The Executive Producer decides what it carries; this is the list as it stands.
 
-**The first copy, 03c08c13e, is with Orb (05:48).** CI passed but for one out-of-date meet check (fixed since, 8c235ec37); nightly 5 of 5; skipped checks passed; QA played it with two players (e10350066); no slower than 790c2477 (docs/perf/copy-reading-2026-12-22.md). Known: GB-035, one body really hits a building twice a tick apart (S4, Simulation; QA replaying).
+**With Orb:** the second copy, 0783d710b (about 09:20), which replaces the first, 03c08c13e. QA smoked it with two players and alone, no failure (c8c744561); as smooth as the first and quits cleanly (7b7e999c2). The aimed charged blow was taken out of it: 1 smash in 112 blows (2ff5ea83f). GB-035 closed, two real sends (5696ab602).
 
-**A second copy today:**
+**Third copy, 2438f49e5, being tested:** built, tests 41 of 54 passed so far (EP), QA smoking it. A charge in Pile-On survives one light hit, charged blows land more often, fast bodies slide to a stop, small-window menus.
 
-| What it adds | Where it is | Who |
-| :--- | :--- | :--- |
-| A charged blow aimed at a house goes to it (docs/design/rulings-2026-12-22.md section 10) | joins about 06:15 | Encounter |
-| The planet map no longer blinks off early in a match | joins about 06:15 | UI |
-| Buildings cut open instead of fading | in CI on proof/copy2 | Rendering |
-| Beams lit when they meet | in CI on proof/copy2 | Rendering |
+**For the 26th** (one local branch, not on main): the throw, World's trench and baked starts, large text, the online trench test. Being finished, due 23 December evening: bodies plow through crater sides, trench drawn without delay, slide poses redrawn, slabs on rock and paving, tearing sound, camera keeps body and ground in view, Play online in Orb's copy (RL-509, RL-510). Maybe: the ground-picking sheet. Cut line: evening of 24 December (np-status.md).
 
-**Not in it:** solid walls, stick-click targeting, the taunts, D-pad Up's ring (after this copy, Orb 21 December), the partner picture (shelved by Orb), ground breaking and the throw (week plan; its own copy for the 26th), co-op attacks, the beam struggle's re-cut, a richer picture, the roster's new shape language (after alpha).
+**After the 26th:** aimed blow, slanted landing, lunge camera, side bank on loose ground, rocks from the ground.
 
 **For the friends' copy, not this one:** Orb types the names file, then one local screen run (RL-483); one safety reading still fails (RL-489).
 
@@ -26,7 +21,7 @@ Counted by Tools (docs/tools/orb-state-to-main.md). Read at each check-in; it sh
 | Date | Main read | Rows | With a written condition | Waiting only on another switch | No condition written |
 | :--- | :--- | :--- | :--- | :--- | :--- |
 | 21 December | 43ec37e73 | 51 | 25 | 7 | 19 |
-| 22 December | 13545e99c | 53 | not re-counted | | |
+| 22 December | a29b98b6f | 53 | not re-counted | | |
 
 The two added: bodies meeting buildings, and slower enemy attacks. Tools' page still counts 51.
 

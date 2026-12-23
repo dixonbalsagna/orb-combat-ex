@@ -252,9 +252,22 @@ Orb, 19 December: "the slides need a lot of work, I have not seen a slide that I
 | :--- | :--- |
 | **Where the body touched** | A clean, open scoop, about one and a half times as wide as the trench and no deeper, hardly any loose stuff |
 | **Along the sides** | Raised edges, by ground: slabs, sods or a bank ("What stands up beside it", below). Splits, slabs and thrown wedges lean **forward and outward, away from the start,** like spray thrown off a skid, a pair about every 4 bh. Never backward |
-| **Along the floor** | Deepest just past the scoop. It narrows and gets shallower as the body slows, from Combat's touch size to its end size. **The last 4 bh on rock, 3 on soil, are only a thin furrow,** where the body rolls. Straight scrape lines run with it |
+| **Along the floor** | Deepest just past the scoop. It narrows and gets shallower as the body slows, from Combat's touch size to its end size. **It keeps at least its end size until 3 bh before the body, then climbs evenly to level under it** ("All the way to the body", below). Straight scrape lines run with it |
 | **Loose pieces** | Pushed along, so they are few at the start and get bigger and closer together toward the end |
-| **Where it stopped** | A heap shoved up past the furrow, taller than the raised edges, and a fan thrown past it. The body lies against the heap, not on it. **Its height is half the depth where the body touched: 0.4, 0.6, 0.8 and 1.1 bh by tier** on rock and soil, with no side at 45°. Sand, ash, shingle, rubble and snow take the same heights, or the heap would be lower than their banks |
+| **Where it stopped** | A heap shoved up past the trench, taller than the raised edges, and a fan thrown past it. The body lies against the heap, not on it. **Its height is half the depth where the body touched: 0.4, 0.6, 0.8 and 1.1 bh by tier** on rock and soil, with no side at 45°. Sand, ash, shingle, rubble and snow take the same heights, or the heap would be lower than their banks |
+
+**All the way to the body** (22 December, from a picture of real throws at tiers 2, 3 and 4). The trench faded to 0.1 or 0.2 bh and stopped 8 to 12 bh short, so the ground behind the thrown fighter was untouched at every tier. That's where the player is looking. **At least this deep and wide until 3 bh before the body:**
+
+| End size, bh (Combat's) | Tier 1 | Tier 2 | Tier 3 | Tier 4 |
+| :--- | ---: | ---: | ---: | ---: |
+| Depth, rock and soil | 0.5 | 0.7 | 0.9 | 1.2 |
+| Width on rock | 1.9 | 2.3 | 3.0 | 4.0 |
+| Width on soil | 2.4 | 2.8 | 3.4 | 4.1 |
+
+- **The last 3 bh are an even slope up to level.** At tier 4 that's 22°. It takes the place of the thin furrow this page had there.
+- Other grounds take their usual share of these. Ice stays at 0.3 at most.
+- **The throw doesn't change:** same length, same hops, same stop. The trench is cut behind the body.
+- **For the 26 December copy only,** if these depths change the throw or can't be ready: at least 0.35, 0.55 and 0.8 at tiers 2, 3 and 4.
 
 **The two ends carry the message, and the side marks only back them up.** Marks that lean forward make a row of V shapes whose points face **back** the way the body came, so a quick eye could read them as arrows pointing the wrong way. If the test below fails, drop the side marks before touching the ends.
 
@@ -329,7 +342,7 @@ Rock, ice and streets take scratches and no depth; from tier 3 a street's paving
 | **Height just past the scoop** | 0.25 | 0.35 | 0.5 | 0.7 |
 | Height where the trench ends | 0.15 | 0.2 | 0.3 | 0.4 |
 
-- **It's about a third of soil's trench depth,** the same on every ground that has one. Mud holds only half of it, bank and heap both. It dies out along the last thin furrow, so the heap is always the tallest thing at the stop.
+- **It's about a third of soil's trench depth,** the same on every ground that has one. Mud holds only half of it, bank and heap both. It dies out along the last 3 bh, so the heap is always the tallest thing at the stop.
 - **It's a slope, never a step:** 30° at most on both sides, so the 0.8 step rule and the 45° limit both hold. Its top wavers by about a quarter and slumps here and there, or it looks like a kerb.
 - **On the near side it lies almost flat** and shows by its colour, as everything there does.
 - **Thin cover over hard ground:** where the trench cuts 0.4 bh or more into rock below, slabs of that rock stand there, by rock's line above. In ordinary soil, 2 bh deep, no trench cuts that far: the tier 4 scoop only shows rock in its floor.
@@ -511,6 +524,7 @@ No setting changes a number in §1 or §2, and none favours a fighter. A setting
 | 25 | Bodies buried a minute, on each hard ground | The same as today |
 | 26 | A trench on each ground at each tier, half of it covered, shown for a second | At least 9 of 10 answers name the way the body went |
 | 27 | Trench depth, tier by tier at full power | Always deeper than the tier before |
+| 27b | A full throw at each tier, rock and soil: depth measured 3 bh before the body, not where the trench ends | At least the end size in §1.9. A still a second after the stop, the thrown one's half alone: tiers 2, 3 and 4 told apart |
 | 28 | A trench after a camera turn, a course turn and a trip round the planet | The same mark |
 | 29 | A landing at 69° and one at 71°, same force | Marks within a tenth of each other |
 | 30 | A computer fighter whose rival is down a hole | Never more than two flat shots in a row into the same wall |

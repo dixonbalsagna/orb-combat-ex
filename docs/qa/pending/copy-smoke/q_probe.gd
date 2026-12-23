@@ -1,6 +1,6 @@
 extends Node
 ## QA smoke of Orb's copy a6e1b168 (2026-12-18/19; the probe of the 454c53c0 smoke and walk, with the new items read from the pack and the speed dial's steps). QA walk of the built desktop program (2026-12-18, the 454c53c0 copy: cold start to the first tick of a Pile-On, with every press counted and the screen before and after, and the stop path). Base: the smoke probe (EP, 2026-12-17, the 454c53c0 copy; probe of the 4d8ddb22 smoke with the height tilt, calm sweep, lead-room, scatter pace, rear third, hold clock and stick chances added). Scratch only: an autoload named by an override.cfg beside an unzipped COPY of the build. The exe and its pack are untouched.
-## It presses simulated pad buttons (InputEventJoypadButton / Motion, devices 0 and 1) and reads the game; it never writes the sim. Headless only, and only in a scratch data folder.
+## It presses simulated pad buttons (InputEventJoypadButton / Motion, devices 0 and 1) and reads the game; it writes the sim only where a case says so (the throw rows stage the bodies, mound brings houses down, pilecharge tops up player one's health). Headless only, and only in a scratch data folder.
 ## After "--": --q-case=solo|two|join|dials|ai|again|quick --q-token=<part the user data dir must hold> --q-keys=<keys.json>
 
 var _case: String = ""
@@ -50,6 +50,9 @@ var _tref = null
 var _cap_s: float = 420.0        # --q-cap=N: a staged run's time limit in seconds
 var _mix: bool = false
 var _qseed: int = -1            # --q-seed=N: the match seed, so a before and an after start on the same planet
+var _old: bool = false           # --q-old=1: the pilot as it was until 22 December, to compare with older numbers: its dice start at 7 whatever the
+                                 # seed, and a named seed starts on the fixed first planet. Now each seed has its own dice and its own planet and
+                                 # landing place (as a player's later matches do); with no seed the planet stays the first match's.
 var _mode: String = "held"
 var _thrown: Dictionary = {"still": 0, "late": 0, "rs": 0, "held": 0}
 var _am: Dictionary = {"holds": 0, "released": 0, "by_level": {}, "sends": {}, "smash_sends": 0}
@@ -82,8 +85,12 @@ func _ready() -> void:
 			_elig = a.substr(9) == "1"
 		elif a.begins_with("--q-cap="):
 			_cap_s = float(a.substr(8))
+		elif a.begins_with("--q-old="):
+			_old = a.substr(8) == "1"
 		elif a.begins_with("--q-seed="):
 			_qseed = int(a.substr(9))
+		elif a.begins_with("--q-sub="):
+			_tsub = a.substr(8)
 		elif a.begins_with("--q-keys="):
 			_keys_file = a.substr(9)
 	var udir: String = OS.get_user_data_dir()
@@ -180,6 +187,9 @@ func _where() -> String:
 ## Pack blows: the host hands each tick's events to `drained`; a "horde_pack" cue with text "hit" is one landed blow (Encounter's count).
 func _on_drained(events: Array, lines: Array) -> void:
 	_count_buildings(events)
+	if _case == "throwpad":
+		for e in events:
+			_tev.append([str(e.type), int(e.actor), str(e.kind) if (str(e.type) == "cue" or str(e.type) == "journey_end") else "", str(e.text) if (str(e.type) == "cue" or str(e.type) == "launch_plan") else "", str(e.source) if str(e.type) == "cue" else "", int(e.target) if str(e.type) == "launch_plan" else -1, str(e.chosen) if str(e.type) == "launch_plan" else ""] if str(e.type) != "damage" else ["damage", 0, "", "", "", -1, "", int(e.attacker), int(e.victim)])
 	if _case == "beam":
 		for e in events:
 			if str(e.type) == "exchange_end" and int(e.actor) == 0:
@@ -218,6 +228,7 @@ func _count_buildings(events: Array) -> void:
 	var S = _main.host.S
 	if S == null:
 		return
+	_count_slides(S, events)
 	for e in events:
 		var ty: String = String(e.type)
 		if _aim and ty == "cue" and str(e.kind) == "horde_charge" and str(e.text) == "release" and int(e.actor) == 0:
@@ -1246,6 +1257,12 @@ func _open_modes_list() -> bool:
 
 ## Mode row -> setup page -> Start -> a new match ready. Nothing on the setup page is changed unless `easy`.
 func _start_mode(mode: String, easy: bool) -> bool:
+	if not _old and _qseed >= 0:
+		# the game's own data plays one planet in every match (data/biomes/world.json, random off), so a named seed draws its planet and landing
+		# place from the pool here, as the data would with random on (5 planets by 3 landing places)
+		WorldDefault.setForTest("planet", true)
+		_ui.mark_match_played()
+		_main.set("_menu_seed", _qseed)
 	if not await _open_modes_list():
 		return false
 	print("Q modes_list rows=%s" % str(_menu_rows()))
@@ -1273,7 +1290,8 @@ func _start_mode(mode: String, easy: bool) -> bool:
 		if int(_ui._menu_focus) == at_p1:
 			break
 		await _tap(JOY_BUTTON_DPAD_DOWN)
-	await _tap(JOY_BUTTON_DPAD_RIGHT)
+	if not _p1kb:
+		await _tap(JOY_BUTTON_DPAD_RIGHT)
 	print("Q setup p1 now %s" % str(_ui._menu_cfg.get("p1")))
 	if mode == "horde":
 		await _page_rows()
@@ -1293,8 +1311,14 @@ func _start_mode(mode: String, easy: bool) -> bool:
 	if not ok:
 		print("Q FAIL %s: no new match 90 s after Start" % mode)
 		return false
-	_give_pad_one()
+	if not _p1kb:
+		_give_pad_one()
 	var S = _main.host.S
+	if not _old:
+		_rng.seed = hash([int(_main.host.seed), "pilot"])
+	var drawn: Array = WorldDefault.draw(int(_main.host.seed)) if (not _old and _qseed >= 0) else [WorldDefault.K_FIXED.planet, WorldDefault.K_FIXED.touch]
+	var near: int = S.buildings.filter(func(b): return absf(SimWrap.sdx(S.fighters[0].x, b.x)) < 3000.0).size()
+	print("Q pilot dice=%d planet=%d landing=%d buildings=%d buildings_near=%d old=%s" % [_rng.seed, drawn[0], drawn[1], S.buildings.size(), near, str(_old)])
 	print("Q switch aimedSmash=%s meetOn=%s" % [str(DirLaunch.data().get("aimedSmash", {}).get("enabled", "absent")), str(S.meetOn)])
 	print("Q match mode=%s load_ms=%d seed=%s hordeOn=%s bodies=%d p1_ai=%s p2_ai=%s p2_out=%s" % [mode, Time.get_ticks_msec() - t_press, str(_main.host.seed), str(S.hordeOn), S.fighters.size(), str(S.fighters[0].ai != null), str(S.fighters[1].ai != null), str(S.fighters[1].out)])
 	return true
@@ -1434,6 +1458,8 @@ func _report() -> void:
 func _finish(code: int) -> void:
 	_done = true
 	_report()
+	if _case != "pilecharge" and _case != "duel":
+		_slide_report(_case)
 	print("Q end code=%d" % code)
 	get_tree().quit(code)
 
@@ -2455,6 +2481,7 @@ func _case_duel() -> void:
 	_result("duel", how)
 	_watch_end()
 	_bots_off()
+	_slide_report("duel")
 	await _quit_mid_match()
 
 
@@ -3065,3 +3092,999 @@ func _case_guide1() -> void:
 
 func _case_guide2() -> void:
 	await _guide_case(true)
+
+
+# ------------------------------------------------------------------ the throw, pressed on a pad (docs/qa/throw-acceptance.md)
+
+## Two people in a Versus, the right stick held through the pad. The bodies' places and states are staged (written each frame until the blow
+## sends, as Combat's ground_throw_check does); the press itself is the pad's. After "--": --q-sub=along|edges|town|loop.
+var _tsub: String = "along"
+var _tev: Array = []
+var _tsnap: NetSnapshot = null   # the match as it stood before the first throw: put back before every throw, so none slides into an earlier one's furrow
+                                 # or stands on a line an earlier across send has turned
+const TBH: float = 75.0
+
+
+func _tp_open(S: SimState, x: float, d: float) -> bool:
+	if not WorldStructures.along(S, SimWrap.wrap(minf(x - d * 300.0, x + d * 3500.0)), SimWrap.wrap(maxf(x - d * 300.0, x + d * 3500.0)), 10.0).is_empty():
+		return false
+	var steep: float = tan(deg_to_rad(16.0)) * 256.0
+	for k in range(-4, 108):
+		var xk: float = SimWrap.wrap(x + d * 32.0 * float(k))
+		var g: float = WorldTerrain.groundY(S, xk)
+		if WorldTerrain.seaAt(S, xk) or WorldWater.surfaceAt(S, xk) > g + 1.0 or absf(g - WorldTerrain.groundY(S, SimWrap.wrap(xk - d * 256.0))) > steep:
+			return false
+	return true
+
+
+func _tp_spots(S: SimState) -> Array:
+	var out: Array = []
+	for i in range(int(SimConst.W / 80.0)):
+		if out.size() >= 10:
+			break
+		var x: float = SimWrap.wrap(float(i) * 80.0)
+		var d: float = 1.0 if out.size() % 2 == 0 else -1.0
+		if not out.is_empty() and absf(SimWrap.sdx(float(out[-1][0]), x)) <= 1500.0:
+			continue
+		if _tp_open(S, x, d):
+			out.append([x, d])
+	return out
+
+
+## Places with a building's near wall `wall` body heights ahead of the thrower and the rival `gap` units ahead (the check's own rule).
+func _tp_places(S: SimState, wall: float, gap: float) -> Array:
+	var at: Array = []
+	var A = S.fighters[0]
+	var keep: float = A.x
+	var fr = DirSwing.actualFrame(S)
+	for bi in range(S.buildings.size()):
+		var b = S.buildings[bi]
+		if not b.alive or absf(b.z) > 600.0:
+			continue
+		for way in [1.0, -1.0]:
+			A.x = SimWrap.wrap(b.x - way * 1500.0)
+			A.x = SimWrap.wrap(A.x + way * (DirLaunch._coneAt(S, A, bi, way, 0.0, fr)[0] - wall * TBH))
+			var w: PackedFloat64Array = DirLaunch._coneAt(S, A, bi, way, 0.0, fr)
+			var from: float = A.x
+			var x: float = SimWrap.wrap(from + way * gap)
+			if absf(w[2] / TBH - wall) > 0.7 or not DirLaunch._inConeDeg(20.0, w) or WorldTerrain.seaAt(S, x) or WorldWater.surfaceAt(S, x) > WorldTerrain.groundY(S, x) + 1.0:
+				continue
+			var alone: bool = true
+			for qi in range(S.buildings.size()):
+				var q = S.buildings[qi]
+				if qi == bi or not q.alive or absf(q.z) > 1200.0 or absf(SimWrap.sdx(from, q.x)) > (wall + 8.0) * TBH:
+					continue
+				var u: PackedFloat64Array = DirLaunch._coneAt(S, A, qi, way, 0.0, fr)
+				if u[0] > -q.w and DirLaunch._inConeDeg(20.0, u) and u[2] < (wall + 0.3) * TBH:
+					alone = false
+					break
+			A.x = x
+			if alone and DirLaunch._inConeDeg(20.0, DirLaunch._coneAt(S, A, bi, way, 0.0, fr)):
+				at.append([x, way, bi])
+			A.x = from
+	A.x = keep
+	return at
+
+
+## One throw: sp [the rival's x, the way, (building)], tier, seat (the thrower), opts: up (bh), what ("" | down | buried | popped | thrown | stagger),
+## back (the rival presses an attack right after the release).
+func _tp_try(sp: Array, tier: int, seat: int, opts: Dictionary) -> Dictionary:
+	var way: float = float(sp[1])
+	var x0: float = SimWrap.wrap(float(sp[0]) + way * float(opts.get("shift", 0.0)))
+	var up: float = float(opts.get("up", 0.0))
+	var what: String = str(opts.get("what", ""))
+	var r: Dictionary = {"fam": "", "plan": "", "why": "", "top": false, "up_let": -9.0, "up_send": -9.0, "left": 0, "lands": 0, "bounces": 0, "len": 0.0, "end": "", "hit_back": 0, "rival_let": "", "rival_did": {}}
+	var S = _main.host.S
+	var A = S.fighters[seat]
+	var D = S.fighters[1 - seat]
+	for d in [0, 1]:
+		_axis(d, JOY_AXIS_RIGHT_X, 0.0)
+	# settle: whatever the last throw left, let it finish, then stand them
+	for i in range(420):
+		if D.state != "launched" and A.state != "launched" and i > 20:
+			break
+		await get_tree().process_frame
+		S = _main.host.S
+	if _tsnap == null:
+		# the match's opening takes no blow: wait it out before the picture that every later try is put back to
+		while float(_main.host.S.T) < 15.0 or _main.host.S.fighters[0].state != "free" or _main.host.S.fighters[1].state != "free":
+			await get_tree().process_frame
+		print("Q throw picture taken at T=%.1f" % float(_main.host.S.T))
+		_tsnap = NetSnapshot.take(_main.host.S)
+	else:
+		NetSnapshot.restore(_main.host.S, _tsnap)
+	for d in [0, 1]:
+		_axis(d, JOY_AXIS_LEFT_X, 0.0)
+		_axis(d, JOY_AXIS_RIGHT_X, 0.0)
+	for i in range(75):
+		S = _main.host.S
+		var g: float = WorldTerrain.groundY(S, x0)
+		A = S.fighters[seat]
+		D = S.fighters[1 - seat]
+		for f in [A, D]:
+			f.hp = 100000.0
+			f.ki = 100.0
+			f.tier = float(tier)
+			f.vx = 0.0
+			f.vy = 0.0
+			if i < 40:
+				f.stunTicks = 0
+				f.embedT = 0
+				if f.state == "down" or f.state == "launched" or f.state == "dropped":
+					f.state = "free"
+		D.x = x0
+		D.y = g
+		A.x = SimWrap.wrap(x0 - way * 95.0)
+		A.y = WorldTerrain.groundY(S, A.x)
+		if i < 2:
+			_tp_thrown(D, 0)
+		await get_tree().process_frame
+	_tev.clear()
+	var frame: int = 0
+	var topAt: int = -1
+	var letGo: int = -1
+	var sentAt: int = -1
+	var startX: float = 0.0
+	var idle: int = 0
+	var touched: bool = false
+	_axis(seat, JOY_AXIS_RIGHT_X, way)
+	while frame < 700:
+		S = _main.host.S
+		A = S.fighters[seat]
+		D = S.fighters[1 - seat]
+		var g2: float = WorldTerrain.groundY(S, x0)
+		if sentAt < 0 and D.state != "launched" and not (bool(opts.get("back", false)) and letGo >= 0):   # (from the release a rival who fights back is left alone: nothing staged over what they do)
+			D.x = x0
+			D.y = g2 + up * TBH
+			D.vx = 0.0
+			D.vy = 0.0
+			A.vx = 0.0
+			A.vy = 0.0
+			A.ki = 100.0
+			if what == "down" or what == "buried":
+				if D.state != "locked":
+					D.state = "down"
+					D.stateT = 0.0
+					if what == "buried":
+						D.embedT = 60
+			elif what == "popped":
+				DirBrawl._ls(D, DirBrawl.LA_POP_UNTIL, S.tick + 30)
+			elif what == "stagger":
+				D.stunTicks = maxi(D.stunTicks, 2)
+			elif what == "thrown":
+				D.stunTicks = maxi(D.stunTicks, 2)
+				_tp_thrown(D, S.tick + 1)
+		var n: int = DirBeamMove._g(A, DirBeamMove.M_COUNT)
+		if letGo < 0 and n > 0 and DirBeamMove.stage(A) >= n:
+			if topAt < 0:
+				topAt = frame
+				r.top = true
+		if letGo < 0 and ((topAt >= 0 and frame >= topAt + 3) or frame >= 200):
+			letGo = frame
+			r.up_let = (D.y - WorldTerrain.groundY(S, D.x)) / TBH
+			r.rival_let = str(D.state)
+			_axis(seat, JOY_AXIS_RIGHT_X, 0.0)
+		if bool(opts.get("back", false)) and letGo >= 0 and frame == letGo + 1:
+			_press(1 - seat, JOY_BUTTON_X, true)
+		if bool(opts.get("back", false)) and letGo >= 0 and frame == letGo + 4:
+			_press(1 - seat, JOY_BUTTON_X, false)
+		var before_up: float = (D.y - WorldTerrain.groundY(S, D.x)) / TBH
+		var before_x: float = D.x
+		await get_tree().process_frame
+		S = _main.host.S
+		D = S.fighters[1 - seat]
+		# what the rival did between the release and the blow: their events, and a wind-up of their own
+		if bool(opts.get("back", false)) and letGo >= 0 and sentAt < 0:
+			if not DirBrawl.winding(S, D).is_empty():
+				r.rival_did["winding up"] = 1
+			for e in _tev:
+				if e[0] != "damage" and e[1] == 1 - seat:
+					r.rival_did[e[0] if e[0] != "cue" else "cue:" + e[2]] = 1
+		for e in _tev:
+			if e[0] == "damage" and letGo >= 0 and e[7] == 1 - seat and e[8] == seat:
+				r.hit_back += 1
+			if e[0] == "cue" and e[2] == "stick_full_send" and e[1] == seat and e[3] == "toward":
+				r.fam = e[4]
+				sentAt = frame
+				startX = before_x
+				r.up_send = before_up
+			elif e[0] == "cue" and e[2] == "stick_refused" and e[1] == seat:
+				r.why = e[4]
+			elif e[0] == "launch_plan" and e[5] == 1 - seat and sentAt >= 0 and r.plan == "":
+				r.plan = e[6]
+			elif sentAt >= 0 and e[1] == 1 - seat and e[0] == "left_ground":
+				r.left += 1 if touched else 0
+			elif sentAt >= 0 and e[1] == 1 - seat and e[0] == "bounce":
+				r.bounces += 1
+			elif sentAt >= 0 and e[1] == 1 - seat and e[0] == "land":
+				r.lands += 1
+				touched = true
+			elif sentAt >= 0 and e[1] == 1 - seat and e[0] == "building_hit":
+				r.end = "building"
+		_tev.clear()
+		frame += 1
+		if sentAt >= 0:
+			if D.state != "launched" and frame > sentAt + 10:
+				idle += 1
+				if idle >= 20:
+					break
+			else:
+				idle = 0
+		elif letGo >= 0 and frame > letGo + 150:
+			break
+	S = _main.host.S
+	D = S.fighters[1 - seat]
+	if sentAt >= 0:
+		r.len = absf(SimWrap.sdx(startX, D.x)) / TBH
+	return r
+
+
+func _tp_line(row: String, tier: int, seat: int, sp: Array, r: Dictionary) -> void:
+	print("Q throw %s tier=%d seat=%d way=%+.0f x=%.0f top=%s up_let=%.2f up_send=%.2f went=%s plan='%s' length_bh=%.1f lands=%d left_after=%d bounces=%d %s%s" % [row, tier, seat + 1, float(sp[1]), float(sp[0]), str(r.top), r.up_let, r.up_send, r.fam if r.fam != "" else "nothing", r.plan, r.len, r.lands, r.left, r.bounces, r.end, ("" if r.why == "" else " refused=" + r.why) + " rival_at_let_go=" + r.rival_let + (" rival_hit_the_thrower=%d" % r.hit_back) + ("" if r.rival_did.is_empty() else " rival_did=" + ",".join(PackedStringArray(r.rival_did.keys())))])
+
+
+## Flies player one with the left stick to a place beside the rival: rx units along from them, ry units above.
+func _tp_fly(rx: float, ry: float) -> void:
+	for k in range(600):
+		var S = _main.host.S
+		var A = S.fighters[_tp_me]
+		var D = S.fighters[1 - _tp_me]
+		var dx: float = SimWrap.sdx(A.x, SimWrap.wrap(D.x + rx))
+		var dy: float = D.y + ry - A.y
+		var mx: float = 0.0 if absf(dx) <= 40.0 else (1.0 if dx > 0.0 else -1.0)
+		var my: float = 0.0 if absf(dy) <= 45.0 else (-1.0 if dy > 0.0 else 1.0)
+		_axis(0, JOY_AXIS_LEFT_X, mx)
+		_axis(0, JOY_AXIS_LEFT_Y, my)
+		if (mx == 0.0 and my == 0.0) or (k > 300 and absf(dx) <= 90.0 and absf(dy) <= 150.0):
+			break
+		await get_tree().process_frame
+	_axis(0, JOY_AXIS_LEFT_X, 0.0)
+	_axis(0, JOY_AXIS_LEFT_Y, 0.0)
+
+
+## The first go of the throw, from the menu (Executive Producer, 22 December): on each planet the entrance is played once and skipped once, and from
+## each start one throw goes right and one left, the match put back between them. The match is left as the game made it (tier, ki and health);
+## the planet is the one thing set, as the data would name it. --q-sub=matrix (planets 1 to 12) or matrix:7,12.
+func _tp_matrix() -> void:
+	var planets: Array = range(1, 13)
+	if ":" in _tsub:
+		planets = Array(_tsub.get_slice(":", 1).split(",")).map(func(x): return int(x))
+	var rows: Array = []
+	for p in planets:
+		for entrance in ["played", "skipped"]:
+			if _main.host.S != null and not _ui.is_start_menu_open():
+				if not await _open_modes_list():
+					return _finish(1)
+			WorldDefault.data()
+			WorldDefault.setForTest("planet", false)
+			WorldDefault.K_FIXED["planet"] = int(p)
+			if not await _versus2():
+				print("Q FAIL matrix planet=%d %s: no two-player match" % [p, entrance])
+				return _finish(1)
+			var S = _main.host.S
+			var had: bool = S.intro != null and S.intro.left > 0
+			var waited: int = 0
+			while S.intro != null and S.intro.left > 0 and waited < 3600:
+				if entrance == "skipped" and waited == 45:
+					_press(0, JOY_BUTTON_A, true)
+				if entrance == "skipped" and waited == 48:
+					_press(0, JOY_BUTTON_A, false)
+				await get_tree().process_frame
+				S = _main.host.S
+				waited += 1
+			await _frames(10)
+			S = _main.host.S
+			var A = S.fighters[0]
+			var D = S.fighters[1]
+			print("Q matrix start planet=%d entrance=%s had_entrance=%s frames=%d buildings=%d rival_x=%.0f gap_bh=%.1f tier=%d ki=%.0f rival_ground=%.0f ground_3bh_each_side=%.0f,%.0f" % [p, entrance, str(had), waited, S.buildings.size(), D.x, absf(SimWrap.sdx(A.x, D.x)) / TBH, int(A.tier), A.ki, WorldTerrain.groundY(S, D.x, D.z), WorldTerrain.groundY(S, SimWrap.wrap(D.x - 3.0 * TBH), D.z), WorldTerrain.groundY(S, SimWrap.wrap(D.x + 3.0 * TBH), D.z)])
+			print("Q stand planet=%d entrance=%s rival_up_bh=%.1f thrower_up_bh=%.1f rival_state=%s sea_at_rival=%s" % [p, entrance, (D.y - WorldTerrain.groundY(S, D.x, D.z)) / TBH, (A.y - WorldTerrain.groundY(S, A.x, A.z)) / TBH, D.state, str(WorldTerrain.seaAt(S, D.x))])
+			for way in [1.0, -1.0]:
+				var prof: PackedStringArray = []
+				for k in range(0, 21, 2):
+					prof.append("%d:%+.1f" % [k, (WorldTerrain.groundY(S, SimWrap.wrap(D.x + way * k * TBH), D.z) - D.y) / TBH])
+				print("Q ground planet=%d way=%+.0f from_rival_bh=%s" % [p, way, ",".join(prof)])
+			var snap: NetSnapshot = NetSnapshot.take(S)
+			for way in [1.0, -1.0]:
+				NetSnapshot.restore(_main.host.S, snap)
+				for d in [0, 1]:
+					_axis(d, JOY_AXIS_LEFT_X, 0.0)
+					_axis(d, JOY_AXIS_RIGHT_X, 0.0)
+				var r: Dictionary = await _tp_first_one("way", 0, way)
+				r["planet"] = p
+				r["entrance"] = entrance
+				rows.append(r)
+				if r.has("peak"):
+					print("Q peak planet=%d way=%+.0f along_bh=%.1f body_above_start_bh=%+.1f ground_there_vs_start_bh=%+.1f depth=%.0f" % [p, way, r.peak[0], r.peak[1], r.peak[2], r.peak[3]])
+				print("Q why planet=%d entrance=%s way=%+.0f %s" % [p, entrance, way, _tp_why(r)])
+				print("Q throw matrix planet=%d entrance=%s way=%+.0f top=%s up_let=%.2f went=%s plan='%s' high_bh=%.1f len_bh=%.1f trench_bh=%.1f stop_speed=%.0f end=%s as_it_should=%s%s" % [p, entrance, way, str(r.top), r.up_let, r.fam if r.fam != "" else "nothing", r.plan, r.high, r.len, r.trench, r.v, r.end, str(r.good), "" if r.why == "" else " refused=" + r.why])
+	for entrance in ["played", "skipped"]:
+		var got: Array = rows.filter(func(r): return r.entrance == entrance)
+		print("Q page matrix %s throws=%d as_it_should=%d no_full_hold=%d thrown_along=%d over_5bh=%d no_trench=%d stops_over_900=%d" % [entrance, got.size(), got.filter(func(r): return r.good).size(), got.filter(func(r): return not r.top).size(), got.filter(func(r): return r.fam == "throw").size(), got.filter(func(r): return r.fam != "" and r.high > 5.0).size(), got.filter(func(r): return r.fam != "" and r.trench <= 0.0).size(), got.filter(func(r): return r.v > 900.0).size()])
+	_finish(0)
+
+
+var _tp_me: int = 0                # the seat that throws
+
+
+## The far player of a pretend link: holds nothing.
+class _StillBot:
+	var word: int = 0
+	func next() -> int:
+		return SimIntent.pack(SimIntent.new())
+
+
+## The throw's first go in a network start: the game's own Host path (lan_match, then lan_start) onto a pretend link (no socket: both ends are in this
+## program), so planet, mode and no entrance are what a network match gets. This player is the host in one start and the friend who joined in the next,
+## and throws right in one and left in another. The far player stands still. Nothing in the match is written. --q-sub=net. net:duel is a stand-in the
+## menu cannot reach: the same link with the Pile-On left off.
+func _tp_net() -> void:
+	var rows: Array = []
+	for seat in [0, 1]:
+		for way in [1.0, -1.0]:
+			if not _ui.is_start_menu_open():
+				if _main.host.lan != null:
+					_main.host.lan.leave()
+					_main.host.lan = null
+				if not await _open_modes_list():
+					return _finish(1)
+			if not await _versus2():
+				print("Q FAIL net: no match to host from")
+				return _finish(1)
+			var args: Dictionary = {"lan-loop": "lan", "lan-as": str(seat)}
+			var lan := NetLan.new(_main.host, args)
+			lan.sayTitle = false
+			var m: Dictionary = _main.lan_match({})
+			var su: Dictionary = (m.setup as Dictionary).duplicate(true)
+			if _tsub == "net:duel":
+				su["horde"] = false
+			lan.seed = int(m.seed)
+			var old: Array = _mark()
+			_main.lan_start(lan.seed, NetLan.AI.duplicate(), su, lan.hubSlot)
+			if not await _until(func(): return not bool(_main.lan_building()) and _ready_match() and _is_new(old), 120.0):
+				print("Q FAIL net: the network match was not built")
+				return _finish(1)
+			_main.host.lan = lan
+			_main.host.hub.slot_device[lan.hubSlot] = "pad"   # (no controller is connected to a headless run: the pad is given as lan_start gives a connected one)
+			_main.host.hub.slot_pad[lan.hubSlot] = 0
+			_main.host.hub.claimed[lan.hubSlot] = true
+			if not await _until(func(): return lan.net != null and lan.peer != null, 30.0):
+				print("Q FAIL net: the pretend link did not open: " + str(lan.failed))
+				return _finish(1)
+			lan.peer.bot = _StillBot.new()
+			await _frames(180)
+			var S = _main.host.S
+			_tp_me = seat
+			var A = S.fighters[_tp_me]
+			var D = S.fighters[1 - _tp_me]
+			print("Q matrix net_mode horde=%s planet=%d bodies=%d throw_along_ground_on=%s" % [str(S.hordeOn), int(su.get("planet", -1)), S.fighters.size(), str(DirStick.throwOn(S))])
+			if S.hordeOn:
+				rows.append({"good": false, "top": false, "fam": "", "high": 0.0, "trench": 0.0, "v": 0.0})
+				break
+			print("Q matrix start net hub_slot=%d seat=%d planet=7 had_entrance=%s tick=%d far_tick=%d tier=%d ki=%.0f gap_bh=%.1f failed=%s" % [lan.hubSlot, seat + 1, str(S.intro != null and S.intro.left > 0), int(S.tick), int(lan.peerS.tick), int(A.tier), A.ki, absf(SimWrap.sdx(A.x, D.x)) / TBH, str(lan.failed)])
+			var r: Dictionary = await _tp_first_one("way", 0, way)
+			await _frames(240)
+			S = _main.host.S
+			var P = lan.peerS
+			var apart: float = 0.0
+			for k in range(2):
+				apart = maxf(apart, absf(SimWrap.sdx(S.fighters[k].x, P.fighters[k].x)) + absf(S.fighters[k].y - P.fighters[k].y))
+			r["entrance"] = "net"
+			rows.append(r)
+			print("Q why net seat=%d way=%+.0f %s" % [seat + 1, way, _tp_why(r)])
+			print("Q throw matrix net seat=%d way=%+.0f top=%s up_let=%.2f went=%s plan='%s' high_bh=%.1f len_bh=%.1f trench_bh=%.1f stop_speed=%.0f end=%s as_it_should=%s%s two_ends_apart=%.0f far_ground_trenches=%d ground_trenches=%d failed=%s" % [seat + 1, way, str(r.top), r.up_let, r.fam if r.fam != "" else "nothing", r.plan, r.high, r.len, r.trench, r.v, r.end, str(r.good), "" if r.why == "" else " refused=" + r.why, apart, _tp_trenches(P), _tp_trenches(S), str(lan.failed)])
+			_tp_me = 0
+	print("Q page matrix net throws=%d as_it_should=%d no_full_hold=%d thrown_along=%d over_5bh=%d no_trench=%d stops_over_900=%d" % [rows.size(), rows.filter(func(r): return r.good).size(), rows.filter(func(r): return not r.top).size(), rows.filter(func(r): return r.fam == "throw").size(), rows.filter(func(r): return r.fam != "" and r.high > 5.0).size(), rows.filter(func(r): return r.fam != "" and r.trench <= 0.0).size(), rows.filter(func(r): return r.v > 900.0).size()])
+	_finish(0)
+
+
+## Why a throw isn't as it should be, in words; "good" when it is.
+func _tp_why(r: Dictionary) -> String:
+	if r.good:
+		return "good"
+	var w: PackedStringArray = []
+	if not r.top:
+		w.append("no full hold")
+	if r.why != "":
+		w.append("refused " + str(r.why))
+	if r.fam == "":
+		w.append("nothing sent")
+	elif r.fam != "throw":
+		w.append("sent %s, not along" % str(r.fam))
+	if r.up_let > 1.0:
+		w.append("rival was %.1f bh up at the let-go" % r.up_let)
+	if r.high > 5.0:
+		w.append("rose %.1f bh" % r.high)
+	if r.has("off"):
+		w.append("left the ground %.1f bh along" % r.off)
+	if r.fam != "" and r.trench <= 0.0:
+		w.append("no trench")
+	elif r.fam != "" and r.trench < r.len / 3.0:
+		w.append("trench %.1f bh of %.1f" % [r.trench, r.len])
+	if r.v > 900.0:
+		w.append("stopped from %.0f" % r.v)
+	if r.fam != "" and r.len <= 0.0:
+		w.append("never slid")
+	return "; ".join(w)
+
+
+func _tp_trenches(S) -> int:
+	var n: int = 0
+	for k in range(S.storeN):
+		if int(S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_TRENCH:
+			n += 1
+	return n
+
+
+func _case_throwpad() -> void:
+	if _tsub.begins_with("net"):
+		await _tp_net()
+		return
+	if _tsub.begins_with("matrix"):
+		await _tp_matrix()
+		return
+	if not await _versus2():
+		return _finish(1)
+	if _tsub.begins_with("first"):
+		await _tp_first(_tsub == "first-skip")
+		return
+	await _frames(120)
+	var S = _main.host.S
+	print("Q throw switch=%s upBh=%s buildingBh=%s" % [str(DirStick.cfg().fullSend.get("groundThrow", {}).get("enabled", "absent")), str(DirStick.cfg().fullSend.get("groundThrow", {}).get("upBh", "-")), str(DirStick.cfg().fullSend.get("groundThrow", {}).get("buildingBh", "-"))])
+	var spots: Array = _tp_spots(S)
+	print("Q throw open_places=%d" % spots.size())
+	if spots.is_empty():
+		return _finish(1)
+	if _tsub == "along":
+		for tier in [1, 2, 3, 4]:
+			var got: Array = []
+			for k in range(10):
+				var sp: Array = spots[(k + tier) % spots.size()]
+				var r: Dictionary = await _tp_try(sp, tier, k % 2, {"shift": 96.0 * (k / spots.size())})   # (the same place again is taken three columns on: the match is put back, so the same throw would repeat to the bit)
+				_tp_line("along", tier, k % 2, sp, r)
+				got.append(r)
+			var thrown: Array = got.filter(func(r): return r.fam == "throw")
+			var lens: Array = thrown.map(func(r): return r.len)
+			lens.sort()
+			print("Q page throw along tier=%d thrown=%d/10 full_holds=%d no_bounce=%d left_ground_after_touch=%d length_bh least=%.0f middle=%.0f most=%.0f" % [tier, thrown.size(), got.filter(func(r): return r.top).size(), thrown.filter(func(r): return r.bounces == 0).size(), thrown.filter(func(r): return r.left > 0).size(), lens[0] if not lens.is_empty() else -1.0, lens[lens.size() / 2] if not lens.is_empty() else -1.0, lens[-1] if not lens.is_empty() else -1.0])
+	elif _tsub == "edges":
+		var rows: Array = [["up0.9", {"up": 0.9}, "throw"], ["up1.1", {"up": 1.1}, "across"], ["lying", {"what": "down"}, "throw"], ["lying-fights-back", {"what": "down", "back": true}, "throw"],
+			["standing-fights-back", {"back": true}, ""], ["staggered", {"what": "stagger"}, "throw"], ["popped", {"what": "popped"}, "across"], ["just-thrown", {"what": "thrown"}, "across"], ["buried", {"what": "buried"}, "not-throw"]]
+		for row in rows:
+			var got: Array = []
+			for k in range(8):
+				var sp: Array = spots[(k * 3 + 1) % spots.size()]
+				var tier: int = 1 + (k % 4)
+				var o: Dictionary = row[1].duplicate()
+				o["shift"] = 96.0 * ((k * 3 + 1) / spots.size())
+				var r: Dictionary = await _tp_try(sp, tier, k % 2, o)
+				_tp_line(row[0], tier, k % 2, sp, r)
+				got.append(r)
+			var tally: Dictionary = {}
+			for r in got:
+				var key: String = r.fam if r.fam != "" else ("nothing:" + (r.why if r.why != "" else "no word"))
+				tally[key] = int(tally.get(key, 0)) + 1
+			print("Q page throw %s want=%s full_holds=%d/8 thrower_hit_in=%d/8 went=%s" % [row[0], row[2] if row[2] != "" else "(reading)", got.filter(func(r): return r.top).size(), got.filter(func(r): return r.hit_back > 0).size(), JSON.stringify(tally)])
+	elif _tsub == "town":
+		for wall in [9.0, 11.0]:
+			var places: Array = _tp_places(S, wall, 95.0)
+			print("Q throw places at %.0f bh: %d" % [wall, places.size()])
+			var got: Array = []
+			var used: Array = []
+			var k: int = 0
+			while got.size() < 10 and k < places.size():
+				var sp: Array = places[k]
+				k += maxi(1, places.size() / 14)
+				if not _main.host.S.buildings[int(sp[2])].alive:
+					continue
+				var tier: int = 1 + (got.size() % 4)
+				var r: Dictionary = await _tp_try(sp, tier, got.size() % 2, {})
+				_tp_line("wall%.0f b=%d" % [wall, int(sp[2])], tier, got.size() % 2, sp, r)
+				got.append(r)
+			var into: int = got.filter(func(r): return r.plan.contains("BUILDING")).size()
+			print("Q page throw wall=%.0fbh n=%d thrown_word=%d into_a_building=%d reached=%d along=%d" % [wall, got.size(), got.filter(func(r): return r.fam == "throw").size(), into, got.filter(func(r): return r.end == "building").size(), got.filter(func(r): return r.plan == "DRIVE DOWN").size()])
+	elif _tsub == "loop":
+		var sp: Array = spots[0]
+		await _tp_try(sp, 3, 0, {})
+		var t0: int = Time.get_ticks_msec()
+		var throws: int = 0
+		var bad: int = 0
+		var free_since: bool = true
+		var holding: int = 0
+		_tev.clear()
+		while Time.get_ticks_msec() - t0 < 90000:
+			S = _main.host.S
+			var A = S.fighters[0]
+			var D = S.fighters[1]
+			A.ki = 100.0
+			A.hp = 100000.0
+			D.hp = 100000.0
+			var dx: float = SimWrap.sdx(A.x, D.x)
+			var way: float = 1.0 if dx >= 0.0 else -1.0
+			if holding == 0:
+				_axis(0, JOY_AXIS_LEFT_X, way if absf(dx) > 120.0 else 0.0)
+				if absf(dx) <= 260.0 and D.state != "launched" and A.state != "launched":
+					_axis(0, JOY_AXIS_LEFT_X, 0.0)
+					_axis(0, JOY_AXIS_RIGHT_X, way)
+					holding = 1
+			else:
+				holding += 1
+				var n: int = DirBeamMove._g(A, DirBeamMove.M_COUNT)
+				if (n > 0 and DirBeamMove.stage(A) >= n and holding > 40) or holding > 200:
+					_axis(0, JOY_AXIS_RIGHT_X, 0.0)
+					holding = -40
+			await get_tree().process_frame
+			S = _main.host.S
+			D = S.fighters[1]
+			if D.stunTicks == 0 and (D.state == "free" or D.state == "charging" or D.state == "locked"):
+				free_since = true
+			for e in _tev:
+				if e[0] == "cue" and e[2] == "stick_full_send" and e[1] == 0 and e[4] == "throw":
+					throws += 1
+					if not free_since:
+						bad += 1
+					free_since = false
+			_tev.clear()
+		print("Q page throw loop seconds=90 throws=%d thrown_again_without_control=%d" % [throws, bad])
+	_finish(0)
+
+
+## The pilot's own check: start a Pile-On, say its dice, planet and where player one stands, and end.
+func _case_dice() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	var S = _main.host.S
+	print("Q page dice seed=%s dice=%d buildings=%d player_x=%.0f first_rolls=%d,%d,%d" % [str(_main.host.seed), _rng.seed, S.buildings.size(), S.fighters[0].x, _rng.randi_range(0, 9), _rng.randi_range(0, 9), _rng.randi_range(0, 9)])
+	_finish(0)
+
+
+# The first throw of a match, the way the game starts: menu, Versus, the entrance (played, or skipped with a press), from where it leaves the two
+# fighters (rulings: the Executive Producer, 22 December 2026). The rival presses nothing. "flown": player one flies to them with the left stick and
+# throws. "on" / "back": player one is stood beside them, on the side they came from or across, as Combat's first_throw.gd does.
+# "As it should": sent along the ground, never over 5 bh up, no stop over 900 u/s, and a trench at least a third as long as the slide.
+func _tp_first(skip: bool) -> void:
+	var S = _main.host.S
+	var waited: int = 0
+	while S.intro != null and S.intro.left > 0 and waited < 3600:
+		if skip and waited == 45:
+			_press(0, JOY_BUTTON_A, true)
+		if skip and waited == 48:
+			_press(0, JOY_BUTTON_A, false)
+		await get_tree().process_frame
+		S = _main.host.S
+		waited += 1
+	for i in range(10):
+		await get_tree().process_frame
+	S = _main.host.S
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	var cfg: Dictionary = DirStick.cfg().fullSend.get("groundThrow", {})
+	print("Q first entrance=%s ticks=%d T=%.1f throw=%s trench=%s planet_first_match=true gap_bh=%.1f ground_rival=%.0f ground_3bh_each_side=%.0f,%.0f" % ["skipped" if skip else "played", waited, float(S.T), str(cfg.get("enabled", "absent")), str(FileAccess.get_file_as_string("res://data/biomes/trench.json").contains("\"enabled\": true")), absf(SimWrap.sdx(A.x, D.x)) / TBH, WorldTerrain.groundY(S, D.x, D.z), WorldTerrain.groundY(S, SimWrap.wrap(D.x - 3.0 * TBH), D.z), WorldTerrain.groundY(S, SimWrap.wrap(D.x + 3.0 * TBH), D.z)])
+	var snap: NetSnapshot = NetSnapshot.take(S)
+	var rows: Array = []
+	for how in ["flown", "on", "back"]:
+		for tier in [1, 2, 3, 4]:
+			NetSnapshot.restore(_main.host.S, snap)
+			for d in [0, 1]:
+				_axis(d, JOY_AXIS_LEFT_X, 0.0)
+				_axis(d, JOY_AXIS_RIGHT_X, 0.0)
+			var r: Dictionary = await _tp_first_one(how, tier)
+			rows.append(r)
+			print("Q throw first %s tier=%d way=%+.0f top=%s up_let=%.2f went=%s plan='%s' high_bh=%.1f len_bh=%.1f trench_bh=%.1f stop_speed=%.0f end=%s as_it_should=%s%s" % [how, tier, r.way, str(r.top), r.up_let, r.fam if r.fam != "" else "nothing", r.plan, r.high, r.len, r.trench, r.v, r.end, str(r.good), "" if r.why == "" else " refused=" + r.why])
+	for how in ["flown", "on", "back"]:
+		var got: Array = rows.filter(func(r): return r.how == how)
+		print("Q page first %s as_it_should=%d/%d thrown_word=%d over_5bh=%d no_trench=%d stops_over_900=%d" % [how, got.filter(func(r): return r.good).size(), got.size(), got.filter(func(r): return r.fam == "throw").size(), got.filter(func(r): return r.high > 5.0).size(), got.filter(func(r): return r.trench <= 0.0).size(), got.filter(func(r): return r.v > 900.0).size()])
+	print("Q page first all as_it_should=%d/%d" % [rows.filter(func(r): return r.good).size(), rows.size()])
+	_finish(0)
+
+
+## tier 0: the match is left as it is. want: the way the throw should go (flown round to the other side when the rival is in the way).
+func _tp_first_one(how: String, tier: int, want: float = 0.0) -> Dictionary:
+	var r: Dictionary = {"how": how, "way": 0.0, "top": false, "up_let": -9.0, "fam": "", "plan": "", "why": "", "high": 0.0, "len": 0.0, "trench": 0.0, "v": 0.0, "end": "", "good": false}
+	var S = _main.host.S
+	var A = S.fighters[_tp_me]
+	var D = S.fighters[1 - _tp_me]
+	for f in ([A, D] if tier > 0 else []):
+		f.tier = float(tier)
+		f.power = 50.0
+		f.ki = 100.0
+		f.hp = 100000.0
+	var came: float = 1.0 if SimWrap.sdx(A.x, D.x) >= 0.0 else -1.0
+	var way: float = came if how != "back" else -came
+	if want != 0.0:   # to the side the throw needs, with the left stick: over the top when the rival is in the way
+		way = want
+		if came != want:
+			await _tp_fly(SimWrap.sdx(D.x, A.x), 3.0 * TBH)
+			await _tp_fly(-want * 95.0, 3.0 * TBH)
+		await _tp_fly(-want * 95.0, 0.0)
+		for i in range(20):
+			await get_tree().process_frame
+	elif how != "flown":
+		A.x = SimWrap.wrap(D.x - way * 95.0)
+		A.y = WorldTerrain.groundY(S, A.x, A.z)
+		for i in range(20):
+			await get_tree().process_frame
+	else:
+		var f2: int = 0
+		var lx: float = 0.0
+		while f2 < 600:
+			S = _main.host.S
+			A = S.fighters[_tp_me]
+			D = S.fighters[1 - _tp_me]
+			var dx: float = SimWrap.sdx(A.x, D.x)
+			var dy: float = D.y - A.y
+			var mx: float = 0.0 if absf(dx) <= 150.0 else (1.0 if dx > 0.0 else -1.0)
+			var my: float = 0.0 if absf(dy) <= 60.0 else (-1.0 if dy > 0.0 else 1.0)
+			_axis(0, JOY_AXIS_LEFT_X, mx)
+			_axis(0, JOY_AXIS_LEFT_Y, my)
+			if mx == 0.0 and my == 0.0:
+				break
+			await get_tree().process_frame
+			f2 += 1
+		_axis(0, JOY_AXIS_LEFT_X, 0.0)
+		_axis(0, JOY_AXIS_LEFT_Y, 0.0)
+		for i in range(20):
+			await get_tree().process_frame
+		S = _main.host.S
+		A = S.fighters[_tp_me]
+		D = S.fighters[1 - _tp_me]
+		way = 1.0 if SimWrap.sdx(A.x, D.x) >= 0.0 else -1.0
+	r.way = way
+	S = _main.host.S
+	D = S.fighters[1 - _tp_me]
+	_tev.clear()
+	var frame: int = 0
+	var topAt: int = -1
+	var letGo: int = -1
+	var sentAt: int = -1
+	var n0: int = 0
+	var tx: float = NAN
+	var v0: float = 0.0
+	_axis(0, JOY_AXIS_RIGHT_X, way)
+	while frame < 1100:
+		S = _main.host.S
+		A = S.fighters[_tp_me]
+		D = S.fighters[1 - _tp_me]
+		if letGo < 0 and tier > 0:
+			A.ki = 100.0
+		var n: int = DirBeamMove._g(A, DirBeamMove.M_COUNT)
+		if letGo < 0 and topAt < 0 and n > 0 and DirBeamMove.stage(A) >= n:
+			topAt = frame
+			r.top = true
+		if letGo < 0 and ((topAt >= 0 and frame >= topAt + 3) or frame >= 240):
+			letGo = frame
+			r.up_let = (D.y - WorldTerrain.groundY(S, D.x, D.z)) / TBH
+			n0 = S.storeN
+			_axis(0, JOY_AXIS_RIGHT_X, 0.0)
+		var before_v: float = D.slide
+		await get_tree().process_frame
+		S = _main.host.S
+		D = S.fighters[1 - _tp_me]
+		for e in _tev:
+			if e[0] == "cue" and e[2] == "stick_full_send" and e[1] == _tp_me and e[3] == "toward":
+				r.fam = e[4]
+				sentAt = frame
+			elif e[0] == "cue" and e[2] == "stick_refused" and e[1] == _tp_me:
+				r.why = e[4]
+			elif e[0] == "launch_plan" and e[5] == 1 - _tp_me and sentAt >= 0 and r.plan == "":
+				r.plan = e[6]
+			elif sentAt >= 0 and e[0] == "journey_end" and e[1] == 1 - _tp_me:
+				r.end = e[2]
+				v0 = before_v
+		_tev.clear()
+		frame += 1
+		if sentAt >= 0:
+			if not r.has("x0"):
+				r["x0"] = D.x
+				r["y0"] = D.y
+			var hi: float = (D.y - WorldTerrain.groundY(S, D.x, D.z)) / TBH
+			if hi > r.high:
+				r["peak"] = [absf(SimWrap.sdx(r.x0, D.x)) / TBH, (D.y - r.y0) / TBH, (WorldTerrain.groundY(S, D.x, D.z) - r.y0) / TBH, D.z]
+			r.high = maxf(r.high, hi)
+			if D.slide > 0.0:
+				r["slid"] = true
+			elif r.has("slid") and not r.has("off") and D.state == "launched" and hi > 0.5:
+				r["off"] = absf(SimWrap.sdx(r.x0, D.x)) / TBH
+			if D.slide > 0.0:
+				if is_nan(tx):
+					tx = D.x
+				v0 = D.slide
+			if D.state != "launched" and frame > sentAt + 5:
+				break
+		elif letGo >= 0 and frame > letGo + 150:
+			break
+	if sentAt >= 0:
+		S = _main.host.S
+		D = S.fighters[1 - _tp_me]
+		r.v = v0
+		if r.end == "":
+			r.end = str(D.state)
+		r.len = 0.0 if is_nan(tx) else absf(SimWrap.sdx(tx, D.x)) / TBH
+		var long: float = 0.0
+		for k in range(n0, S.storeN):
+			var o: int = k * WorldStore.STRIDE
+			if int(S.store[o]) != WorldStore.KIND_TRENCH or S.store[o + 8] <= SimConst.COL + 0.5:
+				continue
+			var ex: float = S.store[o + 1] - S.store[o + 4]
+			var ey: float = S.store[o + 2] - S.store[o + 5]
+			var ez: float = S.store[o + 3] - S.store[o + 6]
+			long += 2.0 * asin(minf(1.0, sqrt(ex * ex + ey * ey + ez * ez) * 0.5)) * SimField.R / TBH
+		r.trench = long
+		r.good = r.fam == "throw" and r.high <= 5.0 and r.v <= 900.0 and r.len > 0.0 and long >= r.len / 3.0
+	_axis(0, JOY_AXIS_RIGHT_X, 0.0)
+	return r
+
+
+# ------------------------------------------------------------------ the third copy's new rows (22 December)
+
+var _p1kb: bool = false            # leave player one on the keyboard at the setup page
+var _pc: Array = []                # Pile-On charge events: [tick, what, text, source, actor]
+var _slid_was: Array = [0.0, 0.0]  # each fighter's slide speed on the tick before
+var _slides: Dictionary = {"journeys": 0, "slid": 0, "dead": 0, "ends": {}, "rubble": 0, "fast": []}
+
+
+## Every launched body's journey: how it ended, whether it had been sliding, and whether a fast slide stopped in one tick. Also the big pieces
+## the picture lands (each is told to the rubble sound).
+func _count_slides(S, events: Array) -> void:
+	if _case == "pilecharge":
+		for e in events:
+			if str(e.type) == "cue" and str(e.kind).begins_with("horde_") or (str(e.type) == "cue" and str(e.kind) == "stick_stage" and int(e.actor) == 0):
+				var src: String = str(e.source)
+				if str(e.kind) == "horde_pack":
+					src = _pc_kind(S, src)   # the kind as the blow lands: a place is reused by another kind later in the run
+				_pc.append([int(S.tick), str(e.kind), str(e.text), src, int(e.actor), bool(S.fighters[0].brink), int(S.fighters[0].hd.phase), float(S.fighters[0].hp)])
+	for e in events:
+		if str(e.type) == "journey_end" and int(e.actor) < 2:
+			var i: int = int(e.actor)
+			_slides.journeys += 1
+			var was: float = float(_slid_was[i])
+			var how: String = str(e.kind)
+			_slides.ends[how] = int(_slides.ends.get(how, 0)) + 1
+			if was > 0.0:
+				_slides.slid += 1
+			if was > 900.0 and how != "wall":
+				_slides.dead += 1
+				_slides.fast.append(int(was))
+	for i in range(mini(2, S.fighters.size())):
+		_slid_was[i] = float(S.fighters[i].slide)
+	var vfx = _main.host.get("vfx")
+	if vfx != null and vfx.meet != null and not vfx.meet.landed.is_empty():
+		var at: int = int(vfx.meet.landed[0].tick)   # the picture steps after this signal, so the list here is the tick before's
+		if at > int(_slides.get("seen", -1)):
+			_slides["seen"] = at
+			_slides.rubble += vfx.meet.landed.size()
+
+
+func _slide_report(tag: String) -> void:
+	print("Q page slides %s journeys=%d ended_from_a_slide=%d stopped_in_one_tick_over_900=%d speeds=%s ends=%s big_pieces_landed=%d" % [tag, _slides.journeys, _slides.slid, _slides.dead, str(_slides.fast), JSON.stringify(_slides.ends), _slides.rubble])
+
+
+## The menu at three window sizes: every row of the list of modes is reached by pad and by keys, and the network card opens and backs out by both.
+func _case_menufit() -> void:
+	await _until(func(): return _ui.is_start_menu_open(), 30.0)
+	await _frames(40)
+	for size in [Vector2i(960, 540), Vector2i(1280, 650), Vector2i(1280, 1024), Vector2i(1280, 720)]:
+		get_window().size = size
+		await _frames(30)
+		var tag: String = "%dx%d" % [size.x, size.y]
+		var w: Dictionary = _ui.menu_where()
+		if str(w.page) != "modes":
+			await _open_modes_list()
+			w = _ui.menu_where()
+		var rows: Array = w.rows
+		print("Q page menufit %s screen=%s page='%s' rows=%s" % [tag, str(_ui.layout.vp), str(w.page), str(rows)])
+		var plan: Dictionary = _ui.menu_plan()
+		var out: Array = []
+		var said: Array = []
+		for it in plan.get("items", []):
+			if it.has("rect"):
+				var r: Rect2 = it.rect
+				if not Rect2(Vector2.ZERO, _ui.layout.vp).grow(1.0).encloses(r):
+					out.append(str(it.get("row", "?")))
+		var seen_pad: Dictionary = {}
+		for i in range(rows.size() + 2):
+			seen_pad[str(_ui.menu_where().focus)] = true
+			await _tap(JOY_BUTTON_DPAD_DOWN)
+		var seen_key: Dictionary = {}
+		for i in range(rows.size() + 2):
+			seen_key[str(_ui.menu_where().focus)] = true
+			await _key(KEY_DOWN)
+		print("Q page menufit %s fits=%s drawn_outside=%s by_pad=%d/%d by_keys=%d/%d" % [tag, str(plan.get("fits", "?")), str(out), rows.filter(func(r): return seen_pad.has(r)).size(), rows.size(), rows.filter(func(r): return seen_key.has(r)).size(), rows.size()])
+		for how in ["pad", "keys"]:
+			for want in ["lan", "practice"]:
+				if not rows.has(want):
+					print("Q page menufit %s %s by_%s NOT LISTED" % [tag, want, how])
+					continue
+				for i in range(rows.size() + 2):
+					if str(_ui.menu_where().focus) == want:
+						break
+					if how == "pad":
+						await _tap(JOY_BUTTON_DPAD_DOWN)
+					else:
+						await _key(KEY_DOWN)
+				if how == "pad":
+					await _tap(JOY_BUTTON_A)
+				else:
+					await _key(KEY_ENTER)
+				await _frames(10)
+				var at: Dictionary = _ui.menu_where()
+				var words: Array = []
+				for it in _ui.menu_plan().get("items", []):
+					for k in ["text", "label", "title"]:
+						if it.has(k) and str(it[k]) != "":
+							words.append(str(it[k]))
+				var p2: Dictionary = _ui.menu_plan()
+				var title: String = str(p2.get("title", ""))
+				print("Q page menufit %s %s by_%s opens page='%s' card='%s' title='%s' rows=%s online_word=%s" % [tag, want, how, str(at.page), str(at.card), title, str(at.rows), str(JSON.stringify(p2).contains("Play online"))])
+				if how == "pad":
+					await _tap(JOY_BUTTON_B)
+				else:
+					await _key(KEY_ESCAPE)
+				await _frames(10)
+				if str(_ui.menu_where().page) != "modes":
+					print("Q FAIL menufit %s: Back from %s by %s left page '%s'" % [tag, want, how, str(_ui.menu_where().page)])
+					await _open_modes_list()
+		print("Q page menufit %s list_says_play_online=%s" % [tag, str(JSON.stringify(_ui.menu_plan()).contains("Play online"))])
+	_finish(0)
+
+
+## Pile-On, alone on a pad: walk up to the nearest of the crowd, hold B for 30 ticks, let go, and see what becomes of the charge. Player one's
+## health is topped up between holds, so the run lasts.
+func _case_pilecharge() -> void:
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = []
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(60)
+	var holds: Array = []
+	var guard: int = 0
+	while holds.size() < 120 and guard < 2000 and not _ended():
+		guard += 1
+		var S = _main.host.S
+		if float(S.horde.t) / 60.0 > 330.0:
+			break
+		var me = S.fighters[0]
+		me.hp = me.maxhp
+		var T = null
+		var bd: float = INF
+		for j in range(SimHorde.seats, mini(SimHorde.placeEnd(), S.fighters.size())):
+			var f = S.fighters[j]
+			if f.out or f.hd == null or f.hd.phase == 6:
+				continue
+			var d: float = DirBands.dist(me, f)
+			if d < bd:
+				bd = d
+				T = f
+		if T == null:
+			await _frames(10)
+			continue
+		var dx: float = SimWrap.sdx(me.x, T.x)
+		var dy: float = T.y - me.y
+		if absf(dx) > 180.0 or absf(dy) > 100.0:
+			_axis(0, JOY_AXIS_LEFT_X, 0.0 if absf(dx) <= 120.0 else (1.0 if dx > 0.0 else -1.0))
+			_axis(0, JOY_AXIS_LEFT_Y, 0.0 if absf(dy) <= 60.0 else (-1.0 if dy > 0.0 else 1.0))
+			await _frames(4)
+			continue
+		_axis(0, JOY_AXIS_LEFT_X, 0.0)
+		_axis(0, JOY_AXIS_LEFT_Y, 0.0)
+		if me.state != "free" or me.stunTicks > 0:
+			await _frames(6)
+			continue
+		var from: int = _pc.size()
+		_press(0, JOY_BUTTON_B, true)
+		await _frames(30)
+		_press(0, JOY_BUTTON_B, false)
+		await _frames(70)
+		holds.append(_pc.slice(from))
+	_pc_report(holds)
+	_slide_report("pilecharge")
+	_finish(0)
+
+
+func _pc_kind(S, keys: String) -> String:
+	for f in S.fighters:
+		if f.hd != null and f.hd.kind != 0 and str(f.keys) == keys:
+			return str(SimHorde.KINDS[f.hd.kind])
+	return keys
+
+
+func _pc_report(holds: Array) -> void:
+	var S = _main.host.S
+	var n: Dictionary = {"holds": holds.size(), "started": 0, "released": 0, "landed": 0, "spoiled": 0, "shrugged": 0, "shrug_released": 0, "shrug_landed": 0, "shrug_then_spoiled": 0}
+	var why: Dictionary = {}
+	var odd: Array = []
+	var after: Array = []
+	for h in holds:
+		var started: int = -1
+		var flash: int = -1
+		var rel: int = -1
+		var sp: int = -1
+		var shrug: int = 0
+		var shrugAt: Array = []
+		var hits: Array = []   # [tick, kind]; a spoiling hit's cue comes after "spoiled", on the same tick
+		var landed: bool = false
+		for e in h:
+			if e[1] == "horde_charge" and e[4] == 0:
+				if e[2] == "start" and started < 0:
+					started = e[0]
+				elif e[2] == "release" and rel < 0:
+					rel = e[0]
+				elif e[2] == "spoiled" and sp < 0:
+					sp = e[0]
+				elif e[2] == "shrug":
+					shrug += 1
+					shrugAt.append(e[0])
+			elif e[1] == "stick_stage" and flash < 0:
+				flash = e[0]
+			elif e[1] == "horde_pack" and e[2] == "hit" and e[4] == 0 and started >= 0:
+				hits.append([e[0], str(e[3])])
+			elif e[1] in ["horde_knock", "horde_break", "horde_fall", "horde_guard", "horde_bounce"] and rel >= 0 and e[4] >= SimHorde.seats and e[0] <= rel + 45:
+				landed = true
+		if started < 0:
+			continue
+		n.started += 1
+		if rel >= 0:
+			n.released += 1
+			if landed:
+				n.landed += 1
+				after.append(0)
+		if shrug > 0:
+			n.shrugged += 1
+			if rel >= 0:
+				n.shrug_released += 1
+				if landed:
+					n.shrug_landed += 1
+			if sp >= 0:
+				n.shrug_then_spoiled += 1
+		if sp >= 0:
+			n.spoiled += 1
+			var at: Array = hits.filter(func(x): return x[0] == sp)
+			var k: String = "no hit: stunned, taken or down"
+			if not at.is_empty():
+				var who: String = str(at[0][1])
+				var flashed: bool = flash >= 0 and flash <= sp
+				var earlier: bool = shrugAt.any(func(x): return x < sp)
+				k = ("%s before the first flash" % who) if not flashed else (("%s, a second hit" % who) if earlier else ("%s, first hit after the flash" % who))
+				if flashed and not earlier and (who.contains("fodder") or who.contains("speedster")):
+					odd.append(sp)
+					var seen: Array = h.filter(func(e): return e[0] >= sp - 1 and e[0] <= sp + 1 and e[4] == 0).map(func(e): return "%s:%s@%d brink=%s phase=%d hp=%.0f" % [e[1], e[2], e[0], str(e[5]), e[6], e[7]])
+					print("Q charge odd started=%d flash=%d spoiled=%d released=%d hits=%s shrugs=%s cues=%s" % [started, flash, sp, rel, str(hits), str(shrugAt), str(seen)])
+			why[k] = int(why.get(k, 0)) + 1
+	print("Q page charge %s" % JSON.stringify(n))
+	print("Q page charge spoiled_by=%s light_first_hit_that_spoiled=%d" % [JSON.stringify(why), odd.size()])
+
+
+## The guide and hints with player one on the keyboard: a short Pile-On driven with keys.
+func _case_guidekb() -> void:
+	_p1kb = true
+	_ui.set_option("control_hints", "always")
+	if not await _start_mode("horde", false):
+		return _finish(1)
+	_bots = []
+	await _until(func(): return _ready_match() and int(_main.host.S.horde.wave) >= 1, 60.0)
+	await _frames(90)
+	var keys: Array = [KEY_D, KEY_F, KEY_W, KEY_G, KEY_A, KEY_F, KEY_S, KEY_G]
+	var i: int = 0
+	var t0: float = float(_main.host.S.horde.t) / 60.0
+	_bots = [0]
+	while float(_main.host.S.horde.t) / 60.0 < t0 + 30.0 and not _ended() and i < 600:
+		_bots = []
+		await _key(keys[i % keys.size()])
+		i += 1
+		if i % 3 == 0 and _cat() == "play":
+			_bots = [0]
+			_guide_step()
+			_bots = []
+	for k in _guide:
+		print("Q page guidekb %s samples=%d legend_up=%d" % [k, _guide[k][0], _guide[k][1]])
+	var m = _ui.hub.models[0]
+	var lo: Dictionary = _ui._legend_o(m, 0)
+	var rows: Array = UiHints.rows(m, UiHints.preset_id(m, lo), UiHints.energy_style(m, lo), UiHints.styles(m, lo))
+	print("Q page guidekb device=%s hints=%s rows=%s" % [str(_main.host.hub.slot_device[0]), str(_ui.opts.get("control_hints")), JSON.stringify(rows).left(900)])
+	_finish(0)
+
+
+## The throw park's own mark of a body just thrown (DirHorde.T_TW), read by name: a tree without the park has none, and this file must still load there.
+func _tp_thrown(f, v: int) -> void:
+	var at: int = int((load("res://sim/director/horde.gd") as Script).get_script_constant_map().get("T_TW", -1))
+	if at >= 0:
+		DirHorde._ts(f, at, v)

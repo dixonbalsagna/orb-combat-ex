@@ -56,6 +56,44 @@ For the "friend online" package only, and its note (`friend-note.md`). That copy
 
 > No report leaves your computer unless you send it. The game does not send reports by itself. Orb's private report channel is on Discord, a service run by another company, with its own rules and privacy policy. The people in the channel can read your report and see your name there. What you send is also read with the help of AI services run by another company, so its contents leave Orb's computer. SAVE REPORT packs the whole report folder into one zip file, including matches you saved earlier. The game removes folder paths and your account and computer names from the log copies and from the zip, but it may not catch everything, so look before you send. Please put no personal details in a report: no real name, address, email or account names.
 
+## Words for a copy with Play online beside the home network (RL-510)
+
+PW-10a to PW-10f are for `READ-ME-FIRST.txt` (the two-PC note, `docs/net/lan-horde-build/`). They are written to be true in a two-PC build with or without Play online, so one file does for both. Everything else in the note stays. **PW-11** and **PW-12** are for the in-game About page and are true in every build.
+
+**PW-10a. The note, "What this is"** (replaces that paragraph)
+
+> What this is: Orb Combat EX for two, one of you on each PC: a Pile-On (the two of you together against waves of weaker fighters) or, where the host's screen offers it, a match against each other. The two PCs connect over your home network (Play over a network), or, if your game has a Play online row, over the internet. It's a private test and it has rough edges.
+
+**PW-10b. The note, "WHO PLAYS"** (replaces its last sentence, the one that begins "Don't copy, record, share or post")
+
+> Don't copy, record, share or post this folder, the screens, the main PC's address or an online code. Send a code only to the other player, in a private message.
+
+**PW-10c. The note, step 2** (replaces the step)
+
+> 2. For Play over a network, both PCs must be on the same home network, with no guest or shared Wi-Fi. For Play online they need not be. Either way: no ZeroTier or other member network, no port forwarding, no tunnel, and Windows on each PC must call its network Private: Settings, Network and internet, your network, then Private.
+
+**PW-10d. The note, a new line after step 5**
+
+> If your game has a Play online row, you can play over the internet instead: choose it on both PCs and follow the screen. You each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours.
+
+**PW-10e. The note, its first line** (RL-511)
+
+> Orb Combat EX: for two, one of you on each PC
+
+**PW-10f. The note, "If something goes wrong"** (RL-512; replaces the sentence "If one PC closes or drops, the other carries on alone.")
+
+> If one PC closes or drops, the computer takes over that player's fighter and the match goes on.
+
+**PW-11. The About page, privacy** (replaces the first two sentences of each of the three "License and privacy" privacy lines: "This game collects ... its own server logs.")
+
+> This game has no accounts and collects no personal data for its makers. Where it offers Play online and you choose it, your game connects straight to the other player's: you each learn the other's internet address, which shows roughly where you are, and a public server run by Cloudflare sees yours. The web version is hosted on GitHub Pages, which keeps its own server logs.
+
+**PW-12. The About page, the clipboard sentence** (replaces "nothing is sent by the game." in the first of the three lines)
+
+> the game does not send it.
+
+On the About page PW-11 takes the place of PW-1: a page that showed PW-1 would be untrue in a copy with Play online. PW-1 stays where it is in the README and tester note of a build without it.
+
 ## Which place carries which block
 
 | Block | Package README | About page (a program) | Tester note |

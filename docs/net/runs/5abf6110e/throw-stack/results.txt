@@ -1,0 +1,68 @@
+Netcode, 2026-12-22: the throw's rollback check and the two-baked-files probe on the throw's branch at 5abf6110e (World's trench, slide-out and stay-down in).
+Scripts beside this file: throw_rollback_check.gd is the committed check plus --stack; starts_offer_probe.gd boots the real main scene. Copy into net/tools/ to run.
+
+== s2_row exit 0 at 11:09:47, 0 script error line(s)
+  ok  tier 1, a standing rival: let go at tick 39, sent 'throw' (DRIVE DOWN); the slide ends at tick 87, the rival free, 7.4 bh on
+  ok  tier 1, a standing rival: the other PC first ran tick 39 with the stick still held (word 65)
+  ok  tier 1, a standing rival: the release reached it 7 ticks late, and it went back to tick 38 and ran them again (both at tick 117)
+  ok  tier 1, a standing rival: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 1, a standing rival: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 87 and 87
+  ok  tier 1, a standing rival: at tick 117 the whole state's hash and the ground along the line are the same on all three (cd6d12bc8c23)
+  ok  tier 3, a standing rival: let go at tick 77, sent 'throw' (DRIVE DOWN); the slide ends at tick 160, the rival free, 34.8 bh on
+  ok  tier 3, a standing rival: the other PC first ran tick 77 with the stick still held (word 449)
+  ok  tier 3, a standing rival: the release reached it 7 ticks late, and it went back to tick 76 and ran them again (both at tick 190)
+  ok  tier 3, a standing rival: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 3, a standing rival: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 160 and 160
+  ok  tier 3, a standing rival: at tick 190 the whole state's hash and the ground along the line are the same on all three (c6121bc780d0)
+  ok  tier 3, a rival over the sea: let go at tick 77, sent 'across' (SMASH ACROSS); the slide ends at tick 230, the rival down, 88.3 bh on
+  ok  tier 3, a rival over the sea: the other PC first ran tick 77 with the stick still held (word 449)
+  ok  tier 3, a rival over the sea: the release reached it 7 ticks late, and it went back to tick 76 and ran them again (both at tick 260)
+  ok  tier 3, a rival over the sea: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 3, a rival over the sea: one send on each PC, the same ('across' and 'across'), the slide ending at tick 230 and 230
+  ok  tier 3, a rival over the sea: at tick 260 the whole state's hash and the ground along the line are the same on all three (5ab62581dbce)
+THROW ROLLBACK: 0 check(s) failed
+== s2_stack exit 0 at 11:10:48, 0 script error line(s)
+      trench on by the trial setup
+  ok  tier 3, a standing rival, on the trench: let go at tick 77, sent 'throw' (DRIVE DOWN); the slide ends at tick 172, the rival free, 34.2 bh on
+  ok  tier 3, a standing rival, on the trench: the other PC first ran tick 77 with the stick still held (word 449)
+  ok  tier 3, a standing rival, on the trench: the release reached it 7 ticks late, and it went back to tick 76 and ran them again (both at tick 202)
+  ok  tier 3, a standing rival, on the trench: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 3, a standing rival, on the trench: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 172 and 172
+  ok  tier 3, a standing rival, on the trench: at tick 202 the whole state's hash and the ground along the line are the same on all three (a24d50493e90)
+  ok  tier 3, a standing rival, on the trench: the slide dug a trench, 0.6 bh deep at the most, over 20 bh of the line
+  ok  tier 3, a standing rival, on the trench: mid-slide, both PCs took back ticks 101 to 107 and ran them again, and the ground was being dug in them (10.5 bh of depth, summed every 40 units, added in that window)
+  ok  tier 4, a standing rival, on the trench: let go at tick 101, sent 'throw' (DRIVE DOWN); the slide ends at tick 198, the rival free, 50.0 bh on
+  ok  tier 4, a standing rival, on the trench: the other PC first ran tick 101 with the stick still held (word 449)
+  ok  tier 4, a standing rival, on the trench: the release reached it 7 ticks late, and it went back to tick 100 and ran them again (both at tick 228)
+  ok  tier 4, a standing rival, on the trench: every tick's digest the same on both PCs and on one that knew at once (first difference: between them -1, from it -1)
+  ok  tier 4, a standing rival, on the trench: one send on each PC, the same ('throw' and 'throw'), the slide ending at tick 198 and 198
+  ok  tier 4, a standing rival, on the trench: at tick 228 the whole state's hash and the ground along the line are the same on all three (bc49d7730a1a)
+  ok  tier 4, a standing rival, on the trench: the slide dug a trench, 1.8 bh deep at the most, over 50 bh of the line
+  ok  tier 4, a standing rival, on the trench: mid-slide, both PCs took back ticks 126 to 132 and ran them again, and the ground was being dug in them (19.2 bh of depth, summed every 40 units, added in that window)
+THROW ROLLBACK: 0 check(s) failed
+== s2_stackneg exit 0 at 11:11:47, 0 script error line(s)
+      trench on by the trial setup
+  tier 3, a standing rival, on the trench: the two PCs first differ at tick 77 (the release was tick 77); hashes differ, the ground differs
+  tier 4, a standing rival, on the trench: the two PCs first differ at tick 101 (the release was tick 101); hashes differ, the ground differs
+PASS  negative control: with the release heard and not run again, the two PCs differed in 2 of 2 cases
+== s2_starts exit 0 at 11:13:37, 0 script error line(s)
+  ok  the baked file has 11 planets with a start
+  ok  the joiner's file gives this planet another arena: the host's offer carries an arena, the joiner's own file says another
+  ok  the joiner's file gives this planet another arena: the data hash in the hello is the same on both, so it is not refused (0aaff23c8156)
+  ok  the joiner's file gives this planet another arena: the joiner plays the host's match, the same at the start and after 180 ticks (33b076dcc843, 4800 columns)
+  ok  the joiner's file has no start for this planet: the host's offer carries an arena, the joiner's own file says none
+  ok  the joiner's file has no start for this planet: the data hash in the hello is the same on both, so it is not refused (0aaff23c8156)
+  ok  the joiner's file has no start for this planet: the joiner plays the host's match, the same at the start and after 180 ticks (4e3428a26533, 4800 columns)
+  ok  the joiner's starts are off: the host's offer carries an arena, the joiner's own file says none
+  ok  the joiner's starts are off: the data hash in the hello is the same on both, so it is not refused (0aaff23c8156)
+  ok  the joiner's starts are off: the joiner plays the host's match, the same at the start and after 180 ticks (d9814616017a, 4800 columns)
+  ok  the host's file is stale and the joiner's is good: the host's offer carries no arena, the joiner's own file says another
+  ok  the host's file is stale and the joiner's is good: the data hash in the hello is the same on both, so it is not refused (0aaff23c8156)
+  ok  the host's file is stale and the joiner's is good: the joiner plays the host's match, the same at the start and after 180 ticks (376bfccf5dc4, 4800 columns)
+  ok  control: a joiner that started its own file's arena would play another match (248a059a2c54 and a7a834ab9e03)
+STARTS OFFER: 0 check(s) failed
+== s2_net exit 0 at 11:16:24, 0 script error line(s)
+  ok   lan     delay 2  hashes    60  outs  1800  rollbacks     0  resim      0  max depth  0  stalls    0  lost    0/1800  a heap record was laid inside 0 and 0 rollbacks  a body at a wall in 0 and 0 rollbacks  
+  ok   p120    delay 2  hashes    60  outs  1800  rollbacks   629  resim   1332  max depth  4  stalls    0  lost   54/1806  a heap record was laid inside 7 and 7 rollbacks  a body at a wall in 0 and 0 rollbacks  
+  ok   snapshot rows at tick 300 (the new copy = the classic = the reflective; an in-place restore after 30 ticks of other play = the save; 120 ticks on = the straight run)
+PASS  2 sessions, 120 confirmed-tick hash comparisons, 0 failure(s)
