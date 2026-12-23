@@ -36,6 +36,20 @@ static func draw(ci: CanvasItem, hub: UiEventHub, lay: UiLayout, s: float, t: fl
 		_world(ci, hub.world_card, lay.world_card, s, reduced)
 
 
+## Where a fighter's stack of cards ends now (the next free line under it); the column's top where none shows.
+static func stack_end(hub: UiEventHub, lay: UiLayout, slot: int, s: float) -> float:
+	var col: Rect2 = lay.cards[slot]
+	var gap: float = maxf(8.0 * s, 5.0)
+	var y: float = col.position.y
+	var foot: float = column_foot(lay, slot)
+	for c in hub.cards_of(slot):
+		var h: float = float(plan(c.title, c.sub, Vector2(col.size.x, lay.card_h), s)["h"])
+		if y > col.position.y and y + h > foot + 0.5:
+			break
+		y += h + gap
+	return y
+
+
 ## Where a fighter's stack of cards must stop: the top of the prompt row under it, or the end of the cards' own space where there is none.
 static func column_foot(lay: UiLayout, slot: int) -> float:
 	var col: Rect2 = lay.cards[slot]

@@ -1775,3 +1775,12 @@ With Play online in a copy, the game can no longer say it sends no personal data
 - **What goes to the host.** The match's choices carry `net_mode` ("pile_on" or "duel"). The joining card reads `mode` from the host's match info; none sent reads Pile-On.
 - **Where it is absent.** A build with Pile-On switched off has no row. No other setup page has it.
 - **Room.** At 1280x720 and up every row shows at all three text sizes. At 1024x576 and 960x540 the Pile-On list scrolls, with its arrow.
+
+## The prompt row gives way to a thrown body (2026-12-22; the EP, after Camera's throw films)
+
+Camera's view of a throw lifts the thrown fighter in their picture, into the row of held-state chips (PRESS, GUARD, DODGE, ESCAPE) under that player's column.
+
+- **While its own player is thrown or sliding** (the sim's "launched") and the body is where the row is, the row **steps once** to the top of its column, under the plate and any wound card, and stays there until the flight ends. No fade, no following the body.
+- **It moves rather than hides** because GUARD and DODGE carry the buttons that hold them: a thrown player can want them.
+- **No room there above the body, or the body reaching it there too:** the row is left out until the flight ends.
+- The other player's row, a body that is not thrown, and a touch screen's row (it is the touch targets) are as before.

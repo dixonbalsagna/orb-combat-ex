@@ -1245,7 +1245,8 @@ func _update_layers() -> void:
 		_l_touchctl.update_sig(null)
 	for m in hub.models:
 		if m.slot < _l_prompts.size():
-			_l_prompts[m.slot].update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) if (UiPrompts.has_content(m, prompts_on, touch_on) and not _remote(m.slot) and not hub.horde_away(m.slot) and layout.prompts[m.slot].size.y > 0.0 and not (m.slot == 1 and not _join_note.is_empty()) and not bool(_quiet_on[clampi(m.slot, 0, 1)])) else null)
+			_prompt_give_way(m, touch_on)
+			_l_prompts[m.slot].update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) + [_row_state[m.slot], _row_top[m.slot]] if (_row_state[m.slot] != 2 and UiPrompts.has_content(m, prompts_on, touch_on) and not _remote(m.slot) and not hub.horde_away(m.slot) and layout.prompts[m.slot].size.y > 0.0 and not (m.slot == 1 and not _join_note.is_empty()) and not bool(_quiet_on[clampi(m.slot, 0, 1)])) else null)
 		_l_pause.update_sig([layout.pause_btn, layout.touch_ui] if layout.pause_btn.size.y > 0.0 else null)
 	_update_form(reduced)
 	_update_launch()
@@ -6729,10 +6730,58 @@ func touch_target_at(p: Vector2) -> Dictionary:
 	return {}
 
 
+## The prompt row gives way to its own body (docs/ui/hud-spec.md, "The prompt row gives way to a thrown body"): while that player is thrown or sliding and the body is where the row is, the
+## row steps once to the top of its column, under the plate and any wound card, and stays there until the flight ends. With no room there above the body,
+## or once the body reaches it there too, it is left out until the flight ends. No fade, no following. 0 at home, 1 at the top, 2 left out.
+var _row_state: Array = [0, 0]
+var _row_top: Array = [0.0, 0.0]
+
+
+func _prompt_rect(slot: int) -> Rect2:
+	var home: Rect2 = layout.prompts[slot]
+	if _row_state[slot] == 1:
+		return Rect2(home.position.x, _row_top[slot], home.size.x, home.size.y)
+	return Rect2() if _row_state[slot] == 2 else home
+
+
+## Whether the chips the row would draw at `rect` lie over `body`.
+func _row_covers(m: UiFighterModel, rect: Rect2, body: Rect2) -> bool:
+	return UiPrompts.plan(m, rect, layout.s, _o()).any(func(c): return (c["rect"] as Rect2).intersects(body))
+
+
+func _prompt_give_way(m: UiFighterModel, touch_on: bool) -> void:
+	var slot: int = m.slot
+	var home: Rect2 = layout.prompts[slot]
+	if not m.flung or touch_on or home.size.y <= 0.0 or not anchor_fn.is_valid():   # (on touch the row is the targets themselves: they stay put)
+		_row_state[slot] = 0
+		return
+	if _row_state[slot] == 2:
+		return
+	var a: Dictionary = _anchor(slot)
+	var at: Vector2 = a.get("pos", Vector2.ZERO)
+	var tall: float = float(a.get("h", 0.0))
+	if not bool(a.get("visible", false)) or at == Vector2.ZERO or tall <= 0.0:
+		return
+	var gap: float = maxf(8.0 * layout.s, 5.0)
+	var body := Rect2(at - Vector2(tall, tall) * 0.6, Vector2(tall, tall) * 1.2).grow(gap)   # a thrown body tumbles: the same room every way
+	var top: float = UiCards.stack_end(hub, layout, slot, layout.s)
+	if _row_state[slot] == 1 and top > float(_row_top[slot]) + 0.5:
+		_row_state[slot] = 0   # a card has come where the row went: place it again, under the card
+	if not _row_covers(m, _prompt_rect(slot), body):
+		return
+	if _row_state[slot] == 0:
+		var there := Rect2(home.position.x, top, home.size.x, home.size.y)
+		if there.end.y < home.position.y and there.end.y <= body.position.y:
+			_row_state[slot] = 1
+			_row_top[slot] = top
+			return
+	_row_state[slot] = 2
+
+
 func _paint_prompts(ci: CanvasItem, slot: int) -> void:
 	if slot >= hub.models.size():
 		return
-	UiPrompts.draw(ci, hub.models[slot], layout.prompts[slot], layout.s, _o())
+	UiPrompts.draw(ci, hub.models[slot], _prompt_rect(slot), layout.s, _o())
 
 
 ## The device family that last sent input for a slot (kbd, xbox, ps, switch, deck, generic): prompts use its glyphs.
