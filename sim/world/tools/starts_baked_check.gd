@@ -57,6 +57,15 @@ func _init() -> void:
 		_done()
 		return
 	ok(str(B.ground) == WorldStarts.groundKey(), "it was read on today's ground data (run sim/world/tools/starts_bake.gd if not)")
+	WorldContact.errors()
+	WorldTrench.setOn(B.trench == true)
+	var empty: Array = []
+	for p in entries:
+		var Q := WorldStarts.job(_setup(p))
+		if not Q.done or Q.kinds().is_empty() or Q.start("surprise", 0, {}).is_empty():
+			empty.append(p)
+	ok(empty.is_empty(), "all twelve planets come with their kinds: the menu's job is done at once and Surprise me has a start (%s)" % str(empty))
+	ok(not WorldStarts.job(_setup(13)).done and not WorldStarts.job(_setup(7), true).done, "a planet not in the file, or a search asked for, is still searched")
 	var was = WorldStarts.data().enabled
 	WorldStarts.data()["enabled"] = false
 	ok(WorldStarts.baked(_setup(7)).is_empty(), "switch off: nothing")
@@ -92,7 +101,7 @@ func _init() -> void:
 	WorldContact.errors()
 	WorldTrench.setOn(B.trench == true)
 	for p in planets:
-		var J := WorldStarts.job(_setup(p))
+		var J := WorldStarts.job(_setup(p), true)
 		var n: int = 0
 		while not J.step(2000) and n < 100000:
 			n += 1
@@ -103,6 +112,19 @@ func _init() -> void:
 			var a: Dictionary = kept.arena
 			same = now.two == kept.two and int(now.arena.cols) == int(a.cols) and str(now.arena.c) == str(a.c) and str(now.arena.t) == str(a.t)
 		ok(same, "planet %d: the search run again gives the file's answer (%s)" % [p, "a start" if now.has("arena") else "none"])
+		# every kind's: the job the menu gets, done at once, answers as the search does
+		var F := WorldStarts.job(_setup(p))
+		var differ: Array = []
+		var asked: int = 0
+		for kind in Array(J.kinds()) + ["surprise", "anywhere"]:
+			for m in range(6):
+				for o in [{}, {"first": true, "two": true}, {"first": true}, {"mode": "pile-on"}, {"mode": "duel", "two": true}]:
+					asked += 1
+					var a: Dictionary = J.start(kind, m, o)
+					var b: Dictionary = F.start(kind, m, o)
+					if str(a) != str(b):
+						differ.append("%s %d %s" % [kind, m, str(o)])
+		ok(F.done and F.kinds() == J.kinds() and differ.is_empty(), "planet %d: the menu's job is done at once with the same %d kinds, and answers as the search does (%d asks, differ: %s)" % [p, J.kinds().size(), asked, str(differ.slice(0, 3))])
 	var su: Dictionary = _setup(7)
 	su["arena"] = entries[7].arena
 	su.arena["cols"] = int(su.arena.cols)

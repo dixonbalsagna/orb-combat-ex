@@ -106,6 +106,20 @@ static func baked(setup: Dictionary) -> Dictionary:
 	return {}
 
 
+## The bake's kinds for this setup's planet, or {} where the file doesn't serve it: another planet, size, generation or dials, ground data changed since, or the
+## trench not as it was read. Read only.
+static func _bakedKinds(setup: Dictionary) -> Dictionary:
+	if not setup.has("planet"):
+		return {}
+	var B: Dictionary = bakedData()
+	if B.is_empty() or SimPlanetLoad.genOf(setup) != int(B.gen) or WorldPlanetSize.colsOf(setup) != SimConst.PLANET_NC_MEDIUM or str(WorldDials.stepsOf(setup)) != str([0, 0, 0]):
+		return {}
+	for e in B.starts:
+		if int(e.planet) == int(setup.planet):
+			return e if e.has("kinds") and str(B.ground) == groundKey() and WorldTrench.on() == (B.trench == true) else {}
+	return {}
+
+
 ## One planet's entry as the file holds it, from a finished job: {"planet"} alone when it has no first-fight start. The bake tool writes these and starts_baked_check reads them again.
 static func bakeEntry(J: Job) -> Dictionary:
 	var pick: Dictionary = data().get("throwPick", {})
@@ -122,14 +136,21 @@ static func bakeEntry(J: Job) -> Dictionary:
 	if not st.is_empty():
 		out["two"] = two
 		out["arena"] = st.arena
+	out["r"] = J._r
+	out["kinds"] = J.spotsToBake()   # every kind's spots, so the menu has them all at once (job())
 	return out
 
 
-## A job over a match setup so far (planet, planetGen, planetSize, the dials). Null when it has no planet or the data did not load.
-static func job(setup: Dictionary) -> Job:
+## A job over a match setup so far (planet, planetGen, planetSize, the dials). Null when it has no planet or the data did not load. A planet the file holds comes
+## back done, with every kind found: nothing is searched. search: look anyway (the bake and its checks).
+static func job(setup: Dictionary, search: bool = false) -> Job:
 	if not setup.has("planet") or data().is_empty():
 		return null
-	return Job.new(setup)
+	var J := Job.new(setup)
+	var e: Dictionary = {} if search else _bakedKinds(J.setup)
+	if not e.is_empty():
+		J.fill(e)
+	return J
 
 
 static func _tanDeg(deg: float) -> float:
@@ -147,6 +168,7 @@ class Job extends RefCounted:
 	var _cols: int = 0
 	var _gen: int = 1
 	var P: WorldPlanet.Planet = null
+	var _r: float = 0.0            # the planet's radius, units
 	var _rng: SimRng = null
 	var _deep: Array = [0.0, 0.0]   # the trench's depth at the throw's speed and at half of it (0: no stayDown, the plain height test)
 	var _i: int = 0
@@ -178,6 +200,7 @@ class Job extends RefCounted:
 		var was: Array = _bind()
 		if P == null:
 			P = WorldPlanet.make(int(setup.planet))
+			_r = P.R
 			_cols = SimCore._arenaCols(setup)
 			WorldContact.errors()   # loads the leave test's numbers
 			if WorldTrench.on() and bool(WorldTrench.data().get("stayDown", false)):
@@ -581,6 +604,33 @@ class Job extends RefCounted:
 				out.append(k)
 		return out
 
+	## The spots start() reads, with each one's arena worked out: the file's "kinds".
+	func spotsToBake() -> Dictionary:
+		var out: Dictionary = {}
+		if not done or found.is_empty():
+			return out
+		var was: Array = _bind()
+		for k in kinds():
+			var list: Array = []
+			for s in found[k]:
+				list.append({"at": s.t, "one": s.one, "two": s.two, "town": s.town, "sea": s.sea, "arena": WorldRingPick.arenaOf(WorldRingPick.throughSpec(s.t, _cols, s.phi))})
+			out[k] = list
+		_unbind(was)
+		return out
+
+	## Takes the file's entry in place of the search: done, with every kind found.
+	func fill(e: Dictionary) -> void:
+		_load = null
+		_r = float(e.r)
+		for k in e.kinds:
+			var list: Array = []
+			for s in e.kinds[k]:
+				var a: Dictionary = s.arena
+				list.append({"t": s.at, "one": s.one == true, "two": s.two == true, "town": float(s.town), "sea": float(s.sea),
+					"arena": {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}})
+			found[String(k)] = list
+		done = true
+
 	## The start of match `n` (0 the first) on a kind of ground, or "surprise" (the deal) or "anywhere": {"kind", "arena"}, {} when the planet has none. opts: first, two, mode.
 	func start(kind: String, n: int = 0, opts: Dictionary = {}) -> Dictionary:
 		if not done or found.is_empty():
@@ -600,10 +650,14 @@ class Job extends RefCounted:
 			if spot.is_empty():
 				return {}
 			used.append(spot.t)
-			var was: Array = _bind()
-			var spec: Dictionary = WorldRingPick.throughSpec(spot.t, _cols, spot.phi)
-			var arena: Dictionary = WorldRingPick.arenaOf(spec)
-			_unbind(was)
+			var arena: Dictionary
+			if spot.has("arena"):   # from the file
+				arena = spot.arena.duplicate(true)
+			else:
+				var was: Array = _bind()
+				var spec: Dictionary = WorldRingPick.throughSpec(spot.t, _cols, spot.phi)
+				arena = WorldRingPick.arenaOf(spec)
+				_unbind(was)
 			out = {"kind": k, "arena": arena}
 		return out
 
@@ -667,7 +721,7 @@ class Job extends RefCounted:
 			var far: bool = true
 			for u in range(from, used.size()):
 				var dt: float = s.t[0] * used[u][0] + s.t[1] * used[u][1] + s.t[2] * used[u][2]
-				if WorldPlanet.acosf(clampf(dt, -1.0, 1.0)) * P.R < apart:
+				if WorldPlanet.acosf(clampf(dt, -1.0, 1.0)) * _r < apart:
 					far = false
 			if far:
 				cand.append(s)

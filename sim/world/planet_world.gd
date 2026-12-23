@@ -408,8 +408,8 @@ static func specOf(circ: Dictionary) -> Dictionary:
 ## past it. So where the ground under the spots differs by more than planet.json openingHoverDy (units; 0 is off), the fighter on the lower spot starts in the air, level with the higher.
 ## Returns [slot, height] for that fighter, or [] for none. Read from the ground as built, before any crater, so it is the same at every tick of the entrance whatever order the two arrive in. It is the entrance's
 ## question only: the pair's x does not move until the fight's clock starts, and after that it means nothing. A match of two on a planet, with touchClear on (a test's pinned old opening has no hover).
-## A ring the setup names (a picked start) takes the start call's own measure of level, starts.json levelBH: it hovers only past that. Those spots are chosen for two who stand, and a throw needs the rival on
-## the ground (22 December: on two of the twelve starts the rival opened 1.1 and 1.35 body heights up, and the first throw sent him across).
+## A ring the setup names (a picked start, a run's next fight, a campaign stage) takes the start call's own measure of level, starts.json levelBH: within it the two stand, past it the lower one hovers. Only the start
+## call's spots are checked for level beforehand. A throw needs the rival on the ground (22 December: on two of the twelve starts the rival opened 1.1 and 1.35 body heights up, and the first throw sent him across).
 static func openingHover(S: SimState) -> Array:
 	var c: Dictionary = WorldPlanet.cfg()
 	var most: float = float(c.get("openingHoverDy", 0.0))

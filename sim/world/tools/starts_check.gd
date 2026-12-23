@@ -64,7 +64,7 @@ func _line_(seed_: int, arena: Dictionary) -> bool:
 
 
 func _read(seed_: int) -> WorldStarts.Job:
-	var J := WorldStarts.job(_setup(seed_))
+	var J := WorldStarts.job(_setup(seed_), true)
 	var n: int = 0
 	while not J.step(2000) and n < 100000:
 		n += 1

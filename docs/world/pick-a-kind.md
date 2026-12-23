@@ -6,13 +6,13 @@ World, 22 December 2026, on the Executive Producer's ask. For UI (the menu) and 
 
 The match does not search. `data/biomes/starts-baked.json` holds the answer for planets 1 to 12 at medium size, and `WorldStarts.baked(setup)` reads it in a few milliseconds, no ground read. The game asks it in one place (`render/core/main.gd`, `_start_part`), for the planet a match will play, so Start, New match, Play again and a network host all get the same arena, and it travels in the setup.
 
-It gives `{}`, and the match starts as today, when: the switch is off; the setup already names an arena; the planet is not in the file, or has no start there (planet 3); it is another size or generation, or a dial is set; or the ground's data has changed since the bake (the file keeps a hash of it).
+It gives `{}`, and the match starts as today, when: the switch is off; the setup already names an arena; the planet is not in the file, or has no start there; it is another size or generation, or a dial is set; or the ground's data has changed since the bake (the file keeps a hash of it).
 
 - **After a change** to the planet generator, the far places, the lakes or the search in `starts.json`: run `sim/world/tools/starts_bake.gd` (a few minutes). All twelve are worked out again.
 - **`starts_baked_check`** fails on a file read on other data, and runs the search again for planet 7 and one other planet that moves with the day (`-- --all` for all twelve).
 - The file was read with the trench on. If the copy goes without the trench, bake again with `-- --trench=off`.
 
-The search below is for the "pick your ground" sheet later, with its wait line.
+**The sheet's kinds are worked out ahead too.** The same file holds, for each of the twelve, every kind's spots with each arena to the bit. `WorldStarts.job(setup)` comes back `done` for them: all the kinds are there on the first frame, nothing is searched, and `start(...)` answers as the search would (`starts_baked_check` asks both the same thing for every kind, six matches and five sets of options). The same rules refuse a stale file. `job(setup, true)` searches anyway; the bake and the checks use it. **Any other planet, size or dial is still searched**, with the wait below.
 
 **Two planets take a later start** (`starts.json` `throwPick`, 22 December): planet 3 had none, and planet 9's first choice threw badly toward. Each pick is the folded range's start of that number, found by throwing from it at all four tiers, both ways, from the entrance's holes: 8 of 8 on both.
 
@@ -39,7 +39,7 @@ job.start(kind, n, opts) -> Dictionary   # {"kind": String, "arena": Dictionary}
 
 | | Rule |
 | :--- | :--- |
-| Stand | Where the match stands them, 12 body heights apart. Dry ground, both fighters on the same kind, within 2 body heights of each other's height, on less than 45°. **Both open on the ground:** the hovering start (ground under the two more than 80 units apart) waits for more than these 2 body heights on a picked ring, so no picked start has one fighter in the air (22 December; `WorldPlanetWorld.openingHover`; `starts_baked_check`'s row, entrance skipped and played) |
+| Stand | Where the match stands them, 12 body heights apart. Dry ground, both fighters on the same kind, within 2 body heights of each other's height, on less than 45°. **Both open on the ground:** the hovering start (ground under the two more than 80 units apart) waits for more than these 2 body heights on a picked ring, so no picked start has one fighter in the air (22 December; `WorldPlanetWorld.openingHover`; `starts_baked_check`'s row, entrance skipped and played). The same 2 body heights apply to every ring a setup names, so also to a run's next fight and a campaign stage, which nothing checks for level: past it, the lower one hovers |
 | Ahead, `first` | **60 body heights** beyond the rival (a tier 3 throw passes 45): nothing on them throws a tier 3 skid into the air (with the trench's `stayDown`, no hop higher than the trench is deep; without it, Game Design's height test), and at most 10° up. Downhill counts, but the ground never falls away from the rival faster than the throw descends (19°, `first.fallDeg`): a body thrown over such ground never meets it and flies the whole line. With `two`, beyond both. **If no spot is clean, `start` gives `{}` and the match starts as today.** Only the folded range is read this far: ask `first` of `"folded range"` |
 | Ahead, otherwise | 20 body heights beyond **each** fighter, at most 15° up |
 | Sea | At most a third of the 150 body heights each way along the line. Of three spots that fit, the one with least sea round it |
@@ -67,4 +67,4 @@ Folded range is where the range's own strength bends the beds (the bones' `range
 
 ## How long it takes
 
-Tens of seconds: 20 to 37 s in runs made while the development machine was busy, so **not a valid measurement**, and too long for a menu as it stands. It is spread over frames, but a single step has taken up to 0.18 s, a visible hitch. Show "Looking at the planet…" until `step` returns true. "Surprise me" and "Anywhere" can be chosen before that, and the start is worked out when Start is pressed, behind the loading the planet already has.
+No time on the twelve planets worked out ahead. Elsewhere, tens of seconds: 20 to 37 s in runs made while the development machine was busy, so **not a valid measurement**, and too long for a menu as it stands. It is spread over frames, but a single step has taken up to 0.18 s, a visible hitch. Show "Looking at the planet…" until `step` returns true. "Surprise me" and "Anywhere" can be chosen before that, and the start is worked out when Start is pressed, behind the loading the planet already has.
