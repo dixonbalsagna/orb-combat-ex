@@ -36,7 +36,7 @@ static func _load() -> void:
 	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
 		_errors.append("starts.json: not a %s object" % SCHEMA)
 		return
-	for k in ["points", "bearings", "keep", "enough", "stepBH", "levelBH", "standDeg", "patchBH", "first", "any", "sea", "town", "repeat"]:
+	for k in ["points", "bearings", "keep", "enough", "stepBH", "levelBH", "standDeg", "patchBH", "first", "any", "sea", "town", "repeat", "seen"]:
 		if not j.has(k):
 			_errors.append("starts.json: no " + k)
 			return

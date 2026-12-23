@@ -221,6 +221,41 @@ class Job extends RefCounted:
 		WorldPlanet.surfAt(P, q[0], q[1], q[2])
 		return P.outH
 
+	## A ground the card's rock can't be seen on (starts.json seen): under water, under ice (sheet or floes), or above the line the ground is drawn snowed from. A town's ground is kept off by the places' own rule.
+	func _hidden(q: Array) -> bool:
+		var h: float = _h(q)
+		var ice: bool = false
+		if _exact and P.gen >= 3:
+			var F: WorldField.Field = WorldField.of(P)   # _h has just sampled it
+			ice = F.ob == WorldPlanet.BIO_ICE_SHEET or F.ob == WorldPlanet.BIO_SEA_ICE or F.ofine == WorldClimate.F_ICE_SHEET or F.ofine == WorldClimate.F_SEA_ICE
+		else:
+			ice = P.outB == WorldPlanet.BIO_ICE_SHEET or P.outB == WorldPlanet.BIO_SEA_ICE
+		return ice or h < 0.0 or h > float(WorldStarts.data().seen.snowAbove)
+
+	## Can the rock be seen from where the fight starts: none of the line between the two hidden, and at most `share` of the ground round the stand (nearBH each way) and of the wider view (wideBH), on the line and depthBH
+	## to each side of it.
+	func _seen(ring: Dictionary, half: float) -> bool:
+		var S_: Dictionary = WorldStarts.data().seen
+		var nrm: Array = WorldPlanet._unit(WorldPlanet._cross(ring.u, ring.v))
+		var off: float = float(S_.depthBH) * BH / P.R
+		var step_: float = float(S_.stepBH) * BH
+		for band in [float(S_.nearBH) * BH, float(S_.wideBH) * BH]:
+			var n: int = 0
+			var bad: int = 0
+			var u: float = -band
+			while u <= band + 1.0:
+				var q: Array = _on(ring, u)
+				for d in [0.0, -off, off]:
+					n += 1
+					if _hidden(q if d == 0.0 else WorldPlanet._unit([q[0] + nrm[0] * d, q[1] + nrm[1] * d, q[2] + nrm[2] * d])):
+						bad += 1
+						if d == 0.0 and absf(u) <= half + 1.0:
+							return false
+				u += step_
+			if float(bad) > float(S_.share) * float(n):
+				return false
+		return true
+
 	func _kind(q: Array) -> String:
 		var col := WorldBones.Column.new()
 		reads += 3
@@ -424,7 +459,7 @@ class Job extends RefCounted:
 		var half: float = 0.5 * SimConst.START_GAP
 		var spec: Dictionary = WorldRingPick.throughSpec(spot.t, _cols, spot.phi)
 		var ring: Dictionary = WorldRingPick.ringFrom(spec.c, _cols, spec.t)
-		if not _stands(ring, _h(spot.t), half):
+		if not _stands(ring, _h(spot.t), half) or not _seen(ring, half):
 			refused += 1
 			return
 		var clean: float = float(D.first.aheadBH) * BH
@@ -480,7 +515,7 @@ class Job extends RefCounted:
 		var D: Dictionary = WorldStarts.data()
 		var q: Array = WorldPlanet.unitFromDraws(_rng.next(), _rng.next())
 		var turn: float = _rng.next()
-		if _h(q) < 0.0:
+		if _hidden(q):
 			return
 		var k: String = _kind(q)
 		if k == "":
@@ -511,7 +546,7 @@ class Job extends RefCounted:
 		var cl: Array = _places(ring, half, clean if first_ else least)
 		if not cl.is_empty() and cl[0] >= least and cl[1] >= least:
 			var patch: float = float(D.patchBH) * BH
-			if _kind(_on(ring, -patch)) == k and _kind(_on(ring, patch)) == k and _stands(ring, _h(q), half):
+			if _kind(_on(ring, -patch)) == k and _kind(_on(ring, patch)) == k and not _hidden(_on(ring, -patch)) and not _hidden(_on(ring, patch)) and _stands(ring, _h(q), half):
 				var rA: float = minf(_line(ring, half, 1.0), cl[0]) if first_ and cl[0] >= clean else least
 				var one: bool = rA >= clean
 				var two: bool = one and cl[1] >= clean and _line(ring, -half, -1.0) >= clean

@@ -20,12 +20,26 @@
   "any",
   "sea",
   "town",
+  "seen",
   "throwPick",
   "_throwPick",
   "repeat"
  ],
  "additionalProperties": false,
  "properties": {
+  "seen": {
+   "type": "object",
+   "required": ["nearBH", "wideBH", "depthBH", "stepBH", "share", "snowAbove"],
+   "additionalProperties": false,
+   "properties": {
+    "nearBH": {"type": "number", "exclusiveMinimum": 0},
+    "wideBH": {"type": "number", "exclusiveMinimum": 0},
+    "depthBH": {"type": "number", "minimum": 0},
+    "stepBH": {"type": "number", "exclusiveMinimum": 0},
+    "share": {"type": "number", "minimum": 0, "maximum": 1},
+    "snowAbove": {"type": "number", "exclusiveMinimum": 0}
+   }
+  },
   "throwPick": {
    "type": "object",
    "propertyNames": {

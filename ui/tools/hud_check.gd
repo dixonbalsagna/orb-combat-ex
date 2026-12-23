@@ -3198,10 +3198,25 @@ func _starts_rules() -> void:
 	var saved: Dictionary = UiPrefs.get_value("menu", {})
 	_ok(one.get("planet", 0) == 7 and one.get("planetGen", 0) == 3 and one.get("touch", 0) == 3 and one.get("arena", {}) == {"cols": 2400, "turn": true, "at": 0} and one.get("start_kind", "") == "folded range" and asked[0] == "folded range" and asked[1] == 0 and (asked[2] as Dictionary).get("two", true) == false and (asked[2] as Dictionary).get("mode", "") == "duel" and (asked[2] as Dictionary).has("first") and not saved.has("arena") and not saved.has("planet"),
 		"pick your ground: Start sends World's arena with its planet, and saves neither (%s)" % str(asked))
-	# New match from the pause card takes the planet's next start; Play again sends the last one again.
+	# A ground picked by hand keeps its planet and its spot, with the random planet on: New match and Play again send the Start's choices again.
+	var rnd: bool = WorldDefault.randomOn()
+	WorldDefault.setForTest("planet", true)
 	var second: bool = hud._starts_again()
-	var two_more: Array = started.map(func(c): return (c.get("arena", {}) as Dictionary).get("at", -1))
-	_ok(second and two_more == [0, 1] and (hud._menu_last_cfg.get("arena", {}) as Dictionary).get("at", -1) == 1 and str(hud._menu_last_cfg.get("start_kind", "")) == "folded range", "pick your ground: New match takes the planet's next start of the same kind, and Play again keeps it (%s)" % str(two_more))
+	var spot := func(c: Dictionary) -> String: return "%d %s %s" % [int(c.get("planet", 0)), str((c.get("arena", {}) as Dictionary).get("at", -1)), str(c.get("start_kind", ""))]
+	_ok(second and started.size() >= 2 and spot.call(started[1]) == spot.call(started[0]), "pick your ground: with the random planet on, New match on a ground picked by hand keeps its planet and its spot (%s, then %s)" % [spot.call(started[0]), spot.call(started.back())])
+	var by_surprise: Dictionary = started[0].duplicate()
+	by_surprise["ground"] = UiStarts.SURPRISE
+	var by_hand: Dictionary = started[0].duplicate()
+	var was_fn: Callable = hud.planet_fn
+	hud.planet_fn = func(cfg: Dictionary) -> Dictionary: return {"planet": int(cfg.get("planet", 9)), "planetGen": 3, "touch": 3, "planetSize": str(cfg.get("planet_size", "medium"))}   # the host's next draw: planet 9
+	planets["ready"] = true   # ... a planet worked out ahead, as the real ones are
+	hud._starts_fresh(by_surprise)
+	hud._starts_fresh(by_hand)
+	_ok(int(by_surprise.get("planet", 0)) == 9 and by_surprise.has("arena") and str(by_surprise.get("start_kind", "")) != "" and by_hand == started[0], "pick your ground: Play again and New match on Surprise me move to the host's new planet and deal its ground (planet %d, %s); a hand pick's choices are not touched" % [int(by_surprise.get("planet", 0)), str(by_surprise.get("start_kind", "-"))])
+	planets.erase("ready")
+	hud.planet_fn = was_fn
+	WorldDefault.setForTest("planet", rnd)
+	_ok((hud._menu_last_cfg.get("arena", {}) as Dictionary).get("at", -1) == 0 and str(hud._menu_last_cfg.get("start_kind", "")) == "folded range", "pick your ground: a hand pick's New match leaves the last Start's choices as they were")
 	hud.queue_free()
 	await process_frame
 

@@ -79,7 +79,7 @@ The sea floor is not offered: a fight starts on dry land.
 | **The look at it** | World's job, a share each frame. Its single steps run to a third of a second (measured on a busy PC, so only roughly), so it runs **only where no fight is running**: with the sheet open, and, once a first match has been played, on the start menu and the match-over card. Kinds are proven late in the look, so the frames fill near its end (`kindsSoFar`) |
 | **The ready start** | On Surprise me the first fight, and any fight started before the look has ended, takes the start World worked out ahead (`WorldStarts.baked`), the one the match itself would use |
 | **What Start sends** | `planet`, `planetGen`, `touch`, `arena` (World's, as it comes) and `start_kind`. Nothing of it is saved in the settings but Surprise me |
-| **New match, Play again** | New match takes the planet's next start of the same kind; Play again sends the last start again |
+| **New match, Play again** | A ground picked by hand keeps its planet and its spot. On Surprise me, with the random planet on, a new planet is drawn (with it off, New match takes the planet's next start) |
 | **Over a network** | The host picks. The joining PC's card says "Starts on" and the kind |
 | **A long name** | Large text in a longer language: a tile's words, and the name under "Planet", step down by themselves until they fit; nothing else changes size |
 | **Small or narrow screens** | Where the setup is the single card (under 1000x600, or touch) there is no planet row, as for the size today |

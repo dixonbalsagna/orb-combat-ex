@@ -71,6 +71,25 @@ func _read(seed_: int) -> WorldStarts.Job:
 	return J
 
 
+## How many columns round a match's two fighters (from 6 bh beyond the one to 6 bh beyond the other) have no rock to see: under water, ice, or the line the ground is drawn snowed from. Read from the match itself.
+func _covered(seed_: int, arena: Dictionary) -> int:
+	var su: Dictionary = _setup(seed_)
+	su["arena"] = arena
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
+	var mid: float = float(WorldPlanet.touchCol()) * SimConst.COL
+	var half: float = 0.5 * SimConst.START_GAP + 6.0 * BH
+	var n: int = 0
+	for k in range(-int(half / SimConst.COL), int(half / SimConst.COL) + 1):
+		var x: float = SimWrap.wrap(mid + SimConst.COL * float(k))
+		var fine: int = int(WorldBiomes.fineCols[int(x / SimConst.COL)])
+		var h: float = WorldTerrain.groundY(S, x)
+		if h < 0.0 or h > RenderLook.SNOW_FROM or fine == WorldClimate.F_ICE_SHEET or fine == WorldClimate.F_SEA_ICE:
+			n += 1
+	SimCore.dispose(S)
+	return n
+
+
 ## [dry, level and on the field line, the steepest climb in degrees beyond the rival over `bh` body heights, the steepest fall, player one behind, the height difference in bh, how often a tier 3 skid from the rival (and from
 ## player one the other way) leaves the ground, the steepest average fall in degrees from the rival over any stretch of 10 bh or more, the same from player one the other way]
 func _stand(seed_: int, arena: Dictionary, bh: float) -> Array:
@@ -116,6 +135,7 @@ func _stand(seed_: int, arena: Dictionary, bh: float) -> Array:
 
 func _init() -> void:
 	ok(WorldStarts.dataErrors().is_empty(), "starts.json is clean (%s)" % str(WorldStarts.dataErrors()))
+	ok(absf(float(WorldStarts.data().seen.snowAbove) - RenderLook.SNOW_FROM) < 0.5, "the snow line the search keeps under (%.0f) is the one the ground is drawn snowed from (%.0f)" % [float(WorldStarts.data().seen.snowAbove), RenderLook.SNOW_FROM])
 	print("  note: the switch is %s" % ("on" if WorldStarts.enabled() else "off"))
 	WorldContact.errors()
 	WorldTrench.setOn(true)
@@ -143,6 +163,15 @@ func _init() -> void:
 		var J2 := _read(seed_)
 		ok(J2.kinds() == kinds and str([J2.start("surprise", 2), J2.start("anywhere", 1)]) == str(again), "seed %d: a second read of a fresh planet gives the same kinds and the same starts" % seed_)
 		var bad: String = ""
+		var covered: String = ""
+		for k in kinds:
+			for opts in [{}, {"mode": "pile-on"}]:
+				var at: Dictionary = J.start(k, 0, opts)
+				if not at.is_empty():
+					var c: int = _covered(seed_, at.arena)
+					if c > 0:
+						covered += " %s (%s): %d columns;" % [k, "pile-on" if opts.has("mode") else "duel", c]
+		ok(covered == "", "seed %d: every kind's start shows its rock: no water, ice or snow under or between the two, or 6 bh to each side%s" % [seed_, covered])
 		for k in kinds:
 			var st: Dictionary = J.start(k)
 			if st.is_empty():

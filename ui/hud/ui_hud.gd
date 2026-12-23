@@ -2177,24 +2177,39 @@ func _menu_tell() -> void:
 	menu_changed.emit(cfg)
 
 
-## New match from the pause card, when the last Start picked its ground: the same choices, the planet's next start.
+## A Surprise me Start's choices moved to a new planet, with the random planet on (World's world.json): the host draws it, and the sheet deals its ground (a planet worked out ahead deals at once; else the host takes
+## its own ready start there). A ground picked by hand is left as it is.
+func _starts_fresh(cfg: Dictionary) -> void:
+	if str(cfg.get("ground", "")) == UiStarts.SURPRISE and WorldDefault.randomOn():
+		for k in ["planet", "planetGen", "touch", "arena", "start_kind"]:
+			cfg.erase(k)
+		_starts_into(cfg)
+
+
+## New match from the pause card, when the last Start went through the ground sheet. A ground picked by hand keeps its planet and its spot: the same choices again. On Surprise me a new planet is drawn (the random
+## planet on), else the planet's next start.
 func _starts_again() -> bool:
-	if not _menu_last_cfg.has("start_kind"):
+	if not _menu_last_cfg.has("ground"):
 		return false
 	var cfg: Dictionary = _menu_last_cfg.duplicate()
-	for k in ["planet", "planetGen", "touch", "arena", "start_kind"]:
-		cfg.erase(k)
-	cfg["ground"] = _starts_pick if _starts_pick != "" else UiStarts.SURPRISE
-	starts.pick(str(cfg["ground"]))
-	var p: Dictionary = _starts_planet(cfg)
-	if p.is_empty():
-		return false
-	starts.want(p)
-	if not starts.done and starts.choice != UiStarts.SURPRISE:
-		return false   # another planet: New match goes as before
-	_starts_into(cfg)
-	if not cfg.has("arena"):
-		return false
+	if str(cfg["ground"]) != UiStarts.SURPRISE:
+		if not cfg.has("arena"):
+			return false
+	elif WorldDefault.randomOn():
+		_starts_fresh(cfg)
+	else:
+		if not cfg.has("start_kind"):
+			return false
+		for k in ["planet", "planetGen", "touch", "arena", "start_kind"]:
+			cfg.erase(k)
+		starts.pick(UiStarts.SURPRISE)
+		var p: Dictionary = _starts_planet(cfg)
+		if p.is_empty():
+			return false
+		starts.want(p)
+		_starts_into(cfg)
+		if not cfg.has("arena"):
+			return false
 	_menu_last_cfg = cfg.duplicate()
 	_keep_players(cfg)
 	menu_started.emit(cfg)
@@ -3979,6 +3994,7 @@ func pause_menu_choose(id: String) -> void:
 				var again_cfg: Dictionary = _menu_last_cfg.duplicate()
 				if UiData.feature("versus_flow"):
 					again_cfg["intros"] = false   # a rematch is one press from the next fight: no intro (the saved choice stays as it was for the menu)
+				_starts_fresh(again_cfg)   # Surprise me draws a new planet; a ground picked by hand keeps its planet and spot
 				_keep_players(again_cfg)
 				menu_started.emit(again_cfg)   # the same choices, a new match
 				mark_match_played()
