@@ -1334,6 +1334,7 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 	var pav: bool = WorldSlide._paved(f.x)
 	var tierF: float = 1.0 + K_FUR[3] * (by.tier - 1.0)
 	var depth: float = minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * b.vN) * tierF) * _gv(S, 4, f.x)
+	var deepThrow: bool = b.thrown and not b.feet and WorldTrench.thrownOn()   # trench.json thrown: all the way to the body
 	if b.mode == SKID and WorldTrench.on():   # trench.json: the mark by the force it landed with, by the ground, and only a scuff under feet
 		var look: String = lookAt(S, f.x)
 		var tw: float = WorldTrench.feetHalfWidth(by.tier, look)
@@ -1352,14 +1353,17 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 			if bury > UNDER:
 				td = maxf(td, bury + _grooveAt(S, f.x))
 		if td > 0.0 or pav:
-			WorldCrater.carveSegment(S, xa, f.x, td, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z, tw, f.slideX0)
+			var from_: float = SimWrap.wrap(f.slideX0 + b.dir * _downAt(f)) if deepThrow else f.slideX0   # (a thrown body that hopped: nothing opens under where it flew)
+			WorldCrater.carveSegment(S, xa, f.x, td, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z, tw, from_)
 	elif b.mode == SKID:
 		WorldCrater.carveSegment(S, xa, f.x, depth, pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(E), f.z)
-	elif K_FUR[1] > 0.0:
+	elif K_FUR[1] > 0.0 and not deepThrow:   # (a thrown body's tumble is cut below, as deep as the rest of its trench)
 		var fd: float = depth * K_FUR[1]
 		if WorldTrench.on():   # one column wide, so only so deep: no side of it at 45 degrees either (trench.json maxSide)
 			fd = WorldTrench.furrowDepth(fd, SimConst.COL)
 		WorldCrater.carveSegment(S, xa, f.x, fd, pav, 0.0, f.z, SimConst.COL, f.slideX0 if WorldTrench.on() else NAN)   # trench.json: a tumble's furrow too opens behind him
+	if deepThrow:
+		_thrownCut(S, f, by, b, xa)
 	f.slideAcc += K_WPS * b.vLost
 	var idx: int = int(floor(f.slideD / WorldSlide.SAMPLE))
 	if idx > int(floor((f.slideD - absf(b.dxStep)) / WorldSlide.SAMPLE)):
@@ -1370,6 +1374,83 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 		if f.slideAcc > 0.0:
 			_pay(S, f, by, f.slideAcc)
 			f.slideAcc = 0.0
+
+
+## A thrown body's trench, kept deep all the way (trench.json thrown): its least depth and width by tier, a piece at a time, tailBH behind the body, so nothing under or ahead of it changes and the throw is the
+## same throw. Distances are along the slide from where it first touched. A body that hops has a stretch for each time it is down: what it touched is cut, what it flew over is not.
+static func _thrownCut(S: SimState, f, by, b: Body, xa: float) -> void:
+	var t: Dictionary = WorldTrench.data().thrown
+	var lag: float = float(t.tailBH) * WorldTrench.BH
+	var step_: float = float(t.pieceBH) * WorldTrench.BH
+	var start: float = _downAt(f)
+	var now: int = int(floor((SimWrap.sdx(f.slideX0, f.x) * b.dir - lag - start) / step_))
+	var was: int = maxi(0, int(floor((SimWrap.sdx(f.slideX0, xa) * b.dir - lag - start) / step_)))
+	if now > was:
+		_thrownPiece(S, f, by, b, start + float(was) * step_, start + float(now) * step_, 1.0, start)
+
+
+## ... and a stretch's end, where the body stops or leaves the ground (`end` units from the first touch): the last full piece to tailBH short of it, then an even slope up to level there, in short pieces.
+static func _thrownTail(S: SimState, f, by, b: Body, end: float) -> void:
+	var t: Dictionary = WorldTrench.data().thrown
+	var lag: float = float(t.tailBH) * WorldTrench.BH
+	var start: float = _downAt(f)
+	var n: int = int(t.steps)
+	_thrownPiece(S, f, by, b, maxf(start, end - lag - float(t.pieceBH) * WorldTrench.BH), maxf(start, end - lag), 1.0, start)
+	for k in range(1, n):
+		_thrownPiece(S, f, by, b, maxf(start, end - lag * (1.0 - float(k - 1) / float(n))), maxf(start, end - lag * (1.0 - float(k) / float(n))), 1.0 - float(k) / float(n), start)
+
+
+## One piece from d0 to d1 along the slide. In a stretch that began with a landing after a hop, its round end reaches no further back than that landing: narrower and shallower next to it.
+static func _thrownPiece(S: SimState, f, by, b: Body, d0: float, d1: float, share: float, start: float) -> void:
+	if d1 - d0 < SimConst.COL:
+		return
+	var x0: float = SimWrap.wrap(f.slideX0 + b.dir * d0)
+	var x1: float = SimWrap.wrap(f.slideX0 + b.dir * d1)
+	var floor_: Array = WorldTrench.thrownFloor(by.tier, lookAt(S, x1))
+	var td: float = float(floor_[1]) * share
+	var hw: float = maxf(float(WorldTrench.data().body.minHalfWidth), float(floor_[0]) * share)
+	if start > 0.0 and d0 - start < hw:
+		hw = maxf(float(WorldTrench.data().body.minHalfWidth), d0 - start)
+		td = minf(td, hw * WorldTrench.maxSide() / WorldTrench.SIDE)
+	if _holeKind(S, b, b.vN, x1, x1) == 1:   # through a hole, as the skid's own cut: that deep under the ground around it, not under the hole
+		td = maxf(0.15 * td, td + WorldTerrain.groundY(S, x1, f.z) - aroundY(S, x1, f.z))
+	WorldCrater.carveSegment(S, x0, x1, td, WorldSlide._paved(x1), WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(f.slideE), f.z, hw)
+
+
+## How far from its first touch a thrown body last came down (0: it has not hopped). Kept in splashed, as a distance, so it holds when the line turns.
+static func _downAt(f) -> float:
+	for i in range(f.splashed.size() - 1, -1, -1):
+		var v: int = f.splashed[i]
+		if v <= WorldBrunt.MARK_DOWN and v > WorldBrunt.MARK_UP:
+			return float(WorldBrunt.MARK_DOWN - v)
+	return 0.0
+
+
+## A thrown body down again `off` units from its first touch. A hop no longer than hopBH is run straight through: the same stretch goes on, and what the take-off's slope took from the full depth is cut again as the
+## body moves past it (here only the hop's own length, tailBH behind the body like every cut). A longer hop starts a new stretch here.
+static func _thrownLands(S: SimState, f, by, b: Body, off: float) -> void:
+	var t: Dictionary = WorldTrench.data().thrown
+	var up: float = -1.0
+	for i in range(f.splashed.size() - 1, -1, -1):
+		var v: int = f.splashed[i]
+		if v <= WorldBrunt.MARK_DOWN and v > WorldBrunt.MARK_PASS:
+			up = float(WorldBrunt.MARK_UP - v) if v <= WorldBrunt.MARK_UP else -1.0
+			break
+	if up >= 0.0 and off - up <= float(t.hopBH) * WorldTrench.BH:
+		var start: float = _downAt(f)
+		var step_: float = float(t.pieceBH) * WorldTrench.BH
+		var lag: float = float(t.tailBH) * WorldTrench.BH
+		var at_: float = maxf(start, up - lag)
+		while off - lag - at_ >= SimConst.COL:
+			_thrownPiece(S, f, by, b, at_, minf(off - lag, at_ + step_), 1.0, start)
+			at_ += step_
+	else:
+		f.splashed.append(WorldBrunt.MARK_DOWN - int(off))
+
+
+## The thrown-body rule holds for this slide: on the ground it touched, not at sea.
+static func _thrownCuts(S: SimState, f, b: Body) -> bool:
+	return b.thrown and not f.slideFeet and f.slideEvt != 0.0 and WorldTrench.thrownOn() and not WorldTerrain.seaAt(S, f.x)
 
 
 ## Wear is paid through here: a journey takes at most K_WCAP of its single-impact budget (the first contact's speed times 0.018) in all.
@@ -1416,11 +1497,17 @@ static func _apply(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 		WorldBrunt.endFlight(S, f)
 	elif k in ["skid", "tumble", "bounce", "slam"]:
 		_contact(S, f, by, b, e)
+		if not bool(e.first) and _thrownCuts(S, f, b):   # down again after a hop: the trench starts afresh here
+			_thrownLands(S, f, by, b, maxf(0.0, SimWrap.sdx(f.slideX0, e.x) * b.dir))
 		if e.get("glance", false):
 			SimRicochet.told(S, f, "glance", String(e.surface), float(e.x), float(e.y))   # Simulation's: the row, the event
 	elif k == "stop":
 		pass
 	elif k == "left_ground":
+		if _thrownCuts(S, f, b):   # the trench up to where it left the ground: the trailing cut had not reached there, and would find air later
+			var at_: float = maxf(0.0, SimWrap.sdx(f.slideX0, e.x) * b.dir)
+			_thrownTail(S, f, by, b, at_ - SimConst.COL)   # (a column short of the take-off: a short hop lands within one of it, and his ground is read from the columns either side of him)
+			f.splashed.append(WorldBrunt.MARK_UP - int(at_))
 		var lg := SimFx.contactEvent(S, "left_ground", f, e.x, e.y, e.speed)
 		lg.cause = String(e.cause)
 		lg.spd = float(e.speed)
@@ -1550,6 +1637,8 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
 		b.end = "stop"
 	var how: String = b.end
 	var E: float = f.slideE
+	if how != "water" and b.mode != AIR and _thrownCuts(S, f, b):
+		_thrownTail(S, f, by, b, SimWrap.sdx(f.slideX0, f.x) * b.dir)
 	if how == "wall":
 		pass
 	elif how in ["tumble", "stop"] and f.slideEvt != 0.0 and WorldTrench.on():

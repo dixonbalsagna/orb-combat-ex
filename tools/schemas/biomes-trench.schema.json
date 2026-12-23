@@ -18,7 +18,9 @@
   "maxSide",
   "stayDown",
   "plow",
-  "_plow"
+  "_plow",
+  "thrown",
+  "_thrown"
  ],
  "properties": {
   "schema": {
@@ -56,6 +58,33 @@
    }
   },
   "_plow": {
+   "type": "string"
+  },
+  "thrown": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": [
+    "enabled",
+    "depthBH",
+    "widthBH",
+    "rockWidthBH",
+    "tailBH",
+    "pieceBH",
+    "steps",
+    "hopBH"
+   ],
+   "properties": {
+    "enabled": { "type": "boolean" },
+    "depthBH": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 4, "maxItems": 4 },
+    "widthBH": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 4, "maxItems": 4 },
+    "rockWidthBH": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 4, "maxItems": 4 },
+    "tailBH": { "type": "number", "exclusiveMinimum": 0 },
+    "pieceBH": { "type": "number", "exclusiveMinimum": 0 },
+    "steps": { "type": "integer", "minimum": 2 },
+    "hopBH": { "type": "number", "minimum": 0 }
+   }
+  },
+  "_thrown": {
    "type": "string"
   },
   "enabled": {

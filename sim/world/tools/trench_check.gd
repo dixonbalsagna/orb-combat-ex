@@ -180,7 +180,7 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array 
 	f.splashed = PackedInt32Array([WorldBrunt.MARK_THROWN] if mark else [])
 	var y0: float = f.y
 	var n0: int = S.storeN
-	var r: Dictionary = {"up": 0.0, "apex": 0.0, "len": 0.0, "trench": 0.0, "how": "", "v": 0.0, "end": Vector2.ZERO, "over": 0.0, "hopped": 0, "under": 0.0, "underT": 0, "path": [], "rise": 0.0}
+	var r: Dictionary = {"up": 0.0, "apex": 0.0, "len": 0.0, "trench": 0.0, "how": "", "v": 0.0, "end": Vector2.ZERO, "over": 0.0, "hopped": 0, "under": 0.0, "underT": 0, "path": [], "down": [], "rise": 0.0}
 	var touch: float = NAN
 	var leftY: float = NAN   # where he last left the ground
 	for _t in range(900):
@@ -202,6 +202,7 @@ func _send(S: SimState, x: float, way: float, tier: float, mark: bool, v: Array 
 			r.under = maxf(r.under, deep_)
 			r.underT += 1
 		r.path.append(Vector2(f.x, f.y))
+		r.down.append(f.state == "launched" and f.slide > 0.0)
 		for e4 in S.out.fx:
 			if String(e4.type) == "left_ground":
 				leftY = f.y
@@ -389,6 +390,197 @@ func _plow() -> void:
 	ok(same[0] == same[1], "a skid that is no throw goes the same with plow on and off (%s)" % str(same[0]))
 	P["enabled"] = was
 	WorldTrench.setOn(false)
+
+
+## Throws that hop: what the body touched is cut, what it flew over is not, and the way is the same with and without the new cut. Read at every column from the first touch to the stop.
+func _hops() -> void:
+	WorldTrench.setOn(true)
+	var T: Dictionary = WorldTrench.data().thrown
+	var was: bool = bool(T.enabled)
+	var bare: int = 0
+	var aired: int = 0
+	var hops: int = 0
+	var moved: float = 0.0
+	var other: int = 0
+	var rows: String = ""
+	for planet in [1, 2, 3, 7]:
+		for way in [1.0, -1.0]:
+			for t in [3.0, 4.0]:
+				var runs: Array = []
+				for on_ in [true, false]:
+					T["enabled"] = on_ and not control
+					var S := _entry(planet)
+					var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
+					if on_ and r.hopped > 0:
+						var x0: float = S.fighters[1].slideX0
+						# the stretches the body was down, as distances from the first touch: [from, to]
+						var on_ground: Array = []
+						var from_: float = -1.0
+						for i in range(r.path.size()):
+							var d: float = SimWrap.sdx(x0, r.path[i].x) * way
+							if r.down[i] and from_ < 0.0:
+								from_ = d
+								if not on_ground.is_empty() and d - on_ground.back()[1] <= float(T.hopBH) * WorldTrench.BH:   # a hop run straight through: one stretch
+									from_ = on_ground.pop_back()[0]
+							elif not r.down[i] and from_ >= 0.0:
+								on_ground.append([from_, maxf(from_, SimWrap.sdx(x0, r.path[i - 1].x) * way)])
+								from_ = -1.0
+						var end_: float = SimWrap.sdx(x0, r.end.x) * way
+						if from_ >= 0.0:
+							on_ground.append([from_, end_])
+						var b0: int = 0
+						var a0: int = 0
+						var d: float = 0.0
+						while d <= end_:
+							var x: float = SimWrap.wrap(x0 + way * d)
+							var cut: float = WorldContact._grooveAt(S, x) / WorldTrench.BH
+							var inner: bool = on_ground.any(func(s_): return d >= s_[0] + 1.0 * WorldTrench.BH and d <= s_[1] - 3.0 * WorldTrench.BH)
+							var near: bool = on_ground.any(func(s_): return d >= s_[0] - 2.0 * WorldTrench.BH and d <= s_[1] + 1.0 * WorldTrench.BH)
+							if inner and cut < 0.1 and WorldContact._holeAt(S, x) <= 0.0:
+								b0 += 1
+							if not near and cut > 0.15:
+								a0 += 1
+							d += 2.0 * SimConst.COL
+						hops += 1
+						bare += b0
+						aired += a0
+						rows += " p%d %+.0f t%.0f: %d stretches, bare %d, under air %d;" % [planet, way, t, on_ground.size(), b0, a0]
+					runs.append(r)
+					SimCore.dispose(S)
+				var A: Array = runs[0].path
+				var B: Array = runs[1].path
+				other += 0 if (A.size() == B.size() and runs[0].how == runs[1].how) else 1
+				for i in range(mini(A.size(), B.size())):
+					moved = maxf(moved, (A[i] - B[i]).length())
+	T["enabled"] = was
+	print("  note: throws that hop:" + rows)
+	ok(hops > 0, "the rows see hops (%d of 16 throws left the ground)" % hops)
+	ok(bare == 0, "a throw that hops: the ground it touched is cut (%d places bare)" % bare)
+	ok(aired == 0, "... and nothing is dug under where it flew (%d places)" % aired)
+	ok(moved <= 0.5 and other == 0, "... and its way is the same tick by tick with the deeper cut and without it (%.2f units apart at most, %d of 16 with another length or ending)" % [moved, other])
+
+
+## All the way to the body (trench.json thrown; Game Design, ground-that-breaks.md 1.9): the real throw from the entrance's hole, both ways, tiers 1 to 4. The depth 3 bh short of the body (not where the trench
+## ends), every bh from there back to 4 bh past the touch (a crater's ground left out: there the plow's own rule holds), level under the body, and the throw itself the same tick by tick as without the new cut.
+func _allTheWay() -> void:
+	WorldTrench.setOn(true)
+	var T: Dictionary = WorldTrench.data().thrown
+	var was: bool = bool(T.enabled)
+	var rows: String = ""
+	var short_: int = 0
+	var thin: int = 0
+	var under: float = 0.0
+	var moved: float = 0.0
+	var other: int = 0
+	for way in [1.0, -1.0]:
+		for t in [1.0, 2.0, 3.0, 4.0]:
+			var runs: Array = []
+			for on_ in [true, false]:
+				T["enabled"] = on_ and not control
+				var S := _entry(7)
+				var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
+				if on_:
+					var x0: float = S.fighters[1].slideX0
+					var run: float = SimWrap.sdx(x0, r.end.x) * way
+					var at3: float = SimWrap.wrap(r.end.x - way * 3.0 * WorldTrench.BH)
+					var want: float = float(WorldTrench.thrownFloor(t, WorldContact.lookAt(S, at3))[1])
+					SimField.pointAt(S, at3)
+					var got: float = WorldContact._grooveAt(S, at3) - WorldStore.cratersAt(S, SimField.ox, SimField.oy, SimField.oz)   # (measured from the ground around a crater, as the plow rules: its bowl counts, its rim is cut away)
+					var low: float = 9.0
+					var d: float = 4.0 * WorldTrench.BH
+					while d <= run - 3.0 * WorldTrench.BH:
+						var x: float = SimWrap.wrap(x0 + way * d)
+						if WorldContact._holeAt(S, x) <= 0.0:
+							var share: float = WorldContact._grooveAt(S, x) / float(WorldTrench.thrownFloor(t, WorldContact.lookAt(S, x))[1])
+							low = minf(low, share)
+							thin += 1 if share < 0.9 else 0
+						d += WorldTrench.BH
+					short_ += 1 if got < 0.9 * want else 0
+					under = maxf(under, WorldContact._grooveAt(S, r.end.x) / WorldTrench.BH)
+					rows += " %+.0f t%.0f %s run %.0f: %.2f of %.2f, under %.2f, least %.2f;" % [way, t, WorldContact.lookAt(S, at3), run / WorldTrench.BH, got / WorldTrench.BH, want / WorldTrench.BH, WorldContact._grooveAt(S, r.end.x) / WorldTrench.BH, low]
+				runs.append(r)
+				SimCore.dispose(S)
+			var A: Array = runs[0].path
+			var B: Array = runs[1].path
+			other += 0 if (A.size() == B.size() and runs[0].how == runs[1].how) else 1
+			for i in range(mini(A.size(), B.size())):
+				moved = maxf(moved, (A[i] - B[i]).length())
+	T["enabled"] = was
+	print("  note: 3 bh before the body (bh), by way and tier:" + rows)
+	ok(short_ == 0, "the real throw's trench is at least Game Design's end size 3 bh before the body, both ways, tiers 1 to 4 (%d short)" % short_)
+	ok(thin == 0, "and every body height back from there to the scoop (%d places under 0.9 of it)" % thin)
+	ok(under <= 0.1, "level under the body where he stops (%.2f bh cut there at most)" % under)
+	ok(moved <= 0.5 and other == 0, "the throw is the same throw tick by tick with the deeper cut and without it (%.2f units apart at most, %d of 8 with another length or ending)" % [moved, other])
+
+
+## The end of a thrown body's trench: slope pieces dug in the last tailBH, the depth falling evenly to level under it. Read where no crater or rim lies in that stretch. The control asks for 8 steps, each
+## shorter than one ground column, so none is dug and the trench ends in a wall.
+func _slope() -> void:
+	WorldTrench.setOn(true)
+	var T: Dictionary = WorldTrench.data().thrown
+	var n: int = int(T.steps)
+	var rows: String = ""
+	var read: int = 0
+	var bad: int = 0
+	var seen: int = 0
+	for way in [1.0, -1.0]:
+		for t in [1.0, 2.0, 3.0, 4.0]:
+			var e: Dictionary = _end(way, t)
+			if e.cratered:
+				continue
+			read += 1
+			bad += 0 if (e.pieces >= n - 2 and e.even) else 1
+			rows += " %+.0f t%.0f: %d pieces, %s;" % [way, t, e.pieces, e.shares]
+	T["steps"] = 8
+	for t in [1.0, 2.0, 3.0, 4.0]:
+		var e: Dictionary = _end(1.0, t)
+		seen += 1 if (e.pieces < n - 2 and not e.even) else 0
+	T["steps"] = n
+	print("  note: the last %.0f bh, depth as a share of full each half body height:%s" % [float(T.tailBH), rows])
+	ok(read >= 6, "the slope is read on %d of 8 ends clear of craters" % read)
+	ok(bad == 0, "the trench ends in an even slope: its pieces are dug and the depth falls by steps to level under the body (%d ends that do not)" % bad)
+	ok(seen == 4, "the row sees the fault: with 8 steps no slope piece is dug and the end is a wall (%d of 4)" % seen)
+
+
+func _end(way: float, t: float) -> Dictionary:
+	var T: Dictionary = WorldTrench.data().thrown
+	var lag: float = float(T.tailBH) * WorldTrench.BH
+	var S := _entry(7)
+	var r: Dictionary = _send(S, S.fighters[1].x, way, t, true)
+	var x0: float = S.fighters[1].slideX0
+	var run: float = SimWrap.sdx(x0, r.end.x) * way
+	SimField.pointAt(S, x0)
+	var q0 := Vector3(SimField.ox, SimField.oy, SimField.oz)
+	var full: float = float(WorldTrench.thrownFloor(t, WorldContact.lookAt(S, r.end.x))[1])
+	var pieces: int = 0
+	for k in range(S.storeN):
+		var o: int = k * WorldStore.STRIDE
+		if int(S.store[o]) != WorldStore.KIND_TRENCH or S.store[o + 7] >= 0.95 * full:
+			continue
+		var a: float = (Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]) - q0).length() * SimField.R
+		var b: float = (Vector3(S.store[o + 4], S.store[o + 5], S.store[o + 6]) - q0).length() * SimField.R
+		if minf(a, b) >= run - lag - 2.0:
+			pieces += 1
+	var cratered: bool = false
+	var even: bool = true
+	var shares: String = ""
+	var last: float = -1.0
+	var h: float = lag
+	while h >= -1.0:
+		var x: float = SimWrap.wrap(x0 + way * (run - h))
+		SimField.pointAt(S, x)
+		cratered = cratered or absf(WorldStore.cratersAt(S, SimField.ox, SimField.oy, SimField.oz)) > 0.05 * full
+		var share: float = WorldContact._grooveAt(S, x) / full
+		shares += " %.2f" % maxf(0.0, share)
+		if last < 0.0:
+			even = share >= 0.9
+		else:
+			even = even and last - share >= 0.05 and last - share <= 0.3
+		last = share
+		h -= 0.5 * WorldTrench.BH
+	even = even and last <= 0.1
+	SimCore.dispose(S)
+	return {"pieces": pieces, "even": even, "cratered": cratered, "shares": shares.strip_edges()}
 
 
 func _byTier(t: float):
@@ -721,6 +913,9 @@ func _init() -> void:
 		ok(unmarked == 0 and widest > 1.5 * SimConst.COL, "every fought skid longer than three columns leaves a trench (%d long, %d left nothing)" % [long_, unmarked])
 
 	_plow()
+	_allTheWay()
+	_hops()
+	_slope()
 	WorldTrench.setOn(false)
 	print("TRENCH: %d check(s) failed" % bad)
 	end_check(0 if bad == 0 else 1)

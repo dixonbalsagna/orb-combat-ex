@@ -62,6 +62,8 @@ const MARK_HOUSE: int = -2                 # ... and a -2 for each house
 const MARK_THROWN: int = -4                # ... and one -4 on a player's throw along the ground, with trench.json plow on: how it meets a crater (WorldContact)
 const MARK_ROOF: int = -3                  # ... and one -3 on a launch aimed down into a roof (the roof send)
 const MARK_PASS: int = -500000             # ... and MARK_PASS minus a building's index on a flight that went through it with the projectile meeting on (S.meetOn): it is not met again
+const MARK_DOWN: int = -100000             # ... and MARK_DOWN minus how far from its first touch a thrown body last came down again (WorldContact, the deeper trench: its stretch starts there)
+const MARK_UP: int = -200000               # ... and MARK_UP minus how far from its first touch it last left the ground
 const MARK_HOLED: int = -1000000           # ... and MARK_HOLED minus a building's index on a launch that holed it: its own landing spares that house
 const ROOF_HOLE: int = 1 << 62             # in Building.fmask, a house only (it has under FLOORS_MIN floors, so the bit is free): a roof send has holed it
 # ---- a felled pack body's landing: data/biomes/packland.json (docs/design/rulings-2026-12-11.md section 1c) ----

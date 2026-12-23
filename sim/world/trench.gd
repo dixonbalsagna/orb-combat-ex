@@ -76,6 +76,11 @@ static func _load() -> void:
 			_errors.append("trench.json: no ground row for the look " + String(look))
 			return
 	_d = j
+	var th: Dictionary = j.get("thrown", {})
+	if not th.is_empty():   # a piece shorter than one ground column is not dug: the end's slope would be left out without a word
+		for part in [["pieceBH", float(th.pieceBH) * BH], ["steps", float(th.tailBH) * BH / maxf(1.0, float(th.steps))]]:
+			if part[1] < SimConst.COL:
+				_errors.append("trench.json thrown.%s: pieces of %.1f units, under one ground column (%.0f)" % [part[0], part[1], SimConst.COL])   # det-ok: an error line about a data file, never hashed
 	_eraseFrom = clampf(float(j.eraseFrom), 0.0, 0.95)
 	setOn(j.get("enabled", false) == true)
 
@@ -103,6 +108,20 @@ static func depth(force: float, ratio: float, look: String) -> float:
 	var b: Dictionary = data().body
 	var g: Array = _ground(look)
 	return BH * minf(minf(float(b.maxDepthBH), float(g[2])), _grown(force, ratio, float(b.depthBH), float(b.depthPow), float(b.slowDepth)) * float(g[1]))
+
+
+static func thrownOn() -> bool:
+	return on() and bool(data().get("thrown", {}).get("enabled", false))
+
+
+## What a thrown body's trench keeps at least, to tailBH short of where it stops (trench.json thrown): [half width, depth] in units, by the thrower's form tier and the ground.
+static func thrownFloor(tier: float, look: String) -> Array:
+	var t: Dictionary = data().thrown
+	var g: Array = _ground(look)
+	var i: int = clampi(int(round(tier)) - 1, 0, 3)
+	var d: float = BH * minf(float(t.depthBH[i]) * float(g[1]), float(g[2]))
+	var w: float = float(t.rockWidthBH[i]) if look == "rock" else float(t.widthBH[i]) * float(g[0])
+	return [_eased(0.5 * BH * w, d), d]
 
 
 ## The depth of the scuff feet leave when a blow of this form tier pushes a fighter back, units: nothing on hard ground, more on soft.

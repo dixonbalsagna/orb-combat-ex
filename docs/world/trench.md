@@ -56,6 +56,24 @@ The entrance leaves both fighters standing in the holes they landed in, and a th
 
 On the 96 first throws from the baked starts with the entrance's holes: 92 as they should (82 on flat ground, 16 before), none over 5 body heights up, none without a trench. `trench_check` holds the rows: the throw from the entrance's holes, full-hit holes from inside and before, holes too deep, the angle, the strip's seam, a turned ring, and a release in the air.
 
+## All the way to the body (`thrown`, 22 December)
+
+On a real throw the trench stopped well short of the stop (16.3 of 24.4 body heights at tier 2, 48.4 of 60 at tier 4), with only a shallow line after it. The cause was a speed: under 600 units a second (`contact.json bands.skidToTumble`) a skid becomes a tumble, only a skid cut the trench, and a tumble had a furrow one column wide.
+
+With `trench.json thrown` on, a thrown body's trench keeps at least Game Design's end size by the thrower's tier (ground-that-breaks.md 1.9, "All the way to the body") through the skid and the tumble, and climbs evenly to level over the last 3 body heights.
+
+- **Behind the body.** The deeper part is cut 3 body heights behind him, in pieces `pieceBH` long, and the last 3 when he stops. Nothing under or ahead of him changes, so the throw is the same throw: `trench_check` compares every tick with and without it.
+- **Grooves don't add.** The deepest wins at a spot, so where the skid already cut deeper (the start) it stays.
+- **The end** is `steps` pieces over the last `tailBH`. A piece shorter than one ground column is not dug at all, so `dataErrors` refuses a `steps` or `pieceBH` that makes one.
+- **Hops.** What the body touched is cut and what it flew over is not: the trench is finished up to where it left the ground, with the same even slope, and starts afresh where it comes down (`splashed` keeps how far along each was). A hop of `hopBH` (1 body height) or less is run straight through, or it would leave a bump in the trench.
+- **A crater on the way** counts: where it is already deeper than the trench, little more is dug there.
+- **Holes** keep the plow's rule: through one, the depth is measured from the ground around it.
+- **Other grounds** take their row's share of soil's width and depth (rock has its own widths); ice stays at 0.3 bh at most.
+- **Not for feet** (a fighter pushed back standing), and not for a body knocked rather than thrown.
+- **Cost:** about one more record for every `pieceBH` thrown, and 8 at the stop.
+
+The measure that would have caught this is the depth 3 body heights short of the body, not at the trench's end. It is a row in `trench_check`.
+
 ## A fault found, not mended: the lip rule reads old craters
 
 `leave.rimLift` (3 times the slope's lift at a crater's lip) reads `S.craters` by strip x, and nothing moves that list when the ring turns. After two minutes of a fight, craters it counts as on the line were up to 17 of their own radii to the side (Combat, [the-throw.md](../combat/the-throw.md) section 9). It also triples ordinary uphill ground beside any crater, however shallow. A plowing throw no longer uses it. Every other skid and tumble still does, and so does the `lip` cause on `left_ground`. The cure is to read the planet's store; it changes every match, so it is for after the 26th.

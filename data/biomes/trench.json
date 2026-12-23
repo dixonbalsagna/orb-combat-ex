@@ -9,6 +9,17 @@
   "liftBH": 3.0
  },
  "_plow": "A player's throw along the ground and a crater in its way (Game Design, rulings-2026-12-22.md, 'Holes in the way of a throw'; docs/world/trench.md). Read only with the trench on. It goes through a hole no deeper than holeShare times its own trench there, its line between the ground around the hole and the trench's floor under it (the loose rim goes), climbing no more than rise (over what the ground around climbs); out of a deeper one it flies no higher than liftBH over the lip. Every other skid meets a crater as before.",
+ "thrown": {
+  "enabled": true,
+  "depthBH": [0.5, 0.7, 0.9, 1.2],
+  "widthBH": [2.4, 2.8, 3.4, 4.1],
+  "rockWidthBH": [1.9, 2.3, 3.0, 4.0],
+  "tailBH": 3.0,
+  "pieceBH": 0.64,
+  "steps": 6,
+  "hopBH": 1.0
+ },
+ "_thrown": "A player's throw along the ground, all the way to the body (Game Design, ground-that-breaks.md section 1.9, 'All the way to the body', 22 December). Read only with the trench on. depthBH and widthBH by the thrower's form tier are the least its trench keeps, to tailBH short of where it stops: through the skid and the tumble, in pieces pieceBH long, cut tailBH behind the body, so the ground under and ahead of it, and so the throw, are as without them. The last tailBH are cut when it stops: an even slope up to level under it, in steps pieces (each at least one ground column long, or it is not dug); it takes the place of the tumble's thin furrow. A body that leaves the ground has its trench finished to that spot the same way and starts afresh where it comes down; a hop no longer than hopBH is run straight through. widthBH is soil's (other grounds take their row's width share), rockWidthBH is rock's; depth takes the ground row's share and deepest, so ice stays at 0.3 at most.",
  "body": {
   "refForce": 5.9,
   "widthBH": 3.1,
