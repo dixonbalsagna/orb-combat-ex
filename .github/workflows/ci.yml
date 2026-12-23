@@ -374,7 +374,7 @@ jobs:
   # The Godot headless checks, in three jobs (A-TOOLS-08, 2026-11-14). They were one job that ran 43 to 63 minutes under a limit of 75 (runs 43553420852, 43554356718, 43569719695). Each job now has a written
   # budget, two thirds of its limit, and a new check goes into the job its kind belongs to: 1 the parity, the replays, the states and the memos; 2 the field, the cross-fight and the power checks; 3 the rollback
   # and the render checks. A step that matches no group of the split goes to job 3. Measured per step before the split (minutes): job 1 about 16 to 20, job 2 about 14 to 18, job 3 about 20 to 25.
-  # godot-parity is four jobs since 2026-12-10 (godot-parity, godot-parity-b, godot-parity-c and godot-parity-d, the camera checks; it was three since 2026-11-22): it took 42.6 of 45 minutes on GW1b (run 45053322332; 6.7 for the GDScript parity alone on the last green run, 13.2 now) and any slower runner would cancel it.
+  # godot-parity is five jobs since 2026-12-22 (godot-parity, godot-parity-b, godot-parity-c, and godot-parity-d and godot-parity-e, the camera checks; it was four since 2026-12-10 and three since 2026-11-22): it took 42.6 of 45 minutes on GW1b (run 45053322332; 6.7 for the GDScript parity alone on the last green run, 13.2 now) and any slower runner would cancel it.
   godot-parity:
     name: Godot headless checks 1 of 3 (GDScript parity, places)
     runs-on: ubuntu-24.04
@@ -507,11 +507,11 @@ jobs:
       - name: 'Grab and charges (behind its switch: grab-charge, the answers to a hold, runners and the brink; CI size, 13 to 22 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci'
 
-  # The camera checks, split from godot-parity-c on 2026-12-10 (the job ran 26.5 of its 30 minutes on run 48449406980, so the next camera check would have gone over its budget). A new camera check goes here.
+  # The camera checks, split from godot-parity-c on 2026-12-10 (the job ran 26.5 of its 30 minutes on run 48449406980, so the next camera check would have gone over its budget). The throw and swing checks moved on to godot-parity-e on 2026-12-22, and a new camera check goes there.
   godot-parity-d:
     name: Godot headless checks 1 of 3, d (camera)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; about 19.2 from the step times of run 48449406980 (the 19 camera steps 18.6, set-up 0.6): the first run after the split re-measures it
+    timeout-minutes: 45   # budget 30 min; about 19.1 (set-up 0.6, the fourteen steps below 18.6, from the step times of run 51267629499, where the job took 34.0 as one); the throw and swing checks are in e
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -549,6 +549,20 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/split_share_check.gd'
       - name: Camera split vision check (the split view)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/split_vision_check.gd'
+
+  # The second camera job, split from godot-parity-d on 2026-12-22 (that job took 34.0 of its 30 minutes on run 51267629499: the throw open check alone is 637 s). A new camera check goes here.
+  godot-parity-e:
+    name: Godot headless checks 1 of 3, e (camera, the throw and the swing)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; about 15.4 (set-up 0.6, the six steps below 14.9, from the step times of run 51267629499)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # A fresh clone has no class cache: the import pass registers the class_name scripts.
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: Camera throw open check (a throw along the ground stays in the picture)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/throw_open_check.gd'
       - name: Camera swing places check (the swing places)
@@ -1755,7 +1769,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, render-checks, render-checks-orb, render-checks-orb-b, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, render-checks, render-checks-orb, render-checks-orb-b, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
