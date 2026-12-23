@@ -17,6 +17,7 @@ No page here names a processor or a graphics card. **The development machine** i
 | [crash-at-quit-2026-12-22.md](crash-at-quit-2026-12-22.md) | No unchanged build crashes on quit (exit codes, five ways); the 139 was my hook; the engine's 0xc06d007f boxes are something else. Driver: `tools/quit_driver.gd` |
 | [sixty-plan-2026-12-22.md](sixty-plan-2026-12-22.md) | From 51 to 60 frames a second in the two-player town Pile-On: where the frame goes, what to try first, what to measure (for after the 26th) |
 | [sixty-step1-2026-12-22.md](sixty-step1-2026-12-22.md) | The first measuring step: VFX, the camera rig and Animation are 85% of the effects step; unseen bodies are a small saving (`tools/sixty/`) |
+| [sixty-inside-the-three-2026-12-22.md](sixty-inside-the-three-2026-12-22.md) | What the camera rig, Animation and VFX do every tick that they need not: read from the code, savings are guesses |
 | [copy-reading-2026-12-22-second.md](copy-reading-2026-12-22-second.md) | The second copy, 0783d710b, against 03c08c13e: no slower; open houses and meeting beams cost nothing measurable; load times; the pause-menu quit is clean |
 | [copy-reading-2026-12-22.md](copy-reading-2026-12-22.md) | The copy of 03c08c13e against 790c2477: no slower; the pause-menu quit is clean; neither holds 60 in a two-player town Pile-On |
 | [pending/host-quit-ci/README.md](pending/host-quit-ci/README.md) | Park for Tools, never run: quit after hosting a co-op match, on a GitHub Windows runner. Quitting after hosting is untested |
