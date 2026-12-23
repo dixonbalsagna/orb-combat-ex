@@ -39,7 +39,7 @@ job.start(kind, n, opts) -> Dictionary   # {"kind": String, "arena": Dictionary}
 
 | | Rule |
 | :--- | :--- |
-| Stand | Where the match stands them, 12 body heights apart. Dry ground, both fighters on the same kind, within 2 body heights of each other's height, on less than 45° |
+| Stand | Where the match stands them, 12 body heights apart. Dry ground, both fighters on the same kind, within 2 body heights of each other's height, on less than 45°. **Both open on the ground:** the hovering start (ground under the two more than 80 units apart) waits for more than these 2 body heights on a picked ring, so no picked start has one fighter in the air (22 December; `WorldPlanetWorld.openingHover`; `starts_baked_check`'s row, entrance skipped and played) |
 | Ahead, `first` | **60 body heights** beyond the rival (a tier 3 throw passes 45): nothing on them throws a tier 3 skid into the air (with the trench's `stayDown`, no hop higher than the trench is deep; without it, Game Design's height test), and at most 10° up. Downhill counts, but the ground never falls away from the rival faster than the throw descends (19°, `first.fallDeg`): a body thrown over such ground never meets it and flies the whole line. With `two`, beyond both. **If no spot is clean, `start` gives `{}` and the match starts as today.** Only the folded range is read this far: ask `first` of `"folded range"` |
 | Ahead, otherwise | 20 body heights beyond **each** fighter, at most 15° up |
 | Sea | At most a third of the 150 body heights each way along the line. Of three spots that fit, the one with least sea round it |

@@ -16,6 +16,36 @@ func _setup(p: int) -> Dictionary:
 	return {"planet": p, "planetGen": 3, "planetSize": "medium", "horde": false, "intro": false}
 
 
+## Both fighters on the ground at the first tick with control, on every start in the file, with the entrance skipped and played (QA, 22 December: on planets 6 and 8 the rival
+## started in the air, level with the other, and a throw sent it across).
+func _stand(entries: Dictionary) -> void:
+	for how in ["skip", true]:
+		var bad: Array = []
+		var most: float = 0.0
+		var n: int = 0
+		for p in entries:
+			if not entries[p].has("arena"):
+				continue
+			var su: Dictionary = _setup(p)
+			su["intro"] = how
+			su["arena"] = entries[p].arena.duplicate()
+			su.arena["cols"] = int(su.arena.cols)
+			var S: SimState = SimCore.createSim()
+			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
+			var t: int = 0
+			while S.intro != null and S.intro.left > 0 and t < 1500:
+				SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+				t += 1
+			n += 1
+			for f in [S.fighters[0], S.fighters[1]]:
+				var h: float = (f.y - WorldTerrain.groundY(S, f.x, f.z)) / 75.0
+				most = maxf(most, absf(h))
+				if absf(h) > 0.1:
+					bad.append("planet %d %s %.2f" % [p, f.name, h])
+			SimCore.dispose(S)
+		ok(n == entries.size() and bad.is_empty(), "the entrance %s: both stand on the ground at the first tick with control on all %d starts (most %.2f body heights off: %s)" % ["played" if how is bool else "skipped", n, most, str(bad)])
+
+
 func _init() -> void:
 	ok(WorldStarts.dataErrors().is_empty(), "starts.json is clean (%s)" % str(WorldStarts.dataErrors()))
 	var B: Dictionary = WorldStarts.bakedData()
@@ -84,6 +114,7 @@ func _init() -> void:
 			dry = false
 	ok(S.frame != null and dry, "planet 7's match on the file's start has its field line and stands both dry")
 	SimCore.dispose(S)
+	_stand(entries)
 	WorldTrench.setOn(false)
 	_done()
 

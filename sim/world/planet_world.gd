@@ -408,11 +408,15 @@ static func specOf(circ: Dictionary) -> Dictionary:
 ## past it. So where the ground under the spots differs by more than planet.json openingHoverDy (units; 0 is off), the fighter on the lower spot starts in the air, level with the higher.
 ## Returns [slot, height] for that fighter, or [] for none. Read from the ground as built, before any crater, so it is the same at every tick of the entrance whatever order the two arrive in. It is the entrance's
 ## question only: the pair's x does not move until the fight's clock starts, and after that it means nothing. A match of two on a planet, with touchClear on (a test's pinned old opening has no hover).
+## A ring the setup names (a picked start) takes the start call's own measure of level, starts.json levelBH: it hovers only past that. Those spots are chosen for two who stand, and a throw needs the rival on
+## the ground (22 December: on two of the twelve starts the rival opened 1.1 and 1.35 body heights up, and the first throw sent him across).
 static func openingHover(S: SimState) -> Array:
 	var c: Dictionary = WorldPlanet.cfg()
 	var most: float = float(c.get("openingHoverDy", 0.0))
 	if most <= 0.0 or float(c.get("touchClear", 0.0)) <= 0.0 or S.planetRing.is_empty() or S.fighters.size() != 2:
 		return []
+	if S.planetRing.get("named", false):
+		most = maxf(most, float(WorldStarts.data().get("levelBH", 0.0)) * WorldStarts.BH)
 	var a: float = WorldWater.builtFloorAt(S, S.fighters[0].x)
 	var b: float = WorldWater.builtFloorAt(S, S.fighters[1].x)
 	if absf(a - b) <= most:
@@ -817,6 +821,9 @@ class GenJob extends RefCounted:
 		var spec: Dictionary = WorldPlanetWorld.specOf(sl.circ)
 		if not spec.is_empty():
 			S.planetRing = {"seed": seed, "c": spec.c, "t": spec.t, "cols": spec.cols}   # unhashed: the ring this match plays on, whether or not it can turn (a renderer's far land)
+			var named = setup.get("arena", {})
+			if named is Dictionary and named.has("c") and named.has("t"):
+				S.planetRing["named"] = true   # the setup picked this ring and its touch-down (openingHover)
 			if sl.fine.size() == NC:
 				S.planetRing["fine"] = sl.fine   # a gen 2 ring's fine biomes: the turn blends them like planetCols
 				S.planetRing["lakes"] = lakes    # and its lakes: the water module keeps them level, the turn carries them
