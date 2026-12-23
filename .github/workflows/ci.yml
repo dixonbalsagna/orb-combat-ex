@@ -1317,6 +1317,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/pane_check.gd'
       - name: "The foreground row's ground patch (patch_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/patch_check.gd'
+      - name: "The body ploughs, with World's trench off as main has it: nothing drawn open, and the match is the same (plough_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,4 --spots=1 --slow'
 
   render-checks-orb:
     name: Rendering checks in Orb's full state 1 (openings, flashes, panes)
@@ -1371,6 +1373,19 @@ jobs:
             cat "$out"
             if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
             grep -qE '^slide feet check FAILED' "$out"
+          done
+      - name: "The body ploughs: the ground is open under him and full deep a body height behind him on every frame, in every tier, and the match is the same without it (plough_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=1,2,3,4 --spots=2 --slow'
+      - name: "... in split screen, and taken out of a slide (a catch): nothing drawn that the match hasn't cut"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=3 --spots=1 --split --slow --catch'
+      - name: "The body ploughs, negative controls (without it; drawn a tick late; the trench at full depth under him: each must fail)"
+        run: |
+          out="${RUNNER_TEMP}/plough-neg.txt"
+          for a in --off --late --deep; do
+            if "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- $a --tiers=3 --spots=1 --slow > "$out" 2>&1; then cat "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
+            cat "$out"
+            if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+            grep -qE '^plough check FAILED' "$out"
           done
       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'

@@ -444,6 +444,10 @@
       "schema": "render-ground-cracks.schema.json"
     },
     {
+      "match": "data/render/plough.json",
+      "schema": "render-plough.schema.json"
+    },
+    {
       "match": "data/render/sight-line.json",
       "schema": "render-sight-line.schema.json"
     },

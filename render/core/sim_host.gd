@@ -48,6 +48,7 @@ var _oprev := PackedFloat64Array()
 var _ocur := PackedFloat64Array()
 var _gprev := PackedFloat64Array()   # the match's ground under each body at the last two ticks (_under_capture)
 var _gcur := PackedFloat64Array()
+var plough := RenderPlough.new()       # the ground drawn open up to a sliding body (data/render/plough.json)
 var _marks0: int = 0                   # the store's marks at the same two ticks (marks_before)
 var _marks1: int = 0
 var fx_usec: int = 0            # cost of the last fx consume and camera step
@@ -672,6 +673,7 @@ func tick(vw: float, vh: float) -> void:
 	_gcur = _under_capture()
 	_marks0 = _marks1
 	_marks1 = int(S.storeN)
+	plough.tick(S, S.fighters + _others, _marks0)
 	ticked.emit(ticks)
 
 
@@ -773,6 +775,7 @@ func follow(vw: float, vh: float) -> void:
 	_gcur = _under_capture()
 	_marks0 = _marks1
 	_marks1 = int(S.storeN)
+	plough.tick(S, S.fighters + _others, _marks0)
 
 
 ## VFX's big pieces that came down this tick are heard (Audio's rubble_land; presentation only, nothing in the sim). The tick test: a frozen

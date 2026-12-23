@@ -1,0 +1,21 @@
+{
+  "schema": "render.plough/1",
+  "enabled": false,
+  "_about": "The body ploughs (Orb, 2026-12-22; Game Design, docs/design/ground-that-breaks.md section 1.9; docs/rendering/plough.md): the ground drawn open up to a sliding body's front edge in every frame, from the same moment as the body, until the match's own trench is there. A look: the match's ground, and the body's place in it, don't change. Read by RenderPlough at boot; drawn only with enabled and the trench (data/biomes/trench.json) on, or the page word plough (noplough: off whatever the data says). Lengths in body heights (75 units).",
+  "front": 0.5,
+  "back": 0.5,
+  "lead": 0.5,
+  "leadOver": 3.0,
+  "lip": 0.2,
+  "uneven": 0.35,
+  "corner": 0.6,
+  "lie": 0.3,
+  "fall": 0.8,
+  "fallFast": 0.4,
+  "fast": [600, 1500],
+  "behind": 0.5,
+  "ease": 6,
+  "redraw": 0,
+  "level": 3,
+  "_shape": "front, back: how far ahead of the body's middle and behind it the body itself reaches. lead: how far past its front the ground breaks open, the trench's whole width at once; it closes evenly to nothing over the last leadOver before he stops, or before a hop longer than World's hopBH (data/biomes/trench.json), so nothing is open past a stopped body. lip: over how much it drops there to lie, the depth the body lies in (never deeper than the trench is there), which is held back to the body's back edge. uneven: by how much the break lags from place to place, so its edge is ragged. corner: how much later it breaks out at the trench's sides, so the near one doesn't run out in a spike towards the camera. fall: the length after the back edge in which it falls to the depth the trench will have; fallFast the same for a fast body: the second speed of fast and over, and between the two in between (units a second). behind: how far behind the place he came down on it opens; the rest of the scoop there is the match's own, which grows as he leaves it (the thrower may be standing on that ground). ease: ticks in which the ground goes from this shape to the match's own where he leaves the ground unforeseen or is taken out of the slide (at a stop they are the same). redraw and level save time, at a price: redraw is how many units a body may slide before its opening is worked out again (0: every frame; 12 is every other frame for a slow one, and its edge then moves in steps); level is the coarsest of the ground's tiles it is drawn in (3 or 4; at 4 a view from far off shows the ground whole till the match's trench is there)."
+}

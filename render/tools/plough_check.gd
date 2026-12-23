@@ -1,0 +1,437 @@
+extends SceneTree
+## The body ploughs (RenderPlough; Orb, 2026-12-22; docs/design/ground-that-breaks.md 1.9): every frame of Combat's throw (a full hold of the right stick, let go at the top stage) through the game's own
+## main, read off the mesh the pane really draws (DrawnGround), on the line he slides along:
+##   1. from the first frame drawn on the ground to the stop, the ground is open under his middle: as deep as he lies (the data's lie), or as the trench is there if that's less, and never deeper;
+##   2. it's whole ahead of the edge, half a body height past his front (a point of the tiles is 32 units from the next, so one of those is allowed), which closes on him over the last three body heights;
+##   ... and the edge is blunt: beside his middle, six tenths of the trench's half width out on both sides, it's as deep as he lies too;
+##   3. a body height behind his back edge it has the depth the trench ends up with, in the match, at that place (one place a throw may be out by twice as much: nobody can tell that a skid will turn to a
+##      tumble before World has cut its trench, just after a hop);
+##   4. from there on it stays: no place on his line moves by more than STEP in a frame when World's own piece comes, or at the stop;
+##   5. his feet are on the drawn ground, he sinks and rises by no more than SINK a tick beyond the match's own ground, and he's back level at the stop;
+##   ... and the one who threw him, standing where the scoop will be, isn't let down into it before the match has cut it there;
+##   6. in the air (a hop, a flight) nothing is drawn open that the match hasn't cut, once the ground has eased to it (the data's ease, six ticks, from a body height past the take-off: a shorter hop is ploughed through), and after the slide the tiles hold World's trench and nothing else;
+##   ... and the stop RenderPlough guesses is right to GUESS over the last three body heights, where the slope up to it is (against World's own forecast, WorldContact.journey), and so is the place he
+##      leaves the ground at for a hop longer than a body height; it foresees none that doesn't come;
+##   7. nothing in the match reads the ground drawn open, ahead of him or anywhere: it's the same with it on and off: the throw run again from the same tick without it ends in the same state, bit for bit.
+##   godot --headless --path . --script res://render/tools/plough_check.gd [-- --tiers=1,2,3,4 --spots=2 --from=0 --hz=60 --split --slow --all --catch --off --late --deep]
+## With World's trench off in the data (as main has it until Orb's copy) it checks only that nothing is drawn open and the match is the same.
+## --catch (one spot a run): --after=12 ticks into the slide he's taken out of it (his launch ended, as a catch does): nothing drawn that the match hasn't cut, once the ground has eased. --off, --late (the opening drawn from
+## the body's place a tick ago) and --deep (he isn't let lie in it: the trench at full depth under him) must fail.
+## --redraw=12, --level=4: the data's two ways to save time, tried.
+## --time [--runs=4]: no checks; the whole frame's time over the first spot's slide, with it and without, each frame at its best of the runs.
+
+const DrawnGround = preload("res://render/tools/drawn_ground.gd")
+const NEAR: float = 9.0    # how far a drawn depth may be from the one asked for: between two points the mesh is a straight line across a curved trench
+const DEEP: float = 12.0   # ... and the full depth behind him, that much of it by the guess of where he stops
+const POINT: float = 34.0
+const CORNER: float = 48.0   # ... and corner to corner of the tiles' squares
+const WHOLE: float = 6.0   # ... and whole ground reads up to 3 on the mesh: it's flat between the points
+const STEP: float = 9.0
+const SINK: float = 13.0
+const GUESS: float = 3.0   # ... and the guessed stop, over the last three body heights, and the guessed place he leaves the ground at for a real hop
+const SPOTS: Array = [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]   # slide_feet_check.gd's
+
+var main: Node
+var opt := {"tiers": "1,2,3,4", "spots": "2", "from": "0", "hz": "60", "after": "12", "runs": "4"}
+var has := {}
+var bad: int = 0
+var rows: int = 0
+var frame_us: int = 0        # the last frame's whole cost, and those of the slide's frames (--time)
+var slide_us: Array = []
+
+
+func _initialize() -> void:
+	for a in OS.get_cmdline_user_args():
+		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
+		if kv.size() > 1:
+			opt[kv[0]] = kv[1]
+		else:
+			has[kv[0]] = true
+	var vpn := SubViewport.new()
+	vpn.size = Vector2i(1280, 720)
+	root.add_child(vpn)
+	main = load("res://render/main.tscn").instantiate()
+	main.manual = true
+	vpn.add_child(main)
+	_run.call_deferred()
+
+
+func _frame(w: SimIntent) -> void:
+	main.host.film_in = [w, SimIntent.new()]
+	var t0: int = Time.get_ticks_usec()
+	main.frame(1.0 / float(opt.hz))
+	frame_us = Time.get_ticks_usec() - t0
+
+
+func _row(ok: bool, what: String) -> void:
+	bad += 0 if ok else 1
+	rows += 1
+	print("%s %s" % ["ok  " if ok else "FAIL", what])
+
+
+## The groove at a planet direction as the mesh draws it, units down, NAN where no tile lies: the ground the finest tile there has with no groove in it, less the drawn ground with no foreground rule.
+func _open(S: SimState, d: Vector3) -> float:
+	var pw = main.pane
+	var tf = pw.planet.tile_field
+	var m: Array = DrawnGround.at(S, pw, pw._tiles, tf, d)
+	if m.is_empty():
+		return NAN
+	var h: float = tf.height_at(d)
+	return h + tf.dug_there() + DrawnGround.laid(S, pw, pw._tiles, d) - float(m[3])
+
+
+## ... and in the match: its trenches there, less what a newer bowl took of them.
+func _match_open(S: SimState, d: Vector3) -> float:
+	return -float(WorldStore.parts(S, d.x, d.y, d.z)[1])
+
+
+func _word(dir: int, start: bool, release: bool, held: bool, lvl: int) -> SimIntent:
+	var i := SimIntent.new()
+	i.rsStart = start
+	i.rsRelease = release
+	i.rsHeld = held
+	i.rsDir = dir
+	i.rsLevel = lvl
+	return i
+
+
+func _throw(x: float, d: float, tier: int) -> void:
+	var S: SimState = main.host.S
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for _k in range(150):
+		for f in S.fighters:
+			f.ai = null
+			f.ki = 100.0
+			f.hp = 100000.0
+		A.tier = tier
+		A.power = 50.0
+		A.x = x
+		D.x = SimWrap.wrap(x + d * 58.0)
+		A.y = WorldTerrain.groundY(S, A.x, A.z)
+		D.y = WorldTerrain.groundY(S, D.x, D.z)
+		_frame(SimIntent.new())
+	var dir: int = SimStrikeRead.RIGHT if d > 0.0 else SimStrikeRead.LEFT
+	var held: int = 0
+	var top: int = 0
+	var last: int = -1
+	var w: SimIntent = null
+	var let_go := false
+	var snap: NetSnapshot = null
+	var word: SimIntent = null
+	var n0: int = 0
+	for _k in range(1200):
+		if main.host.ticks != last:
+			last = main.host.ticks
+			var lvl: int = int(DirStick._reader().level_at(held))
+			if let_go:
+				w = SimIntent.new()
+			elif top >= 6 or held >= 300:
+				A.ki = 100.0
+				snap = NetSnapshot.take(S)
+				n0 = int(S.storeN)
+				word = _word(dir, false, true, false, lvl)
+				w = word
+				let_go = true
+			else:
+				w = _word(dir, held == 0, false, true, lvl)
+				held += 1
+			if not let_go:
+				A.ki = 100.0
+				if DirBeamMove._g(A, DirBeamMove.M_COUNT) > 0 and DirBeamMove.stage(A) >= DirBeamMove._g(A, DirBeamMove.M_COUNT):
+					top += 1
+		_frame(w)
+		if D.state == "launched":
+			break
+	var what: String = "tier %d at x %.0f %s" % [tier, x, "right" if d > 0.0 else "left"]
+	if D.state != "launched":
+		_row(false, "%s: never sent (%s)" % [what, D.state])
+		return
+	if not WorldTrench.on():
+		_throw_whole(S, snap, word, what)
+		return
+	var sh: RenderPlough.Shape = RenderPlough.shape()
+	var pw = main.pane
+	var tf = pw.planet.tile_field
+	var n: Array = [0, 0, 0, 0, 0, 0, 0, 0]           # frames looked at, by row
+	var over: Array = [0, 0, 0, 0, 0, 0, 0, 0]
+	var most: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var said: Array = ["", "", "", "", "", "", "", ""]
+	var fault := func(row: int, by: float, wrong: bool, s: String) -> void:
+		n[row] += 1
+		if absf(by) > absf(most[row]):
+			most[row] = by
+			said[row] = s
+		over[row] += 1 if wrong else 0
+	var places: Array = []       # row 3: [direction, the depth drawn, tick]; row 4: the places on his line behind that point: [direction, the depth a frame ago]
+	var track: Array = []
+	var sink0: Array = []        # [tick, how far his feet were under the ground with no groove in it]
+	var us: Array = [0, 0, 0]    # frames of a slide, their cost all told, the most
+	var after: int = 0
+	var gone: bool = false
+	var level: float = NAN       # how far under the match's ground he lies in the last frame of the slide, and how far from the stop that was
+	var short: float = 0.0
+	var slide_ticks: int = 0
+	var was_tick: int = -1
+	var guess_t: int = -1
+	var last_c: int = -100       # the last tick he ploughed, and how deep the trench was there
+	var deepest: float = 0.0
+	var off_x: float = 0.0
+	var line_dirs: Array = []    # --line=<tick>-<tick>: the depths along his line in those ticks, drawn, in the match and asked for, from 480 units behind him, every 32
+	var coarse: int = 0          # frames on which the ground ahead of him had points 64 units apart
+	var seen_hops: Array = []    # each tick of a slide: [the match's number of it and where he came down, how far along he is, where the plough thinks he'll leave the ground]
+	var hops: Array = []         # each time he left it: [where, how far off the last three body heights' worth of those were, where he came down]
+	var guess: Array = []        # each tick: [how far he still goes, how far off the plough's own guess of the stop is]
+	for _k in range(1500):
+		if has.has("catch") and slide_ticks >= int(opt.after) and not gone:
+			gone = true
+			D.slide = 0.0
+			D.slideEvt = 0.0
+			D.state = "idle"
+			D.vx = 0.0
+			D.y = WorldTerrain.groundY(S, D.x, D.z)
+		_frame(SimIntent.new())
+		if main.host.loading() or S != main.host.S:
+			break
+		if has.has("time"):
+			if D.slide > 0.0:
+				slide_us.append(frame_us)
+			elif not slide_us.is_empty() and D.state != "launched":
+				return
+			continue
+		if main.host.ticks != was_tick:
+			was_tick = main.host.ticks
+			slide_ticks += 1 if D.slide > 0.0 else 0
+		var a: float = main.host.alpha()
+		var wx: float = main.host.fighter_x(1, a)
+		var z: float = main.host.fighter_z(1, a)
+		var y: float = main.host.fighter_pose(1, a).y
+		var g: float = main.host.ground_under(1, a)
+		var c = main.host.plough.cuts[1] if main.host.plough.cuts.size() > 1 else null
+		var on_ground: bool = c != null and D.slide > 0.0
+		if on_ground and D.slide > 0.0 and guess_t != S.tick:   # his guessed stop against the one the match will come to (World's own forecast, which changes nothing)
+			guess_t = S.tick
+			if not seen_hops.is_empty() and seen_hops[-1][0] == c.evt and seen_hops[-1][1] != c.start:
+				hops.append([seen_hops[-1][2], c.start, seen_hops.filter(func(e) -> bool: return e[1] == seen_hops[-1][1] and e[0] == c.evt)])
+			seen_hops.append([c.evt, c.start, c.s, c.hop])
+			var j: Dictionary = WorldContact.journey(S, WorldContact._cloneBody(WorldContact.toBody(S, D)))
+			var hop: bool = (j.contacts as Array).any(func(e) -> bool: return e.kind == "left_ground")
+			if not hop:
+				var true_end: float = SimWrap.sdx(c.x0, j.end.x) * d
+				guess.append([true_end - c.s, c.end - true_end])
+		var line := func(by: float) -> Vector3: return tf.dir_at(SimWrap.wrap(wx + d * by), z, S.frame)
+		if absf(SimWrap.sdx(pw.view_cam_x, wx)) > pw.cam_rig.half_width(1280.0):
+			continue
+		if c != null:
+			last_c = S.tick
+			off_x = D.x
+			deepest = 0.0
+			for q in range(3, c.segs.size(), 4):
+				deepest = maxf(deepest, c.segs[q])
+		if c != null and not gone:
+			us[0] += 1
+			us[1] += tf.plough_us
+			us[2] = maxi(us[2], tf.plough_us)
+			var s: float = SimWrap.sdx(c.x0, wx) * d
+			var here: float = _open(S, line.call(0.0))
+			var want: float = maxf(minf(c.lie_at(s, sh.lie), c.depth_at(s, 0.0)), minf(here, _match_open(S, line.call(0.0))))   # (he may be crossing an older trench)
+			var least: float = minf(want, minf(c.depth_at(s - POINT, POINT), c.depth_at(s + POINT, POINT)))   # (the mesh is straight between the points around him)
+			if s >= c.start and not is_nan(here) and (D.slide > 0.0 or D.state != "launched"):   # (the tick he takes off in, it eases already)
+				fault.call(1, here - want if here > want else minf(0.0, here - least), here > want + NEAR or here < least - NEAR, "tick %d, %.0f along of %.0f: %.1f open under him, %.1f asked" % [S.tick, s, c.end, here, want])
+			var edge: float = sh.edge_at(c.end - s)
+			if D.slide > 0.0 and s > c.start + 2.0 * POINT and c.end - s > sh.over:   # as wide beside him as the trench is
+				var p0: Vector3 = line.call(0.0)
+				var p1: Vector3 = line.call(64.0)
+				var side: Vector3 = p0.cross((p1 - p0 * p1.dot(p0)).normalized())
+				var out_w: float = 0.6 * float(main.host.plough.edge(main.host, 1, a).half)
+				for sg in [-1.0, 1.0]:
+					var beside: float = _open(S, (p0 + side * (sg * out_w / tf.R)).normalized())
+					var ask: float = minf(c.lie_at(s, sh.lie), minf(c.depth_at(s - POINT, out_w + POINT), c.depth_at(s + POINT, out_w + POINT)))
+					if not is_nan(beside):
+						fault.call(7, minf(0.0, beside - ask), beside < ask - NEAR, "tick %d: %.1f open %.0f to his side, %.1f asked" % [S.tick, beside, sg * out_w, ask])
+			var lv: Array = DrawnGround.at(S, pw, pw._tiles, tf, line.call(edge + CORNER))
+			var by_pt: float = edge + CORNER * (1.0 if not lv.is_empty() and int(lv[1]) == RenderTileField.LEVELS - 1 else 2.0)
+			coarse += 1 if by_pt > edge + CORNER else 0
+			var ah: float = _open(S, line.call(by_pt))
+			if not is_nan(ah):
+				var own: float = maxf(0.0, ah - _match_open(S, line.call(by_pt)))
+				fault.call(2, own, own > WHOLE and D.slide > 0.0, "tick %d: %.1f open %.0f ahead of him" % [S.tick, own, by_pt])
+			var bk: float = -sh.back - WorldTrench.BH
+			if s + bk > c.start and D.slide > 0.0:   # (the tick he takes off or stops, World's own even slope is there)
+				var bd: Vector3 = line.call(bk)
+				places.append([bd, _open(S, bd), S.tick])
+				if s + bk - POINT > c.start:
+					track.append([line.call(bk - POINT), NAN, 0.0, 0.0])
+			var ax: float = main.host.fighter_x(0, a)   # the one who threw him
+			if A.state != "launched" and main.host.fighter_pose(0, a).y - main.host.ground_under(0, a) < 2.0:
+				var ad: Vector3 = tf.dir_at(ax, main.host.fighter_z(0, a), S.frame)
+				var ao: float = _open(S, ad)
+				if not is_nan(ao):
+					fault.call(0, ao - _match_open(S, ad), ao - _match_open(S, ad) > NEAR, "tick %d: %.1f open under him, %.1f in the match" % [S.tick, ao, _match_open(S, ad)])
+			var feet: float = DrawnGround.feet(pw, 1, wx, z)
+			var m: Array = DrawnGround.at(S, pw, pw._tiles, tf, DrawnGround.under(pw, pw._tiles, wx, z))
+			if on_ground and s >= c.start and not m.is_empty() and y - g < 2.0:
+				fault.call(5, feet - float(m[0]), absf(feet - float(m[0])) > 5.0, "tick %d: feet %.1f off the drawn ground" % [S.tick, feet - float(m[0])])
+				if not sink0.is_empty() and int(sink0[0]) == main.host.ticks - 1:
+					var by: float = here - float(sink0[1])
+					by = signf(by) * maxf(0.0, absf(by) - absf(_match_open(S, line.call(0.0)) - float(sink0[2])))   # (beyond the match's own: he may go through an older trench)
+					fault.call(5, by, absf(by) > SINK, "tick %d: he sank %.1f in a tick" % [S.tick, by])
+				if sink0.is_empty() or int(sink0[0]) != main.host.ticks:
+					sink0 = [main.host.ticks, here, _match_open(S, line.call(0.0))]
+				level = here - _match_open(S, line.call(0.0))
+				short = maxf(0.0, c.end - s)
+		elif c == null:   # in the air, stopped, or taken: only what the match has cut
+			if D.state == "launched" and S.tick - last_c <= 1 and not gone and SimWrap.sdx(off_x, D.x) * d <= (float(WorldTrench.data().thrown.hopBH) + 1.0) * WorldTrench.BH:
+				last_c = S.tick
+			for by in [-300.0, -225.0, -150.0, -75.0, 0.0, 37.0]:
+				var dd: Vector3 = line.call(by)
+				var o: float = _open(S, dd)
+				if is_nan(o):
+					continue
+				var ex: float = o - _match_open(S, dd) - deepest * clampf(1.0 - float(S.tick - last_c) / float(sh.ease_t), 0.0, 1.0)   # (it eases to that over the first few ticks)
+				fault.call(6, ex, ex > NEAR, "tick %d, %s: %.1f open %.0f from him, %.1f in the match" % [S.tick, D.state, o, by, o - ex])
+		for t in track:   # what's behind him stays as it is
+			var o: float = _open(S, t[0])
+			var mo: float = _match_open(S, t[0])
+			if S.tick != t[3]:
+				t[3] = S.tick
+				t.append(mo)
+			var own_cut: bool = t.size() > 5 and (absf(mo - float(t[maxi(4, t.size() - 3)])) > 0.5) and absf(o - mo) <= NEAR   # (World's own cut moved it: what he flew over in a short hop, cut in one go)
+			if not is_nan(o) and not is_nan(t[1]) and not own_cut:
+				fault.call(4, o - float(t[1]), absf(o - float(t[1])) > STEP, "tick %d: a finished place went from %.1f to %.1f in a frame (%.1f in the match, %.1f before)" % [S.tick, t[1], o, mo, t[maxi(4, t.size() - 3)]])
+			t[1] = o
+		if has.has("all"):
+			print("    t%d %s x %.1f slide %.0f %s" % [S.tick, D.state, wx, D.slide, "" if c == null else "s %.0f end %.0f lo %.0f segs %s | open %s" % [SimWrap.sdx(c.x0, wx) * d, c.end, c.lo, str(c.segs), str([-225, -150, -112, -75, -37, 0, 37, 70].map(func(q): return snappedf(_open(S, line.call(float(q))), 0.1)))]])
+		if opt.has("line") and c != null and S.tick >= int(str(opt.line).split("-")[0]) and S.tick <= int(str(opt.line).split("-")[1]):
+			var at_s := func(q) -> Vector3: return tf.dir_at(SimWrap.wrap(c.x0 + d * float(q)), z, S.frame)
+			var q0: int = int(c.s / 32.0) * 32 - 480
+			var qs: Array = range(q0, q0 + 660, 32)
+			print("      line t%d s %.0f from %d drawn %s\n      match %s\n      asked %s" % [S.tick, SimWrap.sdx(c.x0, wx) * d, q0, str(qs.map(func(q): return roundi(_open(S, at_s.call(q))))), str(qs.map(func(q): return roundi(_match_open(S, at_s.call(q))))), str(qs.map(func(q): return roundi(c.depth_at(float(q), 0.0))))])
+			line_dirs = qs.map(func(q): return at_s.call(q))
+		if D.state != "launched":
+			after += 1
+			if after > 50:
+				break
+	if not line_dirs.is_empty():
+		print("      line at the end %s" % str(line_dirs.map(func(q): return roundi(_match_open(S, q)))))
+	for p in places:
+		var fin: float = _match_open(S, p[0])
+		if not is_nan(p[1]) and not gone:
+			fault.call(3, float(p[1]) - fin, absf(float(p[1]) - fin) > DEEP, "tick %d: %.1f open a body height behind him, %.1f in the end" % [p[2], p[1], fin])
+	for h in hops:
+		var last3: Array = (h[2] as Array).filter(func(e) -> bool: return float(h[0]) - float(e[2]) <= 3.0 * WorldTrench.BH)
+		var out_by: float = 0.0
+		for e in last3:
+			out_by = maxf(out_by, absf(float(e[3]) - float(h[0])))
+		var long: bool = float(h[1]) - float(h[0]) > float(WorldTrench.data().thrown.hopBH) * WorldTrench.BH + SimConst.COL
+		_row(not long or out_by <= GUESS, "%s: left the ground %.0f along, down again at %.0f: %s" % [what, h[0], h[1], ("foreseen on %d ticks before it, %.1f units out at worst" % [last3.size(), out_by]) if long else "short, World's trench goes on"])
+	var wrong_hops: Array = seen_hops.filter(func(e) -> bool: return float(e[3]) < 1.0e8 and not hops.any(func(h) -> bool: return absf(float(h[0]) - float(e[3])) < 60.0))
+	_row(wrong_hops.is_empty(), "%s: foresaw a hop that never came on %d ticks %s" % [what, wrong_hops.size(), str(wrong_hops.slice(0, 6))])
+	if not guess.is_empty() and not gone:
+		var near: Array = guess.filter(func(e) -> bool: return float(e[0]) <= 3.0 * WorldTrench.BH)
+		var off: float = 0.0
+		for e in near:
+			off = float(e[1]) if absf(e[1]) > absf(off) else off
+		_row(near.is_empty() or absf(off) <= GUESS, "%s: the stop guessed %+.0f units off at the touch (%.0f to go), %+.1f where the slope up to it starts, %+.1f at worst from there on" % [what, guess[0][1], guess[0][0],
+				near[0][1] if not near.is_empty() else NAN, off])
+	if not gone:
+		_row(over[0] == 0, "%s: the one who threw him keeps the match's ground under his feet, %d frames with him on it, %d wrong (%s)" % [what, n[0], over[0], said[0]])
+		_row(n[1] > 0 and over[1] == 0, "%s: open under him as deep as he lies on %d frames, %d wrong, the worst %+.1f (%s)" % [what, n[1], over[1], most[1], said[1]])
+		_row(n[2] > 0 and over[2] == 0, "%s: whole ground ahead of the front edge on %d (%d of them on the wider points), %d wrong (%s)" % [what, n[2], coarse, over[2], said[2]])
+		_row(over[7] == 0, "%s: as wide beside him as the trench is on %d looks, %d wrong, the worst %+.1f (%s)" % [what, n[7], over[7], most[7], said[7]])
+		_row(n[3] > 0 and over[3] <= 1 and absf(most[3]) <= 2.0 * DEEP, "%s: its full depth a body height behind his back edge at %d places, %d wrong, the worst %+.1f (%s)" % [what, n[3], over[3], most[3], said[3]])
+		_row((n[4] > 0 or has.has("split")) and over[4] == 0, "%s: and there it stays, %d looks, %d wrong, the worst %+.1f (%s)" % [what, n[4], over[4], most[4], said[4]])
+		_row(n[5] > 0 and over[5] == 0 and (level < NEAR + 0.6 * short and short < 40.0 or has.has("split")), "%s: his feet on it and no jolt on %d, %d wrong, the worst %+.1f (%s); %.1f under level %.0f from the stop" % [what, n[5], over[5], most[5], said[5], level, short])
+	_row(n[6] > 0 and over[6] == 0 and tf._pl.is_empty() and tf._pl_up.is_empty() and tf._pl_out.is_empty(), "%s: with no body ploughing, nothing open but World's own trench on %d looks, %d wrong (%s)" % [what, n[6], over[6], said[6]])
+	if us[0] > 0:
+		print("note %s: %.2f ms a frame for %d frames of it, the most %.2f ms (this machine, a debug build; as good as the machine is quiet)" % [what, float(us[1]) / float(us[0]) / 1000.0, us[0], float(us[2]) / 1000.0])
+	if gone:
+		return
+	_same(S, snap, word, n0 + 1, what)
+
+
+## 7: the throw's ticks again from the release, without it: the match ends in the same state (and had at least this many marks on the ground).
+func _same(S: SimState, snap: NetSnapshot, word: SimIntent, marks: int, what: String) -> void:
+	var end: String = JSON.stringify(SimHash.stateHash(S))
+	var ticks: int = S.tick - snap.tick
+	NetSnapshot.restore(S, snap)
+	for k in range(ticks):
+		SimCore.step(S, [word if k == 0 else SimIntent.new(), SimIntent.new()])
+	S.out.fx.clear()
+	S.out.feed.clear()
+	_row(JSON.stringify(SimHash.stateHash(S)) == end and int(S.storeN) >= marks, "%s: the match is the same without it, %d ticks run again from the release" % [what, ticks])
+
+
+## The data as it's played without World's trench: there's nothing to plough, so nothing is drawn open, though it's on.
+func _throw_whole(S: SimState, snap: NetSnapshot, word: SimIntent, what: String) -> void:
+	var D = S.fighters[1]
+	var tf = main.pane.planet.tile_field
+	var looks: int = 0
+	var wrong: int = 0
+	for _k in range(1500):
+		_frame(SimIntent.new())
+		if D.state != "launched" and D.slide <= 0.0:
+			break
+		looks += 1
+		wrong += 1 if not tf._pl.is_empty() or main.host.plough.cuts.any(func(c) -> bool: return c != null) else 0
+	_row(looks > 0 and wrong == 0, "%s: no trench in the data, so nothing drawn open on the %d frames of the throw, %d wrong" % [what, looks, wrong])
+	_same(S, snap, word, 0, what)
+
+
+func _run() -> void:
+	await process_frame
+	main.started = true
+	RenderPlough.on = not has.has("off")
+	RenderPlough.late = has.has("late")
+	if opt.has("redraw"):
+		RenderPlough.shape().redraw = float(opt.redraw)
+	if opt.has("level"):
+		RenderPlough.shape().level = int(opt.level)
+	if has.has("deep"):
+		RenderPlough.shape().lie = 1000.0
+	RenderTileField.steady_fill = true
+	if has.has("slow"):
+		RenderTileField.steady_slice = RenderLook.TILE_FILL_US
+		RenderTileField.steady_room = false
+	if has.has("split"):
+		main.split_view = SplitView.new()
+		main.add_child(main.split_view)
+		main.split_view.attach(main)
+	print("World's trench: %s; %s Hz" % ["on" if WorldTrench.on() else "off in the data, so there is nothing to plough and nothing may be drawn open", opt.hz])
+	if has.has("time"):
+		for t in str(opt.tiers).split(","):
+			var got: Array = [[], []]
+			for k in range(int(opt.runs) * 2):
+				RenderPlough.on = k % 2 == 0
+				main.start_match(7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+				while main.host.loading():
+					main.frame(1.0 / 60.0)
+				slide_us = []
+				_throw(float(SPOTS[int(opt.from)][0]), float(SPOTS[int(opt.from)][1]), int(t))
+				got[k % 2].append(slide_us)
+			for w in range(2):
+				# each of the slide's frames at its best over the runs: what else the machine does comes and goes, the work doesn't
+				var best: Array = []
+				for i in range((got[w][0] as Array).size()):
+					var b: float = 1.0e9
+					for run in got[w]:
+						b = minf(b, float(run[i]) if i < run.size() else 1.0e9)
+					best.append(b / 1000.0)
+				var sum: float = 0.0
+				for b in best:
+					sum += b
+				var by: Array = best.duplicate()
+				by.sort()
+				print("time tier %s %s: %d frames of the slide, mean %.2f ms, middle %.2f, the longest %s" % [t, ["with it   ", "without it"][w], best.size(), sum / maxf(1.0, best.size()), by[by.size() / 2] if not by.is_empty() else NAN,
+						str(by.slice(-5).map(func(q): return snappedf(q, 0.01)))])
+		quit(0)
+		return
+	for t in str(opt.tiers).split(","):
+		main.start_match(7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+		while main.host.loading():
+			main.frame(1.0 / 60.0)
+		for k in range(int(opt.from), mini(int(opt.from) + int(opt.spots), SPOTS.size())):
+			_throw(float(SPOTS[k][0]), float(SPOTS[k][1]), int(t))
+	var least: int = str(opt.tiers).split(",").size() * mini(int(opt.spots), SPOTS.size() - int(opt.from))
+	print("plough check %s" % ("passed" if bad == 0 and rows >= least and least > 0 else "FAILED (%d of %d rows)" % [bad, rows]))
+	quit(0 if bad == 0 and rows >= least and least > 0 else 1)

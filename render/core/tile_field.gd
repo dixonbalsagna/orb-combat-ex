@@ -1085,6 +1085,7 @@ func _put(slot: int) -> void:
 	_walk_at = _frame
 	_owed = false
 	_kept = false
+	_pl_up.erase(_job_key)
 	_hs[slot] = _job_h.duplicate()
 	hts.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, _job_h.to_byte_array()), slot)
 	_wets[slot] = _job_t.duplicate() if _job_any_wet else PackedFloat32Array()
@@ -1156,7 +1157,7 @@ func _stand_cut(o: int) -> void:
 			if u <= 0.0:
 				continue
 			var mm: MultiMesh = e[0]
-			var t: Transform3D = mm.get_instance_transform(int(e[1]))
+			var t: Transform3D = mm.get_instance_transform(int(e[1])) if _pl_out.is_empty() else _plough_back(mm, int(e[1]))
 			_stood.append([o / WorldStore.STRIDE, e, int(e[1]), t])
 			if _stood.size() > RenderLook.TILE_STOOD_MOST:
 				_stood.pop_front()
@@ -1488,9 +1489,289 @@ func _cut_shown(key: int, rc: PackedInt32Array) -> void:
 	_stored.append([version, key, key])
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
+	_pl_up.erase(key)
+	_to_card(slot)
+	_off_tile(key, rc)
+
+
+func _to_card(slot: int) -> void:
 	hts.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, (_hs[slot] as PackedFloat32Array).to_byte_array()), slot)
 	ids.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, _cs[slot]), slot)
-	_off_tile(key, rc)
+
+
+## The ground open up to the bodies that plough (RenderPlough), over the tiles as they are: their points are put back before the next frame's fill (plough_off), so whatever makes or cuts a tile works on
+## the ground as it's stored, and a frame with no body sliding has nothing of it.
+var _pl: Dictionary = {}       # the tiles it's in: key -> [slot, heights, grooves, colours], as they were
+var _pl_up: Dictionary = {}    # what the graphics card has of it: key -> [slot, heights, colours]
+var _pl_out: Dictionary = {}   # what stands there and is gone in the picture: MultiMesh -> {instance: [transform, the thing (_standing's)]}
+var _pl_tick: int = -1
+var _pl_idle: int = 0
+var _pl_redraw: float = 0.0    # the data's redraw, and with it what the last frame's opening was: key -> [slot, the tile as it was, the tile with it], and for which slides
+var _pl_kept: Dictionary = {}
+var _pl_was: Array = []
+var plough_us: int = 0         # a tool's reading: the last frame's cost
+
+
+func plough_off() -> void:
+	var keep: bool = _pl_redraw > 0.0
+	_pl_kept.clear()
+	for key in _pl:
+		var w: Array = _pl[key]
+		if keep:
+			_pl_kept[key] = w + [_hs[w[0]], _gs[w[0]], _cs[w[0]]]
+		if int(_layer.get(key, -1)) == int(w[0]):
+			_hs[w[0]] = w[1]
+			_gs[w[0]] = w[2]
+			_cs[w[0]] = w[3]
+	_pl.clear()
+
+
+func plough_on(list: Array) -> void:
+	if list.is_empty() and _pl_up.is_empty() and _pl_out.is_empty():
+		return
+	var t0: int = Time.get_ticks_usec()
+	_pl_redraw = RenderPlough.shape().redraw
+	if _pl_redraw <= 0.0 or not _plough_again(list):
+		_pl_was.clear()
+		for e in list:
+			_plough(e)
+			_pl_was.append([(e[0] as RenderPlough.Slide).evt, (e[0] as RenderPlough.Slide).start, float(e[1]), e.size()])
+		_pl_tick = int(_S.tick)
+	var new: bool = false
+	for key in _pl:
+		var slot: int = int(_pl[key][0])
+		var up = _pl_up.get(key)
+		if up != null and int(up[0]) == slot and up[1] == _hs[slot] and up[2] == _cs[slot]:
+			continue
+		_pl_up[key] = [slot, _hs[slot], _cs[slot]]
+		new = true
+		_plough_card(key, slot)
+	for key in _pl_up.keys():
+		if not _pl.has(key):
+			var slot: int = int(_pl_up[key][0])
+			_pl_up.erase(key)
+			if int(_layer.get(key, -1)) == slot:   # the ground as it's stored again
+				new = true
+				_plough_card(key, slot)
+				_off_tile(key, _whole())
+	if new:
+		version += 1
+	_pl_idle = _pl_idle + 1 if list.is_empty() else 0
+	if _pl_idle > RenderLook.PLOUGH_BACK and not _pl_out.is_empty():   # World's own trench is in the ground by now and has taken what it takes: the rest stands again
+		for mm in _pl_out:
+			for idx in _pl_out[mm]:
+				var w: Array = _pl_out[mm][idx]
+				if is_instance_valid(mm) and int(w[1][1]) >= 0:
+					var t: Transform3D = w[0]
+					t.origin.y = height_at(w[1][4])
+					(mm as MultiMesh).set_instance_transform(idx, t)
+		_pl_out.clear()
+	plough_us = Time.get_ticks_usec() - t0
+
+
+## The last frame's opening once more, if no body has gone further than the data's redraw since it was worked out and no tile under it has changed.
+func _plough_again(list: Array) -> bool:
+	if list.size() != _pl_was.size() or _pl_kept.is_empty():
+		return false
+	for k in range(list.size()):
+		var c: RenderPlough.Slide = list[k][0]
+		var w: Array = _pl_was[k]
+		if (list[k] as Array).size() != 4 or w[3] != 4 or c.evt != w[0] or c.start != w[1] or absf(float(list[k][1]) - float(w[2])) >= _pl_redraw:
+			return false
+	for key in _pl_kept:
+		var w: Array = _pl_kept[key]
+		if int(_layer.get(key, -1)) != int(w[0]) or _hs[w[0]] != w[1] or _gs[w[0]] != w[2] or _cs[w[0]] != w[3]:
+			return false
+	for key in _pl_kept:
+		var w: Array = _pl_kept[key]
+		_pl[key] = [w[0], w[1], w[2], w[3]]
+		_hs[w[0]] = w[4]
+		_gs[w[0]] = w[5]
+		_cs[w[0]] = w[6]
+	return true
+
+
+func _plough_card(key: int, slot: int) -> void:
+	_stored.append([version + 1, key, key])
+	if _stored.size() > STORED_LOG:
+		_stored.pop_front()
+	_to_card(slot)
+
+
+## An instance's own transform, though it's out of the picture for a body that ploughs.
+func _plough_back(mm: MultiMesh, idx: int) -> Transform3D:
+	var o = _pl_out.get(mm)
+	if o != null and (o as Dictionary).has(idx):
+		var t: Transform3D = o[idx][0]
+		o.erase(idx)
+		return t
+	return mm.get_instance_transform(idx)
+
+
+## One body's (RenderPlough.shown): the tiles its open ground reaches, and those it will reach in the next ticks, so they're made by then.
+func _plough(e: Array) -> void:
+	var c: RenderPlough.Slide = e[0]
+	var s: float = e[1]
+	var n: RenderPlough.Shape = RenderPlough.shape()
+	var hi: float = s + n.edge_at(c.end - s)
+	if hi <= c.lo:
+		return
+	var p0: Vector3 = dir_at(e[2], e[3], _S.frame)
+	var p1: Vector3 = dir_at(SimWrap.wrap(float(e[2]) + c.dir * 64.0), e[3], _S.frame)
+	var along: Vector3 = (p1 - p0 * p1.dot(p0)).normalized()
+	var side: Vector3 = p0.cross(along)
+	var mid: float = minf(c.half, 0.5 * (hi - c.lo))
+	var closing: bool = e.size() > 4
+	var share: float = e[4] if closing else 1.0
+	var to: RenderPlough.Slide = e[5] if closing else null
+	var new: bool = c.tick != _pl_tick and not closing
+	for q in range(2 if new else 1):
+		var far: float = hi - minf(mid, 0.5 * c.half) + (0.0 if q == 0 else RenderLook.PLOUGH_AHEAD * c.step)   # (the front edge is as wide as the trench, not round)
+		var a: Vector3 = dir_at(SimWrap.wrap(c.x0 + c.dir * (c.lo + mid)), e[3], _S.frame)
+		var b: Vector3 = dir_at(SimWrap.wrap(c.x0 + c.dir * far), e[3], _S.frame)
+		for t in _groove_tiles(PackedFloat64Array([0.0, a.x, a.y, a.z, b.x, b.y, b.z, 0.0, c.half]), 0):
+			var key: int = t[0]
+			var rc: PackedInt32Array = t[1]
+			if (key >> 3) & 7 < n.level:
+				continue
+			if _layer.has(key):
+				if q == 0:
+					_plough_tile(key, rc, c, s, n, p0, along, side, share, to)
+			elif rc[0] < TEX - 2 and rc[2] > 1 and rc[1] < TEX - 2 and rc[3] > 1:
+				if not _looked_at(key):
+					_dug[key] = true
+				elif not _draft(key) and not _whole_next.has(key):
+					_whole_next.append(key)
+				elif q == 0 and _layer.has(key):
+					_plough_tile(key, rc, c, s, n, p0, along, side, share, to)
+		_off_late.pop_back()   # (its columns are read again when World's own piece comes)
+	if new:
+		_plough_things(c, maxf(c.s, s), n, p0, along, side, s)
+	if not closing:
+		_plough_take(c, s)
+
+
+func _plough_tile(key: int, rc: PackedInt32Array, c: RenderPlough.Slide, s: float, n: RenderPlough.Shape, p0: Vector3, along: Vector3, side: Vector3, share: float, to: RenderPlough.Slide) -> void:
+	var slot: int = int(_layer[key])
+	var h: PackedFloat32Array = (_hs[slot] as PackedFloat32Array).duplicate()
+	var g: PackedFloat32Array = (_gs[slot] as PackedFloat32Array).duplicate()
+	var cc: PackedByteArray = (_cs[slot] as PackedByteArray).duplicate()
+	if g.is_empty():
+		g.resize(TEX * TEX)
+	var fc: Array = FACES[key & 7]
+	var tn: int = level_n((key >> 3) & 7)
+	var size: float = 2.0 / float(tn)
+	var i: float = float((key >> 6) & 511)
+	var j: float = float((key >> 15) & 511)
+	var far: float = float(tn) if _edge_held(tn) else INF   # (_cut_nodes' own places)
+	var low: float = 0.0 if _edge_held(tn) else -INF
+	var su := PackedVector3Array()
+	for a in range(rc[0], rc[2] + 1):
+		su.append((fc[0] as Vector3) + (fc[1] as Vector3) * tan((-1.0 + clampf(i + float(a - 1) / float(CELLS), low, far) * size) * PI / 4.0))
+	var any: bool = false
+	var ks: PackedFloat32Array = c.segs
+	var kn: int = ks.size()
+	var ax: Vector3 = along * R
+	var sx: Vector3 = side * R
+	var s0: float = s - p0.dot(ax)
+	var c0: float = p0.dot(sx)
+	var top: float = s + n.edge_at(c.end - s)
+	var rear: float = s - n.back   # his back edge
+	var ragged: float = n.uneven + n.corner + n.lip
+	var over: float = 1.0 / c.half
+	var holes: bool = not c.low.is_empty()
+	var half: float = c.half
+	var fall: float = n.fall_at(c.v)
+	var start: float = c.start
+	for b in range(rc[1], rc[3] + 1):
+		var sv: Vector3 = (fc[2] as Vector3) * tan((-1.0 + clampf(j + float(b - 1) / float(CELLS), low, far) * size) * PI / 4.0)
+		var q: int = b * TEX + rc[0] - 1
+		for u in su:
+			q += 1
+			var d: Vector3 = (u + sv).normalized()
+			var ws: float = d.dot(sx) - c0
+			var w: float = absf(ws)
+			if w >= half:
+				continue
+			var x: float = s0 + d.dot(ax)
+			var back: float = top - x
+			if back <= 0.0:
+				continue
+			if back < ragged:   # (how late a place breaks is its own, so none closes again)
+				var out: float = w * over
+				out *= out
+				back -= n.uneven * (0.5 + 0.25 * (sin(0.071 * x + 0.043 * ws) + sin(0.097 * ws - 0.029 * x))) + n.corner * out * out
+			if back <= 0.0:
+				continue
+			var deep: float = 0.0
+			for k in range(0, kn, 4):
+				var du: float = x - clampf(x, ks[k], ks[k + 1])
+				var iv: float = 1.0 - (du * du + w * w) / (ks[k + 2] * ks[k + 2])
+				if iv > 0.0:
+					deep = maxf(deep, ks[k + 3] * iv * iv)
+			if x < start:
+				deep *= 1.0 + (x - start) / n.behind
+			if deep <= 0.0:
+				continue
+			var y: float = minf(c.lie_at(x, n.lie) if holes else n.lie, deep)
+			y = -(y * minf(back / n.lip, 1.0) + (deep - y) * clampf((rear - x) / fall, 0.0, 1.0))
+			if share < 1.0:
+				y = lerpf(-to.depth_at(x, w) if to != null else 0.0, y, share)
+			if y < g[q]:
+				h[q] += y - g[q]
+				g[q] = y
+				if y < -0.5 * DUG_STEP:
+					cc[q * 4 + 3] = mini(cc[q * 4 + 3], _mark_byte(0.0, -y))
+				any = true
+	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
+	if any:
+		if not _pl.has(key):
+			_pl[key] = [slot, _hs[slot], _gs[slot], _cs[slot]]
+		_hs[slot] = h
+		_gs[slot] = g
+		_cs[slot] = cc
+
+
+## What stands where the ground is to open in this tick, each with how far along he has to be for the front edge to take it. Asked once a tick (it looks at all that stands on those tiles).
+func _plough_things(c: RenderPlough.Slide, s: float, n: RenderPlough.Shape, p0: Vector3, along: Vector3, side: Vector3, at: float) -> void:
+	c.things.clear()
+	var keys: Dictionary = {}
+	var lead: float = n.edge_at(c.end - s)
+	for x in [c.lo - c.half, 0.5 * (c.lo + s), s + lead]:
+		for w in [-c.half, 0.0, c.half]:
+			keys[key_at((p0 + (along * (float(x) - at) + side * float(w)) / R).normalized(), RenderLook.TILE_GROOVE_LEVEL)] = true
+	for key in keys:
+		var on: Array = _stand_by.get(key, [])
+		spend(on.size())
+		for e in on:
+			if int(e[1]) < 0:
+				continue
+			var d: Vector3 = (e[4] as Vector3) - p0
+			var w: float = absf(d.dot(side)) * R
+			if w >= c.half:
+				continue
+			var x: float = at + d.dot(along) * R
+			if x > s + lead or x < c.lo - c.half or -c.depth_at(x, w) >= STAND_LEFT:
+				continue
+			c.things.append([x - lead, e])
+
+
+## ... and in the frame the edge is at it, it goes from the picture, as World's own trench will take it for good (_stand_cut).
+func _plough_take(c: RenderPlough.Slide, s: float) -> void:
+	for v in c.things:
+		var e: Array = v[1]
+		if float(v[0]) > s or int(e[1]) < 0:
+			continue
+		var mm: MultiMesh = e[0]
+		if not _pl_out.has(mm):
+			_pl_out[mm] = {}
+		var o: Dictionary = _pl_out[mm]
+		if o.has(int(e[1])):
+			continue
+		var t: Transform3D = mm.get_instance_transform(int(e[1]))
+		o[int(e[1])] = [t, e]
+		t.basis = t.basis.scaled(Vector3.ZERO)
+		mm.set_instance_transform(int(e[1]), t)
 
 
 ## Tile k as a draft: the finest wider tile's own ground at this one's points, so nothing changes on screen but the grooves then cut into it. It stands till no view looks at it (fill): the whole tile's

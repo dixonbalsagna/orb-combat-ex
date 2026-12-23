@@ -319647,6 +319647,70 @@
       }
     },
     {
+      "id": "render-plough-lead-required",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/lead"
+          ],
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-plough-unknown-key",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-plough-level-too-coarse",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/level": 2
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/level"
+      }
+    },
+    {
+      "id": "render-plough-corner-below-zero",
+      "schema": "render-plough.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/corner": -0.5
+          },
+          "file": "data/render/plough.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/corner"
+      }
+    },
+    {
       "id": "render-ground-depth-slope-required",
       "schema": "render-ground-depth.schema.json",
       "mutate": [

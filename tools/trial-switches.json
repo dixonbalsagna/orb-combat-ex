@@ -551,6 +551,20 @@
       "to": true
     },
     {
+      "id": "plough",
+      "what": "A body sliding along the ground tears it open as it goes: the ground breaks right in front of them, they lie in it, and the trench falls away behind them to its full depth. Before, the ground stayed whole under them and the trench opened a few steps behind.",
+      "owner": "Rendering (docs/rendering/plough.md; Game Design's ground-that-breaks.md section 1.9)",
+      "file": "data/render/plough.json",
+      "path": [
+        "enabled"
+      ],
+      "from": false,
+      "to": true,
+      "needs": [
+        "trench"
+      ]
+    },
+    {
       "id": "throw_hold",
       "what": "While a fighter you threw flies and slides along the ground, the planet doesn't turn under them: they go straight, and the trench lies where they went.",
       "owner": "Encounter (docs/director/pending/throw-hold)",

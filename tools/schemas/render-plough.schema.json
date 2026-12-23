@@ -1,0 +1,132 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-plough",
+  "title": "render.plough/1",
+  "description": "data/render/plough.json: the ground drawn open up to a sliding body in every frame (RenderPlough; docs/rendering/plough.md). Lengths in body heights (75 units). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "enabled",
+    "front",
+    "back",
+    "lead",
+    "leadOver",
+    "lip",
+    "uneven",
+    "corner",
+    "lie",
+    "fall",
+    "fallFast",
+    "fast",
+    "behind",
+    "ease",
+    "redraw",
+    "level"
+  ],
+  "properties": {
+    "schema": {
+      "const": "render.plough/1"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "front": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "how far ahead of its middle the body reaches"
+    },
+    "back": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 3,
+      "description": "how far behind its middle the body reaches: the depth it lies in is held up to there"
+    },
+    "lead": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "how far past its front the ground breaks open, the trench's whole width at once"
+    },
+    "leadOver": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 10,
+      "description": "over how much of the last of the way that closes evenly to nothing"
+    },
+    "lip": {
+      "type": "number",
+      "minimum": 0.02,
+      "maximum": 3,
+      "description": "over how much it drops there to the depth the body lies in"
+    },
+    "uneven": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "by how much the break lags from place to place, so its edge is ragged"
+    },
+    "corner": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "how much later it breaks out at the trench's sides"
+    },
+    "lie": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 0.3,
+      "description": "how deep the body lies in it"
+    },
+    "fall": {
+      "type": "number",
+      "minimum": 0.02,
+      "maximum": 3,
+      "description": "the length after that in which it falls to the trench's full depth, for a slow body"
+    },
+    "fallFast": {
+      "type": "number",
+      "minimum": 0.02,
+      "maximum": 3,
+      "description": "... and for a fast one"
+    },
+    "fast": {
+      "type": "array",
+      "minItems": 2,
+      "maxItems": 2,
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "description": "units a second: at the first and under, fall; at the second and over, fallFast"
+    },
+    "behind": {
+      "type": "number",
+      "minimum": 0.02,
+      "maximum": 3,
+      "description": "how far behind the place he came down on the ground opens"
+    },
+    "ease": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 12,
+      "description": "ticks in which the ground goes back to the match's own where he leaves it or is taken out of the slide"
+    },
+    "redraw": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 64,
+      "description": "units a body may slide before its opening is worked out again (0: every frame)"
+    },
+    "level": {
+      "type": "integer",
+      "minimum": 3,
+      "maximum": 4,
+      "description": "the coarsest level of the ground's tiles it is drawn in"
+    }
+  }
+}

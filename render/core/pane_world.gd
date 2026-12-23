@@ -1522,6 +1522,12 @@ func ground_drawn(S: SimState, x: float, z: float) -> float:
 	return h if not is_nan(h) else WorldTerrain.groundY(S, x, z)
 
 
+## Where the ground opens in front of a body that ploughs (RenderPlough.edge: its place, width and depth, the way he goes, how far he has gone and still goes), in the frame being drawn: i a fighter of the
+## match, or past them the other fights' body i - fighters.size(). Empty when he doesn't. For VFX's pile and the earth he throws.
+func plough_edge(host: SimHost, i: int, a: float) -> Dictionary:
+	return host.plough.edge(host, i, a)
+
+
 ## A fighter's ground shadow, placed: see _place_shadow. slot: his place in the fight (-1: the other fights' bodies, read by each view).
 func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float, z: float, shown: bool = true, slot: int = -1) -> void:
 	var at: PackedFloat64Array = _shadow_ground(S, wx, y, z, shown, slot)

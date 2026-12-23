@@ -23,7 +23,7 @@ extends SceneTree
 
 const BAR: float = 5.0
 const JUMP: float = 10.0   # ... and how much further than the match's own ground the drawn one may move under him in a tick (the EP, 2026-12-22)
-const BORDER: float = 30.0  # ... and the most it may differ from one tile to the next where the fill hasn't made the next one as fine yet (the slowest fill, two views)
+const BORDER: float = 30.0  # ... and the most it may differ from one tile to the next where the fill hasn't made the next one's ground as fine yet, a copy counting as the tile it was copied from (the slowest fill, two views)
 const LATE: int = 3        # ... and the ticks a piece of trench may be missing from the ground drawn (the EP, 2026-12-22)
 const BACK: int = 1        # ... and the frames a trench taken back may still be seen (the EP, 2026-12-22: the same frame)
 const BESIDE: float = 1.0  # ... and how much the ground beside it may move as its tile comes
@@ -50,6 +50,13 @@ func _initialize() -> void:
 	main.manual = true
 	vpn.add_child(main)
 	_run.call_deferred()
+
+
+## The level the ground drawn at d really comes from: a draft's is a wider tile's, copied, maybe more than once.
+static func _ground_from(tf, d: Vector3, L: int) -> int:
+	while L > 0 and tf._drafts.has(RenderTileField.key_at(d, L)):
+		L = int(tf._draft_of[RenderTileField.key_at(d, L)])
+	return L
 
 
 func _word(dir: int, start: bool, release: bool, held: bool, lvl: int) -> SimIntent:
@@ -387,7 +394,8 @@ func _throw(x: float, d: float, tier: int, what: String) -> void:
 					shorts += 1
 				short = maxf(short, off - jh)
 				var both: int = maxi(int(was[k][4]), int(mesh[1]))
-				if jh > JUMP and jh <= BORDER and int(was[k][4]) != int(mesh[1]) and RenderTileField.key_at(was[k][8], both) != RenderTileField.key_at(dd, both):
+				var from: int = _ground_from(tf, dd, int(mesh[1]))
+				if jh > JUMP and jh <= BORDER and int(was[k][9]) != from and RenderTileField.key_at(was[k][8], both) != RenderTileField.key_at(dd, both):
 					n_border += 1
 					border_most = maxf(border_most, jh)
 					jh = 0.0
@@ -404,7 +412,7 @@ func _throw(x: float, d: float, tier: int, what: String) -> void:
 					hop = jh
 					hop_at = main.host.ticks
 			if not was.has(k) or int(was[k][0]) != main.host.ticks:
-				was[k] = [main.host.ticks, rel[0], rel[1], rel[2], mesh[1], DrawnGround.laid(S, pw, tg, dd), S.storeN, g_drawn, dd]
+				was[k] = [main.host.ticks, rel[0], rel[1], rel[2], mesh[1], DrawnGround.laid(S, pw, tg, dd), S.storeN, g_drawn, dd, _ground_from(tf, dd, int(mesh[1]))]
 			n += 1
 			if absf(gap) > BAR:
 				over += 1
