@@ -102,6 +102,25 @@ static func draw(matchSeed: int) -> Array:
 	return [K_POOL[clampi(a, 0, K_POOL.size() - 1)], K_TOUCHES[clampi(b, 0, K_TOUCHES.size() - 1)]]
 
 
+static func randomOn() -> bool:
+	if not _loaded:
+		_load()
+	return K_RANDOM
+
+
+## A match seed for the host's next quick match, from fresh() (a new seed a call): with the random planet on, one whose draw is not `last`, the planet just played (a player who gets the same one again thinks
+## nothing happened). Off, or a pool that holds nothing else: fresh()'s own. The draw stays a pure function of the seed chosen.
+static func unlike(fresh: Callable, last: int) -> int:
+	var sd: int = int(fresh.call())
+	if not randomOn():
+		return sd
+	for _i in 32:
+		if int(draw(sd)[0]) != last:
+			break
+		sd = int(fresh.call())
+	return sd
+
+
 ## The planet part of a setup that names none: the planet keys (planet, touch, planetGen) to merge into it, or {} when the data's mode is the arena. first: a newcomer's first match (the fixed planet, never the draw).
 static func part(matchSeed: int, first: bool = false) -> Dictionary:
 	if not _loaded:

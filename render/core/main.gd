@@ -223,7 +223,7 @@ func _ready() -> void:
 	ui_hud.haptic_requested.connect(_on_haptic)
 	ui_hud.pause_menu_opened.connect(_on_pause_menu_opened)
 	ui_hud.pause_menu_closed.connect(_on_pause_menu_closed)
-	ui_hud.new_match_requested.connect(func(): start_match(fresh_seed()))
+	ui_hud.new_match_requested.connect(_on_new_match)
 	ui_hud.menu_changed.connect(_on_menu_changed)
 	ui_hud.loading_back_requested.connect(_on_loading_back)
 	ui_hud.build_share_fn = build_share   # the loading bar moves on while the panes are built (UiLoading.overall)
@@ -642,6 +642,22 @@ func _planet_setup() -> Dictionary:
 	return out
 
 
+## The seed of the next quick match: a fresh one, and with the random planet on one that does not draw the planet just played (World's WorldDefault.unlike).
+func _match_seed() -> int:
+	return WorldDefault.unlike(fresh_seed, int(WorldDefault.describe(host.S).planet))
+
+
+## New match on the pause card. With the random planet on it draws one, as the menu's Start does (a setup that named none played the fixed planet); else as before.
+func _on_new_match() -> void:
+	var sd: int = _match_seed()
+	if WorldDefault.randomOn() and not strip_ground and not args.has("planet"):
+		_menu_seed = sd
+		_planet_next = planet_part({"planet_size": _size_picked} if _size_picked != "" else {})
+	start_match(sd)
+	_planet_next = {}
+	_menu_seed = -1
+
+
 ## The planet a menu's choices name, as the match's setup keys (planet, planetGen, touch, arena); {} while they name none (the menu has no such choice yet: the campaign's and the planet picker's
 ## choices will carry `planet`). The one place that reads it, for the early start (_on_menu_changed) and for Start (_on_menu_started), so the two always agree.
 func planet_part(cfg: Dictionary) -> Dictionary:
@@ -652,7 +668,7 @@ func planet_part(cfg: Dictionary) -> Dictionary:
 				out[k] = cfg[k]
 	elif WorldDefault.planetDefault():   # A-WORLD-01: a menu that names no planet plays the round planet, the data's (data/biomes/world.json): the fixed one for a first match, else a quick match's draw
 		if _menu_seed < 0:
-			_menu_seed = fresh_seed()
+			_menu_seed = _match_seed()
 		out = WorldDefault.part(_menu_seed, not ui_hud.first_match_played())   # the first match ever (kept across sessions by the HUD, in the settings store) plays the fixed planet, the later ones draw
 	if not out.is_empty() and cfg.has("planet_size"):
 		out["planetSize"] = str(cfg["planet_size"])   # the setup's size row (World's sizes.json; GW1c): medium is today's planet
@@ -1631,7 +1647,7 @@ func _on_pause_menu_closed(_reason: String) -> void:
 func _on_menu_started(cfg: Dictionary) -> void:
 	var two: bool = int(cfg.get("players", 1)) == 2
 	var ai := {"p1": false, "p2": not two}
-	var sd: int = _menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else fresh_seed()   # the seed the planet was drawn from, when the menu has drawn one
+	var sd: int = _menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else _match_seed()   # the seed the planet was drawn from, when the menu has drawn one
 	_menu_seed = sd
 	_planet_next = planet_part(cfg)
 	_ai_level = str(cfg.get("ai_level", ""))
@@ -1672,7 +1688,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
 ## Play over a network: what Netcode's link asks of the game (net/lan_link.gd). The match the menu's choices make, as {seed, setup}:
 ## Start's planet and fighters, no intro (a network match plays none) and the computer's level named, so both PCs play it at one.
 func lan_match(cfg: Dictionary) -> Dictionary:
-	var sd: int = _menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else fresh_seed()
+	var sd: int = _menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else _match_seed()
 	_menu_seed = sd
 	_planet_next = planet_part(cfg)
 	_size_picked = str(cfg.get("planet_size", ""))
