@@ -416,7 +416,7 @@ static func openingHover(S: SimState) -> Array:
 	if most <= 0.0 or float(c.get("touchClear", 0.0)) <= 0.0 or S.planetRing.is_empty() or S.fighters.size() != 2:
 		return []
 	if S.planetRing.get("named", false):
-		most = maxf(most, float(WorldStarts.data().get("levelBH", 0.0)) * WorldStarts.BH)
+		most = maxf(most, float(WorldStartData.data().get("levelBH", 0.0)) * WorldStartData.BH)
 	var a: float = WorldWater.builtFloorAt(S, S.fighters[0].x)
 	var b: float = WorldWater.builtFloorAt(S, S.fighters[1].x)
 	if absf(a - b) <= most:

@@ -4,11 +4,9 @@ extends RefCounted
 ## so it is the same on every PC. It answers with a `setup.arena` (WorldRingPick.arenaOf): the match reads only that. Off (data/biomes/starts.json) no menu asks.
 ## The good ground lies ahead of player one: beyond the rival, the way the arena's columns run.
 
-const PATH := "res://data/biomes/starts.json"
-const SCHEMA := "biomes.starts/1"
 const BAKED := "res://data/biomes/starts-baked.json"
 const BAKED_SCHEMA := "biomes.starts-baked/1"
-const BH := 75.0
+const BH := WorldStartData.BH
 const LAVA := "lava field"
 const RIFT := "rift"
 const FOLDED := "folded range"
@@ -24,46 +22,20 @@ const LOT_REACH := 400.0   # units past a building's own half diagonal that its 
 const BUILT_NEAR := 6000.0 # a place whose centre is this far past its radius from every 2000 units of a line cannot put a building on it
 const CARDS: Array = [[FOLDED], [LAVA, RIFT], [WORN, OLD_HIGH], [SEA_BED], [BEDS]]   # Game Design's five, one for each family of ground
 
-static var _d: Dictionary = {}
-static var _loaded: bool = false
-static var _errors: Array = []
 static var _baked: Dictionary = {}
 static var _bakedLoaded: bool = false
 
 
 static func data() -> Dictionary:
-	if not _loaded:
-		_load()
-	return _d
+	return WorldStartData.data()
 
 
 static func dataErrors() -> Array:
-	if not _loaded:
-		_load()
-	return _errors
+	return WorldStartData.dataErrors()
 
 
 static func enabled() -> bool:
 	return data().get("enabled", false) == true
-
-
-static func _load() -> void:
-	_loaded = true
-	_errors = []
-	_d = {}
-	var f := FileAccess.open(PATH, FileAccess.READ)
-	if f == null:
-		_errors.append("starts.json: cannot open " + PATH)
-		return
-	var j = JSON.parse_string(f.get_as_text())
-	if not (j is Dictionary) or j.get("schema", "") != SCHEMA:
-		_errors.append("starts.json: not a %s object" % SCHEMA)
-		return
-	for k in ["points", "bearings", "keep", "enough", "stepBH", "levelBH", "standDeg", "patchBH", "first", "any", "sea", "town", "repeat"]:
-		if not j.has(k):
-			_errors.append("starts.json: no " + k)
-			return
-	_d = j
 
 
 ## The baked answers (data/biomes/starts-baked.json, written by sim/world/tools/starts_bake.gd): {} when the file is missing or not one.
