@@ -212,6 +212,11 @@
     "lineFrom": 3.0,
     "deg": 0.1
   },
+  "throwHold": {
+    "enabled": false,
+    "mostTicks": 240,
+    "_note": "The throw holds the line (22 December 2026; docs/director/pending/throw-hold). On: from the tick a full hold toward is let go at a rival on the ground until the thrown body has stopped, the ring doesn't turn (docs/world/ring-any-angle/game-design.md section 17). A swing that's running eases out over restOut and ends with the blow's hit-stop, and one asked for meanwhile is dropped, not kept. Another blow that sends the body on ends it, and so does mostTicks from the throw's landing, for a body that never comes to rest. Off: the ring turns under the slide as before."
+  },
   "restOut": 10,
   "stallTicks": 1200
 }

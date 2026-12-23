@@ -939,6 +939,8 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/beam_trial_check.gd -- --ci'
       - name: 'The throw (right stick toward, held to the top, on a standing rival: along the ground at every tier; into a building only when its near wall is within 10 body heights as the stick is let go; its switch off, across as before; Encounter, CI size)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/ground_throw_check.gd -- --ci'
+      - name: "The throw holds the line (behind its switch: the ring doesn't turn from a throw's release until the body has stopped; Encounter, CI size, under a minute)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/throw_hold_check.gd -- --ci'
 
 
   # The audio and VFX checks (A-CODE-04: the owners' answers, 2026-11-14): each is a headless script that ends with a non-zero exit when a check fails; tools/gate.mjs adds the SCRIPT ERROR count.

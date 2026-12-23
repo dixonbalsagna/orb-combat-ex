@@ -278,7 +278,31 @@ static func restRule(S: SimState) -> String:
 			return "grab"
 		if f.interior != null:
 			return "tower"
+	if DirStick.lineHeld(S):
+		return "throw"
 	return ""
+
+
+static var holdForce: int = -1   # tools: 1 the throw's hold on, 0 off, -1 the data's
+
+
+## The throw holds the line (throwHold, off): no swing starts, and one that's running eases out, from the tick a throw along the ground is let go until the body has stopped (DirStick.lineHeld).
+static func throwHoldOn() -> bool:
+	return holdForce == 1 if holdForce >= 0 else bool(cfg().get("throwHold", {}).get("enabled", false))
+
+
+## The stick is let go for a throw: the running swing eases out from this very tick, in the usual restOut.
+static func throwLetGo(S: SimState) -> void:
+	var sw = S.swing
+	if sw != null and sw.active and DirStick.lineHeld(S) and (not _resting(sw) or sw.ticks - sw.tau > float(cfg().restOut)):
+		SimSwing.rest(S, int(cfg().restOut))
+
+
+## Its blow lands. The hit-stop stops the line with everything else, and what's left of the ease mustn't come after it, under the slide: the swing ends here.
+## (Not where another pair shares the line: theirs goes on, so it eases on through this pair's hit-stop.)
+static func thrown(S: SimState) -> void:
+	if throwHoldOn() and S.swing != null and (S.stage == null or S.stage.split):
+		SimSwing.halt(S)
 
 
 # ---- the place list (World's, when it lands) ---------------------------------------------------------------
@@ -864,6 +888,7 @@ static func atLaunch(S: SimState, A, D, force: float, tilt: int = 0) -> void:
 	_lmPick = null
 	if not on(S):
 		return
+	DirStick.throwTaken(S, D)
 	if lmOn():
 		# brief 3: the landmarks behind the fight go to the planner; the swing is decided by its pick (atPlanned). A stick held down keeps it here.
 		if restRule(S) == "" and _flyingByChoice(S) == null and tilt != 4 and tilt != 5 and tilt != 6:   # (no force floor: the planned flight decides what fits)

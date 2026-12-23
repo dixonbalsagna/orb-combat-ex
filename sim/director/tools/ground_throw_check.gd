@@ -555,6 +555,7 @@ func _slopes(ci: bool) -> void:
 	var tells: Dictionary = {}
 	var all: int = 0
 	var far: float = 0.0
+	DirSwing.holdForce = 0   # (with swing.json throwHold on nothing turns behind them: throw_hold_check)
 	for tier in [1, 2, 3, 4]:
 		for q in (at if not ci else [at[2], at[at.size() - 3]]):
 			for turn in ([60.0] if ci else [60.0, -60.0]):
@@ -569,6 +570,7 @@ func _slopes(ci: bool) -> void:
 					tells[tier] = true
 				far = maxf(far, absf(r.ang - want))
 				all += 1
+	DirSwing.holdForce = -1
 	spots = own
 	ok(hits == all and tells.size() == 4, "the world turning as the blow lands, tiers 1 to 4: %d of %d within 1 degree of 20 to the ground as it lies (the worst %.1f off); in %d of them the line it ends on would give another angle, at %d tiers" % [hits, all, far, told, tells.size()])
 

@@ -37,6 +37,11 @@ static func inStruggle(S: SimState, f) -> bool:
 	return cb != null and cb.args.has("sOpen") and f == (ex.D if cb.args.w == "A" else ex.A)
 
 
+## DirStick.lineHeld: a throw along the ground is on its way, and the ring's line waits for the body to stop (SimSwing.ask).
+static func lineHeld(S: SimState) -> bool:
+	return _d("stick.gd").lineHeld(S)
+
+
 ## DirBands.pending: f's approach is on, from his press to its arrival (the well's draw waits for it).
 static func approaching(f) -> bool:
 	return _d("bands.gd").pending(f)

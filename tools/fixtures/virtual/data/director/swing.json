@@ -150,6 +150,10 @@
     "lineFrom": 3.0,
     "deg": 0.1
   },
+  "throwHold": {
+    "enabled": false,
+    "mostTicks": 240
+  },
   "restOut": 10,
   "stallTicks": 1200,
   "buildings": {

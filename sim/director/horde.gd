@@ -1616,6 +1616,7 @@ const T_YN: int = 62
 const T_TW: int = 80     # (a fight's, not the pack's: DirStick's throw) the tick a throw sent this fighter, plus 1, until the first tick up and in control again; 0 none. Sized only with the throw on
 const T_UX: int = 81     # ... where that fighter stood as the stick was last let go: its strip x in whole units, plus 1; 0 none waiting to land. A full hold toward only (DirStick._throwLetGo)
 const T_US: int = 82     # ... 1 when the rival was on the ground at that moment (DirStick._grounded)
+const T_TL: int = 83     # ... the flight a throw sent this fighter on: its launchN, plus 1; 0 none yet; -1 over, another blow took it on its way (DirStick.lineHeld). Written only with swing.json throwHold on
 const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down"]
 const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
 

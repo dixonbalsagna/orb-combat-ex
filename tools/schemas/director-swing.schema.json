@@ -105,6 +105,17 @@
       "type": "integer",
       "minimum": 0
     },
+    "throwHold": {
+      "type": "object",
+      "description": "The ring's line holds still for a body thrown along the ground (22 December 2026), off on main.",
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "mostTicks": {"type": "integer", "minimum": 30, "maximum": 1200, "description": "The hold's longest, from the throw's landing."}
+      },
+      "required": ["enabled", "mostTicks"],
+      "patternProperties": {"^_": {}},
+      "additionalProperties": false
+    },
     "restOut": {
       "type": "integer",
       "minimum": 0
@@ -812,6 +823,7 @@
     "tall",
     "tension",
     "terrain",
+    "throwHold",
     "timing",
     "buildings"
   ]

@@ -768,12 +768,42 @@ const THROWN_LEAST: int = 30   # a throw's blow and its send are a few ticks apa
 ## tick free with no stun ends it, or the first in a brawl on which they can throw a blow (a brawl that took them as they rose is a fight they're in).
 static func _thrownTick(S: SimState, f) -> void:
 	var at: int = DirHorde._tg(f, DirHorde.T_TW)
+	if at != 0 and f.state == "launched" and DirHorde._tg(f, DirHorde.T_TL) == 0 and DirSwing.throwHoldOn():
+		DirHorde._ts(f, DirHorde.T_TL, f.launchN + 1)   # the flight this throw sent them on (lineHeld)
 	if at == 0 or f.stunTicks > 0 or S.tick - (at - 1) < THROWN_LEAST:
 		return
 	var ex = DirBrawl.exOf(S)
 	var fights: bool = f.state == "locked" and ex != null and DirBrawl.isBrawl(ex) and ex.branch == "" and (DirBrawl._free(S, f) or DirBrawl._g(f, DirBrawl.LINE) != 0)
 	if f.state == "free" or f.state == "charging" or fights:
 		DirHorde._ts(f, DirHorde.T_TW, 0)
+
+
+## Is the ring's line held still for a throw (swing.json throwHold)? From the tick a full hold toward is let go at a rival on the ground, over the blow on its way and the flight and the
+## slide it sends them on, until they've stopped, another blow takes them on the way (throwTaken), or the throw is mostTicks old. The trench is cut on the line as it lies behind the body,
+## so a line that turned under the slide left it beside where they went (Combat, docs/combat/the-throw.md section 11). Read only.
+static func lineHeld(S: SimState) -> bool:
+	if not throwOn(S) or not DirSwing.throwHoldOn():
+		return false
+	var all: Array = S.fighters if S.stage == null or S.stage.split else SimStage.bodies(S)   # two pairs on one line: a throw in either fight holds it
+	for k in range(all.size()):
+		var f = all[k]
+		if DirHorde._tg(f, DirHorde.T_US) == 1:   # let go, and not landed yet: it will be a throw, by _fullSend's own rule
+			var o = all[k ^ 1]   # (the rival: a fight's two are side by side)
+			if DirHorde._tg(o, DirHorde.T_TW) == 0 and not DirBury.buried(o) and not WorldTerrain.seaAt(S, o.x):
+				return true
+		var at: int = DirHorde._tg(f, DirHorde.T_TW)
+		if at == 0 or S.tick - (at - 1) >= int(DirSwing.cfg().throwHold.mostTicks):
+			continue
+		var fl: int = DirHorde._tg(f, DirHorde.T_TL)
+		if (fl == 0 and S.tick - (at - 1) < THROWN_LEAST) or (f.state == "launched" and f.launchN == fl - 1):
+			return true
+	return false
+
+
+## Another blow sends a body that's still on its throw (a chase's catch): the throw is over, and that send's swing is its own.
+static func throwTaken(S: SimState, o) -> void:
+	if throwOn(S) and DirSwing.throwHoldOn() and o.state == "launched" and DirHorde._tg(o, DirHorde.T_TL) > 0:
+		DirHorde._ts(o, DirHorde.T_TL, -1)
 
 
 ## The tick the stick is let go, for the throw: a hold toward at its top stage keeps where the thrower stood (a building counts by that: a held strike closes in
@@ -833,6 +863,9 @@ static func _fullSend(S: SimState, ex, f, o, dir: int) -> void:
 	if along:
 		fam = "throw"
 		DirHorde._ts(o, DirHorde.T_TW, S.tick + 1)
+		if DirHorde._tg(o, DirHorde.T_TL) != 0:
+			DirHorde._ts(o, DirHorde.T_TL, 0)   # (this throw's flight, not the last one's)
+		DirSwing.thrown(S)
 	SimFx.cue(S, f, "stick_full_send", NAMES[dir], fam)
 	var extra: Dictionary = {"sends": sends, "share": "fullB"}
 	if dir == DOWN and fam != String(c.get("downOnGround", "bury")) and bool(c.get("craterSlam", false)):
@@ -959,6 +992,7 @@ static func tick(S: SimState, dt: float) -> void:
 			_throwOver(S, f)
 			if i.rsRelease:
 				_throwLetGo(S, f, i)
+				DirSwing.throwLetGo(S)
 		_carry(S, f)
 		if i.rsCancel:
 			_cancel(S, f)

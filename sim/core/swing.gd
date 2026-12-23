@@ -34,6 +34,8 @@ static func data() -> Dictionary:
 static func ask(S: SimState, a: Dictionary) -> bool:
 	if S.frame == null or S.swing == null or S.swing.motion == "off" or S.beams.size() > 0 or SimStage.halts(S) or float(a.get("deg", 0.0)) == 0.0 or SimRings.holds(S):   # (two rings: a rejoining ring takes only its own swing)
 		return false
+	if SimDir.lineHeld(S):   # a body thrown along the ground is on its way: nothing starts, and what waited for a rest goes
+		return false
 	var sw = S.swing
 	var deg: float = float(a.deg)
 	var cause: String = String(a.get("cause", "launch"))
@@ -192,6 +194,13 @@ static func rest(S: SimState, ticks_: int) -> void:
 	sw.tau = 0.0
 	sw.left = sw.way * sw.deg
 	sw.restT = -1
+
+
+## The running swing ends here with no ease, and what waited for its rest goes. For a tick after which the line stands still anyway: a throw's landing, whose hit-stop holds it (DirSwing.thrown).
+static func halt(S: SimState) -> void:
+	S.swing.nextDeg = 0.0
+	if S.swing.active:
+		_stop(S)
 
 
 ## The rate law now, no ease: the moment a fighter becomes standing (Game Design 11, an early landing). The tick does this by itself; for a director's own landing.

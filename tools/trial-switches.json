@@ -551,6 +551,16 @@
       "to": true
     },
     {
+      "id": "throw_hold",
+      "what": "While a fighter you threw flies and slides along the ground, the planet doesn't turn under them: they go straight, and the trench lies where they went.",
+      "owner": "Encounter (docs/director/pending/throw-hold)",
+      "file": "data/director/swing.json",
+      "path": ["throwHold", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["ground_throw"]
+    },
+    {
       "id": "throw_open",
       "what": "When a fighter is thrown along the ground, the picture stays with them all the way to where they stop: the screen splits as they go, with the ground under them and the trench behind them in view. Against the computer, the thrown fighter's side is the large one.",
       "owner": "Camera (docs/camera/pending/throw-open)",
