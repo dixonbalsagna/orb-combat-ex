@@ -6,6 +6,7 @@ extends Node3D
 
 const BODY_W_BH := 0.7               # a fighter's outline, taken as a box, body heights
 const BODY_H_BH := 1.0
+const LYING := Vector3(1.1, 0.15, 0.6)      # a sliding body's box: how wide, how far above its ground it starts, how tall, body heights
 const COVERED := 1.0 / 3.0           # over this much of it hidden, he is covered
 const BEHIND := 40.0                 # where a piece over the limit goes: this far behind his line
 const PIECE_SHADE := 0.72            # the faces turned from the camera
@@ -103,7 +104,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 			p.y0 = _ground(S, p.x0, p.z0)
 			p.y1 = _ground(S, p.x1, p.z1)
 		var turn := Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
-		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top])
+		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat])
 	for i in range(plough.runs.size()):      # the pile rides at the front, jostling as it goes
 		var run = plough.runs[i]
 		if run == null or run.pile.is_empty():
@@ -129,8 +130,8 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 			var jig: float = sin(float(plough.tick) * 0.45 + float(k) * 2.1)
 			var turn := Basis(Vector3(0.0, 0.0, 1.0), -run.dir * (0.25 + 0.3 * h.up) + 0.12 * jig) * Basis(Vector3(0.0, 1.0, 0.0), h.rot)
 			var rise: float = clampf(float(plough.tick - run.born + 1) / maxf(float(VfxPlough.cfg()["rise_ticks"]), 1.0), 0.0, 1.0)      # it comes up out of the ground
-			list.append([x, _ground(S, x, z) + high * h.up * rise + h.size * (0.08 - 0.45 * (1.0 - rise)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top])
-	_keep_readable(plough, S, list)
+			list.append([x, _ground(S, x, z) + high * h.up * rise * h.flat + h.size * (0.08 - 0.45 * (1.0 - rise) - 0.55 * (1.0 - h.flat)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top, h.flat])
+	_keep_readable(plough, S, list, cam_x)
 	var n: Array = [0, 0]
 	var meshes: Array = [clods.multimesh, sods.multimesh]
 	drawn = 0
@@ -139,7 +140,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 		var mm: MultiMesh = meshes[which]
 		if n[which] >= mm.instance_count:
 			continue
-		mm.set_instance_transform(n[which], Transform3D((e[5] as Basis) * Basis.from_scale(_lumpy(float(e[3]))), Vector3(SimWrap.sdx(cam_x, e[0]), e[1], e[2])))
+		mm.set_instance_transform(n[which], Transform3D((e[5] as Basis) * Basis.from_scale(_lumpy(float(e[3])) * Vector3(1.0, float(e[8]), 1.0)), Vector3(SimWrap.sdx(cam_x, e[0]), e[1], e[2])))
 		mm.set_instance_color(n[which], e[6])
 		mm.set_instance_custom_data(n[which], e[7])
 		n[which] += 1
@@ -155,14 +156,25 @@ static func _lumpy(size: float) -> Vector3:
 	return Vector3(0.8 + 0.45 * a, 0.72 + 0.5 * b, 1.0) * size
 
 
+## How far above the match's height the pane draws this body (down, in Rendering's plough: it lies in the open ground). 0 with no pane.
+func _drawn_off(i: int, f, cam_x: float) -> float:
+	var views = _pane.get("fighter_views") if _pane != null else null
+	var mats = _pane.get("mats") if _pane != null else null
+	if views == null or mats == null or i >= views.size():
+		return 0.0
+	return mats.sag(SimWrap.sdx(cam_x, f.x), views[i].depth) - views[i].sag
+
+
 ## Camera-side pieces over a fighter: they may hide up to a third of him, and more only while he may be covered. The rest pass behind.
-func _keep_readable(plough: VfxPlough, S: SimState, list: Array) -> void:
+func _keep_readable(plough: VfxPlough, S: SimState, list: Array, cam_x: float = 0.0) -> void:
 	var bh: float = VfxSkidSteps.BH
 	for i in range(mini(4, S.fighters.size())):
 		var f = S.fighters[i]
-		var w: float = BODY_W_BH * bh
-		var tall: float = BODY_H_BH * bh
+		var lies: bool = f.state == "down" or (f.state == "launched" and f.slide > 0.0)
+		var w: float = (LYING.x if lies else BODY_W_BH) * bh
+		var tall: float = (LYING.z if lies else BODY_H_BH) * bh
 		var free: bool = plough.may_cover(i, S)
+		var y: float = f.y + _drawn_off(i, f, cam_x) + (LYING.y * bh if lies else 0.0)      # the match gives his feet: the box stands on them
 		var hid: float = 0.0
 		for e: Array in list:
 			if e[2] <= f.z:
@@ -170,7 +182,7 @@ func _keep_readable(plough: VfxPlough, S: SimState, list: Array) -> void:
 			var dx: float = SimWrap.sdx(f.x, e[0])
 			var half: float = float(e[3]) * 0.5
 			var ox: float = minf(dx + half, w * 0.5) - maxf(dx - half, -w * 0.5)
-			var oy: float = minf(e[1] + half * 0.6, f.y + tall * 0.5) - maxf(e[1] - half * 0.6, f.y - tall * 0.5)
+			var oy: float = minf(e[1] + half * 0.6 * e[8], y + tall) - maxf(e[1] - half * 0.6 * e[8], y)
 			if ox <= 0.0 or oy <= 0.0:
 				continue
 			var share: float = ox * oy / (w * tall)

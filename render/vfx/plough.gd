@@ -21,6 +21,8 @@ const DEFAULTS: Dictionary = {
 	"turf_share": 0.22,                  # pieces that are flaps of turf, grass up
 	"grass_face": 0.12,                  # and of the clods, those with grass on a face: about one in three carry grass in all
 	"bright": ["forest", "jungle"],      # biomes whose turf takes the brighter grass
+	"sand_flat": 0.6,                    # on sand the pile is wider than high: this share of a lump's height
+	"sand_size": 1.3,                    # and this much larger
 	"touch_dust": [0.5, 0.6, 0.6],       # the touch's own cloud under a plough: its puffs' count, size and life, so the trail has room (earth.gd)
 	"size_bh": [0.65, 0.48, 0.28],        # a piece's length at the touch's speed: ahead, sides, behind
 	"size_stop": 0.6,                   # and the share of it left by the stop
@@ -60,6 +62,7 @@ class Piece:
 	var y0: float = NAN              # the drawn ground where it leaves and lands, read once by the view
 	var y1: float = NAN
 	var lift: float = 0.0      # a lump of the pile at rest sits this far up the heap
+	var flat: float = 1.0      # its height against its width
 	var on_line: bool = false        # it comes down where the body has yet to go: the body takes it up again
 	var slot: int
 
@@ -71,6 +74,7 @@ class Heap:
 	var size: float
 	var turf: bool
 	var rot: float
+	var flat: float = 1.0
 	var top: Color
 	var side: Color
 
@@ -208,12 +212,14 @@ func _ground_kind(S: SimState, f) -> Array:
 	return [cls, id, kind_of(cls, id)]
 
 
-## What the ground gives: turf and clods off soil and grass, chips where the rock shows and off roads, plates off ice, lumps off snow,
-## nothing off sand. (The clods' rule, lips.gd; kept here too so the two land apart.)
+## What the ground gives: turf and clods off soil and grass, chips where the rock shows and off roads, plates off ice, lumps off snow.
+## Sand heaps at the front and throws nothing (its own dust does): the heap hides the thin tip of the cut.
 static func kind_of(cls: String, id: int) -> String:
 	var name: String = RenderBiomeLook.name_of(id)
-	if cls == "sand" or name == "desert" or name == "beach" or cls == "water":
+	if cls == "water":
 		return ""
+	if cls == "sand" or name == "desert" or name == "beach":
+		return "sand"
 	if cls == "ice":
 		return "plate"
 	if cls == "snow" or name == "snow":
@@ -235,6 +241,9 @@ static func colours(rng: SimRng, kind: String, id: int, turf: bool) -> Array:
 		grass = VfxSkid.pal_of(id)["lit"]
 	var soil: Color = tones[1]
 	match kind:
+		"sand":
+			var surf: Color = tones[2] if RenderBiomeLook.name_of(id) == "desert" else VfxSkid.pal_of(id)["top"]
+			return [_lit(surf), surf.lerp(soil, 0.45)]
 		"chip":
 			var rock: Color = tones[2] if rng.range_(0.0, 1.0) < 0.5 else tones[3]
 			return [_lit(rock), rock]
@@ -271,6 +280,12 @@ func _heap(S: SimState, f, slot: int, run: Run, tier: int) -> void:
 		h.size = bh * rng.range_(0.45, 0.82) * (1.0 - 0.3 * a)
 		h.turf = g[2] == "clod" and rng.range_(0.0, 1.0) < float(cfg()["turf_share"])
 		h.rot = rng.range_(-0.7, 0.7)
+		if g[2] == "sand":
+			h.flat = float(cfg()["sand_flat"])
+			h.size *= float(cfg()["sand_size"])
+			h.rot *= 0.3
+			h.ahead = bh * lerpf(-0.3, 0.25, (float((k * 7) % n) + 0.5) / float(n))      # across the edge and evenly along it, the near side too: that is where the tip shows
+			h.z = half * lerpf(-0.45, 0.9, (float((k * 5) % n) + 0.5) / float(n))
 		var cols: Array = colours(rng, g[2], g[1], h.turf)
 		h.top = cols[0]
 		h.side = cols[1]
@@ -292,7 +307,7 @@ func _throw(S: SimState, f, slot: int, tier: int, u: float) -> void:
 	var c: Dictionary = cfg()
 	var g: Array = _ground_kind(S, f)
 	var kind: String = g[2]
-	if kind == "":
+	if kind == "" or kind == "sand":
 		return
 	var bh: float = VfxSkidSteps.BH
 	made += 1
@@ -402,6 +417,7 @@ func _lying(run: Run, h: Heap) -> Piece:
 	p.size = h.size
 	p.turf = h.turf
 	p.rot = h.rot
+	p.flat = h.flat
 	p.top = h.top
 	p.side = h.side
 	return p

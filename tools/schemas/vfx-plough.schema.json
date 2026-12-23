@@ -34,10 +34,14 @@
     "edge_bh",
     "close_bh",
     "rise_ticks",
-    "touch_dust"
+    "touch_dust",
+    "sand_flat",
+    "sand_size"
   ],
   "properties": {
     "version": {"const": 1},
+    "sand_flat": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+    "sand_size": {"type": "number", "exclusiveMinimum": 0},
     "turf_share": {"type": "number", "minimum": 0, "maximum": 1},
     "grass_face": {"type": "number", "minimum": 0, "maximum": 1},
     "bright": {"type": "array", "items": {"type": "string"}},

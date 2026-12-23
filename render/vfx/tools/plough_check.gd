@@ -79,7 +79,9 @@ func _plough_rows() -> void:
 	_check(four.pieces.map(tag) == again.pieces.map(tag), "the same slide throws the same pieces twice")
 	_check(wrote[0] == 0, "nothing the sim hashes is written")
 	_check(four.runs[0] != null and four.runs[0].pile.is_empty() and four.pieces.size() <= int(c["cap"]), "the pile comes to rest at the stop, %d pieces held (%d at most)" % [four.pieces.size(), int(c["cap"])])
-	_check(slide.call(3, "sand", false).made == 0 or VfxPlough.kind_of("sand", RenderBiomeLook.id_of("forest")) == "", "sand throws none of these (its own dust does)")
+	var sand = slide.call(3, "sand", false)
+	var heap: Array = sand.pieces.filter(func(p): return p.flat < 1.0)
+	_check(sand.made == 0 and not heap.is_empty(), "sand throws none of these (its own dust does) and heaps at the front, %d wide low lumps" % heap.size())
 	_check(slide.call(3, "turf", true).made == 0, "a skid on the feet ploughs nothing")
 
 	# where turf tears: the wall's own earth, grass on about one in three
