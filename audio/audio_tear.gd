@@ -54,7 +54,7 @@ func begin(events: Array) -> void:
 ## nothing strikes the body and the tear is that sound, so it makes no hit and does not duck the bed. A blow (it shows a number)
 ## is not wear; nor is what a landing, a bounce, a wall or a rim takes (they land, shake or dig on the same tick).
 func wear(S: SimState, e) -> bool:
-	if String(e.type) != "damage" or not enabled() or bool(e.number) or String(e.kind) != "impact":
+	if String(e.type) != "damage" or not enabled() or e.get("number") != false or String(e.kind) != "impact":      # an event that says nothing of a number is a blow
 		return false
 	var i: int = int(e.victim)
 	if not _tracks.has(i):
