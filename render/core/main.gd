@@ -1367,7 +1367,12 @@ func _hud_anchor(slot: int) -> Dictionary:
 		return {"pos": Vector2.ZERO, "h": 0.0, "visible": false}
 	if split_frame != null:
 		var a: float = host.alpha()
-		return split_frame.hud_anchor(slot, host.fighter_x(slot, a), host.fighter_pose(slot, a).y, host.fighter_z(slot, a))
+		var rec: Dictionary = split_frame.hud_anchor(slot, host.fighter_x(slot, a), host.fighter_pose(slot, a).y, host.fighter_z(slot, a))
+		# In a split each half draws the other fighter too: where they are in this one, for what must keep clear of both (UI's control list).
+		if slot < 2 and fighter_views.size() >= 2 and split_frame.two_up():
+			var o: int = 1 - slot
+			rec["other"] = split_frame.hud_anchor(slot, host.fighter_x(o, a), host.fighter_pose(o, a).y, host.fighter_z(o, a))
+		return rec
 	var torso: Vector3 = fighter_views[slot].global_position + Vector3(0.0, FighterView.PIVOT_Y, 0.0)
 	if cam_rig.is_position_behind(torso):
 		return {"pos": Vector2.ZERO, "h": 0.0, "visible": false}

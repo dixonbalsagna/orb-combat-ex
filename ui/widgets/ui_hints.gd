@@ -439,6 +439,7 @@ static func _wrap_teach(m: UiFighterModel, all: Array, avail: float, fs: int, gh
 			if long:
 				rr["note"] = ""   # already in the words
 			if i > 0:
+				rr["cont"] = true   # the rest of the row above's words: plan() never cuts between the two
 				rr["acts"] = []
 				rr["cell"] = ""   # no glyph on this line: nothing to ring or mark
 				rr["held"] = false
@@ -514,6 +515,9 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 			if (r["acts"] as Array).has("guard"):
 				must += 1
 		cap = maxi(cap, must)
+	# Never half a row's words: where the last line that fits is inside a wrapped row, the whole row goes.
+	while cap > 0 and cap < all.size() and bool((all[cap] as Dictionary).get("cont", false)):
+		cap -= 1
 	var shown: Array = all.slice(0, maxi(cap, 0))
 	if shown.is_empty():
 		return out

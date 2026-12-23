@@ -162,7 +162,7 @@ static func patch(hud: UiHud, S, input_hub = null) -> void:
 				hud.hub.patch(i, lp)
 		hud.hub.patch(i, {
 			"name": str(f.id), "ai": f.ai != null, "stance": int(f.stance), "tier": tier, "momentum": into,
-			"charge": float(f.ki), "hidden": bool(f.hidden), "charging": str(f.state) == "charging", "flung": str(f.state) == "launched",
+			"charge": float(f.ki), "hidden": bool(f.hidden), "charging": str(f.state) == "charging", "flung": str(f.state) == "launched", "floored": str(f.state) in ["down", "dropped", "juggled"],
 			"ego": ego, "aura": str(f.aura), "wear": wear,
 			# A form is ready while the sim says so (f.act.formReady, I2a): the prompt does not wait for, or depend on, the transform_ready event.
 			"horde_stage": _horde_stage(S, i),

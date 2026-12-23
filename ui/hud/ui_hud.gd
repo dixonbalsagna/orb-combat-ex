@@ -6262,10 +6262,17 @@ func _legend_covers(m: UiFighterModel) -> bool:
 			hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
 		var near := false
 		for i in range(mini(2, hub.models.size())):
-			var bb: Rect2 = UiHints.body_box(_anchor(i), layout.vp)
-			if bb.size.x > 0.0:
-				bodies.append(bb)
-				near = near or bb.intersects(hr) or bb.intersects(layout.guide_beside[s])   # a body outside the column cannot be under the box at home
+			var a: Dictionary = _anchor(i)
+			# Each fighter where their own half draws them and, in a split, where that half draws the other fighter too (the host's "other").
+			var seen: Array = [[a, hub.models[i]]]
+			var also: Dictionary = a.get("other", {})
+			if not also.is_empty() and bool(also.get("visible", true)) and hub.models.size() >= 2:
+				seen.append([also, hub.models[1 - i]])
+			for pair in seen:
+				var bb: Rect2 = _legend_body(pair[0], pair[1].flung or pair[1].floored)
+				if bb.size.x > 0.0:
+					bodies.append(bb)
+					near = near or bb.intersects(hr) or bb.intersects(layout.guide_beside[s])   # a body outside the column cannot be under the box at home
 		if near or bool(_lc_hide[s]) or float(_lc_dx[s]) != 0.0:
 			box = UiHints.screen_box(m, hr, layout.s, _legend_o(m, s))
 	if box.size.x <= 0.0:
@@ -6302,6 +6309,16 @@ func _legend_covers(m: UiFighterModel) -> bool:
 	return bool(_lc_hide[s])
 
 
+## A fighter as the legend keeps clear of them. Standing: the torso box the chips use (UiHints.body_box). Thrown or floored (`prone`), the body lies along the
+## ground, far wider than that box, and a legend that had moved stood flush against it, over the legs: a body height to either side, and down past the feet.
+func _legend_body(an: Dictionary, prone: bool) -> Rect2:
+	var torso: Rect2 = UiHints.body_box(an, layout.vp)
+	if torso.size.x <= 0.0 or not prone:
+		return torso
+	var tall: float = float(an["h"])
+	return Rect2((an["pos"] as Vector2) - Vector2(tall, tall * 0.6), Vector2(tall * 2.0, tall * 1.5))
+
+
 ## Whether a legend box meets any body (with a little room round it).
 func _legend_hits(box: Rect2, bodies: Array) -> bool:
 	var mg: float = 8.0 * layout.s
@@ -6316,7 +6333,7 @@ func _legend_shift(box: Rect2, bodies: Array, s: int) -> float:
 	var mg: float = 8.0 * layout.s
 	var dir: float = -1.0 if box.get_center().x > layout.vp.x * 0.5 else 1.0
 	var dx := 0.0
-	for _i in range(4):
+	for _i in range(bodies.size() + 2):
 		var moved := Rect2(box.position + Vector2(dx, 0.0), box.size)
 		var hit := false
 		for bb in bodies:

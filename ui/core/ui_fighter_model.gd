@@ -56,6 +56,7 @@ var charge: float = 60.0           # 0..100
 var sig_cost: float = 45.0
 var charging: bool = false
 var flung: bool = false            # thrown, or sliding after it (the sim's "launched"): the prompt row gives way to the body
+var floored: bool = false          # down, dropped or juggled: with flung, the states in which the body lies out wide (the control list keeps further off)
 var ego_name: String = "respect"
 var ego: float = 0.0               # 0..100
 var heat_stage: int = 0            # Protagonist: 0 cool, 1 heated, 2 simmering, 3 boiling

@@ -177,6 +177,7 @@ func _run() -> void:
 	await _settings_plates_rules()
 	await _acc_rules()
 	await _legend_clear_rules()
+	await _legend_half_rules()
 	await _legend_blink_rules()
 	await _legend_shift_rules()
 	await _answer_alert_rules()
@@ -2120,6 +2121,130 @@ func _partner_view_rules() -> void:
 	main.queue_free()
 	await process_frame
 	_ok(bad.is_empty(), "partner view: a tap of Up opens a picture of the partner on each half of the split, on the facing edge, off every fighter, for 3 s; nothing while merged or with the switch off; with reduced motion it is a still place that changes at most once a second %s" % str(bad.slice(0, 4)))
+
+
+# --- The control list keeps off both fighters, lying ones too, in a split also the one the other half belongs to, and never shows half a row (Orb's rule) ---
+
+func _legend_half_rules() -> void:
+	var was_clear: bool = UiData.feature("legend_clear")
+	var was_mult: float = UiText.size_mult
+	UiData.set_feature("legend_clear", true)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	hud.set_option("control_hints", "always")
+	var vp: Vector2 = hud.layout.vp
+	var tall: float = vp.y * 0.1
+	var away := Vector2(-999.0, -999.0)
+	var own := [away, away]
+	var other := [away, away]   # where this slot's half draws the other fighter
+	hud.anchor_fn = func(slot: int) -> Dictionary:
+		var rec := {"pos": own[slot], "h": tall, "visible": true}
+		if (other[slot] as Vector2) != away:
+			rec["other"] = {"pos": other[slot], "h": tall, "visible": true}
+		return rec
+	var split := [{}]
+	hud.split_fn = func() -> Dictionary: return split[0]
+	var step := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+	var box := func(s: int) -> Rect2:
+		if hud._l_hints[s].sig == null:
+			return Rect2()
+		var hr: Rect2 = hud.layout.hints[s]
+		var o: Dictionary = hud._legend_o(hud.hub.model(s), s)
+		var dx: float = float(hud._lc_dx[s])
+		if o.has("beside"):
+			o["beside"] = Rect2((o["beside"] as Rect2).position + Vector2(dx, 0.0), (o["beside"] as Rect2).size)
+		return UiHints.screen_box(hud.hub.model(s), Rect2(hr.position + Vector2(dx, 0.0), hr.size), hud.layout.s, o)
+	var whole := func(pos: Vector2, lying: bool) -> Rect2:   # standing: the torso; lying: either way from the chest at `pos`
+		return Rect2(pos - Vector2(tall, tall * 0.6), Vector2(tall * 2.0, tall * 1.5)) if lying else Rect2(pos - Vector2(tall * 0.5, tall * 0.6), Vector2(tall, tall * 1.2))
+	var flags := func(s: int, mine: String, theirs: String) -> void:   # which of the two lies out ("" standing, or "flung" or "floored")
+		for pair in [[s, mine], [1 - s, theirs]]:
+			hud.hub.patch(pair[0], {"flung": pair[1] == "flung", "floored": pair[1] == "floored"})
+	var over := PackedStringArray()
+	var drawn := 0
+	for two in [false, true]:
+		split[0] = {"sep": 1.0, "c": vp * 0.5, "n": Vector2(1.0, 0.0), "gap": 6.0, "fade": 1.0, "sigma": 1, "pointer": "split",
+			"ring": {"angle_A": 1.0, "angle_B": 2.0, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 1.0}} if two else {}
+		for s in 2:
+			var t: int = 1 - s
+			var into: float = 1.0 if s == 0 else -1.0   # toward the middle
+			own[s] = away
+			own[t] = away
+			other[s] = away
+			step.call(90)
+			var home: Rect2 = box.call(s)
+			var inner: float = home.end.x if s == 0 else home.position.x
+			var y: float = home.get_center().y
+			var spot := Vector2(inner + into * (tall * 1.5 + home.size.x * 0.5), y)   # about where the list moves to
+			var scenes := [
+				["a thrown body with its legs under the list", Vector2(inner + into * tall * 0.8, y), away, "flung", ""],
+				["a floored body with its legs under the list", Vector2(inner + into * tall * 0.8, y), away, "floored", ""],
+				["the other fighter where the list would move to", home.get_center(), spot, "", ""],
+				["the other one thrown there", home.get_center(), spot, "", "flung"],
+				["no room before the middle", home.get_center(), Vector2(vp.x * 0.5 - into * tall * 1.2, y), "", ""],
+			]
+			for sc in scenes:
+				own[s] = away
+				other[s] = away
+				step.call(90)
+				flags.call(s, sc[3], sc[4])
+				own[s] = sc[1]
+				other[s] = sc[2]
+				step.call(90)
+				var b: Rect2 = box.call(s)
+				var tag: String = "%s, player %d: %s" % ["split" if two else "one picture", s + 1, sc[0]]
+				if b.size.x <= 0.0:
+					continue
+				drawn += 1
+				if b.intersects(whole.call(sc[1], sc[3] != "")) or ((sc[2] as Vector2) != away and b.intersects(whole.call(sc[2], sc[4] != ""))):
+					over.append(tag)
+	# A fighter standing near the list is not a lying one: it stays at home beside them.
+	split[0] = {}
+	flags.call(0, "", "")
+	for s in 2:
+		own[0] = away
+		own[1] = away
+		other[0] = away
+		other[1] = away
+		step.call(90)
+		var home2: Rect2 = box.call(s)
+		own[s] = Vector2((home2.end.x if s == 0 else home2.position.x) + (tall * 0.7 if s == 0 else -tall * 0.7), home2.get_center().y)
+		step.call(90)
+		_ok(box.call(s) == home2 and float(hud._lc_dx[s]) == 0.0, "control list: player %d's list stays at home beside a standing fighter (%s, was %s)" % [s + 1, str(box.call(s)), str(home2)])
+	_ok(over.is_empty(), "control list: never over a fighter, lying bodies and the other one drawn in this half included (%s)" % "; ".join(over))
+	_ok(drawn > 0, "control list: with room for it, it is still drawn (%d of 20 scenes)" % drawn)
+	# Never half a row: at any column height, each row's words are all there or none of them.
+	var halves := PackedStringArray()
+	var m: UiFighterModel = hud.hub.model(0)
+	for mult in [1.0, 1.5]:
+		UiText.size_mult = mult
+		for wide in [170.0, 210.0, 253.0]:
+			var high := 30.0
+			while high < 420.0:
+				var o: Dictionary = hud._o()
+				o["control_scheme"] = "arena"
+				var shown: Array = (UiHints.plan(m, Rect2(0.0, 0.0, wide, high), 0.667, o)["rows"] as Array).map(func(r): return str(r["label"]).replace(" ", ""))
+				var j := 0
+				for r in UiHints.rows(m, UiHints.preset_id(m, o), UiHints.energy_style(m, o), UiHints.styles(m, o)):
+					var label: String = str(r["label"]).replace(" ", "")
+					var words: String = label + str(r.get("note", "")).replace(" ", "")
+					var got := ""
+					while j < shown.size() and got != words and words.begins_with(got + str(shown[j])):
+						got += str(shown[j])
+						j += 1
+					if got != "" and got != words and got != label and halves.size() < 4:
+						halves.append("x%.1f, %.0f by %.0f: '%s' of '%s'" % [mult, wide, high, got, words])
+				high += 4.0
+	_ok(halves.is_empty(), "control list: a row's words are never cut in half by the column's height (%s)" % "; ".join(halves))
+	UiText.size_mult = was_mult
+	UiData.set_feature("legend_clear", was_clear)
+	hud.queue_free()
 
 
 # --- legend_clear: the control legend never sits on a fighter's body (a clean cut, no fade) --------------------------------------------------------------
