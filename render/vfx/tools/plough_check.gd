@@ -79,6 +79,21 @@ func _plough_rows() -> void:
 	_check(four.pieces.map(tag) == again.pieces.map(tag), "the same slide throws the same pieces twice")
 	_check(wrote[0] == 0, "nothing the sim hashes is written")
 	_check(four.runs[0] != null and four.runs[0].pile.is_empty() and four.pieces.size() <= int(c["cap"]), "the pile comes to rest at the stop, %d pieces held (%d at most)" % [four.pieces.size(), int(c["cap"])])
+	var rest: Array = four.pieces.filter(func(p): return p.lift > 0.0)      # what was the pile, lying as the heap
+	var sizes: Array = rest.map(func(p): return p.size / bh)
+	_check(not sizes.is_empty() and sizes.min() < 0.3 and sizes.max() <= float(c["pile_size_bh"][1]) + 0.001, "the heap is earth, not boulders: %d lumps and crumbs from %.2f to %.2f body heights" % [rest.size(), sizes.min() if not sizes.is_empty() else 0.0, sizes.max() if not sizes.is_empty() else 0.0])
+	var grassy := VfxPlough.new()      # the slide above is through a city (stone); this heap is on the plains
+	grassy.reset(3)
+	grassy.look_over = "soil"
+	var thrower = S.fighters[0]
+	for k in range(400):
+		thrower.x = SimWrap.wrap(float(k) * 24.0 * SimConst.PS)
+		if WorldBiomes.biomeAt(thrower.x) == "plains":
+			break
+	var run := VfxPlough.Run.new()
+	grassy._heap(S, thrower, 0, run, 4)
+	var leaning: Array = run.pile.filter(func(h): return h.tip > 0.0)
+	_check(not leaning.is_empty() and leaning.size() < run.pile.size() and leaning.all(func(h): return h.top.g > h.top.r), "on grass some of the heap carries green on a top leaned to the camera: %d of %d" % [leaning.size(), run.pile.size()])
 	var sand = slide.call(3, "sand", false)
 	var heap: Array = sand.pieces.filter(func(p): return p.flat < 1.0)
 	_check(sand.made == 0 and not heap.is_empty(), "sand throws none of these (its own dust does) and heaps at the front, %d wide low lumps" % heap.size())

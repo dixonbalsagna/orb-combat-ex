@@ -21,6 +21,15 @@ const DEFAULTS: Dictionary = {
 	"turf_share": 0.22,                  # pieces that are flaps of turf, grass up
 	"grass_face": 0.12,                  # and of the clods, those with grass on a face: about one in three carry grass in all
 	"bright": ["forest", "jungle"],      # biomes whose turf takes the brighter grass
+	"pile_size_bh": [0.36, 0.66],        # a lump of the pile, smallest to biggest
+	"crumbs": 0.9,                       # small bits of earth among them, this many to a lump
+	"crumb_bh": [0.13, 0.27],
+	"size_min": 0.5,                     # a thrown piece is this share of its size at least, so no two are alike
+	"tint": 0.14,                        # and each is this much lighter or darker, at most
+	"pile_turf_share": 0.32,             # in the pile more are sods, and more carry grass, than of what is thrown
+	"pile_grass_face": 0.34,
+	"grass_tip": 0.75,                   # a grassed lump lying in the pile leans its grass to the camera by this, radians: it looks level
+	"tip_dim": 0.22,                     # and that grass is the biome's own green, this much darker to sit with the ground round it
 	"sand_flat": 0.6,                    # on sand the pile is wider than high: this share of a lump's height
 	"sand_size": 1.3,                    # and this much larger
 	"touch_dust": [0.5, 0.6, 0.6],       # the touch's own cloud under a plough: its puffs' count, size and life, so the trail has room (earth.gd)
@@ -63,6 +72,7 @@ class Piece:
 	var y1: float = NAN
 	var lift: float = 0.0      # a lump of the pile at rest sits this far up the heap
 	var flat: float = 1.0      # its height against its width
+	var tip: float = 0.0       # how far it leans its grass to the camera, radians
 	var on_line: bool = false        # it comes down where the body has yet to go: the body takes it up again
 	var slot: int
 
@@ -75,6 +85,7 @@ class Heap:
 	var turf: bool
 	var rot: float
 	var flat: float = 1.0
+	var tip: float = 0.0
 	var top: Color
 	var side: Color
 
@@ -234,7 +245,7 @@ static func kind_of(cls: String, id: int) -> String:
 
 ## A piece's two colours, its top and its sides. Where turf tears: the fresh earth of the trench's own wall under it (the biome's subsoil
 ## tone), grass on some. Where the rock shows: its two rock tones. Ice: grass-lit top, soil sides. Snow: white-to-shadow.
-static func colours(rng: SimRng, kind: String, id: int, turf: bool) -> Array:
+static func colours(rng: SimRng, kind: String, id: int, turf: bool, grass_face: float = -1.0) -> Array:
 	var tones: Array = RenderCraterBands.tones_of(id)      # topsoil or paving, subsoil, rock A, rock B
 	var grass: Color = VfxSkid.pal_of(id)["top"]
 	if RenderBiomeLook.name_of(id) in cfg()["bright"]:
@@ -252,12 +263,21 @@ static func colours(rng: SimRng, kind: String, id: int, turf: bool) -> Array:
 		"lump":
 			return [grass, grass.lerp(Color("#0d0f18"), 0.3)]
 	var side: Color = soil if rng.range_(0.0, 1.0) < 0.8 else soil.lerp(tones[0], 0.5)
-	var top: Color = grass if turf or rng.range_(0.0, 1.0) < float(cfg()["grass_face"]) else _lit(soil)
+	var top: Color = grass if turf or rng.range_(0.0, 1.0) < (grass_face if grass_face >= 0.0 else float(cfg()["grass_face"])) else _lit(soil)
 	return [top, side]
 
 
 static func _lit(c: Color) -> Color:
 	return c.lerp(Color("#fff4dc"), 0.15)
+
+
+## The same earth, a little lighter or darker from lump to lump: both its faces together.
+static func _vary(rng: SimRng, cols: Array) -> Array:
+	var t: float = rng.range_(-1.0, 1.0) * float(cfg()["tint"])
+	var out: Array = []
+	for c: Color in cols:
+		out.append(c.lightened(t) if t > 0.0 else c.darkened(-t))
+	return out
 
 
 ## The pile at the front: broken earth, highest against the body, lower ahead, mostly on the far side of the line.
@@ -269,16 +289,23 @@ func _heap(S: SimState, f, slot: int, run: Run, tier: int) -> void:
 	var half: float = VfxSkid.half_width(f, g[0])
 	var n: int = int(cfg()["pile"][tier - 1])
 	var rng := SimRng.new(SimRng.deriveSeed(seed_ + 50021 + slot * 131071 + tick, "vfx.plough"))
-	for k in range(n):
+	var big: Array = cfg()["pile_size_bh"]
+	var small: Array = cfg()["crumb_bh"]
+	var crumbs: int = int(round(float(n) * float(cfg()["crumbs"])))
+	for k in range(n + crumbs):      # the lumps, then the small earth among them
+		var crumb: bool = k >= n
 		var h := Heap.new()
-		var a: float = (float(k) + rng.range_(0.0, 0.8)) / float(n)
+		var a: float = (float(k) + rng.range_(0.0, 0.8)) / float(n) if not crumb else rng.range_(0.0, 1.0)
 		h.ahead = bh * lerpf(-0.15, 0.7, a)
 		if k % 4 == 3:      # and some rolls back into the strip between the edge and him
 			h.ahead = -bh * rng.range_(0.2, 0.45)
 		h.z = half * (rng.range_(-0.9, 0.8) if h.ahead >= 0.0 else rng.range_(-0.9, -0.2))      # what rolls back beside him keeps to the far side
 		h.up = (1.0 - 0.75 * a) * rng.range_(0.35, 1.0)
-		h.size = bh * rng.range_(0.45, 0.82) * (1.0 - 0.3 * a)
-		h.turf = g[2] == "clod" and rng.range_(0.0, 1.0) < float(cfg()["turf_share"])
+		h.size = bh * rng.range_(float(big[0]), float(big[1])) * (1.0 - 0.3 * a)
+		if crumb:
+			h.size = bh * rng.range_(float(small[0]), float(small[1]))
+			h.up *= 0.4
+		h.turf = g[2] == "clod" and not crumb and rng.range_(0.0, 1.0) < float(cfg()["pile_turf_share"])
 		h.rot = rng.range_(-0.7, 0.7)
 		if g[2] == "sand":
 			h.flat = float(cfg()["sand_flat"])
@@ -286,7 +313,13 @@ func _heap(S: SimState, f, slot: int, run: Run, tier: int) -> void:
 			h.rot *= 0.3
 			h.ahead = bh * lerpf(-0.3, 0.25, (float((k * 7) % n) + 0.5) / float(n))      # across the edge and evenly along it, the near side too: that is where the tip shows
 			h.z = half * lerpf(-0.45, 0.9, (float((k * 5) % n) + 0.5) / float(n))
-		var cols: Array = colours(rng, g[2], g[1], h.turf)
+			if crumb:
+				h.z = half * rng.range_(-0.45, 0.9)
+		var cols: Array = colours(rng, g[2], g[1], h.turf, float(cfg()["pile_grass_face"]))
+		if g[2] == "clod" and (cols[0] as Color).g > (cols[0] as Color).r:      # grass on its upper face
+			h.tip = float(cfg()["grass_tip"])
+			cols[0] = (VfxSkid.pal_of(g[1])["top"] as Color).darkened(float(cfg()["tip_dim"]))
+		cols = _vary(rng, cols)
 		h.top = cols[0]
 		h.side = cols[1]
 		run.pile.append(h)
@@ -322,7 +355,7 @@ func _throw(S: SimState, f, slot: int, tier: int, u: float) -> void:
 	var p := _new(slot)
 	p.up = bh * lerpf(float(c["stop_bh"][tier - 1]), high_bh, u) * rng.range_(0.55, 1.0)
 	p.air = 2.0 * sqrt(2.0 * p.up / float(c["gravity"]))
-	p.size = bh * float(c["size_bh"][where]) * lerpf(float(c["size_stop"]), 1.0, u) * rng.range_(0.7, 1.0)
+	p.size = bh * float(c["size_bh"][where]) * lerpf(float(c["size_stop"]), 1.0, u) * rng.range_(float(c["size_min"]), 1.0)
 	var near: float = 1.0 if rng.range_(0.0, 1.0) < 0.5 else -1.0      # the camera's side, or the far one
 	var run_on: float = f.slide * p.air * 0.9                           # about how far the body gets while it flies
 	var start: float = 0.0
@@ -357,7 +390,7 @@ func _throw(S: SimState, f, slot: int, tier: int, u: float) -> void:
 	p.turf = kind == "clod" and rng.range_(0.0, 1.0) < float(c["turf_share"])
 	p.rot = rng.range_(-0.7, 0.7)
 	p.spin = (1.0 if rng.range_(0.0, 1.0) < 0.5 else -1.0) * PI * float(1 + int(rng.range_(0.0, 2.999))) / maxf(p.air, 0.05)
-	var cols: Array = colours(rng, kind, g[1], p.turf)
+	var cols: Array = _vary(rng, colours(rng, kind, g[1], p.turf))
 	p.top = cols[0]
 	p.side = cols[1]
 	_add(p)
@@ -418,6 +451,7 @@ func _lying(run: Run, h: Heap) -> Piece:
 	p.turf = h.turf
 	p.rot = h.rot
 	p.flat = h.flat
+	p.tip = h.tip
 	p.top = h.top
 	p.side = h.side
 	return p

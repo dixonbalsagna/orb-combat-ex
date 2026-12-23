@@ -103,7 +103,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 		if is_nan(p.y0):      # read once: where it leaves the ground and where it lands
 			p.y0 = _ground(S, p.x0, p.z0)
 			p.y1 = _ground(S, p.x1, p.z1)
-		var turn := Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
 		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat])
 	for i in range(plough.runs.size()):      # the pile rides at the front, jostling as it goes
 		var run = plough.runs[i]
@@ -128,7 +128,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 				continue
 			var z: float = line + h.z
 			var jig: float = sin(float(plough.tick) * 0.45 + float(k) * 2.1)
-			var turn := Basis(Vector3(0.0, 0.0, 1.0), -run.dir * (0.25 + 0.3 * h.up) + 0.12 * jig) * Basis(Vector3(0.0, 1.0, 0.0), h.rot)
+			var turn := Basis(Vector3(1.0, 0.0, 0.0), h.tip) * Basis(Vector3(0.0, 0.0, 1.0), -run.dir * (0.25 + 0.3 * h.up) + 0.12 * jig) * Basis(Vector3(0.0, 1.0, 0.0), h.rot)
 			var rise: float = clampf(float(plough.tick - run.born + 1) / maxf(float(VfxPlough.cfg()["rise_ticks"]), 1.0), 0.0, 1.0)      # it comes up out of the ground
 			list.append([x, _ground(S, x, z) + high * h.up * rise * h.flat + h.size * (0.08 - 0.45 * (1.0 - rise) - 0.55 * (1.0 - h.flat)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top, h.flat])
 	_keep_readable(plough, S, list, cam_x)
