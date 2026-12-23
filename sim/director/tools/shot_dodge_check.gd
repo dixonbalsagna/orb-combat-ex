@@ -7,7 +7,10 @@ extends SceneTree
 ##     fastWindow, or at once when it first sees the shot later), and is hit by none;
 ##     forced to 0: it never steps, and the shots land (or meet its guard);
 ##   - at the data's levels (40 shots a level): it steps out at about its level's dashOut (within 0.2), more often the higher the level;
-##   - a volley of three bolts is one arrival: one sidestep.
+##   - a volley of three bolts is one arrival: one sidestep;
+##   - a computer charging a beam (its stick held) as the shot comes: it doesn't step, its hold reaches the top stage and the beam it
+##     fires is the top's (2026-12-22: the step let its stick go, which fired the beam at the stage it had). The control: the same shot
+##     and nothing held, and it steps out.
 ##   godot --headless --path . --script res://sim/director/tools/shot_dodge_check.gd
 ## Ends on the verdict line "SHOT DODGE: N check(s) failed".
 
@@ -37,7 +40,7 @@ func _step(S: SimState, a) -> void:
 func _shoot(seed: int, kind: String, gap: float, level: String, count: int = 1) -> Dictionary:
 	DirAI.level = level
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false, "horde": false})   # (one-on-one, whatever the data's own match is: Orb's state plays Pile-On)
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	for f in S.fighters:
@@ -92,10 +95,68 @@ func _shoot(seed: int, kind: String, gap: float, level: String, count: int = 1) 
 	return r
 
 
+## A bolt from 2,400 at a computer that began to charge a beam `lead` ticks before the shot reaches it (0: it holds nothing). {steps, top:
+## the stages its hold can reach, reached: the most its hold did, fired: the stage of the beam it fired, 0 none}.
+func _charging(seed: int, lead: int) -> Dictionary:
+	DirAI.level = "medium"
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"intro": false, "horde": false})
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.ai = null
+	var up := func() -> void:
+		for f in S.fighters:
+			f.hp = f.maxhp
+			f.ki = 100.0
+			f.y = WorldTerrain.groundY(S, A.x, A.z) + 2400.0   # (clear of every hill between them)
+	for t in range(35):
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+		if t == 4:
+			D.x = SimWrap.wrap(A.x + 2400.0)
+			for f in S.fighters:
+				f.vx = 0.0
+		up.call()
+	var sh = SimShots.fire(S, 0, "bolt", {"target": 1, "y": A.y + 54.0})
+	var r := {"steps": 0, "top": 0, "reached": 0, "fired": 0}
+	var began: bool = false
+	for _t in range(150):
+		var hand: SimIntent = null
+		if not began and (lead == 0 or DirShotDodge.eta(D, sh) <= lead):
+			began = true
+			D.ai = SimState.AiState.new()
+			if lead > 0:   # its hold starts as DirBeamMove.aiStart starts one
+				hand = SimIntent.new()
+				DirBeamMove._s(D, DirBeamMove.M_AIT, DirBeamMove.stageCount(D))
+				DirBeamMove._aiStick(S, D, hand)
+				hand.rsStart = true
+		elif not began:
+			hand = SimIntent.new()
+		var ai = D.ai
+		if hand != null:
+			D.ai = null   # (this tick's input is given)
+		SimCore.step(S, [SimIntent.new(), hand])
+		D.ai = ai
+		for fl in S.out.feed:
+			r.steps += 1 if String(fl.tag).ends_with("SIDESTEPS") else 0
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if DirStick._g(D, DirStick.ST_ON) == 3:
+			r.top = DirBeamMove._g(D, DirBeamMove.M_COUNT)
+			r.reached = maxi(int(r.reached), DirBeamMove.stage(D))
+		r.fired = maxi(int(r.fired), DirBeamMove.fired(D))
+		if int(r.fired) > 0 or (began and lead > 0 and DirStick._g(D, DirStick.ST_ON) != 3) or (lead == 0 and sh.dead):
+			break
+		up.call()
+	SimCore.dispose(S)
+	return r
+
+
 func _init() -> void:
 	SimInputData.load_and_apply()
 	var was: int = SimShots.ballisticOverride
-	ok(not SimShots.ballistic(), "ballistic shots are off on main (shots.json ballistic.enabled false)")
+	var file: bool = bool(JSON.parse_string(FileAccess.get_file_as_string("res://data/fight/shots.json")).ballistic.enabled)
+	ok(SimShots.ballistic() == file, "with nothing forced the file decides: ballistic shots are %s here (shots.json ballistic.enabled; off on main, on in Orb's state)" % ("on" if file else "off"))
 	var sdc: Dictionary = DirShotDodge.cfg()
 	ok(not sdc.is_empty() and sdc.window.has("bolt") and sdc.window.has("charged"), "ai.json seekerDodge: windows %s, hold %d ticks; dashOut by level %s" % [str(sdc.get("window", {})), int(sdc.get("holdTicks", 0)), str([float(DirAI.skill().levels.easy.get("dashOut", -1.0)), float(DirAI.skill().levels.medium.get("dashOut", -1.0)), float(DirAI.skill().levels.hard.get("dashOut", -1.0))])])
 	# --- off
@@ -159,6 +220,35 @@ func _init() -> void:
 	var vol: Dictionary = _shoot(5, "bolt", 2400.0, "medium", 3)
 	print("      a volley of three bolts: %d steps, outcomes %s" % [int(vol.steps), str(vol.outcome)])
 	ok(int(vol.steps) == 1, "a volley of three bolts is one arrival: one sidestep (%d)" % int(vol.steps))
+	# --- charging a beam
+	DirStick.setForce(1)
+	DirBeamPlay.setFrontForce(1)
+	DirBeamMove.setForce(1)
+	DirBeamMove.setAiForce(1)
+	DirBeamMove.setStickOnlyForce(1)
+	DirBeamSpace.setForce(0)
+	var ch: Array = [0, 0, 0, 0, 0]   # holds begun, steps, holds at the top, beams, beams below it
+	var bare: int = 0
+	for sd in range(1, 11):
+		for lead in [26, 32, 38]:
+			var h: Dictionary = _charging(sd, lead)
+			ch[0] += 1 if int(h.top) > 0 else 0
+			ch[1] += int(h.steps)
+			ch[2] += 1 if int(h.top) > 0 and int(h.reached) >= int(h.top) else 0
+			ch[3] += 1 if int(h.fired) > 0 else 0
+			ch[4] += 1 if int(h.fired) > 0 and int(h.fired) < int(h.top) else 0
+			if OS.get_cmdline_user_args().has("--each"):
+				print("        charging, seed %d, the shot %d ticks out as it began: %s" % [sd, lead, str(h)])
+		bare += 1 if int(_charging(sd, 0).steps) == 1 else 0
+	ok(ch[0] == 30 and ch[1] == 0 and ch[2] == 30 and ch[3] == 30 and ch[4] == 0, "a bolt coming as it charges a beam: %d holds of 30, %d sidesteps, %d reach the top stage, %d beams fired, %d of them below the top" % ch)
+	ok(bare == 10, "control, the same bolt and nothing held: it steps out %d times of 10" % bare)
+	for c in [DirStick, DirBeamPlay, DirBeamMove, DirBeamSpace]:
+		if c == DirBeamPlay:
+			c.setFrontForce(-1)
+		else:
+			c.setForce(-1)
+	DirBeamMove.setAiForce(-1)
+	DirBeamMove.setStickOnlyForce(-1)
 	DirShotDodge.setChance(-1.0)
 	SimShots.ballisticOverride = was
 	DirAI.level = ""

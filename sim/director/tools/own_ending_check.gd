@@ -172,7 +172,7 @@ func _hand(hand: String) -> void:
 	DirExchange.setOwnForce(0)
 	var O: SimState = _stage()
 	var off: Dictionary = _play(O, hand, 0, FULL, FULL + 60)
-	_expect(O.fighters[1].act.dirI.size() <= DirHorde._tb() and not DirExchange.ownKo(O, O.fighters[1]), "... with the switch off nothing is written for it")
+	_expect(DirHorde._tg(O.fighters[1], 0) == 0 and DirHorde._tg(O.fighters[0], 0) == 0 and not DirExchange.ownKo(O, O.fighters[1]), "... with the switch off nothing is written in its slot (another switch's slots may stand past it: the throw's)")
 	_expect(int(off.finishers) == 1 and (off.cues as Array).is_empty(), "... with the switch off the same blow starts his finisher (%s)" % str(off.order))
 	SimCore.dispose(O)
 	# On the brink and not open: a set-up, as ever.
