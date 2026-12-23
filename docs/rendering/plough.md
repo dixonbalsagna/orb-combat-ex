@@ -10,7 +10,8 @@ Switch: `enabled` in `data/render/plough.json` (off). It needs World's trench (`
 - **He lies in it.** From that edge to his back the ground is 0.3 of a body height down, or as deep as the trench is there if that's less.
 - **Behind him it drops** to the depth the match's trench will have. A fast body has a drop right behind it (0.4 of a body height long). A slow one has a longer slope (0.8).
 - **At the end the edge closes on him.** Over the last three body heights the edge draws back evenly to his front while the floor comes up to level, so no hole is left past him when he stops. It does the same before a hop longer than a body height.
-- **A short hop is ploughed through.** In a longer one the ground is shut behind the take-off within six ticks.
+- **A short hop is ploughed through.** In a longer one the ground is shut behind the take-off within six ticks, by at most 5 units a frame in the hops of `plough_check --dip` (on any frame of those runs, a place behind him never came up by more than 10.5).
+- **A hole in his way:** a throw goes through one that isn't too deep for its trench, and the trench is shallower there, as World cuts it. Out of a deeper one he flies on, and the edge closes before that. A body that only skids comes up to level over the last three body heights before he leaves the ground.
 - **Through a crater** he lies only as deep as World's trench is there, evenly up to it and from it.
 - A body that's caught, or a slide the network takes back, leaves nothing drawn that the match hasn't cut (six ticks to ease).
 
@@ -40,7 +41,9 @@ The check passes with either.
 
 ## Known limits
 
-- When he hops further than a body height, World ends the trench with its even slope in that tick, so the ground one to three body heights behind him comes up in one frame (by up to 33 units at tier 4).
+- Through a hole, the depth behind him hangs on the line World gives him up out of it, and that's a guess for the next few ticks. One place in a hole dug over an older trench was 34 units too shallow, a body height behind him, until World's own piece came.
+- When he drops off the edge of an older trench at the very end of a tumble, he stops sooner than World's own forecast says (81 units, in the one case found). The ground behind him then comes up over the six ticks, by at most 5 units a frame. `plough_check --from=2 --spots=4` fails on it, and on one place at tier 4 that's 14 units off where 12 are allowed.
+- Over the heap an earlier throw left, the ground under him can move by 14 units more than the match's in one tick (10 is the limit): a tile that's still a draft has that heap from points 64 units apart, up to 12 units too high. With the loose-earth heap on (`data/render/slide-heap.json`) the heap is laid at the tile's own points, and it's 8. Found with a smash down in tier 3, from x 26400 (`slide_feet_check --tiers=3 --spots=2`).
 - A skid that turns to a tumble straight after a hop never gets the skid's own trench, and nobody can tell before it happens. One place was 14 units too deep there, for a few frames.
 - Seen along the ground, as on open sand, the front edge looks narrower than it is: it's as wide as the trench.
 

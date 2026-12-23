@@ -700,8 +700,10 @@ const TILE_POSE_MARGIN: float = 500.0      # a building this near the sim's pose
 ## The band between the camera and the fight: a building comes down to its kept base as its front face goes from .x to .y of depth, its base shrinks to nothing by .y and past .y it's gone; past .z a small thing is gone.
 ## The first ring's blocks stop at its street's back edge, -2.5 fighter heights (-187), so at rest they all stand.
 const TILE_BAND := Vector3(-150.0, -30.0, 150.0)
-## The bowls the tile ground draws from World's store: how many, nearest the camera (the vertex stage's array), how often the choice is made again, and the seconds a new one takes to open.
-const TILE_BOWLS: int = 16
+## The bowls the tile ground draws from World's store: how many at most, nearest the camera (the size of cb_a and cb_b in tile_read.gdshaderinc), how often the choice is made again, and the seconds a new one takes to open.
+## With 16, a match with more craters than that in the picture shut one and opened another as the camera moved (docs/rendering/crater-quiver.md).
+const TILE_BOWLS: int = 48
+const TILE_BOWL_REACH: float = 9000.0   # ... and past the 16 nearest, only those whose edge is this near the camera's ground point, or three half-views: farther ones lie under the horizon, and the vertex stage tests each one listed
 const BOWL_FEET_REACH: float = 300.0    # a bowl this far past its reach from a body is drawn before the nearest to the camera (4 body heights)
 const BOWL_FEET_LIFT: float = 30.0      # a body this near the ground stands in a bowl dug under it: drawn open at once
 const TILE_BOWL_FRAMES: int = 15

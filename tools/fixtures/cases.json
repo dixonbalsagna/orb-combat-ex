@@ -319711,6 +319711,54 @@
       }
     },
     {
+      "id": "render-slide-heap-reach-required",
+      "schema": "render-slide-heap.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/reach"
+          ],
+          "file": "data/render/slide-heap.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-slide-heap-unknown-key",
+      "schema": "render-slide-heap.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/slide-heap.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-slide-heap-no-ends",
+      "schema": "render-slide-heap.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ends": 0
+          },
+          "file": "data/render/slide-heap.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/ends"
+      }
+    },
+    {
       "id": "render-ground-depth-slope-required",
       "schema": "render-ground-depth.schema.json",
       "mutate": [

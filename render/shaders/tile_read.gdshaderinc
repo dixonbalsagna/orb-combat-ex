@@ -24,8 +24,8 @@ uniform float plane_old_d = 1.0;
 uniform float plane_old_k = 0.0;
 uniform float tile_l0 = 3.0;      // level 0's tiles to a face edge (RenderTileField.LEVEL0: by the planet's size, 3 at medium)
 uniform int cb_n = 0;              // the bowls near the camera, from World's store (RenderTileGround._bowls)
-uniform vec4 cb_a[16];             // its planet direction, its radius
-uniform vec4 cb_b[16];             // its depth, its rim, when it was made
+uniform vec4 cb_a[48];             // its planet direction, its radius
+uniform vec4 cb_b[48];             // its depth, its rim, when it was made
 uniform vec2 cb_rim = vec2(0.2, 0.5);   // WorldCrater.RIM_IN, RIM_OUT
 uniform float cb_now = 0.0;
 uniform float cb_open = 0.25;      // the seconds a new bowl takes to open

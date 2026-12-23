@@ -89,12 +89,12 @@ varying vec2 v_grad;          // the ground's slope (d height / dx, / dz), smoot
 varying float v_new;          // how much of its own colour the ground keeps under a crater dug moments ago (ground.gdshaderinc crater_new; over CRATER_OPEN_S, over CRATER_CALM_S with reduced flashing)
 
 #ifdef TILE_GROUND
+#include "res://render/shaders/crater_bands.gdshaderinc"
 #include "res://render/shaders/tile_vertex.gdshaderinc"
 #include "res://render/shaders/ground_marks.gdshaderinc"
 #include "res://render/shaders/ground_depth.gdshaderinc"
 #include "res://render/shaders/ground_cracks.gdshaderinc"
 #include "res://render/shaders/ground_scars.gdshaderinc"
-#include "res://render/shaders/crater_bands.gdshaderinc"
 #else
 void vertex() {
 	int i = int(UV.x + 0.5) % nc;
@@ -233,7 +233,8 @@ void fragment() {
 #ifdef TILE_GROUND
 	// crater bands (RenderCraterBands): ground dug more than cb_k.x under its old surface, or heaped that much over it, is its layers alone:
 	// no pattern, paving, lane dashes, cracks, rock lines or snow on it (Art's crater-wall-bands.md, the one rule)
-	bool cb_dug = cb_on > 0 && (v_dug > cb_k.x || v_dent > cb_k.x);
+	bool cb_heap = cb_on > 1 && v_rubble < -cb_k.x - cb_jitter(v_q);   // the heap a stopped body left: loose earth to an edge as broken as the bands' own
+	bool cb_dug = cb_on > 0 && (v_dug > cb_k.x || v_dent > cb_k.x || cb_heap);
 #else
 	bool cb_dug = false;
 #endif
@@ -304,7 +305,9 @@ void fragment() {
 		float cbf = floor(atan(cg.y, cg.x) / 0.7853982 + 0.5) * 0.7853982;
 		float cbl = dot(-vec2(cos(cbf), sin(cbf)), normalize(sun_dir.xz));
 		bool cb_flr = v_dug > cb_k.x && length(cg) < crater_rings.w;
-		vec3 lay = cb_layers(zf < 0.5 ? v_ba : v_bb, v_dug > cb_k.x ? v_dug : -v_dent, v_h, v_q, cbl > 0.35 ? 0 : (cbl < -0.35 ? 2 : 1), cb_flr);
+		int cb_face = cbl > 0.35 ? 0 : (cbl < -0.35 ? 2 : 1);
+		vec3 lay = cb_heap && v_dug <= cb_k.x ? cb_tone(zf < 0.5 ? v_ba : v_bb, 1, cb_face, false)
+				: cb_layers(zf < 0.5 ? v_ba : v_bb, v_dug > cb_k.x ? v_dug : -v_dent, v_h, v_q, cb_face, cb_flr);
 		if (cb_flr) {
 			float cbz = dot(v_q.xz, vec2(0.83, 0.55)) + 0.35 * tile_tri(v_q.x * 0.31 - v_q.z * 0.17);
 			lay *= 1.0 + crater_steps.z * (mod(floor(cbz / crater_steps.w), 3.0) - 1.0);

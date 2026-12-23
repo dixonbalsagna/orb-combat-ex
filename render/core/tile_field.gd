@@ -115,6 +115,7 @@ var _job_recs: bool = false
 var _job_wet: bool = false
 var _job_band: bool = false
 var _job_marks: bool = false        # the job's nodes take the store's grooves (a field world, level 1 and finer, a store with marks)
+var _job_earth: Array = []           # ... and those of them a stopped body left (RenderSlideHeap.of); none with its switch off
 var _job_heaps: bool = false        # ... and World's rubble heaps (the store holds one: docs/rendering/pending/rubble-colour)
 var _heap_key := Vector2i(-1, 0)    # the store (its count and hash) last looked at for a heap, and whether it held one
 var _heap_any: bool = false
@@ -792,6 +793,7 @@ func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> v
 	_job_n = (_job_rect[2] - _job_rect[0] + 1) * (_job_rect[3] - _job_rect[1] + 1)
 	_job_marks = field_world and ((k >> 3) & 7) >= 1 and int(_S.storeN) > 0
 	_job_heaps = _job_marks and _heaps_now()
+	_job_earth = RenderSlideHeap.of(_S, R) if _job_heaps and RenderSlideHeap.active() else []
 	if field_world:
 		_job_recs = _records_reach(k)
 		var nc: int = level_n((k >> 3) & 7) * CELLS
@@ -906,10 +908,29 @@ func _reached(f: int, n: int, i: int, j: int, a: int, b: int) -> bool:
 ## the rim reads it, since a rim is on every coarser lattice and no vertex morphs past it.
 ## The ids' fourth channel for a node: what the marks dug it, from 128 down in DUG_STEP units (1 to 128 steps), where they dug more than half
 ## a step; else the rubble over it, from 255 down in RUB_STEP units (0 to 127 steps). The vertex stage reads it back (tile_vertex.gdshaderinc).
+## With RenderSlideHeap on, the lower half of those (steps 64 to 127) is loose earth a stopped body left (rub below 0: _heap_here), and rubble is held to 63 steps, 189 units: its colour is whole at 20.
 static func _mark_byte(rub: float, dug: float) -> int:
 	if dug > 0.5 * DUG_STEP:
 		return 128 - clampi(int(dug / DUG_STEP + 0.5), 1, 128)
+	if RenderSlideHeap.active():
+		return 255 - clampi(int(absf(rub) / RUB_STEP + 0.5), 0, 63) - (64 if rub < 0.0 else 0)
 	return 255 - clampi(int(rub / RUB_STEP + 0.5), 0, 127)
+
+
+## The heaps' height at a planet direction (WorldStore.rubbleAt: the tallest there, less what a later crater dug); with RenderSlideHeap on, below 0 where a stopped body's gives it, drawn across his trench.
+func _heap_here(x: float, y: float, z: float, earth: Array) -> float:
+	var rub: float = WorldStore.rubbleAt(_S, x, y, z)
+	return rub if earth.is_empty() else RenderSlideHeap.at(earth, Vector3(x, y, z), rub, R)
+
+
+## The heaps stopped bodies left that reach tile k.
+func _heaps_on(k: int) -> Array:
+	if not (field_world and RenderSlideHeap.active() and _heaps_now()):
+		return []
+	var n: int = level_n((k >> 3) & 7)
+	var mid: Vector3 = node_dir(k & 7, n, (k >> 6) & 511, (k >> 15) & 511, CELLS / 2, CELLS / 2)
+	var out: float = 0.8 * edge() / float(n)   # (its corners and a point more)
+	return RenderSlideHeap.of(_S, R).filter(func(b) -> bool: return (b.at - mid).length() * R < b.far + out)
 
 
 ## Whether the store holds a rubble heap (WorldStore.KIND_HEAP: World's heap records on and a house fallen), looked at again only
@@ -994,7 +1015,12 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		# The rubble's colour (docs/rendering/pending/rubble-colour): with World's heap records on, a fallen house's heap is a record, not
 		# the strip's S.rubble; its height here by World's own rule (WorldStore.rubbleAt: the tallest heap, less what a later crater dug), for
 		# the vertex stage's rubble tint. 0 with the switch off.
-		rub = WorldStore.rubbleAt(_S, dp[0], dp[1], dp[2]) if _job_heaps else 0.0
+		if _job_heaps:
+			rub = _heap_here(dp[0], dp[1], dp[2], _job_earth)
+			if rub < 0.0:   # (what the ridge adds to World's cone here)
+				var add: float = -rub - WorldStore.rubbleAt(_S, dp[0], dp[1], dp[2])
+				h += add
+				dug = maxf(0.0, dug - add)
 	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
 		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h)
 	if place_w > 0.5:
@@ -1679,7 +1705,7 @@ func _plough_tile(key: int, rc: PackedInt32Array, c: RenderPlough.Slide, s: floa
 	var rear: float = s - n.back   # his back edge
 	var ragged: float = n.uneven + n.corner + n.lip
 	var over: float = 1.0 / c.half
-	var holes: bool = not c.low.is_empty()
+	var eased: bool = not c.low.is_empty() or c.up < RenderPlough.FAR
 	var half: float = c.half
 	var fall: float = n.fall_at(c.v)
 	var start: float = c.start
@@ -1713,7 +1739,7 @@ func _plough_tile(key: int, rc: PackedInt32Array, c: RenderPlough.Slide, s: floa
 				deep *= 1.0 + (x - start) / n.behind
 			if deep <= 0.0:
 				continue
-			var y: float = minf(c.lie_at(x, n.lie) if holes else n.lie, deep)
+			var y: float = minf(c.lie_at(x, n.lie) if eased else n.lie, deep)
 			y = -(y * minf(back / n.lip, 1.0) + (deep - y) * clampf((rear - x) / fall, 0.0, 1.0))
 			if share < 1.0:
 				y = lerpf(-to.depth_at(x, w) if to != null else 0.0, y, share)
@@ -1815,6 +1841,19 @@ func _draft(k: int) -> bool:
 	h.resize(TEX * TEX)
 	c.resize(TEX * TEX * 4)
 	var burn: PackedFloat32Array = _burn_under(wk, near, bare, PackedInt32Array([int(a_at - part), int(b_at - part), int(a_at + float(CELLS + 1) * part) + 1, int(b_at + float(CELLS + 1) * part) + 1]))
+	# a stopped body's heap (RenderSlideHeap) is laid on at this tile's own points, as the grooves are: the wider one's are too far apart to hold its shape, so what they have of it (its byte says) comes off first
+	var laid: Array = _heaps_on(k)
+	var heap := PackedFloat32Array()
+	if not laid.is_empty() and not _drafts.has(wk):
+		heap.resize(TEX * TEX)
+		for q in range(TEX * TEX):
+			var by_: int = cs[q * 4 + 3]
+			heap[q] = float(191 - by_) * RUB_STEP if by_ >= 128 and by_ < 192 else 0.0
+	elif not laid.is_empty():
+		hs = _drafts[wk]
+	var top := PackedFloat32Array()
+	if not laid.is_empty():
+		top.resize(TEX * TEX)
 	var g := PackedFloat32Array()   # what the burns dig here, by the same triangles: the ground on screen has it. Read at these points alone, ten burns of a beam took 3 ms
 	g.resize(TEX * TEX)
 	var col := PackedInt32Array()
@@ -1848,6 +1887,14 @@ func _draft(k: int) -> bool:
 			c.encode_u32(p * 4, cs.decode_u32(by * 4) | (0xFF000000 if cs[by * 4 + 3] <= 128 else 0))   # its country and its rubble, not its grooves' depth
 			if g[p] < -0.5 * DUG_STEP:
 				c[p * 4 + 3] = _mark_byte(0.0, -g[p])
+			if not laid.is_empty():
+				if not heap.is_empty():
+					h[p] -= heap[q] + fa * (heap[q + 1] - heap[q]) + fb * (heap[q + TEX] - heap[q]) if fa + fb <= 1.0 else heap[q + TEX + 1] + (1.0 - fa) * (heap[q + TEX] - heap[q + TEX + 1]) + (1.0 - fb) * (heap[q + 1] - heap[q + TEX + 1])
+				var here: Vector3 = _point_dir(k, a - 1, b - 1)
+				var rub: float = _heap_here(here.x, here.y, here.z, laid) if RenderSlideHeap.over(laid, here, R) else 0.0
+				top[p] = maxf(0.0, -rub)
+				if rub < 0.0 or (c[p * 4 + 3] >= 128 and c[p * 4 + 3] < 192):
+					c[p * 4 + 3] = _mark_byte(minf(rub, 0.0), -g[p])
 			p += 1
 	spend(TEX * TEX * RenderLook.TILE_STEADY_DRAFT_US)
 	if _job_key == k:   # it was being made whole
@@ -1865,6 +1912,9 @@ func _draft(k: int) -> bool:
 	_draft_of[k] = L - up
 	drafts_made += 1
 	var y: PackedFloat32Array = h.duplicate()
+	if not laid.is_empty():
+		for q in range(TEX * TEX):
+			y[q] += top[q]
 	if burn.is_empty():
 		_grooves_into(k, _whole(), near, y, g, c, bare)   # every groove there is on it
 	else:
@@ -1873,7 +1923,7 @@ func _draft(k: int) -> bool:
 		_grooves_into(k, _whole(), near, y, cut, c, {}, true)
 		for q in range(TEX * TEX):
 			g[q] = minf(g[q], cut[q])
-			y[q] = h[q] + g[q]
+			y[q] = h[q] + g[q] + (top[q] if not top.is_empty() else 0.0)
 	# into its layer with the job's own hands, which a job may be holding
 	var was: Array = [_job_key, _job_h, _job_t, _job_c, _job_g, _job_any_wet]
 	_job_key = k
@@ -1901,8 +1951,8 @@ func _draft_node(d: Vector3, q: int) -> Array:
 	var all: float = WorldStore.combine(pp[0], pp[1], pp[2], pp[4])
 	var own: float = all - WorldStore.combine(pp[0], 0.0, 0.0, pp[4])
 	reads += 1
-	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own, _job_c[q * 4], 0.0,
-			WorldStore.rubbleAt(_S, d.x, d.y, d.z) if _job_heaps else 0.0, maxf(0.0, pp[3] - all), own]
+	var rub: float = _heap_here(d.x, d.y, d.z, _job_earth) if _job_heaps else 0.0
+	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub), _job_c[q * 4], 0.0, rub, maxf(0.0, pp[3] - all), own]
 
 
 ## Tile k came, or its ground changed: the drafts copied from it, or from one wider, are copied again in the frames to come, as the ground there would have changed without them.
@@ -2189,6 +2239,8 @@ func _mark_ask(store: PackedFloat64Array, o: int) -> void:
 	if kd == WorldStore.KIND_SCORCH or kd == WorldStore.KIND_HEAP:
 		pts = [Vector3(store[o + 1], store[o + 2], store[o + 3])]
 		reach = float(store[o + 4])
+		if kd == WorldStore.KIND_HEAP and RenderSlideHeap.active():
+			reach = maxf(reach, RenderSlideHeap.shape(store, o / WorldStore.STRIDE, R, 0).far)
 	elif kd == WorldStore.KIND_CRATER or kd == WorldStore.KIND_MERGE:
 		pts = [Vector3(store[o + 1], store[o + 2], store[o + 3])]
 		reach = WorldStore.REACH_R * float(store[o + 4])
@@ -2409,6 +2461,7 @@ func _resume() -> void:
 	_job_band = bool(_held["band"])
 	_job_marks = bool(_held["marks"])
 	_job_heaps = _job_marks and _heaps_now()
+	_job_earth = RenderSlideHeap.of(_S, R) if _job_heaps and RenderSlideHeap.active() else []
 	_job_dirty = _held["dirty"]
 	_job_dirty_at = int(_held["dat"])
 	_job_dirty_by = _held["dby"]

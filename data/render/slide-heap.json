@@ -1,0 +1,9 @@
+{
+  "schema": "render.slide-heap/1",
+  "enabled": false,
+  "_about": "The heap a stopped body lies against (docs/rendering/slide-heap.md; Game Design, docs/design/ground-that-breaks.md section 1.9): drawn as loose earth right across the end of the trench, as wide as it. A look: the match's own heap, a round cone, doesn't change, and on the line the body slid along the drawn one is the same. Read by RenderSlideHeap at boot; drawn only with enabled, the crater bands (crater-bands.json) and World's trench (data/biomes/trench.json) on, or the page word slideheap (noslideheap: off whatever the data says).",
+  "reach": 1.0,
+  "bend": 1.0,
+  "ends": 0.8,
+  "_shape": "reach: how far to each side the ridge runs before it rounds off, in half widths of the trench (1: as wide as the trench). bend: how far back round the trench's pointed end it lies there, in body heights (75 units). ends: its height and thickness there, in shares of the middle's."
+}

@@ -17,6 +17,7 @@ extends SceneTree
 ## With World's trench off in the data (as main has it until Orb's copy) it checks only that nothing is drawn open and the match is the same.
 ## --catch (one spot a run): --after=12 ticks into the slide he's taken out of it (his launch ended, as a catch does): nothing drawn that the match hasn't cut, once the ground has eased. --off, --late (the opening drawn from
 ## the body's place a tick ago) and --deep (he isn't let lie in it: the trench at full depth under him) must fail.
+## --dip=150 [--at=700]: a hole that deep on his way, its middle that far from the throw: he goes through it, or rides down into it and leaves the ground at its far side. Rows 3 and 4 are allowed 5 units more there: the depth hangs on the line World gives him out of it.
 ## --redraw=12, --level=4: the data's two ways to save time, tried.
 ## --time [--runs=4]: no checks; the whole frame's time over the first spot's slide, with it and without, each frame at its best of the runs.
 
@@ -32,7 +33,7 @@ const GUESS: float = 3.0   # ... and the guessed stop, over the last three body 
 const SPOTS: Array = [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]   # slide_feet_check.gd's
 
 var main: Node
-var opt := {"tiers": "1,2,3,4", "spots": "2", "from": "0", "hz": "60", "after": "12", "runs": "4"}
+var opt := {"tiers": "1,2,3,4", "spots": "2", "from": "0", "hz": "60", "after": "12", "runs": "4", "at": "700"}
 var has := {}
 var bad: int = 0
 var rows: int = 0
@@ -97,6 +98,9 @@ func _word(dir: int, start: bool, release: bool, held: bool, lvl: int) -> SimInt
 
 func _throw(x: float, d: float, tier: int) -> void:
 	var S: SimState = main.host.S
+	if opt.has("dip"):   # a hole on his way that nobody dug in this match, deeper than a throw goes through
+		var q: Vector3 = main.pane.planet.tile_field.dir_at(SimWrap.wrap(x + d * float(opt.at)), 0.0, S.frame)
+		WorldStore.add(S, q.x, q.y, q.z, 2.2 * float(opt.dip), float(opt.dip), 0.1 * float(opt.dip), 1.0, 0, 0, S.T, 0, -1)
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	for _k in range(150):
@@ -151,6 +155,7 @@ func _throw(x: float, d: float, tier: int) -> void:
 		_throw_whole(S, snap, word, what)
 		return
 	var sh: RenderPlough.Shape = RenderPlough.shape()
+	var loose: float = 5.0 if opt.has("dip") else 0.0   # through a hole its depth hangs on the line World gives him out of it, which is a guess a few ticks ahead
 	var pw = main.pane
 	var tf = pw.planet.tile_field
 	var n: Array = [0, 0, 0, 0, 0, 0, 0, 0]           # frames looked at, by row
@@ -181,6 +186,7 @@ func _throw(x: float, d: float, tier: int) -> void:
 	var coarse: int = 0          # frames on which the ground ahead of him had points 64 units apart
 	var seen_hops: Array = []    # each tick of a slide: [the match's number of it and where he came down, how far along he is, where the plough thinks he'll leave the ground]
 	var hops: Array = []         # each time he left it: [where, how far off the last three body heights' worth of those were, where he came down]
+	var up_by: Array = [0.0, ""]  # the most a place behind him came up in one frame, whatever moved it, and when
 	var guess: Array = []        # each tick: [how far he still goes, how far off the plough's own guess of the stop is]
 	for _k in range(1500):
 		if has.has("catch") and slide_ticks >= int(opt.after) and not gone:
@@ -297,8 +303,10 @@ func _throw(x: float, d: float, tier: int) -> void:
 				t[3] = S.tick
 				t.append(mo)
 			var own_cut: bool = t.size() > 5 and (absf(mo - float(t[maxi(4, t.size() - 3)])) > 0.5) and absf(o - mo) <= NEAR   # (World's own cut moved it: what he flew over in a short hop, cut in one go)
+			if not is_nan(o) and not is_nan(t[1]) and float(t[1]) - o > float(up_by[0]):
+				up_by = [float(t[1]) - o, "tick %d, %s" % [S.tick, D.state if D.slide <= 0.0 else "sliding"]]
 			if not is_nan(o) and not is_nan(t[1]) and not own_cut:
-				fault.call(4, o - float(t[1]), absf(o - float(t[1])) > STEP, "tick %d: a finished place went from %.1f to %.1f in a frame (%.1f in the match, %.1f before)" % [S.tick, t[1], o, mo, t[maxi(4, t.size() - 3)]])
+				fault.call(4, o - float(t[1]), absf(o - float(t[1])) > STEP + loose, "tick %d: a finished place went from %.1f to %.1f in a frame (%.1f in the match, %.1f before)" % [S.tick, t[1], o, mo, t[maxi(4, t.size() - 3)]])
 			t[1] = o
 		if has.has("all"):
 			print("    t%d %s x %.1f slide %.0f %s" % [S.tick, D.state, wx, D.slide, "" if c == null else "s %.0f end %.0f lo %.0f segs %s | open %s" % [SimWrap.sdx(c.x0, wx) * d, c.end, c.lo, str(c.segs), str([-225, -150, -112, -75, -37, 0, 37, 70].map(func(q): return snappedf(_open(S, line.call(float(q))), 0.1)))]])
@@ -317,7 +325,7 @@ func _throw(x: float, d: float, tier: int) -> void:
 	for p in places:
 		var fin: float = _match_open(S, p[0])
 		if not is_nan(p[1]) and not gone:
-			fault.call(3, float(p[1]) - fin, absf(float(p[1]) - fin) > DEEP, "tick %d: %.1f open a body height behind him, %.1f in the end" % [p[2], p[1], fin])
+			fault.call(3, float(p[1]) - fin, absf(float(p[1]) - fin) > DEEP + loose, "tick %d: %.1f open a body height behind him, %.1f in the end" % [p[2], p[1], fin])
 	for h in hops:
 		var last3: Array = (h[2] as Array).filter(func(e) -> bool: return float(h[0]) - float(e[2]) <= 3.0 * WorldTrench.BH)
 		var out_by: float = 0.0
@@ -339,8 +347,8 @@ func _throw(x: float, d: float, tier: int) -> void:
 		_row(n[1] > 0 and over[1] == 0, "%s: open under him as deep as he lies on %d frames, %d wrong, the worst %+.1f (%s)" % [what, n[1], over[1], most[1], said[1]])
 		_row(n[2] > 0 and over[2] == 0, "%s: whole ground ahead of the front edge on %d (%d of them on the wider points), %d wrong (%s)" % [what, n[2], coarse, over[2], said[2]])
 		_row(over[7] == 0, "%s: as wide beside him as the trench is on %d looks, %d wrong, the worst %+.1f (%s)" % [what, n[7], over[7], most[7], said[7]])
-		_row(n[3] > 0 and over[3] <= 1 and absf(most[3]) <= 2.0 * DEEP, "%s: its full depth a body height behind his back edge at %d places, %d wrong, the worst %+.1f (%s)" % [what, n[3], over[3], most[3], said[3]])
-		_row((n[4] > 0 or has.has("split")) and over[4] == 0, "%s: and there it stays, %d looks, %d wrong, the worst %+.1f (%s)" % [what, n[4], over[4], most[4], said[4]])
+		_row(n[3] > 0 and over[3] <= 1 and absf(most[3]) <= 2.0 * (DEEP + loose), "%s: its full depth a body height behind his back edge at %d places, %d wrong, the worst %+.1f (%s)" % [what, n[3], over[3], most[3], said[3]])
+		_row((n[4] > 0 or has.has("split")) and over[4] == 0, "%s: and there it stays, %d looks, %d wrong, the worst %+.1f (%s); it came up by %.1f in a frame at most (%s)" % [what, n[4], over[4], most[4], said[4], up_by[0], up_by[1]])
 		_row(n[5] > 0 and over[5] == 0 and (level < NEAR + 0.6 * short and short < 40.0 or has.has("split")), "%s: his feet on it and no jolt on %d, %d wrong, the worst %+.1f (%s); %.1f under level %.0f from the stop" % [what, n[5], over[5], most[5], said[5], level, short])
 	_row(n[6] > 0 and over[6] == 0 and tf._pl.is_empty() and tf._pl_up.is_empty() and tf._pl_out.is_empty(), "%s: with no body ploughing, nothing open but World's own trench on %d looks, %d wrong (%s)" % [what, n[6], over[6], said[6]])
 	if us[0] > 0:

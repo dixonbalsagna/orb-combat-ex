@@ -321,6 +321,7 @@ func _ready() -> void:
 	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
 	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
 	var cw: String = VfxCollapse.word()
+	RenderSlideHeap.on = (RenderSlideHeap.data().get("enabled", false) == true or args.has("slideheap")) and not args.has("noslideheap")   # the heap a stopped body lies against (data/render/slide-heap.json enabled: the slide_heap trial row)
 	RenderPlough.on = (RenderPlough.data().get("enabled", false) == true or args.has("plough")) and not args.has("noplough")   # the body ploughs (data/render/plough.json enabled: the plough trial row)
 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
 	if host != null:

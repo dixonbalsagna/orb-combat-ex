@@ -98,7 +98,7 @@ static func uniforms() -> Dictionary:
 	var shade: Color = Color(String(lt.get("shade", "#0d0f18")))
 	var ml: float = float(d.get("minL", 20.0))
 	return {
-		"cb_on": 1 if on and not d.is_empty() else 0,
+		"cb_on": (2 if RenderSlideHeap.on else 1) if on and not d.is_empty() else 0,
 		"cb_tex": texture(),
 		"cb_k": Vector4(float(d.get("dugMin", 8.0)), float(d.get("rockStep", 60.0)), float(jt.get("cell", 72.0)), float(jt.get("step", 6.0))),
 		"cb_lit": Vector4(lit.r, lit.g, lit.b, float(lt.get("litMix", 0.15))),

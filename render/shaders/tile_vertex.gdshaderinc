@@ -125,6 +125,9 @@ void vertex() {
 	// channel is what the marks dug instead, in DUG_STEP (4) units (crater bands).
 	float ia = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).a * 255.0 + 0.5);
 	v_rubble = max(v_rubble, ia >= 128.0 ? (255.0 - ia) * 3.0 : 0.0);
+	if (cb_on > 1 && ia >= 128.0 && ia < 192.0) {
+		v_rubble = (ia - 191.0) * 3.0;   // with RenderSlideHeap on: below 0, the loose earth a stopped body left (RenderTileField._mark_byte)
+	}
 	h += bw0;
 	v_dent += bw0;
 	v_dug = max(-v_dent, 0.0) + (ia < 128.0 ? (128.0 - ia) * 4.0 : 0.0);

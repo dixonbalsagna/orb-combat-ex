@@ -19,7 +19,10 @@ extends SceneTree
 ## 7. edges (swing-line's ease, docs/rendering/pending/swing-ease): over the frames at each swing's start and end (the rest swing's and the three tips',
 ##    from the frame the swing starts or stops to RenderLook.LINE_EASE_FRAMES + 1 after it), the worst point moves at most EDGE_MAX px a frame. There
 ##    the line swaps F2's points fixed to the planet for points about the camera and back; it jumped 32 to 55 px on that one frame.
+## 8. many: with 30 more craters dug in the picture, every crater in it is drawn, and stays so while the camera pans 800 units. With only the 16
+##    nearest drawn, one shut and another opened as the camera moved (Orb's state had 27 in the picture at once in three minutes of a Pile-On).
 ##   godot --headless --path . --script res://render/tools/crater_still_check.gd [-- --ticks=1500] [-- --negative-control]
+## --few: only the 16 nearest bowls drawn: row 8 must fail (and row 3 where the match has dug more than that).
 ## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3). --negative-swing: swing-line off (and its ease): rows 6 and 7 alone must
 ## fail (exactly 2).
 
@@ -40,6 +43,7 @@ var main: Node
 var ticks: int = 1500
 var negative: bool = false
 var negative_swing: bool = false
+var few: bool = false
 var fails: int = 0
 
 
@@ -51,6 +55,8 @@ func _initialize() -> void:
 			negative = true
 		elif a == "--negative-swing":
 			negative_swing = true
+		elif a == "--few":
+			few = true
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -198,6 +204,8 @@ func _cb_key(tg: RenderTileGround) -> String:
 
 func _run() -> void:
 	await process_frame
+	if few:
+		RenderTileGround.most_bowls = 16
 	RenderTileField.steady_fill = true
 	# 5. off first: the old line
 	RenderTileGround.steady_lens = false
@@ -296,9 +304,42 @@ func _run() -> void:
 		for k in range(pts.size()):
 			worst_s = maxf(worst_s, absf(now[0][k] - base[0][k]))
 	_ok(worst_s <= SHAKE_MAX, "shake: 60 frames of shake moved no point of the crater (the worst %.4f units, at most %.3f)" % [worst_s, SHAKE_MAX])
+	_many_row(S, tg, x0)
 	_swing_row()
 	print("CRATER STILL: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## How many craters in the picture aren't drawn, and how many are in it.
+func _undrawn(tg: RenderTileGround) -> Array:
+	var on: Dictionary = {}
+	for k in range(int(tg.mat.get_shader_parameter("cb_n"))):
+		on[Vector3(tg._cb_a[k].x, tg._cb_a[k].y, tg._cb_a[k].z)] = true
+	var rig = main.pane.cam_rig
+	var out: Array = [0, 0]
+	for e in tg._cb:
+		var p: Vector2 = tg.chart(Vector3(e[0], e[1], e[2]))
+		if rig.dist - p.y > 100.0 and (absf(p.x) - float(e[3])) * rig.zoom * rig.dist / (rig.dist - p.y) < 640.0:
+			out[1] += 1
+			out[0] += 0 if on.has(Vector3(e[0], e[1], e[2])) else 1
+	return out
+
+
+## 8. Many craters in the picture, the sim held.
+func _many_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
+	for k in range(30):
+		var q: Vector3 = tg.field.dir_at(SimWrap.wrap(x0 + 90.0 * (float(k) - 14.5)), 120.0 * float(k % 3 - 1), S.frame)
+		WorldStore.add(S, q.x, q.y, q.z, 60.0, 25.0, 0.2, 1.0, 0, 0, S.T, 0, -1)
+	for _k in range(RenderLook.TILE_BOWL_FRAMES + 1):
+		tg.apply(main.host, x0, Vector2(1280, 720))
+	var worst: int = 0
+	var most: int = 0
+	for s in range(101):
+		tg.apply(main.host, x0 + 8.0 * float(s), Vector2(1280, 720))
+		var u: Array = _undrawn(tg)
+		worst = maxi(worst, u[0])
+		most = maxi(most, u[1])
+	_ok(most > 20 and worst == 0, "many: with %d craters in the picture, at most %d of them not drawn while the camera panned 800 units%s" % [most, worst, " (--few: the 16 nearest)" if few else ""])
 
 
 ## 6. The swing: a rest swing forced on, the line read every frame through it (swing-line), the still crater's front measured over its frames.

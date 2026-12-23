@@ -41,13 +41,16 @@ class Slide:
 	var end: float = FAR         # where the trench will end: where it will stop, or leave the ground for a real hop
 	var stop: float = FAR        # where it will stop, by the guess (_run_out)
 	var hop: float = FAR         # where it will leave the ground for longer than World's trench goes on through (_hop)
+	var y: float = 0.0           # how high it is
+	var notch: float = 0.0       # how deep a trench has to be to reach his line where that runs under the ground, out of a hole's side
+	var up: float = FAR          # ... if it's a skid, whose trench World doesn't slope up to there: he comes up to level himself (lie_at)
 	var step: float = 0.0        # how far it went in the tick
 	var tum: float = FAR         # where the skid will turn to a tumble, by that guess
 	var guessed: int = -1        # the tick it was made
 	var tick: int = -1
 	var store_n: int = 0         # how many marks the match had
 	var level: Dictionary = {}   # the ground on his way, by World's columns: its height, and that of the ground around where it's a hole (_high)
-	var grip: Dictionary = {}    # ... and how it brakes (_grip), and how deep a hole there is (_through)
+	var grip: Dictionary = {}    # ... and how it brakes (_grip), and how deep a hole there is (_hole)
 	var holes: Dictionary = {}
 	var things: Array = []       # what stands there: [how far along he takes it, the thing] (RenderTileField._plough_things)
 
@@ -61,8 +64,10 @@ class Slide:
 				deep = maxf(deep, segs[k + 3] * iv * iv)
 		return deep * clampf(1.0 + (x - start) / RenderPlough.shape().behind, 0.0, 1.0)
 
-	## How deep a body lies x along the slide: the data's lie, less where the trench through a hole is shallower than that, evenly up to it and from it, or he'd be thrown up and down on its edge.
+	## How deep a body lies x along the slide: the data's lie, less where the trench through a hole is shallower than that, evenly up to it and from it, or he'd be thrown up and down on its edge, and less and less up to where a skid leaves the ground.
 	func lie_at(x: float, most: float) -> float:
+		if up < FAR:
+			most *= clampf((up - x) / RenderPlough.shape().over, 0.0, 1.0)
 		for k in range(0, low.size(), 3):
 			most = minf(most, low[k + 2] + EVEN * absf(x - clampf(x, low[k], low[k + 1])))
 		return most
@@ -169,7 +174,7 @@ func tick(S: SimState, bodies: Array, new_from: int) -> void:
 		elif b == null:   # he stopped or left the ground in this tick: the trench ends there, as World ends it (a column short of a take-off)
 			var c := _copy(a)
 			var up: bool = f.state == "launched"
-			c.end = a.s - SimConst.COL if up else SimWrap.sdx(a.x0, f.x) * a.dir
+			c.end = a.s - (SimConst.COL if a.thrown else 0.0) if up else SimWrap.sdx(a.x0, f.x) * a.dir
 			c.tick = S.tick
 			_shape(S, c, a, c.end)
 			cuts.append(c)
@@ -192,7 +197,8 @@ func tick(S: SimState, bodies: Array, new_from: int) -> void:
 				b.stop = out[1]
 				b.guessed = S.tick
 			b.hop = _hop(S, f, b)
-			b.end = minf(b.stop, b.hop - SimConst.COL)
+			b.end = minf(b.stop, b.hop - (SimConst.COL if b.thrown else 0.0))   # (World ends a thrown body's trench a column short of the take-off)
+			b.up = b.hop if not b.thrown and b.hop < b.stop else FAR
 			_shape(S, b, a if same else null, b.tum)
 			cuts.append(b)
 
@@ -207,7 +213,7 @@ func _ended(S: SimState, new_from: int) -> bool:
 
 func _copy(a: Slide) -> Slide:
 	var c := Slide.new()
-	for k in ["evt", "x0", "dir", "z", "start", "s", "tier", "force", "v", "tumble", "thrown", "scoop", "skid0", "floors", "step", "tick"]:
+	for k in ["evt", "x0", "dir", "z", "start", "s", "tier", "force", "v", "tumble", "thrown", "scoop", "skid0", "floors", "level", "holes", "y", "notch", "step", "tick"]:
 		c.set(k, a.get(k))
 	return c
 
@@ -230,6 +236,11 @@ func _read(S: SimState, f, was: Slide) -> Slide:
 	b.tier = WorldBrunt._sender(S, f).tier
 	b.force = f.slideE
 	b.v = f.slide
+	b.y = f.y
+	if b.thrown and WorldContact.plowOn():
+		var under: float = WorldTerrain.groundY(S, f.x, f.z) - f.y
+		if under > WorldContact.UNDER:
+			b.notch = under + WorldContact._grooveAt(S, f.x)
 	b.tick = S.tick
 	b.store_n = int(S.storeN)
 	if was != null and was.evt == b.evt and was.start == b.start:
@@ -269,11 +280,11 @@ func _grip(S: SimState, b: Slide, s: float) -> float:
 	return b.grip[i]
 
 
-## How much his way rises a unit from there, as World's braking has it. Through a hole he climbs only gently (WorldContact._lineY).
-func _rise(S: SimState, b: Slide, s: float, h: Vector2) -> float:
+## How much his way rises a unit from there, as World's braking has it. Through a hole he climbs only gently (WorldContact._lineY); in one too deep for that (hole 2) he follows the ground.
+func _rise(S: SimState, b: Slide, s: float, h: Vector2, hole: int) -> float:
 	var n: Vector2 = _high(S, b, s + SimConst.COL)
 	var rise: float = (n.x - h.x) / SimConst.COL
-	if h.x < h.y - 1.0 or n.x < n.y - 1.0:
+	if hole != 2 and (h.x < h.y - 1.0 or n.x < n.y - 1.0):
 		rise = minf(rise, float(WorldTrench.data().plow.rise) + maxf(0.0, n.y - h.y) / SimConst.COL)
 	return rise
 
@@ -293,11 +304,14 @@ func _hop(S: SimState, f, b: Slide) -> float:
 	var to: float = s + shape().over + WorldTrench.BH
 	for i in range(40):
 		var h: Vector2 = _high(S, b, s)
-		var sl: float = _rise(S, b, s, h)
+		var hole: int = _hole(S, b, s, v, v * tv * dt)
+		var sl: float = _rise(S, b, s, h, hole)
 		mu = WorldSlide.MU * _grip(S, b, s)
 		var v2: float = maxf(0.0, v - (mu + WorldSlide.KV * v + WorldSlide.GRAV * sl) * (WorldContact.K_TUMBRAKE if tum else 1.0) * dt)
 		var vy: float = sl * v2 * WorldContact.K_LIFT
-		if h.x >= h.y - 1.0 and not _through(S, b, s, v, v * tv * dt) and h.x + (vy - 1000.0 * dt) * dt - _high(S, b, s + v2 * next).x > WorldContact.K_CLEAR and _flies(S, b, s, h.x, v, v2 * tv, vy, tum):
+		if hole == 2:   # out of it he flies on, not up
+			vy = minf(vy, sqrt(2.0 * 1000.0 * WorldContact.K_GMUL * float(WorldTrench.data().plow.liftBH) * WorldTrench.BH))
+		if (hole == 2 or hole == 0 and h.x >= h.y - 1.0) and h.x + (vy - 1000.0 * dt) * dt - _high(S, b, s + v2 * next).x > WorldContact.K_CLEAR and _flies(S, b, s, h.x, v, v2 * tv, vy, tum):
 			return s
 		s += 0.5 * (v + v2) * tv * dt
 		v = v2
@@ -307,10 +321,10 @@ func _hop(S: SimState, f, b: Slide) -> float:
 	return FAR
 
 
-## Is there a hole at s, or where he is a tick later, that a throw goes through (WorldContact._holeKind)? He stays on the ground there.
-func _through(S: SimState, b: Slide, s: float, v: float, run: float) -> bool:
+## The hole at s, or where he is a tick later (WorldContact._holeKind): 1 one a throw goes through, and he stays on the ground there; 2 one too deep for that, and he may fly out of it; 0 none.
+func _hole(S: SimState, b: Slide, s: float, v: float, run: float) -> int:
 	if not b.thrown or b.force <= 0.0 or not WorldContact.plowOn():
-		return false
+		return 0
 	var hole: float = 0.0
 	for at in [s, s + maxf(SimConst.COL, run)]:
 		var x: float = SimWrap.wrap(b.x0 + b.dir * at)
@@ -318,7 +332,9 @@ func _through(S: SimState, b: Slide, s: float, v: float, run: float) -> bool:
 		if not b.holes.has(i):
 			b.holes[i] = WorldContact._holeAt(S, x)
 		hole = maxf(hole, b.holes[i])
-	return hole > 0.0 and hole <= float(WorldTrench.data().plow.holeShare) * WorldTrench.depth(b.force, v / maxf(1.0, sqrt(b.force) * WorldTrench.SPEED_REF), WorldContact.lookAt(S, SimWrap.wrap(b.x0 + b.dir * s)))
+	if hole <= 0.0:
+		return 0
+	return 1 if hole <= float(WorldTrench.data().plow.holeShare) * WorldTrench.depth(b.force, v / maxf(1.0, sqrt(b.force) * WorldTrench.SPEED_REF), WorldContact.lookAt(S, SimWrap.wrap(b.x0 + b.dir * s))) else 2
 
 
 ## Off the ground at s, does he come down further on than hopBH? (A skid that would never rise higher than its trench is deep stays down.)
@@ -360,7 +376,7 @@ func _run_out(S: SimState, f, b: Slide, hills: bool) -> Array:
 	for i in range(400):
 		if hills:
 			mu = WorldSlide.MU * _grip(S, b, s)
-		var a: float = (mu + WorldSlide.KV * v + (WorldSlide.GRAV * _rise(S, b, s, _high(S, b, s)) if hills else 0.0)) * (WorldContact.K_TUMBRAKE if roll >= 0 else 1.0)
+		var a: float = (mu + WorldSlide.KV * v + (WorldSlide.GRAV * _rise(S, b, s, _high(S, b, s), _hole(S, b, s, v, v * float(f.launchT) * dt)) if hills else 0.0)) * (WorldContact.K_TUMBRAKE if roll >= 0 else 1.0)
 		var v2: float = maxf(0.0, v - a * dt)
 		s += 0.5 * (v + v2) * float(f.launchT) * dt
 		v = v2
@@ -484,8 +500,26 @@ func _skid(S: SimState, c: Slide, was: Slide, tum: float) -> void:
 		_add(c, c.scoop[0], c.scoop[1], c.scoop[2], c.scoop[3])
 	var upto: float = minf(stop - tail, c.s + 2.0 * WorldTrench.BH)
 	var skid_on: float = maxf(c.skid0, last)
-	if upto > skid_on:
-		_add(c, skid_on, upto, tw, td)
+	var at: float = c.s - tail   # World's pieces end this far behind him, one a tick
+	var run: float = maxf(SimConst.COL, c.step)
+	var y: float = c.y
+	var notch: float = c.notch
+	while skid_on < upto:
+		var to: float = minf(upto, at)
+		if to > skid_on:
+			var h: Vector2 = _high(S, c, to) if c.thrown and _hole(S, c, to, c.v, 0.0) == 1 else Vector2.ZERO   # through a hole it keeps its depth under the ground around
+			_add(c, skid_on, to, tw, maxf(maxf(0.15 * td, td + minf(0.0, h.x - h.y)), notch))
+			skid_on = to
+		if c.thrown and WorldContact.plowOn():   # his line a tick on, down to the trench's floor through a hole and up out of its side no steeper than World lets him (WorldContact._lineY)
+			var a0: Vector2 = _high(S, c, at + tail)
+			var a1: Vector2 = _high(S, c, at + tail + run)
+			var hole: int = _hole(S, c, at + tail, c.v, run)
+			if hole == 1 or y < a0.x - WorldContact.UNDER:
+				y = clampf(clampf(a1.x, a1.y - td, a1.y) if hole == 1 else a1.x, y - 0.5 * run, y + float(WorldTrench.data().plow.rise) * run + maxf(0.0, a1.y - a0.y))
+			else:
+				y = a1.x
+			notch = a1.x - y + WorldContact._grooveAt(S, SimWrap.wrap(c.x0 + c.dir * (at + tail + run))) if a1.x - y > WorldContact.UNDER else 0.0
+		at += run
 	c.lo = maxf(c.start - c.half, last) if c.lo == -FAR else minf(c.lo, maxf(c.start - c.half, last))
 
 

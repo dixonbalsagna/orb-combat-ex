@@ -21,6 +21,7 @@ var _cb_fresh: bool = true            # the list is starting (a new match, or a 
 var _clock: float = 0.0               # the render's own clock (the host's ticks, in seconds) that the bowls open by: S.T stands at 0 through the opening
 var _cb_seen: int = 0                  # the store's records read
 var _cb_due: int = 0
+static var most_bowls: int = RenderLook.TILE_BOWLS   # tests only: 16 is what it was (crater_still_check --few)
 var _cb_a := PackedVector4Array()
 var _cb_b := PackedVector4Array()
 var marks: RenderGroundMarks = null   # ground B, G0: the marks' table (ground_marks), or null with the switch off
@@ -468,7 +469,15 @@ func _bowls(S: SimState) -> void:
 				break
 		near.append([dd, k])
 	near.sort()
-	var n: int = mini(near.size(), RenderLook.TILE_BOWLS)
+	var n: int = mini(near.size(), mini(most_bowls, 16))
+	var far: float = maxf(RenderLook.TILE_BOWL_REACH, 3.0 * pane.cam_rig.half_width(1280.0)) / field.R
+	for k in range(n, near.size()):   # then every other one that can be in the picture
+		var e: Array = _cb[int(near[k][1])]
+		if n >= most_bowls:
+			break
+		if _pv.distance_to(Vector3(e[0], e[1], e[2])) - float(e[3]) * (1.0 + WorldCrater.RIM_OUT) / field.R <= far:
+			near[n] = near[k]
+			n += 1
 	_cb_a.resize(RenderLook.TILE_BOWLS)
 	_cb_b.resize(RenderLook.TILE_BOWLS)
 	for k in range(n):

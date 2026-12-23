@@ -1365,6 +1365,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --undo --after=20 --tiers=3,4 --spots=1 --dirs=toward --split --slow'
       - name: "... and the match held on the very tick he stops, as by a pause or the match-over card: the slope his trench ends in is there"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --freeze --tiers=3 --spots=1 --dirs=toward --split --slow'
+      - name: "... and a smash down that skids over the heap an earlier throw left, and hops off it: the ground it's drawn on keeps still under him (whole screen, tier 3)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3 --spots=2'
       - name: "The sliding body, negative controls (his feet at the match's height; drawn under the ground in a hole; the trench cut, and taken back, by the tiles' own re-bakes, as until 2026-12-22: each must fail)"
         run: |
           out="${RUNNER_TEMP}/slide-neg.txt"
@@ -1376,6 +1378,8 @@ jobs:
           done
       - name: "The body ploughs: the ground is open under him and full deep a body height behind him on every frame, in every tier, and the match is the same without it (plough_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=1,2,3,4 --spots=2 --slow'
+      - name: "... and a hole on the way, 150 units deep: tier 2 flies out of it, tiers 3 and 4 go through it"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,3,4 --spots=2 --slow --dip=150'
       - name: "... in split screen, and taken out of a slide (a catch): nothing drawn that the match hasn't cut"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=3 --spots=1 --split --slow --catch'
       - name: "The body ploughs, negative controls (without it; drawn a tick late; the trench at full depth under him: each must fail)"
@@ -1389,6 +1393,15 @@ jobs:
           done
       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
+      - name: "A crater nobody touches stays still as the camera turns, with more of them in the picture than sixteen (crater_still_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd'
+      - name: "... negative control (only the sixteen nearest drawn, as until 2026-12-23: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/crater-few.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --few > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *CRATER STILL: 2 check\(s\) failed' "$out"
 
   render-checks-orb-b:
     name: Rendering checks in Orb's full state 2 (evacuation, cues, ground)

@@ -565,6 +565,21 @@
       ]
     },
     {
+      "id": "slide_heap",
+      "what": "The heap a thrown fighter ends up against is loose earth, piled right across the end of the trench and as wide as it. Before, it was a grey, checkered mound, like a fallen building's rubble.",
+      "owner": "Rendering (docs/rendering/slide-heap.md; Game Design's ground-that-breaks.md section 1.9)",
+      "file": "data/render/slide-heap.json",
+      "path": [
+        "enabled"
+      ],
+      "from": false,
+      "to": true,
+      "needs": [
+        "trench",
+        "crater_bands"
+      ]
+    },
+    {
       "id": "throw_hold",
       "what": "While a fighter you threw flies and slides along the ground, the planet doesn't turn under them: they go straight, and the trench lies where they went.",
       "owner": "Encounter (docs/director/pending/throw-hold)",

@@ -13,6 +13,9 @@ extends SceneTree
 ## 8. crater bands (docs/rendering/pending/crater-bands; Art's crater-wall-bands.md): the layers' table holds Art's four tones for each of the
 ##    table's biomes in its palette column (a city's and a village's paved), and its band depths (mountains' thin soil); the layers by depth and
 ##    height go as Art's rule has them; a tile node's fourth byte carries what the marks dug (or the rubble) and reads back within a step.
+## 9. heaps: a fallen building and a stopped body side by side, each heap written by World's own writer: with RenderSlideHeap on the ground's points under the body's are loose earth and under the building's rubble; with it
+##    off every byte is the rubble's height, as before.
+## 10. a body's heap at the end of a trench (RenderSlideHeap): World's own height all along the line he slid on, still more than half as high at the trench's edge on both sides, and laid at a draft's own points.
 ##   godot --headless --path . --script res://render/tools/ground_marks_check.gd [-- --negative-control]
 ## --negative-control: one row's number spoiled after it is written, and the made clocks forgotten before the rollback: rows 2 and 5 fail (exactly 2).
 
@@ -265,16 +268,130 @@ func _run() -> void:
 	var lay: Array = [RenderCraterBands.band_at(pl, 7.0, 30.0), RenderCraterBands.band_at(pl, 20.0, 30.0), RenderCraterBands.band_at(pl, 60.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 90.0), RenderCraterBands.band_at(mo, 20.0, 30.0), RenderCraterBands.band_at(mo, 60.0, 30.0), RenderCraterBands.band_at(pl, 88.0, 30.0, 6.0)]
 	_ok(lay == [-1, 0, 1, 2, 3, 0, 2, 1], "crater bands: 7 under is the ground, 20 topsoil, 60 subsoil, 120 rock A at 30 high and B at 90; mountains' 20 topsoil and 60 rock; an edge stepped up 6 keeps 88 in the subsoil (%s)" % str(lay))
 	var rt: Array = []
+	var bands_on: bool = RenderCraterBands.on
+	RenderCraterBands.on = false   # (with RenderSlideHeap on as well the byte also tells loose earth from rubble: row 9)
 	for pair in [[150.0, 0.0], [0.0, 40.0], [300.0, 12.0], [5.0, 1.5], [0.0, 0.0], [900.0, 0.0], [0.0, 900.0]]:
 		var a: int = RenderTileField._mark_byte(pair[0], pair[1])
 		var rub: float = (255.0 - a) * RenderTileField.RUB_STEP if a >= 128 else 0.0
 		var dg: float = (128.0 - a) * RenderTileField.DUG_STEP if a < 128 else 0.0
 		rt.append([a, rub, dg])
+	RenderCraterBands.on = bands_on
+	var held_on: Array = [RenderCraterBands.on, RenderSlideHeap.on]
+	_heaps()
+	_ridge()
+	RenderCraterBands.on = held_on[0]
+	RenderSlideHeap.on = held_on[1]
 	var rt_ok: bool = absf(rt[0][1] - 150.0) <= 1.5 and rt[0][2] == 0.0 and absf(rt[1][2] - 40.0) <= 2.0 and rt[1][1] == 0.0 and absf(rt[2][2] - 12.0) <= 2.0 and rt[2][1] == 0.0
 	rt_ok = rt_ok and absf(rt[3][1] - 5.0) <= 1.5 and rt[3][2] == 0.0 and rt[4][0] == 255 and rt[5][0] == 128 and rt[6][0] == 0
 	_ok(rt_ok, "crater bands: a node's fourth byte reads back 150 of rubble, 40 dug, dug over rubble where both, under half a step dug as rubble, 255 for nothing, and both ends held (%s)" % str(rt))
 	print("GROUND MARKS: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## 9.
+func _heaps() -> void:
+	var S: SimState = main.host.S
+	var tf: RenderTileField = main.pane._tiles.field
+	var records: bool = WorldCraters.globeHeapRecords()
+	WorldCraters.setHeapRecords(true)
+	var b = null
+	for o in S.buildings:   # the nearest to the line with nothing marked round it
+		if o.alive and 3 * o.idx + 2 < S.bDir.size() and WorldStore.heightDelta(S, S.bDir[3 * o.idx], S.bDir[3 * o.idx + 1], S.bDir[3 * o.idx + 2]) == 0.0 and (b == null or absf(o.z) < absf(b.z)):
+			b = o
+	var n0: int = S.storeN
+	var made: bool = b != null and WorldStructures._heapRecord(S, b) > 0.0 and S.storeN == n0 + 1
+	var hb: int = n0 * WorldStore.STRIDE
+	made = made and WorldCrater.slideHeap(S, SimWrap.wrap(b.x + 0.8 * (float(S.store[hb + 4]) + 150.0)), 1.0, 150.0, 60.0, 0.0) and S.storeN == n0 + 2
+	var said: Array = []
+	var good: bool = made
+	for on in ([true, false] if made else []):
+		RenderCraterBands.on = true
+		RenderSlideHeap.on = on
+		var count: Array = [0, 0, 0]   # points under the building's alone and under the body's alone, and those whose byte is wrong
+		for h in range(2):
+			var o: int = (n0 + h) * WorldStore.STRIDE
+			var other: int = (n0 + 1 - h) * WorldStore.STRIDE
+			var c := Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])
+			var k: int = RenderTileField.key_at(c, 4)
+			tf._start(k)
+			for q in range(RenderTileField.TEX * RenderTileField.TEX):
+				var a: int = q % RenderTileField.TEX - 1
+				var e: int = q / RenderTileField.TEX - 1
+				var d: Vector3 = tf._point_dir(k, a, e)
+				if (d - c).length() * tf.R > 0.6 * float(S.store[o + 4]) or (d - Vector3(S.store[other + 1], S.store[other + 2], S.store[other + 3])).length() * tf.R < float(S.store[other + 4]):
+					continue
+				var node: Array = tf._field_node(k & 7, RenderTileField.level_n(4), (k >> 6) & 511, (k >> 15) & 511, a, e)
+				var byte: int = RenderTileField._mark_byte(float(node[3]), float(node[4]))
+				var steps: int = clampi(int(WorldStore.rubbleAt(S, d.x, d.y, d.z) / RenderTileField.RUB_STEP + 0.5), 0, 63 if on else 127)
+				count[h] += 1
+				count[2] += 1 if absi(byte - (255 - steps - (64 if on and h == 1 else 0))) > (1 if on else 0) or steps == 0 else 0
+			tf._job_key = -1
+		good = good and count[0] > 8 and count[1] > 8 and count[2] == 0
+		said.append("the switch %s: %d points under the building's heap, %d under the body's, %d wrong" % ["on" if on else "off", count[0], count[1], count[2]])
+	WorldCraters.setHeapRecords(records)
+	_ok(good, "heaps: a fallen building's and a stopped body's side by side: %s" % ("; ".join(said) if made else "not made"))
+
+
+## 10.
+func _ridge() -> void:
+	var S: SimState = main.host.S
+	var tf: RenderTileField = main.pane._tiles.field
+	var records: bool = WorldCraters.globeHeapRecords()
+	WorldCraters.setHeapRecords(true)
+	RenderCraterBands.on = true
+	RenderSlideHeap.on = true
+	var hw: float = 140.0
+	var c = null   # a place on the line with fine ground beside it that nothing has marked, for the heap's middle
+	var x: float = 0.0
+	for q in range(400):
+		x = SimWrap.wrap(S.fighters[0].x + (1.0 if q % 2 == 0 else -1.0) * 64.0 * (q / 2))
+		var d0: Vector3 = tf.dir_at(x, 0.0, S.frame)
+		if tf._layer.has(RenderTileField.key_at(d0, 3)) and tf.height_at(d0) > 40.0 and WorldStore.heightDelta(S, d0.x, d0.y, d0.z) == 0.0 and WorldStore.rubbleAt(S, d0.x, d0.y, d0.z) == 0.0:
+			c = d0
+			break
+	var said: String = "no place for it"
+	var good: bool = false
+	if c != null:
+		var n0: int = S.storeN
+		for k in range(3):   # the end of a trench, narrowing to where he stopped, 140 short of the heap's middle
+			var ends: Array = []
+			for by in [-365.0 + 75.0 * k, -290.0 + 75.0 * k]:
+				var e: Vector3 = tf.dir_at(SimWrap.wrap(x + by), 0.0, S.frame)
+				ends.append([e.x, e.y, e.z])
+			WorldStore.addTrench(S, ends[0], ends[1], 60.0 - 20.0 * k, hw * (1.0 - 0.3 * k), S.T, -1)
+		var cd: Vector3 = c
+		WorldStore.addHeap(S, [cd.x, cd.y, cd.z], 140.0, 60.0, S.T, -1)
+		var list: Array = RenderSlideHeap.of(S, tf.R)
+		var b: RenderSlideHeap.Heap = list[-1] if not list.is_empty() else null
+		if b != null and S.storeN == n0 + 4:
+			var line: float = 0.0
+			for k in range(-14, 15):
+				var d: Vector3 = tf.dir_at(SimWrap.wrap(x + 10.0 * k), 0.0, S.frame)
+				line = maxf(line, absf(-RenderSlideHeap.at(list, d, WorldStore.rubbleAt(S, d.x, d.y, d.z), tf.R) - WorldStore.rubbleAt(S, d.x, d.y, d.z)))
+			var side: float = INF
+			for w in [-1.0, 1.0]:
+				var most: float = 0.0
+				for k in range(-20, 21):
+					var d: Vector3 = (b.at + (b.across * w * b.wide + b.fore * 10.0 * k) / tf.R).normalized()
+					most = maxf(most, RenderSlideHeap.height(b, d, tf.R))
+				side = minf(side, most)
+			# a draft there: what lies on its own ground, less its grooves, is the ridge at its own points
+			var k4: int = RenderTileField.key_at((b.at + b.across * 0.6 * b.wide / tf.R).normalized(), 4)
+			var off: float = INF
+			var high: int = 0
+			if tf._draft(k4) or tf._drafts.has(k4):
+				off = 0.0
+				var slot: int = tf._layer[k4]
+				for q in range(RenderTileField.TEX * RenderTileField.TEX):
+					var d: Vector3 = tf._point_dir(k4, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
+					var want: float = maxf(0.0, -RenderSlideHeap.at(list, d, WorldStore.rubbleAt(S, d.x, d.y, d.z), tf.R))
+					var g: float = tf._gs[slot][q] if not tf._gs[slot].is_empty() else 0.0
+					off = maxf(off, absf(tf._hs[slot][q] - g - tf._drafts[k4][q] - want))
+					high += 1 if want > 8.0 else 0
+			good = absf(b.wide - hw) < 1.0 and line < 0.5 and side > 30.0 and off < 0.05 and high > 30
+			said = "the trench's half width read as %.0f of %.0f; %.2f off World's own along the line; %.0f high of 60 at the trench's edge; on a draft %d points of it, %.3f off at most" % [b.wide, hw, line, side, high, off]
+	WorldCraters.setHeapRecords(records)
+	_ok(good, "a stopped body's heap across his trench: %s" % said)
 
 
 ## The store's hash over its first n records, folded as WorldStore folds them.

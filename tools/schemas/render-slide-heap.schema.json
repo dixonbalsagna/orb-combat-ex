@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-slide-heap",
+  "title": "render.slide-heap/1",
+  "description": "data/render/slide-heap.json: the heap a stopped body lies against, drawn right across the end of its trench (RenderSlideHeap; docs/rendering/slide-heap.md). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "required": [
+    "schema",
+    "enabled",
+    "reach",
+    "bend",
+    "ends"
+  ],
+  "properties": {
+    "schema": {
+      "const": "render.slide-heap/1"
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "off: a stopped body's heap is drawn as a fallen building's rubble"
+    },
+    "reach": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "how far to each side the ridge runs before it rounds off, in half widths of the trench"
+    },
+    "bend": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 4,
+      "description": "how far back round the trench's end it lies at the trench's edge, in body heights"
+    },
+    "ends": {
+      "type": "number",
+      "minimum": 0.1,
+      "maximum": 1,
+      "description": "its height and thickness there, in shares of the middle's"
+    }
+  }
+}

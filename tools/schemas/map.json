@@ -448,6 +448,10 @@
       "schema": "render-plough.schema.json"
     },
     {
+      "match": "data/render/slide-heap.json",
+      "schema": "render-slide-heap.schema.json"
+    },
+    {
       "match": "data/render/sight-line.json",
       "schema": "render-sight-line.schema.json"
     },

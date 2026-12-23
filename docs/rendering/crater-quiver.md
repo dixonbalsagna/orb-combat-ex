@@ -11,6 +11,10 @@ This read is from the code only. No Godot runs were allowed while Orb might stil
 - The pale strips are not the ground's own colour. VFX's crack strips stand off the ground in front of the fighters because of how they are draped (`render/vfx/crack_mesh.gd:46-50`). Holding them under the sight line changed nothing visible, so F3 is not in the park.
 - **Correction:** Art's crater look is **on** in Orb's build, not off as the F3 row below said. `main.gd:300` sets it on unless the word `nocraterlook` is given, and Orb's build is started with no words.
 
+**2026-12-23: cause 4 does happen, in long Pile-Ons.** `crater_still_check` failed in Orb's state: with the match held and the camera panned, a crater nobody touched moved 9.2 units in one step. The place had 20 craters and only the nearest 16 are drawn, so one shut and its neighbour's floor came up. Played for three minutes with a smash every five seconds, a Pile-On had 27 craters in the picture at once. From the 79th second on, 62% of all frames had one in the picture that wasn't drawn, and 54 opened or shut on their own, 19 of them 30 pixels deep or more. Two one-on-one matches of two and a half minutes had none (4 and 10 craters in all).
+
+The cure: up to **48** are drawn (`RenderLook.TILE_BOWLS`). Past the nearest 16, only those that can be in the picture are listed (`TILE_BOWL_REACH`), so a match with few craters costs what it did. Performance's table of cells (`docs/perf/pending/all-craters`), which has no limit and costs less in a crowded spot, is still the lasting one. Row 8 of `crater_still_check` watches this; `--few` puts the 16 back and must fail.
+
 ## The cause
 
 Orb's build draws the ground with the tile globe (`main.gd:271`: on unless `--notiles`). A dug crater on that ground is fixed to the planet: its bowl is worked out from where it lies (`tile_read.gdshaderinc` `tile_bowls`), and the strip's rows are keyed to world columns. Behind the fighter plane, nothing in the crater moves when the camera moves.
