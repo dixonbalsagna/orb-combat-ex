@@ -259,11 +259,11 @@ func _run() -> void:
 					cb_bad.append("%s %d" % [nm, j])
 	var bm: Color = cb_tex.get_pixel(4, RenderBiomeLook.id_of("mountains"))
 	var bp: Color = cb_tex.get_pixel(4, RenderBiomeLook.id_of("plains"))
-	_ok(cb_bad.is_empty() and cb_tb.size() == 15 and bm.r == 10.0 and bm.g == 30.0 and bp.r == 24.0 and bp.g == 90.0, "crater bands: Art's four tones for the table's %d rows (the paved for the city and the village) in their palette columns, plains' bands 24 and 90, mountains' 10 and 30 (%s)" % [cb_tb.size(), str(cb_bad)])
+	_ok(cb_bad.is_empty() and cb_tb.size() == 15 and bm.r == 24.0 and bm.g == 48.0 and bp.r == 24.0 and bp.g == 90.0, "crater bands: Art's four tones for the table's %d rows (the paved for the city and the village) in their palette columns, plains' bands 24 and 90, mountains' 24 and 48 (%s)" % [cb_tb.size(), str(cb_bad)])
 	var pl: int = RenderBiomeLook.id_of("plains")
 	var mo: int = RenderBiomeLook.id_of("mountains")
-	var lay: Array = [RenderCraterBands.band_at(pl, 7.0, 30.0), RenderCraterBands.band_at(pl, 20.0, 30.0), RenderCraterBands.band_at(pl, 60.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 90.0), RenderCraterBands.band_at(mo, 20.0, 30.0), RenderCraterBands.band_at(mo, 40.0, 30.0), RenderCraterBands.band_at(pl, 88.0, 30.0, 6.0)]
-	_ok(lay == [-1, 0, 1, 2, 3, 1, 2, 1], "crater bands: 7 under is the ground, 20 topsoil, 60 subsoil, 120 rock A at 30 high and B at 90; mountains' 20 subsoil and 40 rock; an edge stepped up 6 keeps 88 in the subsoil (%s)" % str(lay))
+	var lay: Array = [RenderCraterBands.band_at(pl, 7.0, 30.0), RenderCraterBands.band_at(pl, 20.0, 30.0), RenderCraterBands.band_at(pl, 60.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 30.0), RenderCraterBands.band_at(pl, 120.0, 90.0), RenderCraterBands.band_at(mo, 20.0, 30.0), RenderCraterBands.band_at(mo, 60.0, 30.0), RenderCraterBands.band_at(pl, 88.0, 30.0, 6.0)]
+	_ok(lay == [-1, 0, 1, 2, 3, 0, 2, 1], "crater bands: 7 under is the ground, 20 topsoil, 60 subsoil, 120 rock A at 30 high and B at 90; mountains' 20 topsoil and 60 rock; an edge stepped up 6 keeps 88 in the subsoil (%s)" % str(lay))
 	var rt: Array = []
 	for pair in [[150.0, 0.0], [0.0, 40.0], [300.0, 12.0], [5.0, 1.5], [0.0, 0.0], [900.0, 0.0], [0.0, 900.0]]:
 		var a: int = RenderTileField._mark_byte(pair[0], pair[1])
