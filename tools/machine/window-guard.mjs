@@ -18,9 +18,9 @@
 //     and after, its windows seen on the hidden desktop (it did draw), its priority; written to the proof file. A failed proof is exit 5 and a finding, whatever the program's own exit.
 // Exit: the program's own code when the proof holds (124: the time limit), 2 refused, 5 proof failed, 75 another window run holds the lock, 76 the card is busy, 77 a program is full screen.
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir, platform, tmpdir, userInfo } from 'node:os';
-import { join, resolve } from 'node:path';
+import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { randomBytes } from 'node:crypto';
 
 const here = import.meta.dirname;
@@ -51,8 +51,30 @@ export function release(dir, nonce) {
   try { const h = JSON.parse(readFileSync(join(dir, 'owner.json'), 'utf8')); if (h.nonce === nonce) rmSync(dir, { recursive: true, force: true }); } catch { /* already gone */ }
 }
 
-/** Which runs may open a window: the allowlist's scripts (which must carry their marker argument), or a built program with a bench or movie flag. Returns problems ([] when allowed). */
-export function plan(argv, allow) {
+const realPath = (p) => { try { return realpathSync.native(p); } catch { return null; } };
+const within = (child, root) => { const r = relative(root, child); return !!r && r !== '..' && !r.startsWith('..' + sep) && !isAbsolute(r); };
+
+/** Why a movie may not be written to `file` (null: it may). It must be a new or plain .avi or .png inside the caller's scratch: ORB_RUN_DATA, ORB_SCRATCH or this session's scratchpad, each
+ *  under the temp folder, with links resolved. The engine writes wherever it is told, so this is what keeps a movie out of the repo, the homework folder and anyone's own files. */
+export function movieProblem(file, env = process.env, temp = tmpdir()) {
+  if (!file || file.startsWith('-')) return '--write-movie names its file: --write-movie <file>.avi';
+  if (!isAbsolute(file) || (platform() === 'win32' && !/^[A-Za-z]:[\\/]/.test(file))) return `--write-movie takes the file's full path${platform() === 'win32' ? ' (C:/...)' : ''}: ${file}`;
+  if (!['.avi', '.png'].includes(extname(file).toLowerCase())) return `--write-movie writes .avi or .png (the engine would open a window and write no movie): ${file}`;
+  const parent = realPath(dirname(resolve(file)));
+  if (!parent) return `the movie's folder does not exist: ${dirname(file)}`;
+  const full = join(parent, basename(file));
+  try { if (lstatSync(full).isSymbolicLink()) return `the movie's file is a link: ${file}`; } catch { /* not there yet */ }
+  const t = realPath(temp);
+  if (t && within(full, t)) {
+    for (const v of [env.ORB_RUN_DATA, env.ORB_SCRATCH]) { const root = v && realPath(v); if (root && within(root, t) && within(full, root)) return null; }
+    const at = relative(join(t, 'claude'), full).split(sep);   // <project>/<session>/scratchpad/...
+    if (env.CLAUDE_CODE_SESSION_ID && at.length > 3 && at[1] === env.CLAUDE_CODE_SESSION_ID && at[2] === 'scratchpad') return null;
+  }
+  return `the movie goes inside your own scratch (ORB_RUN_DATA, ORB_SCRATCH or your session's scratchpad, under the temp folder): ${file}`;
+}
+
+/** Which runs may open a window: the allowlist's scripts (which must carry their marker argument), or a built program with a bench flag (after "--") or a movie (before it). Returns problems ([] when allowed). */
+export function plan(argv, allow, env = process.env) {
   const problems = [];
   const dd = argv.indexOf('--');
   const own = dd < 0 ? argv : argv.slice(0, dd), user = dd < 0 ? [] : argv.slice(dd + 1);
@@ -66,7 +88,18 @@ export function plan(argv, allow) {
     if (!rule) problems.push(`${script} is not a capture or bench tool in tools/machine/window-allow.json (checks stay headless)`);
     else if (rule.needs && !user.some((a) => a === rule.needs || a.startsWith(rule.needs + '=') || a.startsWith(rule.needs))) problems.push(`${script} opens a window only with ${rule.needs}`);
   } else if (pi >= 0) {
-    if (!user.some((a) => (allow.programFlags || []).some((f) => a === f || a.startsWith(f + '=')))) problems.push(`a built program opens a window only with one of ${(allow.programFlags || []).join(', ')}`);
+    // --write-movie is the engine's own, so it counts only before "--" or "++": after it the engine never sees the word, and the window would open with no movie
+    const end = argv.findIndex((a) => a === '--' || a === '++');
+    const engine = end < 0 ? argv : argv.slice(0, end);
+    const flag = allow.programMovieFlag;
+    const movies = flag ? engine.flatMap((a, i) => (a === flag || a.startsWith(flag + '=') ? [{ a, file: engine[i + 1] }] : [])) : [];
+    if (movies.length > 1) problems.push(`${flag} is named once`);
+    for (const m of movies) {
+      const why = m.a !== flag ? `the engine does not take ${flag}=<file>: ${flag} <file>` : movieProblem(m.file, env);
+      if (why) problems.push(why);
+    }
+    const bench = user.some((a) => (allow.programFlags || []).some((f) => a === f || a.startsWith(f + '=')));
+    if (!movies.length && !bench) problems.push(`a built program opens a window only with ${(allow.programFlags || []).join(', ')} after "--", or ${flag} <file> before it`);
   } else problems.push('a window run names a --script of window-allow.json, or a --program with a bench or movie flag');
   return problems;
 }

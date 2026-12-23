@@ -2,10 +2,10 @@
 // desktop (it has no window, and nothing it makes can reach a screen). Safe to run on Orb's PC at any time; on Linux (CI) only the pure part and the launcher's refusals run.
 //   node tools/machine/window-guard.mjs --self-test
 import { spawnSync } from 'node:child_process';
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
-import { platform, tmpdir } from 'node:os';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { homedir, platform, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { acquire, release, plan, idleDecision, judge, DEFAULTS, tierProblem, rendererOf, adapterOf, BUSY_REASONS, UNPROVEN_REASONS } from './window-guard.mjs';
+import { acquire, release, plan, movieProblem, idleDecision, judge, DEFAULTS, tierProblem, rendererOf, adapterOf, BUSY_REASONS, UNPROVEN_REASONS } from './window-guard.mjs';
 
 const here = import.meta.dirname, repo = resolve(here, '..', '..');
 let ran = 0, failed = 0;
@@ -37,7 +37,30 @@ export async function run() {
       check('the same tool without --capture is refused', plan(cap.filter((a) => !a.startsWith('--capture')), allow).length === 1);
       check('another script is refused (checks stay headless)', plan(['--path', '.', '--script', 'res://sim/core/tools/parity.gd', '--', '--capture=x'], allow).some((p) => /not a capture or bench tool/.test(p)));
       check('--headless, --editor, an export and --fresh are refused', ['--headless', '--editor', '--export-release', '--fresh', '--window'].every((a) => plan([a, ...cap], allow).some((p) => p.includes(a))));
-      check('a built program opens a window only with a bench or movie flag', plan(['--program', 'x.exe', '--', '--bench'], allow).length === 0 && plan(['--program', 'x.exe', '--', '--write-movie=a.avi'], allow).length === 0 && plan(['--program', 'x.exe', '--', '--seed=4'], allow).length === 1);
+      check('a built program opens a window with --bench, and not with nothing', plan(['--program', 'x.exe', '--', '--bench'], allow).length === 0 && plan(['--program', 'x.exe', '--', '--seed=4'], allow).length === 1);
+      // a movie: the engine's own --write-movie, before "--", into the caller's scratch
+      const data = join(tmp, 'mine'), other = join(tmp, 'other'); mkdirSync(data); mkdirSync(other);
+      const env = { ORB_RUN_DATA: data };
+      const file = join(data, 'a.avi');
+      const movie = (f, e = env, extra = []) => plan(['--program', 'x.exe', '--write-movie', f, ...extra, '--', '--seed=4'], allow, e);
+      check('a real --write-movie <file> before "--", into the scratch data folder, is allowed', movie(file).length === 0, movie(file).join('; '));
+      check('the bare word after "--" opens no window (the engine never sees it)', plan(['--program', 'x.exe', '--', '--write-movie', file], allow, env).length === 1 && plan(['--program', 'x.exe', '--', `--write-movie=${file}`], allow, env).length === 1 && plan(['--program', 'x.exe', '++', '--write-movie', file], allow, env).length === 1);
+      check('a .png sequence and a folder inside the scratch are allowed too', (mkdirSync(join(data, 'm')), movie(join(data, 'm', 'a.png')).length === 0));
+      check('a movie outside the scratch is refused', movie(join(other, 'a.avi')).some((p) => /inside your own scratch/.test(p)) && movie(join(repo, 'a.avi')).some((p) => /inside your own scratch/.test(p)) && movie(join(data, '..', 'other', 'a.avi')).length === 1);
+      check('a scratch folder that is not under the temp folder does not count', movie(join(homedir(), 'a.avi'), { ORB_RUN_DATA: homedir(), ORB_SCRATCH: homedir() }).length === 1);   // a pure check: nothing is written
+      check('ORB_SCRATCH counts, and so does this session\'s scratchpad (no other session\'s)', (() => {
+        if (movie(join(other, 'a.avi'), { ORB_SCRATCH: other }).length) return false;
+        const sid = 'aaaaaaaa-0000-0000-0000-000000000000', pad = join(tmp, 'claude', 'p', sid, 'scratchpad'); mkdirSync(pad, { recursive: true });
+        const at = (id) => movieProblem(join(pad, 'a.avi'), { CLAUDE_CODE_SESSION_ID: id }, tmp);
+        return at(sid) === null && at('bbbbbbbb-0000-0000-0000-000000000000') !== null;
+      })());
+      check('a link inside the scratch that leads out of it is refused', (() => {
+        try { symlinkSync(other, join(data, 'out'), 'junction'); } catch { return true; }   // no right to make links here: nothing to test
+        return movie(join(data, 'out', 'a.avi')).length === 1;
+      })());
+      check('a relative path, another kind of file, a missing folder, no file and the = form are refused', ['a.avi', join(data, 'a.exe'), join(data, 'gone', 'a.avi'), '--bench'].every((f) => movie(f).length === 1) && plan(['--program', 'x.exe', '--write-movie'], allow, env).length === 1 && plan(['--program', 'x.exe', `--write-movie=${file}`, '--', '--seed=4'], allow, env).length === 1);
+      check('a second --write-movie is refused, and --bench does not excuse a movie outside the scratch', movie(file, env, ['--write-movie', join(other, 'b.avi')]).length === 2 && plan(['--program', 'x.exe', '--write-movie', join(other, 'a.avi'), '--', '--bench'], allow, env).length === 1);
+      check('the other refusals still hold for a movie run', ['--headless', '--editor', '--window'].every((a) => movie(file, env, [a]).some((p) => p.includes(a))));
       check('no script and no program is refused', plan(['--path', '.'], allow).length === 1);
     }
     // is the PC idle

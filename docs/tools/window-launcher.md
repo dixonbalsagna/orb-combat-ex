@@ -5,7 +5,7 @@ Orb's decision of 2026-12-21: a Godot window may open on Orb's PC for **picture 
     node tools/machine/window-guard.mjs [--limit 120] [--proof f.json] -- --path . --script res://tools/flash/flash_worst.gd -- --only=clash --modes=normal --ticks=240 --capture=<dir>
     node tools/machine/window-guard.mjs --status          # who holds the lock
     node tools/machine/window-guard.mjs --preflight       # only the idle check
-    node tools/machine/window-guard.mjs --self-test       # 38 checks, no Godot, no window
+    node tools/machine/window-guard.mjs --self-test       # no Godot, no window
 
 `ORB_RUN_DATA` must be set to a scratch folder (the guard refuses without it; `godot-run.sh` refuses any real data folder). Windows only for now.
 
@@ -19,7 +19,16 @@ Orb's decision of 2026-12-21: a Godot window may open on Orb's PC for **picture 
 | Only through `godot-run.sh` with `ORB_RUN_DATA` | The guard starts `bash tools/godot-run.sh --window ...`. `--window` is refused unless the lock's nonce is in the environment and in the lock's owner file (only the guard has both). It does not add `--headless`; it adds the off-screen `--position`. Everyone else's run is as before. |
 | Starts only when the GPU is idle | Three samples of the card's 3D engine (per-process counters): over 20% for the other programs, or a program covering a whole monitor in front (a game: exact monitor size and no title bar; a maximized program does not count), and it does not start (exit 76 or 77). |
 | Stops if Orb starts something | While it runs, every 3 s the card's use by programs that are not its own tree is read (over 50% twice in a row ends the run) and the foreground window is checked every quarter second for a full-screen program of someone else. |
-| Only capture and bench tools | `tools/machine/window-allow.json` names the scripts (today only `tools/flash/flash_worst.gd`, and only with `--capture`) and the flags a built program needs (`--bench`, `--write-movie`). Adding one is a change to that file, Tools' own. |
+| Only capture and bench tools | `tools/machine/window-allow.json` names the scripts, each with the argument it needs, and what a built program needs: `--bench` after its `--`, or `--write-movie <file>` before it (below). Adding one is a change to that file, Tools' own. |
+
+## A movie of a built program (2026-12-23)
+
+    node tools/machine/window-guard.mjs --limit 600 -- --program <built program> --write-movie <scratch>/movie/a.avi -- <the game's own arguments>
+
+- `--write-movie` is the engine's own, so it goes **before** `--`. After it the engine never sees the word, and the guard refuses the run.
+- The file is a full path ending in `.avi` or `.png`, its folder already there, inside your own scratch: `ORB_RUN_DATA`, `ORB_SCRATCH` or your session's scratchpad, each under the temp folder, links resolved.
+- Let the run quit by itself (`--quit-after <frames>` before `--`, or the probe quits). A run ended by the time limit leaves an unfinished movie.
+- Everything else is as for any window run: hidden desktop, one at a time, below normal, the time limit, not while Orb is playing.
 
 ## The proof (what a window run reports about itself)
 
