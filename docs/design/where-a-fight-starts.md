@@ -17,7 +17,7 @@ So the rare three get **40% of starts. By chance they'd get about 10%.** I stop 
 ## 1. Choosing the spot
 
 1. **The card's ground is where you stand,** not somewhere down the line: a patch at least 20 bh long, within 30 bh of the start. When a big launch turns the line, the ground under you stays, and what lay ahead doesn't.
-2. **It's fair:** both fighters on the same ground, at about the same height, neither nearer a drop, on a slope under 45°. In a range, that means a valley or a shoulder. It also needs 20 bh beyond each fighter that climbs no more than 15°, so either can throw the other along the ground ([rulings-2026-12-22.md](rulings-2026-12-22.md) §5).
+2. **It's fair:** both fighters standing on the same ground, within 2 bh of the same height, neither nearer a drop, on a slope under 45°. In a range, that means a valley or a shoulder. It also needs 20 bh beyond each fighter that climbs no more than 15°, so either can throw the other along the ground ([rulings-2026-12-22.md](rulings-2026-12-22.md) §5).
 3. **It's different from last time:**
    - never the same card twice running (by chance, the same rock comes up twice running 24% of the time);
    - at least 300 bh from your last five starts on that planet.
