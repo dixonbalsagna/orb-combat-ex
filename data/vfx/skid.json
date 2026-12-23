@@ -9,6 +9,7 @@
   "base_bh": { "rock": 4, "soil": 7, "sand": 4, "mud": 4, "ice": 4, "paving": 4 },
   "gap_min": 0.6,
   "gap_max": 1.4,
+  "lips": { "enabled": false, "from_bh": -3, "gap_bh": [1.3, 0.4], "long_bh": 0.6, "high_bh": 0.25, "out": [-0.25, 0.45], "share": [0.12, 0.2, 0.7, 1.0], "start_share": [0.08, 0.15, 0.75, 0.9], "start_bh": 8, "long_share": 0.33, "long_x": 0.75, "end_bh": 5, "end_big": 1.3, "lay_bh": [0.07, 0.12], "hang_share": 0.6, "bright": ["forest", "jungle"], "crumbs": [0.15, 0.3, 0.6, 1.0], "crumb_size": 0.35, "end_clear_bh": 1.5, "cap": 480 },
   "near_from_bh": 10,
   "near_high_bh": [0.8, 0.8, 1.1, 1.5],
   "stands": {

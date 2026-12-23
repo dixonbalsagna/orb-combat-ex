@@ -18,6 +18,10 @@ var _built: Dictionary = {}            # Piece -> [vertices, colours, the frame 
 var _anchor: float = INF
 var _frame: int = 0
 var _sig: Array = []
+var _turns: int = 0                         # the emitter's count of line turns the kept shapes belong to
+var _yaw: float = 0.0                       # of the piece being built: how far it is turned, about (_ax, _az)
+var _ax: float = 0.0
+var _az: float = 0.0
 var ground_over: Callable = Callable()      # the tests: the ground's height at (x, z)
 var _verts := PackedVector3Array()
 var _cols := PackedColorArray()
@@ -169,7 +173,8 @@ func _sod(S: SimState, p: VfxSkid.Piece, grow: float) -> void:
 func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
 	_frame += 1
 	var anchor: float = floorf(cam_x / ANCHOR) * ANCHOR
-	if anchor != _anchor:
+	if anchor != _anchor or sk.pin.turns != _turns:
+		_turns = sk.pin.turns
 		_anchor = anchor
 		_built.clear()
 		_sig = []
@@ -189,10 +194,16 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
 			var up: float = 1.1 * sin(clampf(age / 3.0, 0.0, 1.0) * PI * 0.5) if age < 3.0 else lerpf(1.1, 1.0, clampf((age - 3.0) / (HINGE_TICKS - 3.0), 0.0, 1.0))
 			_verts = PackedVector3Array()
 			_cols = PackedColorArray()
+			_yaw = p.yaw
+			_ax = p.x
+			_az = p.z
 			if p.shape == "sod":
 				_sod(S, p, up)
 			else:
 				_block(S, p, p.ang * up)
+			_yaw = 0.0
+			if p.yaw != 0.0:
+				_verts = VfxPin.turn_verts(_verts, SimWrap.sdx(_anchor, p.x), p.z, p.yaw)
 			made = [_verts, _cols, _frame, rising]
 		live[p] = made
 		all.append_array(made[0])
@@ -221,6 +232,10 @@ var _tiles = null      # and its drawer (RenderTileGround), for the ground as dr
 
 ## The ground's height where a piece stands, as this pane draws it: beside the line the drawn ground can sit well over the sim's.
 func _ground(S: SimState, x: float, z: float) -> float:
+	if _yaw != 0.0:
+		var at: Vector2 = VfxPin.turned(x, z, _ax, _az, _yaw)
+		x = at.x
+		z = at.y
 	if ground_over.is_valid():
 		return ground_over.call(x, z)
 	if _pane != null and _pane.has_method("ground_drawn"):
@@ -239,7 +254,8 @@ func _drawn(S: SimState, x: float, z: float) -> float:
 	var y: float = _ground(S, x, z)
 	if _tiles == null or ground_over.is_valid() or _pane.has_method("ground_drawn"):
 		return y
-	return _tiles.drawn_at(_field.dir_at(x, z, S.frame), y)
+	var at: Vector2 = VfxPin.turned(x, z, _ax, _az, _yaw) if _yaw != 0.0 else Vector2(x, z)
+	return _tiles.drawn_at(_field.dir_at(at.x, at.y, S.frame), y)
 
 
 func clear() -> void:

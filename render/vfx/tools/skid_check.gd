@@ -1,4 +1,5 @@
 extends "res://render/vfx/tools/effects_check.gd"
+const RealThrow := preload("res://render/vfx/tools/real_throw.gd")
 ## The skid steps and slabs (rows of their own). Headless: godot --path . --script res://render/vfx/tools/skid_check.gd
 
 
@@ -7,13 +8,17 @@ func _run() -> void:
 	SimHorde.enabled()
 	SimHorde.on_ = false
 	_skid_rows()
+	_turn_rows()
 	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
 	quit(0 if fails == 0 else 1)
 
 
+const SLIDE_E := 120.0      # a made-up skid's energy, as a real throw sets one: with the trench on, a slab is as thick as it is deep
+
+
 func _skid_rows() -> void:
 	print("a skid's steps and slabs")
-	_check(not VfxSkidSteps.on() and VfxHub.new().skid == null, "ships off: the hub holds none")
+	_check(VfxSkidSteps.on() == (VfxHub.new().skid != null), "the hub holds them only when switched on (%s here)" % ("on" if VfxSkidSteps.on() else "off, as they ship"))
 	var run := func(speed0: float, ground: String) -> Array:
 		var tr := VfxSkidSteps.new()
 		tr.begin(1000.0, ground, 3)
@@ -50,6 +55,7 @@ func _skid_rows() -> void:
 	var x0: float = SimWrap.wrap(2250.0 * SimConst.PS)
 	f.slideX0 = x0
 	f.launchTier = 3.0
+	f.slideE = SLIDE_E
 	var d: float = 0.0
 	var v: float = 3000.0
 	var wrote: int = 0
@@ -120,6 +126,7 @@ func _skid_rows() -> void:
 		var g = S.fighters[1]
 		g.slideX0 = x0
 		g.launchTier = tier
+		g.slideE = SLIDE_E
 		var at: float = 0.0
 		var vv: float = 3000.0
 		for t in range(90):
@@ -215,3 +222,24 @@ func _skid_rows() -> void:
 	_check(plates.size() >= 4 and plates.all(func(p): return p.shape == "plate" and rad_to_deg(p.ang) <= 30.01) and icy <= VfxSkid.PLATE_HIGH_BH * VfxSkidSteps.BH + 0.1, "ice at tier 3: %d thin plates, none over %.2f body heights" % [plates.size(), icy / VfxSkidSteps.BH])
 	var lay: Array = by_ground.call("paving", 1.0)
 	_check(lay.size() >= 4 and lay.all(func(p): return p.flat and rad_to_deg(p.ang) < 10.0), "paving at tier 1 lies flat")
+
+
+## A real throw, then the line turns under what it left standing: every block and strip stays where it lies on the planet, along the trench.
+func _turn_rows() -> void:
+	var sk := VfxSkid.new()
+	sk.reset(3)
+	var S: SimState = RealThrow.run(3.0, func(at): sk.step(at))
+	var places := func() -> Array:      # each one's two ends, as drawn: its shape turns about (x, z)
+		var out: Array = []
+		for p in sk.pieces:
+			out.append(Vector2(p.x, p.z))
+			out.append(VfxPin.turned(SimWrap.wrap(p.x + p.dir * p.w), p.z, p.x, p.z, p.yaw))
+		return out
+	var had: Array = RealThrow.points(S, places.call())
+	var n: int = sk.pieces.size()
+	RealThrow.turn(S)
+	var before: float = RealThrow.worst(S, places.call(), had)
+	sk.keep(S)
+	var after: float = RealThrow.worst(S, places.call(), had)
+	_check(n >= 4 and after < 3.0 and before > 300.0, "a real throw, the line turned %.0f degrees: %d slabs and strips, both ends within %.2f units of their own spots (left where they were kept, %.0f off)" % [RealThrow.TURN_DEG, n, after, before])
+	SimCore.dispose(S)

@@ -74,6 +74,8 @@ var speed := VfxSpeed.new()
 var rocks_enabled: bool = VfxLook.ROCKS_DEFAULT   # prototype: rocks hang about a tier 3 or 4 fighter (rocks.gd)
 var rocks := VfxRocks.new()
 var skid: VfxSkid = VfxSkid.new() if VfxSkidSteps.on() else null   # what a trench-tearing slide leaves standing (data/vfx/skid.json)
+var lips: VfxLips = VfxLips.new() if VfxLips.on() else null   # torn turf and clods along its lips (the same file's "lips")
+var plough: VfxPlough = VfxPlough.new() if VfxPlough.on() else null   # earth thrown up all round a ploughing body (data/vfx/plough.json)
 var blast_enabled: bool = VfxLook.BLAST_DEFAULT   # craters are bigger to look at by the causer's tier: shock ring, rim chunks, dust dome, a second fall, settling dust (blast.gd)
 var blast_powerup_enabled: bool = VfxLook.BLAST_POWERUP_DEFAULT   # ... also for ground-level power-up craters, at the transformation's break only (Legal, RL-059)
 var blast := VfxBlast.new()
@@ -202,6 +204,10 @@ func reset(S: SimState, p_seed: int) -> void:
 	rocks.reset(seed)
 	if skid != null:
 		skid.reset(seed)
+	if lips != null:
+		lips.reset(seed)
+	if plough != null:
+		plough.reset(seed)
 	blast.reset()
 	pressure.reset()
 	shots.reset()
@@ -380,7 +386,7 @@ func _consume(S: SimState, events: Array) -> void:
 			_carry_slot(S, int(String(e.text)), int(e.actor))
 	debris.keep_behind.clear()
 	for f in S.fighters:
-		if f.state == "down" or f.state == "launched":     # thrown, sliding, slamming in, or lying
+		if (f.state == "down" or f.state == "launched") and not (plough != null and plough.may_cover(S.fighters.find(f), S)):     # thrown, sliding, slamming in, or lying; a fast ploughing body may be covered for a moment (Orb, 22 December)
 			debris.keep_behind.append(Vector3(f.x, f.y, f.z))
 	debris.clear_query = clear_query
 	if perf_level != debris.perf:
@@ -553,8 +559,21 @@ func _consume(S: SimState, events: Array) -> void:
 		water.begin_tick()
 		if rocks_enabled and not frozen:
 			rocks.step(S, xform.forms, [trails[0].speed_bh, trails[1].speed_bh], VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced_motion else 1.0))
-		if skid != null and not frozen:
-			skid.step(S)
+		if skid != null:
+			if frozen:
+				skid.keep(S)      # the line may turn under what lies, moving or not
+			else:
+				skid.step(S)
+		if lips != null:
+			if frozen:
+				lips.keep(S)      # the line may turn under what lies, moving or not
+			else:
+				lips.step(S)
+		if plough != null:
+			if frozen:
+				plough.keep(S)      # the line may turn under what lies, moving or not
+			else:
+				plough.step(S, debris)
 		if earth_enabled and not frozen:
 			earth.step_skid(S)
 		if forest_fire_enabled and not frozen:

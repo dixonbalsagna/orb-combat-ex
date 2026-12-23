@@ -617,6 +617,26 @@
       "from": false,
       "to": true,
       "needs": ["trench"]
+    },
+    {
+      "id": "plough_debris",
+      "what": "A thrown body ploughs: earth breaks at its front and is thrown all round it until it stops.",
+      "owner": "VFX (docs/vfx/pending/plough-debris)",
+      "file": "data/vfx/plough.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["trench"]
+    },
+    {
+      "id": "trench_clods",
+      "what": "Torn turf and clods lie along both lips of the trench a thrown body cuts.",
+      "owner": "VFX (docs/vfx/pending/lip-clods)",
+      "file": "data/vfx/skid.json",
+      "path": ["lips", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["trench"]
     }
   ]
 }

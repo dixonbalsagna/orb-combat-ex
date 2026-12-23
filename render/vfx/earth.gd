@@ -193,12 +193,12 @@ func _chunks(x: float, y: float, z: float, n: int, tones: Array, dirx: float, ba
 		contact_made += 1
 
 
-func _dust(x: float, y: float, z: float, n: int, s: float, dirx: float, spread: float, biome: String) -> void:
+func _dust(x: float, y: float, z: float, n: int, s: float, dirx: float, spread: float, biome: String, size_k: float = 1.0, life_k: float = 1.0) -> void:
 	for i in range(n):
 		var vx: float = -dirx * debris._rd.range_(40.0, 260.0) * s + debris._rd.range_(-spread, spread)
 		var vy: float = debris._rd.range_(30.0, 180.0) * s
-		var sz: float = debris._rd.range_(40.0, 90.0) * (0.6 + 0.5 * s)
-		debris.dust_puff(biome, x + debris._rd.range_(-40.0, 40.0), y + debris._rd.range_(0.0, 24.0), z + debris._rd.range_(4.0, 30.0), vx, vy, sz * 0.6, sz * 1.5, debris._rd.range_(1.2, 2.4), i % 3)
+		var sz: float = debris._rd.range_(40.0, 90.0) * (0.6 + 0.5 * s) * size_k
+		debris.dust_puff(biome, x + debris._rd.range_(-40.0, 40.0), y + debris._rd.range_(0.0, 24.0), z + debris._rd.range_(4.0, 30.0), vx, vy, sz * 0.6, sz * 1.5, debris._rd.range_(1.2, 2.4) * life_k, i % 3)
 		contact_made += 1
 
 
@@ -235,7 +235,11 @@ func on_contact(S: SimState, e) -> void:
 			else:
 				# a skid or a tumble throws the surface up and back along the way it came
 				_chunks(x, y, z, _count(ck * s * cm), tones, dirx, 520.0 * s, 150.0 * s, 650.0 * s, 120.0, 0.6 + 0.4 * s)
-				_dust(x, y, z, _count(dk * s * dm), s, dirx, 80.0, biome)
+				var td: Array = [1.0, 1.0, 1.0]
+				var who: int = int(e.actor)
+				if _ploughed(S, who) and S.fighters[who].slide > 0.0:      # a smaller cloud at the touch: the plough's trail has the rest of the allowance
+					td = VfxPlough.cfg()["touch_dust"]
+				_dust(x, y, z, _count(dk * s * dm * float(td[0])), s, dirx, 80.0, biome, float(td[1]), float(td[2]))
 		"bounce":
 			var surf2: String = String(e.surface)
 			if surf2 == "water":
@@ -264,7 +268,7 @@ func on_contact(S: SimState, e) -> void:
 			_dust(x, y, z, _count(p("leave", "dust") * sl), sl, -dirx, 60.0, biome)
 			_bfx(S, "leave", x, y, z, dv.x if absf(dv.x) > 0.01 else dirx, sl, int(e.actor))
 		"tumble_end":
-			if String(e.kind) == "air":
+			if String(e.kind) == "air" or _ploughed(S, int(e.actor)):
 				return
 			_dust(x, y, z, _count(p("settle", "tumble_dust")), 0.7, dirx, 60.0, biome)
 		"journey_end":
@@ -276,7 +280,26 @@ func on_contact(S: SimState, e) -> void:
 				sj = p("settle", "capped_scale")
 			if how == "wall":
 				_chunks(x, y, z, _count(p("settle", "wall_chunks")), tones_for_surface("rock", x), dirx, 600.0, 250.0, 800.0, 200.0, 1.0)
-			_dust(x, y, z, _count(p("settle", "journey_dust") * sj), 0.9 * sj, dirx, 90.0, biome)
+			if not _ploughed(S, int(e.actor)):
+				_dust(x, y, z, _count(p("settle", "journey_dust") * sj), 0.9 * sj, dirx, 90.0, biome)
+
+
+## The slide event names who caused it, not who slid: the slider is whoever lies where it ended.
+func _ploughed_slide(S: SimState, e) -> bool:
+	var by: int = int(e.owner) if e.get("owner") != null else -1
+	var who: int = -1
+	var best: float = 300.0
+	for i in range(S.fighters.size()):
+		var d: float = absf(SimWrap.sdx(S.fighters[i].x, float(e.x1)))
+		if i != by and d < best:
+			best = d
+			who = i
+	return _ploughed(S, who)
+
+
+## A body whose slide the plough's debris speaks for (plough.gd): it takes no backward spray and no puff at its end.
+func _ploughed(S: SimState, i: int) -> bool:
+	return VfxPlough.on() and i >= 0 and i < S.fighters.size() and VfxPlough.ploughs(S.fighters[i])
 
 
 ## The skid itself, once per unfrozen tick: a body sliding on the ground (`slide` above zero) throws a spray of its surface
@@ -286,7 +309,7 @@ func step_skid(S: SimState) -> void:
 	for i in range(mini(2, S.fighters.size())):
 		var f = S.fighters[i]
 		var sp: float = float(f.slide)
-		if sp < p("skid", "min_speed") or f.state != "launched" or _on_water(S, f.x):
+		if sp < p("skid", "min_speed") or f.state != "launched" or _on_water(S, f.x) or _ploughed(S, i):
 			_acc[i] = 0.0
 			continue
 		var s: float = clampf(sp / p("skid", "speed_ref"), 0.25, 2.0)
@@ -380,6 +403,8 @@ func on_slide_end(S: SimState, e) -> void:
 	var biome: String = VfxPalette.biome_key(x)
 	var paved: bool = String(e.variant) == "paved"
 	var tones: Array = tones_for_surface("paving" if paved else "soil", x)
+	if _ploughed_slide(S, e):
+		return        # the debris has been flying the whole way: no burst and no puff at the stop
 	_bfx(S, "slide_end", x, y, z, 0.0, clampf(float(e.energy) / 6.0, 0.4, 2.0), int(e.owner) if e.get("owner") != null else -1)
 	var n: int = clampi(int(4.0 + float(e.energy)), 4, 14)
 	for k in range(n):

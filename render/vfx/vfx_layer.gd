@@ -15,6 +15,8 @@ var collapse_view := VfxCollapseView.new()  # a fallen building's chunks and dus
 var dash_view := VfxDashView.new()          # the record a fast move leaves (dash_view.gd): copies of the body, tracers
 var rocks_view := VfxRocksView.new()
 var skid_view = VfxSkidView.new() if VfxSkidSteps.on() else null
+var lips_view = VfxLipsView.new() if VfxLips.on() else null
+var plough_view = VfxPloughView.new() if VfxPlough.on() else null
 var crack_view := VfxCrackView.new()
 var hole_view := VfxHoleView.new()
 var shard_view := VfxShardView.new()
@@ -45,6 +47,10 @@ func _init() -> void:
 	add_child(rocks_view)
 	if skid_view != null:
 		add_child(skid_view)
+	if lips_view != null:
+		add_child(lips_view)
+	if plough_view != null:
+		add_child(plough_view)
 
 
 ## A new match (PaneWorld.build, after the planet has built): nothing kept between matches on the drawing side. The
@@ -56,6 +62,10 @@ func build(_S: SimState) -> void:
 	collapse_view.clear()
 	if skid_view != null:
 		skid_view.clear()
+	if lips_view != null:
+		lips_view.clear()
+	if plough_view != null:
+		plough_view.clear()
 	trail_view.visible = true
 	var pw = get_parent()
 	if pw != null and pw.get("mats") != null and pw.get("planet") != null:
@@ -120,6 +130,10 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 	dash_view.update(hub, host, a, cam_x, zoom, half_w, pw as PaneWorld)
 	if skid_view != null and hub.skid != null:
 		skid_view.update(hub.skid, host.S, cam_x, half_w, pw as PaneWorld)
+	if lips_view != null and hub.lips != null:
+		lips_view.update(hub.lips, host.S, cam_x, half_w, pw as PaneWorld)
+	if plough_view != null and hub.plough != null:
+		plough_view.update(hub.plough, host.S, cam_x, half_w, pw as PaneWorld, host, a)
 	rocks_view.visible = hub.rocks_enabled
 	if hub.rocks_enabled:
 		rocks_view.update(hub, host, a, cam_x, half_w)

@@ -700,6 +700,10 @@
       "schema": "vfx-biome.schema.json"
     },
     {
+      "match": "data/vfx/plough.json",
+      "schema": "vfx-plough.schema.json"
+    },
+    {
       "match": "data/vfx/skid.json",
       "schema": "vfx-skid.schema.json"
     },

@@ -67,6 +67,7 @@ class Piece:
 	var road: bool = false    # torn from paving: it has the road's line
 	var top: PackedVector2Array = PackedVector2Array()   # its torn top edge: (along, down from the surface), low end first
 	var bits: Array = []      # chips lying at the mouth of its wedge: [along the line from the low end, size]
+	var yaw: float = 0.0      # how far the line has turned under it since it was torn: its shape is turned by this about (x, z)
 
 var pieces: Array = []           # Piece, oldest first
 var tracks: Array = [null, null, null, null]   # per fighter slot: VfxSkidSteps for the journey it is on
@@ -82,6 +83,7 @@ var field = null                               # the drawing pane's tile ground 
 var tick: int = 0
 var seed_: int = 1
 var made: int = 0                # steps taken so far (the tests)
+var pin := VfxPin.new()          # what stands keeps its place on the planet when the line turns
 const PLACE_BUCKET := 4000.0     # past the band's reach and any building's half width
 var _places: Dictionary = {}     # the buildings by bucket along the line (ground_name)
 var _places_of: int = -1
@@ -95,6 +97,7 @@ func reset(seed: int) -> void:
 	pieces = []
 	tracks = [null, null, null, null]
 	made = 0
+	pin = VfxPin.new()
 	tick = 0
 	_places = {}
 	_places_of = -1
@@ -171,7 +174,20 @@ static func torn(rng: SimRng, len_: float, thick: float) -> PackedVector2Array:
 
 
 ## One unfrozen tick: follow each skidding body and add what it has passed. A journey keeps its count through a hop off a bump.
+## The line has turned: put every piece back where it lies on the planet.
+func keep(S: SimState) -> void:
+	if not pin.due(S):
+		return
+	for p: Piece in pieces:
+		var a: PackedFloat64Array = pin.move(p.x, p.z)
+		p.line += a[1] - p.z
+		p.x = a[0]
+		p.z = a[1]
+		p.yaw += a[2]
+
+
 func step(S: SimState) -> void:
+	keep(S)
 	tick += 1
 	for i in range(mini(tracks.size(), S.fighters.size())):
 		var f = S.fighters[i]
@@ -288,6 +304,9 @@ func _stand(S: SimState, st: VfxSkidSteps.Step, here: float, f, dir: float, cls:
 		var up: float = last_high * (1.0 + DIFFER + 0.07)
 		var limit: float = minf(cap, bh * float(SOD_HIGH_BH[tier - 1]) if sod else (bh * PLATE_HIGH_BH if plate else (high * 1.15 if close else (made_high if paving else bh * HIGH_FAST_BH * 1.15))))
 		want = up if want >= last_high and up <= limit else last_high * (1.0 - DIFFER - 0.05)
+	# the first short of the stop takes its tier's height, but never so near the one before that they read as a pair
+	if first and last_high > 0.0 and absf(want - last_high) < last_high * DIFFER:
+		want = last_high * (1.0 + (DIFFER + 0.01) * (1.0 if want >= last_high else -1.0))
 	var k: float = want / maxf(made_high, 1.0)
 	if sod:
 		high = want
@@ -345,12 +364,22 @@ func _stand(S: SimState, st: VfxSkidSteps.Step, here: float, f, dir: float, cls:
 		p.x = SimWrap.wrap(p.x + dir * long_ * 0.46)
 		p.w = long_ * 0.62
 	p.top = torn(rng, p.w, p.t)
-	if close and not flat:      # the ragged outline takes height off a block: grow the whole of it back to its tier's height
-		var grow: float = clampf(want / maxf(top_of(p), 1.0), 1.0, 1.6)
-		p.w *= grow
-		p.t = minf(p.t * grow, maxf(thickest, p.t))
-		for j in range(p.top.size()):
-			p.top[j] *= grow
+	# the ragged outline moves a block's height by its own amount: bring the whole of it to the height chosen, so neighbours differ by what
+	# was chosen. Where the trench caps the thickness, the length makes up the rest.
+	var broken: bool = p.w < long_
+	var grow: float = clampf(want / maxf(top_of(p), 1.0), 0.7, 1.6)
+	p.w *= grow
+	p.t = minf(p.t * grow, maxf(thickest, p.t))
+	for j in range(p.top.size()):
+		p.top[j] *= grow
+	var far: float = 0.0
+	for pt: Vector2 in p.top:
+		far = maxf(far, pt.x)
+	var more: float = clampf(1.0 + (want - top_of(p)) / maxf(far * sin(p.ang), 1.0), 0.7, 1.4)
+	p.w *= more
+	for j in range(p.top.size()):
+		p.top[j].x *= more
+	if not broken:
 		p.x = SimWrap.wrap(here - dir * p.w)
 	for j in range(2 + (1 if rng.range_(0.0, 1.0) < 0.5 else 0)):
 		p.bits.append([p.w * cos(a) + bh * rng.range_(-0.35, 0.3), bh * rng.range_(0.1, 0.2)])

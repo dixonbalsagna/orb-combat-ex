@@ -321024,6 +321024,10 @@
         "pointer": "/starts/0/arena/c"
       }
     },
+    {"id": "vfx-plough-live-valid", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "set": {"/burst": 0.3}}], "expect": null},
+    {"id": "vfx-plough-enabled-not-bool", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "set": {"/enabled": 1}}], "expect": {"rule": "type", "pointer": "/enabled"}},
+    {"id": "vfx-plough-share-over-one", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "set": {"/turf_share": 1.5}}], "expect": {"rule": "maximum", "pointer": "/turf_share"}},
+    {"id": "vfx-plough-no-cap", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "del": ["/cap"]}], "expect": {"rule": "required", "pointer": ""}},
     {"id": "vfx-skid-close-over-one", "schema": "vfx-skid.schema.json", "mutate": [{"file": "data/vfx/skid.json", "set": {"/close_k": 1.5}}], "expect": {"rule": "maximum", "pointer": "/close_k"}},
     {"id": "vfx-skid-no-full-speed", "schema": "vfx-skid.schema.json", "mutate": [{"file": "data/vfx/skid.json", "set": {"/full_speed": 0}}], "expect": {"rule": "exclusiveMinimum", "pointer": "/full_speed"}},
     {"id": "vfx-skid-enabled-not-bool", "schema": "vfx-skid.schema.json", "mutate": [{"file": "data/vfx/skid.json", "set": {"/enabled": 1}}], "expect": {"rule": "type", "pointer": "/enabled"}}

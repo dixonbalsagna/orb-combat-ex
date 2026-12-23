@@ -1,0 +1,163 @@
+extends "res://render/vfx/tools/effects_check.gd"
+const RealThrow := preload("res://render/vfx/tools/real_throw.gd")
+## The turf and clods along a trench's lips (rows of their own). Headless: godot --path . --script res://render/vfx/tools/lips_check.gd
+
+
+func _run() -> void:
+	WorldPin.oldOpening()
+	SimHorde.enabled()
+	SimHorde.on_ = false
+	_lips_rows()
+	_turn_rows()
+	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
+	quit(0 if fails == 0 else 1)
+
+
+func _lips_rows() -> void:
+	print("torn turf and clods along a trench's lips")
+	_check(VfxLips.on() == (VfxHub.new().lips != null), "the hub holds them only when switched on (%s here)" % ("on" if VfxLips.on() else "off, as they ship"))
+	var forest: int = RenderBiomeLook.id_of("forest")
+	var desert: int = RenderBiomeLook.id_of("desert")
+	var says: Array = []
+	for row: Array in [["turf", forest], ["sand", forest], ["turf", desert], ["ice", forest], ["snow", forest], ["paving", forest]]:
+		says.append(VfxLips.kind_of(row[0], row[1]))
+	_check(str(says) == str(["clod", "", "", "plate", "lump", "chip"]), "the ground gives: turf and clods, nothing off sand, plates off ice, lumps off snow, chips off a road: %s" % str(says))
+
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 6)
+	var bh: float = VfxSkidSteps.BH
+	var x0: float = SimWrap.wrap(2250.0 * SimConst.PS)
+	var wrote: Array = [0]
+	var ahead: Array = [0.0]
+	# a slide from 3,000, braking to a stop, by a thrower of the given tier
+	var slide := func(tier: int, look: String) -> VfxLips:
+		var lp := VfxLips.new()
+		lp.reset(3)
+		lp.look_over = look
+		var f = S.fighters[0]
+		f.slideX0 = x0
+		f.launchTier = float(tier)
+		f.slideFeet = false
+		var d: float = 0.0
+		var v: float = 3000.0
+		for t in range(200):
+			if v <= 100.0:
+				break
+			d += v / 60.0
+			v -= 35.0
+			f.slide = v
+			f.slideD = d
+			f.x = SimWrap.wrap(x0 + d)
+			f.vx = v
+			var had: String = str(SimHash.stateHash(S).gameplay)
+			lp.step(S)
+			if str(SimHash.stateHash(S).gameplay) != had:
+				wrote[0] += 1
+			for p in lp.pieces:
+				ahead[0] = maxf(ahead[0], SimWrap.sdx(f.x, p.x))
+		f.slide = 0.0
+		lp.step(S)
+		return lp
+
+	var by_tier: Array = []
+	for tier: int in [1, 2, 3, 4]:
+		by_tier.append(slide.call(tier, "turf"))
+	var n: Array = by_tier.map(func(lp): return lp.pieces.size())
+	_check(n[0] <= n[2] and n[1] >= 2 and n[1] <= 30 and n[1] * 3 <= n[3] and n[2] < n[3], "how many goes by the thrower's tier: %s" % str(n))
+	var four: VfxLips = by_tier[3]
+	var again: VfxLips = slide.call(4, "turf")
+	var tag := func(p) -> String: return "%.2f %.2f %s %.2f" % [p.x, p.z, p.kind, p.rise[0]]
+	_check(four.pieces.map(tag) == again.pieces.map(tag), "the same slide lays the same pieces twice")
+	_check(wrote[0] == 0, "nothing the sim hashes is written")
+	_check(ahead[0] <= bh, "none ahead of the body, so none on the heap (%.2f body heights at most)" % (ahead[0] / bh))
+	var off_line: float = INF
+	var high: float = 0.0
+	var long_: float = 0.0
+	for p in four.pieces:
+		off_line = minf(off_line, (p.z - p.line) * p.side)
+		for r in p.rise:
+			high = maxf(high, r)
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for q: Vector2 in p.base:
+			lo = lo.min(q)
+			hi = hi.max(q)
+		long_ = maxf(long_, (hi - lo).length())
+	var c: Dictionary = VfxLips.cfg()
+	_check(off_line >= 0.6 * bh - 0.1, "none on the fighters' line (%.2f body heights off it at least)" % (off_line / bh))
+	_check(high <= float(c["high_bh"]) * bh + 0.1 and long_ <= 2.0 * bh, "low: none over %.2f body heights high, none over %.2f across" % [high / bh, long_ / bh])
+	var near_hung: int = four.pieces.filter(func(p): return p.side > 0.0 and p.lay == 0.0).size()
+	var far_hung: int = four.pieces.filter(func(p): return p.side < 0.0 and p.lay == 0.0).size()
+	_check(near_hung >= 5 and far_hung == 0, "some hang over the near lip (%d), none over the far one" % near_hung)
+	var f0 = S.fighters[0]
+	var stop_x: float = f0.x
+	var size_of := func(p) -> float:
+		var far: float = 0.0
+		for q: Vector2 in p.base:
+			far = maxf(far, q.length())
+		return far
+	var mean := func(a: Array) -> float: return a.reduce(func(t, p): return t + size_of.call(p), 0.0) / maxf(a.size(), 1.0)
+	var last: Array = four.pieces.filter(func(p): return SimWrap.sdx(p.x, stop_x) <= float(c["end_bh"]) * bh)
+	var rest: Array = four.pieces.filter(func(p): return SimWrap.sdx(p.x, stop_x) > float(c["end_bh"]) * bh)
+	_check(last.size() >= 4 and mean.call(last) > mean.call(rest) * 1.1, "the biggest lie short of the stop (%.2f against %.2f)" % [mean.call(last) / bh, mean.call(rest) / bh])
+	var start: Array = four.pieces.filter(func(p): return SimWrap.sdx(x0, p.x) <= float(c["start_bh"]) * bh)
+	_check(start.size() >= 6, "the start has its share (%d within %.0f body heights of it)" % [start.size(), float(c["start_bh"])])
+	var near_stop: float = INF
+	for p in four.pieces:
+		near_stop = minf(near_stop, absf(SimWrap.sdx(p.x, stop_x)))
+	_check(near_stop >= float(c["end_clear_bh"]) * bh, "nothing within %.1f body heights of the stop (the nearest %.2f)" % [float(c["end_clear_bh"]), near_stop / bh])
+	_check(slide.call(4, "sand").pieces.is_empty(), "nothing off sand")
+
+	# the pieces of an older slide go first
+	var full := VfxLips.new()
+	full.reset(3)
+	full.look_over = "turf"
+	var first = null
+	for k in range(int(c["cap"]) + 20):
+		var p := VfxLips.Piece.new()
+		p.born = k
+		full.pieces.append(p)
+	var f = S.fighters[0]
+	f.slideX0 = x0
+	f.launchTier = 4.0
+	f.slideD = 30.0 * bh
+	f.x = SimWrap.wrap(x0 + f.slideD)
+	f.vx = 2000.0
+	f.slide = 2000.0
+	full.step(S)
+	first = full.pieces[0]
+	_check(full.pieces.size() <= int(c["cap"]) and first.born > 0, "at most %d: the oldest go first" % int(c["cap"]))
+
+	f.slide = 0.0
+	var view := VfxLipsView.new()
+	get_root().add_child(view)
+	view.ground_over = func(_x, _z): return 0.0
+	view.update(four, S, x0 + 30.0 * bh, 8000.0)
+	var mesh: ArrayMesh = view.mesh_at.mesh
+	_check(view.drawn == four.pieces.size() and mesh.get_surface_count() == 1, "the view draws them all as one mesh (%d)" % view.drawn)
+	view.clear()
+	_check(view.drawn == 0 and mesh.get_surface_count() == 0, "a new match leaves none")
+	view.queue_free()
+
+
+## A real throw, then the line turns under what lies: every clod stays where it lies on the planet, along the trench.
+func _turn_rows() -> void:
+	var lips := VfxLips.new()
+	lips.reset(3)
+	var S: SimState = RealThrow.run(3.0, func(at): lips.step(at))
+	for p in lips.pieces:
+		p.placed = true      # as the view leaves them, set on their lips (there is no view here)
+	var places := func() -> Array:      # each one's middle and a corner, as drawn: its shape turns about (x, z)
+		var out: Array = []
+		for p in lips.pieces:
+			out.append(Vector2(p.x, p.z))
+			out.append(VfxPin.turned(SimWrap.wrap(p.x + p.base[0].x), p.z + p.base[0].y, p.x, p.z, p.yaw))
+		return out
+	var had: Array = RealThrow.points(S, places.call())
+	var n: int = lips.pieces.size()
+	RealThrow.turn(S)
+	var before: float = RealThrow.worst(S, places.call(), had)
+	lips.keep(S)
+	var after: float = RealThrow.worst(S, places.call(), had)
+	_check(n >= 20 and after < 3.0 and before > 300.0, "a real throw, the line turned %.0f degrees: %d clods, each within %.2f units of its own spot (left where they were kept, %.0f off)" % [RealThrow.TURN_DEG, n, after, before])
+	SimCore.dispose(S)

@@ -51,6 +51,34 @@
       "minimum": 1,
       "maximum": 3
     },
+    "lips": {
+      "type": "object",
+      "required": ["enabled", "from_bh", "gap_bh", "long_bh", "high_bh", "out", "share", "start_share", "start_bh", "long_share", "long_x", "end_bh", "end_big", "lay_bh", "hang_share", "bright", "crumbs", "crumb_size", "end_clear_bh", "cap"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "from_bh": {"type": "number", "minimum": -6, "maximum": 6},
+        "share": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 4, "maxItems": 4},
+        "start_share": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 4, "maxItems": 4},
+        "start_bh": {"type": "number", "minimum": 0, "maximum": 20},
+        "long_share": {"type": "number", "minimum": 0, "maximum": 1},
+        "long_x": {"type": "number", "minimum": 0.5, "maximum": 2},
+        "end_bh": {"type": "number", "minimum": 0, "maximum": 10},
+        "end_big": {"type": "number", "minimum": 1, "maximum": 2},
+        "hang_share": {"type": "number", "minimum": 0, "maximum": 1},
+        "bright": {"type": "array", "items": {"type": "string"}},
+        "crumbs": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 4, "maxItems": 4},
+        "crumb_size": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "end_clear_bh": {"type": "number", "minimum": 0, "maximum": 4},
+        "lay_bh": {"type": "array", "items": {"type": "number", "minimum": 0.02, "maximum": 0.5}, "minItems": 2, "maxItems": 2},
+        "gap_bh": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0}, "minItems": 2, "maxItems": 2},
+        "long_bh": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "high_bh": {"type": "number", "exclusiveMinimum": 0, "maximum": 0.25},
+        "out": {"type": "array", "items": {"type": "number", "minimum": -1, "maximum": 1}, "minItems": 2, "maxItems": 2},
+        "cap": {"type": "integer", "minimum": 1, "maximum": 1200}
+      },
+      "patternProperties": {"^_": true},
+      "additionalProperties": false
+    },
     "near_from_bh": {
       "type": "number",
       "exclusiveMinimum": 0

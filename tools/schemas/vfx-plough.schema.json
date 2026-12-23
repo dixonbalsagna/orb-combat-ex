@@ -1,0 +1,187 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-plough",
+  "title": "vfx plough debris (version 1)",
+  "description": "data/vfx/plough.json: the earth thrown up round a ploughing body. Presentation only. Version field: version. Policy: closed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "enabled",
+    "rate_per_s",
+    "rate_stop",
+    "ahead_bh",
+    "side_bh",
+    "stop_bh",
+    "shares",
+    "size_bh",
+    "size_stop",
+    "burst",
+    "gravity",
+    "cap",
+    "pile",
+    "pile_touch_bh",
+    "pile_stop_bh",
+    "dust_every",
+    "dust_bh",
+    "dust_s",
+    "cover_over",
+    "cover_ticks",
+    "clear_ticks",
+    "turf_share",
+    "grass_face",
+    "bright",
+    "edge_bh",
+    "close_bh",
+    "rise_ticks",
+    "touch_dust"
+  ],
+  "properties": {
+    "version": {"const": 1},
+    "turf_share": {"type": "number", "minimum": 0, "maximum": 1},
+    "grass_face": {"type": "number", "minimum": 0, "maximum": 1},
+    "bright": {"type": "array", "items": {"type": "string"}},
+    "edge_bh": {"type": "number", "minimum": 0, "maximum": 2},
+    "close_bh": {"type": "number", "exclusiveMinimum": 0},
+    "rise_ticks": {"type": "integer", "minimum": 1},
+    "touch_dust": {"type": "array", "items": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}, "minItems": 3, "maxItems": 3},
+    "enabled": {
+      "type": "boolean"
+    },
+    "rate_per_s": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "rate_stop": {
+      "type": "number",
+      "minimum": 0
+    },
+    "ahead_bh": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "side_bh": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "stop_bh": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "shares": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "size_bh": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 3,
+      "maxItems": 3
+    },
+    "size_stop": {
+      "type": "number",
+      "minimum": 0
+    },
+    "burst": {
+      "type": "number",
+      "minimum": 0
+    },
+    "gravity": {
+      "type": "number",
+      "minimum": 0
+    },
+    "cap": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "pile": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "pile_touch_bh": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "pile_stop_bh": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "dust_every": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "dust_bh": {
+      "type": "array",
+      "items": {
+        "type": "number",
+        "minimum": 0
+      },
+      "minItems": 4,
+      "maxItems": 4
+    },
+    "dust_s": {
+      "type": "number",
+      "minimum": 0
+    },
+    "cover_over": {
+      "type": "number",
+      "minimum": 0
+    },
+    "cover_ticks": {
+      "type": "integer",
+      "minimum": 0
+    },
+    "clear_ticks": {
+      "type": "integer",
+      "minimum": 0
+    }
+  }
+}

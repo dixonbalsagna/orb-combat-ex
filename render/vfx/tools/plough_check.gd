@@ -1,0 +1,216 @@
+extends "res://render/vfx/tools/effects_check.gd"
+const RealThrow := preload("res://render/vfx/tools/real_throw.gd")
+## The earth a ploughing body throws (rows of their own). Headless: godot --path . --script res://render/vfx/tools/plough_check.gd
+
+
+func _run() -> void:
+	WorldPin.oldOpening()
+	SimHorde.enabled()
+	SimHorde.on_ = false
+	_plough_rows()
+	_turn_rows()
+	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
+	quit(0 if fails == 0 else 1)
+
+
+func _plough_rows() -> void:
+	print("the earth a ploughing body throws")
+	_check(VfxPlough.on() == (VfxHub.new().plough != null), "the hub holds them only when switched on (%s here)" % ("on" if VfxPlough.on() else "off, as they ship"))
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 6)
+	var bh: float = VfxSkidSteps.BH
+	var x0: float = SimWrap.wrap(2250.0 * SimConst.PS)
+	var wrote: Array = [0]
+	var peak: Array = [0.0, 0.0]      # the highest thrown in the first third of the slide and in the last
+	var puffs_at_stop: Array = [0]
+	# a slide from 3,000, braking to a stop, by a thrower of the given tier
+	var slide := func(tier: int, look: String, feet: bool) -> VfxPlough:
+		var pl := VfxPlough.new()
+		pl.reset(3)
+		pl.look_over = look
+		var debris = VfxHub.new().debris
+		debris.reset(3)
+		var f = S.fighters[0]
+		f.state = "launched"
+		f.launchTier = float(tier)
+		f.slideFeet = feet
+		var d: float = 0.0
+		var v: float = 3000.0
+		for t in range(90):
+			if v <= 100.0:
+				break
+			d += v / 60.0
+			v -= 35.0
+			f.slide = v
+			f.x = SimWrap.wrap(x0 + d)
+			f.vx = v
+			var had: String = str(SimHash.stateHash(S).gameplay)
+			var before: int = pl.pieces.size()
+			pl.step(S, debris)
+			if str(SimHash.stateHash(S).gameplay) != had:
+				wrote[0] += 1
+			for i in range(before, pl.pieces.size()):
+				var third: int = 0 if v > 2000.0 else (1 if v < 1100.0 else -1)
+				if third >= 0:
+					peak[third] = maxf(peak[third], pl.pieces[i].up)
+		f.slide = 0.0
+		f.vx = 0.0
+		f.state = "down"
+		var made: int = pl.made
+		var p0: int = pl.puffs
+		for t in range(60):
+			pl.step(S, debris)
+		puffs_at_stop[0] = pl.puffs - p0 + pl.made - made
+		return pl
+
+	var by_tier: Array = []
+	for tier: int in [1, 2, 3, 4]:
+		by_tier.append(slide.call(tier, "turf", false))
+	var n: Array = by_tier.map(func(p): return p.made)
+	_check(n[0] < n[1] and n[1] < n[2] and n[2] < n[3] and n[0] >= 4, "more is thrown the higher the tier: %s pieces" % str(n))
+	_check(puffs_at_stop[0] == 0, "nothing new is thrown at or after the stop")
+	peak[0] = 0.0
+	peak[1] = 0.0
+	var four: VfxPlough = slide.call(4, "turf", false)
+	var c: Dictionary = VfxPlough.cfg()
+	_check(peak[0] <= float(c["ahead_bh"][3]) * bh + 0.1 and peak[0] > peak[1] * 1.8, "it flies highest while fast and low by the end (%.2f, then %.2f body heights)" % [peak[0] / bh, peak[1] / bh])
+	var again: VfxPlough = slide.call(4, "turf", false)
+	var tag := func(p) -> String: return "%.2f %.2f %.2f" % [p.x1, p.z1, p.up]
+	_check(four.pieces.map(tag) == again.pieces.map(tag), "the same slide throws the same pieces twice")
+	_check(wrote[0] == 0, "nothing the sim hashes is written")
+	_check(four.runs[0] != null and four.runs[0].pile.is_empty() and four.pieces.size() <= int(c["cap"]), "the pile comes to rest at the stop, %d pieces held (%d at most)" % [four.pieces.size(), int(c["cap"])])
+	_check(slide.call(3, "sand", false).made == 0 or VfxPlough.kind_of("sand", RenderBiomeLook.id_of("forest")) == "", "sand throws none of these (its own dust does)")
+	_check(slide.call(3, "turf", true).made == 0, "a skid on the feet ploughs nothing")
+
+	# where turf tears: the wall's own earth, grass on about one in three
+	var big: VfxPlough = slide.call(4, "turf", false)
+	var grassed: int = 0
+	var rng := SimRng.new(5)
+	var id: int = RenderBiomeLook.id_of("plains")
+	var soil: Color = RenderCraterBands.tones_of(id)[1]
+	var earthy: bool = true
+	for k in range(600):
+		var turf: bool = rng.range_(0.0, 1.0) < float(c["turf_share"])
+		var cols: Array = VfxPlough.colours(rng, "clod", id, turf)
+		if cols[0] == VfxSkid.pal_of(id)["top"]:
+			grassed += 1
+		if cols[1] != soil and cols[1] != soil.lerp(RenderCraterBands.tones_of(id)[0], 0.5):
+			earthy = false
+	_check(earthy and grassed >= 140 and grassed <= 240, "on grass the pieces are the wall's earth, %d in 600 with grass" % grassed)
+
+	# thrown ahead from the ground's open edge when the view has one (Rendering's plough), from the body's front when not
+	var starts := func(edge: float) -> Array:
+		var lp := VfxPlough.new()
+		lp.reset(3)
+		lp.look_over = "turf"
+		var g = S.fighters[0]
+		g.state = "launched"
+		g.launchTier = 4.0
+		g.slideFeet = false
+		g.slide = 3000.0
+		g.vx = 3000.0
+		g.x = x0
+		var out: Array = []
+		for t in range(30):
+			lp.step(S)
+			if not is_nan(edge):
+				lp.runs[0].edge = SimWrap.wrap(x0 + edge)
+				lp.runs[0].edge_tick = lp.tick
+		for q in lp.pieces:
+			out.append(SimWrap.sdx(x0, q.x0))
+		return out
+	var plain: Array = starts.call(NAN)
+	var edged: Array = starts.call(6.0 * bh)
+	_check(plain.max() < 1.5 * bh and edged.max() > 5.5 * bh and plain.size() == edged.size(), "ahead leaves from the open edge when there is one (%.1f body heights out, %.1f without)" % [edged.max() / bh, plain.max() / bh])
+
+	# cover: fast, up to 15 ticks at a time, then 30 without; slow or stopped, never
+	var pl := VfxPlough.new()
+	pl.reset(3)
+	pl.look_over = "turf"
+	var f = S.fighters[0]
+	f.state = "launched"
+	f.launchTier = 3.0
+	f.slideFeet = false
+	f.slide = 3000.0
+	f.vx = 3000.0
+	f.x = x0
+	var got: Array = []
+	for t in range(70):
+		pl.step(S)
+		var may: bool = pl.may_cover(0, S)
+		got.append(may)
+		pl.count_cover(0, may)
+	var first: int = got.find(false)
+	var back: int = got.find(true, first)
+	_check(first == 15 and back - first >= 30, "a fast body may be covered %d ticks at a time, then %d clear" % [first, back - first])
+	f.slide = 1200.0
+	pl.step(S)
+	_check(not pl.may_cover(0, S), "under half the touch's speed, never")
+	_check(not pl.may_cover(1, S), "a fighter who isn't sliding, never")
+
+	var view := VfxPloughView.new()
+	get_root().add_child(view)
+	view.ground_over = func(_x, _z): return 0.0
+	view.update(four, S, x0 + 30.0 * bh, 8000.0)
+	_check(view.drawn >= four.pieces.size() * 0.9 and view.get_child_count() == 2, "the view draws them in two instanced meshes (%d)" % view.drawn)
+	view.clear()
+	_check(view.drawn == 0, "a new match leaves none")
+	view.queue_free()
+
+
+## A real throw, then the line turns under what it left: every piece stays where it lies on the planet.
+func _turn_rows() -> void:
+	var pl := VfxPlough.new()
+	pl.reset(3)
+	var debris = VfxHub.new().debris
+	debris.reset(3)
+	var off := [0, 0]      # new pieces, and of those the ones that start off ground that isn't breaking
+	var S: SimState = RealThrow.run(3.0, func(at):
+		pl.step(at, debris)
+		var f = at.fighters[1]
+		var run = pl.runs[1]
+		if run == null or f.slide <= 0.0:
+			return
+		var bh: float = VfxSkidSteps.BH
+		var half: float = VfxSkid.half_width(f, pl._ground_kind(at, f)[0])
+		for p in pl.pieces:
+			if p.born != pl.tick:
+				continue
+			off[0] += 1
+			var along: float = SimWrap.sdx(f.x, p.x0) * run.dir
+			if along < -bh * 1.15 or along > run.off + bh * 0.8 or absf(p.z0 - f.z) > half * 1.1:
+				off[1] += 1)
+	_check(off[0] >= 40 and off[1] == 0, "every new piece starts on ground that's breaking: the front edge, the sides or the drop (%d new, %d elsewhere)" % [off[0], off[1]])
+	var places := func() -> Array:
+		var out: Array = []
+		for p in pl.pieces:
+			out.append(Vector2(p.x0, p.z0))
+			out.append(Vector2(p.x1, p.z1))
+		return out
+	var had: Array = RealThrow.points(S, places.call())
+	var n: int = pl.pieces.size()
+	RealThrow.turn(S)
+	var before: float = RealThrow.worst(S, places.call(), had)
+	pl.keep(S)
+	var after: float = RealThrow.worst(S, places.call(), had)
+	_check(n >= 20 and after < 3.0 and before > 300.0, "a real throw, the line turned %.0f degrees: %d pieces each within %.2f units of its own spot (left where they were kept, %.0f off)" % [RealThrow.TURN_DEG, n, after, before])
+	# the stop: the slide's own end makes no burst and no puff for a body that ploughed
+	var hub = VfxHub.new()
+	hub.reset(S, 3)
+	var f = S.fighters[1]
+	var end := {"x1": f.x, "z1": f.z, "w": 120.0, "energy": 12.0, "variant": "ground", "owner": 0}
+	var made := func() -> int:
+		hub.debris.reset(3)
+		hub.earth.on_slide_end(S, end)
+		return hub.debris.bits.size()
+	var was: bool = bool(VfxPlough.cfg()["enabled"])      # the row sets the switch itself: it holds in either state
+	VfxPlough.cfg()["enabled"] = true
+	var ploughed: int = made.call()
+	f.slideFeet = true
+	var feet: int = made.call()
+	f.slideFeet = false
+	VfxPlough.cfg()["enabled"] = false
+	var today: int = made.call()
+	VfxPlough.cfg()["enabled"] = was
+	_check(ploughed == 0 and feet > 0 and today > 0, "nothing bursts at the stop of a ploughed slide (%d bits; on the feet %d, switched off %d)" % [ploughed, feet, today])
+	SimCore.dispose(S)

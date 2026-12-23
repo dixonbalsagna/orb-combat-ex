@@ -1008,6 +1008,10 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tear_check.gd'
       - name: "The slabs beside a thrown body's trench (skid_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/skid_check.gd'
+      - name: "The torn turf along its lips (lips_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/lips_check.gd'
+      - name: "The earth a sliding body ploughs up (plough_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/plough_check.gd'
       - name: Audio snap check (the snap's push-off, miss and held-charge sounds; real snaps only in a build with the gravity well)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/snap_check.gd'
       - name: Audio horde check (the horde's sounds, every cue a sound or a named silence; a real horde match only in a build with the horde)
@@ -1059,7 +1063,12 @@ jobs:
           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
       - name: "With the throw on: the long tear of a skid (tear_check; here because this job has room)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tear_check.gd'
-      # The slabs' own check (render/vfx/tools/skid_check.gd) joins here when it can run with the trench on (VFX): its made-up skid sets no force, so World's trench gives it no depth.
+      - name: "... the slabs beside its trench (skid_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/skid_check.gd'
+      - name: "... the torn turf along its lips (lips_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/lips_check.gd'
+      - name: "... and the earth it ploughs up (plough_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/plough_check.gd'
 
   orb-state-horde-b:
     name: Orb's full state 1b (the Pile-On horde check, part b, t14 to t22)

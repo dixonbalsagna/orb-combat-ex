@@ -25,6 +25,7 @@ func _run() -> void:
 	# rows get a Pile-On there (no entrance craters, no zip, no second fight). Memory only.
 	SimHorde.enabled()      # loads the data, so the load can't write the switch back over the pin
 	SimHorde.on_ = false
+	VfxPlough.cfg()["enabled"] = false      # these rows are of the effects without the plough's debris, which speaks for a sliding body itself (plough_check)
 	# Palette.
 	print("palette")
 	_check(VfxPalette.glass("mid").to_html(false) == "9fd6e4", "glass mid comes from data/art/effects.json (9fd6e4)")
