@@ -285,7 +285,7 @@ try {
     const open = openAt({ at: T }, [{ s: T - 60000, e: T - 5000, what: 'ended-just-before', session: 'aaaaaaaa1', rc: 0 }, { s: T - 90000, e: T - 60000, what: 'long-done', session: 'b', rc: 0 }, { s: T + 30000, e: T + 40000, what: 'later', session: 'c', rc: 0 }], [{ label: 'still-going', session: 'dddddddd1', started: T - 1000 }, { label: 'started-after', session: 'e', started: T + 30000 }]);
     check('the runs open at that moment are those that ran then or ended just before, and those still running', open.join('; ') === 'ended-just-before (session aaaaaaaa, exit 0); still-going (session dddddddd, still running)', open.join('; '));
     {
-      const q = join(dir, 'qb'), xml = join(dir, 'boxes.xml');
+      const q = join(dir, 'boxq'), xml = join(dir, 'boxes.xml');   // a folder of its own: the big-job rows' made-up pids (10, 12, 20) are live processes on Linux
       const env = { ...crashEnv, ORB_TURNSTILE_DIR: fwd(q), ORB_BOX_CHECK: '1', ORB_CRASH_BOX_XML: xml };
       writeFileSync(xml, event(41, Date.now()));
       if (process.platform === 'win32') {
