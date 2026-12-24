@@ -244,6 +244,14 @@ func _turn_rows() -> void:
 	var f = S.fighters[1]
 	var end := {"x1": f.x, "z1": f.z, "w": 120.0, "energy": 12.0, "variant": "ground", "owner": 0}
 	var made := func() -> int:
+		# the plough has had him launched and sliding, as in a match (it takes nobody on his feet)
+		hub.plough = VfxPlough.new()
+		hub.plough.reset(3)
+		hub.earth.plough = hub.plough
+		f.state = "launched"
+		f.slide = 2000.0
+		f.vx = 2000.0
+		hub.plough.step(S)
 		hub.debris.reset(3)
 		hub.earth.on_slide_end(S, end)
 		return hub.debris.bits.size()
@@ -257,4 +265,65 @@ func _turn_rows() -> void:
 	var today: int = made.call()
 	VfxPlough.cfg()["enabled"] = was
 	_check(ploughed == 0 and feet > 0 and today > 0, "nothing bursts at the stop of a ploughed slide (%d bits; on the feet %d, switched off %d)" % [ploughed, feet, today])
+	_muted_rows(S)
 	SimCore.dispose(S)
+
+
+## The old puffs and chunks at the touch, the end and the stop stand aside only for a body that has the new earth: not for a felled pack body (the plough serves
+## the first four slots), not for one that slams straight down and never slides.
+func _muted_rows(S: SimState) -> void:
+	var had: int = S.fighters.size()
+	while S.fighters.size() < 6:
+		var d = SimRoster.createFighter(FighterData.def(FighterData.order()[0]), 0.0, "pack%d" % S.fighters.size(), true)
+		d.x = SimWrap.wrap(S.fighters[1].x + 40.0 * S.fighters.size())      # on the same dry ground
+		S.fighters.append(d)
+	var was: bool = bool(VfxPlough.cfg()["enabled"])
+	# one journey of body i: [bits at the touch, at its end, at the slide's stop]
+	var journey := func(on: bool, i: int, slides: bool) -> Array:
+		VfxPlough.cfg()["enabled"] = on
+		var hub = VfxHub.new()
+		hub.reset(S, 3)
+		var f = S.fighters[i]
+		var keep: Array = [f.state, f.slide, f.slideFeet, f.vx, f.y]
+		f.state = "launched"
+		f.slideFeet = false
+		f.vx = 3000.0
+		f.slide = 0.0
+		f.y = WorldTerrain.groundY(S, f.x, f.z)
+		if hub.plough != null:
+			hub.plough.step(S)
+		f.slide = 3000.0 if slides else 0.0
+		if hub.plough != null:
+			hub.plough.step(S)
+		var ev := {"actor": i, "x": f.x, "y": f.y, "z": f.z, "spd": 2500.0, "kind": "skid" if slides else "slam", "surface": "soil", "type": "land"}
+		hub.debris.reset(3)
+		hub.earth.on_contact(S, ev)
+		var touch: int = hub.debris.bits.size()
+		f.state = "free"      # the sim ends the journey, the plough steps, then the events are read
+		f.slide = 0.0
+		if hub.plough != null:
+			hub.plough.step(S)
+		hub.debris.reset(3)
+		for kind in ["tumble_end", "journey_end"]:
+			hub.earth.on_contact(S, {"type": kind, "actor": i, "x": f.x, "y": f.y, "z": f.z, "kind": "rest"})
+		var end_: int = hub.debris.bits.size()
+		hub.debris.reset(3)
+		hub.earth.on_slide_end(S, {"x1": f.x, "z1": f.z, "w": 120.0, "energy": 12.0, "variant": "ground", "owner": 0 if i != 0 else 1})
+		var stop: int = hub.debris.bits.size()
+		f.state = keep[0]
+		f.slide = keep[1]
+		f.slideFeet = keep[2]
+		f.vx = keep[3]
+		f.y = keep[4]
+		return [touch, end_, stop]
+	var pack_on: Array = journey.call(true, 5, true)
+	var pack_off: Array = journey.call(false, 5, true)
+	_check(pack_on == pack_off and pack_off[0] > 0 and pack_off[1] > 0 and pack_off[2] > 0, "a felled pack body keeps its puffs and chunks at the touch, the end and the stop (%s, switched off %s)" % [str(pack_on), str(pack_off)])
+	var slam_on: Array = journey.call(true, 1, false)
+	var slam_off: Array = journey.call(false, 1, false)
+	_check(slam_on == slam_off and slam_off[0] > 0 and slam_off[1] > 0 and slam_off[2] > 0, "so does one that slams straight down and never slides (%s, switched off %s)" % [str(slam_on), str(slam_off)])
+	var dug_on: Array = journey.call(true, 1, true)
+	var dug_off: Array = journey.call(false, 1, true)
+	_check(dug_on[0] < dug_off[0] and dug_on[1] == 0 and dug_on[2] == 0, "one that ploughs still has the smaller cloud at the touch and none at the end or the stop (%s, switched off %s)" % [str(dug_on), str(dug_off)])
+	VfxPlough.cfg()["enabled"] = was
+	S.fighters.resize(had)

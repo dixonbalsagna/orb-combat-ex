@@ -24,6 +24,7 @@ static var _data: Dictionary = {}
 static var _loaded: bool = false
 
 var debris: VfxDebris
+var plough: VfxPlough = null      # the hub's: whose earth stands in for the old clouds
 var biomefx: VfxBiome = null     # set by the hub while the biome effects are on: the biome's material on top of the chunks and dust below
 var deb_made: int = 0          # counters for the tests
 var flames_made: int = 0
@@ -237,7 +238,7 @@ func on_contact(S: SimState, e) -> void:
 				_chunks(x, y, z, _count(ck * s * cm), tones, dirx, 520.0 * s, 150.0 * s, 650.0 * s, 120.0, 0.6 + 0.4 * s)
 				var td: Array = [1.0, 1.0, 1.0]
 				var who: int = int(e.actor)
-				if _ploughed(S, who) and S.fighters[who].slide > 0.0:      # a smaller cloud at the touch: the plough's trail has the rest of the allowance
+				if _ploughing(S, who):      # a smaller cloud at the touch: the plough's trail has the rest of the allowance
 					td = VfxPlough.cfg()["touch_dust"]
 				_dust(x, y, z, _count(dk * s * dm * float(td[0])), s, dirx, 80.0, biome, float(td[1]), float(td[2]))
 		"bounce":
@@ -297,9 +298,15 @@ func _ploughed_slide(S: SimState, e) -> bool:
 	return _ploughed(S, who)
 
 
-## A body whose slide the plough's debris speaks for (plough.gd): it takes no backward spray and no puff at its end.
-func _ploughed(S: SimState, i: int) -> bool:
-	return VfxPlough.on() and i >= 0 and i < S.fighters.size() and VfxPlough.ploughs(S.fighters[i])
+## A body sliding now that the plough's earth speaks for (plough.gd serves the first four slots only: a felled pack body flies past them): a smaller cloud at its
+## touch and no backward spray.
+func _ploughing(S: SimState, i: int) -> bool:
+	return plough != null and VfxPlough.on() and i >= 0 and i < mini(plough.runs.size(), S.fighters.size()) and VfxPlough.ploughs(S.fighters[i]) and S.fighters[i].slide > 0.0
+
+
+## A body whose journey did have that earth: no puff at its end and no burst at its stop. One that slams straight down never slid, and keeps both.
+func _ploughed(_S: SimState, i: int) -> bool:
+	return plough != null and VfxPlough.on() and i >= 0 and i < plough.ran.size() and plough.ran[i]
 
 
 ## The skid itself, once per unfrozen tick: a body sliding on the ground (`slide` above zero) throws a spray of its surface
@@ -309,7 +316,7 @@ func step_skid(S: SimState) -> void:
 	for i in range(mini(2, S.fighters.size())):
 		var f = S.fighters[i]
 		var sp: float = float(f.slide)
-		if sp < p("skid", "min_speed") or f.state != "launched" or _on_water(S, f.x) or _ploughed(S, i):
+		if sp < p("skid", "min_speed") or f.state != "launched" or _on_water(S, f.x) or _ploughing(S, i):
 			_acc[i] = 0.0
 			continue
 		var s: float = clampf(sp / p("skid", "speed_ref"), 0.25, 2.0)

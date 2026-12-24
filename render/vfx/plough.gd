@@ -118,6 +118,9 @@ static var _cfg: Dictionary = {}
 
 var pieces: Array = []
 var runs: Array = [null, null, null, null]
+var ran: Array = [false, false, false, false]      # this journey has had the new earth: earth.gd's old clouds at its end stand aside (a new launch clears it)
+var _flying: Array = [false, false, false, false]
+var _idle: Array = [0, 0, 0, 0]                    # ticks neither launched nor down: the journey's last events come on the first, so it is kept through that one
 var tick: int = 0
 var made: int = 0                    # the tests
 var puffs: int = 0
@@ -147,6 +150,9 @@ static func ploughs(f) -> bool:
 
 
 func reset(seed: int) -> void:
+	ran = [false, false, false, false]
+	_flying = [false, false, false, false]
+	_idle = [0, 0, 0, 0]
 	seed_ = seed
 	pieces = []
 	runs = [null, null, null, null]
@@ -177,6 +183,13 @@ func step(S: SimState, debris = null) -> void:
 	for i in range(mini(4, S.fighters.size())):
 		var f = S.fighters[i]
 		var run: Run = runs[i]
+		var flying: bool = f.state == "launched"
+		if flying and not _flying[i]:
+			ran[i] = false
+		_flying[i] = flying
+		_idle[i] = 0 if flying or f.state == "down" else _idle[i] + 1
+		if _idle[i] > 1:
+			ran[i] = false
 		if (f.state != "launched" and f.state != "down") or not ploughs(f):
 			if run != null:
 				_rest(run)
@@ -198,6 +211,7 @@ func step(S: SimState, debris = null) -> void:
 		var tier: int = clampi(int(floor(f.launchTier + 0.001)), 1, 4)
 		var again: bool = run.v0 > 0.0 and not run.down
 		run.down = true
+		ran[i] = true
 		run.v0 = maxf(run.v0, f.slide)
 		var u: float = clampf(f.slide / run.v0, 0.0, 1.0)
 		run.dir = signf(f.vx) if absf(f.vx) > 1.0 else run.dir

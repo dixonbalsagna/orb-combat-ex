@@ -244,6 +244,7 @@ func reset(S: SimState, p_seed: int) -> void:
 	zip.flashes = flashes
 	shots.flashes = flashes
 	earth.debris = debris
+	earth.plough = plough
 	earth.reset()
 	biomefx.debris = debris
 	biomefx.flashes = flashes
