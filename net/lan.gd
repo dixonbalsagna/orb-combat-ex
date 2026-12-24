@@ -34,6 +34,7 @@ const SETUP2: Dictionary = {"v2": [true, true, true, true], "assists": [[], [], 
 const AI2: Dictionary = {"p1": false, "p2": true, "p3": false, "p4": true}
 const SLOTS2: Array = [0, 2]   # the sim's slot each PC's player plays
 const FOREVER: int = 1 << 30
+const REMATCH_GIVE_UP_MS: float = 120000.0   # a rematch's joiner waits this long on its new handshake, past the 15 s of a first call: the host's next match can take far longer to build than its own, in one step with no frame in it
 const REDIAL_MS: float = 3000.0   # a call with no answer yet starts again this often, so the two PCs can press Start in any order, however far apart
 const LAN_AHEAD: int = 8         # ticks a PC may run past what the other has confirmed (NetSession.maxAhead is 20). On a LAN, past 133 ms the other PC has stalled, not the link, and holding costs
                                  # less than re-running 20 ticks of two fights afterwards (measured: 45 ms against 19 for 8, this PC; the old PC 2.2 times that)
@@ -88,6 +89,10 @@ var _adoptPending: bool = false # the host's match is being built here (UI's joi
 const LOST: String = "the link to the other PC was lost before the match began"   # the title's "Couldn't start: ..." (no code, no address: RL-338)
 var lost: bool = false          # the link to the friend closed before the match began, after it was heard (_checkLost): "failed", "lost", and no more calls
 var _rematchPending: bool = false   # the next match is being built here: no tick runs until it is, then its link opens (_rematchOpen)
+var _startOwed: bool = false      # a rematch's link is open and UI hasn't heard "starting" for it yet: it closes the match-over card on that
+static var rematchWaitOld: bool = false   # tests only: a joiner's 15 s runs from its first call through a rematch, as on 09f9b7992 (lan_check's and lan_cards_check's control)
+static var againOnce: bool = false     # tests only: "again" is not said again once this PC has moved on (lan_check's and lan_cards_check's control)
+static var rematchMeasures: bool = false   # tests only: a rematch measures the link again (lan_check's control)
 static var adoptKeeps: bool = false   # tests only: a joiner that answers the offer but keeps its own match (lan_check's negative control: it must be refused)
 var _state: String = ""
 var _logAt: float = 0.0
@@ -814,17 +819,20 @@ func _checkLost() -> void:
 
 
 ## A change of state goes to UI (onNetState) and, by name only, to the LAN log. Two are passing events: "starting" when the match
-## begins (its first tick runs in the frame its session starts) and "back" when packets return after "silent".
+## begins (its first tick runs in the frame its session starts) and "back" when packets return after "silent". A rematch owes its
+## "starting" (_startOwed): with the wait kept it can start straight from "online_connecting", or from "off" on a tick.
 func _emitState(now: float) -> void:
 	_checkLost()
 	if statesOff:
 		return
 	var s: Dictionary = netState(now)
 	var was: String = String(_ns.get("state", ""))
-	if String(s.state) == "off" and PRE_MATCH.has(was) and not _cancelled:   # after cancel() or leave(), "off" is off
+	if String(s.state) == "off" and (PRE_MATCH.has(was) or (_startOwed and net != null and net.session != null)) and not _cancelled:   # after cancel() or leave(), "off" is off
 		s = {"state": "starting"}
 	elif String(s.state) == "off" and was == "silent" and not _cancelled:
 		s = {"state": "back"}
+	if String(s.state) == "starting":
+		_startOwed = false
 	if s == _ns:
 		return
 	_ns = s
@@ -1108,6 +1116,10 @@ func _afterMatch(now: float) -> void:
 		if _byeLeft == 0:
 			net.close()
 		return
+	# The second PC to press says "again" and moves on in the same call. Were that one packet lost, the other would wait on the last match for good: an adopting joiner's new handshake says
+	# nothing the host would read. So it is said on, through this PC's build, until the other is seen on this round. It also tells a joiner that has built first that the host is there.
+	if rematches > 0 and sendAgain and not againOnce and not _cancelled and not _noAnswer and (_rematchPending or net.session == null) and net.hs.failed == "" and net.hs.sawRound < rematches:
+		net.tr.send(now, {"hs": "again", "n": rematches - 1})
 	if wantAgain and not againLoose and net.session != null and not SimCore.ended(gameHost.S):
 		# A late input took back the end this was pressed on: the press goes with it, so the next match never starts on a wish for another card. The other PC never
 		# heard of it: "again" is sent only once the end is sure (below), and what is sure here is so there too.
@@ -1146,8 +1158,14 @@ func _rematch(_now: float) -> void:
 func _rematchOpen() -> void:
 	var tr: NetTransport = net.tr
 	var conf: Callable = net.configure
+	var mine: Dictionary = net.hs.mine   # this PC's proposal for the input wait, measured for the link's first match
 	net = NetHost.new(tr, gameHost.S, local, NetHandshake.keyOf(seed, ai(), gameHost.setup_used), NetDelay.device(1.0), pad)
 	net.hs.round = rematches
+	if not rematchMeasures:
+		net.hs.mine = mine.duplicate()   # the same link, so the same wait, and no ping: one sent while the other PC builds is answered only after its build, which asked for 8 ticks on a LAN
+	if not rematchWaitOld:
+		_openAt = -1.0   # a joiner's give-up counts from this link's opening, not from its first call: on 09f9b7992 it said "no answer" on its first frame here
+	_startOwed = true
 	net.configure = conf
 	shareMatch(local == 0)
 	droppedAt = -1
@@ -1187,13 +1205,14 @@ func save_report() -> String:
 	return report("button", "")
 
 
-## A joiner that has heard nothing for joinGiveUpMs stops calling: "failed", "no_answer".
+## A joiner that has heard nothing for joinGiveUpMs stops calling: "failed", "no_answer". On a rematch's link it waits REMATCH_GIVE_UP_MS.
 func _giveUp(now: float) -> void:
 	if joinGiveUpMs <= 0.0 or local == 0 or net == null or net.session != null or net.hs.heardAt >= 0.0 or _noAnswer:
 		return
+	var limit: float = joinGiveUpMs if rematches == 0 or rematchWaitOld else maxf(joinGiveUpMs, REMATCH_GIVE_UP_MS)
 	if _openAt < 0.0:
 		_openAt = now
-	elif now - _openAt >= joinGiveUpMs:
+	elif now - _openAt >= limit:
 		_noAnswer = true
 		net.close()
 

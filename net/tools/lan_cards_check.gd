@@ -13,6 +13,9 @@ extends SceneTree
 ##   play again, in a one-on-one and in a Pile-On (each named in its setup, so Orb's state, whose horde switch makes a match that names no mode a
 ##         Pile-On, still plays both): the match-over card, the one who pressed waits, the other sees the friend wants to, both press, the rematch
 ##         starts on both and the card closes. The one-on-one ends on a K.O.; the Pile-On on the run's own end, reached by the sim (_endHook);
+##   play again, the joiner first: the host's next match takes 2.5 s, then 20 s, longer than the joiner waits for a first call (2 s here), in one step
+##         with no frame in it, and then the joiner's own takes 2.5 s: the joiner's card never fails, the next match starts on both and agrees, and both cards close. The
+##         same online with the joiner's the longer, where each PC must hear "starting" again: the link says "online_connecting" between the two matches;
 ##   cancel: the stream says off and never starting, no match starts, the game's ticks are its own;
 ##   aura (NP-02): each player's look in the hello, the friend's cleaned on arrival (garbage on the wire arrives as the fighter's own), never in
 ##         the match key or a hash; the match starts and agrees as ever;
@@ -46,7 +49,8 @@ extends SceneTree
 ## fail (the joiner gets no answer); with a PC held before its match's first tick saying it's paused (NetLan.quietBefore off, fdc0ed4d's,
 ## and a pause heard then counted and kept into the match), the held join row must fail (each waits on the other's pause), and so must the held
 ## Play again row with it off from the match-over card on; and with Play again kept on an end that is undone (NetLan.againLoose), the corrected end's row must fail;
-## and with a native build read as the web build, the web build's row must fail.
+## and with a native build read as the web build, the web build's row must fail; and with a joiner's wait counted from its first call through a rematch
+## (NetLan.rematchWaitOld, with "again" said once, NetLan.againOnce, as on 09f9b7992), the joiner-first Play again row must fail.
 ## It passes only if each does.
 
 const ARENA: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "world": "arena"}   # quick to build; the menu's planet is the game's business
@@ -95,6 +99,7 @@ class Game:
 	var _resume: bool = false
 	var linkTicks: int = 0        # ticks the game ran through the link
 	var mode: Dictionary = {}     # what the menus' mode adds to the host's setup ({"horde": true}: a Pile-On)
+	var oneStep: bool = false     # this PC's next build has no frame in it (a planet's last load step): _frames leaves its link alone while it builds
 
 	func hold() -> void:
 		_resume = held
@@ -334,6 +339,14 @@ func _initialize() -> void:
 		before = fails
 		await _heldAgainRow(true)
 		var quietAgain: int = fails - before
+		NetLan.rematchWaitOld = true   # 09f9b7992's: a joiner's wait counted from its first call, through a rematch
+		NetLan.againOnce = true        # ... and "again" said once. Without this a repeat, sent before the host's build starts and read after the joiner's, counts as hearing the host
+		before = fails
+		await _joinerFirstRow(150)
+		var oldWait: int = fails - before
+		NetLan.rematchWaitOld = false
+		NetLan.againOnce = false
+		print("  with a joiner's wait counted from its first call, %d joiner-first Play again row failed" % oldWait)
 		NetLan.againLoose = true   # Play again kept on an end that is undone, and sent before it's sure
 		before = fails
 		await _undoneRow(false)
@@ -357,7 +370,7 @@ func _initialize() -> void:
 		print("  with a native build read as the web build, %d web build row failed" % webMissed)
 		print("  with Play again kept on an end that is undone, %d of the corrected end's rows failed" % loose)
 		fails = 0
-		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0 and homeCarried > 0 and webMissed > 0 and dropMissed > 0
+		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0 and homeCarried > 0 and webMissed > 0 and dropMissed > 0 and oldWait > 0
 		print("%s  negative control: with the states held back the host's code, the list and the failure card were missed (%d, %d and %d rows failed); with the host's link opened on its first tick only the held host and held join rows failed (%d and %d); with a held PC saying it's paused before its match began the held join and held Play again rows failed (%d and %d)" % [
 			"PASS" if all else "FAIL", hostMissed, joinMissed, failMissed, earlyHost, earlyJoin, quietJoin, quietAgain])
 		quit(0 if all else 1)
@@ -374,6 +387,8 @@ func _initialize() -> void:
 	await _heldJoinRow()
 	for mode in [ONE_ON_ONE, PILE_ON]:
 		await _heldAgainRow(false, mode)
+	for frames in [[150, BUILD_FRAMES], [1200, BUILD_FRAMES], [BUILD_FRAMES, 150]]:
+		await _joinerFirstRow(frames[0], frames[1])
 	for mode in [ONE_ON_ONE, PILE_ON]:
 		await _undoneRow(false, mode)
 		await _undoneRow(true, mode)
@@ -390,6 +405,7 @@ func _initialize() -> void:
 	await _paceRow()
 	await _groundRow()
 	await _onlineRow()
+	await _onlineAgainRow()
 	await _onlineFailRows()
 	await _onlineOnlyRow()
 	_webBuildRow()
@@ -465,6 +481,8 @@ func _frames(pcs: Array, n: int, until: Callable = Callable()) -> int:
 		clockMs += 1000.0 / 60.0
 		for pc in pcs:
 			pc.game.frame()
+			if pc.game.oneStep and pc.game.left > 0:
+				continue
 			pc.link.poll()
 			var l = pc.game.host.lan
 			if l != null:
@@ -776,6 +794,38 @@ func _heldAgainRow(control: bool = false, mode: Dictionary = ONE_ON_ONE) -> void
 	ok(ended and held and again and closed and runs and quiet,
 		"held play again, %s: both match-over cards hold the game; both press, the next match starts on both, the cards close and the games run, never paused (%s %s %s %s %s %s; host %s; joiner %s)" % [
 		_modeName(mode), ended, held, again, closed, runs, quiet, str(_names(h).slice(int(from[0]))), str(_names(j).slice(int(from[1])))])
+	await _done([h, j])
+
+
+## Play again pressed by the joiner first, the next match `hostFrames` to build on the host, with no frame in it, and `joinerFrames` on the joiner: the next match starts
+## on both and both cards close. On 09f9b7992, where the host's took longer, the joiner's card said no answer on the first frame of the rematch's link.
+func _joinerFirstRow(hostFrames: int, joinerFrames: int = BUILD_FRAMES) -> void:
+	var p: Array = await _inMatch(_endHook(ONE_ON_ONE), _endHook(ONE_ON_ONE), {"held": true, "mode": ONE_ON_ONE})
+	var h: PC = p[0]
+	var j: PC = p[1]
+	_frames([h, j], PILE_ON_END_FRAMES, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
+	var ended: bool = SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S)
+	h.hud.show_pause_menu(true)
+	j.hud.show_pause_menu(true)
+	h.game.buildFrames = hostFrames
+	h.game.oneStep = true
+	j.game.buildFrames = joinerFrames
+	var from: int = j.states.size()
+	var old: Array = [h.link.lan.net, j.link.lan.net]
+	var built0: int = h.game.starts + j.game.starts
+	j.hud.pause_menu_choose("again")
+	_frames([h, j], 30)
+	h.hud.pause_menu_choose("again")
+	var next := func() -> bool: return h.link.lan.net != old[0] and j.link.lan.net != old[1] and h.link.lan.net.session != null and j.link.lan.net.session != null
+	var took: int = _frames([h, j], maxi(hostFrames, joinerFrames) + 400, func() -> bool: return bool(next.call()) or _names(j).slice(from).has("failed"))
+	var answered: bool = not _names(j).slice(from).has("failed")
+	var started: bool = bool(next.call()) and h.link.lan.rematches == 1 and j.link.lan.rematches == 1 and h.link.lan.seed == j.link.lan.seed and h.game.starts + j.game.starts == built0 + 2
+	_frames([h, j], 200)
+	var closed: bool = not h.hud.is_pause_menu_open() and not j.hud.is_pause_menu_open() and h.hud.lan.over == "" and j.hud.lan.over == "" and not h.game.held and not j.game.held
+	var agree: bool = started and h.link.lan.net.session.checksMatched > 0 and h.link.lan.net.session.desync.is_empty() and h.hud.lan.in_match and j.hud.lan.in_match
+	ok(ended and took >= maxi(hostFrames, joinerFrames) and answered and started and agree and closed,
+		"play again, the joiner first, the next match %d frames to build on the host and %d on the joiner: no card fails, the next match starts on both and agrees, and both cards close (%s %s %s %s %s, after %d frames; joiner %s)" % [
+		hostFrames, joinerFrames, ended, answered, started, agree, closed, took, str(_names(j).slice(from))])
 	await _done([h, j])
 
 
@@ -1232,6 +1282,47 @@ func _onlineRow() -> void:
 			leaks.append(needle if not String(needle).begins_with(hostCode.substr(0, 8)) and not String(needle).begins_with(joinCode.substr(0, 8)) else "a code")
 	ok(hostCode != "" and joinCode != "" and kept == 0 and logText.contains("online_host_code") and leaks.is_empty(),
 		"online: no code in the state log, and no code, address or description in the LAN log, which names the online states (%d kept; %s)" % [kept, str(leaks)])
+	await _done([h, j])
+
+
+## Play again online, the joiner first and its next match 2.5 s longer to build than the host's: the next match starts on both, each PC hears "starting" for it, and both
+## match-over cards close. Between the two matches an online link says "online_connecting", which is no state before a match.
+func _onlineAgainRow() -> void:
+	var p: Array = await _onlinePCs()
+	var h: PC = p[0]
+	var j: PC = p[1]
+	for pc in p:
+		pc.game.mode = ONE_ON_ONE   # the hook below ends a one-on-one; where the menus' default is a Pile-On the match never ended
+		pc.hud.lan.online = true
+		pc.hud.lan.card = "onmaking"   # where UI's Host and reply leave the card; the link is driven here, as in the row above
+	h.hook = _endHook(ONE_ON_ONE)
+	j.hook = _endHook(ONE_ON_ONE)
+	var codes: Array = _swapCodes(h, j)
+	var taken: bool = String(codes[1]) != "" and h.link.reply(codes[1])
+	_frames([h, j], 200, func() -> bool: return _names(j).has("join_warning"))
+	j.link.accept_warning()
+	_frames([h, j], 200, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+	var first: bool = taken and h.hud.lan.in_match and j.hud.lan.in_match
+	_frames([h, j], PILE_ON_END_FRAMES, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
+	var ended: bool = SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S)
+	h.hud.show_pause_menu(true)
+	j.hud.show_pause_menu(true)
+	_frames([h, j], 10)
+	j.game.buildFrames = 150
+	var old: Array = [h.link.lan.net, j.link.lan.net]
+	j.hud.pause_menu_choose("again")
+	_frames([h, j], 30)
+	h.hud.pause_menu_choose("again")
+	var next := func() -> bool: return h.link.lan.net != old[0] and j.link.lan.net != old[1] and h.link.lan.net.session != null and j.link.lan.net.session != null
+	_frames([h, j], 600, func() -> bool: return bool(next.call()) and not h.hud.is_pause_menu_open() and not j.hud.is_pause_menu_open())
+	_frames([h, j], 200)
+	var started: bool = bool(next.call()) and h.link.lan.rematches == 1 and j.link.lan.rematches == 1 and h.link.lan.seed == j.link.lan.seed
+	var said: bool = _names(h).count("starting") == 2 and _names(j).count("starting") == 2
+	var closed: bool = not h.hud.is_pause_menu_open() and not j.hud.is_pause_menu_open() and h.hud.lan.over == "" and j.hud.lan.over == ""
+	var agree: bool = started and h.link.lan.net.session.checksMatched > 0 and h.link.lan.net.session.desync.is_empty()
+	ok(first and ended and started and said and closed and agree,
+		"play again online, the joiner first and its build the longer: the next match starts on both and agrees, each hears starting for it, and both cards close (%s %s %s %s %s %s; host %s; joiner %s)" % [
+		first, ended, started, said, closed, agree, str(_names(h).slice(-7)), str(_names(j).slice(-7))])
 	await _done([h, j])
 
 

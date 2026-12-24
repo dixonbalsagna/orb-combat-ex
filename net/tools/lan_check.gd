@@ -76,6 +76,12 @@ extends SceneTree
 ## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match hands its side to the
 ## computer at once. --negative-control: with hellos of another round not told apart (NetHandshake.roundBlind), the rematch whose
 ## "again" was lost fails.
+## Play again with each PC's next match built over frames, as a planet loads: the joiner presses first and the host takes 1.5 s, then 19 s, longer to build, in one step with
+## no frame in it (and the 19 s over frames too); the joiner takes longer; the one "again" of whichever pressed second is lost; and a host that dies after its press. Both start
+## the next match with the first one's input wait, each hears "starting" for it (UI closes its match-over card on that), a lost "again" holds neither PC back, and a joiner
+## waits 100 s for a silent host but not 125. --negative-control: with the
+## 15 s counted from the first call (NetLan.rematchWaitOld) the joiner gives up; with "again" said once (NetLan.againOnce) both PCs wait for good; with the rematch measuring
+## the link again (NetLan.rematchMeasures) its input wait grows.
 ## Play again on an end that is taken back (docs/net/own-ending.md): one PC goes quiet, the other's match ends on a guess and its player presses Play again, then
 ## the late inputs undo the end. On either PC: the press is taken back there, the other PC never hears of it, UI is told, and the guess isn't saved as the match's
 ## end; when the match really ends, the friend's Play again alone starts nothing, and both presses do. The same press on an end that stands is kept, and sent once
@@ -155,6 +161,19 @@ class Hostile extends NetLinkTransport:
 class Stand:
 	var S: SimState
 	var setup_used: Dictionary
+
+
+## A link that loses the first `again` given to it (a Wi-Fi drop): the second to press Play again says it once.
+class Lossy extends NetLinkTransport:
+	var loseAgain: int = 0
+	var lost: int = 0
+
+	func send(now: float, pk: Dictionary) -> void:
+		if loseAgain > 0 and str(pk.get("hs", "")) == "again":
+			loseAgain -= 1
+			lost += 1
+			return
+		super.send(now, pk)
 
 
 ## A player: light every 23 ticks, and it stays pressed until the tick says it went, as the hub's edges do.
@@ -886,6 +905,144 @@ func _rematchRows() -> void:
 	_close(m)
 
 
+const AGAIN_CALLS: int = 30    # the built-over-frames rows: frames the joiner calls before the host runs one, so its 15 s have started, as over a real link
+const AGAIN_PRESS: int = 1020  # ... the first Play again, past those 15 s; the other PC's AGAIN_GAP frames after it
+const AGAIN_GAP: int = 30
+const AGAIN_CARD: int = 300    # ... from here the match-over card holds both games until their next match
+
+
+## Play again with each PC's next match built over frames (NetLan.adoptFn and buildingFn, as NetLanLink gives them), the joiner adopting the host's offer and giving up
+## after NetLanLink.GIVE_UP_MS. The first match ends at tick 60. build: the next match's frames on [the host, the joiner]. first: who presses first. lose: whose
+## "again" is lost, once (-1: none). oneStep: the host runs no frame while it builds (a planet's last load step). dies: the host runs no frame after the second press.
+## over: frames to run after the second press.
+func _againRun(build: Array, first: int, lose: int = -1, oneStep: bool = false, dies: bool = false, over: int = 0) -> Dictionary:
+	var prof: Dictionary = NetLoopback.PROFILES["lan"]
+	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
+	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
+	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false}
+	var clockMs: Array = [0.0]
+	var at: Array = [0]           # the frame now
+	var lans: Array = []
+	var links: Array = []
+	var job: Array = [[], []]     # the build asked for: [seed, ai, setup]
+	var left: Array = [0, 0]
+	var built: Array = [0, 0]     # frames each PC spent building its next match
+	var began: Array = [-1, -1]   # ... and the frames after the second press at which it began
+	var second: int = AGAIN_PRESS + AGAIN_GAP
+	for k in range(2):
+		var st := Stand.new()
+		st.S = SimCore.createSim()
+		SimCore.newMatch(st.S, NetLan.SEED, NetLan.AI, setup)
+		st.setup_used = setup.duplicate(true)
+		var l := NetLan.new(st, {})
+		l.sayTitle = false
+		l.clock = func() -> float: return clockMs[0]
+		l.local = k
+		l.seed = NetLan.SEED
+		var link := Lossy.new(ab if k == 0 else ba, ba if k == 0 else ab, true)
+		links.append(link)
+		l.net = NetHost.new(link, st.S, k, NetHandshake.keyOf(NetLan.SEED, NetLan.AI, st.setup_used), NetDelay.device(1.0), l.pad)
+		l.adoptOffers = k == 1
+		l.joinGiveUpMs = NetLanLink.GIVE_UP_MS if k == 1 else 0.0
+		l.shareMatch(k == 0)
+		var kk: int = k
+		l.adoptFn = func(sd: int, ai: Dictionary, su: Dictionary) -> void:
+			job[kk] = [sd, ai.duplicate(true), su.duplicate(true)]
+			left[kk] = int(build[kk])
+			began[kk] = at[0] - second
+		l.buildingFn = func() -> bool: return left[kk] > 0
+		var lw: WeakRef = weakref(l)   # (a session whose own hook holds its NetLan is never freed)
+		l.net.configure = func(sess: NetSession) -> void:
+			var me: NetLan = lw.get_ref()
+			me.setUp(sess)
+			var firstMatch: bool = me.rematches == 0
+			sess.beforeTick = func(S: SimState, t: int) -> void:
+				if t == 60 and firstMatch:
+					_finish(S, 1)
+		lans.append(l)
+	var delays: Array = [-1, -1]   # the input wait of the first match and, at the end, of the next
+	var ended: bool = false
+	var total: int = second + (over if over > 0 else maxi(int(build[0]), int(build[1])) + 420)
+	var waiting100: bool = false
+	for frame in range(total):
+		at[0] = frame
+		clockMs[0] += 1000.0 / 60.0
+		if frame == AGAIN_PRESS:
+			ended = lans.all(func(l): return SimCore.ended(l.gameHost.S))
+			delays[0] = maxi(lans[0].net.session.delay, lans[1].net.session.delay) if lans[0].net.session != null and lans[1].net.session != null else -1
+			if lose >= 0:
+				links[lose].loseAgain = 1
+			lans[first].play_again()
+		if frame == second:
+			lans[1 - first].play_again()
+		for k in range(2):
+			if k == 0 and (frame < AGAIN_CALLS or (dies and frame > second)):
+				continue
+			var l: NetLan = lans[k]
+			var stuck: bool = k == 0 and oneStep and int(left[0]) > 0
+			if not stuck:
+				l.poll(clockMs[0])
+			if int(left[k]) > 0:
+				left[k] = int(left[k]) - 1
+				built[k] = int(built[k]) + 1
+				if int(left[k]) == 0:
+					SimCore.newMatch(l.gameHost.S, int(job[k][0]), job[k][1], job[k][2])
+					l.gameHost.setup_used = (job[k][2] as Dictionary).duplicate(true)
+			if stuck:
+				continue
+			if frame < AGAIN_CARD or l.rematches > 0:
+				l.tick(SimIntent.new())
+			else:
+				l.idle()
+			l.gameHost.S.out.feed.clear()
+			l.gameHost.S.out.fx.clear()
+		if frame == second + 6000:
+			waiting100 = String(lans[1].netState(clockMs[0]).state) == "join_calling"
+	var s1: Array = (lans[1].stateLog as Array).map(func(x): return String(x.state))
+	if lans[0].net.session != null and lans[1].net.session != null:
+		delays[1] = maxi(lans[0].net.session.delay, lans[1].net.session.delay)
+	return {"lans": lans, "built": built, "began": began, "lost": links[0].lost + links[1].lost, "delays": delays, "ended": ended, "failed": s1.has("failed"), "states": s1, "waiting100": waiting100}
+
+
+## How often a PC's UI heard "starting": once a match.
+func _starts(l: NetLan) -> int:
+	return (l.stateLog as Array).filter(func(x): return String(x.state) == "starting").size()
+
+
+## Both PCs in the next match of an _againRun, built once on each over the frames asked, on one new seed, and agreeing.
+func _againStarted(r: Dictionary, build: Array) -> bool:
+	var a: NetLan = r.lans[0]
+	var b: NetLan = r.lans[1]
+	var sa: NetSession = a.net.session
+	var sb: NetSession = b.net.session
+	return bool(r.ended) and int(r.built[0]) == int(build[0]) and int(r.built[1]) == int(build[1]) and a.rematches == 1 and b.rematches == 1 and a.seed == b.seed and a.seed != NetLan.SEED \
+		and _starts(a) == 2 and _starts(b) == 2 and sa != null and sb != null and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched > 0 and sb.checksMatched > 0 and a.net.hs.failed == "" and b.net.hs.failed == ""
+
+
+func _againRows() -> void:
+	for row in [
+		["the joiner presses first, the host's next match 1.5 s longer to build, in one step", [150, 60], 1, -1, true],
+		["the joiner presses first, the host's 19 s longer, in one step", [1200, 60], 1, -1, true],
+		["the joiner presses first, the host's 19 s longer, over frames", [1200, 60], 1, -1, false],
+		["the joiner presses first, its own 1.5 s longer", [60, 150], 1, -1, false],
+		["the joiner presses first, the host's one again lost, the host's build 19 s longer", [1200, 60], 1, 0, false],
+		["the host presses first, the joiner's one again lost", [60, 60], 0, 1, false],
+	]:
+		var lose: int = row[3]
+		var r: Dictionary = _againRun(row[1], int(row[2]), lose, bool(row[4]))
+		var other: int = int(row[2])   # the PC whose again was lost pressed second: the other one must not wait for its build to end
+		var promptly: bool = lose < 0 or (int(r.lost) == 1 and int(r.began[other]) >= 0 and int(r.began[other]) <= 60)
+		var good: bool = _againStarted(r, row[1]) and not bool(r.failed) and int(r.delays[0]) > 0 and int(r.delays[1]) == int(r.delays[0]) and promptly
+		print("  Play again, %s: rematches %d and %d, built %s frames, the builds began %s frames after the second press, %d again lost, input wait %d then %d, \"starting\" heard %d and %d times, the joiner's card failed %s" % [
+			row[0], r.lans[0].rematches, r.lans[1].rematches, str(r.built), str(r.began), int(r.lost), int(r.delays[0]), int(r.delays[1]), _starts(r.lans[0]), _starts(r.lans[1]), str(r.failed)])
+		ok(good, "Play again, %s: both start the next match and agree, at the first match's input wait%s" % [row[0], ", and neither waits for the other's build" if lose >= 0 else ""])
+		_close(r)
+	var d: Dictionary = _againRun([100000, 60], 1, -1, true, true, 7500)
+	print("  Play again, the host dies after its press: the joiner built %s frames, calling at 100 s %s, its states %s" % [str(d.built[1]), str(d.waiting100), str(d.states.slice(-3))])
+	ok(int(d.built[1]) == 60 and bool(d.waiting100) and bool(d.failed) and String(d.states.back()) == "failed", "Play again, the host dies after its press: the joiner still calls at 100 s and says no answer by 125 s")
+	_close(d)
+
+
 ## Play again on a guess. The PC `late` runs no frame and sends nothing from frame 150 to 199. The other, `early`, runs on without its inputs, and its match ends at
 ## a tick where the late PC's player is KO'd unless he has turned by then: he hadn't, as far as it knows. At frame 170 its player presses Play again. At 200 the late
 ## PC is back, its player turned or not. turned: the end was wrong, the match goes on and ends for good at tick 260; else it stood. The late PC's player presses
@@ -1440,6 +1597,24 @@ func _init() -> void:
 		print("control, a rematch with its again lost and the rounds not told apart: rematches %d and %d, failed '%s' and '%s', agreed %s" % [rb.lans[0].rematches, rb.lans[1].rematches, rb.lans[0].net.hs.failed.left(40), rb.lans[1].net.hs.failed.left(40), rbOk])
 		ok(not rbOk, "with the rounds not told apart, the rematch whose again was lost must fail")
 		_close(rb)
+		NetLan.rematchWaitOld = true
+		var ow: Dictionary = _againRun([150, 60], 1, -1, true)
+		NetLan.rematchWaitOld = false
+		print("control, a joiner's 15 s counted from its first call: its card failed %s, the joiner's states %s" % [str(ow.failed), str(ow.states.slice(-3))])
+		ok(bool(ow.failed), "counted from the first call, a joiner that builds first must give up on the rematch's link")   # (the card: the in-memory link stays open where ENet's would close)
+		_close(ow)
+		NetLan.againOnce = true
+		var oo: Dictionary = _againRun([60, 60], 0, 1)
+		NetLan.againOnce = false
+		print("control, again said once and the joiner's lost: rematches %d and %d" % [oo.lans[0].rematches, oo.lans[1].rematches])
+		ok(int(oo.lost) == 1 and oo.lans[0].rematches == 0 and not _againStarted(oo, [60, 60]), "with again said once, its loss must leave both PCs waiting")
+		_close(oo)
+		NetLan.rematchMeasures = true
+		var om: Dictionary = _againRun([60, 150], 1)
+		NetLan.rematchMeasures = false
+		print("control, the rematch measuring the link again while the other PC builds: input wait %d then %d" % [int(om.delays[0]), int(om.delays[1])])
+		ok(int(om.delays[0]) > 0 and int(om.delays[1]) > int(om.delays[0]), "with the rematch measuring again, a slower first presser must raise the input wait")
+		_close(om)
 		NetLan.againLoose = true
 		var al: Dictionary = _takenBackRun(1, true)
 		NetLan.againLoose = false
@@ -1683,6 +1858,7 @@ func _init() -> void:
 	_rfRows()
 	_discoveryRows()
 	_rematchRows()
+	_againRows()
 	_takenBackRows()
 	_duelRows()
 	_drawRows()
