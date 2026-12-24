@@ -1,6 +1,6 @@
 # The buildings between the lens and the fight
 
-Rendering, 2026-12-23. How a building in front of the fight goes with the ground it stands on. Only with see-through buildings on (`data/render/see-through.json`, trial row `see_through`); without it the band brings near buildings down and none of this runs.
+Rendering, 2026-12-23. How a building in front of the fight goes with the ground it stands on. Its switch is `nearHouses` in `data/render/see-through.json`, off on main; trial row `near_houses`, which needs `see_through`. Without see-through the band brings near buildings down and none of this runs. How a view that moves fast calms the town is a switch of its own: `fast-view-calm.md`.
 
 ## What went wrong
 
@@ -41,6 +41,7 @@ So a house goes when its hill does, and a tower stays: most of it is still in th
 - `--no-drop`: the buildings stay at the match's height, as before. It must fail.
 - `--no-margin`: they leave and come back at one distance.
 - `--one`: one view, no split.
+- `--no-key`: with `nearHouses` off. It must fail too.
 
 ## Left alone
 

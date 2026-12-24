@@ -2430,7 +2430,9 @@ func _mm_child(parent: Node3D, n: String, mm: MultiMesh, mat: Material = null) -
 
 
 var _calm: bool = false              # the grooves are drawn calm (set_calm)
+var _run_fall: float = 0.0          # ... and how far it only comes down
 var _run_sent := Vector2.ZERO        # the throw's calm as last sent (set_run)
+var _town_run := Vector2.ZERO   # what the buildings' calm_town was last sent (set_town_run)
 var _apart: float = 0.0              # how much of the ground's step cap the open split has on (set_apart)
 var _drift_sent: float = 0.0         # the slow drift's tan last sent to the ground's materials (set_drift)
 var _far_sent: int = -1              # the far land's version last sent to the ground's materials (set_far)
@@ -2682,6 +2684,29 @@ func set_calm(on: bool) -> void:
 			m.set_shader_parameter("roof_open", RenderLook.ROOF_HOLE_TICKS / (RenderLook.SPREAD_CALM if on else 1.0))   # ... and a roof's hole opens at half the pace
 
 
+## How far the town is calmed because this pane's view moves fast past it, 0 to 1 behind the fighters' line and in front of it (PaneWorld._town_run, RenderLook.CALM_FAST). Sent only when
+## it changes; without Reduce flashing or the key there is none.
+func set_town_run(part: Vector2, mid: float = 0.2, night: float = 0.0) -> void:
+	var v: Vector2 = part if _calm and RenderSeeThrough.calm else Vector2.ZERO
+	if v == _town_run or _bld_mat == null:
+		return
+	_town_run = v
+	for m in [_bld_mat, _front_mat]:
+		if m != null:
+			m.set_shader_parameter("calm_town", v)
+			m.set_shader_parameter("calm_tone", Vector2(RenderLook.CALM_TONE * mid, lerpf(RenderLook.CALM_PANE.x, RenderLook.CALM_PANE.y, night)))
+	_calm_cover(mid)
+
+
+## ... and the trees, the bushes and the grass (cover.gdshaderinc), near the tone midway from the ground they stand on to the sky (RenderLook.CALM_COVER).
+func _calm_cover(mid: float) -> void:
+	for m in [_cover_mat, _tree_mat]:
+		if m != null:
+			m.set_shader_parameter("calm_town", Vector3(_town_run.x, _town_run.y, RenderLook.CALM_EARTH * mid))
+			m.set_shader_parameter("calm_cover", RenderLook.CALM_COVER)
+			m.set_shader_parameter("calm_tall", RenderLook.CALM_TALL)
+
+
 ## The ground's calm uniforms as the calm stands (set_calm, and a material made again mid-session, which would otherwise keep the
 ## shader's defaults until the calm next changes): a groove's glow and char, a new crater's colours spreading in, and the contrast
 ## knobs (RenderLook.CALM_*, each 0 (off) or its cap). The tile ground copies the ground's.
@@ -2693,6 +2718,7 @@ func _calm_ground() -> void:
 	_terrain_mat.set_shader_parameter("calm_ease", 1.0 if _calm else 0.0)   # a new crater's colours spread in (RenderLook.CRATER_CALM_S)
 	_calm_steps()
 	_terrain_mat.set_shader_parameter("calm_run", _run_sent)
+	_terrain_mat.set_shader_parameter("calm_fall", _run_fall)
 	_terrain_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
 	_terrain_mat.set_shader_parameter("calm_crater", RenderLook.CALM_CRATER if _calm and calm_crater_on else 0.0)
 	if _cover_mat != null:
@@ -2714,8 +2740,13 @@ func set_apart(part: float) -> void:
 	_calm_steps()
 
 
-## How much of the throw's calm the ground wears (PaneWorld._throw_calm, RenderLook.CALM_THROW), and the luminance it goes toward. Sent only when it changes.
-func set_run(part: float, mid: float) -> void:
+## How much of the throw's calm the ground wears (PaneWorld._throw_calm, RenderLook.CALM_THROW), and the luminance it goes toward; fall: how far it only brings down what is brighter
+## (a view that moves fast, RenderLook.CALM_FAST). Sent only when it changes.
+func set_run(part: float, mid: float, fall: float = 0.0) -> void:
+	if _terrain_mat != null and fall != _run_fall:
+		_run_fall = fall
+		_terrain_mat.set_shader_parameter("calm_fall", fall)
+		_terrain_mat.set_shader_parameter("calm_own", Vector2(RenderLook.CALM_EARTH, RenderLook.CALM_EARTH_OWN))
 	var v := Vector2(part * (RenderLook.CALM_THROW if _calm else RenderLook.CALM_THROW_FULL), mid if part > 0.0 else 0.0)
 	if _terrain_mat == null or v == _run_sent:
 		return
@@ -3599,6 +3630,8 @@ func row0_faces(S: SimState, cam_x: float, reach: float, deep: bool = false) -> 
 func _building_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = BUILDING_SHADER
+	m.set_shader_parameter("calm_town", _town_run)
+	m.set_shader_parameter("calm_town_by", Vector4(RenderLook.CALM_WALL.x, RenderLook.CALM_WALL.y, RenderLook.CALM_WALL_NEAR, RenderLook.CALM_HUE))
 	m.set_shader_parameter("roof_open", RenderLook.ROOF_HOLE_TICKS / (RenderLook.SPREAD_CALM if _calm else 1.0))
 	m.set_shader_parameter("roof_hole", Vector4(RenderLook.ROOF_HOLE_JAG, RenderLook.ROOF_HOLE_RIM, RenderLook.ROOF_HOLE_RIM_K, RenderLook.ROOF_HOLE_DEEP))
 	m.set_shader_parameter("roof_hole_col", RenderLook.col(RenderLook.ROOF_HOLE_RIM_COL))

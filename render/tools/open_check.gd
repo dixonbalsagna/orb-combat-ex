@@ -553,6 +553,33 @@ func _run() -> void:
 	# its footing: solid far off, as see-through as the rest near the lens, by one distance a building
 	var fsrc: String = FileAccess.get_file_as_string("res://render/shaders/building.gdshader")
 	_expect(P._bld_mat.get_shader_parameter("ghost_foot") == RenderLook.GHOST_FOOT and RenderLook.GHOST_FOOT.x < RenderLook.GHOST_FOOT.y and fsrc.find("vi_foot = vi_ghost * (1.0 - smoothstep(ghost_foot.x, ghost_foot.y, fd));") >= 0 and fsrc.find("float gh_k = gh_low ? vi_foot : vi_ghost;") >= 0, "a see-through building's footing is solid from %.0f units off the lens, and as see-through as its walls from %.0f" % [RenderLook.GHOST_FOOT.y, RenderLook.GHOST_FOOT.x])
+	# calm_town: how far a view that moves fast calms the town, sent only with Reduce flashing on and its key; a still view has none, and what it takes from a wall's tone is as said
+	var calm_was: Array = [RenderSeeThrough.calm, P._calm, P._town_run]
+	var calm_sent: Array = []
+	for c in [[true, true], [true, false], [false, true]]:   # its key, Reduce flashing
+		RenderSeeThrough.calm = c[0]
+		P._calm = c[1]
+		P.set_town_run(Vector2(0.5, 1.0))
+		calm_sent.append([P._bld_mat.get_shader_parameter("calm_town"), P._front_mat.get_shader_parameter("calm_town")])
+		P.set_town_run(Vector2.ZERO)
+		calm_sent.append([P._bld_mat.get_shader_parameter("calm_town"), P._front_mat.get_shader_parameter("calm_town")])
+	RenderSeeThrough.calm = calm_was[0]
+	P._calm = calm_was[1]
+	P.set_town_run(calm_was[2])
+	var none: Array = [Vector2.ZERO, Vector2.ZERO]
+	_expect(calm_sent == [[Vector2(0.5, 1.0), Vector2(0.5, 1.0)], none, none, none, none, none] and P._bld_mat.get_shader_parameter("calm_town_by") == Vector4(RenderLook.CALM_WALL.x, RenderLook.CALM_WALL.y, RenderLook.CALM_WALL_NEAR, RenderLook.CALM_HUE), "a town a fast view passes is calmed with Reduce flashing on; without the setting, without calm_town or in a still view, not at all (%s)" % [calm_sent])
+	# ... and the ground, which under a throw alone goes to its middle tone from both sides, only comes down in a fast view: nothing is brighter there than in a still picture
+	var run_was: Array = [P._run_sent, P._run_fall]
+	P.set_run(1.0, 0.2, 1.0)
+	var falls: Array = [P._terrain_mat.get_shader_parameter("calm_fall")]
+	P.set_run(1.0, 0.2)
+	falls.append(P._terrain_mat.get_shader_parameter("calm_fall"))
+	P._run_sent = run_was[0]
+	P._terrain_mat.set_shader_parameter("calm_run", run_was[0])
+	P._run_fall = run_was[1]
+	P._terrain_mat.set_shader_parameter("calm_fall", run_was[1])
+	var tsrc: String = FileAccess.get_file_as_string("res://render/shaders/terrain.gdshaderinc")
+	_expect(falls == [1.0, 0.0] and tsrc.find("mix(calm_to, min(calm_to, calm_ry), calm_fall)") >= 0, "the ground a fast view passes only comes down; under a throw alone it is as it was (%s)" % [falls])
 	_expect(not both, "on every tick of all of it, no tall building sinks, and no building without a lobby opens one")
 	print("open check %s" % ("passed" if fails == 0 else "FAILED: %d" % fails))
 	quit(0 if fails == 0 else 1)

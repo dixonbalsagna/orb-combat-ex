@@ -326,6 +326,8 @@ func _ready() -> void:
 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
 	if host != null:
 		host.vfx.collapse_on = RenderCollapse.on   # VFX's chunks and dust on the same schedule (render/vfx/collapse.gd)
+	RenderSeeThrough.near = RenderSeeThrough.data().get("nearHouses", false) == true   # ... its near_houses trial row
+	RenderSeeThrough.calm = RenderSeeThrough.data().get("calmTown", false) == true   # ... and calm_town
 	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
@@ -1139,6 +1141,7 @@ func render_view(a: float) -> void:
 				panes[i].occlusion = occlusion
 				panes[i].cutaway = PaneWorld.request(cw[i] if cw is Array and i < cw.size() else ({"only": i} if two else {}), cl[i] if cl is Array and i < cl.size() else null)
 				panes[i].apart = smoothstep(0.0, 1.0, float(split_frame.sep)) if two else 0.0
+				panes[i].own = i if two else -1
 				panes[i].focus_z = float(fzs[i]) if fzs != null and i < fzs.size() else 0.0
 				panes[i].vis_plane = split_frame.visible_half_plane(i) if split_frame.has_method("visible_half_plane") else {}   # Camera's: the split's culling
 				panes[i].near_lobbies = bool(split_rig.get("depth_dolly")) if split_rig != null else false   # Camera's depth follow: its rule for a near tower goes with it
@@ -1164,6 +1167,7 @@ func render_view(a: float) -> void:
 		pane.occlusion = occlusion
 		pane.cutaway = {}
 		pane.apart = 0.0
+		pane.own = -1
 		pane.focus_z = 0.0
 		pane.near_lobbies = false
 		pane.render(host, a, host.camera_x(a), host.camera(a), PaneShake.capped(host.jitter, vh, _shake()), cam_pitch, _roll(a))

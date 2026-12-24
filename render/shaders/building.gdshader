@@ -128,6 +128,9 @@ uniform float pan_haze = 0.0;        // 0 to 1: this pane's camera is travelling
 uniform float pan_mix = 0.7;         // RenderLook.PAN_HAZE_MIX: how far it melts at full haze
 uniform vec3 wl_mul = vec3(1.0);     // the world's light (SkyDrive.world_at's buildings layer); lit panes are never dimmed
 uniform vec3 wl_add = vec3(0.0);
+uniform vec2 calm_town = vec2(0.0);   // PlanetView.set_town_run, with Reduce flashing on: 0 to 1, the view moves fast past the town: x what stands behind the fighters' line, y in front
+uniform vec4 calm_town_by = vec4(0.07, 0.1, 0.3, 1.0);   // RenderLook.CALM_WALL, CALM_WALL_NEAR and CALM_HUE: ... a wall is at most x over the tone it comes down toward, and it goes down by y at most, z near the camera; w: how much of what it loses in light a near one gets back in colour
+uniform vec2 calm_tone = vec2(0.1, 0.04);   // x: that tone for what stands near, before the world's light: RenderLook.CALM_TONE of the ground's (far off it's the sky's); y: a lit pane is at most this over its wall, more at night (CALM_PANE)
 uniform float wl_lit = 1.0;          // the share of windows lit against the sunset's (SkyDrive.win_at / RenderLook.WINDOW_LIT_SHARE)
 uniform float pan_whip = 0.0;        // 0 to 1: this pane's camera whips along the ground (PaneWorld.pan_whip), in every match
 uniform float pan_whip_mix = 1.0;    // RenderLook.PAN_WHIP_MIX: how far a wall melts at a full whip
@@ -187,7 +190,7 @@ varying float vi_back;    // 1 on the back wall (model normal toward -z)
 varying vec4 vi_win;      // x, y, z: the mask of floors whose windows are out; w: floor height (0: no windows)
 varying vec3 vi_winb;     // x: the wall's base (world y); y: floors standing; z: the building, for the windows' hash
 varying vec4 v_face;          // x: along the wall, from its middle; y: the wall's length; z: 1 on a wall, 0 on a box's top, -1 on a roof; w: along the building's width, from its middle
-varying vec3 vi_dmg;      // x: World's damage stage, 0 to 3; y: the top as drawn (world y); z: the instance's width
+varying vec4 vi_dmg;      // x: World's damage stage, 0 to 3; y: the top as drawn (world y); z: the instance's width; w: the depth of its middle, 0 on the fighters' line (one value a building, for the calm)
 varying vec4 vi_hole0;    // each hole's two ends on this pane's screen, in pixels (xy: the chest, zw: the other end)
 varying vec4 vi_hole1;
 varying float v_wy;
@@ -301,7 +304,7 @@ void vertex() {
 	float sz = length(MODEL_MATRIX[2].xyz);
 	vi_winb = vec3(wb.x, wb.y, float(INSTANCE_ID) + (zface ? 0.0 : 0.5));
 	v_face = vec4(zface ? v0.x * sx : v0.z * sz, zface ? sx : sz, COLOR.a < 0.5 ? -1.0 : (abs(n0.y) < 0.5 ? 1.0 : 0.0), v0.x * sx);
-	vi_dmg = vec3(wb.z, min(top_stood, stubbed), sx);
+	vi_dmg = vec4(wb.z, min(top_stood, stubbed), sx, MODEL_MATRIX[3].z);
 	vec4 fr4 = win_at(id, 4);
 	vi_look = vec4(sh.w, max(1.0, wb.w), row_haze.x * clamp((-(MODEL_MATRIX[3].z + 0.5 * sz - haze_focus) - row_haze.y) / max(row_haze.z - row_haze.y, 1.0), 0.0, 1.0), fr4.w);
 	vi_frame = vec2(fr4.x, fr4.y + 4.0 * fr4.z);   // the core's state, and four times what rows 5 to 12 hold (1 marks, 2 a stage spreading, 4 a second wave inside it, 8 a blow-out's wave)
@@ -385,6 +388,13 @@ float lum(vec3 c) {
 // The colour `to`, but no farther from `from` in relative luminance than `budget`.
 vec3 toward(vec3 from, vec3 to, float budget) {
 	return mix(from, to, min(1.0, budget / max(abs(lum(to) - lum(from)), 0.0001)));
+}
+
+// A wall's luminance l under the full calm (calm_near, skycol.gdshaderinc). Far off it stands against the sky and comes toward the sky's tone, a little; near it stands against dark roofs,
+// panes and the ground, and passes far faster: it comes toward a tone between those.
+float calm_lum(float l, float near) {
+	float t = mix(sky_tone(), calm_tone.x * lum(wl_mul), near);
+	return l - min(l - calm_near(l, t, calm_town_by.x), mix(calm_town_by.y, calm_town_by.z, near));
 }
 
 // c at relative luminance l, its hue and saturation kept (7c).
@@ -1016,6 +1026,13 @@ void fragment() {
 		col = mix(col, roof_hole_col.rgb, roof_hole.z * roof_rim);   // ... and its broken edge
 	}
 	col = mix(col * wl_mul + wl_add, col, lit_w);   // the world's light, but not on a lit pane
+	float calm_k = mix(calm_town.x, calm_town.y, smoothstep(0.0, 250.0, vi_dmg.w));   // the view moves fast past the town, with Reduce flashing on
+	vec3 calm_w = col;
+	if (calm_k > 0.0) {
+		calm_w = flat_shade(wallc, NORMAL, 0.35) * wl_mul + wl_add;
+		float calm_over = lum(col) - lum(calm_w);
+		col = calm_over > calm_tone.y ? at_lum(col, lum(col) - calm_k * lit_w * (calm_over - calm_tone.y)) : col;   // a lit pane: nearer its wall, and as warm as it was
+	}
 	if (gh_on) {
 		// see-through: plain, no windows or marks; the edges darker
 		vec3 gplain = flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35);
@@ -1024,7 +1041,19 @@ void fragment() {
 	}
 	if (v_look.z > 0.001) {
 		// The rows' haze: the air's colour toward the horizon in this direction, more of it the farther back the row.
-		col = mix(col, sky_color(min(elevation(v_view), horizon + 0.3 * sky_tan)), v_look.z);
+		vec3 far_c = sky_color(min(elevation(v_view), horizon + 0.3 * sky_tan));
+		col = mix(col, far_c, v_look.z);
+		calm_w = mix(calm_w, far_c, v_look.z);
+	}
+	if (calm_k > 0.0 && !(gh_on && gh_edge <= ghost_look.z)) {   // (a see-through model's edges stay dark: they are lines)
+		// a lit pane goes as far as its wall does, so it still shows on it; one sky tone for the whole picture, or a wall would be dark at the top and pale at the foot, like fog
+		float cw = mix(lum(col), lum(calm_w), gh_on ? 0.0 : lit_w);
+		float calm_n = smoothstep(-2200.0, -1200.0, vi_dmg.w);
+		float calm_was = max(lum(col), 0.0001);
+		col = at_lum(col, calm_was + calm_k * (calm_lum(cw, calm_n) - cw));
+		float calm_is = lum(col);
+		// ... and as much as a near wall loses in light it gains in colour, so a cream house, an ochre one and a gray one stay three houses
+		col = max(vec3(calm_is) + (col - vec3(calm_is)) * (1.0 + calm_town_by.w * calm_n * max(1.0 - calm_is / calm_was, 0.0)), vec3(0.0));
 	}
 	float ph = max(pan_haze, pan_whip);   // the whole town's haze behind its switch, or a whip's
 	if (ph > 0.001) {

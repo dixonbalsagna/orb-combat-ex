@@ -240,6 +240,25 @@
       "to": true
     },
     {
+      "id": "near_houses",
+      "what": "A building no longer hangs in the sky when the hill it stands on is taken out of the way of the fight: it comes down with the ground, and goes with its hill.",
+      "owner": "Rendering (docs/rendering/pending/near-houses)",
+      "needs": ["see_through"],
+      "file": "data/render/see-through.json",
+      "path": ["nearHouses"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "calm_town",
+      "what": "With Reduce flashing on, what the view passes is calmer while it moves fast: lit windows are nearer their walls, and pale walls, trees and grass come down toward the ground around them. Nothing goes away, and in a still or slow view it all looks as before.",
+      "owner": "Rendering (docs/rendering/pending/fast-view-calm)",
+      "file": "data/render/see-through.json",
+      "path": ["calmTown"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "building_collapse",
       "what": "A building that is brought down no longer sinks into the ground in half a second: it comes down in pieces over one and a half to two seconds, the top first, each part breaking off, dropping and tipping away from the blast onto the rubble, with chunks and dust from it.",
       "owner": "Rendering (docs/rendering/pending/collapse)",

@@ -3,6 +3,10 @@
   "_doc": "Rendering's switch for buildings in the way (docs/rendering/pending/see-through; Orb's playtest of 19 Dec, items 3, 6 and 17). Read by render/core/see_through.gd, the tile ground and the buildings' shader alone: nothing of the sim reads it.",
   "enabled": false,
   "_enabled": "Off on main: the tile ground's band brings a building down as its front face comes between the camera and the fight (RenderLook.TILE_BAND). On, and always with walls on (S.wallsOn): every building stands; one standing between the lens and a fighter in view, as the ground draws it, is drawn see-through over its footing; within lensClear of the lens it isn't drawn. Page words seethrough and noseethrough; trial row see_through.",
+  "nearHouses": false,
+  "_nearHouses": "Off on main; trial row near_houses, which needs see_through. On, while see-through acts: a building on ground the near rule holds down for the view comes down with it, and goes with its hill (docs/rendering/near-houses.md). Off: every building stands where it was built, whatever the ground under it does.",
+  "calmTown": false,
+  "_calmTown": "Off on main; trial row calm_town. On, with Reduce flashing on and whether see-through acts or not: while a view moves fast, the lit windows, walls, trees and grass it passes come down toward the tone of what is around them; nothing of the town is brighter than in a still picture (docs/rendering/fast-view-calm.md). A still or slow view is as it was.",
   "lensClear": 300,
   "_lensClear": "Units: a building whose front face is nearer the lens than this isn't drawn, in the way or not, so the lens never stands inside its walls (Camera's caution, 2026-12-19)."
 }

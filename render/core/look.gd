@@ -748,6 +748,38 @@ const HOUSE_STAY: int = 60
 const HOUSE_LENS: float = 700.0
 ## With the lens further off than this a building is a few pixels: its middle speaks for the whole of it, and a share of them are looked at a frame.
 const HOUSE_WIDE: float = 5000.0
+## ... and with Reduce flashing on, a view that moves fast calms what it passes for as long as it moves (trial row calm_town; docs/rendering/fast-view-calm.md): pale towers, dark ones,
+## lit windows, trees and tall grass going by at 10 to 140 pixels a tick turned the same places bright and dark several times a second.
+## WHEN. How fast is how far a place moves in the picture a tick, in pixels at 720 lines, asked at two depths: CALM_FAST_Z.x for what stands behind the fighters' line, .y for what stands in
+## front, which passes far faster. None of the calm at CALM_FAST.x, all of it from .y (CALM_FAST_FRONT times that in front). It comes over CALM_FAST_IN_S, more gently the slower the view, and
+## a start is finished even when the dart is over; it stays until the view has been slower for CALM_FAST_HOLD_S, and goes over CALM_FAST_OUT_S. A split that opens on a thrown fighter moves at 90 to 140 from its first ticks, so there it begins with the blow, by how
+## fast he is sent: he hangs in the blow for some ten ticks before the view goes after him, and it's all there by then.
+## WHAT. What is bright comes down and what is dark stays as it is, so whatever is striped (panes on a wall, snow on a fir, a trunk before a pale house, reeds) has less contrast in it, and
+## none of it is ever brighter than in a still picture (calm_near in skycol.gdshaderinc). Hue is kept, and it's all still there:
+##   a lit window   at most CALM_PANE over its wall, in relative luminance: x by day, y at night, by the stars
+##   a wall         at most CALM_WALL.x over a tone: far off the sky's, and it goes down by CALM_WALL.y at most; near the camera CALM_TONE of the ground's, by CALM_WALL_NEAR at most. One
+##                  tone a building, by the depth of its middle; what a near one loses in light it gains in colour, by CALM_HUE of the share it lost
+##   the ground     CALM_THROW of the way to CALM_EARTH of the middle tone, half its own and half the stretch's (CALM_EARTH_OWN), and only down (under a throw: all the way to the stretch's own, up or down, as without calm_town)
+##   trees, bushes, rocks, grass   at most CALM_COVER over the ground's tone low down, and over the tone midway from there to the sky's high up (CALM_TALL)
+## In a view that is still or slow there is none of it: a town at night is lit as ever.
+const CALM_FAST := Vector2(11.0, 21.0)
+const CALM_FAST_FRONT: float = 1.7       # ... for what stands in front, which passes that much faster at the same flight
+const CALM_FAST_Z := Vector2(-700.0, 500.0)
+const CALM_FAST_IN_S: float = 0.15
+const CALM_FAST_SOFT: float = 0.4        # ... at this share of that pace while the view is only at .y, and at all of it from twice .y
+const CALM_FAST_HOLD_S: float = 2.0      # one who darts, stops and darts stays in one calm
+const CALM_FAST_OUT_S: float = 1.2
+const CALM_FAST_AHEAD: float = 3.0       # ticks: a view that gathers speed is taken at the speed it has that much later
+const CALM_FAST_CUT: float = 400.0       # a jump of more is a cut, not travel
+const CALM_PANE := Vector2(0.04, 0.08)   # by day and at night
+const CALM_WALL := Vector2(0.07, 0.1)
+const CALM_WALL_NEAR: float = 0.3
+const CALM_HUE: float = 1.0
+const CALM_TONE: float = 0.75            # with CALM_WALL.x over it a pale wall is about as light as the ground it stands on
+const CALM_EARTH: float = 0.76           # so a slate roof and the ground behind it are closer
+const CALM_EARTH_OWN: float = 0.5        # ... half by its own middle tone, half by the stretch's: grass and rock stay two things, closer together
+const CALM_COVER: float = 0.045
+const CALM_TALL := Vector2(120.0, 400.0)   # units over its foot: under x it stands against the ground, over y against the sky
 ## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
 ## Two fixes, each its own switch; both on since Orb's crater fix (2026-12-17, the EP's word):
 ## STEADY_LENS (F1, the word steadylens): the ground's sight line, and the tiles' choice, start from the lens without the screen shake: the shake

@@ -42,6 +42,21 @@ vec3 sky_color(float q) {
 	return mix(c, space_col.rgb, space * clamp(d * 1.5, 0.0, 1.0));
 }
 
+// One relative luminance for the sky a town stands against (the calm of a fast view, RenderLook.CALM_FAST): its colour under half a screen over the horizon, and a small share of the
+// clouds' (sky.gdshader: lit from the horizon, far brighter than a clear blue).
+float sky_tone() {
+	float h = sky_height(horizon + 0.45 * sky_tan);
+	float c = dot(sky_color(horizon + 0.45 * sky_tan), vec3(0.2126, 0.7152, 0.0722));
+	return mix(c, mix(0.7 * c, dot(sky_horizon.rgb, vec3(0.2126, 0.7152, 0.0722)), 0.75 * clamp(1.0 - 0.8 * h, 0.0, 1.0)), 0.1 * (1.0 - space));
+}
+
+// l under the calm of a fast view: what is brighter than t comes down toward it, never farther than `room` over it, and what was brighter still is. Nothing is made brighter: the dark
+// parts stay as they are, so a wall keeps its panes and a tree its facets, in fewer tones.
+float calm_near(float l, float t, float room) {
+	float d = max(l - t, 0.0);
+	return l - d + d / (1.0 + d / room);
+}
+
 // The tan of the elevation of a direction from the camera, in world axes.
 float elevation(vec3 v) {
 	return v.y / max(0.0001, length(v.xz));

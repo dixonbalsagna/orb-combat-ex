@@ -373,9 +373,11 @@ func _run() -> void:
 		main.split_view = SplitView.new()
 		main.add_child(main.split_view)
 		main.split_view.attach(main)
+	var had_key: bool = RenderSeeThrough.near
+	RenderSeeThrough.near = not has.has("no-key")   # its own key (data/render/see-through.json nearHouses): off, every building stands where it was built
 	RenderSeeThrough.on = true   # with it off the tile ground's band brings every near building down (RenderLook.TILE_BAND)
 	_begin(int(opt.seed))
-	print("see-through %s, walls %s, planet %s, %s" % ["on" if RenderSeeThrough.on else "off", "on" if "wallsOn" in main.host.S and bool(main.host.S.wallsOn) else "off", opt.planet, "one view" if has.has("one") else "split"])
+	print("see-through %s, near houses %s (%s in the data), walls %s, planet %s, %s" % ["on" if RenderSeeThrough.on else "off", "on" if RenderSeeThrough.near else "off", "on" if had_key else "off", "on" if "wallsOn" in main.host.S and bool(main.host.S.wallsOn) else "off", opt.planet, "one view" if has.has("one") else "split"])
 	if not has.has("no-throw"):
 		_throw(float(opt.x))
 	for k in range(int(opt.places)):

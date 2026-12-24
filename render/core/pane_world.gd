@@ -100,6 +100,18 @@ var _fl_t: float = NAN
 var _sky_glows: int = 0                    # the town glows handed to the sky last frame
 var _glow_seen: Dictionary = {}            # a town's index -> how far its glow has come into this pane's view, 0 to 1 (it comes in over SKY_GLOW_IN_S)
 var _glow_t: float = NAN
+static var calm_ahead: bool = true          # the calm begins with the blow, before the view moves (off only in town_calm_check's control)
+var own: int = -1                          # in a split, the fighter this pane goes with (main.gd); -1: one view
+var town_run := Vector2.ZERO               # 0 to 1, this frame: this pane's view moves fast past a town, behind the line and in front of it (_town_run)
+var _town_t: float = NAN                    # the match's time at the last frame seen, the places it noted and where they were in the picture
+var _town_pts: Array = []
+var _town_pic: Array = []
+var _town_mid: float = 0.2                 # the middle tone of the ground it passes, read as the calm begins
+var _town_own: float = 1.0                 # how much of a second pane's calm is its own: all of it as the split opens, sky_own as it closes
+var _town_sep: float = 0.0
+var _town_rest := Vector2.ZERO             # for how long the view has been slower than its calm
+var _town_goal := Vector2.ZERO   # what the calm is on its way to: a short dart is finished gently, not left half done
+var _town_x: Array = [0, 0.0, 0.0, 0.0]     # the last tick seen, the camera's x at it, how far it went in it and how much farther than in the one before
 var _pan_x: float = NAN                    # the camera's x and the time at the last frame seen
 var _pan_t: float = NAN
 var _pan_ground := Color.BLACK             # the ground's colour under the camera, eased (what a hazed wall melts toward below the horizon)
@@ -239,24 +251,29 @@ func _throw_calm(S: SimState) -> float:
 		return _run
 	var dt: int = S.tick - _run_tick
 	var v: float = 0.0
+	var flies: float = 0.0   # ... how fast he has really moved
 	var now_at: Array = []
 	var from: Variant = null
+	var soft: bool = flash_calm and RenderSeeThrough.calm   # calm_town: it begins with the blow and comes over a few ticks, not in one (RenderLook.CALM_FAST_IN_S)
 	for i in range(S.fighters.size()):
 		var f = S.fighters[i]
 		now_at.append(Vector2(f.x, f.y))
 		if f.state == "launched" and dt > 0 and dt < 8 and i < _run_at.size():
 			var sp: float = Vector2(SimWrap.sdx(_run_at[i].x, f.x), f.y - _run_at[i].y).length() / (float(dt) * SimConst.DT)
+			flies = maxf(flies, sp)
+			if soft:
+				sp = maxf(sp, Vector2(f.vx, f.vy).length())   # from the blow, before he moves
 			if sp > v:
 				v = sp
 				from = f
 	var was: float = _run if dt > 0 and dt < 8 else 0.0
 	_run = maxf(smoothstep(RenderLook.CALM_THROW_SPEED.x, RenderLook.CALM_THROW_SPEED.y, v), was - float(maxi(dt, 0)) / RenderLook.CALM_THROW_BACK)
-	if was <= 0.0 and _run > 0.0 and planet.tile_field != null:
+	if soft:
+		# gently while he hangs in the blow; once he moves it is all there, as without calm_town: thrown by a beam that goes out he flies at once, and a hill that darkened after it was one change more
+		_run = minf(_run, maxf(was + float(maxi(dt, 1)) * SimConst.DT / RenderLook.CALM_FAST_IN_S, smoothstep(RenderLook.CALM_THROW_SPEED.x, RenderLook.CALM_THROW_SPEED.y, flies)))
+	if was <= 0.0 and _run > 0.0 and from != null and planet.tile_field != null:
 		# the tone it goes toward: the middle of the ground's own, where he is and along his way, on the line and nearer the camera
-		var on: float = signf(from.vx) * RenderLook.CALM_THROW_AHEAD
-		_run_mid = 0.0
-		for q in range(6):
-			_run_mid += RenderBiomeLook.mid_y(planet.tile_field.palette_at(planet.tile_field.dir_at(from.x + on * float(q % 3), from.z + (RenderLook.CALM_THROW_NEAR if q > 2 else 0.0), S.frame))) / 6.0
+		_run_mid = _ground_mid(from.x, from.z, signf(from.vx), S.frame)
 	_run_tick = S.tick
 	_run_at = now_at
 	return _run
@@ -291,7 +308,11 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	_fore_low(host, a, cam_x, vp)
 	planet.set_calm(flash_calm)
 	planet.set_apart(apart)
-	planet.set_run(_throw_calm(S), _run_mid)
+	var fast: Vector2 = _town_run(host, a, cam_x)
+	planet.set_town_run(fast, _town_mid, clampf(SkyDrive.stars_at(fposmod(float(_sky_st.get("p", 0.0)), 1.0)), 0.0, 1.0))
+	var thrown: float = _throw_calm(S)
+	var free: float = fast.y * (1.0 - thrown)
+	planet.set_run(maxf(thrown, fast.y), lerpf(_run_mid, _town_mid * RenderLook.CALM_EARTH, free / maxf(thrown + free, 0.001)), free)   # (the ground, as under a throw; with nobody thrown it only comes down. A groove is dark and pale earth in layers: there both go to the middle, as before)
 	_view_cues(cam, vp)
 	if source == null and host.vfx.enabled and host.vfx.react_enabled:
 		planet.blow_windows(S, host.vfx.react.blowouts)   # the facades' windows go out with VFX's glass
@@ -453,6 +474,100 @@ func _fore_low(host: SimHost, a: float, cam_x: float, vp: Vector2) -> void:
 	planet.set_fore_low(fore_low.x, fore_low.y, fore_sweep)
 
 
+## How far what this pane's view passes is calmed, 0 to 1, behind the fighters' line and in front of it (RenderLook.CALM_FAST): by where the last frame's places are in this one's picture,
+## so a camera that travels, climbs or zooms all count, and in a split by how fast the pane's own fighter has just been sent (or the other's, while it opens), which is how fast the view is about to go. By match time,
+## evenly: on over a few ticks, off slowly. A second pane begins with the first pane's, whose picture was the whole screen's until then, and as the split closes its calm becomes the
+## first pane's again, so the town has one tone at the divider when they join. Presentation only.
+func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
+	if not (flash_calm and RenderSeeThrough.calm):
+		_town_t = NAN
+		town_run = Vector2.ZERO
+		return town_run
+	var t: float = (float(host.ticks) + a) * SimConst.DT
+	var dt: float = t - _town_t
+	var lead: PaneWorld = sky_lead if sky_lead != self else null
+	var gone: int = host.ticks - int(_town_x[0])
+	if gone < 0 or gone > 6:
+		_town_x = [host.ticks, cam_x, 0.0, 0.0]
+	elif gone > 0:
+		var far: float = absf(SimWrap.sdx(_town_x[1], cam_x)) / float(gone)
+		_town_x = [host.ticks, cam_x, far, maxf(far - float(_town_x[2]), 0.0)]
+	if is_nan(_town_t) or dt < 0.0 or dt > 0.1:
+		town_run = Vector2.ZERO   # a new match, a seek, or a pane that comes on
+		_town_rest = Vector2.ZERO
+		_town_goal = Vector2.ZERO
+		_town_pts = []
+		_town_own = 1.0
+		if lead != null and not is_nan(lead._town_t):
+			town_run = lead.town_run
+			_town_goal = lead._town_goal
+			_town_pts = lead._town_pts
+			_town_pic = lead._town_pic
+			_town_mid = lead._town_mid
+			dt = SimConst.DT
+	if dt > 0.0 and not _town_pts.is_empty():
+		var px := Vector2.ZERO
+		for i in range(_town_pts.size()):
+			var p: Vector3 = _town_pts[i]
+			px[i >> 1] = maxf(px[i >> 1], _pic(Vector3(SimWrap.sdx(cam_x, p.x), p.y, p.z)).distance_to(_town_pic[i]) / maxf(dt / SimConst.DT, 0.25))
+		if px.x < RenderLook.CALM_FAST_CUT:
+			var way: float = SimWrap.sdx(_town_pts[0].x, cam_x)
+			var f = host.S.fighters[own] if calm_ahead and own >= 0 else null
+			if f != null and f.state != "launched" and apart < 1.0:
+				f = host.S.fighters[1 - own]   # as the split opens the other half's view leaves too
+			if calm_ahead and own < 0:   # one view: it goes after either of them, or opens as a split, once he is sent hard enough (Camera's own limit)
+				for g in host.S.fighters.slice(0, 2):
+					if g.state == "launched" and Vector2(g.vx, g.vy).length() >= CamParams.LAUNCH_MIN_SPEED:
+						f = g
+			if f != null and f.state == "launched":
+				way = f.vx
+				for k in range(2):
+					var z: float = RenderLook.CALM_FAST_Z[k]
+					px[k] = maxf(px[k], (_pic(Vector3(f.vx * SimConst.DT, cam_rig.position.y + f.vy * SimConst.DT, minf(z, 0.4 * cam_rig.position.z))) - _pic(Vector3(0.0, cam_rig.position.y, minf(z, 0.4 * cam_rig.position.z)))).length())
+			var was: float = town_run.y
+			for k in range(2):
+				var from: Vector2 = RenderLook.CALM_FAST * (RenderLook.CALM_FAST_FRONT if k == 1 else 1.0)
+				if calm_ahead and px[k] >= from.x * 0.5:   # a view that gathers speed is taken at the speed it is about to have
+					px[k] += RenderLook.CALM_FAST_AHEAD * _town_x[3] * 360.0 / (tan(deg_to_rad(cam_rig.fov) * 0.5) * (cam_rig.position.z - minf(RenderLook.CALM_FAST_Z[k], 0.4 * cam_rig.position.z)))
+				var want: float = smoothstep(from.x, from.y, px[k])
+				_town_rest[k] = 0.0 if want >= _town_goal[k] else _town_rest[k] + dt
+				if want > _town_goal[k]:
+					_town_goal[k] = move_toward(_town_goal[k], want, dt / RenderLook.CALM_FAST_IN_S)   # (a jolt of a tick or two hardly counts)
+				elif _town_rest[k] > RenderLook.CALM_FAST_HOLD_S:   # two bursts close together are one: it doesn't come and go between them
+					_town_goal[k] = want
+				town_run[k] = move_toward(town_run[k], _town_goal[k], dt * lerpf(RenderLook.CALM_FAST_SOFT, 1.0, smoothstep(from.y, 2.0 * from.y, px[k])) / RenderLook.CALM_FAST_IN_S if _town_goal[k] > town_run[k] else dt / RenderLook.CALM_FAST_OUT_S)
+			if was <= 0.0 and town_run.y > 0.0 and planet.tile_field != null:
+				_town_mid = _ground_mid(cam_x, focus_z, signf(way), host.S.frame)
+	if dt != 0.0:
+		_town_t = t
+		_town_pts = []
+		_town_pic = []
+		var hh: float = 0.5 * cam_rig.half_width(720.0)
+		for z in [RenderLook.CALM_FAST_Z.x, minf(RenderLook.CALM_FAST_Z.y, 0.4 * cam_rig.position.z)]:   # (never at the lens)
+			for dx in [-hh, hh]:
+				_town_pts.append(Vector3(SimWrap.wrap(cam_x + dx), cam_rig.position.y, z))
+				_town_pic.append(_pic(Vector3(dx, cam_rig.position.y, z)))
+	if lead == null:
+		return town_run
+	_town_own = minf(_town_own, sky_own) if sky_own < _town_sep else maxf(_town_own, sky_own)
+	_town_sep = sky_own
+	return lead.town_run.lerp(town_run, _town_own)
+
+
+## The middle tone of the ground from here on along the way (on: 1 or -1), on the line and nearer the camera (RenderLook.CALM_THROW_AHEAD, _NEAR).
+func _ground_mid(x: float, z: float, on: float, frame) -> float:
+	var mid: float = 0.0
+	for q in range(6):
+		mid += RenderBiomeLook.mid_y(planet.tile_field.palette_at(planet.tile_field.dir_at(x + on * RenderLook.CALM_THROW_AHEAD * float(q % 3), z + (RenderLook.CALM_THROW_NEAR if q > 2 else 0.0), frame))) / 6.0
+	return mid
+
+
+## Where a place is in this pane's picture, in pixels at 720 lines from its middle (x across from the camera, y up, z in depth).
+func _pic(at: Vector3) -> Vector2:
+	var p: Vector3 = cam_rig.global_transform.affine_inverse() * at
+	return Vector2(p.x, p.y) * 360.0 / (tan(deg_to_rad(cam_rig.fov) * 0.5) * maxf(-p.z, 1.0))
+
+
 ## The pan haze (RenderLook.PAN_HAZE_*; docs/rendering/flash-sources.md): how fast this pane's camera travels along the
 ## ground, in screen widths a second of match time, eased in quickly and out slowly, for building.gdshader. A facade
 ## that sweeps past flips its window grid and its edge against the sky many times a second; hazed, it does not.
@@ -578,7 +693,7 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 		for i in range(n):
 			if not (S.hordeOn and S.fighters[i].out):
 				bodies.append([chest[i], S.fighters[i].vx])
-		planet.fore_houses(S, _tiles if _tiles != null and RenderSeeThrough.acts(S) else null, eye, cam_x, cam_rig.half_width(vp.x), bodies)
+		planet.fore_houses(S, _tiles if _tiles != null and RenderSeeThrough.near and RenderSeeThrough.acts(S) else null, eye, cam_x, cam_rig.half_width(vp.x), bodies)
 	var cand: Array = planet.occluder_candidates(S, cam_x, xa, xb, z_min, RenderLook.STUB_MARGIN) if z_min < INF else []
 	occluded.resize(n)
 	for i in range(n):
