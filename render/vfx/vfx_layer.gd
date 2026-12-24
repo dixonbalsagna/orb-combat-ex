@@ -133,6 +133,7 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 	if lips_view != null and hub.lips != null:
 		lips_view.update(hub.lips, host.S, cam_x, half_w, pw as PaneWorld)
 	if plough_view != null and hub.plough != null:
+		plough_view.calm = hub.reduced_flashing
 		plough_view.update(hub.plough, host.S, cam_x, half_w, pw as PaneWorld, host, a)
 	rocks_view.visible = hub.rocks_enabled
 	if hub.rocks_enabled:

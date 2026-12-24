@@ -40,5 +40,6 @@
   "dust_s": 0.9,
   "cover_over": 0.5,
   "cover_ticks": 15,
-  "clear_ticks": 30
+  "clear_ticks": 30,
+  "calm": {"enabled": false, "mid": 0.1, "keep": 0.35, "keep_rock": 0.2, "from_bh": 0.18, "full_bh": 0.36}
 }

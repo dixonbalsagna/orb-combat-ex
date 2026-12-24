@@ -76,6 +76,8 @@ class Piece:
 	var flat: float = 1.0      # its height against its width
 	var tip: float = 0.0       # how far it leans its grass to the camera, radians
 	var on_line: bool = false        # it comes down where the body has yet to go: the body takes it up again
+	var soft: PackedColorArray       # its side and top as drawn under Reduce flashing, worked out once by the view
+	var stone: bool = false           # a chip of rock or road: it is calmed further (keep_rock)
 	var slot: int
 
 
@@ -86,6 +88,8 @@ class Heap:
 	var size: float
 	var turf: bool
 	var rot: float
+	var soft: PackedColorArray       # as Piece.soft
+	var stone: bool = false           # as Piece.stone
 	var flat: float = 1.0
 	var tip: float = 0.0
 	var top: Color
@@ -307,6 +311,7 @@ func _heap(S: SimState, f, slot: int, run: Run, tier: int) -> void:
 		if crumb:
 			h.size = bh * rng.range_(float(small[0]), float(small[1]))
 			h.up *= 0.4
+		h.stone = g[2] == "chip"
 		h.turf = g[2] == "clod" and not crumb and rng.range_(0.0, 1.0) < float(cfg()["pile_turf_share"])
 		h.rot = rng.range_(-0.7, 0.7)
 		if g[2] == "sand":
@@ -389,6 +394,7 @@ func _throw(S: SimState, f, slot: int, tier: int, u: float) -> void:
 	p.z0 = f.z + z0
 	p.z1 = f.z + z1
 	p.on_line = where == AHEAD and absf(z1) < half + 0.3 * bh      # it may come down where he has yet to go
+	p.stone = kind == "chip"
 	p.turf = kind == "clod" and rng.range_(0.0, 1.0) < float(c["turf_share"])
 	p.rot = rng.range_(-0.7, 0.7)
 	p.spin = (1.0 if rng.range_(0.0, 1.0) < 0.5 else -1.0) * PI * float(1 + int(rng.range_(0.0, 2.999))) / maxf(p.air, 0.05)
@@ -451,6 +457,7 @@ func _lying(run: Run, h: Heap) -> Piece:
 	p.z0 = run.line + h.z
 	p.size = h.size
 	p.turf = h.turf
+	p.stone = h.stone
 	p.rot = h.rot
 	p.flat = h.flat
 	p.tip = h.tip

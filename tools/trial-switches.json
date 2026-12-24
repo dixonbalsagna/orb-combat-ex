@@ -666,6 +666,16 @@
       "from": false,
       "to": true,
       "needs": ["trench"]
+    },
+    {
+      "id": "rubble_calm",
+      "what": "With Reduce flashing on, the bigger chunks a thrown body throws up are closer in brightness to what they fly past. There are as many, and they are the same size.",
+      "owner": "VFX (docs/vfx/pending/rubble-calm)",
+      "file": "data/vfx/plough.json",
+      "path": ["calm", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["plough_debris"]
     }
   ]
 }

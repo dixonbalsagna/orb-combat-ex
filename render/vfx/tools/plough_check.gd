@@ -177,6 +177,26 @@ func _plough_rows() -> void:
 	var lain: Array = four.pieces.filter(func(p): return not is_nan(p.y0) and four.at(p).k >= 1.0)
 	var up: int = lain.filter(func(p): return p.y1 == 60.0).size()
 	_check(not lain.is_empty() and up == lain.size(), "what has landed rises with the ground within %d ticks: %d of %d" % [int(c["settle_ticks"][2]), up, lain.size()])
+	# Reduce flashing: flung chunks stand closer in brightness to what they pass
+	var k: Dictionary = c["calm"]
+	var was: bool = k["enabled"]
+	var light := Color(0.85, 0.55, 0.35)
+	var dark := Color(0.2, 0.14, 0.1)
+	var down: Color = VfxPloughView.soft_tone(light, 1.0, float(k["mid"]), float(k["keep"]))
+	var up_: Color = VfxPloughView.soft_tone(dark, 1.0, float(k["mid"]), float(k["keep"]))
+	_check(VfxPloughView.luminance(down) < VfxPloughView.luminance(light) * 0.75 and VfxPloughView.luminance(up_) > VfxPloughView.luminance(dark) * 1.5 and down.r > down.g and down.g > down.b, "a light chunk comes down (%.2f to %.2f) and a dark one up (%.2f to %.2f), both still brown" % [VfxPloughView.luminance(light), VfxPloughView.luminance(down), VfxPloughView.luminance(dark), VfxPloughView.luminance(up_)])
+	var tones: Array = []
+	for state: Array in [[false, true], [true, false], [true, true]]:      # [Reduce flashing, the switch]
+		view.calm = state[0]
+		k["enabled"] = state[1]
+		view.update(four, S, x0 + 30.0 * bh, 8000.0)
+		tones.append(four.pieces.filter(func(p): return not p.soft.is_empty()).size())
+	k["enabled"] = was
+	view.calm = false
+	_check(tones[0] == 0 and tones[1] == 0 and tones[2] > 0, "only with the switch and Reduce flashing both on are any tones softened (%d, %d, %d)" % tones)
+	var chips: VfxPlough = slide.call(4, "rock", false)
+	var stones: int = chips.pieces.filter(func(p): return p.stone).size()
+	_check(stones == chips.pieces.size() and stones > 0 and not run.pile.is_empty() and run.pile.all(func(h): return not h.stone) and float(k["keep_rock"]) <= float(k["keep"]), "rock chips are marked (%d of %d), earth on the plains is not, and rock goes at least as far" % [stones, chips.pieces.size()])
 	view.clear()
 	_check(view.drawn == 0, "a new match leaves none")
 	view.queue_free()

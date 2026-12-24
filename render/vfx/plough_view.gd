@@ -18,6 +18,7 @@ var clods := MultiMeshInstance3D.new()
 var sods := MultiMeshInstance3D.new()
 var drawn: int = 0                   # the tests
 var ground_over: Callable = Callable()      # the tests: the ground's height at (x, z)
+var calm: bool = false             # UI's Reduce flashing (vfx_layer sets it): flung chunks stand closer in brightness to what they pass
 var _pane = null
 var _field = null
 
@@ -109,7 +110,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
 			p.y1 = _ground(S, p.x1, p.z1)
 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
-		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat])
+		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
 	for i in range(plough.runs.size()):      # the pile rides at the front, jostling as it goes
 		var run = plough.runs[i]
 		if run == null or run.pile.is_empty():
@@ -135,8 +136,10 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 			var jig: float = sin(float(plough.tick) * 0.45 + float(k) * 2.1)
 			var turn := Basis(Vector3(1.0, 0.0, 0.0), h.tip) * Basis(Vector3(0.0, 0.0, 1.0), -run.dir * (0.25 + 0.3 * h.up) + 0.12 * jig) * Basis(Vector3(0.0, 1.0, 0.0), h.rot)
 			var rise: float = clampf(float(plough.tick - run.born + 1) / maxf(float(VfxPlough.cfg()["rise_ticks"]), 1.0), 0.0, 1.0)      # it comes up out of the ground
-			list.append([x, _ground(S, x, z) + high * h.up * rise * h.flat + h.size * (0.08 - 0.45 * (1.0 - rise) - 0.55 * (1.0 - h.flat)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top, h.flat])
+			list.append([x, _ground(S, x, z) + high * h.up * rise * h.flat + h.size * (0.08 - 0.45 * (1.0 - rise) - 0.55 * (1.0 - h.flat)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top, h.flat, h])
 	_keep_readable(plough, S, list, cam_x)
+	var c: Dictionary = VfxPlough.cfg()["calm"]
+	var soften: bool = calm and bool(c["enabled"])
 	var n: Array = [0, 0]
 	var meshes: Array = [clods.multimesh, sods.multimesh]
 	drawn = 0
@@ -146,12 +149,35 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 		if n[which] >= mm.instance_count:
 			continue
 		mm.set_instance_transform(n[which], Transform3D((e[5] as Basis) * Basis.from_scale(_lumpy(float(e[3])) * Vector3(1.0, float(e[8]), 1.0)), Vector3(SimWrap.sdx(cam_x, e[0]), e[1], e[2])))
-		mm.set_instance_color(n[which], e[6])
-		mm.set_instance_custom_data(n[which], e[7])
+		var side: Color = e[6]
+		var top: Color = e[7]
+		if soften:      # the big ones first: a speck is left as it is
+			var piece = e[9]
+			if piece.soft.is_empty():
+				var share: float = smoothstep(float(c["from_bh"]) * bh, float(c["full_bh"]) * bh, float(e[3]))
+				var keep: float = float(c["keep_rock" if piece.stone else "keep"])      # rock chips can go further than earth before they read flat
+				piece.soft = PackedColorArray([soft_tone(side, share, float(c["mid"]), keep), soft_tone(top, share, float(c["mid"]), keep)])
+			side = piece.soft[0]
+			top = piece.soft[1]
+		mm.set_instance_color(n[which], side)
+		mm.set_instance_custom_data(n[which], top)
 		n[which] += 1
 		drawn += 1
 	for i in range(2):
 		(meshes[i] as MultiMesh).visible_instance_count = n[i]
+
+
+## A colour with its brightness drawn toward the middle, its hue kept: a light face comes down and a dark one comes up.
+static func soft_tone(col: Color, share: float, mid: float, keep: float) -> Color:
+	var lum: float = luminance(col)
+	var want: float = mid + (lum - mid) * lerpf(1.0, keep, share)
+	var k: float = pow(want / maxf(lum, 0.004), 1.0 / 2.2)
+	return Color(minf(col.r * k, 1.0), minf(col.g * k, 1.0), minf(col.b * k, 1.0), col.a)
+
+
+## How bright a colour is, as the eye and the flash guideline weigh it (0 black to 1 white).
+static func luminance(col: Color) -> float:
+	return 0.2126 * pow(col.r, 2.2) + 0.7152 * pow(col.g, 2.2) + 0.0722 * pow(col.b, 2.2)
 
 
 ## No two quite alike: each piece is stretched or squat by a little, taken from its size.
