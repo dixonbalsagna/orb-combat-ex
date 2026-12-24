@@ -160,4 +160,80 @@ func _turn_rows() -> void:
 	lips.keep(S)
 	var after: float = RealThrow.worst(S, places.call(), had)
 	_check(n >= 20 and after < 3.0 and before > 300.0, "a real throw, the line turned %.0f degrees: %d clods, each within %.2f units of its own spot (left where they were kept, %.0f off)" % [RealThrow.TURN_DEG, n, after, before])
+	var view := VfxLipsView.new()
+	get_root().add_child(view)
+	_carry_rows(S, lips, view, func(v): return (v.mesh_at.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX], func():
+		var v := VfxLipsView.new()
+		get_root().add_child(v)
+		return v)
+	SimCore.dispose(S)
+	_every_row()
+
+
+## While the line turns, the kept shapes are turned with it and the ground is not read; once it stops they are read again, a few a frame.
+func _carry_rows(S: SimState, held, view, mesh_of: Callable, fresh_view: Callable) -> void:
+	var reads := {"n": 0}
+	view.ground_over = func(_x, _z):
+		reads.n += 1
+		return 0.0
+	var cam: float = held.pieces[0].x
+	view.update(held, S, cam, 100000.0)
+	var made: int = reads.n
+	var worst: float = 0.0
+	var during: int = 0
+	for turn in range(3):      # a swing: the line turns on tick after tick
+		S.tick += 1
+		RealThrow.turn(S)
+		held.keep(S)
+		reads.n = 0
+		view.update(held, S, cam, 100000.0)
+		during += reads.n + int(view.made_again)
+		cam = held.pieces[0].x
+		view.update(held, S, cam, 100000.0)
+		during += reads.n
+	var fresh = fresh_view.call()
+	fresh.ground_over = func(_x, _z): return 0.0
+	fresh.update(held, S, cam, 100000.0)
+	var a: PackedVector3Array = mesh_of.call(view)
+	var b: PackedVector3Array = mesh_of.call(fresh)
+	for k in range(mini(a.size(), b.size())):
+		worst = maxf(worst, a[k].distance_to(b[k]))
+	_check(made > 0 and during == 0 and a.size() == b.size() and a.size() > 0 and worst < 1.0, "while the line turns nothing reads the ground (%d reads, %d to make them), and each shape carried round is where a fresh one would be (%d points, %.2f units off at most)" % [during, made, a.size(), worst])
+	var most: int = 0
+	var frames: int = 0
+	var total: int = 0
+	for k in range(200):
+		S.tick += 1
+		view.update(held, S, cam, 100000.0)
+		most = maxi(most, int(view.made_again))
+		total += int(view.made_again)
+		if total >= held.pieces.size() and frames == 0:
+			frames = k + 1
+	_check(most <= view.AGAIN_PER_FRAME and frames > 0 and frames <= 60, "once it stops the ground is read again for %d pieces at most in a frame, and all of the %d within %d frames" % [most, held.pieces.size(), frames])
+	view.queue_free()
+	fresh.queue_free()
+
+
+## A long trench holds more clods than the limit gets round in the old 30 frames: each still has its turn.
+func _every_row() -> void:
+	var lips := VfxLips.new()
+	lips.reset(3)
+	var S: SimState = RealThrow.run(4.0, func(at): lips.step(at))
+	for p in lips.pieces:
+		p.placed = true
+	for f in S.fighters:      # nobody stands over them
+		f.x = SimWrap.wrap(lips.pieces[0].x + 60000.0)
+	var view := VfxLipsView.new()
+	get_root().add_child(view)
+	view.ground_over = func(_x, _z): return 0.0
+	for k in range(400):
+		S.tick += 1
+		view.update(lips, S, lips.pieces[0].x, 100000.0)
+	var oldest: int = 0
+	for e: Array in view._built.values():
+		oldest = maxi(oldest, view._frame - int(e[2]))
+	var n: int = lips.pieces.size()
+	var round_: int = ceili(float(n) / float(view.AGAIN_PER_FRAME)) + view.REREAD
+	_check(n > view.AGAIN_PER_FRAME * view.REREAD and view._built.size() == n and oldest <= round_, "no clod is left unread: of %d, the longest is %d frames old (%d at most)" % [n, oldest, round_])
+	view.queue_free()
 	SimCore.dispose(S)

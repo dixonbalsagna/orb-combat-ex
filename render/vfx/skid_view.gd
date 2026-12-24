@@ -14,7 +14,11 @@ const LINE := Color(0.72, 0.70, 0.60)  # the road's centre line on a torn piece 
 
 var slabs := MeshInstance3D.new()      # every torn block, one mesh
 var blocks: int = 0                    # how many are drawn (the tests)
-var _built: Dictionary = {}            # Piece -> [vertices, colours, the frame they were made]
+const TURNING_REREAD := 8              # ... and how old, in frames, a shape in front of the line must be to be made again while the line turns
+const AGAIN_PER_FRAME := 2             # how many kept shapes may be made again in one frame (a new or rising block is made when it needs it)
+var _built: Dictionary = {}            # Piece -> [vertices, colours, the frame they were made, rising, x from the anchor, z, yaw, the line has turned since, the planet's height under it, where the pane held that, the frame its shape last changed]
+var _turn_tick: int = -1000            # the tick the line last turned under the kept shapes
+var made_again: int = 0                # how many kept shapes were made again in the last frame (the tests)
 var _anchor: float = INF
 var _frame: int = 0
 var _sig: Array = []
@@ -173,23 +177,35 @@ func _sod(S: SimState, p: VfxSkid.Piece, grow: float) -> void:
 func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
 	_frame += 1
 	var anchor: float = floorf(cam_x / ANCHOR) * ANCHOR
-	if anchor != _anchor or sk.pin.turns != _turns:
+	if sk.pin.turns != _turns:      # the line turned: the kept shapes go round with it, and the ground is read again once it has stopped
 		_turns = sk.pin.turns
-		_anchor = anchor
-		_built.clear()
-		_sig = []
+		_turn_tick = S.tick
+		for made_: Array in _built.values():
+			made_[7] = true
+	_anchor = anchor
+	var turning: bool = S.tick >= _turn_tick and S.tick - _turn_tick < VfxPin.SETTLED_TICKS
+	var again: int = AGAIN_PER_FRAME
+	made_again = 0
 	var all := PackedVector3Array()
 	var cols := PackedColorArray()
-	var sig: Array = []
+	var sig: Array = [anchor, _turns]
 	var live: Dictionary = {}
 	blocks = 0
 	for p: VfxSkid.Piece in sk.pieces:
+		var made = _built.get(p)
+		if made != null:
+			live[p] = made      # kept while the piece is, in sight or not
 		if absf(SimWrap.sdx(cam_x, p.x)) > half_w + 400.0:
 			continue
 		var age: float = float(sk.tick - p.born)
-		var made = _built.get(p)
 		var rising: bool = age < HINGE_TICKS
-		if made == null or rising or bool(made[3]) or _frame - int(made[2]) >= REREAD:
+		var fresh: bool = made == null or rising or bool(made[3])
+		# (through a turn too for a block or a strip in front of the line, each in its turn: they are long, and the near ground slopes away under them)
+		if not fresh and again > 0 and ((bool(made[7]) or _frame - int(made[2]) >= REREAD) if not turning else (p.z > 0.0 and _frame - int(made[2]) >= TURNING_REREAD)):
+			fresh = true
+			again -= 1
+			made_again += 1
+		if fresh:
 			# hinges up from the ground, a little past its tilt, and back on the thud
 			var up: float = 1.1 * sin(clampf(age / 3.0, 0.0, 1.0) * PI * 0.5) if age < 3.0 else lerpf(1.1, 1.0, clampf((age - 3.0) / (HINGE_TICKS - 3.0), 0.0, 1.0))
 			_verts = PackedVector3Array()
@@ -204,11 +220,26 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
 			_yaw = 0.0
 			if p.yaw != 0.0:
 				_verts = VfxPin.turn_verts(_verts, SimWrap.sdx(_anchor, p.x), p.z, p.yaw)
-			made = [_verts, _cols, _frame, rising]
+			var yc: float = VfxPin.planet_y(_tiles, p.x, p.z) if not ground_over.is_valid() else 0.0
+			var had = made
+			made = [_verts, _cols, _frame, rising, SimWrap.sdx(_anchor, p.x), p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
+			if had != null and made[0] == had[0]:      # nothing moved: the merged mesh stands
+				made[10] = had[10]
+		else:
+			var x_now: float = SimWrap.sdx(_anchor, p.x)
+			var lift: float = VfxPin.held(_tiles, p.x, p.z, made[8]) if turning else float(made[9])
+			if x_now != float(made[4]) or p.z != float(made[5]) or p.yaw != float(made[6]) or lift != float(made[9]):
+				made[0] = VfxPin.carried(made[0], made[4], made[5], made[6], x_now, p.z, p.yaw, lift - float(made[9]))
+				made[4] = x_now
+				made[5] = p.z
+				made[6] = p.yaw
+				made[9] = lift
 		live[p] = made
 		all.append_array(made[0])
 		cols.append_array(made[1])
-		sig.append(made[2])
+		sig.append(p.get_instance_id())
+		sig.append(made[10])
+		sig.append(made[9])
 		blocks += 1
 	_built = live
 	slabs.position.x = SimWrap.sdx(cam_x, _anchor)
@@ -262,6 +293,7 @@ func clear() -> void:
 	if slabs.mesh != null:
 		(slabs.mesh as ArrayMesh).clear_surfaces()
 	_built.clear()
+	_turn_tick = -1000
 	_sig = []
 	blocks = 0
 

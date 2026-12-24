@@ -74,3 +74,28 @@ static func turned(x: float, z: float, ax: float, az: float, yaw: float) -> Vect
 	var c: float = cos(yaw)
 	var s: float = sin(yaw)
 	return Vector2(SimWrap.wrap(ax + dx * c - dz * s), az + dx * s + dz * c)
+
+
+## Kept vertices of a piece carried to where the piece is now (x from the mesh's anchor, z the world's, turned by yaw): a rigid move about the upright
+## through it, so no ground triangle is read while the line turns. from and to: [x, z, yaw]. Heights are the planet's and stay, but for up: how much the pane's
+## near ground has moved under it (held, below).
+static func carried(verts: PackedVector3Array, fx: float, fz: float, fyaw: float, tx: float, tz: float, tyaw: float, up: float = 0.0) -> PackedVector3Array:
+	var turn := Basis(Vector3.UP, -(tyaw - fyaw))      # (Basis turns z toward x; yaw is x toward z)
+	return Transform3D(turn, Vector3(tx, up, tz) - turn * Vector3(fx, 0.0, fz)) * verts
+
+
+## Ticks without a turn before the line is taken to have stopped.
+const SETTLED_TICKS := 3
+
+
+## Where the pane holds a planet height y at strip x and depth z: in front of the line it pulls its near ground down under the sight line, and what lies there
+## goes down with it (RenderTileGround.drawn_at, Camera's read: a point, not a triangle). tiles: the pane's ground; null, or behind the line: y itself.
+static func held(tiles, x: float, z: float, y: float) -> float:
+	if tiles == null or z <= 0.0:
+		return y
+	return tiles.drawn_at(tiles.under(x, z), y)
+
+
+## The planet's own height there, as the tiles have it (what held is asked about).
+static func planet_y(tiles, x: float, z: float) -> float:
+	return tiles.field.height_at(tiles.under(x, z)) if tiles != null else 0.0

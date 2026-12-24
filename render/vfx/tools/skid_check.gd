@@ -242,4 +242,68 @@ func _turn_rows() -> void:
 	sk.keep(S)
 	var after: float = RealThrow.worst(S, places.call(), had)
 	_check(n >= 4 and after < 3.0 and before > 300.0, "a real throw, the line turned %.0f degrees: %d slabs and strips, both ends within %.2f units of their own spots (left where they were kept, %.0f off)" % [RealThrow.TURN_DEG, n, after, before])
+	sk.tick += 10      # every block has settled
+	var view := VfxSkidView.new()
+	get_root().add_child(view)
+	_carry_rows(S, sk, view, func(v): return (v.slabs.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX], func():
+		var v := VfxSkidView.new()
+		get_root().add_child(v)
+		return v)
 	SimCore.dispose(S)
+
+
+## While the line turns, the kept shapes are turned with it and the ground is not read; once it stops they are read again, a few a frame.
+func _carry_rows(S: SimState, held, view, mesh_of: Callable, fresh_view: Callable) -> void:
+	var reads := {"n": 0}
+	view.ground_over = func(_x, _z):
+		reads.n += 1
+		return 0.0
+	var cam: float = held.pieces[0].x
+	view.update(held, S, cam, 100000.0)
+	var made: int = reads.n
+	var worst: float = 0.0
+	var during: int = 0
+	for turn in range(3):      # a swing: the line turns on tick after tick
+		S.tick += 1
+		RealThrow.turn(S)
+		held.keep(S)
+		reads.n = 0
+		view.update(held, S, cam, 100000.0)
+		during += reads.n + int(view.made_again)
+		cam = held.pieces[0].x
+		view.update(held, S, cam, 100000.0)
+		during += reads.n
+	var fresh = fresh_view.call()
+	fresh.ground_over = func(_x, _z): return 0.0
+	fresh.update(held, S, cam, 100000.0)
+	var a: PackedVector3Array = mesh_of.call(view)
+	var b: PackedVector3Array = mesh_of.call(fresh)
+	for k in range(mini(a.size(), b.size())):
+		worst = maxf(worst, a[k].distance_to(b[k]))
+	_check(made > 0 and during == 0 and a.size() == b.size() and a.size() > 0 and worst < 1.0, "as the line starts to turn nothing reads the ground (%d reads, %d to make them), and each shape carried round is where a fresh one would be (%d points, %.2f units off at most)" % [during, made, a.size(), worst])
+	var each: int = 0
+	var in_turn: int = 0
+	var front: int = held.pieces.filter(func(p): return p.z > 0.0).size()
+	for turn in range(40):      # a long swing: only what stands in front of the line is made again, each in its turn
+		S.tick += 1
+		RealThrow.turn(S)
+		held.keep(S)
+		view.update(held, S, held.pieces[0].x, 100000.0)
+		each = maxi(each, int(view.made_again))
+		in_turn += int(view.made_again)
+		front = maxi(front, held.pieces.filter(func(p): return p.z > 0.0).size())
+	_check(each <= view.AGAIN_PER_FRAME and (in_turn > 0) == (front > 0), "through a long turn at most %d blocks in front of the line are made again in a frame (%d in 40 frames, %d in front at most)" % [each, in_turn, front])
+	cam = held.pieces[0].x
+	var most: int = 0
+	var frames: int = 0
+	var total: int = 0
+	for k in range(200):
+		S.tick += 1
+		view.update(held, S, cam, 100000.0)
+		most = maxi(most, int(view.made_again))
+		total += int(view.made_again)
+		if total >= held.pieces.size() and frames == 0:
+			frames = k + 1
+	_check(most <= view.AGAIN_PER_FRAME and frames > 0 and frames <= 60, "once it stops the ground is read again for %d pieces at most in a frame, and all of the %d within %d frames" % [most, held.pieces.size(), frames])
+	view.queue_free()
+	fresh.queue_free()

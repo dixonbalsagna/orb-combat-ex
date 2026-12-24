@@ -6,6 +6,7 @@ extends Node3D
 
 const ANCHOR := 4000.0                # the mesh is built about a point this coarse along the line
 const REREAD := 30                    # frames a piece's shape is kept before the drawn ground is read again
+const AGAIN_PER_FRAME := 4            # how many kept shapes may be made again in one frame (a new piece is made when it appears)
 const BODY_BH := 0.9                  # a body this near along the line, and a camera-side piece this close to it in depth, is not drawn
 const DEPTH_BH := 1.2
 const BEHIND_BH := 1.5                 # the world opens the trench about its half width behind the body: a piece waits until that and this much more
@@ -13,7 +14,10 @@ const BEHIND_BH := 1.5                 # the world opens the trench about its ha
 var mesh_at := MeshInstance3D.new()
 var drawn: int = 0                    # how many are drawn (the tests)
 var ground_over: Callable = Callable()      # the tests: the ground's height at (x, z)
-var _built: Dictionary = {}           # Piece -> [vertices, colours, the frame they were made]
+var _built: Dictionary = {}           # Piece -> [vertices, colours, the frame they were made, x from the anchor, z, yaw, the line has turned since, the planet's height under it, where the pane held that, the frame its shape last changed]
+var _turn_tick: int = -1000           # the tick the line last turned under the kept shapes
+var _next: int = 0                     # where the round of re-reads goes on from: each clod has its turn
+var made_again: int = 0               # how many kept shapes were made again in the last frame (the tests)
 var _anchor: float = INF
 var _frame: int = 0
 var _verts := PackedVector3Array()
@@ -121,7 +125,8 @@ func _make(S: SimState, p: VfxLips.Piece) -> Array:
 		_tri(high[0], high[i], high[i + 1], p.top)
 	if p.yaw != 0.0:
 		_verts = VfxPin.turn_verts(_verts, x0, p.z, p.yaw)
-	return [_verts, _cols, _frame]
+	var yc: float = VfxPin.planet_y(_tiles, p.x, p.z) if not ground_over.is_valid() else 0.0
+	return [_verts, _cols, _frame, x0, p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
 
 
 func _tri(a: Vector3, b: Vector3, c: Vector3, col: Color) -> void:
@@ -150,20 +155,36 @@ func update(lips: VfxLips, S: SimState, cam_x: float, half_w: float, pane = null
 	lips.field = _field
 	_frame += 1
 	var anchor: float = floorf(cam_x / ANCHOR) * ANCHOR
-	if anchor != _anchor or lips.pin.turns != _turns:
+	if lips.pin.turns != _turns:      # the line turned: the kept shapes go round with it, and the ground is read again once it has stopped
 		_turns = lips.pin.turns
-		_anchor = anchor
-		_built.clear()
-		_sig = []
+		_turn_tick = S.tick
+		for made_: Array in _built.values():
+			made_[6] = true
+	_anchor = anchor
+	var turning: bool = S.tick >= _turn_tick and S.tick - _turn_tick < VfxPin.SETTLED_TICKS
+	made_again = 0
 	var all := PackedVector3Array()
 	var cols := PackedColorArray()
-	var sig: Array = []
+	var sig: Array = [anchor, _turns]
 	var live: Dictionary = {}
 	drawn = 0
+	# which kept shapes are made again this frame: the next due ones in turn, round the whole lot (from the top of the list every time, the ones far down it would never have theirs)
+	var pick: Dictionary = {}
+	var n: int = lips.pieces.size()
+	var seen: int = 0
+	while not turning and seen < n and pick.size() < AGAIN_PER_FRAME:
+		var q: VfxLips.Piece = lips.pieces[(_next + seen) % n]
+		seen += 1
+		var had = _built.get(q)
+		if had != null and (bool(had[6]) or _frame - int(had[2]) >= REREAD) and absf(SimWrap.sdx(cam_x, q.x)) <= half_w + 200.0:
+			pick[q] = true
+	_next = (_next + seen) % maxi(n, 1)
 	for p: VfxLips.Piece in lips.pieces:
+		var made = _built.get(p)
+		if made != null:
+			live[p] = made      # kept while the piece is, in sight or not
 		if absf(SimWrap.sdx(cam_x, p.x)) > half_w + 200.0 or _hidden(S, p):
 			continue
-		var made = _built.get(p)
 		if not p.placed:      # once: it takes its place on the lip when the trench is its full width there, and stays
 			var body = S.fighters[p.slot]
 			if body.slide > 0.0 and absf(SimWrap.sdx(p.x, body.x)) < p.half + BEHIND_BH * VfxSkidSteps.BH:
@@ -171,13 +192,29 @@ func update(lips: VfxLips, S: SimState, cam_x: float, half_w: float, pane = null
 			if not _place(S, p):
 				continue
 			p.placed = true
-		if made == null or _frame - int(made[2]) >= REREAD:
+		if made == null:
 			made = _make(S, p)
+		elif pick.has(p):
+			var had: Array = made
+			made = _make(S, p)
+			if made[0] == had[0]:      # nothing moved: the merged mesh stands
+				made[9] = had[9]
+			made_again += 1
+		else:
+			var x_now: float = SimWrap.sdx(_anchor, p.x)
+			var lift: float = VfxPin.held(_tiles, p.x, p.z, made[7]) if turning else float(made[8])
+			if x_now != float(made[3]) or p.z != float(made[4]) or p.yaw != float(made[5]) or lift != float(made[8]):
+				made[0] = VfxPin.carried(made[0], made[3], made[4], made[5], x_now, p.z, p.yaw, lift - float(made[8]))
+				made[3] = x_now
+				made[4] = p.z
+				made[5] = p.yaw
+				made[8] = lift
 		live[p] = made
 		all.append_array(made[0])
 		cols.append_array(made[1])
 		sig.append(p.get_instance_id())
-		sig.append(made[2])
+		sig.append(made[9])
+		sig.append(made[8])
 		drawn += 1
 	_built = live
 	mesh_at.position.x = SimWrap.sdx(cam_x, _anchor)
@@ -198,5 +235,6 @@ func clear() -> void:
 	if mesh_at.mesh != null:
 		(mesh_at.mesh as ArrayMesh).clear_surfaces()
 	_built.clear()
+	_turn_tick = -1000
 	_sig = []
 	drawn = 0
