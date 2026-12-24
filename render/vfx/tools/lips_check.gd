@@ -132,11 +132,18 @@ func _lips_rows() -> void:
 	var view := VfxLipsView.new()
 	get_root().add_child(view)
 	view.ground_over = func(_x, _z): return 0.0
-	view.update(four, S, x0 + 30.0 * bh, 8000.0)
-	var mesh: ArrayMesh = view.mesh_at.mesh
-	_check(view.drawn == four.pieces.size() and mesh.get_surface_count() == 1, "the view draws them all as one mesh (%d)" % view.drawn)
+	var frames: int = 0
+	var most: int = 0
+	while view.drawn < four.pieces.size() and frames < 200:
+		var had: int = view.drawn
+		view.update(four, S, x0 + 30.0 * bh, 8000.0)
+		most = maxi(most, view.drawn - had)
+		frames += 1
+	var wanted: int = ceili(float(four.pieces.size()) / float(mini(view.new_limit, view.place_limit)))
+	_check(view.drawn == four.pieces.size() and most <= view.new_limit and frames == wanted, "they appear %d a frame at most, all %d within %d frames" % [mini(view.new_limit, view.place_limit), view.drawn, frames])
+	_check(view.meshes() <= ceili(float(four.pieces.size()) / float(view.CHUNK)) + 1 and view.points().size() > 0, "drawn in %d meshes of %d clods" % [view.meshes(), view.CHUNK])
 	view.clear()
-	_check(view.drawn == 0 and mesh.get_surface_count() == 0, "a new match leaves none")
+	_check(view.drawn == 0 and view.points().size() == 0, "a new match leaves none")
 	view.queue_free()
 
 
@@ -162,12 +169,14 @@ func _turn_rows() -> void:
 	_check(n >= 20 and after < 3.0 and before > 300.0, "a real throw, the line turned %.0f degrees: %d clods, each within %.2f units of its own spot (left where they were kept, %.0f off)" % [RealThrow.TURN_DEG, n, after, before])
 	var view := VfxLipsView.new()
 	get_root().add_child(view)
-	_carry_rows(S, lips, view, func(v): return (v.mesh_at.mesh as ArrayMesh).surface_get_arrays(0)[Mesh.ARRAY_VERTEX], func():
+	_carry_rows(S, lips, view, func(v): return v.points(), func():
 		var v := VfxLipsView.new()
 		get_root().add_child(v)
 		return v)
 	SimCore.dispose(S)
 	_every_row()
+	_two_panes()
+	_dropped_rows()
 
 
 ## While the line turns, the kept shapes are turned with it and the ground is not read; once it stops they are read again, a few a frame.
@@ -177,6 +186,7 @@ func _carry_rows(S: SimState, held, view, mesh_of: Callable, fresh_view: Callabl
 		reads.n += 1
 		return 0.0
 	var cam: float = held.pieces[0].x
+	view.new_limit = 100000      # all at once, to compare
 	view.update(held, S, cam, 100000.0)
 	var made: int = reads.n
 	var worst: float = 0.0
@@ -192,6 +202,8 @@ func _carry_rows(S: SimState, held, view, mesh_of: Callable, fresh_view: Callabl
 		view.update(held, S, cam, 100000.0)
 		during += reads.n
 	var fresh = fresh_view.call()
+	held.shared = {}      # made afresh, not taken from the view under test
+	fresh.new_limit = 100000
 	fresh.ground_over = func(_x, _z): return 0.0
 	fresh.update(held, S, cam, 100000.0)
 	var a: PackedVector3Array = mesh_of.call(view)
@@ -214,6 +226,83 @@ func _carry_rows(S: SimState, held, view, mesh_of: Callable, fresh_view: Callabl
 	fresh.queue_free()
 
 
+## Two panes: the second takes the first one's shapes (one read each at the clod's middle), moved onto its own ground.
+func _two_panes() -> void:
+	var lips := VfxLips.new()
+	lips.reset(3)
+	var S: SimState = RealThrow.run(3.0, func(at): lips.step(at))
+	for p in lips.pieces:
+		p.placed = true
+	for f in S.fighters:
+		f.x = SimWrap.wrap(lips.pieces[0].x + 60000.0)
+	var views: Array = []
+	var reads: Array = [0, 0]
+	for i in range(2):
+		var v := VfxLipsView.new()
+		get_root().add_child(v)
+		v.new_limit = 100000
+		var at: int = i
+		v.ground_over = func(_x, _z):
+			reads[at] += 1
+			return 40.0 + 1.0 * float(at)      # the second pane draws this ground a unit higher
+		views.append(v)
+	var cam: float = lips.pieces[0].x
+	views[0].update(lips, S, cam, 100000.0)
+	views[1].update(lips, S, cam, 100000.0)
+	var n: int = lips.pieces.size()
+	var a: PackedVector3Array = views[0].points()
+	var b: PackedVector3Array = views[1].points()
+	var off: float = 0.0
+	for k in range(mini(a.size(), b.size())):
+		off = maxf(off, (b[k] - a[k] - Vector3(0.0, 1.0, 0.0)).length())
+	_check(n > 0 and a.size() == b.size() and reads[1] == n and reads[0] > 2 * n and off < 0.01, "the second pane reads the ground once a clod (%d reads for %d; the first %d) and has them on its own (%.3f units off)" % [reads[1], n, reads[0], off])
+	for v in views:
+		v.queue_free()
+	SimCore.dispose(S)
+
+
+## The cap drops the oldest and a stop drops some out of the middle: the view holds the same ones as the list, in order.
+func _dropped_rows() -> void:
+	var lips := VfxLips.new()
+	lips.reset(3)
+	var S: SimState = RealThrow.run(3.0, func(at): lips.step(at))
+	for p in lips.pieces:
+		p.placed = true
+	for f in S.fighters:
+		f.x = SimWrap.wrap(lips.pieces[0].x + 60000.0)
+	var view := VfxLipsView.new()
+	get_root().add_child(view)
+	view.new_limit = 100000
+	view.ground_over = func(_x, _z): return 0.0
+	var cam: float = lips.pieces[0].x
+	view.update(lips, S, cam, 100000.0)
+	var right: Array = [true]
+	var same := func() -> void:
+		var want: int = 0
+		for p in lips.pieces:
+			want += 1 if view._built.has(p) else 0
+		var held: int = 0
+		for c in view._chunks.values():
+			held += c.list.size()
+		var points: int = 0
+		for p in lips.pieces:
+			points += (view._built[p][0] as PackedVector3Array).size() if view._built.has(p) else 0
+		if want != lips.pieces.size() or held != want or view._built.size() != want or view.points().size() != points:
+			right[0] = false
+	var n: int = lips.pieces.size()
+	for k in range(5):      # off the front, as the cap does
+		lips.pieces.pop_front()
+	view.update(lips, S, cam, 100000.0)
+	same.call()
+	for k in range(5):      # out of the middle, as a stop does
+		lips.pieces.remove_at(lips.pieces.size() / 2)
+	view.update(lips, S, cam, 100000.0)
+	same.call()
+	_check(n > 40 and right[0] and view.drawn == n - 10, "what the trench drops the view drops: %d drawn of %d, 10 gone" % [view.drawn, n])
+	view.queue_free()
+	SimCore.dispose(S)
+
+
 ## A long trench holds more clods than the limit gets round in the old 30 frames: each still has its turn.
 func _every_row() -> void:
 	var lips := VfxLips.new()
@@ -228,6 +317,7 @@ func _every_row() -> void:
 	view.ground_over = func(_x, _z): return 0.0
 	for k in range(400):
 		S.tick += 1
+		lips.tick = S.tick
 		view.update(lips, S, lips.pieces[0].x, 100000.0)
 	var oldest: int = 0
 	for e: Array in view._built.values():

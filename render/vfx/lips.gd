@@ -49,8 +49,11 @@ class Piece:
 	var half: float = 0.0        # the trench's half width there, about
 	var yaw: float = 0.0         # how far the line has turned under it: its shape is turned by this about (x, z)
 	var lay: float = 0.0         # units it may follow the ground up or down from its middle (0: all the way, hung over the edge)
+	var serial: int = 0          # its number in the order torn: the view's meshes go by it
 
 var pieces: Array = []           # Piece, oldest first
+var shared: Dictionary = {}      # Piece -> the shape a pane's view made of it, for the other pane (lips_view.gd; drawing only)
+var _serial: int = 0
 var field = null                 # the drawing pane's tile ground, read only, for its colours
 var look_over: String = ""       # the tests: this ground class everywhere
 var seed_: int = 1
@@ -78,6 +81,8 @@ func reset(seed: int) -> void:
 	pin = VfxPin.new()
 	seed_ = seed
 	pieces = []
+	shared = {}
+	_serial = 0
 	tick = 0
 	_runs = [null, null, null, null]
 
@@ -204,6 +209,8 @@ func _add(S: SimState, f, slot: int, rng: SimRng, cls: String, dir: float, side:
 	p.side = side
 	p.born = tick
 	p.lay = 0.0 if hangs else bh * float(c["lay_bh"][0 if side < 0.0 else 1])
+	p.serial = _serial
+	_serial += 1
 	pieces.append(p)
 	while pieces.size() > int(c["cap"]):
 		pieces.pop_front()      # the oldest trench's go first
