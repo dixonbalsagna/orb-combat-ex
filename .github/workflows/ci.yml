@@ -1432,6 +1432,8 @@ jobs:
         run: node tools/orb-state.mjs . --check
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "Whoever stands on a fallen building's rubble is drawn on it, not over it by its height again (feet_check --heap)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/feet_check.gd -- --heap'
       - name: "A thrown body slides on the ground that's drawn, and his trench opens right behind him: split screen, the least fill (slide_feet_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3,4 --spots=2 --dirs=toward --split --slow'
       - name: "... thrown out of the holes the entrance leaves, both ways, where the match takes him under its own ground: never drawn under it"

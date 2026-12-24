@@ -343,7 +343,7 @@ func _throw(x: float, d: float, tier: int, what: String) -> void:
 			if pw == null or pw._tiles == null or (lf != null and k < lf.active.size() and not bool(lf.active[k])):
 				continue
 			var vx: float = SimWrap.sdx(pw.view_cam_x, wx)
-			if absf(vx) > pw.cam_rig.half_width(1280.0) * 1.1:
+			if absf(vx) > pw.cam_rig.half_width(1280.0) + WorldTrench.BH:   # a body height past the picture's edge, near or far: none of him is in it
 				continue
 			var tg = pw._tiles
 			var tf = pw.planet.tile_field
@@ -531,6 +531,8 @@ func _plant(S: SimState, x: float, d: float) -> void:
 		for z in [-60.0, 0.0, 60.0]:
 			var xw: float = SimWrap.wrap(x + d * 50.0 * float(i))
 			var at: Vector3 = tf.dir_at(xw, z, S.frame)
+			if trench_on and WorldStore.parts(S, at.x, at.y, at.z)[1] < -0.5:
+				continue   # (an earlier throw's trench: nothing grows there, and a match sets its plants out before anything is dug)
 			var e: Array = [mm, n, xw, z, at]
 			tf._standing.append(e)
 			var on: int = RenderTileField.key_at(at, RenderLook.TILE_GROOVE_LEVEL)

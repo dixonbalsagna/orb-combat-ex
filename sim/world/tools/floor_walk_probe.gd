@@ -13,7 +13,7 @@ func ok(c: bool, w: String) -> void:
 
 func gen2_match(sd: int, touch: int) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false})
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false})   # a duel (Orb's data deals Pile-On by default)
 	return S
 
 
@@ -208,7 +208,7 @@ func _init() -> void:
 	var coasts: int = 0
 	for dir in [1, -1]:
 		var H := SimCore.createSim()
-		SimCore.newMatch(H, 1, {"p1": false, "p2": false}, {"intro": false})
+		SimCore.newMatch(H, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 		var bc: int = beach(H, dir)
 		if bc < 0:
 			continue
@@ -216,7 +216,7 @@ func _init() -> void:
 		var sticks: int = int((float(120) * SimConst.COL) / (430.0 / 60.0 * 0.8)) + 120
 		var son: Array = sea_walk(H, bc, dir, true, sticks)
 		var H2 := SimCore.createSim()
-		SimCore.newMatch(H2, 1, {"p1": false, "p2": false}, {"intro": false})
+		SimCore.newMatch(H2, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})
 		var soff: Array = sea_walk(H2, bc, dir, false, sticks)
 		var sbelow: int = 0
 		var slimit: int = 0

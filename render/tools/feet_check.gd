@@ -11,9 +11,11 @@ extends SceneTree
 ## The tiles fill on the work clock (RenderTileField.steady_fill, as a capture's: play's slice at an ordinary frame), so what's baked by a
 ## frame doesn't hang on this machine's speed or load, and a run reads the same every time. On the wall clock a headless frame is slow,
 ## the fill took play's least slice, and the same seed passed on one run and failed on the next.
-##   godot --headless --path . --script res://render/tools/feet_check.gd [-- --seeds=1,2,... --ticks=1800 --size=small --split --slow --no-lift]
+##   godot --headless --path . --script res://render/tools/feet_check.gd [-- --seeds=1,2,... --ticks=1800 --size=small --split --slow --no-lift | --heap]
 ## --size: World's planetSize (a size the data holds plays as named: WorldPlanetSize.heldOverride, a tool's way in). --split: the split screen attached,
 ## as the game has it, each fighter read through the pane nearest him (at big the panes part, and the single view's tiles are not his).
+## --heap: a short run of its own (half a minute): both stand still, and a heap of rubble comes up under them on the strip, as a fallen building's does where World keeps it off its store. Until 2026-12-24
+## whoever stood on one was drawn as high over it again as the heap is.
 ## --slow: a slow machine, on the same work clock: the fill gets play's least slice (TILE_FILL_US) and no frame room for its urgent budget.
 
 const DrawnGround = preload("res://render/tools/drawn_ground.gd")
@@ -25,6 +27,7 @@ var SIZE: String = ""   # --size: the planet size to play (World's setup key pla
 var SPLIT: bool = false   # --split: the split screen attached, as the game has it (main attaches it unless --nosplit); each fighter read through the pane nearest him
 var SLOW: bool = false   # --slow: a slow machine's fill (the header)
 var BARE: bool = false   # --no-lift: his feet at the match's own height (the header)
+var HEAP: bool = false   # --heap: rubble under the two who stand (the header)
 const OVER: float = 8.0
 const WORST: float = 25.0
 const SHARE: float = 0.03   # a ratchet (the EP, 2026-11-14): 4% while feet stood on grooves the tiles didn't draw, 3% once a body's own column took his own lift, then lower
@@ -44,6 +47,8 @@ func _initialize() -> void:
 			SLOW = true
 		elif a == "--no-lift":
 			BARE = true
+		elif a == "--heap":
+			HEAP = true
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -68,6 +73,9 @@ func _run() -> void:
 		main.split_view = SplitView.new()
 		main.add_child(main.split_view)
 		main.split_view.attach(main)
+	if HEAP:
+		await _heap()
+		return
 	var n_all: int = 0
 	var n_over: int = 0
 	var worst: float = 0.0
@@ -147,5 +155,58 @@ func _run() -> void:
 		worst = maxf(worst, w)
 	var ok: bool = worst <= WORST and float(n_over) <= SHARE * float(maxi(n_all, 1))
 	print("%s %d seeds: %d standing samples, %d over %.0f units (%.1f%%, at most %.0f%%), the worst %.1f (at most %.0f)" % ["ok  " if ok else "FAIL", seeds.size(), n_all, n_over, OVER, 100.0 * float(n_over) / float(maxi(n_all, 1)), 100.0 * SHARE, worst, WORST])
+	print("feet check %s" % ("passed" if ok else "FAILED"))
+	quit(0 if ok else 1)
+
+
+## --heap: a duel, both sticks held down. Once both have stood for half a second a mound of HEAP_H comes up under each, as WorldStructures lays a fallen building's (the strip's own mark and its rubble), and for a second they
+## have to be drawn on the ground drawn.
+const HEAP_H: float = 60.0
+func _heap() -> void:
+	main.start_match(1, {"p1": false, "p2": false}, main._match_setup(1).merged({"horde": false}, true))
+	var S: SimState = null
+	var stood: int = 0
+	var laid: int = -1
+	var n: int = 0
+	var under: float = INF
+	var w: float = 0.0
+	var line: String = ""
+	var down := SimIntent.new()   # both hold the stick down: with nothing held a fighter hovers
+	down.my = -1.0
+	for _k in range(3000):
+		main.host.film_in = [down, down]
+		main.frame(1.0 / 60.0)
+		S = main.host.S
+		if main.host.loading() or S.frame == null:
+			continue
+		stood = stood + 1 if range(2).all(func(i): return absf(float(S.fighters[i].y) - WorldTerrain.groundY(S, float(S.fighters[i].x))) <= 1.0) else 0
+		if laid < 0 and stood >= 30:
+			laid = main.host.ticks
+			for i in range(2):
+				var c0: int = int(SimWrap.wrap(float(S.fighters[i].x)) / SimConst.COL)
+				for k in range(-12, 13):
+					var c: int = posmod(c0 + k, SimConst.NC)
+					var u: float = float(k) / 13.0
+					S.deform[c] += HEAP_H * (1.0 - u * u) * (1.0 - u * u)
+					S.rubble[c] += HEAP_H * (1.0 - u * u) * (1.0 - u * u)
+				WorldTerrain.lowRefresh(S, c0, 16)
+		if laid < 0 or main.host.ticks < laid + 10 or stood < 2:
+			continue
+		for i in range(2):
+			var wx: float = main.host.fighter_x(i, main.host.alpha())
+			var wz: float = main.host.fighter_z(i, main.host.alpha())
+			var got: Array = DrawnGround.at(S, main.pane, main.pane._tiles, main.pane.planet.tile_field, DrawnGround.under(main.pane, main.pane._tiles, wx, wz))
+			if got.is_empty():
+				continue
+			n += 1
+			under = minf(under, RenderTileField.strip_at(S, wx))
+			var gap: float = DrawnGround.feet(main.pane, i, wx, wz) - float(got[0])
+			if absf(gap) > absf(w):
+				w = gap
+				line = "tick %d, fighter %d" % [main.host.ticks, i + 1]
+		if main.host.ticks > laid + 70:
+			break
+	var ok: bool = n >= 60 and under >= 0.5 * HEAP_H and absf(w) <= OVER
+	print("%s on a heap of rubble: %d standing samples, at least %.0f units of it under them, the worst %+.1f off the ground drawn (at most %.0f) %s" % ["ok  " if ok else "FAIL", n, under if n > 0 else 0.0, w, OVER, line])
 	print("feet check %s" % ("passed" if ok else "FAILED"))
 	quit(0 if ok else 1)

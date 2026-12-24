@@ -6209,6 +6209,12 @@ func _sp_run(o: Dictionary) -> Dictionary:
 	var was_brace: bool = RenderAnim.tumble_brace
 	RenderAnim.slide_proud = bool(o.on)
 	RenderAnim.tumble_brace = bool(o.get("brace", false))
+	var calm_was: bool = RenderAnim.reduced_motion
+	if o.has("calm"):
+		RenderAnim.reduced_motion = bool(o.calm)
+	var spun: float = 2.0
+	var trunk_was: float = 0.0
+	var trunk_beat: String = ""
 	var who: int = int(o.get("who", 1))
 	var f = S.fighters[who]
 	var x0: float = 0.0
@@ -6237,7 +6243,7 @@ func _sp_run(o: Dictionary) -> Dictionary:
 	f.rot = 0.0
 	f.spin = 0.0
 	f.face = face
-	var res := {"beats": [], "at": {}, "viol": 0, "nan": 0, "slid": 0, "brace": 0, "q": [], "hang": 0.0, "jump": 0.0, "ride": [], "stop": [], "join": 0.0, "hang_beat": "", "swung": 0, "sunk": 1.0e9}
+	var res := {"beats": [], "at": {}, "viol": 0, "nan": 0, "slid": 0, "brace": 0, "q": [], "hang": 0.0, "jump": 0.0, "ride": [], "stop": [], "join": 0.0, "hang_beat": "", "swung": 0, "sunk": 1.0e9, "turned": 0.0, "turned_at": "", "judged": 0}
 	var was: Array = []
 	var was_beat: String = ""
 	var brace_under: float = float(AnimData.slide.claw_below)
@@ -6254,6 +6260,10 @@ func _sp_run(o: Dictionary) -> Dictionary:
 			AnimData.slide.claw_below = 1.0e9   # the brace is wanted while he is down on his hip and still sliding (a staged throw stops dead before the speed gets there)
 		if bool(o.get("roll", false)) and f.slide > 0.0:
 			f.rot = wrapf(float(f.rot) + 0.12, -PI, PI)   # a body that rolls while it still slides (a long slide's tumble)
+		if bool(o.get("round", false)) and f.slide > 0.0:
+			spun += 0.12
+			f.rot = wrapf(spun, -PI, PI)   # right round, through the half turn (the sim eases a roll back, so the run keeps its own count)
+			f.tumbleT = 30
 		if held > 0 and f.slide > 0.0:
 			f.slide = maxf(float(f.slide), 350.0)   # the ride is wanted on screen: this staged ground stops him just after the brace
 			held -= 1
@@ -6261,6 +6271,20 @@ func _sp_run(o: Dictionary) -> Dictionary:
 		var a: AnimFighter = RenderAnim.fighter(S, f)
 		var b: String = String(a.debug.get("sp_beat", ""))
 		var now: Array = _sp_drawn(a, f)   # where the body's ends are on screen, from the fighter's own spot
+		# the drawn trunk (hips to head) from one tick to the next, while one beat is all the way in and the body slides
+		var all_in: float = float(AnimData.slide.weight) * (0.6 if RenderAnim.reduced_motion else 1.0)
+		if b != "" and f.slide > 0.0 and float(a.debug.get("sp_w", 0.0)) >= all_in - 0.001:
+			var trunk: float = ((now[0] as Vector2) - (now[5] as Vector2)).angle()
+			if trunk_beat == b:
+				var by: float = absf(rad_to_deg(wrapf(trunk - trunk_was, -PI, PI)))
+				res.judged += 1
+				if by > res.turned:
+					res.turned = by
+					res.turned_at = "%s at tick %d, roll %.0f" % [b, t, rad_to_deg(float(f.rot))]
+			trunk_was = trunk
+			trunk_beat = b
+		else:
+			trunk_beat = ""
 		if b == "claw" and was_beat != "claw" and bool(o.get("ride", false)):
 			held = 30
 		if float(a.debug.get("sp_w", 0.0)) > 0.9 and f.y - WorldWater.floorAt(S, f.x, f.z) <= 1.0:
@@ -6302,6 +6326,7 @@ func _sp_run(o: Dictionary) -> Dictionary:
 	AnimData.slide.max_deg = tilt_cap
 	RenderAnim.slide_proud = was_on
 	RenderAnim.tumble_brace = was_brace
+	RenderAnim.reduced_motion = calm_was
 	return res
 
 
@@ -6370,7 +6395,11 @@ func _test_slide_proud() -> void:
 		bad.append("a hand or foot is %.0f units under the body's ground in the ride or the stop" % -buried)
 	if float(rolled.hang) > 20.0:
 		bad.append("a rolling body hangs %.0f units over the ground (%s)" % [rolled.hang, rolled.hang_beat])
-	if jump <= 0.0:
+	# the staged slide holds the body to the ground only with the trench (data/biomes/trench.json, off outside the trial switches): without it the body leaves the ground at full speed, and the two judgements that need it down are skipped
+	var ploughs: bool = WorldTrench.on()
+	if not ploughs:
+		print("proud slide: SKIPPED, the trench is off (data/biomes/trench.json): the brace from the hip, and how late the body gets up")
+	if jump <= 0.0 and ploughs:
 		bad.append("the brace from the hip was not staged")
 	elif jump > 32.0:
 		bad.append("the brace is a jump of %.0f units in one tick" % jump)
@@ -6383,7 +6412,7 @@ func _test_slide_proud() -> void:
 	if not (on.beats.has("flat") and on.beats.has("turn") and on.beats.has("stand") and on.beats.has("claw") and on.beats.has("stop")) or on.beats.has("short"):
 		bad.append("the long slide did not play its beats: %s" % str(on.beats))
 	# he ploughs on his back while the ground passes fast: nothing gets him up until about half the touch's speed, and a hop taken while still that fast lands him flat again
-	for res in [on] + fast:
+	for res in ([on] + fast if ploughs else []):
 		for up in ["turn", "stand"]:
 			if res.at.has(up) and res.at.has("flat") and float(res.at[up]) > 0.6 * float(res.at.flat):
 				bad.append("up (%s) at %d of a slide that began at %d" % [up, int(res.at[up]), int(res.at.flat)])
@@ -6444,6 +6473,15 @@ func _test_slide_proud() -> void:
 		bad.append("`tumbleBrace` did not turn on the brace")
 	RenderAnim.slide_proud = kept[0]
 	RenderAnim.tumble_brace = kept[1]
+	# rolled right round while it slides, with Reduced motion off and on: the beat takes the whole roll out, so the drawn body never turns over from one tick to the next
+	for calm in [false, true]:
+		var round_: Dictionary = _sp_run({"on": true, "brace": true, "vx": -4500.0, "round": true, "ride": true, "level": true, "calm": calm})
+		var setting: String = "on" if calm else "off"
+		print("proud slide: rolled right round with Reduced motion %s, the drawn trunk turns %.0f degrees in a tick at most over %d ticks (%s)" % [setting, round_.turned, round_.judged, round_.turned_at])
+		if round_.judged < 12:
+			bad.append("the rolled slide with Reduced motion %s was judged on %d ticks only" % [setting, round_.judged])
+		if float(round_.turned) > 45.0:   # mended, 29 at most; without the mend, 63 in the full trial state and 144 without it
+			bad.append("rolled while it slides with Reduced motion %s, the body turns %.0f degrees in one tick (%s)" % [setting, round_.turned, round_.turned_at])
 	_expect(bad.is_empty(), "the proud slide %s" % str(bad))
 
 

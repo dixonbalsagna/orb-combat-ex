@@ -131,7 +131,7 @@ static func _meetSend(S: SimState, f) -> bool:
 		p2 = PackedFloat64Array([SimWrap.wrap(f.x + SimWrap.sdx(f.x, r.px) * dt / remN), f.y + (r.py - f.y) * dt / remN])
 	var body: Array = WorldLanes.body()
 	var list: Array = WorldStructures.along(S, f.x, p2[0], float(body[0]) + 64.0)
-	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark))   # RL-243: a barred landmark is passed
+	list = list.filter(func(i): return not WorldBrunt.passes(S, S.buildings[i]))   # a barred landmark is passed only where walls are not solid (RL-519)
 	if list.is_empty():
 		return false
 	var hr: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, p2[0], p2[1], f.z, float(body[0]), float(body[1]), float(body[2]), true)

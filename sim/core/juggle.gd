@@ -357,7 +357,7 @@ static func _alongFace(S: SimState, f, j, dt: float, nx: float, nz: float) -> bo
 static func _walls(S: SimState, f, j, t1: float, nx: float, ny: float, nz: float) -> bool:
 	var body: Array = WorldLanes.body()
 	var list: Array = WorldStructures.along(S, f.x, nx, body[0] + 64.0)
-	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark) and not (S.meetOn and (j.passed.has(i) or i == f.meetB)))   # RL-243: a barred landmark is passed (and, meeting on, one this send went through, or whose face it's on)
+	list = list.filter(func(i): return not WorldBrunt.passes(S, S.buildings[i]) and not (S.meetOn and (j.passed.has(i) or i == f.meetB)))   # a barred landmark is passed only with the meeting off (RL-519); meeting on, one this send went through, or whose face it's on
 	if list.is_empty():
 		return false
 	var hr: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, nx, ny, nz, body[0], body[1], body[2], true)

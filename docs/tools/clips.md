@@ -13,7 +13,7 @@ That makes the eleven clips Orb sent his friends (GIFs, 480 pixels wide, a few s
 | You want | You run |
 |---|---|
 | One clip | `node tools/clips/make.mjs chase` (the names are in `node tools/clips/make.mjs --list`) |
-| Another format | add `--format webm` (a video; the browser's own recorder makes it, nothing to install) or `--format png` (a numbered picture sequence) |
+| Another format | add `--format webm` (a video; the browser's own recorder makes it, nothing to install) or `--format png` (a numbered picture sequence). A WebM that held a picture is not written: see "Held pictures" |
 | Another build | add `--build orb-first-play-18852c72-72c49cb5` (a kept folder, or part of its name) |
 | Clips of a match you played | `node tools/clips/make.mjs --from-match <your saved match file>` |
 | What a recipe would do, without doing it | add `--dry` |
@@ -81,3 +81,12 @@ node tools/clips/trial-clips.mjs record --build <scratch folder> --out <folder> 
 - **Always probe before recording**, and again after any re-cut of a park: a scene's timing can stop meaning what its caption says.
 - Before a clip is shown: `node tools/flash/check-clip.mjs --clip collapse-normal,collapse-reduced --site <build>/web`, beside the same commit without the parks.
 - Self-test (CI): `node tools/clips/trial-clips-selftest.mjs` (it fails when the capture hook changes under the scene lines).
+
+## Held pictures
+
+The browser's recorder runs in real time. Its own start, or a busy PC, can leave one picture on screen for 1 to 4 seconds, which looks like the game freezing. Two guards (`tools/clips/webm.mjs`, `webm.html`):
+
+- A throwaway recording is made first, so the encoder is warm.
+- The file is read back. It is refused if any picture stays for more than 3 of the clip's own frames (0.15 s at 20 a second), if fewer than 95% of the frames are in it, or if it ends early. The recording is tried 3 times; after that no file is written and the clip is marked FAILED.
+
+GIFs are not affected: each picture's time is written into the file, not taken from the clock.

@@ -1548,7 +1548,7 @@ static func _checkMeet(S: SimState, f, ox: float, oy: float) -> bool:
 			slid = true
 	var body: Array = WorldLanes.body()
 	var list: Array = WorldStructures.along(S, ox, f.x, body[0] + 64.0)
-	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark) and not _passed(f, i) and i != f.meetB)
+	list = list.filter(func(i): return not passes(S, S.buildings[i]) and not _passed(f, i) and i != f.meetB)
 	if list.is_empty():
 		return slid
 	var hr: Dictionary = WorldStructures.sweep(S, list, ox, oy, f.z, f.x, f.y, f.z, body[0], body[1], body[2], true)
@@ -1612,7 +1612,7 @@ static func _checkHitSwept(S: SimState, f, ox: float, oy: float) -> bool:
 		return false   # the launch's chain is over (a rebound, the cap, nothing ahead): the rest of the flight is the ground's
 	var body: Array = WorldLanes.body()
 	var list: Array = WorldStructures.along(S, ox, f.x, body[0] + 64.0)
-	list = list.filter(func(i): return not WorldSettle.noTarget(S.buildings[i].landmark))   # RL-243: a barred landmark is not struck: no hit, bounce, flash, sound or mark; his flight is as if it were not there
+	list = list.filter(func(i): return not passes(S, S.buildings[i]))   # RL-243, walls not solid: no hit, bounce, flash, sound or mark; his flight is as if it were not there
 	if list.is_empty():
 		return false
 	var hr: Dictionary = WorldStructures.sweep(S, list, ox, oy, f.z, f.x, f.y, f.z, body[0], body[1], body[2], true)
@@ -1725,9 +1725,15 @@ static func _sender(S: SimState, f):
 	return f.launchBy if f.launchBy != null else SimRoster.opp(S, f)
 
 
+## Does a sent body pass b as if it were air? Only a barred landmark, and only where walls are not solid (the meeting off; RL-243). With the meeting on an unaimed body hits it like any other building
+## (Legal RL-519). The planner, the computer and staged moves never pick it either way, and blasts, splash, falls and the ground's paths spare it either way (WorldSettle.noTarget).
+static func passes(S: SimState, b) -> bool:
+	return not S.meetOn and WorldSettle.noTarget(b.landmark)
+
+
 ## Resolve one hit on building b at height y on the near edge, and what happens to the fighter.
 static func hit(S: SimState, f, b, y: float, edge: float, dir: float) -> void:
-	if WorldSettle.noTarget(b.landmark):   # RL-243 (a belt for the paths above): a barred landmark is never struck
+	if passes(S, b):   # a belt for the paths above
 		return
 	var by = _sender(S, f)
 	var trav: float = f.launchT
@@ -1883,7 +1889,7 @@ static func _applyHit(S: SimState, f, b, y: float, oc: Dictionary, by, evt: floa
 ## It runs the floors, the core, the occupants, the marks (one for an impact that takes energy, at most repeatMarks, as a hit marks), the once-a-launch splash on the neighbours and the debris, as the brunt's own hit does. It moves no
 ## body, hurts none and sends no building_hit or lodge (SimMeet sends its own; the brunt's legacy building_hit is the meet-off path's). A building gone through is added to the flight's list (f.splashed), as hit does.
 static func take(S: SimState, f, b, y: float, outcome: String, lost: float) -> void:
-	if lost <= 0.0 or not b.alive or WorldSettle.noTarget(b.landmark):
+	if lost <= 0.0 or not b.alive or passes(S, b):
 		return
 	var by = _sender(S, f)
 	var m: float = massOf(b) * _mem(S, b)

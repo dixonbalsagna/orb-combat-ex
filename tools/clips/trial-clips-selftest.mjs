@@ -7,6 +7,7 @@ import { fileURLToPath } from 'node:url';
 import { landsAfter, linger, loadClips, problemsOf, seenIn } from './trial-clips.mjs';
 import { patchClipHook, parkPatches, HOOK_FILE } from './trial-web.mjs';
 import { linkTemplates } from '../lib/userdata.mjs';
+import { judgePictures, pictureTimes, recordWebm } from './webm.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const ROOT = resolve(HERE, '..', '..');
@@ -49,6 +50,33 @@ try {
   ok(parkPatches(t).map((f) => basename(f)).join() === 'z.diff,a.patch,b.patch', 'a park applies its diff first, then its patches by name, and nothing else');
   ok(linkTemplates(join(t, 'data'), { APPDATA: join(t, 'nothing-here') }) === null && !existsSync(join(t, 'nothing-here')) && !existsSync(join(t, 'data')), 'with no templates installed the helper says so (null) and makes nothing');
 } finally { rmSync(t, { recursive: true, force: true }); }
+
+{
+  // held pictures (webm.mjs): files made here as the browser's recorder lays them out, a Segment and a Cluster of unknown size and one SimpleBlock a picture
+  const unknown = [0x01, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff];
+  const cluster = (at, rel) => Buffer.from([0x1f, 0x43, 0xb6, 0x75, ...unknown, 0xe7, 0x82, at >> 8, at & 255, ...rel.flatMap((t) => [0xa3, 0x85, 0x81, t >> 8, t & 255, 0x80, 0x00])]);
+  const webm = (times) => Buffer.concat([Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0x80, 0x18, 0x53, 0x80, 0x67, ...unknown]),
+    ...[0, 1, 2, 3, 4, 5, 6, 7, 8, 9].map((k) => { const of = times.filter((t) => Math.floor(t / 1000) === k); return of.length ? cluster(k * 1000, of.map((t) => t - k * 1000)) : Buffer.alloc(0); })]);
+  const at = (n, edit = (t) => t) => Array.from({ length: n }, (_, i) => edit(i * 50, i)).filter((t) => t !== null);
+  const read = (times) => judgePictures(pictureTimes(webm(times)), { fps: 20, count: 160 });
+  ok(pictureTimes(webm(at(160))).join() === at(160).join(), 'the times of a recording\'s pictures are read back, cluster by cluster');
+  ok(read(at(160)).ok && read(at(160, (t, i) => t + (i % 3) * 20)).ok, 'an even recording and an unsteady one with no stop are accepted');
+  const start = read(at(160, (t, i) => (i > 10 && i < 33 ? null : t))), late = read(at(160, (t) => (t > 4000 && t < 4400 ? null : t)));
+  ok(!start.ok && start.holds.length === 1 && start.holds[0].at === 500 && start.holds[0].ms === 1150 && !late.ok && late.holds[0].at === 4000, `a picture held near the start or later is refused and said where (${start.why})`);
+  ok(!read(at(160, (t, i) => (i % 2 ? null : t))).ok, 'a recording with half its pictures is refused, though none is held long');
+  ok(!read(at(120)).ok && !read(at(160, (t) => t + 400)).ok && !read([]).ok, 'one that ends early, starts late or has no picture is refused');
+  // the recording itself, on a stand-in page: a held take is tried again, and three held takes leave no file
+  const d = mkdtempSync(join(tmpdir(), 'meridian-webm-selftest-'));
+  try {
+    for (let i = 0; i < 160; i++) writeFileSync(join(d, `f-${String(i + 1).padStart(5, '0')}.jpg`), 'x');
+    const page = (takes) => ({ send: async () => null, eval: async (e) => (e === 'window.__webm' ? webm(takes.shift()).toString('base64') : e.startsWith('Boolean') ? true : null) });
+    const held = () => at(160, (t, i) => (i > 10 && i < 33 ? null : t)), out = join(d, 'clip.webm');
+    const second = await recordWebm(page([held(), at(160)]), d, { fps: 20, out });
+    ok(second.tries === 2 && second.pictures === 160 && existsSync(out), 'a held take is thrown away and the next one written');
+    let why = ''; try { await recordWebm(page([held(), held(), held()]), d, { fps: 20, out }); } catch (e) { why = e.message; }
+    ok(/held a picture on all 3 tries/.test(why) && !existsSync(out), 'three held takes write no file, take the older one away and say so');
+  } finally { rmSync(d, { recursive: true, force: true }); }
+}
 
 console.log(fails ? `TRIAL CLIPS: ${fails} check(s) FAILED` : 'TRIAL CLIPS: all checks ok');
 process.exit(fails ? 1 : 0);

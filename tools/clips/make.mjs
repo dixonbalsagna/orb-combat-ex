@@ -9,12 +9,13 @@
 // the hook steps the match one tick at a time and a picture is taken at the ticks the recipe wants. The pictures are cropped and encoded by encode.py (Pillow): GIF under a size limit with one palette, a PNG
 // sequence, or WebM through the browser's own recorder (no encoder to install). Output: homework/Files/clips/<build folder>/, with index.txt: one line a clip. Event windows (launch, crater, building_fall, ko,
 // catch, beam_clash_end ...) are found from the sim's own events, which the hook logs each tick; no picture is looked at.
-import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, appendFileSync, copyFileSync, statSync, mkdtempSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, readdirSync, existsSync, rmSync, appendFileSync, statSync, mkdtempSync } from 'node:fs';
 import { join, resolve, dirname, basename } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { spawnSync } from 'node:child_process';
 import { Cdp, launchBrowser, serve, browserExe } from '../machine/browser.mjs';
+import { recordWebm } from './webm.mjs';
 import { createRequire } from 'node:module';
 import { analyseGif } from '../flash/analyse-gif.mjs';
 const FLASH_V = createRequire(import.meta.url)('../flash/verdict.js');
@@ -202,21 +203,8 @@ export async function openPage(web, words, W, H, limitS, extra = {}) {
 }
 
 async function toWebm(page, preparedDir, r, out) {
-  const names = readdirSync(preparedDir).filter((n) => n.endsWith('.jpg')).sort();
-  writeFileSync(join(preparedDir, 'frames.json'), JSON.stringify({ fps: r.fps, frames: names }));
-  copyFileSync(join(HERE, 'webm.html'), join(preparedDir, 'webm.html'));
-  const server = await serve(resolve(preparedDir));
-  try {
-    await page.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/webm.html` });
-    const deadline = Date.now() + (names.length / r.fps + 60) * 1000;
-    let done = false;
-    while (Date.now() < deadline && !done) { await sleep(500); done = await page.eval('Boolean(window.__webmDone)').catch(() => false); }
-    const err = await page.eval('window.__webmError || null').catch(() => null);
-    if (!done || err) throw new Error(`the browser's recorder did not finish: ${err || 'timed out'}`);
-    const b64 = await page.eval('window.__webm');
-    writeFileSync(out, Buffer.from(b64, 'base64'));
-  } finally { server.close(); }
-  return { file: out, kb: Math.round(statSync(out).size / 1024), frames: names.length, seconds: Math.round((names.length / r.fps) * 10) / 10 };
+  const made = await recordWebm(page, preparedDir, { fps: r.fps, out, log });
+  return { file: out, kb: Math.round(statSync(out).size / 1024), frames: made.frames, seconds: Math.round((made.frames / r.fps) * 10) / 10 };
 }
 
 function indexLine(outDir, name, info, r, extra = '') {

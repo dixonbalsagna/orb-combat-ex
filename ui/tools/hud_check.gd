@@ -180,6 +180,7 @@ func _run() -> void:
 	await _legend_half_rules()
 	await _legend_blink_rules()
 	await _legend_shift_rules()
+	await _lists_apart_rules()
 	await _answer_alert_rules()
 	await _lan_card_rules()
 	await _aura_rules()
@@ -1362,6 +1363,75 @@ func _legend_shift_rules() -> void:
 	hud.queue_free()
 	await process_frame
 	UiData.set_feature("legend_clear", was_clear)
+
+
+# --- lists_apart (QA on the copy of the 26th): after a throw the other player's list, moved off a body, stood on the chase line and neither could be read. Two bodies push the two lists into one place.
+
+func _lists_apart_rules() -> void:
+	var was_clear: bool = UiData.feature("legend_clear")
+	var was_map: bool = UiData.feature("planet_map")
+	UiData.set_feature("legend_clear", true)
+	UiData.set_feature("planet_map", false)   # both columns the same height, so the two lists can meet
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	hud.set_option("control_hints", "always")
+	var at := [Vector2(-999.0, -999.0), Vector2(-999.0, -999.0)]
+	hud.anchor_fn = func(slot: int) -> Dictionary: return {"pos": at[slot], "h": 400.0, "visible": true}
+	var step := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+	var drawn := func(s: int) -> bool: return hud._l_hints[s].sig != null
+	var box := func(s: int) -> Rect2:   # where the list stands now, worked out here so that the rows also run on a HUD without the rule
+		var r: Rect2 = hud.layout.hints[s]
+		r.position.x += float(hud._lc_dx[s])
+		var lo: Dictionary = hud._legend_o(hud.hub.models[s], s)
+		if lo.has("beside"):
+			lo["beside"] = Rect2((lo["beside"] as Rect2).position + Vector2(float(hud._lc_dx[s]), 0.0), (lo["beside"] as Rect2).size)
+		return UiHints.screen_box(hud.hub.models[s], r, hud.layout.s, lo)
+	var meet := func() -> bool: return drawn.call(0) and drawn.call(1) and box.call(0).intersects(box.call(1))
+	step.call(30)
+	_ok(drawn.call(0) and drawn.call(1) and not meet.call(), "lists apart: with no body in the way each list is drawn in its own column")
+	var home := [box.call(0), box.call(1)]
+	var y: float = (home[0] as Rect2).get_center().y
+	var push := func() -> void:
+		at[0] = Vector2(220.0, y)
+		at[1] = Vector2(900.0, y)
+	push.call()
+	UiData.set_feature("lists_apart", false)
+	step.call(90)
+	_ok(meet.call(), "lists apart: with the switch off the two bodies push both lists into one place, one on the other (%s, %s)" % [str(box.call(0)), str(box.call(1))])
+	UiData.set_feature("lists_apart", null)
+	step.call(2)
+	_ok(not meet.call() and (drawn.call(0) != drawn.call(1)), "lists apart: two lists pushed off their fighters into one place are not drawn on each other: one of them is cut")
+	for who in 2:
+		for s in 2:
+			var m: UiFighterModel = hud.hub.models[s]
+			m.teach = UiData.t("prompt.teach_chase") if s == who else ""
+			m.teach_acts = ["light", "heavy", "signature"] if s == who else []
+			m.teach_left = 100.0 if s == who else 0.0
+		step.call(90)
+		_ok(drawn.call(who) and not drawn.call(1 - who), "lists apart: the list with the chase line wins (player %d's)" % (who + 1))
+	# It comes and goes as a cut, and does not blink: clear of each other for a moment is not enough.
+	at[1] = Vector2(-999.0, -999.0)
+	var shown_at: int = -1
+	for i in range(240):
+		step.call(1)
+		if drawn.call(0):
+			shown_at = i
+			break
+	_ok(shown_at >= int(UiHud.LEGEND_CLEAR_HOLD * 60.0) - 2 and not meet.call(), "lists apart: the cut list is back only after the two have been clear of each other for a moment (frame %d)" % shown_at)
+	at[0] = Vector2(-999.0, -999.0)
+	step.call(120)
+	_ok(drawn.call(0) and drawn.call(1) and box.call(0).position.x == (home[0] as Rect2).position.x and not meet.call(), "lists apart: with the bodies gone both are drawn at home again")
+	UiData.set_feature("legend_clear", was_clear)
+	UiData.set_feature("planet_map", was_map)
+	hud.queue_free()
+	await process_frame
 
 
 # --- UiPrefs: the preferences are read once and written off the HUD's tick (Performance: the 1 to 2 s hitch after player two joins) -----------------------------------------------
@@ -4701,6 +4771,21 @@ func _lan_card_rules() -> void:
 	var gone_card: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("start a new game") and hud._pm_ids().has("menu")
 	hud.pause_menu_choose("resume")
 	_ok(gone_card, "lan match: with the friend gone, the pause card says how to play together again")
+	# A friend who goes silent (sleep, Wi-Fi): the computer takes over, and the card at the end of that run has no Play again. It has to say why.
+	for when in ["before the card", "while waiting for them"]:
+		hud.net_state({"state": "starting"})
+		if when == "before the card":
+			hud.net_state({"state": "gone"})
+			hud.show_pause_menu(true)
+		else:
+			hud.show_pause_menu(true)
+			hud.pause_menu_choose("again")
+			hud.net_state({"state": "gone"})
+		hud.advance(1.0 / 60.0)
+		var shut: Dictionary = hud.pause_menu_plan()
+		var said: String = str(shut["facts_lines"])
+		_ok(said.contains("start a new game") and not said.contains("press Play again") and not hud._pm_ids().has("again") and hud._pm_ids().has("menu"), "lan match over: a friend gone silent %s: no Play again, and the card says how to play together again (%s)" % [when, said])
+		hud.net_state({"state": "starting"})   # the next match: nobody is gone and nothing is waited for
 	# Match over: Play again needs both.
 	hud.net_state({"state": "starting"})
 	hud.show_pause_menu(true)

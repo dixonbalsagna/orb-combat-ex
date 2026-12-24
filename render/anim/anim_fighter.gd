@@ -2800,7 +2800,8 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	_wb_lean.erase("slide")
 	# the beat has its own lean, so the root's turn (a flight's lean, a roll's) goes whole once the beat is in, by the short way round, and the shift that turned it about the body's middle goes with it. Carried
 	# at the layer's weight, a body that had rolled right round stayed tipped by what the weight leaves of a turn, and one that kept the shift hung in the air
-	var full: float = clampf(_sp_w / maxf(float(C.weight), 0.01), 0.0, 1.0)
+	# of the weight the layer is going to, which Reduced motion lowers: a settled beat takes the whole turn out. A share of it flipped the body, the drawing underneath and the sim's roll passing the half turn on different ticks
+	var full: float = clampf(_sp_w / maxf(float(C.weight) * (0.6 if RenderAnim.reduced_motion else 1.0), 0.01), 0.0, 1.0)
 	var back: Quaternion = under.inverse()
 	q[0] = under * Quaternion(Vector3(0, 0, 1), wrapf(2.0 * atan2(back.z, back.w), -PI, PI) * full)
 	if swing:
@@ -2819,7 +2820,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	var arm: Vector3 = Vector3(pel.x, 0.0, 0.0) - (AnimRig.rest_local[1] + hips)
 	q[1] = turn * q[1]
 	root_off = turn * root_off + arm - turn * arm
-	_wb_turn(wrapf(float(f.rot), -PI, PI) * clampf(_sp_w / maxf(float(C.weight), 0.01), 0.0, 1.0))   # the sim's roll is taken back out, as for a flat body; and after the lean, so the lean turns about the ground under him as he is drawn, not as the roll left the pose
+	_wb_turn(wrapf(float(f.rot), -PI, PI) * full)   # the sim's roll is taken back out, as for a flat body; and after the lean, so the lean turns about the ground under him as he is drawn, not as the roll left the pose
 
 
 ## A beat's shape. The ride is three, read by the speed left: fast, half and nearly spent.

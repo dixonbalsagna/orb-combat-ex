@@ -645,7 +645,7 @@ static func damageBuilding(S: SimState, b, d: float, cause, mode: String = "burs
 				S.world.fallFold = 0.0
 		if mode != "implode" or S.world.fallN < float(IMPLODE_EVENT_CAP):
 			S.world.fallN += 1.0
-			SimFx.buildingFall(S, b.idx, b.x, b.z, b.w, b.h, mode, delay, cx, heap, 1.0, b.landmark > 0, _heapR)
+			SimFx.buildingFall(S, b.idx, b.x, b.z, b.w, b.h, mode, delay, cx, heap, 1.0, b.landmark > 0 and not WorldSettle.noTarget(b.landmark), _heapR)   # a barred landmark falls as any building: nothing extra follows (RL-519)
 		else:
 			S.world.fallFold += 1.0
 	else:

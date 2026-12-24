@@ -14,6 +14,7 @@ extends "res://sim/world/tools/check_base.gd"
 ##           the same, and the hooks that played in them are counted
 ## A launch is the director's own launch beat (DirMelee.launchBeat, forced as the brawl's launcher is) when it picks the
 ## candidate, else DirLaunch.doLaunch with the planner's own plan for it (chooseLaunch's candidate). Both are counted.
+## Every match here is a duel, asked for in the setup. Each part fails when it met nothing to test.
 ##   godot --headless --path . --script res://sim/world/tools/flighthooks_probe.gd
 ## Exit code 1 on any FAIL.
 
@@ -36,6 +37,10 @@ func ok(cond: bool, what: String) -> void:
 func _init() -> void:
 	DirLaunch.forceBiome = 1
 	WorldContact.hookLogOn = true
+	var M := SimCore.createSim()
+	SimCore.newMatch(M, 1, {}, _setup(int(SEEDS[0]), 0))
+	ok(not M.hordeOn, "mode: a duel")
+	SimCore.dispose(M)
 	var spots: Dictionary = _spots()
 	var plays: Dictionary = {}
 	for nm in NAMES:
@@ -54,7 +59,7 @@ func _init() -> void:
 
 
 func _setup(sd: int, touch: int) -> Dictionary:
-	return {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false}
+	return {"planet": sd, "touch": touch, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "horde": false}   # a duel: the two fighters this launches and watches (Orb's data deals Pile-On by default)
 
 
 func _pose(S: SimState, x: float, sg: float) -> void:
@@ -437,5 +442,5 @@ func _repeat() -> void:
 		var parts: PackedStringArray = []
 		for k in played:
 			parts.append("%s %d" % [k, int(played[k])])
-		ok(same, "repeat%s: the switch on, 8 gen 2 AI matches run twice: %d state hashes, all the same; hooks played in them: %s" % [
+		ok(same and not played.is_empty(), "repeat%s: the switch on, 8 gen 2 AI matches run twice: %d state hashes, all the same; hooks played in them: %s" % [
 			(" with the intro" if intro else ""), n, ", ".join(parts) if not parts.is_empty() else "none"])

@@ -189,6 +189,8 @@ func keep(S: SimState) -> void:
 func step(S: SimState) -> void:
 	keep(S)
 	tick += 1
+	if _places_of != S.buildings.size():
+		_bucket_places(S)      # the houses by where they stand, made before any slab asks: a few ms, not to be spent in the frame a trench starts
 	for i in range(mini(tracks.size(), S.fighters.size())):
 		var f = S.fighters[i]
 		# on the ground and skidding: not in the air, not on its feet (two lines, never a trench), not yet rolling (a thin furrow)

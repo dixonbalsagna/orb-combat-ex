@@ -13,6 +13,7 @@ import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { engine, godotExe } from './trial-web.mjs';
 import { openPage, runScene, stripStates } from './make.mjs';
+import { recordWebm } from './webm.mjs';
 import { analyseGif } from '../flash/analyse-gif.mjs';
 import { createRequire } from 'node:module';
 const FLASH_V = createRequire(import.meta.url)('../flash/verdict.js');
@@ -156,7 +157,7 @@ async function record(build, clips, out, { normal = false } = {}) {
   mkdirSync(out, { recursive: true });
   const work = mkdtempSync(join(tmpdir(), 'meridian-trial-'));
   const op = await openPage(web, WORDS, W, H, 3600);
-  const made = [], webm = [];
+  const made = [], webm = [], held = [];
   try {
     // a throwaway start first: the page's first match shows the "joined" note for the second scripted pad, which is no part of any clip
     await op.page.eval(`window.__clipScript = ${JSON.stringify(JSON.stringify(clips[0].segments[0].scene))}`);
@@ -187,19 +188,8 @@ async function record(build, clips, out, { normal = false } = {}) {
     }
     // the browser's own recorder makes the WebM (real time, nothing to install): after the last scene, since it takes the page
     for (const w of webm) {
-      const names = readdirSync(w.prep).filter((x) => x.endsWith('.jpg')).sort();
-      writeFileSync(join(w.prep, 'frames.json'), JSON.stringify({ fps: FPS, frames: names }));
-      copyFileSync(join(HERE, 'webm.html'), join(w.prep, 'webm.html'));
-      const { serve } = await import('../machine/browser.mjs');
-      const server = await serve(w.prep);
-      try {
-        await op.page.send('Page.navigate', { url: `http://127.0.0.1:${server.address().port}/webm.html` });
-        const deadline = Date.now() + (w.seconds + 90) * 1000;
-        let done = false;
-        while (Date.now() < deadline && !done) { await new Promise((r) => setTimeout(r, 500)); done = await op.page.eval('Boolean(window.__webmDone)').catch(() => false); }
-        if (!done) throw new Error(`${w.name}: the browser's recorder did not finish`);
-        writeFileSync(join(out, `${w.name}.webm`), Buffer.from(await op.page.eval('window.__webm'), 'base64'));
-      } finally { server.close(); }
+      try { await recordWebm(op.page, w.prep, { fps: FPS, out: join(out, `${w.name}.webm`), log }); }
+      catch (e) { held.push(`${w.name} | WebM FAILED: ${e.message}`); }
     }
   } finally {
     try { op.page.close(); } catch { /* gone */ }
@@ -209,9 +199,10 @@ async function record(build, clips, out, { normal = false } = {}) {
   }
   const trial = existsSync(join(build, 'trial.json')) ? JSON.parse(readFileSync(join(build, 'trial.json'), 'utf8')) : {};
   const lines = [`commit ${String(trial.commit || '?').slice(0, 8)}, switches ${(trial.switches || []).join(', ')}, parks: ${[...new Set((trial.parks || []).map((p) => p.file.split('/').slice(0, -1).join('/')))].join(', ') || 'none'}; Reduce flashing ${normal ? 'OFF' : 'ON'}`,
-    ...made.map((m) => `${m.name} | ${m.seconds} s | gif ${m.kb} KB | flash check of the GIF: ${m.flash}`)];
+    ...made.map((m) => `${m.name} | ${m.seconds} s | gif ${m.kb} KB | flash check of the GIF: ${m.flash}`), ...held];
   writeFileSync(join(out, normal ? 'index-normal.txt' : 'index.txt'), `${lines.join('\n')}\n`);
   for (const l of lines) log(l);
+  if (held.length) throw new Error(`${held.length} WebM(s) not made (the GIFs are): ${held.join('; ')}`);
   return made;
 }
 

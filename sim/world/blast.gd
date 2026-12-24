@@ -144,6 +144,12 @@ static func shotBuilding(S: SimState, slot: int, kind: String, power: float, b, 
 	var res := {"outcome": "hit", "dmg": dmg, "levelled": false}
 	var sp: float = maxf(SimDetMath.hypot(vx, vy), 0.000001)
 	SimFx.shake(S, float(k.shake) * 0.5, x, z)
+	if WorldSettle.noTarget(b.landmark):   # RL-242, RL-519: a barred landmark takes no blast, a direct hit included: the shot ends on it as on any wall, and nothing of it is harmed
+		res.dmg = 0.0
+		res.outcome = "chip"
+		SimFx.debris(S, x, y, 2, "#77808f", 300.0, z)
+		SimFx.ring(S, x, y, float(k.ringR) * 0.5, "#ffffff", 0.3, 8.0, z)
+		return res
 	if b.wear >= 0.0:   # nothing has shown yet: the damage piles into the pool (scorch marks only) until a quarter of the hit points
 		b.wear += dmg
 		if b.wear < float(D.chip.threshold) * b.maxhp:

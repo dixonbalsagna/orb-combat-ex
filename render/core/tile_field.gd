@@ -2563,14 +2563,22 @@ func _body_at(e: Array, own: bool) -> Array:
 func _body_place(f: Array) -> Array:
 	var fx: float = SimWrap.wrap(float(f[0]))
 	var fc: int = int(floor(fx / SimConst.COL))
-	return [fc, fx / SimConst.COL - float(fc), dir_at(fx, float(f[1]), _S.frame), float(f[2])]
+	return [fc, fx / SimConst.COL - float(fc), dir_at(fx, float(f[1]), _S.frame), float(f[2]) - strip_at(_S, fx)]   # (the strip's own marks aren't in the tiles: the vertex stage lays them on, and the match has them in his height)
 
 
 ## The ground the match has at strip x, store and all, as WorldTerrain.groundY reads it.
 static func sim_under(S: SimState, x: float) -> float:
 	var c: float = SimWrap.wrap(x) / SimConst.COL
 	var fc: int = int(floor(c))
-	return SimField.col(S, posmod(fc, SimConst.NC)) * (1.0 - (c - float(fc))) + SimField.col(S, posmod(fc + 1, SimConst.NC)) * (c - float(fc))
+	return SimField.col(S, posmod(fc, SimConst.NC)) * (1.0 - (c - float(fc))) + SimField.col(S, posmod(fc + 1, SimConst.NC)) * (c - float(fc)) + strip_at(S, x)
+
+
+## What the strip's own marks add there (S.deform): fallen buildings' rubble and craters where World keeps them off its store, nothing where the store has them all.
+## Left out of sim_under until 2026-12-24: whoever stood on a heap was drawn as high over it again as the heap is.
+static func strip_at(S: SimState, x: float) -> float:
+	var c: float = SimWrap.wrap(x) / SimConst.COL
+	var fc: int = int(floor(c))
+	return lerpf(S.deform[posmod(fc, SimConst.NC)], S.deform[posmod(fc + 1, SimConst.NC)], c - float(fc))
 
 
 ## ... read once a frame for both: his column, his place across it, the lift there and the ground he stands on. bowls: WorldStore.bowlsAt at his direction.

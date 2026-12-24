@@ -2,7 +2,7 @@
 <canvas id="c"></canvas>
 <script>
 // The clip kit's WebM step (tools/clips/make.mjs --format webm): the prepared frames (frames.json: { fps, frames: [names] }) drawn to a canvas at their frame rate and recorded by the browser's own MediaRecorder
-// (no encoder to install). The result is read by the driver as window.__webm (base64) once window.__webmDone is true. Real time: a 5 s clip takes 5 s.
+// (no encoder to install). A throwaway recording goes first: the encoder's own start held the first picture for 1 to 4 s (webm.mjs reads the file and refuses a held one). The result is read by the driver as window.__webm (base64) once window.__webmDone is true. Real time: a 5 s clip takes 5 s.
 (async () => {
   try {
     const meta = await (await fetch('frames.json')).json();
@@ -12,6 +12,11 @@
     const g = c.getContext('2d');
     const stream = c.captureStream(0), track = stream.getVideoTracks()[0];
     const mime = ['video/webm;codecs=vp9', 'video/webm;codecs=vp8', 'video/webm'].find((m) => MediaRecorder.isTypeSupported(m));
+    // warm-up: recorded and thrown away
+    { const w = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3000000 }), end = new Promise((r) => { w.onstop = r; });
+      w.start();
+      for (let i = 0; i < 40; i++) { g.drawImage(imgs[i % imgs.length], 0, 0); if (track.requestFrame) track.requestFrame(); await new Promise((r) => setTimeout(r, 50)); }
+      w.stop(); await end; await new Promise((r) => setTimeout(r, 500)); }
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 3000000 });
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };

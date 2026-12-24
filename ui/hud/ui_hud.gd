@@ -219,6 +219,8 @@ var _lc_want: Array = [INF, INF]       # legend_clear: that place (as _lc_dx), I
 var _lc_dx: Array = [0.0, 0.0]        # legend_clear: how far this player's legend has moved toward the middle to get off a body (0: at home)
 var _lc_hide: Array = [false, false]  # legend_clear: cut for a body, so it is not drawn
 var _lc_frame: Array = [-9, -9]       # legend_clear: the HUD frame it was last asked about; after a gap nothing of it was on the screen, so it takes its place at once
+var _lc_yield: Array = [false, false]   # lists_apart: this player's list is kept back while it would lie on the other's
+var _lc_yield_t: Array = [0.0, 0.0]     # lists_apart: seconds the two have been clear of each other
 var _legend_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]   # the legend's own gate (asked for only on a keyboard or a pad, upright)
 var _you_g: Array = [{"a": 0.0, "on": false, "t": -1.0e9}, {"a": 0.0, "on": false, "t": -1.0e9}]      # and the YOU pill's and the touch captions' (asked for on every screen)
 var _cap_open_left: float = 0.0        # seconds the "He is open" caption stays after the launch closes (so it cannot blink)
@@ -1204,6 +1206,7 @@ func _update_layers() -> void:
 		_join_prev_t = 0.0
 	_prev_clock = hub.t_now
 	var you_sig: Array = []
+	var list_sig: Array = [null, null]
 	for m in hub.models:
 		if m.slot < 2:
 			m.you_label = UiHints.you_label(hub.models, m)
@@ -1230,7 +1233,14 @@ func _update_layers() -> void:
 					you_sig.append([m.slot, m.you_label, int(ap.x * 0.5), int(ap.y * 0.5), int(float(an.get("h", 0.0)) * 0.5), int(float(yk["a"]) * 10.0), bool(an.get("visible", true)), bool(yk["compact"]), m.aura.to_html(false), int((ea.get("pos", Vector2.ZERO) as Vector2).x * 0.5), int((ea.get("pos", Vector2.ZERO) as Vector2).y * 0.5)])
 			_quiet_step(m)
 			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or bool(_quiet_on[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
-			_l_hints[m.slot].update_sig(null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) + [int(_lc_dx[clampi(m.slot, 0, 1)])] if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null)
+			var lsig = null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) + [int(_lc_dx[clampi(m.slot, 0, 1)])] if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null
+			if m.slot < 2:
+				list_sig[m.slot] = lsig
+			else:
+				_l_hints[m.slot].update_sig(lsig)
+	_lists_apart(list_sig)
+	for s in mini(2, hub.models.size()):
+		_l_hints[s].update_sig(list_sig[s])
 	_l_you.update_sig(you_sig if not you_sig.is_empty() else null)
 	_update_inset()
 	_join_step(hub.t_now - _join_prev_t, _dt)
@@ -3400,6 +3410,8 @@ func _lan_pause_lines() -> Array:
 	if not lan.in_match:
 		return []
 	if _pm_over:
+		if lan.gone and lan.over != "left":   # gone silent: the computer took over and the card offers no Play again (_lan_hidden), so it says what does
+			return [UiLanFlow.word("gone_again")]
 		match lan.over:
 			"waiting":
 				return [UiLanFlow.word("wait_again")]
@@ -6218,6 +6230,12 @@ func _paint_hints(ci: CanvasItem, slot: int) -> void:
 	if slot >= hub.models.size():
 		return
 	var m: UiFighterModel = hub.models[slot]
+	var at: Array = _legend_at(m, slot)
+	UiHints.draw(ci, m, at[0], layout.s, at[1], _hint_alpha(m))
+
+
+## The rect a seat's list is laid in where it stands now, and what it is planned with: [rect, options]. The painter and lists_apart both read it, so they cannot disagree.
+func _legend_at(m: UiFighterModel, slot: int) -> Array:
 	var hr: Rect2 = layout.hints[slot]
 	var lo: Dictionary = _legend_o(m, slot)
 	if m.form_shown and layout.form[slot].size.y > 0.0 and slot != layout.lift_slot:   # (a lifted legend is above the chip)
@@ -6227,7 +6245,46 @@ func _paint_hints(ci: CanvasItem, slot: int) -> void:
 	hr = Rect2(hr.position + Vector2(float(_lc_dx[clampi(slot, 0, 1)]), 0.0), hr.size)   # legend_clear: off the body, toward the middle
 	if lo.has("beside"):
 		lo["beside"] = Rect2((lo["beside"] as Rect2).position + Vector2(float(_lc_dx[clampi(slot, 0, 1)]), 0.0), (lo["beside"] as Rect2).size)
-	UiHints.draw(ci, m, hr, layout.s, lo, _hint_alpha(m))
+	return [hr, lo]
+
+
+## The box a seat's list takes on the screen where it stands now.
+func _legend_box(slot: int) -> Rect2:
+	var m: UiFighterModel = hub.models[slot]
+	var at: Array = _legend_at(m, slot)
+	return UiHints.screen_box(m, at[0], layout.s, at[1])
+
+
+## lists_apart: two players' lists never lie on each other. Each gets off bodies by its own rule, which looks at the other's column and not at where the other's list has got to, so both can end in one place.
+## The one with the chase line stays (it is true only now), else the one with any line, else the one nearer home; the other is cut, and is back once they have been clear of each other for LEGEND_CLEAR_HOLD.
+func _lists_apart(sigs: Array) -> void:
+	if not UiData.feature("lists_apart") or hub.models.size() < 2 or sigs[0] == null or sigs[1] == null:
+		_lc_yield = [false, false]
+		return
+	var rank: Array = [0, 0]
+	for s in 2:
+		var m: UiFighterModel = hub.models[s]
+		if m.teach != "" and m.teach_left > 0.0:
+			rank[s] = 2 if m.teach == UiData.t("prompt.teach_chase") else 1
+	var lose: int = 1
+	if rank[0] != rank[1]:
+		lose = 0 if rank[0] < rank[1] else 1
+	elif bool(_lc_yield[0]) or bool(_lc_yield[1]):
+		lose = 0 if bool(_lc_yield[0]) else 1
+	elif absf(float(_lc_dx[0])) > absf(float(_lc_dx[1])):
+		lose = 0
+	var room: float = LEGEND_SLACK * layout.s if bool(_lc_yield[lose]) else 0.0
+	var meet: bool = _legend_box(lose).grow(room).intersects(_legend_box(1 - lose))
+	_lc_yield[1 - lose] = false
+	if meet:
+		_lc_yield[lose] = true
+		_lc_yield_t[lose] = 0.0
+	elif bool(_lc_yield[lose]):
+		_lc_yield_t[lose] = float(_lc_yield_t[lose]) + _dt
+		if float(_lc_yield_t[lose]) >= LEGEND_CLEAR_HOLD:
+			_lc_yield[lose] = false
+	if bool(_lc_yield[lose]):
+		sigs[lose] = null
 
 
 ## What a seat's legend is planned with: the options, whether it is the compact one, its columns, and for a full one the room beside the planet map.
