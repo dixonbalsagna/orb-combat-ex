@@ -112,6 +112,7 @@ func _initialize() -> void:
 		quit(2)
 		return
 	if capture_dir != "":
+		RenderTileField.steady_fill = true   # as the web capture hook does: the ground's fill runs by the work done, not by how long a frame took, so the pictures don't depend on the machine's speed; the figures run by the sim's clock
 		UiHud.notice_auto = false   # as the web capture hook does (main.gd, --flashcap): a capture run starts on the scene, with no notice card in front of it. Nobody sees the picture's window (a hidden desktop, a virtual display); the pictures are read by the analyser
 	var jf := FileAccess.open(SOURCES, FileAccess.READ)
 	if jf == null:
@@ -277,6 +278,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var fl = host.vfx.flashes
 	var sm: Dictionary = fl.summary()
 	return {
+		"planet": int(host.setup_used.get("planet", -1)),   # the world this run played: a native reading is set beside the web's only on the same one
 		"scenario": sc, "seed": seed, "slots": [str(host.S.fighters[0].id), str(host.S.fighters[1].id)], "reduced": reduced, "reduced_seen": reduced_seen, "reduce_flashing": rf_seen, "flash_calm": calm_seen, "ticks": host.ticks, "cap": sm["cap"],
 		"rows": fl.log_rows(), "asked": int(sm["granted"]) + int(sm["refused"]), "summary": sm, "events": events.duplicate(), "marks": marks.duplicate(true),
 		"proxy": {"body_hit": {"seconds": RenderLook.HIT_FLASH_S, "worst_per_fighter": [_worst_starts(body_starts[0]), _worst_starts(body_starts[1])], "worst_flashes_per_second": maxi(_worst_starts(body_starts[0]), _worst_starts(body_starts[1])), "starts": [body_starts[0].size(), body_starts[1].size()]}},

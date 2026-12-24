@@ -1,0 +1,40 @@
+extends SceneTree
+## A bench, --nointro or flashcap run plays the mode the menu picked (Tools, 2026-12-24; found by QA on eb0eedee8: _match_setup's early return named no "horde",
+## so on a build with the Pile-On rows every such match was a Pile-On). It calls render/core/main.gd's own _match_setup, without the scene. With nothing
+## picked the setup names no mode, as before, so old bench numbers stay comparable.
+##   godot --headless --path . --script res://tools/smoke/match_setup_check.gd
+
+var bad: int = 0
+
+
+func _check(ok: bool, name: String, got: Variant = null) -> void:
+	if not ok:
+		bad += 1
+	print("%s  %s%s" % ["ok  " if ok else "FAIL", name, "" if ok else "  (got %s)" % str(got)])
+
+
+func _initialize() -> void:
+	var script: GDScript = load("res://render/core/main.gd")
+	for word in ["nointro", "bench", "flashcap"]:
+		var main: Node = script.new()
+		main.args = {word: ""}
+		var none: Dictionary = main._match_setup(4)
+		_check(not (none.has("horde") or none.has("waves") or none.has("pace")), "%s, nothing picked: the setup names no mode, waves or speed" % word, none)
+		_pick(main, {"mode": "versus", "waves": 3, "pace": "slower"})
+		var one: Dictionary = main._match_setup(4)
+		_check(one.get("horde") == false and not one.has("waves") and not one.has("pace"), "%s, one on one picked: the setup says horde false and nothing of the Pile-On" % word, one)
+		_pick(main, {"mode": "horde", "waves": 3, "pace": "slower"})
+		var pile: Dictionary = main._match_setup(4)
+		_check(pile.get("horde") == true and pile.get("waves") == 3 and pile.get("pace") == "slower", "%s, Pile-On picked: horde, its waves and its speed go in" % word, pile)
+		main.free()
+	print("MATCH SETUP CHECK: %d failed" % bad)
+	quit(1 if bad > 0 else 0)
+
+
+func _pick(main: Node, cfg: Dictionary) -> void:
+	if main.has_method("_take_mode"):
+		main._take_mode(cfg)
+		return
+	main._horde = str(cfg.get("mode", "")) == "horde"   # a main without _take_mode: the fields as Start set them
+	main._waves = int(cfg.get("waves", 0))
+	main._pace = str(cfg.get("pace", ""))

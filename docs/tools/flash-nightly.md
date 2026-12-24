@@ -145,3 +145,7 @@ The daily player watch used to ask for the last **successful** run. One known re
 - The watch finds the newest run in which every clip passed that step. More than two days old, or none in the last eight runs, is a **failure**. That run's red or green is a second line: red is a **warning** that names the clips.
 - Nothing about the verdict changes: a clip worse than its record, new, or not read still turns the nightly red, and GitHub still emails about it. The record is not touched.
 - The time caps went up (see `nightly-windows.json`). A runner's speed varies by two to three times from job to job, so a night can still lose a clip; the watch allows one such night.
+
+## The native reading beside the web (2026-12-21)
+
+The job `native` of `flash-nightly.yml` plays the clash window (both modes) in the program itself and reads it with the same analyser (ADR 0016; the EP: one clip window at a time, the web reading beside it until Legal rules). It counts for nothing and cannot turn the night red. Each night: the job summary and `native-reading-<clip>` (numbers only). What the drivers assume: `tools/flash/README.md`.

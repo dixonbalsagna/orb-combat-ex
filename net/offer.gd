@@ -58,6 +58,9 @@ static func check(o) -> String:
 		return "the mode"
 	if su.has("redraw") and not (su.redraw is bool):   # the host's planet was drawn: Play again draws another
 		return "the planet's draw"
+	for k in su:   # the planet's dials (WorldDials; data/biomes/dials.json): a key that begins "dial" is one of the game's own, its step one the data's table holds. WorldDials clamps and casts what it reads, so anything else is refused here, never built as another step
+		if String(k).begins_with("dial") and not _step(String(k), su[k]):
+			return "the planet's dials"
 	if su.has("fights"):
 		var f = su.fights
 		if not ((f is int or f is float) and [1, 2].has(int(f))):
@@ -109,10 +112,20 @@ static func _whole(v) -> bool:
 	return v is int or (v is float and is_finite(v) and v == floorf(v))
 
 
+## A planet dial's key and step: the key one of WorldDials.KEYS, the step a whole number either side of 0, as far as the data's table
+## for that dial goes (dialClimate reads dials.json's "climate"; five numbers are steps -2 to +2). No table: step 0 only.
+static func _step(k: String, v) -> bool:
+	if not (WorldDials.KEYS.has(k) and _whole(v)):
+		return false
+	var table = WorldDials.data().get(k.trim_prefix("dial").to_lower())
+	var most: int = (table as Array).size() >> 1 if table is Array else 0
+	return absf(float(v)) <= most
+
+
 ## A key from the other PC is named in the log only if it is one of the game's setup keys: any other text it sends stays out (Legal's
 ## rule for the LAN log, game numbers only).
 static func _name(k) -> String:
-	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or ["planetSize", "arena", "startKind", "startPicked", "flee", "beamSeg", "cross", "outside", "waves", "pace"].has(k)):
+	if k is String and (NetLan.SETUP.has(k) or NetLan.SETUP2.has(k) or NetLan.SETUP2X.has(k) or WorldDials.KEYS.has(k) or ["planetSize", "arena", "startKind", "startPicked", "flee", "beamSeg", "cross", "outside", "waves", "pace"].has(k)):
 		return String(k)
 	return "keys"
 

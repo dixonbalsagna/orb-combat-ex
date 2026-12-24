@@ -1,22 +1,34 @@
 // Self-test of tools/player-watch.mjs (CD-19): the reading is pure, so each way the live site can disagree with the repository is a fixture. No network. CI runs it.
 //   node tools/player-watch-selftest.mjs
-import { ciNightlyFrom, classify, daysBetween, readJobs, reading } from './player-watch.mjs';
+import { ciNightlyFrom, classify, daysBetween, NOTICE_FILE, readJobs, reading } from './player-watch.mjs';
+import { siteNotice } from './site-notice.mjs';
 import { readFileSync } from 'node:fs';
 import { EXPECTED, READ_STEP } from './flash/nightly-ci.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
-const NOTICE = '<h2>The playable build is offline for now.</h2><p>There is no date for its return.</p>';
+const WORDS = JSON.parse(readFileSync(new URL(NOTICE_FILE, import.meta.url), 'utf8'));
+const NOTICE = siteNotice(WORDS);   // today's notice, built as tools/build-site.mjs builds it
 const GAME = '<script src="index.js"></script><script>engine.startGame({})</script> build 257a766';
 const GAME_NOPIN = '<script src="index.js"></script><script>engine.startGame({})</script>';
 const off = { offline: true, pin: '257a766c26f8766fb09b063864c41c5d8ba64dc0', interim: null };
 const live = { offline: false, pin: '257a766c26f8766fb09b063864c41c5d8ba64dc0', interim: { expires: '2026-11-15' } };
 const gate = { engineFlip: { until: '2026-11-15' } };
 const nightly = (d) => ({ runs: [{ date: d }] });
-const R = (o) => reading({ today: '2026-11-08', gate, nightly: nightly('2026-11-07'), site: off, live: { status: 200, body: NOTICE, pck: 404 }, ...o });
+const R = (o) => reading({ today: '2026-11-08', notice: WORDS, gate, nightly: nightly('2026-11-07'), site: off, live: { status: 200, body: NOTICE, pck: 404 }, ...o });
 const has = (r, level, re) => r.lines.some((l) => l.level === level && re.test(l.text));
 
-check('classify: the notice is offline, the engine page is a game, anything else is other', classify(NOTICE) === 'offline' && classify(GAME) === 'game' && classify('<p>hi</p>') === 'other' && classify('') === 'other');
+const withTag = (tag) => NOTICE.replace('</body>', () => `${tag}</body>`);
+check('the built notice of today reads offline', classify(NOTICE, WORDS) === 'offline');
+check('the same notice with an engine on it does not read offline', classify(withTag('<script src="index.js"></script>'), WORDS) === 'game' && classify(withTag('<a href="index.wasm">x</a>'), WORDS) === 'game');
+check('the same notice with a canvas or a script of any kind reads other; one inside a comment does not count', classify(withTag('<canvas id="c"></canvas>'), WORDS) === 'other' && classify(withTag('<SCRIPT>start()</SCRIPT>'), WORDS) === 'other' && classify(withTag('<!-- <script></script> -->'), WORDS) === 'offline');
+check('a page that lost a line of the notice, or says other words, reads other', classify(NOTICE.replace(/<h2>[^<]*<\/h2>/, ''), WORDS) === 'other' && classify('<h2>The playable build is offline for now.</h2>', WORDS) === 'other');
+check('the words are read from the notice file: changed words and a page built from them read offline, today\'s page does not', (() => { const w = { title: 'T & "U"', blocks: [{ h2: 'New <words>' }, { ul: ['a', 'b'] }] }; return classify(siteNotice(w), w) === 'offline' && classify(NOTICE, w) === 'other'; })());
+{
+  const r0 = R({ live: { status: 200, body: withTag('<canvas></canvas>'), pck: 404 } });
+  check('a canvas on the page while offline: FAIL, and it says why', r0.fail && has(r0, 'FAIL', /it holds a canvas/));
+}
+check('classify: the engine page is a game, anything else is other, and with no notice file nothing reads offline', classify(GAME, WORDS) === 'game' && classify('<p>hi</p>', WORDS) === 'other' && classify(NOTICE, null) === 'other' && classify('') === 'other');
 check('daysBetween counts calendar days', daysBetween('2026-11-08', '2026-11-15') === 7 && daysBetween('2026-11-15', '2026-11-08') === -7 && daysBetween('2026-10-30', '2026-11-08') === 9);
 
 let r = R({});

@@ -22,6 +22,8 @@ extends SceneTree
 ##   waves (rulings-2026-12-20 section 4): the joiner builds the host's wave count, its warning card says it, the match keys hold it, and an
 ##         offer of more than 12 is refused;
 ##   pace (docs/combat/game-speed.md): the same for the host's attack speed, and an offer of a speed this game has no set for is refused;
+##   dials (data/biomes/dials.json): the joiner takes the host's planet-dial step, the match keys hold it, and an offer of a step past the
+##         data's table is refused;
 ##   online (docs/net/plans/online-webrtc.md, part b): the code swap with the WebRTC side a stand-in (FakeRtc: descriptions like the add-on's,
 ##         an in-memory link once each side holds the other's): the host's offer code and the joiner's reply carry only the internet address,
 ##         a paste of junk, of the wrong kind or for an earlier code is refused with its reason, then the warning, the match on both and
@@ -268,6 +270,11 @@ class Tamper extends NetLinkTransport:
 					if op.has("setup"):
 						op.setup["pace"] = "no such set"
 						pk["offer"] = op
+				"dial":
+					var od: Dictionary = (pk.get("offer", {}) as Dictionary).duplicate(true)
+					if od.has("setup"):
+						od.setup["dialClimate"] = 3   # past the data's table
+						pk["offer"] = od
 				"ground", "kind", "noground":
 					var og: Dictionary = (pk.get("offer", {}) as Dictionary).duplicate(true)
 					if og.has("setup"):
@@ -402,6 +409,7 @@ func _initialize() -> void:
 	await _lostRow()
 	await _auraRow()
 	await _wavesRow()
+	await _dialRow()
 	await _paceRow()
 	await _groundRow()
 	await _onlineRow()
@@ -1106,6 +1114,32 @@ func _wavesRow() -> void:
 	_frames([h2, j2], 200, func() -> bool: return j2.hud.lan.card == "failed")
 	var refused: bool = j2.hud.lan.card == "failed" and j2.hud.lan.reason == "files" and j2.link.lan.net.hs.offerWhy == "the waves" and not j2.hud.lan.in_match
 	ok(refused, "waves: an offer of 99 waves is refused before anything is built (card %s, reason %s, why \"%s\")" % [j2.hud.lan.card, j2.hud.lan.reason, j2.link.lan.net.hs.offerWhy])
+	await _done([h2, j2])
+
+
+## The planet's dials (setup.dialCities, dialClimate, dialWater; data/biomes/dials.json): the joiner takes a step the data holds as the host sent
+## it, and both match keys hold it; an offer with a step past the table is refused with the card a player already gets for a bad offer ("files",
+## "the planet's dials"), before anything is built. (The row's arena has no planet: what a step does to a planet is not this check's.)
+func _dialRow() -> void:
+	var p: Array = await _join({"mode": {"dialClimate": -2}})
+	var h: PC = p[0]
+	var j: PC = p[1]
+	_row(j.hud, "game:" + String(p[2]))
+	_frames([h, j], 200, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP)
+	_row(j.hud, "start")
+	_frames([h, j], 120, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
+	var built: bool = int(j.game.host.setup_used.get("dialClimate", 9)) == -2
+	var keyed: bool = h.link.lan.net.hs.matchKey == j.link.lan.net.hs.matchKey and h.link.lan.net.hs.matchKey.contains("\"dialClimate\":-2")
+	ok(built and keyed and h.hud.lan.in_match and j.hud.lan.in_match,
+		"dials: the joiner takes the host's step and both match keys hold it (%s %s; in match %s %s)" % [built, keyed, h.hud.lan.in_match, j.hud.lan.in_match])
+	await _done([h, j])
+	var q: Array = await _join({"mode": {"dialClimate": -2}, "tamper": "dial"})
+	var h2: PC = q[0]
+	var j2: PC = q[1]
+	_row(j2.hud, "game:" + String(q[2]))
+	_frames([h2, j2], 200, func() -> bool: return j2.hud.lan.card == "failed")
+	var refused: bool = j2.hud.lan.card == "failed" and j2.hud.lan.reason == "files" and j2.link.lan.net.hs.offerWhy == "the planet's dials" and not j2.hud.lan.in_match and not h2.hud.lan.in_match
+	ok(refused, "dials: an offer with a step past the data's table is refused before anything is built (card %s, reason %s, why \"%s\")" % [j2.hud.lan.card, j2.hud.lan.reason, j2.link.lan.net.hs.offerWhy])
 	await _done([h2, j2])
 
 

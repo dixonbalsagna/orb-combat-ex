@@ -272,6 +272,8 @@ jobs:
         run: node tools/flash/readings-selftest.mjs
       - name: The native reading's self-test (Legal RL-469, a reading without the guard's printed proof is void, a busy-ended or unproven run is no reading, the tier and renderer and adapter named, the frames deleted after the analyser)
         run: node tools/flash/native-read-selftest.mjs
+      - name: The native nightly window's self-test (its arguments from the nightly's page words, and each assumption that voids a reading)
+        run: node tools/flash/native-window-selftest.mjs
       - name: The guarded window launcher's self-test (the lock, what may open a window, the idle check, the proof's rules, the launcher's --window; the hidden desktop part runs on Windows only)
         run: node tools/machine/window-guard.mjs --self-test
       - name: Pixel run self-test (the real run-pixels.mjs against stand-in capture and analysis, four readings, the folders, the staged seed clips, --sizes, --capture-only)
@@ -919,6 +921,8 @@ jobs:
       # One mode a run through the real main scene, by row name: start menu, players, start, a match, a result card, a rematch, the pause menu and the way back (A-MODES-08). A step that fails fails the job; a run with no result file does too.
       - name: Mode smoke (solo and two people, to a result, a rematch and back to the menu)
         run: 'node tools/smoke/mode-smoke.mjs --godot "$GODOT" --out "${RUNNER_TEMP}/mode-smoke"'
+      - name: Match setup in a bench, nointro or flashcap run (the menu's pick holds, and with nothing picked the setup is as before)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/smoke/match_setup_check.gd'
       - name: Keep the mode smoke results
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1

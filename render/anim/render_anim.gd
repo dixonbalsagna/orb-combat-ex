@@ -408,6 +408,19 @@ static func horde_fresh(S: SimState, f) -> void:
 	fighter(S, f).version = old.version + 1
 
 
+## Pile-On: a body that has gone away (out of the run, not drawn) is not worked on until it is back. On its first tick away its animation state is forgotten, as a slot's new body's is (horde_fresh), so it comes back
+## started afresh on purpose: none of the springs, ragdoll or cue state it left with, frozen part way. The version goes on, so its view writes it anew. A body that has not been built yet is not built.
+static func _rest(S: SimState, f) -> void:
+	var id: int = f.get_instance_id()
+	var old = _fighters.get(id)
+	if old == null or old.resting:
+		return
+	_fighters.erase(id)
+	var af: AnimFighter = fighter(S, f)
+	af.version = old.version + 1
+	af.resting = true
+
+
 ## A felled body was carried to a flight slot (cue horde_carry: actor the flight slot j, text the place k it left; docs/sim/fall-flight-api.md): the sim swapped the two slots' fighter objects. Every pose and bit of animation state
 ## is kept by the fighter object, so the states have swapped with them: nothing is copied, dropped or restarted, and both falls run on (the other body may be one that landed in the flight slot on this very tick). What goes by slot is
 ## set here for both: the input slot, and the versions, put past either's so each slot's view writes the bones of the body it now holds. `AnimFighter.slot` stays as it was built: it only seeds a body's small variations.
@@ -495,6 +508,10 @@ static func solve(S: SimState, f) -> AnimFighter:
 	return af
 
 
+## Bodies given a tick so far (the check of away bodies reads it, and a bench may).
+static var tick_bodies: int = 0
+
+
 ## Each tick's events, from the host (main.gd's drained handler): ticks step the springs, cues start poses, hits start
 ## reactions.
 static func consume(S: SimState, events: Array) -> void:
@@ -525,7 +542,13 @@ static func consume(S: SimState, events: Array) -> void:
 				if _bake_tick(S):   # the incremental bake: a slice of the queue once a drawn frame (docs/animation/incremental-bake.md, tick-cost.md)
 					_log_pair_bake(S)
 				for f in S.fighters:
-					fighter(S, f).on_tick(float(e.dt), bool(e.frozen), S, f)
+					if S.hordeOn and f.out:
+						_rest(S, f)   # Pile-On: an away body is not drawn and gets no work
+						continue
+					var af: AnimFighter = fighter(S, f)
+					af.resting = false
+					tick_bodies += 1
+					af.on_tick(float(e.dt), bool(e.frozen), S, f)
 			"crater":
 				# a crater was dug: a fighter near it feels it (the energy and the distance set how much)
 				for f in S.fighters:

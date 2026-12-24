@@ -55,7 +55,7 @@ extends SceneTree
 ## must say so.
 ## The host's match (PROTO 10): a joiner that adopts builds the host's seed and setup (another seed and touch-down than its own)
 ## and the match plays and agrees; hostile offers (no offer, a seed out of range, a computer player in no slot, an unknown planet
-## size, a setup too big or too deep, three fights) are refused before anything is built. --negative-control: a joiner that
+## size, a setup too big or too deep, three fights, a planet dial past the data's table, of another kind or one the game doesn't have) are refused before anything is built. --negative-control: a joiner that
 ## answers the offer but keeps its own match (NetLan.adoptKeeps) must be refused.
 ## UI's net_state (docs/ui/lan-cards.md section 8): the host waits, hears its friend and starts, and the joiner calls, is ready and
 ## starts; a joining PC that needs the warning holds at join_warning (the host at host_ready) until accept_warning(), then the match
@@ -612,6 +612,14 @@ func _offerRows() -> void:
 	for k in ["no such ground", "anywhere", "", 3, ["folded range"]]:
 		var why: String = NetOffer.check(_withSetup(good, "startKind", k))
 		ok(why == "the kind of ground", "offer: a kind of ground the game doesn't have is refused: %s (said '%s')" % [JSON.stringify(k), why])
+	var stepped: Array = []   # every step the data's table holds, for each of the game's dials, and a whole number sent as a float
+	for k in WorldDials.KEYS:
+		var most: int = (WorldDials.data()[String(k).trim_prefix("dial").to_lower()] as Array).size() >> 1
+		for step in range(-most, most + 1):
+			stepped.append([k, step, NetOffer.check(_withSetup(good, k, step))])
+		stepped.append([k, float(most), NetOffer.check(_withSetup(good, k, float(most)))])
+	var shut: Array = stepped.filter(func(r): return String(r[2]) != "")
+	ok(stepped.size() >= 18 and shut.is_empty(), "offer: every step of each planet dial in the data passes the check (%d tried; refused: %s)" % [stepped.size(), "none" if shut.is_empty() else str(shut)])
 	var deep: Dictionary = good.duplicate(true)
 	deep.setup["assists"] = [[[["x"]]]]
 	var big: Dictionary = good.duplicate(true)
@@ -619,6 +627,11 @@ func _offerRows() -> void:
 		big.setup["k%d" % i] = i
 	var bad: Array = [["no offer", null], ["the seed", _with(good, "seed", -1)], ["the seed", _with(good, "seed", 1.5)], ["the computer players", _with(good, "ai", {"p9": true})],
 		["the planet size", _withSetup(good, "planetSize", "galaxy")], ["the ground", _withSetup(planet, "arena", {"cols": 2401})], ["the kind of ground", _withSetup(good, "startKind", "no such ground")], ["the setup's assists", deep], ["the setup", big], ["the fights", _withSetup(good, "fights", 3)], ["the waves", _withSetup(good, "waves", 0)], ["the waves", _withSetup(good, "waves", 13)], ["the waves", _withSetup(good, "waves", 2.5)], ["the waves", _withSetup(good, "waves", "6")], ["the setup's intro", _withSetup(good, "intro", "x".repeat(200))],
+		# the planet's dials: a step past the data's table, a step that is no whole number, a dial the game doesn't have
+		["the planet's dials", _withSetup(good, "dialClimate", 3)], ["the planet's dials", _withSetup(good, "dialCities", -3)], ["the planet's dials", _withSetup(good, "dialWater", 1000000000)],
+		["the planet's dials", _withSetup(good, "dialClimate", 1.5)], ["the planet's dials", _withSetup(good, "dialClimate", "1")], ["the planet's dials", _withSetup(good, "dialClimate", true)],
+		["the planet's dials", _withSetup(good, "dialClimate", null)], ["the planet's dials", _withSetup(good, "dialClimate", [1])], ["the planet's dials", _withSetup(good, "dialClimate", {"step": 1})],
+		["the planet's dials", _withSetup(good, "dialWeather", 0)], ["the planet's dials", _withSetup(good, "dialclimate", 1)], ["the setup's dialClimate", _withSetup(good, "dialClimate", NAN)],
 		["the setup's keys", _withSetup(good, "a friend's PC", "x".repeat(200))]]   # a key the game doesn't know is not named in the log
 	for row in bad:
 		var built: Array = [0]

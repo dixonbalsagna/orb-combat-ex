@@ -17,21 +17,36 @@ const HERE = fileURLToPath(new URL('.', import.meta.url));
 const DAY = 86400000;
 export const daysBetween = (a, b) => Math.round((Date.parse(`${b}T00:00:00Z`) - Date.parse(`${a}T00:00:00Z`)) / DAY);
 
-/** What a /play/ page body is: 'offline' (the notice: it names itself and holds no engine), 'game' (the engine's page), 'other'. */
-export function classify(body) {
+/** The page's notice file: what tools/build-site.mjs makes the offline /play/ from. The watch reads what the page must say from it, so a change of words needs no change here. */
+export const NOTICE_FILE = 'site-notice-offline.json';
+
+const flat = (s) => String(s).replace(/\s+/g, ' ').trim();
+const pageText = (body) => flat(String(body).replace(/<!--[\s\S]*?-->/g, ' ').replace(/<[^>]*>/g, ' ').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&amp;/g, '&'));
+const wordsOf = (notice) => [notice.title, ...notice.blocks.flatMap((b) => b.ul ?? [b.h2 ?? b.p ?? b.small])].filter((s) => s !== undefined);
+
+/** Why a page body is not the offline notice (empty when it is): it holds a canvas or a script, or it does not say everything the notice file says. Pure. */
+export function noticeProblems(body, notice) {
+  if (!notice || !Array.isArray(notice.blocks) || !notice.blocks.length) return [`tools/${NOTICE_FILE} could not be read`];
+  const out = [], html = String(body || '').replace(/<!--[\s\S]*?-->/g, ' ');
+  for (const tag of ['canvas', 'script']) if (new RegExp(`<${tag}[\\s>/]`, 'i').test(html)) out.push(`it holds a ${tag}`);
+  const said = pageText(html), missing = wordsOf(notice).filter((w) => !said.includes(flat(w)));
+  if (missing.length) out.push(`it does not say ${missing.length} of the notice's lines, the first: "${flat(missing[0]).slice(0, 80)}"`);
+  return out;
+}
+
+/** What a /play/ page body is: 'game' (the engine's page), 'offline' (the notice of the notice file, with no engine, canvas or script), 'other'. */
+export function classify(body, notice) {
   const text = String(body || '');
-  const engine = /index\.js|engine\.startGame|__startGame|\.wasm/.test(text);
-  if (engine) return 'game';
-  if (/offline for now/i.test(text)) return 'offline';
-  return 'other';
+  if (/index\.js|engine\.startGame|__startGame|\.wasm/.test(text)) return 'game';
+  return noticeProblems(text, notice).length ? 'other' : 'offline';
 }
 
 /**
- * The reading, pure: every input is passed in. site: parsed tools/site.json; gate: signature-gate.json; nightly: nightly-seeds.json; live: { status, body, pck, error } of the live /play/ (pck: the status of /play/index.pck);
+ * The reading, pure: every input is passed in. notice: parsed tools/site-notice-offline.json; site: parsed tools/site.json; gate: signature-gate.json; nightly: nightly-seeds.json; live: { status, body, pck, error } of the live /play/ (pck: the status of /play/index.pck);
  * today: YYYY-MM-DD; cfg: { nightlyMaxDays, warnDays }; ciNightly (optional): the scheduled flash reading of main, { last: 'YYYY-MM-DD' of the last run that read every clip, or null, result?: { conclusion, id, red: [clip] }, error? } (CD-09), absent when the
  * repository's runs could not be asked (a local run). Returns { lines: [{ level, text }], fail, state, expect }.
  */
-export function reading({ site, gate, nightly, live, today, cfg = {}, ciNightly }) {
+export function reading({ site, notice, gate, nightly, live, today, cfg = {}, ciNightly }) {
   const maxNight = cfg.nightlyMaxDays ?? 2, warnDays = cfg.warnDays ?? 3;
   const lines = [];
   const add = (level, text) => lines.push({ level, text });
@@ -40,7 +55,7 @@ export function reading({ site, gate, nightly, live, today, cfg = {}, ciNightly 
   if (live.error) state = 'unreachable';
   else if (live.status === 404) state = 'not published';
   else if (live.status >= 500 || live.status === 0) state = 'unreachable';
-  else state = classify(live.body);
+  else state = classify(live.body, notice);
   if (state === 'game' && live.pck === 404) state = 'broken game page (no pack)';
 
   // 1. what /play/ serves, against what the repository says
@@ -49,7 +64,7 @@ export function reading({ site, gate, nightly, live, today, cfg = {}, ciNightly 
     if (state === 'offline') add('OK', `${label}: the take-down holds`);
     else if (state === 'not published') add('OK', `${label}: nothing is served (unpublished by hand)`);
     else if (state === 'game') add('FAIL', `${label}: A GAME IS SERVED while the repository says offline: the take-down did not take. Run takedown.yml (docs/tools/site-interim.md)`);
-    else add('FAIL', `${label}: the page could not be read as the offline notice (${live.error || `HTTP ${live.status}`})`);
+    else add('FAIL', `${label}: the page could not be read as the offline notice (${live.error || (state === 'other' ? noticeProblems(live.body, notice).join('; ') : `HTTP ${live.status}`)})`);
     if (state === 'offline' && live.pck !== undefined && live.pck !== 404 && live.pck !== 0) add('FAIL', `/play/index.pck answers HTTP ${live.pck} while the site reads offline: a game file is served`);
   } else {
     if (state === 'game') add('OK', label);
@@ -164,7 +179,7 @@ async function main() {
   const pck = await get(`${base}play/index.pck`, 'HEAD', 2);
   const live = { status: play.status, body: play.body, error: play.error, pck: pck.error ? undefined : pck.status };
   const ciNightly = await ciNightlyFrom();
-  const r = reading({ site: json('site.json', {}), gate: json('flash/signature-gate.json', {}), nightly: json('flash/nightly-seeds.json', {}), live, today, cfg, ciNightly });
+  const r = reading({ site: json('site.json', {}), notice: json(NOTICE_FILE), gate: json('flash/signature-gate.json', {}), nightly: json('flash/nightly-seeds.json', {}), live, today, cfg, ciNightly });
   if (a.includes('--json')) console.log(JSON.stringify({ today, base, ...r }, null, 1));
   else {
     for (const l of r.lines) console.log(`${l.level.padEnd(4)}  ${l.text}`);

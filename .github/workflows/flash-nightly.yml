@@ -111,3 +111,78 @@ jobs:
             ${{ runner.temp }}/run-pixels.txt
           retention-days: 30
           if-no-files-found: warn
+
+  # The native path beside the web reading (ADR 0016; the EP, 2026-12-21: one clip window at a time, the web reading beside it until Legal rules). The same window of the same clip, played by the program
+  # itself (tools/flash/flash_worst.gd --capture) under a virtual display with Mesa's software GL, and read by the same analyser. It counts for NOTHING: the jobs above give the night's verdict, this one
+  # cannot turn the night red (continue-on-error), and tools/player-watch.mjs does not look at it. What the driver assumes is held by tools/flash/native-window.mjs before the reading, and listed in
+  # tools/flash/README.md. Numbers only are kept; the pictures are deleted by the reader.
+  native:
+    name: Native window ${{ matrix.clip }} (beside the web reading, counts for nothing yet)
+    if: ${{ inputs.ticks == '' }}   # a scheduled run, or by hand with no tick count: a speed trial and a full reading are the web's
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    continue-on-error: true
+    strategy:
+      fail-fast: false
+      matrix:
+        clip: [clash-normal, clash-reduced]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - name: The native window's self-test (each assumption that voids a reading)
+        run: node tools/flash/native-window-selftest.mjs
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: A virtual display and the software GL it needs
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0
+      - name: Play the window, hold the driver's assumptions, read it
+        env:
+          CLIP: ${{ matrix.clip }}
+        run: |
+          mkdir -p "${RUNNER_TEMP}/frames" "${RUNNER_TEMP}/out"
+          line=$(node tools/flash/native-window.mjs "${CLIP}" --args --words "${FLASH_WORDS}")   # on their own lines, so a refusal stops the step (with no arguments the program would play every scene)
+          name=$(node tools/flash/native-window.mjs "${CLIP}" --dir-name)
+          read -r -a args <<< "${line}"
+          dir="${RUNNER_TEMP}/frames/${name}"
+          Xvfb :99 -screen 0 1280x720x24 > "${RUNNER_TEMP}/xvfb.txt" 2>&1 &
+          xvfb_pid=$!
+          sleep 3
+          export DISPLAY=:99
+          start=$(date +%s)
+          set +e
+          timeout 2400 "$GODOT" --path . --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --script res://tools/flash/flash_worst.gd -- "${args[@]}" --capture="${RUNNER_TEMP}/frames" --size=960x540 --out="${RUNNER_TEMP}/out/runs" > "${RUNNER_TEMP}/play.txt" 2>&1
+          code=$?
+          set -e
+          secs=$(( $(date +%s) - start ))
+          kill "${xvfb_pid}" 2>/dev/null || true
+          {
+            echo "### Native window ${CLIP} on ${GITHUB_SHA::8} (beside the web reading; counts for nothing)"
+            echo
+            echo "runner: $(nproc) vCPUs; the program exited ${code} after ${secs} s; arguments: ${args[*]}"
+            echo
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          if [ "${code}" != "0" ]; then tail -n 30 "${RUNNER_TEMP}/play.txt" | tee -a "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"; exit 1; fi
+          run="${RUNNER_TEMP}/out/runs/flash-${dir##*/}.json"
+          set +e
+          node tools/flash/native-window.mjs "${CLIP}" --check "${dir}" --run "${run}" --words "${FLASH_WORDS}" | tee -a "$GITHUB_STEP_SUMMARY"
+          held=${PIPESTATUS[0]}
+          set -e
+          if [ "${held}" = "0" ]; then node tools/flash/native-read.mjs "${dir}" --unproven --clip "${CLIP}" --out "${RUNNER_TEMP}/out/reading.json" | tee -a "$GITHUB_STEP_SUMMARY"; fi
+          echo '```' >> "$GITHUB_STEP_SUMMARY"
+          exit "${held}"
+      - name: Keep the numbers (30 days; no picture is kept)
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: native-reading-${{ matrix.clip }}
+          path: ${{ runner.temp }}/out/reading.json
+          retention-days: 30
+          if-no-files-found: warn

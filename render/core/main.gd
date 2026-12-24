@@ -485,6 +485,8 @@ func _match_built_steps() -> Array:
 
 func _mb_begin() -> bool:
 	_match_ever = true
+	if not manual and (args.has("nointro") or args.has("bench") or args.has("flashcap")):
+		print("match started (nointro, bench or flashcap run): %s" % ("a Pile-On" if host.S.hordeOn else "not a Pile-On"))
 	camera_roll.reset()
 	_drift_t0 = host.S.T
 	if far_on:
@@ -550,11 +552,16 @@ func _mb_attach() -> bool:
 ## match starts from the intro's end state (both entrance craters dug, no pre-clock tick). --bench does the same, so
 ## its frames are a fight's from the first, as they always were. A tool that drives the scene itself never adds
 ## anything, so its matches are the ones its own reference sim plays. (--intro once asked for the intro; it is
-## accepted and does nothing.)
+## accepted and does nothing.) In those runs a mode the menu has picked still holds, with its waves and attack speed; with
+## nothing picked the setup names none of the three, and the build's own switch decides, as it did.
 func _match_setup(seed: int = 0) -> Dictionary:
 	if manual or args.has("nointro") or args.has("bench") or args.has("flashcap"):
 		var plain := _planet_setup()
 		plain.merge(_slots_part())
+		if _mode_picked:
+			plain.merge(_horde_part())
+			plain.merge(_waves_part())
+			plain.merge(_pace_part())
 		return plain
 	var su: Dictionary = {"intro": host.intro_record(seed)}
 	su.merge(_planet_setup())
@@ -580,6 +587,16 @@ func _start_part(setup: Dictionary) -> Dictionary:
 var _ai_level: String = ""
 var _horde: bool = false   # the start menu's mode is Horde (UI: cfg.mode "horde"): every match of the run carries "horde" in its setup (docs/ui/horde-ui.md); Simulation's switch decides whether the sim plays it
 var _size_picked: String = ""   # the menu's size row at the last Start (World's sizes.json): New match keeps it (_planet_setup); "" before any Start
+
+var _mode_picked: bool = false   # a menu Start has named the mode: it holds in a bench, nointro or flashcap run too (_match_setup)
+
+
+## The menu's mode, waves and attack speed, as Start takes them.
+func _take_mode(cfg: Dictionary) -> void:
+	_horde = str(cfg.get("mode", "")) == "horde"
+	_waves = int(cfg.get("waves", 0)) if cfg.has("waves") else 0
+	_pace = str(cfg.get("pace", ""))
+	_mode_picked = true
 
 
 func _ai_part() -> Dictionary:
@@ -1680,9 +1697,7 @@ func _on_menu_started(cfg: Dictionary) -> void:
 	_planet_next = planet_part(cfg)
 	_mark_pick(cfg)
 	_ai_level = str(cfg.get("ai_level", ""))
-	_horde = str(cfg.get("mode", "")) == "horde"
-	_waves = int(cfg.get("waves", 0)) if cfg.has("waves") else 0
-	_pace = str(cfg.get("pace", ""))
+	_take_mode(cfg)
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
 	if bool(cfg.get("intros", true)):

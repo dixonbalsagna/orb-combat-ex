@@ -27,6 +27,7 @@ var gq: Array[Quaternion] = []
 var gp := PackedVector3Array()
 var frame: int = -1
 var version: int = 0                   # bumped by every real solve; a body skips its bone writes when it has this one
+var resting: bool = false               # built afresh when it went away, and not worked on until it is back (RenderAnim.consume)
 var _lag_k: float = -1.0
 var _settle: int = 0
 var _bkey: int = -1

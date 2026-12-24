@@ -7013,7 +7013,7 @@ func _hc_run(carry: bool) -> Dictionary:
 	var j2: int = int(out.slot)
 	for t in range(240):
 		main.frame(1.0 / 60.0)
-		out.same = out.same and RenderAnim.fighter(S, M) == af
+		out.same = out.same and (M.out or RenderAnim.fighter(S, M) == af)   # (once it is out it is not drawn, and its state is let go)
 		out.refilled = out.refilled or (carry and not S.fighters[2].out and S.fighters[2] != M)
 		var P = S.fighters[0]
 		var o = RenderAnim.fighter(S, P)._opponent(S, P)
@@ -7090,7 +7090,7 @@ func _hc_same_tick() -> Dictionary:
 	main.frame(1.0 / 60.0)
 	out.staged = true
 	out.landed_named = landed_named
-	out.same = RenderAnim.fighter(S, A) == afa and RenderAnim.fighter(S, B) == afb
+	out.same = (A.out or RenderAnim.fighter(S, A) == afa) and RenderAnim.fighter(S, B) == afb   # (A has landed and gone out: its state is let go)
 	out.slots = [afa.gslot, b_k, afb.gslot, j]
 	out.kept = is_equal_approx(afa._hd_t0, fall_t0) and afa._hd_ph == 6 and afb._hd_ph == 6 and afb._hd_t0 > fall_t0
 	out.view = views.size() > j and views[j].anim_body != null and views[j].anim_body.applied_version == afb.version and views[j].anim_body.skel.get_bone_pose_rotation(1).angle_to(Quaternion(Vector3(1, 0, 0), 2.7)) > 0.05
@@ -8458,6 +8458,79 @@ func _test_target_body() -> void:
 			off_worst = maxf(off_worst, maxf(x.b[bi].hand.distance_to(y.b[bi].hand), x.b[bi].hd.distance_to(y.b[bi].hd)))
 	_expect(off_worst == 0.0 and str(off_a.hash) == str(off_b.hash), "target body: with the kept-target switch off the seat and the pack are drawn exactly as without the layer (worst %.4f units)" % off_worst)
 	print("target body: %s; squares up %d (longest %d ticks); ready %.2f; flips %d against %d; worst square-up %.1f units" % [" | ".join(lines), seen_sq, longest, float(nb.rdy), seat_flips, ctl_flips, worst_sq])
+
+
+## Pile-On: a body that is away (out of the run, not drawn) gets no work on a tick, and one that comes back is started afresh (docs/animation/pending/away-bodies).
+func _test_away_bodies() -> void:
+	AnimData.load_every_wave()
+	var S: SimState = _hz_start(7)
+	var was_on: bool = RenderAnim.horde_poses
+	RenderAnim.horde_poses = true
+	for i in range(200):
+		main.frame(DT)
+	var worked: int = 0
+	var wanted: int = 0
+	var away_seen: int = 0
+	for i in range(120):
+		var c0: int = RenderAnim.tick_bodies
+		var t0: int = S.tick
+		main.frame(DT)
+		var ticks: int = S.tick - t0
+		worked += RenderAnim.tick_bodies - c0
+		for f in S.fighters:
+			if f.out:
+				away_seen += ticks
+			else:
+				wanted += ticks
+	print("away bodies: %d bodies worked on for %d in play (%d away) over 120 frames of %d slots" % [worked, wanted, away_seen, S.fighters.size()])
+	_expect(away_seen > 0 and wanted > 0, "away bodies: the staged match had %d away and %d in play" % [away_seen, wanted])
+	_expect(worked == wanted, "away bodies: a tick worked on %d bodies where %d were in play" % [worked, wanted])
+	# one goes away and comes back: nothing it was doing comes with it, its view writes it anew, and it is worked on from its first tick back
+	var k: int = -1
+	for i in range(2, S.fighters.size()):
+		if not S.fighters[i].out:
+			k = i
+			break
+	var bad: Array = []
+	if k < 0:
+		bad.append("no pack body was in play")
+	else:
+		var f = S.fighters[k]
+		var old: AnimFighter = RenderAnim.fighter(S, f)
+		old.on_skim(S.T, 800.0)
+		old.debug["left_with"] = 1
+		var ver: int = old.version
+		var was_phase: int = f.hd.phase
+		var at := Vector2(f.x, f.y)
+		f.hd.phase = 0   # away, with no refill booked (the sim books one with hd.t and would bring it straight back)
+		f.hd.t = 0
+		f.out = true
+		SimHorde.park(f)
+		main.frame(DT)
+		var held: AnimFighter = RenderAnim.fighter(S, f)
+		var c1: int = RenderAnim.tick_bodies
+		main.frame(DT)
+		main.frame(DT)
+		if RenderAnim.fighter(S, f) != held:
+			bad.append("it was built again while it stayed away")
+		if not f.out:
+			bad.append("the staged body did not stay away")
+		f.out = false
+		f.hd.phase = was_phase
+		f.x = at.x
+		f.y = at.y
+		main.frame(DT)
+		var back: AnimFighter = RenderAnim.fighter(S, f)
+		if back == old or back.debug.has("left_with"):
+			bad.append("it came back with the state it left with")
+		if back.version <= ver:
+			bad.append("its view would not write it anew (version %d, was %d)" % [back.version, ver])
+		if back.resting:
+			bad.append("it came back still marked as resting")
+		if RenderAnim.tick_bodies <= c1:
+			bad.append("nothing was worked on after it came back")
+	_expect(bad.is_empty(), "away bodies, one gone and back: %s" % str(bad))
+	RenderAnim.horde_poses = was_on
 
 
 func _test_horde_poses() -> void:
@@ -11749,6 +11822,7 @@ const SECTIONS := [
 	"_test_rush_ring",
 	"_test_setback_hop",
 	"_test_horde_arrive",
+	"_test_away_bodies",
 	"_test_target_body",
 	"_test_pack_reel",
 	"_test_flurry_half",
@@ -11797,6 +11871,7 @@ const SECTIONS := [
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
 	"sp": ["_test_slide_proud"],
+	"away": ["_test_away_bodies"],
 	"rr": ["_test_rush_ring", "_test_rush_brace"],
 	"push": [
 		"_test_horde_poses",     # the pack's tells, falls and roof arc: Encounter's phases, World's roof and Simulation's flight slots all land here
@@ -11805,6 +11880,7 @@ const SETS := {
 		"_test_rush_ring",        # the poses kept along a lunge for VFX's copies: Animation's own, about 12 s
 		"_test_rush_brace",       # the braced stop at the end of a lunge: Animation's own, about 12 s
 		"_test_horde_strikes",   # a player's blows on the pack from Encounter's throw and timing; a kept-target change broke these staged blows
+		"_test_away_bodies",     # an away body gets no work on a tick, and comes back afresh: a few seconds
 		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
 		"_test_pack_reel",       # a struck pack body's reels and
 		"_test_flurry_half",     # the flurry's half nudge: they sat red in Orb's state after the pack's pace changed, seen only by a whole run (2026-12-15; about 80 s)
@@ -11849,7 +11925,7 @@ const SECONDS := {
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
 	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
-	"_test_horde_arrive": 12.3, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
+	"_test_horde_arrive": 12.3, "_test_away_bodies": 8.0, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
 	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
 	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,
 	"_test_burst_set": 2.3, "_test_cells": 37.7, "_test_strength_map": 2, "_test_depth": 5.5, "_test_body_tint": 0,
