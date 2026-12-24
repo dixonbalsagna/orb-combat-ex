@@ -101,6 +101,13 @@ var _sky_glows: int = 0                    # the town glows handed to the sky la
 var _glow_seen: Dictionary = {}            # a town's index -> how far its glow has come into this pane's view, 0 to 1 (it comes in over SKY_GLOW_IN_S)
 var _glow_t: float = NAN
 static var calm_ahead: bool = true          # the calm begins with the blow, before the view moves (off only in town_calm_check's control)
+static var calm_even: bool = true           # the ground never changes from a fast view's calm to a throw's in one tick (off only in town_calm_check's control)
+var _earth := [0.0, 0.0, 1.0, 0.2]          # this pane's ground (_earth_calm): how much of the calm is on it, how far by the view's rule (1) and not by a throw's (0), how far it only comes down, the tone it goes toward
+var _earth_out := [0.0, 0.0, 1.0, 0.2]      # ... and as drawn: a second pane's comes back to the first's as they join
+var _earth_t: float = NAN
+var _earth_own: bool = false                # a throw began it, and he hasn't slowed yet
+var _earth_thrown: float = 0.0              # how much of a throw there was at the last frame
+var _earth_mid: float = 0.2                 # that throw's tone
 var own: int = -1                          # in a split, the fighter this pane goes with (main.gd); -1: one view
 var town_run := Vector2.ZERO               # 0 to 1, this frame: this pane's view moves fast past a town, behind the line and in front of it (_town_run)
 var _town_t: float = NAN                    # the match's time at the last frame seen, the places it noted and where they were in the picture
@@ -309,10 +316,9 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	planet.set_calm(flash_calm)
 	planet.set_apart(apart)
 	var fast: Vector2 = _town_run(host, a, cam_x)
-	planet.set_town_run(fast, _town_mid, clampf(SkyDrive.stars_at(fposmod(float(_sky_st.get("p", 0.0)), 1.0)), 0.0, 1.0))
-	var thrown: float = _throw_calm(S)
-	var free: float = fast.y * (1.0 - thrown)
-	planet.set_run(maxf(thrown, fast.y), lerpf(_run_mid, _town_mid * RenderLook.CALM_EARTH, free / maxf(thrown + free, 0.001)), free)   # (the ground, as under a throw; with nobody thrown it only comes down. A groove is dark and pale earth in layers: there both go to the middle, as before)
+	var tone: float = _town_mid if sky_lead == null or sky_lead == self else lerpf(sky_lead._town_mid, _town_mid, _town_own)
+	planet.set_town_run(fast, tone, clampf(SkyDrive.stars_at(fposmod(float(_sky_st.get("p", 0.0)), 1.0)), 0.0, 1.0))
+	_earth_calm(host, a, fast.y, _throw_calm(S), tone)
 	_view_cues(cam, vp)
 	if source == null and host.vfx.enabled and host.vfx.react_enabled:
 		planet.blow_windows(S, host.vfx.react.blowouts)   # the facades' windows go out with VFX's glass
@@ -524,7 +530,7 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 				for k in range(2):
 					var z: float = RenderLook.CALM_FAST_Z[k]
 					px[k] = maxf(px[k], (_pic(Vector3(f.vx * SimConst.DT, cam_rig.position.y + f.vy * SimConst.DT, minf(z, 0.4 * cam_rig.position.z))) - _pic(Vector3(0.0, cam_rig.position.y, minf(z, 0.4 * cam_rig.position.z)))).length())
-			var was: float = town_run.y
+			var was: float = maxf(town_run.x, town_run.y)
 			for k in range(2):
 				var from: Vector2 = RenderLook.CALM_FAST * (RenderLook.CALM_FAST_FRONT if k == 1 else 1.0)
 				if calm_ahead and px[k] >= from.x * 0.5:   # a view that gathers speed is taken at the speed it is about to have
@@ -536,7 +542,7 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 				elif _town_rest[k] > RenderLook.CALM_FAST_HOLD_S:   # two bursts close together are one: it doesn't come and go between them
 					_town_goal[k] = want
 				town_run[k] = move_toward(town_run[k], _town_goal[k], dt * lerpf(RenderLook.CALM_FAST_SOFT, 1.0, smoothstep(from.y, 2.0 * from.y, px[k])) / RenderLook.CALM_FAST_IN_S if _town_goal[k] > town_run[k] else dt / RenderLook.CALM_FAST_OUT_S)
-			if was <= 0.0 and town_run.y > 0.0 and planet.tile_field != null:
+			if was <= 0.0 and maxf(town_run.x, town_run.y) > 0.0 and planet.tile_field != null:
 				_town_mid = _ground_mid(cam_x, focus_z, signf(way), host.S.frame)
 	if dt != 0.0:
 		_town_t = t
@@ -552,6 +558,53 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 	_town_own = minf(_town_own, sky_own) if sky_own < _town_sep else maxf(_town_own, sky_own)
 	_town_sep = sky_own
 	return lead.town_run.lerp(town_run, _town_own)
+
+
+## The ground under this pane's calm. A view that moves fast only brings down what is brighter; a throw takes all of it to the middle tone, up or down, since a groove is dark and pale earth in layers.
+## Whichever begins it keeps it: a blow in a view that is calm already changes nothing on the ground but how far the calm is on. From a still view a throw takes what is pale down as fast as he
+## leaves, and only then brings what is dark up, over CALM_EARTH_TICKS; once he has landed the ground goes over to the view's rule as his calm would have gone (CALM_THROW_BACK). By match time.
+func _earth_calm(host: SimHost, a: float, view: float, thrown: float, tone: float) -> void:
+	if not (flash_calm and RenderSeeThrough.calm):
+		_earth_t = NAN
+		planet.set_run(thrown, _run_mid)
+		return
+	var lead: PaneWorld = sky_lead if sky_lead != self else null
+	var t: float = (float(host.ticks) + a) * SimConst.DT
+	var n: float = (t - _earth_t) / SimConst.DT   # ticks since the last frame
+	if is_nan(_earth_t) or n < 0.0 or n > 6.0:   # a new match, a seek, or a pane that comes on
+		_earth = [0.0, 0.0, 1.0, 0.2]
+		_earth_own = false
+		n = 1.0
+		if lead != null and not is_nan(lead._earth_t):
+			_earth = lead._earth.duplicate()
+			_earth_own = lead._earth_own
+			_earth_mid = lead._earth_mid
+			_earth_thrown = lead._earth_thrown
+			n = 0.0
+	_earth_t = t
+	var was: float = _earth[0]
+	var want: float = maxf(thrown, view)
+	if was <= 0.0:
+		_earth_own = thrown > 0.0
+		_earth_mid = _run_mid
+		_earth = [want, 0.0 if _earth_own else 1.0, 1.0, _run_mid if _earth_own else tone * RenderLook.CALM_EARTH]
+	else:
+		var step: float = n / RenderLook.CALM_EARTH_TICKS
+		_earth_own = _earth_own and thrown >= _earth_thrown
+		_earth[0] = want if _earth_own else minf(want, maxf(view, was + step))
+		if view > 0.0 and thrown < 1.0 and not _earth_own:
+			_earth[1] = move_toward(_earth[1], 1.0, n / RenderLook.CALM_THROW_BACK)
+		if _earth[0] <= was or _earth[1] > 0.0:
+			_earth[2] = move_toward(_earth[2], _earth[1], step)
+		_earth[3] = move_toward(_earth[3], lerpf(_earth_mid, tone * RenderLook.CALM_EARTH, _earth[1]), n * RenderLook.CALM_EARTH_STEP)
+	_earth_thrown = thrown
+	if not calm_even:   # as it was: the rule changes in the tick he moves
+		_earth = [want, 1.0 - thrown, view * (1.0 - thrown), lerpf(_run_mid, tone * RenderLook.CALM_EARTH, 1.0 - thrown)]
+	_earth_out = _earth.duplicate()
+	if lead != null and _town_own < 1.0:
+		for i in range(4):
+			_earth_out[i] = lerpf(lead._earth_out[i], _earth[i], _town_own)
+	planet.set_run(_earth_out[0], _earth_out[3], _earth_out[2], _earth_out[1])
 
 
 ## The middle tone of the ground from here on along the way (on: 1 or -1), on the line and nearer the camera (RenderLook.CALM_THROW_AHEAD, _NEAR).

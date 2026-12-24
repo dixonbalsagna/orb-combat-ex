@@ -2432,6 +2432,8 @@ func _mm_child(parent: Node3D, n: String, mm: MultiMesh, mat: Material = null) -
 var _calm: bool = false              # the grooves are drawn calm (set_calm)
 var _run_fall: float = 0.0          # ... and how far it only comes down
 var _run_sent := Vector2.ZERO        # the throw's calm as last sent (set_run)
+var _run_view: float = 0.0          # ... and how far by the view's rule
+var _town_tone: float = 0.2     # the ground's tone the buildings and plants were last sent (set_town_run)
 var _town_run := Vector2.ZERO   # what the buildings' calm_town was last sent (set_town_run)
 var _apart: float = 0.0              # how much of the ground's step cap the open split has on (set_apart)
 var _drift_sent: float = 0.0         # the slow drift's tan last sent to the ground's materials (set_drift)
@@ -2688,9 +2690,10 @@ func set_calm(on: bool) -> void:
 ## it changes; without Reduce flashing or the key there is none.
 func set_town_run(part: Vector2, mid: float = 0.2, night: float = 0.0) -> void:
 	var v: Vector2 = part if _calm and RenderSeeThrough.calm else Vector2.ZERO
-	if v == _town_run or _bld_mat == null:
+	if (v == _town_run and (mid == _town_tone or v == Vector2.ZERO)) or _bld_mat == null:
 		return
 	_town_run = v
+	_town_tone = mid
 	for m in [_bld_mat, _front_mat]:
 		if m != null:
 			m.set_shader_parameter("calm_town", v)
@@ -2719,6 +2722,7 @@ func _calm_ground() -> void:
 	_calm_steps()
 	_terrain_mat.set_shader_parameter("calm_run", _run_sent)
 	_terrain_mat.set_shader_parameter("calm_fall", _run_fall)
+	_terrain_mat.set_shader_parameter("calm_own", _run_own())
 	_terrain_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
 	_terrain_mat.set_shader_parameter("calm_crater", RenderLook.CALM_CRATER if _calm and calm_crater_on else 0.0)
 	if _cover_mat != null:
@@ -2741,17 +2745,23 @@ func set_apart(part: float) -> void:
 
 
 ## How much of the throw's calm the ground wears (PaneWorld._throw_calm, RenderLook.CALM_THROW), and the luminance it goes toward; fall: how far it only brings down what is brighter
-## (a view that moves fast, RenderLook.CALM_FAST). Sent only when it changes.
-func set_run(part: float, mid: float, fall: float = 0.0) -> void:
-	if _terrain_mat != null and fall != _run_fall:
+## (a view that moves fast, RenderLook.CALM_FAST); view: how far each kind of ground goes toward its own tone as well (CALM_EARTH_OWN). Sent only when it changes.
+func set_run(part: float, mid: float, fall: float = 0.0, view: float = 0.0) -> void:
+	if _terrain_mat != null and (fall != _run_fall or view != _run_view):
 		_run_fall = fall
+		_run_view = view
 		_terrain_mat.set_shader_parameter("calm_fall", fall)
-		_terrain_mat.set_shader_parameter("calm_own", Vector2(RenderLook.CALM_EARTH, RenderLook.CALM_EARTH_OWN))
+		_terrain_mat.set_shader_parameter("calm_own", _run_own())
 	var v := Vector2(part * (RenderLook.CALM_THROW if _calm else RenderLook.CALM_THROW_FULL), mid if part > 0.0 else 0.0)
 	if _terrain_mat == null or v == _run_sent:
 		return
 	_run_sent = v
 	_terrain_mat.set_shader_parameter("calm_run", v)
+
+
+## calm_own as the ground's shader takes it: it multiplies y by calm_fall.
+func _run_own() -> Vector2:
+	return Vector2(RenderLook.CALM_EARTH, RenderLook.CALM_EARTH_OWN * minf(_run_view / maxf(_run_fall, 0.001), 1.0))
 
 
 ## The depth of this pane's focus plane (Camera's dolly; 0: the fighter plane): the rows' haze is measured from it.

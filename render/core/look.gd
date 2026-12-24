@@ -759,7 +759,7 @@ const HOUSE_WIDE: float = 5000.0
 ##   a lit window   at most CALM_PANE over its wall, in relative luminance: x by day, y at night, by the stars
 ##   a wall         at most CALM_WALL.x over a tone: far off the sky's, and it goes down by CALM_WALL.y at most; near the camera CALM_TONE of the ground's, by CALM_WALL_NEAR at most. One
 ##                  tone a building, by the depth of its middle; what a near one loses in light it gains in colour, by CALM_HUE of the share it lost
-##   the ground     CALM_THROW of the way to CALM_EARTH of the middle tone, half its own and half the stretch's (CALM_EARTH_OWN), and only down (under a throw: all the way to the stretch's own, up or down, as without calm_town)
+##   the ground     CALM_THROW of the way to CALM_EARTH of the middle tone, half its own and half the stretch's (CALM_EARTH_OWN), and only down (from a still view, under a throw: all the way to the stretch's own, up or down, as without calm_town)
 ##   trees, bushes, rocks, grass   at most CALM_COVER over the ground's tone low down, and over the tone midway from there to the sky's high up (CALM_TALL)
 ## In a view that is still or slow there is none of it: a town at night is lit as ever.
 const CALM_FAST := Vector2(11.0, 21.0)
@@ -778,6 +778,8 @@ const CALM_HUE: float = 1.0
 const CALM_TONE: float = 0.75            # with CALM_WALL.x over it a pale wall is about as light as the ground it stands on
 const CALM_EARTH: float = 0.76           # so a slate roof and the ground behind it are closer
 const CALM_EARTH_OWN: float = 0.5        # ... half by its own middle tone, half by the stretch's: grass and rock stay two things, closer together
+const CALM_EARTH_TICKS: float = 15.0     # ... and the ground goes from one rule to the other over this many ticks, never in one: a blow in a view already calm lit it up (Tools' night town, 2026-12-23)
+const CALM_EARTH_STEP: float = 0.01      # ... its tone by this much a tick at most
 const CALM_COVER: float = 0.045
 const CALM_TALL := Vector2(120.0, 400.0)   # units over its foot: under x it stands against the ground, over y against the sky
 ## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
