@@ -15,6 +15,8 @@ extends Node
 ## [shader, how the game draws it]: "mesh" (a MeshInstance3D), "multimesh" (a MultiMeshInstance3D, drawn with each
 ## mix of instance colours and custom data, as the effects' pools differ), "canvas" (a CanvasItem). Another director's
 ## effect is added here when it is new (Performance's budget table: "no new first-use hitch").
+## A third word says what the game's own mesh has beside its corners, "uv" or "color", and the warm-up then draws a square made the same way (quad_of). The driver makes a
+## program ready again for a mesh built another way: 16 to 27 ms for a throw's flung earth and 11 to 18 for its slabs, in the first throw of a run (2026-12-24).
 const SHADERS: Array = [
 	["res://render/vfx/shaders/beam.gdshader", "mesh"],          # VFX: the beams (ring tick 279)
 	["res://render/vfx/shaders/beam_glow.gdshader", "mesh"],
@@ -33,7 +35,8 @@ const SHADERS: Array = [
 	["res://render/vfx/shaders/clash_glow.gdshader", "mesh"],      # VFX: the clash's glow (tick 141)
 	["res://render/vfx/shaders/meteor.gdshader", "mesh"],          # VFX: the meteor trail (on by default since GW1a; an empty mesh until a fighter burns)
 	["res://render/vfx/shaders/energy_head.gdshader", "multimesh"],   # VFX: the heads of blasts, charged shots and travelling beams (energy_head.gd)
-	["res://render/vfx/shaders/skid.gdshader", "mesh"],            # VFX: the slabs and sods beside a thrown body's trench (skid_view.gd), first drawn in the middle of a throw
+	["res://render/vfx/shaders/skid.gdshader", "mesh", "color"],   # VFX: the slabs and sods beside a thrown body's trench (skid_view.gd), first drawn in the middle of a throw
+	["res://render/vfx/shaders/plough.gdshader", "multimesh", "uv"],   # VFX: the earth a thrown body throws up (plough_view.gd), first drawn 3 ticks after he is sent
 	["res://render/vfx/shaders/struggle_trial.gdshader", "multimesh"],   # VFX: the beam trial's struggle (struggle_trial_view.gd)
 	["res://render/shaders/particle.gdshader", "multimesh"],     # Rendering: particles
 	["res://render/shaders/flash.gdshader", "multimesh"],        # Rendering: hit flashes
@@ -83,6 +86,7 @@ func start(world: World3D) -> void:
 	if bool(load(LOOK_PROFILE).call("on")):   # VfxLookProfile.on()
 		list.append(LOOK_SHADER)   # the look's program, only while the look is on
 	for e in list:
+		var square: Mesh = quad_of(str(e[2])) if (e as Array).size() > 2 else quad
 		if not ResourceLoader.exists(str(e[0])):
 			continue
 		var sh: Shader = load(str(e[0]))
@@ -93,7 +97,7 @@ func start(world: World3D) -> void:
 		match str(e[1]):
 			"mesh":
 				var mi := MeshInstance3D.new()
-				mi.mesh = quad
+				mi.mesh = square
 				mi.material_override = mat
 				mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 				mi.position = _place(k)
@@ -104,7 +108,7 @@ func start(world: World3D) -> void:
 					mm.transform_format = MultiMesh.TRANSFORM_3D
 					mm.use_colors = flags[0]
 					mm.use_custom_data = flags[1]
-					mm.mesh = quad
+					mm.mesh = square
 					mm.instance_count = 1
 					mm.set_instance_transform(0, Transform3D.IDENTITY)
 					var mmi := MultiMeshInstance3D.new()
@@ -123,9 +127,29 @@ func start(world: World3D) -> void:
 
 
 ## Where the k-th warm-up quad stands: seven a row, a unit apart, 5 units in front of the camera, which sees 3.8 units either side at that depth (75
-## degrees), so 28 entries fit and every one is drawn.
+## degrees), so 35 entries fit and every one is drawn.
 static func _place(k: int) -> Vector3:
 	return Vector3(-3.0 + float(k % 7), WARM_DEPTH - 1.5 + floorf(float(k) / 7.0), -5.0)
+
+
+## A square a unit wide that has its corners and one thing more, as a mesh of the game's own has: "uv" or "color".
+static func quad_of(what: String) -> ArrayMesh:
+	var at := PackedVector3Array([Vector3(-0.5, -0.5, 0.0), Vector3(-0.5, 0.5, 0.0), Vector3(0.5, 0.5, 0.0), Vector3(-0.5, -0.5, 0.0), Vector3(0.5, 0.5, 0.0), Vector3(0.5, -0.5, 0.0)])
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = at
+	if what == "uv":
+		var uv := PackedVector2Array()
+		uv.resize(at.size())
+		arr[Mesh.ARRAY_TEX_UV] = uv
+	else:
+		var col := PackedColorArray()
+		col.resize(at.size())
+		col.fill(Color.WHITE)
+		arr[Mesh.ARRAY_COLOR] = col
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return mesh
 
 
 func _process(_delta: float) -> void:

@@ -22,7 +22,7 @@ const KEEP: int = 2                    # a drawn quad is freed this many frames 
 ## is up and the bar has moved through the quick ones first.
 const HEAVY: Array = ["terrain", "water", "building", "cover"]
 
-var jobs: Array = []                   # [material, kind, use_colors, use_custom_data]: each distinct program the boot draws
+var jobs: Array = []                   # [material, kind, use_colors, use_custom_data, what its mesh has (RenderWarmup.quad_of; "": the plain quad)]: each distinct program the boot draws
 var progress: float = 0.0              # the share of the jobs drawn, 0 to 1
 var frame_ms: Array = []               # each boot frame's length (the probe's record)
 var _vp: SubViewport
@@ -64,11 +64,12 @@ func compile(panes: Array, world: World3D) -> void:
 			continue
 		var mat := ShaderMaterial.new()
 		mat.shader = sh
+		var what: String = str(e[2]) if (e as Array).size() > 2 else ""
 		if str(e[1]) == "multimesh":
 			for f in [[false, false], [true, false], [false, true], [true, true]]:
-				_add(seen, mat, "multimesh", f[0], f[1])
+				_add(seen, mat, "multimesh", f[0], f[1], what)
 		else:
-			_add(seen, mat, str(e[1]), false, false)
+			_add(seen, mat, str(e[1]), false, false, what)
 	# The quick ones first, the heavy ones last (the order they were found in otherwise).
 	var light: Array = []
 	var heavy: Array = []
@@ -194,28 +195,29 @@ static func _mesh_mats(mesh: Mesh) -> Array:
 
 
 ## One job per program: a shader material's shader (its materials share one), any other material itself, by how it is drawn.
-func _add(seen: Dictionary, m: Material, kind: String, colors: bool, custom: bool) -> void:
+func _add(seen: Dictionary, m: Material, kind: String, colors: bool, custom: bool, what: String = "") -> void:
 	if m == null:
 		return
 	var who = (m as ShaderMaterial).shader if m is ShaderMaterial else m
 	if who == null:
 		return
-	var key: String = "%d|%s|%d|%d" % [who.get_instance_id(), kind, int(colors), int(custom)]
+	var key: String = "%d|%s|%d|%d|%s" % [who.get_instance_id(), kind, int(colors), int(custom), what]
 	if seen.has(key):
 		return
 	seen[key] = true
-	jobs.append([m, kind, colors, custom])
+	jobs.append([m, kind, colors, custom, what])
 
 
 func _draw(j: Array, i: int) -> Node:
 	var pos := Vector3(-4.0 + 0.25 * float(i % 32), DEPTH + 0.25 * float(i >> 5), -5.0)
+	var square: Mesh = _quad if str(j[4]) == "" else RenderWarmup.quad_of(str(j[4]))
 	match str(j[1]):
 		"multimesh":
 			var mm := MultiMesh.new()
 			mm.transform_format = MultiMesh.TRANSFORM_3D
 			mm.use_colors = bool(j[2])
 			mm.use_custom_data = bool(j[3])
-			mm.mesh = _quad
+			mm.mesh = square
 			mm.instance_count = 1
 			mm.set_instance_transform(0, Transform3D.IDENTITY)
 			var mmi := MultiMeshInstance3D.new()
@@ -233,7 +235,7 @@ func _draw(j: Array, i: int) -> Node:
 			return r
 		_:
 			var mi := MeshInstance3D.new()
-			mi.mesh = _quad
+			mi.mesh = square
 			mi.material_override = j[0]
 			mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 			mi.position = pos
