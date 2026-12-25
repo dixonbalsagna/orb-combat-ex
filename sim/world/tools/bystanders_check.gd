@@ -83,6 +83,40 @@ func of_class(S: SimState, cls: int):
 	return null
 
 
+## A fighter near a lived-in house empties it before anything is struck (WorldCollateral.warn; bystanders.warnBh, 8 here): off, nobody moves; on, its people run and none are hurt or counted, a house out of range
+## keeps its people, and a fighter high over it warns nobody.
+func _warned() -> void:
+	var was: float = WorldCollateral.WARN_R
+	var rows: Array = []
+	for row in [[0.0, 0.0], [600.0, 0.0], [600.0, 900.0]]:   # [the range, the fighters' height over the ground]
+		WorldCollateral.WARN_R = row[0]
+		var S := fresh(1)
+		low(S)
+		var b = populated(S, 4.0)
+		var away = null
+		for o in S.buildings:
+			if o.alive and o.popAlive >= 4.0 and not WorldCollateral.isFar(S, o.idx) and absf(SimWrap.sdx(o.x, b.x)) > 4000.0:
+				away = o
+				break
+		for f in S.fighters:
+			f.x = b.x
+			f.vx = 0.0
+			f.y = WorldTerrain.groundY(S, b.x) + float(row[1])
+		var in0: float = b.popAlive
+		var a0: float = away.popAlive if away != null else 0.0
+		var before: Array = snap(S)
+		WorldCollateral.warn(S) if WorldCollateral.WARN_R > 0.0 else WorldCollateral.tick(S)
+		var ran: float = 0.0
+		for e in evac_events(S):
+			if int(e.b) == b.idx:
+				ran += float(e.n)
+		rows.append([ran, in0, b.popAlive, away != null and away.popAlive == a0, raised(S, before).size(), S.world.casualties])
+	WorldCollateral.WARN_R = was
+	ok(rows[0][0] == 0.0 and rows[0][2] == rows[0][1], "warn off: a fighter beside a house moves nobody (%s)" % str(rows[0]))
+	ok(absf(rows[1][0] - rows[1][1]) < 1.0e-6 and rows[1][2] == 0.0 and rows[1][3] and rows[1][4] == 0 and rows[1][5] == 0.0, "warn on: all %.0f ran, a house out of range kept its people, no meter rose, nobody counted (%s)" % [rows[1][1], str(rows[1])])
+	ok(rows[2][0] == 0.0, "warn on, a fighter 900 units up: nobody moves (%s)" % str(rows[2]))
+
+
 ## Bring down up to n of the standing buildings within r of x (the nearest first), as a blow would.
 func bring_down(S: SimState, x: float, r: float, cause, n: int) -> void:
 	var rows: Array = []
@@ -162,6 +196,7 @@ func _pass(label: String, pinned: bool) -> void:
 	if not pinned:
 		ok(S0.planetGen == 3 and S0.buildings.size() > 3000 and S0.powerOn, "the unpinned pass is the world players get: the round planet at generation 3 with the places on the whole planet (%d buildings) and the energy model on" % S0.buildings.size())
 	var ran_total: float = 0.0
+	_warned()
 	# ---- 1. scatter: nothing rises, nobody is removed
 	for seed_ in [1, 2, 3]:
 		for who in [0, 1, -1]:

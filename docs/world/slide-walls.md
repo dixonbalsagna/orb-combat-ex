@@ -9,6 +9,8 @@ With the walls on (the meeting, `S.meetOn`), each tick of a skid or tumble is sw
 
 **A Pile-On pack body** breaks a front-row building or leaves it alone, never wears it, at any tier: only when a player sent it, at 900 u/s or more into the face (`WorldBrunt.houseBreakSpeed`), and the meeting would put it through. A plain fall, a landing or a light pop passes in front. Walls standing on the line are met as before.
 
+**One bounce.** A body that has come off a front-row house meets, for the rest of that send, only a front-row house it would go through, so it can't rattle between two of them.
+
 | Slider's speed (into the face) | House | Low tower | Tall tower |
 | :--- | :--- | :--- | :--- |
 | Through | 900 or more: it falls | about 2,000: it falls | about 3,500: it falls |

@@ -55,6 +55,8 @@ static func _static_init() -> void:
 		FLING_HI = float(bys.flingSpeed[1])
 		BOUNCES_MAX = int(bys.bouncesMax)
 		UP_WITHIN_S = float(bys.upWithinSec)
+		WARN_R = float(bys.get("warnBh", 0.0)) * BODY_H
+		_warnData = WARN_R
 	dataHash = str(text.hash())
 
 
@@ -71,6 +73,10 @@ static func normPeople(S: SimState) -> float:
 	return S.world.present if METER_NORM == "present" and S.world.present > 0.0 else S.world.pop0
 # ---- the district flight: while the window is over budget (or the ceiling is reached) and a heavy event was recent ----
 static var EVAC_R: float = 600.0           # buildings this close to the latest heavy event empty: bystanders.scatterBh body heights (8 x 75 units), data/biomes/collateral.json
+static var WARN_R: float = 0.0           # a fighter this close to a lived-in building, and no higher over its ground, empties it (warn): bystanders.warnBh body heights; 0 off
+static var _warnData: float = 0.0
+const WARN_LEAD_S: float = 1.0          # ... and as much further ahead as they travel in this long, up to twice WARN_R
+const WARN_EVERY: int = 6               # ticks between looks
 const EVAC_RATE: float = 0.30          # of a building's remaining people per second
 const FLIGHT_MAX: float = 0.4          # the district flight takes at most this share of a building's people over a match
 const EVAC_ACTIVE_S: float = 8.0       # the flight goes on for this long after the latest heavy event
@@ -503,6 +509,30 @@ static func _trauma(S: SimState) -> void:
 				f.menace = SimMathx.jmin(100.0, f.menace + (f.md.menaceBreak if e.type == "region_broken" else f.md.menaceBrink))
 
 
+## Bystanders run before the fight reaches them (Orb: people are never hurt, they scatter; the EP, 2026-12-25). A fighter within WARN_R of a lived-in building, and no higher over its ground, empties it at once;
+## one travelling fast looks as far ahead as they will get. They run from them and are gone indoors elsewhere: no shelter is chosen (it could be filled and emptied again as the fight moves on). No heavy event, no
+## meter, no count of anyone hurt, no draw from S.rng.
+static func setWarn(on: bool, bh: float) -> void:   # the netcode's trial setup: the warning distance on in this process, or back to the data's
+	WARN_R = bh * BODY_H if on else _warnData
+
+
+static func warn(S: SimState) -> void:
+	for f in S.fighters:
+		if f.out or f.y - WorldTerrain.groundY(S, f.x) > WARN_R:
+			continue
+		var lead: float = clampf(f.vx * WARN_LEAD_S, -2.0 * WARN_R, 2.0 * WARN_R)
+		var x: float = SimWrap.wrap(f.x + 0.5 * lead)
+		var r: float = WARN_R + 0.5 * absf(lead)
+		for bi in WorldStructures.near(S, x, r):
+			var b = S.buildings[bi]
+			if not b.alive or b.popAlive <= 0.0 or isFar(S, bi) or absf(SimWrap.sdx(x, b.x)) - b.w / 2.0 > r:
+				continue
+			var n: float = b.popAlive
+			b.popAlive = 0.0
+			S.world.evacuated += n
+			SimFx.evacuate(S, bi, b.x, n, f.x, "scatter", -1.0)
+
+
 ## Once per unfrozen tick: advance the window, report the state once a second, and run the district flight.
 static func tick(S: SimState) -> void:
 	var w: SimState.World = S.world
@@ -513,6 +543,8 @@ static func tick(S: SimState) -> void:
 	if sec > int(w.stateT):
 		w.stateT = float(sec)
 		SimFx.collateralState(S, room(S), budget(S), ceilingLeft(S), isOver(S))
+	if WARN_R > 0.0 and S.tick % WARN_EVERY == 0:
+		warn(S)
 	if w.heavyX < 0.0 or S.T - w.heavyT > EVAC_ACTIVE_S:
 		return
 	var dt: float = S.dt

@@ -62,6 +62,7 @@ const MARK_HOUSE: int = -2                 # ... and a -2 for each house
 const MARK_THROWN: int = -4                # ... and one -4 on a player's throw along the ground, with trench.json plow on: how it meets a crater (WorldContact)
 const MARK_LANDED: int = -5                # ... and one -5 once that thrown body has had its first touch of the ground: a skip off water before it is not one (WorldContact)
 const MARK_ROOF: int = -3                  # ... and one -3 on a launch aimed down into a roof (the roof send)
+const MARK_CAUGHT: int = -6               # ... and one -6 once a body has come off a house of the front row: for the rest of this send the reach meets only what it would go through
 const MARK_PASS: int = -500000             # ... and MARK_PASS minus a building's index on a flight that went through it with the projectile meeting on (S.meetOn): it is not met again
 const MARK_DOWN: int = -100000             # ... and MARK_DOWN minus how far from its first touch a thrown body last came down again (WorldContact, the deeper trench: its stretch starts there)
 const MARK_UP: int = -200000               # ... and MARK_UP minus how far from its first touch it last left the ground
@@ -1598,6 +1599,8 @@ static func _checkMeet(S: SimState, f, ox: float, oy: float) -> bool:
 			f.vy = 0.0
 			endFlight(S, f)
 		_:
+			if not S.depthOn and f.z - b.z - SimBox.halfZ(b) > float(body[2]):   # off a house of the front row
+				f.splashed.append(MARK_CAUGHT)
 			var am: float = float(d.alongMul)
 			var away: float = float(d.away)
 			f.vx = (px * am + nx * away) * trav
@@ -1687,6 +1690,7 @@ static func houseBreakSpeed() -> float:
 ## and it is swept at its own depth, a side wall only. The mover stays on the line. A barred one (c09) is simply passed: it was never in his way. Only with depth off, where everything sent flies the line itself.
 ## The mover goes at (vx, vy), sent by `by`. A fighter meets it at any speed (bounce or stick, as on the line). A pack body only on a player's hard send: houseBreakSpeed or more into the face, and only a building it would go through,
 ## so a plain fall, a landing or a light pop never wears one (the EP's rule, 2026-12-25). through (a juggled send) asks the same of anyone: a juggle isn't stopped by a wall behind it.
+## So does a body that has already come off a front house this send (MARK_CAUGHT): the next one doesn't catch it, so it can't rattle between two.
 static func reachHit(S: SimState, f, list: Array, hr: Dictionary, x0: float, y0: float, x1: float, y1: float, through: bool = false, vx: float = 0.0, vy: float = 0.0, by = null) -> Dictionary:
 	var reach: float = float(cfg().reachBH) * WorldTrench.BH
 	if reach <= 0.0 or S.depthOn or absf(f.z) > 1.0:
@@ -1704,7 +1708,7 @@ static func reachHit(S: SimState, f, list: Array, hr: Dictionary, x0: float, y0:
 		var h: Dictionary = WorldStructures.sweep(S, [bi], x0, y0, bld.z, x1, y1, bld.z, body[0], body[1], body[2], true)
 		if not h.hit or String(h.face) in ["top", "bottom"] or float(h.t) >= best:   # a side wall only: nothing lands on a roof he only passes in front of
 			continue
-		if through or pack:   # asked as the meeting will ask it: the speed into the face it would meet, and the speed along it (a turned face takes less than the whole sideways speed)
+		if through or pack or f.splashed.has(MARK_CAUGHT):   # asked as the meeting will ask it: the speed into the face it would meet, and the speed along it (a turned face takes less than the whole sideways speed)
 			var nx: float = float(h.get("nx", 0.0))
 			var nz: float = float(h.get("nz", 0.0))
 			var nl: float = sqrt(nx * nx + nz * nz)

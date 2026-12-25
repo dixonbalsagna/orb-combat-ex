@@ -719,6 +719,15 @@
       "from": false,
       "to": true,
       "needs": ["plough_debris"]
+    },
+    {
+      "id": "people_run",
+      "what": "People near a fight run before it reaches them: a fighter within about 12 body heights of a house, on or near the ground, sends everyone in it running. Nobody is ever hurt.",
+      "owner": "World (data/biomes/collateral.json bystanders.warnBh)",
+      "file": "data/biomes/collateral.json",
+      "path": ["bystanders", "warnBh"],
+      "from": 0,
+      "to": 12
     }
   ]
 }

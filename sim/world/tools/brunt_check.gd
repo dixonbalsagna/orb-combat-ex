@@ -128,6 +128,9 @@ func _run(model: bool) -> void:
 	var held_n: int = 0
 	var t1_tower_punch: int = 0
 	var by_tier := {}
+	var meet_model: bool = false
+	var came_to_end: int = 0
+	var last_words := {}
 	for n in range(260):
 		var Sf := fresh(1 + n % 5)
 		var A = Sf.fighters[1]
@@ -160,13 +163,20 @@ func _run(model: bool) -> void:
 			SimFighter.stepLaunched(Sf, D, SimConst.DT)
 			for e in Sf.out.fx:
 				if e.type == "building_hit":
-					hits.append({"b": int(e.b), "outcome": str(e.outcome), "keep": float(e.keep), "stop": Sf.dirS.stop})
+					hits.append({"b": int(e.b), "outcome": str(e.text) if Sf.meetOn else str(e.outcome), "keep": float(e.keep), "stop": Sf.dirS.stop})
 			Sf.out.fx.clear()
+			if Sf.meetOn:   # a hold counts down in the match step (wounds.gd), which this loop does not run
+				D.wallZ = maxi(0, D.wallZ - 1)
+				D.stunTicks = maxi(0, D.stunTicks - 1)
 			guard += 1
 		if hits.is_empty():
 			continue
 		flights += 1
+		meet_model = Sf.meetOn
+		if D.state != "launched":
+			came_to_end += 1
 		var last: Dictionary = hits[hits.size() - 1]
+		last_words[last.outcome] = int(last_words.get(last.outcome, 0)) + 1
 		var held: bool = last.outcome in ["crack", "dent", "wreck", "wall"]
 		var lodged: bool = last.outcome in ["punch", "collapse", "pancake", "heavy"] and last.keep == 0.0
 		if held or lodged:
@@ -190,8 +200,14 @@ func _run(model: bool) -> void:
 				if not WorldBrunt.isHouse(hb) and h.outcome == "punch" and (hb.fdmg.size() == 0):
 					t1_tower_punch += 1
 	ok(flights > 40, "%d flights touched a building" % flights)
-	ok(ended_ok == flights, "every flight ends held at a wall or lodged in its last building (%d of %d; %d held, %d lodged)" % [ended_ok, flights, held_n, lodges])
-	if not model:
+	if meet_model:   # SimMeet names the outcomes (through, embed, bounce, glance) and a body that bounces flies on, so the legacy brunt's held-or-lodged rows are not its path (meet_flight_check is its check)
+		print("      OFF-PATH under the meet rule: the held-or-lodged and hold-time rows; last outcomes %s" % str(last_words))
+		ok(came_to_end == flights, "under the meet rule every flight that touched a building comes to an end (%d of %d)" % [came_to_end, flights])
+	else:
+		ok(ended_ok == flights, "every flight ends held at a wall or lodged in its last building (%d of %d; %d held, %d lodged)" % [ended_ok, flights, held_n, lodges])
+	if meet_model:
+		pass
+	elif not model:
 		ok(lodge_hold_ok == flights, "the last hit holds the body for the tier's seconds (%d of %d)" % [lodge_hold_ok, flights])
 	else:
 		print("      OFF-PATH under the model: the hold by tier: a building takes its mass of the body\'s energy and a send goes through while it has it (power_world_check: masses 1, 5 and 15, a base send through a house); the tier ladder this row counts is not Orb\'s path")

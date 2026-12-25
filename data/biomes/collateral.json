@@ -47,5 +47,5 @@
   },
   "meterNorm": "pop0",
   "massRef": 518,
-  "bystanders": {"scatterBh": 8, "flingSpeed": [300, 900], "bouncesMax": 2, "upWithinSec": 3, "throwClearOnFall": true, "_note": "Nobody dies (docs/design/bystanders.md, Legal RL-257): people in the way scatter (run from a blow within scatterBh body heights, a body height being 75 units), or are flung (a hit, a fall, a crater opening under them: a keyed speed in flingSpeed units a second, up to bouncesMax bounces, on their feet within upWithinSec) and are never hurt, removed or counted. The sim decides who and how fast, keyed and seeded; the renderer draws the run and the bounce and never writes the sim."}
+  "bystanders": {"scatterBh": 8, "warnBh": 0, "flingSpeed": [300, 900], "bouncesMax": 2, "upWithinSec": 3, "throwClearOnFall": true, "_note": "Nobody dies (docs/design/bystanders.md, Legal RL-257): people in the way scatter (run from a blow within scatterBh body heights, a body height being 75 units), or are flung (a hit, a fall, a crater opening under them: a keyed speed in flingSpeed units a second, up to bouncesMax bounces, on their feet within upWithinSec) and are never hurt, removed or counted. The sim decides who and how fast, keyed and seeded; the renderer draws the run and the bounce and never writes the sim."}
 }

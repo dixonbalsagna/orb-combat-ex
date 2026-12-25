@@ -112,6 +112,28 @@ func _row(walls: bool, size: int, speed: float) -> Dictionary:
 	return r
 
 
+## Once a body has come off a front house, the next one doesn't catch it (WorldBrunt.MARK_CAUGHT): a flight into a house at 600 u/s, then the reach asked about a house again, slow and fast.
+func _caught() -> void:
+	var S := _mk(true)
+	var bi: int = _find(S, 0)
+	if bi >= 0:
+		var b = S.buildings[bi]
+		var near: float = WorldBrunt.nearEdge(b, 1.0, 0.0)
+		var f = S.fighters[1]
+		_throw(S, f, SimWrap.wrap(near + 5.0), 600.0, 1.0)
+		f.slide = 0.0
+		f.y = WorldStructures.baseY(S, b) + 0.5 * WorldStructures.curH(b)
+		var x0: float = SimWrap.wrap(near - 40.0)
+		var ask := func(v: float) -> bool: return bool(WorldBrunt.reachHit(S, f, [bi], {"hit": false}, x0, f.y, SimWrap.wrap(near + 5.0), f.y, false, v, 0.0, S.fighters[0]).hit)
+		var first: bool = ask.call(600.0)
+		WorldBrunt.checkHit(S, f, x0, f.y)
+		var marked: bool = f.splashed.has(WorldBrunt.MARK_CAUGHT)
+		var slow: bool = ask.call(600.0)
+		var fast: bool = ask.call(2000.0)
+		ok(first and marked and not slow and fast, "after a bounce off a front house the reach meets only what the body would go through (met before %s, marked %s, met again at 600 %s, at 2,000 %s)" % [first, marked, slow, fast])
+	SimCore.dispose(S)
+
+
 ## A tower the slider fells brings no barred building down: every building within 40 body heights of it barred, then the slide that fells it.
 func _neighbours(barred: int) -> void:
 	var S := _mk(true)
@@ -235,6 +257,7 @@ func _init() -> void:
 			ok(q.alive and q.hp >= 1.0 and q.past < 0.0 and q.end == "wall" and q.out == "", "a barred landmark on the line at 3,000 u/s stops him as any wall does and takes nothing: no building event (\"%s\", hp %.2f, ends %s)" % [q.out, q.hp, q.end])
 		SimCore.dispose(S)
 		_neighbours(barred)
+	_caught()
 	_towns()
 	WorldBrunt.cfg()["reachBH"] = reachWas
 	print("SLIDE WALLS: %d check(s) failed" % bad)

@@ -31,3 +31,9 @@ Not in this park: far places' people (their anguish term, `farAnguish`, reads a 
 
 - World calls, from `WorldStructures.damageBuilding` and the brunt code: `WorldCollateral.scatter(S, bi, want, cause, evt, cx, floor_, how)` (people leave; returns how many ran), `WorldCollateral.emptied(S, b, cause)` once when a lived-in building takes its first damage, `WorldCollateral.fell(S, b, cause)` once when a building falls.
 - Simulation reads, in `fell` and `emptied`, `cause.md` for the numbers (new fields from `meters.json`), applies the gain to the fighters, and owns `mass0`.
+
+## People run before the fight reaches them (2026-12-25)
+
+`bystanders.warnBh` in `data/biomes/collateral.json` (0, off, in the data; the `people_run` trial switch sets 12, so Orb's copy has it). A fighter within that many body heights of a lived-in building, and no higher over its ground, empties it at once (`WorldCollateral.warn`, ten times a second). A fast one is looked ahead of by a second of travel, up to twice the range. The people run from them and are gone: no shelter is chosen. Nobody is hurt or counted and no meter moves. Before this, a house emptied only at its first damage, and houses near a heavy event gave up at most 40% of their people.
+
+12, not 8, by measurement (six AI matches in towns on planet 4 big, 2026-12-25). Of 56 lived-in buildings damaged, the number emptied a second or more ahead was 0 with it off, 4 at 8 and 37 at 12. Someone still stood by a house beside a fighter on 55, 0.5 and 0 ticks in 100. A house struck from farther off than that (a body or a beam arriving) still empties as it is hit.

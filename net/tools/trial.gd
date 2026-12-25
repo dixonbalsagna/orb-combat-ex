@@ -116,6 +116,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				trench(_held(id, on, WorldTrench.on()))   # a sliding body digs a trench (World's data/biomes/trench.json enabled; stayDown and the rest follow it): every match
 			"slide_out":
 				WorldContact.setSlideOut(on, float(r.get("to", 900.0)))   # a fast body slides out past the journey's caps (World's data/biomes/contact.json tumble.endBelow): every match
+			"people_run":
+				WorldCollateral.setWarn(on, float(r.get("to", 12.0)))   # people run before a fight reaches them (World's data/biomes/collateral.json bystanders.warnBh): every match
 			"ballistic_shots":
 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
 				SimShots.ballisticOverride = v
