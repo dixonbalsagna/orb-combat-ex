@@ -16,5 +16,7 @@
   "holeTier": 3,
   "capBelowBh": 10,
   "capAsideBh": 10,
-  "aimWall": [0.5, 0.15, 0.85]
+  "aimWall": [0.5, 0.15, 0.85],
+  "clearBodies": 3,
+  "clearReachBh": 20
 }

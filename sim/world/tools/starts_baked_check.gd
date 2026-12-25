@@ -49,6 +49,15 @@ func _stand(entries: Dictionary, size: String = "medium") -> void:
 func _init() -> void:
 	ok(WorldStarts.dataErrors().is_empty(), "starts.json is clean (%s)" % str(WorldStarts.dataErrors()))
 	var B: Dictionary = WorldStarts.bakedData()
+	if "--only-clear" in OS.get_cmdline_user_args():
+		WorldContact.errors()
+		WorldTrench.setOn(B.trench == true)
+		_clear()
+		if "--clear" in OS.get_cmdline_user_args():
+			_spotsClear(B)
+		WorldTrench.setOn(false)
+		_done()
+		return
 	var entries: Dictionary = {}
 	for e in B.get("starts", []):
 		entries[int(e.planet)] = e
@@ -142,6 +151,9 @@ func _init() -> void:
 	SimCore.dispose(S)
 	_stand(entries)
 	_sizes(B)
+	_clear()
+	if "--clear" in OS.get_cmdline_user_args():
+		_spotsClear(B)
 	WorldTrench.setOn(false)
 	_done()
 
@@ -233,6 +245,64 @@ func _sizes(B: Dictionary) -> void:
 	for q in sample:
 		_again(_setup(q[1], q[0]), q[2], "%s planet %d" % [q[0], q[1]])
 	WorldStarts.data()["enabled"] = was
+
+
+## A dealt Pile-On that stood the player in a gap between two houses, where nothing could reach them (docs/audio/pending/leave-check-stuck, 25 December): the town's start keeps clear ground (roof.json clearBodies)
+## and the pack lands a blow. -- --negative-control turns the rule off, and the row fails.
+func _clear() -> void:
+	var su: Dictionary = {"aiLevel": "medium", "arena": {"cols": 4800, "c": ["bfebbbb2881d6a7b","3fdcf775732f9856","bfcadd18c366db3c"], "t": ["bfdbb84c50243e38","bfec860944800000","bfc11d5c1fc7a639"]}, "assists": [[], []], "horde": true, "planet": 4, "planetGen": 3,
+		"planetSize": "medium", "slots": ["PROTAGONIST", "RIVAL"], "touch": 1, "v2": [true, true], "waves": 4, "walls": true}
+	var ai: Dictionary = {"p1": false}
+	for k in range(2, 14):
+		ai["p%d" % k] = true
+	var roof: bool = WorldBrunt.roofOn()
+	var was = WorldBrunt.roofCfg().clearBodies
+	WorldBrunt.setRoof(true)
+	if "--negative-control" in OS.get_cmdline_user_args():
+		WorldBrunt.roofCfg()["clearBodies"] = 0.0
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 13807805, ai, su)
+	WorldBrunt.roofCfg()["clearBodies"] = was   # measured by the rule whether or not it placed the seats
+	var x: float = S.fighters[0].x
+	var clear: bool = WorldBrunt.clearAt(S, x)
+	var back: float = absf(SimWrap.sdx(x, float(WorldBrunt.roofStart(S, x).x)))   # the director reads the town again from the seat: the same spot
+	var t: int = 0
+	while t < 1200 and S.fighters[0].hd.taken == 0:
+		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
+		t += 1
+	ok(clear and back < 1.0 and S.fighters[0].hd.taken > 0, "the dealt Pile-On that nothing could reach: the player starts on clear ground (x %.0f, %s; read again %.0f off) and the pack lands a blow (tick %d, %d taken)" % [x, str(clear), back, t, int(S.fighters[0].hd.taken)])
+	SimCore.dispose(S)
+	WorldBrunt.setRoof(roof)
+
+
+## -- --clear (long: run it after a rebake): every spot the file holds for the planets the game draws, at every size, has clear ground for both seats as the arena places them.
+func _spotsClear(B: Dictionary) -> void:
+	var sizes: Dictionary = {"medium": B.starts}
+	for name in B.get("sizes", {}):
+		sizes[name] = B.sizes[name].starts
+	var drawn: Array = [int(WorldDefault.data().fixed.planet)] + (WorldDefault.data().random.pool as Array).map(func(p): return int(p))
+	var tight: Array = []
+	var n: int = 0
+	for name in sizes:
+		for e in sizes[name]:
+			if not drawn.has(int(e.planet)):
+				continue
+			var arenas: Array = [e.arena] if e.has("arena") else []
+			for k in e.get("kinds", {}):
+				for s in e.kinds[k]:
+					arenas.append(s.arena)
+			for a in arenas:
+				var su: Dictionary = _setup(int(e.planet), name)
+				su["arena"] = {"cols": int(a.cols), "c": a.c, "t": a.t}
+				su["walls"] = true
+				var S: SimState = SimCore.createSim()
+				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
+				n += 1
+				for f in [S.fighters[0], S.fighters[1]]:
+					if not WorldBrunt.clearAt(S, f.x):
+						tight.append("%s planet %d x %.0f" % [name, e.planet, f.x])
+				SimCore.dispose(S)
+	ok(tight.is_empty() and n > 0, "every dealt spot of the drawn planets has clear ground for both seats (%d spots, tight: %s)" % [n, str(tight.slice(0, 6))])
 
 
 func _done() -> void:

@@ -22,7 +22,9 @@
     "holeTier",
     "capBelowBh",
     "capAsideBh",
-    "aimWall"
+    "aimWall",
+    "clearBodies",
+    "clearReachBh"
   ],
   "additionalProperties": false,
   "properties": {
@@ -43,6 +45,8 @@
     "holeTier": { "type": "integer", "minimum": 1, "maximum": 5, "description": "A sender below this tier holes a house with its first roof send; from it, one body brings it down." },
     "capBelowBh": { "type": "number", "exclusiveMinimum": 0, "description": "A roof is a candidate only if its contact is at most this many body heights below the player whose blow sent the body." },
     "capAsideBh": { "type": "number", "exclusiveMinimum": 0, "description": "... and at most this many aside of him." },
+    "clearBodies": { "type": "number", "minimum": 0, "description": "A town spot has no building within this many body widths to each side of any seat in the fight (walls on); 0 is the rule off." },
+    "clearReachBh": { "type": "number", "exclusiveMinimum": 0, "description": "A town spot without that ground moves along it at most this far, in body heights, to the nearest that has it; else it is not used." },
     "aimWall": { "type": "array", "minItems": 1, "maxItems": 6, "items": { "type": "number", "minimum": 0, "maximum": 1 }, "description": "The points of the near wall's top third the arcs after the roof's are solved for, as shares of that strip from its top." }
   }
 }

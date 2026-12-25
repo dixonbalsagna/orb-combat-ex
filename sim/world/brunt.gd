@@ -80,7 +80,7 @@ static var _pkHash: String = ""
 # ---- the roof send: data/biomes/roof.json (docs/design/rulings-2026-12-11.md section 1) ----
 const ROOF_PATH: String = "res://data/biomes/roof.json"
 const ROOF_SCHEMA: String = "biomes.roof/1"
-const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0, "holeKeep": 0.5, "holeTier": 3.0, "capBelowBh": 10.0, "capAsideBh": 10.0, "aimWall": [0.5, 0.15, 0.85]}
+const ROOF_KEYS: Dictionary = {"reachBh": 30.0, "dropBh": 1.0, "minDeg": 10.0, "maxDeg": 70.0, "aimAt": [0.5, 0.25, 0.75], "wallTop": 0.3333, "pastBh": 1.0, "stopSeconds": 0.0, "startHouses": 10.0, "startUpBh": 8.0, "holeKeep": 0.5, "clearBodies": 3.0, "clearReachBh": 20.0, "holeTier": 3.0, "capBelowBh": 10.0, "capAsideBh": 10.0, "aimWall": [0.5, 0.15, 0.85]}
 const ROOF_SQUARE: float = 0.28            # after the roof he meets the street within this tangent of its normal (the slam allows about 0.36)
 const ROOF_CONE_DEG: float = 20.0          # only roofStart reads it (the planner applies its own cone to each send): a place is good when its houses lie inside it from the fight's plane
 static var _rf: Dictionary = {}
@@ -1345,6 +1345,48 @@ static func _aimDownRead(S: SimState, A, D, b, force: float, tierF: float):
 	return null
 
 
+## A start's clear ground (25 December 2026: a dealt Pile-On stood the player in a gap between two houses narrower than the body, and nothing could reach them): no standing building within clearBodies body widths of
+## either side of a body standing at x on the fight's plane. Reads only.
+static func clearAt(S: SimState, x: float) -> bool:
+	var w: float = float(roofCfg().clearBodies) * 2.0 * SimDepth.rx
+	for bi in WorldStructures.near(S, x, w + 800.0):
+		var b = S.buildings[bi]
+		if not b.alive or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+			continue
+		var at: float = SimWrap.sdx(x, b.x)
+		if at + SimBox.lo < w and at + SimBox.hi > -w:
+			return false
+	return true
+
+
+## May the start be at x: clear for the first seat in the fight there, and for every other seat where it stands beside that one (they keep their places when they move). With the walls off, any x.
+static func startClearAt(S: SimState, x: float) -> bool:
+	if not S.wallsOn or S.depthOn or float(roofCfg().clearBodies) <= 0.0:
+		return true
+	var first = null
+	for k in range(SimHorde.seats):
+		var f = S.fighters[k]
+		if f.out:
+			continue
+		if first == null:
+			first = f
+		if not clearAt(S, SimWrap.wrap(x + SimWrap.sdx(first.x, f.x))):
+			return false
+	return true
+
+
+## x where it may be a start, else the nearest dry x along the ground that may, within clearReachBh (a column at a time, +x first at each distance); NAN where there is none.
+static func startNear(S: SimState, x: float) -> float:
+	if startClearAt(S, x):
+		return x
+	for k in range(1, int(float(roofCfg().clearReachBh) * BH / SimConst.COL) + 1):
+		for way in [1.0, -1.0]:
+			var at: float = SimWrap.wrap(x + way * float(k) * SimConst.COL)
+			if startClearAt(S, at) and not WorldTerrain.seaAt(S, at) and WorldWater.surfaceAt(S, at) <= WorldTerrain.groundY(S, at) + 1.0:
+				return at
+	return NAN
+
+
 ## Where a Pile-On may start with roofs in reach: {"ok", "x", "houses", "sends", "place", "small"}. The whole ring is searched (Game Design, rulings 2026-12-11 section 1b). houses: the houses in roof reach of a body
 ## startUpBh over the ground at x, on the fight's plane (roofCandidates' count). sends: how many of them a send from there takes, both ways (inside the cone, with an angle between minDeg and maxDeg that comes down on
 ## the house, at the first fighter's send speed). The pick: a spot with startHouses or more in reach before one with fewer, then the most sends, then the nearest to wantX (Game Design, section 1c: also where no
@@ -1353,11 +1395,19 @@ static func _aimDownRead(S: SimState, A, D, b, force: float, tierF: float):
 static func roofStart(S: SimState, wantX: float) -> Dictionary:
 	SimField.far()   # a look far round the planet: the planner's read, as roofCandidates'
 	var r: Dictionary = _roofStartRead(S, wantX)
+	if r.ok and not startClearAt(S, float(r.x)):   # the spot as picked, moved along the ground to clear ground; with none near, the best spot that is clear
+		# a clear wantX that near the pick is kept: the director reads again from the seat already moved, and has to get that spot back
+		var near_: bool = absf(SimWrap.sdx(wantX, float(r.x))) <= float(roofCfg().clearReachBh) * BH and startClearAt(S, wantX)
+		var at: float = wantX if near_ else startNear(S, float(r.x))
+		if is_nan(at):
+			r = _roofStartRead(S, wantX, true)
+		else:
+			r.x = at
 	SimField.near()
 	return r
 
 
-static func _roofStartRead(S: SimState, wantX: float) -> Dictionary:
+static func _roofStartRead(S: SimState, wantX: float, clearOnly: bool = false) -> Dictionary:
 	var c: Dictionary = roofCfg()
 	var reach: float = float(c.reachBh) * BH
 	var slope: float = SimDetMath.sin(ROOF_CONE_DEG * SimMathx.PI / 180.0) / SimDetMath.cos(ROOF_CONE_DEG * SimMathx.PI / 180.0)
@@ -1380,7 +1430,7 @@ static func _roofStartRead(S: SimState, wantX: float) -> Dictionary:
 		for off in [-1650.0, -900.0, 0.0, 900.0, 1650.0]:   # spots round every house near the fight's plane, one to 4 bh of ring
 			var x: float = SimWrap.wrap(h.x + off)
 			var cell: int = int(x / 300.0)
-			if seen.has(cell):
+			if seen.has(cell) or (clearOnly and not startClearAt(S, x)):
 				continue
 			seen[cell] = true
 			var up: float = WorldTerrain.groundY(S, x) + float(c.startUpBh) * BH
