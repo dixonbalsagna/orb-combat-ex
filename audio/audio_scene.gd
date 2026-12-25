@@ -5,7 +5,9 @@ extends RefCounted
 ## data/scene_cues.json (the menu sounds there are played by AudioVoices.ui, not from here).
 ##
 ## The wind is one looped voice: started low, faded to its level, then moved a few times a second: louder high above the
-## ground, quieter while blows are landing. It stands down when the biome beds are on (data/world_cues.json).
+## ground, quieter while blows are landing. It stands down when the biome beds are on (data/world_cues.json). It is kept fed
+## (AudioCues.LOOP_KEEP_TICKS): when the game is held or left, no ticks run, nothing feeds it and it fades out
+## (AudioCues.LOOP_TTL_MS); it comes back where it was when the ticks do.
 ##
 ## Buildings: building_hit and floor_hit (a blow into one), building_stage (windows out; a part gone or a shell),
 ## floors_fall (a stack coming down) and building_fall (a collapse; a blast's ripple carries its own delay). An area blast
@@ -27,6 +29,7 @@ var _wind_on: bool = false                  # the loop has been asked for in thi
 var _duck: float = 0.0                      # 0..1+: how much the fight is holding the wind down
 var _duck_tick: int = 0
 var _next_upd: int = 0
+var _fed_tick: int = 0                      # the last tick the wind was told anything
 var _next_ok: Dictionary = {}               # kind -> the tick it may sound again
 var _due: Array = []                        # {tick, cue}: a collapse that comes after its blast's ripple
 var _roof: Dictionary = {}                  # fighter slot -> {y, tick, v: the downward speeds of the last ticks, sent (the tick up to which it still counts as sent), next}: a sent body coming down on a roof
@@ -44,6 +47,7 @@ func reset() -> void:
 	_duck = 0.0
 	_duck_tick = 0
 	_next_upd = 0
+	_fed_tick = 0
 	_next_ok.clear()
 	_due.clear()
 	_roof.clear()
@@ -92,6 +96,7 @@ func _wind(S: SimState, events: Array, out: Array) -> void:
 		up.update = true
 		out.append(up)
 		_next_upd = S.tick + int(ceil(float(W.fade_ms) * 0.06))     # let the fade finish before the first move
+		_fed_tick = S.tick
 		return
 	# An update goes on every beat, moved or not: if the loop had to wait for its sound to be rendered, the next one sets its level.
 	if S.tick >= _next_upd:
@@ -99,6 +104,13 @@ func _wind(S: SimState, events: Array, out: Array) -> void:
 		var u = _level(S, int(W.ramp_ms))
 		u.update = true
 		out.append(u)
+		_fed_tick = S.tick
+	elif S.tick - _fed_tick >= AudioCues.LOOP_KEEP_TICKS:
+		var k = _level(S, int(W.ramp_ms))
+		k.update = true
+		k.feed = true
+		out.append(k)
+		_fed_tick = S.tick
 
 
 func _level(S: SimState, ramp_ms: int):
@@ -117,6 +129,7 @@ func _level(S: SimState, ramp_ms: int):
 	c.group = GROUP
 	c.ambient = true
 	c.loop = true
+	c.ttl_ms = AudioCues.LOOP_TTL_MS
 	c.ramp_ms = ramp_ms
 	return c
 

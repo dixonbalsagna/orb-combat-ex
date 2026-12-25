@@ -1,0 +1,307 @@
+extends "res://net/tools/two_games_check.gd"
+## Audio's check that no looping sound outlives its match (docs/audio/leaving-a-match.md). The game's own main scene, its own menus and
+## cards; the voices are the real pool, read for which loops can be heard. Each way out of a match is walked: the pause card's Main menu,
+## New match, the K.O. and its card, the card's Main menu and Play again; and with lan_play on (Orb's state, tools/orb-state.mjs) the
+## friend leaving, the host leaving, a lost connection and leaving after the result. Quit is not walked: it closes the program, and the
+## run with it. It stands on Netcode's two-games check for its two PCs and its menu presses (net/tools/two_games_check.gd): a change
+## there can show here.
+##
+##   godot --headless --path . --script res://audio/tools/leave_check.gd
+## It ends on "LEAVE CHECK: N failed".
+
+const HEARD_DB := -55.0     # a loop above this is heard
+const GONE_S := 1.6         # by now a left match's loops have gone: 0.6 s unfed (AudioCues.LOOP_TTL_MS) and the 0.2 s fade, with room
+const UP_S := 4.0           # by now a match's wind has faded in
+const QUIET_RMS := 0.00005  # the Ambience bus below this reads 0.0000, as a menu does from a cold start
+const LOUD_RMS := 0.0005    # and above this in a match, so a quiet reading is not a deaf one
+
+var keep_up: bool = true    # the players stay on their feet, until a row ends the match
+var ear: AudioEffectCapture = null
+
+
+func _go() -> void:
+	T0 = Time.get_ticks_msec()
+	UiPrefs.path = "user://ui_prefs_leave_check.json"
+	DirAccess.remove_absolute(UiPrefs.path)
+	await _retire_row()
+	var lan: bool = UiData.feature("lan_play")
+	profile = "lan"
+	_newLink()
+	var was: int = fails      # the row above is its own: the walk runs whatever it said, unless a PC fails to boot
+	pc = [await _make("host", 0, HOST_AT)]
+	if lan:
+		pc.append(await _make("joiner", 1, JOIN_AT))
+	for p in pc:
+		p.main.get_viewport().audio_listener_enable_2d = true   # each PC stands in a SubViewport, which plays no 2D sound of itself
+	if fails == was:
+		await _solo(pc[0])
+		if lan:
+			await _lan()
+		else:
+			print("      the network ways out are not walked: lan_play is off here (run in Orb's state too)")
+		if not finished:
+			ok(false, "the walk stopped before its end (%d checks ran)" % ran)
+	print("LEAVE CHECK: %d failed" % fails)
+	quit(0 if fails == 0 else 1)
+
+
+# ---- what is heard
+
+## The groups of the looped voices a player can be heard through now.
+func loops(v: AudioVoices) -> Array:
+	var out: Array = []
+	for i in range(v._pool.size()):
+		var p: AudioStreamPlayer2D = v._pool[i]
+		if p.playing and p.stream is AudioStreamWAV and (p.stream as AudioStreamWAV).loop_mode == AudioStreamWAV.LOOP_FORWARD and p.volume_db > HEARD_DB:
+			out.append(String(v._meta[i].group))
+	return out
+
+
+func heard(p: PC) -> Array:
+	return loops(p.main.audio)
+
+
+## Real time passes: the voices' own clock is the engine's, so a fade is only over when it has had its time.
+func settle(seconds: float) -> void:
+	var t0: int = Time.get_ticks_msec()
+	var last: int = t0
+	while Time.get_ticks_msec() - t0 < int(seconds * 1000.0):
+		var now: int = Time.get_ticks_msec()
+		var dt: float = clampf(float(now - last) / 1000.0, SimConst.DT, 0.1)
+		last = now
+		clockMs += dt * 1000.0
+		frameNo += 1
+		for q in pc:
+			if not q.silent:
+				if keep_up and sess(q) == null and q.main.host.S != null:
+					for k in range(mini(2, q.main.host.S.fighters.size())):
+						q.main.host.S.fighters[k].hp = maxf(q.main.host.S.fighters[k].hp, 1000.0)
+				_drive(q)
+				q.main.frame(dt)
+		await process_frame
+
+
+## The Ambience bus itself over half a second (the looped wind is what plays there), whatever the voices say of themselves. -1: nothing was read.
+func ambience_rms() -> float:
+	var idx: int = AudioServer.get_bus_index("Ambience")
+	if idx < 0:
+		return -1.0
+	if ear == null:
+		ear = AudioEffectCapture.new()
+		ear.buffer_length = 2.0
+		AudioServer.add_bus_effect(idx, ear)
+	ear.clear_buffer()
+	await settle(0.5)
+	var frames: PackedVector2Array = ear.get_buffer(ear.get_frames_available())
+	if frames.is_empty():
+		return -1.0
+	var sum: float = 0.0
+	for f in frames:
+		sum += f.x * f.x + f.y * f.y
+	return sqrt(sum / (2.0 * frames.size()))
+
+
+func up(p: PC, label: String) -> void:
+	await settle(UP_S)
+	ok(heard(p).has("wind"), "%s: the match's wind is heard (%s)" % [label, str(heard(p))])
+	var rms: float = await ambience_rms()
+	ok(rms > LOUD_RMS, "%s: the Ambience bus reads %.4f" % [label, rms])
+
+
+func gone(p: PC, label: String) -> void:
+	await settle(GONE_S)
+	ok(heard(p).is_empty(), "%s: no loop is heard (%s)" % [label, str(heard(p))])
+	var rms: float = await ambience_rms()
+	ok(rms >= 0.0 and rms < QUIET_RMS, "%s: the Ambience bus reads %.4f" % [label, rms])
+
+
+# ---- a loop started afresh in its group fades the old voice; it does not cut it
+
+func _retire_row() -> void:
+	var v := AudioVoices.new()
+	root.add_child(v)
+	await process_frame
+	var make := func() -> AudioCues.Cue:
+		var c := AudioCues.Cue.new()
+		c.sound = "amb.wind"
+		c.bus = "Ambience"
+		c.gain_db = -8.0
+		c.priority = 95
+		c.cls = "amb.wind"
+		c.cap = 1
+		c.group = "wind"
+		c.ambient = true
+		c.loop = true
+		return c
+	v.play(make.call(), 0.0)
+	var old: int = -1
+	for i in range(v._pool.size()):
+		if v._pool[i].playing:
+			old = i
+	ok(old >= 0, "a looped voice starts")
+	if old < 0:
+		return
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 200:
+		await process_frame
+	v.play(make.call(), 0.0)
+	ok(loops(v).size() == 2, "started again in its group: the old voice is still sounding beside the new one, to fade (%d heard)" % loops(v).size())
+	t0 = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 500:
+		await process_frame
+	ok(loops(v).size() == 1 and not v._pool[old].playing, "half a second on only the new one is left (%d heard)" % loops(v).size())
+	root.remove_child(v)
+	v.free()
+
+
+# ---- one player
+
+func menus(p: PC) -> void:
+	if p.hud.is_howto_open():
+		p.hud.howto_action("close")
+	if not p.hud.is_start_menu_open():
+		p.hud.show_start_menu(false)
+
+
+## Start a match against the computer (a Pile-On where the menu has one) through the start menu's own presses.
+func start_solo(p: PC) -> bool:
+	menus(p)
+	await settle(0.2)
+	var at: Array = p.hud.menu_where()["rows"]
+	if not at.has("start"):
+		p.hud.menu_pick("horde" if UiData.horde_on() else "solo")   # a mode that is not on says so and stays on the list
+		await settle(0.2)
+	var went: bool = p.hud.menu_pick("start")
+	var t0: int = Time.get_ticks_msec()
+	while went and Time.get_ticks_msec() - t0 < 60000 and (p.hud.is_start_menu_open() or p.main.host.loading() or not p.main._build_queue.is_empty()):
+		await settle(0.2)
+	var started: bool = went and not p.hud.is_start_menu_open()
+	ok(started, "a match starts from the menu: %s" % (("a Pile-On" if p.main.host.S.hordeOn else "a duel") if started else str(p.hud.menu_where())))
+	return went
+
+
+## Down the players so the run or the fight ends, and wait for the result card.
+func end_match(p: PC, label: String) -> void:
+	keep_up = false
+	var S: SimState = p.main.host.S
+	if S.hordeOn:
+		for k in range(SimHorde.seats):
+			S.fighters[k].hp = 0.0
+	else:
+		SimDamage.ko(S, S.fighters[1], S.fighters[0])
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 90000 and not p.hud.is_pause_menu_open():
+		await settle(0.3)
+	ok(p.hud.is_pause_menu_open(), "%s: the match ends and its card comes up" % label)
+	keep_up = true
+
+
+func card(p: PC, id: String) -> void:
+	if not p.hud.is_pause_menu_open():
+		p.hud.show_pause_menu(false)
+	p.hud.pause_menu_choose(id)
+
+
+func _solo(p: PC) -> void:
+	if not await start_solo(p):
+		return
+	await up(p, "one player")
+	p.hud.show_pause_menu(false)
+	await gone(p, "the pause card up")
+	p.hud.pause_menu_choose("resume")
+	await up(p, "resumed")
+	card(p, "menu")
+	await gone(p, "Main menu from the pause card")
+	p.hud.menu_pick("back")
+	await up(p, "Back to the match")
+	card(p, "new")
+	p.hud.pause_menu_choose("new_yes")
+	await settle(1.0)
+	while p.main.host.loading() or not p.main._build_queue.is_empty():
+		await settle(0.2)
+	await up(p, "New match")
+	ok(heard(p).count("wind") == 1, "New match: one wind, not two (%s)" % str(heard(p)))
+	await end_match(p, "one player")
+	await gone(p, "match over, its card up")
+	p.hud.pause_menu_choose("again")
+	await settle(1.0)
+	while p.main.host.loading() or not p.main._build_queue.is_empty():
+		await settle(0.2)
+	await up(p, "Play again")
+	p.hud.show_pause_menu(false)
+	await gone(p, "Play again, then the pause card")
+	p.hud.pause_menu_choose("menu")
+	await gone(p, "Play again, pause, then Main menu")
+	p.hud.menu_pick("back")
+	await up(p, "Back to the second match")
+	await end_match(p, "the second")
+	card(p, "menu")
+	await gone(p, "Main menu from the result card")
+	if pc.size() == 1:
+		finished = true
+
+
+# ---- over the network
+
+func join(label: String) -> bool:
+	_newLink()
+	for p in pc:
+		p.silent = false
+		if p.link.lan != null:
+			p.link.leave()
+		if p.hud.is_pause_menu_open():
+			p.hud.pause_menu_choose("menu")
+		for i in range(6):
+			if not (p.hud.is_start_menu_open() and p.hud.menu_where()["page"] == "lan" and p.hud.menu_back()):
+				break
+			await settle(0.2)
+	await settle(0.5)
+	if not await connect_up(label, "pile_on"):
+		return false
+	await settle(UP_S)
+	ok(heard(pc[0]).has("wind") and heard(pc[1]).has("wind"), "%s: both PCs hear the wind (%s, %s)" % [label, str(heard(pc[0])), str(heard(pc[1]))])
+	return true
+
+
+func _lan() -> void:
+	var h: PC = pc[0]
+	var j: PC = pc[1]
+	ctl.keep = true
+	# the friend leaves, then the host; and the other way round
+	for c in [[1, "the friend leaves"], [0, "the host leaves"]]:
+		var goer: PC = pc[int(c[0])]
+		var stays: PC = pc[1 - int(c[0])]
+		var label: String = String(c[1])
+		if not await join(label):
+			return
+		card(goer, "menu")
+		await settle(GONE_S)
+		ok(heard(goer).is_empty(), "%s: on their PC no loop is heard (%s)" % [label, str(heard(goer))])
+		card(stays, "menu")
+		await gone(stays, "%s, then the other leaves too" % label)
+	# the connection is lost: one PC stops; the other plays on against the computer until it leaves
+	if not await join("the connection is lost"):
+		return
+	j.silent = true
+	await settle(11.0)
+	card(h, "menu")
+	await gone(h, "the connection lost, then Main menu")
+	j.silent = false
+	# the way it was found (playtest, row 13): the match ends, the friend goes, the host takes Main menu from the card
+	if not await join("after the result"):
+		return
+	ctl.keep = false
+	ctl.endAt = sess(h).frame + 150
+	var t0: int = Time.get_ticks_msec()
+	while Time.get_ticks_msec() - t0 < 120000 and not (h.hud.is_pause_menu_open() and j.hud.is_pause_menu_open()):
+		await settle(0.3)
+	ctl.endAt = 1 << 30
+	ctl.keep = true
+	ok(h.hud.is_pause_menu_open() and j.hud.is_pause_menu_open(), "the run ends and both cards come up")
+	await settle(GONE_S)
+	ok(heard(h).is_empty() and heard(j).is_empty(), "both cards up: no loop is heard (%s, %s)" % [str(heard(h)), str(heard(j))])
+	card(j, "menu")
+	await settle(0.5)
+	card(h, "menu")
+	await gone(h, "the friend gone and Main menu from the card")
+	finished = true

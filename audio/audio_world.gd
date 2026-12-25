@@ -25,6 +25,7 @@ var _intensity: float = 0.0     # the fight's intensity, 0..1+, decaying
 var _int_tick: int = 0
 var _next_upd: int = 0
 var _sent_db: float = 0.0         # the level of the last update sent: a new one goes only when it has moved
+var _fed_tick: int = 0           # the last tick the bed was told anything: it is kept fed, so a held or left game fades it
 var _next_step: Dictionary = {}
 var _slide_i: Dictionary = {}
 var _due: Array = []             # {tick, cue}: a later stop (the end of a fill's swell)
@@ -46,6 +47,7 @@ func reset() -> void:
 	_int_tick = 0
 	_next_upd = 0
 	_sent_db = 0.0
+	_fed_tick = 0
 	_next_step.clear()
 	_slide_i.clear()
 	_due.clear()
@@ -370,6 +372,14 @@ func _bed(S: SimState, out: Array) -> void:
 			u.group = _group
 			u.update = true
 			out.append(u)
+			_fed_tick = S.tick
+	if S.tick - _fed_tick >= AudioCues.LOOP_KEEP_TICKS:
+		var k = _level(S, _biome, p, int(B.ramp_ms))
+		k.group = _group
+		k.update = true
+		k.feed = true
+		out.append(k)
+		_fed_tick = S.tick
 
 
 ## The bed's level now: its biome's level, up or down with height, and ducked by the fight.
@@ -390,6 +400,7 @@ func _level(S: SimState, biome: String, p: Vector2, ramp_ms: int):
 	c.cap = int(B.cap)
 	c.ambient = true
 	c.loop = true
+	c.ttl_ms = AudioCues.LOOP_TTL_MS
 	c.ramp_ms = ramp_ms
 	return c
 
@@ -412,3 +423,4 @@ func _start(S: SimState, biome: String, p: Vector2, out: Array) -> void:
 	u.group = _group
 	u.update = true
 	out.append(u)
+	_fed_tick = S.tick

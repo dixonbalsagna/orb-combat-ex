@@ -1007,6 +1007,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/carry_check.gd'
       - name: Audio coop check
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/coop_check.gd'
+      - name: "Audio leave check (no looping sound outlives its match: every way out, one player)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/leave_check.gd'
       - name: Audio moments check
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/moments_check.gd'
       - name: Audio status check
@@ -1101,6 +1103,8 @@ jobs:
           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
       - name: "With the throw on: the long tear of a skid (tear_check; here because this job has room)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tear_check.gd'
+      - name: "Audio leave check, over the network too (the friend or the host leaves, a lost connection, after the result)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/leave_check.gd'
       - name: "... the slabs beside its trench (skid_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/skid_check.gd'
       - name: "... the torn turf along its lips (lips_check)"

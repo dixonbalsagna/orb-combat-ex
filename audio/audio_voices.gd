@@ -438,6 +438,8 @@ func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 		if vsel < 0:
 			_defer(cue, cam_x, zoom)      # none is: its sound goes to the front of the queue, and the cue waits for it
 			return false
+	if cue.loop and cue.group != "":
+		_retire_loops(cue.group)
 	var slot: int = _take(cue)
 	if slot < 0:
 		dropped += 1
@@ -476,6 +478,8 @@ func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 	p.position = Vector2(off, 0.0)
 	p.play()
 	_meta[slot] = {"priority": cue.priority, "group": cue.group, "t": _clock, "cls": cue.cls}
+	if cue.loop:
+		_meta[slot]["loop"] = true
 	if cue.loop and cue.ttl_ms > 0:
 		_meta[slot]["ttl"] = float(cue.ttl_ms) * 0.001
 		_meta[slot]["fed"] = _clock
@@ -484,6 +488,19 @@ func play(cue: AudioCues.Cue, cam_x: float, zoom: float = 1.0) -> bool:
 		_hold_down(String(d.bus), float(d.db), int(d.ms))
 	played += 1
 	return true
+
+
+## A loop started afresh in a group that still has one (a new match, the same bed again): the old voice leaves the group and fades
+## out, and the new one takes a player of its own. Without this the new one took the old one's player and cut it.
+func _retire_loops(group: String) -> void:
+	for i in range(_pool.size()):
+		if _pool[i].playing and _meta[i].group == group and bool(_meta[i].get("loop", false)):
+			_kill_tween(i)
+			_meta[i] = {"priority": -1, "group": "", "t": _clock, "cls": ""}
+			var tw: Tween = create_tween()
+			tw.tween_property(_pool[i], "volume_db", -80.0, 0.2)
+			tw.tween_callback(_pool[i].stop)
+			_tweens[i] = tw
 
 
 ## A copy of a stream that loops from its first sample to its last (the bank keeps the one-shot).

@@ -90,6 +90,7 @@ func _run() -> void:
 	var first: Array = scene_cues(M, cm, [])
 	ok(first.size() == 2 and first[0].loop and first[0].ambient and first[0].gain_db <= -39.0 and first[1].update and first[1].gain_db > -20.0 and first[1].gain_db < 0.0,
 		"one loop, started at %.0f dB and faded to %.0f dB" % [first[0].gain_db if first.size() > 0 else 0.0, first[1].gain_db if first.size() > 1 else 0.0])
+	ok(first.size() == 2 and first[0].ttl_ms == AudioCues.LOOP_TTL_MS, "it is a loop that must be kept fed: a held or left game fades it (audio/tools/leave_check.gd)")
 	var ups: int = 0
 	var starts: int = 0
 	var quiet_db: float = 0.0
@@ -100,7 +101,7 @@ func _run() -> void:
 		if t >= 300 and t % 10 == 0:
 			evs.append(ev("damage", here, {"amount": 60.0}))
 		for c in scene_cues(M, cm, evs):
-			if c.group != "wind":
+			if c.group != "wind" or c.feed:
 				continue
 			if c.update:
 				ups += 1

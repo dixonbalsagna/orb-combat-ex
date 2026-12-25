@@ -142,27 +142,31 @@ func _bed() -> void:
 	# updates every update_every ticks, nothing else
 	var ups: int = 0
 	var restarts: int = 0
+	var feeds: int = 0
 	for i in range(1, 91):
 		for c in world_cues(tick(t + i, [])):
-			if c.update:
+			if c.feed:
+				feeds += 1
+			elif c.update:
 				ups += 1
 			else:
 				restarts += 1
 	ok(ups == 0 and restarts == 0, "then nothing while nothing changes (%d updates, %d restarts in 90 ticks)" % [ups, restarts])
+	ok(start[0].ttl_ms == AudioCues.LOOP_TTL_MS and feeds >= 90 / AudioCues.LOOP_KEEP_TICKS - 1, "the bed is a loop that must be kept fed, and it is (%d ms; %d feeds in 90 ticks)" % [start[0].ttl_ms, feeds])
 	# the duck: a fight's blows lower it, silence lets it back
 	t += 100
 	var duck: float = 0.0
 	for i in range(40):
 		var hits: Array = [ev("damage", {"x": S.fighters[0].x, "y": S.fighters[0].y + 900.0, "amount": 80.0})] if i < 10 else []
 		for c in tick(t + i, hits):
-			if c.update:
+			if c.update and not c.feed:
 				duck = c.gain_db
 	ok(duck < base_db - 4.0 and duck >= base_db + float(cues.world.cfg.intensity.duck_db) - 0.01, "ten hard blows duck the bed (%.1f dB against %.1f, never more than %.0f dB down)" % [duck, base_db, -float(cues.world.cfg.intensity.duck_db)])
 	t += 40
 	var back: float = duck
 	for i in range(0, 700):
 		for c in tick(t + i, []):
-			if c.update:
+			if c.update and not c.feed:
 				back = c.gain_db
 	ok(absf(back - base_db) < 1.0, "ten quiet seconds later it is back (%.1f dB against %.1f; an update goes only when the level has moved half a dB)" % [back, base_db])
 	t += 700
@@ -171,7 +175,7 @@ func _bed() -> void:
 	var hi: float = 0.0
 	for i in range(0, 20):
 		for c in tick(t + i, []):
-			if c.update:
+			if c.update and not c.feed:
 				hi = c.gain_db
 	var want: float = float(cues.world.cfg.biomes[a].gain_db) + float(cues.world.cfg.biomes[a].alt_db)
 	ok(absf(hi - want) < 0.5, "high above the ground (a full %.0f units) the %s bed is %+.0f dB over its level (%.1f, wanted %.1f)" % [float(cues.world.cfg.bed.alt_ref), a, float(cues.world.cfg.biomes[a].alt_db), hi, want])

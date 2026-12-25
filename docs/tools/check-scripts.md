@@ -4,7 +4,7 @@
 
 | Folder | Scripts | CI | Gate only | Not run | Unreviewed |
 | :--- | ---: | ---: | ---: | ---: | ---: |
-| audio/tools | 21 | 20 | 0 | 1 | 0 |
+| audio/tools | 22 | 21 | 0 | 1 | 0 |
 | net/tools | 13 | 13 | 0 | 0 | 0 |
 | render/anim/tools | 5 | 4 | 0 | 1 | 0 |
 | render/camera/tests | 21 | 21 | 0 | 0 | 0 |
