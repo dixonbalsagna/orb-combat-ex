@@ -258,6 +258,7 @@ fi
 if [ "$window" = 1 ]; then
   [ "$headless" = 0 ] || refuse "--window and --headless together"
   case " $* " in *" --position "*) ;; *) set -- --position -32000,-32000 "$@" ;; esac   # belt and braces: the desktop is hidden already, and the window is placed off every screen as well
+  case " $* " in *" --audio-driver "*) ;; *) set -- --audio-driver Dummy "$@" ;; esac   # a hidden window has no business on Orb's speakers (2026-12-25: a bench's music was heard)
 else
   [ "$headless" = 1 ] || set -- --headless "$@"
 fi
