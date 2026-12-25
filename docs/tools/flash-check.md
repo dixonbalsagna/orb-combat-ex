@@ -304,3 +304,23 @@ The content hash of a recorded pass and the answer of `tools/flash/which-set.mjs
 - **Self-test** (`tools/flash/release-pass-selftest.mjs`, 19 new checks): adding the Linux preset and changing it, or the Windows preset, leaves the Web view, the content hash and the command's answer alone; a change to the Web preset's keys or options, moving its index, a line before the first preset, another section outside the presets, or having no Web preset at all, each changes them; line endings do not; the command says NONE for a Linux-only range and FULL for a Web range, and FULL for a range that holds both.
 - **A shipped Linux or Windows build still gets its own flash reading when it ships.** This narrowing says only that the web pass does not go stale because those presets changed; it is not a reading of a desktop build. A desktop build (Steam Deck, Windows) is a different renderer and window and has its own capture and its own pass before it is offered.
 - Records made before this change hold the old hash and are stale either way (the content hash differs by construction); the next recorded pass uses the new one.
+
+## A named beam scene in one command (2026-12-25, Legal RL-529)
+
+```
+node tools/flash/struggle-read.mjs --work <folder outside the repo>
+```
+
+It exports HEAD, puts Orb's switches on, captures the scene off screen and counts it three ways (main analyser, place count, one count) against the published line (over 3 a second, or any red flash). Exit 0 under on every count, 1 over, 2 no reading. The struggle is also counted over two stretches apart, the hold (ticks 600 to 920, the beams pushing) and the end (860 to 1020), so that a change to one shows while the other is still over; the exit code is the whole window's. Each stretch is given two seconds of its own first picture, standing still, because the analysers count nothing until they have that much behind them.
+
+| --scene | what plays | counted ticks |
+|---|---|---|
+| struggle (default) | one on one against the computer, which fires back: two beams push against each other | 600 to 1020 |
+| struggle2 | the same with two players | 0 to 420 |
+| pilebeam | a signature beam as a match naming no mode plays it (on Orb's switches, the Pile-On) | 0 to 180 |
+
+- **To read a change before it lands:** add `--patch <file.patch>`.
+- **To find what carries a count:** add `--hide beam`, `effects`, `particles` or `heads` (or several, with commas). The sim runs as ever; only the picture changes.
+- **To compare by eye:** add `--keep-pictures`; the pictures are in the work folder, one a tick. Delete them when done (RL-469 (c)).
+- A reading without its event (no beam struggle cue, or no signature) is no reading.
+- The same scenes are in `flash_worst.gd` (`--only=struggle`, `struggle2`, `pilebeam`). They are not in `sources.json`, so the standing gate does not play them yet: the struggle is over the line today.

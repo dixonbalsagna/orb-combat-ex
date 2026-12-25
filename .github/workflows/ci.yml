@@ -217,6 +217,8 @@ jobs:
         run: node tools/flash/safety-read.mjs --self-test
       - name: Picture check self-test (the scene comparison for a friend's reading, Legal RL-451, on made pictures; the same scene passes and each control must differ; no browser)
         run: node tools/flash/picture-check.mjs --self-test
+      - name: 'The named beam scenes in one command (tools/flash/struggle-read.mjs, its own checks; no engine and no window)'
+        run: node tools/flash/struggle-read.mjs --self-test
       # The interim playable site (Legal's interim terms): the gate, the links, the shipped defaults and the expiry are checked on a stub export, every way they can be broken.
       - name: Interim site self-test (the click-through, no autoplay, no skip link, Reduce flashing on by default, the expiry)
         run: node tools/site-interim-selftest.mjs

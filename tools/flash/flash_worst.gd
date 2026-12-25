@@ -35,7 +35,18 @@ const SENDS: Dictionary = {"hithouse": [19, 1.0], "hittower": [43, 0.6], "sentch
 ## The straight sends (no aim, as a knock or a throw flies): the speed. They play on touch-down 1 of the game's planet, where houses stand across the fighting line; on its default touch-down none does.
 const STRAIGHT: Dictionary = {"sentrow": 4200.0, "sentknock": 2500.0, "sentrowfast": 9000.0}
 
+## Named scenes that are not in sources.json (the standing gate does not play them; tools/flash/struggle-read.mjs does). Each plays one of the scenes above with the match's
+## mode said outright: on Orb's switches a match that names no mode is a Pile-On, so `clash` and `signature` alone play as Pile-On there.
+##   struggle    `signature` one on one: the computer fires back and two beams push against each other (from about tick 700 on Orb's switches)
+##   struggle2   `clash` one on one: two players, the same push from about tick 160
+##   pilebeam    `signature` as a match that names no mode plays it: on Orb's switches the Pile-On, a horde round the pair
+const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 420, true], "pilebeam": ["signature", 180, false]}
+## --hide=beam,effects,particles,heads: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
+const HIDEABLE: Array = ["beam", "effects", "particles", "heads"]
+
 var main: Node
+var hide: Array = []
+var _hidden: Dictionary = {}
 var out_dir: String = "build/flash"
 var only: Array = []
 var tick_override: int = 0
@@ -73,6 +84,13 @@ func _initialize() -> void:
 			out_dir = a.substr(6)
 		elif a.begins_with("--only="):
 			only = Array(a.substr(7).split(","))
+		elif a.begins_with("--hide="):
+			hide = Array(a.substr(7).split(",", false))
+			for h in hide:
+				if not HIDEABLE.has(h):
+					push_error("--hide takes %s, not %s" % [", ".join(HIDEABLE), h])
+					quit(2)
+					return
 		elif a == "--negative-control":
 			negative = true
 		elif a.begins_with("--variant="):
@@ -155,6 +173,9 @@ func _run() -> void:
 	for posed in POSED:
 		if only.has(posed):
 			list.append({"id": posed, "ticks": POSED_TICKS})
+	for named in NAMED:
+		if only.has(named):
+			list.append({"id": named, "ticks": NAMED[named][1]})
 	for sd in list:
 		var sc: String = str(sd["id"])
 		if not only.is_empty() and not only.has(sc):
@@ -209,7 +230,8 @@ static func _top(ev: Dictionary) -> String:
 
 func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) -> Dictionary:
 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
-	var ai: Array = AI_SLOTS[sc]
+	var base: String = NAMED[sc][0] if NAMED.has(sc) else sc     # the scene that drives it
+	var ai: Array = AI_SLOTS[base]
 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
 	for i in range(2, slots.size()):
 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
@@ -221,6 +243,9 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 		setup.merge({"planet": 7, "touch": 1, "planetGen": 3})
 	_sent_gone = false
 	main.host.vfx.destruction_enabled = not POSED.has(sc)      # posed: as the game draws it, with a fall Rendering's alone
+	var picked: bool = main._mode_picked
+	if NAMED.has(sc) and NAMED[sc][2]:
+		main._mode_picked = true      # one on one by name
 	main.start_match(seed, ai_set, setup)
 	var host: SimHost = main.host
 	host.vfx.force_reduced = reduced
@@ -228,6 +253,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	main.ui_hud.opts["reduce_flashing"] = reduced
 	_release_all()
 	_claim_pads(ai)
+	_hidden.clear()
 	events.clear()
 	marks.clear()
 	body_on = [false, false]
@@ -240,6 +266,10 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 				if not marks.has(mark):
 					marks[mark] = []
 				marks[mark].append(host.ticks)
+			if e.type == "cue" and str(e.kind) == "beam_struggle":      # the event a struggle scene has to prove
+				if not marks.has("cue:beam_struggle"):
+					marks["cue:beam_struggle"] = []
+				marks["cue:beam_struggle"].append(host.ticks)
 			if e.type == "beam_outcome":
 				var k: String = "beam_outcome:%s" % str(e.kind)
 				events[k] = int(events.get(k, 0)) + 1
@@ -253,7 +283,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var rf_seen: bool = false           # the register's reduced-flashing flag on the last tick: what main.frame copied from the option
 	var guard: int = 0
 	while host.ticks < total and guard < total * 4 + (6000 if capture_dir != "" else 0):   # a drawn run also waits out the match start and the boot, a frame at a time
-		_drive(sc, host.ticks, host.S)
+		_drive(base, host.ticks, host.S)
 		if negative and [100, 110, 120, 130].has(host.ticks):
 			host.vfx.flashes.note("explosion", host.S.tick)   # four flashes the register cannot refuse in 30 ticks: the count must fail
 		var before: int = host.ticks
@@ -275,6 +305,9 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 			rf_seen = host.vfx.reduced_flashing
 	host.drained.disconnect(cb)
 	_release_all()
+	main._mode_picked = picked
+	if not hide.is_empty():
+		events["hidden_nodes"] = _hidden.size()
 	var fl = host.vfx.flashes
 	var sm: Dictionary = fl.summary()
 	return {
@@ -293,6 +326,8 @@ func _picture(sc: String, reduced: bool, n: int) -> void:
 		var cj := FileAccess.open(dir.path_join("clip.json"), FileAccess.WRITE)
 		cj.store_string(JSON.stringify({"scenario": sc, "reduced": reduced, "fps": 60, "native": true, "size": [cap_size.x, cap_size.y]}))
 		cj.close()
+	if not hide.is_empty():
+		_hide(vpn)
 	await RenderingServer.frame_post_draw
 	var img: Image = vpn.get_texture().get_image()
 	if img == null or img.is_empty():
@@ -729,3 +764,11 @@ func _stage_collapse(S: SimState, t: int) -> void:
 	events["staged_blast"] = int(events.get("staged_blast", 0)) + 1
 	S.fighters[0].tier = 3.0
 	WorldStructures.explode(S, b0.x, WorldTerrain.groundY(S, b0.x) + 40.0, 800.0, S.fighters[0])
+
+
+func _hide(node: Node) -> void:
+	if (hide.has("beam") and node is BeamView) or (hide.has("effects") and node is VfxLayer) or (hide.has("particles") and node is ParticleView) or (hide.has("heads") and node is FlashView):
+		(node as Node3D).visible = false
+		_hidden[node.get_instance_id()] = true
+	for c in node.get_children():
+		_hide(c)
