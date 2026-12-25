@@ -155,6 +155,14 @@ export function judge(r, { expectWindow = true } = {}) {
   return { pass: f.length === 0, findings: f, notes: { foregroundBeforeAfterSame: !!same, placement, foregroundChanges: (r.foregroundEvents || []).length } };
 }
 
+/** What the proof file keeps about the window in front: only whether it changed. Not its title, its program, its place or the changes one by one: that is the person's own business. Pure. */
+export function keptOfFront(pre, res) {
+  const preflight = { gpuMax: pre.gpuMax };
+  if (!res) return { preflight, result: res };
+  const { before, after, foregroundEvents, fgFullscreen, ...result } = res;
+  return { preflight, result: { ...result, foregroundChanged: !(before && after && before.hwnd === after.hwnd) || (foregroundEvents || []).length > 0 } };
+}
+
 function ps(sub, extra = [], timeoutMs = 120000) {
   const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', join(here, 'window-probe.ps1'), sub, ...extra], { encoding: 'utf8', timeout: timeoutMs, windowsHide: true, maxBuffer: 64 * 1024 * 1024 });
   return r;
@@ -205,7 +213,7 @@ function main(argv) {
       cwd: repo, limitS, gpuStopPct: DEFAULTS.stopGpuPct,
     }));
     process.env.ORB_WINDOW_LOCK = dir; process.env.ORB_WINDOW_NONCE = nonce; process.env.ORB_WINDOW_LOG = log;
-    console.log(`window-guard: starting on a hidden desktop (limit ${limitS} s; idle: card ${pre.gpuMax}%, in front ${pre.fg ? pre.fg.exe : '?'})`);
+    console.log(`window-guard: starting on a hidden desktop (limit ${limitS} s; idle: card ${pre.gpuMax}%)`);
     const r = ps('run', ['-Spec', specFile], (limitS + 90) * 1000);   // the probe ends the program at the limit itself; this is only a backstop
     const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
     let res = null;   // a line that does not parse is no result, so no reading; the line itself holds window titles and is never printed
@@ -222,7 +230,7 @@ function main(argv) {
     if (!verdict.pass) for (const x of verdict.findings) printed.push(`  finding: ${x}`);
     else printed.push(`  ${verdict.notes.placement}; the foreground window changed ${verdict.notes.foregroundChanges} time(s), none to the program; before and after ${verdict.notes.foregroundBeforeAfterSame ? 'the same window' : 'different (Orb\'s own change)'}`);
     printed.push(`  tier ${record.tier || '-'}, renderer ${record.renderer.method} / ${record.renderer.driver}, adapter ${record.adapter || 'not named in the log'}`);
-    writeFileSync(proofFile, JSON.stringify({ when: owner.startedAt, args: godotArgs, limitS, record, preflight: pre, result: res, verdict, noReading, printed, programLog: proofLog }, null, 2) + '\n');
+    writeFileSync(proofFile, JSON.stringify({ when: owner.startedAt, args: godotArgs, limitS, record, ...keptOfFront(pre, res), verdict, noReading, printed, programLog: proofLog }, null, 2) + '\n');
     for (const l of printed) (l.startsWith('  finding') ? console.error : console.log)(l);
     console.log(`  proof saved: ${proofFile}`);
     if (tail) console.log(`  the program's last lines:\n${tail.split('\n').map((x) => '    ' + x).join('\n')}`);

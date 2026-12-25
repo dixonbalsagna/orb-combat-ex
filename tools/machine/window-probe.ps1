@@ -15,7 +15,7 @@ param(
   [string]$Spec = ''
 )
 $ErrorActionPreference = 'Stop'
-# UTF-8 out. The result line carries window titles, and the console's code page turns a curly quote into a straight one, which breaks the JSON: any run failed while such a title was in front (2026-12-25).
+# No window's title is read or written: it can hold something private. UTF-8 out all the same, for names: the console's code page turns a curly quote into a straight one, which broke the JSON (2026-12-25).
 [Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
 Add-Type -AssemblyName System.Windows.Forms
@@ -49,7 +49,6 @@ public static class WinProbe {
   [DllImport("user32.dll")] static extern uint GetWindowThreadProcessId(IntPtr h, out uint pid);
   [DllImport("user32.dll")] static extern bool GetWindowRect(IntPtr h, out RECT r);
   [DllImport("user32.dll")] static extern bool IsWindowVisible(IntPtr h);
-  [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int GetWindowText(IntPtr h, StringBuilder s, int n);
   [DllImport("user32.dll", EntryPoint = "GetWindowLongW")] static extern int GetWindowLong(IntPtr h, int i);
   [DllImport("user32.dll")] static extern bool EnumWindows(EnumProc p, IntPtr l);
   [DllImport("user32.dll")] static extern bool EnumDesktopWindows(IntPtr d, EnumProc p, IntPtr l);
@@ -73,7 +72,6 @@ public static class WinProbe {
   public static IntPtr Foreground() { return GetForegroundWindow(); }
   public static uint PidOf(IntPtr h) { uint p; GetWindowThreadProcessId(h, out p); return p; }
   public static int[] Rect(IntPtr h) { RECT r; if (!GetWindowRect(h, out r)) return new int[] { 0, 0, 0, 0 }; return new int[] { r.Left, r.Top, r.Right, r.Bottom }; }
-  public static string Title(IntPtr h) { var sb = new StringBuilder(256); GetWindowText(h, sb, 256); return sb.ToString(); }
   public static bool Visible(IntPtr h) { return IsWindowVisible(h); }
   public static int ExStyle(IntPtr h) { return GetWindowLong(h, -20); }
   public static int Style(IntPtr h) { return GetWindowLong(h, -16); }
@@ -150,7 +148,7 @@ public static class WinProbe {
 
 function Get-Foreground {
   $h = [WinProbe]::Foreground()
-  if ($h -eq [IntPtr]::Zero) { return [ordered]@{ hwnd = 0; pid = 0; exe = ''; title = ''; rect = @(0, 0, 0, 0); coversMonitor = $false } }
+  if ($h -eq [IntPtr]::Zero) { return [ordered]@{ hwnd = 0; pid = 0; exe = ''; rect = @(0, 0, 0, 0); coversMonitor = $false } }
   $p = [WinProbe]::PidOf($h); $r = [WinProbe]::Rect($h)
   $exe = ''; try { $exe = (Get-Process -Id $p -ErrorAction Stop).ProcessName } catch { }
   # a game's full screen: the window is exactly a monitor and has no title bar (a maximized program has one, and its frame reaches a little past the monitor)
@@ -160,7 +158,7 @@ function Get-Foreground {
     $b = $s.Bounds
     if ($r[0] -le $b.X -and $r[1] -le $b.Y -and $r[2] -ge ($b.X + $b.Width) -and $r[3] -ge ($b.Y + $b.Height) -and -not $captioned) { $covers = $true }
   }
-  [ordered]@{ hwnd = $h.ToInt64(); pid = [int]$p; exe = $exe; title = [WinProbe]::Title($h); rect = $r; coversMonitor = $covers }
+  [ordered]@{ hwnd = $h.ToInt64(); pid = [int]$p; exe = $exe; rect = $r; coversMonitor = $covers }
 }
 function Get-Monitors { @([System.Windows.Forms.Screen]::AllScreens | ForEach-Object { [ordered]@{ name = $_.DeviceName; x = $_.Bounds.X; y = $_.Bounds.Y; w = $_.Bounds.Width; h = $_.Bounds.Height } }) }
 function Get-Gpu {
@@ -211,9 +209,9 @@ switch ($Cmd) {
         # the windows: those on the hidden desktop, and any of the program's tree on the desktop Orb sees (there must be none)
         if ($sw.Elapsed.TotalSeconds -ge $nextTree) { $tree = Get-Tree $rootPid; $nextTree = $sw.Elapsed.TotalSeconds + 2 }
         foreach ($w in [WinProbe]::Windows($desk)) {
-          if ([WinProbe]::Visible($w)) { $r = [WinProbe]::Rect($w); $hidden += , @{ pid = [int][WinProbe]::PidOf($w); rect = $r; ex = [WinProbe]::ExStyle($w); title = [WinProbe]::Title($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } }
+          if ([WinProbe]::Visible($w)) { $r = [WinProbe]::Rect($w); $hidden += , @{ pid = [int][WinProbe]::PidOf($w); rect = $r; ex = [WinProbe]::ExStyle($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } }
         }
-        foreach ($w in [WinProbe]::Windows([IntPtr]::Zero)) { $wp = [int][WinProbe]::PidOf($w); if ($tree -contains $wp) { $onInput += , @{ pid = $wp; rect = [WinProbe]::Rect($w); title = [WinProbe]::Title($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } } }
+        foreach ($w in [WinProbe]::Windows([IntPtr]::Zero)) { $wp = [int][WinProbe]::PidOf($w); if ($tree -contains $wp) { $onInput += , @{ pid = $wp; rect = [WinProbe]::Rect($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } } }
         if ($onInput.Count -gt 0) { $reason = 'visible-window'; break }   # a window of the program on the desktop Orb sees: stop at once
         if ($sw.Elapsed.TotalSeconds -ge 0) { $evNow = [WinProbe]::Snapshot(); $took = @($evNow | Where-Object { $tree -contains [int]$_[2] }); if ($took.Count -gt 0) { $reason = 'took-focus'; break } }   # a window of the program became the foreground window: stop at once
         # Orb starting something: a program in front that covers a whole monitor (not ours), or the card busy with others

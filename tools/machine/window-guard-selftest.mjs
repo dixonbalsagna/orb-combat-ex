@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, platform, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { acquire, release, plan, movieProblem, idleDecision, judge, DEFAULTS, tierProblem, rendererOf, adapterOf, BUSY_REASONS, UNPROVEN_REASONS } from './window-guard.mjs';
+import { acquire, release, plan, movieProblem, idleDecision, judge, keptOfFront, DEFAULTS, tierProblem, rendererOf, adapterOf, BUSY_REASONS, UNPROVEN_REASONS } from './window-guard.mjs';
 
 const here = import.meta.dirname, repo = resolve(here, '..', '..');
 let ran = 0, failed = 0;
@@ -76,6 +76,8 @@ export async function run() {
       const good = { ok: true, reason: 'exited', exitCode: 0, priority: 'BelowNormal', foregroundOnProgram: 0, foregroundEvents: [{ pid: 1 }], windowsOnVisibleDesktop: [], windowsOnHiddenDesktop: [{ pid: 7, rect: [-32000, -32000, -31040, -31460] }], monitors: [{ x: 0, y: 0, w: 2048, h: 1152 }], before: { hwnd: 5 }, after: { hwnd: 5 } };
       const v = judge(good);
       check('a clean run holds: no focus, nothing on the visible desktop, a window drawn, below normal', v.pass && v.notes.foregroundBeforeAfterSame && /off every monitor/.test(v.notes.placement), JSON.stringify(v));
+      const kept = keptOfFront({ gpuMax: 3, fg: { exe: 'mail', title: 'made up title' } }, { ...good, fgFullscreen: { exe: 'mail' }, before: { hwnd: 1, exe: 'mail', title: 'made up title' }, after: { hwnd: 2, exe: 'mail' } });
+      check('the proof file keeps only whether the window in front changed, nothing about it', !/mail|made up|"before"|"after"|"fg/.test(JSON.stringify(kept)) && kept.result.foregroundChanged === true && kept.result.reason === 'exited' && kept.preflight.gpuMax === 3, JSON.stringify(kept));
       check('the program becoming the foreground window fails it', !judge({ ...good, foregroundOnProgram: 1 }).pass);
       check('a window of the program on the visible desktop fails it', !judge({ ...good, windowsOnVisibleDesktop: [{ pid: 7 }] }).pass);
       check('no window seen fails it (it must prove it drew one), unless none is expected', !judge({ ...good, windowsOnHiddenDesktop: [] }).pass && judge({ ...good, windowsOnHiddenDesktop: [] }, { expectWindow: false }).pass);
@@ -110,6 +112,8 @@ export async function run() {
       check('a wrong nonce is refused', b.status === 2);
       const c = go(['--window', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'], { ...env, ORB_WINDOW_LOCK: lock, ORB_WINDOW_NONCE: 'abc123' });
       check('the right nonce runs the engine WITHOUT --headless and WITH --position off every screen', c.status === 0 && /ARGS --audio-driver Dummy --position -32000,-32000 --path \. --script/.test(c.stdout) && !/--headless/.test(c.stdout), c.stdout + c.stderr);
+      const named = go(['--window', '--path', '.', '--audio-driver', 'WASAPI', '--script', 'res://x.gd'], { ...env, ORB_WINDOW_LOCK: lock, ORB_WINDOW_NONCE: 'abc123' });
+      check('a window run that names its audio driver keeps it (the silent one is only the default)', named.status === 0 && /--audio-driver WASAPI/.test(named.stdout) && !/Dummy/.test(named.stdout), named.stdout + named.stderr);
       const d = go(['--window', '--path', '.', '--script', 'res://x.gd'], { ...env, ORB_RUN_DATA: '', ORB_WINDOW_LOCK: lock, ORB_WINDOW_NONCE: 'abc123' });
       check('--window needs ORB_RUN_DATA', d.status === 2 && /ORB_RUN_DATA/.test(d.stderr));
       const e = go(['--path', '.', '--script', 'res://x.gd']);
@@ -122,6 +126,8 @@ export async function run() {
       check('window-probe.ps1 parses', parse.status === 0, parse.stdout);
       const odd = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'selftest-parse'], { encoding: 'utf8', timeout: 60000 });
       check('a title with curly quotes comes back whole (the probe writes UTF-8)', (() => { try { return JSON.parse(odd.stdout.trim()).t === '\u201c\u201d\u00e9'; } catch { return false; } })());
+      const front = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'foreground'], { encoding: 'utf8', timeout: 60000 });
+      check('the probe reads no title of the window in front', (() => { try { return !('title' in JSON.parse(front.stdout.trim())); } catch { return false; } })());   // (the output is never printed)
       const mon = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'monitors'], { encoding: 'utf8', timeout: 60000 });
       check('the monitors are read', /"w":\d+/.test(mon.stdout), mon.stdout + mon.stderr);
       const spec = join(tmp, 'spec.json');
@@ -143,6 +149,7 @@ export async function run() {
       else {
         check('the whole guard, with a stand-in engine: starts, the launcher takes --window, the proof holds', g.status === 0 && existsSync(proof) && JSON.parse(readFileSync(proof, 'utf8')).verdict.pass, g.stdout + g.stderr);
         check('the proof file holds the printed proof, the tier, the renderer and (none for a stand-in engine) the adapter (RL-469 (a), (d))', (() => { const p = JSON.parse(readFileSync(proof, 'utf8')); return Array.isArray(p.printed) && p.printed.length >= 2 && p.record.tier === 'low' && p.record.renderer.driver === 'the default' && p.noReading === false; })());
+        check('the proof file of a real run holds nothing about the window in front', !/"(title|before|after|fg|foregroundEvents|fgFullscreen)":/.test(existsSync(proof) ? readFileSync(proof, 'utf8') : '"fg":'));
         check('the stand-in engine ran as the launcher builds it (--position, no --headless)', /FAKE --audio-driver Dummy --position -32000,-32000 --path \. --script/.test(g.stdout) && !/FAKE .*--headless/.test(g.stdout), g.stdout);
         check('the lock is released afterwards', !existsSync(join(tmp, 'lock2')));
       }
