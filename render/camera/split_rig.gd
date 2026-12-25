@@ -796,6 +796,10 @@ func _target_any(S: SimState, k: int) -> float:
 
 func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_above = {}
+	_fr = 0.0
+	_fr_t = -100.0
+	_fr_at = -1
+	_fr_k = -1
 	ht = 0.0   # (the height tilt starts level)
 	_ht_goal = 0.0
 	_ht_v = 0.0
@@ -5083,9 +5087,42 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			_poc_pos.y += hy
 			poc_snap_t = time
 			_poc_vel.y = maxf(_poc_vel.y, 0.0) if hy > 0.0 else minf(_poc_vel.y, 0.0)
+	var fr_b = null
+	if finish_room and whole_body and not two and not reduced_motion:
+		for kb in keep:
+			if fr_b == null and bool(kb[1]) and not kb[0] is Dictionary:
+				fr_b = kb[0]
+		_fr_tick(S, S.fighters.find(fr_b) if fr_b != null else -1)
+		zo -= log(1.0 + CamParams.FR_WIDE) * _fr
+		Hn = vh / exp(zo)
+	var room: float = 0.0   # finish-room: how much higher the picture is drawn, for him to stand at FR_Y in it (the follower doesn't know, so nothing is left to undo)
+	if fr_b != null and _fr > 0.0:
+		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(fr_b, SimWrap.sdx(_poc_pos.x, fr_b.x))) / Hn
+		room = _fr * maxf(minf(CamParams.FR_Y, _wb_edge1(exp(zo))) - at_y, 0.0) * Hn
 	_mx = _poc_pos.x
-	_my = clampf(_poc_pos.y, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+	_my = clampf(_poc_pos.y + room, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
 	_mz = exp(zo)
+
+
+## finish-room: how far the room over him is open (_fr, 0 to 1), for a body this seat has just finished upward. From the blow, FR_IN seconds in, open until
+## FR_HOLD after it, back over fr_out. Another blow doesn't open it again before it is shut.
+func _fr_tick(S: SimState, seat: int) -> void:
+	var new_blow: bool = false
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if f.hd == null or f.out or not DirFinish.sent(f):
+			continue
+		var by: int = DirHorde._tg(f, DirFinish.F_BY)
+		var at: int = DirHorde._tg(f, DirFinish.F_AT)
+		if by % 8 != seat + 1 or not (by / 8) in [DirFinish.UP, DirFinish.UP_AWAY] or at <= _fr_at:
+			continue
+		new_blow = new_blow or k != _fr_k or at - _fr_at > CamParams.FR_SAME   # (a body held at the blow has its clock set again as it goes: the same blow)
+		_fr_at = at
+		_fr_k = k
+	if new_blow and time - _fr_t >= CamParams.FR_HOLD + fr_out:
+		_fr_t = time
+	var d: float = time - _fr_t
+	_fr = _smootherstep(clampf(d / CamParams.FR_IN, 0.0, 1.0)) * (1.0 - _smootherstep(clampf((d - CamParams.FR_HOLD) / fr_out, 0.0, 1.0)))
 
 
 ## many-above: an enemy that has left the picture by its top, feet and all, is listed with side 0, from where he is on the screen: in one view over its
@@ -5794,6 +5831,12 @@ var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of
 var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
 var whole_body: bool = CamPlaces.piece("wholeBody")   # whole-body (CamParams.WB_*; data/camera/swing.json pieces, off on main; docs/camera/pending/whole-body)
 var many_above: bool = CamPlaces.piece("manyAbove")   # many-above (data/camera/swing.json pieces, off on main; docs/camera/pending/many-above): _above_marks
+var finish_room: bool = CamPlaces.piece("finishRoom")   # finish-room (CamParams.FR_*; data/camera/swing.json pieces, off on main; docs/camera/pending/finish-room): _fr_tick
+var fr_out: float = CamParams.FR_OUT   # ... the seconds it takes to shut
+var _fr: float = 0.0            # ... how far it is open, and when it last opened
+var _fr_t: float = -100.0
+var _fr_at: int = -1            # ... the last such blow's clock, and its body
+var _fr_k: int = -1
 var _above: Dictionary = {}     # ... each body's "over the top" and since when: slot: [on, time]
 var _wb_now: Vector2 = Vector2.ZERO   # ... the player's box in force this tick, top and bottom, shares of the height (the checks read it)
 var _wb_low: float = 0.0        # ... how low his box is open for a followed body over him, and when that was last so

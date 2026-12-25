@@ -19,6 +19,7 @@
         "hordeTargetFrame": { "type": "boolean" },
         "manyAbove": { "type": "boolean" },
         "wholeBody": { "type": "boolean" },
+        "finishRoom": { "type": "boolean" },
         "pileOnCalm": { "type": "boolean" },
         "swingView": { "type": "boolean" },
         "peakLaunch": { "type": "boolean" },

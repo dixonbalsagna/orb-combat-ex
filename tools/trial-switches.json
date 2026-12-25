@@ -209,6 +209,15 @@
       "to": true
     },
     {
+      "id": "finish_room",
+      "what": "In a Pile-On on your own screen, when you knock an enemy up with a finish, the picture makes a little room above at the blow, so you see them fly instead of losing them over the top at once; then it eases back.",
+      "owner": "Camera (docs/camera/pending/finish-room)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "finishRoom"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "swing_line",
       "what": "While the course swings round between waves, the ground in front of the fighters holds still: it no longer sinks and jumps back up every few frames as the view turns.",
       "owner": "Rendering (docs/rendering/pending/swing-line)",
