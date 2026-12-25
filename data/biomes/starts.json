@@ -41,6 +41,10 @@
   "10": 2
  },
  "_throwPick": "The first fight's start of a planet whose own first choice throws badly: the number of the folded range's start to bake instead (WorldStarts.bakeEntry), each found by throwing along it at all four tiers, both ways, from the entrance's craters (22 December 2026). Planet 3 has no line that passes the whole first-fight test, so its pick is one of the kind's ordinary starts. So are the picks of planets 1, 4, 8 and 10, whose own lines ran over ice (22 December 2026: the seen rule).",
+ "throwOut": {
+  "big": {"7": [[-0.297726020679017,0.831271070055664,-0.469411998887065]]}
+ },
+ "_throwOut": "A first-fight line that failed its throw, by size and planet, as the line's `at`: the search drops it, and no untried line of that planet opens a first fight in its place, so the menu falls back to an ordinary scene. Planet 7, big: thrown back at tier 4 they hit a wall at 1,649 units a second, 42 body heights out (25 December 2026).",
  "dealSpot": {
   "4": {
    "folded range": {"at": [0.201626347628378, -0.97701040841639, -0.0692638274143031], "arena": {"cols": 4800, "c": ["3feceb34b36e0066", "3fcb3e3604b18f36", "bfd7c685102aea0d"], "t": ["3fc9cee46489b430", "bfef43ab55000000", "bfb1bb46318a4bdf"]}}

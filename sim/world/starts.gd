@@ -206,6 +206,7 @@ class Job extends RefCounted:
 				_check()
 			if _v >= _todo.size():
 				found = _got
+				_throwOut()
 				done = true
 		_unbind(was)
 		return done
@@ -631,6 +632,21 @@ class Job extends RefCounted:
 			if found.has(k):
 				out.append(k)
 		return out
+
+	## starts.json throwOut: a first-fight line that failed its throw goes, and with it every other line's claim to open a first fight here (none of those has been thrown from).
+	func _throwOut() -> void:
+		var lines: Array = WorldStarts.data().get("throwOut", {}).get(WorldPlanetSize.nameOf(setup), {}).get(str(int(setup.planet)), [])
+		var list: Array = found.get(FOLDED, [])
+		var kept: Array = list.filter(func(s): return not lines.any(func(l): return absf(float(l[0]) - s.t[0]) + absf(float(l[1]) - s.t[1]) + absf(float(l[2]) - s.t[2]) < 1e-9))
+		if kept.size() == list.size():
+			return
+		for s in kept:
+			s.one = false
+			s.two = false
+		if kept.is_empty():
+			found.erase(FOLDED)
+		else:
+			found[FOLDED] = kept
 
 	## The spots start() reads, with each one's arena worked out: the file's "kinds".
 	func spotsToBake() -> Dictionary:

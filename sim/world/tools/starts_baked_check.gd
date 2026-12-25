@@ -218,6 +218,12 @@ func _sizes(B: Dictionary) -> void:
 		for p in here:
 			starts[p] = here[p]
 		_stand(starts, name)
+	# starts.json throwOut: the failed line is gone, and the planet opens a first fight on none
+	for name in WorldStarts.data().get("throwOut", {}):
+		for key in WorldStarts.data().throwOut[name]:
+			var Q := WorldStarts.job(_setup(int(key), name))
+			var claims: int = (Q.found.get("folded range", []) as Array).filter(func(s): return s.one or s.two).size()
+			ok(Q.done and claims == 0 and WorldStarts.baked(_setup(int(key), name)).is_empty(), "%s planet %s: its line failed the throw, so no first-fight start and no line claims one (%d)" % [name, key, claims])
 	# the search again is long on a big planet: a sample, the game's first planet at big and one more that moves with the day; --sizes=all does them all
 	var sample: Array = every.filter(func(q): return q[0] == "big" and q[1] == int(WorldDefault.data().fixed.planet))
 	if not every.is_empty():
