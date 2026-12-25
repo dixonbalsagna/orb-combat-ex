@@ -42,6 +42,7 @@ A body can end up inside one: a knock that leaves it there, a swing, a rush that
 - **A walk-out only moves him:** a charge goes on through it.
 - **A walk-out's own stick counts as turns:** the pull records the side it takes, so letting go and pushing back the other way is a turn. That closes "wiggle to stay in".
 - **A lunge that starts inside** doesn't arc over the building it starts in (`DirWalls.need`, Encounter's), so it doesn't jump to the roof.
+- **The arc's climb** (`DirWalls._over`, Encounter's): `walls.riseBh` a tick at most, the body kept just short of the face until it is high enough, so a house right where a rush begins doesn't stand it on the roof in one tick. Past the rush's end the arc stays at the end's height. A bowed rush or a loop takes the height at once.
 - **A placement** (a locked body put inside by an exchange, not already inside) is still put out on the same tick (`DirWalls.tick` with `SimFighter.lineWayOut`, Encounter's).
 - The state is three ints on the fighter, hashed only while `wallIn` is above 0; Netcode's `desync.gd` lists them.
 

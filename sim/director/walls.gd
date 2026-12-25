@@ -5,9 +5,9 @@ class_name DirWalls
 ##   over    a body closing on its target (closing: a lunge, a zip, a chase, an exchange's close, the flight strike's loop, a pack body's
 ##           step, and the meeting after a dare) arcs over a standing building between where its rush began and where it ends: he is
 ##           held above a line from his start to the building's near roof corner (walls.clearBh over the roof), along it, and down a line
-##           from its far corner to the rush's end. It never stops at the wall and never ploughs through. For every fighter: depth.md
-##           section 5's split by care is not made here (plain_fight's rule). A body sent by a blow (a recoil shove, a pop, Pile-On's
-##           medium send) never arcs (Game Design's ruling on section 2, 19 December). Sent as a rush at walls.sendLine or faster into
+##           from its far corner to the rush's end. It never ploughs through, and climbs walls.riseBh a tick at most, short of the face until it is
+##           high enough. For every fighter: depth.md section 5's split by care is not made here (plain_fight's rule). A body sent by a
+##           blow (a recoil shove, a pop, Pile-On's medium send) never arcs (Game Design's ruling on section 2, 19 December). Sent as a rush at walls.sendLine or faster into
 ##           a building, World's brunt takes him there (DirLaunch._wallsSend); otherwise it stops a skin short of the first face (stopShort).
 ##           The burst's shove (DirInterrupt.burst) is a shove, never a send, whatever its speed (Combat): the contact stops it at a face.
 ##   out     a body put inside a standing building at the line this tick (a rush that ended in one, a meeting that stopped a body
@@ -276,7 +276,9 @@ static func closing(S: SimState, f) -> bool:
 
 
 ## The rush of f arcs over what stands between its start and its end. Each tick, after its step: he is held at or above the arc's height
-## at his place along the rush (need). A rush that hasn't taken a step yet is left to its first.
+## at his place along the rush (need). A rush that hasn't taken a step yet is left to its first. He climbs walls.riseBh a tick at most: a face
+## close by where the rush begins would else stand him on its roof in one. Until he is high enough he is kept short of that face (_shortOf). A
+## bowed rush or a loop is worked out from its start afresh each tick, so it takes the height at once.
 static func _over(S: SimState, f) -> void:
 	var r = f.rush
 	if r.dur <= 0.0:
@@ -290,16 +292,40 @@ static func _over(S: SimState, f) -> void:
 		tx = r.tgt.x + r.off if r.tgt != null else r.px
 		ty = r.tgt.y if r.tgt != null else r.py
 	var n: float = need(S, r.x0, r.y0, tx, ty, f.x, f.z)
-	if f.y < n:
+	if f.y >= n:
+		return
+	var cap: float = float(cfg().get("riseBh", 0.0)) * DirInterrupt.BH   # 0 or none: the height at once
+	if cap <= 0.0 or n - f.y <= cap or r.loop != 0 or r.arc != 0.0:
 		f.y = n
-		if f.vy < 0.0:
-			f.vy = 0.0
+	else:
+		f.y += cap
+		_shortOf(S, f, r.x0, tx)
+	if f.vy < 0.0:
+		f.vy = 0.0
+
+
+## A body still climbing toward a roof is kept short of its face: back along its rush from x0 toward x1, never behind where the rush began.
+## More than once for a row of houses, where the one behind may stand too tall for him too.
+static func _shortOf(S: SimState, f, x0: float, x1: float) -> void:
+	var way: float = 1.0 if SimWrap.sdx(x0, x1) >= 0.0 else -1.0
+	var s: float = SimWrap.sdx(x0, f.x) * way   # how far along the rush he is
+	for k in range(4):
+		var b = inside(S, f.x, f.y, f.z)
+		if b == null:
+			return
+		SimBox.span(b, f.z, SimDepth.rx, SimDepth.rz)
+		var face: float = SimWrap.sdx(x0, b.x + (SimBox.lo if way > 0.0 else SimBox.hi)) * way - SimDepth.SKIN
+		if s <= maxf(0.0, face):
+			return   # it began against this one
+		s = maxf(0.0, face)
+		f.x = SimWrap.wrap(x0 + s * way)
 
 
 ## The arc's height at x for a rush from (x0, y0) to (x1, y1) at depth z: over every standing building the line meets between them, a line
 ## up from the start to its near roof corner, its roof (walls.clearBh over it), and a line down from its far corner to the end; the highest of
 ## these. -INF where none rises. A building the rush starts inside is no wall to him (SimFighter.contactLine) and gives no height. A building
-## the rush ends inside keeps him on its roof to the end. Reads only.
+## the rush ends inside keeps him on its roof to the end. Past the rush's end the line down stays at the end's height (his target can draw
+## back under him, and the line carried on would climb). Reads only.
 static func need(S: SimState, x0: float, y0: float, x1: float, y1: float, x: float, z: float) -> float:
 	var span: float = SimWrap.sdx(x0, x1)
 	var dir: float = 1.0 if span >= 0.0 else -1.0
@@ -327,7 +353,7 @@ static func need(S: SimState, x0: float, y0: float, x1: float, y1: float, x: flo
 		elif s <= far_ or far_ >= len_:
 			h = top
 		else:
-			h = top + (y1 - top) * ((s - far_) / (len_ - far_))
+			h = top + (y1 - top) * minf(1.0, (s - far_) / (len_ - far_))
 		best = maxf(best, h)
 	return best
 

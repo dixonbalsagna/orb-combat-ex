@@ -134,6 +134,44 @@ func _contact(S: SimState, site: Array) -> void:
 	ok(absf(f.y - top) < 0.02 and f.vy >= 0.0, "a step down onto a roof stands on it (%.3f off the roof, vy %.1f)" % [f.y - top, f.vy])
 
 
+## A closing rush's climb (DirWalls._over): past the rush's end the line down holds the end's height, and a rush that begins just short of a
+## face climbs cap a tick at most, is never inside the house while it climbs, and arrives where it was going.
+func _climb(S: SimState, site: Array, cap: float) -> void:
+	var walls = load("res://sim/director/walls.gd")
+	var b = S.buildings[int(site[0])]
+	var lo: float = float(site[1])
+	var hi: float = float(site[2])
+	var base: float = WorldStructures.baseY(S, b)
+	var x1: float = SimWrap.wrap(b.x + hi + 20.0)
+	var y1: float = _top(S, b) + 300.0
+	var h: float = walls.need(S, SimWrap.wrap(b.x + lo - 300.0), base + 20.0, x1, y1, SimWrap.wrap(x1 + 60.0), 0.0)
+	ok(h <= y1 + 0.001, "a body past its rush's end is not lifted above the end's height (%.0f against %.0f)" % [h, y1])
+	var f = S.fighters[0]
+	_free(f, b.x + lo - SimDepth.SKIN - 8.0, base + 20.0)
+	var r := SimState.Rush.new()
+	r.px = SimWrap.wrap(b.x + hi + 200.0)
+	r.py = base + 20.0
+	r.end = S.T + 30.0 * SimConst.DT
+	f.rush = r
+	var most: float = 0.0
+	var within: int = 0
+	var high: float = -INF
+	for t in range(40):
+		var y0: float = f.y
+		SimFighter.stepRush(S, f, SimConst.DT)
+		if f.rush == null:
+			break
+		walls._over(S, f)
+		S.T += SimConst.DT
+		most = maxf(most, f.y - y0)
+		high = maxf(high, f.y)
+		if _inside(S, f.x, f.y):
+			within += 1
+	ok(cap > 0.0 and most <= cap + 0.001, "a rush from just short of a face climbs %.0f a tick at most (%.0f)" % [cap, most])
+	ok(within == 0 and high >= _top(S, b) - 0.02, "it is never inside the house while it climbs, and goes over it (%d ticks inside, %.0f of the roof's %.0f)" % [within, high, _top(S, b)])
+	ok(f.rush == null and absf(SimWrap.sdx(r.px, f.x)) < 0.001, "and arrives where it was going (%.2f off)" % absf(SimWrap.sdx(r.px, f.x)))
+
+
 ## The inside rows, on the first planet with a building across the line that has open air either side.
 func _inside_on() -> void:
 	for planet in [7, 12, 4, 3, 9, 21]:
@@ -906,16 +944,32 @@ func _init() -> void:
 		_contact(S, site)
 	_beside(S)
 	SimCore.dispose(S)
+	var climbRows: int = fails
+	var walls = load("res://sim/director/walls.gd")
+	var capWas = walls.cfg().get("riseBh", 0.0)
+	var E := _new(P7)
+	var at: Array = _site(E)
+	if neg:
+		walls.cfg()["riseBh"] = 0.0
+	if at.is_empty():
+		ok(false, "a building across the line on planet 7 for the climb rows")
+	else:
+		_climb(E, at, float(capWas) * DirInterrupt.BH)
+	walls.cfg()["riseBh"] = capWas
+	SimCore.dispose(E)
+	climbRows = fails - climbRows
 	_inside_on()
 	if neg:
-		var contact: int = fails
+		var contact: int = fails - climbRows
+		var mark: int = fails
 		_turn()
-		var turn: int = fails - contact
+		var turn: int = fails - mark
+		mark = fails
 		SimSwing.sweepBlind = 1
 		_sweepSame(true)
-		var sweep: int = fails - contact - turn
-		var caught: bool = contact > 0 and turn > 0 and sweep > 0
-		print("walls_check negative control %s: the blind contact made %d checks fail, the blind turn %d, the blind sweep %d" % ["PASS" if caught else "FAIL", contact, turn, sweep])
+		var sweep: int = fails - mark
+		var caught: bool = contact > 0 and turn > 0 and sweep > 0 and climbRows > 0
+		print("walls_check negative control %s: the blind contact made %d checks fail, the blind turn %d, the blind sweep %d, the climb at once %d" % ["PASS" if caught else "FAIL", contact, turn, sweep, climbRows])
 		quit(0 if caught else 1)
 		return
 	_turn()
