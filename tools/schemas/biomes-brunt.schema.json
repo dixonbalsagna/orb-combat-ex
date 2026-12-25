@@ -343,6 +343,12 @@
       "maximum": 3,
       "description": "The radius factor an impact on already cratered ground asks of the old crater."
     },
+    "reachBH": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 8,
+      "description": "0 off: a body on the line meets only what stands on it; else also a house behind the line, its near face within this many body heights."
+    },
     "powerLowTowerMaxH": {
       "type": "number",
       "minimum": 100,

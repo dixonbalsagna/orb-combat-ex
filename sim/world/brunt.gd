@@ -50,7 +50,7 @@ const BRUNT_KEYS: Dictionary = {   # the defaults: what the file may leave out (
 	"interiorBounceSpeed": 900.0, "interiorBounceTanMin": 0.8391, "interiorBounceTanMax": 2.7475, "interiorBounceKeep": 0.45, "interiorBounceTangent": 0.8, "interiorLinkSpeed": 900.0,
 	# repeats escalate (Orb, homework 30): repeatMarks 0 off, else the most marks a building counts; repeatCraters 0 off, else the most repeats a crater grows on the strip world (the planet's is craters.json globe.repeats);
 	# repeatCraterGrow the radius factor a repeat asks (the two are separate keys: the building's memory goes on with the walls, the old crater repeat with the strip world's gen 1 and 2)
-	"repeatMarks": 0, "repeatCraters": 0, "repeatCraterGrow": 1.25,
+	"repeatMarks": 0, "repeatCraters": 0, "repeatCraterGrow": 1.25, "reachBH": 0.0,
 	# the power model (data/fight/power.json, docs/world/power-world.md): the tower height under which a tower takes its low-tower mass, over it the tall-tower mass
 	"powerLowTowerMaxH": 1200.0,
 }
@@ -283,6 +283,8 @@ static func _cLoad() -> void:
 				_c[k] = str(j[k])
 			else:
 				_cErrors.append("brunt.json: %s is one of %s" % [k, str(BRUNT_STRINGS[k][0])])
+	if float(_c.reachBH) <= 0.0:
+		j.erase("reachBH")   # off: the hash is as it was before the number was here
 	var h := SimHash.Hasher.new()
 	h.text("biomes.brunt")
 	FighterData._canon(h, j)
@@ -1551,7 +1553,7 @@ static func _checkMeet(S: SimState, f, ox: float, oy: float) -> bool:
 	list = list.filter(func(i): return not passes(S, S.buildings[i]) and not _passed(f, i) and i != f.meetB)
 	if list.is_empty():
 		return slid
-	var hr: Dictionary = WorldStructures.sweep(S, list, ox, oy, f.z, f.x, f.y, f.z, body[0], body[1], body[2], true)
+	var hr: Dictionary = _sweepReach(S, f, list, ox, oy, f.x, f.y)
 	if not hr.hit:
 		return slid
 	var face: String = String(hr.face)
@@ -1602,6 +1604,110 @@ static func _checkMeet(S: SimState, f, ox: float, oy: float) -> bool:
 			f.vy = vy * am
 			endFlight(S, f)
 	return true
+
+
+## A body sliding along the ground meets a building the way a flying one does (S.meetOn; Orb, 2026-12-24: "I want to see the building destruction"): the flight's own sweep and SimMeet's own rule, on the slide's ground
+## speed. With the force to go through it, a house comes down and a tower takes the hit at the floor he meets (and falls if that spends it), and he slides on with what is left; with less, the slide ends at the face (an
+## embed holds him there; on the ground a bounce doesn't come back off it). A landmark barred by c09 stops him as a wall of ground does and takes nothing. Called by WorldContact.stepFighter after a tick's slide from
+## (xa, ya) to where the body is now, before the trench is cut; it changes the body, not the fighter's place.
+static func slideMeet(S: SimState, f, b: WorldContact.Body, xa: float, ya: float, ev: Array) -> void:
+	var body: Array = WorldLanes.body()
+	var list: Array = WorldStructures.along(S, xa, b.x, body[0] + 64.0)
+	list = list.filter(func(i): return not _passed(f, i) and i != f.meetB)
+	if list.is_empty():
+		return
+	# a thrown body's line runs under the ground in its own trench: a building is met from the ground around it
+	var y0: float = maxf(ya, WorldContact.aroundY(S, xa, f.z))
+	var y1: float = maxf(b.y, WorldContact.aroundY(S, b.x, f.z))
+	var hr: Dictionary = _sweepReach(S, f, list, xa, y0, b.x, y1)
+	if not hr.hit or hr.face == "top" or hr.face == "bottom":
+		return
+	var bld = S.buildings[int(hr.b)]
+	if WorldSettle.noTarget(bld.landmark):
+		_stopSlide(b, xa, float(hr.x))
+		if b.vN < WorldContact.K_WALLHALT and not b.feet:
+			b.end = "stop"   # a slow skid against it just halts, as against a wall of ground (stepContact)
+			return
+		b.end = "wall"
+		ev.append({"k": "wall", "x": b.x, "y": b.y, "speed": b.vN})
+		return
+	var dir: float = b.dir
+	var nx: float = float(hr.get("nx", 0.0))
+	var nz: float = float(hr.get("nz", 0.0))
+	var nl: float = sqrt(nx * nx + nz * nz)
+	if nl <= 0.0:
+		nx = -dir
+		nz = 0.0
+	else:
+		nx /= nl
+		nz /= nl
+	var vx: float = dir * b.vN
+	var dn: float = vx * nx   # into the face is dn < 0, as a flight's (_checkMeet)
+	var px: float = vx - dn * nx
+	var pz: float = -dn * nz
+	f.x = float(hr.x)   # the building's half reads his place and way (the splash, the fall's ripple)
+	f.y = float(hr.y)
+	f.vx = vx * b.launchT
+	var d: Dictionary = SimMeet.meet(S, f, bld, f.y, maxf(0.0, -dn), sqrt(px * px + pz * pz), _sender(S, f), String(hr.face), f.x, f.z)
+	var out: String = String(d.outcome)
+	SimMeet.hold(f, int(hr.b), hr, out)
+	f.flightHits += 1
+	if f.aimB == bld.idx:
+		f.aimB = -1
+	if out == "through":
+		f.splashed.append(MARK_PASS - bld.idx)
+		b.vN *= float(d.throughMul)
+		b.vx = dir * b.vN * b.launchT
+		if not bld.alive:
+			b.y = maxf(b.y, WorldTerrain.groundY(S, b.x, b.z))   # it fell: onto the rubble, not into it (a step up there would read as a wall of ground)
+		if b.vN <= WorldContact.K_STOP and not b.done:
+			b.done = true
+			b.end = "stop"
+		return
+	_stopSlide(b, xa, float(hr.x))
+	b.end = "stop"
+	b.vN = 0.0
+	if out == "embed":
+		holdBody(S, f, float(d.hold))
+
+
+## The earliest building this tick's move meets (WorldStructures.sweep's answer): one on the mover's own line, or a front-row one (reachHit).
+static func _sweepReach(S: SimState, f, list: Array, x0: float, y0: float, x1: float, y1: float) -> Dictionary:
+	var body: Array = WorldLanes.body()
+	var hr: Dictionary = WorldStructures.sweep(S, list, x0, y0, f.z, x1, y1, f.z, body[0], body[1], body[2], true)
+	return reachHit(S, f, list, hr, x0, y0, x1, y1)
+
+
+## hr (the sweep on the mover's line), or an earlier meeting with a building of the front row that he passes in front of on screen: it stands behind the line, its near face within brunt.json reachBH body heights (0: hr as it is),
+## and it is swept at its own depth, a side wall only. The mover stays on the line. A barred one (c09) is simply passed: it was never in his way. Only with depth off, where everything sent flies the line itself.
+## through (a juggled send): only a building the send at (vx, vy), sent by `by`, would go through by the meeting's own rule (SimMeet.decide): a lighter one keeps passing in front, so a juggle isn't stopped by a wall behind it.
+static func reachHit(S: SimState, f, list: Array, hr: Dictionary, x0: float, y0: float, x1: float, y1: float, through: bool = false, vx: float = 0.0, vy: float = 0.0, by = null) -> Dictionary:
+	var reach: float = float(cfg().reachBH) * WorldTrench.BH
+	if reach <= 0.0 or S.depthOn or absf(f.z) > 1.0:
+		return hr
+	var body: Array = WorldLanes.body()
+	var best: float = float(hr.t) if hr.hit else 2.0
+	for bi in list:
+		var bld = S.buildings[bi]
+		var back: float = f.z - bld.z - SimBox.halfZ(bld)   # how far behind the mover's line its near face stands
+		if back <= float(body[2]) or back > reach or WorldSettle.noTarget(bld.landmark):
+			continue
+		var h: Dictionary = WorldStructures.sweep(S, [bi], x0, y0, bld.z, x1, y1, bld.z, body[0], body[1], body[2], true)
+		if not h.hit or String(h.face) in ["top", "bottom"] or float(h.t) >= best:   # a side wall only: nothing lands on a roof he only passes in front of
+			continue
+		if through and String(SimMeet.decide(S, f, bld, float(h.y), absf(vx), absf(vy), by).outcome) != "through":
+			continue
+		best = float(h.t)
+		hr = h
+	return hr
+
+
+## End a tick's slide at x, short of where the step took him.
+static func _stopSlide(b: WorldContact.Body, xa: float, x: float) -> void:
+	b.slideD = maxf(0.0, b.slideD - absf(SimWrap.sdx(x, b.x)))
+	b.x = x
+	b.dxStep = SimWrap.sdx(xa, x)
+	b.done = true
 
 
 ## L3: any building the body meets this tick (the swept body, from the position before the move to the position after, at the depth the

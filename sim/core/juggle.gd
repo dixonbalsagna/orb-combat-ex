@@ -361,6 +361,8 @@ static func _walls(S: SimState, f, j, t1: float, nx: float, ny: float, nz: float
 	if list.is_empty():
 		return false
 	var hr: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, nx, ny, nz, body[0], body[1], body[2], true)
+	if S.meetOn:   # World: a send fast enough to go through a front-row house breaks it as it passes in front (WorldBrunt.reachHit; brunt.json reachBH); a lighter one passes
+		hr = WorldBrunt.reachHit(S, f, list, hr, f.x, f.y, nx, ny, true, j.vx, j.vy - j.g * t1, _sender(S, j))
 	if not hr.hit:
 		return false
 	var th: float = j.tau + (t1 - j.tau) * float(hr.t)

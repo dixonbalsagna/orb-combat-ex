@@ -1002,7 +1002,7 @@ static func _lineY(S: SimState, b: Body, x: float, run: float, kind: int, speed:
 	return clampf(g, b.y - 0.5 * run, b.y + float(WorldTrench.data().plow.rise) * run + maxf(0.0, here - aroundY(S, b.x, b.z)))
 
 
-## One tick of a skid or a tumble: braking by surface (doubled in a tumble), the wall rule, the leave test, the end.
+## One tick of a skid or a tumble: braking by surface (times contact.json tumble.brakeMul in a tumble: under 1, so a roll carries further), the wall rule, the leave test, the end.
 static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	b.age += dt
 	b.t += 1
@@ -1312,7 +1312,10 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		fromBody(f, b)
 	else:
 		var xa: float = b.x
+		var ya: float = b.y
 		stepContact(S, b, dt, ev)
+		if S.meetOn and b.dxStep != 0.0:
+			WorldBrunt.slideMeet(S, f, b, xa, ya, ev)   # walls: a slide meets a building as a flight does (before the trench is cut under it)
 		if not _hk.is_empty() and b.dxStep != 0.0:
 			_hookPath(S, f, by, b, xa, b.y)
 		fromBody(f, b)
