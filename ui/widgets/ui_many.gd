@@ -48,6 +48,7 @@ static func mark_size(lay: UiLayout) -> Vector2:
 ## touch buttons, the planet map, the nameplates, the counters, the planet strip, the captions' places, `avoid` (what the HUD has in its side columns now, and a fighter at the edge) and every other
 ## marker; only where the whole edge is taken does one stand further in, and no further than the side column is wide.
 ## In a split a marker stays wholly in its player's half. Where that half's side is the divider, it stands just inside it, as far from the line as from the picture's edge, and moves along the line.
+## An above marker there starts from the middle of its own half: along the top of the picture, or just under the divider where the other half lies over this one.
 static func marks(lay: UiLayout, sp: Dictionary, skip: Dictionary = {}, avoid: Array = []) -> Array:
 	var out: Array = []
 	var cz: Rect2 = lay.clear_zone
@@ -86,10 +87,22 @@ static func marks(lay: UiLayout, sp: Dictionary, skip: Dictionary = {}, avoid: A
 		if side == 0:
 			# Above: along the top, from the middle outward in turn.
 			var off: float = (float((n + 1) / 2) * (sz.x + gap)) * (1.0 if n % 2 == 1 else -1.0)
-			pos = Vector2(room.get_center().x + off, room.position.y + sz.y * 0.5)
+			var mid_x: float = room.get_center().x
+			var top: float = room.position.y + sz.y * 0.5
+			var under_line := false   # the other half lies over this one: its top is the divider
+			if pane >= 0 and absf(into.x) >= absf(into.y):
+				# Side by side: halfway between the divider (where it crosses the top row) and this half's own edge of the picture.
+				mid_x = (c.x - into.y * (top - c.y) / into.x + (room.end.x if into.x > 0.0 else room.position.x)) * 0.5
+				along = Vector2(1.0, 0.0)
+			elif pane >= 0 and into.y > 0.0:
+				under_line = true
+				along = Vector2(-into.y, into.x)
+			pos = Vector2(mid_x + off, top)
+			if under_line:
+				pos.y = c.y + (margin + _reach_to_line(into, sz) - into.x * (pos.x - c.x)) / into.y
 			dir = Vector2(0.0, -1.0)
 			inward = Vector2(0.0, 1.0)
-			deep = maxf(cz.position.y - room.position.y, 0.0)
+			deep = sz.y * 2.0 if under_line else maxf(cz.position.y - room.position.y, 0.0)
 		else:
 			var offy: float = (float((n + 1) / 2) * (sz.y + gap)) * (1.0 if n % 2 == 1 else -1.0)
 			var ex: float = room.end.x - sz.x * 0.5 if side > 0 else room.position.x + sz.x * 0.5

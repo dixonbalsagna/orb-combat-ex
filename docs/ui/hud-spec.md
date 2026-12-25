@@ -1796,3 +1796,7 @@ The row used to sit under the wound cards, at about mid-height. In Orb's saved m
 - **Under the map, not beside it:** a full control guide already stands beside the map.
 - **Where the control list is lifted** (player two in a two-player Pile-On) the list stays directly under the plate, and the row takes the same spot but is left out while the list is up: the list names the same buttons. Putting the row above the list instead pushed the list down a row, and it then lay on a fighter in 8.6% of split frames against 4.8% (960 by 540, the list counted as always up).
 - A portrait phone and a touch screen are as before.
+
+## An enemy above, in a split (2026-12-25; with Camera's `many_above`)
+
+The camera's list says side 0 in a split too, with the half it belongs to. The top marker starts from the middle of that half, not of the whole picture (which is the divider): along the top, or just under the divider where the other half lies over this one. It keeps clear of the plates, the minimap and the button strip, goes with its player when the two swap sides, and several stand side by side, as in one view.

@@ -13092,6 +13092,34 @@ func _many_marker_rules() -> void:
 		var mp: Vector2 = m["pos"]
 		flat_ok = flat_ok and ((mp.y < desk.vp.y * 0.5) == (int(m["pane"]) == 0)) and absf(mp.x - desk.safe.get_center().x) > desk.safe.size.x * 0.4
 	_ok(flat_ok, "many markers, split one half over the other: each at the picture's side, in its own half")
+	# Left over the top in a split (side 0): the marker starts from the middle of the half it belongs to, not from the divider, and goes with its player when the two swap sides.
+	var high := [[2, 0, 0], [3, 0, 1]]
+	for tilt in [0.0, 0.2, -0.3]:
+		var xs: Array = []
+		for turn in [1.0, -1.0]:   # player one on the left, then on the right
+			var rec3 := {"many_off": high, "c": desk.vp * 0.5, "n": Vector2(1.0, tilt).normalized() * float(turn)}
+			var ms3: Array = UiMany.marks(desk, rec3)
+			var good: bool = ms3.size() == 2
+			var told: PackedStringArray = []
+			for m in ms3:
+				var into: Vector2 = (rec3["n"] as Vector2) * (1.0 if int(m["pane"]) == 1 else -1.0)
+				var q: Vector2 = m["pos"]
+				var line_x: float = desk.vp.x * 0.5 - into.y * (q.y - desk.vp.y * 0.5) / into.x
+				var mid_x: float = (line_x + (desk.safe.end.x if into.x > 0.0 else desk.safe.position.x)) * 0.5
+				var at_mid := Rect2(Vector2(mid_x, q.y) - (m["size"] as Vector2) * 0.5, m["size"]).grow(6.0 * desk.s)
+				var on_plate: bool = at_mid.intersects(desk.plate[0]) or at_mid.intersects(desk.plate[1])   # the middle is under a nameplate: it steps off it, by no more than its own width
+				good = good and absf(q.x - mid_x) < (2.0 if not on_plate else (m["size"] as Vector2).x + 6.0 * desk.s) and q.y < desk.vp.y * 0.3 and (m["dir"] as Vector2).y < -0.5 and (q - desk.vp * 0.5).dot(into) - UiMany._reach_to_line(into, m["size"]) >= margin - 1.0
+				good = good and not Rect2(q - (m["size"] as Vector2) * 0.5, m["size"]).intersects(desk.plate[0]) and not Rect2(q - (m["size"] as Vector2) * 0.5, m["size"]).intersects(desk.plate[1])
+				told.append("%.0f,%.0f of mid %.0f" % [q.x, q.y, mid_x])
+				if int(m["slot"]) == 2:
+					xs.append(q.x)
+			_ok(good, "many markers, split, above, tilt %.1f, player one %s: one in the middle of each half, or just off a nameplate that covers it (%s)" % [tilt, "left" if turn > 0.0 else "right", "; ".join(told)])
+		_ok(xs.size() == 2 and float(xs[0]) < desk.vp.x * 0.5 and float(xs[1]) > desk.vp.x * 0.5, "many markers, split, above, tilt %.1f: player one's marker is in the other half once the two have swapped sides (%s)" % [tilt, str(xs)])
+	var pair: Array = UiMany.marks(desk, {"many_off": [[2, 0, 0], [3, 0, 0], [4, 0, 1]], "c": desk.vp * 0.5, "n": Vector2(1.0, 0.0)})
+	_ok(pair.size() == 3 and is_equal_approx((pair[0]["pos"] as Vector2).y, (pair[1]["pos"] as Vector2).y) and absf((pair[0]["pos"] as Vector2).x - (pair[1]["pos"] as Vector2).x) >= (pair[0]["size"] as Vector2).x and (pair[1]["pos"] as Vector2).x < desk.vp.x * 0.5, "many markers, split, above: two over one half stand side by side in it, as in one view")
+	var stacked: Array = UiMany.marks(desk, {"many_off": high, "c": desk.vp * 0.5, "n": Vector2(0.0, 1.0)})
+	var under: float = (stacked[1]["pos"] as Vector2).y - (stacked[1]["size"] as Vector2).y * 0.5 - desk.vp.y * 0.5 if stacked.size() == 2 else -1.0
+	_ok(stacked.size() == 2 and (stacked[0]["pos"] as Vector2).y < desk.vp.y * 0.3 and under >= margin - 1.0 and under <= margin + 1.0 and absf((stacked[1]["pos"] as Vector2).x - desk.safe.get_center().x) < 2.0, "many markers, split one half over the other, above: the upper half's along the top, the lower half's just under the divider (%.0f px)" % under)
 	# In the HUD: the layer holds a signature only while there is something to show, and the marker carries the body's number.
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
