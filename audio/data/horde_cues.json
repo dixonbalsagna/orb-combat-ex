@@ -56,6 +56,9 @@
     "horde_slam": {
       "*": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 1.0}], "kind": "source", "kind_pitch": {"B": 1.0, "down": 1.12}, "kind_db": {"B": 0.0, "down": -1.5}, "priority": 64, "cls": "horde.slam", "cap": 2, "caption": "[slam]"}
     },
+    "horde_finish": {
+      "*": {"silent": "the finish that goes where it's aimed (Game Design, rulings-2026-12-20 section 2a): the blow sounds by its own damage and the send by its launch, as section 2a asks; this only says which way"}
+    },
     "juggle_land": {
       "*/bounce": {"layers": [{"sound": "horde.fell", "gain_db": -9.0, "pitch": 1.2}], "kind": "actor", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "priority": 40, "cls": "horde.bounce", "cap": 2},
       "*/lie": {"layers": [{"sound": "horde.fell", "gain_db": -3.0, "pitch": 1.0}], "kind": "actor", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "kind_db": {"fodder": 0.0, "bruiser": 2.5, "speedster": 0.5}, "priority": 48, "cls": "horde.fall", "cap": 3},

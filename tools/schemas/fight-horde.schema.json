@@ -419,8 +419,79 @@
         },
         "slam": {
           "type": "object",
-          "required": ["speed", "bh", "coneDeg"],
-          "properties": { "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "bh": { "type": "number", "minimum": 0 }, "coneDeg": { "type": "number", "minimum": 0, "maximum": 90 } },
+          "required": ["speed", "bh"],
+          "properties": { "speed": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "bh": { "type": "number", "minimum": 0 } },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "finish": {
+          "type": "object",
+          "description": "Game Design's rulings-2026-12-20.md section 2a: the finish that goes where it's aimed (sim/director/finish.gd). Optional: with no block, or enabled false, a finish is the slam.",
+          "required": ["enabled", "closingBlow", "holdLevel", "downTicks", "toward", "stickPast", "straightDeg", "share", "fullMax", "fullMaxUp", "pick", "line", "riseDeg"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "closingBlow": { "const": false, "description": "the second step: not built yet" },
+            "holdLevel": { "type": "integer", "minimum": 1, "maximum": 3 },
+            "downTicks": { "type": "integer", "minimum": 60, "maximum": 600 },
+            "toward": { "enum": ["forward", "across", "pick"] },
+            "stickPast": { "type": "number", "minimum": 0, "maximum": 1 },
+            "straightDeg": {
+              "type": "object",
+              "required": ["upDown", "toward"],
+              "properties": { "upDown": { "type": "number", "minimum": 0, "maximum": 45 }, "toward": { "type": "number", "minimum": 0, "maximum": 45 } },
+              "additionalProperties": false,
+              "patternProperties": { "^_": true }
+            },
+            "share": {
+              "type": "object",
+              "required": ["light", "heavy", "level2", "level3"],
+              "properties": { "light": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "minItems": 2, "maxItems": 2 }, "heavy": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "minItems": 2, "maxItems": 2 }, "level2": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "minItems": 2, "maxItems": 2 }, "level3": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "minItems": 2, "maxItems": 2 } },
+              "additionalProperties": false,
+              "patternProperties": { "^_": true }
+            },
+            "fullMax": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
+            "fullMaxUp": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 },
+            "pick": {
+              "type": "object",
+              "required": ["base", "suits", "into", "partner", "noise", "repeat", "lowBh", "highBh", "suitsAt", "forward"],
+              "properties": {
+                "base": { "type": "number", "minimum": 0, "maximum": 100 }, "suits": { "type": "number", "minimum": 0, "maximum": 100 }, "into": { "type": "number", "minimum": 0, "maximum": 100 }, "partner": { "type": "number", "minimum": 0, "maximum": 100 }, "noise": { "type": "number", "minimum": 0, "maximum": 100 },
+                "repeat": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 100 }, "minItems": 2, "maxItems": 2 },
+                "lowBh": { "type": "number", "minimum": 0, "maximum": 100 }, "highBh": { "type": "number", "minimum": 0, "maximum": 100 },
+                "suitsAt": { "type": "object", "required": ["low", "middle", "high"], "properties": { "low": { "enum": ["up", "across", "downAway", "into"] }, "middle": { "enum": ["up", "across", "downAway", "into"] }, "high": { "enum": ["up", "across", "downAway", "into"] } }, "additionalProperties": false },
+                "forward": { "type": "array", "items": { "enum": ["up", "across", "downAway", "into"] }, "minItems": 1, "uniqueItems": true }
+              },
+              "additionalProperties": false,
+              "patternProperties": { "^_": true }
+            },
+            "line": {
+              "type": "object",
+              "required": ["across", "downAway", "low"],
+              "properties": {
+                "across": { "type": "object", "required": ["touchBh", "fromDeg", "toDeg"], "properties": { "touchBh": { "type": "number", "minimum": 0, "maximum": 100 }, "fromDeg": { "type": "number", "minimum": -90, "maximum": 90 }, "toDeg": { "type": "number", "minimum": -90, "maximum": 90 } }, "additionalProperties": false },
+                "downAway": { "type": "array", "items": { "type": "number", "minimum": -90, "maximum": 90 }, "minItems": 2, "maxItems": 2 },
+                "low": {
+                  "type": "object",
+                  "required": ["underBh", "groundDeg", "slideBh", "speed"],
+                  "properties": {
+                    "underBh": { "type": "number", "minimum": 0, "maximum": 100 }, "groundDeg": { "type": "number", "minimum": -90, "maximum": 90 },
+                    "slideBh": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 100 }, "minItems": 4, "maxItems": 4 },
+                    "speed": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "minItems": 4, "maxItems": 4 }
+                  },
+                  "additionalProperties": false
+                }
+              },
+              "additionalProperties": false,
+              "patternProperties": { "^_": true }
+            },
+            "riseDeg": {
+              "type": "object",
+              "required": ["up", "upAway"],
+              "properties": { "up": { "type": "array", "items": { "type": "number", "minimum": -90, "maximum": 90 }, "minItems": 2, "maxItems": 2 }, "upAway": { "type": "number", "minimum": -90, "maximum": 90 } },
+              "additionalProperties": false,
+              "patternProperties": { "^_": true }
+            }
+          },
           "additionalProperties": false,
           "patternProperties": { "^_": true }
         }

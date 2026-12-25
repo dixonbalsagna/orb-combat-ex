@@ -97,6 +97,9 @@ func _own() -> void:
 ## and T16's invariants (no target change unexplained, no hold that goes nowhere) run with it as the state has it, and NP's own rows set
 ## their own. Off in the data as well as by the forces, so a section's own _own() keeps them off. false puts back the data's.
 const PRE_NP: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t15", "t17", "t18", "t19", "t20", "t21", "t22", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t47"]   # (T23 runs with NP's switches: the flurry stops at the break, rulings-2026-12-20 section 2)
+## The sections about the juggle's one slam, written before the finish was aimed (rulings-2026-12-20 section 2a; its own rows are finish_check.gd's): they run
+## with juggle.finish off, whatever the data says. T14, T16, T23, T41 and T42's whole matches run as the data has it.
+const PRE_FINISH: Array = ["t40", "t43", "t44", "t45", "t46", "t48", "t49"]
 var npOwn: Dictionary = {}
 
 
@@ -4502,6 +4505,7 @@ func _init() -> void:
 			ok(false, "--only: no section %s" % String(nm))
 			continue
 		_own()   # every section starts from the data's own switches, whatever the one before it set
+		DirFinish.force = 0 if PRE_FINISH.has(String(nm)) else -1
 		_npOff(PRE_NP.has(String(nm)))   # (a section written before NP: its rows test other features, with NP's switches off; any other, the data's)
 		call("_" + String(nm))
 	print("HORDE: %d check(s), %d failed" % [checks, fails])

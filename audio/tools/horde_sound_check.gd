@@ -18,6 +18,7 @@ const CONTRACT: Array = [
 	["horde_over", ["cleared", "down", "time"]], ["horde_hold", ["go", "stop"]],
 	["horde_knock", ["light", "medium", "heavy"]], ["horde_guard", ["front"]],   # GD rulings-2026-12-20: the knock, and a bruiser's guard
 	["horde_break", ["light", "medium", "heavy"]], ["horde_juggle", ["1", "2", "3", "4", "5", "6"]], ["horde_bounce", ["land", "light", "medium", "heavy"]], ["horde_slam", [""]],   # section 2: the juggle
+	["horde_finish", ["up", "upAway", "across", "downAway", "into"]],   # section 2a: the finish that goes where it's aimed (sim/director/finish.gd)
 	["horde_charge", ["start", "release", "spoiled"]],   # section 5: a held charged strike
 	["horde_carry", ["2", "3", "4"]],   # Simulation's (sim/core/horde.gd carry), the text the place the body left
 ]
@@ -771,7 +772,7 @@ func _juggle_real() -> void:
 		print("skip  this build has no juggle; the staged rows stand on their own")
 		return
 	print("--- a real horde match, the juggle")
-	var said: Dictionary = {"break": 0, "slam": 0, "thud": 0, "catch": 0, "bounced": 0, "lay": 0, "rebound": 0}
+	var said: Dictionary = {"break": 0, "slam": 0, "finish": 0, "thud": 0, "catch": 0, "bounced": 0, "lay": 0, "rebound": 0}
 	var made: Dictionary = {"break": 0, "slam": 0, "thud": 0, "catch": 0}
 	var unknown: Dictionary = {}
 	var slam_peak: float = -99.0
@@ -803,6 +804,8 @@ func _juggle_real() -> void:
 					"horde_slam":
 						said.slam += 1
 						slam_now = true
+					"horde_finish":
+						said.finish += 1   # (section 2a, its switch on: these pads' plain B is sent another way, so a slam may never come)
 					"horde_juggle":
 						caught.append(int(e.actor))
 					"juggle_land":
@@ -840,7 +843,7 @@ func _juggle_real() -> void:
 				break
 		SimCore.dispose(S)
 	print("     breaks %d, catches by a blow %d, slams %d, bounces %d, landings that lie %d, rebounds %d; the loudest slam tick peaks %.1f dB before the limiter" % [said["break"], said["catch"], said.slam, said.bounced, said.lay, said.rebound, slam_peak])
-	ok(said["break"] > 0 and said["catch"] > 0 and said.slam > 0 and said.lay > 0 and unknown.is_empty(), "four matches reach a break, a catch, a slam and a landing, and every pack cue is in the data %s" % ", ".join(unknown.keys()))
+	ok(said["break"] > 0 and said["catch"] > 0 and said.slam + said.finish > 0 and said.lay > 0 and unknown.is_empty(), "four matches reach a break, a catch, a slam or an aimed finish, and a landing, and every pack cue is in the data %s" % ", ".join(unknown.keys()))
 	ok(made["break"] == said["break"] and made.slam == said.slam and made.thud == said.thud and made["catch"] == said["catch"], "each is one sound: %d of %d breaks, %d of %d slams, %d of %d thuds, %d of %d catches raised" % [made["break"], said["break"], made.slam, said.slam, made.thud, said.thud, made["catch"], said["catch"]])
 
 

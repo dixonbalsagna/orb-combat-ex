@@ -778,6 +778,8 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd'
       - name: 'Set pieces (Pile-On, juggle on: a planned building or roof smash reaches its building before it can be caught, with two seats mashing, in three set-ups, and its negative control inside; Encounter, CI size, about 2 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/set_piece_check.gd -- --ci'
+      - name: 'Aimed finish (Pile-On: a finish goes up, up and away, across, down and away or into something by the stick, on one body from one saved moment; no match left waiting for a finished body, with its negative controls inside; Encounter, about 2 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/finish_check.gd'
 
   # Split from godot-parity-b and godot-sim on 2026-12-12.
   godot-states:

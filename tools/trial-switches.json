@@ -461,13 +461,23 @@
     },
     {
       "id": "pile_juggle",
-      "what": "In Pile-On a beaten enemy breaks open and flies, both players can keep hitting it in the air, and then you slam it into the ground. A slam press always slams.",
+      "what": "In Pile-On a beaten enemy breaks open and flies, both players can keep hitting it in the air, and then you finish it. Without the aimed finish, the finish is a slam into the ground, and a slam press always slams.",
       "owner": "Game Design (rulings 2026-12-20 sections 2 and 3); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
       "file": "data/fight/horde.json",
       "path": ["juggle", "enabled"],
       "from": false,
       "to": true,
       "needs": ["fall_flight"]
+    },
+    {
+      "id": "pile_aimed_finish",
+      "what": "In Pile-On the blow that ends a juggle goes where you point: up, across, down, or between. With the stick at rest the game picks, and not the same way each time. An enemy low to the ground is sent ploughing along it.",
+      "owner": "Game Design (rulings 2026-12-20 section 2a); Combat (docs/combat/pending/aimed-finish); Encounter (docs/director/pending/aimed-finish)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "finish", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_juggle"]
     },
     {
       "id": "pile_knock",

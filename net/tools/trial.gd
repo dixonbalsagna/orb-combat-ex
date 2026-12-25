@@ -46,7 +46,7 @@ const NOT_SIM: Array = ["plough", "slide_heap", "plough_debris", "trench_clods",
                          # setup, so both PCs build it. No check here composes a setup through the game. The random planet (World's data/biomes/world.json random.enabled): only the host's
                          # choice of planet for a new match (sim/world/default.gd draw), which travels in the setup; the sim's own default stays the fixed planet.
                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
-const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
@@ -60,7 +60,7 @@ const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_f
                          # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
                          # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
 # The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json, read only in a horde match. pileKey below.
-const PILE_KEYS: Dictionary = {"pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"]}
+const PILE_KEYS: Dictionary = {"pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"]}
 const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
 const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
                          # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
@@ -211,13 +211,21 @@ static func rearThird(on: bool) -> void:
 	_hordeHash()
 
 
+## The part of data/fight/horde.json a PILE_KEYS path ends in (the aimed finish sits one deeper than the others).
+static func _pileBlock(at: Array) -> Dictionary:
+	var block: Dictionary = SimHorde.data()
+	for i in range(at.size() - 1):
+		block = block[at[i]]
+	return block
+
+
 ## One of the PILE_KEYS switches on or off in this process as in a build whose data/fight/horde.json says so: the data and the file's hash, as for the
 ## fall flight; the juggle also has SimHorde's copy of its switch (the flight slots a seat read it when a setup names no "juggle").
 static func pileKey(id: String, on: bool) -> void:
 	var at: Array = PILE_KEYS[id]
-	var block: Dictionary = SimHorde.data()[at[0]]
-	var v: bool = _held(id, on, bool(block.get(at[1], false)))
-	block[at[1]] = v
+	var block: Dictionary = _pileBlock(at)
+	var v: bool = _held(id, on, bool(block.get(at[-1], false)))
+	block[at[-1]] = v
 	if id == "pile_juggle":
 		SimHorde.jugOn_ = v
 	_hordeHash()
@@ -381,7 +389,7 @@ static func _held(id: String, on: bool, now: bool) -> bool:
 static func line(pileOn: bool = false) -> String:
 	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, plain fight %s, craters only cut %s, heaps as records %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [
 		DirBeamSpace.on(), DirInterrupt.grabChargeOn(), DirSwing.lmOn(), SimShots.ballistic(), DirPlainFight.on(), WorldCraters.globeCutOnly(), WorldCraters.globeHeapRecords(), JSON.stringify(SETUP), SimInputData.right_stick_on(),
-		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks, rest swing %s, rear third %s, tips %s, rest lens %s, down grace %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase(), DirSwing.restOn(), DirHorde.rearOn(), DirSwing.tipOn(), DirSwing.lensOn(), DirHorde.graceOn()]) + ", " + ", ".join(PILE_KEYS.keys().map(func(id): return "%s %s" % [id, SimHorde.data()[PILE_KEYS[id][0]].get(PILE_KEYS[id][1], false)])) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
+		("Pile-On: horde %s, kept target %s, roof send %s, pack landing %s, fall flight %s, far flat out %s, entrance eased over %d ticks, rest swing %s, rear third %s, tips %s, rest lens %s, down grace %s" % [str(pileOnSetup().get("horde")), DirHorde.targetOn(), WorldBrunt.roofOn(), WorldBrunt.packLandOn(), SimHorde.flightsFor({}) > 0, SimHorde.data().play.get("farFlatOut", false) == true, DirHorde.entryEase(), DirSwing.restOn(), DirHorde.rearOn(), DirSwing.tipOn(), DirSwing.lensOn(), DirHorde.graceOn()]) + ", " + ", ".join(PILE_KEYS.keys().map(func(id): return "%s %s" % [id, _pileBlock(PILE_KEYS[id]).get(PILE_KEYS[id][-1], false)])) if pileOn else "Pile-On only, not in these one-on-one matches: " + ", ".join(PILE_ON_ONLY)]
 
 
 ## Count one stepped tick's trial events into c (call before the tick's feed and fx are cleared): streams and trial beams

@@ -2517,6 +2517,40 @@
           "status": "posed"
         }
       ],
+      "brawl.finish.up": [
+        {
+          "id": "strike.su_elbow_heave",
+          "status": "posed"
+        },
+        {
+          "id": "strike.su_fist_heave",
+          "status": "posed"
+        }
+      ],
+      "brawl.finish.across": [
+        {
+          "id": "strike.su_ram",
+          "status": "posed"
+        },
+        {
+          "id": "strike.su_knee",
+          "status": "posed"
+        }
+      ],
+      "brawl.finish.turned": [
+        {
+          "id": "strike.su_plate",
+          "status": "posed"
+        },
+        {
+          "id": "strike.su_hook",
+          "status": "posed"
+        },
+        {
+          "id": "strike.su_fist_unwind",
+          "status": "posed"
+        }
+      ],
       "brawl.medium": [
         {
           "id": "strike.uppercut",
@@ -3839,6 +3873,36 @@
           "status": "posed"
         }
       ],
+      "brawl.finish.up": [
+        {
+          "id": "strike.su_palm_heave",
+          "status": "posed"
+        },
+        {
+          "id": "strike.su_ball_heave",
+          "status": "posed"
+        }
+      ],
+      "brawl.finish.across": [
+        {
+          "id": "strike.su_edge_step",
+          "status": "posed"
+        },
+        {
+          "id": "strike.su_blade_jaw",
+          "status": "posed"
+        }
+      ],
+      "brawl.finish.turned": [
+        {
+          "id": "strike.su_edge_unwind",
+          "status": "posed"
+        },
+        {
+          "id": "strike.su_elbow_jaw",
+          "status": "posed"
+        }
+      ],
       "brawl.medium": [
         {
           "id": "strike.rising_palm",
@@ -5152,6 +5216,40 @@
         },
         {
           "id": "strike.sweep",
+          "status": "posed"
+        }
+      ],
+      "brawl.finish.up": [
+        {
+          "id": "strike.uppercut",
+          "status": "posed"
+        },
+        {
+          "id": "strike.rising_knee",
+          "status": "posed"
+        }
+      ],
+      "brawl.finish.across": [
+        {
+          "id": "strike.drop_kick",
+          "status": "posed"
+        },
+        {
+          "id": "strike.double_palm",
+          "status": "posed"
+        },
+        {
+          "id": "strike.cross_arm_ram",
+          "status": "posed"
+        }
+      ],
+      "brawl.finish.turned": [
+        {
+          "id": "strike.spinning_elbow",
+          "status": "posed"
+        },
+        {
+          "id": "strike.spinning_heel",
           "status": "posed"
         }
       ],
