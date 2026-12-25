@@ -109,7 +109,7 @@ export async function run() {
       const b = go(['--window', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd'], { ...env, ORB_WINDOW_LOCK: lock, ORB_WINDOW_NONCE: 'wrong' });
       check('a wrong nonce is refused', b.status === 2);
       const c = go(['--window', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'], { ...env, ORB_WINDOW_LOCK: lock, ORB_WINDOW_NONCE: 'abc123' });
-      check('the right nonce runs the engine WITHOUT --headless and WITH --position off every screen', c.status === 0 && /ARGS --position -32000,-32000 --path \. --script/.test(c.stdout) && !/--headless/.test(c.stdout), c.stdout + c.stderr);
+      check('the right nonce runs the engine WITHOUT --headless and WITH --position off every screen', c.status === 0 && /ARGS --audio-driver Dummy --position -32000,-32000 --path \. --script/.test(c.stdout) && !/--headless/.test(c.stdout), c.stdout + c.stderr);
       const d = go(['--window', '--path', '.', '--script', 'res://x.gd'], { ...env, ORB_RUN_DATA: '', ORB_WINDOW_LOCK: lock, ORB_WINDOW_NONCE: 'abc123' });
       check('--window needs ORB_RUN_DATA', d.status === 2 && /ORB_RUN_DATA/.test(d.stderr));
       const e = go(['--path', '.', '--script', 'res://x.gd']);
@@ -143,7 +143,7 @@ export async function run() {
       else {
         check('the whole guard, with a stand-in engine: starts, the launcher takes --window, the proof holds', g.status === 0 && existsSync(proof) && JSON.parse(readFileSync(proof, 'utf8')).verdict.pass, g.stdout + g.stderr);
         check('the proof file holds the printed proof, the tier, the renderer and (none for a stand-in engine) the adapter (RL-469 (a), (d))', (() => { const p = JSON.parse(readFileSync(proof, 'utf8')); return Array.isArray(p.printed) && p.printed.length >= 2 && p.record.tier === 'low' && p.record.renderer.driver === 'the default' && p.noReading === false; })());
-        check('the stand-in engine ran as the launcher builds it (--position, no --headless)', /FAKE --position -32000,-32000 --path \. --script/.test(g.stdout) && !/FAKE .*--headless/.test(g.stdout), g.stdout);
+        check('the stand-in engine ran as the launcher builds it (--position, no --headless)', /FAKE --audio-driver Dummy --position -32000,-32000 --path \. --script/.test(g.stdout) && !/FAKE .*--headless/.test(g.stdout), g.stdout);
         check('the lock is released afterwards', !existsSync(join(tmp, 'lock2')));
       }
     }
