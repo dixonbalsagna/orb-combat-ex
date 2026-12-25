@@ -135,7 +135,7 @@
     "props_check": 1,
     "repeat_check": 4,
     "starts_check": 110,
-    "starts_baked_check": 70,
+    "starts_baked_check": 240,
     "ringpick_check": 95,
     "rivers_check": 17,
     "sea_rules_check": 3,
@@ -203,7 +203,7 @@
   },
   "leaveOut": {
     "ground_again_check": "boots the whole game and drives the start menu and the ground sheet with a pad (a picked ground across New match and Play again); it writes match reports under user://, so it is run by hand through tools/godot-run.sh",
-    "starts_bake": "writer: works out data/biomes/starts-baked.json (the first fight's start of planets 1 to 12), run by hand after a change to the generator; starts_baked_check checks its file",
+    "starts_bake": "writer: works out data/biomes/starts-baked.json (the starts of planets 1 to 12 at medium, and of the drawn planets at the other sizes), run by hand after a change to the generator; starts_baked_check checks its file",
     "campaign_map_export": "exporter: writes the per-seed planet summaries in docs/world/campaign-map-data/ for the campaign map prototype (read-only, run by hand), no verdict",
     "globe_audit": "soak: 40 AI matches on gen 3 planets, steps over 1 body height in the store ground (the goal 0 to 6 a match); minutes long, run by hand at below-normal priority",
     "pin": "helper: WorldPin.shipped() sets main's pre-GW1a data in memory for the checks that test the old path, no verdict",

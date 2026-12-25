@@ -61,14 +61,14 @@ static func groundKey() -> String:
 
 
 ## The first fight's start of this setup's planet, read from the baked answers (no search, no ground read): {"kind", "arena", "two"}. {} when the switch is off, the setup already names an arena,
-## it is not a generation 3 planet of medium size with no dials, the ground's data has changed since the bake, or the file has no start for it: the match then starts as today.
+## it is not a generation 3 planet with no dials, the file has no entry for that planet at that size, the ground's data has changed since the bake, or the entry has no start: the match then starts as today.
 static func baked(setup: Dictionary) -> Dictionary:
 	if not enabled() or not setup.has("planet") or setup.has("arena"):
 		return {}
 	var B: Dictionary = bakedData()
-	if B.is_empty() or SimPlanetLoad.genOf(setup) != int(B.gen) or WorldPlanetSize.colsOf(setup) != SimConst.PLANET_NC_MEDIUM or str(WorldDials.stepsOf(setup)) != str([0, 0, 0]):
+	if B.is_empty() or SimPlanetLoad.genOf(setup) != int(B.gen) or str(WorldDials.stepsOf(setup)) != str([0, 0, 0]):
 		return {}
-	for e in B.starts:
+	for e in _entries(B, setup):
 		if int(e.planet) != int(setup.planet):
 			continue
 		if not e.has("arena") or str(B.ground) != groundKey():
@@ -78,15 +78,26 @@ static func baked(setup: Dictionary) -> Dictionary:
 	return {}
 
 
-## The bake's kinds for this setup's planet, or {} where the file doesn't serve it: another planet, size, generation or dials, ground data changed since, or the
+## The file's entries for the size this setup plays: `starts` for medium, else the block of `sizes` with its columns ([] for none).
+static func _entries(B: Dictionary, setup: Dictionary) -> Array:
+	var cols: int = WorldPlanetSize.colsOf(setup)
+	if cols == SimConst.PLANET_NC_MEDIUM:
+		return B.starts
+	for s in (B.get("sizes", {}) as Dictionary).values():
+		if int(s.cols) == cols:
+			return s.starts
+	return []
+
+
+## The bake's kinds for this setup's planet at its size, or {} where the file doesn't serve it: another planet or size, generation or dials, ground data changed since, or the
 ## trench not as it was read. Read only.
 static func _bakedKinds(setup: Dictionary) -> Dictionary:
 	if not setup.has("planet"):
 		return {}
 	var B: Dictionary = bakedData()
-	if B.is_empty() or SimPlanetLoad.genOf(setup) != int(B.gen) or WorldPlanetSize.colsOf(setup) != SimConst.PLANET_NC_MEDIUM or str(WorldDials.stepsOf(setup)) != str([0, 0, 0]):
+	if B.is_empty() or SimPlanetLoad.genOf(setup) != int(B.gen) or str(WorldDials.stepsOf(setup)) != str([0, 0, 0]):
 		return {}
-	for e in B.starts:
+	for e in _entries(B, setup):
 		if int(e.planet) == int(setup.planet):
 			return e if e.has("kinds") and str(B.ground) == groundKey() and WorldTrench.on() == (B.trench == true) else {}
 	return {}
@@ -94,7 +105,7 @@ static func _bakedKinds(setup: Dictionary) -> Dictionary:
 
 ## One planet's entry as the file holds it, from a finished job: {"planet"} alone when it has no first-fight start. The bake tool writes these and starts_baked_check reads them again.
 static func bakeEntry(J: Job) -> Dictionary:
-	var pick: Dictionary = data().get("throwPick", {})
+	var pick: Dictionary = data().get("throwPick", {}) if WorldPlanetSize.colsOf(J.setup) == SimConst.PLANET_NC_MEDIUM else {}   # (the hand picks were thrown on medium)
 	var key: String = str(int(J.setup.planet))
 	var n: int = int(pick.get(key, 0))   # a planet whose own first choice throws badly takes a later one (starts.json throwPick: found by throwing from each)
 	var two: bool = true
@@ -655,7 +666,7 @@ class Job extends RefCounted:
 		var used: Array = []   # the starts of the matches before this one: a new start keeps away from the last few
 		var out: Dictionary = {}
 		var deals: Dictionary = {}   # the deal's own scenes on this planet, where the baked file serves this setup (a searched job answers the same)
-		if kind == "surprise" and not WorldStarts._bakedKinds(setup).is_empty():
+		if kind == "surprise" and WorldPlanetSize.colsOf(setup) == SimConst.PLANET_NC_MEDIUM and not WorldStarts._bakedKinds(setup).is_empty():   # (the deal's scenes are medium's ground)
 			deals = WorldStarts.data().get("dealSpot", {}).get(str(int(setup.planet)), {})
 		for m in range(n + 1):
 			var k: String = kind

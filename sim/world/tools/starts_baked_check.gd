@@ -12,13 +12,13 @@ func ok(c: bool, w: String) -> void:
 		fails += 1
 
 
-func _setup(p: int) -> Dictionary:
-	return {"planet": p, "planetGen": 3, "planetSize": "medium", "horde": false, "intro": false}
+func _setup(p: int, size: String = "medium") -> Dictionary:
+	return {"planet": p, "planetGen": 3, "planetSize": size, "horde": false, "intro": false}
 
 
 ## Both fighters on the ground at the first tick with control, on every start in the file, with the entrance skipped and played (QA, 22 December: on planets 6 and 8 the rival
 ## started in the air, level with the other, and a throw sent it across).
-func _stand(entries: Dictionary) -> void:
+func _stand(entries: Dictionary, size: String = "medium") -> void:
 	for how in ["skip", true]:
 		var bad: Array = []
 		var most: float = 0.0
@@ -26,7 +26,7 @@ func _stand(entries: Dictionary) -> void:
 		for p in entries:
 			if not entries[p].has("arena"):
 				continue
-			var su: Dictionary = _setup(p)
+			var su: Dictionary = _setup(p, size)
 			su["intro"] = how
 			su["arena"] = entries[p].arena.duplicate()
 			su.arena["cols"] = int(su.arena.cols)
@@ -43,7 +43,7 @@ func _stand(entries: Dictionary) -> void:
 				if absf(h) > 0.1:
 					bad.append("planet %d %s %.2f" % [p, f.name, h])
 			SimCore.dispose(S)
-		ok(n == entries.size() and bad.is_empty(), "the entrance %s: both stand on the ground at the first tick with control on all %d starts (most %.2f body heights off: %s)" % ["played" if how is bool else "skipped", n, most, str(bad)])
+		ok(bad.is_empty() and n > 0 and (n == entries.size() or size != "medium"), "%s, the entrance %s: both stand on the ground at the first tick with control on all %d starts (most %.2f body heights off: %s)" % [size, "played" if how is bool else "skipped", n, most, str(bad)])
 
 
 func _init() -> void:
@@ -102,13 +102,13 @@ func _init() -> void:
 	print("  note: the read took %.2f ms the first time" % (float(Time.get_ticks_usec() - t0) / 1000.0))
 	ok(st.get("arena", {}).has("c") and int(st.arena.cols) == SimConst.PLANET_NC_MEDIUM, "planet 7 has a start, a whole ring")
 	var no: Array = []
-	for q in [["a planet not in the file", _setup(13)], ["another size", _setup(7).merged({"planetSize": "small"}, true)], ["generation 2", _setup(7).merged({"planetGen": 2}, true)],
+	for q in [["a planet not in the file", _setup(13)], ["a planet not drawn, at another size", _setup(1, "small")], ["generation 2", _setup(7).merged({"planetGen": 2}, true)],
 			["an arena already named", _setup(7).merged({"arena": st.get("arena", {})}, true)], ["no planet", {}]]:
 		if not WorldStarts.baked(q[1]).is_empty():
 			no.append(q[0])
 	if WorldDials.enabled() and not WorldStarts.baked(_setup(7).merged({WorldDials.KEYS[0]: 1}, true)).is_empty():
 		no.append("a dial set")
-	ok(no.is_empty(), "nothing for a planet not in the file, another size or generation, an arena already named or no planet (%s)" % str(no))
+	ok(no.is_empty(), "nothing for a planet not in the file, another size of an undrawn planet, another generation, an arena already named or no planet (%s)" % str(no))
 	for p in entries:
 		if not entries[p].has("arena"):
 			ok(WorldStarts.baked(_setup(p)).is_empty(), "planet %d has no start in the file: the match starts as today" % p)
@@ -128,30 +128,7 @@ func _init() -> void:
 	WorldContact.errors()
 	WorldTrench.setOn(B.trench == true)
 	for p in planets:
-		var J := WorldStarts.job(_setup(p), true)
-		var n: int = 0
-		while not J.step(2000) and n < 100000:
-			n += 1
-		var now: Dictionary = WorldStarts.bakeEntry(J)
-		var kept: Dictionary = entries.get(p, {})
-		var same: bool = J.done and now.has("arena") == kept.has("arena")
-		if same and now.has("arena"):
-			var a: Dictionary = kept.arena
-			same = now.two == kept.two and int(now.arena.cols) == int(a.cols) and str(now.arena.c) == str(a.c) and str(now.arena.t) == str(a.t)
-		ok(same, "planet %d: the search run again gives the file's answer (%s)" % [p, "a start" if now.has("arena") else "none"])
-		# every kind's: the job the menu gets, done at once, answers as the search does
-		var F := WorldStarts.job(_setup(p))
-		var differ: Array = []
-		var asked: int = 0
-		for kind in Array(J.kinds()) + ["surprise", "anywhere"]:
-			for m in range(6):
-				for o in [{}, {"first": true, "two": true}, {"first": true}, {"mode": "pile-on"}, {"mode": "duel", "two": true}]:
-					asked += 1
-					var a: Dictionary = J.start(kind, m, o)
-					var b: Dictionary = F.start(kind, m, o)
-					if str(a) != str(b):
-						differ.append("%s %d %s" % [kind, m, str(o)])
-		ok(F.done and F.kinds() == J.kinds() and differ.is_empty(), "planet %d: the menu's job is done at once with the same %d kinds, and answers as the search does (%d asks, differ: %s)" % [p, J.kinds().size(), asked, str(differ.slice(0, 3))])
+		_again(_setup(p), entries.get(p, {}), "planet %d" % p)
 	var su: Dictionary = _setup(7)
 	su["arena"] = entries[7].arena
 	su.arena["cols"] = int(su.arena.cols)
@@ -164,8 +141,92 @@ func _init() -> void:
 	ok(S.frame != null and dry, "planet 7's match on the file's start has its field line and stands both dry")
 	SimCore.dispose(S)
 	_stand(entries)
+	_sizes(B)
 	WorldTrench.setOn(false)
 	_done()
+
+
+## The search run again on this setup gives the file's entry, and the menu's job (done at once from the file) answers every ask as the search does.
+func _again(setup: Dictionary, kept: Dictionary, label: String) -> void:
+	var J := WorldStarts.job(setup, true)
+	var n: int = 0
+	while not J.step(2000) and n < 100000:
+		n += 1
+	var now: Dictionary = WorldStarts.bakeEntry(J)
+	var same: bool = J.done and now.has("arena") == kept.has("arena")
+	if same and now.has("arena"):
+		var a: Dictionary = kept.arena
+		same = now.two == kept.two and int(now.arena.cols) == int(a.cols) and str(now.arena.c) == str(a.c) and str(now.arena.t) == str(a.t)
+	ok(same, "%s: the search run again gives the file's answer (%s)" % [label, "a start" if now.has("arena") else "none"])
+	# every kind's: the job the menu gets, done at once, answers as the search does
+	var F := WorldStarts.job(setup)
+	var differ: Array = []
+	var asked: int = 0
+	for kind in Array(J.kinds()) + ["surprise", "anywhere"]:
+		for m in range(6):
+			for o in [{}, {"first": true, "two": true}, {"first": true}, {"mode": "pile-on"}, {"mode": "duel", "two": true}]:
+				asked += 1
+				var a: Dictionary = J.start(kind, m, o)
+				var b: Dictionary = F.start(kind, m, o)
+				if str(a) != str(b):
+					differ.append("%s %d %s" % [kind, m, str(o)])
+	ok(F.done and F.kinds() == J.kinds() and differ.is_empty(), "%s: the menu's job is done at once with the same %d kinds, and answers as the search does (%d asks, differ: %s)" % [label, J.kinds().size(), asked, str(differ.slice(0, 3))])
+
+
+## The other sizes: every planet the game can draw is in the file at every size offered, is served at once, and never with a medium scene.
+func _sizes(B: Dictionary) -> void:
+	var drawn: Array = [int(WorldDefault.data().fixed.planet)]
+	for p in WorldDefault.data().random.pool:
+		if not drawn.has(int(p)):
+			drawn.append(int(p))
+	drawn.sort()
+	var was = WorldStarts.data().enabled
+	WorldStarts.data()["enabled"] = true
+	var every: Array = []   # [size, planet, entry]
+	for name in WorldPlanetSize.names(true):
+		var cols: int = WorldPlanetSize.colsOf({"planet": 1, "planetSize": name})
+		if cols == SimConst.PLANET_NC_MEDIUM:
+			continue
+		var blk: Dictionary = (B.get("sizes", {}) as Dictionary).get(name, {})
+		var here: Dictionary = {}
+		for e in blk.get("starts", []):
+			here[int(e.planet)] = e
+		ok(int(blk.get("cols", 0)) == cols and drawn.all(func(p): return here.has(p)), "%s: every planet the game draws is in the file (%s)" % [name, str(drawn)])
+		var bad: Array = []
+		var without: Array = []
+		for p in drawn:
+			if not here.has(p):
+				continue
+			every.append([name, p, here[p]])
+			var Q := WorldStarts.job(_setup(p, name))
+			if not Q.done or Q.kinds().is_empty() or Q.start("surprise", 0, {}).is_empty():
+				bad.append("%d not served at once" % p)
+				continue
+			var got: Dictionary = WorldStarts.baked(_setup(p, name))
+			if not here[p].has("arena"):
+				without.append(p)
+				if not got.is_empty():
+					bad.append("%d: a start the file has not" % p)
+			elif str(got.get("arena", {}).get("c", "")) != str(here[p].arena.c):
+				bad.append("%d: baked() is not the file's start" % p)
+			for m in range(8):
+				var d: Dictionary = Q.start("surprise", m, {"mode": "duel"})
+				if not d.is_empty() and not (here[p].kinds[d.kind] as Array).any(func(s): return str(s.arena.c) == str(d.arena.c) and str(s.arena.t) == str(d.arena.t)):
+					bad.append("%d match %d: a scene that is not this size's" % [p, m])
+		ok(bad.is_empty(), "%s: served at once, its own scenes only (%s); no first-fight start on planets %s" % [name, str(bad.slice(0, 3)), str(without)])
+		var starts: Dictionary = {}
+		for p in here:
+			starts[p] = here[p]
+		_stand(starts, name)
+	# the search again is long on a big planet: a sample, the game's first planet at big and one more that moves with the day; --sizes=all does them all
+	var sample: Array = every.filter(func(q): return q[0] == "big" and q[1] == int(WorldDefault.data().fixed.planet))
+	if not every.is_empty():
+		sample.append(every[int(Time.get_unix_time_from_system() / 86400.0) % every.size()])
+	if "--sizes=all" in OS.get_cmdline_user_args():
+		sample = every
+	for q in sample:
+		_again(_setup(q[1], q[0]), q[2], "%s planet %d" % [q[0], q[1]])
+	WorldStarts.data()["enabled"] = was
 
 
 func _done() -> void:
