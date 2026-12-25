@@ -1606,6 +1606,15 @@ jobs:
           cat "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^house foot check FAILED' "$out"
+      - name: "No solid wall hides any part of a player, and no house that hides nobody stands open: behind houses, in them, beside them, as they fall, after a turn, down a street (house_seen_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd'
+      - name: "... negative control (the old rule: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/house-seen-before.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd -- --as-before --places=2 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^FAIL .*looks at a house in nobody' "$out"
       - name: "With Reduce flashing on, what a fast view passes is calmed before it moves, gently, not at all in a still view, and never changes its tone in one tick when somebody is sent (docs/rendering/fast-view-calm.md)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/town_calm_check.gd'
       - name: "... negative control (the calm waits for the view to move, and it must fail)"

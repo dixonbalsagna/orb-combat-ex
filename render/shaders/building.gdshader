@@ -111,6 +111,7 @@ uniform vec4 win_glass : source_color = vec4(0.17, 0.21, 0.31, 1.0);
 uniform vec4 hole[2];          // xyz: a hidden fighter's chest (world, as drawn); w: the hole's radius in pixels (0: none)
 uniform vec4 hole_to[2];       // xyz: the hole's other end (the chest again for a round hole); w: the radius there
 uniform vec2 hole_edge = vec2(0.8, 0.25);   // a hole's dithered edge: solid inside this share of its radius, thinning out over the next (the foreground row's patch has a softer one: RenderLook.PATCH_EDGE)
+uniform float hole_own = 0.0;  // 1: see-through's own holes: each opens only the buildings that stand in front of its body, each by its own share (stub_tex's a, PlanetView.set_own)
 uniform vec2 hole_near[2];     // cut what is nearer the camera than this (view distance): at the chest, at the other end
 uniform vec4 inside : source_color = vec4(0.07, 0.07, 0.09, 1.0);   // RenderLook.BUILDING_INSIDE
 uniform vec4 inside_tile : source_color = vec4(0.14, 0.145, 0.17, 1.0);   // RenderLook.BUILDING_INSIDE_TILE: the same on the tile ground
@@ -513,6 +514,7 @@ void fragment() {
 	float dith = fract(dot(FRAGCOORD.xy, vec2(0.7548777, 0.5698403)));
 	bool lobby = v_open.y > -1.5e9;         // a tower with a lobby
 	float share = lobby ? v_open.z : 1.0;   // how much of the hole is this building's: all of it, or a tower's share of the patch
+	float owns = floor(vi_open.z + 0.5);
 	bool holed = false;      // inside a hole (or its share of the patch), nearer the camera than it cuts to
 	bool in_patch = false;   // inside the patch itself, whatever this tower's share of it
 	for (int i = 0; i < 2; i++) {
@@ -526,7 +528,7 @@ void fragment() {
 			float off = length(ap - ab * t);
 			if ((globe_r > 0.0 ? v_gz.y : -VERTEX.z) < mix(hole_near[i].x, hole_near[i].y, t)) {
 				in_patch = in_patch || off < lim;
-				holed = holed || off < lim * share;
+				holed = holed || off < lim * (hole_own > 0.5 ? (i == 0 ? mod(owns, 256.0) : floor(owns / 256.0)) / 255.0 : share);
 			}
 		}
 	}

@@ -300,6 +300,26 @@
       "to": true
     },
     {
+      "id": "own_opening",
+      "what": "In a town, a house opens only when it stands between you and the camera, one opening for each player, and it closes once you're clear of it. A house behind you stays whole.",
+      "owner": "Rendering (docs/rendering/pending/own-opening)",
+      "needs": ["see_through"],
+      "file": "data/render/see-through.json",
+      "path": ["ownOpening"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "struck_fall",
+      "what": "A building you knock down by sending a body into it breaks at the hit first: everything above comes off at once and is shoved the way the body was going. A very fast graze takes a gouge out of a house.",
+      "owner": "VFX (docs/vfx/pending/building-break)",
+      "file": "data/vfx/collapse.json",
+      "path": ["plan", "hit_first"],
+      "from": false,
+      "to": true,
+      "needs": ["building_collapse", "own_opening"]
+    },
+    {
       "id": "building_collapse",
       "what": "A building that is brought down no longer sinks into the ground in half a second: it comes down in pieces over one and a half to two seconds, the top first, each part breaking off, dropping and tipping away from the blast onto the rubble, with chunks and dust from it.",
       "owner": "Rendering (docs/rendering/pending/collapse)",

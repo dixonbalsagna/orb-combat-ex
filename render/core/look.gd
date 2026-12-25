@@ -136,6 +136,16 @@ const HOLE_BODY: float = 1.6             # ... or this many of his drawn heights
 const HOLE_GAP: float = 30.0             # it cuts up to this far in front of him (and of the building he is aimed at)
 const HOLE_JOIN: float = 0.6             # two fighters behind a block this near on screen (of its width) share one hole,
 const HOLE_JOIN_S: float = 0.25          # ... the two holes growing into one over this long
+## With see-through on, each player has a hole of their own, and it opens only a building that stands between the lens and their body as the ground draws both (PlanetView.covers):
+const OWN_NEAR: float = 8.0              # ... a sight line to them passes within this of its box,
+const OWN_KEEP: float = 30.0             # ... and it stays open till none passes within this,
+const OWN_KEEP_S: float = 0.6            # ... or none has passed within OWN_NEAR for this long (somebody standing beside a house would hold it open),
+const OWN_BACK: float = 30.0             # ... cut as far as this behind their middle, so a wall they stand close behind goes too,
+const OWN_IN_S: float = 0.12             # ... opening over this long,
+const OWN_HOLD_S: float = 0.3            # ... held this long after,
+const OWN_OUT_S: float = 0.25            # ... and closing over this.
+const OWN_AHEAD_S: float = 0.12          # ... A moving body's place this far ahead counts too, so it's open as they come to it
+const OWN_AHEAD_MOST: float = 400.0
 const OCCL_MARGIN: float = 40.0          # a building counts as in front of a fighter when it is this near his sight line
 const STUB_H: float = 40.0               # a cut-down building stands this tall
 const STUB_MARGIN: float = 110.0         # buildings this near a fighter's sight line are cut down with the one hiding him

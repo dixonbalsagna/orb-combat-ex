@@ -200,7 +200,8 @@ func _run() -> void:
 	S = main.host.S
 	var cam := Vector3(0.0, S.fighters[0].y, 0.8)
 	var cx: float = S.fighters[0].x
-	for req in [[{}, true], [{"request": false}, false], [{"only": 1}, false], [{"only": 0, "radius_px": 123.0}, true]]:
+	var each: bool = RenderSeeThrough.own and RenderSeeThrough.acts(S) and p0._tiles != null   # each player's own opening (docs/rendering/own-opening.md): a half opens for every player in its view, whoever it was asked for
+	for req in [[{}, true], [{"request": false}, false], [{"only": 1}, each], [{"only": 0, "radius_px": 123.0}, true]]:
 		p0.cutaway = req[0]
 		p0.render(main.host, 1.0, cx, cam, Vector2.ZERO)
 		var hv = p0.planet._bld_mat.get_shader_parameter("hole")

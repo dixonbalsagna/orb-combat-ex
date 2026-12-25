@@ -10,6 +10,7 @@ const PATH: String = "res://data/render/see-through.json"
 static var near: bool = false   # the data's nearHouses: a building on ground the near rule holds down comes down with it (PlanetView.fore_houses)
 static var calm: bool = false   # the data's calmTown, whether see-through acts or not: with Reduce flashing on, a view that moves fast calms what it passes (RenderLook.CALM_FAST)
 static var on: bool = false   # the data's enabled; --seethrough, ?seethrough=1 on a local page; --noseethrough
+static var own: bool = false   # the data's ownOpening: each player's hole opens only a building in front of them (RenderLook.OWN_NEAR)
 static var _data: Dictionary = {}
 
 

@@ -19,8 +19,10 @@ export const FIXED = ['lock_reduce_flashing', 'reduce_flashing', 'capture_hook',
 export const MUST_NEED = [
   // solid walls: without these a building in front of the fighters' line is drawn lowered, so its wall can't be seen
   { file: 'data/combat/depth.json', key: 'walls', needs: ['see_through', 'near_houses'] },
-  // the struck fall (VFX): its tiers are drawn by the collapse, and are drawn solid unless Rendering's houses open for them
-  { file: 'data/vfx/collapse.json', key: 'plan.hit_first', needs: ['building_collapse', 'outline_houses'] },
+  // the struck fall (VFX): its tiers are drawn by the collapse, and are drawn solid unless the houses open for them
+  { file: 'data/vfx/collapse.json', key: 'plan.hit_first', needs: ['building_collapse', 'own_opening'] },
+  // the houses' own opening does nothing without see-through (Rendering)
+  { file: 'data/render/see-through.json', key: 'ownOpening', needs: ['see_through'] },
 ];
 
 const dataFile = (f) => typeof f === 'string' && /^(data|ui\/data|audio\/data)\/[A-Za-z0-9_./-]+\.json$/.test(f) && !f.includes('..');

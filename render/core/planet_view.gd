@@ -128,6 +128,7 @@ var _crowd_mats: Array = []          # this pane's crowd material for each chunk
 var _bld0: MultiMesh                 # row 0, in front of the fighter plane: its own MultiMesh (bodies by row-0 index, then the other parts)
 var _parts: Array = []               # per building: its parts as it stands whole (RenderShapes.parts), the body first; shared by panes
 var _inst: Array = []                # per building: each part's instance in its MultiMesh (PackedInt32Array, the body's first)
+var _sides := PackedVector4Array()   # per building: how far its parts reach from its middle, [least x, most x, least z, most z] (covers), shared by panes
 var _back := PackedFloat32Array()    # per building: how far back of its sim place it is drawn (_find_back; 0 for nearly all), shared by panes
 var _look := PackedInt32Array()      # per building: its district's look
 var _city := PackedFloat32Array()    # per building: its city look for building.gdshader (RenderShapes.city_code; 0: none)
@@ -149,6 +150,7 @@ var _bld_soft: bool = false          # the rows' material has the patch's soft e
 var _focus_z: float = 0.0            # this pane's focus depth as last sent to the building shader
 var _gx_of: SimState = null          # see-through: the match the laid-place index is of, and the index (laid x, sorted; the building)
 var _gx_v := PackedFloat64Array()
+var _gx_half: float = 0.0            # ... and half the widest building's width and depth together
 var _gx_i := PackedInt32Array()
 var _bsr: Dictionary = {}           # the stepped build's first refresh: the next building to visit, and what refresh's beginning read
 var fore_down: Dictionary = {}       # see-through: a building on ground the near rule holds down -> how far it comes down with it (under 0: gone with its hill) and the lowest its foot reaches (fore_houses)
@@ -171,7 +173,9 @@ var _open: Dictionary = {}           # this pane's lobbies and the towers' share
 var _open_t: float = -1.0
 var _open_kind := PackedByteArray()  # per building, in a match with depth on: 1 a tower with a lobby (opens), 2 a tall building without one; 0 any other, and every building with depth off
 var open_turned: float = 0.0         # the pixels the openings turned in the last set_open (for tools)
-var _top := PackedFloat64Array()     # per building: its top as drawn (-INF when it does not stand), shared by panes
+var _top := PackedFloat64Array()     # per building: the top of its walls, the sim's height as drawn (-INF when it does not stand), shared by panes
+var _ridge := PackedFloat64Array()   # ... and of its highest part: a house's roof stands over the sim's height (-INF as above). _reach_top's
+var _stands: Array = []              # ... and as last written: [how far it has sunk, each of its parts' bottom and top over its footing (RenderShapes.span; empty: not drawn)]. covers
 var _cut: Array = []                 # [Image, ImageTexture, dirty]: each building's cut floors (building.gdshader), shared by panes
 var _cut0: Array = []                # ... and the row-0 buildings', by row-0 index
 var _win: Array = []                 # [Image, ImageTexture, dirty]: each building's windows (building.gdshader win_tex), shared by panes
@@ -179,18 +183,29 @@ var _win0: Array = []                # ... and the row-0 buildings'
 var _blown: Array = []               # per building: a bit per floor whose windows have gone out (VFX's blow-outs), shared by panes
 var _blow_seen: Dictionary = {}      # the blow-outs already taken: Vector2(building, its time)
 var _holes_on: bool = false          # a porthole is open in this pane's building materials
+var _own: Dictionary = {}            # see-through: building -> [how far it is open for the pane's first hole, for its second, the time each is held to (-1: closed), the time each was last in the way] (set_own)
+var _own_t: float = -1.0
+var _own_sent: float = 0.0
 var _cues_on: bool = false           # a lane cue shows in this pane's ground materials
 var _pair_on: bool = false           # the pair's mark shows in them
 var _foot: Array = []                # per building: the lowest and highest ground under its footprint (shared by panes)
 var _ft_lo := PackedFloat64Array()   # the tile ground: each footing's lowest and highest tile read, as of
 var _ft_hi := PackedFloat64Array()
 var _ft_ver := PackedInt32Array()    # ... this tile_field.version (-1: none)
+var _fore_hd := PackedFloat32Array() # ... and half its width and depth together (fore_houses)
+var _base_kept: Array = []            # each building's base as World has it (_base_y), and the place it was read at: [base, x, z, its four corner numbers]; null: to be read
+var _base_of := PackedInt64Array()   # what those were read on: the state, World's records ...
+var _base_rows: Array = []           # ... and the strip's marks, copies
+static var base_keep: bool = true    # (house_seen_check: off, every base is worked out again at every look, as before; base_stuck: never again)
+static var base_stuck: bool = false
 var _cv_ver := PackedInt32Array()    # ... and the version its figures were last placed at
 var _ft_field: RenderTileField = null   # the field those are of
 var _ft_dirs: Array = []             # ... and each footing's nine points on the planet (PackedVector3Array)
 var _falls: Dictionary = {}          # building -> [sim time its sink starts, standing height]: implodes in progress
 var _coll: Dictionary = {}           # the collapse (RenderCollapse, on): building -> [VFX's plan, {tier: its pool instance}]: one of _falls coming down in its tiers
 var _struck: Dictionary = {}         # building -> [where a sent body met it, the tick's time]: its fall breaks there first (VfxCollapse.struck)
+var _air: Dictionary = {}            # ... building -> the box round its tiers in the air, on the strip (AABB): a body behind them is behind the house (shared by panes)
+var _tier_is: Dictionary = {}        # this pane's: Vector2i(1 in the front row, a pool instance) -> the building whose texels it has in stub_tex (_tiers_share)
 var _pool_free: Array = []           # ... the pool's free instances (RenderLook.COLLAPSE_POOL at the end of _bld; none with the collapse off)
 var _pool_free0: Array = []          # ... and _bld0's (RenderLook.COLLAPSE_POOL0)
 var _spread: Dictionary = {}         # building -> [x from its shell's middle, y over its base, the tick it started, the stage before, sharing]: a stage spreading over it from where it was hit (shared by panes)
@@ -414,6 +429,7 @@ func _bs_share(S: SimState) -> bool:
 		cover = source.cover
 		_bld = source._bld
 		_parts = source._parts
+		_sides = source._sides
 		_inst = source._inst
 		_back = source._back
 		_look = source._look
@@ -428,9 +444,12 @@ func _bs_share(S: SimState) -> bool:
 		_row0_b = source._row0_b
 		_foot = source._foot
 		_top = source._top
+		_ridge = source._ridge
+		_stands = source._stands
 		_falls = source._falls
 		_coll = source._coll
 		_struck = source._struck   # one list for both panes, so a new match's clear reaches it (_make_props)
+		_air = source._air
 		_roof_at = source._roof_at
 		roof_in = source.roof_in
 		_cut = source._cut
@@ -452,6 +471,10 @@ func _bs_setup(S: SimState) -> bool:
 	_stub.fill(0.0)
 	_stub_live.clear()
 	_gone.clear()
+	_own.clear()
+	_own_t = -1.0
+	_own_sent = -1.0
+	_tier_is.clear()
 	fore_down.clear()
 	_fore_at.clear()
 	_fore_was.clear()
@@ -1974,6 +1997,38 @@ func _crowd_still(bi: int) -> bool:
 	return _cv_ver[bi] == tile_field.version
 
 
+## Once a frame, before _base_y: the kept bases go when a record was laid or taken back or the strip was marked. That is all World's baseY reads besides the building's own place.
+func _bases_seen(S: SimState) -> void:
+	var nb: int = S.buildings.size()
+	var of := PackedInt64Array([S.get_instance_id(), S.storeHash, S.storeN, nb])
+	var same: bool = of == _base_of and _base_kept.size() == nb and _base_rows.size() == S.deformZ.size() + 1 and _base_rows[0] == S.deform
+	if same:
+		for k in range(S.deformZ.size()):
+			if _base_rows[k + 1] != S.deformZ[k]:
+				same = false
+				break
+	if same or (base_stuck and _base_kept.size() == nb):
+		return
+	_base_of = of
+	_base_rows = [S.deform.duplicate()]
+	for r in S.deformZ:
+		_base_rows.append(r.duplicate())
+	_base_kept.clear()
+	_base_kept.resize(nb)
+
+
+## World's base of building bi, kept (_bases_seen): it walks the strip's columns under the whole footprint, for every house in front of the fight on every frame.
+func _base_y(S: SimState, b, bi: int) -> float:
+	if not base_keep:
+		return WorldStructures.baseY(S, b)
+	var g = _base_kept[bi]
+	if g != null and g[1] == b.x and g[2] == b.z and g[3] == b.fax and g[4] == b.faz and g[5] == b.fbx and g[6] == b.fbz:   # (a turn of the line moves and turns its footprint)
+		return g[0]
+	var y: float = WorldStructures.baseY(S, b)
+	_base_kept[bi] = [y, b.x, b.z, b.fax, b.faz, b.fbx, b.fbz]
+	return y
+
+
 ## The lowest and highest ground under a building's footprint (its corners, edges and centre, as drawn). keep: on the
 ## tile ground, the building's last tile reads stand even if a tile has been stored since (RenderLook.TILE_FOOT_KEEP).
 func _footing(S: SimState, b, bi: int = -1, keep: bool = false) -> Vector2:
@@ -1990,14 +2045,7 @@ func _footing(S: SimState, b, bi: int = -1, keep: bool = false) -> Vector2:
 			hi = _ft_hi[bi]
 		else:
 			# Its nine points on the planet are its own (its plan's place: a swing does not move them), kept once made.
-			var pts: PackedVector3Array = _ft_dirs[bi] if kept and (_ft_dirs[bi] as PackedVector3Array).size() == 9 else PackedVector3Array()
-			if pts.is_empty():
-				for x in [b.g.x - b.w * 0.5, b.g.x, b.g.x + b.w * 0.5]:
-					for z in [b.g.z + zd.y * 0.5, b.g.z, b.g.z - zd.y * 0.5]:
-						pts.append(tile_field.dir_at(x, z, S.frame0))
-				if kept:
-					_ft_dirs[bi] = pts
-			for d in pts:
+			for d in _places(S, b, bi if kept else -1, zd.y):
 				var g: float = tile_field.height_at(d)
 				lo = minf(lo, g)
 				hi = maxf(hi, g)
@@ -2012,6 +2060,19 @@ func _footing(S: SimState, b, bi: int = -1, keep: bool = false) -> Vector2:
 			lo = minf(lo, g)
 			hi = maxf(hi, g)
 	return Vector2(lo, hi)
+
+
+## The nine points on the planet building bi's ground is read at, kept once made (bi -1: not kept). dp: its depth.
+func _places(S: SimState, b, bi: int, dp: float) -> PackedVector3Array:
+	if bi >= 0 and (_ft_dirs[bi] as PackedVector3Array).size() == 9:
+		return _ft_dirs[bi]
+	var pts := PackedVector3Array()
+	for x in [b.g.x - b.w * 0.5, b.g.x, b.g.x + b.w * 0.5]:
+		for z in [b.g.z + dp * 0.5, b.g.z, b.g.z - dp * 0.5]:
+			pts.append(tile_field.dir_at(x, z, S.frame0))
+	if bi >= 0:
+		_ft_dirs[bi] = pts
+	return pts
 
 
 ## Place building bi at standing height h and hand the shader its look: every part of its shape (RenderShapes), each
@@ -2110,14 +2171,16 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
 		_busy[bi] = float(S.tick) + _spread_ticks()
 	# The sim's footing (World's T4): the highest ground under the footprint on the fighter plane. The fighter's brunt
 	# geometry uses it, so the drawn top is base + height; a part on the ground runs down to the lowest ground as drawn
-	# under it. The parts stay inside the sim's box: none stands higher than base + height.
+	# under it. The walls stay inside the sim's box; a house's roof stands over it (_ridge).
 	var base: float = WorldStructures.baseY(S, b)
 	_top[bi] = base + h - sink if standing else -INF
+	_ridge[bi] = _top[bi]
 	var ps: Array = _parts[bi]
 	var ix: PackedInt32Array = _inst[bi]
 	# A tower whose top floors are gone is cut off at its height and loses its caps; any other building is scaled.
 	var cut_top: bool = collapsing or (int(b.floors) >= WorldBrunt.FLOORS_MIN and b.fmask != (1 << int(b.floors)) - 1)   # (a collapse's standing part is cut too)
 	var spans: Array = []
+	_stands[bi] = [sink, spans]
 	for j in range(ps.size()):
 		var p: Array = ps[j]
 		var k: int = ix[j]
@@ -2136,6 +2199,7 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
 				_record(front, k, _hidden(b.x), null)
 			continue
 		var top: float = base + float(sp[1]) - sink
+		_ridge[bi] = maxf(_ridge[bi], top)
 		var bottom: float = (minf(foot.x, base) if float(sp[0]) <= 0.0 else base + float(sp[0])) - sink
 		var t := Transform3D(Basis.from_scale(Vector3(float(p[RenderShapes.W]), top - bottom, float(p[RenderShapes.D]))), Vector3((b.g.x if RenderTileGround.on else b.x) + float(p[RenderShapes.X]), (top + bottom) * 0.5, zc + float(p[RenderShapes.Z])))
 		var col := Color(p[RenderShapes.COL] as Color, 0.0 if (int(p[RenderShapes.FLAGS]) & RenderShapes.ROOF) != 0 else 1.0)   # alpha 0: a roof (building.gdshader)
@@ -2168,6 +2232,7 @@ func _coll_tiers(S: SimState, bi: int, b, cp: Array, po: Dictionary) -> void:
 	var dp: float = float(p[RenderShapes.D])
 	var dir: float = float(cp[0].get("lean_dir", 1.0))
 	var now: Dictionary = {}
+	_air.erase(bi)
 	for e in po["fall"]:
 		var ti: int = int(e[0])
 		var kk: int = int(held.get(ti, -1))
@@ -2189,6 +2254,8 @@ func _coll_tiers(S: SimState, bi: int, b, cp: Array, po: Dictionary) -> void:
 		var mid := Vector3(x + shove, 0.5 * (y0 + y1) - drop, z)
 		var t := Transform3D(rot * Basis.from_scale(Vector3(wd, maxf(y1 - y0, 1.0), dp)), piv + rot * (mid - piv))
 		mm.set_instance_transform(kk, t)
+		var bx: AABB = t * AABB(Vector3(-0.5, -0.5, -0.5), Vector3.ONE)
+		_air[bi] = (_air[bi] as AABB).merge(bx) if _air.has(bi) else bx
 		if record_writes:
 			_record(front, kk, t, null)
 	for ti in held.keys():
@@ -2232,6 +2299,7 @@ func _coll_end(bi: int) -> void:
 			mm.set_instance_transform(kg, _hidden(0.0))
 		free.append(kg)
 	_coll.erase(bi)
+	_air.erase(bi)
 
 
 ## Tools only (record_writes): an instance's last transform and colour as written (null: left as it was). A headless
@@ -3057,11 +3125,13 @@ func occluders(S: SimState, cand: Array, eye: Vector3, cam_x: float, p: Vector3,
 ## on the building's place in the view, its footprint turned with it. Added to out. skip: buildings to leave out (an aimed one stays whole).
 ## One the fighters' line runs through (a wall, ADR 0015) is in the way only of a body it covers (GHOST_ON_LINE), and with gaps (pts stand between two
 ## fighters, not on one) never: it hides neither, and it is the wall they stand against. Its half behind the line stays solid (GHOST_CUT).
-func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: float, skip: Array, out: Dictionary, gaps: bool = false) -> void:
+## among: only these are looked at (in_way), and one the line runs through counts only when its box as drawn covers the body (covers): its shadow on the axes is wider when it stands at an angle.
+func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: float, skip: Array, out: Dictionary, gaps: bool = false, among = null) -> void:
 	if pts.is_empty():
 		return
-	for bi in (_laid_near(S, cam_x, 4000.0) if RenderTileGround.on else WorldStructures.near(S, cam_x, 4000.0)):
-		if _top[bi] == -INF or skip.has(bi) or out.has(bi):
+	var exact: bool = among != null
+	for bi in (among if exact else (_laid_near(S, cam_x, 4000.0) if RenderTileGround.on else WorldStructures.near(S, cam_x, 4000.0))):
+		if _reach_top(bi) == -INF or skip.has(bi) or out.has(bi):
 			continue
 		var b = S.buildings[bi]
 		var zd: Vector2 = _depth(b)
@@ -3082,6 +3152,11 @@ func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: 
 			var on_line: bool = zb < q.z
 			if on_line and gaps:
 				continue
+			if on_line and exact:
+				if covers(S, tg, eye, cam_x, bi, [p], RenderLook.OWN_NEAR):
+					out[bi] = true
+					break
+				continue
 			var mm: float = minf(m, RenderLook.GHOST_ON_LINE) if on_line else m
 			var t0: float = (maxf(zb, q.z) - q.z) / span
 			var t1: float = (minf(zf, eye.z) - q.z) / span
@@ -3089,10 +3164,224 @@ func occluders_bent(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, m: 
 			var x1: float = q.x + (eye.x - q.x) * t1
 			if maxf(x0, x1) < pl.x - hx - mm or minf(x0, x1) > pl.x + hx + mm:
 				continue
-			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _top[bi] - down + mm:
+			if minf(q.y + (eye.y - q.y) * t0, q.y + (eye.y - q.y) * t1) > _reach_top(bi) - down + mm:
 				continue
 			out[bi] = true
 			break
+
+
+## How far a building reaches from its place on the plan, any way it's turned: its parts and how far back it's drawn.
+func _half_of(b, bi: int) -> float:
+	var s: Vector4 = _sides[bi] if bi < _sides.size() else Vector4(-0.5 * b.w, 0.5 * b.w, -0.5 * _depth(b).y, 0.5 * _depth(b).y)
+	return maxf(-s.x, s.y) + maxf(-s.z, s.w) + (_back[bi] if bi < _back.size() else 0.0)
+
+
+## The buildings that can be in the way of any of pts: those whose middle, as the tile ground draws them, is no further from the stretch between the lens and the points than half their size and
+## STUB_MARGIN. One walk over the part of the town that is drawn there, a frame, for all the questions after it: the stretch is turned back onto the plan the buildings are kept by. (Looked for round the
+## camera's own place on the plan, a house was missed once the line had turned and the fight had gone on along it.)
+func in_way(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array) -> Array:
+	var out: Array = []
+	if pts.is_empty():
+		return out
+	var lo := Vector2(eye.x, INF)
+	var hi := Vector2(eye.x, eye.z)
+	for p in pts:
+		lo = Vector2(minf(lo.x, p.x), minf(lo.y, p.z))
+		hi = Vector2(maxf(hi.x, p.x), hi.y)
+	_laid_near(S, cam_x, 0.0)   # (the index is made, and the widest building known)
+	var r: float = tg._reff if tg._reff > 0.0 else tg.field.R
+	var far: float = 0.5 * (hi - lo).length() + RenderLook.STUB_MARGIN + _gx_half
+	var mid: Vector2 = tg.plan_place(0.5 * (lo.x + hi.x), 0.5 * (lo.y + hi.y))
+	var wide: float = minf(far / maxf(cos((absf(mid.y) + far) / r), 0.05), 0.5 * SimConst.W - 1.0)   # (a length along the line spans more of it the further off it lies)
+	for bi in (_laid_near(S, cam_x + mid.x, wide) if RenderTileGround.on else WorldStructures.near(S, cam_x, 4000.0)):
+		if _reach_top(bi) == -INF:
+			continue
+		var b = S.buildings[bi]
+		var zd: Vector2 = _depth(b)
+		var gp: Vector2 = Vector2(b.g.x, b.g.z) if RenderTileGround.on else Vector2(b.x, zd.x)
+		var bx: float = SimWrap.sdx(cam_x, gp.x)
+		var half: float = _half_of(b, bi)
+		if RenderTileGround.on and absf(gp.y - mid.y) > far:
+			continue
+		var pl: Vector2 = tg.bent_place(bx, gp.y)
+		if pl.y + half < lo.y or pl.y - half > hi.y or pl.x + half + RenderLook.STUB_MARGIN < lo.x or pl.x - half - RenderLook.STUB_MARGIN > hi.x:
+			continue
+		out.append(bi)
+	return out
+
+
+## Does building bi, as the tile ground draws it (bent, turned and standing at its own angle), stand between the lens and any of pts? The sight line to one of them passes through one of its
+## parts, or within m of the part's sides or its top. A point in front of it, or beside it with nothing of it in the way, is not covered. The box round all its parts (_sides), where it is drawn (_back), is
+## asked first: with the sim's plain one a wing or an eave hid a player and nothing opened, and with that box alone its eaves counted as walls down to the street. wide: more room at its sides alone.
+func covers(S: SimState, tg, eye: Vector3, cam_x: float, bi: int, pts: Array, m: float, wide: float = 0.0) -> bool:
+	var b = S.buildings[bi]
+	if _reach_top(bi) == -INF:
+		return false
+	var zd: Vector2 = _depth(b)
+	var gp: Vector2 = Vector2(b.g.x, b.g.z) if RenderTileGround.on else Vector2(b.x, zd.x)
+	if RenderTileGround.on and bi < _back.size():
+		gp.y -= _back[bi]
+	var bx: float = SimWrap.sdx(cam_x, gp.x)
+	var down: float = maxf((fore_down.get(bi, Vector2.ZERO) as Vector2).x, 0.0)
+	var foot: float = WorldStructures.baseY(S, b) - down
+	var tall: float = _reach_top(bi) - down - foot
+	var o: Vector3 = tg.bent_at(bx, foot, gp.y)
+	var up: Vector3 = (tg.bent_at(bx, foot + 100.0, gp.y) - o).normalized()
+	var ax: Vector3 = tg.bent_at(bx + 50.0, foot, gp.y) - o
+	ax = (ax - up * ax.dot(up)).normalized()
+	var az: Vector3 = ax.cross(up)
+	var side: Vector4 = _sides[bi] if bi < _sides.size() else Vector4(-0.5 * b.w, 0.5 * b.w, -0.5 * zd.y, 0.5 * zd.y)
+	var lo := Vector3(side.x - m - wide, minf(_foot[bi].x - down - foot, 0.0) - m, side.z)   # (its walls go down to the lowest ground under it)
+	var hi := Vector3(side.y + m + wide, tall + m, side.w)
+	if _air.has(bi):   # (its tiers lean out over the street)
+		var at: float = (_air[bi] as AABB).position.x - gp.x
+		lo.x = minf(lo.x, at - m)
+		hi.x = maxf(hi.x, at + (_air[bi] as AABB).size.x + m)
+	var e := Vector3((eye - o).dot(ax), (eye - o).dot(up), (eye - o).dot(az))
+	var ps: Array = _parts[bi] if not _air.has(bi) else []   # (its tiers are one box: he is behind the space they span)
+	for p in pts:
+		var v: Vector3 = (p as Vector3) - o
+		var a := Vector3(v.dot(ax), v.dot(up), v.dot(az))
+		if not _through(a, e, lo, hi):
+			continue
+		if ps.is_empty():
+			return true
+		for j in range(ps.size()):   # its eaves are wider than its walls, and between a house and its wing there is nothing
+			var sp: Array = _stands[bi][1][j]
+			if sp.is_empty():
+				continue
+			var mid := Vector2(float(ps[j][RenderShapes.X]), float(ps[j][RenderShapes.Z]))
+			var half := Vector2(0.5 * float(ps[j][RenderShapes.W]), 0.5 * float(ps[j][RenderShapes.D]))
+			var y0: float = lo.y if float(sp[0]) <= 0.0 else float(sp[0]) - float(_stands[bi][0]) - m
+			if _through(a, e, Vector3(mid.x - half.x - m - wide, y0, mid.y - half.y), Vector3(mid.x + half.x + m + wide, float(sp[1]) - float(_stands[bi][0]) + m, mid.y + half.y)):
+				return true
+	return false
+
+
+## Does the straight line from a to e pass through the box from lo to hi?
+static func _through(a: Vector3, e: Vector3, lo: Vector3, hi: Vector3) -> bool:
+	var t0: float = 0.0
+	var t1: float = 1.0
+	for k in range(3):
+		var run: float = e[k] - a[k]
+		if absf(run) < 1.0e-6:
+			if a[k] < lo[k] or a[k] > hi[k]:
+				return false
+			continue
+		var u: float = (lo[k] - a[k]) / run
+		var w: float = (hi[k] - a[k]) / run
+		t0 = maxf(t0, minf(u, w))
+		t1 = minf(t1, maxf(u, w))
+	return t0 < t1
+
+
+## The highest a building reaches as drawn: its roof, or the top of its tiers still in the air (RenderCollapse) when that is higher or nothing of it stands. -INF: nothing of it is there.
+func _reach_top(bi: int) -> float:
+	if not RenderSeeThrough.own:
+		return _top[bi]
+	return maxf(_ridge[bi], (_air[bi] as AABB).end.y) if _air.has(bi) else _ridge[bi]
+
+
+## The instances building bi is drawn by: its parts, and its tiers in the air.
+func _drawn_by(bi: int) -> PackedInt32Array:
+	return _inst[bi] + PackedInt32Array((_coll[bi][1] as Dictionary).values()) if _coll.has(bi) else _inst[bi]
+
+
+## A falling tier opens for a body as the house it's of: it has the house's texel in this pane's stub_tex from the frame it breaks off, and is whole again once it's given back to the pool. (With the pool's own it was solid in front of whoever stood behind it.) Before set_stubs.
+func _tiers_share(changed: Array) -> void:
+	if _tier_is.is_empty() and _coll.is_empty():
+		return
+	for key in _tier_is.keys():
+		var c = _coll.get(_tier_is[key])
+		if c == null or not (c[1] as Dictionary).values().has(key.y) or (1 if _row0[_tier_is[key]] >= 0 else 0) != key.x:
+			var img: Image = (_stub_tex0 if key.x == 1 else _stub_tex)[0]
+			img.set_pixelv(inst_xy(key.y, 0, 1), Color(STUB_WHOLE, 0.0, OPEN_OFF, 0.0))
+			changed[key.x] = true
+			_tier_is.erase(key)
+	if not RenderSeeThrough.own:
+		return
+	for bi in _coll:
+		var row: int = 1 if _row0[bi] >= 0 else 0
+		var im: Image = (_stub_tex0 if row == 1 else _stub_tex)[0]
+		for kk in (_coll[bi][1] as Dictionary).values():
+			var key := Vector2i(row, kk)
+			if not _tier_is.has(key):
+				_tier_is[key] = bi
+				im.set_pixelv(inst_xy(kk, 0, 1), im.get_pixelv(inst_xy(_inst[bi][0], 0, 1)))
+				changed[row] = true
+
+
+## Each player's own hole (RenderSeeThrough.own): how far each building in front of them is open for them, for the shader (stub_tex's a: the first hole's share in 255ths, the second's times 256).
+## pts: for each of the pane's holes the points of its body that must be seen, or none. A building asked for opens over OWN_IN_S and closes OWN_OUT_S after OWN_HOLD_S without an ask. After set_stubs.
+func set_own(S: SimState, tg, eye: Vector3, cam_x: float, pts: Array, among: Array) -> void:
+	var now: float = tick_time(S)
+	var snap: bool = _own_t < 0.0
+	var dt: float = clampf(now - _own_t, 0.0, 0.1) if not snap else 1.0e3
+	_own_t = now
+	if _own_sent != 1.0:
+		_own_sent = 1.0
+		for m in [_bld_mat, _front_mat]:
+			m.set_shader_parameter("hole_own", 1.0)
+	for bi in among:
+		var had: Array = _own.get(bi, [])
+		for k in range(pts.size()):
+			if pts[k].is_empty():
+				continue
+			var way: bool = covers(S, tg, eye, cam_x, bi, pts[k], RenderLook.OWN_NEAR)
+			if way or (not had.is_empty() and float(had[2 + k]) >= 0.0 and now - float(had[4 + k]) < RenderLook.OWN_KEEP_S and covers(S, tg, eye, cam_x, bi, pts[k], RenderLook.OWN_KEEP)):
+				if had.is_empty():
+					had = [0.0, 0.0, -1.0, -1.0, -1.0, -1.0]
+					_own[bi] = had
+				had[2 + k] = now + RenderLook.OWN_HOLD_S
+				if way:
+					had[4 + k] = now
+	var changed: Array = [false, false]
+	for bi in _own.keys():
+		var e: Array = _own[bi]
+		for k in range(2):
+			if now < float(e[2 + k]):
+				e[k] = minf(float(e[k]) + dt / RenderLook.OWN_IN_S, 1.0)
+			else:
+				e[k] = maxf(float(e[k]) - dt / RenderLook.OWN_OUT_S, 0.0)
+				if e[k] <= 0.0:
+					e[2 + k] = -1.0
+		var a: float = roundf(255.0 * float(e[0])) + 256.0 * roundf(255.0 * float(e[1]))
+		if e[0] <= 0.0 and e[1] <= 0.0:
+			_own.erase(bi)
+		_own_write(bi, a, changed)
+	_own_up(changed)
+
+
+## ... and none: see-through is off, or nothing is to be opened.
+func no_own() -> void:
+	if _own_sent == 0.0:
+		return
+	_own_sent = 0.0
+	_own_t = -1.0
+	var changed: Array = [false, false]
+	for bi in _own:
+		_own_write(bi, 0.0, changed)
+	_own.clear()
+	_own_up(changed)
+	for m in [_bld_mat, _front_mat]:
+		m.set_shader_parameter("hole_own", 0.0)
+
+
+func _own_write(bi: int, a: float, changed: Array) -> void:
+	var row0: bool = _row0[bi] >= 0
+	var img: Image = (_stub_tex0 if row0 else _stub_tex)[0]
+	for k in (_drawn_by(bi) if RenderSeeThrough.own else _inst[bi]):
+		var px: Color = img.get_pixelv(inst_xy(k, 0, 1))
+		if px.a != a:
+			img.set_pixelv(inst_xy(k, 0, 1), Color(px.r, px.g, px.b, a))
+			changed[1 if row0 else 0] = true
+
+
+func _own_up(changed: Array) -> void:
+	if changed[0]:
+		(_stub_tex[1] as ImageTexture).update(_stub_tex[0])
+	if changed[1]:
+		(_stub_tex0[1] as ImageTexture).update(_stub_tex0[0])
 
 
 ## see-through: whether a building stands in this pane's picture, by its box as the tile ground draws it (occluders_bent's): half is the view's half
@@ -3130,6 +3419,7 @@ func fore_houses(S: SimState, tg, eye: Vector3, cam_x: float, half: float, bodie
 	var hold: Array = tg.house_hold() if tg != null else []
 	if not hold.is_empty():
 		_fore_look(S, tg, eye, cam_x, half, skip)
+		_bases_seen(S)
 		var wide: bool = eye.z > RenderLook.HOUSE_WIDE
 		var every: int = ceili(float(_fore_list.size()) / 300.0) if wide and not skip else 1
 		for at in range(_fore_list.size()):
@@ -3142,17 +3432,17 @@ func fore_houses(S: SimState, tg, eye: Vector3, cam_x: float, half: float, bodie
 					fore_down[bi] = had[bi]
 					by[bi] = _fore_by.get(bi, 0.0)
 				continue
-			var b = S.buildings[bi]
-			var dp: float = _depth(b).y
-			var hd: float = 0.5 * (b.w + dp)
+			var hd: float = _fore_hd[bi]
 			var pl: Vector2 = tg.chart(_fore_dirs[bi])
 			var off: float = eye.z - pl.y + hd   # its far side from the lens
 			var out: float = absf(pl.x - eye.x) - half * off / maxf(eye.z, 1.0) - hd   # how far out of the picture
 			if pl.y + hd <= 0.0 or off <= 0.0 or out > 300.0:
 				continue   # behind the line, behind the lens, or well out of it
+			var b = S.buildings[bi]
+			var dp: float = _depth(b).y
 			var bx: float = SimWrap.sdx(cam_x, b.g.x)
-			var base: float = WorldStructures.baseY(S, b)
-			var hf: Vector3 = tg.house_fore(hold, pl, bx, b.g.z, b.w, dp, base, wide)
+			var base: float = _base_y(S, b, bi)
+			var hf: Vector3 = tg.house_fore(hold, pl, bx, b.g.z, b.w, dp, base, wide, _places(S, b, bi, dp) if base_keep and bi < _ft_dirs.size() else PackedVector3Array())
 			var old: int = int(was.get(bi, -1)) if fore_margin and out <= 0.0 else -1   # -1: one the picture doesn't show yet
 			var k: float = 0.5 if old < 0 else (1.0 if old == 0 else 0.0)
 			var st: int = 0
@@ -3223,7 +3513,9 @@ func _fore_look(S: SimState, tg, eye: Vector3, cam_x: float, half: float, fresh:
 	_fore_turn = turn
 	if _fore_dirs.size() != S.buildings.size():
 		_fore_dirs.resize(S.buildings.size())
+		_fore_hd.resize(S.buildings.size())
 		for bi in range(S.buildings.size()):
+			_fore_hd[bi] = 0.5 * (S.buildings[bi].w + _depth(S.buildings[bi]).y)
 			_fore_dirs[bi] = tg.field.dir_at(S.buildings[bi].g.x, S.buildings[bi].g.z, S.frame0)
 	_fore_list.clear()
 	var r: float = tg._reff if tg._reff > 0.0 else tg.field.R
@@ -3262,6 +3554,9 @@ func _laid_near(S: SimState, x: float, r: float) -> Array:
 		pairs.sort_custom(func(a, b): return a[0] < b[0])
 		_gx_v = PackedFloat64Array()
 		_gx_i = PackedInt32Array()
+		_gx_half = 0.0
+		for bi in range(n):
+			_gx_half = maxf(_gx_half, _half_of(S.buildings[bi], bi))
 		for p in pairs:
 			_gx_v.append(p[0])
 			_gx_i.append(p[1])
@@ -3306,10 +3601,9 @@ func set_stubs(S: SimState, want: Dictionary, soft: Dictionary = {}, gone: Dicti
 			_stub_live[bi] = true
 	for bi in gone:
 		_stub_live[bi] = true
-	if _stub_live.is_empty():
-		return
-	var done: Array = []
 	var changed: Array = [false, false]
+	_tiers_share(changed)
+	var done: Array = []
 	for bi in _stub_live:
 		var cut: bool = want.has(bi)
 		var v: float = _stub[bi]
@@ -3321,7 +3615,7 @@ func set_stubs(S: SimState, want: Dictionary, soft: Dictionary = {}, gone: Dicti
 				v = move_toward(v, target, dt / RenderLook.PATCH_SINK_S)
 				_stub_hold[bi] = now + RenderLook.PATCH_HOLD_S
 				_sink_last = now
-			elif target < v and (snap or (now >= float(_stub_hold.get(bi, -1.0)) and now >= _sink_last + RenderLook.PATCH_HOLD_S)):
+			elif target < v and (snap or (now >= float(_stub_hold.get(bi, -1.0)) and (RenderSeeThrough.own or now >= _sink_last + RenderLook.PATCH_HOLD_S))):   # (own: each closes on its own hold. While any other opened they all stood open, a whole street in a moving fight)
 				v = move_toward(v, target, dt / RenderLook.PATCH_RISE_S)
 			if v <= 0.0:
 				_stub_hold.erase(bi)
@@ -3330,7 +3624,7 @@ func set_stubs(S: SimState, want: Dictionary, soft: Dictionary = {}, gone: Dicti
 		if v <= 0.0:
 			done.append(bi)
 			_gone.erase(bi)
-		elif not cut and not gone.has(bi) and not _gone.has(bi) and _top[bi] > -INF:
+		elif not cut and not gone.has(bi) and not _gone.has(bi) and _reach_top(bi) > -INF:
 			# see-through (docs/rendering/pending/see-through): what the patch or the near-clip's stub takes out of the way is not sunk (it read as
 			# the building collapsing, Orb's playtest 6): it stands, its footing solid and the rest drawn see-through (building.gdshader). Nearer
 			# the lens than NEAR_CLIP.x (gone) it still goes under its footing, below, so the lens never stands inside its walls.
@@ -3351,7 +3645,7 @@ func set_stubs(S: SimState, want: Dictionary, soft: Dictionary = {}, gone: Dicti
 			y = GHOST_BASE + 2000.0 * float(_fore_at[bi]) + (0.0 if y == STUB_WHOLE else y - GHOST_BASE)
 		var row0: bool = _row0[bi] >= 0
 		var st: Array = _stub_tex0 if row0 else _stub_tex
-		for k in _inst[bi]:   # every part of the building is cut down with it
+		for k in (_drawn_by(bi) if RenderSeeThrough.own else _inst[bi]):   # every part of the building is cut down with it, and its tiers in the air
 			var px: Color = (st[0] as Image).get_pixelv(inst_xy(k, 0, 1))
 			if absf(px.r - y) > 0.01:
 				(st[0] as Image).set_pixelv(inst_xy(k, 0, 1), Color(y, px.g, px.b, px.a))
@@ -3367,6 +3661,7 @@ func set_stubs(S: SimState, want: Dictionary, soft: Dictionary = {}, gone: Dicti
 ## The next set_stubs jumps to its targets instead of easing (for tools that pose a frame).
 func snap_stubs() -> void:
 	_stub_t = -1.0
+	_own_t = -1.0
 
 
 ## Whether building b has a lobby to open in this match (RenderLook.OPEN_*): only with depth on, a tower by its shape
@@ -3799,6 +4094,7 @@ func _make_props(S: SimState) -> void:
 	# index (its row-0 index in row 0), the other parts follow them.
 	var lanes: PackedFloat32Array = RenderLanes.table(S)
 	_parts.clear()
+	_sides.clear()
 	_inst.clear()
 	_look.resize(nb)
 	_city.resize(nb)
@@ -3821,12 +4117,19 @@ func _make_props(S: SimState) -> void:
 				ix.append(_n_inst)
 				_n_inst += 1
 		_parts.append(ps)
+		var side := Vector4(INF, -INF, INF, -INF)
+		for p in ps:
+			var hx: float = 0.5 * float(p[RenderShapes.W])
+			var hz: float = 0.5 * float(p[RenderShapes.D])
+			side = Vector4(minf(side.x, float(p[RenderShapes.X]) - hx), maxf(side.y, float(p[RenderShapes.X]) + hx), minf(side.z, float(p[RenderShapes.Z]) - hz), maxf(side.w, float(p[RenderShapes.Z]) + hz))
+		_sides.append(side)
 		_inst.append(ix)
 	# The collapse's pool (RenderCollapse, on): instances at the end of each, hidden, for the tiers in the air (_coll_tiers).
 	_pool_free.clear()
 	_pool_free0.clear()
 	_coll.clear()
 	_struck.clear()
+	_air.clear()
 	if RenderCollapse.on:
 		for q in range(RenderLook.COLLAPSE_POOL):
 			_pool_free.append(_n_inst + q)
@@ -3867,8 +4170,13 @@ func _make_props(S: SimState) -> void:
 	_ft_hi.resize(nb)
 	_ft_dirs.resize(nb)
 	_ft_dirs.fill(PackedVector3Array())
+	_base_of.clear()
 	_top.resize(nb)
 	_top.fill(-INF)
+	_ridge.resize(nb)
+	_ridge.fill(-INF)
+	_stands.resize(nb)
+	_stands.fill([])
 	_falls.clear()
 	_spread.clear()
 	_marks.clear()

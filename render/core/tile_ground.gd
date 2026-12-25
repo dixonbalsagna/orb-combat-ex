@@ -895,6 +895,22 @@ func bent_place(xr: float, z: float) -> Vector2:
 	return Vector2(atan2(d.x, d.y) * r, asin(clampf(d.z, -1.0, 1.0)) * r)
 
 
+## ... and the other way: the plan place drawn at x along the view and depth z.
+func plan_place(x: float, z: float) -> Vector2:
+	var r: float = _reff if _reff > 0.0 else field.R
+	var d: Vector3 = _m_sent.transposed() * Vector3(cos(z / r) * sin(x / r), cos(z / r) * cos(x / r), sin(z / r))
+	return Vector2(atan2(d.x, d.y) * r, asin(clampf(d.z, -1.0, 1.0)) * r)
+
+
+## Where the buildings' shader draws a point of the strip's plan at height y (bend.gdshaderinc globe_place, a thing that turns with the planet): in this pane's world.
+func bent_at(xr: float, y: float, z: float) -> Vector3:
+	var r: float = _reff if _reff > 0.0 else field.R
+	var zr: float = z / r
+	var xa: float = xr / r
+	var d: Vector3 = _m_sent * Vector3(cos(zr) * sin(xa), cos(zr) * cos(xa), sin(zr))
+	return d * (r + y) - Vector3(0.0, r, 0.0)
+
+
 func _share_at(w: float) -> float:
 	if share >= 1.0:
 		return 1.0
@@ -1500,8 +1516,9 @@ func _fore_settings() -> Array:
 ## The near ground's rule under a building (PlanetView.fore_houses), at the nine places its footing is read at. x: how far the rule holds its ground under its base, 0 while it stands on
 ## the fighters' line (they touch its walls), all of it once its back is FORE_AT_LINE in front; a trench on the line, which opens the near ground further, left out. y: the lowest the
 ## ground is held to under it, the trench too (1.0e9: nowhere under its base). z: how far its back is in front of the line. mid: its middle in the chart; bx, bz: its laid middle from the
-## camera; w, dp: its width and depth. wide: by its middle alone. hold is house_hold's, once a frame.
-func house_fore(hold: Array, mid: Vector2, bx: float, bz: float, w: float, dp: float, base: float, wide: bool) -> Vector3:
+## camera; w, dp: its width and depth. wide: by its middle alone. hold is house_hold's, once a frame. pts: its nine places on the planet where they are known already (PlanetView._places);
+## without them they are worked out from bx and bz.
+func house_fore(hold: Array, mid: Vector2, bx: float, bz: float, w: float, dp: float, base: float, wide: bool, pts := PackedVector3Array()) -> Vector3:
 	var hd: float = 0.5 * (w + dp)
 	if mid.y > hd:
 		var over: float = _held_at(hold, mid, 1.0) - base
@@ -1513,7 +1530,12 @@ func house_fore(hold: Array, mid: Vector2, bx: float, bz: float, w: float, dp: f
 	var at := PackedVector2Array()
 	var low: float = 1.0e9
 	var back: float = 1.0e9
-	for k in range(9):
+	for d in pts:
+		var p: Vector2 = chart(d)
+		at.append(p)
+		back = minf(back, p.y)
+		low = minf(low, _held_at(hold, p, 1.0))
+	for k in range(9 if pts.is_empty() else 0):
 		var xa: float = (bx + (float(k % 3) - 1.0) * 0.5 * w) / r
 		var zr: float = (bz + (float(k / 3) - 1.0) * 0.5 * dp) / r
 		var d: Vector3 = _m_sent * Vector3(cos(zr) * sin(xa), cos(zr) * cos(xa), sin(zr))   # globe_dir, and tile_chart

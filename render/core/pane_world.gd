@@ -713,6 +713,25 @@ static func _thrown(S: SimState, chest: Array, who: Array) -> Array:
 	return pts
 
 
+## ... and with a hole for each player (RenderSeeThrough.own), as the lens will see him there, because it flies along with him: [the lens, his feet] at each step ahead, both carried round the planet's middle.
+## (Seen from where the lens is now, a house well off his way opened for nobody.)
+func _flight(S: SimState, i: int, c: Vector3, eye: Vector3) -> Array:
+	var f = S.fighters[i]
+	var v := Vector2(f.vx, f.vy)
+	if v.length() < RenderLook.GHOST_AHEAD_V or (f.hd != null and int(f.hd.kind) != 0):
+		return []
+	var r: float = _tiles._reff if _tiles._reff > 0.0 else _tiles.field.R
+	var go: Vector2 = v * RenderLook.GHOST_AHEAD_S
+	var parts: int = clampi(ceili(go.length() / RenderLook.GHOST_AHEAD_STEP), 1, 10)
+	var out: Array = []
+	for m in range(1, parts + 1):
+		var on: Vector2 = go * (float(m) / parts)
+		var up := Vector3(0.0, r + on.y, 0.0)
+		var turn := Basis(Vector3(0.0, 0.0, 1.0), -on.x / r)
+		out.append([turn * (eye + up) - Vector3(0.0, r, 0.0), turn * (c - Vector3(0.0, 0.45 * FighterView.HEIGHT, 0.0) + up) - Vector3(0.0, r, 0.0)])
+	return out
+
+
 ## see-through: while two beams meet, the whole stretch between their fighters, in every half and from the first tick: the lens pulls back and
 ## across to show the struggle, and a tower that came into the picture solid hid it and flashed as it opened.
 static func _struggle(S: SimState, chest: Array) -> Array:
@@ -725,6 +744,28 @@ static func _struggle(S: SimState, chest: Array) -> Array:
 		for m in range(1, parts):
 			pts.append(chest[ia] + to * (float(m) / parts))
 	return pts
+
+
+## The points of a player's body that a building in front of them must not hide: their middle, head, feet and each side as drawn, and the side they move toward where it will be OWN_AHEAD_S from now.
+func _body_points(S: SimState, i: int, c: Vector3) -> Array:
+	var h: float = 0.45 * FighterView.HEIGHT
+	var f = S.fighters[i]
+	var go: Vector3 = (Vector3(f.vx, f.vy, 0.0) * RenderLook.OWN_AHEAD_S).limit_length(RenderLook.OWN_AHEAD_MOST)
+	return [c, c + Vector3(0.0, h, 0.0), c - Vector3(0.0, h, 0.0), c + Vector3(h, 0.0, 0.0), c - Vector3(h, 0.0, 0.0), c + go + go.normalized() * h]   # (with only the middle's place, the arm in front got there while the house was still opening)
+
+
+## see-through: the slots whose bodies a building must not hide: the players, and in a Pile-On the one each of them is fighting. Never the rest of the pack: with ten of it about, half a street stood open.
+static func _watched(S: SimState, n: int) -> Array:
+	var out: Array = []
+	for i in range(mini(n, S.fighters.size())):
+		if S.fighters[i].hd == null or int(S.fighters[i].hd.kind) == 0:
+			out.append(i)
+	if S.hordeOn:
+		for i in out.duplicate():
+			var t: int = int(S.horde.mark[i]) if i < S.horde.mark.size() and DirHorde.hasTarget(S.fighters[i]) else -1
+			if t >= 0 and t < n and not out.has(t):
+				out.append(t)
+	return out
 
 
 ## Keep the fighters in view behind buildings, by this pane's method. Either way a building counts as in front of a
@@ -772,6 +813,8 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 		aim.append(int(f.aimB) if int(f.aimB) >= 0 and int(f.aimB) < S.buildings.size() else -1)
 		if aim[i] < 0 and WorldBrunt.roofOn():
 			aim[i] = _roof_aim(S, i)   # the house a roof send put him into: kept whole, as an aimed building is
+			if RenderSeeThrough.own and _tiles != null and RenderSeeThrough.acts(S) and String(f.state) != "launched":
+				aim[i] = -1   # (once his flight is over he's in it like anyone else)
 		if vis:
 			xa = minf(xa, c.x)
 			xb = maxf(xb, c.x)
@@ -802,8 +845,9 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 	# see-through (docs/rendering/pending/see-through; Orb's playtest 3, 6, 17): what may be taken out of the way is what stands between the
 	# lens and a fighter in view, or the gap between two neighbouring ones on the screen, as the pose stands now. The front row was taken
 	# whole under a big patch, and a swing re-poses its houses: behind the fighters they went too.
+	var own: bool = RenderSeeThrough.own and not S.depthOn and _tiles != null and RenderSeeThrough.acts(S)   # each player's own hole, in what stands in front of them and in nothing else: no patch
 	var los: Dictionary = {}
-	if on and not cand.is_empty():
+	if on and not own and not cand.is_empty():
 		var by_x: Array = []
 		for i in range(n):
 			if seen[i] and (only < 0 or only == i):
@@ -823,14 +867,53 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 	# (RenderLook.OPEN_*): the pane's own hole and stubs are for a match with depth off.
 	var soft: Dictionary = {}
 	var deep: bool = S.depthOn
-	var front: Array = _row0_patch(S, cam_x, vp, chest, seen, tall, soft, only, aim) if on and (deep or planet.has_row0()) else []
+	var front: Array = [] if own else _row0_patch(S, cam_x, vp, chest, seen, tall, soft, only, aim) if on and (deep or planet.has_row0()) else []
 	if front.is_empty():
 		patch = {}
 		_patch_t = -1.0
 	for bi in soft.keys():
 		if not los.has(bi):
 			soft.erase(bi)
-	if on and not deep and _tiles != null and RenderSeeThrough.acts(S):
+	var who: Array = []      # own: the slots of the players whose holes they are,
+	var body: Array = []     # ... each one's points that must be seen
+	var near_b: Array = []   # ... and the buildings that can be in the way
+	if own:
+		for i in range(n):
+			if who.size() < 2 and (S.fighters[i].hd == null or int(S.fighters[i].hd.kind) == 0):
+				who.append(i)
+				body.append(_body_points(S, i, chest[i]) if on and seen[i] else [])
+	if on and own:
+		# One question for a house's film and its holes: does it, as drawn, stand between the lens and one of the bodies watched (_watched)? (The stretches between neighbours opened houses that hid nobody.)
+		var them: Array = _watched(S, n).filter(func(i: int) -> bool: return seen[i])
+		var push: Array = _struggle(S, chest)
+		var fly: Array = []
+		var pts: Array = []
+		var all: Array = push.duplicate()
+		for i in them:
+			fly.append(_flight(S, i, chest[i], eye))
+			pts.append(body[who.find(i)] if who.has(i) else _body_points(S, i, chest[i]))
+			all.append_array(pts.back())
+			for e in fly.back():
+				all.append_array(e)
+		near_b = planet.in_way(S, _tiles, eye, cam_x, all)
+		var los_b: Dictionary = {}
+		var half: float = cam_rig.half_width(vp.x)
+		for k in range(them.size()):
+			var i: int = them[k]
+			for bi in near_b:
+				if bi != aim[i] and not los_b.has(bi) and planet.covers(S, _tiles, eye, cam_x, bi, pts[k], RenderLook.OWN_NEAR):   # (the house he's thrown at stays whole for him alone)
+					los_b[bi] = true
+			for bi in (near_b if not fly[k].is_empty() else []):   # what he is about to pass behind, before it comes into the picture
+				if bi == aim[i] or los_b.has(bi) or planet.in_picture(S, _tiles, bi, eye, cam_x, half):
+					continue
+				for e in fly[k]:
+					if planet.covers(S, _tiles, e[0], cam_x, bi, [e[1]], RenderLook.OWN_NEAR, 0.5 * RenderLook.GHOST_AHEAD_STEP):
+						los_b[bi] = true
+						break
+		planet.occluders_bent(S, _tiles, eye, cam_x, push, RenderLook.STUB_MARGIN, Array(aim), los_b, false, near_b)
+		for bi in los_b:
+			soft[bi] = 1.0
+	elif on and not deep and _tiles != null and RenderSeeThrough.acts(S):
 		# see-through over the tile ground's band (RenderSeeThrough): the band no longer brings a building down, so what stands in the way as the
 		# ground draws it (bent, and turned in a swing: the plan's own test reads a pose the turn has moved) is the see-through model
 		var pts: Array = []
@@ -874,6 +957,10 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 				if d_lens < RenderLook.NEAR_CLIP.x:
 					gone[int(fc[0])] = true
 	planet.set_stubs(S, want, soft, gone)
+	if own:
+		planet.set_own(S, _tiles, eye, cam_x, body, near_b)
+	else:
+		planet.no_own()
 	_open_floors(S, cam_x, vp, aim)
 	_clear_region(S, cam_x, cand, eye, chest, seen, front)
 	# The holes.
@@ -913,6 +1000,18 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 	if deep:
 		var none: Array = [Vector3.ZERO, 0.0, 0.0, Vector3.ZERO, 0.0, 0.0]
 		holes = [front if not front.is_empty() else none, none]
+	if own:   # (each cuts only the buildings open for it, by set_own's share; the wall he's behind may be nearer than his arms)
+		holes = []
+		for k in range(who.size()):
+			var i: int = who[k]
+			if not on or not seen[i]:
+				holes.append([Vector3.ZERO, 0.0, 0.0, Vector3.ZERO, 0.0, 0.0])
+				continue
+			var r: float = float(cutaway.get("radius_px", 0.0))
+			if r <= 0.0:
+				r = maxf(RenderLook.HOLE_PX, RenderLook.HOLE_BODY * tall[i])
+			var to: float = -(inv * (chest[i] as Vector3)).z + RenderLook.OWN_BACK
+			holes.append([chest[i], r, to, chest[i], r, to])
 	planet.set_holes(holes, front, deep)
 
 
