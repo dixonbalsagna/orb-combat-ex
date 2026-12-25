@@ -517,6 +517,7 @@ static func setWarn(on: bool, bh: float) -> void:   # the netcode's trial setup:
 
 
 static func warn(S: SimState) -> void:
+	var from: Dictionary = {}   # building -> the x its people run from: the nearest fighter in reach (a tie: the smaller x). Never by slot: a flying body carried into a flight slot must do what it did in its own
 	for f in S.fighters:
 		if f.out or f.y - WorldTerrain.groundY(S, f.x) > WARN_R:
 			continue
@@ -527,10 +528,21 @@ static func warn(S: SimState) -> void:
 			var b = S.buildings[bi]
 			if not b.alive or b.popAlive <= 0.0 or isFar(S, bi) or absf(SimWrap.sdx(x, b.x)) - b.w / 2.0 > r:
 				continue
-			var n: float = b.popAlive
-			b.popAlive = 0.0
-			S.world.evacuated += n
-			SimFx.evacuate(S, bi, b.x, n, f.x, "scatter", -1.0)
+			if from.has(bi):
+				var was: float = from[bi]
+				var d: float = absf(SimWrap.sdx(f.x, b.x))
+				var dWas: float = absf(SimWrap.sdx(was, b.x))
+				if d > dWas or (d == dWas and f.x >= was):
+					continue
+			from[bi] = f.x
+	var ids: Array = from.keys()
+	ids.sort()   # in building order, whoever found them
+	for bi in ids:
+		var b = S.buildings[bi]
+		var n: float = b.popAlive
+		b.popAlive = 0.0
+		S.world.evacuated += n
+		SimFx.evacuate(S, bi, b.x, n, from[bi], "scatter", -1.0)
 
 
 ## Once per unfrozen tick: advance the window, report the state once a second, and run the district flight.

@@ -117,6 +117,37 @@ func _warned() -> void:
 	ok(rows[2][0] == 0.0, "warn on, a fighter 900 units up: nobody moves (%s)" % str(rows[2]))
 
 
+## The first two fighters put at these places along the line (off the house at b), every other one far overhead: the evacuations, in order, as [building, people, the x they run from].
+func _ran_from(offs: Array) -> Array:
+	var S := fresh(1)
+	low(S)
+	var b = populated(S, 4.0)
+	for i in range(S.fighters.size()):
+		var f = S.fighters[i]
+		f.x = SimWrap.wrap(b.x + float(offs[i] if i < offs.size() else 0.0))
+		f.vx = 0.0
+		f.y = WorldTerrain.groundY(S, f.x) + (0.0 if i < offs.size() else 9000.0)
+	WorldCollateral.warn(S)
+	var out: Array = []
+	for e in evac_events(S):
+		out.append([int(e.b), float(e.n), float(e.cx), int(e.b) == b.idx])
+	return out
+
+
+## Who empties a house does not depend on the fighters' slots: the nearest does, and at the same distance the one at the smaller x.
+func _whoever_is_closest() -> void:
+	var was: float = WorldCollateral.WARN_R
+	WorldCollateral.WARN_R = 900.0
+	for row in [[[-100.0, 300.0], -100.0, "the nearer"], [[-200.0, 200.0], -200.0, "at the same distance, the smaller x"]]:
+		var a: Array = _ran_from(row[0])
+		var z: Array = _ran_from([row[0][1], row[0][0]])
+		var S := fresh(1)
+		var b = populated(S, 4.0)
+		var mine: Array = a.filter(func(r): return r[3])
+		ok(not a.is_empty() and a == z and mine.size() == 1 and absf(SimWrap.sdx(SimWrap.wrap(b.x + float(row[1])), mine[0][2])) < 1.0e-6, "two fighters swapped between their slots: the same %d evacuations in the same order, and the house's people run from %s" % [a.size(), row[2]])
+	WorldCollateral.WARN_R = was
+
+
 ## Bring down up to n of the standing buildings within r of x (the nearest first), as a blow would.
 func bring_down(S: SimState, x: float, r: float, cause, n: int) -> void:
 	var rows: Array = []
@@ -197,6 +228,7 @@ func _pass(label: String, pinned: bool) -> void:
 		ok(S0.planetGen == 3 and S0.buildings.size() > 3000 and S0.powerOn, "the unpinned pass is the world players get: the round planet at generation 3 with the places on the whole planet (%d buildings) and the energy model on" % S0.buildings.size())
 	var ran_total: float = 0.0
 	_warned()
+	_whoever_is_closest()
 	# ---- 1. scatter: nothing rises, nobody is removed
 	for seed_ in [1, 2, 3]:
 		for who in [0, 1, -1]:
