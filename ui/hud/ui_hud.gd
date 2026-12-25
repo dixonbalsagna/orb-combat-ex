@@ -1149,7 +1149,7 @@ func _update_layers() -> void:
 			elif UiData.feature("minimal_hud"):
 				chips = UiSplit.chips_off_bodies(layout, chips, _anchors, _chip_big)   # nothing over a body, a launched one included
 		# The bodies the camera left out of the frame (more than two in the fight): one steady marker each (not a horde match's away places).
-		_many_marks = UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip(), _many_avoid()), _many_keep, _t))
+		_many_marks = UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip(), _many_avoid(chips)), _many_keep, _t))
 	else:
 		_chip_big = false
 		_inc_keep = [null, null]
@@ -3368,10 +3368,16 @@ func _many_skip() -> Dictionary:
 
 
 ## What stands in the side columns now (the wound cards, the prompt row, the control legend, a face cut-in), and a fighter near the edge: the edge markers go round them. Asked only while a body is off the frame.
-func _many_avoid() -> Array:
+## In a split a marker can stand at the divider, where the rival's pointer stands too: `chips` are those pointers.
+func _many_avoid(chips: Array = []) -> Array:
 	var out: Array = []
-	if UiMany.listed(_split, _many_skip()).is_empty():
+	var off: Array = UiMany.listed(_split, _many_skip())
+	if off.is_empty():
 		return out
+	if int(off[0]["pane"]) >= 0:
+		for ch in chips:
+			var sz: Vector2 = ch["size"] if ch.has("size") else UiSplit.pointer_size(layout.s, _chip_big)
+			out.append(Rect2((ch["pos"] as Vector2) - sz * 0.5, sz).grow(3.0 * layout.s))
 	for i in range(mini(2, hub.models.size())):
 		var col: Rect2 = layout.cards[i]
 		var cards_end: float = UiCards.stack_end(hub, layout, i, layout.s)

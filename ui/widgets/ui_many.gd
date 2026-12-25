@@ -1,6 +1,7 @@
 class_name UiMany
 ## The many-body markers (docs/camera/one-v-many.md section 9; docs/ui/hud-spec.md section 61). With more than two bodies in a fight (the Empress and her guards)
-## the camera cannot keep every body in the frame; `SplitFrame.many_off` lists the ones it left out as [slot, side] (-1 left, +1 right, 0 above).
+## the camera cannot keep every body in the frame; `SplitFrame.many_off` lists the ones it left out as [slot, side] (-1 left, +1 right, 0 above), and in a split as
+## [slot, side, pane]: pane (0 or 1) is the player whose half it belongs to and side is that half's side, so the marker stands at that half's own edge, which may be the divider.
 ## UI draws one steady marker for each, at the picture's edge on that side: a hollow triangle pointing out, with the body's number (a guard is
 ## 1, 2, 3 ... : slot minus one) in his ring colour when the hub knows him and the plain ink when it does not. Hollow, so it cannot be mistaken for the
 ## rival's filled pointer. Up to four. Steady: a marker never blinks or pulses, and one that has gone stays for HOLD seconds so a body hovering at the
@@ -12,7 +13,7 @@ const MAX_MARKS := 4
 const HOLD := 0.5   # seconds a marker stays after the camera stops listing it
 
 
-## The bodies the record says are off the frame: [{slot, side}], at most four, in slot order, de-duplicated. The two principals are never marked here (the ordinary pointer is theirs).
+## The bodies the record says are off the frame: [{slot, side, pane}] (pane -1 in one view), at most four, in slot order, de-duplicated. The two principals are never marked here (the ordinary pointer is theirs).
 static func listed(sp: Dictionary, skip: Dictionary = {}) -> Array:
 	var out: Array = []
 	var arr = sp.get("many_off")
@@ -27,7 +28,7 @@ static func listed(sp: Dictionary, skip: Dictionary = {}) -> Array:
 		if slot < 2 or seen.has(slot) or skip.has(slot):   # `skip`: the slots with nobody in them (a horde match's away places)
 			continue
 		seen[slot] = true
-		out.append({"slot": slot, "side": side})
+		out.append({"slot": slot, "side": side, "pane": clampi(int((e as Array)[2]), 0, 1) if (e as Array).size() > 2 else -1})
 	out.sort_custom(func(a, b): return int(a["slot"]) < int(b["slot"]))
 	return out.slice(0, MAX_MARKS)
 
@@ -46,6 +47,7 @@ static func mark_size(lay: UiLayout) -> Vector2:
 ## markers stack down that edge from the height of the middle of the fighters' space, outward in turn (one above, one below, ...); an above marker sits along the top. Each is moved along its edge off the
 ## touch buttons, the planet map, the nameplates, the counters, the planet strip, the captions' places, `avoid` (what the HUD has in its side columns now, and a fighter at the edge) and every other
 ## marker; only where the whole edge is taken does one stand further in, and no further than the side column is wide.
+## In a split a marker stays wholly in its player's half. Where that half's side is the divider, it stands just inside it, as far from the line as from the picture's edge, and moves along the line.
 static func marks(lay: UiLayout, sp: Dictionary, skip: Dictionary = {}, avoid: Array = []) -> Array:
 	var out: Array = []
 	var cz: Rect2 = lay.clear_zone
@@ -63,11 +65,20 @@ static func marks(lay: UiLayout, sp: Dictionary, skip: Dictionary = {}, avoid: A
 	for r in [lay.map, lay.plate[0], lay.plate[1], lay.damage_chip, lay.strip, lay.bark[0], lay.bark[1], lay.pause_btn]:
 		if (r as Rect2).size.x > 0.0 and (r as Rect2).size.y > 0.0:
 			boxes.append((r as Rect2).grow(gap * 0.5))
-	var counts := {-1: 0, 0: 0, 1: 0}
+	var counts := {}
+	var margin: float = maxf(lay.safe.position.x, gap)   # from the picture's edge; the same from the divider
 	for e in listed(sp, skip):
 		var side: int = int(e["side"])
-		var n: int = int(counts[side])
-		counts[side] = n + 1
+		var pane: int = int(e["pane"]) if (sp.get("c") is Vector2 and sp.get("n") is Vector2) else -1
+		var edge := Vector2i(pane, side)
+		var n: int = int(counts.get(edge, 0))
+		counts[edge] = n + 1
+		var into := Vector2.ZERO   # across the divider into this marker's half (zero in one view)
+		var c := Vector2.ZERO
+		if pane >= 0:
+			c = sp["c"]
+			into = (sp["n"] as Vector2).normalized() * (1.0 if pane == 1 else -1.0)
+		var along := Vector2.ZERO
 		var pos: Vector2
 		var dir: Vector2
 		var inward: Vector2   # the way in from this marker's edge
@@ -82,25 +93,36 @@ static func marks(lay: UiLayout, sp: Dictionary, skip: Dictionary = {}, avoid: A
 		else:
 			var offy: float = (float((n + 1) / 2) * (sz.y + gap)) * (1.0 if n % 2 == 1 else -1.0)
 			var ex: float = room.end.x - sz.x * 0.5 if side > 0 else room.position.x + sz.x * 0.5
-			pos = Vector2(ex, cz.get_center().y + offy)
+			var mid: float = cz.get_center().y
+			if absf(into.y) > absf(into.x):
+				mid = (c.y + (room.end.y if into.y > 0.0 else room.position.y)) * 0.5   # one half over the other: its own middle
+			pos = Vector2(ex, mid + offy)
 			dir = Vector2(float(side), 0.0)
 			inward = Vector2(float(-side), 0.0)
 			deep = maxf((room.end.x - cz.end.x) if side > 0 else (cz.position.x - room.position.x), 0.0)
-		pos = _free(pos, sz, room, boxes, out, gap, inward, deep)
+			if into.x * float(side) < -0.5:
+				# This side of the half is the divider, not the picture's edge.
+				pos.x = c.x + (margin + _reach_to_line(into, sz) - into.y * (pos.y - c.y)) / into.x
+				along = Vector2(-into.y, into.x) * (1.0 if into.x > 0.0 else -1.0)
+				deep = sz.x + gap
+		pos = _free(pos, sz, room, boxes, out, gap, inward, deep, along, c, into, margin if along != Vector2.ZERO else 0.0)
 		if pos.x < -1e8:
 			continue
-		out.append({"slot": int(e["slot"]), "side": side, "pos": pos, "size": sz, "dir": dir, "label": str(int(e["slot"]) - 1)})
+		out.append({"slot": int(e["slot"]), "side": side, "pane": pane, "pos": pos, "size": sz, "dir": dir, "label": str(int(e["slot"]) - 1)})
 	return out
 
 
 ## `pos` if its rectangle is inside `room` and clear of `boxes` and the markers already placed; else the nearest place along the edge that is; else the same a step further in, up to `deep`; else the
-## off-screen sentinel.
-static func _free(pos: Vector2, sz: Vector2, room: Rect2, boxes: Array, placed: Array, gap: float, inward: Vector2, deep: float) -> Vector2:
+## off-screen sentinel. `along` is the edge's direction when it is not square to `inward` (the divider); with `into` set, the marker keeps `margin` from the line through `c`, on that side of it.
+static func _free(pos: Vector2, sz: Vector2, room: Rect2, boxes: Array, placed: Array, gap: float, inward: Vector2, deep: float,
+		along: Vector2 = Vector2.ZERO, c_line: Vector2 = Vector2.ZERO, into: Vector2 = Vector2.ZERO, margin: float = 0.0) -> Vector2:
 	var step: float = maxf(sz.y * 0.5, 8.0)
 	var ok := func(c: Vector2) -> bool:
 		var r := Rect2(c - sz * 0.5, sz)
 		if not room.grow(0.5).encloses(r):
 			return false
+		if into != Vector2.ZERO and (c - c_line).dot(into) - _reach_to_line(into, sz) < margin - 0.5:
+			return false   # over the divider, in the other player's half
 		for b in boxes:
 			if r.intersects(b):
 				return false
@@ -109,7 +131,8 @@ static func _free(pos: Vector2, sz: Vector2, room: Rect2, boxes: Array, placed: 
 				return false
 		return true
 	var c0 := Vector2(clampf(pos.x, room.position.x + sz.x * 0.5, room.end.x - sz.x * 0.5), clampf(pos.y, room.position.y + sz.y * 0.5, room.end.y - sz.y * 0.5))
-	var along := Vector2(absf(inward.y), absf(inward.x))
+	if along == Vector2.ZERO:
+		along = Vector2(absf(inward.y), absf(inward.x))
 	var reach: float = room.size.y if along.y > 0.5 else room.size.x
 	var j := 0
 	while float(j) * step <= deep:
@@ -125,6 +148,11 @@ static func _free(pos: Vector2, sz: Vector2, room: Rect2, boxes: Array, placed: 
 			k += 1
 		j += 1
 	return Vector2(-1e9, -1e9)
+
+
+## How far a marker's corner reaches from its centre toward a line whose normal is `into`.
+static func _reach_to_line(into: Vector2, sz: Vector2) -> float:
+	return (absf(into.x) * sz.x + absf(into.y) * sz.y) * 0.5
 
 
 ## The markers with the vanished ones held: `keep` maps slot to {m, t}. Returns the markers to draw; `keep` is updated in place.

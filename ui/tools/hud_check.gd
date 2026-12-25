@@ -13067,6 +13067,30 @@ func _many_marker_rules() -> void:
 	var h2: Array = UiMany.held([], keep, 0.2)
 	var h3: Array = UiMany.held([], keep, UiMany.HOLD + 0.1)
 	_ok(h1.size() == 1 and h2.size() == 1 and h3.is_empty() and keep.is_empty(), "many markers: a marker stays %.1f s after the camera stops listing it, then goes (no flicker at the frame's edge)" % UiMany.HOLD)
+	# A split: the record says whose half each body belongs to, and the marker stands on that half's own side, never the other player's.
+	var halves := [[2, 1, 0], [3, -1, 1], [4, -1, 0], [5, 1, 1]]
+	var margin: float = maxf(desk.safe.position.x, 6.0 * desk.s)
+	for tilt in [0.0, 0.2, -0.3]:
+		var rec2 := {"many_off": halves, "c": desk.vp * 0.5, "n": Vector2(1.0, tilt).normalized()}
+		var at: Dictionary = {}
+		for m in UiMany.marks(desk, rec2):
+			at[int(m["slot"])] = m
+		var kept: bool = at.size() == 4
+		var gaps := {}   # slot: how far the marker's nearest corner is from the divider, inside its own half
+		for m in at.values():
+			var into: Vector2 = (rec2["n"] as Vector2) * (1.0 if int(m["pane"]) == 1 else -1.0)
+			gaps[int(m["slot"])] = ((m["pos"] as Vector2) - (rec2["c"] as Vector2)).dot(into) - UiMany._reach_to_line(into, m["size"])
+			kept = kept and float(gaps[int(m["slot"])]) >= -0.5 and desk.safe.grow(0.6).encloses(Rect2((m["pos"] as Vector2) - (m["size"] as Vector2) * 0.5, m["size"]))
+		_ok(kept, "many markers, split, divider tilted %.1f: each is inside the picture and wholly in its player's half (%s)" % [tilt, str(gaps)])
+		var w: float = (at[4]["size"] as Vector2).x if at.has(4) else 0.0
+		_ok(at.size() == 4 and absf((at[4]["pos"] as Vector2).x - desk.safe.position.x - w * 0.5) < 1.0 and absf(desk.safe.end.x - (at[5]["pos"] as Vector2).x - w * 0.5) < 1.0 and float(gaps[2]) <= margin + 1.0 and float(gaps[3]) <= margin + 1.0 and float(gaps[2]) >= margin - 1.0 and float(gaps[3]) >= margin - 1.0,
+			"many markers, split, divider tilted %.1f: the outer sides are the picture's edges, and toward the divider a marker stands just inside it (%.0f and %.0f px of %.0f)" % [tilt, float(gaps.get(2, -1.0)), float(gaps.get(3, -1.0)), margin])
+	var flat: Array = UiMany.marks(desk, {"many_off": halves, "c": desk.vp * 0.5, "n": Vector2(0.0, 1.0)})
+	var flat_ok: bool = flat.size() == 4
+	for m in flat:
+		var mp: Vector2 = m["pos"]
+		flat_ok = flat_ok and ((mp.y < desk.vp.y * 0.5) == (int(m["pane"]) == 0)) and absf(mp.x - desk.safe.get_center().x) > desk.safe.size.x * 0.4
+	_ok(flat_ok, "many markers, split one half over the other: each at the picture's side, in its own half")
 	# In the HUD: the layer holds a signature only while there is something to show, and the marker carries the body's number.
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
