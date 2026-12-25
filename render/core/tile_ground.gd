@@ -699,6 +699,7 @@ func _make_tiles() -> void:
 			mat.set_shader_parameter(k, bu[k])
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
+	water_mat.render_priority = RenderMats.WATER_PRIORITY
 	_copy_to(water_mat, pane.planet._water_mat)
 	water_mat.set_shader_parameter("hts", field.hts)
 	water_mat.set_shader_parameter("ids", field.ids)

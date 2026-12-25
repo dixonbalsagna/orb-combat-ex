@@ -140,4 +140,15 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 		rocks_view.update(hub, host, a, cam_x, half_w)
 	transform_view.visible = hub.transform_enabled
 	if hub.transform_enabled:
+		_body_lifts(pw as PaneWorld)
 		transform_view.update(hub, host, a, cam_x, zoom, half_w)
+
+
+## How far this pane draws each player's body above the sim's height: the lift onto its drawn ground (PaneWorld's `sag`, which on the strip ground also holds the planet's bend, taken out here: the effect's shader bends on its own).
+func _body_lifts(pw: PaneWorld) -> void:
+	for i in range(transform_view.lift.size()):
+		var up: float = 0.0
+		if pw != null and i < pw.fighter_views.size():
+			var v: FighterView = pw.fighter_views[i]
+			up = pw.mats.sag(v.position.x, v.depth) - v.sag
+		transform_view.lift[i] = up

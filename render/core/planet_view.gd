@@ -2462,6 +2462,7 @@ func _make_materials() -> void:
 	_far_sent = -1
 	_water_mat = ShaderMaterial.new()
 	_water_mat.shader = WATER_SHADER
+	_water_mat.render_priority = RenderMats.WATER_PRIORITY
 	_town_mat = ShaderMaterial.new()
 	_town_mat.shader = FAR_TOWN_SHADER
 	_cover_mat = ShaderMaterial.new()

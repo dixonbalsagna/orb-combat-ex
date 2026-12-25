@@ -8519,6 +8519,27 @@ func _aura_choice() -> void:
 	VfxLookProfile.reset_for_test()
 
 
+## Where the aura is drawn (Orb's playtest of copy 779a173d): on the body, not above it on dug ground, and in front of the sea.
+func _aura_place_rows(v: VfxEnergyView) -> void:
+	var above_water: bool = true
+	for q in v.get_children():
+		var pr: int = q.material_override.render_priority
+		above_water = above_water and pr > RenderMats.WATER_PRIORITY and pr < 0
+	var pv: String = FileAccess.get_file_as_string("res://render/core/planet_view.gd")
+	var tg: String = FileAccess.get_file_as_string("res://render/core/tile_ground.gd")
+	_check(above_water and pv.contains("_water_mat.render_priority = RenderMats.WATER_PRIORITY") and tg.contains("water_mat.render_priority = RenderMats.WATER_PRIORITY"), "the aura is drawn after both waters (priority %d) and before the beams" % (RenderMats.WATER_PRIORITY + 1))
+	var src: String = FileAccess.get_file_as_string("res://render/vfx/look/energy_view.gd")
+	_check(not src.contains("mats.track("), "the aura's material is not handed the ground's lift table: its anchor is the body's, which is lifted already")
+	var layer_src: String = FileAccess.get_file_as_string("res://render/vfx/vfx_layer.gd")
+	var t := VfxTransformView.new()
+	t.lift[1] = 60.0
+	_check(layer_src.contains("_body_lifts(pw as PaneWorld)") and t.lift_of(1) == 60.0 and t.lift_of(0) == 0.0 and t.lift_of(7) == 0.0, "the plain aura and the transformation take the body's lift, and nothing does for a slot that has none")
+	t.free()
+	var seam_a: Vector2 = VfxEnergyView.world_place(1000.0, Vector3(50.0, 20.0, 0.0))
+	var seam_b: Vector2 = VfxEnergyView.world_place(1300.0, Vector3(-250.0, 20.0, 0.0))
+	_check(seam_a.is_equal_approx(seam_b) and seam_a.is_equal_approx(Vector2(1050.0, 20.0)), "the trail's places are the world's: a camera that pans past a still body leaves no ghost")
+
+
 ## Reduced motion reaches the look (spec section 5): the view's switches for it, and the shader's gates.
 func _calm_rows(hub: VfxHub, core: String) -> void:
 	var view_src: String = FileAccess.get_file_as_string("res://render/vfx/look/energy_view.gd")
@@ -8652,6 +8673,7 @@ func _look_l3() -> void:
 	for q in v.get_children():
 		mats_ok = mats_ok and q.material_override.shader != null and not q.visible
 	_check(mats_ok, "with it on the view holds one rectangle a slot, hidden until a body needs it, so the boot warm-up finds its program")
+	_aura_place_rows(v)
 	v.free()
 	var h := VfxHub.new()
 	h.reset(S, 4)

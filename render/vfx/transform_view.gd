@@ -20,6 +20,7 @@ const DIM_COL := Color(0.03, 0.04, 0.09)
 
 var _buf := PackedFloat32Array()
 var count: int = 0              # instances drawn last frame, for the tests
+var lift := PackedFloat32Array([0.0, 0.0])   # per player: how far this pane draws his body above the sim's height (VfxLayer); what is drawn round him goes with it
 var forms_drawn: int = 0
 
 
@@ -67,7 +68,7 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 			var rels: float = SimWrap.sdx(cam_x, fxs)
 			if absf(rels) > half_w + 8.0 * bh:
 				continue
-			var ps: Vector3 = host.fighter_pose(i, a)
+			var ps: Vector3 = host.fighter_pose(i, a) + Vector3(0.0, lift_of(i), 0.0)
 			var fzs: float = host.fighter_z(i, a)
 			var fs = host.S.fighters[i]
 			var ads: Dictionary = VfxTransform.aura(clampi(int(floor(float(fs.tier) + 0.001)), 1, 4))
@@ -96,7 +97,7 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 			var relm: float = SimWrap.sdx(cam_x, fxm)
 			if absf(relm) > half_w + 8.0 * bh:
 				continue
-			var pm: Vector3 = host.fighter_pose(i, a)
+			var pm: Vector3 = host.fighter_pose(i, a) + Vector3(0.0, lift_of(i), 0.0)
 			var fzm: float = host.fighter_z(i, a)
 			var cm: Color = VfxAura.lane_color(String(host.S.fighters[i].aura))
 			var chest: Vector2 = Vector2(relm, pm.y + VfxLook.CHEST_Y)
@@ -156,7 +157,7 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 		var rel: float = SimWrap.sdx(cam_x, fx)
 		if absf(rel) > half_w + 8.0 * bh:
 			continue
-		var pose: Vector3 = host.fighter_pose(f.slot, a)
+		var pose: Vector3 = host.fighter_pose(f.slot, a) + Vector3(0.0, lift_of(f.slot), 0.0)
 		var fz: float = host.fighter_z(f.slot, a)
 		var col: Color = VfxAura.lane_color(String(host.S.fighters[f.slot].aura))
 		var t: float = f.at(a)
@@ -214,6 +215,10 @@ func update(hub: VfxHub, host: SimHost, a: float, cam_x: float, zoom: float, hal
 	multimesh.visible_instance_count = n
 	if n > 0:
 		multimesh.buffer = _buf
+
+
+func lift_of(slot: int) -> float:
+	return lift[slot] if slot >= 0 and slot < lift.size() else 0.0
 
 
 ## The gather's streaks: each loops from the rim of the gather radius to the sigil along its own angle, in a curve that

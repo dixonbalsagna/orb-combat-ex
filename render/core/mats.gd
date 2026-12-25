@@ -121,6 +121,10 @@ static func fighter_under() -> ShaderMaterial:
 	return m
 
 
+## The water's draw priority: before the other see-through things, so what stands in front of the sea (a fighter's aura, VFX's, at this plus one) is not painted over by it.
+const WATER_PRIORITY: int = -2
+
+
 ## A new additive glow material; the owner animates it with set_glow().
 static func glow(c: Color, alpha: float = 1.0, soft: float = 1.5) -> ShaderMaterial:
 	var m := ShaderMaterial.new()

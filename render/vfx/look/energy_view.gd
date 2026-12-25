@@ -20,7 +20,6 @@ var _hist: Array = [[], []]      # each slot's last places: [sim clock, anchor x
 var _caps: Array = []
 var _rival: AnimCapsules.Caps = null
 var _applied: Array = [-1, -1]      # the look revision each rectangle's shader was set for
-var _pane_mats = null
 
 
 func _init() -> void:
@@ -36,7 +35,9 @@ func _build() -> void:
 	for i in range(SLOTS):
 		var mat := ShaderMaterial.new()
 		mat.shader = shader
-		mat.render_priority = -3      # behind the beams and the fighters' effects: an aura sits behind its fighter
+		# after the water, which is see-through and would paint over it, and before the beams and the fighters' effects (an aura sits behind its fighter). The material is never registered with the pane's material state: that gives it the
+		# ground's lift table, and the body it anchors on is already lifted on the drawn ground (PaneWorld), so the glow would stand the lift above him
+		mat.render_priority = RenderMats.WATER_PRIORITY + 1
 		var mi := MeshInstance3D.new()
 		mi.mesh = quad
 		mi.material_override = mat
@@ -86,6 +87,11 @@ static func reach_for(packed: Dictionary, grow: float) -> float:
 ## Whether the other body stands so deep that the aura would be drawn over it (the aura lies BEHIND units behind its own fighter): then the aura is cut inside that body's outline.
 static func deeper(own_z: float, other_z: float) -> bool:
 	return other_z < own_z - BEHIND
+
+
+## Where a body stands in the world, for the trail: the anchor's x is measured from this pane's camera (cam_x, wrapped), its y is the height as drawn.
+static func world_place(cam_x: float, anchor: Vector3) -> Vector2:
+	return Vector2(SimWrap.wrap(cam_x + anchor.x), anchor.y)
 
 
 ## The ghost's place: the body's shift, no further back than GHOST_MAX in the same direction. At speed the ghost is where the body was a moment ago, not 0.18 s ago: it still overlaps the aura and reads as a trail.
@@ -139,10 +145,6 @@ func update(host: SimHost, a: float, pane) -> void:
 			continue
 		var caps: AnimCapsules.Caps = _caps[i]
 		var mat: ShaderMaterial = mi.material_override
-		if _pane_mats != pane.mats:
-			_pane_mats = pane.mats
-			for q in _quads:
-				pane.mats.track(q.material_override)     # the globe's uniforms reach it
 		var worn: Dictionary = VfxLookProfile.packed_for(i)
 		if _applied[i] != VfxLookProfile.rev():
 			_apply_look(mat, worn)
@@ -150,7 +152,7 @@ func update(host: SimHost, a: float, pane) -> void:
 		var reach: float = reach_for(worn, float(sg["grow"]))
 		var box: Rect2 = caps.box.grow(reach)
 		# the trail: the body as it was ECHO_S ago, from the clock the aura already runs on (frozen when the sim is, so a still reproduces); the rectangle takes in both places
-		var shift: Vector2 = body_shift(_hist[i], float(S.T), Vector2(caps.anchor.x, caps.anchor.y))
+		var shift: Vector2 = body_shift(_hist[i], float(S.T), world_place(pane.view_cam_x, caps.anchor))   # in the world, so the camera's own movement is no trail
 		var raw_len: float = shift.length()
 		shift = bound_shift(shift)
 		if shift != Vector2.ZERO:
