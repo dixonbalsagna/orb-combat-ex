@@ -714,19 +714,42 @@ func _turnOver(S: SimState, site: Array, what: String, dash: bool) -> void:
 	var slowest: float = 1.0e9
 	var high: float = -1.0e9
 	var over: bool = false
+	var near: bool = false   # it came to the face, under the roof: the touch that is told
 	for t in range(900):
 		var x0: float = f.x
 		var y0: float = f.y
 		_step(S, f)
 		high = maxf(high, f.y)
+		var gap: float = SimWrap.sdx(f.x, face)
+		near = near or (f.y < top - 0.02 and gap >= -0.05 and gap <= SimDepth.overTouch)
 		if f.turnDir != 0:
 			slowest = minf(slowest, SimDetMath.hypot(SimWrap.sdx(x0, f.x), f.y - y0))
 		if SimWrap.sdx(face, f.x) > 60.0 and f.turnDir == 0:
 			over = true
 			break
 	var told: int = _told(S)
-	var good: bool = over and slowest > 1.0 and slowest < 1.0e9 and high >= top - 0.02 and high <= top + 2.0 * SimDepth.BH and told == 1 and f.vx > 0.0
-	ok(good, "a %s at %s (%.0f tall) goes over it and is never stopped (over %s, slowest tick %.1f, highest %.0f off the roof, told %d, vx %.0f)" % ["dash" if dash else "flight", what, WorldStructures.curH(b), over, slowest, high - top, told, f.vx])
+	var good: bool = over and slowest > 1.0 and slowest < 1.0e9 and high >= top - 0.02 and high <= top + 2.0 * SimDepth.BH and told == int(near) and (near or what != "a tower") and f.vx > 0.0
+	ok(good, "a %s at %s (%.0f tall) goes over it and is never stopped (over %s, slowest tick %.1f, highest %.0f off the roof, touched %s, told %d, vx %.0f)" % ["dash" if dash else "flight", what, WorldStructures.curH(b), over, slowest, high - top, near, told, f.vx])
+
+
+## A roof cleared short of its face: a dash just under it is over before it gets there, and nothing is told (a thud or
+## dust with no touch would be wrong).
+func _turnShort(S: SimState, site: Array, what: String) -> void:
+	var face: float = float(site[2])
+	var top: float = _top(S, S.buildings[int(site[1])])
+	var f = _ready_at(S, face, face - 500.0, top - 12.0)
+	_stick(f, 1.0, 0.0, true)
+	S.out.fx.clear()
+	var turned: bool = false
+	var clearedAt: float = -1.0e9   # how far short of the face the feet passed the roof
+	for t in range(240):
+		_step(S, f)
+		turned = turned or f.turnDir != 0
+		if clearedAt <= -1.0e9 and f.y >= top - 0.02:
+			clearedAt = SimWrap.sdx(f.x, face)
+		if SimWrap.sdx(face, f.x) > 60.0 and f.turnDir == 0:
+			break
+	ok(turned and clearedAt > SimDepth.overTouch and _told(S) == 0, "a dash just under the roof of %s clears it short of the face and tells nothing (turned %s, over the roof %.0f short, told %d)" % [what, turned, clearedAt, _told(S)])
 
 
 ## Into a climb, a way up the face: flying at it with the stick toward, until the body is 200 over the building's base.
@@ -860,6 +883,7 @@ func _turn() -> void:
 		print("  the turn's rows: %s, building %d, %.0f tall" % [row[0], int(site[1]), WorldStructures.curH(S.buildings[int(site[1])])])
 		for dash in [false, true]:
 			_turnOver(S, site, str(row[0]), dash)
+		_turnShort(S, site, str(row[0]))
 		if str(row[0]) == "a tower":
 			_turnStick(S, site)
 		SimCore.dispose(S)

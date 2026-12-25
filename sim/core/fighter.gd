@@ -743,7 +743,7 @@ static func wallTurn(S: SimState, f, i: SimIntent, held: float, pvx: float, pvy:
 		vy = minf(vy, maxf(need / (2.0 * dt), 0.5 * SimDepth.overLeast))   # the top: he eases over it
 	f.vx = dir * vx
 	f.vy = vy
-	if absi(f.turnDir) == 1 and (d <= SimDepth.overTouch or need <= vy * dt):   # the touch, told once
+	if absi(f.turnDir) == 1 and d <= SimDepth.overTouch:   # the touch, told once; a roof cleared short of the face tells nothing
 		f.turnDir *= 2
 		SimFx.wallMeet(S, f, SimWrap.wrap(float(face.x) + dir * SimDepth.rx), f.y + SimDepth.ry, int(dir), f.turnV)
 
@@ -751,9 +751,6 @@ static func wallTurn(S: SimState, f, i: SimIntent, held: float, pvx: float, pvy:
 ## Over the roof: level again at the speed he came at (less the share kept), eased, not flung up. A taller building ahead
 ## takes the climb on.
 static func _turnLevel(S: SimState, f, i: SimIntent, dir: float, pvx: float, pvy: float, dt: float) -> void:
-	if absi(f.turnDir) == 1:
-		f.turnDir *= 2
-		SimFx.wallMeet(S, f, f.x, f.y, int(dir), f.turnV)
 	var vt: float = maxf(maxf(f.turnV * SimDepth.overKeep, SimDepth.overLeast), f.vx * dir)
 	f.vx = pvx + (dir * vt - pvx) * SimDepth.overEase
 	var up: bool = i.my > SimDepth.outDead

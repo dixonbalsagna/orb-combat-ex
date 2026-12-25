@@ -58,7 +58,7 @@ A flight or a dash is never stopped dead by a wall: it turns up the face and ove
 - **The stick steers all the time.** Toward the wall, at rest or shallower than 45 degrees below level: up. Steeper than that: down, and at the foot the body stands. That is the one place a flight may end against a wall.
 - **Over the edge** it is level again at the speed it came at, less the share kept (`keep`, 0.85). A taller building next in the row takes the climb on.
 - **It ends where the body is, with no speed kept,** on a charge, a hit, a stun, a lock (a grab, an exchange), a beam's hold, a stick away from the wall, or the building falling. A launch or a rush keeps its own velocity. A charge begun in the climb holds the body beside the face.
-- **One event,** `wall_meet` (`fx-events.md`), for dust and sound.
+- **One event,** `wall_meet` (`fx-events.md`), for dust and sound, at a real touch only: the body within `touchBh` of the face and still under the roof. A body that clears the roof short of the face sends nothing (the EP, 2026-12-25).
 - It only sets the velocity before the step; the contact above stays behind it, so it can't carry a body through a face.
 - State: `turnDir`, `turnB`, `turnV`, hashed only while `turnDir` isn't 0; Netcode's `desync.gd` lists them.
 

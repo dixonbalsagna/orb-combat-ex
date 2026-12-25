@@ -663,9 +663,9 @@ static func kick(S: SimState, f, over: bool) -> void:
 	e.actor = float(S.fighters.find(f)); e.x = f.x; e.y = f.y; e.amount = 1.0 if over else 0.0
 
 
-## actor's flight or dash has come to a building's side and turns up or down it (SimFighter.wallTurn), once a climb:
-## x, y, z where the body touches the face (the roof's edge when it clears the building first), n the side along the line
-## the wall is on (-1 or 1), amount the speed it came at, units a second.
+## actor's flight or dash has touched a building's side as it turns up or down it (SimFighter.wallTurn), once a climb:
+## x, y, z where the body touches the face, n the side along the line the wall is on (-1 or 1), amount the speed it came
+## at, units a second. A body that clears the roof short of the face sends nothing.
 static func wallMeet(S: SimState, f, x: float, y: float, n: int, speed: float) -> void:
 	var e := _ev(S, "wall_meet")
 	e.actor = float(S.fighters.find(f)); e.x = x; e.y = y; e.z = f.z; e.n = n; e.amount = speed
