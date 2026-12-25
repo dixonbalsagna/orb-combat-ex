@@ -190,7 +190,7 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
 				debris.chain_tunnel(float(p["x"]), float(p["y"]), xi, yi, minf(fz, cap), n_run, size_mult(tier))
 			_chain[actor] = {"x": xo, "y": yo, "t": _t}
 			_throw(hub, S, b, fall, bi, xo, yo, fz, cap, sgn, sp, plate_count(cls, tier), size_mult(tier), cls)
-			if fall == null and cls == 0:
+			if fall == null and (cls == 0 or VfxCollapse.p("plan", "hit_first") > 0.5):   # hit_first: a tower that stays up is torn open too
 				hub._add_hole(bi, xi, yi, fz, 110.0, 140.0)
 				hub._add_hole(bi, xo, yo, fz, 150.0, 190.0)
 		"embed":
@@ -209,6 +209,9 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
 			var along := Vector2(0.0, 1.0 if way.y >= 0.0 else -1.0) if end_on or sgn == 0.0 else Vector2(sgn, 0.0)
 			var lng: float = clampf(float(e.spdOut) * VfxCollapse.p("meet", "glance_k"), 80.0, 600.0)
 			debris.meet_scrape(S, xi, yi, minf(fz, cap), along, lng, float(e.spdOut), size_mult(tier))
+			if fall == null and cls == 0 and VfxCollapse.p("plan", "hit_first") > 0.5 and float(e.spd) >= VfxCollapse.p("meet", "graze_speed"):      # a fast graze takes a piece of the house with it
+				hub._add_hole(bi, xi, yi, fz, 120.0 * size_mult(tier), 80.0 * size_mult(tier))
+				_throw(hub, S, b, null, bi, xi, yi, fz, cap, sgn, sp, 2, size_mult(tier), cls)
 			_chain.erase(actor)
 		"stop":
 			debris.meet_face(S, xi, yi, minf(fz, cap), Vector2(-sgn, 0.2), 200.0, 0, 3, 1.0)
@@ -229,6 +232,9 @@ func _throw(hub: VfxHub, S: SimState, b, fall, bi: int, xo: float, yo: float, fz
 		cx = float(fall.x)
 	var tones: Array = hub.wall_tones(S, bi)
 	var phase: float = _rng.next()
+	var broke: bool = fall != null and VfxCollapse.p("plan", "hit_first") > 0.5   # the building breaks where he went through: bigger pieces, flung further his way
+	var big: float = VfxCollapse.p("meet", "hit_plate_k") if broke else 1.0
+	var far: float = VfxCollapse.p("meet", "hit_fly_k") if broke else 1.0
 	var z0: float = minf(fz, cap)
 	var fr = S.get("frame")
 	for k in range(n):
@@ -237,7 +243,7 @@ func _throw(hub: VfxHub, S: SimState, b, fall, bi: int, xo: float, yo: float, fz
 		var u: float = fposmod(phase + float(k) * 0.6180339887, 1.0)
 		var v: float = fposmod(phase * 3.7 + float(k) * 0.7548776662, 1.0)
 		var floor_plate: bool = k % 2 == 0
-		p.sx = lerpf(VfxCollapse.p("meet", "plate_len_min"), VfxCollapse.p("meet", "plate_len_max"), _rng.next()) * size
+		p.sx = lerpf(VfxCollapse.p("meet", "plate_len_min"), VfxCollapse.p("meet", "plate_len_max"), _rng.next()) * size * big
 		p.sy = p.sx * (VfxCollapse.p("meet", "plate_thin") if floor_plate else VfxCollapse.p("meet", "slab_thin"))
 		p.col = tones[k % tones.size()] if not tones.is_empty() else Color(0.55, 0.56, 0.58)
 		p.x0 = SimWrap.wrap(xo + sgn * _rng.range_(0.0, 30.0))
@@ -246,9 +252,9 @@ func _throw(hub: VfxHub, S: SimState, b, fall, bi: int, xo: float, yo: float, fz
 		p.y = p.y0
 		p.z = z0 - _rng.range_(0.0, 40.0)
 		if radius > 0.0:
-			p.tx = SimWrap.wrap(cx + sgn * radius * clampf(u * 1.6 - 0.6, -1.0, 1.0))
+			p.tx = SimWrap.wrap(cx + sgn * radius * far * clampf(u * 1.6 - 0.6, -1.0, 1.0))
 		else:
-			p.tx = SimWrap.wrap(xo + sgn * (60.0 + u * clampf(sp * 0.06, 200.0, 700.0)))
+			p.tx = SimWrap.wrap(xo + sgn * (60.0 + u * clampf(sp * 0.06, 200.0, 700.0)) * far)
 		p.ty = WorldTerrain.groundY(S, p.tx, p.z) + p.sy * 0.5
 		p.land = 0.75 + 0.6 * v
 		p.vx = SimWrap.sdx(p.x0, p.tx) / p.land

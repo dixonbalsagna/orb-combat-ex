@@ -10999,7 +10999,7 @@ func _collapse() -> void:
 	var off: Array = []
 	for g in VfxCollapse.DEFAULTS:
 		for k in VfxCollapse.DEFAULTS[g]:
-			if not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
+			if k != "hit_first" and not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
 				off.append("%s.%s" % [g, k])
 	_check(off.is_empty(), "the compiled numbers equal data/vfx/collapse.json (differs: %s)" % ", ".join(PackedStringArray(off)))
 	var house: Dictionary = VfxCollapse.plan(400.0, 300.0, 0.0, 1.0)
@@ -11016,6 +11016,23 @@ func _collapse() -> void:
 			top = float(t.y0)
 	_check(order, "the top tier breaks first, each lands after it breaks and before the fall ends")
 	_check(float(house.lean_dir) == 1.0 and float(tower.lean_dir) == -1.0, "it leans away from the blast, on the side it is")
+	var was_hit: bool = VfxCollapse.p("plan", "hit_first") > 0.5
+	VfxCollapse._data["plan"]["hit_first"] = false
+	_check(VfxCollapse.struck(tower, 500.0, 1.0) == tower, "hit_first off: a building a body goes through falls as it did")
+	VfxCollapse._data["plan"]["hit_first"] = true
+	var st: Dictionary = VfxCollapse.struck(tower, 500.0, 1.0)      # six tiers of 666.7: the hit at 500 is in the bottom one
+	var low: Dictionary = VfxCollapse.struck(tower, 2500.0, -1.0)   # ... and at 2,500 in the third from the top
+	var first_ok: bool = true
+	var prev_br: float = 0.0
+	for i in range(low.tiers.size()):
+		var tr: Dictionary = low.tiers[i]
+		first_ok = first_ok and float(tr.brk) >= prev_br and float(tr.land) > float(tr.brk) and (float(tr.brk) == 0.0) == (i <= 2) and (float(tr.push) < 0.0) == (i <= 2)
+		prev_br = float(tr.brk)
+	_check(first_ok and float(low.lean_dir) == -1.0 and st.tiers.all(func(t): return float(t.brk) == 0.0), "hit_first on: everything from the tier struck up comes off at once, shoved the body's way, the tiers below after")
+	_check(float(low.tiers[2].push) < float(low.tiers[0].push) * 1.2 and absf(float(low.tiers[2].push)) > absf(float(low.tiers[0].push)), "the tier struck is shoved hardest (%.0f against %.0f units a second at the top)" % [absf(float(low.tiers[2].push)), absf(float(low.tiers[0].push))])
+	var po: Dictionary = RenderCollapse.pose(low, 0.25, 1.0)
+	_check(po.fall.size() >= 3 and float(po.fall[2][5]) < -30.0 and float(po.stand) > 0.0, "a quarter of a second after the hit the struck tier has moved %.0f units along and the part below still stands" % absf(float(po.fall[2][5])))
+	VfxCollapse._data["plan"]["hit_first"] = was_hit
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"horde": false})
 	for i in range(240):
@@ -11234,6 +11251,88 @@ func _meet_hits() -> void:
 		return e
 	_check(VfxMeet.outcome_of(ev.call("building_hit", "bounce", null)) == "bounce" and VfxMeet.outcome_of(ev.call("building_hit", "through", "collapse")) == "" and VfxMeet.outcome_of(ev.call("cue", "through", null)) == "", "a meeting's event is told from the brunt's own building_hit (which has `outcome`)")
 	_check(VfxCollapse.p("meet", "enabled") > 0.5, "the look ships on: it follows the sim's own switch, since only a meeting sends it anything (data/vfx/collapse.json meet.enabled)")
+	var was_first: bool = VfxCollapse.hit_first()
+	var Sb := _meet_match("chain")
+	var bf_house = null
+	for bl in Sb.buildings:
+		if bl.alive and WorldBrunt.isHouse(bl):
+			bf_house = bl
+			break
+	for row in ["off", "on", "damaged"]:      # a body brings a house down: the sim sends the fall as "burst", before the hit's own event
+		var first_on: bool = row != "off"
+		VfxCollapse._data["plan"]["hit_first"] = first_on
+		var bf_hub := VfxHub.new()
+		bf_hub.reset(Sb, 12345)
+		bf_hub.meet.on = true
+		bf_hub.collapse_on = true
+		var was_hp: float = bf_house.hp
+		var was_x: float = Sb.fighters[0].x
+		if row == "damaged":      # already at half its hit points it stands at 0.65 of its height; the hub sees it standing on the tick before
+			bf_house.hp = bf_house.maxhp * 0.5
+			Sb.fighters[0].x = bf_house.x
+			bf_hub.consume(Sb, [])
+			bf_house.alive = false
+		var bf_fall := SimState.FxEvent.new()
+		bf_fall.type = "building_fall"
+		bf_fall.mode = "burst"
+		bf_fall.b = float(bf_house.idx)
+		bf_fall.x = bf_house.x
+		bf_fall.w = bf_house.w
+		bf_fall.depth = bf_house.h
+		bf_fall.cx = bf_house.x
+		var bf_hit := SimState.FxEvent.new()
+		bf_hit.type = "building_hit"
+		bf_hit.text = "through"
+		bf_hit.actor = 0.0
+		bf_hit.b = float(bf_house.idx)
+		bf_hit.side = "end"
+		bf_hit.x = SimWrap.wrap(bf_house.x - bf_house.w * 0.5)
+		bf_hit.y = WorldStructures.baseY(Sb, bf_house) + 60.0
+		bf_hit.tier = 1.0
+		bf_hit.cls = 0
+		bf_hit.amount = 2.0
+		bf_hit.spd = 3000.0
+		bf_hit.spdOut = 2000.0
+		bf_hit.k = 1000.0
+		bf_hit.n = 1
+		bf_hub.consume(Sb, [bf_fall, bf_hit])
+		if row == "damaged":
+			bf_house.alive = true
+			bf_house.hp = was_hp
+			Sb.fighters[0].x = was_x
+			var dm_f = bf_hub.collapse.falls[0] if bf_hub.collapse.falls.size() == 1 else null
+			bf_hub.collapse.step(Sb, SimConst.DT)
+			_check(dm_f != null and absf(dm_f.k - 0.65) < 0.001 and bf_hub.collapse.chunks.size() > 0 and bf_hub.collapse.chunks.all(func(c): return c.y <= dm_f.g + dm_f.h * dm_f.k + 4.0), "a house already damaged comes apart at the height it still stood at: nothing breaks off above its walls (%.2f of full)" % (dm_f.k if dm_f != null else 0.0))
+		elif first_on:
+			var bf_f = bf_hub.collapse.falls[0] if bf_hub.collapse.falls.size() == 1 else null
+			_check(bf_f != null and bf_f.plan["tiers"].all(func(t): return float(t.brk) == 0.0 and float(t.get("push", 0.0)) > 0.0), "hit_first on: a house a body brings down (a burst fall) comes apart in tiers, at once, the way the body went")
+		else:
+			_check(bf_hub.collapse.falls.is_empty(), "hit_first off: a burst fall is drawn as it was")
+	var grazed: Array = []      # a graze off a house: [holes, big pieces] for a fast one, a slow one, and a fast one with the switch off
+	for row in [[true, 3000.0], [true, 500.0], [false, 3000.0]]:
+		VfxCollapse._data["plan"]["hit_first"] = row[0]
+		var gz_hub := VfxHub.new()
+		gz_hub.reset(Sb, 12345)
+		gz_hub.meet.on = true
+		var gz := SimState.FxEvent.new()
+		gz.type = "building_hit"
+		gz.text = "glance"
+		gz.actor = 0.0
+		gz.b = float(bf_house.idx)
+		gz.side = "end"
+		gz.x = SimWrap.wrap(bf_house.x - bf_house.w * 0.5)
+		gz.y = WorldStructures.baseY(Sb, bf_house) + 60.0
+		gz.tier = 1.0
+		gz.cls = 0
+		gz.amount = 0.0
+		gz.spd = row[1]
+		gz.spdOut = row[1] * 0.8
+		gz.k = 100.0
+		gz.n = 1
+		gz_hub.consume(Sb, [gz])
+		grazed.append([gz_hub.holes.size(), gz_hub.meet.plates.size()])
+	_check(grazed == [[1, 2], [0, 0], [0, 0]], "a fast graze takes a gouge and two pieces off a house; a slow one, and the switch off, take nothing (%s)" % str(grazed))
+	VfxCollapse._data["plan"]["hit_first"] = was_first
 	var quiet := VfxHub.new()
 	var Q := _meet_match("chain", false, false)
 	quiet.reset(Q, 12345)

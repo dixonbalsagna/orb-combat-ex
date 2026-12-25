@@ -190,6 +190,7 @@ var _ft_field: RenderTileField = null   # the field those are of
 var _ft_dirs: Array = []             # ... and each footing's nine points on the planet (PackedVector3Array)
 var _falls: Dictionary = {}          # building -> [sim time its sink starts, standing height]: implodes in progress
 var _coll: Dictionary = {}           # the collapse (RenderCollapse, on): building -> [VFX's plan, {tier: its pool instance}]: one of _falls coming down in its tiers
+var _struck: Dictionary = {}         # building -> [where a sent body met it, the tick's time]: its fall breaks there first (VfxCollapse.struck)
 var _pool_free: Array = []           # ... the pool's free instances (RenderLook.COLLAPSE_POOL at the end of _bld; none with the collapse off)
 var _pool_free0: Array = []          # ... and _bld0's (RenderLook.COLLAPSE_POOL0)
 var _spread: Dictionary = {}         # building -> [x from its shell's middle, y over its base, the tick it started, the stage before, sharing]: a stage spreading over it from where it was hit (shared by panes)
@@ -429,6 +430,7 @@ func _bs_share(S: SimState) -> bool:
 		_top = source._top
 		_falls = source._falls
 		_coll = source._coll
+		_struck = source._struck   # one list for both panes, so a new match's clear reaches it (_make_props)
 		_roof_at = source._roof_at
 		roof_in = source.roof_in
 		_cut = source._cut
@@ -757,6 +759,12 @@ func _send_spread(S: SimState, src: PlanetView) -> void:
 func consume(events: Array, T: float = 0.0) -> void:
 	flight.consume(events)
 	var roof: bool = WorldBrunt.roofOn()
+	var met: Dictionary = {}   # the buildings a sent body met in this tick (its fall comes before the hit's event): their fall is tiered too, broken at the hit
+	if RenderCollapse.on and VfxCollapse.hit_first():
+		for e in events:
+			if e.type == "building_hit" and VfxMeet.outcome_of(e) != "" and int(e.b) >= 0:
+				met[int(e.b)] = true
+				_struck[int(e.b)] = [{"side": e.side, "x": e.x, "y": e.y}, T]
 	for e in events:
 		if roof:
 			if e.type == "building_hit":
@@ -773,12 +781,12 @@ func consume(events: Array, T: float = 0.0) -> void:
 			_blows.append(e.x)
 			if e.type == "crater":
 				_blasts.append([float(e.x), float(e.y)])
-		elif e.type == "building_fall" and String(e.mode) == "implode":
+		elif e.type == "building_fall" and (String(e.mode) == "implode" or met.has(int(e.b))):
 			if int(e.b) >= 0:
 				_falls[int(e.b)] = [T + float(e.delay), -1.0]
 				if RenderCollapse.on:
 					_coll_end(int(e.b))
-					_coll[int(e.b)] = [RenderCollapse.plan_of(e), {}]   # it comes down in its tiers on VFX's schedule (_set_building), its chunks and dust with it
+					_coll[int(e.b)] = [RenderCollapse.plan_of(e), {}, T, float(e.x)]   # it comes down in its tiers on VFX's schedule (_set_building), its chunks and dust with it
 			else:
 				_fold = [float(e.cx), T]
 		elif e.type == "lodge" or e.type == "building_hit" or e.type == "floor_hit" or e.type == "building_stage":
@@ -2045,6 +2053,10 @@ func _set_building(S: SimState, bi: int, b, h: float) -> int:
 		var f: Array = _falls[bi]
 		var cp: Array = _coll[bi]
 		var k: float = float(f[1]) / maxf(float(cp[0].get("h", 0.0)), 1.0)
+		if _struck.has(bi) and cp.size() > 2 and is_equal_approx(float(_struck[bi][1]), float(cp[2])):   # a body went through on the tick it fell: break there first
+			# The hit's height is on the drawn building, the plan's tiers are at its full height: k is one over the other (a house already damaged stands lower).
+			cp[0] = VfxCollapse.struck(cp[0], (float(_struck[bi][0].y) - WorldStructures.baseY(S, b)) / maxf(k, 0.05), VfxCollapse.way_of(_struck[bi][0], float(cp[3])))
+			_struck.erase(bi)
 		var po: Dictionary = RenderCollapse.pose(cp[0], S.T - float(f[0]), k)
 		if float(f[1]) < 0.0 or b.alive or bool(po["done"]):
 			_coll_end(bi)
@@ -2170,10 +2182,11 @@ func _coll_tiers(S: SimState, bi: int, b, cp: Array, po: Dictionary) -> void:
 		var y0: float = base + float(e[1])
 		var y1: float = base + float(e[2])
 		var drop: float = float(e[3])
+		var shove: float = float(e[5]) if (e as Array).size() > 5 else 0.0
 		mm.set_instance_custom_data(kk, Color(y0, y1 - y0, 0.0, 2.0))
 		var rot := Basis(Vector3(0.0, 0.0, 1.0), -dir * float(e[4]))
-		var piv := Vector3(x + dir * 0.5 * wd, y0 - drop, z)
-		var mid := Vector3(x, 0.5 * (y0 + y1) - drop, z)
+		var piv := Vector3(x + shove + dir * 0.5 * wd, y0 - drop, z)
+		var mid := Vector3(x + shove, 0.5 * (y0 + y1) - drop, z)
 		var t := Transform3D(rot * Basis.from_scale(Vector3(wd, maxf(y1 - y0, 1.0), dp)), piv + rot * (mid - piv))
 		mm.set_instance_transform(kk, t)
 		if record_writes:
@@ -3812,6 +3825,7 @@ func _make_props(S: SimState) -> void:
 	_pool_free.clear()
 	_pool_free0.clear()
 	_coll.clear()
+	_struck.clear()
 	if RenderCollapse.on:
 		for q in range(RenderLook.COLLAPSE_POOL):
 			_pool_free.append(_n_inst + q)

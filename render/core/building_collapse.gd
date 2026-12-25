@@ -48,6 +48,6 @@ static func pose(plan: Dictionary, t: float, k: float) -> Dictionary:
 			continue
 		var s: float = maxf(t - brk, 0.0)
 		var u: float = clampf(s / maxf(land - brk, 1.0e-3), 0.0, 1.0)
-		fall.append([i, float(tr["y0"]) * k, float(tr["y1"]) * k, 0.5 * VfxCollapse.G * k * s * s, float(tr["lean"]) * u * u])
+		fall.append([i, float(tr["y0"]) * k, float(tr["y1"]) * k, 0.5 * VfxCollapse.G * k * s * s, float(tr["lean"]) * u * u, float(tr.get("push", 0.0)) * k * s])   # the last: how far it has been shoved along the line (VfxCollapse.struck)
 	var stand: float = float(tiers[broke]["y1"]) * k if broke < n else -1.0
 	return {"stand": stand, "fall": fall, "done": broke >= n and fall.is_empty() and t >= float(plan.get("dur", 0.0))}

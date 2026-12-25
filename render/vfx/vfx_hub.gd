@@ -152,6 +152,8 @@ var variant_debris_enabled: bool = VfxLook.VARIANT_DEBRIS_DEFAULT   # the ten ge
 var debris := VfxDebris.new()
 var collapse_on: bool = false                     # Rendering's collapse of a fallen building is on: it draws the fall, this hub its chunks and dust (collapse.gd; docs/vfx/collapse.md). Their code sets it beside their switch. Off: today's skirt of dust
 var collapse := VfxCollapse.new()
+var _stood: Dictionary = {}                       # building -> the height it last stood at, kept round the fighters (_keep_heights): a struck fall needs it (_struck_fall)
+var _stood_x := PackedFloat64Array()              # ... and each fighter's x last tick, to tell which bodies are moving
 var meet := VfxMeet.new()                         # a sent body meeting a building (meet_hit.gd); off until data/vfx/collapse.json `meet.enabled`
 var _lane_table := PackedFloat32Array()           # the lane table of this match, for a building's wall tones (read once)
 var water := VfxWater.new()
@@ -218,6 +220,8 @@ func reset(S: SimState, p_seed: int) -> void:
 	zip.reset()
 	dash.reset()
 	collapse.reset(seed)
+	_stood.clear()
+	_stood_x.resize(0)
 	meet.reset(seed)
 	var collapse_w: String = VfxCollapse.word()
 	if collapse_w != "":
@@ -598,6 +602,7 @@ func _consume(S: SimState, events: Array) -> void:
 				for b in S.buildings:
 					if not b.alive:
 						fall_xs[snappedf(b.x, 0.01)] = true
+		_keep_heights(S)
 		var floored: Dictionary = {}          # buildings with a floor_hit this tick: the floor path draws their burst
 		for e in events:
 			if e.type == "floor_hit":
@@ -630,8 +635,9 @@ func _consume(S: SimState, events: Array) -> void:
 					if destruction_enabled:
 						_on_chain_link(S, e)
 				"building_fall":
-					if collapse_on and int(_g(e, "b", -1)) >= 0 and String(_g(e, "mode", "implode")) == "implode":
+					if collapse_on and int(_g(e, "b", -1)) >= 0 and (String(_g(e, "mode", "implode")) == "implode" or (VfxCollapse.hit_first() and met.has(int(_g(e, "b", -1))))):
 						_on_collapse(S, e)
+						_struck_fall(S, e, met.get(int(_g(e, "b", -1))))
 					elif destruction_enabled:
 						_on_building_fall(S, e)
 					elif meet.on:
@@ -893,6 +899,38 @@ func _on_collapse(S: SimState, e) -> void:
 	if bi < S.buildings.size():
 		fz = front_z(S.buildings[bi])
 	collapse.add(S, bi, x, fz, WorldTerrain.groundY(S, x), w, h, float(_g(e, "delay", 0.0)), float(_g(e, "cx", x)), wall_tones(S, bi))
+
+
+## The fall just added, when a body met that building on this tick: it breaks at the hit first (VfxCollapse.struck; off unless plan.hit_first).
+func _struck_fall(S: SimState, e, hit) -> void:
+	var bi: int = int(_g(e, "b", -1))
+	if hit == null or bi < 0 or bi >= S.buildings.size() or collapse.falls.is_empty():
+		return
+	var f = collapse.falls[collapse.falls.size() - 1]
+	if f.bi == bi:
+		f.k = clampf(float(_stood.get(bi, f.h)) / maxf(f.h, 1.0), 0.05, 1.0)   # a house already damaged stands lower than the plan's full height (Rendering's fall does the same sum)
+		f.plan = VfxCollapse.struck(f.plan, (float(hit.y) - WorldStructures.baseY(S, S.buildings[bi])) / f.k, VfxCollapse.way_of(hit, float(e.x)))
+
+
+## The heights of the standing buildings a body could meet next (plan.hit_first): round the two seats, and round any other body that is moving. The building_fall event carries only the full height,
+## and a building that has just fallen no longer says what it stood at; only standing ones are written here, so it keeps the last tick's.
+const STOOD_REACH: float = 600.0
+
+func _keep_heights(S: SimState) -> void:
+	if not (collapse_on and VfxCollapse.hit_first()):
+		return
+	var n: int = S.fighters.size()
+	if _stood_x.size() != n:
+		_stood_x.resize(n)
+		_stood_x.fill(1.0e12)
+	for i in range(n):
+		var x: float = S.fighters[i].x
+		var moved: bool = _stood_x[i] > 1.0e11 or absf(SimWrap.sdx(_stood_x[i], x)) >= 6.0
+		_stood_x[i] = x
+		if i >= 2 and not moved:
+			continue
+		for bi in WorldStructures.along(S, x, x, STOOD_REACH):
+			_stood[bi] = WorldStructures.curH(S.buildings[bi])
 
 
 ## Two tones of a building's wall, as Rendering builds it: the body's colour and a darker one.

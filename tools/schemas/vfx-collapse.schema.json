@@ -35,7 +35,10 @@
         "tiers_max",
         "break_share",
         "lean_top",
-        "lean_base"
+        "lean_base",
+        "hit_first",
+        "hit_wait_s",
+        "hit_push"
       ],
       "properties": {
         "dur_min": {
@@ -78,6 +81,9 @@
           "minimum": 0,
           "maximum": 1
         },
+        "hit_first": {"type": "boolean", "description": "A building a body goes through breaks at the hit first."},
+        "hit_wait_s": {"type": "number", "minimum": 0},
+        "hit_push": {"type": "number", "minimum": 0},
         "lean_base": {
           "type": "number",
           "minimum": 0,
@@ -265,7 +271,10 @@
         "z_clear",
         "chain_s",
         "crown_every",
-        "glance_k"
+        "glance_k",
+        "hit_plate_k",
+        "hit_fly_k",
+        "graze_speed"
       ],
       "properties": {
         "enabled": {
@@ -364,6 +373,9 @@
           "type": "number",
           "minimum": 0
         },
+        "hit_plate_k": {"type": "number", "exclusiveMinimum": 0},
+        "hit_fly_k": {"type": "number", "exclusiveMinimum": 0},
+        "graze_speed": {"type": "number", "exclusiveMinimum": 0, "description": "With plan.hit_first: a glance off a house at this speed or more takes a gouge and two pieces off it."},
         "glance_k": {
           "type": "number",
           "minimum": 0

@@ -9,11 +9,11 @@ extends RefCounted
 const G: float = 1000.0
 
 const DEFAULTS: Dictionary = {
-	"plan": {"dur_min": 1.5, "dur_max": 2.0, "dur_h0": 600.0, "dur_h1": 3000.0, "tier_h": 700.0, "tiers_min": 2, "tiers_max": 6, "break_share": 0.55, "lean_top": 0.2, "lean_base": 0.06},
+	"plan": {"dur_min": 1.5, "dur_max": 2.0, "dur_h0": 600.0, "dur_h1": 3000.0, "tier_h": 700.0, "tiers_min": 2, "tiers_max": 6, "break_share": 0.55, "lean_top": 0.2, "lean_base": 0.06, "hit_first": false, "hit_wait_s": 0.12, "hit_push": 420.0},
 	"cap": {"falls": 8, "chunks": 360, "dust": 150},
 	"chunk": {"per_tier": 7, "size_min": 26.0, "size_max": 74.0, "side_speed": 260.0, "up_speed": 180.0, "spin": 7.0, "rest_s": 1.4, "dark": 0.35},
 	"dust": {"per_tier": 9, "r_min": 22.0, "r_max": 66.0, "flat": 0.62, "grow_s": 0.45, "hold_s": 0.35, "shrink_s": 0.7, "speed": 520.0, "drag": 0.93, "front_r_max": 46.0, "front_z": -20.0},
-	"meet": {"enabled": true, "count_base": 0.4, "count_max": 1.2, "chain_k": 0.65, "chain_floor": 0.3, "embed_k": 2.0, "ratio_min": 0.7, "ratio_max": 2.4, "tier_step": 1.4, "size_step": 1.1, "plates_min": 3.0, "plates_max": 8.0, "house_k": 0.4, "low_k": 0.7, "tall_k": 1.0, "plate_len_min": 60.0, "plate_len_max": 105.0, "plate_thin": 0.14, "slab_thin": 0.4, "heap_r_w": 0.75, "z_clear": 60.0, "chain_s": 1.5, "gap_s": 0.17, "gap_reduced_s": 0.33, "let_go_s": 0.25, "slide_dust_s": 0.15, "crown_every": 0.2, "glance_k": 0.06},
+	"meet": {"enabled": true, "count_base": 0.4, "count_max": 1.2, "chain_k": 0.65, "chain_floor": 0.3, "embed_k": 2.0, "ratio_min": 0.7, "ratio_max": 2.4, "tier_step": 1.4, "size_step": 1.1, "plates_min": 3.0, "plates_max": 8.0, "house_k": 0.4, "low_k": 0.7, "tall_k": 1.0, "plate_len_min": 60.0, "plate_len_max": 105.0, "plate_thin": 0.14, "slab_thin": 0.4, "heap_r_w": 0.75, "z_clear": 60.0, "chain_s": 1.5, "gap_s": 0.17, "gap_reduced_s": 0.33, "let_go_s": 0.25, "slide_dust_s": 0.15, "crown_every": 0.2, "glance_k": 0.06, "hit_plate_k": 1.5, "hit_fly_k": 1.7, "graze_speed": 900.0},
 }
 
 class Fall:
@@ -23,6 +23,7 @@ class Fall:
 	var g: float = 0.0
 	var w: float = 300.0
 	var h: float = 800.0
+	var k: float = 1.0            # a struck fall: the share of h it was still standing at (VfxHub._struck_fall); its chunks break off that
 	var t0: float = 0.0           # the sim time the fall starts
 	var plan: Dictionary = {}
 	var broke: int = 0            # tiers that have broken, and landed
@@ -123,6 +124,46 @@ func reset(seed: int) -> void:
 	warm()
 
 
+## The one switch: a building a body meets and brings down falls in tiers, broken at the hit first. Off, it goes in one frame as it did (the sim sends such a fall as "burst", which has no tiers of its own).
+static func hit_first() -> bool:
+	return p("plan", "hit_first") > 0.5
+
+
+## The fall of a building a body has just gone through (Orb's playtest of copy 779a173d: only a puff of glass showed; the top came down first, too late to see). With `plan.hit_first` on: everything from the tier
+## at the hit up comes off at once and is shoved the way the body went (`push`, units a second), the tiers below follow after `hit_wait_s` at the usual pace. hit_h: the hit's height over the building's base.
+## way: +1 or -1 along the line, 0 when the body did not go along it (no shove, the lean as it was). Off, the plan given is the plan returned. Rendering's fall reads the same plan.
+static func struck(plan_in: Dictionary, hit_h: float, way: float) -> Dictionary:
+	var tiers: Array = plan_in.get("tiers", [])
+	var n: int = tiers.size()
+	if not hit_first() or n == 0:
+		return plan_in
+	var h: float = float(plan_in["h"])
+	var dur: float = float(plan_in["dur"])
+	var th: float = h / float(n)
+	var hi: int = clampi(int(floor((h - clampf(hit_h, 0.0, maxf(h - 1.0, 0.0))) / th)), 0, n - 1)   # tiers run from the top: 0 is the top one
+	var out: Array = []
+	for i in range(n):
+		var t: Dictionary = (tiers[i] as Dictionary).duplicate()
+		var br: float = 0.0 if i <= hi else p("plan", "hit_wait_s") + p("plan", "break_share") * dur * float(i - hi - 1) / float(n)
+		var fall: float = sqrt(2.0 * maxf(float(t["y0"]) + 0.5 * th, th * 0.5) / G)
+		t["brk"] = br
+		t["land"] = maxf(minf(br + fall, dur - 0.1), br + 0.1)
+		t["push"] = way * p("plan", "hit_push") * (0.5 + 0.5 * float(i + 1) / float(hi + 1)) if i <= hi else 0.0   # the tier struck goes hardest
+		out.append(t)
+	var q: Dictionary = plan_in.duplicate()
+	q["tiers"] = out
+	if way != 0.0:
+		q["lean_dir"] = way
+	return q
+
+
+## Which way a meeting's body went along the line, from its `building_hit`: into an end face the face says it (from the hit toward the building's middle, bx); through a front or back face, 0.
+static func way_of(hit, bx: float) -> float:
+	if String(hit.side) != "end":
+		return 0.0
+	return 1.0 if SimWrap.sdx(float(hit.x), bx) >= 0.0 else -1.0
+
+
 ## A building_fall (implode). `z` is its front face, `ground` the ground under it, `cols` two tones of its wall.
 func add(S: SimState, bi: int, x: float, z: float, ground: float, w: float, h: float, delay: float, cx: float, cols: Array) -> void:
 	while falls.size() >= int(p("cap", "falls")):      # the oldest gives way
@@ -174,7 +215,7 @@ func _break(f: Fall, tier: Dictionary, q: float) -> void:
 		var c := Chunk.new()
 		var u: float = _rng.range_(-0.5, 0.5)
 		c.x = SimWrap.wrap(f.x + u * f.w)
-		c.y = f.g + lerpf(y0, y1, _rng.next())
+		c.y = f.g + lerpf(y0, y1, _rng.next()) * f.k
 		c.z = f.z + _rng.range_(-10.0, 6.0)
 		c.vx = (signf(u) if absf(u) > 0.1 else dir) * _rng.range_(0.25, 1.0) * p("chunk", "side_speed") + dir * _rng.range_(0.2, 0.7) * p("chunk", "side_speed")
 		c.vy = _rng.range_(-0.3, 1.0) * p("chunk", "up_speed")
