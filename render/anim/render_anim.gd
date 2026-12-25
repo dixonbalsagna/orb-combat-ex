@@ -48,6 +48,7 @@ static var strike_pre: Dictionary = {}       # slot -> {dir, depth} from the hos
 static var beam_shove: bool = true            # the body of a beam's shove (Encounter's cue beam_shove on the one thrown back): thrown back, then digging in, fitted to the slide; --no-beam-shove is the before
 static var juggle_poses: bool = true         # a broken pack body's juggle, slam and guard, and the seat's slam piece (docs/animation/juggle.md); --no-juggle-poses is the before. Nothing changes until the sim sends the juggle's cues
 static var horde_strikes: bool = true        # a seat's own X, Y and B in a horde match draw their strike (no exchange: a private record of the blow, from f.hd.w and f.hd.at); docs/animation/horde-strikes.md; --no-horde-strikes is the before
+static var finish_hold: bool = true          # the striker held in the shape of the way the aimed finisher sent the body (Encounter's horde_blow cause; docs/animation/finish-hold.md); --no-finish-hold is the before. Nothing changes with the finisher off
 static var horde_poses: bool = true          # a horde match's pack and players on the body: the wind-up tells, the swing, the reel, the fallen and downed poses, the flinch, the worn stages (docs/animation/horde-poses.md); --no-horde-poses is the before. Nothing changes with the horde switch off
 static var snap_poses: bool = true           # the gravity well's snap on the body (Encounter's lunge cue marked snap, snap_miss, charge_in_place; wave snap1; docs/animation/snap-poses.md); --no-snap-poses is the before
 static var pile_charge: bool = true          # the charged strike held in Pile-On (Encounter's cue horde_charge; docs/animation/pile-charge.md); --no-pile-charge is the before
@@ -209,6 +210,8 @@ static func _read_args() -> void:
 			horde_strikes = false
 		elif a == "--no-juggle-poses":
 			juggle_poses = false
+		elif a == "--no-finish-hold":
+			finish_hold = false
 		elif a == "--no-horde-poses":
 			horde_poses = false
 		elif a == "--no-snap-poses":
@@ -666,6 +669,9 @@ static func consume(S: SimState, events: Array) -> void:
 						sf._jg_press = DirHorde.pressPiece(S, S.fighters[who])   # the piece drawn at this press
 						if String(e.source) == "slam":
 							sf._jg_slam_tick = int(e.tick)
+						sf.on_finish_press(String(e.cause) if finish_hold else "")   # "" for any blow that is no finish; either way a new press ends a hold
+					elif jk == "horde_blow" and (String(e.text) == "land" or String(e.text) == "whiff"):
+						fighter(S, S.fighters[who]).on_finish_contact(S, S.fighters[who], String(e.text) == "land")
 				if horde_poses and pile_charge and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_charge":
 					fighter(S, S.fighters[who]).on_pile_charge(S.fighters[who], String(e.text), String(e.source), S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0), int(e.tick))
 				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_shrug":

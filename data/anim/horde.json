@@ -27,6 +27,16 @@
     "ready": {"pose": "hz.hold.ready", "weight": 0.75, "ease_ticks": 8, "calm": [80, 260]},
     "square": {"pose": "hz.hold.square", "weight": 0.8, "ticks": 12, "in": 0.25, "out": 0.6, "gap_ticks": 60}},
   "_target": "the kept target's body cue in Pile-On (docs/animation/target-body.md; AnimFighter._target_layer; only with data/director/interrupts.json target.enabled). gaze_ticks: the head and chest reach a new target in this many ticks, eased. pitch_k, pitch_max, yaw_max: the look's own scale and caps (radians; yaw only with depth on). nod: the chin's dip on a change (radians, up and back over gaze_ticks). arm: how much of the gaze both upper arms take (the guard hands rise or fall to the target height; 0 leaves them), not while a blow is drawn. pitch and yaw: the share of the gaze the head, neck and chest take. ready: with nobody targeted, the hold and its weight, eased in over ease_ticks, left out where the seat flies faster than calm[1] (gone at that speed, whole under calm[0]). square: a new target's short pose to the seat, ticks long (12 at most), eased in over the first in and out from out, never over a wind-up or a blow, one in gap_ticks per body",
+  "finish": {
+    "_about": "The aimed finisher's follow-through (docs/animation/finish-hold.md): after the blow lands, the striker is held in the shape of the way the body went. poses: one hold each way; a planned set piece (into) takes the shape nearest the body's real line. Ticks count live ticks from the contact. A new press, a guard, a charge or a stick pushed a new way ends it at once (cut_ticks). Off with the finisher off (the press names no way); --no-finish-hold is the before.",
+    "poses": {"up": "hz.hold.fin_up", "upAway": "hz.hold.fin_up_away", "across": "hz.hold.fin_across", "downAway": "hz.hold.fin_down_away", "spike": "hz.hold.fin_spike"},
+    "in_ticks": 2,
+    "hold_ticks": 14,
+    "out_ticks": 8,
+    "cut_ticks": 3,
+    "stick_push": 0.35,
+    "stick_turn_deg": 50
+  },
   "juggle": {
     "_about": "a broken pack body (docs/animation/juggle.md; Game Design's rulings-2026-12-20 sections 1 to 3; Encounter's cues horde_break, horde_juggle, horde_bounce, horde_slam, horde_fall down, horde_guard, and horde_blow start with source slam). break: the pose by the breaking blow's weight, held ticks. hits: the order of poses by the blow's direction (the second when the first was just drawn), held hit_ticks by its weight, in over in_ticks. Between blows: fall where it drops faster than fall_vy, drive where faster than drive_vy (a spike), hang otherwise, open on the ground (ground_h units or less above the floor); blend_ticks between them. slam: the impact, then down. air_reel: an unbroken body struck more than air_h off the ground. guard: a bruiser's, while the director's guardUp says so, and its jolt. spin_keep: the share of the sim's tumble a broken body keeps in the air (none under Reduce motion). calm: a hit pose's weight under Reduce motion. slam_piece: by fighter and weight (1 X, 2 Y or a stick strike, 3 B), a key set and its wave. rising: key sets that rise, never one after another on a juggle (rulebook s05); no_ground: never on a body on the ground (s09)",
     "break": {"light": "hz.hold.jg_break_up", "medium": "hz.hold.jg_break_drive", "heavy": "hz.hold.jg_break_drive", "ticks": 12},

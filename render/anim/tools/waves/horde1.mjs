@@ -74,6 +74,17 @@ export const sequences = {
 // The kept target's body cue (docs/animation/target-body.md; AnimFighter._target_layer). Two holds, mixed over the base by weight: the ready stance (a seat with nobody targeted: weight on both feet, both fists up and loose,
 // the head level) and the square-up (a pack body that a seat has just taken for its target: shoulders turned to face the seat, the lead fist up, the chin down). Rulebook rows h06 (a guard is not both fists at the sides) and h01.
 export const holds = {
+  // ---- the aimed finisher's follow-through (docs/animation/finish-hold.md): the striker, held after the last blow, one shape per way the body is sent. No hand ends over 80 (no victory pose), the hands stay apart
+  fin_up: { sketch: { family: 'upright', lean: -12, hips: [3, 4, 0], spine: { lean: -10 }, head: { pitch: -30 }, hand_r: [30, 81, 10], hand_l: [-26, 36, -14], foot_r: [-12, 2.5, 8], foot_l: [7, 5, -7], hands: { r: 'fist', l: 'open' } },
+    orig: 'the blow followed straight up: up on the toes, the back arched, one arm finishing over the eyes and the other swept down behind, the face turned up after the body' },
+  fin_up_away: { sketch: { family: 'upright_lunge', lean: 12, hips: [12, 0, 0], spine: { lean: 4 }, head: { pitch: -16 }, hand_r: [60, 82, 9], hand_l: [58, 87, -10], foot_r: [-24, 6, 8], foot_l: [18, 2.5, -7], hands: { r: 'fist', l: 'open' } },
+    orig: 'the blow followed up and out: both arms thrown high ahead, apart, the whole body one slope from the trailing foot to the hands' },
+  fin_across: { sketch: { family: 'upright_lunge', lean: 30, hips: [18, -12, 0], spine: { lean: 8, twist: -18 }, head: { pitch: -6 }, hand_r: [80, 43, 8], hand_l: [-30, 46, -14], foot_r: [-32, 5, 10], foot_l: [30, 2.5, -8], hands: { r: 'fist', l: 'open' } },
+    orig: 'the blow followed level: a long low lunge, one arm straight out after the body and the other flung straight back' },
+  fin_down_away: { sketch: { family: 'upright_lunge', lean: 42, hips: [14, -13, 0], spine: { lean: 16, twist: -14 }, head: { pitch: 8 }, hand_r: [58, 8, 8], hand_l: [-18, 68, -12], foot_r: [-28, 6, 9], foot_l: [26, 2.5, -8], hands: { r: 'fist', l: 'open' } },
+    orig: 'the blow followed down and out: the striking arm swept past the front knee toward the ground ahead, the free arm trailing high behind' },
+  fin_spike: { sketch: { family: 'upright_lunge', lean: 48, hips: [6, -16, 0], spine: { lean: 22 }, head: { pitch: 20 }, hand_r: [58, 8, 14], hand_l: [30, 0, -14], foot_r: [-22, 2.5, 11], foot_l: [16, 2.5, -9], hands: { r: 'fist', l: 'fist' } },
+    orig: 'the blow followed straight down: folded over it in a deep crouch, both hands driven at the ground, well apart' },
   ready: { sketch: { family: 'upright', lean: 2, hips: [0, -5, 0], spine: { lean: 2 }, head: { pitch: 0 }, hand_r: [13, 56, 13], hand_l: [15, 54, -12], foot_r: [-9, 2.5, 8], foot_l: [10, 2.5, -7], ...FIST },
     orig: 'a boxer-less ready stance: the knees soft, both fists up and loose in front of the chest, the head level and the eyes forward' },
   square: { sketch: { family: 'upright', lean: 8, hips: [3, -7, 0], spine: { lean: 5, twist: -14 }, head: { pitch: 6, yaw: 6 }, hand_r: [17, 61, 13], hand_l: [20, 55, -12], foot_r: [-11, 2.5, 9], foot_l: [13, 2.5, -7], ...FIST },

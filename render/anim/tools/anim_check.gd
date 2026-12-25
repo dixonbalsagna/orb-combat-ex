@@ -7784,6 +7784,192 @@ func _test_horde_juggle() -> void:
 	print("juggle poses: %s; air reel %.1f, jolt %.1f, guard %.1f; slam %s/%s/%s, after a rise %s, on the ground %s; a real slam press %s" % [" | ".join(lines), air_off, jolt_off, guard_off, slam_b, slam_y, slam_r, after_rise, on_ground, str(parts.keys())])
 
 
+# ------------------------------------------------------------------ the aimed finisher's follow-through (docs/animation/finish-hold.md)
+
+## A seat stood still in a real horde match; the sim is not stepped: Encounter's cues and the sim's tick mark are said through the views' own consume.
+func _fh_tick(S: SimState, A, n: int) -> AnimFighter:
+	var af: AnimFighter = null
+	for k in range(n):
+		S.tick += 1
+		S.T += 1.0 / 60.0
+		S.out.fx.clear()
+		SimFx.tickMark(S, 1.0 / 60.0, false)
+		RenderAnim.consume(S, S.out.fx)
+		S.out.fx.clear()
+		af = RenderAnim.solve(S, A)
+	return af
+
+
+func _fh_cue(S: SimState, A, text: String, way: String) -> void:
+	S.out.fx.clear()
+	SimFx.cue(S, A, "horde_blow", text, String(S.fighters[2].keys))
+	S.out.fx[S.out.fx.size() - 1].cause = way
+	RenderAnim.consume(S, S.out.fx)
+	S.out.fx.clear()
+
+
+func _fh_still(S: SimState, A) -> void:
+	A.rush = null
+	A.state = "free"
+	A.stunTicks = 0
+	A.vx = 0.0
+	A.vy = 0.0
+	SimIntent.clearIntent(A.input)
+	A.input.dash = false
+	A.input.charge = false
+	A.input.rsHeld = false
+	A.input.rsStart = false
+	RenderAnim.horde_fresh(S, A)
+
+
+## A finish pressed and landed; the body as it is drawn `after` ticks on from the contact.
+func _fh_blow(S: SimState, A, way: String, after: int, hit: String = "land") -> AnimFighter:
+	_fh_still(S, A)
+	_fh_tick(S, A, 2)
+	_fh_cue(S, A, "start", way)
+	_fh_tick(S, A, 8)
+	_fh_cue(S, A, hit, "")
+	return _fh_tick(S, A, after)
+
+
+## The two hands of a hold as drawn: [highest y, lowest y, gap along x].
+func _fh_hands(id: String) -> Array:
+	var p: AnimPose = AnimData.pose(id)
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var gp := PackedVector3Array()
+	gp.resize(AnimRig.N)
+	AnimPose.fk(p.q, p.hips, gq, gp)
+	var r: Vector3 = gp[AnimRig.index["hand_r"]]
+	var l: Vector3 = gp[AnimRig.index["hand_l"]]
+	return [maxf(r.y, l.y), minf(r.y, l.y), absf(r.x - l.x)]
+
+
+func _test_finish_hold() -> void:
+	AnimData.load_every_wave()
+	var was: Array = [RenderAnim.finish_hold, RenderAnim.horde_poses, RenderAnim.horde_strikes]
+	RenderAnim.finish_hold = true
+	RenderAnim.horde_poses = true
+	RenderAnim.horde_strikes = true
+	var F: Dictionary = AnimData.horde.get("finish", {})
+	_expect(not F.is_empty(), "finish hold: data/anim/horde.json has a finish section")
+	if F.is_empty():
+		return
+	var S: SimState = _hz_start(7)
+	while main.host.ticks < 200:
+		main.frame(1.0 / 60.0)
+	var A = S.fighters[0]
+	var lines: Array = []
+	var viol: int = 0
+	var shape: Dictionary = {}
+	for way in ["up", "upAway", "across", "downAway", "spike"]:
+		var id: String = String(F.poses[way])
+		var af: AnimFighter = _fh_blow(S, A, way, 4)
+		var off4: float = _jg_off(af, id)
+		var w4: float = float(af.debug.get("fin_w", 0.0))
+		viol += AnimJoints.violations(af.q, "").size()
+		af = _fh_tick(S, A, 8)   # 12 ticks on from the contact
+		var w12: float = float(af.debug.get("fin_w", 0.0))
+		var off12: float = _jg_off(af, id)
+		af = _fh_tick(S, A, 12)   # 24: eased back
+		var gone: bool = not af.debug.has("fin")
+		var back: float = _jg_off(af, id)
+		var h: Array = _fh_hands(id)
+		shape[way] = h
+		lines.append("%s %.1f/%.1f, back %.0f, hands %.0f/%.0f gap %.0f" % [way, off4, off12, back, h[0], h[1], h[2]])
+		_expect(w4 >= 0.99 and off4 <= 10.0 and w12 >= 0.99 and off12 <= 6.0, "finish hold: %s is held in its shape from the blow to tick 12 (weight %.2f then %.2f, %.1f and %.1f units off; 10 then 6 allowed)" % [way, w4, w12, off4, off12])
+		_expect(gone and back >= 12.0, "finish hold: %s has eased away by tick 24 (%s, %.0f units from the hold; 12 wanted)" % [way, "gone" if gone else "still on", back])
+		_expect(float(h[0]) <= 82.0, "finish hold: %s keeps the hand at head height or lower (%.0f)" % [way, h[0]])
+	_expect(viol == 0, "finish hold: %d joints past a limit in the five holds (0 wanted)" % viol)
+	_expect(float(shape.up[0]) >= 66.0 and float(shape.upAway[0]) >= 58.0, "finish hold: up and up-and-away carry a hand high (%.0f, %.0f)" % [shape.up[0], shape.upAway[0]])
+	_expect(float(shape.across[2]) >= 42.0 and float(shape.spike[0]) <= 34.0 and float(shape.downAway[1]) <= 28.0, "finish hold: across spreads the arms (%.0f), the spike has both hands low (%.0f), down and away one (%.0f)" % [shape.across[2], shape.spike[0], shape.downAway[1]])
+	# what ends it: on the tick itself for a blow taken, damage, a lunge or a new blow; within cut_ticks for anything the player does
+	var cut: int = int(F.cut_ticks)
+	var rows: Array = [
+		["a blow taken", "now", func(): A.hd.taken += 1],
+		["damage", "now", func(): A.hp = float(A.hp) - 1.0],
+		["a lunge at another enemy", "now", func(): A.rush = SimState.Rush.new()],
+		["a new blow", "now", func(): _fh_cue(S, A, "start", "")],
+		["X", "cut", func(): A.input.light = true],
+		["a dodge", "cut", func(): A.input.dodge = true],
+		["a guard", "cut", func(): A.input.guard = true],
+		["the stick pushed", "cut", func(): A.input.mx = 1.0],
+	]
+	var ended: Array = []
+	for r in rows:
+		var hp: float = float(A.hp)
+		var af: AnimFighter = _fh_blow(S, A, "across", 4)
+		(r[2] as Callable).call()
+		var n: int = 1 if r[1] == "now" else cut + 1
+		af = _fh_tick(S, A, n)
+		var off: bool = not af.debug.has("fin")
+		ended.append("%s %s" % [r[0], "ends" if off else "HELD"])
+		_expect(off, "finish hold: %s ends it within %d tick(s)" % [r[0], n])
+		A.hp = hp
+	# the stick held the way the finish was aimed is not a new act; turned, it is
+	_fh_still(S, A)
+	A.input.mx = 1.0
+	_fh_tick(S, A, 2)
+	_fh_cue(S, A, "start", "across")
+	_fh_tick(S, A, 8)
+	_fh_cue(S, A, "land", "")
+	var held: AnimFighter = _fh_tick(S, A, 10)
+	var aim_kept: bool = float(held.debug.get("fin_w", 0.0)) >= 0.99
+	A.input.mx = 0.0
+	A.input.my = 1.0
+	held = _fh_tick(S, A, cut + 1)
+	_expect(aim_kept and not held.debug.has("fin"), "finish hold: the stick still held as aimed keeps it (%s) and the stick turned ends it (%s)" % [aim_kept, not held.debug.has("fin")])
+	# never: a blow that is no finish, a whiff, the switch off
+	var plain: bool = not _fh_blow(S, A, "", 4).debug.has("fin")
+	var whiff: bool = not _fh_blow(S, A, "across", 4, "whiff").debug.has("fin")
+	RenderAnim.finish_hold = false
+	var off_switch: bool = not _fh_blow(S, A, "across", 4).debug.has("fin")
+	RenderAnim.finish_hold = true
+	_expect(plain and whiff and off_switch, "finish hold: nothing held after a plain blow (%s), a whiff (%s) or with --no-finish-hold (%s)" % [plain, whiff, off_switch])
+	# a real blow thrown by the director, near and a lunge off: the hold takes the body from the contact solve and is still whole 12 ticks on
+	for cfg in [[60.0, "near"], [300.0, "a lunge off"]]:
+		S = _hz_start(7)
+		var P = S.fighters[0]
+		var land: int = -1
+		var af: AnimFighter = RenderAnim.fighter(S, P)
+		var w6: float = 0.0
+		var ci6: float = 1.0
+		var w12: float = 0.0
+		var x: float = 0.0
+		while main.host.ticks < 700 and (land < 0 or main.host.ticks < land + 24):
+			var M = S.fighters[2]
+			if land < 0 and main.host.ticks > 150 and M.hd.phase == 2 and not M.out:
+				M.hd.worth = 99.0
+				M.x = SimWrap.wrap(P.x + float(cfg[0]))
+				M.y = P.y
+				S.out.fx.clear()
+				DirHorde._throwAt(S, P, 3, 2)
+				for e in S.out.fx:
+					if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "start":
+						e.cause = "across"
+				RenderAnim.consume(S, S.out.fx)
+				S.out.fx.clear()
+				land = int(P.hd.at)
+				x = float(M.x)
+			if land >= 0 and main.host.ticks < land:
+				S.fighters[2].x = x
+				S.fighters[2].vx = 0.0
+				if int(P.hd.at) != 0:
+					land = int(P.hd.at)
+			main.frame(1.0 / 60.0)
+			if land >= 0 and main.host.ticks == land + 6:
+				w6 = float(af.debug.get("fin_w", 0.0))
+				ci6 = af._ci_w
+			if land >= 0 and main.host.ticks == land + 12:
+				w12 = float(af.debug.get("fin_w", 0.0))
+		lines.append("real %s %.2f/%.2f ci %.2f" % [cfg[1], w6, w12, ci6])
+		_expect(w6 >= 0.99 and w12 >= 0.99 and ci6 <= 0.01, "finish hold: a real blow %s is held whole (%.2f at tick 6, %.2f at 12) with the contact solve let go (%.2f)" % [cfg[1], w6, w12, ci6])
+	RenderAnim.finish_hold = was[0]
+	RenderAnim.horde_poses = was[1]
+	RenderAnim.horde_strikes = was[2]
+	print("finish hold: %s; %s" % [" | ".join(lines), ", ".join(ended)])
+
+
 func _test_horde_strikes() -> void:
 	AnimData.load_every_wave()
 	var was_s: bool = RenderAnim.horde_strikes
@@ -11818,6 +12004,7 @@ const SECTIONS := [
 	"_test_horde_poses",
 	"_test_horde_carry",
 	"_test_horde_strikes",
+	"_test_finish_hold",
 	"_test_rush_brace",
 	"_test_rush_ring",
 	"_test_setback_hop",
@@ -11871,6 +12058,7 @@ const SECTIONS := [
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
 	"sp": ["_test_slide_proud"],
+	"fin": ["_test_finish_hold"],
 	"away": ["_test_away_bodies"],
 	"rr": ["_test_rush_ring", "_test_rush_brace"],
 	"push": [
@@ -11879,6 +12067,7 @@ const SETS := {
 		"_test_setback_hop",       # a heavy blow's body no longer hops forward when its hold ends: Animation's own, about 60 s
 		"_test_rush_ring",        # the poses kept along a lunge for VFX's copies: Animation's own, about 12 s
 		"_test_rush_brace",       # the braced stop at the end of a lunge: Animation's own, about 12 s
+		"_test_finish_hold",     # the striker's held shape after an aimed finish: Encounter's press cause and land cue
 		"_test_horde_strikes",   # a player's blows on the pack from Encounter's throw and timing; a kept-target change broke these staged blows
 		"_test_away_bodies",     # an away body gets no work on a tick, and comes back afresh: a few seconds
 		"_test_horde_carry",     # a felled body carried to a flight slot: Simulation's and Encounter's slot numbering
@@ -11924,7 +12113,7 @@ const SECONDS := {
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
-	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
+	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_finish_hold": 15.0, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
 	"_test_horde_arrive": 12.3, "_test_away_bodies": 8.0, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
 	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
 	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,

@@ -3663,6 +3663,54 @@
       }
     },
     {
+      "id": "anim-horde-finish-way-missing",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "del": [
+            "/finish/poses/spike"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/finish/poses"
+      }
+    },
+    {
+      "id": "anim-horde-finish-hold-zero",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/finish/hold_ticks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/finish/hold_ticks"
+      }
+    },
+    {
+      "id": "anim-horde-finish-unknown-key",
+      "schema": "anim-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/anim/horde.json",
+          "set": {
+            "/finish/glow": true
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/finish/glow"
+      }
+    },
+    {
       "id": "anim-horde-wind-required",
       "schema": "anim-horde.schema.json",
       "mutate": [
