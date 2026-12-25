@@ -1454,6 +1454,13 @@ jobs:
           cat "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+      - name: "... negative control (an old trench under a new crater stays till the crater's tiles come: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/gap-trench.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --trench-stays --only=13 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "A crater nobody touches stays still as the camera turns, with more of them in the picture than sixteen (crater_still_check)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd'
       - name: "... negative control (only the sixteen nearest drawn, as until 2026-12-23: must fail)"

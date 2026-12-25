@@ -1107,6 +1107,7 @@ const HORDE_FALLEN_PAD: float = 0.05
 ## flies on from its last speed (at most HORDE_FALL_ARC_MAX a second) at the sim's drop gravity until it meets the ground, then lies there.
 const HORDE_FALLEN_BAND: float = 600.0
 const HORDE_FALL_ARC_MAX: float = 6000.0
+const HORDE_FALL_LEAST: float = 60.0   # units a second: a body over the ground that moves less than this isn't falling, it lies on something (a roof), whatever the match called its end
 const HIT_FLASH_S: float = 0.12
 ## A hit the shared flash register refuses the white body for: the outline lights in this colour for HIT_FLASH_S (a
 ## thin line, not a flash). (A beam it refuses, and every beam under reduced flashing, is drawn calm by VFX's beam look: the

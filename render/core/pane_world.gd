@@ -1501,10 +1501,12 @@ func _take_falls(host: SimHost, now: float, upto: int) -> void:
 		var g: float = maxf(WorldTerrain.groundY(S, x, z), WorldWater.surfaceAt(S, x))
 		var fv: FighterView = fallen_views[j]
 		var dropped: bool = String(e[7]) == "dropped"
+		var vel := Vector3(float(e[8]), float(e[9]), float(e[10])) if e.size() > 10 else Vector3.ZERO
+		if float(e[3]) > g + RenderLook.HORDE_FALLEN_LIFT and vel.length() > RenderLook.HORDE_FALL_LEAST:
+			dropped = true   # a finished body the match counts down on its way (DirFinish.tick: its time is up, "down"): nobody has seen it land yet
 		var t0: float = 0.0 if dropped else 1.0e9   # a light knocks the body out as it goes; a sent body has lain in the felled pose since its fall
 		var moving: bool = fv.lie(fighter_views[k], float(e[6]), t0) and t0 < _fallen_settle
 		var fr: Array = _frame_now(S)
-		var vel := Vector3(float(e[8]), float(e[9]), float(e[10])) if e.size() > 10 else Vector3.ZERO
 		var flies: bool = dropped and float(e[3]) > g + 1.0   # item 15: taken away in the air, it flies on; a landed body lies where it landed at once
 		_fallen_at[j] = [x, maxf(float(e[3]), g), g, z, now, moving, fr, vel.x, vel.y, vel.z, null if flies else _planet_of(fr, x, z), Vector3(x, g, z)]
 		fv.visible = true
@@ -1590,7 +1592,8 @@ func _draw_fallen(S: SimState, now: float, cam_x: float, near: Rect2) -> void:
 		fv.lie_at(S, x, vx, y - sag, y, z)
 		if not _lying_seen(fv, near):
 			fv.visible = false
-			_fallen_at[j] = []
+			if at[10] != null:   # (one still in the air is only out of sight: off the top it comes down again, and it's drawn when it does)
+				_fallen_at[j] = []
 
 
 ## The house a body sent down into a roof went into (PlanetView.roof_in), for as long as that launch lasts, or -1: the occlusion keeps it whole as it

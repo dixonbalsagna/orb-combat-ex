@@ -17,8 +17,10 @@ extends SceneTree
 ## 12. the player pauses one, two and three ticks after a crater beside a house, its bowl half open: from the pause's first frame nothing given to the graphics card for the ground, the houses, the bodies or
 ##     the camera changes (Orb, 2026-12-24: "the landscape continued to change even though it was paused the whole time"), and once play goes on the bowl opens the rest of the way.
 ## 11. no long frame: while a great crater's ground is being made, more great ones and a beam's long line of digs come. All of them are the next set, and no frame does more than about its share of the work.
-##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
-##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail)
+## 13. a crater on an old trench: from its first frame the trench is gone inside it, as in the match, and doesn't wait for the crater's tiles (a body thrown back along it had the old one open under him).
+## 14. ... and a rollback that takes that crater back gives the trench back as it was.
+##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
+##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
 
 const Drawn = preload("res://render/tools/drawn_ground.gd")
 const MOST_FRAMES: int = 50      # the tiles', at the least slice (what's seen of it is there long before: row 9)
@@ -26,6 +28,8 @@ const RAD: float = 520.0         # a hard slam's crater
 const DEEP: float = 150.0
 const GREAT: float = 2400.0      # ... and a special's
 const OPEN_FRAMES: int = 18      # the bowl's own opening (RenderLook.TILE_BOWL_OPEN, a quarter of a second) and a frame or two
+const TAKE_US: int = 16000      # ... and what a great bowl takes of a long older trench in the frame it comes: 14,808 and 15,296 by this clock in the two states, 1 to 2 ms on a desktop
+const BACK_FRAMES: int = 2       # ... till a trench is there again whose crater a rollback took back
 const LONG_US: int = 1900        # the most a frame's fill may take on its work clock past what it was given (RenderTileField.given_us): the piece of work it ends in
 const CUT_US: int = 3000        # ... and the digs cut into every tile they cross in the frame they came, as they always were: 2,680 for one of a beam's by this clock
 const SHOW_US: int = 5000        # ... and one that shows a set: every tile of it in the picture goes to the graphics card
@@ -47,6 +51,7 @@ func _initialize() -> void:
 	RenderTileField.floor_now = not ("--floor-late" in OS.get_cmdline_user_args())
 	RenderTileGround.deep_skirts = not ("--shallow" in OS.get_cmdline_user_args())
 	RenderTileField.spread = not ("--at-once" in OS.get_cmdline_user_args())
+	RenderTileField.take_now = not ("--trench-stays" in OS.get_cmdline_user_args())
 	RenderTileGround.pause_still = false   # (the rows that look at one crater's making run no tick; row 8 has the pause)
 	RenderTileField.steady_fill = true   # the fill on its work clock: the same frames whatever else the machine is doing
 	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
@@ -346,16 +351,25 @@ func _run() -> void:
 				_crater(_near(hill, 300.0, 120.0), RAD * 0.8)
 			return k < 5)
 		_back(spare)
-	if _only(7) and WorldTrench.on():
-		_watch("7. a trench and a crater on its end", hill, 2.4 * RAD, false, func(k: int) -> bool:
+	if _only(7):
+		var had7: bool = WorldTrench.on()
+		WorldTrench.setOn(true)
+		var by: Vector3 = _close_by()
+		var mid7: PackedVector3Array = _middle(by)
+		var bare: PackedFloat64Array = _along(mid7)
+		var cut7: Array = [0.0]
+		_watch("7. a trench and a crater on its end", by, 2.4 * RAD, false, func(k: int) -> bool:
 			if k < 20:
-				var a: Vector3 = _near(hill, -900.0 + 45.0 * float(k), 0.0)
-				var b: Vector3 = _near(hill, -855.0 + 45.0 * float(k), 0.0)
-				WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 60.0, 90.0, S.T, 0)
-			elif k == 20:
-				_crater(hill)
-			return k < 21)
+				var a: Vector3 = _near(by, -900.0 + 45.0 * float(k), 0.0)
+				var b: Vector3 = _near(by, -855.0 + 45.0 * float(k), 0.0)
+				WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 80.0, 150.0, S.T, 0)
+			elif k == 24:
+				cut7[0] = _far(bare, _along(mid7))
+				_crater(by)
+			return k < 25)
+		_ok(by != Vector3.ZERO and float(cut7[0]) > 50.0, "... there was a trench in the picture, %.0f deep" % float(cut7[0]))
 		_back(spare)
+		WorldTrench.setOn(had7)
 	if _only(8):
 		_crater(hill)
 		for k in range(3):
@@ -392,6 +406,11 @@ func _run() -> void:
 			_back(spare)
 		_pause(1, 1.0 / 20.0, false)
 		_back(spare)
+	if _only(13) or _only(14):
+		var had: bool = WorldTrench.on()
+		WorldTrench.setOn(true)   # (so the rows run whatever the data has)
+		_old_trench(_close_by(), spare)
+		WorldTrench.setOn(had)
 	print("    %d sets shown, %d nodes worked out" % [fd.sets, fd.quick_nodes])
 	print("GROUND GAP: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
@@ -514,6 +533,125 @@ func _stand_ins() -> void:
 	_settle()
 	r = _look(tg._pv, 6000.0)
 	_ok(tg.stand_ins == 0 and r[0] == 0, "... and once they're made: %d holes, %d drawn from wider points" % [r[0], tg.stand_ins])
+
+
+## A dry place near the camera, all of the bowl's inside on tiles fine enough to hold a trench (the hill's own are too far off: no trench is drawn there).
+func _close_by() -> Vector3:
+	for dz in [-60.0, -160.0, -260.0, 60.0]:
+		for dx in range(0, 1600, 80):
+			for s in [1.0, -1.0]:
+				var d: Vector3 = _near(tg._pv, s * float(dx), dz)
+				var good: bool = true
+				for q in range(-6, 7):
+					var e: Vector3 = _near(d, float(q) * 0.1 * RAD, 0.0)
+					var got: Array = Drawn.at(S, main.pane, tg, fd, e)
+					good = good and not got.is_empty() and int(got[1]) >= RenderLook.TILE_GROOVE_LEVEL and WorldStore._fieldH(S, e.x, e.y, e.z) > 120.0
+				if good:
+					return d
+	return Vector3.ZERO
+
+
+## How far any of the places is from what it was in the other run about frame k (a bowl may open a frame sooner or later there).
+func _past(a: PackedFloat64Array, other: Array, k: int) -> float:
+	var m: float = 0.0
+	for q in range(a.size()):
+		var lo: float = INF
+		var hi: float = -INF
+		for e in range(maxi(k - 1, 0), mini(k + 1, other.size() - 1) + 1):
+			lo = minf(lo, float(other[e][q]))
+			hi = maxf(hi, float(other[e][q]))
+		m = maxf(m, maxf(lo - a[q], a[q] - hi)) if not is_nan(a[q]) else INF
+	return m
+
+
+## A trench through where the crater will come and past both its sides.
+func _dig_trench(line: PackedVector3Array) -> void:
+	for k in range(line.size() - 1):
+		var a: Vector3 = line[k]
+		var b: Vector3 = line[k + 1]
+		WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 80.0, 150.0, S.T, 0)
+		_frame(true)
+	_settle()
+
+
+## Places on the trench's middle, as far out as a new bowl leaves nothing of it (WorldTrench.grooveKept): found once, for the camera they're worked out by moves while the match runs.
+func _middle(hill: Vector3) -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for k in range(-5, 6):
+		out.append(_near(hill, float(k) * 0.11 * RAD, 0.0))
+	return out
+
+
+## The ground drawn at them.
+func _along(at: PackedVector3Array) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for d in at:
+		var got: Array = Drawn.at(S, main.pane, tg, fd, d)
+		out.append(float(got[3]) if not got.is_empty() else NAN)
+	return out
+
+
+## 13 and 14. The same crater twice, on whole ground and on an old trench: frame by frame the ground inside it is the same ground.
+func _old_trench(hill: Vector3, spare: Array) -> void:
+	_ok(WorldTrench.cutsFromFloor() and hill != Vector3.ZERO, "13. a newer bowl takes the grooves under it, in the data, and there's near ground for it")
+	var mid: PackedVector3Array = _middle(hill)
+	var line := PackedVector3Array()
+	for k in range(41):
+		line.append(_near(hill, -900.0 + 45.0 * float(k), 0.0))
+	var whole: PackedFloat64Array = _along(mid)
+	_crater(hill)
+	var alone: Array = []
+	for k in range(OPEN_FRAMES + 4):
+		_frame(true)
+		alone.append(_along(mid))
+	_settle()
+	var end: PackedFloat64Array = _along(mid)
+	_back(spare)
+	_dig_trench(line)
+	var open: PackedFloat64Array = _along(mid)
+	var deep: float = _far(whole, open)
+	var dug: Array = [S.store.duplicate(), int(S.storeN), int(S.storeHash)]
+	_crater(hill)
+	var most: float = 0.0
+	var at: int = -1
+	for k in range(alone.size()):
+		_frame(true)
+		var off: float = _past(_along(mid), alone, k)
+		if off > most:
+			most = off
+			at = k
+	_settle()
+	var last: float = _far(_along(mid), end)
+	_ok(deep > 60.0 and not is_nan(end[5]) and last <= NEAR_ENOUGH and most <= NEAR_ENOUGH, "13. a crater on an old trench %.0f deep: over its first %d frames the ground inside it is at most %.1f units from the same crater's on whole ground (frame %d; %.0f at most), and %.1f in the end" % [deep, alone.size(), most, at, NEAR_ENOUGH, last])
+	S.store = (dug[0] as PackedFloat64Array).duplicate()
+	S.storeN = dug[1]
+	S.storeHash = dug[2]
+	_settle()
+	_crater(hill)
+	for k in range(4):
+		_frame(true)
+	S.store = (dug[0] as PackedFloat64Array).duplicate()   # a rollback, before the crater's tiles are in
+	S.storeN = dug[1]
+	S.storeHash = dug[2]
+	var back: int = -1
+	for k in range(BACK_FRAMES):
+		_frame(true)
+		if _far(_along(mid), open) <= NEAR_ENOUGH:
+			back = k + 1
+			break
+	_settle()
+	var left: float = _far(_along(mid), open)
+	_ok(back > 0 and left <= NEAR_ENOUGH, "14. ... taken back by a rollback 4 frames later: the trench is there again in %d frames (%d at most), and %.1f units from as it was in the end" % [back, BACK_FRAMES, left])
+	_back(spare)
+	# 15: what a great one takes of it costs the frame it comes
+	_dig_trench(line)
+	_crater(hill, GREAT, 420.0)
+	var cut: int = fd.take_us
+	_frame(true)
+	cut = fd.take_us - cut
+	_ok(not fd._took.is_empty() and cut <= TAKE_US, "15. a great crater on that trench, 1,800 long: taking it out of the tiles was %d us of the frame it came in (%d at most)" % [cut, TAKE_US])
+	_settle()
+	_back(spare)
 
 
 ## The ground as it was before a row.
