@@ -3,9 +3,11 @@
 // run that was open at that moment, so the next has a name. The event names the program and no process id: two runs open at once are both listed.
 //   node tools/machine/crash-boxes.mjs after --dir <turnstile folder> --seconds <run time> --label <run> --session <id> --rc <exit>     (tools/godot-run.sh)
 //   --status of the turnstile looks back a day, so a box from a start outside the launcher is listed too.
+// It only records, and closes no window (the EP, 2026-12-25): Windows names no process for a box, so none can be shown to be a launched run's, and the PC owner's own editor raises the same one.
 // ORB_CRASH_BOX_XML=<file> gives the events from a file (the self-test). ORB_BOX_CHECK=0 turns the check off.
 import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { freemem } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -41,8 +43,9 @@ export const stamp = (ms) => { const d = new Date(ms); return `${d.getFullYear()
 
 /** Which of these runs were open when the box was shown: finished ones that ran then or ended just before, and those still running. Pure. */
 export function openAt(box, finished, running) {
-  const list = finished.filter((r) => r.s <= box.at + 2000 && r.e >= box.at - 10000).map((r) => `${r.what} (session ${String(r.session).slice(0, 8)}, exit ${r.rc})`);
-  for (const t of running) if ((t.started || t.arrived) <= box.at + 2000) list.push(`${t.label} (session ${String(t.session).slice(0, 8)}, still running)`);
+  const from = (ms) => stamp(ms).slice(11);
+  const list = finished.filter((r) => r.s <= box.at + 2000 && r.e >= box.at - 10000).map((r) => `${r.what} (session ${String(r.session).slice(0, 8)}, started ${from(r.s)}, exit ${r.rc})`);
+  for (const t of running) if ((t.started || t.arrived) <= box.at + 2000) list.push(`${t.label} (session ${String(t.session).slice(0, 8)}, started ${from(t.started || t.arrived)}, still running)`);
   return list;
 }
 
@@ -60,7 +63,7 @@ export function noteRun(dir, run) {
 }
 
 /** Write down every box since `since` that crashes.log does not hold yet; returns the lines written. */
-export function sweep(dir, since, running = [], env = process.env) {
+export function sweep(dir, since, running = [], env = process.env, memory = '') {
   const boxes = readBoxes(since, env);
   if (!boxes.length) return [];
   const log = join(dir, 'crashes.log');
@@ -70,7 +73,7 @@ export function sweep(dir, since, running = [], env = process.env) {
   const finished = readRuns(dir);
   const lines = fresh.map((b) => {
     const open = openAt(b, finished, running);
-    return `${stamp(b.at)}  BOX record ${b.id}  ${b.exe}  ${b.code} at ${b.address}  open then: ${open.length ? open.join('; ') : 'no launched run (a start outside tools/godot-run.sh)'}`.slice(0, 1500);
+    return `${stamp(b.at)}  BOX record ${b.id}  ${b.exe}  ${b.code} at ${b.address}  open then: ${open.length ? open.join('; ') : 'no launched run (a start outside tools/godot-run.sh)'}`.slice(0, 1800) + (memory ? `  (${memory})` : '');
   });
   mkdirSync(dir, { recursive: true });
   appendFileSync(log, lines.join('\n') + '\n');
@@ -83,9 +86,11 @@ async function main(argv) {
   if (argv[0] !== 'after' || !dir) { console.error('usage: node tools/machine/crash-boxes.mjs after --dir <folder> --seconds N --label <text> --session <id> --rc N'); return 2; }
   const now = Date.now(), since = now - (Number(opt('--seconds')) || 0) * 1000 - 2000;
   noteRun(resolve(dir), { s: since + 2000, e: now, what: opt('--label') || '?', session: opt('--session') || 'shell', rc: Number(opt('--rc')) });
-  const { readTickets } = await import('./turnstile.mjs');
+  const { readTickets, freeCommitGB } = await import('./turnstile.mjs');
   const running = readTickets(resolve(dir)).filter((t) => t.state === 'running' && t.pid !== Number(opt('--pid')));
-  for (const line of sweep(resolve(dir), since, running)) console.error(`godot-run: A WINDOWS CRASH BOX was shown while this run was open, and is written down in crashes.log: ${line}`);
+  const commit = freeCommitGB(resolve(dir));
+  const memory = `when written down: ${(freemem() / 1073741824).toFixed(1)} GB of memory free${commit === null || commit === undefined ? '' : `, ${commit.toFixed(1)} GB commit free`}`;
+  for (const line of sweep(resolve(dir), since, running, process.env, memory)) console.error(`godot-run: A WINDOWS CRASH BOX was shown while this run was open, and is written down in crashes.log: ${line}`);
   return 0;
 }
 

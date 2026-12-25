@@ -83,6 +83,10 @@ Four boxes (`0xC06D007F`, 21 and 22 December) reached Orb's screen while the lau
 
 What was measured about the four (not proven which run): the address is inside `KERNELBASE.dll`, where a raised exception is reported from; the engine program itself has no delay-loaded library, so the missing function is in some library loaded into it; Windows' error reporting is off on the development machine, so there is no dump and no other record. Every engine running when looked at, the console wrapper and its child among them, had both error-mode bits set. The window starter now sets them itself before it starts anything.
 
+## A box is recorded, never closed (2026-12-25)
+
+The record lines now also give each open run's start time and the free memory and commit when written down. The launcher closes no window: Windows names no process for a box and logs no crash event for it, so none can be shown to be a launched run's, and the PC owner's own editor raises the same one. A launched run's engine starts with the box switched off (the self-test reads it), so a box that does appear most likely came from a start outside the launcher.
+
 ## At most 10 Godot jobs at once (2026-12-21)
 
 The launcher waits for a place before it starts a run: `--class gate|normal|short`, `--status`. See `docs/tools/turnstile.md`.

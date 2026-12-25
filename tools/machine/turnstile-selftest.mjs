@@ -283,7 +283,7 @@ try {
     const parsed = parseBoxes(event(7, T) + event(8, T, 'notepad.exe') + event(9, T, 'orb-combat-ex.exe', '0xc0000005'));
     check('a box from the engine or a built game is read with its code and address; another program\'s is not', parsed.map((b) => b.id).join() === '7,9' && parsed[0].at === T && parsed[0].code === '0xc06d007f' && parsed[0].address === '0x00007FFA00001234', JSON.stringify(parsed));
     const open = openAt({ at: T }, [{ s: T - 60000, e: T - 5000, what: 'ended-just-before', session: 'aaaaaaaa1', rc: 0 }, { s: T - 90000, e: T - 60000, what: 'long-done', session: 'b', rc: 0 }, { s: T + 30000, e: T + 40000, what: 'later', session: 'c', rc: 0 }], [{ label: 'still-going', session: 'dddddddd1', started: T - 1000 }, { label: 'started-after', session: 'e', started: T + 30000 }]);
-    check('the runs open at that moment are those that ran then or ended just before, and those still running', open.join('; ') === 'ended-just-before (session aaaaaaaa, exit 0); still-going (session dddddddd, still running)', open.join('; '));
+    check('the runs open at that moment are those that ran then or ended just before, and those still running', open.join('; ').replace(/started \d\d:\d\d:\d\d, /g, 'started T, ') === 'ended-just-before (session aaaaaaaa, started T, exit 0); still-going (session dddddddd, started T, still running)', open.join('; '));
     {
       const q = join(dir, 'boxq'), xml = join(dir, 'boxes.xml');   // a folder of its own: the big-job rows' made-up pids (10, 12, 20) are live processes on Linux
       const env = { ...crashEnv, ORB_TURNSTILE_DIR: fwd(q), ORB_BOX_CHECK: '1', ORB_CRASH_BOX_XML: xml };
@@ -291,7 +291,7 @@ try {
       if (process.platform === 'win32') {
         const first = ran1(0, true, env), again = ran1(0, true, env);
         const lines = () => readFileSync(join(q, 'crashes.log'), 'utf8').split('\n').filter(Boolean);
-        check('through the launcher: a box during a run that exits 0 is said and written down with the run\'s name', first.status === 0 && /A WINDOWS CRASH BOX was shown/.test(first.stderr) && lines().length === 1 && /BOX record 41  Godot_v4\.7\.2-stable_win64\.exe  0xc06d007f at 0x\w+  open then: probe_x\.gd \(session s-crash, exit 0\)/.test(lines()[0]), `${first.status} ${first.stderr}`);
+        check('through the launcher: a box during a run that exits 0 is said and written down with the run\'s name', first.status === 0 && /A WINDOWS CRASH BOX was shown/.test(first.stderr) && lines().length === 1 && /BOX record 41  Godot_v4\.7\.2-stable_win64\.exe  0xc06d007f at 0x\w+  open then: probe_x\.gd \(session s-crash, started \d\d:\d\d:\d\d, exit 0\)  \(when written down: [\d.]+ GB of memory free/.test(lines()[0]), `${first.status} ${first.stderr}`);
         check('the same box is written once', again.status === 0 && !/CRASH BOX/.test(again.stderr) && lines().length === 1, again.stderr);
         const off = ran1(0, true, { ...env, ORB_TURNSTILE_DIR: fwd(join(dir, 'qoff')), ORB_BOX_CHECK: '0' });
         check('ORB_BOX_CHECK=0 asks nothing', off.status === 0 && !/CRASH BOX/.test(off.stderr), off.stderr);
