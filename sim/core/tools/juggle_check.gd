@@ -17,9 +17,16 @@ extends SceneTree
 ## - Encounter's slice B find: a body grazing a falling slope with its rebounds spent lands (the 2-unit backstop, and with its forecast passed);
 ##   a hang whose forecast has passed in the air falls on at real pace; a body another system takes out of the juggle has its phase closed;
 ##   a rush set on a juggled body is dropped
-## --negative-control takes the hang away (every arc at real pace), and the checks have to see it.
+## - the landing forecast's short list of buildings (juggle.gd _under): at every step it gives the surface that testing every
+##   building near gives, to the bit, so the forecast is the same: a body's width in from each end of a roof, over the seam, a
+##   launch that crosses depth, a long flight, the building fallen (before the send and in flight), many flights over the check's
+##   world and a town planet, and every forecast of the matches below
+## --negative-control takes the hang away (every arc at real pace) and leaves the building under each forecast row off the short
+## list, and the checks have to see both.
 
 var fails: int = 0
+var _neg: bool = false
+var _rnd: int = 0
 
 
 func ok(c: bool, what: String) -> void:
@@ -248,6 +255,168 @@ func t_down(S: SimState, f, what: String) -> void:
 	ok(t > 0 and f.jug.phase == SimJuggle.GROUND, what + " (%d ticks)" % t)
 
 
+## A flight for the forecast alone: from (x0, y0, z0) at (vx, vy, vz).
+func _flight(x0: float, y0: float, z0: float, vx: float, vy: float, vz: float = 0.0) -> SimState.JugState:
+	var j := SimState.JugState.new()
+	j.x0 = SimWrap.wrap(x0)
+	j.y0 = y0
+	j.z0 = z0
+	j.vx = vx
+	j.vy = vy
+	j.vz = vz
+	j.g = SimJuggle.G_BASE * SimJuggle.num("hangGrav", 0.6)
+	return j
+
+
+## The forecast of a flight that testing every building near gives, and the building it comes down on there (-1 for none).
+func _long(S: SimState, j) -> Array:
+	SimJuggle.wholeTest = true
+	var n: int = SimJuggle._landTicks(S, j)
+	SimJuggle.wholeTest = false
+	var t: float = float(n) * SimConst.DT
+	var st: Dictionary = WorldStructures.standingAt(S, SimWrap.wrap(j.x0 + j.vx * t), j.y0 + j.vy * t - 0.5 * j.g * t * t, j.z0 + j.vz * t)
+	return [n, int(st.b)]
+
+
+## Whether the short list gives the flight what testing every building near gives: the same forecast (n), and the same surface at
+## every step to it.
+func _same(S: SimState, j, n: int) -> bool:
+	if SimJuggle._landTicks(S, j) != n:
+		return false
+	var under = null
+	for m in range(1, n + 1):
+		if (m - 1) % SimJuggle.LIST_STEPS == 0:
+			under = SimJuggle._under(S, j, m, mini(m + SimJuggle.LIST_STEPS - 1, SimJuggle.MARCH_MAX))
+		var t: float = float(m) * SimConst.DT
+		var x: float = SimWrap.wrap(j.x0 + j.vx * t)
+		var y: float = j.y0 + j.vy * t - 0.5 * j.g * t * t
+		var z: float = j.z0 + j.vz * t
+		if SimJuggle._surface(S, x, y, z, under) != SimJuggle._surface(S, x, y, z):
+			return false
+	return true
+
+
+## Buildings to aim a row at, the tallest first: standing, square to the line, one a body can meet.
+func _tall(S: SimState) -> Array:
+	var out: Array = []
+	for i in range(S.buildings.size()):
+		var b = S.buildings[i]
+		if b.alive and SimBox.square(b) and WorldStructures.curH(b) > 200.0 and WorldStructures.along(S, b.x, b.x, 10.0).has(i):
+			out.append(i)
+	out.sort_custom(func(p, q): return WorldStructures.curH(S.buildings[p]) > WorldStructures.curH(S.buildings[q]))
+	return out.slice(0, 40)
+
+
+## One row: the first building that `make` (building, roof height) aims a flight onto, then the short list against every building
+## near. In the negative control that building is left off the list. Its index, or -1.
+func _row(S: SimState, what: String, make: Callable) -> int:
+	for i in _tall(S):
+		var b = S.buildings[i]
+		var j = make.call(b, WorldStructures.baseY(S, b) + WorldStructures.curH(b))
+		var w: Array = _long(S, j)
+		if w[1] != i:
+			continue
+		SimJuggle.listDrop = i if _neg else -1
+		ok(_same(S, j, w[0]), "the forecast's short list, %s: the same surface at every step, and the same landing (%d ticks)" % [what, w[0]])
+		SimJuggle.listDrop = -1
+		return i
+	ok(false, "the forecast's short list, %s: no building to come down on" % what)
+	return -1
+
+
+func _rand() -> float:
+	_rnd = (_rnd * 1103515245 + 12345) & 0x7fffffff
+	return float(_rnd) / 2147483648.0
+
+
+## Many flights over the buildings a body can meet (the index's), across depth and not: [flights, onto a roof, how many differ].
+## Half are gentle drops onto a roof, half anything at all.
+func _sweep(S: SimState, n: int) -> Array:
+	_rnd = 4711
+	var met: Array = []
+	for bucket in S.bIdx:
+		for i in bucket:
+			if S.buildings[i].alive:
+				met.append(i)
+	var roofs: int = 0
+	var bad: int = 0
+	for done in range(n):
+		var b = S.buildings[met[int(_rand() * float(met.size()))]]
+		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+		var j
+		if done % 2 == 0:
+			j = _flight(b.x + (_rand() - 0.5) * b.w * 0.5, top + 2.0 + _rand() * 40.0, b.z + (_rand() - 0.5) * b.d * 0.5,
+				(_rand() - 0.5) * 120.0, _rand() * 60.0, 0.0 if done % 3 != 0 else (_rand() - 0.5) * 30.0)
+		else:
+			j = _flight(b.x + (_rand() - 0.5) * 2400.0, top + _rand() * 600.0 - 100.0, b.z + (_rand() - 0.5) * 600.0,
+				(_rand() - 0.5) * 5000.0, _rand() * 1800.0 - 600.0, 0.0 if done % 3 != 0 else (_rand() - 0.5) * 800.0)
+		var w: Array = _long(S, j)
+		if w[1] >= 0:
+			roofs += 1
+		if not _same(S, j, w[0]):
+			bad += 1
+	return [n, roofs, bad]
+
+
+func _forecast() -> void:
+	var S := _new(5, true)
+	var half: float = 0.5 * float(WorldLanes.body()[0])
+	var i: int = -1
+	for end in [["a body's width in from a roof's near end", -1.0], ["a body's width in from a roof's far end", 1.0]]:
+		var side: float = end[1]
+		i = _row(S, end[0], func(b, top): return _flight(b.x + side * (b.w * 0.5 - half) + side * 50.0, top + 74.0, b.z, -side * 100.0, 0.0))
+	# the building fallen, before the send and in flight
+	if i >= 0:
+		var b = S.buildings[i]
+		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+		var j = _flight(b.x + 50.0, top + 74.0, b.z, -100.0, 0.0)
+		var up: int = _long(S, j)[0]
+		b.alive = false
+		var down: Array = _long(S, j)
+		ok(down[0] > up and _same(S, j, down[0]), "the forecast's short list, the building fallen: the same, and it comes down later (%d ticks against %d)" % [down[0], up])
+		b.alive = true
+		var f = _body(S, j.x0, j.y0, b.z)
+		SimJuggle.send(S, f, -100.0, 0.0)
+		for k in range(5):
+			SimJuggle.step(S, f, SimConst.DT)
+		b.alive = false
+		_fly(S, f, 600)
+		ok(f.jug.phase == SimJuggle.GROUND and f.y < top - 1.0, "a building that falls with a body on its way to it: the body comes down under where its roof was (%.0f under)" % (top - f.y))
+		b.alive = true
+	_row(S, "a launch that crosses depth", func(b, top): return _flight(b.x - 75.0, top + 18.0, b.z - 900.0, 100.0, 200.0, 1200.0))
+	_row(S, "a long flight, three lists in", func(b, top): return _flight(b.x - 1500.0 * 1.5, top - 225.0, b.z, 1500.0, 600.0))
+	# the seam: the building moved to it, the body coming from the far side
+	var at: float = 0.0
+	var moved: int = -1
+	for k in _tall(S):
+		var b = S.buildings[k]
+		at = b.x
+		b.x = 3.0
+		WorldStructures.buildIndex(S)
+		var j = _flight(b.x - 750.0, WorldStructures.baseY(S, b) + WorldStructures.curH(b) + 74.0, b.z, 1500.0, 0.0)
+		var w: Array = _long(S, j)
+		if w[1] == k:
+			SimJuggle.listDrop = k if _neg else -1
+			ok(j.x0 > 3.0 and _same(S, j, w[0]), "the forecast's short list, over the seam: the same surface at every step, and the same landing (%d ticks)" % w[0])
+			SimJuggle.listDrop = -1
+			moved = k
+		b.x = at
+		WorldStructures.buildIndex(S)
+		if moved >= 0:
+			break
+	ok(moved >= 0, "the forecast's short list, over the seam: a building to come down on")
+	if not _neg:
+		var a: Array = _sweep(S, 300)
+		ok(a[2] == 0 and a[1] >= 60, "the forecast's short list, %d flights over the check's world, %d onto a roof: %d differ" % a)
+		var T := SimCore.createSim()
+		SimCore.newMatch(T, 6094669, {"p1": false, "p2": true}, {"horde": true, "intro": false, "hordeFlight": true, "juggle": true, "planet": 4, "planetGen": 3, "planetSize": "big", "redraw": true})
+		var t: Array = _sweep(T, 300)
+		ok(t[2] == 0 and t[1] >= 60, "the forecast's short list, %d flights over a town planet, %d onto a roof: %d differ" % t)
+		print("  forecast sweeps: %d and %d flights, %d and %d onto a roof" % [a[0], t[0], a[1], t[1]])
+		SimCore.dispose(T)
+	SimCore.dispose(S)
+
+
 ## A whole match with the director running: the check's own sends, hops and slams on the pack, by tick.
 func _match(seed: int, jug: bool, ticks: int, snapAt: int = -1) -> Array:
 	var S := _new(seed, jug, true)
@@ -387,16 +556,24 @@ func _guards() -> void:
 func _init() -> void:
 	SimInputData.load_and_apply()
 	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
+	_neg = neg
 	if neg:
 		SimJuggle.blind = 1
 	_arcs()
 	_walls()
 	_guards()
+	var had: int = fails
+	_forecast()
+	var listFails: int = fails - had
+	SimJuggle.audit = true
 	var a: Array = _match(9, true, 1800, 900)
 	var b: Array = _match(9, true, 1800)
+	SimJuggle.audit = false
 	ok(a[0] == b[0], "a match with juggles, twice: one hash")
 	print("  match: %d bodies juggled, %d sends by the check" % [a[1], _sent])
 	ok(int(a[1]) > 0, "... bodies were juggled")
+	ok(SimJuggle.audited > 0 and SimJuggle.auditBad == 0, "... every forecast in them the same as testing every building near (%d compared, %d differ)" % [SimJuggle.audited, SimJuggle.auditBad])
+	print("  forecasts compared in the matches: %d, differ %d" % [SimJuggle.audited, SimJuggle.auditBad])
 	var c: Array = _match(9, false, 600)
 	# The data's off: where the data has the juggle on (Orb's state), its switch and SimHorde's copy (the setup's slot count reads
 	# it) are set off for this run and put back after, as horde_check and net/tools/trial.gd set them.
@@ -420,8 +597,9 @@ func _init() -> void:
 		SimHorde.jugOn_ = hordeWas
 	ok(c[0] == hs2, "juggle off by the setup is the data's off%s" % (" (the data has it on here: set off for that run)" if dataOn else ""))
 	if neg:
-		print("juggle_check negative control %s: no hang made %d checks fail" % ["PASS" if fails > 0 else "FAIL", fails])
-		quit(0 if fails > 0 else 1)
+		var seen: bool = fails - listFails > 0 and listFails >= 5
+		print("juggle_check negative control %s: no hang made %d checks fail, a building left off the forecast's list made %d" % ["PASS" if seen else "FAIL", fails - listFails, listFails])
+		quit(0 if seen else 1)
 		return
 	print("juggle_check %s" % ("PASS" if fails == 0 else "FAIL"))
 	print("JUGGLE CHECK: %d failed" % fails)   # the verdict line (node tools/gate.mjs --verdict)

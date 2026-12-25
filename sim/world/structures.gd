@@ -515,11 +515,11 @@ static func _sweepTurned(S: SimState, b, bi: int, x0: float, y0: float, z0: floa
 
 ## The surface under a body at (x, z): the ground, or the roof of a standing building whose footprint holds (x, z) (grown by rx) and whose top is
 ## at or below y + up (the body is on it or above it). {"y": height of the surface, "kind": "ground" or "roof", "b": the building's index or -1}.
-## Rendering's fighter shadow reads it. A pure read.
-static func standingAt(S: SimState, x: float, y: float, z: float, rx: float = 0.0, up: float = 6.0) -> Dictionary:
+## Rendering's fighter shadow reads it. A pure read. among: the only buildings to test, for a caller that knows nothing else can hold (x, z) (the juggle's landing forecast); null, every building near.
+static func standingAt(S: SimState, x: float, y: float, z: float, rx: float = 0.0, up: float = 6.0, among = null) -> Dictionary:
 	var best_y: float = WorldTerrain.groundY(S, x, z)
 	var out: Dictionary = {"y": best_y, "kind": "ground", "b": -1}
-	for bi in near(S, x, rx):
+	for bi in (near(S, x, rx) if among == null else among):
 		var b = S.buildings[bi]
 		if not b.alive:
 			continue

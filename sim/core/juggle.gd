@@ -41,6 +41,13 @@ const HASHED: Array = ["phase", "x0", "y0", "z0", "vx", "vy", "vz", "tau", "k", 
 static var steps: int = 0   # bodies stepped here, for tools; never a sim input
 static var blind: int = 0   # tests only (juggle_check --negative-control): 1, no hang (every arc at real pace)
 
+const LIST_STEPS: int = 32   # the landing forecast's steps that one short list of buildings serves (_under): only its cost turns on this
+static var wholeTest: bool = false   # tests only: the forecast tests every building near at each step, with no short list
+static var audit: bool = false       # tests only: every forecast is made again that way and compared
+static var audited: int = 0          # tests only: forecasts compared
+static var auditBad: int = 0         # tests only: forecasts that differed
+static var listDrop: int = -1        # tests only (juggle_check --negative-control): a building the short list leaves off
+
 
 ## horde.json's juggle block ({} when it has none).
 static func data() -> Dictionary:
@@ -201,6 +208,8 @@ static func _arc(S: SimState, f, j, vx: float, vy: float, vz: float, plan: bool)
 	j.g = G_BASE * num("hangGrav", 0.6)
 	if plan:
 		var n: int = _landTicks(S, j)
+		if audit:
+			_auditForecast(S, j, n)
 		var hang: float = num("hangTicks", 40.0)
 		j.k = 1.0 if float(n) >= hang else maxf(float(n) / hang, num("paceFloor", 0.25))
 		if blind == 1:
@@ -210,20 +219,55 @@ static func _arc(S: SimState, f, j, vx: float, vy: float, vz: float, plan: bool)
 	f.vy = j.vy * j.k
 
 
-## The arc's landing, read once: real ticks until it meets the ground or a roof under it (MARCH_MAX at most).
+## The arc's landing, read once: real ticks until it meets the ground or a roof under it (MARCH_MAX at most). The roofs a step is tested
+## against come from a short list made once for LIST_STEPS steps (_under), not from every building near at each step. All that standingAt
+## could pick in those steps is on the list, so the answer is the same to the bit.
 static func _landTicks(S: SimState, j) -> int:
+	var under = null
 	for m in range(1, MARCH_MAX + 1):
+		if (m - 1) % LIST_STEPS == 0 and not wholeTest:
+			under = _under(S, j, m, mini(m + LIST_STEPS - 1, MARCH_MAX))
 		var t: float = float(m) * SimConst.DT
 		var x: float = SimWrap.wrap(j.x0 + j.vx * t)
 		var y: float = j.y0 + j.vy * t - 0.5 * j.g * t * t
-		if y <= _surface(S, x, y, j.z0 + j.vz * t):
+		if y <= _surface(S, x, y, j.z0 + j.vz * t, under):
 			return m
 	return MARCH_MAX
 
 
-## What a body at (x, y, z) comes down on: the ground, a roof it is above, or the water.
-static func _surface(S: SimState, x: float, y: float, z: float) -> float:
-	return maxf(WorldStructures.standingAt(S, x, y, z).y, WorldWater.surfaceAt(S, x))
+## The buildings the arc can be over in its steps a to b: standing, their footprint's box meeting the stretch of x and of z the arc covers in
+## those steps, a unit's slack on each. null (every building near, at each step) when that stretch of x is a quarter of the world or more,
+## since the query goes the shorter way round.
+static func _under(S: SimState, j, a: int, b: int):
+	var ta: float = float(a) * SimConst.DT
+	var tb: float = float(b) * SimConst.DT
+	if absf(j.vx) * (tb - ta) >= SimConst.W * 0.25:
+		return null
+	var za: float = j.z0 + j.vz * ta
+	var zb: float = j.z0 + j.vz * tb
+	var out: Array = []
+	for i in WorldStructures.along(S, SimWrap.wrap(j.x0 + j.vx * ta), SimWrap.wrap(j.x0 + j.vx * tb), 1.0):
+		var bl = S.buildings[i]
+		var hz: float = SimBox.halfZ(bl) + 1.0
+		if bl.z + hz >= minf(za, zb) and bl.z - hz <= maxf(za, zb) and i != listDrop:
+			out.append(i)
+	return out
+
+
+static func _auditForecast(S: SimState, j, n: int) -> void:
+	var was: bool = wholeTest
+	wholeTest = true
+	var m: int = _landTicks(S, j)
+	wholeTest = was
+	audited += 1
+	if m != n:
+		auditBad += 1
+
+
+## What a body at (x, y, z) comes down on: the ground, a roof it is above, or the water. among: the only buildings to test (the forecast's
+## short list), or null for every building near.
+static func _surface(S: SimState, x: float, y: float, z: float, among = null) -> float:
+	return maxf(WorldStructures.standingAt(S, x, y, z, 0.0, 6.0, among).y, WorldWater.surfaceAt(S, x))
 
 
 ## Who sent the body (send's o.by, the meeting on; a slam's slammer after it), or null.
