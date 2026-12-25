@@ -30,7 +30,7 @@ Rock A and rock B are from `data/art/biomes.json`, except the paving greys. The 
 
 | Biome | 1 | 2 | 3A | 3B |
 |---|---|---|---|---|
-| Paved (city, village street) | `#767a88` | `#4b4f5c` (road base) | the biome's subsoil (plains `#6b5338`) | the biome's `rock[1]` (plains `#7e7a6e`) |
+| Paved (city, village street) | `#979591` (broken slab) | `#5e4434` (fill earth) | the biome's subsoil (plains `#6b5338`) | the biome's `rock[1]` (plains `#7e7a6e`) |
 | Plains | `#3e2c1a` | `#74553a` | `#7e7a6e` | `#5a574e` |
 | Forest | `#3f2a1c` | `#735337` | `#6e6a5e` | `#4c4a42` |
 | Jungle | `#3f291b` | `#735135` | `#5e6e5a` | `#404e40` |
@@ -47,6 +47,8 @@ Rock A and rock B are from `data/art/biomes.json`, except the paving greys. The 
 | Volcanic | `#43261e` | `#714838` | `#6a666e` | `#4a464e` |
 
 Mountains have thin soil: the same line to 24 units, subsoil only to 48, rock from there.
+
+**A town street (25 December).** Paving over road base was the street's own two greys, so a crater in a town read as a bent road, not a hole. Paved ground is now a **thin pale edge of broken slab** (`#979591`, L\* 62, against the street's 51) over **earth, darker and warmer than the street** (`#5e4434`, L\* 31). It is the one set besides ice and snow whose top band is paler than the band under it, so it can't be taken for grass or sand, where a dark soil line lies on lighter earth. The rock under it is unchanged. The rim's broken pieces and a stopped body's heap take the same two colours. No bright line: the edge is flat, hard and only a step lighter than the street.
 
 **Calmer rock (a second, separate set).** The grey floor reads as a quilt because rock A and B alternate by height. This brings B 60% of the way to A: plains `#706c61`, forest `#605d53`, jungle `#526150`, wetland `#606055`, savanna `#928471`, tundra `#676464`, taiga `#5e6065`, highland `#7a6f60`, mountains `#6c675d`, beach `#766e62`, volcanic `#5d5961`. Paved, a brown beside a grey, moves both: `#715f48` and `#786e5e`. Desert's red beds and the ice stay.
 

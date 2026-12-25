@@ -16,7 +16,7 @@
   "minL": 20,
   "_minL": "Nothing darker than this L* on the screen: after the world's light, before the haze (Art, 2026-12-19).",
   "tones": {
-    "paved": ["#767a88", "#4b4f5c", "#715f48", "#786e5e"],
+    "paved": ["#979591", "#5e4434", "#715f48", "#786e5e"],
     "plains": ["#3e2c1a", "#74553a", "#7e7a6e", "#706c61"],
     "forest": ["#3f2a1c", "#735337", "#6e6a5e", "#605d53"],
     "jungle": ["#3f291b", "#735135", "#5e6e5a", "#526150"],
@@ -32,5 +32,5 @@
     "sea_ice": ["#e3e4e0", "#9dbac6", "#2f6a84", "#1b3f57"],
     "volcanic": ["#43261e", "#714838", "#6a666e", "#5d5961"]
   },
-  "_tones": "Art's table: topsoil, subsoil, rock A, rock B. Paved is a city's or a village's ground: its rock is plains' subsoil and rock (Art's table, for plains). A biome not listed takes its alias's, else plains'."
+  "_tones": "Art's table: topsoil, subsoil, rock A, rock B. Paved is a city's or a village's ground: a pale broken-slab edge, then earth darker and warmer than the street (25 December: the street's own two greys read as a bent road, not a hole); its rock is plains' subsoil and rock (Art's table, for plains). A biome not listed takes its alias's, else plains'."
 }
