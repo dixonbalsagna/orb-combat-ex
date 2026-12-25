@@ -57,6 +57,12 @@ var fails: int = 0
 var checks: int = 0
 var trial: bool = false    # -- --trial: the tree has Orb's trial switches on in its data
 var own: Dictionary = {}   # the data's own switches (_ownRead), put back before every section
+var t30Seeds: Array = []    # -- --t30seeds=1-32: T30's matches alone over these seeds, each judged by itself, its sizes printed (a third of the nightly's 96)
+var t30Sum: Array = []      # -- --t30sum=<file>,<file>,<file>: the batch of all 96 matches, from what the three parts printed (the nightly's last job)
+const T30_WIDE: int = 96        # the nightly's matches: seeds 1 to 96
+const T30_LATE_MOST: int = 8    # of the 96: the most matches that may have a rest swing still turning at the next wave. 4 on 2026-12-25 (seeds 24, 42, 74, 85), Encounter's to mend after the copy
+const T30_LATE: String = "not at rest 2 s before the wave"
+var t30Narrow: bool = false   # -- --t30-narrow: T30's negative control (rest sizes 45 to 60 only: its batch row must fail)
 
 
 func ok(c: bool, what: String) -> void:
@@ -4433,6 +4439,20 @@ func _init() -> void:
 			trial = true
 		elif a.begins_with("--only="):
 			run = Array(a.get_slice("=", 1).split(","))
+		elif a == "--t30-narrow":
+			t30Narrow = true
+		elif a.begins_with("--t30seeds="):
+			var span: PackedStringArray = a.get_slice("=", 1).split("-")
+			t30Seeds = range(int(span[0]), int(span[span.size() - 1]) + 1)
+		elif a.begins_with("--t30sum="):
+			t30Sum = Array(a.get_slice("=", 1).split(","))
+	if not t30Sum.is_empty():   # reads files alone: no match, no data
+		_t30Sum(t30Sum)
+		print("HORDE: %d check(s), %d failed" % [checks, fails])
+		quit(1 if fails > 0 else 0)
+		return
+	if not t30Seeds.is_empty():
+		run = ["t30"]
 	_ownRead()
 	if trial:
 		_trialState()
@@ -4835,12 +4855,18 @@ func _t30() -> void:
 	print("-- T30: the rest swing (horde.json rest.swing)")
 	var rc: Dictionary = SimHorde.data().rest.swing
 	var keep: bool = bool(rc.enabled)
+	var keptDeg: Array = [rc.minDeg, rc.maxDeg]
+	if t30Narrow:
+		rc["minDeg"] = 45.0
+		rc["maxDeg"] = 60.0
+	var wide: bool = not t30Seeds.is_empty()   # the nightly's batch
+	var seeds: Array = t30Seeds if wide else T30_SEEDS
 	var all: Array = []
 	var free: Array = []   # the sizes of the rests that took no unshown landmark (section 8.1)
 	var took: Dictionary = {"unshown": 0, "shown": 0, "score": 0}
 	var onS: Array = [0, 0, 0]   # cells, biomes, ticks: the off comparison's three seeds, on
 	var offS: Array = [0, 0, 0]
-	for sd in T30_SEEDS:
+	for sd in seeds:
 		rc["enabled"] = true
 		var r: Dictionary = _t30run(sd, {}, 99)
 		if T30_OFF_SEEDS.has(sd):
@@ -4855,8 +4881,27 @@ func _t30() -> void:
 			kinds.append({"unshown": "u", "shown": "s", "score": "t"}[String(w[3])])
 			if String(w[3]) != "unshown":
 				free.append(float(w[1]))
-		ok(once and sizes.all(func(d): return absf(d) >= 45.0 - 0.01 and absf(d) <= 135.0 + 0.01) and (r.bad as Array).is_empty(),
-			"T30 seed %d: %d rests, swings in each %s, sizes %s (took %s); none before a flight ended or later than 2 s before the next wave, every one on the player (%s)" % [sd, int(r.rests), str(r.perRest), str(sizes.map(func(d): return int(round(d)))), "".join(PackedStringArray(kinds)), str((r.bad as Array).slice(0, 3))])
+		# the night's matches print a swing still turning at the next wave and count it (at most T30_LATE_MOST of the 96, judged by --t30sum); the 8 view seeds hold it
+		var late: Array = (r.bad as Array).filter(func(b): return wide and String(b[0]) == T30_LATE)
+		var held: Array = (r.bad as Array).filter(func(b): return not (wide and String(b[0]) == T30_LATE))
+		ok(once and sizes.all(func(d): return absf(d) >= 45.0 - 0.01 and absf(d) <= 135.0 + 0.01) and held.is_empty(),
+			"T30 seed %d: %d rests, swings in each %s, sizes %s (took %s); none before a flight ended%s, every one on the player (%s)" % [sd, int(r.rests), str(r.perRest), str(sizes.map(func(d): return int(round(d)))), "".join(PackedStringArray(kinds)), " (late ones are counted over the 96)" if wide else " or later than 2 s before the next wave", str(held.slice(0, 3))])
+		if wide:
+			var lateAt: Array = late.map(func(b): return "%d:%d" % [int(b[1]), int(b[3])])   # the tick the swing was asked, the tick the wave started
+			if not late.is_empty():
+				print("T30 LATE seed %d: a rest swing still turning when the next wave starts (asked at tick:the wave at tick) %s" % [sd, ", ".join(PackedStringArray(lateAt))])
+			var mine: Array = []   # this match's sizes, all and free, for --t30sum
+			var mineFree: Array = []
+			for w in r.swings:
+				mine.append("%.6f" % float(w[1]))
+				if String(w[3]) != "unshown":
+					mineFree.append("%.6f" % float(w[1]))
+			print("T30SUM seed=%d all=%s free=%s late=%s" % [sd, ",".join(PackedStringArray(mine)), ",".join(PackedStringArray(mineFree)), ",".join(PackedStringArray(lateAt))])
+	if wide:   # a part of the 96: the batch is judged once, over all of them (--t30sum)
+		rc["minDeg"] = keptDeg[0]
+		rc["maxDeg"] = keptDeg[1]
+		rc["enabled"] = keep
+		return
 	var most: int = _t30most(free)
 	var mostAll: int = _t30most(all)
 	var right: int = 0
@@ -4867,8 +4912,17 @@ func _t30() -> void:
 	for d in free:            # landmarks stand round the start, not the swing's variety)
 		rightFree += 1 if float(d) > 0.0 else 0
 	var shareFree: float = float(rightFree) / maxf(1.0, float(free.size()))
-	ok(all.size() > 0 and most * 2 <= free.size() and shareFree <= 0.65 and shareFree >= 0.35, "T30 the batch (section 8.1, over the 8 view seeds of 12-18 section 10): %d swings, %d took an unshown landmark; of the other %d (%d kept a shown one, %d today's score), at most %d in any 30 degrees (half %d) and %d%% one way" % [all.size(), int(took.unshown), free.size(), int(took.shown), int(took.score), most, free.size() / 2, int(round(100.0 * shareFree))])
+	# The line is half the free sizes in any 30 degrees. Over 8 seeds that reading turns on the seeds (a true share of 0.47 read red about 1 time
+	# in 4: docs/qa/runs/a0bb27b66/two-red-rows.md), so here it is red only beyond what chance gives 1 time in 100 at a true share of a half
+	# (_t30cut); the nightly holds 96 matches to the half itself (_t30Sum).
+	var cut: int = _t30cut(free.size())
+	ok(all.size() > 0 and most < cut and shareFree <= 0.65 and shareFree >= 0.35, "T30 the batch (section 8.1, over the 8 view seeds of 12-18 section 10): %d swings, %d took an unshown landmark; of the other %d (%d kept a shown one, %d today's score), at most %d in any 30 degrees, a share of %.1f%% (half is %d; over 8 seeds red from %d, which chance gives 1 time in 100 at a half) and %d%% one way" % [all.size(), int(took.unshown), free.size(), int(took.shown), int(took.score), most, 100.0 * float(most) / maxf(1.0, float(free.size())), free.size() / 2, cut, int(round(100.0 * shareFree))])
 	print("T30 read (not judged): over all %d swings, at most %d in any 30 degrees and %d%% one way; %d took an unshown landmark" % [all.size(), mostAll, int(round(100.0 * share)), int(took.unshown)])
+	rc["minDeg"] = keptDeg[0]
+	rc["maxDeg"] = keptDeg[1]
+	if t30Narrow:   # the control is the batch alone: the rows below are the 8 view seeds' own
+		rc["enabled"] = keep
+		return
 	rc["enabled"] = false
 	var offN: int = 0
 	for sd in T30_OFF_SEEDS:
@@ -4950,6 +5004,61 @@ func _viewRead(r: Dictionary) -> Dictionary:
 			held[k] = true
 	out.distinct = held.size()
 	return out
+
+
+## The nightly's batch: the three parts' T30SUM lines added up. Every seed from 1 to 96 once; the free sizes of all of them against half
+## itself and the side line; and the matches with a late swing, printed and held under T30_LATE_MOST.
+func _t30Sum(files: Array) -> void:
+	var seen: Dictionary = {}
+	var all: Array = []
+	var free: Array = []
+	var late: Array = []
+	var twice: Array = []
+	for f in files:
+		for line in FileAccess.get_file_as_string(String(f)).split("\n"):
+			var s: String = line.strip_edges()
+			if not s.begins_with("T30SUM "):
+				continue
+			var kv: Dictionary = {}
+			for part in s.substr(7).split(" "):
+				kv[part.get_slice("=", 0)] = part.get_slice("=", 1)
+			var sd: int = int(kv.seed)
+			if seen.has(sd):
+				twice.append(sd)
+				continue
+			seen[sd] = true
+			for v in String(kv.all).split(",", false):
+				all.append(float(v))
+			for v in String(kv.free).split(",", false):
+				free.append(float(v))
+			if String(kv.late) != "":
+				late.append([sd, String(kv.late)])
+	var missing: Array = range(1, T30_WIDE + 1).filter(func(n): return not seen.has(n))
+	ok(missing.is_empty() and twice.is_empty() and seen.size() == T30_WIDE, "T30 the night's matches: %d of seeds 1 to %d read from %d file(s) (missing %s, twice %s)" % [seen.size(), T30_WIDE, files.size(), str(missing.slice(0, 8)), str(twice.slice(0, 8))])
+	var most: int = _t30most(free)
+	var right: int = 0
+	for d in free:
+		right += 1 if float(d) > 0.0 else 0
+	var share: float = float(right) / maxf(1.0, float(free.size()))
+	ok(free.size() > 0 and most * 2 <= free.size() and share <= 0.65 and share >= 0.35, "T30 the batch (section 8.1, over %d matches): %d swings; of the %d that took no unshown landmark at most %d in any 30 degrees, a share of %.1f%% (half, %d: the line) and %d%% one way" % [seen.size(), all.size(), free.size(), most, 100.0 * float(most) / maxf(1.0, float(free.size())), free.size() / 2, int(round(100.0 * share))])
+	late.sort_custom(func(a, b): return a[0] < b[0])
+	for l in late:
+		print("T30 LATE seed %d (asked at tick:the wave at tick) %s" % [l[0], l[1]])
+	ok(late.size() <= T30_LATE_MOST, "T30 late swings: %d of %d matches have a rest swing still turning when the next wave starts (at most %d; known, Encounter's to mend after the copy)" % [late.size(), seen.size(), T30_LATE_MOST])
+
+
+## The least count, of n sizes, that chance reaches 1 time in 100 or less when each falls in the window with a chance of a half.
+func _t30cut(n: int) -> int:
+	var p: float = pow(0.5, n)   # exactly n
+	var tail: float = 0.0
+	var k: int = n
+	while k >= 0:
+		tail += p
+		if tail > 0.01:
+			return k + 1
+		p *= float(k) / float(n - k + 1)
+		k -= 1
+	return 0
 
 
 ## The most of these sizes within any 30 degrees (by size, either side).

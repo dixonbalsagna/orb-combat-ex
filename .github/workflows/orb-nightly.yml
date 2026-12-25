@@ -42,6 +42,80 @@ jobs:
       - name: "Animation check, in Orb's state (real matches through the full scene)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --part=${{ matrix.part }}/5'
 
+  # QA's: the rest swing's sizes over 96 matches, against Game Design's line of half itself (every push reads 8 matches and allows for chance; docs/qa/pending/red-rows).
+  # Three parts of 32 matches side by side, each judging its own matches; the last job adds all 96 up and judges the half, and the late swings.
+  t30-part:
+    name: "Rest swing sizes, part ${{ matrix.part }} of 3 (32 matches), in Orb's full state"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60   # 32 matches at about 55 s each on a runner (run 51821946472) are about 30 minutes; part 1 adds the control's 8
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { part: 1, seeds: '1-32' }
+          - { part: 2, seeds: '33-64' }
+          - { part: 3, seeds: '65-96' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state, as above: the first step after the checkout, and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "Rest swing sizes, negative control (only 45 to 60 degrees offered: the batch row alone must fail)"
+        if: matrix.part == 1
+        run: |
+          out="${RUNNER_TEMP}/t30-narrow.txt"
+          if "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial --only=t30 --t30-narrow > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the row cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL +T30 the batch' "$out"
+          grep -qE '^ *HORDE: [0-9]+ check\(s\), 1 failed' "$out"
+      - name: "Rest swing sizes, this part's matches"
+        if: ${{ !cancelled() }}
+        env:
+          SEEDS: ${{ matrix.seeds }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--t30seeds=$SEEDS" | tee "${RUNNER_TEMP}/t30-part-${{ matrix.part }}.txt"'
+      - name: Keep this part's sizes for the sum
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        with:
+          name: t30-part-${{ matrix.part }}
+          path: ${{ runner.temp }}/t30-part-${{ matrix.part }}.txt
+
+  t30-sum:
+    name: "Rest swing sizes, all 96 matches against the line of half"
+    needs: t30-part
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: The three parts' sizes, together
+        uses: actions/download-artifact@37930b1c2abaa49bbe596cd826c3c89aef350131 # v7.0.0
+        with:
+          pattern: t30-part-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/t30
+      - name: "The batch of 96 against half, and the late swings (at most 8 matches)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- "--t30sum=$RUNNER_TEMP/t30/t30-part-1.txt,$RUNNER_TEMP/t30/t30-part-2.txt,$RUNNER_TEMP/t30/t30-part-3.txt"'
+
   two-games:
     name: Two games on one network, in Orb's full state (${{ matrix.case }})
     runs-on: ubuntu-24.04

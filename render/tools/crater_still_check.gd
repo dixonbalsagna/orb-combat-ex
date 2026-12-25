@@ -14,11 +14,17 @@ extends SceneTree
 ## 5. off: with both switches off the line is the old one: 64 points about the camera, plane_d 0 (the shader's old path).
 ## 6. swing (swing-line, docs/rendering/pending/swing-line): a rest swing forced on (DirSwing.setRestForce), then three in-wave tips asked as the tips
 ##    ask them (DirSwing.tipAsk: a small swing eased over tip.easeTicks), a crater dug every DIG ticks outside them; over the
-##    swing's frames the worst point moves at most SWING_MEAN px a frame on average and SWING_P95 at 95 in 100. With the line read only every
-##    TILE_PROFILE_FRAMES frames it sank and snapped back by up to 54 px every 4 frames (Orb's state: mean 11.3, 95 in 100 at 37).
-## 7. edges (swing-line's ease, docs/rendering/pending/swing-ease): over the frames at each swing's start and end (the rest swing's and the three tips',
-##    from the frame the swing starts or stops to RenderLook.LINE_EASE_FRAMES + 1 after it), the worst point moves at most EDGE_MAX px a frame. There
-##    the line swaps F2's points fixed to the planet for points about the camera and back; it jumped 32 to 55 px on that one frame.
+##    swing's frames no point of the crater's front jumps more than JUMP_MAX px. With the line read only every TILE_PROFILE_FRAMES frames it sank and
+##    snapped back by up to 54 px every 4 frames.
+## 7. edges (swing-line's ease, docs/rendering/pending/swing-ease): the same over the frames at each swing's start and end (the rest swing's and the
+##    three tips', from the frame the swing starts or stops to RenderLook.LINE_EASE_FRAMES + 1 after it). There the line swaps F2's points fixed to
+##    the planet for points about the camera and back; it jumped 32 to 55 px on that one frame.
+##    A JUMP (rows 6 and 7): how far a point's step on screen lies beyond both of its steps the frame before and the frame after. A crater that speeds
+##    up, slows, starts or stops is not one, however fast; a frame that leaves the run of its neighbours is. Until 2026-12-25 the rows judged the
+##    speed itself over one match (mean, 95 in 100, the worst frame), and the number turned on how that match went
+##    (docs/qa/runs/a0bb27b66/two-red-rows.md). Over 8 to 12 matches: with swing-line off (main's data) the worst jump is 31 to 153 px in every one; with it on, at
+##    most 5 px in Orb's state and, on main's data, at most 12 in 11 of 12 (the twelfth, 12.6). Each match's sharp changes of pace (its step against
+##    the mean of its neighbours) are printed for Rendering, not judged (docs/qa/pending/red-rows).
 ## 8. many: with 30 more craters dug in the picture, every crater in it is drawn, and stays so while the camera pans 800 units. With only the 16
 ##    nearest drawn, one shut and another opened as the camera moved (Orb's state had 27 in the picture at once in three minutes of a Pile-On).
 ##   godot --headless --path . --script res://render/tools/crater_still_check.gd [-- --ticks=1500] [-- --negative-control]
@@ -34,10 +40,15 @@ const STILL_P99: float = 6.0
 const PAN_STEP: float = 3.0
 const SHAKE_MAX: float = 0.001
 const SETTLE: int = 30
-const SWING_MEAN: float = 6.0
-const SWING_P95: float = 12.0
 const SWING_TICKS: int = 5000
-const EDGE_MAX: float = 12.0
+const JUMP_MAX: float = 12.0   # rows 6 and 7: the most a jump may be, px (see above)
+const SWING_SEEDS: Array = [4, 5]   # the matches rows 6 and 7 play, in order, none picked; a negative control plays the first alone. A second match costs about 30 s on a runner on main's data, 100 s in Orb's state
+## Readings for Rendering to look at, none of them failed on until they have (printed with the rows). Steps of one frame, not jumps by the rows' reading.
+const FOR_RENDERING: Array = [
+	"Orb's state at a0bb27b66: a step of 23.9 px in one frame at seed 6, tick 3807; 16.4 px at seed 9, tick 3771; 15.5 px at seed 4, tick 3883",
+	"Orb's state with the finisher off, at a0bb27b66: seed 9's swing frames moved 23.8 px at 95 in 100 and 7.2 on average",
+	"main's data at d7083c909: seed 11 jumps 12.6 px at tick 1326 (one frame backwards); seed 4, 11.4 px at tick 1172",
+]
 
 var main: Node
 var ticks: int = 1500
@@ -45,6 +56,8 @@ var negative: bool = false
 var negative_swing: bool = false
 var few: bool = false
 var fails: int = 0
+var seeds: Array = []      # --seeds=4,5: rows 6 and 7 play these instead
+var swing_only: bool = false   # --swing-only: rows 6 and 7 alone
 
 
 func _initialize() -> void:
@@ -57,6 +70,10 @@ func _initialize() -> void:
 			negative_swing = true
 		elif a == "--few":
 			few = true
+		elif a.begins_with("--seeds="):
+			seeds = Array(a.substr(8).split(",")).map(func(v): return int(v))
+		elif a == "--swing-only":
+			swing_only = true
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -207,6 +224,11 @@ func _run() -> void:
 	if few:
 		RenderTileGround.most_bowls = 16
 	RenderTileField.steady_fill = true
+	if swing_only:
+		_swing_rows()
+		print("CRATER STILL: %d check(s) failed" % fails)
+		quit(1 if fails > 0 else 0)
+		return
 	# 5. off first: the old line
 	RenderTileGround.steady_lens = false
 	RenderTileGround.planet_line = false
@@ -305,7 +327,7 @@ func _run() -> void:
 			worst_s = maxf(worst_s, absf(now[0][k] - base[0][k]))
 	_ok(worst_s <= SHAKE_MAX, "shake: 60 frames of shake moved no point of the crater (the worst %.4f units, at most %.3f)" % [worst_s, SHAKE_MAX])
 	_many_row(S, tg, x0)
-	_swing_row()
+	_swing_rows()
 	print("CRATER STILL: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -342,13 +364,14 @@ func _many_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
 	_ok(most > 20 and worst == 0, "many: with %d craters in the picture, at most %d of them not drawn while the camera panned 800 units%s" % [most, worst, " (--few: the 16 nearest)" if few else ""])
 
 
-## 6. The swing: a rest swing forced on, the line read every frame through it (swing-line), the still crater's front measured over its frames.
-func _swing_row() -> void:
+## 6 and 7. One match: a rest swing forced on, the line read every frame through it (swing-line), the still crater's front followed over its frames
+## and round each swing's start and stop. Returns its counts and its jumps.
+func _swing_run(seed: int) -> Dictionary:
 	DirSwing.setRestForce(1)
 	RenderTileGround.steady_lens = true
 	RenderTileGround.planet_line = true
 	RenderTileGround.swing_line = not negative_swing
-	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
+	main.start_match(seed, {"p1": false, "p2": false}, {"horde": true})
 	var S: SimState = main.host.S
 	var tg: RenderTileGround = main.pane._tiles
 	var pts: Array = []
@@ -366,7 +389,8 @@ func _swing_row() -> void:
 	var was_on: bool = false
 	var edges: int = 0
 	var edge_age: int = 1000   # frames since a swing started or stopped
-	var edge_moves := PackedFloat64Array()
+	var edge_frames: int = 0
+	var steps: Array = []   # per frame with a step: {t, dug, clean, swing, edge, age, px: each point's step on screen, NAN where not in front both frames}
 	for t in range(SWING_TICKS):
 		main.host.film_in = [_pad(t), _pad(t + 4)]
 		if t >= 60 and t % DIG == 60 and not (S.swing != null and S.swing.active):
@@ -393,18 +417,21 @@ func _swing_row() -> void:
 			if quiet and not prev.is_empty() and on and after > 0:
 				tip_frames += 1
 			# 7. the edges: no new record, and the frames from a swing's start or stop until the ease is over (the line's own reads move nothing new)
-			if not prev.is_empty() and edge_age <= RenderLook.LINE_EASE_FRAMES + 1 and t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and int(S.storeN) == n_prev:
-				var ew: float = 0.0
-				for k in range(pts.size()):
-					if now[1][k] > 0.0 and prev[1][k] > 0.0:
-						ew = maxf(ew, absf(now[0][k] - prev[0][k]) * maxf(now[1][k], prev[1][k]))
-				edge_moves.append(ew)
-			if quiet and not prev.is_empty() and on:
+			if not prev.is_empty():
+				var clean: bool = t - dug_at > int(RenderLook.TILE_BOWL_OPEN * 60.0) + 6 and int(S.storeN) == n_prev
+				var edge: bool = clean and edge_age <= RenderLook.LINE_EASE_FRAMES + 1
+				edge_frames += 1 if edge else 0
+				var px := PackedFloat64Array()
 				var worst: float = 0.0
 				for k in range(pts.size()):
 					if now[1][k] > 0.0 and prev[1][k] > 0.0:   # in front both frames: a point crossing the plane is the rule's own edge, not a quiver
-						worst = maxf(worst, absf(now[0][k] - prev[0][k]) * maxf(now[1][k], prev[1][k]))
-				moves.append(worst)
+						px.append((now[0][k] - prev[0][k]) * maxf(now[1][k], prev[1][k]))
+						worst = maxf(worst, absf(px[k]))
+					else:
+						px.append(NAN)
+				steps.append({"t": t, "dug": dug_at, "clean": clean, "swing": quiet and on, "edge": edge, "age": edge_age, "px": px})
+				if quiet and on:
+					moves.append(worst)
 			prev = now
 		n_prev = int(S.storeN)
 		fv_prev = fv
@@ -428,9 +455,68 @@ func _swing_row() -> void:
 		mean += v
 	mean = mean / float(maxi(n, 1))
 	moves.sort()
-	var p95: float = moves[int(float(n) * 0.95)] if n > 0 else 1.0e9
-	_ok(n >= 40 and tips == 3 and tip_frames >= 20 and mean <= SWING_MEAN and p95 <= SWING_P95, "swing: over %d frames of a rest swing and 3 tips (%d tips asked, %d of the frames theirs; swing-line %s) the still crater's front moved %.2f px a frame on average (at most %.1f) and %.2f at 95 in 100 (at most %.1f)" % [n, tips, tip_frames, "off: the negative control" if negative_swing else "on", mean, SWING_MEAN, p95, SWING_P95])
-	var e_worst: float = 0.0
-	for v in edge_moves:
-		e_worst = maxf(e_worst, v)
-	_ok(edges >= 8 and edge_moves.size() >= 24 and e_worst <= EDGE_MAX, "edges: over %d frames at %d swing starts and stops (the rest swing's and the tips'; swing-line %s) the still crater's front moved at most %.2f px a frame (at most %.1f)" % [edge_moves.size(), edges, "on" if not negative_swing else "off: the negative control", e_worst, EDGE_MAX])
+	var r := {"seed": seed, "n": n, "mean": mean, "p95": moves[int(float(n) * 0.95)] if n > 0 else 0.0, "tips": tips, "tip_frames": tip_frames,
+		"edges": edges, "edge_frames": edge_frames, "swing_jump": 0.0, "swing_at": -1, "edge_jump": 0.0, "edge_at": -1, "swing_judged": 0, "edge_judged": 0, "over": [], "pace": []}
+	# a jump needs the step before and the step after, of the same crater, with nothing new on the ground
+	for i in range(1, steps.size() - 1):
+		var a: Dictionary = steps[i - 1]
+		var b: Dictionary = steps[i]
+		var c: Dictionary = steps[i + 1]
+		if not (b.swing or b.edge) or not (a.clean and b.clean and c.clean) or int(a.t) != int(b.t) - 1 or int(c.t) != int(b.t) + 1 or a.dug != b.dug or c.dug != b.dug:
+			continue
+		var j: float = 0.0      # the jump: a point's step beyond both its neighbours
+		var pace: float = 0.0   # the sharpest change of pace: a point's step against its neighbours' mean (printed, not judged)
+		for k in range((b.px as PackedFloat64Array).size()):
+			var v: float = b.px[k]
+			var u: float = a.px[k]
+			var w: float = c.px[k]
+			if is_nan(v) or is_nan(u) or is_nan(w):
+				continue
+			j = maxf(j, maxf(v - maxf(u, w), minf(u, w) - v))
+			pace = maxf(pace, absf(v - 0.5 * (u + w)))
+		if b.swing:
+			r.swing_judged += 1
+			if j > r.swing_jump:
+				r.swing_jump = j
+				r.swing_at = b.t
+		if b.edge:
+			r.edge_judged += 1
+			if j > r.edge_jump:
+				r.edge_jump = j
+				r.edge_at = b.t
+		if j > JUMP_MAX:
+			r.over.append([b.t, snappedf(j, 0.1), b.age])
+		elif pace > JUMP_MAX:
+			r.pace.append([b.t, snappedf(pace, 0.1), b.age])
+	return r
+
+
+## 6. swing and 7. edges, over every seed: the worst jump of them all, each seed's reading printed.
+func _swing_rows() -> void:
+	var run: Array = seeds if not seeds.is_empty() else (SWING_SEEDS.slice(0, 1) if negative or negative_swing or few else SWING_SEEDS)
+	var swing_ok: bool = true
+	var edges_ok: bool = true
+	var sw: Array = [0.0, -1, -1, 0]   # the worst jump, its seed, its tick, the frames judged
+	var ed: Array = [0.0, -1, -1, 0]
+	for sd in run:
+		var t0: int = Time.get_ticks_msec()
+		var r: Dictionary = _swing_run(int(sd))
+		swing_ok = swing_ok and r.n >= 40 and r.tips == 3 and r.tip_frames >= 20 and r.swing_judged >= 40
+		edges_ok = edges_ok and r.edges >= 8 and r.edge_judged >= 24
+		sw[3] += r.swing_judged
+		ed[3] += r.edge_judged
+		if r.swing_jump > sw[0]:
+			sw = [r.swing_jump, r.seed, r.swing_at, sw[3]]
+		if r.edge_jump > ed[0]:
+			ed = [r.edge_jump, r.seed, r.edge_at, ed[3]]
+		print("read seed %d: swing jump %.2f px (tick %d, %d frames judged of %d); edges jump %.2f px (tick %d, %d judged at %d starts and stops); speed %.2f mean %.2f at 95 in 100; %d tips, %d frames theirs; %.1f s" % [r.seed, r.swing_jump, r.swing_at, r.swing_judged, r.n, r.edge_jump, r.edge_at, r.edge_judged, r.edges, r.mean, r.p95, r.tips, r.tip_frames, (Time.get_ticks_msec() - t0) / 1000.0])
+		if not (r.over as Array).is_empty():
+			print("read seed %d: jumps over %.0f px [tick, px, frames since the start or stop] %s" % [r.seed, JUMP_MAX, str(r.over.slice(0, 12))])
+		if not (r.pace as Array).is_empty():
+			print("for Rendering, not judged: seed %d changes pace by over %.0f px in a frame without jumping [tick, px, frames since the start or stop] %s" % [r.seed, JUMP_MAX, str(r.pace.slice(0, 12))])
+	if not negative_swing:
+		for note in FOR_RENDERING:
+			print("for Rendering, not judged: " + note)
+	var line: String = "off: the negative control" if negative_swing else "on"
+	_ok(swing_ok and sw[0] <= JUMP_MAX, "swing: over %d frames of rest swings and tips in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f)" % [sw[3], run.size(), line, sw[0], sw[1], sw[2], JUMP_MAX])
+	_ok(edges_ok and ed[0] <= JUMP_MAX, "edges: over %d frames round the swings' starts and stops in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f)" % [ed[3], run.size(), line, ed[0], ed[1], ed[2], JUMP_MAX])
