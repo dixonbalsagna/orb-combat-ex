@@ -22,6 +22,49 @@
       "type": "boolean",
       "description": "ADR 0015, buildings collide: the contact rule for every body, depth on or off; with depth off at the line's own depth (Simulation, sim/core/fighter.gd contactLine; sim/core/swing.gd's stop-short). A setup may set its own \"walls\". Optional: absent is off."
     },
+    "wayOut": {
+      "type": "object",
+      "required": [
+        "afterTicks",
+        "bhPerSec",
+        "turns",
+        "stickDead",
+        "dropBh"
+      ],
+      "properties": {
+        "afterTicks": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "Live ticks inside a standing building, since the body could move, before the walk-out can take it."
+        },
+        "bhPerSec": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The walk-out's pace, in body heights a second."
+        },
+        "turns": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "The times a body may turn back along the line and keep control."
+        },
+        "stickDead": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "A stick under this asks for no way."
+        },
+        "dropBh": {
+          "type": "number",
+          "minimum": 0,
+          "description": "The walk-out never takes a body near the ground past a face where the ground falls more than this under it, in body heights."
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "description": "Optional. The way out of a building with walls on (Simulation, sim/core/fighter.gd wayOut)."
+    },
     "maxBhPerSec": {
       "type": "number",
       "exclusiveMinimum": 0,

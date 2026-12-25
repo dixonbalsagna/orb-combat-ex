@@ -527,11 +527,10 @@ static func contact(S: SimState, f, x0: float, y0: float, z0: float) -> void:
 ## step this tick, from (x0, y0) to where he now is, is swept against the standing buildings along it (World's sweep). At a
 ## side face (an end, or a turned footprint's side where the line meets it) the part of his step along the line stops there,
 ## and the part up or down goes on, so he slides up or down the wall and over it by flying up; on a roof he stands; the
-## underside holds him where they met. Three passes at most. His velocity loses only its part into the face. A body that
-## starts inside one leaves by the nearest way out at that depth (either end along the line, or the roof), as depth.md's
-## rule puts it out by its nearest face: depth never moves here. A pack body a swing is easing out (SimSwing._packOut) is
-## left to the swing while it turns. His own movement never breaks a building. True when it moved him: where it meets nothing,
-## it leaves him to the bit as he was.
+## underside holds him where they met. Three passes at most. His velocity loses only its part into the face. A building he
+## starts inside is no wall to him: he walks or flies through it any way, and it is a wall again once he is clear; wayOut
+## (below) sees that nobody stays in one. Depth never moves here. His own movement never breaks a building. True when it
+## moved him: where it meets nothing, it leaves him to the bit as he was.
 static var wallsBlind: int = 0   # tests only (walls_check --negative-control): 1, the line contact meets nothing
 
 
@@ -543,36 +542,21 @@ static func contactLine(S: SimState, f, x0: float, y0: float) -> bool:
 	var rz: float = SimDepth.rz
 	var list: Array = WorldStructures.along(S, x0, f.x, rx)
 	if list.is_empty():
+		wallsForget(f)
 		return false
 	var z: float = f.z
-	var skip: bool = S.hordeOn and f.hd != null and f.hd.kind != 0 and S.swing != null and S.swing.active
 	var px: float = x0
 	var py: float = y0
 	var tx: float = f.x
 	var ty: float = f.y
 	var clear: bool = false
 	for pass_ in range(3):
-		var h: Dictionary = WorldStructures.sweep(S, list, px, py, z, tx, ty, z, rx, ry, rz, skip)   # the sweep's point is his feet, as f.y is
+		var h: Dictionary = WorldStructures.sweep(S, list, px, py, z, tx, ty, z, rx, ry, rz, true)   # the sweep's point is his feet, as f.y is; a building the pass starts inside is left out
 		if not h.hit:
 			clear = true
 			break
 		var b = S.buildings[h.b]
 		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + SimDepth.SKIN
-		if float(h.t) <= 0.0:   # he starts inside it: out by the nearest clear way at this depth, an end or the roof
-			lineWayOut(S, px, py, z)
-			if outY != py:
-				py = outY
-				ty = maxf(ty, outY)
-				if f.vy < 0.0:
-					f.vy = 0.0
-			else:
-				var out: float = 1.0 if SimWrap.sdx(px, outX) >= 0.0 else -1.0   # the way out along the line
-				px = outX
-				tx = px
-				if f.vx * out < 0.0:
-					f.vx = 0.0
-			list = WorldStructures.along(S, px, tx, rx)   # where he is now
-			continue
 		var dir: float = 1.0 if SimWrap.sdx(px, tx) >= 0.0 else -1.0   # this pass's way along the line
 		px = h.x
 		py = h.y
@@ -595,7 +579,118 @@ static func contactLine(S: SimState, f, x0: float, y0: float) -> bool:
 	var moved: bool = f.x != tx or f.y != ty
 	f.x = tx
 	f.y = ty
-	return moved
+	return wayOut(S, f, x0, y0) or moved
+
+
+## The way out of a building (ADR 0015; the EP's rule of 2026-12-25; data/combat/depth.json wayOut). A body inside one at
+## the line may walk or fly out of it any way (contactLine). This is for a body that comes to inside one after a knock or a
+## throw: stepFighter marks it (wallIn -1) while it is launched, down or juggled. A body put inside any other way (a spawn,
+## an exchange's placement, a rush's end) keeps wallIn 0 and is put out on the same tick (DirWalls), as before. Once inside
+## with its mark, wallIn is 1 and the live ticks it has been able to move: free or charging, not stunned, and no swing easing
+## it out. For wayOut.afterTicks of them nothing more happens. After them, while
+## he holds his way out (a side along the line, or up onto the roof) it is his own motion, never less than the walk-out's
+## pace; he may turn back wayOut.turns times. Otherwise (no stick, a stick down, a turn too many, or a way that runs into
+## another building or off an edge) he is walked the nearest open way at that pace. So nobody stays in a building, and a
+## walk-out never takes a body through a second one or off an edge. Clear of every building, the count is forgotten.
+## x0, y0: where the tick found him. True when it moved him.
+static func wayOut(S: SimState, f, x0: float, y0: float) -> bool:
+	var z: float = f.z
+	var near: Array = WorldStructures.near(S, f.x, SimDepth.rx + 400.0)
+	if _lineIn(S, near, f.x, f.y, z) == null:
+		wallsForget(f)
+		return false
+	if f.state != "free" and f.state != "charging":
+		return false   # held in an exchange, or falling: the mark he has stays
+	if f.wallIn == 0:
+		return false   # not knocked or thrown in: a placement (a spawn, an exchange, a rush's end), which DirWalls puts out this tick
+	if f.wallIn < 0:
+		f.wallIn = 1   # he comes to inside one: the count starts
+	if f.stunTicks > 0 or (S.hordeOn and f.hd != null and f.hd.kind != 0 and S.swing != null and S.swing.active):
+		return false   # he can't move, or a swing is easing him out: the count waits
+	f.wallIn += 1
+	var late: bool = f.wallIn - 1 > SimDepth.outAfter
+	var mx: float = f.input.mx
+	var my: float = f.input.my
+	var side: int = 1 if mx > SimDepth.outDead else (-1 if mx < -SimDepth.outDead else 0)
+	var up: bool = my > SimDepth.outDead and my >= absf(mx)
+	if side != 0:
+		if late and f.wallSide != 0 and side != f.wallSide:
+			f.wallTurns += 1
+		f.wallSide = side
+	if not late:
+		return false
+	near = WorldStructures.near(S, x0, SimDepth.rx + 400.0)
+	var way: int = 0   # the way he is making for: -1 or 1 along the line, 0 up
+	var held: bool = f.wallTurns <= SimDepth.outTurns and (up or (side != 0 and not is_nan(_sideOut(S, near, x0, y0, z, side))))
+	if held:
+		way = 0 if up else side
+	else:   # the nearest open way
+		var best: float = _roofOver(S, near, x0, y0, z) - y0
+		for d in [-1, 1]:
+			var ex: float = _sideOut(S, near, x0, y0, z, d)
+			if not is_nan(ex) and absf(SimWrap.sdx(x0, ex)) < best:
+				best = absf(SimWrap.sdx(x0, ex))
+				way = d
+		if way != 0:
+			f.wallSide = way
+	var pace: float = SimDepth.outSpeed
+	var step: float = pace * SimConst.DT
+	if way == 0:
+		if f.y - y0 >= step:
+			return false   # his own climb is as fast
+		if not held:
+			f.x = x0
+			f.vx = 0.0
+		f.y = y0 + step
+		f.vy = maxf(f.vy, pace)
+	else:
+		if SimWrap.sdx(x0, f.x) * float(way) >= step:
+			return false
+		if not held:
+			f.y = y0
+			f.vy = 0.0
+		f.x = SimWrap.wrap(x0 + float(way) * step)
+		f.vx = float(way) * pace
+	return true
+
+
+## Forget the count of a way out (a body clear of every building, or sent or knocked: it counts again from nothing).
+static func wallsForget(f) -> void:
+	f.wallIn = 0
+	f.wallSide = 0
+	f.wallTurns = 0
+
+
+## The first place past the buildings a body at strip (x, y), depth z, is inside, going way (-1 or 1) along the line; NAN
+## when that way runs into a building it isn't in, or takes a body near the building's base off ground that falls more than
+## wayOut.dropBh under it (read just past the face and a half width on). Reads only.
+static func _sideOut(S: SimState, near: Array, x: float, y: float, z: float, way: int) -> float:
+	var b0 = _lineIn(S, near, x, y, z)
+	var px: float = x
+	for k in range(8):
+		var b = _lineIn(S, near, px, y, z)
+		if b == null:
+			break
+		SimBox.span(b, z, SimDepth.rx, SimDepth.rz)
+		px = SimWrap.wrap(b.x + (SimBox.hi + SimDepth.SKIN if way > 0 else SimBox.lo - SimDepth.SKIN))
+	if _lineIn(S, near, px, y, z) != null or WorldStructures.sweep(S, near, x, y, z, px, y, z, SimDepth.rx, SimDepth.ry, SimDepth.rz, true).hit:
+		return NAN
+	if b0 != null and y - WorldStructures.baseY(S, b0) <= SimDepth.outDrop:   # near its base, not flying high in it
+		var low: float = minf(WorldTerrain.groundY(S, px, z), WorldTerrain.groundY(S, SimWrap.wrap(px + float(way) * SimDepth.rx), z))
+		if low < y - SimDepth.outDrop:
+			return NAN
+	return px
+
+
+## The height a body at strip (x, y), depth z, would stand at on the highest roof over him; y when nothing is over him. Reads only.
+static func _roofOver(S: SimState, near: Array, x: float, y: float, z: float) -> float:
+	var py: float = y
+	for k in range(8):
+		var b = _lineIn(S, near, x, py, z)
+		if b == null:
+			break
+		py = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + SimDepth.SKIN
+	return py
 
 
 ## The walls: the nearest clear place for a body at strip (x, y) and depth z inside a standing building, the line's depth kept:
@@ -624,12 +719,7 @@ static func lineWayOut(S: SimState, x: float, y: float, z: float) -> void:
 			best = d
 			outX = px
 			outY = y
-	var py: float = y
-	for k in range(8):   # up: onto the highest roof over him
-		var b = _lineIn(S, near, x, py, z)
-		if b == null:
-			break
-		py = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + SimDepth.SKIN
+	var py: float = _roofOver(S, near, x, y, z)   # up: onto the highest roof over him
 	if py - y < best:
 		outX = x
 		outY = py
@@ -1027,6 +1117,11 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 			var gl: float = floorFor(S, f, f.x, f.z, y0, x0, z0)
 			if f.y < gl:
 				f.y = gl
+	elif S.wallsOn and (f.state == "launched" or f.state == "down" or f.state == "juggled"):
+		wallsForget(f)
+		f.wallIn = -1   # knocked or thrown: if he comes to inside a building he walks out of it (wayOut), and the count starts then
+	elif rushed and f.wallIn < 0:
+		f.wallIn = 0   # a rush after it: where it ends is the director's, put out as any rush's end (DirWalls)
 	if S.depthOn:
 		stepDepth(S, f, dt)   # his depth: the director's velocity, his home, the band
 		if not rushed and f.state != "launched" and f.state != "down" and f.state != "juggled":   # (a juggled body meets the buildings by its own sweep: SimJuggle)

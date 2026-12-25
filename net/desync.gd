@@ -170,7 +170,7 @@ static func _digest(S: SimState) -> String:
 ## the slip and the director's integers are read further on, as before. desync_check's coverage row changes each of these on a planet state and
 ## the digest must move.
 const FIGHTER_REST: Array = ["launchPower", "wetT", "ctrlT", "skateV", "skateDir", "skateTv", "boon", "brink", "stunTicks", "wallZ", "rally", "rallied", "rallies",
-	"rallyCool", "breathWear", "id", "sigReadyT", "limbBreaks", "brinkSetups", "brinkOpen", "brinkEx", "flightHits"]
+	"rallyCool", "breathWear", "id", "sigReadyT", "limbBreaks", "brinkSetups", "brinkOpen", "brinkEx", "flightHits", "wallIn", "wallSide", "wallTurns"]
 const ACT_HASHED: Array = ["v2", "guardSince", "dodgeTick", "dodgeCool", "burstCool", "mode", "assist", "formReady", "burstFired", "breakIn", "flow"]   # as SimHash's fighter block lists them
 const RUSH_HASHED: Array = ["off", "end", "arc", "x0", "y0", "dur", "loop", "lr", "lm", "lu", "ls", "px", "py", "pz"]
 const STYLE_HASHED: Array = ["bi", "filled", "label", "leaveT", "shiftAt", "runKind", "runLen", "runMax", "sigLanded"]
