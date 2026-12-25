@@ -31,6 +31,7 @@ const F_B: int = 122         # ... a set piece's building plus 1, or -1 for a mo
 const F_L1: int = 123        # ... the way its last finish went
 const F_L2: int = 124        # ... and the one before
 const F_KAIM: int = 125      # ... a kept right-stick strike's aim as it was let go, plus 1; 0 none
+const F_SAIM: int = 126      # ... a right-stick strike made while the seat couldn't act (DirStick's ST_BUF): its aim, plus 1, and 64 x its direction; 0 none
 
 const STEP_DEG: float = 2.0       # the across line is looked for in steps of this many degrees
 const MARCH_TICKS: int = 90       # ... each at most this many ticks of flight
@@ -121,16 +122,38 @@ static func strikeAim(A) -> int:
 	return int(i.rsAim) if i != null and (i.rsRelease or i.rsHeld) else -1
 
 
-## Once a live tick for a seat with a strike kept behind its blow in hand: the aim as the stick is let go.
+## Once a live tick for a seat with a strike kept behind its blow in hand, or until it can act (stunned, launched, recovering): the aim as the
+## stick is let go. The second kind goes with DirStick's own record of it, or with its refusal.
 static func keepAim(A) -> void:
-	if A.hd.buf != 0 and DirHorde._tg(A, DirHorde.T_KBUF) != 0 and A.input != null and A.input.rsRelease and A.ai == null:
-		DirHorde._ts(A, F_KAIM, int(A.input.rsAim) + 1)
+	var i = A.input
+	if i == null or A.ai != null:
+		return
+	if A.hd.buf != 0 and DirHorde._tg(A, DirHorde.T_KBUF) != 0 and i.rsRelease:
+		DirHorde._ts(A, F_KAIM, int(i.rsAim) + 1)
+	if DirStick._g(A, DirStick.ST_BUF) != 0:
+		if i.rsStart or i.rsHeld or i.rsRelease:
+			DirHorde._ts(A, F_SAIM, int(i.rsAim) + 1 + 64 * int(i.rsDir))
+	elif DirHorde._tg(A, F_SAIM) != 0:
+		DirHorde._ts(A, F_SAIM, 0)
 
 
-## A new press: whatever aim an older one kept goes.
+## What F_SAIM holds for the strike being asked for now; 0 when it isn't that one: it's made on this tick, or its stick is still out, so the
+## stick itself says.
+static func _waited(A) -> int:
+	var i = A.input
+	return DirHorde._tg(A, F_SAIM) if DirStick.asking and i != null and not i.rsStart and not i.rsHeld else 0
+
+
+## The direction, one of four, of the strike being asked for now, or -1: the stick's own.
+static func waitedDir(A) -> int:
+	return _waited(A) / 64 if _waited(A) != 0 else -1
+
+
+## A new press: whatever aim an older one kept goes. One that waited until the seat could act brings its own.
 static func newPress(A) -> void:
-	if DirHorde._tg(A, F_KAIM) != 0:
-		DirHorde._ts(A, F_KAIM, 0)
+	var a: int = _waited(A) % 64
+	if DirHorde._tg(A, F_KAIM) != a:
+		DirHorde._ts(A, F_KAIM, a)
 
 
 # ---------------------------------------------------------------------------------------------------------------- the press: the way

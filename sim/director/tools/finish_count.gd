@@ -27,7 +27,7 @@ func _init() -> void:
 	var bad: int = 0
 	for on_ in which:
 		DirFinish.force = on_
-		var T: Dictionary = {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "missed": [], "upToward": [], "first": [0, 0]}
+		var T: Dictionary = {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "longRun": 0, "missed": [], "upToward": [], "first": [0, 0]}
 		for sd in seeds:
 			_match(int(sd), ticks, T)
 		print("== the aimed finish %s, %d matches of %d ticks, two pads" % ["on" if on_ == 1 else "off", seeds.size(), ticks])
@@ -41,7 +41,7 @@ func _init() -> void:
 			print("  the stick %s: %d finishes: %s" % [h, all, ", ".join(parts)])
 		if not T.upToward.is_empty():
 			print("  up with the stick toward: what the press read, by DirFinish's words (0 at rest, 7 away, 3 toward): %s" % str(T.upToward))
-		print("  %d juggles, %.2f blows each before the finish; bodies hit again after a finish %d; the same way three times running %d of %d" % [int(T.juggles), float(T.catches) / maxf(1.0, float(T.juggles)), int(T.again), int(T.three), int(T.runs)])
+		print("  %d juggles, %.2f blows each before the finish; bodies hit again after a finish %d; the same way three times running %d of %d; the longest run of one way %d" % [int(T.juggles), float(T.catches) / maxf(1.0, float(T.juggles)), int(T.again), int(T.three), int(T.runs), int(T.longRun)])
 		print("  from the blow until it's counted down: %d ticks at the longest; over the limit %d; finished and never counted %d" % [int(T.longest), int(T.late), int(T.uncounted)])
 		print("  planned into something %d, arrived %d %s" % [int(T.into), int(T.arrived), str(T.missed)])
 		for q in range(4):
@@ -154,6 +154,10 @@ func _said(T: Dictionary, habit: String, way: String, m: Array) -> void:
 		T.ways[habit] = {}
 	T.ways[habit][way] = int(T.ways[habit].get(way, 0)) + 1
 	m.append(way)
+	var run: int = 0
+	while run < m.size() and m[m.size() - 1 - run] == way:
+		run += 1
+	T.longRun = maxi(int(T.longRun), run)
 	if m.size() >= 3:
 		T.runs += 1
 		if m[-1] == m[-2] and m[-2] == m[-3]:

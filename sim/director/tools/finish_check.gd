@@ -13,6 +13,7 @@ var failed: int = 0
 var _base: Dictionary = {}   # two seats or one -> [the match, its snapshot]
 var _zAt: float = 0.0   # the depth the scene's body hangs at (a roof's row)
 var only: Array = []
+var _walls: bool = false   # the scenes stand in a match where bodies meet buildings, the front row included
 
 
 func _init() -> void:
@@ -24,7 +25,7 @@ func _init() -> void:
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves]]:
+	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -45,14 +46,15 @@ func _ok(good: bool, what: String) -> void:
 
 ## A match with nobody but seat 0 and one broken body `h` body heights over the ground at `x`, `gap` body heights ahead on the side `face`.
 func _scene(x: float, h: float, face: float = 1.0, tier: float = 1.0, two: bool = false, seed_: int = 21, gap: float = 1.2) -> SimState:
-	if not _base.has(two):   # one match for each number of seats, played 40 ticks once; every scene starts from its snapshot
+	var bk: String = "%s %s" % [two, _walls]
+	if not _base.has(bk):   # one match for each number of seats, played 40 ticks once; every scene starts from its snapshot
 		var B := SimCore.createSim()
-		SimCore.newMatch(B, 21, {"p1": false, "p2": not two}, PLAYS.duplicate(true))
+		SimCore.newMatch(B, 21, {"p1": false, "p2": not two}, PLAYS.duplicate(true).merged({"meet": true, "walls": true} if _walls else {}, true))
 		for _t in range(40):
 			SimCore.step(B, [SimIntent.new(), SimIntent.new() if two else null, null, null, null])
-		_base[two] = [B, NetSnapshot.take(B)]
-	var S: SimState = _base[two][0]
-	NetSnapshot.restore(S, _base[two][1])
+		_base[bk] = [B, NetSnapshot.take(B)]
+	var S: SimState = _base[bk][0]
+	NetSnapshot.restore(S, _base[bk][1])
 	S.game.seed = seed_
 	var R = S.horde
 	R.rest = 0
@@ -752,6 +754,203 @@ func _twice() -> void:
 	for t in range(200):
 		SimCore.step(S2, [SimIntent.new(), null, null, null, null])
 	_ok(h[0] == h[1] and a == str(SimHash.stateHash(S2)) and up == 0, "the same moment twice, and a finish played on from a snapshot in mid-flight: the same hash each")
+
+
+## A right-stick strike made while the seat is stunned goes when it can act, the way the stick pointed as it was let go: let go in the stun it's a
+## flick, which finishes past the cap; still held when the stun ends and let go at level 2, it finishes any body. With the aim not kept the same
+## flicks go wrong. And from a snapshot taken in the stun, after the let-go, the same.
+func _waitedRow() -> void:
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var got: Dictionary = {}
+	var bad: Array = []
+	var differ: int = 0
+	for how in ["let go in the stun", "held to level 2", "the aim not kept"]:
+		got[how] = []
+		for face in [1.0, -1.0]:
+			for w in LEFT5:
+				var sec: int = SimStrikeRead.sector(float(w[1]) * face, float(w[2]))
+				var way: Array = []
+				for again in ([false, true] if how == "let go in the stun" else [false]):
+					var S := _scene(soil, 3.0, face)
+					var A = S.fighters[0]
+					var body = S.fighters[_body(S)]
+					var last: int = 45 if how == "held to level 2" else 3   # the tick the stick is let go
+					if last == 3:
+						DirHorde._ts(body, DirHorde.T_JH, int(DirHorde._jc().capBlows))
+					A.stunTicks = 10
+					var said: String = ""
+					for t in range(150):
+						var i := SimIntent.new()
+						i.rsStart = t == 1
+						i.rsHeld = t >= 1 and t < last
+						i.rsRelease = t == last
+						if t >= 1 and t <= last:
+							i.rsDir = SimStrikeRead.quadrant(float(w[1]) * face, float(w[2]))
+							i.rsAim = sec
+							i.rsLevel = 2 if t - 1 >= 32 else (1 if t - 1 >= 14 else 0)
+						if DirHorde.broken(body):
+							_pin(S, S.fighters.find(body), soil, 3.0)
+							if A.hd.at == 0:
+								A.x = SimWrap.wrap(soil - A.face * 1.2 * BH)
+								A.y = body.y
+							A.vx = 0.0
+							A.vy = 0.0
+						A.ki = 100.0
+						if how == "the aim not kept" and t > last:
+							DirHorde._ts(A, DirFinish.F_SAIM, 0)
+						SimCore.step(S, [i, null, null, null, null])
+						if again and t == last + 2:
+							NetSnapshot.restore(S, NetSnapshot.take(S))
+						for e in _drain(S):
+							if e.type == "cue" and String(e.kind) == "horde_finish" and said == "":
+								said = String(e.text)
+							elif e.type == "cue" and String(e.kind) == "juggle_slam" and said == "":
+								said = "spike"
+						if said != "":
+							break
+					way.append(said)
+				if way.size() == 2 and way[0] != way[1]:
+					differ += 1
+				(got[how] as Array).append(way[0])
+				var want: Array = [w[0]] if w[0] != "toward" else ["across", "into"]
+				if w[0] == "downAway":
+					want.append("into")
+				if not want.has(way[0]):
+					bad.append([how, w[0], way[0]])
+	for how in got:
+		print("      up, up and away, across, down and away, down; both ways round; %s: %s" % [how, str(got[how])])
+	var broke: int = bad.filter(func(q): return q[0] == "the aim not kept").size()
+	bad = bad.filter(func(q): return q[0] != "the aim not kept")
+	_ok(bad.is_empty() and differ == 0, "20 right-stick strikes made in a stun go where the stick pointed at the let-go; %d don't %s; from a snapshot in the stun %d of 10 differ" % [bad.size(), str(bad.slice(0, 5)), differ])
+	_ok(broke > 0, "negative control: with the aim not kept %d of the 10 flicks go another way" % broke)
+
+
+## One B with the stick at rest, 20 to 40 ticks after the break that launched the body, nothing having hit it since (the q-th of a row of them).
+## `mem`: the player's last ways, read and written. The way it finished, "spike", or "" when the body was up again before the blow came.
+func _freshOne(q: int, soil: float, mem: Array) -> Array:
+	var face: float = 1.0 if q % 2 == 0 else -1.0
+	var S := _scene(soil, 1.5 + 0.5 * float(q % 7), face, float(1 + q % 3), false, 300 + q)
+	var A = S.fighters[0]
+	var M = S.fighters[_body(S)]
+	M.hd.phase = 5   # up again and broken here, by a blow of its own, with nothing pinned
+	M.state = "free"
+	DirHorde._break(S, A, M, 1 + q % 3, 0)
+	DirHorde._ts(A, DirFinish.F_L1, mem[0])
+	DirHorde._ts(A, DirFinish.F_L2, mem[1])
+	_drain(S)
+	var hitFirst: int = 0
+	var wait: int = 20 + q % 21
+	for t in range(wait + 80):
+		var i := SimIntent.new()
+		i.sig = t == wait
+		i.sigHeld = t >= wait and t < wait + 2
+		A.ki = 100.0
+		if A.hd.at == 0:   # its striker keeps up with it, as the player does
+			A.x = SimWrap.wrap(M.x - face * 1.2 * BH)
+			A.y = maxf(M.y, SimFighter.floorFor(S, A, A.x, 0.0))
+		SimCore.step(S, [i, null, null, null, null])
+		for e in _drain(S):
+			if e.type != "cue":
+				continue
+			if String(e.kind) == "horde_finish" or String(e.kind) == "juggle_slam":
+				mem[0] = DirHorde._tg(A, DirFinish.F_L1)
+				mem[1] = DirHorde._tg(A, DirFinish.F_L2)
+				return [String(e.text) if String(e.kind) == "horde_finish" else "spike", hitFirst]
+			hitFirst += 1 if String(e.kind) == "horde_juggle" else 0
+	return ["", hitFirst]
+
+
+## B with the stick at rest on a body its break has only just launched, half a second later, as people play it. The pick serves it like any other,
+## never the spike, and one player's finishes don't run on one way. A body that's up again before the blow comes isn't finished: with the finish
+## off, the slam misses the same ones.
+func _fresh() -> void:
+	var soil: float = _soilX(_scene(0.0, 3.0))
+	var n: Dictionary = {}
+	var none: Array = []
+	var hitFirst: int = 0
+	var mem: Array = [0, 0]
+	var run: int = 0
+	var most: int = 0
+	var prev: String = ""
+	for q in range(120):
+		var r: Array = _freshOne(q, soil, mem)
+		hitFirst += int(r[1])
+		if r[0] == "":
+			none.append(q)
+			continue
+		n[r[0]] = int(n.get(r[0], 0)) + 1
+		run = run + 1 if r[0] == prev else 1
+		prev = r[0]
+		most = maxi(most, run)
+	var was: int = DirFinish.force
+	DirFinish.force = 0
+	var slams: int = 0   # the slam as it is without the finish, on the bodies the finish missed
+	for q in none:
+		slams += 1 if _freshOne(q, soil, [0, 0])[0] != "" else 0
+	var control: String = _freshOne(0, soil, [0, 0])[0]
+	DirFinish.force = was
+	_ok(none.size() <= 12 and slams == 0 and control == "spike" and hitFirst == 0 and not n.has("spike") and n.size() >= 3 and most <= 3, "120 Bs with the stick at rest, 20 to 40 ticks after the break and nothing hit in between: %s; the longest run of one way %d; %d bodies were up again first, and with the finish off the slam gets %d of those (and the first of the 120: %s)" % [str(n), most, none.size(), slams, control])
+
+
+## A finish that meets a house (the walls on, and World's reach: brunt.json reachBH) is counted once, when the body stops, and the wave goes on:
+## through a house of the front row, which a hard send breaks and a lighter one passes, and off a taller building stood on the line, which throws it back.
+func _house() -> void:
+	var was: float = float(WorldBrunt.cfg().reachBH)
+	WorldBrunt.cfg()["reachBH"] = 3.0
+	_walls = true
+	var S0 := _scene(0.0, 3.0)
+	for big in [false, true]:   # a front-row house where it stands, then a taller building stood on the line
+		var at: float = -1.0
+		var bi: int = _alongside(S0, big)
+		if bi >= 0:
+			at = SimWrap.wrap(WorldBrunt.nearEdge(S0.buildings[bi], 1.0, 0.0) - 1.8 * BH)
+		else:
+			_ok(false, "no %s with a clear run on this planet" % ("taller building" if big else "front-row house"))
+			continue
+		var bad: Array = []
+		var met: int = 0
+		var ended: int = 0
+		for c in [["toward, lying, a tap", 0.0, "B", 0, 1.0, 0.0, 1.0], ["toward, lying, level 3", 0.0, "S", 3, 1.0, 0.0, 2.0], ["across from 2 bh, level 2", 2.0, "S", 2, 1.0, 0.0, 1.0], ["down and away from 2 bh, a tap", 2.0, "B", 0, 1.0, -1.0, 1.0], ["up and away from 1.5 bh, a tap", 1.5, "B", 0, 1.0, 1.0, 1.0]]:
+			var S := _scene(at, float(c[1]), 1.0, float(c[6]))
+			var z: float = S.buildings[bi].z
+			if big:
+				S.buildings[bi].z = 0.0
+			var hits: Array = []
+			var each := func(S2: SimState, _body2, r: Dictionary) -> void:
+				for e in S2.out.fx:
+					if e.type == "building_hit" and r.blow >= 0:
+						hits.append([String(e.text), S2.tick - 1 - int(r.blow)])
+			var r: Dictionary = _blow(S, at, float(c[1]), String(c[2]), int(c[3]), float(c[4]), float(c[5]), 420, 0, each)
+			S.buildings[bi].z = z
+			var took: int = int(r.down) - int(r.blow)
+			print("      %s, %s: %s, %s, down after %d" % ["a taller building on the line" if big else "a front-row house", c[0], r.way, ", ".join(PackedStringArray(hits.map(func(h): return "%s at %d" % h))) if not hits.is_empty() else "met nothing", took])
+			met += 1 if not hits.is_empty() else 0
+			ended += 1 if not hits.is_empty() and String(hits[-1][0]) != "through" and took - int(hits[-1][1]) <= 2 else 0
+			if r.blow < 0 or r.down < 0 or took > int(DirFinish.cfg().downTicks) or int(r.felled1) != int(r.felled0) + 1 or int(r.up1) != 0 or not (int(r.rest) > 0 or int(r.over) != 0):
+				bad.append(c[0])
+		_ok(bad.is_empty() and met >= 2, "five finishes sent at %s: %d met one, %d ended there; each was counted once, when it stopped, and the wave went on %s" % ["a taller building stood on the line" if big else "a front-row house", met, ended, str(bad)])
+	WorldBrunt.cfg()["reachBH"] = was
+	_walls = false
+
+
+## The first building of its kind (a house whose front is within 3 bh behind the line, or a taller one anywhere) with 2.8 bh of clear, level ground before it.
+func _alongside(S0: SimState, big: bool) -> int:
+	for bi in range(S0.buildings.size()):
+		var b = S0.buildings[bi]
+		var back: float = -b.z - SimBox.halfZ(b)
+		if not b.alive or (WorldBrunt.sizeClass(b) != 0) != big or WorldSettle.noTarget(b.landmark):
+			continue
+		if not big and (back <= float(WorldLanes.body()[2]) or back > 3.0 * BH):
+			continue
+		var edge: float = WorldBrunt.nearEdge(b, 1.0, 0.0)
+		var x: float = SimWrap.wrap(edge - 2.8 * BH)
+		if WorldTerrain.seaAt(S0, x) or absf(WorldTerrain.groundY(S0, x) - WorldTerrain.groundY(S0, edge)) > 0.6 * BH:
+			continue
+		if WorldStructures.along(S0, x, SimWrap.wrap(edge - 1.0), float(WorldLanes.body()[0])).any(func(j): return j != bi and absf(S0.buildings[j].z) - SimBox.halfZ(S0.buildings[j]) <= 3.0 * BH):
+			continue
+		return bi
+	return -1
 
 
 ## The finisher leaves the match, or goes down, while the body flies: it's still counted.

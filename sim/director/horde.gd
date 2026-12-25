@@ -627,7 +627,7 @@ static func _chargeStart(S: SimState, A, big: bool) -> void:
 	_ts(A, T_CK, 2 if big else 1)
 	if _tg(A, T_CS) != 0:
 		_ts(A, T_CS, 0)   # a new charge: none of its light hits shrugged off yet
-	_ts(A, T_CD, (int(A.input.rsDir) if A.input != null else 0) + 1)
+	_ts(A, T_CD, _kdirNow(A) if not big and A.input != null else (int(A.input.rsDir) if A.input != null else 0) + 1)
 	if big:
 		DirBeamMove.strikeBegan(S, A)   # (the stick's own request took its count: DirStick._go)
 	SimFx.cue(S, A, "horde_charge", "start", "B" if big else "stick")
@@ -1200,7 +1200,10 @@ static func _knock(S: SimState, A, M, w: int, kd: int) -> void:
 
 ## The right stick's direction of the press being made, plus 1; 0 a face press.
 static func _kdirNow(A) -> int:
-	return int(A.input.rsDir) + 1 if DirStick.asking and A.input != null else 0
+	if not DirStick.asking or A.input == null:
+		return 0
+	var d: int = DirFinish.waitedDir(A)   # (section 2a: a strike that waited out a stun has the way it was made; -1 with the aimed finish off)
+	return (d if d >= 0 else int(A.input.rsDir)) + 1
 
 
 static func setGraceForce(v: int) -> void:
