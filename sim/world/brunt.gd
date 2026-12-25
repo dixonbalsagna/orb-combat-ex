@@ -60,6 +60,7 @@ const BRUNT_STRINGS: Dictionary = {   # the switches that are words: their value
 const MARK_TOWER: int = -1                 # in Fighter.splashed (a list of building ids): a -1 for each tower this flight went through ...
 const MARK_HOUSE: int = -2                 # ... and a -2 for each house
 const MARK_THROWN: int = -4                # ... and one -4 on a player's throw along the ground, with trench.json plow on: how it meets a crater (WorldContact)
+const MARK_SIZED: int = -1000              # ... and MARK_SIZED minus the plan's trench share in hundredths on a send that carries its own trench size (trench.json sized; WorldContact.trenchShare)
 const MARK_LANDED: int = -5                # ... and one -5 once that thrown body has had its first touch of the ground: a skip off water before it is not one (WorldContact)
 const MARK_ROOF: int = -3                  # ... and one -3 on a launch aimed down into a roof (the roof send)
 const MARK_CAUGHT: int = -6               # ... and one -6 once a body has come off a house of the front row: for the rest of this send the reach meets only what it would go through
@@ -1435,6 +1436,9 @@ static func arm(S: SimState, f, att, plan: Dictionary) -> void:
 	f.meetFace = 0
 	if bool(plan.get("throw", false)) and WorldContact.plowOn():
 		f.splashed.append(MARK_THROWN)
+	var share: float = float(plan.get("trenchShare", 0.0))
+	if share > 0.0 and WorldTrench.sizedOn():
+		f.splashed.append(MARK_SIZED - clampi(roundi(share * 100.0), 1, 200))
 	# a new launch starts a new journey (world/contact.gd) and takes the next launch number, which its events carry
 	f.jContacts = 0
 	f.jT = 0

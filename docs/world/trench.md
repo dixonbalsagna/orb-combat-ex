@@ -84,6 +84,12 @@ The measure that would have caught this is the depth 3 body heights short of the
 
 `leave.rimLift` (3 times the slope's lift at a crater's lip) reads `S.craters` by strip x, and nothing moves that list when the ring turns. After two minutes of a fight, craters it counts as on the line were up to 17 of their own radii to the side (Combat, [the-throw.md](../combat/the-throw.md) section 9). It also triples ordinary uphill ground beside any crater, however shallow. A plowing throw no longer uses it. Every other skid and tumble still does, and so does the `lip` cause on `left_ground`. The cure is to read the planet's store; it changes every match, so it is for after the 26th.
 
+## A send with its own trench size (2026-12-25)
+
+Pile-On's finisher along the ground asks for a trench by the size of the blow (`trenchShare` on the launch plan: 0.5, 0.7, 0.85 or 1 by charge), read when `trench.json` `sized.enabled` is on (the `trench_sized` switch). The trench is the sender's full throw's at their tier, times the share. The body slides to a stop: no roll, no bounce.
+
+Two limits. A trench reaches its depth over a distance, so a slide under about 1,000 units a second stays shallow whatever its share. And a sized slide is shorter than the same plain one, since it neither rolls nor bounces.
+
 ## What it does not do
 
 - **One record for the whole trench** (two ends, forces, kind of touch) is Simulation's record design; this still lays the short pieces.

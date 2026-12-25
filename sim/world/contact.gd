@@ -115,6 +115,7 @@ class Body:
 	var feet: bool = false        # the launch is a knock-back skid (a slide on the feet): a wall ends it with the bump, never the silent halt
 	var z: float = 0.0            # depth (T: the row the ground is read on when depth is on)
 	var rics: int = 0             # Simulation's ricochets in this send's row so far (SimRicochet.inRow): a glance's cap
+	var sized: bool = false       # the send carries its own trench size (trench.json sized): it slides to a stop, no roll and no bounce
 	var swallow: bool = false     # biomes W6: the launch is a MARSH SWALLOW (its first landing is a slam that embeds; the runtime's only)
 
 
@@ -800,7 +801,7 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
 		b.t = 0
 		b.E = WorldCrater.impactEnergy(sp, b.tier, S)   # as _contact keeps it (Fighter.slideE)
 	var info := {"x": b.x, "y": g, "speed": sp, "vn": vn, "vt": vt, "sin2": sin2, "slope": s, "surface": surface, "first": first, "tier": b.tier}
-	if sp <= K_NOTHING:
+	if sp <= K_NOTHING and not (b.sized and sp > K_STOP):
 		info["k"] = "stop"
 		ev.append(info)
 		b.done = true
@@ -849,13 +850,13 @@ static func _land(S: SimState, b: Body, g: float, ev: Array) -> void:
 			b.end = "slam"
 		return
 	var tailNow: bool = forceTumble and (absf(vt) / q < K_ENDBELOW or b.t >= K_MAXT + K_HOLDT)   # past the caps a fast body slides on (no bounce); its tail starts once it is slow (stepContact)
-	var tumbleOnly: bool = bool(K_TUMBLEONLY[surface]) or sp < K_TUMBLEBELOW or tailNow
+	var tumbleOnly: bool = (bool(K_TUMBLEONLY[surface]) or sp < K_TUMBLEBELOW or tailNow) and not b.sized
 	var dir: float = 1.0 if vt >= 0.0 else -1.0
 	if absf(vt) < 1.0e-6:
 		dir = 1.0 if b.vx >= 0.0 else -1.0
 	if not tumbleOnly:
 		var cap: int = _bounceCap(S, b)
-		if sin2 >= K_SKID2 and int(b.bounces) < cap and not forceTumble:
+		if sin2 >= K_SKID2 and int(b.bounces) < cap and not forceTumble and not b.sized:
 			# a bounce: the normal part is reflected with the bounce's keep, the tangent part keeps its share
 			var e: float = float(K_VKEEP[mini(int(b.bounces), K_VKEEP.size() - 1)]) * _gv(S, 2, b.x)
 			var vn2: float = -e * vn
@@ -1076,7 +1077,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	b.vx = dir * vN2 * tv
 	b.vy = 0.0
 	b.slideD += absf(dx)
-	if b.mode == SKID and vN2 < K_SK2TU:
+	if b.mode == SKID and vN2 < K_SK2TU and not b.sized:
 		b.mode = TUMBLE
 		b.tumbleT = 0
 		b.spin = _spinFor(b, dir * vN2)
@@ -1235,6 +1236,7 @@ static func toBody(S: SimState, f) -> Body:
 	b.vN = f.slide
 	b.dir = 1.0 if f.vx >= 0.0 else -1.0
 	b.thrown = f.splashed.has(WorldBrunt.MARK_THROWN)
+	b.sized = trenchShare(f) > 0.0
 	b.bounces = f.bounces
 	b.contacts = f.jContacts
 	b.t = f.jT
@@ -1330,6 +1332,24 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 	_hk = _NO_HOOK
 
 
+## The share of a full throw's trench this send carries (0: none, the trench goes by its speed; trench.json sized).
+static func trenchShare(f) -> float:
+	for v in f.splashed:
+		if v < WorldBrunt.MARK_SIZED and v >= WorldBrunt.MARK_SIZED - 200:
+			return float(WorldBrunt.MARK_SIZED - v) / 100.0
+	return 0.0
+
+
+## [half width, depth, landing force] of a sized slide's trench on ground of this look: the trench rule at the force of the sender's full throw (where a duel's touches), times the send's share; [] when the send
+## carries none. VFX and Audio ask this for f, launched, with by = f.launchBy and look = lookAt(S, x).
+static func sizedTrench(S: SimState, f, by, look: String) -> Array:
+	var share: float = trenchShare(f)
+	if share <= 0.0 or by == null:
+		return []
+	var E: float = WorldCrater.impactEnergy(SimPower.fullSpeed(by), by.tier, S)
+	return [WorldTrench.halfWidth(E, 1.0, look) * share, WorldTrench.depth(E, 1.0, look) * share, E]
+
+
 ## The effects of one skid or tumble tick: the trench (skid only), cracks, dust, the path damage and the speed-lost wear.
 static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 	var E: float = f.slideE
@@ -1338,7 +1358,10 @@ static func _skidEffects(S: SimState, f, by, b: Body, xa: float) -> void:
 	var tierF: float = 1.0 + K_FUR[3] * (by.tier - 1.0)
 	var depth: float = minf(WorldSlide.D_MAX * K_FUR[2], (WorldSlide.D0 + WorldSlide.D_V * K_FUR[0] * b.vN) * tierF) * _gv(S, 4, f.x)
 	var deepThrow: bool = b.thrown and not b.feet and WorldTrench.thrownOn()   # trench.json thrown: all the way to the body
-	if b.mode == SKID and WorldTrench.on():   # trench.json: the mark by the force it landed with, by the ground, and only a scuff under feet
+	var sized: Array = sizedTrench(S, f, by, lookAt(S, f.x)) if b.sized else []
+	if not sized.is_empty():   # trench.json sized: the blow's size, not the speed's, from the first touch to the stop
+		WorldCrater.carveSegment(S, xa, f.x, sized[1], pav, WorldSlide.CRACK0 + WorldSlide.CRACK_E * sqrt(sized[2]), f.z, sized[0], f.slideX0)
+	elif b.mode == SKID and WorldTrench.on():   # trench.json: the mark by the force it landed with, by the ground, and only a scuff under feet
 		var look: String = lookAt(S, f.x)
 		var tw: float = WorldTrench.feetHalfWidth(by.tier, look)
 		var td: float = WorldTrench.feetDepth(by.tier, look)
@@ -1657,7 +1680,11 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
 		pass
 	elif how in ["tumble", "stop"] and f.slideEvt != 0.0 and WorldTrench.on():
 		if not f.slideFeet:   # trench.json: the body lies against a heap on the planet; feet leave none
-			var hp: Array = WorldTrench.heap(E, lookAt(S, f.x))
+			var sz: Array = sizedTrench(S, f, by, lookAt(S, f.x))
+			var hp: Array = WorldTrench.heap(E if sz.is_empty() else float(sz[2]), lookAt(S, f.x))
+			if not sz.is_empty():
+				var share: float = trenchShare(f)
+				hp = [hp[0] * share, hp[1] * share, hp[2] * share]
 			WorldCrater.slideHeap(S, f.x, f.vx if f.vx != 0.0 else 1.0, hp[0], hp[1], hp[2])
 	elif how in ["tumble", "stop"] and f.slideEvt != 0.0:
 		var hw: float = WorldSlide.HW0 + WorldSlide.HW_E * sqrt(E)

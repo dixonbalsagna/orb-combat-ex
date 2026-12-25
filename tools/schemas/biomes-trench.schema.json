@@ -20,7 +20,9 @@
   "plow",
   "_plow",
   "thrown",
-  "_thrown"
+  "_thrown",
+  "sized",
+  "_sized"
  ],
  "properties": {
   "schema": {
@@ -85,6 +87,15 @@
    }
   },
   "_thrown": {
+   "type": "string"
+  },
+  "sized": {
+   "type": "object",
+   "additionalProperties": false,
+   "required": ["enabled"],
+   "properties": { "enabled": { "type": "boolean" } }
+  },
+  "_sized": {
    "type": "string"
   },
   "enabled": {

@@ -114,6 +114,15 @@ static func thrownOn() -> bool:
 	return on() and bool(data().get("thrown", {}).get("enabled", false))
 
 
+static func setSized(on_: bool) -> void:   # the netcode's trial setup (and checks): the sized trench on or off in this process
+	data().get_or_add("sized", {})["enabled"] = on_
+
+
+## A send may carry its own trench size (trench.json sized): a share of a duel's full throw at the sender's tier, whatever the slide's speed (Pile-On's finisher; WorldContact.sizedTrench).
+static func sizedOn() -> bool:
+	return on() and bool(data().get("sized", {}).get("enabled", false))
+
+
 ## What a thrown body's trench keeps at least, to tailBH short of where it stops (trench.json thrown): [half width, depth] in units, by the thrower's form tier and the ground.
 static func thrownFloor(tier: float, look: String) -> Array:
 	var t: Dictionary = data().thrown

@@ -114,6 +114,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				heapRecords(_held(id, on, WorldCraters.globeHeapRecords()))   # a fallen house's rubble as a record at its planet point (the same file's globe.heapRecords): every match on the globe
 			"trench":
 				trench(_held(id, on, WorldTrench.on()))   # a sliding body digs a trench (World's data/biomes/trench.json enabled; stayDown and the rest follow it): every match
+			"trench_sized":
+				WorldTrench.setSized(on)   # a send may carry its own trench size (World's data/biomes/trench.json sized): every match, though only Pile-On's finisher asks for it
 			"slide_out":
 				WorldContact.setSlideOut(on, float(r.get("to", 900.0)))   # a fast body slides out past the journey's caps (World's data/biomes/contact.json tumble.endBelow): every match
 			"people_run":

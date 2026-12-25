@@ -9,6 +9,10 @@
   "liftBH": 3.0
  },
  "_plow": "A player's throw along the ground and a crater in its way (Game Design, rulings-2026-12-22.md, 'Holes in the way of a throw'; docs/world/trench.md). Read only with the trench on. It goes through a hole no deeper than holeShare times its own trench there, its line between the ground around the hole and the trench's floor under it (the loose rim goes), climbing no more than rise (over what the ground around climbs); out of a deeper one it flies no higher than liftBH over the lip. Every other skid meets a crater as before.",
+ "sized": {
+  "enabled": false
+ },
+ "_sized": "A send that carries its own trench size (the launch plan's trenchShare: Game Design, the-throw-in-pile-on.md section 2, 25 December). Read only with the trench on. Its trench is the body row's size at the landing force of the sender's full throw (the fastest send they have at this tier and power), times the share, from the first touch to the stop, whatever the slide's own speed; no scoop, and the heap is scaled the same. Such a body slides to a stop: it neither rolls nor bounces.",
  "thrown": {
   "enabled": true,
   "depthBH": [0.5, 0.7, 0.9, 1.2],

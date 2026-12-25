@@ -594,6 +594,16 @@
       "to": true
     },
     {
+      "id": "trench_sized",
+      "what": "A finisher along the ground digs a trench by the size of the blow, not by how fast the body happens to slide: a charged one tears a far bigger trench than a tapped one, and a stronger fighter a bigger one again.",
+      "owner": "World (data/biomes/trench.json sized; the finisher gives the size)",
+      "file": "data/biomes/trench.json",
+      "path": ["sized", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["trench"]
+    },
+    {
       "id": "plough",
       "what": "A body sliding along the ground tears it open as it goes: the ground breaks right in front of them, they lie in it, and the trench falls away behind them to its full depth. Before, the ground stayed whole under them and the trench opened a few steps behind.",
       "owner": "Rendering (docs/rendering/plough.md; Game Design's ground-that-breaks.md section 1.9)",
