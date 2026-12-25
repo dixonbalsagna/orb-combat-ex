@@ -15,7 +15,8 @@ extends SceneTree
 ## It ends on "TWO GAMES: N check(s) failed" (tools/gate.mjs --verdict reads it). A case that stops half way fails.
 ##
 ## To keep it short, a match is run without its picture and sound (_light) except for the first seconds after anything changes, when
-## every frame is the game's whole frame.
+## every frame is the game's whole frame. A light frame still has the HUD read the match's state, as the game's own frame does: an end
+## a PC learns by a rewind has no event, and only that read tells its HUD.
 
 const HOST_AT := "192.168.1.20"   # stand-ins, as in lan_cards_check: nothing is sent to them
 const JOIN_AT := "192.168.1.7"
@@ -192,7 +193,7 @@ func frames(n: int, until: Callable = Callable()) -> int:
 	return n
 
 
-## main.frame without its picture and sound: the link, a load step, the ticks, the events to the HUD.
+## main.frame without its picture and sound: the link, a load step, the ticks, the events to the HUD and the HUD's read of the state.
 func _light(p: PC) -> void:
 	var m = p.main
 	m.lan_link.poll()
@@ -203,6 +204,7 @@ func _light(p: PC) -> void:
 	m._sync_players()
 	m.ui_hud.refusals(m.host.hub.take_refusals())
 	m._view_events()
+	UiSimBridge.patch(m.ui_hud, m.host.S, m.host.hub)   # main.render_view's: without it an end learned by a rewind never reaches this HUD
 	m.ui_hud.advance(0.0 if m.host.paused else SimConst.DT)
 	m.host.pending_cues.clear()
 
@@ -341,12 +343,20 @@ func cardsUp() -> bool:
 	return both(func(p: PC) -> bool: return p.hud.is_pause_menu_open() and SimCore.ended(p.main.host.S))
 
 
+## Each PC's result card and state, for a result line: which card is missing, and whether that PC's match had ended.
+func cards() -> String:
+	var out: Array = []
+	for p in pc:
+		out.append("%s card %s, ended %s" % [p.name, "up" if p.hud.is_pause_menu_open() else "not up", "yes" if SimCore.ended(p.main.host.S) else "no"])
+	return "; ".join(out)
+
+
 ## A Pile-On run ended: both players down.
 func run_end(label: String) -> void:
 	ctl.endAt = sess(pc[0]).frame + 150
 	changed()
 	await frames(5400, func() -> bool: return pc[0].hud.is_pause_menu_open() and pc[1].hud.is_pause_menu_open())
-	ok(cardsUp(), "%s: the run ends and both result cards come up (%s; %s)" % [label, words(pc[0]), words(pc[1])])
+	ok(cardsUp(), "%s: the run ends and both result cards come up (%s; %s; %s)" % [label, cards(), words(pc[0]), words(pc[1])])
 	ctl.endAt = 1 << 30
 
 
@@ -355,7 +365,7 @@ func ko_end(label: String) -> void:
 	ctl.koAt = sess(pc[0]).frame + 150
 	changed()
 	await frames(1800, func() -> bool: return pc[0].hud.is_pause_menu_open() and pc[1].hud.is_pause_menu_open())
-	ok(cardsUp(), "%s: the K.O. brings up both result cards (%s; %s)" % [label, words(pc[0]), words(pc[1])])
+	ok(cardsUp(), "%s: the K.O. brings up both result cards (%s; %s; %s)" % [label, cards(), words(pc[0]), words(pc[1])])
 	ctl.koAt = 1 << 30
 
 
