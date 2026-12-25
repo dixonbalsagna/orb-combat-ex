@@ -31,9 +31,30 @@ static func data(sp: Dictionary, slot: int) -> Dictionary:
 	return d
 
 
+static var _sizes: Dictionary = {}   # size() by what it depends on: measuring text every frame is not free
+
+
+## The design size, and never narrower than what is written on the chip: the text grows with the Text size setting (and has a floor on a small screen), the design size does not.
 static func size(s: float, compact: bool = false) -> Vector2:
+	var key: Array = [s, compact, UiText.size_mult, UiText.f().get_instance_id(), UiData.t("prompt.inc_closing"), UiData.t("prompt.inc_rush"), UiData.t("prompt.inc_lost")]
+	if _sizes.has(key):
+		return _sizes[key]
 	var base: Vector2 = COMPACT if compact else FULL
-	return Vector2(maxf(base.x * s, base.x * 0.8), maxf(base.y * s, base.y * 0.8))
+	var out := Vector2(maxf(base.x * s, base.x * 0.8), maxf(base.y * s, base.y * 0.8))
+	var fs2: int = UiText.px(16.0, s)
+	if not compact:
+		out.y = maxf(out.y, float(UiText.px(30.0, s)) * 1.45)   # two lines, one over the other, at the largest text
+	# the longest countdown and its unit; "~10.0" is what an estimate just under ten seconds reads
+	var line: float = UiText.width("~10.0", UiText.px(25.0 if compact else 30.0, s)) + 3.0 * s + UiText.width("s", fs2)
+	if not compact:
+		line = maxf(line, UiText.width(UiData.t("prompt.inc_lost"), fs2))
+		for word in ["prompt.inc_closing", "prompt.inc_rush"]:   # the word, the distance and its height mark
+			line = maxf(line, UiText.width(UiData.t(word), fs2) + 8.0 * s + maxf(UiText.width("888", fs2), UiText.width("1.2k", fs2)) + 8.0 * s)
+	out.x = maxf(out.x, out.y * 1.05 + line + out.y * 0.2)   # the arrow's square at the left, a margin at the right
+	if _sizes.size() > 64:
+		_sizes.clear()   # (a window being dragged makes a new scale at every step)
+	_sizes[key] = out
+	return out
 
 
 ## The countdown as text: one decimal under ten seconds, whole seconds above; "~" in front when the arrival is an estimate.

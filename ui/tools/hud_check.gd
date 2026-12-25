@@ -9417,6 +9417,40 @@ func _incoming_rules() -> void:
 	layer.queue_redraw()
 	await process_frame
 	await process_frame
+	# Every line stays inside its chip, at every Text size (the countdown's "s" hung out of the small one).
+	var was_mult: float = UiText.size_mult
+	var spill: Array = []
+	var lines_drawn: int = 0
+	for mult in [1.0, 1.25, 1.5]:
+		UiText.size_mult = mult
+		for s in [0.8, 1.0, 1.5]:
+			for compact in [false, true]:
+				for kind in ["aimed", "closing", "lost"]:
+					var one: Dictionary = (e_aimed if kind == "aimed" else e_est).duplicate()
+					one["compact"] = compact
+					one["lost"] = kind == "lost"
+					one["text"] = "975"
+					one["eta_text"] = "" if kind == "lost" else UiIncoming.eta_text(9.96, kind == "aimed")
+					layer.size = UiIncoming.size(s, compact)
+					layer.painter = func(ci: CanvasItem) -> void:
+						UiText.boxes.clear()
+						UiText.boxing = true
+						UiIncoming.draw(ci as Control, hub, one, s, {})
+						UiText.boxing = false
+					layer.sig = [mult, s, compact, kind]
+					layer.queue_redraw()
+					await process_frame
+					await process_frame
+					var room := Rect2(Vector2.ZERO, layer.size)
+					for b in UiText.boxes:
+						lines_drawn += 1
+						var r: Rect2 = b["rect"]
+						var base: float = r.position.y + UiText.ascent(int(b["fs"]))   # (where the letters stand; the font's own box is taller than them)
+						if r.position.x < -0.5 or r.end.x > room.end.x + 0.5 or base > room.end.y or base - float(b["fs"]) * 0.72 < 0.0:
+							spill.append("%s %.2f %.1f %s '%s' %.0f past %.0f" % [kind, mult, s, "small" if compact else "full", b["text"], r.end.x, room.end.x])
+	UiText.size_mult = was_mult
+	UiText.boxes.clear()
+	_ok(lines_drawn > 100 and spill.is_empty(), "incoming: every line is inside its chip at each Text size, small and full (%d lines; %s)" % [lines_drawn, str(spill.slice(0, 4))])
 	layer.queue_free()
 	_ok(kinds_drawn["n"] >= 5, "incoming: all four looks and the compact chip draw")
 	# In the HUD: the chip node, the countdown's redraws, reduced motion, going back to the ordinary pointer, and reading without writing.
