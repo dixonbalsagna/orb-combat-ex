@@ -513,6 +513,10 @@ static func _new_meet(e) -> bool:
 ##                  One shake per body and building until it has let go for MEET_LET_GO_TICKS (_new_meet: the last tick of each contact is remembered)
 ## [] for any other event, and for all of them with switches.hapticImpact off (the one exception is the cue stick_stage, below, behind its own switch). Reads only the event (stage_event_requests keeps the last stage each pad was told).
 static func event_requests(e) -> Array:
+	return _seated(_event_requests(e))
+
+
+static func _event_requests(e) -> Array:
 	if String(e.type) == "cue" and String(e.kind) == "stick_stage":
 		return stage_event_requests(e)
 	if String(e.type) == "cue" and String(e.kind) == "stick_full_send":
@@ -890,6 +894,15 @@ static func push_share(point: float, pusher_is_firer: bool) -> float:
 ## `firer` is the slot that fired the struggle's first beam (the `beam_struggle` cue's actor, whose hands are the point's 0), which the
 ## host keeps; -1 if unknown (the surge's actor is then taken as the firer). A beam_stray and every other cue rumble nothing.
 static func requests(name: String, actor: int, target: int, text: String, amount: float, firer: int = -1, source: String = "") -> Array:
+	return _seated(_cue_requests(name, actor, target, text, amount, firer, source))
+
+
+## Only a person's seat has a pad: whatever the event names (a pack body is a slot over 1), no request leaves here for anyone else. Both ways in (requests, event_requests) go through it.
+static func _seated(out: Array) -> Array:
+	return out.filter(func(r): return int(r["slot"]) >= 0 and int(r["slot"]) <= 1)
+
+
+static func _cue_requests(name: String, actor: int, target: int, text: String, amount: float, firer: int, source: String) -> Array:
 	match name:
 		"stick_refused":
 			# Encounter's cue when it drops a stick request it cannot start (busy, stunned, in a struggle): actor = the presser. The truth, told as soon as the director knows.
