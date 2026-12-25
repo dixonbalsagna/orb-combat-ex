@@ -31,8 +31,8 @@ func _go() -> void:
 	pc = [await _make("host", 0, HOST_AT)]
 	if lan:
 		pc.append(await _make("joiner", 1, JOIN_AT))
-	for p in pc:
-		p.main.get_viewport().audio_listener_enable_2d = true   # each PC stands in a SubViewport, which plays no 2D sound of itself
+	pc[0].main.get_viewport().audio_listener_enable_2d = true   # each PC stands in a SubViewport, which plays no 2D sound of itself
+	# (the joiner's is switched on in _lan(): until then it runs a match of its own behind the one-player walk, whose wind is no fault)
 	if fails == was:
 		await _solo(pc[0])
 		if lan:
@@ -267,7 +267,7 @@ func _lan() -> void:
 	var h: PC = pc[0]
 	var j: PC = pc[1]
 	ctl.keep = true
-	# the friend leaves, then the host; and the other way round
+	j.main.get_viewport().audio_listener_enable_2d = true   # the friend leaves, then the host; and the other way round
 	for c in [[1, "the friend leaves"], [0, "the host leaves"]]:
 		var goer: PC = pc[int(c[0])]
 		var stays: PC = pc[1 - int(c[0])]
