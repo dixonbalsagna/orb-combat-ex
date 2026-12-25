@@ -473,6 +473,8 @@ func _lifted(side: int) -> bool:
 
 
 const MAP_COLUMN_MOST := 0.25   # the planet map's height, at most, as a share of the screen's
+const ROW_LOWEST := 0.45        # the prompt row ends no lower than this share of the screen's height: below it the fighters are. Where the map would push it lower (larger text, a bigger map picked, a small window) the map gives up the difference; the cards and the control list under it stay where the whole map would have put them
+const MAP_LEAST := 40.0         # ... and is never made smaller than this for the row's sake, px
 var col_cap: float = 0.0   # split_fit: the edge columns (plates, cards, prompts, legend) are no wider than this while a 70/30 split is on (0: no cap)
 
 
@@ -486,9 +488,14 @@ func _landscape() -> void:
 	plate[1] = Rect2(safe.end.x - col_w, safe.position.y, col_w, ph)
 	var sil_w: float = 120.0 * s if silhouette_on else 0.0
 	var sil_h: float = 168.0 * s
+	var map_given: float = 0.0   # what the map gave up for the row: the column under it does not move up into it
 	var md: float = 0.0 if (map_drawn == "" or touch_ui) else UiPlanetMap.diameter(vp, map_drawn)
 	if md > 0.0:
 		md = maxf(minf(md, floorf(vp.y * MAP_COLUMN_MOST)) - map_trim, 0.0)   # the column under it still has the cards, the prompts and the legend to hold
+		var above_row: float = floorf(vp.y * ROW_LOWEST - (plate[0].end.y + gap) - maxf(40.0 * s, 30.0) - gap)   # what is left for the map with the row still ending above the fight
+		if md > 0.0:
+			map_given = md - minf(md, maxf(above_row, MAP_LEAST))
+			md -= map_given
 		map = Rect2(plate[0].position.x, plate[0].end.y + gap, md, md)
 	for i in range(2):
 		var p: Rect2 = plate[i]
@@ -501,6 +508,8 @@ func _landscape() -> void:
 		prompts[i] = Rect2(p.position.x, col_top, col_w, prow)
 		if prow > 0.0 and not _lifted(i):   # (a lifted list stays directly under its plate: moved down a row it lay on the fighters far more often)
 			col_top += prow + gap
+			if left:
+				col_top += map_given
 		if _lifted(i):
 			var fs_l: int = UiText.px(18.0, s)
 			var row_h: float = maxf(maxf(24.0 * s, 20.0), float(fs_l) * 1.4) + 4.0 * s

@@ -700,6 +700,7 @@ func _planet_map_list_rules() -> void:
 	_ok(picked == "", "planet map: a picked Small, Medium or Large is drawn as picked, at every screen and text size (%s)" % picked)
 	var trimmed: PackedStringArray = []
 	var order_ok := true
+	var held: PackedStringArray = []   # sizes where the line the prompt row must end above (ROW_LOWEST) holds a picked map to one height
 	for mult2 in [1.0, 1.25, 1.5]:
 		UiText.size_mult = mult2
 		for sz2 in [Vector2(1280, 720), Vector2(1280, 800), Vector2(1920, 1080), Vector2(1024, 576), Vector2(960, 540)]:
@@ -712,9 +713,14 @@ func _planet_map_list_rules() -> void:
 				by[key2] = l2.map.size.x
 				if l2.map_trim > 0.0:
 					trimmed.append("%dx%d %s" % [sz2.x, sz2.y, key2])
-			order_ok = order_ok and float(by["small"]) < float(by["medium"]) and float(by["medium"]) <= float(by["large"])
+				var cap: float = floorf(sz2.y * UiLayout.ROW_LOWEST - (l2.plate[0].end.y + 12.0 * l2.s) - maxf(40.0 * l2.s, 30.0) - 12.0 * l2.s)
+				if key2 == "medium" and float(by[key2]) >= maxf(cap, UiLayout.MAP_LEAST) - 0.5:
+					held.append("%dx%d x%.2f" % [sz2.x, sz2.y, mult2])
+			var at_cap: bool = held.has("%dx%d x%.2f" % [sz2.x, sz2.y, mult2])
+			order_ok = order_ok and float(by["small"]) <= float(by["medium"]) and float(by["medium"]) <= float(by["large"]) and (at_cap or float(by["small"]) < float(by["medium"]))
 	UiText.size_mult = 1.0
-	_ok(order_ok and Array(trimmed).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540")), "planet map: with the list off the three sizes are three discs; only in a window under 600 high is one trimmed, to stay off the speech lane (%s)" % ", ".join(trimmed))
+	_ok(order_ok and Array(trimmed).all(func(n): return n.begins_with("1024x576") or n.begins_with("960x540")), "planet map: with the list off the three sizes are three discs, or one height where the prompt row's line holds them; only in a window under 600 high is one trimmed, to stay off the speech lane (%s; held at %s)" % [", ".join(trimmed), ", ".join(held)])
+	_ok(Array(held).all(func(n): return not n.ends_with("x1.00") or n.begins_with("960x540") or n.begins_with("1024x576")), "planet map: at Normal text the row's line holds a picked map only in a window under 600 high (%s)" % ", ".join(held))
 	_ok(left_out.is_empty(), "planet map: on Auto it is never left out, at any screen or text size (%s)" % ", ".join(left_out))
 	hud.queue_free()
 	await process_frame
@@ -21309,9 +21315,10 @@ func _row_place_rules() -> void:
 	var met: PackedStringArray = []       # the row or a chip of it over something else of the HUD
 	var low: PackedStringArray = []       # reaching down to where the fight is
 	var feet: PackedStringArray = []      # a card stack allowed to run past the column's old floor
+	var moved_up: PackedStringArray = []  # cards that rose into the room a smaller map left (the control list would go with them, towards the fight)
 	for size in [Vector2(1920, 1080), Vector2(1280, 720), Vector2(1024, 576), Vector2(960, 540), Vector2(854, 480)]:
 		for mult in [1.0, 1.25, 1.5]:
-			for map_pick in ["auto", "off"]:
+			for map_pick in ["auto", "off", "medium", "large"]:   # a map picked big pushes the row down furthest
 				var at := "%dx%d x%.2f map %s" % [int(size.x), int(size.y), mult, map_pick]
 				var hud: UiHud = await _lan_hud(size)
 				hud.set_option("text_size", mult)
@@ -21335,7 +21342,11 @@ func _row_place_rules() -> void:
 						var o: Rect2 = others[key]
 						if o.size.x > 0.0 and o.size.y > 0.0 and boxes.any(func(b): return (b as Rect2).intersects(o)):
 							met.append("%s player %d: %s" % [at, i + 1, key])
-					if r.end.y > size.y * 0.45:
+					if mapped:
+						var whole: float = maxf(minf(UiPlanetMap.diameter(size, lay.map_drawn), floorf(size.y * UiLayout.MAP_COLUMN_MOST)) - lay.map_trim, 0.0)
+						if (lay.cards[i] as Rect2).position.y < (lay.plate[i] as Rect2).end.y + gap + whole + gap + r.size.y + gap - 0.5:
+							moved_up.append("%s player %d: cards at %.0f" % [at, i + 1, (lay.cards[i] as Rect2).position.y])
+					if r.end.y > size.y * UiLayout.ROW_LOWEST + 0.5:
 						low.append("%s player %d: ends at %.0f" % [at, i + 1, r.end.y])
 					var foot: float = maxf((lay.cards[i] as Rect2).end.y, (lay.silhouette[i] as Rect2).end.y) + gap
 					if absf(UiCards.column_foot(lay, i) - foot) > 0.5 or UiCards.column_foot(lay, i) > (lay.bark[i] as Rect2).position.y + 0.5 and size.y >= 720.0:
@@ -21347,6 +21358,7 @@ func _row_place_rules() -> void:
 	_ok(met.is_empty(), "row place: nothing of the HUD shares its room (%s)" % "; ".join(met.slice(0, 8)))
 	_ok(low.is_empty(), "row place: it ends above the screen's middle band (%s)" % "; ".join(low.slice(0, 6)))
 	_ok(feet.is_empty(), "row place: the wound cards still stop where the column ends (%s)" % "; ".join(feet.slice(0, 6)))
+	_ok(moved_up.is_empty(), "row place: where the map gives up height for the row, the cards and the list under it stay where they were (%s)" % "; ".join(moved_up.slice(0, 6)))
 
 
 ## The prompt row gives way to its own thrown or sliding body (docs/ui/hud-spec.md): left out while the body reaches it; back when the flight ends.
