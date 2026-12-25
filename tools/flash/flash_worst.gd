@@ -40,7 +40,7 @@ const STRAIGHT: Dictionary = {"sentrow": 4200.0, "sentknock": 2500.0, "sentrowfa
 ##   struggle    `signature` one on one: the computer fires back and two beams push against each other (from about tick 700 on Orb's switches)
 ##   struggle2   `clash` one on one: two players, the same push from about tick 160
 ##   pilebeam    `signature` as a match that names no mode plays it: on Orb's switches the Pile-On, a horde round the pair
-const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 420, true], "pilebeam": ["signature", 180, false]}
+const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 540, true], "pilebeam": ["signature", 180, false]}
 ## --hide=beam,effects,particles,heads: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
 const HIDEABLE: Array = ["beam", "effects", "particles", "heads"]
 
@@ -259,6 +259,10 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	body_on = [false, false]
 	body_starts = [[], []]
 	var cb := func(evs: Array, _lines: Array):
+		if NAMED.has(sc) and host.S.game.clash != null:      # when the two beams start and stop pushing: the reader counts the hold and the end apart
+			if not marks.has("struggle:first"):
+				marks["struggle:first"] = [host.ticks]
+			marks["struggle:last"] = [host.ticks]
 		for e in evs:
 			events[e.type] = int(events.get(e.type, 0)) + 1
 			var mark: String = "beam_outcome:%s" % str(e.kind) if e.type == "beam_outcome" else ("sig" if e.type == "attack" and str(e.kind) == "sig" else (str(e.type) if e.type in ["building_fall", "shot_hit"] else ""))

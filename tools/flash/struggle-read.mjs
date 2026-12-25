@@ -24,7 +24,7 @@ export const LINE = 3;
 /** Each scene's window and the event that has to happen in its counted part. */
 export const SCENES = {
   struggle: { ticks: 1020, skip: 600, event: 'cue:beam_struggle', what: 'one on one against the computer, two beams pushing', parts: [['hold', 600, 920], ['end', 860, 1020]] },
-  struggle2: { ticks: 420, skip: 0, event: 'cue:beam_struggle', what: 'one on one, two players, two beams pushing' },
+  struggle2: { ticks: 540, skip: 0, event: 'cue:beam_struggle', what: 'one on one, two players, two beams pushing', parts: 'around' },
   pilebeam: { ticks: 180, skip: 0, event: 'sig', what: 'a signature beam as a match that names no mode plays it' },
 };
 const PIECES = ['beam', 'effects', 'particles', 'heads'];
@@ -32,8 +32,14 @@ const PIECES = ['beam', 'effects', 'particles', 'heads'];
 export const LEAD = 120;
 
 /** The stretches of a scene that are also counted on their own, as the pictures to lay out: [{ name, from, to, list }]. `list`: picture numbers, 1-based, picture n being tick skip + n. Pure. */
-export function partsOf(s) {
-  return (s.parts ?? []).map(([name, a, b]) => {
+export function partsOf(s, marks = {}) {
+  let parts = s.parts ?? [];
+  if (parts === 'around') {   // the same reach round the struggle's own start and end as the computer's fixed pair
+    const first = marks['struggle:first']?.[0], last = marks['struggle:last']?.[0];
+    if (first == null || last == null) return [];
+    parts = [['hold', Math.max(s.skip, first - 99), last], ['end', last - 60, Math.min(s.ticks, last + 100)]];
+  }
+  return parts.map(([name, a, b]) => {
     const from = Math.max(1, a - s.skip), to = b - s.skip;
     return { name, from: a, to: b, list: [...Array(LEAD).fill(from), ...Array.from({ length: to - from + 1 }, (_, i) => from + i)] };
   });
@@ -82,6 +88,7 @@ export function proofProblems(plan, run, hashes) {
   const at = (run.marks?.[s.event] ?? []).filter((t) => t >= s.skip && t < s.ticks);
   if (!at.length) out.push(`the scene's event (${s.event}) did not happen in the counted part`);
   if (plan.hide.length && !(run.events?.hidden_nodes > 0)) out.push('nothing was hidden, though --hide asked');
+  if (s.parts === 'around' && run.marks?.['struggle:last']?.[0] > s.ticks - 60) out.push('the struggle did not end a second before the window did, so its end is not in the pictures');
   return out;
 }
 
@@ -201,7 +208,7 @@ async function main(argv) {
     console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.length} patch(es)` : ''}, Orb's switches, ${plan.mode}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
     console.log(`whole, ticks ${s.skip} to ${s.ticks}:\n${table(rows)}\n${said(v)}`);
     const parts = [];
-    for (const part of partsOf(s)) {
+    for (const part of partsOf(s, c.run.marks)) {
       const r = await countPart(tree, c.frames, pngs, part, out), pv = verdictOf(r);
       parts.push({ name: part.name, from: part.from, to: part.to, rows: r, ...pv });
       console.log(`\n${part.name}, ticks ${part.from} to ${part.to}:\n${table(r)}\n${said(pv)}`);
@@ -223,23 +230,25 @@ function selfTest() {
     { scene: 'pilebeam', rev: 'HEAD', patches: ['a', 'b'], hide: ['particles', 'heads'], mode: 'reduced', keep: true, work: 'w' });
   for (const argv of [[], ['--work'], ['--work', 'w', '--scene', 'x'], ['--work', 'w', '--hide', 'sparks'], ['--work', 'w', '--mode', 'calm'], ['--work', 'w', '--what', '1']]) is(`refused ${argv.join(' ')}`, typeof planOf(argv).problem, 'string');
   is('inside', [inside('/a/repo', '/a/repo'), inside('/a/repo', '/a/repo/x'), inside('/a/repo', '/a/other'), inside('/a/repo', '/a')], [true, true, false, false]);
-  const plan = planOf(['--work', 'w', '--scene', 'struggle2']), hashes = Array.from({ length: 420 }, (_, i) => `h${i}`);
-  const good = { ticks: 420, reduce_flashing: true, marks: { 'cue:beam_struggle': [158] }, events: {} };
+  const plan = planOf(['--work', 'w', '--scene', 'struggle2']), hashes = Array.from({ length: 540 }, (_, i) => `h${i}`);
+  const good = { ticks: 540, reduce_flashing: true, marks: { 'cue:beam_struggle': [158], 'struggle:first': [158], 'struggle:last': [400] }, events: {} };
+  is('a struggle still going at the end', proofProblems(plan, { ...good, marks: { ...good.marks, 'struggle:last': [539] } }, hashes).length, 1);
+  is('stretches round a struggle', partsOf(SCENES.struggle2, good.marks).map((p) => [p.name, p.from, p.to]), [['hold', 59, 400], ['end', 340, 500]]);
   is('a reading', proofProblems(plan, good, hashes), []);
   is('no struggle, no reading', proofProblems(plan, { ...good, marks: {} }, hashes).length, 1);
-  is('a still picture', proofProblems(plan, good, Array(420).fill('h')).length, 1);
+  is('a still picture', proofProblems(plan, good, Array(540).fill('h')).length, 1);
   is('too few pictures', proofProblems(plan, good, hashes.slice(1)).length, 1);
   is('no run file', proofProblems(plan, null, hashes).length, 1);
   is('the wrong mode', proofProblems(plan, { ...good, reduce_flashing: false }, hashes).length, 1);
   is('hide that hid nothing', proofProblems({ ...plan, hide: ['particles'] }, good, hashes).length, 1);
-  is('an event before the counted part', proofProblems(planOf(['--work', 'w']), { ...good, ticks: 1020, marks: { 'cue:beam_struggle': [158] } }, hashes).length, 1);
+  is('an event before the counted part', proofProblems(planOf(['--work', 'w']), { ...good, ticks: 1020, marks: { 'cue:beam_struggle': [158] } }, hashes.slice(0, 420)).length, 1);
   const row = (name, worst, lower, two = null, red = 0) => ({ name, worst, lower, two, red });
   is('at the line is under', verdictOf([row('a', 3, 3, 3), row('b', 2.5, 3)]), { over: [], red: false });
   is('any figure over', verdictOf([row('a', 3, 3.5), row('b', 2, 2, 3.5), row('c', 4, 4)]).over, ['a', 'b', 'c']);
   is('red', verdictOf([row('a', 1, 1, 1, 1)]).red, true);
   const ps = partsOf(SCENES.struggle);
   is('the two stretches', ps.map((p) => [p.name, p.list.length, p.list[0], p.list[LEAD], p.list.at(-1)]), [['hold', 440, 1, 1, 320], ['end', 281, 260, 260, 420]]);
-  is('a scene with none', partsOf(SCENES.struggle2), []);
+  is('a scene with none', partsOf(SCENES.pilebeam), []);
   console.log(bad ? `struggle-read self-test: ${bad} of ${n} FAILED` : `struggle-read self-test: ${n} ok`);
   return bad ? 1 : 0;
 }

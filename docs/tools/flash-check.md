@@ -316,7 +316,7 @@ It exports HEAD, puts Orb's switches on, captures the scene off screen and count
 | --scene | what plays | counted ticks |
 |---|---|---|
 | struggle (default) | one on one against the computer, which fires back: two beams push against each other | 600 to 1020 |
-| struggle2 | the same with two players | 0 to 420 |
+| struggle2 | the same with two players; its two stretches are taken round its own start and end | 0 to 540 |
 | pilebeam | a signature beam as a match naming no mode plays it (on Orb's switches, the Pile-On) | 0 to 180 |
 
 - **To read a change before it lands:** add `--patch <file.patch>`.
