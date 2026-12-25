@@ -23,10 +23,36 @@ depth.md §2's contact, run with depth off at the line's own depth (`f.z`, 0 wit
 | A side face (an end, or a turned footprint's side where the line meets it) | The part of his step along the line stops a skin short of it. The part up or down goes on: he slides up or down the wall, and goes over by flying up. His velocity into the face ends |
 | A roof | He stands on it. A body that lies down on a roof stays on it (`standingAt`, depth on or off with the walls) |
 | The underside | He stays where they met |
-| Starting inside a building | He leaves by the nearest **clear** way at that depth (`SimFighter.lineWayOut`): along the line either way, past every building that way, or up onto the highest roof over him. A gap narrower than the body (75 units) holds no one. A plain push-out would ping-pong two neighbours 73.7 apart on planet 7 |
+| Starting inside a building | It is no wall to him: he walks or flies through it any way, and it is a wall again once he is clear (the way out, below) |
 | His own movement | Never breaks a building |
 
 `SimFighter.stepTo`, the director's closing step, stays a plain move with depth off: attacks aren't stopped by a building.
+
+## The way out of a building (`SimFighter.wayOut`; the EP's rule, 2026-12-25)
+
+A body can end up inside one: a knock that leaves it there, a swing, a rush that ends in one. It must get out with no visible jump and no lasting hide.
+
+- **At once:** it may walk or fly out in any direction.
+- **The count:** `f.wallIn` is 0 clear of buildings, else 1 and the live ticks it has been inside and able to move: free or charging, not stunned, no swing easing it out. Launched, down and juggled bodies are forgotten, so the count starts again once they recover.
+- **After `wayOut.afterTicks` (60, about a second):**
+  - while it holds its way out (a side along the line, or up to the roof), it keeps full control, topped up to the walk-out's pace (`bhPerSec` 2);
+  - it may turn back `turns` (1) times;
+  - otherwise (no stick, a stick down, a turn too many, or a held way that runs into another building or off an edge) it is walked the nearest open way at that pace.
+- **Never through a second building, never off an edge** (ground falling more than `dropBh` 1 under a body near the ground). The roof is always a way.
+- **A walk-out only moves him:** a charge goes on through it.
+- **A walk-out's own stick counts as turns:** the pull records the side it takes, so letting go and pushing back the other way is a turn. That closes "wiggle to stay in".
+- **A lunge that starts inside** doesn't arc over the building it starts in (`DirWalls.need`, Encounter's), so it doesn't jump to the roof.
+- **A placement** (a locked body put inside by an exchange, not already inside) is still put out on the same tick (`DirWalls.tick` with `SimFighter.lineWayOut`, Encounter's).
+- The state is three ints on the fighter, hashed only while `wallIn` is above 0; Netcode's `desync.gd` lists them.
+
+Numbers: `data/combat/depth.json` `wayOut`.
+
+## Later: holes as doors, and breaking out (the EP, 2026-12-25; not built)
+
+For after the next copy, with World and Encounter:
+- A hole somebody made is a way in. Today the sim has one box per building, so punched floors and holed roofs aren't ways.
+- A fighter leaving a building may break out of it. Pack bodies don't: they keep the walk-out.
+- What falls is blamed on whoever threw the body in, so the thrower has to be remembered after the flight ends (`launchBy` is cleared there).
 
 ## The index: a building a fighter can touch is drawn, struck and met
 
@@ -55,7 +81,7 @@ Only with the walls on. A building stands on the planet and only the line turns,
 
 ## The check
 
-`sim/core/tools/walls_check.gd` (walls on, depth off, field planet 7): a step into a face stops a skin short with its speed into it gone; a step up a wall slides up past the roof; a step down onto a roof stands on it; a body inside leaves by the nearest clear way; a building beside the line isn't met; a swing toward a building is cut at the last clear angle and refused below the asker's minimum; a swing the backstop stops leaves the standing cache off; in Pile-On with the juggle on, a juggled body is moved only by its arc and the juggle's own contact, and one a swing carried into a building leaves with its arc. The sweep's rows: over random bodies, pivots, turns and separations up to the widest, on planets 7 and 12 and after turns, it gives the whole walk's angle to the bit; and at the widest separation (a duel, Pile-On's seats, a 2v2, a medium and a big planet) one call asks for a bounded number of building tests. Its negative control (`SimFighter.wallsBlind`: the contact meets nothing; `SimSwing.sweepBlind`: a building's reach taken away) has to fail the contact's rows and the random row.
+`sim/core/tools/walls_check.gd` (walls on, depth off, field planet 7): a step into a face stops a skin short with its speed into it gone; a step up a wall slides up past the roof; a step down onto a roof stands on it; a body inside walks or flies out and it is a wall again once clear, is walked out after a second unless it holds its way (one turn back), never through a second building or off an edge, and a rush that starts inside isn't lifted to the roof; a building beside the line isn't met; a swing toward a building is cut at the last clear angle and refused below the asker's minimum; a swing the backstop stops leaves the standing cache off; in Pile-On with the juggle on, a juggled body is moved only by its arc and the juggle's own contact, and one a swing carried into a building leaves with its arc. The sweep's rows: over random bodies, pivots, turns and separations up to the widest, on planets 7 and 12 and after turns, it gives the whole walk's angle to the bit; and at the widest separation (a duel, Pile-On's seats, a 2v2, a medium and a big planet) one call asks for a bounded number of building tests. Its negative control (`SimFighter.wallsBlind`: the contact meets nothing; `SimSwing.sweepBlind`: a building's reach taken away) has to fail the contact's rows and the random row.
 
 ## Checked (scratch probes, records in `docs/sim/runs/<base>/walls/`)
 

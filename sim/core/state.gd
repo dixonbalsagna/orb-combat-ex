@@ -1396,6 +1396,9 @@ class Fighter:
 	var lockBackT: float = -99.0 # S2 lock-break: when the opponent last regained lock on this fighter
 	var exT: float = 0.0         # S2: when this fighter was last in an exchange (second breath counts from here)
 	var breathT: float = 0.0     # ... and when he was last hit, or last attacked, outside one: a hit on him (landed or blocked, a blow or a shot), a shot he fired, a hit of his own. The second breath counts from the later of the two
+	var wallIn: int = 0          # the way out of a building (SimFighter.wayOut, only with the walls on): 0 none; -1 knocked or thrown, not yet checked clear; inside one after that, 1 and the live ticks he has been able to move there
+	var wallSide: int = 0        # ... the side along the line he is making for in it (-1 or 1; 0 none yet)
+	var wallTurns: int = 0       # ... and the times he has turned back since the walk-out could start. All three hashed only while wallIn is above 0
 
 
 ## A rush toward a fighter ({tgt, off, end}) or toward a point ({px, py, end}).

@@ -3,7 +3,10 @@ extends SceneTree
 ## and depth off, on field planet 7 (buildings cross the fighters' line unturned):
 ##   godot --headless --path . --script res://sim/core/tools/walls_check.gd [-- --negative-control]
 ## - a step into a building's face stops a skin short of it, its speed into the face gone
-## - a step up a wall slides up it, past the roof; a step down onto a roof stands on it; a body inside leaves by the nearest clear way
+## - a step up a wall slides up it, past the roof; a step down onto a roof stands on it
+## - a body inside walks or flies out any way and it is a wall again once clear; after depth.json wayOut.afterTicks it keeps control while
+##   it holds its way out (one turn back), is otherwise walked out, never through a second building or off an edge, and a rush that starts
+##   inside is not lifted to the roof
 ## - a building beside the line isn't met
 ## - a swing toward a building beside a kept body is cut at the last clear angle, and refused below the asker's minimum
 ## - a swing the per-tick backstop stops leaves the swing tick's standing cache off
@@ -59,24 +62,32 @@ func _insideFlight(S: SimState, x: float, y: float) -> bool:
 	return false
 
 
-## A building across the line at depth 0, at least 300 tall, with open air 400 before its left face at a body's height over its base.
-func _site(S: SimState) -> Array:
+## A building across the line at depth 0, at least 300 tall, with open air 400 before its left face at a body's height over its base
+## (both: and 100 past its right face).
+func _site(S: SimState, both: bool = false) -> Array:
 	for i in range(S.buildings.size()):
 		var b = S.buildings[i]
 		if not b.alive or WorldStructures.curH(b) < 300.0 or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
 			continue
 		var lo: float = SimBox.lo
+		var hi: float = SimBox.hi
 		var y: float = WorldStructures.baseY(S, b) + 20.0
 		var clear: bool = true
 		for s in [40.0, 200.0, 400.0]:
 			if _inside(S, SimWrap.wrap(b.x + lo - s), y):
 				clear = false
+		for s in ([1.0, 40.0, 100.0] if both else []):
+			if _inside(S, SimWrap.wrap(b.x + hi + s), y):
+				clear = false
 		if clear:
-			return [i, lo, SimBox.hi]
+			return [i, lo, hi]
 	return []
 
 
+## A free body at (x, y) as one knocked there would come to (wallIn -1: if that is inside a building, it walks out).
 func _free(f, x: float, y: float) -> void:
+	SimFighter.wallsForget(f)
+	f.wallIn = -1
 	f.state = "free"
 	f.x = SimWrap.wrap(x)
 	f.y = y
@@ -119,10 +130,231 @@ func _contact(S: SimState, site: Array) -> void:
 	f.vy = -300.0
 	SimFighter.contactLine(S, f, x0, y0)
 	ok(absf(f.y - top) < 0.02 and f.vy >= 0.0, "a step down onto a roof stands on it (%.3f off the roof, vy %.1f)" % [f.y - top, f.vy])
-	# inside: out by the nearest clear way
-	_free(f, mid, base + 30.0)
-	var moved: bool = SimFighter.contactLine(S, f, f.x, f.y)
-	ok(moved and not _inside(S, f.x, f.y), "a body inside a building leaves by the nearest clear way (moved %s, now %.0f along, %.0f up)" % [moved, SimWrap.sdx(mid, f.x), f.y - base - 30.0])
+
+
+## The inside rows, on the first planet with a building across the line that has open air either side.
+func _inside_on() -> void:
+	for planet in [7, 12, 4, 3, 9, 21]:
+		var su: Dictionary = P7.duplicate()
+		su["planet"] = planet
+		var S := _new(su)
+		var open: Array = _site(S, true)
+		if open.is_empty():
+			SimCore.dispose(S)
+			continue
+		print("  the inside rows: planet %d, building %d, %.0f tall" % [planet, int(open[0]), WorldStructures.curH(S.buildings[int(open[0])])])
+		_inside_rows(S, open)
+		SimCore.dispose(S)
+		return
+	ok(false, "a building across the line with open air either side")
+
+
+## One tick of the line contact for a body that would move (dx, dy) of its own with the stick at (mx, my).
+func _tick(S: SimState, f, mx: float, my: float, dx: float, dy: float) -> void:
+	f.input.mx = mx
+	f.input.my = my
+	var x0: float = f.x
+	var y0: float = f.y
+	f.x = SimWrap.wrap(f.x + dx)
+	f.y += dy
+	SimFighter.contactLine(S, f, x0, y0)
+
+
+## Ticks until the body is clear of every building, stick and own motion from say(t) -> [mx, my, dx, dy]; -1 if it never is.
+func _until_out(S: SimState, f, limit: int, say: Callable) -> int:
+	for t in range(limit):
+		var v: Array = say.call(t)
+		_tick(S, f, float(v[0]), float(v[1]), float(v[2]), float(v[3]))
+		if not _inside(S, f.x, f.y):
+			return t + 1
+	return -1
+
+
+## The way out of a building (SimFighter.wayOut): walk or fly through from inside, solid once clear, the walk-out after
+## wayOut.afterTicks, control while the way is held, one turn, never through a second building or off an edge.
+func _inside_rows(S: SimState, site: Array) -> void:
+	var b = S.buildings[int(site[0])]
+	var lo: float = float(site[1])
+	var hi: float = float(site[2])
+	var base: float = WorldStructures.baseY(S, b)
+	var f = S.fighters[0]
+	var mid: float = SimWrap.wrap(b.x + (lo + hi) * 0.5)
+	var quarter: float = SimWrap.wrap(b.x + lo + (hi - lo) * 0.25)
+	var y: float = base + 20.0
+	var step: float = SimDepth.outSpeed * SimConst.DT
+	var after: int = SimDepth.outAfter
+	var bound: int = after + int(ceil(3.0 * (hi - lo) / step)) + 120
+	# from inside he walks through it, and it is a wall again once he is clear
+	_free(f, mid, y)
+	_tick(S, f, 1.0, 0.0, 8.0, 0.0)
+	ok(absf(SimWrap.sdx(mid, f.x) - 8.0) < 1.0e-6 and f.wallIn == 2, "a body inside a building moves as it likes (%.3f of 8 along, marked and counted %d)" % [SimWrap.sdx(mid, f.x), f.wallIn])
+	_free(f, b.x + lo + 5.0, y)
+	_tick(S, f, -1.0, 0.0, -40.0, 0.0)
+	var clear: bool = not _inside(S, f.x, f.y) and f.wallIn == 0
+	_tick(S, f, 1.0, 0.0, 60.0, 0.0)
+	var off: float = absf(SimWrap.sdx(SimWrap.wrap(b.x + lo - SimDepth.SKIN), f.x))
+	ok(clear and off < 0.02, "once clear of it, it is a wall again (clear %s, %.3f off the face)" % [clear, off])
+	# the grace, then the walk-out
+	_free(f, quarter, y)
+	for t in range(after):
+		_tick(S, f, 0.0, 0.0, 0.0, 0.0)
+	var held0: bool = absf(SimWrap.sdx(quarter, f.x)) < 1.0e-9 and f.y == y
+	_tick(S, f, 0.0, 0.0, 0.0, 0.0)
+	var gone: float = absf(SimWrap.sdx(quarter, f.x)) + (f.y - y)
+	ok(held0 and absf(gone - step) < 1.0e-6, "nothing for %d ticks inside, then the walk-out at its pace (still %s, moved %.3f of %.3f)" % [after, held0, gone, step])
+	var n: int = _until_out(S, f, bound, func(_t): return [0.0, 0.0, 0.0, 0.0])
+	ok(n >= 0, "a body that stands still inside is walked out (in %d more ticks)" % n)
+	# holding his way, it is his own motion; creeping, he is topped up to the pace
+	_free(f, mid, y)
+	f.wallIn = after + 5
+	_tick(S, f, -1.0, 0.0, -20.0, 0.0)
+	var own: float = -SimWrap.sdx(mid, f.x)
+	_free(f, mid, y)
+	f.wallIn = after + 5
+	_tick(S, f, -1.0, 0.0, -0.2, 0.0)
+	var crept: float = -SimWrap.sdx(mid, f.x)
+	ok(absf(own - 20.0) < 1.0e-6 and absf(crept - step) < 1.0e-6, "holding his way out he keeps control, and creeping is topped up to the pace (%.3f of 20; %.3f of %.3f)" % [own, crept, step])
+	# one turn back is his; a second is not
+	_free(f, quarter, y)   # nearer the left face, making for the right one
+	f.wallIn = after + 5
+	for t in range(3):
+		_tick(S, f, 1.0, 0.0, 3.0, 0.0)
+	var x1: float = f.x
+	_tick(S, f, -1.0, 0.0, -3.0, 0.0)
+	var turn1: float = SimWrap.sdx(x1, f.x)
+	x1 = f.x
+	var y1: float = f.y
+	_tick(S, f, 1.0, 0.0, 3.0, 0.0)
+	var turn2: float = SimWrap.sdx(x1, f.x)
+	ok(absf(turn1 + 3.0) < 1.0e-6 and f.wallTurns == 2 and turn2 <= 0.0, "one turn back is his, a second is the walk-out's (%.3f of -3; then %.3f along and %.3f up of +3 asked, turns %d)" % [turn1, turn2, f.y - y1, f.wallTurns])
+	# whoever won't leave still ends outside: wiggling, and pushing down
+	_free(f, mid, y)
+	n = _until_out(S, f, bound, func(t): return [1.0, 0.0, 3.0, 0.0] if (t / 20) % 2 == 0 else [-1.0, 0.0, -3.0, 0.0])
+	ok(n >= 0, "a body wiggling to stay in is walked out (in %d ticks)" % n)
+	_free(f, mid, y)
+	n = _until_out(S, f, bound, func(_t): return [0.0, -1.0, 0.0, 0.0])   # (the floor holds him: the stick down, no movement)
+	ok(n >= 0 and f.y >= y - 0.001, "a body pushing down to stay in is walked out (in %d ticks)" % n)
+	# up and out onto the roof
+	_free(f, mid, y)
+	n = _until_out(S, f, bound + int(ceil(WorldStructures.curH(b) / step)), func(_t): return [0.0, 1.0, 0.0, 0.5])
+	ok(n >= 0 and f.y >= _top(S, b) - 0.02, "a body holding up leaves by the roof (in %d ticks, %.2f over it)" % [n, f.y - _top(S, b)])
+	# only while he can move
+	_free(f, mid, y)
+	f.state = "locked"
+	_tick(S, f, 0.0, 0.0, 0.0, 0.0)
+	var held_in: int = f.wallIn
+	f.state = "free"
+	f.stunTicks = 5
+	for t in range(after + 5):
+		_tick(S, f, 0.0, 0.0, 0.0, 0.0)
+	f.stunTicks = 0
+	ok(held_in == -1 and f.wallIn == 1 and absf(SimWrap.sdx(mid, f.x)) < 1.0e-9, "nothing changes while he is locked, and the count waits while he is stunned (locked %d, stunned %d)" % [held_in, f.wallIn])
+	# put inside some other way (no knock): he may walk through, and nothing counts or walks him (DirWalls puts him out)
+	_free(f, mid, y)
+	f.wallIn = 0
+	for t in range(after + 5):
+		_tick(S, f, 0.0, 0.0, 0.0, 0.0)
+	_tick(S, f, 1.0, 0.0, 8.0, 0.0)
+	ok(f.wallIn == 0 and absf(SimWrap.sdx(mid, f.x) - 8.0) < 1.0e-6, "a body put inside without a knock is not counted or walked out by the core (counted %d, moved %.3f of 8)" % [f.wallIn, SimWrap.sdx(mid, f.x)])
+	# knocked down inside, through the whole step: he gets up there, walks out with no jump
+	var floor_y: float = WorldTerrain.groundY(S, mid) + 1.0
+	SimFighter.wallsForget(f)
+	_free(f, mid, floor_y)
+	f.state = "down"
+	f.stateT = 0.0
+	f.input.mx = 0.0
+	f.input.my = 0.0
+	f.input.charge = false
+	var jump: float = 0.0
+	var up_at: int = -1
+	n = -1
+	for t in range(bound + 120):
+		var x2: float = f.x
+		var y2: float = f.y
+		SimFighter.stepFighter(S, f, SimConst.DT)
+		if t > 0:
+			jump = maxf(jump, absf(SimWrap.sdx(x2, f.x)) + absf(f.y - y2))
+		if up_at < 0 and f.state == "free":
+			up_at = t
+		if not _inside(S, f.x, f.y):
+			n = t + 1
+			break
+	ok(up_at >= 0 and n > up_at + after and jump <= step + 1.0, "knocked down inside, he gets up and is walked out with no jump (up at tick %d, out at %d, the longest step %.2f of %.2f)" % [up_at, n, jump, step])
+	# a rush that starts inside arcs over nothing
+	var walls = load("res://sim/director/walls.gd")
+	var h: float = walls.need(S, mid, y, SimWrap.wrap(b.x + lo - 40.0), y, SimWrap.wrap(b.x + lo + 5.0), 0.0)
+	ok(h < y, "a rush that starts inside is not lifted to the roof (arc height %.0f at a body at %.0f)" % [h, y])
+	# never off an edge: the ground past the left face dug away, a body on the ground just inside it
+	var sx: float = SimWrap.wrap(b.x + lo + 20.0)
+	_free(f, sx, WorldTerrain.groundY(S, sx) + 1.0)
+	var was_in: bool = _inside(S, f.x, f.y)
+	var keep: PackedFloat32Array = S.deform.duplicate()
+	for k in range(-1, 40):   # the face's own column and the next one too: the ground just past the face falls; where he stands holds
+		var col: int = int(floor(SimWrap.wrap(b.x + lo - float(k) * SimConst.COL) / SimConst.COL)) % SimConst.NC
+		S.deform[col] -= 600.0
+	n = _until_out(S, f, bound, func(_t): return [0.0, 0.0, 0.0, 0.0])
+	var past: float = -SimWrap.sdx(SimWrap.wrap(b.x + lo), f.x)
+	ok(was_in and n >= 0 and past <= 0.0, "the walk-out takes no body off an edge (inside %s, out in %d ticks, %.1f past the left face)" % [was_in, n, past])
+	S.deform = keep
+	# a walk-out moves him and no more: a charge goes on through it (the whole step; last, as a power-up can break ground and buildings)
+	var power: float = f.power
+	_free(f, mid, y)
+	f.power = 0.0
+	f.ki = 10.0
+	f.input.mx = 0.0
+	f.input.my = 0.0
+	f.input.charge = true
+	var charging: bool = true
+	n = -1
+	for t in range(bound):
+		SimFighter.stepFighter(S, f, SimConst.DT)
+		charging = charging and f.state == "charging"
+		if not _inside(S, f.x, f.y):
+			n = t + 1
+			break
+	ok(n > after and charging and f.ki > 10.0, "a body charging inside is walked out and goes on charging (out in %d ticks, charging %s, ki %.0f from 10)" % [n, charging, f.ki])
+	f.input.charge = false
+	f.state = "free"
+	f.power = power
+
+
+## Never through a second building: a body inside one with another right past its right face.
+func _second() -> void:
+	for planet in [7, 12, 4, 3, 9, 21]:
+		var su: Dictionary = P7.duplicate()
+		su["planet"] = planet
+		var S := _new(su)
+		for i in range(S.buildings.size()):
+			var b = S.buildings[i]
+			if not b.alive or WorldStructures.curH(b) < 100.0 or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+				continue
+			var lo: float = SimBox.lo
+			var hi: float = SimBox.hi
+			var y: float = WorldStructures.baseY(S, b) + 20.0
+			var past: float = SimWrap.wrap(b.x + hi + 1.0)
+			var j = SimFighter._lineIn(S, WorldStructures.near(S, past, SimDepth.rx + 400.0), past, y, 0.0)
+			if j == null or j == b:
+				continue
+			var start: float = SimWrap.wrap(b.x + hi - 10.0)
+			var ji: int = S.buildings.find(j)
+			if SimFighter._lineIn(S, [ji], start, y, 0.0) != null:
+				continue   # already in both
+			var f = S.fighters[0]
+			_free(f, start, y)
+			var into: int = 0
+			var n: int = -1
+			for t in range(1200):
+				_tick(S, f, 0.0, 0.0, 0.0, 0.0)
+				if SimFighter._lineIn(S, [ji], f.x, f.y, 0.0) != null:
+					into += 1
+				if not _inside(S, f.x, f.y):
+					n = t + 1
+					break
+			ok(n >= 0 and into == 0, "the walk-out never goes through a second building (planet %d, buildings %d and %d: out in %d ticks, %d inside the second)" % [planet, i, ji, n, into])
+			SimCore.dispose(S)
+			return
+		SimCore.dispose(S)
+	ok(false, "a walk-out past a second building: no pair found")
 
 
 func _beside(S: SimState) -> void:
@@ -412,6 +644,7 @@ func _init() -> void:
 		_contact(S, site)
 	_beside(S)
 	SimCore.dispose(S)
+	_inside_on()
 	if neg:
 		var contact: int = fails
 		SimSwing.sweepBlind = 1
@@ -420,6 +653,7 @@ func _init() -> void:
 		print("walls_check negative control %s: the blind contact made %d checks fail, the blind sweep %d" % ["PASS" if contact > 0 and sweep > 0 else "FAIL", contact, sweep])
 		quit(0 if contact > 0 and sweep > 0 else 1)
 		return
+	_second()
 	_swing()
 	_backstop()
 	_juggle()
