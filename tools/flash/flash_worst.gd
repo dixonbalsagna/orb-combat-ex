@@ -44,8 +44,8 @@ const STRAIGHT: Dictionary = {"sentrow": 4200.0, "sentknock": 2500.0, "sentrowfa
 ##   brawl       one on one, a plain brawl and no signature from player one: the light tapped, a heavy every 96 ticks, against the computer
 ##   pilebrawl   the same presses as a match that names no mode plays them: the Pile-On
 const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 540, true], "single": ["signature", 460, true], "pilebeam": ["signature", 180, false], "brawl": ["brawl", 720, true], "pilebrawl": ["brawl", 720, false]}
-## --hide=beam,effects,particles,heads: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
-const HIDEABLE: Array = ["beam", "effects", "particles", "heads"]
+## --hide=beam,effects,particles,heads,figures: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
+const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
 
 var main: Node
 var hide: Array = []
@@ -787,7 +787,7 @@ func _stage_collapse(S: SimState, t: int) -> void:
 
 
 func _hide(node: Node) -> void:
-	if (hide.has("beam") and node is BeamView) or (hide.has("effects") and node is VfxLayer) or (hide.has("particles") and node is ParticleView) or (hide.has("heads") and node is FlashView):
+	if (hide.has("beam") and node is BeamView) or (hide.has("effects") and node is VfxLayer) or (hide.has("particles") and node is ParticleView) or (hide.has("heads") and node is FlashView) or (hide.has("figures") and node is FighterView):
 		(node as Node3D).visible = false
 		_hidden[node.get_instance_id()] = true
 	for c in node.get_children():

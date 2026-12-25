@@ -3,7 +3,7 @@
 //   node tools/flash/struggle-read.mjs --work <folder outside the repo>                      the struggle against the computer, HEAD, as played
 //     --scene struggle|struggle2|single|pilebeam|brawl|pilebrawl      (tools/flash/flash_worst.gd says what each plays)
 //     --rev <revision>   --patch <file.patch>  (repeatable; applied to the clean copy, so a change is read before it lands)
-//     --hide beam,effects,particles,heads      leave those pieces out of the picture: what carries a count
+//     --hide beam,effects,particles,heads,figures      leave those pieces out of the picture: what carries a count
 //     --mode reduced|normal                    reduced (Reduce flashing on) is the default
 //     --keep-pictures                          otherwise the pictures are deleted once counted (RL-469 (c))
 //   node tools/flash/struggle-read.mjs --self-test
@@ -30,7 +30,7 @@ export const SCENES = {
   brawl: { ticks: 720, skip: 0, event: 'damage', what: 'one on one against the computer, a plain brawl, no signature pressed', parts: 'none' },
   pilebrawl: { ticks: 720, skip: 0, event: 'damage', what: 'a plain brawl as a match that names no mode plays it (Pile-On), no signature pressed', parts: 'none' },
 };
-const PIECES = ['beam', 'effects', 'particles', 'heads'];
+const PIECES = ['beam', 'effects', 'particles', 'heads', 'figures'];
 /** The analysers count nothing until they have two seconds behind them, so a stretch cut out of a capture is given that much of its own first picture, standing still. */
 export const LEAD = 120;
 
