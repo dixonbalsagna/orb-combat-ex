@@ -176,6 +176,11 @@ var _tog_down: Dictionary = {}     # control -> true while a toggle holds it dow
 var _tf_latch: Dictionary = {}     # single transform control -> true while a toggled transform counts without the finger
 var _swallow: Dictionary = {}      # control -> true: its press cancelled a toggled transform, so its release does nothing
 var _wound: Dictionary = {}        # action -> true for an edge the Simple attack made on its release: the blow is already wound, its level is off
+# The left stick of an attack press: a hit-stop takes no intent, so the press waits, and the record that carries it holds the stick as it was at the press.
+var _attack_new: bool = false      # an attack edge since the last build
+var _other_new: bool = false       # a guard or dodge edge since the last build (a newer press takes the newer direction)
+var _dir_held: bool = false        # a press is waiting to be taken: _press_dir is its stick
+var _press_dir: Vector2 = Vector2.ZERO
 var _latched: Dictionary = {}      # action -> true while its charge is latched on
 var _latch_ctl: Dictionary = {}    # action -> the control that latched it
 var _latch_swallow: Dictionary = {}   # control -> true: its press let a latch go, so its release does nothing
@@ -446,6 +451,9 @@ func release_all() -> void:
 	_tf_sent.clear()
 	_atk.clear()
 	_wound.clear()
+	_attack_new = false
+	_other_new = false
+	_dir_held = false
 	_latched.clear()
 	_latch_ctl.clear()
 	_latch_swallow.clear()
@@ -716,6 +724,7 @@ func _real_release(c: String) -> void:
 			else:
 				_aedge["light"] = true
 				_wound["light"] = true
+			_attack_new = true
 			_atk.erase(c)
 	elif _as.get(c, "") == "layer" and _single.has(c):
 		for b in _single[c]:
@@ -789,12 +798,21 @@ func _reset_peak() -> void:
 func _layer_press(action: String, c: String) -> void:
 	_power_voided = true
 	match action:
-		"special1": _special_edge = 1
-		"special2": _special_edge = 2
-		"special3": _special_edge = 3
-		"special_auto": _special_edge = 7
+		"special1":
+			_special_edge = 1
+			_attack_new = true
+		"special2":
+			_special_edge = 2
+			_attack_new = true
+		"special3":
+			_special_edge = 3
+			_attack_new = true
+		"special_auto":
+			_special_edge = 7
+			_attack_new = true
 		"signature":
 			_aedge["signature"] = true
+			_attack_new = true
 			_hold_add("signature", c)   # B held in the charging stance (the ultimate's hold): sigHeld
 
 
@@ -803,10 +821,12 @@ func _base_press(action: String, c: String) -> void:
 		"guard":
 			_hold_add("guard", c)
 			_aedge["guardPress"] = true
+			_other_new = true
 			_stance_press_t[SimStance.DEFENSIVE] = tick
 		"dodge":
 			_hold_add("dodge", c)
 			_aedge["dodge"] = true
+			_other_new = true
 			_dodge_t0 = tick
 			_stance_press_t[SimStance.MANOEUVRE] = tick
 		"power":
@@ -825,6 +845,7 @@ func _base_press(action: String, c: String) -> void:
 		"light":
 			_hold_add(action, c)
 			_aedge[action] = true
+			_attack_new = true
 		"heavy", "signature", "context":   # the slow buttons Y, B and A (sigHeld and contextHeld are their levels)
 			if _latch_on() and _latched.get(action, false):
 				# The press that lets a latched charge go: the level falls and no edge is sent (the director reads a release).
@@ -835,6 +856,7 @@ func _base_press(action: String, c: String) -> void:
 			if not _charges_off_on():   # charges off: on for the press tick only (the edge), so a press is always a tap
 				_hold_add(action, c)
 			_aedge[action] = true
+			_attack_new = true
 
 
 func _base_release(action: String, c: String) -> void:
@@ -1201,6 +1223,15 @@ func build() -> SimIntent:
 		if _tedge.has(TAUNT_ACTIONS[k]):
 			i.taunt = k + 1
 			break
+	# Last, so everything above read the live stick: the first record of a press keeps its stick until the sim takes it.
+	if _attack_new or (_dir_held and _other_new):
+		_press_dir = Vector2(i.mx, i.my)
+		_dir_held = true
+	elif _dir_held:
+		i.mx = _press_dir.x
+		i.my = _press_dir.y
+	_attack_new = false
+	_other_new = false
 	return i
 
 
@@ -1526,4 +1557,7 @@ func _clear_edges() -> void:
 	_tedge.clear()
 	_special_edge = 0
 	_edge_t0 = -1
+	_attack_new = false
+	_other_new = false
+	_dir_held = false
 	_lunge_seen = false

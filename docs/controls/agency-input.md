@@ -314,3 +314,7 @@ Orb's idea: at range, a press plays a taunt; holding the attack through the taun
 | **The attack debounce:** a press within 2 ticks of the same attack button's release (light, heavy, signature) is the same press, no new edge (not for dodge or guard, never over the power layer) | `layout.gd`; `timing.json` `read.debounce` |
 
 **How Encounter uses the classifier:** on each light, heavy or signature edge, `SimPressRead.push(log, kind, f.input.mode, tick, SimPressRead.beat_offset(tick, blow_ticks))`; on its release, `release(log, kind, tick)` (once `lightHeld` and `heavyHeld` exist; until then a hold is not visible and `classify` reads taps, rhythm and mash). Call `classify(log, tick, {touch, assist, offset})` when the alchemist composes a string; the recipe display is `mix_long`. Clash presses are not pushed.
+
+## Note: the left stick of a press made in a freeze (25 December)
+
+A hit's freeze takes no intent, so a press waits for it to end. The record that then carries an X, Y or B press holds the left stick as it was on the press's own tick, not as it is by then: a finisher goes where it pointed, even if the stick has been let go. A newer press takes the newer direction. No field is added. The one record that carries the press has one stick, so movement on that single tick follows it too; every other tick reads the live stick. Checked in `sim/input/test/press_stick_freeze_test.gd`.
