@@ -4924,6 +4924,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	if two:
 		sx = _two_centre(0, sx, s_lo, s_hi, (CamParams.POC_TWO_X1 - CamParams.POC_TWO_X0) * W, W)
 	gx = SimWrap.wrap(gx + sx)
+	var shot_y: float = mt.y   # the height a shot's angle has the picture at
 	if _pitch_shot == 0.0:   # (the height tilt alone keeps the boxes: they are a few hundredths of the height off as drawn, inside their room)
 		var sy: float = 0.0
 		if y_lo <= y_hi:
@@ -4938,7 +4939,12 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			sy = _two_centre(1, sy, y_lo, y_hi, (CamParams.POC_TWO_Y1 - CamParams.POC_TWO_Y0) * H, H)
 		gy += sy
 	else:
-		gy = mt.y   # (pitched: the aim's height, through the follower)
+		if whole_body and not two:
+			# (whole-body: the aim has him at PLANE_Y or lower, under his box: a shot never rests him lower than WB_Y1)
+			for kb in keep:
+				if bool(kb[1]):
+					shot_y = minf(shot_y, _gy(kb[0], SimWrap.sdx(gx, kb[0].x)) + (CamParams.WB_Y1 - CamParams.PLANE_Y) * H)
+		gy = shot_y   # (pitched: the aim's height, through the follower)
 	gy = clampf(gy, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
 	if _jug_open() and _pitch_shot == 0.0:
 		var lean_cap: float = jug_lean_v * H * DT   # (the juggle look: the goal leans up or down at most POC_JUG_LEAN_V of the height a second, so a run of slams is a slow drift, not a bob)
@@ -4978,7 +4984,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		if _pitch_shot == 0.0:   # (pitched by a shot, its height is the shot's, not a box's)
 			gv.y = clampf(gv.y, lo.y / DT, hi.y / DT)
 		elif two or pitch_ease:
-			gv.y = (mt.y - _poc_my) / DT if _poc_pitched else 0.0   # (the shot's own height moving, not the jump to it as the shot begins)
+			gv.y = (shot_y - _poc_my) / DT if _poc_pitched else 0.0   # (the shot's own height moving, not the jump to it as the shot begins)
 	var gv_was: Vector3 = _poc_gv
 	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
 	if lunge_gentle > 0 and not two:
@@ -4994,7 +5000,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_poc_gv.x = g2.x
 		_poc_gv.y = g2.y
 	_poc_pitched = _pitch_shot != 0.0
-	_poc_my = mt.y
+	_poc_my = shot_y
 	_poc_goal = Vector3(gx, gy, zg)
 	# the follower
 	var err := Vector3(SimWrap.sdx(_poc_pos.x, gx), gy - _poc_pos.y, zg - _poc_pos.z)
