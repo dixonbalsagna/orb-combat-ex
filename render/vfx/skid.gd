@@ -39,6 +39,10 @@ const SOD_FALL_BH := 0.25                         # the ground behind that far b
 const SIDE_OF_TOP := 0.72       # a slab's faces keep at least this much of its top's brightness: rock's lower layers are near black,
 const LOW_OF_TOP := 0.58        # and a tipped block read as a black box with a thin rim
 const WEDGE_OF_TOP := 0.40      # the wedge stays the darkest face
+const CUT_BH := 0.12                              # ground that far down under a resting piece: it would hang over the cut
+const CLEAR_STEP_BH := 0.25                       # how far a piece steps out at a time to come to rest clear of it
+const CLEAR_STEPS := 40                           # ... and how many times before it gives up and breaks
+const RECHECK := 2                                # lying pieces looked at again each tick, in turn: a later crater or a wider cut breaks them up
 const PLATE_HIGH_BH := 0.6                        # ice: thin plates, 30 degrees at most
 const PLATE_TILT_MAX := 30.0
 const PLATE_THICK_BH := 0.14
@@ -83,6 +87,8 @@ var field = null                               # the drawing pane's tile ground 
 var tick: int = 0
 var seed_: int = 1
 var made: int = 0                # steps taken so far (the tests)
+var crumbled: int = 0            # pieces that found nowhere whole to lie, or were undercut later
+var _look: int = 0               # the lying piece looked at last
 var pin := VfxPin.new()          # what stands keeps its place on the planet when the line turns
 const PLACE_BUCKET := 4000.0     # past the band's reach and any building's half width
 var _places: Dictionary = {}     # the buildings by bucket along the line (ground_name)
@@ -101,6 +107,82 @@ func reset(seed: int) -> void:
 	tick = 0
 	_places = {}
 	_places_of = -1
+	crumbled = 0
+	_look = 0
+
+
+static var hang_ok: bool = false      # tests only: as before, a piece may rest over the cut
+
+
+## How far the planet's marks lower the ground at strip x, depth z (below 0: cut). Read only; the sim's own direction for a place (SimField.placeIn), in its own numbers.
+static func cut_at(S: SimState, x: float, z: float) -> float:
+	var fr = S.frame
+	if fr == null or int(S.storeN) <= 0:
+		return 0.0
+	var a: float = SimWrap.sdx(fr.x0, x) / SimField.R
+	var d := Vector3(fr.px, fr.py, fr.pz)
+	var qx: float = fr.px * cos(a) + fr.tx * sin(a)
+	var qy: float = fr.py * cos(a) + fr.ty * sin(a)
+	var qz: float = fr.pz * cos(a) + fr.tz * sin(a)
+	var b: float = z / SimField.R
+	if b != 0.0:
+		var nx: float = fr.ty * fr.pz - fr.tz * fr.py
+		var ny: float = fr.tz * fr.px - fr.tx * fr.pz
+		var nz: float = fr.tx * fr.py - fr.ty * fr.px
+		qx = qx * cos(b) + nx * sin(b)
+		qy = qy * cos(b) + ny * sin(b)
+		qz = qz * cos(b) + nz * sin(b)
+	return WorldStore.heightDelta(S, qx, qy, qz)
+
+
+## Is any of a piece's ground cut? Its length along the line, its depth beside it; a sod may be laid on either side, so both of its sides are looked at.
+static func over_cut(S: SimState, p: Piece, half: float) -> bool:
+	var low: float = -CUT_BH * VfxSkidSteps.BH
+	var sides: Array = [-1.0, 1.0] if p.shape == "sod" else [-1.0]
+	var long_: float = p.w
+	for pt: Vector2 in p.top:
+		long_ = maxf(long_, pt.x)
+	for i in range(5):
+		var x: float = SimWrap.wrap(p.x + p.dir * long_ * float(i) * 0.25)
+		for side: float in sides:
+			for j in range(3):
+				if cut_at(S, x, p.line + side * (half + p.d * float(j) * 0.5)) < low:
+					return true
+	return false
+
+
+## Step a piece out from the line until the ground under it is whole, as far as CLEAR_STEPS. False: nowhere within reach.
+func clear_of_cut(S: SimState, p: Piece) -> bool:
+	if hang_ok:
+		return true
+	for k in range(CLEAR_STEPS + 1):
+		var half: float = p.half + float(k) * CLEAR_STEP_BH * VfxSkidSteps.BH
+		if not over_cut(S, p, half):
+			p.z -= half - p.half
+			p.half = half
+			return true
+	return false
+
+
+## Lay a torn piece where it lies on whole ground, or let it break up.
+func _rest(S: SimState, p: Piece) -> void:
+	if clear_of_cut(S, p):
+		_add(p)
+	else:
+		crumbled += 1
+
+
+## A later crater or a wider cut under what already lies: it breaks up and goes. RECHECK pieces a tick, in turn.
+func _drop_undercut(S: SimState) -> void:
+	if hang_ok or int(S.storeN) <= 0:
+		return
+	for n in range(mini(RECHECK, pieces.size())):
+		if pieces.is_empty():
+			return
+		_look = (_look + 1) % pieces.size()
+		if over_cut(S, pieces[_look], pieces[_look].half):
+			pieces.remove_at(_look)
+			crumbled += 1
 
 
 ## Half the width of the trench under a skidding body now, units: the ground's own number, so the slabs stand on its edge and come in as
@@ -189,6 +271,7 @@ func keep(S: SimState) -> void:
 func step(S: SimState) -> void:
 	keep(S)
 	tick += 1
+	_drop_undercut(S)
 	if _places_of != S.buildings.size():
 		_bucket_places(S)      # the houses by where they stand, made before any slab asks: a few ms, not to be spent in the frame a trench starts
 	for i in range(mini(tracks.size(), S.fighters.size())):
@@ -338,7 +421,7 @@ func _stand(S: SimState, st: VfxSkidSteps.Step, here: float, f, dir: float, cls:
 	if sod:
 		p.tuft = minf(bh * SOD_BLADE_BH, high * 0.3)
 		p.top = bent(rng, long_, maxf(high - bh * SOD_SHOW_BH - p.tuft, bh * 0.04))
-		_add(p)
+		_rest(S, p)
 		return
 	# one slab in five broken in two, the rear half lying flatter
 	if st.stands == "slab" and not paving and not flat and not close and st.k % 5 == 3:
@@ -362,7 +445,7 @@ func _stand(S: SimState, st: VfxSkidSteps.Step, here: float, f, dir: float, cls:
 		rear.top = torn(rng, rear.w, rear.t)
 		for j in range(2):
 			rear.bits.append([rear.w * cos(rear.ang) + bh * rng.range_(-0.3, 0.2), bh * rng.range_(0.08, 0.14)])
-		_add(rear)
+		_rest(S, rear)
 		p.x = SimWrap.wrap(p.x + dir * long_ * 0.46)
 		p.w = long_ * 0.62
 	p.top = torn(rng, p.w, p.t)
@@ -385,7 +468,7 @@ func _stand(S: SimState, st: VfxSkidSteps.Step, here: float, f, dir: float, cls:
 		p.x = SimWrap.wrap(here - dir * p.w)
 	for j in range(2 + (1 if rng.range_(0.0, 1.0) < 0.5 else 0)):
 		p.bits.append([p.w * cos(a) + bh * rng.range_(-0.35, 0.3), bh * rng.range_(0.1, 0.2)])
-	_add(p)
+	_rest(S, p)
 
 
 ## The name Rendering's ground takes its colours by at strip x, depth z: near buildings its city or village paving (the rule of the tile

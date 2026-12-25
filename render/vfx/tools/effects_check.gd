@@ -240,6 +240,7 @@ func _run() -> void:
 	_beam_detail()
 	_beam_carry()
 	_horde_fx()
+	_rest_clear()
 	_wall_dust_rows()
 	_arrival_streak()
 	_mark_heading()
@@ -9921,6 +9922,110 @@ func _wall_dust_rows() -> void:
 	hub.consume(S, [VfxMock.ev("wall_meet", {"actor": 0, "x": S.fighters[0].x, "y": 400.0, "z": 0.0, "n": -1, "amount": 6000.0})])
 	_check(hub.wall_puffs - was2 == 3, "reduced motion halves it")
 	_check(String(SimHash.stateHash(S).gameplay) == hash0, "the match is not touched")
+
+
+## A torn piece never rests over the cut: a finisher's body sent along the ground with World's sized trench, tiers 1 to 4, full charge. The ground under
+## each lying piece is read from the planet's store on a finer grid than the mend's own.
+func _rest_clear() -> void:
+	print("a torn piece never rests over the cut (World's sized trench, tiers 1 to 4, full charge)")
+	var sized: Dictionary = WorldTrench.data()["sized"]
+	var was: bool = bool(sized.enabled)
+	sized["enabled"] = true
+	var trench_was: bool = WorldTrench.on()
+	WorldTrench.setOn(true)
+	for old: bool in [true, false]:
+		VfxSkid.hang_ok = old
+		for tier: float in [1.0, 2.0, 3.0, 4.0]:
+			var r: Dictionary = _rest_send(tier)
+			if old:
+				if tier == 4.0:
+					_check(r.over > 0, "as it was, pieces hang over the cut at tier 4 (%d of %d)" % [r.over, r.lie])
+			else:
+				_check(r.lie > 0 and r.over == 0, "tier %d: %d pieces lie, none over the cut (%d over, %d broke up)" % [int(tier), r.lie, r.over, r.crumbled])
+				if tier == 4.0:
+					_check(r.undercut, "a later crater under a lying piece breaks it up")
+	VfxSkid.hang_ok = false
+	sized["enabled"] = was
+	WorldTrench.setOn(trench_was)
+
+
+func _rest_send(tier: float) -> Dictionary:
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+	var body: Array = WorldLanes.body()
+	var x: float = 0.0
+	while x < float(SimConst.NC) * SimConst.COL:      # open, dry, near-level ground
+		x += 150.0
+		var flat: bool = true
+		for k in range(8):
+			var at: float = SimWrap.wrap(x + float(k) * 150.0)
+			if WorldTerrain.seaAt(S, at) or absf(WorldTerrain.groundY(S, at) - WorldTerrain.groundY(S, x)) > 40.0 or (k < 5 and WorldContact.lookAt(S, at) != "soil"):
+				flat = false
+				break
+		if flat and WorldStructures.along(S, x, SimWrap.wrap(x + 1050.0), float(body[0])).is_empty():
+			break
+	var by = S.fighters[0]
+	var f = S.fighters[2] if S.fighters.size() > 2 else S.fighters[1]
+	S.powerOn = true
+	by.tier = tier
+	f.launchBy = by
+	WorldBrunt.arm(S, f, by, {"trenchShare": 1.0})
+	f.launchT = 1.0
+	f.launchTier = tier
+	f.launchSpecial = false
+	f.slideFeet = false
+	f.state = "launched"
+	f.x = x
+	f.z = 0.0
+	f.y = WorldTerrain.groundY(S, x) + 20.0
+	f.vx = 1380.0 * 0.94
+	f.vy = -1380.0 * 0.342
+	f.slide = 0.0
+	f.bounces = 0.0
+	f.jV0 = 0.0
+	f.hopped = false
+	f.stateT = 0.0
+	var sk := VfxSkid.new()
+	sk.reset(7)
+	for _t in range(900):
+		S.out.fx.clear()
+		WorldContact.stepFighter(S, f, SimConst.DT)
+		S.tick += 1
+		sk.step(S)
+		if f.state != "launched":
+			break
+	for _t in range(60):
+		S.tick += 1
+		sk.step(S)
+	var over: int = 0
+	for p: VfxSkid.Piece in sk.pieces:
+		if _rest_cut(S, p) < -0.2 * VfxSkidSteps.BH:
+			over += 1
+	var out: Dictionary = {"lie": sk.pieces.size(), "over": over, "crumbled": sk.crumbled, "undercut": false}
+	if not sk.pieces.is_empty():
+		var p: VfxSkid.Piece = sk.pieces[0]
+		SimField.placeIn(S.frame, SimWrap.wrap(p.x + p.dir * p.w * 0.5), p.line - p.half - p.d * 0.5)
+		WorldStore.add(S, SimField.ox, SimField.oy, SimField.oz, 300.0, 120.0, 0.0, 100.0, 0, 0, S.T, 0)
+		for _t in range(sk.pieces.size() + 4):
+			S.tick += 1
+			sk.step(S)
+		out.undercut = not sk.pieces.has(p)
+	SimCore.dispose(S)
+	return out
+
+
+## The lowest the store's marks take the ground anywhere under a piece.
+func _rest_cut(S: SimState, p: VfxSkid.Piece) -> float:
+	var long_: float = p.w
+	for pt: Vector2 in p.top:
+		long_ = maxf(long_, pt.x)
+	var back: float = p.line - p.half - p.d if p.near != 1 else p.line + p.half
+	var low: float = 0.0
+	for i in range(9):
+		for j in range(5):
+			SimField.placeIn(S.frame, SimWrap.wrap(p.x + p.dir * long_ * float(i) / 8.0), back + p.d * float(j) / 4.0)
+			low = minf(low, WorldStore.heightDelta(S, SimField.ox, SimField.oy, SimField.oz))
+	return low
 
 
 func _horde_fx() -> void:
