@@ -346,6 +346,8 @@ class Flights:
 	var heaped: int = 0           # the rollbacks whose span laid a heap record (heaps as records): restored with fewer than the last tick began with, so the re-run lays it again
 	var _heapsAt: int = 0         # the heap records the latest tick began with
 	var walled: int = 0           # the rollbacks that re-ran a tick at whose start a body was at a wall (the walls, ADR 0015): its contact came back from the snapshot and was met again
+	var stopped: int = 0          # the rollbacks that re-ran a tick at whose start a seat stood in its finish's stop (Pile-On's aimed finish): both bodies came back from the snapshot held, and were let go again
+	var _stopAt: Dictionary = {}  # tick -> a seat was in such a stop at its start, on its latest run
 	var _wallAt: Dictionary = {}  # tick -> a body was at a wall at its start, on its latest run
 	var _last: Dictionary = {}    # tick -> the flight slots in use before it, on its latest run
 	var _upTo: int = -1           # the tick the rollback in hand came from; -1 none
@@ -363,11 +365,17 @@ class Flights:
 			if bool(_wallAt.get(t, false)):
 				walled += 1
 				break
+		for t in range(s, frame):
+			if bool(_stopAt.get(t, false)):
+				stopped += 1
+				break
 
 	func before(S: SimState, t: int) -> void:
 		_heapsAt = NetTrial.heaps(S)
 		_wallAt[t] = NetTrial.atWall(S) != 0
 		_wallAt.erase(t - 128)
+		_stopAt[t] = NetTrial.inStop(S)
+		_stopAt.erase(t - 128)
 		var m: int = NetTrial.flying(S)
 		_last[t] = m
 		_last.erase(t - 128)
@@ -376,6 +384,16 @@ class Flights:
 			if t >= _upTo:
 				crossed += 1 if _still != 0 else 0
 				_upTo = -1
+
+
+## A seat of a Pile-On stands in its finish's stop (juggle.finish.landing, Encounter's DirFinish).
+static func inStop(S: SimState) -> bool:
+	if not S.hordeOn or not S.jugOn:
+		return false
+	for k in range(SimHorde.seats):
+		if DirFinish.holding(S.fighters[k]):
+			return true
+	return false
 
 
 ## The value switch id takes: true when turned on (the data's value, now, kept the first time), else the value kept, or now.

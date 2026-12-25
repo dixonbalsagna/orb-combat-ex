@@ -8,7 +8,12 @@ extends RefCounted
 ## cap (ends). Which way it sends the body is settled as the blow is thrown (press), from the stick (ask) or by the game's own table (_pick),
 ## and carried out as it lands (land). The spike is SimJuggle's slam, untouched. Every other way is an ordinary launch (DirLaunch.doLaunch) at a
 ## share of the striker's full launch speed: the body leaves the juggle, nobody can catch it, and it's counted down when it stops, or downTicks
-## after the blow if it's still going, so no wave ever waits for it (tick). The energy and the targets move on at the blow.
+## after it left if it's still going, so no wave ever waits for it (tick). The energy and the targets move on at the blow.
+##
+## How it lands (Game Design, section 2a, "How fast it lands"; juggle.finish.landing): a finishing B lands sooner (quicken), and at the blow the striker and
+## the body hold still for stopTicks before the body goes (_hold to letGo). Nothing else stops: no clock, no partner, no pack. What the player presses
+## meanwhile is kept, and acts on the tick the hold ends (keepPress, after). A dodge or a guard frees the striker at once and the body goes on its own tick
+## (breakOff); a hit on the striker ends it for both (cut). The finish itself can't be taken back: the blow has landed.
 ##
 ## What it keeps is in the director's hashed integers (DirHorde._tg/_ts): on the body, who finished it, which way and when; on a seat, the way
 ## its blow in hand settled, its last two finishes, and the aim of a kept right-stick strike. No draw from the match's stream (keyed draws only).
@@ -25,12 +30,16 @@ const ASK_REST: int = 0      # what the stick asks for: nothing ...
 const ASK_AWAY: int = 7      # ... or away from the enemy: the game picks from all four; else one of UP, UP_AWAY, ACROSS (toward), DOWN_AWAY, SPIKE
 
 const F_BY: int = 119        # on a finished body: the seat that finished it plus 1, and 8 x the way; 0 none
-const F_AT: int = 120        # ... the tick of the blow plus 1
+const F_AT: int = 120        # ... the tick of the blow plus 1 (held first, the tick it left plus 1 from then on)
 const F_PLAN: int = 121      # on a seat: its blow in hand's way, plus 8 for a low body at the press; 0 the blow is no finish
 const F_B: int = 122         # ... a set piece's building plus 1, or -1 for a mountainside; 0 none
 const F_L1: int = 123        # ... the way its last finish went
 const F_L2: int = 124        # ... and the one before
 const F_KAIM: int = 125      # ... a kept right-stick strike's aim as it was let go, plus 1; 0 none
+const F_HE: int = 127        # on a body its finish holds: the tick it's let go, plus 1; 0 not held
+const F_HP: int = 128        # ... and its send, settled at the blow: 1 a low body, + 2 x the share's row, + 8 x the way, + 64 x the striker's seat, + 512 for a send to the left, + 1024 x (the set piece + 1)
+const F_HB: int = 129        # on a seat: the body its finish holds, plus 1; 0 none
+const F_HK: int = 130        # ... and what it did meanwhile: 1 its kept press was made in the hold, 2 its charge was let go, + 4 x (a kept blast's kind + 1), + 16 x (that charge's aim + 1)
 const F_SAIM: int = 126      # ... a right-stick strike made while the seat couldn't act (DirStick's ST_BUF): its aim, plus 1, and 64 x its direction; 0 none
 
 const STEP_DEG: float = 2.0       # the across line is looked for in steps of this many degrees
@@ -71,7 +80,7 @@ static func keeps(S: SimState, A, w: int, kd: int, lvl: int) -> int:
 		return -1
 	var k: int = S.horde.mark[S.fighters.find(A)]
 	var M = S.fighters[k]
-	if not DirHorde._kept(M) or DirBands.dist(A, M) > DirHorde.lungeReach(S) or not ends(S, A, M, w, kd, lvl):
+	if not DirHorde._kept(M) or DirHorde._tg(M, DirHorde.T_JSB) != 0 or DirBands.dist(A, M) > DirHorde.lungeReach(S) or not ends(S, A, M, w, kd, lvl):
 		return -1
 	var q: int = ask(S, A, M, kd)
 	return -1 if q == ASK_REST or q == ASK_AWAY else k
@@ -225,7 +234,7 @@ static func settle(S: SimState, A, M, a: int, right: bool, r: int) -> Array:
 
 static func _aimed(S: SimState, A, M, r: int, way: int, lo: float, hi: float) -> Array:
 	if DirHorde._roofReady(S, A):
-		var p: Dictionary = _setPiece(S, A, M, r, lo, hi)
+		var p: Dictionary = _setPiece(S, A, M, r, lo, hi, _hx(A, M))
 		if not p.is_empty():
 			return [INTO, int(p.id)]
 	return [way, 0]
@@ -255,7 +264,7 @@ static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
 		if q == INTO:
 			if not DirHorde._roofReady(S, A):
 				continue
-			var p: Dictionary = _setPiece(S, A, M, r, -90.0, float(cfg().straightDeg.toward) if forward else 90.0)
+			var p: Dictionary = _setPiece(S, A, M, r, -90.0, float(cfg().straightDeg.toward) if forward else 90.0, _hx(A, M))
 			if p.is_empty():
 				continue
 			piece = int(p.id)
@@ -282,9 +291,10 @@ static func land(S: SimState, A, M, w: int, lvl: int) -> bool:
 	DirHorde._ts(A, F_PLAN, 0)
 	if way == SPIKE or way == 0:
 		_remember(A, SPIKE)
-		return false
+		return false   # (its own hold: DirHorde._claimSlam)
 	var kd: int = DirHorde._tg(A, DirHorde.T_KDIR)
-	go(S, A, M, way, (v & 8) != 0, DirHorde._tg(A, F_B), row(w, kd, lvl), "B" if w >= 3 and kd == 0 else ("stick" if kd > 0 else "cap"))
+	var r: int = row(w, kd, lvl)
+	go(S, A, M, way, (v & 8) != 0, DirHorde._tg(A, F_B), r, "B" if w >= 3 and kd == 0 else ("stick" if kd > 0 else "cap"), holdFor(r))
 	return true
 
 
@@ -294,38 +304,13 @@ static func shot(S: SimState, A, M) -> void:
 	go(S, A, M, int(p[0]), low(S, M), int(p[1]), 0, "shot")
 
 
-## The send. piece: the set piece settled at the press, planned again from where the body is now; if it no longer arrives, plain across.
-static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String) -> void:
+## The blow of a finish that isn't the spike: everything but the send is done now, and the body goes, or is held n ticks first (_hold).
+## piece: the set piece settled at the press.
+static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String, n: int = 0) -> void:
 	var s: int = S.fighters.find(A)
 	var k: int = S.fighters.find(M)
-	var c: Dictionary = cfg()
-	var hx: float = _hx(A, M)
-	var plan: Dictionary = {}
-	var full: float = SimPower.fullSpeed(A)
-	var sh: Array = c.share[ROWS[r]]
-	var v: float = float(sh[0]) * full   # into something: no limit
-	if way == INTO:
-		plan = _setPiece(S, A, M, r, -90.0, 90.0, piece)
-		if plan.is_empty():
-			way = ACROSS
-	var isLow: bool = (way == ACROSS or way == DOWN_AWAY) and (lowAtPress or low(S, M))   # read at the press and again now: either is enough
-	match way:
-		UP, UP_AWAY:
-			v = float(sh[1]) * minf(full, float(c.fullMaxUp))
-			var ur: Array = c.riseDeg.up
-			plan = _line(float(ur[0]) + (float(ur[1]) - float(ur[0])) * _draw(S, s) if way == UP else float(c.riseDeg.upAway), hx)
-		ACROSS:
-			v = float(sh[0]) * minf(full, float(c.fullMax))
-			plan = _line(_acrossDeg(S, A, M, hx, v), hx) if not isLow else {}
-		DOWN_AWAY:
-			v = float(sh[0]) * minf(full, float(c.fullMax))
-			var dr: Array = c.line.downAway
-			plan = _line(float(dr[0]) + (float(dr[1]) - float(dr[0])) * _draw(S, s), hx)
-	if isLow:   # along the ground, down and away the same
-		v = float(c.line.low.speed[r])
-		plan = lowPlan(S, M, hx, r)
-	if not plan.has("name"):
-		plan.name = "FINISH"
+	var p: Dictionary = _plan(S, A, M, way, lowAtPress, piece, r, S.tick, _hx(A, M))
+	way = int(p.way)
 	_remember(A, way)
 	if way == INTO:
 		DirHorde._ts(A, DirHorde.T_ROOF, S.tick + 1)   # the ration's clock: a set piece a player every roof.rationTicks
@@ -342,18 +327,240 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
 		var Q = S.fighters[q]
 		if not Q.out and Q != A and Q.hd.at != 0 and Q.hd.t > 0 and DirHorde._blowBody(S, Q) == M:
 			Q.hd.t = 0   # a lunge still winding up at it never flies, as at a fall
-	SimFx.launchPlan(S, A, M, "finish " + NAMES[way] + (" low" if isLow else ""), String(plan.name))   # the debug feed's line
-	DirLaunch.doLaunch(S, A, M, plan, forceFor(S, A, M, plan, v), false, (S.tick * 4 + s) & 0x3fffffff)
+	if n > 0:
+		_hold(S, A, M, n, way, bool(p.low), piece, r)
+	else:
+		_leave(S, A, M, p, S.tick)
 	DirHorde._ts(M, F_BY, s + 1 + 8 * way)
 	DirHorde._ts(M, F_AT, S.tick + 1)
 	SimFx.cue(S, M, "horde_finish", String(NAMES[way]), by)
 	var e = S.out.fx[S.out.fx.size() - 1]
 	e.attacker = float(s)
 	e.stage = r
-	e.cause = "low" if isLow else ""
+	e.cause = "low" if p.low else ""
+	e.n = n   # the ticks it's held before it leaves (a hit on the striker cuts them short: the launch event is the leaving); 0, it leaves now
 	DirHorde.paid(A, M, true)
 	if DirHorde.targetOn():
 		DirHorde._fallen(S, k, A)
+
+
+## Where and how fast M goes: {way, low, plan, v}. A set piece is planned again from where the body is now; if it no longer arrives, plain across.
+## at and hx: the blow's tick and its side (the drawn degrees and the way forward are its own, wherever the striker is by the time the body goes).
+static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float) -> Dictionary:
+	var s: int = S.fighters.find(A)
+	var c: Dictionary = cfg()
+	var plan: Dictionary = {}
+	var full: float = SimPower.fullSpeed(A)
+	var sh: Array = c.share[ROWS[r]]
+	var v: float = float(sh[0]) * full   # into something: no limit
+	if way == INTO:
+		plan = _setPiece(S, A, M, r, -90.0, 90.0, hx, piece)
+		if plan.is_empty():
+			way = ACROSS
+	var isLow: bool = (way == ACROSS or way == DOWN_AWAY) and (lowAtPress or low(S, M))   # read at the press and again now: either is enough
+	match way:
+		UP, UP_AWAY:
+			v = float(sh[1]) * minf(full, float(c.fullMaxUp))
+			var ur: Array = c.riseDeg.up
+			plan = _line(float(ur[0]) + (float(ur[1]) - float(ur[0])) * _draw(S, s, at) if way == UP else float(c.riseDeg.upAway), hx)
+		ACROSS:
+			v = float(sh[0]) * minf(full, float(c.fullMax))
+			plan = _line(_acrossDeg(S, A, M, hx, v), hx) if not isLow else {}
+		DOWN_AWAY:
+			v = float(sh[0]) * minf(full, float(c.fullMax))
+			var dr: Array = c.line.downAway
+			plan = _line(float(dr[0]) + (float(dr[1]) - float(dr[0])) * _draw(S, s, at), hx)
+	if isLow:   # along the ground, down and away the same
+		v = float(c.line.low.speed[r])
+		plan = lowPlan(S, M, hx, r)
+	if not plan.has("name"):
+		plan.name = "FINISH"
+	return {"way": way, "low": isLow, "plan": plan, "v": v}
+
+
+static func _leave(S: SimState, A, M, p: Dictionary, at: int) -> void:
+	SimFx.launchPlan(S, A, M, "finish " + NAMES[int(p.way)] + (" low" if p.low else ""), String(p.plan.name))   # the debug feed's line
+	DirLaunch.doLaunch(S, A, M, p.plan, forceFor(S, A, M, p.plan, float(p.v)), false, (at * 4 + S.fighters.find(A)) & 0x3fffffff)
+
+
+# ------------------------------------------------------------------------------------------------------- the feel: the quick B and the hold
+
+## A finishing B's own clock (landing.pressTicks; 0: off, and it takes any B's): the blow lands pressTicks after the press, or releaseTicks after the
+## let-go if that's later, and a lunge's flight comes on top. held: the ticks since the press; fl: a lunge's flight, 0 at arm's length. Called as the
+## blow is thrown (DirHorde._throwAt), its way settled.
+static func quicken(S: SimState, A, held: int, fl: int) -> void:
+	var c: Dictionary = cfg().get("landing", {})
+	if int(c.get("pressTicks", 0)) <= 0:
+		return
+	var due: int = S.tick + maxi(int(c.pressTicks) - held, int(c.releaseTicks))
+	if fl > 0:
+		A.hd.t = due   # (the wind-up's end: DirHorde._fly)
+	A.hd.at = due + fl
+
+
+## The hold's ticks for a finish of the share table's row r (landing.stopTicks; 0 or no list: none). A shot's finish has none: nobody struck.
+static func holdFor(r: int) -> int:
+	var h: Array = cfg().get("landing", {}).get("stopTicks", [])
+	return int(h[r]) if r < h.size() else 0
+
+
+## Whether seat A stands still for it on this step (DirStick.holdMove): not on the tick it dodges or guards, which frees it (seatTick, after the step).
+static func pinned(A) -> bool:
+	return holding(A) and not _frees(A)
+
+
+static func _frees(A) -> bool:
+	return A.input != null and (A.input.dodge or A.input.guardPress)
+
+
+## Whether seat A is in its finish's hold, and whether body M is held by one.
+static func holding(A) -> bool:
+	return DirHorde._tg(A, F_HB) != 0
+
+
+static func held(M) -> bool:
+	return DirHorde._tg(M, F_HE) != 0
+
+
+## The hold begins: the body stands where it was struck (its juggle's arc waits), the striker where it struck from (DirStick.holdMove), until letGo.
+static func _hold(S: SimState, A, M, n: int, way: int, isLow: bool, piece: int, r: int) -> void:
+	if M.jug == null or M.state != "juggled":
+		SimJuggle.send(S, M, 0.0, 0.0, 0.0, {"by": A})   # a launched break: juggled first, as for the slam
+	M.jug.hold = n + 2   # (past its end: letGo ends it)
+	M.vx = 0.0
+	M.vy = 0.0
+	A.vx = 0.0
+	A.vy = 0.0
+	A.vz = 0.0
+	A.vzX = 0.0
+	A.zT = A.z
+	DirHorde._ts(M, F_HE, S.tick + n + 1)
+	DirHorde._ts(M, F_HP, (1 if isLow else 0) + 2 * r + 8 * way + 64 * S.fighters.find(A) + (512 if _hx(A, M) < 0.0 else 0) + 1024 * (piece + 1))
+	DirHorde._ts(A, F_HB, S.fighters.find(M) + 1)
+	DirHorde._ts(A, F_HK, 0)
+
+
+## The spike's hold (DirHorde._claimSlam): false when it has none, and it's driven down now.
+static func holdSpike(S: SimState, A, M, w: int, lvl: int) -> bool:
+	var r: int = row(w, DirHorde._tg(A, DirHorde.T_KDIR), lvl)
+	if holdFor(r) <= 0:
+		return false
+	_hold(S, A, M, holdFor(r), SPIKE, false, 0, r)
+	return true
+
+
+## The hold ends: the body goes, by what its blow settled.
+static func letGo(S: SimState, M) -> void:
+	var v: int = DirHorde._tg(M, F_HP)
+	var A = S.fighters[(v >> 6) & 7]
+	DirHorde._ts(M, F_HE, 0)
+	DirHorde._ts(M, F_HP, 0)
+	if DirHorde._tg(A, F_HB) == S.fighters.find(M) + 1:
+		DirHorde._ts(A, F_HB, 0)
+	M.jug.hold = 0
+	if (v >> 3) & 7 == SPIKE:
+		SimJuggle.slam(S, M, A)
+		return
+	var at: int = DirHorde._tg(M, F_AT) - 1
+	_leave(S, A, M, _plan(S, A, M, (v >> 3) & 7, v & 1 == 1, (v >> 10) - 1, (v >> 1) & 3, at, -1.0 if v & 512 != 0 else 1.0), at)
+	DirHorde._ts(M, F_AT, S.tick + 1)   # its downTicks start as it goes
+
+
+## Once a live tick for a seat (DirHorde.tick): it faces the body it holds, until the hold is over; then the body goes and the seat's presses act.
+static func seatTick(S: SimState, A) -> void:
+	if not holding(A):
+		return
+	if _frees(A):
+		breakOff(S, A)
+		return
+	var M = S.fighters[DirHorde._tg(A, F_HB) - 1]
+	var can: bool = (A.state == "free" or A.state == "charging") and A.stunTicks <= 0
+	if can and S.tick < DirHorde._tg(M, F_HE) - 1:
+		A.face = _hx(A, M)
+		return
+	letGo(S, M)
+	if can:
+		after(S, A, M)
+	else:   # something took the striker: what was pressed goes with it, as a charge does
+		A.hd.buf = 0
+		DirHorde._ts(A, F_HK, 0)
+
+
+## A dodge or a guard in the hold: the striker is free, and the body goes on its own tick (bodyTick). It's the newest press, so what was pressed before it
+## in the hold is off, as a lunge is; a charge still held goes on.
+static func breakOff(S: SimState, A) -> void:
+	if DirHorde._tg(A, F_HK) & 2 != 0:
+		DirHorde._chargeSpoil(S, A)
+	A.hd.buf = 0
+	DirHorde._ts(A, F_HB, 0)
+	DirHorde._ts(A, F_HK, 0)
+
+
+## Once a live tick for a held body, after the seats': it goes when its time is up (its striker dodged away), or its striker is gone from the match, or down.
+static func bodyTick(S: SimState, M) -> void:
+	var A = S.fighters[(DirHorde._tg(M, F_HP) >> 6) & 7]
+	if A.out or A.hd.phase == 7 or S.tick >= DirHorde._tg(M, F_HE) - 1:
+		letGo(S, M)
+
+
+## A hit on the striker: the hold ends now. The body that went, or null.
+static func cut(S: SimState, A):
+	if not holding(A):
+		return null
+	var M = S.fighters[DirHorde._tg(A, F_HB) - 1]
+	letGo(S, M)
+	return M
+
+
+## A press made in the hold (DirHorde.takes): it acts on the tick the hold ends. B and a stick's strike start their charge now, as they would, and go no
+## sooner than that tick; any other blow is kept, the newest only, behind a charge still held.
+static func keepPress(S: SimState, A, w: int, big: bool) -> void:
+	if DirHorde.chargeOn() and (big or DirStick.asking) and DirHorde._tg(A, DirHorde.T_CH) == 0:
+		A.hd.buf = 0
+		DirHorde._ts(A, DirHorde.T_KDIR, DirHorde._kdirNow(A))
+		DirHorde._chargeStart(S, A, big)
+		return
+	A.hd.buf = w
+	DirHorde._ts(A, DirHorde.T_KBUF, DirHorde._kdirNow(A))
+	DirHorde._ts(A, DirHorde.T_FLICK, 0)
+	DirHorde._ts(A, F_HK, DirHorde._tg(A, F_HK) | 1)
+
+
+## A blast pressed in the hold (kind: DirExchange.KIND's index), the newest only.
+static func keepBlast(A, kind: int) -> void:
+	DirHorde._ts(A, F_HK, (DirHorde._tg(A, F_HK) & ~12) | ((kind + 1) << 2))
+
+
+## A charge let go in the hold waits for its end, with its level and its stick's aim as they were.
+static func chargeWaits(A, isHeld: bool, stick: bool) -> bool:
+	if not holding(A):
+		return false
+	var v: int = DirHorde._tg(A, F_HK)
+	if v & 2 == 0 and not isHeld:
+		DirHorde._ts(A, F_HK, (v & 15) | 2 | ((int(A.input.rsAim) + 1) << 4 if stick and A.ai == null and A.input != null and SimInputData.beam_aim_on() else 0))
+	return DirHorde._tg(A, F_HK) & 2 != 0
+
+
+## The hold is over: what was pressed in it acts now, a charge first (let go, or with a press behind it), then a blast, then the kept blow. A press from
+## before the blow is thrown as any kept press; one from the hold as if it were made now.
+static func after(S: SimState, A, M) -> void:
+	var v: int = DirHorde._tg(A, F_HK)
+	DirHorde._ts(A, F_HK, 0)
+	if DirHorde._tg(A, DirHorde.T_CH) != 0 and (v & 2 != 0 or A.hd.buf != 0):
+		var aim: int = DirHorde._tg(A, F_KAIM)
+		if v & 2 != 0:
+			DirHorde._ts(A, F_KAIM, v >> 4)
+		DirHorde._chargeRelease(S, A)
+		DirHorde._ts(A, F_KAIM, aim)
+	if (v >> 2) & 3 != 0:
+		DirHorde._blast(S, A, ((v >> 2) & 3) - 1)
+	if A.hd.buf != 0 and A.hd.at == 0 and DirHorde._tg(A, DirHorde.T_CH) == 0:
+		var w: int = A.hd.buf
+		A.hd.buf = 0
+		if v & 1 != 0:
+			DirHorde._throwKept(S, A, w)
+		else:
+			DirHorde._next(S, A, w, M)
 
 
 ## Once a live tick for a finished body (DirHorde.tick, the sent bodies' place): it's down when it stops, or downTicks after the blow.
@@ -363,6 +570,9 @@ static func sent(f) -> bool:
 
 static func tick(S: SimState, k: int) -> void:
 	var f = S.fighters[k]
+	if held(f):
+		bodyTick(S, f)
+		return
 	var late: bool = S.tick - (DirHorde._tg(f, F_AT) - 1) >= int(cfg().get("downTicks", 210)) and not stuckForTests
 	if not late and (f.state == "launched" or f.rush != null):
 		return
@@ -390,8 +600,8 @@ static func low(S: SimState, M) -> bool:
 	return DirHorde._onGround(M) or height(S, M) < float(cfg().line.low.underBh) * DirBands.BH
 
 
-static func _draw(S: SimState, s: int) -> float:
-	return SimRng.keyed(int(S.game.seed), "horde.finish.deg", S.tick * 4 + s)
+static func _draw(S: SimState, s: int, at: int) -> float:
+	return SimRng.keyed(int(S.game.seed), "horde.finish.deg", at * 4 + s)
 
 
 ## A unit line `deg` degrees above level, away from the striker.
@@ -470,9 +680,8 @@ static func _remember(A, way: int) -> void:
 ## The nearest set piece (launch.json setPieces) M can be sent into at this row's own speed, whose line leaves between lo and hi degrees, or {}.
 ## A building or a roof is World's own aim, which flies the arc; a mountainside is taken only where the arc meets rising ground. The plan has "id"
 ## (F_B). only: that one alone, planned again. A barred landmark is never in World's lists (RL-519).
-static func _setPiece(S: SimState, A, M, r: int, lo: float, hi: float, only: int = 0) -> Dictionary:
+static func _setPiece(S: SimState, A, M, r: int, lo: float, hi: float, hx: float, only: int = 0) -> Dictionary:
 	var sp: Array = DirHorde.setPieces()
-	var hx: float = _hx(A, M)
 	var v: float = float(cfg().share[ROWS[r]][0]) * SimPower.fullSpeed(A)
 	var tierF: float = SimForms.launchMul(S, A)
 	var f: float = v / tierF
@@ -496,7 +705,7 @@ static func _setPiece(S: SimState, A, M, r: int, lo: float, hi: float, only: int
 			var rc: Array = []
 			var dry: bool = DirLaunch.roofDry
 			DirLaunch.roofDry = false
-			DirLaunch._roofOffer(S, A, M, rc, f, tierF, hx, true, cone, slope, fr, 0.0)
+			DirLaunch._roofOffer(S, A, M, rc, f, tierF, hx, true, cone if only == 0 else 0.0, slope, fr, 0.0)   # (the cone is the press's, as for a wall)
 			DirLaunch.roofDry = dry
 			for p in rc:
 				if only == 0 or int(p.brunt.b) == only - 1:

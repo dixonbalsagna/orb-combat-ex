@@ -2,11 +2,14 @@ extends SceneTree
 ## Section 2a's counts in whole Pile-On matches (Game Design, docs/design/rulings-2026-12-20.md section 2a), the aimed finish on and off: two
 ## scripted pads that break a body, carry it one to four blows and finish it with B, each with its own habit for the left stick, on the 8 view
 ## seeds. Prints every finish by way and stick, the hits a juggle, the waves' lengths, the houses standing, the set pieces that arrive, and how
-## far a low body slides. Reads only; no verdict but the zeros.
-##   godot --headless --path . --script res://sim/director/tools/finish_count.gd [-- --seeds=1,2 --ticks=5400 --only=on]
+## far a low body slides; and each finishing B from its press: how soon its blow lands, by how far off the body was, and what spoilt it. Reads only; no
+## verdict but the zeros. --quick=off and --stop=off play it without the quicker B and without the stop at the blow.
+## --alone: one player. The body lost to the pack is read for each enemy beaten and in the waves played to their end.
+##   godot --headless --path . --script res://sim/director/tools/finish_count.gd [-- --seeds=1,2 --ticks=5400 --only=on --quick=off --stop=off --alone]
 
 const BH: float = 75.0
 const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
+var _alone: bool = false
 const HABITS: Array = ["rest", "toward", "aims"]
 
 
@@ -21,16 +24,23 @@ func _init() -> void:
 			ticks = int(a.substr(8))
 		elif a.begins_with("--only="):
 			which = [1] if a.substr(7) == "on" else [0]
+		elif a == "--alone":
+			_alone = true
+		elif a == "--quick=off":
+			DirFinish.cfg().landing.pressTicks = 0
+		elif a == "--stop=off":
+			DirFinish.cfg().landing.stopTicks = [0, 0, 0, 0]
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true
+	print("the finish's landing: %s" % str(DirFinish.cfg().landing))
 	var bad: int = 0
 	for on_ in which:
 		DirFinish.force = on_
-		var T: Dictionary = {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "longRun": 0, "missed": [], "upToward": [], "first": [0, 0]}
+		var T: Dictionary = {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "longRun": 0, "press": {"arm": [], "near": [], "far": []}, "end": {}, "stops": [0, 0], "lost": 0.0, "waveLost": 0.0, "felled": 0, "hits": 0, "ticks": 0, "missed": [], "upToward": [], "first": [0, 0]}
 		for sd in seeds:
 			_match(int(sd), ticks, T)
-		print("== the aimed finish %s, %d matches of %d ticks, two pads" % ["on" if on_ == 1 else "off", seeds.size(), ticks])
+		print("== the aimed finish %s, %d matches of %d ticks, %s" % ["on" if on_ == 1 else "off", seeds.size(), ticks, "one pad, alone" if _alone else "two pads"])
 		for h in T.ways:
 			var all: int = 0
 			for w in T.ways[h]:
@@ -50,9 +60,22 @@ func _init() -> void:
 				l.sort()
 				print("  low, row %d: %d, from the striker to where it stops, bh: least %.1f, middle %.1f, most %.1f" % [q, l.size(), l[0], l[l.size() / 2], l[-1]])
 		print("  plain across that meets the ground within 8 bh: %d of %d" % [int(T.first[0]), int(T.first[1])])
+		var pt: PackedStringArray = []
+		for q in [["arm", "at arm's length"], ["near", "up to 3 bh off"], ["far", "further"]]:
+			var l2: Array = T.press[q[0]]
+			l2.sort()
+			if not l2.is_empty():
+				pt.append("%s %d: middle %d, a quarter over %d" % [q[1], l2.size(), l2[l2.size() / 2], l2[(l2.size() * 3) / 4]])
+		print("  a tapped finishing B from its press to its blow, ticks: %s" % "; ".join(pt))
+		var ends: int = 0
+		for q in T.end:
+			ends += int(T.end[q])
+		print("  %d finishing Bs pressed: %s; stops %d, %d of them cut short by a hit" % [ends, ", ".join(PackedStringArray(T.end.keys().map(func(q): return "%s %d (%.0f in 100)" % [q, int(T.end[q]), 100.0 * float(T.end[q]) / float(ends)]))), int(T.stops[0]), int(T.stops[1])])
 		var wv: Array = T.waves
 		wv.sort()
 		print("  waves cleared %d, ticks each: middle %s; houses standing at the end %d of %d" % [wv.size(), str(wv[wv.size() / 2]) if not wv.is_empty() else "none", int(T.houses[0]), int(T.houses[1])])
+		print("  body lost to the pack: %.0f in %d hits over %d minutes of play and %d enemies beaten: %.0f for 40 beaten, %.0f a minute; in the %d waves played to their end %.0f a wave" % [T.lost, int(T.hits), int(T.ticks) / 3600, int(T.felled),
+			float(T.lost) * 40.0 / maxf(1.0, float(T.felled)), float(T.lost) * 3600.0 / float(T.ticks), wv.size(), float(T.waveLost) / maxf(1.0, float(wv.size()))])
 		if on_ == 1:
 			bad = int(T.again) + int(T.late) + int(T.uncounted)
 	DirFinish.force = -1
@@ -64,27 +87,45 @@ func _init() -> void:
 
 func _match(sd: int, ticks: int, T: Dictionary) -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, sd, {"p1": false, "p2": false}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]})
+	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]})
 	var houses: int = 0
 	for b in S.buildings:
 		houses += 1 if b.alive else 0
 	T.houses[1] += houses
-	var pad: Array = [{"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0}, {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0}]
+	var pad: Array = [{"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0, "fin": []}, {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0, "fin": []}]
 	var live: Dictionary = {}   # a finished body -> [the tick of its blow, its way, row, low, the striker's x, the set piece, its building's health then]
 	var mem: Array = [[], []]
+	var stopOf: Array = [0, 0]
 	var wave0: int = S.tick
+	var lost0: float = T.lost
 	for t in range(ticks):
 		if S.horde.over != 0:
 			break
 		var ins: Array = []
 		for s in range(2):
-			ins.append(_pad(S, s, pad[s], t))
 			var P = S.fighters[s]
+			if P.out:
+				ins.append(null)
+				continue
+			ins.append(_pad(S, s, pad[s], t))
+			T.lost += maxf(0.0, P.maxhp - P.hp)   # (since it was filled, a tick ago)
+			T.hits += 1 if P.hp < P.maxhp - 0.001 else 0
+			T.ticks += 1
 			P.hp = P.maxhp
 			P.ki = maxf(P.ki, 60.0)
 		var plan: Array = [DirHorde._tg(S.fighters[0], DirFinish.F_B), DirHorde._tg(S.fighters[1], DirFinish.F_B)]
 		SimCore.step(S, [ins[0], ins[1], null, null, null])
+		for s in range(2):
+			if DirFinish.holding(S.fighters[s]) and stopOf[s] == 0:
+				stopOf[s] = DirHorde._tg(S.fighters[DirHorde._tg(S.fighters[s], DirFinish.F_HB) - 1], DirFinish.F_HE) - 1
+				T.stops[0] += 1
+			elif stopOf[s] != 0 and not DirFinish.holding(S.fighters[s]):
+				T.stops[1] += 1 if S.tick < stopOf[s] else 0
+				stopOf[s] = 0
 		for e in S.out.fx:
+			if e.type == "cue" and int(e.actor) in [0, 1] and not pad[int(e.actor)].fin.is_empty():
+				if String(e.kind) != "horde_pack" or not S.out.fx.any(func(q): return q.type == "cue" and String(q.kind) == "horde_charge" and String(q.text) == "shrug" and q.actor == e.actor):   # (a hit the charge outlasts spoils nothing)
+					_ended(T, pad[int(e.actor)], e, S.tick)
 			if e.type == "damage" and live.has(S.fighters[int(e.actor)] if int(e.actor) >= 0 and int(e.actor) < S.fighters.size() else null) and int(e.attacker) in [0, 1] and String(e.kind) in ["light", "medium", "heavy"]:
 				T.again += 1
 			if e.type != "cue":
@@ -105,13 +146,15 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 					var s: int = int(e.attacker)
 					_said(T, pad[s].said if String(e.source) == "B" else String(e.source), String(e.text), mem[s])
 					var b: int = int(plan[s]) - 1 if String(e.text) == "into" else -9
-					live[f] = [S.tick, String(e.text), int(e.stage), String(e.cause) == "low", S.fighters[s].x, b, (S.buildings[b].hp + S.buildings[b].floors * 1000.0) if b >= 0 else 0.0, -1.0]
+					live[f] = [S.tick + int(e.n), String(e.text), int(e.stage), String(e.cause) == "low", S.fighters[s].x, b, (S.buildings[b].hp + S.buildings[b].floors * 1000.0) if b >= 0 else 0.0, -1.0]
 				"horde_slam":
 					var s2: int = int(e.attacker)
 					_said(T, pad[s2].said if String(e.source) == "B" else "stick or cap", "spike", mem[s2])
 				"horde_wave":
 					wave0 = S.tick
+					lost0 = T.lost
 				"horde_rest":
+					T.waveLost += float(T.lost) - lost0
 					T.waves.append(S.tick - wave0)
 		for f in live.keys():
 			var v: Array = live[f]
@@ -143,9 +186,29 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 		S.out.fx.clear()
 		S.out.feed.clear()
 	T.uncounted += live.keys().filter(func(f): return S.tick - int(live[f][0]) > int(DirFinish.cfg().downTicks) + 1).size()
+	T.felled += S.horde.felled
 	for b in S.buildings:
 		T.houses[0] += 1 if b.alive else 0
 	SimCore.dispose(S)
+
+
+## A finishing B's end, from the seat's own cues: its blow landed, a pack blow spoilt it (as it was held, or on its way), or it found nobody.
+func _ended(T: Dictionary, p: Dictionary, e, tick: int) -> void:
+	var how: String = ""
+	match String(e.kind) + " " + String(e.text):
+		"horde_blow land":
+			how = "landed"
+			if p.fin[2] <= 2:
+				T.press["arm" if p.fin[1] <= 87.0 else ("near" if p.fin[1] <= 3.0 * BH else "far")].append(tick - int(p.fin[0]))
+		"horde_charge spoiled":
+			how = "spoilt while held"
+		"horde_pack hit":
+			how = "spoilt on its way"
+		"horde_blow whiff", "horde_blow air":
+			how = "found nobody"
+	if how != "":
+		T.end[how] = int(T.end.get(how, 0)) + 1
+		p.fin = []
 
 
 func _said(T: Dictionary, habit: String, way: String, m: Array) -> void:
@@ -221,6 +284,7 @@ func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
 	i.sig = true
 	i.sigHeld = true
 	p.hold = [2, 2, 14, 32][(t / 35) % 4]
+	p.fin = [S.tick + 1, d, p.hold]   # (the step that reads it moves the tick on first)
 	i.mx = p.stick.x
 	i.my = p.stick.y
 	return i

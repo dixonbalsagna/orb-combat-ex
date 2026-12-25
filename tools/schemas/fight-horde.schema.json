@@ -432,6 +432,17 @@
             "enabled": { "type": "boolean" },
             "closingBlow": { "const": false, "description": "the second step: not built yet" },
             "holdLevel": { "type": "integer", "minimum": 1, "maximum": 3 },
+            "landing": {
+              "type": "object",
+              "description": "How a finish lands (Game Design, rulings-2026-12-20.md section 2a): a finishing B's blow comes pressTicks after its press (0: a plain B's ticks) or releaseTicks after the let-go, whichever is later; then the striker and the body alone hold still for stopTicks, by share's four rows (0: none).",
+              "required": ["pressTicks", "releaseTicks", "stopTicks"],
+              "properties": {
+                "pressTicks": { "type": "integer", "minimum": 0, "maximum": 60 },
+                "releaseTicks": { "type": "integer", "minimum": 1, "maximum": 60 },
+                "stopTicks": { "type": "array", "items": { "type": "integer", "minimum": 0, "maximum": 30 }, "minItems": 4, "maxItems": 4 }
+              },
+              "additionalProperties": false
+            },
             "downTicks": { "type": "integer", "minimum": 60, "maximum": 600 },
             "toward": { "enum": ["forward", "across", "pick"] },
             "stickPast": { "type": "number", "minimum": 0, "maximum": 1 },

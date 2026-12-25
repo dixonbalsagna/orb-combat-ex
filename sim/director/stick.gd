@@ -361,6 +361,8 @@ static func mediumHolds(S: SimState, o) -> bool:
 ## What's left of his flying speed: past the quick flick, holding a beam, he barely moves, with no dash (SimFighter.flightSpeed, by SimDir).
 ## 1 otherwise. A kite's hold isn't a charge, so it keeps his speed.
 static func holdMove(S: SimState, f) -> float:
+	if S.jugOn and f.hd != null and f.hd.kind == 0 and DirFinish.pinned(f):
+		return 0.0   # Pile-On: held at the finish's blow (DirFinish)
 	if DirBeamSpace.planted(S, f):
 		return 0.0   # the beam trial: planted from the release for the tell and its lit time
 	if DirBrawl.inPlace(f) and DirInterrupt.grabChargeOn():

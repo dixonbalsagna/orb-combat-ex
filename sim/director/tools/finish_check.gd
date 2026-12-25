@@ -25,7 +25,7 @@ func _init() -> void:
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
+	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -142,7 +142,7 @@ func _pin(S: SimState, k: int, x: float, h: float) -> void:
 ## quadrant). Then the match runs on until the body is down, `most` ticks at most.
 func _blow(S: SimState, x: float, h: float, how: String, lvl: int, sx: float, sy: float, most: int = 420, dir: int = 0, each: Callable = Callable()) -> Dictionary:
 	var A = S.fighters[0]
-	var r: Dictionary = {"said": "", "src": "", "way": "", "by": "", "low": false, "vx": 0.0, "vy": 0.0, "blow": -1, "down": -1, "piece": "", "share": -1.0, "state": "", "up0": S.horde.up, "felled0": S.horde.felled, "slam": false, "again": 0, "jug": 0, "land": -1, "x0": 0.0, "x1": 0.0, "g0": 0.0, "k": -1}
+	var r: Dictionary = {"said": "", "src": "", "way": "", "by": "", "low": false, "vx": 0.0, "vy": 0.0, "blow": -1, "down": -1, "piece": "", "share": -1.0, "state": "", "up0": S.horde.up, "felled0": S.horde.felled, "slam": false, "again": 0, "jug": 0, "land": -1, "x0": 0.0, "x1": 0.0, "g0": 0.0, "k": -1, "stop": 0}
 	var hold: int = int(TICKS[lvl]) if how in ["B", "S"] else 0
 	var sec: int = SimStrikeRead.sector(sx, sy)
 	var body = S.fighters[_body(S)] if _body(S) >= 0 else null
@@ -171,7 +171,7 @@ func _blow(S: SimState, x: float, h: float, how: String, lvl: int, sx: float, sy
 				if t == hold + 1:
 					i.mx = 0.0   # let go after the throw: it was read as the blow was thrown
 					i.my = 0.0
-			if body != null and t <= hold + 60 and DirHorde.broken(body):
+			if body != null and t <= hold + 60 and DirHorde.broken(body) and not DirFinish.held(body):
 				_pin(S, S.fighters.find(body), x, h)
 				A.x = SimWrap.wrap(x - A.face * 1.2 * BH) if A.hd.at == 0 else A.x
 				A.y = maxf(body.y, SimFighter.floorFor(S, A, A.x, 0.0)) if A.hd.at == 0 else A.y
@@ -183,8 +183,9 @@ func _blow(S: SimState, x: float, h: float, how: String, lvl: int, sx: float, sy
 		if each.is_valid():
 			each.call(S, body, r)
 		for e in _drain(S):
-			if e.type == "launch" and body != null and int(e.actor) == S.fighters.find(body) and r.blow >= 0 and r.way == "":
-				pass
+			if e.type == "launch" and body != null and int(e.actor) == S.fighters.find(body):   # it leaves: at the blow, or as the blow's hold ends
+				r.vx = body.vx
+				r.vy = body.vy
 			if e.type != "cue":
 				continue
 			match String(e.kind):
@@ -199,9 +200,8 @@ func _blow(S: SimState, x: float, h: float, how: String, lvl: int, sx: float, sy
 					r.by = String(e.source)
 					r.low = String(e.cause) == "low"
 					r.blow = at
+					r.stop = int(e.n)
 					if body != null:
-						r.vx = body.vx
-						r.vy = body.vy
 						r.x0 = body.x
 						r.y0 = body.y
 						r.g0 = SimJuggle._surface(S, body.x, body.y, body.z)
@@ -310,8 +310,8 @@ func _waits() -> void:
 		var S := _scene(float(c[1]), float(c[2]), 1.0, float(c[7]))
 		var r: Dictionary = _blow(S, float(c[1]), float(c[2]), String(c[3]), int(c[4]), float(c[5]), float(c[6]))
 		var took: int = int(r.down) - int(r.blow)
-		_ok(r.blow >= 0 and r.down >= 0 and took <= most + (0 if r.way != "spike" else 200) and int(r.up1) == 0 and int(r.felled1) == int(r.felled0) + 1 and (int(r.rest) > 0 or int(r.over) != 0),
-			"%s: %s, down %d ticks after the blow (%s then), counted once (%d), the wave goes on (rest %d)" % [c[0], r.way, took, r.state, int(r.felled1) - int(r.felled0), int(r.rest)])
+		_ok(r.blow >= 0 and r.down >= 0 and took <= most + r.stop + (0 if r.way != "spike" else 200) and int(r.up1) == 0 and int(r.felled1) == int(r.felled0) + 1 and (int(r.rest) > 0 or int(r.over) != 0),
+			"%s: %s, down %d ticks after the blow, %d of them held (%s then), counted once (%d), the wave goes on (rest %d)" % [c[0], r.way, took, int(r.stop), r.state, int(r.felled1) - int(r.felled0), int(r.rest)])
 	_zAt = 0.0
 	DirFinish.stuckForTests = true
 	var Q := _scene(soil, 280.0, 1.0, 4.0)
@@ -974,3 +974,450 @@ func _leaves() -> void:
 				break
 		res.append([how, up0 - S.horde.up])
 	_ok(res.all(func(q): return int(q[1]) >= 1), "its striker down, or gone from the match, in mid-flight: still counted %s" % str(res))
+
+
+# ------------------------------------------------------------------------------------------------------------------------- the feel
+
+## Another enemy, standing `dx` body heights along from the seat and `dy` over it; it does nothing.
+func _other(S: SimState, dx: float, dy: float = 0.0) -> int:
+	var o: int = SimHorde.seats + 1
+	var A = S.fighters[0]
+	SimHorde.fresh(S, o, String(SimHorde.packCfg(1).fighter), A.x, 0.0)
+	var f = S.fighters[o]
+	f.out = false
+	SimHorde.clearBody(f.hd)
+	f.hd.kind = 1
+	f.hd.worth = 99.0
+	f.hd.phase = 5
+	f.hd.t = S.tick + 100000
+	f.x = SimWrap.wrap(A.x + dx * BH)
+	f.y = A.y + dy * BH
+	S.horde.mark[o] = 0
+	return o
+
+
+## One finisher, tick by tick. play(i, t, since): the intent, by the ticks since the start and since the blow (-1 before it). The body hangs at (x, h) and the
+## striker stands `gap` body heights off until the press is thrown (pin false: neither is touched). hit: the blow's tick; n and nf: the hold's ticks as the blow's
+## cue and horde_finish say them; left: the tick the body leaves; starts: the seat's blows thrown after the finish, [tick, weight]; moved: the furthest either
+## stood from where it was at the blow, until the body left; ran: the match clock's ticks between the two.
+func _feel(S: SimState, x: float, h: float, gap: float, play: Callable, most: int = 90, pin: bool = true, each: Callable = Callable()) -> Dictionary:
+	var A = S.fighters[0]
+	var M = S.fighters[_body(S)]
+	var r: Dictionary = {"hit": -1, "n": -1, "nf": -1, "left": -1, "way": "", "starts": [], "moved": 0.0, "ran": 0.0, "vx": 0.0, "vy": 0.0, "shots": [], "free": -1, "faced": true}
+	var at: Array = []
+	var clock: float = 0.0
+	for t in range(most):
+		var i := SimIntent.new()
+		play.call(i, t, t - int(r.hit) if r.hit >= 0 else -1)
+		if pin and r.hit < 0 and DirHorde.broken(M):
+			_pin(S, S.fighters.find(M), x, h)
+			if A.hd.at == 0:
+				A.x = SimWrap.wrap(x - gap * BH)
+				A.y = maxf(M.y, SimFighter.floorFor(S, A, A.x, 0.0))
+				A.vx = 0.0
+				A.vy = 0.0
+		A.ki = 100.0
+		A.hp = A.maxhp
+		if each.is_valid():
+			each.call(S, r, t)
+		SimCore.step(S, [i, SimIntent.new() if S.fighters[1].ai == null else null, null, null, null])
+		for e in _drain(S):
+			if e.type == "launch" and int(e.actor) == S.fighters.find(M) and r.hit >= 0 and r.left < 0:
+				r.left = t
+				r.vx = M.vx
+				r.vy = M.vy
+			if e.type != "cue":
+				continue
+			match String(e.kind):
+				"horde_blow":
+					if int(e.actor) != 0:
+						continue
+					if String(e.text) == "land" and r.hit < 0:
+						r.hit = t
+						r.n = int(e.n)
+						at = [A.x, A.y, M.x, M.y]
+						clock = S.T
+					elif String(e.text) == "start" and r.hit >= 0:
+						r.starts.append([t, A.hd.w])
+				"horde_finish":
+					r.nf = int(e.n)
+					r.way = String(e.text)
+				"juggle_slam":
+					r.left = t
+					r.way = "spike"
+				"blast_windup", "blast_charge":
+					r.shots.append(t)
+		if r.hit >= 0 and (r.left < 0 or r.left == t):
+			for q in [[A.x, at[0], A.y, at[1]], [M.x, at[2], M.y, at[3]]]:
+				r.moved = maxf(float(r.moved), maxf(absf(SimWrap.sdx(float(q[0]), float(q[1]))), absf(float(q[2]) - float(q[3]))))
+			r.ran = (S.T - clock) * 60.0
+			r.faced = r.faced and (r.left == t or A.face * SimWrap.sdx(A.x, M.x) > 0.0)
+		if r.left >= 0 and r.free < 0 and t > r.left and absf(SimWrap.sdx(A.x, float(at[0]))) > 0.01:
+			r.free = t
+	return r
+
+
+## The press to the blow (finish.landing.pressTicks): a finishing B lands 12 ticks after the press or 4 after the release, a lunge's flight on top;
+## with 0, or on an enemy that isn't broken, it's a plain B's.
+func _quick() -> void:
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var q: Dictionary = DirFinish.cfg().landing
+	var was: int = int(q.pressTicks)
+	var bad: Array = []
+	for gap in [1.0, 2.0, 8.0]:
+		var fl: int = 0
+		for n in [2, 5, 20, 40]:
+			var got: Array = []
+			for on_ in [was, 0]:
+				q.pressTicks = on_
+				var S := _scene(soil, 5.0, 1.0, 1.0, false, 21, gap)
+				var play := func(i: SimIntent, t: int, _since: int) -> void:
+					i.sig = t == 0
+					i.sigHeld = t < n
+					i.my = 1.0 if t <= n + 1 else 0.0
+				got.append(int(_feel(S, soil, 5.0, gap, play).hit))
+			q.pressTicks = was
+			if n == 2 and gap > 1.1:
+				fl = int(got[1]) - n - int(DirHorde._lungeWind(3))   # (a tapped B's own flight, whatever its clock)
+			var want: int = maxi(was, n + int(q.releaseTicks)) + fl
+			print("      %.0f bh off, B held %d ticks: the blow lands %d ticks after the press; with the number at 0, %d" % [gap, n, got[0], got[1]])
+			if int(got[0]) != want or int(got[1]) < int(got[0]) or (n < 12 and int(got[1]) == int(got[0]) and fl == 0):
+				bad.append([gap, n, got, want])
+	_ok(bad.is_empty(), "a finishing B lands %d ticks after its press or %d after its release, whichever is later, and a lunge's flight comes on top %s" % [was, int(q.releaseTicks), str(bad)])
+	var plain: Array = []
+	for on_ in [was, 0]:
+		q.pressTicks = on_
+		var S := _scene(soil, 5.0)
+		var k: int = _body(S)
+		var A = S.fighters[0]
+		var o: int = _other(S, -1.0)
+		S.fighters[k].out = true   # nobody broken here
+		S.horde.mark[0] = o
+		A.face = -1.0
+		var hit: int = -1
+		for t in range(60):
+			var i := SimIntent.new()
+			i.sig = t == 0
+			i.sigHeld = t < 2
+			SimCore.step(S, [i, null, null, null, null])
+			for e in _drain(S):
+				if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "land" and hit < 0:
+					hit = t
+		plain.append(hit)
+	q.pressTicks = was
+	_ok(plain[0] == plain[1] and int(plain[0]) > was, "B on an enemy that isn't broken keeps its own clock: %d ticks, and %d with the number at 0" % plain)
+
+
+## The stop at the blow (finish.landing.stopTicks): the striker and the body stand still for the row's ticks, nothing else does, and then the body goes as it
+## would have gone at once. With the list at 0 it leaves on the blow's own tick.
+func _holdRow() -> void:
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var c: Dictionary = DirFinish.cfg().landing
+	var was: Array = c.stopTicks
+	var bad: Array = []
+	var seen: Dictionary = {}
+	for r0 in [["X past the cap", 0], ["B tapped", 1], ["B, level 2", 2], ["B, level 3", 3]]:
+		for w in LEFT5:
+			var res: Array = []
+			for hold in [was, [0, 0, 0, 0]]:
+				c.stopTicks = hold
+				var S := _scene(soil, 5.0, 1.0, 2.0, true)
+				S.fighters[1].x = SimWrap.wrap(soil - 30.0 * BH)
+				S.fighters[1].y = S.fighters[0].y
+				if r0[1] == 0:
+					DirHorde._ts(S.fighters[_body(S)], DirHorde.T_JH, int(DirHorde._jc().capBlows))
+				var n: int = int(TICKS[int(r0[1])])
+				var play := func(i: SimIntent, t: int, since: int) -> void:
+					i.light = r0[1] == 0 and t == 0
+					i.sig = r0[1] != 0 and t == 0
+					i.sigHeld = r0[1] != 0 and t < n
+					i.mx = float(w[1]) if t <= n + 1 else (1.0 if since >= 0 else 0.0)   # (and the stick is pushed over all through the stop)
+					i.my = float(w[2]) if t <= n + 1 else 0.0
+				res.append(_feel(S, soil, 5.0, 1.0, play, n + 70))
+			c.stopTicks = was
+			var a: Dictionary = res[0]
+			var b: Dictionary = res[1]
+			var want: int = int(was[int(r0[1])])
+			seen[r0[0]] = int(a.left) - int(a.hit)
+			var same: bool = SimDetMath.hypot(float(a.vx) - float(b.vx), float(a.vy) - float(b.vy)) <= 0.03 * SimDetMath.hypot(float(b.vx), float(b.vy)) + 0.001
+			if a.hit < 0 or a.left - a.hit != want or a.n != want or (a.way != "spike" and a.nf != want) or a.moved > 0.001 or absf(float(a.ran) - want) > 0.01 or a.free != a.left + 1 or not a.faced \
+					or b.hit != a.hit or b.left != b.hit or b.n != 0 or b.way != a.way or not same:
+				bad.append([r0[0], w[0], a, b])
+	_ok(bad.is_empty(), "20 finishes, five ways: striker and body stand still for %s ticks, the clock runs on, the striker moves off the tick after, and the body goes as it does with no stop %s" % [str(seen), str(bad.slice(0, 2))])
+	var P := _scene(soil, 5.0, 1.0, 1.0, true)   # the partner beside them
+	var B = P.fighters[1]
+	B.x = SimWrap.wrap(soil - 6.0 * BH)
+	B.y = P.fighters[0].y
+	var went: Array = [0.0, 0]
+	var M = P.fighters[_body(P)]
+	DirHorde._ts(P.fighters[0], DirHorde.T_KDIR, 0)
+	DirFinish.go(P, P.fighters[0], M, DirFinish.UP, false, 0, 3, "B", int(was[3]))
+	var x0: float = B.x
+	for t in range(int(was[3]) - 1):
+		var i := SimIntent.new()
+		i.mx = -1.0
+		SimCore.step(P, [SimIntent.new(), i, null, null, null])
+		_drain(P)
+	went = [absf(SimWrap.sdx(B.x, x0)), DirFinish.held(M)]
+	_ok(float(went[0]) > 20.0 and went[1], "the partner isn't held: %.0f units in the stop's %d ticks" % [went[0], int(was[3]) - 1])
+
+
+## What's pressed in the stop is never lost: it acts on the tick the stop ends, or at its own release if that's later.
+func _keptRow() -> void:
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var n: int = int(DirFinish.cfg().landing.stopTicks[1])
+	var tally: Dictionary = {}
+	var bad: Array = []
+	for what in ["X", "Y", "B", "flick", "B held on", "X before the blow", "B then X", "a shot"]:
+		tally[what] = 0
+		for j in range(1, n + 1):
+			var S := _scene(soil, 5.0)
+			_other(S, -0.9)   # (the string steps to a body within 1.5 bh of where the blow leaves the striker)
+			var hold: int = 30 if what == "B held on" else 2
+			var play := func(i: SimIntent, t: int, since: int) -> void:
+				i.sig = t == 0
+				i.sigHeld = t < 2
+				i.my = 1.0 if t <= 3 else 0.0
+				if what == "X before the blow":
+					i.light = t == 11 - j   # (the finishing B lands on tick 12)
+					return
+				if since < 0:
+					return
+				match what:
+					"X":
+						i.light = since == j
+					"Y":
+						i.heavy = since == j
+					"B", "B held on", "B then X":
+						i.sig = since == j
+						i.sigHeld = since >= j and since < j + hold
+						i.light = what == "B then X" and since == j + 3
+					"a shot":
+						i.mode = 1 if since == j else 0
+						i.light = since == j
+					"flick":
+						i.rsStart = since == j
+						i.rsHeld = since >= j and since < j + 2
+						i.rsRelease = since == j + 2
+						i.rsDir = SimStrikeRead.LEFT
+						i.rsAim = 16
+			var r: Dictionary = _feel(S, soil, 5.0, 1.0, play, 80)
+			var due: int = int(r.hit) + n
+			if what in ["B", "flick", "B held on", "B then X"]:
+				due = maxi(due, int(r.hit) + j + hold)
+			var weight: int = {"X": 1, "Y": 2, "B": 3, "flick": 2, "B held on": 3, "X before the blow": 1, "B then X": 3, "a shot": 0}[what]
+			var ok: bool = r.left == r.hit + n and (r.shots == [due] if what == "a shot" else not r.starts.is_empty() and int(r.starts[0][0]) == due and int(r.starts[0][1]) == weight)
+			if what == "B then X":
+				ok = ok and r.starts.size() >= 2 and int(r.starts[1][1]) == 1
+			if ok:
+				tally[what] += 1
+			else:
+				bad.append([what, j, r.hit, r.left, r.starts, r.shots])
+	_ok(bad.is_empty(), "pressed on each of the stop's %d ticks, and before the blow: thrown on the tick the stop ends, or at the button's own release %s %s" % [n, str(tally), str(bad.slice(0, 4))])
+
+
+## A hit on the striker ends the stop at once: the body goes on that tick, and what was pressed is thrown. A dodge or a guard frees the striker at once, the
+## body goes on its own tick the way it was struck, whichever side the striker is on by then, and a hit after it changes nothing.
+func _cutRow() -> void:
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var n: int = int(DirFinish.cfg().landing.stopTicks[1])
+	var res: Array = []
+	var bad: Array = []
+	for w in LEFT5:
+		var still: Dictionary = {}
+		for how in ["nothing", "hit", "guard", "dodge back", "dodge through"]:
+			var S := _scene(soil, 5.0)
+			var o: int = _other(S, 1.4)
+			var loose: Array = [-1]
+			var play := func(i: SimIntent, t: int, since: int) -> void:
+				i.sig = t == 0
+				i.sigHeld = t < 2
+				i.mx = float(w[1]) if t <= 3 else 0.0
+				i.my = float(w[2]) if t <= 3 else 0.0
+				if since < 1 or how == "nothing":
+					return
+				i.light = since == 1 or (since == 5 and how != "hit")   # one X before the dodge or the guard, and one after
+				i.guard = since >= 2 and since <= 4 and how == "guard"
+				i.guardPress = since == 2 and how == "guard"
+				i.dodge = since == 2 and how.begins_with("dodge")
+				if how.begins_with("dodge") and since <= 4:
+					i.mx = 1.0 if how == "dodge through" else -1.0
+			var each := func(S2: SimState, r: Dictionary, t: int) -> void:
+				if r.hit >= 0 and loose[0] < 0 and not DirFinish.holding(S2.fighters[0]):
+					loose[0] = t - 1 - int(r.hit)   # (read before this tick's step: free since the tick before)
+				if r.hit >= 0 and t == int(r.hit) + 4 and how == "dodge through":
+					S2.fighters[0].x = SimWrap.wrap(S2.fighters[_body(S2)].x + 1.5 * BH)   # (out on the body's other side before it goes, however far a dodge takes a body)
+				if r.hit >= 0 and t == int(r.hit) + 3 and how != "nothing":
+					S2.fighters[o].hd.phase = 3
+					S2.fighters[o].hd.at = S2.tick + 1
+			var r: Dictionary = _feel(S, soil, 5.0, 1.0, play, 60, true, each)
+			var went: int = int(r.left) - int(r.hit)
+			var ok: bool = r.hit >= 0
+			if how == "nothing":
+				still = r
+				ok = ok and went == n and loose[0] == n
+			elif how == "hit":
+				ok = ok and went == 3 and loose[0] == 3 and not r.starts.is_empty() and int(r.starts[0][0]) == int(r.left)
+			else:   # (the X before it is off; the X after it is thrown on its own tick, but for the one who guarded: the pack blow's guard still holds them)
+				ok = ok and went == n and loose[0] == 2 and (r.starts.is_empty() if how == "guard" else not r.starts.is_empty() and int(r.starts[0][0]) == int(r.hit) + 5)
+				ok = ok and r.way == still.way and SimDetMath.hypot(float(r.vx) - float(still.vx), float(r.vy) - float(still.vy)) <= 0.03 * SimDetMath.hypot(float(still.vx), float(still.vy)) + 0.001
+			if w == LEFT5[0]:
+				res.append("%s: the striker free after %d, the body gone after %d" % [how, loose[0], went])
+			if not ok:
+				bad.append([w[0], how, loose[0], went, r.way, r.starts, r.vx, r.vy, still.get("vx"), still.get("vy")])
+	_ok(bad.is_empty(), "a hit, a guard and a dodge in the stop, five ways (%s) %s" % ["; ".join(PackedStringArray(res)), str(bad.slice(0, 5))])
+
+
+## In the stop the body is nobody's: the partner's X, Y and B, pressed on any tick before it or in it, never meet it, and a shot changes nothing (it bursts
+## on it and counts for nothing, as on any sent body): it stands, and it goes as it does with no partner. Its time to be counted down starts as it goes.
+func _nobody() -> void:
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var n: int = int(DirFinish.cfg().landing.stopTicks[1])
+	var met: Array = []
+	var stops: int = 0
+	var swung: Dictionary = {}   # the partner's blows thrown at the body, by how each ended
+	for w in [LEFT5[0], LEFT5[4]]:
+		var alone: Array = []
+		for what in ["nothing", "X", "Y", "B", "shot", "big shot"]:
+			for j in (range(-10, n + 12, 2) if what != "nothing" else [0]):
+				var S := _scene(soil, 5.0, 1.0, 1.0, true)
+				var A = S.fighters[0]
+				var P = S.fighters[1]
+				var k: int = _body(S)
+				var M = S.fighters[k]
+				S.horde.mark[1] = k
+				var hit: int = -1
+				var left: int = -1
+				var was_at: bool = false
+				var as_hit: Array = []
+				var went: Array = []
+				for t in range(50):
+					if hit < 0:
+						_pin(S, k, soil, 5.0)
+					if hit < 0 and P.hd.at == 0:
+						P.x = SimWrap.wrap(soil + 1.0 * BH)
+						P.y = M.y
+						P.face = -1.0
+					P.ki = 100.0
+					P.hp = P.maxhp
+					var a := SimIntent.new()
+					a.sig = t == 0
+					a.sigHeld = t < 2
+					a.mx = float(w[1]) if t <= 3 else 0.0
+					a.my = float(w[2]) if t <= 3 else 0.0
+					var b := SimIntent.new()
+					b.mode = 1 if what.ends_with("shot") else 0
+					b.light = what in ["X", "shot"] and t == j + 12
+					b.heavy = what in ["Y", "big shot"] and t == j + 12
+					b.sig = what == "B" and t == j + 12
+					b.sigHeld = what == "B" and t >= j + 12 and t < j + 14
+					SimCore.step(S, [a, b, null, null, null])
+					var at: bool = P.hd.at != 0 and DirHorde._blowBody(S, P) == M
+					for e in _drain(S):
+						if e.type == "cue" and String(e.kind) == "horde_blow" and int(e.actor) == 1 and hit >= 0 and String(e.text) in ["land", "whiff"]:
+							var how: String = "%s %s%s" % [what, e.text, "" if was_at else " on another"]
+							swung[how] = int(swung.get(how, 0)) + 1
+							if was_at and String(e.text) == "land":
+								met.append([w[0], what, j, t - hit, left - hit])
+						if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "land" and int(e.actor) == 0 and hit < 0:
+							hit = t
+						elif hit >= 0 and left < 0 and ((e.type == "launch" and int(e.actor) == k) or (e.type == "cue" and String(e.kind) == "juggle_slam")):
+							left = t
+							went = [M.vx, M.vy]
+						elif e.type == "shot_hit" and int(e.victim) == k and hit >= 0 and left < 0:
+							swung["%s bursts" % what] = int(swung.get("%s bursts" % what, 0)) + 1
+					was_at = at
+					if hit >= 0 and DirFinish.held(M):
+						var now: Array = [M.hd.worth, M.x, M.y, M.hd.phase, DirHorde._tg(M, DirHorde.T_JH)]
+						if t > hit and now != as_hit:
+							met.append([w[0], what, j, t - hit, as_hit, now])
+						as_hit = now
+				stops += 1 if hit >= 0 and left == hit + n else 0
+				if what == "nothing":
+					alone = went
+				if hit < 0 or left != hit + n or went != alone:
+					met.append([w[0], what, j, "left after", left - hit, went, alone])
+	_ok(met.is_empty() and stops >= 60, "the partner's X, Y, B and shots, pressed from 10 ticks before the blow to after the stop: in %d stops none moved the body or changed its send %s %s" % [stops, str(swung), str(met.slice(0, 5))])
+	var down: Array = []
+	for stop in [n, 0]:
+		var was: Array = DirFinish.cfg().landing.stopTicks
+		DirFinish.cfg().landing.stopTicks = [stop, stop, stop, stop]
+		var S := _scene(soil, 5.0)
+		var k: int = _body(S)
+		var M = S.fighters[k]
+		var went: int = -1
+		var gone: int = -1
+		DirHorde._ts(S.fighters[0], DirHorde.T_KDIR, 0)
+		DirFinish.go(S, S.fighters[0], M, DirFinish.UP, false, 0, 1, "B", stop)
+		for t in range(300):
+			if M.state == "launched":
+				went = t if went < 0 else went
+				M.y = maxf(M.y, SimJuggle._surface(S, M.x, 1.0e6, M.z) + 4.0 * BH)   # it never comes down
+				M.vy = maxf(M.vy, 0.0)
+			if gone < 0 and (M.out or not DirFinish.sent(M)):
+				gone = t
+				break
+			SimCore.step(S, [SimIntent.new(), null, null, null, null])
+			_drain(S)
+		DirFinish.cfg().landing.stopTicks = was
+		down.append([went, gone])
+	_ok(int(down[0][1]) - int(down[0][0]) == int(down[1][1]) - int(down[1][0]) and int(down[0][0]) - int(down[1][0]) == n, "a body that never comes to rest is counted down as long after it goes, held or not: [gone, counted] %s" % str(down))
+
+
+## Online, a late input takes the match back into a finish: from a snapshot on every tick, before the press to after the send, the same inputs give the same match.
+func _rewind() -> void:
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var bad: Array = []
+	var n: int = 0
+	var inside: int = 0
+	for c in [["up, X in the stop", 2, 0.0, 1.0, "X"], ["across at level 2, B in the stop", 32, 1.0, 0.0, "B"], ["the spike, a flick in the stop", 2, 0.0, -1.0, "flick"], ["down and away, cut short by a hit", 2, 1.0, -1.0, "hit"], ["up and away, a dodge in the stop", 2, 1.0, 1.0, "dodge"]]:
+		var S := _scene(soil, 5.0, 1.0, 1.0, false, 21, 1.0)
+		var o: int = _other(S, -1.3 if c[4] != "hit" else 1.4)
+		if c[4] == "hit":
+			S.fighters[o].hd.phase = 3
+			S.fighters[o].hd.at = S.tick + 17
+		var last: int = int(c[1]) + 40
+		var said: Array = []
+		var make := func(t: int) -> SimIntent:
+			var i := SimIntent.new()
+			i.sig = t == 0 or (c[4] == "B" and t == int(c[1]) + 7)
+			i.sigHeld = t < int(c[1]) or (c[4] == "B" and t >= int(c[1]) + 7 and t < int(c[1]) + 10)
+			i.mx = float(c[2]) if t <= int(c[1]) + 1 else 0.0
+			i.my = float(c[3]) if t <= int(c[1]) + 1 else 0.0
+			i.light = c[4] == "X" and t == 15
+			i.dodge = c[4] == "dodge" and t == 15
+			if c[4] == "flick" and t >= 14 and t <= 16:
+				i.rsStart = t == 14
+				i.rsHeld = t < 16
+				i.rsRelease = t == 16
+				i.rsDir = SimStrikeRead.LEFT
+				i.rsAim = 16
+			return i
+		var snaps: Array = []
+		var held: Array = []
+		for t in range(last):
+			snaps.append(NetSnapshot.take(S))
+			held.append(DirFinish.holding(S.fighters[0]))
+			SimCore.step(S, [make.call(t), null, null, null, null])
+			for e in _drain(S):
+				if e.type == "cue" and String(e.kind) in ["horde_finish", "juggle_slam"]:
+					said.append([t, e.kind])
+		var want: String = str(SimHash.stateHash(S))
+		for t in range(last):
+			NetSnapshot.restore(S, snaps[t])
+			for u in range(t, last):
+				SimCore.step(S, [make.call(u), null, null, null, null])
+				_drain(S)
+			n += 1
+			inside += 1 if held[t] else 0
+			if str(SimHash.stateHash(S)) != want:
+				bad.append([c[0], t])
+		if said.is_empty() or not held.has(true):
+			bad.append([c[0], "no finish, or no stop", said])
+	_ok(bad.is_empty() and inside >= 20, "taken back to each of %d ticks round five finishes, %d of them inside the stop, and played again: the same match every time %s" % [n, inside, str(bad.slice(0, 6))])

@@ -676,7 +676,7 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
 							res.err = "peer %d: confirmed input of slot %d at tick %d differs" % [k, slot, t]
 	res.turns = _turnLine(recs, [0, 1], PackedInt32Array())
 	if pileOn:
-		res.turns += "  a flying body crossed %d and %d rollbacks, %d and %d restored an eased entrance" % [flights[0].crossed, flights[1].crossed, flights[0].eased, flights[1].eased]
+		res.turns += "  a flying body crossed %d and %d rollbacks, %d and %d restored an eased entrance, %d and %d re-ran a finish's stop" % [flights[0].crossed, flights[1].crossed, flights[0].eased, flights[1].eased, flights[0].stopped, flights[1].stopped]
 		flightsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
 		flightsRolled[1] += flights[0].crossed + flights[1].crossed
 		flightsRolled[2] += flights[0].eased + flights[1].eased
