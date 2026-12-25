@@ -135,7 +135,9 @@ void vertex() {
 	float dist;
 	vec2 st;
 	float dsize;
-	tile_node(MODEL_MATRIX, INSTANCE_CUSTOM, UV, dir, skirt, h, wet_n, ic, layer, dist, st, dsize);
+	float fl_l;
+	float fl_d;
+	tile_node(MODEL_MATRIX, INSTANCE_CUSTOM, UV, dir, skirt, h, wet_n, ic, layer, dist, st, dsize, fl_l, fl_d);
 	// The water's top: a lake's or a river's level at its node, else the sea's. Over dry land it lies under the ground, so the shoreline is
 	// where the land rises through it.
 	float surf = wet_n > 0.5 ? h + wet_n : 0.0;
@@ -165,7 +167,7 @@ void vertex() {
 		surf = max(surf, ground + 1.0);
 		v_depth = max(surf - ground, surf0 - ground0);
 	}
-	float rr = globe_r + surf - water_skirt * skirt * mod(INSTANCE_CUSTOM.a, 16.0) * 1000.0 * 0.05;   // no skirt under the surface (TILE_WATER_EDGE)
+	float rr = globe_r + surf - water_skirt * skirt * mod(INSTANCE_CUSTOM.a, 16.0) * 100.0;   // no skirt under the surface (TILE_WATER_EDGE)
 	vec4 bw = vec4(rr * dot(dir, hd), rr * dot(dir, pv) - globe_r, rr * dot(dir, sd), 1.0);
 	v_view = bw.xyz - INV_VIEW_MATRIX[3].xyz;
 	v_wz = bw.z;

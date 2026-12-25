@@ -1420,6 +1420,36 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/drawn_check.gd -- --tiles'
       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
+      - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'
+      - name: "... negative control (each tile shown as soon as it's done, as until 2026-12-25: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/gap-before.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --as-before --only=1,3,8,12 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+      - name: "... negative control (a crater's level ground comes with its tiles: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/gap-late.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --floor-late --only=9 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+      - name: "... negative control (every skirt as short as it was: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/gap-shallow.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --shallow --only=10 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+      - name: "... negative control (every waiting mark asks its tiles in one frame: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/gap-once.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --at-once --only=11 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "A crater nobody touches stays still as the camera turns, with more of them in the picture than sixteen (crater_still_check)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd'
       - name: "... negative control (only the sixteen nearest drawn, as until 2026-12-23: must fail)"

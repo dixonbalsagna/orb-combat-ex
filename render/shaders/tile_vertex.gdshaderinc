@@ -37,7 +37,9 @@ void vertex() {
 	float dist;
 	vec2 st;
 	float dsize;
-	tile_node(MODEL_MATRIX, INSTANCE_CUSTOM, UV, dir, skirt, h, wet_n, ic, layer, dist, st, dsize);
+	float fl_l;
+	float fl_d;
+	tile_node(MODEL_MATRIX, INSTANCE_CUSTOM, UV, dir, skirt, h, wet_n, ic, layer, dist, st, dsize, fl_l, fl_d);
 	vec3 n = MODEL_MATRIX[0].xyz;
 	vec3 u = MODEL_MATRIX[1].xyz;
 	vec3 wv = MODEL_MATRIX[2].xyz;
@@ -53,6 +55,19 @@ void vertex() {
 	float hs = (tile_h(ic + ivec2(sa.x, 0), layer) - tile_h(ic - ivec2(sb.x, 0), layer)) / float(max(sa.x + sb.x, 1));
 	float ht = (tile_h(ic + ivec2(0, sa.y), layer) - tile_h(ic - ivec2(0, sb.y), layer)) / float(max(sa.y + sb.y, 1));
 	float det = cs.x * ct.y - cs.y * ct.x;
+	if (fl_n > 0 && INSTANCE_CUSTOM.a >= 16.0) {
+		// The new craters' level floors (tile_floor) in the slope as in the height, over the same nodes the tile's own slope is read over: it's lit as it will be once the tile has them.
+		float fl_sp = float(span);
+		float fl_ds = (tile_dug(ic + ivec2(sa.x, 0), layer) - tile_dug(ic - ivec2(sb.x, 0), layer)) / float(max(sa.x + sb.x, 1)) * fl_sp;
+		float fl_dt = (tile_dug(ic + ivec2(0, sa.y), layer) - tile_dug(ic - ivec2(0, sb.y), layer)) / float(max(sa.y + sb.y, 1)) * fl_sp;
+		vec2 fl_os = vec2(cell * fl_sp, 0.0);
+		vec2 fl_ot = vec2(0.0, cell * fl_sp);
+		float fl_h = h - fl_l;
+		float fl_s = tile_floor(tile_dir(n, u, wv, st + fl_os), fl_h + hs * fl_sp, max(fl_d + fl_ds, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_os), fl_h - hs * fl_sp, max(fl_d - fl_ds, 0.0));
+		float fl_t = tile_floor(tile_dir(n, u, wv, st + fl_ot), fl_h + ht * fl_sp, max(fl_d + fl_dt, 0.0)) - tile_floor(tile_dir(n, u, wv, st - fl_ot), fl_h - ht * fl_sp, max(fl_d - fl_dt, 0.0));
+		hs += fl_s / (2.0 * fl_sp);
+		ht += fl_t / (2.0 * fl_sp);
+	}
 	v_grad = abs(det) > 1.0e-3 ? vec2(hs * ct.y - ht * cs.y, ht * cs.x - hs * ct.x) / det : vec2(0.0);
 	v_gs = length(v_grad);
 	// The bowls near the camera, and their slope by the same chart.
@@ -130,7 +145,7 @@ void vertex() {
 	}
 	h += bw0;
 	v_dent += bw0;
-	v_dug = max(-v_dent, 0.0) + (ia < 128.0 ? (128.0 - ia) * 4.0 : 0.0);
+	v_dug = max(-v_dent, 0.0) + (ia < 128.0 ? (128.0 - ia) * 4.0 : 0.0) + max(-fl_l, 0.0);   // (a new level floor's share: the tile's byte will have it)
 	if (cb_n > 0) {
 		// A new bowl's colours come with its opening where it lies (the store's craters aren't in the strip's rows: GroundField.held).
 		bool bany;
@@ -150,7 +165,7 @@ void vertex() {
 		v_grad = vec2(0.0);   // held under the sight line: lit as the flat ground it is drawn as, not as the slope it was
 	}
 	v_h = y;
-	y -= skirt * mod(INSTANCE_CUSTOM.a, 16.0) * 1000.0 * 0.05;
+	y -= skirt * mod(INSTANCE_CUSTOM.a, 16.0) * 100.0;   // (RenderLook.TILE_SKIRT_UNIT)
 	float rr = globe_r + y;
 	vec4 bw = vec4(rr * dot(dir, hd), rr * dot(dir, pv) - globe_r, rr * dot(dir, sd), 1.0);
 	v_view = bw.xyz - INV_VIEW_MATRIX[3].xyz;

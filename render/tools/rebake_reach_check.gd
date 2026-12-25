@@ -1,13 +1,14 @@
 extends SceneTree
 ## The ground's re-bakes read only the nodes a new mark reaches (RenderTileField._reached), and the body offset's table only the columns whose ground changed
 ## (_off_tile). The rule rests on two things: a mark adds exactly nothing past its reach, and every mark asks for itself. So every stored tile near the marks is baked
-## WHOLE again here, node by node through _field_node, and its height and water must be the stored ones bit for bit (a point
-## a trench was cut into at once, RenderTileField._cut_nodes, within ROUND: its height is a sum of 32-bit steps), and its country (the biome, which no mark
+## WHOLE again here, node by node through _field_node, and its height and water must be the stored ones within ROUND (a point worked out from the tile's bare ground, RenderTileField._quick_rows,
+## or one a trench was cut into at once, _cut_nodes, is a sum of 32-bit steps; with the marks' tiles shown one at a time, as they were, bit for bit), and its country (the biome, which no mark
 ## changes) what it was before any mark. In a Pile-On with two players, headless:
 ## 1. each kind of mark World's store holds, by itself and over those before it, at three places: under the fight, at a corner where tiles of every level meet, and at
 ##    an edge of the planet's cube, where a tile's outer nodes are its rim's;
 ## 2. a rollback: records taken back, others put in their place (the same count, then fewer);
-## 3. marks that land while a tile is being baked: in a re-bake, in a tile's first bake, and on a tile set aside for a nearer one;
+## 3. marks that land while a tile is being baked: in a re-bake, in a tile's first bake, and on a tile set aside for a nearer one; and while a set of tiles is being made to be shown together: a new crater
+##    in its place, and a rollback that takes one of its marks;
 ## 4. less is read: fewer nodes than the marks' boxes hold, and a mark that falls between nodes stores no tile (and a tile wanted meanwhile still comes);
 ## 5. the table: after each of these, where no fine tile is stored, and after the line has turned by a little and by a lot, every column in reach is what reading it
 ##    now gives.
@@ -16,8 +17,10 @@ extends SceneTree
 ## crack's, which moves no ground (nor, with World's cut-only craters on and its trenches off, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
 ## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
 
-const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "merged mark", "scorch", "trench", "trench with a lip", "scar with a lip", "heap", "crack"]
+const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "scorch", "trench", "heap", "crack"]
+const LIPS: Array = ["merged mark", "trench with a lip", "scar with a lip"]   # last of all: with one of them near, a tile's points are read whole (RenderTileField._quick_start), and nothing in the game makes them yet
 const ROUND: float = 0.01
+const ROUND_WET: float = 0.05     # ... and the water's depth, whose level is a planet direction's own
 const READ_SHARE: float = 0.7     # of the marks' boxes, the share of nodes read (36 in 100 in the brawl it was made for)
 
 var main: Node
@@ -50,6 +53,7 @@ func _ok(cond: bool, what: String) -> void:
 
 func _frame() -> void:
 	main.host._marks0 = int(S.storeN)   # the marks made here are a tick old: a groove is cut into the tiles from the tick after it came (RenderTileField._late_ask), and no tick runs
+	main.host.acc += SimConst.DT   # ... but the picture's own clock does: a new crater opens by it, and its tiles are shown once it has (RenderTileField._set_opened)
 	tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
 	if fd.version != _seen:
 		_seen = fd.version
@@ -69,7 +73,7 @@ func _country() -> void:
 
 
 func _idle() -> bool:
-	return fd._rebake.is_empty() and fd._job_key < 0 and fd._held.is_empty() and fd._ask_list.is_empty() and fd._wanted.is_empty() and fd._off_late.is_empty() and not fd._off_open and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash
+	return fd.at_rest() and fd._off_late.is_empty() and not fd._off_open and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash
 
 
 ## The ground's work in hand run out, the camera still and no tick.
@@ -170,7 +174,10 @@ func _whole(spots: Array, sum: Dictionary) -> void:
 			var ws: PackedFloat32Array = fd._wets[lay]
 			var cs: PackedByteArray = fd._cs[lay]
 			var cut: bool = float(r[5]) != 0.0 or (not (fd._gs[lay] as PackedFloat32Array).is_empty() and (fd._gs[lay] as PackedFloat32Array)[q] != 0.0)
-			if (h != was and not (cut and WorldTrench.cutsFromFloor() and absf(h - was) < ROUND)) or wet != (ws[q] if not ws.is_empty() else 0.0) or cs[q * 4] != own[q] or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8):
+			var near_it: bool = RenderTileField.together and RenderTileField.quick   # (worked out, not read)
+			var wet_was: float = ws[q] if not ws.is_empty() else 0.0
+			var wet_off: bool = absf(wet - wet_was) > ROUND_WET or absi(cs[q * 4 + 1] + 256 * cs[q * 4 + 2] - wq) > 1 if near_it else (wet != wet_was or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8))
+			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] != own[q]:
 				bad += 1
 				sum.worst = maxf(sum.worst, absf(h - was))
 		fd._job_key = -1
@@ -262,6 +269,25 @@ func _turn(a: float) -> void:
 	fr.tz = t2.z
 
 
+## Each kind of mark by itself at each place; the table's columns that were wrong.
+func _each_kind(kinds: Array, places: Array) -> int:
+	var table: int = 0
+	for kind in kinds:
+		var sum: Dictionary = _sum()
+		var moved: int = 0
+		for d in places:
+			_repair()
+			var v0: int = fd.version
+			_mark(kind, _near(d, rng.randf_range(-90.0, 90.0), rng.randf_range(-90.0, 90.0)))
+			_settle()
+			moved += fd.version - v0
+			_whole([[d, 1300.0]], sum)
+			table += _table()
+		var still: bool = kind == "crack" or (kind == "scorch" and WorldCraters.globeCutOnly() and not WorldTrench.cutsFromFloor())   # these move no ground: a crack; a scorch once craters only cut (World's cut-only)
+		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (not still) and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
+	return table
+
+
 func _run() -> void:
 	await process_frame
 	RenderTileField.steady_fill = true   # the fill on its work clock: the same bakes whatever else the machine is doing
@@ -282,23 +308,10 @@ func _run() -> void:
 	_ok(face != Vector3.ZERO, "the line crosses an edge of the cube")
 	for d in [corner, face]:
 		_ground(d)
-	var table: int = 0
 	var boxes: int = fd.rebake_boxes
 	var reads: int = fd.rebake_nodes
 	# 1. every kind
-	for kind in KINDS:
-		var sum: Dictionary = _sum()
-		var moved: int = 0
-		for d in [here, corner, face]:
-			_repair()
-			var v0: int = fd.version
-			_mark(kind, _near(d, rng.randf_range(-90.0, 90.0), rng.randf_range(-90.0, 90.0)))
-			_settle()
-			moved += fd.version - v0
-			_whole([[d, 1300.0]], sum)
-			table += _table()
-		var still: bool = kind == "crack" or (kind == "scorch" and WorldCraters.globeCutOnly() and not WorldTrench.cutsFromFloor())   # these move no ground: a crack; a scorch once craters only cut (World's cut-only)
-		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (not still) and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
+	var table: int = _each_kind(KINDS, [here, corner, face])
 	_ok(table == 0, "the table: every column in reach right after each mark (%d not)" % table)
 	var share: float = float(fd.rebake_nodes - reads) / maxf(float(fd.rebake_boxes - boxes), 1.0)
 	_ok(share < READ_SHARE, "less is read: %d of the %d nodes in the marks' boxes (%.0f in 100)" % [fd.rebake_nodes - reads, fd.rebake_boxes - boxes, 100.0 * share])
@@ -308,7 +321,7 @@ func _run() -> void:
 	var keep_h: int = S.storeHash
 	for same in [true, false]:
 		for k in range(3):
-			_mark(["crater", "trench with a lip", "scorch"][k], _near([here, corner, face][k], 500.0, -60.0))
+			_mark(["crater", "trench", "scorch"][k], _near([here, corner, face][k], 500.0, -60.0))
 		_settle()
 		var gone: PackedFloat64Array = S.store.duplicate()
 		var gone_n: int = S.storeN
@@ -317,7 +330,7 @@ func _run() -> void:
 		S.storeHash = keep_h
 		if same:
 			for k in range(3):
-				_mark(["crater", "trench with a lip", "scorch"][k], _near([here, corner, face][k], -500.0, 60.0))
+				_mark(["crater", "trench", "scorch"][k], _near([here, corner, face][k], -500.0, 60.0))
 		_settle()
 		var sum: Dictionary = _sum()
 		_whole(_spots(gone, keep_n, gone_n), sum)
@@ -333,7 +346,7 @@ func _run() -> void:
 	for k in range(4000):
 		_frame()
 		if fd._job_part and fd._job_reads > 60 and fd._job_at < fd._job_n * 3 / 4:
-			_mark("trench with a lip", here)
+			_mark("trench", here)
 			_mark("crater", _near(here, 140.0, 90.0))
 			cut = true
 			break
@@ -354,31 +367,64 @@ func _run() -> void:
 		if fd._job_key == fk and fd._job_at > 300:
 			fresh = RenderTileField.node_dir(fk & 7, RenderTileField.level_n(4), (fk >> 6) & 511, (fk >> 15) & 511, 12, 5)   # among the nodes it has read
 			_mark("crater", fresh)
-			_mark("trench with a lip", fresh)
+			_mark("trench", fresh)
 			cut = true
 			break
 	_settle()
 	s3 = _sum()
 	_whole(_spots(S.store, n1, S.storeN), s3)
 	_ok(cut and fd.has(fk) and s3.tiles > 0 and s3.bad == 0, "marks that land in a tile's first bake: %s" % _say(s3))
-	var foot: Vector3 = fd.dir_at(float(S.fighters[0].x), 0.0, S.frame)
-	n1 = S.storeN
-	_mark_big(face)
-	var held: int = -1
-	for k in range(6000):
-		_frame()
-		if held < 0 and fd._job_part and not fd._job_due and fd._job_reads > 40 and fd._job_at < fd._job_n * 3 / 4:
-			_mark("crater", foot)
-			held = 0
-		elif held == 0 and not fd._held.is_empty():
-			_mark("trench with a lip", face)
-			_mark("crater", _near(face, -120.0, 80.0))
-			held = 1
-			break
-	_settle()
-	s3 = _sum()
-	_whole(_spots(S.store, n1, S.storeN), s3)
-	_ok(held == 1 and s3.tiles > 20 and s3.bad == 0, "marks that land on a tile set aside for a nearer one: %s" % _say(s3))
+	if RenderTileField.together:
+		for how in ["a smaller crater in the first one's place, and a trench", "a rollback that takes a crater of the set and puts another record in its place"]:
+			var roll: bool = how.begins_with("a rollback")
+			var had: PackedFloat64Array = S.store.duplicate()
+			var had_n: int = S.storeN
+			var had_h: int = S.storeHash
+			n1 = S.storeN
+			var at3: Vector3 = _near(face, 0.0, 200.0 if roll else 0.0)
+			var one: int = WorldStore.add(S, at3.x, at3.y, at3.z, 420.0, 110.0, 0.2, 1.0, 0, 0, S.T, 0)
+			if roll:
+				_mark("crater", _near(at3, 160.0, -90.0))
+			var gone3: PackedFloat64Array = S.store.duplicate()
+			var gone3_n: int = S.storeN
+			var mid: bool = false
+			for k in range(4000):
+				_frame()
+				if fd._set_open and fd._set_recs.has(one) and fd._ready.size() > 2 and not fd._rebake.is_empty():
+					mid = true
+					break
+			if roll:
+				S.store = had.duplicate()
+				S.storeN = had_n
+				S.storeHash = had_h
+				_mark("scorch", _near(at3, -200.0, 0.0))
+			else:
+				WorldStore.add(S, at3.x, at3.y, at3.z, 180.0, 40.0, 0.2, 1.0, 0, 0, S.T, 0, one)
+				_mark("trench", _near(at3, -120.0, 80.0))
+			_settle()
+			s3 = _sum()
+			_whole(_spots(gone3, n1, gone3_n), s3)
+			_whole(_spots(S.store, n1, S.storeN), s3)
+			_ok(mid and s3.tiles > 20 and s3.bad == 0, "while a set is being made, %s: %s" % [how, _say(s3)])
+	else:
+		var foot: Vector3 = fd.dir_at(float(S.fighters[0].x), 0.0, S.frame)
+		n1 = S.storeN
+		_mark_big(face)
+		var held: int = -1
+		for k in range(6000):
+			_frame()
+			if held < 0 and fd._job_part and not fd._job_due and fd._job_reads > 40 and fd._job_at < fd._job_n * 3 / 4:
+				_mark("crater", foot)
+				held = 0
+			elif held == 0 and not fd._held.is_empty():
+				_mark("trench", face)
+				_mark("crater", _near(face, -120.0, 80.0))
+				held = 1
+				break
+		_settle()
+		s3 = _sum()
+		_whole(_spots(S.store, n1, S.storeN), s3)
+		_ok(held == 1 and s3.tiles > 20 and s3.bad == 0, "marks that land on a tile set aside for a nearer one: %s" % _say(s3))
 	var tb3: int = _table()
 	_ok(tb3 == 0, "the table after marks mid-bake (%d columns wrong)" % tb3)
 	RenderTileField.steady_slice = RenderLook.TILE_FILL_STEADY_US
@@ -454,6 +500,8 @@ func _run() -> void:
 		_burns()
 	else:
 		print("row 6 (burns under a trench) not run: by the older groove rule nothing is cut into the tiles at once, so there is no draft and no closing (RenderTileField._cuts_in); they run in Orb's state")
+	var tb7: int = _each_kind(LIPS, [here, corner, face])
+	_ok(tb7 == 0, "the table after those (%d columns wrong)" % tb7)
 	print("REBAKE REACH: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
 

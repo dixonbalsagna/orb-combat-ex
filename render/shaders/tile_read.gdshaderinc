@@ -29,6 +29,11 @@ uniform vec4 cb_b[48];             // its depth, its rim, when it was made
 uniform vec2 cb_rim = vec2(0.2, 0.5);   // WorldCrater.RIM_IN, RIM_OUT
 uniform float cb_now = 0.0;
 uniform float cb_open = 0.25;      // the seconds a new bowl takes to open
+uniform int fl_n = 0;              // the new craters whose level floor the tiles don't have yet (RenderTileField.floors), drawn here till they all do: a tile that had it beside one that hadn't was a hole
+uniform vec4 fl_a[12];             // its planet direction, the planet's own radius over its radius (not globe_r: the tiles' floors lie by the match's planet, whatever the view's width)
+uniform vec4 fl_b[12];             // the ground's height at its middle, how far it has opened (0 to 1: with its bowl)
+uniform float fl_ease = 1.0;       // 1 / (WorldCraters.globeFlattenFade() - 1)
+uniform float fl_cut = 0.0;        // 1: a floor only cuts (WorldCraters.globeCutOnly)
 uniform float crater_look = 0.0;   // Art's crater (RenderTileGround.crater_look): the rest of its numbers are RenderLook.CRATER_*
 uniform vec4 crater_rings = vec4(6.0, 40.0, 120.0, 0.12);   // depth of the lip, the outer wall's end, the inner wall's end; below .w of slope it's floor
 uniform vec4 crater_steps = vec4(0.74, 0.88, 0.08, 1.6);   // the inner ring's step, the floor's, a floor stripe's half-step, its width in nodes
@@ -61,9 +66,40 @@ vec3 tile_dir(vec3 n, vec3 u, vec3 w, vec2 st) {
 	return normalize(n + u * tan(st.x * 0.7853982) + w * tan(st.y * 0.7853982));
 }
 
+// How deep the marks a tile has dug its node (the ids' fourth channel: RenderTileField._mark_byte).
+float tile_dug(ivec2 a, int layer) {
+	float v = floor(texelFetch(ids, ivec3(clamp(a.x, 0, 27), clamp(a.y, 0, 27), layer), 0).a * 255.0 + 0.5);
+	return v < 128.0 ? (128.0 - v) * 4.0 : 0.0;
+}
+
+// What the new craters' level floors move the ground by at a planet direction: the store's own rule (WorldStore.combine), on the tile's height there (h) and how deep its older marks
+// dug it (dug). Where floors only cut, the ground is the lower of what the tile has and the new floor worked out from the ground with no mark on it: what the tile will have when it's read again.
+// RenderTileField.floor_lift is its twin.
+float tile_floor(vec3 d, float h, float dug) {
+	float cut = 0.0;
+	float most = 0.0;
+	float all = 0.0;
+	float lev = 0.0;
+	for (int k = 0; k < fl_n; k++) {
+		float w = 1.0 - clamp((length(d - fl_a[k].xyz) * fl_a[k].w - 1.0) * fl_ease, 0.0, 1.0);
+		if (w > 0.0) {
+			w *= w * (3.0 - 2.0 * w) * fl_b[k].y;
+			cut = min(cut, w * min(0.0, fl_b[k].x - h - dug));
+			most = max(most, w);
+			all += w;
+			lev += w * fl_b[k].x;
+		}
+	}
+	if (fl_cut > 0.5) {
+		return min(0.0, dug + cut);
+	}
+	return all > 0.0 ? most * (lev / all - h) : 0.0;
+}
+
 // A tile vertex: its direction on the planet, whether it's the skirt, the ground's height, a lake's or a river's depth at its node, and where
 // it reads from. m: the instance's matrix (the face's axes, its place on the face); c: its custom data (layer and data level, morph, width).
-void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float h, out float wet, out ivec2 ic, out int layer, out float dist, out vec2 st, out float dsize) {
+// fl_l: what of the height is new craters' level floors (tile_floor), fl_d: how deep the tile's own marks are there (read only while there is such a floor).
+void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float h, out float wet, out ivec2 ic, out int layer, out float dist, out vec2 st, out float dsize, out float fl_l, out float fl_d) {
 	vec3 n = m[0].xyz;
 	vec3 u = m[1].xyz;
 	vec3 wv = m[2].xyz;
@@ -96,6 +132,18 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 	ic = ivec2(floor(dg + 0.5));
 	vec2 wq = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).gb * 255.0 + 0.5);
 	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
+	fl_l = 0.0;
+	fl_d = 0.0;
+	if (fl_n > 0 && dl > 0.5) {   // (level 0's tiles take no marks)
+		float e00 = tile_dug(i0, layer);
+		float e10 = tile_dug(i0 + ivec2(1, 0), layer);
+		float e01 = tile_dug(i0 + ivec2(0, 1), layer);
+		float e11 = tile_dug(i0 + ivec2(1, 1), layer);
+		fl_d = f.x + f.y <= 1.0 ? e00 + f.x * (e10 - e00) + f.y * (e01 - e00) : e11 + (1.0 - f.x) * (e01 - e11) + (1.0 - f.y) * (e10 - e11);
+		fl_l = tile_floor(dir, h, fl_d);
+		h += fl_l;
+		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : 0.0;   // (a lake's level stays where it is)
+	}
 }
 
 // The ground's change from the bowls at a planet direction: WorldCrater.profile, the sim's own shape.

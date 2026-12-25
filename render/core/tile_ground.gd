@@ -17,6 +17,7 @@ static var quick: bool = false          # ... as small swings
 static var near_mode: int = RenderLook.TILE_NEAR_DEFAULT
 static var share: float = 1.0           # 1: the true globe. --tileshare=95: 95 percent at the closest zoom, to compare
 var _cb: Array = []                    # the store's craters so far: [x, y, z, r, depth, rim, made], planet direction first; made: when it was first seen, by _clock
+var _cb_by: Dictionary = {}           # ... each by its record's place in the store (_floors)
 var _cb_fresh: bool = true            # the list is starting (a new match, or a rollback shortened the store): what it reads now is open already
 var _clock: float = 0.0               # the render's own clock (the host's ticks, in seconds) that the bowls open by: S.T stands at 0 through the opening
 var _cb_seen: int = 0                  # the store's records read
@@ -37,6 +38,8 @@ static var fore_relief: bool = RenderLook.FORE_RELIEF   # the near ground keeps 
 static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles end at their edge (RenderLook.TILE_WATER_EDGE); --nowateredge
 static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint under the sea (RenderLook.TILE_STREET_DRY); --nostreetdry
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
+static var deep_skirts: bool = true   # RenderLook.TILE_SKIRT_STAND. false: as it was, a hole wherever a stand-in's edge lies over its neighbour's by more than the skirt
+static var pause_still: bool = true    # a paused match's ground stands as it was in the pause's first frame (the one that cuts in the end of a trench): no tile is made or put in, and no house or tree is set on one. Before a match's first tick the picture behind a menu still fills in. false: it goes on being made (tools)
 static var above: bool = true          # no body is drawn under the ground on screen (body_lift). slide_feet_check --bury to compare
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
 static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
@@ -95,6 +98,7 @@ var _fill_dt: float = float(RenderLook.TILE_FILL_TARGET_US)
 var _walk_x: float = 1.0e18
 var _walk_hd := Vector3.ZERO
 var _walk_v: int = -1
+var _paused_at: int = -1             # the tick the match is held at, once a frame of the pause has been drawn (pause_still)
 var _m_sent := Basis.IDENTITY
 var _st_sent: int = -1                   # see-through: the switch and the lens's depth as last sent to the buildings
 var _st_lens: float = 0.0
@@ -297,7 +301,10 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		water_mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))
 	water_mat.set_shader_parameter("crater_now", S.T)
 	_water_marks(S, tk)
-	pane.planet._tile_foot_slice(S, _pv)
+	var held: bool = pause_still and host.paused and host.ticks > 0 and host.ticks == _paused_at
+	_paused_at = host.ticks if host.paused else -1
+	if not held:
+		pane.planet._tile_foot_slice(S, _pv)
 	if crater_look:
 		_scar_slice(S)
 	_clock = (float(host.ticks) + host.acc / SimConst.DT) * SimConst.DT
@@ -319,14 +326,17 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 	if _copy_t % 30 == 1:
 		_copy_ground(pane.planet._terrain_mat)
 		_copy_to(water_mat, pane.planet._water_mat)
-	if pane.planet.source == null:
+	if pane.planet.source == null and not held:
 		# This frame's tiles first, then what's drawn of them, then the bodies' lift from it: filled last, a tile was in the lift a frame before it was in the picture.
 		_look_ahead(S, tk)
 		field.first = _under_bodies(host, a)
 		field.new_from = host.marks_before()
 		field.still = host.paused
+		field.cut_all = field.cut_all or (host.paused and pause_still)   # (what's left of a trench, all of it in the pause's first frame)
+		field.last_fill = host.paused and pause_still and host.ticks > 0   # (before the first tick the fill goes on behind the menu: held)
 		field.plough_off()
 		field.fill(_fill_slice())
+		_floors()
 		if RenderPlough.on:
 			field.plough_on(host.plough.shown(host, a))
 	# The tiles again once the view has moved enough to change them.
@@ -435,21 +445,25 @@ func _under_feet(S: SimState, q: Vector3, r: float) -> bool:
 ## was dug (a pane that came late); one already there when the list starts is open.
 func _bowls(S: SimState) -> void:
 	var fresh: bool = false
+	# A body on a new crater's level floor stands on it from the tick it's dug, as in its bowl: the floor opens with the bowl, so it's looked for as far out as the floor goes.
+	var wide: float = maxf(1.0, WorldCraters.globeFlattenFade() / (1.0 + WorldCrater.RIM_OUT)) if RenderTileField.together and RenderTileField.floor_now and WorldCraters.globeFlatten() else 1.0
 	if S.storeN < _cb_seen:
 		_cb.clear()
+		_cb_by.clear()
 		_cb_seen = 0
 		_cb_fresh = true
 	while _cb_seen < S.storeN:
 		var o: int = _cb_seen * WorldStore.STRIDE
 		if int(S.store[o]) == WorldStore.KIND_CRATER:
-			var made: float = _clock - RenderLook.TILE_BOWL_OPEN - 1.0 if (_cb_fresh or _under_feet(S, Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]), float(S.store[o + 4]))) else _clock - maxf(S.T - float(S.store[o + 8]), 0.0)
+			var made: float = _clock - RenderLook.TILE_BOWL_OPEN - 1.0 if (_cb_fresh or _under_feet(S, Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]), float(S.store[o + 4]) * wide)) else _clock - maxf(S.T - float(S.store[o + 8]), 0.0)
 			_cb.append([S.store[o + 1], S.store[o + 2], S.store[o + 3], S.store[o + 4], S.store[o + 5], S.store[o + 6], made])
+			_cb_by[_cb_seen] = _cb[_cb.size() - 1]
 			fresh = true
 		_cb_seen += 1
 	_cb_fresh = false
 	# A bowl still opening snaps open once a body stands in it: the sim dug it at once (A1 clipping).
 	for e in _cb:
-		if float(e[6]) > _clock - RenderLook.TILE_BOWL_OPEN and _under_feet(S, Vector3(e[0], e[1], e[2]), float(e[3])):
+		if float(e[6]) > _clock - RenderLook.TILE_BOWL_OPEN and _under_feet(S, Vector3(e[0], e[1], e[2]), float(e[3]) * wide):
 			e[6] = _clock - RenderLook.TILE_BOWL_OPEN - 1.0
 			fresh = true
 	_cb_due -= 1
@@ -490,6 +504,15 @@ func _bowls(S: SimState) -> void:
 	mat.set_shader_parameter("cb_b", _cb_b)
 	mat.set_shader_parameter("cb_rim", Vector2(WorldCrater.RIM_IN, WorldCrater.RIM_OUT))
 	mat.set_shader_parameter("cb_open", RenderLook.TILE_BOWL_OPEN)
+
+
+## The level floors of the craters no tile has yet (RenderTileField.floors), each as open as its bowl, by the same clock and the same curve (tile_bowls), and all of them to every pane's ground.
+func _floors() -> void:
+	for e in field.floors:
+		var c = _cb_by.get(e[0])
+		var t: float = clampf((_clock - float(c[6])) / RenderLook.TILE_BOWL_OPEN, 0.0, 1.0) if c != null else 1.0
+		e[4] = t * t * (3.0 - 2.0 * t)
+	field.floors_send()
 
 
 ## Art's scar tapers to a point over the last quarter of its run at both ends. How far a column is from its run's ends isn't in the sim, so the view works it out from the sim's scorch, a slice a frame, and only reads.
@@ -626,6 +649,7 @@ func drop() -> void:
 	for m in [mat, water_mat]:   # the next match's ground tracks its own: these kept the old field's textures in the pane's RenderMats (QA's hour run)
 		if m != null:
 			pane.mats.untrack(m)
+			field.floor_mats.erase(m)
 	if _node != null:
 		_node.queue_free()
 		_node = null
@@ -739,6 +763,8 @@ func _make_tiles() -> void:
 	mat.set_shader_parameter("crater_rings", RenderLook.CRATER_RINGS)
 	mat.set_shader_parameter("crater_steps", RenderLook.CRATER_STEPS)
 	pane.mats.track(mat)
+	field.floor_mats.append(mat)
+	field.floor_mats.append(water_mat)
 	# The tile mesh: 26 by 26 and a ring outside it: the skirt.
 	var n: int = RenderTileField.CELLS + 1
 	var n2: int = n + 2
@@ -942,6 +968,8 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 	_tan = tan(deg_to_rad(pane.cam_rig.fov * 0.5)) * vp.x / maxf(vp.y, 1.0)
 	_drawn = 0
 	_drawn_w = 0
+	_stand = 0.0
+	stand_ins = 0
 	_mesh_at.clear()
 	var n0: int = RenderTileField.LEVEL0
 	if n0 != _centres_l0:
@@ -951,6 +979,11 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 		for j in range(n0):
 			for i in range(n0):
 				_walk(f, 0, i, j, cam_d)
+	if _stand > 0.0 and deep_skirts:
+		var deep: float = minf(_stand / RenderLook.TILE_SKIRT_UNIT, 15.9)
+		for o in range(15, _drawn * 16, 16):
+			var dl: float = floorf(_buf[o] / 16.0) * 16.0
+			_buf[o] = maxf(_buf[o], dl + deep)
 	mm.visible_instance_count = 0
 	mm.buffer = _buf
 	mm.visible_instance_count = _drawn
@@ -961,6 +994,8 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 
 ## The tile walk's centres, kept by key (RenderTileField.key_of) for one LEVEL0 (one planet's size): the walk runs again every frame of a swing
 ## (the swing cost, docs/perf/rotation-drops-2026-12-19.md), and a tile's centre never changes.
+var _stand: float = 0.0          # how far a skirt must hang while a stand-in is drawn (RenderLook.TILE_SKIRT_STAND): 0 with none
+var stand_ins: int = 0           # ... and how many are drawn
 var _mesh_at: Dictionary = {}   # the mesh tiles drawn: RenderTileField.key_of at the mesh's own level -> its instance (surface_at)
 static var _centres: Dictionary = {}
 static var _centres_l0: int = -1
@@ -1027,6 +1062,9 @@ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
 		lay = field.layer_of(RenderTileField.key_of(f, dl, di, dj))
 	if lay < 0:
 		return
+	if dl < mini(L, RenderTileField.LEVELS - 1):
+		stand_ins += 1
+		_stand = maxf(_stand, RenderLook.TILE_SKIRT_STAND * RenderTileField.edge() / float(RenderTileField.level_n(dl) * RenderTileField.CELLS))
 	field.want(RenderTileField.key_of(f, dl, di, dj), 0.0)
 	var fc: Array = RenderTileField.FACES[f]
 	var nn: Vector3 = fc[0]
@@ -1050,7 +1088,7 @@ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
 	_buf[o + 12] = float(lay)
 	_buf[o + 13] = (1.4 * RenderLook.TILE_K * w if L > 0 else 3.0e5) / 1000.0
 	_buf[o + 14] = (1.95 * RenderLook.TILE_K * w if L > 0 else 3.1e5) / 1000.0
-	_buf[o + 15] = float(dl) * 16.0 + w / 1000.0   # the data level over the width: instance data can be half floats, so a fraction on a large layer number would be lost
+	_buf[o + 15] = float(dl) * 16.0 + RenderLook.TILE_SKIRT * w / RenderLook.TILE_SKIRT_UNIT   # the data level over the skirt's depth: instance data can be half floats, so a fraction on a large layer number would be lost
 	if field.tile_wet(lay):
 		var ow: int = _drawn_w * 16
 		for q in range(16):
@@ -1324,6 +1362,7 @@ func _node_y(S: SimState, o: int, nn: Vector3, u: Vector3, v: Vector3, org: Vect
 	var gx: float = (st.x - (floor((org.x + 1.0) / ds + 1.0e-3) * ds - 1.0)) / ds * float(RenderTileField.CELLS) + 1.0
 	var gy: float = (st.y - (floor((org.y + 1.0) / ds + 1.0e-3) * ds - 1.0)) / ds * float(RenderTileField.CELLS) + 1.0
 	var h: float = field.layer_height(int(_buf[o + 12] + 0.01), gx, gy)
+	h += field.layer_floor(int(_buf[o + 12] + 0.01), gx, gy, d, h)
 	var xw: float = SimWrap.wrap(pane.view_cam_x + atan2(d.dot(_hd0), d.dot(_pv0)) * _reff)
 	h += pane.planet.ground.offset_at(S, int(xw / SimConst.COL) % SimConst.NC, xw, asin(clampf(d.dot(_sd0), -1.0, 1.0)) * _reff) + _bowls_drawn(d)
 	return fore_at(h, chart(d))

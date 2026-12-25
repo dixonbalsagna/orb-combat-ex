@@ -42,15 +42,45 @@ static func bowls(tg, d: Vector3) -> float:
 	return s
 
 
-## Everything the vertex stage lays on the tile's own height at a direction: the strip rows' offset and the bowls.
+## tile_read.gdshaderinc tile_floor, from the tile material's own uniforms: what the new craters' level floors move the ground by where the tile has the height h, dug `dug` deep by its marks.
+static func floors(tg, d: Vector3, h: float, dug: float) -> float:
+	var m: ShaderMaterial = tg.mat
+	var got = m.get_shader_parameter("fl_n")
+	var n: int = int(got) if got != null else 0
+	if n <= 0:
+		return 0.0
+	var A = m.get_shader_parameter("fl_a")
+	var B = m.get_shader_parameter("fl_b")
+	var ease: float = float(m.get_shader_parameter("fl_ease"))
+	var cut: float = 0.0
+	var most: float = 0.0
+	var all: float = 0.0
+	var lev: float = 0.0
+	for k in range(n):
+		var a: Vector4 = A[k]
+		var b: Vector4 = B[k]
+		var w: float = 1.0 - clampf(((d - Vector3(a.x, a.y, a.z)).length() * a.w - 1.0) * ease, 0.0, 1.0)
+		if w > 0.0:
+			w *= w * (3.0 - 2.0 * w) * b.y
+			cut = minf(cut, w * minf(0.0, b.x - h - dug))
+			most = maxf(most, w)
+			all += w
+			lev += w * b.x
+	if float(m.get_shader_parameter("fl_cut")) > 0.5:
+		return minf(0.0, dug + cut)
+	return most * (lev / all - h) if all > 0.0 else 0.0
+
+
+## Everything the vertex stage lays on every tile alike at a direction: the strip rows' offset and the bowls.
 static func laid(S: SimState, pw, tg, d: Vector3) -> float:
 	var z0: float = asin(clampf(d.dot(tg._sd0), -1.0, 1.0)) * float(tg._reff)
 	var xw: float = SimWrap.wrap(pw.view_cam_x + atan2(d.dot(tg._hd0), d.dot(tg._pv0)) * float(tg._reff))
 	return pw.planet.ground.offset_at(S, int(xw / SimConst.COL) % SimConst.NC, xw, z0) + bowls(tg, d)
 
 
-## One corner of the drawn mesh: [its place on the tile in cells, its height as drawn].
-static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int) -> Array:
+## One corner of the drawn mesh: [its place on the tile in cells, its height as drawn, that with no foreground rule]. own: the tile's own height, with the new craters' level floors (they're laid on what the tile
+## has, so on two tiles they may differ), without what the vertex stage lays on every tile alike (laid): where only the step between two tiles is asked.
+static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool = false) -> Array:
 	var B: PackedFloat32Array = tg._buf
 	var n := Vector3(B[o], B[o + 4], B[o + 8])
 	var u := Vector3(B[o + 1], B[o + 5], B[o + 9])
@@ -83,6 +113,16 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int) -> Array:
 	var h11: float = at.call(i0 + 1, j0 + 1)
 	var h: float = h00 + fx * (h10 - h00) + fy * (h01 - h00) if fx + fy <= 1.0 else h11 + (1.0 - fx) * (h01 - h11) + (1.0 - fy) * (h10 - h11)
 	var d: Vector3 = _dir(n, u, v, sx, sy)
+	if dl > 0.5:   # (level 0's tiles take no marks)
+		var cs: PackedByteArray = tf._cs[lay]
+		var dug := func(i: int, j: int) -> float: return 4.0 * float(maxi(128 - cs[(clampi(j, 0, 27) * 28 + clampi(i, 0, 27)) * 4 + 3], 0))
+		var e00: float = dug.call(i0, j0)
+		var e10: float = dug.call(i0 + 1, j0)
+		var e01: float = dug.call(i0, j0 + 1)
+		var e11: float = dug.call(i0 + 1, j0 + 1)
+		h += floors(tg, d, h, e00 + fx * (e10 - e00) + fy * (e01 - e00) if fx + fy <= 1.0 else e11 + (1.0 - fx) * (e01 - e11) + (1.0 - fy) * (e10 - e11))
+	if own:
+		return [gm, h, h]
 	var y: float = h + laid(S, pw, tg, d)
 	return [gm, tg.fore_at(y, tg.chart(d)), y]
 
@@ -102,20 +142,34 @@ static func under(pw, tg, x: float, z: float) -> Vector3:
 ## The ground this pane's mesh draws at a planet direction: [height, the data's level, the mesh tile's width, the height with no foreground rule], or [] where no tile lies.
 static func at(S: SimState, pw, tg, tf, d: Vector3) -> Array:
 	for q in range(tg._drawn):
-		var o: int = q * 16
-		var B: PackedFloat32Array = tg._buf
-		var w: float = d.dot(Vector3(B[o], B[o + 4], B[o + 8]))
-		if w < 0.5:
-			continue
-		var s: float = atan(d.dot(Vector3(B[o + 1], B[o + 5], B[o + 9])) / w) / (PI / 4.0)
-		var t: float = atan(d.dot(Vector3(B[o + 2], B[o + 6], B[o + 10])) / w) / (PI / 4.0)
-		var p := Vector2((s - B[o + 3]) / B[o + 11], (t - B[o + 7]) / B[o + 11]) * 25.0
-		if p.x < -1.001 or p.y < -1.001 or p.x > 25.001 or p.y > 25.001:   # (the morph moves a tile's near rim out by up to a cell, over the next one's far cells)
-			continue
+		var got: Array = on_tile(S, pw, tg, tf, q * 16, d)
+		if not got.is_empty():
+			return got
+	return []
+
+
+## ... as the drawn tile at place o of the instance buffer has it, or [] where it doesn't lie there. own: _corner's; kept: the corners already worked out (a caller that asks many places of one frame).
+static func on_tile(S: SimState, pw, tg, tf, o: int, d: Vector3, own: bool = false, kept = null) -> Array:
+	var B: PackedFloat32Array = tg._buf
+	var w: float = d.dot(Vector3(B[o], B[o + 4], B[o + 8]))
+	if w < 0.5:
+		return []
+	var s: float = atan(d.dot(Vector3(B[o + 1], B[o + 5], B[o + 9])) / w) / (PI / 4.0)
+	var t: float = atan(d.dot(Vector3(B[o + 2], B[o + 6], B[o + 10])) / w) / (PI / 4.0)
+	var p := Vector2((s - B[o + 3]) / B[o + 11], (t - B[o + 7]) / B[o + 11]) * 25.0
+	if p.x < -1.001 or p.y < -1.001 or p.x > 25.001 or p.y > 25.001:   # (the morph moves a tile's near rim out by up to a cell, over the next one's far cells)
+		return []
+	for more in ([0, 1] if kept != null else [1]):   # (the cell itself first, then those round it)
 		var c: Dictionary = {}
-		for b in range(maxi(int(p.y) - 1, 0), mini(int(p.y) + 3, 25) + 1):
-			for a in range(maxi(int(p.x) - 1, 0), mini(int(p.x) + 3, 25) + 1):
-				c[Vector2i(a, b)] = _corner(S, pw, tg, tf, o, a, b)
+		for b in range(maxi(int(p.y) - more, 0), mini(int(p.y) + 1 + 2 * more, 25) + 1):
+			for a in range(maxi(int(p.x) - more, 0), mini(int(p.x) + 1 + 2 * more, 25) + 1):
+				var key: int = o * 1024 + a * 32 + b
+				if kept != null and (kept as Dictionary).has(key):
+					c[Vector2i(a, b)] = kept[key]
+					continue
+				c[Vector2i(a, b)] = _corner(S, pw, tg, tf, o, a, b, own)
+				if kept != null:
+					kept[key] = c[Vector2i(a, b)]
 		for k in c:
 			for tri in [[k, k + Vector2i(1, 0), k + Vector2i(0, 1)], [k + Vector2i(0, 1), k + Vector2i(1, 0), k + Vector2i(1, 1)]]:
 				if not (c.has(tri[1]) and c.has(tri[2]) and c.has(tri[0])):

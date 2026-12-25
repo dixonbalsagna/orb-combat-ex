@@ -106,7 +106,7 @@ func _fine(fd: RenderTileField, pts: Array) -> bool:
 					left += 1
 				fd.want(k, 0.0)
 		fd.fill(200000)
-		if left == 0 and fd._rebake.is_empty() and fd._held.is_empty() and fd._job_key < 0 and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash:
+		if left == 0 and fd.at_rest() and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash:
 			return true
 	return false
 
