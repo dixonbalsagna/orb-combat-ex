@@ -558,6 +558,7 @@ func _match_setup(seed: int = 0) -> Dictionary:
 	if manual or args.has("nointro") or args.has("bench") or args.has("flashcap"):
 		var plain := _planet_setup()
 		plain.merge(_slots_part())
+		plain.merge(_ai_part())
 		if _mode_picked:
 			plain.merge(_horde_part())
 			plain.merge(_waves_part())

@@ -26,6 +26,9 @@ func _initialize() -> void:
 		_pick(main, {"mode": "horde", "waves": 3, "pace": "slower"})
 		var pile: Dictionary = main._match_setup(4)
 		_check(pile.get("horde") == true and pile.get("waves") == 3 and pile.get("pace") == "slower", "%s, Pile-On picked: horde, its waves and its speed go in" % word, pile)
+		main._ai_level = "hard"
+		var ai: Dictionary = main._match_setup(4)
+		_check(not pile.has("aiLevel") and ai.get("aiLevel") == "hard", "%s, a computer level picked: it goes in, and none goes in before" % word, ai)
 		main.free()
 	print("MATCH SETUP CHECK: %d failed" % bad)
 	quit(1 if bad > 0 else 0)

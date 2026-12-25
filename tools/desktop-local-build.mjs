@@ -58,6 +58,7 @@ import { CHANNEL_FILE } from './desktop-package.mjs';
 import { applyRows, choose, readBack, readList } from './trial-switches.mjs';
 import { RECORD_FILE, changeList, findPrevious, switchSetOf, tableAt, tableLines } from './build-changes.mjs';
 import { userdataEnv } from './lib/userdata.mjs';
+import { offSwitches } from './off-switches.mjs';
 import { exportProblems, refusal, tempEnv } from './lib/export-guard.mjs';
 import { LIST_FILE as FRIEND_LIST, excludeMusic, loadFriend } from './friend.mjs';
 import { addonInto } from './webrtc.mjs';
@@ -509,6 +510,8 @@ async function main() {
     }
     x = await node([join(tree, 'tools', 'write-build-info.mjs'), '--commit', sha, '--date', date]); step('build_info.json written', x.code === 0, x.out.trim());
     const info = JSON.parse(readFileSync(join(tree, 'build_info.json'), 'utf8'));
+    // every data switch still off with no trial row, by name (the EP, 2026-12-25): in the record, and for an owner's own build in build_info.json, so each saved match says it too
+    { const off = offSwitches(tree, readList(tree).rows); rec.push(`note switches off with no trial row (${off.count}):`, ...off.lines.map((l) => `  off ${l}`)); if (!testers) { info.off = off.lines; writeFileSync(join(tree, 'build_info.json'), JSON.stringify(info) + '\n'); } step(`the switches off with no trial row are listed (${off.count})`, true); }
     if (switched) { if (trialWanted !== null) info.trial = trialChosen.map((r) => r.id); info.features = Object.fromEntries(changed.map((f) => [f.name, f.on])); writeFileSync(join(tree, 'build_info.json'), JSON.stringify(info) + '\n'); step('build_info.json names the switches changed', true, JSON.stringify({ features: info.features, trial: info.trial })); }
     // what changed since the previous Orb build (the EP, 2026-12-06): every switch that differs, each with its owner's plain-words line; one without a line stops the build here
     if (switched && !testers) {
