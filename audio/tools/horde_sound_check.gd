@@ -759,6 +759,60 @@ func _juggle(horde: bool) -> void:
 	ac.reset(41)
 	var far: Array = sized.call(ac.consume(S, [dirt, _one(S, v, "horde_slam", "", "B")]), "impact.crater")
 	ok(free.size() == 1 and hit_at_once and crash.size() == 1 and after == int(J.crater_ticks) and absf((crash[0].gain_db - free[0].gain_db) - float(J.crater_db)) < 0.01 and far.size() == 1 and absf(far[0].gain_db - free[0].gain_db) < 0.01, "a slam's hit sounds at once, its crater %d live ticks later (not while frozen), %+.0f dB; another crater is as it was" % [after, float(J.get("crater_db", 0.0))])
+	# the finish that goes where it's aimed (section 2a): the deep hit at the blow, by the way, and the body's own thud where it stops
+	var ways: Dictionary = {}
+	for row in [["up", "B"], ["upAway", "stick"], ["into", "B"], ["across", "B"], ["downAway", "stick"], ["cap", "cap"]]:
+		ac.reset(41)
+		ways[row[0]] = _heard(ac, S, _event(S, v, "horde_finish", "up" if row[0] == "cap" else row[0], row[1]))
+	var one: bool = ways.values().all(func(a): return a.size() == 1 and a[0].sound == "horde.slam" and a[0].cls == "horde.finish")
+	ok(one and ways.across[0].pitch < ways.into[0].pitch and ways.into[0].pitch < ways.upAway[0].pitch and ways.upAway[0].pitch < ways.up[0].pitch and ways.up[0].pitch < ways.downAway[0].pitch and ways.cap[0].gain_db < ways.up[0].gain_db - 1.5 and int(ways.up[0].priority) < int(ac.horde.cfg.rear.priority), "an aimed finish is the slam's deep hit at the blow, five ways, lowest along the ground, smaller past the cap")
+	var ground: float = WorldTerrain.groundY(S, body.x)
+	var finish := func(air: bool) -> void:
+		ac.reset(41)
+		body.out = false
+		body.y = ground + (900.0 if air else 0.0)
+		body.state = "launched" if air else "down"
+		ac.consume(S, [_one(S, v, "horde_finish", "up", "B"), live])
+	var down := func() -> Array:
+		body.out = true      # counting it moves it away, as the sim does
+		body.y = ground + 30000.0
+		return ac.consume(S, [_one(S, v, "horde_fall", "down", "fodder"), live]).filter(func(c): return c.cls == "horde.stop")
+	finish.call(false)
+	var lay: Array = down.call()
+	var again: Array = down.call()
+	finish.call(true)
+	var flying: Array = down.call()
+	finish.call(false)
+	ac.consume(S, [_one(S, v, "horde_arrive", "fodder"), live])
+	var fresh: Array = down.call()
+	ok(lay.size() == 1 and lay[0].sound == "horde.fell" and again.is_empty() and flying.is_empty() and fresh.is_empty(), "a finished body thuds once where it stops; not one still in the air, not the next body in its place (%d, %d, %d, %d)" % [lay.size(), again.size(), flying.size(), fresh.size()])
+	finish.call(false)
+	dirt.x = body.x
+	var late: Array = []
+	var early: bool = not sized.call(ac.consume(S, [dirt, live]), "impact.crater").is_empty()
+	for i in range(1, 31):
+		if not sized.call(ac.consume(S, [live]), "impact.crater").is_empty():
+			late.append(i)
+	ok(not early and late == [int(J.crater_ticks)], "an aimed finish's crater waits behind the body, as a slam's does (%s)" % str(late))
+	# a body counted down as it lands is off the field on that tick: its landing must not cry out in the player's own voice
+	var near = S.fighters[0]
+	var cried: Array = [0, 0]
+	for gone in [0, 1]:
+		ac.reset(41)
+		for n in range(12):
+			S.T += 5.0
+			var hurt := _dmg(S, 0, v, "heavy", 20.0)
+			near.x = hurt.x
+			near.y = hurt.y
+			near.out = false
+			body.out = gone == 1
+			if gone == 1:
+				body.y += 30000.0
+			cried[gone] += ac.consume(S, [hurt, live]).filter(func(c): return c.kind == "voice").size()
+			if gone == 1:
+				body.y -= 30000.0
+	body.out = false
+	ok(cried[0] > 0 and cried[1] == 0, "a body still on the field cries out when hurt, one that has left it does not, in its own voice or the player's (%d and %d of 12 hits)" % [cried[0], cried[1]])
 	SimCore.dispose(S)
 
 
@@ -773,7 +827,7 @@ func _juggle_real() -> void:
 		return
 	print("--- a real horde match, the juggle")
 	var said: Dictionary = {"break": 0, "slam": 0, "finish": 0, "thud": 0, "catch": 0, "bounced": 0, "lay": 0, "rebound": 0}
-	var made: Dictionary = {"break": 0, "slam": 0, "thud": 0, "catch": 0}
+	var made: Dictionary = {"break": 0, "slam": 0, "finish": 0, "thud": 0, "catch": 0}
 	var unknown: Dictionary = {}
 	var slam_peak: float = -99.0
 	for sd in [41, 42, 43, 44]:
@@ -827,9 +881,13 @@ func _juggle_real() -> void:
 					"horde.break":
 						made["break"] += 1
 					"horde.slam":
-						made.slam += 1
+						if String(c.cls) == "horde.finish":
+							made.finish += 1
+						else:
+							made.slam += 1
 					"horde.fell":
-						made.thud += 1
+						if String(c.cls) != "horde.stop":      # (an aimed finish's body, the staged rows')
+							made.thud += 1
 			for body in caught:
 				if struck.has(body):
 					said["catch"] += 1
@@ -844,7 +902,7 @@ func _juggle_real() -> void:
 		SimCore.dispose(S)
 	print("     breaks %d, catches by a blow %d, slams %d, bounces %d, landings that lie %d, rebounds %d; the loudest slam tick peaks %.1f dB before the limiter" % [said["break"], said["catch"], said.slam, said.bounced, said.lay, said.rebound, slam_peak])
 	ok(said["break"] > 0 and said["catch"] > 0 and said.slam + said.finish > 0 and said.lay > 0 and unknown.is_empty(), "four matches reach a break, a catch, a slam or an aimed finish, and a landing, and every pack cue is in the data %s" % ", ".join(unknown.keys()))
-	ok(made["break"] == said["break"] and made.slam == said.slam and made.thud == said.thud and made["catch"] == said["catch"], "each is one sound: %d of %d breaks, %d of %d slams, %d of %d thuds, %d of %d catches raised" % [made["break"], said["break"], made.slam, said.slam, made.thud, said.thud, made["catch"], said["catch"]])
+	ok(made["break"] == said["break"] and made.slam == said.slam and made.finish == said.finish and made.thud == said.thud and made["catch"] == said["catch"], "each is one sound: %d of %d breaks, %d of %d slams, %d of %d aimed finishes, %d of %d thuds, %d of %d catches raised" % [made["break"], said["break"], made.slam, said.slam, made.finish, said.finish, made.thud, said.thud, made["catch"], said["catch"]])
 
 
 # ---- charged strikes (GD rulings-2026-12-20 section 5; data/fight/horde.json charge): the hum, the level tick, the full tick, the spoil and the heavier blow.

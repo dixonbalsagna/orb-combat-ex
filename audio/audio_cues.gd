@@ -283,6 +283,9 @@ func make_sfx(S: SimState, id: String, x: float, y: float, size: float, scale: D
 
 ## A fighter's grunt for a rule, if the fighter has that gesture, is off cooldown and the dice allow it.
 func _grunt(S: SimState, rule: Dictionary, e, out: Array) -> void:
+	var hurt: int = int(e.victim) if String(e.type) == "damage" else -1
+	if hurt >= 0 and hurt < S.fighters.size() and S.fighters[hurt].out:
+		return      # the hurt body has left the field (a pack body counted down as it lands): the nearest fighter to the spot is somebody else
 	var idx: int = _victim(S, e.x, e.y)
 	if idx < 0:
 		return

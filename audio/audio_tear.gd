@@ -168,8 +168,8 @@ func _bed(S: SimState, slot: int, f, u: float, F: Dictionary, out: Array) -> voi
 		_stop_group(out, String(T.group), int(B.cross_ms))      # the ground changed: the old bed goes out under the new one
 		T.bed = ""
 	if String(T.bed) == "":
-		if u < float(B.start_u) and int(T.made) == 0:
-			return      # a slow bump: nothing until it has covered a step
+		if u < float(B.start_u) and int(T.made) == 0 and not cues.horde.sent_body(slot):
+			return      # a slow bump: nothing until it has covered a step (a body an aimed finish sent along the ground is heard at once, however slow)
 		T.bed = id
 		T.group = "tear.%d.%s" % [slot, id]
 		var start = _cue(S, id, f.x, float(B.start_db), pitch, B)

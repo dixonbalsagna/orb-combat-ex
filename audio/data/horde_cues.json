@@ -57,7 +57,11 @@
       "*": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 1.0}], "kind": "source", "kind_pitch": {"B": 1.0, "down": 1.12}, "kind_db": {"B": 0.0, "down": -1.5}, "priority": 64, "cls": "horde.slam", "cap": 2, "caption": "[slam]"}
     },
     "horde_finish": {
-      "*": {"silent": "the finish that goes where it's aimed (Game Design, rulings-2026-12-20 section 2a): the blow sounds by its own damage and the send by its launch, as section 2a asks; this only says which way"}
+      "up": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 1.0}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2},
+      "upAway": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 0.97}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2},
+      "into": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 0.95}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2},
+      "across": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 0.9}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2},
+      "downAway": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 1.1}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2}
     },
     "juggle_land": {
       "*/bounce": {"layers": [{"sound": "horde.fell", "gain_db": -9.0, "pitch": 1.2}], "kind": "actor", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "priority": 40, "cls": "horde.bounce", "cap": 2},
@@ -103,7 +107,8 @@
       "dropped": {"layers": [{"sound": "horde.fell", "gain_db": -1.0, "pitch": 1.0}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "kind_db": {"fodder": 0.0, "bruiser": 2.5, "speedster": 0.5}, "priority": 48, "cls": "horde.fall", "cap": 3},
       "sent": {"layers": [{"sound": "impact.medium", "gain_db": -6.0, "pitch": 0.8}, {"sound": "rush.whoosh", "gain_db": -9.0, "pitch": 0.8}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.8, "speedster": 1.15}, "kind_db": {"fodder": 0.0, "bruiser": 4.0, "speedster": 1.0}, "priority": 48, "cls": "horde.fall", "cap": 3},
       "launched": {"layers": [{"sound": "impact.heavy", "gain_db": -4.0, "pitch": 0.75}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.85, "speedster": 1.1}, "kind_db": {"fodder": 0.0, "bruiser": 2.0, "speedster": 0.0}, "priority": 52, "cls": "horde.fall", "cap": 3},
-      "down": {"silent": "a juggled body put down is already on the ground: its landing (juggle_land) or its slam (horde_slam) was the sound"}
+      "down": {"silent": "a juggled body put down is already on the ground: its landing (juggle_land) or its slam (horde_slam) was the sound"},
+      "finished": {"layers": [{"sound": "horde.fell", "gain_db": -1.0, "pitch": 0.85}], "kind": "source", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "kind_db": {"fodder": 0.0, "bruiser": 2.5, "speedster": 0.5}, "priority": 52, "cls": "horde.stop", "cap": 3}
     },
     "horde_carry": {"*": {"silent": "a felled body moves to a flight slot in mid-flight: the same body on the same flight, so nothing new sounds; what is held by slot goes with it (audio_horde.gd begin)"}},
     "horde_lunge": {"*": {"silent": "a seat's lunge across a gap, said at the press for the pad's close surge (Controls): the blow's start on the same tick already plays its whoosh, and the blow its hit"}},

@@ -20,6 +20,7 @@ var _carried: Dictionary = {}              # flight slot -> the place its body l
 var _guards: Array = []                    # this batch's guarding bruisers (their slots), each used up by the hit it met
 var _catches: Dictionary = {}              # slot -> the number of this batch's catch on a broken body, used up by its hit
 var _slammed: Array = []                   # this batch's slam landings (the bodies' slots): their craters wait for them
+var _finished: Dictionary = {}             # slot -> {x, y, air}: a body an aimed finish sent, where it was last seen, until it is counted down (counting it moves it away)
 var _charging: Dictionary = {}             # player slot -> {hum, mid, full}: a held charged strike, and what of it has sounded
 var _charged: Dictionary = {}              # player slot -> {level, tick}: a released charge of level 2 or 3, waiting for its blow to land
 
@@ -44,6 +45,7 @@ func reset() -> void:
 	_guards.clear()
 	_catches.clear()
 	_slammed.clear()
+	_finished.clear()
 	_charging.clear()
 	_charged.clear()
 	_beamed.clear()
@@ -71,6 +73,8 @@ func begin(events: Array) -> void:
 	_swept.clear()
 	_now.clear()
 	for e in events:
+		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_fall" and String(e.text) == "down" and _finished.has(int(e.actor)):
+			_slammed.append(int(e.actor))      # its landing's crater waits for the body, as a slam's does
 		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_slam":
 			_slammed.append(int(e.actor))
 		if enabled() and String(e.type) == "cue" and String(e.kind) == "horde_juggle":
@@ -84,6 +88,7 @@ func begin(events: Array) -> void:
 			var b: int = int(String(e.text))
 			_carried[a] = b
 			swap_slots(_fallen, a, b)
+			swap_slots(_finished, a, b)
 			cues.world.carried(a, b)
 
 
@@ -132,7 +137,7 @@ func take_climb(victim: int):
 func slam_crater(S: SimState, x: float) -> Dictionary:
 	if not cfg.has("juggle"):
 		return {}
-	for a in _slammed:
+	for a in _slammed + _finished.keys():      # (an aimed finish digs as it lands, a few ticks before it is counted)
 		if a >= 0 and a < S.fighters.size() and absf(SimWrap.sdx(S.fighters[a].x, x)) < 100.0:
 			return {"gain_db": float(cfg.juggle.get("crater_db", 0.0)), "ticks": int(cfg.juggle.get("crater_ticks", 0))}
 	return {}
@@ -170,7 +175,14 @@ func on_cue(S: SimState, e, out: Array) -> void:
 	var text: String = String(e.text)
 	if kind == "horde_arrive":
 		_fallen.erase(a)
+		_finished.erase(a)
+	elif kind == "horde_finish":
+		if a >= 0 and a < S.fighters.size():
+			_finished[a] = {"x": S.fighters[a].x, "y": S.fighters[a].y, "air": false}
 	elif kind == "horde_fall":
+		if text == "down" and _finished.has(a):
+			_stopped(S, a, String(e.source), out)
+			return
 		if _swept.has(a):      # felled by the beam: the sweep is its sound, and its landing stays silent
 			if text == "launched":
 				_fallen[a] = true
@@ -215,6 +227,35 @@ func on_cue(S: SimState, e, out: Array) -> void:
 	if rule.has("weight_pitch"):
 		pitch *= float(rule.weight_pitch.get(str(_weight_of(f)), 1.0))
 	_emit(S, rule, f.x, f.y, db, pitch, out)
+
+
+# ---- the finish that goes where it's aimed (Game Design, rulings-2026-12-20 section 2a; sim/director/finish.gd, off unless juggle.finish.enabled)
+
+## Once a tick (note_tells): where each sent body is, while it is still on the field.
+func _track_finished(S: SimState) -> void:
+	for a in _finished:
+		if a < 0 or a >= S.fighters.size() or S.fighters[a].out:
+			continue
+		var f = S.fighters[a]
+		_finished[a] = {"x": f.x, "y": f.y, "air": f.state == "launched" and f.y - WorldTerrain.groundY(S, f.x) > float(cues.tear.cfg.heap.airborne_above)}
+
+
+## Is this body one an aimed finish sent and nothing has counted yet?
+func sent_body(slot: int) -> bool:
+	return _finished.has(slot)
+
+
+## A sent body is counted down: its own thud where it stopped, unless it was still in the air (the count ran out on a flight). The skid's
+## tear gives no heap here: the count moves the body off the field before the tear sees it stop.
+func _stopped(S: SimState, a: int, who: String, out: Array) -> void:
+	var at: Dictionary = _finished[a]
+	_finished.erase(a)
+	if bool(at.air):
+		return
+	var rule: Dictionary = rule_for("horde_fall", "finished", "")
+	if rule.is_empty() or rule.has("silent"):
+		return
+	_emit(S, rule, float(at.x), float(at.y), float(rule.get("kind_db", {}).get(who, 0.0)), float(rule.get("kind_pitch", {}).get(who, 1.0)), out)
 
 
 # ---- charged strikes (Game Design, rulings-2026-12-20 section 5; data/fight/horde.json charge; docs/audio/horde-sounds.md). B and
@@ -353,6 +394,7 @@ func _sweep(S: SimState, e, out: Array) -> void:
 ## A tell is a one-shot sound of rank `tell_rank` or more (the rear warning, the brink call, a perfect block, the wave's horn, a knock-out; not a bed): the tick
 ## it was made is kept. An inset waiting behind one plays on the first tick that is `tell_ticks` clear of the last tell, and is dropped after `wait_most`.
 func note_tells(S: SimState, out: Array) -> void:
+	_track_finished(S)
 	if not cfg.has("inset"):
 		return
 	for c in out:

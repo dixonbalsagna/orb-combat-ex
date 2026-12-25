@@ -132,6 +132,19 @@ Everything is in `audio/data/horde_cues.json`, block `rear`. `pick` chooses the 
 
 The step and its stop are the `juggle` block of `horde_cues.json`. Nothing here dips the rest of the mix.
 
+## The aimed finish (Game Design's rulings of 20 December, section 2a; only with `juggle.finish.enabled` on)
+
+The blow that ends a juggle goes where it is pointed. All five ways other than the spike get the spike's weight from the sounds the pack already has. The spike is as it was.
+
+| Moment | Sound | Cue |
+| :--- | :--- | :--- |
+| The finishing blow | the fight's own hit and launch, and `horde.slam` under them: up 1.0, up and away 0.97, into a building 0.95, across 0.9, down and away 1.1. Past the cap or a shot, 2 dB under. Class `horde.finish`, 2 voices, no caption | `horde_finish` |
+| It comes down and stops | `horde.fell`, low (0.85), a bruiser heavier. None if it is still in the air when the count ends it | `horde_fall` "down" |
+| It digs a hole | the crater's crash, 6 ticks behind the body, as after a slam | the crater |
+| It goes along the ground | the skid tear, from the first tick of the slide however slow | the slide |
+
+The sim counts a finished body when it stops and moves it off the field on the same tick, so the tear never sees it stop and gives it no heap. The thud is the stop. The same was true of its cry: the pain grunt went to the nearest fighter left, so your own fighter cried out when an enemy you threw landed. A hurt body that has left the field now says nothing (`audio_cues.gd`).
+
 ## Charged strikes (rulings of 20 December, section 5; only with `charge.enabled` on)
 
 B and the right stick's strike are held and thrown at their release. The fight's stage flashes are seen but were silent, because their sound is in the co-op set, which is off.
