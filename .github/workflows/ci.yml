@@ -1500,6 +1500,22 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/ground_check.gd'
       - name: "The ground keeps its tile field across matches (ground_link_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/ground_link_check.gd'
+      - name: "The ground's height under a body is worked out once a view and is the number it was, among more than thirty craters (body_height_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd'
+      - name: "... negative control (every height worked out as it was, twice a body: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/height-before.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd -- --as-before > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *BODY HEIGHT: 1 check\(s\) failed' "$out"
+      - name: "... negative control (a crater that reaches a place left out: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/height-few.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd -- --few-craters > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *BODY HEIGHT: 1 check\(s\) failed' "$out"
       - name: "What the sky shader is handed (sky_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/sky_check.gd'
       - name: "Lane colours, colour-blind presets and safe-area insets (lane_check)"

@@ -359,6 +359,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 		v.depth = host.fighter_z(i, a)
 		v.sag = mats.sag(vx, v.depth)
 		if _tiles != null:
+			_tiles.unseen = absf(vx) > cam_rig.half_width(vp.x, v.depth - focus_z) * RenderLook.OTHER_VIEW_MARGIN + RenderLook.OTHER_VIEW_PAD   # (the other fights' bodies aren't drawn past it: _draw_others)
 			v.sag -= _tiles.body_lift(S, wx, pose.y, v.depth, host.ground_under(i, a)) * _roof_lift(S, i, pose.y)   # the body offset: he stands on what this pane draws
 		v.markers = markers and not host.intro_running()   # no head badge before the clock: UI's HUD is hidden too
 		# The intro: a fighter is out of sight until his fall starts (the sim holds him high above his spot until
@@ -370,6 +371,8 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 		v.beam_lit_white = i < host.beam_lit_white.size() and bool(host.beam_lit_white[i])
 		v.update(S, S.fighters[i], pose, vx, cam.z)
 		_place_shadow(S, i, wx, vx, pose.y, v.depth, v.visible)
+		if _tiles != null:
+			_tiles.unseen = false
 	if SimHost.draw_others:
 		_draw_others(host, a, cam_x, cam, vp)
 	_occlusion(S, cam_x, vp)
@@ -1717,7 +1720,7 @@ func _shadow_at(sh: MeshInstance3D, S: SimState, wx: float, vx: float, y: float,
 	var clear: float = RenderLook.SHADOW_LIFT + at[3]
 	if at[4] > 0.0 and _tiles != null and up < 1.0 and sh.visible:
 		# on this pane's own mesh, as his feet are (RenderTileGround.body_lift): its shader adds the shared table's lift, so that is taken off here
-		var h: float = _tiles.surface_at(S, _tiles.under(wx, z))
+		var h: float = _tiles.surface_here(S, wx, z)
 		if not is_nan(h):
 			clear += h - g - _tiles.field.lift(wx, g, z)
 	sh.position = Vector3(vx, g + clear, z)

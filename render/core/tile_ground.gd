@@ -216,6 +216,7 @@ func carry_marks(p: int, q: int) -> void:
 ## Reads this frame's camera and places the world. After the planet's update, in place of the split's culling (which
 ## would put the strip's ground back).
 func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+	_got_x = NAN   # (surface_here)
 	var S: SimState = host.S
 	if S == null or not (S.planetRing is Dictionary) or S.planetRing.is_empty():
 		return
@@ -996,6 +997,15 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 ## (the swing cost, docs/perf/rotation-drops-2026-12-19.md), and a tile's centre never changes.
 var _stand: float = 0.0          # how far a skirt must hang while a stand-in is drawn (RenderLook.TILE_SKIRT_STAND): 0 with none
 var stand_ins: int = 0           # ... and how many are drawn
+static var one_height: bool = true   # tests only: false works every height out as it was, all the craters at all three corners and again for the shadow (body_height_check --as-before)
+var surface_reads: int = 0           # heights worked out (body_height_check counts them)
+var unseen: bool = false             # the body asked about is off this pane's screen: it takes the shared table's lift, and its shadow too (PaneWorld)
+var _got_x: float = NAN              # surface_here's last place and its height
+var _got_z: float = NAN
+var _got_h: float = NAN
+var _in_surface: bool = false        # _surface_in is asking for its three corners: the craters in _reach_k and the settings in _fore_got are theirs
+var _reach_k := PackedInt32Array()
+var _fore_got: Array = []
 var _mesh_at: Dictionary = {}   # the mesh tiles drawn: RenderTileField.key_of at the mesh's own level -> its instance (surface_at)
 static var _centres: Dictionary = {}
 static var _centres_l0: int = -1
@@ -1288,6 +1298,7 @@ func drawn_at(d: Vector3, y: float = NAN) -> float:
 ## bowls as open as they're drawn and the foreground rule. NAN: no tile is drawn there. drawn_at is a height at a point; this is the flat triangle the
 ## screen shows between three of them, up to tens of units under it beside a trench. Read only.
 func surface_at(S: SimState, d: Vector3) -> float:
+	surface_reads += 1
 	var o: int = _mesh_over(d)
 	if o < 0:
 		return NAN
@@ -1304,6 +1315,18 @@ func surface_at(S: SimState, d: Vector3) -> float:
 				if not is_nan(h):
 					break
 	return h
+
+
+## surface_at under what is drawn at strip x and depth z, kept for whoever asks next at the same place in the same frame: a body's feet ask it (body_lift), then its shadow. The view's own: another pane
+## draws other triangles, and holds the near ground down by its own lens. NAN for a body off the screen (unseen), as where no tile is drawn.
+func surface_here(S: SimState, x: float, z: float) -> float:
+	if unseen and one_height:
+		return NAN
+	if not one_height or x != _got_x or z != _got_z:
+		_got_h = surface_at(S, under(x, z))
+		_got_x = x
+		_got_z = z
+	return _got_h
 
 
 ## The mesh tile drawn over planet direction d, its place in _buf; -1: none.
@@ -1350,8 +1373,15 @@ func _surface_in(S: SimState, o: int, d: Vector3) -> float:
 			var k2: float = e.cross(p - a0) / det
 			if k1 < -1.0e-4 or k2 < -1.0e-4 or k1 + k2 > 1.0002:
 				continue
+			_fore_got = []
+			if one_height:
+				_bowls_round(d, size / cells * PI / 4.0)
+			_in_surface = one_height
 			var h0: float = _node_y(S, o, nn, u, v, org, org + a0 / cells * size)
-			return h0 + k1 * (_node_y(S, o, nn, u, v, org, org + (at[tri[1]] as Vector2) / cells * size) - h0) + k2 * (_node_y(S, o, nn, u, v, org, org + (at[tri[2]] as Vector2) / cells * size) - h0)
+			var h1: float = _node_y(S, o, nn, u, v, org, org + (at[tri[1]] as Vector2) / cells * size)
+			var h2: float = _node_y(S, o, nn, u, v, org, org + (at[tri[2]] as Vector2) / cells * size)
+			_in_surface = false
+			return h0 + k1 * (h1 - h0) + k2 * (h2 - h0)
 	return NAN
 
 
@@ -1371,8 +1401,8 @@ func _node_y(S: SimState, o: int, nn: Vector3, u: Vector3, v: Vector3, org: Vect
 ## tile_bowls' twin (tile_read.gdshaderinc), from what the material was last given: the bowls near the camera, as open as they are drawn.
 func _bowls_drawn(d: Vector3) -> float:
 	var s: float = 0.0
-	var got = mat.get_shader_parameter("cb_n")
-	for k in range(int(got) if got != null else 0):
+	var got = null if _in_surface else mat.get_shader_parameter("cb_n")
+	for k in (_reach_k if _in_surface else range(int(got) if got != null else 0)):
 		var a: Vector4 = _cb_a[k]
 		var x: float = (d - Vector3(a.x, a.y, a.z)).length() * _reff / a.w
 		if x >= 1.0 + WorldCrater.RIM_OUT:
@@ -1391,6 +1421,19 @@ func _bowls_drawn(d: Vector3) -> float:
 	return s
 
 
+## The craters that can reach a corner of the triangle over d, in the list's own order, so the sum is the same number: a corner is at most two cells from d each way (its cell, the one after it, and the
+## morph's move of up to one), taken as BOWL_CELLS here.
+const BOWL_CELLS: float = 4.5
+func _bowls_round(d: Vector3, cell: float) -> void:
+	_reach_k.clear()
+	var got = mat.get_shader_parameter("cb_n")
+	var pad: float = BOWL_CELLS * cell * _reff
+	for k in range(int(got) if got != null else 0):
+		var a: Vector4 = _cb_a[k]
+		if (d - Vector3(a.x, a.y, a.z)).length() * _reff < a.w * (1.0 + WorldCrater.RIM_OUT) + pad:
+			_reach_k.append(k)
+
+
 ## The planet direction this pane's mesh has under what is drawn at strip x and depth z (bend.gdshaderinc globe_dir's place, in the mesh's own axes): through a swing they turn,
 ## and the match's frame (RenderTileField.dir_at) is up to a tick's turn away, which is another place on the ground.
 func under(x: float, z: float) -> Vector3:
@@ -1407,9 +1450,8 @@ func under(x: float, z: float) -> Vector3:
 func body_lift(S: SimState, x: float, y: float, z: float, g: float) -> float:
 	if is_nan(g) or y - g >= RenderLook.TILE_LIFT_TO or absf(z) >= RenderLook.TILE_LIFT_Z1 or not field.field_world:
 		return field.lift(x, y, z)
-	var d: Vector3 = under(x, z)
-	var h: float = surface_at(S, d)
-	if is_nan(h) or (h < WorldWater.SHORE_WET and field.height_at(d) < WorldWater.SHORE_WET):   # (over water: but a crater on low ground takes the tile's own height under the shore's where the ground drawn is dry)
+	var h: float = surface_here(S, x, z)
+	if is_nan(h) or (h < WorldWater.SHORE_WET and field.height_at(under(x, z)) < WorldWater.SHORE_WET):   # (over water: but a crater on low ground takes the tile's own height under the shore's where the ground drawn is dry)
 		return field.lift(x, y, z)
 	return (h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_TO, y - g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z)))
 
@@ -1430,24 +1472,29 @@ func chart(d: Vector3) -> Vector2:
 func fore_at(y: float, p: Vector2) -> float:
 	if p.y <= 0.0 or mat == null:
 		return y
-	var fcv = mat.get_shader_parameter("fore_cam")
-	if fcv == null:
+	var s: Array = _fore_got if _in_surface and not _fore_got.is_empty() else _fore_settings()
+	if s.is_empty():
 		return y   # no camera yet: the pane hasn't drawn
-	var fc: Vector3 = fcv
-	var spv = mat.get_shader_parameter("plane_span")
-	var span: float = float(spv) if spv != null else 3000.0
-	var fdv = mat.get_shader_parameter("fore_drop")
-	var drop: float = float(fdv) if fdv != null else RenderLook.FORE_DROP
-	var frv = mat.get_shader_parameter("fore_relief")
-	var relief: float = float(frv) if frv != null else 1.0
-	var pdv = mat.get_shader_parameter("plane_d")
-	var pd: float = float(pdv) if pdv != null else 0.0
-	var pov = mat.get_shader_parameter("plane_o")
-	var pkv = mat.get_shader_parameter("plane_k")
+	if _in_surface:
+		_fore_got = s
 	if _mix < 1.0:
-		return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size(),
-				_old_rows, _old_n, float(mat.get_shader_parameter("plane_old_o")), float(mat.get_shader_parameter("plane_old_d")), float(mat.get_shader_parameter("plane_old_k")), _mix)
-	return fore_eval(y, p, fc, span, drop, relief, pd, float(pov) if pov != null else 0.0, float(pkv) if pkv != null else 0.0, _prof_rows, _prof.size())
+		return fore_eval(y, p, s[0], s[1], s[2], s[3], s[4], s[5], s[6], _prof_rows, _prof.size(), _old_rows, _old_n, s[7], s[8], s[9], _mix)
+	return fore_eval(y, p, s[0], s[1], s[2], s[3], s[4], s[5], s[6], _prof_rows, _prof.size())
+
+
+## fore_at's settings as the material holds them: [the lens, the span, the drop, the relief, plane_d, plane_o, plane_k, and in a swing's ease the old line's o, d and k]; none before the pane has drawn.
+func _fore_settings() -> Array:
+	var fc = mat.get_shader_parameter("fore_cam")
+	if fc == null:
+		return []
+	var out: Array = [fc]
+	for u in [["plane_span", 3000.0], ["fore_drop", RenderLook.FORE_DROP], ["fore_relief", 1.0], ["plane_d", 0.0], ["plane_o", 0.0], ["plane_k", 0.0]]:
+		var v = mat.get_shader_parameter(u[0])
+		out.append(float(v) if v != null else float(u[1]))
+	if _mix < 1.0:
+		for k in ["plane_old_o", "plane_old_d", "plane_old_k"]:
+			out.append(float(mat.get_shader_parameter(k)))
+	return out
 
 
 ## The near ground's rule under a building (PlanetView.fore_houses), at the nine places its footing is read at. x: how far the rule holds its ground under its base, 0 while it stands on
