@@ -198,6 +198,7 @@ func _run() -> void:
 	await _partner_inset_rules()
 	await _pile_town_rules()
 	await _row_way_rules()
+	await _row_place_rules()
 	await _light_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
@@ -8079,7 +8080,7 @@ func _controls_rules() -> void:
 	# The layout keeps the prompt rows in the outer columns, clear of the fight.
 	var lay := UiLayout.new()
 	lay.compute(Vector2(1920, 1080), false)
-	_ok(lay.prompts[0].size.y > 0.0 and not lay.prompts[0].intersects(lay.clear_zone) and not lay.prompts[1].intersects(lay.clear_zone) and not lay.prompts[0].intersects(lay.cards[0]), "prompts: the rows sit under the cards, outside the clear zone")
+	_ok(lay.prompts[0].size.y > 0.0 and not lay.prompts[0].intersects(lay.clear_zone) and not lay.prompts[1].intersects(lay.clear_zone) and not lay.prompts[0].intersects(lay.cards[0]), "prompts: the rows sit at the top of their columns, clear of the cards and the clear zone")
 
 
 func _split_cost() -> void:
@@ -20157,7 +20158,7 @@ func _card_second_line_at(sz: Vector2i, tag: String) -> void:
 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
 	var lay: UiLayout = hud.layout
 	var col: Rect2 = lay.cards[0]
-	var foot: float = lay.prompts[0].position.y if lay.prompts[0].size.y > 0.0 else (lay.clear_zone.position.y if lay.portrait else col.end.y)
+	var foot: float = lay.clear_zone.position.y if (lay.portrait and lay.prompts[0].size.y <= 0.0) else UiCards.column_foot(lay, 0)
 	var sub: String = UiData.t("card.brink_open_sub")
 	var drawn := func() -> Array:   # [the second line's boxes, every box in the card's column]
 		UiText.boxes = []
@@ -20252,7 +20253,7 @@ func _card_warning_at(sz: Vector2i, what: String, regions: Array, warn_lines: in
 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
 	var lay: UiLayout = hud.layout
 	var col: Rect2 = lay.cards[0]
-	var foot: float = lay.prompts[0].position.y if lay.prompts[0].size.y > 0.0 else col.end.y
+	var foot: float = UiCards.column_foot(lay, 0)
 	var warn: String = UiData.t("card.brink_open_sub")
 	var list: String = " · ".join(regions.map(func(x): return UiData.t("region." + x)))
 	for order in ["the warning let on first", "the warning let on last"]:
@@ -20861,9 +20862,11 @@ func _lifted_legend_rules() -> void:
 					if lay.lift_slot != 1 or not (is_equal_approx(box.position.y, lay.plate[1].end.y + gap) or (not (sz.x >= 1280.0 and step == 1.0) and is_equal_approx(box.position.y, UiCenter.banner_box(lay, lay.s, UiData.t("prompt.horde_last")).end.y + 1.0))) or not is_equal_approx(box.end.x, lay.plate[1].end.x) or shown != all or hud._l_hints[1].sig == null:
 						places.append("%s: slot %d, box %s, plate %s, %d of %d rows" % [tag, lay.lift_slot, str(box), str(lay.plate[1]), shown, all])
 					var hit := PackedStringArray()
-					for pair in [["plate", lay.plate[1]], ["cards", lay.cards[1]], ["prompts", lay.prompts[1]], ["face", lay.face[1]], ["speech", lay.bark[1]], ["damage chip", lay.damage_chip], ["banner", UiCenter.banner_box(lay, lay.s, UiData.t("prompt.horde_last"))]]:
+					for pair in [["plate", lay.plate[1]], ["cards", lay.cards[1]], ["face", lay.face[1]], ["speech", lay.bark[1]], ["damage chip", lay.damage_chip], ["banner", UiCenter.banner_box(lay, lay.s, UiData.t("prompt.horde_last"))]]:
 						if (pair[1] as Rect2).size.y > 0.0 and box.intersects(pair[1]):
 							hit.append(str(pair[0]))
+					if box.intersects(lay.prompts[1]) and hud._l_prompts[1].sig != null:
+						hit.append("the prompt row drawn under it")
 					if not hit.is_empty() or not Rect2(Vector2.ZERO, lay.vp).encloses(box) or (not (sz.y < 720.0 and step > 1.0) and (lay.cards[1].end.y > lay.bark[1].position.y or (lay.prompts[1].size.y > 0.0 and lay.prompts[1].end.y > lay.bark[1].position.y))):
 						rooms.append("%s: meets %s, box %s, cards %s, prompts %s" % [tag, str(hit), str(box), str(lay.cards[1]), str(lay.prompts[1])])
 			hud.queue_free()
@@ -21271,11 +21274,57 @@ func _pile_town_rules() -> void:
 	UiPrefs.forget()
 
 
-## The prompt row gives way to its own thrown or sliding body (docs/ui/hud-spec.md): one step to the top of its column, else left out; back when the flight ends.
+## Where the prompt row stands (docs/ui/hud-spec.md, "Where the prompt row stands"): the top of its column, under the plate or under the planet map, so it is above the fighters' height; the cards and the
+## body figure start under it and nothing of the column shares its room.
+func _row_place_rules() -> void:
+	var placed: PackedStringArray = []   # not directly under the plate (or the map)
+	var met: PackedStringArray = []       # the row or a chip of it over something else of the HUD
+	var low: PackedStringArray = []       # reaching down to where the fight is
+	var feet: PackedStringArray = []      # a card stack allowed to run past the column's old floor
+	for size in [Vector2(1920, 1080), Vector2(1280, 720), Vector2(1024, 576), Vector2(960, 540), Vector2(854, 480)]:
+		for mult in [1.0, 1.25, 1.5]:
+			for map_pick in ["auto", "off"]:
+				var at := "%dx%d x%.2f map %s" % [int(size.x), int(size.y), mult, map_pick]
+				var hud: UiHud = await _lan_hud(size)
+				hud.set_option("text_size", mult)
+				hud.set_option("show_prompts", true)
+				hud.set_option("planet_map", map_pick)
+				hud.advance(1.0 / 60.0)
+				await process_frame
+				var lay: UiLayout = hud.layout
+				var gap: float = 12.0 * lay.s
+				for i in range(2):
+					var r: Rect2 = lay.prompts[i]
+					var mapped: bool = lay.map.size.y > 0.0 and is_equal_approx(lay.map.position.x, lay.plate[i].position.x)
+					var over: float = lay.map.end.y if mapped else (lay.plate[i] as Rect2).end.y
+					if r.size.y <= 0.0 or absf(r.position.y - over - gap) > 0.5:
+						placed.append("%s player %d: %s under %.0f" % [at, i + 1, str(r), over])
+					var others := {"plate": lay.plate[i], "map": lay.map, "cards": lay.cards[i], "figure": lay.silhouette[i], "legend": lay.hints[i], "face": lay.face[i], "speech": lay.bark[i], "damage": lay.damage_chip, "form": lay.form[i]}
+					var boxes: Array = [r]
+					for chip in UiPrompts.plan(hud.hub.models[i], r, lay.s, hud._o()):
+						boxes.append(chip["rect"])
+					for key in others:
+						var o: Rect2 = others[key]
+						if o.size.x > 0.0 and o.size.y > 0.0 and boxes.any(func(b): return (b as Rect2).intersects(o)):
+							met.append("%s player %d: %s" % [at, i + 1, key])
+					if r.end.y > size.y * 0.45:
+						low.append("%s player %d: ends at %.0f" % [at, i + 1, r.end.y])
+					var foot: float = maxf((lay.cards[i] as Rect2).end.y, (lay.silhouette[i] as Rect2).end.y) + gap
+					if absf(UiCards.column_foot(lay, i) - foot) > 0.5 or UiCards.column_foot(lay, i) > (lay.bark[i] as Rect2).position.y + 0.5 and size.y >= 720.0:
+						feet.append("%s player %d: %.0f, column %.0f, speech %.0f" % [at, i + 1, UiCards.column_foot(lay, i), foot, (lay.bark[i] as Rect2).position.y])
+				hud.queue_free()
+				await process_frame
+	UiText.size_mult = 1.0
+	_ok(placed.is_empty(), "row place: the prompt row stands directly under its plate, or under the map (%s)" % "; ".join(placed.slice(0, 6)))
+	_ok(met.is_empty(), "row place: nothing of the HUD shares its room (%s)" % "; ".join(met.slice(0, 8)))
+	_ok(low.is_empty(), "row place: it ends above the screen's middle band (%s)" % "; ".join(low.slice(0, 6)))
+	_ok(feet.is_empty(), "row place: the wound cards still stop where the column ends (%s)" % "; ".join(feet.slice(0, 6)))
+
+
+## The prompt row gives way to its own thrown or sliding body (docs/ui/hud-spec.md): left out while the body reaches it; back when the flight ends.
 func _row_way_rules() -> void:
 	var covers: PackedStringArray = []   # any moment the row drawn lies over its body
 	var broken: PackedStringArray = []
-	var stayed_out: PackedStringArray = []   # sizes where the throw leaves no room above and the row is left out
 	var unseen: PackedStringArray = []   # the row left over a body the camera calls "not visible", or moved for one that is not on the screen
 	for size in [Vector2(1920, 1080), Vector2(1280, 720), Vector2(1024, 576), Vector2(960, 540), Vector2(854, 480)]:
 		for mult in [1.0, 1.25, 1.5]:
@@ -21321,23 +21370,11 @@ func _row_way_rules() -> void:
 			body[0] = in_row
 			await step.call()
 			check_clear.call("as it arrives")
-			var up: Rect2 = drawn.call(0)
+			want.call(drawn.call(0).size.x <= 0.0, "a thrown body reached the row and it was not left out")
 			want.call(drawn.call(1) == other, "the other player's row moved")
-			if up.size.x > 0.0:
-				want.call(up.end.y <= (box.call() as Rect2).position.y and up.position.y >= hud.layout.cards[0].position.y - 1.0 and up.position.x == home.position.x, "moved, but not straight up above the body under the plate (%s from %s)" % [str(up), str(home)])
-				for k in 4:
-					body[0] = in_row.lerp(low, float(k) / 3.0)
-					await step.call()
-					check_clear.call("falling")
-					want.call(drawn.call(0) == up, "it did not stay where it went")
-				body[0] = up.get_center()
-				await step.call()
-				want.call(drawn.call(0).size.x <= 0.0, "the body reached it above and it was not left out")
-				body[0] = low
-				await step.call()
-				want.call(drawn.call(0).size.x <= 0.0, "left out, it came back before the flight ended")
-			else:
-				stayed_out.append(at)
+			body[0] = low
+			await step.call()
+			want.call(drawn.call(0).size.x <= 0.0, "left out, it came back before the flight ended")
 			hud.hub.patch(0, {"flung": false})
 			await step.call()
 			want.call(drawn.call(0) == home, "the flight over, it is not back home")
@@ -21363,37 +21400,15 @@ func _row_way_rules() -> void:
 				says[slot] = true
 				body[slot] = Vector2(-999.0, -999.0)
 				await step.call()
-			body[0] = low
-			# A body so big there is no room above it: left out at once, not moved under or beside.
-			tall[0] = (home.end.y - hud.layout.cards[0].position.y) * 1.3
-			hud.hub.patch(0, {"flung": true})
-			body[0] = in_row
-			await step.call()
-			want.call(drawn.call(0).size.x <= 0.0, "no room above the body, and it is still drawn")
-			hud.hub.patch(0, {"flung": false})
-			await step.call()
-			tall[0] = size.y * 0.09
-			# A wound card in the column: the row goes under it, or is left out; never over it.
-			var card := UiEventHub.Card.new()
-			card.slot = 0
-			card.key = "row_check"
-			card.title = "ARMS: BROKEN"
-			hud.hub.cards.append(card)
-			hud.hub.patch(0, {"flung": true})
-			body[0] = in_row
-			await step.call()
-			var under: Rect2 = drawn.call(0)
-			want.call(under.size.x <= 0.0 or under.position.y >= UiCards.stack_end(hud.hub, hud.layout, 0, hud.layout.s) - 1.0, "drawn over a wound card")
-			check_clear.call("with a card")
 			# On a touch screen the row is the targets themselves: it stays.
+			hud.hub.patch(0, {"flung": true})
+			body[0] = in_row
+			await step.call()
 			hud._prompt_give_way(hud.hub.models[0], true)
 			want.call(hud._prompt_rect(0) == hud.layout.prompts[0], "a touch screen's row moved")
-			if at in ["1920x1080 x1.00", "1280x720 x1.00"]:
-				want.call(up.size.x > 0.0, "no step up at a size with room for it")
 			hud.queue_free()
 			await process_frame
 	UiText.size_mult = 1.0
 	_ok(covers.is_empty(), "throw: the prompt row never lies over its own thrown body (%s)" % ", ".join(covers))
-	_ok(broken.is_empty(), "throw: one step above the body and back after; left out where there is no room (%s)" % "; ".join(broken.slice(0, 8)))
+	_ok(broken.is_empty(), "throw: left out while the body reaches it, back at the flight's end, and only its own row (%s)" % "; ".join(broken.slice(0, 8)))
 	_ok(unseen.is_empty(), "throw: a body the camera calls not visible counts all the same, player two's in the one full picture too (%s)" % "; ".join(unseen.slice(0, 8)))
-	print("row gives way: left out for lack of room at %s" % ("none" if stayed_out.is_empty() else ", ".join(stayed_out)))

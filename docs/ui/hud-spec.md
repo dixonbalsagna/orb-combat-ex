@@ -454,7 +454,7 @@ Built against `docs/controls/prompt-glyphs.md` and first drawn for `docs/control
 
 **The parry and chain windows.** `window_open` keeps `dur_ticks` (or `dur`). The closing ring is a tell the player reads, not a prompt: no glyph, no clean band (`clean_ticks` is ignored).
 
-**Availability and prompts.** A human fighter gets a row under their cards (landscape only) with four stance chips (the current one lit) and, when `availability` says so and prompts are on, hold chips for Special and Transform with a progress ring (`hold_special`, `hold_transform`, 0 to 1). The stance chips show for 3 s after a stance change or the start of a match and always with prompts on; the hold chips show only while prompts are on and the action is available. No prompt is drawn for an AI fighter. The host calls `UiHud.set_device(slot, family)` with kbd, xbox, ps, switch, deck or generic; the `device` key of a `state` patch does the same.
+**Availability and prompts.** A human fighter gets a row at the top of their column, under the plate or the planet map (landscape only; see "Where the prompt row stands"), with four stance chips (the current one lit) and, when `availability` says so and prompts are on, hold chips for Special and Transform with a progress ring (`hold_special`, `hold_transform`, 0 to 1). The stance chips show for 3 s after a stance change or the start of a match and always with prompts on; the hold chips show only while prompts are on and the action is available. No prompt is drawn for an AI fighter. The host calls `UiHud.set_device(slot, family)` with kbd, xbox, ps, switch, deck or generic; the `device` key of a `state` patch does the same.
 
 ![The prompt row on an Xbox-family pad](img/controls-prompts.png)
 
@@ -1783,8 +1783,16 @@ With Play online in a copy, the game can no longer say it sends no personal data
 
 Camera's view of a throw lifts the thrown fighter in their picture, into the row of held-state chips (PRESS, GUARD, DODGE, ESCAPE) under that player's column.
 
-- **While its own player is thrown or sliding** (the sim's "launched") and the body is where the row is, the row **steps once** to the top of its column, under the plate and any wound card, and stays there until the flight ends. No fade, no following the body.
-- **It moves rather than hides** because GUARD and DODGE carry the buttons that hold them: a thrown player can want them.
+- **While its own player is thrown or sliding** (the sim's "launched") and the body reaches the row, the row is left out until the flight ends. No fade, no following the body. Until 2026-12-25 the row sat at mid-height and stepped to the top of its column first; it now lives there, so there is nowhere higher to step to.
 - **It reads the body's place and height, not the camera's "visible".** In the one full picture that answers no for player two, and for player one past its middle, with the body on the screen.
-- **No room there above the body, or the body reaching it there too:** the row is left out until the flight ends.
 - The other player's row, a body that is not thrown, and a touch screen's row (it is the touch targets) are as before.
+
+## Where the prompt row stands (2026-12-25; the EP, after VFX's still and Orb's standing wish that nothing lies over the fighters)
+
+The row used to sit under the wound cards, at about mid-height. In Orb's saved match it lay across a fighter in 12% of split-screen frames at 960 by 540 (longest 2.7 s) and 2.4% at 1280 by 720.
+
+- **It is now the column's first thing:** directly under the player's plate, or under the planet map in the column that has it. Every view, not only the split.
+- **The wound cards and the body figure start under it**, lower by exactly the row's height. The control list, the camera's frame, the cards' floor and the room left for a speech line stay where they were.
+- **Under the map, not beside it:** a full control guide already stands beside the map.
+- **Where the control list is lifted** (player two in a two-player Pile-On) the list stays directly under the plate, and the row takes the same spot but is left out while the list is up: the list names the same buttons. Putting the row above the list instead pushed the list down a row, and it then lay on a fighter in 8.6% of split frames against 4.8% (960 by 540, the list counted as always up).
+- A portrait phone and a touch screen are as before.

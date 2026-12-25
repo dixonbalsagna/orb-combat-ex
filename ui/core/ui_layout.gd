@@ -48,7 +48,7 @@ var _map_small := false                      # on Auto, stepped down to Small at
 var map_trim := 0.0                          # px taken off the disc so the button row under it stays off the speech lane (only in a window under 600 high)
 var map := Rect2()                           # the planet map: top left, under the left plate; the left column's cards, prompts and legend start below it
 var hints: Array = [Rect2(), Rect2()]        # each column's control-hint legend, under the prompt row; landscape only (UiHints decides who shows one)
-var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts), under the cards; landscape only
+var prompts: Array = [Rect2(), Rect2()]      # each column's prompt row (stance and hold prompts): directly under the plate, or under the planet map where that column has it, so it is above the fight's height (in the column whose control list is lifted, the list takes that same spot and the HUD leaves the row out while it is up); landscape only
 var guide_beside: Array = [Rect2(), Rect2()]   # per slot: the room beside the planet map that a full guide's first lines take (empty without both)
 var guide_full: Array = [false, false]        # per slot: this player's full control guide is up (Control hints Always, or this seat's opening), so it keeps the whole column and the speaker's portrait stays in the speech panel, as it does when the planet map takes the column (set by the HUD before compute)
 var guide_rows: int = 0                      # with the left column's full guide up: how many rows it has (0: not asked), so Auto leaves the planet map the room the guide does not need and never one of its rows (set by the HUD)
@@ -131,8 +131,8 @@ func compute(p_vp: Vector2, p_silhouette: bool = true, insets: Vector4 = Vector4
 	var left: int = 1 if p_swapped else 0   # the column on the left of the screen, where the map is
 	if map_size != MAP_AUTO or not map_keeps_rows or touch_ui or p_vp.y > p_vp.x * 1.05:
 		_solve(p_vp, p_silhouette, insets, p_swapped)
-		if map_size != "" and not touch_ui and map.size.y > 0.0 and prompts[left].size.y > 0.0 and prompts[left].intersects(bark[left]):
-			map_trim = ceilf(prompts[left].end.y - bark[left].position.y) + 1.0
+		if map_size != "" and not touch_ui and map.size.y > 0.0 and prompts[left].size.y > 0.0 and col_end(left) > bark[left].position.y:
+			map_trim = ceilf(col_end(left) - bark[left].position.y) + 1.0
 			_solve(p_vp, p_silhouette, insets, p_swapped)
 		return
 	var held: Array = [p_vp, insets, dp, UiText.size_mult]
@@ -201,6 +201,11 @@ func _solve(p_vp: Vector2, p_silhouette: bool, insets: Vector4, p_swapped: bool)
 				guide_beside[i] = Rect2(map.end.x + g, map.position.y, plate[i].end.x - map.end.x - g, map.size.y + g)
 
 
+## Where column `i`'s own things end: its cards, its body figure and, where the prompt row sits under them (a portrait phone), the row.
+func col_end(i: int) -> float:
+	return maxf(maxf(cards[i].end.y, silhouette[i].end.y), prompts[i].end.y if prompts[i].size.y > 0.0 else 0.0)
+
+
 ## The lowest edge of the nameplates, the damage chip and the pause button, plus a gap: Camera's top panel band should start at or below this (the
 ## band is 19% to 39% of the height; on a short or small screen the plates reach into its first few pixels).
 func panel_floor() -> float:
@@ -235,7 +240,7 @@ func _place_faces() -> void:
 	for i in range(2):
 		var p: Rect2 = plate[i]
 		var left: bool = p.get_center().x < vp.x * 0.5
-		var top: float = (prompts[i].end.y if prompts[i].size.y > 0.0 else maxf(cards[i].end.y, silhouette[i].end.y)) + gap
+		var top: float = col_end(i) + gap
 		# The legend keeps every row if a face at least two thirds of the wanted size still fits; if not, the face wins down to the legend's three rows.
 		var lifted: bool = lift_slot == i and not touch_ui   # (after the swap, so by slot)
 		var tries: Array = [[legend_full, desired * 0.66], [legend_min, min_side]] if not (touch_ui or lifted) else [[0.0, min_side]]
@@ -269,7 +274,7 @@ func _place_faces() -> void:
 			hints[i] = Rect2(hints[i].position.x, hints[i].position.y, hints[i].size.x, maxf(hh, 0.0))
 
 
-## The form-ready chip's slot in each column (UiFormPrompt): directly under the prompt row (on touch, under the cards), as wide as the column, as
+## The form-ready chip's slot in each column (UiFormPrompt): under the column's cards and body figure (and the prompt row, where that sits under them), as wide as the column, as
 ## tall as the chip. It takes the top of the legend's space; the legend starts under it while it shows. It must clear the bark lane, the docked face,
 ## the damage chip, the strip, the ring map, the pause button, the feedback pill and every touch button; if any of them is in the way the slot stays
 ## empty and the prompt row's own Transform chip carries it (and, on touch, the lit button). Portrait has no column room: the touch button carries it.
@@ -286,7 +291,7 @@ func _place_forms() -> void:
 			obstacles.append(Rect2(float(c.x) - float(c.r) - 6.0 * dp, float(c.y) - float(c.r) - 6.0 * dp, (float(c.r) + 6.0 * dp) * 2.0, (float(c.r) + 6.0 * dp) * 2.0))
 	for i in range(2):
 		var p: Rect2 = plate[i]
-		var top: float = (prompts[i].end.y if prompts[i].size.y > 0.0 else maxf(cards[i].end.y, silhouette[i].end.y)) + gap
+		var top: float = col_end(i) + gap
 		# Not into Camera's panel strip (the centre of the screen): the chip's width stops at the strip's edge, on the column's own side.
 		var left: bool = p.get_center().x < vp.x * 0.5
 		var x0: float = p.position.x if left else maxf(p.position.x, vp.x * UiFaces.CENTRE_TO + gap * 0.5)
@@ -457,7 +462,7 @@ func _fits() -> bool:
 				return false
 	var view := Rect2(Vector2.ZERO, vp)
 	for i in range(2):
-		if prompts[i].size.y > 0.0 and (prompts[i].intersects(bark[i]) or not view.encloses(prompts[i])):
+		if prompts[i].size.y > 0.0 and (col_end(i) > bark[i].position.y or not view.encloses(prompts[i])):
 			return false
 	return true
 
@@ -491,6 +496,11 @@ func _landscape() -> void:
 		var left: bool = i == 0
 		if left and md > 0.0:
 			col_top += md + gap
+		# The prompt row is the column's first thing: at mid-height, where it used to sit, it lay across the fighters. No stance ring on touch (the buttons are the controls): the row is empty there.
+		var prow: float = 0.0 if touch_ui else maxf(40.0 * s, 30.0)
+		prompts[i] = Rect2(p.position.x, col_top, col_w, prow)
+		if prow > 0.0 and not _lifted(i):   # (a lifted list stays directly under its plate: moved down a row it lay on the fighters far more often)
+			col_top += prow + gap
 		if _lifted(i):
 			var fs_l: int = UiText.px(18.0, s)
 			var row_h: float = maxf(maxf(24.0 * s, 20.0), float(fs_l) * 1.4) + 4.0 * s
@@ -505,9 +515,6 @@ func _landscape() -> void:
 			cx0 = p.position.x
 			cx1 = p.end.x
 		cards[i] = Rect2(cx0, col_top, cx1 - cx0, 2.0 * (card_h + gap))
-		# No stance ring on touch any more (Controls' bridge has no stance taps; the buttons are the controls): the row is empty there.
-		var prow: float = 0.0 if touch_ui else maxf(40.0 * s, 30.0)
-		prompts[i] = Rect2(p.position.x, maxf(cards[i].end.y, silhouette[i].end.y) + gap, col_w, prow)
 	var chip_w: float = 380.0 * s
 	# The damage chip grows to hold four-digit counts where the plates leave room.
 	var fs_t: int = UiText.px(20.0, s)
@@ -540,7 +547,7 @@ func _landscape() -> void:
 		var reach: float = LIFT_REACH * float(UiText.px(18.0, s))
 		var inner: float = hints[lift_slot].end.x - reach if lift_slot == 1 else vp.x - (hints[lift_slot].position.x + reach)
 		if under > 0.0 and inner < words_end:
-			for arr in [hints, silhouette, cards, prompts]:
+			for arr in [hints, silhouette, cards]:
 				if (arr[lift_slot] as Rect2).size.y > 0.0:
 					arr[lift_slot].position.y += under
 	world_card = Rect2(vp.x * 0.5 - 200.0 * s, banner_c.y - 26.0 * s, 400.0 * s, 52.0 * s)
@@ -554,12 +561,12 @@ func _landscape() -> void:
 	var lane_bottom: float = strip.position.y - gap * 1.2
 	bark[0] = Rect2(safe.position.x, lane_bottom - lane_h, lane_w, lane_h)
 	bark[1] = Rect2(safe.end.x - lane_w, lane_bottom - lane_h, lane_w, lane_h)
-	# The control-hint legend: the rest of the column under the prompt row, down to the bark lane. Not on touch (its controls are on screen).
+	# The control-hint legend: the rest of the column under the cards and the body figure, down to the bark lane. Not on touch (its controls are on screen).
 	if not touch_ui:
 		for i in range(2):
 			if _lifted(i):
 				continue   # already under its plate
-			var hy: float = prompts[i].end.y + gap
+			var hy: float = col_end(i) + gap
 			var hh: float = bark[i].position.y - gap - hy
 			if hh > 0.0:
 				hints[i] = Rect2(prompts[i].position.x, hy, col_w, hh)
@@ -574,7 +581,7 @@ func _landscape() -> void:
 	var zone_top: float = banner_c.y + 34.0 * s + gap
 	var zone_bottom: float = bark[0].position.y - gap
 	clear_zone = Rect2(mid_l, zone_top, mid_r - mid_l, zone_bottom - zone_top)
-	var col_bottom: float = maxf(maxf(cards[0].end.y, cards[1].end.y), maxf(prompts[0].end.y, prompts[1].end.y))
+	var col_bottom: float = maxf(col_end(0), col_end(1))
 	frame_rect = Rect2(safe.position.x, col_bottom + gap, safe.size.x, zone_bottom - (col_bottom + gap))
 
 

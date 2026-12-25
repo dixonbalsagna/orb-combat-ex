@@ -50,10 +50,15 @@ static func stack_end(hub: UiEventHub, lay: UiLayout, slot: int, s: float) -> fl
 	return y
 
 
-## Where a fighter's stack of cards must stop: the top of the prompt row under it, or the end of the cards' own space where there is none.
+## Where a fighter's stack of cards must stop: the top of the prompt row where one sits under it; else under the body figure, where that runs longer than the cards' own space.
 static func column_foot(lay: UiLayout, slot: int) -> float:
 	var col: Rect2 = lay.cards[slot]
-	return lay.prompts[slot].position.y if lay.prompts[slot].size.y > 0.0 else col.end.y
+	var row: Rect2 = lay.prompts[slot]
+	if row.size.y <= 0.0:
+		return col.end.y
+	if row.position.y >= col.position.y:
+		return row.position.y
+	return maxf(col.end.y, lay.silhouette[slot].end.y) + 12.0 * lay.s
 
 
 ## The most rows a card's second line takes before a shorter form stands in for it (only the own-ending line has one).
