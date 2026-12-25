@@ -240,6 +240,7 @@ func _run() -> void:
 	_beam_detail()
 	_beam_carry()
 	_horde_fx()
+	_wall_dust_rows()
 	_arrival_streak()
 	_mark_heading()
 	_horde_half()
@@ -9891,6 +9892,35 @@ func _arrival_streak() -> void:
 	for t in range(20):
 		h2.step(S2, false)
 	_check(h2.arrivals.is_empty(), "a body with no horde state keeps the design's 16 ticks")
+
+
+## The puff off a wall's face (event `wall_meet`; docs/vfx/wall-dust.md).
+func _wall_dust_rows() -> void:
+	print("the puff off a building's face where a flight turns up it")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var hub := VfxHub.new()
+	hub.reset(S, 4)
+	hub.quality = VfxLook.Q_HIGH
+	var hash0: String = String(SimHash.stateHash(S).gameplay)
+	var made: Array = []
+	for v in [200.0, 300.0, 1800.0, 6000.0]:
+		var was: int = hub.wall_puffs
+		hub.consume(S, [VfxMock.ev("wall_meet", {"actor": 0, "x": S.fighters[0].x, "y": 400.0, "z": 0.0, "n": 1, "amount": v})])
+		made.append(hub.wall_puffs - was)
+	_check(made[0] == 0 and made[1] == 2 and made[2] == 4 and made[3] == 6, "nothing under 300, then more with speed: %s puffs at 200, 300, 1800 and 6000" % str(made))
+	var out_ok: bool = true
+	var n_out: int = 0
+	for b in hub.debris.bits:
+		if b.kind == VfxDebris.PUFF and absf(b.y - 400.0) < 120.0 and absf(SimWrap.sdx(S.fighters[0].x, b.x)) < 200.0:
+			n_out += 1
+			out_ok = out_ok and b.vx < 0.0
+	_check(n_out > 0 and out_ok, "with the wall on the +1 side the dust leaves toward -x (%d puffs)" % n_out)
+	hub.reduced_motion = true
+	var was2: int = hub.wall_puffs
+	hub.consume(S, [VfxMock.ev("wall_meet", {"actor": 0, "x": S.fighters[0].x, "y": 400.0, "z": 0.0, "n": -1, "amount": 6000.0})])
+	_check(hub.wall_puffs - was2 == 3, "reduced motion halves it")
+	_check(String(SimHash.stateHash(S).gameplay) == hash0, "the match is not touched")
 
 
 func _horde_fx() -> void:

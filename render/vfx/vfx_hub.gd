@@ -190,7 +190,35 @@ const AUTO_UP_S: float = 8.0
 const AUTO_HOLD_S: float = 20.0
 
 
+## A flight comes to a building's side and turns up it (sim/core `wall_meet`; docs/vfx/wall-dust.md): a small puff off the face at the touch, out from the wall, larger with the speed. Nothing under `min_speed`:
+## a walker's lean is not a landing. n: the side along the line the wall is on.
+var wall_puffs: int = 0      # made this match, for the checks
+
+func _on_wall_meet(S: SimState, e) -> void:
+	var v: float = float(e.amount)
+	var lo: float = VfxReact.p("wall", "min_speed")
+	if v < lo:
+		return
+	var k: float = clampf((v - lo) / maxf(VfxReact.p("wall", "full_speed") - lo, 1.0), 0.0, 1.0)
+	var q: float = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced_motion else 1.0)
+	var n: int = maxi(int(round(lerpf(VfxReact.p("wall", "puffs_min"), VfxReact.p("wall", "puffs_max"), k) * q)), 1)
+	var out: float = -signf(float(e.n))
+	var spread: float = VfxReact.p("wall", "spread_bh") * VfxLook.BH
+	var s1: float = lerpf(VfxReact.p("wall", "s1_min_bh"), VfxReact.p("wall", "s1_max_bh"), k) * VfxLook.BH
+	var life: float = lerpf(VfxReact.p("wall", "life_min"), VfxReact.p("wall", "life_max"), k)
+	var sp: float = lerpf(VfxReact.p("wall", "out_min"), VfxReact.p("wall", "out_max"), k)
+	debris.z_shift = float(_g(e, "z", 0.0))
+	for i in range(n):
+		var u: float = (float(i) + 0.5) / float(n) * 2.0 - 1.0      # down the face from above the touch to below it
+		var h: float = fposmod(sin(float(S.tick * 7 + i * 13 + int(e.actor) * 31) * 12.9898) * 43758.5453, 1.0)
+		debris.dust_puff(VfxPalette.biome_key(float(e.x)), float(e.x) + out * 6.0, float(e.y) + u * spread, 0.0, out * sp * (0.6 + 0.8 * h), u * sp * 0.5 - 30.0,
+			VfxReact.p("wall", "s0_bh") * VfxLook.BH, s1 * (0.8 + 0.4 * h), life * (0.85 + 0.3 * h), 0, Color(0.64, 0.61, 0.57))
+	debris.z_shift = 0.0
+	wall_puffs += n
+
+
 func reset(S: SimState, p_seed: int) -> void:
+	wall_puffs = 0
 	seed = p_seed & 0xFFFFFFFF
 	ticks = 0
 	_rng_trail = SimRng.new(SimRng.deriveSeed(seed, "vfx.trail"))
@@ -644,6 +672,9 @@ func _consume(S: SimState, events: Array) -> void:
 					elif meet.on:
 						var gone: int = int(_g(e, "b", -1))
 						holes = holes.filter(func(h): return h.b != gone)      # a house a body went through has since fallen
+				"wall_meet":
+					if earth_enabled or destruction_enabled:
+						_on_wall_meet(S, e)
 				"scorch":
 					var own: bool = variant_debris_enabled and VfxBiome.has_variant(String(e.variant))   # a gen 2 row's own debris, in place of the scorch embers
 					if embers_enabled and not own:

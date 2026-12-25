@@ -11,6 +11,7 @@ extends RefCounted
 ## scattered, not a ring; nothing here is lightning, wind or a darkening sky.
 
 const DEFAULTS: Dictionary = {
+	"wall": {"min_speed": 300, "full_speed": 3300, "puffs_min": 2, "puffs_max": 6, "out_min": 60, "out_max": 260, "s0_bh": 0.2, "s1_min_bh": 0.45, "s1_max_bh": 0.95, "life_min": 0.45, "life_max": 0.7, "spread_bh": 0.6},
 	"flicker": {"min_stage": 2, "amp": 0.8, "brink_add": 0.25, "density": 0.55, "period_ticks": 40, "shape_jitter": 0.03},
 	"rubble": {"min_tier": 3, "rate_t3": 4.0, "rate_t4": 9.0, "spread_bh_t3": 1.6, "spread_bh_t4": 2.6, "rise_min": 25, "rise_max": 70, "accel": 16, "life_min": 1.8, "life_max": 3.0, "size_min": 8, "size_max": 20, "near_ground_bh": 3.0, "alive_cap": 36},
 	"cracks": {"min_tier": 3, "still_ticks": 30, "still_speed": 300, "r_t3": 150, "r_t4": 230, "energy_t3": 8, "energy_t4": 18, "grow_s": 2.5, "fade_in_ticks": 20, "fade_out_ticks": 60, "stay_ticks": 90, "move_radius": 220},

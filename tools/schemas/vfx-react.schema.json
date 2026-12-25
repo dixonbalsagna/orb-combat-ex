@@ -11,6 +11,7 @@
     "version": {
       "const": 1
     },
+    "wall": {"type": "object", "additionalProperties": false, "description": "Optional. The puff off a building's face where a flight turns up it (event wall_meet): nothing under min_speed, the most at full_speed (units a second); counts at quality high; sizes and spread in body heights, life in seconds, out in units a second.", "properties": {"min_speed": {"type": "number", "minimum": 0}, "full_speed": {"type": "number", "minimum": 0}, "puffs_min": {"type": "number", "minimum": 0}, "puffs_max": {"type": "number", "minimum": 0}, "out_min": {"type": "number", "minimum": 0}, "out_max": {"type": "number", "minimum": 0}, "s0_bh": {"type": "number", "minimum": 0}, "s1_min_bh": {"type": "number", "minimum": 0}, "s1_max_bh": {"type": "number", "minimum": 0}, "life_min": {"type": "number", "minimum": 0}, "life_max": {"type": "number", "minimum": 0}, "spread_bh": {"type": "number", "minimum": 0}}},
     "flicker": {
       "type": "object",
       "description": "The worn-aura flicker (from wear stage min_stage).",
