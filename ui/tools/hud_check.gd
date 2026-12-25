@@ -17637,6 +17637,9 @@ class _CardNet extends RefCounted:
 	var told: Array = []
 	func cardUp(reason: String) -> void:
 		told.append(reason)
+	var closed: int = 0
+	func closing() -> void:
+		closed += 1
 
 
 class _CardLink extends RefCounted:
@@ -17714,8 +17717,14 @@ func _pause_saves_rules() -> void:
 		"pause saves: the card names the 'saved' folder when the files go there and in a network match, and the player's own folder when this computer's files could not (%s %s %s)" % [beside.contains("'saved' folder"), not fell_back.contains("'saved' folder"), in_net == beside])
 	var cm: Dictionary = (load("res://ui/widgets/ui_rail.gd") as Script).get_script_constant_map()
 	_ok(float(cm.get("PANEL_ALPHA", 0.0)) >= 1.0, "pause saves: the panel over a paused match is solid, so none of the match's labels read through it")
+	var was: Array = [UiModes.lan_ready, UiModes.online_ready]
+	hud.lan_link = link
+	var before: int = link.lan.closed
 	hud.queue_free()
 	await process_frame
+	UiModes.lan_ready = was[0]   # (the link set these; a freed HUD cannot unset them for the rows after)
+	UiModes.online_ready = was[1]
+	_ok(before == 0 and link.lan.closed == 1, "pause saves: closing the game tells a network match's link, so that a file still waiting for its card is written (%d then %d)" % [before, link.lan.closed])
 
 
 func _report_where_rules() -> void:

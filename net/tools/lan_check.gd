@@ -1194,6 +1194,8 @@ func _duelRun(pname: String, x: float) -> void:
 	var sends: Array = [{}, {}]    # per PC: tick -> "who family" of a full send in it, as it last ran
 	var first: Array = [{}]        # the first match as it stood before Play again
 	var waited: Array = []         # the match-over files, before and after the second PC's card is up (the lan run)
+	var shut: Array = [null, null]  # closing the window (the other run): mid-match, then inside the match-over file's wait
+	var shutDir: String = OS.get_user_data_dir().path_join("lan_check_closing")
 	var stage := func(S: SimState, t: int) -> void:
 		for w in DUEL_THROWS:
 			if t < int(w[0]) - 5 or t > int(w[1]) + 30:
@@ -1238,12 +1240,24 @@ func _duelRun(pname: String, x: float) -> void:
 				lans[1].cardUp("over")
 				got.append(overs.call(lans[1]))
 			waited.append(got)
+		else:          # no card ever: the window is closed while the second PC's file still waits for one
+			var overs2 := func() -> Array: return (lans[1].saves as Array).filter(func(n): return String(n).contains("-over"))
+			var had: int = (overs2.call() as Array).size()
+			lans[1].closing()
+			lans[1].closing()
+			MatchRecorder.flush()
+			var names: Array = overs2.call()
+			var d = JSON.parse_string(FileAccess.get_file_as_string(shutDir.path_join(String(names[0])))) if names.size() == 1 else null
+			shut[1] = [had, names.size(), d is Dictionary and d.has("replay") and not (d.replay.inputs as Array).is_empty() and d.replay.has("final")]
 	var see := func(lans, _p) -> void:
 		card[0] = lans[1].netState(lans[1].clock.call())
-		if pname == "lan":
-			lans[1].cardsTold = true
+		lans[1].cardsTold = true
+		if pname != "lan":
+			var had2: int = (lans[1].saves as Array).size()
+			lans[1].closing()
+			shut[0] = [(lans[1].saves as Array).size() - had2, lans[1].get("_cancelled")]
 	var r := _run(pname, true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": DUEL, "warnUntil": 240, "stage": stage, "note": note, "koAt": 1000, "again": [1600, 1640],
-		"throws": [[DUEL_THROWS[0]], [DUEL_THROWS[1]]], "at": {239: see, 1590: look}})
+		"throws": [[DUEL_THROWS[0]], [DUEL_THROWS[1]]], "at": {239: see, 1590: look}, "saveDir": "" if pname == "lan" else shutDir})
 	var m: Dictionary = card[0].get("match", {})
 	ok(card[0].get("state") == "join_warning" and m.get("mode") == "duel" and not m.has("waves") and not m.has("pace"), "duel, %s: the joiner's card says it is a one-on-one before they accept (%s, %s)" % [pname, str(card[0].get("state")), str(m.get("mode"))])
 	var f: Dictionary = first[0]
@@ -1266,6 +1280,9 @@ func _duelRun(pname: String, x: float) -> void:
 		ok(f.get("rollbacks", [0, 0])[0] > 0 and f.get("rollbacks", [0, 0])[1] > 0, "duel, %s: both PCs rolled back on the way (%s, at most %d ticks)" % [pname, str(f.get("rollbacks")), f.get("depth", 0)])
 	if pname == "lan":
 		ok(waited == [[1, 0, 1, 1]], "a network match-over file waits for its card where there is a HUD, and is written once (%s)" % str(waited))
+	else:
+		ok(shut[0] == [0, false], "closing the window in an ordinary network match writes nothing and leaves the match alone (%s)" % str(shut[0]))
+		ok(shut[1] == [0, 1, true], "a finished network match closed while its file still waits for the card has the file, whole, and once (%s)" % str(shut[1]))
 	var na: NetLan = r.lans[0]
 	var nb: NetLan = r.lans[1]
 	ok(na.rematches == 1 and nb.rematches == 1 and na.seed == nb.seed and na.seed != int(f.get("seed", na.seed)) and not na.gameHost.S.hordeOn and not nb.gameHost.S.hordeOn

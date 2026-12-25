@@ -3790,6 +3790,9 @@ var match_online := false
 ## A preference write that is still waiting is finished when the HUD leaves the tree (UiPrefs writes from a worker thread).
 func _exit_tree() -> void:
 	UiPrefs.flush()
+	var net: Object = lan_link.get("lan") if lan_link != null else null
+	if net != null and net.has_method("closing"):
+		net.closing()   # a network match-over file still waiting for its card is asked for now
 	MatchRecorder.flush()   # closing the game waits for a match file still being written
 
 

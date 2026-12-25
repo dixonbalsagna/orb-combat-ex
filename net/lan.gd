@@ -1113,6 +1113,12 @@ func cardUp(reason: String) -> void:
 		_saveOverNow()
 
 
+## The window is closing (the HUD's _exit_tree, which then waits for the write): a match-over file still waiting for its card is asked for now, so that the wait cannot lose it.
+func closing() -> void:
+	if cardsTold and _overFrames > 0:
+		_saveOverNow()
+
+
 func _saveOverNow() -> void:
 	if not _savedOver:
 		_savedOver = true
