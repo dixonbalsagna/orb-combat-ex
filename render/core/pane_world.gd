@@ -196,6 +196,38 @@ func _bs_fighter(S: SimState, i: int) -> bool:
 	return true
 
 
+## What a match first draws in the middle of a fight and the warm-up's squares can't stand for: the driver makes a program it loaded back from its cache ready at its first draw, and again for a mesh built
+## another way, and a body's mesh (skinned, with colours) is like no square. The start draws each once in every view, on the match's own body, before anyone sees the view (RenderBoot, RenderWarmup).
+## "under": a body under water (AnimBody.set_under's two passes). From the game's second start on, the first body to go into water held its frame up by 42 to 56 ms.
+const ACTS: Array = ["under"]
+var _act_was: Array = []   # an act's body: where the act put it, and where and how it was
+
+
+## Act `name` of those on, for the next frame drawn, or off again. False: this view has nothing to draw it with.
+func act(name: String, on: bool) -> bool:
+	match name:
+		"under":
+			if fighter_views.is_empty() or fighter_views[0].anim_body == null:
+				return false
+			var fv: FighterView = fighter_views[0]
+			if on:
+				var was: Array = [fv.global_position, fv.visible]
+				fv.global_position = cam_rig.global_position - cam_rig.global_basis.z * RenderLook.BOOT_ACT_FAR - Vector3(0.0, FighterView.PIVOT_Y, 0.0)
+				fv.visible = true
+				fv.anim_body.set_anchor(fv.pivot.global_position)
+				fv.anim_body.set_under(true, 1.0e6)
+				_act_was = [fv.global_position] + was
+			elif not _act_was.is_empty():
+				if fv.global_position == _act_was[0]:   # (else the view has placed him anew since)
+					fv.anim_body.set_under(false, 0.0)
+					fv.global_position = _act_was[1]
+					fv.visible = _act_was[2]
+					fv.anim_body.set_anchor(fv.pivot.global_position)
+				_act_was = []
+			return true
+	return false
+
+
 ## The horde: the pool of fallen pictures, built with the match so that nothing is built in a fight, from the pack's body (the last place's fighter).
 func _bs_fallen(S: SimState) -> bool:
 	var f = S.fighters[SimHorde.placeEnd() - 1 if S.fallOn else S.fighters.size() - 1]   # with the fall flight's slots past the places, the last place's

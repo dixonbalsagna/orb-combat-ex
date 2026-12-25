@@ -1520,6 +1520,24 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/sky_check.gd'
       - name: "Lane colours, colour-blind presets and safe-area insets (lane_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lane_check.gd'
+      - name: "What a fight first draws in its middle and no plain square stands for is drawn at the start, in every view, and leaves nothing behind (boot_act_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/boot_act_check.gd'
+      - name: "... negative control (it is left out of the start: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/boot-act-left.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/boot_act_check.gd -- --leave-out > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *BOOT ACTS: 3 check\(s\) failed' "$out"
+      - name: "Who is drawn under water is who the match has under it, in the sea, in lakes and in holes a fight dug (under_level_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/under_level_check.gd'
+      - name: "... negative control (the level read from the ground as it was before the fight: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/under-level-before.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/under_level_check.gd -- --as-before > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *UNDER LEVEL: 2 check\(s\) failed' "$out"
       - name: "Developer keys do nothing when they are off (dev_keys_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/dev_keys_check.gd'
 

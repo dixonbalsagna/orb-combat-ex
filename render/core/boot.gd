@@ -12,6 +12,7 @@ extends Node
 ## (RenderLook.BOOT_FRAME_MS), one again after a long one.
 ##
 ## It replaces the warm-up's single frame (render/core/warmup.gd) at the game's start; the warm-up's list is the same.
+## Last, still behind the line, each view draws once what a match builds hidden and first shows in a fight (PaneWorld.ACTS), a frame each.
 ## Presentation only: it reads nothing of the sim (main holds the sim while it runs).
 
 signal done
@@ -37,6 +38,10 @@ var _line: CanvasLayer
 var _bar: ColorRect
 var _bar_size: Vector2 = RenderLook.BOOT_BAR   # the bar's size on this screen (line_size)
 var _bar_w: float = 0.0
+var acts: Array = []                   # the acts drawn, [name, how many views] (the checks)
+static var leave: PackedStringArray = []   # acts left out (--noact=under), to see what each is worth
+var _panes: Array = []                 # the views they're drawn in,
+var _act: int = -1                     # ... and the one on
 var _begun: bool = false               # begin() has run and the boot is not done
 
 
@@ -77,6 +82,7 @@ func compile(panes: Array, world: World3D) -> void:
 		(heavy if _heavy(j[0]) else light).append(j)
 	jobs = light + heavy
 	_hide(panes)
+	_panes = panes.duplicate()
 	_vp = SubViewport.new()
 	_vp.size = Vector2i(64, 64)
 	_vp.world_3d = world
@@ -131,7 +137,7 @@ func _process(_delta: float) -> void:
 	if _frames == 1:
 		return   # the first frame shows the line and draws nothing else, so it is up before any compile
 	if _next >= jobs.size():
-		if _live.is_empty():
+		if _live.is_empty() and not _rehearse():
 			_finish()
 		return
 	for k in range(_per):
@@ -141,6 +147,35 @@ func _process(_delta: float) -> void:
 		_next += 1
 	progress = float(_next) / float(maxi(jobs.size(), 1))
 	_set_line(progress)
+
+
+## The next act on in every view, the last one off. False when there are none left.
+func _rehearse() -> bool:
+	_act = act_on(_panes, _act, acts)
+	return _act >= 0
+
+
+## Act `was` off and the one after it on, in every view, each shown and drawn for this frame whether the match uses it now or not: its place in PaneWorld.ACTS, or -1 with none left. drawn: what was on is added to it.
+static func act_on(panes: Array, was: int, drawn: Array) -> int:
+	for p in panes:
+		if was >= 0:
+			p.act(PaneWorld.ACTS[was], false)
+	for k in range(was + 1, PaneWorld.ACTS.size()):
+		if leave.has(PaneWorld.ACTS[k]):
+			continue
+		var n: int = 0
+		for p in panes:
+			if not p.act(PaneWorld.ACTS[k], true):
+				continue
+			n += 1
+			p.visible = true
+			var sv := (p as Node).get_parent() as SubViewport
+			if sv != null and sv.render_target_update_mode == SubViewport.UPDATE_DISABLED:
+				sv.render_target_update_mode = SubViewport.UPDATE_ONCE
+		if n > 0:
+			drawn.append([PaneWorld.ACTS[k], n])
+			return k
+	return -1
 
 
 func _finish() -> void:
@@ -205,7 +240,7 @@ func _add(seen: Dictionary, m: Material, kind: String, colors: bool, custom: boo
 	if seen.has(key):
 		return
 	seen[key] = true
-	jobs.append([m, kind, colors, custom, what])
+	jobs.append([m, kind, colors, custom, "back" if what == "" and kind != "canvas" and RenderWarmup.turned(m) else what])
 
 
 func _draw(j: Array, i: int) -> Node:

@@ -17,6 +17,7 @@ extends Node
 ## effect is added here when it is new (Performance's budget table: "no new first-use hitch").
 ## A third word says what the game's own mesh has beside its corners, "uv" or "color", and the warm-up then draws a square made the same way (quad_of). The driver makes a
 ## program ready again for a mesh built another way: 16 to 27 ms for a throw's flung earth and 11 to 18 for its slabs, in the first throw of a run (2026-12-24).
+## A material that draws only faces turned away (the beams', the glows', the hulls') gets the plain square turned round, by rule (turned): until 2026-12-25 not a pixel of one was drawn here.
 const SHADERS: Array = [
 	["res://render/vfx/shaders/beam.gdshader", "mesh"],          # VFX: the beams (ring tick 279)
 	["res://render/vfx/shaders/beam_glow.gdshader", "mesh"],
@@ -61,6 +62,10 @@ const WARM_FRAMES: int = 3
 
 var _vp: SubViewport
 var _frames: int = 0
+var views: Callable = Callable()   # a bench's start (no loading screen): the views once the first match is built, [] till then, for PaneWorld.ACTS, a frame each. Not set: none are drawn (a capture's or a tool's pictures stay as they were)
+var _seen: Dictionary = {}   # ... the views' own visibility, given back
+var _act: int = -1
+var acts: Array = []         # ... those drawn (RenderBoot.acts)
 var drawn: Array = []        # the shaders drawn (for the checks)
 
 
@@ -86,7 +91,6 @@ func start(world: World3D) -> void:
 	if bool(load(LOOK_PROFILE).call("on")):   # VfxLookProfile.on()
 		list.append(LOOK_SHADER)   # the look's program, only while the look is on
 	for e in list:
-		var square: Mesh = quad_of(str(e[2])) if (e as Array).size() > 2 else quad
 		if not ResourceLoader.exists(str(e[0])):
 			continue
 		var sh: Shader = load(str(e[0]))
@@ -94,6 +98,7 @@ func start(world: World3D) -> void:
 			continue
 		var mat := ShaderMaterial.new()
 		mat.shader = sh
+		var square: Mesh = quad_of(str(e[2])) if (e as Array).size() > 2 else (quad_of("back") if turned(mat) else quad)
 		match str(e[1]):
 			"mesh":
 				var mi := MeshInstance3D.new()
@@ -132,8 +137,20 @@ static func _place(k: int) -> Vector3:
 	return Vector3(-3.0 + float(k % 7), WARM_DEPTH - 1.5 + floorf(float(k) / 7.0), -5.0)
 
 
-## A square a unit wide that has its corners and one thing more, as a mesh of the game's own has: "uv" or "color".
-static func quad_of(what: String) -> ArrayMesh:
+## Whether a material draws only the faces turned away from the camera.
+static func turned(m: Material) -> bool:
+	if m is ShaderMaterial:
+		return (m as ShaderMaterial).shader != null and (m as ShaderMaterial).shader.code.contains("cull_front")
+	return m is BaseMaterial3D and (m as BaseMaterial3D).cull_mode == BaseMaterial3D.CULL_FRONT
+
+
+## A square a unit wide that has its corners and one thing more, as a mesh of the game's own has: "uv" or "color". Or "back": the plain square with its faces turned away.
+static func quad_of(what: String) -> Mesh:
+	if what == "back":
+		var q := QuadMesh.new()
+		q.size = Vector2(1.0, 1.0)
+		q.flip_faces = true
+		return q
 	var at := PackedVector3Array([Vector3(-0.5, -0.5, 0.0), Vector3(-0.5, 0.5, 0.0), Vector3(0.5, 0.5, 0.0), Vector3(-0.5, -0.5, 0.0), Vector3(0.5, 0.5, 0.0), Vector3(0.5, -0.5, 0.0)])
 	var arr: Array = []
 	arr.resize(Mesh.ARRAY_MAX)
@@ -156,5 +173,18 @@ func _process(_delta: float) -> void:
 	if _vp == null:
 		return
 	_frames += 1
-	if _frames >= WARM_FRAMES:
-		queue_free()
+	if _frames < WARM_FRAMES:
+		return
+	if views.is_valid():
+		var ps: Array = views.call()
+		if ps.is_empty():
+			return
+		if _act < 0:
+			for p in ps:
+				_seen[p] = p.visible
+		_act = RenderBoot.act_on(ps, _act, acts)
+		if _act >= 0:
+			return
+		for p in _seen:
+			p.visible = _seen[p]
+	queue_free()

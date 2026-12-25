@@ -312,15 +312,17 @@ static func gen2_ring(S: SimState) -> bool:
 
 
 ## The level of the water over a body at x, height y on a gen 2 ring, where the sheet would hide him (from the first depth
-## step, RenderLook.LAKE_BANDS.x); NO_SHORE where it wouldn't. AnimBody.set_under draws him over the water then. The open sea
-## isn't in S.water: its level is WorldWater.SEA_LEVEL over a base under RESERVOIR_BASE. Reads the sim's columns and writes nothing.
+## step, RenderLook.LAKE_BANDS.x); NO_SHORE where it wouldn't. AnimBody.set_under draws him over the water then. The ground and its water are the match's
+## own (World's baseAt and depthOf). On a planet S.base is the ground as it was before the fight, and S.water only what the fight let in: read from those, a wet hole's level stood
+## as high over the old ground as the hole was deep, and everyone over it was drawn as if under water. On the old strip the open sea isn't in S.water: its level is
+## WorldWater.SEA_LEVEL over a base under RESERVOIR_BASE. Reads the sim's columns and writes nothing.
 static func under_level(S: SimState, x: float, y: float) -> float:
 	if not gen2_ring(S):
 		return NO_SHORE
 	var c: int = int(SimWrap.wrap(x) / SimConst.COL) % SimConst.NC
-	var gr: float = S.base[c] + S.deform[c]
-	var lv: float = gr + S.water[c]
-	if S.base[c] < WorldWater.RESERVOIR_BASE:
+	var gr: float = WorldTerrain.baseAt(S, c) + WorldTerrain.lowD(S)[c]
+	var lv: float = gr + WorldWater.depthOf(S, c)
+	if S.frame == null and S.base[c] < WorldWater.RESERVOIR_BASE:
 		lv = WorldWater.SEA_LEVEL
 	if lv - gr < RenderLook.LAKE_BANDS.x:
 		return NO_SHORE

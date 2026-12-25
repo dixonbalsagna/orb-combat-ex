@@ -68,6 +68,36 @@ The beam scene's first beam, crack and shards come at tick 83. That is inside Pe
 
 **Who keeps the list.** A new effect's shader joins `RenderWarmup.SHADERS`. Performance's budget table asks for "no new first-use hitch", and VFX and Camera own most of the entries.
 
+## A body going under water, and what a square can't stand for (2026-12-25)
+
+**What was seen.** In Orb's saved match of 2026-12-24, the frame of player one's first beam took 83 to 91 ms, about 42 of it drawing, and only from the game's second start on. It was put down to the first knocked-out body's picture. It isn't that. The shot's hole lets the sea in on that frame, and the five bodies near it were drawn **as if under water**, with two passes of their own (`fighter_under`, `fighter_hull_under`). None of them was under it: that is a fault of its own (`GroundField.under_level`), mended apart from this. A body that does go into water needs the same two passes, and costs the same the first time.
+
+**How it was found.** A driver on a built copy lists every program drawn for the first time in each frame (the shader, how it is drawn, and what its mesh is made of) beside the time that frame took to draw. A first draw is only slow from the second start on: a program the driver loads back from its cache is made ready when something is first drawn with it. Always read the second start.
+
+**Why the warm-up missed it.** Both shaders were on `RenderWarmup.SHADERS` and were drawn, on a plain square. A fighter's body is a skinned mesh with colours, and the square didn't stand for it.
+
+| Tick 7082 of the saved match, same build, second start or later (the PC was busy) | Drawing |
+| :--- | :--- |
+| the body drawn at the start | 4.7 and 5.6 ms |
+| left out (`--noact=under`) | 52.0 and 65.7 ms |
+
+**What changed.**
+- **`PaneWorld.ACTS`**: what a match first draws in the middle of a fight, on a mesh no square stands for. The start draws each once, in every view, on the match's own body, behind the loading line (`RenderBoot`). A bench's start does the same (`RenderWarmup.views`). "under" is the only one so far. `--noact=under` leaves it out.
+- **A material that draws only faces turned away** (the beams, the glows, the outlines) was drawn on a square facing the camera, so not a pixel of it was drawn. It gets the square turned round, by rule (`RenderWarmup.turned`).
+- `render/tools/boot_act_check.gd` holds both, with `--leave-out` as its control.
+- The same check holds that every shader made for a fighter's body (`render/shaders/fighter_*.gdshader`) is on the bodies the start draws. A new one needs an act of its own.
+
+**The rest of the list.** The same driver played the saved match with the act on in two halves, 32,000 of its 36,070 ticks, on a start after the second. Eleven programs were first drawn in it after the match's opening frame: the hit flash, the power-up, the particles, the trails, the shards, the beam with its glow and its scar, the two under-water passes and the skid's slabs. The frames they came in took no more than 6.3 ms to draw. So nothing else in that match needs an act. Other modes haven't been played this way.
+
+### Who is under water (2026-12-25)
+
+`GroundField.under_level` answers it for the fighters and the fallen pictures. It read `S.base + S.deform + S.water`, which is right on the old strip ground and wrong on a planet:
+
+- `S.base` is the ground as it was before the fight, so a hole 400 deep full to the sea's level read as water 400 over the old ground. Everyone standing beside the hole or flying over it was drawn as if under water.
+- `S.water` holds only the water a fight let in. A body really under the sea's shallows, or in a planet's lake, wasn't drawn under it.
+
+It now asks World's own functions (`WorldTerrain.baseAt`, `WorldWater.depthOf`), so the picture and the match have one answer. `render/tools/under_level_check.gd` holds it: every column of a planet's ring, eight holes dug as beams dig them, and a fighter moved down through one. `--as-before` is its control.
+
 ## The HUDs' redraw
 
 `main.gd`'s `render_view()` asked both HUDs to rebuild their draw lists every frame. Now:

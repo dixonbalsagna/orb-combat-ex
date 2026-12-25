@@ -43,6 +43,7 @@ A probe build compiled one program a frame and timed each frame (frame-by-frame,
   - each frame draws the next few of the scene's materials, and the effects' shaders the warm-up has always drawn (`RenderWarmup.SHADERS`), on small quads in a viewport of its own, far under the planet;
   - one program a frame at first, more while the frames stay under `BOOT_FRAME_MS` (250 ms), up to `BOOT_PER_MAX` (4);
   - the heavy ones last.
+  - Then each of `PaneWorld.ACTS`, a frame each, in every view, on the match's own body (docs/rendering/geometry-and-warmup.md, "A body going under water").
 - **The screen.** A plain line and a thin bar on a dark ground ("Preparing the graphics"; static, no fade, no spinner) sit under UI's layer, so the notice and the cards draw over it. The first boot frame draws only the line, so it is up before any compile.
   - The bar is the share of the programs drawn, a whole percent at a time. It only moves forward, and it stands still through a long compile.
   - The list of programs is fixed when the compile starts. A match started during the boot (the notice's Start) adds nothing to it.

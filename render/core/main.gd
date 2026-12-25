@@ -277,6 +277,7 @@ func _ready() -> void:
 	audio = AudioVoices.new(host.audio_cues.bank)
 	add_child(audio)
 	host.audio_cues.bank.warm()   # render every sound now, so none renders in the middle of a fight (headless too: a tool times first plays as the game has them)
+	RenderBoot.leave = str(args.get("noact", "")).split(",", false)
 	if not manual and not args.has("nowarmup") and _boot_staged():
 		# The game's own start on a screen (render/core/boot.gd; the EP's boot brief): the boot's line now and pane 0
 		# hidden; the match's pieces, then the panes' (a load phase of their own, _step_build), then the programs'
@@ -383,6 +384,8 @@ func _ready() -> void:
 		else:
 			var warm := RenderWarmup.new()
 			add_child(warm)
+			if args.has("bench"):
+				warm.views = func() -> Array: return [] if host.loading() or not _build_queue.is_empty() else all_panes()
 			warm.start(pane.get_world_3d())   # after the split view: pane 0's own world, with its environment
 	# Tools' capture hook (--flashcap, on the web /play/?flashcap=1): the game is stepped a tick at a time from the
 	# page, for the frame analyser. Never in normal play, and never under a tool's own main.

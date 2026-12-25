@@ -51,6 +51,7 @@ const FORE_LOW_S: float = 0.25
 const TOUCH_3D_SCALE: float = 0.6
 const BOOT_FRAME_MS: float = 250.0
 const BOOT_PER_MAX: int = 4
+const BOOT_ACT_FAR: float = 600.0   # how far before each view's camera the start draws what a fight shows first (PaneWorld.ACTS): in the picture, and nearer than the houses
 const LOAD_STEP_MS: float = 14.0   # a planet's load: slices run until this has gone in a frame, so the load uses the frame and doesn't pay a frame's overhead a slice (Performance, page-load-2026-10-31: 573 frames at 7 ms each). Where a slice stops changes no value
 const BOOT_STEP_MS: float = 30.0   # the first match's build: steps run until this has gone in a frame (main.gd _step_build)
 const BUILD_SLICE_MS: float = 20.0   # the stepped build: a match's first refresh of its buildings visits them for this long a step (planet_view.gd _bs_refresh)
