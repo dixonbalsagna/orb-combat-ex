@@ -7,6 +7,8 @@ With the walls on (the meeting, `S.meetOn`), each tick of a skid or tumble is sw
 
 **The front row (`brunt.json reachBH`: 0 off in the data; the walls-meeting trial switch sets 3, so Orb's copy has it).** A body on the line, flying or sliding, also meets a house standing behind the line whose near face is within `reachBH` body heights: it breaks as they pass in front of it on screen. The body and the trench stay on the line. The front row stands 2.2 to 3 bh back and the next street 16, so 3 reaches the first and never the second. A barred landmark behind the line is passed, not met.
 
+**A Pile-On pack body** breaks a front-row building or leaves it alone, never wears it, at any tier: only when a player sent it, at 900 u/s or more into the face (`WorldBrunt.houseBreakSpeed`), and the meeting would put it through. A plain fall, a landing or a light pop passes in front. Walls standing on the line are met as before.
+
 | Slider's speed (into the face) | House | Low tower | Tall tower |
 | :--- | :--- | :--- | :--- |
 | Through | 900 or more: it falls | about 2,000: it falls | about 3,500: it falls |
@@ -22,13 +24,13 @@ The numbers come from `power.json` (speedUnit 900, masses 1, 5, 15) and `meet.js
 **In a town** (18 throws into streets at 1,200 to 3,000 u/s, staged): 26 buildings come down against 6 without the reach, 6 throws are stopped by a house, and the middle slide is 8.8 bh against 11.9.
 
 ## The juggle (Pile-On), `juggle-reach.patch`
-A juggled send meets a front-row building only when the meeting would put it through (`SimMeet.decide`, asked before the meeting is taken): a fresh house at 900 u/s of whole speed, a low tower about 2,000. A lighter send, or one steeper than a glance, passes in front as before, so no wall behind the line stops a juggle. Walls standing on the line are met as they were.
+A juggled body is a pack body, so the rule above holds: `SimMeet.decide` is asked before the meeting is taken, with the speed into the face it would meet (a swung line turns the faces). A lighter send, or one that would only glance, passes in front, so no wall behind the line stops a juggle. Walls standing on the line are met as they were.
 
 ## Cues (no new event, no hash row)
 `building_hit` (text `through`, `embed`, `bounce`, `glance` or `stop`; `b`, `x`, `y`, `z`, `side`, `spd`, `spdOut`), then on the same tick the pieces: `floor_hit` (the lowest floor and how many), `floors_fall`, `building_stage`, `building_fall` (a collapse and its heap). For a front-row house, `z` is the body's (on the line); the building's own depth is its record's.
 
 ## Not covered
-- A player walking or flying by hand touches only what stands on the line: between 0 and 15 of about 3,000 buildings a planet.
+- A player walking or flying by hand touches only what stands on the line, which is few buildings and differs by planet and size (on the big size, planet 4 has about 40 and planets 7 and 9 none, as Simulation counts them).
 - The planner's and the camera's look ahead (`WorldContact.journey`, `journeyControl`) read no buildings, so they see a longer slide than will play.
 - A body moved by the director's own moves (a rush, a throw in hand) is not a send; this does not touch it.
 

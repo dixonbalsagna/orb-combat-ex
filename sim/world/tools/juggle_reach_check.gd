@@ -35,8 +35,8 @@ func _find(S: SimState) -> int:
 	return -1
 
 
-## A pack body juggled east at vx from 3 body heights short of a front house: {found, hit (the meeting's outcome), alive, past (units beyond the near face it got)}
-func _send(vx: float, meet: bool = true) -> Dictionary:
+## A pack body juggled east at (vx, vy) from 3 body heights short of a front house, by a player (or by nobody): {found, hit (the meeting's outcome), alive, past (units beyond the near face it got)}
+func _send(vx: float, meet: bool = true, vy: float = 200.0, byPlayer: bool = true) -> Dictionary:
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, 7, {"p1": false, "p2": true}, {"horde": true, "intro": false, "hordeFlight": true, "juggle": true, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium", "meet": meet})
 	var r := {"found": false, "hit": "", "alive": true, "past": 0.0}
@@ -56,7 +56,7 @@ func _send(vx: float, meet: bool = true) -> Dictionary:
 		f.rush = null
 		f.state = "free"
 		S.out.fx.clear()
-		if not SimJuggle.send(S, f, vx, 200.0):
+		if not SimJuggle.send(S, f, vx, vy, 0.0, {"by": S.fighters[0]} if byPlayer else {}):
 			r.found = false
 		for _t in range(180):
 			SimJuggle.step(S, f, SimConst.DT)
@@ -73,6 +73,32 @@ func _send(vx: float, meet: bool = true) -> Dictionary:
 	return r
 
 
+## A swung line turns the faces (tests only, as meet_check does: the footprint's axes, S.bJ). The house turned 45 degrees, and reachHit asked about one tick's move into it
+## by a juggled body going (vx, vy): {found, hit}. At 45 degrees either face it can meet takes the same share of the sideways speed.
+func _turned(vx: float, vy: float) -> Dictionary:
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": true}, {"horde": true, "intro": false, "hordeFlight": true, "juggle": true, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium", "meet": true})
+	var r := {"found": false, "hit": false}
+	var bi: int = _find(S)
+	if bi >= 0:
+		var b = S.buildings[bi]
+		var j: int = b.idx * 4
+		var c: float = sqrt(0.5)
+		S.bJ[j] = c
+		S.bJ[j + 1] = c
+		S.bJ[j + 2] = -c
+		S.bJ[j + 3] = c
+		S.hold.bJ = S.bJ
+		r.found = not SimBox.square(b) and _front(b)
+		var y: float = WorldStructures.baseY(S, b) + BH
+		var x0: float = SimWrap.wrap(b.x - SimBox.halfX(b) - 60.0)
+		var f = S.fighters[2]
+		f.z = 0.0
+		r.hit = bool(WorldBrunt.reachHit(S, f, [bi], {"hit": false}, x0, y, b.x, y, true, vx, vy, S.fighters[0]).hit)
+	SimCore.dispose(S)
+	return r
+
+
 func _init() -> void:
 	control = OS.get_cmdline_user_args().has("--negative-control")
 	var was = WorldBrunt.cfg().reachBH
@@ -82,6 +108,14 @@ func _init() -> void:
 	ok(r.hit == "through" and not r.alive and r.past > 0.0, "a send at 1,300 u/s breaks the house it passes in front of and goes on (%s, %.0f units past)" % [r.hit, r.past])
 	r = _send(600.0)
 	ok(r.hit == "" and r.alive and r.past > 0.0, "a send at 600 u/s passes in front, as before (%s, standing %s, %.0f units past)" % [r.hit, r.alive, r.past])
+	r = _send(800.0, true, 500.0)
+	ok(r.hit == "" and r.alive, "940 u/s whole but 800 into the face: not a hard send, so it passes (%s, standing %s)" % [r.hit, r.alive])
+	r = _send(1300.0, true, 200.0, false)
+	ok(r.hit == "" and r.alive, "no player sent it: it passes (%s)" % r.hit)
+	var t := _turned(1500.0, 1000.0)
+	ok(t.found and not t.hit, "a house turned 45 degrees (a swung line), a send 34 degrees up: into that face it would only glance, so it passes in front (turned %s, met %s)" % [t.found, t.hit])
+	t = _turned(1500.0, 200.0)
+	ok(t.found and t.hit, "the same house, a send nearly level: it would go through, so it is met (turned %s, met %s)" % [t.found, t.hit])
 	r = _send(1300.0, false)
 	ok(r.hit == "" and r.alive, "walls off: nothing is met (%s)" % r.hit)
 	WorldBrunt.cfg()["reachBH"] = 0.0

@@ -1553,7 +1553,7 @@ static func _checkMeet(S: SimState, f, ox: float, oy: float) -> bool:
 	list = list.filter(func(i): return not passes(S, S.buildings[i]) and not _passed(f, i) and i != f.meetB)
 	if list.is_empty():
 		return slid
-	var hr: Dictionary = _sweepReach(S, f, list, ox, oy, f.x, f.y)
+	var hr: Dictionary = _sweepReach(S, f, list, ox, oy, f.x, f.y, f.vx / (f.launchT if f.launchT > 0.0 else 1.0), f.vy, _sender(S, f))
 	if not hr.hit:
 		return slid
 	var face: String = String(hr.face)
@@ -1619,7 +1619,7 @@ static func slideMeet(S: SimState, f, b: WorldContact.Body, xa: float, ya: float
 	# a thrown body's line runs under the ground in its own trench: a building is met from the ground around it
 	var y0: float = maxf(ya, WorldContact.aroundY(S, xa, f.z))
 	var y1: float = maxf(b.y, WorldContact.aroundY(S, b.x, f.z))
-	var hr: Dictionary = _sweepReach(S, f, list, xa, y0, b.x, y1)
+	var hr: Dictionary = _sweepReach(S, f, list, xa, y0, b.x, y1, b.dir * b.vN, 0.0, _sender(S, f))
 	if not hr.hit or hr.face == "top" or hr.face == "bottom":
 		return
 	var bld = S.buildings[int(hr.b)]
@@ -1672,18 +1672,27 @@ static func slideMeet(S: SimState, f, b: WorldContact.Body, xa: float, ya: float
 
 
 ## The earliest building this tick's move meets (WorldStructures.sweep's answer): one on the mover's own line, or a front-row one (reachHit).
-static func _sweepReach(S: SimState, f, list: Array, x0: float, y0: float, x1: float, y1: float) -> Dictionary:
+static func _sweepReach(S: SimState, f, list: Array, x0: float, y0: float, x1: float, y1: float, vx: float, vy: float, by) -> Dictionary:
 	var body: Array = WorldLanes.body()
 	var hr: Dictionary = WorldStructures.sweep(S, list, x0, y0, f.z, x1, y1, f.z, body[0], body[1], body[2], true)
-	return reachHit(S, f, list, hr, x0, y0, x1, y1)
+	return reachHit(S, f, list, hr, x0, y0, x1, y1, false, vx, vy, by)
+
+
+## The speed into a face that breaks a fresh house, by the meeting's own numbers (power.json speedUnit and its house's mass): 900.
+static func houseBreakSpeed() -> float:
+	return SimPower.speedUnit * sqrt(float(_absorb().house))
 
 
 ## hr (the sweep on the mover's line), or an earlier meeting with a building of the front row that he passes in front of on screen: it stands behind the line, its near face within brunt.json reachBH body heights (0: hr as it is),
 ## and it is swept at its own depth, a side wall only. The mover stays on the line. A barred one (c09) is simply passed: it was never in his way. Only with depth off, where everything sent flies the line itself.
-## through (a juggled send): only a building the send at (vx, vy), sent by `by`, would go through by the meeting's own rule (SimMeet.decide): a lighter one keeps passing in front, so a juggle isn't stopped by a wall behind it.
+## The mover goes at (vx, vy), sent by `by`. A fighter meets it at any speed (bounce or stick, as on the line). A pack body only on a player's hard send: houseBreakSpeed or more into the face, and only a building it would go through,
+## so a plain fall, a landing or a light pop never wears one (the EP's rule, 2026-12-25). through (a juggled send) asks the same of anyone: a juggle isn't stopped by a wall behind it.
 static func reachHit(S: SimState, f, list: Array, hr: Dictionary, x0: float, y0: float, x1: float, y1: float, through: bool = false, vx: float = 0.0, vy: float = 0.0, by = null) -> Dictionary:
 	var reach: float = float(cfg().reachBH) * WorldTrench.BH
 	if reach <= 0.0 or S.depthOn or absf(f.z) > 1.0:
+		return hr
+	var pack: bool = SimMeet.isPack(f)
+	if pack and (by == null or SimMeet.isPack(by)):   # only a player's send wears a house a pack body passes
 		return hr
 	var body: Array = WorldLanes.body()
 	var best: float = float(hr.t) if hr.hit else 2.0
@@ -1695,8 +1704,23 @@ static func reachHit(S: SimState, f, list: Array, hr: Dictionary, x0: float, y0:
 		var h: Dictionary = WorldStructures.sweep(S, [bi], x0, y0, bld.z, x1, y1, bld.z, body[0], body[1], body[2], true)
 		if not h.hit or String(h.face) in ["top", "bottom"] or float(h.t) >= best:   # a side wall only: nothing lands on a roof he only passes in front of
 			continue
-		if through and String(SimMeet.decide(S, f, bld, float(h.y), absf(vx), absf(vy), by).outcome) != "through":
-			continue
+		if through or pack:   # asked as the meeting will ask it: the speed into the face it would meet, and the speed along it (a turned face takes less than the whole sideways speed)
+			var nx: float = float(h.get("nx", 0.0))
+			var nz: float = float(h.get("nz", 0.0))
+			var nl: float = sqrt(nx * nx + nz * nz)
+			if nl <= 0.0:
+				nx = -1.0 if vx > 0.0 else 1.0
+				nz = 0.0
+			else:
+				nx /= nl
+				nz /= nl
+			var dn: float = vx * nx   # (the normal points out of the face, so into it is dn < 0; depth is off here: no speed in z)
+			var px: float = vx - dn * nx
+			var pz: float = -dn * nz
+			if pack and -dn < houseBreakSpeed():   # not a hard send
+				continue
+			if String(SimMeet.decide(S, f, bld, float(h.y), maxf(0.0, -dn), sqrt(px * px + vy * vy + pz * pz), by).outcome) != "through":
+				continue
 		best = float(h.t)
 		hr = h
 	return hr

@@ -61,9 +61,11 @@ func _fall(x: float, tier: float, power: float, slot: int, broken: bool = false)
 	if broken and slot >= 2:
 		M.hd.phase = 8   # a heavy break is the planner's launch with the body then marked broken (DirHorde._break): its landing is this launch's
 	var craters: Array = []
+	var flight: Dictionary = {}
 	for t in range(240):
 		S.out.fx.clear()
 		SimCore.step(S, [null, null, null, null, null])
+		_flight(S, flight)
 		for e in S.out.fx:
 			if String(e.type) == "crater" and String(e.cause) == "impact" and absf(SimWrap.sdx(x, e.x)) < 1500.0:
 				craters.append([float(e.x), float(e.r)])
@@ -79,15 +81,32 @@ func _fall(x: float, tier: float, power: float, slot: int, broken: bool = false)
 			for c in craters:
 				if SimDetMath.hypot(maxf(0.0, absf(SimWrap.sdx(c[0], b.x)) - SimBox.halfX(b)), maxf(0.0, absf(b.z) - SimBox.halfZ(b))) <= c[1] + 1.0:
 					near = true
-			if not near:
+			if not near and not flight.has(bi):   # a house the body itself struck on its way is the flight's, not the landing's
 				outside += 1
 	hurt.sort()
-	var out: Dictionary = {"hurt": hurt, "craters": craters, "outside": outside, "state": M.state, "tier": WorldBrunt.sendTier(S, A), "phase": M.hd.phase if slot >= 2 else -1}
+	var out: Dictionary = {"hurt": hurt, "craters": craters, "outside": outside, "state": M.state, "tier": WorldBrunt.sendTier(S, A), "phase": M.hd.phase if slot >= 2 else -1, "passed": _front(S, flight)}
 	SimCore.dispose(S)
 	return out
 
 
-## A heavy blow breaks the body at x open (the juggle on, DirHorde._break: the planner's launch, then phase 8) and the launch flies to its landing: how many buildings the whole flight hurt, and how many of the breaks there were.
+## The buildings the body struck in flight or sliding this tick (building_hit: the meeting), kept apart from what the landing does: index -> [outcome, speed], the first meeting of each.
+func _flight(S: SimState, into: Dictionary) -> void:
+	for e in S.out.fx:
+		if String(e.type) == "building_hit" and not into.has(int(e.b)):
+			into[int(e.b)] = [String(e.text), float(e.spd)]
+
+
+## Of those, the houses of the front row (behind the line: met only through brunt.json reachBH): [outcome, speed, still standing] each.
+func _front(S: SimState, flight: Dictionary) -> Array:
+	var out: Array = []
+	for bi in flight:
+		var b = S.buildings[bi]
+		if -b.z - SimBox.halfZ(b) > float(WorldLanes.body()[2]):
+			out.append([flight[bi][0], roundi(flight[bi][1]), b.alive])
+	return out
+
+
+## A heavy blow breaks the body at x open (the juggle on, DirHorde._break: the planner's launch, then phase 8) and the launch flies to its landing: what its landing hurt, and the front houses it struck on the way.
 func _break(x: float, tier: float, face: float) -> Dictionary:
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, 11, {"p1": true, "p2": true}, PLAY_J)
@@ -109,18 +128,21 @@ func _break(x: float, tier: float, face: float) -> Dictionary:
 			hp[b.idx] = b.hp
 	DirHorde._break(S, A, M, 3, 1, 0)
 	var phase: int = M.hd.phase
+	var flight: Dictionary = {}
 	for t in range(420):
 		S.out.fx.clear()
 		SimCore.step(S, [null, null, null, null, null])
+		_flight(S, flight)
 		if t > 20 and M.state != "launched" and M.state != "juggled":
 			break
 	var hurt: int = 0
 	for bi in hp:
 		var b = S.buildings[bi]
-		if b.hp < hp[bi] - 0.001 or not b.alive:
+		if (b.hp < hp[bi] - 0.001 or not b.alive) and not flight.has(bi):
 			hurt += 1
+	var passed: Array = _front(S, flight)
 	SimCore.dispose(S)
-	return {"hurt": hurt, "phase": phase}
+	return {"hurt": hurt, "phase": phase, "passed": passed}
 
 
 ## Roof sends by a pack body at base tier (the rule on or off): what became of each holed house over the whole send, its landing and any skid.
@@ -298,13 +320,22 @@ func _init() -> void:
 	ok(brTopSame, "tier 4: the full area, as a felled body's")
 	var brkN: int = 0
 	var brkHurt: int = 0
+	var passed: Array = []
 	for x in spots:
 		for face in [1.0, -1.0]:
 			_on(true)
 			var bk: Dictionary = _break(x, 1.0, face)
 			brkN += 1
 			brkHurt += bk.hurt
-	ok(brkN > 0 and brkHurt == 0, "tier 1: %d heavy breaks beside houses, buildings hurt by their whole flight: %d" % [brkN, brkHurt])
+			passed.append_array(bk.passed)
+	ok(brkN > 0 and brkHurt == 0, "tier 1: %d heavy breaks beside houses, buildings hurt by their landing: %d" % [brkN, brkHurt])
+	ok(passed.all(func(p): return p[0] == "through" and not p[2]), "tier 1: every front house a heavy break's body struck on its way broke, none was only worn (%d struck: %s [outcome, speed, standing])" % [passed.size(), str(passed)])
+	var worn: Array = []
+	for x in spots:
+		_on(true)
+		worn.append_array(_fall(x, 1.0, 0.0, 2).passed)
+		worn.append_array(_fall(x, 3.0, 0.0, 2).passed)
+	ok(worn.is_empty(), "a plain fall past a front house strikes none, at tier 1 or 3 (%s)" % str(worn))
 
 	print("a holed house and its own send (a pack body at base tier)")
 	WorldBrunt.setRoof(true)
