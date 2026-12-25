@@ -587,6 +587,7 @@ const LH_ENGAGE_W_REDUCED: float = 0.25   # under reduced flashing the rule enga
 const LH_BIG_REDUCED: float = 0.05     # ... or at once at this step a tick (the reduced line is 0.03 where the ordinary is 0.045)
 const MANY_PIX_FLOOR: float = 24.0    # one versus many (docs/camera/one-v-many.md): no body drawn is smaller than this many pixels (R_FLOOR is a share: 12 px on a phone in landscape)
 const MANY_PIX_PRINCIPAL: float = 32.0  # ... and a principal not under this (R_PANE's 8.5% on that phone): the others join the frame while he stays at it
+const MANY_ABOVE_HOLD: float = 0.5     # many-above: a marker over the top is on, or off, for at least this long, seconds
 const MANY_KEEP: float = 0.75         # a body joins the framing set only if the zoom stays at 0.75 of the principals' own: a guard does not pull the frame out by a quarter
 const MANY_JOIN: float = 0.9          # a body's weight is 0 at this share of the zoom's limit ...
 const MANY_LEAVE: float = 1.1         # ... and 1 at this share (the weight moves at MANY_RATE a tick: no step)

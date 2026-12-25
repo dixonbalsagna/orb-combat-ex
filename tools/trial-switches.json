@@ -191,6 +191,15 @@
       "to": true
     },
     {
+      "id": "many_above",
+      "what": "In a Pile-On, an enemy who flies out over the top of the picture gets a marker at the top edge until they come back, in one view and in each half of a split screen. Before, only one very high up did, and never in a split.",
+      "owner": "Camera (docs/camera/pending/many-above)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "manyAbove"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "whole_body",
       "what": "In a Pile-On on your own screen, your fighter is always whole in the picture, head to feet, and stands around its middle instead of at the bottom edge, so you see the ground under them. They stand lower only while someone you are fighting, or your partner, is high above. Two players sharing one picture get it too; one on one is as it was.",
       "owner": "Camera (docs/camera/pending/whole-body)",

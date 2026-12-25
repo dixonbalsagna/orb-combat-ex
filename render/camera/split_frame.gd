@@ -207,6 +207,23 @@ func sees(slot: int, wx: float, wy: float, wz: float = 0.0) -> bool:
 	return on
 
 
+## Whether a point of the screen is in the half pane i draws (all of it with one view).
+func in_half(i: int, p: Vector2) -> bool:
+	if not two_up():
+		return bool(active[i])
+	var side: float = (p - c).dot(n)
+	return side <= 0.0 if i == 0 else side > 0.0
+
+
+## The top of the half pane i draws in the screen's column x: the screen's edge, or the divider where it is over that half; -1e9 where the half isn't there.
+func top_at(i: int, x: float) -> float:
+	if in_half(i, Vector2(x, 0.0)):
+		return 0.0
+	if in_half(i, Vector2(x, vh)) and absf(n.y) > 1.0e-6:
+		return c.y - (x - c.x) * n.x / n.y
+	return -1.0e9
+
+
 const HUD_FAR: float = 4.0   # hud_anchor: the most screens past an edge it ever says a point is
 
 

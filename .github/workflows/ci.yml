@@ -537,6 +537,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/target_frame_check.gd'
       - name: "Camera many half check (in a split, a body off the picture says which player's half it is beyond)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/many_half_check.gd'
+      - name: "Camera many above check (an enemy who leaves over the top of the picture is marked there, in one view and in each half, without a flicker)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/many_above_check.gd'
       - name: Camera own pane check (the player always sees himself, in the real scenes, both modes)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/own_pane_check.gd'
       - name: Camera reduced pan cap check (under Reduce flashing a launched body's follow eases down to its cap, never loses anyone the rig keeps, never cuts; with Reduce flashing off, or the switch off, the picture is the rig's tick for tick)

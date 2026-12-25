@@ -33,6 +33,7 @@ func _init() -> void:
 		r.flash_reduced = true
 		r.pile_calm = true
 		r.test_human_slot = -2
+		r.many_above = false   # (its own check: many_above_check.gd)
 		r.reset(S, VW, VH)
 		for t in range(2400):
 			SimCore.step(S, PC._roam(S, pads, st, t, seed))

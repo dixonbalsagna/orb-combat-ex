@@ -17,6 +17,7 @@
       "properties": {
         "reducedPanCap": { "type": "boolean" },
         "hordeTargetFrame": { "type": "boolean" },
+        "manyAbove": { "type": "boolean" },
         "wholeBody": { "type": "boolean" },
         "pileOnCalm": { "type": "boolean" },
         "swingView": { "type": "boolean" },

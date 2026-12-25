@@ -795,6 +795,7 @@ func _target_any(S: SimState, k: int) -> float:
 # ---------------------------------------------------------------------------------------------------- public
 
 func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+	_above = {}
 	ht = 0.0   # (the height tilt starts level)
 	_ht_goal = 0.0
 	_ht_v = 0.0
@@ -5087,6 +5088,48 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	_mz = exp(zo)
 
 
+## many-above: an enemy that has left the picture by its top, feet and all, is listed with side 0, from where he is on the screen: in one view over its
+## top edge, in a split over the top of the half he is nearer (its edge, or the divider where that half has one over it). A body past a side is that side's.
+## The marker stays what it is for MANY_ABOVE_HOLD at least, whichever it is, so a body crossing the edge can't make it flicker.
+func _above_marks(f: SplitFrame) -> void:
+	var split: bool = sep >= 0.5
+	var out: Array = []
+	var by: Dictionary = {}
+	for m in f.many_off:
+		by[int(m[0])] = m
+	for k in range(2, mini(_F.size(), _many_w.size())):
+		if bool(_F_out[k]):
+			_above.erase(k)
+			continue
+		var g = _F[k]
+		var np: int = 0 if absf(SimWrap.sdx(f.cam_x[0], g.x)) <= absf(SimWrap.sdx(f.cam_x[1], g.x)) else 1
+		if not bool(f.active[np]):
+			np = 1 - np
+		var p: Vector2 = f.screen_pos(np, g.x, g.y, float(g.z))
+		var want: bool = p.x >= 0.0 and p.x <= vw and p.y < f.top_at(np, p.x)
+		if want and f.two_up() and _in_half(f, 1 - np, f.screen_pos(1 - np, g.x, g.y, float(g.z))):
+			want = false   # (the other half has him)
+		var st: Array = _above.get(k, [false, -100.0])
+		if want != bool(st[0]) and time - float(st[1]) >= CamParams.MANY_ABOVE_HOLD:
+			st = [want, time]
+		_above[k] = st
+		if bool(st[0]):
+			out.append([k, 0, np] if split else [k, 0])
+		elif by.has(k):
+			var m: Array = by[k]
+			if int(m[1]) == 0:   # (the list's own "above", from his height over the fight: he is in the picture, or past a side)
+				if _in_half(f, np, p):
+					continue
+				m = m.duplicate()
+				m[1] = 1 if SimWrap.sdx(f.cam_x[np], g.x) >= 0.0 else -1
+			out.append(m)
+	f.many_off = out
+
+
+static func _in_half(f: SplitFrame, i: int, p: Vector2) -> bool:
+	return p.x >= 0.0 and p.x <= f.vw and p.y >= f.top_at(i, p.x) and p.y <= f.vh and f.in_half(i, p)
+
+
 ## The framing set of a match of more than two bodies (docs/camera/one-v-many.md section 3): the principals are the one
 ## (slot 0), the second principal (slot 1) and the one's partner now (the nearest of the others: a tag hands the fight to a
 ## guard, and he stands to striking distance). The others, nearest first, count by a weight: 1 while the zoom that fits them
@@ -5750,6 +5793,8 @@ var _od_shown: Array = [false, false]
 var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of last tick
 var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
 var whole_body: bool = CamPlaces.piece("wholeBody")   # whole-body (CamParams.WB_*; data/camera/swing.json pieces, off on main; docs/camera/pending/whole-body)
+var many_above: bool = CamPlaces.piece("manyAbove")   # many-above (data/camera/swing.json pieces, off on main; docs/camera/pending/many-above): _above_marks
+var _above: Dictionary = {}     # ... each body's "over the top" and since when: slot: [on, time]
 var _wb_now: Vector2 = Vector2.ZERO   # ... the player's box in force this tick, top and bottom, shares of the height (the checks read it)
 var _wb_low: float = 0.0        # ... how low his box is open for a followed body over him, and when that was last so
 var _wb_low_t: float = -100.0
@@ -7427,6 +7472,8 @@ func _make_frame(S: SimState) -> SplitFrame:
 					np = 1 - np   # (one half fills the picture: its own edges)
 				marks.append([mk, 1 if SimWrap.sdx(f.cam_x[np], mg.x) >= 0.0 else -1, np])   # (the side of that half: the picture's edge or the divider)
 		f.many_off = marks
+	if many_above and _horde and _F.size() > 2:
+		_above_marks(f)
 	var two_up: bool = show0 and show1
 	for ci in range(2):
 		var cf = _F[ci]
