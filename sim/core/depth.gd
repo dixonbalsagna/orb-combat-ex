@@ -26,6 +26,11 @@ static var rz: float = 0.0
 static var zFront: float = 0.0       # the band: nobody's centre passes these
 static var zBack: float = 0.0
 static var lanes: Array = []         # the street lanes as [top, bottom] in units, front to back
+static var outAfter: int = 0         # the way out of a building (SimFighter.wayOut, only with the walls on; data "wayOut"): the ticks inside before the walk-out
+static var outSpeed: float = 0.0     # ... its pace, units a second
+static var outTurns: int = 0         # ... the times he may turn back and keep control
+static var outDead: float = 0.0      # ... a stick under this asks for no way
+static var outDrop: float = 0.0      # ... the most the ground past a face may fall under a body near the ground, units
 
 
 static func _ensure() -> void:
@@ -53,6 +58,15 @@ static func _ensure() -> void:
 	_walls = wl is bool and wl
 	cap = _num("maxBhPerSec", j.get("maxBhPerSec"), false) * BH
 	margin = _num("faceMarginBh", j.get("faceMarginBh"), true) * BH
+	var wo = j.get("wayOut", {})
+	if not (wo is Dictionary):
+		_err("wayOut: must be a block of numbers")
+		wo = {}
+	outAfter = int(_num("wayOut.afterTicks", wo.get("afterTicks"), true))
+	outSpeed = _num("wayOut.bhPerSec", wo.get("bhPerSec"), false) * BH
+	outTurns = int(_num("wayOut.turns", wo.get("turns"), true))
+	outDead = _num("wayOut.stickDead", wo.get("stickDead"), true)
+	outDrop = _num("wayOut.dropBh", wo.get("dropBh"), true) * BH
 	exempt = {}
 	var ce = j.get("capExempt", [])
 	if not (ce is Array):

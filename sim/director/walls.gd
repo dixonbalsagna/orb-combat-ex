@@ -10,10 +10,12 @@ class_name DirWalls
 ##           medium send) never arcs (Game Design's ruling on section 2, 19 December). Sent as a rush at walls.sendLine or faster into
 ##           a building, World's brunt takes him there (DirLaunch._wallsSend); otherwise it stops a skin short of the first face (stopShort).
 ##           The burst's shove (DirInterrupt.burst) is a shove, never a send, whatever its speed (Combat): the contact stops it at a face.
-##   out     a body the director left inside a standing building at the line this tick (a rush that ended in one, an exchange's
-##           placement after the step) is put at the nearest clear place (SimFighter.lineWayOut) on the same tick, so none is drawn
-##           inside one. Bodies the contact leaves alone are left alone here too: a launched or down body (World's brunt), and a pack
-##           body while a swing turns (SimSwing._packOut eases it out).
+##   out     a body put inside a standing building at the line this tick (a rush that ended in one, a meeting that stopped a body
+##           a little past a face, an exchange's placement, a spawn) is put at the nearest clear place (SimFighter.lineWayOut) on
+##           the same tick, so none is drawn inside one. A body that comes to inside one after a knock or a throw (f.wallIn not 0)
+##           is left: it walks or flies out, or is walked out (SimFighter.wayOut), with no jump. A rush that starts inside a
+##           building doesn't arc over it (need). Bodies the contact leaves alone are left alone here too: a launched or down body
+##           (World's brunt), and a pack body while a swing turns (SimSwing._packOut eases it out).
 ##   climb   the computer and the pack (steer): a body whose stick drives it along the line into a standing building ahead within
 ##           walls.lookBh, below that roof plus walls.clearBh, climbs: it rises over the roof by clearBh (1 bh) and comes on. A retreat
 ##           is the same, so the computer slides up a face and over it, and never keeps pressing into a wall.
@@ -25,7 +27,7 @@ static func cfg() -> Dictionary:
 	return DirInterrupt.data().get("walls", {})
 
 
-## After the fighters' step and the director's placements (DirExchange.dirUpdate, last): the rushes arc over, and a body left inside is put out.
+## After the fighters' step and the director's placements (DirExchange.dirUpdate, last): the rushes arc over, and a body put inside this tick is put out.
 static func tick(S: SimState) -> void:
 	if not (S.wallsOn or S.meetOn) or S.depthOn:
 		return   # (the meeting on and the walls off: only a send meets; nothing else here runs)
@@ -41,8 +43,8 @@ static func tick(S: SimState) -> void:
 			continue
 		if f.state == "launched" or f.state == "down" or f.state == "juggled":
 			continue   # World's brunt: a body in flight, or lying where a knock brought it down; a juggled body is the juggle's (its own contact, SimJuggle)
-		if not S.wallsOn:
-			continue
+		if not S.wallsOn or f.wallIn != 0:
+			continue   # knocked or thrown in: it walks out (SimFighter.wayOut)
 		if easing and f.hd != null and f.hd.kind != 0:
 			continue   # the swing eases a carried pack body out over its turn (SimSwing._packOut), never in one tick
 		if inside(S, f.x, f.y, f.z) == null:
@@ -232,7 +234,7 @@ static func _len(sx: float, sy: float, px: float, py: float, arc: float, u: floa
 
 
 ## The first u (0 to 1) where that way's body enters a standing building (the contact's test, inside), found to a hair; above 1 when it
-## never does. A building it starts in is not one it enters (the director's net puts such a body out by the tick's end). Samples at half the
+## never does. A building it starts in is not one it enters (it is no wall to him: SimFighter.contactLine). Samples at half the
 ## body's half width along it, then halves the last gap 20 times. Reads only.
 static func _firstIn(S: SimState, sx: float, sy: float, px: float, py: float, arc: float, z: float) -> float:
 	var n: int = maxi(8, int(ceil(_len(sx, sy, px, py, arc, 1.0) / maxf(1.0, 0.5 * SimDepth.rx))))
@@ -296,8 +298,8 @@ static func _over(S: SimState, f) -> void:
 
 ## The arc's height at x for a rush from (x0, y0) to (x1, y1) at depth z: over every standing building the line meets between them, a line
 ## up from the start to its near roof corner, its roof (walls.clearBh over it), and a line down from its far corner to the end; the highest of
-## these. -INF where none rises. A building the rush ends inside keeps him on its roof to the end (the contact's way out then puts him
-## where the body fits). Reads only.
+## these. -INF where none rises. A building the rush starts inside is no wall to him (SimFighter.contactLine) and gives no height. A building
+## the rush ends inside keeps him on its roof to the end. Reads only.
 static func need(S: SimState, x0: float, y0: float, x1: float, y1: float, x: float, z: float) -> float:
 	var span: float = SimWrap.sdx(x0, x1)
 	var dir: float = 1.0 if span >= 0.0 else -1.0
@@ -315,6 +317,9 @@ static func need(S: SimState, x0: float, y0: float, x1: float, y1: float, x: flo
 		var far_: float = maxf(sa, sb)
 		if far_ <= 0.0 or near_ >= len_:
 			continue   # behind where it began, or past its end
+		var gy: float = WorldStructures.baseY(S, b)
+		if near_ <= 0.0 and y0 >= gy - 2.0 * SimDepth.ry and y0 <= gy + WorldStructures.curH(b) and SimBox.meets(b, x0, z, SimDepth.rx, SimDepth.rz):
+			continue   # it began inside this one: no wall to him until he is clear, so nothing to arc over
 		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + clear
 		var h: float
 		if s < near_:
