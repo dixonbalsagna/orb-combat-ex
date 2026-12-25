@@ -1660,6 +1660,7 @@ func _pile_hint_rules() -> void:
 	var all := func(on: bool) -> void:
 		for k in ["horde_juggle", "horde_beams", "horde_charge", "host_waves"]:
 			UiData.set_feature(k, on)
+		UiData.set_feature("horde_finish", false)   # the aimed finish has its own rows below (in Orb's state the data says on)
 	var page := func(device: String, preset: String, size: Vector2, touch: bool) -> Dictionary:
 		var lay := UiLayout.new()
 		lay.compute(size, touch)
@@ -1773,12 +1774,47 @@ func _pile_hint_rules() -> void:
 	var in_duel: bool = chord.call()
 	UiData.set_name_mode("horde")
 	_ok(not in_pile and not in_duel, "pile hints: the legend has no signature chord row, in a Pile-On or a fight (RT + B is the plain B: %s, %s)" % [str(in_pile), str(in_duel)])
+	# The aimed finish (GD section 2a): its own words and count, ended by a finish the player chose.
+	UiData.set_feature("horde_finish", true)
+	var aimed: String = said.call(page.call("xbox", "arena", Vector2(1280, 720), false))
+	var aimed_keys: String = said.call(page.call("kbd", "kb-solo", Vector2(1280, 720), false))
+	var aimed_touch: String = said.call(page.call("touch", "touch-simple", Vector2(844, 390), true))
+	_ok(aimed.contains("where the stick points") and not aimed.contains("slam it to the ground") and aimed_keys.contains("the way you're holding") and not aimed_keys.contains("{") and not aimed_touch.contains("where the stick points") and not aimed_touch.contains("the way you're holding") and hud._line_for(m, "prompt.horde_teach_finish").ends_with(": sends them the way you're holding.") and not hud._line_for(m, "prompt.horde_teach_finish").contains("{"), "pile hints: with the aimed finish on, the page says the stick picks the way, in a pad's words or a keyboard's, and touch is given neither")
+	var tight: Array = []
+	for c in [["xbox", "arena", Vector2(1920, 1080)], ["xbox", "arena", Vector2(1280, 720)], ["kbd", "kb-solo", Vector2(1280, 720)], ["kbd", "kb-shared-p1", Vector2(1280, 720)], ["xbox", "arena", Vector2(1024, 576)], ["kbd", "kb-solo", Vector2(1024, 576)]]:
+		if not bool((page.call(c[0], c[1], c[2], false) as Dictionary)["fits"]):
+			tight.append("%s %dx%d" % [c[0], int(c[2].x), int(c[2].y)])
+	_ok(tight.is_empty(), "pile hints: the page still fits with the finisher's words (%s)" % str(tight))
+	var finish_cue := func(source: String) -> void:
+		hub.consume({"type": "cue", "kind": "horde_finish", "text": "up", "source": source, "actor": 3, "attacker": 0.0})
+	UiData.set_name_mode("horde")
+	UiPrefs.set_bool("taught_juggle_slam", true)   # learned the slam before the finish could be aimed
+	m.device = "xbox"
+	var pad_finish: String = hud._line_for(m, "prompt.horde_teach_finish")
+	var told: String = cue.call("horde_juggle", "1", 0)
+	_ok(told == pad_finish and pad_finish == "Big blow: sends them where the stick points.", "pile hints: someone who learned the slam is still told that the stick picks the way (%s)" % told)
+	finish_cue.call("cap")
+	finish_cue.call("shot")
+	var forced: bool = m.teach == pad_finish and not UiPrefs.get_bool("taught_juggle_finish")
+	var ended: Array = []
+	for way in ["B", "stick", "spike"]:
+		UiPrefs.set_bool("taught_juggle_finish", false)
+		UiPrefs.set_value("taught_juggle_finish_n", 0)
+		var up_first: bool = cue.call("horde_juggle", "1", 0) == pad_finish
+		if way == "spike":
+			cue.call("horde_slam", "", 0, false)
+		else:
+			finish_cue.call(way)
+		ended.append(up_first and m.teach == "" and cue.call("horde_juggle", "1", 0) == "")
+	_ok(forced and ended == [true, true, true], "pile hints: a finish the player chose ends the line for good, the spike too; one the cap or a shot made does not (%s %s)" % [str(forced), str(ended)])
+	m.device = ""
+	UiData.set_feature("horde_finish", false)
 	hud.queue_free()
 	await process_frame
 	sw["rightStick"] = stick_was
 	SimInputData.clear_overrides()
 	SimInputData.invalidate()
-	for k in ["horde_juggle", "horde_beams", "horde_charge", "host_waves", "right_hand", "legend_beam", "pile_on_teaching"]:
+	for k in ["horde_juggle", "horde_beams", "horde_charge", "horde_finish", "host_waves", "right_hand", "legend_beam", "pile_on_teaching"]:
 		UiData.set_feature(k, held.get(k))
 	UiData.set_name_mode(was_name)
 	UiPrefs.forget()

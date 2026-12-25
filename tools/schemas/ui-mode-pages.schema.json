@@ -90,6 +90,14 @@
                       "type": "string",
                       "minLength": 1
                     },
+                    "text_finish": {
+                      "type": "string",
+                      "minLength": 1
+                    },
+                    "keys_finish": {
+                      "type": "string",
+                      "pattern": "^prompt\\."
+                    },
                     "keys": {
                       "type": "string",
                       "pattern": "^prompt\\."

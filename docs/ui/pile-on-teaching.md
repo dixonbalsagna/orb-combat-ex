@@ -18,6 +18,19 @@ Title: **Pile-On**. Seven lines, in two columns (`ui/data/mode_pages.json`). Nar
 
 Where each fact comes from: eight waves, the ten-second rest, "down" and the partner getting up, a light dropping a weak one and a heavy launching it: `docs/design/horde-first-size.md` sections 1 and 3; the shared win with a partner down at the end: section 3 ("a partner who is down at the end still wins"). The plate's two words: Game Design's ruling of 18 December section 8; **the plate does not show them yet** (it waits for Encounter's exact stage read), so line 4 stays out of the build until it does, and the switch stays off until then. Line 6's banner is real (first-five-small, Legal RL-410). **Open for Game Design:** whether "tap dodge, or hold guard" is the answer to a wind-up worth teaching in a first run.
 
+### With the aimed finish on (25 December)
+
+Only while `juggle.finish` is on (Game Design's section 2a: the blow that ends a juggle goes where the stick points). The slam's words give way to these, in the EP's wording (Legal has nothing to screen in them: no names, no claims):
+
+| Where | Line |
+| :--- | :--- |
+| The How to play line, on a pad | Catch someone you sent flying and hit them again. Finish with the big blow: it sends them where the stick points. |
+| The same, on a keyboard | Catch someone you sent flying and hit them again. Finish with {signature}: it sends them the way you're holding. |
+| In the fight, on a pad | Big blow: sends them where the stick points. |
+| In the fight, on a keyboard | {signature}: sends them the way you're holding. |
+
+The line in the fight ends for good on a finish the player chose (B, the strike stick, or the spike). A finish the juggle's cap forces on an ordinary blow, or a shot's, leaves it to be said again. It keeps its own count, so someone who learned the slam is still told.
+
 ## 2. What a Pile-On's Controls page and legend leave out
 
 Controls' list (the sim refuses exactly three presses in a Pile-On, the same on pad and keyboard): **the beam** with the energy family held (the signature press on B, `horde_sig`), **the right stick's beam** (`stick_refused`, `horde_sig`), and **the grab** (A, `horde_grab`). B with no stance held is the heavy blow and is **not** refused: Big blow stays on the page and in the legend.

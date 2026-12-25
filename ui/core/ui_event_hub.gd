@@ -1155,24 +1155,34 @@ func _on_pile_break(slot: int) -> void:
 		_pile_teach(m, "prompt.horde_teach_juggle", ["light", "heavy"], "taught_juggle_n", JUGGLE_SHOWN)
 
 
-## `horde_juggle`: they have hit one again, so they know that; until they have slammed once, how to slam it.
+## `horde_juggle`: they have hit one again, so they know that; until they have finished one, how to. With the aimed finish on (GD §2a) the words say the stick picks the way, and keep their own count, so someone who
+## learned the slam before is still told.
 func _on_pile_juggle(slot: int) -> void:
 	var m: UiFighterModel = _pile_human(slot)
 	if m == null or not UiData.horde_switch("juggle"):
 		return
 	if int(UiPrefs.get_value("taught_juggle_n", 0)) < JUGGLE_SHOWN:
 		UiPrefs.set_value("taught_juggle_n", JUGGLE_SHOWN)
-	if not UiPrefs.get_bool("taught_juggle_slam"):
-		_pile_teach(m, "prompt.horde_teach_slam", ["signature"], "taught_juggle_slam_n", SLAM_SHOWN)
+	var known: String = _finish_known()
+	if not UiPrefs.get_bool(known):
+		_pile_teach(m, _finish_line(), ["signature"], known + "_n", SLAM_SHOWN)
 
 
-## `horde_slam` (the player who slammed): they know it now, and the line goes if it is up.
-func _on_pile_slam(slot: int) -> void:
+func _finish_line() -> String:
+	return "prompt.horde_teach_finish" if UiData.horde_switch("finish") else "prompt.horde_teach_slam"
+
+
+func _finish_known() -> String:
+	return "taught_juggle_finish" if UiData.horde_switch("finish") else "taught_juggle_slam"
+
+
+## `horde_slam`, or `horde_finish` (an aimed finish that is not the spike), for the player who did it: they know it now, and the line goes if it is up.
+func _on_pile_finish(slot: int) -> void:
 	var m: UiFighterModel = _pile_human(slot)
 	if m == null:
 		return
-	UiPrefs.set_bool("taught_juggle_slam", true)
-	if m.teach == _pile_line(m, "prompt.horde_teach_slam"):
+	UiPrefs.set_bool(_finish_known(), true)
+	if m.teach == _pile_line(m, _finish_line()):
 		m.teach = ""
 		m.teach_left = 0.0
 
@@ -1281,7 +1291,10 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 		"horde_juggle":
 			_on_pile_juggle(int(d.get("attacker", -1)))
 		"horde_slam":
-			_on_pile_slam(int(d.get("attacker", -1)))
+			_on_pile_finish(int(d.get("attacker", -1)))
+		"horde_finish":
+			if str(d.get("source", "")) in ["B", "stick"]:   # chosen: a finish the juggle's cap forced on an ordinary blow, or a shot's, teaches nothing
+				_on_pile_finish(int(d.get("attacker", -1)))
 		"horde_charge":
 			if str(d.get("text", "")) == "start":
 				_on_pile_charge(actor)

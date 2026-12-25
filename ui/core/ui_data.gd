@@ -336,15 +336,18 @@ static func mode_teaching() -> Dictionary:
 	return ((_mode_pages.get("modes", {}) as Dictionary).get(name_mode, {}) as Dictionary)
 
 
-## A Pile-On switch of GD's rulings-2026-12-20 (data/fight/horde.json `juggle`, `beams`, `charge`: {"enabled": true}). A check sets it with set_feature("horde_juggle", ...).
+## A Pile-On switch of GD's rulings-2026-12-20 (data/fight/horde.json `juggle`, `beams`, `charge`: {"enabled": true}; "finish", §2a's aimed finish, sits inside `juggle` and needs it). A check sets it with set_feature("horde_juggle", ...).
 static func horde_switch(name: String) -> bool:
 	if _feature_override.has("horde_" + name):
 		return bool(_feature_override["horde_" + name])
 	var v = _horde_file().get(name)
+	if name == "finish":
+		var j = _horde_file().get("juggle")
+		v = (j as Dictionary).get("finish") if j is Dictionary and bool((j as Dictionary).get("enabled", false)) else null
 	return v is Dictionary and bool((v as Dictionary).get("enabled", false))
 
 
-## The how-to page the mode adds ({} when none). A line that `needs` a switch is there only while it is on, and a line with other words for a switch (`text_juggle`, `text_waves`) says those.
+## The how-to page the mode adds ({} when none). A line that `needs` a switch is there only while it is on, and a line with other words for a switch (`text_juggle`, `text_waves`, and `text_finish` with its keyboard `keys_finish`) says those.
 static func mode_page() -> Dictionary:
 	var page: Dictionary = mode_teaching().get("page", {})
 	if page.is_empty():
@@ -359,6 +362,9 @@ static func mode_page() -> Dictionary:
 			line["text"] = line["text_juggle"]
 		if line.has("text_waves") and host_waves():
 			line["text"] = line["text_waves"]
+		if line.has("text_finish") and horde_switch("finish"):
+			line["text"] = line["text_finish"]
+			line["keys"] = line["keys_finish"]
 		items.append(line)
 	var out: Dictionary = page.duplicate()
 	out["items"] = items
