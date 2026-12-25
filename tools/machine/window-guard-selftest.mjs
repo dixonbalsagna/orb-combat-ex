@@ -120,6 +120,8 @@ export async function run() {
       const probe = join(here, 'window-probe.ps1');
       const parse = spawnSync('powershell.exe', ['-NoProfile', '-Command', `$e=$null;$t=$null;[void][System.Management.Automation.Language.Parser]::ParseFile('${probe.replace(/\//g, '\\')}',[ref]$t,[ref]$e);if($e){$e|%{$_.Message};exit 1}`], { encoding: 'utf8' });
       check('window-probe.ps1 parses', parse.status === 0, parse.stdout);
+      const odd = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'selftest-parse'], { encoding: 'utf8', timeout: 60000 });
+      check('a title with curly quotes comes back whole (the probe writes UTF-8)', (() => { try { return JSON.parse(odd.stdout.trim()).t === '\u201c\u201d\u00e9'; } catch { return false; } })());
       const mon = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'monitors'], { encoding: 'utf8', timeout: 60000 });
       check('the monitors are read', /"w":\d+/.test(mon.stdout), mon.stdout + mon.stderr);
       const spec = join(tmp, 'spec.json');

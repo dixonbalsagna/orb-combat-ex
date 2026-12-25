@@ -15,6 +15,8 @@ param(
   [string]$Spec = ''
 )
 $ErrorActionPreference = 'Stop'
+# UTF-8 out. The result line carries window titles, and the console's code page turns a curly quote into a straight one, which breaks the JSON: any run failed while such a title was in front (2026-12-25).
+[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false)
 
 Add-Type -AssemblyName System.Windows.Forms
 Add-Type -TypeDefinition @'
@@ -181,7 +183,7 @@ switch ($Cmd) {
   'gpu' { Get-Gpu | ConvertTo-Json -Compress -Depth 4; break }
   'foreground' { Get-Foreground | ConvertTo-Json -Compress; break }
   'monitors' { ConvertTo-Json -Compress -InputObject @(Get-Monitors); break }
-  'selftest-parse' { 'ok'; break }
+  'selftest-parse' { ConvertTo-Json -Compress -InputObject @{ t = [string][char]0x201C + [char]0x201D + [char]0x00E9 }; break }   # a made-up title: what the self-test reads back
   'run' {
     $cfg = Get-Content -Raw -LiteralPath $Spec | ConvertFrom-Json
     $limit = [int]$cfg.limitS

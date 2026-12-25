@@ -208,7 +208,8 @@ function main(argv) {
     console.log(`window-guard: starting on a hidden desktop (limit ${limitS} s; idle: card ${pre.gpuMax}%, in front ${pre.fg ? pre.fg.exe : '?'})`);
     const r = ps('run', ['-Spec', specFile], (limitS + 90) * 1000);   // the probe ends the program at the limit itself; this is only a backstop
     const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
-    const res = line ? JSON.parse(line.slice(7)) : null;
+    let res = null;   // a line that does not parse is no result, so no reading; the line itself holds window titles and is never printed
+    try { res = line ? JSON.parse(line.slice(7)) : null; } catch { console.error('window-guard: the result line from window-probe.ps1 did not parse'); }
     const verdict = judge(res, { expectWindow: !argv.includes('--no-window-expected') });
     const proofFile = opt('--proof', join(process.env.ORB_RUN_DATA, `window-proof-${new Date().toISOString().replace(/[:.]/g, '-')}.json`));
     mkdirSync(resolve(proofFile, '..'), { recursive: true });
