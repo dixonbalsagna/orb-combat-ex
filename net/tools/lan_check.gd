@@ -543,6 +543,7 @@ func _outOfStep() -> Array:
 	var found: Array = [not r.lans[0].net.session.desync.is_empty(), not r.lans[1].net.session.desync.is_empty()]
 	var files: Array = [r.lans[0].desyncReport, r.lans[1].desyncReport]
 	var marked: bool = true
+	MatchRecorder.flush()   # a saved file is written by a worker thread
 	for fn in files:
 		var j = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(fn))) if fn != "" else null
 		marked = marked and j is Dictionary and (j.get("marks", []) as Array).any(func(m): return m is Dictionary and String(m.get("tag", "")) == "desync")
@@ -1192,6 +1193,7 @@ func _duelRun(pname: String, x: float) -> void:
 	var states: Array = [{}, {}]   # per PC: tick -> the two fighters' states after it, as it last ran
 	var sends: Array = [{}, {}]    # per PC: tick -> "who family" of a full send in it, as it last ran
 	var first: Array = [{}]        # the first match as it stood before Play again
+	var waited: Array = []         # the match-over files, before and after the second PC's card is up (the lan run)
 	var stage := func(S: SimState, t: int) -> void:
 		for w in DUEL_THROWS:
 			if t < int(w[0]) - 5 or t > int(w[1]) + 30:
@@ -1229,8 +1231,17 @@ func _duelRun(pname: String, x: float) -> void:
 				diff += 0 if hb[int(c[0])] == String(c[1]) else 1
 		first[0] = {"same": same, "diff": diff, "desync": not (sa.desync.is_empty() and sb.desync.is_empty()), "ended": SimCore.ended(lans[0].gameHost.S) and SimCore.ended(lans[1].gameHost.S),
 			"seed": lans[0].seed, "rollbacks": [sa.rollbacks, sb.rollbacks], "depth": maxi(sa.maxDepth, sb.maxDepth), "stalls": [sa.stalls, sb.stalls], "frame": sa.frame}
+		if pname == "lan":   # the match-over file: the first PC (no HUD) has its own; the second (told it has one) has none until its card is up, then one
+			var overs := func(l) -> int: return (l.saves as Array).filter(func(n): return String(n).contains("-over")).size()
+			var got: Array = [overs.call(lans[0]), overs.call(lans[1])]
+			for i in range(2):
+				lans[1].cardUp("over")
+				got.append(overs.call(lans[1]))
+			waited.append(got)
 	var see := func(lans, _p) -> void:
 		card[0] = lans[1].netState(lans[1].clock.call())
+		if pname == "lan":
+			lans[1].cardsTold = true
 	var r := _run(pname, true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": DUEL, "warnUntil": 240, "stage": stage, "note": note, "koAt": 1000, "again": [1600, 1640],
 		"throws": [[DUEL_THROWS[0]], [DUEL_THROWS[1]]], "at": {239: see, 1590: look}})
 	var m: Dictionary = card[0].get("match", {})
@@ -1253,6 +1264,8 @@ func _duelRun(pname: String, x: float) -> void:
 			"duel, %s: player %d throws player %d: one throw, the same on both PCs, and the other leaves at the same tick (first PC %s, second %s)" % [pname, int(w[3]) + 1, 2 - int(w[3]), str(got[0]), str(got[1])])
 	if pname != "lan":
 		ok(f.get("rollbacks", [0, 0])[0] > 0 and f.get("rollbacks", [0, 0])[1] > 0, "duel, %s: both PCs rolled back on the way (%s, at most %d ticks)" % [pname, str(f.get("rollbacks")), f.get("depth", 0)])
+	if pname == "lan":
+		ok(waited == [[1, 0, 1, 1]], "a network match-over file waits for its card where there is a HUD, and is written once (%s)" % str(waited))
 	var na: NetLan = r.lans[0]
 	var nb: NetLan = r.lans[1]
 	ok(na.rematches == 1 and nb.rematches == 1 and na.seed == nb.seed and na.seed != int(f.get("seed", na.seed)) and not na.gameHost.S.hordeOn and not nb.gameHost.S.hordeOn
@@ -1841,6 +1854,8 @@ func _init() -> void:
 	ok(st.foreignWhy == "build" and int(st.foreignAt) == -1 and st.foreignBuild == st.otherId and st.foreignHome == st.id and st.foreignRefusal == "build", "A-NET-05: a LAN save of another build, loaded from disk, is refused as \"build\" before its first tick, with both ids (%s, at %d; build %s, home %s; refusal %s)" % [st.foreignWhy, st.foreignAt, st.foreignBuild, st.foreignHome, st.foreignRefusal])
 	ok(st.bareWhy == "build", "A-NET-05: a LAN save with no stamp is refused by a stamped build (%s)" % st.bareWhy)
 	ok(bool(st.reportRefuses), "A-NET-05: the desync report's re-run (NetDesync.replayState) refuses the foreign save")
+	ok(bool(st.listed), "a network save's replay, its presses listed as the match goes, is the one reading the whole match back gives")
+	ok(st.pauseAt == [0, 0, 1, 1],"a network pause's file waits for its card: none in the first two paused frames, one from the third (%s)" % str(st.pauseAt))
 	print("  A-NET-05, stamp %s: files %s; own play %s; foreign %s at %d (build %s, home %s); no stamp %s" % [st.id, str(st.files), str(st.ownWhy), st.foreignWhy, st.foreignAt, st.foreignBuild, st.foreignHome, st.bareWhy])
 	for together in [false, true]:
 		var hr: Dictionary = _hashRows(saveTo, together, false)
@@ -1935,18 +1950,27 @@ func _stampRows(dir: String, blind: bool) -> Dictionary:
 	SimReplay._bid = String(stamp.id)
 	SimReplay.blindBuild = blind
 	var out := {"id": stamp.id, "otherId": other, "ticks": 0, "named": true, "names": true, "ownOk": true, "ownWhy": [], "ids": [], "files": [],
-		"foreignWhy": "", "foreignAt": -2, "foreignBuild": "", "foreignHome": "", "foreignRefusal": "", "foreignOk": false, "foreignTo": -1, "bareWhy": "", "reportRefuses": false}
+		"foreignWhy": "", "foreignAt": -2, "foreignBuild": "", "foreignHome": "", "foreignRefusal": "", "foreignOk": false, "foreignTo": -1, "bareWhy": "", "reportRefuses": false, "pauseAt": [], "listed": true}
 	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"pure": true, "saveDir": dir})
 	var docs: Array = []
 	for k in range(2):
 		var fn: String = r.lans[k].save("test")
+		MatchRecorder.flush()
 		out.files.append(fn)
-		var d = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(fn))) if fn != "" else null
+		var d= JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(fn))) if fn != "" else null
 		if not (d is Dictionary) or not (d.get("replay") is Dictionary):
 			out.named = false
 			out.ownOk = false
 			continue
 		docs.append(d)
+		# The file's replay (header made once, presses listed as the ticks became final) is the one reading the whole match back gives.
+		var l: NetLan = r.lans[k]
+		var all: Dictionary = JSON.parse_string(JSON.stringify(NetDesync.replayOf(l.net.session, {"seed": l.seed, "setup": l.gameHost.setup_used, "ai": l.ai()}, l.net.session.finalTo)))
+		var own: Dictionary = (d.replay as Dictionary).duplicate()
+		for key in ["checkpoints", "final"]:   # (the save adds these two itself)
+			all.erase(key)
+			own.erase(key)
+		out.listed = out.listed and not (all.inputs as Array).is_empty() and JSON.stringify(all) == JSON.stringify(own)
 		out.ids.append([String((d.build as Dictionary).get("id", "")), String(d.replay.get("build", ""))])
 		var b: Dictionary = d.build
 		out.named = out.named and String(b.get("id", "")) == String(stamp.id) and String(b.get("commit", "")) == String(stamp.commit) and b.get("lan") == true and String(d.replay.get("build", "")) == String(stamp.id)
@@ -1979,6 +2003,19 @@ func _stampRows(dir: String, blind: bool) -> Dictionary:
 		var bare: Dictionary = docs[0].duplicate(true)
 		bare.replay.erase("build")
 		out.bareWhy = String(SimReplay.play(bare.replay).reason)
+	# The pause file waits for the card: nothing in the first two paused frames, one file from the third.
+	var l0: NetLan = r.lans[0]
+	l0._pauseSaved = false
+	l0._pauseFrames = 0
+	var had: int = l0.saves.size()
+	var at: Array = []
+	for i in range(4):
+		l0.idle()
+		at.append(l0.saves.size() - had)
+	MatchRecorder.flush()
+	for i in range(had, l0.saves.size()):
+		DirAccess.remove_absolute(dir.path_join(String(l0.saves[i])))
+	out.pauseAt = at
 	for fn in out.files:
 		if String(fn) != "":
 			DirAccess.remove_absolute(dir.path_join(String(fn)))
@@ -2007,7 +2044,8 @@ func _hashRows(dir: String, together: bool, live: bool) -> Dictionary:
 		var us: int = 0
 		for k in range(2):
 			var fn: String = r.lans[k].save("test")
-			var d = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(fn))) if fn != "" else null
+			MatchRecorder.flush()
+			var d =JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(fn))) if fn != "" else null
 			DirAccess.remove_absolute(dir.path_join(fn))
 			mine.append(JSON.stringify(d.replay) if d is Dictionary else "")
 			if d is Dictionary:
@@ -2037,8 +2075,9 @@ func _savedPlay(r: Dictionary, dir: String, mutate: Callable = Callable()) -> Di
 	var files: Array = []
 	for k in range(2):
 		var fn: String = r.lans[k].save("test")
+		MatchRecorder.flush()
 		files.append(fn)
-		var j = JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(fn))) if fn != "" else null
+		var j= JSON.parse_string(FileAccess.get_file_as_string(dir.path_join(fn))) if fn != "" else null
 		docs.append(j)
 	var out := {"ok": true, "same": true, "n": 0, "finals": 0, "reasons": [], "toggles": [], "files": files}
 	for d in docs:

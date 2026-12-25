@@ -137,6 +137,11 @@ var pressAt: int = -1          # tests: --lan-press-f9-at=T sends a real F9 pres
 var reportBanner: bool = true  # the game's own notice of a report; off when UI's report-this shows its own (the kit)
 var _savedOver: bool = false
 var _pauseSaved: bool = false
+var _pauseFrames: int = 0       # paused frames so far in this pause: its file waits for the card to be on the screen
+var cardsTold: bool = false     # the HUD says when a card is up (cardUp): the match-over file then waits for its card
+var _overFrames: int = 0        # frames since the end was sure, with no card yet
+const PAUSE_CARD_FRAMES := 3
+const OVER_CARD_FRAMES := 1200  # a card that never comes (another screen over it) does not keep the file from being written
 var _noticeMs: float = -1.0
 var followInIdle: bool = true # tests only: off for the negative control (a pause's rollback leaves S holding fight 0)
 var viewFight: int = -1        # the fight the last tick, pause or frame end left in S: what the game draws
@@ -275,6 +280,10 @@ func tick(i: SimIntent) -> bool:
 			ownLiveWrong += 1
 	_notice(now, S)
 	_pauseSaved = false
+	_pauseFrames = 0
+	if not saveOff and net.session != null:
+		_listPresses(net.session, net.session.finalTo)   # a tick or two a frame, so that no save has the whole match to read
+		_header()                                        # ... and its header, once
 	if pressAt >= 0 and net.session != null and net.session.frame >= pressAt:
 		pressAt = -1
 		for down in [true, false]:
@@ -433,8 +442,10 @@ func idle() -> void:
 		_follow(gameHost.S)   # a pause runs a rollback the other PC's late inputs call for, and the re-run's step leaves fight 0 in S
 	_lastTickAt = -1.0   # a pause isn't a slow frame
 	if not _pauseSaved and begun():   # (a match that hasn't run a tick has nothing to keep)
-		_pauseSaved = true
-		save("pause")   # once on entering each pause: Orb pauses to write a note
+		_pauseFrames += 1
+		if _pauseFrames >= PAUSE_CARD_FRAMES:
+			_pauseSaved = true
+			save("pause")   # once on entering each pause, when its card is up: Orb pauses to write a note
 	_report(now)
 
 
@@ -625,8 +636,9 @@ func _report(now: float) -> void:
 	elif SimCore.ended(gameHost.S):
 		_say("The match is over. Close both windows")
 		if not _savedOver and overSure():   # (an end still a guess would use up the one save)
-			_savedOver = true
-			save("over")
+			_overFrames += 1
+			if not cardsTold or _overFrames >= OVER_CARD_FRAMES:   # with a HUD the file waits for the match-over card (cardUp)
+				_saveOverNow()
 	elif two and bodyAt(gameHost.S, NetSession.slotNow(gameHost.S, SLOTS2[local])).out:
 		_say("You're out. Your partner fights on")
 	elif droppedAt >= 0:
@@ -1095,9 +1107,24 @@ func play_again() -> void:
 	wantAgain = true
 
 
+## The match-over card is on the screen (the HUD, two frames after it came up): its file.
+func cardUp(reason: String) -> void:
+	if reason == "over" and net != null and net.session != null and gameHost.S != null and SimCore.ended(gameHost.S) and overSure():
+		_saveOverNow()
+
+
+func _saveOverNow() -> void:
+	if not _savedOver:
+		_savedOver = true
+		save("over")
+
+
 ## Back to menu (and the pause card's Main menu and Quit): say bye for a moment, then close. The other PC shows friend_left; mid-match
 ## the computer takes this side there.
 func leave() -> void:
+	if cardsTold and _overFrames > 0:
+		_saveOverNow()      # left before the card came: the file is still kept
+	MatchRecorder.flush()   # leaving a match waits for its files
 	if net != null and _byeLeft < 0:
 		_byeLeft = BYE_FRAMES
 	_cancelled = true
@@ -1173,6 +1200,8 @@ func _rematchOpen() -> void:
 	desyncReport = ""
 	_savedOver = false
 	_pauseSaved = false
+	_pauseFrames = 0
+	_overFrames = 0
 	_noticeMs = -1.0
 	_lastTickAt = -1.0
 	marks = []
@@ -1191,6 +1220,9 @@ func accept_warning() -> void:
 
 
 func cancel() -> void:
+	if cardsTold and _overFrames > 0:
+		_saveOverNow()
+	MatchRecorder.flush()
 	_cancelled = true
 	if online != null and net == null:
 		online.close()
@@ -1227,6 +1259,44 @@ func report(tag: String = "", note: String = "") -> String:
 	return f
 
 
+## The final ticks' presses as a replay lists them (NetDesync.replayOf's entries, in its order), added to as ticks become final: reading the whole match back at a save held the game's thread longer the
+## longer the match (about 55 ms at minute 3). An entry is never changed once it is here: a final tick's inputs do not change.
+var _pressLog: Array = []
+var _pressTo: int = 0             # every tick below it is in the list
+var _pressLast: Array = []        # per player: [packed, second word] as last listed
+var _pressOf: NetSession = null   # the session the list is of (the next match starts a new one)
+var _head: Dictionary = {}        # the replay's header for that session, made once: making it at each save cost about 7 ms (the data's hash)
+var _headOf: NetSession = null
+
+func _header() -> Dictionary:
+	if net.session != _headOf:
+		_headOf = net.session
+		_head = SimReplay.header(seed, gameHost.setup_used, ai(), 0)
+	return _head
+
+func _listPresses(sess: NetSession, upto: int) -> void:
+	if sess != _pressOf:
+		_pressOf = sess
+		_pressLog = []
+		_pressTo = 0
+		_pressLast = []
+		for k in range(sess.players):
+			_pressLast.append([-1, 0])
+	while _pressTo < upto:
+		for k in range(sess.players):
+			var p: int = sess.confirmedInput(k, _pressTo)
+			var w: int = int(sess.words[k].get(_pressTo, 0))
+			var last: Array = _pressLast[k]
+			if p != last[0] or w != last[1]:
+				var entry: Array = [_pressTo, int(sess.slotOf[k]) if not sess.slotOf.is_empty() else k] + SimReplay.split(p)
+				if w != 0:
+					entry.append(w)
+				_pressLog.append(entry)
+				last[0] = p
+				last[1] = w
+		_pressTo += 1
+
+
 ## The match as a file (see the top). reason: over, pause, quit, report, test. Returns the file's name, or "".
 func save(reason: String) -> String:
 	if saveOff:
@@ -1236,14 +1306,22 @@ func save(reason: String) -> String:
 	var sess: NetSession = net.session
 	var S: SimState = gameHost.S
 	var upto: int = sess.finalTo
-	var rp: Dictionary = NetDesync.replayOf(sess, {"seed": seed, "setup": gameHost.setup_used, "ai": ai()}, upto)
+	_listPresses(sess, upto)   # (all but the last few ticks are listed already)
+	var rp: Dictionary = _header().duplicate(true)
+	rp.ticks = upto
+	rp.inputs = _pressLog.duplicate()   # the list's own copy; the entries themselves never change
+	rp.toggles = NetDesync.togglesOf(sess.aiFrom, rp.ai, upto, sess.slotOf)
 	var cps: Array = []
 	sess.hashesDone()   # the checkpoint hashes run on a worker thread (NetSession._hashLater)
 	for c in sess.hashFinal:
 		if int(c[0]) <= upto:
 			cps.append([int(c[0]), String(c[1])])
 	rp.checkpoints = cps
-	rp.final = SimHash.stateHash(S).gameplay if upto == sess.frame else ""   # S is the state after `frame` ticks: the confirmed one when nothing is predicted
+	# S is the state after `frame` ticks: the confirmed one when nothing is predicted. Its numbers are collected here and the worker makes the hash of them (MatchRecorder, as for a solo match's file).
+	var vals: Array = []
+	if upto == sess.frame:
+		vals = SimStage.collect(S) if S.stage != null else SimHash.collect(S, "gameplay")
+	rp.final = ""
 	var su: Dictionary = gameHost.setup_used
 	var doc := {
 		"kind": "orb-lan-match",
@@ -1266,17 +1344,16 @@ func save(reason: String) -> String:
 	var name: String = "lan-%s-%s-%s-%s" % [commit if commit != "" else "dev", doc.pc, stamp, reason]
 	var fname: String = name + ".json"
 	var n: int = 2
-	while FileAccess.file_exists(dir.path_join(fname)):
+	while saves.has(fname) or FileAccess.file_exists(dir.path_join(fname)):   # a name given to a file still being written is taken too
 		fname = "%s-%d.json" % [name, n]
 		n += 1
-	var f := FileAccess.open(dir.path_join(fname), FileAccess.WRITE)
-	if f == null:
+	if not DirAccess.dir_exists_absolute(dir):
 		_note("could not save %s" % fname)
 		return ""
-	f.store_string(JSON.stringify(doc))
-	f.close()
+	# The text and the write are the worker's (beside the name, then renamed onto it), so the game's thread, and with it the link's timing, is not held. One that fails is told to the player (take_failures).
+	MatchRecorder.queue(MatchRecorder.write_doc.bind(doc, dir, fname, vals, false))
 	saves.append(fname)
-	_note("saved %s: the replay to tick %d, %d checkpoints, final %s" % [fname, upto, cps.size(), "yes" if rp.final != "" else "no (checkpoints only)"])
+	_note("saved %s: the replay to tick %d, %d checkpoints, final %s" % [fname, upto, cps.size(), "yes" if not vals.is_empty() else "no (checkpoints only)"])
 	return fname
 
 
