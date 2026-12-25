@@ -390,6 +390,10 @@
           "type": "object", "required": ["timber", "concrete", "steel"], "additionalProperties": false,
           "properties": {"timber": {"$ref": "#/$defs/layerSound"}, "concrete": {"$ref": "#/$defs/layerSound"}, "steel": {"$ref": "#/$defs/layerSound"}}
         },
+        "turn": {
+          "type": "object", "required": ["enabled", "silent_below", "sound", "db", "pitch", "priority", "cls", "cap"], "additionalProperties": false,
+          "properties": {"enabled": {"type": "boolean"}, "silent_below": {"type": "number", "minimum": 0}, "sound": {"type": "string", "minLength": 1}, "db": {"type": "number"}, "pitch": {"type": "number", "exclusiveMinimum": 0}, "priority": {"type": "integer"}, "cls": {"type": "string", "minLength": 1}, "cap": {"type": "integer", "minimum": 1}}
+        },
         "roof": {
           "type": "object", "required": ["enabled", "min_speed", "ref_speed", "stopped_below", "above", "cooldown_ticks", "db", "material_db", "thud", "thud_pitch", "priority", "cls", "cap"], "additionalProperties": false,
           "properties": {"enabled": {"type": "boolean"}, "min_speed": {"type": "number", "exclusiveMinimum": 0}, "ref_speed": {"type": "number", "exclusiveMinimum": 0}, "stopped_below": {"type": "number", "minimum": 0}, "above": {"type": "number", "exclusiveMinimum": 0}, "cooldown_ticks": {"type": "integer", "minimum": 0}, "db": {"type": "number"}, "material_db": {"type": "number"}, "thud": {"type": "string", "minLength": 1}, "thud_pitch": {"type": "number", "exclusiveMinimum": 0}, "priority": {"type": "integer"}, "cls": {"type": "string", "minLength": 1}, "cap": {"type": "integer", "minimum": 1}, "caption": {"type": "string"}}

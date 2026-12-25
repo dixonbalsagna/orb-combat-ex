@@ -68,6 +68,7 @@ func consume(S: SimState, events: Array, out: Array) -> void:
 	if buildings_enabled():
 		_buildings(S, events, out)
 		_roofs(S, out)
+	_wall_meets(S, events, out)
 	_rubble(S, out)
 	if wind_enabled():
 		_wind(S, events, out)
@@ -218,6 +219,22 @@ func _material(S: SimState, M: Dictionary, material: String, x: float, y: float,
 
 func _pack(S: SimState, actor: int) -> bool:
 	return actor >= 0 and actor < S.fighters.size() and SimMeet.isPack(S.fighters[actor])
+
+
+## A flight or a dash that meets a wall turns up it (Simulation's event wall_meet: x, y, amount the speed it came with; docs/audio/friends-sound.md):
+## one soft thud, by the speed, under body.turn. A walk into a wall stops and says nothing, and anything slower than silent_below is silent too.
+func _wall_meets(S: SimState, events: Array, out: Array) -> void:
+	var M: Dictionary = cfg.get("body", {})
+	var R: Dictionary = M.get("turn", {})
+	if R.is_empty() or not bool(M.get("enabled", false)) or not bool(R.get("enabled", false)):
+		return
+	var met: Array = events.filter(func(e): return String(e.type) == "wall_meet" and float(e.amount) >= float(R.silent_below))
+	met.sort_custom(func(a, b): return float(a.amount) > float(b.amount) if float(a.amount) != float(b.amount) else int(a.actor) < int(b.actor))
+	for e in met.slice(0, int(M.max_per_tick)):
+		var doublings: float = log(float(e.amount) / float(M.ref_speed)) / log(2.0)
+		var db: float = float(R.db) + clampf(float(M.db_per_doubling) * doublings, float(M.speed_db_min), float(M.speed_db_max)) + (float(M.pack_db) if _pack(S, int(e.actor)) else 0.0)
+		var pitch: float = float(R.pitch) * clampf(1.0 + float(M.pitch_per_doubling) * doublings, float(M.pitch_min), float(M.pitch_max))
+		out.append(cues.make_cue(String(R.sound), float(e.x), float(e.y), db, pitch, int(R.priority), "Sfx", String(R.cls), int(R.cap), "", S))
 
 
 # ---- a sent body comes down on a roof

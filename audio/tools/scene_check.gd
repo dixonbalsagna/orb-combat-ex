@@ -285,8 +285,24 @@ func _bodies() -> void:
 	M.tick += 100
 	var old: Array = scene_cues(M, cm, [ev("building_hit", 0.0, {"outcome": "punch", "h": 300.0, "amount": 1.0})])
 	ok(_sounds(old) == "build.hit", "an older building_hit (no class) is the one crash it was")
+	# a flight or a dash that meets a wall (wall_meet, staged: Simulation's event is not in this build yet)
+	var wall := func(spd: float, actor: int = 0) -> Ev: return ev("wall_meet", 0.0, {"amount": spd, "actor": float(actor), "y": 0.0})
+	var turn := func(events: Array) -> Array:
+		M.tick += 100
+		return scene_cues(M, cm, events).filter(func(c): return c.group != "wind")
+	var at: Array = [turn.call([wall.call(430.0)]), turn.call([wall.call(1032.0)]), turn.call([wall.call(3500.0)])]
+	var one: bool = at.all(func(a): return a.size() == 1 and a[0].sound == "grip.thud" and a[0].cls == "build.turn")
+	ok(one and at[0][0].gain_db < at[1][0].gain_db - 1.5 and at[1][0].gain_db < at[2][0].gain_db - 1.5 and at[2][0].pitch < at[0][0].pitch - 0.02 and turn.call([wall.call(250.0)]).is_empty(), "meeting a wall is one soft thud, louder and lower with the speed (%s), and nothing when it barely moves" % ", ".join(at.map(func(a): return "%.1f dB" % a[0].gain_db if a.size() > 0 else "-")))
+	var body_before = M.fighters[1].hd
+	M.fighters[1].hd = SimState.HordeBody.new()
+	M.fighters[1].hd.kind = 1
+	var small: Array = turn.call([wall.call(1032.0, 1)])
+	M.fighters[1].hd = body_before
+	var crowd: Array = turn.call([wall.call(500.0, 2), wall.call(600.0, 3), wall.call(900.0, 4), wall.call(700.0, 5), wall.call(800.0, 6)])
+	ok(one and small.size() == 1 and absf((small[0].gain_db - at[1][0].gain_db) - float(B.pack_db)) < 2.5 and crowd.size() == mini(5, int(B.max_per_tick)) and crowd[0].gain_db > crowd[-1].gain_db - 2.0, "a pack body's is quieter, and a crowd in one tick is at most %d" % int(B.max_per_tick))
 	cm.scene.cfg.body["enabled"] = false
 	M.tick += 100
+	ok(turn.call([wall.call(1032.0)]).is_empty(), "with the body sounds off the wall says nothing")
 	var off: Array = scene_cues(M, cm, [_meet("through", 1, 1800.0, -1.0, 1)]).filter(func(c): return c.group != "wind")
 	cm.scene.cfg.body["enabled"] = true
 	ok(off.is_empty(), "with the body sounds off a meeting is silent (and not the old crash on top)")

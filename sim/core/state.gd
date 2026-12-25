@@ -88,6 +88,7 @@ var intro := IntroState.new()         # the intro phase (sim/core/intro.gd): the
 var depthOn: bool = false             # fight lanes: depth is physical (the director's depth.json switch, or the setup's "depth"); off until L4
 var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/fight/rings.json's switch, or the setup's "rings", in a match of two fights on a field world
 var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off
+var wayOverOn: bool = false           # ... and a flight or a dash turns up a wall (SimFighter.wallTurn): depth.json's "wayOver", or the setup's
 var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
 var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
 var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
@@ -1399,6 +1400,9 @@ class Fighter:
 	var wallIn: int = 0          # the way out of a building (SimFighter.wayOut, only with the walls on): 0 none; -1 knocked or thrown, not yet checked clear; inside one after that, 1 and the live ticks he has been able to move there
 	var wallSide: int = 0        # ... the side along the line he is making for in it (-1 or 1; 0 none yet)
 	var wallTurns: int = 0       # ... and the times he has turned back since the walk-out could start. All three hashed only while wallIn is above 0
+	var turnDir: int = 0         # the turn up a wall (SimFighter.wallTurn, only with S.wayOverOn): 0 none; the way along the line he was going (-1 or 1), doubled once its touch is told
+	var turnB: int = -1          # ... the building
+	var turnV: float = 0.0       # ... the speed he met it with; under 0, a hit has ended it (SimDamage.hurt). All three hashed only while turnDir isn't 0
 
 
 ## A rush toward a fighter ({tgt, off, end}) or toward a point ({px, py, end}).

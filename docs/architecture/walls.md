@@ -47,6 +47,21 @@ A body can end up inside one: a knock that leaves it there, a swing, a rush that
 
 Numbers: `data/combat/depth.json` `wayOut`.
 
+## The turn up a wall (`SimFighter.wallTurn`; the EP's rule, 2026-12-25)
+
+A flight or a dash is never stopped dead by a wall: it turns up the face and over. A walk still stops. A switch under the walls': `data/combat/depth.json` `wayOver.enabled` (off on main), or a setup's `"wayOver"`; `S.wayOverOn` needs `S.wallsOn`. Off, the walls are as above.
+
+- **Who:** a body in free flight that a player drives. Not the computer's fighters or the pack (their director's `DirWalls.steer` already climbs, with `clearBh` to spare over the roof), not a rush (attacks already arc over), not a body sent or thrown, not with depth on.
+- **A walk** is feet within half a body of the floor with the dash not held. Anything else is flying.
+- **The head start:** it begins `leadTicks` of travel before the face and the velocity comes round as the face nears, `ease` a tick. A low house is cleared short of its face; a tower is run up.
+- **It never starts early past anyone** who is ahead, nearer than the look-ahead and level with the body, so a dash at someone in front of a wall still reaches them.
+- **The stick steers all the time.** Toward the wall, at rest or shallower than 45 degrees below level: up. Steeper than that: down, and at the foot the body stands. That is the one place a flight may end against a wall.
+- **Over the edge** it is level again at the speed it came at, less the share kept (`keep`, 0.85). A taller building next in the row takes the climb on.
+- **It ends where the body is, with no speed kept,** on a charge, a hit, a stun, a lock (a grab, an exchange), a beam's hold, a stick away from the wall, or the building falling. A launch or a rush keeps its own velocity. A charge begun in the climb holds the body beside the face.
+- **One event,** `wall_meet` (`fx-events.md`), for dust and sound.
+- It only sets the velocity before the step; the contact above stays behind it, so it can't carry a body through a face.
+- State: `turnDir`, `turnB`, `turnV`, hashed only while `turnDir` isn't 0; Netcode's `desync.gd` lists them.
+
 ## Later: holes as doors, and breaking out (the EP, 2026-12-25; not built)
 
 For after the next copy, with World and Encounter:

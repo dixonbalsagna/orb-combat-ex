@@ -190,6 +190,7 @@ static func _mHead(J: MatchJob) -> void:
 	S.meetOn = SimMeet.onFor(setup)   # the projectile meeting: data/fight/meet.json, or the setup's "meet" (sim/core/meet.gd); before the world is
 	# made, since with it on the buildings' index takes those across the fighters' line (WorldStructures.inBand)
 	S.wallsOn = setup.get("walls", SimDepth.walls()) == true   # ADR 0015, buildings collide: depth.json's "walls", or the setup's own for this match; before the world is made, since the buildings' index reads it (WorldStructures.inBand)
+	S.wayOverOn = S.wallsOn and setup.get("wayOver", SimDepth.wayOver()) == true   # the turn up a wall (SimFighter.wallTurn), only with the walls: depth.json's "wayOver", or the setup's
 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
 	S.frame0 = null
 	S.swing = null

@@ -654,6 +654,188 @@ static func wayOut(S: SimState, f, x0: float, y0: float) -> bool:
 	return true
 
 
+## The turn up a wall (ADR 0015; the EP's rule of 2026-12-25; data/combat/depth.json wayOver; docs/architecture/walls.md),
+## only with S.wayOverOn and depth off, for a body a player drives (the computer and the pack climb by their director's own
+## steer). A flight or a dash that comes to a building's side is not stopped at it: its speed turns up the face, over the
+## edge, and goes on level. A walk (feet within half a body of the floor, the dash not held) is
+## left to contactLine, which stops it. It starts wayOver.leadTicks of travel before the face and comes round as the face
+## nears, so nothing jerks; a low house is cleared short of its face, a tower is run up. The stick steers all the time: over
+## 45 degrees below level runs him down to the foot (the one place a flight may end against a wall); away from the wall,
+## a charge, a hit, a grab, a beam's hold or the building falling ends it where he is, with no speed kept. It only sets his
+## velocity, before the step moves him: contactLine stays behind it, so nothing here can carry him through a face.
+static var turnBlind: int = 0   # tests only (walls_check --negative-control): 1, nothing turns
+
+
+static func wallTurn(S: SimState, f, i: SimIntent, held: float, pvx: float, pvy: float, dt: float) -> void:
+	if turnBlind == 1 or S.depthOn:
+		return
+	if f.ai != null or (S.hordeOn and f.hd != null and f.hd.kind != 0):   # the computer's and the pack's climb is their director's
+		if f.turnDir != 0:
+			wallTurnForget(f)   # a seat the computer took over mid-climb
+		return
+	if held < 1.0:   # a beam's hold, or a charge in place, pins him
+		wallTurnDrop(f)
+		return
+	var down: bool = i.my < -SimDepth.outDead and -i.my > absf(i.mx)   # steeper than 45 degrees below level
+	if f.turnDir == 0 and not _turnStart(S, f, i, down, dt):
+		return
+	var dir: float = 1.0 if f.turnDir > 0 else -1.0
+	var b = S.buildings[f.turnB]
+	if not b.alive:   # it fell
+		wallTurnDrop(f)
+		return
+	var need: float = _roof(S, b) - f.y
+	var away: bool = i.mx * dir < -SimDepth.outDead
+	if need <= 0.0:
+		if down or away:   # over the roof there's no wall left: the stick has him, onto the roof or off the way he asks
+			wallTurnForget(f)
+		else:
+			_turnLevel(S, f, i, dir, pvx, pvy, dt)
+		return
+	if away:
+		wallTurnDrop(f)
+		return
+	var lead: float = maxf(f.turnV * float(SimDepth.overLead) * dt, SimDepth.rx)
+	var face: Dictionary = _turnFace(S, f, dir, maxf(lead, 2.0 * SimDepth.BH), 0.0)
+	if face.is_empty():   # no longer before him
+		wallTurnForget(f)
+		return
+	f.turnB = int(face.b)
+	var d: float = absf(SimWrap.sdx(f.x, float(face.x)))
+	var s: float = clampf(1.0 - d / lead, 0.0, 1.0)   # how far round he has come: none a lead away, all of it at the face
+	var v: float = maxf(maxf(f.turnV * (1.0 - (1.0 - SimDepth.overKeep) * s), SimDepth.overLeast), SimDetMath.hypot(f.vx, f.vy) * SimDepth.overKeep)
+	# where he wants to go: from his stick's way (level with the stick at rest) round to straight up, or down
+	var sx: float = maxf(i.mx * dir, 0.0)
+	var sy: float = i.my if down else maxf(i.my, 0.0)
+	if sx <= SimDepth.outDead and absf(sy) <= SimDepth.outDead:
+		sx = 1.0
+		sy = 0.0
+	var sl: float = SimDetMath.hypot(sx, sy)
+	var ax: float = sx / sl * (1.0 - s)
+	var ay: float = sy / sl * (1.0 - s) + (-s if down else s)
+	var al: float = SimDetMath.hypot(ax, ay)
+	if al < 0.000001:
+		ax = 0.0
+		ay = -1.0 if down else 1.0
+	else:
+		ax /= al
+		ay /= al
+	var px: float = maxf(pvx * dir, 0.0)   # ... eased from the way he was going
+	var pl: float = SimDetMath.hypot(px, pvy)
+	if pl > 1.0:
+		ax = px / pl + (ax - px / pl) * SimDepth.overEase
+		ay = pvy / pl + (ay - pvy / pl) * SimDepth.overEase
+		al = SimDetMath.hypot(ax, ay)
+		if al > 0.000001:
+			ax /= al
+			ay /= al
+	var vx: float = ax * v
+	var vy: float = ay * v
+	if down:
+		var above: float = f.y - _turnUnder(S, f)
+		if above <= 1.0:   # at the foot: he stands against it
+			wallTurnForget(f)
+			f.vx = 0.0
+			f.vy = 0.0
+			return
+		vy = maxf(vy, -above / dt)
+	else:
+		vy = minf(vy, maxf(need / (2.0 * dt), 0.5 * SimDepth.overLeast))   # the top: he eases over it
+	f.vx = dir * vx
+	f.vy = vy
+	if absi(f.turnDir) == 1 and (d <= SimDepth.overTouch or need <= vy * dt):   # the touch, told once
+		f.turnDir *= 2
+		SimFx.wallMeet(S, f, SimWrap.wrap(float(face.x) + dir * SimDepth.rx), f.y + SimDepth.ry, int(dir), f.turnV)
+
+
+## Over the roof: level again at the speed he came at (less the share kept), eased, not flung up. A taller building ahead
+## takes the climb on.
+static func _turnLevel(S: SimState, f, i: SimIntent, dir: float, pvx: float, pvy: float, dt: float) -> void:
+	if absi(f.turnDir) == 1:
+		f.turnDir *= 2
+		SimFx.wallMeet(S, f, f.x, f.y, int(dir), f.turnV)
+	var vt: float = maxf(maxf(f.turnV * SimDepth.overKeep, SimDepth.overLeast), f.vx * dir)
+	f.vx = pvx + (dir * vt - pvx) * SimDepth.overEase
+	var up: bool = i.my > SimDepth.outDead
+	if not up:
+		f.vy = pvy * (1.0 - SimDepth.overEase)
+	var further: Dictionary = _turnFace(S, f, dir, maxf(f.turnV * float(SimDepth.overLead) * dt, SimDepth.rx), 0.0)
+	if not further.is_empty():
+		f.turnB = int(further.b)
+	elif (up or absf(f.vy) < 0.25 * SimDepth.overLeast) and f.vx * dir >= 0.9 * vt:
+		wallTurnForget(f)
+
+
+## Does this tick start a climb? Flying (the dash held, or clear of the floor), going at a face that is within the head
+## start (or pushing at one he stands against), and the stick not leaving. Marks it and returns true.
+static func _turnStart(S: SimState, f, i: SimIntent, down: bool, dt: float) -> bool:
+	if f.y - _turnUnder(S, f) <= SimDepth.ry and (down or not i.dash):   # a walk stops; and with the stick down at the floor there's nothing to run down
+		return false
+	var way: float = 0.0
+	if absf(f.vx) > SimDepth.overStart:
+		way = 1.0 if f.vx > 0.0 else -1.0
+	elif absf(i.mx) > SimDepth.outDead:
+		way = 1.0 if i.mx > 0.0 else -1.0
+	if way == 0.0 or i.mx * way < -SimDepth.outDead:
+		return false
+	var look: float = maxf(absf(f.vx) * float(SimDepth.overLead) * dt, SimDepth.rx)
+	for o in S.fighters:   # never early past anyone who is ahead and level with him (the one he is flying at may be any of them)
+		if o == f or o.out:
+			continue
+		var od: float = SimWrap.sdx(f.x, o.x) * way
+		if od > 0.0 and od < look and absf(o.y - f.y) < 2.0 * SimDepth.BH:
+			look = maxf(od, SimDepth.rx)
+	var face: Dictionary = _turnFace(S, f, way, look, f.vy * float(SimDepth.overLead) * dt)
+	if face.is_empty():
+		return false
+	f.turnDir = int(way)
+	f.turnB = int(face.b)
+	f.turnV = SimDetMath.hypot(f.vx, f.vy)
+	return true
+
+
+## The first building's side his way meets within look units along the line, rising rise units over them, with its roof
+## still above his feet: the sweep's hit, or {} (a roof or an underside is not a wall, and a building he is inside is none).
+static func _turnFace(S: SimState, f, way: float, look: float, rise: float) -> Dictionary:
+	var tx: float = SimWrap.wrap(f.x + way * look)
+	var list: Array = WorldStructures.along(S, f.x, tx, SimDepth.rx)
+	if list.is_empty():
+		return {}
+	var h: Dictionary = WorldStructures.sweep(S, list, f.x, f.y, f.z, tx, f.y + rise, f.z, SimDepth.rx, SimDepth.ry, SimDepth.rz, true)
+	if not h.hit or h.face == "top" or h.face == "bottom":
+		return {}
+	if f.y >= _roof(S, S.buildings[h.b]):
+		return {}
+	return h
+
+
+static func _roof(S: SimState, b) -> float:
+	return WorldStructures.baseY(S, b) + WorldStructures.curH(b) + SimDepth.SKIN
+
+
+## The surface under him for the turn: the floor, or the roof he is on or over, so a walk along a roof is a walk.
+static func _turnUnder(S: SimState, f) -> float:
+	var under: float = floorFor(S, f, f.x, f.z)
+	var lie: Dictionary = WorldStructures.standingAt(S, f.x, f.y, f.z)
+	return maxf(under, float(lie.y)) if lie.kind == "roof" else under
+
+
+## End a climb where he is, keeping no speed. A launch or a rush has its own velocity and keeps it.
+static func wallTurnDrop(f) -> void:
+	if f.turnDir == 0:
+		return
+	wallTurnForget(f)
+	if f.rush == null and f.state != "launched" and f.state != "juggled":
+		f.vx = 0.0
+		f.vy = 0.0
+
+
+static func wallTurnForget(f) -> void:
+	f.turnDir = 0
+	f.turnB = -1
+	f.turnV = 0.0
+
+
 ## Forget the count of a way out (a body clear of every building, or sent or knocked: it counts again from nothing).
 static func wallsForget(f) -> void:
 	f.wallIn = 0
@@ -938,6 +1120,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 			f.meetB = -1   # the projectile meeting: out of flight, no face held
 			f.meetFace = 0
 	var i: SimIntent = f.input
+	if f.turnDir != 0 and (f.turnV < 0.0 or f.state != "free" or f.rush != null or i.charge or f.stunTicks > 0):
+		wallTurnDrop(f)   # a hit, a lock, a launch, a rush, a charge or a stun ends a climb up a wall
 	if S.brakeOn:
 		SimBrake.tick(S, f, dt)   # the air brake: a sent fighter who holds it slows, and has control back under a third of the send's speed
 	if S.fleeOn:
@@ -1021,6 +1205,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 			var hm: float = SimDir.holdMove(S, f)   # read once a step: the speed and the kick's steer both ask (the dense-city tick, docs/sim/pileon-tick-profile.md)
 			var sp: float = flightSpeed(S, f, i.dash, hm)
 			var k: float = 1.0 - SimDetMath.pow(0.0008, dt)
+			var pvx: float = f.vx   # the velocity he came into this step with (wallTurn eases from it)
+			var pvy: float = f.vy
 			if S.kickOn and hm == 1.0:
 				SimKick.move(S, f, i, sp, k)
 			else:
@@ -1032,6 +1218,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 			if S.slipOn:
 				SimPower.slip(f, i.dash)   # the slip's brake: a dash let go before tick 6 eases to the slip's speed (power.json dash.slip, off)
 			SimDir.arrive(S, f, dt)   # Encounter's arrival: the dash eases into striking distance, never through it (bands.arrive, off)
+			if S.wayOverOn:
+				wallTurn(S, f, i, hm, pvx, pvy, dt)   # a flight or a dash that comes to a wall turns up it
 			if S.wellOn:   # the well's draw (sim/core/well.gd): its own movement, not his speed, so it leaves nothing behind on the tick his stick moves
 				f.x = SimWrap.wrap(f.x + (f.vx + SimWell.drawX(S, f)) * dt)
 				f.y += (f.vy + SimWell.drawY(S, f)) * dt

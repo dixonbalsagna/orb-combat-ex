@@ -27,6 +27,10 @@ Listening: `listening-sheet.md`. Desktop settings and the proof: `desktop-sound.
 | `settings_action(act)`, after its guard | `AudioVoices.ui("back" if act == "close" else ("confirm" if act == "accept" else "move"))` |
 | `howto_action(act)`, after its guard | `AudioVoices.ui("back" if act == "close" else "move")` |
 
+## Meeting a wall (2026-12-25; only with walls on)
+
+A flight or a dash that meets a wall turns up it (Simulation's `wall_meet`). It is one soft thud, the grip's own (`grip.thud`, no new sound), louder and a little lower the faster it came; a pack body is 6 dB quieter, at most 3 a tick, no caption. A walk into a wall stops and says nothing. The numbers are `body.turn` in `scene_cues.json`, with the body block's speed steps.
+
 ## Rules for anyone adding sounds to the bank
 
 - `AudioBank.WARM_FIRST` must begin `impact.light`, `impact.light.lite` (`warm_async_check`, which is not in CI: run it by hand).

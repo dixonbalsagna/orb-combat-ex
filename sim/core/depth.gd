@@ -31,6 +31,13 @@ static var outSpeed: float = 0.0     # ... its pace, units a second
 static var outTurns: int = 0         # ... the times he may turn back and keep control
 static var outDead: float = 0.0      # ... a stick under this asks for no way
 static var outDrop: float = 0.0      # ... the most the ground past a face may fall under a body near the ground, units
+static var _over: bool = false       # the turn up a wall (SimFighter.wallTurn, only with the walls on; data "wayOver"): its switch
+static var overKeep: float = 1.0     # ... the share of the speed kept through it
+static var overLead: int = 0         # ... the head start: the turn begins this many ticks' travel before the face
+static var overEase: float = 1.0     # ... the share a tick the velocity comes round to where the turn wants it
+static var overLeast: float = 0.0    # ... the slowest climb, units a second
+static var overStart: float = 0.0    # ... slower than this toward the wall, with no stick toward it, nothing turns, units a second
+static var overTouch: float = 0.0    # ... how near the face the touch is told, units
 
 
 static func _ensure() -> void:
@@ -67,6 +74,20 @@ static func _ensure() -> void:
 	outTurns = int(_num("wayOut.turns", wo.get("turns"), true))
 	outDead = _num("wayOut.stickDead", wo.get("stickDead"), true)
 	outDrop = _num("wayOut.dropBh", wo.get("dropBh"), true) * BH
+	var wv = j.get("wayOver", {})
+	if not (wv is Dictionary):
+		_err("wayOver: must be a block")
+		wv = {}
+	var ov = wv.get("enabled", false)
+	if not (ov is bool):
+		_err("wayOver.enabled: must be true or false, got " + str(ov))
+	_over = ov is bool and ov
+	overKeep = _num("wayOver.keep", wv.get("keep"), false)
+	overLead = int(_num("wayOver.leadTicks", wv.get("leadTicks"), false))
+	overEase = _num("wayOver.ease", wv.get("ease"), false)
+	overLeast = _num("wayOver.leastBhPerSec", wv.get("leastBhPerSec"), false) * BH
+	overStart = _num("wayOver.startBhPerSec", wv.get("startBhPerSec"), true) * BH
+	overTouch = _num("wayOver.touchBh", wv.get("touchBh"), true) * BH
 	exempt = {}
 	var ce = j.get("capExempt", [])
 	if not (ce is Array):
@@ -101,6 +122,12 @@ static func enabled() -> bool:
 static func walls() -> bool:
 	_ensure()
 	return _walls
+
+
+## The turn up a wall ("wayOver".enabled), a switch under the walls'. A match's setup may set its own ("wayOver").
+static func wayOver() -> bool:
+	_ensure()
+	return _over
 
 
 static func dataHash() -> String:

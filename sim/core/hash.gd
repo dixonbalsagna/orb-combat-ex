@@ -106,6 +106,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 	out.append(S.depthOn)   # fight lanes (L0)
 	if S.wallsOn:   # ADR 0015, buildings collide: only when on, so a match with it off hashes as before
 		out.append(true)
+	if S.wayOverOn:   # the turn up a wall: only when on
+		out.append(3.0)
 	if S.meetOn:   # the projectile meeting: only when on
 		out.append(2.0)
 	if S.powerOn:   # one energy model (on in the data since sprint A1): only when on, so a match with it off hashes as before
@@ -200,6 +202,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 			out.append(float(f.wallZ))   # World: the wall's depth hold (only with brunt.json wallDepthHold on, so a match without it hashes as before)
 		if f.wallIn != 0:   # the way out of a building (SimFighter.wayOut): only while he is inside one, with the walls on
 			out.append(float(f.wallIn)); out.append(float(f.wallSide)); out.append(float(f.wallTurns))
+		if f.turnDir != 0:   # the turn up a wall (SimFighter.wallTurn): only while one runs
+			out.append(float(f.turnDir)); out.append(float(f.turnB)); out.append(f.turnV)
 		out.append(f.rally); out.append(float(f.rallied)); out.append(float(f.rallies)); out.append(float(f.rallyCool))
 		out.append(float(f.breathWear)); out.append(f.id)
 		out.append(f.sigReadyT)

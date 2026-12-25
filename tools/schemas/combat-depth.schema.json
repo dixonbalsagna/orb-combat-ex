@@ -22,6 +22,61 @@
       "type": "boolean",
       "description": "ADR 0015, buildings collide: the contact rule for every body, depth on or off; with depth off at the line's own depth (Simulation, sim/core/fighter.gd contactLine; sim/core/swing.gd's stop-short). A setup may set its own \"walls\". Optional: absent is off."
     },
+    "wayOver": {
+      "type": "object",
+      "required": [
+        "enabled",
+        "keep",
+        "leadTicks",
+        "ease",
+        "leastBhPerSec",
+        "startBhPerSec",
+        "touchBh"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "The turn up a wall, on or off (a setup may set its own \"wayOver\"). Read only with walls on."
+        },
+        "keep": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "The share of its speed a body keeps through the turn."
+        },
+        "leadTicks": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "The turn starts this many ticks' travel before the face."
+        },
+        "ease": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1,
+          "description": "The share a tick the velocity comes round to where the turn wants it."
+        },
+        "leastBhPerSec": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "description": "The slowest climb and the slowest pace over the edge, in body heights a second."
+        },
+        "startBhPerSec": {
+          "type": "number",
+          "minimum": 0,
+          "description": "Slower than this toward the wall, with no stick toward it, nothing turns, in body heights a second."
+        },
+        "touchBh": {
+          "type": "number",
+          "minimum": 0,
+          "description": "How near the face the wall_meet event is told, in body heights."
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "description": "Optional. A flight or a dash turns up a wall (Simulation, sim/core/fighter.gd wallTurn)."
+    },
     "wayOut": {
       "type": "object",
       "required": [

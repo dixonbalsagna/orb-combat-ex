@@ -26,6 +26,8 @@ static func hurt(S: SimState, f, amt: float, by, fam: String = "spread", kind: S
 	# Since S2 hp is a readout only (the HUD bar): it floors at 0, and wounds and finishers decide the match.
 	f.hp = f.hp - amt if SimWounds.HP_ENDS_MATCH else SimMathx.jmax(0.0, f.hp - amt)
 	f.hurtT = S.T
+	if f.turnDir != 0:   # a hit ends a climb up a wall (SimFighter.wallTurn drops it on his next step)
+		f.turnV = -1.0
 	if number:   # a hit (a blow or a shot, landed or blocked; not a landing or a collision): his second breath waits again
 		f.breathT = S.T
 	var region: int = -1

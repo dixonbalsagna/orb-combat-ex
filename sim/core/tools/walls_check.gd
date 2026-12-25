@@ -8,6 +8,8 @@ extends SceneTree
 ##   it holds its way out (one turn back), is otherwise walked out, never through a second building or off an edge, and a rush that starts
 ##   inside is not lifted to the roof
 ## - a building beside the line isn't met
+## - the turn up a wall (wayOver): a flight and a dash go over a house and a tower without stopping; the stick's rows (rest, 40 and
+##   over 45 degrees below, away); a charge, a hit and a fall end it with no speed kept; a walk still stops; off, the face stops
 ## - a swing toward a building beside a kept body is cut at the last clear angle, and refused below the asker's minimum
 ## - a swing the per-tick backstop stops leaves the swing tick's standing cache off
 ## - the swing's sweep (SimSwing.clearAngle) tests each building only on the steps that can reach it: over random bodies, pivots, sizes
@@ -22,7 +24,7 @@ extends SceneTree
 ## Ends on the verdict line "WALLS CHECK: N failed".
 
 var fails: int = 0
-const P7: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3, "walls": true, "depth": false}
+const P7: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3, "walls": true, "wayOver": false, "depth": false}   # (the turn's rows set wayOver themselves)
 
 
 func ok(c: bool, what: String) -> void:
@@ -628,11 +630,247 @@ func _sweepBound() -> void:
 	ok(worst <= SWEEP_LIMIT, "at the widest the line allows one clearAngle asks for at most %d building tests (%s; the bound %d)" % [worst, "; ".join(said), SWEEP_LIMIT])
 
 
+## ===================================================================== the turn up a wall
+## SimFighter.wallTurn (depth.json wayOver), through the whole step. A site: a building minH to maxH tall with open air to its
+## left, the ground there under the flight's line and level up to the face, and nothing taller just past it. [the state, the
+## building's index, the x where its left face stops a body]
+func _turnSite(minH: float, maxH: float) -> Array:
+	for planet in [7, 12, 4, 3, 9, 21]:
+		var su: Dictionary = P7.duplicate()
+		su["planet"] = planet
+		su["wayOver"] = true
+		var S := _new(su)
+		for i in range(S.buildings.size()):
+			var b = S.buildings[i]
+			var h: float = WorldStructures.curH(b)
+			if not b.alive or h < minH or h >= maxH or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+				continue
+			var face: float = SimWrap.wrap(b.x + SimBox.lo - SimDepth.SKIN)
+			var base: float = WorldStructures.baseY(S, b)
+			var from: float = SimWrap.wrap(face - 700.0)
+			var y: float = base + 100.0
+			var high: bool = false
+			for back in [700.0, 500.0, 300.0, 120.0]:
+				high = high or WorldTerrain.groundY(S, SimWrap.wrap(face - back)) > y - 20.0
+			if high or _inside(S, from, y):
+				continue
+			var g0: float = WorldTerrain.groundY(S, SimWrap.wrap(face - 120.0))   # level up to the face, for the walk's row
+			if absf(WorldTerrain.groundY(S, SimWrap.wrap(face - 60.0)) - g0) > 20.0 or absf(WorldTerrain.groundY(S, face) - g0) > 20.0:
+				continue
+			var past: float = SimWrap.wrap(face + 5.0)
+			var first: Dictionary = WorldStructures.sweep(S, WorldStructures.along(S, from, past, SimDepth.rx), from, y, 0.0, past, y, 0.0, SimDepth.rx, SimDepth.ry, SimDepth.rz, true)
+			if not first.hit or int(first.b) != i:
+				continue
+			var clear: bool = true
+			for k in range(40):
+				if _inside(S, SimWrap.wrap(face + float(k) * 20.0), _top(S, b) + 40.0):
+					clear = false
+					break
+			if clear:
+				return [S, i, face]
+		SimCore.dispose(S)
+	return []
+
+
+## Player one free and still at (x, y), the rival well past the building, no climb running.
+func _ready_at(S: SimState, face: float, x: float, y: float):
+	var f = S.fighters[0]
+	var o = S.fighters[1]
+	var ox: float = SimWrap.wrap(face + 900.0)
+	_free(o, ox, WorldTerrain.groundY(S, ox) + 1.0)
+	SimFighter.wallTurnForget(f)
+	_free(f, x, y)
+	f.stunTicks = 0
+	_stick(f, 0.0, 0.0, false)
+	return f
+
+
+func _stick(f, mx: float, my: float, dash: bool) -> void:
+	f.input.mx = mx
+	f.input.my = my
+	f.input.dash = dash
+	f.input.charge = false
+
+
+func _step(S: SimState, f) -> void:
+	SimFighter.stepFighter(S, f, SimConst.DT)
+
+
+func _told(S: SimState) -> int:
+	var n: int = 0
+	for e in S.out.fx:
+		if e.type == "wall_meet" and int(e.actor) == 0:
+			n += 1
+	return n
+
+
+func _turnOver(S: SimState, site: Array, what: String, dash: bool) -> void:
+	var b = S.buildings[int(site[1])]
+	var face: float = float(site[2])
+	var top: float = _top(S, b)
+	var f = _ready_at(S, face, face - 500.0, WorldStructures.baseY(S, b) + 100.0)
+	_stick(f, 1.0, 0.0, dash)
+	S.out.fx.clear()
+	var slowest: float = 1.0e9
+	var high: float = -1.0e9
+	var over: bool = false
+	for t in range(900):
+		var x0: float = f.x
+		var y0: float = f.y
+		_step(S, f)
+		high = maxf(high, f.y)
+		if f.turnDir != 0:
+			slowest = minf(slowest, SimDetMath.hypot(SimWrap.sdx(x0, f.x), f.y - y0))
+		if SimWrap.sdx(face, f.x) > 60.0 and f.turnDir == 0:
+			over = true
+			break
+	var told: int = _told(S)
+	var good: bool = over and slowest > 1.0 and slowest < 1.0e9 and high >= top - 0.02 and high <= top + 2.0 * SimDepth.BH and told == 1 and f.vx > 0.0
+	ok(good, "a %s at %s (%.0f tall) goes over it and is never stopped (over %s, slowest tick %.1f, highest %.0f off the roof, told %d, vx %.0f)" % ["dash" if dash else "flight", what, WorldStructures.curH(b), over, slowest, high - top, told, f.vx])
+
+
+## Into a climb, a way up the face: flying at it with the stick toward, until the body is 200 over the building's base.
+func _midClimb(S: SimState, site: Array):
+	var b = S.buildings[int(site[1])]
+	var face: float = float(site[2])
+	var base: float = WorldStructures.baseY(S, b)
+	var f = _ready_at(S, face, face - 500.0, base + 100.0)
+	_stick(f, 1.0, 0.0, false)
+	for t in range(400):
+		_step(S, f)
+		if f.turnDir != 0 and f.y > base + 200.0:
+			return f
+	return null
+
+
+## The rows of the stick and of what ends a climb, on a tower.
+func _turnStick(S: SimState, site: Array) -> void:
+	var b = S.buildings[int(site[1])]
+	var face: float = float(site[2])
+	var base: float = WorldStructures.baseY(S, b)
+	var top: float = _top(S, b)
+	var f = _midClimb(S, site)
+	if f == null:
+		ok(false, "a flight at a tower climbs it (no climb started)")
+	else:
+		_stick(f, 0.0, 0.0, false)
+		var over: bool = false
+		for t in range(900):
+			_step(S, f)
+			if f.y >= top - 0.02 and SimWrap.sdx(face, f.x) > 0.0:
+				over = true
+				break
+		ok(over, "with the stick at rest it still goes up and over (%.0f off the roof, %.0f past the face)" % [f.y - top, SimWrap.sdx(face, f.x)])
+		f = _midClimb(S, site)
+		_stick(f, 0.766, -0.643, false)   # 40 degrees below level: still up
+		var y0: float = f.y
+		for t in range(10):
+			_step(S, f)
+		ok(f.turnDir != 0 and f.y > y0, "a stick 40 degrees below level still climbs (%.0f up in 10 ticks)" % (f.y - y0))
+		f = _midClimb(S, site)
+		_stick(f, 0.3, -1.0, false)   # steeper than 45: down
+		for t in range(900):
+			_step(S, f)
+			if f.turnDir == 0:
+				break
+		for t in range(30):
+			_step(S, f)
+		var above: float = f.y - SimFighter._turnUnder(S, f)
+		var gap: float = SimWrap.sdx(face, f.x)
+		ok(f.turnDir == 0 and above < 2.0 and gap <= 0.05 and gap > -200.0, "a stick steeper than 45 degrees below runs it down to the foot (%.1f over what it stands on, %.1f from the face, turn %d)" % [above, gap, f.turnDir])
+		f = _midClimb(S, site)
+		_stick(f, -1.0, 0.0, false)
+		_step(S, f)
+		ok(f.turnDir == 0 and f.vy == 0.0 and f.vx <= 0.0, "a stick away ends it there, no speed kept (turn %d, vx %.0f, vy %.0f)" % [f.turnDir, f.vx, f.vy])
+		f = _midClimb(S, site)
+		f.input.charge = true
+		_step(S, f)
+		var atX: float = f.x
+		var atY: float = f.y
+		for t in range(20):
+			_step(S, f)
+		ok(f.turnDir == 0 and f.state == "charging" and absf(SimWrap.sdx(atX, f.x)) < 0.001 and absf(f.y - atY) < 0.001 and not _inside(S, f.x, f.y), "a charge begun in the climb holds the body beside the face (turn %d, %s, moved %.2f)" % [f.turnDir, f.state, absf(f.y - atY)])
+		f.input.charge = false
+		f = _midClimb(S, site)
+		_stick(f, 0.0, 0.0, false)
+		SimDamage.hurt(S, f, 1.0, S.fighters[1])
+		_step(S, f)
+		var y1: float = f.y
+		for t in range(5):
+			_step(S, f)
+		ok(f.turnDir == 0 and absf(f.y - y1) < 0.001, "a hit ends it there, no speed kept (turn %d, moved %.2f after)" % [f.turnDir, f.y - y1])
+		f = _midClimb(S, site)
+		_stick(f, 0.0, 0.0, false)
+		b.alive = false
+		_step(S, f)
+		ok(f.turnDir == 0 and f.vx == 0.0 and f.vy == 0.0, "the building falling ends it there (turn %d, vx %.0f, vy %.0f)" % [f.turnDir, f.vx, f.vy])
+		b.alive = true
+	# a walk still stops
+	var from: float = SimWrap.wrap(face - 120.0)
+	f = _ready_at(S, face, from, WorldTerrain.groundY(S, from))
+	_stick(f, 1.0, 0.0, false)
+	var turned: bool = false
+	for t in range(240):
+		_step(S, f)
+		turned = turned or f.turnDir != 0
+	ok(not turned and SimWrap.sdx(face, f.x) <= 0.05 and f.y < base + 100.0, "a walk into it still stops (turned %s, %.2f from the face, %.0f over its base)" % [turned, SimWrap.sdx(face, f.x), f.y - base])
+	# a rival in front of the wall: no climb while the rival is ahead
+	var y: float = base + 100.0
+	f = _ready_at(S, face, face - 600.0, y)
+	var o = S.fighters[1]
+	_free(o, face - 80.0, y)
+	_stick(f, 1.0, 0.0, true)
+	var near: bool = false
+	var early: bool = false
+	for t in range(240):
+		var ahead: float = SimWrap.sdx(f.x, o.x)
+		if ahead <= SimDepth.rx:
+			break
+		_step(S, f)
+		near = near or SimWrap.sdx(f.x, o.x) < 200.0
+		early = early or (f.turnDir != 0 and SimWrap.sdx(f.x, o.x) > SimDepth.rx)
+	ok(near and not early, "a dash at a rival in front of a wall doesn't climb over the rival (near %s, turned early %s)" % [near, early])
+	# a computer body is its director's to climb: no turn
+	f = _ready_at(S, face, face - 500.0, y)
+	f.ai = SimState.AiState.new()
+	_stick(f, 1.0, 0.0, false)
+	var took: bool = false
+	for t in range(240):
+		_step(S, f)
+		took = took or f.turnDir != 0
+	f.ai = null
+	ok(not took and absf(SimWrap.sdx(face, f.x)) < 0.05, "the computer's body is left to its director's climb (turned %s, %.3f from the face)" % [took, SimWrap.sdx(face, f.x)])
+	# the switch off: the walls as they were
+	S.wayOverOn = false
+	f = _ready_at(S, face, face - 500.0, y)
+	_stick(f, 1.0, 0.0, false)
+	for t in range(240):
+		_step(S, f)
+	ok(f.turnDir == 0 and absf(SimWrap.sdx(face, f.x)) < 0.05 and absf(f.y - y) < 1.0, "with wayOver off the flight stops at the face (%.3f from it)" % SimWrap.sdx(face, f.x))
+	S.wayOverOn = true
+
+
+func _turn() -> void:
+	for row in [["a house", 180.0, 350.0], ["a tower", 400.0, 100000.0]]:
+		var site: Array = _turnSite(float(row[1]), float(row[2]))
+		if site.is_empty():
+			ok(false, "the turn: no site for %s" % row[0])
+			continue
+		var S: SimState = site[0]
+		print("  the turn's rows: %s, building %d, %.0f tall" % [row[0], int(site[1]), WorldStructures.curH(S.buildings[int(site[1])])])
+		for dash in [false, true]:
+			_turnOver(S, site, str(row[0]), dash)
+		if str(row[0]) == "a tower":
+			_turnStick(S, site)
+		SimCore.dispose(S)
+
+
 func _init() -> void:
 	SimInputData.load_and_apply()
 	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
 	if neg:
 		SimFighter.wallsBlind = 1
+		SimFighter.turnBlind = 1
 	var S := _new(P7)
 	if not S.wallsOn or S.depthOn:
 		ok(false, "the walls on and depth off by the setup (walls %s, depth %s)" % [S.wallsOn, S.depthOn])
@@ -647,12 +885,16 @@ func _init() -> void:
 	_inside_on()
 	if neg:
 		var contact: int = fails
+		_turn()
+		var turn: int = fails - contact
 		SimSwing.sweepBlind = 1
 		_sweepSame(true)
-		var sweep: int = fails - contact
-		print("walls_check negative control %s: the blind contact made %d checks fail, the blind sweep %d" % ["PASS" if contact > 0 and sweep > 0 else "FAIL", contact, sweep])
-		quit(0 if contact > 0 and sweep > 0 else 1)
+		var sweep: int = fails - contact - turn
+		var caught: bool = contact > 0 and turn > 0 and sweep > 0
+		print("walls_check negative control %s: the blind contact made %d checks fail, the blind turn %d, the blind sweep %d" % ["PASS" if caught else "FAIL", contact, turn, sweep])
+		quit(0 if caught else 1)
 		return
+	_turn()
 	_second()
 	_swing()
 	_backstop()

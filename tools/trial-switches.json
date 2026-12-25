@@ -176,7 +176,10 @@
       "path": ["walls"],
       "from": false,
       "to": true,
-      "needs": ["see_through", "near_houses"]
+      "needs": ["see_through", "near_houses"],
+      "more": [
+        { "file": "data/combat/depth.json", "path": ["wayOver", "enabled"], "from": false, "to": true }
+      ]
     },
     {
       "id": "height_tilt",

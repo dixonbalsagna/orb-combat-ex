@@ -229,6 +229,7 @@ func _w2() -> void:
 
 func _w2run(way: float, climb: bool) -> Dictionary:
 	var S: SimState = _duel(9, true)
+	S.wayOverOn = false   # W2 is the director's own climb, steered on a player's seat: Simulation's turn would take that seat too
 	var r := {"found": false, "crossed": false, "inside": 0, "over": INF, "roof": 0.0, "ticks": 0, "still": 0}
 	var list: Array = _across(S, 150.0, 700.0, 600.0)
 	if list.is_empty():
