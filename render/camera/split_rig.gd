@@ -5694,7 +5694,7 @@ var _many_pw: Array = [[0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0]]   #
 var _many_pzf: Array = [1.0, 1.0]                       # pane i's zoom factor for the bodies assigned to him (1 none)
 var _many_pull: Array = [0.0, 0.0]                      # pane i's focus pull toward them, world units
 var _many_partner: int = 1                              # the one's partner for framing: the nearest of the others, with a hold
-var _many_marks: Array = []                             # the bodies outside the frame this tick, [slot, side]
+var _many_marks: Array = []                             # the bodies outside the one view this tick, [slot, side]
 var split_lookahead: bool = true                        # a pair flying apart fast splits on the size it will have (CamParams.SPLIT_LOOKAHEAD), after the ordinary dwell: the shared view no longer zooms out two or three times just before it splits (the pump, Orb's "zoom jumps"; docs/camera/pending/a2-pump). Off: as before
 var lag_in_pane: bool = true    # lag-in-pane: in a full split each pane's fighter stays on his own side of the divider, lead room and trails included (false: as before)
 var lag_pane_holds: int = 0     # ... ticks it held a pane (counted for the tests)
@@ -7417,7 +7417,9 @@ func _make_frame(S: SimState) -> SplitFrame:
 					seen = true
 			if not seen:
 				var np: int = 0 if absf(SimWrap.sdx(f.cam_x[0], mg.x)) <= absf(SimWrap.sdx(f.cam_x[1], mg.x)) else 1
-				marks.append([mk, 1 if SimWrap.sdx(f.cam_x[np], mg.x) >= 0.0 else -1])
+				if not bool(f.active[np]):
+					np = 1 - np   # (one half fills the picture: its own edges)
+				marks.append([mk, 1 if SimWrap.sdx(f.cam_x[np], mg.x) >= 0.0 else -1, np])   # (the side of that half: the picture's edge or the divider)
 		f.many_off = marks
 	var two_up: bool = show0 and show1
 	for ci in range(2):

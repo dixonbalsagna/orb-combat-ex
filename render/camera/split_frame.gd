@@ -42,7 +42,7 @@ var panel: Dictionary = {}           # the panel cut-in, or {}: kind, slot, open
 var cutaway: Array = [{}, {}]        # per pane: the occlusion hole's request {request, radius_px, only}
 var clear: Array = [{}, {}]          # per pane: what the foreground must open (docs/camera/city-in-depth.md sections 2 and 3): {rect (px, the action's, already held and rate-limited), p (its share of the pane), sigma (0 patch only .. 1 stubs), y_top (world units, the top of the action), x0, x1 (world x of the rect's sides at the focus plane), holding (a hold is running: nothing narrows), cut (true on a cut tick: jump to the target), hole (the floor's radius, px)}
 var slam: bool = false               # true on the one frame the slam closes
-var many_off: Array = []             # one versus many (docs/camera/one-v-many.md): the bodies outside the frame, each [slot, side (-1 left, +1 right, 0 above)]: UI's markers; empty with two bodies
+var many_off: Array = []             # one versus many (docs/camera/one-v-many.md): the bodies outside the frame, each [slot, side (-1 left, +1 right, 0 above)], in a split [slot, side, pane (0 or 1, that player's half)]: UI's markers; empty with two bodies
 var cut: bool = true                 # a hard cut: do not interpolate into this frame
 var peak_launch: bool = false        # the peak launch's shot has the screen: UI's chips go off (split_record's peak_launch)
 var globe: float = 0.0               # the planet's radius where this frame's places are taken as drawn, on the curve (docs/camera/curve.md); 0: the flat sum, as before
@@ -252,7 +252,7 @@ func split_record(pointer_always: bool = false) -> Dictionary:
 	d["incoming"] = incoming
 	if peak_launch:
 		d["peak_launch"] = true
-	d["many_off"] = many_off   # the bodies outside the frame, [slot, side]: UI's markers (empty with two bodies)
+	d["many_off"] = many_off   # the bodies outside the frame, [slot, side], in a split [slot, side, pane]: UI's markers (empty with two bodies)
 	d["scroll"] = scroll
 	d["ring"] = {
 		"angle_A": ring[0], "angle_B": ring[1], "sigma": sigma, "arc_A": viewed_arc(0), "arc_B": viewed_arc(1),
