@@ -1,7 +1,7 @@
 class_name UiMany
 ## The many-body markers (docs/camera/one-v-many.md section 9; docs/ui/hud-spec.md section 61). With more than two bodies in a fight (the Empress and her guards)
 ## the camera cannot keep every body in the frame; `SplitFrame.many_off` lists the ones it left out as [slot, side] (-1 left, +1 right, 0 above).
-## UI draws one steady marker for each, at the edge of the fighters' space on that side: a hollow triangle pointing out, with the body's number (a guard is
+## UI draws one steady marker for each, at the picture's edge on that side: a hollow triangle pointing out, with the body's number (a guard is
 ## 1, 2, 3 ... : slot minus one) in his ring colour when the hub knows him and the plain ink when it does not. Hollow, so it cannot be mistaken for the
 ## rival's filled pointer. Up to four. Steady: a marker never blinks or pulses, and one that has gone stays for HOLD seconds so a body hovering at the
 ## frame's edge cannot make it flicker (no more than about two changes a second for a marker, and each is a small shape, never a block).
@@ -42,21 +42,27 @@ static func mark_size(lay: UiLayout) -> Vector2:
 	return Vector2(maxf(46.0 * lay.s, 40.0), maxf(36.0 * lay.s, 32.0)) * k
 
 
-## The markers to draw: [{slot, side, pos, size, dir, label}]. Left and right markers stack down the edge of the fighters' space from its middle, outward in turn
-## (one above the middle, one below, ...); an above marker sits at the top of the space. Each is moved off the touch buttons (the layout's own rectangles) and off every other marker.
-static func marks(lay: UiLayout, sp: Dictionary, skip: Dictionary = {}) -> Array:
+## The markers to draw: [{slot, side, pos, size, dir, label}]. They stand at the picture's edge, inside the safe margin, never in among the fighters (Orb: nothing on, over or between them). Left and right
+## markers stack down that edge from the height of the middle of the fighters' space, outward in turn (one above, one below, ...); an above marker sits along the top. Each is moved along its edge off the
+## touch buttons, the planet map, the nameplates, the counters, the planet strip, the captions' places, `avoid` (what the HUD has in its side columns now, and a fighter at the edge) and every other
+## marker; only where the whole edge is taken does one stand further in, and no further than the side column is wide.
+static func marks(lay: UiLayout, sp: Dictionary, skip: Dictionary = {}, avoid: Array = []) -> Array:
 	var out: Array = []
 	var cz: Rect2 = lay.clear_zone
-	if cz.size.x <= 0.0 or cz.size.y <= 0.0:
+	var room: Rect2 = lay.safe
+	if cz.size.x <= 0.0 or cz.size.y <= 0.0 or room.size.x <= 0.0 or room.size.y <= 0.0:
 		return out   # no fighters' space on this screen
 	if UiFast.on and listed(sp, skip).is_empty():
-		return out   # two bodies in the frame, the usual fight: nothing to place, and the touch buttons' boxes below are not worth building for it
+		return out   # two bodies in the frame, the usual fight: nothing to place, and the boxes below are not worth building for it
 	var sz: Vector2 = mark_size(lay)
 	var gap: float = 6.0 * lay.s
-	var boxes: Array = []
+	var boxes: Array = avoid.duplicate()
 	for k in lay.touch_keys():
 		if lay.touch_ctrl.has(k):
 			boxes.append(UiTouchControls.rect_of(lay.touch_ctrl[k]).grow(2.0 * lay.s))
+	for r in [lay.map, lay.plate[0], lay.plate[1], lay.damage_chip, lay.strip, lay.bark[0], lay.bark[1], lay.pause_btn]:
+		if (r as Rect2).size.x > 0.0 and (r as Rect2).size.y > 0.0:
+			boxes.append((r as Rect2).grow(gap * 0.5))
 	var counts := {-1: 0, 0: 0, 1: 0}
 	for e in listed(sp, skip):
 		var side: int = int(e["side"])
@@ -64,29 +70,36 @@ static func marks(lay: UiLayout, sp: Dictionary, skip: Dictionary = {}) -> Array
 		counts[side] = n + 1
 		var pos: Vector2
 		var dir: Vector2
+		var inward: Vector2   # the way in from this marker's edge
+		var deep: float      # and how far in it may go
 		if side == 0:
-			# Above: along the top of the space, from the middle outward in turn.
+			# Above: along the top, from the middle outward in turn.
 			var off: float = (float((n + 1) / 2) * (sz.x + gap)) * (1.0 if n % 2 == 1 else -1.0)
-			pos = Vector2(cz.get_center().x + off, cz.position.y + sz.y * 0.5 + gap)
+			pos = Vector2(room.get_center().x + off, room.position.y + sz.y * 0.5)
 			dir = Vector2(0.0, -1.0)
+			inward = Vector2(0.0, 1.0)
+			deep = maxf(cz.position.y - room.position.y, 0.0)
 		else:
 			var offy: float = (float((n + 1) / 2) * (sz.y + gap)) * (1.0 if n % 2 == 1 else -1.0)
-			var ex: float = cz.end.x - sz.x * 0.5 - gap if side > 0 else cz.position.x + sz.x * 0.5 + gap
+			var ex: float = room.end.x - sz.x * 0.5 if side > 0 else room.position.x + sz.x * 0.5
 			pos = Vector2(ex, cz.get_center().y + offy)
 			dir = Vector2(float(side), 0.0)
-		pos = _free(pos, sz, cz, boxes, out, gap)
+			inward = Vector2(float(-side), 0.0)
+			deep = maxf((room.end.x - cz.end.x) if side > 0 else (cz.position.x - room.position.x), 0.0)
+		pos = _free(pos, sz, room, boxes, out, gap, inward, deep)
 		if pos.x < -1e8:
 			continue
 		out.append({"slot": int(e["slot"]), "side": side, "pos": pos, "size": sz, "dir": dir, "label": str(int(e["slot"]) - 1)})
 	return out
 
 
-## `pos` if its rectangle is inside the space and clear of the touch buttons and the markers already placed; else the nearest place along the edge that is; else the off-screen sentinel.
-static func _free(pos: Vector2, sz: Vector2, cz: Rect2, boxes: Array, placed: Array, gap: float) -> Vector2:
+## `pos` if its rectangle is inside `room` and clear of `boxes` and the markers already placed; else the nearest place along the edge that is; else the same a step further in, up to `deep`; else the
+## off-screen sentinel.
+static func _free(pos: Vector2, sz: Vector2, room: Rect2, boxes: Array, placed: Array, gap: float, inward: Vector2, deep: float) -> Vector2:
 	var step: float = maxf(sz.y * 0.5, 8.0)
 	var ok := func(c: Vector2) -> bool:
 		var r := Rect2(c - sz * 0.5, sz)
-		if not cz.grow(0.5).encloses(r):
+		if not room.grow(0.5).encloses(r):
 			return false
 		for b in boxes:
 			if r.intersects(b):
@@ -95,18 +108,22 @@ static func _free(pos: Vector2, sz: Vector2, cz: Rect2, boxes: Array, placed: Ar
 			if r.grow(gap * 0.5).intersects(Rect2((m["pos"] as Vector2) - (m["size"] as Vector2) * 0.5, m["size"])):
 				return false
 		return true
-	var c0 := Vector2(clampf(pos.x, cz.position.x + sz.x * 0.5, cz.end.x - sz.x * 0.5), clampf(pos.y, cz.position.y + sz.y * 0.5, cz.end.y - sz.y * 0.5))
-	if ok.call(c0):
-		return c0
-	var along := Vector2(0.0, 1.0)
-	var k := 1
-	while float(k) * step <= maxf(cz.size.x, cz.size.y):
-		for sgn in [1.0, -1.0]:
-			for ax in [along, Vector2(1.0, 0.0)]:
-				var c: Vector2 = c0 + (ax as Vector2) * (float(sgn) * float(k) * step)
+	var c0 := Vector2(clampf(pos.x, room.position.x + sz.x * 0.5, room.end.x - sz.x * 0.5), clampf(pos.y, room.position.y + sz.y * 0.5, room.end.y - sz.y * 0.5))
+	var along := Vector2(absf(inward.y), absf(inward.x))
+	var reach: float = room.size.y if along.y > 0.5 else room.size.x
+	var j := 0
+	while float(j) * step <= deep:
+		var from: Vector2 = c0 + inward * (float(j) * step)
+		if ok.call(from):
+			return from
+		var k := 1
+		while float(k) * step <= reach:
+			for sgn in [1.0, -1.0]:
+				var c: Vector2 = from + along * (float(sgn) * float(k) * step)
 				if ok.call(c):
 					return c
-		k += 1
+			k += 1
+		j += 1
 	return Vector2(-1e9, -1e9)
 
 

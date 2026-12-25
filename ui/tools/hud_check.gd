@@ -12993,15 +12993,36 @@ func _many_marker_rules() -> void:
 				boxes.append(UiTouchControls.rect_of(lay.touch_ctrl[k]))
 		for i in range(ms.size()):
 			var ri := Rect2((ms[i]["pos"] as Vector2) - (ms[i]["size"] as Vector2) * 0.5, ms[i]["size"])
-			if not lay.clear_zone.grow(0.5).encloses(ri):
+			if not lay.safe.grow(0.5).encloses(ri):
 				bad.append("%s outside" % str(sz))
+			for r in [lay.map, lay.plate[0], lay.plate[1], lay.strip, lay.bark[0], lay.bark[1]]:
+				if (r as Rect2).size.y > 0.0 and ri.intersects(r):
+					bad.append("%s on the map, a plate, the strip or a caption's place" % str(sz))
+			# at the picture's edge (only a phone's touch buttons may push one in, no further than a side column is wide)
+			var side: int = int(ms[i]["side"])
+			var out_by: float = (ri.position.x - lay.safe.position.x) if side < 0 else ((lay.safe.end.x - ri.end.x) if side > 0 else ri.position.y - lay.safe.position.y)
+			var most: float = (lay.clear_zone.position.x - lay.safe.position.x) if side < 0 else ((lay.safe.end.x - lay.clear_zone.end.x) if side > 0 else lay.clear_zone.position.y - lay.safe.position.y)
+			if out_by > maxf(most, 0.0) + 0.5 or (lay.touch_keys().is_empty() and side != 0 and out_by > 0.5):
+				bad.append("%s in from the edge by %d" % [str(sz), int(out_by)])
 			for b in boxes:
 				if ri.intersects(b):
 					bad.append("%s on a button" % str(sz))
 			for j in range(i + 1, ms.size()):
 				if ri.intersects(Rect2((ms[j]["pos"] as Vector2) - (ms[j]["size"] as Vector2) * 0.5, ms[j]["size"])):
 					bad.append("%s overlap" % str(sz))
-	_ok(bad.is_empty(), "many markers: at eight sizes (phone landscape and upright, desktop) each marker is inside the fighters' space, clear of the touch buttons and of each other (%d bad %s)" % [bad.size(), str(bad.slice(0, 3))])
+	_ok(bad.is_empty(), "many markers: at eight sizes (phone landscape and upright, desktop) each marker is at the picture's edge inside the safe margin, clear of the map, the plates, the strip, the captions' places, the touch buttons and each other (%d bad %s)" % [bad.size(), str(bad.slice(0, 3))])
+	# On a computer with no screen buttons every marker stands on the edge itself, and goes round what it is told is there.
+	var desk := UiLayout.new()
+	desk.compute(Vector2(1280, 720), false)
+	var two := {"many_off": [[2, -1], [3, 1], [4, -1]]}
+	var first: Array = UiMany.marks(desk, two)
+	var on_edge: bool = first.size() == 3 and absf((first[0]["pos"] as Vector2).x - (first[0]["size"] as Vector2).x * 0.5 - desk.safe.position.x) < 0.5 and absf((first[1]["pos"] as Vector2).x + (first[1]["size"] as Vector2).x * 0.5 - desk.safe.end.x) < 0.5
+	var there := Rect2((first[0]["pos"] as Vector2) - Vector2(100.0, 30.0), Vector2(200.0, 60.0)) if not first.is_empty() else Rect2()
+	var round_it: Array = UiMany.marks(desk, two, {}, [there])
+	var clear: bool = round_it.size() == 3
+	for m in round_it:
+		clear = clear and not Rect2((m["pos"] as Vector2) - (m["size"] as Vector2) * 0.5, m["size"]).intersects(there)
+	_ok(on_edge and clear and absf((round_it[0]["pos"] as Vector2).x - (first[0]["pos"] as Vector2).x) < 0.5, "many markers: on a computer they stand on the safe margin itself, and one moves along its edge past what is already there")
 	# Held: a marker the camera stops listing stays for the hold, then goes.
 	var keep := {}
 	var lay3 := UiLayout.new()

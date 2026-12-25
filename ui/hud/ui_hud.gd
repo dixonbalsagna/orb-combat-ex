@@ -1146,7 +1146,7 @@ func _update_layers() -> void:
 			elif UiData.feature("minimal_hud"):
 				chips = UiSplit.chips_off_bodies(layout, chips, _anchors, _chip_big)   # nothing over a body, a launched one included
 		# The bodies the camera left out of the frame (more than two in the fight): one steady marker each (not a horde match's away places).
-		_many_marks = UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip()), _many_keep, _t))
+		_many_marks = UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip(), _many_avoid()), _many_keep, _t))
 	else:
 		_chip_big = false
 		_inc_keep = [null, null]
@@ -3361,6 +3361,31 @@ func _many_skip() -> Dictionary:
 		for k in range(2, maxi(8, hub.models.size())):
 			if hub.horde_away(k) or SimHorde.isFlight(k):
 				out[k] = true
+	return out
+
+
+## What stands in the side columns now (the wound cards, the prompt row, the control legend, a face cut-in), and a fighter near the edge: the edge markers go round them. Asked only while a body is off the frame.
+func _many_avoid() -> Array:
+	var out: Array = []
+	if UiMany.listed(_split, _many_skip()).is_empty():
+		return out
+	for i in range(mini(2, hub.models.size())):
+		var col: Rect2 = layout.cards[i]
+		var cards_end: float = UiCards.stack_end(hub, layout, i, layout.s)
+		if cards_end > col.position.y + 0.5:
+			out.append(Rect2(col.position.x, col.position.y, col.size.x, cards_end - col.position.y))
+		if (_l_prompts[i] as UiLayer).sig != null:
+			for c in UiPrompts.plan(hub.model(i), _prompt_rect(i), layout.s, _o()):
+				out.append(c["rect"])
+		if (_l_hints[i] as UiLayer).sig != null:
+			out.append(layout.hints[i])
+		if (layout.face[i] as Rect2).size.y > 0.0:
+			out.append(layout.face[i])   # a face cut-in's place, at the foot of the column
+		var an: Dictionary = _anchors[i]
+		var h: float = float(an.get("h", 0.0))
+		if h > 0.0:
+			var q: Vector2 = an.get("pos", Vector2.ZERO)
+			out.append(Rect2(q - Vector2(h * 0.5, h * 0.6), Vector2(h, h * 1.2)))
 	return out
 
 
