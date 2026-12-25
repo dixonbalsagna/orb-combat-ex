@@ -311,7 +311,7 @@ The content hash of a recorded pass and the answer of `tools/flash/which-set.mjs
 node tools/flash/struggle-read.mjs --work <folder outside the repo>
 ```
 
-It exports HEAD, puts Orb's switches on, captures the scene off screen and counts it three ways (main analyser, place count, one count) against the published line (over 3 a second, or any red flash). Exit 0 under on every count, 1 over, 2 no reading. The struggle is also counted over two stretches apart, the hold (ticks 600 to 920, the beams pushing) and the end (860 to 1020), so that a change to one shows while the other is still over; the exit code is the whole window's. Each stretch is given two seconds of its own first picture, standing still, because the analysers count nothing until they have that much behind them.
+It exports HEAD, puts Orb's switches on, captures the scene off screen and counts it three ways (main analyser, place count, one count) against the published line (over 3 a second, or any red flash). Exit 0 under on every count, 1 over, 2 no reading. The struggle is also counted over three stretches apart, the run-up (ticks 600 to 699, the two beams being fired), the hold (699 to 920, the beams pushing) and the end (860 to 1020), so that a change to one shows while another is still over; the exit code is the whole window's. Each stretch is given two seconds of its own first picture, standing still, because the analysers count nothing until they have that much behind them.
 
 | --scene | what plays | counted ticks |
 |---|---|---|

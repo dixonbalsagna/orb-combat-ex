@@ -7,7 +7,7 @@
 //     --mode reduced|normal                    reduced (Reduce flashing on) is the default
 //     --keep-pictures                          otherwise the pictures are deleted once counted (RL-469 (c))
 //   node tools/flash/struggle-read.mjs --self-test
-// A scene with stretches (the struggle: hold, end) is also counted over each, apart; the exit code is the whole window's.
+// A scene with stretches (the struggle: run-up, hold, end) is also counted over each, apart; the exit code is the whole window's.
 // Exit 0 every count at or under 3 a second and no red flash, 1 a count over 3 or a red flash, 2 no reading (usage, a failed step, or the scene's event did not happen).
 // The line is the published one (over 3 on any count, on either area). The window opens off screen through tools/machine/window-guard.mjs, one at a time; a busy machine is waited out.
 import { spawn } from 'node:child_process';
@@ -23,7 +23,7 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const LINE = 3;
 /** Each scene's window and the event that has to happen in its counted part. */
 export const SCENES = {
-  struggle: { ticks: 1020, skip: 600, event: 'cue:beam_struggle', what: 'one on one against the computer, two beams pushing', parts: [['hold', 600, 920], ['end', 860, 1020]] },
+  struggle: { ticks: 1020, skip: 600, event: 'cue:beam_struggle', what: 'one on one against the computer, two beams pushing', parts: [['run-up', 600, 699], ['hold', 699, 920], ['end', 860, 1020]] },
   struggle2: { ticks: 540, skip: 0, event: 'cue:beam_struggle', what: 'one on one, two players, two beams pushing', parts: 'around' },
   pilebeam: { ticks: 180, skip: 0, event: 'sig', what: 'a signature beam as a match that names no mode plays it' },
 };
@@ -37,7 +37,7 @@ export function partsOf(s, marks = {}) {
   if (parts === 'around') {   // the same reach round the struggle's own start and end as the computer's fixed pair
     const first = marks['struggle:first']?.[0], last = marks['struggle:last']?.[0];
     if (first == null || last == null) return [];
-    parts = [['hold', Math.max(s.skip, first - 99), last], ['end', last - 60, Math.min(s.ticks, last + 100)]];
+    parts = [['run-up', Math.max(s.skip, first - 99), first], ['hold', first, last], ['end', last - 60, Math.min(s.ticks, last + 100)]];
   }
   return parts.map(([name, a, b]) => {
     const from = Math.max(1, a - s.skip), to = b - s.skip;
@@ -233,7 +233,7 @@ function selfTest() {
   const plan = planOf(['--work', 'w', '--scene', 'struggle2']), hashes = Array.from({ length: 540 }, (_, i) => `h${i}`);
   const good = { ticks: 540, reduce_flashing: true, marks: { 'cue:beam_struggle': [158], 'struggle:first': [158], 'struggle:last': [400] }, events: {} };
   is('a struggle still going at the end', proofProblems(plan, { ...good, marks: { ...good.marks, 'struggle:last': [539] } }, hashes).length, 1);
-  is('stretches round a struggle', partsOf(SCENES.struggle2, good.marks).map((p) => [p.name, p.from, p.to]), [['hold', 59, 400], ['end', 340, 500]]);
+  is('stretches round a struggle', partsOf(SCENES.struggle2, good.marks).map((p) => [p.name, p.from, p.to]), [['run-up', 59, 158], ['hold', 158, 400], ['end', 340, 500]]);
   is('a reading', proofProblems(plan, good, hashes), []);
   is('no struggle, no reading', proofProblems(plan, { ...good, marks: {} }, hashes).length, 1);
   is('a still picture', proofProblems(plan, good, Array(540).fill('h')).length, 1);
@@ -247,7 +247,7 @@ function selfTest() {
   is('any figure over', verdictOf([row('a', 3, 3.5), row('b', 2, 2, 3.5), row('c', 4, 4)]).over, ['a', 'b', 'c']);
   is('red', verdictOf([row('a', 1, 1, 1, 1)]).red, true);
   const ps = partsOf(SCENES.struggle);
-  is('the two stretches', ps.map((p) => [p.name, p.list.length, p.list[0], p.list[LEAD], p.list.at(-1)]), [['hold', 440, 1, 1, 320], ['end', 281, 260, 260, 420]]);
+  is('the three stretches', ps.map((p) => [p.name, p.list.length, p.list[0], p.list[LEAD], p.list.at(-1)]), [['run-up', 219, 1, 1, 99], ['hold', 342, 99, 99, 320], ['end', 281, 260, 260, 420]]);
   is('a scene with none', partsOf(SCENES.pilebeam), []);
   console.log(bad ? `struggle-read self-test: ${bad} of ${n} FAILED` : `struggle-read self-test: ${n} ok`);
   return bad ? 1 : 0;
