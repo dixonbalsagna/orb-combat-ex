@@ -99,6 +99,7 @@ func _init() -> void:
 	_warm()
 	_layNearCheck()
 	_key()
+	_dials()
 	_anchor()
 	print("frame_check: %d checks, %d failed" % [checks, fails])
 	print("PASS" if fails == 0 else "FAILED")
@@ -186,6 +187,49 @@ func _match() -> void:
 	var bad: Dictionary = rp.duplicate(true)
 	bad.setup.planet = 3
 	ok(SimReplay.play(bad).reason == "data", "replay: another planet's field is refused as data")
+
+
+## A field match from scratch in this process, `ticks` long, computers both: its replay.
+func _record(setup: Dictionary, ticks: int) -> Dictionary:
+	var S := SimCore.createSim()
+	var rec := SimReplay.recorder(S, 77, {"p1": true, "p2": true}, setup)
+	for t in range(ticks):
+		rec.step(null)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var rp: Dictionary = rec.finish()
+	SimCore.dispose(S)
+	return rp
+
+
+## The match key's field hash is kept per planet, and the dials make another planet of the same seed (data/biomes/dials.json). A process that has played
+## another climate step must still accept a good replay, and give its own replays the key a fresh process checks. Clearing the kept hashes stands for a
+## fresh process. The dials are switched on for this row alone and put back.
+func _dials() -> void:
+	var d: Dictionary = WorldDials.data()
+	var was: bool = bool(d.get("enabled", false))
+	d["enabled"] = true
+	var plain: Dictionary = setup3()
+	var cold: Dictionary = setup3()
+	cold["dialClimate"] = -2
+	SimField._keyOf.clear()
+	var good: Dictionary = _record(plain, 120)   # no step named, in a fresh process
+	SimField._keyOf.clear()                      # another process, whose first planet of this seed is the cold one ...
+	var first: Dictionary = _record(cold, 120)
+	var r: Dictionary = SimReplay.play(good)     # ... must still accept it
+	ok(r.ok, "dials: a process that played another climate step accepts a good replay (%s at %d)" % [r.reason, r.firstBadTick])
+	SimField._keyOf.clear()
+	r = SimReplay.play(first)
+	ok(r.ok, "dials: a cold match's replay plays back (%s at %d)" % [r.reason, r.firstBadTick])
+	SimField._keyOf.clear()                      # and the other way round: a process that played the plain planet first ...
+	_record(plain, 1)
+	var late: Dictionary = _record(cold, 120)    # ... writes a cold replay ...
+	SimField._keyOf.clear()
+	r = SimReplay.play(late)                     # ... that a fresh process accepts
+	ok(r.ok, "dials: a cold replay written after a plain match is accepted by a fresh process (%s at %d)" % [r.reason, r.firstBadTick])
+	d["enabled"] = was
+	WorldDials.use({})
+	SimField._keyOf.clear()
 
 
 func _swing() -> void:
@@ -1109,3 +1153,18 @@ func _negative() -> void:
 	SimCore.dispose(S)
 	var n: int = _anchorMoves(true)
 	ok(n > 30, "break 5: the old test on fighter a moves x0 on every tick with the pair apart (%d of 60)" % n)
+	var d: Dictionary = WorldDials.data()
+	var was: bool = bool(d.get("enabled", false))
+	d["enabled"] = true
+	var cold: Dictionary = setup3()
+	cold["dialClimate"] = -2
+	SimField._keyOf.clear()
+	var good: Dictionary = _record(setup3(), 60)
+	SimField._keyOf.clear()
+	SimField.keyBlind = true
+	_record(cold, 60)
+	ok(SimReplay.play(good).reason == "data", "break 6: the key's hash kept whatever the dials refuses a good replay")
+	SimField.keyBlind = false
+	d["enabled"] = was
+	WorldDials.use({})
+	SimField._keyOf.clear()

@@ -119,6 +119,7 @@ func _init() -> void:
 	check("a replay of a sized planet plays in a host bound to another size", _replaySizes())
 	check("a replay of the default world names its planet", _replayWorld())
 	check("World's landmarks are in the header of a match that reads them, and of no other", _replayLandmarks())
+	check("World's crater file is in every header, its module on or off", _replayCraters())
 	var tm: int = Time.get_ticks_usec()
 	check("matches", _matches(g))
 	check("human-input replays", _replays(g))
@@ -130,6 +131,48 @@ func _init() -> void:
 	print("time  %.1f s" % ((Time.get_ticks_usec() - t0) / 1e6))
 	print("\ngolden check FAILED" if failures else "\ngolden check passed")
 	quit(1 if failures else 0)
+
+
+## World's data/biomes/craters.json is read whether or not its module is on (the globe block's ground, the meteor's crater, the impact tiers, the struggle's
+## meeting), so every header folds it whole: a changed value moves the header of an arena match and of a planet's, a note (a "_" key) doesn't, and a replay
+## written before the change is refused as other data. The loaded data is changed and put back.
+func _replayCraters() -> String:
+	var d: Dictionary = WorldCraters.parsed()
+	var setups: Array = [["an arena match", {"world": "arena"}], ["a planet's match", {"planet": 7}]]
+	var changes: Array = [["globe", "settle", not bool(d.globe.settle)], ["globe", "floor", float(d.globe.floor) + 1.0],
+		["meteor", "rMax", float(d.meteor.rMax) + 1.0], ["tier", "on", not bool(d.tier.on)], ["struggleMeet", "enabled", not bool(d.struggleMeet.enabled)]]
+	for s in setups:
+		var h0: String = SimReplay.dataHash(s[1])
+		for c in changes:
+			var was = d[c[0]][c[1]]
+			d[c[0]][c[1]] = c[2]
+			var moved: bool = SimReplay.dataHash(s[1]) != h0
+			d[c[0]][c[1]] = was
+			if not moved:
+				return "%s: a changed craters.json %s.%s leaves the header as it was" % [s[0], c[0], c[1]]
+		d["_probe"] = 1
+		var noted: bool = SimReplay.dataHash(s[1]) != h0
+		d.erase("_probe")
+		if noted:
+			return "%s: a note added to craters.json moves the header" % s[0]
+		if SimReplay.dataHash(s[1]) != h0:
+			return "%s: the header didn't come back with the data" % s[0]
+	var S := SimCore.createSim()
+	var rec := SimReplay.recorder(S, 5, {"p1": true, "p2": true}, {"world": "arena"})
+	for t in range(60):
+		rec.step([null, null])
+	var rp: Dictionary = rec.finish()
+	SimCore.dispose(S)
+	var pr: Dictionary = SimReplay.play(rp)
+	if not pr.ok:
+		return "a replay on the data it was written with: %s at tick %d" % [pr.reason, int(pr.firstBadTick)]
+	var settle = d.globe.settle
+	d.globe["settle"] = not bool(settle)
+	var refused: String = String(SimReplay.play(rp).reason)
+	d.globe["settle"] = settle
+	if refused != "data":
+		return "a replay written before globe.settle changed is refused as '%s', not as other data" % refused
+	return ""
 
 
 ## A folder of fixtures and everything in it, gone.

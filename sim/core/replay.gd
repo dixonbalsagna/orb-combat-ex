@@ -249,6 +249,8 @@ static func dataHash(setup: Dictionary = {}) -> String:
 	h.text(WorldSettle.dataHash())    # World's settlements and lanes: data/biomes/settlements.json, lanes.json
 	h.text(WorldBlast.dataHash())     # World's shot blast: data/biomes/blast.json
 	h.text(WorldStructures.stagesHash())   # World's building stages: data/biomes/stages.json
+	h.text("biomes.craters")   # World's craters: data/biomes/craters.json, whole, its module on or off: the globe block, the meteor's crater, the impact tiers and the struggle's meeting are read either way (WorldContact folds it again while the module is on)
+	FighterData._canon(h, WorldCraters.parsed())
 	if SimStage.fightsOf(setup) == 2 and setup.get("rings", SimRings.enabled()) == true:   # two rings: data/fight/rings.json, only for a match of two fights with them on
 		h.text(SimRings.dataHash())
 	if setup.get("meet", SimMeet.enabled()) == true:   # the projectile meeting: data/fight/meet.json, only for a match with it on

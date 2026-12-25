@@ -211,7 +211,7 @@ Then **a restore has nothing to undo.** `cutTo(n)` shortens the store's lists, w
 - **Rollback size:** a snapshot copies the whole array today, up to 2 MiB (plus 0.9 with the new numbers). Because records are never edited, **a snapshot needs only the count and the hash**. A restore **shortens both arrays**, not only the count, and should take out just the removed records' reach (`cutTo(n)`), not rebuild from every record. While an intro runs (it swaps two craters) the whole array is kept.
 - **Every cache of the ground keys on count and hash,** never count alone: after a rollback the count comes back with other records. Block ground is never remembered above its cell (4a).
 - **State outside the records** (the slide queue, a per-box budget) is in the snapshot and the state hash.
-- **A gap today:** `data/biomes/craters.json` isn't in the match hash. It goes into `SimReplay.dataHash` (a small park of mine, after the copy).
+- **`data/biomes/craters.json` is in the match hash, whole** (`SimReplay.dataHash`), with its module on or off: its globe block, meteor, tier and struggle numbers are read either way.
 - **A joining player** (not built today) takes the list in order and folds the hashes itself; the last must equal the host's. The records are **not enough** to rebuild the ground: some damage is written to the strip only (the slide's berm, heaps and rubble with heap records off), and water, buildings and trees are their own state. Either those become records, or a joiner is sent them too.
 
 ## Open

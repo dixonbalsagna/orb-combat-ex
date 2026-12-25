@@ -24,7 +24,7 @@ static var sz: float = 0.0
 
 static var _far: int = 0                    # far() scopes open; SimCore.step closes any a tick left open
 static var cur: SimState = null             # the field match stepping now (WorldBiomes has no S to read); null off a field world
-static var _keyOf: Dictionary = {}          # seed * 4 + gen: the match key's hash
+static var _keyOf: Dictionary = {}          # the match key's hash, kept by planet: seed, gen, size and dials
 # The memo of a frame's columns (outside the state): valid while these are the frame's own numbers and the store's hash, so a restored state, or another state's frame, can never read another's columns.
 static var _kp := PackedFloat64Array([2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 0.0])
 static var _kSeed: int = -1
@@ -92,6 +92,7 @@ static var kept: int = 0                    # tests only: reads that found a kep
 static var ceilFlatOff: bool = false        # tests only: planetCeilAt bounds a levelled floor as it did before (field_static_check --negative-control-ceil)
 static var clearSkip: bool = false          # tests only: a record joining the store forgets no building's ground (the building rows' negative control)
 static var reachBlind: int = 0              # tests only: 1, a record joining the store reaches nothing past its own point (field_static_check's negative control)
+static var keyBlind: bool = false           # tests only: the match key's hash kept whatever the dials, as before (frame_check's negative control)
 
 
 static func data() -> Dictionary:
@@ -120,6 +121,8 @@ static func _planet(seed: int, gen: int):
 ## The hash a gen 3 setup adds to the replay's data and so to the match key: the bake's, and keySample seeded canonical nodes', each read fresh from the planet's function and as this machine holds it, so a build that computes the field differently, or a cache that stale, is refused at the handshake. Finishes the bake if it isn't yet (a replay's header, a tool's); a host's load has done it.
 static func keyHash(seed: int, gen: int = 3) -> String:
 	var k: int = (seed * 4 + gen) ^ ((SimConst.PLANET_NC - SimConst.PLANET_NC_MEDIUM) << 40)   # the planet's size is in the key (medium's is as it was)
+	if not keyBlind:
+		k ^= WorldDials.keyInt() << 52   # ... and the dials in force: they make another planet of the same seed (none: the key as it was)
 	var c = _keyOf.get(k)
 	if c != null:
 		return c
