@@ -352,6 +352,7 @@ static func _mEnd(J: MatchJob) -> void:
 	if SimStage.fightsOf(J.setup) == 2 and S.fighters.size() == 4:
 		SimStage.open(S, J.seed, J.setup)
 	S.bindStructures()   # the world's buildings and trees: their per-tick fields into the state's arrays (snapshots share the records)
+	SimSwing.warmIndex(S)   # a field world: the swing index's cells, a loading screen's 15 ms rather than the first turn's
 	SimHorde.start(S, J.setup)   # the roof send's start: a horde match by World's town, before the first tick (World's roof.json switch, off), unless the ground was picked
 	J.done = true
 

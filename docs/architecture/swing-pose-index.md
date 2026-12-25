@@ -8,7 +8,7 @@ A swing tick re-poses the buildings near the fight (`_poseList`, then `_poseThes
 
 Now the buildings sit in a fixed grid of the sphere:
 - **The grid.** Six cube faces of `IX_N` by `IX_N` cells (8, so 384 cells). A cell's edges are great circles, so the farthest point of a cell from its middle is a corner. Each cell keeps its middle and the cosine and sine of its radius, corner-wise, less a margin of 1e-6. The grid is the sphere's, made once.
-- **The buildings' cells.** Made the first time a list is laid in a match, for the `S.bDir` they came from. That array is never written and snapshots share it, so a rollback, a restore or a second state with the same planet reuses the cells. A new match's array makes them again.
+- **The buildings' cells.** Made at the match's start (`SimSwing.warmIndex`, `MatchJob`'s last piece), for the `S.bDir` they came from: 15 ms for 6,676 buildings, which the first turn of a match paid before (tick 438 of one saved match, 20 ms in all). That array is never written and snapshots share it, so a rollback, a restore or a second state with the same planet reuses the cells. A new match's array makes them again.
 - **A list.** For each centre, a cell is read when the centre's reach plus the cell's radius can reach the cell's middle: dot ≥ cos(R + K), with sines and cosines and no trig, less 1e-6. A reach and a radius past half the sphere reach every cell. The candidates are sorted and tested exactly as the walk tested every building, so the list is the walk's, bit for bit.
 - **Tests only.** `ixOff` gives the walk; `ixBlind` gives cells with no radius (the negative control).
 - **Not state.** Nothing in the index is hashed or copied.

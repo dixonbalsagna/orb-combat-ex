@@ -1074,6 +1074,13 @@ static func _cellsInit() -> void:
 				_cellS[k] = sqrt(maxf(0.0, 1.0 - lo * lo))
 
 
+## The cells made at the match's start (SimCore's last piece), not at its first turn, where they were most of that tick (6,676 buildings: 15 of
+## 20 ms). Still a memo outside the state: nothing it holds changes what a tick does, and a list laid without it makes it.
+static func warmIndex(S: SimState) -> void:
+	if S.swing != null and not ixOff and S.bX.size() > 0 and S.bDir.size() == S.bX.size() * 3:
+		_ixBuild(S)
+
+
 ## The buildings' cells for this match's planet points.
 static func _ixBuild(S: SimState) -> void:
 	_cellsInit()

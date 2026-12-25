@@ -6,6 +6,9 @@ extends SceneTree
 ##   a walk of every one passes, in the same order
 ## - a city match with a swing asked every 300 ticks, once with the index and once with the walk (SimSwing.ixOff): the pose list and the
 ##   gameplay hash the same (the list at every tick, the hash every 60 ticks), in a duel and in Pile-On
+## - a match's start has made the index's cells for its planet points (SimSwing.warmIndex), so its first turn doesn't: by newMatch and by
+##   the game's stepped start (both PCs of a two-PC match start by one or the other), after a rematch on another planet, after a rewind to
+##   before the first turn, and with buildings fallen before that turn (the cells hold places, not what stands)
 ## --negative-control takes the cells' radius away (SimSwing.ixBlind): the index then misses buildings, and the checks have to see it.
 ##   It runs the default world's sets only, which is where the blind index fails first (about a minute; CI's budget, 2026-12-21).
 ## Each part prints its time (the machine's, not a result).
@@ -43,6 +46,7 @@ func _sets(name: String, setup: Dictionary) -> void:
 		ok(false, "%s: a field world with buildings" % name)
 		return
 	var n: int = S.bX.size()
+	ok(is_same(SimSwing._ixDir, S.bDir) and SimSwing._ixN == n, "%s: the match's start made the cells for its planet points (%d buildings)" % [name, SimSwing._ixN])
 	var rng := SimRng.new(1220 + n)
 	var all := PackedInt32Array(range(n))
 	var d: Dictionary = SimSwing.data()
@@ -121,11 +125,70 @@ func _match(setup: Dictionary, walk: bool) -> Array:
 	return out
 
 
+func _table(S: SimState) -> bool:
+	return is_same(SimSwing._ixDir, S.bDir) and SimSwing._ixN == S.bX.size()
+
+
+## The cells and the largest half diagonal as they are, copied, to set against a table made afresh.
+func _cells() -> Array:
+	var out: Array = [SimSwing._ixHD]
+	for c in SimSwing._ixCells:
+		out.append((c as PackedInt32Array).duplicate())
+	return out
+
+
+## The table is made before the first tick however the match started, and is still right after what can happen before the first turn.
+func _startRows() -> void:
+	var t0: int = Time.get_ticks_msec()
+	var base: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 1, "planetGen": 3}
+	var S := SimCore.createSim()
+	var j = SimCore.beginMatch(S, 4, {"p1": true, "p2": true}, base)
+	while not j.step():
+		pass
+	ok(S.tick == 0 and _table(S), "the game's stepped start has made the cells before the first tick")
+	var made: Array = _cells()
+	var cells = SimSwing._ixCells
+	var near: PackedInt32Array = SimSwing._nearOn(S, S.frame, S.fighters[0], 20000.0)
+	var felled: int = 0
+	for i in near:
+		if felled == 5:
+			break
+		WorldStructures.collapse(S, S.buildings[i], S.fighters[1], "burst", S.buildings[i].x, 0.0)
+		felled += 0 if S.buildings[i].alive else 1
+	var left: PackedInt32Array = SimSwing._nearOn(S, S.frame, S.fighters[0], 20000.0)
+	SimSwing.ixOff = true
+	var walk: PackedInt32Array = SimSwing._nearOn(S, S.frame, S.fighters[0], 20000.0)
+	SimSwing.ixOff = false
+	var dead: int = 0
+	for i in left:
+		dead += 0 if S.buildings[i].alive else 1
+	ok(felled > 0 and left == walk and dead == 0, "after buildings fall before the first turn, what the walls read from the cells is the walk's, without them (%d felled, %d of %d left, %d dead among them)" % [felled, left.size(), near.size(), dead])
+	SimSwing._ixDir = null
+	SimSwing._ixBuild(S)
+	ok(_cells() == made, "and cells made afresh after the fall are the ones made at the start")
+	cells = SimSwing._ixCells
+	var snap: NetSnapshot = NetSnapshot.take(S)
+	var asked: bool = SimSwing.ask(S, {"deg": 90.0, "cause": "launch"})
+	for t in range(40):
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var turned: bool = S.swing.age > 0
+	NetSnapshot.restore(S, snap)
+	ok(asked and turned and S.tick == 0 and _table(S) and is_same(cells, SimSwing._ixCells), "a rewind to before the first turn keeps the cells (asked %s, turned %s)" % [asked, turned])
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, base.merged({"planet": 12}, true))
+	ok(S.tick == 0 and _table(S) and not is_same(cells, SimSwing._ixCells), "a rematch on another planet has made its own cells before the first tick")
+	print("  the match's start, a fall, a rewind, a rematch: %d felled (%d ms)" % [felled, Time.get_ticks_msec() - t0])
+	SimCore.dispose(S)
+
+
 func _init() -> void:
 	SimInputData.load_and_apply()
 	var neg: bool = OS.get_cmdline_user_args().has("--negative-control")
 	if neg:
 		SimSwing.ixBlind = 1
+	if not neg:
+		_startRows()
 	_sets("the default world", {"intro": false, "horde": false})
 	if neg:
 		print("pose_index_check negative control %s: cells with no radius made %d checks fail" % ["PASS" if fails > 0 else "FAIL", fails])
