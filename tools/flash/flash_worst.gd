@@ -38,9 +38,10 @@ const STRAIGHT: Dictionary = {"sentrow": 4200.0, "sentknock": 2500.0, "sentrowfa
 ## Named scenes that are not in sources.json (the standing gate does not play them; tools/flash/struggle-read.mjs does). Each plays one of the scenes above with the match's
 ## mode said outright: on Orb's switches a match that names no mode is a Pile-On, so `clash` and `signature` alone play as Pile-On there.
 ##   struggle    `signature` one on one: the computer fires back and two beams push against each other (from about tick 700 on Orb's switches)
+##   single      `signature` one on one, cut off before the computer answers: its lone beams, which hit (ticks 61 and 361 on Orb's switches)
 ##   struggle2   `clash` one on one: two players, the same push from about tick 160
 ##   pilebeam    `signature` as a match that names no mode plays it: on Orb's switches the Pile-On, a horde round the pair
-const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 540, true], "pilebeam": ["signature", 180, false]}
+const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 540, true], "single": ["signature", 460, true], "pilebeam": ["signature", 180, false]}
 ## --hide=beam,effects,particles,heads: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
 const HIDEABLE: Array = ["beam", "effects", "particles", "heads"]
 
@@ -270,10 +271,11 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 				if not marks.has(mark):
 					marks[mark] = []
 				marks[mark].append(host.ticks)
-			if e.type == "cue" and str(e.kind) == "beam_struggle":      # the event a struggle scene has to prove
-				if not marks.has("cue:beam_struggle"):
-					marks["cue:beam_struggle"] = []
-				marks["cue:beam_struggle"].append(host.ticks)
+			if e.type == "cue" and str(e.kind) in ["beam_struggle", "beam_fire"]:      # what the reader proves a scene by and takes its stretches from
+				var cue_mark: String = "cue:%s" % str(e.kind)
+				if not marks.has(cue_mark):
+					marks[cue_mark] = []
+				marks[cue_mark].append(host.ticks)
 			if e.type == "beam_outcome":
 				var k: String = "beam_outcome:%s" % str(e.kind)
 				events[k] = int(events.get(k, 0)) + 1

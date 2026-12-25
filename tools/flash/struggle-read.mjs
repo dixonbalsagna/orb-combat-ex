@@ -23,25 +23,37 @@ const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const LINE = 3;
 /** Each scene's window and the event that has to happen in its counted part. */
 export const SCENES = {
-  struggle: { ticks: 1020, skip: 600, event: 'cue:beam_struggle', what: 'one on one against the computer, two beams pushing', parts: [['run-up', 600, 699], ['hold', 699, 920], ['end', 860, 1020]] },
-  struggle2: { ticks: 540, skip: 0, event: 'cue:beam_struggle', what: 'one on one, two players, two beams pushing', parts: 'around' },
-  pilebeam: { ticks: 180, skip: 0, event: 'sig', what: 'a signature beam as a match that names no mode plays it' },
+  struggle: { ticks: 1020, skip: 600, event: 'cue:beam_struggle', what: 'one on one against the computer, two beams pushing', parts: 'struggle' },
+  struggle2: { ticks: 540, skip: 0, event: 'cue:beam_struggle', what: 'one on one, two players, two beams pushing', parts: 'struggle' },
+  single: { ticks: 460, skip: 0, event: 'cue:beam_fire', what: 'one on one against the computer, lone signature beams that hit', parts: 'beams' },
+  pilebeam: { ticks: 180, skip: 0, event: 'cue:beam_fire', what: 'a signature beam as a match that names no mode plays it', parts: 'beams' },
 };
 const PIECES = ['beam', 'effects', 'particles', 'heads'];
 /** The analysers count nothing until they have two seconds behind them, so a stretch cut out of a capture is given that much of its own first picture, standing still. */
 export const LEAD = 120;
 
-/** The stretches of a scene that are also counted on their own, as the pictures to lay out: [{ name, from, to, list }]. `list`: picture numbers, 1-based, picture n being tick skip + n. Pure. */
+/** The stretches of a scene that are also counted on their own, from the run's own events: [{ name, from, to, list }]. `list`: picture numbers, 1-based, picture n being tick skip + n. Pure.
+ *  A struggle: firing is every second that begins before the two beams push and can hold the second release, push every second wholly inside the struggle, end the second before it stops to a hundred ticks after.
+ *  Lone beams: from each release that no other release is within a second of, to a second after its hit. */
 export function partsOf(s, marks = {}) {
-  let parts = s.parts ?? [];
-  if (parts === 'around') {   // the same reach round the struggle's own start and end as the computer's fixed pair
+  const fires = marks['cue:beam_fire'] ?? [];
+  let parts = [];
+  if (s.parts === 'struggle') {
     const first = marks['struggle:first']?.[0], last = marks['struggle:last']?.[0];
-    if (first == null || last == null) return [];
-    parts = [['run-up', Math.max(s.skip, first - 99), first], ['hold', first, last], ['end', last - 60, Math.min(s.ticks, last + 100)]];
+    const second = fires.filter((t) => t <= first).at(-1);
+    if (first == null || last == null || second == null) return [];
+    parts = [['firing', second - 60, first + 59], ['push', first, last], ['end', last - 60, last + 100]];
+  } else if (s.parts === 'beams') {
+    const hits = [...(marks['beam_outcome:HIT'] ?? []), ...(marks['beam_outcome:PART'] ?? [])].sort((a, b) => a - b);
+    for (const f of fires) {
+      if (fires.some((o) => o !== f && Math.abs(o - f) <= 60)) continue;
+      const hit = hits.find((h) => h >= f && !fires.some((o) => o > f && o <= h));
+      if (hit != null) parts.push([`beam at ${f}`, f, hit + 60]);
+    }
   }
   return parts.map(([name, a, b]) => {
-    const from = Math.max(1, a - s.skip), to = b - s.skip;
-    return { name, from: a, to: b, list: [...Array(LEAD).fill(from), ...Array.from({ length: to - from + 1 }, (_, i) => from + i)] };
+    const from = Math.max(1, a - s.skip), to = Math.min(b, s.ticks) - s.skip;
+    return { name, from: s.skip + from, to: s.skip + to, list: [...Array(LEAD).fill(from), ...Array.from({ length: to - from + 1 }, (_, x) => from + x)] };
   });
 }
 
@@ -88,7 +100,7 @@ export function proofProblems(plan, run, hashes) {
   const at = (run.marks?.[s.event] ?? []).filter((t) => t >= s.skip && t < s.ticks);
   if (!at.length) out.push(`the scene's event (${s.event}) did not happen in the counted part`);
   if (plan.hide.length && !(run.events?.hidden_nodes > 0)) out.push('nothing was hidden, though --hide asked');
-  if (s.parts === 'around' && run.marks?.['struggle:last']?.[0] > s.ticks - 60) out.push('the struggle did not end a second before the window did, so its end is not in the pictures');
+  if (s.parts === 'struggle' && run.marks?.['struggle:last']?.[0] > s.ticks - 60) out.push('the struggle did not end a second before the window did, so its end is not in the pictures');
   return out;
 }
 
@@ -150,10 +162,14 @@ async function capture(plan, tree, out, env) {
   return { frames, cap, run: existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null };
 }
 
+/** The main analyser's exit: 0 every clip passes, 1 one does not (the figures are still written), anything else is no reading. Pure. */
+export const analysed = (code) => code === 0 || code === 1;
+
 /** The three counts, each with its own tool from the clean copy. */
-async function count(tree, frames, out) {
+export async function count(tree, frames, out) {
   const json = join(out, 'main.json');
-  must(await run(process.execPath, [join(tree, 'tools/flash/analyse-frames.js'), frames, '--scale', '1', '--json', json]), 'the main analyser');
+  const main = await run(process.execPath, [join(tree, 'tools/flash/analyse-frames.js'), frames, '--scale', '1', '--json', json]);
+  if (!analysed(main.code)) must(main, 'the main analyser');
   const m = JSON.parse(readFileSync(json, 'utf8'))[0].result;
   const req = createRequire(join(tree, 'tools', 'flash', 'wcag.js'));
   const W = req(join(tree, 'tools/flash/wcag.js')), { shrink } = req(join(tree, 'tools/flash/analyse-frames.js'));
@@ -165,12 +181,12 @@ async function count(tree, frames, out) {
   return [
     { name: 'main analyser', worst: m.general.flashes, lower: m.combined.lower, two: m.combined.stricter, red: m.red.flashes },
     { name: 'place count', worst: p.primary.flashes, lower: p.lower.flashes, two: p.stricter?.flashes ?? null, red: [p.primary, p.lower, p.stricter].some((x) => x?.colour === 'red' && x.flashes > LINE) ? 1 : 0 },
-    { name: 'one count', worst: one.general.flashes, lower: one.general.lower, two: null, red: one.red.flashes },
+    { name: 'one count', worst: one.general.flashes, lower: one.general.lower, two: null, red: one.red.flashes, at: one.general.at },
   ];
 }
 
 /** The three counts over one stretch of the pictures. */
-async function countPart(tree, frames, pngs, part, out) {
+export async function countPart(tree, frames, pngs, part, out) {
   const dir = join(out, `part-${part.name}`), to = join(dir, 'pictures');
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(to, { recursive: true });
@@ -182,8 +198,16 @@ async function countPart(tree, frames, pngs, part, out) {
   try { return await count(tree, to, dir); } finally { rmSync(to, { recursive: true, force: true }); }
 }
 
-const table = (rows) => ['count            flashes a second   15% less area   two-second memory   red',
+export const table = (rows) => ['count            flashes a second   15% less area   two-second memory   red',
   ...rows.map((r) => `${r.name.padEnd(17)}${String(r.worst).padEnd(19)}${String(r.lower).padEnd(16)}${String(r.two ?? '-').padEnd(20)}${r.red}`)].join('\n');
+/** The ticks of the one count's worst second: `at` is the last picture of it, 0-based in the pictures counted (`list`, or the whole capture). Pure. */
+export function secondOf(s, rows, list) {
+  const at = rows.find((r) => r.name === 'one count')?.at;
+  if (at == null || at < 0) return null;
+  const end = s.skip + (list ? list[at] : at + 1);
+  return [end - 59, end];
+}
+const where = (s, rows, list) => { const w = secondOf(s, rows, list); return w ? `\none count's worst second: ticks ${w[0]} to ${w[1]}` : ''; };
 const said = (v) => (v.over.length || v.red ? `OVER ${LINE}: ${v.over.join(', ') || 'red flash'}` : `under: every count is ${LINE} or less, no red flash`);
 
 async function main(argv) {
@@ -206,12 +230,12 @@ async function main(argv) {
     const v = verdictOf(rows), s = SCENES[plan.scene];
     const at = c.run.marks[s.event].find((t) => t >= s.skip);
     console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.length} patch(es)` : ''}, Orb's switches, ${plan.mode}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
-    console.log(`whole, ticks ${s.skip} to ${s.ticks}:\n${table(rows)}\n${said(v)}`);
+    console.log(`whole, ticks ${s.skip} to ${s.ticks}:\n${table(rows)}${where(s, rows)}\n${said(v)}`);
     const parts = [];
     for (const part of partsOf(s, c.run.marks)) {
       const r = await countPart(tree, c.frames, pngs, part, out), pv = verdictOf(r);
-      parts.push({ name: part.name, from: part.from, to: part.to, rows: r, ...pv });
-      console.log(`\n${part.name}, ticks ${part.from} to ${part.to}:\n${table(r)}\n${said(pv)}`);
+      parts.push({ name: part.name, from: part.from, to: part.to, worstSecond: secondOf(s, r, part.list), rows: r, ...pv });
+      console.log(`\n${part.name}, ticks ${part.from} to ${part.to}:\n${table(r)}${where(s, r, part.list)}\n${said(pv)}`);
     }
     writeFileSync(join(out, 'reading.json'), JSON.stringify({ plan: { ...plan, patches: plan.patches.length, work: undefined }, revision: sha, eventTick: at, rows, ...v, parts }, null, 1));
     if (!plan.keep) rmSync(c.cap, { recursive: true, force: true });
@@ -233,7 +257,7 @@ function selfTest() {
   const plan = planOf(['--work', 'w', '--scene', 'struggle2']), hashes = Array.from({ length: 540 }, (_, i) => `h${i}`);
   const good = { ticks: 540, reduce_flashing: true, marks: { 'cue:beam_struggle': [158], 'struggle:first': [158], 'struggle:last': [400] }, events: {} };
   is('a struggle still going at the end', proofProblems(plan, { ...good, marks: { ...good.marks, 'struggle:last': [539] } }, hashes).length, 1);
-  is('stretches round a struggle', partsOf(SCENES.struggle2, good.marks).map((p) => [p.name, p.from, p.to]), [['run-up', 59, 158], ['hold', 158, 400], ['end', 340, 500]]);
+  is('stretches round a struggle', partsOf(SCENES.struggle2, { ...good.marks, 'cue:beam_fire': [127, 157] }).map((p) => [p.name, p.from, p.to]), [['firing', 97, 217], ['push', 158, 400], ['end', 340, 500]]);
   is('a reading', proofProblems(plan, good, hashes), []);
   is('no struggle, no reading', proofProblems(plan, { ...good, marks: {} }, hashes).length, 1);
   is('a still picture', proofProblems(plan, good, Array(540).fill('h')).length, 1);
@@ -246,9 +270,15 @@ function selfTest() {
   is('at the line is under', verdictOf([row('a', 3, 3, 3), row('b', 2.5, 3)]), { over: [], red: false });
   is('any figure over', verdictOf([row('a', 3, 3.5), row('b', 2, 2, 3.5), row('c', 4, 4)]).over, ['a', 'b', 'c']);
   is('red', verdictOf([row('a', 1, 1, 1, 1)]).red, true);
-  const ps = partsOf(SCENES.struggle);
-  is('the three stretches', ps.map((p) => [p.name, p.list.length, p.list[0], p.list[LEAD], p.list.at(-1)]), [['run-up', 219, 1, 1, 99], ['hold', 342, 99, 99, 320], ['end', 281, 260, 260, 420]]);
-  is('a scene with none', partsOf(SCENES.pilebeam), []);
+  const ps = partsOf(SCENES.struggle, { 'cue:beam_fire': [61, 661, 692], 'struggle:first': [699], 'struggle:last': [920] });
+  is('the three stretches', ps.map((p) => [p.name, p.from, p.to, p.list.length, p.list[0], p.list[LEAD]]), [['firing', 632, 758, 247, 32, 32], ['push', 699, 920, 342, 99, 99], ['end', 860, 1020, 281, 260, 260]]);
+  const lone = partsOf(SCENES.single, { 'cue:beam_fire': [61, 213, 361, 390, 700], 'beam_outcome:PART': [111], 'beam_outcome:HIT': [440] });
+  is('lone beams that hit', lone.map((p) => [p.name, p.from, p.to]), [['beam at 61', 61, 171]]);
+  is('no events, no stretches', [partsOf(SCENES.struggle), partsOf(SCENES.single)], [[], []]);
+  const rows = [{ name: 'one count', at: 101 }];
+  is('the worst second of the whole', secondOf(SCENES.struggle, rows), [643, 702]);
+  is('and of a stretch', secondOf(SCENES.struggle, [{ name: 'one count', at: LEAD + 3 }], ps[0].list), [576, 635]);
+  is('an over reading is a reading', [0, 1, 2, -1].map(analysed), [true, true, false, false]);
   console.log(bad ? `struggle-read self-test: ${bad} of ${n} FAILED` : `struggle-read self-test: ${n} ok`);
   return bad ? 1 : 0;
 }

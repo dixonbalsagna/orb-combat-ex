@@ -311,16 +311,17 @@ The content hash of a recorded pass and the answer of `tools/flash/which-set.mjs
 node tools/flash/struggle-read.mjs --work <folder outside the repo>
 ```
 
-It exports HEAD, puts Orb's switches on, captures the scene off screen and counts it three ways (main analyser, place count, one count) against the published line (over 3 a second, or any red flash). Exit 0 under on every count, 1 over, 2 no reading. The struggle is also counted over three stretches apart, the run-up (ticks 600 to 699, the two beams being fired), the hold (699 to 920, the beams pushing) and the end (860 to 1020), so that a change to one shows while another is still over; the exit code is the whole window's. Each stretch is given two seconds of its own first picture, standing still, because the analysers count nothing until they have that much behind them.
+It exports HEAD, puts Orb's switches on, captures the scene off screen and counts it three ways (main analyser, place count, one count) against the published line (over 3 a second, or any red flash). Exit 0 under on every count, 1 over, 2 no reading. Scenes are also counted over stretches apart, taken from the run's own events, each with the ticks of the one count's worst second; the exit code is the whole window's. A struggle: firing (every second that begins before the two beams push and can hold the second release), push (the seconds wholly inside the struggle) and end. Lone beams: each from its release to a second after its hit. Each stretch is given two seconds of its own first picture, standing still, because the analysers count nothing until they have that much behind them.
 
 | --scene | what plays | counted ticks |
 |---|---|---|
 | struggle (default) | one on one against the computer, which fires back: two beams push against each other | 600 to 1020 |
-| struggle2 | the same with two players; its two stretches are taken round its own start and end | 0 to 540 |
+| struggle2 | the same with two players | 0 to 540 |
+| single | one on one against the computer, cut off before it fires back: lone beams that hit | 0 to 460 |
 | pilebeam | a signature beam as a match naming no mode plays it (on Orb's switches, the Pile-On) | 0 to 180 |
 
 - **To read a change before it lands:** add `--patch <file.patch>`.
 - **To find what carries a count:** add `--hide beam`, `effects`, `particles` or `heads` (or several, with commas). The sim runs as ever; only the picture changes.
 - **To compare by eye:** add `--keep-pictures`; the pictures are in the work folder, one a tick. Delete them when done (RL-469 (c)).
 - A reading without its event (no beam struggle cue, or no signature) is no reading.
-- The same scenes are in `flash_worst.gd` (`--only=struggle`, `struggle2`, `pilebeam`). They are not in `sources.json`, so the standing gate does not play them yet: the struggle is over the line today.
+- The same scenes are in `flash_worst.gd` (`--only=struggle`, `struggle2`, `single`, `pilebeam`). They are not in `sources.json`, so the standing gate does not play them yet: the struggle is over the line today.
