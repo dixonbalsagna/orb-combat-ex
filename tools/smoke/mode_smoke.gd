@@ -102,6 +102,7 @@ func _menu_to(id: String) -> bool:
 ## The pause card's items and the lit one.
 ## The files the game has written of one kind: a match on this computer is kept at its pause and at its match-over card (the run's data folder is a scratch one).
 func _kept(reason: String) -> int:
+	MatchRecorder.flush()   # the file is written by a worker thread
 	var n: int = 0
 	for f in DirAccess.get_files_at("user://reports"):
 		if f.begins_with("solo-") and f.ends_with("-%s.json" % reason):
@@ -286,6 +287,7 @@ func _run() -> void:
 	var card: bool = hud.is_pause_menu_open() and hud._pm_over
 	var ids: Array = _pause_ids() if card else []
 	_step("the match-over card opens with its rows, Quit among them", card and ids.has("again") and ids.has("quit"), "rows: " + ",".join(PackedStringArray(ids)))
+	await _frames(3)   # the file is asked for two frames after the card is up
 	_step("the match is kept as the match-over card comes up", _kept("over") == 1, "over files %d" % _kept("over"))
 	if not card:
 		_finish()

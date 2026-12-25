@@ -110,6 +110,7 @@ func _run() -> void:
 	await _report_this_rules()
 	await _report_where_rules()
 	await _pause_saves_rules()
+	await _save_worker_rules()
 	await _replay_refusal_rules()
 	await _unplug_rules()
 	await _focus_pause_rules()
@@ -17573,6 +17574,19 @@ func _boot_load_menu_rules() -> void:
 # --- Where saved reports go (S-04: a desktop build named the LAN folder; the recorder writes user://reports) ---------------------------------
 
 ## A match on this computer is kept at its pause and at its end, and the pause panel is solid (Orb's playtest, 24 December).
+class _CardNet extends RefCounted:
+	var cardsTold: bool = false
+	var told: Array = []
+	func cardUp(reason: String) -> void:
+		told.append(reason)
+
+
+class _CardLink extends RefCounted:
+	var lan := _CardNet.new()
+	func local_slot() -> int:
+		return 0
+
+
 func _pause_saves_rules() -> void:
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 800)
@@ -17587,26 +17601,48 @@ func _pause_saves_rules() -> void:
 	hud.lan_report_fn = func(tags: String, note: String, reason: String = "report") -> String:
 		asked.append([tags, note, reason])
 		return "solo-0000000-main-20260101-000000-%s.json" % reason
+	var frames := func() -> void:
+		for i in range(3):
+			await process_frame
 	hud.show_pause_menu()
+	var first: Array = asked.duplicate()   # the card first: nothing is asked in the call that puts it up
+	await frames.call()
 	var at_pause: Array = asked.duplicate()
 	hud.pause_menu_choose("resume")
 	asked.clear()
 	hud.show_pause_menu(true)
+	first.append_array(asked)
+	await frames.call()
 	var at_over: Array = asked.duplicate()
 	hud.toggle_pause_menu()
 	asked.clear()
 	hud.lan.in_match = true
 	hud.show_pause_menu()
+	await frames.call()
 	var on_lan: Array = asked.duplicate()
 	hud.toggle_pause_menu()
+	# ... and its link is told when each card is on the screen, so that its file waits for the card too.
+	var link := _CardLink.new()
+	hud.lan_link = link
+	hud.show_pause_menu()
+	var at_once: Array = link.lan.told.duplicate()
+	await frames.call()
+	hud.toggle_pause_menu()
+	hud.show_pause_menu(true)
+	await frames.call()
+	hud.toggle_pause_menu()
+	_ok(at_once.is_empty() and link.lan.cardsTold and link.lan.told == ["pause", "over"],
+		"pause saves: a network match's link hears it has a HUD, and hears each card once it is up, not in the call that puts it up (%s %s)" % [link.lan.cardsTold, link.lan.told])
+	hud.lan_link = null
 	hud.lan.in_match = false
 	var bare: Array = []
 	hud.lan_report_fn = func(tags: String, _note: String) -> String:
 		bare.append(tags)
 		return "report-0001.json"
 	hud.show_pause_menu()
-	_ok(at_pause == [["", "", "pause"]] and at_over == [["", "", "over"]] and on_lan.is_empty() and bare.is_empty(),
-		"pause saves: a match on this computer is saved when the pause card comes up and when the match-over card does; a network match keeps its own, and a hook that takes no reason is not asked (%s %s %s %d)" % [at_pause, at_over, on_lan, bare.size()])
+	await frames.call()
+	_ok(first.is_empty() and at_pause == [["", "", "pause"]] and at_over == [["", "", "over"]] and on_lan.is_empty() and bare.is_empty(),
+		"pause saves: a match on this computer is saved once the pause card is up and when the match-over card does; a network match keeps its own, and a hook that takes no reason is not asked (%s %s %s %d)" % [at_pause, at_over, on_lan, bare.size()])
 	# Where the card says the files are: on a LAN host's build, the real folder when this computer's own matches could not go beside the game.
 	hud.report_lan = true
 	hud.lan_report_fn = func(_tags: String, _note: String, _reason: String = "report") -> String: return ""
@@ -18014,6 +18050,43 @@ func _x28_rm_dir(dir: String) -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(dir))
 
 
+# --- A match file is written by a worker after its card is up (docs/ui/pending/save-on-worker) -----------------
+
+func _save_worker_rules() -> void:
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = true
+	MatchRecorder.take_failures()
+	MatchRecorder._failed.append("solo-x-main-20260101-000000-pause.json")
+	hud.advance(1.0 / 30.0)
+	var quiet: bool = hud._save_status == ""
+	MatchRecorder._failed.append("solo-x-main-20260101-000000-save.json")
+	hud.advance(1.0 / 30.0)
+	_ok(quiet and hud._save_status == UiData.t("prompt.report_failed") and hud.hub.model(0).teach == UiData.t("prompt.report_failed"), "save worker: a file the player asked for that could not be written is said so; a card's own file says nothing")
+	var seq: Array = []
+	hud.lan_report_fn = func(_tags: String, _note: String, _reason: String = "report") -> String:
+		MatchRecorder.queue(func():
+			OS.delay_msec(200)
+			seq.append("written"))
+		return "solo-x-report.json"
+	hud.report_zip_fn = func() -> Dictionary:
+		seq.append("zipped")
+		return {"ok": true, "file": "orb-report-x.zip"}
+	hud.save_report()
+	_ok(seq == ["written", "zipped"], "save worker: the report panel's zip is made only once the match file is written (%s)" % str(seq))
+	var done: Array = [false]
+	MatchRecorder.queue(func():
+		OS.delay_msec(300)
+		done[0] = true)
+	root.remove_child(hud)   # what closing the game does to it
+	_ok(done[0] == true, "save worker: closing the game waits for a file still being written")
+	hud.free()
+
+
 func _report_zip_rules() -> void:
 	var cfg: Dictionary = UiReportLogs.config()
 	if FileAccess.file_exists("res://tools/report-scan.json"):
@@ -18174,13 +18247,14 @@ func _report_logs_rules() -> void:
 	var h_active: bool = UiReportLogs.active()
 	var h_start: bool = UiReportLogs.start(rep, mk, dir)
 	UiReportLogs.stop(mk)
-	var h_saved: Array = UiReportLogs.report_saved(rep)
+	UiReportLogs.report_saved(rep)
+	MatchRecorder.flush()
 	var h_kept: bool = FileAccess.file_exists(UiReportLogs.marker_path(me, mk)) and FileAccess.file_exists(UiReportLogs.marker_path(dead_pid, mk))
 	var h_wrote: bool = FileAccess.file_exists(rep.path_join("log-last-run.log")) or FileAccess.file_exists(rep.path_join("log-this-run.log"))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiReportLogs.marker_path(me, mk)))
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(UiReportLogs.marker_path(dead_pid, mk)))
 	if headless:
-		_ok(not h_active and not h_start and h_saved.is_empty() and h_kept and not h_wrote, "report logs: a HEADLESS run does nothing: not active, a start that finds a marker neither says so nor copies, a stop leaves the markers (its own too: a tool that frees the game's scene must not delete a played game's), a saved report copies nothing (%s %s %s %s %s)" % [str(h_active), str(h_start), str(h_saved), str(h_kept), str(h_wrote)])
+		_ok(not h_active and not h_start and h_kept and not h_wrote, "report logs: a HEADLESS run does nothing: not active, a start that finds a marker neither says so nor copies, a stop leaves the markers (its own too: a tool that frees the game's scene must not delete a played game's), a saved report copies nothing (%s %s %s %s %s)" % [str(h_active), str(h_start), str(h_wrote), str(h_kept), str(h_wrote)])
 		Engine.set_meta(UiReportLogs.OPT_IN, true)
 		_ok(UiReportLogs.active(), "report logs: the scratch opt-in (the Engine meta only a probe sets) turns it on in a headless run")
 		Engine.remove_meta(UiReportLogs.OPT_IN)
@@ -18240,8 +18314,10 @@ func _report_logs_rules() -> void:
 		_ok(not gone_alive and dead_start and dead_deleted and dead_copied, "report logs: once that process has ended its marker is a dead run: said, deleted, the logs copied (%s %s %s %s)" % [str(gone_alive), str(dead_start), str(dead_deleted), str(dead_copied)])
 	else:
 		_ok(false, "report logs: a short-lived child process could not be started for the live-marker rows")
-	var saved_rows: Array = UiReportLogs.report_saved(rep)
-	_ok(saved_rows.is_empty() or saved_rows.has("log-this-run.log") or saved_rows.has("log-last-run.log"), "report logs: with the opt-in a saved report copies the logs (report_saved: %s)" % str(saved_rows))
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(rep.path_join("log-this-run.log")))
+	UiReportLogs.report_saved(rep)
+	MatchRecorder.flush()
+	_ok(FileAccess.file_exists(rep.path_join("log-this-run.log")) or not FileAccess.file_exists(UiReportLogs.LOGS.path_join("godot.log")), "report logs: with the opt-in a saved report copies the logs, on the recorder's worker")
 	Engine.remove_meta(UiReportLogs.OPT_IN)
 	for d in [dir, rep, mk, "user://test_x28_empty"]:
 		if DirAccess.dir_exists_absolute(ProjectSettings.globalize_path(d)):

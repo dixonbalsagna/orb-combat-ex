@@ -255,6 +255,7 @@ func _dials_rows() -> void:
 	for _i in range(90):
 		main.frame(1.0 / 60.0)
 	var rf: String = main._record_report("", "", "report")
+	MatchRecorder.flush()   # the file is written by a worker thread
 	var rdoc: Dictionary = {}
 	if rf != "":
 		var rj = JSON.parse_string(FileAccess.get_file_as_string(MatchRecorder.test_dir + "/" + rf))

@@ -65,11 +65,64 @@ func _real_folder() -> Array:
 
 
 func _read(name: String) -> Dictionary:
+	MatchRecorder.flush()   # the file is written by a worker thread
 	var path: String = SCRATCH + "/" + name
 	if not FileAccess.file_exists(path):
 		return {}
 	var j = JSON.parse_string(FileAccess.get_file_as_string(path))
 	return j if j is Dictionary else {}
+
+
+## The file is written by a worker thread (UI's mend of 25 December): one row for each rule. A job that waits on a gate holds the worker, so that "not written yet" is certain and not a matter of speed.
+func _writer_rows() -> void:
+	var gate := Semaphore.new()
+	var host := SimHost.new()
+	host.new_match(83, {"p1": false, "p2": true}, {"intro": false, "horde": false})
+	_play(host, [0], 120)
+	MatchRecorder.queue(func(): gate.wait())
+	var name: String = host.record_file("report")
+	var path: String = SCRATCH + "/" + name
+	_ok(name.ends_with("-report.json") and not FileAccess.file_exists(path), "a save answers its name before the file is written: the text and the write are the worker's (%s)" % name)
+	var at_save: String = SimHash.stateHash(host.S).gameplay
+	var presses: int = host.recorder.replay.inputs.size()
+	_play(host, [0], 120)
+	var name2: String = host.record_file("save")
+	gate.post()
+	MatchRecorder.flush()
+	var doc: Dictionary = _read(name)
+	var rp: Dictionary = doc.get("replay", {})
+	_ok(int(doc.get("tick", -1)) == 120 and (rp.get("inputs", []) as Array).size() == presses and str(rp.get("final", "")) == at_save and host.recorder.replay.inputs.size() > presses and bool(SimReplay.play(rp).ok), "what is written is the match as it was at the save: the presses made while it waited are not in it, and it verifies (tick %s)" % str(doc.get("tick", "?")))
+	_ok(int(_read(name2).get("tick", -1)) == 240, "a second save asked while one waits takes its turn: both files are there, each at its own tick")
+	_ok(not FileAccess.file_exists(path + ".part") and not FileAccess.file_exists(SCRATCH + "/" + name2 + ".part"), "no part-written file is left")
+	# the same bytes as the text of the whole record, made at once: the doc the recorder made before the worker did the writing
+	var name3: String = host.record_file("over")
+	var expect := {"kind": MatchRecorder.KIND, "pc": "main", "slot": 0, "mode": MatchRecorder.mode_of(host.S), "build": SimHost._record_build_info(), "reason": "over", "savedAt": "", "tick": int(host.recorder.replay.ticks), "marks": host.recorder.marks.duplicate(true), "replay": host.recorder.snapshot(host.S)}
+	MatchRecorder.flush()
+	expect.savedAt = str(_read(name3).get("savedAt", ""))
+	_ok(FileAccess.get_file_as_string(SCRATCH + "/" + name3) == JSON.stringify(expect), "the file is byte for byte the text of the record (%d bytes)" % JSON.stringify(expect).length())
+	# leaving a match waits for the write: a slow worker, then a new match, and the file is there the moment it starts
+	MatchRecorder.queue(func(): OS.delay_msec(300))
+	var name4: String = host.record_file("pause")
+	host.new_match(84, {"p1": false, "p2": true}, {"intro": false, "horde": false})
+	_ok(FileAccess.file_exists(SCRATCH + "/" + name4), "a new match starts only once the last one's file is written")
+	# a half-written file never stands in for a good one: a good file, then a write to its name that fails at the writing and one that fails at the renaming
+	var good: String = "solo-cccccccc-main-20260101-000000-save.json"
+	var gf := FileAccess.open(SCRATCH + "/" + good, FileAccess.WRITE)
+	gf.store_string("{\"good\":true}")
+	gf.close()
+	DirAccess.make_dir_absolute(SCRATCH + "/" + good + ".part")
+	MatchRecorder.take_failures()
+	MatchRecorder.write_doc({"tick": 1}, SCRATCH, good)
+	var held: bool = FileAccess.get_file_as_string(SCRATCH + "/" + good) == "{\"good\":true}"
+	DirAccess.remove_absolute(SCRATCH + "/" + good + ".part")
+	var taken: String = "solo-cccccccc-main-20260101-000001-save.json"
+	DirAccess.make_dir_absolute(SCRATCH + "/" + taken)
+	MatchRecorder.write_doc({"tick": 1}, SCRATCH, taken)
+	var told: Array = MatchRecorder.take_failures()
+	_ok(held and told == [good, taken] and not FileAccess.file_exists(SCRATCH + "/" + taken + ".part") and MatchRecorder.take_failures().is_empty(), "a write that fails leaves the good file as it was and no part file, and is told once (%s)" % str(told))
+	DirAccess.remove_absolute(SCRATCH + "/" + taken)
+	MatchRecorder.write_doc({"tick": 2}, SCRATCH, good)
+	_ok(FileAccess.get_file_as_string(SCRATCH + "/" + good) == "{\"tick\":2}", "and a good write does replace a file of the same name")
 
 
 func _run() -> void:
@@ -167,6 +220,8 @@ func _run() -> void:
 	var doc4: Dictionary = _read(name4)
 	_ok((doc4.get("replay", {}).get("toggles", []) as Array).size() == 1 and bool(SimReplay.play(doc4.get("replay", {})).ok), "an AI toggle during the match is recorded and the replay still verifies")
 
+	_writer_rows()
+
 	# a match of two fights (SimState.stage set): the recorder records nothing and never raises (found on the GW1a stack, 2026-11-14: anim_check printed "Invalid access to property 'ticks'" at before_step, because _begin
 	# disarmed it and left no header, and the line after it read one)
 	var srec := MatchRecorder.new()
@@ -236,6 +291,7 @@ func _run() -> void:
 	keep_host.new_match(77, {"p1": false, "p2": true}, {"intro": false, "horde": false})
 	_play(keep_host, [0], 30)
 	var kept: String = keep_host.record_file("save")
+	MatchRecorder.flush()
 	_ok(kept != "" and kept.ends_with("-save.json") and FileAccess.file_exists(SCRATCH + "/" + kept), "a saved match is written to the check's own folder (%s)" % kept)
 	for n in range(25):
 		var rf := FileAccess.open(SCRATCH + "/" + "solo-bbbbbbbb-main-29990101-0000%02d-report.json" % n, FileAccess.WRITE)

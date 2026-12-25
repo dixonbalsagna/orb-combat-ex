@@ -200,11 +200,13 @@ static func copy_into(dir: String = REPORTS, logs_dir: String = LOGS, names: Dic
 	return written
 
 
-## A report was saved (the host calls this after the match file is written): the logs go beside it. Nothing in a headless run (see `active`).
-static func report_saved(dir: String = REPORTS) -> Array:
+## A report was saved (the host calls this with the match file on its way): the logs go beside it, copied and cleaned on the recorder's worker after that file (reading and cleaning them is not work for the main
+## thread). Nothing in a headless run (see `active`).
+static func report_saved(dir: String = REPORTS) -> void:
 	if not active():
-		return []
-	return copy_into(dir)
+		return
+	_load()
+	MatchRecorder.queue(copy_into.bind(dir))
 
 
 ## The marker of one run: `run-marker-<process id>.txt` in `marker_dir`. One file per running game, so two copies of the game on one PC (a local network test) never read each other as a dead run.

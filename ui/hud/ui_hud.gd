@@ -101,6 +101,8 @@ var lan_report_fn: Callable = Callable()   # (tags: String, note: String[, reaso
 var report_lan: bool = false           # the host's report hook is a LAN host's (the saved folder beside the game); a desktop build leaves it off and the HUD names the folder the recorder writes (user://reports)
 var report_solo_elsewhere: bool = false   # on a LAN host's build, this computer's own matches are not in that folder (it can't be written, or the game runs from the editor): outside a network match the card names the real one
 var _save_status: String = ""
+var _keep_due: String = ""   # a card's own match file, waiting for the card to be on the screen ("pause", "over")
+var _keep_wait: int = 0
 var _save_until: float = 0.0
 var _unplug: Array = []                # the players (0, 1) whose controller dropped mid-match: the pause card's notice, until a controller is back or the card closes
 var _unplug_two: bool = false          # two people were playing when the first controller dropped (the notice names the player; the hud's own count changes once the host hands the slot over)
@@ -691,6 +693,7 @@ func mark_match_played() -> void:
 
 ## The menus' clock moves with the game's when the game runs, and by real time when it does not (the pause menu, the start menu: the host advances the HUD by 0), so a menu always slides in.
 func _process(delta: float) -> void:
+	_keep_step()
 	_loading_step(delta)
 	_starts_tick()
 	if _dt <= 0.0:
@@ -3781,6 +3784,7 @@ var match_online := false
 ## A preference write that is still waiting is finished when the HUD leaves the tree (UiPrefs writes from a worker thread).
 func _exit_tree() -> void:
 	UiPrefs.flush()
+	MatchRecorder.flush()   # closing the game waits for a match file still being written
 
 
 ## The game's window lost focus (Alt-Tab, a click on another window): Godot tells every node, so the HUD hears it itself and the host needs no hook (docs/ui/focus-pause.md). Desktop systems
@@ -3919,11 +3923,31 @@ func show_pause_menu(over: bool = false) -> void:
 
 
 ## A match on this computer is kept when its pause or match-over card comes up, as a network match is by its link (Orb's playtest, 24 December: the card named the folder and a solo match had saved
-## nothing). Only a hook that takes a reason is asked (the game's own, whose automatic files are pruned to the newest 20), and never in a network match, which keeps its own.
+## nothing). Only a hook that takes a reason is asked (the game's own, whose automatic files are pruned to the newest 20). A network match keeps its own: its link is told that the card is up.
 func _keep_match(reason: String) -> void:
-	if lan.in_match or not lan_report_fn.is_valid() or lan_report_fn.get_argument_count() < 3:
+	if not lan.in_match and (not lan_report_fn.is_valid() or lan_report_fn.get_argument_count() < 3):
 		return
-	lan_report_fn.call("", "", reason)
+	_keep_due = reason
+	_keep_wait = 2
+
+
+## The card is on the screen first: its file is asked for two frames after it came up (reading the state for the file is about 10 ms of main-thread work).
+func _keep_step() -> void:
+	var net: Object = lan_link.get("lan") if lan_link != null else null
+	if net != null and net.has_method("cardUp"):
+		net.set("cardsTold", true)   # its match-over file waits for the card
+	if _keep_due == "":
+		return
+	_keep_wait -= 1
+	if _keep_wait > 0:
+		return
+	var reason: String = _keep_due
+	_keep_due = ""
+	if lan.in_match:
+		if net != null and net.has_method("cardUp"):
+			net.cardUp(reason)
+	elif lan_report_fn.is_valid():
+		lan_report_fn.call("", "", reason)
 
 
 ## The Light setup's one-time offer (docs/perf/light-setup-2026-12-20.md section 2; Rendering's probe asks at a quiet moment, between rounds or at the results: `quiet` is the host's
@@ -5499,7 +5523,24 @@ func _report_input(event: InputEvent) -> void:
 			report_now(_report_slot(event.device))
 
 
+## A match file is written after the card or the line that names it (MatchRecorder's worker). One a player asked for that could not be written is then said so, in place of "saved"; the cards' own files say nothing, as before.
+func _save_failed(names: Array) -> void:
+	if not names.any(func(n): return str(n).contains("-save") or str(n).contains("-report")):   # a network match's second file of a second ends "-report-2.json"
+		return
+	var line: String = UiData.t("prompt.report_failed")
+	_save_status = line
+	_save_until = _t + 8.0
+	for m in hub.models:
+		if m != null and not m.ai:
+			hub.say(m, line, 3.5)
+			break
+	_l_pmenu.invalidate()
+
+
 func _report_step(_dt_: float) -> void:
+	var unwritten: Array = MatchRecorder.take_failures()
+	if not unwritten.is_empty():
+		_save_failed(unwritten)
 	if _save_status != "" and _t >= _save_until:
 		_save_status = ""
 		_l_pmenu.invalidate()
@@ -5566,6 +5607,9 @@ func save_report() -> String:
 	if not lan_report_fn.is_valid():
 		return ""
 	var file: String = str(lan_report_fn.call(",".join(PackedStringArray(feedback_selected_tags())), _fb_text.text))
+	MatchRecorder.flush()   # the zip reads the match file and the logs, so this one press waits for them
+	if MatchRecorder.take_failures().has(file):
+		file = ""
 	if file != "" and report_zip_fn.is_valid():
 		var z: Dictionary = report_zip_fn.call()
 		file = str(z.get("file", "")) if bool(z.get("ok", false)) else ""
