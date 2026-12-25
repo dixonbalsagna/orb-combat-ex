@@ -361,6 +361,7 @@ func _swing_row() -> void:
 	var swung: int = 0
 	var after: int = 0
 	var tips: int = 0
+	var tip_at: int = 0      # `after` when the last tip was taken
 	var tip_frames: int = 0
 	var was_on: bool = false
 	var edges: int = 0
@@ -415,7 +416,9 @@ func _swing_row() -> void:
 				var pf = S.fighters[0]
 				if SimSwing.ask(S, DirSwing.tipAsk(8.0 if tips % 2 == 0 else -8.0, float(pf.x))):
 					tips += 1
-			if after > 45 * 3 + 30:
+					tip_at = after
+			# the fight may refuse a tip (a wave's own swing, a throw), so the row asks again, up to eight times more, and leaves once the third has eased
+			if after > 45 * 3 + 30 and ((tips >= 3 and after > tip_at + 60) or after > 45 * 11 + 30):
 				break
 	DirSwing.setRestForce(-1)
 	RenderTileGround.swing_line = false
