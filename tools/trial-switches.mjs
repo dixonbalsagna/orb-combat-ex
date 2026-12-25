@@ -15,6 +15,14 @@ export const LIST_FILE = 'tools/trial-switches.json';
  *  desktop-local-build's --feature dev_keys=on. */
 export const FIXED = ['lock_reduce_flashing', 'reduce_flashing', 'capture_hook', 'testers_package', 'dev_keys'];
 
+/** Needs that a row must name whoever writes it (the EP, 2026-12-25): without the other switch, the picture lies. Told by the key a row turns, not by its id, so a row under another name is still held to it. */
+export const MUST_NEED = [
+  // solid walls: without these a building in front of the fighters' line is drawn lowered, so its wall can't be seen
+  { file: 'data/combat/depth.json', key: 'walls', needs: ['see_through', 'near_houses'] },
+  // the struck fall (VFX): its tiers are drawn by the collapse, and are drawn solid unless Rendering's houses open for them
+  { file: 'data/vfx/collapse.json', key: 'plan.hit_first', needs: ['building_collapse', 'outline_houses'] },
+];
+
 const dataFile = (f) => typeof f === 'string' && /^(data|ui\/data|audio\/data)\/[A-Za-z0-9_./-]+\.json$/.test(f) && !f.includes('..');
 
 /** The rows of the list's text: { rows, problems }. Pure. */
@@ -39,6 +47,15 @@ export function loadList(text) {
     }
   });
   for (const r of rows) for (const n of (r && r.needs) || []) if (!seen.has(n)) problems.push(`row ${r.id}: needs "${n}", which is not a row`);
+  for (const r of rows) {
+    if (!r || typeof r.id !== 'string') continue;
+    for (const k of [r, ...(r.more || [])]) {
+      for (const m of MUST_NEED) {
+        if ((k.file || r.file) !== m.file || !Array.isArray(k.path) || k.path.join('.') !== m.key) continue;
+        for (const n of m.needs) if (!(r.needs || []).includes(n)) problems.push(`row ${r.id}: turns ${m.key} on, so its "needs" must name "${n}"`);
+      }
+    }
+  }
   return { rows, problems };
 }
 
@@ -102,6 +119,15 @@ export function fits(root, rows) {
         if (now === JSON.stringify(k.to)) notes.push(`${row.id}: ${file} ${k.path.join('.')} is already ${now} on this tree: main has it on, take the row out`);
         else if (now !== JSON.stringify(k.from)) problems.push(`${row.id}: ${file} ${k.path.join('.')} is ${now}, neither the row's from nor its to`);
       }
+    }
+  }
+  // a row main has turned on by itself must not leave what it needs off
+  const on = (row) => parts(row).every(({ file, sw }) => existsSync(join(root, file)) && [{ path: sw.path, to: sw.to }, ...(sw.more || [])].every((k) => { const t = readFileSync(join(root, file), 'utf8'); const loc = locate(t, k.path); return loc && t.slice(loc.start, loc.end) === JSON.stringify(k.to); }));
+  for (const row of rows) {
+    if (!(row.needs || []).length || !on(row)) continue;
+    for (const need of row.needs) {
+      const other = rows.find((r) => r.id === need);
+      if (other && !on(other)) problems.push(`${row.id} is on in this tree and needs "${need}", which is not`);
     }
   }
   return { problems, notes };

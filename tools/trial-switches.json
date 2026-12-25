@@ -168,6 +168,16 @@
       "to": true
     },
     {
+      "id": "walls",
+      "what": "Buildings are solid. You can't fly or walk through one, so you go over it: a lunge or a dash arcs over a building in its way, the computer climbs over them, and the swinging ring never carries you into one. A light knock stops you against it; a hard one slams you into it or carries you through it. You'll meet them near towns.",
+      "owner": "Simulation and Encounter (ADR 0015; docs/architecture/walls.md); Game Design (rulings 2026-12-19)",
+      "file": "data/combat/depth.json",
+      "path": ["walls"],
+      "from": false,
+      "to": true,
+      "needs": ["see_through", "near_houses"]
+    },
+    {
       "id": "height_tilt",
       "what": "Flying up, the picture tips down a little at a time so the ground and the town stay along the bottom instead of dropping out of the picture; near the ground nothing changes, and coming down it levels out again. One player, two players in one picture, and a duel. Two keys in your own copy set how much ground it keeps (Ctrl+F5) and how far it may tip (Ctrl+F4).",
       "owner": "Camera (docs/camera/pending/height-tilt)",

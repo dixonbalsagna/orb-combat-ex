@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { scanRoutes } from './site-routes.mjs';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { ADDON_DLL, LICENCE_POINTER, WEBRTC_MARK, activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
+import { ADDON_DLL, LICENCE_POINTER, WEBRTC_MARK, activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, renderToolProblems, RENDER_TOOLS_KEPT, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -521,6 +521,19 @@ try {
       const mutated = presetsOk.split(NL).map((l) => { if (/^name="/.test(l)) inPreset = l.trim() === `name="${name}"`; return inPreset && l.startsWith('exclude_filter="') ? l.replace(', audit/*', '') : l; }).join(NL);
       return R({ presets: mutated }).some((m) => m.includes(`"${name}" preset does not exclude audit/*`));
     }));
+    check('routes: the three desktop presets in the tree pack of the render checks and tools only what the game loads', (() => { const all = presetsOf(realPresets); return ['Windows Desktop', 'Linux', 'macOS'].every((n) => renderToolProblems(repo, n, all.find((x) => x.name === n).exclude).length === 0) && !R({}).some((m) => /render\/(tools|camera\/tests)\//.test(m) && /packs|leaves out/.test(m)); })());
+    check('routes: a desktop preset that stops excluding the render checks, or the camera tests, is found, each of the three', ['Windows Desktop', 'Linux', 'macOS'].every((name) => ['render/tools/*_check.gd, ', 'render/camera/tests/*, '].every((pat) => {
+      let inPreset = false;
+      const mutated = presetsOk.split(NL).map((l) => { if (/^name="/.test(l)) inPreset = l.trim() === `name="${name}"`; return inPreset && l.startsWith('exclude_filter="') ? l.replace(pat, '') : l; }).join(NL);
+      return mutated !== presetsOk && R({ presets: mutated }).some((m) => m.includes(`"${name}" preset packs render/`));
+    })));
+    check('routes: leaving out the whole folder is found for each file the game loads, and a new script in either folder is found until it is excluded', (() => {
+      const whole = renderToolProblems(repo, 'x', ['render/tools/*', 'render/camera/tests/*']);
+      const d = mkdtempSync(join(tmp, 'rt-'));
+      for (const f of [...RENDER_TOOLS_KEPT, 'render/tools/new_probe.gd', 'render/camera/tests/new_read.gd']) { mkdirSync(join(d, ...f.split('/').slice(0, -1)), { recursive: true }); writeFileSync(join(d, ...f.split('/')), 'extends Node'); }
+      const fresh = renderToolProblems(d, 'x', presetsOf(realPresets).find((x) => x.name === 'Windows Desktop').exclude);
+      return whole.length === RENDER_TOOLS_KEPT.length && whole.every((m) => /which the game loads/.test(m)) && fresh.length === 1 && /packs render\/tools\/new_probe\.gd/.test(fresh[0]);
+    })());
     check('routes: no macOS preset is found', R({ presets: realPresets.split('[preset.2]')[0] }).some((m) => /no "macOS" preset/.test(m)));
     check('routes: the command exits 1 on the repository as it stands (features.json is unlocked in the repository; the workflow locks its own checkout) and says why', (() => { const r = spawnSync(process.execPath, [join(here, 'desktop-package.mjs'), 'routes', '--root', repo], { encoding: 'utf8' }); return r.status === 1 && /lock_reduce_flashing is not true/.test(r.stderr); })());
   }

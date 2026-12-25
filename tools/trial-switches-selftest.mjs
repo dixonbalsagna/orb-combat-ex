@@ -19,6 +19,11 @@ check('the developer keys are not in the list and cannot be put back: they never
 check('the fixed switches are never rows', FIXED.every((f) => L(row({ file: 'ui/data/features.json', path: ['features', f] })).problems.some((p) => /fixed switch/.test(p))));
 const two = L(row(), row({ id: 'b_switch', path: ['b'], needs: ['a_switch'] })).rows;
 const throws = (fn, re) => { try { fn(); return false; } catch (e) { return re.test(e.message); } };
+const wall = (needs) => row({ id: 'walls', file: 'data/combat/depth.json', path: ['walls'], needs });
+const others = [row({ id: 'see_through', path: ['b'] }), row({ id: 'near_houses', path: ['c'] })];
+check('a row that makes walls solid must need the see-through and near houses, under any id', L(wall(['see_through', 'near_houses']), ...others).problems.length === 0 && L(wall(['see_through']), ...others).problems.some((p) => /must name "near_houses"/.test(p)) && L({ ...wall(), id: 'solid_city' }, ...others).problems.filter((p) => /must name/.test(p)).length === 2);
+check('the struck fall must need the collapse and the opening houses, and so does a row that turns it in "more"', L(row({ id: 'struck', file: 'data/vfx/collapse.json', path: ['plan', 'hit_first'] })).problems.filter((p) => /must name/.test(p)).length === 2 && L(row({ more: [{ file: 'data/vfx/collapse.json', path: ['plan', 'hit_first'], from: false, to: true }] })).problems.filter((p) => /must name/.test(p)).length === 2);
+check('with walls in the list, asking for them without the near houses is refused', throws(() => choose(real.rows, real.rows.filter((r) => r.id !== 'near_houses').map((r) => r.id).join(',')), /"walls" needs "near_houses"/));
 check('choose: all, one, a list; an unknown name, an empty ask and a missing need are refused', choose(two, 'all').length === 2 && choose(two, 'a_switch').length === 1 && choose(two, 'b_switch,a_switch').map((r) => r.id).join() === 'a_switch,b_switch' && throws(() => choose(two, 'zz'), /not a trial switch/) && throws(() => choose(two, ''), /no trial switch/) && throws(() => choose(two, 'b_switch'), /needs "a_switch"/));
 
 const dir = mkdtempSync(join(tmpdir(), 'trial-'));
@@ -32,6 +37,7 @@ try {
   check('applying a row changes the one value and nothing else', readFileSync(file, 'utf8') === before.replace('"on": false', '"on": true'));
   check('applying again is harmless; a value that is neither is refused; a missing key and a missing file are refused', (() => { applyRows(dir, [row()]); writeFileSync(file, '{"on": 7}'); const a = throws(() => applyRows(dir, [row()]), /./); const b = throws(() => applyRows(dir, [row({ path: ['gone'] })]), /./); const c = throws(() => applyRows(dir, [row({ file: 'data/none.json' })]), /not in this commit/); return a && b && c; })());
   writeFileSync(file, '{"on": true}');
+  check('a row that is on in the tree while what it needs is off is a problem', (() => { const was = readFileSync(file, 'utf8'); const a = row(), b = row({ id: 'b_switch', path: ['b'], needs: ['a_switch'] }); writeFileSync(file, '{"on": false, "b": true}'); const bad = fits(dir, [a, b]); writeFileSync(file, '{"on": true, "b": true}'); const good = fits(dir, [a, b]); writeFileSync(file, was); return bad.problems.some((p) => /b_switch is on in this tree and needs "a_switch"/.test(p)) && good.problems.length === 0; })());
   check('fits: already on is a note, not a problem; neither value and a missing key are problems', (() => { const a = fits(dir, [row()]); writeFileSync(file, '{"on": 7}'); const b = fits(dir, [row()]); const c = fits(dir, [row({ path: ['gone'] })]); return a.problems.length === 0 && a.notes.length === 1 && b.problems.length === 1 && c.problems.length === 1; })());
 } finally { rmSync(dir, { recursive: true, force: true }); }
 

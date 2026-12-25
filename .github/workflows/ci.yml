@@ -41,6 +41,8 @@ jobs:
       # No install step: qa/ and prototype/tools/ use Node built-ins only.
       - name: node qa/run-all.js
         run: node qa/run-all.js
+      - name: 'A script run cannot hang silently (a script that does not compile, or a run past its time limit, is stopped and exits non-zero; stand-in engines, no Godot)'
+        run: node tools/godot-run-guard-selftest.mjs
 
   # The frozen JS core (ADR 0006): the prototype-parity record. It checks that the frozen core still matches the
   # prototype tick for tick and still reproduces its frozen golden record; the live gate is the GDScript check below.
@@ -256,8 +258,6 @@ jobs:
         run: node tools/flash/match-flash-read-selftest.mjs
       - name: 'Game launches (no new script starts the game outside tools/godot-run.sh, so no run reaches a real data folder; the launcher self-test)'
         run: node tools/lint-godot-launch-selftest.mjs && node tools/lint-godot-launch.mjs
-      - name: 'A script run cannot hang silently (a script that does not compile, or a run past its time limit, is stopped and exits non-zero; stand-in engines, no Godot)'
-        run: node tools/godot-run-guard-selftest.mjs
       - name: 'The line for Godot jobs on one PC (order, shares, memory, big jobs; stand-in engines, no Godot)'
         run: node tools/machine/turnstile-selftest.mjs
       - name: 'Data-folder guard (runs from the project keep to the dev folder; a built program keeps the folder players have)'
@@ -554,7 +554,7 @@ jobs:
 
   # The second camera job, split from godot-parity-d on 2026-12-22 (that job took 34.0 of its 30 minutes on run 51267629499: the throw open check alone is 637 s). A new camera check goes here.
   godot-parity-e:
-    name: Godot headless checks 1 of 3, e (camera, the throw and the swing)
+    name: Godot headless checks 1 of 3, e (camera, the throw and the swing, two-fights rollback)
     runs-on: ubuntu-24.04
     timeout-minutes: 45   # budget 30 min; about 15.4 (set-up 0.6, the six steps below 14.9, from the step times of run 51267629499)
     steps:
@@ -577,9 +577,15 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_read_check.gd'
       - name: Camera swing fight check (the swing in a fight (skips cleanly until the swing row lands))
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_fight_check.gd'
+      - name: Two-fights rollback check (four slots, lan, p120 and far; Netcode two-fights)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far'
+      - name: Two-fights rollback check, a trade at tick 0
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=fights2 --trade-at=0 --seeds=1 --ticks=300 --profiles=lan,p120'
+      - name: Two-fights rollback check, negative control
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
 
   godot-sim:
-    name: Godot headless checks 2 of 3 (power, press, records, two fights, controls)
+    name: Godot headless checks 2 of 3 (power, press, records, two fights)
     runs-on: ubuntu-24.04
     timeout-minutes: 45   # budget 30 min; 18.9 on run 49724459585 with the layout scan (input tests 327 s); 15.3 to 24.4 on five runs without it
     steps:
@@ -630,12 +636,6 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd'
       - name: Launch tier, negative control (the stamp cleared, the cap reads the live tier, and the tier-up sends must bounce)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/launch_tier_check.gd -- --negative-control'
-      # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test, 3 at a time, here on main's data and in orb-state-e in Orb's state; each through tools/gate.mjs so a
-      # SCRIPT ERROR under exit 0 fails it. xargs exits non-zero when any one fails. tools/check-scripts.json's ciGlobs makes the table count them.
-      # The layout scan (b_no_beam_layouts_test) is the long one: 256 s on Controls' PC, so it holds one of the three lanes while the others share two. No nightly runs it; the landing gate does too.
-      - name: Controls input tests (all of sim/input/test, 3 at a time)
-        run: |
-          ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
 
   # godot-roll-render is three jobs since 2026-11-22 (godot-roll-render, godot-roll-render-b, godot-roll-render-c): it took 42.5 of 45 minutes on GW1b (run 45053322332; the bark reads alone 18.6, 9.0 on the last green run).
   godot-sim-b:
@@ -740,9 +740,9 @@ jobs:
 
   # Split from godot-sim-b on 2026-12-12 (26 minutes of 30).
   godot-horde:
-    name: Godot headless checks, the horde (on main's data)
+    name: Godot headless checks, the horde 1 of 2 (on main's data, parts a and b)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; the two steps were 12.2 and 1.8 on run 49033167537: about 16
+    timeout-minutes: 45   # budget 30 min; the whole horde check was one 26 to 32 minute step, so it runs as two jobs (2026-12-24)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -751,8 +751,29 @@ jobs:
       # A fresh clone has no class cache: the import pass registers the class_name scripts.
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      - name: 'Horde (behind its switch: the switch off leaves a match as it was; five slots, away bodies inert, falls and refills, the waves, the guards that keep every exchange from starting, joining and leaving; Encounter, about 4 min)'
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd'
+      - name: 'Horde, parts a and b of tools/horde-split.mjs (behind its switch: the switch off leaves a match as it was; five slots, away bodies inert, falls and refills, the waves, the guards that keep every exchange from starting, joining and leaving; Encounter, about 4 min)'
+        run: |
+          a="$(node tools/horde-split.mjs a)"
+          b="$(node tools/horde-split.mjs b)"
+          rows="$a,$b"
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- "--only=$rows"
+
+  godot-horde-b:
+    name: Godot headless checks, the horde 2 of 2 (on main's data, part c, one player up, set pieces)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; part c of the horde check and the two small ones, about 17 expected
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # A fresh clone has no class cache: the import pass registers the class_name scripts.
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: 'Horde, part c of tools/horde-split.mjs (t23 and up, and any new section)'
+        run: |
+          rows="$(node tools/horde-split.mjs c)"
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- "--only=$rows"
       - name: 'Horde, one player left up (the pack plays one-player values at once, with its negative control inside; Encounter, about 3 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_lone_check.gd'
       - name: 'Set pieces (Pile-On, juggle on: a planned building or roof smash reaches its building before it can be caught, with two seats mashing, in three set-ups, and its negative control inside; Encounter, CI size, about 2 min)'
@@ -792,7 +813,7 @@ jobs:
 
   # Added 2026-12-12: Encounter's runner out of godot-parity (31 minutes of 30), Animation's two, and every UI step out of godot-audio-vfx (23 minutes of 20).
   godot-director:
-    name: Godot headless checks, director checks, animation reads and UI
+    name: Godot headless checks, director checks, animation reads, UI and controls
     runs-on: ubuntu-24.04
     timeout-minutes: 45   # budget 30 min; 22.3 on run 49724459585 (director checks 704 s, of which swing_legal_check 164); 14.9 to 22.8 on the last seven runs
     steps:
@@ -837,6 +858,12 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://ui/tools/bark_check.gd'
       - name: 'Longer-language layouts: no new overflow, and the list only shrinks (Accessibility)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://tools/l10n/overflow_check.gd'
+      # Controls' input tests (docs/controls/check-scripts-answers.md): all of sim/input/test, 3 at a time, here on main's data and in orb-state-e in Orb's state; each through tools/gate.mjs so a
+      # SCRIPT ERROR under exit 0 fails it. xargs exits non-zero when any one fails. tools/check-scripts.json's ciGlobs makes the table count them.
+      # The layout scan (b_no_beam_layouts_test) is the long one: 256 s on Controls' PC, so it holds one of the three lanes while the others share two. No nightly runs it; the landing gate does too.
+      - name: Controls input tests (all of sim/input/test, 3 at a time)
+        run: |
+          ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
 
   godot-roll-render:
     name: Godot headless checks 3 of 3 (rollback, field rollback)
@@ -850,12 +877,6 @@ jobs:
       # A fresh clone has no class cache: the import pass registers the class_name scripts.
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      - name: Two-fights rollback check (four slots, lan, p120 and far; Netcode two-fights)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far'
-      - name: Two-fights rollback check, negative control
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=fights2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
-      - name: Two-fights rollback check, a trade at tick 0
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=fights2 --trade-at=0 --seeds=1 --ticks=300 --profiles=lan,p120'
       # The rollback core (docs/net/rollback.md section 6): two peers over the loopback must match a straight run's gameplay hash at every confirmed tick; about a minute.
       - name: Rollback check (two peers over the loopback match the straight run, LAN and two lossy profiles)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --seeds=1 --ticks=300 --profiles=lan,p80j,p200'
@@ -888,8 +909,6 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
       - name: Render seam sweep
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/seam_sweep.gd -- --size=1280x720'
-      - name: Render pane sweep (every in-view building drawn the same as a full sweep, frame by frame)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/sweep_check.gd'
       - name: Render props (the sim's props drawn behind biome.enabled; a broken prop gone on its frame)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/props_check.gd'
       - name: Cover and water (no land cover where a river or lake is drawn; rule-off control)
@@ -1037,6 +1056,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/plough_check.gd'
       - name: VFX effects check (the effects that have no picture test)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
+      - name: Render pane sweep (every in-view building drawn the same as a full sweep, frame by frame)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/sweep_check.gd'
 
   # The VFX hash check alone (render/vfx/tools/hash_check.gd: four seeds, each the sim alone and five scene runs, then the split screen). One process, one aggregate verdict (the effects must have run in at least one seed), so it cannot be cut by seed here without a change in the check itself (VFX's). Run 45053322332: 18.2 minutes on d168a518 (the last green run), still running at 21.0 on bce578a7 (GW1b) when its old job hit 30. Its measured time is to be recorded from the first run of this job; local, on the planet: 590 to 847 s.
   godot-vfx-hash:
@@ -1157,8 +1178,6 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control'
       - name: Horde bodies set up, in Orb's state (every body holds its well and flee state)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd'
-      - name: "Roof send, in Orb's state (a body sent down through a house to the street, with every switch on; World; about 3 min)"
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/roof_send_check.gd'
       - name: "Pack landing, in Orb's state (a felled pack body's landing by the sender's tier; World)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/pack_land_check.gd'
       - name: "Audio host, in Orb's state (seeded matches through the audio hook: the sim unchanged, cues reproducible; about 1 to 2 min)"
@@ -1214,7 +1233,7 @@ jobs:
   orb-state-anim:
     name: Orb's full state, animation check's push set
     runs-on: ubuntu-24.04
-    timeout-minutes: 30   # budget 20 min; 9.8 to 21.9 on the last seven runs (10.1 on 49724459585; one of the seven over the budget)
+    timeout-minutes: 40   # budget 26 min; one step, 20.9 median and 24.6 at most on the last eight runs (2026-12-24)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1254,9 +1273,9 @@ jobs:
 
   # A fifth job for Orb's full state (2026-12-15): orb-state-d is at about 26 of its 30 minutes with render determinism, and Controls' input tests are about 4 more on a runner (Controls' own count: 294 s in all for 44 of them on their PC, 51 now, 3 at a time, so about 2 minutes there and about twice that here). A new check in Orb's state goes to orb-state-c.
   orb-state-e:
-    name: Orb's full state 5 (Controls' input tests, LAN cards, VFX effects, HUD)
+    name: Orb's full state 5 (LAN cards and HUD)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 21.8 to 22.3 on runs 49974360817, 49990815470, 50006471084 (input tests 390 to 393 s, VFX's effects check 288 to 309 s, the HUD check 524 to 533 s)
+    timeout-minutes: 45   # budget 30 min; 28.5 median and 36 at most with the input tests and the effects check in it; they moved to job 7 on 2026-12-24: about 16 expected
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1269,18 +1288,11 @@ jobs:
         run: node tools/orb-state.mjs . --check
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      # The same list and command as the Controls input tests in godot-sim (all of sim/input/test), each through tools/gate.mjs so a SCRIPT ERROR under exit 0 fails it. The tests name the match or switch they mean, so Orb's state does not move them.
-      - name: "Controls input tests, in Orb's state (all of sim/input/test, 3 at a time; Controls)"
-        run: |
-          ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
       # Netcode's cards check, the same two lines as in the network job, here with every trial row and the three --lan rows on (66 s in Orb's state on Netcode's PC): UI's network cards on NetLan's own states, in memory, no socket.
       - name: "LAN cards on the link, in Orb's state (host, join, the six failures, out of step, play again, cancel, Reduce flashing held on; Netcode)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd'
       - name: "LAN cards on the link, in Orb's state, negative control (the states held back, the cards must miss them)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd -- --negative-control'
-      # VFX's effects check again, here with every trial row and the three --lan rows on: in this state it once failed 35 rows from its own setup (615891976) with nothing to show it. 338 s in this state on Tools' PC at below-normal priority.
-      - name: "VFX effects check, in Orb's state (the effects that have no picture test; VFX; about 5 min)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
       - name: "HUD check, in Orb's state (every row sets the switch it is about; UI; 8 to 11 min)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/hud_check.gd'
 
@@ -1305,6 +1317,32 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
       - name: "Render determinism, in Orb's state (gameplay hashes match with the scene running; both seeds, 5,400 ticks; Simulation's one-line fix to the check, 1c54e14eb; 6 to 8 min)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
+
+  orb-state-g:
+    name: Orb's full state 7 (Controls' input tests, VFX effects, roof send)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; new 2026-12-24: the input tests (6.3) and the effects check (6.1) out of job 5 and the roof send (5.5) out of job 2, about 19 expected
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      # The same list and command as the Controls input tests in godot-director (all of sim/input/test), each through tools/gate.mjs so a SCRIPT ERROR under exit 0 fails it. The tests name the match or switch they mean, so Orb's state does not move them.
+      - name: "Controls input tests, in Orb's state (all of sim/input/test, 3 at a time; Controls)"
+        run: |
+          ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
+      # VFX's effects check again, here with every trial row and the three --lan rows on: in this state it once failed 35 rows from its own setup (615891976) with nothing to show it. 338 s in this state on Tools' PC at below-normal priority.
+      - name: "VFX effects check, in Orb's state (the effects that have no picture test; VFX; about 5 min)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
+      - name: "Roof send, in Orb's state (a body sent down through a house to the street, with every switch on; World; about 3 min)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/roof_send_check.gd'
 
   # Rendering's checks that had no row here (2026-12-22): all headless, none needs a graphics card. Eight on main's data, all twenty in Orb's state in two jobs (three since 2026-12-23: the sliding body is render-checks-orb-c).
   render-checks:
@@ -1817,13 +1855,13 @@ jobs:
           exit $code
 
   world:
-    name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 7
+    name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 9
     runs-on: ubuntu-24.04
-    timeout-minutes: 35   # budget 20 min; seven shards, balanced again on 2026-12-17 from the step times of runs 49974360817, 49990815470 and 50006471084 (tools/world-checks.json seconds): each shard 718 to 720 s of checks by the sums (12 minutes), so about 13 with the set-up; those runs, with the old split, took the slowest shard 16.8 to 19.5 (all seven 9.0 to 19.5); the first run on the new split measures it
+    timeout-minutes: 35   # budget 20 min; nine shards from 2026-12-24 (seven ran 14.6 to 20.7, 27.8 at most): about 14 expected (tools/world-checks.json seconds)
     strategy:
       fail-fast: false
       matrix:
-        shard: [1, 2, 3, 4, 5, 6, 7]
+        shard: [1, 2, 3, 4, 5, 6, 7, 8, 9]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1836,7 +1874,7 @@ jobs:
       - name: World checks' shard self-test (the shards together run every listed check once; a bad shard is refused)
         run: node tools/world-checks-selftest.mjs
       - name: World checks, this shard (each through tools/gate.mjs --verdict)
-        run: node tools/world-checks.mjs --run --shard ${{ matrix.shard }}/7
+        run: node tools/world-checks.mjs --run --shard ${{ matrix.shard }}/9
       - name: A body under the lake and sea floor rises at most 7.5 a tick (floor on)
         if: matrix.shard == 2
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/floorlift_check.gd'
@@ -1874,7 +1912,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

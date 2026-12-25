@@ -19,7 +19,7 @@
     {
       "glob": "sim/input/test/*_test.gd",
       "except": [],
-      "why": "Controls' answer (2026-11-14), and 2026-12-15 (Tools): all of them run in CI, 3 at a time, in godot-sim on main's data and in orb-state-e in Orb's state; the layout scan is also in the landing gate, and no nightly runs it"
+      "why": "Controls' answer (2026-11-14), and 2026-12-15 (Tools): all of them run in CI, 3 at a time, in godot-director on main's data and in orb-state-g in Orb's state; the layout scan is also in the landing gate, and no nightly runs it"
     }
   ]
 }

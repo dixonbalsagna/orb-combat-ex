@@ -484,6 +484,24 @@ export function presetsOf(text) {
 
 const globToRegex = (g) => new RegExp('^' + g.replace(/[.+^${}()|[\]\\]/g, String.fromCharCode(92) + '$&').replace(/\*/g, '.*'));
 
+/** The folders of checks and tools beside the render code, and the two files in them that the game itself loads (main.gd the capture hook, split_rig.gd the drawn place). */
+export const RENDER_TOOL_DIRS = ['render/tools', 'render/camera/tests'];
+export const RENDER_TOOLS_KEPT = ['render/tools/drawn_place.gd', 'render/tools/flash_capture.gd'];
+
+/** Problems with one desktop preset's exclude list over those folders: a script that would be packed though the game does not load it, or one the game loads that would be left out. */
+export function renderToolProblems(root, preset, exclude) {
+  const res = exclude.map(globToRegex), out = [];
+  for (const dir of RENDER_TOOL_DIRS) {
+    if (!existsSync(join(root, dir))) continue;
+    for (const rel of walk(join(root, dir), root).filter((f) => /\.(gd|tscn)$/.test(f)).sort()) {
+      const left = res.some((re) => re.test(rel)), kept = RENDER_TOOLS_KEPT.includes(rel);
+      if (kept && left) out.push(`export_presets.cfg: the "${preset}" preset leaves out ${rel}, which the game loads`);
+      if (!kept && !left) out.push(`export_presets.cfg: the "${preset}" preset packs ${rel}: exclude it, or name it in RENDER_TOOLS_KEPT (tools/desktop-package.mjs) if the game loads it`);
+    }
+  }
+  return out;
+}
+
 export const PROOF_ARG = '--audio-proof';
 const PROOF_BRANCH = /^func _ready\(\) -> void:\n\tif OS\.get_cmdline_user_args\(\)\.has\("--audio-proof"\):\n\t\tadd_child\(load\("res:\/\/audio\/audio_proof\.gd"\)\.new\(\)\)[^\n]*\n\t\treturn\n/m;
 
@@ -590,6 +608,11 @@ export function routeProblems(root, o = {}) {
   for (const name of ['Web', 'Windows Desktop', 'Linux', 'macOS']) {
     const p = presets.find((x) => x.name === name);
     for (const d of NEVER_PACKED) if (p && !p.exclude.includes(`${d}/*`)) out.push(`export_presets.cfg: the "${name}" preset does not exclude ${d}/* (those records never ship)`);
+  }
+  //    and the render checks and tools stay out of the desktop packages: a file in those folders is excluded by name or pattern, or it is one the game itself loads
+  for (const name of ['Windows Desktop', 'Linux', 'macOS']) {
+    const p = presets.find((x) => x.name === name);
+    if (p) out.push(...renderToolProblems(root, name, p.exclude));
   }
   // 5b. the testers' package (path to Alpha 1 job 14): with o.testers true the flag must be on in this tree and the menu must hide every row testers cannot use; with false the flag must be off (Orb's own build shows every row)
   if (o.testers !== undefined) {

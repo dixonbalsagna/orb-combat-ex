@@ -59,7 +59,7 @@
     "pure_check"
   ],
   "_seconds": "what each check takes on a runner, the median of the three seven-shard CI runs 49974360817, 49990815470 and 50006471084 (from their logs' group times; the five runs 49005532793 to 49039741222 before). --shard gives the longest first to the lightest shard. A check without a time counts as the middle one, so it needs none to run; give it one when a shard runs long. shardExtra: seconds a shard of the CI split (shards) spends outside this list (ci.yml: shard 2 also runs the floorlift and plane steps, 80 s on those runs)",
-  "shards": 7,
+  "shards": 9,
   "shardExtra": { "2": 80 },
   "seconds": {
     "burial_check": 55,
