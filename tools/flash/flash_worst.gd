@@ -24,7 +24,7 @@ const FORM_TICKS: Array = [300, 1500]
 ## The scenarios, their lengths and the AI-match set (seeds and pairings) are tools/flash/sources.json's, so the headless runs, check-log.js and run-pixels.mjs read one list.
 const SOURCES: String = "res://tools/flash/sources.json"
 ## Which slots are AI (true) in each scenario.
-const AI_SLOTS: Dictionary = {"mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true], "hithouse": [false, false], "hittower": [false, false], "sentchain": [false, false], "sentembed": [false, false], "sentbounce": [false, false], "sentglance": [false, false], "sentrow": [false, false], "sentknock": [false, false], "sentrowfast": [false, false]}
+const AI_SLOTS: Dictionary = {"brawl": [false, true], "mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true], "hithouse": [false, false], "hittower": [false, false], "sentchain": [false, false], "sentembed": [false, false], "sentbounce": [false, false], "sentglance": [false, false], "sentrow": [false, false], "sentknock": [false, false], "sentrowfast": [false, false]}
 ## VFX's posed sends into buildings (_sent; Legal RL-473), with the meeting on and the walls off as the next copy has them. Not in sources.json, so the standing gate does not play them: each runs only when --only names it.
 const POSED: Array = ["hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast"]
 const POSED_TICKS: int = 300
@@ -41,7 +41,9 @@ const STRAIGHT: Dictionary = {"sentrow": 4200.0, "sentknock": 2500.0, "sentrowfa
 ##   single      `signature` one on one, cut off before the computer answers: its lone beams, which hit (ticks 61 and 361 on Orb's switches)
 ##   struggle2   `clash` one on one: two players, the same push from about tick 160
 ##   pilebeam    `signature` as a match that names no mode plays it: on Orb's switches the Pile-On, a horde round the pair
-const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 540, true], "single": ["signature", 460, true], "pilebeam": ["signature", 180, false]}
+##   brawl       one on one, a plain brawl and no signature from player one: the light tapped, a heavy every 96 ticks, against the computer
+##   pilebrawl   the same presses as a match that names no mode plays them: the Pile-On
+const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": ["clash", 540, true], "single": ["signature", 460, true], "pilebeam": ["signature", 180, false], "brawl": ["brawl", 720, true], "pilebrawl": ["brawl", 720, false]}
 ## --hide=beam,effects,particles,heads: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
 const HIDEABLE: Array = ["beam", "effects", "particles", "heads"]
 
@@ -267,6 +269,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 		for e in evs:
 			events[e.type] = int(events.get(e.type, 0)) + 1
 			var mark: String = "beam_outcome:%s" % str(e.kind) if e.type == "beam_outcome" else ("sig" if e.type == "attack" and str(e.kind) == "sig" else (str(e.type) if e.type in ["building_fall", "shot_hit"] else ""))
+			if mark == "" and NAMED.has(sc) and e.type == "damage":      # what proves a plain brawl was one
+				mark = "damage"
 			if mark != "":
 				if not marks.has(mark):
 					marks[mark] = []
@@ -483,6 +487,8 @@ func _drive(sc: String, t: int, S: SimState) -> void:
 			_clash(t, S)
 		"signature":
 			_signature(t, S)
+		"brawl":
+			_brawl(t, S)
 		"signaturecity":
 			if t == 0:
 				_to_the_city(S)
@@ -548,6 +554,14 @@ func _signature(t: int, S: SimState) -> void:
 	_btn(0, "rb", holding)
 	_rstick(0, signf(SimWrap.sdx(f.x, S.fighters[1].x)) * float(held["0:sign"]) if holding else 0.0)
 	_btn(0, "west", t >= 20 and u >= hold + 40 and _tap(t, 6, 0))
+
+
+## P1 fights the computer close in with no signature (Legal's item 5, 2026-12-25): from tick 20 the light tapped (one press in 6 ticks) and a heavy every 96, ki kept full as in `signature`.
+func _brawl(t: int, S: SimState) -> void:
+	_walk(S, 1800.0)
+	S.fighters[0].ki = 100.0
+	_btn(0, "east", t >= 20 and t % 96 < 2)
+	_btn(0, "west", t >= 20 and t % 96 >= 12 and _tap(t, 6, 0))
 
 
 ## P1 sprints along the front street.

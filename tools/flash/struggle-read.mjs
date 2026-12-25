@@ -1,7 +1,7 @@
 // One named beam scene, read the native way, as one command anyone can repeat (the EP, 2026-12-25; Legal RL-529): a clean copy of a revision, a patch or two if asked, Orb's switches,
 // the engine's own capture off screen, then the three flash counts. It edits nothing in the repository; everything lands under --work.
 //   node tools/flash/struggle-read.mjs --work <folder outside the repo>                      the struggle against the computer, HEAD, as played
-//     --scene struggle|struggle2|pilebeam      (tools/flash/flash_worst.gd says what each plays)
+//     --scene struggle|struggle2|single|pilebeam|brawl|pilebrawl      (tools/flash/flash_worst.gd says what each plays)
 //     --rev <revision>   --patch <file.patch>  (repeatable; applied to the clean copy, so a change is read before it lands)
 //     --hide beam,effects,particles,heads      leave those pieces out of the picture: what carries a count
 //     --mode reduced|normal                    reduced (Reduce flashing on) is the default
@@ -27,6 +27,8 @@ export const SCENES = {
   struggle2: { ticks: 540, skip: 0, event: 'cue:beam_struggle', what: 'one on one, two players, two beams pushing', parts: 'struggle' },
   single: { ticks: 460, skip: 0, event: 'cue:beam_fire', what: 'one on one against the computer, lone signature beams that hit', parts: 'beams' },
   pilebeam: { ticks: 180, skip: 0, event: 'cue:beam_fire', what: 'a signature beam as a match that names no mode plays it', parts: 'beams' },
+  brawl: { ticks: 720, skip: 0, event: 'damage', what: 'one on one against the computer, a plain brawl, no signature pressed', parts: 'none' },
+  pilebrawl: { ticks: 720, skip: 0, event: 'damage', what: 'a plain brawl as a match that names no mode plays it (Pile-On), no signature pressed', parts: 'none' },
 };
 const PIECES = ['beam', 'effects', 'particles', 'heads'];
 /** The analysers count nothing until they have two seconds behind them, so a stretch cut out of a capture is given that much of its own first picture, standing still. */
@@ -173,10 +175,13 @@ export async function count(tree, frames, out) {
   const m = JSON.parse(readFileSync(json, 'utf8'))[0].result;
   const req = createRequire(join(tree, 'tools', 'flash', 'wcag.js'));
   const W = req(join(tree, 'tools/flash/wcag.js')), { shrink } = req(join(tree, 'tools/flash/analyse-frames.js'));
-  const { places } = req(join(tree, 'docs/accessibility/tools/flash_places.cjs'));
+  // Accessibility's two counters: the clean copy's, or this checkout's when the revision read does not carry them (a perf landing branch does not)
+  const acc = [tree, REPO].map((r) => join(r, 'docs', 'accessibility', 'tools')).find((d) => existsSync(join(d, 'flash_places.cjs')) && existsSync(join(d, 'flash_onecount.cjs')));
+  if (!acc) throw new NoReading('the place count and the one count (docs/accessibility/tools) are in neither the revision read nor this checkout');
+  const { places } = req(join(acc, 'flash_places.cjs'));
   const files = readdirSync(frames).filter((f) => /\.png$/i.test(f)).sort();
   const p = places(W, (i) => shrink(W.decodePng(readFileSync(join(frames, files[i]))), 2), files.length);
-  const o = must(await run(process.execPath, [join(tree, 'docs/accessibility/tools/flash_onecount.cjs'), frames, '--root', tree, '--scale', '2', '--json']), 'the one count');
+  const o = must(await run(process.execPath, [join(acc, 'flash_onecount.cjs'), frames, '--root', tree, '--scale', '2', '--json']), 'the one count');
   const one = JSON.parse(o.out.trim().split('\n').pop());
   return [
     { name: 'main analyser', worst: m.general.flashes, lower: m.combined.lower, two: m.combined.stricter, red: m.red.flashes },
