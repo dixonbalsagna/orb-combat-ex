@@ -110,6 +110,8 @@ What Controls can promise: the **release edge** (`rsRelease`) happens within a t
 
 Not in this park: the director's use of `rsAim` (Encounter's). The release thump and the stage scaling of the ladder pulses (section 5) are built in `docs/controls/pending/stage-haptics/`, behind `switches.hapticLadder`, off.
 
+**A let-go during a hit's freeze (mended 25 December).** The sim takes no intent on a frozen tick, so the throw waits. The reader went on writing the stick's aim while it waited, and a resting stick writes 0, which reads as right. The throw now keeps the aim it was thrown with until it is taken, unless a new push is under way. A push that really is right still reads 0. It covers plain strikes and beams. For a beam the director already falls back to the aim last held (`DirBeamAim.thrown`), so what a beam lost was an aim changed during the freeze. Check: `sim/input/test/aim_freeze_test.gd`.
+
 ## 8. For the other directors
 
 - **Game Design**: stage count and rung spacing (section 5); does a light hit break a charge, and does the pad say so; how wide the release window is (after the drill).
