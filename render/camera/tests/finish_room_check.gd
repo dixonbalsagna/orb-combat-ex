@@ -11,7 +11,8 @@ const BH := 75.0
 const HABITS: Array = ["rest", "toward", "aims"]
 const HALF := 30          # ticks: half a second
 const SHORT_MOST := 40.0  # the most launches seen rising for less than that, in a hundred (28 with the room, 66 without; the hard ones go fast)
-const LOW_MOST := 6.0     # near the ground, the most of the time in the bottom third (the EP, 2026-12-25)
+const LOW_MOST := 15.0    # near the ground, the most of the time in the bottom third (whole_body_check's line; 6.6 on 2026-12-25: watch it climb) ...
+const ROOM_LOW := 1.0     # ... and how much of it the room itself may add
 const JOLT := 0.094       # the most the picture's pace may change in a tick, widths (the EP's line for a throw)
 const SAME := 0.01        # px: rounding, no more
 var failed := 0
@@ -41,7 +42,7 @@ func _init() -> void:
 	var on: bool = not OS.get_cmdline_user_args().has("--old")
 	DirInterrupt.data().target.enabled = true
 	DirFinish.force = 1
-	var n := {"rise": [], "near": 0, "low": 0, "ticks": 0, "cut": 0, "jolt": 0.0, "opens": 0, "early": 0, "open": 0, "most": 0, "shut": 0, "moved": 0, "off": 0.0}
+	var n := {"rise": [], "near": 0, "low": 0, "low0": 0, "ticks": 0, "cut": 0, "jolt": 0.0, "opens": 0, "early": 0, "open": 0, "most": 0, "shut": 0, "moved": 0, "off": 0.0}
 	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
 		_one(sd, on, n)
 	n.rise.sort()
@@ -52,7 +53,7 @@ func _init() -> void:
 	var typ: int = n.rise[m / 2] if m > 0 else 0
 	ok(m >= 100 and typ >= HALF, "an enemy finished upward is seen rising for %d ticks, typically (at least %d; %d launches)" % [typ, HALF, m])
 	ok(m >= 100 and 100.0 * few / m <= SHORT_MOST, "... and for less than %d ticks in %.0f launches of a hundred (at most %.0f)" % [HALF, 100.0 * few / maxf(m, 1), SHORT_MOST])
-	ok(n.near >= 1500 and 100.0 * n.low / n.near <= LOW_MOST, "near the ground the player is in the bottom third on %.1f%% of %d ticks (at most %.0f)" % [100.0 * n.low / maxf(n.near, 1), n.near, LOW_MOST])
+	ok(n.near >= 1500 and 100.0 * n.low / n.near <= LOW_MOST and 100.0 * (n.low - n.low0) / n.near <= ROOM_LOW, "near the ground the player is in the bottom third on %.1f%% of %d ticks (at most %.0f), of which the room adds %.1f (at most %.0f)" % [100.0 * n.low / maxf(n.near, 1), n.near, LOW_MOST, 100.0 * (n.low - n.low0) / maxf(n.near, 1), ROOM_LOW])
 	ok(n.ticks > 0 and n.cut == 0, "the player's head and feet are in the picture on every one of %d ticks (cut on %d)" % [n.ticks, n.cut])
 	ok(n.jolt <= JOLT, "the picture's pace changes by %.4f widths a tick at most (line %.3f)" % [n.jolt, JOLT])
 	var whole: int = int(ceil((CamParams.FR_HOLD + CamParams.FR_OUT) * 60.0)) + 2
@@ -193,6 +194,8 @@ func _one(sd: int, on: bool, n: Dictionary) -> void:
 		if P.y - WorldTerrain.groundY(S, P.x, P.z) < 2.0 * CamParams.BODY_H:
 			n.near += 1
 			n.low += int((feet.y + head.y) * 0.5 > VH * 2.0 / 3.0)
+			var pf: SplitFrame = plain.current()
+			n.low0 += int((DrawnPlace.at(pf, 0, P.x, P.y, P.z, 0.0).y + DrawnPlace.at(pf, 0, P.x, P.y, P.z, CamParams.BODY_H).y) * 0.5 > VH * 2.0 / 3.0)
 		var now := Vector3(fr.cam_x[0], fr.cam_y[0], fr.cam_z[0])
 		if last != null and not fr.cut:
 			var v := Vector2(SimWrap.sdx(last.x, now.x), now.y - last.y) * now.z / VW

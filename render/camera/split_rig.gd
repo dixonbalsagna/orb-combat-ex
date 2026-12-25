@@ -4991,7 +4991,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		elif two or pitch_ease:
 			gv.y = (shot_y - _poc_my) / DT if _poc_pitched else 0.0   # (the shot's own height moving, not the jump to it as the shot begins)
 	var gv_was: Vector3 = _poc_gv
-	_poc_gv += (gv - _poc_gv) * CamParams.POC_GV_K
+	var gk := Vector3(CamParams.POC_GV_K, CamParams.POC_GV_K * (CamParams.WB_GV_Y if whole_body and not two else 1.0), CamParams.POC_GV_K)
+	_poc_gv += (gv - _poc_gv) * gk
 	if lunge_gentle > 0 and not two:
 		# (the new lunge camera: the picture takes up a pace no faster than this a second, each second)
 		var dl := Vector2(_poc_gv.x - gv_was.x, _poc_gv.y - gv_was.y).limit_length((CamParams.LUNGE_EASE if lunge_gentle == 1 else CamParams.LUNGE_EASE_GENTLE) * W * DT)
