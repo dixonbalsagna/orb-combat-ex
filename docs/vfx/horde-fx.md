@@ -12,6 +12,16 @@ The EP's brief, for Simulation's park `docs/sim/pending/horde-first-size/` ("Wha
 
 The generic send-off for a launched body (the `launch` event) is the existing one (`reach.gd`); the fall adds only the puff and streaks. **Bystanders** bouncing or scattering when a launched body goes through a building is the world's rule and already runs on the launch; this adds nothing of it.
 
+## The aimed finisher's blow (2026-12-25)
+The director's cue `horde_finish` (fields: `docs/director/pending/aimed-finish/README.md`) comes once, at the blow that finishes a juggle. Without this it looks like any other hit of the juggle.
+
+| Cue | Effect | Never |
+| :--- | :--- | :--- |
+| `horde_finish` (actor the finished body; `attacker` the seat; `text` the way it is sent; `stage` the charge; `cause` `low` along the ground) | **Two beats.** At the blow: five short hard strokes tight at the point of contact, at the waist, standing still through the director's stop (the blow's `n`; a shot has none). The tick the body leaves (its `launch`, or the spike's `juggle_slam`): **a spray the way the body goes.** Hard-edged streaks in the striker's lane colour, fanned round the way (`up`, `upAway`, `across`, `downAway`, `into`), longest in the middle: 5, 7 and 9 of them, 2.6, 3.6 and 4.8 body heights long, by the charge. They run out along themselves and are gone in 16 ticks. **Near the ground** (under 2 body heights, or `low`): clods of that ground's own earth and its dust, thrown the same way. | a disc, ring, white flash or marker over a fighter; anything that comes back once gone |
+| `horde_blow` `start` with `cause` `spike`, then `horde_slam` | **The spike's landing:** clods and dust thrown out to both sides of where the body lands. The mark left in the ground is World's. | |
+
+Under Reduce flashing or Reduced motion: fewer, shorter and fainter streaks (`calm_k` 0.6, `calm_alpha` 0.55) and fewer clods. Numbers: `data/vfx/horde.json` group `finish`.
+
 ## What it reads, for Rendering and Animation (agreed through the EP)
 - **The cues**, as Simulation's director draft says them: `SimFx.cue(S, f, name, text, bark)`; `actor` is the body's slot in `S.fighters` (the pack bodies are slots past the seats).
 - **A body's place**, `host.fighter_x`, `fighter_pose(i, a).y` and `fighter_z` for any slot, as for any fighter. So **Rendering's horde-draw** must keep every drawn pack body in the host's captured positions (an away body is parked 30,000 up and is not drawn; this reads `out` only to end an entrance early).

@@ -1663,6 +1663,51 @@ func _horde(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float,
 		for kk in [VfxHorde.p("arrive", "head_k"), VfxHorde.p("arrive", "hip_k")]:
 			var w: float = maxf(VfxHorde.p("arrive", "band_w") * (0.8 if kk > 0.6 else 1.0), minpx * 1.5)
 			n = _wedge(n, cur + Vector2(0.0, bh * float(kk)), back, ln, w, az, col)
+	# The finisher's blow: streaks sprayed from the body the way it is sent, the middle one longest, running out along themselves and gone for good. Behind the bodies.
+	for u: VfxHorde.Burst in hd.bursts:
+		if n >= CAP - 20:
+			break
+		var ux: float = SimWrap.sdx(cam_x, u.x)
+		if absf(ux) > half_w + 12.0 * bh:
+			continue
+		# First beat: short strokes tight at the point of contact, against and across the way of the send, still while the two stand and drawn in as the body goes. In front of the bodies, at the waist.
+		var mark_left: float = 1.0 if not u.gone else 1.0 - clampf(u.age / VfxHorde.p("finish", "mark_out"), 0.0, 1.0)
+		if mark_left > 0.0:
+			var mr: float = VfxHorde.pa("finish", "mark_bh", u.step) * bh * (0.8 if u.calm else 1.0)
+			var mc: Color = u.col.lightened(0.45)
+			mc.a = alpha * VfxHorde.p("finish", "calm_alpha" if u.calm else "alpha")
+			var at_c := Vector2(SimWrap.sdx(cam_x, u.cx), u.cy)
+			var strokes: int = 3 if u.calm else 5
+			for j in range(strokes):
+				var turn: float = PI * (0.5 + float(j) / float(maxi(strokes - 1, 1)))      # from one side, round behind the blow, to the other
+				var sv: Vector2 = u.dir.rotated(turn)
+				var sl: float = mr * (1.0 - 0.22 * float(j % 2)) * mark_left
+				if sl >= 3.0:
+					n = _wedge(n, at_c + sv * (mr * 0.18 + sl), -sv, sl, maxf(VfxHorde.pa("finish", "width", u.step) * 0.55, minpx * 2.0), u.z + Z_FX + 4.0, mc)
+		hd.shown += 1
+		if not u.gone:
+			continue
+		var bt: float = clampf(maxf(u.age - (1.0 - a), 0.0) / u.life, 0.0, 1.0)
+		var out: float = 1.0 - pow(1.0 - bt, 2.0)
+		var shrink: float = 1.0 - smoothstep(0.45, 1.0, bt)
+		var share: float = VfxHorde.p("finish", "calm_k") if u.calm else 1.0
+		var count: int = maxi(3, int(round(VfxHorde.pa("finish", "streaks", u.step) * share)))
+		var full: float = VfxHorde.pa("finish", "len_bh", u.step) * bh * share
+		var wide: float = maxf(VfxHorde.pa("finish", "width", u.step) * (0.8 if u.calm else 1.0), minpx * 2.0)
+		var half: float = deg_to_rad(VfxHorde.p("finish", "spread_deg")) * 0.5
+		var uc: Color = u.col.lightened(0.1)
+		uc.a = alpha * VfxHorde.p("finish", "calm_alpha" if u.calm else "alpha")
+		var uz: float = u.z + Z_FX - 12.0
+		for j in range(count):
+			var across: float = (float(j) / float(maxi(count - 1, 1))) * 2.0 - 1.0      # -1 to 1 over the fan
+			var dv: Vector2 = u.dir.rotated(across * half)
+			var reach_k: float = 1.0 - 0.45 * absf(across) - 0.12 * float(j % 2)
+			var tip: float = (0.35 * bh + full * reach_k * (0.35 + 0.65 * out))
+			var ln: float = full * reach_k * 0.7 * shrink
+			if ln < 4.0:
+				continue
+			# wide at its far end, thin back toward the blow: a thrown blade, heading where the body heads
+			n = _wedge(n, Vector2(ux, u.y) + dv * tip, -dv, ln, wide * (1.0 - 0.35 * absf(across)) * (0.5 + 0.5 * shrink), uz, uc)
 	# The worn read: a few small motes drift off a worn seat's body and fall, behind and below him: more of them at each stage, never a bar or a marker over him.
 	for slot in hd.stage:
 		if n >= CAP - 20:

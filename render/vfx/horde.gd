@@ -1,8 +1,13 @@
 class_name VfxHorde
 extends RefCounted
-## Horde, first size: the effects side of three of its cues (Simulation's park docs/sim/pending/horde-first-size/, the design docs/design/horde-first-size.md; docs/vfx/horde-fx.md).
-## Presentation only: it reads cues and fighters, draws no random number, never writes the sim. It does nothing until the horde's cues come, and they come only in a horde match, so with the
+## Horde, first size: the effects side of three of its cues (Simulation's park docs/sim/pending/horde-first-size/, the design docs/design/horde-first-size.md; docs/vfx/horde-fx.md), and the aimed finisher's blow.
+## Presentation only: it reads cues and fighters, never writes the sim; what it throws on the ground takes the debris pool's own streams. It does nothing until the horde's cues come, and they come only in a horde match, so with the
 ## horde's switch off nothing here runs and no picture changes. Drawn by shots_view.gd `_horde`.
+##
+##   the finish     `horde_finish` (actor the finished body, attacker the seat, text the way it is sent, stage the charge, cause "low" along the ground), at the blow. Two beats, one clear step over a juggle's
+##                  hit: a few short hard strokes tight at the point of contact, held through the director's stop; then, the tick the body leaves (`launch`, or the spike's `juggle_slam`; the stop's length is the blow's own `n`, 0 for a shot, whose two beats fall together),
+##                  a spray of streaks in the striker's lane colour toward where it goes, longer and more by the charge, and near the ground clods of its own earth and dust thrown the same way.
+##                  The spike (`horde_blow` "start" with cause "spike", then `horde_slam`) throws the ground out to both sides where the body lands. No disc, ring, flash or marker; nothing comes back once gone.
 ##
 ##   the entrance   `horde_arrive` (actor the pack body, text its kind): the body streaks in from 40 bh away at 3.2 x flat out for 16 ticks. Two thin tapering streak bands trail it along the
 ##                  straight line it flies (head and hip height), in its own lane colour, gone as it slows. No disc, no flash.
@@ -19,7 +24,28 @@ const DEFAULTS: Dictionary = {
 	"worn": {"half_per_s": 4.0, "quarter_per_s": 8.0, "last_per_s": 14.0, "life_s": 0.9, "fall_bh": 0.9, "size": 10.0, "alpha": 0.75, "spread_bh": 0.5, "reduced_k": 0.5},
 	"fall": {"life": 12.0, "streaks": 3.0, "streak_bh": 0.8, "puff_size": 22.0, "puff_life": 0.7, "alpha": 0.6},
 	"half": {"spark_share": 0.45, "spark_min": 3.0, "speed_k": 0.7, "bolt_k": 0.6},
+	"finish": {"life": 16.0, "streaks": [5.0, 7.0, 9.0], "len_bh": [2.6, 3.6, 4.8], "width": [14.0, 18.0, 23.0], "spread_deg": 34.0, "alpha": 0.8, "low_bh": 2.0, "late_ticks": 12.0, "mark_bh": [0.42, 0.5, 0.58], "mark_out": 6.0, "chunks": [6.0, 10.0, 14.0], "puffs": [4.0, 6.0, 9.0], "calm_k": 0.6, "calm_alpha": 0.55},
 }
+
+## One finishing blow's spray.
+class Burst:
+	var slot: int = 0
+	var x: float = 0.0           # where the body was struck (world x, its middle's height, its depth)
+	var y: float = 0.0
+	var z: float = 0.0
+	var dir: Vector2 = Vector2.RIGHT   # where it is sent (world x right, y up)
+	var step: int = 0            # the charge, 0 to 2
+	var age: float = 0.0
+	var life: float = 16.0
+	var col: Color = Color.WHITE
+	var calm: bool = false
+	var cx: float = 0.0          # the point of contact (between the two, at the waist: never over a face)
+	var cy: float = 0.0
+	var waited: int = 0          # ticks since the blow while the body still stands
+	var stop: int = 0            # the director's stop (the blow's `n`)
+	var gone: bool = false       # the body has left: the spray runs and `age` counts
+	var low: bool = false        # its ground is thrown when it leaves
+	var thrown: bool = false
 
 ## One pack body's entrance.
 class Arrival:
@@ -49,7 +75,10 @@ class Fall:
 
 var arrivals: Array = []
 var falls: Array = []
-var seen: Dictionary = {}        # pack slot -> Vector3(x, y, z): where its body stood at the end of the last tick it was in the fight (see _where)
+var bursts: Array = []
+var spikes: Dictionary = {}       # seat slot -> true: its blow in the air is a spike, so the landing answers
+var calm: bool = false            # UI's Reduce flashing or Reduced motion (vfx_hub sets it)
+var seen: Dictionary = {}       # pack slot -> Vector3(x, y, z): where its body stood at the end of the last tick it was in the fight (see _where)
 var stage: Dictionary = {}       # seat slot -> how worn its body reads: 1 half, 2 a quarter, 3 the last legs (absent: not worn)
 var made: Dictionary = {}        # for the checks: what was made, by kind
 var shown: int = 0               # quads drawn last frame
@@ -87,7 +116,37 @@ static func p(group: String, key: String) -> float:
 	return float(DEFAULTS[group][key])
 
 
+## One number of a list, by the charge's step (the last one for a step past its end).
+static func pa(group: String, key: String, i: int) -> float:
+	warm()
+	var g = _data.get(group)
+	var list: Array = g[key] if g is Dictionary and g.has(key) else DEFAULTS[group][key]
+	return float(list[clampi(i, 0, list.size() - 1)])
+
+
+## The charge (`horde_finish` stage: 0 past the cap, 1 a tap or level 1, then 2, 3) as a step 0 to 2.
+static func step_of(stage_no: int) -> int:
+	return clampi(stage_no - 1, 0, 2)
+
+
+## Where a finish sends the body (world x right, y up) from the cue's way and the side it goes to; "into" (something aimed at) takes the body's own flight when it has one.
+static func way_dir(way: String, side: float, vx: float, vy: float) -> Vector2:
+	match way:
+		"up":
+			return Vector2(0.0, 1.0)
+		"upAway":
+			return Vector2(side * 0.7, 0.714)
+		"across":
+			return Vector2(side, 0.08).normalized()
+		"downAway":
+			return Vector2(side * 0.75, -0.66).normalized()
+	var v := Vector2(vx, vy)
+	return v.normalized() if v.length() > 100.0 else Vector2(side, 0.0)
+
+
 func reset() -> void:
+	bursts.clear()
+	spikes.clear()
 	arrivals.clear()
 	falls.clear()
 	seen.clear()
@@ -98,7 +157,7 @@ func reset() -> void:
 
 ## True when there is nothing to draw: with the horde off this is always so.
 func idle() -> bool:
-	return arrivals.is_empty() and falls.is_empty() and stage.is_empty()
+	return arrivals.is_empty() and falls.is_empty() and stage.is_empty() and bursts.is_empty()
 
 
 ## The horde moved a body from slot `from` to slot `to` (vfx_hub `_carry_slot`): an entrance streak still being drawn behind it goes along (without this it would end the tick its place reads as away). A fall's
@@ -150,10 +209,37 @@ func step(S: SimState, frozen: bool) -> void:
 			falls.remove_at(j)
 		else:
 			j += 1
+	var k: int = 0
+	while k < bursts.size():
+		var u: Burst = bursts[k]
+		if not u.gone:
+			u.waited += 1
+			u.gone = float(u.waited) >= float(u.stop) + p("finish", "late_ticks")      # (only if neither leaving was ever told)
+			k += 1
+			continue
+		u.age += 1.0
+		if u.age >= u.life:
+			bursts.remove_at(k)
+		else:
+			k += 1
+
+
+## The ground's own answer to a finish, the tick its body leaves.
+func _leavers(S: SimState, debris) -> void:
+	for u: Burst in bursts:
+		if u.gone and not u.thrown:
+			u.thrown = true
+			if u.low:
+				_throw_ground(S, debris, u.x, u.z, u.dir, u.step)
 
 
 func on_events(S: SimState, events: Array, reduced: bool, debris) -> void:
 	for e in events:
+		if String(e.type) == "launch" or (String(e.type) == "cue" and String(e.kind) == "juggle_slam"):
+			for u: Burst in bursts:
+				if u.slot == int(float(e.actor)):
+					u.gone = true
+			continue
 		if String(e.type) != "cue":
 			continue
 		var k: String = String(e.kind)
@@ -183,6 +269,28 @@ func on_events(S: SimState, events: Array, reduced: bool, debris) -> void:
 				stage.erase(slot)
 			"horde_over":
 				stage.clear()
+				spikes.clear()
+			"horde_finish":
+				if slot >= 0 and slot < S.fighters.size():
+					_finish(S, e, slot, debris)
+			"horde_blow":
+				if String(e.text) == "start":
+					if String(_cause(e)) == "spike":
+						spikes[slot] = true
+					else:
+						spikes.erase(slot)
+				elif String(e.text) == "land" and spikes.has(slot) and _n(e) > 0:
+					var body: int = _nearest_body(S, slot)
+					if body >= 0:
+						_finish(S, e, body, debris)
+			"horde_slam":
+				var seat: int = int(float(e.attacker))
+				if spikes.has(seat) and slot >= 0 and slot < S.fighters.size():
+					spikes.erase(seat)
+					var down: Vector3 = _where(S, slot)
+					made["spike"] = int(made.get("spike", 0)) + 1
+					for side in [-1.0, 1.0]:
+						_throw_ground(S, debris, down.x, down.z, Vector2(side * 0.6, 0.8), 2 if String(_cause(e)) == "B" else 1)
 			"horde_fall":
 				if String(e.text) == "launched":
 					made["launched"] = int(made.get("launched", 0)) + 1      # a heavy launches it for real: the launch (reach.gd) and the world's landing (earth.gd: dust by biome, water.gd: a splash) carry it, so nothing is added here
@@ -201,9 +309,95 @@ func on_events(S: SimState, events: Array, reduced: bool, debris) -> void:
 						debris.smoke(f.x, f.y + 10.0, f.z, p("fall", "puff_size"), p("fall", "puff_life"))
 						made["puff"] = int(made.get("puff", 0)) + 1
 	_remember(S)
+	_leavers(S, debris)
 
 
-## Where a falling body is. On a drop and on a sent body's landing the sim sends `horde_fall` and then, in the same tick, takes the body away and parks it far overhead (sim/director/horde.gd `_away`), so the
+static func _n(e) -> int:
+	var v = e.get("n")
+	return int(v) if v != null else 0
+
+
+## The body a seat's blow is on: the nearest of the others (the blow's cue names the seat, not the body).
+static func _nearest_body(S: SimState, seat: int) -> int:
+	if seat < 0 or seat >= S.fighters.size():
+		return -1
+	var best: int = -1
+	var near: float = 3.0 * VfxLook.BH
+	for i in range(S.fighters.size()):
+		var f = S.fighters[i]
+		if i == seat or ("out" in f and f.out):
+			continue
+		var d: float = Vector2(SimWrap.sdx(float(S.fighters[seat].x), float(f.x)), float(f.y) - float(S.fighters[seat].y)).length()
+		if d < near:
+			near = d
+			best = i
+	return best
+
+
+static func _cause(e) -> String:
+	var c = e.get("cause")
+	return String(c) if c != null else ""
+
+
+## The finisher's blow: the spray from the body toward where it goes, and the ground's own when it is near the ground.
+func _finish(S: SimState, e, slot: int, debris) -> void:
+	var b = S.fighters[slot]
+	var at: Vector3 = _where(S, slot)
+	var seat: int = int(float(e.attacker))
+	var spike: bool = String(e.kind) == "horde_blow"
+	var side: float = 1.0
+	if seat >= 0 and seat < S.fighters.size():
+		var d: float = SimWrap.sdx(float(S.fighters[seat].x), at.x)
+		side = signf(d) if absf(d) > 1.0 else signf(float(S.fighters[seat].face) + 0.001)
+	var u := Burst.new()
+	u.slot = slot
+	u.x = at.x
+	u.y = at.y + 0.5 * VfxLook.BH
+	u.z = at.z
+	u.dir = Vector2(0.0, -1.0) if spike else way_dir(String(e.text), side, float(b.vx), float(b.vy))
+	u.stop = _n(e)
+	u.gone = u.stop <= 0
+	var st = e.get("stage")
+	u.step = step_of(int(float(st)) if st != null else 1)
+	u.life = p("finish", "life")
+	u.col = VfxPress.lane_of(S, seat if seat >= 0 and seat < S.fighters.size() else slot)
+	u.calm = calm
+	var gap: float = 0.0
+	if seat >= 0 and seat < S.fighters.size():
+		gap = clampf(SimWrap.sdx(at.x, float(S.fighters[seat].x)), -0.6 * VfxLook.BH, 0.6 * VfxLook.BH)
+	u.cx = SimWrap.wrap(at.x + 0.5 * gap)
+	u.cy = at.y + 0.45 * VfxLook.BH
+	u.low = _cause(e) == "low" or at.y - WorldTerrain.groundY(S, at.x) < p("finish", "low_bh") * VfxLook.BH
+	bursts.append(u)
+	made["finish"] = int(made.get("finish", 0)) + 1
+
+
+## Clods of the ground's own earth and its dust, thrown from the ground under (x, z) the way `dir` goes (never downward: it is the ground that moves).
+func _throw_ground(S: SimState, debris, x: float, z: float, dir: Vector2, step_no: int) -> void:
+	if debris == null:
+		return
+	var gy: float = WorldTerrain.groundY(S, x)
+	var share: float = (p("finish", "calm_k") if calm else 1.0) * (0.5 if int(debris.quality) <= 0 else 1.0)
+	var sws: float = sqrt(SimConst.WS)
+	var tones: Array = VfxEarth.tones_for_surface("soil", x)
+	var biome: String = VfxPalette.biome_key(x)
+	var nc: int = int(round(pa("finish", "chunks", step_no) * share))
+	for k in range(nc):
+		var u1: float = _unit(k * 7 + step_no + 1)
+		var u2: float = _unit(k * 11 + 3)
+		var sp: float = (380.0 + 320.0 * u1) * sws
+		var vx: float = dir.x * sp * (0.6 + 0.6 * u2) + (u2 - 0.5) * 160.0 * sws
+		var vy: float = maxf(dir.y, 0.0) * sp * 0.7 + (260.0 + 380.0 * u2) * sws
+		debris.chunk(x + dir.x * 60.0 * u1, gy + 6.0, z + 6.0, vx, vy, 9.0 + 9.0 * u1, 0.8 + 0.6 * u2, tones, 2, 10.0)
+		made["clod"] = int(made.get("clod", 0)) + 1
+	var np: int = int(round(pa("finish", "puffs", step_no) * share))
+	for k in range(np):
+		var u3: float = _unit(k * 13 + 7)
+		debris.dust_puff(biome, x + dir.x * float(k) * 34.0, gy + 8.0 + 14.0 * u3, z + 4.0 + 18.0 * u3, dir.x * (90.0 + 34.0 * float(k)) * sws, (30.0 + 50.0 * u3) * sws, 20.0, 58.0 + 10.0 * float(step_no), 0.8 + 0.4 * u3, k % 3)
+		made["dust"] = int(made.get("dust", 0)) + 1
+
+
+## Where a falling body is.On a drop and on a sent body's landing the sim sends `horde_fall` and then, in the same tick, takes the body away and parks it far overhead (sim/director/horde.gd `_away`), so the
 ## body itself no longer says. Then it is where it stood at the end of the last tick: the same place Rendering leaves the fallen body's picture (sim_host `_horde_events`). A body still in the fight (a medium's
 ## send, the tick it is hit) is read as it is.
 func _where(S: SimState, slot: int) -> Vector3:

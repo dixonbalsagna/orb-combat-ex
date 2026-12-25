@@ -2,9 +2,9 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "meridian/vfx-horde",
   "title": "Horde effects (version 1)",
-  "description": "data/vfx/horde.json: the effects of three of the horde's cues: a pack body's entrance streak, a worn seat's motes, and a fall's dust and low streaks (docs/vfx/horde-fx.md). Drawing only. Version field: version. Policy: closed except keys starting with an underscore.",
+  "description": "data/vfx/horde.json: the effects of three of the horde's cues: a pack body's entrance streak, a worn seat's motes, a fall's dust and low streaks, and the aimed finisher's blow (docs/vfx/horde-fx.md). Drawing only. Version field: version. Policy: closed except keys starting with an underscore.",
   "type": "object",
-  "required": ["version", "arrive", "worn", "fall", "half"],
+  "required": ["version", "arrive", "worn", "fall", "half", "finish"],
   "additionalProperties": false,
   "patternProperties": {"^_": true},
   "properties": {
@@ -65,6 +65,28 @@
         "puff_size": {"type": "number", "minimum": 4, "maximum": 60},
         "puff_life": {"type": "number", "minimum": 0.2, "maximum": 2},
         "alpha": {"type": "number", "minimum": 0, "maximum": 0.8}
+      }
+    },
+    "finish": {
+      "type": "object",
+      "required": ["life", "streaks", "len_bh", "width", "spread_deg", "alpha", "low_bh", "late_ticks", "mark_bh", "mark_out", "chunks", "puffs", "calm_k", "calm_alpha"],
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "properties": {
+        "life": {"type": "number", "minimum": 8, "maximum": 30},
+        "streaks": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 3, "maximum": 12}},
+        "len_bh": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 1, "maximum": 6}},
+        "width": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 4, "maximum": 30}},
+        "spread_deg": {"type": "number", "minimum": 5, "maximum": 80},
+        "alpha": {"type": "number", "minimum": 0, "maximum": 0.8},
+        "low_bh": {"type": "number", "minimum": 0, "maximum": 4},
+        "late_ticks": {"type": "number", "minimum": 1, "maximum": 20},
+        "mark_bh": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0.2, "maximum": 0.7}},
+        "mark_out": {"type": "number", "minimum": 2, "maximum": 12},
+        "chunks": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 16}},
+        "puffs": {"type": "array", "minItems": 3, "maxItems": 3, "items": {"type": "number", "minimum": 0, "maximum": 12}},
+        "calm_k": {"type": "number", "minimum": 0.3, "maximum": 1},
+        "calm_alpha": {"type": "number", "minimum": 0, "maximum": 0.7}
       }
     }
   }

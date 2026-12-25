@@ -533,6 +533,7 @@ func _consume(S: SimState, events: Array) -> void:
 		stages.on_events(S, events, debris, Callable(self, "front_z"), quality, reduced_motion)
 	if horde_enabled:
 		horde.step(S, frozen)
+		horde.calm = reduced_motion or reduced_flashing
 		horde.on_events(S, events, reduced_motion, debris)
 	if not is_other:
 		dash.step(S, events, frozen)     # on its own switches, not the press styles'

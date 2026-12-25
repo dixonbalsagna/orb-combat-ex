@@ -9958,6 +9958,71 @@ func _horde_fx() -> void:
 	_check(hub.horde.falls.size() == 1 and int(hub.horde.made.get("puff", 0)) == made_before + 1, "a fall leaves low streaks and one puff of dust where the body fell")
 	hub.horde.on_events(S, [mk.call("horde_fall", "launched", 1)], false, hub.debris)
 	_check(hub.horde.falls.size() == 1 and int(hub.horde.made.get("puff", 0)) == made_before + 1 and int(hub.horde.made.get("launched", 0)) == 1, "a heavy's launched fall adds nothing of its own: the launch and the world's landing events (dust by biome, a splash over water) carry it")
+	# The aimed finisher's blow (horde_finish): a spray the way the body goes, earth near the ground, the spike's landing.
+	var fin := func(way: String, stage_no: int, cause: String) -> SimState.FxEvent:
+		var e: SimState.FxEvent = mk.call("horde_finish", way, 1)
+		e.attacker = 0.0
+		e.stage = stage_no
+		e.cause = cause
+		return e
+	var fighter = S.fighters[1]
+	var seat_x: float = S.fighters[0].x
+	S.fighters[0].x = SimWrap.wrap(fighter.x - 90.0)      # the striker on the body's left
+	fighter.y = WorldTerrain.groundY(S, fighter.x) + 900.0      # well up: no earth
+	var fh := VfxHorde.new()
+	fh.on_events(S, [fin.call("up", 1, ""), fin.call("across", 2, ""), fin.call("downAway", 3, ""), fin.call("upAway", 3, "")], false, hub.debris)
+	var dirs_ok: bool = fh.bursts.size() == 4 and fh.bursts[0].dir.y > 0.99 and fh.bursts[1].dir.x > 0.9 and fh.bursts[2].dir.y < -0.5 and fh.bursts[2].dir.x > 0.5 and fh.bursts[3].dir.y > 0.5 and fh.bursts[3].dir.x > 0.5
+	_check(dirs_ok, "a finish sprays the way the body is sent (up, across and down and away from the striker)")
+	_check(int(fh.made.get("clod", 0)) == 0 and int(fh.made.get("dust", 0)) == 0, "high in the air it throws no earth")
+	_check(VfxHorde.step_of(1) < VfxHorde.step_of(2) and VfxHorde.step_of(2) < VfxHorde.step_of(3) and VfxHorde.pa("finish", "streaks", 0) < VfxHorde.pa("finish", "streaks", 2) and VfxHorde.pa("finish", "len_bh", 0) < VfxHorde.pa("finish", "len_bh", 2), "a bigger charge sprays more streaks, and longer ones")
+	_check(VfxHorde.pa("finish", "len_bh", 0) >= 2.0 and VfxHorde.pa("finish", "streaks", 0) >= 5.0 and VfxHorde.p("finish", "alpha") <= 0.8, "even a tap's finish is a clear step over a hit: 5 streaks of at least 2 body heights, none stronger than 0.8")
+	var lasts: int = 0
+	while not fh.bursts.is_empty() and lasts < 90:
+		fh.step(S, false)
+		lasts += 1
+	_check(lasts == int(VfxHorde.p("finish", "life")) and fh.idle(), "with no stop (a shot's finish) blow and spray fall together, and all is gone after %d ticks and does not come back" % lasts)
+	var held := VfxHorde.new()
+	var stopped: SimState.FxEvent = fin.call("across", 2, "")
+	stopped.n = 11
+	held.on_events(S, [stopped], false, hub.debris)
+	for i in range(11):
+		held.step(S, false)
+	var stood: bool = held.bursts.size() == 1 and not held.bursts[0].gone and held.bursts[0].age == 0.0
+	var away := SimState.FxEvent.new()
+	away.type = "launch"
+	away.actor = 1.0
+	held.on_events(S, [away], false, hub.debris)
+	_check(stood and held.bursts[0].gone, "through the stop only the mark at the contact stands; the spray starts the tick the body is launched")
+	_check(held.bursts[0].cy - fighter.y < 1.1 * VfxLook.BH and VfxHorde.pa("finish", "mark_bh", 2) <= 0.7, "the mark sits at the waist and stays short: not over a face")
+	fighter.y = WorldTerrain.groundY(S, fighter.x) + 10.0
+	var low := VfxHorde.new()
+	var grounded: SimState.FxEvent = fin.call("across", 3, "low")
+	grounded.n = 14
+	low.on_events(S, [grounded], false, hub.debris)
+	var at_blow: int = int(low.made.get("clod", 0))
+	var leave := SimState.FxEvent.new()
+	leave.type = "launch"
+	leave.actor = 1.0
+	low.on_events(S, [leave], false, hub.debris)
+	_check(at_blow == 0, "the ground stays still through the stop, and answers as the body leaves")
+	var full_clods: int = int(low.made.get("clod", 0))
+	_check(full_clods > 0 and int(low.made.get("dust", 0)) > 0, "along the ground it throws the ground's own earth and dust (%d clods)" % full_clods)
+	var quiet := VfxHorde.new()
+	quiet.calm = true
+	quiet.on_events(S, [fin.call("across", 3, "low")], false, hub.debris)
+	_check(quiet.bursts.size() == 1 and quiet.bursts[0].calm and int(quiet.made.get("clod", 0)) < full_clods and int(quiet.made.get("clod", 0)) > 0, "under Reduce flashing or Reduced motion it is thinner, not missing (%d clods)" % int(quiet.made.get("clod", 0)))
+	var sp := VfxHorde.new()
+	var slam: SimState.FxEvent = mk.call("horde_slam", "", 1)
+	slam.attacker = 0.0
+	slam.cause = "down"
+	sp.on_events(S, [slam], false, hub.debris)
+	var plain_slam: int = int(sp.made.get("clod", 0))
+	var start: SimState.FxEvent = mk.call("horde_blow", "start", 0)
+	start.cause = "spike"
+	sp.on_events(S, [start], false, hub.debris)
+	sp.on_events(S, [slam], false, hub.debris)
+	_check(plain_slam == 0 and int(sp.made.get("spike", 0)) == 1 and int(sp.made.get("clod", 0)) > 0, "the spike's landing throws the ground; another slam adds nothing here")
+	S.fighters[0].x = seat_x
 	var shipped: Dictionary = VfxHorde._json_for_test()
 	var keys_ok: bool = true
 	for g in VfxHorde.DEFAULTS:
