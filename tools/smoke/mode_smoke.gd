@@ -100,6 +100,15 @@ func _menu_to(id: String) -> bool:
 
 
 ## The pause card's items and the lit one.
+## The files the game has written of one kind: a match on this computer is kept at its pause and at its match-over card (the run's data folder is a scratch one).
+func _kept(reason: String) -> int:
+	var n: int = 0
+	for f in DirAccess.get_files_at("user://reports"):
+		if f.begins_with("solo-") and f.ends_with("-%s.json" % reason):
+			n += 1
+	return n
+
+
 func _pause_ids() -> Array:
 	var ids: Array = []
 	for it in hud.pause_menu_plan()["items"]:
@@ -277,6 +286,7 @@ func _run() -> void:
 	var card: bool = hud.is_pause_menu_open() and hud._pm_over
 	var ids: Array = _pause_ids() if card else []
 	_step("the match-over card opens with its rows, Quit among them", card and ids.has("again") and ids.has("quit"), "rows: " + ",".join(PackedStringArray(ids)))
+	_step("the match is kept as the match-over card comes up", _kept("over") == 1, "over files %d" % _kept("over"))
 	if not card:
 		_finish()
 		return
@@ -296,10 +306,12 @@ func _run() -> void:
 	_release(humans)
 	_step("the second match plays on for 120 ticks", main.host.S != null and main.host.S.game.ko == null)
 	# the pause menu, with the pad. A pad's Start pauses only for a pad the host has claimed (one that drives a slot) and a headless run has none connected, so the smoke picks the pad up the way a player does: a button press on device 0, then Start
+	var pauses_before: int = _kept("pause")
 	await _pad(JOY_BUTTON_X)
 	await _pad(JOY_BUTTON_START)
 	await _frames(3)
 	_step("Start on the pad opens the pause menu, Quit among its rows", hud.is_pause_menu_open() and _pause_ids().has("quit"), "rows: " + ",".join(PackedStringArray(_pause_ids())))
+	_step("the match is kept as the pause menu comes up: one more pause file", _kept("pause") == pauses_before + 1, "pause files %d, before Start %d" % [_kept("pause"), pauses_before])
 	if not hud.is_pause_menu_open():
 		_finish()
 		return

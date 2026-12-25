@@ -99,6 +99,7 @@ var insets := Vector4.ZERO     # left, top, right, bottom safe-area insets from 
 
 var lan_report_fn: Callable = Callable()   # (tags: String, note: String[, reason: String]) -> String: the host saves a report now (LAN: host.lan.report, Netcode) and answers the file name, "" on failure; unset, the web page downloads one and anything else says it cannot yet (docs/ui/lan-report.md)
 var report_lan: bool = false           # the host's report hook is a LAN host's (the saved folder beside the game); a desktop build leaves it off and the HUD names the folder the recorder writes (user://reports)
+var report_solo_elsewhere: bool = false   # on a LAN host's build, this computer's own matches are not in that folder (it can't be written, or the game runs from the editor): outside a network match the card names the real one
 var _save_status: String = ""
 var _save_until: float = 0.0
 var _unplug: Array = []                # the players (0, 1) whose controller dropped mid-match: the pause card's notice, until a controller is back or the card closes
@@ -3889,6 +3890,15 @@ func show_pause_menu(over: bool = false) -> void:
 	_pm_bar_t0 = -99.0
 	_l_pmenu.invalidate()
 	pause_menu_opened.emit()
+	_keep_match("over" if over else "pause")
+
+
+## A match on this computer is kept when its pause or match-over card comes up, as a network match is by its link (Orb's playtest, 24 December: the card named the folder and a solo match had saved
+## nothing). Only a hook that takes a reason is asked (the game's own, whose automatic files are pruned to the newest 20), and never in a network match, which keeps its own.
+func _keep_match(reason: String) -> void:
+	if lan.in_match or not lan_report_fn.is_valid() or lan_report_fn.get_argument_count() < 3:
+		return
+	lan_report_fn.call("", "", reason)
 
 
 ## The Light setup's one-time offer (docs/perf/light-setup-2026-12-20.md section 2; Rendering's probe asks at a quiet moment, between rounds or at the results: `quiet` is the host's
@@ -5497,7 +5507,7 @@ func _report_slot(device: int) -> int:
 func report_where() -> String:
 	if not lan_report_fn.is_valid():
 		return ""
-	if report_lan:
+	if report_lan and (lan.in_match or not report_solo_elsewhere):
 		return UiData.t("prompt.report_where")
 	return UiFeedback.report_place(OS.get_name(), ProjectSettings.globalize_path("user://reports"), OS.get_environment("APPDATA"), OS.get_environment("HOME"))
 

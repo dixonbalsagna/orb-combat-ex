@@ -608,7 +608,10 @@ func tick(vw: float, vh: float) -> void:
 	elif not pre:
 		_skip_intro = 0
 	var t0: int = Time.get_ticks_usec()
-	recorder.before_step(S, inputs)   # reads the tick's intents; SimCore.step below gets the very same inputs
+	if lan == null:
+		recorder.before_step(S, inputs)   # reads the tick's intents; SimCore.step below gets the very same inputs
+	else:
+		recorder.armed = false   # a network match is kept by its link, with both PCs' presses: here there is one side only, so nothing of it is recorded or saved, after the link drops either
 	if (lan.tick(inputs[lan.hubSlot]) if lan != null else SimCore.step(S, inputs)):
 		hub.consumed()
 	elif pausing or pre:
@@ -1024,9 +1027,9 @@ static func _wlerp(a: float, b: float, t: float) -> float:
 	return SimWrap.wrap(a + SimWrap.sdx(a, b) * t)
 
 
-## The match so far as a file in user://reports/ (MatchRecorder.save): reason report, save, over or quit; the file's name, or "" when there is nothing to save. Nothing leaves the PC.
-func record_file(reason: String, tag: String = "", note: String = "") -> String:
-	return recorder.save(S, reason, tag, note, _record_build_info())
+## The match so far as a file (MatchRecorder.save): reason report, save, pause, over or quit; in `dir`, or user://reports/ with none; the file's name, or "" when there is nothing to save. Nothing leaves the PC.
+func record_file(reason: String, tag: String = "", note: String = "", dir: String = "") -> String:
+	return recorder.save(S, reason, tag, note, _record_build_info(), dir)
 
 
 ## res://build_info.json (the commit and its date, written before an export by tools/write-build-info.mjs), or {} when the build has none.

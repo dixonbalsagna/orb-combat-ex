@@ -109,6 +109,7 @@ func _run() -> void:
 	await _retired_words_rules()
 	await _report_this_rules()
 	await _report_where_rules()
+	await _pause_saves_rules()
 	await _replay_refusal_rules()
 	await _unplug_rules()
 	await _focus_pause_rules()
@@ -151,7 +152,7 @@ func _run() -> void:
 	await _minimal_hud_rules()
 	await _minimal_teach_rules()
 	await _minimal_join_rules()
-	_text_warm_rules()
+	await _text_warm_rules()
 	await _brawl_marks_rules()
 	_rate_rules()
 	await _block_toggle_rules()
@@ -13398,6 +13399,32 @@ func _text_warm_rules() -> void:
 			missing.append(UiWarm.GLYPHS[i])
 	_ok(missing.is_empty(), "text warm: the font has every glyph the warm-up draws (%s missing)" % str(missing))
 	_ok(UiData.feature("text_warm"), "text warm: the switch is on as shipped")
+	# Nothing of it is ever on the screen: whatever draws is inside a picture of its own, and it still draws.
+	var host := Control.new()
+	root.add_child(host)
+	var w: Node = UiWarm.new()
+	host.add_child(w)
+	w.call("start", 1.0, Vector2(1280, 720))
+	var all: Array = [w]
+	var on_screen: Array = []
+	var unseen: Array = []
+	var i := 0
+	while i < all.size():
+		var n: Node = all[i]
+		i += 1
+		all.append_array(n.get_children())
+		if n is CanvasItem:
+			(on_screen if n.get_viewport() == host.get_viewport() else unseen).append(n)
+	await process_frame
+	await process_frame
+	var times: int = int(w.get("drawn")) if is_instance_valid(w) and w.get("drawn") != null else 0
+	_ok(on_screen.is_empty() and unseen.size() == 1 and times >= 1,
+		"text warm: nothing of it is drawn on the screen, and it still draws its lines off it (%d on screen, %d off it, drawn %d times)" % [on_screen.size(), unseen.size(), times])
+	for k in range(6):
+		await process_frame
+	_ok(not is_instance_valid(w), "text warm: it frees itself after its frames")
+	host.queue_free()
+	await process_frame
 
 
 ## The planet loading screen (UiLoading, docs/ui/planet-load.md): one line of words and a thin bar, in the safe area at every size, a bar that only grows and redraws once a percent, shown with no match built.
@@ -15560,6 +15587,7 @@ func _dead_settings_rules() -> void:
 
 func _window_row_rules() -> void:
 	_ok(int(ProjectSettings.get_setting("display/window/size/mode", 0)) == 3, "window: a desktop build starts full screen (the project's window mode; the web build keeps the page's canvas)")
+	_ok(int(ProjectSettings.get_setting("display/window/size/mode.windows", 0)) == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN, "window: on Windows it is exclusive full screen, the kind that paints the screen's top rows (Orb's playtest, 24 December)")
 	var o: Dictionary = UiData.options().get("window_mode", {})
 	_ok(not o.is_empty() and str(o["default"]) == "fullscreen" and (o["choices"] as Array) == ["fullscreen", "windowed"] and str(o["group"]) == "display" and str(o["label"]) == "Window", "window row: the option is 'Window', in the Display group, Full screen by default, or Windowed")
 	var setd: Dictionary = UiData.settings()
@@ -17486,6 +17514,58 @@ func _boot_load_menu_rules() -> void:
 
 
 # --- Where saved reports go (S-04: a desktop build named the LAN folder; the recorder writes user://reports) ---------------------------------
+
+## A match on this computer is kept at its pause and at its end, and the pause panel is solid (Orb's playtest, 24 December).
+func _pause_saves_rules() -> void:
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 800)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = true
+	for i in range(10):
+		hud.advance(1.0 / 60.0)
+	var asked: Array = []
+	hud.lan_report_fn = func(tags: String, note: String, reason: String = "report") -> String:
+		asked.append([tags, note, reason])
+		return "solo-0000000-main-20260101-000000-%s.json" % reason
+	hud.show_pause_menu()
+	var at_pause: Array = asked.duplicate()
+	hud.pause_menu_choose("resume")
+	asked.clear()
+	hud.show_pause_menu(true)
+	var at_over: Array = asked.duplicate()
+	hud.toggle_pause_menu()
+	asked.clear()
+	hud.lan.in_match = true
+	hud.show_pause_menu()
+	var on_lan: Array = asked.duplicate()
+	hud.toggle_pause_menu()
+	hud.lan.in_match = false
+	var bare: Array = []
+	hud.lan_report_fn = func(tags: String, _note: String) -> String:
+		bare.append(tags)
+		return "report-0001.json"
+	hud.show_pause_menu()
+	_ok(at_pause == [["", "", "pause"]] and at_over == [["", "", "over"]] and on_lan.is_empty() and bare.is_empty(),
+		"pause saves: a match on this computer is saved when the pause card comes up and when the match-over card does; a network match keeps its own, and a hook that takes no reason is not asked (%s %s %s %d)" % [at_pause, at_over, on_lan, bare.size()])
+	# Where the card says the files are: on a LAN host's build, the real folder when this computer's own matches could not go beside the game.
+	hud.report_lan = true
+	hud.lan_report_fn = func(_tags: String, _note: String, _reason: String = "report") -> String: return ""
+	var beside: String = hud.report_where()
+	hud.set("report_solo_elsewhere", true)
+	var fell_back: String = hud.report_where()
+	hud.lan.in_match = true
+	var in_net: String = hud.report_where()
+	hud.lan.in_match = false
+	_ok(beside.contains("'saved' folder") and not fell_back.contains("'saved' folder") and fell_back.contains("reports") and in_net == beside,
+		"pause saves: the card names the 'saved' folder when the files go there and in a network match, and the player's own folder when this computer's files could not (%s %s %s)" % [beside.contains("'saved' folder"), not fell_back.contains("'saved' folder"), in_net == beside])
+	var cm: Dictionary = (load("res://ui/widgets/ui_rail.gd") as Script).get_script_constant_map()
+	_ok(float(cm.get("PANEL_ALPHA", 0.0)) >= 1.0, "pause saves: the panel over a paused match is solid, so none of the match's labels read through it")
+	hud.queue_free()
+	await process_frame
+
 
 func _report_where_rules() -> void:
 	UiData.set_feature("menus_rail", false)

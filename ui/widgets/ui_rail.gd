@@ -161,9 +161,13 @@ static func draw_hints(ci: CanvasItem, entries: Array, x: float, cy: float, gh: 
 
 # --- Drawing -------------------------------------------------------------------------------------------------------------
 
+## A panel over a paused match is solid: at 96% the match's own labels read through it (Orb's playtest, 24 December).
+const PANEL_ALPHA := 1.0
+
+
 ## The dark rail panel and its edge line, `off` pixels left of its place (the slide), with the title block: a small kicker line over the big title.
 static func draw_panel(ci: CanvasItem, rail: Rect2, off: float) -> void:
-	var scrim := Color(UiLook.col(UiLook.SCRIM), 0.96)
+	var scrim := Color(UiLook.col(UiLook.SCRIM), PANEL_ALPHA)
 	ci.draw_rect(Rect2(rail.position + Vector2(off, 0.0), rail.size), scrim)
 	ci.draw_line(Vector2(rail.end.x + off, rail.position.y), Vector2(rail.end.x + off, rail.end.y), Color(UiLook.col(UiLook.EDGE), 0.28), 1.5)
 
@@ -187,7 +191,7 @@ static func draw_row_text(ci: CanvasItem, r: Rect2, label: String, value: String
 
 ## A detail card: a rounded dark panel with a small kicker and its lines (each {t: the text, dim: a quieter line}).
 static func draw_card(ci: CanvasItem, r: Rect2, kicker: String, lines: Array, fs_kicker: int, fs: int, cs: float) -> void:
-	UiIcons.rrect(ci, r, 16.0 * cs, Color(UiLook.col(UiLook.SCRIM), 0.95), Color(UiLook.col(UiLook.EDGE), 0.28), 1.5)
+	UiIcons.rrect(ci, r, 16.0 * cs, Color(UiLook.col(UiLook.SCRIM), PANEL_ALPHA), Color(UiLook.col(UiLook.EDGE), 0.28), 1.5)
 	var x: float = r.position.x + maxf(24.0 * cs, 14.0)
 	var y: float = r.position.y + maxf(20.0 * cs, 12.0)
 	if kicker != "":

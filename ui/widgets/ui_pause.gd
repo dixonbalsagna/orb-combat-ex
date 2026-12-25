@@ -197,7 +197,7 @@ static func draw(ci: CanvasItem, p: Dictionary) -> void:
 	var touch: bool = p["touch"]
 	UiText.no_outline = true
 	ci.draw_rect(Rect2(Vector2.ZERO, vp), Color(0.02, 0.03, 0.06, 0.62))
-	UiIcons.rrect(ci, card, 18.0 * float(p["cs"]), Color(scrim, 0.97), edge, 2.0)
+	UiIcons.rrect(ci, card, 18.0 * float(p["cs"]), Color(scrim, UiRail.PANEL_ALPHA), edge, 2.0)
 	UiText.draw(ci, str(p["title"]), p["title_pos"], int(p["fs_title"]), ink, -1)
 	var fp: Vector2 = p["facts_pos"]
 	for fl in p["facts_lines"]:

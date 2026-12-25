@@ -22,6 +22,23 @@ func _initialize() -> void:
 
 
 ## Play `ticks` ticks of a match on a host; the humans are the slots in `humans`, driven by scripted intents (the film_in channel of the host: each slot's intent for the next tick).
+## The network link as the host sees it: it takes this PC's input and runs nothing here.
+class FakeLink extends RefCounted:
+	var hubSlot: int = 0
+
+	func tick(_input) -> bool:
+		return false
+
+	func view() -> void:
+		pass
+
+	func idle() -> void:
+		pass
+
+	func overSure() -> bool:
+		return true
+
+
 func _play(host: SimHost, humans: Array, ticks: int) -> void:
 	for t in range(ticks):
 		for k in humans:
@@ -172,11 +189,47 @@ func _run() -> void:
 		f.close()
 	MatchRecorder._prune(dir)
 	var left: PackedStringArray = DirAccess.get_files_at(dir)
-	_ok(left.size() == MatchRecorder.KEEP and not left.has("solo-aaaaaaaa-main-20260101-000000-report.json") and left.has("solo-aaaaaaaa-main-20260101-000024-report.json"), "the folder keeps the newest %d files and drops the oldest (%d left)" % [MatchRecorder.KEEP, left.size()])
+	_ok(left.size() == MatchRecorder.KEEP and not left.has("solo-aaaaaaaa-main-20260101-000000-report.json") and left.has("solo-aaaaaaaa-main-20260101-000024-report.json"), "the folder keeps the newest %d reports and drops the oldest (%d left)" % [MatchRecorder.KEEP, left.size()])
+	for n in left:
+		DirAccess.remove_absolute(dir.path_join(n))
+	# two counts: the cards' files (pause, over) and the reports, each of its own newest KEEP; a network match's files are never touched
+	var put: Array = []
+	for n in range(MatchRecorder.KEEP + 5):
+		put.append("solo-aaaaaaaa-main-20260101-0000%02d-report.json" % n)
+		put.append("solo-aaaaaaaa-main-20260102-0000%02d-%s.json" % [n, "pause" if n % 2 == 0 else "over"])
+		put.append("lan-aaaaaaaa-main-20260101-0000%02d-pause.json" % n)
+	put.append("lan-log.txt")
+	for n in put:
+		var f := FileAccess.open(dir.path_join(n), FileAccess.WRITE)
+		f.store_string("{}")
+		f.close()
+	MatchRecorder._prune(dir)
+	left = DirAccess.get_files_at(dir)
+	var count := func(head: String, tail: Array) -> int: return Array(left).filter(func(n): return n.begins_with(head) and tail.any(func(t): return n.ends_with(t))).size()
+	var mine_reports: int = count.call("solo-", ["-report.json"])
+	var mine_cards: int = count.call("solo-", ["-pause.json", "-over.json"])
+	var theirs: int = count.call("lan-", ["-pause.json"])
+	_ok(mine_reports == MatchRecorder.KEEP and left.has("solo-aaaaaaaa-main-20260101-000005-report.json") and not left.has("solo-aaaaaaaa-main-20260101-000004-report.json"), "newer pause and match-over files do not push a report out (%d reports left)" % mine_reports)
+	_ok(mine_cards == MatchRecorder.KEEP and left.has("solo-aaaaaaaa-main-20260102-000024-pause.json") and not left.has("solo-aaaaaaaa-main-20260102-000004-pause.json"), "the pause and match-over files keep their own newest %d (%d left)" % [MatchRecorder.KEEP, mine_cards])
+	_ok(theirs == MatchRecorder.KEEP + 5 and left.has("lan-log.txt"), "a network match's files and its log are never touched (%d of %d left)" % [theirs, MatchRecorder.KEEP + 5])
 	for n in left:
 		DirAccess.remove_absolute(dir.path_join(n))
 	DirAccess.remove_absolute(dir)
 	rec = null
+
+	# a network match on this host: its ticks are the link's, and the recorder keeps none of it, with only this PC's presses, during or after it
+	var net_host := SimHost.new()
+	net_host.new_match(78, {"p1": false, "p2": true}, {"intro": false, "horde": false})
+	net_host.lan = FakeLink.new()
+	_play(net_host, [0], 30)
+	var during: String = net_host.record_file("pause")
+	net_host.lan = null   # the link drops
+	_play(net_host, [0], 30)
+	var after_drop: String = net_host.record_file("report")
+	_ok(during == "" and after_drop == "" and not net_host.recorder.armed, "nothing of a network match is saved by the recorder, during it or after the link drops (%s | %s)" % [during, after_drop])
+	net_host.new_match(79, {"p1": false, "p2": true}, {"intro": false, "horde": false})
+	_play(net_host, [0], 30)
+	_ok(net_host.record_file("pause").ends_with("-pause.json"), "and the next match on this computer is recorded again")
 
 	# the player's own "Save this match" file is never pruned (the EP's ruling on S-05 (b), 2026-11-21): it survives 25 automatic reports that are all NEWER than it, and the automatic ones are cut to the newest KEEP
 	var keep_host := SimHost.new()

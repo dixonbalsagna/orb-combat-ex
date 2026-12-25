@@ -120,6 +120,7 @@ var ui_hud: UiHud                 # UI's HUD
 ## public one, Legal RL-204) runs as before, and the menu's row says Coming.
 const LAN_LINK := "res://net/lan_link.gd"
 var lan_link = null
+var _solo_dir: String = ""        # where this computer's own matches are kept: "" the player's user://reports; in an exported build with the network, the "saved" folder beside the game
 var barks: NarrativeBarks = null   # Narrative's live barks: null while data/narrative/live_barks.json has "enabled": false
 var _overlay_resume: bool = false  # the pause state the How to play card, the feedback panel or the Settings screen found when it opened
 var _touch_last: bool = false     # touch was the last input device (UI's touch_ui option)
@@ -212,6 +213,17 @@ func _ready() -> void:
 		lan_link.onState = ui_hud.net_state   # the link's states, to the cards
 		ui_hud.lan_link = lan_link
 		ui_hud.report_lan = true   # the report zip takes the saved folder beside the game, where a network match is kept
+		# The card names that folder, so a solo or couch match goes there too (Orb's playtest, 24 December). Where it can't be written (a protected folder, a macOS app), or from
+		# the editor, where the executable is Godot's own, the player's folder stays and the card names that one.
+		if not OS.has_feature("editor"):
+			var beside: String = lan_link.saveDir if lan_link.saveDir != "" else OS.get_executable_path().get_base_dir().path_join("saved")
+			DirAccess.make_dir_recursive_absolute(beside)
+			var probe := FileAccess.open(beside.path_join("write-test.tmp"), FileAccess.WRITE)
+			if probe != null:
+				probe.close()
+				DirAccess.remove_absolute(beside.path_join("write-test.tmp"))
+				_solo_dir = beside
+		ui_hud.report_solo_elsewhere = _solo_dir == ""
 		var own_report: Callable = ui_hud.lan_report_fn
 		ui_hud.lan_report_fn = func(tags: String, note: String, reason: String = "report") -> String:
 			if lan_link.in_match():
@@ -1499,7 +1511,8 @@ func _apply_display(at_start: bool) -> void:
 	var full: bool = mode == DisplayServer.WINDOW_MODE_FULLSCREEN or mode == DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN
 	if not windowed:
 		if not full:
-			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN)
+			# Exclusive on Windows: the other kind makes the window 2 px taller than the screen there, and the top two rows are never painted.
+			DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN if OS.has_feature("windows") else DisplayServer.WINDOW_MODE_FULLSCREEN)
 		return
 	if not full:
 		return   # already a window, maximised or not: the player's size stays
@@ -2282,8 +2295,8 @@ static func _dist(v) -> String:
 ## The HUD's report and "Save this match" on a plain desktop build (A-UI-02, 2026-11-14): the match so far as a file in user://reports/ (SimHost.record_file, MatchRecorder). Nothing leaves the PC. The file's name, "" when
 ## there is nothing to save or the file could not be written (the HUD then says so).
 func _record_report(tags: String, note: String, reason: String = "report") -> String:
-	host.recorder.settings = UiFeedback.settings_line(ui_hud.opts)   # the file says where the settings (and, in Orb's copy, the dials) were, as the copied report does
-	var saved: String = host.record_file(reason, tags, note)   # reason "save" is the HUD's "Save this match" (a file the player chose to keep: the recorder never prunes it); F9 and the feedback panel stay "report"
+	host.recorder.settings = "" if _solo_dir != "" else UiFeedback.settings_line(ui_hud.opts)   # in the player's folder the file says where the settings (and dials) were; beside the game it holds what a network save holds
+	var saved: String = host.record_file(reason, tags, note, _solo_dir)   # reason "save" is the HUD's "Save this match" (a file the player chose to keep: the recorder never prunes it); "pause" and "over" are the cards'; F9 and the feedback panel stay "report"
 	if saved != "":
 		UiReportLogs.report_saved(MatchRecorder.DIR)   # X-28: the game's log goes beside the match file, cut to its last 200 KB and cleaned of folder paths and names
 	return saved

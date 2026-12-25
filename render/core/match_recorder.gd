@@ -14,7 +14,7 @@ extends RefCounted
 const KIND: String = "orb-solo-match"
 const DIR: String = "user://reports"
 static var test_dir: String = ""         # a test's own folder (match_recorder_check sets it, nothing in the game does): while it is set a save with no folder goes there and never to the player's DIR or into its prune
-const KEEP: int = 20                  # the newest AUTOMATIC files kept in the folder (reports, over, quit): the player's disk is not the game's to fill. A file the player chose to keep (reason save) is never counted and never pruned
+const KEEP: int = 20                  # the newest files kept in the folder, of each of two counts: the cards' own (pause, over, quit) and the reports (F9, View + RB, the report panel). The player's disk is not the game's to fill. A file the player chose to keep (reason save) is never counted and never pruned
 const MAX_TICKS: int = 60 * 60 * 30   # half an hour of match: a longer one stops being recorded (its replay is still valid as far as it goes)
 
 var armed: bool = false
@@ -151,14 +151,17 @@ func save(S: SimState, reason: String, tag: String, note: String, build: Diction
 	return fname
 
 
-## The newest KEEP automatic files stay; older ones of this kind go (only files this class writes: the "solo-" ones). A "Save this match" file (its name ends -save.json) is never counted and never deleted: silently deleting what a player chose to keep is data loss (the EP, 2026-11-21).
+## Two counts, each of the newest KEEP: the files the cards write by themselves (pause, over, quit) and the reports a player asked for (F9, View + RB, the report panel),
+## so that neither pushes the other out. Only files this class writes are touched (the "solo-" ones, never a network match's). A "Save this match" file (its name ends
+## -save.json) is never counted and never deleted: silently deleting what a player chose to keep is data loss (the EP, 2026-11-21).
 static func _prune(dir: String) -> void:
-	var names: Array = []
+	var cards: Array = []
+	var reports: Array = []
 	for n in DirAccess.get_files_at(dir):
 		if n.begins_with("solo-") and n.ends_with(".json") and not n.ends_with("-save.json"):
-			names.append(n)
-	names.sort()   # the name carries the commit, then the time: sorted by time within a build
-	var by_time: Array = names.duplicate()
-	by_time.sort_custom(func(a, b): return a.substr(a.find("-main-") + 6) < b.substr(b.find("-main-") + 6))
-	while by_time.size() > KEEP:
-		DirAccess.remove_absolute(dir.path_join(by_time.pop_front()))
+			(reports if n.ends_with("-report.json") else cards).append(n)
+	for names in [cards, reports]:
+		# the name carries the commit, then the time: sorted by the time, across builds
+		names.sort_custom(func(a, b): return a.substr(a.find("-main-") + 6) < b.substr(b.find("-main-") + 6))
+		while names.size() > KEEP:
+			DirAccess.remove_absolute(dir.path_join(names.pop_front()))
