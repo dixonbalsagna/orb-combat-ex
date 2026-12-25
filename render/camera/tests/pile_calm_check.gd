@@ -34,6 +34,8 @@ extends SceneTree
 ##             on main's data; until 2026-12-12 it did move for one of those)
 ##   blows     why it needn't: over the same runs no enemy blow at the player came from an enemy that was never in the picture first
 ##   still     after 5 s with the fighter in his still box and the focus in his keep box, the picture doesn't pan
+##             (whole-body: his box in force can move, as the ground under him comes into view. So past 5 s in the resting box the picture may follow it by
+##             FOLLOW_MAX of the height at most, one way only, and eased)
 ##   hard      how the calm picture starts and stops, over the same four runs, split by who caused it: the player (he lunged, struck or flew in
 ##             the last quarter second) or not (he did nothing). A hard start is a change of the picture's speed in a tick past the camera's own
 ##             top limit (POC_ACC x POC_GIVE), counted once until 10 ticks pass without one; a violent one is HARD_BIG or more; a snap holds
@@ -114,6 +116,8 @@ var checks: int = 0
 var flight: bool = false   # --flight: the flight slots on, Encounter's real carry (counted from horde_carry cues)
 var neg: bool = false      # --negative-control
 var angle_old: bool = false   # --angle-old: the jump to an angled shot's height taken as pace again
+const FOLLOW_MAX := 0.01    # whole-body: his box in force can move (the ground under him comes into view): how far the picture may go with it while he stands, of the height ...
+const FOLLOW_BACK := 0.001  # ... and how much of that back the other way
 var focus_old: bool = false   # --refocus-old: a focus change's jump taken as pace again
 var two_old: bool = false     # --two-old: no calm shared view for two
 var lead_old: bool = false    # --lead-old: the pair's pace limit holds wherever their middle is (lead-room off)
@@ -350,7 +354,7 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool 
 		p.seed = seed * 31 + s
 		pads.append(p)
 	var rig: SplitRig = _rig(S, calm)
-	var r := {"n": 0, "box": 0, "off": 0, "moved": [], "earned": 0, "drift": [], "zoom": [], "zmax": 0.0, "gmax": 0.0, "gives": 0, "cuts": 0, "wind": 0, "brk": 0, "still": 0, "tin": 0, "tn": 0, "bodies": S.fighters.size(), "carried": 0, "frames": PackedStringArray()}
+	var r := {"n": 0, "box": 0, "off": 0, "moved": [], "earned": 0, "drift": [], "zoom": [], "zmax": 0.0, "gmax": 0.0, "gives": 0, "cuts": 0, "wind": 0, "brk": 0, "fol": 0.0, "fol_n": 0, "fol_back": 0.0, "fol_dv": 0.0, "still": 0, "tin": 0, "tn": 0, "bodies": S.fighters.size(), "carried": 0, "frames": PackedStringArray()}
 	var prev: SplitFrame = null
 	var ema := 0.0
 	var d_s := 0
@@ -362,6 +366,9 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool 
 	var zh: Array = []
 	var zg: Array = []   # ... and whether the zoom gave way on that tick
 	var run5 := 0
+	var runf := 0                # (whole-body) ticks with him in the resting box ...
+	var fol := Vector2.ZERO      # ... and past 5 s of them, how far the picture went up and down with his box in force, of its height
+	var fol_v := 0.0
 	var foc_was := -9
 	r["hard"] = [0, 0]     # hard starts: [the player did this, he did nothing] ...
 	r["violent"] = 0       # ... and those of HARD_BIG or more
@@ -500,13 +507,26 @@ func _run(seed: int, who: String, tgt: bool, calm: bool, ticks: int, duel: bool 
 			var dlz: float = absf(log(z / float(prev.cam_z[0])))
 			if pan < 1e-5 and dlz < 1e-6:
 				r.still += 1
-			var in_a: bool = q.x >= CamParams.POC_STILL_X0 * VW and q.x <= CamParams.POC_STILL_X1 * VW and q.y >= CamParams.POC_STILL_Y0 * VH and q.y <= CamParams.POC_STILL_Y1 * VH
+			var in_a: bool = q.x >= CamParams.POC_STILL_X0 * VW and q.x <= CamParams.POC_STILL_X1 * VW and q.y >= (rig._wb_now.x if rig.whole_body else CamParams.POC_STILL_Y0) * VH and q.y <= (rig._wb_now.y if rig.whole_body else CamParams.POC_STILL_Y1) * VH   # (whole-body: his own box is higher)
 			if in_a and inbox_f and fr.mode == "merged":
 				run5 += 1
 				if run5 > 300 and pan >= 1e-5:
 					r.brk += 1
 			else:
 				run5 = 0
+			if rig.whole_body and inbox_f and fr.mode == "merged" and q.x >= CamParams.POC_STILL_X0 * VW and q.x <= CamParams.POC_STILL_X1 * VW and q.y >= CamParams.WB_Y0 * VH and q.y <= CamParams.WB_Y1 * VH:
+				runf += 1
+				var fd: float = (float(fr.cam_y[0]) - float(prev.cam_y[0])) * z / VH
+				if runf > 300:
+					r.fol_n += 1
+					fol += Vector2(maxf(fd, 0.0), maxf(-fd, 0.0))
+					r.fol = maxf(r.fol, fol.x + fol.y)
+					r.fol_back = maxf(r.fol_back, minf(fol.x, fol.y))
+					r.fol_dv = maxf(r.fol_dv, absf(fd - fol_v) * VH / VW * 60.0)
+				fol_v = fd
+			else:
+				runf = 0
+				fol = Vector2.ZERO
 			var vx: float = SimWrap.sdx(float(prev.cam_x[0]), float(fr.cam_x[0])) * z / VW * 60.0
 			ema += (vx - ema) * (1.0 - exp(-1.0 / 15.0))
 			if absf(ema) > 0.03:
@@ -1647,6 +1667,7 @@ func _one_high() -> void:
 ## is put on each other enemy in the fight in turn, and the picture is read for 90 ticks; then the mark is put back and the fight goes on.
 func _refocus_row() -> void:
 	var n := 0            # switches that made the picture move by over 1% of the width
+	var n0 := 0           # ... from true rest
 	var hard := 0         # ... with a tick over the limit
 	var worst := 0.0      # the most speed gained or lost in a tick, widths a second
 	var far := 0.0
@@ -1677,7 +1698,10 @@ func _refocus_row() -> void:
 				if k == mine or f.out or int(f.hd.phase) < 1 or int(f.hd.phase) > 5:
 					continue
 				S.horde.mark[0] = mine
+				var last := Vector2.ZERO
 				for i in range(240):
+					if i == 239:
+						last = Vector2(float(rig.current().cam_x[0]), float(rig.current().cam_y[0]))
 					rig.step(S, VW, VH, [])
 				S.horde.mark[0] = k
 				var fr: SplitFrame = rig.current()
@@ -1685,7 +1709,8 @@ func _refocus_row() -> void:
 				var y0: float = float(fr.cam_y[0])
 				var px: float = x0
 				var py: float = y0
-				var v := Vector2.ZERO
+				var v: Vector2 = Vector2(SimWrap.sdx(last.x, x0), y0 - last.y) * float(fr.cam_z[0]) / VW * 60.0   # (the pace it has already: a landscape shot can be ending just then)
+				var from_rest: bool = v.length() < 0.001
 				var most := 0.0
 				for i in range(90):
 					rig.step(S, VW, VH, [])
@@ -1699,6 +1724,7 @@ func _refocus_row() -> void:
 				var d: float = Vector2(SimWrap.sdx(x0, px), py - y0).length() * float(fr.cam_z[0]) / VW
 				if d > 0.01:
 					n += 1
+					n0 += int(from_rest)
 					far = maxf(far, d)
 					worst = maxf(worst, most)
 					if most > lim * 1.05:
@@ -1708,7 +1734,7 @@ func _refocus_row() -> void:
 			S.horde.mark[0] = mine
 		SimCore.dispose(S)
 	DirInterrupt.data().target.enabled = false
-	ok(n >= 5 and hard == 0 and rest == 0, "refocus: of %d target switches that move the picture (to %.2f of its width), %d start or stop harder than its limit (the most in a tick %.3f widths a second, the limit %.3f), %d not at rest in 1.5 s" % [n, far, hard, worst, lim, rest])
+	ok(n0 >= 5 and hard == 0 and rest == 0, "refocus: of %d target switches that move the picture (%d of them from true rest, to %.2f of its width), %d start or stop harder than its limit (the most in a tick %.3f widths a second, the limit %.3f), %d not at rest in 1.5 s" % [n, n0, far, hard, worst, lim, rest])
 
 
 ## The angle row: one player, stopped every 300 ticks. With the sim held the picture is let come to rest, then an angled shot comes in and goes again.
@@ -1909,6 +1935,8 @@ func _rows(tag: String, r: Dictionary, box_min: float = 0.98) -> void:
 	ok(exp(float(r.zmax)) <= 1.2 + 1e-3 and _max10(r.zoom) <= 2, "%s zoom: at most %.0f%% in a second, at most %d turns in any 10 s (where it gave way to keep a body at the edge, %d times: at most %.0f%% in a second)" % [tag, 100.0 * (exp(float(r.zmax)) - 1.0), _max10(r.zoom), r.gives, 100.0 * (exp(float(r.gmax)) - 1.0)])
 	ok(int(r.cuts) == 0, "%s cuts: %d" % [tag, r.cuts])
 	ok(int(r.brk) == 0, "%s still: after 5 s in the boxes the picture panned on %d ticks" % [tag, r.brk])
+	if CamPlaces.piece("wholeBody"):
+		ok(float(r.fol) <= FOLLOW_MAX and float(r.fol_back) <= FOLLOW_BACK and float(r.fol_dv) <= CamParams.POC_ACC * CamParams.POC_GIVE / 60.0 * 1.05, "%s still: with him in the resting box past 5 s (%d ticks), the picture followed his box in force by %.4f of the height (at most %.2f), %.4f of it back again (at most %.3f), its pace changing by %.3f widths a second in a tick" % [tag, r.fol_n, r.fol, FOLLOW_MAX, r.fol_back, FOLLOW_BACK, r.fol_dv])
 
 
 ## --roof (Game Design's rulings 2026-12-11 section 1, Camera's row): World's roof send and pack landing on (in memory: WorldBrunt.setRoof and

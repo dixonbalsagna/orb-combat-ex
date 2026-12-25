@@ -191,6 +191,15 @@
       "to": true
     },
     {
+      "id": "whole_body",
+      "what": "In a Pile-On on your own screen, your fighter is always whole in the picture, head to feet, and stands around its middle instead of at the bottom edge, so you see the ground under them. They stand lower only while someone you are fighting, or your partner, is high above. Two players sharing one picture get it too; one on one is as it was.",
+      "owner": "Camera (docs/camera/pending/whole-body)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "wholeBody"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "swing_line",
       "what": "While the course swings round between waves, the ground in front of the fighters holds still: it no longer sinks and jumps back up every few frames as the view turns.",
       "owner": "Rendering (docs/rendering/pending/swing-line)",

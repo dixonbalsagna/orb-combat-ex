@@ -4222,7 +4222,7 @@ func _two_pace_cap(keep: Array, slo: Vector2, shi: Vector2, W: float) -> float:
 		return cap
 	m /= float(n)
 	var k: float = CamParams.POC_TWO_LEAD_IN
-	var out := [m.x < CamParams.POC_TWO_X0 + k or m.x > CamParams.POC_TWO_X1 - k, m.y < CamParams.POC_TWO_Y0 + k or m.y > CamParams.POC_TWO_Y1 - k]
+	var out := [m.x < CamParams.POC_TWO_X0 + k or m.x > CamParams.POC_TWO_X1 - k, m.y < (CamParams.WB_TWO_Y0 if whole_body else CamParams.POC_TWO_Y0) + k or m.y > (CamParams.WB_TWO_Y1 if whole_body else CamParams.POC_TWO_Y1) - k]
 	var lift := Vector2.ZERO
 	for ax in range(2):
 		if bool(out[ax]):
@@ -4396,7 +4396,9 @@ func _cp_keep(i: int, o: Vector3, fz0: float, pad: float = CamParams.POC_HARD, l
 		var s_in: float = side * (p - c).dot(n)
 		if s_in < need:
 			p += n * side * (need - s_in)
-		var rp := Vector2(clampf(p.x, pad * vw, (1.0 - pad) * vw), clampf(p.y, pad * vh, (1.0 - pad) * vh))
+		var py0: float = maxf(pad, _wb_edge0(o.z)) if whole_body else pad
+		var py1: float = minf(1.0 - pad, _wb_edge1(o.z)) if whole_body else 1.0 - pad
+		var rp := Vector2(clampf(p.x, pad * vw, (1.0 - pad) * vw), clampf(p.y, py0 * vh, py1 * vh))
 		s_in = side * (rp - c).dot(n)
 		if rp != p and s_in < need:
 			# held by an edge: the rest of the way along it
@@ -4629,6 +4631,93 @@ func _poc_roof_read(S: SimState, events: Array) -> void:
 		_poc_roof.append({"x": float(_ef(ev, "x1", _F[v].x)), "y": float(_ef(ev, "y1", _F[v].y)) - CamParams.CHEST, "tier": 1.0, "until": time + dur + CamParams.POC_ROOF_HOLD})
 
 
+## whole-body: the highest and the lowest a chest may be drawn at zoom z, shares of the height, with the head and the feet WB_EDGE inside the picture
+## (without it the last edge is the chest's own, POC_HARD, and a fighter standing there is cut at the thigh).
+func _wb_edge0(z: float) -> float:
+	return minf(CamParams.WB_EDGE + (CamParams.BODY_H - CamParams.CHEST) * z / vh, 0.45)
+
+
+func _wb_edge1(z: float) -> float:
+	return maxf(1.0 - CamParams.WB_EDGE - CamParams.CHEST * z / vh, 0.55)
+
+
+## whole-body: the one player's box up and down (top, bottom; shares of the height), from the one _poc_sy0 and _poc_sy1 give. In turn: higher when he is off
+## the ground, so the ground under him stays in the picture as long as it can; open downward for a followed body over him; lower for his partner or a juggled
+## body over him; lower still while his target is high. His feet always keep their room.
+func _wb_box(S: SimState, keep: Array, b, W: float, H: float, z: float) -> Vector2:
+	var y0: float = _poc_sy0()
+	var y1: float = minf(_poc_sy1(), _wb_edge1(z) - CamParams.WB_ROOM)
+	# the ground under him at WB_GROUND of the height; where that would put him over WB_GROUND_Y0 it can't be had, and the box goes back over the next WB_GROUND_FADE
+	var at: float = CamParams.WB_GROUND - (float(b.y) + CamParams.CHEST - WorldTerrain.groundY(S, b.x, b.z)) / H
+	var back: float = clampf((CamParams.WB_GROUND_Y0 - at) / CamParams.WB_GROUND_FADE, 0.0, 1.0)
+	y0 = minf(y0, lerpf(clampf(at, CamParams.WB_GROUND_Y0, CamParams.WB_Y0), CamParams.WB_Y0, back))
+	if _poc_roof.is_empty() and _poc_jug.is_empty():
+		y1 = minf(y1, lerpf(clampf(at, CamParams.WB_GROUND_Y1, CamParams.WB_Y1), CamParams.WB_Y1, back))
+	y1 = maxf(y1, _wb_low_tick(keep, b, W, H))
+	var over: float = _wb_over(S, b, W, H, y1)
+	if over > y1:
+		y0 = maxf(y0, over)
+		y1 = minf(over + CamParams.WB_OVER_ROOM, CamParams.WB_LOWEST)
+	var high: float = _wb_high_tick(S, b, W, H)
+	y0 = lerpf(y0, maxf(y0, CamParams.WB_HIGH_Y0), high)
+	y1 = lerpf(y1, maxf(y1, CamParams.WB_HIGH_Y1), high)
+	y1 = minf(y1, _wb_edge1(z) - CamParams.WB_ROOM)
+	return Vector2(minf(y0, y1), y1)
+
+
+## whole-body: a followed body over him, near enough across to be in the picture with him, opens his box downward as far as that body needs to be in its own
+## box. It opens at once, which moves nothing by itself,
+## stays open WB_LOW_HOLD and closes at WB_LOW_BACK of the height a second.
+func _wb_low_tick(keep: Array, b, W: float, H: float) -> float:
+	var want: float = 0.0
+	for kb in keep:
+		var need: float = CamParams.POC_KEEP_Y0 + (float(kb[0].y) - float(b.y)) / H
+		if not bool(kb[1]) and need <= CamParams.WB_TALL and absf(SimWrap.sdx(b.x, kb[0].x)) <= CamParams.WB_HIGH_W * W:
+			want = maxf(want, minf(need, CamParams.POC_STILL_Y1))
+	if want >= _wb_low:
+		_wb_low = want
+		_wb_low_t = time
+	elif time - _wb_low_t > CamParams.WB_LOW_HOLD:
+		_wb_low = maxf(want, _wb_low - CamParams.WB_LOW_BACK * DT)
+	return _wb_low
+
+
+## whole-body: how low he stands to keep his partner's chest, or a juggled body's, WB_OVER_TOP under the top: at most WB_OVER_Y, and past what that can hold it
+## lets go over the next WB_OVER_FADE. y1 (his box's bottom) where nobody asks for more.
+func _wb_over(S: SimState, b, W: float, H: float, y1: float) -> float:
+	var them: Array = []
+	for s in range(mini(SimHorde.seats, 2)):
+		if S.fighters[s] != b and not S.fighters[s].out:
+			them.append(S.fighters[s])
+	for k in range(SimHorde.seats, _F.size()):
+		if _F[k] != null and not bool(_F_out[k]) and _F[k].jug != null and _F[k].state == "juggled":
+			them.append(_F[k])
+	var out: float = y1
+	for m in them:
+		var need: float = CamParams.WB_OVER_TOP + (float(m.y) - float(b.y)) / H
+		if need > y1 and absf(SimWrap.sdx(b.x, m.x)) <= CamParams.WB_OVER_W * W:
+			out = maxf(out, need if need <= CamParams.WB_OVER_Y else lerpf(y1, CamParams.WB_OVER_Y, clampf((CamParams.WB_OVER_Y + CamParams.WB_OVER_FADE - need) / CamParams.WB_OVER_FADE, 0.0, 1.0)))
+	return out
+
+
+## whole-body: how far his box is let down for his target (0 to 1): the match's own target of his, the body he has just sent included, once it would be over the
+## top of the picture within WB_HIGH_AHEAD seconds at his usual place. Down in WB_HIGH_IN seconds, held WB_HIGH_HOLD after, back in WB_HIGH_OUT.
+func _wb_high_tick(S: SimState, b, W: float, H: float) -> float:
+	var seat: int = S.fighters.find(b)
+	var k: int = int(S.horde.mark[seat]) if S.horde != null and seat >= 0 and seat < SimHorde.seats and DirHorde.hasTarget(b) else -1
+	var want: bool = false
+	if k >= SimHorde.seats and k < S.fighters.size() and not S.fighters[k].out:
+		var m = S.fighters[k]
+		var up: float = float(m.y) - float(b.y)
+		want = absf(SimWrap.sdx(b.x, m.x)) <= CamParams.WB_HIGH_W * W and up < CamParams.WB_TALL * H and CamParams.WB_HIGH_TOP + (up + maxf(float(m.vy), 0.0) * CamParams.WB_HIGH_AHEAD) / H > CamParams.WB_HIGH_AT
+	if want:
+		_wb_high_t = time
+		_wb_high = minf(1.0, _wb_high + DT / CamParams.WB_HIGH_IN)
+	elif time - _wb_high_t > CamParams.WB_HIGH_HOLD:
+		_wb_high = maxf(0.0, _wb_high - DT / CamParams.WB_HIGH_OUT)
+	return _wb_high
+
+
 ## pile-on-calm: the seats' still box up and down (opened to the keep box while a roof look holds).
 func _poc_sx0() -> float:
 	return CamParams.POC_TWO_X0 if _poc_two() else (CamParams.LUNGE_BOX_X0 if lunge_gentle > 0 else CamParams.POC_STILL_X0)
@@ -4639,12 +4728,20 @@ func _poc_sx1() -> float:
 
 
 func _poc_sy0() -> float:
+	if whole_body and not _jug_open() and _poc_two():
+		return CamParams.WB_TWO_Y0
+	if whole_body and not _poc_two() and _poc_roof.is_empty() and _poc_jug.is_empty():
+		return CamParams.WB_Y0
 	if _poc_two():
 		return CamParams.POC_TWO_Y0 if not _jug_open() else CamParams.POC_KEEP_Y0   # (the juggle look: the pair may sit anywhere in the keep box meanwhile)
 	return (CamParams.LUNGE_BOX_Y0 if lunge_gentle > 0 else CamParams.POC_STILL_Y0) if (_poc_roof.is_empty() and _poc_jug.is_empty()) else CamParams.POC_KEEP_Y0
 
 
 func _poc_sy1() -> float:
+	if whole_body and _poc_two():
+		return CamParams.WB_TWO_Y1 if not _jug_open() else CamParams.WB_TWO_LOOK_Y1
+	if whole_body:
+		return CamParams.WB_Y1 + (0.0 if _poc_roof.is_empty() and _poc_jug.is_empty() else CamParams.WB_LOOK)
 	if _poc_two():
 		return CamParams.POC_TWO_Y1 if not _jug_open() else CamParams.POC_KEEP_Y1
 	return (CamParams.LUNGE_BOX_Y1 if lunge_gentle > 0 else CamParams.POC_STILL_Y1) if (_poc_roof.is_empty() and _poc_jug.is_empty()) else CamParams.POC_KEEP_Y1
@@ -4669,8 +4766,12 @@ func _poc_fits(keep: Array, lz: float) -> bool:
 		lo = maxf(lo, iv.x)
 		hi = minf(hi, iv.y)
 		var ch: float = float(b.y) + CamParams.CHEST
-		ylo = maxf(ylo, ch + ((_poc_sy0() if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H)
-		yhi = minf(yhi, ch + ((_poc_sy1() if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H)
+		var by := Vector2(_poc_sy0(), _poc_sy1()) if still else Vector2(CamParams.POC_KEEP_Y0, CamParams.POC_KEEP_Y1)
+		if still and whole_body and _poc_two():
+			# (whole-body: the pair's box stands higher, but whether they fit is asked of the box they have without it: so the zoom, and the split that opens on it, are as they were)
+			by = Vector2(CamParams.POC_TWO_Y0, CamParams.POC_TWO_Y1) if not _jug_open() else Vector2(CamParams.POC_KEEP_Y0, CamParams.POC_KEEP_Y1)
+		ylo = maxf(ylo, ch + (by.x - CamParams.PLANE_Y) * H)
+		yhi = minf(yhi, ch + (by.y - CamParams.PLANE_Y) * H)
 	return lo <= hi and (ylo <= yhi or _pitch_shot != 0.0)
 
 
@@ -4726,6 +4827,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_two_lead_on = [false, false]
 		_two_still = 0.0
 		_poc_zin = 0
+		_wb_low = 0.0
+		_wb_high = 0.0
 		_poc_ok = true
 		return
 	var keep: Array = _poc_keep_list()
@@ -4796,7 +4899,11 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		var still: bool = bool(kb[1])
 		var iv: Vector2 = _poc_span(SimWrap.sdx(gx, b.x), W / _gk(b), _poc_sx0() if still else CamParams.POC_KEEP_X0, _poc_sx1() if still else CamParams.POC_KEEP_X1)
 		var ch: float = _gy(b, SimWrap.sdx(gx, b.x))
-		var yv := Vector2(ch + ((_poc_sy0() if still else CamParams.POC_KEEP_Y0) - CamParams.PLANE_Y) * H - gy, ch + ((_poc_sy1() if still else CamParams.POC_KEEP_Y1) - CamParams.PLANE_Y) * H - gy)
+		var bx := Vector2(_poc_sy0(), _poc_sy1()) if still else Vector2(CamParams.POC_KEEP_Y0, CamParams.POC_KEEP_Y1)
+		if whole_body and still:
+			bx = Vector2(bx.x, minf(bx.y, _wb_edge1(z_use) - CamParams.WB_ROOM)) if two else _wb_box(S, keep, b, W, H, z_use)
+			_wb_now = bx
+		var yv := Vector2(ch + (bx.x - CamParams.PLANE_Y) * H - gy, ch + (bx.y - CamParams.PLANE_Y) * H - gy)
 		if still:
 			s_lo = maxf(s_lo, iv.x)
 			s_hi = minf(s_hi, iv.y)
@@ -4836,6 +4943,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	if _jug_open() and _pitch_shot == 0.0:
 		var lean_cap: float = jug_lean_v * H * DT   # (the juggle look: the goal leans up or down at most POC_JUG_LEAN_V of the height a second, so a run of slams is a slow drift, not a bob)
 		gy = _poc_goal.y + clampf(gy - _poc_goal.y, -lean_cap, lean_cap)
+		if whole_body and y_lo <= y_hi:
+			gy = clampf(gy, _poc_goal.y + y_lo, _poc_goal.y + y_hi)   # (whole-body: the lean is slow, the player is not, so it never holds the goal off the player's own box)
 	var gv := Vector3(SimWrap.sdx(_poc_goal.x, gx), gy - _poc_goal.y, zg - _poc_goal.z) / DT
 	# what the kept bodies moved themselves this tick, each way: the most the goal's pace may be
 	var lo := Vector2.ZERO
@@ -4895,7 +5004,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		var b = kb[0]
 		var fx: float = 0.5 + SimWrap.sdx(_poc_pos.x, b.x) * _gk(b) / Ws
 		var fy: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(b, SimWrap.sdx(_poc_pos.x, b.x))) * exp(_poc_pos.z) / vh
-		if fx < CamParams.POC_GIVE_BOX or fx > 1.0 - CamParams.POC_GIVE_BOX or fy < CamParams.POC_GIVE_BOX or fy > 1.0 - CamParams.POC_GIVE_BOX:
+		if fx < CamParams.POC_GIVE_BOX or fx > 1.0 - CamParams.POC_GIVE_BOX or fy < CamParams.POC_GIVE_BOX or fy > (_wb_edge1(exp(_poc_pos.z)) + CamParams.POC_HARD if whole_body and bool(kb[1]) else 1.0) - CamParams.POC_GIVE_BOX:
 			give = CamParams.POC_GIVE
 	if two and _two_lead_now():
 		give = CamParams.POC_GIVE   # (lead-room: the pair's middle outside their box brings the picture back as sharply as near an edge)
@@ -4939,8 +5048,12 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			_poc_pos.z = -log(need)
 			_poc_vel.z = minf(_poc_vel.z, 0.0)
 			poc_snap_t = time
+	var zo: float = _poc_pos.z   # the zoom this picture is drawn at
+	if two and whole_body:
+		# (whole-body: both of them, head and feet. Only the drawn zoom: the split opens on how the chests strain the follower's own, as without it)
+		zo = minf(zo, -log(maxf((absf(float(_F[0].y) - float(_F[1].y)) + CamParams.BODY_H) / (1.0 - 2.0 * CamParams.WB_EDGE) / vh, 1.0e-6)))
 	# a seat is never let out: the least move that has his chest POC_HARD inside, the speed that way kept
-	var Wn: float = vw / exp(_poc_pos.z)
+	var Wn: float = vw / exp(zo)
 	for kb in keep:
 		if not bool(kb[1] if kb.size() < 3 else kb[2]):
 			continue
@@ -4951,13 +5064,13 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			_poc_pos.x = SimWrap.wrap(_poc_pos.x + hx)
 			poc_snap_t = time
 			_poc_vel.x = maxf(_poc_vel.x, 0.0) if hx > 0.0 else minf(_poc_vel.x, 0.0)
-	var Hn: float = vh / exp(_poc_pos.z)
+	var Hn: float = vh / exp(zo)
 	for kb in keep:
 		if not bool(kb[1] if kb.size() < 3 else kb[2]):
 			continue
 		var chy: float = _gy(kb[0], SimWrap.sdx(_poc_pos.x, kb[0].x))
-		var ylo: float = chy + (CamParams.POC_HARD - CamParams.PLANE_Y) * Hn
-		var yhi: float = chy + (1.0 - CamParams.POC_HARD - CamParams.PLANE_Y) * Hn
+		var ylo: float = chy + ((_wb_edge0(exp(zo)) if whole_body else CamParams.POC_HARD) - CamParams.PLANE_Y) * Hn
+		var yhi: float = chy + ((_wb_edge1(exp(zo)) if whole_body else 1.0 - CamParams.POC_HARD) - CamParams.PLANE_Y) * Hn
 		if ylo <= yhi and (_poc_pos.y < ylo or _poc_pos.y > yhi):
 			var hy: float = clampf(_poc_pos.y, ylo, yhi) - _poc_pos.y
 			_poc_pos.y += hy
@@ -4965,7 +5078,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			_poc_vel.y = maxf(_poc_vel.y, 0.0) if hy > 0.0 else minf(_poc_vel.y, 0.0)
 	_mx = _poc_pos.x
 	_my = clampf(_poc_pos.y, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
-	_mz = exp(_poc_pos.z)
+	_mz = exp(zo)
 
 
 ## The framing set of a match of more than two bodies (docs/camera/one-v-many.md section 3): the principals are the one
@@ -5630,6 +5743,12 @@ var _zr_now: float = 1.2                               # this tick's comfort rat
 var _od_shown: Array = [false, false]
 var _tgt_prev: Array = [Vector3.ZERO, Vector3.ZERO]    # the unlimited target of last tick
 var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has had a subject outside its picture, held back by the budget
+var whole_body: bool = CamPlaces.piece("wholeBody")   # whole-body (CamParams.WB_*; data/camera/swing.json pieces, off on main; docs/camera/pending/whole-body)
+var _wb_now: Vector2 = Vector2.ZERO   # ... the player's box in force this tick, top and bottom, shares of the height (the checks read it)
+var _wb_low: float = 0.0        # ... how low his box is open for a followed body over him, and when that was last so
+var _wb_low_t: float = -100.0
+var _wb_high: float = 0.0       # ... how far his box is let down for his target (0 to 1), and when that was last so
+var _wb_high_t: float = -100.0
 var calm_sweep: bool = CamPlaces.piece("calmSweep")   # calm-sweep (CamParams.POC_SWEEP_*; data/camera/swing.json pieces, off on main)
 var _poc_sweeping: bool = false       # ... its cap binds this tick: the goal's zoom is the sweep's
 var _csw_vy: float = 0.0               # ... his speed up or down, smoothed, units a second
@@ -8417,8 +8536,10 @@ func _mass_follow(was_cut: bool) -> void:
 				var iv: Vector2 = _poc_span(SimWrap.sdx(pos.x, _F[s].x), vw / zo / _gk(_F[s]), CamParams.POC_HARD, 1.0 - CamParams.POC_HARD)
 				bx = Vector2(maxf(bx.x, iv.x), minf(bx.y, iv.y))
 				var ch: float = _gy(_F[s], SimWrap.sdx(pos.x, _F[s].x)) - pos.y
-				by = Vector2(maxf(by.x, ch + (CamParams.POC_HARD - CamParams.PLANE_Y) * vh / zo), minf(by.y, ch + (1.0 - CamParams.POC_HARD - CamParams.PLANE_Y) * vh / zo))
-			var mv := Vector2(clampf(0.0, bx.x, bx.y) if bx.x <= bx.y else 0.0, clampf(0.0, by.x, by.y) if by.x <= by.y else 0.0)
+				var e0: float = _wb_edge0(zo) if whole_body else CamParams.POC_HARD
+				var e1: float = _wb_edge1(zo) if whole_body else 1.0 - CamParams.POC_HARD
+				by = Vector2(maxf(by.x, ch + (e0 - CamParams.PLANE_Y) * vh / zo), minf(by.y, ch + (e1 - CamParams.PLANE_Y) * vh / zo))
+			var mv := Vector2(clampf(0.0, bx.x, bx.y) if bx.x <= bx.y else 0.0, clampf(0.0, by.x, by.y) if by.x <= by.y else (0.5 * (by.x + by.y) if whole_body else 0.0))   # (whole-body: two who don't both fit yet share what is missing, so the one flying up doesn't slip out over the top and jump back as the split opens)
 			if mv != Vector2.ZERO:
 				pos = Vector2(SimWrap.wrap(pos.x + mv.x), pos.y + mv.y)
 				_mf_off[i] = Vector2(SimWrap.sdx(aim.x, pos.x), pos.y - aim.y)

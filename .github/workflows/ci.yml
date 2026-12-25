@@ -1321,6 +1321,8 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       - name: "Camera pile-on calm, in Orb's state (12 to 17 min)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
+      - name: Camera whole body check, in Orb's state (in a Pile-On the player's fighter is whole in the picture and stands over ground you can see)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/whole_body_check.gd -- --quick'
       - name: "Render determinism, in Orb's state (gameplay hashes match with the scene running; both seeds, 5,400 ticks; Simulation's one-line fix to the check, 1c54e14eb; 6 to 8 min)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
 
