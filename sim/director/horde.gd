@@ -809,10 +809,11 @@ static func _sendSpeed(bh: float, rise: float) -> float:
 
 
 ## Section 2's ceiling (Camera's read: juggles carried the fight high): juggle.ceilingBh above where the body broke or last touched the ground.
-## At or over it, a send keeps its speed and goes level along its line, an up strike's too. No ceilingBh in the data: none.
-static func _overCeiling(M) -> bool:
+## At or over it, a send keeps its speed and goes level along its line, an up strike's too. No ceilingBh in the data: none. With the aimed finish on
+## it comes down as the fight goes up (DirFinish.ceiling).
+static func _overCeiling(S: SimState, M) -> bool:
 	var cb: float = float(_jc().get("ceilingBh", -1.0))
-	return cb >= 0.0 and M.y >= float(_tg(M, T_JY)) + cb * DirBands.BH
+	return cb >= 0.0 and M.y >= float(_tg(M, T_JY)) + DirFinish.ceiling(S, M, cb) * DirBands.BH
 
 
 ## A send's velocity: speed v at a rise of `rise` degrees, away from A along the line (way hx).
@@ -955,7 +956,7 @@ static func _jugHit(S: SimState, A, M, w: int, kd: int, drawn: bool = false, pre
 		way = "along"
 	else:
 		v = _sendV(sp, rise, hx)
-	if _overCeiling(M):
+	if _overCeiling(S, M):
 		v = _sendV(sp, 0.0, SimMathx.jsign(v[0]) if v[0] != 0.0 else hx)   # over its ceiling: the speed kept, turned level along its line
 	SimJuggle.send(S, M, v[0], v[1], 0.0, {"by": A})   # (by: the sender, whose tier a building it meets reads, the meeting on)
 	_ts(M, T_JH, n + 1)
@@ -1828,21 +1829,32 @@ static func _leanRoof(S: SimState, P) -> float:
 	var n: int = _tg(P, T_RNEAR)
 	if not roofOn() or n == 0:
 		return NAN
-	var b = S.buildings[absi(n) - 1]
-	var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+	var top: float = _roofTop(S, P)
 	SimShots._ensure()
 	return top if (P.y + SimShots.chest) - top > float(_rc().fold.leanAboveBh) * DirBands.BH else NAN
 
 
+## The top of seat P's nearest house in roof reach (T_RNEAR, which isn't 0).
+static func _roofTop(S: SimState, P) -> float:
+	var b = S.buildings[absi(_tg(P, T_RNEAR)) - 1]
+	return WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+
+
 ## Where a folded place circling seat P sits up and down (its feet), at its circle's phase ph: with the lean down on, level with P (its chest with
 ## P's chest) down to roof.fold.leanDownBh below, never above, and never lower than roof.fold.floorBh over the roof; else the circle as it was,
-## crowdY above and below P. The player is never moved: only where the place steers.
+## crowdY above and below P. High up with the aimed finish on (section 2a, "How high the fight sits"; DirFinish.sink) every place's circle sinks, a
+## leaning one's too, but none sits under P lower than floorBh over that house's roof. The player is never moved: only where the place steers.
 static func _circleY(S: SimState, P, folded: bool, ph: float) -> float:
 	var top: float = _leanRoof(S, P) if folded else NAN
 	if is_nan(top):
-		return P.y + _crowdY() * SimDetMath.cos(ph)
+		var sunk: float = DirFinish.sink(S, P)
+		var c: float = P.y + _crowdY() * SimDetMath.cos(ph) - sunk
+		if sunk > 0.0 and c < P.y and roofOn() and _tg(P, T_RNEAR) != 0:
+			c = minf(P.y, maxf(c, _roofTop(S, P) + float(_rc().fold.floorBh) * DirBands.BH))
+		return c
 	var fl: Dictionary = _rc().fold
-	var y: float = P.y - float(fl.leanDownBh) * DirBands.BH * 0.5 * (1.0 - SimDetMath.cos(ph))
+	var down: float = maxf(float(fl.leanDownBh) * DirBands.BH, 2.0 * DirFinish.sink(S, P))
+	var y: float = P.y - down * 0.5 * (1.0 - SimDetMath.cos(ph))
 	return minf(P.y, maxf(y, top + float(fl.floorBh) * DirBands.BH))
 
 

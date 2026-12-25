@@ -3,9 +3,10 @@ extends SceneTree
 ## scripted pads that break a body, carry it one to four blows and finish it with B, each with its own habit for the left stick, on the 8 view
 ## seeds. Prints every finish by way and stick, the hits a juggle, the waves' lengths, the houses standing, the set pieces that arrive, and how
 ## far a low body slides; and each finishing B from its press: how soon its blow lands, by how far off the body was, and what spoilt it. Reads only; no
-## verdict but the zeros. --quick=off and --stop=off play it without the quicker B and without the stop at the blow.
+## verdict but the zeros. --quick=off and --stop=off play it without the quicker B and without the stop at the blow; --high=off without what brings
+## a high fight back down.
 ## --alone: one player. The body lost to the pack is read for each enemy beaten and in the waves played to their end.
-##   godot --headless --path . --script res://sim/director/tools/finish_count.gd [-- --seeds=1,2 --ticks=5400 --only=on --quick=off --stop=off --alone]
+##   godot --headless --path . --script res://sim/director/tools/finish_count.gd [-- --seeds=1,2 --ticks=5400 --only=on --quick=off --stop=off --high=off --alone]
 
 const BH: float = 75.0
 const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
@@ -30,6 +31,8 @@ func _init() -> void:
 			DirFinish.cfg().landing.pressTicks = 0
 		elif a == "--stop=off":
 			DirFinish.cfg().landing.stopTicks = [0, 0, 0, 0]
+		elif a == "--high=off":
+			DirFinish.cfg().erase("high")
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true
@@ -37,7 +40,7 @@ func _init() -> void:
 	var bad: int = 0
 	for on_ in which:
 		DirFinish.force = on_
-		var T: Dictionary = {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "longRun": 0, "press": {"arm": [], "near": [], "far": []}, "end": {}, "stops": [0, 0], "lost": 0.0, "waveLost": 0.0, "felled": 0, "hits": 0, "ticks": 0, "missed": [], "upToward": [], "first": [0, 0]}
+		var T: Dictionary = {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "other": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "rest": [0, 0], "longRun": 0, "press": {"arm": [], "near": [], "far": []}, "end": {}, "stops": [0, 0], "high": [], "lost": 0.0, "waveLost": 0.0, "felled": 0, "hits": 0, "ticks": 0, "missed": [], "upToward": [], "first": [0, 0]}
 		for sd in seeds:
 			_match(int(sd), ticks, T)
 		print("== the aimed finish %s, %d matches of %d ticks, %s" % ["on" if on_ == 1 else "off", seeds.size(), ticks, "one pad, alone" if _alone else "two pads"])
@@ -51,9 +54,9 @@ func _init() -> void:
 			print("  the stick %s: %d finishes: %s" % [h, all, ", ".join(parts)])
 		if not T.upToward.is_empty():
 			print("  up with the stick toward: what the press read, by DirFinish's words (0 at rest, 7 away, 3 toward): %s" % str(T.upToward))
-		print("  %d juggles, %.2f blows each before the finish; bodies hit again after a finish %d; the same way three times running %d of %d; the longest run of one way %d" % [int(T.juggles), float(T.catches) / maxf(1.0, float(T.juggles)), int(T.again), int(T.three), int(T.runs), int(T.longRun)])
+		print("  %d juggles, %.2f blows each before the finish; bodies hit again after a finish %d; the same way three times running %d of %d, with B and the stick at rest %d of %d; the longest run of one way %d" % [int(T.juggles), float(T.catches) / maxf(1.0, float(T.juggles)), int(T.again), int(T.three), int(T.runs), int(T.rest[0]), int(T.rest[1]), int(T.longRun)])
 		print("  from the blow until it's counted down: %d ticks at the longest; over the limit %d; finished and never counted %d" % [int(T.longest), int(T.late), int(T.uncounted)])
-		print("  planned into something %d, arrived %d %s" % [int(T.into), int(T.arrived), str(T.missed)])
+		print("  planned into something %d, arrived %d, into another building in front of it %d; met nothing %s" % [int(T.into), int(T.arrived), int(T.other), str(T.missed)])
 		for q in range(4):
 			var l: Array = T.low[q]
 			if not l.is_empty():
@@ -76,6 +79,9 @@ func _init() -> void:
 		print("  waves cleared %d, ticks each: middle %s; houses standing at the end %d of %d" % [wv.size(), str(wv[wv.size() / 2]) if not wv.is_empty() else "none", int(T.houses[0]), int(T.houses[1])])
 		print("  body lost to the pack: %.0f in %d hits over %d minutes of play and %d enemies beaten: %.0f for 40 beaten, %.0f a minute; in the %d waves played to their end %.0f a wave" % [T.lost, int(T.hits), int(T.ticks) / 3600, int(T.felled),
 			float(T.lost) * 40.0 / maxf(1.0, float(T.felled)), float(T.lost) * 3600.0 / float(T.ticks), wv.size(), float(T.waveLost) / maxf(1.0, float(wv.size()))])
+		var hi: Array = T.high
+		hi.sort()
+		print("  a player's height over the ground, bh: a quarter under %.1f, the middle %.1f, a quarter over %.1f; over 12 bh %.0f in 100 of the time" % [hi[hi.size() / 4], hi[hi.size() / 2], hi[hi.size() * 3 / 4], 100.0 * float(hi.filter(func(q): return q > 12.0).size()) / float(hi.size())])
 		if on_ == 1:
 			bad = int(T.again) + int(T.late) + int(T.uncounted)
 	DirFinish.force = -1
@@ -95,6 +101,7 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 	var pad: Array = [{"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0, "fin": []}, {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0, "fin": []}]
 	var live: Dictionary = {}   # a finished body -> [the tick of its blow, its way, row, low, the striker's x, the set piece, its building's health then]
 	var mem: Array = [[], []]
+	var met: Dictionary = {}    # a body finished into a building -> it has met one, the planned one or another
 	var stopOf: Array = [0, 0]
 	var wave0: int = S.tick
 	var lost0: float = T.lost
@@ -111,6 +118,7 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 			T.lost += maxf(0.0, P.maxhp - P.hp)   # (since it was filled, a tick ago)
 			T.hits += 1 if P.hp < P.maxhp - 0.001 else 0
 			T.ticks += 1
+			T.high.append(DirFinish.over(S, P) / BH)
 			P.hp = P.maxhp
 			P.ki = maxf(P.ki, 60.0)
 		var plan: Array = [DirHorde._tg(S.fighters[0], DirFinish.F_B), DirHorde._tg(S.fighters[1], DirFinish.F_B)]
@@ -128,6 +136,8 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 					_ended(T, pad[int(e.actor)], e, S.tick)
 			if e.type == "damage" and live.has(S.fighters[int(e.actor)] if int(e.actor) >= 0 and int(e.actor) < S.fighters.size() else null) and int(e.attacker) in [0, 1] and String(e.kind) in ["light", "medium", "heavy"]:
 				T.again += 1
+			if e.type == "building_hit" and int(e.actor) >= 2 and int(e.actor) < S.fighters.size():
+				met[S.fighters[int(e.actor)]] = true
 			if e.type != "cue":
 				continue
 			var f = S.fighters[int(e.actor)] if int(e.actor) >= 0 and int(e.actor) < S.fighters.size() else null
@@ -146,6 +156,7 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 					var s: int = int(e.attacker)
 					_said(T, pad[s].said if String(e.source) == "B" else String(e.source), String(e.text), mem[s])
 					var b: int = int(plan[s]) - 1 if String(e.text) == "into" else -9
+					met.erase(f)
 					live[f] = [S.tick + int(e.n), String(e.text), int(e.stage), String(e.cause) == "low", S.fighters[s].x, b, (S.buildings[b].hp + S.buildings[b].floors * 1000.0) if b >= 0 else 0.0, -1.0]
 				"horde_slam":
 					var s2: int = int(e.attacker)
@@ -180,7 +191,9 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 				var b2: int = int(v[5])
 				var hit: bool = (S.buildings[b2].hp + S.buildings[b2].floors * 1000.0) < float(v[6]) or not S.buildings[b2].alive if b2 >= 0 else float(v[6]) == 1.0
 				T.arrived += 1 if hit else 0
-				if not hit:
+				if not hit and met.has(f):
+					T.other += 1   # another building stood in front of the planned one
+				elif not hit:
 					T.missed.append("%d at %d, %s" % [sd, S.tick, "a building" if b2 >= 0 else "a mountain"])
 			live.erase(f)
 		S.out.fx.clear()
@@ -223,8 +236,11 @@ func _said(T: Dictionary, habit: String, way: String, m: Array) -> void:
 	T.longRun = maxi(int(T.longRun), run)
 	if m.size() >= 3:
 		T.runs += 1
-		if m[-1] == m[-2] and m[-2] == m[-3]:
-			T.three += 1
+		var same: bool = m[-1] == m[-2] and m[-2] == m[-3]
+		T.three += 1 if same else 0
+		if habit == "rest":   # the game's own pick: section 2a's bar
+			T.rest[1] += 1
+			T.rest[0] += 1 if same else 0
 
 
 ## A pad: it flies at its target, taps X and Y until the body breaks, carries it `want` blows, then B with its habit's stick (held for a level

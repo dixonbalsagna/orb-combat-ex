@@ -240,6 +240,36 @@ static func _aimed(S: SimState, A, M, r: int, way: int, lo: float, hi: float) ->
 	return [way, 0]
 
 
+# ------------------------------------------------------------------------------------------------ high up: what brings the fight back down
+
+## f's height over the ground or the water under it: a roof isn't ground here (Game Design: "up").
+static func over(S: SimState, f) -> float:
+	return f.y - maxf(WorldTerrain.groundY(S, f.x, f.z), WorldWater.surfaceAt(S, f.x))
+
+
+## How far into finish.high's band f is, 0 at fromBh over the ground or the water to 1 at fullBh; 0 with the finish off (section 2a, "How high the
+## fight sits"). Today's slam brought the players down after each body; a finish doesn't, and each juggle lifts them, so without this a fight
+## climbs for good.
+static func highShare(S: SimState, f) -> float:
+	var c: Dictionary = cfg().get("high", {})
+	if c.is_empty() or f == null or not on(S):
+		return 0.0
+	var from: float = float(c.fromBh)
+	return clampf((over(S, f) / DirBands.BH - from) / maxf(float(c.fullBh) - from, 0.01), 0.0, 1.0)
+
+
+## How far the middle of the pack's circle round seat P sinks (DirHorde._circleY). Only where the places steer: nobody is moved.
+static func sink(S: SimState, P) -> float:
+	var h: float = highShare(S, P)
+	return h * float(cfg().high.sinkBh) * DirBands.BH if h > 0.0 else 0.0
+
+
+## The juggle's ceiling for body M, bh over its base (DirHorde._overCeiling): `cb`, or nearer finish.high's own the higher the body is.
+static func ceiling(S: SimState, M, cb: float) -> float:
+	var h: float = highShare(S, M)
+	return cb + (minf(cb, float(cfg().high.ceilingBh)) - cb) * h if h > 0.0 else cb
+
+
 ## The game's pick, by section 2a's own table: base, what suits the body's height, a keyed noise, and less for the ways this player's last two
 ## finishes went. Never straight down. It reads and writes nothing of the planner's.
 static func _pick(S: SimState, A, M, r: int, forward: bool) -> Array:
@@ -701,15 +731,18 @@ static func _setPiece(S: SimState, A, M, r: int, lo: float, hi: float, hx: float
 				var p = DirLaunch._byMeet(S, A, M, WorldBrunt.aim(S, A, M, S.buildings[bi], f, tierF, false))
 				if p != null and float(p.ux) * hx > 0.0:
 					c.append(p)
-		if sp.has("ROOF SMASH") and WorldBrunt.roofOn():
+		if sp.has("ROOF SMASH") and WorldBrunt.roofOn() and only > 0:   # that house itself: the planner's offer stops at the first it reaches, which may be another
+			var b1 = S.buildings[only - 1]
+			var p1 = WorldBrunt.aimDown(S, A, M, b1, f, tierF) if b1.alive and SimWrap.sdx(M.x, b1.x) * hx >= 0.0 else null
+			if p1 != null:
+				c.append(p1)
+		elif sp.has("ROOF SMASH") and WorldBrunt.roofOn():
 			var rc: Array = []
 			var dry: bool = DirLaunch.roofDry
 			DirLaunch.roofDry = false
-			DirLaunch._roofOffer(S, A, M, rc, f, tierF, hx, true, cone if only == 0 else 0.0, slope, fr, 0.0)   # (the cone is the press's, as for a wall)
+			DirLaunch._roofOffer(S, A, M, rc, f, tierF, hx, true, cone, slope, fr, 0.0)   # (the cone is the press's, as for a wall)
 			DirLaunch.roofDry = dry
-			for p in rc:
-				if only == 0 or int(p.brunt.b) == only - 1:
-					c.append(p)
+			c.append_array(rc)
 	A.face = face
 	var best: Dictionary = {}
 	var near: float = INF

@@ -432,6 +432,18 @@
             "enabled": { "type": "boolean" },
             "closingBlow": { "const": false, "description": "the second step: not built yet" },
             "holdLevel": { "type": "integer", "minimum": 1, "maximum": 3 },
+            "high": {
+              "type": "object",
+              "description": "What brings a high fight back down with the aimed finish on (Game Design, rulings-2026-12-20.md section 2a, How high the fight sits): evenly from fromBh to fullBh over the ground or the water, the pack's circle round a player sinks sinkBh (0: off) and the juggle's ceiling goes from juggle.ceilingBh to ceilingBh. Absent: neither",
+              "required": ["fromBh", "fullBh", "sinkBh", "ceilingBh"],
+              "properties": {
+                "fromBh": { "type": "number", "minimum": 0, "maximum": 40 },
+                "fullBh": { "type": "number", "minimum": 1, "maximum": 60 },
+                "sinkBh": { "type": "number", "minimum": 0, "maximum": 6 },
+                "ceilingBh": { "type": "number", "minimum": 0, "maximum": 20 }
+              },
+              "additionalProperties": false
+            },
             "landing": {
               "type": "object",
               "description": "How a finish lands (Game Design, rulings-2026-12-20.md section 2a): a finishing B's blow comes pressTicks after its press (0: a plain B's ticks) or releaseTicks after the let-go, whichever is later; then the striker and the body alone hold still for stopTicks, by share's four rows (0: none).",

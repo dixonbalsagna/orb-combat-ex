@@ -4315,6 +4315,8 @@ func _t24() -> void:
 	print("-- T24: the fold's lean down")
 	var fl: Dictionary = SimHorde.data().roof.fold
 	var BH: float = DirBands.BH
+	var wasFin: int = DirFinish.force
+	DirFinish.force = 0   # the circle as it was: with the aimed finish on its middle sinks for a high seat (finish_check's row "high")
 	WorldBrunt.setRoof(true)
 	var S := _stage([[30.0, 0.0, 1]], 1.0)
 	var A = S.fighters[0]
@@ -4371,6 +4373,7 @@ func _t24() -> void:
 		same = same and absf(DirHorde._circleY(S2, A2, true, ph2) - (A2.y + DirHorde._crowdY() * SimDetMath.cos(ph2))) < 1e-9
 	SimCore.dispose(S2)
 	ok(same, "T24 off: with World's switch off the folded places' circle is the circle as it was")
+	DirFinish.force = wasFin
 	# seeded: World's pack landing and the roof on, the game's start by the town; an X X B pad: every folded place's set height, each tick
 	WorldBrunt.setRoof(true)
 	WorldBrunt.setPackLand(true)

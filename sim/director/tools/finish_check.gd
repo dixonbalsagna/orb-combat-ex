@@ -25,7 +25,7 @@ func _init() -> void:
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
+	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -1055,6 +1055,126 @@ func _feel(S: SimState, x: float, h: float, gap: float, play: Callable, most: in
 		if r.left >= 0 and r.free < 0 and t > r.left and absf(SimWrap.sdx(A.x, float(at[0]))) > 0.01:
 			r.free = t
 	return r
+
+
+## The house a finish was sent at when it was pressed is the one it's sent at when the blow lands, a few ticks later, though a nearer one stands
+## outside the press's cone: from over every house of the planet's towns, both ways.
+func _pieceRow() -> void:
+	var wasRoof: bool = WorldBrunt.roofOn()
+	WorldBrunt.setRoof(true)
+	_walls = true
+	var S := _scene(0.0, 3.0)
+	var A = S.fighters[0]
+	var M = S.fighters[_body(S)]
+	var n: int = 0
+	var lost: Array = [0, 0]
+	var houses: Dictionary = {}
+	for b in S.buildings:
+		if not b.alive or not WorldBrunt.roofTarget(b):
+			continue
+		for up in [4.0, 7.0]:
+			for hx in [1.0, -1.0]:
+				M.x = SimWrap.wrap(b.x - hx * 4.0 * BH)
+				M.y = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + up * BH
+				A.x = SimWrap.wrap(M.x - hx * 0.8 * BH)
+				A.y = M.y
+				var p: Dictionary = DirFinish._setPiece(S, A, M, 1, -90.0, 90.0, hx)
+				if p.is_empty() or not p.get("roof", false):
+					continue
+				n += 1
+				houses[int(p.id)] = true
+				for q in range(2):   # from the same place, then from 0.1 bh lower, where the odd house is truly out of reach: that finish goes across
+					M.y -= 0.1 * BH * q
+					if int(DirFinish._setPiece(S, A, M, 1, -90.0, 90.0, hx, int(p.id)).get("id", 0)) != int(p.id):
+						lost[q] += 1
+	WorldBrunt.setRoof(wasRoof)
+	_walls = false
+	_ok(n >= 100 and lost[0] == 0 and lost[1] * 100 <= n, "%d sends down onto a house, %d houses, each planned again: from the same place %d lost the house they were pressed at, from 0.1 bh lower %d (at most 1 in 100)" % [n, houses.size(), lost[0], lost[1]])
+
+
+## High up, the fight comes back down (finish.high): the pack's circle sinks under a player, a juggle's sends stop rising, and in whole matches two
+## pads that only mash X and Y, whom today's slam used to bring down, stay near the ground. Off with the finish.
+func _high() -> void:
+	var c: Dictionary = DirFinish.cfg().high
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var at: Array = []
+	var bad: Array = []
+	for h in [float(c.fromBh) - 1.0, (float(c.fromBh) + float(c.fullBh)) * 0.5, float(c.fullBh), float(c.fullBh) + 12.0]:
+		for on_ in [1, 0]:
+			DirFinish.force = on_
+			var S := _scene(soil, 5.0)
+			var A = S.fighters[0]
+			A.y = A.y - DirFinish.over(S, A) + h * BH
+			var ys: Array = range(24).map(func(j): return (DirHorde._circleY(S, A, false, 2.0 * SimMathx.PI * float(j) / 24.0) - A.y) / BH)
+			var sunk: float = float(c.sinkBh) * clampf((h - float(c.fromBh)) / (float(c.fullBh) - float(c.fromBh)), 0.0, 1.0) if on_ == 1 else 0.0
+			var r: float = DirHorde._crowdY() / BH
+			if absf(ys.max() - (r - sunk)) > 0.01 or absf(ys.min() + r + sunk) > 0.01:
+				bad.append([h, on_, ys.min(), ys.max()])
+			if on_ == 1:
+				at.append("%.0f bh up, from %.1f to %.1f" % [h, ys.min(), ys.max()])
+	DirFinish.force = 1
+	_ok(bad.is_empty(), "the pack's circle round a player, bh from the player's own height: %s; with the finish off it's the circle as it was at each %s" % ["; ".join(PackedStringArray(at)), str(bad)])
+	# the floor over a town: the player 5 bh over a house's roof and high over the ground beside it, every place of the pack, leaning or not
+	var wasRoof: bool = WorldBrunt.roofOn()
+	WorldBrunt.setRoof(true)
+	var floorBh: float = float(DirHorde._rc().fold.floorBh)
+	var low_: Array = []
+	for over_ in [5.0, floorBh - 1.0]:
+		var S := _scene(_roofX(S0), 5.0)
+		var A = S.fighters[0]
+		var bi: int = -1
+		for q in range(S.buildings.size()):
+			var b = S.buildings[q]
+			if b.alive and (bi < 0 or WorldStructures.curH(b) > WorldStructures.curH(S.buildings[bi])):
+				bi = q
+		DirHorde._ts(A, DirHorde.T_RNEAR, bi + 1)
+		var top: float = DirHorde._roofTop(S, A)
+		A.y = top + over_ * BH
+		for folded in [false, true]:
+			var ys: Array = range(24).map(func(j): return DirHorde._circleY(S, A, folded, 2.0 * SimMathx.PI * float(j) / 24.0))
+			low_.append([snappedf((ys.min() - top) / BH, 0.01), snappedf((A.y - top) / BH, 0.01), snappedf(DirFinish.over(S, A) / BH, 0.1)])
+	WorldBrunt.setRoof(wasRoof)
+	_ok(low_.all(func(q): return float(q[2]) > float(c.fromBh) and absf(float(q[0]) - minf(floorBh, float(q[1]))) < 0.02), "over a town no place waits lower than %.0f bh over a roof, or than a player who is lower still; [the lowest place, the player, both over the roof, the player over the ground], bh: %s" % [floorBh, str(low_)])
+	var rise: Array = []
+	for h in [float(c.fromBh) - 1.0, float(c.fullBh) + 4.0]:
+		var S := _scene(soil, h)
+		var k: int = _body(S)
+		var vy: float = NAN
+		for t in range(40):
+			_pin(S, k, soil, h + 0.3)   # 0.3 bh over where it broke: under the juggle's own ceiling, over the high one
+			var i := SimIntent.new()
+			i.light = t == 0
+			SimCore.step(S, [i, null, null, null, null])
+			if _drain(S).any(func(e): return e.type == "cue" and String(e.kind) == "horde_juggle"):
+				vy = float(S.fighters[k].jug.vy)
+				break
+		rise.append(vy)
+	_ok(float(rise[0]) > 50.0 and absf(float(rise[1])) < 1.0, "a plain X on a juggled body low down sends it up (%.0f a second), and high up it goes level (%.0f)" % rise)
+	var mids: Array = []
+	for sd in [4, 1017191]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, sd, {"p1": false, "p2": false}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]})
+		var hs: Array = []
+		for t in range(3000):
+			var ins: Array = []
+			for s in range(2):
+				S.fighters[s].hp = S.fighters[s].maxhp
+				S.fighters[s].ki = maxf(S.fighters[s].ki, 60.0)
+				var i := SimIntent.new()
+				i.heavy = (t + 4 * s) % 50 == 0
+				i.light = not i.heavy and (t + 4 * s) % 8 == 0
+				ins.append(i)
+			SimCore.step(S, [ins[0], ins[1], null, null, null])
+			_drain(S)
+			if S.horde.over != 0:
+				break
+			for s in range(2):
+				hs.append(DirFinish.over(S, S.fighters[s]) / BH)
+		hs.sort()
+		mids.append(snappedf(hs[hs.size() / 2], 0.1))
+		SimCore.dispose(S)
+	_ok(mids.max() < 12.0, "two pads that only press X and Y fight at a middle height of %s bh in two matches (under 12; without the rule 18.7 and 14.5)" % str(mids))
 
 
 ## The press to the blow (finish.landing.pressTicks): a finishing B lands 12 ticks after the press or 4 after the release, a lunge's flight on top;
