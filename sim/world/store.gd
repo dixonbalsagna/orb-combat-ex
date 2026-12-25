@@ -1050,6 +1050,9 @@ static func _chord(S, o: int, q: Array, R: float) -> float:
 static func _fieldH(S, qx: float, qy: float, qz: float) -> float:
 	var P: WorldPlanet.Planet = WorldPlanet.make(int(S.planetRing.seed))
 	var F = WorldField.of(P)
+	var mine: float = SimField.hereGround(S, F, qx, qy, qz)   # a column being read keeps it (Simulation's memo); NAN: any other point
+	if not is_nan(mine):
+		return mine
 	WorldField.sample(F, qx, qy, qz, 1)
 	var h: float = F.oh
 	if not S.fieldRecs.is_empty():

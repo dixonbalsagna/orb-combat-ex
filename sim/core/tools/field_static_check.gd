@@ -12,6 +12,8 @@ extends SceneTree
 ##   only the columns at their point and a trench stopped short of its bank, so a lone state kept the old ground round them; two states in turn or a
 ##   rollback lay the memos whole, so two PCs could read a new heap differently)
 ## - over levelled floors (craters.json globe.flatten), where the planet's table bounds a stretch (planetCeilAt speaks) the far reads (groundCeilAt) are never above it, and it still speaks off them
+## - a level floor under a column read takes the column's kept ground (hereGround): each one in the matches against a fresh sample, and the columns
+##   round a crater after the line has moved (never a ground from before it) and after a rewind; --negative-control takes it whatever its stamp
 ## --negative-control-ceil bounds a levelled floor as before (SimField.ceilFlatOff), and the ceiling row must see a read above the table.
 ## --negative-control reads a kept ground without the store's delta, and the comparison must see it; then, with every record reaching nothing past
 ## its point (SimField.reachBlind), the kinds rows and the lone row must see it too; --negative-control-buildings has a dig forget no building's ground, and the building rows must see it.
@@ -182,9 +184,80 @@ func _compare(S: SimState) -> Array:
 	return [n, bad]
 
 
+## A level floor inside a column's read takes the column's kept ground (SimField.hereGround). Levelled craters dug at one strip x, the line
+## where it is and then moved twice, so the column is another point of the planet each time: far reads of the columns round it (each asks for
+## the fine ground there) against the ground read whole. Fine reads follow, so this line's grounds are kept when it moves on. Then the same
+## after a rewind. [reads, differ, moved, asks that sampled, reads after the rewind, differ]
+func _hereRows() -> Array:
+	var was: bool = WorldCraters.globeFlatten()
+	WorldCraters.setFlatten(true)
+	var S := _new(WORLDS[1])
+	for t in range(30):
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	var st: int = SimField._st
+	var c: int = posmod(int(floor(S.fighters[0].x / SimConst.COL)) + 60 * st, SimConst.NC)
+	c -= c % st
+	var x: float = float(c) * SimConst.COL
+	SimField.hereSamples = 0
+	var n: int = 0
+	var bad: int = 0
+	var moved: int = 0
+	for k in range(3):
+		_dig(S, x)
+		var r: Array = _floorReads(S, c, true)
+		n += r[0]
+		bad += r[1]
+		for d in range(-3 * st, 3 * st + 1):
+			SimField.col(S, posmod(c + d, SimConst.NC))
+		if k < 2 and SimSwing.ask(S, {"deg": 20.0, "cause": "launch"}):
+			moved += 1
+			for t in range(900):
+				SimCore.step(S)
+				S.out.fx.clear()
+				S.out.feed.clear()
+				if not S.swing.active:
+					break
+	var samples: int = SimField.hereSamples
+	var snap: NetSnapshot = NetSnapshot.take(S)
+	_dig(S, x + 100.0)
+	_floorReads(S, c, true)
+	for t in range(30):
+		SimCore.step(S)
+		S.out.fx.clear()
+		S.out.feed.clear()
+	NetSnapshot.restore(S, snap)
+	_dig(S, x - 100.0)
+	var far_: Array = _floorReads(S, c, true)
+	var fine: Array = _floorReads(S, c, false)
+	SimCore.dispose(S)
+	WorldCraters.setFlatten(was)
+	return [n, bad, moved, samples, far_[0] + fine[0], far_[1] + fine[1]]
+
+
+## Five columns round c on the far stride, through the memos (far or fine), against the ground read whole. [reads, differ]
+func _floorReads(S: SimState, c: int, far: bool) -> Array:
+	var bad: int = 0
+	if far:
+		SimField.far()
+	for k in range(-2, 3):
+		var i: int = posmod(c + k * SimField._st, SimConst.NC)
+		var a: float = SimField.col(S, i)
+		if a != _whole(S, i, far):
+			bad += 1
+	if far:
+		SimField.near()
+	return [5, bad]
+
+
 func _match(world: Dictionary, splitOff: bool, compare: bool) -> Dictionary:
 	SimField.splitOff = splitOff
 	SimField.kept = 0
+	SimField.hereAudit = compare
+	SimField.hereHits = 0
+	SimField.hereSamples = 0
+	SimField.hereBad = 0
 	var S := _new(world)
 	var hs: Array = []
 	var n: int = 0
@@ -210,9 +283,11 @@ func _match(world: Dictionary, splitOff: bool, compare: bool) -> Dictionary:
 			var rb: Array = _compareB(S)
 			bn += rb[0]
 			bbad += rb[1]
-	var out: Dictionary = {"hs": hs, "n": n, "bad": bad, "bn": bn, "bbad": bbad, "kept": SimField.kept, "swung": swung, "store": S.storeN}
+	var out: Dictionary = {"hs": hs, "n": n, "bad": bad, "bn": bn, "bbad": bbad, "kept": SimField.kept, "swung": swung, "store": S.storeN,
+		"hits": SimField.hereHits, "sampled": SimField.hereSamples, "hbad": SimField.hereBad}
 	SimCore.dispose(S)
 	SimField.splitOff = false
+	SimField.hereAudit = false
 	return out
 
 
@@ -382,6 +457,11 @@ func _init() -> void:
 		SimField.reachBlind = 1
 		_reachRows(false)
 		SimField.reachBlind = 0
+		SimField.keptStale = true
+		var h: Array = _hereRows()
+		SimField.keptStale = false
+		print("negative: a level floor takes a column's kept ground whatever its stamp: %d of %d reads differ" % [h[1], h[0]])
+		ok(int(h[1]) > 0, "the moved-line rows see a kept ground from before the move")
 		print("FIELDSTATIC negative control: %d check(s) failed" % fails)
 		quit(1 if fails > 0 else 0)
 		return
@@ -391,6 +471,11 @@ func _init() -> void:
 		else:
 			_world(w)
 	_reachRows(true)
+	var hr: Array = _hereRows()
+	print("level floors under column reads, the line moved %d times: %d of %d reads differ (%d asks sampled); after a rewind %d of %d differ" % [hr[2], hr[1], hr[0], hr[3], hr[5], hr[4]])
+	ok(int(hr[2]) == 2 and int(hr[3]) > 0, "the line moved twice and level floors asked (%d moves, %d sampled)" % [hr[2], hr[3]])
+	ok(int(hr[1]) == 0, "after the line moves, a level floor never takes a ground from before it (%d of %d reads differ)" % [hr[1], hr[0]])
+	ok(int(hr[5]) == 0, "after a rewind the columns under level floors are the ground read whole (%d of %d differ)" % [hr[5], hr[4]])
 	var cf: Array = _oldOpening(_ceilFlat)
 	print("levelled floors: %d big craters on hilly ground; the table spoke for %d stretches out to 4 radii; %d read above it, by up to %.1f" % [int(cf[3]), int(cf[0]), int(cf[1]), float(cf[2])])
 	ok(int(cf[3]) >= 3 and int(cf[0]) > 0, "the table still speaks round levelled floors (%d stretches, %d craters)" % [int(cf[0]), int(cf[3])])
@@ -413,6 +498,8 @@ func _world(w: Dictionary) -> void:
 	print("planet %d: %d building grounds held by the memo after the digs, %d differ from the ground read whole" % [w.planet, a.bn, a.bbad])
 	ok(a.bn > 0 and a.bbad == 0, "planet %d: every building ground the memo holds is the ground read whole (%d of %d differ)" % [w.planet, a.bbad, a.bn])
 	ok(a.kept > 0, "planet %d: re-reads found the kept ground (%d)" % [w.planet, a.kept])
+	print("planet %d: level floors under column reads took a kept ground %d times and sampled %d; %d of the kept differ from a fresh sample" % [w.planet, a.hits, a.sampled, a.hbad])
+	ok(a.hits > 0 and a.hbad == 0, "planet %d: every kept ground a level floor took is the ground sampled afresh (%d of %d differ)" % [w.planet, a.hbad, a.hits])
 	ok(a.swung > 0, "planet %d: the line swung (%d)" % [w.planet, a.swung])
 	ok(first < 0, "planet %d: the same hash on every tick, kept or not (first differs at %d)" % [w.planet, first])
 	var tm: Array = _time(w)

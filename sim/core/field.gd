@@ -86,6 +86,15 @@ static var _m0f := PackedFloat64Array()     # ... that ground, the field and Wor
 static var _m1f := PackedFloat64Array()
 static var _f0 := PackedInt32Array()
 static var _f1 := PackedInt32Array()
+static var _hereC: int = -1                 # the column whose store delta _split is reading now, -1 outside that: a level floor under it asks for the planet's own ground at this same point (hereGround)
+static var _hereX: float = 0.0              # ... and that point
+static var _hereY: float = 0.0
+static var _hereZ: float = 0.0
+static var keptStale: bool = false          # tests only: hereGround hands back a column's kept ground whatever its stamp (field_static_check's negative control)
+static var hereAudit: bool = false          # tests only: every kept ground hereGround hands back is sampled afresh and compared
+static var hereHits: int = 0                # tests only: asks answered by a kept ground
+static var hereSamples: int = 0             # tests only: asks that sampled, and kept it
+static var hereBad: int = 0                 # tests only: audited hits that differed from a fresh sample
 static var splitOff: bool = false           # tests only: every column read whole, as before (field_static_check)
 static var blindStore: bool = false         # tests only: a kept ground read without the store's delta (its negative control)
 static var kept: int = 0                    # tests only: reads that found a kept ground
@@ -560,7 +569,41 @@ static func _split(S: SimState, c: int, step: int, fine: bool) -> float:
 			_m0f[c] = h
 			_f0[c] = _fs
 	if S.storeN > 0 and not (have and blindStore):
+		_hereC = c
+		_hereX = qx
+		_hereY = qy
+		_hereZ = qz
 		h += WorldStore.heightDelta(S, qx, qy, qz)
+		_hereC = -1
+	return h
+
+
+## The planet's own ground (the field F at its finest level, and World's records) at direction q, asked for by a level floor inside the store's delta
+## of the column _split is reading: the column's kept fine ground (_m1f, _f1), sampled into it when it isn't there, so it is read once for a column and not
+## once more on every re-read of its delta. A fine read of that column has just laid it; a far read's columns get it on the first ask. It is the same
+## sample at the same point, and nothing in a match changes it but what _fs counts (the line moving, another planet, level or set of records). NAN when q
+## is not that column's point or F is not the field the memo was laid with: the caller samples for itself. Outside the state: a memo, never hashed.
+static func hereGround(S, F, qx: float, qy: float, qz: float) -> float:
+	var c: int = _hereC
+	if c < 0 or qx != _hereX or qy != _hereY or qz != _hereZ or not is_same(F, _F):
+		return NAN
+	if _f1[c] == _fs or (keptStale and _f1[c] >= 0):
+		hereHits += 1
+		if hereAudit and _m1f[c] != _ownGround(S, qx, qy, qz):
+			hereBad += 1
+		return _m1f[c]
+	hereSamples += 1
+	_m1f[c] = _ownGround(S, qx, qy, qz)
+	_f1[c] = _fs
+	return _m1f[c]
+
+
+## The field at its finest and World's records at direction q, as _split lays them for a fine read.
+static func _ownGround(S, qx: float, qy: float, qz: float) -> float:
+	WorldField.sample(_F, qx, qy, qz, 1)
+	var h: float = _F.oh
+	if not S.fieldRecs.is_empty():
+		h = WorldField.applyRecords(S, qx, qy, qz, h)
 	return h
 
 
