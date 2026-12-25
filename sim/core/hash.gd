@@ -198,6 +198,8 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		out.append(float(f.stunTicks))
 		if f.wallZ != 0:
 			out.append(float(f.wallZ))   # World: the wall's depth hold (only with brunt.json wallDepthHold on, so a match without it hashes as before)
+		if f.wallIn != 0:   # the way out of a building (SimFighter.wayOut): only while he is inside one, with the walls on
+			out.append(float(f.wallIn)); out.append(float(f.wallSide)); out.append(float(f.wallTurns))
 		out.append(f.rally); out.append(float(f.rallied)); out.append(float(f.rallies)); out.append(float(f.rallyCool))
 		out.append(float(f.breathWear)); out.append(f.id)
 		out.append(f.sigReadyT)
