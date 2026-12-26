@@ -4613,6 +4613,25 @@ func _calm_star_place_rows(S: SimState, f) -> void:
 				var was := Vector2(m.bursts[0].x, m.bursts[0].y)
 				VfxBlowMarks.place(m.bursts[0], off)
 				home = home and Vector2(m.bursts[0].x, m.bursts[0].y) == was
+	# a fighter drawn raised onto the ground or a roof, or down in a trench: the star is at the fist as drawn, and the lift is not counted against the limb's height at the body
+	var high: float = 0.0
+	var took: bool = true
+	for side in [1.0, -1.0]:
+		a.x = SimWrap.wrap(f.x - side * 80.0)
+		for row in [[40.0, Vector2(34.0, 95.0)], [-30.0, Vector2(26.0, 20.0)], [120.0, Vector2(30.0, 60.0)]]:
+			var m := VfxBlowMarks.new()
+			m._burst(f, "PROTAGONIST", side, 0, 0)
+			var spot := Vector3(SimWrap.wrap(f.x - side * row[1].x), f.y + row[1].y + row[0], 5.0)
+			VfxBlowMarks.place(m.bursts[0], spot, row[0])
+			took = took and bool(m.bursts[0].get("limb", false))
+			high = maxf(high, Vector2(SimWrap.sdx(m.bursts[0].x, spot.x), m.bursts[0].y - spot.y).length())
+	var mats := RenderMats.new()
+	var v := FighterView.new()
+	v.sag = -40.0      # as PaneWorld sets it for a body raised 40 on flat ground
+	var lifted: float = VfxShardView.drawn_lift(mats, v)
+	v.free()
+	_check(took and high < 0.01, "a fighter drawn raised or sunk still gets the star at the fist as drawn (most %.2f units off)" % high)
+	_check(absf(lifted - 40.0) < 0.01, "the pane's lift of a body is read from its view (%.1f for a body raised 40)" % lifted)
 	a.x = x0
 	f.x = x1
 	_check(worst < 0.01, "the star is on the striking limb as drawn: a jab, a hook, a kick, a launch, from either side and across the wrap (most %.2f units off)" % worst)

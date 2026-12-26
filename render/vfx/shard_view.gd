@@ -238,18 +238,32 @@ func _blows(hub: VfxHub, cam_x: float, lim: float) -> void:
 		dust.multimesh.buffer = _dbuf
 
 
-## The striking limb of a burst's blow as this pane draws it (world x, y, z), or INF.
-func _limb_of(b: Dictionary, cam_x: float) -> Vector3:
+## The pane's view of a burst's striker, or null.
+func _striker(b: Dictionary) -> FighterView:
 	var pw = get_parent().get_parent() if get_parent() != null else null
 	var i: int = int(b.by)
 	if pw == null or not ("fighter_views" in pw) or i < 0 or i >= pw.fighter_views.size() or get_parent()._host == null:
+		return null
+	return pw.fighter_views[i]
+
+
+## How far a pane draws a body above the sim's height: onto its drawn ground or a roof (under 0 in a trench). The planet's bend is not part of it. The star's own material gets none of this, so it is put at
+## the drawn height outright.
+static func drawn_lift(mats: RenderMats, v: FighterView) -> float:
+	return mats.sag(v.position.x - v.jolt_x, v.depth) - v.sag
+
+
+## The striking limb of a burst's blow as this pane draws it (world x, drawn height, z), or INF.
+func _limb_of(b: Dictionary, cam_x: float) -> Vector3:
+	var v: FighterView = _striker(b)
+	if v == null:
 		return Vector3.INF
-	var v: FighterView = pw.fighter_views[i]
+	var i: int = int(b.by)
 	var at: Vector3 = v.strike_at(get_parent()._host.S, get_parent()._host.S.fighters[i])
 	if not at.is_finite():
 		return Vector3.INF
 	at = to_local(at)
-	return Vector3(SimWrap.wrap(cam_x + at.x), at.y + v.sag, at.z)
+	return Vector3(SimWrap.wrap(cam_x + at.x), at.y, at.z)
 
 
 func _stars(hub: VfxHub, cam_x: float, lim: float) -> void:
@@ -258,7 +272,8 @@ func _stars(hub: VfxHub, cam_x: float, lim: float) -> void:
 	for b in hub.blows.bursts:
 		var look: Vector2 = VfxBlowMarks.star_look(int(b.age))
 		if not bool(b.placed) and look.x > 0.0:
-			VfxBlowMarks.place(b, _limb_of(b, cam_x))
+			var sv: FighterView = _striker(b)
+			VfxBlowMarks.place(b, _limb_of(b, cam_x), drawn_lift(get_parent().get_parent().mats, sv) if sv != null else 0.0)
 		var vx: float = SimWrap.sdx(cam_x, b.x)
 		if look.x <= 0.0 or n >= sm.instance_count or absf(vx) > lim:
 			continue

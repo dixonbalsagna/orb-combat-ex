@@ -39,6 +39,8 @@ const SHADERS: Array = [
 	["res://render/vfx/shaders/skid.gdshader", "mesh", "color"],   # VFX: the slabs and sods beside a thrown body's trench (skid_view.gd), first drawn in the middle of a throw
 	["res://render/vfx/shaders/plough.gdshader", "multimesh", "uv"],   # VFX: the earth a thrown body throws up (plough_view.gd), first drawn 3 ticks after he is sent
 	["res://render/vfx/shaders/struggle_trial.gdshader", "multimesh"],   # VFX: the beam trial's struggle (struggle_trial_view.gd)
+	["res://render/vfx/shaders/blow_dust.gdshader", "multimesh"],   # VFX: a blow's puff and pieces under Reduce flashing (reads the screen), first drawn at a match's first big blow
+	["res://render/vfx/shaders/blow_star.gdshader", "multimesh"],   # VFX: the star where a blow lands under Reduce flashing (reads the screen), first drawn at a match's first blow
 	["res://render/shaders/particle.gdshader", "multimesh"],     # Rendering: particles
 	["res://render/shaders/flash.gdshader", "multimesh"],        # Rendering: hit flashes
 	["res://render/shaders/glow.gdshader", "mesh"],              # Rendering: glows

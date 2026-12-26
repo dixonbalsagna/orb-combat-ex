@@ -130,9 +130,9 @@ func _burst(f, who: String, dir: float, w: int, by: int = -1) -> void:
 	made["bursts"] = int(made.get("bursts", 0)) + 1
 
 
-## A burst's place, once: the striking limb as drawn (limb: world x, y, z; INF for none), when it is at the struck body: no further before him than star_reach, between his feet and just over his head.
+## A burst's place, once: the striking limb as drawn (limb: world x, DRAWN height, z; INF for none; lift: how far the pane draws the striker above the sim's height), when it is at the struck body: no further before him than star_reach, between his feet and just over his head.
 ## A limb that is past his near side as drawn is brought back to star_edge, so the star is not over his far half. Anything else (a shot, a limb not drawn) leaves it at his near side.
-static func place(b: Dictionary, limb: Vector3) -> void:
+static func place(b: Dictionary, limb: Vector3, lift: float = 0.0) -> void:
 	if bool(b.placed):
 		return
 	b.placed = true
@@ -140,7 +140,7 @@ static func place(b: Dictionary, limb: Vector3) -> void:
 		return
 	var f = b.f
 	var before: float = float(b.dir) * SimWrap.sdx(limb.x, f.x)      # how far before him the limb is
-	var up: float = limb.y - float(f.y)
+	var up: float = limb.y - lift - float(f.y)      # the body's own height to the limb: the lift onto what the pane draws is not part of it
 	if before < -float(p("star_reach")) or before > float(p("star_reach")) or up < 0.0 or up > float(p("star_top")):
 		return
 	b.x = SimWrap.wrap(f.x - float(b.dir) * maxf(before, float(p("star_edge"))))
