@@ -505,11 +505,27 @@ static func fighter(S: SimState, f) -> AnimFighter:
 static func solve(S: SimState, f) -> AnimFighter:
 	var af: AnimFighter = fighter(S, f)
 	if af.frame != _frame_key(S):
+		if finish_hold and S.hordeOn and f.hd != null:
+			_finish_order(S, f, af)
 		var t0: int = Time.get_ticks_usec()
 		af.solve(S, f, profile())
 		solve_usec += Time.get_ticks_usec() - t0
 		solve_count += 1
 	return af
+
+
+## The two of a finish's stop, in one order whichever view asks first: the held body is solved before its striker, so the blow is aimed at the hit frame that is drawn. The body is handed the striker's solve, to meet what is still short.
+static func _finish_order(S: SimState, f, af: AnimFighter) -> void:
+	var me: int = S.fighters.find(f)
+	var k: int = DirHorde._tg(f, DirFinish.F_HB) - 1 if me < SimHorde.seats else -1   # (only a player's seat holds anybody)
+	if k >= 0 and k < S.fighters.size() and k != me:
+		solve(S, S.fighters[k])
+	elif DirFinish.held(f):
+		for q in range(mini(SimHorde.seats, S.fighters.size())):
+			var A = S.fighters[q]
+			if A != f and A.hd != null and DirHorde._tg(A, DirFinish.F_HB) - 1 == me:
+				af.fin_holder = fighter(S, A)
+				return
 
 
 ## Bodies given a tick so far (the check of away bodies reads it, and a bench may).
@@ -671,7 +687,9 @@ static func consume(S: SimState, events: Array) -> void:
 							sf._jg_slam_tick = int(e.tick)
 						sf.on_finish_press(String(e.cause) if finish_hold else "")   # "" for any blow that is no finish; either way a new press ends a hold
 					elif jk == "horde_blow" and (String(e.text) == "land" or String(e.text) == "whiff"):
-						fighter(S, S.fighters[who]).on_finish_contact(S, S.fighters[who], String(e.text) == "land")
+						fighter(S, S.fighters[who]).on_finish_contact(S, S.fighters[who], String(e.text) == "land", int(_ev(e, "n", 0)))
+					elif jk == "horde_finish":
+						fighter(S, S.fighters[who]).on_finish_struck(String(e.text))   # the finished body's hit frame, by the way it will go
 				if horde_poses and pile_charge and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_charge":
 					fighter(S, S.fighters[who]).on_pile_charge(S.fighters[who], String(e.text), String(e.source), S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0), int(e.tick))
 				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_shrug":

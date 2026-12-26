@@ -451,7 +451,19 @@ func _init(slot_: int) -> void:
 
 func on_tick(dt: float, frozen: bool, S: SimState = null, f = null) -> void:
 	_spring_dt += dt * (0.1 if frozen else 1.0)
-	if _fin_on != "" and not frozen and f != null:   # the hold's clock runs on live ticks, so a hit's freeze does not eat it
+	if _fin_on != "" and not _fin_stop and not _fin_q.is_empty():
+		_fin_blend += 1
+	if _fin_on != "" and _fin_stop and f != null:
+		if _fin_struck(f):
+			_fin_on = ""
+			_fin_stop = false
+		elif not DirFinish.holding(f):
+			if _fin_freed(f) or (_fin_body >= 0 and DirFinish.held(S.fighters[_fin_body])):   # broke off: the body waits out its own tick
+				_fin_on = ""
+				_fin_stop = false
+			else:
+				on_finish_leave(S, f)
+	elif _fin_on != "" and not frozen and f != null:   # the hold's clock runs on live ticks, so a hit's freeze does not eat it
 		_fin_age += 1
 		if _fin_struck(f):
 			_fin_on = ""
@@ -3782,6 +3794,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_blow_snap = false
 	_ci_w = 0.0
 	_ci_wb = 0.0
+	_fin_blow = false
 	_ci_out = false
 	_ci_landed = false
 	_ci_back = false
@@ -3824,7 +3837,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	# 4a2. the aimed finisher's follow-through, over the strike that has just landed
 	debug.erase("fin")
 	_fin_drawn = _fin_on != ""
-	if _fin_drawn:
+	if _fin_drawn and not _fin_stop:   # (in the stop the strike's own hit frame stands: _finish_still)
 		_finish_layer()
 	# 4b. a broken arm hangs, a broken leg is favoured
 	if _arm_broken or _leg_broken:
@@ -3843,13 +3856,13 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 			debug["feet_n"] += 1
 	if RenderAnim.joint_audit:
 		audit = {"A": AnimJoints.violations(q, _rd.shape_key)}
-	if RenderAnim.rush_brace and _rb_end > 0.0:
+	if RenderAnim.rush_brace and _rb_end > 0.0 and not (_fin_drawn and not _fin_stop):   # (a lunge's brace kept the legs for five ticks over the finish's follow-through)
 		_brace_layer(_rb_end, _rb_dur, T, S.tick)
 	elif not brace.is_empty() and bool(brace.on):
 		brace.on = false
 		brace.w = 0.0
 	# 5b. the striking limb reaches the defender (the contact solve)
-	if _ci_w > 0.001 or _ci_wb > 0.001:
+	if (_ci_w > 0.001 or _ci_wb > 0.001) and not _fin_blow:   # (the finisher's arm stays straight out as drawn; the held body is brought to it, _finish_meet)
 		_contact_ik(S, f)
 	else:
 		_ci_stl_tc = [-1.0, -1.0]   # no contact solve in force: the next blow's set-back is its own (a latch is for one blow)
@@ -3960,6 +3973,8 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 		_hd_flat = 0.0
 	_wall_layer(S, f)
 	_slide_layer(S, f, dt)
+	_finish_still(shv)
+	_finish_meet(S, f)
 	# 6b. the limb pass: elbows and knees stay hinges in human range, arms stay out of the shoulder's blind spot
 	if RenderAnim.joint_audit:
 		audit["D"] = AnimJoints.violations(q, _rd.shape_key)
@@ -4479,7 +4494,12 @@ func _exchange_layers(S: SimState, f, ex, T: float) -> void:
 			ksid = _juggle_pick(S, f, ex, int(strikes[best][1]), strikes[best][2], heavy2, ksid)
 			if strikes[best][2].has("held") and not strikes[best][2].has("press"):
 				ksid = String(strikes[best][2].held)   # (at a broken body the director's piece stands)
+			if strikes[best][2].has("fin") and _fin_piece(f, String(strikes[best][2].fin)) != "":
+				ksid = _fin_piece(f, String(strikes[best][2].fin))   # (the finisher's fist stands over all of them: fist to fist into the follow-through)
 			_hs_pick[hk] = ksid
+	if strikes[best][2].has("fin") and _fin_piece(f, String(strikes[best][2].fin)) == ksid:
+		side = false
+		_fin_blow = true
 	if RenderAnim.force_keyset != "" and AnimData.keysets.has(RenderAnim.force_keyset):
 		ksid = RenderAnim.force_keyset
 	var ks: Dictionary = AnimData.keysets[ksid]
@@ -5950,6 +5970,9 @@ func _horde_strike(S: SimState, f, T: float):
 		if _jg_press != "":
 			args["press"] = _jg_press   # a press at a broken body: the director's piece is the one drawn
 			_jg_press = ""
+		if _fin_way != "":
+			args["fin"] = _fin_way   # the finisher: its blow is its own (_fin_piece), thrown with the near arm
+			args["hand"] = "r"
 		if _pc_ks != "" and S.tick - _pc_tick <= 2:
 			args["held"] = _pc_ks   # a charged release: the blow comes out of the hold, on the side it was held
 			args["hand"] = "r"
@@ -5975,7 +5998,7 @@ func _horde_strike(S: SimState, f, T: float):
 	if T > _hs_tc + 0.6:
 		_hs_ex = null
 		return null
-	_hs_ex.t = T - _hs_t0
+	_hs_ex.t = (minf(T, _hs_tc) if _fin_stop else T) - _hs_t0   # a finish's stop holds the strike's clock at its contact
 	return _hs_ex
 
 
@@ -6029,6 +6052,19 @@ var _fin_on: String = ""            # the way whose follow-through is held, "" f
 var _fin_drawn: bool = false       # the last solve drew it: the solve after it is dropped is not skipped
 var _fin_age: int = 0               # live ticks since the contact
 var _fin_cut: int = -1              # ... and since the player acted, -1 if not
+var _fin_stop: bool = false         # Encounter's stop at the blow (DirFinish.holding): the strike's own hit frame, held still until the body leaves
+var _fin_body: int = -1             # ... the body it holds
+var _fin_into: bool = false         # ... a planned set piece: its shape is read from the body's line as it leaves
+var _fin_q: Array[Quaternion] = []  # ... the hit frame as drawn
+var _fin_curl := Vector2.ZERO
+var _fin_hips := Vector3.ZERO
+var _fin_off := Vector3.ZERO
+var _fin_hit: String = "down"       # on the held body: the side of data's juggle hits its frame is taken from
+var _fin_blend: int = 0             # out of a stop: ticks since the body left, a freeze's too (the change to the shape is on screen time)
+var fin_holder: AnimFighter = null   # (the held body's: the striker's solve, set by RenderAnim.solve)
+var _fin_self = null                  # (the fighter this solve draws, kept while its finish is held)
+var _fin_blow: bool = false           # this solve draws a finisher's own fist: the contact solve leaves it as authored
+var _fin_quick: bool = false        # the follow-through out of a stop: the strike's release rate limit would make it late, so it stands aside
 var _fin_stick := Vector2.ZERO      # the stick, guard, charge and right stick as they were at the contact
 var _fin_held := [false, false, false]
 var _fin_taken: int = 0             # the seat's blows taken at the contact
@@ -6038,37 +6074,228 @@ var _fin_hp: float = 0.0            # ... and its health
 func on_finish_press(way: String) -> void:
 	_fin_way = way
 	_fin_on = ""   # a new blow is the player acting: the hold is over at once
+	_fin_stop = false
+	_fin_quick = false
+	_fin_q.clear()
 
 
 ## The blow in hand landed (or not). A way with no hold of its own (into: a planned set piece) takes the shape nearest the body's real line.
-func on_finish_contact(S: SimState, f, landed: bool) -> void:
+func on_finish_contact(S: SimState, f, landed: bool, stop: int = 0) -> void:
 	var way: String = _fin_way
 	_fin_way = ""
 	if way == "" or not landed or f.hd == null:
 		return
 	var mine: int = S.fighters.find(f)
-	var M = S.fighters[int(S.horde.mark[mine])] if mine >= 0 and mine < S.horde.mark.size() else null
+	var k: int = DirHorde._tg(f, DirFinish.F_HB) - 1 if stop > 0 else -1   # the body held (the target has already moved on)
+	if k < 0 and mine >= 0 and mine < S.horde.mark.size():
+		k = int(S.horde.mark[mine])
+	var M = S.fighters[k] if k >= 0 else null
 	var F: Dictionary = AnimData.horde.get("finish", {})
 	if F.is_empty():
 		return
-	if not F.poses.has(way):
-		way = "across"
-		if M != null:
-			var line: float = rad_to_deg(atan2(float(M.vy), maxf(absf(float(M.vx)), 1.0)))
-			way = "up" if line > 55.0 else "upAway" if line > 20.0 else "spike" if line < -60.0 else "downAway" if line < -20.0 else "across"
+	_fin_into = not F.poses.has(way)
+	if _fin_into:
+		way = _fin_line(M)
 	_fin_on = way
 	_fin_age = 0
 	_fin_cut = -1
+	_fin_quick = false
+	_fin_self = f
+	_fin_stop = stop > 0   # (no stop: the body leaves on this tick, and the follow-through starts on the blow)
+	_fin_body = k
+	_fin_q.clear()
+	_fin_taken = int(f.hd.taken)
+	_fin_hp = float(f.hp)
+	_fin_hands(f)
+
+
+## The shape nearest a body's line.
+func _fin_line(M) -> String:
+	if M == null:
+		return "across"
+	var line: float = rad_to_deg(atan2(float(M.vy), maxf(absf(float(M.vx)), 1.0)))
+	return "up" if line > 55.0 else "upAway" if line > 20.0 else "spike" if line < -60.0 else "downAway" if line < -20.0 else "across"
+
+
+## The stick, guard, charge and right stick as they are now: what "new" is measured from.
+func _fin_hands(f) -> void:
 	var i = f.input
 	_fin_stick = Vector2(float(i.mx), float(i.my)) if i != null else Vector2.ZERO
 	_fin_held = [bool(i.guard), bool(i.charge), bool(i.rsHeld)] if i != null else [false, false, false]
-	_fin_taken = int(f.hd.taken)
-	_fin_hp = float(f.hp)
+
+
+## The held body has left: the follow-through begins (from the hit frame, within in_ticks), and its hold is counted from here.
+func on_finish_leave(S: SimState, f) -> void:
+	_fin_stop = false
+	_fin_quick = true
+	_fin_age = 0
+	_fin_blend = 1
+	if _fin_into and _fin_body >= 0:
+		_fin_on = _fin_line(S.fighters[_fin_body])
+	_fin_hands(f)
+
+
+## In the stop only the left hand frees you (a dodge or a guard, as DirFinish reads it); any other press is kept for later.
+func _fin_freed(f) -> bool:
+	var i = f.input
+	return i != null and (i.dodge or i.guardPress or (i.guard and not _fin_held[0]))
+
+
+## The finished body, told the way it will go: its frame in the stop.
+func on_finish_struck(way: String) -> void:
+	_fin_hit = "along" if way == "across" or way == "into" else "down"   # (folded round the fist: chin, crown or chest to it, the legs away)
+
+
+## After every layer: in the stop the hit frame is drawn exactly as it was; just after it, the body moves from that frame to the shape.
+const MEET_IN: float = 3.0     # how far into the part it is for the fist's end stands
+const MEET_MAX: float = 45.0   # the most the held body is moved to meet it (model units)
+const MEET_DOWN: float = 20.0  # ... and the most of that downward (the body may be near the ground)
+const MEET_UP: float = 32.0    # ... or upward
+const MEET_OUT: float = 6.0    # ticks the move takes to go once the body has left
+var _meet := Vector2.ZERO
+var _meet_set: bool = false
+var _meet_t: float = 0.0
+const MEET_PARTS: Array = [["pelvis", "spine_1"], ["spine_1", "spine_2"], ["spine_2", "neck"], ["neck", "head"], ["thigh_l", "shin_l"], ["shin_l", "foot_l"], ["thigh_r", "shin_r"], ["shin_r", "foot_r"]]
+
+
+## The struck body, held in its hit frame, is brought so that the part the blow is for sits on the fist or foot that struck. Picture only: its place in the sim is not touched. Worked out once, when the striker's pose is taken (the stop's second solve), kept while the two are held, and eased out over the body's first ticks of flight.
+func _finish_meet(S: SimState, f) -> void:
+	var stopped: bool = not _jg.is_empty() and bool(_jg.get("held", false)) and f.hd != null and DirFinish.held(f)
+	if not stopped:
+		_meet_set = false
+		if _meet == Vector2.ZERO:
+			return
+		var w: float = 1.0 - smoothstep(0.0, MEET_OUT * DT, S.T - _meet_t)
+		if w <= 0.0:
+			_meet = Vector2.ZERO
+			return
+		_meet_put(f, _meet * w)
+		return
+	var a: AnimFighter = fin_holder
+	if not _meet_set:
+		if a == null or not a._fin_stop or a._fin_q.is_empty() or a._ci_limb == "" or a._fin_self == null:
+			return
+		_meet_set = true
+		_meet = _meet_find(f, a)
+	_meet_t = S.T
+	_meet_put(f, _meet)
+
+
+## The move as drawn (sim units on screen) that puts that part of this body on the striking limb's end.
+func _meet_find(f, a: AnimFighter) -> Vector2:
+	var holder = a._fin_self
+	var limb: String = a._ci_limb
+	var sided: bool = limb.contains("_")
+	if a._ci_side and sided:
+		limb = limb.substr(0, limb.length() - 1) + ("l" if limb.ends_with("r") else "r")
+	var kind: String = limb.get_slice("_", 0)
+	var sk: Dictionary = AnimData.sockets.get("limbs", {}).get(kind, {})
+	if sk.is_empty() or not AnimRig.index.has(limb if String(sk.get("mode", "ik")) == "ik" else "hand_r"):
+		return Vector2.ZERO
+	var agq: Array[Quaternion] = []
+	agq.resize(AnimRig.N)
+	var agp := PackedVector3Array()
+	agp.resize(AnimRig.N)
+	AnimPose.fk(a.q, a.hips, agq, agp)
+	var tip: Vector3
+	if String(sk.get("mode", "ik")) == "ik":
+		var ch: Array = sk["chain"]
+		var sfx: String = limb.substr(limb.length() - 1)
+		var w: Vector3 = agp[AnimRig.index[limb]]
+		tip = w + (w - agp[AnimRig.index[String(ch[1]) + "_" + sfx]]).normalized() * float(sk.get("end_len", 6.0))
+	else:
+		var sfx2: String = "_" + limb.substr(limb.length() - 1) if sided else ""
+		var bn: String = String(sk["tip"]) + sfx2
+		var off: Array = sk.get("tip_offset", [0, 0, 0])
+		tip = agp[AnimRig.index[bn]] + agq[AnimRig.index[bn]] * Vector3(float(off[0]), float(off[1]), float(off[2]))
+	var T2: Vector2 = _meet_screen(holder, a.vface, tip + a.root_off, holder)
+	var from: int = AnimRig.index[String(sk["chain"][1]) + "_" + limb.substr(limb.length() - 1)] if String(sk.get("mode", "ik")) == "ik" else AnimRig.index[String(sk["bone"])]
+	var dir: Vector2 = (T2 - _meet_screen(holder, a.vface, agp[from] + a.root_off, holder)).normalized()   # the way the limb points
+	var bgq: Array[Quaternion] = []
+	bgq.resize(AnimRig.N)
+	var bgp := PackedVector3Array()
+	bgp.resize(AnimRig.N)
+	AnimPose.fk(q, hips, bgq, bgp)
+	# the part the blow is for (the piece's own target), its near side on the fist's end
+	var regs: Dictionary = AnimData.sockets.get("regions", {})
+	var r: Dictionary = regs.get(a._ci_target, regs.get("chest", {}))
+	var bi: int = AnimRig.index[String(r.get("bone", "spine_2"))]
+	var roff: Array = r.get("offset", [0, 3, 0])
+	var part: Vector2 = _meet_screen(f, vface, bgp[bi] + bgq[bi] * Vector3(float(roff[0]), float(roff[1]), float(roff[2])) + root_off, holder)
+	var move: Vector2 = T2 + dir * maxf(float(r.get("surface", 6.5)) - MEET_IN, 0.0) - part
+	move.x = clampf(move.x, -MEET_MAX, MEET_MAX)
+	move.y = clampf(move.y, -MEET_DOWN, MEET_UP)
+	return move
+
+
+## A move on screen, taken back into the model's own offset: the view turns a launched body by its spin and draws it three-quarter on.
+func _meet_put(f, move: Vector2) -> void:
+	debug["meet"] = move.length()
+	var v: Vector2 = move.rotated(float(f.rot))
+	root_off += Vector3(v.x * (1.0 if vface >= 0.0 else -1.0) / cos(_meet_turn(f)), v.y, 0.0)
+
+
+## A model point of `who` where the view draws it, in sim units from `from` (the view's mirror, its three-quarter turn and a launched body's spin).
+func _meet_screen(who, face: float, pt: Vector3, from) -> Vector2:
+	var th: float = _meet_turn(who)
+	var m: float = 1.0 if face >= 0.0 else -1.0
+	var rel := Vector2(m * (pt.x * cos(th) - pt.z * sin(th)), pt.y - FighterView.PIVOT_Y).rotated(-float(who.rot))
+	return Vector2(SimWrap.sdx(from.x, who.x), who.y - from.y + FighterView.PIVOT_Y) + rel
+
+
+## The three-quarter turn the view draws this fighter at (FighterView._pose_angle), radians.
+func _meet_turn(who) -> float:
+	var a: float = float(RenderLook.TURN.get(who.state, RenderLook.TURN_DEFAULT))
+	if who.state == "free" or who.state == "locked":
+		a += float(RenderLook.TURN_STANCE[int(who.stance)])
+	return deg_to_rad(clampf(a, 0.0, 89.0))
+
+
+## The finisher's own blow for the way it is aimed (data/anim/horde.json finish.strikes): a fist, so the follow-through comes out of the same arm. "" for a fighter with no row.
+func _fin_piece(f, way: String) -> String:
+	var by: Dictionary = AnimData.horde.get("finish", {}).get("strikes", {}).get(String(f.id), {})
+	var row: Array = by.get(way, by.get("across", []))
+	if row.size() < 2:
+		return ""
+	if not AnimData.keysets.has(String(row[0])):
+		AnimData.ensure_wave(String(row[1]))
+	return String(row[0]) if AnimData.keysets.has(String(row[0])) else ""
+
+
+func _finish_still(shv: Vector3) -> void:
+	if _fin_on == "":
+		_fin_q.clear()
+		return
+	if _fin_stop:
+		var row: Array = AnimData.horde.finish.get("strikes", {}).get(String(_fin_self.id), {}).get(_fin_on, [])
+		if _fin_q.is_empty():
+			if row.size() > 2:   # (a straight punch has its own frame for the stop: the arm level at chest height, the hips in behind it)
+				_set_pose(AnimData.pose(String(row[2])))
+				_fin_curl = curl
+			_fin_q = q.duplicate()
+			_fin_hips = hips
+			_fin_off = root_off - shv
+		if row.size() > 2:
+			curl = _fin_curl
+			_ci_target = "gut"   # (under the ribs, so the body folds round the fist)
+		for b in range(AnimRig.N):
+			q[b] = _fin_q[b]
+		hips = _fin_hips
+		root_off = _fin_off
+	elif not _fin_q.is_empty():
+		var into: float = smoothstep(0.0, float(AnimData.horde.finish.in_ticks), float(_fin_blend))
+		if into >= 1.0:
+			_fin_q.clear()
+			return
+		for b in range(AnimRig.N):
+			q[b] = _fin_q[b].slerp(q[b], into)
+		hips = _fin_hips.lerp(hips, into)
+		root_off = _fin_off.lerp(root_off, into)
 
 
 ## Struck, or gone for another enemy: the hold is dropped on that tick, with no ease, so no held body takes a blow or slides off on a lunge.
 func _fin_struck(f) -> bool:
-	return (f.hd != null and int(f.hd.taken) > _fin_taken) or f.state != "free" or int(f.stunTicks) > 0 or float(f.hp) < _fin_hp - 0.01 or f.rush != null
+	return (f.hd != null and int(f.hd.taken) > _fin_taken) or (f.state != "free" and not (_fin_stop and f.state == "charging")) or int(f.stunTicks) > 0 or float(f.hp) < _fin_hp - 0.01 or f.rush != null
 
 
 ## Has the player done something new since the contact? A press, a guard or charge or right stick not held then, or the stick pushed a new way. A stick still held the way the finish was aimed is not new.
@@ -6087,7 +6314,8 @@ func _fin_acted(f, F: Dictionary) -> bool:
 
 ## The hold's share of the body this tick: in over in_ticks, whole to hold_ticks, out over out_ticks; cut_ticks once the player has acted.
 func _fin_weight(F: Dictionary) -> float:
-	var w: float = smoothstep(0.0, float(F.in_ticks), float(_fin_age)) * (1.0 - smoothstep(float(F.hold_ticks), float(F.hold_ticks) + float(F.out_ticks), float(_fin_age)))
+	var into: float = 1.0 if _fin_quick else smoothstep(0.0, float(F.in_ticks), float(_fin_age))   # out of a stop the blend is from the hit frame (_finish_still)
+	var w: float = into * (1.0 - smoothstep(float(F.hold_ticks), float(F.hold_ticks) + float(F.out_ticks), float(_fin_age)))
 	if _fin_cut >= 0:
 		w *= 1.0 - smoothstep(0.0, float(F.cut_ticks), float(_fin_cut))
 	return w
@@ -6181,12 +6409,17 @@ func _juggle_turn(S: SimState, f, low: bool, dt: float) -> float:
 		seen = move_toward(seen, 0.0, dt * PI / (float(J.blend_ticks) * DT))   # (half a turn, the most it can be off, within the blend time)
 	else:
 		seen += moved * (0.0 if RenderAnim.reduced_motion else float(J.spin_keep))
+	if bool(_jg.get("held", false)):
+		seen = 0.0   # the stop's hit frame is upright from its first tick, and nothing turns until it leaves
 	_jg.seen = seen
 	return wrapf(rot - seen, -PI, PI)
 
 
 ## A broken body's picture. True when it has the body.
 func _juggle_layer(S: SimState, f, h, H: Dictionary, T: float) -> bool:
+	var stopped: bool = RenderAnim.finish_hold and RenderAnim.juggle_poses and DirFinish.held(f)
+	if stopped and _jg.is_empty():
+		_jg = {"until": -1.0e9, "hit": "", "last": "", "cur": "", "from": null, "shot": null, "t0": T, "ramp": DT, "slam_t": -1.0e9, "down": false, "face": _struck_from(S, f)}
 	if _jg.is_empty():
 		return false
 	var J: Dictionary = H.get("juggle", {})
@@ -6197,7 +6430,28 @@ func _juggle_layer(S: SimState, f, h, H: Dictionary, T: float) -> bool:
 	var blend: float = float(J.blend_ticks)
 	var slammed: bool = T - float(_jg.slam_t) < float(J.slam_ticks) * DT
 	var hitting: bool = T < float(_jg.until)
-	if slammed:
+	if stopped:   # Encounter's stop at the finishing blow: the hit frame by the way it will go, upright, until it leaves
+		_jg.until = T + DT
+		_jg.slam_t = -1.0e9
+		_jg.down = false
+		slammed = false
+		hitting = true
+		want = String(J.hits[_fin_hit][0])
+		if fin_holder != null and fin_holder._fin_self != null:
+			var hrow: Array = AnimData.horde.get("finish", {}).get("strikes", {}).get(String(fin_holder._fin_self.id), {}).get(fin_holder._fin_on, [])
+			if hrow.size() > 3:   # (the striker's row names this body's frame: it folds round a straight punch without its head in his face)
+				want = String(hrow[3])
+		blend = 1.0
+		if not bool(_jg.get("held", false)):
+			_jg.face = _struck_from(S, f)
+		_jg.held = true
+	elif bool(_jg.get("held", false)):
+		_jg.held = false
+		_jg.until = -1.0e9
+		_fin_hit = "down"
+	if stopped:
+		pass
+	elif slammed:
 		want = String(J.slam)
 		blend = float(J.in_ticks)
 	elif bool(_jg.down) or float(_jg.slam_t) > -1.0e8:
@@ -6222,7 +6476,7 @@ func _juggle_layer(S: SimState, f, h, H: Dictionary, T: float) -> bool:
 		_jg.t0 = T
 		_jg.ramp = maxf(blend, 1.0) * DT
 	var k: float = smoothstep(0.0, float(_jg.ramp), T - float(_jg.t0) + DT)
-	if hitting and not slammed and RenderAnim.reduced_motion:
+	if hitting and not slammed and not stopped and RenderAnim.reduced_motion:
 		k *= float(J.calm)
 	if _jg.from != null:
 		_set_pose(_jg.from)
@@ -6746,7 +7000,7 @@ func _free_arm_slew(dt: float, state: String = "") -> void:
 		_sl_prev.resize(4)
 		_sl_have = false
 	var limit: float = AnimJoints.slew_free_arm
-	var strike: bool = RenderAnim.free_arm_slew and limit > 0.0 and _sl_have and _ci_limb2 == "" and (_part != "" or _ci_w > 0.001) and String(_ci_limb).contains("_") and dt > 0.0
+	var strike: bool = RenderAnim.free_arm_slew and limit > 0.0 and _sl_have and _ci_limb2 == "" and (_part != "" or _ci_w > 0.001) and String(_ci_limb).contains("_") and dt > 0.0 and not (_fin_quick and _fin_on != "")
 	var strike_side: String = ""
 	var ttc: int = int(press.get("ticks_to_contact", 99)) if not press.is_empty() else 99   # ticks to the blow's contact (negative after it)
 	if strike:

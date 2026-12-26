@@ -22,6 +22,7 @@
       "description": "The aimed finisher's held follow-through, one hold for each way the body is sent.",
       "properties": {
         "poses": {"type": "object", "additionalProperties": false, "required": ["up", "upAway", "across", "downAway", "spike"], "properties": {"up": {"type": "string"}, "upAway": {"type": "string"}, "across": {"type": "string"}, "downAway": {"type": "string"}, "spike": {"type": "string"}}},
+        "strikes": {"type": "object", "description": "By roster id, the finisher's own blow for each way: [key set id, pose wave], and for a third the pose held through the stop, if not the strike's own, and a fourth the struck body's. A fist, so the follow-through comes out of the same arm. A fighter with no row keeps the combo's blow.", "additionalProperties": {"type": "object", "additionalProperties": false, "required": ["up", "upAway", "across", "downAway", "spike"], "patternProperties": {"^(up|upAway|across|downAway|spike)$": {"type": "array", "items": {"type": "string"}, "minItems": 2, "maxItems": 4}}}},
         "in_ticks": {"type": "integer", "minimum": 1, "maximum": 8},
         "hold_ticks": {"type": "integer", "minimum": 1, "maximum": 40},
         "out_ticks": {"type": "integer", "minimum": 1, "maximum": 30},

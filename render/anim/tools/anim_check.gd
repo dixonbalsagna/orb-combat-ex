@@ -7569,6 +7569,9 @@ func _jg_press_row() -> void:
 			S.out.fx.clear()
 			presses += 1
 			want = AnimData.resolve_strike(RenderAnim.fighter(S, A).pair_key, DirHorde.pressPiece(S, A))
+			var fin: String = RenderAnim.fighter(S, A)._fin_way
+			if fin != "" and RenderAnim.fighter(S, A)._fin_piece(A, fin) != "":
+				want = RenderAnim.fighter(S, A)._fin_piece(A, fin)   # (a finishing blow throws the finisher's own fist, not the piece the press drew)
 			due = int(A.hd.at) if int(A.hd.at) != 0 else -1
 		if due >= 0 and S.tick < due:
 			S.fighters[qi].x = SimWrap.wrap(A.x + 60.0)
@@ -7968,6 +7971,361 @@ func _test_finish_hold() -> void:
 	RenderAnim.horde_poses = was[1]
 	RenderAnim.horde_strikes = was[2]
 	print("finish hold: %s; %s" % [" | ".join(lines), ", ".join(ended)])
+
+
+# ------------------------------------------------------------------ the finisher through Encounter's stop at the blow (docs/animation/finish-hold.md)
+
+## A broken body pinned 7 body heights up beside seat 0, B pressed with the stick (x toward the body, y up), on the real director. `act` is done on the
+## third tick of the stop; `dist` is how far off the body hangs, `hold` how long B is held. One record a tick from the press on: {stop, held, q, way, w, has, ci, body, pose}.
+func _fs_run(sx: float, sy: float, act: String = "", dist: float = 90.0, hold: int = 0) -> Array:
+	_sm(7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "juggle": true, "v2": [true, true]})
+	var S: SimState = main.host.S
+	var A = S.fighters[0]
+	var k: int = SimHorde.seats
+	var x0: float = 0.0
+	var rec: Array = []
+	var in_stop: int = 0
+	var froze: bool = false
+	var press: int = 80
+	for t in range(1, 230 if hold > 0 else 150):
+		if t == 20:
+			var R = S.horde
+			R.rest = 0
+			R.wave = maxi(R.wave, 1)
+			R.mix = PackedInt32Array([0, 0, 0])
+			R.up = 1
+			for q in range(R.lane.size()):
+				R.lane[q] = S.tick + 1000000
+			for q in range(SimHorde.seats, S.fighters.size()):
+				if not S.fighters[q].out:
+					DirHorde._away(S, q, "check")
+			S.fighters[1].out = true
+			x0 = A.x
+			SimHorde.fresh(S, k, String(SimHorde.packCfg(1).fighter), x0, 0.0)
+			S.fighters[k].out = false
+			SimHorde.clearBody(S.fighters[k].hd)
+			S.fighters[k].hd.kind = 1
+			S.fighters[k].hd.worth = 1.0
+			S.horde.mark[k] = 0
+			for q in range(SimHorde.seats, SimHorde.placeEnd()):
+				S.fighters[q].hd.t = S.tick + 1000000
+			var M0 = S.fighters[k]
+			M0.x = SimWrap.wrap(x0 + dist)
+			M0.y = SimJuggle._surface(S, M0.x, 1.0e6, 0.0) + 7.0 * 75.0
+			M0.hd.phase = 5
+			A.face = 1.0
+			A.y = M0.y
+			A.tier = 2.0
+			S.horde.mark[0] = k
+			DirHorde._ts(A, DirHorde.T_ON, 1)
+			DirHorde._break(S, A, M0, 1, 0)
+			k = S.fighters.find(M0)   # (with flight slots on, as in Orb's state, a broken body moves to one)
+		var M = S.fighters[k]
+		var i := SimIntent.new()
+		A.ki = 100.0
+		if t > 20 and t < press + hold + 60 and not M.out and DirHorde.broken(M) and not DirFinish.held(M) and in_stop == 0:
+			_fs_pin(S, M, SimWrap.wrap(x0 + dist))
+			if A.hd.at == 0:
+				A.x = x0
+				A.y = M.y
+			A.vx = 0.0
+			A.vy = 0.0
+		i.sig = t == press
+		i.sigHeld = t >= press and t < press + hold
+		if t >= press and t <= press + hold:
+			i.mx = sx
+			i.my = sy
+		if in_stop == 3:
+			if act == "dodge":
+				i.dodge = true
+			elif act == "guard":
+				i.guard = true
+				i.guardPress = true
+			elif act == "x":
+				i.light = true
+			elif act == "hit":
+				A.hp = float(A.hp) - 5.0
+		main.host.film_in = [i, SimIntent.new()]
+		main.frame(1.0 / 60.0)
+		if act == "freeze" and in_stop > 0 and not froze and not DirFinish.holding(A):
+			froze = true
+			S.dirS.stop = 6.0 / 60.0   # a hit's freeze the tick after the body leaves (as the game gives it)
+		var af: AnimFighter = RenderAnim.fighter(S, A)
+		var bf: AnimFighter = RenderAnim.fighter(S, M)
+		if DirFinish.holding(A):
+			in_stop += 1
+		if t >= press:
+			var ap: PackedVector3Array = _fs_points(af)
+			var sh: Vector3 = ap[AnimRig.index["upper_arm_r"]]
+			var el: Vector3 = ap[AnimRig.index["forearm_r"]]
+			var hd: Vector3 = ap[AnimRig.index["hand_r"]]
+			rec.append({"said": af._fin_way, "cover": _fs_cover(A, M) if DirFinish.holding(A) else 99.0, "arm": Vector2(hd.x - sh.x, hd.y - sh.y), "open": sh.distance_to(hd) / maxf(sh.distance_to(el) + el.distance_to(hd), 0.1), "heads": _fs_heads(A, M) if DirFinish.holding(A) else 99.0, "part": af._part, "limb": af._ci_limb, "swap": af._ci_side, "meet": float(bf.debug.get("meet", 0.0)), "gap": _fs_gap(A, M, af) if DirFinish.holding(A) else 0.0, "stop": DirFinish.holding(A), "held": DirFinish.held(M), "q": af.q.duplicate(), "way": af._fin_on, "w": float(af.debug.get("fin_w", 0.0)), "has": af.debug.has("fin"), "ci": af._ci_w,
+					"body": bf.q.duplicate(), "pose": String(bf.debug.get("juggle_pose", "")), "viol": AnimJoints.violations(af.q, "").size() + AnimJoints.violations(bf.q, "").size(), "off": _jg_off(af, String(AnimData.horde.finish.poses[af._fin_on])) if AnimData.horde.finish.poses.has(af._fin_on) else 99.0})
+	main.host.film_in = [null, null]
+	return rec
+
+
+## In the two views as they stand: how far the end of the striking fist or foot is from the middle of the nearest limb or trunk of the other body (sim units). Read off the drawn nodes, not the solve's own sums.
+func _fs_gap(A, M, af: AnimFighter) -> float:
+	var SS: SimState = main.host.S
+	var ia: int = SS.fighters.find(A)
+	var im: int = SS.fighters.find(M)
+	if maxi(ia, im) >= main.fighter_views.size() or af._ci_limb == "" or main.fighter_views[ia].anim_body == null or main.fighter_views[im].anim_body == null:
+		return 1.0e9
+	var sv = main.fighter_views[ia]
+	var bv = main.fighter_views[im]
+	var limb: String = af._ci_limb
+	if af._ci_side and limb.contains("_"):
+		limb = limb.substr(0, limb.length() - 1) + ("l" if limb.ends_with("r") else "r")
+	var sk: Dictionary = AnimData.sockets.get("limbs", {}).get(limb.get_slice("_", 0), {})
+	if String(sk.get("mode", "")) != "ik":
+		return 0.0
+	var at := func(v, pt: Vector3) -> Vector2:
+		var w: Vector3 = v.anim_body.global_transform * pt
+		return Vector2(w.x, w.y)
+	var ap: PackedVector3Array = _fs_points(af)
+	var w0: Vector3 = ap[AnimRig.index[limb]]
+	var fore: Vector3 = ap[AnimRig.index[String(sk["chain"][1]) + "_" + limb.substr(limb.length() - 1)]]
+	var tip: Vector2 = at.call(sv, w0 + (w0 - fore).normalized() * float(sk.get("end_len", 6.0)) + af.root_off)
+	var bf: AnimFighter = RenderAnim.fighter(main.host.S, M)
+	var bp: PackedVector3Array = _fs_points(bf)
+	var best: float = 1.0e9
+	for part in AnimFighter.MEET_PARTS:
+		var p0: Vector2 = at.call(bv, bp[AnimRig.index[part[0]]] + bf.root_off)
+		var p1: Vector2 = at.call(bv, bp[AnimRig.index[part[1]]] + bf.root_off)
+		best = minf(best, tip.distance_to(Geometry2D.get_closest_point_to_segment(tip, p0, p1)))
+	# the head is a ball above its joint, on no segment
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var gp := PackedVector3Array()
+	gp.resize(AnimRig.N)
+	AnimPose.fk(bf.q, bf.hips, gq, gp)
+	var hi: int = AnimRig.index["head"]
+	var crown: Vector2 = at.call(bv, gp[hi] + gq[hi] * Vector3(0.0, 6.0, 0.0) + bf.root_off)
+	return minf(best, maxf(tip.distance_to(crown) - 2.0, 0.0))
+
+
+func _fs_points(a: AnimFighter) -> PackedVector3Array:
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var gp := PackedVector3Array()
+	gp.resize(AnimRig.N)
+	AnimPose.fk(a.q, a.hips, gq, gp)
+	return gp
+
+
+## How far the struck body's trunk and legs are drawn from the middle of the striker's chest (sim units): it must not hang over the punch.
+func _fs_cover(A, M) -> float:
+	var SS: SimState = main.host.S
+	var sv = main.fighter_views[SS.fighters.find(A)]
+	var bv = main.fighter_views[SS.fighters.find(M)]
+	if sv.anim_body == null or bv.anim_body == null:
+		return 0.0
+	var af: AnimFighter = RenderAnim.fighter(SS, A)
+	var bf: AnimFighter = RenderAnim.fighter(SS, M)
+	var at := func(v, pt: Vector3) -> Vector2:
+		var w: Vector3 = v.anim_body.global_transform * pt
+		return Vector2(w.x, w.y)
+	var chest: Vector2 = at.call(sv, _fs_points(af)[AnimRig.index["spine_2"]] + af.root_off)
+	var bp: PackedVector3Array = _fs_points(bf)
+	var best: float = 1.0e9
+	for part in AnimFighter.MEET_PARTS:
+		var p0: Vector2 = at.call(bv, bp[AnimRig.index[part[0]]] + bf.root_off)
+		var p1: Vector2 = at.call(bv, bp[AnimRig.index[part[1]]] + bf.root_off)
+		best = minf(best, chest.distance_to(Geometry2D.get_closest_point_to_segment(chest, p0, p1)))
+	return best
+
+
+## How far apart the two heads are drawn (sim units): the struck body's head must not sit over the striker's face.
+func _fs_heads(A, M) -> float:
+	var SS: SimState = main.host.S
+	var sv = main.fighter_views[SS.fighters.find(A)]
+	var bv = main.fighter_views[SS.fighters.find(M)]
+	if sv.anim_body == null or bv.anim_body == null:
+		return 0.0
+	var af: AnimFighter = RenderAnim.fighter(SS, A)
+	var bf: AnimFighter = RenderAnim.fighter(SS, M)
+	var p0: Vector3 = sv.anim_body.global_transform * (_fs_points(af)[AnimRig.index["head"]] + af.root_off)
+	var p1: Vector3 = bv.anim_body.global_transform * (_fs_points(bf)[AnimRig.index["head"]] + bf.root_off)
+	return Vector2(p0.x, p0.y).distance_to(Vector2(p1.x, p1.y))
+
+
+## The broken body hangs 7 body heights up, fresh (as finish_check's _pin).
+func _fs_pin(S: SimState, M, x: float) -> void:
+	M.x = x
+	M.z = 0.0
+	M.y = SimJuggle._surface(S, x, 1.0e6, 0.0) + 7.0 * 75.0
+	var rose: int = DirHorde._tg(M, DirHorde.T_JR)
+	SimJuggle.send(S, M, 0.0, 1.0)
+	M.vx = 0.0
+	M.vy = 0.0
+	DirHorde._ts(M, DirHorde.T_JS, S.tick + 1)
+	DirHorde._ts(M, DirHorde.T_J0, S.tick + 1)
+	DirHorde._ts(M, DirHorde.T_JR, rose)
+	DirHorde._ts(M, DirHorde.T_JOK, 1)
+
+
+## The furthest any bone turned between two drawn poses, radians.
+func _fs_turn(a: Array, b: Array) -> float:
+	var worst: float = 0.0
+	for i in range(a.size()):
+		worst = maxf(worst, (a[i] as Quaternion).angle_to(b[i]))
+	return worst
+
+
+func _test_finish_stop() -> void:
+	AnimData.load_every_wave()
+	var was: Array = [RenderAnim.finish_hold, RenderAnim.horde_poses, RenderAnim.horde_strikes, RenderAnim.juggle_poses, DirInterrupt.data().target.enabled]
+	RenderAnim.finish_hold = true
+	RenderAnim.horde_poses = true
+	RenderAnim.horde_strikes = true
+	RenderAnim.juggle_poses = true
+	DirFinish.force = 1
+	DirHorde.setChargeForce(1)
+	DirInterrupt.data().target.enabled = true
+	var lines: Array = []
+	var viol: int = 0
+	for row in [["up", 0.0, 1.0], ["up and away", 0.7, 0.7], ["toward", 1.0, 0.0], ["down and away", 0.7, -0.7], ["spike", 0.0, -1.0]]:
+		var rec: Array = _fs_run(float(row[1]), float(row[2]))
+		var first: int = -1
+		var leave: int = -1
+		for n in range(rec.size()):
+			viol += int(rec[n].viol)
+			if rec[n].stop and first < 0:
+				first = n
+			elif first >= 0 and leave < 0 and not rec[n].stop:
+				leave = n
+		_expect(first >= 0 and leave - first >= 6 and leave + 30 < rec.size(), "finish stop: %s: the director stops the two at the blow (from %d to %d after the press)" % [row[0], first, leave])
+		if first < 0 or leave < 0 or leave + 30 >= rec.size():
+			continue
+		var moved: float = 0.0
+		var body_moved: float = 0.0
+		var poses: Dictionary = {}
+		for n in range(first, leave):
+			moved = maxf(moved, _fs_turn(rec[first].q, rec[n].q))
+			if n > first:
+				body_moved = maxf(body_moved, _fs_turn(rec[first + 1].body, rec[n].body))
+				poses[rec[n].pose] = true
+		var gap: float = 0.0
+		for n in range(first + 2, leave):   # (the first tick is drawn between two, and the striker's pose is taken on it)
+			gap = maxf(gap, float(rec[n].gap))
+		_expect(gap <= 6.0, "finish stop: %s: the fist or foot is on the body through the stop, from its third tick (%.1f units from the middle of the nearest limb as drawn; 6 allowed)" % [row[0], gap])
+		var way: String = String(rec[leave + 2].way)
+		var said: String = ""   # the way named at the press: the fist is picked by it. It can be "into" (a finish planned into something), which has no fist of its own and draws the straight one
+		for n in range(first):
+			if String(rec[n].said) != "":
+				said = String(rec[n].said)
+		var table: Dictionary = AnimData.horde.finish.strikes[String(main.host.S.fighters[0].id)]
+		var fist: Array = table.get(said, table["across"])
+		_expect(String(rec[first].part) == String(fist[0]) and String(rec[first].limb) == "hand_r" and not bool(rec[first].swap),
+				"finish stop: %s: the finisher throws its own fist, the arm the follow-through leads with (%s wanted, got %s, %s%s)" % [row[0], fist[0], rec[first].part, rec[first].limb, " swapped to the far arm" if rec[first].swap else ""])
+		var arm: Vector2 = rec[first + 2].arm
+		var shape_ok: bool = float(rec[first + 2].open) >= 0.75 and (arm.y >= 8.0 if way.begins_with("up") else arm.x >= 14.0)
+		_expect(shape_ok, "finish stop: %s: the held punch reads as one: the arm is out (%.2f of its length, hand %.0f ahead and %.0f above the shoulder)" % [row[0], rec[first + 2].open, arm.x, arm.y])
+		_expect(float(rec[first + 2].heads) >= 10.0, "finish stop: %s: the struck head is clear of the striker's face (%.1f units apart)" % [row[0], rec[first + 2].heads])
+		_expect(float(rec[first + 2].cover) >= 9.0, "finish stop: %s: the struck body does not hang over the punch (%.1f units from the striker's chest)" % [row[0], rec[first + 2].cover])
+		var meet: float = float(rec[leave - 1].meet)
+		var last: float = meet
+		var jump: float = 0.0
+		var eased: bool = true
+		for n in range(leave, leave + 10):
+			var now: float = float(rec[n].meet) if n < leave + 7 else 0.0
+			eased = eased and now <= last + 0.01
+			jump = maxf(jump, last - now)
+			last = now
+		_expect(eased and jump <= maxf(0.5 * meet, 1.0), "finish stop: %s: the body's move off the fist eases out as it flies (%.1f units, at most %.1f a tick)" % [row[0], meet, jump])
+		var at2: float = float(rec[leave + 2].off)
+		var at12: float = float(rec[leave + 12].off)
+		lines.append("%s: %d ticks still (%.3f, body %.3f, %s, gap %.1f, cover %.1f), %s %.1f then %.1f" % [row[0], leave - first, moved, body_moved, str(poses.keys()), gap, rec[first + 2].cover, way, at2, at12])
+		_expect(float(rec[first].ci) >= 0.99 and moved <= 0.01, "finish stop: %s: the strike's own hit frame is held, its contact solve whole (%.2f) and nothing turning (%.4f radians; 0.01 allowed)" % [row[0], rec[first].ci, moved])
+		var hits: bool = not poses.is_empty()
+		for id in poses:
+			hits = hits and (String(id) == String(fist[3]) if fist.size() > 3 else String(id).begins_with("hz.hold.jg_hit"))
+		_expect(hits and body_moved <= 0.001, "finish stop: %s: the held body is in one hit frame (%s), still (%.4f radians)" % [row[0], str(poses.keys()), body_moved])
+		_expect(float(rec[leave].w) >= 0.0 and at2 <= 10.0 and float(rec[leave + 2].w) >= 0.99 and at12 <= 6.0 and float(rec[leave + 13].w) >= 0.99, "finish stop: %s: the %s shape within 2 ticks of the body leaving (%.1f units off; 10 allowed) and held (%.1f at tick 12)" % [row[0], way, at2, at12])
+		_expect(not rec[leave + 26].has, "finish stop: %s: eased away 26 ticks after it left" % row[0])
+	for id in AnimData.horde.finish.strikes:
+		for way_k in AnimData.horde.finish.strikes[id]:
+			var r: Array = AnimData.horde.finish.strikes[id][way_k]
+			AnimData.ensure_wave(String(r[1]))
+			var ks = AnimData.keysets.get(String(r[0]))
+			_expect(ks != null and String(ks.get("limb", "hand_r")) == "hand_r", "finish stop: %s's %s blow is a near-hand fist (%s)" % [id, way_k, r[0]])
+	for row in [["up", 0.0, 1.0], ["across", 1.0, 0.0], ["spike", 0.0, -1.0]]:
+		var rec: Array = _fs_run(float(row[1]), float(row[2]), "", 9.0 * 75.0, 60)
+		var first: int = -1
+		for n in range(rec.size()):
+			if rec[n].stop and first < 0:
+				first = n
+		if first < 0 or first + 5 >= rec.size():
+			_expect(false, "finish stop: %s, full charge: no stop" % row[0])
+			continue
+		var r: Dictionary = rec[first + 3]
+		lines.append("full %s: %s gap %.1f arm %.2f heads %.1f cover %.1f" % [row[0], r.part, r.gap, r.open, r.heads, r.cover])
+		_expect(String(r.limb) == "hand_r" and float(r.open) >= 0.75 and float(r.gap) <= 6.0 and float(r.heads) >= 10.0 and float(r.cover) >= 8.0,
+				"finish stop: %s, full charge after a long lunge: a straight fist on the body, faces clear (%s, arm %.2f, gap %.1f, heads %.1f)" % [row[0], r.part, r.open, r.gap, r.heads])
+	# the straight punch: the director is asked for its plain across line, tap and full charge
+	var toward: String = String(DirFinish.cfg().toward)
+	DirFinish.cfg().toward = "across"
+	for row in [["tap", 90.0, 0], ["full charge", 9.0 * 75.0, 60]]:
+		var rec: Array = _fs_run(1.0, 0.0, "", float(row[1]), int(row[2]))
+		var first: int = -1
+		for n in range(rec.size()):
+			if rec[n].stop and first < 0:
+				first = n
+		if first < 0 or first + 5 >= rec.size():
+			_expect(false, "finish stop: across, %s: no stop" % row[0])
+			continue
+		var r: Dictionary = rec[first + 3]
+		lines.append("across %s: %s gap %.1f arm %.2f %s heads %.1f cover %.1f meet %.1f" % [row[0], r.part, r.gap, r.open, str(r.arm.snapped(Vector2(0.1, 0.1))), r.heads, r.cover, r.meet])
+		_expect(String(r.part) == String(AnimData.horde.finish.strikes[String(main.host.S.fighters[0].id)]["across"][0]) and float(r.open) >= 0.9 and r.arm.x >= 14.0 and absf(r.arm.y) <= 0.3 * r.arm.x and float(r.gap) <= 6.0 and float(r.heads) >= 17.0 and float(r.cover) >= 8.0,
+				"finish stop: across, %s: a straight fist on the body, faces clear (%s, arm %.2f and %.0f ahead, gap %.1f, heads %.1f)" % [row[0], r.part, r.open, r.arm.x, r.gap, r.heads])
+	DirFinish.cfg().toward = toward
+	# what breaks the stop off, on its third tick
+	var broke: Array = []
+	for act in ["dodge", "guard", "hit", "x"]:
+		var rec: Array = _fs_run(0.0, 1.0, act)
+		var first: int = -1
+		for n in range(rec.size()):
+			if rec[n].stop and first < 0:
+				first = n
+		if first < 0 or first + 12 >= rec.size():
+			_expect(false, "finish stop: %s: no stop to break" % act)
+			continue
+		var at: int = first + 3
+		if act == "x":
+			_expect(rec[at + 2].stop and _fs_turn(rec[first].q, rec[at + 2].q) <= 0.01, "finish stop: another press is kept and the hit frame stands")
+			broke.append("x keeps it")
+		else:
+			var gone: bool = not rec[at].has and not rec[at + 1].has and not rec[at + 4].has and _fs_turn(rec[first].q, rec[at + 4].q) > 0.02
+			_expect(gone, "finish stop: %s lets the hold go on that tick and it does not come back (%s, %.2f radians from the hit frame 4 ticks on)" % [act, rec[at].has, _fs_turn(rec[first].q, rec[at + 4].q)])
+			broke.append("%s %s" % [act, "ends" if gone else "HELD"])
+	# after a long lunge (9 body heights, B held): the legs and hips were eased out of the flight over five ticks by the join smoothing
+	var far: Array = _fs_run(1.0, 0.0, "", 9.0 * 75.0, 60)
+	var gone_at: int = -1
+	for n in range(1, far.size()):
+		if far[n - 1].stop and not far[n].stop:
+			gone_at = n
+			break
+	_expect(gone_at >= 0 and gone_at + 6 < far.size() and float(far[gone_at + 2].off) <= 10.0 and float(far[gone_at + 3].off) <= 10.0,
+			"finish stop: after a long lunge the shape is there within 2 ticks, legs and all (%.1f units off 2 ticks on, %.1f at 3; 10 allowed)" % [float(far[gone_at + 2].off), float(far[gone_at + 3].off)])
+	# a freeze as the body leaves: the shape still arrives within 2 ticks, and holds through it
+	var cold: Array = _fs_run(0.0, 1.0, "freeze")
+	var went: int = -1
+	for n in range(1, cold.size()):
+		if cold[n - 1].stop and not cold[n].stop:
+			went = n
+			break
+	_expect(went >= 0 and went + 14 < cold.size() and float(cold[went + 2].off) <= 10.0 and float(cold[went + 6].off) <= 10.0 and float(cold[went + 14].w) >= 0.99,
+			"finish stop: a freeze as the body leaves does not hold the change half way (%.1f units off 2 ticks on, %.1f at 6; 10 allowed)" % [float(cold[went + 2].off), float(cold[went + 6].off)])
+	_expect(viol == 0, "finish stop: %d joints past a limit through the stops (0 wanted)" % viol)
+	DirFinish.force = -1
+	DirHorde.setChargeForce(-1)
+	DirInterrupt.data().target.enabled = was[4]
+	RenderAnim.finish_hold = was[0]
+	RenderAnim.horde_poses = was[1]
+	RenderAnim.horde_strikes = was[2]
+	RenderAnim.juggle_poses = was[3]
+	print("finish stop: %s; %s" % [" | ".join(lines), ", ".join(broke)])
 
 
 func _test_horde_strikes() -> void:
@@ -12005,6 +12363,7 @@ const SECTIONS := [
 	"_test_horde_carry",
 	"_test_horde_strikes",
 	"_test_finish_hold",
+	"_test_finish_stop",
 	"_test_rush_brace",
 	"_test_rush_ring",
 	"_test_setback_hop",
@@ -12058,7 +12417,7 @@ const SECTIONS := [
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
 	"sp": ["_test_slide_proud"],
-	"fin": ["_test_finish_hold"],
+	"fin": ["_test_finish_hold", "_test_finish_stop"],
 	"away": ["_test_away_bodies"],
 	"rr": ["_test_rush_ring", "_test_rush_brace"],
 	"push": [
@@ -12067,6 +12426,7 @@ const SETS := {
 		"_test_setback_hop",       # a heavy blow's body no longer hops forward when its hold ends: Animation's own, about 60 s
 		"_test_rush_ring",        # the poses kept along a lunge for VFX's copies: Animation's own, about 12 s
 		"_test_rush_brace",       # the braced stop at the end of a lunge: Animation's own, about 12 s
+		"_test_finish_stop",     # the same through Encounter's stop at the blow: DirFinish.holding and held
 		"_test_finish_hold",     # the striker's held shape after an aimed finish: Encounter's press cause and land cue
 		"_test_horde_strikes",   # a player's blows on the pack from Encounter's throw and timing; a kept-target change broke these staged blows
 		"_test_away_bodies",     # an away body gets no work on a tick, and comes back afresh: a few seconds
@@ -12113,7 +12473,7 @@ const SECONDS := {
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
-	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_finish_hold": 15.0, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
+	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_finish_hold": 30.0, "_test_finish_stop": 50.0, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
 	"_test_horde_arrive": 12.3, "_test_away_bodies": 8.0, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
 	"_test_lead_in": 3.9, "_test_follow_through": 3, "_test_solve_carry": 3.1, "_test_bends": 4.4, "_test_styles": 4.3,
 	"_test_medium_wind": 2.4, "_test_energy_reach": 2.6, "_test_free_arm": 3.5, "_test_fix30": 3.7, "_test_plan_limb_same": 0.6,

@@ -35,7 +35,11 @@
     "out_ticks": 8,
     "cut_ticks": 3,
     "stick_push": 0.35,
-    "stick_turn_deg": 50
+    "stick_turn_deg": 50,
+    "strikes": {
+      "PROTAGONIST": {"up": ["pr.uppercut", "protag1"], "upAway": ["pr.uppercut", "protag1"], "across": ["pr.cross", "protag1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["pr.overhand", "protag1"], "spike": ["pr.overhand", "protag1"]},
+      "RIVAL": {"up": ["w1.uppercut", "wave1"], "upAway": ["w1.uppercut", "wave1"], "across": ["w1.cross", "wave1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["w1.overhand", "wave1"], "spike": ["w1.overhand", "wave1"]}
+    }
   },
   "juggle": {
     "_about": "a broken pack body (docs/animation/juggle.md; Game Design's rulings-2026-12-20 sections 1 to 3; Encounter's cues horde_break, horde_juggle, horde_bounce, horde_slam, horde_fall down, horde_guard, and horde_blow start with source slam). break: the pose by the breaking blow's weight, held ticks. hits: the order of poses by the blow's direction (the second when the first was just drawn), held hit_ticks by its weight, in over in_ticks. Between blows: fall where it drops faster than fall_vy, drive where faster than drive_vy (a spike), hang otherwise, open on the ground (ground_h units or less above the floor); blend_ticks between them. slam: the impact, then down. air_reel: an unbroken body struck more than air_h off the ground. guard: a bruiser's, while the director's guardUp says so, and its jolt. spin_keep: the share of the sim's tumble a broken body keeps in the air (none under Reduce motion). calm: a hit pose's weight under Reduce motion. slam_piece: by fighter and weight (1 X, 2 Y or a stick strike, 3 B), a key set and its wave. rising: key sets that rise, never one after another on a juggle (rulebook s05); no_ground: never on a body on the ground (s09)",
