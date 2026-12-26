@@ -2,7 +2,7 @@ extends SceneTree
 ## pile-wider (docs/camera/pending/pile-wider): under Reduce flashing the whole Pile-On view stands a steady share further out, and nothing else about it
 ## changes: only the finished picture is widened, and the camera decides by its own. Two cameras watch the same fights, one with the share and one without.
 ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/pile_wider_check.gd -- [--share=0.05] [--old]
-## The share is the data's own (swing.json pileWider), or 0.12 where that is 0; --share asks for another.
+## The share is the data's own (swing.json pileWider), or 0.2 where that is 0; --share asks for another.
 ## --old asks the same with the share at 0: the first row of every fight must fail. It needs Orb's state. Places are where the shaders draw a body (DrawnPlace).
 const PC = preload("res://render/camera/tests/pile_calm_check.gd")
 const CB = preload("res://render/camera/tests/calm_brawl_check.gd")
@@ -12,7 +12,7 @@ const FLOOR := 43.0      # px at 720p: nobody in the one view is drawn under thi
 const HALF := 30         # ticks: half a second
 const HORIZON := 0.74    # on the small planet, 8 body heights up, the horizon stands no higher than this share of the height from the top (the EP, 2026-12-26)
 const JOLT := 0.094      # the most the picture's pace may change in a tick, widths
-var share := 0.12
+var share := 0.2
 var old := false
 var failed := 0
 var rows := 0
@@ -263,17 +263,18 @@ func _struggle() -> void:
 	var r: SplitRig = _rig(S, share, true)
 	var full: float = r._pw_w
 	var most := 0.0
+	var n: int = ceili(full * 60.0 / CamParams.POC_ZOOM_VMAX) + 1   # the ticks the share needs at its own pace: 39 at 0.12, 62 at 0.2
 	var gone: Array = []
 	for what in ["struggle", "throw"]:
-		for t in range(120):
+		for t in range(2 * n):
 			var was: float = r._pw_w
-			r._sv_hold = what == "struggle" and t < 60
-			r._tw_t = 0.0 if what == "throw" and t < 60 else -1.0
+			r._sv_hold = what == "struggle" and t < n
+			r._tw_t = 0.0 if what == "throw" and t < n else -1.0
 			r._pw_tick(false)
 			most = maxf(most, absf(r._pw_w - was))
-			if t == 59 or t == 119:
+			if t == n - 1 or t == 2 * n - 1:
 				gone.append(r._pw_w)
-	ok(full > 0.0 and gone == [0.0, full, 0.0, full] and most <= CamParams.POC_ZOOM_VMAX / 60.0 + 1.0e-9, "a beam struggle, and its throw: the share is gone a second in and whole again a second after, at most %.4f a tick" % most)
+	ok(full > 0.0 and gone == [0.0, full, 0.0, full] and most <= CamParams.POC_ZOOM_VMAX / 60.0 + 1.0e-9, "a beam struggle, and its throw: the share is gone %d ticks in and whole again %d ticks after, at most %.4f a tick" % [n, n, most])
 	SimCore.dispose(S)
 
 

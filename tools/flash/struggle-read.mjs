@@ -4,6 +4,7 @@
 //     --scene struggle|struggle2|single|pilebeam|brawl|pilebrawl      (tools/flash/flash_worst.gd says what each plays)
 //     --rev <revision>   --patch <file.patch>  (repeatable; applied to the clean copy, so a change is read before it lands)
 //     --hide beam,effects,particles,heads,figures      leave those pieces out of the picture: what carries a count
+//     --planet N  --touch N  --sky noon|night the planet, its touch-down, and the sky held there (the game's own words; without them planet 7, touch-down 3, sunset)
 //     --mode reduced|normal                    reduced (Reduce flashing on) is the default
 //     --keep-pictures                          otherwise the pictures are deleted once counted (RL-469 (c))
 //   node tools/flash/struggle-read.mjs --self-test
@@ -72,6 +73,10 @@ export function partsOf(s, marks = {}) {
   });
 }
 
+/** The game's own command-line words a plan passes on (main.gd reads them): the planet's touch-down, and the sky held at one key (noon, night) or place of its lap. Without them the game's own
+ *  choice stands: touch-down 3 and the sunset. Pure. */
+export const gameWords = (plan) => [...(plan.touch != null ? [`--touch=${plan.touch}`] : []), ...(plan.sky != null ? [`--sky=${plan.sky}`] : [])];
+
 /** The command line as a plan, or { problem }. Pure. */
 export function planOf(argv) {
   const plan = { scene: 'struggle', rev: 'HEAD', patches: [], hide: [], mode: 'reduced', motion: 'off', destruction: 'off', keep: false, work: null };
@@ -94,6 +99,8 @@ export function planOf(argv) {
     else if (a === '--destruction') plan.destruction = v;
     else if (a === '--heldcam') plan.heldcam = Number(v);
     else if (a === '--planet') plan.planet = Number(v);
+    else if (a === '--touch') plan.touch = Number(v);
+    else if (a === '--sky') plan.sky = v;
     else if (a === '--seed') plan.seed = Number(v);
     else return { problem: `unknown argument ${a}` };
   }
@@ -104,6 +111,7 @@ export function planOf(argv) {
   if (!['reduced', 'normal'].includes(plan.mode)) return { problem: '--mode is reduced or normal' };
   if (!['off', 'reduced'].includes(plan.motion)) return { problem: '--motion is off or reduced' };
   if (!['off', 'on'].includes(plan.destruction)) return { problem: '--destruction is off (as the game ships) or on' };
+  if (plan.touch != null && !Number.isInteger(plan.touch)) return { problem: '--touch is a whole number, the planet\'s touch-down' };
   return plan;
 }
 
@@ -193,7 +201,7 @@ async function capture(plan, tree, out, env) {
   const s = sceneOf(plan), cap = join(out, 'pictures'), runs = join(out, 'runs'), fwd = (p) => p.replace(/\\/g, '/');
   const args = ['tools/machine/window-guard.mjs', '--limit', '900', '--tier', 'low', '--proof', join(out, 'window-proof.json'), '--', '--path', '.', '--fixed-fps', '60',
     '--rendering-method', 'gl_compatibility', '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--script', 'res://tools/flash/flash_worst.gd', '--',
-    `--only=${plan.scene}`, `--modes=${plan.mode}`, `--ticks=${s.ticks}`, `--skip=${s.skip}`, `--planet=${plan.planet ?? 7}`, ...(plan.seed != null ? [`--seeds=${plan.seed}`] : []), `--capture=${fwd(cap)}`, '--size=960x540', `--out=${fwd(runs)}`,
+    `--only=${plan.scene}`, `--modes=${plan.mode}`, `--ticks=${s.ticks}`, `--skip=${s.skip}`, `--planet=${plan.planet ?? 7}`, ...gameWords(plan), ...(plan.seed != null ? [`--seeds=${plan.seed}`] : []), `--capture=${fwd(cap)}`, '--size=960x540', `--out=${fwd(runs)}`,
     ...(plan.hide.some((h) => !EDITS[h]) ? [`--hide=${plan.hide.filter((h) => !EDITS[h]).join(',')}`] : []),
     ...(plan.heldcam != null ? [`--heldcam=${plan.heldcam}`] : []), ...(plan.entrance ? ['--entrance'] : []), ...(plan.motion === 'reduced' ? ['--motion=reduced'] : []), ...(plan.destruction === 'on' ? ['--destruction=on'] : [])];
   const until = Date.now() + 2 * 3600e3;
@@ -292,7 +300,7 @@ async function main(argv) {
     const rows = await count(tree, c.frames, out);
     const v = verdictOf(rows), s = sceneOf(plan);
     const at = c.run.marks[s.event].find((t) => t >= s.skip);
-    console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.map((p) => `${basename(p, '.patch')} ${createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12)}`).join(', ')}` : ''}, Orb's switches, Reduce flashing ${c.run.reduce_flashing ? 'on' : 'off'}, Reduced motion ${c.run.reduced_motion ? 'on' : 'off'}, destruction ${c.run.destruction ? 'on' : 'off'}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
+    console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.map((p) => `${basename(p, '.patch')} ${createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12)}`).join(', ')}` : ''}, Orb's switches, Reduce flashing ${c.run.reduce_flashing ? 'on' : 'off'}, Reduced motion ${c.run.reduced_motion ? 'on' : 'off'}, destruction ${c.run.destruction ? 'on' : 'off'}, planet ${plan.planet ?? 7}${plan.touch != null ? ` touch ${plan.touch}` : ''}${plan.sky != null ? `, sky ${plan.sky}` : ''}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
     console.log(`whole, ticks ${s.skip} to ${s.ticks}:\n${table(rows)}${where(s, rows)}\n${said(rows)}`);
     const parts = [];
     for (const part of partsOf(s, c.run.marks)) {
@@ -336,6 +344,9 @@ function selfTest() {
   is('at the line is under', verdictOf([row('a', 3, 3, 3), row('b', 2.5, 3)]), { over: [], red: false });
   is('any figure over', verdictOf([row('a', 3, 3.5), row('b', 2, 2, 3.5), row('c', 4, 4)]).over, ['a', 'b', 'c']);
   is('red', verdictOf([row('a', 1, 1, 1, 1)]).red, true);
+  is('the sky and the touch-down go to the game as its own words', gameWords(planOf(['--work', 'w', '--touch', '2', '--sky', 'noon'])), ['--touch=2', '--sky=noon']);
+  is('neither unless asked', gameWords(planOf(['--work', 'w'])), []);
+  is('a touch-down that is no number is refused', planOf(['--work', 'w', '--touch', 'two']).problem != null, true);
   is('3.5 only at the smaller area passes Orb\'s copy and not a friend\'s', judged([row('a', 3, 3.5)]), ['Orb\'s and Orb 2\'s copy (full area): passes', 'a friend\'s copy or anything public (15% less area too): OVER: a']);
   is('3 at full area passes Orb\'s copy and not a friend\'s (2.5 there, RL-318)', judged([row('a', 3, 3), row('b', 2.5, 3, 3)]), ['Orb\'s and Orb 2\'s copy (full area): passes', 'a friend\'s copy or anything public (15% less area too): OVER: a']);
   is('over at full area or on the two-second memory fails both', judged([row('b', 2, 2, 3.5), row('c', 4, 4)]), ['Orb\'s and Orb 2\'s copy (full area): OVER: b, c', 'a friend\'s copy or anything public (15% less area too): OVER: b, c']);

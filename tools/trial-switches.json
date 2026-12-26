@@ -233,7 +233,7 @@
       "file": "data/camera/swing.json",
       "path": ["pileWider"],
       "from": 0,
-      "to": 0.12
+      "to": 0.2
     },
     {
       "id": "throw_wide",
