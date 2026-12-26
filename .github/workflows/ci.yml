@@ -529,6 +529,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/cross_ko_check.gd'
       - name: "Camera cut register check (every hard cut asks the flash register first; a refusal eases or holds, with no jump in its place)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/cut_register_check.gd'
+      - name: Camera skipped entrance check (a press that skips the entrance is one cut to the fight, never a split for a pair standing together)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/intro_skip_check.gd'
       - name: Camera flight shots check (the flight shots)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/flight_shots_check.gd'
       - name: Camera launch shots check (the launch shots)

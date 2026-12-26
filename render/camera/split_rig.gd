@@ -3553,6 +3553,11 @@ func _intro_clock(S: SimState, kind: String) -> void:
 	if not intro_active:
 		return
 	intro_active = false
+	if skip_cut:
+		r_now = _metric(S)   # (the entrance's last reading has one of them up in the sky)
+		if kind == "skip":
+			_intro_skip(S)
+			return
 	var was_solo: bool = solo_kind == "intro"
 	if (was_solo or kind == "skip" or _in_phase != "stare") and _cut_gate("intro") != "cut":
 		_end_solo(S)   # refused by the register: the fight's framing eases in
@@ -3571,6 +3576,27 @@ func _intro_clock(S: SimState, kind: String) -> void:
 		_punch_amp = CamParams.INTRO_BELL
 		_punch_len = CamParams.INTRO_BELL_LEN
 		_live_punch_at = time
+
+
+## The entrance skipped: both are on their start spots at once, so the picture is too, by one clean cut to the one view that holds them. The register often
+## refuses a cut here (the entrance's own first cut was moments ago), and what came instead was a split for a pair standing together, whose halves slid into
+## one a second later: far more change than the cut. So it is always a cut; a refused one is told to the register (_mark_cut) and has no dip.
+## A pair the one view can't hold starts in the split, as a match without an entrance does (reset), and joins the ordinary way.
+func _intro_skip(S: SimState) -> void:
+	var granted: bool = _cut_gate("intro") == "cut"
+	var far: bool = r_now < _r_split() and r_now <= maxf(CamParams.R_FLOOR, CamParams.MIN_PX / vh_s)
+	_force_merged(S)
+	if far:
+		_set_split(true, "entrance skipped")
+		sep = 1.0
+	_snap_cameras(S)
+	_mark_cut("intro", granted)
+	if granted:
+		_cut_dip()
+	_layout_age = 0.0
+	_in_phase = ""
+	_in_stare_t = -1
+	_in_clock_t = -1.0
 
 
 ## The two-shot's push, easing out after the clock.
@@ -5838,6 +5864,7 @@ var lag_in_pane: bool = true    # lag-in-pane: in a full split each pane's fight
 var lag_pane_holds: int = 0     # ... ticks it held a pane (counted for the tests)
 var _lpk_off: Array = [Vector2.ZERO, Vector2.ZERO]   # ... each pane's eased offset (world x, y)
 var _lpk_v: Array = [Vector2.ZERO, Vector2.ZERO]     # ... and its velocity a tick
+var skip_cut: bool = true       # a skipped entrance is one cut to the fight's own framing (_intro_skip; false: as before, an eased hand-over when the register refuses the cut)
 var opening_keep: bool = true   # opening-keep: in the opening's seconds (no split lookahead) the one view keeps both fighters inside CamParams.OPEN_KEEP of its width (false: as before)
 var opening_keeps: int = 0      # ... ticks it moved the view (counted for the tests)
 var merged_out_ordinary: bool = true                    # the shared view zooms out at the ordinary comfort rate outside a transition (it had the transition's, 4% a tick); the scroll governor's zoom-out for speed keeps the faster one. Off: as before
