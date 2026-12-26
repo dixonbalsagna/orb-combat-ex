@@ -2432,7 +2432,7 @@ func _tilt_run(size: String, on: bool, cap: float, path: Callable = Callable(), 
 		if path.is_null():
 			if j % 360 == 359:
 				out.held.append({"h": float(heights[j / 360]), "ht": rig.ht, "pitch": float(fr.pitch), "hz": _tilt_horizon(S, fr), "chest": ch.y / VH,
-					"box": [rig._poc_sy0(), rig._poc_sy1()]})
+					"box": [minf(rig._poc_sy0(), CamParams.CB_Y0) if rig._cb_on() else rig._poc_sy0(), rig._poc_sy1()]})
 		else:
 			out.ticks.append({"h": H, "ht": rig.ht, "pitch": float(fr.pitch), "cut": fr.cut, "chest": ch / Vector2(VW, VH)})
 	SimCore.dispose(S)
@@ -2453,6 +2453,8 @@ static func _tilt_path(j: int) -> float:
 	return 0.0
 
 func _tilt_rows() -> void:
+	# (calm-brawl: hovering, he rests higher in his taller box, and the horizon a few pixels higher with him: 0.766 at 8 body heights over the small planet)
+	var near: float = 0.045 if CamPlaces.piece("calmBrawl") else 0.03
 	for size in ["small", "medium"]:
 		var o: Dictionary = _tilt_run(size, true, CamParams.HT_CAP)
 		var lines: Array = []
@@ -2464,7 +2466,7 @@ func _tilt_rows() -> void:
 			lines.append("%.0f bh: tilt %.1f, horizon %.3f, chest %.3f" % [e.h, e.ht, e.hz, e.chest])
 			if e.h <= 2.0 and (e.ht != 0.0 or e.pitch != 0.0):
 				level = false
-			if e.ht > 0.0 and e.ht < CamParams.HT_CAP - 0.5 and absf(e.hz - CamParams.HT_HORIZON) > 0.03:
+			if e.ht > 0.0 and e.ht < CamParams.HT_CAP - 0.5 and absf(e.hz - CamParams.HT_HORIZON) > near:
 				held = false
 			if e.ht == 0.0 and e.hz > CamParams.HT_HORIZON + 0.03:
 				held = false
@@ -2474,7 +2476,7 @@ func _tilt_rows() -> void:
 				boxed = false
 		var said: String = "; ".join(lines)
 		ok(level, "tilt, %s planet (radius %.0f): level at 0 and 2 body heights | %s" % [size, o.R, said])
-		ok(held, "tilt, %s planet: the horizon held at %.2f of the height, within 0.03, wherever the tilt is under its cap of %.0f" % [size, CamParams.HT_HORIZON, CamParams.HT_CAP])
+		ok(held, "tilt, %s planet: the horizon held at %.2f of the height, within %.3f, wherever the tilt is under its cap of %.0f" % [size, CamParams.HT_HORIZON, near, CamParams.HT_CAP])
 		ok(ground, "tilt, %s planet: ground still in the picture at %.0f body heights and below" % [size, float(TILT_GROUND[size])])
 		ok(boxed, "tilt, %s planet: the player's chest inside his still box, 0.05 of room, at every height" % size)
 	# the climb and the dive, on the small planet

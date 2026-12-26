@@ -33,6 +33,7 @@ func _rig(S: SimState, on: bool) -> SplitRig:
 	r.pile_calm = true
 	r.whole_body = true
 	r.finish_room = on
+	r.calm_brawl = false   # (its own check has the two together: calm_brawl_check.gd)
 	r.test_human_slot = -2
 	r.reset(S, VW, VH)
 	return r

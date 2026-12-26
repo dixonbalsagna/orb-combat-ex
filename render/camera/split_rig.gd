@@ -800,6 +800,12 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_fr_t = -100.0
 	_fr_at = -1
 	_fr_k = -1
+	_fr_open = CamParams.FR_IN
+	_fr_shut = fr_out
+	_cb_side = 0.0
+	_cb_way_t = -100.0
+	_cb_go = 0.0
+	_cb_s = 0.0
 	ht = 0.0   # (the height tilt starts level)
 	_ht_goal = 0.0
 	_ht_v = 0.0
@@ -4658,6 +4664,9 @@ func _wb_box(S: SimState, keep: Array, b, W: float, H: float, z: float) -> Vecto
 	y0 = minf(y0, lerpf(clampf(at, CamParams.WB_GROUND_Y0, CamParams.WB_Y0), CamParams.WB_Y0, back))
 	if _poc_roof.is_empty() and _poc_jug.is_empty():
 		y1 = minf(y1, lerpf(clampf(at, CamParams.WB_GROUND_Y1, CamParams.WB_Y1), CamParams.WB_Y1, back))
+	if _cb_on():
+		y0 = minf(y0, CamParams.CB_Y0)
+		y1 = maxf(y1, lerpf(y1, CamParams.CB_Y1, smoothstep(CamParams.CB_LOW0, CamParams.CB_LOW1, (float(b.y) - WorldTerrain.groundY(S, b.x, b.z)) / CamParams.BODY_H)))
 	y1 = maxf(y1, _wb_low_tick(keep, b, W, H))
 	var over: float = _wb_over(S, b, W, H, y1)
 	if over > y1:
@@ -4725,10 +4734,14 @@ func _wb_high_tick(S: SimState, b, W: float, H: float) -> float:
 
 ## pile-on-calm: the seats' still box up and down (opened to the keep box while a roof look holds).
 func _poc_sx0() -> float:
+	if _cb_on():
+		return lerpf(CamParams.CB_X0, CamParams.POC_STILL_X0, maxf(maxf(-_cb_go, -_cb_side), 0.0))
 	return CamParams.POC_TWO_X0 if _poc_two() else (CamParams.LUNGE_BOX_X0 if lunge_gentle > 0 else CamParams.POC_STILL_X0)
 
 
 func _poc_sx1() -> float:
+	if _cb_on():
+		return 1.0 - lerpf(CamParams.CB_X0, CamParams.POC_STILL_X0, maxf(maxf(_cb_go, _cb_side), 0.0))
 	return CamParams.POC_TWO_X1 if _poc_two() else (CamParams.LUNGE_BOX_X1 if lunge_gentle > 0 else CamParams.POC_STILL_X1)
 
 
@@ -4837,6 +4850,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_poc_ok = true
 		return
 	var keep: Array = _poc_keep_list()
+	_cb_tick(S, keep)
 	# the goal's zoom: what the kept bodies need (a seat near the middle, so a focus's distance counts twice), never tighter than a pair at
 	# POC_BASE_SPAN; not the aim's (that zooms for the whole pack and for speed)
 	var ad: float = CamParams.POC_TWO_SPAN if two else CamParams.POC_BASE_SPAN   # (two players: one size, whoever is near, so only the pair parting or coming together changes it)
@@ -5120,10 +5134,47 @@ func _fr_tick(S: SimState, seat: int) -> void:
 		new_blow = new_blow or k != _fr_k or at - _fr_at > CamParams.FR_SAME   # (a body held at the blow has its clock set again as it goes: the same blow)
 		_fr_at = at
 		_fr_k = k
-	if new_blow and time - _fr_t >= CamParams.FR_HOLD + fr_out:
+		_cb_way = signf(SimWrap.sdx(S.fighters[seat].x, f.x))
+		_cb_way_t = time
+	if new_blow and time - _fr_t >= CamParams.FR_HOLD + _fr_shut:
 		_fr_t = time
+		_fr_open = CamParams.CB_FR_IN if _cb_on() else CamParams.FR_IN   # (taken at the blow: the setting changed while it is open moves nothing)
+		_fr_shut = CamParams.CB_FR_OUT if _cb_on() else fr_out
 	var d: float = time - _fr_t
-	_fr = _smootherstep(clampf(d / CamParams.FR_IN, 0.0, 1.0)) * (1.0 - _smootherstep(clampf((d - CamParams.FR_HOLD) / fr_out, 0.0, 1.0)))
+	_fr = _smootherstep(clampf(d / _fr_open, 0.0, 1.0)) * (1.0 - _smootherstep(clampf((d - CamParams.FR_HOLD) / _fr_shut, 0.0, 1.0)))
+
+
+## calm-brawl: one player's own Pile-On picture under Reduce flashing, and only together with the room above a body sent up (without it a wider box would
+## lose such a body sooner).
+func _cb_on() -> bool:
+	return calm_brawl and flash_reduced and whole_body and finish_room and not reduced_motion and _horde and not _poc_two()
+
+
+## calm-brawl: whoever goes one way across for CB_GO at CB_GO_V or more has the far side of their box brought back, slowly (_cb_go, -1 to 1: which way and how far).
+func _cb_tick(S: SimState, keep: Array) -> void:
+	var v: float = 0.0
+	var me = null
+	if _cb_on():
+		for kb in keep:
+			if bool(kb[1]) and not kb[0] is Dictionary:
+				me = kb[0]
+				if _poc_at.has(kb[0].get_instance_id()):
+					v = SimWrap.sdx(float(_poc_at[kb[0].get_instance_id()].x), float(kb[0].x)) / DT
+				break
+	if absf(v) < CamParams.CB_GO_V:
+		_cb_s = 0.0
+	elif signf(v) == signf(_cb_s):
+		_cb_s += signf(v) * DT
+	else:
+		_cb_s = signf(v) * DT
+	_cb_go = move_toward(_cb_go, signf(_cb_s) if absf(_cb_s) >= CamParams.CB_GO else 0.0, DT / CamParams.CB_GO_IN)
+	var sent: bool = _cb_on() and time - _cb_way_t < CamParams.CB_SIDE_HOLD
+	var need: float = 0.0
+	if sent and me != null and _fr_k >= 0 and _fr_k < S.fighters.size():
+		var f = S.fighters[_fr_k]
+		var off: float = (SimWrap.sdx(me.x, f.x) + float(f.vx) * CamParams.CB_SIDE_LOOK) * _cb_way * _mz / vw   # (shares of the width, the way it goes)
+		need = clampf((off + 1.0 - CamParams.CB_X0 - CamParams.CB_SIDE_KEEP) / (CamParams.POC_STILL_X0 - CamParams.CB_X0), 0.0, 1.0)
+	_cb_side = move_toward(_cb_side, _cb_way * need, DT / (CamParams.CB_SIDE_IN if sent else CamParams.CB_GO_IN))
 
 
 ## many-above: an enemy that has left the picture by its top, feet and all, is listed with side 0, from where he is on the screen: in one view over its
@@ -5834,10 +5885,18 @@ var whole_body: bool = CamPlaces.piece("wholeBody")   # whole-body (CamParams.WB
 var many_above: bool = CamPlaces.piece("manyAbove")   # many-above (data/camera/swing.json pieces, off on main; docs/camera/pending/many-above): _above_marks
 var finish_room: bool = CamPlaces.piece("finishRoom")   # finish-room (CamParams.FR_*; data/camera/swing.json pieces, off on main; docs/camera/pending/finish-room): _fr_tick
 var fr_out: float = CamParams.FR_OUT   # ... the seconds it takes to shut
+var calm_brawl: bool = CamPlaces.piece("calmBrawl")   # calm-brawl (CamParams.CB_*; data/camera/swing.json pieces, off on main; docs/camera/pending/calm-brawl): _cb_on
+var _cb_go: float = 0.0         # ... how far the box gives way for a player who goes one way, signed
+var _cb_side: float = 0.0       # ... and for a body they have just sent up, the way it goes, signed; the last such blow
+var _cb_way: float = 0.0
+var _cb_way_t: float = -100.0
+var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
 var _fr: float = 0.0            # ... how far it is open, and when it last opened
 var _fr_t: float = -100.0
 var _fr_at: int = -1            # ... the last such blow's clock, and its body
 var _fr_k: int = -1
+var _fr_open: float = CamParams.FR_IN    # ... the seconds this one opens and shuts in
+var _fr_shut: float = CamParams.FR_OUT
 var _above: Dictionary = {}     # ... each body's "over the top" and since when: slot: [on, time]
 var _wb_now: Vector2 = Vector2.ZERO   # ... the player's box in force this tick, top and bottom, shares of the height (the checks read it)
 var _wb_low: float = 0.0        # ... how low his box is open for a followed body over him, and when that was last so

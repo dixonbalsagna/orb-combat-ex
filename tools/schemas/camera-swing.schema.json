@@ -20,6 +20,7 @@
         "manyAbove": { "type": "boolean" },
         "wholeBody": { "type": "boolean" },
         "finishRoom": { "type": "boolean" },
+        "calmBrawl": { "type": "boolean" },
         "pileOnCalm": { "type": "boolean" },
         "swingView": { "type": "boolean" },
         "peakLaunch": { "type": "boolean" },
