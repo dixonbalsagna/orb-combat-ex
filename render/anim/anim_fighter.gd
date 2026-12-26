@@ -6340,7 +6340,9 @@ func _finish_still(shv: Vector3) -> void:
 		if row.size() > 2:
 			curl = _fin_curl
 			if _fin_on == "across":
-				_ci_target = "gut"   # (under the ribs, so the body folds round the fist; an overhand keeps its own piece's: the head)
+				_ci_target = "gut"   # (under the ribs, so the body folds round the fist)
+			elif _fin_on == "downAway" or _fin_on == "spike":
+				_ci_target = "chest"   # (on the upper back, from above: the body folds under it with its head lowest)
 		for b in range(AnimRig.N):
 			q[b] = _fin_q[b]
 		hips = _fin_hips
