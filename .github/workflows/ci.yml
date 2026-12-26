@@ -923,6 +923,15 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/cover_water_check.gd'
       - name: Lake water (a ring with lakes draws water across the interior, in hard depth steps; none without lakes)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lake_water_check.gd'
+      - name: "A crater's own frame does no work that can wait, and nothing it leaves out is missed (blast_frame_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/blast_frame_check.gd'
+      - name: "... negative control (nothing waits: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/blast-frame-before.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/blast_frame_check.gd -- --as-before > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^FAIL .*frames took a crater' "$out"
       - name: Foreground line (the sight line over the marks kept by column is the store's own ground, asks few columns a read, makes no read while nothing changes, and holds through a rollback and a turn; about a minute)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/fore_line_check.gd'
       # Rendering's brawl budget (docs/rendering/pending/brawl-budget): a tile baked again after a mark is the whole bake, bit for bit; the second view's shadow read is the first view's own. Run on main's data; the last measured 18 of this job's 30.

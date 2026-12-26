@@ -93,6 +93,8 @@ var _dirs := PackedVector3Array()      # each building's planet point, as drawn
 var _touched: Dictionary = {}          # buildings this frame's events named or threw debris at (consume)
 var _owed: Dictionary = {}             # buildings still owed figures at their last visit (people on their way to it)
 var _yielded: bool = false              # the last frame's off-screen visits were put off (RenderLook.OFFSCREEN_YIELD)
+var _blast_wait: bool = false          # this frame dug a crater, and what can wait does (RenderLook.BLAST_WAIT)
+static var blast_wait: bool = RenderLook.BLAST_WAIT   # (the checks turn it off)
 var _moved_left: int = 0               # this frame's in-view visits left for buildings whose ground alone changed (RenderLook.VIEW_MOVED_N)
 var _later: Dictionary = {}            # buildings whose visit was put off (off the screen: the frame's VISIT_SPARE_US ran out; in view: VIEW_MOVED_N), oldest first
 var _moved_owed: Dictionary = {}       # ... of them, the ones whose ground changed meanwhile
@@ -1038,6 +1040,8 @@ func _settle(S: SimState) -> void:
 func _startle(S: SimState) -> void:
 	var R: float = RenderLook.STARTLE_R
 	var seen: Dictionary = {}
+	if _blast_wait and not _blows.is_empty():
+		return   # the next frame startles for both
 	if RenderLook.STARTLE_ONCE:
 		_startle_once(S, R)
 		_blows.clear()   # the same as below, each figure looked at once
@@ -1209,7 +1213,8 @@ func _refresh_begin(S: SimState, force: bool) -> Array:
 		_sweep_index(S)
 	all = all or _xs.size() != n
 	deferred = 0
-	_moved_left = RenderLook.VIEW_MOVED_N
+	_blast_wait = blast_wait and ground.dug_now and not _blast_wait   # never two running, so a run of craters can't starve them
+	_moved_left = 0 if _blast_wait else RenderLook.VIEW_MOVED_N
 	return [dirty, dchg, all, n, back]
 
 

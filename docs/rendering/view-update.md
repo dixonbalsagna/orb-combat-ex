@@ -114,3 +114,13 @@ The sweep's cost now follows what is in view and what changed, not the planet: 2
 | x4: the frame (p50 / p95) | 24.6 / 55.7 | 24.3 / 56.0 | 24.1 / 56.3 |
 
 The view's own cost falls by 2.5 ms at x4 (p50), and the building sweep by 2.4 ms of its 2.8. The whole frame hardly moves: its p50 falls by 0.5 ms at x4 and rises by 0.2 ms at x1, and its p95 doesn't fall. One run a mode can't separate that from noise, and why a 2.5 ms saving in the view doesn't reach the frame isn't traced.
+
+## The frame a crater opens (2026-12-25)
+
+A crater's frame is a brawl's heaviest: the match digs it, the marks are drawn and the bowl's tiles are made. Three kinds of work no longer add to it.
+
+- **Buildings whose ground alone changed wait one frame,** and so do the people the blow startles (`RenderLook.BLAST_WAIT`, `PlanetView._refresh_begin`, `_startle`). It never happens two frames running, so a run of craters can't hold them up. A building that was hit is set at once.
+- **The strip's rows aren't sent again for a crater World's store holds.** Such a crater writes no strip column, so the same bytes went to the graphics card each time. Only the crater texture goes up (`GroundField._upload`).
+- **The shore levels beside such a crater aren't walked again.** They come from the ground's and the water's columns, and it changes neither.
+
+`render/tools/blast_frame_check.gd` holds all three.

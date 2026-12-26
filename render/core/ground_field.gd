@@ -77,6 +77,8 @@ var held := PackedByteArray()        # per S.craters entry: 1 when World's store
 var _claimed: Dictionary = {}        # the store's crater records an entry has claimed (record index -> true)
 var dirty := PackedByteArray()       # columns whose ground changed since the props last looked
 var any_dirty: bool = false
+var dug_now: bool = false        # this update took a new crater (RenderLook.BLAST_WAIT)
+var rows_sent: int = 0           # uploads of the strip's rows (the checks)
 var full_rebuilds: int = 0           # for tests
 var _heat := PackedFloat32Array()
 var _far := PackedFloat32Array()     # rows 12 to 14
@@ -175,10 +177,14 @@ func update(S: SimState, heat: PackedFloat32Array, heat_changed: bool) -> bool:
 	var n: int = S.craters.size()
 	var shape: bool = false
 	var cchg: bool = false
+	var rows: bool = false   # the strip's rows changed: a crater World's store holds writes none of them, and only the crater texture goes up
+	dug_now = false
 	if n != _ncr or (n > 0 and (S.craters[0] != _first or S.craters[n - 1] != _last)):
 		if n > _ncr and (_ncr == 0 or S.craters[0] == _first):
 			for idx in range(_ncr, n):
 				_add(S, idx)
+				rows = rows or held[idx] == 0
+			dug_now = true
 			_ncr = n
 			_first = S.craters[0]
 			_last = S.craters[n - 1]
@@ -208,6 +214,7 @@ func update(S: SimState, heat: PackedFloat32Array, heat_changed: bool) -> bool:
 			if absf(cdata[idx * 4 + 2] - d) > 0.001:
 				cdata[idx * 4 + 2] = d
 				cchg = true
+				rows = true
 	var ns: int = S.slides.size()
 	if ns != _nsl or (ns > 0 and (S.slides[0] != _sl_first or S.slides[ns - 1] != _sl_last)):
 		if ns > _nsl and (_nsl == 0 or S.slides[0] == _sl_first):
@@ -217,6 +224,7 @@ func update(S: SimState, heat: PackedFloat32Array, heat_changed: bool) -> bool:
 			_sl_first = S.slides[0]
 			_sl_last = S.slides[ns - 1]
 			cchg = true
+			rows = true
 		else:
 			_heat = heat
 			rebuild(S)
@@ -224,8 +232,10 @@ func update(S: SimState, heat: PackedFloat32Array, heat_changed: bool) -> bool:
 	if S.rubble != _rubble_seen:
 		_rubble_depths(S)
 		cchg = true
+		rows = true
 	var moved := PackedInt32Array()   # columns whose ground or water changed, for the shore levels
 	if cchg or S.deform != _deform_seen:
+		rows = rows or S.deform != _deform_seen
 		var nc: int = SimConst.NC
 		# Only a run with a dirty column or a changed deform is walked column by column (the slices compare in the engine).
 		for c0 in range(0, nc, SHORE_CHUNK):
@@ -236,7 +246,8 @@ func update(S: SimState, heat: PackedFloat32Array, heat_changed: bool) -> bool:
 				if dirty[i] == 1 or S.deform[i] != _deform_seen[i]:
 					dirty[i] = 1
 					_g_col(S, i)
-					moved.append(i)
+					if S.deform[i] != _deform_seen[i]:   # (a shore level is the ground's and the water's alone: a crater the store holds moves neither here)
+						moved.append(i)
 		_deform_seen = S.deform.duplicate()
 		shape = true
 		any_dirty = true
@@ -252,7 +263,9 @@ func update(S: SimState, heat: PackedFloat32Array, heat_changed: bool) -> bool:
 					if S.water[i] != _water_seen[i]:
 						moved.append(i)
 	if not moved.is_empty():
+		var was: PackedFloat32Array = shore.duplicate()
 		_shore_near(S, moved)
+		rows = rows or shore != was
 	if scorched or other:
 		_scorch_seen = S.scorch.duplicate()
 		_water_seen = S.water.duplicate()
@@ -260,7 +273,7 @@ func update(S: SimState, heat: PackedFloat32Array, heat_changed: bool) -> bool:
 	if heat_changed:
 		_heat = heat
 	if shape or other:
-		_upload(S, cchg)
+		_upload(S, cchg, rows or other)
 	if scorched or heat_changed:
 		_upload_hot(S)
 	return shape
@@ -627,12 +640,14 @@ func _g_col(S: SimState, i: int) -> void:
 	g[i] = S.deform[i] - s
 
 
-func _upload(S: SimState, craters_changed: bool) -> void:
+func _upload(S: SimState, craters_changed: bool, rows: bool = true) -> void:
 	if craters_changed:
 		crater_gen += 1
-	var bytes: PackedByteArray = S.base.to_byte_array() + S.deform.to_byte_array() + g.to_byte_array() + S.scorch.to_byte_array() + S.water.to_byte_array() + _heat.to_byte_array() + lists.to_byte_array() + _far.to_byte_array() + S.crack.to_byte_array() + trench.to_byte_array() + S.rubble.to_byte_array() + rub_lo.to_byte_array() + rub_hi.to_byte_array() + shore.to_byte_array() + _zone.to_byte_array()
-	img.set_data(tw, ROWS * rpl, false, Image.FORMAT_RF, bytes)
-	tex.update(img)
+	if rows:
+		rows_sent += 1
+		var bytes: PackedByteArray = S.base.to_byte_array() + S.deform.to_byte_array() + g.to_byte_array() + S.scorch.to_byte_array() + S.water.to_byte_array() + _heat.to_byte_array() + lists.to_byte_array() + _far.to_byte_array() + S.crack.to_byte_array() + trench.to_byte_array() + S.rubble.to_byte_array() + rub_lo.to_byte_array() + rub_hi.to_byte_array() + shore.to_byte_array() + _zone.to_byte_array()
+		img.set_data(tw, ROWS * rpl, false, Image.FORMAT_RF, bytes)
+		tex.update(img)
 	if craters_changed:
 		cimg.set_data(LIST_W, 2, false, Image.FORMAT_RGBAF, cdata.to_byte_array())
 		ctex.update(cimg)

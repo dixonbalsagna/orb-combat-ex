@@ -873,6 +873,9 @@ const VIEW_MOVED_N: int = 24
 ## A frame whose in-view share above ran out (a blast's frame) leaves its visits off the screen for the next frame, never two frames running
 ## (PlanetView._visit_budgeted). Off the screen, so the picture is the same; off: as before.
 const OFFSCREEN_YIELD: bool = true
+## The frame a crater is dug is a brawl's heaviest (the match's own dig, the marks, the bowl's tiles). The buildings whose ground alone changed, and the
+## people its blows startle, wait for the next frame, never two running (PlanetView._refresh_begin, _startle). A building that was hit never waits.
+const BLAST_WAIT: bool = true
 const SWEEP_TILE_PAD: float = 640.0   # on the tile ground, past a building's own reach: what the finest tile's test allows the ground
 const SWEEP_PAD: float = 200.0
 const DRIFT_DEG_PER_MIN: float = 3.0

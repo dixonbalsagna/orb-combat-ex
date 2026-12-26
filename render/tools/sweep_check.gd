@@ -35,6 +35,7 @@ func _initialize() -> void:
 	# World's WorldPin.oldOpening() does the same for its checks; the clear opening has its own check, sim/world/tools/touch_clear_check.gd.
 	WorldPlanet.cfg()["touchClear"] = 0.0
 	WorldPlanet.forget()
+	PlanetView.blast_wait = false   # a crater's frame leaves what can wait for the next one, and the twin, which visits every building, doesn't: blast_frame_check holds that rule
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ticks="):
 			ticks = int(a.substr(8))
