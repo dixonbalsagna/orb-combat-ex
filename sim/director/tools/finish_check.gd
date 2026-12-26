@@ -1291,6 +1291,9 @@ func _keptRow() -> void:
 	var n: int = int(DirFinish.cfg().landing.stopTicks[1])
 	var tally: Dictionary = {}
 	var bad: Array = []
+	var flurry: bool = SimHorde.data().blow.flurry.enabled
+	SimHorde.data().blow.flurry.enabled = true
+	var stamped: Array = []   # an X pressed in the stop: the ticks between its press and the press the flurry counts from (0, or a steady pace lands half blows)
 	for what in ["X", "Y", "B", "flick", "B held on", "X before the blow", "B then X", "a shot"]:
 		tally[what] = 0
 		for j in range(1, n + 1):
@@ -1324,7 +1327,12 @@ func _keptRow() -> void:
 						i.rsRelease = since == j + 2
 						i.rsDir = SimStrikeRead.LEFT
 						i.rsAim = 16
-			var r: Dictionary = _feel(S, soil, 5.0, 1.0, play, 80)
+			var at: Dictionary = {}
+			var each := func(S2: SimState, r2: Dictionary, t: int) -> void:
+				at[t] = S2.tick
+				if what == "X" and not (r2.starts as Array).is_empty() and t == int(r2.starts[0][0]) + 1:
+					stamped.append(DirHorde._tg(S2.fighters[0], DirHorde.P_F) - 1 - int(at[int(r2.hit) + j + 1]))
+			var r: Dictionary = _feel(S, soil, 5.0, 1.0, play, 80, true, each)
 			var due: int = int(r.hit) + n
 			if what in ["B", "flick", "B held on", "B then X"]:
 				due = maxi(due, int(r.hit) + j + hold)
@@ -1337,6 +1345,8 @@ func _keptRow() -> void:
 			else:
 				bad.append([what, j, r.hit, r.left, r.starts, r.shots])
 	_ok(bad.is_empty(), "pressed on each of the stop's %d ticks, and before the blow: thrown on the tick the stop ends, or at the button's own release %s %s" % [n, str(tally), str(bad.slice(0, 4))])
+	_ok(stamped.size() == n and stamped.all(func(d): return d == stamped[-1]) and absi(int(stamped[-1])) <= 1, "an X pressed in the stop counts for the flurry from its press, not from the stop's end: the ticks between, by the stop's tick, %s" % str(stamped))
+	SimHorde.data().blow.flurry.enabled = flurry
 
 
 ## A hit on the striker ends the stop at once: the body goes on that tick, and what was pressed is thrown. A dodge or a guard frees the striker at once, the

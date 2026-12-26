@@ -550,6 +550,8 @@ static func keepPress(S: SimState, A, w: int, big: bool) -> void:
 		DirHorde._ts(A, DirHorde.T_KDIR, DirHorde._kdirNow(A))
 		DirHorde._chargeStart(S, A, big)
 		return
+	if w == 1:
+		DirHorde._keptLight(S, A)   # the flurry counts from this press, not from the hold's end: a steady pace stays whole
 	A.hd.buf = w
 	DirHorde._ts(A, DirHorde.T_KBUF, DirHorde._kdirNow(A))
 	DirHorde._ts(A, DirHorde.T_FLICK, 0)

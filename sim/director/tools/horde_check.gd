@@ -2074,7 +2074,8 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 			var A = S.fighters[s]
 			var Mk = S.fighters[S.horde.mark[s]]
 			was.append([A.out, DirHorde.hasTarget(A), int(S.horde.mark[s]), A.hd.buf, DirHorde._tg(A, DirHorde.T_BLOW), DirHorde._tg(A, DirHorde.T_FLICK),
-					A.x, A.y, DirHorde._tg(A, DirHorde.T_GO), DirBands.dist(A, Mk), Mk.x, Mk.y, A.hd.taken, DirHorde._tg(A, DirHorde.T_HOLD)])
+					A.x, A.y, DirHorde._tg(A, DirHorde.T_GO), DirBands.dist(A, Mk), Mk.x, Mk.y, A.hd.taken, DirHorde._tg(A, DirHorde.T_HOLD),
+					DirFinish.holding(A) and DirHorde._tg(A, DirFinish.F_HK) & 1 != 0, DirHorde._tg(A, DirHorde.T_KBUF)])   # (14 and 15: a press kept in a finish's stop, and its direction)
 		for s in range(2):
 			S.fighters[s].hp = S.fighters[s].maxhp
 		var pre: Array = []   # every body where it stood before the step: a press's choice is made on those, and the tick's moves come after it
@@ -2110,8 +2111,9 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 			if not moved and cs.is_empty():
 				continue
 			var i: SimIntent = ins[s]
-			var pressed: bool = i.light or i.heavy or i.sig or i.rsStart or _released(S, s)   # (a held B or stick strike is pressed at its release: section 5's charge)
-			var pointed: bool = pressed and (i.rsStart or Vector2(i.mx, i.my).length() > 0.5 or _released(S, s))   # (a held stick strike points with its press's direction at its release)
+			var late: bool = w[14] and not DirFinish.holding(A)   # a press made in a finish's stop acts on the tick the stop ends, as if made then (rulings-2026-12-20 section 2a)
+			var pressed: bool = i.light or i.heavy or i.sig or i.rsStart or _released(S, s) or late   # (a held B or stick strike is pressed at its release: section 5's charge)
+			var pointed: bool = pressed and (i.rsStart or Vector2(i.mx, i.my).length() > 0.5 or _released(S, s) or (late and int(w[15]) > 0))   # (a held stick strike points with its press's direction at its release)
 			var bad: String = "silent" if cs.is_empty() else ""
 			var curHas: bool = w[1]
 			var cur: int = w[2]

@@ -1359,6 +1359,14 @@ static func _pressed(A, first: int, last: int) -> void:
 		_fs(A, P_L, last + 1, P_N)
 
 
+## Seat A's light is kept behind the blow in hand (h.buf still the one kept before it): in a kept light's place it keeps that one's first press's tick.
+static func _keptLight(S: SimState, A) -> void:
+	if _flurryOn():
+		if A.hd.buf != 1:
+			_fs(A, P_KF, S.tick + 1, P_N)
+		_fs(A, P_KL, S.tick + 1, P_N)
+
+
 ## The share a light of A's counts on body M (1, or flurry.worth), pressed first and last on these ticks.
 static func _flurry(S: SimState, A, M, first: int, last: int) -> float:
 	if not _flurryOn() or A == null or A.hd == null or A.hd.kind != 0:
@@ -1456,10 +1464,8 @@ static func takes(S: SimState, A, kind: String) -> bool:
 			DirFinish.keepPress(S, A, w, big)   # section 2a: in a finish's hold, kept until it ends
 			return true
 	if h.at != 0:
-		if w == 1 and _flurryOn():   # the flurry's: a light kept in a kept light's place keeps its first press's tick
-			if h.buf != 1:
-				_fs(A, P_KF, S.tick + 1, P_N)
-			_fs(A, P_KL, S.tick + 1, P_N)
+		if w == 1:
+			_keptLight(S, A)
 		h.buf = w   # a blow is on its way: this press is kept, one deep (a second replaces it)
 		if targetOn():
 			_ts(A, T_FLICK, _flickPick(S, A) + 1 if DirStick.asking and not (DirFinish.on(S) and DirFinish.keeps(S, A, w, _kdirNow(A), -1) >= 0) else 0)   # (section 2a: a flick that would finish the target points at nobody else) a kept flick picks its body as it is made (Game Design, 2026-12-09); a kept face press, nobody
@@ -1487,12 +1493,14 @@ static func _blast(S: SimState, A, kind: int) -> void:
 
 ## A press kept through a finish's hold (section 2a), thrown as if it were made now: its own direction, and whomever it would choose on this tick.
 static func _throwKept(S: SimState, A, w: int) -> void:
+	var pf: int = _tg(A, P_KF) - 1 if w == 1 else -1   # when it was pressed (the flurry's)
+	var pl: int = _tg(A, P_KL) - 1 if w == 1 else -1
 	var kd: int = _tg(A, T_KBUF)
 	_ts(A, T_KDIR, kd)
 	_ts(A, T_KBUF, 0)
 	var was: bool = DirStick.asking
 	DirStick.asking = kd > 0
-	_throw(S, A, w, -1, -1, kd - 1)
+	_throw(S, A, w, pf, pl, kd - 1)
 	DirStick.asking = was
 
 
