@@ -1814,6 +1814,7 @@ Boxes came and went as fast as their reasons did: the list's line changing put t
 - A change of the player's own settings takes effect at once.
 - A body, a thrown fighter, the other player's list, or something that would lie on the box takes it at once, as before.
 - **The box beside the map** keeps its **place and size** for its time when the list no longer has lines for it (a teaching line came), and is not offered again until it has been away 1.5 s: the lines go under the button row meanwhile.
+- **A list comes back only where all of it is clear.** While it is off the screen it is judged whole, with its box beside the map, even if that box has a tick of its own time away left. Judged without it, the list came back with it, over a body, and was cut on the next picture.
 - **A box that stays stays true.** The held box's lines are today's first lines, placed by the same code as ever, and the column does not repeat them. Its place and height are kept; if today's words are longer than the ones it was cut to, it widens for them rather than lose a line (the one change of size allowed). A stance row that is held or easing out is drawn from the model as it is now, so the Transform chip is gone the moment the form is; a row that was the chip alone goes at once.
 - One exception: the warning of a swing from behind does not wait its turn (it is said three times a run, and late is useless).
 

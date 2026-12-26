@@ -203,6 +203,7 @@ func _run() -> void:
 	await _legend_away_rules()
 	await _no_blink_rules()
 	await _held_true_rules()
+	await _back_whole_rules()
 	await _light_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
@@ -1708,6 +1709,68 @@ func _no_blink_rules() -> void:
 
 
 # --- A box that stays must stay true (docs/ui/hud-spec.md 104): the box beside the map is held past its lines, and the stance row past its own reason; what they say is what the buttons do now.
+
+## A list kept away by a body is judged as the list that would come back: whole, with its box beside the map. Judged short, it came back over the body and was cut on the next picture, again every 1.5 s.
+func _back_whole_rules() -> void:
+	var was: Dictionary = {}
+	for f in ["legend_clear", "legend_quiet", "planet_map", "minimal_hud", "guide_column", "pile_on_teaching"]:
+		was[f] = UiData.feature(f)
+	for f in ["legend_clear", "planet_map", "guide_column"]:
+		UiData.set_feature(f, true)
+	for f in ["legend_quiet", "minimal_hud", "pile_on_teaching"]:
+		UiData.set_feature(f, false)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var m: UiFighterModel = hud.hub.model(0)
+	m.ai = false
+	hud.hub.model(1).ai = true
+	hud.set_option("control_hints", "always")
+	hud.set_option("planet_map", "auto")
+	var vp: Vector2 = hud.layout.vp
+	var tall: float = vp.y * 0.11
+	var away := Vector2(vp.x * 0.5, vp.y * 0.55)
+	var spot: Array = [away, away]
+	hud.anchor_fn = func(slot: int) -> Dictionary: return {"pos": spot[slot], "h": tall, "visible": true}
+	hud.planet_map_fn = func(): return {"tick": 0, "seed": 1, "marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}], "paths": [], "calls": []}
+	var run := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+			await process_frame
+	await run.call(120)
+	var at: Array = hud._legend_at(m, 0)
+	var whole: Rect2 = UiHints.screen_box(m, at[0], hud.layout.s, at[1])
+	var bare: Dictionary = (at[1] as Dictionary).duplicate()
+	bare.erase("beside")
+	var short: Rect2 = UiHints.screen_box(m, at[0], hud.layout.s, bare)
+	# A body just right of where the short list ends, level with it: clear of the short one, under the whole one.
+	var between := Vector2(short.end.x + 8.0 * hud.layout.s + 2.0 + tall * 0.5, short.get_center().y)
+	var body: Rect2 = UiHints.body_box({"pos": between, "h": tall}, vp).grow(8.0 * hud.layout.s)
+	_ok(whole.size.y > 0.0 and short.size.y > 0.0 and whole.intersects(body) and not short.intersects(body), "no blink: there is a place clear of the short list and under the whole one (short %s, whole %s, body %s)" % [str(short), str(whole), str(body)])
+	spot[0] = short.get_center()
+	await run.call(3)
+	_ok(hud._l_hints[0].sig == null, "no blink: a body on the list takes it away")
+	spot[0] = between
+	var up := 0
+	var ups: PackedInt32Array = []
+	for f in range(480):
+		await run.call(1)
+		if hud._l_hints[0].sig != null:
+			up += 1
+		elif up > 0:
+			ups.append(up)
+			up = 0
+	_ok(ups.is_empty(), "no blink: a list kept away past a body is never up for a moment and cut again (cut %d times in eight seconds, up for %s ticks)" % [ups.size(), str(ups)])
+	spot[0] = away
+	await run.call(300)
+	_ok(hud._l_hints[0].sig != null, "no blink: it is back once the body is gone")
+	hud.queue_free()
+	await process_frame
+	for f in was:
+		UiData.set_feature(f, was[f])
+
 
 func _held_true_rules() -> void:
 	var was: Dictionary = {}

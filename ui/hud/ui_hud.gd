@@ -6389,13 +6389,15 @@ func _lists_apart(sigs: Array) -> void:
 
 
 ## What a seat's legend is planned with: the options, whether it is the compact one, its columns, and for a full one the room beside the planet map.
-func _legend_o(m: UiFighterModel, slot: int) -> Dictionary:
+## `back`: the list is off the screen and this is for the place it would come back to. It is judged whole, with its box beside the map, though that box's own time away may have a tick left to run: a list judged without it
+## comes back with it, over a body, and is cut on the next picture.
+func _legend_o(m: UiFighterModel, slot: int, back: bool = false) -> Dictionary:
 	var o: Dictionary = _o()
 	o["legend_compact"] = _legend_compact(m)
 	o["legend_columns"] = _legend_columns(slot)
 	var up: Rect2 = layout.guide_beside[slot]
 	var side: Dictionary = _box_side[clampi(slot, 0, 1)]
-	if up.size.y > 0.0 and not bool(o["legend_compact"]) and not (m.form_shown and layout.form[slot].intersects(up)) and (bool(side["on"]) or float(side["gone"]) >= LEGEND_AWAY):
+	if up.size.y > 0.0 and not bool(o["legend_compact"]) and not (m.form_shown and layout.form[slot].intersects(up)) and (back or bool(side["on"]) or float(side["gone"]) >= LEGEND_AWAY):
 		o["beside"] = up
 	if bool(_side_held[clampi(slot, 0, 1)]):
 		o["beside_keep"] = _side_kept[clampi(slot, 0, 1)]
@@ -6448,7 +6450,7 @@ func _legend_covers(m: UiFighterModel) -> bool:
 					bodies.append(bb)
 					near = near or bb.intersects(hr) or bb.intersects(layout.guide_beside[s])   # a body outside the column cannot be under the box at home
 		if near or bool(_lc_hide[s]) or float(_lc_dx[s]) != 0.0:
-			box = UiHints.screen_box(m, hr, layout.s, _legend_o(m, s))
+			box = UiHints.screen_box(m, hr, layout.s, _legend_o(m, s, not bool(_box_list[s]["on"])))
 	if box.size.x <= 0.0:
 		bodies = []   # nothing near it and nothing to undo, or nothing to draw: every place counts as clear
 	var dx: float = float(_lc_dx[s])
