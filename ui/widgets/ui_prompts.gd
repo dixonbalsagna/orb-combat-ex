@@ -36,8 +36,7 @@ static func has_content(m: UiFighterModel, prompts_on: bool, touch: bool = false
 
 ## The redraw key for the row.
 static func sig(m: UiFighterModel, prompts_on: bool, touch: bool = false, preset: String = "") -> Array:
-	var fade: int = int(clampf((STANCE_SHOW - m.stance_prompt_t) * 4.0, 0.0, 4.0)) if (not prompts_on and not touch) else 4
-	return [m.stance_kind, m.device, prompts_on, touch, stance_visible(m, prompts_on), fade, m.avail["transform"], int(m.hold["transform"] * 30.0), preset, m.form_shown, m.form_loud]
+	return [m.stance_kind, m.device, prompts_on, touch, stance_visible(m, prompts_on), m.avail["transform"], int(m.hold["transform"] * 30.0), preset, m.form_shown, m.form_loud]
 
 
 ## The chips of the row, in order, as {name, rect, kind, i or act, gw, h, y, gap}: the geometry that both draw and touch_rects
@@ -46,7 +45,8 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Arr
 	var out: Array = []
 	var touch: bool = bool(o.get("touch", false))
 	var prompts_on: bool = bool(o.get("prompts", false))
-	if rect.size.y <= 0.0 or not has_content(m, prompts_on, touch):
+	var held: bool = bool(o.get("held", false))   # the HUD keeps the row for its time, or eases it out: the stances stay, whatever else is true now is what is drawn
+	if rect.size.y <= 0.0 or not (held or has_content(m, prompts_on, touch)):
 		return out
 	var style: String = str(o.get("glyph_style", "neutral"))
 	var preset: String = UiHints.preset_id(m, o)
@@ -58,7 +58,7 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Arr
 		h = ((rect.size.y - gap) * 0.5 - 4.0) if grid else (rect.size.y - 4.0)
 	var y: float = rect.position.y + rect.size.y * 0.5
 	var x: float = rect.position.x if left else rect.end.x
-	if touch or stance_visible(m, prompts_on):
+	if touch or held or stance_visible(m, prompts_on):
 		# The room the stance chips may take leaves the weight mark and, when it is wanted, the short Transform chip their places.
 		var reserve: float = h + 4.0 + gap
 		if (prompts_on or m.form_loud) and not touch and not m.form_shown and bool(m.avail["transform"]):
@@ -80,7 +80,7 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Arr
 			out.append({"name": "stance_%d" % i, "kind": "stance", "i": i, "gw": gw, "glyph": show_glyph, "tier": tier, "h": h, "y": y, "gap": gap, "rect": Rect2(cx, y - h * 0.5 - 2.0, cw, h + 4.0)})
 			x += (cw + gap) if left else -(cw + gap)
 	# The weight mark beside the stance ring (light or heavy, sticky). It comes before the hold prompts: it is a read, they are a reminder.
-	if not touch and stance_visible(m, prompts_on):
+	if not touch and (held or stance_visible(m, prompts_on)):
 		var ww: float = h + 4.0
 		var used: float = (x - rect.position.x) if left else (rect.end.x - x)
 		if used + ww <= rect.size.x:
@@ -160,7 +160,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, s: float, o: Di
 	var prompts_on: bool = bool(o.get("prompts", false))
 	var style: String = str(o.get("glyph_style", "neutral"))
 	var preset: String = UiHints.preset_id(m, o)
-	var fade: float = 1.0 if (prompts_on or touch) else clampf((STANCE_SHOW - m.stance_prompt_t) * 4.0, 0.0, 1.0)
+	var fade: float = 1.0   # the HUD eases the whole row in and out (BOX_EASE)
 	UiText.no_outline = true
 	for c in chips:
 		var r: Rect2 = c["rect"]

@@ -77,6 +77,7 @@ const BANNER_READ_MIN := 1.0   # a wave banner is held back only until it has be
 const BEHIND_SECONDS := 1.5          # how long the behind-you hint stays, still, against every other line
 const BEHIND_COUNTS_AFTER := 1.0     # it counts toward the first three only once it has been up this long
 const BEHIND_TAUGHT := 3          # a run's first warned swings from behind that say what to do (first-five-minutes item 7)
+var swing_behind: Dictionary = {}   # a body swinging from behind: its slot to the clock time its arrow is shown at once until (UiMany.eased)
 var _behind_n: Array = [0, 0]   # how many each seat has been taught this run
 var _behind_pending: Array = [false, false]   # a behind-you hint is up and not yet counted
 var _behind_up: Array = [0.0, 0.0]   # how long the pending hint has been up
@@ -1314,6 +1315,8 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 				banner = {"text": UiData.fmt("prompt.horde_wave_cleared", {"n": cleared}), "col": UiLook.INK, "dur": 2.4, "age": 0.0, "cover": true, "hs": 0}
 		"horde_wind":
 			# A pack body winds up a swing; "behind" says it comes from behind. The first BEHIND_TAUGHT of a run say what to do, in the legend's teaching row of the seat it is aimed at (text P1 or P2).
+			if str(d.get("source", "")) == "behind":
+				swing_behind[int(d.get("actor", -1))] = t_now + BEHIND_SECONDS
 			if str(d.get("source", "")) == "behind" and UiData.feature("pile_on_teaching"):
 				var seat: int = str(d.get("text", "")).substr(1).to_int() - 1
 				if seat >= 0 and seat < models.size() and seat < 2 and not models[seat].ai and int(_behind_n[seat]) < BEHIND_TAUGHT and not bool(_behind_pending[seat]):
@@ -1358,6 +1361,7 @@ func _horde_open() -> void:
 		horde = {"wave": 0, "present": {0: true}, "pack": {}, "down": {}, "end": ""}
 		_behind_n = [0, 0]
 		_behind_pending = [false, false]
+		swing_behind = {}
 
 
 ## Which of a horde run's bodies are in it, by slot (the two seats, then the pack's places and flight slots), from the sim's own state (UiSimBridge, every patch). Cues mark only changes, so a run that starts with both players in sends
@@ -2015,6 +2019,9 @@ func advance(dt: float) -> void:
 			sim_pause_kind = ""
 			sdt = dt
 	t_now += sdt
+	for k in swing_behind.keys():
+		if t_now >= float(swing_behind[k]):
+			swing_behind.erase(k)
 	for bs in range(2):
 		if bool(_behind_pending[bs]):
 			var bm: UiFighterModel = model(bs)

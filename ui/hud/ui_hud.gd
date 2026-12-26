@@ -215,7 +215,9 @@ var _l_you: UiLayer
 const LEGEND_HOLD := 3.0
 const LEGEND_REST := 2.0
 const LEGEND_FADE := 1.0
-const LEGEND_CLEAR_HOLD := 0.6   # legend_clear: a legend that was cut for a body, or that has a better place to go, waits until that place has been clear this long, so it cannot blink
+const LEGEND_CLEAR_HOLD := 1.0   # legend_clear: a legend that was cut for a body, or that has a better place to go, waits until that place has been clear this long, so it cannot blink
+const BOX_STAY := 1.5       # no box blinks: a list, the box beside the map and the stance row, once on, stay this long unless a body is really behind them
+const BOX_EASE := 0.3       # the stance row and the numbered arrows ease in and out over this long
 const LEGEND_AWAY := 1.5         # legend_clear and lists_apart: a list that has gone stays gone at least this long, however soon the way is clear: under steady traffic it must not come and go by itself
 var _lc_since: Array = [1.0e9, 1.0e9]  # seconds since this player's list was last taken off the screen for a body
 const LEGEND_SLACK := 16.0       # legend_clear: px (scaled) kept beyond a body when a new place is taken, so a body that trembles there does not cover it again
@@ -876,6 +878,8 @@ func set_option(key: String, value) -> void:
 			_touch_ui_t = _t
 	var changed: bool = not opts.has(key) or opts[key] != value
 	opts[key] = value
+	if changed:
+		_boxes_reset()   # the player's own change takes effect at once: no box waits out its time for it
 	if key == "performance_chosen":
 		UiSettings.perf_chosen = bool(value)
 	elif key == "performance" and bool(opts.get("performance_chosen", false)) and changed:
@@ -1151,11 +1155,11 @@ func _update_layers() -> void:
 			elif UiData.feature("minimal_hud"):
 				chips = UiSplit.chips_off_bodies(layout, chips, _anchors, _chip_big)   # nothing over a body, a launched one included
 		# The bodies the camera left out of the frame (more than two in the fight): one steady marker each (not a horde match's away places).
-		_many_marks = UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip(), _many_avoid(chips)), _many_keep, _t))
+		_many_marks = UiMany.eased(UiSplit.chips_off_map(layout, UiMany.held(UiMany.marks(layout, _split, _many_skip(), _many_avoid(chips)), _many_keep, _t)), _many_fade, _dt, hub.swing_behind)
 	else:
 		_chip_big = false
 		_inc_keep = [null, null]
-		_many_marks = UiMany.held([], _many_keep, _t) if not _many_keep.is_empty() else []
+		_many_marks = UiMany.eased(UiMany.held([], _many_keep, _t) if not _many_keep.is_empty() else [], _many_fade, _dt, hub.swing_behind)
 	_l_many.update_sig(UiMany.sig(_many_marks, hub) if (not _many_marks.is_empty() and _lb < 0.5) else null)
 	# The beam struggle's tug of war: between the two fighters' hands while one is on (UiTug); nothing otherwise.
 	if not UiData.feature("minimal_hud") and not UiData.beam_trial() and not hub.tug.is_empty() and anchor_fn.is_valid() and _lb < 0.5:   # the beam trial: nothing of UI's between the fighters; the knot on the beams is the reading (VFX)
@@ -1203,6 +1207,7 @@ func _update_layers() -> void:
 	# Who is the player (YOU), and the control legend: it shows for 12 s from the match start, or from the moment a fighter became human.
 	if hub.t_now < _prev_clock:
 		_match_no += 1
+		_boxes_reset()
 		_hint_t0 = [_full_from(0, 0.0), _full_from(1, 0.0)]
 		for g in _legend_g + _you_g:
 			g["on"] = false
@@ -1238,7 +1243,7 @@ func _update_layers() -> void:
 				if not (ea.is_empty() and UiData.feature("minimal_hud")):   # the label over the head is cut under minimal_hud; the arrow at the screen's edge (the fighter is off screen) is not
 					you_sig.append([m.slot, m.you_label, int(ap.x * 0.5), int(ap.y * 0.5), int(float(an.get("h", 0.0)) * 0.5), int(float(yk["a"]) * 10.0), bool(an.get("visible", true)), bool(yk["compact"]), m.aura.to_html(false), int((ea.get("pos", Vector2.ZERO) as Vector2).x * 0.5), int((ea.get("pos", Vector2.ZERO) as Vector2).y * 0.5)])
 			_quiet_step(m)
-			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or bool(_quiet_on[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
+			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or _quiet_takes(m, _box_list[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
 			var lsig = null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) + [int(_lc_dx[clampi(m.slot, 0, 1)])] if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null
 			if m.slot < 2:
 				list_sig[m.slot] = lsig
@@ -1246,7 +1251,7 @@ func _update_layers() -> void:
 				_l_hints[m.slot].update_sig(lsig)
 	_lists_apart(list_sig)
 	for s in mini(2, hub.models.size()):
-		_l_hints[s].update_sig(list_sig[s])
+		_l_hints[s].update_sig(_list_gate(hub.models[s], list_sig[s]))
 	_l_you.update_sig(you_sig if not you_sig.is_empty() else null)
 	_update_inset()
 	_join_step(hub.t_now - _join_prev_t, _dt)
@@ -1263,7 +1268,11 @@ func _update_layers() -> void:
 		if m.slot < _l_prompts.size():
 			_prompt_give_way(m, touch_on)
 			var under_list: bool = (_l_hints[m.slot] as UiLayer).sig != null and layout.hints[m.slot].intersects(layout.prompts[m.slot])   # the lifted list takes the row's spot and names the same buttons
-			_l_prompts[m.slot].update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o()))  if (not under_list and not _row_out[m.slot] and UiPrompts.has_content(m, prompts_on, touch_on) and not _remote(m.slot) and not hub.horde_away(m.slot) and layout.prompts[m.slot].size.y > 0.0 and not (m.slot == 1 and not _join_note.is_empty()) and not bool(_quiet_on[clampi(m.slot, 0, 1)])) else null)
+			var row_cut: bool = under_list or _row_out[m.slot] or _remote(m.slot) or hub.horde_away(m.slot) or layout.prompts[m.slot].size.y <= 0.0 or (m.slot == 1 and not _join_note.is_empty()) or m.ai
+			var row_want: bool = not row_cut and UiPrompts.has_content(m, prompts_on, touch_on) and not bool(_quiet_on[clampi(m.slot, 0, 1)])
+			if bool(_quiet_on[clampi(m.slot, 0, 1)]) and not hub.tug.is_empty() and str(hub.tug.get("end", "")) == "":
+				row_cut = true   # a beam struggle: at once
+			_row_gate(m, UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) if row_want else null, row_cut)
 		_l_pause.update_sig([layout.pause_btn, layout.touch_ui] if layout.pause_btn.size.y > 0.0 else null)
 	_update_form(reduced)
 	_update_launch()
@@ -6385,8 +6394,11 @@ func _legend_o(m: UiFighterModel, slot: int) -> Dictionary:
 	o["legend_compact"] = _legend_compact(m)
 	o["legend_columns"] = _legend_columns(slot)
 	var up: Rect2 = layout.guide_beside[slot]
-	if up.size.y > 0.0 and not bool(o["legend_compact"]) and not (m.form_shown and layout.form[slot].intersects(up)):
+	var side: Dictionary = _box_side[clampi(slot, 0, 1)]
+	if up.size.y > 0.0 and not bool(o["legend_compact"]) and not (m.form_shown and layout.form[slot].intersects(up)) and (bool(side["on"]) or float(side["gone"]) >= LEGEND_AWAY):
 		o["beside"] = up
+	if bool(_side_held[clampi(slot, 0, 1)]):
+		o["beside_keep"] = _side_kept[clampi(slot, 0, 1)]
 	return o
 
 
@@ -6937,6 +6949,120 @@ func touch_target_at(p: Vector2) -> Dictionary:
 var _row_out: Array = [false, false]
 
 
+## No box blinks (docs/ui/hud-spec.md, "No box blinks"): whatever takes it away or brings it back, a box that is on stays BOX_STAY and one that has gone stays away
+## LEGEND_AWAY. A body really behind it takes it at once. One record a seat for the list, the box beside the map and the stance row: {on, up, gone, a}.
+var _box_list: Array = [_box_new(), _box_new()]
+var _box_side: Array = [_box_new(), _box_new()]
+var _box_row: Array = [_box_new(), _box_new()]
+var _side_kept: Array = [{}, {}]     # where the box beside the map was, how big and how many lines, held until it has had its time
+var _row_held: Array = [false, false]   # the stance row is drawn past its own reason to be up (or easing out): from the model as it is now
+var _row_stances: Array = [false, false]   # it had its stances when last wanted (without them it is the Transform chip alone)
+var _side_held: Array = [false, false]
+var _side_seen: Array = [null, null]   # the list's signature the lines beside the map were last worked out for
+var _many_fade: Array = []           # UiMany.eased: the arrows on the screen and how far in each is
+
+
+static func _box_new() -> Dictionary:
+	return {"on": false, "up": 0.0, "gone": 1.0e9, "a": 0.0}
+
+
+func _boxes_reset() -> void:
+	_box_list = [_box_new(), _box_new()]
+	_box_side = [_box_new(), _box_new()]
+	_box_row = [_box_new(), _box_new()]
+	_side_kept = [{}, {}]
+	_side_held = [false, false]
+	_side_seen = [null, null]
+	_many_fade = []
+
+
+## One step of a box's record: it is on when `want` and it has been away long enough (`urgent` does not wait). `cut`: gone at once. Otherwise a box that is no longer wanted stays its time.
+func _box_step(b: Dictionary, want: bool, cut: bool, urgent: bool = false) -> bool:
+	if not bool(b["on"]):
+		b["gone"] = float(b["gone"]) + _dt
+		if want and not cut and (urgent or float(b["gone"]) >= LEGEND_AWAY):
+			b["on"] = true
+			b["up"] = 0.0
+		return bool(b["on"])
+	b["up"] = float(b["up"]) + _dt
+	if cut or (not want and float(b["up"]) >= BOX_STAY):
+		b["on"] = false
+		b["gone"] = 0.0
+	return bool(b["on"])
+
+
+## Whether the idle quiet (nothing has changed) may take a box now: never before its time. A beam struggle's cut does not wait.
+func _quiet_takes(m: UiFighterModel, b: Dictionary) -> bool:
+	if not bool(_quiet_on[clampi(m.slot, 0, 1)]):
+		return false
+	if not hub.tug.is_empty() and str(hub.tug.get("end", "")) == "":
+		return true
+	return not (bool(b["on"]) and float(b["up"]) < BOX_STAY)
+
+
+## A line that warns of a swing from behind does not wait its turn.
+func _urgent_line(m: UiFighterModel) -> bool:
+	return m.teach_left > 0.0 and m.teach == UiData.t("prompt.horde_behind_hint")
+
+
+## The list and the box beside the map, after every other rule has had its say: `lsig` is what the list would show, null for none.
+func _list_gate(m: UiFighterModel, lsig):
+	var s: int = clampi(m.slot, 0, 1)
+	if not _box_step(_box_list[s], lsig != null, lsig == null, _urgent_line(m)):
+		_box_step(_box_side[s], false, true)
+		_side_kept[s] = {}
+		_side_held[s] = false
+		_side_seen[s] = null
+		return null
+	# The box beside the map: whether the list has lines for it now, worked out only when the list changes.
+	var key: Array = [lsig, bool((_box_side[s] as Dictionary)["on"]) or float((_box_side[s] as Dictionary)["gone"]) >= LEGEND_AWAY]
+	if _side_seen[s] != key:
+		_side_seen[s] = key
+		var at: Array = _legend_at(m, s)
+		(at[1] as Dictionary).erase("beside_keep")
+		var p: Dictionary = UiHints.plan(m, at[0], layout.s, at[1])
+		var n: int = int(p.get("beside_n", 0))
+		if n > 0:
+			_side_kept[s] = {"n": n, "box": p["beside_box"], "at": (at[0] as Rect2).position, "room": (at[1] as Dictionary)["beside"], "row_h": p["row_h"]}
+		_box_side[s]["want"] = n > 0
+	var wants: bool = bool((_box_side[s] as Dictionary).get("want", false))
+	var on: bool = _box_step(_box_side[s], wants, m.form_shown and layout.form[s].intersects(layout.guide_beside[s]))
+	_side_held[s] = on and not wants
+	return (lsig as Array) + [bool(_side_held[s]), on or float((_box_side[s] as Dictionary)["gone"]) >= LEGEND_AWAY]
+
+
+## The stance row, eased: it comes and goes over BOX_EASE, and is cut only for what would lie on it.
+func _row_gate(m: UiFighterModel, want_sig, cut: bool) -> void:
+	var s: int = m.slot
+	var layer: UiLayer = _l_prompts[s]
+	var b: Dictionary = _box_row[clampi(s, 0, 1)]
+	var on: bool = _box_step(b, want_sig != null, cut)
+	if cut:
+		b["a"] = 0.0
+	else:
+		b["a"] = move_toward(float(b["a"]), 1.0 if on else 0.0, _dt / BOX_EASE)
+	layer.self_modulate.a = float(b["a"])
+	_row_held[clampi(s, 0, 1)] = false
+	var touch_on: bool = bool(opts["touch_ui"])
+	var prompts_on: bool = bool(opts["show_prompts"])
+	if on and want_sig != null:
+		_row_stances[clampi(s, 0, 1)] = touch_on or UiPrompts.stance_visible(m, prompts_on)
+		layer.update_sig(want_sig)
+	elif float(b["a"]) <= 0.0:
+		layer.update_sig(null)
+	elif not cut:
+		# Within its time, or going: it is drawn from the model as it is now, so the Transform chip is gone the moment the form is.
+		if bool(_row_stances[clampi(s, 0, 1)]):
+			_row_held[clampi(s, 0, 1)] = true
+			layer.update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) + [true])
+		elif not (bool(m.avail["transform"]) and not m.form_shown):
+			# The chip was all there was, and the form is gone: nothing true is left to hold.
+			b["on"] = false
+			b["gone"] = 0.0
+			b["a"] = 0.0
+			layer.update_sig(null)
+
+
 func _prompt_rect(slot: int) -> Rect2:
 	return Rect2() if _row_out[slot] else layout.prompts[slot]
 
@@ -6969,7 +7095,14 @@ func _prompt_give_way(m: UiFighterModel, touch_on: bool) -> void:
 func _paint_prompts(ci: CanvasItem, slot: int) -> void:
 	if slot >= hub.models.size():
 		return
-	UiPrompts.draw(ci, hub.models[slot], _prompt_rect(slot), layout.s, _o())
+	UiPrompts.draw(ci, hub.models[slot], _prompt_rect(slot), layout.s, _row_o(slot))
+
+
+func _row_o(slot: int) -> Dictionary:
+	var o: Dictionary = _o()
+	if bool(_row_held[clampi(slot, 0, 1)]):
+		o["held"] = true
+	return o
 
 
 ## The device family that last sent input for a slot (kbd, xbox, ps, switch, deck, generic): prompts use its glyphs.

@@ -478,21 +478,34 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	# The room beside the planet map (o.beside, a full guide's only): the first lines that fit there run beside the disc, and the rest stay under the button row.
 	var bes: Rect2 = o.get("beside", Rect2()) if cols == 1 else Rect2()
 	var bpad: float = maxf(2.0 * s, 2.0)
-	var bn: int = _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
+	# The HUD keeps the box beside the map for its time when the list no longer has lines for it (no box blinks). It keeps the place and the size; the lines are what those buttons do now.
+	var keep: Dictionary = o.get("beside_keep", {})
+	var kept := Rect2()
+	var held_n := 0
+	var full: Array = []
+	if not keep.is_empty():
+		var by_at: Vector2 = rect.position - (keep["at"] as Vector2)
+		kept = Rect2((keep["box"] as Rect2).position + by_at, (keep["box"] as Rect2).size)
+		bes = Rect2((keep["room"] as Rect2).position + by_at, Vector2((keep["room"] as Rect2).size.x, kept.size.y + 0.5))   # half a pixel: its own height must take its own lines
+		full = _wrap_teach(m, rows(m, preset, energy_style(m, o), styles(m, o)).filter(func(r): return not bool(r.get("teach", false))), rect.size.x - pad * 2.0, fs, gh, maxf(8.0 * s, 5.0), preset, style, int(o.get("legend_columns", 1)) != 2)
+		var got: Array = _held_first(m, full, all, int(keep["n"]), bes, bpad, pad, float(keep["row_h"]), gh, fs, gap_of(s), preset, style)
+		all = got[0]
+		held_n = got[1]
+	var bn: int = held_n if not keep.is_empty() else _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
 	var cap: int = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols + bn
 	# A larger Text size steps the words down, never below what Normal draws, until the legend's rows all fit its column, so a bigger setting hides as few controls as it can (Normal is as it was).
 	var fs_normal: int = maxi(int(round(18.0 * s)), int(UiLook.text_floor))
 	while UiText.size_mult > 1.0 and cap < all.size() and fs > fs_normal:
 		fs -= 1
 		row_h = maxf(gh, float(fs) * 1.4) + 4.0 * s
-		bn = _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
+		bn = held_n if not keep.is_empty() else _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
 		cap = int(floor((rect.size.y - pad * 2.0) / row_h)) * cols + bn
 	# Lines about to be cut: close them up first, a pixel between them and a narrow edge above and below.
 	var edge: float = pad
 	if cap < all.size():
 		row_h = maxf(gh, float(fs) * 1.4) + 1.0
 		edge = 1.0
-		bn = _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
+		bn = held_n if not keep.is_empty() else _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
 		cap = int(floor((rect.size.y - edge * 2.0) / row_h)) * cols + bn
 	# Still cut: the greyed lines (a button with no move yet) give up their words "not yet" and stay greyed, so none of them wraps to a second line.
 	if cap < all.size() and unwrapped.any(func(r): return bool(r.get("dim", false)) and str(r.get("note", "")) != ""):
@@ -503,7 +516,11 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 			q["note"] = ""
 			return q)
 		all = _wrap_teach(m, short_rows, rect.size.x - pad * 2.0, fs, gh, maxf(8.0 * s, 5.0), preset, style, cols != 2)
-		bn = _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
+		if not keep.is_empty():
+			var again: Array = _held_first(m, full, all, int(keep["n"]), bes, bpad, pad, float(keep["row_h"]), gh, fs, gap_of(s), preset, style)
+			all = again[0]
+			held_n = again[1]
+		bn = held_n if not keep.is_empty() else _beside_count(m, all, bes, bpad, pad, row_h, gh, fs, gap_of(s), preset, style)
 		cap = int(floor((rect.size.y - edge * 2.0) / row_h)) * cols + bn
 	# A teaching sentence is never cut: its wrapped lines (and Guard's row, kept beside it) are all shown even when the column is short, so the box grows down past the rect for its moment.
 	var must := 0
@@ -535,14 +552,15 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 			# Beside the disc there is little width, so each line's words follow its own glyphs (one shared column would push the longer words out).
 			beside_w = 0.0
 			var by: float = bes.position.y + bpad
+			var side_h: float = float(keep["row_h"]) if not keep.is_empty() else row_h   # a held box keeps its own line spacing, whatever the column does
 			for i in range(bn):
-				var one: Array = _place(m, [shown[i]], bes.position.x + pad, by, row_h, gh, gap, preset, style, bes.size.x)
+				var one: Array = _place(m, [shown[i]], bes.position.x + pad, by, side_h, gh, gap, preset, style, bes.size.x)
 				var r: Dictionary = one[0][0]
 				r["dx"] = bes.position.x - rect.position.x
 				placed.append(r)
 				beside_w = maxf(beside_w, float(one[1]) - bes.position.x + _widest_label(one[0], fs) + pad)
 				label_first = one[1]
-				by += row_h
+				by += side_h
 		for c in range(cols):
 			var part: Array = shown.slice(bn + c * per, bn + (c + 1) * per)
 			if part.is_empty():
@@ -574,7 +592,22 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	out["preset"] = preset
 	out["box"] = Rect2(rect.position, Vector2(minf(rect.size.x, box_w), float(mini(per, placed.size() - bn)) * row_h + edge * 2.0)) if placed.size() > bn else Rect2(rect.position, Vector2.ZERO)
 	out["beside_box"] = Rect2(bes.position, Vector2(minf(bes.size.x, beside_w), float(bn) * row_h + bpad * 2.0)) if bn > 0 else Rect2()
+	out["beside_n"] = bn
+	if not keep.is_empty():
+		out["beside_box"] = Rect2(kept.position, Vector2(maxf(kept.size.x, minf(bes.size.x, beside_w) if bn > 0 else 0.0), kept.size.y))
 	return out
+
+
+## A held box beside the map: today's lines that go in it are put first, where the ordinary placing takes them from, and the column does not repeat them. They come from the whole set of
+## lines (full): a teaching line makes the list itself the short one. At most n, none of a sentence, each fitting the room, never half of a wrapped one. Returns [the list, how many].
+static func _held_first(m: UiFighterModel, full: Array, all: Array, n: int, bes: Rect2, bpad: float, pad: float, row_h: float, gh: float, fs: int, gap: float, preset: String, style: String) -> Array:
+	var mine: Array = full.filter(func(r): return not bool(r.get("teach", false)))
+	var k: int = mini(_beside_count(m, mine, bes, bpad, pad, row_h, gh, fs, gap, preset, style), n)
+	while k > 0 and k < mine.size() and bool((mine[k] as Dictionary).get("cont", false)):
+		k -= 1
+	var first: Array = mine.slice(0, k)
+	var theirs: Array = first.map(func(r): return r["acts"])
+	return [first + all.filter(func(r): return bool(r.get("teach", false)) or not theirs.has(r["acts"])), k]
 
 
 static func gap_of(s: float) -> float:

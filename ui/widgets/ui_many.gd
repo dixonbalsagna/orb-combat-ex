@@ -10,7 +10,8 @@ class_name UiMany
 ## Nothing here when the record has no `many_off` (Camera's many-body framing is off, or only two bodies).
 
 const MAX_MARKS := 4
-const HOLD := 0.5   # seconds a marker stays after the camera stops listing it
+const HOLD := 1.0   # seconds a marker stays after the camera stops listing it
+const EASE := 0.3   # a marker eases in and out over this long
 
 
 ## The bodies the record says are off the frame: [{slot, side, pane}] (pane -1 in one view), at most four, in slot order, de-duplicated. The two principals are never marked here (the ordinary pointer is theirs).
@@ -173,6 +174,15 @@ static func held(ms: Array, keep: Dictionary, now: float) -> Array:
 	if UiFast.on and ms.is_empty() and keep.is_empty():
 		return []
 	var out: Array = []
+	# A marker that is new on an edge takes the place of one that has just gone from it: the arrow changed its number, and nothing is held beside it.
+	for m in ms:
+		if keep.has(int(m["slot"])):
+			continue
+		for k in keep.keys():
+			var was: Dictionary = (keep[k] as Dictionary)["m"]
+			if int(was.get("side", 9)) == int(m.get("side", 8)) and int(was.get("pane", -1)) == int(m.get("pane", -1)) and not ms.any(func(q): return int(q["slot"]) == int(k)):
+				keep.erase(k)
+				break
 	var now_slots := {}
 	for m in ms:
 		keep[int(m["slot"])] = {"m": m, "t": now}
@@ -189,6 +199,52 @@ static func held(ms: Array, keep: Dictionary, now: float) -> Array:
 	return out.slice(0, MAX_MARKS)
 
 
+## The markers eased in and out. An arrow that changes its number or its place is the same arrow: it is matched by body first, then by edge, so only a new arrow on an edge eases in and only one fewer eases
+## out. `fade` holds what was on the screen ([{m, a}], updated in place). `urgent` (slot to the clock time it lasts until) is a body swinging from behind: its arrow is there at once.
+static func eased(ms: Array, fade: Array, dt: float, urgent: Dictionary = {}) -> Array:
+	if ms.is_empty() and fade.is_empty():
+		return []
+	var old: Array = fade.duplicate()
+	var from: Array = []
+	for m in ms:
+		var hit = null
+		for e in old:
+			if int((e["m"] as Dictionary)["slot"]) == int(m["slot"]):
+				hit = e
+				break
+		if hit != null:
+			old.erase(hit)
+		from.append(hit)
+	for i in ms.size():
+		if from[i] != null:
+			continue
+		var near = null
+		for e in old:
+			var was: Dictionary = e["m"]
+			if int(was["side"]) == int(ms[i]["side"]) and int(was["pane"]) == int(ms[i]["pane"]) and (near == null or (was["pos"] as Vector2).distance_to(ms[i]["pos"]) < ((near["m"] as Dictionary)["pos"] as Vector2).distance_to(ms[i]["pos"])):
+				near = e
+		if near != null:
+			old.erase(near)
+			from[i] = near
+	fade.clear()
+	var out: Array = []
+	for i in ms.size():
+		var a: float = float(from[i]["a"]) if from[i] != null else 0.0
+		a = 1.0 if urgent.has(int(ms[i]["slot"])) else move_toward(a, 1.0, dt / EASE)
+		var q: Dictionary = (ms[i] as Dictionary).duplicate()
+		q["a"] = a
+		fade.append({"m": ms[i], "a": a})
+		out.append(q)
+	for e in old:
+		var a2: float = move_toward(float(e["a"]), 0.0, dt / EASE)
+		if a2 > 0.0:
+			var q2: Dictionary = (e["m"] as Dictionary).duplicate()
+			q2["a"] = a2
+			fade.append({"m": e["m"], "a": a2})
+			out.append(q2)
+	return out
+
+
 ## What the picture depends on: which bodies, on which side, and where (to a whole pixel), and each one's colour.
 static func sig(ms: Array, hub: UiEventHub) -> Variant:
 	if ms.is_empty():
@@ -197,16 +253,17 @@ static func sig(ms: Array, hub: UiEventHub) -> Variant:
 	for m in ms:
 		var p: Vector2 = m["pos"]
 		var mod: UiFighterModel = hub.model(int(m["slot"])) if hub != null else null
-		out.append([int(m["slot"]), int(m["side"]), int(p.x), int(p.y), mod.aura.to_html(false) if mod != null else ""])
+		out.append([int(m["slot"]), int(m["side"]), int(p.x), int(p.y), int(float(m.get("a", 1.0)) * 10.0), mod.aura.to_html(false) if mod != null else ""])
 	return out
 
 
 ## The markers, drawn in a full-screen layer: a hollow triangle pointing out of the fighters' space, the number inside it.
 static func draw(ci: CanvasItem, hub: UiEventHub, ms: Array, s: float, o: Dictionary) -> void:
-	var a: float = float(o.get("plate_alpha", 1.0))
-	var ink := Color(UiLook.col(UiLook.INK), 0.95 * a)
+	var base: float = float(o.get("plate_alpha", 1.0))
 	UiText.no_outline = true
 	for m in ms:
+		var a: float = base * float(m.get("a", 1.0))
+		var ink := Color(UiLook.col(UiLook.INK), 0.95 * a)
 		var c: Vector2 = m["pos"]
 		var sz: Vector2 = m["size"]
 		var d: Vector2 = m["dir"]

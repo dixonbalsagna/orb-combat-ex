@@ -201,6 +201,8 @@ func _run() -> void:
 	await _row_place_rules()
 	await _legend_thrown_rules()
 	await _legend_away_rules()
+	await _no_blink_rules()
+	await _held_true_rules()
 	await _light_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
@@ -1548,6 +1550,276 @@ func _legend_away_rules() -> void:
 	await process_frame
 
 
+# --- No box blinks (docs/ui/hud-spec.md): a Pile-On fight read over the flash line, and UI's boxes popped in it. One like it: the list's line changes four times a second, the stance changes just as the row
+# and the list have gone, and a body flickers at the frame's edge. Each box may come or go at most once a second.
+
+func _no_blink_rules() -> void:
+	var was: Dictionary = {}
+	for f in ["legend_clear", "legend_quiet", "legend_beam", "planet_map", "minimal_hud", "guide_column", "pile_on_teaching"]:
+		was[f] = UiData.feature(f)
+	for f in ["legend_clear", "legend_quiet", "planet_map", "guide_column"]:
+		UiData.set_feature(f, true)
+	for f in ["legend_beam", "minimal_hud", "pile_on_teaching"]:
+		UiData.set_feature(f, false)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var m: UiFighterModel = hud.hub.model(0)
+	m.ai = false
+	hud.hub.model(1).ai = true
+	hud.set_option("control_hints", "always")
+	hud.set_option("planet_map", "auto")
+	var vp: Vector2 = hud.layout.vp
+	var spot: Array = [Vector2(vp.x * 0.45, vp.y * 0.55), Vector2(vp.x * 0.55, vp.y * 0.55)]
+	hud.anchor_fn = func(slot: int) -> Dictionary: return {"pos": spot[slot], "h": vp.y * 0.11, "visible": true}
+	hud.planet_map_fn = func(): return {"tick": 0, "seed": 1, "marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}], "paths": [], "calls": []}
+	var off_frame: Array = []
+	hud.split_fn = func() -> Dictionary:
+		return {"sep": 0.0, "c": vp * 0.5, "n": Vector2(1.0, 0.0), "pointer": "off", "dist_bh": 12.0, "sigma": 1.0,
+			"ring": {"angle_A": 1.0, "angle_B": 1.0 + 900.0 / SimConst.W * TAU, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": 0.0}, "incoming": [{}, {}], "many_off": off_frame.duplicate(true)}
+	var on_screen := func() -> Dictionary:
+		var list: bool = hud._l_hints[0].sig != null
+		var beside := false
+		if list:
+			var at: Array = hud._legend_at(m, 0)
+			beside = (UiHints.plan(m, at[0], hud.layout.s, at[1]).get("beside_box", Rect2()) as Rect2).size.y > 0.0
+		var arrows := 0
+		if hud._l_many.sig != null:
+			for k in hud._many_marks:
+				if float((k as Dictionary).get("a", 1.0)) > 0.02:
+					arrows += 1
+		return {"list": list, "box beside the map": beside, "stance row": hud._l_prompts[0].sig != null, "arrows": arrows}
+	var last: Dictionary = {}
+	var at_change: Dictionary = {}
+	var closest: Dictionary = {}
+	var changes: Dictionary = {}
+	var had_beside := false
+	var next_stance := 200
+	var period := 0
+	for f in range(1800):
+		if f < 720:
+			# The opening: the chase line comes and goes four times a second.
+			var line: bool = f > 90 and (f / 16) % 2 == 1
+			m.teach = UiData.t("prompt.teach_chase") if line else ""
+			m.teach_acts = ["light", "heavy", "signature"] if line else []
+			m.teach_left = 9.0 if line else 0.0
+		else:
+			m.teach = ""
+			m.teach_left = 0.0
+		if f == next_stance:
+			m.stance_kind = 1 - m.stance_kind
+			m.stance_prompt_t = 0.0
+			period += 1
+			next_stance += 190 if period % 2 == 0 else 250
+		off_frame.clear()
+		if f >= 60:
+			off_frame.append([2 if (f / 300) % 2 == 0 else 4, 1])   # one arrow that changes its number now and then
+			if (f / 36) % 2 == 0:
+				off_frame.append([3, 1])   # one that flickers at the frame's edge
+		hud.advance(1.0 / 60.0)
+		await process_frame
+		var now: Dictionary = on_screen.call()
+		had_beside = had_beside or bool(now["box beside the map"])
+		for k in now:
+			if last.has(k) and last[k] != now[k] and f > 120:   # (what is there is on the screen by then)
+				changes[k] = int(changes.get(k, 0)) + 1
+				if at_change.has(k):
+					closest[k] = mini(int(closest.get(k, 100000)), f - int(at_change[k]))
+				at_change[k] = f
+		last = now
+	var said: PackedStringArray = []
+	var fast := false
+	for k in last:
+		var gap: int = int(closest.get(k, 100000))
+		said.append("%s %d changes, closest %s" % [k, int(changes.get(k, 0)), "%.2f s apart" % (gap / 60.0) if gap < 100000 else "-"])
+		fast = fast or gap < 60
+	_ok(had_beside and not fast and int(changes.get("list", 0)) > 0 and int(changes.get("stance row", 0)) > 0 and int(changes.get("box beside the map", 0)) > 0, "no blink: in thirty seconds of a busy fight no box comes or goes twice within a second (%s)" % "; ".join(said))
+
+	# The stance row eases in and out; a body behind it takes it at once.
+	m.teach = ""
+	m.teach_left = 0.0
+	off_frame.clear()
+	var run := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+			await process_frame
+	await run.call(400)
+	var gone: bool = hud._l_prompts[0].sig == null
+	m.stance_kind = 1 - m.stance_kind
+	m.stance_prompt_t = 0.0
+	await run.call(7)
+	var coming: float = hud._l_prompts[0].self_modulate.a
+	await run.call(20)
+	var full: float = hud._l_prompts[0].self_modulate.a
+	m.stance_prompt_t = 3.05   # its three seconds are over (and it has not had its stay yet)
+	await run.call(3)
+	var held: float = hud._l_prompts[0].self_modulate.a
+	await run.call(72)
+	var going: float = hud._l_prompts[0].self_modulate.a
+	var going_drawn: bool = hud._l_prompts[0].sig != null
+	await run.call(30)
+	_ok(gone and coming > 0.2 and coming < 0.6 and full >= 0.99 and held >= 0.99 and going > 0.02 and going < 0.98 and going_drawn and hud._l_prompts[0].sig == null,
+			"no blink: the stance row eases in (%.2f after 0.1 s), stays its 1.5 s, eases out (%.2f) and is gone" % [coming, going])
+	m.stance_kind = 1 - m.stance_kind
+	m.stance_prompt_t = 0.0
+	await run.call(120)
+	var up: bool = hud._l_prompts[0].sig != null
+	m.flung = true
+	spot[0] = hud.layout.prompts[0].get_center()
+	await run.call(2)
+	_ok(up and hud._l_prompts[0].sig == null, "no blink: a thrown body at the row takes it at once, not eased")
+	m.flung = false
+	spot[0] = Vector2(vp.x * 0.45, vp.y * 0.55)
+
+	# The arrows ease; a change of number is the same arrow; a swing from behind is there at once.
+	var a_of := func(slot: int) -> float:
+		for k in hud._many_marks:
+			if int((k as Dictionary)["slot"]) == slot:
+				return float((k as Dictionary).get("a", 1.0))
+		return 0.0
+	await run.call(120)
+	off_frame.append([2, 1])
+	await run.call(7)
+	var in_a: float = a_of.call(2)
+	await run.call(20)
+	off_frame.clear()
+	off_frame.append([4, 1])
+	await run.call(1)
+	var swapped: float = a_of.call(4)
+	await run.call(int(1.0 * 60.0) + 8)
+	off_frame.clear()
+	await run.call(int(1.0 * 60.0) + 8)
+	var out_a: float = a_of.call(4)
+	await run.call(30)
+	var after: int = hud._many_marks.size()
+	_ok(in_a > 0.2 and in_a < 0.6 and swapped >= 0.99 and out_a > 0.02 and out_a < 0.98 and after == 0, "no blink: an arrow eases in (%.2f) and out (%.2f), and one that changes its number is the same arrow (%.2f)" % [in_a, out_a, swapped])
+	if "swing_behind" in hud.hub:
+		hud.hub.swing_behind[3] = hud.hub.t_now + 1.5
+	off_frame.append([3, 1])
+	await run.call(1)
+	_ok(a_of.call(3) >= 0.99, "no blink: the arrow of a body swinging from behind is there at once (%.2f)" % a_of.call(3))
+
+	for f in was:
+		UiData.set_feature(f, was[f])
+	hud.queue_free()
+	await process_frame
+
+
+# --- A box that stays must stay true (docs/ui/hud-spec.md 104): the box beside the map is held past its lines, and the stance row past its own reason; what they say is what the buttons do now.
+
+func _held_true_rules() -> void:
+	var was: Dictionary = {}
+	for f in ["legend_clear", "legend_quiet", "planet_map", "guide_column", "beam_teach", "legend_beam", "minimal_hud", "pile_on_teaching"]:
+		was[f] = UiData.feature(f)
+	for f in ["legend_clear", "planet_map", "guide_column", "beam_teach"]:
+		UiData.set_feature(f, true)
+	for f in ["legend_quiet", "legend_beam", "minimal_hud", "pile_on_teaching"]:
+		UiData.set_feature(f, false)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var m: UiFighterModel = hud.hub.model(0)
+	m.ai = false
+	m.device = "xbox"
+	hud.hub.model(1).ai = true
+	hud.set_option("control_hints", "always")
+	hud.set_option("planet_map", "auto")
+	hud.anchor_fn = func(_slot: int) -> Dictionary: return {"pos": hud.layout.vp * 0.5, "h": 60.0, "visible": true}
+	hud.planet_map_fn = func(): return {"tick": 0, "seed": 1, "marks": [{"slot": 0, "dir": Vector3(0.0, 0.0, 1.0)}], "paths": [], "calls": []}
+	var run := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+			await process_frame
+	# What the box beside the map and the column under it say now.
+	var said := func() -> Dictionary:
+		var at: Array = hud._legend_at(m, 0)
+		var p: Dictionary = UiHints.plan(m, at[0], hud.layout.s, at[1])
+		var up: Rect2 = p.get("beside_box", Rect2())
+		var side: Array = []
+		var under: Array = []
+		var place: Array = []   # as the draw puts them: words, the first glyph, the words' own x and the line's middle
+		var shift: float = 0.0 if m.left_side else (at[0] as Rect2).size.x - (p["box"] as Rect2).size.x
+		for r in p["rows"]:
+			var x: float = (at[0] as Rect2).position.x + float(p["pad"]) + float(r["dx"]) + 1.0
+			if up.size.y > 0.0 and up.has_point(Vector2(x, float(r["y"]))):
+				side.append(str(r["label"]))
+				place.append("%s|%s@%d,%d,%d" % [r["label"], r.get("note", ""), roundi(x + shift), roundi(float(r["lx"]) + shift), roundi(float(r["y"]))])
+			else:
+				under.append(str(r["label"]))
+		return {"box": up, "side": side, "under": under, "place": place}
+	var line := func(on: bool) -> void:
+		m.teach = UiData.t("prompt.teach_chase") if on else ""
+		m.teach_acts = ["light", "heavy", "signature"]
+		m.teach_left = 9.0 if on else 0.0
+	# Each place as "words|note@glyph x, words x, line's middle"; the line's middle alone, to compare boxes whose words differ.
+	var mids := func(places: Array) -> Array: return places.map(func(t): return str(t).get_slice(",", 2))
+	var near := func(a: Array, b: Array) -> bool:
+		if a.size() > b.size():
+			return false
+		for i in a.size():
+			if absi(int(a[i]) - int(b[i])) > 1:
+				return false
+		return true
+	await run.call(20)
+	var plain: Dictionary = said.call()
+	# A line comes and nothing else changes: the held box is exactly what it was.
+	line.call(true)
+	await run.call(3)
+	var held: Dictionary = said.call()
+	_ok(bool(hud._side_held[0]) and plain["side"].size() > 1 and held["place"] == plain["place"] and held["box"] == plain["box"] and not held["under"].any(func(t): return (held["side"] as Array).has(t)),
+			"held true: a line comes and the held box has every line it had, where it was (%s; was %s, box %s was %s)" % [str(held["place"]), str(plain["place"]), str(held["box"]), str(plain["box"])])
+	# The energy button pulled while it is held: today's words, on the same lines, the box wider for the longer ones.
+	m.stance_kind = UiStance.ENERGY
+	await run.call(3)
+	var pulled_held: Dictionary = said.call()
+	# The box goes and stays away, then the energy box comes fresh.
+	m.stance_kind = 0
+	await run.call(240)
+	m.stance_kind = UiStance.ENERGY
+	line.call(false)
+	await run.call(6)
+	var pulled: Dictionary = said.call()
+	_ok(pulled["side"] != plain["side"] and pulled_held["side"].slice(0, pulled["side"].size()) == pulled["side"] and not pulled_held["under"].any(func(t): return (pulled_held["side"] as Array).has(t)) and near.call(mids.call(pulled_held["place"]), mids.call(plain["place"])) and pulled_held["box"].position == plain["box"].position and pulled_held["box"].size.y == plain["box"].size.y and pulled_held["box"].size.x >= maxf(plain["box"].size.x, pulled["box"].size.x),
+			"held true: pulled while held, it says %s on the same lines, widened to %d for them (was %d)" % [str(pulled_held["side"]), roundi(pulled_held["box"].size.x), roundi(plain["box"].size.x)])
+	# And the other way: held from the energy box, the button let go. The plain words, never half of a wrapped one.
+	m.stance_kind = 0
+	line.call(true)
+	await run.call(3)
+	var let_go: Dictionary = said.call()
+	var n: int = let_go["side"].size()
+	_ok(bool(hud._side_held[0]) and n > 1 and let_go["side"] == plain["side"].slice(0, n) and not str(let_go["side"][n - 1]).ends_with(" not") and near.call(mids.call(let_go["place"]), mids.call(pulled["place"])) and let_go["box"] == pulled["box"],
+			"held true: the button let go as a line comes, the held box says %s where it was, not %s" % [str(let_go["side"]), str(pulled["side"])])
+	line.call(false)
+
+	# The row on a screen with no room for the big form chip: it carries Transform itself, here alone (the stances' three seconds are over). It goes with the form, held or not.
+	hud.set_option("show_prompts", false)
+	hud.size = Vector2(640, 360)
+	m.stance_prompt_t = 10.0
+	await run.call(150)
+	var chips := func() -> Array:
+		return UiPrompts.plan(m, hud._prompt_rect(0), hud.layout.s, hud._row_o(0) if hud.has_method("_row_o") else hud._o()).map(func(c): return str(c["name"]))
+	var none_before: bool = hud._l_prompts[0].sig == null
+	m.avail["transform"] = true
+	await run.call(30)
+	var with_it: bool = hud._l_prompts[0].sig != null and (chips.call() as Array).has("transform") and not m.form_shown
+	m.avail["transform"] = false
+	await run.call(2)
+	_ok(none_before and with_it and hud._l_prompts[0].sig == null, "held true: the Transform chip is gone the moment the form is (on the screen before %s, left after %s)" % [str(with_it), str(hud._l_prompts[0].sig != null)])
+	# And a row held with its stances draws them as they are, without the chip.
+	var o: Dictionary = hud._o()
+	o["held"] = true
+	var names: Array = UiPrompts.plan(m, Rect2(0.0, 0.0, 400.0, 40.0), 1.0, o).map(func(c): return str(c["name"]))
+	_ok(names.has("stance_0") and not names.has("transform"), "held true: a held row has its stances and no Transform chip once the form is gone (%s)" % str(names))
+	for f in was:
+		UiData.set_feature(f, was[f])
+	hud.queue_free()
+	await process_frame
+
+
 # --- lists_apart (QA on the copy of the 26th): after a throw the other player's list, moved off a body, stood on the chase line and neither could be read. Two bodies push the two lists into one place.
 
 func _lists_apart_rules() -> void:
@@ -2587,9 +2859,9 @@ func _legend_clear_rules() -> void:
 	var moved_on: bool = hud._l_hints[1].sig != null and dx1 < 0.0 and not moved_box.intersects(body1) and moved_box.position.x >= hud.layout.plate[0].end.x
 	var other_ok: bool = hud._l_hints[0].sig != null
 	spot[1] = mid + Vector2(40.0, 0.0)
-	await step.call(20)   # 0.33 s clear: still held where it is
+	await step.call(50)   # 0.83 s clear: still held where it is
 	var held: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) == dx1
-	await step.call(30)   # past 0.6 s: back home
+	await step.call(20)   # past a second: back home
 	var back: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) == 0.0
 	# No clear place (a second body stands where the legend would have to go): it is not drawn, and comes back when they have gone.
 	hs[0] = 1.2   # fighters wider than the room between the plates
@@ -2621,7 +2893,7 @@ func _legend_clear_rules() -> void:
 	UiData.set_feature("legend_clear", null)
 	_ok(flag_off, "legend clear: with the switch off the legend is as it was, over a body or not")
 	_ok(moved_on and other_ok, "legend clear: with the switch on a legend over a body moves toward the middle until it is off the body (moved %.0f), and the other player's is untouched" % dx1)
-	_ok(held and back, "legend clear: it stays where it moved until the body has been clear for 0.6 s, then goes home (no blinking, no fade)")
+	_ok(held and back, "legend clear: it stays where it moved until the body has been clear for a second, then goes home (no blinking, no fade)")
 	_ok(none_left and none_back, "legend clear: with no clear place for it the legend is not drawn, and it is back once the bodies are gone")
 	hud.queue_free()
 	await process_frame

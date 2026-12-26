@@ -1450,7 +1450,7 @@ With more than two bodies (the Empress and her guards) the merged view leaves so
 - **A hollow triangle pointing out and the body's number** (a guard is slot minus one: 1, 2, 3), in his ring colour when the hub knows him and the plain ink when it does not. Hollow so it cannot be mistaken for the rival's filled pointer; steady; up to four; slot order; de-duplicated; never a principal (the ordinary pointer is theirs).
 - **Where (2026-12-25):** at the picture's edge on that side, inside the safe margin, stacked from the height of the middle of the fighters' space outward (one above the middle, one below, and so on); an above marker sits along the top. Before, they stood at the edge of the fighters' space (`clear_zone`, between the two side columns) so as never to cover a column; with the camera's fighters mid-height that put them in the fight's own row, about a quarter of the way in. Each now moves along its edge past the planet map, the nameplates, the counters, the planet strip, the captions' places, the touch buttons, whatever stands in the side column at that moment (wound cards, the prompt row, the control legend, a face's place), a fighter near the edge and the other markers. Only where a whole edge is taken does one stand further in, no further than the column is wide; with no room at all it is dropped. In a split (2026-12-25) each entry also says whose half it belongs to (`[slot, side, pane]`), and the marker stands on that half's own side: the picture's edge, or the divider. At the divider it stands just inside the half, as far from the line as a marker is from the picture's edge, moves along the line when it must, and keeps off the rival's pointer; no part of it crosses into the other player's half. With one half over the other the markers stand at the picture's sides, at the height of their own half.
 - **The phone-landscape layout:** on a screen under 500 px tall, and in portrait, the marker is the compact one (0.82 of the size, 32 px at least). The mode is Camera's (a phone gets multi-brawls in landscape, section 8 of `docs/camera/one-v-many.md`); the marker lane is the layout's part of it.
-- **Hold:** a marker the camera stops listing stays for `UiMany.HOLD` = 0.5 s, so a body hovering at the frame's edge cannot flicker it (the camera's weights already move at 0.025 a tick).
+- **Hold:** a marker the camera stops listing stays for `UiMany.HOLD` = 1 s (2026-12-26; section 104), so a body hovering at the frame's edge cannot flicker it (the camera's weights already move at 0.025 a tick).
 - **Behind Camera's switch:** nothing draws without `many_off` in the split record. **Needs (EP, Camera's file):** `SplitFrame.split_record` must add `d["many_off"] = many_off` (the var exists; the record does not carry it yet).
 - **Tests (`_many_marker_rules`):** the list rules; eight sizes (phone landscape and upright, desktop) with Full touch's buttons on: each marker at the edge inside the safe margin, clear of the map, the plates, the strip, the captions' places, the buttons and each other; on a computer on the margin itself and round what it is told is there; the hold; the HUD layer empty in a two-body fight and numbered markers for two bodies left out. In a split: three tilts of the divider and one flat one, each marker wholly in its half, outer sides on the picture's edges, inner sides just inside the line.
 
@@ -1803,3 +1803,23 @@ The row used to sit under the wound cards, at about mid-height. In Orb's saved m
 ## An enemy above, in a split (2026-12-25; with Camera's `many_above`)
 
 The camera's list says side 0 in a split too, with the half it belongs to. The top marker starts from the middle of that half, not of the whole picture (which is the divider): along the top, or just under the divider where the other half lies over this one. It keeps clear of the plates, the minimap and the button strip, goes with its player when the two swap sides, and several stand side by side, as in one view.
+
+## 104. No box blinks (2026-12-26; the EP, after a Pile-On fight that read over the flash line with UI's boxes popping in it)
+
+Boxes came and went as fast as their reasons did: the list's line changing put the box beside the map on and off, the stance row popped as its three seconds ran out, the quiet took a list and gave it straight back, and the numbered arrows came and went with a body trembling at the frame's edge.
+
+**The list, the box beside the map and the stance row.** A box appears only when its place has been free for a full second (`LEGEND_CLEAR_HOLD` = 1 s, for a box a body cut). Once on, it stays at least `BOX_STAY` = 1.5 s unless a body is really behind it. Once gone, it stays away `LEGEND_AWAY` = 1.5 s.
+
+- The idle quiet (nothing has changed for four seconds) and the row's own three seconds wait for the box's 1.5 s. A beam struggle's cut does not wait.
+- A change of the player's own settings takes effect at once.
+- A body, a thrown fighter, the other player's list, or something that would lie on the box takes it at once, as before.
+- **The box beside the map** keeps its **place and size** for its time when the list no longer has lines for it (a teaching line came), and is not offered again until it has been away 1.5 s: the lines go under the button row meanwhile.
+- **A box that stays stays true.** The held box's lines are today's first lines, placed by the same code as ever, and the column does not repeat them. Its place and height are kept; if today's words are longer than the ones it was cut to, it widens for them rather than lose a line (the one change of size allowed). A stance row that is held or easing out is drawn from the model as it is now, so the Transform chip is gone the moment the form is; a row that was the chip alone goes at once.
+- One exception: the warning of a swing from behind does not wait its turn (it is said three times a run, and late is useless).
+
+**Easing.** The stance row and the numbered arrows come and go over `BOX_EASE` / `UiMany.EASE` = 0.3 s. A body behind the row still takes it at once.
+
+- An arrow that changes its number or its place is the same arrow: it is matched by body, then by edge, so only one more arrow on an edge eases in and only one fewer eases out.
+- A body swinging from behind has its arrow at once (`horde_wind` with `behind`); only its leaving is slow.
+
+Not changed: the rival's own pointer chips (they have their own holds), and the lists, which still cut rather than fade.
