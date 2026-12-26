@@ -12,7 +12,7 @@ extends RefCounted
 ##   seeds, the same slots human or AI, the same inputs through the real pad path, and the same few writes into the
 ##   sim: full ki for the beam cases, forms made ready, a tier raised, both fighters set down beside the tallest
 ##   tower and a blast through a row of buildings for `collapse`) and holds the sim. Scenarios: mash, clash, signature, transform, collapse, ai. An unknown one plays `ai` and says so in
-##   `error`. `reduced` is VFX's forced reduced motion, which also puts the flash register in its reduced mode.
+##   `error`. `reduced` is the player's Reduce flashing (the flash register's reduced mode) and nothing else: Reduced motion stays off unless the page word motion=reduced asks for it (Legal RL-541).
 ## - step(): runs exactly one tick with that tick's inputs, draws it, and resolves with the tick when the next
 ##   animation frame starts, by which time the browser has shown the frame. `tick` is the tick on screen, and
 ##   `in_window` the flashes the register counts in its current second, for a cross-check.
@@ -188,6 +188,10 @@ func _finish_begin() -> void:
 	# the clip's mode is UI's Reduce flashing as well as VFX's force_reduced: main.frame copies the option into the register and the look (the calm ground), and the option defaults to ON, so without
 	# this a "normal" clip was the calm look too and read pixel-identical to a reduced one (2026-10-17). Reported in `switches`; capture-web.mjs refuses a clip whose mode did not take.
 	main.ui_hud.opts["reduce_flashing"] = reduced
+	# Reduced motion is the player's own option, off as the game ships: the page word motion=reduced turns it on by name
+	if _page_kv("motion") == "reduced":
+		main.ui_hud.opts["reduced_motion"] = true
+	RenderAnim.reduced_motion = bool(main.ui_hud.opts.get("reduced_motion", false))
 	var applied: Dictionary = {"budget": false, "hold": false, "mergezoom": false, "reduce_flashing": bool(main.ui_hud.opts["reduce_flashing"])}   # what the hook really switched on: capture-web.mjs refuses a clip whose switch was asked for and not applied
 	if main.split_view != null and _page_flag("budget"):
 		main.split_view.set_travel_budget(true)
@@ -243,7 +247,6 @@ func _finish_begin() -> void:
 		main.get_node("HUD").visible = false
 	host.vfx.auto_quality = false
 	host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT if PILEON.has(sc) else true   # (the Pile-On clips are the game as Orb plays it, not a worst case of every effect)
-	host.vfx.force_reduced = reduced
 	_held.clear()
 	host.release_all()
 	for dev in range(2):             # the hub's two-human path: each pad's first press claims the next free slot
@@ -354,7 +357,7 @@ func step() -> void:
 	if main.film_cam.is_valid():
 		_probe_shown(host)
 	if steps == 1:   # what main.frame copied from the option on the first tick: the register's flag and the look's, which capture-web.mjs checks against the clip's mode
-		JavaScriptBridge.eval("window.__flashcap.mode = %s;" % JSON.stringify({"reduce_flashing": host.vfx.reduced_flashing, "flash_calm": PaneWorld.flash_calm}), true)
+		JavaScriptBridge.eval("window.__flashcap.mode = %s;" % JSON.stringify({"reduce_flashing": host.vfx.reduced_flashing, "flash_calm": PaneWorld.flash_calm, "reduced_motion": host.vfx.reduced_motion}), true)
 	if host.ticks != before + 1:
 		JavaScriptBridge.eval("window.__flashcap.error = %s;" % JSON.stringify("a step ran %d ticks, not one (an overlay or a pause holds the game)" % (host.ticks - before)), true)
 	_shown_due = true

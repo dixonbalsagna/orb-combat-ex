@@ -50,6 +50,8 @@ const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
 var main: Node
 var hide: Array = []
 var entrance: bool = false          # --entrance: a named scene opens as a player's match does (the brawls otherwise start with no entrance and no start of the game's own)
+var motion_reduced: bool = false   # --motion=reduced: the player's Reduced motion option on. Off otherwise, as the game ships: a run's mode (--modes) is Reduce flashing alone (Legal RL-541)
+var destruction_asked: bool = false   # --destruction=on: shrapnel, dust and holes in a named scene. Otherwise a named scene has them as the game ships them (RL-541); the gate's worst cases keep them on
 var heldcam: int = -1            # --heldcam=T: from tick T the camera stays where it stood then; the match and the ground go on (as render/tools/flash_capture.gd _held_cam)
 var _held_frame = null
 var _hidden: Dictionary = {}
@@ -133,6 +135,10 @@ func _initialize() -> void:
 			slots_override = Array(a.substr(8).split(","))
 		elif a == "--entrance":
 			entrance = true
+		elif a.begins_with("--motion="):
+			motion_reduced = a.substr(9) == "reduced"
+		elif a.begins_with("--destruction="):
+			destruction_asked = a.substr(14) == "on"
 		elif a.begins_with("--seeds="):
 			seed_override = Array(a.substr(8).split(",")).map(func(s): return int(s))
 	if capture_dir != "" and DisplayServer.get_name() == "headless":
@@ -253,6 +259,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 		setup.merge({"planet": 7, "touch": 1, "planetGen": 3})
 	_sent_gone = false
 	main.host.vfx.destruction_enabled = not POSED.has(sc)      # posed: as the game draws it, with a fall Rendering's alone
+	if NAMED.has(sc):   # what the copy is read on: a player's game
+		main.host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT or destruction_asked
 	var picked: bool = main._mode_picked
 	if NAMED.has(sc) and NAMED[sc][2]:
 		main._mode_picked = true      # one on one by name
@@ -264,9 +272,12 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 		setup = main._match_setup(seed)
 		main.manual = true
 		print("entrance on: %s, pile-on: %s" % [str(setup.has("intro")), str(setup.get("horde", false))])
+	# Reduced motion is the player's own option and stays as it ships (off) unless asked for by name. It is set before the match, so the fighters' views take it, and animation's switch with it (main sets that only when it is not manual)
+	if motion_reduced:
+		main.ui_hud.opts["reduced_motion"] = true
+	RenderAnim.reduced_motion = bool(main.ui_hud.opts.get("reduced_motion", false))
 	main.start_match(seed, ai_set, setup)
 	var host: SimHost = main.host
-	host.vfx.force_reduced = reduced
 	# the clip's mode is UI's Reduce flashing as well: main.frame copies the option into the register and the look (the calm ground), and the option defaults to ON, so without this a "normal" clip was the calm look too
 	main.ui_hud.opts["reduce_flashing"] = reduced
 	_release_all()
@@ -309,6 +320,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var reduced_seen: bool = false
 	var calm_seen: bool = false         # PaneWorld.flash_calm on the last tick: the look of the mode (the calm ground), which the register alone does not show
 	var rf_seen: bool = false           # the register's reduced-flashing flag on the last tick: what main.frame copied from the option
+	var motion_seen: bool = false       # the effects' reduced motion on any tick: what the film really played
 	var guard: int = 0
 	while host.ticks < total and guard < total * 4 + (6000 if capture_dir != "" else 0):   # a drawn run also waits out the match start and the boot, a frame at a time
 		# with the entrance on, a beam scene gives no input before tick 20: a stick at tick 1 skipped the entrance before it was drawn (the brawls first press at 20)
@@ -331,6 +343,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 		if host.ticks != before:
 			_watch_body(host.S, host.ticks)
 			reduced_seen = reduced_seen or host.vfx.flashes.reduced
+			motion_seen = motion_seen or host.vfx.reduced_motion
 			calm_seen = PaneWorld.flash_calm
 			rf_seen = host.vfx.reduced_flashing
 	host.drained.disconnect(cb)
@@ -342,7 +355,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var sm: Dictionary = fl.summary()
 	return {
 		"planet": int(host.setup_used.get("planet", -1)),   # the world this run played: a native reading is set beside the web's only on the same one
-		"scenario": sc, "seed": seed, "slots": [str(host.S.fighters[0].id), str(host.S.fighters[1].id)], "reduced": reduced, "reduced_seen": reduced_seen, "reduce_flashing": rf_seen, "flash_calm": calm_seen, "ticks": host.ticks, "cap": sm["cap"],
+		"scenario": sc, "seed": seed, "slots": [str(host.S.fighters[0].id), str(host.S.fighters[1].id)], "reduced": reduced, "reduced_seen": reduced_seen, "reduce_flashing": rf_seen, "reduced_motion": motion_seen, "destruction": bool(host.vfx.destruction_enabled), "flash_calm": calm_seen, "ticks": host.ticks, "cap": sm["cap"],
 		"rows": fl.log_rows(), "asked": int(sm["granted"]) + int(sm["refused"]), "summary": sm, "events": events.duplicate(), "marks": marks.duplicate(true),
 		"proxy": {"body_hit": {"seconds": RenderLook.HIT_FLASH_S, "worst_per_fighter": [_worst_starts(body_starts[0]), _worst_starts(body_starts[1])], "worst_flashes_per_second": maxi(_worst_starts(body_starts[0]), _worst_starts(body_starts[1])), "starts": [body_starts[0].size(), body_starts[1].size()]}},
 	}
@@ -354,7 +367,7 @@ func _picture(sc: String, reduced: bool, n: int) -> void:
 	if n == 1:
 		DirAccess.make_dir_recursive_absolute(dir)
 		var cj := FileAccess.open(dir.path_join("clip.json"), FileAccess.WRITE)
-		cj.store_string(JSON.stringify({"scenario": sc, "reduced": reduced, "fps": 60, "native": true, "size": [cap_size.x, cap_size.y]}))
+		cj.store_string(JSON.stringify({"scenario": sc, "reduced": reduced, "reduce_flashing": reduced, "reduced_motion": bool(main.ui_hud.opts.get("reduced_motion", false)), "destruction": bool(main.host.vfx.destruction_enabled), "fps": 60, "native": true, "size": [cap_size.x, cap_size.y]}))
 		cj.close()
 	if not hide.is_empty():
 		_hide(vpn)

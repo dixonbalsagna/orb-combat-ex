@@ -142,7 +142,6 @@ func _run() -> void:
 	main.host.vfx.destruction_enabled = true
 	main.start_match(int(rp.seed), rp.ai, rp.get("setup", {}))
 	var host: SimHost = main.host
-	host.vfx.force_reduced = true       # a testers' build, which a desktop reading is of, has Reduce flashing locked on
 	main.ui_hud.opts["reduce_flashing"] = true
 	var cb := func(events: Array, _lines: Array):
 		for e in events:

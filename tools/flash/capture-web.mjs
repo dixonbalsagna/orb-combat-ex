@@ -29,11 +29,11 @@ const opt = (n, d) => { const i = argv.indexOf(n); return i >= 0 && i + 1 < argv
 const has = (n) => argv.includes(n);
 const usage = () => {
   console.error('usage: node tools/flash/capture-web.mjs (--dir <site dir> [--path /play/] | --url <page url> | --mock) --scenario <id> --out <folder>\n' +
-    '       [--ticks 1800] [--reduced] [--seed N] [--slots A,B] [--skip N] [--width 960] [--height 540] [--software] [--browser chrome|edge] [--browser-path <exe>] [--timeout 900]\n       [--session <name>] [--time-limit <hard limit, seconds>] [--cpu-cap 25]');
+    '       [--ticks 1800] [--reduced] [--motion off|reduced] [--seed N] [--slots A,B] [--skip N] [--width 960] [--height 540] [--software] [--browser chrome|edge] [--browser-path <exe>] [--timeout 900]\n       [--session <name>] [--time-limit <hard limit, seconds>] [--cpu-cap 25]');
   process.exit(2);
 };
 const known = new Set(['--dir', '--path', '--url', '--mock', '--scenario', '--out', '--ticks', '--reduced', '--seed', '--slots', '--skip', '--variant', '--width', '--height', '--software', '--budget', '--hold', '--merge-zoom', '--legacy-hook', '--browser', '--browser-path', '--timeout', '--session', '--purpose', '--time-limit', '--cpu-cap', '--record', '--check-tick']);
-for (const a of argv) if (a.startsWith('--') && !known.has(a)) { console.error(`unknown option ${a}`); usage(); }
+for (const a of argv) if (a.startsWith('--') && a !== '--motion' && !a.startsWith('--motion=') && !known.has(a)) { console.error(`unknown option ${a}`); usage(); }
 const here = dirname(fileURLToPath(import.meta.url));
 const DIR = has('--mock') ? join(here, 'mock-page') : opt('--dir');
 const URL_ = opt('--url');
@@ -44,6 +44,9 @@ try { sessionName({ session: opt('--session') }); } catch (e) { console.error(`[
 const TICKS = Number(opt('--ticks', 1800));
 const WIDTH = Number(opt('--width', 960)), HEIGHT = Number(opt('--height', 540));
 const REDUCED = has('--reduced');
+// Reduced motion, the player's other option: off unless asked for by name (--motion=reduced, or --motion reduced)
+const MOTION = (argv.find((a) => a.startsWith('--motion=')) || '').slice(9) || opt('--motion', 'off');
+if (!['off', 'reduced'].includes(MOTION)) { console.error('--motion is off or reduced'); process.exit(2); }
 const SEED = opt('--seed') === undefined ? null : Number(opt('--seed'));
 const SLOTS = opt('--slots') ? opt('--slots').split(',') : null;      // a pairing: two roster ids (the hook may not offer it yet)
 const VARIANT = opt('--variant') === undefined ? 0 : Number(opt('--variant'));   // a different run of a fixed scene (the hook's variant)
@@ -76,6 +79,7 @@ if (has('--budget') && !has('--mock')) pageUrl += (pageUrl.includes('?') ? '&' :
 if (has('--hold') && !has('--mock')) pageUrl += (pageUrl.includes('?') ? '&' : '?') + 'hold=1';
 // Camera's merge-zoom limit (SplitRig.merge_zoom_limit, off by default): the page's `mergezoom=1`
 if (has('--merge-zoom') && !has('--mock')) pageUrl += (pageUrl.includes('?') ? '&' : '?') + 'mergezoom=1';
+if (MOTION === 'reduced' && !has('--mock')) pageUrl += (pageUrl.includes('?') ? '&' : '?') + 'motion=reduced';
 mkdirSync(OUT, { recursive: true });
 // The browser is started by tools/machine/browser.mjs: a hard time limit (--time-limit, default the page timeout plus 5 minutes), below-normal priority, a CPU cap (--cpu-cap, default 25% of the
 // machine), a profile folder cap-<session>-flash-<id>, gone when this process is. A cold machine can take far longer than a warm one to open its DevTools port; it waits up to 90 s and tries 3 times.
@@ -132,6 +136,7 @@ try {
       // the clip's mode is UI's Reduce flashing and the calm look, not only the register's cap (the option defaults to ON: until flash-capture-reduce-flashing.patch a normal clip was the calm look).
       // A hook that does not report it, or reports the other mode, makes a clip of the wrong look: refuse it.
       if (!(applied && applied.reduce_flashing === REDUCED) || !(got && got.mode && got.mode.reduce_flashing === REDUCED && got.mode.flash_calm === REDUCED)) throw new Error(`the page did not take the clip's mode (${REDUCED ? 'reduced' : 'normal'}): it reports ${JSON.stringify({ applied: applied && applied.reduce_flashing, mode: got && got.mode })}; the build's hook is older than flash-capture-reduce-flashing.patch`);
+      if (!(got.mode.reduced_motion === (MOTION === 'reduced'))) throw new Error(`the page does not say Reduced motion was ${MOTION === 'reduced' ? 'on' : 'off'} (it reports ${JSON.stringify(got.mode)}): a hook older than the Reduced motion mend holds it on in the reduced mode, so this is no film`);
     }
     if (i === 1) modeRead = got && got.mode ? got.mode : null;
     inWindow.push(got && typeof got.win === 'number' ? got.win : null);
@@ -147,7 +152,7 @@ try {
   const turn = JSON.parse(await page.eval('JSON.stringify(window.__flashcap.turn || null)'));   // ... and [tick, degrees] the world has turned under it since it was held
   const loadAfter = await cpuLoad(1000);
   const guard = browser ? { tag: String(browser.profile).split(/[\\/]/).pop(), session: browser.entry.session, purpose: browser.entry.purpose, cpuPercent: browser.entry.cpuPercent, timeoutS: browser.entry.timeoutS, priority: 'below-normal', hardEndMs: browser.deadlineMs } : null;
-  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, ...(lost ? { lost } : {}), ...(turn ? { turn } : {}), skip: SKIP || 0, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
+  writeFileSync(join(OUT, 'clip.json'), JSON.stringify({ ...MATCH, reduced: REDUCED, reduce_flashing: modeRead ? modeRead.reduce_flashing : null, reduced_motion: modeRead ? modeRead.reduced_motion : null, fps: 60, inWindow, ticks: TICKS, width: WIDTH, height: HEIGHT, mode: modeRead, probe, budget: has('--budget'), hold: has('--hold'), mergeZoom: has('--merge-zoom'), applied, ...(lost ? { lost } : {}), ...(turn ? { turn } : {}), skip: SKIP || 0, variant: VARIANT, page: pageUrl, guard, ...(RECORD !== null ? { recordHash, record: basename(opt('--record')), firstTick: (SKIP || 0) + 1 } : {}), loadBefore, loadAfter, framesPerSecond: Math.round((TICKS / Math.max(1, (Date.now() - tStart) / 1000)) * 100) / 100 }, null, 2) + '\n');
   log(`${TICKS} frames in ${Math.round((Date.now() - tStart) / 1000)} s of capture (${(TICKS / Math.max(1, (Date.now() - tStart) / 1000)).toFixed(2)} frames a second${has('--software') ? ', software rendering' : ''})`);
   log(`wrote ${TICKS} frames to ${OUT}; next: node tools/flash/analyse-frames.js ${OUT}`);
 } catch (e) {

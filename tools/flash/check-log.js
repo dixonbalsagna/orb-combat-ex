@@ -67,7 +67,8 @@ function modeProblems(runs) {
   for (const run of runs) {
     const at = `scenario ${run.scenario} seed ${run.seed} (${run.reduced ? 'reduced' : 'normal'})`;
     if (typeof run.reduce_flashing !== 'boolean' || typeof run.flash_calm !== 'boolean') out.push(`${at}: the run does not report UI's Reduce flashing and the calm look (an older flash_worst.gd)`);
-    else if (run.reduce_flashing !== !!run.reduced || run.flash_calm !== !!run.reduced) out.push(`${at}: UI's Reduce flashing was ${run.reduce_flashing ? 'on' : 'off'} and the calm look ${run.flash_calm ? 'on' : 'off'}: the clip's mode must set both`);
+    else if (typeof run.reduced_motion !== 'boolean') out.push(`${at}: the run does not say whether Reduced motion was on (an older flash_worst.gd, which held it on in the reduced mode): no reading`);
+    else if (run.reduce_flashing !== !!run.reduced || run.flash_calm !== (!!run.reduced || run.reduced_motion)) out.push(`${at}: UI's Reduce flashing was ${run.reduce_flashing ? 'on' : 'off'} and the calm look ${run.flash_calm ? 'on' : 'off'}: the clip's mode must set both`);
   }
   return out;
 }

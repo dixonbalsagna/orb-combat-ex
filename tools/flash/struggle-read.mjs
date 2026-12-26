@@ -73,11 +73,13 @@ export function partsOf(s, marks = {}) {
 
 /** The command line as a plan, or { problem }. Pure. */
 export function planOf(argv) {
-  const plan = { scene: 'struggle', rev: 'HEAD', patches: [], hide: [], mode: 'reduced', keep: false, work: null };
+  const plan = { scene: 'struggle', rev: 'HEAD', patches: [], hide: [], mode: 'reduced', motion: 'off', destruction: 'off', keep: false, work: null };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--keep-pictures') { plan.keep = true; continue; }
     if (a === '--entrance') { plan.entrance = true; continue; }
+    if (a.startsWith('--motion=')) { plan.motion = a.slice(9); continue; }
+    if (a.startsWith('--destruction=')) { plan.destruction = a.slice(14); continue; }
     const v = argv[++i];
     if (v === undefined || v.startsWith('--')) return { problem: `${a} wants a value` };
     if (a === '--work') plan.work = v;
@@ -87,6 +89,8 @@ export function planOf(argv) {
     else if (a === '--hide') plan.hide = v.split(',').filter(Boolean).flatMap((h) => (h === 'all-effects' ? ALL_EFFECTS : [h]));
     else if (a === '--ticks') plan.ticks = Number(v);
     else if (a === '--mode') plan.mode = v;
+    else if (a === '--motion') plan.motion = v;
+    else if (a === '--destruction') plan.destruction = v;
     else if (a === '--heldcam') plan.heldcam = Number(v);
     else if (a === '--planet') plan.planet = Number(v);
     else if (a === '--seed') plan.seed = Number(v);
@@ -97,6 +101,8 @@ export function planOf(argv) {
   const odd = plan.hide.find((h) => !PIECES.includes(h));
   if (odd) return { problem: `--hide takes ${PIECES.join(', ')}, not ${odd}` };
   if (!['reduced', 'normal'].includes(plan.mode)) return { problem: '--mode is reduced or normal' };
+  if (!['off', 'reduced'].includes(plan.motion)) return { problem: '--motion is off or reduced' };
+  if (!['off', 'on'].includes(plan.destruction)) return { problem: '--destruction is off (as the game ships) or on' };
   return plan;
 }
 
@@ -116,6 +122,10 @@ export function proofProblems(plan, run, hashes) {
   if (!run) return [...out, 'the run file is missing: what was played is unknown'];
   if (run.ticks !== s.ticks) out.push(`the run stopped at tick ${run.ticks}, not ${s.ticks}`);
   if (run.reduce_flashing !== (plan.mode === 'reduced')) out.push('the run was not in the mode asked for');
+  if (typeof run.reduced_motion !== 'boolean') out.push('the run does not say whether Reduced motion was on: an older recorder, which held it on in the reduced mode');
+  else if (run.reduced_motion !== (plan.motion === 'reduced')) out.push(`Reduced motion was ${run.reduced_motion ? 'on' : 'off'}, not as asked for`);
+  if (typeof run.destruction !== 'boolean') out.push('the run does not say whether destruction (shrapnel, dust, holes) was on: an older recorder, which had it on where players have it off');
+  else if (run.destruction !== (plan.destruction === 'on')) out.push(`destruction was ${run.destruction ? 'on' : 'off'}, not as asked for`);
   const at = (run.marks?.[s.event] ?? []).filter((t) => t >= s.skip && t < s.ticks);
   if (!at.length) out.push(`the scene's event (${s.event}) did not happen in the counted part`);
   if (plan.hide.some((h) => !EDITS[h]) && !(run.events?.hidden_nodes > 0)) out.push('nothing was hidden, though --hide asked');
@@ -170,6 +180,8 @@ async function prepare(plan, work, env) {
 export function unknownTo(script, plan) {
   const out = plan.heldcam != null && !script.includes('"--heldcam="') ? ['--heldcam'] : [];
   if (plan.entrance && !script.includes('"--entrance"')) out.push('--entrance');
+  if (plan.motion === 'reduced' && !script.includes('"--motion="')) out.push('--motion');
+  if (plan.destruction === 'on' && !script.includes('"--destruction="')) out.push('--destruction');
   for (const h of plan.hide) if (!EDITS[h] && !script.includes(`"${h}"`)) out.push(`--hide ${h}`);
   return out;
 }
@@ -182,7 +194,7 @@ async function capture(plan, tree, out, env) {
     '--rendering-method', 'gl_compatibility', '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--script', 'res://tools/flash/flash_worst.gd', '--',
     `--only=${plan.scene}`, `--modes=${plan.mode}`, `--ticks=${s.ticks}`, `--skip=${s.skip}`, `--planet=${plan.planet ?? 7}`, ...(plan.seed != null ? [`--seeds=${plan.seed}`] : []), `--capture=${fwd(cap)}`, '--size=960x540', `--out=${fwd(runs)}`,
     ...(plan.hide.some((h) => !EDITS[h]) ? [`--hide=${plan.hide.filter((h) => !EDITS[h]).join(',')}`] : []),
-    ...(plan.heldcam != null ? [`--heldcam=${plan.heldcam}`] : []), ...(plan.entrance ? ['--entrance'] : [])];
+    ...(plan.heldcam != null ? [`--heldcam=${plan.heldcam}`] : []), ...(plan.entrance ? ['--entrance'] : []), ...(plan.motion === 'reduced' ? ['--motion=reduced'] : []), ...(plan.destruction === 'on' ? ['--destruction=on'] : [])];
   const until = Date.now() + 2 * 3600e3;
   for (;;) {
     rmSync(cap, { recursive: true, force: true });
@@ -268,7 +280,7 @@ async function main(argv) {
     const rows = await count(tree, c.frames, out);
     const v = verdictOf(rows), s = sceneOf(plan);
     const at = c.run.marks[s.event].find((t) => t >= s.skip);
-    console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.map((p) => `${basename(p, '.patch')} ${createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12)}`).join(', ')}` : ''}, Orb's switches, ${plan.mode}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
+    console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.map((p) => `${basename(p, '.patch')} ${createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12)}`).join(', ')}` : ''}, Orb's switches, Reduce flashing ${c.run.reduce_flashing ? 'on' : 'off'}, Reduced motion ${c.run.reduced_motion ? 'on' : 'off'}, destruction ${c.run.destruction ? 'on' : 'off'}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
     console.log(`whole, ticks ${s.skip} to ${s.ticks}:\n${table(rows)}${where(s, rows)}\n${said(v)}`);
     const parts = [];
     for (const part of partsOf(s, c.run.marks)) {
@@ -276,7 +288,7 @@ async function main(argv) {
       parts.push({ name: part.name, from: part.from, to: part.to, worstSecond: secondOf(s, r, part.list), rows: r, ...pv });
       console.log(`\n${part.name}, ticks ${part.from} to ${part.to}:\n${table(r)}${where(s, r, part.list)}\n${said(pv)}`);
     }
-    writeFileSync(join(out, 'reading.json'), JSON.stringify({ plan: { ...plan, patches: plan.patches.map((p) => ({ name: basename(p), sha256: createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12) })), work: undefined }, revision: sha, eventTick: at, rows, ...v, parts }, null, 1));
+    writeFileSync(join(out, 'reading.json'), JSON.stringify({ plan: { ...plan, patches: plan.patches.map((p) => ({ name: basename(p), sha256: createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12) })), work: undefined }, revision: sha, settings: { reduce_flashing: c.run.reduce_flashing, reduced_motion: c.run.reduced_motion, destruction: c.run.destruction }, eventTick: at, rows, ...v, parts }, null, 1));
     if (!plan.keep) rmSync(c.cap, { recursive: true, force: true });
     return v.over.length || v.red ? 1 : 0;
   } catch (e) {
@@ -288,13 +300,14 @@ async function main(argv) {
 function selfTest() {
   let bad = 0, n = 0;
   const is = (name, got, want) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) { bad++; console.log(`FAIL ${name}: ${JSON.stringify(got)} is not ${JSON.stringify(want)}`); } };
-  is('the defaults', planOf(['--work', 'w']), { scene: 'struggle', rev: 'HEAD', patches: [], hide: [], mode: 'reduced', keep: false, work: 'w' });
+  is('the defaults', planOf(['--work', 'w']), { scene: 'struggle', rev: 'HEAD', patches: [], hide: [], mode: 'reduced', motion: 'off', destruction: 'off', keep: false, work: 'w' });
+  is('Reduced motion is on only by name', [planOf(['--work', 'w', '--motion=reduced']).motion, planOf(['--work', 'w', '--motion', 'reduced']).motion, !!planOf(['--work', 'w', '--motion', 'on']).problem], ['reduced', 'reduced', true]);
   is('all the words', planOf(['--work', 'w', '--scene', 'pilebeam', '--patch', 'a', '--patch', 'b', '--hide', 'particles,heads', '--keep-pictures']),
-    { scene: 'pilebeam', rev: 'HEAD', patches: ['a', 'b'], hide: ['particles', 'heads'], mode: 'reduced', keep: true, work: 'w' });
+    { scene: 'pilebeam', rev: 'HEAD', patches: ['a', 'b'], hide: ['particles', 'heads'], mode: 'reduced', motion: 'off', destruction: 'off', keep: true, work: 'w' });
   for (const argv of [[], ['--work'], ['--work', 'w', '--scene', 'x'], ['--work', 'w', '--hide', 'sparks'], ['--work', 'w', '--mode', 'calm'], ['--work', 'w', '--what', '1']]) is(`refused ${argv.join(' ')}`, typeof planOf(argv).problem, 'string');
   is('inside', [inside('/a/repo', '/a/repo'), inside('/a/repo', '/a/repo/x'), inside('/a/repo', '/a/other'), inside('/a/repo', '/a')], [true, true, false, false]);
   const plan = planOf(['--work', 'w', '--scene', 'struggle2']), hashes = Array.from({ length: 540 }, (_, i) => `h${i}`);
-  const good = { ticks: 540, reduce_flashing: true, marks: { 'cue:beam_struggle': [158], 'struggle:first': [158], 'struggle:last': [400] }, events: {} };
+  const good = { ticks: 540, reduce_flashing: true, reduced_motion: false, destruction: false, marks: { 'cue:beam_struggle': [158], 'struggle:first': [158], 'struggle:last': [400] }, events: {} };
   is('a struggle still going at the end', proofProblems(plan, { ...good, marks: { ...good.marks, 'struggle:last': [539] } }, hashes).length, 1);
   is('stretches round a struggle', partsOf(SCENES.struggle2, { ...good.marks, 'cue:beam_fire': [127, 157] }).map((p) => [p.name, p.from, p.to]), [['firing', 97, 217], ['push', 158, 400], ['end', 340, 500]]);
   is('a reading', proofProblems(plan, good, hashes), []);
@@ -303,6 +316,8 @@ function selfTest() {
   is('too few pictures', proofProblems(plan, good, hashes.slice(1)).length, 1);
   is('no run file', proofProblems(plan, null, hashes).length, 1);
   is('the wrong mode', proofProblems(plan, { ...good, reduce_flashing: false }, hashes).length, 1);
+  is('a film that does not say Reduced motion, and one that had it on unasked', [proofProblems(plan, { ...good, reduced_motion: undefined }, hashes).length, proofProblems(plan, { ...good, reduced_motion: true }, hashes).length], [1, 1]);
+  is('a film that does not say destruction, and one that had it on unasked', [proofProblems(plan, { ...good, destruction: undefined }, hashes).length, proofProblems(plan, { ...good, destruction: true }, hashes).length], [1, 1]);
   is('hide that hid nothing', proofProblems({ ...plan, hide: ['particles'] }, good, hashes).length, 1);
   is('an event before the counted part', proofProblems(planOf(['--work', 'w']), { ...good, ticks: 1020, marks: { 'cue:beam_struggle': [158] } }, hashes.slice(0, 420)).length, 1);
   const row = (name, worst, lower, two = null, red = 0) => ({ name, worst, lower, two, red });
@@ -313,7 +328,7 @@ function selfTest() {
   is('the three stretches', ps.map((p) => [p.name, p.from, p.to, p.list.length, p.list[0], p.list[LEAD]]), [['firing', 632, 758, 247, 32, 32], ['push', 699, 920, 342, 99, 99], ['end', 860, 1020, 281, 260, 260]]);
   const lone = partsOf(SCENES.single, { 'cue:beam_fire': [61, 213, 361, 390, 700], 'beam_outcome:PART': [111], 'beam_outcome:HIT': [440] });
   is('lone beams that hit', lone.map((p) => [p.name, p.from, p.to]), [['beam at 61', 61, 171]]);
-  is('a held camera and the two looks', planOf(['--work', 'w', '--heldcam', '105', '--hide', 'tint,outline']), { scene: 'struggle', rev: 'HEAD', patches: [], hide: ['tint', 'outline'], mode: 'reduced', keep: false, work: 'w', heldcam: 105 });
+  is('a held camera and the two looks', planOf(['--work', 'w', '--heldcam', '105', '--hide', 'tint,outline']), { scene: 'struggle', rev: 'HEAD', patches: [], hide: ['tint', 'outline'], mode: 'reduced', motion: 'off', destruction: 'off', keep: false, work: 'w', heldcam: 105 });
   is('the two looks hide no node, so none need be', proofProblems(planOf(['--work', 'w', '--hide', 'tint,outline']), { ...good, events: {} }, hashes).length, proofProblems(planOf(['--work', 'w']), { ...good, events: {} }, hashes).length);
   is('another planet and seed', ((p) => [p.planet, p.seed])(planOf(['--work', 'w', '--planet', '12', '--seed', '4242'])), [12, 4242]);
   is('an option the revision does not know is refused, not passed over', unknownTo('elif a.begins_with("--hide="): ["beam"]', { heldcam: 5, hide: ['beam', 'figures', 'tint'] }), ['--heldcam', '--hide figures']);

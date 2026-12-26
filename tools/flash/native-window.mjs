@@ -59,6 +59,7 @@ export function checkProblems(clip, planet, hashes, run) {
   if (!run) return [...out, `${clip.id}: the run file is missing: what was played is unknown`];
   if (run.planet !== planet) out.push(`${clip.id}: played planet ${run.planet}, the web reading plays planet ${planet}`);
   if (run.reduced !== clip.reduced || run.reduce_flashing !== clip.reduced) out.push(`${clip.id}: the run's Reduce flashing mode is not the clip's`);
+  if (run.reduced_motion !== false) out.push(`${clip.id}: the run does not say Reduced motion was off (an older flash_worst.gd held it on in the reduced mode)`);
   if (run.ticks !== w.skip + w.ticks) out.push(`${clip.id}: the run stopped at tick ${run.ticks}, the window ends at ${w.skip + w.ticks}`);
   return [...out, ...windowProblems(clip.id, w, run)];
 }

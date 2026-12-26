@@ -227,13 +227,15 @@ const row = (now, source, granted, why, inw) => [now, now, source, granted, why,
 
 // ---- the clip's mode is UI's Reduce flashing and the calm look (2026-10-17: the option defaults to ON, so "normal" clips were the calm look)
 {
-  const m = (reduced, rf, calm) => ({ scenario: 'blastdummy', seed: 12345, reduced, reduce_flashing: rf, flash_calm: calm });
+  const m = (reduced, rf, calm, motion = false) => ({ scenario: 'blastdummy', seed: 12345, reduced, reduce_flashing: rf, flash_calm: calm, reduced_motion: motion });
   check('a normal run with the option off and the plain look is a normal clip', L.modeProblems([m(false, false, false)]).length === 0);
   check('a reduced run with the option on and the calm look is a reduced clip', L.modeProblems([m(true, true, true)]).length === 0);
   check('a normal run that played the calm look (the option left on) is refused', L.modeProblems([m(false, true, true)]).length === 1);
   check('a normal run with the option off but the calm look on is refused', L.modeProblems([m(false, false, true)]).length === 1);
   check('a reduced run that did not turn the option on is refused', L.modeProblems([m(true, false, false)]).length === 1);
   check('a run that does not report its mode is refused (an older flash_worst.gd)', L.modeProblems([{ scenario: 'x', seed: 1, reduced: false }]).length === 1);
+  check('a run that does not say whether Reduced motion was on is refused (Legal RL-541)', L.modeProblems([{ scenario: 'x', seed: 1, reduced: true, reduce_flashing: true, flash_calm: true }]).length === 1);
+  check('a normal run with Reduced motion asked for has the calm look and is taken', L.modeProblems([m(false, false, true, true)]).length === 0);
 }
 
 // ---- drift: the staging exists twice (tools/flash/flash_worst.gd here, render/tools/flash_capture.gd in Rendering's export), and tick and seed counts live in sources.json too
@@ -297,6 +299,9 @@ const row = (now, source, granted, why, inw) => [now, now, source, granted, why,
     check('the capture hook has a plain AI scene that stages nothing', /const FILM_SCENES: Dictionary = \{[^\n]*"plain": \[true, true\]/.test(theirs) && !theirs.includes('\n\t\t"plain":'));
     check('both stagings set the Reduce flashing option of UI from the mode of the clip (the option defaults to ON; flash-capture-reduce-flashing.patch)', theirs.includes('main.ui_hud.opts["reduce_flashing"] = reduced') && mine.includes('main.ui_hud.opts["reduce_flashing"] = reduced') && theirs.includes('"reduce_flashing": bool(main.ui_hud.opts["reduce_flashing"])'));
     check('the travel budget switch (budget=1 on the web hook, --budget on flash_worst.gd) sets the same rule', /"budget"/.test(theirs) && /set_travel_budget\(true\)/.test(theirs) && /--budget/.test(mine) && /set_travel_budget\(true\)/.test(mine));
+    check('neither recorder forces Reduced motion: a clip\'s reduced mode is Reduce flashing alone (Legal RL-541)', ![mine, theirs].some((x) => /force_reduced\s*=/.test(x)));
+    check('a named scene plays destruction as the game ships it unless asked (RL-541)', mine.includes('VfxLook.DESTRUCTION_DEFAULT or destruction_asked'));
+    check('both recorders turn Reduced motion on only by name (--motion=reduced, the page word motion=reduced) and say what was played', mine.includes('"--motion="') && theirs.includes('_page_kv("motion")') && mine.includes('"reduced_motion"') && theirs.includes('"reduced_motion"'));
     check('the launch hold switch (hold=1 on the web hook, --hold on flash_worst.gd) sets the same rule', /"hold"/.test(theirs) && /set_launch_hold\(true\)/.test(theirs) && /--hold/.test(mine) && /set_launch_hold\(true\)/.test(mine));
     check('the merge-zoom switch (mergezoom=1 on the web hook, --merge-zoom on flash_worst.gd) sets the same rule', theirs.includes('"mergezoom"') && theirs.includes('set_merge_zoom_limit(true)') && /--merge-zoom/.test(mine) && mine.includes('set_merge_zoom_limit(true)'));
     check('the hook reads its page switches from location.search itself (main.parse_args keeps only URL_ARGS, so budget=1 and hold=1 never reached main.args) and reports what it applied', theirs.includes('_page_flag("budget")') && theirs.includes('_page_flag("hold")') && theirs.includes('location.search') && theirs.includes('__flashcap.switches'));

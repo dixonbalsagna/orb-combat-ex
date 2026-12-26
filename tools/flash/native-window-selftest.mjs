@@ -32,13 +32,14 @@ check('an AI-seed clip is refused', !!clipOf('ai-12345-normal', sources, roster,
 const W = clip.window, n = W.ticks;
 const moving = Array.from({ length: n }, (_, i) => 'h' + i);
 const marks = {}; for (const h of W.holds) marks[h] = [W.skip + 100];
-const good = { planet: 7, reduced: false, reduce_flashing: false, ticks: W.skip + W.ticks, marks };
+const good = { planet: 7, reduced: false, reduce_flashing: false, reduced_motion: false, ticks: W.skip + W.ticks, marks };
 const bad = (hashes, run) => checkProblems(clip, 7, hashes, run);
 check('a good capture holds', bad(moving, good).length === 0);
 check('a picture short is no reading', bad(moving.slice(1), good).some((p) => p.includes('pictures for a window')));
 check('a still picture is no reading', bad(moving.map(() => 'same'), good).some((p) => p.includes('still')));
 check('another planet is no reading', bad(moving, { ...good, planet: 3 }).some((p) => p.includes('planet')));
 check('the wrong mode is no reading', bad(moving, { ...good, reduce_flashing: true }).some((p) => p.includes('mode')));
+check('a run that does not say Reduced motion was off is no reading', bad(moving, { ...good, reduced_motion: undefined }).some((p) => p.includes('Reduced motion')));
 check('a run that stopped early is no reading', bad(moving, { ...good, ticks: 100 }).some((p) => p.includes('stopped at tick')));
 check('a window without its event is no reading', bad(moving, { ...good, marks: {} }).length > 0);
 check('a missing run file is no reading', bad(moving, null).some((p) => p.includes('missing')));
