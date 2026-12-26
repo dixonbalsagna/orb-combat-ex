@@ -231,6 +231,9 @@ func _run() -> void:
 	_calm_hit_rows()
 	_calm_colour_rows()
 	_calm_flame_rows()
+	_calm_jolt_rows()
+	_calm_star_rows()
+	_calm_mark_rows()
 	_zip()
 	_zip_real()
 	_riposte()
@@ -4457,6 +4460,133 @@ func _calm_beam_rows() -> void:
 	view.free()
 
 
+func _calm_jolt_rows() -> void:
+	print("a struck body's knock under Reduce flashing")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var f = S.fighters[1]
+	f.x = SimWrap.wrap(S.fighters[0].x + 80.0)
+	var m := VfxBlowMarks.new()
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var n0: int = S.out.fx.size()
+	SimFx.damage(S, f, S.fighters[0], 3.0, "core", "light", "#ffffff", true)
+	m.on_events(S, S.out.fx.slice(n0), flat)
+	var xs: Array = []
+	var halves: float = 0.0
+	for t in range(14):
+		m.step(S, SimConst.DT, false)
+		var o: Dictionary = m.jolt_offsets(SimConst.DT, 90.0, false)
+		xs.append((o[f] as Vector3).x if o.has(f) else 0.0)
+		if t == 1:
+			halves = (m.jolt_offsets(SimConst.DT, 90.0, true)[f] as Vector3).x
+	var peak: float = xs.max()
+	_check(absf(peak - 5.4) < 0.01 and xs[1] == peak and xs[0] > 0.0 and xs[8] == 0.0 and xs[13] == 0.0 and xs[4] < peak, "a light blow knocks him 6 percent of his height away from the blow, out in two ticks and home in nine (%s)" % str(xs.slice(0, 10).map(func(v): return snappedf(v, 0.1))))
+	_check(absf(halves - peak * 0.5) < 0.01, "half as far with Reduced motion")
+	_check(m.jolt_offsets(SimConst.DT, 90.0, false).is_empty(), "and he is drawn where he stands again")
+	var seen: Array = []
+	for row in [["guard", "", ""], ["guard", "heavy", ""], ["blast", "", "brawl_heavy"], ["blast", "", ""], ["beam", "", ""]]:
+		var n: int = S.out.fx.size()
+		SimFx.damage(S, f, S.fighters[0], 3.0, "arms", row[0], "#ffffff", true, row[2], row[1])
+		m.jolts.clear()
+		m.on_events(S, S.out.fx.slice(n), flat)
+		seen.append(int(m.jolts[f]["w"]) if m.jolts.has(f) else -1)
+	_check(seen == [0, 2, 2, -1, -1], "a blocked blow knocks him too, by its weight, and a point-blank shot; a ranged shot or a beam does not (%s)" % str(seen))
+
+
+func _calm_star_rows() -> void:
+	print("the star at the point of contact under Reduce flashing")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var f = S.fighters[1]
+	f.x = SimWrap.wrap(S.fighters[0].x + 80.0)
+	var m := VfxBlowMarks.new()
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var born: Array = []
+	var drawn: int = 0
+	var most: int = 0
+	for t in range(120):
+		if t % 5 == 0:      # a flurry, a blow every five ticks, two seconds of it
+			var n0: int = S.out.fx.size()
+			SimFx.damage(S, f, S.fighters[0], 3.0, "arms", "guard" if t % 10 == 0 else "light", "#ffffff", true)
+			var before: int = int(m.made.get("bursts", 0))
+			m.on_events(S, S.out.fx.slice(n0), flat)
+			if int(m.made.get("bursts", 0)) > before:
+				born.append(t)
+		m.step(S, SimConst.DT, false)
+		var up: int = 0
+		for b in m.bursts:
+			if VfxBlowMarks.star_look(int(b.age)).x > 0.0:
+				up += 1
+		most = maxi(most, up)
+		drawn += up
+	var least: int = 999
+	for i in range(1, born.size()):
+		least = mini(least, int(born[i]) - int(born[i - 1]))
+	_check(born.size() == 8 and least == 15 and most == 1 and drawn == born.size() * 9, "a flurry of 24 blows on one spot: a star every 15 ticks (4 a second), 9 ticks each with 6 clear ticks between, never two there at once (%d stars, %d apart at least, %d up at most)" % [born.size(), least, most])
+	var k: Array = []
+	for a in range(1, 11):
+		k.append(VfxBlowMarks.star_look(a).x)
+	_check(k == [0.5, 1.0, 1.0, 1.0, 1.0, 1.0, 0.75, 0.5, 0.25, 0.0], "it opens in two ticks, holds four and closes in three")
+	var deep: Dictionary = m.deep_tones()
+	var dl: float = 1.0
+	if deep.has(f):
+		var c: Color = (deep[f] as Color).srgb_to_linear()
+		dl = 0.2126 * c.r + 0.7152 * c.g + 0.0722 * c.b
+	_check(dl <= 0.08, "the struck body's outline is the striker's deep tone, no brighter than 0.08 (%.3f)" % dl)
+	var tones: Dictionary = VfxBlowMarks.p("tones")
+	var reds: Array = []
+	for who in tones:
+		var c: Color = Color(String(tones[who])).srgb_to_linear()
+		reds.append(c.r / (c.r + c.g + c.b))
+	_check(reds.max() < 0.75, "no tone is red (R over R+G+B under 0.75: most %.3f)" % reds.max())
+
+
+	_calm_star_place_rows(S, f)
+
+
+## Where the star is: on the striking limb as drawn, on either side, across the wrap, and never on the struck body's far half; at his near side when there is no limb at him.
+func _calm_star_place_rows(S: SimState, f) -> void:
+	var a = S.fighters[0]
+	var x0: float = a.x
+	var x1: float = f.x
+	var worst: float = 0.0
+	var held: bool = true
+	var home: bool = true
+	var one: bool = true
+	for side in [1.0, -1.0]:
+		for at in [f.x, 3.0, SimWrap.wrap(-3.0)]:
+			f.x = at
+			a.x = SimWrap.wrap(f.x - side * 80.0)
+			for limb in [Vector2(30.0, 60.0), Vector2(22.0, 82.0), Vector2(26.0, 40.0), Vector2(34.0, 95.0)]:      # a jab, a hook to the head, a kick, a launch: before him, above his feet
+				var m := VfxBlowMarks.new()
+				m._burst(f, "PROTAGONIST", side, 0, 0)
+				var b: Dictionary = m.bursts[0]
+				var spot := Vector3(SimWrap.wrap(f.x - side * limb.x), f.y + limb.y, 5.0)
+				VfxBlowMarks.place(b, spot)
+				worst = maxf(worst, Vector2(SimWrap.sdx(b.x, spot.x), b.y - spot.y).length())
+				VfxBlowMarks.place(b, spot + Vector3(-20.0 * side, 20.0, 0.0))      # the next drawing of it: it stays where it was put
+				one = one and Vector2(SimWrap.sdx(b.x, spot.x), b.y - spot.y).length() < 0.01
+				m._burst(f, "PROTAGONIST", side, 0, 0)
+				one = one and m.bursts.size() == 1
+			for deep in [-12.0, 0.0, 4.0]:
+				var m := VfxBlowMarks.new()
+				m._burst(f, "PROTAGONIST", side, 0, 0)
+				VfxBlowMarks.place(m.bursts[0], Vector3(SimWrap.wrap(f.x - side * deep), f.y + 60.0, 0.0))
+				held = held and absf(side * SimWrap.sdx(m.bursts[0].x, f.x) - float(VfxBlowMarks.p("star_edge"))) < 0.01
+			for off in [Vector3.INF, Vector3(SimWrap.wrap(f.x - side * 44.0), f.y + 77.0, 0.0), Vector3(SimWrap.wrap(f.x - side * 300.0), f.y + 60.0, 0.0), Vector3(f.x, f.y + 400.0, 0.0)]:
+				var m := VfxBlowMarks.new()
+				m._burst(f, "PROTAGONIST", side, 0, 0)
+				var was := Vector2(m.bursts[0].x, m.bursts[0].y)
+				VfxBlowMarks.place(m.bursts[0], off)
+				home = home and Vector2(m.bursts[0].x, m.bursts[0].y) == was
+	a.x = x0
+	f.x = x1
+	_check(worst < 0.01, "the star is on the striking limb as drawn: a jab, a hook, a kick, a launch, from either side and across the wrap (most %.2f units off)" % worst)
+	_check(one, "it is put there once and does not follow the limb, and another blow on that body still adds none")
+	_check(held, "a limb past the body's near side brings it no further in than star_edge")
+	_check(home, "with no limb drawn at him (a shot, a far limb) it is at his near side, as before")
+
+
 func _calm_flame_rows() -> void:
 	print("a fire line's flames under Reduce flashing")
 	var ok: bool = VfxBeamLook.calm_hits("flame_a") <= 0.5
@@ -4530,10 +4660,87 @@ func _calm_colour_rows() -> void:
 	var hushed: Color = VfxShardView.calm_puff(born[0], Color(born[0].col, 0.82))
 	var as_ever: Color = VfxShardView.calm_puff(born[1], Color(born[1].col, 0.82))
 	_check(hushed.a <= VfxBeamLook.calm_hits("puff_a") + 0.001 and Color(hushed, 1.0).is_equal_approx(Color(born[0].col2, 1.0)) and is_equal_approx(as_ever.a, 0.82), "ground dust born under a calm beam is the ground's shadow tone, mostly see-through; other dust is as ever")
+	var two := VfxBlowMarks.new()
+	var h = S.fighters[1]
+	for i in range(8):
+		h.x = 1000.0 + 700.0 * float(i)
+		var n0: int = S.out.fx.size()
+		SimFx.damage(S, h, S.fighters[0], 9.0, "core", "light", "#ffffff", true)
+		two.on_events(S, S.out.fx.slice(n0), func(_x: float, _z: float) -> float: return -5000.0)
+	_check(two.puffs.size() == 3, "blows in eight places keep three puffs in view (%d)" % two.puffs.size())
 
 
 
 ## A blow under Reduce flashing, beam or none (RL-529; data/vfx/energy.json calm_hits).
+func _calm_mark_rows() -> void:
+	print("a blow's dust under Reduce flashing")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var f = S.fighters[1]
+	f.x = 1000.0
+	f.y = 0.0
+	S.fighters[0].x = 940.0
+	S.fighters[0].y = 0.0
+	var blow := func(kind: String) -> VfxBlowMarks:
+		var m := VfxBlowMarks.new()
+		var n0: int = S.out.fx.size()
+		SimFx.damage(S, f, S.fighters[0], 9.0, "core", kind, "#ffffff", true)
+		m.on_events(S, S.out.fx.slice(n0), flat)
+		return m
+	var rules: Dictionary = VfxBeamLook._group("blow_marks")
+	var shipped = rules["step"]
+	rules["step"] = 1
+	var light: VfxBlowMarks = blow.call("light")
+	var heavy: VfxBlowMarks = blow.call("heavy")
+	_check(heavy.chips.is_empty() and light.puffs.size() == 1 and heavy.puffs.size() == 1 and SimWrap.sdx(f.x, heavy.puffs[0].x) > 0.0 and heavy.puffs[0].r >= 1.9 * light.puffs[0].r, "step 1: one puff on the far side of the struck body, a heavy's twice a light's, and no pieces")
+	rules["step"] = 2
+	heavy = blow.call("heavy")
+	var lies: bool = not heavy.chips.is_empty()
+	for c in heavy.chips:
+		lies = lies and SimWrap.sdx(f.x, c.x) > 0.0 and c.vx == 0.0 and c.vy == 0.0 and c.y < 20.0
+	f.y = 400.0
+	S.fighters[0].y = 400.0
+	_check(lies and blow.call("heavy").chips.is_empty(), "step 2: pieces only lie on the ground beyond them (%d for a heavy), and high in the air there are none" % heavy.chips.size())
+	rules["step"] = 3
+	var fly: VfxBlowMarks = blow.call("heavy")
+	var away: bool = fly.chips.size() >= 2 and fly.chips.size() <= 4
+	for c in fly.chips:
+		away = away and c.vx > 0.0
+	_check(away and blow.call("light").chips.is_empty(), "step 3: a heavy also throws %d flying pieces away from the blow, a light none" % fly.chips.size())
+	f.y = 0.0
+	S.fighters[0].y = 0.0
+	rules["step"] = shipped
+	var m: VfxBlowMarks = blow.call("light")
+	var lows: Array = []
+	for t in range(150):
+		S.T += SimConst.DT
+		if t % 9 == 0 and t < 90:
+			var n0: int = S.out.fx.size()
+			SimFx.damage(S, f, S.fighters[0], 3.0, "core", "light", "#ffffff", true)
+			m.on_events(S, S.out.fx.slice(n0), flat)
+		m.step(S, SimConst.DT, false)
+		var k: int = m.puffs.size()
+		lows.append(VfxBlowMarks.size_of(m.puffs[0]) if k == 1 else -float(k))
+	var one: bool = true
+	var falls: int = 0
+	for t in range(8, lows.size()):
+		if lows[t] < -1.0:
+			one = false
+		if lows[t] < lows[t - 1] - 0.0001 and (t < 2 or lows[t - 1] >= lows[t - 2] - 0.0001):
+			falls += 1
+	_check(one and falls == 2 and int(m.made.get("puff", 0)) == 2, "ten blows in one place over a second and a half make two puffs, and each goes: none stays through a flurry (%d made, %d going)" % [int(m.made.get("puff", 0)), falls])
+	_check(float(rules["dim"]) > 0.02 and float(rules["dim"]) <= 0.07, "a blow's dust is what is behind it, %.3f of relative luminance darker: under the 0.10 that counts" % float(rules["dim"]))
+	for reduced in [false, true]:
+		var hub := VfxHub.new()
+		hub.reset(S, 4)
+		hub.reduced_flashing = reduced
+		var n0: int = S.out.fx.size()
+		SimFx.damage(S, f, S.fighters[0], 9.0, "core", "heavy", "#ffffff", true)
+		hub.consume(S, S.out.fx.slice(n0))
+		_check(hub.blows.puffs.is_empty() != reduced, "the marks are made %s" % ("under Reduce flashing" if reduced else "only under Reduce flashing"))
+
+
 func _calm_hit_rows() -> void:
 	print("a blow under Reduce flashing")
 	var S := SimCore.createSim()

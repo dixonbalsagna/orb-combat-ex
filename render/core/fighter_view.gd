@@ -78,9 +78,13 @@ var hit_white_T: float = -INF
 var hit_quiet_T: float = -INF
 static var beam_calm: bool = false      # VFX: Reduce flashing with a beam on (VfxHub.beam_calm): a hit lights neither the outline nor the body (RL-529)
 static var calm_outline: bool = false    # VFX: Reduce flashing, at all times: a struck body keeps its own dark outline (RL-529)
+static var jolt_by: Dictionary = {}      # VFX: Reduce flashing: struck fighter -> Vector3(x, 0, lean): he is drawn knocked back and easing home (never moved in the sim)
+static var deep_by: Dictionary = {}      # VFX: ... and his outline is the striker's deep tone (no brighter than 0.08) while it lasts
+var jolt_x: float = 0.0             # ... how far this frame's knock draws him from where he stands (pane_world moves his shadow with it)
 var beam_lit_T: float = -INF
 var beam_lit_white: bool = false
 var _edge: bool = false            # the outline is lit for a refused hit
+var _edge_col: Color = Color(0.0, 0.0, 0.0, 0.0)   # ... and the outline colour last set (none yet: the hull's own)
 var _faded: bool = false
 var _flash: bool = false
 var _wl_mul := Vector3.ONE           # the world's light on his body (SkyDrive.world_at's bodies layer)
@@ -460,6 +464,14 @@ func _pose_angle(f) -> float:
 	return clampf(a * turn_scale, 0.0, 89.0)
 
 
+## Where the striking fist, foot, knee, elbow or head is drawn this frame, in the world's space (after `update`); INF when no blow is drawn.
+func strike_at(S: SimState, f) -> Vector3:
+	if anim_body == null or not visible:
+		return Vector3.INF
+	var p: Vector3 = RenderAnim.fighter(S, f).strike_point()
+	return anim_body.global_transform * p if p.is_finite() else Vector3.INF
+
+
 ## pose: interpolated [x, y, rot]; vx: the fighter's x relative to the camera; T: sim time; z: camera zoom.
 func update(S: SimState, f, pose: Vector3, vx: float, z: float) -> void:
 	var T: float = S.T
@@ -468,6 +480,9 @@ func update(S: SimState, f, pose: Vector3, vx: float, z: float) -> void:
 	# At the sim's depth: the hybrid projection places the pivot with the world's perspective, so the fighter shrinks and
 	# draws toward the camera's axis as he goes into the rows, and the buildings sort around him by true depth.
 	position = Vector3(vx, pose.y - sag, depth)
+	var jolt: Vector3 = jolt_by.get(f, Vector3.ZERO)
+	jolt_x = jolt.x
+	position.x += jolt_x
 	var stance: int = int(f.stance)
 	var sliding: bool = f.slide > 0.0
 	# Staging: ease the pose angle, turn through the camera when the facing flips, mirror at the front-on moment.
@@ -490,6 +505,7 @@ func update(S: SimState, f, pose: Vector3, vx: float, z: float) -> void:
 			lean = [-0.12, 0.0, 0.16, 0.05][stance]
 		pivot.rotation.z = -pose.z + lean * _turn
 		pivot.position.y = PIVOT_Y
+	pivot.rotation.z += jolt.z
 	var punch: bool = f.state == "locked" or f.beamCharge != null
 	var front: Vector2 = Vector2(30, 12) if punch else Vector2(22, 0)
 	# A hit just landed: the outline lights, a thin line and not a flash. If the host granted it (the shared flash
@@ -500,11 +516,15 @@ func update(S: SimState, f, pose: Vector3, vx: float, z: float) -> void:
 		hit = true
 		flash = flash or beam_lit_white
 	var edge: bool = hit
-	if edge != _edge and anim_body != null:
+	var edge_col: Color = RenderLook.col(RenderLook.HIT_EDGE if edge and not calm_outline else RenderLook.OUTLINE)
+	if calm_outline and deep_by.has(f):
+		edge_col = deep_by[f]
+	if (edge != _edge or edge_col != _edge_col) and anim_body != null:
 		_edge = edge
+		_edge_col = edge_col
 		var hull := (anim_body.mi.material_override as ShaderMaterial).next_pass as ShaderMaterial
 		if hull != null:
-			hull.set_shader_parameter("col", RenderLook.col(RenderLook.HIT_EDGE if edge and not calm_outline else RenderLook.OUTLINE))
+			hull.set_shader_parameter("col", edge_col)
 	if anim_body != null:
 		var af: AnimFighter = RenderAnim.solve(S, f)
 		if af.version != anim_body.applied_version:

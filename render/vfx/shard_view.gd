@@ -6,10 +6,16 @@ extends MultiMeshInstance3D
 
 const CAP := VfxLook.DEBRIS_CAP + 8 + VfxMeet.PLATE_CAP
 const STRIDE := 20
+const DUST_CAP := VfxBlowMarks.CAP + 16
 const RING_FADE_REF := 500.0     # a flat ring wider than this (world units across) is fainter in proportion, so a crater's shock ring never becomes a broad band
 
 var _buf := PackedFloat32Array()
 var count: int = 0
+var dust := MultiMeshInstance3D.new()      # a blow's dust under Reduce flashing (blow_dust.gdshader): its own draw, since it reads the screen
+var star := MultiMeshInstance3D.new()      # ... and the star at the point of contact (blow_star.gdshader)
+var star_count: int = 0
+var _dbuf := PackedFloat32Array()
+var dust_count: int = 0
 var puffs: int = 0
 var shards: int = 0
 var flames_calm: bool = false      # the flames and embers are drawn dull and see-through (Reduce flashing)
@@ -42,6 +48,43 @@ func _ready() -> void:
 	material_override = m
 	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	_buf.resize(CAP * STRIDE)
+	var dm := MultiMesh.new()
+	dm.transform_format = MultiMesh.TRANSFORM_3D
+	dm.use_colors = true
+	dm.use_custom_data = true
+	dm.mesh = q
+	dm.instance_count = DUST_CAP
+	dm.visible_instance_count = 0
+	dm.custom_aabb = mm.custom_aabb
+	dust.multimesh = dm
+	var d := ShaderMaterial.new()
+	d.shader = preload("res://render/vfx/shaders/blow_dust.gdshader")
+	d.render_priority = -100      # first of the see-through things: it reads the frame as it was before any of them, so they go over it
+	dust.material_override = d
+	dust.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	dust.name = "BlowDust"
+	dust.visible = false
+	add_child(dust)
+	_dbuf.resize(DUST_CAP * STRIDE)
+	var sm := MultiMesh.new()
+	sm.transform_format = MultiMesh.TRANSFORM_3D
+	sm.use_colors = true
+	sm.use_custom_data = true
+	sm.mesh = q
+	sm.instance_count = int(VfxBlowMarks.p("star_max"))
+	sm.visible_instance_count = 0
+	sm.custom_aabb = mm.custom_aabb
+	star.multimesh = sm
+	var st := ShaderMaterial.new()
+	st.shader = preload("res://render/vfx/shaders/blow_star.gdshader")
+	st.render_priority = -99
+	st.set_shader_parameter("bright", float(VfxBlowMarks.p("star_bright")))
+	st.set_shader_parameter("front", float(VfxBlowMarks.p("star_front")))
+	star.material_override = st
+	star.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	star.name = "BlowStar"
+	star.visible = false
+	add_child(star)
 
 
 ## Under Reduce flashing (the shipped default) a fire line's flames and embers are dull and see-through: a bright tongue on dark ground, flickering and passing under the camera, is a flash (RL-529).
@@ -155,6 +198,8 @@ func update(hub: VfxHub, cam_x: float, zoom: float, half_w: float) -> void:
 					mode = 0.0
 			_put(n, Vector2(vx, cy_v), rot_v, sx, sy, b.z, c, float(b.kind), ring_w if (b.kind == VfxDebris.RING and b.mode == 3) else b.seed, mode)
 			n += 1
+	_blows(hub, cam_x, lim)
+	_stars(hub, cam_x, lim)
 	count = n
 	multimesh.visible_instance_count = n
 	if n > 0:
@@ -166,6 +211,83 @@ static func calm_puff(b: VfxDebris.Bit, c: Color) -> Color:
 	if b.kind != VfxDebris.PUFF or b.mode != 1:
 		return c
 	return Color(b.col2.r, b.col2.g, b.col2.b, minf(c.a, VfxBeamLook.calm_hits("puff_a")))
+
+
+## A blow's dust and pieces under Reduce flashing (blow_marks.gd): a small step darker than whatever is behind them.
+func _blows(hub: VfxHub, cam_x: float, lim: float) -> void:
+	var n: int = 0
+	var dim: float = float(VfxBlowMarks.p("dim"))
+	for q in hub.blows.puffs:
+		var vx: float = SimWrap.sdx(cam_x, q.x)
+		var r: float = q.r * VfxBlowMarks.size_of(q)
+		if r <= 0.0 or n >= DUST_CAP or absf(vx) > lim + r:
+			continue
+		_dust(n, Vector2(vx, q.y), 0.0, r * 2.0, r * 2.0 * q.flat, q.z, dim, VfxBlowMarks.PUFF_SHAPE, q.seed)
+		n += 1
+	for c in hub.blows.chips:
+		var vx: float = SimWrap.sdx(cam_x, c.x)
+		var r: float = VfxBlowMarks.chip_size(c)
+		if r <= 0.0 or n >= DUST_CAP or absf(vx) > lim + r:
+			continue
+		_dust(n, Vector2(vx, c.y), c.rot, r * 2.4, r * 1.8, c.z, dim, VfxBlowMarks.CHIP_SHAPE, c.seed)
+		n += 1
+	dust_count = n
+	dust.visible = n > 0       # hidden when there is none, so the frame is not copied for nothing
+	dust.multimesh.visible_instance_count = n
+	if n > 0:
+		dust.multimesh.buffer = _dbuf
+
+
+## The striking limb of a burst's blow as this pane draws it (world x, y, z), or INF.
+func _limb_of(b: Dictionary, cam_x: float) -> Vector3:
+	var pw = get_parent().get_parent() if get_parent() != null else null
+	var i: int = int(b.by)
+	if pw == null or not ("fighter_views" in pw) or i < 0 or i >= pw.fighter_views.size() or get_parent()._host == null:
+		return Vector3.INF
+	var v: FighterView = pw.fighter_views[i]
+	var at: Vector3 = v.strike_at(get_parent()._host.S, get_parent()._host.S.fighters[i])
+	if not at.is_finite():
+		return Vector3.INF
+	at = to_local(at)
+	return Vector3(SimWrap.wrap(cam_x + at.x), at.y + v.sag, at.z)
+
+
+func _stars(hub: VfxHub, cam_x: float, lim: float) -> void:
+	var n: int = 0
+	var sm: MultiMesh = star.multimesh
+	for b in hub.blows.bursts:
+		var look: Vector2 = VfxBlowMarks.star_look(int(b.age))
+		if not bool(b.placed) and look.x > 0.0:
+			VfxBlowMarks.place(b, _limb_of(b, cam_x))
+		var vx: float = SimWrap.sdx(cam_x, b.x)
+		if look.x <= 0.0 or n >= sm.instance_count or absf(vx) > lim:
+			continue
+		var w: int = clampi(int(b.w), 0, 2)
+		var c: Color = b.col
+		sm.set_instance_transform(n, Transform3D(Basis.IDENTITY, Vector3(vx, b.y, b.z)))
+		sm.set_instance_color(n, Color(c.r, c.g, c.b, look.x))
+		sm.set_instance_custom_data(n, Color(float(b.points), float(VfxBlowMarks.p("star_u")[w]) * look.y, float(VfxBlowMarks.p("star_px")[w]) * look.y, float(VfxBlowMarks.p("star_lum"))))
+		n += 1
+	star_count = n
+	star.visible = n > 0
+	sm.visible_instance_count = n
+
+
+func _dust(i: int, c: Vector2, rot: float, sx: float, sy: float, z: float, dim: float, shape: float, sd: float) -> void:
+	var o: int = i * STRIDE
+	var cs: float = cos(rot)
+	var sn: float = sin(rot)
+	_dbuf[o] = cs * sx
+	_dbuf[o + 1] = -sn * sy
+	_dbuf[o + 3] = c.x
+	_dbuf[o + 4] = sn * sx
+	_dbuf[o + 5] = cs * sy
+	_dbuf[o + 7] = c.y
+	_dbuf[o + 10] = 1.0
+	_dbuf[o + 11] = z
+	_dbuf[o + 15] = dim
+	_dbuf[o + 16] = shape
+	_dbuf[o + 17] = sd
 
 
 ## The big pieces (meet_hit.gd), flying and lying: blocks in the building's own wall tones, lit and shaded sides.

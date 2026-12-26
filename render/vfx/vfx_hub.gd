@@ -219,12 +219,15 @@ func _on_wall_meet(S: SimState, e) -> void:
 
 func reset(S: SimState, p_seed: int) -> void:
 	beam_hold = 0
+	blows.reset()
 	if not is_other:
 		ParticleView.beam_calm = false
 		VfxBeamLook.calm_on = false
 		FighterView.beam_calm = false
 		ParticleView.calm_hits = 0.0
 		FighterView.calm_outline = false
+		FighterView.jolt_by = {}
+		FighterView.deep_by = {}
 	wall_puffs = 0
 	seed = p_seed & 0xFFFFFFFF
 	ticks = 0
@@ -581,6 +584,14 @@ func _consume(S: SimState, events: Array) -> void:
 	if not is_other:
 		dash.step(S, events, frozen)     # on its own switches, not the press styles'
 		_dash_dust()
+	if reduced_flashing:
+		blows.on_events(S, events, debris.ground_of if debris.ground_of.is_valid() else func(x: float, z: float) -> float: return WorldTerrain.groundY(S, x, z))
+		blows.step(S, SimConst.DT, frozen)
+	elif not blows.chips.is_empty() or not blows.puffs.is_empty() or not blows.jolts.is_empty() or not blows.bursts.is_empty():
+		blows.reset()
+	if not is_other:
+		FighterView.jolt_by = blows.jolt_offsets(SimConst.DT, FighterView.HEIGHT, reduced_motion)
+		FighterView.deep_by = blows.deep_tones()
 	if press_enabled:
 		press.beat_glint = beat_glint_enabled
 		press.step(S, frozen)
@@ -1447,6 +1458,7 @@ func _calm_burst(S: SimState) -> void:
 
 ## Under Reduce flashing, "a beam is on": while a beam or a beam struggle is in the sim, and calm_beam.hold_s after. Rings, sparks and after-images are drawn soft and a hit lights no body (ParticleView, FighterView).
 var beam_hold: int = 0      # ticks the condition still holds
+var blows := VfxBlowMarks.new()      # under Reduce flashing a blow is said by chips and grit, nothing that lights (blow_marks.gd, shard_view.gd)
 
 
 func beam_calm() -> bool:

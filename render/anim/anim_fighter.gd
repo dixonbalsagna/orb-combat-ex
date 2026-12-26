@@ -3436,6 +3436,27 @@ func socket(name: String) -> Vector3:
 	return gp[AnimRig.index[name]] + root_off
 
 
+## The striking part of the blow being drawn, in model space: the fist, the foot, the knee, the elbow, the head (sockets.json limbs), past the joint by half its `end_len`. INF when no blow is drawn.
+## Read only: VFX's star at the point of contact (blow_marks.gd).
+func strike_point() -> Vector3:
+	if _ci_dmg <= 0.0 or _ci_w <= 0.001:
+		return Vector3.INF
+	var kind: String = _ci_limb.get_slice("_", 0)
+	var sk: Dictionary = AnimData.sockets.get("limbs", {}).get(kind, {})
+	if sk.is_empty():
+		return Vector3.INF
+	var side: String = ""
+	if _ci_limb.contains("_"):
+		side = _ci_limb.right(1)
+		if _ci_side:
+			side = "l" if side == "r" else "r"
+		side = "_" + side
+	var bone: String = (kind if String(sk.get("mode", "ik")) == "ik" else String(sk["tip"])) + side
+	if not AnimRig.index.has(bone):
+		return Vector3.INF
+	return socket(bone) + Vector3(float(sk.get("end_len", 6.0)) * 0.5, 0.0, 0.0)
+
+
 ## The head's centre in model space (for the head flashes).
 func head_center() -> Vector3:
 	var h: int = AnimRig.index["head"]

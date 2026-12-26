@@ -402,7 +402,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 		v.beam_lit_T = host.beam_lit_T[i] if i < host.beam_lit_T.size() else -INF
 		v.beam_lit_white = i < host.beam_lit_white.size() and bool(host.beam_lit_white[i])
 		v.update(S, S.fighters[i], pose, vx, cam.z)
-		_place_shadow(S, i, wx, vx, pose.y, v.depth, v.visible)
+		_place_shadow(S, i, wx, vx + v.jolt_x, pose.y, v.depth, v.visible)
 		if _tiles != null:
 			_tiles.unseen = false
 	if SimHost.draw_others:
