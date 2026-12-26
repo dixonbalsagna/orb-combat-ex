@@ -799,6 +799,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_fr = 0.0
 	_fr_t = -100.0
 	_tw_t = -1.0
+	_tw_slot = -1
 	_fr_at = -1
 	_fr_k = -1
 	_fr_open = CamParams.FR_IN
@@ -1356,6 +1357,9 @@ func _update_trigger(S: SimState) -> void:
 		return   # a lunge out and back: the layout holds (lunge-framing.md)
 	if _slam_slot >= 0 or _slam_step(S):
 		return
+	if throw_wide and _tw_t < 0.0 and _st_on and S.game.clash == null and not split_wanted and sep <= 0.001 and _tw_hurt() and _tw_takes(S, 0):
+		_below_t = 0.0   # (throw-wide: this very tick is the release; its own move starts below, and opens the split itself if the throw needs one)
+		return
 	if _tw_t >= 0.0 and time - _tw_t > CamParams.TW_ZOOM and _tw_lost():
 		_tw_t = -1.0   # (throw-wide: as wide as it goes and it can't hold them both: the split's again)
 	if _tw_t >= 0.0 and split_wanted:
@@ -1399,6 +1403,8 @@ func _update_trigger(S: SimState) -> void:
 		var knocked_apart: bool = chase_slot >= 0 and (out_of_frame or _sep_rate > CamParams.KNOCK_APART_RATE)
 		if _to_n >= CamParams.THROW_OPEN_AT and chase_slot >= 0:
 			knocked_apart = true   # (throw-open: the freeze of the hit holds them together, so the pair's own parting says so eight ticks late)
+		if _tw_slot >= 0 and not out_of_frame and sep <= 0.001 and _tw_fits():
+			knocked_apart = false   # (throw-wide: a new blow as they meet again: the one view has room for both, so the split doesn't open a second time)
 		if knocked_apart:
 			age_ok = true
 		# While they are still moving apart the shared zoom-out holds a little longer (a wide "flying around the world" beat).
@@ -1425,6 +1431,8 @@ func _update_trigger(S: SimState) -> void:
 		if merge_lookahead and _sep_rate > 0.0:
 			var ad_p: float = minf(SimConst.HALF, ad + _sep_rate * CamParams.MERGE_LOOKAHEAD)
 			r_merge_now = minf(r_now, CamParams.BODY_H * zoom_u(vw, vh, ad_p, _pair_dy(A, B), maxf(A.tier, B.tier)) / vh_s)
+		if _tw_slot >= 0 and _tw_hurt():
+			r_merge_now = 0.0   # (throw-wide: he may fall past the winner and part from him again: the halves join once he has landed and stands)
 		_above_t = _above_t + DT if (r_merge_now > rm and (chase_slot < 0 or (readable and float(_rd_t[chase_slot]) >= CamParams.READ_AFTER))) else 0.0   # not while one is being chased
 		if _above_t >= CamParams.MERGE_DWELL and _layout_age >= CamParams.MIN_SPLIT_AGE:
 			if nocut_hold and _no_cut(S):
@@ -1455,6 +1463,20 @@ func _apply_solo_follow(S: SimState) -> void:
 func _outside_one_view(S: SimState) -> bool:
 	if _poc_two() and _poc_ok:
 		return _two_strained()   # (calm-two: that view lets neither player out. It moves after this is asked, so a lunge would read as a player lost and open the split on two who stand together)
+	if _tw_slot >= 0 and _tw_t < 0.0 and sep <= 0.001 and _tw_fits():
+		return false   # (throw-wide: the keep has both in the picture that is drawn; this view's own aim may still trail a steep fall, and the split that just shut opened again)
+	return _aim_lost()
+
+
+## throw-wide: whether the one view, at the size it is drawn, has room for both.
+func _tw_fits() -> bool:
+	var z: float = _cur.cam_z[0] if _cur != null else _mz
+	var room: float = 1.0 - 2.0 * CamParams.TW_EDGE
+	return absf(SimWrap.sdx(_F[0].x, _F[1].x)) * maxf(_tw_gk(_F[0]), _tw_gk(_F[1])) * z < room * vw and (_pair_dy(_F[0], _F[1]) + CamParams.BODY_H) * z < room * vh
+
+
+## Whether a fighter is off the one view's own aim, or at its edge.
+func _aim_lost() -> bool:
 	for i in range(2):
 		if i == _brink_win:
 			continue   # the struggle's winner at the brink: off the edge by design, his beam comes in from it
@@ -1541,6 +1563,8 @@ func _slam_step(S: SimState) -> bool:
 			continue   # the door lands on someone who stays there; he'd only open again as the blow sends him on
 		if f.rush != null and _rt(f.rush) != null and not _rush_pin[k]:   # a long rush has no door: his pane is already at the arrival
 			var rem: float = f.rush.end - S.T
+			if _tw_slot >= 0 and rem < CamParams.SLAM_TIME - 1.5 * DT:
+				continue   # (after a struggle's throw: a rush shorter than the door began it part way, a jump of a quarter of the width. The halves join by the ordinary ease)
 			if rem <= CamParams.SLAM_WINDOW and rem >= -DT:
 				_slam_slot = k
 				_slam_sep0 = sep
@@ -2535,6 +2559,8 @@ func _update_solo(S: SimState) -> void:
 			var sp: float = sqrt(f.vx * f.vx + f.vy * f.vy)
 			if (sp >= CamParams.LAUNCH_MIN_SPEED or _throw_low(S, i)) and not fold_active:
 				var lmode: String = _launch_mode(S, i)
+				if _tw_takes(S, i):
+					lmode = "split"   # (throw-wide: the end of a struggle is its own move, whoever is thrown; no shot of him alone)
 				if lmode == "hold":
 					_launch_victim = i
 				elif lmode == "split":
@@ -3950,18 +3976,156 @@ func _struggle_tick(S: SimState) -> void:
 func _tw_start(S: SimState) -> void:
 	if not (_F[0].state == "launched" or _F[1].state == "launched"):
 		return   # (nobody was thrown)
-	if reduced_motion or _horde or sep > 0.001 or solo_kind != "" or fold_active or intro_active or _pk_phase != "":
+	if reduced_motion or _horde or solo_kind != "" or fold_active or intro_active or _pk_phase != "":
 		return
+	_tw_slot = 0 if _F[0].state == "launched" else 1
+	_tw_own_t = time
+	_tw_calm_t = 0.0
+	_tw_from = Vector3(_mx, _my, 1.0e3)
+	if sep > 0.001:
+		return   # (the split is up already: only the keep, below)
 	_tw_t = time
-	_tw_from = Vector3(_mx, _my, minf(_mz, float(_oz[0])) if _oz_valid else _mz)   # (from the zoom that is drawn, so nothing pushes in first)
+	_tw_quick = lerpf(CamParams.TW_NEAR, 1.0, clampf(Vector2(SimWrap.sdx(_F[0].x, _F[1].x), _F[1].y - _F[0].y).length() / CamParams.TW_NEAR_D, 0.0, 1.0))
+	_tw_from = Vector3(_mx, _my, float(_oz[0]) if _oz_valid else _mz)   # (from the zoom that is drawn, so nothing pushes in first)
 	_tw_d = 0.0
 	_tw_down = time
 	if _bp_t >= 0.0 and _bp_t <= 2.5 * DT:
 		_bp_t = -1.0   # (no push in at the release: the picture is on its way out)
 	_tw_gap = 0.0
 	_tw_part = 0.0
+	_tw_dy = -1.0
+	_tw_h = 0.0
+	_tw_rise = 0.0
 	_tw_up = 0.0
 	_tw_far = false
+
+
+## Whether slot i's launch is a struggle's throw: this tick's release (the struggle was on a tick ago), or the same flight still (a bounce, a second launch).
+func _tw_takes(S: SimState, i: int) -> bool:
+	if not throw_wide or reduced_motion or _horde or solo_kind != "" or fold_active or intro_active or _pk_phase != "":
+		return false
+	return (_st_on and S.game.clash == null) or _tw_slot == i
+
+
+## Whether one of the two is flying or down.
+func _tw_hurt() -> bool:
+	return _F[0].state in ["launched", "down"] or _F[1].state in ["launched", "down"]
+
+
+## throw-wide: the throw is over once nobody is flying or down and the one view has had them both for TW_CALM.
+func _tw_own_tick(S: SimState) -> void:
+	if _tw_slot < 0:
+		return
+	_tw_calm_t = _tw_calm_t + DT if (not _tw_hurt() and sep <= 0.001 and _tw_t < 0.0 and not _aim_lost()) else 0.0
+	if solo_kind != "" or fold_active or S.game.clash != null or _cut_now or _tw_calm_t > CamParams.TW_CALM or time - _tw_own_t > CamParams.TW_OWN_MOST:
+		_tw_slot = -1
+
+
+## Where body f's feet and head are drawn by camera cam (x, y, zoom) at focus depth fzo: on the round planet, as Rendering stands them.
+func _tw_ends(cam: Vector3, f, fzo: float) -> Array:
+	var out: Array = []
+	# (and across: a thrown body flies head first, laid out flat)
+	var half: float = CamParams.TW_LIES if f.state in ["launched", "down"] else CamParams.TW_STANDS
+	for at in [Vector2(0.0, 0.0), Vector2(0.0, CamParams.BODY_H), Vector2(-half, CamParams.CHEST), Vector2(half, CamParams.CHEST)]:
+		out.append(SplitFrame.project(cam.x, cam.y, cam.z, _pitch_now, vw, vh, f.x + at.x, float(f.y) + at.y, float(f.z) - fzo, SimConst.W / TAU, fzo))
+	return out
+
+
+## throw-wide, after every other stage: until the throw is over each fighter is whole in the part of the picture that is his: his half while two are drawn, the
+## one view else. The least move of that picture's camera, growing by at most TW_KEEP of the width a tick. The look ahead of a fast body, a half that opens behind him and
+## the flat sum (a body high up is drawn further out than it says) each put him past the edge.
+func _tw_keep(S: SimState) -> void:
+	if _tw_slot < 0 or _cur == null or _cut_now or _ov_kind != "":
+		_tw_by = [0.0, 0.0]
+		_tw_one = Vector2.ZERO
+		_tw_open = Vector3.ZERO
+		_tw_was = [Vector2.ZERO, Vector2.ZERO]
+		_tw_sep = sep
+		return
+	var two: bool = sep > 0.001 and _pane_shown(0) and _pane_shown(1)
+	var alone: bool = not two and (sep > 0.001 or e > 0.001)   # (a network match: this PC's player has the picture to himself)
+	if sep >= 0.999:
+		_tw_one = Vector2.ZERO
+		_tw_open = Vector3.ZERO
+	var m: float = CamParams.TW_EDGE * vh
+	for i in range(2):
+		if not _pane_shown(i):
+			continue
+		var o: Vector3 = _od[i]
+		var c: Vector3 = o
+		if two and _tw_one != Vector2.ZERO:
+			# (the split opens from the one view as it was drawn, its shift too, which goes as the halves come)
+			var part: float = 1.0 - _smootherstep(sep)
+			c = Vector3(SimWrap.wrap(o.x + _tw_one.x * part), o.y + _tw_one.y * part, o.z)
+		if two and i == 1 and _tw_open != Vector3.ZERO:
+			# (and the half that wasn't drawn before from the same picture: its own aim had run ahead of it unseen, in place and in size)
+			var go: float = 1.0 - _smootherstep(sep)
+			c = Vector3(SimWrap.wrap(o.x + _tw_open.x * go), o.y + _tw_open.y * go, o.z * exp(_tw_open.z * go))
+			if float(_tw_by[1]) == 0.0:
+				_tw_by[1] = Vector2(_tw_open.x, _tw_open.y).length() * c.z / vw
+		var side: float = 1.0 if i == 1 else -1.0
+		var there: bool = two and _tw_over(i, 2.0 * m)   # (as the door shuts, or once the two have changed sides, the other half has him: no pushing him back)
+		for _it in range(4):
+			var x0: float = 1.0e9
+			var x1: float = -1.0e9
+			var y0: float = 1.0e9
+			var y1: float = -1.0e9
+			var line: float = 1.0e9
+			for f in ([_F[i]] if (two or alone) else [_F[0], _F[1]]):
+				for q in _tw_ends(c, f, float(_fzo[i])):
+					x0 = minf(x0, q.x)
+					x1 = maxf(x1, q.x)
+					y0 = minf(y0, q.y)
+					y1 = maxf(y1, q.y)
+					line = minf(line, side * (q - _cur.c).dot(_cur.n))
+			var d := Vector2.ZERO   # how far the bodies are to go on the screen
+			if x1 - x0 > vw - 2.0 * m:
+				d.x = vw * 0.5 - (x0 + x1) * 0.5
+			else:
+				d.x = maxf(m - x0, 0.0) + minf(vw - m - x1, 0.0)
+			if y1 - y0 > vh - 2.0 * m:
+				d.y = vh * 0.5 - (y0 + y1) * 0.5
+			else:
+				d.y = maxf(m - y0, 0.0) + minf(vh - m - y1, 0.0)
+			if two and not there and line < 2.0 * m and d == Vector2.ZERO:
+				d = _cur.n * side * (2.0 * m - line)   # (twice the edge's room: the line is last tick's, and it turns quickly as they pass one another)
+			if d.length() < 0.25:
+				break
+			c = Vector3(SimWrap.wrap(c.x - d.x / c.z), c.y + d.y / c.z, c.z)
+		var by := Vector2(SimWrap.sdx(o.x, c.x), c.y - o.y).limit_length((float(_tw_by[i]) + CamParams.TW_KEEP) * vw / maxf(c.z, 0.001))
+		if there and _tw_open == Vector3.ZERO and _tw_one == Vector2.ZERO:
+			# (what pushed him goes a little a tick, and is gone as the two halves are one)
+			var left: Vector2 = Vector2(_tw_was[i]).move_toward(by, CamParams.TW_KEEP * vw / maxf(c.z, 0.001))
+			by = left * minf(1.0, _smootherstep(sep) / maxf(_smootherstep(_tw_sep), 0.0001))
+		_tw_was[i] = by
+		_tw_by[i] = by.length() * c.z / vw
+		if not two:
+			_tw_one = Vector2.ZERO if alone else by
+		if by != Vector2.ZERO or c.z != o.z:
+			_od[i] = Vector3(SimWrap.wrap(o.x + by.x), clampf(o.y + by.y, CamParams.CAM_Y_MIN, SimConst.CEILING), c.z)
+			_outs[i] = Vector3(_od[i].x, _od[i].y, _outs[i].z * c.z / o.z)
+			tw_keeps += 1
+		if not two and not alone and i == 0:
+			# (the half that isn't drawn yet stands where the one view does, so the picture between two ticks goes on from there as the split opens)
+			var h: Vector3 = _outs[1]
+			_tw_open = Vector3(SimWrap.sdx(h.x, _outs[0].x), _outs[0].y - h.y, log(_outs[0].z / maxf(h.z, 0.0001)))
+			_outs[1] = _outs[0]
+			_od[1] = _od[0]
+			_fzo[1] = _fzo[0]
+			_tw_was[1] = Vector2.ZERO
+	_tw_sep = sep
+
+
+## throw-wide: whether fighter i is whole in the other half's picture, `room` clear of the line between them.
+func _tw_over(i: int, room: float) -> bool:
+	var o: Vector3 = _od[1 - i]
+	if i == 0:
+		o = Vector3(SimWrap.wrap(o.x + float(_tw_was[1].x)), o.y + float(_tw_was[1].y), o.z)   # (the other half's push, last tick's: its own comes after)
+	var side: float = 1.0 if i == 0 else -1.0
+	for q in _tw_ends(o, _F[i], float(_fzo[1 - i])):
+		if q.x < 0.0 or q.x > vw or q.y < 0.0 or q.y > vh or side * (q - _cur.c).dot(_cur.n) < room:
+			return false
+	return true
 
 
 ## How much further across than the flat sum body b is drawn: on its own ray from the planet's middle. (_gk is 1 in a one on one, whose picture is as round.)
@@ -3969,10 +4133,13 @@ func _tw_gk(b) -> float:
 	return 1.0 + (float(b.y) + CamParams.CHEST) * TAU / SimConst.W
 
 
-## Whether one of the two is off the picture as it is drawn, across.
+## Whether one of the two is off the picture as it is drawn, across or up and down.
 func _tw_lost() -> bool:
 	for f in _F.slice(0, 2):
 		if absf(SimWrap.sdx(_mx, f.x)) * _tw_gk(f) * _mz > 0.5 * vw:
+			return true
+		var py: float = vh * CamParams.PLANE_Y - (float(f.y) + CamParams.CHEST - _my) * _mz
+		if py < 0.0 or py > vh:
 			return true
 	return false
 
@@ -3994,6 +4161,9 @@ func _tw_tick(S: SimState) -> void:
 		_tw_down = time
 	_tw_part = lerpf(_tw_part, (gap - _tw_gap) / DT, 0.3) if _tw_gap > 0.0 else 0.0
 	_tw_gap = gap
+	var dy: float = _pair_dy(A, B)
+	_tw_rise = lerpf(_tw_rise, (dy - _tw_dy) / DT, 0.3) if _tw_dy >= 0.0 else 0.0
+	_tw_dy = dy
 	if split_wanted and sep >= 0.999:
 		_tw_t = -1.0   # (the split has the screen)
 		return
@@ -4002,23 +4172,34 @@ func _tw_tick(S: SimState) -> void:
 	if near or solo_kind != "" or fold_active or S.game.clash != null or (_pk_phase != "" and _pk_phase != "back") or gone > CamParams.TW_MOST or time - _tw_down > CamParams.TW_AFTER:
 		_tw_t = -1.0
 		return
+	# up and down the same way: where the throw will have them, held while he flies
+	if gone < 0.1:
+		_tw_h = maxf(_tw_h, dy + maxf(0.0, (float(B.vy) - float(A.vy)) * (1.0 if B.y - A.y >= 0.0 else -1.0)) * CamParams.TW_AHEAD)
+	elif dy > _tw_h or gone < CamParams.TW_ZOOM or hurt:
+		_tw_h = maxf(_tw_h, dy)
+	else:
+		_tw_h += (dy - _tw_h) * (1.0 - exp(-DT / CamParams.TW_BACK))
 	if gone < 0.1:
 		_tw_d = maxf(_tw_d, minf(SimConst.HALF, gap + maxf(0.0, (float(B.vx) - float(A.vx)) * signf(d)) * CamParams.TW_AHEAD))   # (his pace at the throw: it falls off from there)
 	elif gap > _tw_d or gone < CamParams.TW_ZOOM or hurt:
 		_tw_d = maxf(_tw_d, gap)
 	else:
 		_tw_d += (gap - _tw_d) * (1.0 - exp(-DT / CamParams.TW_BACK))
-	var z: float = minf(fill * vw / maxf(_tw_d, 1.0), CamParams.TW_TALL * vh / maxf(_pair_dy(A, B), 1.0))
-	var small: float = CamParams.TW_SMALL * vh_s / CamParams.BODY_H
+	var z: float = minf(fill * vw / maxf(_tw_d, 1.0), CamParams.TW_TALL * vh / maxf(maxf(_tw_h, dy + maxf(0.0, _tw_rise) * CamParams.TW_LOOK), 1.0))
+	var small: float = minf(CamParams.TW_SMALL * vh_s / CamParams.BODY_H, _tw_from.z)   # (a struggle far apart is smaller than that already: from there it goes no wider, and never in)
 	# a throw too long for that size: the split opens while both are still in the one view, which holds where it is until the halves have the screen
-	if not split_wanted and gone >= 0.1 and CamParams.TW_FILL * vw / maxf(gap + _tw_part * CamParams.TW_LOOK, 1.0) < small:
+	if not split_wanted and gone >= 0.1 and (CamParams.TW_FILL * vw / maxf(gap + _tw_part * CamParams.TW_LOOK, 1.0) < small or CamParams.TW_TALL_MOST * vh / maxf(dy + _tw_rise * CamParams.TW_LOOK, 1.0) < small):
 		_tw_far = true
 	z = clampf(z, maxf(z_min(vw), small), _tw_from.z)
-	var w: float = _smootherstep(clampf((time - _tw_t) / CamParams.TW_PAN, 0.0, 1.0))
-	var wz: float = smoothstep(0.0, CamParams.TW_ZOOM, time - _tw_t)   # (the quicker start: it uses the ticks he is still held)
+	var w: float = _smootherstep(clampf((time - _tw_t) / (CamParams.TW_PAN * _tw_quick), 0.0, 1.0))
+	var wz: float = smoothstep(0.0, CamParams.TW_ZOOM * _tw_quick, time - _tw_t)   # (the quicker start: it uses the ticks he is still held)
 	var my: float = clampf((A.y + B.y) * 0.5 + 40.0, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
-	_mx = SimWrap.wrap(_tw_from.x + SimWrap.sdx(_tw_from.x, SimWrap.wrap(A.x + d * gb / (ga + gb))) * w)
-	_my = lerpf(_tw_from.y, my, w)
+	# (thrown from close up he is at the edge a few ticks after he leaves: the picture goes ahead of him while he is still held, as far as keeps them both)
+	var lead: Vector2 = Vector2(float(A.vx) + float(B.vx), float(A.vy) + float(B.vy)) * 0.5 * CamParams.TW_LEAD * (1.0 - _tw_quick) / (1.0 - CamParams.TW_NEAR)
+	var free := Vector2(maxf(0.0, CamParams.TW_LEAD_MOST * vw / maxf(_mz, 0.001) - gap * 0.5), maxf(0.0, CamParams.TW_LEAD_TALL * vh / maxf(_mz, 0.001) - dy * 0.5))
+	lead = lead.clamp(-free, free)
+	_mx = SimWrap.wrap(_tw_from.x + SimWrap.sdx(_tw_from.x, SimWrap.wrap(A.x + d * gb / (ga + gb) + lead.x)) * w)
+	_my = lerpf(_tw_from.y, clampf(my + lead.y, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP), w)
 	_mz = exp(lerpf(log(_tw_from.z), log(z), wz))
 
 
@@ -4094,8 +4275,14 @@ func _merged_target(S: SimState) -> Vector3:
 			var cx_b: float = SimWrap.wrap(meet + d_lm * 0.5)
 			var span_b: float = absf(d_lm) + 2.0 * CamParams.BODY_H
 			var z_b: float = CamParams.STRUGGLE_BRINK_FILL * vw / maxf(span_b, 1.0)
+			var my_b: float = clampf(loser.y + 40.0, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+			if throw_wide:
+				# (one high above the other: no closer than holds them both up and down. Reckoned across alone, it had both off the picture as the throw began)
+				z_b = minf(z_b, CamParams.TW_TALL_MOST * vh / maxf(dy_pair, 1.0))
+				var slack: float = maxf(0.0, (CamParams.TW_TALL_MOST * vh / maxf(maxf(z_b, z * mult), 0.001) - dy_pair) * 0.5)
+				my_b = clampf(my_b, my - slack, my + slack)
 			mx = SimWrap.wrap(mx + SimWrap.sdx(mx, cx_b) * w_b)
-			my = lerpf(my, clampf(loser.y + 40.0, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP), w_b)
+			my = lerpf(my, my_b, w_b)
 			var z_now: float = z * mult
 			if z_b > z_now:
 				mult *= exp(log(z_b / z_now) * w_b)
@@ -4223,6 +4410,8 @@ func _merged_target(S: SimState) -> Vector3:
 	else:
 		_tgf_hsh = 0.0
 		_tgf_sh = 0.0
+	if _tw_slot >= 0 and _tw_t < 0.0:
+		z = maxf(z, minf(CamParams.TW_SMALL * vh_s / CamParams.BODY_H, _tw_from.z))   # (throw-wide: behind the halves as they join, no smaller either)
 	return Vector3(SimWrap.wrap(mx), my, z)
 
 
@@ -5632,6 +5821,8 @@ func _own_zoom_target(S: SimState, i: int) -> float:
 		var gvl: float = _scroll_gov(maxf(float(_vsm[i]), _body_speed(f)), z * pz)
 		_gov_bind[i] = gvl < 0.999
 		z = maxf(z * gvl, minf(z, zl))
+	if _tw_slot >= 0:
+		z = maxf(z, minf(CamParams.TW_SMALL * vh_s / CamParams.BODY_H, _tw_from.z))   # (throw-wide: high up or fast, his half drew him smaller than the one view may)
 	if bool(_stg_on[i]) and depth_dolly and not reduced_motion:
 		# a stage frames both links: no larger than the zoom that puts them in (never under STAGE_ZOOM_MIN), nor than the shot's own
 		z = minf(z, maxf(float(_stg_z[i]), CamParams.STAGE_ZOOM_MIN * vh / 720.0))
@@ -6008,6 +6199,19 @@ var _tw_d: float = 0.0          # ... how far apart it reckons with
 var _tw_part: float = 0.0       # ... how fast they part, units a second
 var _tw_up: float = 0.0         # ... how long nobody has been flying or down
 var _tw_far: bool = false       # ... they part too far for one view: the split is to open
+var _tw_slot: int = -1          # ... whose throw it is, until it is over (-1: none)
+var _tw_quick: float = 1.0      # ... its pace: quicker the closer up the struggle was
+var _tw_own_t: float = 0.0      # ... since when
+var _tw_calm_t: float = 0.0     # ... how long the one view has had them both again
+var _tw_dy: float = -1.0        # ... how far apart they are up and down, and how fast that grows
+var _tw_rise: float = 0.0
+var _tw_h: float = 0.0          # ... and how far the throw will have them
+var _tw_by: Array = [0.0, 0.0]   # ... and how far the keep moved each picture last tick, widths
+var _tw_open := Vector3.ZERO    # ... and from the second half's own aim to the one view as drawn: across, up and ln of the size
+var _tw_was: Array = [Vector2.ZERO, Vector2.ZERO]   # ... which way, units
+var _tw_sep: float = 0.0        # ... and how open the split was
+var _tw_one := Vector2.ZERO     # ... and the one view's own, for the split that opens from it
+var tw_keeps: int = 0           # (ticks a half's camera was moved to keep its fighter whole: the check reads it)
 var _tw_gap: float = 0.0        # ... and how far apart they were a tick ago
 var _tw_down: float = -100.0    # ... when there was last a reason to hold
 var fr_out: float = CamParams.FR_OUT   # ... the seconds it takes to shut
@@ -6946,6 +7150,9 @@ func _outputs(S: SimState) -> void:
 	_lag_pane_keep(S)       # lag-in-pane: after the stages that trail him, before the budget
 	_pan_cap(S)             # reduced-pan-cap: after lag-in-pane (it holds behind an aim that keeps each fighter on his side), before the budget
 	_travel_budget(S)
+	if throw_wide:
+		_tw_own_tick(S)
+		_tw_keep(S)
 
 
 ## reduced-pan-cap (the EP's lever after Rendering's m-runs note item 4): under Reduce flashing, while a fighter is launched, each pane's
@@ -7250,7 +7457,7 @@ func _travel_budget(S: SimState) -> void:
 		_od_valid = true
 		return
 	var b: float = CamParams.TRAVEL_MAX_REDUCED if (reduced_motion or flash_reduced) else CamParams.TRAVEL_MAX
-	if _tw_t >= 0.0:
+	if _tw_t >= 0.0 or _tw_slot >= 0:
 		b = CamParams.TRAVEL_MAX   # (throw-wide, in both flash settings: at the lower one the zoom took most of it, and the picture came after him too late)
 	var pm: float = _punch_mult()   # drawn after the filters (a 6-tick punch would be smoothed away), so it is in the picture: and in the budget
 	for i in range(2):
@@ -8433,6 +8640,8 @@ func _reveal_outputs(S: SimState) -> void:
 		# a width that keeps him a size you can see: 16:9 width is 1.778 * BODY_H / r
 		var r_least: float = CamParams.REVEAL_R_HIGH if minf(float(f.tier), float(L.tier)) >= CamParams.REVEAL_TIER else CamParams.REVEAL_R
 		top = minf(top, 1.778 * CamParams.BODY_H / r_least)
+	if _tw_slot >= 0:
+		top = minf(top, 1.778 * CamParams.BODY_H / CamParams.TW_SMALL)   # (throw-wide: no smaller than its own limit either)
 	var w: float = smoothstep(0.0, 1.0, reveal_w)
 	for i in range(2):
 		if i != _rv_slot and sep > 0.5:

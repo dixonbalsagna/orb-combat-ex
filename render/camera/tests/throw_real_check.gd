@@ -1,0 +1,371 @@
+extends SceneTree
+## throw-wide at a REAL struggle's end (docs/camera/pending/throw-wide): two beams, the real director, the launch shot allowed, played until the two are
+## together again. Ten seeds, either one winning, the loser level with the winner, over him or under him; against the computer, two people, a demo and both
+## seats of a network match. (throw_wide_check.gd poses its bodies, so the launch shot never came: QA found nine real throws of ten without the move.)
+##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/throw_real_check.gd -- [--old] [--want=<tag>,<tag>] [--trace]
+## --old asks the same with the switch off: it must fail. In Orb's state only (node tools/orb-state.mjs .): the struggle's own view is a trial switch too.
+const VW := 1280.0
+const VH := 720.0
+const JOLT := 0.094     # the most a picture's pace may change in a tick, widths (the EP's line for a throw)
+const DROP_DOWN := 150.0   # ... and for a body that lies on the ground, where nothing else moves it that far
+const DROP := 200.0     # the simulation sometimes puts a landed body this much lower or more in one tick: no picture can follow that without a jump, so ...
+const RUSH := 60.0      # units a tick: closing faster than this with nobody flying, somebody is rushing back in: the ordinary camera's, as it is without the move ...
+const RUSH_JOLT := 0.34   # ... so from there on the pace is printed, and asked only not to pass what the switched-off picture does at its worst (0.332, a network seat)
+const DROP_FOR := 4     # ... this many ticks from it on aren't asked, and are printed
+const BIG := 43.0       # px at 720p: nobody is drawn smaller than this, or than he was at the release where the struggle was further out already (the EP, 26 December)
+const BETWEEN := 0.1     # the most a fighter's place in the picture may move in half a tick, widths (a thrown one crosses 0.05 on his own)
+const LIES := 37.0      # units: half a body, laid out flat
+const STANDS := 12.0    # ... and half its width, standing
+const DOOR := 12.0      # px: while the door between the two halves shuts, a body this near its line stands in the doorway, part of him in each half (printed, not asked)
+# where the struggle starts: how far apart, how much higher the loser stands, the winner's tier and the loser's, how high over the ground. The last eight are QA's
+# own starts (docs/qa/pending/look-smoke, rows s20 and s20b), which found what the first three could not.
+const FORMS := {
+	"flat": [1500.0, 0.0, 4.0, 1.0, 500.0], "up": [1500.0, 900.0, 4.0, 1.0, 500.0], "down": [1500.0, -900.0, 4.0, 1.0, 500.0],
+	"touch": [3.0, 19.0, 4.0, 1.0, 420.0], "arm": [58.0, 0.0, 4.0, 1.0, 400.0], "arms": [114.0, -31.0, 4.0, 1.0, 380.0],
+	"near": [58.0, 0.0, 4.0, 2.0, 400.0], "mid": [460.0, 45.0, 3.0, 1.0, 400.0], "slope": [546.0, 349.0, 3.0, 1.0, 400.0], "wide": [1940.0, -113.0, 4.0, 1.0, 400.0],
+	"over3": [600.0, 1200.0, 3.0, 1.0, 400.0], "over4": [600.0, 1200.0, 4.0, 1.0, 400.0], "under3": [600.0, -1200.0, 3.0, 1.0, 400.0], "under4": [600.0, -1200.0, 4.0, 1.0, 400.0]}
+var on := true
+var trace := false
+var focus := -99
+var want: PackedStringArray = []
+var rows := 0
+var failed := 0
+
+
+func ok(c: bool, what: String) -> void:
+	rows += 1
+	failed += int(not c)
+	print("%s %s" % ["ok  " if c else "FAIL", what])
+
+
+func _rig(S: SimState, red: bool, human: int, seat: int) -> SplitRig:
+	var r := SplitRig.new()   # (as main.gd sets it)
+	r.swing_view = CamPlaces.piece("swingView")
+	r.peak_launch = CamPlaces.piece("peakLaunch")
+	r.launch_director = CamPlaces.piece("launchDirector")
+	r.close_brawl = CamPlaces.piece("closeBrawl")
+	r.readable = CamPlaces.piece("readable")
+	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
+	r.follow_through = CamPlaces.piece("followThrough")
+	r.flight_reveal = CamPlaces.piece("flightReveal")
+	r.flat_mode = CamPlaces.flat_mode()
+	r.flash_reduced = red
+	r.test_human_slot = human
+	r.net_seat = seat
+	r.throw_wide = on
+	r.reset(S, VW, VH)
+	return r
+
+
+func _init() -> void:
+	for a in OS.get_cmdline_user_args():
+		on = on and a != "--old"
+		trace = trace or a == "--trace"
+		if a.begins_with("--focus="):
+			focus = int(a.substr(8))
+		if a.begins_with("--want="):
+			want = a.substr(7).split(",")
+	if not CamPlaces.piece("throwWide"):
+		print("throw_real_check: FAILED to start: it needs Orb's state (node tools/orb-state.mjs .): the move is built on switches that are off in this data")
+		quit(2)
+		return
+	var forms := ["flat", "up", "down"]
+	var thrown := {}
+	for sd in range(1, 11):
+		for w in [0, 1]:
+			thrown[_one("solo", sd, w, forms[(sd + w) % 3])] = true
+	for sd in range(1, 4):
+		for w in [0, 1]:
+			for mode in ["solo", "two", "demo", "seat0", "seat1"]:
+				_one(mode, sd, w, forms[(sd + w + (1 if mode == "solo" else 0)) % 3])
+	var qa := ["near", "mid", "slope", "wide", "over3", "over4", "under3", "under4"]
+	for k in range(qa.size()):
+		for w in [0, 1]:
+			for j in range(2):
+				_one("solo", 1 + (k + 3 * j + w) % 9, w, qa[k])
+	for sd in [4, 15]:   # (they have changed sides as the two halves become one)
+		_one("solo", sd, 1, "near" if sd == 4 else "mid")
+	for form in ["touch", "arm", "arms"]:   # (thrown from close up he is at the edge five ticks after he leaves)
+		for sd in range(1, 9):
+			_one("solo", sd, sd % 2, form)
+	if want.is_empty():   # (each mode is asked with the loser level, over and under)
+		ok(thrown.has(0) and thrown.has(1), "either one was thrown, by real struggles won by either")
+	print("throw_real_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+	quit(1 if failed > 0 else 0)
+
+
+func _one(mode: String, sd: int, win: int, form: String) -> int:
+	var tag := "%s%d-%s-%s" % [mode, sd, "won" if win == 0 else "lost", form]
+	if not want.is_empty() and not want.has(tag):
+		return -1
+	var two: bool = mode == "two"
+	DirAI.level = "easy" if win == 0 else "hard"
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, sd, {"p1": false, "p2": not two}, {"horde": false, "intro": false, "v2": [true, true], "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	for f in S.fighters:
+		f.hp = 100000.0
+		f.ki = 100.0
+	var how_far: Array = FORMS[form]
+	A.tier = float(how_far[2] if win == 0 else how_far[3])
+	D.tier = float(how_far[2] if win == 1 else how_far[3])
+	var xa: float = SimWrap.wrap(3100.0 * float(sd) + 700.0)
+	var xd: float = SimWrap.wrap(xa + float(how_far[0]) * (1.0 if sd % 2 == 0 else -1.0))
+	var top: float = maxf(WorldTerrain.groundY(S, xa), WorldTerrain.groundY(S, xd)) + float(how_far[4])
+	var high: int = (1 - win) if float(how_far[1]) >= 0.0 else win   # who stands higher
+	var none := SimIntent.new()
+	var red: bool = sd % 3 != 0
+	for f in S.fighters:
+		f.x = xa if f == A else xd
+		f.y = top
+	var r: SplitRig = _rig(S, red, {"solo": 0, "two": -2, "demo": -1, "seat0": 0, "seat1": 1}[mode], {"seat0": 0, "seat1": 1}.get(mode, -1))
+	for k in range(30):
+		SimCore.step(S, [none, none if two else null])
+		r.step(S, VW, VH, S.out.fx.duplicate())
+		S.out.fx.clear()
+		S.out.feed.clear()
+	for k in range(2):
+		var f = S.fighters[k]
+		f.x = xa if k == 0 else xd
+		f.y = top + (absf(float(how_far[1])) if k == high else 0.0)
+		f.vx = 0.0
+		f.vy = 0.0
+		f.state = "locked"
+	var ex = DirExchange.newEx(A, D, "sig")
+	DirExchange.install(S, ex)
+	DirBeamSpace.meetMid = 0.5
+	DirBeam.startClash(S, ex, "", 0.0)
+	DirBeamSpace.meetMid = -1.0
+	var toward: int = SimStrikeRead.RIGHT if SimWrap.sdx(xa, xd) >= 0.0 else SimStrikeRead.LEFT
+	var flick := {}
+	var rel := -1
+	var n := {"off": [], "excused": 0, "door": 0, "push": 0, "side": 0, "next": -1, "shot": "", "cuts": 0, "jolt": 0.0, "at": -1, "zin": 0.0, "split": -1, "far": Vector2.ZERO, "small": 9999.0, "under": 0.0, "back": -1, "opens": 0, "part": [], "hop": 0.0, "hop_at": -1}
+	var loser := -1
+	var was: Array = []
+	var pace := Vector2.ZERO
+	var zlow := 9.0
+	var y := [0.0, 0.0]
+	var dropped := -99
+	var sep0 := 0.0
+	var gap0 := 0.0
+	var rushed := false
+	var late := 0.0
+	var stood: Array = []             # where the two were last tick
+	var drawn: Array = [null, null]   # ... and where each was in the last picture, in every half that had him
+	var px0 := [0.0, 0.0]   # how tall each is drawn at the release
+	for t in range(1200):
+		var i0 := SimIntent.new()
+		var i1 := SimIntent.new()
+		if rel < 0:
+			var me: SimIntent = i0 if win == 0 else i1
+			me.rsDir = toward if win == 0 else (SimStrikeRead.LEFT if toward == SimStrikeRead.RIGHT else SimStrikeRead.RIGHT)
+			me.rsHeld = true
+			me.rsStart = t == 0 or flick.has(t)
+		SimCore.step(S, [i0, i1 if two else null])
+		for ev in S.out.fx:
+			if ev.type == "cue" and String(ev.kind) == "beam_pulse":
+				flick[t + 3] = true
+		r.step(S, VW, VH, S.out.fx.duplicate())
+		S.out.fx.clear()
+		S.out.feed.clear()
+		if rel < 0:
+			if S.game.clash != null:
+				var f0: SplitFrame = r.current()
+				for k in range(2):
+					var seen0 := false
+					for i in range(2):
+						var c0 := 0
+						for lift in [2.0, 73.0]:
+							c0 += int(f0.shows(i) and DrawnPlace.shown(f0, i, DrawnPlace.at(f0, i, S.fighters[k].x, S.fighters[k].y, float(S.fighters[k].z), lift)))
+						seen0 = seen0 or c0 == 2
+						if c0 == 2:
+							px0[k] = f0.apparent_height(i, S.fighters[k].x, S.fighters[k].y, S.fighters[k].z)
+					if not seen0 and t > 60:
+						# the close-up on the loser may have the winner off its side, his beam coming in from there (the EP, 26 December); nobody is off its top or bottom
+						var chest: Vector2 = DrawnPlace.at(f0, 0, S.fighters[k].x, S.fighters[k].y, float(S.fighters[k].z), 38.0)
+						var tall0: bool = DrawnPlace.at(f0, 0, S.fighters[k].x, S.fighters[k].y, float(S.fighters[k].z), 73.0).y >= 0.0 and DrawnPlace.at(f0, 0, S.fighters[k].x, S.fighters[k].y, float(S.fighters[k].z), 2.0).y <= VH
+						if k == r._brink_win and tall0 and f0.sep <= 0.001 and absf(chest.x - VW * 0.5) > VW * 0.4:
+							n.side += 1
+						else:
+							n.push += 1
+				continue
+			rel = t
+		var u: int = t - rel
+		var fr: SplitFrame = r.current()
+		for k in range(2):
+			if u > 0 and absf(S.fighters[k].y - y[k]) > (DROP_DOWN if S.fighters[k].state == "down" else DROP):
+				dropped = u
+			y[k] = S.fighters[k].y
+			if loser < 0 and S.fighters[k].state == "launched":
+				loser = k
+		n.cuts += int(fr.cut and r.cut_why != "side_swap")   # (that one changes nothing on the screen: no divider is shown)
+		if trace and fr.cut:
+			print("    CUT at %d: %s" % [u, r.cut_why])
+		if n.shot == "" and r.solo_kind in ["launch", "hold"]:
+			n.shot = "%s at %d" % [r.solo_kind, u]
+		if fr.sep > 0.001 and sep0 <= 0.001:
+			n.opens += 1
+			if n.split < 0:
+				n.split = u
+		n.far = Vector2(maxf(n.far.x, absf(SimWrap.sdx(A.x, D.x))), maxf(n.far.y, absf(D.y - A.y)))
+		# the pictures between two ticks, as the game draws them (SplitRig.frame): a half that wasn't drawn last tick goes on from where it stood unseen
+		if not stood.is_empty() and u > 0:
+			for al in [0.02, 0.5, 1.0]:
+				var g: SplitFrame = r.frame(al)
+				for k in range(2):
+					if r.net_seat >= 0 and k != r.net_seat and (g.sep > 0.001 or g.e > 0.001):
+						drawn[k] = null
+						continue
+					var f = S.fighters[k]
+					var at := Vector3(SimWrap.wrap(stood[k].x + SimWrap.sdx(stood[k].x, f.x) * al), lerpf(stood[k].y, f.y, al), lerpf(stood[k].z, float(f.z), al))
+					var here: Array = []
+					if not _whole(g, at, f.state in ["launched", "down"], here) and u - dropped >= DROP_FOR and not n.part.has(u):
+						n.part.append(u)
+					var least := 9.0
+					for p0 in (drawn[k] if drawn[k] != null else []):
+						for p1 in here:
+							least = minf(least, (p1 - p0).length() / VW)
+					if least < 9.0 and least > n.hop and u - dropped >= DROP_FOR and not (r.net_seat >= 0 and u > 30 and loser != k):   # (a network seat whose own fighter rushes back in: RUSH_JOLT's)
+						n.hop = least
+						n.hop_at = u
+					drawn[k] = here if not here.is_empty() else null
+		stood = [Vector3(A.x, A.y, float(A.z)), Vector3(D.x, D.y, float(D.z))]
+		# who is whole in what the player sees: feet, chest and head, and both ends of the body across, where they are drawn
+		var seat: int = r.net_seat
+		var lost := false
+		var door := false
+		for k in range(2):
+			if seat >= 0 and k != seat and (fr.sep > 0.001 or fr.e > 0.001):
+				continue   # (a network match: once they part, each PC shows its own player alone, by rule)
+			var f = S.fighters[k]
+			var most := 0
+			var lies: float = LIES if f.state in ["launched", "down"] else STANDS   # (a thrown body flies head first, a lying one is as long: his ends are across from his middle)
+			var pts := [[0.0, 2.0], [0.0, CamParams.CHEST], [0.0, 73.0], [-lies, CamParams.CHEST], [lies, CamParams.CHEST]]
+			var some := [false, false, false, false, false]
+			for i in range(2):
+				if not fr.shows(i):
+					continue
+				var c := 0
+				for h in range(5):
+					var at: Vector2 = DrawnPlace.at(fr, i, f.x + pts[h][0], f.y, float(f.z), pts[h][1])
+					var seen: bool = DrawnPlace.shown(fr, i, at)
+					if r._slam_slot >= 0 and fr.sep > 0.001 and fr.sep < 0.999 and not seen and absf((at - fr.c).dot(fr.n)) <= DOOR and Rect2(0.0, 0.0, VW, VH).has_point(at):
+						seen = true
+						door = true
+					c += int(seen)
+					some[h] = some[h] or seen
+				if c == 5:
+					var tall: float = fr.apparent_height(i, f.x, f.y, f.z)
+					if u == 0:
+						px0[k] = tall if px0[k] <= 0.0 else minf(px0[k], tall)   # (the last tick of the push, or this one: the zoom is still moving)
+					n.small = minf(n.small, tall)
+					n.under = maxf(n.under, minf(px0[k], BIG) - tall)
+				most = maxi(most, c)
+			if r._slam_slot >= 0 and some == [true, true, true, true, true]:
+				most = 5   # (the door between the two pictures is shutting over him: part of him in each, for a tick)
+			lost = lost or most < 5
+		var free: bool = u - dropped < DROP_FOR
+		var gap: float = absf(SimWrap.sdx(A.x, D.x))
+		rushed = rushed or (u > 30 and gap0 - gap > RUSH and A.state != "launched" and D.state != "launched")
+		gap0 = gap
+		n.door += int(door and not lost)
+		if lost:
+			if free:
+				n.excused += 1
+			else:
+				n.off.append(u)
+		# the picture's pace, a pane at a time; at the join the one view may be either half's (the door that shuts hands it over)
+		var now: Array = []
+		for i in range(2):
+			now.append(Vector3(fr.cam_x[i], fr.cam_y[i], fr.cam_z[i]) if fr.shows(i) else null)
+		var came := [0, 1]   # which half's camera each goes on from
+		if not was.is_empty() and not fr.cut and u > 1:
+			for i in range(2):
+				if now[i] == null:
+					continue
+				var least := 9.0
+				for j in ([i] if fr.sep > 0.001 else [0, 1]):
+					if was[j] != null and was[j][1] != null:
+						var st := Vector2(SimWrap.sdx(was[j][0].x, now[i].x), now[i].y - was[j][0].y) * float(now[i].z) / VW
+						if (st - was[j][1]).length() < least:
+							least = (st - was[j][1]).length()
+							came[i] = j
+				if rushed and least < 9.0:
+					late = maxf(late, least)
+				elif least < 9.0 and least > n.jolt and not free:
+					n.jolt = least
+					n.at = u
+		var next: Array = []
+		for i in range(2):
+			if now[i] == null:
+				next.append(null)
+				continue
+			var from = null
+			if not was.is_empty():
+				from = was[came[i]][0] if was[came[i]] != null else null
+			next.append([now[i], Vector2(SimWrap.sdx(from.x, now[i].x), now[i].y - from.y) * float(now[i].z) / VW if from != null and not fr.cut else null])
+		was = next
+		if n.split < 0 and u < 60:
+			zlow = minf(zlow, fr.cam_z[0])
+			n.zin = maxf(n.zin, fr.cam_z[0] / zlow - 1.0)
+		sep0 = fr.sep
+		if trace and (u < 26 or focus >= 0 and u >= focus and u < focus + 40):
+			var ln := "  @%d %s/%s gap %.0f dy %.0f sep %.2f e %.2f want %s move %s far %s slot %d by %.3f,%.3f why %s" % [u, A.state, D.state, SimWrap.sdx(A.x, D.x), D.y - A.y, fr.sep, fr.e, r.split_wanted, r._tw_t >= 0.0, r._tw_far, r._tw_slot, r._tw_by[0], r._tw_by[1], str(r._mode_reasons.slice(-1))]
+			for i in range(2):
+				if fr.shows(i):
+					var pa: Vector2 = DrawnPlace.at(fr, i, S.fighters[0].x, S.fighters[0].y, float(S.fighters[0].z), 38.0)
+					var pd: Vector2 = DrawnPlace.at(fr, i, S.fighters[1].x, S.fighters[1].y, float(S.fighters[1].z), 38.0)
+					ln += " | %d z %.3f p1 %.2f,%.2f p2 %.2f,%.2f" % [i, fr.cam_z[i], pa.x / VW, pa.y / VH, pd.x / VW, pd.y / VH]
+			print(ln)
+		if trace and (u < 45 and u % 3 == 0 or u % 10 == 0 or lost or focus >= 0 and u >= focus and u < focus + 100 and u % 3 == 0):
+			print("  cam %s | %s | c %.2f slam %d e_slot %d drop %d" % [str(Vector3(SimWrap.sdx(A.x, fr.cam_x[0]), fr.cam_y[0], fr.cam_z[0])), str(Vector3(SimWrap.sdx(A.x, fr.cam_x[1]), fr.cam_y[1], fr.cam_z[1])), fr.c.x / VW, r._slam_slot, r.e_slot, u - dropped])
+			print("  +%d %s/%s gap %.0f dy %.0f lost %s sep %.2f e %.2f solo '%s' move %s z %.3f %.3f active %s want %s tw %.2f slot %d far %s mz %.3f" % [u, A.state, D.state, absf(SimWrap.sdx(A.x, D.x)), D.y - A.y, lost, fr.sep, fr.e, r.solo_kind, r._tw_t >= 0.0, fr.cam_z[0], fr.cam_z[1], str(fr.active), r.split_wanted, r._tw_t, r._tw_slot, r._tw_far, r._mz])
+		var calm: bool = not (A.state in ["launched", "down"]) and not (D.state in ["launched", "down"])
+		if u > 60 and calm and fr.sep <= 0.001 and fr.e <= 0.001 and absf(SimWrap.sdx(A.x, D.x)) < 1500.0:
+			n.back = u if n.back < 0 else n.back
+		if n.back >= 0 and n.opens > 1 and u - dropped <= 60:
+			n.opens -= 1   # the simulation dropped one of them far below the other as they met
+			n.excused += 1
+			break
+		if n.back >= 0 and u - n.back >= 60:   # (a second more: whatever held them lets go in it)
+			break
+		var wide: float = maxf(absf(SimWrap.sdx(A.x, D.x)) / VW / 0.92, absf(D.y - A.y) / VH / 0.72) * BIG / 73.0
+		if n.back >= 0 and fr.sep > 0.001 and _hurt(A, D) and wide > 1.0:
+			n.opens -= 1   # the next blow, landed since they met, throws them further apart than one view holds at BIG: a new throw's split, not this one's
+			n.next = u
+			break
+		if u > 760:
+			break
+	SimCore.dispose(S)
+	var how: String = "%s, Reduce flashing %s: %s" % [tag, "on" if red else "off", "nobody thrown" if loser < 0 else "player %d thrown, %.0f across and %.0f up and down at the most" % [loser + 1, n.far.x, n.far.y]]
+	ok(loser == 1 - win and n.off.is_empty() and n.part.is_empty() and n.push == 0, "%s; somebody not whole on %d ticks%s%s" % [how, n.off.size(), ("" if n.off.is_empty() else " (%s)" % str(n.off).left(60)) + ("" if n.part.is_empty() else ", between two ticks at %s" % str(n.part).left(60)), "" if n.excused == 0 else "; %d more as the simulation dropped a body" % n.excused] + ("" if n.next < 0 else "; the next blow parts them at %d" % n.next) + ("" if n.side == 0 else "; the winner past the side in the close-up on %d" % n.side) + ("" if n.push == 0 else "; NOT WHOLE during the push on %d (from its second second on)" % n.push) + ("" if n.door == 0 else "; in the closing doorway on %d" % n.door))
+	ok(n.opens <= 1 and n.shot == "" and n.cuts == 0 and n.jolt <= JOLT and n.hop <= BETWEEN and late <= RUSH_JOLT and n.zin <= 0.02 and n.under <= 1.0, "... no shot of the thrown one (%s), %d cuts, pace changes by %.3f at the most (tick %d; %.3f as somebody rushes back in), a fighter moves by %.3f in half a tick (at %d), closer by %.0f%% before the split; split at %d, %d opening(s), %.0f px at the release and %.0f at the smallest (at most %.1f under his own size at the release), together at %d" % ["none" if n.shot == "" else n.shot, n.cuts, n.jolt, n.at, late, n.hop, n.hop_at, n.zin * 100.0, n.split, n.opens, minf(px0[0], px0[1]), n.small, n.under, n.back])
+	return loser
+
+
+## Whether a body at `at` is whole in picture g, in one half or across the line between them; `here` gets the place of his middle in each half that shows it.
+func _whole(g: SplitFrame, at: Vector3, flat: bool, here: Array) -> bool:
+	var half: float = LIES if flat else STANDS
+	var any := [false, false, false, false, false]
+	var one := false
+	for i in range(2):
+		if not g.shows(i):
+			continue
+		var all := true
+		for h in range(5):
+			var p: Array = [[0.0, 2.0], [0.0, CamParams.CHEST], [0.0, 73.0], [-half, CamParams.CHEST], [half, CamParams.CHEST]][h]
+			var q: Vector2 = DrawnPlace.at(g, i, at.x + p[0], at.y, at.z, p[1])
+			var seen: bool = DrawnPlace.shown(g, i, q)
+			if h == 1 and seen:
+				here.append(q)
+			if g.sep > 0.0 and g.sep < 0.999 and absf((q - g.c).dot(g.n)) <= DOOR and Rect2(0.0, 0.0, VW, VH).has_point(q):
+				seen = true
+			all = all and seen
+			any[h] = any[h] or seen
+		one = one or all
+	return one or (g.sep < 0.999 and not any.has(false))
+
+
+func _hurt(A, D) -> bool:
+	return A.state in ["launched", "down"] or D.state in ["launched", "down"]

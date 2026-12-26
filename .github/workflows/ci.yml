@@ -1134,6 +1134,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/lips_check.gd'
       - name: "... and the earth it ploughs up (plough_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/plough_check.gd'
+      - name: "A real struggle's end: whoever is thrown stays in the picture, up and down as well (throw_real_check; Camera)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/throw_real_check.gd'
 
   orb-state-horde-b:
     name: Orb's full state 1b (the Pile-On horde check, part b, t14 to t22)
