@@ -216,6 +216,8 @@ const LEGEND_HOLD := 3.0
 const LEGEND_REST := 2.0
 const LEGEND_FADE := 1.0
 const LEGEND_CLEAR_HOLD := 0.6   # legend_clear: a legend that was cut for a body, or that has a better place to go, waits until that place has been clear this long, so it cannot blink
+const LEGEND_AWAY := 1.5         # legend_clear and lists_apart: a list that has gone stays gone at least this long, however soon the way is clear: under steady traffic it must not come and go by itself
+var _lc_since: Array = [1.0e9, 1.0e9]  # seconds since this player's list was last taken off the screen for a body
 const LEGEND_SLACK := 16.0       # legend_clear: px (scaled) kept beyond a body when a new place is taken, so a body that trembles there does not cover it again
 var _lc_t: Array = [0.0, 0.0]         # legend_clear: seconds the place it would come back to, or go home to, has been clear without a break
 var _lc_want: Array = [INF, INF]       # legend_clear: that place (as _lc_dx), INF when there is none
@@ -6046,6 +6048,7 @@ func _you_alpha(m: UiFighterModel) -> float:
 ## One step of the legend's gates (see LEGEND_HOLD): what the presses ask for (UiHints.legend_alpha) is a request, not the picture. Always and Off are the player's own choice and apply at once.
 func _legend_step(m: UiFighterModel, prompts_on: bool) -> void:
 	var s: int = clampi(m.slot, 0, 1)
+	_lc_since[s] = float(_lc_since[s]) + _dt
 	var mode: String = str(opts["control_hints"])
 	var raw: float = UiHints.legend_alpha(m, mode, prompts_on, _legend_since(s))
 	_gate_step(_you_g[s], raw, mode != "auto" or m.ai)
@@ -6345,7 +6348,7 @@ func _legend_box(slot: int) -> Rect2:
 
 
 ## lists_apart: two players' lists never lie on each other. Each gets off bodies by its own rule, which looks at the other's column and not at where the other's list has got to, so both can end in one place.
-## The one with the chase line stays (it is true only now), else the one with any line, else the one nearer home; the other is cut, and is back once they have been clear of each other for LEGEND_CLEAR_HOLD.
+## The one with the chase line stays (it is true only now), else the one with any line, else the one nearer home; the other is cut, and is back once they have been clear of each other for LEGEND_AWAY.
 func _lists_apart(sigs: Array) -> void:
 	if not UiData.feature("lists_apart") or hub.models.size() < 2 or sigs[0] == null or sigs[1] == null:
 		_lc_yield = [false, false]
@@ -6370,7 +6373,7 @@ func _lists_apart(sigs: Array) -> void:
 		_lc_yield_t[lose] = 0.0
 	elif bool(_lc_yield[lose]):
 		_lc_yield_t[lose] = float(_lc_yield_t[lose]) + _dt
-		if float(_lc_yield_t[lose]) >= LEGEND_CLEAR_HOLD:
+		if float(_lc_yield_t[lose]) >= LEGEND_AWAY:
 			_lc_yield[lose] = false
 	if bool(_lc_yield[lose]):
 		sigs[lose] = null
@@ -6396,19 +6399,19 @@ func _legend_covers(m: UiFighterModel) -> bool:
 	var fresh: bool = int(_lc_frame[s]) < _frame - 1
 	_lc_frame[s] = _frame
 	if fresh:
-		_lc_hide[s] = false
+		_lc_hide[s] = float(_lc_since[s]) < LEGEND_AWAY   # it went a moment ago (the list was off for other reasons meanwhile): it stays away
 		_lc_dx[s] = 0.0
 		_lc_t[s] = 0.0
 		_lc_want[s] = INF
 	if _legend_thrown(m):
-		_lc_hide[s] = true
+		_legend_gone(s, fresh)
 		_lc_dx[s] = 0.0
 		_lc_t[s] = 0.0
 		_lc_want[s] = INF
 		return true
 	var settling: bool = _struggle_just_ended()   # the winner's list is at home or nowhere: the throw has not opened the picture yet
 	if settling and float(_lc_dx[s]) != 0.0:
-		_lc_hide[s] = true
+		_legend_gone(s, fresh)
 		_lc_dx[s] = 0.0
 		_lc_t[s] = 0.0
 		_lc_want[s] = INF
@@ -6440,7 +6443,7 @@ func _legend_covers(m: UiFighterModel) -> bool:
 	if not bool(_lc_hide[s]):
 		var covered: bool = not bodies.is_empty() and (_legend_hits(box, bodies) if dx == 0.0 else not _legend_spot_ok(box, dx, bodies, s))
 		if covered:
-			_lc_hide[s] = true   # a body is where it stands: gone at once
+			_legend_gone(s, fresh)   # a body is where it stands: gone at once
 			_lc_t[s] = 0.0
 			_lc_want[s] = INF
 	if bool(_lc_hide[s]) or dx != 0.0:
@@ -6460,7 +6463,7 @@ func _legend_covers(m: UiFighterModel) -> bool:
 			want = 0.0 if home_clear else INF
 		_lc_t[s] = float(_lc_t[s]) + _dt if (kept or (fresh and not is_inf(want))) else 0.0
 		_lc_want[s] = want
-		if not is_inf(want) and (fresh or float(_lc_t[s]) >= LEGEND_CLEAR_HOLD):
+		if not is_inf(want) and (fresh or float(_lc_t[s]) >= LEGEND_CLEAR_HOLD) and not (bool(_lc_hide[s]) and float(_lc_since[s]) < LEGEND_AWAY):
 			_lc_hide[s] = false
 			_lc_dx[s] = want
 			_lc_t[s] = 0.0
@@ -6479,6 +6482,13 @@ func _legend_thrown(m: UiFighterModel) -> bool:
 ## A beam struggle ended less than a second ago (the hub drops its record TUG_END_HOLD after the end).
 func _struggle_just_ended() -> bool:
 	return not hub.tug.is_empty() and str(hub.tug["end"]) != ""
+
+
+## Takes a list off the screen, and notes when: it may not be back for LEGEND_AWAY. One that was not on the screen (`fresh`) has not gone from it.
+func _legend_gone(s: int, fresh: bool) -> void:
+	if not fresh and not bool(_lc_hide[s]):
+		_lc_since[s] = 0.0
+	_lc_hide[s] = true
 
 
 ## A fighter as the legend keeps clear of them. Standing: the torso box the chips use (UiHints.body_box). Thrown or floored (`prone`), the body lies along the

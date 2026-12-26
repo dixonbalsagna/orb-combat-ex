@@ -200,6 +200,7 @@ func _run() -> void:
 	await _row_way_rules()
 	await _row_place_rules()
 	await _legend_thrown_rules()
+	await _legend_away_rules()
 	await _light_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
@@ -1286,8 +1287,8 @@ func _legend_blink_rules() -> void:
 	_ok(int(b[0]) <= 2 and int(b[2]) == 0 and int(b[3]) == 0, "legend blink: a body in and out of its place tick by tick cuts it once (changes %d, on %d, jumps %d, frames over a body %d)" % b)
 	# 3. A body that stays: the legend goes, waits the hold, and comes back beside it; then a few pixels of tremble move nothing.
 	at[1] = away
-	await run.call(60, func(_i): pass)
-	var c: Array = await run.call(60, func(_i): at[1] = under)
+	await run.call(150, func(_i): pass)   # back, and home again
+	var c: Array = await run.call(120, func(_i): at[1] = under)   # past the 1.5 s a list that has gone stays gone
 	var placed: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) < 0.0
 	var d: Array = await run.call(60, func(i): at[1] = under + Vector2(-6.0 if i % 2 == 0 else 6.0, 4.0 if i % 3 == 0 else -4.0))
 	_ok(placed and int(c[0]) == 2 and int(c[1]) == 1 and int(c[2]) == 0 and int(c[3]) == 0 and int(d[0]) == 0 and int(d[3]) == 0, "legend blink: under a body that stays it is cut, then on again beside it once, and a tremble moves nothing (cut and back: changes %d, on %d, jumps %d, over %d; tremble: changes %d, over %d)" % [c[0], c[1], c[2], c[3], d[0], d[3]])
@@ -1298,7 +1299,7 @@ func _legend_blink_rules() -> void:
 	# 5. The card has moved for a body; the body then leaves the usual column altogether and flies under the moved card (a send along the screen): cut on that tick.
 	at[1] = away
 	await run.call(90, func(_i): pass)
-	await run.call(60, func(_i): at[1] = under)
+	await run.call(120, func(_i): at[1] = under)
 	var aside: float = float(hud._lc_dx[1])
 	var usual: Rect2 = hud.layout.hints[1]
 	var out_there := Vector2(usual.position.x - vp.y * float(tall[1]) * 0.5 - 10.0, under.y)
@@ -1378,7 +1379,9 @@ func _legend_shift_rules() -> void:
 
 func _legend_thrown_rules() -> void:
 	var was_clear: bool = UiData.feature("legend_clear")
+	var was_quiet: bool = UiData.feature("legend_quiet")
 	UiData.set_feature("legend_clear", true)
+	UiData.set_feature("legend_quiet", false)   # the rows run past the opening seconds, where an idle list goes quiet by itself
 	var flung: PackedStringArray = []
 	var floored: PackedStringArray = []
 	var back: PackedStringArray = []
@@ -1423,12 +1426,14 @@ func _legend_thrown_rules() -> void:
 					if up.call(k) or not up.call(1 - k):
 						(flung if state == "flung" else floored).append("%s player %d: own %s, other %s" % [at, k + 1, str(up.call(k)), str(up.call(1 - k))])
 					m.set(state, false)
-					await step.call(45)
+					await step.call(110)
 					if not up.call(k):
 						back.append("%s player %d after %s" % [at, k + 1, state])
 			# A struggle ends: the loser's list stays away for a second with the body not yet in the air; the winner's is at its own place, or nowhere.
 			for win in range(2):
 				var lose: int = 1 - win
+				for h in 2:
+					hud._hint_t0[h] = hud.hub.t_now   # (on Auto the list is up for the opening seconds: these rows stay inside them)
 				hud.hub.consume({"type": "cue", "kind": "beam_struggle", "actor": 0, "target": 1, "n": 300, "text": "start"})
 				await step.call(20)
 				hud.hub.consume({"type": "cue", "kind": "beam_end", "actor": win, "target": lose, "text": "overwhelmed", "x": 0.9})
@@ -1458,9 +1463,10 @@ func _legend_thrown_rules() -> void:
 				for h_of in [0.2, 0.4, 0.6]:
 					for x_of in [0.04, 0.12, 0.2]:
 						var lay_box: Rect2 = hud.layout.hints[k]
+						hud._hint_t0[k] = hud.hub.t_now
 						tall[0] = vp.y * h_of
 						spot[1 - k] = Vector2(vp.x * (x_of if k == 0 else 1.0 - x_of), lay_box.position.y + 40.0)
-						await step.call(45)
+						await step.call(110)
 						if up.call(k) and float(hud._lc_dx[k]) != 0.0:
 							moved_seen += 1
 							var box: Rect2 = hud._legend_box(k)
@@ -1468,16 +1474,78 @@ func _legend_thrown_rules() -> void:
 								mid.append("%s player %d body %.1f at %.2f: %.0f to %.0f" % [at, k + 1, h_of, x_of, box.position.x, box.end.x])
 						spot[1 - k] = away[1 - k]
 						tall[0] = vp.y * 0.12
-						await step.call(45)
+						await step.call(110)
 			hud.queue_free()
 			await process_frame
 	UiData.set_feature("legend_clear", was_clear)
+	UiData.set_feature("legend_quiet", was_quiet)
 	_ok(flung.is_empty(), "thrown list: a player whose body is flung has no control list, and the other's is untouched (%s)" % "; ".join(flung.slice(0, 4)))
 	_ok(floored.is_empty(), "thrown list: a floored player has none either (%s)" % "; ".join(floored.slice(0, 4)))
 	_ok(back.is_empty(), "thrown list: it is back once they are up and clear (%s)" % "; ".join(back.slice(0, 4)))
 	_ok(lost.is_empty(), "thrown list: the loser of a beam struggle has none for the first second, in the air yet or not; after a detonation neither has (%s)" % "; ".join(lost.slice(0, 4)))
 	_ok(winner.is_empty(), "thrown list: the winner's is at its own place in that second, or not drawn (%s)" % "; ".join(winner.slice(0, 4)))
 	_ok(mid.is_empty(), "thrown list: a list that moves off a body never enters the middle third of the screen (%d moved places seen; %s)" % [moved_seen, "; ".join(mid.slice(0, 4))])
+
+
+# --- A list that has gone stays gone: enemies cross its corner all the time in a Pile-On, and something that comes and goes by itself reads as blinking.
+
+func _legend_away_rules() -> void:
+	var was_clear: bool = UiData.feature("legend_clear")
+	var was_quiet: bool = UiData.feature("legend_quiet")
+	UiData.set_feature("legend_clear", true)
+	UiData.set_feature("legend_quiet", false)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	hud.set_option("control_hints", "always")
+	var vp: Vector2 = hud.layout.vp
+	var away: Array = [Vector2(vp.x * 0.44, vp.y * 0.5), Vector2(vp.x * 0.56, vp.y * 0.5)]
+	var spot: Array = away.duplicate()
+	var tall: Array = [vp.y * 0.6]   # big enough that there is no other place for the list
+	hud.anchor_fn = func(slot: int) -> Dictionary: return {"pos": spot[slot], "h": float(tall[0]), "visible": true}
+	var step := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+			await process_frame
+	tall[0] = vp.y * 0.12
+	await step.call(30)
+	tall[0] = vp.y * 0.6
+	var home: Vector2 = Vector2(vp.x * 0.08, hud.layout.hints[0].position.y + 40.0)
+	# A body crosses the corner for a tenth of a second, once a second, for eight seconds (the gaps are longer than the clear time alone).
+	var was: bool = hud._l_hints[0].sig != null
+	var comings := 0
+	var gone_at := -1
+	var shortest := 1000000
+	for f in range(480):
+		spot[1] = home if f % 60 < 6 else away[1]
+		await step.call(1)
+		var up: bool = hud._l_hints[0].sig != null
+		if up and not was:
+			comings += 1
+			if gone_at >= 0:
+				shortest = mini(shortest, f - gone_at)
+		if was and not up:
+			gone_at = f
+		was = up
+	spot[1] = away[1]
+	await step.call(120)
+	_ok(comings <= 5 and (shortest >= 88) and hud._l_hints[0].sig != null, "list away: with a body crossing its corner once a second a list comes back %d times in eight seconds, is never gone for less than %.2f s, and returns when the crossing stops" % [comings, float(mini(shortest, 100000)) / 60.0])
+	# One brief crossing: not back before the time is up, back soon after it.
+	spot[1] = home
+	await step.call(3)
+	spot[1] = away[1]
+	await step.call(78)   # 1.5 s, less a little
+	var early: bool = hud._l_hints[0].sig != null
+	await step.call(30)
+	_ok(not early and hud._l_hints[0].sig != null, "list away: after one brief crossing it stays gone for the whole time and is back right after (early %s)" % str(early))
+	UiData.set_feature("legend_clear", was_clear)
+	UiData.set_feature("legend_quiet", was_quiet)
+	hud.queue_free()
+	await process_frame
 
 
 # --- lists_apart (QA on the copy of the 26th): after a throw the other player's list, moved off a body, stood on the chase line and neither could be read. Two bodies push the two lists into one place.
@@ -1553,7 +1621,7 @@ func _lists_apart_rules() -> void:
 		if now[0] != null and now[1] != null:
 			shown_at = i
 			break
-	_ok(shown_at >= int(UiHud.LEGEND_CLEAR_HOLD * 60.0) - 2, "lists apart: the cut list is back only after the two have been clear of each other for a moment (frame %d)" % shown_at)
+	_ok(shown_at >= int(UiHud.LEGEND_AWAY * 60.0) - 2, "lists apart: the cut list is back only after the two have been clear of each other for a moment (frame %d)" % shown_at)
 	step.call(30)
 	_ok(drawn.call(0) and drawn.call(1) and box.call(0).position.x == (home[0] as Rect2).position.x and not meet.call(), "lists apart: with the bodies gone both are drawn at home")
 	UiData.set_feature("legend_clear", was_clear)
@@ -2531,7 +2599,7 @@ func _legend_clear_rules() -> void:
 	hs[0] = 0.12
 	spot[0] = mid
 	spot[1] = mid + Vector2(40.0, 0.0)
-	await step.call(40)
+	await step.call(110)   # gone for 1.5 s at least
 	var none_back: bool = hud._l_hints[1].sig != null and float(hud._lc_dx[1]) == 0.0
 	# The legend's comings and goings are cuts: no ramp in the intro's last seconds, in a stance's pop, or in the gate.
 	var mm: UiFighterModel = hud.hub.model(0)
