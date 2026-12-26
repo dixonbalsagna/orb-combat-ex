@@ -49,6 +49,7 @@ const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
 
 var main: Node
 var hide: Array = []
+var entrance: bool = false          # --entrance: a named scene opens as a player's match does (the brawls otherwise start with no entrance and no start of the game's own)
 var heldcam: int = -1            # --heldcam=T: from tick T the camera stays where it stood then; the match and the ground go on (as render/tools/flash_capture.gd _held_cam)
 var _held_frame = null
 var _hidden: Dictionary = {}
@@ -130,6 +131,8 @@ func _initialize() -> void:
 			cap_modes = [a.substr(8) == "reduced"] if a.substr(8) in ["normal", "reduced"] else [false, true]
 		elif a.begins_with("--slots="):
 			slots_override = Array(a.substr(8).split(","))
+		elif a == "--entrance":
+			entrance = true
 		elif a.begins_with("--seeds="):
 			seed_override = Array(a.substr(8).split(",")).map(func(s): return int(s))
 	if capture_dir != "" and DisplayServer.get_name() == "headless":
@@ -253,6 +256,14 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var picked: bool = main._mode_picked
 	if NAMED.has(sc) and NAMED[sc][2]:
 		main._mode_picked = true      # one on one by name
+	if entrance and setup == null:
+		# as a player gets it: the game's own setup, with the entrance and its own start, which a tool's main leaves out
+		if sc == "pilebrawl":
+			main._horde = true      # the start menu's Pile-On
+		main.manual = false
+		setup = main._match_setup(seed)
+		main.manual = true
+		print("entrance on: %s, pile-on: %s" % [str(setup.has("intro")), str(setup.get("horde", false))])
 	main.start_match(seed, ai_set, setup)
 	var host: SimHost = main.host
 	host.vfx.force_reduced = reduced

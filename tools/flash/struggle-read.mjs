@@ -71,6 +71,7 @@ export function planOf(argv) {
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === '--keep-pictures') { plan.keep = true; continue; }
+    if (a === '--entrance') { plan.entrance = true; continue; }
     const v = argv[++i];
     if (v === undefined || v.startsWith('--')) return { problem: `${a} wants a value` };
     if (a === '--work') plan.work = v;
@@ -80,6 +81,8 @@ export function planOf(argv) {
     else if (a === '--hide') plan.hide = v.split(',').filter(Boolean);
     else if (a === '--mode') plan.mode = v;
     else if (a === '--heldcam') plan.heldcam = Number(v);
+    else if (a === '--planet') plan.planet = Number(v);
+    else if (a === '--seed') plan.seed = Number(v);
     else return { problem: `unknown argument ${a}` };
   }
   if (!plan.work) return { problem: '--work <folder> is needed' };
@@ -156,13 +159,23 @@ async function prepare(plan, work, env) {
   return { tree, sha };
 }
 
+/** An option the revision's own flash_worst.gd does not know would be passed over in silence and the reading taken for something it is not. */
+export function unknownTo(script, plan) {
+  const out = plan.heldcam != null && !script.includes('"--heldcam="') ? ['--heldcam'] : [];
+  if (plan.entrance && !script.includes('"--entrance"')) out.push('--entrance');
+  for (const h of plan.hide) if (!EDITS[h] && !script.includes(`"${h}"`)) out.push(`--hide ${h}`);
+  return out;
+}
+
 async function capture(plan, tree, out, env) {
+  const unknown = unknownTo(readFileSync(join(tree, 'tools', 'flash', 'flash_worst.gd'), 'utf8'), plan);
+  if (unknown.length) throw new NoReading(`this revision's flash_worst.gd does not know ${unknown.join(', ')}: add the patch that brings it, or read a later revision`);
   const s = SCENES[plan.scene], cap = join(out, 'pictures'), runs = join(out, 'runs'), fwd = (p) => p.replace(/\\/g, '/');
   const args = ['tools/machine/window-guard.mjs', '--limit', '900', '--tier', 'low', '--proof', join(out, 'window-proof.json'), '--', '--path', '.', '--fixed-fps', '60',
     '--rendering-method', 'gl_compatibility', '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--script', 'res://tools/flash/flash_worst.gd', '--',
-    `--only=${plan.scene}`, `--modes=${plan.mode}`, `--ticks=${s.ticks}`, `--skip=${s.skip}`, '--planet=7', `--capture=${fwd(cap)}`, '--size=960x540', `--out=${fwd(runs)}`,
+    `--only=${plan.scene}`, `--modes=${plan.mode}`, `--ticks=${s.ticks}`, `--skip=${s.skip}`, `--planet=${plan.planet ?? 7}`, ...(plan.seed != null ? [`--seeds=${plan.seed}`] : []), `--capture=${fwd(cap)}`, '--size=960x540', `--out=${fwd(runs)}`,
     ...(plan.hide.some((h) => !EDITS[h]) ? [`--hide=${plan.hide.filter((h) => !EDITS[h]).join(',')}`] : []),
-    ...(plan.heldcam != null ? [`--heldcam=${plan.heldcam}`] : [])];
+    ...(plan.heldcam != null ? [`--heldcam=${plan.heldcam}`] : []), ...(plan.entrance ? ['--entrance'] : [])];
   const until = Date.now() + 2 * 3600e3;
   for (;;) {
     rmSync(cap, { recursive: true, force: true });
@@ -295,6 +308,9 @@ function selfTest() {
   is('lone beams that hit', lone.map((p) => [p.name, p.from, p.to]), [['beam at 61', 61, 171]]);
   is('a held camera and the two looks', planOf(['--work', 'w', '--heldcam', '105', '--hide', 'tint,outline']), { scene: 'struggle', rev: 'HEAD', patches: [], hide: ['tint', 'outline'], mode: 'reduced', keep: false, work: 'w', heldcam: 105 });
   is('the two looks hide no node, so none need be', proofProblems(planOf(['--work', 'w', '--hide', 'tint,outline']), { ...good, events: {} }, hashes).length, proofProblems(planOf(['--work', 'w']), { ...good, events: {} }, hashes).length);
+  is('another planet and seed', ((p) => [p.planet, p.seed])(planOf(['--work', 'w', '--planet', '12', '--seed', '4242'])), [12, 4242]);
+  is('an option the revision does not know is refused, not passed over', unknownTo('elif a.begins_with("--hide="): ["beam"]', { heldcam: 5, hide: ['beam', 'figures', 'tint'] }), ['--heldcam', '--hide figures']);
+  is('the entrance, and a tree that cannot open one', [planOf(['--work', 'w', '--entrance', '--seed', '4']).entrance, planOf(['--work', 'w', '--entrance', '--seed', '4']).seed, unknownTo('', { entrance: true, hide: [] })], [true, 4, ['--entrance']]);
   is('no events, no stretches', [partsOf(SCENES.struggle), partsOf(SCENES.single)], [[], []]);
   const rows = [{ name: 'one count', at: 101 }];
   is('the worst second of the whole', secondOf(SCENES.struggle, rows), [643, 702]);
