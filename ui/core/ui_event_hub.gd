@@ -1526,6 +1526,7 @@ func _on_tug_cue(kind: String, d: Dictionary) -> void:
 			_cap("", 0.0)
 			tug["end"] = str(d.get("text", "time"))
 			tug["end_t"] = 0.0
+			tug["winner"] = int(d.get("actor", -1))   # who is left standing (-1: they detonated, and both are thrown): the control list stays away from the other for the first second
 			if d.has("x"):
 				tug["mid"] = clampf(float(d["x"]), 0.0, 1.0)
 

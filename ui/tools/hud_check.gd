@@ -199,6 +199,7 @@ func _run() -> void:
 	await _pile_town_rules()
 	await _row_way_rules()
 	await _row_place_rules()
+	await _legend_thrown_rules()
 	await _light_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
@@ -1357,21 +1358,126 @@ func _legend_shift_rules() -> void:
 				var dx: float = hud._legend_shift(box, bodies, 1)
 				var tag := "%s x%.1f body %.2f" % [str(sz), step, hf]
 				if is_inf(dx):
-					if sz.x >= 1280.0:
-						bad.append("%s: nowhere to go" % tag)
-					else:
-						hidden_small += 1   # a window this narrow has no room for a 500 px legend between the plates and the bodies: it is not drawn there
+					hidden_small += 1   # no place outside the middle third is clear: it is not drawn
 					continue
 				var moved := Rect2(box.position + Vector2(dx, 0.0), box.size)
 				worst = minf(worst, dx)
 				if hud._legend_hits(moved, bodies) or moved.intersects(lay.hints[0]) or moved.intersects(lay.plate[0]) or not Rect2(Vector2.ZERO, sz).encloses(moved):
 					bad.append("%s: the new place is not clear" % tag)
+				if moved.end.x > sz.x / 3.0 and moved.position.x < sz.x * 2.0 / 3.0:
+					bad.append("%s: the new place reaches into the middle third (%.0f to %.0f)" % [tag, moved.position.x, moved.end.x])
 	UiText.size_mult = 1.0
 	hud.layout = own
-	_ok(blocked >= 4 and bad.is_empty(), "legend shift: a lifted legend with a body under it moves toward the middle onto a clear place in every window (%d of %d cases had a body under it, %d of them at 960 by 540 had no clear place and are not drawn; furthest %.0f px) %s" % [blocked, tried, hidden_small, worst, str(bad.slice(0, 3))])
+	_ok(blocked >= 4 and bad.is_empty(), "legend shift: a lifted legend with a body under it never moves into the middle third: a clear place in its own third, or not drawn (%d of %d cases had a body under it, %d of them have no such place; furthest %.0f px) %s" % [blocked, tried, hidden_small, worst, str(bad.slice(0, 3))])
 	hud.queue_free()
 	await process_frame
 	UiData.set_feature("legend_clear", was_clear)
+
+
+# --- The control list and a thrown player (docs/ui/hud-spec.md): none while the body is flung or floored, or for a second after losing a beam struggle; and a moved list never enters the middle third.
+
+func _legend_thrown_rules() -> void:
+	var was_clear: bool = UiData.feature("legend_clear")
+	UiData.set_feature("legend_clear", true)
+	var flung: PackedStringArray = []
+	var floored: PackedStringArray = []
+	var back: PackedStringArray = []
+	var lost: PackedStringArray = []
+	var winner: PackedStringArray = []
+	var mid: PackedStringArray = []
+	var moved_seen := 0
+	for mode in ["auto", "always"]:
+		for split in [false, true]:
+			var at := "%s %s" % [mode, "split" if split else "one view"]
+			var hud := UiHud.new()
+			hud.size = Vector2(1280, 720)
+			root.add_child(hud)
+			await process_frame
+			hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+			hud.hub.model(0).ai = false
+			hud.hub.model(1).ai = false
+			hud.set_option("control_hints", mode)
+			var vp: Vector2 = hud.layout.vp
+			var away: Array = [Vector2(vp.x * 0.44, vp.y * 0.5), Vector2(vp.x * 0.56, vp.y * 0.5)]
+			var spot: Array = away.duplicate()
+			var tall: Array = [vp.y * 0.12]
+			hud.anchor_fn = func(slot: int) -> Dictionary:
+				var a := {"pos": spot[slot], "h": float(tall[0]), "visible": true}
+				if split:
+					a["other"] = {"pos": away[1 - slot], "h": float(tall[0]), "visible": true}
+				return a
+			var step := func(n: int) -> void:
+				for i in range(n):
+					hud.advance(1.0 / 60.0)
+					await process_frame
+			var up := func(k: int) -> bool:
+				return hud._l_hints[k].sig != null
+			await step.call(30)
+			if not (up.call(0) and up.call(1)):
+				back.append(at + ": not up to start with")
+			for k in range(2):
+				var m: UiFighterModel = hud.hub.model(k)
+				for state in ["flung", "floored"]:
+					m.set(state, true)
+					await step.call(3)
+					if up.call(k) or not up.call(1 - k):
+						(flung if state == "flung" else floored).append("%s player %d: own %s, other %s" % [at, k + 1, str(up.call(k)), str(up.call(1 - k))])
+					m.set(state, false)
+					await step.call(45)
+					if not up.call(k):
+						back.append("%s player %d after %s" % [at, k + 1, state])
+			# A struggle ends: the loser's list stays away for a second with the body not yet in the air; the winner's is at its own place, or nowhere.
+			for win in range(2):
+				var lose: int = 1 - win
+				hud.hub.consume({"type": "cue", "kind": "beam_struggle", "actor": 0, "target": 1, "n": 300, "text": "start"})
+				await step.call(20)
+				hud.hub.consume({"type": "cue", "kind": "beam_end", "actor": win, "target": lose, "text": "overwhelmed", "x": 0.9})
+				await step.call(8)
+				if up.call(lose):
+					lost.append("%s player %d" % [at, lose + 1])
+				if not up.call(win) or float(hud._lc_dx[win]) != 0.0:
+					winner.append("%s player %d: up %s, moved %.0f" % [at, win + 1, str(up.call(win)), float(hud._lc_dx[win])])
+				var home: Rect2 = hud._legend_box(win)
+				spot[lose] = home.get_center()   # a body where the winner's list stands
+				await step.call(40)
+				if up.call(win):
+					winner.append("%s player %d: up over or beside a body in the first second (moved %.0f)" % [at, win + 1, float(hud._lc_dx[win])])
+				spot[lose] = away[lose]
+				await step.call(80)
+				if not (up.call(0) and up.call(1)):
+					back.append("%s after the struggle player %d won" % [at, win + 1])
+			hud.hub.consume({"type": "cue", "kind": "beam_struggle", "actor": 0, "target": 1, "n": 300, "text": "start"})
+			await step.call(20)
+			hud.hub.consume({"type": "cue", "kind": "beam_end", "actor": -1, "target": -1, "text": "detonate", "x": 0.5})
+			await step.call(8)
+			if up.call(0) or up.call(1):
+				lost.append("%s: a detonation" % at)
+			await step.call(100)
+			# Big bodies over each home place in turn: wherever a moved list ends up, it is not in the middle third.
+			for k in range(2):
+				for h_of in [0.2, 0.4, 0.6]:
+					for x_of in [0.04, 0.12, 0.2]:
+						var lay_box: Rect2 = hud.layout.hints[k]
+						tall[0] = vp.y * h_of
+						spot[1 - k] = Vector2(vp.x * (x_of if k == 0 else 1.0 - x_of), lay_box.position.y + 40.0)
+						await step.call(45)
+						if up.call(k) and float(hud._lc_dx[k]) != 0.0:
+							moved_seen += 1
+							var box: Rect2 = hud._legend_box(k)
+							if box.end.x > vp.x / 3.0 + 0.5 and box.position.x < vp.x * 2.0 / 3.0 - 0.5:
+								mid.append("%s player %d body %.1f at %.2f: %.0f to %.0f" % [at, k + 1, h_of, x_of, box.position.x, box.end.x])
+						spot[1 - k] = away[1 - k]
+						tall[0] = vp.y * 0.12
+						await step.call(45)
+			hud.queue_free()
+			await process_frame
+	UiData.set_feature("legend_clear", was_clear)
+	_ok(flung.is_empty(), "thrown list: a player whose body is flung has no control list, and the other's is untouched (%s)" % "; ".join(flung.slice(0, 4)))
+	_ok(floored.is_empty(), "thrown list: a floored player has none either (%s)" % "; ".join(floored.slice(0, 4)))
+	_ok(back.is_empty(), "thrown list: it is back once they are up and clear (%s)" % "; ".join(back.slice(0, 4)))
+	_ok(lost.is_empty(), "thrown list: the loser of a beam struggle has none for the first second, in the air yet or not; after a detonation neither has (%s)" % "; ".join(lost.slice(0, 4)))
+	_ok(winner.is_empty(), "thrown list: the winner's is at its own place in that second, or not drawn (%s)" % "; ".join(winner.slice(0, 4)))
+	_ok(mid.is_empty(), "thrown list: a list that moves off a body never enters the middle third of the screen (%d moved places seen; %s)" % [moved_seen, "; ".join(mid.slice(0, 4))])
 
 
 # --- lists_apart (QA on the copy of the 26th): after a throw the other player's list, moved off a body, stood on the chase line and neither could be read. Two bodies push the two lists into one place.
@@ -1407,36 +1513,49 @@ func _lists_apart_rules() -> void:
 	_ok(drawn.call(0) and drawn.call(1) and not meet.call(), "lists apart: with no body in the way each list is drawn in its own column")
 	var home := [box.call(0), box.call(1)]
 	var y: float = (home[0] as Rect2).get_center().y
-	var push := func() -> void:
-		at[0] = Vector2(220.0, y)
-		at[1] = Vector2(900.0, y)
-	push.call()
-	UiData.set_feature("lists_apart", false)
+	at[0] = Vector2(220.0, y)
+	at[1] = Vector2(900.0, y)
 	step.call(90)
-	_ok(meet.call(), "lists apart: with the switch off the two bodies push both lists into one place, one on the other (%s, %s)" % [str(box.call(0)), str(box.call(1))])
+	var third: float = 1280.0 / 3.0
+	var in_middle := func(sl: int) -> bool: return drawn.call(sl) and box.call(sl).end.x > third and box.call(sl).position.x < third * 2.0
+	_ok(not meet.call() and not in_middle.call(0) and not in_middle.call(1), "lists apart: two bodies that pushed both lists into one place leave neither in the middle third (%s, %s)" % [str(box.call(0)), str(box.call(1))])
+	at[0] = Vector2(-999.0, -999.0)
+	at[1] = Vector2(-999.0, -999.0)
+	step.call(120)
+	# A wide lifted list can still reach the other at its own place, so the rule itself stays: asked here with the two put into one place by hand.
+	var gap: float = (home[1] as Rect2).position.x - (home[0] as Rect2).position.x
+	var together := func() -> void: hud._lc_dx = [gap * 0.5, -gap * 0.5]
+	var ask := func() -> Array:
+		hud._dt = 1.0 / 60.0
+		var sigs: Array = ["one", "two"]
+		hud._lists_apart(sigs)
+		return sigs
+	together.call()
+	UiData.set_feature("lists_apart", false)
+	var both: Array = ask.call()
+	_ok(box.call(0).intersects(box.call(1)) and both[0] != null and both[1] != null, "lists apart: with the switch off two lists in one place are both drawn")
 	UiData.set_feature("lists_apart", null)
-	step.call(2)
-	_ok(not meet.call() and (drawn.call(0) != drawn.call(1)), "lists apart: two lists pushed off their fighters into one place are not drawn on each other: one of them is cut")
+	var one: Array = ask.call()
+	_ok((one[0] == null) != (one[1] == null), "lists apart: two lists in one place are not drawn on each other: one of them is cut")
 	for who in 2:
 		for s in 2:
 			var m: UiFighterModel = hud.hub.models[s]
 			m.teach = UiData.t("prompt.teach_chase") if s == who else ""
 			m.teach_acts = ["light", "heavy", "signature"] if s == who else []
 			m.teach_left = 100.0 if s == who else 0.0
-		step.call(90)
-		_ok(drawn.call(who) and not drawn.call(1 - who), "lists apart: the list with the chase line wins (player %d's)" % (who + 1))
+		var won: Array = ask.call()
+		_ok(won[who] != null and won[1 - who] == null, "lists apart: the list with the chase line wins (player %d's)" % (who + 1))
 	# It comes and goes as a cut, and does not blink: clear of each other for a moment is not enough.
-	at[1] = Vector2(-999.0, -999.0)
+	hud._lc_dx = [0.0, 0.0]
 	var shown_at: int = -1
 	for i in range(240):
-		step.call(1)
-		if drawn.call(0):
+		var now: Array = ask.call()
+		if now[0] != null and now[1] != null:
 			shown_at = i
 			break
-	_ok(shown_at >= int(UiHud.LEGEND_CLEAR_HOLD * 60.0) - 2 and not meet.call(), "lists apart: the cut list is back only after the two have been clear of each other for a moment (frame %d)" % shown_at)
-	at[0] = Vector2(-999.0, -999.0)
-	step.call(120)
-	_ok(drawn.call(0) and drawn.call(1) and box.call(0).position.x == (home[0] as Rect2).position.x and not meet.call(), "lists apart: with the bodies gone both are drawn at home again")
+	_ok(shown_at >= int(UiHud.LEGEND_CLEAR_HOLD * 60.0) - 2, "lists apart: the cut list is back only after the two have been clear of each other for a moment (frame %d)" % shown_at)
+	step.call(30)
+	_ok(drawn.call(0) and drawn.call(1) and box.call(0).position.x == (home[0] as Rect2).position.x and not meet.call(), "lists apart: with the bodies gone both are drawn at home")
 	UiData.set_feature("legend_clear", was_clear)
 	UiData.set_feature("planet_map", was_map)
 	hud.queue_free()

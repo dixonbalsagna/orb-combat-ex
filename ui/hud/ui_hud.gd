@@ -6390,12 +6390,25 @@ func _legend_o(m: UiFighterModel, slot: int) -> Dictionary:
 ## legend_clear: the legend is never drawn over a fighter's body. When a body comes under it, it is cut at once. It comes back at home, or else moved toward the middle of the screen, off every body and clear
 ## of the plates, the centre words and the other player's column, once such a place has been clear for LEGEND_CLEAR_HOLD without a break; a moved legend goes home on the same terms. So whatever the bodies
 ## do, it cannot come on more than once in that time, and it never jumps from one place to another to get out of a body's way. A change is a cut (never a slide or a fade). Returns whether it is not drawn.
+## A player whose own body is flung or floored, or who has just lost a beam struggle, has no list at all (_legend_thrown); and a moved list never enters the middle third of the screen (_legend_spot_ok).
 func _legend_covers(m: UiFighterModel) -> bool:
 	var s: int = clampi(m.slot, 0, 1)
 	var fresh: bool = int(_lc_frame[s]) < _frame - 1
 	_lc_frame[s] = _frame
 	if fresh:
 		_lc_hide[s] = false
+		_lc_dx[s] = 0.0
+		_lc_t[s] = 0.0
+		_lc_want[s] = INF
+	if _legend_thrown(m):
+		_lc_hide[s] = true
+		_lc_dx[s] = 0.0
+		_lc_t[s] = 0.0
+		_lc_want[s] = INF
+		return true
+	var settling: bool = _struggle_just_ended()   # the winner's list is at home or nowhere: the throw has not opened the picture yet
+	if settling and float(_lc_dx[s]) != 0.0:
+		_lc_hide[s] = true
 		_lc_dx[s] = 0.0
 		_lc_t[s] = 0.0
 		_lc_want[s] = INF
@@ -6435,7 +6448,7 @@ func _legend_covers(m: UiFighterModel) -> bool:
 		var roomy: Rect2 = box.grow(LEGEND_SLACK * layout.s)
 		var home_clear: bool = bodies.is_empty() or not _legend_hits(roomy, bodies)
 		var kept: bool = false
-		if bool(_lc_hide[s]):
+		if bool(_lc_hide[s]) and not settling:
 			# the place it is waiting for is the same one all through: it is kept while it stays clear
 			kept = not is_inf(want) and (bodies.is_empty() or (not _legend_hits(box, bodies) if want == 0.0 else _legend_spot_ok(box, want, bodies, s)))
 			if not kept:
@@ -6453,6 +6466,19 @@ func _legend_covers(m: UiFighterModel) -> bool:
 			_lc_t[s] = 0.0
 			_lc_want[s] = INF
 	return bool(_lc_hide[s])
+
+
+## No list for this player now: their body is flying or lying (what they could press then is not what the list says, and the picture is the throw), or they lost a beam struggle under a second
+## ago and may not be in the air yet.
+func _legend_thrown(m: UiFighterModel) -> bool:
+	if m.flung or m.floored:
+		return true
+	return _struggle_just_ended() and (m.slot == int(hub.tug["a"]) or m.slot == int(hub.tug["d"])) and m.slot != int(hub.tug.get("winner", -1))
+
+
+## A beam struggle ended less than a second ago (the hub drops its record TUG_END_HOLD after the end).
+func _struggle_just_ended() -> bool:
+	return not hub.tug.is_empty() and str(hub.tug["end"]) != ""
 
 
 ## A fighter as the legend keeps clear of them. Standing: the torso box the chips use (UiHints.body_box). Thrown or floored (`prone`), the body lies along the
@@ -6496,6 +6522,9 @@ func _legend_shift(box: Rect2, bodies: Array, s: int) -> float:
 func _legend_spot_ok(box: Rect2, dx: float, bodies: Array, s: int) -> bool:
 	var gap: float = 12.0 * layout.s
 	var moved := Rect2(box.position + Vector2(dx, 0.0), box.size)
+	var third: float = layout.vp.x / 3.0
+	if moved.end.x > third and moved.position.x < 2.0 * third:
+		return false   # never into the middle third: that is where the fighters and the room between them are. With its own place taken the list stays away
 	if _legend_hits(moved, bodies):
 		return false
 	if (dx < 0.0 and moved.position.x < layout.plate[0].end.x + gap) or (dx > 0.0 and moved.end.x > layout.plate[1].position.x - gap):
