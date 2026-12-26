@@ -11379,6 +11379,7 @@ func _test_pair_live() -> void:
 	_expect(RenderAnim.pair_live and not AnimData.pair.is_empty(), "pair live test: data/anim/pair_live.json did not load or the live pair is off")
 	_expect(AnimData.fighter_key("PROTAGONIST") == "protagonist" and AnimData.fighter_key("RIVAL") == "antihero" and AnimData.fighter_key("rival") == "antihero" and AnimData.fighter_key("Protagonist") == "protagonist" and AnimData.fighter_key("NOBODY") == "", "pair live test: a roster id did not map to its fighter")
 	_expect(AnimData.fighter_key("KAI") == "" and AnimData.fighter_key("VORR") == "", "pair live test: a placeholder spelling (KAI, VORR) still maps to a fighter after the rename clean-up")
+	AnimRagdoll.setup()   # shape_of is filled by the first ragdoll built: a part run can reach this test before any fighter is
 	_expect(String(AnimRagdoll.shape_of.get("PROTAGONIST", "")) == "P" and String(AnimRagdoll.shape_of.get("RIVAL", "")) == "A" and not AnimRagdoll.shape_of.has("KAI") and not AnimRagdoll.shape_of.has("VORR"), "pair live test: ragdoll_motion.json must key the launch pair by PROTAGONIST and RIVAL (else the rival falls with the Protagonist's shape)")
 	var kp: String = AnimData.ensure_fighter("PROTAGONIST")
 	var kr: String = AnimData.ensure_fighter("RIVAL")
