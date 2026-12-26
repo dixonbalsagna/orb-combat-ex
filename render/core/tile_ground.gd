@@ -49,6 +49,7 @@ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving crack
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
 static var _sight: Dictionary = {}
 static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
+static var turn_share: float = RenderLook.LINE_TURN_SHARE   # ... and its points' share of the way to the ground they're over (RenderLook.LINE_TURN_SHARE; 1: at once, crater_still_check --as-before)
 static var turn_snap: bool = false    # ... and its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP; --noturnsnap, ?noturnsnap=1 on a local page: off)
 static var ground_marks: bool = RenderLook.GROUND_MARKS   # ground B, G0: the marks' table and the place chart (RenderLook.GROUND_MARKS). --gmarks
 static var gm_view: int = 0             # G0's developer look (--gmarkview=1 the chart's cells, 2 the marks' reach); never in Orb's builds
@@ -90,6 +91,12 @@ var _prof_o: float = 0.0               # F2 (planet_line): the first point's pla
 var _prof_d: float = 0.0
 var _turn: bool = false                 # swing-line's turning line (RenderLook.LINE_TURN_SNAP): its points a whole spacing apart along the strip from
 var _turn_u: float = NAN                # ... where the turn began (_turn_u, the camera's x unwrapped since then; _turn_x, its x last frame), so they
+var _soft := PackedFloat32Array()       # ... each point's height as last drawn (_soften), empty where a turn begins,
+var _soft_dug := PackedFloat32Array()   # ... its groove,
+var _soft_o: float = 0.0                # ... the first point's place then, the spacing, the clock and how many marks the match had
+var _soft_d: float = 0.0
+var _soft_t: float = 0.0
+var _soft_n: int = 0
 var _turn_x: float = 0.0                # ... don't slide over the ground as the camera moves
 var _line_turn: bool = false            # the line the texture holds was a turning one (a change either way eases, as a change of spacing does)
 var line_reads: int = 0                # the times it was read (the checks)
@@ -365,6 +372,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 	var lu: float = _line_u(S, cam_x) if planet_line and not (S.swing != null and S.swing.active) else NAN
 	var turn: bool = swing_line and planet_line and turn_snap and S.swing != null and S.swing.active and field.field_world
 	if turn:
+		if not _turn:
+			_soft.clear()
 		_turn_u = cam_x if not _turn else _turn_u + SimWrap.sdx(_turn_x, cam_x)
 		_turn_x = cam_x
 	_turn = turn
@@ -1220,6 +1229,8 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		var got: PackedFloat64Array = WorldStore.bowlsAtBatch(S, bat_at)
 		for i in range(bat_k.size()):
 			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
+	if _turn:
+		_soften(S, n)
 	for k in range(n):
 		_prof_rows[k] = _prof[k]
 	for r in range(1, nr):
@@ -1249,6 +1260,57 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	mat.set_shader_parameter("plane_span", half)
 	mat.set_shader_parameter("plane_d", _prof_d)   # F2: 0, the points about the camera over plane_span
 	water_mat.set_shader_parameter("plane_d", _prof_d)
+
+
+## A turning line's points, eased towards the ground they're over now (RenderLook.LINE_TURN_SHARE): the same places along the strip as last frame, a point new at the window's end as it is. Where a crater has
+## just been dug the point takes the ground at once, so the earth in front of it is gone from the hit's own frame. So does a point somebody's feet hang on (_feet), where the new ground is the lower.
+func _soften(S: SimState, n: int) -> void:
+	var share: float = 1.0 - pow(1.0 - turn_share, maxf(_clock - _soft_t, 0.0) * 60.0) if turn_share < 1.0 else 1.0
+	var on: int = roundi((_prof_o - _soft_o) / _prof_d)
+	if share < 1.0 and _soft.size() == n and _soft_d == _prof_d and int(S.storeN) >= _soft_n:
+		var dug: Array = []   # [direction, the cosine of its reach] of each crater since then
+		for r in range(_soft_n, int(S.storeN)):
+			var o: int = r * WorldStore.STRIDE
+			if int(S.store[o]) == WorldStore.KIND_CRATER:
+				dug.append([Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]), cos(S.store[o + 4] * (1.0 + WorldCrater.RIM_OUT) / field.R)])
+		var low := PackedByteArray()
+		low.resize(n)
+		for p in _feet(S):
+			var at: float = (p.x + _turn_u - _prof_o) / _prof_d
+			if at < -1.0 or at > float(n) or p.y - _prof[clampi(roundi(at), 0, n - 1)] > RenderLook.TILE_LIFT_TO:
+				continue   # (out of the window, or up in the air)
+			for k in range(maxi(int(floor(at)) - 1, 0), mini(int(floor(at)) + 3, n)):
+				low[k] = 1
+		for k in range(maxi(0, -on), mini(n, n - on)):
+			if dug.any(func(c: Array) -> bool: return _prof_at[k].dot(c[0]) >= c[1]):
+				continue
+			var h: float = lerpf(_soft[k + on], _prof[k], share)
+			var g: float = lerpf(_soft_dug[k + on], _prof_dug[k], share)
+			_prof[k] = minf(h, _prof[k]) if low[k] == 1 else h
+			_prof_dug[k] = maxf(g, _prof_dug[k]) if low[k] == 1 else g
+	_soft = _prof.duplicate()
+	_soft_dug = _prof_dug.duplicate()
+	_soft_o = _prof_o
+	_soft_d = _prof_d
+	_soft_t = _clock
+	_soft_n = int(S.storeN)
+
+
+## Where the sight line from the lens to each body's feet meets the fighters' line, from the camera (x), and how high he is (y): the fighters, and the beaten ones lying there.
+func _feet(S: SimState) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	var far: float = maxf(pane.cam_rig.dist, 1.0)
+	for f in S.fighters:
+		out.append(Vector2(SimWrap.sdx(_prof_x, float(f.x)) / maxf(1.0 - float(f.z) / far, 0.1), float(f.y)))
+	for e in pane._fallen_at:
+		if (e as Array).is_empty():
+			continue
+		if e[10] is Vector3 and S.frame != null:   # (he lies at a place on the planet, and the line turns over him)
+			var d: Vector3 = e[10]
+			out.append(Vector2(atan2(d.dot(_hd), d.dot(_pv)) * field.R / maxf(1.0 - d.dot(_sd) * field.R / far, 0.1), float(e[1])))
+		else:
+			out.append(Vector2(SimWrap.sdx(_prof_x, float(e[0])), float(e[1])))
+	return out
 
 
 ## swing-line's ease, each frame: the old line's place under the camera now (plane_old_o: its first point, units along the heading from the

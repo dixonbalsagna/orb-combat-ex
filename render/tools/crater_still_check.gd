@@ -27,7 +27,12 @@ extends SceneTree
 ##    the mean of its neighbours) are printed for Rendering, not judged (docs/qa/pending/red-rows).
 ## 8. many: with 30 more craters dug in the picture, every crater in it is drawn, and stays so while the camera pans 800 units. With only the 16
 ##    nearest drawn, one shut and another opened as the camera moved (Orb's state had 27 in the picture at once in three minutes of a Pile-On).
+## 9. feet: in the same turns, the eased line (RenderLook.LINE_TURN_SHARE) covers nobody that the line taken at once would show: for each fighter near the ground and each beaten one lying in the picture, the near
+##    ground is asked along the sight line from the lens to his feet, his hips and his chest, with both lines: as it lies, and as if a hill stood right in front of him, where the line alone decides. The meter is tried
+##    on every look with the line 60 units up and the hill, where it must find some covered.
 ##   godot --headless --path . --script res://render/tools/crater_still_check.gd [-- --ticks=1500] [-- --negative-control]
+## --as-before (with --swing-only --seeds=4): the turning line's points take the ground they're over at once (RenderTileGround.turn_share 1), as until 2026-12-25: row 6 jumped 18.6 px at seed 4, tick 3195, in
+## Orb's state, where the line swept over a steep notch in torn ground.
 ## --few: only the 16 nearest bowls drawn: row 8 must fail (and row 3 where the match has dug more than that).
 ## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3). --negative-swing: swing-line off (and its ease): rows 6 and 7 alone must
 ## fail (exactly 2).
@@ -72,6 +77,8 @@ func _initialize() -> void:
 			few = true
 		elif a.begins_with("--seeds="):
 			seeds = Array(a.substr(8).split(",")).map(func(v): return int(v))
+		elif a == "--as-before":
+			RenderTileGround.turn_share = 1.0
 		elif a == "--swing-only":
 			swing_only = true
 	var vpn := SubViewport.new()
@@ -366,6 +373,75 @@ func _many_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
 
 ## 6 and 7. One match: a rest swing forced on, the line read every frame through it (swing-line), the still crater's front followed over its frames
 ## and round each swing's start and stop. Returns its counts and its jumps.
+## Row 9's question: how many of these points [chart place, height] the near ground stands over, with the sight line's rows as they are now; hill: as if the ground rose out of the picture in front of them.
+func _over(tg: RenderTileGround, pts: Array, hill: bool) -> int:
+	var fc: Vector3 = tg.mat.get_shader_parameter("fore_cam")
+	var n: int = 0
+	for e in pts:
+		for g in e[2]:   # [chart place, the open ground there, the sight line's height there]
+			if _fore(tg, 1.0e6 if hill else float(g[1]), g[0]) > float(g[2]) + 2.0:
+				n += 1
+				break
+	return n
+
+
+## The points of the bodies in this picture that row 9 asks about, each with the open ground at nine places on the way from it to the lens.
+func _body_points(tg: RenderTileGround, S: SimState) -> Array:
+	var out: Array = []
+	var pw = main.pane
+	var a: float = main.host.alpha()
+	var fc: Vector3 = tg.mat.get_shader_parameter("fore_cam")
+	var who: Array = []   # [chart place, the height of his feet, how much of him is asked about]
+	for k in range(pw.fighter_views.size()):
+		if main.host.away(k):
+			continue
+		var y: float = main.host.fighter_pose(k, a).y
+		if y - main.host.ground_under(k, a) > 100.0:
+			continue
+		var v: FighterView = pw.fighter_views[k]
+		who.append([Vector2(SimWrap.sdx(pw.view_cam_x, main.host.fighter_x(k, a)), v.depth), y - v.sag, FighterView.HEIGHT])
+	for j in range(pw.fallen_views.size()):
+		if pw.fallen_views[j].visible and pw._fallen_at[j][10] is Vector3:
+			var d: Vector3 = pw._fallen_at[j][10]
+			who.append([tg.chart(d), maxf(tg.field.height_at(d) + minf(_bowls(tg, d), 0.0), 0.0), 0.15 * FighterView.HEIGHT])
+	for w in who:
+		var c: Vector2 = w[0]
+		if absf(c.x) * pw.cam_rig.zoom * fc.z / maxf(fc.z - c.y, 1.0) > 640.0:
+			continue
+		for up in [0.05, 0.45, 0.7]:
+			var h: float = float(w[1]) + up * float(w[2])
+			var way: Array = []
+			for away in [15.0, 30.0, 50.0, 80.0, 120.0, 180.0, 260.0, 400.0, 600.0]:
+				var t: float = away / maxf(fc.z - c.y, 1.0)
+				if t > 0.9:
+					break
+				var p: Vector2 = c.lerp(Vector2(0.0, fc.z), t)
+				if p.y <= 0.0:
+					continue
+				var q: float = p.length() / tg._reff
+				var dir: Vector3 = (tg._pv * cos(q) + (tg._hd * p.x + tg._sd * p.y) / maxf(p.length(), 1.0e-6) * sin(q)).normalized()
+				way.append([p, tg.field.height_at(dir) + _bowls(tg, dir), lerpf(h, fc.y, t)])
+			out.append([c, h, way])
+	return out
+
+
+## The turning line taken at once, as rows (RenderTileGround._profile's own), and everything put back.
+func _at_once(tg: RenderTileGround, S: SimState) -> PackedFloat32Array:
+	var was: Array = [tg._soft.duplicate(), tg._soft_dug.duplicate(), tg._soft_o, tg._soft_d, tg._soft_t, tg._soft_n, RenderTileGround.turn_share]
+	RenderTileGround.turn_share = 1.0
+	tg._profile(S, tg._prof_x, tg._prof_w, tg._turn_u)
+	var rows: PackedFloat32Array = tg._prof_rows.duplicate()
+	RenderTileGround.turn_share = was[6]
+	tg._soft = was[0]
+	tg._soft_dug = was[1]
+	tg._soft_o = was[2]
+	tg._soft_d = was[3]
+	tg._soft_t = was[4]   # (the same clock: no way to go, so this reads what was drawn)
+	tg._soft_n = was[5]
+	tg._profile(S, tg._prof_x, tg._prof_w, tg._turn_u)
+	return rows
+
+
 func _swing_run(seed: int) -> Dictionary:
 	DirSwing.setRestForce(1)
 	RenderTileGround.steady_lens = true
@@ -387,6 +463,7 @@ func _swing_run(seed: int) -> Dictionary:
 	var tip_at: int = 0      # `after` when the last tip was taken
 	var tip_frames: int = 0
 	var was_on: bool = false
+	var feet: Array = [0, 0, 0, 0, 0.0, 0, -1]   # row 9: points asked about; covered with the line at once, with the eased one, by it alone; how far the meter left the line from where it was; covered with the line 60 up; the first tick of those by the easing alone
 	var edges: int = 0
 	var edge_age: int = 1000   # frames since a swing started or stopped
 	var edge_frames: int = 0
@@ -433,6 +510,32 @@ func _swing_run(seed: int) -> Dictionary:
 				if quiet and on:
 					moves.append(worst)
 			prev = now
+		if tg._turn:
+			var who: Array = _body_points(tg, S)
+			if not who.is_empty():
+				var eased: PackedFloat32Array = tg._prof_rows.duplicate()
+				var once: PackedFloat32Array = _at_once(tg, S)
+				for q in range(eased.size()):
+					feet[4] = maxf(feet[4], absf(tg._prof_rows[q] - eased[q]))   # (the meter left the picture as it was)
+				for w in who:
+					for hill in [false, true]:
+						tg._prof_rows = once
+						var c0: bool = _over(tg, [w], hill) > 0
+						tg._prof_rows = eased
+						var c1: bool = _over(tg, [w], hill) > 0
+						feet[1] += 1 if c0 else 0
+						feet[2] += 1 if c1 else 0
+						if c1 and not c0:
+							feet[3] += 1
+							if feet[6] < 0:
+								feet[6] = t
+				var high: PackedFloat32Array = eased.duplicate()
+				for q in range(tg._prof.size() * (tg._line_nr - 1)):
+					high[q] += 60.0
+				tg._prof_rows = high
+				feet[5] += _over(tg, who, true)
+				tg._prof_rows = eased
+				feet[0] += who.size()
 		n_prev = int(S.storeN)
 		fv_prev = fv
 		cb_prev = cb
@@ -456,7 +559,7 @@ func _swing_run(seed: int) -> Dictionary:
 	mean = mean / float(maxi(n, 1))
 	moves.sort()
 	var r := {"seed": seed, "n": n, "mean": mean, "p95": moves[int(float(n) * 0.95)] if n > 0 else 0.0, "tips": tips, "tip_frames": tip_frames,
-		"edges": edges, "edge_frames": edge_frames, "swing_jump": 0.0, "swing_at": -1, "edge_jump": 0.0, "edge_at": -1, "swing_judged": 0, "edge_judged": 0, "over": [], "pace": []}
+		"edges": edges, "edge_frames": edge_frames, "swing_jump": 0.0, "swing_at": -1, "edge_jump": 0.0, "edge_at": -1, "swing_judged": 0, "edge_judged": 0, "over": [], "pace": [], "feet": feet}
 	# a jump needs the step before and the step after, of the same crater, with nothing new on the ground
 	for i in range(1, steps.size() - 1):
 		var a: Dictionary = steps[i - 1]
@@ -498,12 +601,20 @@ func _swing_rows() -> void:
 	var edges_ok: bool = true
 	var sw: Array = [0.0, -1, -1, 0]   # the worst jump, its seed, its tick, the frames judged
 	var ed: Array = [0.0, -1, -1, 0]
+	var ft: Array = [0, 0, 0, 0, 0, 0.0]
+	var ft_at: String = ""
 	for sd in run:
 		var t0: int = Time.get_ticks_msec()
 		var r: Dictionary = _swing_run(int(sd))
 		swing_ok = swing_ok and r.n >= 40 and r.tips == 3 and r.tip_frames >= 20 and r.swing_judged >= 40
 		edges_ok = edges_ok and r.edges >= 8 and r.edge_judged >= 24
 		sw[3] += r.swing_judged
+		for q in range(4):
+			ft[q] += r.feet[q]
+		ft[4] += r.feet[5]
+		ft[5] = maxf(ft[5], r.feet[4])
+		if r.feet[6] >= 0 and ft_at == "":
+			ft_at = ", first at seed %d, tick %d" % [r.seed, r.feet[6]]
 		ed[3] += r.edge_judged
 		if r.swing_jump > sw[0]:
 			sw = [r.swing_jump, r.seed, r.swing_at, sw[3]]
@@ -520,3 +631,5 @@ func _swing_rows() -> void:
 	var line: String = "off: the negative control" if negative_swing else "on"
 	_ok(swing_ok and sw[0] <= JUMP_MAX, "swing: over %d frames of rest swings and tips in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f)" % [sw[3], run.size(), line, sw[0], sw[1], sw[2], JUMP_MAX])
 	_ok(edges_ok and ed[0] <= JUMP_MAX, "edges: over %d frames round the swings' starts and stops in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f)" % [ed[3], run.size(), line, ed[0], ed[1], ed[2], JUMP_MAX])
+	if not negative_swing:   # (no turning line there, so nothing eases)
+		_ok(ft[0] >= 40 and ft[3] == 0 and ft[4] > 2 * ft[2] and ft[4] >= 40 and ft[5] < 0.05, "feet: %d points of bodies in a turning picture, each as the ground lies and with a hill in front: the near ground covers %d with the eased line, %d with the line at once, by the easing alone %d%s (the line 60 up and the hill: %d; the meter left the line within %.4f)" % [ft[0], ft[2], ft[1], ft[3], ft_at, ft[4], ft[5]])

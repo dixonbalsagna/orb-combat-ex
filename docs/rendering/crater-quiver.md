@@ -73,6 +73,18 @@ Today I expect the front half to move under all three ways of driving the lens a
 
 Then come the look gate's side-by-side (Orb's two camera angles, before and after) and both flash modes.
 
+## While the picture turns, the line eases (2026-12-25)
+
+The ground in front of the fighters is held under a line to the ground at their feet. While the picture turns, that line sweeps across the land. Its points stay put along the strip (`LINE_TURN_SNAP`), but the ground under each one changes on every frame. Over torn ground a point rose and fell by 30 units and more in a frame, and the near ground heaved with it: at seed 4 of `crater_still_check`, in Orb's state, by +17, -16, -34, +10 and +22 pixels on successive frames.
+
+So a turning line's points take a share of the way to their new ground, 0.3 in a sixtieth of a second whatever the frame rate (`RenderLook.LINE_TURN_SHARE`, `RenderTileGround._soften`).
+
+- **Only while it turns.** A line that holds still is read as before, bit for bit. The first frame of a turn starts from the ground as it is.
+- **A new crater counts at once.** The points inside it take the ground on the hit's own frame, so the earth in front of a new hole isn't left standing.
+- **Nobody's feet are covered.** The points a fighter's feet hang on, or a beaten body's (`_feet`), take the ground at once wherever it is the lower. Only a rise eases there.
+- **Row 9 of the check, "feet".** It looks for ground that covers a body with the eased line and wouldn't with the line at once: his feet, hips and chest, with the ground as it lies and as if a hill stood in front of him. It allows none. With the line raised by 60 units it must find some, so a row that can't see a cover fails.
+- `--as-before` in the check takes the ground at once, as it was.
+
 ## The ground today (for the stand-in, items 4 and 5)
 
 **The mesh.**

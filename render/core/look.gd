@@ -820,6 +820,9 @@ const PLANET_LINE: bool = true
 ## they slid over a cut crater's steep wall and the ground in front of the fighters jumped up to 14 px in a frame (crater_still's edges row in
 ## Orb's state, with crater_cut_only on). Off: the points about the camera through a turn, as before.
 const LINE_TURN_SNAP: bool = true
+## While the picture turns, the sight line sweeps over the land at the turn's speed, and over torn ground its points went up and down by 30 units and more a frame: the near ground in front of the fighters
+## heaved with it (crater_still_check, 2026-12-25). So each point takes this share of its way to the new ground in a sixtieth of a second (RenderTileGround._soften). 1: all of it, as before.
+const LINE_TURN_SHARE: float = 0.3
 ## CRACK_PLANET (F5, the word crackplanet): the paving cracks' pattern (S.crack) keyed to the planet on the tile ground, not to the strip's frame,
 ## so it no longer slides across the pavement while the line turns (Research's ground-damage survey, 2026-12-16). Which pavement is cracked is
 ## still the sim's, by column, laid again when the line comes to rest (WorldStore.layCracks).
