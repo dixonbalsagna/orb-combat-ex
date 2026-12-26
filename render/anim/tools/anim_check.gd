@@ -8326,6 +8326,153 @@ func _test_finish_stop() -> void:
 	RenderAnim.horde_strikes = was[2]
 	RenderAnim.juggle_poses = was[3]
 	print("finish stop: %s; %s" % [" | ".join(lines), ", ".join(broke)])
+	_fin_into_row()
+	_fin_meet_row()
+
+
+## A finish planned into something takes the fist and the shape of its planned line (AnimFighter.fin_way_for), asked of the director's planner round real
+## houses of a match: a wall met level, a wall met on a rising arc, a roof from above, a mountainside; and asking changes nothing in the sim.
+func _fin_into_row() -> void:
+	_sm(7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "juggle": true, "v2": [true, true]})
+	for i in range(30):
+		main.frame(1.0 / 60.0)
+	var S: SimState = main.host.S
+	var A = S.fighters[0]
+	var M = S.fighters[SimHorde.seats]
+	var af: AnimFighter = RenderAnim.fighter(S, A)
+	WorldBrunt.roofOn()   # (read once, then forced: the send down into a house is off on main, and is the down case)
+	var was_roof: bool = WorldBrunt._rfOn
+	WorldBrunt._rfOn = true
+	M.out = false
+	M.z = 0.0
+	A.hd.w = 3
+	A.face = 1.0
+	DirHorde._ts(A, DirHorde.T_KDIR, 0)
+	DirHorde._ts(A, DirHorde.T_JB, SimHorde.seats + 1)
+	var found: Dictionary = {}
+	var want: Dictionary = {"level": "across", "rising": "upAway", "down": "downAway"}
+	var bad: Array = []
+	var changed: int = 0
+	var asked: int = 0
+	for bi in range(S.buildings.size()):
+		var b = S.buildings[bi]
+		if found.size() == want.size() or asked >= 400:
+			break
+		if not b.alive or (b.row != 1.0 and b.row != 2.0):
+			continue
+		var base: float = WorldStructures.baseY(S, b)
+		var h: float = WorldStructures.curH(b)
+		for spot in [[3.0, 0.5 * h], [8.0, 0.5 * h], [20.0, 0.5 * h], [3.0, h + 6.0 * DirBands.BH]]:
+			M.x = SimWrap.wrap(b.x - 0.5 * b.w - float(spot[0]) * DirBands.BH)
+			M.y = base + float(spot[1])
+			A.x = SimWrap.wrap(M.x - 90.0)
+			A.y = M.y
+			DirHorde._ts(A, DirFinish.F_B, bi + 1)
+			var before: String = SimHash.stateHash(S).gameplay
+			var way: String = af.fin_way_for(S, A, "into")
+			if SimHash.stateHash(S).gameplay != before:
+				changed += 1
+			asked += 1
+			var p: Dictionary = DirFinish._plan(S, A, M, DirFinish.INTO, false, bi + 1, 1, S.tick, DirFinish._hx(A, M))
+			if int(p.way) != DirFinish.INTO:
+				if way != "across":
+					bad.append("no line: %s" % way)
+				continue
+			var deg: float = rad_to_deg(atan2(float(p.plan.uy), absf(float(p.plan.ux))))
+			var kind: String = "down" if deg < -20.0 else "rising" if deg > 20.0 else "level"
+			if not found.has(kind):
+				found[kind] = "%s %.0f deg %s" % [p.plan.name, deg, way]
+				if way != String(want[kind]):
+					bad.append("%s (%.0f deg): %s" % [kind, deg, way])
+	WorldBrunt._rfOn = was_roof
+	_expect(found.size() == want.size() and bad.is_empty(), "finish stop: a finish into a house takes the way of its planned line, level the straight one, clearly down the down-and-away one, clearly up the up one (%s; wrong: %s)" % [str(found), str(bad.slice(0, 3))])
+	_expect(changed == 0 and asked > 0, "finish stop: asking the planner for the line changes nothing in the sim (%d of %d calls changed the state's hash)" % [changed, asked])
+	DirHorde._ts(A, DirFinish.F_B, -1)
+	var hill: String = af.fin_way_for(S, A, "into")
+	var picks: Array = [af._fin_piece(A, "across"), af._fin_piece(A, "upAway"), af._fin_piece(A, "downAway")]
+	_expect(hill == "across" and picks[0] != picks[1] and picks[0] != picks[2] and picks[1] != picks[2] and af.fin_way_for(S, A, "up") == "up",
+			"finish stop: a mountainside is met level (%s), the three lines have three fists (%s), and a plain way passes unchanged" % [hill, str(picks)])
+	# what the director says at the blow: still into, the shape picked stands; fallen back to a plain line, that line's
+	af.fin_way_for(S, A, "into")
+	af._fin_on = "upAway"
+	var kept: String = af.fin_struck("into")
+	af.fin_way_for(S, A, "into")
+	af._fin_on = "upAway"
+	var fell: String = af.fin_struck("across")
+	var after: String = af._fin_on
+	_expect(kept == "upAway" and fell == "across" and after == "across", "finish stop: at the blow a finish still into keeps its picked shape (%s), one fallen back takes the line's (%s, %s)" % [kept, fell, after])
+	af._fin_on = ""
+
+
+## The held body is brought to whatever strike is drawn (AnimFighter._meet_find): every strike in the data, both sides, finds its two bones and gives a
+## move, and the function runs to its end (a script error in it stops it short of its mark, and the mark is what's read).
+func _fin_meet_row() -> void:
+	AnimData.load_every_wave()
+	var S: SimState = main.host.S
+	var A = S.fighters[0]
+	var M = S.fighters[SimHorde.seats]
+	var af: AnimFighter = RenderAnim.fighter(S, A)
+	var bf: AnimFighter = RenderAnim.fighter(S, M)
+	var keep: Array = [af._fin_self, af._ci_limb, af._ci_side, af._ci_target]
+	af._fin_self = A
+	var n: int = 0
+	var bad: Array = []
+	var kinds: Dictionary = {}
+	for kid in AnimData.keysets:
+		var ks = AnimData.keysets[kid]
+		for key in ["limb", "limb2"]:
+			var limb: String = String(ks.get(key, ""))
+			if limb == "":
+				continue
+			kinds[limb.get_slice("_", 0)] = true
+			for other in [false, true]:
+				af._ci_limb = limb
+				af._ci_side = other
+				af._ci_target = String(ks.get("target", "chest"))
+				bf._meet_done = false
+				var move: Vector2 = bf._meet_find(M, af)
+				n += 1
+				if not bf._meet_done or move == Vector2.ZERO:
+					bad.append("%s %s%s" % [kid, limb, " (other side)" if other else ""])
+	_expect(n >= 300 and kinds.size() >= 6 and bad.is_empty(), "finish stop: every strike's limb, on both sides, finds its bones and brings the held body to it (%d calls, %d kinds of limb; %d bad: %s)" % [n, kinds.size(), bad.size(), str(bad.slice(0, 4))])
+	# a limb this body has no bones for (a prop, a part it lacks): the pose as it was, and no error
+	var limbs: Dictionary = AnimData.sockets.limbs
+	limbs["prop"] = {"mode": "aim", "bone": "blade", "tip": "blade_tip"}
+	var old: Array = []
+	for limb in ["prop_r", "wing_l"]:
+		af._ci_limb = limb
+		af._ci_side = false
+		bf._meet_done = false
+		var move2: Vector2 = bf._meet_find(M, af)
+		old.append(bf._meet_done and move2 == Vector2.ZERO)
+	limbs.erase("prop")
+	_expect(old == [true, true], "finish stop: a limb this body has no bones for leaves the pose as it was (%s)" % str(old))
+	# the finisher's own fist latches no limb of its own, so the stop must hand the meet the fist, not the blow before it
+	var was: Array = [af._fin_stop, af._fin_on, af._fin_blow, af._part]
+	var left: Array = []
+	for way in ["up", "upAway", "across", "downAway"]:
+		var piece: String = af._fin_piece(A, way)
+		af._ci_limb = "knee_r"
+		af._ci_target = "legs"
+		af._ci_side = true
+		af._fin_stop = true
+		af._fin_on = way
+		af._fin_blow = true
+		af._part = piece
+		af._fin_q.clear()
+		af._finish_still(Vector3.ZERO)
+		if not af._ci_limb.begins_with("hand") or af._ci_side or af._ci_target == "legs":
+			left.append("%s %s %s %s" % [way, piece, af._ci_limb, af._ci_target])
+	af._fin_q.clear()
+	af._fin_stop = was[0]
+	af._fin_on = was[1]
+	af._fin_blow = was[2]
+	af._part = was[3]
+	_expect(left.is_empty(), "finish stop: after a knee at the legs, the finisher's stop gives the meet its own fist and part (%s)" % str(left))
+	af._fin_self = keep[0]
+	af._ci_limb = keep[1]
+	af._ci_side = keep[2]
+	af._ci_target = keep[3]
 
 
 func _test_horde_strikes() -> void:

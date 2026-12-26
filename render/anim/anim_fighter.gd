@@ -6054,6 +6054,7 @@ var _fin_age: int = 0               # live ticks since the contact
 var _fin_cut: int = -1              # ... and since the player acted, -1 if not
 var _fin_stop: bool = false         # Encounter's stop at the blow (DirFinish.holding): the strike's own hit frame, held still until the body leaves
 var _fin_body: int = -1             # ... the body it holds
+var _fin_planned: bool = false      # ... the blow in hand was planned into something (fin_way_for)
 var _fin_into: bool = false         # ... a planned set piece: its shape is read from the body's line as it leaves
 var _fin_q: Array[Quaternion] = []  # ... the hit frame as drawn
 var _fin_curl := Vector2.ZERO
@@ -6069,6 +6070,43 @@ var _fin_stick := Vector2.ZERO      # the stick, guard, charge and right stick a
 var _fin_held := [false, false, false]
 var _fin_taken: int = 0             # the seat's blows taken at the contact
 var _fin_hp: float = 0.0            # ... and its health
+
+
+## The way the views take for a blow's cause. A finish planned into something (a house, a roof, a mountainside) has no fist or shape of its own: it takes
+## those of the line planned to it (docs/animation/finish-hold.md): near level the straight ones, clearly down the down-and-away, clearly up the up ones.
+func fin_way_for(S: SimState, f, cause: String) -> String:
+	_fin_planned = cause == "into"
+	return _fin_angle_way(_fin_plan_deg(S, f)) if _fin_planned else cause
+
+
+## The planned line's angle above level, asked of the director the way it asks at the blow (DirFinish._plan). It reads only: the check holds the state's hash.
+func _fin_plan_deg(S: SimState, f) -> float:
+	var M = DirHorde._blowBody(S, f)
+	var piece: int = DirHorde._tg(f, DirFinish.F_B)   # the house plus 1, -1 a mountainside, settled at the press
+	if M == null or piece == 0:
+		return 0.0
+	var r: int = DirFinish.row(int(f.hd.w), DirHorde._tg(f, DirHorde.T_KDIR), -1)
+	var p: Dictionary = DirFinish._plan(S, f, M, DirFinish.INTO, false, piece, r, S.tick, DirFinish._hx(f, M))
+	if int(p.way) != DirFinish.INTO:
+		return 0.0   # nothing to fly into after all: the director calls it across, and it takes the straight ones
+	return rad_to_deg(atan2(float(p.plan.uy), maxf(absf(float(p.plan.ux)), 0.001)))
+
+
+static func _fin_angle_way(deg: float) -> String:
+	return "up" if deg > 55.0 else "upAway" if deg > 20.0 else "downAway" if deg < -20.0 else "across"
+
+
+## The director said at the blow how the body goes (the answer is the way its hit frame is for). A finish planned into something keeps the shape
+## picked at its press; one that fell back to a plain line takes that line's.
+func fin_struck(way: String) -> String:
+	if not _fin_planned:
+		return way
+	_fin_planned = false
+	if way == "into":
+		return _fin_on if _fin_on != "" else "across"
+	if _fin_on != "" and AnimData.horde.get("finish", {}).get("poses", {}).has(way):
+		_fin_on = way
+	return way
 
 
 func on_finish_press(way: String) -> void:
@@ -6153,6 +6191,7 @@ const MEET_DOWN: float = 20.0  # ... and the most of that downward (the body may
 const MEET_UP: float = 32.0    # ... or upward
 const MEET_OUT: float = 6.0    # ticks the move takes to go once the body has left
 var _meet := Vector2.ZERO
+var _meet_done: bool = false   # _meet_find ran to its end (the check reads it: a script error there stops it short)
 var _meet_set: bool = false
 var _meet_t: float = 0.0
 const MEET_PARTS: Array = [["pelvis", "spine_1"], ["spine_1", "spine_2"], ["spine_2", "neck"], ["neck", "head"], ["thigh_l", "shin_l"], ["shin_l", "foot_l"], ["thigh_r", "shin_r"], ["shin_r", "foot_r"]]
@@ -6181,8 +6220,27 @@ func _finish_meet(S: SimState, f) -> void:
 	_meet_put(f, _meet)
 
 
+## The two bones a striking limb is read by: [the one its end is measured from, the one it points from]. A bone the data names without a side (thigh, upper_arm)
+## takes the limb's own; one that has none (spine_1, head) stays. Empty when the body has no such bone.
+static func meet_bones(limb: String, sk: Dictionary) -> Array:
+	if sk.is_empty():
+		return []
+	var sfx: String = "_" + limb.get_slice("_", 1) if limb.contains("_") else ""
+	var ik: bool = String(sk.get("mode", "ik")) == "ik"
+	var tip: String = limb if ik else String(sk.get("tip", "")) + sfx
+	var from: String = String(sk.get("chain", ["", ""])[1] if ik else sk.get("bone", ""))
+	if AnimRig.index.has(from + sfx):
+		from += sfx
+	if not AnimRig.index.has(tip) and not ik:
+		tip = String(sk.get("tip", ""))
+	if not AnimRig.index.has(tip) or not AnimRig.index.has(from):
+		return []
+	return [AnimRig.index[tip], AnimRig.index[from]]
+
+
 ## The move as drawn (sim units on screen) that puts that part of this body on the striking limb's end.
 func _meet_find(f, a: AnimFighter) -> Vector2:
+	_meet_done = false
 	var holder = a._fin_self
 	var limb: String = a._ci_limb
 	var sided: bool = limb.contains("_")
@@ -6190,8 +6248,10 @@ func _meet_find(f, a: AnimFighter) -> Vector2:
 		limb = limb.substr(0, limb.length() - 1) + ("l" if limb.ends_with("r") else "r")
 	var kind: String = limb.get_slice("_", 0)
 	var sk: Dictionary = AnimData.sockets.get("limbs", {}).get(kind, {})
-	if sk.is_empty() or not AnimRig.index.has(limb if String(sk.get("mode", "ik")) == "ik" else "hand_r"):
-		return Vector2.ZERO
+	var ends: Array = meet_bones(limb, sk)
+	if ends.is_empty():
+		_meet_done = true
+		return Vector2.ZERO   # (a strike this body has no bones for: the pose as it was)
 	var agq: Array[Quaternion] = []
 	agq.resize(AnimRig.N)
 	var agp := PackedVector3Array()
@@ -6199,18 +6259,13 @@ func _meet_find(f, a: AnimFighter) -> Vector2:
 	AnimPose.fk(a.q, a.hips, agq, agp)
 	var tip: Vector3
 	if String(sk.get("mode", "ik")) == "ik":
-		var ch: Array = sk["chain"]
-		var sfx: String = limb.substr(limb.length() - 1)
-		var w: Vector3 = agp[AnimRig.index[limb]]
-		tip = w + (w - agp[AnimRig.index[String(ch[1]) + "_" + sfx]]).normalized() * float(sk.get("end_len", 6.0))
+		var w: Vector3 = agp[ends[0]]
+		tip = w + (w - agp[ends[1]]).normalized() * float(sk.get("end_len", 6.0))
 	else:
-		var sfx2: String = "_" + limb.substr(limb.length() - 1) if sided else ""
-		var bn: String = String(sk["tip"]) + sfx2
 		var off: Array = sk.get("tip_offset", [0, 0, 0])
-		tip = agp[AnimRig.index[bn]] + agq[AnimRig.index[bn]] * Vector3(float(off[0]), float(off[1]), float(off[2]))
+		tip = agp[ends[0]] + agq[ends[0]] * Vector3(float(off[0]), float(off[1]), float(off[2]))
 	var T2: Vector2 = _meet_screen(holder, a.vface, tip + a.root_off, holder)
-	var from: int = AnimRig.index[String(sk["chain"][1]) + "_" + limb.substr(limb.length() - 1)] if String(sk.get("mode", "ik")) == "ik" else AnimRig.index[String(sk["bone"])]
-	var dir: Vector2 = (T2 - _meet_screen(holder, a.vface, agp[from] + a.root_off, holder)).normalized()   # the way the limb points
+	var dir: Vector2 = (T2 - _meet_screen(holder, a.vface, agp[ends[1]] + a.root_off, holder)).normalized()   # the way the limb points
 	var bgq: Array[Quaternion] = []
 	bgq.resize(AnimRig.N)
 	var bgp := PackedVector3Array()
@@ -6219,12 +6274,13 @@ func _meet_find(f, a: AnimFighter) -> Vector2:
 	# the part the blow is for (the piece's own target), its near side on the fist's end
 	var regs: Dictionary = AnimData.sockets.get("regions", {})
 	var r: Dictionary = regs.get(a._ci_target, regs.get("chest", {}))
-	var bi: int = AnimRig.index[String(r.get("bone", "spine_2"))]
+	var bi: int = AnimRig.index.get(String(r.get("bone", "spine_2")), AnimRig.index["spine_2"])
 	var roff: Array = r.get("offset", [0, 3, 0])
 	var part: Vector2 = _meet_screen(f, vface, bgp[bi] + bgq[bi] * Vector3(float(roff[0]), float(roff[1]), float(roff[2])) + root_off, holder)
 	var move: Vector2 = T2 + dir * maxf(float(r.get("surface", 6.5)) - MEET_IN, 0.0) - part
 	move.x = clampf(move.x, -MEET_MAX, MEET_MAX)
 	move.y = clampf(move.y, -MEET_DOWN, MEET_UP)
+	_meet_done = true
 	return move
 
 
@@ -6275,6 +6331,12 @@ func _finish_still(shv: Vector3) -> void:
 			_fin_q = q.duplicate()
 			_fin_hips = hips
 			_fin_off = root_off - shv
+		# the finisher's own fist is drawn as authored, so it latches no limb or part of its own: what is left there is the blow before it (a knee at the legs), and the meet below reads it
+		var held_ks: Dictionary = AnimData.keysets.get(_part if _fin_blow else (String(row[0]) if row.size() > 2 else ""), {})
+		if not held_ks.is_empty():
+			_ci_limb = String(held_ks.get("limb", "hand_r"))
+			_ci_side = false
+			_ci_target = String(held_ks.get("target", "chest"))
 		if row.size() > 2:
 			curl = _fin_curl
 			_ci_target = "gut"   # (under the ribs, so the body folds round the fist)

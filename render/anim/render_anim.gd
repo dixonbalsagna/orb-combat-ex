@@ -685,11 +685,14 @@ static func consume(S: SimState, events: Array) -> void:
 						sf._jg_press = DirHorde.pressPiece(S, S.fighters[who])   # the piece drawn at this press
 						if String(e.source) == "slam":
 							sf._jg_slam_tick = int(e.tick)
-						sf.on_finish_press(String(e.cause) if finish_hold else "")   # "" for any blow that is no finish; either way a new press ends a hold
+						sf.on_finish_press(sf.fin_way_for(S, S.fighters[who], String(e.cause)) if finish_hold else "")   # "" for any blow that is no finish; either way a new press ends a hold
 					elif jk == "horde_blow" and (String(e.text) == "land" or String(e.text) == "whiff"):
 						fighter(S, S.fighters[who]).on_finish_contact(S, S.fighters[who], String(e.text) == "land", int(_ev(e, "n", 0)))
 					elif jk == "horde_finish":
-						fighter(S, S.fighters[who]).on_finish_struck(String(e.text))   # the finished body's hit frame, by the way it will go
+						var fw: String = String(e.text)
+						if int(e.attacker) >= 0 and int(e.attacker) < S.fighters.size():
+							fw = fighter(S, S.fighters[int(e.attacker)]).fin_struck(fw)
+						fighter(S, S.fighters[who]).on_finish_struck(fw)   # the finished body's hit frame, by the way it will go
 				if horde_poses and pile_charge and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_charge":
 					fighter(S, S.fighters[who]).on_pile_charge(S.fighters[who], String(e.text), String(e.source), S.T - float(S.tick - int(e.tick)) * (1.0 / 60.0), int(e.tick))
 				if horde_poses and S.hordeOn and who >= 0 and who < S.fighters.size() and String(e.kind) == "horde_shrug":
