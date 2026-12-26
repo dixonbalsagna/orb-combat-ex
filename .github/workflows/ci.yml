@@ -706,7 +706,7 @@ jobs:
           if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --negative-swing > "$out" 2>&1; then cat "$out"; echo "the swing negative control passed: the swing row cannot fail"; exit 1; fi
           cat "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
-          grep -qE '^ *CRATER STILL: 2 check\(s\) failed' "$out"
+          grep -qE '^ *FAIL many: ' "$out"
       # Rendering's ground marks (ground B, G0: docs/rendering/pending/ground-marks). It sets its own switch, so main's data does. Under 1 min.
       - name: 'Ground marks (ground B, G0: the marks table holds the store read only, the nearest marks, a rollback, the place chart; under 1 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_marks_check.gd'
@@ -1490,7 +1490,7 @@ jobs:
           if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --few > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
           cat "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
-          grep -qE '^ *CRATER STILL: 2 check\(s\) failed' "$out"
+          grep -qE '^ *FAIL many: ' "$out"
 
   render-checks-orb-b:
     name: Rendering checks in Orb's full state 2 (evacuation, cues, ground)
