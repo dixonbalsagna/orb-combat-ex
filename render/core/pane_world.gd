@@ -1825,10 +1825,14 @@ func _draw_others(host: SimHost, a: float, cam_x: float, cam: Vector3, vp: Vecto
 		_shadow_at(sh, S, wx, vx, pose.y, z, true)
 
 
+var ground_asks: int = 0      # how often ground_drawn was asked (body_height_check: these aren't the bodies' own heights)
+
+
 ## The height of the ground this pane draws at strip x and depth z: the triangle that's on the screen (RenderTileGround.surface_at), the near ground held down as it is drawn. For what must stand on the
 ## picture's ground beside the line: WorldTerrain.groundY(S, x, z) gives the line's own there, a trench's floor while a body digs one. Nothing drawn there: the match's. Read only. It works out three
 ## corners of the mesh, so ask when a piece lands or now and then, not for every piece every frame; and what the bend shader draws gets the shared table's lift too (_shadow_at takes it off).
 func ground_drawn(S: SimState, x: float, z: float) -> float:
+	ground_asks += 1
 	var h: float = _tiles.surface_at(S, _tiles.under(x, z)) if _tiles != null and RenderTileGround.on and S.frame != null else NAN
 	return h if not is_nan(h) else WorldTerrain.groundY(S, x, z)
 

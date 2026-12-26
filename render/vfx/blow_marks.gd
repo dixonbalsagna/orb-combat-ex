@@ -28,6 +28,7 @@ class Mark:
 	var flat: float = 1.0          # a puff's height over its width (a scuff lies flat)
 	var born: float = 0.0          # a puff: the sim time it was made
 	var key: int = 0               # a puff: 0 the body's, 1 the heels', 2 the scuff
+	var floor: float = NAN         # a flying chip: the ground's height as it last asked
 
 
 var chips: Array = []          # pieces, lying or flying (steps 2 and 3)
@@ -183,9 +184,11 @@ func _blow(S: SimState, x: float, y: float, z: float, dir: Vector2, w: int) -> v
 		var g: float = _ground.call(x, z)
 		if y - g < float(p("near_u")):
 			var lie: int = int(p("chips")[w])
+			var end: float = 20.0 + float(p("lie_u"))      # the pieces lie on the line between the ground under him and at the row's far end: a height is dear to work out (PaneWorld.ground_drawn)
+			var g_end: float = _ground.call(SimWrap.wrap(at.x + far * end), z) if lie > 0 else g
 			for i in range(lie):
 				var c := _piece(at.x + far * (20.0 + float(p("lie_u")) * (float(i) + _hash()) / float(lie)), 0.0, z - back, w)
-				c.y = _ground.call(c.x, z) + c.r * 0.5
+				c.y = lerpf(g, g_end, clampf(absf(SimWrap.sdx(x, c.x)) / (float(p("side_u")) + end), 0.0, 1.0)) + c.r * 0.5
 				c.rot = (_hash() - 0.5) * 0.5
 				chips.append(c)
 			made["lying"] = int(made.get("lying", 0)) + lie
@@ -290,7 +293,9 @@ func step(S: SimState, dt: float, frozen: bool) -> void:
 		c.y += c.vy * move
 		c.rot += c.spin * move
 		if _ground.is_valid() and c.vy < 0.0:
-			var g: float = _ground.call(c.x, c.z)
+			if is_nan(c.floor) or fposmod(c.age, 0.1) < move:      # about every 6 ticks, as the debris asks (debris.gd)
+				c.floor = _ground.call(c.x, c.z)
+			var g: float = c.floor
 			if c.y <= g + c.r * 0.6:
 				c.y = g + c.r * 0.6
 				c.vx = 0.0

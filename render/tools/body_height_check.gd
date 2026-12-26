@@ -96,6 +96,8 @@ func _run() -> void:
 	var several: int = 0
 	var most: int = 0            # heights worked out in a view in a frame, over the bodies that may ask
 	var over: int = 0
+	var loose_most: int = 0      # ... and heights the effects asked for in a view in a frame
+	var loose_all: int = 0
 	var frames: int = 0
 	var twos: int = 0
 	var skipped: int = 0
@@ -112,7 +114,7 @@ func _run() -> void:
 		var before: Dictionary = {}
 		for pw in main.panes:
 			if pw._tiles != null:
-				before[pw] = pw._tiles.surface_reads
+				before[pw] = [pw._tiles.surface_reads, pw.ground_asks]
 		main.frame(1.0 / 60.0)
 		if S.horde.over != 0:
 			break
@@ -127,7 +129,10 @@ func _run() -> void:
 				asks += 0 if main.host.away(i) else 1
 			if before.has(pw):
 				frames += 1
-				var n: int = tg.surface_reads - int(before[pw])
+				var loose: int = pw.ground_asks - int(before[pw][1])      # what the effects asked for: pieces of a blow, debris (PaneWorld.ground_drawn)
+				loose_most = maxi(loose_most, loose)
+				loose_all += loose
+				var n: int = tg.surface_reads - int(before[pw][0]) - loose
 				most = maxi(most, n - asks)
 				over += int(n > asks)
 			for i in range(S.fighters.size()):
@@ -163,6 +168,7 @@ func _run() -> void:
 	_ok(looked > 2000 and twos > 500 and differ == 0, "same: %d places looked at in two views (%d frames; %d more have no ground drawn), %d of them another height%s" % [looked, twos, bare, differ, ", worst by %s: %s" % [worst, first] if differ > 0 else ""])
 	_ok(touched > looked / 10 and several > 50, "near craters: a crater reaches the ground at %d of them, more than one at %d (%d dug)" % [touched, several, dug])
 	_ok(frames > 500 and over == 0, "once: over %d views drawn, %d worked out more heights than they had bodies (at most %d too many)" % [frames, over, maxi(most, 0)])
+	_ok(loose_all <= frames and loose_most <= 12, "the effects ask for few: %d heights over %d views, at most %d in one (no more than one a view on the whole, 12 in one)" % [loose_all, frames, loose_most])
 	_ok(wrong_skip == 0, "unseen: %d bodies passed over as off the screen, %d of their points on it" % [skipped, wrong_skip])
 	print("BODY HEIGHT: %d check(s) failed" % failed)
 	quit(1 if failed > 0 else 0)
