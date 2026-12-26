@@ -37,6 +37,7 @@ func _rig(S: SimState, on: bool, reduced: bool = true, room: bool = true) -> Spl
 	r.whole_body = true
 	r.finish_room = room
 	r.calm_brawl = on
+	r.pile_wider = 0.0   # (off: this check compares today's rules at the camera's own size. The share has its own rows, how long an enemy sent up is seen, in pile_wider_check.)
 	r.test_human_slot = -2
 	r.reset(S, VW, VH)
 	return r
@@ -205,7 +206,7 @@ func _fight(sd: int, on: bool, n: Dictionary) -> void:
 
 
 ## A scripted player who breaks the pack, juggles and ends every juggle with a finish straight up.
-func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
+static func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
 	var i := SimIntent.new()
 	var A = S.fighters[s]
 	if A.out or A.hd.phase == 7:

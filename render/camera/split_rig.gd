@@ -150,6 +150,9 @@ var _cut_hold_until: Dictionary = {}       # why -> time: a refused cut waits th
 var _tf_calm: bool = false               # this transformation's break is calm: no hard cut (the register refused it, or reduced flashing)
 var _tf_w: float = 0.0                   # the hero angle's weight: 0 level, 1 the low angle (the gather eases it in, the settle cranes up)
 var _tf_p0: float = 0.0                  # the angle the shot took over (an angle shot still easing), eased from, not jumped
+var pile_wider: float = float(CamPlaces.data().get("pileWider", 0.0))   # pile-wider (docs/camera/pending/pile-wider): how much further out a Pile-On is drawn under Reduce flashing (a share; 0 off)
+var _pw_w: float = 0.0                   # ... what of it the picture has now (log): all of it from a match's start, eased out for a beam struggle and its throw, or when the option is changed
+var _pw_cam: Array = []                  # ... the cameras of the frame being made as they were before it, [x, y, zoom] for each half; empty when it changed nothing
 var flash_reduced: bool = false          # the reduced-flashing setting (the host passes the register's `reduced`): calmer passes
 var scroll_gov_ticks: int = 0            # ticks the scroll governor held the zoom back (counted for the tests)
 var _vlx: Array = [0.0, 0.0]             # the velocity the follow point's lead uses, its change per tick limited (units a second)
@@ -458,6 +461,7 @@ var _solo_decisions: Array = []
 
 var _cur: SplitFrame = SplitFrame.new()
 var _prev: SplitFrame = SplitFrame.new()
+var _shown: SplitFrame = _cur   # what is drawn: _cur itself, but for pile-wider's share. The camera decides by _cur.
 var _started: bool = false
 
 
@@ -1046,9 +1050,11 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_snap_cameras(S)
 	_started = true
 	_anchors_rep_ok = false
-	_cur = _make_frame(S)
-	_cur.cut = true
-	_prev = _cur
+	_pw_tick(true)
+	_shown = _make_frame(S)
+	_shown.cut = true
+	_cur = _pw_today()
+	_prev = _shown
 
 
 ## Advance one sim tick. `events` are that tick's fx events (tier_up, cinematic_start, cinematic_end, fold_start,
@@ -1163,11 +1169,13 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 	if cut:
 		_snap_cameras(S)
 	_cut_fade = maxf(0.0, _cut_fade - DT)
-	_prev = _cur
+	_prev = _shown
 	if cut:
 		_mark_cut("relocate", true)   # a relocation is a cut for the foreground's state too
-	_cur = _make_frame(S)
-	_cur.cut = cut or _cut_now
+	_pw_tick(cut or _cut_now or S.T < 0.1)
+	_shown = _make_frame(S)
+	_shown.cut = cut or _cut_now
+	_cur = _pw_today()
 	if _handed >= 1:
 		# The display draws frames between ticks: from the last tick (pane 1 had the screen) to this one (the one view, pane 0's) it
 		# blended pane 0's own camera into pane 1's picture and the door from 0.97 shut to open (a half-and-half frame). It now
@@ -1194,12 +1202,12 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 
 ## The frame to draw, interpolated between the last two ticks (alpha in 0..1).
 func frame(alpha: float) -> SplitFrame:
-	return SplitFrame.lerp_frames(_prev, _cur, clampf(alpha, 0.0, 1.0))
+	return SplitFrame.lerp_frames(_prev, _shown, clampf(alpha, 0.0, 1.0))
 
 
 ## The frame as of the last tick, uninterpolated.
 func current() -> SplitFrame:
-	return _cur
+	return _shown
 
 
 func mode_change_times() -> Array:
@@ -1221,6 +1229,7 @@ func cut(S: SimState) -> void:
 	_poc_ok = false   # (pile-on-calm: a cut starts the follower again from the new picture)
 	_snap_cameras(S)
 	_cur.cut = true
+	_shown.cut = true
 	if swing_view:
 		_pl = CamPlaces.frame_of(S)
 		_sw_prev = _pl
@@ -1228,6 +1237,7 @@ func cut(S: SimState) -> void:
 		_sw_held = false
 		_sw_due = false
 		_cur.place = _pl.duplicate()
+		_shown.place = _cur.place
 
 
 # ---------------------------------------------------------------------------------------------------- trigger
@@ -7809,6 +7819,62 @@ func _make_clear(S: SimState, f: SplitFrame, i: int, two_up: bool) -> Dictionary
 	}
 
 
+## pile-wider: how much of the share the picture has. None in a beam struggle and its throw, which keep their size.
+func _pw_tick(at_once: bool) -> void:
+	var both: bool = _F_out.size() >= 2 and not bool(_F_out[0]) and not bool(_F_out[1])
+	var on: bool = pile_wider > 0.0 and flash_reduced and pile_calm and _horde and (calm_two or not both) and not _sv_hold and _st_w <= 0.0 and _tw_t < 0.0
+	var want: float = log(1.0 + pile_wider) if on else 0.0
+	_pw_w = want if at_once else move_toward(_pw_w, want, CamParams.POC_ZOOM_VMAX * DT)
+
+
+## pile-wider: the finished frame, drawn a steady share further out: the one view about its middle, a half about its own fighter, who stays where he is on the
+## screen. So whatever was in a picture is still in it. Never past the size floor (READ_FAST, 43 px at 720p); one already smaller stays as it is.
+## The frame only: the camera decides everything by its own cameras (_cur, _pw_today), so when it zooms and when it splits are as they were.
+func _pw_widen(f: SplitFrame) -> void:
+	_pw_cam = []
+	if _pw_w <= 0.0:
+		return
+	var least: float = CamParams.READ_FAST * vh_s / CamParams.BODY_H
+	var k: float = _smootherstep(sep)
+	for i in range(2):
+		var z: float = f.cam_z[i]
+		var o := Vector3(f.cam_x[i], f.cam_y[i], z)
+		_pw_cam.append([f.cam_x[i], f.cam_y[i], z])
+		var to_z: float = z * exp(-_pw_w)
+		f.cam_z[i] = maxf(to_z, minf(z, least / lerpf(minf(_pw_small(f, i, 0, to_z), _pw_small(f, i, 1, to_z)), _pw_small(f, i, i, to_z), k)))
+		if k > 0.0 and f.cam_z[i] < z:
+			var b = _F[i]
+			var up: float = float(b.y) + CamParams.CHEST
+			var deep: float = float(b.z) - f.focus_z[i]
+			var to: Vector3 = _cam_at(b.x, up, deep, f.cam_z[i], _proj(o.x, o.y, z, f.pitch, vw, vh, b.x, up, deep))
+			f.cam_x[i] = SimWrap.wrap(o.x + SimWrap.sdx(o.x, to.x) * k)
+			f.cam_y[i] = lerpf(o.y, to.y, k)
+
+
+## How tall fighter b is drawn in half i at zoom z, against his size at the focus seen straight on: less for one who stands deeper or is seen from above
+## (1 at the most, and for one who is out).
+func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
+	var g = _F[b]
+	if g.out:
+		return 1.0
+	var deep: float = float(g.z) - f.focus_z[i]
+	var foot: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch, vw, vh, g.x, g.y, deep)
+	var head: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch, vw, vh, g.x, g.y + CamParams.BODY_H, deep)
+	return clampf((head - foot).length() / (CamParams.BODY_H * z), 0.1, 1.0)
+
+
+## ... and the frame as it would be without the share.
+func _pw_today() -> SplitFrame:
+	if _pw_cam.is_empty():
+		return _shown
+	var f: SplitFrame = _shown.duplicate()
+	for i in range(2):
+		f.cam_x[i] = _pw_cam[i][0]
+		f.cam_y[i] = _pw_cam[i][1]
+		f.cam_z[i] = _pw_cam[i][2]
+	return f
+
+
 func _make_frame(S: SimState) -> SplitFrame:
 	var f := SplitFrame.new()
 	f.peak_launch = _pk_phase != "" and _pk_phase != "back"
@@ -7884,6 +7950,7 @@ func _make_frame(S: SimState) -> SplitFrame:
 		var sp: int = solo_slot if f.shows(solo_slot) else 0
 		var top: float = (CamParams.PLANE_Y - CamParams.INTRO_FALL_EDGE) * vh / maxf(f.cam_z[sp], 0.001)
 		f.cam_y[sp] = maxf(f.cam_y[sp], _F[solo_slot].y + CamParams.CHEST - top)
+	_pw_widen(f)
 	f.panel = _panel_frame(S)
 	f.fade = clampf(_cut_fade / (CamParams.REDUCED_CUT_FADE if reduced_motion else CamParams.CUT_FADE), 0.0, 1.0) if _cut_fade > 0.0 else 0.0
 	_slam_done = false

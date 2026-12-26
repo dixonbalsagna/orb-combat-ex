@@ -227,6 +227,15 @@
       "to": true
     },
     {
+      "id": "pile_wider",
+      "what": "In a Pile-On with Reduce flashing on, the whole picture stands a little further back, by the same amount all the time, so less ground rushes past.",
+      "owner": "Camera (docs/camera/pending/pile-wider)",
+      "file": "data/camera/swing.json",
+      "path": ["pileWider"],
+      "from": 0,
+      "to": 0.12
+    },
+    {
       "id": "throw_wide",
       "what": "When a beam struggle ends and one of you is thrown, the picture pulls back in one smooth move and keeps you both in it. A long throw still splits the screen, but nobody drops out of the picture first.",
       "owner": "Camera (docs/camera/pending/throw-wide)",

@@ -1350,6 +1350,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/finish_room_check.gd'
       - name: Camera calm brawl check, in Orb's state (with Reduce flashing on, the picture moves less in a Pile-On brawl, the player is never cut and launched enemies are seen about as long)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/calm_brawl_check.gd'
+      - name: "Camera wider Pile-On check, in Orb's state (with Reduce flashing on, the Pile-On view stands a steady share further out, and nothing else about it changes)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_wider_check.gd'
       - name: "Render determinism, in Orb's state (gameplay hashes match with the scene running; both seeds, 5,400 ticks; Simulation's one-line fix to the check, 1c54e14eb; 6 to 8 min)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
 

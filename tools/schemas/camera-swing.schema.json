@@ -10,6 +10,7 @@
   "properties": {
     "schema": { "const": "camera.swing/1" },
     "splitShare": { "type": "number", "minimum": 0, "maximum": 1 },
+    "pileWider": { "type": "number", "minimum": 0, "maximum": 0.2 },
     "pieces": {
       "type": "object",
       "patternProperties": { "^_": {} },

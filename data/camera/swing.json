@@ -3,6 +3,8 @@
   "schema": "camera.swing/1",
   "splitShare": 0.7,
   "_splitShare": "against a CPU, the player's pane takes this share of the split, 0.5 to 1; 0 is even. Orb's first play asked for about 0.7 (docs/camera/split-unequal.md); both of Orb's 9 November builds played 0.7, and it is main's since A-CAMERA-01",
+  "pileWider": 0,
+  "_pileWider": "off at 0; pile-wider (docs/camera/pending/pile-wider): with Reduce flashing on, how much further out the whole Pile-On view stands, one view and each half of a split (a share: 0.12 is 12 percent). A steady share: no zoom move comes of it, and nobody is drawn under 43 px at 720p for it in the one view. One on one and a beam struggle's own shot stay as they are",
   "pieces": {
     "reducedPanCap": false,
     "hordeTargetFrame": false,

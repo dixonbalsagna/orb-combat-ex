@@ -293,6 +293,7 @@ func _rig(S: SimState, calm: bool) -> SplitRig:
 		rig.reduced_layout_calm = true
 		rig.layout_calm_normal = lcn == 1
 	rig.pile_calm = calm
+	rig.pile_wider = 0.0   # (off: this check compares today's rules at the camera's own size. The share has its own rows, where the horizon stands, in pile_wider_check.)
 	rig.wind_move = rig.wind_move or wind_back
 	rig.calm_two = rig.calm_two and not two_old
 	rig.calm_panes = rig.calm_panes and not two_halves
