@@ -121,7 +121,9 @@ func _run() -> void:
 		ok = ok and t.basis.y.length() >= a3.distance_to(e3) and t.basis.determinant() > 0.0
 		ok = ok and is_equal_approx(t.basis.x.length(), t.basis.z.length()) and t.basis.x.z == 0.0
 	_expect(ok, "a beam in depth (from %.0f to %.0f) lies along its true line: each layer's middle and axis are the line's, its section square and across the screen" % [za, ze])
-	# --- a particle at a depth
+	# --- a particle at a depth (a spark as ever: with the calm blows on, some sparks are left out, and this asks where one is drawn)
+	var calm_was: float = ParticleView.calm_hits
+	ParticleView.calm_hits = 0.0
 	var pv: ParticleView = main.pane.particles
 	var part := SimFxView.Part.new()
 	part.type = "spark"
@@ -153,6 +155,7 @@ func _run() -> void:
 	_expect(n_off == 0 and n_far == 1 and pv.count == 0, "a particle 700 units from the camera, where the plane's view ends at 580: with depth off it is not drawn (%d); with depth on it is drawn at depth -300, where the view ends at 730 (%d), and not at -100, where it ends at 630 (%d)" % [n_off, n_far, pv.count])
 	pv.widen = 0.0
 	pv.deep = was_deep
+	ParticleView.calm_hits = calm_was
 	# --- depth on: the tool's own match, in normal mode (Reduce flashing is on by default since UI's start menu; its
 	# own checks below switch it on and off again)
 	main.ui_hud.set_option("reduce_flashing", false)
