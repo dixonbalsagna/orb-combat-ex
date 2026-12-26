@@ -4542,6 +4542,40 @@ func _calm_star_rows() -> void:
 
 
 	_calm_star_place_rows(S, f)
+	_calm_finish_rows()
+
+
+## A finisher holds the struck body on the striking fist: no knock draws him off it, in the stop or after he is let go; an ordinary blow on the same body still does.
+func _calm_finish_rows() -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": false}, {"horde": true})
+	for i in range(240):
+		SimCore.step(S)
+	var f = null
+	for b in S.fighters:
+		if b.hd != null and S.fighters.find(b) >= SimHorde.seats:
+			f = b
+			break
+	if f == null:
+		_check(false, "a Pile-On has a pack body to strike")
+		return
+	var flat := func(_x: float, _z: float) -> float: return 0.0
+	var far: Array = []
+	for held in [false, true]:
+		var m := VfxBlowMarks.new()
+		DirHorde._ts(f, DirFinish.F_HE, S.tick + 1 if held else 0)
+		var n0: int = S.out.fx.size()
+		SimFx.damage(S, f, S.fighters[0], 3.0, "arms", "heavy", "#ffffff", true)
+		m.on_events(S, S.out.fx.slice(n0), flat)
+		var most: float = 0.0
+		for t in range(9):
+			if t == 5:
+				DirHorde._ts(f, DirFinish.F_HE, 0)      # let go
+			m.step(S, SimConst.DT, false)
+			for g in m.jolt_offsets(SimConst.DT, 90.0, false).values():
+				most = maxf(most, absf(g.x) + absf(g.z))
+		far.append(most)
+	_check(far[0] > 3.0 and far[1] == 0.0, "a finisher's held body stays on the fist, no knock then or after (%.2f), and a plain blow knocks him (%.2f)" % [far[1], far[0]])
 
 
 ## Where the star is: on the striking limb as drawn, on either side, across the wrap, and never on the struck body's far half; at his near side when there is no limb at him.

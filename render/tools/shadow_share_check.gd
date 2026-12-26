@@ -142,7 +142,7 @@ func _run() -> void:
 					continue
 				var wx: float = main.host.fighter_x(k, a)
 				var v: FighterView = pw.fighter_views[k]
-				pw._shadow_at(own, S, wx, SimWrap.sdx(pw.view_cam_x, wx), main.host.fighter_pose(k, a).y, v.depth, v.visible)
+				pw._shadow_at(own, S, wx, SimWrap.sdx(pw.view_cam_x, wx) + v.jolt_x, main.host.fighter_pose(k, a).y, v.depth, v.visible)
 				var sh: MeshInstance3D = pw.shadows[k]
 				var same: bool = sh.transform == own.transform and sh.visible == own.visible and (sh.material_override as ShaderMaterial).get_shader_parameter("strength") == m.get_shader_parameter("strength")
 				var out: float = _off(pw, sh)

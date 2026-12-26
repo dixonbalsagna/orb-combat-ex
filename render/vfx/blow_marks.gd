@@ -266,6 +266,8 @@ func step(S: SimState, dt: float, frozen: bool) -> void:
 		b["age"] += 1
 	bursts = bursts.filter(func(b): return int(b.age) < int(p("star_gap")))
 	for f in jolts.keys():
+		if finish_held(S, f):
+			jolts[f]["still"] = true   # a finisher holds him on its fist (sim/director/finish.gd): he is drawn there, and stays unknocked when he leaves it
 		jolts[f]["age"] += dt          # in a hit's stop too: the knock is what moves then
 		if roundi(float(jolts[f]["age"]) / dt) >= int(p("jolt_ticks")):
 			jolts.erase(f)
@@ -296,6 +298,11 @@ func step(S: SimState, dt: float, frozen: bool) -> void:
 				c.spin = 0.0
 
 
+## A finisher's stop holds this body on the striking fist.
+static func finish_held(S: SimState, f) -> bool:
+	return S.hordeOn and f.hd != null and DirFinish.held(f)
+
+
 ## Where each struck body is drawn from where it stands: struck fighter -> Vector3(x, 0, lean in radians), away from the blow. Out in two ticks, home by jolt_ticks. reduced: Reduced motion, half.
 func jolt_offsets(dt: float, height: float, reduced: bool) -> Dictionary:
 	var out: Dictionary = {}
@@ -306,6 +313,8 @@ func jolt_offsets(dt: float, height: float, reduced: bool) -> Dictionary:
 		var k: float = 0.7 if a <= 1.0 else (1.0 if a <= 2.0 else pow(clampf(1.0 - (a - 2.0) / (n - 2.0), 0.0, 1.0), 2.0))
 		if reduced:
 			k *= 0.5
+		if bool(j.get("still", false)):
+			k = 0.0
 		var d: float = float(j["dir"])
 		out[f] = Vector3(d * height * float(p("jolt_k")[j["w"]]) * k, 0.0, -d * float(p("jolt_lean")[j["w"]]) * k)
 	return out
