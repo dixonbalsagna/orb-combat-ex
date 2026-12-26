@@ -1,7 +1,7 @@
 class_name VfxStruggleTrialView
 extends MultiMeshInstance3D
 ## Draws the beam trial's struggle (struggle_trial.gd): the knot, one bead a side and the pushing strokes, as one batch of flat quads over the two beams. A child of the clash view, which calls `draw_trial` with the beams' own ends each frame.
-## Steady brightness: nothing here changes its light, only its place and shape.
+## Steady brightness: nothing here changes its light, only its place and shape. Under Reduce flashing the beads and strokes are quiet through the count-in (quiet_k).
 
 const MAX_N: int = 40
 const KNOT: float = 0.0
@@ -92,7 +92,11 @@ func draw_trial(trial, a_pos: Vector2, d_pos: Vector2, m: Vector2, z0: float, wa
 	_mat.set_shader_parameter("cd1", sd["tint_b"])
 	_mat.set_shader_parameter("time", t)
 	_mat.set_shader_parameter("churn", 0.45 if calm else 1.0)
-	last = {"n": n, "knot": m, "knot_r": kr * pk, "lean": lean, "beads": beads, "dashes": dashes, "u": u}
+	var quiet: float = trial.quiet_k()
+	_mat.set_shader_parameter("quiet", quiet)
+	_mat.set_shader_parameter("quiet_a", VfxStruggleTrial.p("quiet_a"))
+	_mat.set_shader_parameter("quiet_lift", VfxStruggleTrial.p("quiet_lift"))
+	last = {"n": n, "knot": m, "knot_r": kr * pk, "lean": lean, "beads": beads, "dashes": dashes, "u": u, "quiet": quiet}
 
 
 ## One quad: centre c (view x, world y), its length axis dir, half length and half width.

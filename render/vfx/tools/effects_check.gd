@@ -8988,6 +8988,15 @@ func _beam_trial() -> void:
 		for i in range(40):
 			m.step(S, [], true)
 		_check(h0 > 0.9 and h1 < 0.01 and float(m.hold[0]) < 0.05, "the strokes run on the side whose stick is toward the rival and stop when he lets go (%.2f, then %.2f; the other %.2f)" % [h0, float(m.hold[0]), h1])
+		# Reduce flashing (no_spray is that option): the beads and strokes are quiet through the count-in and full again after it (RL-529)
+		m.rel = 20.0
+		var without: float = m.quiet_k()
+		m.no_spray = true
+		var early: float = m.quiet_k()
+		m.rel = VfxStruggleTrial.p("quiet_ticks") + VfxStruggleTrial.p("quiet_ramp")
+		var late: float = m.quiet_k()
+		m.no_spray = false
+		_check(without == 0.0 and early == 1.0 and late == 0.0, "the beads and strokes are quiet only under Reduce flashing and only through the count-in (off %.1f, in it %.1f, after %.1f)" % [without, early, late])
 		_knot_slide(S, c, pt)
 		# the view: one knot, one bead a side, strokes only for a pusher; the knot where the sim's point is
 		var v := VfxStruggleTrialView.new()

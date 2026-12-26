@@ -12,6 +12,9 @@ uniform vec4 cd0 : source_color = vec4(0.8, 0.4, 1.0, 1.0);
 uniform vec4 cd1 : source_color = vec4(1.0, 0.4, 0.8, 1.0);
 uniform float time = 0.0;
 uniform float churn = 1.0;
+uniform float quiet = 0.0;       // Reduce flashing, the count-in (RL-529): 1 draws the beads and strokes as one see-through tint, no keyline, no pale core; same shapes and places
+uniform float quiet_a = 0.65;
+uniform float quiet_lift = 0.7;
 
 varying flat vec4 data;
 
@@ -74,6 +77,12 @@ void fragment() {
 		float w = (1.0 - p.x * p.x) * (0.62 + 0.38 * smoothstep(-1.0, 0.8, p.x));
 		col = mix(lift(c0, 0.7), KEY, smoothstep(w * 0.72 - aa, w * 0.72 + aa, abs(p.y)));      // a lit sliver with a dark edge: it reads on a pale core and a dark sky alike
 		a = 1.0 - smoothstep(w - aa * 2.0, w, abs(p.y));
+	}
+	if (quiet > 0.0 && kind >= 0.5) {
+		// a dark rim and a pale middle running along a beam change each point under them several times a pass; one quiet tint changes it on and off, a little
+		float hollow = (kind < 1.5 && data.z > 0.5) ? smoothstep(0.34, 0.44, length(vec2((p.x - 0.15) / 0.7, p.y))) : 1.0;      // a count-in bead stays hollow: the beam shows through it
+		col = mix(col, lift(c0, quiet_lift), quiet);
+		a *= mix(1.0, quiet_a * hollow, quiet);
 	}
 	if (a < 0.004) {
 		discard;

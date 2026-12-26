@@ -27,3 +27,7 @@ The same four reads. The knot churns at 0.45 of the speed, and a body sheds 4 sl
 - A body inside a beam also reads white for the whole hold, because each tick of damage is a hit to Rendering's body flash.
 - The computer's push is only known at each pulse (`struggle_hold`), and not at all when both hold with equal power.
 - The old tug widget and the practice prompt are UI's; sounds are Audio's; rumble is Controls'.
+
+## Under Reduce flashing: quiet through the count-in (RL-529)
+
+For the first second after the beams meet (the two count-in pulses, `trial.quiet_ticks`) the beads and pushing strokes are one pale, see-through tint of the fighter's colour (`quiet_a`, `quiet_lift`): no dark keyline, no pale core, no black centre. Same shapes, places and motion, and the count-in bead stays hollow. They come back to their full drawing over `quiet_ramp` ticks. In one struggle that second read over the flash limit, and the points that changed were mostly these marks' rims running along the two beams. The knot is not changed. With Reduce flashing off nothing changes.

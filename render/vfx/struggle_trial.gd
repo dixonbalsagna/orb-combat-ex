@@ -13,6 +13,7 @@ extends RefCounted
 const DEFAULTS: Dictionary = {
 	"pop_surge": 0.34, "pop_countin": 0.18, "pop_arrive": 0.09, "pop_s": 0.22, "knot_k": 1.35, "knot_edge_k": 1.15, "knot_min_px": 30.0, "bead_k": 0.82, "bead_len": 1.9, "hand_gap": 62.0,
 	"dash_gap": 330.0, "dash_speed": 620.0, "dash_len": 130.0, "dash_k": 0.6, "hold_ease_s": 0.12, "lean_k": 1.0,
+	"quiet_ticks": 60.0, "quiet_ramp": 12.0, "quiet_a": 0.65, "quiet_lift": 0.7,
 	"spray_n": 5.0, "spray_n_calm": 4.0, "spray_speed": 950.0, "spray_len": 64.0, "spray_life": 0.28, "touch_n": 18.0, "body_r": 34.0, "body_mid": 36.0, "full_amount": 2.0, "met_in": 0.08,
 }
 
@@ -177,6 +178,14 @@ func drawn_mid(mid: float) -> float:
 		return mid
 	var u: float = clampf(rel / float(countin * pt), 0.0, 1.0)
 	return lerpf(met, mid, u * u * (3.0 - 2.0 * u))
+
+
+## How quiet the beads and strokes are drawn, 1 to 0: only under Reduce flashing (no_spray is that option), for quiet_ticks from the meeting, then back over quiet_ramp. In that second the split closes and
+## both beams are new on the screen, and dark-rimmed marks running along them put the second over the flash limit (RL-529).
+func quiet_k() -> float:
+	if not no_spray or not active:
+		return 0.0
+	return clampf((p("quiet_ticks") + p("quiet_ramp") - rel) / maxf(p("quiet_ramp"), 1.0), 0.0, 1.0)
 
 
 ## How far a side's bead has come, 0 at the hand to 1 at the knot, or -1 with none on its way (the struggle's last pulse has landed).

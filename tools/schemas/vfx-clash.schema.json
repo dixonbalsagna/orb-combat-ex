@@ -422,6 +422,10 @@
         "^_": true
       },
       "properties": {
+        "quiet_ticks": {"type": "number", "minimum": 0, "maximum": 600},
+        "quiet_ramp": {"type": "number", "minimum": 0, "maximum": 120},
+        "quiet_a": {"type": "number", "minimum": 0.1, "maximum": 1},
+        "quiet_lift": {"type": "number", "minimum": 0, "maximum": 1},
         "pop_surge": {"type": "number", "minimum": 0, "maximum": 1},
         "pop_countin": {"type": "number", "minimum": 0, "maximum": 1},
         "pop_arrive": {"type": "number", "minimum": 0, "maximum": 0.5},
