@@ -6339,7 +6339,8 @@ func _finish_still(shv: Vector3) -> void:
 			_ci_target = String(held_ks.get("target", "chest"))
 		if row.size() > 2:
 			curl = _fin_curl
-			_ci_target = "gut"   # (under the ribs, so the body folds round the fist)
+			if _fin_on == "across":
+				_ci_target = "gut"   # (under the ribs, so the body folds round the fist; an overhand keeps its own piece's: the head)
 		for b in range(AnimRig.N):
 			q[b] = _fin_q[b]
 		hips = _fin_hips
@@ -6501,8 +6502,9 @@ func _juggle_layer(S: SimState, f, h, H: Dictionary, T: float) -> bool:
 		want = String(J.hits[_fin_hit][0])
 		if fin_holder != null and fin_holder._fin_self != null:
 			var hrow: Array = AnimData.horde.get("finish", {}).get("strikes", {}).get(String(fin_holder._fin_self.id), {}).get(fin_holder._fin_on, [])
-			if hrow.size() > 3:   # (the striker's row names this body's frame: it folds round a straight punch without its head in his face)
+			if hrow.size() > 3:   # (the striker's row names this body's frame: folded round a straight punch, or driven head down under an overhand)
 				want = String(hrow[3])
+			_jg.carry = int(J.slam_ticks) if hrow.size() > 3 and (fin_holder._fin_on == "downAway" or fin_holder._fin_on == "spike") else 0   # (driven down: the body keeps that shape into its flight, as long as a slammed one does)
 		blend = 1.0
 		if not bool(_jg.get("held", false)):
 			_jg.face = _struck_from(S, f)
@@ -6510,6 +6512,8 @@ func _juggle_layer(S: SimState, f, h, H: Dictionary, T: float) -> bool:
 	elif bool(_jg.get("held", false)):
 		_jg.held = false
 		_jg.until = -1.0e9
+		_jg.carry_to = T + float(int(_jg.get("carry", 0))) * DT
+		_jg.carry_pose = String(_jg.cur)
 		_fin_hit = "down"
 	if stopped:
 		pass
@@ -6518,6 +6522,8 @@ func _juggle_layer(S: SimState, f, h, H: Dictionary, T: float) -> bool:
 		blend = float(J.in_ticks)
 	elif bool(_jg.down) or float(_jg.slam_t) > -1.0e8:
 		want = String(J.down)
+	elif T < float(_jg.get("carry_to", -1.0e9)) - 0.0001:
+		want = String(_jg.carry_pose)
 	elif hitting:
 		want = String(_jg.hit)
 		blend = float(J.in_ticks)

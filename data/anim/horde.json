@@ -37,8 +37,8 @@
     "stick_push": 0.35,
     "stick_turn_deg": 50,
     "strikes": {
-      "PROTAGONIST": {"up": ["pr.uppercut", "protag1"], "upAway": ["pr.uppercut", "protag1"], "across": ["pr.cross", "protag1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["pr.overhand", "protag1"], "spike": ["pr.overhand", "protag1"]},
-      "RIVAL": {"up": ["w1.uppercut", "wave1"], "upAway": ["w1.uppercut", "wave1"], "across": ["w1.cross", "wave1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["w1.overhand", "wave1"], "spike": ["w1.overhand", "wave1"]}
+      "PROTAGONIST": {"up": ["pr.uppercut", "protag1"], "upAway": ["pr.uppercut", "protag1"], "across": ["pr.cross", "protag1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["pr.overhand", "protag1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"], "spike": ["pr.overhand", "protag1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"]},
+      "RIVAL": {"up": ["w1.uppercut", "wave1"], "upAway": ["w1.uppercut", "wave1"], "across": ["w1.cross", "wave1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["w1.overhand", "wave1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"], "spike": ["w1.overhand", "wave1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"]}
     }
   },
   "juggle": {

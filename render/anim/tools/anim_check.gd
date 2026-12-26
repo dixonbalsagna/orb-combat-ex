@@ -8059,10 +8059,24 @@ func _fs_run(sx: float, sy: float, act: String = "", dist: float = 90.0, hold: i
 			var sh: Vector3 = ap[AnimRig.index["upper_arm_r"]]
 			var el: Vector3 = ap[AnimRig.index["forearm_r"]]
 			var hd: Vector3 = ap[AnimRig.index["hand_r"]]
-			rec.append({"said": af._fin_way, "cover": _fs_cover(A, M) if DirFinish.holding(A) else 99.0, "arm": Vector2(hd.x - sh.x, hd.y - sh.y), "open": sh.distance_to(hd) / maxf(sh.distance_to(el) + el.distance_to(hd), 0.1), "heads": _fs_heads(A, M) if DirFinish.holding(A) else 99.0, "part": af._part, "limb": af._ci_limb, "swap": af._ci_side, "meet": float(bf.debug.get("meet", 0.0)), "gap": _fs_gap(A, M, af) if DirFinish.holding(A) else 0.0, "stop": DirFinish.holding(A), "held": DirFinish.held(M), "q": af.q.duplicate(), "way": af._fin_on, "w": float(af.debug.get("fin_w", 0.0)), "has": af.debug.has("fin"), "ci": af._ci_w,
+			rec.append({"said": af._fin_way, "elbow": el.y - hd.y, "drop": _fs_drop(A, M), "cover": _fs_cover(A, M) if DirFinish.holding(A) else 99.0, "arm": Vector2(hd.x - sh.x, hd.y - sh.y), "open": sh.distance_to(hd) / maxf(sh.distance_to(el) + el.distance_to(hd), 0.1), "heads": _fs_heads(A, M) if DirFinish.holding(A) else 99.0, "part": af._part, "limb": af._ci_limb, "swap": af._ci_side, "meet": float(bf.debug.get("meet", 0.0)), "gap": _fs_gap(A, M, af) if DirFinish.holding(A) else 0.0, "stop": DirFinish.holding(A), "held": DirFinish.held(M), "q": af.q.duplicate(), "way": af._fin_on, "w": float(af.debug.get("fin_w", 0.0)), "has": af.debug.has("fin"), "ci": af._ci_w,
 					"body": bf.q.duplicate(), "pose": String(bf.debug.get("juggle_pose", "")), "viol": AnimJoints.violations(af.q, "").size() + AnimJoints.violations(bf.q, "").size(), "off": _jg_off(af, String(AnimData.horde.finish.poses[af._fin_on])) if AnimData.horde.finish.poses.has(af._fin_on) else 99.0})
 	main.host.film_in = [null, null]
 	return rec
+
+
+## How far the struck head is drawn under the striker's near shoulder (sim units; negative: over it).
+func _fs_drop(A, M) -> float:
+	var SS: SimState = main.host.S
+	var ia: int = SS.fighters.find(A)
+	var im: int = SS.fighters.find(M)
+	if maxi(ia, im) >= main.fighter_views.size() or main.fighter_views[ia].anim_body == null or main.fighter_views[im].anim_body == null:
+		return -999.0
+	var af: AnimFighter = RenderAnim.fighter(SS, A)
+	var bf: AnimFighter = RenderAnim.fighter(SS, M)
+	var sh: Vector3 = main.fighter_views[ia].anim_body.global_transform * (_fs_points(af)[AnimRig.index["upper_arm_r"]] + af.root_off)
+	var he: Vector3 = main.fighter_views[im].anim_body.global_transform * (_fs_points(bf)[AnimRig.index["head"]] + bf.root_off)
+	return sh.y - he.y
 
 
 ## In the two views as they stand: how far the end of the striking fist or foot is from the middle of the nearest limb or trunk of the other body (sim units). Read off the drawn nodes, not the solve's own sums.
@@ -8220,7 +8234,7 @@ func _test_finish_stop() -> void:
 		_expect(String(rec[first].part) == String(fist[0]) and String(rec[first].limb) == "hand_r" and not bool(rec[first].swap),
 				"finish stop: %s: the finisher throws its own fist, the arm the follow-through leads with (%s wanted, got %s, %s%s)" % [row[0], fist[0], rec[first].part, rec[first].limb, " swapped to the far arm" if rec[first].swap else ""])
 		var arm: Vector2 = rec[first + 2].arm
-		var shape_ok: bool = float(rec[first + 2].open) >= 0.75 and (arm.y >= 8.0 if way.begins_with("up") else arm.x >= 14.0)
+		var shape_ok: bool = way == "downAway" or way == "spike" or (float(rec[first + 2].open) >= 0.75 and (arm.y >= 8.0 if way.begins_with("up") else arm.x >= 14.0))   # (the overhand is bent and down: its own row below)
 		_expect(shape_ok, "finish stop: %s: the held punch reads as one: the arm is out (%.2f of its length, hand %.0f ahead and %.0f above the shoulder)" % [row[0], rec[first + 2].open, arm.x, arm.y])
 		_expect(float(rec[first + 2].heads) >= 10.0, "finish stop: %s: the struck head is clear of the striker's face (%.1f units apart)" % [row[0], rec[first + 2].heads])
 		_expect(float(rec[first + 2].cover) >= 9.0, "finish stop: %s: the struck body does not hang over the punch (%.1f units from the striker's chest)" % [row[0], rec[first + 2].cover])
@@ -8234,6 +8248,13 @@ func _test_finish_stop() -> void:
 			jump = maxf(jump, last - now)
 			last = now
 		_expect(eased and jump <= maxf(0.5 * meet, 1.0), "finish stop: %s: the body's move off the fist eases out as it flies (%.1f units, at most %.1f a tick)" % [row[0], meet, jump])
+		if way == "downAway" or way == "spike":   # the overhand: held, and as the body leaves, the picture says "down"
+			var h: Dictionary = rec[first + 2]
+			_expect(float(h.arm.y) <= -6.0 and float(h.elbow) >= 8.0 and float(h.drop) >= 6.0, "finish stop: %s: the held blow says down: the fist below the shoulder under a raised elbow, the struck head below the shoulder (fist %.0f under it, elbow %.0f over the fist, head %.0f under)" % [row[0], -float(h.arm.y), h.elbow, h.drop])
+			var carried: bool = true
+			for n in range(leave, leave + 4):
+				carried = carried and String(rec[n].pose) == String(fist[3])
+			_expect(carried and float(rec[leave].drop) >= 0.0 and float(rec[leave + 3].drop) >= 0.0, "finish stop: %s: the body leaves head down, never up past the shoulder (held shape carried %s; head %.0f then %.0f under)" % [row[0], str(carried), rec[leave].drop, rec[leave + 3].drop])
 		var at2: float = float(rec[leave + 2].off)
 		var at12: float = float(rec[leave + 12].off)
 		lines.append("%s: %d ticks still (%.3f, body %.3f, %s, gap %.1f, cover %.1f), %s %.1f then %.1f" % [row[0], leave - first, moved, body_moved, str(poses.keys()), gap, rec[first + 2].cover, way, at2, at12])
@@ -8250,6 +8271,8 @@ func _test_finish_stop() -> void:
 			AnimData.ensure_wave(String(r[1]))
 			var ks = AnimData.keysets.get(String(r[0]))
 			_expect(ks != null and String(ks.get("limb", "hand_r")) == "hand_r", "finish stop: %s's %s blow is a near-hand fist (%s)" % [id, way_k, r[0]])
+			if way_k == "downAway" or way_k == "spike":
+				_expect(r.size() > 3 and AnimData.pose_exists(String(r[2])) and AnimData.pose_exists(String(r[3])), "finish stop: %s's %s blow has its own held frame and its body's (%s)" % [id, way_k, str(r)])
 	for row in [["up", 0.0, 1.0], ["across", 1.0, 0.0], ["spike", 0.0, -1.0]]:
 		var rec: Array = _fs_run(float(row[1]), float(row[2]), "", 9.0 * 75.0, 60)
 		var first: int = -1
@@ -8261,8 +8284,8 @@ func _test_finish_stop() -> void:
 			continue
 		var r: Dictionary = rec[first + 3]
 		lines.append("full %s: %s gap %.1f arm %.2f heads %.1f cover %.1f" % [row[0], r.part, r.gap, r.open, r.heads, r.cover])
-		_expect(String(r.limb) == "hand_r" and float(r.open) >= 0.75 and float(r.gap) <= 6.0 and float(r.heads) >= 10.0 and float(r.cover) >= 8.0,
-				"finish stop: %s, full charge after a long lunge: a straight fist on the body, faces clear (%s, arm %.2f, gap %.1f, heads %.1f)" % [row[0], r.part, r.open, r.gap, r.heads])
+		_expect(String(r.limb) == "hand_r" and float(r.open) >= (0.6 if String(r.part).ends_with("overhand") else 0.75) and float(r.gap) <= 6.0 and float(r.heads) >= 10.0 and float(r.cover) >= 8.0,
+				"finish stop: %s, full charge after a long lunge: its fist on the body, faces clear (%s, arm %.2f, gap %.1f, heads %.1f)" % [row[0], r.part, r.open, r.gap, r.heads])
 	# the straight punch: the director is asked for its plain across line, tap and full charge
 	var toward: String = String(DirFinish.cfg().toward)
 	DirFinish.cfg().toward = "across"
