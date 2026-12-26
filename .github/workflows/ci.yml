@@ -549,6 +549,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/struggle_view_check.gd'
       - name: 'Struggle far (a struggle 3,000 and 1,500 apart: no fighter outside his pane, the knot in view after the join)'
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/struggle_far_check.gd'
+      - name: 'Camera thrown wide check (the loser of a beam struggle is thrown: both stay whole in the picture, and a split opens only for a long throw)'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/throw_wide_check.gd'
       - name: Camera peak retry check (the peak shot retry)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/peak_retry_check.gd'
       - name: Camera peak shot check (the peak launch shot)

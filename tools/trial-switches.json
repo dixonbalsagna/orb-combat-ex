@@ -227,6 +227,15 @@
       "to": true
     },
     {
+      "id": "throw_wide",
+      "what": "When a beam struggle ends and one of you is thrown, the picture pulls back in one smooth move and keeps you both in it. A long throw still splits the screen, but nobody drops out of the picture first.",
+      "owner": "Camera (docs/camera/pending/throw-wide)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "throwWide"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "swing_line",
       "what": "While the course swings round between waves, the ground in front of the fighters holds still: it no longer sinks and jumps back up every few frames as the view turns.",
       "owner": "Rendering (docs/rendering/pending/swing-line)",
