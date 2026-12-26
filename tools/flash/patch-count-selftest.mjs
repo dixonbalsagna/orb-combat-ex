@@ -62,8 +62,8 @@ try {
   check(s.worst === 0 && s.lower === 0 && s.red === 0, 'a still picture reads 0', s);
   const cli = (dir) => spawnSync(process.execPath, [join(here, 'patch-count.mjs'), dir], { encoding: 'utf8' });
   const a = cli(still), b = cli(join(root, 'whole-4')), c = cli(join(root, 'nothing-here'));
-  check(a.status === 0 && /not over 3/.test(a.stdout), 'the command on a still picture: not over, exit 0', [a.status, a.stdout]);
-  check(b.status === 1 && /OVER 3/.test(b.stdout), 'the command at 4 a second: over, exit 1', [b.status, b.stdout]);
+  check(a.status === 0 && /copy \(full area\): passes/.test(a.stdout) && /RL-318\): passes/.test(a.stdout), 'the command on a still picture: both lines pass, exit 0', [a.status, a.stdout]);
+  check(b.status === 1 && /copy \(full area\): OVER 3/.test(b.stdout) && /RL-318\): OVER/.test(b.stdout), 'the command at 4 a second: both lines over, exit 1', [b.status, b.stdout]);
   check(c.status === 2 && /NO READING/.test(c.stderr), 'the command with no pictures: no reading, exit 2', [c.status, c.stderr]);
 } finally {
   rmSync(root, { recursive: true, force: true });

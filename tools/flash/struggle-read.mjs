@@ -9,7 +9,7 @@
 //   node tools/flash/struggle-read.mjs --self-test
 // A scene with stretches (the struggle: run-up, hold, end) is also counted over each, apart; the exit code is the whole window's.
 // Exit 0 every count at or under 3 a second and no red flash, 1 a count over 3 or a red flash, 2 no reading (usage, a failed step, or the scene's event did not happen).
-// The line is the published one (over 3 on any count, on either area). The window opens off screen through tools/machine/window-guard.mjs, one at a time; a busy machine is waited out.
+// The line is the published one (over 3 on any count, on either area). The printout judges Orb's copy (full area) and a friend's or a public one (15% less too) on a line each (RL-545). The window opens off screen through tools/machine/window-guard.mjs, one at a time; a busy machine is waited out.
 // The held camera: --heldcam T keeps the picture where it stood at tick T (the match and the ground go on), to take the camera's own movement out of a reading.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -263,7 +263,15 @@ export function secondOf(s, rows, list) {
   return [end - 59, end];
 }
 const where = (s, rows, list) => { const w = secondOf(s, rows, list); return w ? `\none count's worst second: ticks ${w[0]} to ${w[1]}` : ''; };
-const said = (v) => (v.over.length || v.red ? `OVER ${LINE}: ${v.over.join(', ') || 'red flash'}` : `under: every count is ${LINE} or less, no red flash`);
+/** RL-545: the one reading judged twice, a line each. Orb's and Orb 2's copy is judged at the published area (a two-second memory count there too); a friend's copy or anything public
+ *  is held to 2.5 there, and to the line with the area 15% smaller (RL-318). A red flash fails both. Pure. */
+export function judged(rows) {
+  const FRIENDS = 2.5;
+  const names = (keys) => rows.filter((r) => keys.some((k) => r[k] != null && r[k] > LINE)).map((r) => r.name), red = rows.some((r) => r.red > 0);
+  const line = (who, over) => `${who}: ${over.length || red ? `OVER: ${[...over, ...(red ? ['a red flash'] : [])].join(', ')}` : 'passes'}`;
+  return [line(`Orb's and Orb 2's copy (full area)`, names(['worst', 'two'])), line(`a friend's copy or anything public (15% less area too)`, rows.filter((r) => r.worst > FRIENDS || [r.two, r.lower].some((v) => v != null && v > LINE)).map((r) => r.name))];
+}
+const said = (rows) => judged(rows).join('\n');
 
 async function main(argv) {
   const plan = planOf(argv);
@@ -285,12 +293,12 @@ async function main(argv) {
     const v = verdictOf(rows), s = sceneOf(plan);
     const at = c.run.marks[s.event].find((t) => t >= s.skip);
     console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.map((p) => `${basename(p, '.patch')} ${createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12)}`).join(', ')}` : ''}, Orb's switches, Reduce flashing ${c.run.reduce_flashing ? 'on' : 'off'}, Reduced motion ${c.run.reduced_motion ? 'on' : 'off'}, destruction ${c.run.destruction ? 'on' : 'off'}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
-    console.log(`whole, ticks ${s.skip} to ${s.ticks}:\n${table(rows)}${where(s, rows)}\n${said(v)}`);
+    console.log(`whole, ticks ${s.skip} to ${s.ticks}:\n${table(rows)}${where(s, rows)}\n${said(rows)}`);
     const parts = [];
     for (const part of partsOf(s, c.run.marks)) {
       const r = await countPart(tree, c.frames, pngs, part, out), pv = verdictOf(r);
       parts.push({ name: part.name, from: part.from, to: part.to, worstSecond: secondOf(s, r, part.list), rows: r, ...pv });
-      console.log(`\n${part.name}, ticks ${part.from} to ${part.to}:\n${table(r)}${where(s, r, part.list)}\n${said(pv)}`);
+      console.log(`\n${part.name}, ticks ${part.from} to ${part.to}:\n${table(r)}${where(s, r, part.list)}\n${said(r)}`);
     }
     writeFileSync(join(out, 'reading.json'), JSON.stringify({ plan: { ...plan, patches: plan.patches.map((p) => ({ name: basename(p), sha256: createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12) })), work: undefined }, revision: sha, settings: { reduce_flashing: c.run.reduce_flashing, reduced_motion: c.run.reduced_motion, destruction: c.run.destruction }, eventTick: at, rows, ...v, parts }, null, 1));
     if (!plan.keep) rmSync(c.cap, { recursive: true, force: true });
@@ -328,6 +336,10 @@ function selfTest() {
   is('at the line is under', verdictOf([row('a', 3, 3, 3), row('b', 2.5, 3)]), { over: [], red: false });
   is('any figure over', verdictOf([row('a', 3, 3.5), row('b', 2, 2, 3.5), row('c', 4, 4)]).over, ['a', 'b', 'c']);
   is('red', verdictOf([row('a', 1, 1, 1, 1)]).red, true);
+  is('3.5 only at the smaller area passes Orb\'s copy and not a friend\'s', judged([row('a', 3, 3.5)]), ['Orb\'s and Orb 2\'s copy (full area): passes', 'a friend\'s copy or anything public (15% less area too): OVER: a']);
+  is('3 at full area passes Orb\'s copy and not a friend\'s (2.5 there, RL-318)', judged([row('a', 3, 3), row('b', 2.5, 3, 3)]), ['Orb\'s and Orb 2\'s copy (full area): passes', 'a friend\'s copy or anything public (15% less area too): OVER: a']);
+  is('over at full area or on the two-second memory fails both', judged([row('b', 2, 2, 3.5), row('c', 4, 4)]), ['Orb\'s and Orb 2\'s copy (full area): OVER: b, c', 'a friend\'s copy or anything public (15% less area too): OVER: b, c']);
+  is('a red flash fails both', judged([row('a', 1, 1, 1, 1)]), ['Orb\'s and Orb 2\'s copy (full area): OVER: a red flash', 'a friend\'s copy or anything public (15% less area too): OVER: a red flash']);
   const ps = partsOf(SCENES.struggle, { 'cue:beam_fire': [61, 661, 692], 'struggle:first': [699], 'struggle:last': [920] });
   is('the three stretches', ps.map((p) => [p.name, p.from, p.to, p.list.length, p.list[0], p.list[LEAD]]), [['firing', 632, 758, 247, 32, 32], ['push', 699, 920, 342, 99, 99], ['end', 860, 1020, 281, 260, 260]]);
   const lone = partsOf(SCENES.single, { 'cue:beam_fire': [61, 213, 361, 390, 700], 'beam_outcome:PART': [111], 'beam_outcome:HIT': [440] });

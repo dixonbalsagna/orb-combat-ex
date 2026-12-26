@@ -36,7 +36,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     if (a.length !== 1) throw new Error('usage: node tools/flash/patch-count.mjs <folder of frame-*.png> [--places <file>] [--json out.json]');
     const row = patchCount(a[0], { places, json });
-    console.log(`patch 5: ${row.worst} at full area, ${row.lower} at 15% less, ${row.two ?? '-'} on the two-second memory, red ${row.red}: ${overLine(row) ? 'OVER 3' : 'not over 3'}`);
+    console.log(`patch 5: ${row.worst} at full area, ${row.lower} at 15% less, ${row.two ?? '-'} on the two-second memory, red ${row.red}`);
+    console.log(`Orb's and Orb 2's copy (full area): ${overLine({ ...row, lower: null }) ? 'OVER 3' : 'passes'}`);
+    console.log(`a friend's copy or anything public (2.5 at full area, 3 at 15% less; RL-318): ${overLine(row) || row.worst > 2.5 ? 'OVER' : 'passes'}`);
     process.exitCode = overLine(row) ? 1 : 0;
   } catch (e) {
     console.error(`NO READING: ${e.message}`);
