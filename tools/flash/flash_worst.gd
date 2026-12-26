@@ -49,6 +49,8 @@ const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
 
 var main: Node
 var hide: Array = []
+var heldcam: int = -1            # --heldcam=T: from tick T the camera stays where it stood then; the match and the ground go on (as render/tools/flash_capture.gd _held_cam)
+var _held_frame = null
 var _hidden: Dictionary = {}
 var out_dir: String = "build/flash"
 var only: Array = []
@@ -87,6 +89,8 @@ func _initialize() -> void:
 			out_dir = a.substr(6)
 		elif a.begins_with("--only="):
 			only = Array(a.substr(7).split(","))
+		elif a.begins_with("--heldcam="):
+			heldcam = int(a.substr(10))
 		elif a.begins_with("--hide="):
 			hide = Array(a.substr(7).split(",", false))
 			for h in hide:
@@ -287,6 +291,9 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 				var k2: String = "sig:%s" % str(host.S.fighters[int(e.actor)].id)
 				events[k2] = int(events.get(k2, 0)) + 1
 	host.drained.connect(cb)
+	_held_frame = null
+	if heldcam >= 0:
+		main.set("film_cam", _held_cam)
 	var total: int = tick_override if tick_override > 0 else ticks
 	var reduced_seen: bool = false
 	var calm_seen: bool = false         # PaneWorld.flash_calm on the last tick: the look of the mode (the calm ground), which the register alone does not show
@@ -345,6 +352,17 @@ func _picture(sc: String, reduced: bool, n: int) -> void:
 		failed = true
 		return
 	img.save_png(dir.path_join("frame-%06d.png" % n))
+
+
+func _held_cam(fr: SplitFrame, _S: SimState, _a: float) -> void:
+	if main.host.ticks < heldcam:
+		return
+	if _held_frame == null:
+		_held_frame = fr.duplicate()
+		_held_frame.cut = false
+	var f: SplitFrame = _held_frame.duplicate()
+	f.place = fr.place
+	main.split_frame = f
 
 
 ## The body hit flash is Rendering's (fighter_view.gd: white while T - hurtT < HIT_FLASH_S) and is not under the register, so it is counted here from the same

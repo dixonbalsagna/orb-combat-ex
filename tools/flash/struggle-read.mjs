@@ -10,6 +10,7 @@
 // A scene with stretches (the struggle: run-up, hold, end) is also counted over each, apart; the exit code is the whole window's.
 // Exit 0 every count at or under 3 a second and no red flash, 1 a count over 3 or a red flash, 2 no reading (usage, a failed step, or the scene's event did not happen).
 // The line is the published one (over 3 on any count, on either area). The window opens off screen through tools/machine/window-guard.mjs, one at a time; a busy machine is waited out.
+// The held camera: --heldcam T keeps the picture where it stood at tick T (the match and the ground go on), to take the camera's own movement out of a reading.
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -30,7 +31,12 @@ export const SCENES = {
   brawl: { ticks: 720, skip: 0, event: 'damage', what: 'one on one against the computer, a plain brawl, no signature pressed', parts: 'none' },
   pilebrawl: { ticks: 720, skip: 0, event: 'damage', what: 'a plain brawl as a match that names no mode plays it (Pile-On), no signature pressed', parts: 'none' },
 };
-const PIECES = ['beam', 'effects', 'particles', 'heads', 'figures'];
+const PIECES = ['beam', 'effects', 'particles', 'heads', 'figures', 'tint', 'outline'];
+/** Two looks drawn with the figure, which no layer hides: left out by editing the clean copy (the struck body's tint, the struck body's lit outline). */
+export const EDITS = {
+  tint: ['render/core/look.gd', 'const HIT_TINT: float = 0.6', 'const HIT_TINT: float = 0.0'],
+  outline: ['render/core/fighter_view.gd', 'RenderLook.HIT_EDGE if edge else RenderLook.OUTLINE', 'RenderLook.OUTLINE'],
+};
 /** The analysers count nothing until they have two seconds behind them, so a stretch cut out of a capture is given that much of its own first picture, standing still. */
 export const LEAD = 120;
 
@@ -73,6 +79,7 @@ export function planOf(argv) {
     else if (a === '--patch') plan.patches.push(v);
     else if (a === '--hide') plan.hide = v.split(',').filter(Boolean);
     else if (a === '--mode') plan.mode = v;
+    else if (a === '--heldcam') plan.heldcam = Number(v);
     else return { problem: `unknown argument ${a}` };
   }
   if (!plan.work) return { problem: '--work <folder> is needed' };
@@ -101,7 +108,7 @@ export function proofProblems(plan, run, hashes) {
   if (run.reduce_flashing !== (plan.mode === 'reduced')) out.push('the run was not in the mode asked for');
   const at = (run.marks?.[s.event] ?? []).filter((t) => t >= s.skip && t < s.ticks);
   if (!at.length) out.push(`the scene's event (${s.event}) did not happen in the counted part`);
-  if (plan.hide.length && !(run.events?.hidden_nodes > 0)) out.push('nothing was hidden, though --hide asked');
+  if (plan.hide.some((h) => !EDITS[h]) && !(run.events?.hidden_nodes > 0)) out.push('nothing was hidden, though --hide asked');
   if (s.parts === 'struggle' && run.marks?.['struggle:last']?.[0] > s.ticks - 60) out.push('the struggle did not end a second before the window did, so its end is not in the pictures');
   return out;
 }
@@ -129,7 +136,8 @@ async function prepare(plan, work, env) {
   const tree = join(work, 'tree'), mark = join(work, 'tree.ready');
   const sha = must(await run('git', ['rev-parse', `${plan.rev}^{commit}`], { cwd: REPO }), 'git rev-parse').out.trim();
   const patches = plan.patches.map((p) => resolve(p));
-  const key = [sha, ...patches.map((p) => createHash('sha1').update(readFileSync(p)).digest('hex'))].join(' ');
+  const edits = plan.hide.filter((h) => EDITS[h]);
+  const key = [sha, ...patches.map((p) => createHash('sha1').update(readFileSync(p)).digest('hex')), ...edits].join(' ');
   if (existsSync(mark) && readFileSync(mark, 'utf8') === key) return { tree, sha };
   rmSync(mark, { force: true });
   rmSync(tree, { recursive: true, force: true });
@@ -137,6 +145,11 @@ async function prepare(plan, work, env) {
   if (!x.ok) throw new NoReading(x.message);
   const bare = { ...env, GIT_CEILING_DIRECTORIES: work };
   for (const p of patches) must(await run('git', ['-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', p], { cwd: tree, env: bare }), `applying ${p}`);
+  for (const e of edits) {
+    const [file, from, to] = EDITS[e], at = join(tree, file), text = readFileSync(at, 'utf8');
+    if (text.split(from).length !== 2) throw new NoReading(`--hide ${e}: ${file} no longer holds the line this leaves out`);
+    writeFileSync(at, text.replace(from, () => to));
+  }
   must(await run(process.execPath, [join(tree, 'tools', 'orb-state.mjs'), tree], { env: { ...env, CI: '1' } }), "setting Orb's switches");
   must(await run('bash', ['tools/godot-run.sh', '--headless', '--path', '.', '--import'], { cwd: tree, env }), 'the import');
   writeFileSync(mark, key);
@@ -148,7 +161,8 @@ async function capture(plan, tree, out, env) {
   const args = ['tools/machine/window-guard.mjs', '--limit', '900', '--tier', 'low', '--proof', join(out, 'window-proof.json'), '--', '--path', '.', '--fixed-fps', '60',
     '--rendering-method', 'gl_compatibility', '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--script', 'res://tools/flash/flash_worst.gd', '--',
     `--only=${plan.scene}`, `--modes=${plan.mode}`, `--ticks=${s.ticks}`, `--skip=${s.skip}`, '--planet=7', `--capture=${fwd(cap)}`, '--size=960x540', `--out=${fwd(runs)}`,
-    ...(plan.hide.length ? [`--hide=${plan.hide.join(',')}`] : [])];
+    ...(plan.hide.some((h) => !EDITS[h]) ? [`--hide=${plan.hide.filter((h) => !EDITS[h]).join(',')}`] : []),
+    ...(plan.heldcam != null ? [`--heldcam=${plan.heldcam}`] : [])];
   const until = Date.now() + 2 * 3600e3;
   for (;;) {
     rmSync(cap, { recursive: true, force: true });
@@ -279,6 +293,8 @@ function selfTest() {
   is('the three stretches', ps.map((p) => [p.name, p.from, p.to, p.list.length, p.list[0], p.list[LEAD]]), [['firing', 632, 758, 247, 32, 32], ['push', 699, 920, 342, 99, 99], ['end', 860, 1020, 281, 260, 260]]);
   const lone = partsOf(SCENES.single, { 'cue:beam_fire': [61, 213, 361, 390, 700], 'beam_outcome:PART': [111], 'beam_outcome:HIT': [440] });
   is('lone beams that hit', lone.map((p) => [p.name, p.from, p.to]), [['beam at 61', 61, 171]]);
+  is('a held camera and the two looks', planOf(['--work', 'w', '--heldcam', '105', '--hide', 'tint,outline']), { scene: 'struggle', rev: 'HEAD', patches: [], hide: ['tint', 'outline'], mode: 'reduced', keep: false, work: 'w', heldcam: 105 });
+  is('the two looks hide no node, so none need be', proofProblems(planOf(['--work', 'w', '--hide', 'tint,outline']), { ...good, events: {} }, hashes).length, proofProblems(planOf(['--work', 'w']), { ...good, events: {} }, hashes).length);
   is('no events, no stretches', [partsOf(SCENES.struggle), partsOf(SCENES.single)], [[], []]);
   const rows = [{ name: 'one count', at: 101 }];
   is('the worst second of the whole', secondOf(SCENES.struggle, rows), [643, 702]);
