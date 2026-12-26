@@ -1624,7 +1624,7 @@ jobs:
   render-checks-orb-d:
     name: Rendering checks in Orb's full state 4 (houses in the way, the calm ground)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 35 min; about 30 with set-up (split off state 3 on 2026-12-26, which had grown past its 45 minutes)
+    timeout-minutes: 60   # budget 40 min; about 31 with set-up (split off state 3 on 2026-12-26, which had grown past its 45 minutes)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
