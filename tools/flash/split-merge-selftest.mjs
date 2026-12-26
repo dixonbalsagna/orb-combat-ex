@@ -54,7 +54,7 @@ function runsOf(args) {
         const events = { damage: 500, ...(sd.minEvents || {}) };
         for (const [k, v] of Object.entries(events)) events[k] = Math.max(v, 1) * 2;
         for (const id of r.need || []) events['sig:' + id] = 1;
-        out.push({ name, run: { scenario: sd.id, seed, reduced, ticks: sd.ticks, slots: defaultPair ? [] : r.slots, asked: 1, rows: [[10, 0, 'body_hit', true, 'ok']], summary: { granted: 1, worst_second: 1, worst_weight: 1 }, events, reduce_flashing: reduced, flash_calm: reduced, reduced_seen: reduced } });
+        out.push({ name, run: { scenario: sd.id, seed, reduced, ticks: sd.ticks, slots: defaultPair ? [] : r.slots, asked: 1, rows: [[10, 0, 'body_hit', true, 'ok']], summary: { granted: 1, worst_second: 1, worst_weight: 1 }, events, reduce_flashing: reduced, flash_calm: reduced, reduced_motion: false, reduced_seen: reduced } });
       }
     }
   }
