@@ -1620,6 +1620,22 @@ jobs:
             if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
             grep -qE '^plough check FAILED' "$out"
           done
+
+  render-checks-orb-d:
+    name: Rendering checks in Orb's full state 4 (houses in the way, the calm ground)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 35 min; about 30 with set-up (split off state 3 on 2026-12-26, which had grown past its 45 minutes)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: "Every building between the lens and the fight stands on the ground that's drawn, or has gone with its hill: a tier 4 throw in split screen, then 20 s of fighting at three places; none blinks, none a fighter is near goes (house_foot_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/house_foot_check.gd -- --places=3 --fight=20'
       - name: "... negative control (every building at the match's height, as until 2026-12-23: one hangs in the sky, and it must fail)"
@@ -2047,7 +2063,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
