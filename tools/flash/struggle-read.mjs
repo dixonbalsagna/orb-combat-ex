@@ -1,5 +1,5 @@
 // One named beam scene, read the native way, as one command anyone can repeat (the EP, 2026-12-25; Legal RL-529): a clean copy of a revision, a patch or two if asked, Orb's switches,
-// the engine's own capture off screen, then the three flash counts. It edits nothing in the repository; everything lands under --work.
+// the engine's own capture off screen, then the four flash counts. It edits nothing in the repository; everything lands under --work.
 //   node tools/flash/struggle-read.mjs --work <folder outside the repo>                      the struggle against the computer, HEAD, as played
 //     --scene struggle|struggle2|single|pilebeam|brawl|pilebrawl      (tools/flash/flash_worst.gd says what each plays)
 //     --rev <revision>   --patch <file.patch>  (repeatable; applied to the clean copy, so a change is read before it lands)
@@ -19,6 +19,7 @@ import { constants, setPriority } from 'node:os';
 import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportRevision } from './head-export.mjs';
+import { patchCount } from './patch-count.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..');
 export const LINE = 3;
@@ -227,12 +228,15 @@ export async function count(tree, frames, out) {
   const { places } = req(join(acc, 'flash_places.cjs'));
   const files = readdirSync(frames).filter((f) => /\.png$/i.test(f)).sort();
   const p = places(W, (i) => shrink(W.decodePng(readFileSync(join(frames, files[i]))), 2), files.length);
+  // Legal's "patch 5" (RL-546): on every reading, its overs counted. From this checkout, whatever the revision read holds.
+  const patched = patchCount(frames, { places: join(acc, 'flash_places.cjs'), json: join(out, 'patch5.json') });
   const o = must(await run(process.execPath, [join(acc, 'flash_onecount.cjs'), frames, '--root', tree, '--scale', '2', '--json']), 'the one count');
   const one = JSON.parse(o.out.trim().split('\n').pop());
   return [
     { name: 'main analyser', worst: m.general.flashes, lower: m.combined.lower, two: m.combined.stricter, red: m.red.flashes },
     { name: 'place count', worst: p.primary.flashes, lower: p.lower.flashes, two: p.stricter?.flashes ?? null, red: [p.primary, p.lower, p.stricter].some((x) => x?.colour === 'red' && x.flashes > LINE) ? 1 : 0 },
     { name: 'one count', worst: one.general.flashes, lower: one.general.lower, two: null, red: one.red.flashes, at: one.general.at },
+    patched,
   ];
 }
 

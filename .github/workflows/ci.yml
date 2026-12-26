@@ -204,6 +204,8 @@ jobs:
         run: node tools/flash/selftest.js
       - name: The flash count from every start (strips with known answers)
         run: node tools/flash/every-start-selftest.mjs
+      - name: Patched count self-test (the count with Tools' patches 1 to 5 beside the ordinary one, on made pictures; RL-546)
+        run: node tools/flash/patch-count-selftest.mjs
       - name: Flash split self-test (the five sets of flash-cases written as flash_worst.gd names them, merged and recounted as one; a set short or a scene without its events fails; no Godot)
         run: node tools/flash/split-merge-selftest.mjs
       - name: Release-pass rules self-test (what makes a recorded pass stale)
