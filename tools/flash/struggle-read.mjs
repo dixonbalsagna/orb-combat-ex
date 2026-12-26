@@ -16,7 +16,7 @@ import { createHash } from 'node:crypto';
 import { copyFileSync, existsSync, linkSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { constants, setPriority } from 'node:os';
-import { dirname, isAbsolute, join, relative, resolve } from 'node:path';
+import { basename, dirname, isAbsolute, join, relative, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { exportRevision } from './head-export.mjs';
 
@@ -31,12 +31,18 @@ export const SCENES = {
   brawl: { ticks: 720, skip: 0, event: 'damage', what: 'one on one against the computer, a plain brawl, no signature pressed', parts: 'none' },
   pilebrawl: { ticks: 720, skip: 0, event: 'damage', what: 'a plain brawl as a match that names no mode plays it (Pile-On), no signature pressed', parts: 'none' },
 };
-const PIECES = ['beam', 'effects', 'particles', 'heads', 'figures', 'tint', 'outline'];
+const PIECES = ['beam', 'effects', 'particles', 'heads', 'figures', 'tint', 'outline', 'cue', 'guard'];
 /** Two looks drawn with the figure, which no layer hides: left out by editing the clean copy (the struck body's tint, the struck body's lit outline). */
 export const EDITS = {
   tint: ['render/core/look.gd', 'const HIT_TINT: float = 0.6', 'const HIT_TINT: float = 0.0'],
-  outline: ['render/core/fighter_view.gd', 'RenderLook.HIT_EDGE if edge else RenderLook.OUTLINE', 'RenderLook.OUTLINE'],
+  outline: ['render/core/fighter_view.gd', 'RenderLook.HIT_EDGE if edge', 'RenderLook.OUTLINE if edge'],   // both the plain line and calm-blows' 
+  cue: ['render/core/fighter_view.gd', 'cue_ring.visible = rt >= 0.0 and rt < 1.0', 'cue_ring.visible = false'],
+  guard: ['render/core/fighter_view.gd', 'guard.visible = RenderLook.GUARD_ARC_ON and ga > 0.01', 'guard.visible = false'],
 };
+/** "Every effect hidden" as one word, --hide all-effects: what is left is the figures, the ground, the sky, the HUD and the camera. */
+export const ALL_EFFECTS = ['beam', 'effects', 'particles', 'heads', 'tint', 'outline', 'cue', 'guard'];
+/** The scene as this plan runs it (--ticks lets a scene run on, to reach a later shot). */
+export const sceneOf = (plan) => (plan.ticks != null ? { ...SCENES[plan.scene], ticks: plan.ticks } : SCENES[plan.scene]);
 /** The analysers count nothing until they have two seconds behind them, so a stretch cut out of a capture is given that much of its own first picture, standing still. */
 export const LEAD = 120;
 
@@ -78,7 +84,8 @@ export function planOf(argv) {
     else if (a === '--scene') plan.scene = v;
     else if (a === '--rev') plan.rev = v;
     else if (a === '--patch') plan.patches.push(v);
-    else if (a === '--hide') plan.hide = v.split(',').filter(Boolean);
+    else if (a === '--hide') plan.hide = v.split(',').filter(Boolean).flatMap((h) => (h === 'all-effects' ? ALL_EFFECTS : [h]));
+    else if (a === '--ticks') plan.ticks = Number(v);
     else if (a === '--mode') plan.mode = v;
     else if (a === '--heldcam') plan.heldcam = Number(v);
     else if (a === '--planet') plan.planet = Number(v);
@@ -101,7 +108,7 @@ export function inside(root, dir) {
 
 /** Why the capture is no reading (empty when it is one). `hashes`: one per picture in order; `run`: flash_worst's run file or null. Pure. */
 export function proofProblems(plan, run, hashes) {
-  const s = SCENES[plan.scene], out = [], want = s.ticks - s.skip;
+  const s = sceneOf(plan), out = [], want = s.ticks - s.skip;
   if (hashes.length !== want) out.push(`${hashes.length} pictures for a window of ${want} ticks`);
   let changed = 0;
   for (let i = 1; i < hashes.length; i++) if (hashes[i] !== hashes[i - 1]) changed++;
@@ -170,7 +177,7 @@ export function unknownTo(script, plan) {
 async function capture(plan, tree, out, env) {
   const unknown = unknownTo(readFileSync(join(tree, 'tools', 'flash', 'flash_worst.gd'), 'utf8'), plan);
   if (unknown.length) throw new NoReading(`this revision's flash_worst.gd does not know ${unknown.join(', ')}: add the patch that brings it, or read a later revision`);
-  const s = SCENES[plan.scene], cap = join(out, 'pictures'), runs = join(out, 'runs'), fwd = (p) => p.replace(/\\/g, '/');
+  const s = sceneOf(plan), cap = join(out, 'pictures'), runs = join(out, 'runs'), fwd = (p) => p.replace(/\\/g, '/');
   const args = ['tools/machine/window-guard.mjs', '--limit', '900', '--tier', 'low', '--proof', join(out, 'window-proof.json'), '--', '--path', '.', '--fixed-fps', '60',
     '--rendering-method', 'gl_compatibility', '--rendering-driver', 'opengl3', '--audio-driver', 'Dummy', '--script', 'res://tools/flash/flash_worst.gd', '--',
     `--only=${plan.scene}`, `--modes=${plan.mode}`, `--ticks=${s.ticks}`, `--skip=${s.skip}`, `--planet=${plan.planet ?? 7}`, ...(plan.seed != null ? [`--seeds=${plan.seed}`] : []), `--capture=${fwd(cap)}`, '--size=960x540', `--out=${fwd(runs)}`,
@@ -259,9 +266,9 @@ async function main(argv) {
     const problems = proofProblems(plan, c.run, hashes);
     if (problems.length) throw new NoReading(problems.join('; '));
     const rows = await count(tree, c.frames, out);
-    const v = verdictOf(rows), s = SCENES[plan.scene];
+    const v = verdictOf(rows), s = sceneOf(plan);
     const at = c.run.marks[s.event].find((t) => t >= s.skip);
-    console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.length} patch(es)` : ''}, Orb's switches, ${plan.mode}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
+    console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.map((p) => `${basename(p, '.patch')} ${createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12)}`).join(', ')}` : ''}, Orb's switches, ${plan.mode}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
     console.log(`whole, ticks ${s.skip} to ${s.ticks}:\n${table(rows)}${where(s, rows)}\n${said(v)}`);
     const parts = [];
     for (const part of partsOf(s, c.run.marks)) {
@@ -269,7 +276,7 @@ async function main(argv) {
       parts.push({ name: part.name, from: part.from, to: part.to, worstSecond: secondOf(s, r, part.list), rows: r, ...pv });
       console.log(`\n${part.name}, ticks ${part.from} to ${part.to}:\n${table(r)}${where(s, r, part.list)}\n${said(pv)}`);
     }
-    writeFileSync(join(out, 'reading.json'), JSON.stringify({ plan: { ...plan, patches: plan.patches.length, work: undefined }, revision: sha, eventTick: at, rows, ...v, parts }, null, 1));
+    writeFileSync(join(out, 'reading.json'), JSON.stringify({ plan: { ...plan, patches: plan.patches.map((p) => ({ name: basename(p), sha256: createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12) })), work: undefined }, revision: sha, eventTick: at, rows, ...v, parts }, null, 1));
     if (!plan.keep) rmSync(c.cap, { recursive: true, force: true });
     return v.over.length || v.red ? 1 : 0;
   } catch (e) {
@@ -311,6 +318,7 @@ function selfTest() {
   is('another planet and seed', ((p) => [p.planet, p.seed])(planOf(['--work', 'w', '--planet', '12', '--seed', '4242'])), [12, 4242]);
   is('an option the revision does not know is refused, not passed over', unknownTo('elif a.begins_with("--hide="): ["beam"]', { heldcam: 5, hide: ['beam', 'figures', 'tint'] }), ['--heldcam', '--hide figures']);
   is('the entrance, and a tree that cannot open one', [planOf(['--work', 'w', '--entrance', '--seed', '4']).entrance, planOf(['--work', 'w', '--entrance', '--seed', '4']).seed, unknownTo('', { entrance: true, hide: [] })], [true, 4, ['--entrance']]);
+  is('every effect hidden in one word, and a scene run on', [planOf(['--work', 'w', '--hide', 'all-effects']).hide, sceneOf(planOf(['--work', 'w', '--scene', 'pilebeam', '--ticks', '540'])).ticks, sceneOf(planOf(['--work', 'w', '--scene', 'pilebeam'])).ticks], [ALL_EFFECTS, 540, 180]);
   is('no events, no stretches', [partsOf(SCENES.struggle), partsOf(SCENES.single)], [[], []]);
   const rows = [{ name: 'one count', at: 101 }];
   is('the worst second of the whole', secondOf(SCENES.struggle, rows), [643, 702]);

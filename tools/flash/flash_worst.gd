@@ -258,7 +258,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 		main._mode_picked = true      # one on one by name
 	if entrance and setup == null:
 		# as a player gets it: the game's own setup, with the entrance and its own start, which a tool's main leaves out
-		if sc == "pilebrawl":
+		if sc == "pilebrawl" or sc == "pilebeam":
 			main._horde = true      # the start menu's Pile-On
 		main.manual = false
 		setup = main._match_setup(seed)
@@ -311,7 +311,9 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 	var rf_seen: bool = false           # the register's reduced-flashing flag on the last tick: what main.frame copied from the option
 	var guard: int = 0
 	while host.ticks < total and guard < total * 4 + (6000 if capture_dir != "" else 0):   # a drawn run also waits out the match start and the boot, a frame at a time
-		_drive(base, host.ticks, host.S)
+		# with the entrance on, a beam scene gives no input before tick 20: a stick at tick 1 skipped the entrance before it was drawn (the brawls first press at 20)
+		if not (entrance and base != "brawl" and host.ticks < 20):
+			_drive(base, host.ticks, host.S)
 		if negative and [100, 110, 120, 130].has(host.ticks):
 			host.vfx.flashes.note("explosion", host.S.tick)   # four flashes the register cannot refuse in 30 ticks: the count must fail
 		var before: int = host.ticks
