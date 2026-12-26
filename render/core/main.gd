@@ -341,6 +341,7 @@ func _ready() -> void:
 		host.vfx.collapse_on = RenderCollapse.on   # VFX's chunks and dust on the same schedule (render/vfx/collapse.gd)
 	RenderSeeThrough.near = RenderSeeThrough.data().get("nearHouses", false) == true   # ... its near_houses trial row
 	RenderSeeThrough.calm = RenderSeeThrough.data().get("calmTown", false) == true   # ... and calm_town
+	RenderSeeThrough.run = RenderSeeThrough.data().get("runCalm", false) == true   # ... and run_calm
 	RenderSeeThrough.own = RenderSeeThrough.data().get("ownOpening", false) == true   # ... and own_opening
 	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell

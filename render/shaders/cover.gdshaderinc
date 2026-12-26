@@ -21,6 +21,8 @@ uniform float calm_snow = 0.0;   // B of the contrast knobs (RenderLook.CALM_SNO
 uniform vec3 calm_town = vec3(0.0);   // PlanetView._calm_cover, with Reduce flashing on while the view moves fast: how much what stands behind the fighters' line (x) and in front (y) comes down toward one tone: the ground's (z, before the world's light) low down, midway from there to the sky's high up, and never brighter than the ground's
 uniform vec2 calm_tall = vec2(120.0, 400.0);   // RenderLook.CALM_TALL: ... low down, and high up
 uniform float calm_cover = 0.045;   // RenderLook.CALM_COVER: ... to this over it in luminance at most
+uniform float calm_pace = 0.0;   // run_calm: while a Pile-On runs past, how far what is low goes toward its ground's middle tone, up or down (PlanetView.set_pace); never a tree
+uniform vec3 calm_pace_low = vec3(0.0, 0.2, 1.0);   // ... how far (x) toward y instead, a tone before the world's light, as in a throw; in a fast view toward z times calm_town's tone, the same one (PlanetView.set_pace_low)
 uniform float prop_sink = 0.0;     // RenderProps.FOOT_SINK: how far a prop's foot may sink on a slope, a share of its height
 
 varying vec3 v_col;
@@ -28,6 +30,7 @@ varying vec3 v_view;
 varying float v_wz;
 varying float v_up;     // the shape's height share here (Art's frame: 0 at the foot, 1 at the top)
 varying float v_calm;   // ... that tone
+varying vec2 v_pace;   // calm_pace here: how far, and that tone
 varying float v_burn;   // a burning tree's burn step; 0 for the cover
 
 void vertex() {
@@ -70,6 +73,11 @@ void vertex() {
 			v_col = calm_y > calm_top ? v_col * (calm_top / calm_y) : v_col;
 		}
 	}
+	v_pace = vec2(0.0);
+	if (calm_pace > 0.0 && COLOR.a > 0.5) {   // no tree (RenderCoverMeshes.TREES), and none of it high up, against the sky
+		v_pace = vec2(calm_pace * (1.0 - smoothstep(calm_tall.x, calm_tall.y, v_up * length(MODEL_MATRIX[1].xyz))), dot(texelFetch(biome_pal, ivec2(b, 1), 0).rgb * wl_mul, vec3(0.2126, 0.7152, 0.0722)));
+		v_pace.y = mix(v_pace.y, calm_pace_low.y * max(dot(wl_mul, vec3(0.2126, 0.7152, 0.0722)), 0.05), calm_pace_low.x);
+	}
 	v_calm = 0.0;
 	if (calm_town.x + calm_town.y > 0.0) {
 		float calm_g = calm_town.z * max(dot(wl_mul, vec3(0.2126, 0.7152, 0.0722)), 0.05);
@@ -89,6 +97,10 @@ void fragment() {
 	if (calm_k > 0.0) {   // light and dark closer together; the hue kept
 		float calm_y = dot(c, vec3(0.2126, 0.7152, 0.0722));
 		c *= mix(calm_y, calm_near(calm_y, v_calm, calm_cover), calm_k) / max(calm_y, 0.004);
+	}
+	if (v_pace.x > 0.0) {
+		float calm_py = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		c *= mix(calm_py, mix(v_pace.y, v_calm * calm_pace_low.z, calm_k), v_pace.x) / max(calm_py, 0.004);   // (v_calm: the tone of a fast view's own calm)
 	}
 	ALBEDO = haze_ground(c, v_view, -v_wz, fog_far);
 }

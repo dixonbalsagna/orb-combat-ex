@@ -106,6 +106,8 @@ const DRAW_H := {
 	"nunatak": 160.0, "berg": 155.0, "floeblock": 22.0, "shell_l8": 48.0, "shell_r2": 48.0, "shell_r12": 48.0,
 }
 
+const TREES: Array = ["palm", "tree", "acacia", "fir", "jungletree", "mangrove", "spruce"]   # a vertex's COLOR.a is 0 in these: the running calm leaves a tree as it is (cover.gdshaderinc's calm_pace)
+
 static var _meshes: Dictionary = {}   # kind -> [clean, charred] ArrayMesh (the same mesh twice when burning changes nothing)
 static var _tris: Dictionary = {}     # kind -> Vector2i(clean, charred) triangles
 static var _fit: Dictionary = {}      # kind -> Vector2(height_scale, ground_line)
@@ -221,16 +223,17 @@ static func _built(kind: String) -> bool:
 			lo = minf(lo, p.y)
 			hi = maxf(hi, p.y)
 	var e: float = maxf(hi - lo, 0.001)
-	var m: ArrayMesh = _finish(clean, lo, e)
+	var tree: bool = TREES.has(kind)
+	var m: ArrayMesh = _finish(clean, lo, e, tree)
 	var same: bool = clean.pos == burned.pos and clean.paints == burned.paints
-	_meshes[kind] = [m, m if same else _finish(burned, lo, e)]
+	_meshes[kind] = [m, m if same else _finish(burned, lo, e, tree)]
 	_tris[kind] = Vector2i(clean.tris, burned.tris)
 	_fit[kind] = Vector2(e / h, -lo / e)
 	return true
 
 
 ## The drawn shape as a mesh in the kind's frame: y from lo becomes 0, and a height of e becomes 1.
-static func _finish(b: _Build, lo: float, e: float) -> ArrayMesh:
+static func _finish(b: _Build, lo: float, e: float, tree: bool = false) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	var n: int = b.pos.size()
 	if n == 0:
@@ -247,7 +250,7 @@ static func _finish(b: _Build, lo: float, e: float) -> ArrayMesh:
 		verts[i] = Vector3(p.x / e, (p.y - lo) / e, p.z * LAYER_Z)
 		nrms[i] = Vector3(0.0, 0.0, 1.0)
 		var fixed: bool = k.x >= float(SLOTS)
-		cols[i] = Color((k.x - (float(SLOTS) if fixed else 0.0) + 0.5) / float(SLOTS), 0.5 + 0.5 * clampf(k.y, -1.0, 1.0), 1.0 if fixed else 0.0, 1.0)
+		cols[i] = Color((k.x - (float(SLOTS) if fixed else 0.0) + 0.5) / float(SLOTS), 0.5 + 0.5 * clampf(k.y, -1.0, 1.0), 1.0 if fixed else 0.0, 0.0 if tree else 1.0)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts

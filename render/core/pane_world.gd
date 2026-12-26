@@ -84,6 +84,7 @@ static var clouds_on: bool = true          # the sky's clouds (main's --noclouds
 static var sky_calm: bool = false          # reduced motion: the clouds stand still and nothing parts (main sets it)
 static var sky_react_on: bool = false      # the clouds part for a fighter at tier 3 or more: off unless asked for (main's --skyreact; QA's GB-002)
 static var _run_tick: int = -1            # _throw_calm's: the match's tick it was last worked out for, ...
+static var _sent: float = 0.0             # run_calm's share in a throw, 0 to 1, from the blow on (_throw_calm)
 static var _run: float = 0.0              # ... how much of the calm is on, ...
 static var _run_at: Array = []            # ... where each fighter was then, ...
 static var _run_mid: float = 0.2          # ... and the middle tone of the ground he's crossing, read as the throw begins
@@ -110,6 +111,9 @@ var _earth_thrown: float = 0.0              # how much of a throw there was at t
 var _earth_mid: float = 0.2                 # that throw's tone
 var own: int = -1                          # in a split, the fighter this pane goes with (main.gd); -1: one view
 var town_run := Vector2.ZERO               # 0 to 1, this frame: this pane's view moves fast past a town, behind the line and in front of it (_town_run)
+var pace_run: float = 0.0                   # 0 to 1, this frame: run_calm's share in this pane, before its easing (_pace_calm)
+var _pace_t: float = NAN
+var _pace_rest: float = 100.0               # seconds since a pack body was in the picture
 var _town_t: float = NAN                    # the match's time at the last frame seen, the places it noted and where they were in the picture
 var _town_pts: Array = []
 var _town_pic: Array = []
@@ -305,6 +309,10 @@ func _throw_calm(S: SimState) -> float:
 			if sp > v:
 				v = sp
 				from = f
+	var hard: bool = false
+	for f in S.fighters:
+		hard = hard or (f.state == "launched" and not SimMeet.isPack(f) and Vector2(f.vx, f.vy).length() >= RenderLook.RUN_CALM_THROWN)
+	_sent = move_toward(_sent if dt > 0 and dt < 8 else 0.0, 1.0 if hard else 0.0, float(maxi(dt, 1)) * SimConst.DT / (RenderLook.RUN_CALM_THROW_S if hard else RenderLook.RUN_CALM_OUT_S)) if soft and RenderSeeThrough.run else 0.0
 	var was: float = _run if dt > 0 and dt < 8 else 0.0
 	_run = maxf(smoothstep(RenderLook.CALM_THROW_SPEED.x, RenderLook.CALM_THROW_SPEED.y, v), was - float(maxi(dt, 0)) / RenderLook.CALM_THROW_BACK)
 	if soft:
@@ -351,6 +359,10 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	var tone: float = _town_mid if sky_lead == null or sky_lead == self else lerpf(sky_lead._town_mid, _town_mid, _town_own)
 	planet.set_town_run(fast, tone, clampf(SkyDrive.stars_at(fposmod(float(_sky_st.get("p", 0.0)), 1.0)), 0.0, 1.0))
 	_earth_calm(host, a, fast.y, _throw_calm(S), tone)
+	var quick: float = maxf(fast.y, _sent) if RenderSeeThrough.run else 0.0
+	if RenderSeeThrough.run:
+		planet.set_pace_low(smoothstep(0.0, 1.0, 2.0 * _sent), RenderLook.RUN_CALM_PLANTS * _run_mid)
+	planet.set_pace(_pace_calm(host, a, cam_x, vp), quick)   # run_calm: and with every fast view's calm, one on one too, a throw's from the blow on
 	_view_cues(cam, vp)
 	if source == null and host.vfx.enabled and host.vfx.react_enabled:
 		planet.blow_windows(S, host.vfx.react.blowouts)   # the facades' windows go out with VFX's glass
@@ -593,6 +605,41 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 	_town_own = minf(_town_own, sky_own) if sky_own < _town_sep else maxf(_town_own, sky_own)
 	_town_sep = sky_own
 	return lead.town_run.lerp(town_run, _town_own)
+
+
+## run_calm: how far the ground, the grass and the boulders go toward their middle tone, 0 to 1 of RenderLook.RUN_CALM. In a Pile-On, while a pack body is in this pane's picture, at any pace, so it is whole before
+## a run begins and nothing on the ground changes while one goes on. It comes over RUN_CALM_IN_S, stays RUN_CALM_HOLD_S after the last body has left and goes over RUN_CALM_OUT_S. A second pane begins with the first's
+## and comes back to it as they join. By match time; it reads the match only.
+func _pace_calm(host: SimHost, a: float, cam_x: float, vp: Vector2) -> float:
+	var S: SimState = host.S
+	if not (flash_calm and RenderSeeThrough.calm and RenderSeeThrough.run and S.hordeOn):
+		_pace_t = NAN
+		pace_run = 0.0
+		return 0.0
+	var lead: PaneWorld = sky_lead if sky_lead != self else null
+	var t: float = (float(host.ticks) + a) * SimConst.DT
+	var dt: float = t - _pace_t
+	if is_nan(_pace_t) or dt < 0.0 or dt > 0.1:   # a new match, a seek, or a pane that comes on
+		var with: bool = lead != null and not is_nan(lead._pace_t)
+		pace_run = lead.pace_run if with else 0.0
+		_pace_rest = lead._pace_rest if with else 100.0
+	elif dt > 0.0:
+		_pace_rest = 0.0 if _pack_seen(S, cam_x, vp) else _pace_rest + dt
+		var stay: bool = _pace_rest <= RenderLook.RUN_CALM_HOLD_S
+		pace_run = move_toward(pace_run, 1.0 if stay else 0.0, dt / (RenderLook.RUN_CALM_IN_S if stay else RenderLook.RUN_CALM_OUT_S))
+	if dt != 0.0:
+		_pace_t = t
+	return pace_run if lead == null else lerpf(lead.pace_run, pace_run, _town_own)
+
+
+## Whether a body of the pack is in this pane's picture.
+func _pack_seen(S: SimState, cam_x: float, vp: Vector2) -> bool:
+	for f in S.fighters:
+		if SimMeet.isPack(f) and not f.out:
+			var p: Vector2 = _pic(Vector3(SimWrap.sdx(cam_x, f.x), f.y, f.z))
+			if absf(p.x) < 360.0 * vp.x / vp.y + 40.0 and absf(p.y) < 400.0:
+				return true
+	return false
 
 
 ## The ground under this pane's calm. A view that moves fast only brings down what is brighter; a throw takes all of it to the middle tone, up or down, since a groove is dark and pale earth in layers.

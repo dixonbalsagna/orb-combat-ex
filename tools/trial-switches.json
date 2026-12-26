@@ -327,6 +327,16 @@
       "to": true
     },
     {
+      "id": "run_calm",
+      "what": "With Reduce flashing on (the default), the ground is calmer in a Pile-On while enemies are in view, so nearly all the time: its light and dark patches, its grass and its boulders come nearer to one tone, slowly in and slowly out. The same happens at a hard throw and while the view races, one on one as well; there dug earth lightens too. Fighters, sky, houses and trees look as before.",
+      "owner": "Rendering (docs/rendering/pending/run-calm)",
+      "needs": ["calm_town"],
+      "file": "data/render/see-through.json",
+      "path": ["runCalm"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "own_opening",
       "what": "In a town, a house opens only when it stands between you and the camera, one opening for each player, and it closes once you're clear of it. A house behind you stays whole.",
       "owner": "Rendering (docs/rendering/pending/own-opening)",

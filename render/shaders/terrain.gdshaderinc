@@ -58,6 +58,8 @@ uniform float calm_part = 1.0;   // how much of A is on: 1 all of it; less while
 uniform vec2 calm_run = vec2(0.0);   // while a thrown fighter goes fast: how far every ground colour goes (x) toward this luminance (y), before the world's light (RenderLook.CALM_THROW)
 uniform float calm_fall = 0.0;       // ... and how far that only brings down what is brighter, 0 to 1: in a view that moves fast nothing is brighter than in a still picture (RenderLook.CALM_FAST)
 uniform vec2 calm_own = vec2(0.76, 0.5);   // ... each biome's ground toward x of its own middle tone, by y of the way from the stretch's, so a pale hill stays paler than the grass and doesn't go dark at every dart (RenderLook.CALM_EARTH, _OWN)
+uniform float calm_pace = 0.0;   // run_calm: in a Pile-On, a throw or a fast view, how far every ground colour goes toward its biome's own middle tone, up or down (PaneWorld._pace_calm, RenderLook.RUN_CALM)
+uniform float calm_pace_dug = 0.0;   // ... and dug earth's own share, in a throw or a fast view only
 uniform float calm_snow = 0.0;
 uniform float calm_crater = 0.0;
 // Biome rendering window 3: the far land's ridges (RenderLook.FAR_LADDER_*; RenderBiomeLook rows ladder_row to + 2).
@@ -526,6 +528,14 @@ void fragment() {
 		float calm_ry = dot(c, vec3(0.2126, 0.7152, 0.0722));
 		float calm_to = mix(calm_ry, mix(calm_run.y, calm_own.x * dot(calm_mid, vec3(0.2126, 0.7152, 0.0722)), calm_own.y * calm_fall) * calm_l, calm_run.x);
 		c *= mix(calm_to, min(calm_to, calm_ry), calm_fall) / max(calm_ry, 0.004);   // its hue kept
+	}
+	bool calm_isdug = cb_dug || v_dent < -dent_min;   // a crater's or a groove's dug earth: only in a throw or a fast view, and in brightness alone: with the hue of the ground around it a crater in grass went olive and no longer read as earth
+	float calm_much = calm_isdug ? calm_pace_dug : calm_pace;
+	if (calm_much > 0.0 && lk < 0) {
+		float calm_py = dot(c, vec3(0.2126, 0.7152, 0.0722));
+		float calm_aim = dot(calm_mid, vec3(0.2126, 0.7152, 0.0722));
+		calm_aim = mix(calm_aim, mix(calm_run.y, calm_own.x * calm_aim, calm_own.y * calm_fall), min(calm_run.x * 1.25, 1.0));   // under a throw's own calm: toward the tone that one goes to
+		c *= mix(calm_py, calm_aim * calm_l, calm_much) / max(calm_py, 0.004);
 	}
 #ifdef TILE_GROUND
 	vec4 cue = lane_cue_at(v_pv, fwidth(v_pv.y));
