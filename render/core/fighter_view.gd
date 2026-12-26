@@ -76,6 +76,8 @@ var hit_white_T: float = -INF
 ## The beam trial (SimHost._ask_hits): the hurtT of a hold tick, whose hit lights nothing, and the sim time of the end-of-hold launch, lit
 ## as a hit (with the tint when beam_lit_white).
 var hit_quiet_T: float = -INF
+static var beam_calm: bool = false      # VFX: Reduce flashing with a beam on (VfxHub.beam_calm): a hit lights neither the outline nor the body (RL-529)
+static var calm_outline: bool = false    # VFX: Reduce flashing, at all times: a struck body keeps its own dark outline (RL-529)
 var beam_lit_T: float = -INF
 var beam_lit_white: bool = false
 var _edge: bool = false            # the outline is lit for a refused hit
@@ -492,9 +494,9 @@ func update(S: SimState, f, pose: Vector3, vx: float, z: float) -> void:
 	var front: Vector2 = Vector2(30, 12) if punch else Vector2(22, 0)
 	# A hit just landed: the outline lights, a thin line and not a flash. If the host granted it (the shared flash
 	# register's budget and Legal's ceilings: SimHost._ask_hits) the body also takes a light tint of its own colours.
-	var hit: bool = T - f.hurtT < RenderLook.HIT_FLASH_S and T >= f.hurtT and not is_equal_approx(f.hurtT, hit_quiet_T)
+	var hit: bool = T - f.hurtT < RenderLook.HIT_FLASH_S and T >= f.hurtT and not is_equal_approx(f.hurtT, hit_quiet_T) and not beam_calm
 	var flash: bool = hit and is_equal_approx(f.hurtT, hit_white_T)
-	if T - beam_lit_T < RenderLook.HIT_FLASH_S and T >= beam_lit_T:   # the beam trial's end-of-hold launch
+	if T - beam_lit_T < RenderLook.HIT_FLASH_S and T >= beam_lit_T and not beam_calm:   # the beam trial's end-of-hold launch
 		hit = true
 		flash = flash or beam_lit_white
 	var edge: bool = hit
@@ -502,7 +504,7 @@ func update(S: SimState, f, pose: Vector3, vx: float, z: float) -> void:
 		_edge = edge
 		var hull := (anim_body.mi.material_override as ShaderMaterial).next_pass as ShaderMaterial
 		if hull != null:
-			hull.set_shader_parameter("col", RenderLook.col(RenderLook.HIT_EDGE if edge else RenderLook.OUTLINE))
+			hull.set_shader_parameter("col", RenderLook.col(RenderLook.HIT_EDGE if edge and not calm_outline else RenderLook.OUTLINE))
 	if anim_body != null:
 		var af: AnimFighter = RenderAnim.solve(S, f)
 		if af.version != anim_body.applied_version:

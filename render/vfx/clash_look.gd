@@ -182,6 +182,8 @@ static func side(f, hex: String) -> Dictionary:
 	var rw: Dictionary = row(f)
 	var lane: Color = Color(String(rw["lane"])) if rw.has("lane") else VfxAura.lane_color(hex)
 	var tt: Array = VfxBeamLook.tints(f, lane, 1)
+	if VfxBeamLook.calm_on:
+		tt = [VfxBeamLook.calmed(tt[0], 1), VfxBeamLook.calmed(tt[1], 1)]
 	var a: Color = tt[0]
 	var b: Color = tt[1]
 	if rw.has("hue_shift"):

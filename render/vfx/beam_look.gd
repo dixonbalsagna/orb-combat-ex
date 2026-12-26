@@ -198,6 +198,81 @@ static func calm_rise() -> float:
 	return float(_group("calm")["rise_s"])
 
 
+## Set by the hub while a beam is calm (VfxHub.beam_calm): a beam's layers are drawn deep and saturated, no lighter than calm_beam.lum, so a tube that the camera slides over the ground is a change of colour
+## and hardly of brightness (RL-529: the lone beam's extra flashes were the moving tube on dark ground, not its end).
+static var calm_on: bool = false
+
+
+## Layer i's tint as a calm beam wears it: its own hue, at least calm_beam.sat saturated, and darkened until its relative luminance is calm_beam.lum[i] or less.
+static func calmed(c: Color, i: int) -> Color:
+	var cap: float = float(_group("calm_beam")["lum"][clampi(i, 0, 2)])
+	var sat: float = maxf(c.s, calm_beam("sat"))
+	var lo: float = 0.0
+	var hi: float = c.v
+	var out: Color = Color.from_hsv(c.h, sat, hi)
+	if rel_lum(out) > cap:
+		for k in range(12):
+			var mid: float = (lo + hi) * 0.5
+			out = Color.from_hsv(c.h, sat, mid)
+			if rel_lum(out) > cap:
+				hi = mid
+			else:
+				lo = mid
+		out = Color.from_hsv(c.h, sat, lo)
+	out.a = c.a
+	return out
+
+
+## The streaks' and the heart line's tint for layer i of a calm beam: the layer's hue turned toward cyan (30 degrees at most), a little brighter than the layer (by less than a change that counts).
+static func streak_tint(c: Color, i: int) -> Color:
+	var toward: float = clampf(angle_difference(c.h * TAU, PI) , -PI / 6.0, PI / 6.0)
+	var h: float = fposmod(c.h + toward / TAU, 1.0)
+	var want: float = rel_lum(c) + calm_beam("streak_up")      # against the layer it runs on (c, as `calmed` left it): a dark hue stays under its cap
+	var lo: float = 0.0
+	var hi: float = 1.0
+	var out := Color.from_hsv(h, calm_beam("sat"), 1.0)
+	if rel_lum(out) >= want:        # bright enough at full value: darken to it
+		for k in range(12):
+			var v: float = (lo + hi) * 0.5
+			if rel_lum(Color.from_hsv(h, calm_beam("sat"), v)) > want:
+				hi = v
+			else:
+				lo = v
+		return Color.from_hsv(h, calm_beam("sat"), lo)
+	hi = calm_beam("sat")           # a deep hue: give up saturation until it is bright enough
+	for k in range(12):
+		var s: float = (lo + hi) * 0.5
+		if rel_lum(Color.from_hsv(h, s, 1.0)) >= want:
+			lo = s
+		else:
+			hi = s
+	return Color.from_hsv(h, lo, 1.0)
+
+
+static func rel_lum(c: Color) -> float:
+	var l: Color = c.srgb_to_linear()
+	return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
+
+
+## The calm beam under Reduce flashing (data/vfx/energy.json calm_beam; RL-529): how strong the body is, how fast it comes up and thins out, and how soft the hit marks round it are while a beam is on.
+static func calm_beam(key: String) -> float:
+	return float(_group("calm_beam")[key])
+
+
+## A blow under Reduce flashing (data/vfx/energy.json calm_hits), at all times: `calm` is how far it is calmed, 1 the calmest, 0 as it is with flashing on.
+static func calm_hits(key: String) -> float:
+	return float(_group("calm_hits")[key])
+
+
+## A flame's three bands under Reduce flashing (outer, mid, core): dull orange, near the brightness of the ground it burns on, never a saturated red.
+static func calm_flame(band: int) -> Color:
+	return Color.html(String((_group("calm_hits")["flame"] as Array)[band]))
+
+
+static func calm_hits_chip() -> Color:
+	return Color.html(String(_group("calm_hits")["chip"]))
+
+
 static func new_material(layer_index: int = 0) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://render/vfx/shaders/beam_glow.gdshader") if layer_index == 0 else preload("res://render/vfx/shaders/beam.gdshader")
@@ -215,6 +290,9 @@ static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm:
 		var tier = f.get("tier") if f != null else null
 		lift = edge("tier_lighten") * clampf(float(tier) - 1.0 if tier != null else 0.0, 0.0, 3.0)      # its width reads its hit, so the tier shows in the core's light instead
 	var tt: Array = tints(f, lane, i, short, lift)
+	if calm_on:
+		tt = [calmed(tt[0], i), calmed(tt[1], i)]
+		m.set_shader_parameter("tint_s", streak_tint(tt[0], i))
 	var calm_k: float = float(_group("calm")["strength"]) if calm else 1.0
 	m.set_shader_parameter("tint_a", tt[0])
 	m.set_shader_parameter("tint_b", tt[1])
@@ -236,8 +314,9 @@ static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm:
 	var pw: float = float(ly.get("pat_w", 0.0))
 	m.set_shader_parameter("pat", float(fl["pat"]) if pw > 0.0 else 0.0)
 	m.set_shader_parameter("pat_k", float(fl["pat_k"]) * pw * (0.5 if calm else 1.0))
-	m.set_shader_parameter("pat_a", float(fl["pat_a"]) * pw)
+	m.set_shader_parameter("pat_a", float(fl["pat_a"]) * pw * (0.35 if calm_on else 1.0))
 	m.set_shader_parameter("pat_scale", float(fl["pat_scale"]))
+	m.set_shader_parameter("streak", (2.0 if i == 2 else 1.0) if (calm_on and i > 0) else 0.0)
 	# a beam drawn by its hit: the body's silhouette is the hit's and nothing moves it (no wobble, no cut by the pattern), with a crisp rim band on it; the core takes his silhouette in full
 	var by_edge: bool = half > 0.0
 	var half_u: float = thickness(f, 0.0, i, 1.0, short, -1.0, half) * 0.5 if by_edge else 0.0
@@ -256,7 +335,7 @@ static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm:
 			m.set_shader_parameter("wob", float(ly["wob"]) * float(fl["wob_k"]) * 0.3)
 		else:
 			m.set_shader_parameter("pat", float(fl["pat"]))
-			m.set_shader_parameter("pat_a", float(fl["pat_a"]))
+			m.set_shader_parameter("pat_a", float(fl["pat_a"]) * (0.35 if calm_on else 1.0))
 	# what nobody would see is not worked out (the cost of a wide beam): the body under the core, and the sheath under the body, are the plain ripple. Below high quality more goes: at medium the filaments,
 	# the sheath's edge noise and the body's cells; at low the sheath altogether, the body's edge noise and the core's cells (the pattern's edge shape and the rim stay).
 	var skip: float = 0.0
@@ -269,7 +348,7 @@ static func set_layer(m: ShaderMaterial, f, lane: Color, i: int, k: float, calm:
 	m.set_shader_parameter("skip_in", skip)
 	m.set_shader_parameter("use_fil", 1.0 if q >= 2 else 0.0)
 	m.set_shader_parameter("use_enoise", 1.0 if q >= 2 or (q == 1 and i != 0) else 0.0)
-	m.set_shader_parameter("use_cells", 1.0 if q >= 2 or (q == 1 and i == 2) else 0.0)
+	m.set_shader_parameter("use_cells", 1.0 if (q >= 2 or (q == 1 and i == 2)) and not calm_on else 0.0)      # a calm beam has streaks, not rings or seams
 	m.set_shader_parameter("gone", 1.0 if q <= 0 and i == 0 else 0.0)
 	var hollow: bool = light and by_edge and i == 0 and edge("glow_hollow") > 0.5      # Light: the sheath is drawn only past the body
 	m.set_shader_parameter("hollow", 1.0 if hollow else 0.0)

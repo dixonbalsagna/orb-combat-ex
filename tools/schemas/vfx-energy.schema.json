@@ -230,6 +230,41 @@
         "additionalProperties": false
       }
     },
+    "calm_beam": {
+      "type": "object",
+      "properties": {
+        "lum": {"type": "array", "items": {"type": "number", "minimum": 0.02, "maximum": 1}, "minItems": 3, "maxItems": 3},
+        "sat": {"type": "number", "minimum": 0, "maximum": 1},
+        "streak_up": {"type": "number", "minimum": 0, "maximum": 0.07},
+        "strength": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "up_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "out_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "thin": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "hold_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 2},
+        "mark_alpha": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "mark_rise_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+      },
+      "required": ["lum", "sat", "streak_up", "strength", "up_s", "out_s", "thin", "hold_s", "mark_alpha", "mark_rise_s"],
+      "additionalProperties": false
+    },
+    "calm_hits": {
+      "type": "object",
+      "properties": {
+        "flame": {"type": "array", "items": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"}, "minItems": 3, "maxItems": 3},
+        "flame_a": {"type": "number", "minimum": 0, "maximum": 1},
+        "calm": {"type": "number", "minimum": 0, "maximum": 1},
+        "chip": {"type": "string", "pattern": "^#[0-9a-fA-F]{6}$"},
+        "alpha": {"type": "number", "minimum": 0, "maximum": 1},
+        "keep": {"type": "number", "minimum": 0, "maximum": 1},
+        "length": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "rise_s": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "share_s": {"type": "number", "minimum": 0, "maximum": 5},
+        "share_u": {"type": "number", "minimum": 0, "maximum": 2000},
+        "puff_a": {"type": "number", "minimum": 0, "maximum": 1}
+      },
+      "required": ["calm", "chip", "alpha", "keep", "length", "rise_s", "share_s", "share_u", "puff_a"],
+      "additionalProperties": false
+    },
     "calm": {
       "type": "object",
       "properties": {

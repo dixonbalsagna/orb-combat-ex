@@ -17,6 +17,40 @@ static var owner_drawn_only: bool = false   # the horde's fall flight (on): only
 var after_count := PackedInt32Array()   # per fighter of this pane: the after-images round him this frame, drawn or past the pane's side (at most RenderLook.AFTER_MAX)
 var _after_skip: Dictionary = {}        # the after-images past a fighter's five this frame: not drawn
 
+## A beam struggle's end burst while UI's Reduce flashing is on: [x, y, z, seconds since it ended], else empty. VFX's hub sets it every tick for a second (docs/vfx/struggle-calm.md, Legal RL-529). The pieces born
+## since the end and near the point are then drawn at half strength, and half of the thrown ones (chosen by their own size, so each stays or goes for its whole life) are left out. The same parts: only the picture differs.
+static var beam_calm: bool = false      # VFX: Reduce flashing with a beam on (VfxHub.beam_calm): hit sparks, rings and after-images are drawn soft, with no bright first frame (RL-529)
+const BEAM_SOFT: Array = ["spark", "ring", "shock", "ripple", "after"]
+static var calm_hits: float = 0.0      # VFX: Reduce flashing, at all times: how calm a blow's sparks and rings are drawn (0 as ever, 1 dull chips and one ring a place; RL-529)
+static var clock: float = 0.0          # the sim's time, for the shared ring
+const BLOW_MARKS: Array = ["spark", "ring", "shock"]
+var _ringed: Array = []                # [x, y, born] of the rings shown within calm_hits.share_s
+var _ring_ok: Dictionary = {}          # ring particle -> shown
+
+
+## Whether ring p is drawn while blows are calm: rings born at one place within share_s of one another share the first (all of one tick's are one blow, and show).
+func _ring_shows(p) -> bool:
+	if _ring_ok.has(p):
+		return _ring_ok[p]
+	var span: float = VfxBeamLook.calm_hits("share_s")
+	_ringed = _ringed.filter(func(m): return clock >= m[2] and clock - m[2] < span)
+	var ok: bool = true
+	for m in _ringed:
+		if m[2] != clock and Vector2(SimWrap.sdx(m[0], p.x), p.y - m[1]).length() < VfxBeamLook.calm_hits("share_u"):
+			ok = false
+			break
+	if ok:
+		_ringed.append([p.x, p.y, clock])
+	if _ring_ok.size() > 64:
+		for k in _ring_ok.keys():
+			if k.age >= k.life:
+				_ring_ok.erase(k)
+	_ring_ok[p] = ok
+	return ok
+static var calm_burst: Array = []
+const BURST_NEAR: float = 900.0
+const BURST_THROWN: Array = ["spark", "flame", "deb", "splash"]
+
 var _buf := PackedFloat32Array()
 var count: int = 0
 var widen: float = 0.0                  # with depth on (the pane sets it): how much wider half the view is for each unit a particle lies behind the particles' plane (CameraRig.half_width's slope), so one made in a far street is culled at that street's edge of the view, not the plane's
@@ -124,10 +158,25 @@ func _fill(list: Array, n: int, cam_x: float, z: float, lim: float, views: Array
 		var flat: bool = false
 		var cz: float = 0.0
 		var cw: float = 0.0
+		var weak: float = 1.0
+		if not calm_burst.is_empty() and p.type != "after" and p.age <= float(calm_burst[3]) + 0.05 and Vector2(SimWrap.sdx(float(calm_burst[0]), p.x), p.y - float(calm_burst[1])).length() < BURST_NEAR:
+			if BURST_THROWN.has(p.type) and fposmod(p.size * 7.31, 1.0) < 0.5:
+				continue
+			weak = 0.5
+		if calm_hits > 0.0 and BLOW_MARKS.has(p.type):
+			if p.type == "spark":
+				if fposmod(p.size * 7.31, 1.0) >= lerpf(1.0, VfxBeamLook.calm_hits("keep"), calm_hits):
+					continue
+			elif calm_hits >= 0.5 and not _ring_shows(p):
+				continue
+			c = c.lerp(VfxBeamLook.calm_hits_chip(), calm_hits)
+			weak *= lerpf(1.0, VfxBeamLook.calm_hits("alpha"), calm_hits) * smoothstep(0.0, VfxBeamLook.calm_hits("rise_s") * calm_hits, p.age)
+		if beam_calm and BEAM_SOFT.has(p.type):
+			weak *= VfxBeamLook.calm_beam("mark_alpha") * smoothstep(0.0, VfxBeamLook.calm_beam("mark_rise_s"), p.age)
 		match p.type:
 			"spark":
 				var v := Vector2(p.vx, p.vy)
-				sx = maxf(v.length() * 0.03, 0.5 / z)
+				sx = maxf(v.length() * 0.03, 0.5 / z) * (lerpf(1.0, VfxBeamLook.calm_hits("length"), calm_hits) if calm_hits > 0.0 else 1.0)
 				sy = maxf(1.0, p.size * maxf(0.6, z)) / z
 				rot = atan2(p.vy, p.vx)
 				cx -= p.vx * 0.015
@@ -221,7 +270,7 @@ func _fill(list: Array, n: int, cam_x: float, z: float, lim: float, views: Array
 		_buf[o + 12] = c.r
 		_buf[o + 13] = c.g
 		_buf[o + 14] = c.b
-		_buf[o + 15] = c.a
+		_buf[o + 15] = c.a * weak
 		_buf[o + 16] = SHAPE[p.type]
 		_buf[o + 17] = inner
 		_buf[o + 18] = cz

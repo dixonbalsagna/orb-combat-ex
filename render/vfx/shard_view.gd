@@ -12,6 +12,7 @@ var _buf := PackedFloat32Array()
 var count: int = 0
 var puffs: int = 0
 var shards: int = 0
+var flames_calm: bool = false      # the flames and embers are drawn dull and see-through (Reduce flashing)
 
 
 func _ready() -> void:
@@ -43,9 +44,20 @@ func _ready() -> void:
 	_buf.resize(CAP * STRIDE)
 
 
+## Under Reduce flashing (the shipped default) a fire line's flames and embers are dull and see-through: a bright tongue on dark ground, flickering and passing under the camera, is a flash (RL-529).
+func set_flames_calm(calm: bool) -> void:
+	if calm == flames_calm:
+		return
+	flames_calm = calm
+	var m: ShaderMaterial = material_override
+	m.set_shader_parameter("flame_mid", VfxBeamLook.calm_flame(1) if calm else VfxPalette.ember("hot"))
+	m.set_shader_parameter("flame_core", VfxBeamLook.calm_flame(2) if calm else VfxPalette.ember("core"))
+
+
 ## cam_x: this pane's wrapped camera x; zoom: its pixels per unit at the fighter plane; half_w: half the visible width.
 func update(hub: VfxHub, cam_x: float, zoom: float, half_w: float) -> void:
 	var d: VfxDebris = hub.debris
+	set_flames_calm(hub.reduced_flashing)
 	var n: int = 0
 	puffs = 0
 	shards = 0
@@ -82,11 +94,15 @@ func update(hub: VfxHub, cam_x: float, zoom: float, half_w: float) -> void:
 					c.a = 0.82 * (1.0 - smoothstep(0.5, 1.0, f)) * minf(1.0, b.age / (0.06 + b.sx / 2500.0))
 					if hub.reduced_motion:
 						c.a *= 0.6
+					c = calm_puff(b, c)
 					puffs += 1
 				VfxDebris.FLAME:
 					# A flame grows in over its first 0.1 s (a third of its size to full, its alpha with it) and then burns down: a burst is never one frame's pop (Legal fx03).
 					var grow: float = clampf(b.age / 0.1, 0.0, 1.0)
 					c.a = (1.0 - smoothstep(0.7, 1.0, f)) * grow
+					if flames_calm:
+						var tone: Color = VfxBeamLook.calm_flame(0)
+						c = Color(tone.r, tone.g, tone.b, c.a * VfxBeamLook.calm_hits("flame_a"))
 					sx = maxf(b.sx * (1.0 - 0.45 * f) * (0.35 + 0.65 * grow), minpx)
 					sy = maxf(b.sy * (1.0 - 0.45 * f) * (0.35 + 0.65 * grow), minpx)
 					shards += 1
@@ -133,12 +149,23 @@ func update(hub: VfxHub, cam_x: float, zoom: float, half_w: float) -> void:
 					c = VfxPalette.ember("char")
 					mode = 1.0
 				c.a = 1.0 - smoothstep(0.85, 1.0, f)
+				if flames_calm:
+					var tone2: Color = VfxBeamLook.calm_flame(1)
+					c = Color(tone2.r, tone2.g, tone2.b, c.a * VfxBeamLook.calm_hits("flame_a"))
+					mode = 0.0
 			_put(n, Vector2(vx, cy_v), rot_v, sx, sy, b.z, c, float(b.kind), ring_w if (b.kind == VfxDebris.RING and b.mode == 3) else b.seed, mode)
 			n += 1
 	count = n
 	multimesh.visible_instance_count = n
 	if n > 0:
 		multimesh.buffer = _buf
+
+
+## Ground dust born while a beam is calm (RL-529; debris.gd marks it with mode 1): the ground's own shadow tone and mostly see-through, so it is never far from the brightness of what is behind it.
+static func calm_puff(b: VfxDebris.Bit, c: Color) -> Color:
+	if b.kind != VfxDebris.PUFF or b.mode != 1:
+		return c
+	return Color(b.col2.r, b.col2.g, b.col2.b, minf(c.a, VfxBeamLook.calm_hits("puff_a")))
 
 
 ## The big pieces (meet_hit.gd), flying and lying: blocks in the building's own wall tones, lit and shaded sides.

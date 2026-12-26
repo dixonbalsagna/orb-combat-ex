@@ -31,6 +31,10 @@ var _ck_T: float = -INF
 var _lit: Dictionary = {}     # fighter -> the strength of the beam still leaving their hands, as this view's last picture drew it (_beam notes it)
 var _in_c = null              # the clash whose two beams were taken over as lit as they were, and the strength each side brought (0: no such beam, and it comes up as before)
 var _in_k: Array = [0.0, 0.0]
+var thin_k: float = 1.0      # (VFX) the share of its width a beam is drawn at: below 1 only while a calm beam thins out
+var _tail: Dictionary = {}   # (VFX) beam -> what it was last drawn as, under Reduce flashing: one that leaves S.beams thins out from there instead of going in one frame (RL-529)
+var _tail_S = null
+const DRAINED: float = 0.9      # (VFX) a calm stream shorter than this share of what it last showed is draining
 var _tick_T: float = -INF     # the sim time of the last tick looked at (update runs every frame, more often than the sim ticks)
 
 
@@ -73,6 +77,11 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 	# beam's tail at the same place in the world); a tool's posed state has only this view's own.
 	var ppu: float = host.vfx.px_per_unit if host != null else z
 	_front.begin()
+	var calm: bool = host != null and host.vfx.reduced_flashing      # (VFX) Reduce flashing: a lone beam comes up, holds and thins out with little contrast (RL-529)
+	if _tail_S != S or not calm or S.game.clash != null:      # a struggle draws its own beams: no old one is redrawn beside them
+		_tail.clear()
+		_tail_S = S
+	var drawn: Dictionary = {}
 	var was: Dictionary = _lit
 	_lit = {}
 	# 2v2 (SimHost.draw_others): the other fights' beams too, each on its own fight's clock, and calm: they don't ask the
@@ -100,24 +109,27 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 	for bt in all:
 		var b = bt[0]
 		if b.get("clashing") == true and S.game.clash != null:
+			_tail.erase(b)
 			continue      # a beam in space whose front met another's: the struggle's own two beams are drawn below, from the hands to the knot (the beam trial)
 		var bright: bool = bool(bt[2]) and (host == null or host.beam_flash(b))
 		var k: float = strength(b.t, b.life, 0.0 if bright else VfxBeamLook.calm_rise())
 		if bright and _carry.has(b):
 			k = maxf(k, float(_carry[b]) * fall(b.t, b.life))   # the clash's strength carried on, falling as the beam falls (BEAM_CLASH_CARRY); a calm beam keeps its slow rise
-		if VfxBeamStream.on(b):
-			n = VfxBeamStream.draw(self, n, b, cam_x, z, k, bright, float(bt[1]), host)   # the beam as a stream (VFX): the same three prisms, laid along the sim's chain of segments
-			continue
-		# 2v2: a beam that stopped on an enemy of the other fight goes no further than him (SimCross.beams)
-		var s: float = b.p * b.len if b.stopAt < 0.0 else minf(b.p * b.len, b.stopAt)
-		var tail: float = minf(tail_at(b, ppu if bright else 0.0), s)
-		var x0: float = SimWrap.sdx(cam_x, b.ox + b.ux * tail)
-		var a := Vector2(x0, b.oy + b.uy * tail)
-		var e := Vector2(x0 + b.ux * (s - tail), b.oy + b.uy * s)
-		_beam(n, a, e, b.w, RenderLook.col(b.col), k, z, bright, b.oz + b.zs * tail, b.oz + b.zs * s, b.A, String(b.col), float(bt[1]), tail <= 0.5, VfxBeamLook.is_short(b), -1, null, VfxBeamWidth.half(b, float(bt[1])))
-		if b.p < 1.0 and host != null and host.vfx.energy_heads_enabled:
-			_front.add(b, a, e, z, k, b.oz + b.zs * s)
-		n += 1
+		if calm and bool(bt[2]):
+			k = strength(b.t, b.life, VfxBeamLook.calm_beam("up_s")) * VfxBeamLook.calm_beam("strength")
+		var long: float = 0.0
+		if calm and bool(bt[2]) and VfxBeamStream.on(b):
+			for pc in VfxBeamStream.drawn_pieces(b, float(b.stopAt)):
+				long += VfxBeamStream.length_of(pc)
+			if _tail.has(b) and long < DRAINED * float(_tail[b]["long"]):
+				continue      # its stream is draining from the hand (two ticks in the game): what it last showed whole thins out instead (_thin_out)
+		var from: int = n
+		n = _lone(n, b, cam_x, z, k, bright, float(bt[1]), ppu, host)
+		if calm and bool(bt[2]) and n > from:
+			_tail[b] = {"snap": _snapshot(b), "k": k, "t": float(bt[1]), "gone": -1.0, "long": maxf(long, float(_tail[b]["long"]) if _tail.has(b) else 0.0)}
+			drawn[b] = true
+	if calm:
+		n = _thin_out(n, S, drawn, cam_x, z, ppu)
 	var c = S.game.clash
 	var clash_ok: bool = host == null or host.clash_flash
 	var air: bool = VfxClashLook.on()
@@ -178,6 +190,54 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 	for i in range(n, _pool.size()):
 		for mi in _pool[i]:
 			mi.visible = false
+
+
+## One beam that isn't in a struggle, from slot n; returns the next free slot.
+func _lone(n: int, b, cam_x: float, z: float, k: float, bright: bool, t: float, ppu: float, host: SimHost) -> int:
+	if VfxBeamStream.on(b):
+		n = VfxBeamStream.draw(self, n, b, cam_x, z, k, bright, t, host)   # the beam as a stream (VFX): the same three prisms, laid along the sim's chain of segments
+		return n
+	# 2v2: a beam that stopped on an enemy of the other fight goes no further than him (SimCross.beams)
+	var s: float = b.p * b.len if b.stopAt < 0.0 else minf(b.p * b.len, b.stopAt)
+	var tail: float = minf(tail_at(b, ppu if bright else 0.0), s)
+	var x0: float = SimWrap.sdx(cam_x, b.ox + b.ux * tail)
+	var a := Vector2(x0, b.oy + b.uy * tail)
+	var e := Vector2(x0 + b.ux * (s - tail), b.oy + b.uy * s)
+	_beam(n, a, e, b.w, RenderLook.col(b.col), k, z, bright, b.oz + b.zs * tail, b.oz + b.zs * s, b.A, String(b.col), t, tail <= 0.5, VfxBeamLook.is_short(b), -1, null, VfxBeamWidth.half(b, t))
+	if b.p < 1.0 and host != null and host.vfx.energy_heads_enabled:
+		_front.add(b, a, e, z, k, b.oz + b.zs * s)
+	n += 1
+	return n
+
+
+## (VFX) The calm beams that are no longer drawn: each stays as it was last drawn and narrows to its thin remainder over calm_beam.out_s of sim time, its strength going out over the last part.
+func _thin_out(n: int, S: SimState, drawn: Dictionary, cam_x: float, z: float, ppu: float) -> int:
+	var out_s: float = VfxBeamLook.calm_beam("out_s")
+	for b in _tail.keys():
+		if drawn.has(b):
+			continue
+		var e: Dictionary = _tail[b]
+		if float(e["gone"]) < 0.0:
+			e["gone"] = S.T
+		var u: float = (S.T - float(e["gone"])) / out_s
+		if u < 0.0 or u >= 1.0:
+			if u < 0.0 or not S.beams.has(b):      # one still draining keeps its spent record, so its remainder doesn't show again
+				_tail.erase(b)
+			continue
+		thin_k = lerpf(1.0, VfxBeamLook.calm_beam("thin"), smoothstep(0.0, 1.0, u))
+		n = _lone(n, e["snap"], cam_x, z, float(e["k"]) * (1.0 - smoothstep(0.4, 1.0, u)), false, float(e["t"]), ppu, null)
+		thin_k = 1.0
+	return n
+
+
+## (VFX) A copy of a beam as it stands: the sim empties a stream's segments before the beam leaves, so the tail draws the last copy that had something to show.
+static func _snapshot(b) -> SimState.Beam:
+	var c := SimState.Beam.new()
+	for p in b.get_property_list():
+		if int(p["usage"]) & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v = b.get(p["name"])
+			c.set(p["name"], v.duplicate() if v is PackedFloat64Array else v)      # the sim moves a stream's segments in place: the copy needs its own
+	return c
 
 
 ## A struggle that ends before its fall (a side overwhelmed, or letting go) leaves its two beams at strength in one tick. Instead each draws in from its hands to the point over CLASH_FALL_S on the sim's clock, at the
@@ -265,7 +325,7 @@ func _beam(i: int, a: Vector2, e: Vector2, w: float, c: Color, k: float, z: floa
 		if not mi.visible:
 			continue
 		var u: Vector2 = d / l
-		var th: float = VfxBeamLook.thickness(who, w, j, z, short, l, half)
+		var th: float = VfxBeamLook.thickness(who, w, j, z, short, l, half) * thin_k
 		# a beam drawn by its hit: its depth and its reach past the ends stay small, so its width does not take it off the fighting plane or past its front
 		var deep: float = minf(th, VfxBeamLook.edge("depth_cap")) if half > 0.0 else th
 		var over: float = minf(th * 0.5, VfxBeamLook.edge("overhang")) if half > 0.0 else th * 0.5

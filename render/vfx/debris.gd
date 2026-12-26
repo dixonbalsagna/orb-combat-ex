@@ -628,6 +628,7 @@ func _puff_at(x: float, y: float, z: float, vx: float, vy: float, s0: float, s1:
 	if _tint.a > 0.0:
 		b.col = _tint.darkened(0.25) if _tone == 1 else (_tint.lightened(0.2) if _tone == 2 else _tint)
 	b.col2 = VfxPalette.dust(_biome, "shadow")
+	b.mode = 1 if (ParticleView.beam_calm and _tint.a <= 0.0) else 0      # ground dust born while a beam is calm stays ground-toned all its life (shard_view.calm_puff)
 	b.aw = _aw
 	b.seed = _rd.next()
 	_add(b)

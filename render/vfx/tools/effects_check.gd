@@ -226,6 +226,11 @@ func _run() -> void:
 	_beamplay()
 	_glare()
 	_press()
+	_calm_burst_rows()
+	_calm_beam_rows()
+	_calm_hit_rows()
+	_calm_colour_rows()
+	_calm_flame_rows()
 	_zip()
 	_zip_real()
 	_riposte()
@@ -4298,6 +4303,363 @@ func _glare() -> void:
 
 
 ## The melee press styles (docs/ep/prototypes/melee-trade-v2.html; docs/vfx/press-styles.md): speed, tech, heavy and block each leave their own look.
+## A beam under Reduce flashing (RL-529; data/vfx/energy.json calm_beam): no scar, a soft body that thins out, no splinters, no hit light, soft marks.
+func _calm_beam_rows() -> void:
+	print("a beam under Reduce flashing")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var b := SimState.Beam.new()
+	b.A = S.fighters[0]
+	b.ox = S.fighters[0].x
+	b.oy = S.fighters[0].y + 40.0
+	b.ux = 1.0
+	b.len = 900.0
+	b.p = 1.0
+	b.t = 0.35
+	b.life = 1.0
+	b.w = 40.0
+	b.col = S.fighters[0].aura
+	var got: Dictionary = {}
+	for reduced in [false, true]:
+		var hub := VfxHub.new()
+		hub.reset(S, 4)
+		hub.reduced_flashing = reduced
+		hub.press_enabled = true
+		hub.struggle_enabled = true
+		S.beams.clear()
+		S.beams.append(b)
+		hub.consume(S, [])
+		var g: Dictionary = {"scars": hub.scars.list.size(), "spray": hub.struggle_trial.no_spray, "on": hub.beam_calm(), "marks": ParticleView.beam_calm, "body": FighterView.beam_calm}
+		# the body: drawn, then the beam leaves the sim
+		var host := SimHost.new()
+		host.vfx = hub
+		host._beam_ok[b.get_instance_id()] = not reduced
+		var bv := BeamView.new()
+		root.add_child(bv)
+		S.T = 2.0
+		bv.update(S, b.ox, 1.0, host)
+		var mi: MeshInstance3D = bv._pool[0][1]
+		g["strength"] = float((mi.material_override as ShaderMaterial).get_shader_parameter("strength"))
+		g["wide"] = mi.transform.basis.x.length()
+		S.beams.clear()
+		S.T = 2.0 + SimConst.DT
+		bv.update(S, b.ox, 1.0, host)
+		g["next"] = mi.visible
+		S.T = 2.0 + SimConst.DT + 0.8 * VfxBeamLook.calm_beam("out_s")
+		bv.update(S, b.ox, 1.0, host)
+		g["late"] = mi.visible
+		g["late_wide"] = mi.transform.basis.x.length()
+		g["late_strength"] = float((mi.material_override as ShaderMaterial).get_shader_parameter("strength"))
+		S.T = 2.0 + SimConst.DT + 1.1 * VfxBeamLook.calm_beam("out_s")
+		bv.update(S, b.ox, 1.0, host)
+		g["gone"] = not mi.visible
+		bv.free()
+		# the condition holds calm_beam.hold_s after the beam
+		var ticks: int = int(round(VfxBeamLook.calm_beam("hold_s") / SimConst.DT))
+		for i in range(ticks - 1):
+			hub.consume(S, [])
+		g["held"] = hub.beam_calm()
+		hub.consume(S, [])
+		g["over"] = not hub.beam_calm() and not ParticleView.beam_calm and not FighterView.beam_calm
+		got[reduced] = g
+	var n: Dictionary = got[false]
+	var r: Dictionary = got[true]
+	_check(n["scars"] == 1 and r["scars"] == 0, "no scar is left in the air (%d with flashing on, %d reduced)" % [n["scars"], r["scars"]])
+	_check(r["strength"] < n["strength"] and r["strength"] > 0.3 * n["strength"], "the body is still there and solid, a little under full (%.2f, %.2f reduced; its colour carries the calm)" % [n["strength"], r["strength"]])
+	_check(not n["next"] and r["next"] and r["late"] and r["late_wide"] < 0.5 * r["wide"] and r["late_strength"] < 0.7 * r["strength"] and r["gone"], "it never goes in one frame: it narrows (%.0f to %.0f units), goes out, and is gone" % [r["wide"], r["late_wide"]])
+	_check(not n["spray"] and r["spray"], "no splinters are thrown off a body in the beam")
+	_check(not n["on"] and r["on"] and r["marks"] and r["body"] and r["held"] and r["over"], "hit marks and hit lights are calm while the beam is on and %.1f s after" % VfxBeamLook.calm_beam("hold_s"))
+	# a stream, as the game's beams are: the sim spends its segments before the beam leaves
+	var hub2 := VfxHub.new()
+	hub2.reset(S, 4)
+	hub2.reduced_flashing = true
+	var host2 := SimHost.new()
+	host2.vfx = hub2
+	var strm := SimState.Beam.new()
+	strm.A = S.fighters[0]
+	strm.ox = b.ox
+	strm.oy = b.oy
+	strm.ux = 1.0
+	strm.len = 900.0
+	strm.p = 1.0
+	strm.t = 0.35
+	strm.life = 1.0
+	strm.w = 40.0
+	strm.col = b.col
+	strm.segOn = true
+	var seg := PackedFloat64Array()
+	for j in range(8):
+		seg.append_array(PackedFloat64Array([float(7 - j) * 100.0, 0.0, 100.0 / SimConst.DT, 0.0, float(j)]))
+	strm.seg = seg
+	host2._beam_ok[strm.get_instance_id()] = false
+	var sv := BeamView.new()
+	root.add_child(sv)
+	S.beams.clear()
+	S.beams.append(strm)
+	S.T = 3.0
+	sv.update(S, strm.ox, 1.0, host2)
+	var was_up: bool = sv._pool[0][1].visible
+	var full: float = sv._pool[0][1].custom_aabb.size.x
+	strm.seg = seg.slice(0, 15)      # draining: only the front three segments are left
+	S.T = 3.0 + 0.5 * SimConst.DT
+	sv.update(S, strm.ox, 1.0, host2)
+	_check(sv._pool[0][1].visible and sv._pool[0][1].custom_aabb.size.x > 0.9 * full, "a draining stream thins out whole, it does not run off (%.0f of %.0f units)" % [sv._pool[0][1].custom_aabb.size.x, full])
+	strm.seg = PackedFloat64Array()
+	S.T = 3.0 + SimConst.DT
+	sv.update(S, strm.ox, 1.0, host2)
+	var spent: bool = sv._pool[0][1].visible
+	S.beams.clear()
+	S.T = 3.0 + 2.0 * SimConst.DT
+	sv.update(S, strm.ox, 1.0, host2)
+	var after: bool = sv._pool[0][1].visible
+	S.T = 3.0 + SimConst.DT + 1.1 * VfxBeamLook.calm_beam("out_s")
+	sv.update(S, strm.ox, 1.0, host2)
+	_check(was_up and spent and after and not sv._pool[0][1].visible and strm.seg.is_empty(), "a stream whose segments are spent thins out from what it last showed, and writes nothing back")
+	sv.free()
+	var mm := VfxStruggleTrial.new()
+	mm.no_spray = true
+	var deb := VfxDebris.new()
+	deb.reset(4)
+	mm._inside(S, {"actor": 1.0, "text": "hit", "amount": 3.0}, true, deb, true)
+	deb.step(S, SimConst.DT)
+	_check(int(mm.made.get("slivers", 0)) == 0 and deb.bits.is_empty(), "not even the burst at the touch")
+	# the marks: soft, and nothing on the first frame
+	var pv := ParticleView.new()
+	pv._buf.resize(ParticleView.CAP * ParticleView.STRIDE)
+	var q = SimFxView.Part.new()
+	q.type = "spark"
+	q.x = S.fighters[0].x
+	q.vx = 300.0
+	q.life = 0.4
+	q.size = 2.0
+	var alpha: Array = []
+	for st in [[false, 0.0], [true, 0.0], [true, 0.2]]:
+		ParticleView.beam_calm = st[0]
+		q.age = st[1]
+		pv._fill([q], 0, q.x, 1.0, 4000.0, [])
+		alpha.append(pv._buf[15])
+	ParticleView.beam_calm = false
+	_check(alpha[0] == 1.0 and alpha[1] == 0.0 and alpha[2] > 0.0 and alpha[2] < 0.3, "a spark beside a beam has no bright first frame and stays faint (%.2f as ever, %.2f, then %.2f)" % [alpha[0], alpha[1], alpha[2]])
+	pv.free()
+	# the body's light: a hit lights the outline as ever, and not while the calm holds
+	var f = S.fighters[0]
+	var view := FighterView.new()
+	root.add_child(view)
+	view.build(f)
+	f.hurtT = S.T
+	var lit: Array = []
+	for calm in [false, true]:
+		FighterView.beam_calm = calm
+		view.update(S, f, Vector3(0.0, 0.0, 0.0), 0.0, 1.0)
+		lit.append(view._edge)
+	FighterView.beam_calm = false
+	_check(lit[0] == true and lit[1] == false, "a hit lights no white outline while a beam is on")
+	view.free()
+
+
+func _calm_flame_rows() -> void:
+	print("a fire line's flames under Reduce flashing")
+	var ok: bool = VfxBeamLook.calm_hits("flame_a") <= 0.5
+	var said: Array = []
+	for i in range(3):
+		var c: Color = VfxBeamLook.calm_flame(i)
+		var lin: Color = c.srgb_to_linear()
+		ok = ok and VfxBeamLook.rel_lum(c) <= 0.27 and lin.r / maxf(lin.r + lin.g + lin.b, 0.0001) < 0.8
+		said.append(snappedf(VfxBeamLook.rel_lum(c), 0.01))
+	_check(ok, "see-through, dull and never a saturated red (%s)" % str(said))
+	var sv := VfxShardView.new()
+	sv._ready()
+	sv.set_flames_calm(true)
+	var m: ShaderMaterial = sv.material_override
+	var dull: bool = (m.get_shader_parameter("flame_core") as Color).is_equal_approx(VfxBeamLook.calm_flame(2))
+	sv.set_flames_calm(false)
+	_check(dull and (m.get_shader_parameter("flame_core") as Color).is_equal_approx(VfxPalette.ember("core")), "the flame's bands go dull with the setting and come back without it")
+	sv.free()
+
+
+func _calm_colour_rows() -> void:
+	print("a calm beam's colour")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var ok: bool = true
+	var said: Array = []
+	var caps: Array = VfxBeamLook._group("calm_beam")["lum"]
+	for who in [S.fighters[0], S.fighters[1]]:
+		for i in range(3):
+			for c in VfxBeamLook.tints(who, VfxAura.lane_color(String(who.aura)), i):
+				var d: Color = VfxBeamLook.calmed(c, i)
+				ok = ok and VfxBeamLook.rel_lum(d) <= float(caps[i]) + 0.004 and d.s >= VfxBeamLook.calm_beam("sat") - 0.01 and absf(angle_difference(d.h * TAU, c.h * TAU)) < 0.05
+				said.append(snappedf(VfxBeamLook.rel_lum(d), 0.01))
+	_check(ok, "each layer keeps its hue, goes saturated and no lighter than its cap (%s)" % str(said))
+	var hub := VfxHub.new()
+	hub.reset(S, 4)
+	hub.reduced_flashing = true
+	S.beams.clear()
+	hub.consume(S, [])
+	var off: bool = not VfxBeamLook.calm_on
+	_check(off, "with no beam the colours are the beam's own")
+	var calm_set: bool = true
+	var near: bool = true
+	var red: float = 0.0
+	VfxBeamLook.calm_on = true
+	for who in [S.fighters[0], S.fighters[1]]:
+		var lane: Color = VfxAura.lane_color(String(who.aura))
+		for i in range(3):
+			var m: ShaderMaterial = VfxBeamLook.new_material(i)
+			VfxBeamLook.set_layer(m, who, lane, i, 1.0, true, 1.0, 900.0, true)
+			calm_set = calm_set and float(m.get_shader_parameter("use_cells")) == 0.0 and (float(m.get_shader_parameter("streak")) > 0.0) == (i > 0)
+			for t in VfxBeamLook.tints(who, lane, i):
+				var d: Color = VfxBeamLook.calmed(t, i)
+				var st: Color = VfxBeamLook.streak_tint(d, i)
+				near = near and absf(VfxBeamLook.rel_lum(st) - VfxBeamLook.rel_lum(d)) <= 0.07
+				for c in [d, st]:
+					var lin: Color = c.srgb_to_linear()
+					red = maxf(red, lin.r / maxf(lin.r + lin.g + lin.b, 0.0001))
+	VfxBeamLook.calm_on = false
+	_check(calm_set, "a calm beam has streaks on its body and core, and no rings or seams")
+	_check(near, "a streak is within 0.07 of the brightness of the layer it runs on")
+	_check(red < 0.8, "no fighter's calm beam is a saturated red (red's share at most %.2f, the line is 0.80)" % red)
+	var dust := VfxDebris.new()
+	dust.reset(4)
+	var born: Array = []
+	for calm in [true, false]:
+		ParticleView.beam_calm = calm
+		dust.dust_puff("mountains", S.fighters[0].x, 100.0, 0.0, 0.0, 40.0, 30.0, 80.0, 1.5)
+		born.append(dust.bits[dust.bits.size() - 1])
+	ParticleView.beam_calm = false
+	var hushed: Color = VfxShardView.calm_puff(born[0], Color(born[0].col, 0.82))
+	var as_ever: Color = VfxShardView.calm_puff(born[1], Color(born[1].col, 0.82))
+	_check(hushed.a <= VfxBeamLook.calm_hits("puff_a") + 0.001 and Color(hushed, 1.0).is_equal_approx(Color(born[0].col2, 1.0)) and is_equal_approx(as_ever.a, 0.82), "ground dust born under a calm beam is the ground's shadow tone, mostly see-through; other dust is as ever")
+
+
+
+## A blow under Reduce flashing, beam or none (RL-529; data/vfx/energy.json calm_hits).
+func _calm_hit_rows() -> void:
+	print("a blow under Reduce flashing")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var got: Array = []
+	for reduced in [false, true]:
+		var hub := VfxHub.new()
+		hub.reset(S, 4)
+		hub.reduced_flashing = reduced
+		S.beams.clear()
+		hub.consume(S, [])
+		got.append([ParticleView.calm_hits, FighterView.calm_outline, hub.beam_calm()])
+	_check(got[0][0] == 0.0 and got[0][1] == false and got[1][0] == VfxBeamLook.calm_hits("calm") and got[1][1] == true and not got[1][2], "calm with no beam anywhere, and only under Reduce flashing (strength %.2f)" % got[1][0])
+	var pv := ParticleView.new()
+	pv._buf.resize(ParticleView.CAP * ParticleView.STRIDE)
+	var mk := func(type: String, i: int, age: float):
+		var q = SimFxView.Part.new()
+		q.type = type
+		q.x = 1000.0
+		q.y = 100.0
+		q.vx = 300.0
+		q.r = 20.0
+		q.life = 0.4
+		q.age = age
+		q.col = "#ffffff"
+		q.size = 1.5 + 1.5 * fposmod(float(i) * 0.739, 1.0)
+		return q
+	var sparks: Array = []
+	for i in range(200):
+		sparks.append(mk.call("spark", i, 0.2))
+	ParticleView.calm_hits = 0.0
+	var all: int = pv._fill(sparks, 0, 1000.0, 1.0, 4000.0, [])
+	var long0: float = absf(pv._buf[0]) + absf(pv._buf[4])
+	var white: float = pv._buf[12]
+	ParticleView.calm_hits = 1.0
+	ParticleView.clock = 5.0
+	var few: int = pv._fill(sparks, 0, 1000.0, 1.0, 4000.0, [])
+	var long1: float = absf(pv._buf[0]) + absf(pv._buf[4])
+	var chip: Color = VfxBeamLook.calm_hits_chip()
+	_check(all == 200 and few > 45 and few < 95 and white == 1.0 and is_equal_approx(pv._buf[12], chip.r) and long1 < 0.6 * long0 and pv._buf[15] < 0.65, "sparks are fewer (%d of %d), shorter, dull chips" % [few, all])
+	for q in sparks:
+		q.age = 0.0
+	pv._fill(sparks, 0, 1000.0, 1.0, 4000.0, [])
+	_check(pv._buf[15] == 0.0, "nothing is lit on its first frame")
+	var a = mk.call("ring", 1, 0.2)
+	var b = mk.call("ring", 2, 0.2)
+	var first: int = pv._fill([a], 0, 1000.0, 1.0, 4000.0, [])
+	ParticleView.clock = 5.3
+	var second: int = pv._fill([b], 0, 1000.0, 1.0, 4000.0, [])
+	var still: int = pv._fill([a], 0, 1000.0, 1.0, 4000.0, [])
+	ParticleView.clock = 6.2
+	var third: int = pv._fill([mk.call("ring", 3, 0.2)], 0, 1000.0, 1.0, 4000.0, [])
+	_check(first == 1 and second == 0 and still == 1 and third == 1, "blows in one place within a second share a ring (%d, %d, then %d)" % [first, second, third])
+	ParticleView.calm_hits = 0.0
+	pv.free()
+	var f = S.fighters[0]
+	var view := FighterView.new()
+	root.add_child(view)
+	view.build(f)
+	f.hurtT = S.T
+	view.hit_white_T = S.T
+	var cols: Array = []
+	var tints: Array = []
+	for calm in [false, true]:
+		FighterView.calm_outline = calm
+		view._edge = false
+		view._flash = false
+		view.update(S, f, Vector3(0.0, 0.0, 0.0), 0.0, 1.0)
+		var body := view.anim_body.mi.material_override as ShaderMaterial
+		cols.append((body.next_pass as ShaderMaterial).get_shader_parameter("col"))
+		tints.append(view._flash)
+	FighterView.calm_outline = false
+	_check(cols[0].is_equal_approx(RenderLook.col(RenderLook.HIT_EDGE)) and cols[1].is_equal_approx(RenderLook.col(RenderLook.OUTLINE)) and tints[0] and tints[1], "a struck body's outline stays dark; its tint is as before")
+	view.free()
+
+
+## A struggle's end burst under Reduce flashing (ParticleView.calm_burst).
+func _calm_burst_rows() -> void:
+	print("the struggle's end burst, calmer under Reduce flashing")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"horde": false})
+	var hub := VfxHub.new()
+	hub.reset(S, 4)
+	hub.reduced_flashing = true
+	var c := SimState.Clash.new()
+	c.A = S.fighters[0]
+	c.D = S.fighters[1]
+	c.dur = 3.0
+	c.mid = 0.5
+	S.game.clash = c
+	hub._calm_burst(S)
+	_check(ParticleView.calm_burst.is_empty(), "nothing is changed while the struggle holds")
+	S.game.clash = null
+	hub._calm_burst(S)
+	var k: Array = ParticleView.calm_burst
+	_check(k.size() == 4 and float(k[3]) == 0.0, "from the tick it ends, at its meeting point")
+	var pv := ParticleView.new()
+	pv._buf.resize(ParticleView.CAP * ParticleView.STRIDE)
+	var parts: Array = []
+	for i in range(200):
+		var q = SimFxView.Part.new()
+		q.type = "spark"
+		q.x = float(k[0])
+		q.y = float(k[1])
+		q.vx = 300.0
+		q.life = 0.4
+		q.age = 0.0
+		q.size = 1.5 + 1.5 * fposmod(float(i) * 0.739, 1.0)
+		parts.append(q)
+	var n: int = pv._fill(parts, 0, float(k[0]), 1.0, 4000.0, [])
+	_check(n > 70 and n < 130 and is_equal_approx(pv._buf[15], 0.5), "half the pieces (%d of 200) at half strength (%.2f)" % [n, pv._buf[15]])
+	for q in parts:
+		q.age = 0.3
+	_check(pv._fill(parts, 0, float(k[0]), 1.0, 4000.0, []) == 200, "pieces older than the end are drawn as before")
+	S.T += 1.5
+	hub._calm_burst(S)
+	_check(ParticleView.calm_burst.is_empty(), "and after a second it is over")
+	hub.reduced_flashing = false
+	S.game.clash = c
+	hub._calm_burst(S)
+	S.game.clash = null
+	hub._calm_burst(S)
+	_check(ParticleView.calm_burst.is_empty(), "with Reduce flashing off nothing is changed")
+	pv.free()
+
+
 func _press() -> void:
 	print("press styles")
 	var S := SimCore.createSim()

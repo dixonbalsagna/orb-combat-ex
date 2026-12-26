@@ -83,6 +83,8 @@ static func _trial_struggle() -> Dictionary:
 	return out
 
 
+var no_spray: bool = false      # Reduce flashing (the hub sets it): no splinters are thrown off a body in a beam, at the touch or after it (RL-529)
+
 ## Every tick the hub draws (dt: the tick's seconds; calm: Reduce flashing or Reduced motion; debris: the effects pool, null in a tool with none).
 func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0, debris: VfxDebris = null) -> void:
 	_n += 1
@@ -194,7 +196,7 @@ func pulse_k() -> int:
 ## Energy torn off a body in a beam: slivers in the beam's colour leave its far side and run on down the beam; a guard splits them above and below. `touch` is the front's blow (one burst).
 func _inside(S: SimState, e, calm: bool, debris, touch: bool) -> void:
 	var slot: int = int(e.actor)
-	if debris == null or slot < 0 or slot >= S.fighters.size():
+	if no_spray or debris == null or slot < 0 or slot >= S.fighters.size():
 		return
 	var f = S.fighters[slot]
 	var beam = null

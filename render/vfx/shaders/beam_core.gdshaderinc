@@ -55,6 +55,8 @@ uniform float skip_in = 0.0;      // inside this radius (a share of the layer's 
 uniform float use_fil = 1.0;      // 0: no filaments
 uniform float use_enoise = 1.0;   // 0: no turbulence on the soft edge
 uniform float use_cells = 1.0;    // 0: the pattern keeps its edge shape and loses the cells inside
+uniform float streak = 0.0;       // 1: a calm beam (Reduce flashing): long streaks along it in place of the cells, and on the core a heart line; both change the hue far more than the brightness
+uniform vec4 tint_s : source_color = vec4(0.5, 0.8, 1.0, 1.0);      // the streaks' tint, and the heart line's
 uniform float gone = 0.0;         // 1: the layer fills no pixel (the sheath at low quality)
 uniform float hollow = 0.0;       // 1 (Light): the layer fills nothing inside skip_in where the body covers it (a wide beam's glow, drawn only past the body: filling under it cost more than it showed)
 uniform float under_r = 1.0;      // a hollow layer: the body's radius as a share of this layer's
@@ -277,6 +279,17 @@ void fragment() {
 	}
 	if (pat > 0.5 && !covered && use_cells > 0.5) {
 		col = pat < 1.5 ? mix(col, tint_b.rgb, clamp(pat_ring * 0.9, 0.0, 1.0)) : mix(tint_a.rgb, tint_b.rgb, clamp(pat_cell * 0.9 + 0.05, 0.0, 1.0));
+	}
+	if (streak > 0.5 && !covered) {
+		// long streaks that run from the muzzle to the tip: the place along the beam is folded so they are short and slow at the hand and longer and faster further out, while a fixed point still
+		// sees them at one rate (about one and a half a second: Legal fx03)
+		float q = 400.0 * log(1.0 + tex_at / 400.0) - time * 230.0;
+		float across = v_lat * 5.0 + seed;
+		float st = smoothstep(0.52, 0.68, vn(vec2(q * 0.0065, across)));
+		col = mix(col, tint_s.rgb, st * 0.85);
+		if (streak > 1.5) {
+			col = mix(col, tint_s.rgb, 1.0 - smoothstep(0.10, 0.24, lat_x));      // the heart line
+		}
 	}
 	if (press.y > 0.0) {
 		// the eddies take the second tint where they swell (hue, at the tints' same luminance), strongest near the head

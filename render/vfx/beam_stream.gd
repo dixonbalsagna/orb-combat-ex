@@ -97,7 +97,7 @@ static func draw(view, n: int, b, cam_x: float, z: float, k: float, bright: bool
 		# the straight beam's own call sets the three layers' materials for a beam this long; the bend then lays them along the chain
 		var half: float = VfxBeamWidth.half(b, t)
 		view._beam(n, rs[0], rs[0] + dir * l, b.w, col, k, z, bright, zs[0], zs[POINTS - 1], b.A, String(b.col), t, at_hand, short, -1, null, half)
-		bend(view._pool[n], rs, zs, l, b.A, b.w, z, short, half)
+		bend(view._pool[n], rs, zs, l, b.A, b.w, z, short, half, view.thin_k)
 		if first and b.p < 1.0 and host != null and host.vfx.energy_heads_enabled:
 			var v := Vector2(b.seg[2], b.seg[3])
 			var e: Vector2 = rs[POINTS - 1]
@@ -108,7 +108,7 @@ static func draw(view, n: int, b, cam_x: float, z: float, k: float, bright: bool
 
 
 ## Lay a slot's three prisms along `pts` (POINTS of them, hand end first, in the view's units) with their depths, length l. who, w, z, short: as the straight beam's width is worked out.
-static func bend(layers: Array, pts: PackedVector2Array, depths: PackedFloat32Array, l: float, who, w: float, z: float, short: bool, half: float = -1.0) -> void:
+static func bend(layers: Array, pts: PackedVector2Array, depths: PackedFloat32Array, l: float, who, w: float, z: float, short: bool, half: float = -1.0, thin: float = 1.0) -> void:
 	var v := PackedVector3Array()
 	v.resize(POINTS)
 	var lo := Vector3(INF, INF, INF)
@@ -119,7 +119,7 @@ static func bend(layers: Array, pts: PackedVector2Array, depths: PackedFloat32Ar
 		hi = hi.max(v[i])
 	for j in range(layers.size()):
 		var mi: MeshInstance3D = layers[j]
-		var th: float = VfxBeamLook.thickness(who, w, j, z, short, l, half)
+		var th: float = VfxBeamLook.thickness(who, w, j, z, short, l, half) * thin
 		var m: ShaderMaterial = mi.material_override
 		m.set_shader_parameter("bent", 1.0)
 		m.set_shader_parameter("pts", v)

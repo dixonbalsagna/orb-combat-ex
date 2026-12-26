@@ -218,6 +218,13 @@ func _on_wall_meet(S: SimState, e) -> void:
 
 
 func reset(S: SimState, p_seed: int) -> void:
+	beam_hold = 0
+	if not is_other:
+		ParticleView.beam_calm = false
+		VfxBeamLook.calm_on = false
+		FighterView.beam_calm = false
+		ParticleView.calm_hits = 0.0
+		FighterView.calm_outline = false
 	wall_puffs = 0
 	seed = p_seed & 0xFFFFFFFF
 	ticks = 0
@@ -247,6 +254,10 @@ func reset(S: SimState, p_seed: int) -> void:
 	stages.reset()
 	zip.reset()
 	dash.reset()
+	_burst_at = []
+	_burst_from = -1.0
+	if not is_other:
+		ParticleView.calm_burst = []
 	collapse.reset(seed)
 	_stood.clear()
 	_stood_x.resize(0)
@@ -441,10 +452,12 @@ func _consume(S: SimState, events: Array) -> void:
 	for e in events:
 		if e.type == "arena_turn":
 			_arena_turn(S, e)
-	if scar_enabled:
+	if scar_enabled and not reduced_flashing:      # under Reduce flashing no scar is left in the air: with the body it was over the limit on a lone beam (RL-529)
 		scars.step(S)
 	else:
 		scars.reset()
+	if not is_other:
+		_beam_calm_step(S)
 	debris.puff_area_cap = VfxLook.PUFF_AREA_SHARE * VfxFlashRegistry.AREA_FULL / maxf(px_per_unit * px_per_unit, 0.05)
 	debris.ember_area_cap = VfxLook.EMBER_AREA_SHARE * VfxFlashRegistry.AREA_FULL / maxf(px_per_unit * px_per_unit, 0.05) * (0.5 if (reduced_motion or reduced_flashing) else 1.0)
 	_sync_vision(S)
@@ -559,6 +572,8 @@ func _consume(S: SimState, events: Array) -> void:
 		debris.reduced = reduced_motion
 		stages.step(S, frozen, debris, Callable(self, "front_z"), quality, reduced_motion)
 		stages.on_events(S, events, debris, Callable(self, "front_z"), quality, reduced_motion)
+	if not is_other:
+		_calm_burst(S)
 	if horde_enabled:
 		horde.step(S, frozen)
 		horde.calm = reduced_motion or reduced_flashing
@@ -578,6 +593,7 @@ func _consume(S: SimState, events: Array) -> void:
 		inreach.on_events(S, events, reduced_motion, debris, press)
 		inreach.struggle_marks = not struggle_enabled          # the beams carry the struggle: the old rings are off while they do
 		if struggle_enabled:
+			struggle_trial.no_spray = reduced_flashing      # no splinters off a body in a beam under Reduce flashing (RL-529)
 			struggle_trial.step(S, events, reduced_motion or reduced_flashing, dt, debris)
 			struggle.trial = struggle_trial.active
 			struggle.step(S, events, reduced_motion or reduced_flashing, dt)
@@ -1404,3 +1420,49 @@ func reference_events(events: Array) -> Array:
 ## blow-out list run on this instead. After the intro it is the sim's time plus a constant.
 func fx_now(S: SimState) -> float:
 	return S.T + float(S.intro.t) * SimConst.DT
+
+
+## A struggle's end burst, drawn calmer under UI's Reduce flashing (ParticleView.calm_burst): where the point last stood, for a second after the struggle ends; empty at every other time, and with the option off.
+var _burst_at: Array = []       # [x, y, z] of the point while the struggle holds
+var _burst_from: float = -1.0   # the sim's time it ended
+
+func _calm_burst(S: SimState) -> void:
+	var c = S.game.clash
+	if c != null:
+		var mid: float = c.mid if c.mid >= 0.0 else 0.5 + (1.0 if c.aw else -1.0) * 0.35 * SimMathx.jclamp((S.T - c.t0) / c.dur, 0.0, 1.0)      # sim.gd's own sum
+		_burst_at = [SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid), c.A.y + (c.D.y - c.A.y) * mid + 38.0, c.A.z + (c.D.z - c.A.z) * mid]
+		_burst_from = -1.0
+		ParticleView.calm_burst = []
+		return
+	if not _burst_at.is_empty() and _burst_from < 0.0:
+		_burst_from = S.T
+	if _burst_from >= 0.0 and reduced_flashing and S.T - _burst_from <= 1.0:
+		ParticleView.calm_burst = [_burst_at[0], _burst_at[1], _burst_at[2], S.T - _burst_from]
+		return
+	if _burst_from >= 0.0 and S.T - _burst_from > 1.0:
+		_burst_at = []
+		_burst_from = -1.0
+	ParticleView.calm_burst = []
+
+
+## Under Reduce flashing, "a beam is on": while a beam or a beam struggle is in the sim, and calm_beam.hold_s after. Rings, sparks and after-images are drawn soft and a hit lights no body (ParticleView, FighterView).
+var beam_hold: int = 0      # ticks the condition still holds
+
+
+func beam_calm() -> bool:
+	return reduced_flashing and beam_hold > 0
+
+
+func _beam_calm_step(S: SimState) -> void:
+	if not S.beams.is_empty() or S.game.clash != null:
+		beam_hold = int(round(VfxBeamLook.calm_beam("hold_s") / SimConst.DT))
+	elif beam_hold > 0:
+		beam_hold -= 1
+	ParticleView.beam_calm = beam_calm()
+	FighterView.beam_calm = beam_calm()
+	VfxBeamLook.calm_on = beam_calm()
+	# a blow is calm at all times under Reduce flashing, beam or none (RL-529: both plain brawls read over)
+	var calm: float = VfxBeamLook.calm_hits("calm") if reduced_flashing else 0.0
+	ParticleView.calm_hits = calm
+	ParticleView.clock = S.T
+	FighterView.calm_outline = reduced_flashing      # whatever the strength number: the outline is never half lit
