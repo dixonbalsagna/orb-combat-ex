@@ -4,7 +4,10 @@
 //   strict  (RL-534 as written, in force until the cure is proved): each count begun afresh at every tick, its own first second included where the counter judges it at all
 //           (the one count; the main analyser and the place count keep a second of warm-up of their own), plus the whole run.
 //
-// node tools/flash/every-start.mjs <folder of frame-*.png> [--skip N] [--workers N] [--only main,place,one] [--from TICK --to TICK] [--json out.json]
+// --sound-only (RL-544; off by default) leaves the strict figure out, which takes most of the time. The printout and the json (plan.soundOnly; each row's strict) say it was not counted,
+// and pass or fail then comes from the sound figures alone.
+//
+// node tools/flash/every-start.mjs <folder of frame-*.png> [--skip N] [--workers N] [--only main,place,one] [--from TICK --to TICK] [--json out.json] [--sound-only]
 //   --from/--to  judge only the seconds that begin in these ticks (a stretch); default: the whole capture.
 // Exit 0 every figure at or under 3, 1 any figure over (sound or strict), 2 no reading.
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
@@ -307,10 +310,11 @@ if (!isMainThread) {
 }
 
 async function run(argv) {
-  const plan = { dir: null, skip: 0, workers: 6, only: ['main', 'place', 'one'], from: null, to: null, json: null };
+  const plan = { dir: null, skip: 0, workers: 6, only: ['main', 'place', 'one'], from: null, to: null, json: null, soundOnly: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i], v = argv[i + 1];
     if (!a.startsWith('--')) plan.dir = a;
+    else if (a === '--sound-only') plan.soundOnly = true;
     else if (a === '--only') { plan.only = v.split(','); i++; }
     else if (['--skip', '--workers', '--from', '--to'].includes(a)) { plan[a.slice(2)] = Number(v); i++; }
     else if (a === '--json') { plan.json = v; i++; }
@@ -328,7 +332,7 @@ async function run(argv) {
   files.forEach((f, k) => { const p = W.decodePng(readFileSync(join(plan.dir, f))); full?.set(p.data, k * first.w * first.h * 4); halfView.set(shrink(p, 2).data, k * hw * hh * 4); });
   const getHalf = frameOf(halfView, hw, hh), getFull = full ? frameOf(full, first.w, first.h) : null;
   let main = null;
-  if (full) { const M = mainCounter(getFull, n); main = { kinds: M.kinds, shape: M.shape }; }
+  if (full && !plan.soundOnly) { const M = mainCounter(getFull, n); main = { kinds: M.kinds, shape: M.shape }; }
   const sound = {};
   if (plan.only.includes('one')) sound.one = oneChanges(accDir, getHalf, n);
   if (plan.only.includes('place')) sound.place = placeChanges(accDir, getHalf, n);
@@ -343,6 +347,7 @@ async function run(argv) {
       const to = Math.min(n, which === 'one' ? Math.max(hi, s) + 2 * FPS + 2 : Math.max(hi, s) + FPS);
       jobs.push({ kind: 'sound', which, s, lo: Math.max(0, lo - s), hi: hi - s, to, whole: s === 0 });
     }
+    if (plan.soundOnly) continue;
     // strict: each count begun afresh, judging the seconds that begin from its own first picture to two seconds after it
     jobs.push({ kind: 'strict', which, s: 0, lo, hi, to: which === 'one' ? Math.min(n, hi + 2 * FPS + 2) : Math.min(n, hi + FPS), whole: true });
     for (let s = Math.max(0, lo - 2 * FPS + 1); s <= Math.min(n - FPS - 1, hi); s++) {
@@ -372,12 +377,17 @@ async function run(argv) {
     const t = top('worst'), l = top('lower');
     return { worst: t.worst, lower: l.lower, whole: whole.worst, wholeLower: whole.lower, starts: mine.length, over: mine.filter((r) => r.worst > LINE).length, atStart: plan.skip + t.s + 1, atTick: tick(t) };
   };
-  const rows = plan.only.map((which) => ({ name: { main: 'main analyser', place: 'place count', one: 'one count' }[which], sound: sum('sound', which), strict: sum('strict', which) }));
+  const rows = plan.only.map((which) => ({ name: { main: 'main analyser', place: 'place count', one: 'one count' }[which], sound: sum('sound', which), strict: plan.soundOnly ? 'not counted (--sound-only)' : sum('strict', which) }));
   console.log(`ticks judged: the seconds that begin from ${plan.skip + lo + 1} to ${plan.skip + hi + 1}${plan.from == null && plan.to == null ? ' (the whole capture)' : ''}; ${n} pictures`);
-  console.log('count          | sound (RL-537)  figure  15% less  whole run  starts over (start, tick of the worst) | strict (RL-534)  figure  15% less  whole run');
-  for (const r of rows) console.log(`${r.name.padEnd(15)}|                 ${String(r.sound.worst).padEnd(8)}${String(r.sound.lower).padEnd(10)}${String(r.sound.whole).padEnd(11)}${`${r.sound.over} of ${r.sound.starts} (${r.sound.atStart}, ${r.sound.atTick})`.padEnd(40)}|                  ${String(r.strict.worst).padEnd(8)}${String(r.strict.lower).padEnd(10)}${r.strict.whole}`);
+  console.log(plan.soundOnly ? 'the late-start figure (strict, RL-534) was NOT counted: --sound-only was on' : 'the late-start figure (strict, RL-534) was counted too: --sound-only was off');
+  console.log(`count          | sound (RL-537)  figure  15% less  whole run  starts over (start, tick of the worst)${plan.soundOnly ? '' : ' | strict (RL-534)  figure  15% less  whole run'}`);
+  for (const r of rows) console.log(`${r.name.padEnd(15)}|                 ${String(r.sound.worst).padEnd(8)}${String(r.sound.lower).padEnd(10)}${String(r.sound.whole).padEnd(11)}${`${r.sound.over} of ${r.sound.starts} (${r.sound.atStart}, ${r.sound.atTick})`.padEnd(40)}${plan.soundOnly ? '' : `|                  ${String(r.strict.worst).padEnd(8)}${String(r.strict.lower).padEnd(10)}${r.strict.whole}`}`);
   if (plan.json) writeFileSync(plan.json, JSON.stringify({ plan, rows }, null, 1));
   const over = (k) => rows.filter((r) => r[k].worst > LINE).map((r) => r.name);
+  if (plan.soundOnly) {
+    console.log(over('sound').length ? `OVER 3: sound ${over('sound').join(', ')}; the late-start figure was not counted (--sound-only)` : 'under: every sound figure is 3 or less; the late-start figure was not counted (--sound-only)');
+    return over('sound').length ? 1 : 0;
+  }
   console.log(over('sound').length || over('strict').length ? `OVER 3: sound ${over('sound').join(', ') || 'none'}; strict ${over('strict').join(', ') || 'none'}` : 'under: every figure is 3 or less, sound and strict');
   return over('sound').length || over('strict').length ? 1 : 0;
 }

@@ -36,6 +36,21 @@ try {
       if (row.strict.worst < strictAtLeast) { failed++; console.log(`FAIL ${name}, ${row.name}: strict ${row.strict.worst}, expected ${strictAtLeast} or more`); }
     }
   }
+  // --sound-only (RL-544): the same sound figures; the strict one said to be not counted, never a number; the closing line does not claim it.
+  const read = (extra) => {
+    const out = join(root, `legal${extra.join('')}.json`);
+    const r = spawnSync(process.execPath, [join(here, 'every-start.mjs'), join(root, 'legal'), '--workers', '4', '--json', out, ...extra], { encoding: 'utf8' });
+    return { status: r.status, text: r.stdout ?? '', ...JSON.parse(readFileSync(out, 'utf8')) };
+  };
+  const full = read([]), only = read(['--sound-only']);
+  const figures = (x) => JSON.stringify(x.rows.map((r) => [r.sound.worst, r.sound.lower, r.sound.whole, r.sound.wholeLower, r.sound.starts, r.sound.over]));
+  const check = (ok, what) => { ran++; if (!ok) { failed++; console.log(`FAIL ${what}`); } };
+  check(full.plan.soundOnly === false && /--sound-only was off/.test(full.text) && full.status === 1 && /strict one count|strict main|strict place/.test(full.text), 'a full reading of Legal’s strip is not over by the strict figure, or does not say the switch was off');
+  check(only.plan.soundOnly === true && /--sound-only was on/.test(only.text), 'a sound-only reading does not say so');
+  check(only.rows.every((r) => r.strict === 'not counted (--sound-only)'), 'a sound-only reading’s file holds something else than "not counted" for strict');
+  check(!/sound and strict|strict \(RL-534\)  figure|; strict /.test(only.text), 'a sound-only reading shows a strict figure or claims it');
+  check(only.status === 0 && /under: every sound figure is 3 or less; the late-start figure was not counted/.test(only.text), 'a sound-only reading of Legal’s strip does not pass on the sound figures alone');
+  check(figures(only) === figures(full), 'the sound figures differ with --sound-only');
 } finally {
   rmSync(root, { recursive: true, force: true });
 }
