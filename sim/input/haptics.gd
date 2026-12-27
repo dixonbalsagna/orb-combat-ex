@@ -427,7 +427,7 @@ const REFUSALS: Dictionary = {
 	"recovering": {"word": "Recovering", "owner": "encounter", "what": "a flick made early in his flight was too old to be his first blow out (flickKeep.recoverTicks; refusal-reasons)"},
 	"set_piece": {"word": "In a move", "owner": "encounter", "what": "a finisher, the KO, a set piece in a brawl or a beam struggle: the flick would be stale (refusal-reasons)"},
 	"chord": {"word": "One at a time", "owner": "controls", "what": "two attack buttons on one tick: the bigger went, the smaller was let go of (switches.chordPick)"},
-	"charging": {"word": "Charging", "owner": "controls", "what": "a right-stick push while RT is held: the charge owns the stick, the strike stick is inert (strike.inertMasks; switches.inertKnock)"},
+	"charging": {"word": "Charging", "owner": "controls", "what": "a right-stick push while RT is held: the charge owns the stick, the strike stick is inert (strike.inertMasks; switches.inertKnock), or a far X or Y while a charge is on where he stands (press.padAnswers)"},
 	"warding": {"word": "Warding", "owner": "controls", "what": "a right-stick push while LB and RB are both held: the strike stick is inert (strike.inertMasks; switches.inertKnock)"},
 	"charge_broken": {"word": "Charge broken", "owner": "controls", "what": "a heavy's charge, a stick strike's or a beam hold's was taken by the foe's blow (switches.chargeLostCue)"},
 	"charge_lapsed": {"word": "Charge lost", "owner": "controls", "what": "a heavy's charge was lost to a stagger or the brawl's end, with no blow of the foe's on it (switches.chargeLostCue)"},
@@ -442,6 +442,7 @@ const REFUSALS: Dictionary = {
 	"no_target": {"word": "No one else", "owner": "encounter", "what": "a previous or next target press with nobody else to switch to (press_refused, source no_target): the existing refusal knock, and the fighter's turn is the answer to every press that did switch"},
 	"horde_sig": {"word": "Not now", "owner": "encounter", "what": "the signature, or the stick's beam, pressed in a horde match: refused in its first size (press_refused, or stick_refused, source horde_sig)"},
 	"horde_grab": {"word": "Not now", "owner": "encounter", "what": "the grab pressed in a horde match: refused in its first size (press_refused, source horde_grab)"},
+	"steering": {"word": "Steering away", "owner": "encounter", "what": "a right-stick flick while the left stick is held away from the rival, out of reach (press.padAnswers)"},
 	"other": {"word": "Not now", "owner": "controls", "what": "a refusal whose text this table does not know"},
 }
 ## The director's stick_refused cue reasons (the cue's `source`; its `text` is the stick's direction), as codes.

@@ -384,7 +384,10 @@ static func _holdTick(S: SimState, f) -> void:
 		_ss(f, SN_F, fl & ~SNF_HOLD)
 		SimEvents.feed(S, f.name + " CHARGE IN PLACE ENDS", "something else took him")
 		return
-	if not (f.input.heavyHeld if w == SimAct.HEAVY else f.input.lightHeld):
+	var held: bool = f.input.heavyHeld if w == SimAct.HEAVY else f.input.lightHeld
+	if w == SimAct.HEAVY and DirBlast.padAnswers(f) and DirBrawl.bigLunge(f, DirInterrupt.gi(f, DirInterrupt.APPR_TICK)):
+		held = f.input.sigHeld   # B's press, as _tauntTick reads it: it's B that's down, not Y
+	if not held:
 		_ss(f, SN_F, fl & ~SNF_HOLD)
 		SimFx.cue(S, f, "charge_feint", "", "")
 		SimEvents.feed(S, f.name + " LETS THE CHARGE GO", "held away, it never flew: it costs nothing")
@@ -393,6 +396,11 @@ static func _holdTick(S: SimState, f) -> void:
 		return   # it waits where he stands
 	_ss(f, SN_F, fl & ~SNF_HOLD)
 	begin(S, f, o, w, ((req >> 2) & 3) - 1, DirInterrupt.gi(f, DirInterrupt.APPR_TICK), 0, true)   # the stick came back: it flies in
+
+
+## press.padAnswers: whether A steers away from D, in his well or beyond it, so the right stick mustn't fly him there.
+static func steersAway(S: SimState, A, D) -> bool:
+	return snapOn(S) and D != null and A.wel != null and SimWell.heldAway(A, D)
 
 
 ## The director's own charges (docs/sim/well-api.md, SimWell.charged): his well swells while he holds one, as for a power-up or a beam's
@@ -535,8 +543,17 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 	var b: int = wellBand(S, A, D)   # (the gravity well: inside it the middle band reaches as far as the well and its edge)
 	var eng: float = float(c.engageBh) * BH
 	var m: Dictionary = c.lunge
+	# The stick's own flick or hold from far, where the press would have opened a taunt. A chase of his own (pursuit, his
+	# recoil or wall kick, a follow) flies as it did, and a punish or a riposte (opn) keeps its own way in.
+	var rs: bool = b == FAR and opn == 0 and not charge and not noCrouch and DirStick.asking and DirBlast.padAnswers(A) and not (DirBrawl.pursues(S, A, D) or DirRecoil.due(S, A) or DirWallKick.due(S, A) or DirFollow.due(S, A))
 	if b == FAR:
-		m = c.charge[_weightName(weight)] if charge else c.far[_weightName(weight)]
+		m = c.charge.light if rs else (c.charge[_weightName(weight)] if charge else c.far[_weightName(weight)])
+		if noCrouch and flight.is_empty() and DirBlast.padAnswers(A):
+			m = c.charge.heavy   # a charge in place let go from far flies at the held heavy's speed
+	# The stick's charge in place, let go: it arrives as a heavy does, so its strike reads it (DirStick.overlay) wherever the
+	# rival has got to by then. As a light it landed as a tap from far or up close, and said "late".
+	if noCrouch and DirStick.pending(A) and DirBlast.padAnswers(A):
+		weight = SimAct.HEAVY
 	var cr: bool = not charge and (DirRecoil.counter(S, A) or DirWallKick.rushBlow(S, A))   # out of his recoil flip (or his wall kick's push toward the rival, 5c): the counter-rush, at its own speed
 	if cr:
 		m = DirRecoil.cfg().counterRush
@@ -552,7 +569,7 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 		n = maxi(int(m.minTicks), int(ceil(maxf(0.0, d - eng) / sp * DirData.TICKS_PER_SEC)))
 		n = maxi(n, int(ceil(maxf(0.0, d - eng) / (float(sw.maxStepBh) * BH))))
 	# The mid-band lunge winds up before it moves (melee-press-feel.md section 2b): a crouch the defender can read.
-	var wind: int = int(c.lunge.get("windupTicks", {}).get("light" if DirStick.pending(A) else _weightName(weight), 0)) if (b == MID and not charge and not cr and not noCrouch) else 0   # (the counter-rush has no crouch; nor a charge in place's release)
+	var wind: int = int(c.lunge.get("windupTicks", {}).get("light" if DirStick.pending(A) else _weightName(weight), 0)) if ((b == MID or rs) and not charge and not cr and not noCrouch) else 0   # (the counter-rush has no crouch; nor a charge in place's release)
 	if b == MID and weight == SimAct.HEAVY and not charge and not cr and not noCrouch and bool(DirInterrupt.gcCharge().get("heavyWindOnArrival", false)) and DirBrawl.bigLunge(A, pressTick):
 		DirBrawl._gcS(A, DirBrawl.GC_LM, pressTick + 1)   # grabCharge R7: its wind-up starts as it arrives (DirBrawl.begin)
 	var ret: bool = DirBrawl.returning(S, A) and not cr
@@ -582,7 +599,9 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
 		if wind == 0:
 			_snapAnchor(A, D)
 	SimFx.rush(S, A, D, S.tick + wind + n)
-	if charge or b == MID:
+	if rs:
+		_startCue(S, A, D, "charge_light", "charge", wind, n)
+	elif charge or b == MID:
 		_startCue(S, A, D, ("charge_" if charge else "lunge_") + _weightName(weight), "charge" if charge else "lunge", wind, n)
 		if snap:
 			S.out.fx[S.out.fx.size() - 1].source = "snap"   # Animation's dart (docs/animation/snap-poses.md); the cue is otherwise the lunge's
@@ -780,6 +799,20 @@ static func farPressNow(S: SimState, A, weight: int, entry: int) -> bool:
 	if pressBand(S, A, D) != FAR:
 		return false
 	A.state = "free"
+	var rs: bool = DirStick.asking and DirBlast.padAnswers(A)   # the right stick's press never taunts (press.padAnswers)
+	if rs and steersAway(S, A, D):
+		# Held away, a press never turns him, and the stick's is no far tap either (gravity-well-reading.md section 2): no turn,
+		# no snap, no flight, no taunt. It charges where he stands from the push (Orb: a held right stick charges in place);
+		# DirBrawl._steerEnd says what its release does.
+		endTaunt(S, A, false, "takeoff_light")   # his own tap's taunt, if one was playing
+		if not DirInterrupt.grabChargeOn():   # nothing charges in place then
+			DirStick.requestEnd(S, A, "steering", false)
+			return true
+		DirBrawl.notePress(A, S.tick)
+		DirBrawl.plantAnswer(S, A, S.tick, 2, entry + 1)
+		DirBrawl._gcS(A, DirBrawl.GC_IPK, DirBrawl._hvG(A, DirBrawl.GC_IPK) | DirBrawl.GC_STEER)
+		DirStick.heard(S, A)   # the pad hears the push was answered
+		return true
 	if heldAwayIn(S, A, D):
 		# snap-rules 2: inside his well with the stick held away, the press is the far tap. No snap, no meeting and no flight, so
 		# it never turns him; against a taunting rival it plays the far kit. Its taunt's hold waits where he stands (_tauntTick).
@@ -793,6 +826,9 @@ static func farPressNow(S: SimState, A, weight: int, entry: int) -> bool:
 			meet(S, A, D, weight, entry, S.tick)
 	elif DirStick.keptOver or DirBrawl.pursues(S, A, D) or DirRecoil.due(S, A) or DirWallKick.due(S, A) or DirFollow.due(S, A):
 		begin(S, A, D, weight, entry, S.tick)   # the first move is his: his press from afar flies in, where a tap would open a taunt
+	elif rs:
+		endTaunt(S, A, false, "takeoff_light")   # his own tap's taunt, if one was playing
+		begin(S, A, D, weight, entry, S.tick)
 	else:
 		farPress(S, A, D, weight, entry, S.tick)
 	return true
@@ -837,6 +873,10 @@ static func _metReturn(S: SimState, R, T, weight: int, entry: int, pressTick: in
 ## taunt becomes a charge of that weight (tick). A press while his own taunt plays is spent.
 static func farPress(S: SimState, A, D, weight: int, entry: int, pressTick: int) -> void:
 	if taunting(A):
+		return
+	if DirBlast.padAnswers(A) and DirBrawl.inPlace(A) and not (A.input != null and A.input.sig):
+		DirExchange.refused(S, A, "charging")   # his charge is on: an X or a Y from far is no taunt beside it, and says why
+		_ss(A, SN_F, _sg(A, SN_F) & ~SNF_AWAY)   # no taunt began, so no later hold is this press's
 		return
 	DirInterrupt.si(A, DirInterrupt.TAUNT_AGE, 1)
 	DirInterrupt.si(A, DirInterrupt.APPR_REQ, weight | ((entry + 1) << 2))
@@ -926,7 +966,13 @@ static func _tauntTick(S: SimState, f) -> void:
 	var req: int = DirInterrupt.gi(f, DirInterrupt.APPR_REQ)
 	var w: int = req & 3
 	var held: bool = f.input.heavyHeld if w == SimAct.HEAVY else f.input.lightHeld
-	if held and age >= int(c.charge[_weightName(w)].holdTicks) and who(S) < 0 and o.state != "launched" and o.state != "locked" and not o.hidden:
+	var holdTicks: int = int(c.charge[_weightName(w)].holdTicks)
+	var big: bool = w == SimAct.HEAVY and DirBlast.padAnswers(f) and DirBrawl.bigLunge(f, DirInterrupt.gi(f, DirInterrupt.APPR_TICK))   # B's press
+	if big:
+		held = f.input.sigHeld
+		if _plantsFar(S, f):
+			holdTicks = int(c.lunge.windupTicks.heavy)   # it plants where the middle band's B does
+	if held and age >= holdTicks and who(S) < 0 and o.state != "launched" and o.state != "locked" and not o.hidden:
 		var away: bool = (_sg(f, SN_F) & SNF_AWAY) != 0 and SimWell.heldAway(f, o)   # snap-rules 2b: a taunt from a press held away in the well
 		endTaunt(S, f, false, "takeoff_" + _weightName(w))
 		if away:
@@ -934,12 +980,39 @@ static func _tauntTick(S: SimState, f) -> void:
 			SimFx.cue(S, f, "charge_in_place", _weightName(w), "")
 			SimEvents.feed(S, f.name + " HOLDS THE CHARGE", "the stick held away: it waits where he stands, and flies in when the stick comes back")
 			return
+		if big and _plantsFar(S, f):
+			DirBrawl.plantAnswer(S, f, DirInterrupt.gi(f, DirInterrupt.APPR_TICK), 1, (req >> 2) & 3)
+			return
 		begin(S, f, o, w, ((req >> 2) & 3) - 1, DirInterrupt.gi(f, DirInterrupt.APPR_TICK), 0, true)   # it sends charge_light or charge_heavy (_startCue)
 		return
 	if age >= int(c.taunt.windowTicks) and not held and not _answering(S, f):   # (a press answering it, still held, keeps it open until it's told a flick from a hold)
 		endTaunt(S, f, false)
 		return
 	DirInterrupt.si(f, DirInterrupt.TAUNT_AGE, age + 1)
+
+
+## Whether f's held B or stick charges where he stands from the far band: press.padAnswers, grabCharge on, and "far"
+## among its inPlace.bands.
+static func _plantsFar(S: SimState, f) -> bool:
+	if not DirInterrupt.grabChargeOn() or not DirBlast.padAnswers(f):
+		return false
+	var ip: Dictionary = DirInterrupt.gcCharge().get("inPlace", {})
+	return bool(ip.get("holdPastCrouch", false)) and (ip.get("bands", []) as Array).has("far") and wellBand(S, f, DirBrawl.rivalOf(S, f)) == FAR
+
+
+## A stick's press from far, at its crouch's end: still out and under its strike dwell it holds the crouch, and held to
+## the dwell he plants, as from the middle band. Let go sooner and it flies. True when the tick is spent here.
+static func _farStickPlant(S: SimState, f, req: int, left: int) -> bool:
+	if (req & (CHARGE | SNAP)) != 0 or not _plantsFar(S, f) or not DirStick.pending(f) or f.input == null or not f.input.rsHeld:
+		return false
+	if DirStick.heldFor(S, f) < SimInputData.ti(["strike", "dwell"], 12):
+		DirInterrupt.si(f, DirInterrupt.APPR_WIND, 1)
+		DirInterrupt.si(f, DirInterrupt.APPR_LEFT, left + 1)
+		return true
+	DirInterrupt.si(f, DirInterrupt.APPR_LEFT, 0)
+	DirInterrupt.si(f, DirInterrupt.APPR_WIND, 0)
+	DirBrawl.plantAnswer(S, f, DirInterrupt.gi(f, DirInterrupt.APPR_TICK), 2, (req >> 2) & 3)
+	return true
 
 
 # ---------------------------------------------------------------- once a live tick
@@ -995,6 +1068,8 @@ static func tick(S: SimState) -> void:
 			f.vx = 0.0
 			f.vy = 0.0
 			if wind == 0:
+				if _farStickPlant(S, f, req, left):
+					continue
 				if DirInterrupt.grabChargeOn() and DirBrawl.stickWaits(S, f):
 					DirInterrupt.si(f, DirInterrupt.APPR_WIND, 1)   # grabCharge 2d: a stick under its dwell holds the crouch
 					DirInterrupt.si(f, DirInterrupt.APPR_LEFT, left + 1)
@@ -1073,6 +1148,12 @@ static func drop(S: SimState, f, why: String, cause: String = "") -> void:
 	DirInterrupt.si(f, DirInterrupt.APPR_WIND, 0)
 	f.rush = null
 	DirBrawl.gcLanded(f)
+	# The stick's flight stopped on the way (press.padAnswers): its request ends here and says what stopped it, so it never
+	# lapses "late" afterwards. His own dodge or guard ends it without a word.
+	# (His rival's signature is left out: that flick is kept and goes on his first free tick, gauntlet-plan.md section 5.)
+	if DirBlast.padAnswers(f) and DirStick.pending(f) and S.game.ko == null and cause != "his signature":
+		var own: bool = cause == "another attack" or (f.input != null and (f.input.dodge or f.input.guardPress or f.input.rsCancel))
+		DirStick.requestEnd(S, f, "" if own else "taken", true)
 	SimEvents.feed(S, f.name + " APPROACH ENDS", why)
 
 

@@ -200,6 +200,28 @@ func start_joins(dev: int) -> bool:
 	return joinable()
 
 
+## Back on its own opens and closes the button page (pad_answers). The host hands every pad button here, a menu open or not,
+## and shows the page when this says true: on the release of a Back that no chord used (Back with a direction is a target
+## action, Back with RB is "report this"), and never for the Back that brings a second player in.
+var _page_back: Dictionary = {}   # device -> Back is down: whether it is still its own
+var _page_rb: Dictionary = {}     # device -> RB is down
+
+
+func page_press(dev: int, name: String, down: bool) -> bool:
+	if name == "back":
+		if down:
+			_page_back[dev] = SimInputData.pad_answers_on() and not start_joins(dev) and not bool(_page_rb.get(dev, false))
+			return false
+		var open: bool = bool(_page_back.get(dev, false))
+		_page_back.erase(dev)
+		return open
+	if name == "rb":
+		_page_rb[dev] = down
+	if down and _page_back.has(dev):
+		_page_back[dev] = false
+	return false
+
+
 ## Slots to make human (the host toggles the AI off) and slots to hand back to the AI; each call drains its list.
 func take_joins() -> Array:
 	var j: Array = _joins.duplicate()

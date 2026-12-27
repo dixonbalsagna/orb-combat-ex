@@ -390,11 +390,12 @@
     "juggle": {
       "type": "object",
       "description": "Game Design's rulings-2026-12-20.md section 2, the core's side (sim/core/juggle.gd): the switch, and the broken body's hang, rebound and slam. Combat tunes the numbers; the director's keys join this block with their own grant.",
-      "required": ["enabled", "hangGrav", "hangTicks", "paceFloor", "reboundKeep", "slam", "send", "stickUpRiseDeg", "stickDownRiseDeg", "coneDeg", "popBh", "popRiseDeg", "plannerShare", "windowTicks", "rehitMul", "capBlows", "capTicks", "bounceBh", "ground"],
+      "required": ["enabled", "hangGrav", "hangTicks", "fullPaceFrom", "paceFloor", "reboundKeep", "slam", "send", "stickUpRiseDeg", "stickDownRiseDeg", "coneDeg", "popBh", "popRiseDeg", "plannerShare", "windowTicks", "rehitMul", "capBlows", "capTicks", "bounceBh", "ground"],
       "properties": {
         "enabled": { "type": "boolean" },
         "hangGrav": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
         "hangTicks": { "type": "integer", "minimum": 0, "maximum": 240 },
+        "fullPaceFrom": { "type": "number", "minimum": 0, "maximum": 6000, "description": "units a second: with the body hit on, a send whose own speed is this or more is never slowed by the hang; 0: every send is" },
         "paceFloor": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
         "reboundKeep": { "type": "number", "minimum": 0, "maximum": 1 },
         "send": {

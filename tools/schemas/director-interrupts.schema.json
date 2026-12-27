@@ -415,7 +415,7 @@
             "inPlace": {
               "type": "object",
               "properties": {
-                "bands": {"type": "array", "items": {"enum": ["mid"]}},
+                "bands": {"type": "array", "items": {"enum": ["mid", "far"]}},
                 "holdPastCrouch": {"type": "boolean"},
                 "moveMul": {"type": "number", "minimum": 0, "maximum": 1},
                 "fullFlight": {"type": "object", "properties": {"reachBh": {"type": "number", "exclusiveMinimum": 0}, "maxTicks": {"type": "integer", "minimum": 1}}, "required": ["reachBh", "maxTicks"], "additionalProperties": false},
@@ -5331,6 +5331,10 @@
         },
         "refusedCue": {
           "type": "boolean"
+        },
+        "padAnswers": {
+          "type": "boolean",
+          "description": "true: no context press of a player's is silent (sim/director/blast.gd, padAnswers). A mine is laid at any distance unless its own blast could catch the one laying it before it arms, and A on a held guard with nothing to reverse or deflect is a plain A."
         },
         "refusedBurstTicks": {
           "type": "integer",

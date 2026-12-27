@@ -246,6 +246,8 @@ static func context(S: SimState, f) -> void:
 		return
 	var ex = S.dirS.ex
 	if ex != null and (ex.A == f or ex.D == f):
+		if padAnswers(f) and f.act.mode == 1 and not f.input.guard and minesOn():
+			DirExchange.refused(S, f, "close")   # locked with his rival: no mine, and the press says why
 		return
 	if f.input.guard:
 		_contextDeflect(S, f)
@@ -253,12 +255,25 @@ static func context(S: SimState, f) -> void:
 		layMine(S, f)
 
 
-## The context deflect (section 15.2): with guard held, the context press sets a deflect on the shot coming at him,
-## for deflect.context.ki and with no timing. It sends the shot off as a perfect block does, with none of its rewards.
-static func _contextDeflect(S: SimState, f) -> void:
-	var cd: Dictionary = data().get("deflect", {}).get("context", {})
-	if cd.is_empty() or f.state == "launched" or f.state == "down" or f.ki < float(cd.ki):
-		return
+## The switch press.padAnswers (Controls, 2026-12-26; off), for a player's fighter only: no context press is silent. A
+## mine is laid at any distance unless its own blast could catch him before it arms, and A on a held guard with nothing
+## to reverse or deflect is a plain A (DirInterrupt.bareA). The computer's presses are read as before.
+static func padAnswers(f) -> bool:
+	if f.ai != null:
+		return false
+	return bool(DirExchange.pressCfg().get("padAnswers", false)) if _padForce < 0 else _padForce == 1
+
+
+## A tool's force of press.padAnswers (net/tools/trial.gd): 1 on, 0 off, -1 the data's.
+static func setPadForce(v: int) -> void:
+	_padForce = v
+
+
+static var _padForce: int = -1
+
+
+## The soonest shot coming at f, or null.
+static func incomingFor(S: SimState, f):
 	var slot: int = S.fighters.find(f)
 	var best = null
 	for sh in S.shots:
@@ -266,7 +281,21 @@ static func _contextDeflect(S: SimState, f) -> void:
 			continue
 		if best == null or sh.left < best.left:
 			best = sh
+	return best
+
+
+## The context deflect (section 15.2): with guard held, the context press sets a deflect on the shot coming at him,
+## for deflect.context.ki and with no timing. It sends the shot off as a perfect block does, with none of its rewards.
+static func _contextDeflect(S: SimState, f) -> void:
+	var cd: Dictionary = data().get("deflect", {}).get("context", {})
+	if cd.is_empty() or f.state == "launched" or f.state == "down":
+		return
+	var best = incomingFor(S, f)
 	if best == null:
+		return
+	if f.ki < float(cd.ki):
+		if padAnswers(f):
+			DirExchange.refused(S, f, "no_energy")
 		return
 	var key: int = best.group if best.group != 0 else -best.id
 	if DirInterrupt.gi(f, DirInterrupt.CTX_SHOT) == key and DirInterrupt.gi(f, DirInterrupt.CTX_DEFL) == best.deflected:
@@ -280,18 +309,23 @@ static func _contextDeflect(S: SimState, f) -> void:
 ## The mine (section 15.5; interrupts.json blast.mine): laid where he is, hovering, or resting on the ground when he
 ## stands on it. It costs mine.ki. The core holds the cap, the gap between mines, the arming, the trigger, the blast
 ## and the chain (data/fight/shots.json, the kind's mine block). Inside shoveWithinBh of the rival the press is the
-## energy shove's, which is not built: nothing happens.
+## energy shove's, which is not built: nothing happens. With press.padAnswers a player's mine is laid at any distance,
+## and refused only where another mine's blast could set it off before it arms (_chainReaches).
 static func layMine(S: SimState, f) -> void:
 	if not minesOn() or (f.state != "free" and f.state != "charging") or DirBands.pending(f):
 		return
 	var m: Dictionary = data().mine
-	if DirBands.dist(f, SimRoster.opp(S, f)) <= float(m.shoveWithinBh) * DirInterrupt.BH:
+	var pad: bool = padAnswers(f)
+	if not pad and DirBands.dist(f, SimRoster.opp(S, f)) <= float(m.shoveWithinBh) * DirInterrupt.BH:
 		return
 	if f.ki < float(m.ki):
 		if f.ai == null:
 			SimFx.banner(S, "NEED " + SimMathx.jstr(float(m.ki)) + " KI", "#9fb4ff", 0.6)
 		return
 	var grounded: bool = f.y - WorldWater.floorAt(S, f.x) <= float(m.groundWithinBh) * DirInterrupt.BH
+	if pad and _chainReaches(S, f, String(m.kind), grounded):
+		DirExchange.refused(S, f, "close")
+		return
 	var sh = SimShots.fire(S, S.fighters.find(f), String(m.kind), {"ground": grounded})
 	if sh == null:
 		SimFx.cue(S, f, "mine_refused", "", "")   # the cap on live shots, or too near another mine: the press is spent
@@ -300,6 +334,22 @@ static func layMine(S: SimState, f) -> void:
 	DirInterrupt.si(f, DirInterrupt.BLAST_AT, S.tick)
 	SimFx.cue(S, f, "mine_lay", "", "")
 	SimEvents.feed(S, f.name + " LAYS A MINE", "on the ground" if grounded else "hovering")
+
+
+## Whether a mine laid here lies within another's chain radius: that one going off is the only thing that sets off a
+## mine not yet armed (SimShots.trip), so the only way its own blast could catch the one laying it before it arms.
+static func _chainReaches(S: SimState, f, kind: String, grounded: bool) -> bool:
+	for q in S.shots:
+		if q.mode != SimShots.MINE or q.dead:
+			continue
+		var md: Dictionary = SimShots.kinds[kind]
+		var y: float = WorldTerrain.groundY(S, f.x) + md.r if grounded else f.y + SimShots.chest
+		var dx: float = SimWrap.sdx(f.x, q.x)
+		var dy: float = q.y - y
+		var cr: float = md.mine.chainR
+		if dx * dx + dy * dy <= cr * cr and absf(q.z - f.z) <= cr:
+			return true
+	return false
 
 
 ## A mine's blast has reached f, who is not its owner (the core gives the owner his own share). It cannot be dodged

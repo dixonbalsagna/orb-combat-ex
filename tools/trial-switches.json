@@ -927,6 +927,24 @@
       "path": ["bystanders", "warnBh"],
       "from": 0,
       "to": 8
+    },
+    {
+      "id": "pad_answers",
+      "what": "LB with A on a guard, with nothing to turn back or knock aside, is an ordinary A. RB with A lays a mine at any distance. With the push-twice stick setting, a quick flick is still a plain strike.",
+      "owner": "Controls (docs/controls/pending/pad-answers)",
+      "file": "data/director/interrupts.json",
+      "path": ["press", "padAnswers"],
+      "from": false,
+      "to": true,
+      "more": [
+        { "file": "data/input/timing.json", "path": ["switches", "padAnswers"], "from": false, "to": true },
+        {
+          "file": "ui/data/options.json",
+          "path": ["options", "strike_style", "help"],
+          "from": "Hold: push the strike stick out to charge a strike and let it go to throw. Toggle: push to start the charge and push again to throw.",
+          "to": "Hold: push the strike stick out to charge a strike and let it go to throw. Toggle: flick to strike. Keep it pushed to charge; push again to throw."
+        }
+      ]
     }
   ]
 }

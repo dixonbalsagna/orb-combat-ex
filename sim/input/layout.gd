@@ -579,7 +579,7 @@ func set_mode_style(s: String) -> void:
 func _is_attack(c: String) -> bool:
 	for b in _single.get(c, []):
 		var a: String = str(b["action"])
-		if a == "light" or a == "heavy" or a == "signature":
+		if a == "light" or a == "heavy" or a == "signature" or a == "context":
 			return true
 	return false
 
@@ -674,7 +674,7 @@ func _real_press(c: String) -> bool:
 		_down[c] = true   # contact bounce: the same press, no new edge
 		_as[c] = "base"
 		for b in _single[c]:
-			if b["layer"] == null and b["gesture"] == null and (str(b["action"]) == "light" or str(b["action"]) == "heavy"):
+			if b["layer"] == null and b["gesture"] == null and (str(b["action"]) == "light" or str(b["action"]) == "heavy" or str(b["action"]) == "context"):
 				_hold_add(str(b["action"]), c)   # the level goes on without a gap
 		return true
 	_down[c] = true

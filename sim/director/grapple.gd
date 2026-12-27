@@ -224,7 +224,7 @@ static func tick(S: SimState, ex) -> void:
 	var c: Dictionary = cfg()
 	for f in [ex.A, ex.D]:
 		var o = ex.D if f == ex.A else ex.A
-		if _g(f, MODE) == 0 and _g(o, MODE) != 2 and f.stunTicks <= 0 and f.input.context and not f.input.guard and f.act.mode != 1:
+		if _g(f, MODE) == 0 and _g(o, MODE) != 2 and f.stunTicks <= 0 and f.input.context and (not f.input.guard or DirInterrupt.bareNow(S, f)) and f.act.mode != 1:
 			if _g(o, MODE) == 1:
 				_s(f, VOID, 1)   # an A in the rival's tell is early: it voids his tech
 				_cue(S, f, o, "grapple_stray", "early")

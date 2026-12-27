@@ -1078,6 +1078,10 @@
           "type": "boolean",
           "description": "Set together with the director's flickKeep (data/director/stick.json): the director holds a flick it cannot start yet, quietly, up to 90 ticks, so the hub waits strike.refuseTicksKept instead of strike.refuseTicks before it calls a stick request unanswered (docs/controls/flick-kept.md). Off: refuseTicks, as before."
         },
+        "padAnswers": {
+          "type": "boolean",
+          "description": "The input half of the trial row pad_answers (data/director/interrupts.json press.padAnswers is the other): with the push-twice strike style, a right-stick push back at rest within strike.dwell is the plain strike; only a push kept out past it stays charged until the next push."
+        },
         "dashHandover": {
           "type": "boolean",
           "description": "LT's dash is on from the press tick and only while LT is held (docs/controls/dash-handover.md; Game Design's ruling of 2026-11-08, section c): the intent's dash is true on the press tick and stays true while the control is down (the stance still LT's), and ends the tick it is let go of. Before, a press gave a free 12-tick lunge (dodge.lungeTicks) whatever the release, so a tap was a 12-tick dash, which would be a leap once the dash is fast at any range. The sprint bit still starts at tapHold.holdStart. A tap is the slip (the dodge edge, unchanged). Off."

@@ -266,6 +266,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 		var is_toggle: bool = it.has("action") and str(styles.get("strike" if str(it["action"]).begins_with("strike") else str(it["action"]), "hold")) == "toggle"   # this player's guard, power, manoeuvre or energy is a toggle: the page says so
 		if is_toggle and it.has("text_toggle"):
 			text = str(it["text_toggle"])
+		if is_toggle and it.has("action") and str(it["action"]) == "strike" and UiButtons.on("pad_answers"):
+			text = UiData.t("prompt.howto_strike_answers")   # with press.padAnswers a flick is a plain strike whatever the Strike style, so the push-twice line says both (the switch is in Combat's button table)
 		if it.has("text_own_ending") and UiData.own_ending():
 			text = str(it["text_own_ending"])   # your own full-charge blow can end a match (Encounter's switch): the page has no opening to read, so it says so whenever the switch is on
 		if it.has("action") and UiStance.three() and ["heavy", "signature"].has(str(it["action"])):

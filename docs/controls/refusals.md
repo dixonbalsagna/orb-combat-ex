@@ -15,6 +15,7 @@ The pad's knock is the existing `stick_refused` kind (two dull knocks on the low
 | `block_lockout` | Block cooling | **Encounter / Combat** | the perfect block's anti-mash lockout held the press |
 | `no_energy`, `hit`, `too_late`, `replaced`, `no_reach`, `answered`, `dodged`, `cancelled`, `not_yours`, `busy` | No energy, Hit, ... | Encounter (the texts its `stick_refused` cue already carries: `ki`, `taken`, `late`, `replaced`, `chase`, `answered`, `dodged`, `cancel`, `refused`, a state number) | mapped by `SimHaptics.refusal_code(text)` |
 | `horde_sig`, `horde_grab` | Not now | **Encounter** (the horde, first size) | the signature or the stick's beam pressed in a horde match, and the grab: refused in that size. The cues: `press_refused` (source the code) for the signature and the grab; for the stick's beam `press_refused` and `stick_refused` both, source `horde_sig` (one knock: the second falls inside the slot's 80 ms gap). **No word of their own yet:** UI has no `prompt.refuse_horde_sig` or `_grab`, so they are silent on screen and counted (`refusal_unread_<code>`), until UI and Legal give them one |
+| `steering` | Steering away | **Encounter** | a right-stick flick while the left stick is held away from the rival, out of reach (`press.padAnswers`) |
 | `other` | Not now | Controls | a text the table does not know |
 
 The words are suggestions (`SimHaptics.refusal_word(code)`); UI owns the final strings and how many times a word shows.

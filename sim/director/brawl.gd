@@ -3250,7 +3250,14 @@ static func inPlaceTick(S: SimState, f) -> void:
 	var most: int = int(ch.maxTicks)
 	if kept:
 		most = (1 << 30) if DirBeamMove.strikeOn() else int(DirStick.cfg().autoGoTicks)   # as in the brawl it left: with the stages on, a hold never goes by itself
-	if held and n < most:
+	if held and (k & GC_STEER) != 0 and (SimWell.heldAway(f, o) or DirBands.band(f, o) != DirBands.CLOSE):
+		# press.padAnswers: he never let go, so it never goes by itself while he steers away (it waits, as a held X or Y does);
+		# with the left stick back it goes, as they do
+		if SimWell.heldAway(f, o) or DirStick.heldFor(S, f) < SimInputData.ti(["strike", "dwell"], 12):
+			return
+	elif held and n < most:
+		return
+	if (k & GC_STEER) != 0 and _steerEnd(S, f, o):
 		return
 	var full: bool = n >= most or ((n >= int(ch.fullTicks)) if kind == 1 else DirBeamMove.fullNow(f))
 	_ipEnd(f)
@@ -3285,6 +3292,25 @@ static func inPlaceTick(S: SimState, f) -> void:
 		_gcS(f, GC_IPK, 2 | GC_BGO | ((S.tick + 1) << 9))   # the stick's planted charge on its way in: so what stops it can be named (gcStopped). Nothing else reads it: begin() takes it off
 
 
+## press.padAnswers: the release of a charge planted by a push made while he steered away. Steering away
+## still and out of reach: under the dwell it was a flick, refused with no strike ("Steering away"); past it the charge is
+## thrown where he stands and meets nothing, with no flight and no turn. Otherwise (the left stick back, or the rival come
+## into reach) it goes as any planted charge does.
+static func _steerEnd(S: SimState, f, o) -> bool:
+	if not SimWell.heldAway(f, o) or DirBands.band(f, o) == DirBands.CLOSE:
+		return false
+	if DirStick.heldFor(S, f) < SimInputData.ti(["strike", "dwell"], 12):   # live ticks: a hit-stop doesn't make a flick a hold
+		DirStick.requestEnd(S, f, "steering", false)
+		_ipLost(S, f, 0, "taken back")
+		SimFx.cue(S, f, "charge_drop", "", "")
+		SimEvents.feed(S, f.name + " STEERING AWAY", "a flick: no strike")
+	else:
+		_ipLost(S, f, 4, "reach")
+		SimFx.cue(S, f, "charge_drop", "reach", "")
+		SimEvents.feed(S, f.name + " THROWS IT WHERE HE STANDS", "let go while steering away: it meets nothing")
+	return true
+
+
 ## grabCharge C5 (outlivesBrawl): the brawl's ends that are no blow, send or set piece of their own: the rival's flight strike, signature,
 ## Driver, boost-away (left) or burst, the pair apart or walking apart, an idle brawl, a zip, a beam. A blow, a send, a set piece, a KO
 ## never come here. His own action ends the charge as it starts (inPlaceTick, gcOwnAction).
@@ -3294,6 +3320,7 @@ const GC_BGO: int = 128     # GC_IPK, not in place: a B let go outside a brawl, 
 const GC_BFULL: int = 256   # ... let go full
 const GC_CHASE: int = 16    # GC_IPK, with GC_BRAWL (a charge in place from the middle band has its press-log entry there): let go in a brawl he then left, and it goes after him
 const GC_LEFT: int = 32     # ... and he left by a dodge
+const GC_STEER: int = 512   # in place only (above it, a release's tick): planted by a push made while he steered away (press.padAnswers)
 const GC_CHASES: Array = ["flight", "left", "apart", "walk", "idle", "zip"]   # how he leaves, for a blow that goes after him
 const GC_BEATS: Dictionary = {"burst": "his burst", "signature": "his signature", "beam": "beam"}   # ... and what beats it as the brawl ends
 static var _gcHanding: bool = false   # a charge being handed in (_gcHandIn), for _throw, in one call stack

@@ -357,6 +357,15 @@ static func rings_on() -> bool:
 	return right_stick_on() and (SimRings.enabled() if ringsForce < 0 else ringsForce == 1)
 
 
+## The input half of pad_answers (the director's is data/director/interrupts.json press.padAnswers): with the push-twice strike style,
+## a push back at rest within the flick's time (strike.dwell) is the plain strike, as with the hold style. switches.padAnswers, off.
+static var padAnswersForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on
+
+
+static func pad_answers_on() -> bool:
+	return bool(t(["switches", "padAnswers"], false)) if padAnswersForce < 0 else padAnswersForce == 1
+
+
 ## A preset with its `tauntBindings` and `viewBindings` joined while their switches are on, as `_with_target` does.
 static func _with_dpad(p: Dictionary) -> Dictionary:
 	var keys: Array = []

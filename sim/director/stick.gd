@@ -309,6 +309,12 @@ static func requestEnd(S: SimState, f, why: String, queue: bool) -> void:
 		SimFx.cue(S, f, "stick_refused", NAMES[dir], why)
 
 
+## The pad hears that a push planted while he steers away (DirBands.farPressNow) was answered: it charges.
+static func heard(S: SimState, f) -> void:
+	var p: int = _g(f, ST_PEND)
+	SimFx.cue(S, f, "stick_start", NAMES[p & 7], str(((p >> 3) & 511) - 1))
+
+
 ## How far a carried charge let go outside a brawl reaches past striking distance, in body heights: what a hold let go in a brawl does (_release): chargeClose's firstBh at stage 2 and fullBh at 3, its level's own reach below.
 static func carryReach(S: SimState, f) -> float:
 	var l: int = _payable(f, _strikeLvl(S, f, f.input) if (f.input.rsRelease or DirBeamMove.strikeOn()) else int(_reader().level_at(heldFor(S, f))))

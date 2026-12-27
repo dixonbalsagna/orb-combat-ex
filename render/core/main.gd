@@ -1947,6 +1947,9 @@ var _pad_stick_right: Dictionary = {}   # device -> the right stick (the strike 
 
 
 func _pad_event(e: InputEvent) -> void:
+	# Back alone: UI's button page, over a menu or not (Controls' hub.page_press; harmless until UI's call is here). Deferred, so the hub has the release first.
+	if e is InputEventJoypadButton and host.hub.page_press(e.device, SimInputNames.PAD_BUTTONS.get(e.button_index, ""), e.pressed) and ui_hud.has_method("buttons_page_toggle"):
+		ui_hud.call_deferred("buttons_page_toggle")
 	if ui_hud.is_overlay_open():
 		# A dropped controller is back and UI's pause card waits for its first press (ui_hud.pad_returned, job 14): that press goes to the hub, which gives the controller its slot, and then the card closes
 		# (pad_claimed), so nobody plays a moment against the computer. A pad that already holds a slot is the HUD's, as for any pause.

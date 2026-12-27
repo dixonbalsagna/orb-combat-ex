@@ -228,6 +228,7 @@ func _run() -> void:
 	await _held_true_rules()
 	await _back_whole_rules()
 	await _pad_page_rules()
+	_howto_answers_rules()
 	await _rematch_card_rules()
 	await _light_rules()
 	await _horde_ui_rules()
@@ -1942,6 +1943,26 @@ func _rematch_card_rules() -> void:
 	for f in was:
 		UiData.set_feature(f, was[f])
 	UiData.set_name_mode(was_mode)
+
+
+## How to play's short Controls page follows pad_answers: a player with the strike stick on Toggle reads that a flick strikes and a push that is kept charges.
+func _howto_answers_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var line := func(style: String) -> String:
+		var n: int = UiHowto.pages_for(false).size()
+		for p in range(n):
+			for rec in UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, p, "xbox", 0, "arena", "neutral", {"styles": {"strike": style}})["items"]:
+				if str((rec["item"] as Dictionary).get("action", "")) == "strike":
+					return " ".join(PackedStringArray(rec.get("lines", [])))
+		return ""
+	UiData.set_feature("pad_page", false)
+	UiData.set_feature("pad_pad_answers", false)
+	var was: Array = [line.call("hold"), line.call("toggle")]
+	UiData.set_feature("pad_pad_answers", true)
+	var is_now: Array = [line.call("hold"), line.call("toggle")]
+	_ok(str(was[1]).contains("push to charge") and is_now[0] == was[0] and str(is_now[1]).contains("keep it pushed"), "how to play: the short page's strike line follows pad_answers on Toggle, and only there (%s)" % str(is_now))
+	for k in ["pad_page", "pad_pad_answers"]:
+		UiData.set_feature(k, held.get(k))
 
 
 func _pad_page_rules() -> void:

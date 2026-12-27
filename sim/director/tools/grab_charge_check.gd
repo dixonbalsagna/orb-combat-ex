@@ -1943,7 +1943,7 @@ func _init() -> void:
 		var thrown: int = 0
 		for en in went.ends:
 			thrown += 1 if int(en[1]) == 1 else 0
-		var wind: bool = isB or bool(lh[1])   # (the stick's planted charge arrives as its request does, a light's press: it has no wind-up to end)
+		var wind: bool = isB or bool(lh[1]) or bool(DirExchange.pressCfg().get("padAnswers", false))   # (the stick's planted charge arrives as its request does, a light's press, with no wind-up to end; with press.padAnswers it arrives as a heavy, and has one)
 		ok(bool(went.ip) and float(went.hit) > 0.0 and thrown == (1 if wind else 0) and (went.ends as Array).size() == thrown, "%s, let go in reach of him: thrown, it lands %.1f, and nothing is called lost (%s)" % [who, float(went.hit), str(went.ends)])
 	var farR: Dictionary = _lose("b", false, "far")
 	ok((farR.ends as Array).size() == 1 and int(farR.ends[0][1]) == 1, "B let go full from past the middle band flies in as the far charge, and is thrown (%s)" % str(farR.ends))

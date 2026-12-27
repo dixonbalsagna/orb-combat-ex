@@ -68,7 +68,8 @@
     "targetActions": false,
     "targetClicks": false,
     "dpadTaunts": false,
-    "partnerView": false
+    "partnerView": false,
+    "padAnswers": false
   },
   "target": {
     "_note": "The four target actions (switches.targetActions; docs/controls/target-actions.md). keepStickTicks: a press of a target action from a pad keeps the move stick's last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter).",

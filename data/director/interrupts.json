@@ -88,7 +88,7 @@
     "grab": {"reachAtPress": "catchOnly", "missLockout": false, "fullChargeProof": true},
     "charge": {
       "full": "lastReachableStage", "fullStoppedBy": ["heavy", "launcher", "beam"], "sweetTicks": 6, "sweetReachBh": 0.5,
-      "inPlace": {"bands": ["mid"], "holdPastCrouch": true, "moveMul": 0.5, "fullFlight": {"reachBh": 12.5, "maxTicks": 14}, "beforeFull": "lunge", "pastBand": "farCharge", "stickPlantAtDwell": true},
+      "inPlace": {"bands": ["mid", "far"], "holdPastCrouch": true, "moveMul": 0.5, "fullFlight": {"reachBh": 12.5, "maxTicks": 14}, "beforeFull": "lunge", "pastBand": "farCharge", "stickPlantAtDwell": true},
       "heavyWindOnArrival": true,
       "outlivesBrawl": true
     }
@@ -648,6 +648,7 @@
     "skipOpenCool": true,
     "ackQueued": true,
     "refusedCue": true,
+    "padAnswers": false,
     "refusedBurstTicks": 2,
     "capTicks": 6,
     "setPieceCapTicks": 12,

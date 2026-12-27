@@ -649,6 +649,11 @@ static func rf_locked() -> bool:
 static var rf_net_lock: bool = false
 
 
+## What a check forced a row of the button table to (the key "pad_<id>"), or null. Read only: no other file reaches into the store (the package check, RL-374, RL-508).
+static func pad_override(id: String):
+	return _feature_override.get("pad_" + id)
+
+
 ## Override a flag for this run (tests and demos); pass null to clear the override.
 static func set_feature(key: String, value) -> void:
 	_feature_memo.clear()

@@ -98,6 +98,9 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				DirBeamSpace.setForce(v)
 			"grab_charge":
 				DirInterrupt.setGrabChargeForce(v)
+			"pad_answers":
+				DirBlast.setPadForce(v)   # Controls' press.padAnswers (data/director/interrupts.json): a player's context press is never silent, duels and Pile-On alike
+				SimInputData.padAnswersForce = v   # ... and its input half (data/input/timing.json switches.padAnswers)
 			"own_ending":
 				DirExchange.setOwnForce(v)
 			"landmark_swing":

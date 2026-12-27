@@ -120,7 +120,7 @@ func _hub_settings() -> void:
 	hub.set_strike_style("toggle", 0)
 	hub.pad_stick_right(3, 1.0, 0.0)
 	var held_after_rest: bool = false
-	for t in range(8):
+	for t in range(20):   # past strike.dwell: with switches.padAnswers a quicker push throws at once
 		hub.intent(0)
 		hub.consumed()
 	hub.pad_stick_right(3, 0.0, 0.0)

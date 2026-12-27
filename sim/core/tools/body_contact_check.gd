@@ -18,6 +18,7 @@ var failed: int = 0
 var checks: int = 0
 var negative: bool = false
 var _bases: Dictionary = {}   # with the launch's pace or without -> [state, snapshot]
+var _roofAt: Array = []      # _roof's answer: the same world every time
 
 
 func _init() -> void:
@@ -32,7 +33,7 @@ func _init() -> void:
 			only = Array(a.substr(7).split(","))
 	SimBodyHit._ensure()
 	var rows: Array = [["head", _head], ["friends", _friends], ["graze", _graze], ["big", _big], ["swept", _swept], ["fast", _fast], ["placed", _placed], ["seam", _seam], ["swap", _swap],
-		["chain", _chain], ["slam", _slam], ["launched", _launched], ["paced", _paced], ["least", _leastRow], ["rewind", _rewind], ["off", _off], ["still", _still], ["listed", _listed], ["run", _run_row]]
+		["chain", _chain], ["slam", _slam], ["launched", _launched], ["paced", _paced], ["least", _leastRow], ["rewind", _rewind], ["off", _off], ["still", _still], ["listed", _listed], ["fastsend", _fastSend], ["run", _run_row]]
 	if negative:
 		rows = [["swept", _swept]]
 	if cost:
@@ -429,6 +430,111 @@ func _still() -> void:
 	f.state = "free"
 	f.rush = SimState.Rush.new()
 	_ok(not SimBodyHit.flying(f), "a body on a rush, as on its way in, is no mover")
+
+
+## A square standing building, 200 or more high and 130 or more wide, with nothing within 40 of its roof's height for the
+## 500 units before its left face and a flat roof behind the face: [index, the face's x, the roof's height] or [].
+func _roof(S: SimState) -> Array:
+	if not _roofAt.is_empty():
+		return _roofAt
+	for i in range(S.buildings.size()):
+		var b = S.buildings[i]
+		if not b.alive or not SimBox.square(b) or b.w < 130.0 or WorldStructures.curH(b) < 200.0:
+			continue
+		var face: float = SimWrap.wrap(b.x - b.w * 0.5)
+		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+		var clear: bool = true
+		var d: float = -500.0
+		while clear and d < 0.0:
+			clear = SimJuggle._surface(S, SimWrap.wrap(face + d), SimConst.CEILING, b.z) < top - 40.0
+			d += 20.0
+		for k in [5.0, 65.0, 125.0]:
+			clear = clear and absf(SimJuggle._surface(S, SimWrap.wrap(face + k), SimConst.CEILING, b.z) - top) < 1.0
+		if clear:
+			_roofAt = [i, face, top]
+			break
+	return _roofAt
+
+
+## The mover put `along` units past a roof's face (under 0: short of it) and `above` its top, and sent at vx, or {}.
+func _atRoof(vx: float, along: float, above: float) -> Dictionary:
+	var c := _scene()
+	var S: SimState = c.S
+	var q := _roof(S)
+	if q.is_empty():
+		return {}
+	var M = c.M
+	M.x = SimWrap.wrap(q[1] + along)
+	M.y = q[2] + above
+	M.z = S.buildings[q[0]].z
+	SimJuggle.send(S, M, vx, 0.0, 0.0, {"by": S.fighters[0]})
+	S.out.fx.clear()
+	return c
+
+
+## A standing enemy `ahead` units along the mover's way, at the height the mover's arc has there.
+func _inWay(c: Dictionary, ahead: float):
+	var T = _stand(c, 1, 2.0)
+	var t: float = ahead / maxf(1.0, absf(c.M.jug.vx))
+	T.x = SimWrap.wrap(c.M.x + ahead)
+	T.y = c.M.y - 0.5 * c.M.jug.g * t * t
+	T.z = c.M.z
+	return T
+
+
+## A send of fullPaceFrom or more is never slowed with the body hit on (Game Design, rulings-2026-12-20.md section 2,
+## "Into the pack"). The scene has a roof 16 ticks ahead of a body at 1,800, where the hang runs its clock at 16 / hangTicks.
+func _fastSend() -> void:
+	var jd: Dictionary = SimJuggle.data()
+	var full: float = float(jd.get("fullPaceFrom", 0.0))
+	var hang: float = SimJuggle.num("hangTicks", 40.0)
+	var slowed: float = maxf(16.0 / hang, SimJuggle.num("paceFloor", 0.25))
+	_ok(full > 0.0 and full <= float(SimBodyHit._d.get("least", {}).get("air", 0.0)), "no send that could bowl is slowed: fullPaceFrom %.0f is at or under the least speed in the air" % full)
+	var probe := _atRoof(1800.0, -465.0, 18.0)
+	_ok(not probe.is_empty(), "a roof with clear ground before it")
+	if probe.is_empty():
+		return
+	for row in [0.0, full]:   # as the hang alone has it, then with the data's row
+		jd["fullPaceFrom"] = row
+		var hits: int = 0
+		var k: float = 0.0
+		var shown: float = 0.0
+		for i in range(10):
+			var c := _atRoof(1800.0, -465.0, 18.0)
+			k = c.M.jug.k
+			shown = c.M.vx
+			var T = _inWay(c, 100.0 + 30.0 * i)
+			hits += 1 if not _go(c.S, 14, c.M).filter(func(x): return x.m == c.M and x.t == T).is_empty() else 0
+		if row == 0.0:
+			_ok(absf(k - slowed) < 0.001 and hits == 0, "without the row, the roof 16 ticks off slows a send of 1,800 to %.2f and it bowls nobody (%.2f, %d of 10)" % [slowed, k, hits])
+		else:
+			_ok(k == 1.0 and absf(shown - 1800.0) < 1.0, "with it, a body sent at 1,800 toward that roof shows its full speed (%.0f)" % shown)
+			_ok(hits >= 9, "and hits an enemy in its way 9 times in 10 (%d of 10)" % hits)
+	jd["fullPaceFrom"] = full
+	var blow := _atRoof(390.0, 5.0, 20.0)   # a juggle's blow, landing on the roof in under the hang
+	var bk: float = blow.M.jug.k
+	var B = _inWay(blow, 80.0)
+	var none: bool = _go(blow.S, 20, blow.M).filter(func(x): return x.t == B).is_empty()
+	jd["fullPaceFrom"] = 0.0
+	var as0: float = _atRoof(390.0, 5.0, 20.0).M.jug.k
+	jd["fullPaceFrom"] = full
+	_ok(bk < 1.0 and bk == as0, "a juggle blow under 400 is slowed as before (%.2f, %.2f without the row)" % [bk, as0])
+	_ok(none, "and bowls nobody")
+	var under: float = _atRoof(full - 1.0, 5.0, 5.0).M.jug.k
+	var over: float = _atRoof(full + 1.0, 5.0, 5.0).M.jug.k
+	_ok(under < 1.0 and over == 1.0, "a send just under the row is slowed, just over it isn't (%.2f, %.2f)" % [under, over])
+	var ks: Array = []
+	var hashes: Array = []
+	for row in [full, 0.0]:
+		jd["fullPaceFrom"] = row
+		var c := _atRoof(1800.0, -465.0, 18.0)
+		c.S.bodyHitOn = false
+		SimJuggle.send(c.S, c.M, 1800.0, 0.0, 0.0, {"by": c.S.fighters[0]})
+		ks.append(c.M.jug.k)
+		_go(c.S, 30)
+		hashes.append(SimHash.stateHash(c.S).gameplay)
+	jd["fullPaceFrom"] = full
+	_ok(ks[0] == ks[1] and ks[0] < 1.0 and hashes[0] == hashes[1], "with the body hit off the row is not read: the same pace (%.2f) and the same state" % ks[0])
 
 
 ## A whole stretch of a pack fight with the switch on: no seat struck, no speed gained, and the same state on a second run
