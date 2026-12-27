@@ -63,7 +63,7 @@ const LAND_AT: int = BASE + 11  # S.tick of his last blow thrown or landed (the 
 const RUN: int = BASE + 12      # his run against the rival, in quarters of a point (RUN_U): up a point for each blow he lands (half for a burst's, flurry.runBy.medium for a medium), down by the same for each that lands on him
 const BLOWS: int = BASE + 13    # blows he has thrown in this brawl
 const HOLD_AT: int = BASE + 14  # the live tick his heavy's press went down; 0 none
-const LAST_AT: int = BASE + 15  # S.tick of his last attack in this brawl: a press, or a blow of a held X (the idle clock's)
+const LAST_AT: int = BASE + 15  # S.tick of his last attack in this brawl: a press, or a blow of a held X that met him (the idle clock's)
 const GUT: int = BASE + 16      # bit 1: his last pick went to the gut (Legal's rule: no two blows running to the gut); bit 2: the pick before it did, for a blow that is lost before it lands
 const AI_NEXT: int = BASE + 17  # the AI: S.tick of its next choice
 const AI_LEFT: int = BASE + 18  # ... the lights left in its string; -1 after a guard: its next choice is an attack
@@ -1384,6 +1384,8 @@ static func contact(S: SimState, ex, b) -> void:
 		return
 	if wind:
 		_wEnd(S, f, kind, 1)
+	if bool(a.get("burst", false)) and f.input.lightHeld:
+		_s(f, LAST_AT, S.tick)   # X is still down and its blow met him, blocked or not: the idle clock starts again, or it runs out before the burst's last blow on a rival who presses nothing (section 3, 27 December). A miss doesn't start it, and it holds off nothing else
 	a.o["placed"] = true
 	ex.kind = "heavy" if kind == BIG else ("medium" if kind == MEDIUM else "light")   # the core reads the exchange's kind as the blow's weight
 	ex.sA = 0.0 if quiet(ex) else ex.A.stance   # a zipper has no guard in reach
@@ -4781,7 +4783,6 @@ static func _burstTick(S: SimState, ex, f, now: int) -> void:
 	var worth: float = float(bu.second) if n == 1 else float(bu.rate) * float(int(lands[n - 1]) - int(lands[n - 2]))
 	blowAt(S, ex, f, LIGHT, maxi(1, at - now), worth * _unit(), {"burst": n + 1, "flurry": true})   # burst: the blow's number in it, 2 to 8 (the press's own light was the first)
 	_s(f, BURST_N, n + 1)
-	_s(f, LAST_AT, S.tick)   # every blow of a held X is an attack, blocked or not: the idle clock starts again, as it does at the floor pace (section 3, 27 December). It holds off nothing else
 	if n + 1 > lands.size():
 		_burstEnd(S, f)
 		_s(f, X_LIVE, 0)
