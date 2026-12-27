@@ -314,13 +314,13 @@ static var drainOverride: int = -1   # tests only: 0 never draws a lake down (la
 
 
 ## No building stands under a lake (GB-011). The lakes are planned before the places are laid, and the trim of plan.gd (lakeMax) reaches only the places laid on the planet, so once the buildings and their pads are in
-## the records, every spill lake that holds water over one (at its centre or the middle of a side of its footprint) is drawn down to that ground. Lowering a spill lake only takes water away (it stays closed), so one
+## the records, every spill lake that holds water over one (anywhere on its footprint: w along the match's line, d across it; the centre, the ends, the corners and half way along) is drawn down to that ground. Lowering a spill lake only takes water away (it stays closed), so one
 ## pass is enough. Returns how many lakes were drawn down. Nothing with plans.lakeSpill off.
-static func drainUnder(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array) -> int:
+static func drainUnder(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, line: Array = []) -> int:
 	if not drainOn():
 		return 0
 	var drawn: Dictionary = {}
-	drainStep(S, P, buildings, dirs, 0, mini(buildings.size(), dirs.size()), drawn)
+	drainStep(S, P, buildings, dirs, 0, mini(buildings.size(), dirs.size()), drawn, line)
 	return drawn.size()
 
 
@@ -330,12 +330,13 @@ static func drainOn() -> bool:
 
 
 ## drainUnder's loop over buildings k0 to k1 (exclusive), `drawn` the lakes drawn down so far (by id): the stepped start reads a chunk of buildings a step, the whole function all of them at once.
-static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k0: int, k1: int, drawn: Dictionary) -> void:
+static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k0: int, k1: int, drawn: Dictionary, line: Array = []) -> void:   # line: the normal of the match's line, [] with none
 	var R: float = _R()
 	var F: WorldField.Field = WorldField.of(P)
 	for k in range(k0, k1):
 		var q: Array = dirs[k]
 		var half: float = 0.5 * float(buildings[k].w)
+		var deep: float = 0.5 * float(buildings[k].d)
 		var up: Array = [0.0, 0.0, 1.0] if absf(q[2]) < 0.9 else [1.0, 0.0, 0.0]
 		var ex: float = q[1] * up[2] - q[2] * up[1]
 		var ey: float = q[2] * up[0] - q[0] * up[2]
@@ -344,12 +345,21 @@ static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k
 		ex /= el
 		ey /= el
 		ez /= el
+		if not line.is_empty():   # the footprint lies along the match's line, as the building is drawn and met
+			var ax: float = line[1] * q[2] - line[2] * q[1]
+			var ay: float = line[2] * q[0] - line[0] * q[2]
+			var az: float = line[0] * q[1] - line[1] * q[0]
+			var al: float = sqrt(ax * ax + ay * ay + az * az)
+			if al >= 1.0e-9:
+				ex = ax / al
+				ey = ay / al
+				ez = az / al
 		var fx: float = q[1] * ez - q[2] * ey
 		var fy: float = q[2] * ex - q[0] * ez
 		var fz: float = q[0] * ey - q[1] * ex
-		for off in [[0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]]:
+		for off in [[0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0], [0.5, 0.0], [-0.5, 0.0]]:
 			var a: float = float(off[0]) * half / R
-			var b: float = float(off[1]) * half / R
+			var b: float = float(off[1]) * deep / R
 			var px: float = q[0] + ex * a + fx * b
 			var py: float = q[1] + ey * a + fy * b
 			var pz: float = q[2] + ez * a + fz * b

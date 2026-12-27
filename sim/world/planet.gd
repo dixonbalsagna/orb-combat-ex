@@ -1498,6 +1498,8 @@ static func sliceFor(seed: int, touch: int, standing: PackedByteArray = PackedBy
 		return _slices[key]
 	var P: Planet = make(seed)
 	var r: Dictionary = pick(P, touch, standing, relaxed)
+	if not r.ok and not relaxed:   # the looser minimums before the hand-made world: a match that asked for a planet gets it (SliceJob does the same)
+		r = pick(P, touch, standing, true)
 	if not r.ok:
 		return null
 	var S: Slice = readSlice(P, ringThrough(r.circle, SimConst.NC, side), r.T, standing)   # the arena's columns: the great circle itself at 4,800, else a ring through the touch-down
@@ -1525,6 +1527,7 @@ class SliceJob extends RefCounted:
 	var _T: Array = []
 	var _cand: Array = []
 	var _ci: int = 0
+	var _loose: bool = false   # the strict minimums found no ring: the candidates are read again with the looser ones (sliceFor does the same)
 	var _S = null
 	var _i: int = 0
 
@@ -1551,17 +1554,21 @@ class SliceJob extends RefCounted:
 				_ph = 1
 				left -= 1
 			elif _ph == 1:
+				if _ci >= _cand.size() and not relaxed and not _loose and not _cand.is_empty():
+					_loose = true
+					_ci = 0
 				if _ci >= _cand.size():
 					done = true   # no circle met the minimum: sliceFor's null (not memoised)
 					return true
 				var c: Dictionary = _P.c
 				var circ: Dictionary = _cand[_ci]
 				_ci += 1
-				var needC: int = int(c.relaxCities) if relaxed else int(c.minCities)
-				var needT: int = int(c.relaxTowns) if relaxed else int(c.minTowns)
+				var loose: bool = relaxed or _loose
+				var needC: int = int(c.relaxCities) if loose else int(c.minCities)
+				var needT: int = int(c.relaxTowns) if loose else int(c.minTowns)
 				var e: Dictionary = WorldPlanet.evalCircle(_P, circ, standing, needC, needT)
 				left -= 1 if e.get("skipped", false) else 2 * int(c.samples)
-				if WorldPlanet.meets(c, e, relaxed):
+				if WorldPlanet.meets(c, e, loose):
 					_S = WorldPlanet.readBegin(_P, WorldPlanet.ringThrough(circ, SimConst.NC, side), _T)
 					_i = 0
 					_ph = 2

@@ -769,7 +769,10 @@ class GenJob extends RefCounted:
 			return
 		var n: int = mini(gen.buildings.size(), gen.dirs.size())
 		var k1: int = mini(n, drainK + DRAIN_CHUNK)
-		WorldWaterRec.drainStep(S, P, gen.buildings, gen.dirs, drainK, k1, drawn)
+		var cu: Array = sl.circ.u
+		var cv: Array = sl.circ.v
+		var line: Array = [cu[1] * cv[2] - cu[2] * cv[1], cu[2] * cv[0] - cu[0] * cv[2], cu[0] * cv[1] - cu[1] * cv[0]]   # the normal of the line the match plays on
+		WorldWaterRec.drainStep(S, P, gen.buildings, gen.dirs, drainK, k1, drawn, line)
 		drainK = k1
 		if drainK >= n:
 			stage = 7
