@@ -51,7 +51,19 @@ func _init() -> void:
 			planet = int(a.substr(9))
 		elif a.begins_with("--touch="):
 			touch = int(a.substr(8))
-	var off: Array = _read(planet, touch, -1.0)
+	WorldPlacesTable.ignore = true   # towns drawn as ever: these rows test the lake rule, and the moved table keeps towns out of lakes before it is asked
+	var off: Array = []
+	var found: bool = false   # a planet and touch where towns do stand in lakes with the rule off
+	for pl in [planet, 3, 4, 5, 9, 11, 12, 1]:
+		for t in [touch, 1, 0, 2]:
+			off = _read(pl, t, -1.0)
+			if int(off[1]) >= 5 and float(off[2]) > 40.0:
+				planet = pl
+				touch = t
+				found = true
+				break
+		if found:
+			break
 	var on: Array = _read(planet, touch, 8.0)
 	print("      planet %d, touch %d: lakeMax off: %d buildings, %d in water over 1 (deepest %.0f); lakeMax 8: %d buildings, %d in water over 1 (deepest %.1f)" % [planet, touch, off[0], off[1], off[2], on[0], on[1], on[2]])
 	ok(int(off[1]) >= 5 and float(off[2]) > 40.0, "off: the towns stand in lakes (the fault: %d buildings, the deepest %.0f)" % [off[1], off[2]])

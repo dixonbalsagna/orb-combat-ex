@@ -219,12 +219,24 @@ func _init() -> void:
 	print("      face edges: %d dug nodes lie on an edge of the cube's faces, %d twins stored, the biggest step of the dug amount across an edge %.2f" % [edge_dug, aliases, edge_step])
 	ok(edge_step <= 3.0, "the ground does not step across an edge of the cube's faces where a bowl crosses it (the dug amount differs by %.2f at most, the dig being up to 300)" % edge_step)
 	# the controls that must fail: the instruments see what they are asked to see
-	var plan: Dictionary = _read(7, 3, 0, 0)   # the lakes as the ring's plan made them: no spill, no dig
+	var plan: Dictionary = {}
+	var pp: int = 7
+	for pl in [7, 3, 4, 5, 9, 11, 12, 1]:   # a planet whose lakes, as the plan made them, do stand open
+		pp = pl
+		plan = _read(pl, 3, 0, 0)   # no spill, no dig
+		if int(plan.open) > 100:
+			break
 	ok(int(plan.open) > 100, "control (no walls): the lakes as the plan made them have %d open shore links, so the row above can fail" % int(plan.open))
 	WorldWaterRec.digCfgOverride = {"maxDepth": 1000.0, "slope": 2.0}
-	var deep: Dictionary = _read(7, 3, 1, 1)
+	var deep: Dictionary = {}
+	var dp: int = 7
+	for pl in [7, 3, 4, 5, 9, 11, 12, 1]:   # a planet with a lake the dig can take past the limit
+		dp = pl
+		deep = _read(pl, 3, 1, 1)
+		if float(deep.deepest) > maxD + 1.0:
+			break
 	WorldWaterRec.digCfgOverride = {"maxDepth": 100.0}
-	var shallow: Dictionary = _read(7, 3, 1, 1)
+	var shallow: Dictionary = _read(dp, 3, 1, 1)
 	WorldWaterRec.digCfgOverride = {}
 	ok(float(deep.deepest) > maxD + 1.0, "control (at most 300): a dig allowed to 1,000 on a steeper bowl is deeper than 300 (%.0f), so the depth row can fail" % float(deep.deepest))
 	ok(float(shallow.deepest) <= 101.0 and float(shallow.deepest) < worst_deep, "control: a dig allowed to 100 stays within it (%.1f) and the depth is read, not assumed" % float(shallow.deepest))

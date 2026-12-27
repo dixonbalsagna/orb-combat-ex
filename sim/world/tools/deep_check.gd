@@ -69,7 +69,11 @@ static func compare(a: Array, b: Array) -> Array:
 
 func _init() -> void:
 	ok(WorldDeep.dataErrors().is_empty(), "ocean.json reads: %s" % str(WorldDeep.dataErrors()))
-	ok(not WorldDeep.on() and WorldDeep.key() == "", "shipped off: no key")
+	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/ocean.json"))
+	ok(WorldDeep.on() == bool(raw.get("enabled", false)), "the switch in force is the data's (data/biomes/ocean.json enabled: %s)" % str(WorldDeep.on()))
+	WorldPlacesTable.ignore = true   # towns drawn as ever on both sides: the moved table serves only with the change on, and these rows are about the sea bed alone
+	WorldDeep.setOn(false)   # the rows compare off with on, whichever way the data stands
+	ok(not WorldDeep.on() and WorldDeep.key() == "", "with ocean.json's enabled off (set here): no key")
 	WorldClimate.useGen(3)
 	var off: Dictionary = {}
 	var hashOff: String = WorldPlanet.dataHash(3)

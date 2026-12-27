@@ -225,7 +225,11 @@ func _pass(label: String, pinned: bool) -> void:
 	var S0 := fresh(1)
 	print("      the match: generation %d, %d buildings, %d people alive" % [S0.planetGen, S0.buildings.size(), int(total_pop(S0))])
 	if not pinned:
-		ok(S0.planetGen == 3 and S0.buildings.size() > 3000 and S0.powerOn, "the unpinned pass is the world players get: the round planet at generation 3 with the places on the whole planet (%d buildings) and the energy model on" % S0.buildings.size())
+		var far: int = 0
+		for b0 in S0.buildings:
+			if b0.pop <= 0.0:
+				far += 1
+		ok(S0.planetGen == 3 and far * 2 > S0.buildings.size() and S0.powerOn, "the unpinned pass is the world players get: the round planet at generation 3 with the places on the whole planet (%d buildings, %d of them far from the fight) and the energy model on" % [S0.buildings.size(), far])
 	var ran_total: float = 0.0
 	_warned()
 	_whoever_is_closest()

@@ -156,17 +156,44 @@ func _overlap(cands: Array) -> void:
 
 ## A bowl at a lake's shore (EP review C-15): planet 7, touch 3, the first lake on the line (its east shore at x 49,400, found by a scan for water over 1): the level floor on ground that falls into a lake. No step along the line through
 ## the shore, and the store is the same on and off.
+## A lake's shore a bowl here reaches: x 49,400 as the row was written, then the ends of the ring's own lakes.
+func _lakeBowl() -> float:
+	var S := _mk(3)
+	var cands: Array = [49400.0]
+	for lk in S.planetRing.get("lakes", []):
+		cands.append(float(int(lk[0])) * SimConst.COL)
+		cands.append(float(int(lk[0]) + int(lk[3])) * SimConst.COL)
+	SimCore.dispose(S)
+	for x0 in cands:
+		var T := _mk(3)
+		WorldCraters.setFlatten(false)
+		var a = WorldCrater.dig(T, x0, 17.2, T.fighters[0], "impact", 0.0, 1.0, true)
+		var wet: int = 0
+		var xs: float = x0 - 1.45 * a.r
+		while xs <= x0 + 1.45 * a.r:
+			SimField.pointAt(T, SimWrap.wrap(xs))
+			var p: Array = [SimField.ox, SimField.oy, SimField.oz]
+			if WorldField.recordWater(T, p[0], p[1], p[2], _ground(T, p)) > 1.0:
+				wet += 1
+			xs += 8.0
+		SimCore.dispose(T)
+		if wet > 20:
+			return x0
+	return 49400.0
+
+
 func _shore() -> void:
+	var at0: float = _lakeBowl()
 	var res: Dictionary = {}
 	for flat in [false, true]:
 		var S := _mk(3)
 		WorldCraters.setFlatten(flat)
-		var a = WorldCrater.dig(S, 49400.0, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
+		var a = WorldCrater.dig(S, at0, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)
 		var worst: float = 0.0
 		var wet: int = 0
 		var prev: float = NAN
-		var xs: float = 49400.0 - 1.45 * a.r
-		while xs <= 49400.0 + 1.45 * a.r:
+		var xs: float = at0 - 1.45 * a.r
+		while xs <= at0 + 1.45 * a.r:
 			SimField.pointAt(S, SimWrap.wrap(xs))
 			var p: Array = [SimField.ox, SimField.oy, SimField.oz]
 			var h: float = _ground(S, p)
@@ -178,7 +205,7 @@ func _shore() -> void:
 			xs += 8.0
 		res[flat] = {"hash": S.storeHash, "step": worst, "wet": wet, "r": a.r}
 		SimCore.dispose(S)
-	print("a bowl at the shore (x 49400, r %.0f): steepest step in 8 units off %.1f, on %.1f; wet samples off %d, on %d" % [res[false].r, res[false].step, res[true].step, res[false].wet, res[true].wet])
+	print("a bowl at the shore (x %.0f, r %.0f): steepest step in 8 units off %.1f, on %.1f; wet samples off %d, on %d" % [at0, res[false].r, res[false].step, res[true].step, res[false].wet, res[true].wet])
 	ok(res[false].wet > 20, "a lake lies in the bowl's reach (%d wet samples with the switch off): the row is not vacuous" % res[false].wet)
 	ok(res[true].step <= maxf(2.0 * res[false].step, 30.0), "a bowl at a lake's shore: no step along the line through the shore (%.1f on, %.1f off, in 8 units)" % [res[true].step, res[false].step])
 	ok(res[false].hash == res[true].hash, "a bowl at a lake's shore: the store is the same on and off")
@@ -202,8 +229,30 @@ func _past(x: float) -> int:
 	return n
 
 
+## Two places where the floor's lift does stand past the ceiling on this ground: the two the rows were written at, then hilly places on the line.
+func _pastPlaces() -> Array:
+	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+	var S := _mk()
+	var cands: Array = [87200.0, 90400.0, 92400.0]
+	cands.append_array(_hilly(S, 24))
+	SimCore.dispose(S)
+	var out: Array = []
+	for xc in cands:
+		if out.size() < 2 and _past(xc) > 4:
+			out.append(xc)
+	if not out.is_empty():
+		steepX = out[0]
+	while out.size() < 2:
+		out.append(87200.0 if out.is_empty() else 90400.0)   # none found: the row below says 0 points and fails
+	return out
+
+
+var steepX: float = 92400.0
+
+
 func _rest() -> void:
-	for case in [[87200.0, -2080.0, "past the ceiling"], [90400.0, -2080.0, "past the ceiling"], [20200.0, -600.0, "under a floor limit of -600"]]:
+	var steep: Array = _pastPlaces()
+	for case in [[steep[0], -2080.0, "past the ceiling"], [steep[1], -2080.0, "past the ceiling"], [20200.0, -600.0, "under a floor limit of -600"]]:
 		WorldCraters.setGlobe(case[1], 960.0, 1.25, 0, true)
 		var r: Dictionary = _measure(case[0])
 		var n: int = _past(case[0])
@@ -280,7 +329,7 @@ func _picture(x: float) -> void:
 	WorldStore.noGuard = OS.get_cmdline_user_args().has("--no-guard")
 	var hill: Dictionary = _reads(x, true, false)
 	var cut: Dictionary = _reads(x, true, true)
-	var high: Dictionary = _reads(92400.0, true, false)
+	var high: Dictionary = _reads(steepX, true, false)
 	var off: Dictionary = _reads(x, false, true)
 	WorldCraters.setGlobe(-2080.0, 20.0, 1.25, 0, true)
 	var low: Dictionary = _reads(x, true, false)

@@ -149,8 +149,22 @@ func _init() -> void:
 			var e2: float = absf(float(r.alongSin) - _strip_sine(S.frame, q, lot.t, 1))
 			worst_err = maxf(worst_err, maxf(e1, e2))
 			tested += 1
-			if phi != 0.0 and absf(float(r.alongSin)) > 0.1:
-				seen_sign[phi] = (1 if float(r.alongSin) > 0.0 else -1)
+	# the sign, read on the same streets for both turns: those that run along the line before any turn
+	S.frame = _turned(fr0, 0.0)
+	var along: Array = []
+	for bi in range(n):
+		var r0: Dictionary = WorldStructures.streetAxis(S, bi)
+		if along.size() < 40 and S.buildings[bi].alive and bool(r0.found) and absf(float(r0.alongSin)) < 0.02:
+			along.append(bi)
+	for phi2 in [0.3, -0.7]:
+		S.frame = _turned(fr0, phi2)
+		var signs: Dictionary = {}
+		for bi in along:
+			var r1: Dictionary = WorldStructures.streetAxis(S, bi)
+			if bool(r1.found) and absf(float(r1.alongSin)) > 0.1:
+				signs[1 if float(r1.alongSin) > 0.0 else -1] = true
+		if signs.size() == 1:
+			seen_sign[phi2] = signs.keys()[0]
 	S.frame = fr0
 	ok(tested >= 100 and worst_err < 0.01, "turned by 0, 0.3, -0.7 and 1.2 rad the sines equal the strip reading of the street's own axes (%d reads, worst difference %.5f)" % [tested, worst_err])
 	ok(seen_sign.get(0.3, 0) == -seen_sign.get(-0.7, 0) and seen_sign.get(0.3, 0) != 0, "the sign follows the turn: a street turned one way reads positive, the other way negative (%s)" % str(seen_sign))

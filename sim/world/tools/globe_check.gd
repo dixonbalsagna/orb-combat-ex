@@ -69,7 +69,9 @@ func _init() -> void:
 
 ## The slots: a crater's record carries its numbers in the last four; a segment's too; they are folded into the hash.
 func _slots() -> void:
-	print("slots and hash")
+	var floodWas: bool = WorldFill.floodOn()
+	WorldFill.setFlood(false)   # these rows are about a dry record's slots and hash: with the planet's water on the spot may hold water by right
+	print("slots and hash (water.json flood off, set here)")
 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
 	var S := _mk()
 	ok(S.frame != null and S.planetGen == 3, "a gen 3 match has a frame (the planet store is the ground)")
@@ -96,6 +98,7 @@ func _slots() -> void:
 	WorldStore.add(D, q[0], q[1], q[2], 100.0, 10.0, 2.0, 1.0, 0, 0, 5.0, 0, 0)
 	ok(A.storeHash != D.storeHash, "the record it supersedes is folded into the hash")
 	ok(S.store.size() == WorldStore.STRIDE, "a record is 16 numbers")
+	WorldFill.setFlood(floodWas)
 
 
 ## No shafts: 20 hits on one spot, repeats off and on.
@@ -454,6 +457,13 @@ func _water() -> void:
 	ok(not c.is_empty(), "a low coast is found on planet 7 (x %.0f, ground %.1f)" % [c.get("x", -1.0), c.get("h", 0.0)])
 	if c.is_empty():
 		return
+	# the hole is put where its own bowl reaches the water: _coast stands 600 back from the shore, and a bowl that stops short is dry by right
+	var probe := _mk()
+	_hit(probe, c.x, 30.0)
+	var bowl: float = probe.store[4]
+	SimCore.dispose(probe)
+	c.x = float(c.x) + 600.0 - 0.5 * bowl
+	print("      the hole: radius %.0f, %.0f back from the shore" % [bowl, 0.5 * bowl])
 	# off: no record holds water
 	var off = _hit(S, c.x, 30.0)
 	ok(off != null and S.store[WorldStore.O_WATER] == WorldStore.DRY, "with the switch off a coastal crater holds no water")

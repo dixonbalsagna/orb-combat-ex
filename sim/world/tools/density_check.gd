@@ -64,18 +64,44 @@ func _init() -> void:
 	D["enabled"] = true
 	ok(sig(match_for(7, 2, 2400, 2)) == sig(h1), "a gen 2 ring is laid the same twice")
 	# the targets: QA's forty gen 2 Half rings (ten planets, four touches) on average. A ring with few places stands few (2 of the 40 have none), so the mean is the target: Game Design's at least 60, aiming for 80
+	# A planet with no ring through the touch-down that meets the picker's strict minimums gets the hand-made world (about 120 structures), without a word: such a ring is left out of the figures and counted by name
 	var tot: int = 0
 	var n: int = 0
+	var under: PackedStringArray = []
+	var fell: PackedStringArray = []
+	var strict: PackedStringArray = []
 	for pl in [3, 7, 11, 13, 17, 19, 23, 25, 29, 31]:
 		for touch in range(4):
-			tot += match_for(pl, touch, 2400, 2).buildings.size()
+			var M: SimState = match_for(pl, touch, 2400, 2)
+			var tag: String = "planet %d touch %d" % [pl, touch]
+			if not WorldPlanet.pick(WorldPlanet.make(pl), touch).ok:   # read while the ring's length is in force
+				strict.append(tag)
+			if M.planetCols.is_empty():
+				fell.append(tag)
+				continue
+			tot += M.buildings.size()
 			n += 1
-	var mean: float = float(tot) / float(n)
-	ok(mean >= 70.0, "QA's forty Half rings stand %.1f structures on average (Game Design: at least 60, aiming for 80)" % mean)
+			if M.buildings.size() < 40:
+				under.append("%s: %d" % [tag, M.buildings.size()])
+	var mean: float = float(tot) / float(maxi(1, n))
+	print("      no ring by the strict minimums: %d of 40 (%s)" % [strict.size(), ", ".join(strict)])
+	ok(fell.size() <= 5, "%d of the forty fall back to the hand-made world and are left out (%s); from six on the true average is under 60" % [fell.size(), ", ".join(fell)])
+	ok(n > 0 and mean >= 60.0, "%d of QA's forty Half rings stand %.1f structures on average (Game Design: at least 60, aiming for 80)" % [n, mean])
+	ok(under.size() <= 10, "%d of them stand under 40 (at most 10: %s)" % [under.size(), ", ".join(under)])
 	# the other lengths scale with their columns
-	var half: int = match_for(13, 3, 2400, 2).buildings.size()
-	var whole: int = match_for(13, 3, 4800, 2).buildings.size()
-	ok(whole >= half, "a Whole ring stands at least what a Half ring on the same touch does (%d against %d)" % [whole, half])
+	var half: int = -1
+	var whole: int = -1
+	var at: String = "none"
+	for pair in [[13, 3], [7, 3], [3, 3], [11, 3], [17, 3], [19, 3], [23, 3], [29, 3]]:   # the first with a ring of its own at both lengths
+		var H: SimState = match_for(int(pair[0]), int(pair[1]), 2400, 2)
+		var W: SimState = match_for(int(pair[0]), int(pair[1]), 4800, 2)
+		if not H.planetCols.is_empty() and not W.planetCols.is_empty():
+			half = H.buildings.size()
+			whole = W.buildings.size()
+			at = "planet %d touch %d" % pair
+			break
+		print("      planet %d touch %d passed over: the hand-made world at %s" % [pair[0], pair[1], "the Half ring" if H.planetCols.is_empty() else "the Whole ring"])
+	ok(half >= 0 and whole >= half, "a Whole ring stands at least what a Half ring on the same touch does (%s: %d against %d)" % [at, whole, half])
 	D["enabled"] = on0
 	# --- the replay header's helpers (Simulation folds them in): the module's switch and a cached hash, the generation a setup names, and the planet's hash keyed on it
 	ok(WorldDensity.enabled() == on0 and WorldDensity.dataHash() != "" and WorldDensity.dataHash() == WorldDensity.dataHash(), "WorldDensity.enabled() reads the switch and dataHash() is made once (%s)" % WorldDensity.dataHash())

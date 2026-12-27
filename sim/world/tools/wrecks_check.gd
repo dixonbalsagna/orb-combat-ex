@@ -18,14 +18,34 @@ func fresh(seed: int = 1) -> SimState:
 
 
 ## A building in the front row of at least `minMass`'s size, the nearest to x0 on its right.
-func pickBuilding(S: SimState, x0: float, houses: bool):
+func pickBuilding(S: SimState, x0: float, houses: bool, flight: bool = false):   # flight: only one a district flight has someone to clear beside (RL-186's row)
 	var best = null
 	var bd: float = 1.0e18
 	for b in S.buildings:
-		if b.alive and int(b.row) == 1 and (b.floors < WorldBrunt.FLOORS_MIN) == houses and b.x > x0 and b.x - x0 < bd:
-			bd = b.x - x0
+		if b.alive and int(b.row) == 1 and (b.floors < WorldBrunt.FLOORS_MIN) == houses and (flight or b.x > x0) and SimWrap.wrap(b.x - x0) < bd and (not flight or (_livedBeside(S, b) and not _flightSpot(S, b)[1].is_empty())):
+			bd = SimWrap.wrap(b.x - x0)
 			best = b
 	return best
+
+
+## [offset, the lived-in buildings] of the first spot beside b where a heavy event's district flight has someone to put on the street, or [1500, []] when b has none.
+func _flightSpot(S: SimState, b) -> Array:
+	for cand in [1500.0, -1500.0, 500.0, -500.0, 300.0, -300.0, 700.0, -700.0]:
+		var keep: Array = []
+		for o in S.buildings:
+			if o != b and o.alive and absf(SimWrap.sdx(b.x + cand, o.x)) < WorldCollateral.EVAC_R and WorldCollateral.occupied(S, o) and absf(SimWrap.sdx(b.x, o.x)) - (b.w + o.w) * 0.5 >= WorldWrecks.K_NEAR * WorldWrecks.BH + 1.0:
+				keep.append(o)
+		if not keep.is_empty() and absf(cand) - b.w * 0.5 <= WorldCollateral.EVAC_R:
+			return [cand, keep]
+	return [1500.0, []]
+
+
+## Is there a lived-in building beside b (within the wreck rule's near reach: RL-183's row)?
+func _livedBeside(S: SimState, b) -> bool:
+	for o in S.buildings:
+		if o != b and o.alive and WorldCollateral.occupied(S, o) and absf(SimWrap.sdx(b.x, o.x)) - (b.w + o.w) * 0.5 < WorldWrecks.K_NEAR * WorldWrecks.BH + 1.0:
+			return true
+	return false
 
 
 func kill(S: SimState, b) -> void:
@@ -50,7 +70,9 @@ func _run(model: bool) -> void:
 	tm.sort()
 	print("  houses %d: wreckMass %.2f to %.2f (median %.2f); towers %d: %.2f to %.2f (median %.2f); lifts %s" % [hm.size(), hm[0], hm[hm.size() - 1], hm[hm.size() / 2], tm.size(), tm[0] if tm.size() > 0 else 0.0, tm[tm.size() - 1] if tm.size() > 0 else 0.0, tm[tm.size() / 2] if tm.size() > 0 else 0.0, str(WorldWrecks._d.tierLift)])
 	# a fallen house, the fighter beside it
-	var b = pickBuilding(S, f.x, true)
+	var b = pickBuilding(S, f.x, true, true)
+	if b == null:
+		b = pickBuilding(S, f.x, true)   # none has a neighbour to clear: the RL-186 row below then fails and says 0
 	ok(b != null, "the city has a house in the front row (hp %.0f, %.0f wide)" % [b.maxhp, b.w])
 	kill(S, b)
 	ok(not b.alive and WorldWrecks.isWreck(b) and WorldWrecks.empty(b) and b.popAlive == 0.0, "a house that falls is a wreck, and empty")
@@ -87,20 +109,13 @@ func _run(model: bool) -> void:
 		if WorldCollateral.occupied(S, s[0]):
 			gotLiving = true
 	var pl: Array = WorldWrecks.within(S, f.x, f.y, f.z, top)
-	ok(not gotLiving or (WorldWrecks.pick(S, f.x, f.y, f.z, top).is_empty() and pl[0].why == "living"), "with people in a building beside it (%s) the wreck is not offered (RL-183)" % ("there are" if gotLiving else "there are none here: the check is vacuous"))
+	ok(gotLiving and (WorldWrecks.pick(S, f.x, f.y, f.z, top).is_empty() and pl[0].why == "living"), "with people in a building beside it (%s) the wreck is not offered (RL-183)" % ("there are" if gotLiving else "there are none: no house on this ground has both, and the row fails"))
 	# Legal RL-186: a civilian in the open counts as much as one indoors. A district flight that is running puts the people of the buildings near a heavy event on the street: while it runs, a wreck within reach of it is not offered
 	for s in saved:
 		s[0].pop = 0.0   # (nobody indoors beside the wreck for what follows)
-	var wkeep: Array = []
-	var woff: float = 1500.0
-	for cand in [1500.0, -1500.0, 500.0, -500.0, 300.0, -300.0, 700.0, -700.0]:   # the flight reaches WorldCollateral.EVAC_R (8 body heights) round a heavy event: find a spot with a lived-in building in reach and beyond the wreck's own near zone
-		wkeep = []
-		for o in S.buildings:
-			if o != b and o.alive and absf(SimWrap.sdx(b.x + cand, o.x)) < WorldCollateral.EVAC_R and WorldCollateral.occupied(S, o) and absf(SimWrap.sdx(b.x, o.x)) - (b.w + o.w) * 0.5 >= WorldWrecks.K_NEAR * WorldWrecks.BH + 1.0:
-				wkeep.append(o)
-		if not wkeep.is_empty() and absf(cand) - b.w * 0.5 <= WorldCollateral.EVAC_R:
-			woff = cand
-			break
+	var spot: Array = _flightSpot(S, b)   # the flight reaches WorldCollateral.EVAC_R (8 body heights) round a heavy event
+	var woff: float = spot[0]
+	var wkeep: Array = spot[1]
 	S.world.heavyX = b.x + woff
 	S.world.heavyT = S.T
 	S.world.cbSum = 1.0e9   # the collateral window is spent: the district flight runs

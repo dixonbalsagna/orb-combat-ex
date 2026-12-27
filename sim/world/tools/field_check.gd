@@ -26,6 +26,7 @@ func _init() -> void:
 			quick = true
 	ok(WorldField.dataErrors().is_empty(), "field.json loads: %s" % str(WorldField.dataErrors()))
 	ok(WorldField.cells() % WorldField.bakeStride() == 0, "cells %d is a multiple of the bake stride %d" % [WorldField.cells(), WorldField.bakeStride()])
+	WorldDeep.setOn(false)   # these rows hold gen 3 to its gen 2 twin: the deep sea is gen 3's alone, laid between the nodes (deep_check), and with it off no moved-town table serves either (places_check)
 	# the planet's gen 3 and its gen 2 twin: the same seed, the same function
 	WorldClimate.useGen(2)
 	var P2 := WorldPlanet.make(planet)
@@ -83,7 +84,7 @@ func _init() -> void:
 		if F.h[idx] != float(PackedFloat32Array([h])[0]) or F.b[idx] != b:
 			mism += 1
 	WorldClimate.useGen(3)
-	ok(mism == 0, "%d nodes are gen 2's column value at the node's point (%d differ)" % [checked, mism])
+	ok(mism == 0, "%d nodes are gen 2's column value at the node's point, with ocean.json enabled off, set here (%d differ)" % [checked, mism])
 	# the cell's two triangles: exact at a node, linear along the cell's edge, bounded by the corners
 	var tri: bool = true
 	for k in range(200):

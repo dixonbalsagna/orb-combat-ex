@@ -22,22 +22,34 @@ func _setv(on: bool) -> void:
 	c.wallDepthHold = 1 if on else 0
 
 
-func _tower(S: SimState):
+func _tower(S: SimState, k: int = 0):   # the k-th tower of 9 to 15 floors in the front row
+	var seen: int = 0
 	for b in S.buildings:
 		if b.floors >= 9 and b.floors <= 15 and int(b.row) == 1:
-			return b
+			if seen == k:
+				return b
+			seen += 1
 	return null
 
 
 ## One slam at a tower, then 150 ticks: [freeze seconds at the hit, peak distance off the face while he is stunned, ticks until his depth is within 20 of the line, hash], or [] when it was not a wall.
 func _slam(seed: int, tier: float, gap: float = 3000.0) -> Array:
+	for k in range(8):   # the first of eight towers a slam from there walls: a house or a slope in the way makes it no wall
+		var r: Array = _slamAt(seed, tier, gap, k)
+		if not r.is_empty():
+			return r
+	return []
+
+
+func _slamAt(seed: int, tier: float, gap: float, k: int) -> Array:
 	var S := SimCore.createSim()
 	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
 	S.out.fx.clear()
 	var A = S.fighters[1]
 	var D = S.fighters[0]
-	var tw = _tower(S)
+	var tw = _tower(S, k)
 	if tw == null:
+		print("      seed %d tier %.0f: no tower of 9 to 15 floors in the front row" % [seed, tier])
 		return []
 	A.tier = tier
 	D.hp = 1.0e9
@@ -46,6 +58,7 @@ func _slam(seed: int, tier: float, gap: float = 3000.0) -> Array:
 	D.y = WorldTerrain.groundY(S, D.x) + 100.0
 	var plan = WorldBrunt.aim(S, A, D, tw, 2000.0, 1.0 + A.ld.launch * (tier - 1.0), false)
 	if plan == null:
+		SimCore.dispose(S)
 		return []
 	DirLaunch.doLaunch(S, A, D, plan, 2000.0)
 	var wall: bool = false
@@ -59,6 +72,7 @@ func _slam(seed: int, tier: float, gap: float = 3000.0) -> Array:
 				hit = true
 				wall = wall or String(e.outcome) == "wall"
 	if not wall:
+		print("      seed %d tier %.0f: no wall (a building was %s; the tower at x %.0f, %d floors; he ended at x %.0f)" % [seed, tier, "hit" if hit else "never hit", tw.x, tw.floors, D.x])
 		SimCore.dispose(S)
 		return []
 	var freeze: float = float(S.dirS.stop)

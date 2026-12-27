@@ -63,5 +63,6 @@ func _init() -> void:
 			var was: int = int(T.today[str(cols)][str(p)])
 			var floor_: float = float(SHORT.get("%d/%d" % [cols, p], 0.95))
 			_ok(float(total) >= floor_ * float(was), "%s planet %d keeps %d of today's %d buildings (%.1f%%, floor %d%%)" % [size, p, total, was, 100.0 * float(total) / float(was), int(100.0 * floor_)])
-	print("PLACES_CHECK %s: %d failed" % ["on" if on else "off", failed])
+	print("  (the change %s)" % ("on" if on else "off"))
+	print("PLACES CHECK: %d check(s) failed" % failed)
 	quit(1 if failed > 0 else 0)

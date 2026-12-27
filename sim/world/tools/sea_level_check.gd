@@ -47,6 +47,14 @@ func _sea(S: SimState) -> Array:
 	return [above, high, held, seen, off]
 
 
+## The highest ground within the trench's 30 columns inland of a coast [land column, way inland].
+func _rise(S, c: Array) -> float:
+	var top: float = -1.0e18
+	for j in range(1, 31):
+		top = maxf(top, WorldTerrain.baseAt(S, posmod(int(c[0]) + int(c[1]) * j, SimConst.NC)))
+	return top
+
+
 func _init() -> void:
 	WorldFill.setFlood(false)   # (this is the old strip water's sea, which the planet's own water replaces: flood_check reads that)
 	var negative: bool = Array(OS.get_cmdline_user_args()).has("--negative-control")
@@ -57,6 +65,7 @@ func _init() -> void:
 	if not pool.has(int(w.fixed.planet)):
 		pool.append(int(w.fixed.planet))
 	var touch: int = int(w.fixed.touch)
+	var seas: int = 0
 	for planet in pool:
 		WorldClimate.useGen(3)
 		WorldPlanet.forget()
@@ -77,6 +86,9 @@ func _init() -> void:
 			print("  planet %d: no sea on the line, skipped" % planet)
 			SimCore.dispose(S)
 			continue
+		seas += 1
+		# the trench is cut at the first coast: take the lowest land first, so a trench 120 deep can reach under the sea there
+		coasts.sort_custom(func(a, b) -> bool: return _rise(S, a) < _rise(S, b))
 		var blows: int = 0
 		var landWet: int = -1
 		for k in range(mini(coasts.size(), 6)):
@@ -105,5 +117,6 @@ func _init() -> void:
 		ok(after[2] > 0, "planet %d wet: %d ocean columns hold a depth" % [planet, after[2]])
 		ok(landWet > 0, "planet %d land: the trench from the sea wetted %d land columns that were dry" % [planet, landWet])
 		SimCore.dispose(S)
+	ok(seas > 0, "%d planets of the pool have a sea on the line to read" % seas)
 	print("SEALEVEL: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
 	end_check(0)

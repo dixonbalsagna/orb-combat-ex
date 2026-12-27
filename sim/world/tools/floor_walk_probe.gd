@@ -189,6 +189,14 @@ func _init() -> void:
 	for r2 in off:
 		if float((r2 as Array)[4]) > 0.0 and float((r2 as Array)[1]) < float((r2 as Array)[5]) - 1.0 and float((r2 as Array)[5]) > -1.0e17:
 			sunk += 1
+	print("      start: x %.1f y %.2f floor %.2f ground %.2f water %.1f" % [on[0][0], on[0][1], on[0][2], on[0][3], on[0][4]])
+	var shown: int = 0
+	for k in range(on.size()):   # the ticks behind a failing row, so it says where it happened
+		var r3: Array = on[k]
+		var dy: float = float(r3[1]) - float((on[k - 1] as Array)[1]) if k > 0 else 0.0
+		if shown < 24 and (float(r3[1]) < float(r3[2]) - 1.0e-6 or absf(dy) > WorldWater.riseMax(10) + 1.0e-6):
+			shown += 1
+			print("      tick %d: x %.1f y %.2f floor %.2f ground %.2f water %.1f, moved %.2f" % [k, r3[0], r3[1], r3[2], r3[3], r3[4], dy])
 	ok(inWater > 40, "%d ticks in the lake's water to read" % inWater)
 	ok(below == 0, "never under the floor (%d ticks)" % below)
 	ok(off_floor <= 3, "stick down in the water: on the floor every tick the floor does not fall away under him (%d ticks off it; %d ticks he is following a falling floor down)" % [off_floor, lag])
