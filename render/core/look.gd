@@ -730,6 +730,12 @@ const TILE_BOWL_REACH: float = 9000.0   # ... and past the 16 nearest, only thos
 const BOWL_FEET_REACH: float = 300.0    # a bowl this far past its reach from a body is drawn before the nearest to the camera (4 body heights)
 const BOWL_FEET_LIFT: float = 30.0      # a body this near the ground stands in a bowl dug under it: drawn open at once
 const TILE_BOWL_FRAMES: int = 15
+## More craters than TILE_BOWLS: the ones in the picture are drawn first (RenderTileGround._picture_first), but for those smaller than this many px across half, or behind the horizon over a hill this high.
+const BOWL_SMALL_PX: float = 1.5
+const BOWL_HORIZON_HILL: float = 200.0
+const BOWL_FEET_NEAR: float = 75.0   # ... and one whose rim is this near a body in the picture, before them all (a body's height)
+const BOWL_FULL_STEP: float = 100.0    # ... and chosen again when the view has gone this far, or after TILE_BOWL_FRAMES
+const BOWL_SOON_REACH: float = 160.0   # ... so while it moves, one less than this outside the picture on the side it goes to (at the crater's own depth) counts as in it: it can come in before the next choice
 const TILE_BOWL_OPEN: float = 0.25
 ## The tile water sheet's depth in two bytes of the ids texture (RenderTileField.WET_STEP steps, to 262,140), not one (to 1,020): a crater in a sea
 ## bed deeper than 1,020 holds water at the sea's level, and in one byte its sheet stood under the sea in node-sized steps (Orb's "cubes of water").
