@@ -15,6 +15,7 @@ const LOW_MOST := 15.0    # near the ground, the most of the time in the bottom 
 const ROOM_LOW := 1.0     # ... and how much of it the room itself may add
 const JOLT := 0.094       # the most the picture's pace may change in a tick, widths (the EP's line for a throw)
 const SAME := 0.01        # px: rounding, no more
+const TILT_PX := 0.5      # px: how far the horizon's tilt, which still settles after the room has shut, may stand the player's chest from where it would be
 var failed := 0
 var rows := 0
 
@@ -43,7 +44,7 @@ func _init() -> void:
 	var on: bool = not OS.get_cmdline_user_args().has("--old")
 	DirInterrupt.data().target.enabled = true
 	DirFinish.force = 1
-	var n := {"rise": [], "near": 0, "low": 0, "low0": 0, "ticks": 0, "cut": 0, "jolt": 0.0, "opens": 0, "early": 0, "open": 0, "most": 0, "shut": 0, "moved": 0, "off": 0.0}
+	var n := {"rise": [], "near": 0, "low": 0, "low0": 0, "ticks": 0, "cut": 0, "jolt": 0.0, "opens": 0, "early": 0, "open": 0, "most": 0, "shut": 0, "moved": 0, "off": 0.0, "drawn": 0.0}
 	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
 		_one(sd, on, n)
 	n.rise.sort()
@@ -59,6 +60,7 @@ func _init() -> void:
 	ok(n.jolt <= JOLT, "the picture's pace changes by %.4f widths a tick at most (line %.3f)" % [n.jolt, JOLT])
 	var whole: int = int(ceil((CamParams.FR_HOLD + CamParams.FR_OUT) * 60.0)) + 2
 	ok(not on or (n.opens > 20 and n.most <= whole and n.early == 0), "the room opens %d times, is shut again within %d ticks (at most %d), and never opens again before that (%d)" % [n.opens, n.most, whole, n.early])
+	ok(n.drawn <= TILT_PX, "... and drawn, with the tilt and the wider view on it, the player stands at most %.3f px from where they would (at most %.1f)" % [n.drawn, TILT_PX])
 	ok(n.shut > 0 and n.moved == 0, "while it is shut the picture is the one without it, to a hundredth of a pixel (%d ticks, %d not; at most %.5f px off)" % [n.shut, n.moved, n.off])
 	_two(on)
 	_without(on)
@@ -129,6 +131,11 @@ func _without(on: bool) -> void:
 	SimCore.dispose(S)
 
 
+## One rig's camera before the wider view, [x, y, zoom].
+func _own_cam(r: SplitRig, f: SplitFrame) -> Array:
+	return [f.cam_x[0], f.cam_y[0], f.cam_z[0]] if r._pw_cam.is_empty() else r._pw_cam[0]
+
+
 func _one(sd: int, on: bool, n: Dictionary) -> void:
 	var S: SimState = _setup(sd, false)
 	var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0}
@@ -163,7 +170,12 @@ func _one(sd: int, on: bool, n: Dictionary) -> void:
 		if r._fr == 0.0 and r.time - r._fr_t > 0.1:
 			n.shut += 1
 			var q: SplitFrame = plain.current()
-			var off: float = maxf(maxf(absf(SimWrap.sdx(q.cam_x[0], fr.cam_x[0])), absf(fr.cam_y[0] - q.cam_y[0])) * q.cam_z[0], absf(fr.cam_z[0] / q.cam_z[0] - 1.0) * VW * 0.5)
+			# (the camera's own picture, before pile-wider draws it further out: that step's 43 px floor reads how tall the player is drawn, so the height tilt,
+			# which follows the camera's height and settles for a while after the room has shut, moved the drawn size by up to a pixel on 37 of 16,057 ticks)
+			var a: Array = _own_cam(r, fr)
+			var b: Array = _own_cam(plain, q)
+			var off: float = maxf(maxf(absf(SimWrap.sdx(b[0], a[0])), absf(a[1] - b[1])) * b[2], absf(a[2] / b[2] - 1.0) * VW * 0.5)
+			n.drawn = maxf(n.drawn, (DrawnPlace.at(fr, 0, P.x, P.y, P.z, CamParams.CHEST) - DrawnPlace.at(q, 0, P.x, P.y, P.z, CamParams.CHEST)).length())
 			n.off = maxf(n.off, off)
 			n.moved += int(off > SAME)
 		for k in range(SimHorde.seats, S.fighters.size()):
