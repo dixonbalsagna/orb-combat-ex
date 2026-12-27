@@ -29,7 +29,8 @@ func _init() -> void:
 			print("-- " + r[0])
 			(r[1] as Callable).call()
 	DirFinish.force = -1
-	print("BODY HITS: %d check(s) failed of %d" % [failed, checks])
+	print("      %d checks" % checks)
+	print("BODY HITS: %d check(s) failed" % failed)   # (the gate's verdict line: nothing after "failed")
 	quit(1 if failed > 0 or checks == 0 else 0)
 
 
