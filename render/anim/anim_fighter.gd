@@ -425,6 +425,7 @@ var _wing_w: Array = [0.0, 0.0]          # how far each free arm is drawn to the
 var press_bob: float = 0.0               # the mash's beat this solve: how far the pelvis is dipped on the blow (units; debug and tests)
 var march_w: float = 0.0                 # the mashed heavy's footfall pulse this solve (0 to 1; debug and tests)
 var dig_w: float = 0.0                   # the held X's dig-in weight this solve (debug and tests)
+var _held_t: float = -1.0e9             # the last time Pile-On's held X had its flurry running (DirHorde H_N 2 on), so the dig-in holds between blows
 var burst_set: float = 0.0               # how far the burst's set pose is laid over the body this tick (0 to 0.9; VFX and the tools read it)
 var _ci_step_k: float = 1.0                # the share of that step a medium on 12 ticks takes (Combat's w6: a half step)
 var _ci_opp = null
@@ -5406,6 +5407,7 @@ func _dig_in(strikes: Array, psts: Array, T: float, limb: String) -> void:
 			t_last = maxf(t_last, float(strikes[n][0]))
 	if t_last < 0.0:
 		return
+	t_last = maxf(t_last, _held_t)   # Pile-On: the run is still on between blows
 	var a: float = t_first - float(dg.get("lead", 6)) * DT
 	var w: float = smoothstep(a, a + float(dg.get("in", 3)) * DT, T) * (1.0 - smoothstep(t_last, t_last + float(dg.get("out", 6)) * DT, T)) * float(dg.get("w", 0.8))
 	if limb.begins_with("foot") or limb.begins_with("knee"):
@@ -5427,12 +5429,19 @@ func _dig_in(strikes: Array, psts: Array, T: float, limb: String) -> void:
 ## next beat to key the set on. The set is laid by the brawl's own slots instead: X_LIVE (the live tick of the light press while the button is still down) and BURST_N 0 (no burst yet): a pure read, as
 ## `DirBrawl.winding` is. It comes in 5 ticks after the press (the light's own follow-through is done) and is gone by 16, where the burst's first blow is already winding. Same pose, same row as `_burst_set`.
 func _x_hold_set(S: SimState, f, T: float, strikes: Array = []) -> void:
-	if not RenderAnim.second_pass() or not DirBrawl.inBrawl(S, f):
-		return
-	var x: int = DirBrawl._g(f, DirBrawl.X_LIVE)
-	if x <= 0 or DirBrawl._g(f, DirBrawl.BURST_N) != 0:
-		return
-	var xt: int = DirBrawl._now(S) - x
+	var xt: int = -1
+	if S.hordeOn:
+		# Pile-On's held X waiting for its first flurry blow (DirHorde: H_N 1, H_AT the press's own landing + 1), counted from the press as one on one counts it
+		if f.hd == null or DirHorde._tg(f, DirHorde.H_N) != 1 or DirHorde._tg(f, DirHorde.H_AT) == 0:
+			return
+		xt = S.tick - (DirHorde._tg(f, DirHorde.H_AT) - 1) + int(DirBrawl.cfg().light.contactTicks)
+	else:
+		if not RenderAnim.second_pass() or not DirBrawl.inBrawl(S, f):
+			return
+		var x: int = DirBrawl._g(f, DirBrawl.X_LIVE)
+		if x <= 0 or DirBrawl._g(f, DirBrawl.BURST_N) != 0:
+			return
+		xt = DirBrawl._now(S) - x
 	var row: Dictionary = AnimData.press.get("styles", {}).get("burst", {}).get("set", {})
 	if row.is_empty() or xt < 4 or xt > 17:
 		return
@@ -6030,6 +6039,8 @@ func _horde_strike(S: SimState, f, T: float):
 		_hs_ex = null
 		_hs_at = 0
 		return null
+	if DirHorde._tg(f, DirHorde.H_N) >= 2:
+		_held_t = T
 	var h = f.hd
 	var me: int = S.fighters.find(f)
 	# the sim paces a lunge by distance and moves the blow's landing tick while the seat flies (DirHorde._pace; h.t is 0 in flight, a new press sets it): the same blow, so its beats move and no second one is drawn
@@ -6073,11 +6084,18 @@ func _horde_strike(S: SimState, f, T: float):
 			args["held"] = _pc_ks   # a charged release: the blow comes out of the hold, on the side it was held
 			args["hand"] = "r"
 			_pc_ks = ""
+		# a held X (cue burst, DirHorde.heldBlow): one on one's burst row, planted, and at a broken body the director's own piece for each blow (no horde_blow "start" says it)
+		var hn: int = DirHorde.heldBlow(f)
+		if hn > 0:
+			args["burst"] = hn - 1
+			var held_piece: String = DirHorde.pressPiece(S, f)
+			if held_piece != "":
+				args["press"] = held_piece
 		DirExchange.schedule(_hs_ex, tc - _hs_t0, "strike", args)
 		_hs_beat = null
 		_hs_rush = null
 		var rargs: Dictionary = {}
-		if int(h.t) != 0 and int(h.t) < _hs_at:
+		if hn == 0 and int(h.t) != 0 and int(h.t) < _hs_at:   # (a flurry's blow is thrown from where he stands)
 			var rs: float = T + float(int(h.t) - S.tick) * DT   # the lunge: the seat flies to beside its mark, landing as the blow does
 			rargs = {"dur": tc - rs, "entry": ""}
 			DirExchange.schedule(_hs_ex, maxf(rs - _hs_t0, 0.0), "rush", rargs)

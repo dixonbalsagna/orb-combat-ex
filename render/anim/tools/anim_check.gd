@@ -3683,6 +3683,115 @@ func _pile_diff(a: Dictionary, b: Dictionary) -> Array:
 	return d
 
 
+## Pile-On's held X (docs/animation/pending/held-x-look): the flurry's blows draw as one on one's burst, the set before the stream, the legs planted between blows, and at
+## a broken body each blow is the director's own piece. On the real sim with Combat's switch forced on; a mashed X is the control.
+func _held_x_run(hold: bool, worth: float, jug: bool) -> Dictionary:
+	var S: SimState = _hz_start(12345)
+	for i in range(60):
+		main.frame(1.0 / 60.0)
+	var R = S.horde
+	R.rest = 0
+	R.wave = 1
+	R.mix = PackedInt32Array([0, 0, 0])
+	R.up = 99
+	for i in range(R.lane.size()):
+		R.lane[i] = S.tick + 1000000
+	var A = S.fighters[0]
+	var top: float = -1.0e9
+	for j in range(-24, 25):
+		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(A.x + float(j) * 100.0)))
+	A.y = top + 3.0 * DirBands.BH
+	A.face = 1.0
+	A.state = "free"
+	A.rush = null
+	A.vx = 0.0
+	A.vy = 0.0
+	A.ki = 100.0
+	for n in range(SimHorde.places):
+		var k: int = SimHorde.seats + n
+		var f = S.fighters[k]
+		if n == 0:
+			SimHorde.fresh(S, k, String(SimHorde.packCfg(1).fighter), SimWrap.wrap(A.x + DirBands.BH), A.y)
+			f.out = false
+			SimHorde.clearBody(f.hd)
+			f.hd.kind = 1
+			f.hd.worth = worth
+			f.hd.phase = 5
+			f.hd.t = S.tick + 1000000
+			f.vx = 0.0
+			f.vy = 0.0
+			f.face = -1.0
+			S.horde.mark[k] = 0
+		elif not f.out:
+			DirHorde._away(S, k, "check")
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		if S.fighters[k].out:
+			S.fighters[k].hd.t = S.tick + 1000000
+	S.horde.mark[0] = SimHorde.seats
+	DirHorde._ts(A, DirHorde.T_ON, 1)
+	S.jugOn = jug
+	RenderAnim._fighters.clear()
+	var out := {"set": 0.0, "blows": 0, "burst": 0, "as_burst": 0, "low": 0, "picks": 0, "drawn": 0, "styles": {}}
+	var last_at: int = 0
+	for t in range(-2, 90):
+		A.hp = A.maxhp
+		var i := SimIntent.new()
+		i.mode = 0
+		if t >= 0:
+			i.light = t == 0 if hold else t % 10 == 0
+			i.lightHeld = true if hold else t % 10 < 3
+		main.host.film_in = [i, null]
+		main.frame(1.0 / 60.0)
+		var af: AnimFighter = RenderAnim.fighter(S, A)
+		if t >= 4 and t < 16:
+			out.set = maxf(out.set, af.burst_set)
+		if not af.press.is_empty() and t >= 18:
+			var st: String = String(af.press.get("style", ""))
+			out.styles[st] = int(out.styles.get(st, 0)) + 1
+			if st == "burst" and String(af.press.get("limb", "")).begins_with("hand") and af.dig_w < 0.7:
+				out.low += 1
+		if DirHorde.heldBlow(A) > 0 and int(A.hd.at) != last_at and af._hs_ex != null:
+			last_at = int(A.hd.at)
+			var args: Dictionary = {}
+			for b in af._hs_ex.beats:
+				if b.op == "strike":
+					args = b.args
+			out.blows += 1
+			if int(args.get("burst", 0)) == DirHorde.heldBlow(A) - 1:
+				out.burst += 1
+			var pick: String = DirHorde.pressPiece(S, A)
+			if pick != "":
+				out.picks += 1
+				if String(args.get("press", "")) == pick:
+					out.drawn += 1
+	main.host.film_in = [null, null]
+	return out
+
+
+func _test_held_x_pile() -> void:
+	var was: int = DirHorde._heldForce
+	DirHorde.setHeldForce(1)
+	var hold: Dictionary = _held_x_run(true, 1000.0, false)
+	var mash: Dictionary = _held_x_run(false, 1000.0, false)
+	var air: Dictionary = _held_x_run(true, 2.0, true)
+	DirHorde.setHeldForce(was)
+	var bad: Array = []
+	if int(hold.blows) < 8 or int(hold.burst) != int(hold.blows):
+		bad.append("held: %d of %d flurry blows carry their burst number" % [hold.burst, hold.blows])
+	if int(hold.styles.get("burst", 0)) < 40:
+		bad.append("held: drawn as %s, not the burst" % str(hold.styles))
+	if float(hold.set) < 0.8:
+		bad.append("held: the set before the stream reaches %.2f" % hold.set)
+	if int(hold.low) > 0:
+		bad.append("held: the legs come up between blows on %d ticks" % hold.low)
+	if mash.styles.has("burst") or float(mash.set) > 0.0 or int(mash.blows) != 0:
+		bad.append("mashed: %s, set %.2f, %d flurry blows" % [str(mash.styles), mash.set, mash.blows])
+	if int(air.picks) < 1 or int(air.drawn) != int(air.picks):
+		bad.append("at a broken body: %d of the director's %d picks drawn" % [air.drawn, air.picks])
+	_expect(bad.is_empty(), "Pile-On's held X is one on one's burst, set and planted, with the director's piece at a broken body; a mash is not: %s" % str(bad))
+	print("held X in Pile-On: %d blows, %d burst, set %.2f; mashed %s; broken body %d of %d picks drawn" % [hold.blows, hold.burst, hold.set, str(mash.styles), air.drawn, air.picks])
+
+
 func _test_pile_charge() -> void:
 	AnimData.load_every_wave()
 	var was_p: bool = RenderAnim.horde_poses
@@ -12666,6 +12775,7 @@ const SECTIONS := [
 	"_test_grunt_shrug",
 	"_test_horde_juggle",
 	"_test_pile_charge",
+	"_test_held_x_pile",
 	"_test_wall_body",
 	"_test_slide_proud",
 	"_test_lead_in",
@@ -12709,6 +12819,7 @@ const SECTIONS := [
 const SETS := {
 	"sp": ["_test_slide_proud"],
 	"tow": ["_test_tow"],
+	"heldx": ["_test_held_x_pile"],
 	"fin": ["_test_finish_hold", "_test_finish_stop"],
 	"away": ["_test_away_bodies"],
 	"rr": ["_test_rush_ring", "_test_rush_brace"],
@@ -12727,6 +12838,7 @@ const SETS := {
 		"_test_flurry_half",     # the flurry's half nudge: they sat red in Orb's state after the pack's pace changed, seen only by a whole run (2026-12-15; about 80 s)
 		"_test_horde_juggle",    # the broken body's juggle, slam and guard, staged from Encounter's cues
 		"_test_pile_charge",     # the charged strike held in Pile-On, on the real sim
+		"_test_held_x_pile",      # Pile-On's held X drawn as one on one's burst, beside a mashed one: a few seconds
 		"_test_wall_body",       # a sent body at a building, on the sim's own meeting: Simulation's, World's and Encounter's events
 		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
 		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
@@ -12761,7 +12873,7 @@ const SECONDS := {
 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
-	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_wall_body": 30.0, "_test_slide_proud": 20.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
+	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_held_x_pile": 20.0, "_test_wall_body": 30.0, "_test_slide_proud": 20.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_tow": 28.0, "_test_shake": 17.5,

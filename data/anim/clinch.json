@@ -17,6 +17,6 @@
     "holder": "cl.hold.tow_drive", "held": "cl.hold.towed", "stand": "cl.hold.ahead", "stand_held": "cl.hold.pin_brace",
     "grips": {"hand_r": "collar_r", "hand_l": "waist"}, "hand_back": 0.2,
     "drive_from": 150, "drive_full": 420, "pose_ticks": 8,
-    "tilt_max_deg": 45, "tilt_step_deg": 4, "pivot_y": 40
+    "tilt_max_deg": 30, "tilt_step_deg": 4, "pivot_y": 40
   }
 }
