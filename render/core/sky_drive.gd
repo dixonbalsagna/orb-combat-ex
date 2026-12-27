@@ -64,6 +64,10 @@ var hold_phase: float = NAN          # --sky: every pane shows this place of the
 var hold_mood: Array = []            # --skymood: [frenzy, ruin, glow], held
 var _t: float = NAN
 var _scan_t: float = -INF
+var _scan_at: int = -1               # the towns' damage is being read (-1: not): the town, its next building, and how many of it so far are hurt
+var _scan_in: int = 0
+var _scan_hurt: int = 0
+var scanned: int = 0                 # how many buildings the last advance read (sky_check)
 
 
 # ------------------------------------------------------------------ colour (Art's colour.mjs)
@@ -422,6 +426,7 @@ func towns_again(S: SimState) -> void:
 ## The towns: the buildings in runs along the ground, a new one wherever the gap is wider than SKY_TOWN_GAP.
 func _make_towns(S: SimState) -> void:
 	towns = []
+	_scan_at = -1
 	var order: Array = range(S.buildings.size())
 	order.sort_custom(func(a, b): return S.buildings[a].x < S.buildings[b].x)
 	var cur: Dictionary = {}
@@ -442,6 +447,7 @@ func advance(S: SimState, t: float) -> void:
 	_light(S, t)
 	var dt: float = 0.0 if is_nan(_t) or t < _t else minf(t - _t, 0.5)
 	_t = t
+	scanned = 0
 	if not hold_mood.is_empty():
 		frenzy = float(hold_mood[0])
 		ruin = float(hold_mood[1])
@@ -456,16 +462,39 @@ func advance(S: SimState, t: float) -> void:
 	var want_r: float = clampf(0.5 * float(S.world.casualties) / pop + 0.5 * float(S.world.structuresLost) / maxf(float(S.buildings.size()), 1.0), 0.0, 1.0)
 	frenzy = move_toward(frenzy, want_f, dt / float(ease_s.frenzy))
 	ruin = move_toward(ruin, want_r, dt / float(ease_s.ruin))
-	if t - _scan_t >= RenderLook.SKY_TOWN_SCAN_S:   # the towns' damage is read a few times a second, not every frame
+	# The towns' damage is read once every SKY_TOWN_SCAN_S, a share of the buildings a frame (as much of them as the frame is of that time): all of a planet's in
+	# one frame was a jolt of 10 ms twice a second. New towns (a match's start, a ring turned) are read at once.
+	var fresh: bool = _scan_t == -INF
+	if fresh or (_scan_at < 0 and t - _scan_t >= RenderLook.SKY_TOWN_SCAN_S):
 		_scan_t = t
-		for tw in towns:
-			var hurt: int = 0
-			for bi in tw.ids:
-				if WorldStructures.stage(S.buildings[bi]) >= 2:
-					hurt += 1
-			tw.want = clampf(float(hurt) / maxf(float(tw.ids.size()), 1.0) / RenderLook.SKY_GLOW_FULL, 0.0, 1.0)
+		_scan_at = 0
+		_scan_in = 0
+		_scan_hurt = 0
+	if _scan_at >= 0:
+		_scan(S, S.buildings.size() if fresh else ceili(float(S.buildings.size()) * dt / RenderLook.SKY_TOWN_SCAN_S))
 	for tw in towns:
 		tw.glow = move_toward(float(tw.glow), float(tw.want), dt / float(ease_s.glow))
+
+
+## The next `most` buildings of the towns' damage. A town's glow is asked for when its last building has been read.
+func _scan(S: SimState, most: int) -> void:
+	while _scan_at < towns.size():
+		var tw: Dictionary = towns[_scan_at]
+		var ids: Array = tw.ids
+		var stop: int = mini(_scan_in + most, ids.size())
+		for i in range(_scan_in, stop):
+			if WorldStructures.stage(S.buildings[ids[i]]) >= 2:
+				_scan_hurt += 1
+		most -= stop - _scan_in
+		scanned += stop - _scan_in
+		_scan_in = stop
+		if stop < ids.size():
+			return
+		tw.want = clampf(float(_scan_hurt) / maxf(float(ids.size()), 1.0) / RenderLook.SKY_GLOW_FULL, 0.0, 1.0)
+		_scan_at += 1
+		_scan_in = 0
+		_scan_hurt = 0
+	_scan_at = -1
 
 
 ## The world's light for every pane: the place of the lap at the fight's middle (the fighters' mean x), eased with the

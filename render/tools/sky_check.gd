@@ -16,7 +16,10 @@ extends SceneTree
 ##   more than 0.02;
 ## - the mood eases over Art's least durations, and with reduced motion the drift and the mood hold;
 ## - a town's glow comes into a pane's view over at least a second, however fast the camera arrives (Legal's RL-122);
-## - the switches (--staticsky, --sky, --skymood), and what a pane's sky costs a frame.
+## - the switches (--staticsky, --sky, --skymood), and what a pane's sky costs a frame;
+## - the towns' damage is read a share of the buildings a frame: after each wave of damage the glows asked for are what reading them all in one
+##   frame asks for, at even and uneven frame times; no frame reads more than its share (--towns-at-once: all of them in one frame, as it was;
+##   exactly this one must fail); and a match's start and a turned ring's new towns read them all at once.
 ## The world takes the key (Art's docs/art/dynamic-sky.md section 6, data/art/sky.json _world_light), numbers too:
 ## - on each key the world's light is the key's own from the data; at noon it is none;
 ## - at night the ground is about a tenth of noon and the bodies dim about half as much as it; windows lit go up;
@@ -42,7 +45,8 @@ var seed: int = 4
 var main: Node
 var fails: int = 0
 var asked: int = 0     # checks asked so far: a script error inside a section skips the rest of it, and must not pass
-const ASKED_HEADLESS: int = 32
+const ASKED_HEADLESS: int = 35
+var at_once: bool = false   # --towns-at-once
 
 
 func _initialize() -> void:
@@ -51,6 +55,8 @@ func _initialize() -> void:
 			out = a.substr(6)
 		elif a.begins_with("--s="):
 			seed = int(a.substr(4))
+		elif a == "--towns-at-once":
+			at_once = true
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
@@ -82,6 +88,7 @@ func _run() -> void:
 	var S: SimState = main.host.S
 	var vp: Vector2 = main.get_viewport().get_visible_rect().size
 	_dynamic(S)
+	_towns(S)
 	main.start_match(seed, {}, main._match_setup(seed).merged({"horde": false}))   # a duel: a setup that names no "horde" plays a Pile-On in Orb's state
 	S = main.host.S
 	_numbers(S, vp)
@@ -130,6 +137,103 @@ static func _worst_second(lums: Array) -> Array:
 			wb = maxf(wb, absf(float(b[k]) - float(a[k])))
 		wm = maxf(wm, absf(SkyDrive.mean_of(b) - SkyDrive.mean_of(a)))
 	return [wb, wm]
+
+
+## The glow a town asks for when every building of it is read now.
+static func _glow_now(S: SimState, tw: Dictionary) -> float:
+	var hurt: int = 0
+	for bi in tw.ids:
+		hurt += int(WorldStructures.stage(S.buildings[bi]) >= 2)
+	return clampf(float(hurt) / maxf(float(tw.ids.size()), 1.0) / RenderLook.SKY_GLOW_FULL, 0.0, 1.0)
+
+
+## The towns' damage, read over the frames of half a second.
+func _towns(S: SimState) -> void:
+	var sky: SkyDrive = main.host.sky
+	sky.calm = false
+	sky.still = false
+	var n: int = S.buildings.size()
+	var rng := RandomNumberGenerator.new()
+	var wrong: int = 0          # towns not asking for a whole reading's glow a second after a wave
+	var asked_for: int = 0      # ... of so many, and how many asked for something
+	var lit: int = 0
+	var far: float = 0.0        # the furthest a glow was from today's reading of them all in one frame
+	var over: int = 0           # frames that read more than their share
+	var most: int = 0
+	var short: int = 0          # readings that didn't read every building once, or took longer than the half second
+	var reads: int = 0
+	var starts: int = 0
+	var dear: int = 0
+	var whole_us: int = 0
+	for pace in ["60", "144", "30", "uneven"]:
+		rng.seed = 9
+		for b in S.buildings:
+			b.alive = true
+		sky.reset(S)
+		var t: float = 0.0
+		sky.advance(S, t)
+		t += 1.0 / 60.0
+		var t0: int = Time.get_ticks_usec()
+		sky.advance(S, t)
+		whole_us = maxi(whole_us, Time.get_ticks_usec() - t0)
+		starts += int(sky.scanned == n)
+		var twin: Array = sky.towns.map(func(_tw): return [0.0, 0.0])   # today's reading: [wanted, glow] a town
+		var twin_t: float = t
+		var wave_t: float = 0.7
+		var checked: bool = true
+		var begun: float = -1.0
+		var sum: int = 0
+		while t < 14.0:
+			var dt: float = {"60": 1.0 / 60.0, "144": 1.0 / 144.0, "30": 1.0 / 30.0}.get(pace, rng.randf_range(1.0 / 144.0, 1.0 / 12.0))
+			t += dt
+			if t >= wave_t and checked:   # a wave: a stretch of every other town falls
+				for tw in sky.towns:
+					if rng.randf() < 0.5:
+						var from: int = rng.randi() % tw.ids.size()
+						for i in range(from, mini(from + 1 + tw.ids.size() / 12, tw.ids.size())):
+							S.buildings[tw.ids[i]].alive = false
+				checked = false
+			if at_once and sky._scan_at < 0 and t - sky._scan_t >= RenderLook.SKY_TOWN_SCAN_S:
+				sky._scan_t = -INF
+			var was_t: float = sky._scan_t
+			t0 = Time.get_ticks_usec()
+			sky.advance(S, t)
+			dear = maxi(dear, Time.get_ticks_usec() - t0)
+			most = maxi(most, sky.scanned)
+			over += int(sky.scanned > ceili(float(n) * dt / RenderLook.SKY_TOWN_SCAN_S) + 1)
+			if sky._scan_t != was_t:
+				begun = t - dt
+				sum = 0
+			if begun >= 0.0 and sky.scanned > 0:
+				sum += sky.scanned
+				if sky._scan_at < 0:
+					reads += 1
+					short += int(sum != n or t - begun > RenderLook.SKY_TOWN_SCAN_S + dt + 1.0e-6)
+			if t - twin_t >= RenderLook.SKY_TOWN_SCAN_S:
+				twin_t = t
+				for k in range(twin.size()):
+					twin[k][0] = _glow_now(S, sky.towns[k])
+			for k in range(twin.size()):
+				twin[k][1] = move_toward(float(twin[k][1]), float(twin[k][0]), dt / float(SkyDrive.ease_s.glow))
+				far = maxf(far, absf(float(twin[k][1]) - float(sky.towns[k].glow)))
+			if not checked and t >= wave_t + 1.2:
+				for tw in sky.towns:
+					asked_for += 1
+					lit += int(float(tw.want) > 0.0)
+					wrong += int(float(tw.want) != _glow_now(S, tw))
+				checked = true
+				wave_t = t + 0.37
+	_expect(wrong == 0 and lit > 0 and reads > 60 and short == 0 and far <= 1.2 / float(SkyDrive.ease_s.glow),
+			"after each wave of damage the towns ask for the glow that reading every building in one frame gives: %d of %d wrong (%d lit); %d readings of %d buildings in %d towns, %d not each building once within the half second; no glow further than %.4f from today's" % [
+			wrong, asked_for, lit, reads, n, sky.towns.size(), short, far])
+	_expect(over == 0 and most > 0, "no frame reads more than its share of the towns' buildings: %d did; at most %d of %d in one (a twelfth of a second's share is the longest frame's); the dearest frame %.2f ms, a whole reading %.2f" % [
+			over, most, n, float(dear) / 1000.0, float(whole_us) / 1000.0])
+	sky.towns_again(S)
+	sky.advance(S, 14.5)
+	var again: bool = sky.scanned == n
+	for tw in sky.towns:
+		again = again and float(tw.want) == _glow_now(S, tw)
+	_expect(starts == 4 and again, "a match's start and a turned ring's new towns read every building at once (%d of 4 starts; the ring's %s)" % [starts, "yes" if again else "no"])
 
 
 func _dynamic(S: SimState) -> void:
