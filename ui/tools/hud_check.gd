@@ -2692,24 +2692,24 @@ func _pile_hint_rules() -> void:
 	var size_was: float = UiText.size_mult
 	var h_was: float = UiButtons.window_h
 	UiText.size_mult = 1.0
-	var one: int = (page.call("xbox", "arena", Vector2(1280, 720), false)["items"] as Array).size()
+	var one_page: int = (page.call("xbox", "arena", Vector2(1280, 720), false)["items"] as Array).size()
 	UiText.size_mult = 1.5
 	var tall: Array = []
-	var shown: int = 0
+	var lines_shown: int = 0
 	for c in [["xbox", "arena", Vector2(1920, 1080)], ["xbox", "arena", Vector2(1280, 720)], ["kbd", "kb-solo", Vector2(1280, 720)], ["kbd", "kb-shared-p1", Vector2(1280, 720)]]:
 		UiButtons.window_h = c[2].y
 		var lay := UiLayout.new()
 		lay.compute(c[2], false)
-		shown = 0
+		lines_shown = 0
 		for id in ["pile_on", "pile_on_more"]:
 			var pl: Dictionary = UiHowto.plan(c[2], lay.s, 1.0, false, UiHowto.page_index(id), c[0], 0, c[1], "neutral", {})
-			shown += (pl["items"] as Array).size()
+			lines_shown += (pl["items"] as Array).size()
 			if UiHowto.page_index(id) < 0 or not bool(pl["fits"]):
 				tall.append("%s %dx%d %s" % [c[0], int(c[2].x), int(c[2].y), id])
 	UiText.size_mult = size_was
 	UiButtons.window_h = h_was
 	UiLook.text_floor = UiLook.MIN_TEXT_PX
-	_ok(tall.is_empty() and shown == one and UiHowto.page_index("pile_on_more") < 0, "pile hints: at 150%% the page is two, both fit and no line is lost (%s; %d of %d lines)" % [str(tall), shown, one])
+	_ok(tall.is_empty() and lines_shown == one_page and UiHowto.page_index("pile_on_more") < 0, "pile hints: at 150%% the page is two, both fit and no line is lost (%s; %d of %d lines)" % [str(tall), lines_shown, one_page])
 	# In the fight.
 	var hud: UiHud = UiHud.new()
 	hud.size = Vector2(1280, 720)
