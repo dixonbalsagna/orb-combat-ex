@@ -395,7 +395,7 @@ func _ready() -> void:
 	UiData.ensure()
 	# The one-press report zip (docs/ui/report-zip.md): a program on a screen only. A headless run is a tool's, never a player's, and writes nothing (the report logs' rule); the web has its own download.
 	if not OS.has_feature("web") and DisplayServer.get_name() != "headless" and not report_zip_fn.is_valid():
-		report_zip_fn = func() -> Dictionary: return UiReportZip.make(UiReportLogs.REPORTS, UiReportLogs.LOGS, OS.get_executable_path().get_base_dir().path_join("saved") if report_lan else "")
+		report_zip_fn = func() -> Dictionary: return UiReportZip.make(UiReportLogs.REPORTS, UiReportLogs.LOGS, str(lan_link.saved_dir()) if report_lan and lan_link != null and lan_link.has_method("saved_dir") else (OS.get_executable_path().get_base_dir().path_join("saved") if report_lan else ""))
 	opts.merge(UiData.option_defaults(), true)   # the options' defaults live in ui/data/options.json
 	UiLook.set_vision(str(opts["colour_vision"]))   # the preset is a per-process setting: a new HUD starts from its own option
 	UiText.size_mult = float(opts["text_size"])   # so is the text size
@@ -5595,6 +5595,8 @@ func report_where() -> String:
 	if not lan_report_fn.is_valid():
 		return ""
 	if report_lan and (lan.in_match or not report_solo_elsewhere):
+		if OS.get_name() == "macOS" and lan_link != null and lan_link.has_method("saved_dir"):   # a Mac's is not beside the game: name the folder
+			return UiFeedback.report_place(OS.get_name(), str(lan_link.saved_dir()), "", OS.get_environment("HOME"))
 		return UiData.t("prompt.report_where")
 	return UiFeedback.report_place(OS.get_name(), ProjectSettings.globalize_path("user://reports"), OS.get_environment("APPDATA"), OS.get_environment("HOME"))
 
