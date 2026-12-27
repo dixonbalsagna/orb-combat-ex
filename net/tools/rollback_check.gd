@@ -46,6 +46,13 @@ extends SceneTree
 ## --negative-control each of four breaks must be caught by them: "owned alias" (a second fighter's act is the first's),
 ## "owned subclass" (an act of a subclass), "skip a field" (the generator leaves out a field of the act the live one has
 ## changed) and "in-place miss" (the restore leaves a fighter's x as the live fighter had it).
+## The event rows (--setup=pileon): a session's own rollbacks may or may not reach into the one tick an event fires on, so
+## each entry of EVENTS is staged, on every run of its ticks, and rolled back across on purpose with the session's own save
+## and restore (NetSnapshot): from EVENT_AFTER ticks past the event to EVENT_BACK ticks before it, once for each. Each re-run
+## must fire the event again, and every tick's feed, fx and full SimHash must be the straight run's. A row fails if the
+## straight run never fired the event, or if not every re-run crossed it. With --negative-control the restore keeps the fields
+## the entry names as they were after the event (a snapshot that missed the event's own mark), and a re-run must differ from
+## the straight run.
 ##
 ## --ai (docs/net/rollback.md section 12): each slot's input comes from the fighter AI (NetAiDriver), run on its own peer
 ## from that peer's present state (predictions included) to a KO. --ticks is then the cap (45000 by default) and a run
@@ -115,6 +122,17 @@ const READ_ONLY_SHARED: Array = ["S.planetRing[c] and S.epoch[c0]", "S.planetRin
 const SNAP_AT: int = 300    # the snapshot rows: the save's tick,
 const SNAP_OFF: int = 30    # ... the ticks of other play before the restore,
 const SNAP_ON: int = 120    # ... and the ticks of the first inputs after it
+## The event rows. name: the row's words; fx: the event that says it happened; stage: the function run before every run of every
+## tick, which sets the event up; place: the pack place the event must name as its target (counted from SimHorde.seats);
+## marks: the fighter fields the event leaves set, which the negative control's restore wrongly keeps.
+const EVENTS: Array = [
+	{"name": "a body hit", "fx": "body_hit", "stage": "_stageBodyHit", "place": 1, "marks": ["hitBits", "hitLaunch"]},
+]
+const EVENT_AT: int = 300              # the staging's first tick
+const EVENT_WITHIN: int = 30           # the event must fire this many ticks from EVENT_AT
+const EVENT_BACK: Array = [1, 4, 12]   # each rollback starts from this many ticks before the event's own
+const EVENT_AFTER: int = 8             # ... and the run goes this many ticks past it before rolling back
+const EVENT_SEND: float = 2500.0       # the staged body's speed, units a second
 const TURN_TAIL: int = 60   # AI mode: the full SimHash on every confirmed tick from a turn's decision to this many after its swap
 
 var failures: int = 0
@@ -342,6 +360,12 @@ func _init() -> void:
 		"ok  " if snapFound.is_empty() else "FAIL", SNAP_AT, SNAP_OFF, SNAP_ON, "" if snapFound.is_empty() else ": " + "; ".join(snapFound.slice(0, 6))])
 	if not snapFound.is_empty():
 		failures += 1
+	if pileOn:
+		for ev in EVENTS:
+			var row: Dictionary = _eventRow(seeds[0], setup, ev)
+			print("  %s %s across a rollback: %s" % ["ok  " if row.err == "" else "FAIL", ev.name, row.line if row.err == "" else row.err])
+			if row.err != "":
+				failures += 1
 	_worldCaches()
 	var objects1: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
 	print("objects alive before %d, after %d" % [objects0, objects1])
@@ -430,6 +454,14 @@ func _negative(seeds: Array, setup: Dictionary, ticks: int, delay: int, hashEver
 			missed += 1
 		else:
 			caught += 1
+	if pileOn:
+		for ev in EVENTS:
+			var row: Dictionary = _eventRow(seeds[0], setup, ev, true)
+			print("  %s %s across a rollback, the restore keeping its marks: %d of %d re-runs differ%s" % ["caught" if row.differ > 0 else "MISSED", ev.name, row.differ, EVENT_BACK.size(), "" if row.err == "" else " (%s)" % row.err])
+			if row.differ > 0:
+				caught += 1
+			else:
+				missed += 1
 	print("%s  negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
 	quit(0 if missed == 0 and caught > 0 else 1)
 
@@ -1297,3 +1329,129 @@ func _snapStep(S: SimState, e: Array, inFights: bool) -> void:
 	SimCore.step(S, ins)
 	S.out.feed.clear()
 	S.out.fx.clear()
+
+
+## One event row. {err: what was wrong, "" when nothing; line: what was crossed; differ: the re-runs that were not the straight
+## run's (a tick's feed, fx or SimHash, or the event missing)}.
+## brk: the negative control's restore, which keeps ev.marks.
+func _eventRow(seed: int, setup: Dictionary, ev: Dictionary, brk: bool = false) -> Dictionary:
+	var out := {"err": "", "line": "", "differ": 0}
+	var target: int = SimHorde.seats + int(ev.place)
+	var R := SimCore.createSim()
+	SimCore.newMatch(R, seed, {"p1": false, "p2": false}, setup)
+	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+	var log: Array = []    # per tick [p0, w0, p1, w1]
+	var told: Array = []   # per tick [the feed and fx digest, the full SimHash]
+	var at: int = -1       # the event's tick
+	for t in range(EVENT_AT + EVENT_WITHIN + EVENT_AFTER):
+		var e: Array = []
+		for k in range(2):
+			e.append(bots[k].next())
+			e.append(bots[k].word)
+		log.append(e)
+		var r: Array = _eventStep(R, t, e, ev, target)
+		told.append([r[0], r[1]])
+		if at < 0 and r[2] and t >= EVENT_AT:
+			at = t
+	SimCore.dispose(R)
+	if at < 0 or at > EVENT_AT + EVENT_WITHIN:
+		out.err = "the staged event never fired in the straight run (%d ticks from tick %d)" % [EVENT_WITHIN, EVENT_AT]
+		return out
+	var froms: Array = []   # the ticks of the rollbacks that crossed it
+	for back in EVENT_BACK:
+		var from: int = at - int(back)
+		var to: int = at + EVENT_AFTER
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, seed, {"p1": false, "p2": false}, setup)
+		for t in range(from):
+			_eventStep(S, t, log[t], ev, target)
+		var pool := NetSnapshot.Pool.new()
+		var snap: NetSnapshot = NetSnapshot.take(S, pool)
+		var was: String = SimHash.stateHash(S).gameplay
+		var first: bool = false
+		for t in range(from, to):
+			var r: Array = _eventStep(S, t, log[t], ev, target)
+			first = first or (t == at and r[2])
+			if out.err == "" and (r[0] != told[t][0] or r[1] != told[t][1]):
+				out.err = "before any rollback, tick %d differs from the straight run" % t
+		var marks: Array = S.fighters.map(func(f): return (ev.marks as Array).map(func(n): return f.get(n)))
+		NetSnapshot.restore(S, snap, pool)
+		if brk:
+			for i in range(mini(marks.size(), S.fighters.size())):
+				for j in range((ev.marks as Array).size()):
+					S.fighters[i].set(ev.marks[j], marks[i][j])
+		elif out.err == "" and SimHash.stateHash(S).gameplay != was:
+			out.err = "the restore to tick %d does not give the state that was saved" % from
+		var again: bool = false
+		var off: bool = false
+		for t in range(from, to):
+			var r: Array = _eventStep(S, t, log[t], ev, target)
+			again = again or (t == at and r[2])
+			if r[0] != told[t][0] or r[1] != told[t][1]:
+				off = true
+				if out.err == "":
+					out.err = "re-run from tick %d: tick %d's %s differs from the straight run" % [from, t, "feed or fx" if r[0] != told[t][0] else "full SimHash"]
+		if first and again:
+			froms.append(str(from))
+		if off or (first and not again):
+			out.differ += 1
+		pool.put(snap)
+		pool.clear()
+		SimCore.dispose(S)
+	if out.err == "" and froms.size() != EVENT_BACK.size():
+		out.err = "%d of %d rollbacks crossed the event" % [froms.size(), EVENT_BACK.size()]
+	out.line = "it fires on tick %d; %d rollbacks from tick %d, to %s, each crossed it, feed, fx and the full SimHash as straight" % [at, froms.size(), at + EVENT_AFTER, ", ".join(froms)]
+	return out
+
+
+## One tick of an event row: the staging, the step, and [the feed and fx digest, the full SimHash, whether the event fired].
+func _eventStep(S: SimState, t: int, e: Array, ev: Dictionary, target: int) -> Array:
+	call(ev.stage, S, t)
+	SimCore.step(S, [NetSession.intentOf(int(e[0]), int(e[1])), NetSession.intentOf(int(e[2]), int(e[3]))])
+	var fired: bool = S.out.fx.any(func(x): return x.type == ev.fx and int(x.target) == target)
+	var dig: String = NetSession.outDigest(S)
+	S.out.feed.clear()
+	S.out.fx.clear()
+	return [dig, SimHash.stateHash(S).gameplay, fired]
+
+
+## A send into a standing body, in a Pile-On. Before tick EVENT_AT the first two places' bodies are taken off, a fresh one is
+## put beside the first player and broken, so it flies (DirHorde._break, as a blow's does); two ticks on it is sent on hard
+## and another is put 1.2 body heights ahead of it. The contact is the core's own (SimBodyHit), inside the tick.
+func _stageBodyHit(S: SimState, t: int) -> void:
+	var one: int = SimHorde.seats
+	if t == EVENT_AT:
+		for k in [one, one + 1]:
+			if not S.fighters[k].out:
+				DirHorde._away(S, k, "check")
+		var A = S.fighters[0]
+		_stageBody(S, one, A.x + 3.0 * DirBands.BH, A.z, 6.0)
+		DirHorde._break(S, A, S.fighters[one], 2, 0)
+	elif t == EVENT_AT + 2:
+		var M = null   # the one just broken (DirHorde._break marks its tick), in its place or gone on in a flight slot
+		for f in S.fighters:
+			if DirHorde.broken(f) and DirHorde._tg(f, DirHorde.T_JS) == EVENT_AT + 1:
+				M = f
+		if M == null:
+			return
+		SimJuggle.send(S, M, EVENT_SEND, 0.0, 0.0, {"by": S.fighters[0]})   # a hard send, level: the break's own is under the least speed a hit needs (data/fight/bodyhit.json "least")
+		if not S.fighters[one + 1].out:
+			DirHorde._away(S, one + 1, "check")
+		var T = _stageBody(S, one + 1, M.x + 1.2 * DirBands.BH, M.z, 0.0)
+		T.y = M.y
+
+
+## A fresh fodder body in pack place k, standing (phase 2) with toughness to spare, `up` body heights over the ground.
+func _stageBody(S: SimState, k: int, x: float, z: float, up: float):
+	SimHorde.fresh(S, k, String(SimHorde.packCfg(1).fighter), SimWrap.wrap(x), 0.0)
+	var f = S.fighters[k]
+	f.out = false
+	f.z = z
+	SimHorde.clearBody(f.hd)
+	f.hd.kind = 1
+	f.hd.worth = 99.0
+	f.hd.phase = 2
+	f.hd.t = S.tick + 40
+	f.y = SimFighter.floorFor(S, f, f.x, f.z) + up * DirBands.BH
+	S.horde.mark[k] = 0
+	return f
