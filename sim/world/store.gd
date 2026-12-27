@@ -114,7 +114,7 @@ static func _index(S) -> Dictionary:
 	if ent == null or int(ent.n) != int(S.storeN) or int(ent.hash) != int(S.storeHash):
 		var grid: Dictionary = {}
 		var sup: Dictionary = {}
-		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "grid": grid, "sup": sup, "cull": {}, "eff": {}, "rise": {}, "moved": {}, "until": 0.0}
+		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "grid": grid, "sup": sup, "cull": {}, "eff": {}, "rise": {}, "moved": {}, "moves": [], "noted": {}, "until": 0.0}
 		for k in range(int(S.storeN)):   # in order, as they were added: what the water did after each is what it did then
 			_list(grid, S, k)
 			var sk: int = int(S.store[k * STRIDE + O_SUP])
@@ -1039,6 +1039,13 @@ static func waterLevelAt(S, qx: float, qy: float, qz: float) -> float:
 	return _riverLevel(S, best, qx, qy, qz)
 
 
+## Which newer record changed which older one's water: [newer, older] pairs, in the newer records' order, for the picture to redraw the older. The index's own list: read it, never change it. It only grows while the
+## records only grow; whenever the index is built again (a rollback among other things) it is another Array, so a caller that kept the last one tells by is_same() and reads the whole of the new one. Not state:
+## it is worked out from the records, and joins neither the snapshot nor the hash. A superseded record can be named.
+static func waterMoves(S) -> Array:
+	return NONE if int(S.storeN) == 0 else _index(S).moves
+
+
 ## The level the water stands at there now: a pool rises to its level over the run-in's time (WorldFill.riseTime) from the tick its water came.
 static func waterNowAt(S, qx: float, qy: float, qz: float) -> float:
 	if int(S.storeN) == 0:
@@ -1128,7 +1135,7 @@ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
 					var s: Array = _shape(S, k)
 					drains = held <= WorldFill.tableWater(S, s[0], s[1]) + 1.0   # (as it was: only a pool of its own ground water)
 				if drains:
-					_note(ent, changed, k, held)
+					_note(ent, changed, k, held, n)
 					ent.eff[k] = [float(cur[1]), t0, held]
 					ent.rise.erase(k)
 					until = maxf(until, t0 + _riseBound(S, k))
@@ -1143,7 +1150,7 @@ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
 			var lv: float = minf(float(cur[1]), WorldFill.lipLevel(S, w[0], w[1], float(w[2])))
 			if had != null and lv <= float(had[0]) + 1.0:
 				continue
-			_note(ent, changed, k, DRY if had == null else float(had[0]))
+			_note(ent, changed, k, DRY if had == null else float(had[0]), n)
 			ent.eff[k] = [lv, t0, DRY if had == null else float(had[0])]
 			ent.rise.erase(k)
 			until = maxf(until, t0 + _riseBound(S, k))
@@ -1152,8 +1159,11 @@ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
 
 
 ## An older record whose water this spread changes: kept for the moving list, and (once a spread, the surface it had before it) for the cue.
-static func _note(ent: Dictionary, changed, k: int, was: float) -> void:
+static func _note(ent: Dictionary, changed, k: int, was: float, by: int) -> void:
 	ent.moved[k] = true
+	if ent.noted.get(k, -1) != by:   # (waterMoves: once for each newer record and older one, one look however many a record changes)
+		ent.noted[k] = by
+		ent.moves.append([by, k])
 	if changed != null and not changed.any(func(c): return c[0] == k):
 		changed.append([k, was])
 
