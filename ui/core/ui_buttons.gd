@@ -35,7 +35,7 @@ static func fight() -> String:
 	return "horde" if UiData.name_mode == "horde" else "duel"
 
 
-## Whether one of the table's switches is on in this build. A check sets one with set_feature("pad_<id>", ...).
+## Whether one of the table's switches is on in this build. A check turns one on through UiData under the key "pad_<id>".
 static func on(id: String) -> bool:
 	if UiData._feature_override.has("pad_" + id):
 		return bool(UiData._feature_override["pad_" + id])
