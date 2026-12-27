@@ -81,6 +81,5 @@
   {"presses": ["RB+A"], "modes": ["one_on_one", "two_players", "pile_on", "pile_on_p2"], "at": ["near"], "why": "A mine is not laid within 3 body heights (controller-map.md)."}
  ],
  "faults": [
-  {"presses": ["Right stick flick", "LB + right stick flick", "LT + right stick flick", "Right stick held"], "modes": ["pile_on", "pile_on_p2"], "at": ["near", "far"], "why": "In Pile-On the pad is told 'no answer' two seconds after any right stick attack, flick or hold, although the blow is thrown: the host tells the pad about one-on-one stick starts only (render/core/main.gd, note_press_answered). Found by this check, 2026-12-26."}
  ]
 }

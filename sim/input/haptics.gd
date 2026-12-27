@@ -893,6 +893,17 @@ static func push_share(point: float, pusher_is_firer: bool) -> float:
 ##                        overwhelmed fighter
 ## `firer` is the slot that fired the struggle's first beam (the `beam_struggle` cue's actor, whose hands are the point's 0), which the
 ## host keeps; -1 if unknown (the surge's actor is then taken as the firer). A beam_stray and every other cue rumble nothing.
+## Whether a Pile-On cue says a seat's press was taken, so the hub's "no answer" wait ends (render/core/main.gd, the cue
+## loop; SimInputHub.note_press_answered). A right-stick press there says no stick_start: a held one starts a charge
+## (horde_charge "start", source "stick"), and a blow is thrown, swung at the air or called off (horde_blow "start",
+## "air", "off"). Not the blow's later news (land, whiff, half, a release, a spoiled charge): those follow a face button's
+## blow too, well after its press, and could end the wait of a stick press that nothing took.
+static func horde_answers(name: String, text: String, source: String) -> bool:
+	if name == "horde_blow":
+		return text == "start" or text == "air" or text == "off"
+	return name == "horde_charge" and text == "start" and source == "stick"
+
+
 static func requests(name: String, actor: int, target: int, text: String, amount: float, firer: int = -1, source: String = "") -> Array:
 	return _seated(_cue_requests(name, actor, target, text, amount, firer, source))
 

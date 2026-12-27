@@ -1022,7 +1022,7 @@ func note_stick_started(slot: int) -> void:
 		_stick_wait[slot] = -1
 
 
-## The host's word that the director answered a slot's press either way: it started the strike (stick_start), or told the player why it could not (stick_refused, press_refused). Either ends the hub's
+## The host's word that the director answered a slot's press either way: it started the strike (stick_start; in a Pile-On, SimHaptics.horde_answers), or told the player why it could not (stick_refused, press_refused). Either ends the hub's
 ## wait, so a refusal the director already knocked for is not knocked again 30 ticks later as "no answer" (the double knock). Call it from the cue loop for all three cues.
 func note_press_answered(slot: int) -> void:
 	note_stick_started(slot)

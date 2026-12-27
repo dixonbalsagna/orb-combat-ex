@@ -1322,7 +1322,7 @@ func _haptics_from_events(events: Array) -> void:
 		if name == "beam_window":
 			_beam_window_rumble(e)
 			continue
-		if name == "stick_start" or name == "stick_refused" or name == "press_refused":
+		if name == "stick_start" or name == "stick_refused" or name == "press_refused" or ((name == "horde_charge" or name == "horde_blow") and SimHaptics.horde_answers(name, String(e.text), String(e.source))):
 			host.hub.note_press_answered(int(e.actor))   # Controls: the press was answered (started, or refused with a reason), so no second "no answer" knock (timing.json switches.hapticRefused)
 		for r in SimHaptics.requests(name, int(e.actor), int(e.target), String(e.text), float(e.amount), _haptic_firer, String(e.source)):   # the reason of a refusal is the cue's source
 			_on_haptic(int(r["slot"]), String(r["kind"]), float(r["scale"]))
