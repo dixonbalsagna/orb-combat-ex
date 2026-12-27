@@ -4368,6 +4368,8 @@ func _reel_face(S: SimState, f) -> float:
 		return float(_jg.face)
 	if not RenderAnim.horde_poses or not S.hordeOn or f.hd == null or f.hd.kind == 0 or f.hd.phase != 5:
 		return 0.0
+	if f.state == "dropped" and absf(f.vx) < 1.0:
+		return vface   # knocked off its feet and lying where it landed: it doesn't turn over to follow a seat that passes it
 	var me: int = S.fighters.find(f)
 	if me < 0 or me >= S.horde.mark.size():
 		return 0.0
@@ -7709,7 +7711,12 @@ func _horde_layer(S: SimState, f, T: float) -> void:
 		var ar: Dictionary = H.arrive
 		_horde_window(String(ar.pose), T - _hd_t0, float(ar.in_ticks) * DT, _hd_arr_end - _hd_t0 - float(ar.out_ticks) * DT, _hd_arr_end - _hd_t0, float(ar.weight))
 	# the reel: struck and still up. Every blow that does not fell begins one of its own (a light on a body already reeling too), the two poses in turn, so a string reads blow by blow. It snaps on the blow's own tick and eases out at the end
-	if h.phase == 5 and h.kind != 0:
+	if h.phase == 5 and h.kind != 0 and f.state == "dropped":
+		# knocked off its feet (DirOffFeet: in the air or lying, still phase 5): the fall draws it. A reel stretched over the fall's time would lie over it; what was playing ends
+		_hd_rt = int(h.t)
+		_hd_end = T
+		_nd_t0 = -1.0
+	elif h.phase == 5 and h.kind != 0:
 		var rl: Dictionary = H.reel
 		if int(h.t) != _hd_rt:
 			_hd_rt = int(h.t)

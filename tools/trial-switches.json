@@ -458,6 +458,18 @@
       "to": true
     },
     {
+      "id": "full_sign",
+      "what": "A held right stick that is full says so: a sign with what to do, in the same place as the transform sign.",
+      "owner": "UI (docs/ui/hud-spec.md section 31b)",
+      "file": "ui/data/features.json",
+      "path": [
+        "features",
+        "full_sign"
+      ],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "planet_map",
       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",
       "owner": "UI",

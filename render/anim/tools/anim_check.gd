@@ -3792,6 +3792,85 @@ func _test_held_x_pile() -> void:
 	print("held X in Pile-On: %d blows, %d burst, set %.2f; mashed %s; broken body %d of %d picks drawn" % [hold.blows, hold.burst, hold.set, str(mash.styles), air.drawn, air.picks])
 
 
+## A pack body knocked off its feet (DirOffFeet: state "dropped", still phase 5, its time set to the whole fall) draws the fall with no reel over it; one struck and
+## standing still reels. The dropped body is read beside the same drop at a phase that cannot reel (2, in the crowd): the two must be the same pose.
+func _off_feet_run(phase: int, down: bool) -> Dictionary:
+	var S: SimState = _hz_start(12345)
+	for i in range(60):
+		main.frame(1.0 / 60.0)
+	var R = S.horde
+	R.rest = 0
+	R.up = 99
+	for i in range(R.lane.size()):
+		R.lane[i] = S.tick + 1000000
+	var A = S.fighters[0]
+	var k: int = SimHorde.seats
+	var M = S.fighters[k]
+	var top: float = -1.0e9
+	for j in range(-24, 25):
+		top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(A.x + float(j) * 100.0)))
+	A.y = top + 8.0 * DirBands.BH
+	for n in range(SimHorde.seats + 1, SimHorde.placeEnd()):
+		if not S.fighters[n].out:
+			DirHorde._away(S, n, "check")
+		S.fighters[n].hd.t = S.tick + 1000000
+	SimHorde.fresh(S, k, String(SimHorde.packCfg(1).fighter), SimWrap.wrap(A.x + 2.0 * DirBands.BH), A.y)
+	M.out = false
+	SimHorde.clearBody(M.hd)
+	M.hd.kind = 1
+	M.hd.worth = 99.0
+	M.hd.phase = 2
+	M.hd.t = S.tick + 1000000
+	M.face = -1.0
+	S.horde.mark[k] = 0
+	RenderAnim._fighters.clear()
+	for i in range(30):
+		main.frame(1.0 / 60.0)
+	var was: int = int(RenderAnim.fighter(S, M).debug.get("horde_reels", 0))
+	if down:
+		SimFighter.drop(S, M, 240, 600.0, 300.0)
+	M.hd.phase = phase
+	M.hd.t = S.tick + 240
+	for i in range(12):
+		M.hd.phase = phase   # (the sim's own turn-taking must not move it off the phase being read)
+		main.frame(1.0 / 60.0)
+	var af: AnimFighter = RenderAnim.fighter(S, M)
+	var res := {"q": af.q.duplicate(), "reels": int(af.debug.get("horde_reels", 0)) - was, "state": M.state, "face": af.vface, "face_after": af.vface}
+	# lying (no speed along the ground), the seat goes past it: its facing is held
+	A.x = SimWrap.wrap(M.x + 3.0 * DirBands.BH)
+	for i in range(8):
+		M.hd.phase = phase
+		M.vx = 0.0
+		main.frame(1.0 / 60.0)
+	res.face_after = af.vface
+	return res
+
+
+func _test_off_feet_no_reel() -> void:
+	var down: Dictionary = _off_feet_run(5, true)
+	var plain: Dictionary = _off_feet_run(2, true)
+	var stood: Dictionary = _off_feet_run(5, false)
+	var apart: float = 0.0
+	var reel: float = 0.0
+	var idle: Dictionary = _off_feet_run(2, false)
+	for i in range(AnimRig.N):
+		apart = maxf(apart, (down.q[i] as Quaternion).angle_to(plain.q[i]))
+		reel = maxf(reel, (stood.q[i] as Quaternion).angle_to(idle.q[i]))
+	var bad: Array = []
+	if String(down.state) != "dropped" or String(plain.state) != "dropped":
+		bad.append("the staged body is %s / %s, not dropped" % [down.state, plain.state])
+	if int(down.reels) != 0 or apart > 0.05:
+		bad.append("knocked off its feet: %d reels begun, %.2f rad from the fall with no reel" % [down.reels, apart])
+	if int(stood.reels) < 1 or reel < 0.2:
+		bad.append("struck and standing: %d reels begun, %.2f rad from standing" % [stood.reels, reel])
+	if float(down.face) != -1.0 or float(down.face_after) != float(down.face):
+		bad.append("lying, the seat past it: face %.0f before, %.0f after (held, toward where the blow came from)" % [down.face, down.face_after])
+	if float(stood.face_after) == float(stood.face):
+		bad.append("standing, the seat past it: it did not turn to it (face %.0f)" % stood.face_after)
+	_expect(bad.is_empty(), "a pack body knocked off its feet falls with no reel over it; one struck and standing still reels: %s" % str(bad))
+	print("off its feet: %.3f rad from the plain fall; a standing reel %.2f rad from standing" % [apart, reel])
+
+
 func _test_pile_charge() -> void:
 	AnimData.load_every_wave()
 	var was_p: bool = RenderAnim.horde_poses
@@ -13206,6 +13285,7 @@ const SECTIONS := [
 	"_test_horde_juggle",
 	"_test_pile_charge",
 	"_test_held_x_pile",
+	"_test_off_feet_no_reel",
 	"_test_wall_body",
 	"_test_slide_proud",
 	"_test_slide_tumble",
@@ -13255,6 +13335,7 @@ const SETS := {
 	"sp": ["_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
 	"tow": ["_test_tow"],
 	"heldx": ["_test_held_x_pile"],
+	"offfeet": ["_test_off_feet_no_reel"],
 	"fin": ["_test_finish_hold", "_test_finish_stop"],
 	"away": ["_test_away_bodies"],
 	"rr": ["_test_rush_ring", "_test_rush_brace"],
@@ -13274,6 +13355,7 @@ const SETS := {
 		"_test_horde_juggle",    # the broken body's juggle, slam and guard, staged from Encounter's cues
 		"_test_pile_charge",     # the charged strike held in Pile-On, on the real sim
 		"_test_held_x_pile",      # Pile-On's held X drawn as one on one's burst, beside a mashed one: a few seconds
+		"_test_off_feet_no_reel",  # a pack body knocked off its feet draws the fall, not the reel: a few seconds
 		"_test_wall_body",       # a sent body at a building, on the sim's own meeting: Simulation's, World's and Encounter's events
 		"_test_charge_plant",    # the planted charge reads the ground; World's well broke it
 		"_test_intro_real",      # a real match's opening: World's planet and the game's own scene
@@ -13308,7 +13390,7 @@ const SECONDS := {
 	"_test_march": 2.2, "_test_round10": 4, "_test_pieces": 2.5, "_test_arms": 2.3, "_test_pulls": 3,
 	"_test_guard": 0.1, "_test_ragdoll_vary": 0, "_test_ragdoll_weight": 0, "_test_ragdoll_families": 0.1, "_test_ragdoll_oop": 0,
 	"_test_air_brake": 3.9, "_test_chain": 2, "_test_grapple_c0_c1": 1.9, "_test_charge_cut": 1.9, "_test_grip": 76.5,
-	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_held_x_pile": 20.0, "_test_wall_body": 30.0, "_test_slide_proud": 20.0, "_test_slide_ground": 15.0, "_test_slide_ladder": 12.0, "_test_slide_tumble": 8.0, "_test_slide_takeoff": 8.0, "_test_slide_rungs": 10.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
+	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_held_x_pile": 20.0, "_test_off_feet_no_reel": 20.0, "_test_wall_body": 30.0, "_test_slide_proud": 20.0, "_test_slide_ground": 15.0, "_test_slide_ladder": 12.0, "_test_slide_tumble": 8.0, "_test_slide_takeoff": 8.0, "_test_slide_rungs": 10.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
 	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_tow": 28.0, "_test_shake": 17.5,
