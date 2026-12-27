@@ -63,7 +63,7 @@ const LAND_AT: int = BASE + 11  # S.tick of his last blow thrown or landed (the 
 const RUN: int = BASE + 12      # his run against the rival, in quarters of a point (RUN_U): up a point for each blow he lands (half for a burst's, flurry.runBy.medium for a medium), down by the same for each that lands on him
 const BLOWS: int = BASE + 13    # blows he has thrown in this brawl
 const HOLD_AT: int = BASE + 14  # the live tick his heavy's press went down; 0 none
-const LAST_AT: int = BASE + 15  # S.tick of his last attack in this brawl: a press, or a blow of a held X that met him (the idle clock's)
+const LAST_AT: int = BASE + 15  # S.tick of his last attack in this brawl: a press, or a blow of a player's held X that landed (the idle clock's)
 const GUT: int = BASE + 16      # bit 1: his last pick went to the gut (Legal's rule: no two blows running to the gut); bit 2: the pick before it did, for a blow that is lost before it lands
 const AI_NEXT: int = BASE + 17  # the AI: S.tick of its next choice
 const AI_LEFT: int = BASE + 18  # ... the lights left in its string; -1 after a guard: its next choice is an attack
@@ -1384,8 +1384,6 @@ static func contact(S: SimState, ex, b) -> void:
 		return
 	if wind:
 		_wEnd(S, f, kind, 1)
-	if bool(a.get("burst", false)) and f.input.lightHeld:
-		_s(f, LAST_AT, S.tick)   # X is still down and its blow met him, blocked or not: the idle clock starts again, or it runs out before the burst's last blow on a rival who presses nothing (section 3, 27 December). A miss doesn't start it, and it holds off nothing else
 	a.o["placed"] = true
 	ex.kind = "heavy" if kind == BIG else ("medium" if kind == MEDIUM else "light")   # the core reads the exchange's kind as the blow's weight
 	ex.sA = 0.0 if quiet(ex) else ex.A.stance   # a zipper has no guard in reach
@@ -1500,6 +1498,8 @@ static func contact(S: SimState, ex, b) -> void:
 			gb.n = int(c.heavy.staggerTicks)
 			SimEvents.feed(S, f.name + " BREAKS THE GUARD", o.name + " staggers in place for " + str(int(c.heavy.staggerTicks)) + " ticks")
 		return
+	if f.ai == null and (bool(a.get("burst", false)) or bool(a.get("floor", false))) and f.input.lightHeld:
+		_s(f, LAST_AT, S.tick)   # a player's X is still down and its blow landed: the idle clock starts again (section 3, 27 December). A block or a miss doesn't start it, so a guard isn't held in front of a button; the computer's hold is as it always was
 	if DirRally.turn(S, ex, f, o, a):
 		return   # 23d 10: his counter-rush lands on the chaser in the air: a full send, and the rally is his
 	_s(f, STRING_N, _g(f, STRING_N) + 1)
@@ -4958,7 +4958,8 @@ static func _floorTick(S: SimState, ex, f) -> void:
 	var last: int = _g(f, LAST_TAP)
 	_s(f, FLOOR, 2)
 	_s(f, FLOOR_AT, S.tick + gap)
-	_s(f, LAST_AT, S.tick)
+	if f.ai != null:
+		_s(f, LAST_AT, S.tick)   # the computer's, as it always was; a player's counts as it lands (contact)
 	f.lastAtkT = S.T
 	_s(f, TAP_GAP, clampi(gap, int(c.flurry.minGap), int(c.flurry.maxGap)))
 	_s(f, LAST_TAP, S.tick)
