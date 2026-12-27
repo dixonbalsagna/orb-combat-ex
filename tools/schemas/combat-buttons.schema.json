@@ -801,6 +801,7 @@
           "type": "string",
           "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
         },
+        "says_when": {"type": "boolean", "description": "The sentence already says when, so a page puts no \"when\" in front of it."},
         "page": {
           "enum": [
             "main",

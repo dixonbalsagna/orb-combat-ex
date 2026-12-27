@@ -411,6 +411,29 @@
       "to": true
     },
     {
+      "id": "pad_page",
+      "what": "Buttons: the pause menu has a page of what every button does, and a pad we recognize as Xbox layout shows plain A, B, X and Y.",
+      "owner": "UI (docs/ui/pad-page.md; Legal RL-555; the words are Combat's table)",
+      "file": "ui/data/features.json",
+      "path": [
+        "features",
+        "pad_page"
+      ],
+      "from": false,
+      "to": true,
+      "more": [
+        {
+          "file": "ui/data/features.json",
+          "path": [
+            "features",
+            "pad_letters"
+          ],
+          "from": false,
+          "to": true
+        }
+      ]
+    },
+    {
       "id": "planet_map",
       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",
       "owner": "UI",

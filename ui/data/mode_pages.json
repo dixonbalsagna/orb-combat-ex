@@ -22,8 +22,8 @@
           {
             "icon": "auto",
             "col": 0,
-            "text": "Hit them. A light blow drops a weak one where it stands; a heavy blow sends it flying.",
-            "text_juggle": "Hit them. A beaten one goes flying: a light blow pops it up, a heavy blow sends it far."
+            "text": "Hit them. A quick blow drops a weak one where it stands; a big blow sends it flying.",
+            "text_juggle": "Hit them. A beaten one goes flying: a quick blow pops it up, a big blow sends it far."
           },
           {
             "icon": "stance_1",

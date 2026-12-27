@@ -94,12 +94,12 @@ function main(argv) {
       if (!list.length) continue;
       if (words) {
         console.log(`${g.title}`);
-        for (const { row, line } of list) console.log(`- ${how(row, line)}${row.when ? ` (${doc.when[row.when].toLowerCase()})` : ''}: ${line.short}. ${does(row, line)}`);
+        for (const { row, line } of list) console.log(`- ${how(row, line)}${row.when && !row.says_when ? ` (${doc.when[row.when].toLowerCase()})` : ''}: ${line.short}. ${does(row, line)}`);
         console.log('');
         continue;
       }
       console.log(`**${g.title}**\n\n| Press | When | | What it does |\n| :--- | :--- | :--- | :--- |`);
-      for (const { row, line } of list) console.log(`| ${how(row, line)} | ${row.when ? doc.when[row.when] : ''} | ${line.short} | ${line.no ? `*${line.no}*` : does(row, line)} |`);
+      for (const { row, line } of list) console.log(`| ${how(row, line)} | ${row.when && !row.says_when ? doc.when[row.when] : ''} | ${line.short} | ${line.no ? `*${line.no}*` : does(row, line)} |`);
       console.log('');
     }
   }

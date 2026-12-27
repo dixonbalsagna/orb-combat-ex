@@ -34,7 +34,8 @@ That prints the pause page as Orb's copies would show it. `--fight duel` or `--f
 7. **Every row can be read as words,** for a screen reader or a plain text file. `say` has the words: what's held and what's pressed, joined by "and", then how, as in "LT and A, hold". `toggles` has the words for two presses: "press, then press again to let go". `sayPress` in `tools/lib/buttons.js` is the pattern to copy, with `pressFor` and `textFor` for step 6.
    - `toggle_once` on a line means the first press does it all, such as a latched press from far off that flies in by itself. Read it as "press", not "press, then press again to let go".
    - A line's `not_toggled` names buttons whose press is a hold from the start for that player, so a tap isn't a thing they have. Leave those out of that line.
-8. `page` is `main` (the pause page), `more` (How to play) or `off` (for the teams and the pad check). Rows outside a fight have `controls`, the fixed buttons, in place of `press`.
+8. **`says_when` on a row** means its sentence already says when, so print it without the `when` in front.
+9. `page` is `main` (the pause page), `more` (How to play) or `off` (for the teams and the pad check). Rows outside a fight have `controls`, the fixed buttons, in place of `press`.
 
 ## The pause menu's first page
 

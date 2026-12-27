@@ -25,16 +25,32 @@ static func spec(action: String, family: String, slot: int, style: String = "neu
 	var tbl: Dictionary = _pad_table(family, style)
 	match kind:
 		"face":
-			var pos: String = str(a.get("pos", "south"))
-			return {"kind": "face", "pos": pos, "label": str((tbl.get("face", {}) as Dictionary).get(pos, "?"))}
+			return _face(family, str(a.get("pos", "south")), tbl)
 		"pad":
 			var pad: String = str(a.get("pad", ""))
 			return {"kind": "pad", "label": str(tbl.get(pad, pad))}
 		"dpad":
 			return {"kind": "dpad", "dir": str(a.get("dir", "up")), "label": ""}
 		"stick":
-			return {"kind": "stick", "label": ""}
+			return _stick(str(a.get("pad", "")))
 	return {"kind": "pad", "label": str(a.get("pad", ""))}
+
+
+const XBOX_LETTERS := {"south": "A", "east": "B", "west": "X", "north": "Y"}
+
+
+## A face button: our position diamond, or on a pad we know has the Xbox layout (Xbox, Steam Deck) the button's own letter in our own circle, one
+## color for all four (features.json pad_letters; Legal RL-555).
+static func _face(family: String, pos: String, tbl: Dictionary) -> Dictionary:
+	if (family == "xbox" or family == "deck") and UiData.feature("pad_letters"):
+		return {"kind": "face", "pos": pos, "label": str(XBOX_LETTERS.get(pos, "?")), "letter": true}
+	return {"kind": "face", "pos": pos, "label": str((tbl.get("face", {}) as Dictionary).get(pos, "?"))}
+
+
+## A stick, with L or R in it (features.json pad_letters) so the two can be told apart.
+static func _stick(name: String) -> Dictionary:
+	var side: String = "L" if name.to_lower() == "ls" else ("R" if name.to_lower() == "rs" else "")
+	return {"kind": "stick", "label": "", "side": side if UiData.feature("pad_letters") else ""}
 
 
 static func _fs(h: float) -> int:
@@ -85,7 +101,7 @@ static func spec_control(control: String, family: String, style: String = "neutr
 	var tbl: Dictionary = _pad_table(family, style)
 	match name:
 		"west", "north", "east", "south":
-			return {"kind": "face", "pos": name, "label": str((tbl.get("face", {}) as Dictionary).get(name, "?"))}
+			return _face(family, name, tbl)
 		"lt", "rt", "lb", "rb", "r3":
 			return {"kind": "pad", "label": str(tbl.get(name.to_upper(), name.to_upper()))}
 		"l3":
@@ -93,7 +109,9 @@ static func spec_control(control: String, family: String, style: String = "neutr
 		"dpad_up", "dpad_down", "dpad_left", "dpad_right":
 			return {"kind": "dpad", "dir": name.substr(5), "label": ""}   # the swapped layout puts the face buttons here
 		"ls", "rs":
-			return {"kind": "stick", "label": ""}
+			return _stick(name)
+		"dpad":
+			return {"kind": "dpad", "dir": "all", "label": ""}
 		"start":
 			return {"kind": "pad", "label": "Start"}
 		"back":
@@ -180,6 +198,8 @@ static func width_spec(sp: Dictionary, h: float) -> float:
 		"key":
 			return maxf(h, UiText.width(sp["label"], fs) + h * 0.5)
 		"face":
+			if bool(sp.get("letter", false)):
+				return h
 			return h if UiData.feature("legend_quiet") else h + h * 0.12 + UiText.width(sp["label"], fs)   # the diamond shows the place; the letter beside it (W, N) read as a keyboard key
 		"pad":
 			return maxf(h * 1.1, UiText.width(sp["label"], fs) + h * 0.5)
@@ -224,6 +244,11 @@ static func draw_spec(ci: CanvasItem, sp: Dictionary, at: Vector2, h: float, alp
 		"key":
 			UiIcons.rrect(ci, Rect2(at.x, cy - h * 0.5, w, h), h * 0.22, back, edge, 1.5)
 			UiText.draw(ci, sp["label"], Vector2(at.x + w * 0.5, cy + float(fs) * 0.35), fs, ink, 0)
+		"face" when bool(sp.get("letter", false)):
+			var round_c := Vector2(at.x + h * 0.5, cy)
+			ci.draw_circle(round_c, h * 0.48, ink if on else back)
+			ci.draw_arc(round_c, h * 0.48, 0.0, TAU, 20, edge, 1.5, true)
+			UiText.draw(ci, sp["label"], Vector2(round_c.x, cy + float(fs) * 0.35), fs, Color(UiLook.col(UiLook.SCRIM), alpha) if on else ink, 0)
 		"face":
 			# The position diamond: four dots at south, east, west and north; the pressed one filled. Then its letter.
 			var c := Vector2(at.x + h * 0.5, cy)
@@ -255,7 +280,10 @@ static func draw_spec(ci: CanvasItem, sp: Dictionary, at: Vector2, h: float, alp
 		"stick":
 			var c3 := Vector2(at.x + h * 0.5, cy)
 			ci.draw_arc(c3, h * 0.42, 0.0, TAU, 20, edge, 1.5, true)
-			ci.draw_circle(c3, h * 0.14, ink)
+			if str(sp.get("side", "")) != "":
+				UiText.draw(ci, str(sp["side"]), Vector2(c3.x, cy + float(fs) * 0.35), fs, ink, 0)
+			else:
+				ci.draw_circle(c3, h * 0.14, ink)
 	return w
 
 

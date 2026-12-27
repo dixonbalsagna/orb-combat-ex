@@ -41,12 +41,25 @@ func _set_controls_switches(on: bool) -> void:
 	SimInputData.invalidate()
 
 
+## The page of every button and the pad's letters are on in Orb's state (their trial row). The older rules count the pause entries and read the neutral
+## glyphs, so both are held off; _pad_page_rules turns both on itself. A reload drops the hold, so every reload here goes through _reload().
+func _pin_pad() -> void:
+	UiData.set_feature("pad_page", false)
+	UiData.set_feature("pad_letters", false)
+
+
+func _reload() -> void:
+	UiData.reload()
+	_pin_pad()
+
+
 func _run() -> void:
 	UiPrefs.background = false   # the file is written at once, so a rule can read it back or delete it with nothing in flight (_prefs_memory_rules tests the worker thread)
 	_set_controls_switches(false)
 	_terms()
 	UiData.set_feature("guide_column", false)   # on as shipped: the older rules look at the column as it was (the speaker's portrait docked, the globe in the opening); _guide_column_rules turns it on
 	UiData.set_feature("minimal_hud", false)   # minimal_hud is on as shipped (features.json); the older rules look at the full HUD, and _minimal_hud_rules runs the shipped default and the rest explicitly
+	_pin_pad()
 	UiData.set_feature("pile_on_teaching", false)   # on in Orb's state (the trial row): the older rules look at the legend and the Controls page as they were; _pile_on_teaching_rules turns it on itself
 	UiData.set_name_mode("")
 	_live_on()
@@ -204,6 +217,7 @@ func _run() -> void:
 	await _no_blink_rules()
 	await _held_true_rules()
 	await _back_whole_rules()
+	await _pad_page_rules()
 	await _light_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
@@ -351,7 +365,7 @@ func _right_hand_rules() -> void:
 	root.add_child(hud)
 	await process_frame
 	_ok(hud._rm_layout_word("arena") == "Arena (controller)" and hud._rm_layout_word("kb-solo-swapped") == "Keyboard, swapped" and hud._rm_layout_word("arena-swapped") == "Arena (controller), swapped" and hud._rm_layout_word("simple-pad-swapped") == "Simple (controller), swapped", "right hand: Remap names the swapped layouts")
-	_ok(hud._rm_action_word("strike_key") == "Strike key" and hud._rm_action_word("brace_key") == "Brace" and hud._rm_term("brace_key", true) != "" and hud._rm_action_word("light") == "Light", "right hand: Remap names the strike key and the brace key, and keeps the rest")
+	_ok(hud._rm_action_word("strike_key") == "Strike key" and hud._rm_action_word("brace_key") == "Brace" and hud._rm_term("brace_key", true) != "" and hud._rm_action_word("light") == "Quick", "right hand: Remap names the strike key and the brace key, and keeps the rest")
 	var kb_p: Dictionary = UiRemapModel.preset("kb-shared-p1", 0)
 	var rm_acts: Array = []
 	for e in UiRemapModel.entries(kb_p):
@@ -1711,6 +1725,225 @@ func _no_blink_rules() -> void:
 # --- A box that stays must stay true (docs/ui/hud-spec.md 104): the box beside the map is held past its lines, and the stance row past its own reason; what they say is what the buttons do now.
 
 ## A list kept away by a body is judged as the list that would come back: whole, with its box beside the map. Judged short, it came back over the body and was cut on the next picture, again every 1.5 s.
+## The alpha's one set of words (Quick, Medium, Big blow) and the pages of every button (features.json pad_page and pad_letters), printed
+## from Combat's button table (data/combat/buttons.json).
+func _pad_page_rules() -> void:
+	var was: Dictionary = {}
+	for f in ["pad_page", "pad_letters"]:
+		was[f] = UiData.feature(f)
+	var was_mode: String = UiData.name_mode
+	var hw: Dictionary = {}
+	for p in UiData.howto().get("pages", []):
+		if str(p.get("id", "")) == "controls":
+			for it in p.get("items", []):
+				if it.has("action"):
+					hw[str(it["action"])] = str(it.get("text", ""))
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	_set_controls_switches(true)   # the pages draw from the bindings, and the right stick is bound only with its switch on
+	_ok(hw.get("light") == "Quick" and hw.get("heavy") == "Medium" and hw.get("signature") == "Big blow" and hud._rm_action_word("light") == "Quick" and hud._rm_action_word("heavy") == "Medium" and hud._rm_action_word("signature") == "Big blow", "one pad: X, Y and B read Quick, Medium and Big blow on How to play and on Remap (%s %s %s)" % [str(hw.get("light")), str(hw.get("heavy")), str(hw.get("signature"))])
+	UiData.set_feature("pad_page", false)
+	UiData.set_feature("pad_letters", false)
+	var plain_pages: int = UiHowto.page_count()
+	var face: Dictionary = UiGlyphs.spec_control("pad:west", "xbox")
+	_ok(not UiPause.ids(false).has("buttons") and not UiHowto.pages_for(false).any(func(p): return p.has("table")) and not face.has("letter") and str(UiGlyphs.spec_control("pad:ls", "xbox").get("side", "")) == "" and not hud.buttons_page_toggle() and not hud.is_pause_menu_open(), "one pad: with its switches off there is no Buttons entry, no table page, no letter and Back is left alone")
+
+	UiData.set_feature("pad_letters", true)
+	var letters: Array = ["west", "north", "east", "south"].map(func(k): return str(UiGlyphs.spec_control("pad:" + k, "xbox").get("label", "")))
+	_ok(letters == ["X", "Y", "B", "A"] and str(UiGlyphs.spec_control("pad:west", "deck").get("label", "")) == "X" and not UiGlyphs.spec_control("pad:west", "ps").has("letter") and not UiGlyphs.spec_control("pad:west", "generic").has("letter") and str(UiGlyphs.spec_control("pad:ls", "ps")["side"]) == "L" and str(UiGlyphs.spec_control("pad:rs", "xbox")["side"]) == "R", "one pad: an Xbox-layout pad shows X, Y, B and A, other pads keep the diamond, and the sticks say L and R (%s)" % str(letters))
+
+	UiData.set_feature("pad_page", true)
+	_ok(UiButtons.ready(), "one pad: the table carries the first page's lines")
+	var ids: Array = UiPause.ids(false)
+	_ok(ids.find("buttons") == 1 and ids.size() == UiPause.ENTRIES.size() + 1 + (1 if UiPause.quit_listed() else 0) and not UiPause.ids(true).has("buttons") and not UiPause.ids(false, false, true).has("buttons") and UiData.t("prompt.pause_buttons") == "Buttons", "one pad: Buttons is the second entry of the pause menu, not of a question or a match's end (%s)" % str(ids))
+	UiData.set_name_mode("")
+	var taught: Array = UiHowto.pages_for(false)
+	var cx: int = UiHowto.page_index("controls")
+	_ok(str(taught[cx].get("table", "")) == "glance" and not taught.any(func(p): return str(p.get("table", "")) == "groups") and UiHowto.page_count() == plain_pages, "one pad: How to play keeps its pages, with the list as its Controls page (%d pages)" % UiHowto.page_count())
+	UiHowto.buttons_only = true
+	var pages: Array = UiHowto.pages_for(false)
+	var groups: Array = pages.filter(func(p): return str(p.get("table", "")) == "groups")
+	var size_was: float = UiText.size_mult
+	UiText.size_mult = 1.5
+	var large: int = UiHowto.page_count()
+	UiText.size_mult = size_was
+	_ok(str(pages[0].get("table", "")) == "glance" and groups.size() >= 3 and pages.size() == groups.size() + 1 and pages.size() <= 6 and large <= 9, "one pad: the Buttons pages are the list and at most five more, eight at the largest text (%d, %d)" % [pages.size(), large])
+	UiHowto.buttons_only = false
+	var first: Array = UiHowto.pages_for(true)
+	_ok(first.any(func(p): return str(p.get("table", "")) == "glance") and not first.any(func(p): return str(p.get("table", "")) == "groups"), "one pad: the first run shows the one list, not every press")
+
+	hud.hub.model(0).ai = false
+	hud.set_device(0, "xbox")
+	hud.set_option("control_scheme", "arena")
+	hud.show_pause_menu()
+	hud.pause_menu_choose("buttons")
+	var plan: Dictionary = hud.howto_plan()
+	_ok(hud.is_howto_open() and UiHowto.buttons_only and str(plan.get("kicker", "")) == "Buttons" and hud._howto_page == 0 and str(plan["title_text"]) == "What each button does, one on one: Controller", "one pad: the Buttons entry opens the list (%s)" % str(plan.get("title_text")))
+	hud.hide_howto()
+	hud._pm_close("resume")
+
+	# Back: opens it over a fight and gives the fight back; over a pause, leaves the pause as it was.
+	var opened: bool = hud.buttons_page_toggle()
+	var up: bool = hud.is_howto_open() and hud.is_pause_menu_open() and UiHowto.buttons_only
+	hud._howto_page = 2
+	var shut: bool = hud.buttons_page_toggle()
+	_ok(opened and up and shut and not hud.is_howto_open() and not hud.is_pause_menu_open(), "one pad: Back opens the list over a fight, and Back closes it and the fight goes on")
+	hud.show_pause_menu()
+	hud.buttons_page_toggle()
+	hud.buttons_page_toggle()
+	_ok(not hud.is_howto_open() and hud.is_pause_menu_open(), "one pad: from the pause menu, Back closes the list and the pause stays")
+	hud._pm_close("resume")
+
+	_ok(not UiHowto.buttons_only, "one pad: closed, How to play is its own again")
+	hud.show_howto(false)
+	_ok(not hud.buttons_page_toggle() and hud.is_howto_open(), "one pad: Back leaves How to play alone")
+	hud.hide_howto()
+
+	# What a page says. Lines are read through the real plan, with the table's switches pinned so the rows don't follow the data of the day.
+	var switches: Array = UiButtons.table().get("switches", {}).keys()
+	var pin := func(on: Array) -> void:
+		for k in switches:
+			UiData.set_feature("pad_" + k, on.has(k))
+	var said := func(index: int, dev: String, preset: String, o: Dictionary) -> Array:
+		var vp: Vector2 = hud.layout.vp
+		var p: Dictionary = UiHowto.plan(vp, hud.layout.s, 1.0, false, index, dev, 0, preset, "neutral", {"options": o})
+		return (p["items"] as Array).map(func(r): return " ".join(r.get("lines", PackedStringArray())))
+	var has := func(list: Array, part: String) -> bool:
+		return list.any(func(l): return str(l).contains(part))
+	var full := ["stick_strikes", "grapple", "far_taunt", "mines", "flight_strikes", "air_brake", "driver", "pile_charge", "pile_beams", "pile_juggle", "pile_finish", "beam_answers", "guard_blows"]
+	pin.call(full)
+	var solo: Array = said.call(cx, "xbox", "arena", {})
+	_ok(has.call(solo, "Quick blow. Mash for a flurry, hold to pummel.") and has.call(solo, "Big blow. It sends them flying. Hold to charge and aim.") and has.call(solo, "Grab up close. Far off, a taunt.") and has.call(solo, "Flick to strike, hold to charge.") and has.call(solo, "Energy: hold it with a blow or a strike.") and has.call(solo, "brake") and solo.count("Nothing yet.") == 1, "one pad: the first page is one line a button, and the free ones share one (%s)" % str(solo))
+	var rows: Array = UiHowto.plan(hud.layout.vp, hud.layout.s, 1.0, false, cx, "xbox", 0, "arena", "neutral", {"options": {}})["items"]
+	var free: Array = rows.filter(func(r): return " ".join(r.get("lines", PackedStringArray())) == "Nothing yet.")
+	var marks: Array = [] if free.is_empty() else (free[0].get("specs", []) as Array).map(func(s): return str(s.get("kind", "")) + str(s.get("dir", "")) + str(s.get("label", "")) + str(s.get("side", "")))
+	_ok(marks.filter(func(m): return str(m).begins_with("dpad")).size() == 1 and marks.size() == marks.filter(func(m): return marks.count(m) == 1).size(), "one pad: the shared row draws each mark once and the D-pad as one cross (%s)" % str(marks))
+	pin.call(full + ["help_button"])
+	_ok(has.call(said.call(cx, "xbox", "arena", {}), "Show your control list."), "one pad: Back says what it does once the table says it is built")
+	UiHowto.buttons_only = true
+	var gx: int = -1
+	for i in range(pages.size()):
+		if (pages[i].get("groups", []) as Array).has("guard"):
+			gx = i
+	var held_words: Array = said.call(gx, "xbox", "arena", {})
+	var toggle_words: Array = said.call(gx, "xbox", "arena", {"guard_style": "toggle"})
+	_ok(gx >= 0 and held_words != toggle_words, "one pad: a player with a toggle reads the toggle's words on the Guard page")
+	var every: Array = []
+	for i in range(1, pages.size()):
+		every.append_array(said.call(i, "xbox", "arena", {}))
+	_ok(has.call(every, "Big shot. Hold to charge it in three steps") and has.call(every, "When a beam's coming: flick toward the beam") and not has.call(every, "Charged to the top: A ") and not has.call(every, "When they're open: When"), "one pad: a press's name comes first, then when, unless the sentence says so (%s)" % str(every.slice(0, 6)))
+	UiHowto.buttons_only = false
+	var helds: Array = UiHowto.plan(hud.layout.vp, hud.layout.s, 1.0, false, cx, "xbox", 0, "arena", "neutral", {"options": {}})["items"].filter(func(r): return r.get("specs") != null and (r["specs"] as Array).any(func(s): return str(s.get("kind", "")) == "plus"))
+	_ok(helds.size() == 3 and has.call(solo, "Bolts, medium shot, big shot, mine.") and has.call(solo, "Flick: quick beam. Hold: beam.") and has.call(solo, "Flying blow."), "one pad: the first page has one line for each thing held together (%d)" % helds.size())
+	pin.call([])
+	var bare: Array = said.call(cx, "xbox", "arena", {})
+	_ok(bare.count("Nothing yet.") == 1 and not has.call(bare, "Show your control list"), "one pad: a press that is switched off reads the table's next line (%s)" % str(bare))
+	UiData.set_name_mode("horde")
+	pin.call(full)
+	var pile: Array = said.call(UiHowto.page_index("controls"), "xbox", "arena", {})
+	_ok(has.call(pile, "drops a weak one") and has.call(pile, "Not used in Pile-On yet.") and has.call(pile, "finishes a beaten one") and not has.call(pile, "Grab up close"), "one pad: Pile-On has its own lines, and says the grab is not in yet (%s)" % str(pile))
+	UiData.set_name_mode("")
+	var keyed: Array = UiHowto.plan(hud.layout.vp, hud.layout.s, 1.0, false, cx, "kbd", 0, "kb-shared-p2", "neutral", {"options": {}})["items"]
+	var lines: Array = keyed.filter(func(r): return r.get("specs") != null)
+	_ok(lines.size() >= 10 and lines.all(func(r): return not (r["specs"] as Array).is_empty()) and has.call(said.call(cx, "kbd", "kb-shared-p2", {}), "Flick to strike") and not has.call(said.call(cx, "kbd", "kb-shared-p2", {}), "Nothing"), "one pad: a keyboard reads the same lines beside its own keys, with none for keys left over")
+	pin.call(full)
+	hud.hub.model(1).ai = true
+	var line := ""
+	for row in UiButtons.table().get("rows", []):
+		if str(row.get("id", "")) == "join":
+			line = str(row["in"]["menu"][0]["text"])
+	var join_on: Array = (UiHowto.plan(hud.layout.vp, hud.layout.s, 1.0, false, cx, "xbox", 0, "arena", "neutral", {"can_join": true})["items"] as Array).map(func(r): return " ".join(r.get("lines", PackedStringArray())))
+	_ok(line != "" and has.call(join_on, line) and not has.call(solo, line), "one pad: the list says how a second player joins, only while one can (%s)" % line)
+
+	# The pause menu with its Buttons entry: every button still a whole target on a card that is on screen.
+	var menus: Array = [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(1000, 600), 1.0], [Vector2(3840, 2160), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(2532, 1170), 3.0], [Vector2(1560, 720), 2.0],
+		[Vector2(844, 390), 1.0], [Vector2(1170, 2532), 3.0], [Vector2(750, 1334), 2.0], [Vector2(390, 844), 1.0], [Vector2(360, 640), 1.0]]
+	var crowded: Array = []
+	for cs in menus:
+		var lay := UiLayout.new()
+		lay.dp = cs[1]
+		lay.compute(cs[0], false)
+		for touch in [false, true]:
+			for variant in [{}, {"two": true}, {"join": true}]:
+				var st: Dictionary = {"focus": 0, "confirm": false}
+				st.merge(variant)
+				var p: Dictionary = UiPause.plan(cs[0], lay.s, cs[1], touch, st)
+				var whole: bool = bool(p["fits"]) and (p["items"] as Array).any(func(it): return it["id"] == "buttons")
+				for it in p["items"]:
+					whole = whole and UiPause.hit(p, (it["rect"] as Rect2).get_center()) == it["id"] and (it["rect"] as Rect2).size.y >= float(p["tm"]) - 0.01
+				if not whole:
+					crowded.append("%s dp %.1f touch=%s %s" % [str(cs[0]), cs[1], str(touch), str(variant.keys())])
+	UiLook.text_floor = UiLook.MIN_TEXT_PX
+	_ok(crowded.is_empty(), "one pad: the pause menu fits with the Buttons entry at every size (%s)" % str(crowded.slice(0, 8)))
+
+	# A small window keeps the short Controls page.
+	var small := UiHud.new()
+	small.size = Vector2(844, 390)
+	root.add_child(small)
+	await process_frame
+	small.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	small.show_howto(false)
+	var kept: bool = not UiHowto.pages_for(false).any(func(p): return p.has("table"))
+	small.hide_howto()
+	small.queue_free()
+	await process_frame
+	UiHowto.touch_pages = false
+	_ok(kept, "one pad: a small window keeps the short Controls page")
+
+	# Every table page fits: both sizes, the three text sizes, pad and keyboard, both modes.
+	for k in switches:
+		UiData._feature_override.erase("pad_" + k)
+	var clipped: Array = []
+	for size in [Vector2(1024, 576), Vector2(1280, 720), Vector2(1920, 1080)]:
+		for ts in [1.0, 1.25, 1.5]:
+			var h := UiHud.new()
+			h.size = size
+			root.add_child(h)
+			await process_frame
+			h.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+			h.set_option("text_size", ts)
+			h.hub.model(0).ai = false
+			if size.y / ts < UiHud.BUTTON_PAGES_MIN.y:   # this window keeps the short Controls page
+				h.queue_free()
+				await process_frame
+				continue
+			UiButtons.window_h = size.y
+			for mode in ["", "horde"]:
+				UiData.set_name_mode(mode)
+				for d in [["xbox", "arena"], ["kbd", "kb-solo"], ["kbd", "kb-shared-p2"]]:
+					h.set_device(0, d[0])
+					h.set_option("control_scheme", d[1])
+					# Each table page on its own, on the card as tall as the screen allows (the plan's own "fits" is every page's at once).
+					UiHowto.buttons_only = true
+					var list: Array = UiHowto.pages_for(false)
+					var shown: Dictionary = h.howto_plan()
+					var my: float = maxf(size.y * 0.04, 10.0)
+					var card := Rect2((shown["card"] as Rect2).position.x, my, (shown["card"] as Rect2).size.x, size.y - 2.0 * my)
+					var ex: Dictionary = h._howto_extra()
+					ex["tight"] = true
+					ex["tall"] = false
+					for i in range(list.size()):
+						if not list[i].has("table"):
+							continue
+						var r: Dictionary = UiHowto._layout(card, float(shown["cs"]), maxf(48.0 * h.dp, 44.0), false, list[i], i, list.size(), h._howto_device(), 0, UiData.howto(), h._howto_preset(), "neutral", ex)
+						if not bool(r["fits"]):
+							clipped.append("%s %s %s %s %s" % [mode, d[1], str(size), str(ts), str(list[i]["id"])])
+					UiHowto.buttons_only = false
+			h.queue_free()
+			await process_frame
+	UiButtons.window_h = 720.0
+	_ok(clipped.is_empty(), "one pad: every page of the table fits at the three text sizes (%s)" % str(clipped.slice(0, 8)))
+
+	for f in was:
+		UiData.set_feature(f, was[f])
+	UiData.set_name_mode(was_mode)
+	_set_controls_switches(false)
+	hud.queue_free()
+
+
 func _back_whole_rules() -> void:
 	var was: Dictionary = {}
 	for f in ["legend_clear", "legend_quiet", "planet_map", "minimal_hud", "guide_column", "pile_on_teaching"]:
@@ -2208,7 +2441,7 @@ func _pile_hint_rules() -> void:
 	_ok((UiData.mode_page()["items"] as Array).size() == 10 and on.contains("slam it to the ground") and on.contains("spoils the charge") and on.contains("never hits your partner") and on.contains("bigger the beam") and on.contains("goes flying") and not on.contains("drops a weak one") and on.contains("Clear the last wave") and not on.contains("eight") and not UiData.refused("icons").has("rh_beam"), "pile hints: with them on the page adds the slam, the charge and the beam, says what a blow does with juggling, and no count of waves")
 	var keys: String = said.call(page.call("kbd", "kb-solo", Vector2(1280, 720), false))
 	var touched: String = said.call(page.call("touch", "touch-simple", Vector2(844, 390), true))
-	_ok(not keys.contains("big blow") and keys.contains("slam it to the ground") and keys.contains("to charge it") and not keys.contains("strike stick") and not touched.contains("slam it to the ground") and not touched.contains("spoils the charge"), "pile hints: a keyboard reads its own keys, and touch is given no line about sticks and buttons")
+	_ok(keys.contains("slam it to the ground") and keys.contains("to charge it") and not keys.contains("strike stick") and not touched.contains("slam it to the ground") and not touched.contains("spoils the charge"), "pile hints: a keyboard reads its own keys, and touch is given no line about sticks and buttons")
 	var pair: String = said.call(page.call("kbd", "kb-shared-p1", Vector2(1280, 720), false))
 	_ok(keys.contains("A beam never hits your partner") and pair.contains("A beam never hits your partner") and pair.contains("movement key toward them") and not keys.contains("movement key toward them"), "pile hints: a keyboard's beam line on the Pile-On page says the partner is safe, in the solo and the shared keys")
 	var bad: Array = []
@@ -2659,7 +2892,7 @@ func _pv_run(main: Node, ticks: int, apart: float) -> void:
 
 func _partner_view_rules() -> void:
 	SimInputData.load_data()
-	UiData.reload()
+	_reload()
 	var pieces: Dictionary = CamPlaces.data()["pieces"]
 	var was: bool = bool(pieces.get("partnerView", false))
 	pieces["partnerView"] = true
@@ -6237,7 +6470,7 @@ func _legend_beam_rules() -> void:
 # --- Terms ---------------------------------------------------------------------------------------------------------
 
 func _terms() -> void:
-	UiData.reload()
+	_reload()
 	UiData.set_feature("minimal_hud", false)   # reload() drops every override: the older rules look at the full HUD
 	_live_on()
 	var must: Array = ["stance.press", "stance.guard", "stance.dodge", "stance.escape", "meter.respect", "meter.pride", "meter.wrath",
@@ -6637,7 +6870,7 @@ func _beam_teach_rules() -> void:
 		var others_hidden := true
 		for lb in labels_all:
 			guard_kept = guard_kept or str(lb).begins_with("Guard")
-			others_hidden = others_hidden and not ["Fly", "Light", "Heavy", "Energy (hold)", "Power (hold)"].has(str(lb))
+			others_hidden = others_hidden and not ["Fly", "Quick", "Medium", "Energy (hold)", "Power (hold)"].has(str(lb))
 		if not (guard_kept and others_hidden):
 			sentence_ok = false
 	_ok(wide_ok and sentence_ok, "beam teach: a teaching sentence wraps inside the legend column at 204, 253 and 380 px, glyphs on its first line, goes first, and leaves only Guard's row beside it")
@@ -7054,7 +7287,7 @@ func _refusal_take_rules() -> void:
 
 func _switches_on_rules() -> void:
 	_set_controls_switches(true)
-	UiData.reload()   # the features as shipped (brace, vanish, forms and the rest off): the cards a player sees, not the richest the older rules lay out
+	_reload()   # the features as shipped (brace, vanish, forms and the rest off): the cards a player sees, not the richest the older rules lay out
 	var before: int = fails
 	await _howto_rules()
 	await _about_rules()
@@ -8756,7 +8989,7 @@ func _howto_rules() -> void:
 	var p0text := ""
 	for it in (UiData.howto()["pages"] as Array)[0]["items"]:
 		p0text += " " + str(it.get("text", ""))
-	for verb in ["fly", "dodge", "guard", "light or heavy", "power", "signature", "transform"]:
+	for verb in ["fly", "dodge", "guard", "quick, medium or big", "power", "signature", "transform"]:
 		_ok(p0text.to_lower().contains(verb), "howto: the first page says plainly that you control: %s" % verb)
 	var all_hints := ""
 	for k in UiData.reads()["hints"]:
@@ -8826,7 +9059,7 @@ func _howto_rules() -> void:
 	var rt_solo: Array = row_texts.call(UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "kbd", 0, "kb-solo"))
 	var rt_simple: Array = row_texts.call(UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, 1, "xbox", 0, "simple-pad"))
 	var specials_row: bool = not bool(SimInputData.t(["switches", "specialsOff"], false))   # Controls' specialsOff takes the Specials row away (the powers are not built)
-	_ok(rt_solo.has("Heavy") and rt_solo.has("Energy (hold; Settings can make it a toggle)") and rt_solo.has("Specials") == specials_row and not rt_simple.has("Heavy") and not rt_simple.has("Energy (hold; Settings can make it a toggle)") and not rt_simple.has("Specials") and rt_simple.has("Guard (hold)"), "howto: the controls page lists the actions the layout binds (Simple has no heavy, mode or specials row)")
+	_ok(rt_solo.has("Medium") and rt_solo.has("Energy (hold; Settings can make it a toggle)") and rt_solo.has("Specials") == specials_row and not rt_simple.has("Medium") and not rt_simple.has("Energy (hold; Settings can make it a toggle)") and not rt_simple.has("Specials") and rt_simple.has("Guard (hold)"), "howto: the controls page lists the actions the layout binds (Simple has no heavy, mode or specials row)")
 	_ok(rt_solo.size() >= 10 and rt_simple.size() >= 6, "howto: the controls page keeps its rows (%d keyboard, %d Simple)" % [rt_solo.size(), rt_simple.size()])
 	# Hold or toggle: the page says toggle for the player who chose it (what it draws is the record's lines, not the item's own text).
 	var drawn := func(pl: Dictionary) -> String:
@@ -10046,7 +10279,7 @@ func _stance_badge_rules() -> void:
 		masks_ok = masks_ok and int(row["mask"]) == UiStance.MASKS[i] and UiStance.id(i) == order[i]
 		words.append(UiStance.word(i))
 	_ok(cells_ok and masks_ok, "stances: every stance has a name for X, Y, A and B and the mask the intent carries (0, 1, 2, 4, 8)")
-	_ok(words == ["MARTIAL", "DEFENSIVE", "ENERGY", "CHARGING", "MANEUVER"] and UiStance.cell(0, "b") == "Signature" and UiStance.cell(1, "x") == "Check" and UiStance.cell(4, "x") == "Zip strike" and UiStance.title(2) == "Energy arts", "stances: the badge words and the cells of section 10 of the melee notes")
+	_ok(words == ["MARTIAL", "DEFENSIVE", "ENERGY", "CHARGING", "MANEUVER"] and UiStance.cell(0, "b") == "Big blow" and UiStance.cell(1, "x") == "Check" and UiStance.cell(4, "x") == "Zip strike" and UiStance.title(2) == "Energy arts", "stances: the badge words and the cells of section 10 of the melee notes")
 	_ok(UiStance.kind_of_mask(0) == 0 and UiStance.kind_of_mask(1) == 1 and UiStance.kind_of_mask(2) == 2 and UiStance.kind_of_mask(4) == 3 and UiStance.kind_of_mask(8) == 4 and UiStance.kind_of_mask(10) == 4 and UiStance.kind_of_mask(3) == 1 and UiStance.kind_of_mask(9) == 4 and UiStance.kind_of_mask(12) == 3, "stances: a held mask reads as a stance (RT dominates, then LT; a hybrid reads as its newer button)")
 	var cols := {}
 	for i in range(5):
@@ -10354,8 +10587,8 @@ func _key_help_rules() -> void:
 			if (r["acts"] as Array)[0] in ["light", "heavy", "context", "signature"] and (r["acts"] as Array).size() == 1:
 				out.append(r["label"])
 		return out
-	var want := {0: ["Light strikes", "Heavy strikes", "Grab and throw", "Signature"], 1: ["Check", "Push", "Reversal", "Counter"], 2: ["Bolts", "Charged shot", "Mine", "Driver"], 3: ["Quick special", "Strong special", "Utility special", "Ultimate (hold)"], 4: ["Zip strike", "Zip heavy", "Zip tackle", "Terrain art"]}
-	var old_words := ["Light", "Heavy", "Action", "Big blow"]
+	var want := {0: ["Quick blows", "Medium blows", "Grab and throw", "Big blow"], 1: ["Check", "Push", "Reversal", "Counter"], 2: ["Bolts", "Charged shot", "Mine", "Driver"], 3: ["Quick special", "Strong special", "Utility special", "Ultimate (hold)"], 4: ["Zip strike", "Zip heavy", "Zip tackle", "Terrain art"]}
+	var old_words := ["Quick", "Medium", "Action", "Big blow"]
 	var head_ok := true
 	for k in want:
 		for preset in ["arena", "kb-solo", "kb-shared-p2"]:
@@ -10399,7 +10632,7 @@ func _key_help_rules() -> void:
 			held_rows.append((r["acts"] as Array)[0])
 	_ok(held_rows == ["guard"], "legend: the row of the stance held now is marked")
 	m.stance_kind = 0
-	_ok(UiHints.rows(m, "simple-pad").size() == 7 and (UiHints.rows(m, "simple-pad")[1]["label"] == "Light (hold: heavy)"), "legend: Simple keeps its rows as written (the choreographer picks the stance)")
+	_ok(UiHints.rows(m, "simple-pad").size() == 7 and (UiHints.rows(m, "simple-pad")[1]["label"] == "Quick (hold: medium)"), "legend: Simple keeps its rows as written (the choreographer picks the stance)")
 	var tf_rows: int = UiHints.rows(m, "arena").size()
 	m.avail["transform"] = true
 	_ok(UiHints.rows(m, "arena").size() == tf_rows + 1 and (UiHints.rows(m, "arena").back()["acts"] as Array)[0] == "transform", "legend: Transform is the last row, and only while a form is ready")
@@ -10488,7 +10721,7 @@ func _stances_page_rules() -> void:
 			if int(c["kind"]) == kind:
 				out.append(" ".join(c["lines"]))
 		return out
-	_ok(cell_words.call(st, 2) == ["Bolts", "Charged shot", "Mine", "Driver"] and cell_words.call(st, 0) == ["Light", "Heavy", "Action", "Big blow"] and cell_words.call(st, 4) == ["Light", "Heavy", "Action", "Big blow"], "stances page: the live stance (energy) shows its four names and a not-live stance shows what the buttons really do today, at normal weight, with no tag")
+	_ok(cell_words.call(st, 2) == ["Bolts", "Charged shot", "Mine", "Driver"] and cell_words.call(st, 0) == ["Quick", "Medium", "Action", "Big blow"] and cell_words.call(st, 4) == ["Quick", "Medium", "Action", "Big blow"], "stances page: the live stance (energy) shows its four names and a not-live stance shows what the buttons really do today, at normal weight, with no tag")
 	var tags := false
 	for hd in st["heads"]:
 		tags = tags or str(hd.get("enter", "")).contains("soon")
@@ -10542,7 +10775,7 @@ func _stances_page_rules() -> void:
 		narrow_info += "%s:%s " % [cs[0], sn["mode"]]
 	_ok(narrow_ok, "stances page narrow (360x640, 390x844, 750x1334, 1170x2532): five tabs of at least a touch target, the held stance's tab selected, its four rows, and it fits (%s)" % narrow_info)
 	var pt: Dictionary = _stances_plan(Vector2(360, 640), 1.0, false, "kb-solo", {"held": 0, "tab": 4})
-	_ok(int(pt["stances"]["sel"]) == 4 and cell_words.call(pt["stances"], 4) == ["Light", "Heavy", "Action", "Big blow"] and (pt["stances"]["title"] as Dictionary)["text"] == "Maneuver", "stances page narrow: choosing a tab shows that stance (its full name, and its real words while it is not live)")
+	_ok(int(pt["stances"]["sel"]) == 4 and cell_words.call(pt["stances"], 4) == ["Quick", "Medium", "Action", "Big blow"] and (pt["stances"]["title"] as Dictionary)["text"] == "Maneuver", "stances page narrow: choosing a tab shows that stance (its full name, and its real words while it is not live)")
 	set_live.call([true, true, true, true, true])
 	var pt2: Dictionary = _stances_plan(Vector2(360, 640), 1.0, false, "kb-solo", {"held": 0, "tab": 4})
 	_ok(cell_words.call(pt2["stances"], 4) == ["Zip strike", "Zip heavy", "Zip tackle", "Terrain art"] and str((pt2["stances"]["notes"] as Array)[0]["lines"][0]).begins_with("Dodge, boost"), "stances page narrow: a live stance shows its names and its one line")
@@ -11943,15 +12176,15 @@ func _remap_rules() -> void:
 		return hud._rm_row_index(id)
 	hud._rm_focus = idx.call("light")
 	hud._unhandled_input(key.call(KEY_ENTER))
-	_ok(hud.remap_mode() == "capture" and str(hud.remap_plan()["status"]).contains("Press the key for Light"), "remap keys: Enter on a row waits for a key and says which")
+	_ok(hud.remap_mode() == "capture" and str(hud.remap_plan()["status"]).contains("Press the key for Quick"), "remap keys: Enter on a row waits for a key and says which")
 	hud._unhandled_input(key.call(KEY_Z))
 	var solo_now: Dictionary = SimInputData.preset("kb-solo")
-	_ok(hud.remap_mode() == "list" and _binding_controls(solo_now, "light") == ["kb:KeyZ"] and str(hud.remap_plan()["status"]) == "Light is now Z." and got["changes"].size() == 1 and got["changes"][0][0] == "kb-solo" and (got["changes"][0][1] as Array).size() == 1, "remap keys: the key is taken, the screen says so and the host is told (kb-solo, one row)")
+	_ok(hud.remap_mode() == "list" and _binding_controls(solo_now, "light") == ["kb:KeyZ"] and str(hud.remap_plan()["status"]) == "Quick is now Z." and got["changes"].size() == 1 and got["changes"][0][0] == "kb-solo" and (got["changes"][0][1] as Array).size() == 1, "remap keys: the key is taken, the screen says so and the host is told (kb-solo, one row)")
 	_ok(lbl.call("light", "kb-solo") == "Z" and SimInputRemap.load_file(UiRemapModel.save_path)["presets"].has("kb-solo"), "remap keys: the glyphs follow at once and the change is saved")
 	hud._rm_focus = idx.call("heavy")
 	hud._unhandled_input(key.call(KEY_ENTER))
 	hud._unhandled_input(key.call(KEY_Z))
-	_ok(hud.remap_mode() == "confirm" and str(hud.remap_plan()["status"]) == "Z is already Light. Swap them?" and (hud.remap_plan()["confirm_labels"] as Array) == ["SWAP", "CANCEL"] and got["changes"].size() == 1, "remap keys: a key that is Light's asks before anything changes")
+	_ok(hud.remap_mode() == "confirm" and str(hud.remap_plan()["status"]) == "Z is already Quick. Swap them?" and (hud.remap_plan()["confirm_labels"] as Array) == ["SWAP", "CANCEL"] and got["changes"].size() == 1, "remap keys: a key that is Light's asks before anything changes")
 	hud._unhandled_input(key.call(KEY_ESCAPE))
 	_ok(hud.remap_mode() == "list" and hud.is_remap_open() and _binding_controls(SimInputData.preset("kb-solo"), "heavy") == ["kb:KeyK"], "remap keys: Esc says no and stays on the screen")
 	hud._unhandled_input(key.call(KEY_ENTER))
@@ -12032,7 +12265,7 @@ func _remap_rules() -> void:
 	_ok(hud.remap_layout() == "arena" and hud.remap_plan()["focus"] == idx.call("heavy"), "remap pad: the D-pad moves the focus")
 	hud._rm_focus = idx.call("light")
 	hud._unhandled_input(pad.call(JOY_BUTTON_A))
-	_ok(hud.remap_mode() == "capture" and str(hud.remap_plan()["status"]).contains("Press the button for Light"), "remap pad: A waits for a button")
+	_ok(hud.remap_mode() == "capture" and str(hud.remap_plan()["status"]).contains("Press the button for Quick"), "remap pad: A waits for a button")
 	hud._unhandled_input(key.call(KEY_Z))
 	_ok(hud.remap_mode() == "capture", "remap pad: a key is ignored while a button is wanted")
 	hud._unhandled_input(pad.call(JOY_BUTTON_LEFT_SHOULDER))
@@ -16906,7 +17139,7 @@ func _bark_obj(slot: int, prio: int = 2, style: String = "caption", kind: String
 
 
 func _faces_rules() -> void:
-	UiData.reload()
+	_reload()
 	UiData.set_feature("minimal_hud", false)   # reload() drops every override: the older rules look at the full HUD
 	_live_on()
 	var fd: Dictionary = UiData.faces()
@@ -17160,7 +17393,7 @@ func key_event_for(code: int) -> InputEventKey:
 
 
 func _two_player_rules() -> void:
-	UiData.reload()
+	_reload()
 	UiData.set_feature("minimal_hud", false)   # reload() drops every override: the older rules look at the full HUD
 	_live_on()
 	for id in ["join", "join_short", "join_key", "join_key_short", "joined", "left", "pause_p2_leave", "pause_p2_join"]:
@@ -20972,7 +21205,7 @@ class LanSeat:
 ## scene sets things no later row should inherit.
 func _horde_real_start_rules() -> void:
 	SimInputData.load_data()   # the game's own controls and features, as shipped: the older rules above pin switches off
-	UiData.reload()
+	_reload()
 	var was_override = UiData.horde_override
 	var was_path: String = UiPrefs.path
 	var was_min: bool = UiData.feature("minimal_hud")
@@ -21330,7 +21563,7 @@ func _guide_column_rules() -> void:
 					costs.append("%s %s: lost %s" % [str(sz), dev, ", ".join(lost_n[0])])
 			if sz == Vector2(1280, 720):
 				for nm in lost_n[0]:
-					for key in ["Fly", "Light", "Heavy", "Action", "Big blow", "Guard", "Strike"]:
+					for key in ["Fly", "Quick", "Medium", "Action", "Big blow", "Guard", "Strike"]:
 						if nm.begins_with(key):
 							costs.append("%s x%.2f %s: lost %s" % [str(sz), step, dev, nm])
 	UiData.set_feature("planet_map", map_was)

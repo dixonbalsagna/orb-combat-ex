@@ -77,6 +77,7 @@
     {"id": "practice", "title": "Practice"}
   ],
   "switches": {
+    "forms": {"file": "ui/data/features.json", "path": ["features", "forms_live"]},
     "stick_strikes": {"file": "data/input/timing.json", "path": ["switches", "rightStick"]},
     "driver": {"file": "data/input/timing.json", "path": ["switches", "driverOnRb"]},
     "specials": {"file": "data/input/timing.json", "path": ["switches", "specialsOff"], "is": false},
@@ -302,6 +303,7 @@
     },
     {
       "id": "perfect_block",
+      "says_when": true,
       "group": "guard",
       "page": "main",
       "press": {"action": "guard", "how": "tap"},
@@ -442,6 +444,7 @@
     },
     {
       "id": "launch",
+      "says_when": true,
       "group": "blows",
       "page": "main",
       "press": {"action": "signature", "how": "tap"},
@@ -1127,10 +1130,12 @@
       "in": {
         "duel": [
           {
+            "if": ["forms"],
             "short": "Transform",
             "text": "When a form is ready, hold to transform. You hit harder for the rest of the fight.",
             "text_toggle": "When a form is ready, press once to transform. You hit harder for the rest of the fight."
-          }
+          },
+          {"silent": true, "_note": "the press works while forms are off: half a second takes a tier the ladder has ready (sim/core/fighter.gd transform). The HUD has no sign of it until forms_live, so --gaps lists it"}
         ],
         "horde": [{"same": "duel"}]
       }
@@ -1453,7 +1458,7 @@
       "when": "fighting",
       "in": {"menu": [{"if": ["report"], "short": "Report", "text": "Save a report without stopping the fight."}, {"unused": true}]}
     },
-    {"id": "join", "group": "players", "page": "more", "controls": ["pad:any"], "when": "joining", "in": {"menu": [{"short": "Join", "text": "Press any button to join as player two."}]}},
+    {"id": "join", "group": "players", "page": "more", "controls": ["pad:any"], "says_when": true, "when": "joining", "in": {"menu": [{"short": "Join", "text": "Any button on a controller that isn't playing: join as player two."}]}},
     {
       "id": "lan_code",
       "group": "players",

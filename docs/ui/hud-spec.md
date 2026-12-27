@@ -1824,3 +1824,7 @@ Boxes came and went as fast as their reasons did: the list's line changing put t
 - A body swinging from behind has its arrow at once (`horde_wind` with `behind`); only its leaving is slow.
 
 Not changed: the rival's own pointer chips (they have their own holds), and the lists, which still cut rather than fade.
+
+## 105. One set of words, and the page of every button (2026-12-26; the alpha brief, row 1)
+
+X, Y and B are **Quick, Medium and Big blow** wherever the game names them: the legend, How to play, the stances page, Remap and the Pile-On page. They are words only; action ids, bindings and play don't change. The page of every button is behind `features.pad_page` (off): the pause menu gets **Buttons** as its second entry (Back opens and closes it too), How to play's Controls page becomes one line a button, and pages of every press follow it, all printed from Combat's table. Behind `features.pad_letters` (off) a pad of the Xbox layout shows plain A, B, X and Y. It is described in [pad-page.md](pad-page.md).

@@ -166,8 +166,8 @@
     },
     "actions": {
       "move": "Fly",
-      "light": "Light",
-      "heavy": "Heavy",
+      "light": "Quick",
+      "heavy": "Medium",
       "signature": "Big blow",
       "guard": "Guard",
       "dodge": "Dodge",

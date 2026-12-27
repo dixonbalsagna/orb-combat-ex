@@ -1647,7 +1647,9 @@ func _paint_struggle(ci: CanvasItem) -> void:
 ## calls this at the first match if not howto_seen(), and from the pause menu's "How to play" entry; F1 also toggles it. While it
 ## is open the HUD takes every key and click (so the fighters do not move behind it): the host should freeze the sim on
 ## howto_opened and unfreeze on howto_closed.
-func show_howto(first_run: bool = false, page: int = 0) -> void:
+const BUTTON_PAGES_MIN := Vector2(900, 470)   # in dp, the height divided by the text size: under this, How to play keeps the short Controls page
+
+func show_howto(first_run: bool = false, page: int = 0, buttons: bool = false) -> void:
 	if _notice_open or _turn_open:
 		_notice_pending = [first_run, page]   # the notice comes first; the card opens when it is dismissed
 		return
@@ -1655,6 +1657,10 @@ func show_howto(first_run: bool = false, page: int = 0) -> void:
 		return
 	_howto_open = true
 	_howto_first = first_run
+	UiButtons.window_h = layout.vp.y / maxf(dp, 0.1)
+	# A list of every button needs room: a small window, or a short one with large text, keeps the short Controls page.
+	UiHowto.touch_pages = bool(opts["touch_ui"]) or layout.vp.x / maxf(dp, 0.1) < BUTTON_PAGES_MIN.x or UiButtons.window_h / UiText.size_mult < BUTTON_PAGES_MIN.y
+	UiHowto.buttons_only = buttons
 	_howto_page = clampi(page, 0, maxi(UiHowto.page_count(first_run) - 1, 0))   # the first run shows the gameplay pages only
 	_howto_scroll = 0
 	_howto_scroll_f = 0.0
@@ -1667,6 +1673,7 @@ func hide_howto() -> void:
 	if not _howto_open:
 		return
 	_howto_open = false
+	UiHowto.buttons_only = false
 	var was_first: bool = _howto_first
 	_howto_first = false
 	if was_first:
@@ -1755,7 +1762,34 @@ func _howto_held() -> int:
 ## What the stances page needs beyond the layout: the held stance, the tab chosen, and whether the touch controls are the Full ones.
 func _howto_extra() -> Dictionary:
 	return {"held": _howto_held(), "tab": _howto_tab, "full_touch": bool(opts["touch_ui"]) and str(opts["touch_preset"]) == "touch-full", "scroll": _howto_scroll, "first_run": _howto_first,
-		"styles": UiHints.styles(hub.model(_howto_slot()), _o())}   # the page's player's hold-or-toggle words
+		"styles": UiHints.styles(hub.model(_howto_slot()), _o()), "options": _o(), "can_join": join_possible()}   # the page's player's hold-or-toggle words and settings
+
+
+## Back opens the page of every button, in any mode, and closes it again (features.json pad_page). Controls connects the press to this.
+## True when it did something: false leaves the press to whatever Back does without the page.
+var _back_paused := false
+
+
+func buttons_page_toggle() -> bool:
+	if not UiData.feature("pad_page") or is_start_menu_open():
+		return false
+	if _howto_open:
+		if not UiHowto.buttons_only:
+			return false
+		hide_howto()
+		if _back_paused:
+			_pm_close("resume")   # Back alone paused the match: Back alone gives it back
+		return true
+	if _notice_open or _turn_open or _fb_open or _set_open or _rm_open or (hub.match_over and not _pm_open):
+		return false
+	var was_paused: bool = _pm_open
+	if not _pm_open:
+		show_pause_menu()
+	if not _pm_open:
+		return false
+	_back_paused = not was_paused
+	show_howto(false, 0, true)
+	return true
 
 
 ## The glyph family and slot of the first human fighter, for the controls page ("kbd" and slot 0 if none is set).
@@ -4007,6 +4041,7 @@ func _pm_close(reason: String) -> void:
 		return
 	_pm_over = false
 	_pm_open = false
+	_back_paused = false
 	_pm_confirm = false
 	_pm_quit = false
 	_pm_light = false
@@ -4052,6 +4087,8 @@ func pause_menu_choose(id: String) -> void:
 			_pm_close("resume")
 		"howto":
 			show_howto(false)
+		"buttons":
+			show_howto(false, 0, true)   # the list of every button, and its pages
 		"settings":
 			show_settings()
 		"feedback":
@@ -4242,7 +4279,12 @@ func _pause_input(event: InputEvent) -> void:
 ## Whether the join prompt is due: one human on slot 0, the AI on slot 1, not a touch screen, the host and the option allow it, and the AI's prompt row
 ## (where it goes) exists.
 func join_due() -> bool:
-	return join_enabled and bool(opts["join_prompt"]) and not bool(opts["touch_ui"]) and hub.models.size() >= 2 and not (hub.models[0] as UiFighterModel).ai and (hub.models[1] as UiFighterModel).ai
+	return bool(opts["join_prompt"]) and join_possible()
+
+
+## Whether a second player could join this fight now (the prompt's own setting aside).
+func join_possible() -> bool:
+	return join_enabled and not bool(opts["touch_ui"]) and hub.models.size() >= 2 and not (hub.models[0] as UiFighterModel).ai and (hub.models[1] as UiFighterModel).ai
 
 
 ## The join prompt's opacity now (0 to 1): full from the start, fading after UiJoin.SHOW seconds of fight time. The pause menu shows it as a line whatever this is.
