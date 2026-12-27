@@ -19,7 +19,7 @@
     "power": {"option": "charge_style", "is": "toggle", "hold": "press{stick}, then press again to stop", "release": "press again{stick}"},
     "mode": {"option": "energy_style", "is": "toggle", "hold": "press{stick}, then press again to stop", "release": "press again{stick}"},
     "transform": {"option": "transform_style", "is": "toggle", "hold": "press once"},
-    "strike": {"option": "strike_style", "is": "toggle", "hold": "push{stick}, then push again to let go", "release": "push again{stick}"},
+    "strike": {"option": "strike_style", "is": "toggle", "once": "push{stick}", "hold": "push{stick}, then push again to let go", "release": "push again{stick}"},
     "heavy": {"option": "latch_charge", "is": true, "hold": "press{stick}, then press again to let go", "release": "press again{stick}"},
     "signature": {"option": "latch_charge", "is": true, "hold": "press{stick}, then press again to let go", "release": "press again{stick}"},
     "context": {"option": "latch_charge", "is": true, "hold": "press{stick}, then press again to let go", "release": "press again{stick}"}
@@ -30,6 +30,8 @@
   "when": {
     "reach": "Up close",
     "near_miss": "Just out of reach",
+    "near_mine": "Near another mine",
+    "brawling": "While you're locked in a brawl",
     "far": "From far off",
     "landing": "Just before a blow lands",
     "blocked": "Right after you block",
@@ -105,14 +107,12 @@
     "report": {"file": "ui/data/features.json", "path": ["features", "report_this"]},
     "skid": {"built": false, "plan": "must", "what": "Dig in and get up on a skid (docs/design/the-skid.md)"},
     "skid_fly": {"built": false, "plan": "if_time", "what": "Take off from a skid, for stamina (docs/design/the-skid.md)"},
-    "far_charge": {"built": false, "plan": "must", "what": "Held from far off, a big blow or a strike charges where you stand and flies in (docs/design/agency-pass.md section 1)"},
-    "far_flick": {"built": false, "plan": "must", "what": "From far off a flicked strike flies in and strikes: Controls' patch (docs/design/agency-pass.md section 1)"},
+    "grab_charge": {"file": "data/director/interrupts.json", "path": ["grabCharge", "enabled"]},
+    "pad_answers": {"built": false, "plan": "must", "what": "No silent press, and attacks from far off: interrupts.json press.padAnswers (docs/controls/pending/pad-answers)"},
     "open_hand_pile": {"built": false, "plan": "must", "what": "The grab in Pile-On (docs/design/the-open-hand.md)"},
     "open_hand_duel": {"built": false, "plan": "after", "what": "The grab one on one (docs/design/the-open-hand.md section 6)"},
     "rush_catch": {"built": false, "plan": "asked", "what": "Catch a rush (the-open-hand.md, Q1: Orb's)"},
     "pile_bowl": {"built": false, "plan": "must", "what": "A low finish bowls the pack over (docs/design/the-throw-in-pile-on.md)"},
-    "mine_answers": {"built": false, "plan": "must", "what": "The mine up close says why (sim/director/blast.gd)"},
-    "counter_answers": {"built": false, "plan": "must", "what": "Guard and grab with nothing to counter is a plain grab (sim/director/interrupt.gd)"},
     "help_button": {"built": false, "plan": "must", "what": "The help button opens this page"},
     "medium_charge": {"built": false, "plan": "asked", "what": "A held medium blow charges (docs/director/pending/nine-cells-pass2; Orb's)"},
     "pile_flight_strikes": {"built": false, "plan": "after", "what": "The four ways in, in Pile-On"},
@@ -128,22 +128,56 @@
     {
       "id": "big",
       "action": "signature",
-      "in": {"duel": [{"text": "Big blow: sends them. Hold to charge and aim."}], "horde": [{"text": "Big blow. Hold to charge. It finishes a beaten one in the air."}]}
+      "in": {
+        "duel": [{"text": "Big blow: sends them. Hold to charge and aim.", "text_toggle": "Big blow: sends them. Press to charge, press again to throw."}],
+        "horde": [{"text": "Big blow. Hold to charge. It finishes a beaten one in the air.", "text_toggle": "Big blow. Press to charge, press again to throw."}]
+      }
     },
     {
       "id": "grab",
       "action": "context",
       "in": {
         "duel": [{"text": "Grab up close. Far off, a taunt."}],
-        "horde": [{"if": ["open_hand_pile"], "text": "Grab. Hold to fly with them, let go to throw."}, {"text": "Not used in Pile-On yet."}]
+        "horde": [
+          {"if": ["open_hand_pile"], "text": "Grab. Hold to fly with them, let go to throw.", "text_toggle": "Grab. Press to keep hold of them, press again to throw."},
+          {"text": "Not used in Pile-On yet."}
+        ]
       }
     },
-    {"id": "strike", "action": "strike", "in": {"duel": [{"text": "Flick to strike, hold to charge."}], "horde": [{"text": "Flick to strike, hold to charge."}]}},
+    {
+      "id": "strike",
+      "action": "strike",
+      "in": {
+        "duel": [{"text": "Flick to strike, hold to charge.", "text_toggle": "Push to charge a strike, push again to throw it."}],
+        "horde": [{"text": "Flick to strike, hold to charge.", "text_toggle": "Push to charge a strike, push again to throw it."}]
+      }
+    },
     {"id": "move", "action": "move", "in": {"duel": [{"text": "Fly, pick a target, aim."}], "horde": [{"text": "Fly, pick a target, aim."}]}},
     {"id": "guard", "action": "guard", "in": {"duel": [{"text": "Guard. Press just in time: a perfect block."}], "horde": [{"text": "Guard. Press just in time: a perfect block."}]}},
-    {"id": "dodge", "action": "dodge", "in": {"duel": [{"text": "Tap to dodge, hold to sprint or brake."}], "horde": [{"text": "Tap to dodge, hold to sprint."}]}},
-    {"id": "energy", "action": "mode", "in": {"duel": [{"text": "Energy: hold it with a blow or a strike."}], "horde": [{"text": "Energy: hold it with a blow or a strike."}]}},
-    {"id": "power", "action": "power", "in": {"duel": [{"text": "Power: hold to build, tap to burst."}], "horde": [{"text": "Power: hold to build, tap to burst."}]}},
+    {
+      "id": "dodge",
+      "action": "dodge",
+      "in": {
+        "duel": [{"text": "Tap to dodge, hold to sprint or brake.", "text_toggle": "Press to dodge and sprint, press again to stop."}],
+        "horde": [{"text": "Tap to dodge, hold to sprint.", "text_toggle": "Press to dodge and sprint, press again to stop."}]
+      }
+    },
+    {
+      "id": "energy",
+      "action": "mode",
+      "in": {
+        "duel": [{"text": "Energy: hold it with a blow or a strike.", "text_toggle": "Energy: press it, then use a blow or a strike."}],
+        "horde": [{"text": "Energy: hold it with a blow or a strike.", "text_toggle": "Energy: press it, then use a blow or a strike."}]
+      }
+    },
+    {
+      "id": "power",
+      "action": "power",
+      "in": {
+        "duel": [{"text": "Power: hold to build, tap to burst.", "text_toggle": "Power: press to build, press again to stop."}],
+        "horde": [{"text": "Power: hold to build, tap to burst.", "text_toggle": "Power: press to build, press again to stop."}]
+      }
+    },
     {"id": "pause", "action": "pause", "in": {"duel": [{"text": "Pause."}], "horde": [{"text": "Pause."}]}},
     {
       "id": "help",
@@ -273,7 +307,7 @@
       "page": "more",
       "press": {"action": "context", "how": "tap", "with": ["guard"]},
       "when": "blocked",
-      "in": {"duel": [{"short": "Reversal", "text": "Turn their attack around on them. It costs energy."}], "horde": [{"if": ["counter_answers"], "plain": true}, {"silent": true}]},
+      "in": {"duel": [{"short": "Reversal", "text": "Turn their attack around on them. It costs energy."}], "horde": [{"if": ["pad_answers"], "plain": true}, {"silent": true}]},
       "differs": "The reversal belongs to the one on one exchange. The pack has none.",
       "fill": ["brawl.reversal"]
     },
@@ -291,7 +325,7 @@
       "page": "off",
       "press": {"action": "context", "how": "tap", "with": ["guard"]},
       "_note": "With nothing to reverse or deflect. The EP's ruling of 26 December: a plain grab. Encounter's line.",
-      "in": {"duel": [{"if": ["counter_answers"], "plain": true}, {"silent": true}], "horde": [{"same": "duel"}]}
+      "in": {"duel": [{"if": ["pad_answers"], "plain": true}, {"silent": true}], "horde": [{"same": "duel"}]}
     },
     {
       "id": "guard_quick",
@@ -436,11 +470,11 @@
       "when": "far",
       "in": {
         "duel": [
-          {"if": ["far_taunt", "far_charge"], "short": "Taunt", "text": "Tap to taunt. If they answer, you both rush to the middle.", "not_toggled": ["heavy", "signature"]},
+          {"if": ["far_taunt", "pad_answers"], "short": "Taunt", "text": "Tap to taunt. If they answer, you both rush to the middle.", "not_toggled": ["heavy", "signature"]},
           {"if": ["far_taunt"], "short": "Taunt", "text": "Tap to taunt. If they answer, you both rush to the middle.", "not_toggled": ["heavy"]},
           {"short": "Fly in", "text": "Tap to fly in and hit them."}
         ],
-        "horde": [{"short": "Fly in", "text": "Tap to fly in and hit them."}]
+        "horde": [{"if": ["pile_charge"], "short": "Fly in", "text": "Tap to fly in and hit them.", "not_toggled": ["signature"]}, {"short": "Fly in", "text": "Tap to fly in and hit them."}]
       },
       "differs": "Orb's taunt is there because one press used to lock both fighters while one flew in. Pile-On has nothing to lock anyone into, so a tap just goes."
     },
@@ -451,7 +485,7 @@
       "press": {"action": ["light", "heavy"], "how": "hold"},
       "when": "far",
       "in": {
-        "duel": [{"short": "Fly in", "text": "Hold to fly in and hit them.", "text_toggle": "Press to fly in and hit them."}],
+        "duel": [{"short": "Fly in", "text": "Hold to fly in and hit them.", "text_toggle": "Press to fly in and hit them.", "toggle_once": true}],
         "horde": [
           {
             "if": ["kept_target", "hold_to_go"],
@@ -473,11 +507,13 @@
       "in": {
         "duel": [
           {
-            "if": ["far_charge"],
+            "if": ["pad_answers", "grab_charge"],
             "short": "Fly in",
             "text": "Hold to charge it where you stand. Let go, and you fly in to throw it.",
-            "text_toggle": "Press to charge it where you stand. Press again, and you fly in to throw it."
+            "text_toggle": "Press to charge it where you stand, then fly in and throw it. Press again to go sooner.",
+            "toggle_once": true
           },
+          {"if": ["pad_answers"], "short": "Fly in", "text": "Hold to fly in and hit them.", "text_toggle": "Press to fly in and hit them.", "toggle_once": true},
           {"plain": true}
         ],
         "horde": [
@@ -622,7 +658,11 @@
       "press": {"action": "strike", "how": "flick"},
       "when": "far",
       "in": {
-        "duel": [{"if": ["far_flick"], "short": "Fly in", "text": "Flick to fly in and strike."}, {"if": ["far_taunt"], "short": "Taunt", "text": "Flick to taunt."}, {"plain": true}],
+        "duel": [
+          {"if": ["pad_answers"], "short": "Fly in", "text": "Flick to fly in and strike.", "not_toggled": ["strike"]},
+          {"if": ["far_taunt"], "short": "Taunt", "text": "Flick to taunt."},
+          {"plain": true}
+        ],
         "horde": [{"short": "Fly in", "text": "Flick to fly in and strike."}]
       },
       "differs": "Until Controls' patch is on, one on one takes the flick as a taunt."
@@ -636,11 +676,12 @@
       "in": {
         "duel": [
           {
-            "if": ["far_charge"],
+            "if": ["pad_answers", "grab_charge"],
             "short": "Fly in",
             "text": "Hold to charge it where you stand. Let go, and you fly in to throw it.",
-            "text_toggle": "Push to charge it where you stand. Push again, and you fly in to throw it."
+            "text_toggle": "Push to charge it and fly in. Push again to throw it."
           },
+          {"if": ["pad_answers"], "short": "Fly in", "text": "Hold to fly in and strike.", "text_toggle": "Push to fly in. Push again to strike."},
           {"plain": true}
         ],
         "horde": [
@@ -975,8 +1016,25 @@
       "page": "off",
       "press": {"action": "context", "how": "tap", "with": ["mode"]},
       "when": "reach",
-      "_note": "Within 3 body heights. The EP's ruling of 26 December: no silent press. Encounter picks this or laying it anyway.",
-      "in": {"duel": [{"if": ["mine_answers"], "short": "Mine", "no": "Too close."}, {"silent": true}], "horde": [{"same": "duel"}]}
+      "_note": "Within 3 body heights of a rival. With pad_answers the mine is laid.",
+      "in": {"duel": [{"if": ["pad_answers"], "plain": "mine"}, {"silent": true}], "horde": [{"same": "duel"}]}
+    },
+    {
+      "id": "mine_near",
+      "group": "energy",
+      "page": "off",
+      "press": {"action": "context", "how": "tap", "with": ["mode"]},
+      "when": "near_mine",
+      "_note": "Between 2 and 3 body heights of another mine: its blast could set this one off before it arms (docs/controls/pending/pad-answers). Closer than 2 the core has always refused it (shots.json mineGap).",
+      "in": {"duel": [{"if": ["mines", "pad_answers"], "short": "Mine", "no": "Too close."}, {"plain": "mine"}], "horde": [{"same": "duel"}]}
+    },
+    {
+      "id": "mine_brawl",
+      "group": "energy",
+      "page": "off",
+      "press": {"action": "context", "how": "tap", "with": ["mode"]},
+      "when": "brawling",
+      "in": {"duel": [{"if": ["mines", "pad_answers"], "short": "Mine", "no": "Too close."}, {"silent": true}], "horde": [{"never": "The pack doesn't lock you in a brawl."}]}
     },
     {
       "id": "blast",

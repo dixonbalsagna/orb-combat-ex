@@ -45,9 +45,9 @@ export function reader(orb) {
 }
 
 /** A press in words, on the default pad. */
-export function pressWords(doc, row, press, value) {
+export function pressWords(doc, row, press, value, line) {
   if (row.controls) return row.controls.map((c) => c.split('+').map((x) => (x.startsWith('pad:') ? FIXED[x.slice(4)] || x.slice(4) : `${x.slice(3).replace(/^(Key|Arrow)/, '')} key`)).join(' and ')).join(', ');
-  return B.sayPress(doc, press, (a) => PAD[a] || a, value);
+  return B.sayPress(doc, press, (a) => PAD[a] || a, value, line);
 }
 
 /** The rows a page prints in a fight: { row, kind, line }. */
@@ -67,7 +67,7 @@ function main(argv) {
   if (argv.includes('--toggles')) for (const t of Object.values(doc.toggles)) if (!(t.option in mine)) mine[t.option] = t.is;
   for (const id of Object.keys(mine)) if (!settings[id]) { console.error(`the settings have no "${id}"`); process.exitCode = 2; return; }
   const value = (id) => (id in mine ? mine[id] : settings[id].default);
-  const how = (row, line) => pressWords(doc, row, B.pressFor(doc, row, value, line), value);
+  const how = (row, line) => pressWords(doc, row, B.pressFor(doc, row, value, line), value, line);
   const does = (row, line) => B.textFor(doc, B.pressFor(doc, row, value, line), line, value);
   const printed = (r) => (r.kind === 'text' || r.kind === 'no') && (page === 'all' ? r.row.page !== 'off' : r.row.page === page) && (r.row.controls || B.pressFor(doc, r.row, value, r.line)) && !(r.row.press && r.row.press.action === 'upgrade_heavy');   // (the default pad has no such button)
   const page = opt('--page', 'all'), only = opt('--fight', '');
@@ -78,7 +78,7 @@ function main(argv) {
     if (only && fight !== only) continue;
     if (page === 'glance') {
       if (fight === 'menu') continue;
-      const lines = doc.glance.map((e) => [[].concat(e.action).map((a) => PAD[a] || a).join(', '), B.pick(doc, e, fight, on).text]);
+      const lines = doc.glance.map((e) => [[].concat(e.action).map((a) => PAD[a] || a).join(', '), B.textFor(doc, e, B.pick(doc, e, fight, on), value)]);
       console.log(words ? `${doc.fights[fight].title.toUpperCase()}\n${lines.map(([b, t]) => `- ${b}: ${t}`).join('\n')}\n` : `## ${doc.fights[fight].title}\n\n| Button | |\n| :--- | :--- |\n${lines.map(([b, t]) => `| ${b} | ${t} |`).join('\n')}\n`);
       continue;
     }

@@ -15,6 +15,7 @@ const { kindOf, at } = require('./buttons');
 
 const BT = 'data/combat/buttons.json', GR = 'data/combat/grabs.json';
 const BUTTONS = /\b(LB|RB|LT|RT|L3|R3|LS|RS|D-?pad|Start|Back button|View|Menu button|Space|Shift|Enter|Esc|Escape|Tab|(left|right) (stick|trigger|bumper|shoulder)|(move|strike) stick)\b|\b(press|hold|tap|mash) [ABXY]\b|\b[XYB]\b/;
+const HOLDS = /\b(hold|let go|letting go)\b/i;
 const WEIGHTS = /\b(light|heavy|strong) (blow|strike|hit|attack)s?\b/i;
 
 function xrefButtons({ get, err, esc, isObj, docsFor }) {
@@ -47,6 +48,7 @@ function xrefButtons({ get, err, esc, isObj, docsFor }) {
   for (const [a, b] of Object.entries(alias)) if (!a.startsWith('_') && bound.size && (!known.has(a) || !used.has(b))) err(BT, `/aliases/${esc(a)}`, 'buttons-action', `"${a}" stands for "${b}": one of them is on no layout or in no row`);
   for (const [a, preset] of bound) if (!used.has(a) && !(a in alias)) err(BT, '/rows', 'buttons-action', `the layout "${preset}" binds "${a}" and no row says what it does`);
 
+  const opts = get('ui/data/options.json'), toggles = isObj(t.toggles) ? t.toggles : {};
   // the first page: every button of the default controller once, the ones that do nothing yet too
   const glance = list(t.glance).map((e, i) => [e, `/glance/${i}`]).filter(([e]) => isObj(e) && isObj(e.in));
   const pad = isObj(lays) && Array.isArray(lays.presets) ? lays.presets.find((p) => isObj(p) && p.device === 'pad' && p.default) : undefined;
@@ -65,7 +67,8 @@ function xrefButtons({ get, err, esc, isObj, docsFor }) {
     for (const [f, ls] of Object.entries(e.in)) list(ls).forEach((l, i) => {
       if (!isObj(l)) return;
       if ((i === ls.length - 1) === !!l.if) err(BT, `${p}/in/${esc(f)}/${i}`, 'buttons-glance', l.if ? 'the last line waits on a switch: with it off, the button has no line' : 'the lines after this one are never read: it waits on no switch');
-      words(l.text, `${p}/in/${esc(f)}/${i}/text`);
+      for (const k of ['text', 'text_toggle']) words(l[k], `${p}/in/${esc(f)}/${i}/${k}`);
+      if (list(e.action).some((a) => a in toggles) && HOLDS.test(l.text || '') && !l.text_toggle) err(BT, `${p}/in/${esc(f)}/${i}`, 'buttons-toggle', 'it says to hold: a player with that button set to press and press again needs a text_toggle');
     });
   }
 
@@ -87,7 +90,6 @@ function xrefButtons({ get, err, esc, isObj, docsFor }) {
   // the rows: what they name
   const ids = new Set(), groups = new Set(list(t.groups).map((g) => (isObj(g) ? g.id : ''))), fights = isObj(t.fights) ? t.fights : {};
   const sayWhen = new Set();
-  const opts = get('ui/data/options.json'), toggles = isObj(t.toggles) ? t.toggles : {};
   const setting = (path, o) => { if (isObj(opts) && isObj(opts.options) && !isObj(opts.options[o])) err(BT, path, 'buttons-option', `the settings have no "${o}"`); };
   for (const [a, o] of Object.entries(toggles)) if (isObj(o)) setting(`/toggles/${esc(a)}`, o.option);
   for (const [a, o] of Object.entries(isObj(t.no_hold) ? t.no_hold : {})) if (typeof o === 'string') setting(`/no_hold/${esc(a)}`, o);
@@ -123,8 +125,9 @@ function xrefButtons({ get, err, esc, isObj, docsFor }) {
       if (kindOf(l) === 'same' && (l.same === f || !r.in[l.same])) err(BT, `${here}/same`, 'buttons-line', `this row has no other lines for "${l.same}"`);
       if (typeof l.plain === 'string' && !rows.some(([x]) => x.id === l.plain && x !== r)) err(BT, `${here}/plain`, 'buttons-line', `no other row "${l.plain}"`);
       if (l.plain === true && !(isObj(r.press) && list(r.press.action).every((a) => ordinary.has(a)))) err(BT, `${here}/plain`, 'buttons-line', 'no row says what the ordinary press of this button does');
-      if (isObj(r.press) && ['hold', 'release'].includes(r.press.how) && list(r.press.action).some((a) => a in toggles) && /\b(hold|let go|letting go)\b/i.test(l.text || '') && !l.text_toggle) err(BT, here, 'buttons-toggle', 'it says to hold: a player with that button set to press and press again needs a text_toggle');
+      if (isObj(r.press) && ['hold', 'release'].includes(r.press.how) && list(r.press.action).some((a) => a in toggles) && HOLDS.test(l.text || '') && !l.text_toggle) err(BT, here, 'buttons-toggle', 'it says to hold: a player with that button set to press and press again needs a text_toggle');
       for (const k of ['short', 'text', 'text_toggle', 'no', 'never']) words(l[k], `${here}/${k}`);
+      if (l.toggle_once && !l.text_toggle) err(BT, `${here}/toggle_once`, 'buttons-toggle', 'one press does it all, and there is no text_toggle to say so');
       for (const a of list(l.not_toggled)) if (!isObj(r.press) || !list(r.press.action).includes(a) || !(a in toggles)) err(BT, `${here}/not_toggled`, 'buttons-toggle', `"${a}" isn't on this press, or no setting turns it into two presses`);
     });
     if (f === 'horde' && r.in.duel) {

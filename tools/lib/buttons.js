@@ -53,12 +53,13 @@ function textFor(doc, press, line, value) {
   return (line.text_toggle && press && acts(press).every((a) => isToggled(doc, a, value)) && line.text_toggle) || line.text || line.no;
 }
 
-/** A press in words (Accessibility: a page is never only pictures): "LT and A, hold". `name(action)` is the button's name in the player's layout. */
-function sayPress(doc, press, name, value) {
+/** A press in words (Accessibility: a page is never only pictures): "LT and A, hold". `name(action)` is the button's name in the player's layout. Where the line says `toggle_once`, a player with two presses needs only the first. */
+function sayPress(doc, press, name, value, line = {}) {
   const s = doc.say, list = acts(press), names = list.map(name), last = names.pop();
   const which = names.length ? `${names.join(', ')} ${s.or} ${last}` : last;
   const way = !press.stick ? '' : ['strike', 'move'].includes(list[0]) ? ` ${s.stick[press.stick]}` : `, ${s.steer} ${s.stick[press.stick]}`;
-  const how = (list.every((a) => isToggled(doc, a, value)) && doc.toggles[list[0]][press.how]) || s.how[press.how];
+  const two = list.every((a) => isToggled(doc, a, value)) && doc.toggles[list[0]];
+  const how = (two && (line.toggle_once ? two.once || s.how.tap : two[press.how])) || s.how[press.how];
   return `${[...(press.with || []).map(name), which].join(` ${s.and} `)}, ${how.replace('{stick}', way)}`;
 }
 

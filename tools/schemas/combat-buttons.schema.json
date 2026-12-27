@@ -212,6 +212,11 @@
             "type": "string",
             "minLength": 2,
             "maxLength": 48
+          },
+          "once": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 48
           }
         }
       }
@@ -465,6 +470,11 @@
                       "type": "string",
                       "minLength": 2,
                       "maxLength": 70
+                    },
+                    "text_toggle": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 70
                     }
                   }
                 }
@@ -492,6 +502,11 @@
                       }
                     },
                     "text": {
+                      "type": "string",
+                      "minLength": 2,
+                      "maxLength": 70
+                    },
+                    "text_toggle": {
                       "type": "string",
                       "minLength": 2,
                       "maxLength": 70
@@ -586,6 +601,9 @@
               "type": "string",
               "minLength": 2,
               "maxLength": 130
+            },
+            "toggle_once": {
+              "const": true
             },
             "not_toggled": {
               "type": "array",
