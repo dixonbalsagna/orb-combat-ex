@@ -694,6 +694,17 @@ class Build extends RefCounted:
 			var want: float = float(L[i + 1]) + step_
 			if L[i] > want:
 				L[i] = maxf(want, minf(float(L[i]), float(ground[i][0]) - fb - cutMax))
+		# no fall over `dropMost` in one section or in two together (the EP, 27 December, until a fall has been seen drawn): the water upstream is cut down,
+		# as deep as `gorge` allows, so a long drop comes down in steps with flatter water between; a course that would need more is refused
+		var most: float = float(d.get("dropMost", 0.0)) * BH
+		if most > 0.0:
+			var deepMax: float = maxf(cutMax, float(d.get("gorge", 0.0)) * BH)
+			for i in range(L.size() - 2, -1, -1):
+				var top: float = float(L[mini(i + 2, L.size() - 1)]) + most
+				if L[i] > top:
+					if float(ground[i][0]) - fb - top > deepMax:
+						return _fail("fall")
+					L[i] = top
 		worstCut = 0.0
 		for i in range(L.size()):
 			var lv: float = L[i]
@@ -727,6 +738,11 @@ class Build extends RefCounted:
 		var land: int = L.size()
 		_runOut(pts, W, D, L, B, wet)
 		var F := _fan(pts, W, D, L, wet)
+		var mouthMost: float = float(d.get("dropMost", 0.0)) * BH   # the fan lowers the last sections: a course it leaves with a fall is refused
+		if mouthMost > 0.0:
+			for i in range(L.size() - 1):
+				if float(L[i]) - float(L[mini(i + 2, L.size() - 1)]) > mouthMost + 0.01:
+					return _fail("fall")
 		var xyz := PackedFloat64Array()
 		for i in range(L.size()):
 			xyz.append(pts[i][0])

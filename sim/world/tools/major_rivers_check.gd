@@ -109,7 +109,7 @@ func _nearSea(P, big: PackedByteArray, q: Array) -> bool:
 ## One river against the ground: the rows' counts of faults and its numbers. `extra` is a made-up place [q, radius] for the control.
 func audit(P, r: Dictionary, big: PackedByteArray, extra: Array = [], bare: bool = false) -> Dictionary:   # bare: the banks read on the ground as it lay, nothing raised (a control)
 	var d: Dictionary = WorldRivers.data().major
-	var out: Dictionary = {"bar": 0, "falls": 0, "dry": 0, "held": 0, "sea": 0, "place": 0, "basin": 0, "straight": 0.0, "drop": 0.0, "points": 0, "deepest": 0.0, "length": 0.0, "basinWays": 16}
+	var out: Dictionary = {"bar": 0, "falls": 0, "dry": 0, "held": 0, "sea": 0, "place": 0, "basin": 0, "straight": 0.0, "drop": 0.0, "two": 0.0, "points": 0, "deepest": 0.0, "length": 0.0, "basinWays": 16}
 	var n: int = r.level.size()
 	var B: Box = _box(P, r)
 	if r.level[0] < float(d.barLow) * BH:
@@ -120,6 +120,7 @@ func audit(P, r: Dictionary, big: PackedByteArray, extra: Array = [], bare: bool
 		if r.level[i] > r.level[0]:
 			out.bar += 1
 		out.drop = maxf(out.drop, r.level[i - 1] - r.level[i])
+		out.two = maxf(out.two, r.level[maxi(0, i - 2)] - r.level[i])
 	if r.level[n - 1] > 0.01:
 		out.falls += 1
 	var heads := PackedFloat64Array()
@@ -217,7 +218,7 @@ func _underBar(P, list: Array) -> int:
 
 
 func _rows(tag: String, seeds: Array, setup: Dictionary) -> Dictionary:
-	var sum: Dictionary = {"rivers": 0, "cold": 0, "lake": 0, "few": 0, "none": 0, "bar": 0, "falls": 0, "dry": 0, "held": 0, "sea": 0, "place": 0, "basin": 0, "straight": 0.0, "drop": 0.0, "points": 0, "deepest": 0.0, "lengths": []}
+	var sum: Dictionary = {"rivers": 0, "cold": 0, "lake": 0, "few": 0, "none": 0, "bar": 0, "falls": 0, "dry": 0, "held": 0, "sea": 0, "place": 0, "basin": 0, "straight": 0.0, "drop": 0.0, "two": 0.0, "points": 0, "deepest": 0.0, "lengths": []}
 	for sd in seeds:
 		var seed_: int = sd[0] if sd is Array else sd
 		var use: Dictionary = setup.duplicate()
@@ -240,7 +241,7 @@ func _rows(tag: String, seeds: Array, setup: Dictionary) -> Dictionary:
 			sum.lake += 0 if r.cold else 1
 			for k in ["bar", "falls", "dry", "held", "sea", "place", "basin", "points"]:
 				sum[k] += a[k]
-			for k in ["straight", "drop", "deepest"]:
+			for k in ["straight", "drop", "two", "deepest"]:
 				sum[k] = maxf(sum[k], a[k])
 			sum.lengths.append(a.length / BH)
 			say.append("%s %.0f bh up, %.0f long" % ["glacier" if r.cold else "lake", r.level[0] / BH, a.length / BH])
@@ -254,6 +255,8 @@ func _say(tag: String, s: Dictionary, everyOne: bool = true) -> void:   # a wett
 	ok(s.none == 0 if everyOne else s.rivers >= 6, "%s: every planet has a river (%d have none; %d have under 3); %d rivers, %d from glaciers, %d from lakes, %.0f bh long in the middle" % [tag, s.none, s.few, s.rivers, s.cold, s.lake, s.lengths[s.lengths.size() / 2] if not s.lengths.is_empty() else 0.0])
 	ok(s.rivers > 0 and s.bar == 0, "%s: every source is at the bar or over and its river's highest point (%d faults)" % [tag, s.bar])
 	ok(s.rivers > 0 and s.falls == 0, "%s: the water only falls, and ends at the sea's level (%d faults; the biggest drop in one section %.1f bh)" % [tag, s.falls, s.drop / BH])
+	var most: float = float(WorldRivers.data().major.get("dropMost", 0.0))
+	ok(s.rivers > 0 and (most <= 0.0 or s.two <= most * BH + 0.01), "%s: no fall over %.0f bh in one section or two together (the most %.1f bh; 0: no limit)" % [tag, most, s.two / BH])
 	ok(s.points > 0 and s.dry == 0, "%s: no dry point on the ground, along or across (%d of %d; deepest %.1f bh)" % [tag, s.dry, s.points, s.deepest / BH])
 	ok(s.points > 0 and s.held == 0, "%s: the banks hold the water (%d places where the ground beside stands under it)" % [tag, s.held])
 	ok(s.rivers > 0 and s.sea == 0, "%s: every river reaches a sea over the size (%d do not)" % [tag, s.sea])
@@ -280,6 +283,10 @@ func _controls() -> void:
 	var a: Dictionary = copy.call()
 	a.level[n / 2] = a.level[0] + 10.0
 	ok(audit(P, a, big).falls > 0, "control: a level raised half way down fails 'only falls'")
+	var steep: Dictionary = copy.call()
+	for i in range(n / 2):
+		steep.level[i] += 900.0
+	ok(audit(P, steep, big).two > 4.0 * BH, "control: a step of 12 bh half way down is more than 4 bh in two sections")
 	var b: Dictionary = copy.call()
 	for i in range(n / 3, n / 3 + 4):
 		b.d[i] = 0.0

@@ -10,7 +10,7 @@ extends RefCounted
 ## against sim/world/tools/planet_cache_vectors.json under the current CODE_REV).
 
 const CODE_REV: int = 1
-const COURSE_REV: int = 4   # bump when sim/world/rivercourse.gd changes with its data unchanged
+const COURSE_REV: int = 5   # bump when sim/world/rivercourse.gd changes with its data unchanged
 const WITNESS_CELLS: int = 24
 
 

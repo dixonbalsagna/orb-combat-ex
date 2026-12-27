@@ -317,6 +317,18 @@
           "maximum": 1000,
           "description": "Banks over the water, units."
         },
+        "dropMost": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100,
+          "description": "The most the water may fall in one section or two together, body heights; 0: no limit."
+        },
+        "gorge": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40,
+          "description": "The deepest the water may be cut to hold dropMost, body heights."
+        },
         "bankMax": {
           "type": "number",
           "minimum": 64,

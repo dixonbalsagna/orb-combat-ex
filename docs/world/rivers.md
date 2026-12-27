@@ -125,7 +125,7 @@ The start search runs about 4 ms a frame behind the menu, so 18 to 24 s of work 
 
 **Not done, or known.**
 - A glacier is flat paint on the ground: no raised tongue, ice cliff or crevasse.
-- Falls over 4 bh are steep chutes of water; nothing draws them as falls.
+- No fall over 4 bh in one section or in two together (`major.dropMost`): the water upstream is cut down as far as `major.gorge` allows, and a course that would need more is refused. Nothing draws a fall as a fall.
 - The baked starts go stale with rivers on: they have to be baked again at landing, and the search keeps a first fight's start off a river.
 - The tile ground draws the part of a crater's pool inside the channel only; the part outside needs `planet-water/grant-rendering.patch`, asked as `floodOn() or riverFill(S)`.
 - Water doesn't flow down a dug trench from far off.
