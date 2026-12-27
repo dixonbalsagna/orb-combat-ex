@@ -321215,7 +321215,13 @@
     {"id": "combat-grabs-status", "schema": "combat-grabs.schema.json", "mutate": [{"file": "data/combat/grabs.json", "set": {"/fighters/rival/far/catch/0/status": "drawn"}}], "expect": {"rule": "oneOf", "pointer": "/fighters/rival/far/catch/0"}},
     {"id": "combat-grabs-schema-version", "schema": "combat-grabs.schema.json", "mutate": [{"file": "data/combat/grabs.json", "set": {"/schema": "combat.grabs/2"}}], "expect": {"rule": "const", "pointer": "/schema"}},
     {"id": "combat-grabs-piece-unknown", "schema": "combat-grabs.schema.json", "mutate": [{"file": "data/combat/grabs.json", "set": {"/fighters/rival/reach/catch/0/id": "zq.nothing"}}], "expect": {"rule": "xref:grabs-piece", "pointer": "/fighters/rival/reach/catch/0/id"}},
-    {"id": "combat-grabs-state", "schema": "combat-grabs.schema.json", "mutate": [{"file": "data/combat/grabs.json", "set": {"/fighters/rival/state": "sketch"}}], "expect": {"rule": "xref:grabs-piece", "pointer": "/fighters/rival"}}
+    {"id": "combat-grabs-state", "schema": "combat-grabs.schema.json", "mutate": [{"file": "data/combat/grabs.json", "set": {"/fighters/rival/state": "sketch"}}], "expect": {"rule": "xref:grabs-piece", "pointer": "/fighters/rival"}},
+    {"id": "combat-buttons-glance-missing", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "del": ["/glance/0"]}], "expect": {"rule": "xref:buttons-glance", "pointer": "/glance"}},
+    {"id": "combat-buttons-glance-twice", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/glance/1/action": "light"}}], "expect": {"rule": "xref:buttons-glance", "pointer": "/glance/1/action"}},
+    {"id": "combat-buttons-glance-waits", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/glance/0/in/duel/0/if": ["far_taunt"]}}], "expect": {"rule": "xref:buttons-glance", "pointer": "/glance/0/in/duel/0"}},
+    {"id": "combat-buttons-glance-names-a-button", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/glance/0/in/duel/0/text": "Mash X to flurry."}}], "expect": {"rule": "xref:buttons-word", "pointer": "/glance/0/in/duel/0/text"}},
+    {"id": "combat-buttons-glance-long", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/glance/0/in/duel/0/text": "Quick blow. Quick blow. Quick blow. Quick blow. Quick blow. Quick blow. Quick blow. "}}], "expect": {"rule": "maxLength", "pointer": "/glance/0/in/duel/0/text"}},
+    {"id": "combat-buttons-not-toggled", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/rows/1/in/duel/0/not_toggled": ["guard"]}}], "expect": {"rule": "xref:buttons-toggle", "pointer": "/rows/1/in/duel/0/not_toggled"}}
   ],
   "text": [
     {

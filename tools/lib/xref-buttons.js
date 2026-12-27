@@ -8,6 +8,7 @@
 //   buttons-word      a line names a button, or calls a blow light, heavy or strong (the words are quick, medium and big)
 //   buttons-option    an option or a value the settings don't have
 //   buttons-toggle    a line says to hold, or to let go, a button a setting turns into two presses, and has no words for that player (text_toggle)
+//   buttons-glance    the first page of the pause menu (`glance`): a button of the default controller with no line, or with two; or a line in it that isn't sound
 //   buttons-fill      a fighter that's built has nothing for a slot the rows ask for
 //   grabs-piece       a posed grab that's in no wave, or the two files don't agree on a fighter
 const { kindOf, at } = require('./buttons');
@@ -21,6 +22,12 @@ function xrefButtons({ get, err, esc, isObj, docsFor }) {
   if (!isObj(t) || !Array.isArray(t.rows) || !isObj(t.switches)) return;
   const rows = t.rows.map((r, i) => [r, `/rows/${i}`]).filter(([r]) => isObj(r) && isObj(r.in));
   const list = (v) => (Array.isArray(v) ? v : v === undefined ? [] : [v]);
+  const words = (text, path) => {
+    if (typeof text !== 'string') return;
+    const b = BUTTONS.exec(text), w = WEIGHTS.exec(text);
+    if (b) err(BT, path, 'buttons-word', `"${b[0]}" names a button: the page draws it from the press, so a changed layout stays right`);
+    if (w) err(BT, path, 'buttons-word', `"${w[0]}": the words are quick, medium and big`);
+  };
 
   // the actions: what the game has, and what the layouts bind (the touch screen has its own page)
   const acts = get('data/input/actions.json'), lays = get('data/input/layouts.json');
@@ -40,8 +47,31 @@ function xrefButtons({ get, err, esc, isObj, docsFor }) {
   for (const [a, b] of Object.entries(alias)) if (!a.startsWith('_') && bound.size && (!known.has(a) || !used.has(b))) err(BT, `/aliases/${esc(a)}`, 'buttons-action', `"${a}" stands for "${b}": one of them is on no layout or in no row`);
   for (const [a, preset] of bound) if (!used.has(a) && !(a in alias)) err(BT, '/rows', 'buttons-action', `the layout "${preset}" binds "${a}" and no row says what it does`);
 
+  // the first page: every button of the default controller once, the ones that do nothing yet too
+  const glance = list(t.glance).map((e, i) => [e, `/glance/${i}`]).filter(([e]) => isObj(e) && isObj(e.in));
+  const pad = isObj(lays) && Array.isArray(lays.presets) ? lays.presets.find((p) => isObj(p) && p.device === 'pad' && p.default) : undefined;
+  const on = new Map();
+  if (pad) for (const [k, bs] of Object.entries(pad)) if (/bindings$/i.test(k) && Array.isArray(bs)) for (const b of bs) if (isObj(b) && !b.layer) {
+    const c = list(b.controls !== undefined ? b.controls : b.control);
+    if (c.length === 1) on.set(c[0], [...(on.get(c[0]) || []), b.action]);
+  }
+  for (const [c, as] of on) {
+    const mine = glance.filter(([e]) => list(e.action).some((a) => as.includes(a)));
+    if (!mine.length) err(BT, '/glance', 'buttons-glance', `"${c}" (${as.join(', ')}) has no line on the pause menu's first page: "Nothing yet." is a line too`);
+    if (mine.length > 1) err(BT, `${mine[1][1]}/action`, 'buttons-glance', `"${c}" (${as.join(', ')}) has two lines on the pause menu's first page, "${mine[0][0].id}" and "${mine[1][0].id}"`);
+  }
+  for (const [e, p] of glance) {
+    if (bound.size) for (const a of list(e.action)) if (!known.has(a)) err(BT, `${p}/action`, 'buttons-action', `"${a}" is no action of data/input/actions.json and no layout binds it`);
+    for (const [f, ls] of Object.entries(e.in)) list(ls).forEach((l, i) => {
+      if (!isObj(l)) return;
+      if ((i === ls.length - 1) === !!l.if) err(BT, `${p}/in/${esc(f)}/${i}`, 'buttons-glance', l.if ? 'the last line waits on a switch: with it off, the button has no line' : 'the lines after this one are never read: it waits on no switch');
+      words(l.text, `${p}/in/${esc(f)}/${i}/text`);
+    });
+  }
+
   // the switches
   const asked = new Set();
+  for (const [e, p] of glance) for (const [f, ls] of Object.entries(e.in)) list(ls).forEach((l, i) => list(isObj(l) ? l.if : []).forEach((s) => { if (!(s in t.switches)) err(BT, `${p}/in/${esc(f)}/${i}/if`, 'buttons-switch', `"${s}" is not in switches`); }));
   for (const [r, p] of rows) for (const [f, ls] of Object.entries(r.in)) list(ls).forEach((l, i) => list(isObj(l) ? l.if : []).forEach((s) => {
     asked.add(s);
     if (!(s in t.switches)) err(BT, `${p}/in/${esc(f)}/${i}/if`, 'buttons-switch', `"${s}" is not in switches`);
@@ -94,12 +124,8 @@ function xrefButtons({ get, err, esc, isObj, docsFor }) {
       if (typeof l.plain === 'string' && !rows.some(([x]) => x.id === l.plain && x !== r)) err(BT, `${here}/plain`, 'buttons-line', `no other row "${l.plain}"`);
       if (l.plain === true && !(isObj(r.press) && list(r.press.action).every((a) => ordinary.has(a)))) err(BT, `${here}/plain`, 'buttons-line', 'no row says what the ordinary press of this button does');
       if (isObj(r.press) && ['hold', 'release'].includes(r.press.how) && list(r.press.action).some((a) => a in toggles) && /\b(hold|let go|letting go)\b/i.test(l.text || '') && !l.text_toggle) err(BT, here, 'buttons-toggle', 'it says to hold: a player with that button set to press and press again needs a text_toggle');
-      for (const k of ['short', 'text', 'text_toggle', 'no', 'never']) {
-        if (typeof l[k] !== 'string') continue;
-        const b = BUTTONS.exec(l[k]), w = WEIGHTS.exec(l[k]);
-        if (b) err(BT, `${here}/${k}`, 'buttons-word', `"${b[0]}" names a button: the page draws it from the press, so a changed layout stays right`);
-        if (w) err(BT, `${here}/${k}`, 'buttons-word', `"${w[0]}": the words are quick, medium and big`);
-      }
+      for (const k of ['short', 'text', 'text_toggle', 'no', 'never']) words(l[k], `${here}/${k}`);
+      for (const a of list(l.not_toggled)) if (!isObj(r.press) || !list(r.press.action).includes(a) || !(a in toggles)) err(BT, `${here}/not_toggled`, 'buttons-toggle', `"${a}" isn't on this press, or no setting turns it into two presses`);
     });
     if (f === 'horde' && r.in.duel) {
       const own = list(ls).some((l) => isObj(l) && !['same', 'never'].includes(kindOf(l))) && JSON.stringify(ls) !== JSON.stringify(r.in.duel);

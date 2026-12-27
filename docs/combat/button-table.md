@@ -32,7 +32,14 @@ That prints the pause page as Orb's copies would show it. `--fight duel` or `--f
    - `toggles` names the setting that turns holding a button into two presses. With it on, print the line's `text_toggle` where it has one. If only some of a row's buttons have it on, show just those.
    - `no_hold` names the setting that takes a button's hold away ("Charges off"). With it on, leave that button out of rows whose `how` is hold or release.
 7. **Every row can be read as words,** for a screen reader or a plain text file. `say` has the words: what's held and what's pressed, joined by "and", then how, as in "LT and A, hold". `toggles` has the words for two presses: "press, then press again to let go". `sayPress` in `tools/lib/buttons.js` is the pattern to copy, with `pressFor` and `textFor` for step 6.
+   - A line's `not_toggled` names buttons whose press is a hold from the start for that player, so a tap isn't a thing they have. Leave those out of that line.
 8. `page` is `main` (the pause page), `more` (How to play) or `off` (for the teams and the pad check). Rows outside a fight have `controls`, the fixed buttons, in place of `press`.
+
+## The pause menu's first page
+
+`glance` has one short line for each button, in each fight, and the words are UI's. Print them in the order they stand, and draw each button from `action`. Lines work as they do in the rows: take the first whose switches are on. Entries that say the same thing, such as "Nothing yet.", can share a row.
+
+The data check wants every single button of the default controller there exactly once, the ones that do nothing yet too. `node tools/buttons.mjs --orb --page glance` prints it.
 
 ## Changing it
 

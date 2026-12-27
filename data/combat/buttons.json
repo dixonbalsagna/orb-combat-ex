@@ -2,6 +2,7 @@
   "schema": "combat.buttons/1",
   "_about": "Every press in every mode: what it does today, what it does with a switch that's still off, and what the alpha adds (the EP's brief alpha-sprint-2026-12-26.md, point F; docs/ep/proposals/controller-map.md). The pause page, How to play and the hints are printed from it, so nobody writes these words by hand. Combat's; Controls reviews it. Nothing in play reads it, so it's in no replay's data hash and a fixed spelling never parts two PCs. How to read it: docs/combat/button-table.md; node tools/buttons.mjs prints it.",
   "_line": "A row's `in` holds a list of lines for each fight. The first line whose `if` switches are all on is what the press does in this build. A line is one of: text (with short), same (another fight's list), plain (the button's ordinary press, as if it weren't held and nothing were held with it), no (refused, with the reason the player gets), never (this can't come up here, and why), unused (nothing is on this control), silent (nothing happens and nobody says so: a gap). Pages print text and no. No line names a button: the page draws it from `press`. A row the player's layout has no control for is left out; `aliases` are a layout's other names for an action (the strike on a key, the power layer); `unless` leaves the row out where the layout binds that action; `option` prints it only for a player with that setting. `toggles` names the setting that turns a hold into two presses.",
+  "_glance": "The pause menu's first page: one short line for each button, in each fight (UI's words). Same rules as a row's lines: the first whose switches are on. `action` finds the button in the player's layout; the check wants every single button of the default controller here exactly once, the ones that do nothing yet too. Entries with the same line can share a row on the page.",
   "_say": "Every row reads as words too (Accessibility): what's held and what's pressed, joined by `and`, then how: \"LT and A, hold\". {stick} is where the stick goes: \" toward them\" on the stick itself, \", steering up\" with a button. `toggles` is for a player with that setting on: these words in place of `how`'s, and a line's text_toggle in place of its text. `no_hold` is a setting that takes a button's hold away: leave its hold and let-go rows out. The buttons' own names come from the player's layout.",
   "words": {"light": "quick", "heavy": "medium", "signature": "big"},
   "aliases": {"strike_key": "strike", "strike_mirror": "strike", "special1": "light", "special2": "heavy", "special3": "context", "special_auto": "light"},
@@ -28,6 +29,7 @@
   "modes": {"solo": "duel", "versus": "duel", "couch_2v2": "duel", "horde": "horde", "practice": "practice", "custom_planet": "match", "lan": "match", "online": "match", "campaign": "match"},
   "when": {
     "reach": "Up close",
+    "near_miss": "Just out of reach",
     "far": "From far off",
     "landing": "Just before a blow lands",
     "blocked": "Right after you block",
@@ -116,6 +118,57 @@
     "pile_flight_strikes": {"built": false, "plan": "after", "what": "The four ways in, in Pile-On"},
     "slide_room": {"built": false, "plan": "if_time", "what": "The slide practice room (docs/controls/skid-practice-room.md)"}
   },
+  "glance": [
+    {
+      "id": "quick",
+      "action": "light",
+      "in": {"duel": [{"text": "Quick blow. Mash it, or hold it close, to flurry."}], "horde": [{"text": "Quick blow. It drops a weak one where it stands."}]}
+    },
+    {"id": "medium", "action": "heavy", "in": {"duel": [{"text": "Medium blow."}], "horde": [{"text": "Medium blow. It knocks a weak one back."}]}},
+    {
+      "id": "big",
+      "action": "signature",
+      "in": {"duel": [{"text": "Big blow: sends them. Hold to charge and aim."}], "horde": [{"text": "Big blow. Hold to charge. It finishes a beaten one in the air."}]}
+    },
+    {
+      "id": "grab",
+      "action": "context",
+      "in": {
+        "duel": [{"text": "Grab up close. Far off, a taunt."}],
+        "horde": [{"if": ["open_hand_pile"], "text": "Grab. Hold to fly with them, let go to throw."}, {"text": "Not used in Pile-On yet."}]
+      }
+    },
+    {"id": "strike", "action": "strike", "in": {"duel": [{"text": "Flick to strike, hold to charge."}], "horde": [{"text": "Flick to strike, hold to charge."}]}},
+    {"id": "move", "action": "move", "in": {"duel": [{"text": "Fly, pick a target, aim."}], "horde": [{"text": "Fly, pick a target, aim."}]}},
+    {"id": "guard", "action": "guard", "in": {"duel": [{"text": "Guard. Press just in time: a perfect block."}], "horde": [{"text": "Guard. Press just in time: a perfect block."}]}},
+    {"id": "dodge", "action": "dodge", "in": {"duel": [{"text": "Tap to dodge, hold to sprint or brake."}], "horde": [{"text": "Tap to dodge, hold to sprint."}]}},
+    {"id": "energy", "action": "mode", "in": {"duel": [{"text": "Energy: hold it with a blow or a strike."}], "horde": [{"text": "Energy: hold it with a blow or a strike."}]}},
+    {"id": "power", "action": "power", "in": {"duel": [{"text": "Power: hold to build, tap to burst."}], "horde": [{"text": "Power: hold to build, tap to burst."}]}},
+    {"id": "pause", "action": "pause", "in": {"duel": [{"text": "Pause."}], "horde": [{"text": "Pause."}]}},
+    {
+      "id": "help",
+      "action": "hints",
+      "in": {
+        "duel": [{"if": ["help_button"], "text": "Show your control list."}, {"text": "Nothing yet."}],
+        "horde": [{"if": ["help_button"], "text": "Show your control list."}, {"text": "Nothing yet."}]
+      }
+    },
+    {
+      "id": "partner",
+      "action": "partner_view",
+      "in": {"duel": [{"text": "Nothing yet."}], "horde": [{"if": ["partner_view"], "text": "Swing your ring to your partner."}, {"text": "Nothing yet."}]}
+    },
+    {
+      "id": "taunts",
+      "action": ["taunt_1", "taunt_2", "taunt_3"],
+      "in": {"duel": [{"if": ["taunts"], "text": "Taunt."}, {"text": "Nothing yet."}], "horde": [{"if": ["taunts"], "text": "Taunt."}, {"text": "Nothing yet."}]}
+    },
+    {
+      "id": "clicks",
+      "action": ["target_next", "target_nearest"],
+      "in": {"duel": [{"text": "Nothing yet."}], "horde": [{"if": ["target_clicks"], "text": "Pick another target."}, {"text": "Nothing yet."}]}
+    }
+  ],
   "rows": [
     {
       "id": "fly",
@@ -130,9 +183,9 @@
       "page": "main",
       "press": {"action": "move", "how": "hold"},
       "in": {
-        "duel": [{"short": "Aim", "text": "Steer as you let a charged big blow go, and that's the way they fly."}],
+        "duel": [{"short": "Aim", "text": "When you let go of a charged big blow, steer to pick where they fly."}],
         "horde": [
-          {"if": ["pile_juggle", "pile_finish"], "short": "Aim", "text": "The way you steer picks who you hit, and which way a beaten one flies."},
+          {"if": ["pile_juggle", "pile_finish"], "short": "Aim", "text": "Steer to pick who you hit, and where the beaten ones fly."},
           {"short": "Aim", "text": "The way you steer picks who you hit."}
         ]
       },
@@ -143,7 +196,7 @@
       "group": "fly",
       "page": "main",
       "press": {"action": "dodge", "how": "tap"},
-      "in": {"duel": [{"short": "Dodge", "text": "Slip a blow or a shot."}], "horde": [{"same": "duel"}]}
+      "in": {"duel": [{"short": "Dodge", "text": "Get out of the way of a blow or a shot."}], "horde": [{"same": "duel"}]}
     },
     {
       "id": "dash",
@@ -191,8 +244,8 @@
           {
             "if": ["skid", "skid_fly"],
             "short": "Take off",
-            "text": "Let go steering up to take off again. It costs stamina.",
-            "text_toggle": "Press again steering up to take off. It costs stamina."
+            "text": "Let go while steering up to take off again. It costs stamina.",
+            "text_toggle": "Press again while steering up to take off. It costs stamina."
           },
           {"unused": true}
         ],
@@ -290,7 +343,7 @@
       "page": "more",
       "press": {"action": "light", "how": "mash"},
       "when": "reach",
-      "in": {"duel": [{"short": "Flurry", "text": "Mash for a flurry."}], "horde": [{"short": "Keep hitting", "text": "Keep pressing. Every press is another blow."}]},
+      "in": {"duel": [{"short": "Flurry", "text": "Mash for a flurry."}], "horde": [{"short": "Keep hitting", "text": "Mash to keep hitting."}]},
       "differs": "One on one the presses grow into a flurry. In Pile-On each one is its own blow.",
       "fill": ["brawl.flurry"]
     },
@@ -301,7 +354,7 @@
       "press": {"action": "light", "how": "hold"},
       "when": "reach",
       "unless": "upgrade_heavy",
-      "in": {"duel": [{"short": "Burst of blows", "text": "Hold for a burst of blows."}], "horde": [{"plain": true}]},
+      "in": {"duel": [{"short": "Pummel", "text": "Hold to pummel them."}], "horde": [{"plain": true}]},
       "differs": "In Pile-On a held quick blow is one quick blow.",
       "fill": ["burst.fast", "burst.mid", "burst.slow"]
     },
@@ -319,7 +372,7 @@
       "page": "main",
       "press": {"action": "heavy", "how": "tap"},
       "when": "reach",
-      "in": {"duel": [{"short": "Medium blow", "text": "A medium blow. It breaks up what they're doing."}], "horde": [{"same": "duel"}]},
+      "in": {"duel": [{"short": "Medium blow", "text": "A medium blow. It cuts off whatever they're doing."}], "horde": [{"same": "duel"}]},
       "fill": ["brawl.medium.stop", "brawl.medium.grind"]
     },
     {
@@ -382,8 +435,12 @@
       "press": {"action": ["light", "heavy", "signature"], "how": "tap"},
       "when": "far",
       "in": {
-        "duel": [{"if": ["far_taunt"], "short": "Taunt", "text": "A tap is a taunt. If they answer it, you meet in the middle."}, {"short": "Fly in", "text": "A tap flies you in to hit them."}],
-        "horde": [{"short": "Fly in", "text": "A tap flies you in to hit them."}]
+        "duel": [
+          {"if": ["far_taunt", "far_charge"], "short": "Taunt", "text": "Tap to taunt. If they answer, you both rush to the middle.", "not_toggled": ["heavy", "signature"]},
+          {"if": ["far_taunt"], "short": "Taunt", "text": "Tap to taunt. If they answer, you both rush to the middle.", "not_toggled": ["heavy"]},
+          {"short": "Fly in", "text": "Tap to fly in and hit them."}
+        ],
+        "horde": [{"short": "Fly in", "text": "Tap to fly in and hit them."}]
       },
       "differs": "Orb's taunt is there because one press used to lock both fighters while one flew in. Pile-On has nothing to lock anyone into, so a tap just goes."
     },
@@ -471,10 +528,7 @@
       "page": "more",
       "press": {"action": ["light", "heavy", "signature"], "how": "tap", "with": ["dodge"]},
       "in": {
-        "duel": [
-          {"if": ["flight_strikes"], "short": "Flying blow", "text": "Press both together to fly at them with a blow, up close or from the middle distance. Steer to pick the way in."},
-          {"plain": true}
-        ],
+        "duel": [{"if": ["flight_strikes"], "short": "Flying blow", "text": "Press both at once to fly in and hit them, up close or a little way off. Steer to pick your angle."}, {"plain": true}],
         "horde": [{"if": ["pile_flight_strikes"], "same": "duel"}, {"plain": true}]
       },
       "differs": "A plain press in Pile-On already flies in further. The four ways in come after the alpha."
@@ -516,8 +570,8 @@
       "press": {"action": "strike", "how": "hold"},
       "when": "full",
       "in": {
-        "duel": [{"if": ["full_send"], "short": "Send", "text": "It sends them flying the way you pushed."}, {"plain": true}],
-        "horde": [{"if": ["pile_charge", "pile_juggle"], "short": "Send", "text": "It sends anyone it beats flying."}, {"plain": true}]
+        "duel": [{"if": ["full_send"], "short": "Send flying", "text": "It sends them flying the way you pushed."}, {"plain": true}],
+        "horde": [{"if": ["pile_charge", "pile_juggle"], "short": "Send flying", "text": "Anyone it beats goes flying."}, {"plain": true}]
       },
       "differs": "In Pile-On only a beaten fighter goes flying."
     },
@@ -528,8 +582,11 @@
       "press": {"action": "strike", "how": "hold", "stick": "toward"},
       "when": "full",
       "in": {
-        "duel": [{"if": ["full_send", "ground_throw"], "short": "Ground throw", "text": "Pushed toward someone on their feet, it throws them along the ground."}, {"plain": true}],
-        "horde": [{"if": ["pile_charge", "pile_finish", "pile_bowl"], "short": "Bowl them over", "text": "Pushed toward a beaten one low down, it slides them into the others."}, {"plain": true}]
+        "duel": [{"if": ["full_send", "ground_throw"], "short": "Ground throw", "text": "Push toward someone who's standing to throw them along the ground."}, {"plain": true}],
+        "horde": [
+          {"if": ["pile_charge", "pile_finish", "pile_bowl"], "short": "Bowl them over", "text": "Push toward a beaten one near the ground to send them sliding into the rest."},
+          {"plain": true}
+        ]
       },
       "differs": "In Pile-On the same push is a finish, on a beaten fighter."
     },
@@ -541,7 +598,7 @@
       "when": "beaten",
       "in": {
         "duel": [{"never": "Only Pile-On's beaten fighters hang in the air."}],
-        "horde": [{"if": ["pile_charge", "pile_juggle", "pile_finish"], "short": "Finish", "text": "Charged to the second step or the top, it finishes them the way you push."}, {"plain": true}]
+        "horde": [{"if": ["pile_charge", "pile_juggle", "pile_finish"], "short": "Finish", "text": "Charge it at least two steps and it finishes them, whichever way you push."}, {"plain": true}]
       },
       "differs": "The finish is Pile-On's own."
     },
@@ -565,7 +622,7 @@
       "press": {"action": "strike", "how": "flick"},
       "when": "far",
       "in": {
-        "duel": [{"if": ["far_flick"], "short": "Fly in", "text": "Flick to fly in and strike."}, {"if": ["far_taunt"], "short": "Taunt", "text": "A flick is a taunt."}, {"plain": true}],
+        "duel": [{"if": ["far_flick"], "short": "Fly in", "text": "Flick to fly in and strike."}, {"if": ["far_taunt"], "short": "Taunt", "text": "Flick to taunt."}, {"plain": true}],
         "horde": [{"short": "Fly in", "text": "Flick to fly in and strike."}]
       },
       "differs": "Until Controls' patch is on, one on one takes the flick as a taunt."
@@ -618,18 +675,18 @@
           {
             "if": ["open_hand_duel"],
             "short": "Grab",
-            "text": "Catch them, then let go the way you steer.",
-            "text_toggle": "Press to catch them and keep hold. Press again to throw them the way you steer."
+            "text": "Catch them, then steer and let go to throw them.",
+            "text_toggle": "Press to catch them and keep hold. Then steer and press again to throw them."
           },
-          {"if": ["grapple"], "short": "Grab", "text": "Catch them. If they're open, you throw them. If they aren't, you both hold on."},
+          {"if": ["grapple"], "short": "Grab", "text": "Catch them. If they're open, you throw them. If they aren't, you wrestle for it."},
           {"unused": true}
         ],
         "horde": [
           {
             "if": ["open_hand_pile"],
             "short": "Grab",
-            "text": "Catch them, then let go the way you steer.",
-            "text_toggle": "Press to catch them and keep hold. Press again to throw them the way you steer."
+            "text": "Catch them, then steer and let go to throw them.",
+            "text_toggle": "Press to catch them and keep hold. Then steer and press again to throw them."
           },
           {"short": "Grab", "no": "Not in Pile-On yet."}
         ]
@@ -648,8 +705,8 @@
           {
             "if": ["open_hand_duel"],
             "short": "Hang on",
-            "text": "Hold to keep hold of them and fly. Let go to throw them.",
-            "text_toggle": "Press to keep hold of them and fly. Press again to throw them."
+            "text": "Keep holding to fly with them. Let go to throw.",
+            "text_toggle": "Press to keep hold and fly with them. Press again to throw."
           },
           {"plain": true}
         ],
@@ -657,8 +714,8 @@
           {
             "if": ["open_hand_pile"],
             "short": "Hang on",
-            "text": "Hold to keep hold of them and fly. Let go to throw them.",
-            "text_toggle": "Press to keep hold of them and fly. Press again to throw them."
+            "text": "Keep holding to fly with them. Let go to throw.",
+            "text_toggle": "Press to keep hold and fly with them. Press again to throw."
           },
           {"plain": true}
         ]
@@ -677,8 +734,8 @@
           {
             "if": ["open_hand_duel"],
             "short": "Throw",
-            "text": "Steer as you let go. Up throws them up, down spikes them, any other way sends them along the ground.",
-            "text_toggle": "Steer as you press again. Up throws them up, down spikes them, any other way sends them along the ground."
+            "text": "Steer as you let go. Up throws them up, down slams them down, any other way sends them along the ground.",
+            "text_toggle": "Steer as you press again. Up throws them up, down slams them down, any other way sends them along the ground."
           },
           {"unused": true}
         ],
@@ -686,8 +743,8 @@
           {
             "if": ["open_hand_pile"],
             "short": "Throw",
-            "text": "Steer as you let go. Up throws them up, down spikes them, any other way sends them along the ground.",
-            "text_toggle": "Steer as you press again. Up throws them up, down spikes them, any other way sends them along the ground."
+            "text": "Steer as you let go. Up throws them up, down slams them down, any other way sends them along the ground.",
+            "text_toggle": "Steer as you press again. Up throws them up, down slams them down, any other way sends them along the ground."
           },
           {"unused": true}
         ]
@@ -702,8 +759,8 @@
       "press": {"action": ["light", "heavy", "signature"], "how": "tap"},
       "when": "holding",
       "in": {
-        "duel": [{"if": ["open_hand_duel"], "short": "Throw now", "text": "Any blow throws them at once, the way you steer."}, {"unused": true}],
-        "horde": [{"if": ["open_hand_pile"], "short": "Throw now", "text": "Any blow throws them at once, the way you steer."}, {"unused": true}]
+        "duel": [{"if": ["open_hand_duel"], "short": "Throw now", "text": "Attack to throw them right away, where you steer."}, {"unused": true}],
+        "horde": [{"if": ["open_hand_pile"], "short": "Throw now", "text": "Attack to throw them right away, where you steer."}, {"unused": true}]
       },
       "differs": "The grab comes to Pile-On first, then one on one."
     },
@@ -714,8 +771,8 @@
       "press": {"action": "strike", "how": "flick"},
       "when": "holding",
       "in": {
-        "duel": [{"if": ["open_hand_duel"], "short": "Throw now", "text": "A strike throws them at once, the way you steer."}, {"unused": true}],
-        "horde": [{"if": ["open_hand_pile"], "short": "Throw now", "text": "A strike throws them at once, the way you steer."}, {"unused": true}]
+        "duel": [{"if": ["open_hand_duel"], "short": "Throw now", "text": "Flick to throw them right away, where you steer."}, {"unused": true}],
+        "horde": [{"if": ["open_hand_pile"], "short": "Throw now", "text": "Flick to throw them right away, where you steer."}, {"unused": true}]
       },
       "differs": "The grab comes to Pile-On first, then one on one."
     },
@@ -727,11 +784,11 @@
       "when": "holding",
       "in": {
         "duel": [
-          {"if": ["open_hand_duel"], "short": "Speed up", "text": "Hold to speed the two of you up.", "text_toggle": "Press to speed the two of you up, and press again to slow down."},
+          {"if": ["open_hand_duel"], "short": "Speed up", "text": "Hold to fly faster with them.", "text_toggle": "Press to fly faster with them, and press again to slow down."},
           {"unused": true}
         ],
         "horde": [
-          {"if": ["open_hand_pile"], "short": "Speed up", "text": "Hold to speed the two of you up.", "text_toggle": "Press to speed the two of you up, and press again to slow down."},
+          {"if": ["open_hand_pile"], "short": "Speed up", "text": "Hold to fly faster with them.", "text_toggle": "Press to fly faster with them, and press again to slow down."},
           {"unused": true}
         ]
       },
@@ -744,8 +801,8 @@
       "press": {"action": "guard", "how": "tap"},
       "when": "holding",
       "in": {
-        "duel": [{"if": ["open_hand_duel"], "short": "Drop them", "text": "Drop them without a throw."}, {"unused": true}],
-        "horde": [{"if": ["open_hand_pile"], "short": "Drop them", "text": "Drop them without a throw."}, {"unused": true}]
+        "duel": [{"if": ["open_hand_duel"], "short": "Drop them", "text": "Let go without throwing."}, {"unused": true}],
+        "horde": [{"if": ["open_hand_pile"], "short": "Drop them", "text": "Let go without throwing."}, {"unused": true}]
       },
       "differs": "The grab comes to Pile-On first, then one on one."
     },
@@ -757,8 +814,8 @@
       "when": "holding",
       "option": {"id": "manoeuvre_style", "is": "hold"},
       "in": {
-        "duel": [{"if": ["open_hand_duel"], "short": "Drop them", "text": "Drop them without a throw."}, {"unused": true}],
-        "horde": [{"if": ["open_hand_pile"], "short": "Drop them", "text": "Drop them without a throw."}, {"unused": true}]
+        "duel": [{"if": ["open_hand_duel"], "short": "Drop them", "text": "Let go without throwing."}, {"unused": true}],
+        "horde": [{"if": ["open_hand_pile"], "short": "Drop them", "text": "Let go without throwing."}, {"unused": true}]
       },
       "differs": "The grab comes to Pile-On first, then one on one."
     },
@@ -797,12 +854,22 @@
       "page": "more",
       "press": {"action": "context", "how": "tap"},
       "when": "far",
-      "_note": "What a tap does from far off with the grab on isn't in the-open-hand.md: Game Design's.",
+      "_note": "docs/design/the-open-hand.md section 3. One on one it's the taunt from 3 body heights out.",
       "in": {
-        "duel": [{"if": ["far_taunt"], "short": "Taunt", "text": "A tap is a taunt."}, {"unused": true}],
-        "horde": [{"if": ["open_hand_pile"], "unused": true}, {"short": "Grab", "no": "Not in Pile-On yet."}]
+        "duel": [{"if": ["far_taunt"], "short": "Taunt", "text": "Tap to taunt."}, {"unused": true}],
+        "horde": [{"if": ["open_hand_pile"], "short": "Miss", "text": "Reach and miss: you're open for a moment."}, {"short": "Grab", "no": "Not in Pile-On yet."}]
       },
-      "differs": "Far off, Pile-On has no taunt."
+      "differs": "Pile-On has no taunt, so a tap reaches and misses."
+    },
+    {
+      "id": "grab_near",
+      "group": "grab",
+      "page": "more",
+      "press": {"action": "context", "how": "tap"},
+      "when": "near_miss",
+      "_note": "The same page: closer than 3 body heights and still out of reach, one on one it's the miss. In Pile-On every tap out of reach is.",
+      "in": {"duel": [{"if": ["open_hand_duel"], "short": "Miss", "text": "Reach and miss: you're open for a moment."}, {"plain": "grab_far"}], "horde": [{"plain": "grab_far"}]},
+      "differs": "Pile-On has no taunt, so out of reach it's the miss at any distance."
     },
     {
       "id": "rush_catch",
@@ -833,7 +900,7 @@
       "when": "grappling",
       "_note": "Changes with the-open-hand.md section 6 (three beats, the first one won decides). Waits on Orb's answer about the wrestle.",
       "in": {
-        "duel": [{"if": ["grapple"], "short": "Win the grapple", "text": "Press on the beat to get the better grip. Far enough ahead, you throw them the way you steer."}, {"unused": true}],
+        "duel": [{"if": ["grapple"], "short": "Win the grapple", "text": "Press on the beat to get a better grip. Get far enough ahead and you throw them where you steer."}, {"unused": true}],
         "horde": [{"never": "The pack doesn't grab."}]
       }
     },
@@ -874,7 +941,7 @@
       "group": "energy",
       "page": "main",
       "press": {"action": "heavy", "how": "tap", "with": ["mode"]},
-      "in": {"duel": [{"short": "Charged shot", "text": "One slower, stronger shot."}], "horde": [{"same": "duel"}]},
+      "in": {"duel": [{"short": "Medium shot", "text": "One slower, stronger shot."}], "horde": [{"same": "duel"}]},
       "fill": ["reach.blast"]
     },
     {
@@ -886,9 +953,9 @@
         "duel": [
           {
             "if": ["driver"],
-            "short": "Driver",
-            "text": "Hold to gather it in three steps, and let go to fire. Guarding or dodging drops it.",
-            "text_toggle": "Press to gather it in three steps, and press again to fire. Guarding or dodging drops it."
+            "short": "Big shot",
+            "text": "Hold to charge it in three steps, then let go to fire. Guard or dodge and you lose it.",
+            "text_toggle": "Press to charge it in three steps, then press again to fire. Guard or dodge and you lose it."
           },
           {"plain": true}
         ],
@@ -917,7 +984,7 @@
       "page": "more",
       "press": {"action": "strike", "how": "flick", "with": ["mode"]},
       "in": {
-        "duel": [{"short": "Quick beam", "text": "Flick for a quick beam, any of four ways."}],
+        "duel": [{"short": "Quick beam", "text": "Flick up, down, toward them or away for a quick beam."}],
         "horde": [{"if": ["pile_beams"], "same": "duel"}, {"short": "Beam", "no": "No beams in Pile-On yet."}]
       },
       "differs": "Off until Pile-On's beam switch is on.",
@@ -1010,8 +1077,8 @@
       "press": {"action": ["light", "heavy", "signature"], "how": "tap"},
       "when": "chase",
       "in": {
-        "duel": [{"if": ["chase_tap"], "short": "Chase", "text": "Press a blow to fly after them and hit them again."}, {"plain": true}],
-        "horde": [{"short": "Chase", "text": "Press a blow to fly after them and hit them again."}]
+        "duel": [{"if": ["chase_tap"], "short": "Chase", "text": "Attack to fly after them and hit them again."}, {"plain": true}],
+        "horde": [{"short": "Chase", "text": "Attack to fly after them and hit them again."}]
       },
       "differs": "It plays the same. In Pile-On any press flies you to them, so there's no chase of its own."
     },
@@ -1021,7 +1088,7 @@
       "page": "more",
       "press": {"action": ["light", "heavy"], "how": "tap"},
       "when": "their_crater",
-      "in": {"duel": [{"if": ["crater_dive"], "short": "Dive", "text": "Press a blow to dive in after them."}, {"plain": true}], "horde": [{"plain": true}]},
+      "in": {"duel": [{"if": ["crater_dive"], "short": "Dive", "text": "Attack to dive in after them."}, {"plain": true}], "horde": [{"plain": true}]},
       "differs": "The dive is one on one's. Pile-On has no rule for it."
     },
     {
@@ -1050,7 +1117,7 @@
       "page": "more",
       "press": {"action": ["light", "heavy"], "how": "tap"},
       "when": "taunted",
-      "in": {"duel": [{"if": ["far_taunt"], "short": "Answer", "text": "Press a blow and you both rush to the middle."}, {"plain": true}], "horde": [{"never": "The pack doesn't taunt."}]}
+      "in": {"duel": [{"if": ["far_taunt"], "short": "Answer", "text": "Attack, and you both rush to the middle."}, {"plain": true}], "horde": [{"never": "The pack doesn't taunt."}]}
     },
     {
       "id": "answer_beam",
@@ -1058,7 +1125,7 @@
       "page": "more",
       "press": {"action": "strike", "how": "flick", "with": ["mode"], "stick": "toward"},
       "when": "beam_coming",
-      "in": {"duel": [{"if": ["beam_answers"], "short": "Fire back", "text": "Strike toward it to fire back."}, {"plain": true}], "horde": [{"never": "The pack fires no beams."}]}
+      "in": {"duel": [{"if": ["beam_answers"], "short": "Fire back", "text": "Flick toward the beam to fire back."}, {"plain": true}], "horde": [{"never": "The pack fires no beams."}]}
     },
     {
       "id": "struggle_push",
@@ -1069,8 +1136,8 @@
       "option": {"id": "struggle_push", "is": "stick"},
       "in": {
         "duel": [
-          {"if": ["beam_trial"], "short": "Push", "text": "Flick toward them on the beat to push. Holding it there helps. If you can't flick, Settings has a way with buttons."},
-          {"short": "Push", "text": "Flick toward them on the beat to push. If you can't flick, Settings has a way with buttons."}
+          {"if": ["beam_trial"], "short": "Push the beam", "text": "Flick toward them on the beat to push. Holding the stick there helps. If flicking is hard, Settings has a button option."},
+          {"short": "Push the beam", "text": "Flick toward them on the beat to push. If flicking is hard, Settings has a button option."}
         ],
         "horde": [{"never": "The pack fires no beams."}]
       }
@@ -1091,11 +1158,9 @@
       "press": {"action": ["light", "heavy", "signature"], "how": "tap"},
       "when": "struggle",
       "option": {"id": "struggle_push", "is": "face"},
+      "_note": "For players who can't flick (Accessibility, 26 December). The stick's line and the setting's own help say so; whoever sees this one has already picked it.",
       "in": {
-        "duel": [
-          {"if": ["beam_trial"], "short": "Push", "text": "Press on the beat to push. Holding it down helps. This way is for players who can't flick."},
-          {"short": "Push", "text": "Press on the beat to push. This way is for players who can't flick."}
-        ],
+        "duel": [{"if": ["beam_trial"], "short": "Push the beam", "text": "Press on the beat to push. Holding it down helps."}, {"short": "Push the beam", "text": "Press on the beat to push."}],
         "horde": [{"never": "The pack fires no beams."}]
       }
     },
@@ -1204,7 +1269,7 @@
       "group": "system",
       "page": "main",
       "press": {"action": "pause", "how": "tap"},
-      "in": {"duel": [{"short": "Pause", "text": "Stop the fight, or go on."}], "horde": [{"same": "duel"}]}
+      "in": {"duel": [{"short": "Pause", "text": "Pause the fight, or carry on."}], "horde": [{"same": "duel"}]}
     },
     {
       "id": "help",
@@ -1228,7 +1293,7 @@
       "page": "more",
       "controls": ["pad:ls", "pad:dpad_up", "pad:dpad_down", "kb:ArrowUp", "kb:ArrowDown", "kb:KeyW", "kb:KeyS"],
       "when": "menu",
-      "in": {"menu": [{"short": "Move", "text": "Move up and down the list. It wraps around."}]}
+      "in": {"menu": [{"short": "Move", "text": "Move up and down the list. It loops around."}]}
     },
     {
       "id": "menu_change",
@@ -1244,7 +1309,7 @@
       "page": "more",
       "controls": ["pad:south", "kb:Enter", "kb:Space"],
       "when": "menu",
-      "in": {"menu": [{"short": "Choose", "text": "Choose what you're on."}]}
+      "in": {"menu": [{"short": "Choose", "text": "Pick the one you're on."}]}
     },
     {"id": "menu_back", "group": "menus", "page": "more", "controls": ["pad:east", "pad:start", "kb:Escape"], "when": "menu", "in": {"menu": [{"short": "Back", "text": "Go back."}]}},
     {
@@ -1253,7 +1318,7 @@
       "page": "more",
       "controls": ["pad:lb", "pad:rb", "kb:KeyQ", "kb:KeyE"],
       "when": "settings",
-      "in": {"menu": [{"short": "Tabs", "text": "Go to the last tab or the next one."}]}
+      "in": {"menu": [{"short": "Tabs", "text": "Go back or forward a tab."}]}
     },
     {
       "id": "howto_turn",
@@ -1304,7 +1369,7 @@
       "page": "more",
       "controls": ["kb:KeyN"],
       "when": "paused",
-      "in": {"menu": [{"short": "New fight", "text": "Leave this fight and begin another."}]},
+      "in": {"menu": [{"short": "New fight", "text": "Leave this fight and start another."}]},
       "_note": "Not in a network match."
     },
     {
@@ -1313,7 +1378,7 @@
       "page": "more",
       "controls": ["pad:east", "pad:start", "kb:Escape", "kb:KeyP"],
       "when": "paused",
-      "in": {"menu": [{"short": "Go on", "text": "Go back to the fight."}]}
+      "in": {"menu": [{"short": "Resume", "text": "Go back to the fight."}]}
     },
     {
       "id": "report",
@@ -1330,7 +1395,7 @@
       "page": "more",
       "controls": ["pad:dpad_up", "pad:dpad_down", "pad:south"],
       "when": "code",
-      "in": {"menu": [{"short": "The code", "text": "Up and down pick a letter. Choose it to go on."}]},
+      "in": {"menu": [{"short": "The code", "text": "Up and down pick a letter. Choose it to lock it in."}]},
       "_note": "On a keyboard you type it."
     },
     {

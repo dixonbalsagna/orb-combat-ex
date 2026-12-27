@@ -37,13 +37,15 @@ const acts = (press) => [].concat(press.action);
 /** Whether this player has the setting that turns holding this button into two presses. */
 const isToggled = (doc, a, value) => !!doc.toggles[a] && value(doc.toggles[a].option) === doc.toggles[a].is;
 
-/** The press as this player has it, or null where they don't have it. A row for a setting (`option`) is only for a player who has it. For a hold or a let-go: a button whose hold is taken away (no_hold) goes, and where a setting turns only some of the buttons into two presses, those are the ones shown. */
-function pressFor(doc, row, value) {
+/** The press as this player has it, or null where they don't have it. A row for a setting (`option`) is only for a player who has it. For a hold or a let-go: a button whose hold is taken away (no_hold) goes, and where a setting turns only some of the buttons into two presses, those are the ones shown. For a tap: the line's `not_toggled` names the buttons this player's press holds from the start, so they go from this row. */
+function pressFor(doc, row, value, line = {}) {
   if (row.option && value(row.option.id) !== row.option.is) return null;
-  if (!row.press || !['hold', 'release'].includes(row.press.how)) return row.press || null;
+  if (!row.press) return null;
+  const as = (list) => (list.length ? { ...row.press, action: list.length > 1 ? list : list[0] } : null);
+  if (!['hold', 'release'].includes(row.press.how)) return line.not_toggled ? as(acts(row.press).filter((a) => !(line.not_toggled.includes(a) && isToggled(doc, a, value)))) : row.press;
   const left = acts(row.press).filter((a) => !(doc.no_hold[a] && value(doc.no_hold[a]) === true));
   const two = left.filter((a) => isToggled(doc, a, value)), use = two.length ? two : left;
-  return use.length ? { ...row.press, action: use.length > 1 ? use : use[0] } : null;
+  return as(use);
 }
 
 /** The line's words for this player: text_toggle where every button on the press is two presses for them. */

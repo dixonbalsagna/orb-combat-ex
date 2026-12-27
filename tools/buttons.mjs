@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Prints the button table (data/combat/buttons.json; docs/combat/button-table.md) the way a page would, in a build's switches. Reads only.
-//   node tools/buttons.mjs [--fight duel|horde|practice|menu] [--page main|more|all] [--orb] [--plan must,if_time,after,asked [--changed]] [--words] [--toggles] [--set id=value,...] [--gaps]
+//   node tools/buttons.mjs [--fight duel|horde|practice|menu] [--page glance|main|more|all] [--orb] [--plan must,if_time,after,asked [--changed]] [--words] [--toggles] [--set id=value,...] [--gaps]
+//   --page glance  the pause menu's first page: one line for each button
 //   --orb   the switches of Orb's copies (every row of tools/trial-switches.json), without touching a file
 //   --plan  as if those of the switches that aren't built were on
 //   --changed  with --plan: only what those would change
@@ -56,16 +57,22 @@ function main(argv) {
   if (argv.includes('--toggles')) for (const t of Object.values(doc.toggles)) if (!(t.option in mine)) mine[t.option] = t.is;
   for (const id of Object.keys(mine)) if (!settings[id]) { console.error(`the settings have no "${id}"`); process.exitCode = 2; return; }
   const value = (id) => (id in mine ? mine[id] : settings[id].default);
-  const how = (row) => pressWords(doc, row, B.pressFor(doc, row, value), value);
-  const does = (row, line) => B.textFor(doc, B.pressFor(doc, row, value), line, value);
-  const printed = (r) => (r.kind === 'text' || r.kind === 'no') && (page === 'all' ? r.row.page !== 'off' : r.row.page === page) && (r.row.controls || B.pressFor(doc, r.row, value)) && !(r.row.press && r.row.press.action === 'upgrade_heavy');   // (the default pad has no such button)
+  const how = (row, line) => pressWords(doc, row, B.pressFor(doc, row, value, line), value);
+  const does = (row, line) => B.textFor(doc, B.pressFor(doc, row, value, line), line, value);
+  const printed = (r) => (r.kind === 'text' || r.kind === 'no') && (page === 'all' ? r.row.page !== 'off' : r.row.page === page) && (r.row.controls || B.pressFor(doc, r.row, value, r.line)) && !(r.row.press && r.row.press.action === 'upgrade_heavy');   // (the default pad has no such button)
   const page = opt('--page', 'all'), only = opt('--fight', '');
   let gaps = 0;
   for (const fight of Object.keys(doc.fights)) {
     if (only && fight !== only) continue;
+    if (page === 'glance') {
+      if (fight === 'menu') continue;
+      const lines = doc.glance.map((e) => [[].concat(e.action).map((a) => PAD[a] || a).join(', '), B.pick(doc, e, fight, on).text]);
+      console.log(words ? `${doc.fights[fight].title.toUpperCase()}\n${lines.map(([b, t]) => `- ${b}: ${t}`).join('\n')}\n` : `## ${doc.fights[fight].title}\n\n| Button | |\n| :--- | :--- |\n${lines.map(([b, t]) => `| ${b} | ${t} |`).join('\n')}\n`);
+      continue;
+    }
     const rows = rowsOf(doc, fight, on).filter((r) => !changed || JSON.stringify(r.line) !== JSON.stringify(B.pick(doc, r.row, fight, now)));
     if (argv.includes('--gaps')) {
-      for (const r of rows) if (r.kind === 'silent') { gaps++; console.log(`${fight}  ${r.row.id}: ${how(r.row)}${r.row.when ? `, ${doc.when[r.row.when].toLowerCase()}` : ''}`); }
+      for (const r of rows) if (r.kind === 'silent') { gaps++; console.log(`${fight}  ${r.row.id}: ${how(r.row, r.line)}${r.row.when ? `, ${doc.when[r.row.when].toLowerCase()}` : ''}`); }
       continue;
     }
     if (changed && !rows.some((r) => r.kind === 'text' || r.kind === 'no')) continue;
@@ -75,12 +82,12 @@ function main(argv) {
       if (!list.length) continue;
       if (words) {
         console.log(`${g.title}`);
-        for (const { row, line } of list) console.log(`- ${how(row)}${row.when ? ` (${doc.when[row.when].toLowerCase()})` : ''}: ${line.short}. ${does(row, line)}`);
+        for (const { row, line } of list) console.log(`- ${how(row, line)}${row.when ? ` (${doc.when[row.when].toLowerCase()})` : ''}: ${line.short}. ${does(row, line)}`);
         console.log('');
         continue;
       }
       console.log(`**${g.title}**\n\n| Press | When | | What it does |\n| :--- | :--- | :--- | :--- |`);
-      for (const { row, line } of list) console.log(`| ${how(row)} | ${row.when ? doc.when[row.when] : ''} | ${line.short} | ${line.no ? `*${line.no}*` : does(row, line)} |`);
+      for (const { row, line } of list) console.log(`| ${how(row, line)} | ${row.when ? doc.when[row.when] : ''} | ${line.short} | ${line.no ? `*${line.no}*` : does(row, line)} |`);
       console.log('');
     }
   }
