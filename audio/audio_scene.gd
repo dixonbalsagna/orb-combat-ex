@@ -35,6 +35,8 @@ var _due: Array = []                        # {tick, cue}: a collapse that comes
 var _roof: Dictionary = {}                  # fighter slot -> {y, tick, v: the downward speeds of the last ticks, sent (the tick up to which it still counts as sent), next}: a sent body coming down on a roof
 var _met: Dictionary = {}                   # "actor.building" -> {tick, big}: the last building_hit of that body on that building (again_ticks); big: a crash through or an embed was among them
 var _rubble_wait: Array = []                # big slab landings the host has told since the last tick (rubble_land)
+var _flights: Dictionary = {}               # mover slot -> {n, tick}: the body hits of its flight so far (body_hit)
+var _struck: Dictionary = {}                # struck slot -> true: this tick's body hits that are heard
 
 
 func _init(p_cues) -> void:
@@ -53,6 +55,8 @@ func reset() -> void:
 	_roof.clear()
 	_rubble_wait.clear()
 	_met.clear()
+	_flights.clear()
+	_struck.clear()
 
 
 func wind_enabled() -> bool:
@@ -63,12 +67,31 @@ func buildings_enabled() -> bool:
 	return bool(cfg.get("buildings", {}).get("enabled", false))
 
 
+## Before the tick is read: whose landing damage a body hit will answer for, and the flight counts moved with a pack body that changes slot (cue horde_carry).
+func begin(events: Array) -> void:
+	_struck.clear()
+	var R: Dictionary = cfg.get("body_hit", {})
+	if R.is_empty() or not bool(R.get("enabled", false)):
+		return
+	for e in events:
+		if String(e.type) == "cue" and String(e.kind) == "horde_carry":
+			AudioHorde.swap_slots(_flights, int(e.actor), int(String(e.text)))
+		elif String(e.type) == "body_hit" and float(e.amount) >= float(R.silent_below):
+			_struck[int(e.target)] = true
+
+
+## Whether a damage event is a body hit's own: the struck body's landing-kind damage on the tick of the hit. Its sound is the thud, not a fist's.
+func covers(e) -> bool:
+	return String(e.kind) == "impact" and _struck.has(int(e.victim))
+
+
 ## One tick: its events (S.out.fx), the cues appended to out.
 func consume(S: SimState, events: Array, out: Array) -> void:
 	if buildings_enabled():
 		_buildings(S, events, out)
 		_roofs(S, out)
 	_wall_meets(S, events, out)
+	_body_hits(S, events, out)
 	_rubble(S, out)
 	if wind_enabled():
 		_wind(S, events, out)
@@ -234,6 +257,34 @@ func _wall_meets(S: SimState, events: Array, out: Array) -> void:
 		var doublings: float = log(float(e.amount) / float(M.ref_speed)) / log(2.0)
 		var db: float = float(R.db) + clampf(float(M.db_per_doubling) * doublings, float(M.speed_db_min), float(M.speed_db_max)) + (float(M.pack_db) if _pack(S, int(e.actor)) else 0.0)
 		var pitch: float = float(R.pitch) * clampf(1.0 + float(M.pitch_per_doubling) * doublings, float(M.pitch_min), float(M.pitch_max))
+		out.append(cues.make_cue(String(R.sound), float(e.x), float(e.y), db, pitch, int(R.priority), "Sfx", String(R.cls), int(R.cap), "", S))
+
+
+# ---- a sent body hits another body (Simulation's event body_hit; docs/audio/body-hit.md)
+
+func _body_hits(S: SimState, events: Array, out: Array) -> void:
+	var R: Dictionary = cfg.get("body_hit", {})
+	if R.is_empty() or not bool(R.get("enabled", false)):
+		return
+	var hits: Array = []
+	for e in events:
+		if String(e.type) != "body_hit" or float(e.amount) < float(R.silent_below):
+			continue
+		var mover: int = int(e.actor)
+		var t = _flights.get(mover)
+		var n: int = 0
+		if t != null and S.tick >= int(t.tick) and S.tick - int(t.tick) <= int(R.flight_ticks):      # (a replay that steps back starts over)
+			n = int(t.n)
+		_flights[mover] = {"n": n + 1, "tick": S.tick}
+		_flights[int(e.target)] = {"n": n + 1, "tick": S.tick}      # a chain is later in the same flight
+		hits.append({"e": e, "n": n, "at": hits.size()})
+	hits.sort_custom(func(a, b): return float(a.e.amount) > float(b.e.amount) if float(a.e.amount) != float(b.e.amount) else int(a.at) < int(b.at))
+	for h in hits.slice(0, int(R.max_per_tick)):
+		var e = h.e
+		var doublings: float = log(maxf(float(e.amount), 1.0) / float(R.ref_speed)) / log(2.0)
+		var later: int = int(h.n)
+		var db: float = float(R.db) + clampf(float(R.db_per_doubling) * doublings, float(R.speed_db_min), float(R.speed_db_max)) + maxf(float(R.later_db) * later, float(R.later_db_min))
+		var pitch: float = clampf(1.0 + float(R.pitch_per_doubling) * doublings, float(R.pitch_min), float(R.pitch_max)) * pow(float(R.later_pitch), mini(later, 3))
 		out.append(cues.make_cue(String(R.sound), float(e.x), float(e.y), db, pitch, int(R.priority), "Sfx", String(R.cls), int(R.cap), "", S))
 
 
