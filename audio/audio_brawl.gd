@@ -440,6 +440,16 @@ func hit(S: SimState, e) -> Array:
 	var held_gap: int = -1
 	if st == "light" and not guarded and _held.has(a) and not (_held[a].q as Array).is_empty():
 		held_gap = int((_held[a].q as Array).pop_front())
+	elif st == "light" and _held.has(a) and int(e.victim) >= 0 and SimMeet.isPack(S.fighters[int(e.victim)]):
+		# Pile-On's hit path sends no blow cue, so a held run's gaps are read off its hits (a blocked one keeps the count going)
+		var h: Dictionary = _held[a]
+		var gap: int = maxi(S.tick - int(h.last), 0)
+		if gap > int(cfg.held.after_gap_ticks):
+			_held.erase(a)      # a pause: whatever comes next is a new run
+		else:
+			h["last"] = S.tick
+			if not guarded:
+				held_gap = gap
 	if climb != null and not guarded:      # a catch's number is its own climb: the flurry's, the held run's and the grind's don't stack on it
 		gain += float(climb.gain_db)
 		pitch *= float(climb.pitch)
@@ -463,7 +473,7 @@ func hit(S: SimState, e) -> Array:
 		recent.append(S.tick)
 		_lights[a] = recent
 		var half = cues.horde.take_half(S, a, int(e.victim))      # a flurry's light on a grunt (counts half): the same blow, lighter and duller
-		if half != null:
+		if half != null and held_gap < 0:      # (a held run keeps one on one's rattle: the half's tiny knock would lose six of its blows)
 			sound = String(half.sound)
 			gain += float(half.gain_db)
 			pitch *= float(half.pitch)

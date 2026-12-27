@@ -99,6 +99,17 @@ Game Design's rulings 2026-12-11 section 7 (Encounter's `gb020-flurry`; `data/fi
 
 Checked (`horde_sound_check`, "the flurry's half", and a real masher match with the flurry on): the rule and its sound; a half is one voice, smaller, duller and no longer than the plain light, over three seeds; a half for another body or another seat, a guarded light and a medium stay plain; one half lightens one hit; the cue alone is silent; a run of eight lights; the file's `enabled` false; and a masher's 76 halves in 409 grunt lights, each heard as one lighter hit.
 
+## A held X is the flurry (Game Design, rulings-2026-12-20 section 2b)
+
+Written ahead of Combat’s build (`blow.held.enabled`), and not yet heard in a real match. It sounds as one on one’s burst does: the small-blow knock, then the full light as the blows slow, the pitch settling about three semitones.
+
+- It needs the burst’s `start` and `end` cues, as one on one sends them (actor the seat, `end`’s `k` the blows thrown). Pile-On’s hit path sends no `blow` cue, so `audio_brawl.gd` reads the gaps off the hits.
+- From the third blow a grunt says `half`. In a held run that no longer swaps in `horde.half`, which would have left six of the eight opening blows about 9 dB under a tap. A tap’s half is unchanged.
+- A catch in the air keeps the juggle’s climb, so the count is still heard.
+- A held blow must send no `horde_blow` `start` or `air`, or each adds a swing’s whoosh.
+
+Without the burst’s `start` cue nothing here changes. Checked in `brawl_check` (staged).
+
 ## A blow from the rear third (only with Pile-On's `play.rear` on)
 
 Game Design's rulings of 13 December, section 5: blows from the rear third are rare (about 5 a minute a player at Medium, never closer than 8 s at one player), and every one is warned 30 ticks ahead. The warning is made to be heard at that rate. With `play.rear` off the `*/behind` sound above plays exactly as before.
