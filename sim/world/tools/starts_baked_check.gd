@@ -65,7 +65,7 @@ func _init() -> void:
 	if B.is_empty():
 		_done()
 		return
-	ok(str(B.ground) == WorldStarts.groundKey(), "it was read on today's ground data (run sim/world/tools/starts_bake.gd if not)")
+	ok(str(B.ground) == WorldStarts.groundKey(), "%s was read on today's ground data (run sim/world/tools/starts_bake.gd if not)" % WorldStarts.bakedPath().trim_prefix("res://"))
 	WorldContact.errors()
 	WorldTrench.setOn(B.trench == true)
 	var empty: Array = []

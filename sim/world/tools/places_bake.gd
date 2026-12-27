@@ -151,12 +151,12 @@ func _place(from: String, planets: Array, sizes: PackedStringArray, merge: bool)
 	if not (T is Dictionary):
 		push_error("places_bake: no --from file")
 		return
-	var key: String = WorldPlacesTable.key()
+	var made: Dictionary = WorldPlacesTable.made()
 	var out: Dictionary = {}
 	var sums: Dictionary = {}   # today's buildings, by size and planet: what each set is held against (places_check.gd)
 	if merge and FileAccess.file_exists(WorldPlacesTable.PATH):
 		var was = JSON.parse_string(FileAccess.get_file_as_string(WorldPlacesTable.PATH))
-		if was is Dictionary and str(was.get("key", "")) == key:
+		if was is Dictionary and JSON.stringify(was.get("made", {})) == JSON.stringify(made):
 			out = was.sizes
 			sums = was.get("today", {})
 	for size in sizes:
@@ -237,8 +237,8 @@ func _place(from: String, planets: Array, sizes: PackedStringArray, merge: bool)
 
 func _write(key: String, sizes: Dictionary, sums: Dictionary) -> void:
 	var lines: PackedStringArray = ["{", " \"schema\": \"biomes.places-moved/1\",",
-		" \"_about\": \"Where the towns of the changed planets stand: today's towns, moved only where the new ground would cost them buildings. By size (the planet's columns) and planet: [kind, x, y, z (bits), radius]. Written by sim/world/tools/places_bake.gd; read by sim/world/places_table.gd while the ground data is what it was made on (key).\",",
-		" \"key\": %s," % JSON.stringify(key), " \"today\": %s," % JSON.stringify(sums), " \"sizes\": {"]
+		" \"_about\": \"Where the towns of the changed planets stand: today's towns, moved only where the new ground would cost them buildings. By size (the planet's columns) and planet: [kind, x, y, z (bits), radius]. Written by sim/world/tools/places_bake.gd; read by sim/world/places_table.gd while the data files are what it was made on (made).\",",
+		" \"made\": %s," % JSON.stringify(made), " \"today\": %s," % JSON.stringify(sums), " \"sizes\": {"]
 	var cs: Array = sizes.keys()
 	cs.sort_custom(func(a, b): return int(a) < int(b))
 	for c in range(cs.size()):

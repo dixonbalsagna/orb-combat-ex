@@ -240,7 +240,6 @@ static func pileKey(id: String, on: bool) -> void:
 ## The one planet change (World; docs/world/pending/planet-change/) on or off in this process as in a build whose files say so.
 static func planetChange(on: bool) -> void:
 	WorldDeep.setOn(on)
-	WorldRivers.setOn(on)
 	WorldRanges.setOn(on)
 	WorldFill.setFlood(on)
 	WorldStartData.data()["set"] = "new-planet" if on else ""

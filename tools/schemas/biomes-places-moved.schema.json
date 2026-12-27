@@ -4,11 +4,11 @@
  "description": "data/biomes/places-new-planet.json, written by sim/world/tools/places_bake.gd. Policy: no property but the ones named; sizes is keyed by the planet's columns and then by planet number; each row is [kind, x, y, z as the bits of a number, radius].",
  "type": "object",
  "additionalProperties": false,
- "required": ["schema", "_about", "key", "today", "sizes"],
+ "required": ["schema", "_about", "made", "today", "sizes"],
  "properties": {
   "schema": {"const": "biomes.places-moved/1"},
   "_about": {"type": "string"},
-  "key": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+  "made": {"type": "object", "minProperties": 1, "propertyNames": {"pattern": "^[a-z-]+\\.json$"}, "additionalProperties": {"type": "string", "pattern": "^[0-9a-f]{16}$"}},
   "today": {
    "type": "object",
    "propertyNames": {"pattern": "^[0-9]+$"},

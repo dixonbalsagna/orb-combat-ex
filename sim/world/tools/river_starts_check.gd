@@ -64,7 +64,7 @@ func _off(recs: Array, q: Array, R: float) -> float:
 ## Units to the nearest river water, read from a match's strip and its records, or -1: along the arena's own line, or else off it, from the middle where the two stand.
 func _inMatch(seed_: int, arena: Dictionary, reach: float) -> Array:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"planet": seed_, "planetGen": 3, "arena": arena.duplicate(true)})
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"planet": seed_, "planetGen": 3, "horde": false, "arena": arena.duplicate(true)})
 	var recs: Array = WorldWaterRec.majorRecords(WorldPlanet.make(seed_))
 	var mid: float = float(WorldPlanet.touchCol()) * SimConst.COL
 	var half: float = 0.5 * SimConst.START_GAP

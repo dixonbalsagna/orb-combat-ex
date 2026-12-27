@@ -884,7 +884,7 @@
     },
     {
       "id": "planet_change",
-      "what": "Planets have deep open ocean, rivers that run from a glacier or a lake down to the sea, holes near water that fill, and rounded mountains; the towns stand on the new ground.",
+      "what": "Planets have deep open ocean, holes near water that fill, and rounded mountains; the towns stand on the new ground. The big rivers wait.",
       "owner": "World (docs/world/pending/planet-change/)",
       "file": "data/biomes/ocean.json",
       "path": [
@@ -893,14 +893,6 @@
       "from": false,
       "to": true,
       "more": [
-        {
-          "file": "data/biomes/rivers.json",
-          "path": [
-            "enabled"
-          ],
-          "from": false,
-          "to": true
-        },
         {
           "file": "data/biomes/water.json",
           "path": [

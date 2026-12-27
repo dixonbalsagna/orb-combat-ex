@@ -1,7 +1,7 @@
 {
  "schema": "biomes.places-moved/1",
- "_about": "Where the towns of the changed planets stand: today's towns, moved only where the new ground would cost them buildings. By size (the planet's columns) and planet: [kind, x, y, z (bits), radius]. Written by sim/world/tools/places_bake.gd; read by sim/world/places_table.gd while the ground data is what it was made on (key).",
- "key": "dd66f4dcb6cdc8a085f32b298bc4d44f1cfb94f950793a467993b58050dc5be5",
+ "_about": "Where the towns of the changed planets stand: today's towns, moved only where the new ground would cost them buildings. By size (the planet's columns) and planet: [kind, x, y, z (bits), radius]. Written by sim/world/tools/places_bake.gd; read by sim/world/places_table.gd while the data files are what it was made on (made).",
+ "made": {"climate.json":"e76dfdc40c9ed4b8","land.json":"270ae45761b65e0b","ocean.json":"e56303214d05aa5c","planet.json":"e9e1ea4f3f6b7e06","ranges.json":"2675d0739833f808","rivers.json":"ec91ab9abb2a720c","sites.json":"a339e320b8afffbc","sizes.json":"12ae0f47c9e39824"},
  "today": {"2560":{"1":805.0,"10":861.0,"11":851.0,"12":557.0,"2":952.0,"3":757.0,"4":897.0,"5":966.0,"6":891.0,"7":863.0,"8":944.0,"9":738.0},"4800":{"1":3099.0,"10":3479.0,"11":3353.0,"12":2964.0,"2":3406.0,"3":3215.0,"4":3276.0,"5":3185.0,"6":3373.0,"7":3124,"8":2989.0,"9":2980.0},"9600":{"1":6571.0,"10":7141.0,"11":7165.0,"12":7056.0,"2":6904.0,"3":6749.0,"4":6781.0,"5":6875.0,"6":7078.0,"7":6846.0,"8":6974.0,"9":7232.0}},
  "sizes": {
   "2560": {

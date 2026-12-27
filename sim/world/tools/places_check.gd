@@ -40,7 +40,8 @@ func _init() -> void:
 		var P: WorldPlanet.Planet = WorldPlanet.make(7)
 		_ok(not WorldPlacesTable.used() and WorldPlacesTable.rowsFor(P).is_empty(), "with the planet change off the table is not used")
 	else:
-		_ok(WorldPlacesTable.used(), "with the planet change on the table is current (bake it again if not: places_bake.gd)")
+		_ok(WorldPlacesTable.wanted() and WorldPlacesTable.changed().is_empty(), "with the planet change on the table is in date (changed since it was made: %s; bake it again with places_bake.gd)" % (", ".join(WorldPlacesTable.changed()) if not WorldPlacesTable.changed().is_empty() else "nothing"))
+		_ok(WorldPlacesTable.used(), "and it is read")
 		var size: String = _arg("size", "medium")
 		var circ: Dictionary = {}
 		for ps in _arg("planets", "7,4").split(","):

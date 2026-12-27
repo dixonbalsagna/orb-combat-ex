@@ -24,6 +24,7 @@ const CARDS: Array = [[FOLDED], [LAVA, RIFT], [WORN, OLD_HIGH], [SEA_BED], [BEDS
 
 static var _baked: Dictionary = {}
 static var _bakedLoaded: bool = false
+static var _saidStale: String = ""
 
 
 static func data() -> Dictionary:
@@ -87,11 +88,21 @@ static func baked(setup: Dictionary) -> Dictionary:
 	for e in _entries(B, setup):
 		if int(e.planet) != int(setup.planet):
 			continue
-		if not e.has("arena") or str(B.ground) != groundKey():
+		if not e.has("arena"):
+			return {}
+		if str(B.ground) != groundKey():
+			_sayStale()
 			return {}
 		var a: Dictionary = e.arena   # as WorldRingPick.arenaOf makes one (JSON reads the columns back as a float)
 		return {"kind": str(e.get("kind", FOLDED)), "arena": {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}, "two": e.two == true}
 	return {}
+
+
+## A stale file is not used, and that is said in the log, once: the match then searches for its first fight's spot as it starts.
+static func _sayStale() -> void:
+	if _saidStale != bakedPath():
+		_saidStale = bakedPath()
+		push_warning("%s is out of date: the ground's data changed since it was made. First fights are searched for as the match starts (make it again: sim/world/tools/starts_bake.gd)." % bakedPath().trim_prefix("res://"))
 
 
 ## The file's entries for the size this setup plays: `starts` for medium, else the block of `sizes` with its columns ([] for none).

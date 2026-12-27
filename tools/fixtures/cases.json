@@ -321481,19 +321481,19 @@
       }
     },
     {
-      "id": "places-moved-key-not-a-hash",
+      "id": "places-moved-mark-not-a-hash",
       "schema": "biomes-places-moved.schema.json",
       "mutate": [
         {
           "set": {
-            "/key": "abc"
+            "/made/climate.json": "abc"
           },
           "file": "data/biomes/places-new-planet.json"
         }
       ],
       "expect": {
         "rule": "pattern",
-        "pointer": "/key"
+        "pointer": "/made/climate.json"
       }
     },
     {

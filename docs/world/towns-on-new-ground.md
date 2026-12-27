@@ -10,7 +10,9 @@ With the planet change on (new ocean, rivers, floods and ranges, set `new-planet
 - No house stands with a corner or a side in a pond, or on a big river or its bank (this holds only with the change on).
 - A planet still under 95 in 100 after that gets a second pass with no limit on distance.
 
-With the change off, the table's key doesn't match the ground, nothing reads it, and the planet is today's to the byte.
+With the change off, nothing reads it, and the planet is today's to the byte.
+
+The file records what it was made from (`made`: one mark for each data file). With the change on and a mark out of date, the towns are drawn as if there were no table, the log names the file that changed, and `places_check` fails a row naming it. A file the change switches is marked by its numbers, not its `enabled`; `rivers.json` counts only while the big rivers are on, so a table made with rivers serves with them off.
 
 ## What it keeps
 `places_bake.gd` counts each town by itself. A real match also lays the towns near the ring by the ring's own rules, so its total runs a few in 100 lower, and differs from ring to ring. Planet 7 at medium was placed at 1.03 for that reason (`--want=1.03`).
@@ -24,7 +26,7 @@ With the change off, the table's key doesn't match the ground, nothing reads it,
 Every kind of building each town had, landmarks included, is still there.
 
 ## Baking it again
-Needed after any change to the ground's data (the key), before `starts_bake.gd`:
+Needed after a change to any file in `made`, before `starts_bake.gd`:
 
 1. With the change off: `godot --headless --path . --script res://sim/world/tools/places_bake.gd -- --today=<file>`
 2. With the change on: the same script with `-- --from=<file>`, then `--planets=7 --sizes=medium --merge --want=1.03`.
