@@ -112,10 +112,18 @@ func _touch(c: Dictionary, speed: float, deg: float = 0.0, T = null) -> bool:
 	c.M.vy = 0.0
 	var mm: float = DirBodyHits.weight(c.M)
 	var a: float = deg_to_rad(deg)
-	var push: float = (1.0 + float(DirBodyHits.data().bounce)) * mm / (mm + DirBodyHits.weight(T)) * minf(speed, float(DirBodyHits.data().most))
+	var shown: float = SimBodyHit.velocity(c.M)[0]   # (its own speed, but on a paced first leg: _paced)
+	var push: float = (1.0 + float(DirBodyHits.data().bounce)) * mm / (mm + DirBodyHits.weight(T)) * minf(shown, float(DirBodyHits.data().most))
 	var line := PackedFloat64Array([60.0 * cos(a), 60.0 * sin(a)])
 	gave = push * DirBodyHits.square(c.M, T, line)
 	return DirBodyHits.bodyHit(c.S, c.M, T, PackedFloat64Array([push, 0.0]), line)
+
+
+## The body's on a paced first leg (sim/core/flight.gd): it shows k of its own speed.
+func _paced(f, k: float) -> void:
+	f.flt = SimState.FlightState.new()
+	f.flt.on = true
+	f.flt.k = k
 
 
 func _cues(S: SimState) -> Array:
@@ -170,6 +178,20 @@ func _speed() -> void:
 	_ok(not _touch(d, 1300.0), "one flying the same way counts by how fast they close: nothing at 1,300 behind one at 450")
 	d.T.vx = -450.0
 	_ok(_touch(d, 600.0), "and a hit at 600 against one coming on at 450")
+	var e := _scene(FODDER, 99.0)
+	_paced(e.M, 0.4)
+	_ok(not _touch(e, 2200.0) and DirBodyHits.last == "slow", "on a paced first leg the speed it shows is what counts: nothing at 2,200 shown as 880 (%s)" % DirBodyHits.last)
+	_ok(_touch(e, 2300.0), "a hit at 2,300 shown as 920")
+	e = _scene(FODDER, 99.0)
+	_paced(e.M, 1.5)
+	_ok(_touch(e, 620.0), "and at 620 shown as 930")
+	e = _scene(FODDER, 99.0)
+	_paced(e.M, 0.5)
+	e.M.vx = 2000.0
+	e.M.vy = 0.0
+	e.T.vx = 0.0
+	e.T.vy = -1000.0
+	_ok(absf(DirBodyHits.square(e.M, e.T, PackedFloat64Array([60.0, 0.0])) - sqrt(0.5)) < 1e-4, "how square it is goes by that speed too: 2,000 shown as 1,000 across one falling at 1,000 is 0.71 (%.2f)" % DirBodyHits.square(e.M, e.T, PackedFloat64Array([60.0, 0.0])))
 
 
 ## [who is sent, who is struck, the sent one's speed, the toughness it takes]: Combat's table, docs/combat/body-hit-numbers.md.
@@ -349,6 +371,13 @@ func _sentOn() -> void:
 	c.T.vx = 1500.0
 	_touch(c, 3000.0)
 	_ok(absf(Vector2(c.T.jug.vx, c.T.jug.vy).length() - 2500.0) < 1.0, "and never faster than 2,500 (%.0f)" % Vector2(c.T.jug.vx, c.T.jug.vy).length())
+	c = _scene(FODDER, 1.0, 5)
+	DirHorde._break(c.S, c.S.fighters[1], c.T, 2, 0)
+	c.T.state = "launched"
+	c.T.vx = 1000.0
+	c.T.vy = 0.0
+	_paced(c.T, 0.5)
+	_ok(_touch(c, 1500.0) and absf(c.T.jug.vx - 500.0 - gave) < 1.0, "one on a paced first leg goes on from the speed it shows: 1,000 shown as 500, and the push (%.0f)" % c.T.jug.vx)
 	c = _scene(FODDER, 1.0, 5)
 	DirHorde._break(c.S, c.S.fighters[1], c.T, 2, 0)
 	c.T.jug.phase = SimJuggle.GROUND

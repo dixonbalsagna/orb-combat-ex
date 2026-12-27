@@ -2591,6 +2591,8 @@ static func _heldThrow(S: SimState, A, M, k: int, n: int) -> void:
 
 ## A blow of seat A's with a flurry begun or waiting to landed on M (met), or met nobody: the clock to the next starts here, while X is down.
 static func _heldLanded(S: SimState, A, M, w: int, met: bool) -> void:
+	if _tg(A, H_N) == 0:
+		return   # its own blow ended it (the run is over, or the player is out): nothing goes on from here
 	if not met or w != 1 or A.input == null or not A.input.lightHeld:
 		_heldEnd(S, A, "letgo" if met and w == 1 else "whiff")
 		return
