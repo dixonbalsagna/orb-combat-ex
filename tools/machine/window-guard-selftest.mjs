@@ -1,11 +1,12 @@
 // Self-test of tools/machine/window-guard.mjs, window-probe.ps1, window-allow.json and godot-run.sh --window (Tools, 2026-12-21). No Godot and no window: the Windows part starts only `cmd` on the hidden
 // desktop (it has no window, and nothing it makes can reach a screen). Safe to run on Orb's PC at any time; on Linux (CI) only the pure part and the launcher's refusals run.
 //   node tools/machine/window-guard.mjs --self-test
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { homedir, platform, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { acquire, release, plan, movieProblem, idleDecision, judge, keptOfFront, DEFAULTS, tierProblem, rendererOf, adapterOf, BUSY_REASONS, UNPROVEN_REASONS } from './window-guard.mjs';
+import { readTickets } from './turnstile.mjs';
+import { acquire, release, takesTurn, plan, movieProblem, idleDecision, judge, keptOfFront, DEFAULTS, tierProblem, rendererOf, adapterOf, BUSY_REASONS, UNPROVEN_REASONS } from './window-guard.mjs';
 
 const here = import.meta.dirname, repo = resolve(here, '..', '..');
 let ran = 0, failed = 0;
@@ -63,6 +64,7 @@ export async function run() {
       check('the other refusals still hold for a movie run', ['--headless', '--editor', '--window'].every((a) => movie(file, env, [a]).some((p) => p.includes(a))));
       check('no script and no program is refused', plan(['--path', '.'], allow).length === 1);
     }
+    check('a real engine and a built program take a turn in the queue, a stand-in engine does not unless asked', takesTurn(['--script', 'x'], {}) && takesTurn(['--script', 'x'], { ORB_GODOT_EXE: '/a/Godot_v4.exe' }) && takesTurn(['--program', 'x.exe'], { ORB_GODOT_EXE: '/a/fake.sh' }) && !takesTurn(['--script', 'x'], { ORB_GODOT_EXE: '/a/fake.sh' }) && takesTurn(['--script', 'x'], { ORB_GODOT_EXE: '/a/fake.sh', ORB_TURNSTILE: '1' }));
     // is the PC idle
     {
       check('idle: a quiet card and a window in front that is not full screen', idleDecision({ gpuMax: 3, fg: { coversMonitor: false, exe: 'claude' } }).ok);
@@ -163,6 +165,26 @@ export async function run() {
         check('the stand-in engine ran as the launcher builds it (--position, no --headless)', /FAKE --audio-driver Dummy --position -32000,-32000 --path \. --script/.test(g.stdout) && !/FAKE .*--headless/.test(g.stdout), g.stdout);
         check('the lock is released afterwards', !existsSync(join(tmp, 'lock2')));
       }
+      // a reservation: another session's window job waits for its turn WITHOUT the one-window lock, so the named session's still gets in
+      const q = join(tmp, 'q'), lk = join(tmp, 'lock3'), naming = join(q, 'first.json'); mkdirSync(q);
+      writeFileSync(naming, JSON.stringify({ session: 's-named', only: true, until: Date.now() + 300000 }));
+      const envOf = (s) => ({ ...process.env, CI: '', GITHUB_ACTIONS: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE_DIR: q, ORB_GODOT_EXE: fake, ORB_WINDOW_LOCK_DIR: lk, ORB_SESSION: s, ORB_RUN_DATA: join(tmp, s) });
+      const args = (s) => [join(here, 'window-guard.mjs'), '--limit', '40', '--proof', join(tmp, `${s}.json`), '--no-window-expected', '--tier', 'low', '--', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'];
+      const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
+      const other = spawn(process.execPath, args('s-other'), { cwd: repo, env: envOf('s-other'), stdio: 'ignore' });
+      let code = null;
+      const ended = new Promise((ok) => other.on('exit', (c) => { code = c ?? -1; ok(); }));
+      try {
+        const waiting = () => readTickets(q).some((t) => t.session === 's-other' && t.state === 'waiting');
+        for (let i = 0; i < 300 && !waiting() && code === null; i++) await wait(100);
+        check('a window job held by a reservation waits without the one-window lock', waiting() && !existsSync(lk), `waiting ${waiting()}, lock ${existsSync(lk)}, exit ${code}`);
+        const n = spawnSync(process.execPath, args('s-named'), { cwd: repo, env: envOf('s-named'), encoding: 'utf8', timeout: 150000 });
+        if (n.status === 76 || n.status === 77) console.log(`  (the reserved run was skipped: ${n.stderr.trim()})`);
+        else check('the reserved session\'s window job passes it and runs', n.status === 0 && waiting(), `exit ${n.status}: ${n.stdout}${n.stderr}`);
+        rmSync(naming, { force: true });
+        await Promise.race([ended, wait(150000)]);
+        check('and the waiting one runs when the reservation ends', [0, 76, 77].includes(code), `exit ${code}`);
+      } finally { if (code === null) other.kill(); }
     }
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   console.log(failed ? `window guard self-test FAILED: ${failed} of ${ran}` : `window guard self-test ok: ${ran} checks`);
