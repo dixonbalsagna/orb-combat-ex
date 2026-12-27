@@ -30,6 +30,8 @@ func _init() -> void:
 		_steal(DirStick.cfg())
 	_burstSaid(b)
 	_burstMatch()
+	_holdOn(b)
+	_holdWorth()
 	if DirStick.cfg().has("pendFollow"):
 		_pend(DirStick.cfg(), b)
 		_swept(DirStick.cfg())
@@ -563,3 +565,68 @@ func _burstMatch() -> void:
 			unsaid.append([seed_, open])
 		SimCore.dispose(S)
 	_expect(starts >= 12 and unsaid.is_empty(), "X held 100 ticks in every 130, three matches against the computer: %d bursts, every one said its end (without: %s)" % [starts, str(unsaid)])
+
+
+## Holding X keeps the brawl going (brawl-second-pass.md section 3, 27 December): on a rival who presses nothing, open or guarding, it throws
+## down the curve and then at the floor pace until X is let go, and only then does the idle clock run out. It is no grip: the rival's boost away,
+## his dodge and a launch end the brawl under it, and X held on throws nothing after.
+func _holdOn(b: Dictionary) -> void:
+	for how in ["still", "guard", "boost", "dodge", "launch"]:
+		var S := _pair()
+		var D = S.fighters[1]
+		var first := _press(true, false, false)
+		first.lightHeld = true
+		_tap(S, first)
+		var out: int = S.tick + (240 if how in ["still", "guard"] else 150)   # the tick X is let go, or the rival leaves: well past the idle clock
+		var ended: Array = []   # [the tick the brawl ended, why]
+		var at: Array = []      # the ticks of his blows
+		for _k in range(330):
+			var i := SimIntent.new()
+			var d := SimIntent.new()
+			i.lightHeld = not (how in ["still", "guard"] and S.tick >= out)
+			d.guard = how == "guard"
+			if S.tick >= out and ended.is_empty():
+				if how == "launch":
+					DirBrawl.end(S, S.dirS.ex, "launch")
+				elif how == "boost" or how == "dodge":
+					d.mx = SimMathx.jsign(SimWrap.sdx(S.fighters[0].x, D.x))
+					d.sprint = how == "boost"
+					d.dodge = how == "dodge" and S.tick % 10 == 0
+			SimCore.step(S, [i, d])
+			for e in S.out.fx:
+				if e.type == "cue" and String(e.kind) == "blow" and int(e.actor) == 0:
+					at.append(S.tick)
+				elif e.type == "cue" and String(e.kind) == "brawl_end" and ended.is_empty():
+					ended = [S.tick, String(e.text)]
+			S.out.fx.clear()
+			S.out.feed.clear()
+		var late: int = at.filter(func(t): return t > (out if ended.is_empty() else mini(out, int(ended[0]))) + 3).size()   # (a blow in hand still lands)
+		if how in ["still", "guard"]:
+			var wide: int = 0   # the widest gap once the burst is spent
+			for k in range(8, at.size()):
+				wide = maxi(wide, int(at[k]) - int(at[k - 1]))
+			_expect(at.size() >= 24 and int(at[-1]) >= out - int(b.burst.floorGap) and wide <= int(b.burst.floorGap) + 1 and late == 0 and (ended.is_empty() or int(ended[0]) > out), "X held 4 s on a rival who %s: he throws until it's let go (%d blows, the last on %d of %d, the slow ones at most %d apart, %d after), and the brawl ends only then (%s)" % ["does nothing" if how == "still" else "guards", at.size(), int(at[-1]) if not at.is_empty() else -1, out, wide, late, str(ended)])
+			if how == "still":
+				_expect(not ended.is_empty() and String(ended[1]) == "idle" and int(ended[0]) <= out + int(b.idleTicks) + 4, "... and let go, the idle clock runs out as ever (%s)" % str(ended))
+		else:
+			_expect(not ended.is_empty() and int(ended[0]) >= out and int(ended[0]) <= out + 30 and at.filter(func(t): return not ended.is_empty() and t > int(ended[0]) + 3).is_empty(), "... it is no grip: the rival's %s ends it, and X held on throws nothing after (%s; from %d)" % [how, str(ended), out])
+		SimCore.dispose(S)
+
+
+## A long hold stays under tapping (the same section): over 4 s on a rival who does nothing, at most 90% of a tap every 8 ticks. Over it, burst.rate drops to 0.07.
+func _holdWorth() -> void:
+	var dealt: Array = []
+	for tapped in [false, true]:
+		var S := _pair()
+		var hp: float = S.fighters[1].hp
+		for t in range(240):
+			var i := SimIntent.new()
+			i.light = t % 8 == 0 if tapped else t == 0
+			i.lightHeld = t % 8 < 3 if tapped else true
+			SimCore.step(S, [i, SimIntent.new()])
+			S.out.fx.clear()
+			S.out.feed.clear()
+		dealt.append(hp - S.fighters[1].hp)
+		SimCore.dispose(S)
+	var share: float = float(dealt[0]) / maxf(1.0, float(dealt[1]))
+	_expect(share <= 0.9 and share >= 0.6, "a long hold stays under tapping: X held 4 s does %.1f, X tapped every 8 ticks %.1f (%d%%, at most 90%%)" % [dealt[0], dealt[1], roundi(share * 100.0)])
