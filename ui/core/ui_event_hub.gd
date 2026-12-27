@@ -1304,7 +1304,7 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 			if str(d.get("text", "")) == "start":
 				_on_pile_charge(actor)
 			elif UiData.feature("full_sign") and str(d.get("text", "")) in ["release", "spoiled"]:
-				_stage_clear(m)
+				_stage_clear(model(actor))
 		"horde_wave":
 			horde["wave"] = int(str(d.get("text", "0")))
 			_on_pile_beam_wave(int(horde["wave"]))

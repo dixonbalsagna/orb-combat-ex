@@ -1,11 +1,12 @@
 extends SceneTree
 ## What a sent body's touch does to the pack (docs/director/body-hits.md; sim/director/body_hits.gd; data/fight/bodyhit.json). Each row stages one
-## touch and calls DirBodyHits.bodyHit as Simulation's contact does; the contact itself, whole flights and "off is the same match" are Simulation's rows.
+## touch and calls DirBodyHits.bodyHit as Simulation's contact does, with the contact itself off (Orb's state has it on, and it would get there first); only the
+## last part of "arrives" plays the contact. Its own rows, whole flights and "off is the same match" are Simulation's (sim/core/tools/body_contact_check.gd).
 ##   godot --headless --path . --script res://sim/director/tools/body_hit_check.gd [-- --only=who,speed,...]
 ## Ends on the verdict line.
 
 const BH: float = 75.0
-const PLAYS: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "juggle": true, "hordeFlight": true, "power": true, "meet": true, "walls": false, "v2": [true, true]}
+const PLAYS: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "juggle": true, "hordeFlight": true, "power": true, "meet": true, "walls": false, "v2": [true, true], "bodyHit": false}
 const FODDER: int = 1
 const BRUISER: int = 2
 const SPEEDSTER: int = 3
@@ -29,7 +30,8 @@ func _init() -> void:
 			print("-- " + r[0])
 			(r[1] as Callable).call()
 	DirFinish.force = -1
-	print("BODY HITS: %d check(s) failed of %d" % [failed, checks])
+	print("      %d checks" % checks)
+	print("BODY HITS: %d check(s) failed" % failed)   # (the gate's verdict line: nothing after "failed")
 	quit(1 if failed > 0 or checks == 0 else 0)
 
 
@@ -434,7 +436,10 @@ func _arrives() -> void:
 	var roofs: int = 0
 	var slowed: int = 0   # ... of them that lose speed to the hit, and still get there
 	var hits: int = 0
-	var got: Dictionary = {"flown on": 0, "hit": 0, "hit, with no least speed": 0}
+	var got: Dictionary = {"flown on": 0, "hit": 0, "hit, with no least speed": 0, "met by the contact": 0}
+	var put: int = 0    # an enemy put in the way of the contact itself (sim/core/bodyhit.gd) ...
+	var met: int = 0    # ... that it hit
+	var there: int = 0  # ... and the sent one still got to its building
 	var keeps: Array = []
 	var worst: int = 0
 	for q in range(400):
@@ -457,13 +462,22 @@ func _arrives() -> void:
 		var snap = NetSnapshot.take(S)
 		var said: Dictionary = {}
 		var kept: float = 1.0
+		var real: Array = [false, false]   # the contact's turn: one was put in the way, and was hit
 		for how in got:
 			NetSnapshot.restore(S, snap)
+			S.bodyHitOn = false
 			said[how] = ""
 			var M = S.fighters[c.m]
 			var T = S.fighters[c.t]
 			for t in range(200):
-				if t == 2 and how != "flown on" and M.state == "launched" and M.flightHits == 0:
+				if t == 2 and how == "met by the contact" and M.state == "launched" and M.flightHits == 0:
+					var way: float = SimDetMath.hypot(M.vx, M.vy)
+					T.x = SimWrap.wrap(M.x + 1.2 * BH * M.vx / way)
+					T.y = M.y + 1.2 * BH * M.vy / way
+					T.z = M.z
+					S.bodyHitOn = true
+					real[0] = true
+				elif t == 2 and how != "flown on" and M.state == "launched" and M.flightHits == 0:
 					var sp: float = SimDetMath.hypot(M.vx, M.vy)
 					var least: float = DirBodyHits.leastSpeed(S, M) if how == "hit" else 0.0
 					T.x = SimWrap.wrap(M.x + 0.8 * BH * M.vx / sp)
@@ -482,6 +496,8 @@ func _arrives() -> void:
 				for e in S.out.fx:
 					if (e.type == "building_hit" or e.type == "brunt") and int(e.b) == b and int(e.actor) == S.fighters.find(M) and said[how] == "":
 						said[how] = String(e.kind) + "/" + String(e.text)   # (a wall says what became of the body in text, a roof only its kind)
+					if e.type == "body_hit" and int(e.actor) == S.fighters.find(M) and int(e.target) == S.fighters.find(T):
+						real[1] = true
 				S.out.fx.clear()
 				if said[how] != "" or M.out:
 					break
@@ -494,12 +510,18 @@ func _arrives() -> void:
 			slowed += 1 if kept < 1.0 and said["hit"] == said["flown on"] else 0
 		for how in got:
 			got[how] += 1 if said[how] == said["flown on"] else 0
+		put += 1 if real[0] else 0
+		met += 1 if real[1] else 0
+		there += 1 if real[1] and said["met by the contact"] == said["flown on"] else 0
+	c.S.bodyHitOn = false
 	keeps.sort()
 	print("      %d sends that get there with nobody in the way, %d of them into a roof (%d that don't, left out); they keep %.2f / %.2f / %.2f of their speed (least, median, most)" % [n, roofs, worst, keeps[0] if keeps.size() > 0 else 0.0, keeps[keeps.size() / 2] if keeps.size() > 0 else 0.0, keeps[-1] if keeps.size() > 0 else 0.0])
 	_ok(n >= 30 and hits == tries, "each one hits who's in its way (%d of %d)" % [hits, tries])
 	_ok(n >= 30 and got["hit"] * 100 >= n * 95, "and still gets to its building and does what was planned: %d of %d" % [got["hit"], n])
 	_ok(got["hit, with no least speed"] < got["hit"], "which it wouldn't at the speed it had left: %d of %d (the control)" % [got["hit, with no least speed"], n])
 	_ok(roofs >= 10 and slowed * 2 > roofs, "one going into a roof is slowed too: %d of %d" % [slowed, roofs])
+	_ok(put >= 30 and met * 10 >= put * 9, "the contact itself hits one that's put in a send's way: %d of %d" % [met, put])
+	_ok(met >= 30 and there * 100 >= met * 95, "and the send still gets to its building and does what was planned: %d of %d (95 in 100)" % [there, met])
 	c = _scene()
 	_ok(DirBodyHits.leastSpeed(c.S, c.M) == 0.0, "a send with nothing planned has no least speed")
 	_at = -1.0

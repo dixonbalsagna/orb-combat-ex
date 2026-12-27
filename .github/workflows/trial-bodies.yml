@@ -88,6 +88,7 @@ jobs:
           - { rule: closing, check: body_hit_check, only: speed }
           - { rule: square, check: body_hit_check, only: speed }
           - { rule: 'on', check: body_hit_check, only: sentOn }
+          - { rule: least, check: body_hit_check, only: arrives }
           - { rule: guard, check: held_check, only: stops }
           - { rule: leave, check: horde_check, only: t5 }
           - { rule: reach, check: walls_check, only: w16 }

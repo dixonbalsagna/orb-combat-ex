@@ -14,6 +14,7 @@ const RULES = {
   closing: [B, shown('sp:'), own('sp:'), 'body_hit_check.gd', 'on a paced first leg the speed it shows is what counts'],
   square: [B, shown('x:'), own('x:'), 'body_hit_check.gd', 'how square it is goes by that speed too'],
   on: [B, '\tvar own: PackedFloat64Array = SimBodyHit.velocity(M)', '\tvar own := PackedFloat64Array([M.vx, M.vy])', 'body_hit_check.gd', 'goes on from the speed it shows'],
+  least: [B, '\tif not promised(S, mover):\n\t\treturn 0.0', '\tif true:\n\t\treturn 0.0', 'body_hit_check.gd', 'and the send still gets to its building'],
   guard: [H, '\tif _tg(A, H_N) == 0:\n\t\treturn   # its own blow ended it', '\tif false:\n\t\treturn   # its own blow ended it', 'held_check.gd', 'a blow that ends the flurry itself'],
   leave: [H, '\tif ups(S) == 0 and pads(S) > 0:\n\t\t_end(S, 2)', '\tif false:\n\t\t_end(S, 2)', 'horde_check.gd', 'the run ends on that tick as down'],
   reach: [W, 'minf(float(c.get("lookBh", 0.0)) * DirInterrupt.BH, reach)', 'float(c.get("lookBh", 0.0)) * DirInterrupt.BH', 'walls_check.gd', 'the step in stays level'],

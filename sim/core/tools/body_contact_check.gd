@@ -11,6 +11,8 @@ const PLAYS: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 
 const FODDER: int = 1
 const BRUISER: int = 2
 const FAR: int = 1000000
+const OPEN_BACK: float = 20.0 * BH    # the stretch a row's flights can cover, behind and ahead of where the mover starts
+const OPEN_AHEAD: float = 60.0 * BH
 
 var failed: int = 0
 var checks: int = 0
@@ -39,8 +41,12 @@ func _init() -> void:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
-	print("BODY CONTACT: %d check(s) failed of %d" % [failed, checks])
-	quit(1 if failed > 0 or checks == 0 else 0)
+	if checks == 0:
+		failed = 1
+		print("FAIL  no row ran")
+	print("      %d checks run" % checks)
+	print("BODY CONTACT: %d check(s) failed" % failed)   # the verdict tools/gate.mjs reads: nothing after "failed"
+	quit(1 if failed > 0 else 0)
 
 
 func _ok(good: bool, what: String) -> void:
@@ -63,7 +69,19 @@ func _quiet() -> Array:
 	return [SimIntent.new(), SimIntent.new(), null, null, null]
 
 
-## Two seats out of the way, a beaten fodder of seat 0's flying level at vx six body heights up, and no other pack body.
+## A height clear of everything a row's flights could meet: 10 body heights over the highest ground, water or roof along
+## the stretch they cover from x. A send whose arc would land in under the juggle's hang is paced (sim/core/juggle.gd), so
+## it shows less than its speed and can be under the least a hit needs; in Orb's state the seats start by a town.
+func _sky(S: SimState, x: float, z: float) -> float:
+	var top: float = -INF
+	var d: float = -OPEN_BACK
+	while d <= OPEN_AHEAD:
+		top = maxf(top, SimJuggle._surface(S, SimWrap.wrap(x + d), SimConst.CEILING, z))
+		d += 30.0
+	return top + 10.0 * BH
+
+
+## Two seats out of the way, a beaten fodder of seat 0's flying level at vx high in open air, and no other pack body.
 func _scene(vx: float = 1800.0, paced: bool = false) -> Dictionary:
 	if not _bases.has(paced):
 		var B := SimCore.createSim()
@@ -93,7 +111,7 @@ func _scene(vx: float = 1800.0, paced: bool = false) -> Dictionary:
 			m = k
 	var M = S.fighters[m]
 	M.x = SimWrap.wrap(x + 3.0 * BH)
-	M.y = SimFighter.floorFor(S, M, M.x, M.z) + 6.0 * BH
+	M.y = _sky(S, M.x, M.z)
 	SimJuggle.send(S, M, vx, 0.0, 0.0, {"by": S.fighters[0]})
 	S.out.fx.clear()
 	return {"S": S, "M": M, "x": x + 3.0 * BH, "y": M.y}
@@ -161,6 +179,7 @@ func _listed() -> void:
 
 func _head() -> void:
 	var c := _scene()
+	_ok(absf(c.M.vx - 1800.0) < 1.0, "the staged send shows its own speed: nothing is near enough to pace it (%.0f)" % c.M.vx)
 	var T = _stand(c, 1, 2.0)
 	var got := _go(c.S, 20, c.M)
 	_ok(got.size() == 1 and got[0].m == c.M and got[0].t == T and got[0].by == 0 and got[0].kind == "", "one hit, from the flier on the one in its way, credited to the seat that sent it (%d)" % got.size())
@@ -281,7 +300,7 @@ func _seam() -> void:
 	var c := _scene()
 	var S: SimState = c.S
 	c.M.x = SimWrap.wrap(-100.0)
-	c.M.y = SimFighter.floorFor(S, c.M, c.M.x, c.M.z) + 40.0 * BH
+	c.M.y = _sky(S, c.M.x, c.M.z)
 	SimJuggle.send(S, c.M, 1800.0, 0.0, 0.0, {"by": S.fighters[0]})
 	var T = _stand(c, 1, 2.0)
 	T.x = SimWrap.wrap(50.0)
