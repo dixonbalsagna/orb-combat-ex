@@ -7,7 +7,7 @@ import { join, resolve } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { scanRoutes } from './site-routes.mjs';
 import { loadSnippets, noticeProblems, noticeSection, MIT_TEXT } from './third-party.mjs';
-import { ADDON_DLL, LICENCE_POINTER, WEBRTC_MARK, activeNotice, PRIVATE_LINE, readmeText, noticesText, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, renderToolProblems, RENDER_TOOLS_KEPT, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
+import { ADDON_DLL, LICENCE_POINTER, WEBRTC_MARK, activeNotice, PRIVATE_LINE, readmeText, noticesText, SEIZURE_WARNING, lockReduceFlashing, setTestersPackage, testersMenu, setVersionFields, renderToolProblems, RENDER_TOOLS_KEPT, lockGuard, enableAstcImport, verifyDir, extraFileProblems, manifestOf, besideProblems, routeProblems, netClassNames, LAN_CONST, packPaths, presetsOf, NAMES, SIX_WORDS, PERMISSION_FILE, permissionText, TESTER_NOTICE, REPORT_SLOT, channelProblem, readChannel, testerShapeProblems, fillChannel, WINDOWS_WARN, XATTR_LEAD, PRIVACY, LOG_FILES, NETWORK, NO_ASSURANCE, friendNotice, FRIEND_LINUX_LINES, FRIEND_LINUX_STEAM_DECK, PW7L, FRIEND_PAIRS, FRIEND_WIN_LINES, FRIEND_MAC_STEP1, FRIEND_MAC_ASK, runLines, PW4, PW5, PW7, PW7M, PW8, PW9, WEBRTC_NOTICE } from './desktop-package.mjs';
 
 let ran = 0, failed = 0;
 const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
@@ -26,6 +26,14 @@ try {
     const r = readmeText(p, notice, info);
     check(`${p}: README.txt carries the AI line, every flashing paragraph, the under line and the commit`, r.includes(notice.gate.ai) && notice.gate.blocks.every((b) => !b.p || r.includes(b.p)) && (!notice.gate.under || r.includes(notice.gate.under)) && r.includes('Commit abc1234, 2026-10-28'));
     check(`${p}: README.txt says how to run it and points to NOTICES.txt`, /HOW TO RUN/.test(r) && /NOTICES\.txt/.test(r));
+  }
+  for (const p of ['windows', 'linux', 'macos']) {
+    const own = readmeText(p, notice, info, { private: true }), other = readmeText(p, notice, info);
+    check(`${p}: Orb's own README carries the short seizure warning and none of the older flashing paragraphs; any other keeps its notice's words (Legal RL-552)`, own.includes(SEIZURE_WARNING) && !own.includes(notice.gate.heading.toUpperCase()) && notice.gate.blocks.every((b) => !b.p || !own.includes(b.p)) && (!notice.gate.under || !own.includes(notice.gate.under)) && !other.includes(SEIZURE_WARNING));
+  }
+  {
+    const rulings = readFileSync(join(here, '..', 'docs', 'legal', 'flash-reading-rulings.md'), 'utf8');
+    check(`the short seizure warning is Legal's, word for word${rulings.includes('RL-552') ? '' : ' (RL-552 is not on this branch yet: nothing to hold it against)'}`, !rulings.includes('RL-552') || rulings.includes(`> ${SEIZURE_WARNING}`));
   }
   check('private: an owner-private README carries the ORB-PRIVATE line under the commit, and an ordinary one does not (Legal RL-262)', (() => { const a = readmeText('windows', notice, info, { private: true }), b = readmeText('windows', notice, info); const L = a.split(String.fromCharCode(10)); return L[3] === PRIVATE_LINE && /ORB-PRIVATE/.test(a) && !/ORB-PRIVATE/.test(b) && L[2].startsWith('Commit '); })());
   check('windows: README.txt names the SmartScreen warning and how to get past it', /SmartScreen/.test(readmeText('windows', notice, info)) && /Run anyway/.test(readmeText('windows', notice, info)));

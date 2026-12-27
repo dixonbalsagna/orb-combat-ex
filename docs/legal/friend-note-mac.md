@@ -8,7 +8,7 @@
 
 ## Your safety
 
-**This game has flashing effects and fast, bright scenes.** Some scenes may flash more often than the recommended limit of three flashes a second. **If you or anyone in your family has photosensitive epilepsy, please do not play.** Reduce flashing is on and cannot be turned off in this build. It does not remove every flashing scene.
+**Seizure warning:** this game has flashing light and fast-moving pictures, and some scenes may flash more than the recommended safety limit. Flashing can trigger seizures, even in people who have never had one. **Don't play or watch if you or anyone in your family has had a seizure or has photosensitive epilepsy.** Leave Reduce flashing on, play in a well-lit room, sit back from the screen and take breaks. Stop at once and see a doctor if you feel dizzy or strange, your sight changes, you twitch, or you lose track of where you are.
 
 **To stop:** if you feel unwell, look away from the screen first. To close the game, choose **Quit** on the first screen, or pause (☰ on a controller, P on a keyboard) and choose **Quit**, then **Close the game**. Command-Q also closes it. You can stop testing at any time without explaining why.
 

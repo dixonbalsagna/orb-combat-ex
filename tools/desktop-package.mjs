@@ -31,6 +31,8 @@ import { inProgram, inTree, loadSnippets, noticeProblems, noticeSection } from '
 
 const HERE = import.meta.dirname;
 const REPO = resolve(HERE, '..');
+// Legal's RL-552 (2026-12-26, docs/legal/flash-reading-rulings.md section 11): the short warning Orb's own copy carries, in place of the site's flashing paragraphs. Word for word.
+export const SEIZURE_WARNING = "Seizure warning: flashing, fast pictures; don't play or watch if you or your family have had seizures or photosensitive epilepsy; keep Reduce flashing on and stop if you feel unwell.";
 export const PRIVATE_LINE = "ORB-PRIVATE: a private build for Orb and Orb 2 only. Please do not pass it on to anyone else.";   // Legal RL-262 section 1, point 4: the README line of an owner-private package
 export const PLATFORMS = ['windows', 'linux', 'macos'];
 export const NAMES = { windows: 'orb-combat-ex.exe', linux: 'orb-combat-ex.x86_64', macos: 'Orb Combat EX.app' };
@@ -241,9 +243,7 @@ export function readmeText(platform, notice, info, opts = {}) {
     `Commit ${info.commit}, ${info.date}`,
     ...(opts.private ? [PRIVATE_LINE] : []),
     '',
-    g.heading.toUpperCase(),
-    ...g.blocks.map((b) => b.p).filter(Boolean),
-    ...(g.under ? [g.under] : []),
+    ...(opts.private ? [SEIZURE_WARNING] : [g.heading.toUpperCase(), ...g.blocks.map((b) => b.p).filter(Boolean), ...(g.under ? [g.under] : [])]),
     '',
     'HOW THIS GAME WAS MADE',
     g.ai,
@@ -787,7 +787,10 @@ export function verifyDir(platform, dir, o = {}) {
   if (has('README.txt') && notice) {
     const r = readFileSync(join(dir, 'README.txt'), 'utf8');
     if (!r.includes(notice.gate.ai)) out.push('README.txt does not carry the AI line word for word');
-    if (!notice.gate.blocks.every((b) => !b.p || r.includes(b.p))) out.push('README.txt does not carry the flashing notice word for word');
+    if (o.private) {
+      if (!r.includes(SEIZURE_WARNING)) out.push('README.txt does not carry the short seizure warning word for word (an owner-private package: Legal RL-552)');
+      if (notice.gate.blocks.some((b) => b.p && r.includes(b.p))) out.push("README.txt of an owner-private package still carries the site's older flashing paragraphs (RL-552 put the short warning in their place)");
+    } else if (!notice.gate.blocks.every((b) => !b.p || r.includes(b.p))) out.push('README.txt does not carry the flashing notice word for word');
     if (info && !r.includes(`Commit ${info.commit}`)) out.push('README.txt does not name the commit of build_info.json');
     if (o.private && !r.includes(PRIVATE_LINE)) out.push('README.txt does not carry the ORB-PRIVATE line (an owner-private package says so: Legal RL-262)');
     if (!o.private && r.includes('ORB-PRIVATE')) out.push('README.txt carries the ORB-PRIVATE line but the package is not checked as owner-private (an outside package must never say it)');
