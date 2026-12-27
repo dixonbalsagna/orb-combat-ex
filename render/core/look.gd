@@ -810,6 +810,7 @@ const CALM_COVER: float = 0.045
 ## The brighter a ground, the further apart its light and dark: sand's are twice as far as rock's or a wood's, so sand (RenderBiomeLook.SANDS) takes .y and all other ground .x, which leaves it more of its shape.
 const RUN_CALM := Vector2(0.54, 0.70)
 const RUN_CALM_PILE := Vector2(0.62, 0.70)   # in a Pile-On, for the whole match: from about 0.60 up a trench's floor is less than a tenth in brightness from the pale slope beside it, and bodies crossing there no longer count
+const RUN_CALM_HOUSE: float = 0.85        # ... and there a house keeps this much of its colour all match long, but for its lit panes: the fighters' dark clothes cross its pale walls
 const CALM_TALL := Vector2(120.0, 400.0)   # units over its foot: under x it stands against the ground, over y against the sky
 ## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
 ## Two fixes, each its own switch; both on since Orb's crater fix (2026-12-17, the EP's word):

@@ -2519,6 +2519,7 @@ var _calm: bool = false              # the grooves are drawn calm (set_calm)
 var _run_fall: float = 0.0          # ... and how far it only comes down
 var _run_sent := Vector2.ZERO        # the throw's calm as last sent (set_run)
 var _pace_sent := Vector2.ZERO        # calm_pace as last sent (set_pace)
+static var house_calm: float = 1.0    # ... and what a house keeps of its colour with it, the same in every pane; the pieces that come off it too (VfxHub.wall_tones)
 var _run_view: float = 0.0          # ... and how far by the view's rule
 var _town_tone: float = 0.2     # the ground's tone the buildings and plants were last sent (set_town_run)
 var _town_run := Vector2.ZERO   # what the buildings' calm_town was last sent (set_town_run)
@@ -2858,6 +2859,10 @@ func set_pace(on: bool, pile: bool) -> void:
 	_terrain_mat.set_shader_parameter("calm_pace", v)
 	if _cover_mat != null:
 		_cover_mat.set_shader_parameter("calm_pace", v)
+	house_calm = RenderLook.RUN_CALM_HOUSE if on and pile else 1.0
+	for m in [_bld_mat, _front_mat]:
+		if m != null:
+			m.set_shader_parameter("calm_house", house_calm)
 
 
 ## calm_own as the ground's shader takes it: it multiplies y by calm_fall.
@@ -3968,6 +3973,7 @@ func row0_faces(S: SimState, cam_x: float, reach: float, deep: bool = false) -> 
 func _building_mat() -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = BUILDING_SHADER
+	m.set_shader_parameter("calm_house", house_calm)
 	m.set_shader_parameter("calm_town", _town_run)
 	m.set_shader_parameter("calm_town_by", Vector4(RenderLook.CALM_WALL.x, RenderLook.CALM_WALL.y, RenderLook.CALM_WALL_NEAR, RenderLook.CALM_HUE))
 	m.set_shader_parameter("roof_open", RenderLook.ROOF_HOLE_TICKS / (RenderLook.SPREAD_CALM if _calm else 1.0))

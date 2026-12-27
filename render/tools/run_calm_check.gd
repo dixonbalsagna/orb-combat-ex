@@ -1,7 +1,7 @@
 extends SceneTree
 ## run_calm check (docs/rendering/pending/run-calm-always/): the game's main scene, headless, plays a Pile-On with a run in it and a fight one on one with a hard throw in it, and reads what the materials are really given, every frame:
 ## 1. with Reduce flashing on, the switch on and calm_town on, the ground, its cover and the tile ground wear RenderLook.RUN_CALM, in a Pile-On RUN_CALM_PILE, from the first frame to the last: it never comes or goes, and the palette says which grounds are sand;
-## 2. the trees, the houses and the sky never get any;
+## 2. the trees, the houses and the sky never get any; but in a Pile-On, and only there, a house keeps RenderLook.RUN_CALM_HOUSE of its colour from the first frame to the last, the pieces that come off it too, and its lit panes keep all of theirs;
 ## 3. through a throw the plants and the rocks go one way: none lights up at the blow and sinks again as the view gets fast (it did in the first cut, 2026-12-26);
 ## 4. there is none with Reduce flashing off, with the switch off or without calm_town;
 ## 5. the sim is the same with the switch on and off.
@@ -51,7 +51,7 @@ func _play(ticks: int, horde: bool, switch_on: bool, reduce: bool, town: bool = 
 	var pw: PaneWorld = main.pane
 	var P: PlanetView = pw.planet
 	var S: SimState = main.host.S
-	var out: Dictionary = {"least": 9.0 * Vector2.ONE, "most": Vector2.ZERO, "stray": 0, "sum": "", "low": [], "fast": [], "pace": 0.0}
+	var out: Dictionary = {"least": 9.0 * Vector2.ONE, "most": Vector2.ZERO, "stray": 0, "house": Vector2(9.0, 0.0), "piece": Vector2(9.0, 0.0), "sum": "", "low": [], "fast": [], "pace": 0.0}
 	var at: float = pw.view_cam_x
 	for t in range(ticks):
 		var i := SimIntent.new()
@@ -73,6 +73,9 @@ func _play(ticks: int, horde: bool, switch_on: bool, reduce: bool, town: bool = 
 			out.most = out.most.max(_share(m))
 		for m in [P._tree_mat, P._bld_mat, P._front_mat, P._town_mat, pw._sky_mat]:
 			out.stray += int(_share(m).length() > 0.0 and _share(m).x >= 0.0)
+		for m in [P._bld_mat, P._front_mat]:
+			out.house = _span(out.house, float(m.get_shader_parameter("calm_house")))
+		out.piece = _span(out.piece, _piece_share(S, t % S.buildings.size()))
 		out.fast.append(pw.town_run.y)
 		out.low.append(_low_tones(P._cover_mat))
 		if t > 0:
@@ -98,6 +101,22 @@ func _low_tones(m: ShaderMaterial) -> Array:
 	return out
 
 
+## The least and the most of a number seen so far, as x and y.
+func _span(v: Vector2, a: float) -> Vector2:
+	return Vector2(minf(v.x, a), maxf(v.y, a))
+
+
+## What a piece that comes off house bi (VfxHub.wall_tones, which the falls and the hits throw) has of the colour its wall is built in.
+func _piece_share(S: SimState, bi: int) -> float:
+	var b = S.buildings[bi]
+	var wall: Color = RenderShapes.parts(b, RenderShapes.city_look(b, RenderShapes.look_of(RenderLanes.table(S), b)), -1.0)[0][RenderShapes.COL]
+	return (main.host.vfx.wall_tones(S, bi)[0] as Color).get_luminance() / wall.get_luminance()
+
+
+func _even(v: Vector2, share: float) -> bool:
+	return is_equal_approx(v.x, share) and is_equal_approx(v.y, share)
+
+
 func _whole(p: Dictionary, share: Vector2) -> bool:
 	return (p.least as Vector2).is_equal_approx(share) and (p.most as Vector2).is_equal_approx(share)
 
@@ -117,7 +136,11 @@ func _run() -> void:
 		if img.get_pixel(k, RenderBiomeLook.ROW_STRATA).b > 0.5:
 			sands.append(RenderBiomeLook.name_of(k))
 	_say(sands == ["desert", "beach"] and RenderLook.RUN_CALM.y > RenderLook.RUN_CALM.x, "the palette the shaders read marks the desert and the beach as sand, and no other ground (%s)" % [sands])
-	_say(duel.stray + pile.stray == 0, "the trees, the houses and the sky get none (%d)" % (duel.stray + pile.stray))
+	_say(_even(pile.house, RenderLook.RUN_CALM_HOUSE) and _even(duel.house, 1.0), "a house keeps the same share of its colour all through a Pile-On, and all of it one on one (%s, %s)" % [pile.house, duel.house])
+	_say(_even(pile.piece, RenderLook.RUN_CALM_HOUSE) and _even(duel.piece, 1.0), "a piece that comes off a house has the share its wall has (%s, %s)" % [pile.piece, duel.piece])
+	var src: String = FileAccess.get_file_as_string("res://render/shaders/building.gdshader")
+	_say(src.count("col = mix((col * wl_mul + wl_add) * calm_house, col, lit_w);") == 1 and src.count("calm_w = flat_shade(wallc, NORMAL, 0.35) * wl_mul + wl_add;") == 1, "the shader leaves a lit pane its own colour, in a run too")
+	_say(duel.stray + pile.stray == 0, "the trees, the houses and the sky get none of the ground's (%d)" % (duel.stray + pile.stray))
 	var quick: float = 0.0
 	for t in range(SENT, duel.fast.size()):
 		quick = maxf(quick, duel.fast[t])
@@ -137,7 +160,7 @@ func _run() -> void:
 	_say(quick > 0.7 and back <= 0.01, "through the throw the plants and the rocks go one way: none comes back by more than %.3f in luminance (%.2f of the view's calm is there at tick %d)" % [back, quick, there])
 	for row in [["with Reduce flashing off", true, false, true], ["with the switch off", false, true, true], ["without calm_town", true, true, false]]:
 		var no: Dictionary = _play(500, true, row[1], row[2], row[3])
-		_say(no.most == Vector2.ZERO and no.stray == 0, "none %s (%s)" % [row[0], no.most])
+		_say(no.most == Vector2.ZERO and no.stray == 0 and _even(no.house, 1.0) and _even(no.piece, 1.0), "none %s (%s)" % [row[0], no.most])
 	var off: Dictionary = _play(1000, true, false, true)
 	_say(off.sum == pile.sum, "the sim is the same with the switch on and off, after 1000 ticks")
 	_end()

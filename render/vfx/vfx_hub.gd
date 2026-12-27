@@ -1001,7 +1001,7 @@ func wall_tones(S: SimState, bi: int) -> Array:
 		var b = S.buildings[bi]
 		var ps: Array = RenderShapes.parts(b, RenderShapes.city_look(b, RenderShapes.look_of(_lane_table, b)), -1.0)
 		if not ps.is_empty():
-			wall = ps[0][RenderShapes.COL]
+			wall = (ps[0][RenderShapes.COL] as Color) * PlanetView.house_calm   # a piece comes off as dark as its wall stands (run_calm in a Pile-On)
 	wall.a = 1.0
 	return [wall, wall.darkened(0.3)]
 

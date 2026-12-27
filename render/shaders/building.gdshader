@@ -129,6 +129,7 @@ uniform float pan_haze = 0.0;        // 0 to 1: this pane's camera is travelling
 uniform float pan_mix = 0.7;         // RenderLook.PAN_HAZE_MIX: how far it melts at full haze
 uniform vec3 wl_mul = vec3(1.0);     // the world's light (SkyDrive.world_at's buildings layer); lit panes are never dimmed
 uniform vec3 wl_add = vec3(0.0);
+uniform float calm_house = 1.0;       // PlanetView.set_pace (run_calm, in a Pile-On): what a house keeps of its colour, but for its lit panes
 uniform vec2 calm_town = vec2(0.0);   // PlanetView.set_town_run, with Reduce flashing on: 0 to 1, the view moves fast past the town: x what stands behind the fighters' line, y in front
 uniform vec4 calm_town_by = vec4(0.07, 0.1, 0.3, 1.0);   // RenderLook.CALM_WALL, CALM_WALL_NEAR and CALM_HUE: ... a wall is at most x over the tone it comes down toward, and it goes down by y at most, z near the camera; w: how much of what it loses in light a near one gets back in colour
 uniform vec2 calm_tone = vec2(0.1, 0.04);   // x: that tone for what stands near, before the world's light: RenderLook.CALM_TONE of the ground's (far off it's the sky's); y: a lit pane is at most this over its wall, more at night (CALM_PANE)
@@ -1027,17 +1028,17 @@ void fragment() {
 	} else if (roof_rim > 0.0) {
 		col = mix(col, roof_hole_col.rgb, roof_hole.z * roof_rim);   // ... and its broken edge
 	}
-	col = mix(col * wl_mul + wl_add, col, lit_w);   // the world's light, but not on a lit pane
+	col = mix((col * wl_mul + wl_add) * calm_house, col, lit_w);   // the world's light, but not on a lit pane
 	float calm_k = mix(calm_town.x, calm_town.y, smoothstep(0.0, 250.0, vi_dmg.w));   // the view moves fast past the town, with Reduce flashing on
 	vec3 calm_w = col;
 	if (calm_k > 0.0) {
-		calm_w = flat_shade(wallc, NORMAL, 0.35) * wl_mul + wl_add;
+		calm_w = flat_shade(wallc, NORMAL, 0.35) * wl_mul + wl_add;   // (without calm_house: a lit pane goes as far as it does beside a wall in full light)
 		float calm_over = lum(col) - lum(calm_w);
 		col = calm_over > calm_tone.y ? at_lum(col, lum(col) - calm_k * lit_w * (calm_over - calm_tone.y)) : col;   // a lit pane: nearer its wall, and as warm as it was
 	}
 	if (gh_on) {
 		// see-through: plain, no windows or marks; the edges darker
-		vec3 gplain = flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35);
+		vec3 gplain = flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35) * calm_house;
 		gplain = gh_edge <= ghost_look.z ? gplain * ghost_look.w : gplain;
 		col = gh_low ? mix(col, gplain, gh_k) : gplain;   // (the footing's doors and windows go as it does)
 	}
@@ -1061,7 +1062,7 @@ void fragment() {
 	if (ph > 0.001) {
 		// A fast pan: the plain wall in place of its panes, soot and cracks, then toward what is behind it: the sky's
 		// colour in this direction above the horizon line, the ground's below it.
-		vec3 plain = FRONT_FACING ? flat_shade(COLOR.rgb, NORMAL, 0.35) : room_at(v_wy, v_winb.x, v_win.w);
+		vec3 plain = (FRONT_FACING ? flat_shade(COLOR.rgb, NORMAL, 0.35) : room_at(v_wy, v_winb.x, v_win.w)) * calm_house;
 		float q = elevation(v_view);
 		vec3 behind = mix(pan_ground.rgb, sky_color(q), smoothstep(-0.03, 0.03, (q - horizon) / sky_tan));
 		col = mix(mix(col, plain, ph), behind, max(pan_haze * pan_mix, pan_whip * pan_whip_mix));
