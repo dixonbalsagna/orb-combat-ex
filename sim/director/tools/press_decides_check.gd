@@ -28,6 +28,8 @@ func _init() -> void:
 		_circle(DirStance.cfg())
 	if DirStick.cfg().has("steal"):
 		_steal(DirStick.cfg())
+	_burstSaid(b)
+	_burstMatch()
 	if DirStick.cfg().has("pendFollow"):
 		_pend(DirStick.cfg(), b)
 		_swept(DirStick.cfg())
@@ -465,3 +467,99 @@ func _sweptQuiet(sc: Dictionary) -> void:
 	SimCore.dispose(S)
 	sc.pendFollow.enabled = false
 
+
+## A held X's burst (brawl-second-pass.md section 3) says its end however it ends, once, with the blows it threw: its last blow (the control:
+## the rival counts as pressing, or the brawl runs out of presses first), the let-go (the control), a rival who presses nothing, the brawl
+## ending under it, a stagger on him. Parted, X held on throws nothing (a new approach takes a new press); after a stagger inside the brawl
+## it picks up again.
+func _burstSaid(b: Dictionary) -> void:
+	for how in ["last", "letgo", "still", "launch", "stagger"]:
+		var S := _pair()
+		var A = S.fighters[0]
+		var D = S.fighters[1]
+		var first := _press(true, false, false)
+		first.lightHeld = true
+		_tap(S, first)
+		var starts: int = 1 if _cues.has("burst:start") else 0
+		var ends: Array = []   # [the tick, the blows it says it threw]
+		var cut: int = -1      # the tick it was cut on
+		var n: int = 0         # the blows it had thrown by then
+		var after: int = 0     # his blows after it
+		for _k in range(140):
+			if how == "last":
+				DirBrawl._s(D, DirBrawl.LAST_AT, S.tick)
+			elif cut < 0 and how != "still" and DirBrawl._g(A, DirBrawl.BURST_N) == 4:
+				cut = S.tick
+				n = 4
+				if how == "launch":
+					DirBrawl.end(S, S.dirS.ex, "launch")
+				elif how == "stagger":
+					DirBrawl._stagger(S, S.dirS.ex, D, A, 12, "flurry", true)
+			var i := SimIntent.new()
+			i.lightHeld = not (how == "letgo" and cut >= 0)
+			var got: Array = _burstStep(S, i)
+			starts += int(got[0])
+			ends.append_array(got[1])
+			if cut >= 0 and S.tick > cut + 2:
+				after += int(got[2])
+		if how == "last":
+			n = (b.burst.lands as Array).size() + 1
+		elif how == "still":
+			n = maxi(2, int(ends[0][1]) if not ends.is_empty() else 0)
+		_expect(starts == 1 and ends.size() == 1 and int(ends[0][1]) == n and (cut < 0 or int(ends[0][0]) - cut <= 8), "a held X, one on one, %s: one start (%d), and one end that says its %d blows (%s; cut on %d)" % [{"last": "to its last blow", "letgo": "let go after 4", "still": "the rival pressing nothing", "launch": "the brawl ends in a launch after 4", "stagger": "staggered after 4"}[how], starts, n, str(ends), cut])
+		if how == "launch":
+			_expect(after == 0, "... parted, X held on throws nothing (%d)" % after)
+		elif how == "stagger":
+			_expect(after >= 3, "... staggered, X held on picks up again (%d blows)" % after)
+		SimCore.dispose(S)
+
+
+## One tick with `i`: [the burst starts said, its ends as [tick, blows], his blows thrown]. The cues a cut said before the tick count too.
+func _burstStep(S: SimState, i: SimIntent, rival: bool = true) -> Array:
+	var got: Array = [0, [], 0]
+	var before: int = S.tick
+	var cut: int = S.out.fx.size()
+	SimCore.step(S, [i, SimIntent.new() if rival else null])
+	for k in range(S.out.fx.size()):
+		var e = S.out.fx[k]
+		if e.type != "cue" or int(e.actor) != 0:
+			continue
+		if String(e.kind) == "burst" and String(e.text) == "start":
+			got[0] += 1
+		elif String(e.kind) == "burst" and String(e.text) == "end":
+			got[1].append([before if k < cut else S.tick, int(e.k)])
+		elif String(e.kind) == "blow":
+			got[2] += 1
+	S.out.fx.clear()
+	S.out.feed.clear()
+	return got
+
+
+## The same on real matches: X held 100 ticks in every 130 against the medium computer. Every burst's start has its end before the next.
+func _burstMatch() -> void:
+	var starts: int = 0
+	var unsaid: Array = []
+	for seed_ in [7, 11, 23]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, seed_, {"p1": false, "p2": true}, {"intro": false})
+		var A = S.fighters[0]
+		A.act.v2 = true
+		var open: int = -1
+		for t in range(2400):
+			var i := SimIntent.new()
+			i.light = t % 130 == 0
+			i.lightHeld = t % 130 < 100
+			var got: Array = _burstStep(S, i, false)
+			if not (got[1] as Array).is_empty():
+				open = -1
+			if int(got[0]) > 0:
+				starts += 1
+				if open >= 0:
+					unsaid.append([seed_, open])
+				open = S.tick
+			if S.game.ko != null:
+				break
+		if open >= 0 and DirBrawl._g(A, DirBrawl.BURST_N) == 0:
+			unsaid.append([seed_, open])
+		SimCore.dispose(S)
+	_expect(starts >= 12 and unsaid.is_empty(), "X held 100 ticks in every 130, three matches against the computer: %d bursts, every one said its end (without: %s)" % [starts, str(unsaid)])
