@@ -486,9 +486,10 @@ func _rs(mx: float, push: bool) -> SimIntent:
 	return i
 
 
-## press.padAnswers, the right stick with the left stick held away, inside the well and beyond it: a flick turns nobody, taunts
-## nobody and says "Steering away"; a hold charges where he stands, is thrown there if let go still steering away, and flies in
-## if let go with the stick back; in reach nothing changes (gravity-well-reading.md ruling 2).
+## press.padAnswers, the right stick with the left stick held away, inside the well and beyond it: a flick starts no flight
+## (he is never flown back toward the rival), taunts nobody and says "Steering away"; a hold charges where he stands, is thrown there if let go still steering away, and flies in
+## if let go with the stick back; in reach nothing changes (gravity-well-reading.md ruling 2). His facing is not read: a free
+## fighter faces his rival every tick (SimFighter), pressed or not, so the flight is what these can catch.
 func _stickAway() -> void:
 	DirBlast.setPadForce(1)
 	DirStick.setForce(1)
@@ -499,18 +500,18 @@ func _stickAway() -> void:
 		for _t in range(5):
 			_step(S0, _in(false, -1.0), null)
 		cues.clear()
-		var faced0: float = A0.face
 		_step(S0, _rs(-1.0, true), null)
 		var let_go := _rs(-1.0, false)
 		let_go.rsRelease = true
 		_step(S0, let_go, null)
 		var went: bool = false
-		var turned: bool = false
+		var back0: bool = false
+		var mark0: float = _apart(S0)
 		for _t in range(30):
 			went = went or DirBands.pending(A0) or A0.rush != null
-			turned = turned or A0.face != faced0
+			back0 = back0 or _cameBack(S0, mark0)
 			_step(S0, _in(false, -1.0), null)
-		ok(not went and not turned and _cue("taunt_start", 0).is_empty(), "padAnswers, %d bh: a flick while steering away starts nothing, turns nobody, taunts nobody (went %s, turned %s)" % [int(bh), str(went), str(turned)])
+		ok(not went and not back0 and _cue("taunt_start", 0).is_empty(), "padAnswers, %d bh: a flick while steering away starts no flight and no taunt, and he isn't flown back (flew %s, came back %s)" % [int(bh), str(went), str(back0)])
 		ok(String(_cue("stick_refused", 0).get("source", "")) == "steering", "... and says Steering away ('%s')" % String(_cue("stick_refused", 0).get("source", "")))
 		SimCore.dispose(S0)
 	var S := _pair(10.0)
@@ -523,15 +524,15 @@ func _stickAway() -> void:
 		for _t in range(5):
 			_step(S, _in(false, -1.0), null)
 		cues.clear()
-		var faced: float = A.face
 		_step(S, _rs(-1.0, true), null)
 		ok(DirBrawl.inPlace(A) and not DirBands.pending(A), "padAnswers: a push while steering away charges where he stands from the push")
 		var out := _rs(-1.0, false)
 		out.rsHeld = true
 		var went: bool = false
+		var mark: float = _apart(S)
 		for _t in range(100):   # past the ticks a charge would go by itself at
 			_step(S, out, null)
-			went = went or DirBands.pending(A) or A.face != faced
+			went = went or DirBands.pending(A) or _cameBack(S, mark)
 		ok(not went and DirBrawl.inPlace(A) and _cue("stick_refused", 0).is_empty(), "... and it stays there while the stick is kept out, however long")
 		if stays:
 			var up := _rs(-1.0, false)
@@ -539,9 +540,9 @@ func _stickAway() -> void:
 			_step(S, up, null)
 			var flew: bool = false
 			for _t in range(20):
-				flew = flew or DirBands.pending(A) or A.rush != null or A.face != faced
+				flew = flew or DirBands.pending(A) or A.rush != null or _cameBack(S, mark)
 				_step(S, _in(false, -1.0), null)
-			ok(not flew and String(_cue("charge_drop", 0).get("text", "")) == "reach", "... let go while still steering away, it's thrown where he stands: no flight, no turn")
+			ok(not flew and String(_cue("charge_drop", 0).get("text", "")) == "reach", "... let go while still steering away, it's thrown where he stands, with no flight")
 		else:
 			var still := _rs(0.0, false)
 			still.rsHeld = true
@@ -675,6 +676,17 @@ func _bring(S: SimState, bh: float) -> void:
 	D.y = A.y
 	D.vx = 0.0
 	D.vy = 0.0
+
+
+## How far apart along the ground A and the rival are. A scripted flight moves him without setting his speed, so whether
+## he was flown back is read from this.
+func _apart(S: SimState) -> float:
+	return absf(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x))
+
+
+## Whether A is now over a body height nearer the rival than the mark.
+func _cameBack(S: SimState, mark: float) -> bool:
+	return _apart(S) < mark - BH
 
 
 ## A match with A ten body heights off, steering away, and the right stick just pushed.

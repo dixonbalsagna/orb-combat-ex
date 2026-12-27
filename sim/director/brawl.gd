@@ -494,6 +494,9 @@ static func over(S: SimState, ex, why: String) -> void:
 			if f.state == "locked":
 				f.vx = 0.0   # the pair's drift ends with the brawl; two who walk out keep theirs
 				f.vy = 0.0
+	for f in [ex.A, ex.D]:
+		_burstEnd(S, f)   # a held X's burst ends with the brawl, and says so: nothing ticks it from here (section 3: a new approach takes a new press)
+		_s(f, X_LIVE, 0)
 	if said:
 		var e = _ev(S, ex.A, "brawl_end", why)
 		e.target = float(S.fighters.find(ex.D))   # for the barks; a cue's hash doesn't read it
@@ -1608,7 +1611,7 @@ static func _drop(S: SimState, ex, f, why: String = "stagger") -> void:
 	_s(f, LINE, 0)
 	_s(f, HOLD_AT, 0)
 	_s(f, CHG, 0)
-	_s(f, BURST_N, 0)
+	_burstEnd(S, f)   # said, as every burst's end is: _burstTick's own stagger branch finds it cleared
 	_s(f, HELD_P, 0)
 	_s(f, FLAV, 0)
 	_s(f, CLOSE_N, 0)
@@ -5024,7 +5027,7 @@ static func _floorTick(S: SimState, ex, f) -> void:
 	_throw(S, f, 0, S.tick, false, false, false, false, true)
 
 
-## His burst is over: he let go, he was staggered, another press replaced it, or its last blow is thrown.
+## His burst is over: he let go, he was staggered, another press replaced it, the brawl ended, or its last blow is thrown.
 static func _burstEnd(S: SimState, f) -> void:
 	var n: int = _g(f, BURST_N)
 	if n == 0:
