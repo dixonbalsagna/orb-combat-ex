@@ -86,6 +86,12 @@ export const alive = (pid) => { try { process.kill(pid, 0); return true; } catch
 
 const isFirst = (first, t) => !!first && String(t.session).startsWith(first.session);
 const firstFile = (dir) => join(dir, 'first.json');
+/** A warning when no job, waiting or running, is under the name given to `first` (a tool's jobs can be under another name than its session's); null when one is. A warning, not a refusal: a session may be named before its job joins. Pure. */
+export function nobodyNamed(first, tickets) {
+  if (tickets.some((t) => isFirst(first, t))) return null;
+  const names = [...new Set(tickets.map((t) => `${String(t.session).slice(0, 8)} (${t.label})`))];
+  return `WARNING: no job waiting or running is under "${first.session}"${first.only ? ', so NOTHING STARTS until one of its jobs joins or this ends' : ''}. Jobs are under: ${names.join(', ') || 'none'}. To undo: first --clear`;
+}
 /** The session named to go first, or null. One past its time is removed, so a forgotten one ends by itself. */
 export function readFirst(dir, now = Date.now()) {
   let f = null;
@@ -296,6 +302,8 @@ function main(argv) {
     const first = { session: name, only: argv.includes('--only'), until: Date.now() + minutes * 60000 };
     writeFileSync(firstFile(d), JSON.stringify(first));
     console.log(`turnstile: ${name} goes first${first.only ? ', and nobody else starts,' : ''} until ${clock(first.until)}. Nothing running is stopped.`);
+    const missing = nobodyNamed(first, readTickets(d));
+    if (missing) console.log(missing);
     return 0;
   }
   if (argv[0] === 'wait') {

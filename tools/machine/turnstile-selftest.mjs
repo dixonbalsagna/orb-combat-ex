@@ -5,7 +5,7 @@ import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGE_MS, BIG_GB, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, jobGB, memoryLines, memoryShort, noteBig, plan, readFirst, readTickets, recentCrashes, statusLines } from './turnstile.mjs';
+import { AGE_MS, BIG_GB, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, jobGB, memoryLines, memoryShort, noteBig, plan, readFirst, readTickets, recentCrashes, statusLines, nobodyNamed } from './turnstile.mjs';
 import { openAt, parseBoxes } from './crash-boxes.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -107,6 +107,13 @@ try {
   cli('first', 'sim');
   check('first --clear takes it away', cli('first', '--clear').status === 0 && readFirst(q) === null);
   check('first with no name is refused', cli('first', '--only').status === 2);
+  const at = (session, label) => [{ pid: 1, session, label }];
+  check('a name a job has is not warned about, by its start too', nobodyNamed({ session: 'f4930' }, at('f4930939-92a3', 'x.gd')) === null && nobodyNamed({ session: 'tools' }, at('tools', 'copy build')) === null);
+  const wrong = nobodyNamed({ session: 'f4930939', only: true }, at('tools', 'copy build'));
+  check('a name no job has is warned about, with the names there are and, with --only, that nothing starts', /no job waiting or running is under "f4930939"/.test(wrong) && /NOTHING STARTS/.test(wrong) && /tools \(copy build\)/.test(wrong) && !/NOTHING/.test(nobodyNamed({ session: 'x' }, [])), wrong);
+  const named = cli('first', 'nobody-here');
+  check('from the command line it is set all the same, and warned', named.status === 0 && /WARNING: no job/.test(named.stdout) && readFirst(q) !== null, named.stdout);
+  cli('first', '--clear');
 
   // ---- short of memory, the next of it goes by the line: real waiting processes, a figure for the free memory that is changed under them
   {
