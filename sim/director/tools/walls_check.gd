@@ -279,10 +279,12 @@ func _w3() -> void:
 	var found: bool = false
 	var good: bool = true
 	var said: String = "no building across the line"
-	if not list.is_empty():
-		var w: Array = list[list.size() - 1]
+	list.reverse()   # the tallest that has open ground before it: a player who stands in the next house has no open place to give
+	var at: float = -DirHorde._crowdR() * 0.5
+	var w: Array = _pick(S, list, [[at, 0.0], [at, DirHorde._crowdY()]])
+	if not w.is_empty():
 		var P = S.fighters[0]
-		_ground(S, P, float(w[1]) - DirHorde._crowdR() * 0.5)
+		_ground(S, P, float(w[1]) + at)
 		var step: float = float(DirWalls.cfg().placeStepDeg) * SimMathx.PI / 180.0
 		for n in range(72):
 			var ph: float = float(n) * SimMathx.PI / 36.0
