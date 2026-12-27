@@ -661,11 +661,13 @@ static func _waiting(S: SimState, f) -> void:
 		return
 	if not _cant(S, f) and not (swept and _planned(S, f)):
 		_s(f, ST_BUF, 0)
-		if (b & RECOV) != 0 and age > int(cfg().flickKeep.get("recoverTicks", 20)):
+		if (b & RECOV) != 0 and age > SimSkid.keepLife(S, f, int(cfg().flickKeep.get("recoverTicks", 20))):   # (longer for a skid's dig and get-up)
 			SimFx.cue(S, f, "stick_refused", NAMES[d], "recovering")   # made early in his flight: too old to be his first blow out (ruling 1)
 			return
 		if not swept or f.input.rsHeld:
+			keptOver = DirBrawl.keptOver(S, f, S.tick - age)   # (made before a way out of a skid gave control: from far off it flies in, where a fresh flick taunts)
 			_go(S, f, d, ((b >> 3) & 511) - 1, swept and not keepOn())   # (a swept hold goes only if he's still holding it, and quietly: its press was told; with flickKeep it wasn't)
+			keptOver = false
 			if swept:
 				_s(f, ST_RL, _g(f, ST_RL) | RL_SWEPT)
 		elif keepOn():
@@ -735,6 +737,7 @@ static func _bufTicks() -> int:
 
 
 static var asking: bool = false       # not state: true while _go asks for its request (DirBrawl.moveRefused then stays quiet)
+static var keptOver: bool = false     # not state: ... and that press was kept over a way out of a skid (DirBrawl.keptOver)
 static var askRefused: bool = false   # not state: ... and the first move refused it
 
 

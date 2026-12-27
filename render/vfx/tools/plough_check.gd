@@ -9,6 +9,7 @@ func _run() -> void:
 	SimHorde.on_ = false
 	_plough_rows()
 	_turn_rows()
+	_jet_rows()
 	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
 	quit(0 if fails == 0 else 1)
 
@@ -327,3 +328,66 @@ func _muted_rows(S: SimState) -> void:
 	_check(dug_on[0] < dug_off[0] and dug_on[1] == 0 and dug_on[2] == 0, "one that ploughs still has the smaller cloud at the touch and none at the end or the stop (%s, switched off %s)" % [str(dug_on), str(dug_off)])
 	VfxPlough.cfg()["enabled"] = was
 	S.fighters.resize(had)
+## The two jets from a digging fighter's hands.
+func _jet_rows() -> void:
+	print("earth from the hands of a fighter digging in")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 6)
+	var bh: float = VfxSkidSteps.BH
+	var k: Dictionary = VfxPlough.cfg()["hands"]
+	var was: bool = k["enabled"]
+	var x0: float = SimWrap.wrap(2250.0 * SimConst.PS)
+	var f = S.fighters[0]
+	var wrote: Array = [0]
+	# a slide at 2,000 with or without a dig; the hands stand where Animation had them on a real throw
+	var slide := func(on: bool, dig: bool, ticks: int, pl: VfxPlough) -> Array:
+		k["enabled"] = on
+		pl.look_over = "soil"
+		pl.hands_over = func(_S, g): return [[SimWrap.wrap(g.x + 37.0), g.z], [SimWrap.wrap(g.x + 6.0), g.z]]
+		f.state = "launched"
+		f.launchTier = 3.0
+		f.slideFeet = false
+		f.skd = SimState.SkidState.new()
+		f.skd.dig = dig
+		var new: Array = []
+		for t in range(ticks):
+			f.slide = 2000.0
+			f.vx = 2000.0
+			f.x = SimWrap.wrap(x0 + float(t) * 2000.0 / 60.0)
+			var had: String = str(SimHash.stateHash(S).gameplay)
+			pl.step(S)
+			if str(SimHash.stateHash(S).gameplay) != had:
+				wrote[0] += 1
+			for q in pl.pieces:
+				if q.jet and q.born == pl.tick:
+					new.append([q, SimWrap.sdx(f.x, q.x0)])
+		return new
+	var make := func() -> VfxPlough:
+		var pl := VfxPlough.new()
+		pl.reset(3)
+		return pl
+	var off: Array = slide.call(false, true, 30, make.call())
+	var idle: Array = slide.call(true, false, 30, make.call())
+	var pool: VfxPlough = make.call()
+	var dug: Array = slide.call(true, true, 30, pool)
+	_check(off.is_empty() and idle.is_empty() and dug.size() >= 60, "only with the switch on and the hands dug in: %d, %d, %d pieces in half a second" % [off.size(), idle.size(), dug.size()])
+	var from: Array = dug.map(func(e): return e[1])
+	_check(not from.is_empty() and from.min() >= 6.0 - 2000.0 / 60.0 - 1.0 and from.max() <= 38.0, "they leave from the hands, or the stretch a hand swept this tick (%.0f to %.0f units from the body)" % [from.min() if not from.is_empty() else 0.0, from.max() if not from.is_empty() else 0.0])
+	var back: int = dug.filter(func(e): return SimWrap.sdx(e[0].x0, e[0].x1) < 2000.0 * e[0].air).size()
+	var high: Array = dug.map(func(e): return e[0].up / bh)
+	_check(back == dug.size() and not high.is_empty() and high.max() <= float(k["up_bh"][1]) + 0.001, "they fall back along the slide, and stay low (%.2f body heights at most)" % (high.max() if not high.is_empty() else 0.0))
+	f.skd.dig = false
+	var life: int = int(ceil(float(k["air_s"][1]) * 60.0)) + int(k["linger_ticks"]) + 1
+	for t in range(life):
+		pool.step(S)
+	_check(pool.pieces.filter(func(q): return q.jet).is_empty(), "and are gone %d ticks after the hands come up" % life)
+	var full: VfxPlough = make.call()
+	for i in range(int(VfxPlough.cfg()["cap"])):
+		var q := VfxPlough.Piece.new()
+		q.air = 100.0
+		full.pieces.append(q)
+	slide.call(true, true, 30, full)
+	_check(full.jets_made > 0 and full.pieces.size() <= int(VfxPlough.cfg()["cap"]), "with the pool full the oldest go first, as ever: %d held of %d at most" % [full.pieces.size(), int(VfxPlough.cfg()["cap"])])
+	_check(wrote[0] == 0, "the jets write nothing the sim hashes")
+	k["enabled"] = was
+	f.skd = null

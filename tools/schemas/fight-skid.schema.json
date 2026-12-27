@@ -1,0 +1,146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-skid",
+  "title": "fight-skid (schema \"fight.skid/1\")",
+  "description": "data/fight/skid.json: the skid's ways out (docs/design/the-skid.md; docs/architecture/skid-ways.md). Version field: schema. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": ["schema", "enabled", "ways", "takeOff", "stamina", "tumble"],
+  "properties": {
+    "schema": { "const": "fight.skid/1" },
+    "enabled": { "type": "boolean" },
+    "ways": {
+      "type": "object",
+      "required": ["enabled", "graceTicks", "waits", "dig", "getUp", "fall", "keep"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "graceTicks": { "type": "integer", "minimum": 0 },
+        "waits": {
+          "type": "object",
+          "required": ["window", "ploughBh", "thrower", "throwerMaxT"],
+          "properties": {
+            "window": {
+              "type": "object",
+              "required": ["minTicks", "maxTicks", "lowPower", "fullPower"],
+              "properties": {
+                "minTicks": { "type": "integer", "minimum": 0 },
+                "maxTicks": { "type": "integer", "minimum": 0 },
+                "lowPower": { "type": "number", "minimum": 0, "maximum": 1 },
+                "fullPower": { "type": "number", "minimum": 0, "maximum": 2 }
+              },
+              "patternProperties": { "^_": true },
+              "additionalProperties": false
+            },
+            "ploughBh": { "type": "number", "minimum": 0, "maximum": 1000 },
+            "thrower": { "enum": ["blow", "free"] },
+            "throwerMaxT": { "type": "integer", "minimum": 0, "maximum": 1000 }
+          },
+          "patternProperties": { "^_": true },
+          "additionalProperties": false
+        },
+        "dig": {
+          "type": "object",
+          "required": ["grip", "noEnergyShare"],
+          "properties": {
+            "grip": { "type": "number", "minimum": 1, "maximum": 5 },
+            "noEnergyShare": { "type": "number", "minimum": 0, "maximum": 1 }
+          },
+          "patternProperties": { "^_": true },
+          "additionalProperties": false
+        },
+        "getUp": {
+          "type": "object",
+          "required": ["speed", "hurtLegSpeed", "alwaysBelow", "stopTicks"],
+          "properties": {
+            "speed": { "type": "number", "minimum": 1 },
+            "hurtLegSpeed": { "type": "number", "minimum": 1 },
+            "alwaysBelow": { "type": "number", "minimum": 0 },
+            "stopTicks": { "type": "integer", "minimum": 1 }
+          },
+          "patternProperties": { "^_": true },
+          "additionalProperties": false
+        },
+        "fall": {
+          "type": "object",
+          "required": ["upToMul", "ticks", "forgiveTicks"],
+          "properties": {
+            "upToMul": { "type": "number", "minimum": 0, "maximum": 10 },
+            "ticks": { "type": "integer", "minimum": 1 },
+            "forgiveTicks": { "type": "integer", "minimum": 0 }
+          },
+          "patternProperties": { "^_": true },
+          "additionalProperties": false
+        },
+        "keep": {
+          "type": "object",
+          "required": ["digTicks"],
+          "properties": { "digTicks": { "type": "integer", "minimum": 0 } },
+          "patternProperties": { "^_": true },
+          "additionalProperties": false
+        }
+      },
+      "patternProperties": { "^_": true },
+      "additionalProperties": false
+    },
+    "takeOff": {
+      "type": "object",
+      "required": ["enabled", "speed", "stickDeg", "stickMin", "leaveTick", "riseBh", "riseTick", "flyTicks", "bendDeg"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "speed": { "type": "number", "minimum": 1 },
+        "stickDeg": { "type": "number", "minimum": 0, "maximum": 89 },
+        "stickMin": { "type": "number", "minimum": 0, "maximum": 1 },
+        "leaveTick": { "type": "integer", "minimum": 1 },
+        "riseBh": { "type": "number", "minimum": 0, "maximum": 100 },
+        "riseTick": { "type": "integer", "minimum": 1 },
+        "flyTicks": { "type": "integer", "minimum": 1 },
+        "bendDeg": { "type": "number", "minimum": 0, "maximum": 90 }
+      },
+      "patternProperties": { "^_": true },
+      "additionalProperties": false
+    },
+    "stamina": {
+      "type": "object",
+      "required": ["enabled", "takeOffPrice", "getUpDiv", "halfShare", "takeOffHalfAt", "getUpHalfAt", "fallShare"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "takeOffPrice": {
+          "type": "object",
+          "required": ["low", "lowTouch", "high", "highTouch"],
+          "properties": {
+            "low": { "type": "number", "minimum": 0, "maximum": 100 },
+            "lowTouch": { "type": "number", "minimum": 0 },
+            "high": { "type": "number", "minimum": 0, "maximum": 100 },
+            "highTouch": { "type": "number", "minimum": 0 }
+          },
+          "patternProperties": { "^_": true },
+          "additionalProperties": false
+        },
+        "getUpDiv": { "type": "number", "minimum": 1 },
+        "halfShare": { "type": "number", "minimum": 0, "maximum": 1 },
+        "takeOffHalfAt": { "type": "number", "minimum": 0 },
+        "getUpHalfAt": { "type": "number", "minimum": 0 },
+        "fallShare": { "type": "number", "minimum": 0, "maximum": 1 }
+      },
+      "patternProperties": { "^_": true },
+      "additionalProperties": false
+    },
+    "tumble": {
+      "type": "object",
+      "required": ["enabled", "knock", "hurtLimbKnock", "touchDeg", "ticks", "hitTicks", "everyTicks", "minSpeed"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "knock": { "type": "number", "minimum": 0 },
+        "hurtLimbKnock": { "type": "number", "minimum": 0 },
+        "touchDeg": { "type": "number", "minimum": 0, "maximum": 90 },
+        "ticks": { "type": "integer", "minimum": 1 },
+        "hitTicks": { "type": "array", "minItems": 2, "maxItems": 2, "items": { "type": "integer", "minimum": 1 } },
+        "everyTicks": { "type": "integer", "minimum": 1 },
+        "minSpeed": { "type": "number", "minimum": 0 }
+      },
+      "patternProperties": { "^_": true },
+      "additionalProperties": false
+    }
+  },
+  "patternProperties": { "^_": true },
+  "additionalProperties": false
+}

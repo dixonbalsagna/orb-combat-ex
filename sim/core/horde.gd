@@ -274,6 +274,10 @@ static func _swap(S: SimState, a: int, b: int) -> void:
 	var key: String = f.keys
 	f.keys = g.keys
 	g.keys = key
+	for h in S.fighters:   # who each flight has struck (sim/core/bodyhit.gd) follows the bodies
+		var ha: int = (h.hitBits >> a) & 1
+		var hb: int = (h.hitBits >> b) & 1
+		h.hitBits = (h.hitBits & ~((1 << a) | (1 << b))) | (ha << b) | (hb << a)
 	var m: PackedInt32Array = S.horde.mark
 	var t: int = m[a]
 	m[a] = m[b]
@@ -330,9 +334,13 @@ static func _bodySetups(S: SimState, f, v2: bool, assist: int) -> void:
 	f.brk = SimState.BrakeState.new() if S.brakeOn else null
 	if f.brk != null:
 		f.brk.n = f.launchN
+	f.skd = SimState.SkidState.new() if S.skidOn else null   # (SimSkid.setup's; the pack's stays idle)
+	if f.skd != null:
+		f.skd.n = f.launchN
 	f.fle = SimState.FleeState.new() if S.fleeOn else null   # (SimFlee.setup's: a fresh body's wind is full)
 	if f.fle != null:
 		f.fle.wind = SimFlee.windMax
+	f.stm = SimFlee.newMeter() if S.staminaOn else null   # (SimSkid.setup's)
 	f.wel = SimState.WellState.new() if S.wellOn else null   # (SimWell.setup's)
 	f.kik = SimState.KickState.new() if S.kickOn else null
 	f.form = SimState.FormState.new() if S.formsOn else null

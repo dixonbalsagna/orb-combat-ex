@@ -332,7 +332,7 @@ func step_skid(S: SimState) -> void:
 			debris.chunk(f.x, WorldTerrain.groundY(S, f.x) + 4.0, f.z + 6.0, -dirx * debris._rd.range_(60.0, 380.0) * s, debris._rd.range_(120.0, 450.0) * s, sz, debris._rd.range_(0.8, 1.5), tones, 2, 12.0)
 			contact_made += 1
 			_bfx(S, "skid_tick", f.x, WorldTerrain.groundY(S, f.x) + 4.0, f.z + 6.0, dirx, s, i)
-			if _skid_n[i] % maxi(int(p("skid", "dust_every")), 1) == 0:
+			if not VfxVapour.dust_on() and _skid_n[i] % maxi(int(p("skid", "dust_every")), 1) == 0:      # the dust trail (vapour.gd) is in its place
 				debris.dust_puff(biome, f.x, WorldTerrain.groundY(S, f.x) + 6.0, f.z + 10.0, -dirx * debris._rd.range_(40.0, 200.0), debris._rd.range_(20.0, 90.0), 36.0, 80.0, debris._rd.range_(1.0, 1.8))
 				contact_made += 1
 

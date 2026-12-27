@@ -223,7 +223,7 @@ static func takes(S: SimState, A, kind: String) -> bool:
 	if d < float(c.band.minBh) or d > float(c.band.maxBh):
 		return false   # in reach the same buttons are the step strike and its family; further out, the piloted charge
 	if S.dirS.ex != null or S.game.ko != null or (A.state != "free" and A.state != "charging") or A.stunTicks > 0 or DirBands.pending(A) \
-			or D.hidden or D.state == "launched" or D.state == "down" or D.state == "dropped" or zipping(D) or DirBury.safe(S, D):
+			or D.hidden or D.state == "launched" or D.state == "down" or D.state == "dropped" or zipping(D) or DirBury.safe(S, D) or DirHands.off(S, D):
 		_cue(S, A, "press_ack", "zip_refused", DirBrawl._cell(kind)).n = S.tick
 		return true
 	var heavy: bool = kind == "heavy"
@@ -266,7 +266,7 @@ static func _fsTakes(S: SimState, A, kind: String, big: bool) -> bool:
 	if S.game.ko != null or DirBrawl.exOf(S) != null or (A.state != "free" and A.state != "charging") or A.stunTicks > 0 or DirBands.pending(A):
 		_refused(S, A, kind, "stunned" if A.stunTicks > 0 else "busy")
 		return true
-	if D.hidden or D.state == "launched" or D.state == "down" or D.state == "dropped" or zipping(D) or DirBury.safe(S, D):
+	if D.hidden or D.state == "launched" or D.state == "down" or D.state == "dropped" or zipping(D) or DirBury.safe(S, D) or DirHands.off(S, D):
 		_cue(S, A, "press_ack", "zip_refused", DirBrawl._cell(kind)).n = S.tick
 		return true
 	var btn: int = BIGK if big else (2 if kind == "heavy" else 1)
@@ -304,7 +304,7 @@ static func fromBrawl(S: SimState, f, kind: String) -> int:
 		return 0
 	var D = DirBrawl.rivalOf(S, f)
 	var d: float = DirBands.dist(f, D) / BH
-	if D.hidden or DirBury.safe(S, D) or D.state == "launched" or D.state == "down" or D.state == "dropped" or d > float(fc.rangeBh[1]):
+	if D.hidden or DirBury.safe(S, D) or DirHands.off(S, D) or D.state == "launched" or D.state == "down" or D.state == "dropped" or d > float(fc.rangeBh[1]):
 		return 0
 	var btn: int = BIGK if big else (2 if kind == "heavy" else 1)
 	if f.ki + _refund(f) < _price(btn, d, _nextLink(S, f)):
@@ -424,7 +424,7 @@ static func _chain(S: SimState, f) -> void:
 	var kind: String = ["", "light", "heavy", "sig"][btn]
 	var d: float = DirBands.dist(f, D) / BH
 	if d > float(fc.rangeBh[1]) or DirBrawl.exOf(S) != null or S.game.ko != null or f.state != "free" or f.stunTicks > 0 \
-			or D.hidden or D.state == "launched" or D.state == "down" or D.state == "dropped" or zipping(D) or DirBury.safe(S, D):
+			or D.hidden or D.state == "launched" or D.state == "down" or D.state == "dropped" or zipping(D) or DirBury.safe(S, D) or DirHands.off(S, D):
 		_cue(S, f, "press_ack", "zip_refused", DirBrawl._cell(kind)).n = S.tick
 		return
 	var ln: int = _g(f, F_LINK) + 1

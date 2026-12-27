@@ -90,6 +90,9 @@ var sprint_override: bool = false   # a host-side gesture held a sprint (the tou
 var _mode: int = 0
 var _mode_t: int = -1000
 var _auto_mode: bool = false
+var _let_go: bool = false     # the brake button came off since the last step taken (the intent's brakeLetGo, one tick)
+var send: int = -2            # SimSkid.sendOf this slot's fighter, told by the host each tick: the send's number, -1 not sent; -2 never told
+var _tog_send: Dictionary = {}     # brake control toggled on -> the send that was running then (-1 none), read at the first build that sees it
 var _mode_t0: int = 0
 var _mode_latch: int = 0            # the latched mode of the toggle and hybrid styles
 var _edge_t0: int = -1              # the layout tick the oldest unconsumed edge was pressed at, -1 for none (the `waited` field)
@@ -438,6 +441,8 @@ func release_all() -> void:
 	_push_last = Vector2.ZERO
 	_push_tick = -1000
 	_special_edge = 0
+	_let_go = false
+	_tog_send.clear()
 	_stick = Vector2.ZERO
 	_rs = Vector2.ZERO
 	_peak_rs = Vector2.ZERO
@@ -521,7 +526,7 @@ func set_charges_off(on: bool) -> void:
 
 
 ## The host's word, each tick, that this slot's fighter is sent (launched). It reads sim state and changes only the intent the layout builds,
-## which is recorded: a replay carries the bit it made. Only a Simple slot and only with `switches.airBrakeGuard` on (SimStance.air_brake_mask).
+## which is recorded: a replay carries the bit it made (SimStance.air_brake_mask, switches.airBrakeGuard and airBrakeOverCharge).
 func set_sent(on: bool) -> void:
 	sent = on
 
@@ -615,9 +620,10 @@ func _press(c: String) -> bool:
 	if _tog_on(c):
 		if _tog_down.get(c, false):
 			_tog_down.erase(c)
-			_real_release(c)   # the stop press: the release a held button would have made now
+			_finger_release(c)   # the stop press: the release a held button would have made now
 			return true
 		_tog_down[c] = true
+		_tog_send.erase(c)
 	return _real_press(c)
 
 
@@ -636,7 +642,27 @@ func _release(c: String) -> void:
 		return
 	if _tog_down.get(c, false):
 		return
+	_finger_release(c)
+
+
+## The control of the air brake and the skid: the dodge control (LT, Space, Period), or Guard on a Simple slot.
+func _brake_action() -> String:
+	return "guard" if _auto_mode else "dodge"
+
+
+## A transformation's button: on a chord now, or was until the other finger came off (it stays one until it is pressed again).
+func _part_of_chord(c: String) -> bool:
+	return _in_chord(c) or bool(_chorded.get(c, false))
+
+
+## The player's own finger (or, on a toggle, the second press) lets a control go. If it was the brake's button, and no other brake button is still held, this is the skid's let-go (docs/controls/brake-let-go.md).
+## Every other way a hold ends (release_all for a lost pad or lost focus, a transformation's chord, a change of hold style) goes through _real_release alone and is never one.
+func _finger_release(c: String) -> void:
+	var act: String = _brake_action()
+	var was: bool = _held.get(act, []).has(c) and not _part_of_chord(c)
 	_real_release(c)
+	if was and not _is_down(act) and SimInputData.skid_signals_on():
+		_let_go = true
 
 
 func _real_press(c: String) -> bool:
@@ -1185,7 +1211,12 @@ func build() -> SimIntent:
 	i.guardPress = i.guardPress and (mask & SimStance.DEFENSIVE) != 0
 	sprinting = sprinting and (mask & SimStance.MANOEUVRE) != 0
 	i.sprint = sprinting
-	i.stanceMask = SimStance.air_brake_mask(mask, sent, _auto_mode)   # a Simple slot's Guard held while sent is the brake's bit (switch, off)
+	i.stanceMask = SimStance.air_brake_mask(mask, sent, _auto_mode, on_now | for_mask)   # sent: the brake's button held is the brake's bit, over RT and, on a Simple slot, from Guard
+	i.brakeLetGo = _let_go
+	for c in _held.get(_brake_action(), []):
+		if _tog_down.get(c, false) and not _tog_send.has(c):
+			_tog_send[c] = send
+	i.brakeHeld = SimInputData.skid_signals_on() and _is_down(_brake_action())   # the finger on the brake's button (or its toggle on), whatever else is held
 	if not _auto_mode:
 		i.mode = 1 if ((mode_on or _armed.has(SimStance.ENERGY)) and (mask & SimStance.ENERGY) != 0) else 0   # an armed one-shot energy stance makes the next blow energy
 	if rs_on:
@@ -1540,6 +1571,61 @@ func resume() -> void:
 		_atk[c]["t0"] = live
 
 
+## The host's word, each tick: SimSkid.sendOf this slot's fighter. A throw switches off a brake toggle that was on before it, with no
+## let-go, so the first press after it digs and the second lets go (GD, 23 December). One toggled on during this send stays.
+func set_send(n: int) -> void:
+	send = n
+	if n < 0 or not SimInputData.skid_signals_on():
+		return
+	for c in _tog_send.keys():
+		if int(_tog_send[c]) != n and _tog_down.get(c, false):
+			_tog_down.erase(c)
+			_tog_send.erase(c)
+			_stance_press_t[SimStance.DEFENSIVE if _brake_action() == "guard" else SimStance.MANOEUVRE] = -1000   # not a tap: arms nothing
+			_real_release(str(c))   # not _finger_release: the throw did it, so it is no let-go
+
+
+## A pause, a lost window or an unplugged pad lets every button go. For a thrown fighter the brake's button is read again from the finger when the game goes on (SimInputHub, docs/controls/brake-let-go.md):
+## brake_holds says what was held, before the release_all, and take_up_brake holds one again, with no press edge, if the finger is still on it or it was a toggle that was on.
+func brake_holds() -> Array:
+	var out: Array = []
+	for c in _held.get(_brake_action(), []):
+		if not _part_of_chord(c):
+			out.append({"c": c, "toggled": bool(_tog_down.get(c, false)), "send": int(_tog_send.get(c, send))})
+	return out
+
+
+func take_up_brake(c: String, finger: bool, toggled: bool, began: int) -> void:
+	var act: String = _brake_action()
+	toggled = toggled and _tog_on(c)   # the style may have gone back to "hold" in the settings
+	var bound: bool = false   # a remap during the pause may have moved the control to something else
+	for b in _single.get(c, []):
+		bound = bound or (b["layer"] == null and b["gesture"] == null and str(b["action"]) == act)
+	if _down.get(c, false) or not bound or not (finger or toggled):
+		return
+	_down[c] = true
+	_as[c] = "base"
+	_last_as[c] = "base"
+	_press_tick[c] = tick
+	_hold_add(act, c)
+	_phys[c] = finger
+	_analog_down[c] = finger   # a trigger still pulled sends no new press
+	if toggled:
+		_tog_down[c] = true
+		_tog_send[c] = began   # the same toggle as before the pause
+	_dodge_t0 = tick
+	_stance_press_t[SimStance.DEFENSIVE if act == "guard" else SimStance.MANOEUVRE] = tick
+
+
+## The skid's let-go, taken back: a gesture that presses and releases a brake control in one go (touch's flick) is not a finger coming off the brake.
+func drop_let_go(was: bool) -> void:
+	_let_go = was
+
+
+func let_go_waiting() -> bool:
+	return _let_go
+
+
 ## SimCore.step took the intent (it does not on a hit-stop tick): the edges are spent.
 func consumed() -> void:
 	live += 1
@@ -1556,6 +1642,7 @@ func _clear_edges() -> void:
 	_aedge.clear()
 	_tedge.clear()
 	_special_edge = 0
+	_let_go = false
 	_edge_t0 = -1
 	_attack_new = false
 	_other_new = false

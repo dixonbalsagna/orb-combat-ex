@@ -225,6 +225,8 @@ var _lc_t: Array = [0.0, 0.0]         # legend_clear: seconds the place it would
 var _lc_want: Array = [INF, INF]       # legend_clear: that place (as _lc_dx), INF when there is none
 var _lc_dx: Array = [0.0, 0.0]        # legend_clear: how far this player's legend has moved toward the middle to get off a body (0: at home)
 var _lc_hide: Array = [false, false]  # legend_clear: cut for a body, so it is not drawn
+var _lc_col: Array = [0, 1]           # which column each player's list stands in: their own, or in a split the one on their half
+var _lc_low: Array = [true, true]      # the one-row list of a thrown player: at the foot of that column, under the ground they slide on (false: a body is there, so it took the top)
 var _lc_frame: Array = [-9, -9]       # legend_clear: the HUD frame it was last asked about; after a gap nothing of it was on the screen, so it takes its place at once
 var _lc_yield: Array = [false, false]   # lists_apart: this player's list is kept back while it would lie on the other's
 var _lc_yield_t: Array = [0.0, 0.0]     # lists_apart: seconds the two have been clear of each other
@@ -292,6 +294,10 @@ var _menu_page_t0 := -99.0            # the HUD clock when the page last changed
 const START_GUARD := 1.0               # seconds the setup page must have been up before a Start press counts (the testers' package; Legal RL-410: the press that chose the mode, a held button or a repeat must not start a match)
 var _menu_cfg: Dictionary = {}
 var _menu_mid := false                # the menu was opened mid-match (from the pause menu): Back returns to the match
+var _pm_pick := false                  # the match-over card shows the fighter pick (features.json rematch_card)
+var _card_pair: Array = []             # the next match's two fighters as the card stands: [player one's, player two's] (on two PCs: [the host's, the friend's])
+var _card_note := ""                   # a line on the card: two players' fighters swapped
+var _card_swap_at: float = -1.0        # a network match began by a swap: the HUD clock to say so at (-1: nothing to say)
 var _menu_last_cfg: Dictionary = {}   # what Start last sent (Play again sends it again)
 ## Pick your ground (docs/ui/pick-your-ground.md): on only with World's switch, and only when the host says which planet the menu's choices make.
 var planet_fn: Callable = Callable()   # (the menu's choices) -> the planet they make, as setup keys {planet, planetGen, touch, planetSize}: the host's planet_part
@@ -760,6 +766,11 @@ func _advance(dt: float) -> void:
 		# Anything opened from the card is finished first, so the game is not let go from under it.
 		if _pm_open and _pm_over and _pm_ended_seen and not (_set_open or _fb_open or _howto_open or _rm_open):
 			_pm_close("resume")
+	if _card_swap_at >= 0.0 and _ut >= _card_swap_at and not (is_loading() or _pm_open or hub.match_over):
+		_card_swap_at = -1.0
+		var me: UiFighterModel = hub.model(_lan_slot())
+		if me != null:
+			hub.say(me, UiData.t("prompt.card_swapped"), 5.0)
 	var want_lb: bool = hub.mode == UiEventHub.Mode.CINEMATIC
 	# The letterbox bars and the HUD they take away are blocks of tens of thousands of px: once in, they hold LETTERBOX_HOLD seconds; once out, LETTERBOX_REST before the next.
 	if want_lb != _lb_on:
@@ -837,7 +848,72 @@ func _share_on() -> bool:
 	return UiData.feature("split_fit") and float(_split.get("share", 0.0)) > 0.0
 
 
+const PLATES_SETTLE := 0.3           # plates_own_half: the split must have said the same this long
+const PLATES_APART := 1.0            # ... and the last change be at least this old
+var _plates_rode := false            # the columns are placed by the split (so they go back to the seats when that ends)
+var _plates_held := 0.0
+var _plates_since := PLATES_APART
+var _plates_t := 0.0                 # the match clock last seen: it goes back when a new match starts
+
+
+## plates_own_half (needs legend_own_half): for two people against each other, each player's column (the plate with its cards and speech lines) stands on their half of a split.
+func _plates_ride() -> bool:
+	return UiData.feature("plates_own_half") and UiData.feature("legend_own_half") and hub.models.size() == 2 and hub.horde.is_empty() and _humans() >= 2 and not layout.touch_ui and not layout.portrait
+
+
+## 1 when the columns should stand swapped, 0 when by seat, -1 when the picture does not say: one picture, a split on its way, or halves so nearly one above the other that no trade puts both plates right.
+func _plates_goal() -> int:
+	if float(_split.get("sep", 0.0)) < 0.99 or not _split.get("n") is Vector2 or not _split.get("c") is Vector2:
+		return -1
+	var n: Vector2 = _split["n"]
+	var c: Vector2 = _split["c"]
+	var at_left: float = ((layout.plate[1 if _swapped else 0] as Rect2).get_center() - c).dot(n)   # below zero: player one's half
+	var at_right: float = ((layout.plate[0 if _swapped else 1] as Rect2).get_center() - c).dot(n)
+	if at_left < 0.0 and at_right > 0.0:
+		return 0
+	return 1 if at_left > 0.0 and at_right < 0.0 else -1
+
+
+## One cut: the columns change owners and nothing moves but what belongs to a player. The lists and marks already stand on their halves, so their column's number changes with it.
+func _plates_set(swapped: bool) -> void:
+	if swapped == _swapped:
+		return
+	_swapped = swapped
+	_swap_fade = 1.0
+	for s in 2:
+		_lc_col[s] = 1 - int(_lc_col[s])
+		_row_col[s] = 1 - int(_row_col[s])
+	_relayout()
+
+
+func _step_plates(dt: float) -> void:
+	_plates_rode = true
+	if dt <= 0.0:
+		return
+	_plates_since += dt
+	var goal: int = _plates_goal()
+	if goal < 0 or (goal == 1) == _swapped:
+		_plates_held = 0.0   # in one picture they stay where the last split left them
+		return
+	_plates_held += dt
+	if _plates_held < PLATES_SETTLE - 0.0001 or _plates_since < PLATES_APART - 0.0001 or hub.sim_paused or hub.intro_active or (hub.models[0] as UiFighterModel).frozen:
+		return
+	_plates_set(goal == 1)
+	_plates_held = 0.0
+	_plates_since = 0.0
+
+
 func _step_swap(dt: float) -> void:
+	var ride: bool = _plates_ride()
+	if _plates_rode and (not ride or hub.t_now < _plates_t):   # switched off, or a new match: by seat again, in one cut
+		_plates_set(false)
+		_plates_rode = false
+		_plates_held = 0.0
+		_plates_since = PLATES_APART
+	_plates_t = hub.t_now
+	if ride:
+		_step_plates(dt)
+		return
 	if (str(opts["hud_sides"]) == "follow" or _share_on()) and _humans() < 2:   # split_fit: the plates ride their pane
 		var side: int = _fighters_side()
 		if side < 0 or (side == 1) == _side_goal:
@@ -1243,8 +1319,10 @@ func _update_layers() -> void:
 				if not (ea.is_empty() and UiData.feature("minimal_hud")):   # the label over the head is cut under minimal_hud; the arrow at the screen's edge (the fighter is off screen) is not
 					you_sig.append([m.slot, m.you_label, int(ap.x * 0.5), int(ap.y * 0.5), int(float(an.get("h", 0.0)) * 0.5), int(float(yk["a"]) * 10.0), bool(an.get("visible", true)), bool(yk["compact"]), m.aura.to_html(false), int((ea.get("pos", Vector2.ZERO) as Vector2).x * 0.5), int((ea.get("pos", Vector2.ZERO) as Vector2).y * 0.5)])
 			_quiet_step(m)
+			if not m.ai:
+				_legend_place(m)   # whether or not the list is up: the marks over it stand in the same column
 			var covered: bool = (UiData.feature("legend_clear") and ha > 0.01 and _legend_covers(m)) or _quiet_takes(m, _box_list[clampi(m.slot, 0, 1)])   # a body is under the legend: it is not drawn (a clean cut, never a dissolve)
-			var lsig = null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) + [int(_lc_dx[clampi(m.slot, 0, 1)])] if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null
+			var lsig = null if covered or _remote(m.slot) or hub.horde_away(m.slot) else UiHints.sig(m, ha, UiHints.preset_id(m, _o()), UiHints.energy_style(m, _o()), bool(opts["reduced_motion"]), _legend_compact(m), UiHints.styles(m, _o())) + [int(_lc_dx[clampi(m.slot, 0, 1)]), int(_lc_col[clampi(m.slot, 0, 1)]), _legend_rect(m).position.round()] if (ha > 0.01 and layout.hints[m.slot].size.y > 0.0) else null
 			if m.slot < 2:
 				list_sig[m.slot] = lsig
 			else:
@@ -1267,12 +1345,14 @@ func _update_layers() -> void:
 	for m in hub.models:
 		if m.slot < _l_prompts.size():
 			_prompt_give_way(m, touch_on)
-			var under_list: bool = (_l_hints[m.slot] as UiLayer).sig != null and layout.hints[m.slot].intersects(layout.prompts[m.slot])   # the lifted list takes the row's spot and names the same buttons
-			var row_cut: bool = under_list or _row_out[m.slot] or _remote(m.slot) or hub.horde_away(m.slot) or layout.prompts[m.slot].size.y <= 0.0 or (m.slot == 1 and not _join_note.is_empty()) or m.ai
+			var list_col: int = int(_lc_col[m.slot]) if m.slot < 2 else m.slot
+			var row_col: int = _marks_col(m.slot)
+			var under_list: bool = (_l_hints[m.slot] as UiLayer).sig != null and layout.hints[list_col].intersects(layout.prompts[row_col])   # the lifted list takes the row's spot and names the same buttons
+			var row_cut: bool = under_list or _row_out[m.slot] or _remote(m.slot) or hub.horde_away(m.slot) or layout.prompts[row_col].size.y <= 0.0 or (m.slot == 1 and not _join_note.is_empty()) or m.ai
 			var row_want: bool = not row_cut and UiPrompts.has_content(m, prompts_on, touch_on) and not bool(_quiet_on[clampi(m.slot, 0, 1)])
 			if bool(_quiet_on[clampi(m.slot, 0, 1)]) and not hub.tug.is_empty() and str(hub.tug.get("end", "")) == "":
 				row_cut = true   # a beam struggle: at once
-			_row_gate(m, UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) if row_want else null, row_cut)
+			_row_gate(m, UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) + [row_col] if row_want else null, row_cut)
 		_l_pause.update_sig([layout.pause_btn, layout.touch_ui] if layout.pause_btn.size.y > 0.0 else null)
 	_update_form(reduced)
 	_update_launch()
@@ -1859,6 +1939,10 @@ func _quiet_step(m: UiFighterModel) -> void:
 	var s: int = clampi(m.slot, 0, 1)
 	if not UiData.feature("legend_quiet"):
 		_quiet_on[s] = false
+		return
+	if m.skid != "" or m.practice:
+		_quiet_on[s] = false   # the one row that works now stays up
+		_quiet_t[s] = 0.0
 		return
 	if not m.beat_rows.is_empty():
 		_quiet_on[s] = false   # one of the first beam struggles of a match: the clash rows (what to press on the beat) stay up for the whole struggle, before the rule below
@@ -2708,6 +2792,9 @@ func _menu_activate(row: String) -> void:
 		if row == "back":
 			_lan_back()
 			return
+	if row == "skid_practice" and UiModes.ready(row):
+		_menu_practice()   # no setup page: its one choice is the device in the player's hands
+		return
 	if not UiModes.mode(row).is_empty():
 		if UiModes.ready(row):
 			if not (row == "horde" and str(_menu_cfg.get("mode", "")) == "horde"):   # Pile-On has its own players row: picked again, it keeps what was chosen
@@ -3020,6 +3107,22 @@ func _menu_start() -> void:
 	hide_photo_notice(false)
 
 
+## The practice thrower's row: the match starts from the list, on the device that pressed it. The saved menu choices stay as they were, and this is not the first match (the full list and the
+## how-to are still to come). "New match" from the pause card plays it again.
+func _menu_practice() -> void:
+	var cfg: Dictionary = _menu_apply_boxes()
+	cfg["mode"] = "skid_practice"
+	cfg["players"] = 1
+	cfg["p1"] = "pad" if _menu_via_pad and _pads_connected() > 0 else ("kb" if not _menu_via_pad else str(cfg.get("p1", "kb")))
+	for k in ["ground", "planet", "planetGen", "touch", "arena", "start_kind"]:
+		cfg.erase(k)   # the thrower brings its own ground
+	_menu_last_cfg = cfg.duplicate()
+	_over_shown = false
+	_over_t = 0.0
+	menu_started.emit(cfg)
+	hide_photo_notice(false)
+
+
 var _menu_via_pad := false   # the last press in the start menu came from a pad (a key clears it)
 var _menu_tip := false       # this visit to the list of modes shows the one line "a controller feels best" (the first visit only, remembered; never with a controller plugged in)
 
@@ -3108,6 +3211,8 @@ func net_state(d: Dictionary) -> void:
 			hide_photo_notice(false)
 		_over_shown = false
 		_over_t = 0.0
+		if UiData.feature("rematch_card") and lan_link.has_method("swapped") and bool(lan_link.swapped()):
+			_card_swap_at = _ut + 2.0   # once the match is built and on the screen
 	elif show:
 		_lan_show(was_card)
 	if lan.in_match:
@@ -3463,9 +3568,11 @@ func _lan_step() -> void:
 	for i in range(mini(2, hub.models.size())):
 		var m: UiFighterModel = hub.models[i]
 		var tag: String = ""
-		if lan.in_match:
+		var left_alone: bool = lan.in_match and lan.gone and i != me and UiData.name_mode == "horde"   # in a Pile-On nobody takes their place: the seat empties
+		if lan.in_match and not left_alone:
 			tag = UiLanFlow.word("you") if i == me else (UiData.t("state.ai") if lan.gone else UiLanFlow.word("friend_tag"))
 		m.net_tag = tag
+		m.no_tag = left_alone
 	if lan.in_match and (lan.line == "silent" or lan.line == "paused"):
 		_lan_line(lan.line)
 
@@ -3480,7 +3587,7 @@ func _lan_line(was: String) -> void:
 			hub.say(m, UiLanFlow.word(lan.line), 2.0)
 	elif lan.line == "gone":
 		if was != "gone":
-			hub.say(m, UiLanFlow.word("gone"), 6.0)
+			hub.say(m, UiLanFlow.word("gone_alone" if UiData.name_mode == "horde" else "gone"), 6.0)
 	elif m.teach == UiLanFlow.word("silent") or m.teach == UiLanFlow.word("paused"):
 		m.teach = ""
 		m.teach_left = 0.0
@@ -3495,9 +3602,9 @@ func _lan_pause_lines() -> Array:
 			return [UiLanFlow.word("gone_again")]
 		match lan.over:
 			"waiting":
-				return [UiLanFlow.word("wait_again")]
+				return [UiData.t("prompt.card_waiting") if _card_on() else UiLanFlow.word("wait_again")]
 			"wants":
-				return [UiLanFlow.word("wants_again")]
+				return [UiData.t("prompt.card_friend_ready") if _card_on() else UiLanFlow.word("wants_again")]
 			"left":
 				return [UiLanFlow.word("left_menu")]
 		return []
@@ -3520,13 +3627,15 @@ func _lan_hidden() -> Array:
 func _pm_focus_harmless() -> void:
 	var ids: Array = _pm_ids()
 	for i in range(ids.size()):
-		if not ["again", "menu", "quit"].has(str(ids[i])):
+		if not ["again", "over_new", "fighter", "menu", "quit"].has(str(ids[i])):
 			_pm_focus = i
 			return
 
 
 ## The pause card's entries as shown.
 func _pm_ids() -> Array:
+	if _card_on():
+		return _card_ids()
 	return UiPause.shown(UiPause.ids(_pm_confirm, _humans() >= 2, _pm_over, _pm_quit, _pm_light), {"hide": _lan_hidden()})
 
 
@@ -3969,12 +4078,16 @@ func show_pause_menu(over: bool = false) -> void:
 	_pm_focus = 0
 	_pm_down = ""
 	_pm_t0 = _ut
+	if over:
+		_card_reset()
 	_pm_seen = 0
 	_pm_prev = -1
 	_pm_bar_t0 = -99.0
 	_l_pmenu.invalidate()
 	pause_menu_opened.emit()
 	_keep_match("over" if over else "pause")
+	if over and _card_on():
+		_card_show_ground()   # the focus starts on the rematch, so that is the ground the friend reads
 
 
 ## A match on this computer is kept when its pause or match-over card comes up, as a network match is by its link (Orb's playtest, 24 December: the card named the folder and a solo match had saved
@@ -4041,6 +4154,7 @@ func _pm_close(reason: String) -> void:
 		return
 	_pm_over = false
 	_pm_open = false
+	_pm_pick = false
 	_back_paused = false
 	_pm_confirm = false
 	_pm_quit = false
@@ -4068,8 +4182,16 @@ func pause_menu_plan() -> Dictionary:
 		_pm_prev = _pm_seen
 		_pm_seen = _pm_focus
 		_pm_bar_t0 = _ut
-	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "light_ask": _pm_light, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": _pm_relabel(), "disabled": ["again"] if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else "", "notice": unplug_notice(), "where": report_where(),
-		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world}.merged({"map_top": maxf(layout.plate[0].end.y, layout.plate[1].end.y) + 12.0 * layout.s} if _over_map_wanted() else {}))
+	var card: bool = _card_on()
+	var more: Dictionary = {}
+	if card:
+		more = {"list": _card_ids()}
+		if _pm_pick or UiData.feature("versus_flow"):   # (off, Back closes the card and the hint keeps its own word)
+			more["back_word"] = UiData.t("prompt.pause_pick_done" if _pm_pick else ("prompt.pause_ready" if _card_friend() else "prompt.pause_again_short"))
+		if _pm_pick:
+			more["title"] = UiData.t("prompt.pause_fighter")
+	return UiPause.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), {"focus": _pm_focus, "confirm": _pm_confirm, "quit_ask": _pm_quit, "light_ask": _pm_light, "two": _humans() >= 2, "join": join_due(), "join_way": _join_way(), "over": _pm_over, "facts_always": UiData.feature("minimal_hud"), "facts": _lan_pause_lines() + (_card_lines() if card else []) + (over_facts() if (_pm_over or UiData.feature("minimal_hud") or UiRail.usable(layout.vp, bool(opts["touch_ui"]))) else []), "hide": _lan_hidden(), "relabel": _pm_relabel(), "disabled": (["again", "over_new", "fighter"] if card else ["again"]) if (lan.in_match and _pm_over and lan.over == "waiting") else [], "status": _save_status if _t < _save_until else (_card_note if card else ""), "notice": unplug_notice(), "where": report_where(),
+		"device": _set_device, "style": str(opts["glyph_style"]), "since": _ut - _pm_t0, "prev": _pm_prev, "bar_since": _ut - _pm_bar_t0, "reduced": bool(opts["reduced_motion"]), "win": _over_win_line() if _pm_over else "", "version": _version_line(_pm_over), "world": _pm_world}.merged({"map_top": maxf(layout.plate[0].end.y, layout.plate[1].end.y) + 12.0 * layout.s} if _over_map_wanted() else {}).merged(more))
 
 
 func _paint_pmenu(ci: CanvasItem) -> void:
@@ -4082,6 +4204,9 @@ func pause_menu_choose(id: String) -> void:
 	if not _pm_open:
 		return
 	pause_entry.emit(id)
+	if _card_on() and _card_choose(id):
+		_l_pmenu.invalidate()
+		return
 	match id:
 		"resume":
 			_pm_close("resume")
@@ -4168,6 +4293,14 @@ func pause_menu_action(act: String) -> void:
 	var p: Dictionary = pause_menu_plan()
 	var list: Array = _pm_ids()
 	_pm_focus = clampi(_pm_focus, 0, list.size() - 1)
+	if _card_on() and _pm_pick and ["left", "right", "back"].has(act):
+		if act == "back":
+			_card_pick_close()
+		elif str(list[_pm_focus]) != "pick_done":
+			_card_step(int(str(list[_pm_focus]).substr(4)) - 1, -1 if act == "left" else 1)
+		_l_pmenu.invalidate()
+		return
+	var was_focus: int = _pm_focus
 	match act:
 		"up":
 			_pm_focus = UiPause.moved(p, _pm_focus, 0, -1)
@@ -4192,6 +4325,8 @@ func pause_menu_action(act: String) -> void:
 				_pm_focus = maxi(list.find("again"), 0)   # the match is over: there is nothing to resume, and the card is shown once. Back brings the focus to Play again
 			else:
 				_pm_close("resume")
+	if _pm_focus != was_focus and _card_on():
+		_card_show_ground()
 	_l_pmenu.invalidate()
 
 
@@ -4218,11 +4353,13 @@ func _pause_input(event: InputEvent) -> void:
 				KEY_N:
 					if not _pm_confirm:
 						pause_menu_choose("new")
-			if act != "":
+			if act != "" and not _card_own(act, -1, event.keycode):
 				pause_menu_action(act)
 	elif event is InputEventJoypadButton:
 		_set_device = "pad"
-		if event.pressed:
+		if event.pressed and event.button_index in [JOY_BUTTON_DPAD_LEFT, JOY_BUTTON_DPAD_RIGHT] and _card_own("left" if event.button_index == JOY_BUTTON_DPAD_LEFT else "right", event.device, 0):
+			pass
+		elif event.pressed:
 			match event.button_index:
 				JOY_BUTTON_DPAD_UP:
 					pause_menu_action("up")
@@ -4250,7 +4387,7 @@ func _pause_input(event: InputEvent) -> void:
 				now = was
 			if now != was:
 				_set_axis[ax] = now
-				if now != 0:
+				if now != 0 and not (ax == JOY_AXIS_LEFT_X and _card_own("right" if now > 0 else "left", event.device, 0)):
 					_set_device = "pad"
 					pause_menu_action(("right" if now > 0 else "left") if ax == JOY_AXIS_LEFT_X else ("down" if now > 0 else "up"))
 	elif event is InputEventMouseButton:
@@ -4272,6 +4409,182 @@ func _pause_input(event: InputEvent) -> void:
 	get_viewport().set_input_as_handled()
 
 
+# --- The match-over card's three choices (docs/design/the-rematch.md section 0; docs/ui/rematch-card.md; features.json rematch_card) -------------
+
+## Whether the match-over card carries the three choices: the switch, a match that can be started again from here, and on two PCs a link that takes a pick.
+func _card_on() -> bool:
+	if not (_pm_over and UiData.feature("rematch_card")) or _pm_confirm or _pm_quit or _pm_light:
+		return false
+	if lan.in_match:
+		return lan_link != null and lan_link.has_method("set_fighter")
+	return not _menu_last_cfg.is_empty()
+
+
+## The joining PC: the host picks the ground.
+func _card_friend() -> bool:
+	return lan.in_match and _lan_slot() == 1
+
+
+func _card_lan_gone() -> bool:
+	return lan.in_match and (lan.over == "left" or lan.gone)
+
+
+## The card opens: the fighters of the match just played are the next one's until a pick changes them.
+func _card_reset() -> void:
+	_pm_pick = false
+	_card_note = ""
+	if lan.in_match:
+		var now: Array = lan_link.fighters() if lan_link != null and lan_link.has_method("fighters") else []
+		_card_pair = now.duplicate() if now.size() >= 2 else [UiModes.fighter_of("", 0), UiModes.fighter_of("", 1)]
+	else:
+		_card_pair = [UiModes.fighter_of(_menu_last_cfg.get("p1_fighter", ""), 0), UiModes.fighter_of(_menu_last_cfg.get("p2_fighter", ""), 1)]
+
+
+## The players whose fighter is picked here: on two PCs this PC's own; two people at one PC, both; one person, their own and the computer's (a Pile-On has no computer rival).
+func _card_rows() -> Array:
+	if lan.in_match:
+		return [_lan_slot()]
+	if _humans() < 2 and (UiData.name_mode == "horde" or str(_menu_last_cfg.get("mode", "")) == "horde"):
+		return [0]
+	return [0, 1]
+
+
+func _card_ids() -> Array:
+	if _pm_pick:
+		var rows: Array = _card_rows().map(func(s): return "pick%d" % (int(s) + 1))
+		return rows + ["pick_done"]
+	var out: Array = ["again", "fighter"]
+	if not _card_friend():
+		out.append("over_new")
+	if _card_lan_gone():
+		out = []
+	if UiData.feature("save_match"):
+		out.append("save")
+	out.append_array(["menu", "feedback"])
+	if UiPause.quit_listed():
+		out.append("quit")
+	return out
+
+
+func _card_relabel() -> Dictionary:
+	var out := {
+		"again": UiData.t("prompt.pause_ready" if _card_friend() else "prompt.pause_again_fresh"),
+		"fighter": UiData.t("prompt.pause_fighter"),
+		"over_new": UiData.t("prompt.pause_over_new"),
+		"pick_done": UiData.t("prompt.pause_pick_done")}
+	for s in _card_rows():
+		var key: String = "pick_you"
+		if not lan.in_match and _humans() >= 2:
+			key = "pick_p1" if int(s) == 0 else "pick_p2"
+		elif not lan.in_match and int(s) == 1:
+			key = "pick_cpu"
+		out["pick%d" % (int(s) + 1)] = UiData.fmt("prompt." + key, {"name": UiData.display_name(str(_card_pair[int(s)]))})
+	return out
+
+
+## What the card says on two PCs: the ground the host picked (to the friend) and the other player's fighter as their card stands.
+func _card_lines() -> Array:
+	var out: Array = []
+	if not lan.in_match or _card_lan_gone():
+		return out
+	if _card_friend() and not _pm_pick:
+		out.append(UiData.t("prompt.card_ground_new" if str(lan_link.ground()) == "new" else "prompt.card_ground_fresh"))
+	var theirs: String = str(lan_link.friend_fighter())
+	if theirs != "":
+		out.append(UiData.fmt("prompt.card_friend_fighter", {"name": UiData.display_name(theirs)}))
+	return out
+
+
+## The host's ground follows the focus, so the friend reads it before pressing Ready.
+func _card_show_ground() -> void:
+	if not lan.in_match or _card_friend() or _pm_pick or lan.over == "waiting":
+		return
+	var ids: Array = _card_ids()
+	var id: String = str(ids[clampi(_pm_focus, 0, ids.size() - 1)])
+	if id == "again" or id == "over_new":
+		lan_link.set_ground("fresh" if id == "again" else "new")
+
+
+func _card_choose(id: String) -> bool:
+	match id:
+		"fighter":
+			_pm_pick = true
+			_pm_focus = 0
+		"pick1", "pick2":
+			_card_step(0 if id == "pick1" else 1, 1)
+		"pick_done":
+			_card_pick_close()
+		"again", "over_new":
+			var fresh: bool = id == "again"
+			if lan.in_match:
+				if lan.over != "waiting" and not _card_lan_gone():
+					lan_link.play_again("" if _card_friend() else ("fresh" if fresh else "new"))   # ready: the match starts when both have pressed
+					lan.over = "waiting"
+					_pm_focus_harmless()
+			else:
+				_card_start(fresh)
+		_:
+			return false
+	return true
+
+
+func _card_pick_close() -> void:
+	_pm_pick = false
+	_card_note = ""
+	_pm_focus = maxi(_card_ids().find("fighter"), 0)
+
+
+## A step of player `slot`'s fighter. At one PC two players never hold the same one: taking the other's swaps the two, and the card says so.
+func _card_step(slot: int, d: int) -> void:
+	if not _card_rows().has(slot) or (lan.in_match and lan.over == "waiting"):
+		return
+	if lan.in_match:
+		_card_pair[slot] = UiModes.fighter_step(str(_card_pair[slot]), d, true)
+		lan_link.set_fighter(str(_card_pair[slot]))   # the link swaps the two at the start if both want one
+		return
+	var was: String = str(_card_pair[1 - slot])
+	_card_pair = UiModes.pair_step(_card_pair, slot, d)
+	_card_note = UiData.t("prompt.card_swapped") if _humans() >= 2 and str(_card_pair[1 - slot]) != was else ""
+
+
+## Left or right on the pick with two people at one PC: it changes the row of whoever pressed, wherever the focus is. False: not that case.
+func _card_own(act: String, device: int, key: int) -> bool:
+	if not (_card_on() and _pm_pick and not lan.in_match and _humans() >= 2 and (act == "left" or act == "right")):
+		return false
+	var slot: int = -1
+	if device >= 0:
+		if pad_slot_fn.is_valid():
+			slot = int(pad_slot_fn.call(device))
+	elif _kbd_humans() >= 2:
+		slot = 1 if (key == KEY_LEFT or key == KEY_RIGHT) else 0
+	if slot < 0 or slot > 1:
+		return false
+	_card_step(slot, -1 if act == "left" else 1)
+	_pm_focus = maxi(_card_ids().find("pick%d" % (slot + 1)), 0)
+	AudioVoices.ui("move")
+	_l_pmenu.invalidate()
+	return true
+
+
+## The next match at one PC. Fresh ground: the host keeps the last match's seed and setup (same_start), so the hills and buildings are as they first were. New match: what Play again did (on Surprise me a new planet).
+func _card_start(fresh: bool) -> void:
+	_pm_close("again")
+	var cfg: Dictionary = _menu_last_cfg.duplicate()
+	cfg["p1_fighter"] = str(_card_pair[0])
+	cfg["p2_fighter"] = str(_card_pair[1])
+	_menu_last_cfg["p1_fighter"] = cfg["p1_fighter"]
+	_menu_last_cfg["p2_fighter"] = cfg["p2_fighter"]
+	if UiData.feature("versus_flow"):
+		cfg["intros"] = false
+	if fresh:
+		cfg["same_start"] = true
+	else:
+		_starts_fresh(cfg)
+	_keep_players(cfg)
+	menu_started.emit(cfg)
+	mark_match_played()
+
+
 # --- The Settings screen (docs/ui/hud-spec.md section 26) ---------------------------------------------------------------------
 
 # --- Player two joins (docs/ui/hud-spec.md section 30) --------------------------------------------------------------------------------
@@ -4284,6 +4597,8 @@ func join_due() -> bool:
 
 ## Whether a second player could join this fight now (the prompt's own setting aside).
 func join_possible() -> bool:
+	if hub.models.size() >= 2 and (hub.models[0] as UiFighterModel).practice:
+		return false   # nobody joins the practice thrower
 	return join_enabled and not bool(opts["touch_ui"]) and hub.models.size() >= 2 and not (hub.models[0] as UiFighterModel).ai and (hub.models[1] as UiFighterModel).ai
 
 
@@ -4345,7 +4660,7 @@ func _join_way(device: String = "") -> Array:
 
 ## The pause card's buttons that read differently just now. In a Pile-On nobody takes over when player two goes, so the button says they leave.
 func _pm_relabel() -> Dictionary:
-	var out := {}
+	var out: Dictionary = _card_relabel() if _card_on() else {}
 	if lan.in_match:
 		out["menu"] = UiLanFlow.word("back_menu")
 	if UiData.name_mode == "horde":
@@ -6108,7 +6423,7 @@ func _legend_step(m: UiFighterModel, prompts_on: bool) -> void:
 	var upright_kbd: bool = not (bool(opts["touch_ui"]) or layout.portrait)
 	# The legend is for a keyboard or a pad; on touch (or upright) it is simply never asked for, and the gate takes it away the way it takes any other.
 	var beam: bool = UiData.feature("legend_beam")   # legend_beam: the legend follows the held button, with a one second hold and rest (the mash rule: no layer changes state twice inside a second) instead of three and two
-	_gate_step(_legend_g[s], raw if upright_kbd else 0.0, mode != "auto" or m.ai, UiData.feature("legend_clear"), 1.0 if beam else LEGEND_HOLD, 1.0 if beam else LEGEND_REST)
+	_gate_step(_legend_g[s], raw if upright_kbd else 0.0, mode != "auto" or m.ai or m.skid != "" or m.practice, UiData.feature("legend_clear"), 1.0 if beam else LEGEND_HOLD, 1.0 if beam else LEGEND_REST)
 
 
 func _gate_step(g: Dictionary, raw: float, bypass: bool, cut: bool = false, hold: float = LEGEND_HOLD, rest: float = LEGEND_REST) -> void:
@@ -6376,17 +6691,15 @@ func _paint_hints(ci: CanvasItem, slot: int) -> void:
 		return
 	var m: UiFighterModel = hub.models[slot]
 	var at: Array = _legend_at(m, slot)
+	if (at[0] as Rect2).size.y <= 0.0:
+		return
 	UiHints.draw(ci, m, at[0], layout.s, at[1], _hint_alpha(m))
 
 
 ## The rect a seat's list is laid in where it stands now, and what it is planned with: [rect, options]. The painter and lists_apart both read it, so they cannot disagree.
 func _legend_at(m: UiFighterModel, slot: int) -> Array:
-	var hr: Rect2 = layout.hints[slot]
+	var hr: Rect2 = _legend_rect(m) if slot < 2 else layout.hints[slot]
 	var lo: Dictionary = _legend_o(m, slot)
-	if m.form_shown and layout.form[slot].size.y > 0.0 and slot != layout.lift_slot:   # (a lifted legend is above the chip)
-		# The legend starts under the form-ready chip (and has already dropped its own Transform row).
-		var top: float = layout.form[slot].end.y + 12.0 * layout.s
-		hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
 	hr = Rect2(hr.position + Vector2(float(_lc_dx[clampi(slot, 0, 1)]), 0.0), hr.size)   # legend_clear: off the body, toward the middle
 	if lo.has("beside"):
 		lo["beside"] = Rect2((lo["beside"] as Rect2).position + Vector2(float(_lc_dx[clampi(slot, 0, 1)]), 0.0), (lo["beside"] as Rect2).size)
@@ -6439,13 +6752,132 @@ func _legend_o(m: UiFighterModel, slot: int, back: bool = false) -> Dictionary:
 	var o: Dictionary = _o()
 	o["legend_compact"] = _legend_compact(m)
 	o["legend_columns"] = _legend_columns(slot)
-	var up: Rect2 = layout.guide_beside[slot]
+	var col: int = int(_lc_col[slot]) if slot < 2 else slot
+	var up: Rect2 = layout.guide_beside[col]
+	var owner: UiFighterModel = hub.models[col] if col < hub.models.size() else m
 	var side: Dictionary = _box_side[clampi(slot, 0, 1)]
-	if up.size.y > 0.0 and not bool(o["legend_compact"]) and not (m.form_shown and layout.form[slot].intersects(up)) and (back or bool(side["on"]) or float(side["gone"]) >= LEGEND_AWAY):
+	o["left"] = (layout.plate[col] as Rect2).position.x < layout.vp.x * 0.5   # laid from the edge of the column it stands in
+	if up.size.y > 0.0 and not bool(o["legend_compact"]) and not (owner.form_shown and layout.form[col].intersects(up)) and _legend_on_half(up, slot, 0.0) and (back or bool(side["on"]) or float(side["gone"]) >= LEGEND_AWAY):
 		o["beside"] = up
 	if bool(_side_held[clampi(slot, 0, 1)]):
 		o["beside_keep"] = _side_kept[clampi(slot, 0, 1)]
 	return o
+
+
+## Whether the picture is split, so that each half is one player's (features.json legend_own_half: off, a list keeps its column whichever half that falls on).
+func _legend_split() -> bool:
+	return UiData.feature("legend_own_half") and float(_split.get("sep", 0.0)) >= 0.5 and _split.get("n") is Vector2 and _split.get("c") is Vector2 and hub.models.size() >= 2
+
+
+## Whether `box` is on seat `s`'s half, all but `over` of its width and height on each side (0: all of it). True in one picture.
+func _legend_on_half(box: Rect2, s: int, over: float) -> bool:
+	if not _legend_split() or s > 1:
+		return true
+	var d: Vector2 = (_split["n"] as Vector2) * (-1.0 if s == 0 else 1.0)
+	var r := Rect2(box.position + box.size * over, box.size * (1.0 - 2.0 * over))
+	for q in [r.position, r.end, Vector2(r.position.x, r.end.y), Vector2(r.end.x, r.position.y)]:
+		if ((q as Vector2) - (_split["c"] as Vector2)).dot(d) < 0.0:
+			return false
+	return true
+
+
+## The part of column `k` that lies on seat `s`'s half, for a list `wide` across (0: the column's width): under the form-ready chip if one is there; all of it in one picture; empty where
+## none of it is theirs. The list is left-aligned in its column, so its own width is what must fit, not the column's.
+func _legend_half(k: int, s: int, wide: float = 0.0) -> Rect2:
+	var r: Rect2 = layout.hints[k]
+	if r.size.x <= 0.0 or r.size.y <= 0.0:
+		return Rect2()
+	if k < hub.models.size() and (hub.models[k] as UiFighterModel).form_shown and layout.form[k].size.y > 0.0 and k != layout.lift_slot:   # (a lifted legend is above the chip)
+		# The legend starts under the form-ready chip (and has already dropped its own Transform row).
+		var top: float = layout.form[k].end.y + 12.0 * layout.s
+		r = Rect2(r.position.x, top, r.size.x, maxf(r.end.y - top, 0.0))
+	if not _legend_split() or s > 1:
+		return r
+	var d: Vector2 = (_split["n"] as Vector2) * (-1.0 if s == 0 else 1.0)
+	var c: Vector2 = _split["c"]
+	var gap: float = 6.0 * layout.s
+	var y0: float = r.position.y
+	var y1: float = r.end.y
+	for x in [r.position.x, r.position.x + (minf(wide, r.size.x) if wide > 0.0 else r.size.x)]:
+		var room: float = gap - (float(x) - c.x) * d.x   # on their side where (y - c.y) * d.y >= room
+		if absf(d.y) < 0.001:
+			if room > 0.0:
+				return Rect2()
+		elif d.y > 0.0:
+			y0 = maxf(y0, c.y + room / d.y)
+		else:
+			y1 = minf(y1, c.y + room / d.y)
+	if y1 - y0 < 40.0 * layout.s:   # not one row's height: nothing of theirs
+		return Rect2()
+	return Rect2(r.position.x, y0, r.size.x, y1 - y0)
+
+
+## Whether this player's list is the one row a skid leaves them (a thrown player while LT counts, and the practice thrower's player).
+static func _legend_one_row(m: UiFighterModel) -> bool:
+	return m.skid != "" or m.practice
+
+
+## The rect this player's list is laid in: their half of its column; the one-row list takes the foot of it, or its top while a body is at the foot.
+func _legend_rect(m: UiFighterModel) -> Rect2:
+	var s: int = clampi(m.slot, 0, 1)
+	var r: Rect2 = _legend_half(int(_lc_col[s]), s)
+	if not _legend_one_row(m) or r.size.y <= 0.0 or not bool(_lc_low[s]):
+		return r
+	var tall: float = (UiHints.plan(m, Rect2(r.position, Vector2(r.size.x, 4000.0)), layout.s, _legend_o(m, s))["box"] as Rect2).size.y + 1.0   # (a pixel over: a rect exactly one row high counts as none, and the row loses its padding)
+	return Rect2(r.position.x, maxf(r.end.y - tall, r.position.y), r.size.x, minf(tall, r.size.y))
+
+
+## The one-row list's own cover rule: a skid is over in a second, too soon for the hold a long list waits out. It has two places far apart, the foot of its column and the top; it stays where
+## it is while that is clear, else takes the other at once, and is cut only while a body is at both. A place is taken with LEGEND_SLACK to spare, so a body that trembles cannot flick it.
+func _legend_one_row_covers(m: UiFighterModel, bodies: Array) -> bool:
+	var s: int = clampi(m.slot, 0, 1)
+	_lc_dx[s] = 0.0
+	_lc_t[s] = 0.0
+	_lc_want[s] = INF
+	var was_low: bool = bool(_lc_low[s])
+	var boxes: Array = []
+	for low in [was_low, not was_low]:
+		_lc_low[s] = low
+		boxes.append(UiHints.screen_box(m, _legend_rect(m), layout.s, _legend_o(m, s)))
+	_lc_low[s] = was_low
+	if (boxes[0] as Rect2).size.x <= 0.0:
+		return false
+	if not bool(_lc_hide[s]) and not _legend_hits(boxes[0], bodies):
+		return false
+	for i in 2:
+		if not _legend_hits((boxes[i] as Rect2).grow(LEGEND_SLACK * layout.s), bodies):
+			_lc_low[s] = was_low == (i == 0)
+			_lc_hide[s] = false
+			return false
+	_lc_hide[s] = true
+	return true
+
+
+## Which column this player's list stands in. One picture: their own. A split: their own while it holds the whole list on their half, else the one that holds more of it. A change is a cut, and
+## what the list had done to get off a body is forgotten, since it was about the old place.
+func _legend_place(m: UiFighterModel) -> void:
+	var s: int = clampi(m.slot, 0, 1)
+	var cur: int = int(_lc_col[s])
+	var want: int = s
+	if _legend_split() and layout.hints[s].size.y > 0.0:
+		var box: Vector2 = (UiHints.plan(m, Rect2(layout.hints[s].position, Vector2(layout.hints[s].size.x, 4000.0)), layout.s, _legend_o(m, s))["box"] as Rect2).size
+		if box.y <= 0.0:
+			box = Vector2(layout.hints[s].size.x, 80.0 * layout.s)   # nothing to list just now: about the room a few rows take
+		var mine: float = minf(_legend_half(s, s, box.x).size.y, box.y)
+		var far: float = minf(_legend_half(1 - s, s, box.x).size.y, box.y)
+		var margin: float = 24.0 * layout.s   # so that a divider resting on the limit does not send it to and fro
+		if cur == s:
+			want = 1 - s if far > mine + margin else s
+		else:
+			want = s if mine >= far + margin or (mine >= box.y and far >= box.y) else 1 - s
+	if not _legend_one_row(m):
+		_lc_low[s] = true
+	if want != cur:
+		_lc_col[s] = want
+		_lc_low[s] = true
+		_lc_dx[s] = 0.0
+		_lc_hide[s] = false
+		_lc_frame[s] = -100   # as if it had not been drawn: the new place is taken at once
 
 
 ## legend_clear: the legend is never drawn over a fighter's body. When a body comes under it, it is cut at once. It comes back at home, or else moved toward the middle of the screen, off every body and clear
@@ -6473,13 +6905,25 @@ func _legend_covers(m: UiFighterModel) -> bool:
 		_lc_dx[s] = 0.0
 		_lc_t[s] = 0.0
 		_lc_want[s] = INF
+	if _legend_one_row(m):
+		var lying: Array = []
+		if anchor_fn.is_valid():
+			for i in range(mini(2, hub.models.size())):
+				var an: Dictionary = _anchor(i)
+				var both: Array = [[an, hub.models[i]]]
+				var too: Dictionary = an.get("other", {})
+				if not too.is_empty() and bool(too.get("visible", true)) and hub.models.size() >= 2:
+					both.append([too, hub.models[1 - i]])
+				for pair in both:
+					var lb: Rect2 = _legend_body(pair[0], pair[1].flung or pair[1].floored or pair[1].skid != "")
+					if lb.size.x > 0.0:
+						lying.append(lb)
+		return _legend_one_row_covers(m, lying)
 	var box := Rect2()
 	var bodies: Array = []
-	var hr: Rect2 = layout.hints[s]
+	var col: int = int(_lc_col[s])
+	var hr: Rect2 = _legend_half(col, s)
 	if anchor_fn.is_valid() and hr.size.y > 0.0:
-		if m.form_shown and layout.form[s].size.y > 0.0 and s != layout.lift_slot:
-			var top: float = layout.form[s].end.y + 12.0 * layout.s
-			hr = Rect2(hr.position.x, top, hr.size.x, maxf(hr.end.y - top, 0.0))
 		var near := false
 		for i in range(mini(2, hub.models.size())):
 			var a: Dictionary = _anchor(i)
@@ -6492,7 +6936,7 @@ func _legend_covers(m: UiFighterModel) -> bool:
 				var bb: Rect2 = _legend_body(pair[0], pair[1].flung or pair[1].floored)
 				if bb.size.x > 0.0:
 					bodies.append(bb)
-					near = near or bb.intersects(hr) or bb.intersects(layout.guide_beside[s])   # a body outside the column cannot be under the box at home
+					near = near or bb.intersects(hr) or bb.intersects(layout.guide_beside[col])   # a body outside the column cannot be under the box at home
 		if near or bool(_lc_hide[s]) or float(_lc_dx[s]) != 0.0:
 			box = UiHints.screen_box(m, hr, layout.s, _legend_o(m, s, not bool(_box_list[s]["on"])))
 	if box.size.x <= 0.0:
@@ -6530,8 +6974,10 @@ func _legend_covers(m: UiFighterModel) -> bool:
 
 
 ## No list for this player now: their body is flying or lying (what they could press then is not what the list says, and the picture is the throw), or they lost a beam struggle under a second
-## ago and may not be in the air yet.
+## ago and may not be in the air yet. The one-row list is the exception: the slide's button is what works now, and a slide follows a throw (the-skid.md §2, §4).
 func _legend_thrown(m: UiFighterModel) -> bool:
+	if _legend_one_row(m):
+		return false
 	if m.flung or m.floored:
 		return true
 	return _struggle_just_ended() and (m.slot == int(hub.tug["a"]) or m.slot == int(hub.tug["d"])) and m.slot != int(hub.tug.get("winner", -1))
@@ -6597,7 +7043,9 @@ func _legend_spot_ok(box: Rect2, dx: float, bodies: Array, s: int) -> bool:
 		return false
 	if (dx < 0.0 and moved.position.x < layout.plate[0].end.x + gap) or (dx > 0.0 and moved.end.x > layout.plate[1].position.x - gap):
 		return false   # no further than the plate of the column it is moving toward
-	for r in [layout.damage_chip, layout.world_card, layout.bark[0], layout.bark[1], layout.hints[1 - s]]:
+	if not _legend_on_half(moved, s, 0.25):
+		return false   # a little past the divider, never more: a player's list is on their own half
+	for r in [layout.damage_chip, layout.world_card, layout.bark[0], layout.bark[1], _legend_half(int(_lc_col[1 - s]), 1 - s)]:
 		if (r as Rect2).size.y > 0.0 and moved.intersects(r):
 			return false
 	return true
@@ -6712,14 +7160,15 @@ func _update_form(reduced: bool) -> void:
 		if ready and not bool(_form_ready_prev[i]):
 			form_prompt_shown.emit(i, m.device)
 		_form_ready_prev[i] = ready
-		var want: bool = UiFormPrompt.wanted(m) and not hub.sim_paused and _lb < 0.5
+		var full: bool = UiFormPrompt.full_wanted(m) and not hub.sim_paused and _lb < 0.5   # full_sign: a full stick takes the slot
+		var want: bool = full or (UiFormPrompt.wanted(m) and not hub.sim_paused and _lb < 0.5)
 		if want and o.is_empty():
 			o = _o()
 		var plan: Dictionary = UiFormPrompt.plan(m, layout.form[i], layout.s, o) if want else {}
 		_form_plan[i] = plan
 		var was_shown: bool = m.form_shown
 		m.form_shown = not plan.is_empty()
-		m.form_loud = want and plan.is_empty()
+		m.form_loud = want and not full and plan.is_empty()
 		if m.form_shown != was_shown:
 			_l_hints_invalidate()   # the legend moves under the chip, and the prompt row drops or takes back its own Transform chip
 		var holder: Node2D = _form_holder[i]
@@ -6729,7 +7178,7 @@ func _update_form(reduced: bool) -> void:
 			_form_t[i] = 0.0
 			continue
 		_form_t[i] += _dt
-		var fade: float = 1.0 if reduced else clampf(float(_form_t[i]) / 0.15, 0.0, 1.0)
+		var fade: float = 1.0 if (reduced or full) else clampf(float(_form_t[i]) / 0.15, 0.0, 1.0)   # "let go now" is not faded in
 		chip.update_sig(UiFormPrompt.sig(m, plan, reduced))
 		var pu: float = 0.0 if reduced else UiFormPrompt.pulse(_t)
 		var centre: Vector2 = (plan["rect"] as Rect2).get_center()
@@ -7054,7 +7503,7 @@ func _urgent_line(m: UiFighterModel) -> bool:
 ## The list and the box beside the map, after every other rule has had its say: `lsig` is what the list would show, null for none.
 func _list_gate(m: UiFighterModel, lsig):
 	var s: int = clampi(m.slot, 0, 1)
-	if not _box_step(_box_list[s], lsig != null, lsig == null, _urgent_line(m)):
+	if not _box_step(_box_list[s], lsig != null, lsig == null, _urgent_line(m) or _legend_one_row(m)):   # (the one row does not wait out a list's time away: a slide is over in a second)
 		_box_step(_box_side[s], false, true)
 		_side_kept[s] = {}
 		_side_held[s] = false
@@ -7072,7 +7521,9 @@ func _list_gate(m: UiFighterModel, lsig):
 			_side_kept[s] = {"n": n, "box": p["beside_box"], "at": (at[0] as Rect2).position, "room": (at[1] as Dictionary)["beside"], "row_h": p["row_h"]}
 		_box_side[s]["want"] = n > 0
 	var wants: bool = bool((_box_side[s] as Dictionary).get("want", false))
-	var on: bool = _box_step(_box_side[s], wants, m.form_shown and layout.form[s].intersects(layout.guide_beside[s]))
+	var col: int = int(_lc_col[s])   # the column the list stands in: the box beside the map is that column's
+	var owner: UiFighterModel = hub.models[col] if col < hub.models.size() else m
+	var on: bool = _box_step(_box_side[s], wants, owner.form_shown and layout.form[col].intersects(layout.guide_beside[col]))
 	_side_held[s] = on and not wants
 	return (lsig as Array) + [bool(_side_held[s]), on or float((_box_side[s] as Dictionary)["gone"]) >= LEGEND_AWAY]
 
@@ -7100,27 +7551,52 @@ func _row_gate(m: UiFighterModel, want_sig, cut: bool) -> void:
 		# Within its time, or going: it is drawn from the model as it is now, so the Transform chip is gone the moment the form is.
 		if bool(_row_stances[clampi(s, 0, 1)]):
 			_row_held[clampi(s, 0, 1)] = true
-			layer.update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) + [true])
+			layer.update_sig(UiPrompts.sig(m, prompts_on, touch_on, UiHints.preset_id(m, _o())) + [_marks_col(s), true])
 		elif not (bool(m.avail["transform"]) and not m.form_shown):
 			# The chip was all there was, and the form is gone: nothing true is left to hold.
 			b["on"] = false
 			b["gone"] = 0.0
 			b["a"] = 0.0
 			layer.update_sig(null)
+## The column a player's marks (the prompt row) stand in: their list's, so the two go together, the computer's taking the one the player left it. Only as a clean trade: where both would fall
+## in one column (halves one above the other), each keeps their own, and nothing is drawn on anything. Their own with features.json legend_own_half off, on touch and in one picture.
+func _marks_col(slot: int) -> int:
+	if slot > 1 or hub.models.size() < 2 or layout.touch_ui or not _legend_split():
+		return slot
+	var cols: Array = [int(_lc_col[0]), int(_lc_col[1])]
+	for i in 2:
+		if (hub.models[i] as UiFighterModel).ai and not (hub.models[1 - i] as UiFighterModel).ai:
+			cols[i] = 1 - int(cols[1 - i])
+	return slot if cols[0] == cols[1] else int(cols[slot])
+
+
+## What the prompt row is planned with: the usual, and the edge of the column it stands in.
+func _prompt_o(slot: int) -> Dictionary:
+	var o: Dictionary = _o()
+	var col: int = _marks_col(slot)
+	o["left"] = (layout.plate[col] as Rect2).position.x < layout.vp.x * 0.5
+	return o
+
+
+var _row_col: Array = [0, 1]   # the column each prompt row was last placed in: a change starts its way round its body again
 
 
 func _prompt_rect(slot: int) -> Rect2:
-	return Rect2() if _row_out[slot] else layout.prompts[slot]
+	return Rect2() if _row_out[slot] else layout.prompts[_marks_col(slot)]
 
 
 ## Whether the chips the row would draw at `rect` lie over `body`.
 func _row_covers(m: UiFighterModel, rect: Rect2, body: Rect2) -> bool:
-	return UiPrompts.plan(m, rect, layout.s, _o()).any(func(c): return (c["rect"] as Rect2).intersects(body))
+	return UiPrompts.plan(m, rect, layout.s, _prompt_o(m.slot)).any(func(c): return (c["rect"] as Rect2).intersects(body))
 
 
 func _prompt_give_way(m: UiFighterModel, touch_on: bool) -> void:
 	var slot: int = m.slot
-	var home: Rect2 = layout.prompts[slot]
+	var col: int = _marks_col(slot)
+	if slot < 2 and col != int(_row_col[slot]):
+		_row_col[slot] = col
+		_row_out[slot] = false
+	var home: Rect2 = layout.prompts[col]
 	if not m.flung or touch_on or home.size.y <= 0.0 or not anchor_fn.is_valid():   # (on touch the row is the targets themselves: they stay put)
 		_row_out[slot] = false
 		return
@@ -7145,7 +7621,7 @@ func _paint_prompts(ci: CanvasItem, slot: int) -> void:
 
 
 func _row_o(slot: int) -> Dictionary:
-	var o: Dictionary = _o()
+	var o: Dictionary = _prompt_o(slot)
 	if bool(_row_held[clampi(slot, 0, 1)]):
 		o["held"] = true
 	return o

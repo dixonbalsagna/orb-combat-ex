@@ -270,6 +270,16 @@ static func fast_settle_on() -> bool:
 	return quick_on() and bool(t(["switches", "fastSettle"], false))
 
 
+## The skid's let-go (docs/controls/brake-let-go.md; switches.skidSignals, off): the intent says for one tick that the player's own finger came off the brake's button.
+static func skid_signals_on() -> bool:
+	return bool(t(["switches", "skidSignals"], false))
+
+
+## The rumble of a dig (docs/controls/brake-let-go.md; switches.hapticSkid, off).
+static func haptic_skid_on() -> bool:
+	return bool(t(["switches", "hapticSkid"], false))
+
+
 ## LT held, in the second word (docs/controls/dodge-held.md; switches.dodgeHeld, off): the intent says whether the dodge control is physically down this tick, so the flight strike's take-back can ask
 ## "LT still held at the face press". Needs the right-hand switch (the second word is its); off, every record is the one it always was.
 static func dodge_held_on() -> bool:
@@ -304,7 +314,7 @@ static func haptic_impact_on() -> bool:
 ## Reads the data as it is, sets the switches in memory and drops the caches; nothing is written.
 static func pin_switches_off() -> void:
 	var sw: Dictionary = timing.get("switches", {})
-	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions", "targetClicks", "dpadTaunts", "partnerView"]:
+	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions", "targetClicks", "dpadTaunts", "partnerView", "airBrakeGuard", "airBrakeOverCharge", "skidSignals", "hapticSkid"]:
 		sw[k] = false
 	timing["switches"] = sw
 	clear_overrides()

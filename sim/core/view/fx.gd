@@ -309,13 +309,15 @@ func consume(S: SimState, events: Array) -> void:
 					var fl := DmgFloat.new()
 					fl.x = e.x; fl.y = e.y; fl.z = e.z; fl.txt = SimMathx.jstr(SimMathx.jround(e.amount)); fl.t = 0.0; fl.col = e.col
 					floats.append(fl)
+			"body_hit":
+				pass   # Audio's thud reads it; nothing to spawn here
 			"banner":
 				var b := Banner.new()
 				b.text = e.text; b.col = e.col; b.t = 0.0; b.dur = e.dur
 				banner = b
 			"shake":
 				shake = SimMathx.jmax(shake, e.k)
-			"crater", "crater_refused", "scorch", "slide", "slide_dust", "skim", "evacuate", "building_fall", "collateral_state", "launch_depth", "chain_link", "floor_hit", "floors_fall", "lodge", "building_stage", "left_ground", "bounce", "land", "tumble_end", "journey_end":
+			"crater", "crater_refused", "scorch", "slide", "slide_dust", "skim", "evacuate", "building_fall", "collateral_state", "launch_depth", "chain_link", "floor_hit", "floors_fall", "lodge", "building_stage", "left_ground", "bounce", "land", "tumble_end", "journey_end", "wall_meet":
 				pass   # persistent geometry and decals: the renderer reads S.craters, S.scorch and these events itself
 			"tick":
 				dt = e.dt
@@ -323,7 +325,7 @@ func consume(S: SimState, events: Array) -> void:
 				_stepParts(S, dt * 0.1 if frozen else dt)
 			"region_stage", "region_broken", "brink_enter", "brink_exit", "brink_open", "brink_close", "tier_up", "transform_ready", "transform", "beam_outcome", "pause_start", "pause_end", "knockback", "exchange_end", "flow", "embed", "shot_fire", "shot_hit", "shot_clash", "shot_end", "shot_deflect", "mine_trip", "last_stand_ready", "last_stand_end", "intro_start", "intro_beat", "intro_line", "intro_gesture", "entrance_fall", "entrance_land", "staredown_start", "clock_start", "hide_start", "found", "ko":
 				pass   # wound readouts are the renderer's and UI's (crown, cards); nothing to spawn here
-			"kick", "coin_plant", "swing_start", "swing_rest", "form_hold", "form_release", "form_step", "drop_start", "drop_land", "drop_end", "decisive", "ricochet", "blast_cloud", "flight", "interior_contact", "interior_end", "air_brake", "finisher_start", "finisher_contest", "attack", "parry", "chain_end", "ambush", "lock_lost", "launch_plan", "window_open", "clash_draw", "hazard_telegraph", "searching", "danger", "launch", "rush", "cue", "struggle_press", "rally", "limb_break", "mood_band", "act_change", "style_label", "crowd_state", "building_hit", "arena_turn":
+			"kick", "coin_plant", "swing_start", "swing_rest", "form_hold", "form_release", "form_step", "drop_start", "drop_land", "drop_end", "decisive", "ricochet", "blast_cloud", "flight", "interior_contact", "interior_end", "air_brake", "skid", "finisher_start", "finisher_contest", "attack", "parry", "chain_end", "ambush", "lock_lost", "launch_plan", "window_open", "clash_draw", "hazard_telegraph", "searching", "danger", "launch", "rush", "cue", "struggle_press", "rally", "limb_break", "mood_band", "act_change", "style_label", "crowd_state", "building_hit", "arena_turn":
 				pass   # director and Rally readouts are the HUD's, Camera's and Audio's; nothing to spawn here
 			_:
 				push_error("consume: unknown event " + e.type)

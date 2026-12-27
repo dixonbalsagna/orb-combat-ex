@@ -87,9 +87,36 @@ static func arcStep(S: SimState, f, dt: float) -> bool:
 	return _d("arc.gd").step(S, f, dt)
 
 
+## DirBodyHits.bodyHit: a body in flight has touched another (sim/core/bodyhit.gd). push [x, y]: the speed the struck one
+## would take from a square touch; line [dx, dy]: its centre less the mover's at the touch. True: a hit, and the struck one
+## has been dealt with.
+static func bodyHit(S: SimState, mover, target, push: PackedFloat64Array, line: PackedFloat64Array) -> bool:
+	return _d("body_hits.gd").bodyHit(S, mover, target, push, line)
+
+
+## DirBodyHits.square: how squarely the two meet, 0 to 1. Asked before bodyHit, which changes the struck one's speed.
+static func bodySquare(mover, target, line: PackedFloat64Array) -> float:
+	return _d("body_hits.gd").square(mover, target, line)
+
+
+## DirBodyHits.leastSpeed: the least speed the mover keeps after a hit (0: none), for a send that still has to arrive.
+static func bodyLeastSpeed(S: SimState, mover) -> float:
+	return _d("body_hits.gd").leastSpeed(S, mover)
+
+
+## DirBodyHits.sender: the slot of the seat whose blow sent the mover, -1 for none.
+static func bodySender(mover) -> int:
+	return _d("body_hits.gd").sender(mover)
+
+
 ## DirOutside.landed: a blow from another fight has landed on D, in his fight (SimCross._land).
 static func outsideLanded(S: SimState, A, D, o: Dictionary) -> void:
 	_d("outside.gd").landed(S, A, D, o)
+
+
+## DirHands.leaves: f lets go of a skid to take off (sim/core/skid.gd): hands stay off them, and a chase on them ends.
+static func leaves(S: SimState, f) -> void:
+	_d("hands.gd").leaves(S, f)
 
 
 ## DirExchange.endEx: the running exchange ends (a K.O. inside one).
@@ -191,3 +218,8 @@ static func beamTrialOn() -> bool:
 ## SimForms (Witness's fill, the Witness form's care), SimDamage (the meters' reads) and SimMood (the casualty impulse) read it.
 static func plainFight() -> bool:
 	return _d("plain_fight.gd").on()
+
+
+## DirThrower.setup: a match set up for the computer thrower turns it on.
+static func thrower(S: SimState, setup: Dictionary) -> void:
+	_d("thrower.gd").setup(S, setup)

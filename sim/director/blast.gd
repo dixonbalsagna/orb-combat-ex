@@ -82,6 +82,24 @@ static func press(S: SimState, A, weight: int) -> bool:
 	return true
 
 
+## The energy presses kept from a skid (DirBrawl.keeps), on the tick it gave control and before the queue is drained: the first
+## comes out as they stand, whichever way they came up. Bolts pressed after it follow it. A strike behind it would cancel it, so that's refused.
+static func keptOut(S: SimState, f) -> void:
+	if not S.takeOffOn or f.skd == null or f.skd.upTick < 0 or S.tick - f.skd.upTick > 1 or (f.state != "free" and f.state != "charging") or f.stunTicks > 0:
+		return
+	var shot: bool = false
+	while not SimAct.peek(f).is_empty():
+		var q: Array = SimAct.peek(f)
+		if int(q[1]) != 1 or int(q[0]) == SimAct.SIG or int(q[3]) > f.skd.upTick:
+			break
+		SimAct.pop(f)
+		press(S, f, int(q[0]))
+		shot = true
+	while shot and not SimAct.peek(f).is_empty():
+		SimAct.pop(f)
+		DirExchange.refused(S, f, "busy")
+
+
 ## The layout's hold edge with the energy family held, outside an exchange: the light he pressed becomes the heavy. A
 ## bolt still winding up turns into the charged shot's charge; if it has left, the charge starts now. True when the
 ## edge was a blast's and is spent here (a signature's edge is not).
@@ -106,6 +124,8 @@ static func upgrade(S: SimState, f, weight: int) -> bool:
 static func tick(S: SimState) -> void:
 	if not on():
 		return
+	if skidOn(S):
+		_skidTick(S)
 	for f in S.fighters:
 		_aiBlock(S, f)
 		var left: int = DirInterrupt.gi(f, DirInterrupt.BLAST_LEFT)
@@ -459,13 +479,48 @@ static func hit(S: SimState, sh, f) -> bool:
 	elif zo == "stop":
 		outcome = "stop"
 	var brink0: bool = f.brink
+	var skid0: bool = skidOn(S) and skids(f)   # (before the hit, which can stagger one that has just come up)
 	SimDamage.hit(S, null, by, f, dmg, {"kind": "blast", "weight": "heavy" if DirDriver.levelOf(by, sh) >= 0 else "medium", "ignoreStance": DirDriver.breaks(by, sh), "shot": sh.power, "stop": float(c.stopTicks) / DirData.TICKS_PER_SEC, "shake": 3.0 if sh.power < 2.0 else 7.0})
 	SimFx.shotHit(S, sh, f, outcome)
 	if outside:
 		return true
 	var knocked: bool = DirDriver.landed(S, sh, by, f, outcome, brink0) or _knock(S, sh, by, f, outcome, brink0)
-	_barrage(S, sh, by, f, outcome, brink0, knocked)
+	if not skid0:
+		_barrage(S, sh, by, f, outcome, brink0, knocked)
 	return true
+
+
+## Shots in a skid don't count toward a barrage (the-skid.md section 3, agency-pass.md section 16 rule 2; interrupts.json blast.barrage.notInSkid, false). From the first touch of a skid until the body
+## has control (the hops, a fall, the lying and the getting up), LT held or not, a shot does its full damage and isn't counted; and at the touch the shooter's count is emptied, so what landed on the way
+## down is forgotten too. A full charged shot's own knock is left as it is. Pile-On is left out.
+static var skidForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on
+
+
+static func skidOn(S: SimState) -> bool:
+	return not S.hordeOn and (skidForce == 1 if skidForce >= 0 else bool(data().get("barrage", {}).get("notInSkid", false)))
+
+
+## Is f in a skid, or not up again from one? Read only. (DirHorde.T_BS remembers the send that skidded, past the end of the slide.)
+static func skids(f) -> bool:
+	if f.state == "launched" and f.slideEvt != 0.0:
+		return true
+	return DirHorde._tg(f, DirHorde.T_BS) == f.launchN + 1 and not (f.stunTicks <= 0 and (f.state == "free" or f.state == "charging"))
+
+
+static func _skidTick(S: SimState) -> void:
+	for f in S.fighters:
+		var was: bool = DirHorde._tg(f, DirHorde.T_BS) == f.launchN + 1
+		if skids(f):
+			if was:
+				continue
+			DirHorde._ts(f, DirHorde.T_BS, f.launchN + 1)
+			for A in S.fighters:
+				if A != f and DirBrawl.rivalOf(S, A) == f:
+					for k in [DirInterrupt.BAR_1, DirInterrupt.BAR_2, DirInterrupt.BAR_3]:
+						if DirInterrupt.gi(A, k) != 0:
+							DirInterrupt.si(A, k, 0)
+		elif DirHorde._tg(f, DirHorde.T_BS) != 0:
+			DirHorde._ts(f, DirHorde.T_BS, 0)   # it has control, or it was sent again
 
 
 ## A barrage closes (agency-pass.md sections 16 and 21), as a blur does: when enderAfter of a fighter's shots, of any

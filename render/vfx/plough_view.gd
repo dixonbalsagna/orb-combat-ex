@@ -110,6 +110,9 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
 			p.y1 = _ground(S, p.x1, p.z1)
 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+		if p.jet:      # down, a piece from a hand shrinks away
+			var over: float = float(plough.tick - p.born) - p.air * 60.0
+			turn = turn * Basis.from_scale(Vector3.ONE * clampf(1.0 - over / float(VfxPlough.cfg()["hands"]["linger_ticks"]), 0.0, 1.0))
 		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
 	for i in range(plough.runs.size()):      # the pile rides at the front, jostling as it goes
 		var run = plough.runs[i]

@@ -23,6 +23,38 @@ static func pad(name: String) -> String:
 	return "pad:" + name
 
 
+## Whether the finger is on a control right now, asked of the engine: device is the pad's id, unused for a key. False for anything it can't say (touch, a pad that has gone, an unknown name). Used after a pause.
+static func finger_on(device: int, control: String) -> bool:
+	if control.begins_with("kb:"):
+		var k: int = keycode(control.substr(3))
+		return k != KEY_NONE and Input.is_physical_key_pressed(k)
+	if control.begins_with("pad:") and Input.get_connected_joypads().has(device):
+		var name: String = control.substr(4)
+		for axis in PAD_TRIGGERS:
+			if PAD_TRIGGERS[axis] == name:
+				return Input.get_joy_axis(device, axis) >= SimInputData.tf(["stick", "triggerOn"], 0.35)
+		for button in PAD_BUTTONS:
+			if PAD_BUTTONS[button] == name:
+				return Input.is_joy_button_pressed(device, button)
+	return false
+
+
+## The other way round from render/core/key_codes.gd (KeyboardEvent.code to Godot's key), for the keys a brake can be bound to. KEY_NONE for a name it doesn't know.
+const KEY_NAMED: Dictionary = {
+	"Space": KEY_SPACE, "Enter": KEY_ENTER, "NumpadEnter": KEY_KP_ENTER, "ArrowLeft": KEY_LEFT, "ArrowRight": KEY_RIGHT, "ArrowUp": KEY_UP, "ArrowDown": KEY_DOWN,
+	"Comma": KEY_COMMA, "Period": KEY_PERIOD, "Slash": KEY_SLASH, "Semicolon": KEY_SEMICOLON, "Shift": KEY_SHIFT, "Control": KEY_CTRL, "Alt": KEY_ALT, "Meta": KEY_META,
+	"Tab": KEY_TAB, "Quote": KEY_APOSTROPHE, "Backquote": KEY_QUOTELEFT, "Minus": KEY_MINUS, "BracketLeft": KEY_BRACKETLEFT,
+}
+
+
+static func keycode(code: String) -> int:
+	if code.length() == 4 and code.begins_with("Key"):
+		return code.unicode_at(3)
+	if code.length() == 6 and code.begins_with("Digit"):
+		return code.unicode_at(5)
+	return int(KEY_NAMED.get(code, KEY_NONE))
+
+
 ## The control id a pad event stands for, or "": a button press, or a trigger pulled past the data's triggerOn. The remap
 ## screen's capture uses it; a stick or a release is not a binding.
 static func pad_control_from_event(e: InputEvent) -> String:

@@ -668,6 +668,10 @@ jobs:
       # A fresh clone has no class cache: the import pass registers the class_name scripts.
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: Skid check (the skid's ways out, step 1; SK-1, SK-2, SK-3, SK-5, SK-6, hands off, the hop, a rewind; Game Design the-skid.md; about 4 minutes)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skid_check.gd'
+      - name: Skid check, negative control (no let-go edge, no get-up and no fall)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skid_check.gd -- --negative-control'
       - name: 'Flee (behind its switch: a fighter who keeps running is followed and worn down; about 2.5 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/flee_check.gd'
       - name: 'Flee brink (behind its switch: the runner is caught at the brink, F6 and F7; under 1 min)'
@@ -800,8 +804,12 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/finish_check.gd'
       - name: 'Held X (Pile-On: X kept down is one on one''s burst at the same enemy, its pace, worth and every stop; it never breaks one sooner than a slow mash and never finishes one; the switch off is one blow; with its negative controls inside; Combat)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/held_check.gd'
-      - name: 'Body hits (Pile-On: what a sent body does to another it touches: who is hit, from what speed, broken, knocked, pushed or sent on, never a player, and a send into a building still gets there; each touch staged; Encounter, about 2 min)'
+      - name: 'Body hits (Pile-On: what a sent body does to another it touches: who is hit, from what speed, broken, off its feet and back, knocked, pushed or sent on, never a player, and a send into a building still gets there; each touch staged; Encounter, about 2 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/body_hit_check.gd'
+      - name: 'Body contact (Pile-On: a body in flight meets another along its whole path, at any speed and across the seam; the sent one loses by how square it was; once a flight, through a change of slot and a rewind; switched off, nothing changes)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/body_contact_check.gd'
+      - name: 'Body contact, negative control (with no swept test a fast body passes through)'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/body_contact_check.gd -- --negative-control'
 
   # Split from godot-parity-b and godot-sim on 2026-12-12.
   godot-states:
@@ -1011,6 +1019,16 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/ground_throw_check.gd -- --ci'
       - name: "The throw holds the line (behind its switch: the ring doesn't turn from a throw's release until the body has stopped; Encounter, CI size, under a minute)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/throw_hold_check.gd -- --ci'
+      - name: "Hands off a skidding body that holds LT (behind its switch: nothing lands while LT is down, nor for 12 ticks after control, and the chaser rides with it; Encounter, CI size, about a minute and a half)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/hands_off_check.gd -- --ci'
+      - name: "The first move after a way out of a skid (with the take-off's switch: a get-up or a take-off lifts the wait, kept presses come out as they stand; Encounter, about a minute and a half)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/way_out_move_check.gd'
+      - name: "Shots in a skid don't count toward a barrage (behind its switch: from the first touch until control, and the count starts again; Encounter, CI size, about two minutes)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/skid_shots_check.gd -- --ci'
+      - name: 'The computer thrower (a match set up for it: throws the player along the ground on a fair line every few seconds, the player has only LT; any other match is untouched; Combat, under two minutes)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/thrower_check.gd'
+      - name: "The computer thrower that chases (a match set up for it: after a take-off it flies after the player, who can get away; Encounter, about a minute)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/thrower_chase_check.gd'
 
 
   # The audio and VFX checks (A-CODE-04: the owners' answers, 2026-11-14): each is a headless script that ends with a non-zero exit when a check fails; tools/gate.mjs adds the SCRIPT ERROR count.
@@ -1089,6 +1107,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/lips_check.gd'
       - name: "The earth a sliding body ploughs up (plough_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/plough_check.gd'
+      - name: "The dust behind a sliding body, and steam (vapour_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/vapour_check.gd'
       - name: VFX effects check (the effects that have no picture test)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
       - name: Render pane sweep (every in-view building drawn the same as a full sweep, frame by frame)
@@ -1959,6 +1979,12 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120'
       - name: Desync check on a field world, negative control
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
+      - name: 'Skid rollback (the skid''s ways out, every new switch on: a try that reaches the other PC 7 ticks late is run again, too soon and in time, a throw that starts in a re-run, both skidding at once; Netcode, about 1.5 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/skid_rollback_check.gd'
+      - name: Skid rollback, negative control (a late input heard and not run again must be seen)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/skid_rollback_check.gd -- --negative-control'
+      - name: Skid rollback as Orb's build plays (the trial setup's switches too; Netcode, about 1.5 min)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/skid_rollback_check.gd -- --trial'
 
   net-4:
     name: Network checks 5 of 6 (two-process ENet, LAN discovery, the log check)

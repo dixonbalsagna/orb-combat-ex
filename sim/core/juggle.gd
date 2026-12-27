@@ -84,6 +84,7 @@ static func send(S: SimState, f, vx: float, vy: float, vz: float = 0.0, o: Dicti
 	f.state = "juggled"
 	f.rush = null
 	f.launchBy = null
+	f.hitBits = 0   # a new flight has struck nothing (sim/core/bodyhit.gd)
 	f.stateT = 0.0
 	f.embedT = 0
 	j.phase = AIR
@@ -107,6 +108,15 @@ static func send(S: SimState, f, vx: float, vy: float, vz: float = 0.0, o: Dicti
 	_tumble(f, j, vx, vy)
 	SimFx.cue(S, f, "juggle_send", str(j.sends), "")
 	return true
+
+
+## A body hit took some of its speed (sim/core/bodyhit.gd): the arc is drawn again from where it is, at the same pace, with
+## `factor` of the speed it shows. A slam is driven straight down and keeps its own.
+static func slow(S: SimState, f, factor: float) -> void:
+	var j = f.jug
+	if j == null or j.phase != AIR or j.k <= 0.0:
+		return
+	_arc(S, f, j, f.vx * factor / j.k, f.vy * factor / j.k, j.vz, false)
 
 
 ## A catch is a send on a body already in the air: the same call, so the two never drift apart.

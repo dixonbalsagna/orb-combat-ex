@@ -66,7 +66,7 @@ static func bodyHit(S: SimState, mover, target, push: PackedFloat64Array, line: 
 	var worth: float = float(c.skid.worth) if skid else SimMathx.jmin(float(c.worthMax), float(c.worthPerBh) * p / DirBands.BH)
 	target.hd.worth -= worth
 	# what it takes, said as a landing's: no fist's sound (Audio), no number, no freeze, and no draw (the region is named)
-	SimDamage.hurt(S, target, float(DirBrawl.cfg().light.damage) * worth, A, "core", "impact", "", false, "", 0, SimWounds.CORE)
+	SimDamage.hurt(S, target, float(DirBrawl.cfg().light.damage) * worth, A, "spread", "impact", "", false, "", 0, SimWounds.CORE)
 	if target.hd.worth <= 0.0:
 		if skid:   # it pops up where it stood, a heavy's send at popDeg
 			var h: Dictionary = DirHorde._jc().send.heavy
@@ -81,6 +81,8 @@ static func bodyHit(S: SimState, mover, target, push: PackedFloat64Array, line: 
 			_slide(S, target, v, p)   # (one in the middle of a swing stands its ground)
 		SimFx.cue(S, target, "horde_shrug", "body", SimHorde.KINDS[target.hd.kind])
 		last = "pushed"
+	elif p >= float(c.offFeet.from) and DirOffFeet.start(S, A, target, v[0], v[1]):
+		last = "off its feet"
 	else:
 		_knocked(S, target, v, p)
 		last = "knocked"

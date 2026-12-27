@@ -9,8 +9,11 @@ extends SceneTree
 ## names no sim class, so it compiles nothing itself.
 ##   godot --headless --path . --script res://sim/core/tools/load_split.gd [-- --steps=res://a.gd,res://b.gd]
 ## --negative-control: three breaks, on copies of the sources in memory (no file changes), must each be caught: a forward
-## naming a function its director script lacks, a forward the world calls that SimDir no longer defines, and a world call
-## by SimDir._d.
+## naming a function its director script lacks, a forward the world calls that SimDir no longer defines, a world call
+## by SimDir._d, and an event type taken out of each of the two lists below.
+## It also checks, from the sources, that every event the sim sends is in both lists every event has to be in: the hash's
+## table (the online session digests each tick's events, and a type with no row stops that digest) and the view's consume
+## (which calls a type it doesn't list unknown).
 
 ## The load order for the boot entry (render/core/boot_entry.gd), one load a frame.
 const STEPS: Array = [
@@ -24,6 +27,8 @@ const STEPS: Array = [
 ]
 const DIR_GD: String = "res://sim/core/dir.gd"
 const CONTACT: String = "res://sim/world/contact.gd"
+const HASH_GD: String = "res://sim/core/hash.gd"
+const VIEW_FX: String = "res://sim/core/view/fx.gd"
 
 
 func _init() -> void:
@@ -61,6 +66,8 @@ func _init() -> void:
 		bad = true
 	if not _uses(dirSrc, _callers()):
 		bad = true
+	if not _listed(FileAccess.get_file_as_string(HASH_GD), FileAccess.get_file_as_string(VIEW_FX)):
+		bad = true
 	print("FAIL" if bad else "ok: the director is a load of its own, SimDir's calls are all in their scripts, and the core and the world call it by name")
 	quit(1 if bad else 0)
 
@@ -69,7 +76,9 @@ func _init() -> void:
 func _negative() -> bool:
 	var dirSrc: String = FileAccess.get_file_as_string(DIR_GD)
 	var callers: Dictionary = _callers()
-	if not (_calls(dirSrc) and _uses(dirSrc, callers)):
+	var hashSrc: String = FileAccess.get_file_as_string(HASH_GD)
+	var viewSrc: String = FileAccess.get_file_as_string(VIEW_FX)
+	if not (_calls(dirSrc) and _uses(dirSrc, callers) and _listed(hashSrc, viewSrc)):
 		print("FAIL: the unbroken sources do not pass, so the breaks prove nothing")
 		return false
 	var caught: int = 0
@@ -84,8 +93,40 @@ func _negative() -> bool:
 	c3[CONTACT] = String(c3[CONTACT]).replace("SimDir.flightHook(S, f)", "SimDir._d(\"launch.gd\").flightHook(S, f)")
 	if not _uses(dirSrc, c3):
 		caught += 1
-	print("%s  negative control: %d of 3 breaks caught" % ["PASS" if caught == 3 else "FAIL", caught])
-	return caught == 3
+	print("-- break 4: the hash's table has no row for wall_meet")
+	if not _listed(hashSrc.replace("\"wall_meet\": [", "\"wall_meet_gone\": ["), viewSrc):
+		caught += 1
+	print("-- break 5: the view's consume doesn't list wall_meet")
+	if not _listed(hashSrc, viewSrc.replace(", \"wall_meet\":", ":")):
+		caught += 1
+	print("%s  negative control: %d of 5 breaks caught" % ["PASS" if caught == 5 else "FAIL", caught])
+	return caught == 5
+
+
+## Every event type the sim's scripts send (by a literal name) has its row in the hash's table and is listed by the view's consume.
+func _listed(hashSrc: String, viewSrc: String) -> bool:
+	var sends := RegEx.create_from_string("(?:_ev|contactEvent|swingEvent)\\(S, \"([A-Za-z_0-9]+)\"")
+	var sent: Dictionary = {}
+	for d in ["res://sim/core/", "res://sim/world/", "res://sim/director/"]:
+		for p in _scripts(d):
+			for m in sends.search_all(FileAccess.get_file_as_string(p)):
+				sent[m.get_string(1)] = true
+	var at: int = hashSrc.find("const FX_FIELDS")
+	var rows: String = hashSrc.substr(at, hashSrc.find("static func hashFx") - at)
+	at = viewSrc.find("func consume(")
+	var arms: String = ""   # the match's arms only: the body names types elsewhere too
+	for line in viewSrc.substr(at, viewSrc.find("unknown event") - at).split("\n"):
+		if line.begins_with("\t\t\t\"") and line.strip_edges().split(" #")[0].strip_edges().ends_with(":"):
+			arms += line + "\n"
+	var noRow: Array = sent.keys().filter(func(t): return not rows.contains("\"%s\": [" % t))
+	var noArm: Array = sent.keys().filter(func(t): return not arms.contains("\"%s\"" % t))
+	if not noRow.is_empty():
+		print("FAIL: no row in SimHash.FX_FIELDS for %s" % ", ".join(PackedStringArray(noRow)))
+	if not noArm.is_empty():
+		print("FAIL: the view's consume doesn't list %s" % ", ".join(PackedStringArray(noArm)))
+	var ok: bool = sent.size() > 50 and noRow.is_empty() and noArm.is_empty()
+	print("events the sim sends: %d, %s" % [sent.size(), "all in both lists" if ok else "not all in both lists"])
+	return ok
 
 
 ## Every `_d("file").name(` in SimDir's source names a function of that director script that takes that many arguments.

@@ -134,6 +134,9 @@ static func tick(S: SimState, dt: float) -> void:
 	if dt <= 0.0 or not S.hordeOn or S.horde.over != 0:
 		return
 	_seats(S)
+	if ups(S) == 0 and pads(S) > 0:
+		_end(S, 2)   # whoever was still up has left, and who stays is down: nobody could clear the wave that gets them up (_down's rule, for a leave)
+		return
 	_lone(S)
 	if S.horde.t == 0 and roofOn():
 		_roofStart(S)   # the roof send's start town read (Game Design's rulings 2026-12-11 section 1c; Simulation's match setup has moved the seats there)
@@ -186,6 +189,8 @@ static func tick(S: SimState, dt: float) -> void:
 					h.t = 0   # (the eased entrance's arrival tick)
 				h.phase = 2   # arrived, 4 bh out: in the fight, free to wind up after the settle
 				h.ready = S.tick + int(_c().play.settleTicks)
+			if h.phase == 5 and DirOffFeet.tick(S, f):
+				continue   # knocked off its feet, and the landing broke it open
 		if h.kind == 0 and h.at != 0 and h.t == 0 and f.rush != null:
 			_pace(S, f)   # the lunge in flight: paced by distance, never past its reach
 		if h.at != 0 and S.tick >= h.at:
@@ -462,6 +467,7 @@ static func _away(S: SimState, k: int, how: String) -> void:
 
 ## A winding body's blow is over (it came due, or was spoiled): its lane is free again after the gap.
 static func _spoil(S: SimState, f) -> void:
+	DirOffFeet.up(S, f)   # (one lying, or on its way down: whatever struck it decides what it does next)
 	if f.hd.ln >= 0:
 		S.horde.lane[S.horde.mark[S.fighters.find(f)] * SimHorde.places + f.hd.ln] = S.tick + gapTicks(S)
 		f.hd.ln = -1
@@ -1722,6 +1728,12 @@ const T_TL: int = 83     # ... the flight a throw sent this fighter on: its laun
 const H_AT: int = 112    # on a seat (section 2b, blow.held; 84 to 111 are parked work's, 119 to 130 DirFinish's): the tick its flurry's last blow landed, plus 1; 0 while its press's own blow is still to land
 const H_N: int = 113     # ... the blows it has thrown: 0 no flurry, 1 the press's own, 2 on the flurry's
 const H_K: int = 114     # ... the body it stays on, plus 1 (it follows the body into a flight slot: _carryRefs). All three sized only once written: with the switch on
+const T_HF: int = 96     # (84 to 95 are DirThrower's) (DirHands, a fight's) on a body that skids with LT down: its launchN plus 1, while no blow may land on it; below 0 the same, leaving the ground; 0 none. Sized only with handsOff on
+const T_HC: int = 97     # ... the live tick control came back to it, plus 1; 0 not yet; below 0, the live tick LT came up, plus 1 (letGoGap, fallGap)
+const T_HD: int = 98     # ... 1 from that tick to its next send, 2 once it has tapped a dodge since
+const T_HR: int = 99     # ... on the chaser: 1 while it rides with the body, then one more each tick it comes down beside it; 0 neither; -1 closing in since they fell
+const T_HX: int = 100     # ... on the chaser, with ride.waitAtStop: where the body will stop, its strip x in whole units, plus 1; 0 not read yet
+const T_BS: int = 101    # (DirBlast, a fight's) on a body in a skid: its launchN plus 1, from the first touch until it has control; 0 none. Sized only with blast.barrage.notInSkid on
 const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down", "brawl.finish.up", "brawl.finish.across"]   # (the last two: section 2a's, DirFinish.pool)
 const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
 
@@ -2831,8 +2843,8 @@ static func circlePush(f, P, sm: float) -> float:
 
 
 ## The walls: the nearest open place on a circling body's circle round P to its place at phase ph (fold side fs, as aiInput has it), at
-## walls.placeStepDeg steps either way, up to walls.placeSteps each way, the nearer first and then the way the circle runs; [x, y], or [] when
-## every step is inside a building (it then keeps its place, and the contact holds it at the face).
+## walls.placeStepDeg steps either way, up to walls.placeSteps each way, the nearer first and then the way the circle runs, then straight above or
+## below P; [x, y], or [] when every one is inside a building (it then keeps its place, and the contact holds it at the face).
 static func _openPlace(S: SimState, P, fs: float, ph: float, z: float) -> Array:
 	var wc: Dictionary = DirWalls.cfg()
 	var step: float = float(wc.get("placeStepDeg", 10.0)) * SimMathx.PI / 180.0
@@ -2844,9 +2856,19 @@ static func _openPlace(S: SimState, P, fs: float, ph: float, z: float) -> Array:
 				sx = fs * absf(sx)
 			var x: float = SimWrap.wrap(P.x + _crowdR() * sx)
 			var y: float = _circleY(S, P, fs != 0.0, q)
-			if DirWalls.openAt(S, x, y, z):
+			if _placeOpen(S, x, y, z):
 				return [x, y]
+	for q in [0.0, SimMathx.PI]:   # a gap the steps pass over: straight above P, or straight below, on P's own line down
+		var y: float = _circleY(S, P, fs != 0.0, q)
+		if _placeOpen(S, P.x, y, z):
+			return [P.x, y]
 	return []
+
+
+## The walls: whether a circling body could be at strip (x, y), depth z. A place under the ground is judged at the ground, where the body would be held: the
+## ground under a house is no open place (it would climb that house to get there).
+static func _placeOpen(S: SimState, x: float, y: float, z: float) -> bool:
+	return DirWalls.openAt(S, x, maxf(y, WorldTerrain.groundY(S, x, z)), z)
 
 
 static func _crowdR() -> float:
@@ -3061,7 +3083,7 @@ static func aiInput(S: SimState, f, i) -> bool:
 		if d > float(c.blow.reachBh) * DirBands.BH * 0.6:
 			i.mx = SimMathx.jsign(dx) * sm
 			i.my = clampf(dy / 200.0, -1.0, 1.0) * sm
-		DirWalls.steer(S, f, i)   # the walls (ADR 0015): a building in the way is climbed and crossed
+		DirWalls.steer(S, f, i, absf(dx))   # the walls (ADR 0015): a building in the way is climbed and crossed; one past the mark isn't in the way
 		return true
 	# in the fight: circle the mark, a third of a turn apart by place, at its own flying speed
 	var ph: float = S.T * CIRCLE_RATE + 2.0 * SimMathx.PI * float(S.fighters.find(f) - SimHorde.seats) / float(SimHorde.places)
@@ -3071,7 +3093,7 @@ static func aiInput(S: SimState, f, i) -> bool:
 		sx = fs * absf(sx)   # the fold: this place's circle on the side of the player facing the nearest houses (never the player moved)
 	var tx: float = P.x + _crowdR() * sx   # (unwrapped, as it always was: sdx takes it so, and the walls off keep every bit)
 	var ty: float = _circleY(S, P, fs != 0.0, ph)   # the lean down: a folded place over the town sits level with the player down to 2 bh below
-	if S.wallsOn and not DirWalls.openAt(S, SimWrap.wrap(tx), ty, f.z):   # the walls (ADR 0015; rulings-2026-12-19.md section 4): a place inside a standing building takes the nearest open place on its circle
+	if S.wallsOn and not _placeOpen(S, SimWrap.wrap(tx), ty, f.z):   # the walls (ADR 0015; rulings-2026-12-19.md section 4): a place inside a standing building takes the nearest open place on its circle
 		var op: Array = _openPlace(S, P, fs, ph, f.z)
 		if not op.is_empty():
 			tx = float(op[0])
@@ -3081,7 +3103,7 @@ static func aiInput(S: SimState, f, i) -> bool:
 	var push: float = circlePush(f, P, sm)
 	i.mx = SimMathx.jsign(cx) * push if absf(cx) > 20.0 else 0.0
 	i.my = SimMathx.jsign(cy) * push if absf(cy) > 20.0 else 0.0
-	DirWalls.steer(S, f, i)
+	DirWalls.steer(S, f, i, absf(cx))
 	var ln: int = _lane(S, P) if _mayWind(S, f, P, d) else -1
 	var rear: bool = ln >= 0 and rearOn() and inRear(f, P)   # from its mark's rear third (play.rear; off on main)
 	if rear and S.tick < P.hd.ready:

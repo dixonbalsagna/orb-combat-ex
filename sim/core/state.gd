@@ -99,6 +99,7 @@ var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/figh
 var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
 var meetOn: bool = false              # the projectile meeting (sim/core/meet.gd): data/fight/meet.json's switch, or the setup's "meet"; off
 var jugOn: bool = false               # the pack's juggle (sim/core/juggle.gd): data/fight/horde.json juggle.enabled, or the setup's "juggle", in a horde match only; off
+var bodyHitOn: bool = false          # bodies in flight hit bodies (sim/core/bodyhit.gd): data/fight/bodyhit.json's switch, or the setup's "bodyHit", in a horde match; off, nothing is read and nothing hashed
 var fallOn: bool = false              # GB-019's flight slots (SimHorde.carry): data/fight/horde.json flight.enabled, or the setup's "hordeFlight", in a horde match only; off
 var kickOn: bool = false              # the kick and the coin turn (sim/core/kick.gd): data/fight/kick.json's switch, or the setup's "kick"
 var kickInstant: float = 0.8          # ... its share of top speed on the first tick: the data's, or the setup's "instant"
@@ -106,6 +107,9 @@ var kickClimb: int = 8                # ... and its ticks to top speed: the data
 var wellOn: bool = false              # the gravity well (sim/core/well.gd): data/fight/well.json's switch, or the setup's "well"
 var wellDraw: int = 1                 # ... the draw's arm (SimWell.DRAW_*: 0 off, 1 rest, 2 capped): the data's draw.mode, or the setup's "wellDraw"
 var brakeOn: bool = false             # the air brake (sim/core/brake.gd): data/fight/brake.json's switch, or the setup's "brake"; off
+var skidOn: bool = false              # the skid's ways out (sim/core/skid.gd): data/fight/skid.json's switch, or the setup's "skid"; off
+var takeOffOn: bool = false           # the skid's take-off (sim/core/skid.gd): data/fight/skid.json's takeOff.enabled, or the setup's "takeOff"; only with skidOn
+var staminaOn: bool = false           # the skid's prices and their meter (sim/core/skid.gd, flee.gd): skid.json's stamina.enabled, or the setup's "stamina"; only with skidOn
 var fleeOn: bool = false              # the flee rules and the wind (sim/core/flee.gd): data/fight/vitals.json's flee switch, or the setup's "flee"; off
 var beamSegOn: bool = false           # the beam as a stream of segments (sim/core/beam_seg.gd): data/fight/beamseg.json's switch, or the setup's "beamSeg"; off
 var formsOn: bool = false             # forms (sim/core/forms.gd): the Protagonist's five steps and the slingshot (data/fight/forms.json, or the setup's "forms"); off
@@ -1238,6 +1242,31 @@ class BrakeState:
 	var told: bool = false     # this send's "ready" was told (the first tick he could brake: Controls' brake_ready)
 
 
+## A fighter's skid while S.skidOn (sim/core/skid.gd): the send it belongs to and where its ways out stand.
+class SkidState:
+	var n: int = 0             # the launch number of the send it belongs to (Fighter.launchN)
+	var at: int = -1           # the send's own wait, in ticks after the first touch (Fighter.jT); -1: not touched yet
+	var free: bool = false     # the thrower has been free to act since the send
+	var down: bool = false     # LT is held, as the skid reads it (SimSkid.handsOff)
+	var dig: bool = false      # LT is biting
+	var digT: int = 0          # ticks this bite has lasted (fall.forgiveTicks reads it)
+	var stopT: int = 0         # ticks left of the get-up's stop (WorldContact counts it down); 0: not getting up
+	var fallT: int = 0         # ticks left flat after the fall
+	var fell: bool = false     # this skid's one fall is used
+	var open: bool = false     # a let-go would get them up, as things stood after the last tick (the "open" and "close" events)
+	var noDash: bool = false   # LT has been held in a skid and not let up since: it doesn't dash
+	var keep: int = 0          # on the tick a dig or a get-up gave control: how long a waiting press may be (SimSkid.keepLife); 0: none
+	var no: bool = false       # a set piece's send: none of the ways
+	var upTick: int = -1       # the match tick a dig, a get-up, a take-off or a brake in a hop freed them (Encounter's grace reads it); -1: none
+	var armed: bool = false    # the stick has been seen not up since the send: a take-off needs a push after the throw
+	var offT: int = 0          # ticks before a take-off leaves the ground; 0: not taking off
+	var offVx: float = 0.0     # the speed that take-off keeps along the ground, world units a second, signed
+	var flyT: int = 0          # ticks left of the take-off's climb (SimSkid.fly); 0: none
+	var sink: float = 0.0      # how far the stick has bent that climb down, world units
+	var openOff: bool = false  # a let-go with the stick up would take off, as after the last tick ("open" and "close" "takeoff")
+	var tired: bool = false    # a way out is near and they haven't the stamina even to get up ("open" and "close" "tired")
+
+
 ## A fighter's wind and flee state while S.fleeOn (sim/core/flee.gd).
 class FleeState:
 	var wind: float = 100.0    # the wind (stamina's flight piece), 0 to stamina.max
@@ -1256,7 +1285,7 @@ class Fighter:
 	## The sub-objects this fighter alone holds, by class: each is made for its body and never shared (docs/sim/snapshot-cost.md,
 	## cut 2). Netcode's snapshot may copy them straight into a copy's own, with no identity map; a field that ever shares
 	## its object with another must leave this list.
-	const SNAPSHOT: Dictionary = {"owned": {"act": "SimState.ActState", "input": "SimIntent", "style": "SimState.StyleState", "kik": "SimState.KickState", "hd": "SimState.HordeBody", "jug": "SimState.JugState", "wel": "SimState.WellState", "brk": "SimState.BrakeState", "fle": "SimState.FleeState", "form": "SimState.FormState", "flt": "SimState.FlightState", "ai": "SimState.AiState", "lastSeen": "SimState.LastSeen"}}
+	const SNAPSHOT: Dictionary = {"owned": {"act": "SimState.ActState", "input": "SimIntent", "style": "SimState.StyleState", "kik": "SimState.KickState", "hd": "SimState.HordeBody", "jug": "SimState.JugState", "wel": "SimState.WellState", "brk": "SimState.BrakeState", "skd": "SimState.SkidState", "fle": "SimState.FleeState", "stm": "SimState.FleeState", "form": "SimState.FormState", "flt": "SimState.FlightState", "ai": "SimState.AiState", "lastSeen": "SimState.LastSeen"}}
 	var name: String = ""
 	var role: String = ""
 	var col: String = ""
@@ -1313,7 +1342,9 @@ class Fighter:
 	var jug = null                   # the pack's juggle: JugState once a body has been juggled (sim/core/juggle.gd), null otherwise
 	var wel = null                   # the gravity well: WellState while S.wellOn (sim/core/well.gd), null otherwise
 	var brk = null                   # the air brake: BrakeState while S.brakeOn (sim/core/brake.gd), null otherwise
+	var skd = null                   # the skid's ways out: SkidState while S.skidOn (sim/core/skid.gd), null otherwise
 	var fle = null                   # the flee rules and the wind: FleeState while S.fleeOn (sim/core/flee.gd), null otherwise
+	var stm = null                   # the skid's stamina meter: FleeState while S.staminaOn (sim/core/flee.gd; where the flee rules run, their fle is used), null otherwise
 	var form = null                  # forms: FormState while S.formsOn (sim/core/forms.gd), null otherwise
 	var flt = null                   # the launch's curve: FlightState while S.flightOn (sim/core/flight.gd), null otherwise
 	var rics: int = 0                # ricochets (glances and plants) in this send's row (sim/core/ricochet.gd); hashed only while S.ricOn
@@ -1379,6 +1410,8 @@ class Fighter:
 	var heldMy: float = 0.0
 	var contactT: int = 0            # ticks since the last contact, saturating at 8 (the early-recovery window)
 	var launchN: int = 0             # this fighter's launch number: every contact event carries it
+	var hitBits: int = 0             # the slots this flight has struck or been struck by (sim/core/bodyhit.gd), bit k for slot k; 0 on the ground. Hashed with bodyHitOn
+	var hitLaunch: int = 0           # the launch number those marks belong to: launched again, a body starts with none. Hashed with bodyHitOn
 	var jLips: int = 0               # flights off a lip so far in this journey (journey_end carries it)
 	var embedT: int = 0              # World's embed (ground-contact.md): ticks left driven into the ground
 	var embedCool: float = -1.0e9    # ... and the match time of his last embed (the cooldown counts from it)

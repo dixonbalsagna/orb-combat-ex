@@ -362,12 +362,14 @@ static func need(S: SimState, x0: float, y0: float, x1: float, y1: float, x: flo
 ## drives it along the line into a standing building ahead within walls.lookBh, or over one, below that roof plus walls.clearBh, rises: its
 ## stick goes up, and the contact slides it up the face. Over the roof by clearBh it comes on as it was going, and holds that height until
 ## it is past. No draw.
-static func steer(S: SimState, f, i: SimIntent) -> void:
+## reach: how far along the line the place it is going to is (none: no end). A building past that place isn't in its way: a target with a house at
+## its back, or in a gap between two, is flown at and come down to, never climbed over.
+static func steer(S: SimState, f, i: SimIntent, reach: float = INF) -> void:
 	if not S.wallsOn or S.depthOn or f.rush != null or (f.state != "free" and f.state != "charging") or absf(i.mx) < 0.05:
 		return
 	var c: Dictionary = cfg()
 	var dir: float = 1.0 if i.mx > 0.0 else -1.0
-	var look: float = float(c.get("lookBh", 0.0)) * DirInterrupt.BH
+	var look: float = minf(float(c.get("lookBh", 0.0)) * DirInterrupt.BH, reach)
 	var clear: float = float(c.get("clearBh", 0.0)) * DirInterrupt.BH
 	var top: float = ahead(S, f.x, f.y - clear, f.z, dir, look, true)   # (a roof up to clearBh under his feet still counts: he goes over it by that much)
 	if top > -INF and f.y < top + clear:

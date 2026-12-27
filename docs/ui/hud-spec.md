@@ -1828,3 +1828,16 @@ Not changed: the rival's own pointer chips (they have their own holds), and the 
 ## 105. One set of words, and the page of every button (2026-12-26; the alpha brief, row 1)
 
 X, Y and B are **Quick, Medium and Big blow** wherever the game names them: the legend, How to play, the stances page, Remap and the Pile-On page. They are words only; action ids, bindings and play don't change. The page of every button is behind `features.pad_page` (off): the pause menu gets **Buttons** as its second entry (Back opens and closes it too), How to play's Controls page becomes one line a button, and pages of every press follow it, all printed from Combat's table. Behind `features.pad_letters` (off) a pad of the Xbox layout shows plain A, B, X and Y. It is described in [pad-page.md](pad-page.md).
+
+## 106. The match-over card's three choices (2026-12-27; the alpha brief, row 2)
+
+Behind `rematch_card` (off). The card offers **Rematch on fresh ground**, **Change fighter** and **New match**, then Back to menu and Send feedback. The rules, the two-PC card and the words are in [rematch-card.md](rematch-card.md).
+
+## 31b. A held right stick is full (2026-12-27; the EP, after QA found no sign of it on screen)
+
+Behind `full_sign` (off). The stage digit of charge stages (docs/ui/charge-stages.md) sits on the controls list, which is usually not up during a fight, so a player could not tell when the charge was full. The chip of section 31 now says it:
+- **When:** a person holds the right stick and the charge is at its top stage. It needs no free fighter. It goes the moment the stick is let go, or the charge is lost, spoiled or thrown.
+- **Where:** the same slot as TRANSFORM, with the same rim and pulse (steady with Reduce motion), and it takes the slot while it is up. It appears at once, not faded in: it says "now".
+- **What tells them apart:** the ring is already closed round one solid diamond (TRANSFORM has three rising chevrons and a ring that fills), and the words.
+- **Words:** FULL CHARGE, then "Let go to strike" or, with Energy held when the charge began, "Let go to fire". With the stick set to toggle: "Push again to ..." on a pad, "Press again to ..." on keys.
+- A held B is left as it was (its own ring and notch).

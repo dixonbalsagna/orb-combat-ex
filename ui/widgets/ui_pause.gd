@@ -71,7 +71,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	var light_ask: bool = bool(st.get("light_ask", false))
 	var confirm: bool = bool(st.get("confirm", false)) or quit_ask or light_ask
 	var over: bool = bool(st.get("over", false))
-	var list: Array = shown(ids(confirm and not quit_ask and not light_ask, bool(st.get("two", false)), over, quit_ask, light_ask), st)
+	var list: Array = st["list"] if st.has("list") else shown(ids(confirm and not quit_ask and not light_ask, bool(st.get("two", false)), over, quit_ask, light_ask), st)
 	var status: String = str(st.get("status", "")) if not confirm else ""   # a short line under the buttons (Save this match says what happened); it takes the join line's place for its moment
 	var notice: String = str(st.get("notice", "")) if not confirm else ""   # a dropped controller's notice (the pause it caused); it comes first and takes the join line's place
 	var where_text: String = str(st.get("where", "")) if not confirm else ""   # where saved reports go (a LAN build)
@@ -87,6 +87,8 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	var fs_small: int = UiText.px(18.0, cs)
 	var gap: float = maxf(10.0 * cs, 6.0)
 	var title: String = UiData.t("prompt.pause_light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (UiData.t("prompt.pause_over_title") if over else UiData.t("prompt.pause_title")))
+	if str(st.get("title", "")) != "":
+		title = str(st["title"])
 	var title_h: float = UiText.height(fs_title) * 1.15 + gap
 	var avail_w: float = vp.x - 2.0 * margin - 2.0 * pad
 	var avail_h: float = vp.y - 2.0 * my - 2.0 * pad
@@ -95,7 +97,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 	for ft in facts:
 		widest = maxf(widest, UiText.width(str(ft), fs_small) + tm * 0.9)   # a line of facts may widen the card (up to the screen)
 	for id in list:
-		var w: float = UiText.width(label(id), fs_body) + (UiText.width(UiData.t("prompt." + str(KEYS[id])) , fs_small) + pad if (not touch and KEYS.has(id)) else 0.0)
+		var w: float = UiText.width(str((st.get("relabel", {}) as Dictionary).get(id, label(id))), fs_body) + (UiText.width(UiData.t("prompt." + str(KEYS[id])) , fs_small) + pad if (not touch and KEYS.has(id)) else 0.0)
 		widest = maxf(widest, w)
 	var bw0: float = maxf(maxf(300.0 * cs, tm * 4.0), widest + tm * 0.9)
 	var foot_texts: Array = []
@@ -137,7 +139,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, st: Dictionary) 
 		var row: int = i / cols
 		var r := Rect2(card.position.x + pad + float(col) * (bw + gap), card.position.y + pad + title_h + float(row) * (tm + gap), bw, tm)
 		var id: String = str(list[i])
-		items.append({"id": id, "label": str((st.get("relabel", {}) as Dictionary).get(id, label(id))), "key": UiData.t("prompt." + str(KEYS[id])) if (KEYS.has(id) and not touch) else "", "rect": r})
+		items.append({"id": id, "label": str((st.get("relabel", {}) as Dictionary).get(id, label(id))), "key": UiData.t("prompt." + str(KEYS[id])) if (KEYS.has(id) and not touch) else "", "rect": r, "enabled": not (st.get("disabled", []) as Array).has(id)})
 	var fits: bool = UiRail.holds(Rect2(Vector2.ZERO, vp), card) and UiText.width(title, fs_title) <= cw - 2.0 * pad
 	for jl in join_lines:
 		if UiText.width(str(jl), fs_small) > cw - 2.0 * pad + 0.5:
@@ -180,8 +182,8 @@ static func moved(p: Dictionary, focus: int, dx: int, dy: int) -> int:
 
 static func sig(p: Dictionary) -> Array:
 	if p.has("rail"):
-		return ["rail", str(p["title"]), str(p.get("version", "")), int((p["card"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"]), str((p["items"] as Array).map(func(i): return [i["id"], i.get("enabled", true)])), p["device"], p["style"], int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"]))]
-	return [int((p["card"] as Rect2).size.x), int((p["card"] as Rect2).size.y), int(p["cs"] * 100.0), p["touch"], int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"]), str(p.get("title", ""))]
+		return ["rail", str(p["title"]), str(p.get("version", "")), int((p["card"] as Rect2).size.x), int(p["vp_y"]), int(float(p["cs"]) * 100.0), int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"]), str((p["items"] as Array).map(func(i): return [i["id"], i["label"], i.get("enabled", true)])), p["device"], p["style"], int(float(p["slide"]) * 40.0), int(float(p["bar_t"]) * 40.0), int(float(p["bar_y"]))]
+	return [int((p["card"] as Rect2).size.x), int((p["card"] as Rect2).size.y), int(p["cs"] * 100.0), p["touch"], int(p["focus"]), p["confirm"], p["two"], p["join"], str(p["facts_lines"]), str(p["join_lines"]), str(p.get("title", "")), str((p["items"] as Array).map(func(i): return [i["id"], i["label"], i.get("enabled", true)]))]
 
 
 static func draw(ci: CanvasItem, p: Dictionary) -> void:
@@ -214,6 +216,8 @@ static func draw(ci: CanvasItem, p: Dictionary) -> void:
 		var on: bool = (i == focus) if not touch else (i == 0)
 		UiIcons.rrect(ci, r, r.size.y * 0.3, Color(ink, 0.92) if on else Color(scrim, 0.8), Color(UiLook.col(UiLook.EDGE), 0.8), 1.8)
 		var col: Color = dark if on else ink
+		if not bool(it.get("enabled", true)):
+			col = Color(col, 0.45)   # greyed: pressed already, waiting for the other player
 		UiText.draw(ci, str(it["label"]), Vector2(r.position.x + r.size.y * 0.4, r.get_center().y + float(fs_body) * 0.35), fs_body, col, -1)
 		if str(it["key"]) != "":
 			UiText.draw(ci, str(it["key"]), Vector2(r.end.x - r.size.y * 0.4, r.get_center().y + float(p["fs_small"]) * 0.35), int(p["fs_small"]), Color(dark if on else dim, 0.8), 1)
@@ -238,7 +242,7 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var confirm: bool = bool(st.get("confirm", false)) or quit_ask or light_ask
 	var over: bool = bool(st.get("over", false))
 	var two: bool = bool(st.get("two", false))
-	var list: Array = shown(ids(confirm and not quit_ask and not light_ask, two, over, quit_ask, light_ask), st)
+	var list: Array = st["list"] if st.has("list") else shown(ids(confirm and not quit_ask and not light_ask, two, over, quit_ask, light_ask), st)
 	var device: String = str(st.get("device", "kbd"))
 	var style: String = str(st.get("style", "neutral"))
 	var reduced: bool = bool(st.get("reduced", false))
@@ -262,6 +266,8 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var win: String = str(st.get("win", ""))
 	var kicker: String = UiData.t("prompt.rail_over") if (over and not confirm and win != "") else UiData.t("prompt.rail_kicker")
 	var title: String = UiData.t("prompt.pause_light_ask") if light_ask else UiData.t("prompt.pause_quit_ask") if quit_ask else (UiData.t("prompt.pause_new_ask") if confirm else (win if (over and win != "") else (UiData.t("prompt.rail_over") if over else UiData.t("prompt.rail_paused"))))
+	if str(st.get("title", "")) != "":
+		title = str(st["title"])
 	var title_lines: PackedStringArray = UiText.wrap(title, fs_title, rw - x0 * 2.0)
 	var top: float = maxf(vp.y * 0.07, 28.0 * cs)
 	var lh_title: float = UiText.height(fs_title) * 1.1
@@ -298,6 +304,8 @@ static func rail_plan(vp: Vector2, s: float, dp: float, st: Dictionary) -> Dicti
 	var hint_gh: float = maxf(26.0 * cs, 22.0)
 	var hint_fs: int = fs_small
 	var back_word: String = UiData.t("card.light_no") if light_ask else UiData.t("prompt.pause_quit_no") if quit_ask else UiData.t("prompt.rail_hint_keep") if confirm else (UiData.t("prompt.rail_hint_again") if (over and UiData.feature("versus_flow")) else UiData.t("prompt.rail_hint_resume"))
+	if str(st.get("back_word", "")) != "":
+		back_word = str(st["back_word"])
 	var pairs: Array = [["move", UiData.t("prompt.rail_hint_choose")], ["accept", UiData.t("prompt.rail_hint_select")], ["back", back_word]]
 	if over and not confirm and ((st.get("disabled", []) as Array).has("again") or (st.get("hide", []) as Array).has("again")):
 		pairs.pop_back()   # Back would only point at a Play again that is greyed or gone

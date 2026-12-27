@@ -13,6 +13,21 @@ static func _ev(S: SimState, type: String) -> SimState.FxEvent:
 	return e
 
 
+## A body in flight met another (sim/core/bodyhit.gd): actor the mover, target the struck one, at the touch (x, y, z);
+## amount the closing speed along the line between them, units a second; attacker the seat whose blow sent the mover, -1
+## for none; kind "pair" when the mover is a held pair, else "".
+static func bodyHit(S: SimState, actor: int, target: int, x: float, y: float, z: float, closing: float, attacker: int, kind: String) -> void:
+	var e := _ev(S, "body_hit")
+	e.actor = float(actor)
+	e.target = float(target)
+	e.x = x
+	e.y = y
+	e.z = z
+	e.amount = closing
+	e.attacker = float(attacker)
+	e.kind = kind
+
+
 ## L0 (fight lanes): every positioned event carries z, the depth it happens at (0 is the fighter plane). The emitters
 ## that take a position take z last, 0 by default; the ones that take a fighter read his.
 ## The owner tag (the Look Profile, L2; docs/ep/proposals/look-profile-spec.md section 3, rule 4): an effect raised in a fighter's aura colour carries that fighter's slot in `owner`, so the
@@ -229,6 +244,15 @@ static func formStep(S: SimState, f, k: int, kind: String, tier: float, coil: fl
 static func airBrake(S: SimState, f, phase: String, why: String, speed: float, ux: float, uy: float) -> void:
 	var e := _ev(S, "air_brake")
 	e.actor = float(S.fighters.find(f)); e.text = phase; e.kind = why; e.amount = speed; e.ux = ux; e.uy = uy
+
+
+## The skid's ways out (sim/core/skid.gd; only while S.skidOn): text open, close, dig_on, dig_off, let_go, get_up, fall,
+## take_off, paid or stop; kind why (docs/architecture/skid-ways.md); amount their speed (normalised; for paid, the stamina
+## paid), ux the way they slide, n the send's launch number, dur ticks.
+static func skid(S: SimState, f, text: String, kind: String, speed: float, ux: float, n: int, dur: float = 0.0) -> void:
+	var e := _ev(S, "skid")
+	e.actor = float(S.fighters.find(f)); e.text = text; e.kind = kind; e.amount = speed; e.ux = ux
+	e.x = f.x; e.y = f.y; e.z = f.z; e.n = n; e.dur = dur
 
 
 ## The launch's curve (sim/core/flight.gd), for the camera: text kick (the send's ramp begins; amount the peak), glide

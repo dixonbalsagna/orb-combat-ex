@@ -1,0 +1,96 @@
+{
+  "_note": "The skid's ways out (Game Design, docs/design/the-skid.md; the core's side: sim/core/skid.gd, docs/architecture/skid-ways.md). Speeds are a slide's own speed, the launch's traversal factor divided out, in units a second.",
+  "schema": "fight.skid/1",
+  "enabled": false,
+  "_enabled": "the one switch. SimCore.newMatch copies it into S.skidOn unless the match's setup has its own \"skid\". Off: nothing runs, nothing new is hashed, no skid event, and this file is not in a replay's data hash. Lands off.",
+  "ways": {
+    "enabled": true,
+    "_note": "step 1: dig in, get up, fall. The dig's price is brake.json's kiPerSec",
+    "graceTicks": 12,
+    "_graceTicks": "after a dig, a get-up or a brake in a hop gives them control with LT, no blow or catch lands for this many ticks (SimSkid.handsOff, Encounter's to obey)",
+    "waits": {
+      "_note": "the ploughing plays: nothing opens until the send's own wait is over, they have slid ploughBh and the thrower has been free to act",
+      "window": { "minTicks": 8, "maxTicks": 20, "lowPower": 0.55, "fullPower": 1.0 },
+      "_window": "the send's own wait, in ticks after the first touch: minTicks at a send's power of lowPower or less, maxTicks at fullPower or more (rulings-2026-12-22.md section 7, the brake's shape). Power is the brake's: the launch's, else its speed over brake.json's fullSpeed",
+      "ploughBh": 5,
+      "_ploughBh": "body heights slid on the ground since the first touch",
+      "thrower": "blow",
+      "_thrower": "when the thrower counts as free to act (the-skid.md section 2): \"blow\", a blow of theirs could land again (on their own, no exchange running, and the whole pause after a launch over, whoever threw); \"free\", on their own again. Once true in a skid it stays true. The three waits are counted in the skid's own ticks: the first touch is 0, and a tick frozen by a hit-stop doesn't count",
+      "throwerMaxT": 40,
+      "_throwerMaxT": "a thrower tied up elsewhere counts as free from this tick"
+    },
+    "dig": {
+      "grip": 1.7,
+      "_grip": "the ground's friction on a digging body, as a multiple of its own (the slope's pull is not multiplied)",
+      "noEnergyShare": 0.5,
+      "_noEnergyShare": "with no energy the dig still works, at this share of the extra"
+    },
+    "getUp": {
+      "speed": 1200,
+      "hurtLegSpeed": 900,
+      "_speed": "letting go of a dig under this speed gets them up; hurtLegSpeed with a battered or broken leg",
+      "alwaysBelow": 600,
+      "_alwaysBelow": "under this a let-go always gets them up, tumbling or not; at or over it, in a tumble, a let-go does nothing",
+      "stopTicks": 12,
+      "_stopTicks": "the get-up's stop: their speed falls evenly to nothing over this many ticks, boots on the ground"
+    },
+    "fall": {
+      "upToMul": 0,
+      "_upToMul": "letting go at the get-up line or faster is the fall, once a skid. A limit: at this many times the line or faster a let-go is nothing but the flung hand (let_go \"hand\"). 0: no limit",
+      "ticks": 20,
+      "_ticks": "flat this long after the fall, LT ignored; the slide goes on as it was",
+      "forgiveTicks": 0,
+      "_forgiveTicks": "a let-go that would fall does nothing when its dig had bitten this many ticks or fewer (the-skid.md section 2)"
+    },
+    "keep": {
+      "digTicks": 20,
+      "_digTicks": "attack presses of the last this many ticks of a dig, and of the whole get-up, are kept for the tick of control"
+    }
+  },
+  "takeOff": {
+    "enabled": false,
+    "_enabled": "step 2, lands off. SimCore.newMatch copies it into S.takeOffOn (only with the ways on) unless the setup has its own \"takeOff\"",
+    "speed": 1800,
+    "_speed": "letting go of a dig with the stick pushed up, under this speed, takes off; at it or faster is too soon",
+    "stickDeg": 30,
+    "stickMin": 0.5,
+    "_stick": "up is stickDeg or more above level, pushed at least stickMin; already up at the throw counts only after it has been let down once",
+    "leaveTick": 4,
+    "_leaveTick": "the let-go is tick 1; they hold the slide's speed on the ground and leave it on this tick",
+    "riseBh": 2,
+    "riseTick": 12,
+    "_rise": "body heights up by this tick (the let-go is 1), fast at first and easing out",
+    "flyTicks": 15,
+    "bendDeg": 15,
+    "_bend": "for flyTicks from the leave the slide's speed is kept and the stick's up and down bend the path at most bendDeg; then flight as usual"
+  },
+  "stamina": {
+    "enabled": false,
+    "_enabled": "step 2, lands off. SimCore.newMatch copies it into S.staminaOn (only with the ways on) unless the setup has its own \"stamina\". The meter is the wind: vitals.json's stamina numbers, with the flee rules' own tick where they are on",
+    "takeOffPrice": { "low": 40, "lowTouch": 2000, "high": 70, "highTouch": 5600 },
+    "_takeOffPrice": "a take-off's full price by the speed at the first touch: low at lowTouch or slower, high at highTouch or faster, even between",
+    "getUpDiv": 3,
+    "_getUpDiv": "a get-up's full price is the take-off's over this",
+    "halfShare": 0.5,
+    "takeOffHalfAt": 900,
+    "getUpHalfAt": 600,
+    "_half": "a price is full at its way's line (takeOff.speed, ways.getUp.speed) or faster and falls evenly to halfShare of it at this speed",
+    "fallShare": 0.5,
+    "_fallShare": "a let-go too fast or too tired: this share of the price of what was asked for, or what there is, with the fall"
+  },
+  "tumble": {
+    "enabled": false,
+    "_note": "step 3: not built, nothing reads it",
+    "knock": 600,
+    "hurtLimbKnock": 450,
+    "_knock": "speed times the sine of how far the path bends up over one body height, read on the body's own line; hurtLimbKnock with a broken arm or leg (the-skid.md section 1)",
+    "touchDeg": 45,
+    "_touchDeg": "a first touch steeper than this to the ground also goes over",
+    "ticks": 30,
+    "hitTicks": [3, 16],
+    "_hitTicks": "a tumble lasts ticks and hits twice, the shoulders then the boots, at these ticks of it; if the slide stops or they get up sooner it ends there (the-skid.md section 1)",
+    "everyTicks": 40,
+    "minSpeed": 900,
+    "_minSpeed": "at most one tumble in everyTicks, and none started under minSpeed (the slide's speed, as the get-up's line is)"
+  }
+}

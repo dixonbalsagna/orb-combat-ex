@@ -638,6 +638,40 @@ func _t5() -> void:
 		if SimCore.ended(S2):
 			break
 	ok(S2.horde.over == 2 and SimCore.ended(S2), "alone, going down ends the run (over %d)" % S2.horde.over)
+	for stays in [0, 1]:
+		_t5leave(stays)
+
+
+## One player is down when the other's seat empties. Both ways of leaving reach the sim as SimCore.toggleAI before a tick: a pad taken out on one PC (the
+## host's toggle_ai), and a PC that drops out of an online match (NetSession._switch). Who stays may be either seat: online, each PC keeps its own.
+func _t5leave(stays: int) -> void:
+	var who: String = "seat %d stays, seat %d leaves" % [stays, 1 - stays]
+	for way in ["up", "down", "back"]:
+		var S := _horde(17, true, PLAYS)
+		var P = S.fighters[stays]
+		var Q = S.fighters[1 - stays]
+		_t7step(S, 30)
+		if way != "up":
+			DirHorde._down(S, P)
+		_t7step(S, 5)
+		ok(S.horde.over == 0 and P.hd.phase == (2 if way == "up" else 7), "%s: before it leaves the run is on (%s)" % [who, "both up" if way == "up" else "the one who stays is down"])
+		if way == "back":
+			SimCore.toggleAI(S, stays)   # the downed one leaves first: who's left is up, and plays on
+			_t7step(S, 5)
+			ok(P.out and S.horde.over == 0, "%s: the downed one gone too, the other plays on" % who)
+			SimCore.toggleAI(S, 1 - stays)
+			_t7step(S, 5)
+			SimCore.toggleAI(S, stays)   # ... then the other leaves, and the downed one comes back to a run with nobody up
+		else:
+			SimCore.toggleAI(S, 1 - stays)
+		S.out.fx.clear()
+		SimCore.step(S, [SimIntent.new() if S.fighters[0].ai == null else null, SimIntent.new() if S.fighters[1].ai == null else null, null, null, null])
+		var said: Array = S.out.fx.filter(func(e): return e.type == "cue" and String(e.kind) == "horde_over").map(func(e): return String(e.text))
+		if way == "up":
+			ok(Q.out and S.horde.over == 0 and said.is_empty(), "%s: the one who stays is up, and the run goes on" % who)
+		else:
+			ok(Q.out and S.horde.over == 2 and SimCore.ended(S) and said == ["down"], "%s, %s: the run ends on that tick as down, said once (over %d, %s)" % [who, "the one who stays is down" if way == "down" else "the downed one comes back alone", S.horde.over, str(said)])
+		SimCore.dispose(S)
 
 
 ## T6, a heavy's fall (Game Design's page section 1: "a heavy launches it for real, through buildings, by the launch that exists"; Encounter's
@@ -2967,7 +3001,7 @@ func _t16once() -> void:
 		SimCore.dispose(S)
 	_hOn(false)
 	_tOn(false)
-	ok(res[0][0] == 1 and res[0][2], "T16 once: X held 70 ticks: one blow, the arrival's, and nothing more after it lands (%d started)" % res[0][0])
+	ok(res[0][0] == 1 and res[0][2], "T16 once: X held 70 ticks throws one blow of its own, the arrival's (%d started; with blow.held on, the flurry that follows it starts none: held_check has those)" % res[0][0])
 	ok(res[1][0] == 1 and res[1][1] == 2, "T16 once: a Simple layout's held button: the arrival throws the weight then held (weight %d: the medium, the Simple layouts' Heavy), and its later hold edge throws nothing (%d started)" % [res[1][1], res[1][0]])
 	ok(res[2][0] == 2, "T16 once, the control: a fresh Y after the arrival, X still held, is a new choice and throws (%d started)" % res[2][0])
 
@@ -3164,7 +3198,7 @@ func _t16runs() -> void:
 	ok(on.unexplained == 0 and on.silent == 0, "T16 runs: 0 target changes unexplained or unsaid with the hold on (the hold's take %d, an enemy on him at the hold's tick %d, pointed %d, fell %d, the leash %d, escape %d, a press %d) %s" % [on.hold, on.onYou, on.point, on.fall, on.leash, on.escape, on.press + on.pressFar, on.first])
 	ok(on.startNear == 0, "T16 runs: every flight starts with nobody within tradeBh (%d flights; started with an enemy on him: %d)" % [on.flights, on.startNear])
 	ok(on.lockTicks == 0, "T16 runs: 0 flight ticks after a hit landed in a hold until the button is let go or pressed again (%d hits landed in a hold; flight ticks after: %d)" % [on.holdHits, on.lockTicks])
-	ok(on.secondBlows == 0 and on.arrivals > 0, "T16 runs: one hold, one blow: 0 blows after an arrival's while the button stays held with no new press (%d arrivals; second blows %d). Stops by cause: %s" % [on.arrivals, on.secondBlows, str(on.stops)])
+	ok(on.secondBlows == 0 and on.arrivals > 0, "T16 runs: one hold throws one blow: 0 more started after an arrival's while the button stays held with no new press, a held X's flurry not counted (%d arrivals; second blows %d). Stops by cause: %s" % [on.arrivals, on.secondBlows, str(on.stops)])
 
 
 ## T17: the ring in Pile-On. A pack body flying flat out never asks the flee swing (Game Design, pile-on-tuning.md section 3 rule 1; the EP's

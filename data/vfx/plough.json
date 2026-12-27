@@ -41,5 +41,6 @@
   "cover_over": 0.5,
   "cover_ticks": 15,
   "clear_ticks": 30,
-  "calm": {"enabled": false, "mid": 0.1, "keep": 0.35, "keep_rock": 0.2, "from_bh": 0.18, "full_bh": 0.36}
+  "calm": {"enabled": false, "mid": 0.1, "keep": 0.35, "keep_rock": 0.2, "from_bh": 0.18, "full_bh": 0.36},
+  "hands": {"enabled": false, "per_s": [70, 85, 100, 115], "size_bh": [0.11, 0.21], "back_bh": [2.1, 2.7], "up_bh": [0.68, 0.76], "air_s": [0.22, 0.27], "spread_bh": 0.03, "apart_bh": 0.35, "near_low": 0.22, "near_short": 0.55, "light": 0.3, "linger_ticks": 4, "near_ground": 8}
 }

@@ -4776,10 +4776,11 @@ static func sentTick(S: SimState) -> void:
 				_s(f, SENT, 1)
 		elif _g(f, SENT) == 1 and f.state == "free" and f.stunTicks <= 0:
 			_s(f, SENT, 0)
-			_s(f, MOVE_AT, S.tick + lock)
+			_s(f, MOVE_AT, S.tick + (mini(lock, int(cfg().firstMove.get("afterWayOut", 0))) if S.takeOffOn and _wayOut(f) and S.tick - f.skd.upTick <= 1 else lock))
 			if bool(_rcfg().get("enabled", false)):
 				_s(f, RET_N, 1)   # he is returning: his approach back and his first blow back are read (bands.return)
 				_s(f, RET_AT, _now(S))
+		_keptRefused(S, f)
 
 
 ## No window shorter for a freeze (DirWindows; rulings-2026-10-19b 4c): his windows that count every tick, the riposte
@@ -4845,6 +4846,36 @@ static func recoilFree(f) -> void:
 ## True while the first move is the rival's: f was sent, and is free for fewer than firstMove.lockTicks.
 static func moveLocked(S: SimState, f) -> bool:
 	return on() and (_g(f, SENT) == 1 or S.tick < _g(f, MOVE_AT))
+
+
+## The skid f is just out of ended in a way out they paid stamina for (SimSkid): a get-up or a take-off. It lifts the wait
+## (the-skid.md section 2, "An attack from out of reach"). After a dig to the stop, a brake in a hop or nothing pressed it stands.
+static func _wayOut(f) -> bool:
+	return f.skd != null and f.skd.upTick >= 0 and (f.skd.flyT > 0 or f.skd.keep > SimSkid.keepDigTicks)
+
+
+## True while f digs, gets up or takes off: a press from out of reach is kept for the tick of control, as nobody knows yet
+## whether the wait will stand. If it does, _keptRefused refuses it then.
+static func keeps(S: SimState, f) -> bool:
+	return S.takeOffOn and f.act.v2 and f.state == "launched" and f.skd != null and (f.skd.dig or f.skd.stopT > 0 or f.skd.offT > 0)
+
+
+## A press made at tick `at`, before the way out f paid for gave control: it flies in from any distance.
+static func keptOver(S: SimState, f, at: int) -> bool:
+	return S.takeOffOn and _wayOut(f) and at >= 0 and at <= f.skd.upTick
+
+
+## The kept presses of a skid that ended without one: refused from out of reach, and told. Before DirHands reads the queue: a press
+## that comes to nothing doesn't end the ticks nothing may land on them.
+static func _keptRefused(S: SimState, f) -> void:
+	if not S.takeOffOn or f.act.queue.is_empty() or f.state != "free" or not moveLocked(S, f) or DirBands.band(f, rivalOf(S, f)) == DirBands.CLOSE:
+		return
+	while not SimAct.peek(f).is_empty():
+		var q: Array = SimAct.peek(f)
+		if int(q[0]) == SimAct.SIG or int(q[1]) == 1:
+			return   # (energy isn't held back)
+		SimAct.pop(f)
+		moveRefused(S, f, DirExchange.KIND[int(q[0])])
 
 
 ## True while A has the first move on D (firstMove.pursue): D was sent, is free again, and may not yet start an

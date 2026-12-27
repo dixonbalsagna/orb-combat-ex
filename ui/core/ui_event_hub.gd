@@ -686,7 +686,7 @@ func set_damage(structures: int, craters: int) -> void:
 		damage_age = 0.0
 
 
-const _PATCH_KEYS: Array = ["horde_stage", "stance", "tier", "charge", "momentum", "ego", "hidden", "charging", "flung", "floored", "sig_cost", "name", "title", "ai", "chip_station", "device", "form_free", "form_cue_left", "last_stand_left", "energy", "recipe", "stance_armed", "launcher_ready", "launcher_rest_left", "launcher_rest_total"]
+const _PATCH_KEYS: Array = ["horde_stage", "stance", "tier", "charge", "momentum", "ego", "hidden", "charging", "flung", "floored", "skid", "practice", "frozen", "sig_cost", "name", "title", "ai", "chip_station", "device", "form_free", "form_cue_left", "last_stand_left", "energy", "recipe", "stance_armed", "launcher_ready", "launcher_rest_left", "launcher_rest_total", "rs_held"]
 
 
 func patch(actor: int, d: Dictionary) -> void:
@@ -935,6 +935,8 @@ func _on_windup(m: UiFighterModel, d: Dictionary) -> void:
 			m.charge_dur = (dur_ticks / 60.0) if dur_ticks > 0.0 else UiStance.windup_ticks(cell) / 60.0
 			m.charge_on = true
 		"end":
+			if UiData.feature("full_sign"):
+				_stage_clear(m)   # a charge that was lost or thrown says so here; no stage cue follows it
 			var res: int = int(d.get("k", 0))
 			var c2: String = cell if ["x", "y", "a", "b"].has(cell) else m.charge_cell
 			m.charge_on = false
@@ -1075,6 +1077,8 @@ func _on_stage(m: UiFighterModel, d: Dictionary) -> void:
 	if k <= 0 or n <= 0:
 		_stage_clear(m)
 		return
+	if m.cstage == 0:
+		m.cstage_beam = m.stance_kind == UiStance.ENERGY
 	m.cstage = mini(k, n)
 	m.cstage_of = n
 	m.cstage_t = 0.0
@@ -1299,6 +1303,8 @@ func _on_horde(ck: String, d: Dictionary, actor: int) -> void:
 		"horde_charge":
 			if str(d.get("text", "")) == "start":
 				_on_pile_charge(actor)
+			elif UiData.feature("full_sign") and str(d.get("text", "")) in ["release", "spoiled"]:
+				_stage_clear(m)
 		"horde_wave":
 			horde["wave"] = int(str(d.get("text", "0")))
 			_on_pile_beam_wave(int(horde["wave"]))

@@ -24,7 +24,7 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--only="):
 			only = Array(a.substr(7).split(","))
-	for r in [["who", _who], ["speed", _speed], ["worth", _worth], ["broken", _broken], ["knocked", _knocked], ["pushed", _pushed], ["arriving", _arriving], ["skid", _skid], ["sentOn", _sentOn], ["turned", _turned], ["said", _said], ["arrives", _arrives], ["again", _again]]:
+	for r in [["who", _who], ["speed", _speed], ["worth", _worth], ["broken", _broken], ["knocked", _knocked], ["pushed", _pushed], ["offFeet", _offFeet], ["arriving", _arriving], ["skid", _skid], ["sentOn", _sentOn], ["turned", _turned], ["said", _said], ["arrives", _arrives], ["again", _again]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -211,7 +211,7 @@ func _broken() -> void:
 
 
 func _knocked() -> void:
-	for r in [[1300.0, 1.39], [2100.0, 2.0]]:   # the slide: from the speed it's given to nothing over 16 ticks, from 15 bh a second at most
+	for r in [[950.0, 1.01], [1450.0, 1.55]]:   # the slide: from the speed it's given to nothing over 16 ticks
 		var c := _scene(FODDER, 40.0, 3)
 		var S: SimState = c.S
 		var x0: float = c.T.x
@@ -246,6 +246,67 @@ func _pushed() -> void:
 	c = _scene(BRUISER, 1.0, 3)
 	_touch(c, 905.0)
 	_ok(DirBodyHits.last == "broken", "one with too little toughness left breaks all the same (%s)" % DirBodyHits.last)
+
+
+## Given 12 body heights a second or more with toughness left: it flies, lies 30 ticks, gets up and comes back, and can be hit all the while.
+func _offFeet() -> void:
+	var c := _scene(FODDER, 40.0, 3)
+	var S: SimState = c.S
+	var T = c.T
+	_ok(_touch(c, 2100.0) and DirBodyHits.last == "off its feet", "given %.1f body heights a second it's off its feet (%s)" % [gave / BH, DirBodyHits.last])
+	_ok(T.state == "dropped" and absf(Vector2(T.vx, T.vy).length() - gave) < 1.0, "it flies at the speed the hit gave it")
+	_ok(T.hd.at == 0 and T.hd.ln == -1 and int(S.horde.lane[0]) < S.tick + 1000000, "its swing is off and its lane is free")
+	_ok(_cues(S).has("horde_knock") and S.out.fx.any(func(e): return e.type == "drop_start" and int(e.actor) == c.t), "horde_knock and the fall's drop_start are said")
+	var x0: float = T.x
+	_play(S, 240, func(): return DirOffFeet.lying(T))
+	var t0: int = S.tick
+	_ok(DirOffFeet.lying(T) and T.hd.phase == 5 and absf(SimWrap.sdx(x0, T.x)) > 3.0 * BH, "it lands %.1f body heights off and lies there" % (absf(SimWrap.sdx(x0, T.x)) / BH))
+	var w: float = T.hd.worth
+	_play(S, 60, func(): return T.hd.phase != 5)
+	_ok(S.tick - t0 == 30 and T.hd.phase == 2 and T.state == "free" and not DirOffFeet.on(T), "it gets up after 30 ticks (%d), back in the fight" % (S.tick - t0))
+	_ok(T.hd.worth == w and S.fighters[c.t] == T, "the landing took nothing, and it kept its place")
+	S.fighters[0].y = maxf(S.fighters[0].y, T.y)
+	_play(S, 240, func(): return DirBands.dist(T, S.fighters[int(S.horde.mark[c.t])]) < 6.0 * BH)
+	_ok(DirBands.dist(T, S.fighters[int(S.horde.mark[c.t])]) < 6.0 * BH, "and it comes back to its player")
+	for lie in [false, true]:   # struck in the air, and struck where it lies
+		c = _scene(FODDER, 40.0, 2)
+		S = c.S
+		T = c.T
+		_touch(c, 2100.0)
+		_play(S, 240 if lie else 6, func(): return DirOffFeet.lying(T))
+		DirHorde._ts(T, DirHorde.T_JA, 0)
+		T.vx = 0.0   # (one flying the same way would close too slowly for a hit)
+		_touch(c, 1300.0)
+		_ok(DirBodyHits.last == "knocked" and T.state == "free" and T.rush != null and not DirOffFeet.on(T), "%s, a softer hit makes it reel from where it is (%s)" % ["lying there" if lie else "in the air", DirBodyHits.last])
+		_touch(c, 2100.0)
+		_ok(DirBodyHits.last == "off its feet" and T.state == "dropped", "and a hard one sends it off again")
+		T.hd.worth = 1.0
+		T.vx = 0.0
+		_touch(c, 2100.0)
+		_ok(DirHorde.broken(T) and T.state == "juggled" and not DirOffFeet.on(T), "and one that takes its last toughness breaks it open")
+	# a grab's release (not built): the landing takes toughness, and the last of it breaks it where it lies
+	for w0 in [20.0, 5.0]:
+		c = _scene(FODDER, w0, 2)
+		S = c.S
+		T = c.T
+		_ok(DirOffFeet.start(S, S.fighters[1], T, 1500.0, 300.0, 6.0) and T.hd.worth == w0, "sent with a landing that costs 6: nothing yet")
+		_play(S, 240, func(): return T.hd.worth != w0 or DirHorde.broken(T))
+		if w0 > 6.0:
+			_ok(absf(T.hd.worth - 14.0) < 1e-6 and DirOffFeet.lying(T), "it's taken where it lands (%.1f left)" % T.hd.worth)
+		else:
+			_ok(DirHorde.broken(T) and T.jug.vy > 0.0 and DirHorde._tg(T, DirHorde.T_JA) == 2, "or it breaks there and pops up, for the player who sent it")
+	var snap = null
+	c = _scene(FODDER, 40.0, 2)
+	S = c.S
+	_touch(c, 2100.0)
+	_play(S, 20)
+	snap = NetSnapshot.take(S)
+	var out: Array = []
+	for _r in range(2):
+		NetSnapshot.restore(S, snap)
+		_play(S, 120)
+		out.append(_hash(S))
+	_ok(out[0] == out[1], "a flight like that from a saved moment plays the same, to the bit")
 
 
 func _arriving() -> void:

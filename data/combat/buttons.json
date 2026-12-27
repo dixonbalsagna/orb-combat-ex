@@ -26,7 +26,7 @@
   },
   "no_hold": {"heavy": "charges_off", "signature": "charges_off"},
   "fights": {"duel": {"title": "One on one"}, "horde": {"title": "Pile-On"}, "practice": {"title": "Practice", "like": "duel"}, "menu": {"title": "Outside a fight"}},
-  "modes": {"solo": "duel", "versus": "duel", "couch_2v2": "duel", "horde": "horde", "practice": "practice", "custom_planet": "match", "lan": "match", "online": "match", "campaign": "match"},
+  "modes": {"solo": "duel", "versus": "duel", "couch_2v2": "duel", "horde": "horde", "practice": "practice", "skid_practice": "practice", "custom_planet": "match", "lan": "match", "online": "match", "campaign": "match"},
   "when": {
     "reach": "Up close",
     "near_miss": "Just out of reach",

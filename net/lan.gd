@@ -14,7 +14,8 @@ extends RefCounted
 ## end of every frame (view(), which the kit's SimHost calls). A change of the view, and S found holding another fight at the start of a tick, each get a line in the log, with the tick and why.
 ## On a LAN (docs/net/two-v-two-lan.md, Orb's first 2v2 together): a PC runs at most LAN_AHEAD ticks past what the other has confirmed, time sync's waits come a frame or two at a time, and a
 ## snapshot is taken every SAVE_EVERY predicted ticks. When the link closes, or nothing comes from the other PC for DROP_MS, its seat goes to the computer
-## (NetSession.dropSlot) and the match goes on; the title, the log and a banner in the game say so (the audit's F-10).
+## (NetSession.dropSlot) and the match goes on; the title, the log and a banner in the game say so (the audit's F-10). In a Pile-On the director empties
+## a computer's seat instead, so the fighter leaves the field (sim/director/horde.gd _seats), and the words say this player plays on alone.
 ## The match is saved (the EP's brief after Orb's lost seed-77 match): at "The match is over", on entering a pause, when the window closes (the kit)
 ## and on a report (report()), each PC writes lan-<commit8>-<main|old>-<yyyymmdd-hhmmss>-<reason>.json to "saved" beside the game (savedDir; a Mac: the data folder) (--lan-save=DIR for
 ## tests), in the shape of the page's black box:
@@ -662,7 +663,7 @@ func _report(now: float) -> void:
 	elif two and bodyAt(gameHost.S, NetSession.slotNow(gameHost.S, SLOTS2[local])).out:
 		_say("You're out. Your partner fights on")
 	elif droppedAt >= 0:
-		_say("The other PC has gone: the computer plays its fighter")
+		_say("The other PC has gone: %s" % _whoPlays())
 	else:
 		_say("Connected, input wait %d ticks" % sess.delay)
 	if now - _logAt >= 10000.0 or (sess != null and sess.frame % 600 == 0 and sess.frame != _logTick):
@@ -734,8 +735,13 @@ func _note(msg: String) -> void:
 		f.close()
 
 
-## The other PC is gone (its link closed, or nothing from it for dropAfter): the computer plays its seat from frame + delay, and this
-## PC rolls nothing back (NetSession.dropSlot). Only once; a PC that comes back after it finds the match parted (OUT OF STEP).
+## What happens to a gone PC's fighter, for the title and the log: in a Pile-On its seat empties (sim/director/horde.gd _seats), else the computer plays it.
+func _whoPlays() -> String:
+	return "you play on alone" if gameHost.S.hordeOn else "the computer plays its fighter"
+
+
+## The other PC is gone (its link closed, or nothing from it for dropAfter): the computer takes its seat from frame + delay (a Pile-On's director then
+## empties it), and this PC rolls nothing back (NetSession.dropSlot). Only once; a PC that comes back after it finds the match parted (OUT OF STEP).
 func _checkDrop(now: float) -> void:
 	if not handOver or droppedAt >= 0 or net.session == null:
 		return
@@ -743,7 +749,7 @@ func _checkDrop(now: float) -> void:
 		return
 	droppedAt = net.session.dropSlot(net.remote)
 	_droppedMs = now
-	_note("the other PC has gone: the computer plays its fighter from tick %d" % droppedAt)
+	_note("the other PC has gone: %s from tick %d" % [_whoPlays(), droppedAt])
 
 
 ## The game's own notice of it, not only the window's title: a banner (the HUD shows the sim's banners), now and again for a while.
@@ -752,7 +758,7 @@ func _notice(now: float, S: SimState) -> void:
 	if droppedAt < 0 or now - _droppedMs > NOTICE_FOR or (_noticeMs >= 0.0 and now - _noticeMs < NOTICE_EVERY):
 		return
 	_noticeMs = now
-	SimFx.banner(S, "THE OTHER PC HAS GONE" if notices % 2 == 0 else "THE COMPUTER PLAYS ITS FIGHTER", "#ffd060", 2.2)
+	SimFx.banner(S, "THE OTHER PC HAS GONE" if notices % 2 == 0 else ("YOU PLAY ON ALONE" if S.hordeOn else "THE COMPUTER PLAYS ITS FIGHTER"), "#ffd060", 2.2)
 	notices += 1
 
 

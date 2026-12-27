@@ -44,10 +44,14 @@ var trigger_pref: Array = [0.0, 0.0]
 var latch_charge_pref: Array = [false, false]
 ## Whether each slot's fighter is sent (launched), as the host says each tick (set_sent): a Simple slot's Guard held is then the air brake.
 var sent_pref: Array = [false, false]
+var send_pref: Array = [-2, -2]   # SimSkid.sendOf per slot (the host's word, each tick); -2 never told
 var charges_off_pref: Array = [false, false]
 var _was: Array = [false, false]
 var _pad_used: Dictionary = {}    # device id -> true once that pad has pressed a button, pulled a trigger or pushed a stick past 0.5: the start menu's guess at player one's pad is only a guess until then
 ## A pad that dropped out comes back to the fighter it had (pad_disconnected, _home_of). Godot gives a plugged-in pad the lowest free number, so the number alone does not say which pad this is.
+var finger_fn: Callable = SimInputNames.finger_on   # (pad id or -1, control id) -> the finger is on it now; a test sets its own
+var _brake_keep: Array = [[], []]            # per slot, the brake holds a release_all took from a thrown fighter (_keep_brake)
+var _brake_again: Array = [false, false]     # the game goes on: read them again at the next set_sent
 var pad_identity: Callable = _joy_identity   # device id -> what tells this pad from another, "" when nothing does; a test sets its own
 var _pad_key: Dictionary = {}                # device id -> its identity, read while it is plugged in (a pulled pad can't be asked)
 var _away: Array = [null, null]              # per slot, the pad a person lost: {dev, key}, until a device takes the slot
@@ -347,6 +351,9 @@ func _pad_slot(dev: int) -> int:
 ## the moment of the disconnect does not keep flying. If it drove player two, the slot goes back to the AI; if it drove
 ## player one, the slot goes back to the keyboard.
 func pad_disconnected(dev: int) -> void:
+	for s in range(2):
+		if slot_pad[s] == dev:
+			_keep_brake(s)
 	if pads.has(dev):
 		pads[dev].release_all()
 		pads.erase(dev)
@@ -375,6 +382,37 @@ func pad_stick_right(dev: int, x: float, y: float) -> void:
 			return
 
 
+## THE SLIDE PRACTICE ROOM (docs/controls/skid-practice-room.md). UI says when it opens and closes. While it's open the D-pad is the room's and no move: left and right change the rumble (heard from the
+## next slide), up keeps it, down does nothing yet. The room is player one's. UI reads skid_rumble() each frame, saves `liked`, and restores it at start with set_skid_liked.
+var practice_room: bool = false
+
+
+func set_practice_room(on: bool) -> void:
+	practice_room = on
+	SimHaptics.set_skid_room(0, on)
+
+
+## {id, name: what to show, liked: the one showing is the kept one, liked_id: "" none kept}
+func skid_rumble() -> Dictionary:
+	var id: String = SimHaptics.skid_pick(0)
+	var kept: String = SimHaptics.skid_liked(0)
+	return {"id": id, "name": SimHaptics.SKID_NAMES[id], "liked": id == kept, "liked_id": kept}
+
+
+func set_skid_liked(id: String) -> void:
+	SimHaptics.set_skid_liked(0, id)
+
+
+func _room_dpad(name: String) -> void:
+	match name:
+		"dpad_left":
+			SimHaptics.skid_room_step(0, -1)
+		"dpad_right":
+			SimHaptics.skid_room_step(0, 1)
+		"dpad_up":
+			SimHaptics.set_skid_liked(0, SimHaptics.skid_pick(0))
+
+
 ## A pad button by position name: south, east, west, north, lb, rb, l3, r3, start, back, dpad_up, ... Any button joins.
 func pad_button(dev: int, name: String, down: bool) -> void:
 	if down:
@@ -384,6 +422,11 @@ func pad_button(dev: int, name: String, down: bool) -> void:
 		if _came_back:
 			_pad_used[dev] = true
 			return   # the press that brings a lost pad back is not a move (its release finds nothing held)
+		if practice_room and name.begins_with("dpad_"):
+			_room_dpad(name)   # (its release finds nothing held)
+			_pad_used[dev] = true
+			_claim(s, "pad")
+			return
 		_pad(dev, s).press("pad:" + name)
 		_pad_used[dev] = true
 		_claim(s, "pad")
@@ -453,6 +496,7 @@ func intent(slot: int) -> SimIntent:
 				pads[d].set_mode_style(style)
 				pads[d].set_stance_oneshot(stance_oneshot_of(slot))
 				pads[d].set_sent(bool(sent_pref[slot]))
+				pads[d].set_send(int(send_pref[slot]))
 				pads[d].set_latch_charge(bool(latch_charge_pref[slot]))
 				pads[d].set_charges_off(bool(charges_off_pref[slot]))
 				pads[d].set_strike_style(strike_style_of(slot))
@@ -471,6 +515,7 @@ func intent(slot: int) -> SimIntent:
 			touch.set_mode_style(style)
 			touch.set_stance_oneshot(stance_oneshot_of(slot))
 			touch.set_sent(bool(sent_pref[slot]))
+			touch.set_send(int(send_pref[slot]))
 			touch.set_latch_charge(bool(latch_charge_pref[slot]))
 			touch.set_charges_off(bool(charges_off_pref[slot]))
 			i = touch.build()
@@ -479,6 +524,7 @@ func intent(slot: int) -> SimIntent:
 			kl.set_mode_style(style)
 			kl.set_stance_oneshot(stance_oneshot_of(slot))
 			kl.set_sent(bool(sent_pref[slot]))
+			kl.set_send(int(send_pref[slot]))
 			kl.set_latch_charge(bool(latch_charge_pref[slot]))
 			kl.set_charges_off(bool(charges_off_pref[slot]))
 			kl.set_strike_style(strike_style_of(slot))
@@ -599,10 +645,12 @@ func reset_claims() -> void:
 ## Let everything go (focus lost, an overlay opened, a new match).
 func release_all() -> void:
 	for s in range(2):
+		_keep_brake(s)
 		_plant_wait[s] = -1
 		_hold_lunged[s] = false
 		_hold_planted[s] = false
 		SimHaptics.take_heard(s)   # nothing heard before this carries over
+	SimHaptics.reset_skid_state()
 	for l in layouts.values():
 		l.release_all()
 	for l in pads.values():
@@ -698,6 +746,55 @@ func set_charges_off(on: bool, slot: int = -1) -> void:
 ## `switches.airBrakeGuard` is on.
 func set_sent(slot: int, on: bool) -> void:
 	sent_pref[slot] = on
+	# After a pause: the thrown fighter's brake is read again from the finger, on the first tick the host says they're still thrown (not after a new match, or a landing).
+	if _brake_again[slot]:
+		_brake_again[slot] = false
+		if on:
+			_take_up_brake(slot)
+		_brake_keep[slot] = []
+	elif not on:
+		_brake_keep[slot] = []
+
+
+## The host's word, each tick before the intent: SimSkid.sendOf this slot's fighter (the send's number while sent, else -1). A new send switches the brake's toggle off (SimLayout.set_send).
+func set_send(slot: int, n: int) -> void:
+	send_pref[slot] = n
+
+
+## The layout a slot plays now, or null (touch, or a pad slot with no layout). `make` builds a pad's if it has been dropped.
+func _brake_layout(slot: int, make: bool = false) -> SimLayout:
+	match slot_device[slot]:
+		"pad":
+			var d: int = slot_pad[slot]
+			if d < 0:
+				return null
+			return _pad(d, slot) if make else pads.get(d)
+		"touch":
+			return null
+		_:
+			return _kb_layout(slot)
+
+
+## Before a release_all (a pause, a lost window, an unplugged pad): a thrown fighter's brake holds are remembered. A second release finds nothing held and keeps what the first one noted.
+func _keep_brake(slot: int) -> void:
+	if not SimInputData.skid_signals_on() or not bool(sent_pref[slot]):
+		return
+	var l: SimLayout = _brake_layout(slot)
+	if l != null:
+		var held: Array = l.brake_holds()
+		if not held.is_empty():
+			_brake_keep[slot] = held
+
+
+func _take_up_brake(slot: int) -> void:
+	var held: Array = _brake_keep[slot]
+	var l: SimLayout = _brake_layout(slot, true) if not held.is_empty() else null
+	if l == null:
+		return
+	var d: int = slot_pad[slot] if slot_device[slot] == "pad" else -1
+	_apply_hold_styles(l, slot)
+	for k in held:
+		l.take_up_brake(str(k["c"]), bool(finger_fn.call(d, str(k["c"]))), bool(k["toggled"]), int(k["send"]))
 
 
 func latch_charge_of(slot: int) -> bool:
@@ -958,6 +1055,9 @@ func drop_edges() -> void:
 
 
 func resume() -> void:
+	for s in range(2):
+		if not (_brake_keep[s] as Array).is_empty():
+			_brake_again[s] = true
 	for l in layouts.values():
 		l.resume()
 	for l in pads.values():

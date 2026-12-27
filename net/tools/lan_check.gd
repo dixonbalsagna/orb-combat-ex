@@ -109,6 +109,8 @@ extends SceneTree
 ## The eased entrance (Encounter's DirHorde._easeIn, play.entryEaseTicks at Tools' row's value) is on in every Pile-On row: on lan, arriving bodies eased their
 ## stops (NetTrial.NEEDS_PILE_ON's "eased"), and on p120 a rollback restored a state with a body in its eased entrance (NetTrial.Flights.eased). A PC whose
 ## build has it at 0 is refused at the hello. --negative-control: with it at 0 on the second PC from PILE_ON_BREAK_FROM, the row must find the PCs out of step.
+## The friend gone from a Pile-On (frame 600, on lan): no error, the match goes on, their fighter leaves the field (the director empties a computer's
+## seat), the run is still going, and the title, the log and the banners say this player plays on alone, none that the computer plays.
 ## Verdict line: LAN: N check(s) failed
 
 var fails: int = 0
@@ -384,6 +386,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	var waitRun: Array = [0, 0]      # the first PC's time sync: the current and the longest run of frames in a row that waited
 	var stalled: int = 0
 	var banners: int = 0            # the first PC's game: banners about a gone PC
+	var bannerTexts: Dictionary = {}   # ... and their words
 	var pause := {"titles": {}, "sentDuring": 0, "frameAt": -1, "frameAfter": -1}   # with pauseAt: what the first PC's title said during the pause, the packets the paused one sent, the first PC's frame at its start and end
 	var outside: Dictionary = {}   # with together: blows from outside seen by the first PC, "start", "hit", "whiff" -> count
 	var actedBefore: float = -1.0e9
@@ -467,8 +470,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 				actedBefore = S.fighters[lans[0].hubSlot].lastAtkT
 			if k == 0:
 				for e in S.out.fx:
-					if str(e.type) == "banner" and (str(e.text).begins_with("THE OTHER PC") or str(e.text).begins_with("THE COMPUTER PLAYS")):
+					if str(e.type) == "banner" and (str(e.text).begins_with("THE OTHER PC") or str(e.text).begins_with("THE COMPUTER PLAYS") or str(e.text).begins_with("YOU PLAY ON")):
 						banners += 1
+						bannerTexts[str(e.text)] = true
 			fx[k] += S.out.fx.size()
 			var sess: NetSession = lans[k].net.session
 			if together and k == 0 and sess != null and sess.frame > before and before >= 0:
@@ -486,7 +490,7 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 	DirOutside.setForce(-1)
 	return {"rf": rfSeen, "warn": warnSeen, "lans": lans, "players": players, "fx": fx, "live": live, "wrongFight": wrongFight, "traded": traded, "actedBefore": actedBefore, "ownAt": ownAt, "otherAt": otherAt, "outside": outside, "pause": pause,
 		"ownLive": ownLive, "partnerAt": partnerAt, "crossAt": crossAt, "waitRun": waitRun[1], "stalled": stalled, "paused": paused,
-		"banners": banners, "hostile": hostile}
+		"banners": banners, "bannerTexts": bannerTexts.keys(), "hostile": hostile}
 
 
 ## With two fights and no rollbacks: what each PC found in the other fight's record, tick by tick, against what the other PC's game drained from its own fight. [ticks compared, ticks that differ, events seen]
@@ -1983,7 +1987,7 @@ func _init() -> void:
 		if two:
 			ok(_body(gS, "p2").ai != null and _body(gS, "p1").ai == null, "CD-10, 2v2 together: the computer's own fighter is unchanged and the first PC's player is still his")
 		ok(g0._state.begins_with("The other PC has gone: the computer plays") or g0._state.begins_with("You're out") or g0._state.begins_with("The match is over"), "CD-10, %s: the title says so (%s)" % [what, g0._state])
-		ok(int(gr.banners) >= 2, "CD-10, %s: the game got banners about it (%d)" % [what, gr.banners])
+		ok(int(gr.banners) >= 2 and gr.bannerTexts.has("THE COMPUTER PLAYS ITS FIGHTER") and not gr.bannerTexts.has("YOU PLAY ON ALONE"), "CD-10, %s: the game got banners about it (%d: %s)" % [what, gr.banners, ", ".join(gr.bannerTexts)])
 		print("  CD-10 %s, the second PC gone at frame 600: the computer from tick %d, frame %d at the end, banners %d, title \"%s\"" % [what, g0.droppedAt, gs.frame, gr.banners, g0._state])
 		_close(gr)
 	ticks = keep
@@ -2302,6 +2306,28 @@ static func _fullHashes(sa: NetSession, sb: NetSession) -> Array:
 	return [same, diff]
 
 
+## The friend gone from a Pile-On (the EP, 27 December): the director empties their seat and their fighter leaves the field (sim/director/horde.gd _seats), so no computer
+## plays it. The run goes on for the one left, nothing fails, and the title, the log and the banner say they play on alone.
+func _pileOnGone() -> void:
+	var logAt: String = OS.get_user_data_dir().path_join("lan_check_alone.log")
+	DirAccess.remove_absolute(logAt)
+	var seen: Dictionary = {}
+	var look := func(lans, _p) -> void:
+		var S: SimState = lans[0].gameHost.S
+		seen.merge({"title": lans[0]._state, "ended": SimCore.ended(S), "left": S.fighters[1].out, "here": not S.fighters[0].out}, true)
+	var r := _pileOnRun("lan", {"goneAt": 600, "dropAfter": 1000.0, "log": logAt, "at": {800: look}}, 1200)
+	var a: NetLan = r.lans[0]
+	var sess: NetSession = a.net.session
+	var f: int = sess.frame if sess != null else -1
+	ok(a.droppedAt > 400 and f > 1100 and sess.desync.is_empty() and a.failed == "" and a.net.hs.failed == "", "Pile-On, the second PC gone at frame 600: no error, and the match went on (gone from tick %d, frame %d at the end)" % [a.droppedAt, f])
+	ok(not seen.is_empty() and not seen.ended and seen.left and seen.here, "Pile-On, the second PC gone: their fighter left the field, yours is on it, and the run is still going (%s)" % str(seen))
+	ok(seen.get("title", "") == "The other PC has gone: you play on alone", "Pile-On, the second PC gone: the title says so (%s)" % seen.get("title", ""))
+	ok(r.bannerTexts.has("THE OTHER PC HAS GONE") and r.bannerTexts.has("YOU PLAY ON ALONE") and not r.bannerTexts.has("THE COMPUTER PLAYS ITS FIGHTER"), "Pile-On, the second PC gone: the banners say so (%s)" % ", ".join(r.bannerTexts))
+	var said: String = FileAccess.get_file_as_string(logAt)
+	ok(said.contains("the other PC has gone: you play on alone from tick %d" % a.droppedAt) and not said.contains("the computer plays"), "Pile-On, the second PC gone: the log says so")
+	_close(r)
+
+
 ## Pile-On for two with Orb's trial switches, on lan and p120 (the header says what passes).
 func _pileOnRows() -> void:
 	var why: String = NetTrial.apply(true, true)
@@ -2340,6 +2366,7 @@ func _pileOnRows() -> void:
 			Sa.horde.wave if Sa.hordeOn else -1, Sa.horde.felled if Sa.hordeOn else -1, sa.checksMatched if sa != null else -1, hz[0], hz[1], sa.rollbacks if sa != null else -1, sb.rollbacks if sb != null else -1, r.flights[0].crossed, r.flights[1].crossed,
 			NetTrial.summary(r.tally, true).trim_prefix("trial events in the straight runs: ")])
 		_close(r)
+	_pileOnGone()
 	for row in _buildSwitches() + _hashOnly():
 		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2]}}, PILE_ON_BREAK_FROM)
 		var ha: NetHandshake = r.lans[0].net.hs

@@ -205,7 +205,8 @@
       },
       "immune": 90,
       "tappedHeavyWeak": true,
-      "_note": "A barrage closes (agency-pass.md sections 16 and 21). When enderAfter of a fighter's shots, of any kind, land clean on his rival inside 'window' ticks (not guarded, not shrugged off, not deflected; each shot once, and the shots of a split or a rain once for their group), the last is a knock-back he did not press: decisive (kind barrage), never a launch. measuredTicks: if each was fired this many ticks or more after the one before, it goes enderDist.measured of the tier's knock-back distance and is a full set-up; otherwise enderDist.plain and launch.json setup.weight.barragePlain. immune: the count starts again and the rival cannot be knocked back by another barrage for this many ticks. tappedHeavyWeak (section 22): a barrage that includes a tapped, uncharged heavy shot gets the weak ender, as a spammed one does"
+      "notInSkid": false,
+      "_note": "A barrage closes (agency-pass.md sections 16 and 21). When enderAfter of a fighter's shots, of any kind, land clean on his rival inside 'window' ticks (not guarded, not shrugged off, not deflected; each shot once, and the shots of a split or a rain once for their group), the last is a knock-back he did not press: decisive (kind barrage), never a launch. measuredTicks: if each was fired this many ticks or more after the one before, it goes enderDist.measured of the tier's knock-back distance and is a full set-up; otherwise enderDist.plain and launch.json setup.weight.barragePlain. immune: the count starts again and the rival cannot be knocked back by another barrage for this many ticks. tappedHeavyWeak (section 22): a barrage that includes a tapped, uncharged heavy shot gets the weak ender, as a spammed one does. notInSkid (the-skid.md section 3): a shot that lands on a skidding body, from its first touch until it has control, isn't counted, and at the touch the count starts again; false: it counts as any other"
     },
     "deflect": {
       "freeApproachTicks": 45,
@@ -530,6 +531,8 @@
     },
     "firstMove": {
       "lockTicks": 45,
+      "afterWayOut": 0,
+      "_afterWayOut": "with skid.json's takeOff on: the wait after a get-up or a take-off, which are paid for in stamina (Game Design, the-skid.md section 2). If SK-12 fails it comes back at 20. After a dig to the stop, a brake in a hop or nothing pressed it's lockTicks",
       "pursue": false
     },
     "launcher": {
@@ -722,6 +725,28 @@
     "sendForce": 1600,
     "skyMul": 1.5,
     "maxTicks": 120
+  },
+  "handsOff": {
+    "_note": "Hands off a skidding body that holds LT (Game Design's the-skid.md section 3; sim/director/hands.gd). While a body sent by a blow skids with LT down, no blow, catch, grab or throw lands on it, hops and getting up included. LT up: as today. Held to the stop, or freed on the way, it keeps that until it has had control for fromControl live ticks; an attack of its own ends it sooner. With LT never held, every tick is as with this off. whileLT: false, every skid, whatever is pressed. knockBacks: false, not the short skid on the feet after a knock-back. A finisher's or a crippling blow's send is left out, and so is Pile-On. The computer's LT doesn't count yet. Energy isn't held: shots, beams and bursts do what they did. letGoGap and fallGap: the live ticks after LT is let go with no way out before anything may land, when nothing happens and when it ends in a fall (0: at once); the chaser closes in meanwhile. ride: what a chaser does while it waits. It keeps pace behindBh body heights behind the body and upBh above it, comes closer and lower as the body slows under fromSpeed (the slide's own units a second), and is down beside it, in striking distance, within settleTicks of the stop. It joins from nearBh further out than its place, by close of what's left each tick, leastUnits at least; under stopUnits off its place it stands. waitAtStop true: it flies ahead instead, at aheadPace times the body's speed (aheadLeast units a tick at least), to where the body will stop, and waits upBh over that place. The blow it picked lands on the first tick it may. enabled false: nothing runs.",
+    "enabled": false,
+    "fromControl": 12,
+    "letGoGap": 6,
+    "fallGap": 18,
+    "whileLT": true,
+    "knockBacks": true,
+    "ride": {
+      "waitAtStop": false,
+      "behindBh": 2.5,
+      "upBh": 1.25,
+      "fromSpeed": 900,
+      "nearBh": 2.0,
+      "close": 0.2,
+      "leastUnits": 6,
+      "stopUnits": 8,
+      "settleTicks": 24,
+      "aheadPace": 1.5,
+      "aheadLeast": 40
+    }
   },
   "grapple": {
     "_note": "The grapple's director side, slice G1 (sim/director/grapple.gd; Game Design's docs/design/grapple.md; docs/director/grapple-director.md). enabled: false, A in a brawl is as before (an empty press). catch: tell, the ticks from A's press in a brawl to its landing (a blow that lands on him in them stops it); tech, the caught fighter's A within this many ticks of the landing breaks it; whiffOpen, a catch out of reach leaves him open this long. clinch: max ticks from the tie-up; a pulse every `pulse` ticks; an A inside `window` of one claims it, sharp inside `sharp`; the grip runs from -grip to grip; leadGuard, the catcher's lead on a rival who guards, winds or charges; partBh, both part this far past striking distance at the time and the tech; pushBh and pushFirstMove, the push-off's parting and the pusher's first move; aiOffsets, the AI's pummels off the pulse (never sharp). throw: acrossBh, a throw across is a knock-back this long; upBh and upOpen, a throw up lifts him this far and he is open this long; bury, a throw down to the ground buries him this long (both openings). lockout: the ticks a grab is refused after each attempt, and for both after a clinch ends with nobody thrown; noRegrab: a thrown fighter can't be grabbed for this long. G2: when both pummel one pulse the one nearer it by the tick takes the step; clinch.timeFirstMove, the grip's leader's first move at the time (the brawl lets go; at even it goes on); throw.ai, the AI's throw weights: down and up (halved while it lacks the launcher's ki), across scaled by 1 + (-care) x careW x the people within popR body heights of where he would land (over the planet reference, WorldStructures.popNearRef). throw.worth: a throw lands worth this many brawl lights (a heavy), before what it hands the brawl (2026-10-18). throw.holdBreak (Game Design, 2026-11-21): a throw out of a clinch whose catch stopped a held B (a hold-break) is worth worthMul times throw.worth, with its opening, and noRegrab doesn't start; absent, a hold-break is any other throw. Later slices add Game Design's vicious, damage, wear, lead and pin, brace, braceRest and carry.",

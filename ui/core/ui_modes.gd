@@ -26,6 +26,8 @@ static func modes() -> Array:
 	for m in data().get("modes", []):
 		if m is Dictionary and str((m as Dictionary).get("id", "")) == "online" and not online_ready:
 			continue   # a copy that cannot play online has no row for it, not even a "Coming" one
+		if m is Dictionary and str((m as Dictionary).get("id", "")) == "skid_practice" and not skid_ready:
+			continue   # the same for the practice thrower: off, the list is as it was
 		if m is Dictionary and not (testers and not bool((m as Dictionary).get("testers", true))):
 			if testers and not ready(str((m as Dictionary).get("id", ""))):
 				continue
@@ -50,6 +52,8 @@ static func mode(id: String) -> Dictionary:
 static var lan_ready: bool = false
 ## Whether that link can also play over the internet (Netcode's online_available: the add-on is loaded). Only then is "Play online" listed.
 static var online_ready: bool = false
+## Set by the host when this copy can play Combat's practice thrower (features.json skid_practice, the throw along the ground and the skid's signals): only then is its row listed.
+static var skid_ready: bool = false
 
 
 ## What the list reads for a mode: its row's own words, except Horde, which reads Narrative's words (prompt.horde_label and prompt.horde_detail) while it is switched on, so the list is as it was with the switch off.
@@ -73,6 +77,8 @@ static func ready(id: String) -> bool:
 		return true
 	if id == "online":
 		return online_ready
+	if id == "skid_practice":
+		return skid_ready
 	return str(mode(id).get("state", "coming")) == "ready"
 
 
@@ -84,7 +90,7 @@ static func players(id: String) -> int:
 ## The first ready mode whose number of people is `players`, or "" (a saved choice from before the list).
 static func mode_for_players(n: int) -> String:
 	for m in data().get("modes", []):
-		if m is Dictionary and str((m as Dictionary).get("state", "")) == "ready" and int((m as Dictionary).get("players", 1)) == n:
+		if m is Dictionary and str((m as Dictionary).get("state", "")) == "ready" and int((m as Dictionary).get("players", 1)) == n and str((m as Dictionary).get("id", "")) != "skid_practice":
 			return str((m as Dictionary).get("id", ""))
 	return ""
 

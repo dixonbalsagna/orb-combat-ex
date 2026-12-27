@@ -36,7 +36,10 @@
     "oneshotTicks": 90
   },
   "switches": {
-    "airBrakeGuard": false,
+    "airBrakeGuard": true,
+    "airBrakeOverCharge": true,
+    "skidSignals": false,
+    "hapticSkid": false,
     "grappleReads": false,
     "rightStick": true,
     "beamAim": true,
@@ -188,6 +191,14 @@
         }
       ],
       "gapMs": 200
+    },
+    "skid": {
+      "heavy": {"weak": 0.45, "strong": 0.7, "handheldMs": 220},
+      "light": {"weak": 0.25, "strong": 0.0, "handheldMs": 20},
+      "ticks": {"weak": 1.0, "strong": 0.6, "ms": 35, "gapMs": 70, "leadMs": 40},
+      "ms": 220,
+      "everyMs": 100,
+      "afterPulseMs": 150
     },
     "brake_ready": {
       "pad": [

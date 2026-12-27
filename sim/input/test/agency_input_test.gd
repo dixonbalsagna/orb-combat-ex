@@ -42,7 +42,7 @@ func _run(l: SimLayout, n: int) -> SimIntent:
 
 
 func _pack() -> void:
-	ok(SimIntent.BITS == 53 and SimIntent.VERSION == 5, "pack: the record is 53 bits, intent version 5 (no escape; taunt as special 4 to 6)")
+	ok(SimIntent.BITS == 54 and SimIntent.VERSION == 5, "pack: the record is 54 bits, intent version 5 (no escape; taunt as special 4 to 6)")
 	for f in ["lightHeld", "heavyHeld"]:
 		var i := SimIntent.new()
 		i.set(f, true)
@@ -68,7 +68,7 @@ func _pack() -> void:
 	ok(packed < (1 << 40), "pack: an intent without the new fields uses no new bit, so older replays unpack as they were")
 	var uo: SimIntent = SimIntent.unpack(packed)
 	ok(uo != null and not uo.lightHeld and not uo.heavyHeld and uo.light and uo.guard, "pack: an old packed intent unpacks with the new fields off")
-	ok(SimIntent.unpack(1 << 53) == null and SimIntent.unpack(-1) == null, "pack: bits above 52 and a negative are refused")
+	ok(SimIntent.unpack(1 << 54) == null and SimIntent.unpack(-1) == null, "pack: bits above 53 and a negative are refused")
 	# waited: bits 43 to 46, 0 to 15, clamped; an older packed intent has it 0.
 	for w in range(16):
 		var iw := SimIntent.new()
@@ -86,9 +86,23 @@ func _pack() -> void:
 	ok(wb.waited == 6, "pack: applyIntent copies waited")
 	SimIntent.clearIntent(wb)
 	ok(wb.waited == 0, "pack: clearIntent clears waited")
-	# Escape's bit 42 is spare: a record from an older build still reads, and the bit is nothing.
+	# bit 42 is the finger's own let-go (the skid's get-up): one bit, and nothing else.
 	var was: SimIntent = SimIntent.unpack(SimIntent.pack(old) | (1 << 42))
-	ok(was != null and SimIntent.pack(was) == SimIntent.pack(old), "pack: an older record with bit 42 set reads, without it")
+	ok(was != null and was.brakeLetGo and SimIntent.pack(was) == (SimIntent.pack(old) | (1 << 42)), "pack: bit 42 is brakeLetGo, and it travels")
+	var lc := SimIntent.new()
+	SimIntent.applyIntent(lc, was)
+	ok(lc.brakeLetGo, "pack: applyIntent copies brakeLetGo")
+	SimIntent.clearIntent(lc)
+	ok(not lc.brakeLetGo and not old.brakeLetGo, "pack: clearIntent clears brakeLetGo")
+	# bit 53 is the finger on the brake control, whatever else is held (the skid's dig).
+	var held := SimIntent.new()
+	held.brakeHeld = true
+	var back: SimIntent = SimIntent.unpack(SimIntent.pack(held))
+	var copy := SimIntent.new()
+	SimIntent.applyIntent(copy, held)
+	ok(back != null and back.brakeHeld and copy.brakeHeld and SimIntent.pack(held) == (SimIntent.pack(SimIntent.new()) | (1 << 53)), "pack: bit 53 is brakeHeld, and it travels")
+	SimIntent.clearIntent(copy)
+	ok(not copy.brakeHeld, "pack: clearIntent clears brakeHeld")
 	# taunt: the field travels as special 4 to 6, and a reader of special never sees it.
 	for n in range(1, 4):
 		var it := SimIntent.new()

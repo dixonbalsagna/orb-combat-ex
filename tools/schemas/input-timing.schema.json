@@ -337,6 +337,19 @@
           "additionalProperties": false,
           "properties": {"minBh": {"type": "integer", "minimum": 1, "maximum": 20}}
         },
+        "skid": {
+          "type": "object",
+          "description": "The dig's rumble (docs/controls/brake-let-go.md, switches.hapticSkid): the two levels, the two ticks (the practice room's other rumble), the length of each renewed pulse (ms), how often it is renewed (everyMs) and how long a one-off pulse is left to play first (afterPulseMs).",
+          "additionalProperties": false,
+          "properties": {
+            "heavy": {"type": "object", "additionalProperties": false, "properties": {"weak": {"type": "number", "minimum": 0, "maximum": 1}, "strong": {"type": "number", "minimum": 0, "maximum": 1}, "handheldMs": {"type": "integer", "minimum": 10, "maximum": 500}}},
+            "light": {"type": "object", "additionalProperties": false, "properties": {"weak": {"type": "number", "minimum": 0, "maximum": 1}, "strong": {"type": "number", "minimum": 0, "maximum": 1}, "handheldMs": {"type": "integer", "minimum": 10, "maximum": 500}}},
+            "ticks": {"type": "object", "additionalProperties": false, "properties": {"weak": {"type": "number", "minimum": 0, "maximum": 1}, "strong": {"type": "number", "minimum": 0, "maximum": 1}, "ms": {"type": "integer", "minimum": 20, "maximum": 200}, "gapMs": {"type": "integer", "minimum": 20, "maximum": 300}, "leadMs": {"type": "integer", "minimum": 0, "maximum": 300}}},
+            "ms": {"type": "integer", "minimum": 40, "maximum": 1000},
+            "everyMs": {"type": "integer", "minimum": 20, "maximum": 500},
+            "afterPulseMs": {"type": "integer", "minimum": 0, "maximum": 1000}
+          }
+        },
         "sharpBoost": {
           "type": "number",
           "minimum": 0,
@@ -999,7 +1012,19 @@
         },
         "airBrakeGuard": {
           "type": "boolean",
-          "description": "While the host says a Simple slot's fighter is sent, Guard held sets stanceMask bit 8, the air brake's (off)."
+          "description": "While the host says a Simple slot's fighter is sent, Guard held sets stanceMask bit 8, the air brake's (docs/controls/brake-held.md)."
+        },
+        "skidSignals": {
+          "type": "boolean",
+          "description": "The skid's two signals (docs/controls/brake-let-go.md): brakeHeld while the finger is on the brake's button (LT, Space, Period; Guard on Simple and touch; or its toggle is on), and brakeLetGo for one tick when the player's own finger comes off a press made after they were thrown. Off."
+        },
+        "hapticSkid": {
+          "type": "boolean",
+          "description": "The dig's rumble (docs/controls/brake-let-go.md): heavy while digging, a light buzz once letting go would get the fighter up. Off."
+        },
+        "airBrakeOverCharge": {
+          "type": "boolean",
+          "description": "While a fighter is sent and the brake's button is held, RT (and a pending LT+RT chord) does not take stanceMask bit 8 away (docs/controls/brake-held.md)."
         },
         "grappleReads": {
           "type": "boolean",

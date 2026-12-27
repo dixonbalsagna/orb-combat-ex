@@ -517,6 +517,8 @@ static func event_requests(e) -> Array:
 
 
 static func _event_requests(e) -> Array:
+	if String(e.type) == "skid":
+		return skid_event_requests(e)
 	if String(e.type) == "cue" and String(e.kind) == "stick_stage":
 		return stage_event_requests(e)
 	if String(e.type) == "cue" and String(e.kind) == "stick_full_send":
@@ -596,6 +598,186 @@ static func charge_lost_requests(e) -> Array:
 ## A change of target that could surprise the player (Encounter's cue horde_target: text the cause, source "keys|had|own", actor the player whose target changed; the target spec's step 2, docs/controls/target-tap.md;
 ## switches.hapticTarget): one `target_tap` on that player's pad, for the causes the spec gives a knock: a point or a press from one enemy to another (had 1), and a fall someone else made (own 0). Quiet for a point or
 ## a press from nobody (the swing that follows carries it), your own fall (the knock-out's thud just played), a leash, an escape and anything else. The pack bodies (an actor over 1) have no pad.
+## The dig's rumble (docs/controls/brake-let-go.md; switches.hapticSkid, off; data haptics.skid). As on the rumble toy (docs/controls/toys/skid-rumble.html): heavy while LT is down on a
+## sliding body, from the first touch; light once a let-go would get them up (Simulation's `skid` `open` event). Without the body (skid_frame's last argument) it is only while the dig bites.
+## It is not a kind: the host asks skid_frame each frame and it renews a short pulse,
+## so nothing is left running after a pause, a lost event or the end of a match, and a blow's thud plays over it. Presentation only: it reads the body and writes nothing, and the sim never reads it.
+const SKID_DEFAULT: Dictionary = {"heavy": {"weak": 0.45, "strong": 0.7, "handheldMs": 220}, "light": {"weak": 0.25, "strong": 0.0, "handheldMs": 20}, "ms": 220, "everyMs": 100, "afterPulseMs": 150}
+static var _skid_dig: Array = [-1, -1]    # per slot, the send's number (the event's n) the dig is biting on, or -1
+static var _skid_open: Array = [-1, -1]   # per slot, the send's number whose let-go would get them up, or -1
+static var _skid_on: Array = ["", ""]     # the level last sent to the pad
+static var _skid_ms: Array = [0, 0]       # host time it was sent
+static var _skid_tick: Array = [-1, -1]   # sim tick it was sent on: a paused sim renews nothing
+
+
+## THE THREE RUMBLES (docs/controls/skid-practice-room.md): "light" heavy then light (the game's own), "ticks" heavy, two sharp ticks, heavy, "off" no dig rumble (every other pulse of the game stays,
+## the failed stand's thud too). The slide practice room tries them; the one the player keeps ("liked") is what their pad gets in ordinary fights. A setting, not match state: reset_skid_state leaves it.
+const SKID_STYLES: Array = ["light", "ticks", "off"]
+const SKID_NAMES: Dictionary = {"light": "Goes light", "ticks": "Two ticks", "off": "Off"}
+const SKID_TICKS: Dictionary = {"weak": 1.0, "strong": 0.6, "ms": 35, "gapMs": 70, "leadMs": 40}
+static var _skid_liked: Array = ["", ""]   # per slot, the kept rumble, "" none kept
+static var _skid_room: Array = ["", ""]    # per slot, the one being tried in the room, "" outside it
+static var _skid_style: Array = ["light", "light"]   # the one playing: taken up only between slides, so a change is heard from the next one
+static var _skid_tick_from: Array = [-1, -1]   # host time the two ticks began, -1 when no let-go would work
+
+
+## The rumble a slot is set to: the room's while it's open, else the kept one, else "light".
+static func skid_pick(slot: int) -> String:
+	if slot < 0 or slot > 1:
+		return "light"
+	if _skid_room[slot] != "":
+		return _skid_room[slot]
+	return _skid_liked[slot] if _skid_liked[slot] != "" else "light"
+
+
+static func set_skid_room(slot: int, on: bool) -> void:
+	if slot < 0 or slot > 1:
+		return
+	_skid_room[slot] = ""
+	if on:
+		_skid_room[slot] = skid_pick(slot)
+
+
+## The room's D-pad left (-1) or right (1).
+static func skid_room_step(slot: int, by: int) -> void:
+	if slot >= 0 and slot <= 1 and _skid_room[slot] != "":
+		_skid_room[slot] = SKID_STYLES[posmod(SKID_STYLES.find(_skid_room[slot]) + by, SKID_STYLES.size())]
+
+
+## The kept rumble: the room's D-pad up, or the host restoring the player's saved setting. Anything unknown is none.
+static func set_skid_liked(slot: int, style: String) -> void:
+	if slot >= 0 and slot <= 1:
+		_skid_liked[slot] = style if SKID_STYLES.has(style) else ""
+
+
+static func skid_liked(slot: int) -> String:
+	return _skid_liked[slot] if slot >= 0 and slot <= 1 else ""
+
+
+static func _skid_tick_cfg(key: String) -> float:
+	return SimInputData.tf(["haptics", "skid", "ticks", key], float(SKID_TICKS[key]))
+
+
+## Where the two ticks are, ms after a let-go began to work: "gap" (the motors rest), "tick", or "" (over: heavy again).
+static func _skid_tick_part(since: int) -> String:
+	var lead: int = int(_skid_tick_cfg("leadMs"))
+	var ms: int = int(_skid_tick_cfg("ms"))
+	var gap: int = int(_skid_tick_cfg("gapMs"))
+	var at: int = since - lead
+	if at < 0:
+		return "gap1"
+	if at < ms:
+		return "tick1"
+	if at < ms + gap:
+		return "gap2"
+	if at < 2 * ms + gap:
+		return "tick2"
+	return "gap3" if at < 2 * ms + gap + lead else ""
+
+
+static func reset_skid_state() -> void:
+	_skid_dig = [-1, -1]
+	_skid_open = [-1, -1]
+	_skid_on = ["", ""]
+	_skid_ms = [0, 0]
+	_skid_tick = [-1, -1]
+	_skid_tick_from = [-1, -1]
+
+
+## One `skid` event: keeps the state, and returns what plays once (the failed stand's thud). `open` is told once a skid; `close` takes it back.
+static func skid_event_requests(e) -> Array:
+	var s: int = int(e.actor)
+	if s < 0 or s > 1 or not SimInputData.haptic_skid_on():
+		return []
+	match String(e.text):
+		"dig_on":
+			_skid_dig[s] = int(e.n)
+		"open", "close":
+			if String(e.kind) == "up":   # "takeoff" and "tired" are named for later steps
+				_skid_open[s] = int(e.n) if String(e.text) == "open" else -1
+		"dig_off", "stop":
+			_skid_dig[s] = -1
+		"fall":
+			_skid_dig[s] = -1
+			return [{"slot": s, "kind": "landing_thud", "scale": 1.0}]
+	return []
+
+
+static func _skid_cfg(level: String, key: String) -> float:
+	return clampf(SimInputData.tf(["haptics", "skid", level, key], float(SKID_DEFAULT[level][key])), 0.0, 1.0)
+
+
+## The level for a body this frame: "" (none), "heavy" or "light". Read only.
+static func _skid_level(slot: int, f) -> String:
+	if not SimSkid.skidding(f) or f.slide <= 0.0 or not f.input.brakeHeld or f.hp <= 0.0:
+		return ""
+	var k = f.skd
+	if k.no or k.stopT > 0 or k.fallT > 0 or k.offT > 0:   # getting up, flat or taking off
+		return ""
+	return "light" if int(_skid_open[slot]) == int(k.n) else "heavy"
+
+
+## What the host plays for a slot this frame: a plan as `plan` returns, or {}. `tick` is the sim's, `last_ms` when this slot's last one-off pulse played, `body` the slot's fighter (only read).
+static func skid_frame(slot: int, tick: int, target: Dictionary, enabled: bool, now_ms: int, last_ms: int, scale: float = 1.0, body = null) -> Dictionary:
+	if slot < 0 or slot > 1 or not SimInputData.haptic_skid_on():
+		return {}
+	if tick < int(_skid_tick[slot]):   # a new match
+		_skid_dig[slot] = -1
+		_skid_open[slot] = -1
+		_skid_tick[slot] = -1
+	var level: String = ""
+	if enabled and body != null:
+		level = _skid_level(slot, body)
+	elif enabled and int(_skid_dig[slot]) >= 0:
+		level = "light" if int(_skid_open[slot]) == int(_skid_dig[slot]) else "heavy"
+	if _skid_on[slot] == "":
+		_skid_style[slot] = skid_pick(slot)
+	if _skid_style[slot] == "off":
+		level = ""
+	if level != "light":
+		_skid_tick_from[slot] = -1
+	var via: String = str(target.get("kind", "none"))
+	if via != "pad" and via != "touch":
+		return {}
+	var quiet: bool = now_ms - last_ms >= int(SimInputData.ti(["haptics", "skid", "afterPulseMs"], int(SKID_DEFAULT["afterPulseMs"])))
+	if level == "":
+		var was: String = _skid_on[slot]
+		_skid_on[slot] = ""
+		if was == "" or not quiet or via != "pad":
+			return {}   # nothing to stop, or a one-off pulse has already taken its place
+		return {"via": "pad", "id": int(target.get("id", -1)), "steps": [{"at": 0, "weak": 0.0, "strong": 0.0, "seconds": 0.02}]}
+	if not quiet:
+		return {}
+	if _skid_style[slot] == "ticks" and level == "light" and via == "pad":
+		# the two ticks: each part is sent once, as it begins; then the heavy level again
+		if int(_skid_tick_from[slot]) < 0:
+			_skid_tick_from[slot] = now_ms
+		var part: String = _skid_tick_part(now_ms - int(_skid_tick_from[slot]))
+		if part == "":
+			level = "heavy"
+		else:
+			if part == _skid_on[slot]:
+				return {}
+			_skid_on[slot] = part
+			_skid_ms[slot] = now_ms
+			_skid_tick[slot] = tick
+			var sharp: bool = part.begins_with("tick")
+			var tf: float = scale_factor(scale)
+			return {"via": "pad", "id": int(target.get("id", -1)), "steps": [{"at": 0, "weak": _scaled(_skid_tick_cfg("weak"), tf, PAD_MIN_STRENGTH) if sharp else 0.0,
+				"strong": _scaled(_skid_tick_cfg("strong"), tf, PAD_MIN_STRENGTH) if sharp else 0.0, "seconds": _skid_tick_cfg("ms") / 1000.0 if sharp else 0.02}]}
+	var every: int = SimInputData.ti(["haptics", "skid", "everyMs"], int(SKID_DEFAULT["everyMs"]))
+	if level == _skid_on[slot] and (now_ms - int(_skid_ms[slot]) < every or tick == int(_skid_tick[slot])):
+		return {}
+	_skid_on[slot] = level
+	_skid_ms[slot] = now_ms
+	_skid_tick[slot] = tick
+	var f: float = scale_factor(scale)
+	if via == "touch":
+		return {"via": "handheld", "steps": [{"at": 0, "ms": SimInputData.ti(["haptics", "skid", level, "handheldMs"], int(SKID_DEFAULT[level]["handheldMs"]))}]}
+	var ms: int = SimInputData.ti(["haptics", "skid", "ms"], int(SKID_DEFAULT["ms"]))
+	return {"via": "pad", "id": int(target.get("id", -1)), "steps": [{"at": 0, "weak": _scaled(_skid_cfg(level, "weak"), f, PAD_MIN_STRENGTH), "strong": _scaled(_skid_cfg(level, "strong"), f, PAD_MIN_STRENGTH), "seconds": float(ms) / 1000.0}]}
+
+
 ## Rationed in sim ticks, as Audio's knock is (audio/data/horde_cues.json target_limit): at most one in gapTicks (30) for a player; a change nobody caused (a fall) skips that gap but never plays within
 ## gapUncausedTicks (15) of the last; never more than mostInWindow (2) in any windowTicks (60). Counted only when it plays. A tap not played still had its body cue; this is only ever the back-up.
 ## The only state is each player's last taps, so a tick that runs backwards (a new match) starts them fresh: presentation only, never read by the sim.

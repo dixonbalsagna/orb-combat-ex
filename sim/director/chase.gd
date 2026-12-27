@@ -89,7 +89,7 @@ static func takes(S: SimState, A, kind: String) -> bool:
 		DirBrawl._ev(S, A, "press_ack", "chase", DirBrawl._cell(kind)).n = S.tick
 		return true
 	var D = SimRoster.opp(S, A)
-	if (A.input.stanceMask & DirZip.LT) == 0 or D.state != "launched" or D.launchBy != A or D.launchSpecial or DirChaseTap.bJourney(A, D):
+	if (A.input.stanceMask & DirZip.LT) == 0 or D.state != "launched" or D.launchBy != A or D.launchSpecial or DirChaseTap.bJourney(A, D) or DirHands.leaving(D):
 		return false
 	if A.state != "free" or A.stunTicks > 0 or S.dirS.ex != null or S.game.ko != null:
 		return false
@@ -108,7 +108,7 @@ static func _spikePress(S: SimState, A) -> bool:
 	if not DirRally.on() or not DirBrawl.isB(A, "sig"):
 		return false
 	var D = SimRoster.opp(S, A)
-	if not DirRally._owner(S, A, D) or D.state != "launched" or D.launchBy != A:
+	if not DirRally._owner(S, A, D) or D.state != "launched" or D.launchBy != A or DirHands.leaving(D):
 		return false
 	if chasing(A):
 		_s(A, CH_W, 3)
@@ -126,7 +126,7 @@ static func startQueued(S: SimState, A, D, k: int) -> void:
 	if k == 3:
 		_spikePress(S, A)
 		return
-	if chasing(A) or D.state != "launched" or D.launchBy != A or D.launchSpecial or DirChaseTap.bJourney(A, D):
+	if chasing(A) or D.state != "launched" or D.launchBy != A or D.launchSpecial or DirChaseTap.bJourney(A, D) or DirHands.leaving(D):
 		return
 	var heavy: bool = k == 2
 	if A.ki < _price(heavy):
@@ -142,7 +142,7 @@ static func steer(S: SimState, f, o, i: SimIntent) -> bool:
 		return false
 	if chasing(f):
 		return true
-	if o.state != "launched" or o.launchBy != f or o.launchSpecial:
+	if o.state != "launched" or o.launchBy != f or o.launchSpecial or DirHands.leaving(o):
 		return false
 	if _g(f, CH_SEEN) != o.launchN + 1:
 		_s(f, CH_SEEN, o.launchN + 1)
@@ -215,6 +215,8 @@ static func tick(S: SimState) -> void:
 			_end(S, A, D, "stopped")
 			continue
 		if D.state != "launched":
+			if DirHands.settles(S, A, D):
+				continue   # it rode with a skidding body (DirHands): down beside them first
 			if A.rush == null:
 				if tap:
 					DirChaseTap.landed(S, A, D, _g(A, CH_W) != 1)
@@ -225,11 +227,14 @@ static func tick(S: SimState) -> void:
 				DirChaseTap.landed(S, A, D, false)
 				_end(S, A, D, "landing")
 			continue   # it's on its way to the landing, with no catch
+		var offs: bool = DirHands.offFrom(S, A, D)
+		if DirHands.ride(S, A, D, offs):
+			continue   # hands off a skidding body that holds LT: it rides with it, and its blow waits (DirChaseTap._rising)
 		var d: float = DirBands.dist(A, D)
 		# within catchBh of him, plus the gap he opens in one live tick: the rush steps to where he is before he moves,
 		# so a chaser that has caught him reads one tick behind (at a fast send, more than catchBh)
 		var since: int = DirBrawl._now(S) - (_g(A, CH_ON) - 1)
-		if d <= float(c.get("catchBh", 1.5)) * DirInterrupt.BH + SimDetMath.hypot(D.vx, D.vy) * SimConst.DT and (not tap or since >= int(c.tap.minCatchTicks)):
+		if d <= float(c.get("catchBh", 1.5)) * DirInterrupt.BH + SimDetMath.hypot(D.vx, D.vy) * SimConst.DT and not offs and (not tap or since >= int(c.tap.minCatchTicks)):
 			_catch(S, A, D)
 			continue
 		var v: float = _speed(D)
@@ -239,8 +244,8 @@ static func tick(S: SimState) -> void:
 			var ease: float = minf(1.0, float(since + 1) / maxf(1.0, float(c.tap.easeTicks)))   # the rush builds, so the picture doesn't jump after him
 			least = maxi(1, int(ceil(d / (float(c.tap.maxSpeed) * ease * SimConst.DT))))   # it never jumps
 			n = maxi(least, mini(n, int(c.tap.arriveTicks) - since))   # you rush him: it's a blow, and not a long flight behind him
-		var tl: int = DirChaseTap.landingIn(S, A, D) if tap else 0
-		if not tap:
+		var tl: int = DirChaseTap.landingIn(S, A, D) if tap and not offs else 0   # (a body that has skidded has landed: no forecast)
+		if not tap and not offs:
 			var land: Dictionary = DirLaunch.predictFlight(S, D.x, D.y, D.vx / maxf(D.launchT, 0.001), D.vy, D.launchT)   # (his vx carries the traversal factor)
 			tl = int(ceil(float(land.get("t", 99.0)) * DirData.TICKS_PER_SEC))
 		var r := SimState.Rush.new()
@@ -365,6 +370,7 @@ static func _sky(S: SimState, o) -> bool:
 
 static func _end(S: SimState, A, D, why: String) -> void:
 	_s(A, CH_ON, 0)
+	DirHands.done(A)
 	if why == "stopped" and A.rush != null and A.rush.tgt == D:
 		A.rush = null
 	_cue(S, A, D, why)

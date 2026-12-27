@@ -791,7 +791,7 @@ static func farPressNow(S: SimState, A, weight: int, entry: int) -> bool:
 	if taunting(D):
 		if not answerHold(S, A, D, weight, entry, S.tick):
 			meet(S, A, D, weight, entry, S.tick)
-	elif DirBrawl.pursues(S, A, D) or DirRecoil.due(S, A) or DirWallKick.due(S, A) or DirFollow.due(S, A):
+	elif DirStick.keptOver or DirBrawl.pursues(S, A, D) or DirRecoil.due(S, A) or DirWallKick.due(S, A) or DirFollow.due(S, A):
 		begin(S, A, D, weight, entry, S.tick)   # the first move is his: his press from afar flies in, where a tap would open a taunt
 	else:
 		farPress(S, A, D, weight, entry, S.tick)

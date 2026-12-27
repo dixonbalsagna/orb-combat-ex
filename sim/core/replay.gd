@@ -255,13 +255,19 @@ static func dataHash(setup: Dictionary = {}) -> String:
 		h.text(SimRings.dataHash())
 	if setup.get("meet", SimMeet.enabled()) == true:   # the projectile meeting: data/fight/meet.json, only for a match with it on
 		h.text(SimMeet.dataHash())
+	if setup.get("horde", SimHorde.enabled()) == true and setup.get("bodyHit", SimBodyHit.enabled()) == true:   # bodies hit bodies: data/fight/bodyhit.json, only for a horde match with it on
+		h.text(SimBodyHit.dataHash())
 	if SimDepth.enabled() or setup.get("walls", SimDepth.walls()) == true:   # fighters in depth: data/combat/depth.json, once its switch is on (a match with depth off reads none of it), or with the walls on (ADR 0015: the contact reads its margin)
 		h.text(SimDepth.dataHash())
 	if setup.has("boons"):   # the run's rare boons: data/fight/boons.json, only for a setup that names one
 		h.text(SimBoons.dataHash())
 	if setup.get("brake", SimBrake.enabled()) == true:   # the air brake: data/fight/brake.json, only for a match with it on
 		h.text(SimBrake.dataHash())
+	if setup.get("skid", SimSkid.enabled()) == true:   # the skid's ways out: data/fight/skid.json (with the brake's, which it reads), only for a match with them on
+		h.text(SimSkid.dataHash())
 	if setup.get("flee", SimFlee.enabled()) == true:   # the flee rules and the wind: data/fight/vitals.json, only for a match with them on
+		h.text(SimFlee.dataHash())
+	elif setup.get("skid", SimSkid.enabled()) == true and setup.get("stamina", SimSkid.staminaEnabled()) == true:   # the skid's stamina reads vitals.json's numbers with the flee rules off too
 		h.text(SimFlee.dataHash())
 	if setup.get("beamSeg", SimBeamSeg.defaultOn()) == true:   # the beam stream: data/fight/beamseg.json, only for a match with it on (with the beam trial, by default)
 		h.text(SimBeamSeg.dataHash())

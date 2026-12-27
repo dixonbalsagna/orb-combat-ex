@@ -251,6 +251,17 @@ static func _end(S: SimState, f, why: String) -> void:
 	SimFx.flight(S, f, "end", level(p) * p.peak, p.t, why)
 
 
+## A body hit ends the paced first leg (sim/core/bodyhit.gd): the speed he shows becomes his own, so the loss that follows
+## isn't paced back up.
+static func struck(S: SimState, f) -> void:
+	var p = f.flt
+	if p == null or not p.on:
+		return
+	f.vx *= p.k
+	f.vy *= p.k
+	_end(S, f, "contact")
+
+
 ## Live ticks until his course meets the ground, the water or the building he is aimed at, at the speed he shows
 ## (toFloor, on his own numbers).
 static func toContact(S: SimState, f, shown: float) -> float:

@@ -137,7 +137,7 @@ static func telling(f) -> bool:
 ## True when a catch of f's on o would be taken now (DirBrawl._aiVsHold): the grapple on, no lockout on f, o not just
 ## thrown and still in the brawl. f's line being free is the caller's to read.
 static func canCatch(S: SimState, f, o) -> bool:
-	return on() and S.tick >= _g(f, LOCK) and S.tick >= _g(o, NOGRAB) and o.state == "locked"
+	return on() and S.tick >= _g(f, LOCK) and S.tick >= _g(o, NOGRAB) and o.state == "locked" and not DirHands.off(S, o)
 
 
 ## For UI, Animation and QA: f's grapple now. Empty when none. mode: "tell" or "clinch"; role: "catcher" or "caught";
@@ -173,7 +173,7 @@ static func press(S: SimState, f) -> bool:
 	if (f.state != "free" and f.state != "charging") or f.stunTicks > 0:
 		return false
 	var o = SimRoster.opp(S, f)
-	if o.state == "launched" or o.state == "down" or o.state == "dropped":
+	if o.state == "launched" or o.state == "down" or o.state == "dropped" or DirHands.off(S, o):
 		return false
 	if DirBands.band(f, o) == DirBands.CLOSE:
 		if _reachMisses(f, o) and S.tick >= _g(f, LOCK):

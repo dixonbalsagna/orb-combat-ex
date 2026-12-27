@@ -25,12 +25,13 @@ static func pages_for(first_run: bool) -> Array:
 	var pages: Array = UiData.howto().get("pages", [])
 	var mp: Dictionary = UiData.mode_page()   # a mode's own page (a Pile-On's), while features.json pile_on_teaching is on
 	if not mp.is_empty():
+		var own: Array = _sized(mp)
 		if first_run:
 			for pg in pages:
 				if str((pg as Dictionary).get("id", "")) == "controls":
-					var two: Array = [mp, pg]
+					var two: Array = own + [pg]
 					return UiButtons.pages(two) if UiData.feature("pad_page") and not touch_pages and UiButtons.ready() else two   # the first run of that mode: its page, then Controls (the one-on-one's pages are not its game)
-		pages = [mp] + pages
+		pages = own + pages
 	var every: bool = UiData.feature("pad_page") and not touch_pages and UiButtons.ready()
 	if not first_run:
 		if every and buttons_only:
@@ -41,6 +42,21 @@ static func pages_for(first_run: bool) -> Array:
 		if not REFERENCE_PAGES.has(str((pg as Dictionary).get("id", ""))):
 			out.append(pg)
 	return UiButtons.pages(out) if every else out
+
+
+## A mode's page at very large text (or large text in a short window): its two columns become two pages, each one column the whole width of the card. As one page it was taller than a 720p screen at 150%.
+static func _sized(page: Dictionary) -> Array:
+	if UiText.size_mult * maxf(1.0, 720.0 / maxf(UiButtons.window_h, 1.0)) < 1.4:
+		return [page]
+	var out: Array = []
+	for c in [0, 1]:
+		var half: Dictionary = page.duplicate()
+		half["items"] = (page.get("items", []) as Array).filter(func(it): return int((it as Dictionary).get("col", 0)) == c)
+		half["cols"] = 1
+		if c == 1:
+			half["id"] = str(page.get("id", "")) + "_more"
+		out.append(half)
+	return out
 
 
 ## A page's lines less what the mode refuses (UiData.refused): a Pile-On's Controls page has no Big blow, Action or Beam line.

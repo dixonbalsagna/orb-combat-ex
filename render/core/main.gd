@@ -239,6 +239,7 @@ func _ready() -> void:
 	ui_hud.menu_changed.connect(_on_menu_changed)
 	ui_hud.loading_back_requested.connect(_on_loading_back)
 	ui_hud.build_share_fn = build_share   # the loading bar moves on while the panes are built (UiLoading.overall)
+	UiModes.skid_ready = UiData.feature("skid_practice") and SimInputData.skid_signals_on() and not _skid_practice_setup(0).is_empty()   # the practice row, only where it starts and LT works on a thrown body
 	ui_hud.menu_started.connect(_on_menu_started)   # the start menu's Start, and the match-over card's Play again (docs/ui/start-menu.md)
 	ui_hud.planet_fn = _planet_played   # which planet the menu's choices make, for "Where the fight starts" (docs/ui/pick-your-ground.md)
 	ui_hud.quit_requested.connect(func(): get_tree().quit())   # "Close the game" answered yes on the start menu, the pause menu or the match-over card (docs/ui/menus-a1.md)
@@ -349,7 +350,11 @@ func _ready() -> void:
 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
 	# A-RENDER-04: the black fill gone); --nocraterlook, ?nocraterlook=1 on a local page, the old full-width scar to compare
 	host.stepped_start = not manual and not args.has("syncstart") and not args.has("flashcap")   # the match starts in pieces, the loading screen between them (docs/architecture/match-start.md); a tool's main starts it whole
-	start_match(int(args["seed"]) if args.has("seed") else fresh_seed())
+	if args.has("thrower"):   # the computer thrower's set-up (sim/director/thrower.gd), to try or to film: --thrower=6 on planet 6, --thrower=6,tap with X after each throw, --thrower=6,chase and it comes after a take-off too. Player one has only LT, and with chase the stick to take off
+		var who: PackedStringArray = str(args["thrower"]).split(",")
+		start_match(int(args["seed"]) if args.has("seed") else fresh_seed(), {"p1": false, "p2": false}, DirThrower.setupFor(int(who[0]) if int(who[0]) > 0 else int(DirThrower.data().planets[0]), who.has("tap"), who.has("chase")))
+	else:
+		start_match(int(args["seed"]) if args.has("seed") else fresh_seed())
 	if args.has("human"):
 		take_over()
 	if args.has("legacy-hud"):
@@ -1242,6 +1247,10 @@ func _on_drained(events: Array, lines: Array) -> void:
 	if barks != null:
 		ui_hud.consume_all(barks.step(host.S, events))
 	_haptics_from_events(events)
+	for k in 2:   # the dig's rumble (Controls' SimHaptics.skid_frame; timing.json switches.hapticSkid, off)
+		var skid_plan: Dictionary = SimHaptics.skid_frame(k, host.S.tick, host.hub.rumble_target(k), bool(ui_hud.opts.get("haptics", true)), Time.get_ticks_msec(), int(_haptic_last_ms[k]), 1.0, host.S.fighters[k])
+		if not skid_plan.is_empty():
+			_play_haptic_step(skid_plan, skid_plan["steps"][0])
 	for r in host.hub.take_haptics():   # Controls: the strike charge's ladder rungs (timing.json switches.hapticLadder; empty while it is off)
 		_on_haptic(int(r["slot"]), String(r["kind"]), float(r["scale"]))
 	UiSimBridge.feed(ui_hud, lines)
@@ -1709,18 +1718,60 @@ func _on_pause_menu_closed(_reason: String) -> void:
 ## The start menu's Start (UI, docs/ui/start-menu.md): the choices become the match. `players` 1 is one human against the computer and 2 is two humans. Each human's device is
 ## claimed before the first press (a controller is the first connected pad, a second one the second; the keyboard otherwise), and two on the keyboard share it (Controls' shared
 ## layouts). Intros off starts from the intro's end state, as --nointro does. Nothing of the match exists until this runs.
+## UI's "Practice: getting out of a slide" (the list's row, shown while UiModes.skid_ready): Combat's thrower on one of its planets, player one on the device the menu gives, player two the thrower's.
+func _start_skid_practice(cfg: Dictionary) -> void:
+	var sd: int = _match_seed()
+	var su: Dictionary = _skid_practice_setup(sd)
+	if su.is_empty():
+		return
+	start_match(sd, {"p1": false, "p2": false}, su)
+	var pads: Array = Input.get_connected_joypads()
+	var pad: bool = str(cfg.get("p1", "kb")) == "pad" and not pads.is_empty()
+	if not (bool(cfg.get("keep_devices", false)) and bool(host.hub.claimed[0])):
+		host.hub.slot_device[0] = "pad" if pad else "kb"
+		host.hub.slot_pad[0] = int(pads[0]) if pad else -1
+	host.hub.slot_device[1] = "kb"
+	host.hub.slot_pad[1] = -1
+	host.hub.claimed[0] = true
+	host.hub.claimed[1] = false
+	started = true
+
+
+## The thrower's setup on one of its planets (the seed picks which is tried first), {} where none can be played: no throw along the ground, or no start to begin from (World's starts off or stale).
+static func _skid_practice_setup(sd: int) -> Dictionary:
+	var planets: Array = DirThrower.data().get("planets", [])
+	for i in range(planets.size()):
+		var su: Dictionary = DirThrower.setupFor(int(planets[posmod(sd + i, planets.size())]))
+		if not su.is_empty():
+			return su
+	return {}
+
+
 func _on_menu_started(cfg: Dictionary) -> void:
+	if str(cfg.get("mode", "")) == "skid_practice":
+		_start_skid_practice(cfg)
+		return
 	var two: bool = int(cfg.get("players", 1)) == 2
 	var ai := {"p1": false, "p2": not two}
-	var sd: int = _menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else _match_seed()   # the seed the planet was drawn from, when the menu has drawn one
+	var again: bool = bool(cfg.get("same_start", false)) and not host.setup_used.is_empty()   # the match-over card's rematch on fresh ground
+	var sd: int = host.seed if again else (_menu_seed if (_menu_seed >= 0 and WorldDefault.planetDefault() and not cfg.has("planet")) else _match_seed())   # the seed the planet was drawn from, when the menu has drawn one
 	_menu_seed = sd
-	_planet_next = planet_part(cfg)
-	_mark_pick(cfg)
+	_planet_next = {} if again else planet_part(cfg)
+	if not again:
+		_mark_pick(cfg)
 	_ai_level = str(cfg.get("ai_level", ""))
 	_take_mode(cfg)
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
-	if bool(cfg.get("intros", true)):
+	if again:
+		# The last start again: its seed and its whole setup (docs/design/the-rematch.md section 0: the same place made whole), with the fighters the card picked. The controls' own keys are read as they stand now.
+		var last: Dictionary = host.setup_used.duplicate(true)
+		for k in ["v2", "assists"]:
+			last.erase(k)
+		last.merge(_slots_part(), true)
+		last["intro"] = host.intro_record(sd) if bool(cfg.get("intros", true)) else false
+		start_match(sd, ai, last)
+	elif bool(cfg.get("intros", true)):
 		start_match(sd, ai)
 	else:
 		var su := _planet_setup()
