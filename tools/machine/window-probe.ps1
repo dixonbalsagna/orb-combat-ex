@@ -11,7 +11,7 @@
 #     it on the desktop Orb sees). It never starts the program on the visible desktop: if the hidden one cannot be made, it refuses.
 #   Exit 0 and one JSON line "RESULT {...}" last on stdout; the program's own output goes to the log file the spec names.
 param(
-  [Parameter(Position = 0, Mandatory = $true)][ValidateSet('gpu', 'foreground', 'monitors', 'run', 'selftest-parse')][string]$Cmd,
+  [Parameter(Position = 0, Mandatory = $true)][ValidateSet('gpu', 'foreground', 'monitors', 'run', 'selftest-parse', 'selftest-ours')][string]$Cmd,
   [string]$Spec = ''
 )
 $ErrorActionPreference = 'Stop'
@@ -67,6 +67,7 @@ public static class WinProbe {
   [DllImport("kernel32.dll")] static extern bool SetInformationJobObject(IntPtr job, int cls, ref JOBOBJECT_EXTENDED_LIMIT_INFORMATION info, int len);
   [DllImport("kernel32.dll")] static extern bool AssignProcessToJobObject(IntPtr job, IntPtr proc);
   [DllImport("kernel32.dll")] static extern bool TerminateJobObject(IntPtr job, uint code);
+  [DllImport("kernel32.dll", SetLastError = true)] static extern bool QueryInformationJobObject(IntPtr job, int cls, IntPtr info, int len, IntPtr retLen);
   [DllImport("kernel32.dll")] static extern uint GetCurrentThreadId();
 
   public static IntPtr Foreground() { return GetForegroundWindow(); }
@@ -98,6 +99,17 @@ public static class WinProbe {
     return job;
   }
   public static void KillJob(IntPtr job) { TerminateJobObject(job, 1); }
+  // the processes in the job now: the program and everything it started, whether or not its parent still runs (class 3, JobObjectBasicProcessIdList: two counts, then the ids). null: it would not say
+  public static int[] JobPids(IntPtr job) {
+    int size = 8 + 4096 * IntPtr.Size;
+    IntPtr buf = Marshal.AllocHGlobal(size);
+    try {
+      if (!QueryInformationJobObject(job, 3, buf, size, IntPtr.Zero)) return null;
+      var ids = new int[Marshal.ReadInt32(buf, 4)];
+      for (int i = 0; i < ids.Length; i++) ids[i] = (int)Marshal.ReadIntPtr(buf, 8 + i * IntPtr.Size).ToInt64();
+      return ids;
+    } finally { Marshal.FreeHGlobal(buf); }
+  }
 
   // the program, started ON THE NAMED DESKTOP (lpDesktop; never null), no console window, below-normal priority, in the job
   public static int Start(string commandLine, string cwd, string desktopName, IntPtr job, out IntPtr hProcess) {
@@ -167,14 +179,10 @@ function Get-Gpu {
   foreach ($s in $c.CounterSamples) { if ($s.InstanceName -match '^pid_(\d+)_') { $k = [string]$Matches[1]; if (-not $by.ContainsKey($k)) { $by[$k] = 0.0 }; $by[$k] += [double]$s.CookedValue } }
   [ordered]@{ total = [math]::Round(($by.Values | Measure-Object -Sum).Sum, 1); byPid = $by }
 }
-function Get-Tree([int]$root) {
-  $all = @{}
-  Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId | ForEach-Object { $all[[int]$_.ProcessId] = [int]$_.ParentProcessId }
-  $set = New-Object 'System.Collections.Generic.HashSet[int]'
-  [void]$set.Add($root)
-  do { $n = $set.Count; foreach ($k in @($all.Keys)) { if ($set.Contains($all[$k])) { [void]$set.Add($k) } } } while ($set.Count -ne $n)
-  @($set)
-}
+# Whose a process number is. Ours: in the job now, or seen in it and since ended. A number seen in the job that a process outside it now runs under has been given to someone else: Windows reuses them.
+# Never by parent number: a program of Orb's whose parent had long ended was once taken for ours that way (2026-12-26).
+function Test-Ours([int]$id, $job, $seen, [scriptblock]$isAlive) { ($job -contains $id) -or ($seen.Contains($id) -and -not (& $isAlive $id)) }
+$alive = { param($i) [bool](Get-Process -Id $i -ErrorAction SilentlyContinue) }
 function Quote-Arg([string]$a) { if ($a -match '^[A-Za-z0-9_./:=,@%+-]+$') { return $a }; '"' + ($a -replace '(\\*)"', '$1$1\"' -replace '(\\+)$', '$1$1') + '"' }
 
 switch ($Cmd) {
@@ -182,6 +190,13 @@ switch ($Cmd) {
   'foreground' { Get-Foreground | ConvertTo-Json -Compress; break }
   'monitors' { ConvertTo-Json -Compress -InputObject @(Get-Monitors); break }
   'selftest-parse' { ConvertTo-Json -Compress -InputObject @{ t = [string][char]0x201C + [char]0x201D + [char]0x00E9 }; break }   # a made-up title: what the self-test reads back
+  'selftest-ours' {   # made-up numbers: {job, seen, alive, ask} in, one true or false per number asked
+    $c = Get-Content -Raw -LiteralPath $Spec | ConvertFrom-Json
+    $seen = New-Object 'System.Collections.Generic.HashSet[int]'; foreach ($i in $c.seen) { [void]$seen.Add([int]$i) }
+    $up = @($c.alive | ForEach-Object { [int]$_ })
+    ConvertTo-Json -Compress -InputObject @($c.ask | ForEach-Object { [bool](Test-Ours ([int]$_) @($c.job) $seen { param($i) $up -contains $i }) })
+    break
+  }
   'run' {
     $cfg = Get-Content -Raw -LiteralPath $Spec | ConvertFrom-Json
     $limit = [int]$cfg.limitS
@@ -196,24 +211,26 @@ switch ($Cmd) {
     $hp = [IntPtr]::Zero
     $sw = [System.Diagnostics.Stopwatch]::StartNew()
     $reason = 'exited'; $code = -1; $rootPid = 0
-    $prio = ''; $own = @{}; $hidden = @(); $onInput = @(); $maxOther = 0.0; $busyRuns = 0; $fgFull = $null; $samples = 0; $nextTree = 0; $nextGpu = 0; $tree = @()
+    $prio = ''; $own = @{}; $hidden = @(); $onInput = @(); $maxOther = 0.0; $busyRuns = 0; $fgFull = $null; $samples = 0; $nextGpu = 0; $tree = @(); $seen = New-Object 'System.Collections.Generic.HashSet[int]'
     try {
       $rootPid = [WinProbe]::Start($cmdline, [string]$cfg.cwd, $name, $job, [ref]$hp)
-      $tree = @($rootPid)
+      $tree = @($rootPid); [void]$seen.Add($rootPid)
       try { $prio = (Get-Process -Id $rootPid -ErrorAction Stop).PriorityClass.ToString() } catch { $prio = 'unknown' }
       while ($true) {
         [uint32]$ec = 0
         if ([WinProbe]::Exited($hp, [ref]$ec)) { $code = [int]$ec; $reason = 'exited'; break }
         if ($limit -gt 0 -and $sw.Elapsed.TotalSeconds -ge $limit) { $reason = 'time-limit'; break }
         $samples++
-        # the windows: those on the hidden desktop, and any of the program's tree on the desktop Orb sees (there must be none)
-        if ($sw.Elapsed.TotalSeconds -ge $nextTree) { $tree = Get-Tree $rootPid; $nextTree = $sw.Elapsed.TotalSeconds + 2 }
+        # the windows: those on the hidden desktop, and any of the program's tree on the desktop Orb sees (there must be none). The tree is what the job holds.
+        $ids = [WinProbe]::JobPids($job)
+        if ($null -eq $ids) { $reason = 'cannot-prove-focus'; $err = 'the job would not say which processes are in it'; break }
+        $tree = @($ids); foreach ($i in $tree) { [void]$seen.Add($i) }
         foreach ($w in [WinProbe]::Windows($desk)) {
           if ([WinProbe]::Visible($w)) { $r = [WinProbe]::Rect($w); $hidden += , @{ pid = [int][WinProbe]::PidOf($w); rect = $r; ex = [WinProbe]::ExStyle($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } }
         }
         foreach ($w in [WinProbe]::Windows([IntPtr]::Zero)) { $wp = [int][WinProbe]::PidOf($w); if ($tree -contains $wp) { $onInput += , @{ pid = $wp; rect = [WinProbe]::Rect($w); t = [math]::Round($sw.Elapsed.TotalSeconds, 1) } } }
         if ($onInput.Count -gt 0) { $reason = 'visible-window'; break }   # a window of the program on the desktop Orb sees: stop at once
-        if ($sw.Elapsed.TotalSeconds -ge 0) { $evNow = [WinProbe]::Snapshot(); $took = @($evNow | Where-Object { $tree -contains [int]$_[2] }); if ($took.Count -gt 0) { $reason = 'took-focus'; break } }   # a window of the program became the foreground window: stop at once
+        if ($sw.Elapsed.TotalSeconds -ge 0) { $evNow = [WinProbe]::Snapshot(); $took = @($evNow | Where-Object { Test-Ours ([int]$_[2]) $tree $seen $alive }); if ($took.Count -gt 0) { $reason = 'took-focus'; break } }   # a window of the program became the foreground window: stop at once
         # Orb starting something: a program in front that covers a whole monitor (not ours), or the card busy with others
         $fg = Get-Foreground
         if ($fg.coversMonitor -and -not ($tree -contains $fg.pid) -and $fg.exe -notin @('explorer', 'SearchHost', 'ShellExperienceHost', 'LockApp')) { $fgFull = $fg; $reason = 'foreground-fullscreen'; break }
@@ -240,13 +257,13 @@ switch ($Cmd) {
       [WinProbe]::DropDesktop($desk)
     }
     $fgEvents = @($ev | ForEach-Object { @{ ms = $_[0]; hwnd = $_[1]; pid = $_[2] } })
-    $own = @($fgEvents | Where-Object { $tree -contains [int]$_.pid })
+    $own = @($fgEvents | Where-Object { Test-Ours ([int]$_.pid) @() $seen $alive })   # the job is closed: ours are those that were in it and have ended
     $res = [ordered]@{
       ok = ($reason -eq 'exited' -or $reason -eq 'time-limit'); reason = $reason; exitCode = $code; secs = [math]::Round($sw.Elapsed.TotalSeconds, 1); pid = $rootPid; desktop = $name
       priority = $prio; monitors = @(Get-Monitors); before = $before; after = $after
       foregroundEvents = $fgEvents; foregroundOnProgram = $own.Count
       windowsOnHiddenDesktop = @($hidden | Select-Object -First 20); windowsOnVisibleDesktop = @($onInput | Select-Object -First 20)
-      maxOtherGpuPct = [math]::Round($maxOther, 1); fgFullscreen = $fgFull; samples = $samples
+      maxOtherGpuPct = [math]::Round($maxOther, 1); fgFullscreen = $fgFull; samples = $samples; inJob = $seen.Count
     }
     if ($err) { $res.error = $err }
     'RESULT ' + ($res | ConvertTo-Json -Compress -Depth 6)

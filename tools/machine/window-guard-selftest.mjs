@@ -130,12 +130,22 @@ export async function run() {
       check('the probe reads no title of the window in front', (() => { try { return !('title' in JSON.parse(front.stdout.trim())); } catch { return false; } })());   // (the output is never printed)
       const mon = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'monitors'], { encoding: 'utf8', timeout: 60000 });
       check('the monitors are read', /"w":\d+/.test(mon.stdout), mon.stdout + mon.stderr);
+      // whose a process is comes from the job, never from parent numbers: Windows gives an ended process's number to the next one
+      const who = join(tmp, 'ours.json');
+      writeFileSync(who, JSON.stringify({ job: [10, 11], seen: [10, 11, 12, 14], alive: [10, 11, 13, 14], ask: [11, 12, 14, 13, 15] }));
+      const w = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'selftest-ours', '-Spec', who], { encoding: 'utf8', timeout: 60000 });
+      let ours = []; try { ours = JSON.parse(w.stdout.trim()); } catch { /* judged below */ }
+      check('in the job: ours', ours[0] === true, w.stdout + w.stderr);
+      check('was in the job and has ended: ours', ours[1] === true, w.stdout);
+      check('a reused number (ours ended, a process outside the job now runs under it): not ours', ours[2] === false, w.stdout);
+      check('a process outside the job, whatever its parent number says: not ours', ours[3] === false && ours[4] === false, w.stdout);
       const spec = join(tmp, 'spec.json');
       writeFileSync(spec, JSON.stringify({ exe: 'C:\\Windows\\System32\\cmd.exe', args: ['/c', 'ping -n 8 127.0.0.1 > nul'], cwd: 'C:\\Windows', limitS: 3, gpuStopPct: 0 }));
       const t0 = Date.now();
       const r = spawnSync('powershell.exe', ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', probe, 'run', '-Spec', spec], { encoding: 'utf8', timeout: 90000 });
       const line = (r.stdout || '').split('\n').find((l) => l.startsWith('RESULT '));
       const res = line ? JSON.parse(line.slice(7)) : null;
+      check('the job holds what the program started, not only the program', res && res.inJob >= 2, JSON.stringify(res && { inJob: res.inJob, error: res.error }));
       check('a program on the hidden desktop is ended at its time limit', res && res.reason === 'time-limit' && res.secs >= 3 && res.secs < 9, r.stdout + r.stderr);
       check('it ran at below-normal priority, was never the foreground window and left nothing on the visible desktop', res && /BelowNormal/i.test(res.priority) && res.foregroundOnProgram === 0 && (res.windowsOnVisibleDesktop || []).length === 0, JSON.stringify(res && { p: res.priority, f: res.foregroundOnProgram }));
       check('and the proof judges it as holding (no window expected)', judge(res, { expectWindow: false }).pass, JSON.stringify(judge(res, { expectWindow: false })));
