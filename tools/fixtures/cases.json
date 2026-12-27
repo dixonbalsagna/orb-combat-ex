@@ -298441,6 +298441,67 @@
       }
     },
     {
+      "id": "fight-pair-valid",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "set": {
+            "/schema": "fight.pair/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-pair-key-required-enabled",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-pair-gap-wide",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "set": {
+            "/gap": 400
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/gap"
+      }
+    },
+    {
+      "id": "fight-pair-ticks-zero",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "set": {
+            "/gapTicks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/gapTicks"
+      }
+    },
+    {
       "id": "fight-bodyhit-valid",
       "schema": "fight-bodyhit.schema.json",
       "mutate": [

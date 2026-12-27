@@ -255,6 +255,8 @@ static func dataHash(setup: Dictionary = {}) -> String:
 		h.text(SimRings.dataHash())
 	if setup.get("meet", SimMeet.enabled()) == true:   # the projectile meeting: data/fight/meet.json, only for a match with it on
 		h.text(SimMeet.dataHash())
+	if setup.get("pair", SimPair.enabled()) == true:   # two bodies held together: data/fight/pair.json, only for a match with them on
+		h.text(SimPair.dataHash())
 	if setup.get("horde", SimHorde.enabled()) == true and setup.get("bodyHit", SimBodyHit.enabled()) == true:   # bodies hit bodies: data/fight/bodyhit.json, only for a horde match with it on
 		h.text(SimBodyHit.dataHash())
 	if SimDepth.enabled() or setup.get("walls", SimDepth.walls()) == true:   # fighters in depth: data/combat/depth.json, once its switch is on (a match with depth off reads none of it), or with the walls on (ADR 0015: the contact reads its margin)

@@ -556,6 +556,29 @@
       "additionalProperties": false,
       "patternProperties": { "^_": true }
     },
+    "grab": {
+      "type": "object",
+      "description": "The grab in Pile-On (Game Design's docs/design/the-open-hand.md; sim/director/open_hand.gd, docs/director/open-hand-build.md).",
+      "required": ["enabled", "reachBh", "tellTicks", "holdTicks", "missTicks", "gap", "startSpeed", "toll", "send", "backShare", "cap", "lift", "upBh", "straightDeg"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "reachBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 16 },
+        "tellTicks": { "type": "integer", "minimum": 1, "maximum": 60 },
+        "holdTicks": { "type": "integer", "minimum": 1, "maximum": 90 },
+        "missTicks": { "type": "integer", "minimum": 0, "maximum": 120 },
+        "gap": { "type": "number", "exclusiveMinimum": 0, "maximum": 150 },
+        "startSpeed": { "type": "number", "exclusiveMinimum": 0, "maximum": 3500 },
+        "toll": { "type": "number", "minimum": 0, "maximum": 50 },
+        "send": { "type": "number", "exclusiveMinimum": 0, "maximum": 3500 },
+        "backShare": { "type": "number", "minimum": 0, "maximum": 1 },
+        "cap": { "type": "number", "exclusiveMinimum": 0, "maximum": 6000 },
+        "lift": { "type": "number", "minimum": 0, "maximum": 1000 },
+        "upBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 16 },
+        "straightDeg": { "type": "number", "minimum": 0, "maximum": 45 }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
     "beams": {
       "type": "object",
       "required": ["enabled", "worthPerStage"],

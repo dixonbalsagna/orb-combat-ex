@@ -157,6 +157,7 @@ static func tick(S: SimState, dt: float) -> void:
 				return
 			continue
 		if h.kind == 0:
+			DirOpenHand.seatTick(S, f)   # the grab: its reach, its hold and their ends, before a dodge is read (nothing without one)
 			_worn(S, f)
 			_graceRead(S, f)
 			if f.act.dodgeTick != h.dg:   # a new dodge tap: clean when no other tap came in the again-time before it
@@ -262,6 +263,7 @@ static func _seats(S: SimState) -> void:
 				_holdEnd(S, P, "left", "he left", false)   # (a hold left behind when the seat went: never flown on its return)
 			SimFx.cue(S, P, "horde_join", "fresh" if h.taken == 0 and h.downs == 0 else "back", "")
 		elif P.ai != null and not P.out:
+			DirOpenHand.cut(S, P, true)   # (whoever it held is let go before it's parked)
 			P.out = true   # let go: away, its phase and body kept; every wind-up at it spoiled
 			_heldEnd(S, P, "left")
 			h.at = 0
@@ -467,6 +469,7 @@ static func _away(S: SimState, k: int, how: String) -> void:
 
 ## A winding body's blow is over (it came due, or was spoiled): its lane is free again after the gap.
 static func _spoil(S: SimState, f) -> void:
+	DirOpenHand.freed(S, f)   # (one in somebody's hands is out of them: what struck it decides)
 	DirOffFeet.up(S, f)   # (one lying, or on its way down: whatever struck it decides what it does next)
 	if f.hd.ln >= 0:
 		S.horde.lane[S.horde.mark[S.fighters.find(f)] * SimHorde.places + f.hd.ln] = S.tick + gapTicks(S)
@@ -608,6 +611,7 @@ static func beamTouch(S: SimState, b, s0: float, s1: float) -> void:
 		SimDamage.hit(S, null, A, f, float(DirBrawl.cfg().light.damage) * worth, {"kind": "beam", "weight": "heavy", "region": "core", "big": true})
 		b.hitAny = true
 		SimFx.cue(S, f, "beam_touch", "hit", str(b.stage))
+		DirOpenHand.touched(A)
 		_spoil(S, f)
 		f.hd.worth -= worth
 		if f.hd.worth <= 0.0:
@@ -1294,6 +1298,8 @@ static func shots(S: SimState) -> void:
 		if k < SimHorde.seats or k >= S.fighters.size():
 			continue
 		var M = S.fighters[k]
+		if int(e.actor) >= 0 and int(e.actor) < SimHorde.seats:
+			DirOpenHand.touched(S.fighters[int(e.actor)])   # (one blow, or shot, between grabs)
 		if S.jugOn and _jugOk(M):
 			var ja: int = int(e.actor)
 			if ja >= 0 and ja < SimHorde.seats and not S.fighters[ja].out:
@@ -1413,6 +1419,7 @@ static func _end(S: SimState, which: int) -> void:
 	S.horde.over = which
 	for s in range(SimHorde.seats):
 		_heldEnd(S, S.fighters[s], "over")
+	DirOpenHand.over(S)
 	SimFx.cue(S, null, "horde_over", ["", "cleared", "down", "time"][which], "")
 
 
@@ -1454,6 +1461,8 @@ static func takes(S: SimState, A, kind: String) -> bool:
 	var h = A.hd
 	if h.kind != 0:
 		return true   # a pack body never asks for an exchange
+	if DirOpenHand.takes(S, A, kind):
+		return true   # a grab reaches or holds: the press is its own
 	if chargeOn() and _tg(A, T_CH) != 0 and not DirFinish.holding(A):
 		_chargeRelease(S, A)   # another press during a hold lets the held one go now; this press is kept behind its blow
 	if holdOn() and _tg(A, T_HOLD) != 0:
@@ -1981,7 +1990,7 @@ static func _carryRefs(S: SimState, k: int, j: int) -> void:
 		return
 	for q in range(SimHorde.seats):
 		var Q = S.fighters[q]
-		for slot in [T_HT, T_BLOW, T_FLICK, T_JB, DirFinish.F_HB, H_K]:
+		for slot in [T_HT, T_BLOW, T_FLICK, T_JB, DirFinish.F_HB, H_K, DirOpenHand.G_TO]:
 			var v: int = _tg(Q, slot)
 			if v == k + 1:
 				_ts(Q, slot, j + 1)
@@ -2673,6 +2682,7 @@ static func _next(S: SimState, A, w: int, B, own: bool = false) -> void:
 ## keys, stage the blow's charge level (0 a tap, 1 to 3), weight its weight, cause "guard" when a bruiser's guard took it. A cue: its
 ## own fields aren't hashed (net's tick digest and the golden recipes read a cue's actor, kind, text and source).
 static func _landCue(S: SimState, A, M, w: int, lvl: int, guarded: bool) -> void:
+	DirOpenHand.touched(A)   # (one blow between grabs)
 	SimFx.cue(S, A, "horde_blow", "land", String(M.keys))
 	var e = S.out.fx[S.out.fx.size() - 1]
 	e.attacker = float(S.fighters.find(A))
@@ -3011,6 +3021,7 @@ static func _strike(S: SimState, f) -> void:
 		return
 	P.hd.taken += 1
 	_heldEnd(S, P, "hit")   # section 2b: a hit on them ends the flurry at once (its blow on the way is spoiled below)
+	DirOpenHand.cut(S, P)   # ... and a grab's reach, or its hold: whoever they held falls
 	var shrugged: bool = not (last and bool(_c().down.onLastBlow) and not _inGrace(S, P)) and _chargeShrugs(P, f)   # (the blow that puts the player down is never shrugged off)
 	if not shrugged:
 		_chargeSpoil(S, P)   # section 5: a pack blow that lands spoils a hold
@@ -3044,6 +3055,7 @@ static func _down(S: SimState, P) -> void:
 	var h = P.hd
 	_chargeSpoil(S, P)
 	_heldEnd(S, P, "down")
+	DirOpenHand.cut(S, P, true)
 	if holdOn() and _tg(P, T_HOLD) != 0:
 		_holdEnd(S, P, "down", "he went down", _tg(P, T_GO) == 1)
 	if DirFinish.cut(S, P) != null or _tg(P, DirFinish.F_HK) != 0:

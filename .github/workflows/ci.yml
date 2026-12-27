@@ -829,6 +829,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/body_contact_check.gd'
       - name: 'Body contact, negative control (with no swept test a fast body passes through)'
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/body_contact_check.gd -- --negative-control'
+      - name: 'Pair (Pile-On: one body holds another: the gap closes in a few ticks, the held one goes where the holder goes over the seam, up a hill and into a house, both stop at a hard meeting; let go, launched or rewound they part cleanly; switched off, nothing changes)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/pair_check.gd'
+      - name: 'Pair, negative control (the gap never closes)'
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/pair_check.gd -- --negative-control'
 
   # Split from godot-parity-b and godot-sim on 2026-12-12.
   godot-states:

@@ -234,6 +234,11 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 					_obj(out, f.jug, SimJuggle.HASHED)
 				else:
 					out.append(-1.0)
+		if S.pairOn:   # held pairs: only when on
+			if f.pr != null:
+				_obj(out, f.pr, SimPair.HASHED)
+			else:
+				out.append(-1.0)
 		if S.bodyHitOn:   # bodies hit bodies: only when on
 			out.append(float(f.hitBits))
 			out.append(float(f.hitLaunch))

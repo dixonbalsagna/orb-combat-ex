@@ -99,6 +99,7 @@ var hordeOn: bool = false             # the horde (sim/core/horde.gd): data/figh
 var horde = null                      # ... HordeRun while S.hordeOn, null otherwise
 var meetOn: bool = false              # the projectile meeting (sim/core/meet.gd): data/fight/meet.json's switch, or the setup's "meet"; off
 var jugOn: bool = false               # the pack's juggle (sim/core/juggle.gd): data/fight/horde.json juggle.enabled, or the setup's "juggle", in a horde match only; off
+var pairOn: bool = false             # two bodies held together (sim/core/pair.gd): data/fight/pair.json's switch, or the setup's "pair"; off, nothing is read and nothing is hashed
 var bodyHitOn: bool = false          # bodies in flight hit bodies (sim/core/bodyhit.gd): data/fight/bodyhit.json's switch, or the setup's "bodyHit", in a horde match; off, nothing is read and nothing hashed
 var fallOn: bool = false              # GB-019's flight slots (SimHorde.carry): data/fight/horde.json flight.enabled, or the setup's "hordeFlight", in a horde match only; off
 var kickOn: bool = false              # the kick and the coin turn (sim/core/kick.gd): data/fight/kick.json's switch, or the setup's "kick"
@@ -1199,6 +1200,24 @@ class JugState:
 	var passed := PackedInt32Array()   # ... the buildings this send has gone through, which its arc then passes
 
 
+## Two bodies held together (sim/core/pair.gd), on each of the two while they are. Hashed while S.pairOn.
+class PairState:
+	var role: int = 0        # SimPair.HOLDER or HELD
+	var other: int = -1      # the other's slot (a carry between slots moves it: SimHorde._swap)
+	var t: int = 0           # the holder's, from here on: ticks flown
+	var mx: float = 0.0      # the pair's one point ...
+	var my: float = 0.0
+	var dx: float = 0.0      # ... and the held one from the holder at the catch
+	var dy: float = 0.0
+	var dz: float = 0.0
+	var keep: float = 0.0    # the speed the stick may not take away from a fast catch
+	var met: int = 0         # what the last step met (SimPair.MET_*), and the velocity it met it with
+	var metVx: float = 0.0
+	var metVy: float = 0.0
+	var skip: int = -1       # the front-row house it has been reported at, which it then passes
+	var skim: int = 0        # 1: on the ground, following it
+
+
 ## A body's part in the horde's run, while S.hordeOn; null otherwise, as f.kik is.
 class HordeBody:
 	var kind: int = 0                 # 0 a seat, 1 fodder, 2 bruiser, 3 speedster
@@ -1339,6 +1358,7 @@ class Fighter:
 	var style = null                 # M1: StyleState (sim/core/mood.gd)
 	var kik = null                   # the kick: KickState while S.kickOn (sim/core/kick.gd), null otherwise
 	var hd = null                    # the horde: HordeBody while S.hordeOn (sim/core/horde.gd), null otherwise
+	var pr = null                    # the grab's pair: a PairState only as long as he holds or is held (sim/core/pair.gd; S.pairOn), null otherwise
 	var jug = null                   # the pack's juggle: JugState once a body has been juggled (sim/core/juggle.gd), null otherwise
 	var wel = null                   # the gravity well: WellState while S.wellOn (sim/core/well.gd), null otherwise
 	var brk = null                   # the air brake: BrakeState while S.brakeOn (sim/core/brake.gd), null otherwise

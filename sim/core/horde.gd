@@ -278,6 +278,8 @@ static func _swap(S: SimState, a: int, b: int) -> void:
 		var ha: int = (h.hitBits >> a) & 1
 		var hb: int = (h.hitBits >> b) & 1
 		h.hitBits = (h.hitBits & ~((1 << a) | (1 << b))) | (ha << b) | (hb << a)
+		if h.pr != null:   # ... and who holds whom (sim/core/pair.gd)
+			h.pr.other = _other(h.pr.other, a, b)
 	var m: PackedInt32Array = S.horde.mark
 	var t: int = m[a]
 	m[a] = m[b]

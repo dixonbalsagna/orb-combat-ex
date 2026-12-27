@@ -231,7 +231,7 @@ static func rival(S: SimState, f):
 ## Free and under his own control: his own flight moves him (not a rush, a send, a hold, a stun, or the running exchange, whose
 ## beats move him: a slip's flight is one).
 static func own(S: SimState, f) -> bool:
-	if f.state != "free" or f.rush != null or f.stunTicks > 0:
+	if f.state != "free" or f.rush != null or f.stunTicks > 0 or f.pr != null:   # (a carry costs no wind)
 		return false
 	var ex = SimDir.exOf(S)
 	return ex == null or (ex.A != f and ex.D != f)

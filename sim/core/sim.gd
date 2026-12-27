@@ -312,6 +312,8 @@ static func _mSetupsA(J: MatchJob) -> void:
 	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
 	S.jugOn = SimJuggle.onFor(S, setup)   # the pack's juggle: horde.json juggle.enabled, or the setup's "juggle" (sim/core/juggle.gd)
 	S.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0   # GB-019's flight slots: horde.json flight.enabled, or the setup's "hordeFlight" (sim/core/horde.gd carry)
+	S.pairOn = setup.get("pair", SimPair.enabled()) == true   # two bodies held together: data/fight/pair.json's switch, or the setup's "pair" (sim/core/pair.gd)
+	SimPair.setup(S)
 	S.bodyHitOn = S.hordeOn and setup.get("bodyHit", SimBodyHit.enabled()) == true   # bodies hit bodies: data/fight/bodyhit.json's switch, or the setup's "bodyHit" (sim/core/bodyhit.gd)
 	J.phase = 4
 
@@ -492,11 +494,15 @@ static func _fightTick(S: SimState, inputs, dtReal: float, dt: float) -> bool:
 		SimControl.control(S, S.fighters[k], inputs[k] if inputs != null and k < inputs.size() else null)
 	if S.wellOn:
 		SimWell.tick(S)   # the wells: each fighter's zone against the rival's well, and the draw, from the bodies as the tick began
+	if S.pairOn:
+		SimPair.prune(S)   # a hold another system broke since the pairs last flew is over before anyone moves (sim/core/pair.gd)
 	var bodies: Array = SimBodyHit.before(S) if S.bodyHitOn else []   # where each body is before it moves
 	for f in S.fighters:
 		if S.hordeOn and f.out:
 			continue   # the horde: an away body is not stepped (no power fills, no tier rises, no pause from an empty slot)
 		SimFighter.stepFighter(S, f, dt)
+	if S.pairOn:
+		SimPair.step(S, dt)   # held pairs fly from one point (sim/core/pair.gd); the director reads what they met this same tick
 	if S.bodyHitOn:
 		SimBodyHit.step(S, bodies, dt)   # bodies in flight meet bodies, in order of the time of touch (sim/core/bodyhit.gd)
 	DirExchange.dirUpdate(S, dt)

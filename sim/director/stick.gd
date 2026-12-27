@@ -578,6 +578,11 @@ static func _start(S: SimState, f, i) -> void:
 		if DirHorde.on(S) and not DirHorde.beamsOn():
 			SimFx.cue(S, f, "stick_refused", NAMES[dir], "horde_sig")   # the horde: the stick's beam is refused (section 5's beams.enabled lifts it), said once (as every stick refusal)
 			return
+		if DirOpenHand.holding(f):
+			return   # a grab holds somebody: the stick is the release on this layer too, as any blow is, and it charges nothing
+		if DirOpenHand.handsFull(f):
+			SimFx.cue(S, f, "stick_refused", NAMES[dir], "busy")   # a grab reaches, or has just missed: no beam from those hands
+			return
 		if dir == TOWARD and DirBeamPlay.stickAnswer(S, f):
 			var told: bool = false
 			for k in range(S.out.fx.size() - 1, -1, -1):

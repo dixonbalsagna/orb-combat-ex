@@ -165,6 +165,9 @@ static func takesA(S: SimState, f) -> bool:
 ## A outside a brawl: in the close band it starts a brawl with the catch as its first blow, as X starts one with a blow; anywhere else it's the
 ## far band's taunt, on its own ladder. False when he can't act, or it's not his to take: the empty-button cue says so.
 static func press(S: SimState, f) -> bool:
+	if DirOpenHand.on(S):
+		DirOpenHand.press(S, f)   # the grab in Pile-On (docs/director/open-hand-build.md; horde.json grab, off on main)
+		return true
 	if on() and DirHorde.on(S):
 		DirExchange.refused(S, f, "horde_grab")   # the horde: the grab is not in the first version, said
 		return true

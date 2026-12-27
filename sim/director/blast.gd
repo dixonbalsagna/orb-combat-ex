@@ -251,6 +251,8 @@ static func context(S: SimState, f) -> void:
 		return
 	if f.input.guard:
 		_contextDeflect(S, f)
+	elif f.act.mode == 1 and DirOpenHand.handsFull(f):
+		DirExchange.refused(S, f, "busy")   # Pile-On's grab reaches, holds or has just missed: no mine from those hands
 	elif f.act.mode == 1:
 		layMine(S, f)
 
