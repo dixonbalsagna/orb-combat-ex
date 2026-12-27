@@ -43,7 +43,7 @@ func _stand(entries: Dictionary, size: String = "medium") -> void:
 				if absf(h) > 0.1:
 					bad.append("planet %d %s %.2f" % [p, f.name, h])
 			SimCore.dispose(S)
-		ok(bad.is_empty() and n > 0 and (n == entries.size() or size != "medium"), "%s, the entrance %s: both stand on the ground at the first tick with control on all %d starts (most %.2f body heights off: %s)" % [size, "played" if how is bool else "skipped", n, most, str(bad)])
+		ok(bad.is_empty() and (n > 0 or (WorldStarts.setName() != "" and entries.values().all(func(e): return not e.has("arena")))) and (size != "medium" or n == (entries.size() if WorldStarts.setName() == "" else entries.values().filter(func(e): return e.has("arena")).size())), "%s, the entrance %s: both stand on the ground at the first tick with control on all %d starts (most %.2f body heights off: %s)" % [size, "played" if how is bool else "skipped", n, most, str(bad)])
 
 
 func _init() -> void:
@@ -77,7 +77,7 @@ func _init() -> void:
 	ok(not WorldStarts.job(_setup(13)).done and not WorldStarts.job(_setup(7), true).done, "a planet not in the file, or a search asked for, is still searched")
 	# starts.json dealSpot: Surprise me's own scene for a card on a planet; a kind picked by hand keeps its own spots
 	var control: bool = "--negative-control" in OS.get_cmdline_user_args()
-	var spots: Dictionary = WorldStarts.data().get("dealSpot", {})
+	var spots: Dictionary = WorldStarts.picks("dealSpot")
 	if control:
 		WorldStarts.data()["dealSpot"] = {}
 	var missed: Array = []
@@ -100,22 +100,29 @@ func _init() -> void:
 			dealt += got
 	if control:
 		WorldStarts.data()["dealSpot"] = spots
-	ok(dealt > 0 and missed.is_empty(), "where the data gives the deal a scene, Surprise me deals that one for the card (%d dealt, other spots: %s)" % [dealt, str(missed.slice(0, 3))])
+	ok((dealt > 0 or (spots.is_empty() and WorldStarts.setName() != "")) and missed.is_empty(), "where the data gives the deal a scene, Surprise me deals that one for the card (%d dealt, other spots: %s)" % [dealt, str(missed.slice(0, 3))])
 	ok(leaked.is_empty(), "a kind picked by hand keeps its own spots (%s)" % str(leaked.slice(0, 3)))
+	# the planet the rows below read a start from: 7, or in another set the first planet that has one (there a planet may have none until its throws are run)
+	var w: int = 7
+	if WorldStarts.setName() != "" and not entries[7].has("arena"):
+		for p in entries:
+			if entries[p].has("arena"):
+				w = p
+				break
 	var was = WorldStarts.data().enabled
 	WorldStarts.data()["enabled"] = false
-	ok(WorldStarts.baked(_setup(7)).is_empty(), "switch off: nothing")
+	ok(WorldStarts.baked(_setup(w)).is_empty(), "switch off: nothing")
 	WorldStarts.data()["enabled"] = true
 	var t0: int = Time.get_ticks_usec()
-	var st: Dictionary = WorldStarts.baked(_setup(7))
+	var st: Dictionary = WorldStarts.baked(_setup(w))
 	print("  note: the read took %.2f ms the first time" % (float(Time.get_ticks_usec() - t0) / 1000.0))
-	ok(st.get("arena", {}).has("c") and int(st.arena.cols) == SimConst.PLANET_NC_MEDIUM, "planet 7 has a start, a whole ring")
+	ok(st.get("arena", {}).has("c") and int(st.arena.cols) == SimConst.PLANET_NC_MEDIUM, "planet %d has a start, a whole ring" % w)
 	var no: Array = []
-	for q in [["a planet not in the file", _setup(13)], ["a planet not drawn, at another size", _setup(1, "small")], ["generation 2", _setup(7).merged({"planetGen": 2}, true)],
-			["an arena already named", _setup(7).merged({"arena": st.get("arena", {})}, true)], ["no planet", {}]]:
+	for q in [["a planet not in the file", _setup(13)], ["a planet not drawn, at another size", _setup(1, "small")], ["generation 2", _setup(w).merged({"planetGen": 2}, true)],
+			["an arena already named", _setup(w).merged({"arena": st.get("arena", {})}, true)], ["no planet", {}]]:
 		if not WorldStarts.baked(q[1]).is_empty():
 			no.append(q[0])
-	if WorldDials.enabled() and not WorldStarts.baked(_setup(7).merged({WorldDials.KEYS[0]: 1}, true)).is_empty():
+	if WorldDials.enabled() and not WorldStarts.baked(_setup(w).merged({WorldDials.KEYS[0]: 1}, true)).is_empty():
 		no.append("a dial set")
 	ok(no.is_empty(), "nothing for a planet not in the file, another size of an undrawn planet, another generation, an arena already named or no planet (%s)" % str(no))
 	for p in entries:
@@ -123,7 +130,7 @@ func _init() -> void:
 			ok(WorldStarts.baked(_setup(p)).is_empty(), "planet %d has no start in the file: the match starts as today" % p)
 	var key: String = str(B.ground)
 	B["ground"] = "another"
-	ok(WorldStarts.baked(_setup(7)).is_empty(), "ground data changed since the bake: nothing")
+	ok(WorldStarts.baked(_setup(w)).is_empty(), "ground data changed since the bake: nothing")
 	B["ground"] = key
 	WorldStarts.data()["enabled"] = was
 	var planets: Array = [7]
@@ -138,8 +145,8 @@ func _init() -> void:
 	WorldTrench.setOn(B.trench == true)
 	for p in planets:
 		_again(_setup(p), entries.get(p, {}), "planet %d" % p)
-	var su: Dictionary = _setup(7)
-	su["arena"] = entries[7].arena
+	var su: Dictionary = _setup(w)
+	su["arena"] = entries[w].arena
 	su.arena["cols"] = int(su.arena.cols)
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
@@ -147,7 +154,7 @@ func _init() -> void:
 	for f in [S.fighters[0], S.fighters[1]]:
 		if WorldTerrain.seaAt(S, f.x) or WorldWater.surfaceAt(S, f.x) > WorldTerrain.groundY(S, f.x) + 1.0:
 			dry = false
-	ok(S.frame != null and dry, "planet 7's match on the file's start has its field line and stands both dry")
+	ok(S.frame != null and dry, "planet %d's match on the file's start has its field line and stands both dry" % w)
 	SimCore.dispose(S)
 	_stand(entries)
 	_sizes(B)
@@ -231,8 +238,8 @@ func _sizes(B: Dictionary) -> void:
 			starts[p] = here[p]
 		_stand(starts, name)
 	# starts.json throwOut: the failed line is gone, and the planet opens a first fight on none
-	for name in WorldStarts.data().get("throwOut", {}):
-		for key in WorldStarts.data().throwOut[name]:
+	for name in WorldStarts.picks("throwOut"):
+		for key in WorldStarts.picks("throwOut")[name]:
 			var Q := WorldStarts.job(_setup(int(key), name))
 			var claims: int = (Q.found.get("folded range", []) as Array).filter(func(s): return s.one or s.two).size()
 			ok(Q.done and claims == 0 and WorldStarts.baked(_setup(int(key), name)).is_empty(), "%s planet %s: its line failed the throw, so no first-fight start and no line claims one (%d)" % [name, key, claims])

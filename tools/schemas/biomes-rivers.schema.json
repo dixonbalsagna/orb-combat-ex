@@ -12,6 +12,7 @@
     "flow",
     "span",
     "spacing",
+    "major",
     "refuse"
   ],
   "additionalProperties": false,
@@ -192,6 +193,252 @@
           "minimum": 1,
           "maximum": 200,
           "description": "At most this many a ring."
+        }
+      }
+    },
+    "major": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "count",
+        "craters",
+        "barLow", "mouthLen", "mouthSpread", "fanLead", "fanDepth", "fanFull", "bendPieces", "bendMost", "bar",
+        "minLen",
+        "glacierT",
+        "apart",
+        "margin",
+        "seaCells",
+        "gridCut",
+        "climbCost",
+        "tries",
+        "cut",
+        "levee",
+        "freeboard",
+        "bankMax",
+        "widthHead",
+        "widthMouth",
+        "depthHead",
+        "depthMouth",
+        "lakeLen",
+        "lakeWidth",
+        "lakeDepth",
+        "basinRise",
+        "basinReach",
+        "basinWays",
+        "bendHill",
+        "bendFlat",
+        "refuse",
+        "fall",
+        "ice"
+      ],
+      "description": "Gen 3's big rivers, routed from high ground to the sea.",
+      "properties": {
+        "barLow": {"type": "number", "minimum": 5, "maximum": 100}, "clearBH": {"type": "number", "minimum": 0, "maximum": 20}, "longWant": {"type": "integer", "minimum": 0, "maximum": 8}, "longShare": {"type": "number", "minimum": 0, "maximum": 0.5}, "polarHead": {"type": "number", "minimum": 0, "maximum": 2}, "polarMost": {"type": "integer", "minimum": 0, "maximum": 8}, "mouthLen": {"type": "number", "minimum": 0, "maximum": 200}, "mouthSpread": {"type": "number", "minimum": 0, "maximum": 3}, "fanLead": {"type": "integer", "minimum": 1, "maximum": 40}, "fanDepth": {"type": "number", "minimum": 0, "maximum": 3}, "fanFull": {"type": "number", "minimum": 1, "maximum": 4}, "bendPieces": {"type": "integer", "minimum": 1, "maximum": 8}, "bendMost": {"type": "number", "minimum": 5, "maximum": 90},
+        "ice": {"type": "object", "required": ["on", "length", "down", "step", "footW", "topW", "cap", "cirque", "foot", "bank", "drop", "rise", "side", "edge", "wave"], "additionalProperties": false, "patternProperties": {"^_": {}}, "properties": {"on": {"type": "boolean"}, "length": {"type": "number", "minimum": 0, "maximum": 200}, "step": {"type": "number", "minimum": 0.5, "maximum": 10}, "footW": {"type": "number", "minimum": 0.5, "maximum": 40}, "topW": {"type": "number", "minimum": 0.5, "maximum": 40}, "cap": {"type": "number", "minimum": 0.5, "maximum": 40}, "cirque": {"type": "number", "minimum": 0.5, "maximum": 40}, "down": {"type": "number", "minimum": 0, "maximum": 100}, "rise": {"type": "number", "minimum": 0, "maximum": 2}, "side": {"type": "number", "minimum": 1, "maximum": 40}, "foot": {"type": "number", "minimum": 0, "maximum": 40}, "bank": {"type": "number", "minimum": 0, "maximum": 20}, "drop": {"type": "number", "minimum": 0, "maximum": 20}, "edge": {"type": "number", "minimum": 0, "maximum": 0.9}, "wave": {"type": "number", "minimum": 1, "maximum": 100}}},
+        "count": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 12,
+          "description": "How many a planet gets at most; 0: the threshold rivers instead."
+        },
+        "craters": {
+          "type": "boolean",
+          "description": "A hole that opens into a river fills to its level."
+        },
+        "bar": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 400,
+          "description": "Body heights a source stands above the sea, at least."
+        },
+        "minLen": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2000,
+          "description": "The shortest river, body heights."
+        },
+        "glacierT": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 2,
+          "description": "A head colder than this is a glacier's."
+        },
+        "apart": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200000,
+          "description": "Heads at least this far apart, units; mouths half that."
+        },
+        "margin": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 100000,
+          "description": "Kept off a place's radius, units."
+        },
+        "seaCells": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 20000,
+          "description": "The smallest sea a river ends in, climate cells."
+        },
+        "gridCut": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "The route on the grid never needs a climb over this, body heights."
+        },
+        "climbCost": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "The route's price of a body height climbed."
+        },
+        "tries": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "Heads fitted to the ground at most, a pass."
+        },
+        "cut": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "The deepest the water lies cut under the ground, body heights."
+        },
+        "levee": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20,
+          "description": "The highest bank raised over a dip, body heights."
+        },
+        "freeboard": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1000,
+          "description": "Banks over the water, units."
+        },
+        "bankMax": {
+          "type": "number",
+          "minimum": 64,
+          "maximum": 4000,
+          "description": "The widest cut slope each side, units."
+        },
+        "widthHead": {
+          "type": "number",
+          "minimum": 32,
+          "maximum": 4000,
+          "description": "Width at the source, units."
+        },
+        "widthMouth": {
+          "type": "number",
+          "minimum": 32,
+          "maximum": 4000,
+          "description": "Width at the sea, units."
+        },
+        "depthHead": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 375,
+          "description": "Depth at the source, units."
+        },
+        "depthMouth": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 375,
+          "description": "Depth at the sea, units (375: 5 body heights)."
+        },
+        "lakeLen": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 200,
+          "description": "The source lake's length, body heights."
+        },
+        "lakeWidth": {
+          "type": "number",
+          "minimum": 32,
+          "maximum": 8000,
+          "description": "The source lake's width, units."
+        },
+        "lakeDepth": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 375,
+          "description": "The source lake's depth, units."
+        },
+        "basinRise": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 50,
+          "description": "How far the ground round a lake rises over it, body heights."
+        },
+        "basinReach": {
+          "type": "number",
+          "minimum": 1,
+          "maximum": 200,
+          "description": "How far out from the lake's edge it is looked for, body heights."
+        },
+        "basinWays": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 16,
+          "description": "In how many of sixteen ways it must rise."
+        },
+        "bendHill": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bh",
+            "every"
+          ],
+          "properties": {
+            "bh": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20,
+              "description": "How far, body heights."
+            },
+            "every": {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 400,
+              "description": "How often, body heights."
+            }
+          }
+        },
+        "bendFlat": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "bh",
+            "every"
+          ],
+          "properties": {
+            "bh": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 20,
+              "description": "How far, body heights."
+            },
+            "every": {
+              "type": "number",
+              "minimum": 4,
+              "maximum": 400,
+              "description": "How often, body heights."
+            }
+          }
+        },
+        "refuse": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          },
+          "description": "Fine biomes a big river does not cross."
+        },
+        "fall": {
+          "type": "number",
+          "minimum": 0.25,
+          "maximum": 100,
+          "description": "A drop over this between sections is eased where the cut allows, body heights."
         }
       }
     },

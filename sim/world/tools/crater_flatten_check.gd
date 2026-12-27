@@ -482,6 +482,8 @@ func _inside(x: float, off: float, on: bool) -> Array:
 
 func _cutRows(x: float, cands: Array) -> void:
 	print("craters only cut (globe.cutOnly %s)" % ("off: the negative control" if negative else "on"))
+	var flood_was: bool = WorldFill.floodOn()
+	WorldFill.setFlood(false)   # these rows are about the floor: with water on, a record's level follows the ground (a level floor can bank the sea out), so the two hashes differ by the water alone
 	for at in ([x, 87200.0, 90400.0] if x == 20200.0 else [x, 87200.0, 90400.0, 20200.0]):
 		var on: Array = _cutLines(at, true)
 		var off: Array = _cutLines(at, false)
@@ -516,3 +518,4 @@ func _cutRows(x: float, cands: Array) -> void:
 	var h1: String = WorldContact.dataHash()
 	_cutOn(false)
 	ok(h0 != h1 and WorldContact.dataHash() == h0, "the switch on is in a replay's data hash, and off it is as before")
+	WorldFill.setFlood(flood_was)

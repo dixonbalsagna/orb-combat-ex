@@ -142,6 +142,10 @@ static func enabled() -> bool:
 	return on
 
 
+## water.json's flood keys that only holes which hold water read (the planet change): left out of the hash while nothing reads them.
+const HOLE_KEYS: Array = ["wayStep", "wayTol", "riverStep", "groundWater", "seep"]
+
+
 ## A hash of the data file's text, for the replay header's data hash.
 static func dataHash() -> String:
 	if not _loaded:
@@ -151,7 +155,12 @@ static func dataHash() -> String:
 	FighterData._canon(h, _parsed)   # the parsed data without the "_" notes, like the other loaders: a changed note keeps old replays
 	if WorldFill.on():
 		h.text("biomes.water")
-		FighterData._canon(h, WorldFill.parsed())   # water v2's switch, on: a replay must know
+		var w: Dictionary = WorldFill.parsed()
+		if not WorldFill.floodOn() and not WorldRivers.enabled() and w.has("flood"):   # nothing reads these then: they move no replay's header
+			w = w.duplicate(true)
+			for k in HOLE_KEYS:
+				(w.flood as Dictionary).erase(k)
+		FighterData._canon(h, w)   # water v2's switch, on: a replay must know
 	if WorldFill.surfaceOn():
 		h.text("biomes.surface")
 		FighterData._canon(h, WorldFill.data().surface)   # the surfacing rule, on: a replay must know

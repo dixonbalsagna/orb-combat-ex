@@ -651,7 +651,9 @@ class GenJob extends RefCounted:
 			WorldBiomes.fineCols = fine
 			S.trees = WorldGround.layTrees(sl.fine, cols, S.base, WorldPlanet.treeSeed(P, sh), PackedFloat32Array(), WorldPlanet.treeKeys(sl))
 			lakes = WorldLakes.plan(S.base, chords, sl.fine, cols)   # window 5: the valleys of the ring that hold water; trees do not grow in them
-			if WorldRivers.enabled():   # window 14: where the ring crosses a river it is cut into the ground and planted as a narrow shallow lake
+			if WorldRivers.majorOn(P):   # rivers.json major (gen 3): the strip reads the same records the field does, so its trees, its ground and its water agree with them
+				lakes = lakes + WorldWaterRec.majorStrip(P, sl.circ, S.base, lakes)
+			elif WorldRivers.enabled():   # window 14: where the ring crosses a river it is cut into the ground and planted as a narrow shallow lake
 				var rsp: Dictionary = WorldPlanetWorld.specOf(sl.circ)
 				if not rsp.is_empty():
 					var rv: Array = WorldRivers.plan(P, rsp, S.base, chords, sl.fine, cols, lakes)

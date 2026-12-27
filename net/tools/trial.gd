@@ -108,6 +108,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				DirSwing.holdForce = v   # the ring holds still for a thrown body (data/director/swing.json throwHold; read only with the throw on, so duels alone)
 			"plain_fight":
 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
+			"planet_change":
+				planetChange(_held(id, on, WorldDeep.on()))   # the changed ground (World: deep ocean, rivers, holes that fill, rounded ranges, its own first fights): every match
 			"crater_cut_only":
 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
 			"heap_records":
@@ -233,6 +235,16 @@ static func pileKey(id: String, on: bool) -> void:
 	if id == "pile_juggle":
 		SimHorde.jugOn_ = v
 	_hordeHash()
+
+
+## The one planet change (World; docs/world/pending/planet-change/) on or off in this process as in a build whose files say so.
+static func planetChange(on: bool) -> void:
+	WorldDeep.setOn(on)
+	WorldRivers.setOn(on)
+	WorldRanges.setOn(on)
+	WorldFill.setFlood(on)
+	WorldStartData.data()["set"] = "new-planet" if on else ""
+	WorldStarts._bakedLoaded = false   # that set has a baked file of its own
 
 
 ## Craters only ever cut (World's data/biomes/craters.json globe.cutOnly: a crater's level floor lowers the ground and never raises it, and a newer rim is not

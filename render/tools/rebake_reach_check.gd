@@ -169,7 +169,7 @@ func _whole(spots: Array, sum: Dictionary) -> void:
 			if wet > 0.0:
 				var d: Vector3 = RenderTileField.node_dir(f, n, i, j, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
 				sum.wet += 1 if WorldStore.waterLevelAt(S, d.x, d.y, d.z) > WorldStore.DRY * 0.5 else 0
-			var wq: int = clampi(int(float(r[2]) / RenderTileField.WET_STEP + 0.5), 0, 65535)
+			var wq: int = RenderTileField.wet_code(float(r[2]))
 			var was: float = (fd._hs[lay] as PackedFloat32Array)[q]
 			var ws: PackedFloat32Array = fd._wets[lay]
 			var cs: PackedByteArray = fd._cs[lay]

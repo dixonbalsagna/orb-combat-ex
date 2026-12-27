@@ -1014,12 +1014,12 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		# A lake's or a river's depth, and whether this tile has any water: the sheet draws only the tiles that do.
 		var wet: float = float(r[2]) if r.size() > 2 else 0.0
 		_job_t[q] = wet
-		if wet > 0.0 or float(r[0]) < 0.0:
+		if wet != 0.0 or float(r[0]) < 0.0:
 			_job_any_wet = true
 		var o: int = q * 4
 		if not _job_part:
 			_job_c[o] = r[1]   # a mark doesn't change what country a node is in: a re-bake keeps it (a village's own name is only given before the first tick, so read again it came out a city's)
-		var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+		var wq: int = wet_code(wet)
 		_job_c[o + 1] = wq & 255
 		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
 		_job_c[o + 3] = _mark_byte(float(r[3]), float(r[4])) if r.size() > 4 else 255   # the rubble's height (RUB_STEP) or what the marks dug (DUG_STEP); 255 none
@@ -1117,6 +1117,13 @@ func _heaps_now() -> bool:
 	return _heap_any
 
 
+## A node's water in the ids' two bytes: its depth over the node's ground, in WET_STEPs. Below 0 (the planet's own water only: a level under a ground the vertex stage's bowls are yet to dig) from 32768 up.
+static func wet_code(wet: float) -> int:
+	if not wet_deep:
+		return clampi(int(wet / WET_STEP + 0.5), 0, 255)
+	return clampi(int(wet / WET_STEP + 0.5), 0, 32767) if wet >= 0.0 else 32768 + clampi(int(-wet / WET_STEP + 0.5), 0, 32767)
+
+
 func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	var ni: int
 	var nj: int
@@ -1173,6 +1180,8 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	var dug: float = 0.0
 	var gro: float = 0.0
 	var bare: float = h   # (for _quick_rows: the ground without the marks)
+	var h0: float = h   # the ground before the fight's marks
+	var bowl: float = 0.0   # what the vertex stage's bowls will take from it (0 or below, but for the rims)
 	if _job_marks:
 		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
 		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
@@ -1180,6 +1189,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		var cut: bool = ((_job_key >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL   # a coarser tile's points can't carry a groove: one of them in it is a pit, not a trench
 		var mk: float = WorldStore.combine(pp[0], pp[1] if cut else 0.0, pp[2] if cut else 0.0, pp[4]) - pp[3]
 		h += mk
+		bowl = pp[3]
 		gro = pp[1] if cut else 0.0
 		dug = maxf(0.0, -mk)   # crater bands: how far a trench or a groove dug it, for the layers (the bowls' own the vertex stage knows)
 		# The rubble's colour (docs/rendering/pending/rubble-colour): with World's heap records on, a fallen house's heap is a record, not
@@ -1193,6 +1203,14 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 				dug = maxf(0.0, dug - add)
 	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
 		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h)
+	# The planet's own water (World's WorldFill.floodOn; docs/world/planet-water.md). A pool is its hole's record, wherever the tile is, and its level goes as a SIGNED depth over the node's ground: that ground is without the
+	# bowls the vertex stage draws, so a pool on dry land is a negative one. A hole dug from dry land below the sea's level with no water to reach it gets a level just under its floor: no sheet is drawn over it.
+	if _job_wet and field_world and wet <= 0.0 and WorldFill.floodOn() and int(_S.storeN) > 0:
+		var lv: float = WorldStore.waterLevelAt(_S, dp[0], dp[1], dp[2])
+		if lv > WorldStore.DRY * 0.5 and lv > h + bowl:
+			wet = lv - h
+		elif h0 >= 0.0 and h + bowl < 0.0:
+			wet = bowl - 8.0
 	if place_w > 0.5:
 		var pn: String = WorldBiomes.biomeAt(px)
 		if pn != "city" and pn != "village":
@@ -1355,7 +1373,7 @@ func _store() -> void:
 	if _job_was_wet and not _job_any_wet:
 		# a part of a wet tile baked again, and dry: the tile keeps its water if a node it kept has any
 		for q in range(TEX * TEX):
-			if _job_t[q] > 0.0 or _job_h[q] < 0.0:
+			if _job_t[q] != 0.0 or _job_h[q] < 0.0:
 				_job_any_wet = true
 				break
 	var made: int = _job_key
@@ -2444,7 +2462,7 @@ func water_top(d: Vector3) -> float:
 			if ws.is_empty():
 				return -1.0e9
 			var q: int = clampi(int((pt - float(j)) * float(CELLS) + 1.5), 0, TEX - 1) * TEX + clampi(int((ps - float(i)) * float(CELLS) + 1.5), 0, TEX - 1)
-			return float((_hs[lay] as PackedFloat32Array)[q]) + ws[q] if ws[q] > 0.0 else -1.0e9   # the node's own ground and depth, as the sheet draws them
+			return float((_hs[lay] as PackedFloat32Array)[q]) + ws[q] if ws[q] != 0.0 else -1.0e9   # the node's own ground and depth, as the sheet draws them
 	return -1.0e9
 
 

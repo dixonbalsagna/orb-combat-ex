@@ -881,6 +881,55 @@
       "path": ["bystanders", "warnBh"],
       "from": 0,
       "to": 8
+    },
+    {
+      "id": "planet_change",
+      "what": "Planets have deep open ocean, rivers that run from a glacier or a lake down to the sea, holes near water that fill, and rounded mountains; the towns stand on the new ground.",
+      "owner": "World (docs/world/pending/planet-change/)",
+      "file": "data/biomes/ocean.json",
+      "path": [
+        "enabled"
+      ],
+      "from": false,
+      "to": true,
+      "more": [
+        {
+          "file": "data/biomes/rivers.json",
+          "path": [
+            "enabled"
+          ],
+          "from": false,
+          "to": true
+        },
+        {
+          "file": "data/biomes/water.json",
+          "path": [
+            "flood",
+            "enabled"
+          ],
+          "from": false,
+          "to": true
+        },
+        {
+          "file": "data/biomes/ranges.json",
+          "path": [
+            "enabled"
+          ],
+          "from": false,
+          "to": true
+        },
+        {
+          "file": "data/biomes/starts.json",
+          "path": [
+            "set"
+          ],
+          "from": "",
+          "to": "new-planet"
+        }
+      ],
+      "needs": [
+        "crater_cut_only"
+      ]
     }
   ]
 }

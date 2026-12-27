@@ -10,6 +10,7 @@ extends RefCounted
 ## against sim/world/tools/planet_cache_vectors.json under the current CODE_REV).
 
 const CODE_REV: int = 1
+const COURSE_REV: int = 4   # bump when sim/world/rivercourse.gd changes with its data unchanged
 const WITNESS_CELLS: int = 24
 
 
@@ -19,7 +20,8 @@ static func enabled() -> bool:
 
 static func keyOf(seed: int) -> String:
 	var size: String = "" if SimConst.PLANET_NC == SimConst.PLANET_NC_MEDIUM else "|cols %d" % SimConst.PLANET_NC   # medium's key is as it was (its blobs stay good); another size has its own
-	return "%s|planet|seed %d|rev %d%s" % [WorldFieldCache.baseKey(), seed, CODE_REV, size]
+	var courses: String = "|courses %d" % COURSE_REV if WorldRivers.enabled() else ""
+	return "%s|planet|seed %d|rev %d%s%s%s" % [WorldFieldCache.baseKey(), seed, CODE_REV, size, courses, WorldPlacesTable.tag()]
 
 
 ## The made planet's pieces as one payload.
@@ -41,7 +43,63 @@ static func pack(P: WorldPlanet.Planet) -> PackedByteArray:
 	out.append_array(P.pz.to_byte_array())
 	out.append_array(P.rad.to_byte_array())
 	out.append_array(P.people.to_byte_array())
+	if WorldRivers.majorOn(P) and P.majors != null:
+		out.append_array(_packCourses(P.majors))
 	return out
+
+
+## The big rivers' courses: a count, then for each its length, kind, head and mouth cells, deepest cut and highest bank, the points of its glacier's valley (a count, then 64-bit; none for a lake's), its points
+## (64-bit), and the level, width, depth and cut slope at each.
+static func _packCourses(list: Array) -> PackedByteArray:
+	var out := PackedByteArray()
+	out.resize(4)
+	out.encode_u32(0, list.size())
+	for r in list:
+		var h := PackedByteArray()
+		h.resize(40)
+		h.encode_u32(0, r.level.size())
+		h.encode_u32(4, 1 if r.cold else 0)
+		h.encode_u32(8, int(r.head))
+		h.encode_u32(12, int(r.mouth))
+		h.encode_double(16, float(r.cut))
+		h.encode_double(24, float(r.levee))
+		h.encode_u32(32, r.ice.size() / 3)
+		out.append_array(h)
+		out.append_array(r.ice.to_byte_array())
+		out.append_array(r.xyz.to_byte_array())
+		out.append_array(r.level.to_byte_array())
+		out.append_array(r.w.to_byte_array())
+		out.append_array(r.d.to_byte_array())
+		out.append_array(r.bank.to_byte_array())
+		out.append_array(r.f.to_byte_array())
+	return out
+
+
+## The courses from `b` at `o` to its end, or null when the bytes do not add up.
+static func _unpackCourses(b: PackedByteArray, o: int):
+	if o + 4 > b.size():
+		return null
+	var count: int = b.decode_u32(o)
+	o += 4
+	var out: Array = []
+	for i in range(count):
+		if o + 40 > b.size():
+			return null
+		var n: int = b.decode_u32(o)
+		var ni: int = b.decode_u32(o + 32)
+		if n < 0 or ni < 0 or o + 40 + ni * 24 + n * (24 + 20) > b.size():
+			return null
+		var r: Dictionary = {"cold": b.decode_u32(o + 4) == 1, "head": b.decode_u32(o + 8), "mouth": b.decode_u32(o + 12), "cut": b.decode_double(o + 16), "levee": b.decode_double(o + 24)}
+		o += 40
+		r["ice"] = b.slice(o, o + ni * 24).to_float64_array()
+		o += ni * 24
+		r["xyz"] = b.slice(o, o + n * 24).to_float64_array()
+		o += n * 24
+		for key in ["level", "w", "d", "bank", "f"]:
+			r[key] = b.slice(o, o + n * 4).to_float32_array()
+			o += n * 4
+		out.append(r)
+	return out if o == b.size() else null
 
 
 static func store(P: WorldPlanet.Planet) -> void:
@@ -61,7 +119,8 @@ static func load(P: WorldPlanet.Planet) -> bool:
 	var np: int = b.decode_u32(4)
 	var gw: int = b.decode_u32(8)
 	var want: int = 12 + n * 8 + np * (1 + 8 * 4 + 4)
-	if b.size() != want or n != int(WorldClimate.data().grid.w) * int(WorldClimate.data().grid.h) or gw != int(WorldClimate.data().grid.w):
+	var rivers: bool = WorldRivers.majorOn(P)
+	if (b.size() != want if not rivers else b.size() < want + 4) or n != int(WorldClimate.data().grid.w) * int(WorldClimate.data().grid.h) or gw != int(WorldClimate.data().grid.w):
 		return false
 	var o: int = 12
 	var adv: PackedFloat32Array = b.slice(o, o + n * 4).to_float32_array()
@@ -79,6 +138,10 @@ static func load(P: WorldPlanet.Planet) -> bool:
 	var rad: PackedFloat64Array = b.slice(o, o + np * 8).to_float64_array()
 	o += np * 8
 	var people: PackedInt32Array = b.slice(o, o + np * 4).to_int32_array()
+	o += np * 4
+	var courses = _unpackCourses(b, o) if rivers else null
+	if rivers and courses == null:
+		return false
 	# witnesses: the first cells' heights, recomputed now by the grid's own step, must be the file's
 	var G := WorldClimate.Grid.new(P)
 	G.step(WITNESS_CELLS)
@@ -98,6 +161,8 @@ static func load(P: WorldPlanet.Planet) -> bool:
 	P.pz = pz
 	P.rad = rad
 	P.people = people
+	if rivers:
+		P.majors = courses
 	return true
 
 

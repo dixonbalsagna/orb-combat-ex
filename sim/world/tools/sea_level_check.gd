@@ -48,6 +48,7 @@ func _sea(S: SimState) -> Array:
 
 
 func _init() -> void:
+	WorldFill.setFlood(false)   # (this is the old strip water's sea, which the planet's own water replaces: flood_check reads that)
 	var negative: bool = Array(OS.get_cmdline_user_args()).has("--negative-control")
 	if negative:
 		WorldWater._seaFar = true

@@ -38,12 +38,28 @@ static func enabled() -> bool:
 	return data().get("enabled", false) == true
 
 
-## The baked answers (data/biomes/starts-baked.json, written by sim/world/tools/starts_bake.gd): {} when the file is missing or not one.
+## Which planets the baked answers and the hand picks are for (starts.json set): "" today's; "new-planet" the one planet change's, which has a file and picks of its own (starts.json sets).
+static func setName() -> String:
+	return str(data().get("set", ""))
+
+
+static func bakedPath() -> String:
+	return BAKED if setName() == "" else "%s-%s.json" % [BAKED.get_basename(), setName()]
+
+
+## A table thrown or looked at by hand on a set of planets (throwPick, dealSpot, throwOut): today's at the top of starts.json, another set's under sets.
+static func picks(key: String) -> Dictionary:
+	if setName() == "":
+		return data().get(key, {})
+	return data().get("sets", {}).get(setName(), {}).get(key, {})
+
+
+## The baked answers (data/biomes/starts-baked.json, or the set's own file; written by sim/world/tools/starts_bake.gd): {} when the file is missing or not one.
 static func bakedData() -> Dictionary:
 	if not _bakedLoaded:
 		_bakedLoaded = true
 		_baked = {}
-		var f := FileAccess.open(BAKED, FileAccess.READ)
+		var f := FileAccess.open(bakedPath(), FileAccess.READ)
 		var j = JSON.parse_string(f.get_as_text()) if f != null else null
 		if j is Dictionary and j.get("schema", "") == BAKED_SCHEMA and j.get("starts") is Array:
 			_baked = j
@@ -74,7 +90,7 @@ static func baked(setup: Dictionary) -> Dictionary:
 		if not e.has("arena") or str(B.ground) != groundKey():
 			return {}
 		var a: Dictionary = e.arena   # as WorldRingPick.arenaOf makes one (JSON reads the columns back as a float)
-		return {"kind": FOLDED, "arena": {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}, "two": e.two == true}
+		return {"kind": str(e.get("kind", FOLDED)), "arena": {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}, "two": e.two == true}
 	return {}
 
 
@@ -105,18 +121,29 @@ static func _bakedKinds(setup: Dictionary) -> Dictionary:
 
 ## One planet's entry as the file holds it, from a finished job: {"planet"} alone when it has no first-fight start. The bake tool writes these and starts_baked_check reads them again.
 static func bakeEntry(J: Job) -> Dictionary:
-	var pick: Dictionary = data().get("throwPick", {}) if WorldPlanetSize.colsOf(J.setup) == SimConst.PLANET_NC_MEDIUM else {}   # (the hand picks were thrown on medium)
+	var pick: Dictionary = picks("throwPick") if WorldPlanetSize.colsOf(J.setup) == SimConst.PLANET_NC_MEDIUM else {}   # (the hand picks were thrown on medium)
+	if setName() != "" and WorldPlanetSize.nameOf(J.setup) == "big":   # the changed planets were thrown at big size too
+		pick = picks("throwPickBig")
 	var key: String = str(int(J.setup.planet))
-	var n: int = int(pick.get(key, 0))   # a planet whose own first choice throws badly takes a later one (starts.json throwPick: found by throwing from each)
+	var hand = pick.get(key, 0)   # a planet whose own first choice throws badly takes a later one (starts.json throwPick: found by throwing from each)
+	var other: bool = hand is Dictionary   # and one whose folded range throws badly everywhere takes another kind of ground, named with it
+	var n: int = int(hand.n) if other else int(hand)
 	var two: bool = true
-	var st: Dictionary = J.start(FOLDED, n, {"first": true, "two": true})
-	if st.is_empty():
-		two = false
-		st = J.start(FOLDED, n, {"first": true})
-	if st.is_empty() and pick.has(key):   # no line passes the first fight's test whole, and this one was found good by throwing along it
-		st = J.start(FOLDED, n, {})
+	var st: Dictionary = {}
+	if other:
+		two = hand.get("two") == true   # (thrown for two players too)
+		st = J.start(str(hand.kind), n, {})
+	else:
+		st = J.start(FOLDED, n, {"first": true, "two": true})
+		if st.is_empty():
+			two = false
+			st = J.start(FOLDED, n, {"first": true})
+		if st.is_empty() and pick.has(key):   # no line passes the first fight's test whole, and this one was found good by throwing along it
+			st = J.start(FOLDED, n, {})
 	var out: Dictionary = {"planet": int(J.setup.planet)}
 	if not st.is_empty():
+		if other:
+			out["kind"] = st.kind
 		out["two"] = two
 		out["arena"] = st.arena
 	out["r"] = J._r
@@ -162,6 +189,9 @@ class Job extends RefCounted:
 	var _v: int = 0
 	var _queued: bool = false
 	var _got: Dictionary = {}      # kind -> the spots that passed
+	var _recs = null               # the big rivers' records, when the planet has them
+	var _wet = null                # points beside the big rivers, tried after the drawn ones: [{q, phi}], the line across the water
+	var _w: int = 0
 
 	func _init(s: Dictionary) -> void:
 		setup = s.duplicate(true)
@@ -199,7 +229,15 @@ class Job extends RefCounted:
 				_bearing()
 			if _pt.is_empty():
 				_i += 1
-		if _i >= points:
+		if _i >= points and _wet == null:
+			_wet = _beside()
+		while _i >= points and (_w < _wet.size() or not _pt.is_empty()) and reads - start < units:   # beside the rivers: a drawn point seldom lands near one
+			if _pt.is_empty():
+				_besidePoint(_wet[_w])
+				_w += 1
+			else:
+				_bearing()
+		if _i >= points and _w >= _wet.size() and _pt.is_empty():
 			if not _queued:
 				_queue()
 			while _v < _todo.size() and reads - start < units:
@@ -377,8 +415,8 @@ class Job extends RefCounted:
 		out[side] = minf(out[side], absf(u) - half - 64.0)
 		return false
 
-	## Places (and rivers): no ground is read.
-	func _places(ring: Dictionary, half: float, len_: float) -> Array:
+	## Places (and rivers): no ground is read. A river cuts the line short only on the first fight's kind (riversCut: a throw must not end in one); on any other it only mustn't lie where the two stand.
+	func _places(ring: Dictionary, half: float, len_: float, riversCut: bool = true) -> Array:
 		var n: int = int(ceil((half + len_) / 32.0)) + 8
 		var out: Array = [len_, len_]
 		var margin: float = float(WorldTerrain.PLATFORM_BLEND) * 32.0 + 400.0   # the platform's blend, and the lots' own
@@ -386,11 +424,17 @@ class Job extends RefCounted:
 			if _town(_on(ring, 32.0 * float(k))) < margin and _note(out, half, 32.0 * float(k)):
 				return []
 		if WorldRivers.enabled():
+			var mid: Array = _on(ring, 0.0)
 			for r in WorldWaterRec.riversNear(P, ring):
+				if not _within(r, mid, half + len_ + 512.0) or absf(WorldPlanet.lateral(P, ring, r.c[0], r.c[1], r.c[2])) >= float(r.r):   # a section off the line cannot be met along it
+					continue
 				for k in range(-n, n + 1, 4):
 					var q: Array = _on(ring, 32.0 * float(k))
 					var dot: float = q[0] * r.c[0] + q[1] * r.c[1] + q[2] * r.c[2]
-					if WorldPlanet.acosf(clampf(dot, -1.0, 1.0)) * P.R < float(r.r) and _note(out, half, 32.0 * float(k)):
+					if not riversCut and r.has("maj"):   # a big river, asked itself: does either stand in its channel or on its banks?
+						if absf(32.0 * float(k)) <= half + 64.0 and not WorldWaterRec.majorAt(r, q[0], q[1], q[2]).is_empty():
+							return []
+					elif WorldPlanet.acosf(clampf(dot, -1.0, 1.0)) * P.R < float(r.r) and _note(out, half, 32.0 * float(k)):
 						return []
 		return out
 
@@ -437,11 +481,34 @@ class Job extends RefCounted:
 		none.resize(base.size())
 		for lk in WorldLakes.plan(base, [], fine, none):
 			var wide: int = int(lk[3])
+			if WorldRivers.majorOn(P) and _channel(ring, int(lk[0]) - m, wide):   # the match plans its lakes on the ground from before the big rivers were cut
+				continue
 			for j in range(-LAKE_SHORE, wide + LAKE_SHORE):
 				var i: int = posmod(int(lk[0]) + j, base.size())
 				if absi(i - m) <= n and (j < 0 or j >= wide or base[i] < float(lk[2])) and _note(out, half, 32.0 * float(i - m)):
 					return []
 		return out
+
+	## Is a stretch of the line that would hold water wholly inside a big river's banks? Then it is the river's own channel, not a lake. `from` is in columns from the line's middle.
+	func _channel(ring: Dictionary, from: int, wide: int) -> bool:
+		var mid: Array = _on(ring, 32.0 * (float(from) + 0.5 * float(wide)))
+		var near: Array = []
+		for r in _riverRecs():
+			if _within(r, mid, 16.0 * float(wide) + 128.0):
+				near.append(r)
+		if near.is_empty():
+			return false
+		for j in range(0, wide, 2):
+			var q: Array = _on(ring, 32.0 * float(from + j))
+			var in_: bool = false
+			for r2 in near:
+				if not WorldWaterRec.majorAt(r2, q[0], q[1], q[2]).is_empty():
+					in_ = true
+					break
+			if not in_:
+				return false
+		return true
+
 
 	## The first pass's spots in the order the second tries them: each kind's, those clean both ways first, then one way, then the rest.
 	func _queue() -> void:
@@ -466,7 +533,7 @@ class Job extends RefCounted:
 		var spot: Dictionary = _todo[_v][1]
 		_v += 1
 		var got: Array = _got.get(k, [])
-		if got.size() >= int(D.enough):
+		if got.size() >= int(D.enough) and not (spot.has("river") and _byRiver(got) < int(D.river.keep)):
 			return
 		var half: float = 0.5 * SimConst.START_GAP
 		var spec: Dictionary = WorldRingPick.throughSpec(spot.t, _cols, spot.phi)
@@ -534,9 +601,10 @@ class Job extends RefCounted:
 			return
 		var list: Array = found.get(k, [])
 		var wantOne: bool = k == FOLDED and not list.any(func(s): return s.one)
-		if list.size() >= int(D.keep) and not wantOne:
+		var wantRiver: bool = WorldRivers.majorOn(P) and _byRiver(list) < int(D.river.keep) and _riverClose(q)
+		if list.size() >= int(D.keep) and not wantOne and not wantRiver:
 			return
-		_pt = {"q": q, "turn": turn, "k": k, "list": list, "b": 0, "best": {}}
+		_pt = {"q": q, "turn": turn, "k": k, "list": list, "b": 0, "best": {}, "wet": wantRiver}
 
 	## One way through the point. Places first (no ground is read), then whether the two stand, then, on the folded range, the first fight's line.
 	func _bearing() -> void:
@@ -547,25 +615,31 @@ class Job extends RefCounted:
 		var best: Dictionary = _pt.best
 		var b: int = _pt.b
 		_pt.b = b + 1
-		var done_: bool = _pt.b >= int(D.bearings)
+		var done_: bool = _pt.b >= int(D.bearings) or _pt.has("phi")
 		var half: float = 0.5 * SimConst.START_GAP   # where the match stands the two: astride the touch-down (SimCore.newMatch)
 		var clean: float = float(D.first.aheadBH) * BH
 		var least: float = float(a.aheadBH) * BH
 		var first_: bool = k == FOLDED   # the first fight is on the folded range: only its spots are read the long way
-		var phi: float = SimMathx.TAU * (float(b) + float(_pt.turn)) / float(int(D.bearings))
+		var phi: float = float(_pt.phi) if _pt.has("phi") else SimMathx.TAU * (float(b) + float(_pt.turn)) / float(int(D.bearings))
 		var spec: Dictionary = WorldRingPick.throughSpec(q, _cols, phi)
 		var ring: Dictionary = WorldRingPick.ringFrom(spec.c, _cols, spec.t)
-		var cl: Array = _places(ring, half, clean if first_ else least)
+		var cl: Array = _places(ring, half, clean if first_ else least, first_)
 		if not cl.is_empty() and cl[0] >= least and cl[1] >= least:
 			var patch: float = float(D.patchBH) * BH
 			if _kind(_on(ring, -patch)) == k and _kind(_on(ring, patch)) == k and not _hidden(_on(ring, -patch)) and not _hidden(_on(ring, patch)) and _stands(ring, _h(q), half):
 				var rA: float = minf(_line(ring, half, 1.0), cl[0]) if first_ and cl[0] >= clean else least
 				var one: bool = rA >= clean
 				var two: bool = one and cl[1] >= clean and _line(ring, -half, -1.0) >= clean
-				if best.is_empty() or (two and not best.two) or (one and not best.one) or (not best.one and rA > best.reach):
+				var river: float = _river(ring, half) if _pt.wet else -1.0
+				if river < 0.0 and _pt.has("off"):   # beside the water with the line running along it
+					river = _pt.off
+				var wetter: bool = river >= 0.0 and not best.has("river") and (two or not best.get("two", false)) and (one or not best.get("one", false))
+				if best.is_empty() or wetter or (two and not best.two) or (one and not best.one) or (not best.one and rA > best.reach):
 					best = {"t": q, "phi": phi, "one": one, "two": two, "reach": rA, "pa": cl[0], "pb": cl[1]}
+					if river >= 0.0:
+						best["river"] = river
 					_pt.best = best
-				done_ = done_ or two or not first_
+				done_ = done_ or ((two or not first_) and (not _pt.wet or best.has("river")))
 		else:
 			refused += 1
 		if done_:
@@ -596,16 +670,108 @@ class Job extends RefCounted:
 				round_ += 1 if _h(_on(rg, reach * float(n) / 3.0)) < 0.0 else 0
 		best["sea"] = float(round_) / 24.0
 		best["town"] = _town(q)
-		if list.size() >= int(D.keep):   # full: a spot that runs further ahead takes the place of the one that runs least
-			var least: int = 0
-			for i in range(1, list.size()):
-				if list[i].reach < list[least].reach:
+		if list.size() >= int(D.keep) and not (best.has("river") and _byRiver(list) < 2 * int(D.river.keep)):   # full: a spot that runs further ahead takes the place of the one that runs least
+			var least: int = -1
+			for i in range(list.size()):
+				if not list[i].has("river") and (least < 0 or list[i].reach < list[least].reach):
 					least = i
-			if best.reach <= list[least].reach:
+			if least < 0 or best.reach <= list[least].reach:
 				return
 			list.remove_at(least)
 		list.append(best)
 		found[k] = list
+
+	## Could a river record be met within `reach` units of the point `mid`? A cheap first test: the straight distance.
+	func _within(r: Dictionary, mid: Array, reach: float) -> bool:
+		var dx: float = mid[0] - r.c[0]
+		var dy: float = mid[1] - r.c[1]
+		var dz: float = mid[2] - r.c[2]
+		var most: float = (reach + float(r.r)) / P.R
+		return dx * dx + dy * dy + dz * dz <= most * most
+
+
+	## How many of `list` have a big river along their line.
+	func _byRiver(list: Array) -> int:
+		var n: int = 0
+		for s in list:
+			if s.has("river"):
+				n += 1
+		return n
+
+
+	func _riverRecs() -> Array:
+		if _recs == null:
+			_recs = WorldWaterRec.majorRecords(P)
+		return _recs
+
+
+	## Points beside the big rivers, every few sections, on both sides, each with two lines: far enough off that neither fighter stands on the bank, the line pointing across the water. None without big rivers.
+	func _beside() -> Array:
+		var out: Array = []
+		if not WorldRivers.majorOn(P):
+			return out
+		for r in WorldRivers.majorsOf(P):
+			var n: int = r.level.size()
+			for i in range(4, n - 4, 5):
+				if r.level[i] <= 0.0:
+					continue
+				var a: Array = [r.xyz[3 * i], r.xyz[3 * i + 1], r.xyz[3 * i + 2]]
+				var nrm: Array = WorldPlanet._unit(WorldPlanet._cross(a, [r.xyz[3 * i + 3] - a[0], r.xyz[3 * i + 4] - a[1], r.xyz[3 * i + 5] - a[2]]))
+				var far: float = (0.5 * float(r.w[i]) + float(r.bank[i]) + WorldWaterRec.CREST + 0.5 * SimConst.START_GAP + 2.0 * BH) / P.R
+				for side in [1.0, -1.0]:
+					var q: Array = WorldPlanet._unit([a[0] + nrm[0] * side * far, a[1] + nrm[1] * side * far, a[2] + nrm[2] * side * far])
+					var f: Array = WorldRingPick._perp(q, [0.0, 1.0, 0.0] if absf(q[1]) < 0.9 else [1.0, 0.0, 0.0])   # WorldRingPick.throughSpec's own axes
+					var g: Array = WorldPlanet._cross(q, f)
+					var x: float = -side * (nrm[0] * f[0] + nrm[1] * f[1] + nrm[2] * f[2])
+					var y: float = -side * (nrm[0] * g[0] + nrm[1] * g[1] + nrm[2] * g[2])
+					for turn in [0.0, 0.5 * SimMathx.PI]:   # across the water, and along it: across a valley the match may fill it as a lake
+						out.append({"q": q, "phi": WorldPlanet.atan2f(y, x) + turn, "off": far * P.R - 0.5 * float(r.w[i])})
+		return out
+
+
+	func _besidePoint(c: Dictionary) -> void:
+		var q: Array = c.q
+		if _hidden(q):
+			return
+		var k: String = _kind(q)
+		if k == "" or _byRiver(found.get(k, [])) >= 2 * int(WorldStarts.data().river.keep):   # twice the room: the second look refuses many
+			return
+		_pt = {"q": q, "turn": 0.0, "k": k, "list": found.get(k, []), "b": 0, "best": {}, "wet": true, "phi": c.phi, "off": c.off}
+
+
+	## Is a point near enough a big river for a line through it to meet one?
+	func _riverClose(q: Array) -> bool:
+		var reach: float = (float(WorldStarts.data().river.nearBH) * BH + 0.5 * SimConst.START_GAP) / P.R
+		for r in _riverRecs():
+			var dx: float = q[0] - r.c[0]
+			var dy: float = q[1] - r.c[1]
+			var dz: float = q[2] - r.c[2]
+			if r.lb > 0.0 and dx * dx + dy * dy + dz * dz < reach * reach:
+				return true
+		return false
+
+
+	## Units along the line, either way from its middle, to the nearest water of a big river within river.nearBH of the two, or -1. No ground is read.
+	func _river(ring: Dictionary, half: float) -> float:
+		if not WorldRivers.majorOn(P):
+			return -1.0
+		var near: Array = []
+		var mid: Array = _on(ring, 0.0)
+		var end_: float = half + float(WorldStarts.data().river.nearBH) * BH
+		for r in _riverRecs():
+			if r.lb > 0.0 and _within(r, mid, end_ + 128.0) and absf(WorldPlanet.lateral(P, ring, r.c[0], r.c[1], r.c[2])) < float(r.r):
+				near.append(r)
+		if near.is_empty():
+			return -1.0
+		for k in range(int(end_ / 128.0) + 1):
+			for side in [1.0, -1.0]:
+				var q: Array = _on(ring, side * 128.0 * float(k))
+				for r2 in near:
+					var hit: Array = WorldWaterRec.majorAt(r2, q[0], q[1], q[2])
+					if not hit.is_empty() and float(hit[0]) < 0.0:
+						return 128.0 * float(k)
+		return -1.0
+
 
 	## The nearest built place's edge, units.
 	func _town(q: Array) -> float:
@@ -635,7 +801,7 @@ class Job extends RefCounted:
 
 	## starts.json throwOut: a first-fight line that failed its throw goes, and with it every other line's claim to open a first fight here (none of those has been thrown from).
 	func _throwOut() -> void:
-		var lines: Array = WorldStarts.data().get("throwOut", {}).get(WorldPlanetSize.nameOf(setup), {}).get(str(int(setup.planet)), [])
+		var lines: Array = WorldStarts.picks("throwOut").get(WorldPlanetSize.nameOf(setup), {}).get(str(int(setup.planet)), [])
 		var list: Array = found.get(FOLDED, [])
 		var kept: Array = list.filter(func(s): return not lines.any(func(l): return absf(float(l[0]) - s.t[0]) + absf(float(l[1]) - s.t[1]) + absf(float(l[2]) - s.t[2]) < 1e-9))
 		if kept.size() == list.size():
@@ -658,6 +824,8 @@ class Job extends RefCounted:
 			var list: Array = []
 			for s in found[k]:
 				list.append({"at": s.t, "one": s.one, "two": s.two, "town": s.town, "sea": s.sea, "arena": WorldRingPick.arenaOf(WorldRingPick.throughSpec(s.t, _cols, s.phi))})
+				if s.has("river"):
+					list[-1]["river"] = s.river
 			out[k] = list
 		_unbind(was)
 		return out
@@ -672,6 +840,8 @@ class Job extends RefCounted:
 				var a: Dictionary = s.arena
 				list.append({"t": s.at, "one": s.one == true, "two": s.two == true, "town": float(s.town), "sea": float(s.sea),
 					"arena": {"cols": int(a.cols), "c": [str(a.c[0]), str(a.c[1]), str(a.c[2])], "t": [str(a.t[0]), str(a.t[1]), str(a.t[2])]}})
+				if s.has("river"):
+					list[-1]["river"] = float(s.river)
 			found[String(k)] = list
 		done = true
 
@@ -683,7 +853,7 @@ class Job extends RefCounted:
 		var out: Dictionary = {}
 		var deals: Dictionary = {}   # the deal's own scenes on this planet, where the baked file serves this setup (a searched job answers the same)
 		if kind == "surprise" and WorldPlanetSize.colsOf(setup) == SimConst.PLANET_NC_MEDIUM and not WorldStarts._bakedKinds(setup).is_empty():   # (the deal's scenes are medium's ground)
-			deals = WorldStarts.data().get("dealSpot", {}).get(str(int(setup.planet)), {})
+			deals = WorldStarts.picks("dealSpot").get(str(int(setup.planet)), {})
 		for m in range(n + 1):
 			var k: String = kind
 			if kind == "surprise":
@@ -752,6 +922,10 @@ class Job extends RefCounted:
 			fit.append(s)
 		if fit.is_empty():
 			return {}
+		if WorldRivers.enabled() and SimRng.new(int(setup.planet) * 53 + 977 * m + 11).next() < float(D.river.share):   # a share of matches open by a river, where the planet has such a spot
+			var wet: Array = fit.filter(func(s): return s.has("river"))
+			if not wet.is_empty():
+				fit = wet
 		if String(opts.get("mode", "duel")) == "pile-on":   # a town in reach: the nearest one still clear of it
 			var clear: Array = fit.filter(func(s): return s.town >= float(D.town.nearBH) * BH)
 			if not clear.is_empty():

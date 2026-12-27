@@ -73,6 +73,7 @@ class Field extends RefCounted:
 	var oh: float = 0.0           # the last sample's height, stored biome and fine biome
 	var ob: int = 0
 	var ofine: int = 0
+	var ice = null                # the glaciers over this planet (WorldGlacier.lay), laid at the first read after its rivers are made; painted on the reads, never on the nodes
 	var refine: bool = false      # the records on (field.json refine.enabled, or a tool's override)
 	var sub: int = 4
 	var S4: int = 1201            # sub-nodes along a face's edge (cells * sub + 1)
@@ -251,7 +252,7 @@ static func _locate(qx: float, qy: float, qz: float, n: int) -> void:
 ## The surface read at a unit direction, as a ring column holds it: gen 2's surface there, and the surface detail (ordinary land; a quarter on an ice sheet above 100 units). Sets _vh, _vb, _vf.
 static func _read(F: Field, d: Array) -> void:
 	var P: WorldPlanet.Planet = F.P
-	WorldPlanet.surfAt(P, d[0], d[1], d[2])
+	WorldPlanet.surfRaw(P, d[0], d[1], d[2])   # a node holds the natural ground: the deep seas are laid on at the read (sample, block; world/deep.gd), so no coast moves
 	var hh: float = P.outH
 	var bb: int = P.outB
 	var c: Dictionary = P.c
@@ -451,6 +452,13 @@ static func _edgeCorrections(F: Field, face: int, i0: int, j0: int, u: float, v:
 ## nodes and the bake's stride for the bake; the same cell geometry, so a bake read at a bake node is the canonical read there. The canonical read adds the records (refine): exact sub-nodes in a creased
 ## cell, the difference along a shared edge in its neighbours. The bake never does: it is the forecasts' coarse ground.
 static func sample(F: Field, qx: float, qy: float, qz: float, step: int = 1) -> void:
+	_sampleNodes(F, qx, qy, qz, step)
+	if F.oh < 0.0 and F.P.deepSea:   # applied to the ground between the nodes, not to the nodes: below 0 stays below and 0 stays 0, so land and coasts are to the bit
+		F.oh = WorldDeep.bed(F.P, qx, qy, qz, F.oh)
+
+
+static func _sampleNodes(F: Field, qx: float, qy: float, qz: float, step: int) -> void:
+	var iced: bool = _iced(F)   # before anything: laying them reads this field and would overwrite this read
 	var n: int = F.N / step
 	_locate(qx, qy, qz, n)
 	var face: int = _lf
@@ -468,6 +476,9 @@ static func sample(F: Field, qx: float, qy: float, qz: float, step: int = 1) -> 
 	var v: float = _lb - float(j0)
 	if step == 1 and F.refine and cellRefined(F, face, i0, j0):
 		_sampleRefined(F, face, i0, j0, u, v)
+		if iced and WorldGlacier.at(F.P, F.ice, qx, qy, qz):
+			F.ob = WorldPlanet.BIO_ICE_SHEET
+			F.ofine = WorldClimate.F_ICE_SHEET
 		return
 	var a0: int = i0 * step
 	var b0: int = j0 * step
@@ -486,6 +497,19 @@ static func sample(F: Field, qx: float, qy: float, qz: float, step: int = 1) -> 
 	var kn: int = (k00 if u < 0.5 else k10) if v < 0.5 else (k01 if u < 0.5 else k11)
 	F.ob = F.b[kn]
 	F.ofine = F.f[kn]
+	if iced and WorldGlacier.at(F.P, F.ice, qx, qy, qz):
+		F.ob = WorldPlanet.BIO_ICE_SHEET
+		F.ofine = WorldClimate.F_ICE_SHEET
+
+
+## Are there glaciers to paint on this field? Lays them the first time the planet's rivers are there (never makes the rivers: that reads the field). Off with the rivers or with major.ice.
+static func _iced(F: Field) -> bool:
+	if not WorldRivers.iceLive() or F.P.majors == null:
+		return false
+	if F.ice == null:
+		F.ice = []   # the laying reads heights: unpainted while it does
+		F.ice = WorldGlacier.lay(F.P, F.P.majors)
+	return not F.ice.is_empty()
 
 
 ## A block of nodes for a renderer's tile: (n + 1)^2 nodes from (i0, j0) of a face, every `step` nodes (step 1 the canonical lattice, the bake's stride the bake). Returns {"h": float32 heights, "b": stored
@@ -499,12 +523,27 @@ static func block(F: Field, face: int, i0: int, j0: int, n: int, step: int = 1) 
 	bs.resize(m)
 	fs.resize(m)
 	var k: int = 0
+	var ice: Array = []   # the glaciers that reach this block
+	if _iced(F):
+		var mid: Array = dirOf(face, i0 + n * step / 2, j0 + n * step / 2, F.N)
+		var reach: float = 0.0
+		for c in [dirOf(face, i0, j0, F.N), dirOf(face, i0 + n * step, j0, F.N), dirOf(face, i0, j0 + n * step, F.N), dirOf(face, i0 + n * step, j0 + n * step, F.N)]:
+			reach = maxf(reach, WorldGlacier._chord(mid, c, F.P.R))
+		ice = WorldGlacier.near(F.ice, mid, 1.1 * reach, F.P.R)
 	for j in range(n + 1):
 		for i in range(n + 1):
 			var idx: int = ensure(F, face, i0 + i * step, j0 + j * step)
 			hs[k] = F.h[idx]
+			if hs[k] < 0.0 and F.P.deepSea:
+				var q: Array = dirOf(face, i0 + i * step, j0 + j * step, F.N)
+				hs[k] = WorldDeep.bed(F.P, q[0], q[1], q[2], F.h[idx])
 			bs[k] = F.b[idx]
 			fs[k] = F.f[idx]
+			if not ice.is_empty():
+				var d: Array = dirOf(face, i0 + i * step, j0 + j * step, F.N)
+				if WorldGlacier.at(F.P, ice, d[0], d[1], d[2]):
+					bs[k] = WorldPlanet.BIO_ICE_SHEET
+					fs[k] = WorldClimate.F_ICE_SHEET
 			k += 1
 	return {"h": hs, "b": bs, "f": fs}
 
@@ -700,6 +739,7 @@ static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet = 
 	var lotN: int = 0       # how many lots reach the point, and their weights for the mean where more than one does (below)
 	var lotS: float = 0.0
 	var lotSH: float = 0.0
+	var maj: Array = []      # the big rivers' readings: blended and applied after the loop, once for the point
 	for rec in WorldWaterRec.near(S, qx, qy, qz):
 		var kind: String = rec.k
 		if kind == "platform":
@@ -751,6 +791,11 @@ static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet = 
 				lotS += ls
 				lotSH += ls * lh
 		elif kind == "river":
+			if rec.has("maj"):
+				var hit: Array = WorldWaterRec.majorAt(rec, qx, qy, qz)
+				if not hit.is_empty():
+					maj.append(hit)
+				continue
 			if P == null:
 				P = WorldPlanet.make(int(S.planetRing.seed))
 			var bl: Array = WorldWaterRec.riverBed(P, rec, qx, qy, qz)
@@ -771,18 +816,21 @@ static func applyRecords(S, qx: float, qy: float, qz: float, h: float, planet = 
 		# ground. Two flats on one spot still share it evenly. One lot alone reads as before, to the bit.
 		var to: float = lotSH / lotS if lotN > 1 and lotS > 0.0 and not lotTrimOff else padWH / padW
 		out += (to - out) * minf(1.0, padW)
+	if not maj.is_empty():
+		out = WorldWaterRec.majorShape(out, WorldWaterRec.majorBlend(maj))
 	return out
 
 
 ## The water the records hold at a unit direction whose ground (after applyRecords) is `h`: the deepest of the lakes and rivers there, in units; 0 for none. The sea is not a record: it is derived from the ground.
-static func recordWater(S, qx: float, qy: float, qz: float, h: float, planet = null) -> float:
-	var flood: float = WorldFill.floodDepth(S, qx, qy, qz, h)   # the water the holes the fight dug hold (B1; 0 with water.json flood off)
+static func recordWater(S, qx: float, qy: float, qz: float, h: float, planet = null, holes: bool = true) -> float:
+	var flood: float = 0.0 if not holes else WorldFill.floodDepth(S, qx, qy, qz, h)   # the water the holes the fight dug hold (B1; 0 with water.json flood off)
 	if S.fieldRecs.is_empty():
 		return flood
 	var best: float = 0.0
 	var lakeBest: float = 0.0
 	var lakeLevel: float = 1.0e30
 	var P = planet
+	var maj: Array = []      # the big rivers' readings: one level for the point, as for its ground
 	for rec in WorldWaterRec.near(S, qx, qy, qz):
 		var kind: String = rec.k
 		if kind == "lake":
@@ -793,11 +841,21 @@ static func recordWater(S, qx: float, qy: float, qz: float, h: float, planet = n
 				lakeLevel = float(rec.level)
 				lakeBest = ld
 		elif kind == "river":
+			if rec.has("maj"):
+				var hit: Array = WorldWaterRec.majorAt(rec, qx, qy, qz)
+				if not hit.is_empty():
+					maj.append(hit)
+				continue
 			if P == null:
 				P = WorldPlanet.make(int(S.planetRing.seed))
 			var bl: Array = WorldWaterRec.riverBed(P, rec, qx, qy, qz)
 			if not bl.is_empty():
 				best = maxf(best, float(bl[1]) - h)
+	if not maj.is_empty():   # in a big river's channel the river runs into whatever the fight dug there, at once: its own surface down to the ground, however deep (docs/world/river-holes.md). The planet's own water
+		var one: Array = WorldWaterRec.majorBlend(maj)   # alone (holes false) is never deeper than the channel.
+		if float(one[0]) < 0.0:
+			var top: float = float(one[2]) - h
+			best = maxf(best, top if holes and WorldStore.riverSteps else minf(top, float(one[3]) + 1.0))
 	return maxf(maxf(best, lakeBest), flood)
 
 

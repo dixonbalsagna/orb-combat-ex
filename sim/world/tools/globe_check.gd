@@ -446,6 +446,8 @@ func _inlandX(S: SimState, lo: float, hi: float = 1.0e9) -> float:
 func _water() -> void:
 	print("water where it could come from (B1)")
 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+	var cut_was: bool = WorldCraters.G_CUT_ONLY
+	WorldCraters.setCutOnly(true)   # as Orb's copies have it: a crater only cuts, so the low side stays open (with it off the levelled floor raises a bank against the sea)
 	WorldFill.setFlood(false)
 	var S := _mk()
 	var c: Dictionary = _coast(S)
@@ -461,6 +463,7 @@ func _water() -> void:
 	var q: Array = _centre(C, 0)
 	var lv: float = C.store[WorldStore.O_WATER]
 	ok(coast != null and lv == 0.0, "with it on, a crater beside the sea holds water at the sea's level (%.1f)" % lv)
+	C.T += 10.0   # (the pool has risen)
 	var d: float = WorldFill.floodDepth(C, q[0], q[1], q[2], c.h - coast.depth)
 	ok(d > 0.0, "... and the pool is %.1f deep at its centre (ground %.1f under a level of 0)" % [d, c.h - coast.depth])
 	ok(WorldField.recordWater(C, q[0], q[1], q[2], c.h - coast.depth) >= d, "the world's water read (recordWater) sees it")
@@ -498,6 +501,7 @@ func _water() -> void:
 	# a trench cut on from the coast fills along its length: each piece takes the level of the one it overlaps
 	var T := _mk()
 	var P: WorldPlanet.Planet = WorldPlanet.make(int(T.planetRing.seed))
+	_hit(T, c.x, 30.0)   # the crater beside the sea, which the sea gets into: the trench is cut on from it (water passes no bank: a trench that reaches no water holds the ground's)
 	var pts: Array = []
 	for i in range(4):
 		SimField.pointAt(T, c.x - 400.0 * float(i))
@@ -524,6 +528,7 @@ func _water() -> void:
 			wet += 1
 	ok(wet >= 1, "the coastal records hold water (%d)" % wet)
 	WorldFill.setFlood(false)
+	WorldCraters.setCutOnly(cut_was)
 
 
 ## Reads the columns round the blows at both levels, so the field's memos are filled.

@@ -421,6 +421,12 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
 	var n: int = int(ceil(R * (1.0 + RIM_OUT) / COL)) + 1
 	var minG: float = 1e9
 	var lv: float = WorldFill.floodLevelFor(S, qg, R, d) if glob else WorldStore.DRY   # B1: where water could come from (off unless water.json flood.enabled)
+	var stood: float = WorldFill.NONE   # the planet's water as it stands before this blow, for the slam's wave
+	var stoodAt: float = WorldFill.NONE
+	if kind == "impact" and WorldFill.planetWater(S):
+		var wc: int = int(floor(SimWrap.wrap(xw) / COL)) % NC
+		stood = WorldWater.depthOf(S, wc)
+		stoodAt = WorldTerrain.baseAt(S, wc) + WorldTerrain.lowD(S)[wc] + stood
 	var stored: bool = _record(S, xw, R, d, hr, E, kind, cause, special, qg if glob else [], _gSup if glob else -1, _gRep if glob else 0, lv)
 	var live: bool = stored and ("frame" in S) and S.frame != null   # the read-through reads the store: no strip bowl
 	_lastLive = live
@@ -493,7 +499,11 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
 		minG = minf(minG, relax(S, c0, cols))
 	WorldTerrain.lowRefresh(S, c0, cols)
 	if kind == "impact":
-		WorldFill.slam(S, xw, E)   # a slam into water already standing throws the wave (before the fill reacts to this hole)
+		WorldFill.slam(S, xw, E, stood, stoodAt)   # a slam into water already standing throws the wave (before the fill reacts to this hole)
+	if stored and lv > WorldStore.DRY * 0.5 and WorldFill.planetWater(S):
+		var pool: float = lv - WorldTerrain.groundY(S, xw)
+		if pool > 0.0:
+			WorldFill.cuePool(S, xw, lv, R, pool)
 	WorldWater.touched(S, c0, cols, minG)
 	return rec
 

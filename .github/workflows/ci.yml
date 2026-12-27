@@ -2077,7 +2077,7 @@ jobs:
   world:
     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 9
     runs-on: ubuntu-24.04
-    timeout-minutes: 35   # budget 20 min; nine shards from 2026-12-24 (seven ran 14.6 to 20.7, 27.8 at most): about 14 expected (tools/world-checks.json seconds)
+    timeout-minutes: 90   # PROOF BRANCH ONLY (with the planet change on); budget 20 min; nine shards from 2026-12-24 (seven ran 14.6 to 20.7, 27.8 at most): about 14 expected (tools/world-checks.json seconds)
     strategy:
       fail-fast: false
       matrix:
@@ -2093,6 +2093,9 @@ jobs:
         run: node tools/world-checks.mjs --verify
       - name: World checks' shard self-test (the shards together run every listed check once; a bad shard is refused)
         run: node tools/world-checks-selftest.mjs
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on for the World checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: World checks, this shard (each through tools/gate.mjs --verdict)
         run: node tools/world-checks.mjs --run --shard ${{ matrix.shard }}/9
       - name: A body under the lake and sea floor rises at most 7.5 a tick (floor on)

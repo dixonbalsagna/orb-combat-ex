@@ -65,9 +65,14 @@
     "enabled": true
   },
   "flood": {
-    "_about": "B1 on the planet store (docs/world/globe-step2.md; terrain-globe-plan.md 4.3). enabled: a crater, trench or groove dug minDug or more deep looks once for a source of water (the sea, a lake, the biome's table) at radii radii and bearings bearings out to reach units beyond its own radius, and holds water at that level (WorldFill.floodLevelFor; the level goes in the record). Off: no record holds water and the module is as it was.",
+    "_about": "B1 on the planet store (docs/world/globe-step2.md; terrain-globe-plan.md 4.3). enabled: a crater, trench or groove dug minDug or more deep looks once for a source of water (the sea, a lake, the biome's table) at radii radii and bearings bearings out to reach units beyond its own radius, and holds water at that level (WorldFill.floodLevelFor; the level goes in the record). wayStep, wayTol: water never passes an unbroken bank: the ground between a source and the hole is read every wayStep units and may nowhere stand more than wayTol over the water. A dry hole that a later wet one touches takes its water. groundWater: the biomes where a hole with no way in still fills, from below (their table above); elsewhere a hole with no way in stays dry. seep: in the biomes it names (sand by the sea), a hole that goes under the sea's level and whose middle is within `within` units of the waterline fills through the sand to the sea's level, with or without a way in. Joined water stands at one level: water that a new cut touches and that stands higher drains to it (with the dry pieces that had borrowed it), and the cut settles at the lowest water it breaks into; only a lake's bed or a river's channel keeps its own. A pool rises to its level over the run-in's time. Off: no record holds water and the module is as it was.",
     "enabled": false,
     "minDug": 6.0,
+    "wayStep": 96.0,
+    "wayTol": 4.0,
+    "riverStep": 19.0,
+    "groundWater": ["wetland", "sea_ice"],
+    "seep": { "biomes": ["beach"], "within": 450.0 },
     "reach": 1150.0,
     "radii": 4,
     "bearings": 8

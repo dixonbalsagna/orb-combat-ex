@@ -1,0 +1,95 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/biomes-ocean",
+  "title": "biomes.ocean/1",
+  "description": "data/biomes/ocean.json: deep open seas behind shallow coasts (WorldDeep; docs/world/deep-oceans-and-rivers.md). Policy: additionalProperties false.",
+  "type": "object",
+  "required": [
+    "schema",
+    "_about",
+    "enabled",
+    "minCells",
+    "baseBh",
+    "slope",
+    "capBh",
+    "typicalBh",
+    "fromBh",
+    "rampBh",
+    "maxBh",
+    "reliefFromBh",
+    "reliefOverBh"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "biomes.ocean/1"
+    },
+    "_about": {
+      "type": "string"
+    },
+    "enabled": {
+      "type": "boolean",
+      "description": "false: a planet is as it was."
+    },
+    "minCells": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 18432,
+      "description": "A body of water of fewer climate-grid cells keeps its ground."
+    },
+    "baseBh": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 40,
+      "description": "The depth the rule allows at the shore."
+    },
+    "slope": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "Depth gained per body height from land; at most 1 (45 degrees)."
+    },
+    "capBh": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 60,
+      "description": "The most the rule's depth grows to."
+    },
+    "typicalBh": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 40,
+      "description": "Taken off the rule's depth: what the sea already has."
+    },
+    "fromBh": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10,
+      "description": "A bed shallower than this keeps its depth."
+    },
+    "rampBh": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 10,
+      "description": "The bed's own depth over which the deepening fades in."
+    },
+    "maxBh": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 60,
+      "description": "No point is made deeper than this."
+    },
+    "reliefFromBh": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 200,
+      "description": "The way to land from which the bed's own extra depth goes past the rule."
+    },
+    "reliefOverBh": {
+      "type": "number",
+      "exclusiveMinimum": 0,
+      "maximum": 200,
+      "description": "The distance over which that comes in."
+    }
+  }
+}

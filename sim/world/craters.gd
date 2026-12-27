@@ -441,7 +441,8 @@ static func breakThrough(S: SimState, mid: int, wcols: int) -> void:
 		var i2: int = posmod(mid - (wcols - 1) / 2 + q, NC)
 		S.deform[i2] = minf(S.deform[i2], -(WorldTerrain.baseAt(S, i2) + dep))
 		S.rubble[i2] = 0.0
-		S.water[i2] = maxf(S.water[i2], -(WorldTerrain.baseAt(S, i2) + S.deform[i2]) + WorldWater.SEA_LEVEL)
+		if not WorldFill.planetWater(S):   # (the planet's own water reads the sea through the gap by itself)
+			S.water[i2] = maxf(S.water[i2], -(WorldTerrain.baseAt(S, i2) + S.deform[i2]) + WorldWater.SEA_LEVEL)
 		WorldAfter._put(S, i2, WorldAfter.SPLIT, 0)
 
 
