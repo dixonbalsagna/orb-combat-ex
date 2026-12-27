@@ -219,7 +219,10 @@ async function capture(plan, tree, out, env) {
   return { frames, cap, run: existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : null };
 }
 
-/** The main analyser's exit: 0 every clip passes, 1 one does not (the figures are still written), anything else is no reading. Pure. */
+/** What the capture's own check says of a held view (flash_worst.gd _say_held). A revision without the check could hold a view that a send then turned (until 2026-12-26), so silence is not "held". Pure. */
+export const heldSaid = (log) => log.split(/\r?\n/).find((l) => l.startsWith('HELD ')) || 'HELD not checked by this revision: do not take the view as held without looking at the far ground from start to end';
+
+/** The main analyser's exit:0 every clip passes, 1 one does not (the figures are still written), anything else is no reading. Pure. */
 export const analysed = (code) => code === 0 || code === 1;
 
 /** The three counts, each with its own tool from the clean copy. */
@@ -301,6 +304,7 @@ async function main(argv) {
     const v = verdictOf(rows), s = sceneOf(plan);
     const at = c.run.marks[s.event].find((t) => t >= s.skip);
     console.log(`${plan.scene}: ${s.what}; ${sha.slice(0, 9)}${plan.patches.length ? ` + ${plan.patches.map((p) => `${basename(p, '.patch')} ${createHash('sha256').update(readFileSync(p)).digest('hex').slice(0, 12)}`).join(', ')}` : ''}, Orb's switches, Reduce flashing ${c.run.reduce_flashing ? 'on' : 'off'}, Reduced motion ${c.run.reduced_motion ? 'on' : 'off'}, destruction ${c.run.destruction ? 'on' : 'off'}, planet ${plan.planet ?? 7}${plan.touch != null ? ` touch ${plan.touch}` : ''}${plan.sky != null ? `, sky ${plan.sky}` : ''}${plan.hide.length ? `, without ${plan.hide.join(', ')}` : ''}; ${s.event} at tick ${at}`);
+    if (plan.heldcam != null) console.log(heldSaid(readFileSync(join(out, 'capture.log'), 'utf8')));
     console.log(`whole, ticks ${s.skip} to ${s.ticks}:\n${table(rows)}${where(s, rows)}\n${said(rows)}`);
     const parts = [];
     for (const part of partsOf(s, c.run.marks)) {
@@ -356,6 +360,7 @@ function selfTest() {
   const lone = partsOf(SCENES.single, { 'cue:beam_fire': [61, 213, 361, 390, 700], 'beam_outcome:PART': [111], 'beam_outcome:HIT': [440] });
   is('lone beams that hit', lone.map((p) => [p.name, p.from, p.to]), [['beam at 61', 61, 171]]);
   is('a held camera and the two looks', planOf(['--work', 'w', '--heldcam', '105', '--hide', 'tint,outline']), { scene: 'struggle', rev: 'HEAD', patches: [], hide: ['tint', 'outline'], mode: 'reduced', motion: 'off', destruction: 'off', keep: false, work: 'w', heldcam: 105 });
+  is('what the capture says of a hold is passed on, and silence is not a hold', [heldSaid('a\r\nHELD view MOVED: 58 px at the worst\r\nb'), heldSaid('a\nb').startsWith('HELD not checked')], ['HELD view MOVED: 58 px at the worst', true]);
   is('the two looks hide no node, so none need be', proofProblems(planOf(['--work', 'w', '--hide', 'tint,outline']), { ...good, events: {} }, hashes).length, proofProblems(planOf(['--work', 'w']), { ...good, events: {} }, hashes).length);
   is('another planet and seed', ((p) => [p.planet, p.seed])(planOf(['--work', 'w', '--planet', '12', '--seed', '4242'])), [12, 4242]);
   is('an option the revision does not know is refused, not passed over', unknownTo('elif a.begins_with("--hide="): ["beam"]', { heldcam: 5, hide: ['beam', 'figures', 'tint'] }), ['--heldcam', '--hide figures']);

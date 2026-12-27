@@ -52,8 +52,12 @@ var hide: Array = []
 var entrance: bool = false          # --entrance: a named scene opens as a player's match does (the brawls otherwise start with no entrance and no start of the game's own)
 var motion_reduced: bool = false   # --motion=reduced: the player's Reduced motion option on. Off otherwise, as the game ships: a run's mode (--modes) is Reduce flashing alone (Legal RL-541)
 var destruction_asked: bool = false   # --destruction=on: shrapnel, dust and holes in a named scene. Otherwise a named scene has them as the game ships them (RL-541); the gate's worst cases keep them on
-var heldcam: int = -1            # --heldcam=T: from tick T the camera stays where it stood then; the match and the ground go on (as render/tools/flash_capture.gd _held_cam)
+var heldcam: int = -1            # --heldcam=T: from tick T the whole view stays: the camera and the planet frame the world is drawn in; the match and the ground go on
+var held_live_place: bool = false   # --held-live-place: the held view takes the live planet frame, as it did until 2026-12-26 and a send turned the ground under it (tools/flash/held-check.mjs's control)
 var _held_frame = null
+var _held_at: Array = []         # [planet direction, the pixel it landed on as the view was held], far ground to near
+var _held_worst: float = 0.0     # the furthest any of them has moved since, in pixels of the 1280-wide view
+var _held_moved_at: int = -1     # the first tick one was more than a pixel off
 var _hidden: Dictionary = {}
 var out_dir: String = "build/flash"
 var only: Array = []
@@ -94,6 +98,8 @@ func _initialize() -> void:
 			only = Array(a.substr(7).split(","))
 		elif a.begins_with("--heldcam="):
 			heldcam = int(a.substr(10))
+		elif a == "--held-live-place":
+			held_live_place = true
 		elif a.begins_with("--hide="):
 			hide = Array(a.substr(7).split(",", false))
 			for h in hide:
@@ -314,6 +320,9 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 				events[k2] = int(events.get(k2, 0)) + 1
 	host.drained.connect(cb)
 	_held_frame = null
+	_held_at = []
+	_held_worst = 0.0
+	_held_moved_at = -1
 	if heldcam >= 0:
 		main.set("film_cam", _held_cam)
 	var total: int = tick_override if tick_override > 0 else ticks
@@ -340,6 +349,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 			print("  t%d dx %.0f  %s/%s  hp %.0f/%.0f  ki %.0f/%.0f  ai %s/%s  held %s" % [host.ticks, SimWrap.sdx(S2.fighters[0].x, S2.fighters[1].x), S2.fighters[0].state, S2.fighters[1].state, S2.fighters[0].hp, S2.fighters[1].hp, S2.fighters[0].ki, S2.fighters[1].ki, S2.fighters[0].ai != null, S2.fighters[1].ai != null, held.keys()])
 		if capture_dir != "" and host.ticks != before and host.ticks > cap_skip:
 			await _picture(sc, reduced, host.ticks - cap_skip)
+		if heldcam >= 0 and host.ticks != before and _held_frame != null:
+			_watch_held(host.ticks)
 		if host.ticks != before:
 			_watch_body(host.S, host.ticks)
 			reduced_seen = reduced_seen or host.vfx.flashes.reduced
@@ -347,6 +358,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) 
 			calm_seen = PaneWorld.flash_calm
 			rf_seen = host.vfx.reduced_flashing
 	host.drained.disconnect(cb)
+	if heldcam >= 0:
+		_say_held()
 	_release_all()
 	main._mode_picked = picked
 	if not hide.is_empty():
@@ -380,15 +393,54 @@ func _picture(sc: String, reduced: bool, n: int) -> void:
 	img.save_png(dir.path_join("frame-%06d.png" % n))
 
 
-func _held_cam(fr: SplitFrame, _S: SimState, _a: float) -> void:
+func _held_cam(fr: SplitFrame, S: SimState, _a: float) -> void:
 	if main.host.ticks < heldcam:
 		return
 	if _held_frame == null:
 		_held_frame = fr.duplicate()
 		_held_frame.cut = false
+		_held_frame.place = fr.place.duplicate()
+		if _held_frame.place.size() != 7 and S.frame != null:   # no heading of the rig's own: the world is drawn in the sim's frame, which a send turns
+			var sf = S.frame
+			_held_frame.place = PackedFloat64Array([sf.px, sf.py, sf.pz, sf.tx, sf.ty, sf.tz, sf.x0])
 	var f: SplitFrame = _held_frame.duplicate()
-	f.place = fr.place
+	if held_live_place:
+		f.place = fr.place
 	main.split_frame = f
+
+
+## Is the held view held? Nine pieces of the planet, far ground to near, noted with the pixel each landed on as the view
+## was held, then placed again each tick as the tile ground places them (render/shaders/bend.gdshaderinc globe_place). A
+## turn of the planet, the drawn frame or the camera moves them; the ground being dug does not.
+func _watch_held(tick: int) -> void:
+	var tg = main.pane._tiles
+	if tg == null or tg._reff <= 0.0:
+		return
+	var R: float = tg._reff
+	var cam: Camera3D = main.pane.cam_rig
+	if _held_at.is_empty():
+		for x in [-900.0, 0.0, 900.0]:
+			for z in [-2400.0, -800.0, 0.0]:
+				var v := Vector3(cos(z / R) * sin(x / R), cos(z / R) * cos(x / R), sin(z / R))
+				var d: Vector3 = tg._hd * v.x + tg._pv * v.y + tg._sd * v.z
+				_held_at.append([d, cam.unproject_position(Vector3(R * v.x, R * v.y - R, R * v.z))])
+		return
+	for e in _held_at:
+		var d: Vector3 = e[0]
+		var off: float = cam.unproject_position(Vector3(R * d.dot(tg._hd), R * d.dot(tg._pv) - R, R * d.dot(tg._sd))).distance_to(e[1])
+		_held_worst = maxf(_held_worst, off)
+		if off > 1.0 and _held_moved_at < 0:
+			_held_moved_at = tick
+
+
+func _say_held() -> void:
+	if _held_at.is_empty():
+		print("HELD not checked: no round ground, or the run ended before tick %d" % (heldcam + 1))
+	elif _held_moved_at < 0:
+		print("HELD view kept from tick %d: far and near ground within %.1f px" % [heldcam, _held_worst])
+	else:
+		print("HELD view MOVED: %.0f px at the worst, first past a pixel at tick %d: not a held reading" % [_held_worst, _held_moved_at])
+		failed = true
 
 
 ## The body hit flash is Rendering's (fighter_view.gd: white while T - hurtT < HIT_FLASH_S) and is not under the register, so it is counted here from the same
