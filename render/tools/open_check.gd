@@ -33,6 +33,7 @@ extends SceneTree
 ##   it stands whole; nearer than NEAR_CLIP.x it is under its footing, in the way or not; and a tower as near is neither;
 ## - opened ahead of time: a body thrown fast opens the low building he is about to pass behind, if it is not in the picture yet (a
 ##   slower one and a pack's open nothing ahead), and two beams meeting keep the whole stretch between their fighters clear; a footing near the lens goes see-through too.
+##   And its windows go and come with its wall.
 ## - see-through over the tile ground's band: in a view turned 60 degrees (a stand-in for a swing's) the low building on the line from the
 ##   lens to a point behind it is found in the way and beside it not; and with the switch on the band's rule stands every building and
 ##   clears only near the lens (bend.gdshaderinc);
@@ -553,6 +554,8 @@ func _run() -> void:
 	# its footing: solid far off, as see-through as the rest near the lens, by one distance a building
 	var fsrc: String = FileAccess.get_file_as_string("res://render/shaders/building.gdshader")
 	_expect(P._bld_mat.get_shader_parameter("ghost_foot") == RenderLook.GHOST_FOOT and RenderLook.GHOST_FOOT.x < RenderLook.GHOST_FOOT.y and fsrc.find("vi_foot = vi_ghost * (1.0 - smoothstep(ghost_foot.x, ghost_foot.y, fd));") >= 0 and fsrc.find("float gh_k = gh_low ? vi_foot : vi_ghost;") >= 0, "a see-through building's footing is solid from %.0f units off the lens, and as see-through as its walls from %.0f" % [RenderLook.GHOST_FOOT.y, RenderLook.GHOST_FOOT.x])
+	_expect(fsrc.find("\t\t\tcol = mix(col, gplain, gh_k);") >= 0 and fsrc.find("lit_w * (1.0 - gh_all)") >= 0 and fsrc.find("\tif (gh_line) {\n\t\tcol = mix(col, gplain, gh_k);") > fsrc.find("calm_lum(cw, calm_n)"),
+			"a see-through building's windows, marks and edges go and come as far as its wall has (building.gdshader), so it is never a solid wall without its windows")
 	# calm_town: how far a view that moves fast calms the town, sent only with Reduce flashing on and its key; a still view has none, and what it takes from a wall's tone is as said
 	var calm_was: Array = [RenderSeeThrough.calm, P._calm, P._town_run]
 	var calm_sent: Array = []
