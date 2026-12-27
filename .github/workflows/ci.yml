@@ -1589,6 +1589,15 @@ jobs:
           cat "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *UNDER LEVEL: 2 check\(s\) failed' "$out"
+      - name: "A tree the planet's turn brings close goes whole, by its foot, and none stands before the fight (trees_whole_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/trees_whole_check.gd'
+      - name: "... negative control (each corner of it asked by itself: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/trees-by-corner.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/trees_whole_check.gd -- --by-corner > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *TREES WHOLE: 1 check\(s\) failed' "$out"
       - name: "Developer keys do nothing when they are off (dev_keys_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/dev_keys_check.gd'
 

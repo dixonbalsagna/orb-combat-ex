@@ -6,7 +6,7 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "enabled", "nearHouses", "calmTown", "runCalm", "ownOpening", "lensClear"],
+  "required": ["schema", "enabled", "nearHouses", "calmTown", "runCalm", "ownOpening", "treesWhole", "lensClear"],
   "properties": {
     "schema": { "const": "render.see-through/1" },
     "enabled": { "type": "boolean" },
@@ -14,6 +14,7 @@
     "calmTown": { "type": "boolean" },
     "runCalm": { "type": "boolean" },
     "ownOpening": { "type": "boolean" },
+    "treesWhole": { "type": "boolean" },
     "lensClear": { "type": "number", "minimum": 0 }
   }
 }

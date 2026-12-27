@@ -343,6 +343,7 @@ func _ready() -> void:
 	RenderSeeThrough.calm = RenderSeeThrough.data().get("calmTown", false) == true   # ... and calm_town
 	RenderSeeThrough.run = RenderSeeThrough.data().get("runCalm", false) == true   # ... and run_calm
 	RenderSeeThrough.own = RenderSeeThrough.data().get("ownOpening", false) == true   # ... and own_opening
+	RenderSeeThrough.trees = RenderSeeThrough.data().get("treesWhole", false) == true   # ... and trees_whole
 	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;

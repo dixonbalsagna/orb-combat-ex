@@ -365,6 +365,15 @@
       "to": true
     },
     {
+      "id": "trees_whole",
+      "what": "When a hard throw turns the planet, a tall tree that comes round beside you stays a whole tree until it has gone by. Until now half of it went first and the rest was stretched into a dark green slab as tall as the screen.",
+      "owner": "Rendering (docs/rendering/pending/trees-whole)",
+      "file": "data/render/see-through.json",
+      "path": ["treesWhole"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "struck_fall",
       "what": "A building you knock down by sending a body into it breaks at the hit first: everything above comes off at once and is shoved the way the body was going. A very fast graze takes a gouge out of a house.",
       "owner": "VFX (docs/vfx/pending/building-break)",

@@ -12,6 +12,7 @@ static var calm: bool = false   # the data's calmTown, whether see-through acts 
 static var run: bool = false   # the data's runCalm, which needs calmTown: with Reduce flashing on, the ground's light and dark are closer together, all the time (RenderLook.RUN_CALM)
 static var on: bool = false   # the data's enabled; --seethrough, ?seethrough=1 on a local page; --noseethrough
 static var own: bool = false   # the data's ownOpening: each player's hole opens only a building in front of them (RenderLook.OWN_NEAR)
+static var trees: bool = false   # the data's treesWhole, whether see-through acts or not: a tree or a small plant the planet's turn brings to the near line goes whole, by its foot
 static var _data: Dictionary = {}
 
 
