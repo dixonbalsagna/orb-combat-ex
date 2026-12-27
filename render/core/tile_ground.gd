@@ -695,6 +695,8 @@ func _begin() -> void:
 		m.set_shader_parameter("globe_near_mode", near_mode)
 		m.set_shader_parameter("globe_band", RenderLook.TILE_BAND)
 		m.set_shader_parameter("globe_small", 0.0 if m == planet._bld_mat or m == planet._front_mat else 1.0)
+		if RenderSeeThrough.trees and (m == planet._tree_mat or m == planet._cover_mat):   # (the origin of each instance is its foot)
+			m.set_shader_parameter("globe_foot", 1.0)
 	_make_tiles()
 
 

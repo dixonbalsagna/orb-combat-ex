@@ -21,6 +21,7 @@
         "manyAbove": { "type": "boolean" },
         "wholeBody": { "type": "boolean" },
         "finishRoom": { "type": "boolean" },
+        "swingStill": { "type": "boolean" },
         "throwWide": { "type": "boolean" },
         "calmBrawl": { "type": "boolean" },
         "pileOnCalm": { "type": "boolean" },

@@ -296,6 +296,19 @@
       "required": ["step", "dim", "puffs_max", "puff_r", "side_u", "mid_u", "back_z", "grow_s", "hold_s", "shrink_s", "share_s", "share_u", "chips", "chip_u", "chip_s", "near_u", "lie_u", "flying", "speed", "fan_deg", "gravity", "stop_k", "jolt_k", "jolt_lean", "jolt_ticks", "star_ticks", "star_k", "star_gap", "star_max", "star_px", "star_u", "star_lum", "star_bright", "star_side", "star_mid", "star_front", "star_reach", "star_edge", "star_top", "deep_lum", "points", "tones"],
       "additionalProperties": false
     },
+    "soft_blows": {
+      "type": "object",
+      "properties": {
+        "on": {"type": "boolean"},
+        "send_a": {"type": "number", "minimum": 0, "maximum": 1},
+        "send_lum": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "dust_dim": {"type": "number", "exclusiveMinimum": 0, "maximum": 0.2},
+        "spike_lum": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "puff_a": {"type": "number", "minimum": 0, "maximum": 1}
+      },
+      "required": ["on", "send_a", "send_lum", "dust_dim", "spike_lum", "puff_a"],
+      "additionalProperties": false
+    },
     "calm_hits": {
       "type": "object",
       "properties": {

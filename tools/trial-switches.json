@@ -236,6 +236,15 @@
       "to": 0.2
     },
     {
+      "id": "swing_still",
+      "what": "One on one with Reduce flashing on, the picture stays level while the planet turns under you, instead of tilting for the turn and coming back up during the next blows.",
+      "owner": "Camera (docs/camera/pending/swing-still)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "swingStill"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "throw_wide",
       "what": "When a beam struggle ends and one of you is thrown, the picture pulls back in one smooth move and keeps you both in it. A long throw still splits the screen, but nobody drops out of the picture first.",
       "owner": "Camera (docs/camera/pending/throw-wide)",
@@ -318,6 +327,15 @@
       "to": true
     },
     {
+      "id": "soft_blows",
+      "what": "With Reduce flashing on (the default), a hit's send line is fainter, the dust of a blow and of the ground is lighter, and the spike that warns of a pack fighter's blow is drawn less bright. With Reduce flashing off, as before.",
+      "owner": "VFX (docs/vfx/pending/soft-blows)",
+      "file": "data/vfx/energy.json",
+      "path": ["soft_blows", "on"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "calm_town",
       "what": "With Reduce flashing on, what the view passes is calmer while it moves fast: lit windows are nearer their walls, and pale walls, trees and grass come down toward the ground around them. Nothing goes away, and in a still or slow view it all looks as before.",
       "owner": "Rendering (docs/rendering/pending/fast-view-calm)",
@@ -343,6 +361,15 @@
       "needs": ["see_through"],
       "file": "data/render/see-through.json",
       "path": ["ownOpening"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "trees_whole",
+      "what": "When a hard throw turns the planet, a tall tree that comes round beside you stays a whole tree until it has gone by. Until now half of it went first and the rest was stretched into a dark green slab as tall as the screen.",
+      "owner": "Rendering (docs/rendering/pending/trees-whole)",
+      "file": "data/render/see-through.json",
+      "path": ["treesWhole"],
       "from": false,
       "to": true
     },

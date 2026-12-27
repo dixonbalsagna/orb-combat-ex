@@ -20,6 +20,7 @@ uniform float globe_lift_on = 0.0;        // 1 once globe_off is bound (RenderMa
 uniform mat3 globe_m = mat3(1.0);         // the planet's turn, on (along the line, up, toward the camera) at the camera
 uniform float globe_world = 0.0;          // 1: planet-keyed, it turns; 0: on the plane
 uniform float globe_small = 0.0;          // 1: a small world thing: gone at the near line, no rule for it
+uniform float globe_foot = 0.0;           // trees_whole (RenderSeeThrough.trees): 1: a small thing goes whole, when its foot gets to the near line. 0: corner by corner: a wide crown half round went in part, and what was left was stretched into a slab as tall as the picture
 uniform int globe_near_mode = 3;          // a tower near the line: 0 the rule, 1 sink, 2 hard clip, 3 rule and sink, 4 sink and clip
 uniform float globe_line = -80.0;
 uniform vec3 globe_band = vec3(-150.0, -30.0, 150.0);   // RenderLook.TILE_BAND: a building comes down as its front face goes from .x to .y of depth; past .z a small thing is gone
@@ -48,7 +49,8 @@ float globe_view_z(vec3 w) {
 	return globe_dir(w).z * globe_r;
 }
 
-vec4 globe_place(vec3 w) {
+// at: the place the near line is asked about (w itself, or the foot of the thing w is a corner of).
+vec4 globe_place_by(vec3 w, vec3 at) {
 	float y = w.y;
 	if (globe_lift_on > 0.5 && globe_world < 0.5 && abs(w.z) < 600.0) {
 		float col = floor((globe_sx + w.x) / 32.0);
@@ -56,11 +58,16 @@ vec4 globe_place(vec3 w) {
 		y += o.r * (1.0 - smoothstep(75.0, 150.0, y - o.g)) * (1.0 - smoothstep(300.0, 600.0, abs(w.z)));
 	}
 	vec3 d = globe_dir(w);
-	if (d.y < 0.05 || (globe_small > 0.5 && (globe_near(w.z, d.z * globe_r, 1.0) > 0.5 || d.z * globe_r > globe_band.z))) {
+	float now = globe_foot > 0.5 ? globe_view_z(at) : d.z * globe_r;
+	if (d.y < 0.05 || (globe_small > 0.5 && (globe_near(at.z, now, 1.0) > 0.5 || now > globe_band.z))) {
 		y -= 1.0e6;   // past the horizon of any height in the game; or a small thing come round to the near line
 	}
 	float rr = globe_r + y;
 	return vec4(rr * d.x, rr * d.y - globe_r, rr * d.z, 1.0);
+}
+
+vec4 globe_place(vec3 w) {
+	return globe_place_by(w, w);
 }
 
 // How far the globe lowers a point: for what keeps its own shape (a fighter's part, a beam's ring, ortho.gdshaderinc).
@@ -111,7 +118,7 @@ float globe_tower(vec3 a, vec3 v, float foot, float top, float wide, float half_
 vec4 bent_world(mat4 model, vec3 v) {
 	vec4 w = model * vec4(v, 1.0);
 	if (globe_r > 0.0) {
-		return globe_place(w.xyz);
+		return globe_place_by(w.xyz, globe_foot > 0.5 ? model[3].xyz : w.xyz);
 	}
 	float back = max(bend_focus - w.z, 0.0);
 	float k = clamp((back - 60.0) / 1200.0, 0.0, 1.0) * cam_dist / (cam_dist + back);

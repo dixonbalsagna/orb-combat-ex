@@ -259,6 +259,7 @@ func _run() -> void:
 	_crack_planet()
 	_dash()
 	_dash_full()
+	_soft_blows()
 	_collapse()
 	_meet_hits()
 	_meteor()
@@ -11594,6 +11595,73 @@ func _dash() -> void:
 # ---------------------------------------------------------------- crack strips follow the ground (crack_mesh.gd)
 
 ## The rest of the speed pick (Orb's speed dial, its third step; docs/vfx/speed-pick.md): the body's smear, the speed lines, the bursts, the dust and the flight lines, all behind the fourth switch.
+## The softer send, blow dust, threat spike and ground dust (data/vfx/energy.json soft_blows; RL-529).
+func _soft_blows() -> void:
+	print("softer hits under Reduce flashing: one switch, off on main")
+	VfxBeamLook.warm()
+	var cfg: Dictionary = VfxBeamLook._data["soft_blows"]
+	var shipped: bool = bool(cfg["on"])
+	var c := Color(0.55, 0.75, 1.0, 0.8)
+	cfg["on"] = false
+	var off_ok: bool = not VfxBeamLook.soft_on(true) and VfxBeamLook.soft_send(c, true) == c
+	cfg["on"] = true
+	var never_ok: bool = not VfxBeamLook.soft_on(false) and VfxBeamLook.soft_send(c, false) == c
+	var soft: Color = VfxBeamLook.soft_send(c, true)
+	var lin: Color = soft.srgb_to_linear()
+	var lum: float = 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b
+	_check(off_ok and never_ok, "off in the data, or with Reduce flashing off, nothing changes")
+	_check(is_equal_approx(soft.a, c.a * VfxBeamLook.soft("send_a")) and absf(lum - VfxBeamLook.soft("send_lum")) < 0.005, "the send line is fainter and at its brightness (%.2f, %.3f)" % [soft.a, lum])
+	_check(VfxBeamLook.soft("dust_dim") < float(VfxBlowMarks.p("dim")), "a blow's dust is a smaller step from what is behind it")
+	# The threat spike: the same Pile-On twice, switch off and on. It must be there on the same ticks, at the same size.
+	var runs: Array = []
+	for on in [false, true]:
+		cfg["on"] = on
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 12345, {"p1": false, "p2": true}, {"horde": true})
+		var h := VfxHub.new()
+		h.press_enabled = true
+		h.reset(S, 12345)
+		h.reduced_flashing = true
+		var host := FakeHost.new()
+		host.S = S
+		var view := VfxDashView.new()
+		root.add_child(view)
+		var cam: Array = [0.0]
+		view.source = func(slot: int): return _fake_body(S, slot, cam[0])
+		var shapes: Array = []
+		var inks: Array = []
+		var with_spike: int = 0
+		for t in range(1500):
+			SimCore.step(S, [_dash_pad(S, t), null, null, null, null])
+			var evs: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			h.consume(S, evs)
+			cam[0] = S.fighters[0].x
+			view.update(h, host, 1.0, cam[0], 1.0, 4000.0)
+			var shape := PackedFloat32Array()
+			var ink := PackedFloat32Array()
+			for i in range(view.count):
+				var o: int = i * VfxDashView.STRIDE
+				shape.append_array(view._buf.slice(o, o + 12))
+				ink.append_array(view._buf.slice(o + 12, o + 16))
+			shapes.append([view.threats_drawn, shape])
+			inks.append(ink)
+			with_spike += 1 if view.threats_drawn > 0 else 0
+		runs.append([shapes, inks, with_spike])
+		view.queue_free()
+	var same: bool = true
+	var coloured: int = 0
+	for t in range(1500):
+		if runs[0][0][t] != runs[1][0][t]:
+			same = false
+		if runs[0][0][t][0] > 0 and runs[0][1][t] != runs[1][1][t]:
+			coloured += 1
+	_check(int(runs[0][2]) > 0 and same, "the threat spike is there on the same ticks at the same size with the switch off and on (%d ticks)" % int(runs[0][2]))
+	_check(coloured == int(runs[0][2]), "and only its colour differs (%d of those ticks)" % coloured)
+	cfg["on"] = shipped
+
+
 func _dash_full() -> void:
 	print("the full pick: smear, speed lines, bursts, dust")
 	VfxDash._loaded = false

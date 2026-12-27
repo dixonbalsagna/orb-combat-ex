@@ -242,6 +242,8 @@ jobs:
         run: node tools/store/itch-push-selftest.mjs
       - name: 'Trial switches (the list of Orb trial build fits this tree, and the self-test of its read-back)'
         run: node tools/trial-switches-selftest.mjs && node tools/trial-switches.mjs --check && node tools/orb-state.mjs --self-test && node tools/off-switches-selftest.mjs
+      - name: 'Same buttons in every mode: the judge alone (made-up results; Tools)'
+        run: node tools/pad-modes-check.mjs --self-test
       - name: "Scratch clean-up self-test (a fake root: only a session's own old scratch goes; kept, new, in-use and linked things stay; no Godot, no browser)"
         run: node tools/machine/scratch-clean.mjs --self-test
       - name: 'Trial clips (the clip files are well formed; the scene lines still fit the capture hook)'
@@ -1374,6 +1376,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/calm_brawl_check.gd'
       - name: "Camera wider Pile-On check, in Orb's state (with Reduce flashing on, the Pile-On view stands a steady share further out, and nothing else about it changes)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_wider_check.gd'
+      - name: "Camera level picture check, in Orb's state (one on one with Reduce flashing on, the picture doesn't tilt while the planet turns, and the camera's path through a throw is the same tick for tick; about 1 to 2 min)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_still_check.gd'
       - name: "Render determinism, in Orb's state (gameplay hashes match with the scene running; both seeds, 5,400 ticks; Simulation's one-line fix to the check, 1c54e14eb; 6 to 8 min)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
 
@@ -1402,6 +1406,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
       - name: "Roof send, in Orb's state (a body sent down through a house to the street, with every switch on; World; about 3 min)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/roof_send_check.gd'
+      - name: "Every button does the same in every mode, or the difference is declared (Tools; about 2 min; it swallows one press itself and must notice)"
+        run: node tools/pad-modes-check.mjs
 
   # Rendering's checks that had no row here (2026-12-22): all headless, none needs a graphics card. Eight on main's data, all twenty in Orb's state in two jobs (three since 2026-12-23: the sliding body is render-checks-orb-c).
   render-checks:
@@ -1585,6 +1591,15 @@ jobs:
           cat "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *UNDER LEVEL: 2 check\(s\) failed' "$out"
+      - name: "A tree the planet's turn brings close goes whole, by its foot, and none stands before the fight (trees_whole_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/trees_whole_check.gd'
+      - name: "... negative control (each corner of it asked by itself: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/trees-by-corner.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/trees_whole_check.gd -- --by-corner > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *TREES WHOLE: 1 check\(s\) failed' "$out"
       - name: "Developer keys do nothing when they are off (dev_keys_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/dev_keys_check.gd'
 

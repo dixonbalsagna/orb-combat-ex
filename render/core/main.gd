@@ -343,6 +343,7 @@ func _ready() -> void:
 	RenderSeeThrough.calm = RenderSeeThrough.data().get("calmTown", false) == true   # ... and calm_town
 	RenderSeeThrough.run = RenderSeeThrough.data().get("runCalm", false) == true   # ... and run_calm
 	RenderSeeThrough.own = RenderSeeThrough.data().get("ownOpening", false) == true   # ... and own_opening
+	RenderSeeThrough.trees = RenderSeeThrough.data().get("treesWhole", false) == true   # ... and trees_whole
 	RenderSeeThrough.on = (RenderSeeThrough.data().get("enabled", false) == true or args.has("seethrough")) and not args.has("noseethrough")   # see-through (data/render/see-through.json enabled: the see_through trial row)
 	RenderGroundDepth.dbg = clampi(int(args.get("gdepthdbg", 0)), 0, 2)   # G2's developer look: 1 each corner's jitter, 2 each jittered cell
 	RenderTileGround.crater_look = not args.has("nocraterlook")   # Art's crater and scar look on the tile ground: on (Orb's decision 3, 2026-11-13;
@@ -1322,7 +1323,7 @@ func _haptics_from_events(events: Array) -> void:
 		if name == "beam_window":
 			_beam_window_rumble(e)
 			continue
-		if name == "stick_start" or name == "stick_refused" or name == "press_refused":
+		if name == "stick_start" or name == "stick_refused" or name == "press_refused" or ((name == "horde_charge" or name == "horde_blow") and SimHaptics.horde_answers(name, String(e.text), String(e.source))):
 			host.hub.note_press_answered(int(e.actor))   # Controls: the press was answered (started, or refused with a reason), so no second "no answer" knock (timing.json switches.hapticRefused)
 		for r in SimHaptics.requests(name, int(e.actor), int(e.target), String(e.text), float(e.amount), _haptic_firer, String(e.source)):   # the reason of a refusal is the cue's source
 			_on_haptic(int(r["slot"]), String(r["kind"]), float(r["scale"]))
