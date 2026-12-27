@@ -328,8 +328,8 @@
     },
     {
       "id": "run_calm",
-      "what": "With Reduce flashing on (the default), the ground is calmer in a Pile-On while enemies are in view, so nearly all the time: its light and dark patches, its grass and its boulders come nearer to one tone, slowly in and slowly out. The same happens at a hard throw and while the view races, one on one as well; there dug earth lightens too. Fighters, sky, houses and trees look as before.",
-      "owner": "Rendering (docs/rendering/pending/run-calm)",
+      "what": "With Reduce flashing on (the default), the ground is calmer all the time and in every mode, a little more in a Pile-On: its light and dark patches, its craters and trenches, its grass and its boulders come nearer to one tone. Fighters, sky, houses and trees look as before.",
+      "owner": "Rendering (docs/rendering/pending/run-calm-always)",
       "needs": ["calm_town"],
       "file": "data/render/see-through.json",
       "path": ["runCalm"],

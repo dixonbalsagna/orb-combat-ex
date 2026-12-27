@@ -2518,9 +2518,7 @@ func _mm_child(parent: Node3D, n: String, mm: MultiMesh, mat: Material = null) -
 var _calm: bool = false              # the grooves are drawn calm (set_calm)
 var _run_fall: float = 0.0          # ... and how far it only comes down
 var _run_sent := Vector2.ZERO        # the throw's calm as last sent (set_run)
-var _pace_dug: float = 0.0          # ... dug earth's share before its easing
-var _pace_low := Vector3(0.0, 0.2, RenderLook.RUN_CALM_PLANTS / RenderLook.CALM_EARTH)   # ... and set_pace_low's as last sent
-var _pace_sent: float = 0.0        # calm_pace as last sent (set_pace)
+var _pace_sent := Vector2.ZERO        # calm_pace as last sent (set_pace)
 var _run_view: float = 0.0          # ... and how far by the view's rule
 var _town_tone: float = 0.2     # the ground's tone the buildings and plants were last sent (set_town_run)
 var _town_run := Vector2.ZERO   # what the buildings' calm_town was last sent (set_town_run)
@@ -2812,14 +2810,12 @@ func _calm_ground() -> void:
 	_calm_steps()
 	_terrain_mat.set_shader_parameter("calm_run", _run_sent)
 	_terrain_mat.set_shader_parameter("calm_pace", _pace_sent)
-	_send_dug()
 	_terrain_mat.set_shader_parameter("calm_fall", _run_fall)
 	_terrain_mat.set_shader_parameter("calm_own", _run_own())
 	_terrain_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
 	_terrain_mat.set_shader_parameter("calm_crater", RenderLook.CALM_CRATER if _calm and calm_crater_on else 0.0)
 	if _cover_mat != null:
 		_cover_mat.set_shader_parameter("calm_pace", _pace_sent)
-		_cover_mat.set_shader_parameter("calm_pace_low", _pace_low)
 		_cover_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
 
 
@@ -2853,34 +2849,15 @@ func set_run(part: float, mid: float, fall: float = 0.0, view: float = 0.0) -> v
 	_terrain_mat.set_shader_parameter("calm_run", v)
 
 
-## run_calm: how far the ground, and the grass and the boulders on it, go toward their ground's middle tone (PaneWorld._pace_calm, 0 to 1; RenderLook.RUN_CALM), slowly at both ends. Not the trees.
-## `quick` is a throw's or a fast view's, with a share of its own (RUN_CALM_FAST), and dug earth goes with that one alone. Sent only when it changes.
-func set_pace(part: float, quick: float = 0.0) -> void:
-	var v: float = maxf(RenderLook.RUN_CALM * smoothstep(0.0, 1.0, part), RenderLook.RUN_CALM_FAST * smoothstep(0.0, 1.0, quick))
-	if _terrain_mat != null and quick != _pace_dug:
-		_pace_dug = quick
-		_send_dug()
+## run_calm: the ground, the grass and the boulders on it go RenderLook.RUN_CALM (in a Pile-On RUN_CALM_PILE) of the way to their ground's middle tone, all the time or not at all. Not the trees. Sent only when it changes.
+func set_pace(on: bool, pile: bool) -> void:
+	var v: Vector2 = (RenderLook.RUN_CALM_PILE if pile else RenderLook.RUN_CALM) if on else Vector2.ZERO
 	if _terrain_mat == null or v == _pace_sent:
 		return
 	_pace_sent = v
 	_terrain_mat.set_shader_parameter("calm_pace", v)
 	if _cover_mat != null:
 		_cover_mat.set_shader_parameter("calm_pace", v)
-
-
-## In a throw the grass and the boulders go toward `tone` (before the world's light) by `part`, 0 to 1, and not toward their ground's middle tone: it is the tone they have in a fast view, and
-## toward the other they lit up at the blow and sank again as the view got fast.
-func set_pace_low(part: float, tone: float) -> void:
-	var v := Vector3(part, tone if part > 0.0 else _pace_low.y, _pace_low.z)
-	if _cover_mat == null or v == _pace_low:
-		return
-	_pace_low = v
-	_cover_mat.set_shader_parameter("calm_pace_low", v)
-
-
-## Dug earth's own share, in a throw or a fast view.
-func _send_dug() -> void:
-	_terrain_mat.set_shader_parameter("calm_pace_dug", RenderLook.RUN_CALM_FAST * smoothstep(0.0, 1.0, _pace_dug))
 
 
 ## calm_own as the ground's shader takes it: it multiplies y by calm_fall.

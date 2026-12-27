@@ -441,7 +441,7 @@ vec4 far4(float xw, float z, float s, bool grad, out bool wet) {
 }
 
 // Biome b's tone in row r of the palette (RenderBiomeLook: 0 to 2 the ground's lit, mid, shade; 3 to 5 the rock's; 6 to
-// 8 the subsoil's; 9 the scar's band, 10 its edge; 11 red: the rock has strata).
+// 8 the subsoil's; 9 the scar's band, 10 its edge; 11 red: the rock has strata; blue: sand).
 vec3 biome_tone(int b, int r) {
 	return texelFetch(biome_pal, ivec2(b, r), 0).rgb;
 }

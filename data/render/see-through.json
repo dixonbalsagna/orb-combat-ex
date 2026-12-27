@@ -8,7 +8,7 @@
   "calmTown": false,
   "_calmTown": "Off on main; trial row calm_town. On, with Reduce flashing on and whether see-through acts or not: while a view moves fast, the lit windows, walls, trees and grass it passes come down toward the tone of what is around them; nothing of the town is brighter than in a still picture (docs/rendering/fast-view-calm.md). A still or slow view is as it was.",
   "runCalm": false,
-  "_runCalm": "Off on main; trial row run_calm, which needs calm_town. On, with Reduce flashing on: while enemies are in the picture in a Pile-On, the ground's light and dark patches, its grass and its boulders come part of the way to one tone, over a second, and go back when the last enemy has been gone for two seconds. The same in a hard throw and while the view races, one on one as well, and there dug earth comes nearer too. Fighters, sky, houses and trees never change (docs/rendering/pending/run-calm)",
+  "_runCalm": "Off on main; trial row run_calm, which needs calm_town. On, with Reduce flashing on: the ground's light and dark patches, its craters, its grass and its boulders are part of the way to one tone, all the time and in every mode, a little further in a Pile-On. Fighters, sky, houses and trees never change (docs/rendering/pending/run-calm-always)",
   "ownOpening": false,
   "_ownOpening": "Off on main; trial row own_opening, which needs see_through. On, while see-through acts: each player has an opening of their own, and it opens only a house that stands between the camera and them, or the target they have picked in a Pile-On, as the house is drawn (docs/rendering/own-opening.md). A house behind a fighter stays whole. Off: one opening for the fight, which also opens houses between neighbours.",
   "lensClear": 300,

@@ -28,7 +28,7 @@ const ROW_GROUND: int = 0    # lit, mid, shade
 const ROW_ROCK: int = 3      # lit, mid, shade
 const ROW_SUB: int = 6       # lit, mid, shade
 const ROW_SCAR: int = 9      # the band, then its edge
-const ROW_STRATA: int = 11   # red 1: the rock carries strata lines; green: ROCK_ABOVE / 10,000
+const ROW_STRATA: int = 11   # red 1: the rock carries strata lines; green: ROCK_ABOVE / 10,000; blue 1: SANDS
 const COVER_ROW: int = 12  # the cover's slots (RenderCoverMeshes.SLOTS of them)
 const LADDER_ROW: int = 28 # the far land's three ridges, nearest (darkest) to farthest (lightest)
 const FIXED_ROW: int = 31  # the cover's fixed tones (RenderCoverMeshes.FIXED_TONES: Art's shell), the same in every biome
@@ -37,6 +37,7 @@ const CITY_GREY := "#8c9098"   # a city's far ridges: the plains' ladder half to
 const LITE := "#fff6e0"      # Art's lite() and dark() (art/concepts/biomes/draw.mjs)
 const DARK := "#0c0a14"
 const STRATA: Array = ["desert", "mountains", "volcanic", "highland", "tundra"]
+const SANDS: Array = ["desert", "beach"]   # the brightest grounds that aren't snow: run_calm takes them further (RenderLook.RUN_CALM)
 const SCAR_DEFAULT: Array = ["#302a2b", "#4a4036"]   # Art: the char core at about L* 18 (crack-tones.md section 6)
 const ROCK_ABOVE: Dictionary = {"mountains": 900.0, "highland": 700.0}   # units: above this the ground is rock
 
@@ -140,7 +141,7 @@ static func tones(d, k: int) -> Array:
 		out.append(RenderLook.col(h))
 	out.append_array([RenderLook.col(_mix(sub, LITE, 0.14)), RenderLook.col(sub), RenderLook.col(_mix(sub, DARK, 0.3))])
 	out.append_array([RenderLook.col(scar[0]), RenderLook.col(scar[1])])
-	out.append(Color(1.0 if STRATA.has(name) else 0.0, float(ROCK_ABOVE.get(name, 0.0)) / 10000.0, 0.0, 1.0))
+	out.append(Color(1.0 if STRATA.has(name) else 0.0, float(ROCK_ABOVE.get(name, 0.0)) / 10000.0, 1.0 if SANDS.has(name) else 0.0, 1.0))
 	return out
 
 

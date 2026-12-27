@@ -106,7 +106,7 @@ const DRAW_H := {
 	"nunatak": 160.0, "berg": 155.0, "floeblock": 22.0, "shell_l8": 48.0, "shell_r2": 48.0, "shell_r12": 48.0,
 }
 
-const TREES: Array = ["palm", "tree", "acacia", "fir", "jungletree", "mangrove", "spruce"]   # a vertex's COLOR.a is 0 in these: the running calm leaves a tree as it is (cover.gdshaderinc's calm_pace)
+const TREES: Array = ["palm", "tree", "acacia", "fir", "jungletree", "mangrove", "spruce"]   # a vertex's COLOR.a is 0 in these: run_calm leaves a tree as it is (cover.gdshaderinc's calm_pace)
 
 static var _meshes: Dictionary = {}   # kind -> [clean, charred] ArrayMesh (the same mesh twice when burning changes nothing)
 static var _tris: Dictionary = {}     # kind -> Vector2i(clean, charred) triangles

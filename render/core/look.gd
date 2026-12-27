@@ -804,18 +804,12 @@ const CALM_EARTH_OWN: float = 0.5        # ... half by its own middle tone, half
 const CALM_EARTH_TICKS: float = 15.0     # ... and the ground goes from one rule to the other over this many ticks, never in one: a blow in a view already calm lit it up (Tools' night town, 2026-12-23)
 const CALM_EARTH_STEP: float = 0.01      # ... its tone by this much a tick at most
 const CALM_COVER: float = 0.045
-## ... and in a Pile-On the ground, its grass and its boulders go a share of the way to their own ground's middle tone, up or down, while pack bodies are in the picture (trial row run_calm, which needs calm_town;
-## docs/rendering/pending/run-calm): in a run, bodies and ground each turned a place bright and dark, and together they were over. At any pace, so that it is whole before a run begins: brought by the run it came too
-## late for the first second. Never the sky, a house, a tree or a body, and dug earth not in a Pile-On. One on one when the view is fast (CALM_FAST) or one of the two is thrown hard, with a share of its own: the
-## desert's ground alone was over there. A throw's begins with the blow and takes RUN_CALM_THROW_S, and dug earth comes nearer as well, in brightness alone.
-const RUN_CALM: float = 0.66              # in a Pile-On
-const RUN_CALM_FAST: float = 0.54         # in a throw or a fast view
-const RUN_CALM_PLANTS: float = 1.0         # in a throw or a fast view the grass and the boulders go toward this much of the ground's middle tone: where the ground itself is by then (at CALM_EARTH of it, dark cacti on sand were over)
-const RUN_CALM_THROWN: float = 1200.0      # units a second: a fighter sent off this hard brings it (never a body of the pack: the view doesn't go after those)
-const RUN_CALM_THROW_S: float = 0.3
-const RUN_CALM_IN_S: float = 1.0
-const RUN_CALM_OUT_S: float = 2.0
-const RUN_CALM_HOLD_S: float = 2.0         # it stays this long after the last pack body has left the picture
+## ... and with run_calm (a trial row, which needs calm_town; docs/rendering/pending/run-calm-always) the ground, dug earth too, its grass and its boulders are a share of the way to their own ground's middle
+## tone all the time, up or down, in brightness alone. Over were: a run through a Pile-On, a brawl over a trench, a hard throw and a shot in the desert, two who fight over bare rock. It came and went with each of
+## those at first, and there was always one more. Never the sky, a house, a tree or a body.
+## The brighter a ground, the further apart its light and dark: sand's are twice as far as rock's or a wood's, so sand (RenderBiomeLook.SANDS) takes .y and all other ground .x, which leaves it more of its shape.
+const RUN_CALM := Vector2(0.54, 0.70)
+const RUN_CALM_PILE := Vector2(0.62, 0.70)   # in a Pile-On, for the whole match: from about 0.60 up a trench's floor is less than a tenth in brightness from the pale slope beside it, and bodies crossing there no longer count
 const CALM_TALL := Vector2(120.0, 400.0)   # units over its foot: under x it stands against the ground, over y against the sky
 ## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
 ## Two fixes, each its own switch; both on since Orb's crater fix (2026-12-17, the EP's word):
