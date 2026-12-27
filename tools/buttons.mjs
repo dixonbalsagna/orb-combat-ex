@@ -2,28 +2,38 @@
 // Prints the button table (data/combat/buttons.json; docs/combat/button-table.md) the way a page would, in a build's switches. Reads only.
 //   node tools/buttons.mjs [--fight duel|horde|practice|menu] [--page glance|main|more|all] [--orb] [--plan must,if_time,after,asked [--changed]] [--words] [--toggles] [--set id=value,...] [--gaps]
 //   --page glance  the pause menu's first page: one line for each button
-//   --orb   the switches of Orb's copies (every row of tools/trial-switches.json), without touching a file
+//   --orb   the switches of Orb's copies (tools/orb-state.mjs's list, the one the checks and CI use), without touching a file
 //   --plan  as if those of the switches that aren't built were on
 //   --changed  with --plan: only what those would change
 //   --words  plain lines with no table and no symbols, as a screen reader or a text file wants them
 //   --set  for a player with these settings (ui/data/options.json): --set struggle_push=face; --toggles sets every press-and-press-again setting
 //   --gaps  only the presses where nothing happens and nobody says so; exit 1 if there is one
+//   --self-check  prints every page both ways, as the repo is and as Orb's copies are, and keeps the text to itself; exit 1 if
+//           a fight prints nothing or a wrong name is taken (CI's data job)
+// An unknown --fight or --page is exit 2.
 // Node built-ins only.
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { keysOf, stateRows } from './orb-state.mjs';
 
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const B = createRequire(import.meta.url)('./lib/buttons.js');
 const PAD = { light: 'X', heavy: 'Y', signature: 'B', context: 'A', guard: 'LB', mode: 'RB', dodge: 'LT', power: 'RT', strike: 'right stick', move: 'left stick', transform: 'LT and RT', pause: 'Start', hints: 'Back',
   brace_key: 'L3', target_next: 'L3', target_nearest: 'R3', target_auto: 'L3 and R3', partner_view: 'D-pad Up', taunt_1: 'D-pad Left', taunt_2: 'D-pad Right', taunt_3: 'D-pad Down' };
+const PAGES = ['glance', 'main', 'more', 'all'];
 const FIXED = { south: 'A', east: 'B', west: 'X', north: 'Y', lb: 'LB', rb: 'RB', lt: 'LT', rt: 'RT', ls: 'left stick', rs: 'right stick', start: 'Start', back: 'Back', any: 'any button', dpad_up: 'D-pad Up', dpad_down: 'D-pad Down', dpad_left: 'D-pad Left', dpad_right: 'D-pad Right' };
 
 /** Reads the repo's data files, with Orb's switches laid over them when asked. */
 export function reader(orb) {
   const cache = new Map();
-  const over = orb ? JSON.parse(readFileSync(join(REPO, 'tools/trial-switches.json'), 'utf8')).rows.flatMap((r) => [r, ...(r.more || [])].map((k) => ({ file: k.file || r.file, path: k.path, to: k.to }))) : [];
+  let over = [];
+  if (orb) {
+    const state = stateRows(REPO);
+    if (state.problems.length) throw new Error(state.problems.join('; '));
+    over = keysOf(state.rows);
+  }
   return (file) => {
     if (!cache.has(file)) {
       const doc = JSON.parse(readFileSync(join(REPO, file), 'utf8'));
@@ -61,6 +71,8 @@ function main(argv) {
   const does = (row, line) => B.textFor(doc, B.pressFor(doc, row, value, line), line, value);
   const printed = (r) => (r.kind === 'text' || r.kind === 'no') && (page === 'all' ? r.row.page !== 'off' : r.row.page === page) && (r.row.controls || B.pressFor(doc, r.row, value, r.line)) && !(r.row.press && r.row.press.action === 'upgrade_heavy');   // (the default pad has no such button)
   const page = opt('--page', 'all'), only = opt('--fight', '');
+  if (!PAGES.includes(page)) { console.error(`no page "${page}": ${PAGES.join(', ')}`); process.exitCode = 2; return; }
+  if (argv.includes('--fight') && !doc.fights[only]) { console.error(`no fight "${only || ''}": ${Object.keys(doc.fights).join(', ')}`); process.exitCode = 2; return; }
   let gaps = 0;
   for (const fight of Object.keys(doc.fights)) {
     if (only && fight !== only) continue;
@@ -94,4 +106,32 @@ function main(argv) {
   if (gaps) process.exitCode = 1;
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main(process.argv.slice(2));
+/** Every page prints, both ways, in both states; a wrong name is refused. The printed text is counted, not shown. */
+function selfCheck() {
+  const doc = JSON.parse(readFileSync(join(REPO, 'data/combat/buttons.json'), 'utf8'));
+  const printed = (argv) => {
+    const { log, error } = console;
+    let lines = 0;
+    console.log = () => { lines++; };
+    console.error = () => {};
+    process.exitCode = 0;
+    try { main(argv); return { lines, code: process.exitCode || 0 }; } finally { console.log = log; console.error = error; process.exitCode = 0; }
+  };
+  const bad = [];
+  let pages = 0;
+  for (const fight of Object.keys(doc.fights)) {
+    for (const extra of [[], ['--words'], ['--orb'], ['--orb', '--words'], ...(fight === 'menu' ? [] : [['--page', 'glance'], ['--orb', '--page', 'glance']])]) {
+      const r = printed(['--fight', fight, ...extra]);
+      pages++;
+      if (r.code !== 0 || r.lines < (extra.includes('glance') ? 1 : 3)) bad.push(`--fight ${fight} ${extra.join(' ')}: ${r.lines} lines, exit ${r.code}`);
+    }
+  }
+  for (const argv of [['--fight', 'nosuch'], ['--page', 'nosuch'], ['--fight']]) if (printed(argv).code !== 2) bad.push(`${argv.join(' ')} was taken`);
+  for (const b of bad) console.error(`FAIL ${b}`);
+  if (bad.length) process.exitCode = 1;
+  else console.log(`buttons self-check ok: ${pages} pages printed, wrong names refused`);
+}
+
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  if (process.argv.includes('--self-check')) selfCheck(); else main(process.argv.slice(2));
+}
