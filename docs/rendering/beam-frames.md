@@ -22,6 +22,19 @@ The towns' reading is a patch of its own (`town-glow-spread`): a share of the bu
 | Sight line's lowest-ground rows (`tile_ground.gd`) | Every point of every window: about 8,600 reads a line | Each row from the one before: about 1,300 | The same, bit for bit |
 | Settings the tiles copy from the strip's shaders, every 30 frames | The shader asked for its list, and a 35-name list built for each setting | The list kept | The same |
 
+## The startled crowd (`startle-find.patch`)
+
+A blast in a town startles everybody near it, all in the frame of the blast. Nine tenths of that time went on finding the buildings near each blow, and most of those have nobody at home. The pass now goes through the buildings with people at home once (275 of 3,055 in the medium town of the check) and asks which blows reach each.
+
+For 120 blasts of up to 18 blows, in the editor's build on a busy PC, so for reading only:
+
+| | At the median | At the most |
+| :--- | :--- | :--- |
+| Finding the buildings, before | 0.86 ms | 9.07 ms |
+| The whole pass, now | 0.35 ms | 0.96 ms |
+
+The same people jump in the same frame until the same time, so it has no switch. Spreading them over three frames was tried first and dropped: the finding came before the first share, so the blast's own frame took as long as before (8.5 ms against 8.3).
+
 ## Left as it is
 
 - The buildings and people looked at again after a blast: already spread over frames (`BLAST_WAIT`, `VIEW_MOVED_N`).
@@ -37,5 +50,6 @@ Game logic up to 15 ms (usually 2) and effects up to 15 ms (usually 3). Worked o
 
 - `render/tools/beam_frames_check.gd`: three rows; `--as-was` must fail one.
 - `render/tools/sky_check.gd`: three rows for the towns; `--towns-at-once` must fail one.
+- `render/tools/startle_check.gd`: three rows; `--one-lost` must fail two.
 
 They print times for reading only.
