@@ -897,6 +897,7 @@ func _reach(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float,
 					var cur := Vector2(SimWrap.sdx(cam_x, bp.x), bp.y + 45.0)
 					var tcol: Color = e.col
 					tcol.a = al * 1.0 * (1.0 - 0.7 * float(i - 1) / float(segs)) * (1.0 - u * u)
+					tcol = VfxBeamLook.soft_send(tcol, hub.reduced_flashing)
 					n = _line(n, prev, cur, lerpf(w0, 2.0, float(i) / float(segs)), tz, tcol)
 					prev = cur
 				if e.style == "send":
@@ -905,6 +906,7 @@ func _reach(n: int, S: SimState, hub: VfxHub, host, cam_x: float, half_w: float,
 					var ring_r: float = lerpf(8.0, 42.0, 1.0 - pow(1.0 - u, 2.0))
 					var qcol: Color = e.col
 					qcol.a = al * 0.8 * (1.0 - u)
+					qcol = VfxBeamLook.soft_send(qcol, hub.reduced_flashing)
 					n = _put(n, Vector2(sx2, e.y + 3.0), Vector2(1.0, 0.0), ring_r * 2.0, ring_r * 2.0 * 0.28, tz, qcol, minf(0.5, 3.0 / ring_r), 0.0, SHAPE_RING)
 					if not red:
 						for off2 in [-12.0, 0.0, 12.0]:

@@ -327,6 +327,15 @@
       "to": true
     },
     {
+      "id": "soft_blows",
+      "what": "With Reduce flashing on (the default), a hit's send line is fainter, the dust of a blow and of the ground is lighter, and the spike that warns of a pack fighter's blow is drawn less bright. With Reduce flashing off, as before.",
+      "owner": "VFX (docs/vfx/pending/soft-blows)",
+      "file": "data/vfx/energy.json",
+      "path": ["soft_blows", "on"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "calm_town",
       "what": "With Reduce flashing on, what the view passes is calmer while it moves fast: lit windows are nearer their walls, and pale walls, trees and grass come down toward the ground around them. Nothing goes away, and in a still or slow view it all looks as before.",
       "owner": "Rendering (docs/rendering/pending/fast-view-calm)",

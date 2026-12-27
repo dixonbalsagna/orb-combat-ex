@@ -137,6 +137,8 @@ func update(hub: VfxHub, cam_x: float, zoom: float, half_w: float) -> void:
 					c.a = 0.82 * (1.0 - smoothstep(0.5, 1.0, f)) * minf(1.0, b.age / (0.06 + b.sx / 2500.0))
 					if hub.reduced_motion:
 						c.a *= 0.6
+					if VfxBeamLook.soft_on(hub.reduced_flashing):
+						c.a *= VfxBeamLook.soft("puff_a")
 					c = calm_puff(b, c)
 					puffs += 1
 				VfxDebris.FLAME:
@@ -217,6 +219,8 @@ static func calm_puff(b: VfxDebris.Bit, c: Color) -> Color:
 func _blows(hub: VfxHub, cam_x: float, lim: float) -> void:
 	var n: int = 0
 	var dim: float = float(VfxBlowMarks.p("dim"))
+	if VfxBeamLook.soft_on(hub.reduced_flashing):
+		dim = VfxBeamLook.soft("dust_dim")
 	for q in hub.blows.puffs:
 		var vx: float = SimWrap.sdx(cam_x, q.x)
 		var r: float = q.r * VfxBlowMarks.size_of(q)

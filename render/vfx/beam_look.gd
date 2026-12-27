@@ -29,6 +29,7 @@ const DEFAULTS: Dictionary = {
 		{"k": 0.6, "px": 2.0, "alpha": 1.0, "soft": 0.3, "len_k": 0.14, "turb_k": 0.0, "lum_amp": 0.04, "sat": 0.85, "val": 1.0, "lighten": 0.1, "flow_k": 1.4, "wob": 0.05, "pat_w": 0.6},
 	],
 	"calm": {"strength": 0.86, "rise_s": 0.3},
+	"soft_blows": {"on": false, "send_a": 0.5, "send_lum": 0.22, "dust_dim": 0.045, "spike_lum": 0.22, "puff_a": 0.65},
 	"cap": 40.0,
 }
 
@@ -271,6 +272,33 @@ static func calm_flame(band: int) -> Color:
 
 static func calm_hits_chip() -> Color:
 	return Color.html(String(_group("calm_hits")["chip"]))
+
+
+## The softer send, blow dust, threat spike and ground dust under Reduce flashing (data/vfx/energy.json soft_blows; RL-529). Off in the data on main; only ever with Reduce flashing on.
+static func soft_on(reduced_flashing: bool) -> bool:
+	return reduced_flashing and bool(_group("soft_blows")["on"])
+
+
+static func soft(key: String) -> float:
+	return float(_group("soft_blows")[key])
+
+
+## A colour at a brightness (relative luminance), its hue kept.
+static func at_lum(c: Color, want: float) -> Color:
+	var lin: Color = c.srgb_to_linear()
+	var k: float = want / maxf(0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b, 0.001)
+	var out: Color = Color(minf(lin.r * k, 1.0), minf(lin.g * k, 1.0), minf(lin.b * k, 1.0)).linear_to_srgb()
+	out.a = c.a
+	return out
+
+
+## The line, ring and ticks of a send or a carry: fainter, and at one brightness near the ground's.
+static func soft_send(c: Color, reduced_flashing: bool) -> Color:
+	if not soft_on(reduced_flashing):
+		return c
+	var out: Color = at_lum(c, soft("send_lum"))
+	out.a = c.a * soft("send_a")
+	return out
 
 
 static func new_material(layer_index: int = 0) -> ShaderMaterial:

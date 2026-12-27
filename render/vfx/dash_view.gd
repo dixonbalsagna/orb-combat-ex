@@ -29,6 +29,9 @@ var _caps: Array = []             # AnimCapsules.Caps per player slot
 var _pane = null
 
 
+var _soft_reduced: bool = false      # the hub's Reduce flashing, for the threat spike
+
+
 func _init() -> void:
 	var q := QuadMesh.new()
 	q.size = Vector2.ONE
@@ -61,6 +64,7 @@ func update(hub: VfxHub, host, a: float, cam_x: float, zoom: float, half_w: floa
 	copies_drawn = 0
 	tracers_drawn = 0
 	threats_drawn = 0
+	_soft_reduced = hub.reduced_flashing
 	smears_drawn = 0
 	lines_drawn = 0
 	bursts_drawn = 0
@@ -345,6 +349,8 @@ func _threat(n: int, S: SimState, dash: VfxDash, l: VfxDash.Leg, cam_x: float, m
 	var pt := Vector2(hx + (tail.x - head.x), tail.y + rise)
 	var col: Color = RenderLook.col(String(l.f.aura))
 	col.a = 1.0
+	if VfxBeamLook.soft_on(_soft_reduced):
+		col = VfxBeamLook.at_lum(col, VfxBeamLook.soft("spike_lum"))
 	var z: float = head.z - VfxDash.p("keep_back")
 	var w: float = maxf(VfxDash.p("threat_w"), minpx * 3.0)
 	var w0: float = maxf(VfxDash.p("threat_tail_w"), minpx)
