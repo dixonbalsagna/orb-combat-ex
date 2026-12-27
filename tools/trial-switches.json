@@ -236,6 +236,15 @@
       "to": 0.2
     },
     {
+      "id": "swing_still",
+      "what": "One on one with Reduce flashing on, the picture stays level while the planet turns under you, instead of tilting for the turn and coming back up during the next blows.",
+      "owner": "Camera (docs/camera/pending/swing-still)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "swingStill"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "throw_wide",
       "what": "When a beam struggle ends and one of you is thrown, the picture pulls back in one smooth move and keeps you both in it. A long throw still splits the screen, but nobody drops out of the picture first.",
       "owner": "Camera (docs/camera/pending/throw-wide)",

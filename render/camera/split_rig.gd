@@ -290,6 +290,7 @@ var _pl: PackedFloat64Array = PackedFloat64Array()   # the sim's frame this tick
 var swing_deg: float = 0.0                 # the world's turn this tick, degrees a second, signed (swing-view.md): measured from the frame itself
 var swing_gesture: float = 0.0             # 0..1, how far the swing's shot is in: the low angle and the lean
 var swing_poc_still: bool = CamParams.SWING_POC_STILL   # swing-poc-still: no swing shot in a Pile-On's calm picture (a check puts the shot back)
+var swing_still: bool = CamPlaces.piece("swingStill")   # swing-still (data/camera/swing.json pieces, off on main; docs/camera/pending/swing-still): with Reduce flashing on, no swing shot outside a Pile-On either: its angle came back out in the next blows and the launch after them took the land over the same place again
 var swing_shown: float = 0.0               # radians between the shown frame and the sim's: an eased correction, or the motion setting's cut or still
 var _sw_prev: PackedFloat64Array = PackedFloat64Array()
 var _sw_ticks: int = 0                     # how long this swing has run
@@ -8884,7 +8885,7 @@ func _swing_tick(S: SimState) -> void:
 		_sw_tall = _swing_tall_near(S, dist)
 		_sw_pitch = 0.0
 	# the shot's angle and lean: in over the swing's first half second, out once it has rested (a landing's hold first)
-	var want: bool = _sw_ticks >= CamParams.SWING_SHOT_TICKS and _sw_rest < CamParams.SWING_REST_HOLD and not _swing_cuts() and not intro_active and not fold_active and not (swing_poc_still and pile_calm and _horde)   # (swing-poc-still: a Pile-On's calm picture keeps the player's place)
+	var want: bool = _sw_ticks >= CamParams.SWING_SHOT_TICKS and _sw_rest < CamParams.SWING_REST_HOLD and not _swing_cuts() and not intro_active and not fold_active and not (swing_poc_still and pile_calm and _horde) and not (swing_still and flash_reduced and not _horde)   # (swing-poc-still: a Pile-On's calm picture keeps the player's place)
 	swing_gesture = minf(1.0, swing_gesture + DT / CamParams.SWING_IN) if want else maxf(0.0, swing_gesture - DT / CamParams.SWING_OUT)
 	if want and _sw_pitch == 0.0:
 		_sw_tall = _sw_tall or _swing_tall_near(S, dist)
