@@ -93,6 +93,7 @@
     "ground_throw": {"file": "data/director/stick.json", "path": ["fullSend", "groundThrow", "enabled"]},
     "air_brake": {"file": "data/fight/brake.json", "path": ["enabled"]},
     "pile_charge": {"file": "data/fight/horde.json", "path": ["charge", "enabled"]},
+    "pile_held_x": {"file": "data/fight/horde.json", "path": ["blow", "held", "enabled"]},
     "pile_beams": {"file": "data/fight/horde.json", "path": ["beams", "enabled"]},
     "pile_juggle": {"file": "data/fight/horde.json", "path": ["juggle", "enabled"]},
     "pile_finish": {"file": "data/fight/horde.json", "path": ["juggle", "finish", "enabled"]},
@@ -122,14 +123,17 @@
     {
       "id": "quick",
       "action": "light",
-      "in": {"duel": [{"text": "Quick blow. Mash it, or hold it close, to flurry."}], "horde": [{"text": "Quick blow. It drops a weak one where it stands."}]}
+      "in": {
+        "duel": [{"text": "Quick blow. Mash for a flurry, hold to pummel."}],
+        "horde": [{"if": ["pile_held_x"], "text": "Quick blow. Mash to keep hitting, hold to pummel."}, {"text": "Quick blow. It drops a weak one where it stands."}]
+      }
     },
     {"id": "medium", "action": "heavy", "in": {"duel": [{"text": "Medium blow."}], "horde": [{"text": "Medium blow. It knocks a weak one back."}]}},
     {
       "id": "big",
       "action": "signature",
       "in": {
-        "duel": [{"text": "Big blow: sends them. Hold to charge and aim.", "text_toggle": "Big blow: sends them. Press to charge, press again to throw."}],
+        "duel": [{"text": "Big blow. It sends them flying. Hold to charge and aim.", "text_toggle": "Big blow. It sends them flying. Press to charge, press again to throw."}],
         "horde": [{"text": "Big blow. Hold to charge. It finishes a beaten one in the air.", "text_toggle": "Big blow. Press to charge, press again to throw."}]
       }
     },
@@ -158,8 +162,11 @@
       "id": "dodge",
       "action": "dodge",
       "in": {
-        "duel": [{"text": "Tap to dodge, hold to sprint or brake.", "text_toggle": "Press to dodge and sprint, press again to stop."}],
-        "horde": [{"text": "Tap to dodge, hold to sprint.", "text_toggle": "Press to dodge and sprint, press again to stop."}]
+        "duel": [
+          {"if": ["air_brake"], "text": "Tap to dodge, hold to dash or brake.", "text_toggle": "Press to dodge, dash or brake, press again to stop."},
+          {"text": "Tap to dodge, hold to dash.", "text_toggle": "Press to dodge and dash, press again to stop."}
+        ],
+        "horde": [{"text": "Tap to dodge, hold to dash.", "text_toggle": "Press to dodge and dash, press again to stop."}]
       }
     },
     {
@@ -388,8 +395,8 @@
       "press": {"action": "light", "how": "hold"},
       "when": "reach",
       "unless": "upgrade_heavy",
-      "in": {"duel": [{"short": "Pummel", "text": "Hold to pummel them."}], "horde": [{"plain": true}]},
-      "differs": "In Pile-On a held quick blow is one quick blow.",
+      "in": {"duel": [{"short": "Pummel", "text": "Hold to pummel them."}], "horde": [{"if": ["pile_held_x"], "same": "duel"}, {"plain": true}]},
+      "differs": "Off until Pile-On's held flurry is switched on: until then a held quick blow is one quick blow.",
       "fill": ["burst.fast", "burst.mid", "burst.slow"]
     },
     {

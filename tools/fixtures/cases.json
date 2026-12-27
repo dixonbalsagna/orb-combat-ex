@@ -3900,6 +3900,38 @@
       }
     },
     {
+      "id": "fight-horde-held-rate-passes-the-mash",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/blow/held/rate": 0.08
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/blow/held/rate"
+      }
+    },
+    {
+      "id": "fight-horde-held-unknown-key",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/blow/held/lunges": true
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/blow/held/lunges"
+      }
+    },
+    {
       "id": "fight-horde-roof-fold-lean-down-negative",
       "schema": "fight-horde.schema.json",
       "mutate": [

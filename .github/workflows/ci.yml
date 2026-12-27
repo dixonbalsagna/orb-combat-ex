@@ -798,6 +798,8 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/set_piece_check.gd -- --ci'
       - name: 'Aimed finish (Pile-On: a finish goes up, up and away, across, down and away or into something by the stick, on one body from one saved moment; no match left waiting for a finished body, with its negative controls inside; Encounter, about 2 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/finish_check.gd'
+      - name: 'Held X (Pile-On: X kept down is one on one''s burst at the same enemy, its pace, worth and every stop; it never breaks one sooner than a slow mash and never finishes one; the switch off is one blow; with its negative controls inside; Combat)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/held_check.gd'
 
   # Split from godot-parity-b and godot-sim on 2026-12-12.
   godot-states:

@@ -678,6 +678,15 @@
       "needs": ["pile_charge"]
     },
     {
+      "id": "pile_held_x",
+      "what": "In Pile-On holding X keeps quick blows coming at the same enemy, fast at first and then slower, as it does one on one. Tapping X fast still beats an enemy sooner, and only a new press finishes one.",
+      "owner": "Game Design (rulings 2026-12-20 section 2b); Combat (docs/combat/pending/held-x)",
+      "file": "data/fight/horde.json",
+      "path": ["blow", "held", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "ground_throw",
       "what": "Hold the right stick toward your rival until it's fully charged and let go while they're on the ground: they're thrown along the ground and dig a trench as they slide. A building close ahead takes them instead. If they're in the air they fly across, as before.",
       "owner": "Encounter (docs/director/pending/ground-throw; Game Design's rulings-2026-12-22.md sections 4, 7, 8 and 9; Combat's the-throw.md)",

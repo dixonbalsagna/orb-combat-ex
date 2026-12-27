@@ -79,7 +79,7 @@
     },
     "blow": {
       "type": "object",
-      "required": ["worth", "sendBh", "shot", "flurry"],
+      "required": ["worth", "sendBh", "shot", "flurry", "held"],
       "properties": {
         "worth": {
           "type": "object",
@@ -121,6 +121,18 @@
             "windowTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
             "worth": { "type": "number", "minimum": 0, "maximum": 1 },
             "fodder": { "type": "boolean" }
+          },
+          "additionalProperties": false,
+          "patternProperties": { "^_": true }
+        },
+        "held": {
+          "type": "object",
+          "description": "A held X is the flurry (Game Design's rulings-2026-12-20.md section 2b; sim/director/horde.gd _heldStep): X still down as its blow lands, more follow at the same enemy at one on one's pace. rate: what a blow from the third on is worth for each tick of the gap before it (0.075 at most, or a held X passes the slowest mash). reachBh: how far off that enemy may be when a blow is thrown, in body heights",
+          "required": ["enabled", "rate", "reachBh"],
+          "properties": {
+            "enabled": { "type": "boolean" },
+            "rate": { "type": "number", "minimum": 0, "maximum": 0.075 },
+            "reachBh": { "type": "number", "minimum": 0, "maximum": 10 }
           },
           "additionalProperties": false,
           "patternProperties": { "^_": true }

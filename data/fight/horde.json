@@ -48,6 +48,8 @@
     "shot": {"light": 1, "heavy": 2.5},
     "flurry": {"enabled": true, "windowTicks": 12, "worth": 0.5, "fodder": false},
     "_flurry": "GB-020's flurry (Game Design's rulings 2026-12-11 sections 7 and 10): a light, or a shot counting as one, on a bruiser or a speedster, pressed within windowTicks of the same seat's last light on that body, counts worth of itself (the ticks between the two presses, not the landings; a shot counts from when it lands); the first light of a flurry counts whole. Fodder unchanged unless fodder (the next lever); the other seat's lights never count. Said on the blow's cue (horde_blow half)",
+    "held": {"enabled": false, "rate": 0.07, "reachBh": 1.5},
+    "_held": "A held X is the flurry (Game Design, rulings-2026-12-20.md section 2b; DirHorde._heldStep). enabled: the switch, off on main; off, a held X is one blow. X still down as its blow lands: more blows follow at the same enemy at one on one's pace, read where it lives (data/director/interrupts.json brawl.burst.lands and floorGap, data/input/timing.json read.burstStart). The first two are worth a tap each, every later one rate for each tick of the gap before it, on top of a grunt's half for quick lights and a bruiser's guard. rate: 0.075 at most, as at 0.08 a held X starts to pass the slowest mash. reachBh: how far off that enemy may be when a blow is thrown (it steps in, never lunges)",
     "_blow": "worth: a player's X, Y and B against toughness (the brawl's own worths). sendBh: how far a fell sends the body (a light drops it where it stands; a heavy launches it). shot: a blast counts as a blow of its weight, a bolt 1, a charged shot 2.5"
   },
   "hold": {"light": 3, "medium": 5, "heavy": 7, "wholeFight": false},
