@@ -107,6 +107,10 @@ var _lead_off := Vector3.ZERO           # the shift of the root that goes with t
 var _seq_next: Dictionary = {}          # the sequence that follows `_seq` when it ends (the ceiling's slam, then its rebound)
 var _gr: Dictionary = {}                # the clinch's hold read (on_hold): partner, kind, role, grade, side, grips
 var _gr_w: float = 0.0                 # the hold's weight now: in over ramp_ticks, out over the same
+var _tow_u: float = 0.0                # the moving pair: how far into the drive and tow poses (0 standing, 1 flying)
+var _tow_tilt: float = 0.0             # ... and the one lean of the two, radians in the world (positive: the right-hand end up)
+var _tow_R := Quaternion.IDENTITY       # the turn this body's last solve carries, about _tow_M (its own space), so a partner can read it upright
+var _tow_M := Vector3.ZERO
 var _rc: Dictionary = {}                # the recoil exit playing (on_recoil): kind, t0, dur, cfg, seq, the surface's normal
 var _fid: String = ""                 # this body's roster id, kept from the ragdoll's tick (for the per-fighter sequences)
 var _pre: Dictionary = {}               # the stick's pre-read pose easing in (_pre_layer): pose id, start, last seen, end
@@ -1876,6 +1880,10 @@ func _grip_layer(S: SimState, f, dt: float) -> void:
 		return
 	var w: float = _gr_w * (0.6 if RenderAnim.reduced_motion else 1.0)
 	var kind: String = String(_gr.get("kind", "tie"))
+	if kind == "tow":
+		if _tow_on():
+			return   # the moving pair poses late, over the flight and ground layers (_tow_layer)
+		kind = "tie"
 	# the two bodies pass in depth by a few units (render only: the sim's plane is flat), the lower slot nearer the camera, so two arms reaching across do not pass through one another
 	root_off.z += float(C.get("depth_offset", 0.0)) * (1.0 if slot < pi else -1.0) * w
 	var P: Dictionary = C.get("poses", {})
@@ -1921,14 +1929,80 @@ func _grip_layer(S: SimState, f, dt: float) -> void:
 		_grip_one(S, f, opp, oaf, String(hand), String(_gr.grips[hand]), w)
 
 
+static func _tow_on() -> bool:
+	return bool(AnimData.clinch.get("tow", {}).get("enabled", false))
+
+
+## The moving pair (data/anim/clinch.json tow). Laid late, over the flight, ground and recoil layers, so the pair has one lean and no other: the holder's drive and
+## the caught's tow (the standing seat when still or flown backwards), the hands on their regions, then both drawn bodies turned as one about the point between them
+## by the pair's climb or dive. The hands are solved upright, so the one turn keeps them on. Render only.
+func _tow_layer(S: SimState, f, dt: float) -> void:
+	_tow_R = Quaternion.IDENTITY
+	if _gr.is_empty() or String(_gr.get("kind", "")) != "tow" or _gr_w <= 0.001 or not _tow_on() or not RenderAnim.grip_layer:
+		_tow_u = 0.0
+		_tow_tilt = 0.0
+		return
+	var pi: int = int(_gr.get("partner", -1))
+	if pi < 0 or pi >= S.fighters.size() or S.fighters[pi] == f:
+		return
+	var opp = S.fighters[pi]
+	var oaf: AnimFighter = RenderAnim.fighter(S, opp)
+	var C: Dictionary = AnimData.clinch.tow
+	var w: float = _gr_w
+	var held_role: bool = String(_gr.get("role", "holder")) == "held"
+	var face: float = -vface if held_role else vface   # the way the holder faces
+	var vx: float = 0.5 * (float(f.vx) + float(opp.vx))
+	var vy: float = 0.5 * (float(f.vy) + float(opp.vy))
+	var speed: float = Vector2(vx, vy).length()
+	var fly: float = smoothstep(float(C.drive_from), float(C.drive_full), speed)
+	var driving: float = fly if vx * face >= -0.25 * speed else 0.0
+	_tow_u = move_toward(_tow_u, driving, dt * 60.0 / maxf(float(C.pose_ticks), 1.0))
+	_mix_pose(AnimData.pose(String(C.stand_held if held_role else C.stand)), w)
+	_mix_pose(AnimData.pose(String(C.held if held_role else C.holder)), w * _tow_u)
+	root_off *= 1.0 - w
+	root_off.z += float(AnimData.clinch.get("depth_offset", 0.0)) * (-1.0 if held_role else 1.0) * w   # the holder nearer the camera: the hands show on the caught
+	# the one lean: the climb or the dive of the pair, mirrored for a pair flying left
+	var way: float = signf(vx) if absf(vx) > float(C.drive_from) else face
+	var most: float = deg_to_rad(float(C.tilt_max_deg))
+	var phi: float = clampf(atan2(vy, absf(vx)), -most, most) * way * fly
+	_tow_tilt = move_toward(_tow_tilt, phi, dt * 60.0 * deg_to_rad(float(C.tilt_step_deg)))
+	if RenderAnim.debug_checks:
+		debug["tow"] = [_tow_u, _tow_tilt * w]
+	# the hands are solved upright (the partner's points un-turned, _grip_one), and the one turn of both keeps them on
+	if not held_role and oaf.version != 0:
+		var at: Dictionary = _gr.grips if not (_gr.get("grips", {}) as Dictionary).is_empty() else C.grips
+		for hand in at:
+			_grip_one(S, f, opp, oaf, String(hand), String(at[hand]), w, float(C.hand_back))
+	if absf(_tow_tilt * w) >= 0.001:
+		_tow_turn(f, opp, _tow_tilt * w, float(C.pivot_y))
+
+
+## Both bodies of a moving pair turned as one: this one, about the point between the two, in its own space (the view draws it mirrored and three-quarter on).
+func _tow_turn(f, opp, lean: float, pivot_y: float) -> void:
+	var th: float = _meet_turn(f)
+	var m: float = 1.0 if vface >= 0.0 else -1.0
+	var x: float = 0.5 * SimWrap.sdx(f.x, opp.x)
+	var mid := Vector3(m * x * cos(th), pivot_y + 0.5 * (float(opp.y) - float(f.y)), -m * x * sin(th))
+	var turn := Quaternion(Vector3(sin(th), 0.0, cos(th)), m * lean)
+	var pel: Vector3 = root_off + AnimRig.rest_local[1] + hips
+	root_off += mid + turn * (pel - mid) - pel
+	q[1] = turn * q[1]
+	AnimPose.fk(q, hips, gq, gp)
+	_full_fk = true
+	_tow_R = turn
+	_tow_M = mid
+
+
 ## One hand to one region of the partner's body: the wrist goes to the region's point, short of it by `hand_back` of the hand's length, in this body's own model space (the partner's point through the world and back). IK keeps the elbow on the side the pose has it.
-func _grip_one(S: SimState, f, opp, oaf: AnimFighter, hand: String, region: String, w: float) -> void:
+func _grip_one(S: SimState, f, opp, oaf: AnimFighter, hand: String, region: String, w: float, back: float = -1.0) -> void:
 	var C: Dictionary = AnimData.clinch
 	var sk: Dictionary = AnimData.sockets.get("limbs", {}).get("hand", {})
 	if sk.is_empty() or not hand.begins_with("hand_"):
 		return
 	var sfx: String = hand.substr(hand.length() - 1)
 	var rp: Vector3 = oaf._region_point(region)
+	if oaf._tow_R != Quaternion.IDENTITY:
+		rp = oaf._tow_M + oaf._tow_R.inverse() * (rp - oaf._tow_M)   # a turned partner, read upright
 	var dx: float = SimWrap.sdx(f.x, opp.x)
 	var mx: float = (dx + oaf.vface * rp.x) * vface
 	var my: float = (opp.y - f.y) + rp.y
@@ -1937,7 +2011,7 @@ func _grip_one(S: SimState, f, opp, oaf: AnimFighter, hand: String, region: Stri
 	var a: int = ix[String(ch[0]) + "_" + sfx]
 	var b: int = ix[String(ch[1]) + "_" + sfx]
 	var c: int = ix[hand]
-	var tgt := Vector3(mx - float(C.get("hand_back", 0.7)) * float(sk.get("end_len", 6.0)), my, rp.z - root_off.z)
+	var tgt := Vector3(mx - (back if back >= 0.0 else float(C.get("hand_back", 0.7))) * float(sk.get("end_len", 6.0)), my, rp.z - root_off.z)
 	AnimPose.fk(q, hips, gq, gp)
 	_full_fk = true
 	var qa0: Quaternion = q[a]
@@ -3996,6 +4070,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_slide_layer(S, f, dt)
 	_finish_still(shv)
 	_finish_meet(S, f)
+	_tow_layer(S, f, dt)
 	# 6b. the limb pass: elbows and knees stay hinges in human range, arms stay out of the shoulder's blind spot
 	if RenderAnim.joint_audit:
 		audit["D"] = AnimJoints.violations(q, _rd.shape_key)

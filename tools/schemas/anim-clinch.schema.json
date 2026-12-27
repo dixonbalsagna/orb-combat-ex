@@ -139,6 +139,28 @@
       "minimum": 0,
       "maximum": 30,
       "description": "How far the holder stands off in depth, in units."
+    },
+    "tow": {
+      "type": "object",
+      "description": "The moving pair (a hold read of kind tow).",
+      "required": ["enabled", "holder", "held", "stand", "stand_held", "grips", "hand_back", "drive_from", "drive_full", "pose_ticks", "tilt_max_deg", "tilt_step_deg", "pivot_y"],
+      "properties": {
+        "enabled": { "type": "boolean", "description": "The moving pair's poses and lean: off, a tow read is drawn as a tie-up." },
+        "holder": { "type": "string", "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$", "description": "The holder's pose while driving." },
+        "held": { "type": "string", "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$", "description": "The caught body's pose while in tow." },
+        "stand": { "type": "string", "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$", "description": "Both bodies' pose while still or flown backwards." },
+        "stand_held": { "type": "string", "pattern": "^[a-z][a-z0-9_]*([.][a-z0-9_]+)*$", "description": "The caught body's pose while still or flown backwards." },
+        "grips": { "type": "object", "description": "Each of the holder's gripping hands to a region of the caught body (sockets.json); a read with its own grips wins.", "properties": { "hand_r": { "type": "string" }, "hand_l": { "type": "string" } }, "additionalProperties": false },
+        "hand_back": { "type": "number", "minimum": 0, "maximum": 1, "description": "As hand_back above, for the shut hands of the drive." },
+        "drive_from": { "type": "number", "minimum": 0, "maximum": 4000, "description": "Pair speed, units a second, where the drive starts to show." },
+        "drive_full": { "type": "number", "minimum": 1, "maximum": 4000, "description": "Pair speed at which it shows fully." },
+        "pose_ticks": { "type": "integer", "minimum": 1, "maximum": 60, "description": "Ticks from the standing pose to the drive and back." },
+        "tilt_max_deg": { "type": "number", "minimum": 0, "maximum": 90, "description": "The most both drawn bodies turn as one with the pair's climb or dive; 0 keeps them upright." },
+        "tilt_step_deg": { "type": "number", "minimum": 0.5, "maximum": 45, "description": "Degrees the lean eases a tick." },
+        "pivot_y": { "type": "number", "minimum": 0, "maximum": 80, "description": "Height over a body's own floor point that the pair turns about." }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
     }
   },
   "additionalProperties": false,

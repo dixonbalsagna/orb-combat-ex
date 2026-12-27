@@ -4729,6 +4729,109 @@ func _test_grip_feed_run() -> void:
 	print("grip stages: %s" % " | ".join(seen))
 
 
+## The moving pair's hold (kind tow, data/anim/clinch.json tow; off in main, on here for its own run). Carried by hand and read where the view draws the two: the
+## holder's hands on their regions and the space between the bodies, level and tipped 45 up and down, both ways; a held body placed one tick late (the case a hand
+## reading alone would pass, the arms following it); and the switch off.
+func _tow_probe(v: float, ang: float, side: float, lag: int, on: bool) -> Dictionary:
+	_sm(4, {"p1": false, "p2": false})
+	for i in range(10):
+		main.frame(1.0 / 60.0)
+	var S: SimState = main.host.S
+	var f0 = S.fighters[0]
+	var f1 = S.fighters[1]
+	RenderAnim._fighters.clear()
+	AnimData.clinch["tow"]["enabled"] = on
+	var dir := Vector2(cos(deg_to_rad(ang)) * side, sin(deg_to_rad(ang)))
+	var from := Vector2(1000.0, _stage_y(S, 1000.0) + 1200.0)
+	var out := {"hands": {}, "space": 0.0, "tilt": 0.0, "u": 0.0, "nan": 0}
+	for k in range(60):
+		S.tick = 9700 + k
+		S.T = 920.0 + float(k) / 60.0
+		S.dirS.ex = null
+		var p0: Vector2 = from + dir * v * float(k) / 60.0
+		var p1: Vector2 = p0 + Vector2(34.0 * side, 0.0) - dir * v * float(lag) / 60.0
+		for e in [[f0, p0, int(side)], [f1, p1, -int(side)]]:
+			var f = e[0]
+			f.x = SimWrap.wrap(e[1].x)
+			f.y = e[1].y
+			f.vx = dir.x * v
+			f.vy = dir.y * v
+			f.rot = 0.0
+			f.state = "locked"
+			f.stance = 0
+			f.face = e[2]
+		if k == 4:
+			RenderAnim.fighter(S, f0).on_hold({"partner": 1, "kind": "tow", "role": "holder", "grade": 0.0, "side": "l", "grips": {}}, S.T)
+			RenderAnim.fighter(S, f1).on_hold({"partner": 0, "kind": "tow", "role": "held", "grade": 0.0, "side": "l", "grips": {}}, S.T)
+		var te := SimState.FxEvent.new()
+		te.type = "tick"
+		te.dt = 1.0 / 60.0
+		te.frozen = false
+		RenderAnim.consume(S, [te])
+		RenderAnim.face_for(S, f0)
+		RenderAnim.face_for(S, f1)
+		var a0: AnimFighter = RenderAnim.solve(S, f0)
+		var a1: AnimFighter = RenderAnim.solve(S, f1)
+		for i in range(AnimRig.N):
+			if not a0.q[i].is_finite() or not a1.q[i].is_finite():
+				out.nan += 1
+		if k < 40:
+			continue
+		for h in AnimData.clinch.tow.grips:
+			var d: float = (a0._meet_screen(f0, a0.vface, a0.socket(h), f0) - a0._meet_screen(f1, a1.vface, a1._region_point(String(AnimData.clinch.tow.grips[h])), f0)).length()
+			out.hands[h] = maxf(float(out.hands.get(h, 0.0)), d)
+		var b0: Vector2 = a0._meet_screen(f0, a0.vface, a0.root_off + AnimRig.rest_local[1] + a0.hips, f0)
+		var b1: Vector2 = a0._meet_screen(f1, a1.vface, a1.root_off + AnimRig.rest_local[1] + a1.hips, f0)
+		out.space = (b1 - b0).length()
+		out.tilt = rad_to_deg(a0._tow_tilt)
+		out.u = a0._tow_u
+	return out
+
+
+func _test_tow() -> void:
+	var pin := _pin_grapple_off()
+	_test_tow_run()
+	_pin_grapple_restore(pin)
+
+
+func _test_tow_run() -> void:
+	if not AnimData.clinch.has("tow"):
+		_expect(false, "the moving pair: data/anim/clinch.json has no tow block")
+		return
+	var was: bool = bool(AnimData.clinch.tow.get("enabled", false))
+	var bad: Array = []
+	var still: Dictionary = _tow_probe(0.0, 0.0, 1.0, 0, true)
+	var level: Dictionary = _tow_probe(1750.0, 0.0, 1.0, 0, true)
+	if int(still.nan) > 0 or float(still.u) > 0.001 or absf(float(still.tilt)) > 0.001:
+		bad.append("standing: nan %d drive %.2f tilt %.1f" % [still.nan, still.u, still.tilt])
+	if float(level.u) < 0.999 or absf(float(level.tilt)) > 0.1:
+		bad.append("level flight: drive %.2f (1 wanted), tilt %.1f (0 wanted)" % [level.u, level.tilt])
+	for h in level.hands:
+		if float(level.hands[h]) > 9.0 or float(still.hands[h]) > 9.0:
+			bad.append("%s ends %.1f from its region flying, %.1f standing (9 at most)" % [h, level.hands[h], still.hands[h]])
+	for c in [[45.0, 1.0], [-45.0, 1.0], [45.0, -1.0], [-45.0, -1.0]]:
+		var r: Dictionary = _tow_probe(1750.0, c[0], c[1], 0, true)
+		var want: float = minf(float(AnimData.clinch.tow.tilt_max_deg), absf(c[0])) * signf(c[0]) * c[1]
+		if int(r.nan) > 0 or absf(float(r.tilt) - want) > 0.5:
+			bad.append("at %d flying %s: nan %d, the lean %.1f (%.1f wanted)" % [int(c[0]), "right" if c[1] > 0.0 else "left", r.nan, r.tilt, want])
+		# one lean for the two: tipped, nothing moves against anything else
+		for h in r.hands:
+			if absf(float(r.hands[h]) - float(level.hands[h])) > 1.0:
+				bad.append("at %d flying %s: %s is %.1f from its region (level %.1f)" % [int(c[0]), "right" if c[1] > 0.0 else "left", h, r.hands[h], level.hands[h]])
+		if absf(float(r.space) - float(level.space)) > 1.5:
+			bad.append("at %d flying %s: the bodies %.1f apart (level %.1f)" % [int(c[0]), "right" if c[1] > 0.0 else "left", r.space, level.space])
+	# the spacing reading is the one that sees a late body
+	var late: Dictionary = _tow_probe(1000.0, 0.0, 1.0, 1, true)
+	if absf(float(late.space) - float(level.space)) < 6.0:
+		bad.append("a held body placed one tick late reads %.1f apart against %.1f: the spacing row would not see it" % [late.space, level.space])
+	var off: Dictionary = _tow_probe(1750.0, 45.0, 1.0, 0, false)
+	if float(off.u) > 0.0 or absf(float(off.tilt)) > 0.0:
+		bad.append("switched off, a tow read still drives (%.2f) or leans (%.1f)" % [off.u, off.tilt])
+	AnimData.clinch["tow"]["enabled"] = was
+	_expect(bad.is_empty(), "the moving pair: hands on and bodies spaced, level and tipped 45, a late body seen, nothing when off: %s" % str(bad))
+	print("tow: hands flying %s standing %s, bodies %.1f apart, one tick late %.1f" % [str(level.hands), str(still.hands), level.space, late.space])
+
+
 ## The grapple's end as a throw (docs/animation/grip-stages.md; data/anim/throws.json). The grapple_end cue (throw_across, thrown_up, thrown_down, reversal) plays the thrower's own sequence (both fighters, all four sends and the
 ## send past him) from the tick the sim sends the other body, and the hold lets go without the hands chasing him. Nothing may be NaN or past a limit, the sequence plays and ends, and nothing pops.
 func _throw_probe(who: String, text: String, past: bool) -> Dictionary:
@@ -12538,6 +12641,7 @@ const SECTIONS := [
 	"_test_struggle",
 	"_test_grip_feed",
 	"_test_grip_throw",
+	"_test_tow",
 	"_test_shake",
 	"_test_incremental_bake",
 	"_test_pose_lookup",
@@ -12604,6 +12708,7 @@ const SECTIONS := [
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
 	"sp": ["_test_slide_proud"],
+	"tow": ["_test_tow"],
 	"fin": ["_test_finish_hold", "_test_finish_stop"],
 	"away": ["_test_away_bodies"],
 	"rr": ["_test_rush_ring", "_test_rush_brace"],
@@ -12638,6 +12743,7 @@ const SETS := {
 		"_test_hand_tips", "_test_zip", "_test_beat_fields", "_test_tech_consistency", "_test_zip_slice",
 		"_test_flight_blows", "_test_pieces23", "_test_stick_class", "_test_beam_aim", "_test_held",
 		"_test_water_stance",
+		"_test_tow",              # the moving pair's hold: hands and spacing, level and tipped; a few seconds
 	],
 }
 
@@ -12658,7 +12764,7 @@ const SECONDS := {
 	"_test_recoil": 66.2, "_test_horde_juggle": 57.0, "_test_pile_charge": 60.0, "_test_wall_body": 30.0, "_test_slide_proud": 20.0, "_test_press_ack": 27.7, "_test_beam_shove": 15.7, "_test_snap_poses": 92.9, "_test_charge_plant": 10.1, "_test_charge_held": 60.0, "_test_charge_handin": 10.0,
 	"_test_brawl_charge": 5.5, "_test_brawl_enders": 9.5, "_test_stick_pre": 36.7, "_test_lunge_crouch": 33.1, "_test_locomotion": 10.1,
 	"_test_ground_motion": 54, "_test_reactions": 17.8, "_test_air_recover": 24, "_test_air_brake_looks": 12.1, "_test_secondary": 8.2,
-	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_shake": 17.5,
+	"_test_pop": 41.2, "_test_struggle": 27.3, "_test_grip_feed": 3.8, "_test_grip_throw": 21.1, "_test_tow": 28.0, "_test_shake": 17.5,
 	"_test_incremental_bake": 0, "_test_pose_lookup": 0.1, "_test_bake_order": 0, "_test_pair_ready": 0.1, "_test_tick_fast": 26.5,
 	"_test_pulled": 21.1, "_test_contact_makeup": 2, "_test_horde_poses": 100.4, "_test_horde_carry": 28.8, "_test_horde_strikes": 59.4, "_test_finish_hold": 30.0, "_test_finish_stop": 50.0, "_test_rush_brace": 12, "_test_rush_ring": 12, "_test_setback_hop": 60,
 	"_test_horde_arrive": 12.3, "_test_away_bodies": 8.0, "_test_target_body": 66.2, "_test_pack_reel": 30.6, "_test_flurry_half": 51.4, "_test_grunt_shrug": 47.7,
