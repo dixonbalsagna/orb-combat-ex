@@ -1329,9 +1329,9 @@ jobs:
 
   # A sixth job for Orb's full state (2026-12-15): orb-state-c and orb-state-d ran over their 30 minutes (up to 36 and 33), so the longest check of each moved here. Nothing was dropped.
   orb-state-f:
-    name: Orb's full state 6 (pile-on calm, render determinism)
+    name: Orb's full state 6 (pile-on calm, whole body, finish room)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; 20.0 on run 49724459585 (pile-on calm 718 s, render determinism 440 s)
+    timeout-minutes: 45   # budget 30 min; 29.6 on run 52031906211 (pile-on calm 19.0, whole body 5.4, finish room 4.6)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1350,6 +1350,24 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/whole_body_check.gd -- --quick'
       - name: Camera finish room check, in Orb's state (an enemy knocked up with a finish is seen rising, and the picture comes back)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/finish_room_check.gd'
+
+  # An eighth job for Orb's full state (2026-12-26): orb-state-f ran out of its 45 minutes on run 52031906211 with render determinism still running, so its last three checks moved here. Nothing was dropped.
+  orb-state-h:
+    name: Orb's full state 8 (calm brawl, wider Pile-On, render determinism)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; about 21 expected (calm brawl 4.6, wider Pile-On 7.6, render determinism 6 to 8)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: Camera calm brawl check, in Orb's state (with Reduce flashing on, the picture moves less in a Pile-On brawl, the player is never cut and launched enemies are seen about as long)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/calm_brawl_check.gd'
       - name: "Camera wider Pile-On check, in Orb's state (with Reduce flashing on, the Pile-On view stands a steady share further out, and nothing else about it changes)"
@@ -2064,7 +2082,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, orb-state-h, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
