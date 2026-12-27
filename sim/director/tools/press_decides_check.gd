@@ -569,14 +569,15 @@ func _burstMatch() -> void:
 
 ## Holding X keeps the brawl going (brawl-second-pass.md section 3, 27 December): on a rival who presses nothing, open or guarding, it throws
 ## down the curve and then at the floor pace until X is let go, and only then does the idle clock run out. It is no grip: the rival's boost away,
-## his dodge and a launch end the brawl under it, and X held on throws nothing after.
+## his dodge and a launch end the brawl under it, and X held on throws nothing after. Blows that meet nobody don't keep it going.
 func _holdOn(b: Dictionary) -> void:
-	for how in ["still", "guard", "boost", "dodge", "launch"]:
+	for how in ["still", "guard", "miss", "boost", "dodge", "launch"]:
 		var S := _pair()
 		var D = S.fighters[1]
 		var first := _press(true, false, false)
 		first.lightHeld = true
 		_tap(S, first)
+		var hp: float = D.hp
 		var out: int = S.tick + (240 if how in ["still", "guard"] else 150)   # the tick X is let go, or the rival leaves: well past the idle clock
 		var ended: Array = []   # [the tick the brawl ended, why]
 		var at: Array = []      # the ticks of his blows
@@ -592,6 +593,8 @@ func _holdOn(b: Dictionary) -> void:
 					d.mx = SimMathx.jsign(SimWrap.sdx(S.fighters[0].x, D.x))
 					d.sprint = how == "boost"
 					d.dodge = how == "dodge" and S.tick % 10 == 0
+			if how == "miss" and ended.is_empty():
+				D.x = SimWrap.wrap(S.fighters[0].x + float(DirData.contact().offset) + 1.0 * DirInterrupt.BH)   # past a light's reach, inside the brawl's own
 			SimCore.step(S, [i, d])
 			for e in S.out.fx:
 				if e.type == "cue" and String(e.kind) == "blow" and int(e.actor) == 0:
@@ -608,6 +611,8 @@ func _holdOn(b: Dictionary) -> void:
 			_expect(at.size() >= 24 and int(at[-1]) >= out - int(b.burst.floorGap) and wide <= int(b.burst.floorGap) + 1 and late == 0 and (ended.is_empty() or int(ended[0]) > out), "X held 4 s on a rival who %s: he throws until it's let go (%d blows, the last on %d of %d, the slow ones at most %d apart, %d after), and the brawl ends only then (%s)" % ["does nothing" if how == "still" else "guards", at.size(), int(at[-1]) if not at.is_empty() else -1, out, wide, late, str(ended)])
 			if how == "still":
 				_expect(not ended.is_empty() and String(ended[1]) == "idle" and int(ended[0]) <= out + int(b.idleTicks) + 4, "... and let go, the idle clock runs out as ever (%s)" % str(ended))
+		elif how == "miss":
+			_expect(D.hp == hp and at.size() >= 5 and not ended.is_empty() and String(ended[1]) == "idle" and int(ended[0]) <= S.tick - 330 + int(b.idleTicks) + 4, "... held on somebody just out of reach, none of his %d blows meets them and the idle clock runs out as ever (%s)" % [at.size(), str(ended)])
 		else:
 			_expect(not ended.is_empty() and int(ended[0]) >= out and int(ended[0]) <= out + 30 and at.filter(func(t): return not ended.is_empty() and t > int(ended[0]) + 3).is_empty(), "... it is no grip: the rival's %s ends it, and X held on throws nothing after (%s; from %d)" % [how, str(ended), out])
 		SimCore.dispose(S)
