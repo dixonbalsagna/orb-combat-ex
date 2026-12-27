@@ -32,6 +32,8 @@ export const PROCESSES = [
 
 const same = (a, b) => a.length === b.length && a.every((w, i) => w === b[i]);
 const words = (list) => [...list].sort();
+// what two modes are compared on: the pad's "no answer" is a fault with its own list, so mending one changes no difference
+const compared = (list) => words(list).filter((w) => w !== 'refused:no_answer');
 const say = (list) => (list.length ? list.join(' ') : 'nothing');
 
 /** The one declared entry for this press, mode and distance, or null. */
@@ -89,12 +91,13 @@ export function judge(spec, results) {
         if (!m.like) continue;
         const other = results[`${m.like}:${at}`];
         if (!other || !Array.isArray(other[press])) continue;
-        const base = words(other[press]);
+        const base = compared(other[press]);
+        const does = compared(got[press]);
         const declared = entryFor(spec.differs, press, mode, at);
         if (!declared) {
-          if (!same(did, base)) out.push(`${where}: does ${say(did)}; in ${m.like} it does ${say(base)} (not declared)`);
-        } else if (same(did, base)) out.push(`${where}: declared as different from ${m.like}, but both do ${say(did)}`);
-        else if (!same(did, words(declared.does))) out.push(`${where}: declared to do ${say(words(declared.does))}, does ${say(did)}`);
+          if (!same(does, base)) out.push(`${where}: does ${say(does)}; in ${m.like} it does ${say(base)} (not declared)`);
+        } else if (same(does, base)) out.push(`${where}: declared as different from ${m.like}, but both do ${say(does)}`);
+        else if (!same(does, compared(declared.does))) out.push(`${where}: declared to do ${say(compared(declared.does))}, does ${say(does)}`);
       }
     }
   }
@@ -186,6 +189,11 @@ function selfTest() {
   const f = { ...spec, faults: [{ presses: ['X'], modes: ['a', 'b'], at: ['near'], why: 'w' }] };
   ok(judge(f, r).length === 0, 'a known fault passes');
   ok(found(f, fine(), /known fault, but it is gone/), 'a known fault that is mended must leave the list');
+  const g = { ...f, differs: [{ presses: ['X'], modes: ['b'], at: ['near'], does: ['big'], why: 'w' }] };
+  r = fine(); r['a:near'].X = ['quick']; r['b:near'].X = ['big', 'refused:no_answer'];
+  ok(judge({ ...g, faults: [{ presses: ['X'], modes: ['b'], at: ['near'], why: 'w' }] }, r).length === 0, 'a known fault beside a declared difference passes');
+  r['b:near'].X = ['big'];
+  ok(judge({ ...g, faults: [] }, r).length === 0, 'mending it needs only the fault line gone');
   r = fine(); delete r['b:far'];
   ok(found(spec, r, /^b, far: not pressed/), 'a mode that was not pressed fails');
   ok(dataProblems({ ...spec, differs: [{ presses: ['Z'], modes: ['a'], at: ['mid'], does: [] }] }).length >= 4, 'bad declarations are named: no why, no press, no mode to compare, no distance');

@@ -10,9 +10,11 @@ extends SceneTree
 const P1: int = 3
 const P2: int = 4
 const DATA: String = "res://tools/pad-modes.json"
+const HOST: String = "res://render/core/main.gd"
 
 var _spec: Dictionary = {}
 var _swallow: String = ""
+var _answers: Array = []   # the cues the host tells the hub a press was answered by, read from the host
 
 
 func _init() -> void:
@@ -29,6 +31,11 @@ func _init() -> void:
 		push_error("pad_modes: needs --groups=<mode:near|far,...> and --out=<file>")
 		quit(2)
 		return
+	_answers = _host_answers()
+	if _answers.is_empty():
+		push_error("pad_modes: cannot read in %s which cues it answers a press with (note_press_answered)" % HOST)
+		quit(3)
+		return
 	var result: Dictionary = {}
 	for g in groups:
 		var got: Dictionary = _group(g.get_slice(":", 0), g.get_slice(":", 1))
@@ -41,6 +48,18 @@ func _init() -> void:
 	f.store_string(JSON.stringify(result))
 	f.close()
 	quit(0)
+
+
+## The host's own rule, not a copy of it: the quoted names in the condition above each note_press_answered call.
+func _host_answers() -> Array:
+	var names: Array = []
+	var lines: PackedStringArray = FileAccess.get_file_as_string(HOST).split("\n")
+	var quoted := RegEx.create_from_string('"([a-z_]+)"')
+	for i in range(1, lines.size()):
+		if lines[i].contains(".note_press_answered("):
+			for m in quoted.search_all(lines[i - 1]):
+				names.append(m.get_string(1))
+	return names
 
 
 func _hub(two: bool) -> SimInputHub:
@@ -194,7 +213,8 @@ func _step(hub: SimInputHub, S: SimState, seat: int = -1) -> Array:
 	var words: Array = []
 	for ev in S.out.fx:
 		var actor = ev.get("actor")
-		if actor != null and str(ev.type) == "cue" and str(ev.get("kind")) in ["stick_start", "stick_refused", "press_refused"]:
+		var name: String = str(ev.get("kind")) if str(ev.type) == "cue" else str(ev.type)
+		if actor != null and name in _answers:
 			hub.note_press_answered(int(actor))
 		var w: String = _word(ev, seat, S)
 		if w != "":
