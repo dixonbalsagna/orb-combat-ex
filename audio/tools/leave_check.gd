@@ -14,6 +14,8 @@ const GONE_S := 1.6         # by now a left match's loops have gone: 0.6 s unfed
 const UP_S := 4.0           # by now a match's wind has faded in
 const QUIET_RMS := 0.00005  # the Ambience bus below this reads 0.0000, as a menu does from a cold start
 const LOUD_RMS := 0.0005    # and above this in a match, so a quiet reading is not a deaf one
+const END_TICKS := 3600      # a match's end is waited for in game time, a minute of it: a slow machine plays fewer ticks a second
+const END_WALL_MS := 420000  # ... and this much real time at most, should the sim have stopped stepping
 
 var keep_up: bool = true    # the players stay on their feet, until a row ends the match
 var ear: AudioEffectCapture = null
@@ -184,16 +186,67 @@ func start_solo(p: PC) -> bool:
 func end_match(p: PC, label: String) -> void:
 	keep_up = false
 	var S: SimState = p.main.host.S
+	var taken: int = S.fighters[0].hd.taken if S.hordeOn else 0
+	var from: int = S.tick
 	if S.hordeOn:
 		for k in range(SimHorde.seats):
 			S.fighters[k].hp = 0.0
 	else:
 		SimDamage.ko(S, S.fighters[1], S.fighters[0])
 	var t0: int = Time.get_ticks_msec()
-	while Time.get_ticks_msec() - t0 < 90000 and not p.hud.is_pause_menu_open():
+	while S.tick - from < END_TICKS and Time.get_ticks_msec() - t0 < END_WALL_MS and not p.hud.is_pause_menu_open():
 		await settle(0.3)
-	ok(p.hud.is_pause_menu_open(), "%s: the match ends and its card comes up" % label)
+	var card_up: bool = p.hud.is_pause_menu_open()
+	ok(card_up, "%s: the match ends and its card comes up" % label)
+	if not card_up:
+		say(where(p, S.tick - from, Time.get_ticks_msec() - t0, taken))
 	keep_up = true
+
+
+## Why a match did not end, in the lines under a failed row: what to deal it again from (seed, set-up, tick), then who is left, where and doing what.
+## Reads only. `taken` is the pack blows on the first player before the players were downed (-1: not counted).
+func where(p: PC, ticks: int, ms: int, taken: int) -> String:
+	var S: SimState = p.main.host.S
+	var su: Dictionary = p.main.host.setup_used
+	var P = S.fighters[0]
+	var out: Array = ["no card after %d game ticks (%.0f s of real time): seed %d, tick %d, planet %s, touch %s, arena %s, sim paused %s, ended %s" % [ticks, ms / 1000.0,
+		p.main.host.seed, S.tick, str(su.get("planet", "?")), str(su.get("touch", "?")), JSON.stringify(su.get("arena", {})), str(p.main.host.paused), str(SimCore.ended(S))]]
+	if not S.hordeOn:
+		for k in range(S.fighters.size()):
+			out.append("fighter %d: %s" % [k, _body(S, S.fighters[k], P.x)])
+		return "\n        ".join(out)
+	out.append("wave %d, %d enemies left in it (to send %s, breather %d ticks), %d felled, run over %d" % [S.horde.wave, S.horde.up, str(S.horde.mix), S.horde.rest, S.horde.felled, S.horde.over])
+	for k in range(SimHorde.seats):
+		var a = S.fighters[k]
+		if not a.out:
+			out.append("player %d: %s, at x %.0f, health %.0f, down %d times%s" % [k + 1, _body(S, a, P.x), a.x, a.hp, a.hd.downs, ", %d pack blows since the downing, gap between houses %s" % [a.hd.taken - taken, _gap(S, a.x)] if k == 0 and taken >= 0 else ""])
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if not f.out:
+			out.append("enemy %d (kind %d, after player %d): %s" % [k, f.hd.kind, S.horde.mark[k] + 1, _body(S, f, P.x)])
+	return "\n        ".join(out)
+
+
+## One body: its state and its place from the first player, in body heights (75 units).
+func _body(S: SimState, f, x: float) -> String:
+	return "state %s phase %d, %.1f bh along from player 1, %.1f bh over the ground, speed %.0f" % [str(f.state), f.hd.phase if f.hd != null else -1, SimWrap.sdx(x, f.x) / 75.0,
+		(f.y - SimFighter.floorFor(S, f, f.x, 0.0)) / 75.0, Vector2(f.vx, f.vy).length()]
+
+
+## The free ground to the nearest standing house on each side, in body widths: under one in all, the pack cannot get down to a player there.
+func _gap(S: SimState, x: float) -> String:
+	var l: float = INF
+	var r: float = INF
+	for bi in WorldStructures.near(S, x, 3000.0):
+		var b = S.buildings[bi]
+		if not b.alive or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+			continue
+		var at: float = SimWrap.sdx(x, b.x)
+		if at + SimBox.lo >= 0.0:
+			r = minf(r, (at + SimBox.lo) / (2.0 * SimDepth.rx))
+		if at + SimBox.hi <= 0.0:
+			l = minf(l, -(at + SimBox.hi) / (2.0 * SimDepth.rx))
+	return "%s left, %s right (body widths)" % ["none" if l == INF else "%.2f" % l, "none" if r == INF else "%.2f" % r]
 
 
 func card(p: PC, id: String) -> void:
@@ -297,7 +350,11 @@ func _lan() -> void:
 		await settle(0.3)
 	ctl.endAt = 1 << 30
 	ctl.keep = true
-	ok(h.hud.is_pause_menu_open() and j.hud.is_pause_menu_open(), "the run ends and both cards come up")
+	var both_up: bool = h.hud.is_pause_menu_open() and j.hud.is_pause_menu_open()
+	ok(both_up, "the run ends and both cards come up")
+	if not both_up:
+		say("cards up: host %s, friend %s" % [str(h.hud.is_pause_menu_open()), str(j.hud.is_pause_menu_open())])
+		say(where(h, h.main.host.S.tick, Time.get_ticks_msec() - t0, -1))
 	await settle(GONE_S)
 	ok(heard(h).is_empty() and heard(j).is_empty(), "both cards up: no loop is heard (%s, %s)" % [str(heard(h)), str(heard(j))])
 	card(j, "menu")
