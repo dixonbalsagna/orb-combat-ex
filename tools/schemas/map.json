@@ -32,6 +32,14 @@
       "schema": "combat-stick.schema.json"
     },
     {
+      "match": "data/combat/buttons.json",
+      "schema": "combat-buttons.schema.json"
+    },
+    {
+      "match": "data/combat/grabs.json",
+      "schema": "combat-grabs.schema.json"
+    },
+    {
       "match": "data/combat/phrases.json",
       "schema": "combat-phrases.schema.json"
     },

@@ -1,0 +1,20 @@
+{
+  "schema": "combat.buttons/1",
+  "_about": "The self-test's own small button table: its cases point at rows by number, so the real table's rows can move freely. It names only what the self-test's frozen data has.",
+  "words": {"light": "quick", "heavy": "medium", "signature": "big"},
+  "aliases": {"strike_key": "strike", "strike_mirror": "strike", "special1": "light", "special2": "heavy", "special3": "context", "special_auto": "light", "escape": "dodge"},
+  "say": {"and": "and", "or": "or", "how": {"tap": "press{stick}", "hold": "hold{stick}", "mash": "press again and again", "flick": "flick{stick}", "release": "let go{stick}"}, "steer": "steering", "stick": {"any": "any way", "up": "up", "down": "down", "toward": "toward them", "away": "away from them"}},
+  "toggles": {"guard": {"option": "guard_style", "is": "toggle", "hold": "press{stick}, then press again to stop", "release": "press again{stick}"}},
+  "no_hold": {"signature": "charges_off"},
+  "fights": {"duel": {"title": "One on one"}, "horde": {"title": "Pile-On"}, "practice": {"title": "Practice", "like": "duel"}, "menu": {"title": "Outside a fight"}},
+  "modes": {"solo": "duel", "versus": "duel", "couch_2v2": "duel", "horde": "horde", "practice": "practice", "custom_planet": "match", "lan": "match", "online": "match", "campaign": "match"},
+  "when": {"far": "From far off"},
+  "groups": [{"id": "fly", "title": "Fly"}, {"id": "blows", "title": "Blows"}],
+  "switches": {"far_taunt": {"file": "data/director/interrupts.json", "path": ["bands", "taunt", "enabled"]}, "later": {"built": false, "plan": "after", "what": "A thing that isn't built"}},
+  "rows": [
+    {"id": "fly", "group": "fly", "page": "main", "press": {"action": "move", "how": "hold"}, "in": {"duel": [{"short": "Fly", "text": "Fly any way you like."}], "horde": [{"same": "duel"}]}},
+    {"id": "far_tap", "group": "blows", "page": "main", "press": {"action": ["light", "heavy", "signature"], "how": "tap"}, "when": "far", "in": {"duel": [{"if": ["far_taunt"], "short": "Taunt", "text": "A tap is a taunt."}, {"short": "Fly in", "text": "A tap flies you in."}], "horde": [{"short": "Fly in", "text": "A tap flies you in."}]}, "differs": "Pile-On has nothing to lock anyone into."},
+    {"id": "rest", "group": "blows", "page": "off", "press": {"action": ["context", "guard", "dodge", "mode", "power", "strike", "transform", "pause", "hints", "brace_key", "upgrade_heavy"], "how": "tap"}, "in": {"duel": [{"if": ["later"], "no": "Not now.", "short": "Later"}, {"silent": true}], "horde": [{"same": "duel"}]}}
+  ],
+  "fighters": {"protagonist": {"state": "built", "names": {}}, "rival": {"state": "built", "names": {}}, "empress": {"state": "sketch", "names": {}}, "cyborg": {"state": "sketch", "names": {}}}
+}

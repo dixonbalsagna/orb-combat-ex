@@ -1,0 +1,896 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/combat-buttons",
+  "title": "combat.buttons/1",
+  "description": "docs/combat/button-table.md: data/combat/buttons.json, every press in every mode, that the pause page, How to play and the hints are printed from. Nothing in play reads it. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "schema",
+    "words",
+    "aliases",
+    "say",
+    "toggles",
+    "no_hold",
+    "fights",
+    "modes",
+    "when",
+    "groups",
+    "switches",
+    "rows",
+    "fighters"
+  ],
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "combat.buttons/1"
+    },
+    "words": {
+      "type": "object",
+      "required": [
+        "light",
+        "heavy",
+        "signature"
+      ],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false,
+      "properties": {
+        "light": {
+          "const": "quick"
+        },
+        "heavy": {
+          "const": "medium"
+        },
+        "signature": {
+          "const": "big"
+        }
+      }
+    },
+    "aliases": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      }
+    },
+    "say": {
+      "type": "object",
+      "required": [
+        "and",
+        "or",
+        "steer",
+        "how",
+        "stick"
+      ],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false,
+      "properties": {
+        "and": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "or": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "steer": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 48
+        },
+        "how": {
+          "type": "object",
+          "required": [
+            "tap",
+            "hold",
+            "mash",
+            "flick",
+            "release"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "tap": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            },
+            "hold": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            },
+            "mash": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            },
+            "flick": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            },
+            "release": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            }
+          }
+        },
+        "stick": {
+          "type": "object",
+          "required": [
+            "any",
+            "up",
+            "down",
+            "toward",
+            "away"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "any": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            },
+            "up": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            },
+            "down": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            },
+            "toward": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            },
+            "away": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 48
+            }
+          }
+        }
+      }
+    },
+    "toggles": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "option",
+          "is",
+          "hold"
+        ],
+        "patternProperties": {
+          "^_": {}
+        },
+        "additionalProperties": false,
+        "properties": {
+          "option": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+          },
+          "is": {
+            "enum": [
+              "toggle",
+              true
+            ]
+          },
+          "hold": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 48
+          },
+          "release": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 48
+          }
+        }
+      }
+    },
+    "no_hold": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      }
+    },
+    "fights": {
+      "type": "object",
+      "required": [
+        "duel",
+        "horde",
+        "practice",
+        "menu"
+      ],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false,
+      "properties": {
+        "duel": {
+          "type": "object",
+          "required": [
+            "title"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 24
+            },
+            "like": {
+              "const": "duel"
+            }
+          }
+        },
+        "horde": {
+          "type": "object",
+          "required": [
+            "title"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 24
+            },
+            "like": {
+              "const": "duel"
+            }
+          }
+        },
+        "practice": {
+          "type": "object",
+          "required": [
+            "title"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 24
+            },
+            "like": {
+              "const": "duel"
+            }
+          }
+        },
+        "menu": {
+          "type": "object",
+          "required": [
+            "title"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "title": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 24
+            },
+            "like": {
+              "const": "duel"
+            }
+          }
+        }
+      }
+    },
+    "modes": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "enum": [
+              "duel",
+              "horde",
+              "practice",
+              "menu"
+            ]
+          },
+          {
+            "const": "match"
+          }
+        ]
+      }
+    },
+    "when": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "string",
+        "minLength": 2,
+        "maxLength": 48
+      }
+    },
+    "groups": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "id",
+          "title"
+        ],
+        "patternProperties": {
+          "^_": {}
+        },
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+          },
+          "title": {
+            "type": "string",
+            "minLength": 2,
+            "maxLength": 32
+          }
+        }
+      }
+    },
+    "switches": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "$ref": "#/$defs/switch"
+      }
+    },
+    "rows": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/row"
+      }
+    },
+    "fighters": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "state",
+          "names"
+        ],
+        "patternProperties": {
+          "^_": {}
+        },
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "built",
+              "sketch"
+            ]
+          },
+          "names": {
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[a-z0-9_]+$"
+            },
+            "additionalProperties": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 24
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "line": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "short",
+            "text"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "if": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+              }
+            },
+            "short": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 24
+            },
+            "text": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 130
+            },
+            "text_toggle": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 130
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "short",
+            "no"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "if": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+              }
+            },
+            "short": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 24
+            },
+            "no": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 130
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "same"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "if": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+              }
+            },
+            "same": {
+              "const": "duel"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "plain"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "if": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+              }
+            },
+            "plain": {
+              "oneOf": [
+                {
+                  "const": true
+                },
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "never"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "if": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+              }
+            },
+            "never": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 130
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "unused"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "if": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+              }
+            },
+            "unused": {
+              "const": true
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "silent"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "if": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+              }
+            },
+            "silent": {
+              "const": true
+            }
+          }
+        }
+      ]
+    },
+    "row": {
+      "type": "object",
+      "required": [
+        "id",
+        "group",
+        "page",
+        "in"
+      ],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+        },
+        "group": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+        },
+        "page": {
+          "enum": [
+            "main",
+            "more",
+            "off"
+          ]
+        },
+        "press": {
+          "type": "object",
+          "required": [
+            "action",
+            "how"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "action": {
+              "oneOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+                },
+                {
+                  "type": "array",
+                  "minItems": 2,
+                  "uniqueItems": true,
+                  "items": {
+                    "type": "string",
+                    "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+                  }
+                }
+              ]
+            },
+            "how": {
+              "enum": [
+                "tap",
+                "hold",
+                "mash",
+                "flick",
+                "release"
+              ]
+            },
+            "with": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+              }
+            },
+            "stick": {
+              "enum": [
+                "any",
+                "up",
+                "down",
+                "toward",
+                "away"
+              ]
+            }
+          }
+        },
+        "controls": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(pad|kb):[A-Za-z0-9_]+(\\+(pad|kb):[A-Za-z0-9_]+)*$"
+          }
+        },
+        "when": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+        },
+        "option": {
+          "type": "object",
+          "required": [
+            "id",
+            "is"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "id": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+            },
+            "is": {
+              "type": "string",
+              "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+            }
+          }
+        },
+        "unless": {
+          "type": "string",
+          "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+        },
+        "in": {
+          "type": "object",
+          "required": [],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "duel": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/line"
+              }
+            },
+            "horde": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/line"
+              }
+            },
+            "practice": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/line"
+              }
+            },
+            "menu": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/line"
+              }
+            }
+          },
+          "minProperties": 1
+        },
+        "differs": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 200
+        },
+        "fill": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^(brawl|burst|reach|stick|grab)(\\.[a-zA-Z]+)+$"
+          }
+        }
+      },
+      "oneOf": [
+        {
+          "required": [
+            "press"
+          ]
+        },
+        {
+          "required": [
+            "controls"
+          ]
+        }
+      ]
+    },
+    "switch": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": [
+            "file",
+            "path"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "file": {
+              "type": "string",
+              "pattern": "^(data|ui/data)/[a-z0-9_/-]+\\.json$"
+            },
+            "path": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "is": {
+              "type": "boolean"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": [
+            "built",
+            "plan",
+            "what"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "built": {
+              "const": false
+            },
+            "plan": {
+              "enum": [
+                "must",
+                "if_time",
+                "after",
+                "asked"
+              ]
+            },
+            "what": {
+              "type": "string",
+              "minLength": 2,
+              "maxLength": 130
+            }
+          }
+        }
+      ]
+    }
+  }
+}
