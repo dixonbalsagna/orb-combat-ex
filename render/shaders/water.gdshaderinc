@@ -46,6 +46,7 @@ uniform float fall_body = 4.0;   // RenderLook.WATER_FALL_BODY: a sheet that fel
 uniform float fog_far = 12000.0;
 uniform vec4 foam : source_color = vec4(0.894, 0.925, 0.933, 0.92);   // RenderLook.WATER_FOAM (Art's sea accent)
 uniform vec2 water_line = vec2(1.5, 0.92);     // RenderLook.WATER_LINE: the waterline's width in pixels, its alpha
+uniform vec4 shore_line : source_color = vec4(0.894, 0.925, 0.933, 0.92);   // its colour: the foam's, and with run_calm RenderLook.RUN_CALM_SHORE (PlanetView._shore)
 uniform vec2 water_shallow = vec2(28.0, 0.28); // RenderLook.WATER_SHALLOW: the shallow band's depth, its share of the foam
 // The fill's drama (render/core/water_fill.gd; the clock is crater_now, the sim's time). The loops run to wf_n and
 // ww_n, uniforms, so the driver's compiler keeps one copy of each body.
@@ -263,7 +264,7 @@ void fragment() {
 	if (v_under < 0.5) {
 		// Art's waterline: a foam line where the land rises through the surface, a shallow band, hard edged.
 		if (v_depth < depth_px * water_line.x) {
-			c = foam.rgb;
+			c = shore_line.rgb;
 			a = water_line.y;
 		} else if (v_depth < water_shallow.x) {
 			c = mix(c, foam.rgb, water_shallow.y);

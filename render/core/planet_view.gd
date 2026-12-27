@@ -2555,6 +2555,7 @@ func _make_materials() -> void:
 	_tree_mat.set_shader_parameter("tone_light", RenderCoverMeshes.TONE_LIGHT)
 	_tree_mat.set_shader_parameter("tone_dark", RenderCoverMeshes.TONE_DARK)
 	_tree_mat.set_shader_parameter("char_col", RenderCoverMeshes.CHAR_COLOUR)
+	_tree_mat.set_shader_parameter("calm_wood", RenderLook.RUN_CALM_WOOD)
 	_town_mat.set_shader_parameter("town_cols", RenderLook.FAR_TOWN_COLS.map(func(h): return RenderLook.col(h)))
 	_town_mat.set_shader_parameter("town_row0", -RenderLook.Z_TERRAIN_BACK)   # the ground's mesh past the crater rows (ground_rows)
 	_town_mat.set_shader_parameter("town_row_k", 1.0 + RenderLook.ROW_GROWTH)
@@ -2637,6 +2638,7 @@ func _make_materials() -> void:
 	_water_mat.set_shader_parameter("fall_body", RenderLook.WATER_FALL_BODY)
 	_water_mat.set_shader_parameter("foam", RenderLook.WATER_FOAM)
 	_water_mat.set_shader_parameter("water_line", RenderLook.WATER_LINE)
+	_water_mat.set_shader_parameter("shore_line", _shore())
 	_water_mat.set_shader_parameter("water_shallow", RenderLook.WATER_SHALLOW)
 	_water_mat.set_shader_parameter("fill_t", Vector4(RenderLook.WATER_FILL_T.x, RenderLook.WATER_FILL_T.y, RenderLook.WATER_FILL_T.z, RenderLook.WATER_PILE))
 	_water_mat.set_shader_parameter("foam_band", RenderLook.WATER_FOAM_BAND)
@@ -2815,6 +2817,8 @@ func _calm_ground() -> void:
 	_terrain_mat.set_shader_parameter("calm_own", _run_own())
 	_terrain_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
 	_terrain_mat.set_shader_parameter("calm_crater", RenderLook.CALM_CRATER if _calm and calm_crater_on else 0.0)
+	if _tree_mat != null:
+		_tree_mat.set_shader_parameter("calm_pace", _pace_sent)
 	if _cover_mat != null:
 		_cover_mat.set_shader_parameter("calm_pace", _pace_sent)
 		_cover_mat.set_shader_parameter("calm_snow", RenderLook.CALM_SNOW if _calm and calm_snow_on else 0.0)
@@ -2850,19 +2854,27 @@ func set_run(part: float, mid: float, fall: float = 0.0, view: float = 0.0) -> v
 	_terrain_mat.set_shader_parameter("calm_run", v)
 
 
-## run_calm: the ground, the grass and the boulders on it go RenderLook.RUN_CALM (in a Pile-On RUN_CALM_PILE) of the way to their ground's middle tone, all the time or not at all. Not the trees. Sent only when it changes.
+## run_calm: the ground, the grass and the boulders on it go RenderLook.RUN_CALM (in a Pile-On RUN_CALM_PILE) of the way to their ground's middle tone, all the time or not at all. The trees are sent it too: their shader takes it for the wood of RenderCoverMeshes.CALM_WOODS alone. And the waterline is a softer one. Sent only when it changes.
 func set_pace(on: bool, pile: bool) -> void:
 	var v: Vector2 = (RenderLook.RUN_CALM_PILE if pile else RenderLook.RUN_CALM) if on else Vector2.ZERO
 	if _terrain_mat == null or v == _pace_sent:
 		return
 	_pace_sent = v
 	_terrain_mat.set_shader_parameter("calm_pace", v)
-	if _cover_mat != null:
-		_cover_mat.set_shader_parameter("calm_pace", v)
+	for m in [_cover_mat, _tree_mat]:
+		if m != null:
+			m.set_shader_parameter("calm_pace", v)
+	if _water_mat != null:
+		_water_mat.set_shader_parameter("shore_line", _shore())
 	house_calm = RenderLook.RUN_CALM_HOUSE if on and pile else 1.0
 	for m in [_bld_mat, _front_mat]:
 		if m != null:
 			m.set_shader_parameter("calm_house", house_calm)
+
+
+## The waterline's colour as it stands.
+func _shore() -> Color:
+	return RenderLook.RUN_CALM_SHORE if _pace_sent.x > 0.0 else RenderLook.WATER_FOAM
 
 
 ## calm_own as the ground's shader takes it: it multiplies y by calm_fall.

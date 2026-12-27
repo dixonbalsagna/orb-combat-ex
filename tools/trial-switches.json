@@ -328,7 +328,7 @@
     },
     {
       "id": "run_calm",
-      "what": "With Reduce flashing on (the default), the ground is calmer all the time and in every mode, a little more in a Pile-On: its light and dark patches, its craters and trenches, its grass and its boulders come nearer to one tone. Fighters, sky, houses and trees look as before.",
+      "what": "With Reduce flashing on (the default), the ground is calmer all the time and in every mode, a little more in a Pile-On: its light and dark patches, its craters and trenches, its grass and its boulders come nearer to one tone. Where water meets land the white line is pale blue, and tree trunks on the savanna are paler near the ground. Houses are a little darker in a Pile-On. Fighters, sky and all other trees look as before.",
       "owner": "Rendering (docs/rendering/pending/run-calm-always)",
       "needs": ["calm_town"],
       "file": "data/render/see-through.json",

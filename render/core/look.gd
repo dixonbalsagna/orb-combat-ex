@@ -806,11 +806,13 @@ const CALM_EARTH_STEP: float = 0.01      # ... its tone by this much a tick at m
 const CALM_COVER: float = 0.045
 ## ... and with run_calm (a trial row, which needs calm_town; docs/rendering/pending/run-calm-always) the ground, dug earth too, its grass and its boulders are a share of the way to their own ground's middle
 ## tone all the time, up or down, in brightness alone. Over were: a run through a Pile-On, a brawl over a trench, a hard throw and a shot in the desert, two who fight over bare rock. It came and went with each of
-## those at first, and there was always one more. Never the sky, a house, a tree or a body.
+## those at first, and there was always one more. Never the sky, a house, a tree or a body (but RUN_CALM_HOUSE, RUN_CALM_WOOD).
 ## The brighter a ground, the further apart its light and dark: sand's are twice as far as rock's or a wood's, so sand (RenderBiomeLook.SANDS) takes .y and all other ground .x, which leaves it more of its shape.
 const RUN_CALM := Vector2(0.54, 0.70)
 const RUN_CALM_PILE := Vector2(0.62, 0.70)   # in a Pile-On, for the whole match: from about 0.60 up a trench's floor is less than a tenth in brightness from the pale slope beside it, and bodies crossing there no longer count
 const RUN_CALM_HOUSE: float = 0.85        # ... and there a house keeps this much of its colour all match long, but for its lit panes: the fighters' dark clothes cross its pale walls
+const RUN_CALM_WOOD := Vector2(0.75, 0.45)   # in RenderCoverMeshes.CALM_WOODS a trunk and its branches go this part of their ground's own way, and lose this part of their colour on it: all the way it came out pink. Never a crown, or burnt wood
+const RUN_CALM_SHORE := Color(0.62, 0.73, 0.80, 0.92)   # the waterline with run_calm: a pale blue a step over the shallows. In WATER_FOAM's white it crossed whatever the view passed over at a shore
 const CALM_TALL := Vector2(120.0, 400.0)   # units over its foot: under x it stands against the ground, over y against the sky
 ## A still crater in front of the fighter plane quivered as the camera moved (Orb's playtest of 355e8646, 2026-12-15; docs/rendering/crater-quiver.md).
 ## Two fixes, each its own switch; both on since Orb's crater fix (2026-12-17, the EP's word):

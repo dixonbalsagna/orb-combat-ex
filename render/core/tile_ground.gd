@@ -308,6 +308,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))
 		water_mat.set_shader_parameter(k, pane.planet._terrain_mat.get_shader_parameter(k))
 	water_mat.set_shader_parameter("crater_now", S.T)
+	water_mat.set_shader_parameter("shore_line", pane.planet._water_mat.get_shader_parameter("shore_line"))   # run_calm's: with the ground's calm_pace, in the same frame
 	_water_marks(S, tk)
 	var held: bool = pause_still and host.paused and host.ticks > 0 and host.ticks == _paused_at
 	_paused_at = host.ticks if host.paused else -1

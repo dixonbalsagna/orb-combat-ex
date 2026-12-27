@@ -1679,6 +1679,14 @@ jobs:
           cat "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^FAIL one on one, with a hard throw' "$out"
+      - name: "... negative control (the trees get none and the waterline stays white, and both rows must fail; docs/rendering/pending/run-calm-shores)"
+        run: |
+          out="${RUNNER_TEMP}/run-calm-bare.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/run_calm_check.gd -- --bare > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
+          cat "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^FAIL the waterline is the soft one' "$out"
+          grep -qE '^FAIL the trees are sent it' "$out"
 
   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).

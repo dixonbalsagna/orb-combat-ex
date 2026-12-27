@@ -21,7 +21,8 @@ uniform float calm_snow = 0.0;   // B of the contrast knobs (RenderLook.CALM_SNO
 uniform vec3 calm_town = vec3(0.0);   // PlanetView._calm_cover, with Reduce flashing on while the view moves fast: how much what stands behind the fighters' line (x) and in front (y) comes down toward one tone: the ground's (z, before the world's light) low down, midway from there to the sky's high up, and never brighter than the ground's
 uniform vec2 calm_tall = vec2(120.0, 400.0);   // RenderLook.CALM_TALL: ... low down, and high up
 uniform float calm_cover = 0.045;   // RenderLook.CALM_COVER: ... to this over it in luminance at most
-uniform vec2 calm_pace = vec2(0.0);   // run_calm: how far what is low goes toward its ground's middle tone, up or down; y: on sand (PlanetView.set_pace); never a tree
+uniform vec2 calm_pace = vec2(0.0);   // run_calm: how far what is low goes toward its ground's middle tone, up or down; y: on sand (PlanetView.set_pace); of a tree only calm_wood
+uniform vec2 calm_wood = vec2(0.75, 0.45);   // RenderLook.RUN_CALM_WOOD: the wood of RenderCoverMeshes.CALM_WOODS goes x of that way, and loses y of its colour on it
 uniform float prop_sink = 0.0;     // RenderProps.FOOT_SINK: how far a prop's foot may sink on a slope, a share of its height
 
 varying vec3 v_col;
@@ -30,6 +31,7 @@ varying float v_wz;
 varying float v_up;     // the shape's height share here (Art's frame: 0 at the foot, 1 at the top)
 varying float v_calm;   // ... that tone
 varying vec2 v_pace;   // calm_pace here: how far, and that tone
+varying float v_wood;   // ... and how much of its colour it loses on the way: wood alone
 varying float v_burn;   // a burning tree's burn step; 0 for the cover
 
 void vertex() {
@@ -73,8 +75,12 @@ void vertex() {
 		}
 	}
 	v_pace = vec2(0.0);
-	if (calm_pace.x > 0.0 && COLOR.a > 0.5) {   // no tree (RenderCoverMeshes.TREES), and none of it high up, against the sky
+	v_wood = 0.0;
+	bool wood = COLOR.a > 0.1 && COLOR.a < 0.5;   // RenderCoverMeshes.WOOD_MARK
+	if (calm_pace.x > 0.0 && (COLOR.a > 0.5 || wood)) {   // no other tree, and none of it high up, against the sky
 		v_pace = vec2(mix(calm_pace.x, calm_pace.y, texelFetch(biome_pal, ivec2(b, 11), 0).b) * (1.0 - smoothstep(calm_tall.x, calm_tall.y, v_up * length(MODEL_MATRIX[1].xyz))), dot(texelFetch(biome_pal, ivec2(b, 1), 0).rgb * wl_mul, vec3(0.2126, 0.7152, 0.0722)));
+		v_wood = wood ? v_pace.x * calm_wood.y : 0.0;
+		v_pace.x *= wood ? calm_wood.x : 1.0;
 	}
 	v_calm = 0.0;
 	if (calm_town.x + calm_town.y > 0.0) {
@@ -89,16 +95,18 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = (v_burn > 0.0 && v_up > 1.0 - v_burn) ? char_col.rgb : v_col;   // a hard line: no gradient
+	bool burnt = v_burn > 0.0 && v_up > 1.0 - v_burn;
+	vec3 c = burnt ? char_col.rgb : v_col;   // a hard line: no gradient
 	c = c * wl_mul + wl_add;
 	float calm_k = mix(calm_town.x, calm_town.y, smoothstep(0.0, 250.0, v_wz));
 	if (calm_k > 0.0) {   // light and dark closer together; the hue kept
 		float calm_y = dot(c, vec3(0.2126, 0.7152, 0.0722));
 		c *= mix(calm_y, calm_near(calm_y, v_calm, calm_cover), calm_k) / max(calm_y, 0.004);
 	}
-	if (v_pace.x > 0.0) {
+	if (v_pace.x > 0.0 && !burnt) {
 		float calm_py = dot(c, vec3(0.2126, 0.7152, 0.0722));
 		c *= mix(calm_py, mix(v_pace.y, v_calm, calm_k), v_pace.x) / max(calm_py, 0.004);   // (v_calm: the tone of a fast view's own calm)
+		c = mix(c, vec3(dot(c, vec3(0.2126, 0.7152, 0.0722))), v_wood);
 	}
 	ALBEDO = haze_ground(c, v_view, -v_wz, fog_far);
 }

@@ -107,6 +107,8 @@ const DRAW_H := {
 }
 
 const TREES: Array = ["palm", "tree", "acacia", "fir", "jungletree", "mangrove", "spruce"]   # a vertex's COLOR.a is 0 in these: run_calm leaves a tree as it is (cover.gdshaderinc's calm_pace)
+const CALM_WOODS: Array = ["acacia"]   # ... but the wood of these, dark on the savanna's pale ground: there it is WOOD_MARK, and run_calm takes it along (RenderLook.RUN_CALM_WOOD). Not a palm: it is seen against the dark hill behind the beach
+const WOOD_MARK: float = 0.25
 
 static var _meshes: Dictionary = {}   # kind -> [clean, charred] ArrayMesh (the same mesh twice when burning changes nothing)
 static var _tris: Dictionary = {}     # kind -> Vector2i(clean, charred) triangles
@@ -224,16 +226,17 @@ static func _built(kind: String) -> bool:
 			hi = maxf(hi, p.y)
 	var e: float = maxf(hi - lo, 0.001)
 	var tree: bool = TREES.has(kind)
-	var m: ArrayMesh = _finish(clean, lo, e, tree)
+	var wood: float = WOOD_MARK if CALM_WOODS.has(kind) else 0.0
+	var m: ArrayMesh = _finish(clean, lo, e, tree, wood)
 	var same: bool = clean.pos == burned.pos and clean.paints == burned.paints
-	_meshes[kind] = [m, m if same else _finish(burned, lo, e, tree)]
+	_meshes[kind] = [m, m if same else _finish(burned, lo, e, tree, wood)]
 	_tris[kind] = Vector2i(clean.tris, burned.tris)
 	_fit[kind] = Vector2(e / h, -lo / e)
 	return true
 
 
 ## The drawn shape as a mesh in the kind's frame: y from lo becomes 0, and a height of e becomes 1.
-static func _finish(b: _Build, lo: float, e: float, tree: bool = false) -> ArrayMesh:
+static func _finish(b: _Build, lo: float, e: float, tree: bool = false, wood: float = 0.0) -> ArrayMesh:
 	var m := ArrayMesh.new()
 	var n: int = b.pos.size()
 	if n == 0:
@@ -250,7 +253,7 @@ static func _finish(b: _Build, lo: float, e: float, tree: bool = false) -> Array
 		verts[i] = Vector3(p.x / e, (p.y - lo) / e, p.z * LAYER_Z)
 		nrms[i] = Vector3(0.0, 0.0, 1.0)
 		var fixed: bool = k.x >= float(SLOTS)
-		cols[i] = Color((k.x - (float(SLOTS) if fixed else 0.0) + 0.5) / float(SLOTS), 0.5 + 0.5 * clampf(k.y, -1.0, 1.0), 1.0 if fixed else 0.0, 0.0 if tree else 1.0)
+		cols[i] = Color((k.x - (float(SLOTS) if fixed else 0.0) + 0.5) / float(SLOTS), 0.5 + 0.5 * clampf(k.y, -1.0, 1.0), 1.0 if fixed else 0.0, (wood if int(k.x) == TRUNK else 0.0) if tree else 1.0)
 	var arrays: Array = []
 	arrays.resize(Mesh.ARRAY_MAX)
 	arrays[Mesh.ARRAY_VERTEX] = verts
