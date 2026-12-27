@@ -20,6 +20,8 @@ const LIFT: float = 0.03
 const SINK: float = 0.06    # ... and nothing gets darker by more than this a tick, but for pale ground under a throw from a still view (as without the calm)
 const FASTISH: float = 0.2    # a view this calm was fast already when he was sent
 const NIGHT_TICKS: int = 1500
+const NIGHT_HITS: int = 2      # somebody sent into a view that is fast already, at least this often in the night town, or the rows about it have nothing to judge
+const NIGHT_SEEDS: Array = [1, 2, 3, 4]   # its matches: how often one has such a send turns on how the fight goes, so another is played, and judged too, until there have been NIGHT_HITS
 
 var t_at := {}          # pane -> [tick, cam x, calm]
 var t_fast: int = 0
@@ -222,10 +224,10 @@ func _pile_in(S: SimState, seat: int) -> SimIntent:
 
 
 ## Half a minute of a pile-on for two in a town at night, at tier 4: Tools' night town, where the crowd is sent flying again and again.
-func _night() -> void:
+func _night(sd: int) -> void:
 	var how: Dictionary = WorldDefault.apply({"horde": true, "v2": [true, true], "assists": [[], []], "aiLevel": "medium"}, 1, true)
 	how.merge({"planet": int(opt.planet), "touch": 3, "startTier": 4}, true)
-	main.start_match(1, {"p1": false, "p2": false}, how)
+	main.start_match(sd, {"p1": false, "p2": false}, how)
 	while main.host.loading():
 		main.frame(1.0 / 60.0)
 	for k in SkyDrive.keys:
@@ -283,8 +285,11 @@ func _run() -> void:
 	_begin(int(opt.seed))
 	for k in range(4):
 		_in_flight(k)
-	_night()
-	ok = _hits(2, 2) and ok
+	for sd in NIGHT_SEEDS:
+		_night(int(sd))
+		if int(e_hits.get("the night town", 0)) >= NIGHT_HITS:
+			break
+	ok = _hits(2, NIGHT_HITS) and ok
 	for k in ["ground", "walls", "windows", "trees"]:
 		var u: Array = e_up.get(k, [0.0, "none"])
 		var d: Array = e_down.get(k, [0.0, "none"])
