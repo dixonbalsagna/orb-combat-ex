@@ -800,6 +800,8 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/finish_check.gd'
       - name: 'Held X (Pile-On: X kept down is one on one''s burst at the same enemy, its pace, worth and every stop; it never breaks one sooner than a slow mash and never finishes one; the switch off is one blow; with its negative controls inside; Combat)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/held_check.gd'
+      - name: 'Body hits (Pile-On: what a sent body does to another it touches: who is hit, from what speed, broken, knocked, pushed or sent on, never a player, and a send into a building still gets there; each touch staged; Encounter, about 2 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/body_hit_check.gd'
 
   # Split from godot-parity-b and godot-sim on 2026-12-12.
   godot-states:

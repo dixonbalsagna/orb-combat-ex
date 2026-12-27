@@ -1016,6 +1016,10 @@
       "schema": "fight-meet.schema.json"
     },
     {
+      "match": "data/fight/bodyhit.json",
+      "schema": "fight-bodyhit.schema.json"
+    },
+    {
       "match": "data/fight/words.json",
       "schema": "fight-words.schema.json"
     }

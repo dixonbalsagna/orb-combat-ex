@@ -829,7 +829,7 @@ static func _sendV(v: float, rise: float, hx: float) -> PackedFloat64Array:
 ## a light or a medium sends it by the send table (the stick up at stickUpRiseDeg, down at stickDownRiseDeg); a heavy is the planner's launch (the
 ## wall slam and the ladder as a heavy fall's), and its juggle starts at its first catch. The first landing bounces bounceBh. It throws nothing,
 ## guards nothing and leaves the pack's count; its place refills (a flight slot takes it, as a sent body). It's counted felled only when down.
-static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: PackedFloat64Array = PackedFloat64Array(), cause: String = "blow", stage: int = 0) -> void:
+static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: PackedFloat64Array = PackedFloat64Array(), cause: String = "blow", stage: int = 0, speed: float = 0.0) -> void:
 	var k: int = S.fighters.find(M)
 	if M.out or M.hd.phase == 6 or M.hd.phase == 8:
 		return
@@ -868,7 +868,7 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 		var v: PackedFloat64Array
 		if along.size() == 2:
 			var hv: Dictionary = c.send.heavy   # a beam's break (section 5): along its line, at a heavy send's speed
-			var asp: float = _sendSpeed(float(hv.bh), float(hv.riseDeg))
+			var asp: float = speed if speed > 0.0 else _sendSpeed(float(hv.bh), float(hv.riseDeg))   # (speed: another sent body's hit gives its own, DirBodyHits)
 			v = PackedFloat64Array([asp * along[0], asp * along[1]])
 			rise = 0.0
 		elif w == 1 and M.y <= SimFighter.floorFor(S, M, M.x, M.z) + float(_c().knock.standBh) * DirBands.BH:
@@ -1200,16 +1200,21 @@ static func _knock(S: SimState, A, M, w: int, kd: int) -> void:
 	var vx: float = hx * SimDetMath.cos(a)
 	var vy: float = SimDetMath.sin(a)
 	var d: float = float(c.bh[WEIGHT[w]]) * DirBands.BH
+	_slideTo(S, M, vx, vy, d, float(c.ticks[WEIGHT[w]]))
+	SimFx.cue(S, M, "horde_knock", WEIGHT[w], SimHorde.KINDS[M.hd.kind])
+
+
+## M slides d units along the unit way (vx, vy) over `ticks`: a point rush, a send (the walls' stop at a face applies).
+static func _slideTo(S: SimState, M, vx: float, vy: float, d: float, ticks: float) -> void:
 	var r := SimState.Rush.new()
 	r.px = SimWrap.wrap(M.x + vx * d)
 	r.py = maxf(M.y + vy * d, SimFighter.floorFor(S, M, r.px, M.z))
 	r.pz = M.z
-	r.end = S.T + float(c.ticks[WEIGHT[w]]) * SimConst.DT   # (with the walls: a send, so DirWalls.stopShort here, once both are in)
+	r.end = S.T + ticks * SimConst.DT   # (with the walls: a send, so DirWalls.stopShort here, once both are in)
 	r.send = true
 	M.rush = r
 	M.vx = 0.0
 	M.vy = 0.0
-	SimFx.cue(S, M, "horde_knock", WEIGHT[w], SimHorde.KINDS[M.hd.kind])
 
 
 ## The right stick's direction of the press being made, plus 1; 0 a face press.

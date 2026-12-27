@@ -298441,6 +298441,83 @@
       }
     },
     {
+      "id": "fight-bodyhit-valid",
+      "schema": "fight-bodyhit.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/bodyhit.json",
+          "set": {
+            "/schema": "fight.bodyhit/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-bodyhit-key-required-enabled",
+      "schema": "fight-bodyhit.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/bodyhit.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-bodyhit-bounce-high",
+      "schema": "fight-bodyhit.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/bodyhit.json",
+          "set": {
+            "/bounce": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/bounce"
+      }
+    },
+    {
+      "id": "fight-bodyhit-weight-kind-missing",
+      "schema": "fight-bodyhit.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/bodyhit.json",
+          "del": [
+            "/weight/bruiser"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/weight"
+      }
+    },
+    {
+      "id": "fight-bodyhit-stray-key",
+      "schema": "fight-bodyhit.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/bodyhit.json",
+          "set": {
+            "/stray": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/stray"
+      }
+    },
+    {
       "id": "fight-meet-valid",
       "schema": "fight-meet.schema.json",
       "mutate": [

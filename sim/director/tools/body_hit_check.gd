@@ -1,0 +1,433 @@
+extends SceneTree
+## What a sent body's touch does to the pack (docs/director/body-hits.md; sim/director/body_hits.gd; data/fight/bodyhit.json). Each row stages one
+## touch and calls DirBodyHits.bodyHit as Simulation's contact does; the contact itself, whole flights and "off is the same match" are Simulation's rows.
+##   godot --headless --path . --script res://sim/director/tools/body_hit_check.gd [-- --only=who,speed,...]
+## Ends on the verdict line.
+
+const BH: float = 75.0
+const PLAYS: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "juggle": true, "hordeFlight": true, "power": true, "meet": true, "walls": false, "v2": [true, true]}
+const FODDER: int = 1
+const BRUISER: int = 2
+const SPEEDSTER: int = 3
+
+var failed: int = 0
+var checks: int = 0
+var _base: Dictionary = {}
+var _flights: bool = true   # the pack's flight slots, on as Orb plays it
+var _town: bool = false     # bodies meet buildings, the front row included (the row "arrives")
+var _at: float = -1.0       # where the fight stands; -1 where the match put the first player
+
+
+func _init() -> void:
+	DirFinish.force = 1
+	var only: Array = []
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--only="):
+			only = Array(a.substr(7).split(","))
+	for r in [["who", _who], ["speed", _speed], ["worth", _worth], ["broken", _broken], ["knocked", _knocked], ["pushed", _pushed], ["arriving", _arriving], ["skid", _skid], ["sentOn", _sentOn], ["turned", _turned], ["said", _said], ["arrives", _arrives], ["again", _again]]:
+		if only.is_empty() or only.has(r[0]):
+			print("-- " + r[0])
+			(r[1] as Callable).call()
+	DirFinish.force = -1
+	print("BODY HITS: %d check(s) failed of %d" % [failed, checks])
+	quit(1 if failed > 0 or checks == 0 else 0)
+
+
+func _ok(good: bool, what: String) -> void:
+	checks += 1
+	print(("ok    " if good else "FAIL  ") + what)
+	if not good:
+		failed += 1
+
+
+## Two players apart from the fight, a beaten body sent by seat `by` at (x, h) flying at (vx, vy), and an enemy `dx`, `dy` body heights from it. {S, M, T, t}.
+func _scene(kind: int = FODDER, worth: float = 6.0, phase: int = 2, h: float = 6.0, dx: float = 0.7, dy: float = 0.0, by: int = 0, sent: int = FODDER) -> Dictionary:
+	var bk: String = "%s %s" % [_flights, _town]
+	if not _base.has(bk):
+		var B := SimCore.createSim()
+		SimCore.newMatch(B, 21, {"p1": false, "p2": false}, PLAYS.merged({"hordeFlight": _flights, "walls": _town}, true))
+		for _t in range(40):
+			SimCore.step(B, [SimIntent.new(), SimIntent.new(), null, null, null])
+		_base[bk] = [B, NetSnapshot.take(B)]
+	var S: SimState = _base[bk][0]
+	NetSnapshot.restore(S, _base[bk][1])
+	var R = S.horde
+	R.rest = 0
+	R.wave = maxi(R.wave, 1)
+	R.mix = PackedInt32Array([0, 0, 0])
+	R.up = 2
+	for k in range(SimHorde.seats, S.fighters.size()):
+		if not S.fighters[k].out:
+			DirHorde._away(S, k, "check")
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		S.fighters[k].hd.t = S.tick + 1000000   # no place refills
+	R.up = 2
+	if _at >= 0.0:
+		S.fighters[0].x = _at
+	var x: float = S.fighters[0].x
+	S.fighters[1].x = SimWrap.wrap(x + 6.0 * BH if _at < 0.0 else x + 60000.0)
+	var gap: float = 3.0 if _at < 0.0 else 1.2
+	var m: int = _put(S, 0, sent, 1.0, 5, x + gap * BH, h)
+	DirHorde._break(S, S.fighters[by], S.fighters[m], 2, 0)
+	for k in range(SimHorde.placeEnd(), S.fighters.size()):
+		if DirHorde.broken(S.fighters[k]):
+			m = k
+	var M = S.fighters[m]
+	M.x = SimWrap.wrap(x + gap * BH)
+	M.y = SimFighter.floorFor(S, M, M.x, M.z) + h * BH
+	S.fighters[0].y = maxf(M.y, SimFighter.floorFor(S, S.fighters[0], x, 0.0)) if _at >= 0.0 else S.fighters[0].y
+	var t: int = _put(S, 1, kind, worth, phase, x + (gap + dx) * BH, h + dy)
+	if h > 0.0:
+		S.fighters[t].y = M.y + dy * BH   # (level with the sent body, whatever the ground does under the two)
+	S.out.fx.clear()
+	return {"S": S, "M": M, "T": S.fighters[t], "t": t, "m": m}
+
+
+func _put(S: SimState, place: int, kind: int, worth: float, phase: int, x: float, h: float) -> int:
+	var k: int = SimHorde.seats + place
+	SimHorde.fresh(S, k, String(SimHorde.packCfg(kind).fighter), SimWrap.wrap(x), 0.0)
+	var f = S.fighters[k]
+	f.out = false
+	SimHorde.clearBody(f.hd)
+	f.hd.kind = kind
+	f.hd.worth = worth
+	f.hd.phase = phase
+	f.hd.t = S.tick + 40
+	f.y = SimFighter.floorFor(S, f, f.x, f.z) + h * BH
+	S.horde.mark[k] = 0
+	if phase == 3:   # winding up: a lane and a blow on its way
+		f.hd.at = S.tick + 9
+		f.hd.ln = 0
+		S.horde.lane[0] = S.tick + 1000000
+	return k
+
+
+## The sent body flies to the right at `speed` and touches the other, whose centre lies `deg` degrees over its way. The push is the
+## core's sum: along the sent body's way, by both weights. Whether it was a hit; the speed the struck one should be given is in `gave`.
+var gave: float = 0.0
+func _touch(c: Dictionary, speed: float, deg: float = 0.0, T = null) -> bool:
+	if T == null:
+		T = c.T
+	c.M.vx = speed
+	c.M.vy = 0.0
+	var mm: float = DirBodyHits.weight(c.M)
+	var a: float = deg_to_rad(deg)
+	var push: float = (1.0 + float(DirBodyHits.data().bounce)) * mm / (mm + DirBodyHits.weight(T)) * minf(speed, float(DirBodyHits.data().most))
+	var line := PackedFloat64Array([60.0 * cos(a), 60.0 * sin(a)])
+	gave = push * DirBodyHits.square(c.M, T, line)
+	return DirBodyHits.bodyHit(c.S, c.M, T, PackedFloat64Array([push, 0.0]), line)
+
+
+func _cues(S: SimState) -> Array:
+	return S.out.fx.filter(func(e): return e.type == "cue").map(func(e): return String(e.kind))
+
+
+func _hash(S: SimState) -> String:
+	return str(SimHash.stateHash(S))
+
+
+func _play(S: SimState, n: int, until: Callable = Callable()) -> void:
+	for _t in range(n):
+		if until.is_valid() and until.call():
+			break
+		SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+
+
+func _who() -> void:
+	var c := _scene()
+	var S: SimState = c.S
+	c.M.vx = 2500.0
+	c.M.vy = 0.0
+	var h0: String = _hash(S)
+	for s in range(2):
+		_ok(not _touch(c, 2500.0, 0.0, S.fighters[s]), "a player is never hit: %s (%s)" % [["the sender", "the partner"][s], DirBodyHits.last])
+	_ok(_hash(S) == h0, "and nothing about the match changes")
+	c.T.out = true
+	_ok(not _touch(c, 2500.0), "one that's away isn't hit (%s)" % DirBodyHits.last)
+	c = _scene()
+	c.T.hd.phase = 6
+	_ok(not _touch(c, 2500.0), "one already finished isn't hit (%s)" % DirBodyHits.last)
+	c = _scene()
+	c.S.fighters[0].out = true
+	_ok(not _touch(c, 2500.0), "with its sender gone it hits nobody (%s)" % DirBodyHits.last)
+	for ph in [2, 3, 4, 5]:
+		c = _scene(FODDER, 99.0, ph)
+		_ok(_touch(c, 2100.0), "one that's %s is hit" % ["waiting", "winding up", "open after a swing", "reeling"][ph - 2])
+
+
+func _speed() -> void:
+	for k in [FODDER, BRUISER, SPEEDSTER]:
+		var c := _scene(k, 99.0)
+		_ok(not _touch(c, 895.0) and _touch(c, 905.0), "a %s: nothing at 895 units a second, a hit at 905" % SimHorde.KINDS[k])
+	var q := _scene(FODDER, 99.0)
+	q.M.vx = 2000.0
+	q.M.vy = 0.0
+	for r in [[60.0, 0.0, 1.0], [30.0, 51.9615, 0.5], [0.0, 60.0, 0.0], [-10.0, 59.0, 0.0]]:
+		_ok(absf(DirBodyHits.square(q.M, q.T, PackedFloat64Array([r[0], r[1]])) - float(r[2])) < 1e-4, "a touch with the other's centre at (%.0f, %.0f) is %.1f square" % r)
+	_ok(DirBodyHits.sender(q.M) == 0 and DirBodyHits.sender(q.T) == -1 and DirBodyHits.sender(q.S.fighters[0]) == -1, "the sent body names its sender; one nobody sent, or a player, names nobody")
+	var d := _scene(FODDER, 99.0)
+	d.T.vx = 450.0
+	_ok(not _touch(d, 1300.0), "one flying the same way counts by how fast they close: nothing at 1,300 behind one at 450")
+	d.T.vx = -450.0
+	_ok(_touch(d, 600.0), "and a hit at 600 against one coming on at 450")
+
+
+## [who is sent, who is struck, the sent one's speed, the toughness it takes]: Combat's table, docs/combat/body-hit-numbers.md.
+func _worth() -> void:
+	for r in [[FODDER, FODDER, 1500.0, 6.0], [FODDER, FODDER, 2100.0, 8.4], [FODDER, BRUISER, 2100.0, 5.6], [BRUISER, FODDER, 1500.0, 8.0], [BRUISER, FODDER, 3000.0, 12.0], [SPEEDSTER, SPEEDSTER, 1500.0, 6.0]]:
+		var c := _scene(int(r[1]), 99.0, 2, 6.0, 0.7, 0.0, 0, int(r[0]))
+		_touch(c, float(r[2]))
+		_ok(absf(99.0 - c.T.hd.worth - float(r[3])) < 0.01, "a %s into a %s at %.0f takes %.1f (%.2f)" % [SimHorde.KINDS[int(r[0])], SimHorde.KINDS[int(r[1])], r[2], r[3], 99.0 - c.T.hd.worth])
+
+
+func _broken() -> void:
+	var c := _scene(FODDER, 6.0, 3)
+	var S: SimState = c.S
+	var T = c.T
+	var f0: int = S.horde.felled
+	_ok(_touch(c, 2400.0) and DirBodyHits.last == "broken", "toughness gone: it breaks open (%s)" % DirBodyHits.last)
+	_ok(DirHorde.broken(T) and T.state == "juggled", "and it's in the air, beaten")
+	_ok(absf(sqrt(T.jug.vx * T.jug.vx + T.jug.vy * T.jug.vy) - gave) < 1.0, "at the speed the hit gave it (%.0f of %.0f)" % [sqrt(T.jug.vx * T.jug.vx + T.jug.vy * T.jug.vy), gave])
+	_ok(S.fighters.find(T) >= SimHorde.placeEnd(), "in a flight slot, so its place refills")
+	_ok(int(S.horde.lane[0]) < S.tick + 1000000, "the swing it had started is off and its lane is free")
+	_ok(DirHorde._tg(T, DirHorde.T_JA) == 1, "it counts for the player who sent the first body")
+	var e = S.out.fx.filter(func(q): return q.type == "cue" and q.kind == "horde_break")
+	_ok(e.size() == 1 and String(e[0].cause) == "body" and int(e[0].attacker) == 0, "horde_break says a body did it, and whose")
+	_ok(S.horde.felled == f0, "it isn't counted felled yet")
+	_play(S, 600, func(): return S.horde.felled >= f0 + 2)
+	_ok(S.horde.felled == f0 + 2, "both are counted once, when they're down (%d)" % (S.horde.felled - f0))
+	c = _scene(FODDER, 6.0, 2, 6.0, 0.7, 0.0, 1)
+	_touch(c, 2400.0)
+	_ok(DirHorde._tg(c.T, DirHorde.T_JA) == 2, "sent by the partner, it counts for the partner")
+	_flights = false
+	c = _scene()
+	S = c.S
+	f0 = S.horde.felled
+	_touch(c, 2400.0)
+	_ok(DirHorde.broken(c.T) and S.fighters[c.t] == c.T, "with no flight slots it flies in its own place")
+	_play(S, 600, func(): return S.horde.felled >= f0 + 2)
+	_ok(S.horde.felled == f0 + 2, "and both are counted once all the same (%d)" % (S.horde.felled - f0))
+	_flights = true
+
+
+func _knocked() -> void:
+	for r in [[1300.0, 1.39], [2100.0, 2.0]]:   # the slide: from the speed it's given to nothing over 16 ticks, from 15 bh a second at most
+		var c := _scene(FODDER, 40.0, 3)
+		var S: SimState = c.S
+		var x0: float = c.T.x
+		var y0: float = c.T.y
+		_ok(_touch(c, float(r[0])) and DirBodyHits.last == "knocked", "toughness left: knocked (%s, given %.1f body heights a second)" % [DirBodyHits.last, gave / BH])
+		_ok(c.T.hd.phase == 5 and c.T.hd.at == 0 and c.T.hd.ln == -1 and int(S.horde.lane[0]) < S.tick + 1000000, "it reels, its swing is off and its lane is free")
+		_ok(_cues(S).has("horde_knock"), "horde_knock is said")
+		var end: int = c.T.hd.t
+		_play(S, end - S.tick - 1)
+		var d: float = sqrt(pow(SimWrap.sdx(x0, c.T.x), 2.0) + pow(c.T.y - y0, 2.0)) / BH
+		_ok(absf(d - float(r[1])) < 0.15, "it slid %.2f body heights (%.2f)" % [d, r[1]])
+		_play(S, 3)
+		_ok(c.T.hd.phase != 5, "and it's back in the fight when the reel is over")
+
+
+func _pushed() -> void:
+	var c := _scene(BRUISER, 20.0, 3)
+	var at: int = c.T.hd.at
+	_ok(_touch(c, 905.0) and DirBodyHits.last == "pushed", "a big one given under 5 body heights a second is only pushed (%s, %.1f)" % [DirBodyHits.last, gave / BH])
+	_ok(c.T.hd.phase == 3 and c.T.hd.at == at and c.T.rush == null and c.T.hd.worth < 20.0, "its swing still comes from where it stands, and its toughness went down (%.1f)" % c.T.hd.worth)
+	_ok(_cues(c.S).has("horde_shrug"), "horde_shrug is said")
+	c = _scene(BRUISER, 20.0, 3)
+	_touch(c, 950.0)
+	_ok(DirBodyHits.last == "knocked" and c.T.hd.at == 0, "given 5 it reels, and its swing is off (%s, %.1f)" % [DirBodyHits.last, gave / BH])
+	c = _scene(FODDER, 20.0, 3)
+	_touch(c, 1000.0, 60.0)
+	_ok(DirBodyHits.last == "pushed" and c.T.hd.at != 0, "a small one that's only grazed is pushed too (%s, %.1f)" % [DirBodyHits.last, gave / BH])
+	c = _scene(FODDER, 20.0, 2)
+	var x0: float = c.T.x
+	_touch(c, 1000.0, 60.0)
+	_ok(c.T.hd.phase == 2 and c.T.rush != null and absf(SimWrap.sdx(x0, c.T.rush.px)) > 10.0, "one that's waiting gives way a little, and stays in the fight")
+	c = _scene(BRUISER, 1.0, 3)
+	_touch(c, 905.0)
+	_ok(DirBodyHits.last == "broken", "one with too little toughness left breaks all the same (%s)" % DirBodyHits.last)
+
+
+func _arriving() -> void:
+	var c := _scene(FODDER, 20.0, 1)
+	_ok(_touch(c, 2100.0) and c.T.hd.phase == 1 and c.T.hd.worth < 20.0, "one still on its way in is hurt and comes on")
+	c = _scene(FODDER, 2.0, 1)
+	_touch(c, 2100.0)
+	_ok(DirHorde.broken(c.T), "or breaks, with its toughness gone")
+
+
+func _skid() -> void:
+	var c := _scene(FODDER, 6.0, 2, 0.0, 0.7, 0.5)
+	c.M.slide = 1.0
+	_ok(not _touch(c, 295.0), "along the ground: nothing at 295 units a second (%s)" % DirBodyHits.last)
+	_ok(_touch(c, 305.0) and DirBodyHits.last == "broken", "at 305 it takes a heavy's toughness: a fresh small enemy breaks (%s)" % DirBodyHits.last)
+	var deg: float = rad_to_deg(atan2(c.T.jug.vy, absf(c.T.jug.vx))) if c.T.jug != null else 0.0
+	_ok(absf(deg - 75.0) < 0.5, "and pops up, at %.0f degrees" % deg)
+	c = _scene(FODDER, 20.0, 2, 0.0, 0.7, 0.5)
+	c.M.slide = 1.0
+	_touch(c, 400.0)
+	_ok(DirBodyHits.last == "knocked" and absf(c.T.hd.worth - 14.0) < 1e-6, "with toughness left it's knocked aside, for 6 (%s, %.1f)" % [DirBodyHits.last, 20.0 - c.T.hd.worth])
+	c = _scene(FODDER, 6.0, 2, 0.0, 0.3, 1.1)
+	c.M.slide = 1.0
+	_ok(not _touch(c, 1200.0), "one over a body height up isn't touched (%s)" % DirBodyHits.last)
+
+
+func _sentOn() -> void:
+	var c := _scene(FODDER, 1.0, 5)
+	var S: SimState = c.S
+	DirHorde._break(S, S.fighters[1], c.T, 2, 0)
+	SimJuggle.send(S, c.T, -100.0, 200.0)
+	DirHorde._ts(c.T, DirHorde.T_JH, 3)
+	var v0 := Vector2(c.T.vx, c.T.vy)
+	_ok(_touch(c, 1500.0) and DirBodyHits.last == "sent on", "a beaten one in the air is sent on (%s)" % DirBodyHits.last)
+	_ok((Vector2(c.T.jug.vx, c.T.jug.vy) - v0 - Vector2(gave, 0.0)).length() < 1.0, "by the push on top of its own way")
+	_ok(DirHorde._tg(c.T, DirHorde.T_JH) == 3, "it isn't one of its six blows")
+	_ok(DirHorde._tg(c.T, DirHorde.T_JA) == 1, "it counts for whoever sent the body that hit it")
+	c = _scene(FODDER, 1.0, 5)
+	DirHorde._break(c.S, c.S.fighters[1], c.T, 2, 0)
+	c.T.vx = 1500.0
+	_touch(c, 3000.0)
+	_ok(absf(Vector2(c.T.jug.vx, c.T.jug.vy).length() - 2500.0) < 1.0, "and never faster than 2,500 (%.0f)" % Vector2(c.T.jug.vx, c.T.jug.vy).length())
+	c = _scene(FODDER, 1.0, 5)
+	DirHorde._break(c.S, c.S.fighters[1], c.T, 2, 0)
+	c.T.jug.phase = SimJuggle.GROUND
+	_ok(not _touch(c, 1500.0), "one lying on the ground isn't hit (%s)" % DirBodyHits.last)
+	c = _scene(FODDER, 1.0, 5)
+	DirHorde._break(c.S, c.S.fighters[1], c.T, 2, 0)
+	DirHorde._ts(c.T, DirHorde.T_JC, 2)
+	_ok(not _touch(c, 1500.0), "nor one waiting for a slam already pressed (%s)" % DirBodyHits.last)
+	c = _scene(FODDER, 1.0, 5)
+	DirHorde._break(c.S, c.S.fighters[1], c.T, 2, 0)
+	DirHorde._ts(c.T, DirFinish.F_HE, S.tick + 8)
+	_ok(not _touch(c, 1500.0), "nor one held still by a finish about to send it (%s)" % DirBodyHits.last)
+	DirHorde._ts(c.T, DirFinish.F_HE, 0)
+	c.T.state = "launched"
+	DirHorde._ts(c.T, DirHorde.T_JSP, 1)
+	_ok(not _touch(c, 1500.0), "nor one on its own way into a building (%s)" % DirBodyHits.last)
+
+
+func _turned() -> void:
+	for r in [[0.0, 0.0], [20.0, 20.0], [50.0, 30.0], [-50.0, -30.0]]:
+		var c := _scene(FODDER, 1.0)
+		_touch(c, 2400.0, float(r[0]))
+		var deg: float = rad_to_deg(atan2(c.T.jug.vy, c.T.jug.vx))
+		_ok(absf(deg - float(r[1])) < 0.1 and absf(Vector2(c.T.jug.vx, c.T.jug.vy).length() - gave) < 1.0, "touched %.0f degrees off its way, it leaves at %.1f, no slower" % [r[0], deg])
+	var g := _scene(FODDER, 1.0, 2, 0.0, 0.7, 0.0)
+	_touch(g, 2400.0)
+	_ok(absf(rad_to_deg(atan2(g.T.jug.vy, absf(g.T.jug.vx))) - 20.0) < 0.1, "one standing on the ground leaves 20 degrees up")
+
+
+## The struck body's damage, for Audio and the views: a landing's kind, so no fist is heard over the thud.
+func _said() -> void:
+	var c := _scene(FODDER, 20.0, 3)
+	var draws: int = c.S.rng.a
+	_touch(c, 1500.0)
+	var e: Array = c.S.out.fx.filter(func(q): return q.type == "damage")
+	_ok(e.size() == 1 and String(e[0].kind) == "impact" and int(e[0].victim) == c.t and int(e[0].attacker) == 0 and float(e[0].amount) > 0.0 and not e[0].number, "one damage event: kind impact, the struck one its victim, the sender its attacker")
+	_ok(c.S.rng.a == draws, "and no random number is drawn for it")
+
+
+## Sends into a building that meet somebody on the way: a hit like any other, and they still get there and do what was planned (the EP: 95 in 100).
+func _arrives() -> void:
+	var was: float = float(WorldBrunt.cfg().reachBH)
+	WorldBrunt.cfg()["reachBH"] = 3.0
+	var wasRoof: bool = WorldBrunt.roofOn()
+	WorldBrunt.setRoof(true)   # (roof sends are off as the data ships)
+	_town = true
+	var edges: Array = []
+	var c := _scene()
+	for b in c.S.buildings:
+		if b.alive and not WorldSettle.noTarget(b.landmark):
+			edges.append(WorldBrunt.nearEdge(b, 1.0, 0.0))
+	var n: int = 0
+	var tries: int = 0
+	var roofs: int = 0
+	var slowed: int = 0   # ... of them that lose speed to the hit, and still get there
+	var hits: int = 0
+	var got: Dictionary = {"flown on": 0, "hit": 0, "hit, with no least speed": 0}
+	var keeps: Array = []
+	var worst: int = 0
+	for q in range(400):
+		if n >= 60:
+			break
+		var h: float = 1.5 + float(q % 4) * 2.5
+		_at = SimWrap.wrap(float(edges[(q * 7) % edges.size()]) - (3.0 + float(q % 5) * 2.0) * BH)
+		c = _scene(FODDER, 99.0, 2, h, 1.0)
+		var S: SimState = c.S
+		var A = S.fighters[0]
+		A.tier = 1.0 + float(q % 3)
+		A.face = 1.0
+		var p: Dictionary = DirFinish._setPiece(S, A, c.M, q % 4, -90.0, 90.0, 1.0)
+		if p.is_empty() or int(p.id) <= 0:
+			continue
+		DirFinish.go(S, A, c.M, DirFinish.INTO, false, int(p.id), q % 4, "B")
+		if c.M.state != "launched" or c.M.aimB < 0:
+			continue
+		var b: int = c.M.aimB
+		var snap = NetSnapshot.take(S)
+		var said: Dictionary = {}
+		var kept: float = 1.0
+		for how in got:
+			NetSnapshot.restore(S, snap)
+			said[how] = ""
+			var M = S.fighters[c.m]
+			var T = S.fighters[c.t]
+			for t in range(200):
+				if t == 2 and how != "flown on" and M.state == "launched" and M.flightHits == 0:
+					var sp: float = SimDetMath.hypot(M.vx, M.vy)
+					var least: float = DirBodyHits.leastSpeed(S, M) if how == "hit" else 0.0
+					T.x = SimWrap.wrap(M.x + 0.8 * BH * M.vx / sp)
+					T.y = M.y + 0.8 * BH * M.vy / sp
+					var push: float = 0.6 * minf(sp, 3000.0)
+					var yes: bool = DirBodyHits.bodyHit(S, M, T, PackedFloat64Array([push * M.vx / sp, push * M.vy / sp]), PackedFloat64Array([60.0 * M.vx / sp, 60.0 * M.vy / sp]))
+					var keep: float = maxf(0.4, least / sp)   # (the contact's part: a square hit between equal weights, and never under the least speed)
+					if how == "hit":
+						tries += 1
+						hits += 1 if yes else 0
+						keeps.append(keep)
+						kept = keep
+					M.vx *= keep
+					M.vy *= keep
+				SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+				for e in S.out.fx:
+					if (e.type == "building_hit" or e.type == "brunt") and int(e.b) == b and int(e.actor) == S.fighters.find(M) and said[how] == "":
+						said[how] = String(e.kind) + "/" + String(e.text)   # (a wall says what became of the body in text, a roof only its kind)
+				S.out.fx.clear()
+				if said[how] != "" or M.out:
+					break
+		if said["flown on"] == "":
+			worst += 1
+			continue   # (it wouldn't have got there anyway)
+		n += 1
+		if String(p.name) == "ROOF SMASH":
+			roofs += 1
+			slowed += 1 if kept < 1.0 and said["hit"] == said["flown on"] else 0
+		for how in got:
+			got[how] += 1 if said[how] == said["flown on"] else 0
+	keeps.sort()
+	print("      %d sends that get there with nobody in the way, %d of them into a roof (%d that don't, left out); they keep %.2f / %.2f / %.2f of their speed (least, median, most)" % [n, roofs, worst, keeps[0] if keeps.size() > 0 else 0.0, keeps[keeps.size() / 2] if keeps.size() > 0 else 0.0, keeps[-1] if keeps.size() > 0 else 0.0])
+	_ok(n >= 30 and hits == tries, "each one hits who's in its way (%d of %d)" % [hits, tries])
+	_ok(n >= 30 and got["hit"] * 100 >= n * 95, "and still gets to its building and does what was planned: %d of %d" % [got["hit"], n])
+	_ok(got["hit, with no least speed"] < got["hit"], "which it wouldn't at the speed it had left: %d of %d (the control)" % [got["hit, with no least speed"], n])
+	_ok(roofs >= 10 and slowed * 2 > roofs, "one going into a roof is slowed too: %d of %d" % [slowed, roofs])
+	c = _scene()
+	_ok(DirBodyHits.leastSpeed(c.S, c.M) == 0.0, "a send with nothing planned has no least speed")
+	_at = -1.0
+	_town = false
+	WorldBrunt.cfg()["reachBH"] = was
+	WorldBrunt.setRoof(wasRoof)
+
+
+func _again() -> void:
+	var c := _scene(FODDER, 6.0, 3)
+	var S: SimState = c.S
+	var snap = NetSnapshot.take(S)
+	var out: Array = []
+	for _r in range(2):
+		NetSnapshot.restore(S, snap)
+		c.M = S.fighters[c.m]
+		c.T = S.fighters[c.t]
+		_touch(c, 2400.0)
+		_play(S, 120)
+		out.append(_hash(S))
+	_ok(out[0] == out[1], "the same touch from a saved moment plays the same, to the bit")
