@@ -47,6 +47,8 @@ static var above: bool = true          # no body is drawn under the ground on sc
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
 static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
 static var street_laid: bool = false   # streets-laid (docs/rendering/pending/streets-laid): the streets painted on the line they were laid on, S.frame0 (data/render/streets.json laid; --streetlaid)
+const COPY_NOT: Array = ["ww_n", "ww_a", "ww_b", "wf_n", "wf_a", "wf_b", "wf_c", "fore_tone", "fore_relief", "fore_tone_k", "fore_tone_ramp", "fore_flat_span", "near_floor", "near_floor_k", "near_floor_band", "hts", "ids", "plane_tex", "pv", "pv0", "pvp", "hdp", "sdp", "hd", "sd", "hd0", "sd0", "strip_x", "plane_span", "globe_sx", "globe_off", "globe_lift_on", "globe_m"]   # the strip ground's uniforms the tiles never take (_copy_to)
+static var _copy_names: Dictionary = {}   # a shader's instance id -> the names _copy_to takes from it: asked of the shader and gone through once, not every time
 const STREET_OWN: Array = ["span_n", "street_spans", "avenue_n", "avenues"]   # ... and the uniforms it then sets itself, not copied from the strip ground
 static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
@@ -893,13 +895,24 @@ func _copy_ground(src: ShaderMaterial) -> void:
 	_copy_to(mat, src)
 
 
+## The uniforms the tiles' materials take from a strip shader: all of them but COPY_NOT.
+static func copy_names(sh: Shader) -> Array:
+	var id: int = sh.get_instance_id()
+	if _copy_names.has(id):
+		return _copy_names[id]
+	var out: Array = []
+	for u in sh.get_shader_uniform_list():
+		if not (u.name in COPY_NOT):
+			out.append(u.name)
+	if not out.is_empty():
+		_copy_names[id] = out
+	return out
+
+
 func _copy_to(to: ShaderMaterial, src: ShaderMaterial) -> void:
-	for u in src.shader.get_shader_uniform_list():
-		var nm: String = u.name
+	for nm in copy_names(src.shader):
 		if street_laid and not _laid.is_empty() and nm in STREET_OWN:
 			continue   # streets-laid: the tile ground picks its own, the nearest the camera (_pick_streets)
-		if nm in ["ww_n", "ww_a", "ww_b", "wf_n", "wf_a", "wf_b", "wf_c", "fore_tone", "fore_relief", "fore_tone_k", "fore_tone_ramp", "fore_flat_span", "near_floor", "near_floor_k", "near_floor_band", "hts", "ids", "plane_tex", "pv", "pv0", "pvp", "hdp", "sdp", "hd", "sd", "hd0", "sd0", "strip_x", "plane_span", "globe_sx", "globe_off", "globe_lift_on", "globe_m"]:
-			continue
 		var v: Variant = src.get_shader_parameter(nm)
 		if v != null:
 			to.set_shader_parameter(nm, v)
@@ -1296,15 +1309,7 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
 	if _turn:
 		_soften(S, n)
-	for k in range(n):
-		_prof_rows[k] = _prof[k]
-	for r in range(1, nr):
-		var w: int = 1 << (r - 1)
-		for k in range(n):
-			var lo: float = _prof[k]
-			for q in range(maxi(k - w, 0), mini(k + w, n - 1) + 1):
-				lo = minf(lo, _prof[q])
-			_prof_rows[r * n + k] = lo
+	line_rows(_prof, n, nr, _prof_rows)
 	for k in range(n):   # over five points, so a groove's end doesn't step the ground in front of it
 		_prof_rows[nr * n + k] = 0.2 * (_prof_dug[maxi(k - 2, 0)] + _prof_dug[maxi(k - 1, 0)] + _prof_dug[k] + _prof_dug[mini(k + 1, n - 1)] + _prof_dug[mini(k + 2, n - 1)]) if dug else 0.0
 	nr += 1
@@ -1325,6 +1330,19 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	mat.set_shader_parameter("plane_span", half)
 	mat.set_shader_parameter("plane_d", _prof_d)   # F2: 0, the points about the camera over plane_span
 	water_mat.set_shader_parameter("plane_d", _prof_d)
+
+
+## The line's points (row 0) and the lowest of the points 1, 2, 4, 8 and 16 either side (the rows after it), written into rows. Each row is the lower of two
+## places in the row before, half its reach either side, which between them cover it: reading every point of every window was 8,600 reads a line.
+static func line_rows(prof: PackedFloat32Array, n: int, nr: int, rows: PackedFloat32Array) -> void:
+	for k in range(n):
+		rows[k] = prof[k]
+	for r in range(1, nr):
+		var h: int = maxi(1 << (r - 1) >> 1, 1)
+		var o: int = (r - 1) * n
+		for k in range(n):
+			var lo: float = minf(rows[o + maxi(k - h, 0)], rows[o + mini(k + h, n - 1)])
+			rows[r * n + k] = lo if r > 1 else minf(lo, rows[k])
 
 
 ## A turning line's points, eased towards the ground they're over now (RenderLook.LINE_TURN_SHARE): the same places along the strip as last frame, a point new at the window's end as it is. Where a crater has

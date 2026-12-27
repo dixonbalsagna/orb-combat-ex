@@ -755,6 +755,16 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND SCARS: 3 check\(s\) failed' "$out"
+      # Rendering's beam frames (docs/rendering/beam-frames.md): the same picture for less work in one frame. Under a minute.
+      - name: 'Beam frames (the scars read once for both views and only the new records, the sight line and the settings as before, bit for bit; under 1 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/beam_frames_check.gd'
+      - name: Beam frames, negative control (every record again for each view, as before; exactly 1 row must fail)
+        run: |
+          out="${RUNNER_TEMP}/beam-frames-neg.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/beam_frames_check.gd -- --as-was > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *BEAM FRAMES: 1 check\(s\) failed' "$out"
 
   # Split from godot-sim-b on 2026-12-12 (26 minutes of 30).
   godot-horde:
