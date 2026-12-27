@@ -471,10 +471,23 @@ func _arrives() -> void:
 			var T = S.fighters[c.t]
 			for t in range(200):
 				if t == 2 and how == "met by the contact" and M.state == "launched" and M.flightHits == 0:
-					var way: float = SimDetMath.hypot(M.vx, M.vy)
-					T.x = SimWrap.wrap(M.x + 1.2 * BH * M.vx / way)
-					T.y = M.y + 1.2 * BH * M.vy / way
-					T.z = M.z
+					# where it will be once it's 1.2 body heights on: a send into a roof leaves the line's depth at once (houses stand behind it), so straight
+					# ahead at its own depth is beside its way, and the contact is right to miss there (the trial's 42 of 57, 27 December 2026)
+					var now = NetSnapshot.take(S)
+					var from := PackedFloat64Array([M.x, M.y, M.z])
+					T.x = SimWrap.wrap(M.x + 60000.0)   # (out of its way meanwhile)
+					var to := from
+					for _k in range(6):
+						SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+						to = PackedFloat64Array([M.x, M.y, M.z])
+						if SimDetMath.hypot(SimDetMath.hypot(SimWrap.sdx(from[0], to[0]), to[1] - from[1]), to[2] - from[2]) >= 1.2 * BH:
+							break
+					NetSnapshot.restore(S, now)
+					M = S.fighters[c.m]
+					T = S.fighters[c.t]
+					T.x = SimWrap.wrap(to[0])
+					T.y = to[1]
+					T.z = to[2]
 					S.bodyHitOn = true
 					real[0] = true
 				elif t == 2 and how != "flown on" and M.state == "launched" and M.flightHits == 0:
