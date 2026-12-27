@@ -4100,7 +4100,7 @@ func _t23() -> void:
 			var ins: Array = [_qmasher(S5, 0, t, 15 if two else 8, 1, "X"), _qmasher(S5, 1, t + 7, 15, 1, "X") if two else null, null, null, null]
 			var busy: Array = []
 			for s in range(SimHorde.seats):
-				busy.append([S5.fighters[s].hd.at != 0, S5.fighters[s].hd.buf, S5.fighters[s].state == "free"])
+				busy.append([S5.fighters[s].hd.at != 0 or DirFinish.holding(S5.fighters[s]), S5.fighters[s].hd.buf, S5.fighters[s].state == "free"])   # (in a finish's hold a press is kept too, as behind a blow)
 			wasBroken.clear()
 			for q in range(SimHorde.seats, S5.fighters.size()):
 				if S5.fighters[q].hd != null and DirHorde.broken(S5.fighters[q]):
@@ -4159,8 +4159,8 @@ func _t23() -> void:
 				elif expect:
 					r.missing += 1
 				last[lk] = int(hand[s][1])
-			for s in range(SimHorde.seats):   # a throw while a blow was on its way: the kept press's, after that blow landed or was spoiled
-				if busy[s][0] and _seatCues(S5.out.fx, s, "start") > 0:
+			for s in range(SimHorde.seats):   # a throw while a blow was on its way, or as a finish's hold ended: the kept press's
+				if (busy[s][0] or busy[s][1] != 0) and _seatCues(S5.out.fx, s, "start") > 0:
 					hand[s] = kept[s]
 			S5.out.fx.clear()
 			S5.out.feed.clear()
@@ -8176,7 +8176,7 @@ func _t48() -> void:
 			elif String(e.kind) == "horde_break":
 				n["break"] += 1
 				causes[String(e.cause)] = int(causes.get(String(e.cause), 0)) + 1
-				if int(e.attacker) < 0 or int(e.attacker) >= SimHorde.seats or not ["blow", "beam", "signature", "shot"].has(String(e.cause)) or int(e.stage) < 0 or int(e.stage) > 6:
+				if int(e.attacker) < 0 or int(e.attacker) >= SimHorde.seats or not ["blow", "beam", "signature", "shot", "body", "landing"].has(String(e.cause)) or int(e.stage) < 0 or int(e.stage) > 6:
 					n.badBreak += 1
 		S2.out.fx.clear()
 		S2.out.feed.clear()
