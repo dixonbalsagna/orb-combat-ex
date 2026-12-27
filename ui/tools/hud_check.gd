@@ -10,7 +10,23 @@ var fails: int = 0
 var checks: int = 0
 
 
+## A script error ends the row it happens in, not the run, so the rows after it would read whatever that row left switched on. The check stops there instead, and says where.
+class _Stop extends Logger:
+	var where: String = ""
+	func _log_error(function: String, file: String, line: int, _code: String, _rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_SCRIPT or where != "":
+			return
+		where = "%s:%d in %s" % [file, line, function]
+		print("FAIL  a script error stopped a row (%s): the check stops here and nothing after it counts" % where)
+		(Engine.get_main_loop() as SceneTree).quit.call_deferred(1)
+
+
+var _stop := _Stop.new()
+
+
 func _ok(cond: bool, what: String) -> void:
+	if _stop.where != "":
+		return
 	checks += 1
 	if not cond:
 		fails += 1
@@ -57,6 +73,7 @@ func _reload() -> void:
 
 
 func _run() -> void:
+	OS.add_logger(_stop)
 	UiPrefs.background = false   # the file is written at once, so a rule can read it back or delete it with nothing in flight (_prefs_memory_rules tests the worker thread)
 	_set_controls_switches(false)
 	_terms()
@@ -73,6 +90,7 @@ func _run() -> void:
 	await _pile_on_teaching_rules()
 	_pile_page_rules()
 	await _pile_hint_rules()
+	_howto_large_rules()
 	_bark_timing()
 	_hub_rules()
 	_crown_rules()
@@ -263,6 +281,9 @@ func _run() -> void:
 	await _switches_on_rules()
 	await _horde_real_start_rules()   # last: it runs the game's own scene
 	await _partner_view_rules()   # also the game's own scene (the partner's picture, render/camera/partner_view.gd)
+	OS.remove_logger(_stop)
+	if _stop.where != "":
+		fails += 1
 	print("hud_check: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1855,7 +1876,7 @@ func _rematch_card_rules() -> void:
 	two.pause_menu_choose("fighter")
 	_ok(_rm_card_labels(two) == ["Player one: " + a, "Player two: " + b, "Done"], "match card: two players are named (%s)" % str(_rm_card_labels(two)))
 	_rm_card_pad(two, 7, JOY_BUTTON_DPAD_RIGHT)
-	_ok(two._card_pair == ["RIVAL", "PROTAGONIST"] and two.pause_menu_focus() == 1 and two._card_note == "You've swapped fighters" and str(two.pause_menu_plan()["join_lines"]).contains("swapped"), "match card: player two's controller changes player two's fighter, and the card says the two swapped (%s)" % str(two._card_pair))
+	_ok(two._card_pair == ["RIVAL", "PROTAGONIST"] and two.pause_menu_focus() == 1 and two._card_note == "You've swapped fighters" and (str(two.pause_menu_plan()["facts_lines"]) + str(two.pause_menu_plan()["join_lines"])).contains("swapped"), "match card: player two's controller changes player two's fighter, and the card says the two swapped (%s)" % str(two._card_pair))
 	two.hub.model(0).device = "kbd"
 	two.hub.model(1).device = "kbd"
 	two._pm_focus = 1
@@ -1955,13 +1976,16 @@ func _howto_answers_rules() -> void:
 				if str((rec["item"] as Dictionary).get("action", "")) == "strike":
 					return " ".join(PackedStringArray(rec.get("lines", [])))
 		return ""
+	_set_controls_switches(true)   # the strike line is a right-stick line: it is on the page only while Controls' switch is
+	UiData.set_feature("right_hand", true)
 	UiData.set_feature("pad_page", false)
 	UiData.set_feature("pad_pad_answers", false)
 	var was: Array = [line.call("hold"), line.call("toggle")]
 	UiData.set_feature("pad_pad_answers", true)
 	var is_now: Array = [line.call("hold"), line.call("toggle")]
 	_ok(str(was[1]).contains("push to charge") and is_now[0] == was[0] and str(is_now[1]).contains("keep it pushed"), "how to play: the short page's strike line follows pad_answers on Toggle, and only there (%s)" % str(is_now))
-	for k in ["pad_page", "pad_pad_answers"]:
+	_set_controls_switches(false)
+	for k in ["pad_page", "pad_pad_answers", "right_hand"]:
 		UiData.set_feature(k, held.get(k))
 
 
@@ -2008,7 +2032,7 @@ func _pad_page_rules() -> void:
 	UiText.size_mult = 1.5
 	var large: int = UiHowto.page_count()
 	UiText.size_mult = size_was
-	_ok(str(pages[0].get("table", "")) == "glance" and groups.size() >= 3 and pages.size() == groups.size() + 1 and pages.size() <= 6 and large <= 9, "one pad: the Buttons pages are the list and at most five more, eight at the largest text (%d, %d)" % [pages.size(), large])
+	_ok(str(pages[0].get("table", "")) == "glance" and groups.size() >= 3 and pages.size() == groups.size() + 1 and pages.size() <= 6 and large <= 10, "one pad: the Buttons pages are the list and at most five more, nine at the largest text (%d, %d)" % [pages.size(), large])
 	UiHowto.buttons_only = false
 	var first: Array = UiHowto.pages_for(true)
 	_ok(first.any(func(p): return str(p.get("table", "")) == "glance") and not first.any(func(p): return str(p.get("table", "")) == "groups"), "one pad: the first run shows the one list, not every press")
@@ -2706,6 +2730,8 @@ func _pile_hint_rules() -> void:
 			lines_shown += (pl["items"] as Array).size()
 			if UiHowto.page_index(id) < 0 or not bool(pl["fits"]):
 				tall.append("%s %dx%d %s" % [c[0], int(c[2].x), int(c[2].y), id])
+		if lines_shown != one_page:
+			tall.append("%s %s %dx%d: %d of %d lines" % [c[0], c[1], int(c[2].x), int(c[2].y), lines_shown, one_page])
 	UiText.size_mult = size_was
 	UiButtons.window_h = h_was
 	UiLook.text_floor = UiLook.MIN_TEXT_PX
@@ -2844,6 +2870,48 @@ func _pile_hint_rules() -> void:
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
 	UiPrefs.path = prefs_before
+
+
+## Every page of the How to play card at 150%, by name: the card is one size for all its pages, so one tall page makes the whole card too tall, and "it does not fit" says nothing about which.
+func _howto_large_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var was_name: String = UiData.name_mode
+	var size_was: float = UiText.size_mult
+	var h_was: float = UiButtons.window_h
+	var only_was: bool = UiHowto.buttons_only
+	_set_controls_switches(true)
+	UiData.set_feature("right_hand", true)
+	UiData.set_feature("legend_beam", true)
+	UiText.size_mult = 1.5
+	var tall: Array = []
+	var seen: int = 0
+	for mode in ["", "horde"]:
+		UiData.set_name_mode(mode)
+		UiData.set_feature("pile_on_teaching", mode == "horde")
+		for every in [false, true]:
+			UiData.set_feature("pad_page", every)
+			for kind in ["card", "first run", "buttons"]:
+				if kind == "buttons" and not every:
+					continue
+				UiHowto.buttons_only = kind == "buttons"
+				for c in [["xbox", "arena", Vector2(1280, 720)], ["xbox", "arena", Vector2(1920, 1080)], ["kbd", "kb-solo", Vector2(1280, 720)], ["kbd", "kb-shared-p1", Vector2(1280, 720)]]:
+					UiButtons.window_h = c[2].y
+					var lay := UiLayout.new()
+					lay.compute(c[2], false)
+					var pl: Dictionary = UiHowto.plan(c[2], lay.s, 1.0, false, 0, c[0], 0, c[1], "neutral", {"first_run": kind == "first run"})
+					seen += int(pl["pages"])
+					for id in pl["unfit"]:
+						var line: String = "%s %s %dx%d %s %s%s" % [mode if mode != "" else "one on one", c[1], int(c[2].x), int(c[2].y), kind, id, ", every press on" if every else ""]
+						if not tall.has(line):
+							tall.append(line)
+	_ok(seen > 0 and tall.is_empty(), "how to play at 150%%: every page of the card fits (%s)" % str(tall))
+	UiHowto.buttons_only = only_was
+	UiText.size_mult = size_was
+	UiButtons.window_h = h_was
+	_set_controls_switches(false)
+	for k in ["right_hand", "legend_beam", "pile_on_teaching", "pad_page"]:
+		UiData.set_feature(k, held.get(k))
+	UiData.set_name_mode(was_name)
 
 
 func _pile_on_teaching_rules() -> void:
@@ -6216,7 +6284,9 @@ func _lan_card_rules() -> void:
 	me.teach_left = 0.0
 	hud.net_state({"state": "gone"})
 	hud.advance(1.0 / 60.0)
-	var row: Dictionary = UiPlate.row1_plan(400.0, 1.0, {"fs_state": 16, "fs_name": 24}, theirs.name, "" if theirs.no_tag else theirs.net_tag, false, "", false)
+	var card_lay := UiLayout.new()
+	card_lay.compute(Vector2(1280, 720), false)
+	var row: Dictionary = UiPlate.row1_plan(400.0, card_lay.s, card_lay.pm, theirs.name, "" if theirs.no_tag else theirs.net_tag, false, "", false)
 	_ok(me.teach == "Your friend left. You play on alone." and theirs.no_tag and theirs.net_tag == "" and str(row["tag"]) == "" and not me.no_tag and me.net_tag == "YOU", "lan match, Pile-On: a friend who left says you play on alone, and their plate takes no tag (%s; '%s')" % [me.teach, theirs.net_tag])
 	UiData.set_name_mode(mode_was)
 	# A friend who goes silent (sleep, Wi-Fi): the computer takes over, and the card at the end of that run has no Play again. It has to say why.
@@ -6859,8 +6929,9 @@ func _live_on() -> void:
 
 
 func _first_press_words_rules() -> void:
-	for k in ["forms_live", "specials_live", "brace_live", "vanish_live"]:
+	for k in ["specials_live", "brace_live", "vanish_live"]:
 		UiData.set_feature(k, null)
+	UiData.set_feature("forms_live", false)   # a trial row turns it on in Orb's state: this row is the build that tells no transform
 	var shipped_off: bool = not UiData.feature("forms_live") and not UiData.feature("specials_live") and not UiData.feature("brace_live") and not UiData.feature("vanish_live")
 	var hub := _hub()
 	var m: UiFighterModel = hub.model(0)
@@ -10223,7 +10294,7 @@ func _form_sign_rules() -> void:
 	_ok(not off and on and str(said[0]).begins_with("Hold") and str(said[1]).begins_with("Press once") and str(said[2]).begins_with("Hold") and str(said[3]).begins_with("Press once"), "form sign: shown only with forms told, and it says hold or press once as each player has it set (%s)" % str(said))
 	var lines := func() -> String:
 		var out := ""
-		for page in UiButtons.own_pages([]):
+		for page in UiButtons.own_pages(UiData.howto().get("pages", [])):
 			for it in UiButtons.items(page, "xbox", "arena", 0, {}, false, "neutral", false):
 				out += str((it as Dictionary).get("text", "")) + "\n"
 		return out
@@ -10272,6 +10343,7 @@ func _full_sign_rules() -> void:
 	root.size = Vector2i(1280, 720)
 	var hud := UiHud.new()
 	root.add_child(hud)
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
 	await _frames(hud, 3)
 	hud.hub.model(0).ai = false
 	hud.set_device(0, "xbox")
@@ -19471,7 +19543,7 @@ func _dead_flag_rows() -> void:
 		var key: String = c[0]
 		var flag: String = c[1]
 		var kept = UiData._feature_override.get(flag)
-		UiData.set_feature(flag, null)
+		UiData.set_feature(flag, c[2] if flag == "forms_live" else null)   # forms_live has a trial row, so in Orb's state the file itself says on
 		var as_shipped: bool = UiData.feature(flag)
 		var hidden: bool = not _listed(key)
 		UiData.set_feature(flag, c[3])

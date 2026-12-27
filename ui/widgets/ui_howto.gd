@@ -53,6 +53,7 @@ static func _sized(page: Dictionary) -> Array:
 		var half: Dictionary = page.duplicate()
 		half["items"] = (page.get("items", []) as Array).filter(func(it): return int((it as Dictionary).get("col", 0)) == c)
 		half["cols"] = 1
+		half["split"] = true   # a page cut in two is not the narrowest column: it keeps every line
 		if c == 1:
 			half["id"] = str(page.get("id", "")) + "_more"
 		out.append(half)
@@ -133,15 +134,19 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 	# still does not fit is laid out tight (rows and gaps closer together) before the card gives up: the shared keyboard's Controls page, with its extra note,
 	# needed that on a phone and at density 2.
 	var tight := false
+	var unfit := PackedStringArray()   # the pages still too tall, by id, for the checks to name
 	var ex: Dictionary = extra.duplicate()
 	while true:
 		ex["tight"] = tight
 		need_h = 0.0
 		all_fit = true
+		unfit.clear()
 		for k in range(n):
 			var r: Dictionary = _layout(card, cs, tm, touch, pages[k], k, n, device, slot, data, preset, style, ex)
 			need_h = maxf(need_h, float(r["need_h"]))
 			all_fit = all_fit and bool(r["fits"])
+			if not bool(r["fits"]):
+				unfit.append(str((pages[k] as Dictionary).get("id", "")))
 		if all_fit or (cs <= cs_min + 0.001 and tight):
 			break
 		if cs <= cs_min + 0.001:
@@ -155,6 +160,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 	ex_final["final"] = true   # only the shown page wraps the licence text (about 90,000 characters)
 	var out: Dictionary = _layout(card, cs, tm, touch, page, pi, n, device, slot, data, preset, style, ex_final)
 	out["fits"] = all_fit
+	out["unfit"] = unfit
 	out["tight"] = tight
 	out["page"] = pi
 	out["pages"] = n
@@ -224,7 +230,7 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			continue
 		if icon_name == "rh_beam" and not UiData.feature("legend_beam"):
 			continue
-		if icon_name == "rh_beam" and tight and cols == 1:
+		if icon_name == "rh_beam" and tight and cols == 1 and not page.has("split"):
 			continue   # a line the legend also says, left out of the narrowest column once the page is laid out tight and still would not fit (a phone held upright)
 		if icon_name == "about_fulltexts" and tight and cols == 1:
 			continue   # a pointer to the next page, not a notice: left out in the narrowest column once the page would not fit (a phone held upright; RL-265's longer licence line)
