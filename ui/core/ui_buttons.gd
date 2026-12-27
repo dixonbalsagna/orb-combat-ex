@@ -37,8 +37,9 @@ static func fight() -> String:
 
 ## Whether one of the table's switches is on in this build. A check turns one on through UiData under the key "pad_<id>".
 static func on(id: String) -> bool:
-	if UiData._feature_override.has("pad_" + id):
-		return bool(UiData._feature_override["pad_" + id])
+	var forced = UiData.pad_override(id)
+	if forced != null:
+		return bool(forced)
 	var sw: Dictionary = (table().get("switches", {}) as Dictionary).get(id, {})
 	if sw.is_empty() or (sw.has("built") and not bool(sw["built"])):
 		return false
