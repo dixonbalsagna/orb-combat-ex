@@ -31,6 +31,7 @@ func _init() -> void:
 	_burstSaid(b)
 	_burstMatch()
 	_holdOn(b)
+	_holdComputer(b)
 	_holdWorth()
 	if DirStick.cfg().has("pendFollow"):
 		_pend(DirStick.cfg(), b)
@@ -567,25 +568,27 @@ func _burstMatch() -> void:
 	_expect(starts >= 12 and unsaid.is_empty(), "X held 100 ticks in every 130, three matches against the computer: %d bursts, every one said its end (without: %s)" % [starts, str(unsaid)])
 
 
-## Holding X keeps the brawl going (brawl-second-pass.md section 3, 27 December): on a rival who presses nothing, open or guarding, it throws
+## A player's held X keeps the brawl going (brawl-second-pass.md section 3, 27 December): on a rival who presses nothing and is open, it throws
 ## down the curve and then at the floor pace until X is let go, and only then does the idle clock run out. It is no grip: the rival's boost away,
-## his dodge and a launch end the brawl under it, and X held on throws nothing after. Blows that meet nobody don't keep it going.
+## his dodge and a launch end the brawl under it, and X held on throws nothing after. Only blows that land keep it going: a miss doesn't, and a
+## guard, from the start or taken up late, lets the clock run out, so nobody is pinned in front of a held button.
 func _holdOn(b: Dictionary) -> void:
-	for how in ["still", "guard", "miss", "boost", "dodge", "launch"]:
+	for how in ["still", "guard", "late", "miss", "boost", "dodge", "launch"]:
 		var S := _pair()
 		var D = S.fighters[1]
 		var first := _press(true, false, false)
 		first.lightHeld = true
 		_tap(S, first)
 		var hp: float = D.hp
-		var out: int = S.tick + (240 if how in ["still", "guard"] else 150)   # the tick X is let go, or the rival leaves: well past the idle clock
+		var out: int = S.tick + (240 if how == "still" else 150)   # the tick X is let go, or the rival leaves: well past the idle clock
 		var ended: Array = []   # [the tick the brawl ended, why]
 		var at: Array = []      # the ticks of his blows
+		var met: int = S.tick   # the tick of the last that got through: not a miss, not blocked
 		for _k in range(330):
 			var i := SimIntent.new()
 			var d := SimIntent.new()
-			i.lightHeld = not (how in ["still", "guard"] and S.tick >= out)
-			d.guard = how == "guard"
+			i.lightHeld = not (how == "still" and S.tick >= out)
+			d.guard = how == "guard" or (how == "late" and S.tick >= out)
 			if S.tick >= out and ended.is_empty():
 				if how == "launch":
 					DirBrawl.end(S, S.dirS.ex, "launch")
@@ -601,21 +604,69 @@ func _holdOn(b: Dictionary) -> void:
 					at.append(S.tick)
 				elif e.type == "cue" and String(e.kind) == "brawl_end" and ended.is_empty():
 					ended = [S.tick, String(e.text)]
+				elif e.type == "damage" and int(e.attacker) == 0 and String(e.kind) != "guard" and ended.is_empty():
+					met = S.tick
 			S.out.fx.clear()
 			S.out.feed.clear()
 		var late: int = at.filter(func(t): return t > (out if ended.is_empty() else mini(out, int(ended[0]))) + 3).size()   # (a blow in hand still lands)
-		if how in ["still", "guard"]:
+		if how == "still":
 			var wide: int = 0   # the widest gap once the burst is spent
 			for k in range(8, at.size()):
 				wide = maxi(wide, int(at[k]) - int(at[k - 1]))
-			_expect(at.size() >= 24 and int(at[-1]) >= out - int(b.burst.floorGap) and wide <= int(b.burst.floorGap) + 1 and late == 0 and (ended.is_empty() or int(ended[0]) > out), "X held 4 s on a rival who %s: he throws until it's let go (%d blows, the last on %d of %d, the slow ones at most %d apart, %d after), and the brawl ends only then (%s)" % ["does nothing" if how == "still" else "guards", at.size(), int(at[-1]) if not at.is_empty() else -1, out, wide, late, str(ended)])
-			if how == "still":
-				_expect(not ended.is_empty() and String(ended[1]) == "idle" and int(ended[0]) <= out + int(b.idleTicks) + 4, "... and let go, the idle clock runs out as ever (%s)" % str(ended))
+			_expect(at.size() >= 24 and int(at[-1]) >= out - int(b.burst.floorGap) and wide <= int(b.burst.floorGap) + 1 and late == 0 and (ended.is_empty() or int(ended[0]) > out), "X held 4 s on a rival who does nothing: he throws until it's let go (%d blows, the last on %d of %d, the slow ones at most %d apart, %d after), and the brawl ends only then (%s)" % [at.size(), int(at[-1]) if not at.is_empty() else -1, out, wide, late, str(ended)])
+			_expect(not ended.is_empty() and String(ended[1]) == "idle" and int(ended[0]) <= out + int(b.idleTicks) + 4, "... and let go, the idle clock runs out as ever (%s)" % str(ended))
+		elif how == "guard" or how == "late":
+			var by: int = met + int(b.idleTicks) + int(b.burst.floorGap)   # (a blow in hand finishes first)
+			_expect(at.size() >= 5 and not ended.is_empty() and String(ended[1]) == "idle" and int(ended[0]) <= by and at.filter(func(t): return not ended.is_empty() and t > int(ended[0]) + 3).is_empty(), "... held into a guard %s: blocked blows don't keep it going, the idle clock runs out from the last that got through (on %d), and nothing is thrown after (%s; %d blows)" % ["from the start" if how == "guard" else "he takes up after 2.5 s", met, str(ended), at.size()])
 		elif how == "miss":
 			_expect(D.hp == hp and at.size() >= 5 and not ended.is_empty() and String(ended[1]) == "idle" and int(ended[0]) <= S.tick - 330 + int(b.idleTicks) + 4, "... held on somebody just out of reach, none of his %d blows meets them and the idle clock runs out as ever (%s)" % [at.size(), str(ended)])
 		else:
 			_expect(not ended.is_empty() and int(ended[0]) >= out and int(ended[0]) <= out + 30 and at.filter(func(t): return not ended.is_empty() and t > int(ended[0]) + 3).is_empty(), "... it is no grip: the rival's %s ends it, and X held on throws nothing after (%s; from %d)" % [how, str(ended), out])
 		SimCore.dispose(S)
+
+
+## The computer's held X is a burst and no more: it lets go at the burst's end and chooses again, and its burst doesn't hold the brawl on. Here every
+## attack it chooses is a burst, on a rival who does nothing.
+func _holdComputer(b: Dictionary) -> void:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 3, {"p1": true, "p2": false}, {"intro": false})
+	var C = S.fighters[0]
+	var D = S.fighters[1]
+	D.ai = null
+	for f in S.fighters:
+		f.act.v2 = true
+		f.ki = 0.0
+		f.hp = 100000.0
+	D.x = SimWrap.wrap(C.x + 58.0)
+	var bl: Dictionary = DirAI.lv().brawl
+	var was: float = float(bl.get("burst", 0.0))
+	bl["burst"] = 1.0
+	var run: int = 0
+	var most: int = 0      # the longest it held X, in ticks
+	var press: int = -1    # the tick its latest burst was pressed
+	var bursts: int = 0
+	var after: Array = []  # for each brawl that ran out: the ticks from that press to its end
+	var on: int = 0        # the most ticks a brawl went on after a burst's press
+	for _k in range(1500):
+		SimCore.step(S, [null, SimIntent.new()])
+		run = run + 1 if (C.input.lightHeld and DirBrawl.inBrawl(S, C)) else 0
+		if run == 1:
+			bursts += 1
+			press = S.tick
+		most = maxi(most, run)
+		if press >= 0 and DirBrawl.inBrawl(S, C):
+			on = maxi(on, S.tick - press)
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "brawl_end" and press >= 0:
+				if String(e.text) == "idle":
+					after.append(S.tick - press)
+				press = -1
+		S.out.fx.clear()
+		S.out.feed.clear()
+	bl["burst"] = was
+	SimCore.dispose(S)
+	var full: int = int((b.burst.lands as Array)[-1]) + 2
+	_expect(bursts >= 3 and most <= full + 2 and not after.is_empty() and int(after.max()) <= int(b.idleTicks) + 4, "the computer lets go of X at its burst's end (%d bursts, held %d ticks at most) and the brawl runs out as it always has (%s ticks after the press, on a rival who does nothing)" % [bursts, most, str(after)])
 
 
 ## A long hold stays under tapping (the same section): over 4 s on a rival who does nothing, at most 90% of a tap every 8 ticks. Over it, burst.rate drops to 0.07.
