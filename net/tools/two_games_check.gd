@@ -571,7 +571,7 @@ func _drop() -> void:
 		await frames(300)
 		var f1: int = sess(left).frame if sess(left) != null else -1
 		var hasAi: bool = sess(left) != null and not sess(left).aiFrom.is_empty()
-		var told: bool = seenLines.has("silent") and seenLines.has("gone") if how == "silent" else left.states.slice(at).has("friend_left")
+		var told: bool = seenLines.has("silent") and seenLines.has("gone") if how == "silent" else seenLines.has("gone") and left.states.slice(at).has("gone")
 		ok(told, "%s: the other PC is told (lines %s; states %s; after %d frames)" % [label, str(seenLines), str(left.states.slice(at)), frameNo - t0])
 		ok(f0 > 0 and f1 - f0 > 250 and hasAi, "%s: its match goes on, the computer in the empty seat (%d ticks in 300 frames)" % [label, f1 - f0])
 		ctl.keep = false

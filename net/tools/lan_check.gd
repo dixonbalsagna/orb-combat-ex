@@ -73,7 +73,7 @@ extends SceneTree
 ## code's address. --negative-control: with the answer checks off (NetDiscovery.checkOff) the bad answers are listed.
 ## Play again and leave (step 5): after a KO both press Play again (one first: the other's card says so) and the next match starts on
 ## both PCs with a new seed, and agrees; with one PC's "again" lost, the other PC's next-round hello starts it; a PC that leaves after
-## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match hands its side to the
+## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match shows gone there and hands its side to the
 ## computer at once. --negative-control: with hellos of another round not told apart (NetHandshake.roundBlind), the rematch whose
 ## "again" was lost fails.
 ## Play again with each PC's next match built over frames, as a planet loads: the joiner presses first and the host takes 1.5 s, then 19 s, longer to build, in one step with
@@ -1164,7 +1164,7 @@ func _rematchRows() -> void:
 	ticks = keepT
 	var m0: Array = (m.lans[0].stateLog as Array).map(func(x): return String(x.state))
 	print("  leave in the match: the first PC %s, the computer from tick %d, frame %d" % [str(m0), m.lans[0].droppedAt, m.lans[0].net.session.frame])
-	ok(m0.has("friend_left") and m.lans[0].droppedAt >= 0 and m.lans[0].net.session.frame > 500, "leave: a friend who leaves mid-match shows friend_left, the computer takes their side at once, and the match goes on")
+	ok(m0.has("gone") and not m0.has("friend_left") and m.lans[0].droppedAt >= 0 and m.lans[0].net.session.frame > 500, "leave: a friend who leaves mid-match shows gone, the computer takes their side at once, and the match goes on")
 	_close(m)
 
 

@@ -35,7 +35,7 @@ const SETUP2: Dictionary = {"v2": [true, true, true, true], "assists": [[], [], 
 const AI2: Dictionary = {"p1": false, "p2": true, "p3": false, "p4": true}
 const SLOTS2: Array = [0, 2]   # the sim's slot each PC's player plays
 const FOREVER: int = 1 << 30
-const REMATCH_GIVE_UP_MS: float = 120000.0   # a rematch's joiner waits this long on its new handshake, past the 15 s of a first call: the host's next match can take far longer to build than its own, in one step with no frame in it
+const REMATCH_GIVE_UP_MS: float = 120000.0   # a rematch's joiner waits this long on its new handshake, and an online joiner once it is connected, past the 15 s of a first call: the host's match can take far longer to build than the joiner's own, in one step with no frame in it
 const REDIAL_MS: float = 3000.0   # a call with no answer yet starts again this often, so the two PCs can press Start in any order, however far apart
 const LAN_AHEAD: int = 8         # ticks a PC may run past what the other has confirmed (NetSession.maxAhead is 20). On a LAN, past 133 ms the other PC has stalled, not the link, and holding costs
                                  # less than re-running 20 ticks of two fights afterwards (measured: 45 ms against 19 for 8, this PC; the old PC 2.2 times that)
@@ -109,6 +109,9 @@ var lost: bool = false          # the link to the friend closed before the match
 var _rematchPending: bool = false   # the next match is being built here: no tick runs until it is, then its link opens (_rematchOpen)
 var _startOwed: bool = false      # a rematch's link is open and UI hasn't heard "starting" for it yet: it closes the match-over card on that
 static var rematchWaitOld: bool = false   # tests only: a joiner's 15 s runs from its first call through a rematch, as on 09f9b7992 (lan_check's and lan_cards_check's control)
+static var onlineWaitOld: bool = false   # tests only: online as before: a host still building says nothing, and the joiner gives up joinGiveUpMs after connecting (lan_cards_check's control)
+var _saidAt: float = -1.0       # an online host whose link isn't open yet: when it last said it is building (_sayBuilding)
+static var byeIsLeft: bool = false   # tests only: a friend who quits mid-match reads friend_left, so no line says it (lan_cards_check's control)
 static var againOnce: bool = false     # tests only: "again" is not said again once this PC has moved on (lan_check's and lan_cards_check's control)
 static var rematchMeasures: bool = false   # tests only: a rematch measures the link again (lan_check's control)
 static var adoptKeeps: bool = false   # tests only: a joiner that answers the offer but keeps its own match (lan_check's negative control: it must be refused)
@@ -938,7 +941,8 @@ func netState(now: float) -> Dictionary:
 			var p: int = _pct(_buildProgress())
 			return {"state": "join_building", "progress": p} if p >= 0 else {"state": "join_building"}
 		if online != null and (hs.heardAt < 0.0 or (adoptOffers and not hs.adopted)):
-			return {"state": "online_connecting"}
+			# The host says it is still building: the card says the world is being built, with no percent (it would be the host's, and this PC's own build follows).
+			return {"state": "join_building"} if net.waitAt >= 0.0 else {"state": "online_connecting"}
 		if hs.heardAt < 0.0 or (adoptOffers and not hs.adopted):   # a PC that adopts has no match to warn about before the host's offer
 			return {"state": "join_calling", "code": joinCode} if joinCode != "" else {"state": "join_calling"}
 		if hs.hold:
@@ -946,10 +950,10 @@ func netState(now: float) -> Dictionary:
 		return {"state": "join_ready"}
 	if not sess.desync.is_empty():
 		return {"state": "out_of_step", "saved": desyncReport != ""}
-	if hs.bye:
-		return {"state": "friend_left"}
-	if droppedAt >= 0 or not net.tr.isOpen():
-		return {"state": "gone"}
+	if hs.bye and (SimCore.ended(gameHost.S) or byeIsLeft):
+		return {"state": "friend_left"}   # they went back to the menu from the result card, which says so
+	if droppedAt >= 0 or not net.tr.isOpen() or hs.bye:
+		return {"state": "gone"}   # silent, closed, or quit mid-match: the match's line says so (docs/ui/lan-cards.md section 5)
 	if SimCore.ended(gameHost.S):   # the match-over card: who has pressed Play again, and, once either card has set something, the friend's fighter and the host's ground
 		var over: Dictionary = {"state": "over_waiting" if wantAgain else ("friend_wants_rematch" if hs.theirAgain >= rematches else "off")}
 		if not two and (_carded or nextPick != "" or nextGround != "" or _theirs("pick") != "" or _theirs("ground") != ""):
@@ -1162,9 +1166,23 @@ func poll(now: float) -> void:
 	_adoptDone()
 	_swap(now)
 	_listen()
+	_sayBuilding(now)
 	_discover(now)
 	_afterMatch(now)
 	_emitState(now)
+
+
+## Online, the host, connected and still building its match: says so once a second on the open connection, before its own link to it opens, and the joiner's card says the world
+## is being built. Not a handshake packet: a friend's ping sent after one would count the rest of the build as its round trip.
+func _sayBuilding(now: float) -> void:
+	if online == null or local != 0 or net != null or _cancelled or onlineWaitOld or not online.isOpen():
+		return
+	if not (buildingFn.is_valid() and bool(buildingFn.call())) or (_saidAt >= 0.0 and now - _saidAt < NetHandshake.BUILD_EVERY_MS):
+		return
+	var tr: NetTransport = online.transport()
+	if tr != null:
+		tr.send(now, {"wait": "build"})
+		_saidAt = now
 
 
 ## A hosting PC (UI's Host) opens its game link from the menus' frame once its match is built and the game's ticks go through this
@@ -1357,8 +1375,8 @@ func _saveOverNow() -> void:
 		save("over")
 
 
-## Back to menu (and the pause card's Main menu and Quit): say bye for a moment, then close. The other PC shows friend_left; mid-match
-## the computer takes this side there.
+## Back to menu (and the pause card's Main menu and Quit): say bye for a moment, then close. After a match the other PC shows friend_left;
+## mid-match it shows gone, and the computer takes this side there.
 func leave() -> void:
 	if cardsTold and _overFrames > 0:
 		_saveOverNow()      # left before the card came: the file is still kept
@@ -1514,14 +1532,16 @@ func save_report() -> String:
 	return report("button", "")
 
 
-## A joiner that has heard nothing for joinGiveUpMs stops calling: "failed", "no_answer". On a rematch's link it waits REMATCH_GIVE_UP_MS.
+## A joiner that has heard nothing for joinGiveUpMs stops calling: "failed", "no_answer". On a rematch's link, and online, it waits REMATCH_GIVE_UP_MS: online the link opens when the two
+## games connect, which can be before the host has built its match. The wait counts from the last the host said it was building.
 func _giveUp(now: float) -> void:
 	if joinGiveUpMs <= 0.0 or local == 0 or net == null or net.session != null or net.hs.heardAt >= 0.0 or _noAnswer:
 		return
-	var limit: float = joinGiveUpMs if rematches == 0 or rematchWaitOld else maxf(joinGiveUpMs, REMATCH_GIVE_UP_MS)
+	var waitsLong: bool = (rematches > 0 and not rematchWaitOld) or (online != null and not onlineWaitOld)
+	var limit: float = maxf(joinGiveUpMs, REMATCH_GIVE_UP_MS) if waitsLong else joinGiveUpMs
 	if _openAt < 0.0:
 		_openAt = now
-	elif now - _openAt >= limit:
+	elif now - maxf(_openAt, net.waitAt) >= limit:
 		_noAnswer = true
 		net.close()
 

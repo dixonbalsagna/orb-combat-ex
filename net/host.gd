@@ -32,6 +32,7 @@ var stallFrames: int = 0      # tests only: the next this many frames run nothin
 var paused: bool = false      # this PC's game is paused: idle() keeps the link and says so
 var remotePaused: bool = false   # the other PC said it's paused, and hasn't moved on since
 var heardAt: float = -1.0       # when anything last came from the other peer (NetLan's drop rule reads it)
+var waitAt: float = -1.0        # a joining PC: when the host last said it is still building its match (NetLan._sayBuilding)
 var rejected: int = 0           # game packets dropped whole by the checks
 static var check: bool = true   # tests only: off for lan_check's negative controls (a bad packet is used)
 const MAX_INPUTS: int = 128     # inputs in one packet (a peer sends at most 64: NetSession.localSince)
@@ -110,6 +111,9 @@ func _packet(now: float) -> Dictionary:
 
 
 func _take(now: float, pk: Dictionary) -> void:
+	if pk.has("wait"):
+		waitAt = now
+		return
 	if str(pk.get("hs", "")) == "pause":
 		remotePaused = bool(pk.get("on", false))
 		return
