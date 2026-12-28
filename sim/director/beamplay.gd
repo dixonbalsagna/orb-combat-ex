@@ -572,7 +572,7 @@ static func onEnd(S: SimState, ex) -> void:
 		return
 	DirBeamMove.onEnd(S, ex)
 	for b in ex.beats:
-		if b.op == "beamArrive":
+		if b.op == "beamArrive" or (b.op == "clashResolve" and b.args is Dictionary and b.args.get("bs", {}).get("burst", false) and not DirExchange.finisherPlanned(ex)):   # ... nor after a struggle's burst: the winner may go after him at once. A finisher it started has its own pause after it
 			S.dirS.cool = 0.0
 
 

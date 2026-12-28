@@ -313,7 +313,7 @@ static func _startStruggle(S: SimState, ex, variant: String, dAdd: float) -> voi
 	var head: float = clampf((_power(A) - _power(D, _answerStage(A, D)) - (0.0 if fb else dAdd)) * float(bs.headPerPoint), -float(bs.headMax), float(bs.headMax))
 	var n: int = int(bs.pulses)
 	var pt: int = int(bs.pulseTicks)
-	var endTicks: int = n * pt + int(bs.surgeTicks) + 1
+	var endTicks: int = n * pt + int(bs.surgeTicks) + 1 + _runTicks()   # with the burst's run: the ticks from the close of pushing to the blast
 	var c := SimState.Clash.new()
 	c.A = A
 	c.D = D
@@ -501,6 +501,9 @@ static func clashTick(S: SimState, ex) -> void:
 	var bs: Dictionary = _bs()
 	var rel: int = int(round((ex.t - float(st.t0)) * DirData.TICKS_PER_SEC))
 	var pt: int = int(bs.pulseTicks)
+	if st.has("run"):   # pushing has closed: the point runs to its end, and no press, stick or guard is read any more
+		_runTick(S, ex, rb, st)
+		return
 	if rel > 0 and rel % pt == 0 and rel / pt <= int(bs.pulses):
 		var e = _cue(S, ex.A, ex.D, "beam_pulse", "countin" if (bs.has("countIn") and rel / pt <= int(bs.countIn)) else "", float(st.mid))
 		e.k = rel / pt   # the pulse, 1 to pulses
@@ -535,8 +538,13 @@ static func clashTick(S: SimState, ex) -> void:
 			var total: float = float(pt * int(bs.pulses) + int(bs.surgeTicks))
 			WorldStruggleMeet.ring(S, _meetEvent(S, ex, st, "time", mid, ""), clampf(float(rel) / total, 0.0, 1.0))
 			st.lastRing = S.tick
-	if mid >= 1.0 or mid <= 0.0 or st.letGo != "" or rel >= pt * int(bs.pulses) + int(bs.surgeTicks):
+	if mid >= 1.0 or mid <= 0.0 or st.letGo != "":
 		rb.t = ex.t   # it ends: the resolve beat runs on the next tick
+	elif rel >= pt * int(bs.pulses) + int(bs.surgeTicks):
+		if _runTicks() > 0:
+			st["run"] = 0   # the last window is over: from the next tick the point runs (the burst)
+		else:
+			rb.t = ex.t
 
 
 ## The beam trial's steady pressure, at each pulse: a stick held toward the rival (on the face-button layout, X, Y or B held too) pushes
@@ -628,23 +636,27 @@ static func _letGo(S: SimState, ex, f, side: String, rel: int, st: Dictionary, b
 ## winner's beam and part of his own, launched along the beam's line, which carves what is there. A let-go on the pulse:
 ## the rival's beam carries on past him and carves, and he takes a share of it with no launch. On time within drawBand of
 ## the middle: the beams detonate where they meet, both are thrown back and take a share of the other's beam, and the
-## ground there craters by the higher tier. On time further over: the side it is on takes a share, with no launch.
+## ground there craters by the higher tier. On time further over: the side it is on takes a share, with no launch. With the burst on
+## (beamStruggle.burst), both endings on time go off at the point and throw them (_fling, _slideBack).
 static func _resolveStruggle(S: SimState, ex, args) -> void:
 	var A = ex.A
 	var D = ex.D
 	var st: Dictionary = args.bs
 	var bs: Dictionary = _bs()
 	var mid: float = float(st.mid)
+	var at: float = float(S.game.clash.mid) if st.has("run") and S.game.clash != null else mid   # where the point has run to; who won, what it costs and the throw stay with mid, the point as pushing closed
 	S.game.clash = null
 	if S.game.ko != null:
 		return
 	var beam: float = 260.0 * sigDamageMul()
 	var slip: bool = st.letGo != ""
+	var burst: bool = burstOn()   # on time, the point goes off and throws them (below)
+	var under: Array = [WorldWater.floorAt(S, A.x), WorldWater.floorAt(S, D.x)] if burst else [0.0, 0.0]   # the ground under each before the blast digs: how low he is, for the way he's thrown
 	var res: Dictionary = {"on": false}   # World's meeting point (docs/world/struggle-meet.md): the wave and the crater, once, for any ending, before what the ending does
 	var ev: Dictionary = {}
 	if WorldStruggleMeet.on():
 		var how: String = "letgo" if slip else ("overwhelmed" if (mid >= 1.0 or mid <= 0.0) else ("detonate" if absf(mid - 0.5) <= float(bs.drawBand) else "time"))
-		ev = _meetEvent(S, ex, st, how, mid, String(args.variant))
+		ev = _meetEvent(S, ex, st, how, at, String(args.variant))
 		res = WorldStruggleMeet.meet(S, ev)
 	if slip or mid >= 1.0 or mid <= 0.0:
 		var Wn = (D if st.letGo == "A" else A) if slip else (A if mid >= 1.0 else D)
@@ -688,28 +700,147 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
 	elif absf(mid - 0.5) <= float(bs.drawBand):
 		var hi = A if A.tier >= D.tier else D
 		if not bool(res.on):   # with World's meeting point the wave and the crater above are this blast
-			_blast(S, hi, SimWrap.wrap(A.x + SimWrap.sdx(A.x, D.x) * mid), A.y + 38.0 + (D.y - A.y) * mid - 8.0, (70.0 + hi.tier * 32.0) * SimConst.WS)
+			_pointBlast(S, A, D, at)
+		elif burst:
+			_pointBlast(S, A, D, at, false)
 		var share: float = float(bs.detonate.otherBeam)
-		SimDamage.hit(S, ex, D, A, beam * share, {"ignoreStance": true, "stop": 0.16, "shake": 18.0, "big": true})
+		var stop: float = _runStop(st, 0.16)
+		SimDamage.hit(S, ex, D, A, beam * share, {"ignoreStance": true, "stop": stop, "shake": 18.0, "big": true})
 		if S.game.ko == null:
-			SimDamage.hit(S, ex, A, D, beam * share, {"ignoreStance": true, "stop": 0.16, "shake": 18.0, "big": true})
+			SimDamage.hit(S, ex, A, D, beam * share, {"ignoreStance": true, "stop": stop, "shake": 18.0, "big": true})
 		if S.game.ko == null:
-			DirLaunch.knockBack(S, D, A)
-			DirLaunch.knockBack(S, A, D)
+			if burst:
+				_fling(S, D, A, 0.0, float(under[0]))
+				_fling(S, A, D, 0.0, float(under[1]))
+			else:
+				DirLaunch.knockBack(S, D, A)
+				DirLaunch.knockBack(S, A, D)
 		ex.loser = -1
-		_cue(S, null, null, "beam_end", "detonate", mid)
-		_clashEnd(S, A, D, null, null, "draw", "detonate", mid, st, res)
+		_cue(S, null, null, "beam_end", "detonate", mid, "burst" if burst else "").x = at
+		_clashEnd(S, A, D, null, null, "draw", "detonate", at, st, res)
 		SimEvents.feed(S, "THE BEAMS DETONATE", "the struggle ran out in the middle")
 	else:
 		var Wn2 = A if mid > 0.5 else D
 		var Ls2 = D if mid > 0.5 else A
-		SimDamage.hit(S, ex, Wn2, Ls2, beam * float(bs.timeLoss.share), {"ignoreStance": true, "stop": 0.12, "shake": 12.0, "big": true})
-		_cue(S, Wn2, Ls2, "beam_end", "time", mid)
-		_clashEnd(S, A, D, Wn2, Ls2, "win", "time", mid, st, res)
+		if burst:
+			_pointBlast(S, A, D, at, not bool(res.on))
+		SimDamage.hit(S, ex, Wn2, Ls2, beam * float(bs.timeLoss.share), {"ignoreStance": true, "stop": _runStop(st, 0.12), "shake": 12.0, "big": true})
+		_cue(S, Wn2, Ls2, "beam_end", "time", mid, "burst" if burst else "").x = at   # x where it goes off, amount the point as pushing closed (VFX sizes the blast by it)
+		_clashEnd(S, A, D, Wn2, Ls2, "win", "time", at, st, res)
 		SimEvents.feed(S, Ls2.name + " GIVES WAY", "the struggle ran out on his side")
+		var lead: float = SimDetMath.pow(clampf((absf(mid - 0.5) - float(bs.drawBand)) / maxf(0.001, 0.5 - float(bs.drawBand)), 0.0, 1.0), float(bs.burst.curve)) if burst else 0.0
 		if S.game.ko == null:
+			if burst:
+				_fling(S, Wn2, Ls2, lead, float(under[0 if Ls2 == A else 1]))
 			DirExchange.decisive(S, ex, Wn2, Ls2, "beam_clash")
+		if burst and S.game.ko == null and not DirExchange.finisherPlanned(ex):
+			_slideBack(S, Wn2, Ls2, lead, float(under[0 if Wn2 == A else 1]))
+	if burst and not slip and mid > 0.0 and mid < 1.0 and S.game.ko == null:
+		st["burst"] = true   # no pause after it (DirBeamPlay.onEnd)
+		return   # the burst is the end: with nothing left to play the exchange closes on this tick, and the winner can act at once
 	DirExchange.schedule(ex, ex.t + 1.0, "nop")
+
+
+## ---- the burst (beamStruggle.burst; Combat, docs/combat/pending/struggle-end; the EP, 2026-12-27). A struggle that ends on time goes off where
+## the point stands, ahead or even, and throws each away from it along the beams' line: the nearer he is to it, the further. The loser is
+## launched, from a tie's share of an overwhelm's force up to `near` with the point almost on him. The winner stays on his feet: he slides
+## back, less the further ahead he was, faces the loser and can act on that tick. Even, both are launched, with the tie's share. Who wins and
+## what it costs are as they were. An overwhelm and a let-go are untouched. It reads only where the point is, so it holds however the
+## struggle comes to be fought. Off: a match is as it was, bit for bit.
+
+static var burstForce: int = -1   # tools only: 1 on, 0 off, -1 the data's burst.enabled
+
+
+static func burstOn() -> bool:
+	var b = _bs().get("burst", null)
+	return b is Dictionary and (bool(b.get("enabled", false)) if burstForce < 0 else burstForce == 1)
+
+
+## The run (burst.run; Combat, with the EP's and the Stand-in's yes, 2026-12-28): when the last window closes, who won is settled, and the point runs for
+## `ticks` ticks before it goes off. Ahead, it breaks through to shortBh body heights from the loser (ease above 1: it gathers speed), and the blast,
+## the crater and the ending's cues are there. Even, it stands and swells (VFX). Only the point the pictures read (S.game.clash.mid) runs: st.mid
+## keeps the point as pushing closed. 0 ticks: it goes off where it stands, on the tick after the window, as without the run.
+static func _runTicks() -> int:
+	return int((_bs().burst as Dictionary).get("run", {}).get("ticks", 0)) if burstOn() else 0
+
+
+## One tick of it. The first tells it (the cue beam_close: actor and target the winner and the loser, none when even; text win or even; n the tick it goes off).
+static func _runTick(S: SimState, ex, rb, st: Dictionary) -> void:
+	var ru: Dictionary = _bs().burst.run
+	var n: int = int(ru.ticks)
+	var k: int = int(st.run) + 1
+	st.run = k
+	var mid: float = float(st.mid)
+	var even: bool = absf(mid - 0.5) <= float(_bs().drawBand)
+	if k == 1:
+		var W = null if even else (ex.A if mid > 0.5 else ex.D)
+		var e = _cue(S, W, null if even else (ex.D if W == ex.A else ex.A), "beam_close", "even" if even else "win", mid, "burst")
+		e.n = S.tick + n
+	if not even:
+		var L: float = SimMathx.jmax(1.0, SimDetMath.hypot(SimWrap.sdx(ex.A.x, ex.D.x), ex.D.y - ex.A.y))
+		var lead: float = SimMathx.jmax(absf(mid - 0.5), 0.5 - float(ru.shortBh) * DirInterrupt.BH / L)   # close in, it is already nearer than that: it stays
+		var u: float = SimDetMath.pow(minf(1.0, float(k) / float(n)), float(ru.ease))
+		S.game.clash.mid = SimMathx.jlerp(mid, 0.5 + (lead if mid > 0.5 else -lead), u)
+		if st.has("ys"):
+			st.ys = []   # World's meeting point digs where it goes off, at the height it has there
+	if k >= n:
+		rb.t = ex.t   # it goes off on the next tick
+
+
+## The blow's freeze in seconds: freezeTicks after a run (the run has done the waiting; Game Design, energy-overhaul.md E102: 4, 6 at most), else as it was.
+static func _runStop(st: Dictionary, was: float) -> float:
+	return float(_bs().burst.run.freezeTicks) / DirData.TICKS_PER_SEC if st.has("run") else was
+
+
+## The blast at the meeting point: the stronger fighter's, as a detonation's always was. digs false: World's meeting point has already done the
+## damage (struggleMeet), so this is only the blast's look in the air, WorldStructures.explode's own, and there is one blast, never two.
+static func _pointBlast(S: SimState, A, D, mid: float, digs: bool = true) -> void:
+	var hi = A if A.tier >= D.tier else D
+	var x: float = SimWrap.wrap(A.x + SimWrap.sdx(A.x, D.x) * mid)
+	var y: float = A.y + 38.0 + (D.y - A.y) * mid - 8.0
+	var r: float = (70.0 + hi.tier * 32.0) * SimConst.WS
+	if digs:
+		_blast(S, hi, x, y, r)
+		return
+	SimFx.spark(S, x, y, 26, "#fff1b5", 900.0)
+	SimFx.ring(S, x, y, r * 2.6, "#ffe2a0", 0.5, 20.0)
+	SimFx.ring(S, x, y, r * 1.5, "#ff8a3d", 0.7, 10.0)
+	SimFx.fire(S, x, y, 10)
+	SimFx.debris(S, x, y, 10, "#6d6a66", 700.0)
+	SimFx.shake(S, 16.0, x)
+
+
+## f's way off the point: along the beams' line, away from his rival o, turned toward level. up and down are the most it may climb or fall for a
+## unit of travel, and under lowBh from the ground it climbs at least lowUp, so nobody is driven into the ground under him: `under`, the ground
+## there before the blast dug, for the hole it makes is no height of his. One above the
+## other, the two part left and right: whoever has the lower slot goes the way he has his back to.
+static func _offPoint(S: SimState, f, o, under: float) -> Array:
+	var g: Dictionary = _bs().burst.way
+	var dx: float = SimWrap.sdx(o.x, f.x)
+	var dy: float = f.y - o.y
+	var s: float = SimMathx.jsign(dx)
+	if s == 0.0:
+		var first = f if S.fighters.find(f) < S.fighters.find(o) else o
+		s = -first.face if first == f else first.face
+	var uy: float = clampf(dy / SimDamage.jor(SimDetMath.hypot(dx, dy), 1.0), -float(g.down), float(g.up))
+	if f.y - under < float(g.lowBh) * DirInterrupt.BH:
+		uy = maxf(uy, float(g.lowUp))
+	return [s * sqrt(1.0 - uy * uy), uy]
+
+
+static func _fling(S: SimState, by, f, lead: float, under: float) -> void:
+	var th: Dictionary = _bs().burst["throw"]
+	var w: Array = _offPoint(S, f, by, under)
+	DirLaunch.doLaunch(S, by, f, {"ux": w[0], "uy": w[1]}, SimPower.sendForce(S, by, 2600.0, "beam.struggleWon") * SimMathx.jlerp(float(th.tie), float(th.near), lead), false)   # not a set piece: he brakes and is chased as from any launch
+
+
+static func _slideBack(S: SimState, W, L, lead: float, under: float) -> void:
+	var sl: Dictionary = _bs().burst.slide
+	var w: Array = _offPoint(S, W, L, under)
+	SimWell.sent(W)   # no draw until his own next input
+	W.vx = SimMathx.jsign(w[0]) * SimMathx.jlerp(float(sl.tie), float(sl.near), lead)
+	W.vy = 0.0
+	W.face = -SimMathx.jsign(w[0])
 
 
 ## Beat "clashResolve": the clash winner's beam overpowers the loser.

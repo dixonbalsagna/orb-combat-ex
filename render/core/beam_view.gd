@@ -137,7 +137,7 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 	_flare.visible = c != null and clash_ok and not air
 	if c != null:
 		var p: float = clampf((S.T - c.t0) / c.dur, 0.0, 1.0)
-		var ck: float = clash_strength(S.T - c.t0, c.dur)
+		var ck: float = clash_strength(S.T - c.t0, c.dur, VfxClashView.fades(c))   # a struggle that ends in a blast keeps both beams at strength to its last tick (Combat)
 		# Two beams that meet are lit already: each goes on at the strength it was last drawn at while the clash's own comes up (they went dark for the rise and came back).
 		# Only a beam that still left its fighter's hands: one that had gone out from them comes up as before, never whole at once.
 		if _in_c != c:
@@ -178,13 +178,15 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
 		if host != null and host.vfx.energy_heads_enabled:
 			_front.meet(c, Vector2(ax, c.A.y + 38.0), Vector2(ax + dx, c.D.y + 38.0), m, mz, S.T - c.t0, z, ck, ea, ed)
 		var mx: float = SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid)
-		_ran = {"S": S, "T": S.T, "ck": ck, "bright": clash_ok, "x": mx, "y": m.y, "z": mz, "sides": [
+		_ran = {"S": S, "T": S.T, "tick": S.tick, "ck": ck, "bright": clash_ok, "x": mx, "y": m.y, "z": mz, "sides": [
 			{"who": c.A, "hex": String(c.A.aura), "w": (26.0 + c.A.tier * 8.0) * wa, "half": ea, "x": c.A.x, "y": c.A.y + 38.0, "z": c.A.z},
 			{"who": c.D, "hex": String(c.D.aura), "w": (26.0 + c.D.tier * 8.0) * wd, "half": ed, "x": c.D.x, "y": c.D.y + 38.0, "z": c.D.z}]}
 		n += 2
 	elif air:
 		_clash.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, z, host)
 	if c == null:
+		if host != null and not _ran.is_empty() and host.vfx.burst.at_tick > int(_ran["tick"]):
+			_ran = {}      # it went off: the beams end in the blast, they are not drawn in to the point
 		n = _run_out(n, S, cam_x, z)
 	_front.finish(S.T)
 	for i in range(n, _pool.size()):
@@ -292,8 +294,9 @@ static func fall(t: float, life: float) -> float:
 
 
 ## A clash's strength t seconds into its dur: up over CLASH_RISE_S, down over its last CLASH_FALL_S.
-static func clash_strength(t: float, dur: float) -> float:
-	return smoothstep(0.0, RenderLook.CLASH_RISE_S, t) * (1.0 - smoothstep(dur - RenderLook.CLASH_FALL_S, dur, t))
+## falls false: no fall, whole to its last tick.
+static func clash_strength(t: float, dur: float, falls: bool = true) -> float:
+	return smoothstep(0.0, RenderLook.CLASH_RISE_S, t) * ((1.0 - smoothstep(dur - RenderLook.CLASH_FALL_S, dur, t)) if falls else 1.0)
 
 
 ## Beam slots up to slot i: three layers each (a sheath, a body and a core), with their own materials.

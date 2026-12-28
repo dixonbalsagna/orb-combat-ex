@@ -608,6 +608,24 @@
           "description": "the share of the buckling's rates kept under Reduce flashing or Reduced motion",
           "maximum": 1,
           "minimum": 0
+        },
+        "run_ease_s": {
+          "type": "number",
+          "description": "how fast the widths and the buckling follow once pushing has closed and the point breaks through",
+          "maximum": 1,
+          "minimum": 0.02
+        },
+        "run_buck": {
+          "type": "number",
+          "description": "the loser's bow, quiver and bulge while the point breaks through, times",
+          "maximum": 3,
+          "minimum": 1
+        },
+        "run_swell": {
+          "type": "number",
+          "description": "the loser's beam while the point breaks through, a share of its own width along its whole length: it swells, it never thins",
+          "maximum": 1.5,
+          "minimum": 1
         }
       },
       "additionalProperties": false

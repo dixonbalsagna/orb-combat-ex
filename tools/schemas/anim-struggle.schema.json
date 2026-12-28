@@ -12,7 +12,9 @@
     "slide_rate",
     "return_rate",
     "lead_dx",
-    "tremble"
+    "tremble",
+    "won_ticks",
+    "won_out_ticks"
   ],
   "properties": {
     "schema": {
@@ -59,6 +61,18 @@
       "minimum": 0,
       "maximum": 3,
       "description": "The strain tremor, in units."
+    },
+    "won_ticks": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 60,
+      "description": "Ticks the winner's firing hand stays out after the freeze of a struggle's blast."
+    },
+    "won_out_ticks": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60,
+      "description": "Ticks it comes down over."
     }
   },
   "additionalProperties": false,

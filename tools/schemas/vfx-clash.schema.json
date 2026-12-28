@@ -137,6 +137,12 @@
           "type": "number",
           "minimum": 0
         },
+        "run_follow_s": {
+          "type": "number",
+          "description": "the air's follow while a struggle's point breaks through after pushing has closed, in place of calm_follow_s",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        },
         "calm_follow_s": {
           "type": "number",
           "minimum": 0,
@@ -426,6 +432,8 @@
         "quiet_ramp": {"type": "number", "minimum": 0, "maximum": 120},
         "quiet_a": {"type": "number", "minimum": 0.1, "maximum": 1},
         "quiet_lift": {"type": "number", "minimum": 0, "maximum": 1},
+        "pop_close": {"type": "number", "minimum": 0, "maximum": 1},
+        "swell_close": {"type": "number", "minimum": 0, "maximum": 1.5},
         "pop_surge": {"type": "number", "minimum": 0, "maximum": 1},
         "pop_countin": {"type": "number", "minimum": 0, "maximum": 1},
         "pop_arrive": {"type": "number", "minimum": 0, "maximum": 0.5},
@@ -544,7 +552,7 @@
         },
         "release_delay": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0
         },
         "second_k": {
           "type": "number",

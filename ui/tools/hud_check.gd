@@ -8205,6 +8205,11 @@ func _refusal_struggle_rules() -> void:
 	struggle.call(h2)
 	var fourth_none: bool = p0.beat_rows.is_empty()
 	_ok(strays == ["Off the beat", "Off the beat", "Off the beat", ""] and ended and second and third and fourth_none, "struggle teach: a stray press says Off the beat the first three times, the rows go when the struggle ends, and only the first three struggles of a match teach")
+	var h6 := _refusal_rules_hub()
+	struggle.call(h6)
+	var asks: bool = not h6.model(0).beat_rows.is_empty()
+	h6.consume({"type": "cue", "kind": "beam_close", "actor": 1, "target": 0, "text": "win", "x": 0.4, "n": 8})
+	_ok(asks and h6.model(0).beat_rows.is_empty() and str(h6.tug.get("end", "")) == "", "struggle teach: the rows go as pushing closes (beam_close), a few ticks before the struggle ends")
 	# The default is the right stick; the option is per player; a computer in the fight is not taught; and the master switch off shows nothing.
 	var h3 := _refusal_rules_hub()
 	struggle.call(h3)
@@ -15842,12 +15847,12 @@ func _struggle_record_rules() -> void:
 			made.append(kind)
 	_ok(made.is_empty(), "struggle record: a plain beam's cues open no struggle, so they take no pointer chip and quiet no legend (%s)" % str(made))
 	var opened := PackedStringArray()
-	for kind in ["beam_struggle", "beam_pulse", "beam_surge", "beam_stray", "beam_end"]:
+	for kind in ["beam_struggle", "beam_pulse", "beam_surge", "beam_stray", "beam_close", "beam_end"]:
 		hud.hub.tug = {}
 		hud.consume({"type": "cue", "kind": kind, "actor": 0, "target": 1, "text": "start" if kind == "beam_struggle" else ""})
 		if hud.hub.tug.is_empty():
 			opened.append(kind)
-	_ok(opened.is_empty() and UiEventHub.STRUGGLE_CUES.size() == 5, "struggle record: the struggle's five cues still reach it (%s missed)" % str(opened))
+	_ok(opened.is_empty() and UiEventHub.STRUGGLE_CUES.size() == 6, "struggle record: the struggle's six cues still reach it (%s missed)" % str(opened))
 	hud.hub.tug = {}
 	hud.consume({"type": "cue", "kind": "beam_struggle", "actor": 0, "target": 1, "text": "start", "n": 400})
 	hud.consume({"type": "cue", "kind": "beam_fire", "actor": 1, "text": ""})

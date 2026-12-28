@@ -76,6 +76,8 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 	if c == null or not VfxClashLook.on():
 		_clash = null
 		VfxBeamStruggle.press_ck = 0.0
+		if host != null and not _end.is_empty() and host.vfx.burst.at_tick > int(_end["tick"]):
+			_end = {}      # the struggle went off (burst.gd): nothing is drawn in to the point
 		visible = c == null and VfxClashLook.on() and _run_out(S)
 		if not visible:
 			_end = {}
@@ -100,6 +102,8 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 	var knot_at: Vector2 = m
 	var air_x: float = SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid)
 	var follow: float = VfxClashLook.fp("calm_follow_s")
+	if on_struggle and sk.run > 0.0:
+		follow = lerpf(follow, VfxClashLook.fp("run_follow_s"), sk.run)      # pushing has closed and the point breaks through: one move, and the blast is at its end, so the air goes with it (Combat)
 	# the player's own settings only: a clash the flash register drew calm in normal mode is drawn where it was before (read 2026-12-02: following slowly there read no better). With no host (a tool), `calm` says it.
 	var steady: bool = calm if hub == null else (hub.reduced_motion or hub.reduced_flashing)
 	if steady and follow > 0.0:
@@ -140,7 +144,7 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 	var screen: bool = uses_screen(quality)
 	_air.material_override = _air_full if screen else _air_lite
 	var age: float = S.T - c.t0
-	var envelope: float = smoothstep(0.0, maxf(VfxClashLook.fp("rise_s"), 0.05), age) * (1.0 - smoothstep(c.dur - VfxClashLook.fp("fall_s"), c.dur, age))   # up over `rise_s` and down over `fall_s`: slower than the beams' own, so the air never steps
+	var envelope: float = air_envelope(age, c.dur, fades(c))
 	var strength: float = minf(ck, envelope) * (VfxClashLook.fp("calm_strength") if soft else 1.0)
 	var life: float = VfxClashLook.fp("burst_s")
 	var b0: Vector4 = Vector4(-1.0, 0.0, 0.0, 0.0)
@@ -214,8 +218,18 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
 		wd = hd * pd * VfxBeamLook.core_share(c.D)
 		knot_w = maxf(ha * pa, hd * pd)
 	_trial.draw_trial(hub.struggle_trial if hub != null else null, a_pos, d_pos, knot_at, mz, wa, wd, sa, sd, lead, S.T, soft, z, knot_w)
-	_end = {"S": S, "T": S.T, "x": air_x, "y": m.y, "z": position.z, "R": R, "strength": strength, "A": c.A, "D": c.D, "strip": strip_hw}
+	_end = {"S": S, "T": S.T, "tick": S.tick, "x": air_x, "y": m.y, "z": position.z, "R": R, "strength": strength, "A": c.A, "D": c.D, "strip": strip_hw}
 	last = {"a": sa, "d": sd, "lead": lead, "knot": knot, "radius": R, "screen": screen, "bursts": live.size(), "soft": soft, "strength": strength, "ring_hz": ring_hz, "front_hz": front_hz, "at": Vector2(position.x, position.y), "core_off": core_off}
+
+
+## Whether this clash's beams and air fade at its end: all do but a struggle that goes off in a blast, which keeps them whole to its last tick (beam_view.gd asks it too).
+static func fades(c) -> bool:
+	return not (float(c.mid) >= 0.0 and DirBeam.burstOn())
+
+
+## The air's strength `age` seconds into a clash of `dur`: up over `rise_s` and down over `fall_s`, slower than the beams' own, so it never steps. falls false: a struggle that ends in a blast (burst.gd) keeps its air whole to its last tick, as its beams.
+static func air_envelope(age: float, dur: float, falls: bool) -> float:
+	return smoothstep(0.0, maxf(VfxClashLook.fp("rise_s"), 0.05), age) * ((1.0 - smoothstep(dur - VfxClashLook.fp("fall_s"), dur, age)) if falls else 1.0)
 
 
 ## The struggle that was on is gone: draw its glow and air in to the point they stood on, on the sim's clock (so it holds through a hit-stop, as the rest of the picture does). Size only: the strength is what it was, and

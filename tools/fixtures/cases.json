@@ -284368,6 +284368,67 @@
       }
     },
     {
+      "id": "vfx-burst-valid",
+      "schema": "vfx-burst.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/version": 1
+          },
+          "file": "data/vfx/burst.json"
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "vfx-burst-version-required",
+      "schema": "vfx-burst.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/version"
+          ],
+          "file": "data/vfx/burst.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "vfx-burst-unknown-key",
+      "schema": "vfx-burst.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/vfx/burst.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "vfx-burst-screen-too-big",
+      "schema": "vfx-burst.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/screen_h": 1.5
+          },
+          "file": "data/vfx/burst.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/screen_h"
+      }
+    },
+    {
       "id": "vfx-meteor-valid",
       "schema": "vfx-meteor.schema.json",
       "mutate": [

@@ -409,6 +409,7 @@ var hand_shine: float = 0.0              # the striking hand's shine while a hel
 var hand_shine_limb: String = ""
 var tech_cue: float = -1.0               # the time of the last air tech (cue `tech`)
 var chase_state: String = ""             # "", start, blow, end: the chase's cue (cue `chase`), for the body and for VFX
+var _won: Dictionary = {}               # a struggle he has just won with its blast: the firing pose stays out {t0, tick, pose, alpha, rest: [left stick, right stick] seen at rest since} (_won_layer)
 var cast: Dictionary = {}                # the beam being cast now: {state: charge or fire, pose, w, bone} (the beam layer's own pose; `cast_origin()` is where it leaves); empty when none
 var chase_n: int = 0                     # the number of the chase's blow now (1 to 6, from the cue's `k`)
 var chase_tick: int = 0                  # the contact tick of the last `blow` or `arrive` (the cue's `n`, an absolute tick)
@@ -4475,7 +4476,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_prof = prof
 	# On twos: a snappy fighter with nothing happening (no exchange, cue, reaction or beam) solves every second tick and the
 	# bone writes are skipped on the others. A blow always solves, so no contact frame is missed.
-	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _jg.is_empty() and _fin_on == "" and not _fin_drawn and _idle(S, f):   # (a juggled body spins under its pose: solved every tick)
+	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _jg.is_empty() and _won.is_empty() and _fin_on == "" and not _fin_drawn and _idle(S, f):   # (a juggled body spins under its pose: solved every tick)
 		frame = RenderAnim._frame_key(S)
 		return
 	version += 1
@@ -8948,11 +8949,15 @@ func _beam_layer(S: SimState, f, T: float) -> void:
 		return
 	for b in S.beams:
 		if b.A == f and b.t < b.life:
-			var bwt: float = 1.0 - smoothstep(0.55, 0.95, b.t)
+			if b.clashing and S.game.clash == null and not _won.is_empty():
+				continue   # the struggle he won has gone off: its beam lies in the list through the freeze, a hair under its life, and the hand is _won_layer's now
+			var held: bool = RenderAnim.beam_hand and b.clashing and S.game.clash != null and DirBeam.burstOn()   # in a struggle that ends in a blast the hand stays out as long as the beam pours from it
+			var bwt: float = 1.0 if held else 1.0 - smoothstep(0.55, 0.95, b.t)
 			var fid: String = _cast_id("fire")
 			# the right stick's beam (docs/animation/stick-class.md): the snap-beam is a short beam (its own pose, which goes with the beam's short life), and the others are cast along the aim they were latched at:
 			# up and down at 45 degrees and behind him each have a pose of their own, mixed in by how near the beam's line is to theirs; what is left of the angle is the arms' turn, as before
 			var alpha: float = _aim_angle(S, f, b)
+			var mixed: Array = []   # the poses mixed over the plain one by the aim, [id, share]
 			if RenderAnim.beam_aim_poses:
 				var sid: String = _cast_aim_id("snap") if (b.get("snap") == true or b.life < SNAP_LIFE) else ""
 				if sid != "":
@@ -8974,13 +8979,58 @@ func _beam_layer(S: SimState, f, T: float) -> void:
 					if wb > 0.001:
 						_mix_pose(AnimData.pose(bk_id), bwt * wb)
 					alpha = (alpha - AIM_STEP * (wu - wd)) * (1.0 - wb)
+					mixed = [[up_id, wu], [dn_id, wd], [bk_id, wb]]
 				else:
 					alpha = 0.0   # a snap is thrown flat from the shoulder
 			else:
 				_mix_pose(AnimData.pose(fid), bwt)
 			_aim_arms(alpha, bwt)
 			cast = {"state": "fire", "pose": fid, "w": bwt, "bone": _cast_bone()}
+			_fired = {"pose": fid, "alpha": alpha, "mixed": mixed} if held else {}
 			return
+	_won_layer(S, f)
+
+
+var _fired: Dictionary = {}             # the pose and the aim of the struggle's beam as last drawn, for _won_layer
+
+## He won a struggle with its blast (the cue beam_end, source burst, text time; the actor): the hand that fired stays out through the freeze and won_ticks after, and comes down over
+## won_out_ticks (data/anim/struggle.json).
+func on_beam_won(S: SimState) -> void:
+	if not RenderAnim.beam_hand or _fired.is_empty():
+		return
+	_won = {"t0": S.T, "tick": S.tick, "pose": _fired.pose, "alpha": _fired.alpha, "mixed": _fired.mixed, "rest": [false, false]}
+	debug["beam_won"] = int(debug.get("beam_won", 0)) + 1
+
+
+## A new press brings it down, or a stick let go and moved again; a stick he still holds from the struggle doesn't. So does anything that takes his body (a blow, a launch, an exchange).
+## A press lasts one tick, so he is solved on every tick while the hand is out (solve's on twos), not on every second one.
+func _won_layer(S: SimState, f) -> void:
+	if _won.is_empty():
+		return
+	var n: float = (S.T - float(_won.t0)) / SimConst.DT   # live ticks: the freeze doesn't count
+	var stay: float = float(AnimData.struggle.get("won_ticks", 0.0))
+	var out: float = maxf(float(AnimData.struggle.get("won_out_ticks", 0.0)), 1.0)
+	if n < -0.5 or n >= stay + out or f.state != "free" or f.rush != null or (S.dirS.ex != null and S.tick > int(_won.tick) and (S.dirS.ex.A == f or S.dirS.ex.D == f)):
+		_won = {}
+		return
+	var i = f.input
+	if i != null and n > 0.5:   # (from the first live tick: in the freeze nobody's input is read, and what lies there is the blast tick's own press)
+		var pressed: bool = i.light or i.heavy or i.sig or i.special != 0 or i.taunt != 0 or i.context or i.transform or i.guardPress or i.dodge or i.powerPress or i.rsStart
+		var moving: Array = [maxf(absf(i.mx), absf(i.my)) > 0.3, i.rsHeld]
+		for k in range(2):
+			if not moving[k]:
+				_won.rest[k] = true
+			elif _won.rest[k]:
+				pressed = true
+		if pressed:
+			_won = {}
+			return
+	var w: float = 1.0 - smoothstep(stay, stay + out, n)
+	_mix_pose(AnimData.pose(String(_won.pose)), w)
+	for m in _won.mixed:   # aimed up, down or behind him, as he fired
+		if float(m[1]) > 0.001:
+			_mix_pose(AnimData.pose(String(m[0])), w * float(m[1]))
+	_aim_arms(float(_won.alpha), w)
 
 
 ## The fighter's own casting pose for a beam (data/anim/pair_live.json `roles.<fighter>.beam`: `charge` and `fire` pose ids, `bone` the firing hand): the generic closed-fist pair (beam.charge, beam.fire) when

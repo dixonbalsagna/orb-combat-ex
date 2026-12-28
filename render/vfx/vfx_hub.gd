@@ -86,6 +86,7 @@ var shots_enabled: bool = VfxLook.SHOTS_DEFAULT   # energy blasts: every shot in
 var shots := VfxShots.new()
 var clash_wave_enabled: bool = VfxLook.CLASH_WAVE_DEFAULT   # the clash's shockwave at the meeting point: growth rings while it runs, one release at its end (clash_wave.gd): off by default
 var clash_wave := VfxClashWave.new()
+var burst := VfxBurst.new()                        # the blast where a struggle's point goes off (burst.gd, burst_view.gd): only on a `beam_end` cue with source `burst`
 var beamplay_enabled: bool = VfxLook.BEAMPLAY_DEFAULT   # the beam plays' effects, by cue (beamplay.gd, drawn by shots_view.gd)
 var beamplay := VfxBeamPlay.new()
 var glare_enabled: bool = VfxLook.GLARE_DEFAULT   # the rival's glasses glare (glare.gd, drawn by shots_view.gd)
@@ -237,6 +238,7 @@ func reset(S: SimState, p_seed: int) -> void:
 	debris.reset(seed)
 	stage_feed.reset()
 	clash_wave.reset()
+	burst.reset()
 	xform.reset(seed)
 	aura.reset()
 	react.debris = debris
@@ -562,6 +564,15 @@ func _consume(S: SimState, events: Array) -> void:
 				shots.carry_burst(S, debris, float(c[0]), float(c[1]), float(c[2]), float(c[3]), c[4])
 	else:
 		carry.reset()
+	if not is_other:
+		var booms: int = int(burst.made.get("boom", 0))
+		burst.wave_on = clash_wave_enabled
+		burst.on_events(S, events, reduced_motion or reduced_flashing, px_per_unit, flashes)
+		if clash_wave_enabled and int(burst.made.get("boom", 0)) > booms:
+			clash_wave.one_ring = true      # the burst has no ring of its own, and the wave's release draws one, not two (RL-565)
+		debris.quality = quality
+		debris.reduced = reduced_motion
+		burst.step(S, debris, quality, reduced_motion)
 	if clash_wave_enabled:
 		clash_wave.on_events(S, events, debris, quality, reduced_motion)
 		clash_wave.step(S, frozen, debris, quality, reduced_motion)
@@ -1431,6 +1442,11 @@ func reference_events(events: Array) -> Array:
 			events = events.filter(func(ev): return not dash.mutes(ev))   # a move that leaves solid copies sends no outline after-images as well
 	if enabled and rings_small_enabled:
 		events = _small_rings(events)
+	if enabled and not is_other:
+		for e in events:
+			if VfxBurst.is_burst(e):
+				events = events.filter(func(ev): return ev.type != "ring")   # the sim's own two rings on a struggle's burst: the burst and the wave's one ring say it (RL-565)
+				break
 	if not (enabled and earth_enabled):
 		return events
 	for e in events:

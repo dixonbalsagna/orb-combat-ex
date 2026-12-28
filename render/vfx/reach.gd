@@ -1103,8 +1103,10 @@ func _beam_end(S: SimState, e, reduced: bool, debris) -> void:
 		o.slot = int(e.actor)
 		o.vic = int(VfxHub._g(e, "target", 1 - o.slot))
 		o.col = Color(0.7, 0.8, 1.0)
-	fx.append(o)
 	made["struggle_end_" + how] = int(made.get("struggle_end_" + how, 0)) + 1
+	if VfxBurst.is_burst(e):
+		return          # the point goes off (beamStruggle.burst; Combat): burst.gd draws it, with no ring from here
+	fx.append(o)
 	if how == "detonate" and debris != null and int(debris.quality) > 0:
 		var lane: Color = Color(0.0, 0.0, 0.0, 0.0)
 		VfxExplode.at(S, debris, o.x, o.y, 0.0, pm("detonate_bh") * VfxLook.BH, "air", "calm", lane)

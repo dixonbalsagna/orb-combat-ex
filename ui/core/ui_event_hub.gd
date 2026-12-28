@@ -100,7 +100,7 @@ func _cap(text: String, secs: float) -> void:
 
 const TUG_END_HOLD := 1.0        # seconds the end of a struggle stays drawn
 const IN_BEAM_HOLD := 0.5        # seconds IN THE BEAM stays after the last tick inside: continuous through a beam, and never more than two changes a second
-const STRUGGLE_CUES: Array = ["beam_struggle", "beam_pulse", "beam_surge", "beam_stray", "beam_end"]   # the cues that belong to a beam struggle; every other beam_ cue is not one
+const STRUGGLE_CUES: Array = ["beam_struggle", "beam_pulse", "beam_surge", "beam_stray", "beam_close", "beam_end"]   # the cues that belong to a beam struggle; every other beam_ cue is not one
 var hint: Dictionary = {}        # the tutorial's hint line: {id, key, text, kind (hint, nudge, done), age}
 var beats: Dictionary = {}       # tutorial beat id to state (start, done, skipped)
 var keep_hints: bool = false     # accessibility: a hint stays up after its beat is done, until the next one
@@ -1529,6 +1529,11 @@ func _on_tug_cue(kind: String, d: Dictionary) -> void:
 			marks.append({"slot": int(d.get("actor", 0)), "kind": ("stray" if kind == "beam_stray" else ("sharp" if str(d.get("text", "")) == "sharp" else "surge")), "age": 0.0})
 			if marks.size() > 8:
 				marks.pop_front()
+		"beam_close":
+			for bm in models:
+				bm.beat_rows = []   # pushing has closed: nothing pressed counts from here to the blast, so nothing asks for a press (Combat)
+				bm.trial_push = ""
+			_cap("", 0.0)
 		"beam_end":
 			for bm in models:
 				bm.beat_rows = []

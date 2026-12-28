@@ -4771,6 +4771,106 @@ func _struggle_probe(who: String, mid: float, ticks: int, end_at: int, off: bool
 	return res
 
 
+## The firing hand in a struggle that ends in a blast (Combat; beamStruggle.burst): out for as long as the beam pours, however old it is, and the winner's through the blow's freeze and
+## 12 ticks after. A stick still held from the struggle doesn't bring it down; a new press does, and so does a stick let go and moved again. The beam stays in the list through the freeze, a hair under its life,
+## as the sim leaves it. `does`: held, press or again (from live tick 3), or blast: a press on the blast's own tick, which lies in his input through the freeze and isn't a new one. `aim`: the beam's angle.
+func _hand_probe(who: String, off: bool, live: int, does: String, aim: float = 0.0) -> Dictionary:
+	RenderAnim.beam_hand = not off
+	DirBeam.burstForce = 1
+	var S: SimState = main.host.S
+	var af: AnimFighter = _beam_scene(S, who, aim, 9.0, 0.2)
+	var f0 = S.fighters[0]
+	var f1 = S.fighters[1]
+	var fresh: Vector3 = af.socket("hand_r")
+	var b = S.beams[0]
+	b.clashing = true
+	b.t = 3.0
+	var res := {"fired": 0.0, "won": [], "nan": 0}
+	var step := func(frozen: bool, evs: Array) -> void:
+		S.tick += 1
+		if not frozen:
+			S.T += 1.0 / 60.0
+		var te := SimState.FxEvent.new()
+		te.type = "tick"
+		te.dt = 0.0 if frozen else 1.0 / 60.0
+		te.frozen = frozen
+		RenderAnim.consume(S, evs + [te])
+		RenderAnim.solve(S, f0)
+	var c := SimState.Clash.new()
+	c.A = f0
+	c.D = f1
+	c.t0 = S.T
+	c.dur = 4.0
+	c.mid = 0.6
+	S.game.clash = c
+	for k in range(12):
+		step.call(false, [])
+	af = RenderAnim.solve(S, f0)
+	res.fired = af.socket("hand_r").distance_to(fresh)
+	S.game.clash = null
+	b.life = 4.0
+	b.t = 4.0 - 1.0e-14   # dur worth of ticks, summed: the beam outlives the struggle by the freeze
+	var i := SimIntent.new()
+	i.mx = 1.0       # the left stick still held from the struggle
+	f0.input = i
+	var e := SimState.FxEvent.new()
+	e.type = "cue"
+	e.kind = "beam_end"
+	e.text = "time"
+	e.source = "burst"
+	e.actor = 0.0
+	e.target = 1.0
+	for k in range(4 + live):
+		if does == "blast":
+			i.light = k < 4
+		if k == 4:
+			S.beams.clear()
+		if k >= 4 + 3 and does != "blast":
+			i.light = does == "press" and k == 4 + 3
+			i.mx = 0.0 if (does == "again" and k < 4 + 6) else 1.0
+		step.call(k < 4, [e] if k == 0 else [])
+		af = RenderAnim.solve(S, f0)
+		res.won.append(not af._won.is_empty())
+		for q in af.q:
+			res.nan += int(is_nan(q.x))
+		if k == 3:
+			res["freeze"] = af.socket("hand_r").distance_to(fresh)
+	f0.input = SimIntent.new()
+	DirBeam.burstForce = -1
+	RenderAnim.beam_hand = true
+	return res
+
+
+func _test_beam_hand() -> void:
+	AnimData.load_every_wave()
+	_sm(4, {"p1": false, "p2": false})
+	for i in range(10):
+		main.frame(1.0 / 60.0)
+	var bad: Array = []
+	var seen: Array = []
+	for who in ["PROTAGONIST", "RIVAL"]:
+		var held: Dictionary = _hand_probe(who, false, 26, "held")
+		var off: Dictionary = _hand_probe(who, true, 26, "held")
+		var press: Dictionary = _hand_probe(who, false, 26, "press")
+		var again: Dictionary = _hand_probe(who, false, 26, "again")
+		var blast: Dictionary = _hand_probe(who, false, 26, "blast")
+		var tilt: Array = []
+		for aim in [0.785, -0.785]:
+			var r: Dictionary = _hand_probe(who, false, 26, "held", float(aim))
+			tilt.append(float(r.freeze))
+			if float(r.freeze) > 8.0:
+				bad.append("%s: aimed at %.0f degrees the hand moves %.1f units as the blast lands" % [who, rad_to_deg(float(aim)), r.freeze])
+		seen.append("%s: aimed up and down, %.1f and %.1f units in the freeze; a press on the blast's tick, up %d ticks" % [who, tilt[0], tilt[1], (blast.won as Array).count(true)])
+		var up := func(r: Dictionary) -> int: return (r.won as Array).count(true)
+		seen.append("%s: the hand %.1f units from where it fired at 3 s (without: %.1f), %.1f in the freeze (%.1f); up %d ticks held, %d pressed, %d let go and moved, %d without" % [who, held.fired, off.fired, held.freeze, off.freeze, up.call(held), up.call(press), up.call(again), up.call(off)])
+		if float(held.fired) > 6.0 or float(off.fired) < 12.0 or float(held.freeze) > 8.0 or float(off.freeze) < 12.0:
+			bad.append("%s: the hand isn't held out" % who)
+		if absi(int(up.call(held)) - 24) > 1 or int(up.call(press)) != 7 or int(up.call(blast)) != int(up.call(held)) or int(up.call(again)) != 10 or int(up.call(off)) != 0 or int(held.nan) + int(press.nan) + int(again.nan) > 0:
+			bad.append("%s: up for %d held, %d pressed, %d moved again, %d pressed on the blast's tick and %d with it off" % [who, up.call(held), up.call(press), up.call(again), up.call(blast), up.call(off)])
+	_expect(bad.is_empty(), "beam hand: out while the beam pours, the winner's through the freeze and 12 ticks after; a new press or a stick moved again ends it, a stick still held doesn't: %s (%s)" % [str(bad), " | ".join(seen)])
+	print("beam hand: %s" % " | ".join(seen))
+
+
 func _test_struggle() -> void:
 	AnimData.load_every_wave()
 	var bad: Array = []
@@ -13413,6 +13513,7 @@ const SECTIONS := [
 	"_test_secondary",
 	"_test_pop",
 	"_test_struggle",
+	"_test_beam_hand",
 	"_test_grip_feed",
 	"_test_grip_throw",
 	"_test_tow",
@@ -13496,6 +13597,7 @@ const SETS := {
 	"offfeet": ["_test_off_feet_no_reel"],
 	"fin": ["_test_finish_hold", "_test_finish_stop"],
 	"away": ["_test_away_bodies"],
+	"beam": ["_test_struggle", "_test_beam_hand", "_test_beam_aim"],
 	"rr": ["_test_rush_ring", "_test_rush_brace"],
 	"push": [
 		"_test_horde_poses",     # the pack's tells, falls and roof arc: Encounter's phases, World's roof and Simulation's flight slots all land here

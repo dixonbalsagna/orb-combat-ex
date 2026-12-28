@@ -105,6 +105,10 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				SimInputData.padAnswersForce = v   # ... and its input half (data/input/timing.json switches.padAnswers)
 			"own_ending":
 				DirExchange.setOwnForce(v)
+			"struggle_burst":
+				DirBeam.burstForce = v   # a beam struggle that ends on time goes off at the point and throws them (data/director/interrupts.json beamStruggle.burst; Combat): duels alone, for a Pile-On has no struggle
+			"struggle_crater":
+				struggleCrater(on)   # the struggle's crater where the beams meet (World's data/biomes/craters.json struggleMeet) and its end's cue (data/director/interrupts.json beamStruggle.endEvent): duels alone, as struggle_burst
 			"landmark_swing":
 				DirSwing.setLmForce(v)
 			"ground_throw":
@@ -280,6 +284,19 @@ static func heapRecords(on: bool) -> void:
 	if g is Dictionary:
 		g["heapRecords"] = on
 	WorldCraters.setHeapRecords(on)
+
+
+## The struggle's crater (World's data/biomes/craters.json struggleMeet.enabled: a beam struggle wears and digs the ground where the beams meet;
+## docs/world/struggle-meet.md) on or off in this process as in a build whose file says so: the parsed file, which WorldContact.dataHash folds in whole, and
+## the module's own data, which WorldStruggleMeet reads on every struggle. With it the cue of the struggle's end, which carries the crater.
+static func struggleCrater(on: bool) -> void:
+	var v: bool = _held("struggle_crater", on, WorldStruggleMeet.block().get("enabled", false) == true)
+	for d in [WorldCraters.parsed(), WorldCraters.data()]:
+		var m = d.get("struggleMeet")
+		if m is Dictionary:
+			m["enabled"] = v
+	_interruptKey("struggle_crater_cue", ["beamStruggle"], "endEvent", on)
+	DirBeam._bsOn = null   # (with the beam trial on, the struggle reads a copy of that block, made once)
 
 
 ## The trench (World's data/biomes/trench.json enabled: a body sliding along the ground digs as it goes; docs/world/trench.md) on or off in this process as

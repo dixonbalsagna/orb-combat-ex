@@ -72,6 +72,7 @@ static var secondary_motion: bool = true      # follow-through of the head, uppe
 static var pop_juggle: bool = true            # the popped fighter's rise, hang, fall, slam, burst and landing drawn from Encounter's cue `pop` (data/anim/pop.json); --no-pop is the before
 static var air_recover: bool = true         # a launched body that gets control back in the air at speed catches itself (data/anim/locomotion.json `recover`); --no-air-recover is the before
 static var hit_variants: bool = true          # hit reactions with variety (data/anim/reactions.json): a variant by the blow's weight, direction and body part, never the last one twice, and a recovery; --no-hit-variants is the before
+static var beam_hand: bool = true            # in a struggle that ends in a blast (beamStruggle.burst) the firing hand stays out while the beam pours, and the winner's through the blast; --no-beam-hand is the before
 static var struggle_dig: bool = true         # the beam struggle's dig-in (S.game.clash.mid): the pushed-back fighter sinks, trembles and is dragged back along the ground, the winner leans in; --no-struggle-dig is the before
 static var grip_feed: bool = true            # the grip fed from the sim's grapple (DirGrapple.now and its cues) as five stages: the reach, the tie-up by grade, the pummel, the leader's set and the cave; inert with the grapple off; --no-grip-feed is the before
 static var shiver_by_weight: bool = true       # the struck body's shake follows the hit-stop's weight (2 ticks a little over half, 8 as before, 24 at 1.6) and a blow with no stop of its own (a mash's later blows) still shakes, small; --no-shiver-weight is the before
@@ -224,6 +225,8 @@ static func _read_args() -> void:
 			stick_pre = false
 		elif a == "--no-beam-shove":
 			beam_shove = false
+		elif a == "--no-beam-hand":
+			beam_hand = false
 		elif a == "--no-horde-strikes":
 			horde_strikes = false
 		elif a == "--no-juggle-poses":
@@ -767,6 +770,8 @@ static func consume(S: SimState, events: Array) -> void:
 						fighter(S, S.fighters[who]).on_snap_miss(String(e.text), t_cue)
 					elif kd == "charge_in_place":
 						fighter(S, S.fighters[who]).on_charge_place(t_cue)
+					elif kd == "beam_end" and String(_ev(e, "source", "")) == "burst" and String(e.text) == "time":
+						fighter(S, S.fighters[who]).on_beam_won(S)   # the struggle went off on the other: the winner's hand stays out
 					elif kd == "beam_shove":
 						# a beam fired from up close throws the other fighter back to the stand-off over the rush's own time (no damage, no stun): the body digs in for as long as the slide lasts
 						var sr = S.fighters[who].rush

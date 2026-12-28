@@ -620,6 +620,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/power_check.gd -- --negative-control'
       - name: 'Press check (Game Design press-decides: a held B and a stance circle, the stops and the prices, the one rule for B, the steal, two runs one hash)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/press_decides_check.gd'
+      - name: 'Struggle burst check (behind its switch: a beam struggle that ends on time goes off at the point and throws them, the winner on his feet and free, a tie both; the same winners at the same price; two runs one hash)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/struggle_burst_check.gd'
       - name: Rec check (the ground's records and water by the coarse grid against every big record scanned, the place table against the plain walk; Simulation places-records)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/rec_check.gd'
       - name: Rec check, negative control (an emptied coarse grid must be seen)

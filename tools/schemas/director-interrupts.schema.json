@@ -4684,6 +4684,147 @@
           },
           "additionalProperties": false
         },
+        "burst": {
+          "type": "object",
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "required": [
+            "enabled",
+            "curve",
+            "throw",
+            "slide",
+            "way",
+            "run"
+          ],
+          "properties": {
+            "enabled": {
+              "type": "boolean",
+              "description": "A struggle that ends on time goes off at the point and throws them."
+            },
+            "curve": {
+              "type": "number",
+              "exclusiveMinimum": 0,
+              "maximum": 4,
+              "description": "The lead's power: under 1, a small lead already tells."
+            },
+            "throw": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tie",
+                "near"
+              ],
+              "properties": {
+                "tie": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "The share of an overwhelm's force at a tie, for both."
+                },
+                "near": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 1,
+                  "description": "... and for the loser with the point on him."
+                }
+              }
+            },
+            "slide": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "tie",
+                "near"
+              ],
+              "properties": {
+                "tie": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "The winner's speed back on his feet with the least lead, units a second."
+                },
+                "near": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "... and with the point on the loser."
+                }
+              }
+            },
+            "run": {
+              "type": "object",
+              "description": "From the last window's close to the blast: nothing pressed counts, and the point breaks through to the loser, or stands when even.",
+              "additionalProperties": false,
+              "required": [
+                "ticks",
+                "shortBh",
+                "ease",
+                "freezeTicks"
+              ],
+              "properties": {
+                "ticks": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 30,
+                  "description": "How long it runs. 0: it goes off where it stands, on the tick after the window, with the old freeze."
+                },
+                "shortBh": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 5,
+                  "description": "It stops this many body heights from the loser."
+                },
+                "ease": {
+                  "type": "number",
+                  "minimum": 0.25,
+                  "maximum": 4,
+                  "description": "1 an even pace; above 1 it gathers speed."
+                },
+                "freezeTicks": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 12,
+                  "description": "The blow's freeze after a run (Game Design: 4, 6 at most)."
+                }
+              }
+            },
+            "way": {
+              "type": "object",
+              "additionalProperties": false,
+              "required": [
+                "up",
+                "down",
+                "lowBh",
+                "lowUp"
+              ],
+              "properties": {
+                "up": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.99,
+                  "description": "The most a throw climbs for a unit of travel."
+                },
+                "down": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.99,
+                  "description": "The most it falls."
+                },
+                "lowBh": {
+                  "type": "number",
+                  "minimum": 0,
+                  "description": "Under this many body heights from the ground ..."
+                },
+                "lowUp": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 0.99,
+                  "description": "... it climbs at least this much."
+                }
+              }
+            }
+          }
+        },
         "pushMode": {
           "type": "object",
           "patternProperties": {

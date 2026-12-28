@@ -772,6 +772,10 @@
       "schema": "vfx-clash.schema.json"
     },
     {
+      "match": "data/vfx/burst.json",
+      "schema": "vfx-burst.schema.json"
+    },
+    {
       "match": "data/vfx/perf.json",
       "schema": "vfx-perf.schema.json"
     },

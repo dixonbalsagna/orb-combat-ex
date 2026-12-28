@@ -22,7 +22,7 @@ const DEFAULTS: Dictionary = {
 	"push_k": 0.3, "ease_s": 0.35, "wave_ticks": 14.0, "surge_amp": 0.8, "sharp_k": 1.4, "beat_amp": 0.34, "stray_amp": -0.4, "wave_half": 0.15, "wave_half_max": 120.0, "lum": 0.08,
 	"knot_amp": 0.6, "knot_s": 1.8, "knot_surge": 0.14, "knot_decay_s": 2.5, "calm_gap": 40.0, "amp_calm": 0.8, "flare_k": 0.3, "flare_ease_s": 0.4,
 	"lose_min": 1.0, "buck_bulge": 0.7, "buck_bow": 0.09, "buck_bow_max": 70.0, "buck_quiv": 0.03, "buck_quiv_max": 24.0, "buck_bow_hz": 0.7, "buck_quiv_hz": 1.6, "buck_wave": 0.3,
-	"buck_wave_min": 130.0, "buck_calm": 0.5, "buck_calm_hz": 0.6,
+	"buck_wave_min": 130.0, "buck_calm": 0.5, "buck_calm_hz": 0.6, "run_ease_s": 0.05, "run_buck": 1.8, "run_swell": 1.25,
 }
 
 var active: bool = false
@@ -40,6 +40,8 @@ var _calm: bool = false
 var _A = null
 var _D = null
 var _slots: Array = [-1, -1]      # the fighters' slots (A, D)
+var close: float = 0.0             # pushing has closed and the point runs (Encounter's cue beam_close): 1 A breaks through, -1 D does, 0 not yet, or even
+var run: float = 0.0               # ... eased, 0 to 1
 var _flare: Array = [0.0, 0.0]    # eased: the aura's flare of the side that is losing ground
 
 static var _data: Dictionary = {}
@@ -57,6 +59,8 @@ static func p(key: String) -> float:
 func reset() -> void:
 	active = false
 	push = 0.0
+	close = 0.0
+	run = 0.0
 	knot = 0.0
 	waves.clear()
 	sched.clear()
@@ -87,8 +91,13 @@ func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0) -> voi
 		_slots = [S.fighters.find(c.A), S.fighters.find(c.D)]
 		started = clock
 	clock += 1.0
-	var target: float = clampf((float(c.mid) - 0.5) * 2.0, -1.0, 1.0)
-	push += (target - push) * (1.0 - exp(-dt / maxf(p("ease_s"), 0.02)))
+	for e in events:
+		if String(e.type) == "cue" and String(e.kind) == "beam_close" and String(e.text) == "win":
+			close = 1.0 if _slot_side(S, int(e.actor)) == 0 else -1.0
+			made["close"] = int(made.get("close", 0)) + 1
+	var target: float = clampf((float(c.mid) - 0.5) * 2.0, -1.0, 1.0) if close == 0.0 else close
+	push += (target - push) * (1.0 - exp(-dt / maxf(p("ease_s" if close == 0.0 else "run_ease_s"), 0.02)))
+	run += (absf(close) - run) * (1.0 - exp(-dt / maxf(p("run_ease_s"), 0.02)))      # the break-through: the winner's beam surges, the loser's swells and buckles along its whole length
 	# the loser digs in: his aura flares in proportion to the ground he has lost (his side of the push), eased
 	var ef: float = 1.0 - exp(-dt / maxf(p("flare_ease_s"), 0.02))
 	_flare[0] += (maxf(-push, 0.0) - float(_flare[0])) * ef
@@ -203,7 +212,7 @@ func width_k(side: int) -> float:
 	if not active:
 		return 1.0
 	var s: float = push if side == 0 else -push
-	return clampf(1.0 + p("push_k") * s, p("lose_min"), 1.5)
+	return clampf(1.0 + p("push_k") * s, lerpf(p("lose_min"), p("run_swell"), run), 1.5)
 
 
 ## How much ground a side has lost, 0 to 1, eased: what the buckling grows with (his side of the push, smoothed so it starts gently).
@@ -252,7 +261,7 @@ func apply(mat: ShaderMaterial, side: int, len: float, scale: float) -> void:
 		kv = Vector4(len, minf(len * 0.2, p("wave_half_max") * 1.2), p("knot_amp") * knot_level * scale, 0.0)
 	mat.set_shader_parameter("wv2", kv)
 	# the loser's buckling: geometry only, in his own beam, growing with the ground he has lost; calm (Reduce flashing or Reduced motion): half the size at 0.6 of the rate
-	var ck: float = p("buck_calm") if _calm else 1.0
+	var ck: float = (p("buck_calm") if _calm else 1.0) * lerpf(1.0, p("run_buck"), run)
 	var hk: float = p("buck_calm_hz") if _calm else 1.0
 	mat.set_shader_parameter("buck", Vector4(lost(side), minf(len * p("buck_bow"), p("buck_bow_max")) * ck, minf(len * p("buck_quiv"), p("buck_quiv_max")) * ck, p("buck_bulge") * ck))
 	mat.set_shader_parameter("buck2", Vector4(p("buck_bow_hz") * hk, p("buck_quiv_hz") * hk, maxf(len * p("buck_wave"), p("buck_wave_min")), 1.0 if side == 0 else -1.0))

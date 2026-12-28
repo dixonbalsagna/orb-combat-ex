@@ -11,6 +11,7 @@ var hub: VfxHub
 var trail_view := VfxTrailView.new()
 var transform_view := VfxTransformView.new()
 var energy_view := VfxEnergyView.new()      # L3: a looked fighter's aura (look/energy_view.gd; empty with the switch off)
+var burst_view := VfxBurstView.new()        # a beam struggle's burst: its core (burst_view.gd)
 var collapse_view := VfxCollapseView.new()  # a fallen building's chunks and dust (collapse_view.gd)
 var dash_view := VfxDashView.new()          # the record a fast move leaves (dash_view.gd): copies of the body, tracers
 var rocks_view := VfxRocksView.new()
@@ -43,6 +44,8 @@ func _init() -> void:
 	add_child(energy_view)
 	dash_view.name = "Dash"
 	add_child(dash_view)
+	burst_view.name = "Burst"
+	add_child(burst_view)
 	collapse_view.name = "Collapse"
 	add_child(collapse_view)
 	add_child(rocks_view)
@@ -106,6 +109,7 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 		rocks_view.visible = false
 		energy_view.visible = false
 		dash_view.visible = false
+		burst_view.visible = false
 		collapse_view.visible = false
 		crack_view.visible = false
 		hole_view.visible = false
@@ -128,6 +132,8 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 	if pw != null and pw.get("cam_rig") != null:
 		trail_view.cam_dist = pw.cam_rig.dist   # the camera's distance to the fighter plane (position.z is not once the camera pitches)
 	trail_view.update(hub, host, a, cam_x, zoom, half_w)
+	burst_view.visible = true
+	burst_view.update(hub, cam_x, half_w, a)
 	collapse_view.visible = hub.collapse_on
 	if hub.collapse_on:
 		collapse_view.update(hub, cam_x, half_w)

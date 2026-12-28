@@ -11,7 +11,7 @@ extends RefCounted
 ## number and writes nothing of the sim. Numbers: data/vfx/clash.json `trial`.
 
 const DEFAULTS: Dictionary = {
-	"pop_surge": 0.34, "pop_countin": 0.18, "pop_arrive": 0.09, "pop_s": 0.22, "knot_k": 1.35, "knot_edge_k": 1.15, "knot_min_px": 30.0, "bead_k": 0.82, "bead_len": 1.9, "hand_gap": 62.0,
+	"pop_close": 0.34, "swell_close": 0.9, "pop_surge": 0.34, "pop_countin": 0.18, "pop_arrive": 0.09, "pop_s": 0.22, "knot_k": 1.35, "knot_edge_k": 1.15, "knot_min_px": 30.0, "bead_k": 0.82, "bead_len": 1.9, "hand_gap": 62.0,
 	"dash_gap": 330.0, "dash_speed": 620.0, "dash_len": 130.0, "dash_k": 0.6, "hold_ease_s": 0.12, "lean_k": 1.0,
 	"quiet_ticks": 60.0, "quiet_ramp": 12.0, "quiet_a": 0.65, "quiet_lift": 0.7,
 	"spray_n": 5.0, "spray_n_calm": 4.0, "spray_speed": 950.0, "spray_len": 64.0, "spray_life": 0.28, "touch_n": 18.0, "body_r": 34.0, "body_mid": 36.0, "full_amount": 2.0, "met_in": 0.08,
@@ -24,6 +24,8 @@ var pulses: int = 8
 var countin: int = 2
 var met: float = -1.0              # where the fronts met, 0 at A's hands to 1 at D's (the beam_meet cue), or -1
 var slides: bool = false           # the data says the knot slides from there to the sim's point over the count-in
+var closed: String = ""            # pushing has closed (the cue beam_close): "win" the point runs, "even" it stands and swells till it goes off
+var _close: Array = [0.0, 0.0]     # ... and who still pushes in the picture: the winner; nobody's stick is read any more
 var hold: Array = [0.0, 0.0]       # eased, 0 to 1: side 0 (A) and side 1 (D) is pushing
 var flow: Array = [0.0, 0.0]       # world units each side's strokes have travelled (they keep their places when he lets go)
 var pop: float = 0.0               # the knot's knock, 0 and up, decaying
@@ -60,6 +62,8 @@ func _end() -> void:
 	pop = 0.0
 	_off = 0.0
 	_arrived = 0
+	closed = ""
+	_close = [0.0, 0.0]
 	met = -1.0
 	slides = false
 	_A = null
@@ -137,6 +141,14 @@ func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0, debris
 					if String(e.text) == "both":
 						_want[1 - side] = 1.0
 					made["hold"] = int(made.get("hold", 0)) + 1
+			"beam_close":
+				closed = String(e.text)
+				_want = [0.0, 0.0]
+				_close = [0.0, 0.0]
+				if closed == "win" and _side(S, int(e.actor)) >= 0:
+					_close[_side(S, int(e.actor))] = 1.0
+				pop = maxf(pop, p("pop_close"))
+				made["close"] = int(made.get("close", 0)) + 1
 			"beam_surge":
 				if _side(S, int(e.actor)) >= 0:
 					var counting: bool = String(e.text) == "countin"
@@ -150,12 +162,14 @@ func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0, debris
 	if at > _arrived and at <= pulses:
 		_arrived = at
 		pop = maxf(pop, p("pop_arrive"))
-	pop = maxf(0.0, pop - dt / maxf(p("pop_s"), 0.02) * maxf(pop, 0.08))
+	pop = maxf(0.0, pop - dt / maxf(p("pop_s"), 0.02) * maxf(pop, 0.08)) if closed != "even" else pop + (p("swell_close") - pop) * (1.0 - exp(-dt / 0.06))
 	var ease: float = 1.0 - exp(-dt / maxf(p("hold_ease_s"), 0.02))
 	for side in range(2):
 		var f = _A if side == 0 else _D
 		var want: float = _want[side]
-		if f.ai == null and f.input != null:
+		if closed != "":
+			want = float(_close[side])
+		elif f.ai == null and f.input != null:
 			want = 1.0 if (f.input.rsHeld and DirStick.relative(S, f, int(f.input.rsDir)) == DirStick.TOWARD) else 0.0      # a player's own stick is read at once: he sees his push the instant he makes it
 		hold[side] += (want - float(hold[side])) * ease
 		flow[side] += p("dash_speed") * dt * float(hold[side])
