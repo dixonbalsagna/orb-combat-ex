@@ -28,6 +28,18 @@ export function verdictProblems(text) {
   return lines.filter((m) => Number(m[1]) > 0).map((m) => `verdict: ${m[0].trim()}`);
 }
 
+// A run that refused the prepared starts (WorldStarts' warning) says so as its last line: its matches opened on spots the player never gets, so its rows are not sorted as the player's ground.
+const REFUSED = /starts-baked[\w-]*\.json is out of date/;
+
+/** Whether a run's output says it refused the prepared starts. Pure. */
+export function refusedStarts(text) {
+  return REFUSED.test(String(text));
+}
+
+function noteRefused(text, label) {
+  if (refusedStarts(text)) console.log(`gate: ${label}: NOTE: this run REFUSED the prepared starts (their stamp is not this data's), so its matches opened on other spots than a player's. A job that turns the planet change on switches the data files, not the memory.`);
+}
+
 function loadAllow(file) {
   const f = file ? resolve(file) : join(import.meta.dirname, 'gate-allow.json');
   if (!existsSync(f)) { if (file) throw new Error(`${f} does not exist`); return []; }
@@ -64,7 +76,9 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (opt('--log')) {
     const text = readFileSync(resolve(opt('--log')), 'utf8');
     const lrc = report(scriptErrors(text, allow), max, opt('--log'));
-    process.exit(lrc || (wantVerdict ? reportVerdict(text, opt('--log')) : 0));
+    const lvc = wantVerdict ? reportVerdict(text, opt('--log')) : 0;
+    noteRefused(text, opt('--log'));
+    process.exit(lrc || lvc);
   }
   if (dd < 0 || dd === args.length - 1) { console.error('usage: node tools/gate.mjs [--allow file] [--max N] [--verdict] -- <command> [args...]   |   --log <file>'); process.exit(2); }
   const [cmd, ...cargs] = args.slice(dd + 1);
@@ -77,6 +91,7 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const label = `${cmd} ${cargs.slice(-2).join(' ')}`.trim();
     const rc = report(scriptErrors(buf, allow), max, label);
     const vc = wantVerdict ? reportVerdict(buf, label) : 0;
+    noteRefused(buf, label);
     process.exit(code ? code : rc || vc);
   });
 }

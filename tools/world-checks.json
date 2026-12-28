@@ -215,6 +215,7 @@
     "pure_check": 12
   },
   "leaveOut": {
+    "new_ground": "helper, not a check: the throw, slam and house hit on the planet change's ground that anim_check and effects_check each run as one row",
     "ground_again_check": "boots the whole game and drives the start menu and the ground sheet with a pad (a picked ground across New match and Play again); it writes match reports under user://, so it is run by hand through tools/godot-run.sh",
     "starts_bake": "writer: works out data/biomes/starts-baked.json (the starts of planets 1 to 12 at medium, and of the drawn planets at the other sizes), run by hand after a change to the generator; starts_baked_check checks its file",
     "places_bake": "writer: works out data/biomes/places-new-planet.json (where the changed planets' towns stand), run by hand after a change to the generator; places_check checks its file",

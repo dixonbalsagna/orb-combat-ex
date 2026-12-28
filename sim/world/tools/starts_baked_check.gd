@@ -129,6 +129,7 @@ func _init() -> void:
 		if not entries[p].has("arena"):
 			ok(WorldStarts.baked(_setup(p)).is_empty(), "planet %d has no start in the file: the match starts as today" % p)
 	var key: String = str(B.ground)
+	WorldStarts._saidStale = WorldStarts.bakedPath()   # the stale file below is made on purpose: it says nothing, so the gate's note means a real one
 	B["ground"] = "another"
 	ok(WorldStarts.baked(_setup(w)).is_empty(), "ground data changed since the bake: nothing")
 	B["ground"] = key
