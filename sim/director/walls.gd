@@ -295,11 +295,13 @@ static func _over(S: SimState, f) -> void:
 	if f.y >= n:
 		return
 	var cap: float = float(cfg().get("riseBh", 0.0)) * DirInterrupt.BH   # 0 or none: the height at once
-	if cap <= 0.0 or n - f.y <= cap or r.loop != 0 or r.arc != 0.0:
+	var had: float = DirHorde.climbedTo(S, f, r)   # (a Pile-On seat's run: the height it had before its own step took it down again; any other rush: where it is)
+	if cap <= 0.0 or n - had <= cap or r.loop != 0 or r.arc != 0.0:
 		f.y = n
 	else:
-		f.y += cap
+		f.y = had + cap
 		_shortOf(S, f, r.x0, tx)
+	DirHorde.ownHeight(S, f, r)
 	if f.vy < 0.0:
 		f.vy = 0.0
 
@@ -326,9 +328,6 @@ static func _shortOf(S: SimState, f, x0: float, x1: float) -> void:
 ## these. -INF where none rises. A building the rush starts inside is no wall to him (SimFighter.contactLine) and gives no height. A building
 ## the rush ends inside keeps him on its roof to the end. Past the rush's end the line down stays at the end's height (his target can draw
 ## back under him, and the line carried on would climb). Reads only.
-## A rush that ends on the building's roof, or in the air over it, may come down to that height once it's over the roof: held clearBh up it
-## would never get there, and a seat's blow waits until it does (DirHorde._pace; Encounter, 28 December).
-static var roofEndForTests: bool = true   # tests only: false, held clearBh over the roof to the end, as it was
 static func need(S: SimState, x0: float, y0: float, x1: float, y1: float, x: float, z: float) -> float:
 	var span: float = SimWrap.sdx(x0, x1)
 	var dir: float = 1.0 if span >= 0.0 else -1.0
@@ -355,8 +354,6 @@ static func need(S: SimState, x0: float, y0: float, x1: float, y1: float, x: flo
 			h = y0 + (top - y0) * (s / near_) if near_ > 0.0 else top
 		elif s <= far_ or far_ >= len_:
 			h = top
-			if far_ >= len_ and roofEndForTests and y1 >= top - clear:
-				h = minf(top, maxf(top - clear + SimDepth.SKIN, y1))
 		else:
 			h = top + (y1 - top) * minf(1.0, (s - far_) / (len_ - far_))
 		best = maxf(best, h)

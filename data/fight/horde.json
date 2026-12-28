@@ -40,6 +40,8 @@
     "_standClear": "28 December: on, an enemy that comes in to swing stops standClearBh body heights beside the player instead of flying on into them. When it swings, how far its blow reaches and how long it's open (openTicks) don't change. Off: it flies straight at the player, lets go 0.9 body heights off, coasts in and hangs there.",
     "besideParts": [1.0, 0.8, 0.6],
     "_besideParts": "28 December, with the walls on: how far beside an enemy a player's blow is thrown from, in shares of the usual step. The first that isn't inside a house is taken, on the player's side, then on the enemy's other side. With none open the player stops at the house, and the blow comes from there.",
+    "runTicks": [12, 90],
+    "_runTicks": "28 December, with the walls on: a player's blow whose run gets no nearer for the first number of ticks in a row ends, and so does one that has flown the second number and is still put off. It lands if it reaches from there, otherwise it's a miss, and the player is free. Rising over a house counts as nearer.",
     "dodgeAgainTicks": 30,
     "perfectReelTicks": 20,
     "hostWaves": false,

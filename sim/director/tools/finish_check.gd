@@ -1393,7 +1393,8 @@ func _landsRow() -> void:
 
 
 ## Straight up after a rising blow (finish.upAgain; Game Design, section 2a): straight up again, at up's own angles, and never with a second rising strike. Without the
-## strikes for it in the fighter's data it stays up and away. Until Combat's are there the row lends it two of across's.
+## strikes for it in the fighter's data it stays up and away. Until Combat's are there the switch does nothing in the game, and the row says so instead of passing; the rule is still tried on two of
+## across's, lent, and a fault in it fails.
 func _upAgainRow() -> void:
 	var c: Dictionary = DirFinish.cfg()
 	var was: Array = [c.get("ownLast", false), c.get("upAgain", false)]
@@ -1449,7 +1450,13 @@ func _upAgainRow() -> void:
 		pools[own] = had
 	c["ownLast"] = was[0]
 	c["upAgain"] = was[1]
-	_ok(not mine.is_empty() and rows[0][0] == 20 and rows[0][2] == 0 and (rows[0][3] as Array).is_empty(), "straight up after a rising blow, pointed: %d of 20 go straight up, %.0f to %.0f degrees over level (the data says %.0f to %.0f), %d with a rising strike or none, %s %s" % [rows[0][0], rows[0][4], rows[0][5], float(span[0]), float(span[1]), rows[0][2], "thrown with Combat's strikes for it" if had != null else "thrown with two of across's until Combat's are in the data", str((rows[0][3] as Array).slice(0, 4))])
+	var pool: bool = had is Array and not (had as Array).is_empty()
+	var good: bool = not mine.is_empty() and rows[0][0] == 20 and rows[0][2] == 0 and (rows[0][3] as Array).is_empty()
+	var told: String = "straight up after a rising blow, pointed: %d of 20 go straight up, %.0f to %.0f degrees over level (the data says %.0f to %.0f), %d with a rising strike or none, %s %s" % [rows[0][0], rows[0][4], rows[0][5], float(span[0]), float(span[1]), rows[0][2], "thrown with Combat's strikes for it" if pool else "thrown with two of across's, lent", str((rows[0][3] as Array).slice(0, 4))]
+	if good and not pool:
+		print("no pool yet  finish.upAgain does nothing in the game: this fighter's data has no strikes for it (%s). Not counted as passed. The rule itself, on two lent strikes: %s" % [own, told])
+	else:
+		_ok(good, told)
 	_ok(rows[1][1] == 20 and rows[1][2] == 0, "with no such strikes in the fighter's data: %d of 20 up and away, %d with a rising strike" % [rows[1][1], rows[1][2]])
 	_ok(rows[2][0] == 0 and rows[2][1] == 20, "negative control: with it off %d of 20 go straight up, %d up and away" % [rows[2][0], rows[2][1]])
 	_ok(r1.way == "upAway" and ids.call(pools.get("brawl.last.across")).has(r1.piece), "up and away after a rising blow stays that, with one of across's strikes (%s, %s)" % [r1.way, r1.piece])

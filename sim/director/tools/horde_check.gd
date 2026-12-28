@@ -64,6 +64,8 @@ var t30Sum: Array = []      # -- --t30sum=<file>,<file>,<file>: the batch of all
 const T30_WIDE: int = 96        # the nightly's matches: seeds 1 to 96
 const T30_LATE_MOST: int = 8    # of the 96: the most matches that may have a rest swing still turning at the next wave. 4 on 2026-12-25 (seeds 24, 42, 74, 85), Encounter's to mend after the copy
 const T30_LATE: String = "not at rest 2 s before the wave"
+const T30_SIZE: Array = [45.0, 135.0]   # a rest turn's smallest and biggest size (Game Design), whatever the data says while a control runs
+const T30_TIGHT_MOST: int = 20   # over the night's 96: at most 1 rest in this many may go without a turn for want of room (the Executive Producer, 28 December)
 var t30Narrow: bool = false   # -- --t30-narrow: T30's negative control (rest sizes 45 to 60 only: its batch row must fail)
 
 
@@ -4988,6 +4990,7 @@ func _t30() -> void:
 	var all: Array = []
 	var free: Array = []   # the sizes of the rests that took no unshown landmark (section 8.1)
 	var took: Dictionary = {"unshown": 0, "shown": 0, "score": 0}
+	var rests: Array = [0, 0]   # of all the matches: rests, and those without a turn for want of room
 	var onS: Array = [0, 0, 0]   # cells, biomes, ticks: the off comparison's three seeds, on
 	var offS: Array = [0, 0, 0]
 	for sd in seeds:
@@ -4997,7 +5000,12 @@ func _t30() -> void:
 			onS = [int(onS[0]) + int(r.cells), int(onS[1]) + int(r.biomes), int(onS[2]) + int(r.len)]
 		var sizes: Array = []
 		var kinds: Array = []   # what each took: u an unshown landmark, s a shown one, t today's score
-		var once: bool = int(r.rests) > 0 and (r.perRest as Array).all(func(n): return int(n) == 1)
+		var tight: int = (r.noTurn as Array).filter(func(n): return _t30tight(n)).size()   # rests without a turn, and right so
+		var once: bool = int(r.rests) > 0 and (r.perRest as Array).all(func(n): return int(n) == 1 or int(n) == 0) and (r.perRest as Array).count(0) == tight
+		rests[0] += int(r.rests)
+		rests[1] += tight
+		for n in r.noTurn:
+			print("T30 seed %d, rest %d without a turn, %s: %s" % [sd, int(n.rest), "right" if _t30tight(n) else "NOT right", _t30said(n)])
 		for w in r.swings:
 			sizes.append(float(w[1]))
 			all.append(float(w[1]))
@@ -5020,7 +5028,7 @@ func _t30() -> void:
 				mine.append("%.6f" % float(w[1]))
 				if String(w[3]) != "unshown":
 					mineFree.append("%.6f" % float(w[1]))
-			print("T30SUM seed=%d all=%s free=%s late=%s" % [sd, ",".join(PackedStringArray(mine)), ",".join(PackedStringArray(mineFree)), ",".join(PackedStringArray(lateAt))])
+			print("T30SUM seed=%d all=%s free=%s late=%s rests=%d tight=%d" % [sd, ",".join(PackedStringArray(mine)), ",".join(PackedStringArray(mineFree)), ",".join(PackedStringArray(lateAt)), int(r.rests), tight])
 	if wide:   # a part of the 96: the batch is judged once, over all of them (--t30sum)
 		rc["minDeg"] = keptDeg[0]
 		rc["maxDeg"] = keptDeg[1]
@@ -5061,6 +5069,14 @@ func _t30() -> void:
 	# margin was their luck, not the swing's.
 	print("T30 read (not judged): the globe's 20-degree cells under the player %d on, %d off; biomes met %d on, %d off" % [int(onS[0]), int(offS[0]), int(onS[1]), int(offS[1])])
 	rc["enabled"] = true
+	print("T30 read (not judged): %d of %d rests without a turn for want of room (judged over the night's 96: at most 1 in %d)" % [rests[1], rests[0], T30_TIGHT_MOST])
+	# The control: the game is kept from every rest turn (its biggest size under its smallest), in a rest that has room for one. The row above must not let that through.
+	rc["maxDeg"] = float(T30_SIZE[0]) - 5.0
+	var barred: Dictionary = _t30run(7, {}, 1)
+	rc["maxDeg"] = keptDeg[1]
+	var none: Array = barred.noTurn
+	ok(barred.perRest == [0] and none.size() == 1 and int(none[0].asks) > 0 and not _t30tight(none[0]) and (none[0].other as Dictionary).has("there was room" if barred.walls else "the walls are off, so houses refuse nothing"),
+		"T30 the control: a rest without a turn, though there's room for one, isn't let through: %s" % ("no such rest" if none.is_empty() else _t30said(none[0])))
 	var still: Dictionary = _t30run(7, {"swing": "off"}, 1)
 	ok((still.swings as Array).is_empty() and int(still.rests) >= 1, "T30 swing motion \"off\": no rest swing in the first rest (%d)" % (still.swings as Array).size())
 	rc["enabled"] = keep
@@ -5138,6 +5154,7 @@ func _t30Sum(files: Array) -> void:
 	var free: Array = []
 	var late: Array = []
 	var twice: Array = []
+	var rests: Array = [0, 0]
 	for f in files:
 		for line in FileAccess.get_file_as_string(String(f)).split("\n"):
 			var s: String = line.strip_edges()
@@ -5151,6 +5168,8 @@ func _t30Sum(files: Array) -> void:
 				twice.append(sd)
 				continue
 			seen[sd] = true
+			rests[0] += int(kv.get("rests", 0))
+			rests[1] += int(kv.get("tight", 0))
 			for v in String(kv.all).split(",", false):
 				all.append(float(v))
 			for v in String(kv.free).split(",", false):
@@ -5165,6 +5184,7 @@ func _t30Sum(files: Array) -> void:
 		right += 1 if float(d) > 0.0 else 0
 	var share: float = float(right) / maxf(1.0, float(free.size()))
 	ok(free.size() > 0 and most * 2 <= free.size() and share <= 0.65 and share >= 0.35, "T30 the batch (section 8.1, over %d matches): %d swings; of the %d that took no unshown landmark at most %d in any 30 degrees, a share of %.1f%% (half, %d: the line) and %d%% one way" % [seen.size(), all.size(), free.size(), most, 100.0 * float(most) / maxf(1.0, float(free.size())), free.size() / 2, int(round(100.0 * share))])
+	ok(rests[0] > 0 and rests[1] * T30_TIGHT_MOST <= rests[0], "T30 rests without a turn for want of room: %d of %d (at most 1 in %d)" % [rests[1], rests[0], T30_TIGHT_MOST])
 	late.sort_custom(func(a, b): return a[0] < b[0])
 	for l in late:
 		print("T30 LATE seed %d (asked at tick:the wave at tick) %s" % [l[0], l[1]])
@@ -5201,15 +5221,17 @@ func _t30most(sz: Array) -> int:
 func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 	var S: SimState = _horde(seed, false, more)
 	var P = S.fighters[0]
-	var r := {"rests": 0, "perRest": [], "swings": [], "bad": [], "biomes": 0, "len": 0, "views": [], "lens": []}
+	var r := {"rests": 0, "perRest": [], "swings": [], "bad": [], "biomes": 0, "len": 0, "views": [], "lens": [], "noTurn": []}
 	var rcs: Dictionary = SimHorde.data().rest.swing
 	var openLens = null
 	var seen: Dictionary = {}
 	var cells: Dictionary = {}
 	var restAt: int = -1
+	var no: Dictionary = {}   # this rest, while it has no turn (_t30ask)
 	var open = null
 	for t in range(40000):
 		P.hp = P.maxhp
+		var left: int = S.horde.rest   # (the rest's clock as this tick's ask reads it)
 		SimCore.step(S, [_hunter(S, 0, t, "xyb"), null, null, null, null])
 		if t % 60 == 0:
 			seen[SimField.biomeAt(S, P.x)] = true
@@ -5222,11 +5244,14 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 				r.rests += 1
 				r.perRest.append(0)
 				restAt = S.tick
+				no = {"rest": int(r.rests), "asks": 0, "tight": 0, "other": {}, "clear": [0.0, 0.0], "x": 0.0, "up": 0.0}
 			elif e.type == "cue" and String(e.kind) == "horde_wave" and restAt >= 0:
 				for w in r.swings:
 					if int(w[0]) >= restAt and (int(w[2]) < 0 or int(w[2]) > S.tick - 120):
 						r.bad.append(["not at rest 2 s before the wave", int(w[0]), int(w[2]), S.tick])
 				restAt = -1
+				if int(r.perRest[r.perRest.size() - 1]) == 0:
+					r.noTurn.append(no)
 				if int(r.rests) >= maxRests:
 					r["len"] = S.horde.t
 			elif e.type == "cue" and String(e.kind) == "swing_place" and String(e.source) == "rest":
@@ -5268,6 +5293,8 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 							ids.append(int(String(kk).substr(1)))
 					openLens["end"] = ids
 					openLens = null
+		if restAt >= 0 and left > 0 and int(r.perRest[r.perRest.size() - 1]) == 0:
+			_t30ask(S, left, no)
 		S.out.fx.clear()
 		S.out.feed.clear()
 		if S.horde.over != 0 or (int(r.rests) >= maxRests and restAt < 0 and int(r.len) > 0):
@@ -5281,8 +5308,63 @@ func _t30run(seed: int, more: Dictionary, maxRests: int) -> Dictionary:
 			r.bad.append(["never came to rest", int(w[0])])
 	r["biomes"] = seen.size()
 	r["cells"] = cells.size()
+	r["walls"] = S.wallsOn
 	SimCore.dispose(S)
 	return r
+
+
+## One ask of a rest that has no turn yet, measured here and not taken from the game's word (the Executive Producer, 28 December: no turn is right only when neither side has room for the smallest
+## one). A tick on which the game doesn't ask, a body still flying, a turn still running or a beam out, and too little time left aren't settled asks. Whatever else stands in the way, room for a turn among it, is an "other".
+func _t30ask(S: SimState, left: int, no: Dictionary) -> void:
+	var gone: int = int(SimHorde.data().rest.ticks) - left   # how long the rest has run
+	if S.wallsOn and gone % maxi(1, int(DirWalls.cfg().get("restEveryTicks", 1))) != 0:
+		return
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var b = S.fighters[k]
+		if not b.out and (b.state == "launched" or b.rush != null):
+			return
+	if S.swing.active or S.beams.size() > 0:
+		return
+	var rcs: Dictionary = SimHorde.data().rest.swing
+	var kept = rcs.maxDeg
+	rcs["maxDeg"] = T30_SIZE[1]
+	var most: float = DirSwing.restMost(left)
+	rcs["maxDeg"] = kept
+	if most < float(T30_SIZE[0]):
+		return
+	var P = S.fighters[0]
+	no.asks += 1
+	var why: String = ""
+	if not S.wallsOn:
+		why = "the walls are off, so houses refuse nothing"
+	elif DirSwing.restRule(S) != "":
+		why = "a rule: " + DirSwing.restRule(S)
+	elif DirSwing._g(S, DirSwing.W_LAST) - 1 >= DirBrawl._now(S) - gone:
+		why = "another big turn ran in this rest"
+	elif DirSwing._pointSlow(S, 0):
+		why = "the player too fast to turn under"
+	else:
+		var a: float = SimSwing.clearAngle(S, P.x, float(T30_SIZE[1]), 1.0)
+		var b: float = SimSwing.clearAngle(S, P.x, float(T30_SIZE[1]), -1.0)
+		no.clear = [maxf(float(no.clear[0]), a), maxf(float(no.clear[1]), b)]
+		if maxf(a, b) >= float(T30_SIZE[0]):
+			why = "there was room"
+	no.x = P.x
+	no.up = (P.y - WorldTerrain.groundY(S, P.x)) / DirBands.BH
+	if why == "":
+		no.tight += 1
+	else:
+		no.other[why] = int(no.other.get(why, 0)) + 1
+
+
+## A rest without a turn is right: it asked at least once with everything settled, and neither side had room for the smallest turn at any of those asks.
+func _t30tight(no: Dictionary) -> bool:
+	return int(no.asks) > 0 and int(no.tight) == int(no.asks)
+
+
+func _t30said(no: Dictionary) -> String:
+	return "%d settled asks, neither side with room for %d degrees at %d of them%s; at most %d and %d degrees clear; the player %.0f along, %.1f bh over the ground" % [int(no.asks), int(T30_SIZE[0]), int(no.tight),
+		"" if (no.other as Dictionary).is_empty() else ", else %s" % str(no.other), int(no.clear[0]), int(no.clear[1]), float(no.x), float(no.up)]
 
 
 ## T29 (Game Design, rulings-2026-12-13.md section 5, 15 December): (1) the eight waves hold 357 bodies alone, for everyone; (2) judged on

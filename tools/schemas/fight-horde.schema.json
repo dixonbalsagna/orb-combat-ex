@@ -66,6 +66,7 @@
         "standClear": { "type": "boolean" },
         "standClearBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 1.4 },
         "besideParts": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "minItems": 1, "maxItems": 6 },
+        "runTicks": { "type": "array", "items": { "type": "integer", "minimum": 1, "maximum": 120 }, "minItems": 2, "maxItems": 2 },
         "dodgeAgainTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
         "perfectReelTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
         "hostWaves": { "type": "boolean" },

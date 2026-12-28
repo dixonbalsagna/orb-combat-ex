@@ -1290,7 +1290,11 @@ func _w17() -> void:
 	var snap = NetSnapshot.take(S)
 	_w17coast(S, side, x0, y0)
 	NetSnapshot.restore(S, snap)
-	_w17over(S, x0, y0)
+	_w17over(int(at[4]), x0, y0)
+	_w17bank()
+	_w17found()
+	_w17floor()
+	_w17grab(S)
 	NetSnapshot.restore(S, snap)
 	_w17roof(S, x0, y0)
 	NetSnapshot.restore(S, snap)
@@ -1415,7 +1419,7 @@ func _w17blows(S: SimState, P, side: float, x0: float, y0: float) -> void:
 	for b in ["X", "Y", "B"]:
 		for face in [1, -1]:
 			for up in [0.0, -8.0, 6.5]:
-				if String(_w17press(S, P, f, b, face, up, x0, y0, false, 1, true)[0]) == "it":
+				if String(_w17press(S, P, f, b, face, up, x0, y0, false, 1, true, 0.0, true)[0]) == "it":
 					landed += 1
 				else:
 					missed.append("%s facing %d, %.1f up" % [b, face, up])
@@ -1434,7 +1438,7 @@ func _w17blows(S: SimState, P, side: float, x0: float, y0: float) -> void:
 		shut += int(not DirWalls.openAt(S, SimWrap.wrap(x0 + out + side * DirHorde._offset()), y0, P.z))
 		for b in ["X", "Y", "B"]:
 			for face in [1, -1]:
-				var q: Array = _w17press(S, P, f, b, face, 0.0, x0, y0, false, 1, true, out)
+				var q: Array = _w17press(S, P, f, b, face, 0.0, x0, y0, false, 1, true, out, true)
 				high = maxf(high, float(q[2]))
 				if String(q[0]) == "it":
 					hit += 1
@@ -1462,7 +1466,7 @@ func _w17blows(S: SimState, P, side: float, x0: float, y0: float) -> void:
 
 ## One press with body f put at the player's place, `up` units over it and `out` along the line, and kept there until it's hit (stay) or let go: [whom it hit ("it", "another" or
 ## "nobody"), what is known of a miss, how far up the player got on the way, bh].
-func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: float, y0: float, manual: bool, held: int, stay: bool, out: float = 0.0) -> Array:
+func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: float, y0: float, manual: bool, held: int, stay: bool, out: float = 0.0, alone: bool = false) -> Array:
 	for t in range(240):
 		if P.hd.at == 0 and P.hd.buf == 0 and P.state == "free" and P.rush == null and not f.out and f.state == "free" and int(f.hd.phase) == 2:
 			break
@@ -1495,6 +1499,8 @@ func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: floa
 			f.y = y0 + up
 			f.vx = 0.0
 			f.vy = 0.0
+		if alone:
+			_w17away(S, f, x0, y0)
 		SimCore.step(S, [i, null, null, null, null])
 		high = maxf(high, (P.y - y0) / DirBands.BH)
 		if DirHorde._tg(P, DirHorde.T_BLOW) > 0:
@@ -1507,7 +1513,7 @@ func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: floa
 		S.out.fx.clear()
 		S.out.feed.clear()
 		if f.hd.worth < 1000.0:
-			return ["it", "", high]
+			return ["it", "after %d" % (t + 1), high]
 		for k in range(SimHorde.seats, SimHorde.placeEnd()):
 			if not S.fighters[k].out and S.fighters[k].hd.worth < 1000.0 and S.fighters[k].hd.worth > 900.0:
 				return ["another", "%.2f bh from the player after %d ticks, the first one %.2f; last thrown at %s; before it: %s" % [DirBands.dist(P, S.fighters[k]) / DirBands.BH, t + 1, DirBands.dist(P, f) / DirBands.BH, "the first one" if at == S.fighters.find(f) else "that one" if at == k else "body %d" % at, told], high]
@@ -1544,12 +1550,235 @@ func _w17coast(S: SimState, side: float, x0: float, y0: float) -> void:
 	S.out.feed.clear()
 
 
-## A blow at a body behind a tall house, its own place open: the run goes up the face, a body height a tick at most (DirWalls._over), so for a while it gets no nearer. It still goes over and arrives.
-func _w17over(S: SimState, x0: float, y0: float) -> void:
+## A blow at a body behind a tall house, its own place open: the run goes up the face, a body height a tick at most (DirWalls._over), so for a while it gets no nearer. It still goes over, down
+## the other side, and arrives. Three times from one saved moment: as it is; with the climb as it was (DirHorde.climbedTo), and with the way down as it was (DirHorde.ownHeight): neither of those lands.
+## The house has to stand until the blow lands, or nothing is shown: one that comes down is named, with what brought it down, and the next house is taken.
+func _w17over(planet: int, x0: float, y0: float) -> void:
+	var S: SimState = _pack(planet)   # a match of its own: a body still flying from an earlier part's blow took the house with it in Orb's state
+	_w17body(S, x0, y0)
+	print("W17 over a tall house: %d ticks until nobody was in the air" % _w17still(S, x0, y0))
+	_w17overIn(S, x0, y0)
+	SimCore.dispose(S)
+
+
+func _w17overIn(S: SimState, x0: float, y0: float) -> void:
+	var snap = NetSnapshot.take(S)
+	var r: Dictionary = _w17house(S, x0, y0)
+	if r.is_empty():
+		ok(false, "W17 over a tall house: a body in the fight, and a tall house to put it behind")
+		return
+	if r.fell != "":
+		print("W17 over a tall house: house %d was put up again %d times, the first %s" % [int(r.b), int(r.falls), r.fell])
+	ok(r.there and r.over > 8.0 and r.hit > 0 and r.most >= 8, "W17 a blow at a body behind a tall house goes over it and lands: %s, the player %.1f bh up on the way, %d ticks in a row no nearer (8 or more, or this row shows nothing)" % [_w17said(r), r.high, r.most])
+	if not (r.there and r.over > 8.0 and r.hit > 0 and r.most >= 8):
+		print("W17 the scene: the player before it: %s; put at the spot: %s; the house between asks for %.1f bh up; its faces %.0f apart; the walls on %s, the house %.0f high as it ended" % [r.was, r.there, r.over, r.wide, S.wallsOn, WorldStructures.curH(S.buildings[int(r.b)])])
+		print("W17 tick by tick: " + "; ".join(r.trace.slice(0, 60)))
+	NetSnapshot.restore(S, snap)
+	DirHorde.climbForTests = false
+	var a: Dictionary = _w17house(S, x0, y0)
+	DirHorde.climbForTests = true
+	NetSnapshot.restore(S, snap)
+	DirHorde.dropForTests = false
+	var b: Dictionary = _w17house(S, x0, y0)
+	DirHorde.dropForTests = true
+	ok(not a.is_empty() and a.hit < 0 and not b.is_empty() and b.hit < 0, "W17 ... and it takes both mends: the climb as it was, %s, %.1f bh up at most; the way down as it was, %s, %.1f bh up at most" % [_w17said(a), a.get("high", 0.0), _w17said(b), b.get("high", 0.0)])
+
+
+## A blow at a body at the foot of a steep bank, thrown from the bank's side: the step beside it is under the ground there. Open country on planet 7, the ground raised by 70 units a strip column (32
+## units) from the body on, and by 140: on the first a shorter step fits, on the second only the body's other side.
+func _w17bank() -> void:
+	var said: Array = []
+	var got: Array = [0, 0]
+	for j in [0, 1]:
+		for rise in [70.0, 140.0]:
+			for off in [3.0, 4.0]:
+				var S: SimState = _pack(7)
+				var x: float = floor(SimWrap.wrap(_openX(S)) / SimConst.COL) * SimConst.COL
+				var f = _w17body(S, x, WorldTerrain.groundY(S, x) + 6.0 * DirBands.BH)
+				if f == null:
+					SimCore.dispose(S)
+					continue
+				_raise(S, x, rise)
+				var y: float = WorldTerrain.groundY(S, x)
+				var up: float = rise * 5.0 + 2.0 * DirBands.BH
+				DirHorde.bankForTests = j == 0
+				var q: Array = _w17press(S, S.fighters[0], f, "Y", -1, -up, SimWrap.wrap(x + off * DirBands.BH), y + up, false, 1, true, -off * DirBands.BH, true)
+				DirHorde.bankForTests = true
+				got[j] += 1 if String(q[0]) == "it" else 0
+				said.append("%sfrom %.0f bh along, a bank of %.0f: %s %s" % ["" if j == 0 else "as it was, ", off, rise, String(q[0]), String(q[1])])
+				SimCore.dispose(S)
+	ok(got[0] == 4 and got[1] < 4, "W17 a blow at a body at the foot of a steep bank lands within 60 ticks: %d of 4; as it was %d (under 4, or this row shows nothing): %s" % [got[0], got[1], "; ".join(said)])
+
+
+## The same at a bank the planets have: 65 degrees or steeper, 124 units up within the step beside the body, with no house or water near. One a planet, its ground printed.
+func _w17found() -> void:
+	var said: Array = []
+	var got: Array = [0, 0, 0]   # found; landed; landed as it was
+	for planet in [7, 4, 5, 9]:
+		for j in [0, 1]:
+			var S: SimState = _pack(planet)
+			var w: Array = _bankAt(S)
+			if w.is_empty():
+				SimCore.dispose(S)
+				said.append("planet %d: none" % planet)
+				break
+			var x: float = w[0]
+			var side: float = w[1]
+			var y: float = WorldTerrain.groundY(S, x)
+			var y0: float = float(w[2]) + 2.0 * DirBands.BH
+			var f = _w17body(S, x, y0)
+			DirHorde.bankForTests = j == 0
+			var q: Array = _w17press(S, S.fighters[0], f, "Y", int(-side), y - y0, SimWrap.wrap(x + side * 3.0 * DirBands.BH), y0, false, 1, true, -side * 3.0 * DirBands.BH, true) if f != null else ["nobody", "no body in the fight", 0.0]
+			DirHorde.bankForTests = true
+			got[0] += 1 if j == 0 else 0
+			got[1 + j] += 1 if String(q[0]) == "it" else 0
+			said.append("planet %d, column %d, the ground %s over its foot: %s%s %s" % [planet, int(x / SimConst.COL), str(range(0, 6).map(func(n): return int(round(WorldTerrain.groundY(S, SimWrap.wrap(x + side * SimConst.COL * float(n))) - y)))),
+				"" if j == 0 else "as it was, ", String(q[0]), String(q[1])])
+			SimCore.dispose(S)
+	print("W17 the planets' own banks: " + "; ".join(said))
+	if got[0] == 0:
+		print("W17 no bank of 65 degrees or steeper on these planets as a match starts: only the raised ones are judged")
+	else:
+		ok(got[1] == got[0], "W17 a blow at a body at the foot of a bank of the planet's own lands within 60 ticks: %d of %d; as it was %d" % [got[1], got[0], got[2]])
+
+
+## [a bank's foot, the side it rises on, the highest ground from there to 3 bh up the bank]; [], none.
+func _bankAt(S: SimState) -> Array:
+	for i in range(SimConst.NC):
+		var x: float = float(i) * SimConst.COL
+		var g: float = WorldTerrain.groundY(S, x)
+		for side in [1.0, -1.0]:
+			if WorldTerrain.groundY(S, SimWrap.wrap(x + side * DirHorde._offset())) - g < 124.0 or WorldWater.surfaceAt(S, x) > g - 1.0 or not WorldStructures.near(S, x, 8.0 * DirBands.BH).is_empty():
+				continue
+			var top: float = g
+			for n in range(1, 9):
+				top = maxf(top, WorldTerrain.groundY(S, SimWrap.wrap(x + side * SimConst.COL * float(n))))
+			return [x, side, top]
+	return []
+
+
+## The floor under a seat's blow (DirHorde._noNearer): held off by a raised bank with that mend out (tests only), it ends once it's no nearer for 12 ticks; led on by a body that's always a little
+## nearer and never there, 90 ticks after it was sent. (From 4 bh along the bank the player slides nearer for 35 ticks first: 47 in all, 28 December.) The player is free again both times. Without the floor neither ends.
+func _w17floor() -> void:
+	var said: Array = []
+	var got: Dictionary = {}
+	for on in [true, false]:
+		for how in ["held", "led"]:
+			var S: SimState = _pack(7)
+			var x: float = floor(SimWrap.wrap(_openX(S)) / SimConst.COL) * SimConst.COL
+			var g: float = WorldTerrain.groundY(S, x)
+			var y0: float = g + (25.0 if how == "led" else 7.6) * DirBands.BH   # (held: 1 bh over the raised bank)
+			var along: float = SimWrap.wrap(x + (4.0 if how == "led" else 1.5) * DirBands.BH)
+			var f = _w17body(S, x, y0)
+			if f == null:
+				ok(false, "W17 the floor under a blow: a body in the fight")
+				SimCore.dispose(S)
+				return
+			if how == "held":
+				_raise(S, x, 140.0)
+			DirHorde.floorForTests = on
+			DirHorde.bankForTests = how == "led"
+			var P = S.fighters[0]
+			for t in range(240):
+				if P.hd.at == 0 and P.hd.buf == 0 and P.state == "free" and P.rush == null and f.state == "free" and int(f.hd.phase) == 2:
+					break
+				_idle(S, P, along, y0)
+			_hang(P, along, y0)
+			P.face = -1.0
+			f.rush = null
+			DirHorde._ts(P, DirHorde.T_ON, 0)
+			var flew: int = -1
+			var ended: int = -1
+			var hit: bool = false
+			for t in range(150):
+				_calm(S)
+				P.hp = P.maxhp
+				for k in range(SimHorde.seats, SimHorde.placeEnd()):
+					S.fighters[k].hd.worth = 1000.0
+				_w17away(S, f, P.x, P.y)
+				f.x = x if how == "held" else SimWrap.wrap(P.x - 900.0 + 4.0 * float(t))
+				f.y = g if how == "held" else P.y
+				f.vx = 0.0
+				f.vy = 0.0
+				var i := SimIntent.new()
+				i.heavy = t == 0
+				i.heavyHeld = t == 0
+				SimCore.step(S, [i, null, null, null, null])
+				S.out.fx.clear()
+				S.out.feed.clear()
+				flew = t if flew < 0 and P.rush != null else flew
+				hit = hit or f.hd.worth < 1000.0
+				if flew >= 0 and P.hd.at == 0 and P.rush == null:
+					ended = t - flew
+					break
+			got["%s %s" % [how, on]] = ended
+			said.append("%s%s: %s" % ["" if on else "without the floor, ", how, "never sent" if flew < 0 else ("still flying after 150 ticks" if ended < 0 else "over %d ticks after it was sent%s, the player %s" % [ended, ", a hit" if hit else "", P.state])])
+			DirHorde.floorForTests = true
+			DirHorde.bankForTests = true
+			SimCore.dispose(S)
+	ok(int(got["held true"]) >= 12 and int(got["held true"]) <= 45 and int(got["led true"]) >= 85 and int(got["led true"]) <= 95 and int(got["held false"]) < 0 and int(got["led false"]) < 0, "W17 the floor under a blow: held off, it's over 12 to 45 ticks after it was sent; led on, 85 to 95; without the floor neither ends: " + "; ".join(said))
+
+
+## The ground from x on raised by `rise` a strip column for five columns, then level.
+func _raise(S: SimState, x: float, rise: float) -> void:
+	var i: int = int(round(x / SimConst.COL))
+	var g: float = WorldTerrain.groundY(S, x)
+	for n in range(1, 24):
+		var c: int = (i + n) % SimConst.NC
+		S.deform[c] = S.deform[c] + g - WorldTerrain.groundY(S, float(c) * SimConst.COL) + rise * float(mini(n, 5))
+
+
+## A run at a body with no blow in hand (a grab's reach, DirOpenHand): the climb goes on from where the player is. With a blow due in 5 ticks, from what that run's step took: a fifth of the 300 more.
+func _w17grab(S: SimState) -> void:
+	var P = S.fighters[0]
+	var was: Array = [P.y, P.hd.at]
+	var r := SimState.Rush.new()
+	r.tgt = S.fighters[SimHorde.seats]
+	P.y = r.tgt.y + 300.0
+	P.hd.at = 0
+	var none: float = DirHorde.climbedTo(S, P, r) - P.y
+	P.hd.at = S.tick + 5
+	var due: float = DirHorde.climbedTo(S, P, r) - P.y
+	P.y = was[0]
+	P.hd.at = was[1]
+	ok(none == 0.0 and absf(due - 60.0) < 0.01, "W17 a run with no blow in hand (a grab's reach) climbs from where the player is: %.1f units over it (0); with a blow due in 5 ticks %.1f (60)" % [none, due])
+
+
+## Until every enemy of the earlier parts is down or free: one still in flight takes the house with it. The ticks it took (600: somebody still flies).
+func _w17still(S: SimState, x0: float, y0: float) -> int:
+	for t in range(600):
+		if not S.fighters.slice(SimHorde.seats).any(func(e): return not e.out and (e.state == "launched" or DirFinish.sent(e))):
+			return t
+		_idle(S, S.fighters[0], x0, y0)
+	return 600
+
+
+func _w17said(r: Dictionary) -> String:
+	if r.is_empty():
+		return "no scene"
+	return "after %d ticks" % r.hit if r.hit > 0 else "it didn't land in 120 ticks"
+
+
+## The others of the pack 25 bh behind the player, or 25 ahead where that's inside a house: out of a run's reach, as high as it. A blow goes first to an enemy the player faces, however near one behind
+## is, and going round the player (DirHorde._wayRound) the others pass over to the wall's side.
+func _w17away(S: SimState, f, x: float, y: float) -> void:
+	var way: float = -25.0 if DirWalls.openAt(S, SimWrap.wrap(x - 25.0 * DirBands.BH), y, 0.0) else 25.0
+	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+		var e = S.fighters[k]
+		if e != f and not e.out:
+			e.x = SimWrap.wrap(x + way * DirBands.BH)
+			e.y = y
+
+
+## One such blow: {} with no scene; else the house (b), kept standing whatever hits it: how often it fell (falls) and who felled it first (fell), whether the player was at its spot, what the house
+## asks for (bh), the tick it landed (-1: not in 120), ...
+func _w17house(S: SimState, x0: float, y0: float) -> Dictionary:
 	var P = S.fighters[0]
 	var f = _w17body(S, x0, y0)
 	var spot: Array = []
-	for b in S.buildings:
+	var house = null
+	for bi in range(S.buildings.size()):
+		var b = S.buildings[bi]
 		if not b.alive or not SimBox.span(b, P.z, SimDepth.rx, SimDepth.rz):
 			continue
 		var lo: float = SimBox.lo
@@ -1561,36 +1790,34 @@ func _w17over(S: SimState, x0: float, y0: float) -> void:
 			continue
 		if DirWalls.openAt(S, xa, y, P.z) and DirWalls.openAt(S, xb, y, P.z) and DirWalls.openAt(S, SimWrap.wrap(xb - DirHorde._offset()), y, P.z):
 			spot = [xa, xb, y]
+			house = b
 			break
 	if f == null or spot.is_empty():
-		ok(false, "W17 over a tall house: a body in the fight, and a house here to put it behind")
-		return
+		return {}
+	var as_new: Array = [house.hp, house.fmask, house.fdmg.duplicate()]
+	var tall: float = WorldStructures.curH(house)
 	for t in range(240):   # as _w17press: the last blow is over first, or the player isn't put at the spot (_hang)
 		if P.hd.at == 0 and P.hd.buf == 0 and P.state == "free" and P.rush == null and f.state == "free" and int(f.hd.phase) == 2:
 			break
 		_idle(S, P, x0, y0)
-	var was: String = "%s, blow due %d, kept %d, a run on %s" % [P.state, P.hd.at, P.hd.buf, P.rush != null]
+	var hb: int = S.buildings.find(house)
+	var r: Dictionary = {"b": hb, "fell": "" if house.alive else "before the press", "falls": 0 if house.alive else 1, "hit": -1, "high": 0.0, "most": 0, "trace": [], "wide": SimWrap.sdx(float(spot[0]), float(spot[1])),
+		"was": "%s, blow due %d, kept %d, a run on %s" % [P.state, P.hd.at, P.hd.buf, P.rush != null]}
 	_hang(P, float(spot[0]), float(spot[2]))
-	var there: bool = absf(SimWrap.sdx(float(spot[0]), P.x)) < 0.5 and absf(P.y - float(spot[2])) < 0.5
-	var over: float = (DirWalls.need(S, P.x, P.y, SimWrap.wrap(float(spot[1]) - DirHorde._offset()), P.y, SimWrap.wrap(P.x + 60.0), P.z) - P.y) / DirBands.BH   # what a run between the two has to climb
-	var trace: Array = []
+	r["there"] = absf(SimWrap.sdx(float(spot[0]), P.x)) < 0.5 and absf(P.y - float(spot[2])) < 0.5
+	r["over"] = (DirWalls.need(S, P.x, P.y, SimWrap.wrap(float(spot[1]) - DirHorde._offset()), P.y, SimWrap.wrap(P.x + 60.0), P.z) - P.y) / DirBands.BH   # what a run between the two has to climb
 	P.face = 1.0
 	f.rush = null
 	DirHorde._ts(P, DirHorde.T_ON, 0)
 	var least: float = INF
 	var still: int = 0
-	var most: int = 0
-	var hit: int = -1
-	var high: float = 0.0
+	_w17stand(house, as_new)
 	for t in range(120):
 		_calm(S)
 		P.hp = P.maxhp
-		for k in range(SimHorde.seats, SimHorde.placeEnd()):   # the others wait far behind the player
-			var e = S.fighters[k]
-			e.hd.worth = 1000.0
-			if e != f and not e.out:
-				e.x = SimWrap.wrap(float(spot[0]) - 25.0 * DirBands.BH)
-				e.y = float(spot[2])
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			S.fighters[k].hd.worth = 1000.0
+		_w17away(S, f, float(spot[0]), float(spot[2]))
 		f.x = float(spot[1])
 		f.y = float(spot[2])
 		f.vx = 0.0
@@ -1599,26 +1826,42 @@ func _w17over(S: SimState, x0: float, y0: float) -> void:
 		i.heavy = t == 0
 		i.heavyHeld = t == 0
 		SimCore.step(S, [i, null, null, null, null])
+		if not house.alive or WorldStructures.curH(house) < tall - 1.0:
+			var told: Array = []
+			for e in S.out.fx:
+				if int(e.b) == hb:
+					told.append("%s %s, by %s" % [e.type, e.cause, str(e.actor)])
+				if int(e.b) == hb and e.type == "building_hit" and int(e.actor) >= 0:
+					var who = S.fighters[int(e.actor)]
+					told.append("that is %s, %s, phase %d, %.1f bh along and %.1f up from the player, sent by slot %d" % ["the body itself" if who == f else "another", who.state, int(who.hd.phase) if who.hd != null else -1,
+							SimWrap.sdx(P.x, who.x) / DirBands.BH, (who.y - P.y) / DirBands.BH, int(e.owner)])
+			r.falls += 1
+			r.fell = r.fell if r.fell != "" else "on tick %d (%.0f of %.0f high, walls %s): %s" % [t + 1, WorldStructures.curH(house) if house.alive else 0.0, tall, S.wallsOn, ", ".join(told.slice(0, 6)) if not told.is_empty() else "no event names it"]
+			_w17stand(house, as_new)
 		S.out.fx.clear()
 		S.out.feed.clear()
-		high = maxf(high, (P.y - float(spot[2])) / DirBands.BH)
-		trace.append("%d: %.0f along, %.0f up, %s, %s%s" % [t + 1, SimWrap.sdx(float(spot[0]), P.x), P.y - float(spot[2]), P.state, "running" if P.rush != null else "no run", "" if DirWalls.openAt(S, P.x, P.y, P.z) else ", inside a house"])
+		r.high = maxf(r.high, (P.y - float(spot[2])) / DirBands.BH)
+		r.trace.append("%d: %.0f along, %.0f up, %s, %s%s" % [t + 1, SimWrap.sdx(float(spot[0]), P.x), P.y - float(spot[2]), P.state, "running" if P.rush != null else "no run", "" if DirWalls.openAt(S, P.x, P.y, P.z) else ", inside a house"])
 		if f.hd.worth < 1000.0:
-			hit = t + 1
-			break
+			r.hit = t + 1
+			return r
 		if P.rush != null:
 			var d: float = DirBands.dist(P, f)
 			still = 0 if d < least else still + 1
 			least = minf(least, d)
-			most = maxi(most, still)
-	ok(there and over > 8.0 and hit > 0 and most >= 8, "W17 a blow at a body behind a tall house goes over it and lands: %s, the player %.1f bh up on the way, %d ticks in a row no nearer (8 or more, or this row shows nothing)" % ["after %d ticks" % hit if hit > 0 else "it didn't", high, most])
-	if not (there and over > 8.0 and hit > 0 and most >= 8):
-		print("W17 the scene: the player before it: %s; put at the spot: %s; the house between asks for %.1f bh up; its faces %.0f apart" % [was, there, over, SimWrap.sdx(float(spot[0]), float(spot[1]))])
-		print("W17 tick by tick: " + "; ".join(trace.slice(0, 60)))
+			r.most = maxi(r.most, still)
+	return r
 
 
-## A blow at a body on a house's roof, or a little over it: the run comes down to it (DirWalls.need) and the blow lands. Held a body height over the roof, it waited there for as long as the
-## body stayed. The player 3 bh off the house and 2 bh over its roof; the body over the middle of the house, kept there. With the mend and, for the row to show something, without.
+func _w17stand(house, as_new: Array) -> void:
+	house.alive = true
+	house.hp = as_new[0]
+	house.fmask = as_new[1]
+	house.fdmg = as_new[2].duplicate()
+
+
+## A blow at a body on a house's roof, or a little over it: the run comes down to it and the blow lands. The player 3 bh off the house and 2 bh over its roof; the body over the middle of the house, kept there. The others are out
+## of reach (_w17away): before, one of them circling nearer took the blow, with the mend and without.
 func _w17roof(S: SimState, x0: float, y0: float) -> void:
 	var P = S.fighters[0]
 	var f = _w17body(S, x0, y0)
@@ -1641,15 +1884,16 @@ func _w17roof(S: SimState, x0: float, y0: float) -> void:
 		ok(false, "W17 over a roof: a body in the fight, and a house here to put it on")
 		return
 	var said: Array = []
-	var got: Array = [0, 0]   # how many of them land: with the mend, without
+	var got: Array = [0, 0]   # how many of them land: as it is; with the way down as it was (DirHorde.ownHeight)
 	for j in [0, 1]:
-		DirWalls.roofEndForTests = j == 0
+		DirHorde.dropForTests = j == 0
 		for up in [0.0, 0.01, 4.0, 40.0]:
-			var q: Array = _w17press(S, P, f, "Y", 1, up - 2.0 * DirBands.BH, float(spot[0]), float(spot[2]) + 2.0 * DirBands.BH, false, 1, true, float(spot[1]))
+			var y0r: float = float(spot[2]) + 2.0 * DirBands.BH
+			var q: Array = _w17press(S, P, f, "Y", 1, up - 2.0 * DirBands.BH, float(spot[0]), y0r, false, 1, true, float(spot[1]), true)
 			got[j] += 1 if String(q[0]) == "it" else 0
-			said.append("%s%.2f up: %s" % ["" if j == 0 else "without, ", up, String(q[0])])
-	DirWalls.roofEndForTests = true
-	ok(got[0] == 4 and got[1] < 4, "W17 a blow at a body on a roof, or up to half a body height over it, lands within 60 ticks: %d of 4; without the mend %d (under 4, or this row shows nothing): %s" % [got[0], got[1], ", ".join(said)])
+			said.append("%s%.2f up%s: %s %s" % ["" if j == 0 else "the way down as it was, ", up, " (the roof's very height)" if y0r + up - 2.0 * DirBands.BH == float(spot[2]) else "", String(q[0]), String(q[1])])
+	DirHorde.dropForTests = true
+	ok(got[0] == 4, "W17 a blow at a body on a roof, or up to half a body height over it, lands within 60 ticks: %d of 4; with the way down as it was %d (printed, not judged): %s" % [got[0], got[1], ", ".join(said)])
 
 
 ## A body just in front of a player whose back is to the wall is hit from its other side (DirHorde._beside), so the wall is behind it. It still goes where the stick points (the Executive
@@ -1874,6 +2118,7 @@ func _w18() -> void:
 		ok(jump[true] < 0.3 * DirBands.BH, "W18 no jump: a place never moves more than %.2f bh in a tick (under 0.3), so it turns back and never skips across the player" % [jump[true] / DirBands.BH])
 		_w18climb(S, x0, edge)
 		_w18past(S, x0)
+		_w18round(S, x0)
 	SimCore.dispose(S)
 	var kept: int = 0
 	for up in [8.0, 6.0, 5.5, 0.0]:
@@ -1889,6 +2134,17 @@ func _w18() -> void:
 		kept += int(got[false].side)
 	ok(kept == 0, "W18 off: no body keeps a side (%d)" % kept)
 	WorldBrunt.setRoof(true)
+	if not is_nan(x0):
+		play["clearCircle"] = true
+		var over: Array = []
+		for on in [true, false]:
+			DirHorde.roundForTests = on
+			var M: SimState = _pack(7)
+			over.append(_w18over(M, x0, WorldTerrain.groundY(M, x0, 0.0) + 8.0 * DirBands.BH))
+			SimCore.dispose(M)
+		DirHorde.roundForTests = true
+		ok(over[0][0] >= 10 and over[0][1] == 0 and over[1][1] > 0, "W18 the houses' side changes and the enemies go over to it: %d went over (10 or more), %d of them came within 1 bh of the player (0), the nearest %.2f; straight there, %d of %d, the nearest %.2f" % [
+			over[0][0], over[0][1], over[0][2] / DirBands.BH, over[1][1], over[1][0], over[1][2] / DirBands.BH])
 	var at: Array = _wallSpot()
 	if at.is_empty():
 		ok(false, "W18: a town where the fold leans, on planets 7, 4, 5 or 9")
@@ -2033,6 +2289,80 @@ func _w18still(S: SimState, x: float, y: float) -> Dictionary:
 				r.least = minf(float(r.least), d)
 	for k in range(SimHorde.seats, SimHorde.placeEnd()):
 		r.side += 1 if DirHorde._tg(S.fighters[k], DirHorde.T_SIDE) != 0 else 0
+	return r
+
+
+## DirHorde._wayRound alone, in open air: from 24 places round the player to 24 others, 2, 3 and 4 bh out, flown as aiInput flies (20 units a tick across and up, still within 20 of a line).
+func _w18round(S: SimState, x: float) -> void:
+	var P = S.fighters[0]
+	var f = S.fighters[SimHorde.seats]
+	var was: Array = [P.x, P.y, f.x, f.y]
+	P.x = x
+	P.y = WorldTerrain.groundY(S, x, P.z) + 20.0 * DirBands.BH
+	var got: Dictionary = {}
+	for on in [true, false]:
+		DirHorde.roundForTests = on
+		var r: Array = [0, 0, INF, 0, 0]   # ways, through, the nearest, not there in 5 seconds, the most ticks
+		for n in range(24 * 24 * 9):
+			var from: Vector2 = Vector2.from_angle(TAU * float(n % 24) / 24.0) * float(2 + (n / 576) % 3) * DirBands.BH
+			var to: Vector2 = Vector2.from_angle(TAU * (float((n / 24) % 24) + 0.5) / 24.0) * float(2 + n / 1728) * DirBands.BH
+			f.x = SimWrap.wrap(P.x + from.x)
+			f.y = P.y + from.y
+			var least: float = INF
+			var there: int = -1
+			for t in range(300):
+				var w: Array = DirHorde._wayRound(P, f, SimWrap.wrap(P.x + to.x), P.y + to.y)
+				var cx: float = SimWrap.sdx(f.x, float(w[0]))
+				var cy: float = float(w[1]) - f.y
+				if absf(SimWrap.sdx(f.x, SimWrap.wrap(P.x + to.x))) <= 20.0 and absf(P.y + to.y - f.y) <= 20.0:
+					there = t
+					break
+				f.x = SimWrap.wrap(f.x + (signf(cx) * 20.0 if absf(cx) > 20.0 else 0.0))
+				f.y += signf(cy) * 20.0 if absf(cy) > 20.0 else 0.0
+				least = minf(least, DirBands.dist(P, f))
+			r[0] += 1
+			r[1] += 1 if least < DirBands.BH else 0
+			r[2] = minf(float(r[2]), least)
+			r[3] += 1 if there < 0 else 0
+			r[4] = maxi(int(r[4]), there)
+		got[on] = r
+	DirHorde.roundForTests = true
+	P.x = was[0]
+	P.y = was[1]
+	f.x = was[2]
+	f.y = was[3]
+	ok(got[true][1] == 0 and got[true][3] == 0 and got[false][1] > 0, "W18 the way round: %d ways from one side of the player to another: %d come within 1 bh (0), the nearest %.2f, %d don't get there in 300 ticks (0), the longest %d; straight there, %d come within 1 bh, the nearest %.2f, the longest %d" % [
+		got[true][0], got[true][1], float(got[true][2]) / DirBands.BH, got[true][3], got[true][4], got[false][1], float(got[false][2]) / DirBands.BH, got[false][4]])
+
+
+## The player still, 8 bh up in open country, with the nearest houses marked (as DirHorde._roofRead does) on one side for 150 ticks, then on the other: two of three enemies circle on that side.
+## [how many went over from 1 bh out on one side to 1 bh out on the other while waiting their turn, how many of those came within 1 bh of the player on the way, the nearest].
+func _w18over(S: SimState, x: float, y: float) -> Array:
+	var P = S.fighters[0]
+	var r: Array = [0, 0, INF]
+	var from: Dictionary = {}   # an enemy -> [the side it was last 1 bh out on, the nearest since]
+	for t in range(2700):
+		_calm(S)
+		_hang(P, x, y)
+		DirHorde._ts(P, DirHorde.T_RNEAR, 1 if (t / 150) % 2 == 0 else -1)
+		SimCore.step(S, [SimIntent.new(), null, null, null, null])
+		S.out.fx.clear()
+		S.out.feed.clear()
+		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+			var f = S.fighters[k]
+			if f.out or f.state != "free" or int(f.hd.phase) != 2:
+				from.erase(k)
+				continue
+			var dx: float = SimWrap.sdx(P.x, f.x)
+			var had: Array = from.get(k, [0.0, INF])
+			had[1] = minf(float(had[1]), DirBands.dist(P, f))
+			if absf(dx) >= DirBands.BH:
+				if float(had[0]) * dx < 0.0:
+					r[0] += 1
+					r[1] += 1 if float(had[1]) < DirBands.BH else 0
+					r[2] = minf(float(r[2]), float(had[1]))
+				had = [signf(dx), INF]
+			from[k] = had
 	return r
 
 
