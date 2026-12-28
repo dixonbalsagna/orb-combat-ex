@@ -10,6 +10,7 @@
     "who": { "type": "array", "minItems": 1, "items": { "type": "string" } },
     "enabled": { "type": "boolean" },
     "tumbleBrace": { "type": "boolean" },
+    "roll": {"type": "object", "additionalProperties": false, "required": ["enabled", "lift", "arm", "settle_ticks"], "properties": {"enabled": {"type": "boolean"}, "lift": {"type": "number", "minimum": 0}, "arm": {"type": "number"}, "settle_ticks": {"type": "integer", "minimum": 1}}},
     "ladder": { "type": "boolean" },
     "tumble": { "type": "boolean" },
     "takeoff": { "type": "boolean" },

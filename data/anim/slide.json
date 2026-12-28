@@ -5,6 +5,7 @@
   "enabled": false,
   "all": false,
   "try_above": 2200,
+  "roll": {"enabled": false, "lift": 9, "arm": 0.9, "settle_ticks": 8},
   "tumbleBrace": false,
   "weight": 0.92,
   "short_below": 1400,

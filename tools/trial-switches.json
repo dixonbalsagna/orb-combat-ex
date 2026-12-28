@@ -980,7 +980,7 @@
     },
     {
       "id": "slide_feet_earth",
-      "what": "Sliding bodies throw up earth: a rolling body kicks up clods, a torn patch and dust each time it strikes, a knock back on the feet gets a pile and slabs, beaten Pile-On enemies get them too, and a slide into water splashes.",
+      "what": "Sliding bodies throw up earth: a rolling body kicks up clods, a torn patch and dust each time it strikes, a knock back on the feet gets a pile and slabs, beaten Pile-On enemies get them too, a slide into water splashes, and a beaten body that rolls is seen to roll.",
       "owner": "VFX (docs/vfx/pending/slide-earth)",
       "file": "data/vfx/plough.json",
       "path": ["feet", "enabled"],
@@ -990,7 +990,8 @@
       "more": [
         { "file": "data/vfx/plough.json", "path": ["every_slot"], "from": false, "to": true },
         { "file": "data/vfx/plough.json", "path": ["roll", "enabled"], "from": false, "to": true },
-        { "file": "data/vfx/plough.json", "path": ["slide_in"], "from": false, "to": true }
+        { "file": "data/vfx/plough.json", "path": ["slide_in"], "from": false, "to": true },
+        { "file": "data/anim/slide.json", "path": ["roll", "enabled"], "from": false, "to": true }
       ]
     },
     {

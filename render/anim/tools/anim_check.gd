@@ -6504,6 +6504,57 @@ func _test_slide_all() -> void:
 	print(said)
 
 
+## A felled body that rolls (roll over): once over at most at the pace of the sim's spin, nothing with the switch off, and it comes to rest as it lay.
+func _test_slide_roll() -> void:
+	_sm(7, {"p1": false, "p2": false}, {"intro": false})
+	var S: SimState = main.host.S
+	var f = S.fighters[1]
+	var a: AnimFighter = RenderAnim.fighter(S, f)
+	var was: Array = [RenderAnim.roll_over, S.tick, f.state, f.tumbleT, f.slide, f.slideFeet, f.rot, f.hd]
+	f.hd = SimState.HordeBody.new()
+	f.hd.kind = 1
+	f.hd.phase = 6
+	a._hd_limp = 1.0
+	var got: Array = []
+	for on in [false, true]:
+		RenderAnim.roll_over = on
+		a._ro_on = false
+		a._ro_ang = 0.0
+		f.state = "launched"
+		f.tumbleT = 0
+		f.slide = 600.0
+		f.slideFeet = false
+		var q0: Array = a.q.duplicate()
+		var seen: Array = []
+		for n in range(30):
+			S.tick += 1
+			f.rot = 0.2 * float(n)   # (under one turn at first, then well past three)
+			a.q.assign(q0)
+			a._roll_layer(S, f)
+			seen.append(a._ro_ang)
+		f.state = "down"
+		f.tumbleT = -1
+		f.slide = 0.0
+		a.q.assign(q0)
+		a._roll_layer(S, f)
+		got.append([seen[8], seen.max(), a._ro_ang])
+		a.q.assign(q0)
+	var said: String = "slide, roll over: off %s; on %s (radians: after 8 ticks, the most, at rest)" % [str(got[0]), str(got[1])]
+	_expect(float(got[0][1]) == 0.0 and absf(float(got[1][0]) - 1.6) < 0.01 and absf(float(got[1][1]) - TAU) < 0.001 and absf(float(got[1][2]) - TAU) < 0.001, said)
+	print(said)
+	RenderAnim.roll_over = was[0]
+	S.tick = was[1]
+	f.state = was[2]
+	f.tumbleT = was[3]
+	f.slide = was[4]
+	f.slideFeet = was[5]
+	f.rot = was[6]
+	f.hd = was[7]
+	a._hd_limp = 0.0
+	a._ro_on = false
+	a._ro_ang = 0.0
+
+
 func _sp_run(o: Dictionary) -> Dictionary:
 	# the skid's own ground, whatever the trial switches say: one clean slide (on the plain ground a skid hops its own furrow, as sim/core/tools/skid_check.gd notes)
 	var trench_was: bool = WorldTrench.on()
@@ -13354,6 +13405,7 @@ const SECTIONS := [
 	"_test_off_feet_no_reel",
 	"_test_wall_body",
 	"_test_slide_all",
+	"_test_slide_roll",
 	"_test_slide_proud",
 	"_test_slide_tumble",
 	"_test_slide_takeoff",
@@ -13399,7 +13451,7 @@ const SECTIONS := [
 ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
-	"sp": ["_test_slide_all", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
+	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
 	"tow": ["_test_tow"],
 	"heldx": ["_test_held_x_pile"],
 	"offfeet": ["_test_off_feet_no_reel"],

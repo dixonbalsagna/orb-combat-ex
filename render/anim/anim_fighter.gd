@@ -2766,6 +2766,51 @@ func _wb_turn(turn: float) -> void:
 	root_off = back * root_off + arm - back * arm
 
 
+## A felled body that rolls in the match is seen to roll (data/anim/slide.json roll): once over about its own length, at the pace of the sim's spin, so a strike of the earth and the sound at each half turn
+## lands on a body that is half way or all the way over. The arms lag behind, loose. Never a second turn and never end over end. Stopped part way, it finishes the turn or rocks back, and lies as before.
+func _roll_layer(S: SimState, f) -> void:
+	var C: Dictionary = AnimData.slide.get("roll", {})
+	if C.is_empty() or not RenderAnim.roll_over or f.hd == null or _hd_limp <= 0.001:
+		_ro_on = false
+		_ro_ang = 0.0
+		return
+	var step: float = float(clampi(S.tick - _ro_tick, 0, 4))
+	_ro_tick = S.tick
+	var tumbling: bool = f.state == "launched" and f.tumbleT >= 0 and not f.slideFeet
+	if tumbling and (_ro_on or f.slide > 0.0):
+		if not _ro_on:
+			_ro_on = true
+			_ro_rot = float(f.rot)
+			_ro_ang = 0.0
+			_ro_dir = 1.0 if f.vx * vface > 0.0 else -1.0
+		_ro_ang = minf(_ro_ang + absf(wrapf(float(f.rot) - _ro_rot, -PI, PI)), TAU)
+		_ro_rot = float(f.rot)
+	else:
+		_ro_on = false
+		if _ro_ang > 0.0 and _ro_ang < TAU:
+			var to: float = TAU if _ro_ang >= 0.5 * PI else 0.0
+			_ro_ang = move_toward(_ro_ang, to, step * PI / maxf(float(C.settle_ticks), 1.0))
+	debug["roll_over"] = _ro_ang
+	if _ro_ang <= 0.001 or _ro_ang >= TAU - 0.001:
+		return
+	var gq: Array[Quaternion] = []
+	gq.resize(AnimRig.N)
+	var gp := PackedVector3Array()
+	gp.resize(AnimRig.N)
+	AnimPose.fk(q, hips, gq, gp)
+	var pel: int = AnimRig.index["pelvis"]
+	var axis: Vector3 = (gp[AnimRig.index["spine_2"]] - gp[pel]).normalized()
+	var turn := Quaternion(axis, _ro_dir * _ro_ang)
+	var lag := Quaternion(axis, -_ro_dir * float(C.arm) * sin(0.5 * _ro_ang))
+	for bone in ["upper_arm_l", "upper_arm_r"]:
+		var i: int = AnimRig.index[bone]
+		var pq: Quaternion = gq[AnimRig.parent[i]]
+		q[i] = pq.inverse() * lag * pq * q[i]
+	var pp: Quaternion = gq[AnimRig.parent[pel]] if AnimRig.parent[pel] >= 0 else Quaternion.IDENTITY
+	q[pel] = pp.inverse() * turn * pp * q[pel]
+	root_off.y += float(C.lift) * absf(sin(_ro_ang))   # shoulders and hips pass under it
+
+
 ## The performed slide (docs/animation/slide-performance.md): a fight the body is having with the ground. Beats go by the speed he has left, not the clock, and the failed try falls on a real
 ## crest of the ground under his leading heel. Only the pose differs: how far and how fast he slides, and when control returns, stay the sim's. Reads, never writes.
 func _slide_layer(S: SimState, f, dt: float) -> void:
@@ -4709,7 +4754,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 		root_off *= 1.0 - _hd_limp
 		# the view spins a launched body about its middle by the sim's rot, which goes on rolling while it slides: a flat pose spun there goes head first into the ground, legs up. In the air that tumble is right; on the ground
 		# it is taken back out of the pose (the same turn the other way about the same point, mirrored with the facing), eased in over a tenth of a second
-		var low: bool = f.slide > 0.0 or f.y - SimFighter.floorFor(S, f, f.x, 0.0) <= 10.0
+		var low: bool = f.slide > 0.0 or f.y - SimFighter.floorFor(S, f, f.x, 0.0) <= 10.0 or (_ro_on and f.state == "launched")   # (rolling over: its hops are not spun in the screen's plane either)
 		var turn: float = 0.0   # how much of the view's turn the pose takes back (radians)
 		if _jg.is_empty():
 			_hd_flat = move_toward(_hd_flat, 1.0 if low else 0.0, dt * 10.0)
@@ -4727,6 +4772,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_wall_layer(S, f)
 	_slide_layer(S, f, dt)
 	_breath_layer(S, f)
+	_roll_layer(S, f)
 	_finish_still(shv)
 	_finish_meet(S, f)
 	_tow_layer(S, f, dt)
@@ -7686,6 +7732,11 @@ var _sg_roll: float = 0.0
 var _hd_limp: float = 0.0          # how limp the body is (the fallen or the downed): its pose is laid on again after every later layer
 var _hd_limp_pose: AnimPose = null
 var _hd_flat: float = 0.0          # how far the view's launch spin is taken back out (1 on the ground, 0 tumbling in the air)
+var _ro_on: bool = false            # a felled body's roll over is counting (_roll_layer)
+var _ro_ang: float = 0.0            # ... how far over it is drawn (radians, one whole turn at most)
+var _ro_rot: float = 0.0            # ... the sim's rot as last read
+var _ro_dir: float = 1.0
+var _ro_tick: int = 0
 
 
 ## The horde's pictures on this body, read from its part in the run (f.hd; sim/director/horde.gd) and never written. Nothing happens with the horde switch off (S.hordeOn): the first line.
