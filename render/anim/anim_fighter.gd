@@ -2767,7 +2767,7 @@ func _wb_turn(turn: float) -> void:
 
 
 ## A felled body that rolls in the match is seen to roll (data/anim/slide.json roll): once over about its own length, at the pace of the sim's spin, so a strike of the earth and the sound at each half turn
-## lands on a body that is half way or all the way over. The arms lag behind, loose. Never a second turn and never end over end. Stopped part way, it finishes the turn or rocks back, and lies as before.
+## lands on a body that is half way or all the way over. The arms lag behind, loose. Never a second turn and never end over end. Stopped part way: past a quarter turn it finishes the turn (a heavy body carries on), short of that it rocks back. At rest it lies as before.
 func _roll_layer(S: SimState, f) -> void:
 	var C: Dictionary = AnimData.slide.get("roll", {})
 	if C.is_empty() or not RenderAnim.roll_over or f.hd == null or _hd_limp <= 0.001:

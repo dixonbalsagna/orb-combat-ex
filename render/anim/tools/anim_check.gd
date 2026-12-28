@@ -6518,29 +6518,37 @@ func _test_slide_roll() -> void:
 	var got: Array = []
 	for on in [false, true]:
 		RenderAnim.roll_over = on
-		a._ro_on = false
-		a._ro_ang = 0.0
-		f.state = "launched"
-		f.tumbleT = 0
-		f.slide = 600.0
-		f.slideFeet = false
-		var q0: Array = a.q.duplicate()
-		var seen: Array = []
-		for n in range(30):
-			S.tick += 1
-			f.rot = 0.2 * float(n)   # (under one turn at first, then well past three)
+		# three rolls at 0.3 radians a tick: past one turn; stopped past a quarter turn; stopped short of one. Each then lies still for 20 ticks.
+		for ticks in [30, 11, 5]:
+			a._ro_on = false
+			a._ro_ang = 0.0
+			f.state = "launched"
+			f.tumbleT = 0
+			f.slide = 600.0
+			f.slideFeet = false
+			var q0: Array = a.q.duplicate()
+			var seen: Array = []
+			for n in range(ticks):
+				S.tick += 1
+				f.rot = 0.3 * float(n)
+				a.q.assign(q0)
+				a._roll_layer(S, f)
+				seen.append(a._ro_ang)
+			f.state = "down"
+			f.tumbleT = -1
+			f.slide = 0.0
+			for n in range(20):
+				S.tick += 1
+				a.q.assign(q0)
+				a._roll_layer(S, f)
+			got.append([seen[mini(8, ticks - 1)], seen.max(), a._ro_ang])
 			a.q.assign(q0)
-			a._roll_layer(S, f)
-			seen.append(a._ro_ang)
-		f.state = "down"
-		f.tumbleT = -1
-		f.slide = 0.0
-		a.q.assign(q0)
-		a._roll_layer(S, f)
-		got.append([seen[8], seen.max(), a._ro_ang])
-		a.q.assign(q0)
-	var said: String = "slide, roll over: off %s; on %s (radians: after 8 ticks, the most, at rest)" % [str(got[0]), str(got[1])]
-	_expect(float(got[0][1]) == 0.0 and absf(float(got[1][0]) - 1.6) < 0.01 and absf(float(got[1][1]) - TAU) < 0.001 and absf(float(got[1][2]) - TAU) < 0.001, said)
+	var said: String = "slide, roll over: off %s; on: past a turn %s, stopped past a quarter %s, short of one %s (radians: early, the most, at rest)" % [str(got.slice(0, 3)), str(got[3]), str(got[4]), str(got[5])]
+	var off_still: bool = float(got[0][1]) == 0.0 and float(got[1][1]) == 0.0 and float(got[2][1]) == 0.0
+	var over: bool = absf(float(got[3][0]) - 2.4) < 0.01 and absf(float(got[3][1]) - TAU) < 0.001 and absf(float(got[3][2]) - TAU) < 0.001
+	var finishes: bool = absf(float(got[4][1]) - 3.0) < 0.01 and absf(float(got[4][2]) - TAU) < 0.001
+	var rocks_back: bool = absf(float(got[5][1]) - 1.2) < 0.01 and absf(float(got[5][2])) < 0.001
+	_expect(off_still and over and finishes and rocks_back, said)
 	print(said)
 	RenderAnim.roll_over = was[0]
 	S.tick = was[1]
