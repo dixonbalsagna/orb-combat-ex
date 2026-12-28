@@ -1,0 +1,152 @@
+diff --git a/docs/director/tools/trial-rule-outs.mjs b/docs/director/tools/trial-rule-outs.mjs
+index 6c786dc..a0040de 100644
+--- a/docs/director/tools/trial-rule-outs.mjs
++++ b/docs/director/tools/trial-rule-outs.mjs
+@@ -22,6 +22,8 @@ const RULES = {
+   own: [H, 'float(_c().play.crowdBh[0]) * DirBands.BH - 1.0 and _placeOpen(S, x, y, z)', '0.0 and _placeOpen(S, x, y, z)', 'walls_check.gd', 'W17 the places:'],
+   beside: [H, 'for part in [1.0, 0.8, 0.6, -1.0, -0.8, -0.6]:', 'for part in []:', 'walls_check.gd', "W17 the player's back to the wall"],
+   stuck: [H, 'return S.tick + 1 - _tg(A, T_PT) >= int(', 'return false and S.tick + 1 - _tg(A, T_PT) >= int(', 'walls_check.gd', 'W17 a blow whose run is held off'],
++  keptbreak: ['sim/director/finish.gd', 'S.tick, -1.0 if v & 16 != 0 else 1.0,', 'S.tick, _hx(A, M),', 'walls_check.gd', 'W17 the wall behind the body'],
++  keptsend: ['sim/director/finish.gd', '_hx(A, M) if kept & 1 == 0 else', '_hx(A, M) if true else', 'walls_check.gd', 'W17 the wall behind the body'],
+   stepin: [H, '\t\t\t_stopBeside(S, f, P, i, true, sm)', '\t\t\tpass', 'walls_check.gd', 'W17 play.standClear'],
+   side: [H, '[own, -own] if own != 0.0', '[own] if own != 0.0', 'walls_check.gd', 'it goes round to the other side'],
+   clear: [H, '\tif up < r:', '\tif false:', 'walls_check.gd', 'W18 the places: open country'],
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index 6d99afc..c6602ac 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -35,6 +35,7 @@ extends SceneTree
+ ##      it goes round to the other side, and a body that is at the player's own place is hit by X, Y and B. So is one just in front of a player whose
+ ##      back is to that wall: no blow climbs the house because the step beside its body would be inside. A blow whose run something holds off is spent.
+ ##      With play.standClear, an enemy that swings doesn't stay standing in the player either. Auto-target off, a tap misses there and a held X hits.
++##      A blow that has to come from the body's other side still sends it where the stick points.
+ ## W18: with play.clearCircle, no circling place is nearer the player than 2 bh, at any height, over a town or not, and no waiting body passes through.
+ 
+ const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15", "w16", "w17", "w18"]
+@@ -1284,6 +1285,7 @@ func _w17() -> void:
+ 	ok(int(on[0]) < 15 and int(off[0]) >= 15 and int(on[1]) > 0, "W17 play.standClear: an enemy that swings doesn't stay standing in the player: %d ticks still there at most (under 15); with it off %d (15 or more). Swings %d, %d of them hit; with it off %d, %d hit" % [int(on[0]), int(off[0]),
+ 		int(on[1]), int(on[2]), int(off[1]), int(off[2])])
+ 	_w17blows(S, P, side, x0, y0)
++	_w17sends(S, side, x0, y0)
+ 	SimCore.dispose(S)
+ 	WorldBrunt.setRoof(was)
+ 
+@@ -1500,6 +1502,118 @@ func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: floa
+ 	return ["nobody", told, high]
+ 
+ 
++## A body just in front of a player whose back is to the wall is hit from its other side (DirHorde._beside), so the wall is behind it. It still goes where the stick points (the Executive
++## Producer, 28 December: into the wall may be right, away from the stick isn't). Each from the same saved moment: a B let go at level 1 that breaks the body, and a B at one already broken; the stick
++## level away from the wall, up and away from it, and level at the wall. At rest the stick asks for nothing: where the body goes then is printed, not judged.
++func _w17sends(S: SimState, side: float, x0: float, y0: float) -> void:
++	var fin: Dictionary = DirFinish.cfg()
++	var target: Dictionary = DirInterrupt.data().target
++	var was: Array = [fin.get("breakAim", false), fin.get("sendBack", false), target.enabled, DirFinish.force]
++	fin["breakAim"] = true
++	fin["sendBack"] = true
++	target.enabled = true
++	DirFinish.force = 1
++	DirHorde.setChargeForce(1)
++	DirBeamMove.setStrikeForce(1)
++	S.jugOn = true   # (this match ends with the row)
++	var P = S.fighters[0]
++	var k: int = -1
++	for t in range(900):
++		k = -1
++		for q in range(SimHorde.seats, SimHorde.placeEnd()):
++			var e = S.fighters[q]
++			if k < 0 and not e.out and e.state == "free" and int(e.hd.phase) == 2:
++				k = q
++		if k >= 0 and P.hd.at == 0 and P.hd.buf == 0 and P.state == "free" and P.rush == null:
++			break
++		_idle(S, P, x0, y0)
++	var sent: int = 0
++	var across: int = 0    # hit from the body's other side, the stick pointing away from the wall: what this row is about
++	var against: Array = []
++	var widest: float = 0.0
++	var rest: Array = [0, 0]   # the stick at rest: sent, and those toward the wall
++	if k >= 0:
++		var snap = NetSnapshot.take(S)
++		for far in [0.3, 0.5, 0.7]:
++			for open in [false, true]:
++				for st in [[-side, 0.0], [-side * 0.7071, 0.7071], [side, 0.0], [0.0, 0.0]]:
++					var r: Array = _w17send(S, snap, k, open, -side * float(far) * DirBands.BH, float(st[0]), float(st[1]), x0, y0)
++					var told: String = "%s, %.1f bh in front, the stick %.1f %.1f" % ["a finish" if open else "a break", far, st[0], st[1]]
++					print("W17 read: %s: %s" % [told, "it wasn't sent" if not r[0] else "sent %.2f %.2f, hit from %s side" % [r[1], r[2], "its other" if r[3] else "the player's"]])
++					if float(st[0]) == 0.0:
++						rest[0] += int(r[0])
++						rest[1] += int(r[0] and float(r[1]) * side > 0.0)
++						continue
++					if not r[0]:
++						against.append(told + ": not sent")
++						continue
++					sent += 1
++					across += int(r[3] and float(st[0]) * side < 0.0)
++					widest = maxf(widest, absf(rad_to_deg(Vector2(float(st[0]), float(st[1])).angle_to(Vector2(float(r[1]), float(r[2]))))))
++					if float(r[1]) * float(st[0]) <= 0.0:
++						against.append("%s: sent %.2f %.2f" % [told, r[1], r[2]])
++	ok(sent == 18 and across > 0 and against.is_empty(), "W17 the wall behind the body: it goes to the side the stick points to, %d of 18 sent, %d of them hit from the body's other side with the stick away from the wall (at least 1), at most %.0f degrees off the stick (printed, not judged)%s" % [
++		sent, across, widest, "" if against.is_empty() else "; not so: " + "; ".join(against)])
++	print("W17 read (not judged), the stick at rest: %d of 6 sent, %d of them at the wall" % rest)
++	fin["breakAim"] = was[0]
++	fin["sendBack"] = was[1]
++	target.enabled = was[2]
++	DirFinish.force = int(was[3])
++	DirHorde.setChargeForce(-1)
++	DirBeamMove.setStrikeForce(-1)
++
++
++## One B from the saved moment at body k, held `out` along the line from the player until the blow has it: [whether it was sent, the way it left (ux, uy), whether the blow came from its other side].
++func _w17send(S: SimState, snap, k: int, open: bool, out: float, sx: float, sy: float, x0: float, y0: float) -> Array:
++	NetSnapshot.restore(S, snap)
++	S.out.fx.clear()
++	S.out.feed.clear()
++	var P = S.fighters[0]
++	var f = S.fighters[k]
++	var x: float = SimWrap.wrap(x0 + out)
++	for q in range(SimHorde.seats, SimHorde.placeEnd()):
++		S.fighters[q].hd.worth = 1000.0   # (nobody else falls to it)
++	P.face = 1 if out > 0.0 else -1
++	P.ki = 100.0
++	S.horde.mark[0] = k
++	DirHorde._ts(P, DirHorde.T_ON, 1)
++	f.x = x
++	f.y = y0
++	if open:
++		DirHorde._break(S, P, f, 1, 0)
++	else:
++		f.hd.worth = 0.01
++	var hold: int = 0 if open else 14   # level 1's live ticks (finish_check's TICKS)
++	for t in range(hold + 90):
++		var i := SimIntent.new()
++		i.sig = t == 0
++		i.sigHeld = t < hold
++		if t <= hold:
++			i.mx = sx
++			i.my = sy
++		_calm(S)
++		P.hp = P.maxhp
++		if P.hd.at == 0 and not DirFinish.held(f):
++			_hang(P, x0, y0)
++		if not DirFinish.held(f):
++			f.x = x
++			f.y = y0
++			if DirHorde.broken(f):   # it hangs there, fresh, as in finish_check's _pin
++				SimJuggle.send(S, f, 0.0, 1.0)
++				DirHorde._ts(f, DirHorde.T_JS, S.tick + 1)
++				DirHorde._ts(f, DirHorde.T_J0, S.tick + 1)
++				DirHorde._ts(f, DirHorde.T_JOK, 1)
++			f.vx = 0.0
++			f.vy = 0.0
++		S.out.fx.clear()
++		S.out.feed.clear()
++		SimCore.step(S, [i, null, null, null, null])
++		for e in S.out.fx:
++			if e.type == "launch" and int(e.actor) == k:
++				return [true, e.ux, e.uy, SimWrap.sdx(P.x, x) * out < 0.0]
++	return [false, 0.0, 0.0, false]
++
++
+ ## One tick with nothing pressed and no wind-up begun.
+ func _idle(S: SimState, P, x0: float, y0: float) -> void:
+ 	_calm(S)
