@@ -1,0 +1,56 @@
+diff --git a/sim/world/tools/median_dense.gd b/sim/world/tools/median_dense.gd
+new file mode 100644
+index 0000000..c00e535
+--- /dev/null
++++ b/sim/world/tools/median_dense.gd
+@@ -0,0 +1,50 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only): the ocean's median depth on big planets 7, 4, 5 and 9 from 20,000 points a planet (the row's sample has about 750 in the sea), with two-edges' two rules off (the recut alone) and on.
++# The median as sea_wall_count takes it: of the points under the sea in the natural ground.
++#   godot --headless --path . --script res://sim/world/tools/median_dense.gd
++const BH: float = 75.0
++const MANY: int = 20000
++
++
++func _init() -> void:
++	var nc0: int = SimConst.PLANET_NC
++	WorldFieldCache.enabledOverride = 0
++	WorldLand.dataHash()
++	WorldClimate.useGen(3)
++	WorldPlacesTable.ignore = true
++	WorldRanges.setOn(true)
++	WorldDeep.setOn(true)
++	var rough: String = "roughnessFloor" if WorldDeep._d.has("roughnessFloor") else "shoreDetail"
++	var was: Array = [WorldDeep._d[rough], WorldDeep._d.iceSparesLand]
++	for sd in [7, 4, 5, 9]:
++		SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": sd, "planetSize": "big"}))
++		for on in [false, true]:
++			WorldDeep._d[rough] = was[0] if on else 0.0
++			WorldDeep._d.iceSparesLand = was[1] if on else 0
++			WorldPlanet.forget()
++			WorldField.forget()
++			var F = WorldField.of(WorldPlanet.make(sd))
++			var rng := RandomNumberGenerator.new()
++			rng.seed = 100 + sd
++			var v := PackedFloat64Array()
++			var over: int = 0
++			for i in range(MANY):
++				var z: float = rng.randf_range(-1.0, 1.0)
++				var a: float = rng.randf_range(0.0, TAU)
++				var r: float = sqrt(1.0 - z * z)
++				F.P.deepSea = false
++				WorldField.sample(F, r * cos(a), z, r * sin(a))
++				var natural: float = F.oh
++				F.P.deepSea = true
++				if natural >= 0.0:
++					continue
++				WorldField.sample(F, r * cos(a), z, r * sin(a))
++				v.append(-F.oh / BH)
++				over += 1 if -F.oh > 8.0 * BH else 0
++			v.sort()
++			print("  PROBE planet %d, two-edges' rules %s: %d points in the sea, median %.2f bh, over 8 bh: %.2f in 100" % [sd, "on " if on else "off", v.size(), v[v.size() / 2], 100.0 * float(over) / float(v.size())])
++	WorldDeep._d[rough] = was[0]
++	WorldDeep._d.iceSparesLand = was[1]
++	SimConst.setPlanet(nc0)
++	print("MEDIAN DENSE: done")
++	end_check(0)

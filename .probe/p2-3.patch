@@ -1,0 +1,13 @@
+diff --git a/sim/world/deep.gd b/sim/world/deep.gd
+index b8568e2..551ab4f 100644
+--- a/sim/world/deep.gd
++++ b/sim/world/deep.gd
+@@ -356,7 +356,7 @@ static func _landDir(F: WorldField.Field, face: int, i: int, j: int, m: int):
+ 			b = clampi(int(floor(WorldField._lb + 0.5)), 0, m)
+ 		var idx: int = WorldField.ensure(F, f, a * F.stride, b * F.stride)
+ 		v = false
+-		if F.h[idx] >= 0.0 and F.b[idx] != WorldPlanet.BIO_SEA_ICE:
++		if F.h[idx] > float(_d.roughnessFloor) and F.b[idx] != WorldPlanet.BIO_SEA_ICE:   # (a node no higher than the roughness' floor is at the waterline: not land to hold the sea up by. 8 x the bed's own depth still keeps the slope beside it)
+ 			v = WorldField.dirOf(f, a, b, m)
+ 		F.footNodes[key] = v
+ 	return v

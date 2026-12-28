@@ -1,0 +1,132 @@
+diff --git a/sim/world/tools/shore_moves.gd b/sim/world/tools/shore_moves.gd
+new file mode 100644
+index 0000000..212cfd5
+--- /dev/null
++++ b/sim/world/tools/shore_moves.gd
+@@ -0,0 +1,126 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only): how far the coast moves on the new planets against today's, on the field (the ground stood on): at deep_check's points by a shore, along the walks to the shore, and on lines across it.
++#   godot --headless --path . --script res://sim/world/tools/shore_moves.gd
++const BH: float = 75.0
++
++
++func _init() -> void:
++	var D = load("res://sim/world/tools/deep_check.gd")
++	WorldFieldCache.enabledOverride = 0
++	WorldPlacesTable.ignore = true
++	WorldClimate.useGen(3)
++	for sd in [7, 4, 5, 9]:
++		WorldDeep.setOn(false)
++		var P = WorldPlanet.make(sd)
++		var pts: Array = D.points(sd)
++		var h0: PackedFloat64Array = D.surf(P, pts)[0]
++		var F = WorldField.of(P)
++		var near: Array = D._shores(P, pts, h0)
++		# the walks: from each sea sample, the first land along the same great circle
++		var walks: Array = []
++		var was: PackedFloat64Array = PackedFloat64Array()
++		for i in range(pts.size()):
++			if walks.size() >= 120:
++				break
++			if h0[i] >= 0.0:
++				continue
++			var p: Array = pts[i]
++			var n: float = sqrt(p[0] * p[0] + p[2] * p[2])
++			var w: Array = [p, [-p[2] / n, 0.0, p[0] / n]]
++			var at: float = _land(F, w[0], w[1], P.R)
++			if at >= 0.0:
++				walks.append(w)
++				was.append(at)
++		# lines across each walked shore: today's side of the sea's level at every quarter body height, 3 bh each way
++		var across: Array = []
++		var side: PackedByteArray = PackedByteArray()
++		for k in range(walks.size()):
++			for j in range(-12, 13):
++				var q: Array = _on(walks[k][0], walks[k][1], (was[k] + float(j) * 0.25) * BH / P.R)
++				WorldField.sample(F, q[0], q[1], q[2])
++				across.append(q)
++				side.append(1 if F.oh >= 0.0 else 0)
++		WorldDeep.setOn(true)
++		var P1 = WorldPlanet.make(sd)
++		var F1 = WorldField.of(P1)
++		var moves: PackedFloat64Array = PackedFloat64Array()
++		var inland: int = 0
++		var drowned: int = 0
++		for e in near:
++			if e[1] < 0.0:
++				continue
++			inland += 1
++			var q: Array = e[0]
++			WorldField.sample(F1, q[0], q[1], q[2])
++			if F1.oh != e[1]:
++				moves.append(absf(F1.oh - e[1]) / BH)
++			if F1.oh < 0.0:
++				drowned += 1
++		print("  PROBE planet %d: of %d points just inland %d moved (%d now under the sea's level); size of the moves in bh: %s" % [sd, inland, moves.size(), drowned, _three(moves)])
++		var shift: PackedFloat64Array = PackedFloat64Array()
++		var gone: int = 0
++		var seaward: int = 0
++		for k in range(walks.size()):
++			var at: float = _land(F1, walks[k][0], walks[k][1], P1.R)
++			if at < 0.0:
++				gone += 1
++				continue
++			shift.append(absf(at - was[k]))
++			if at < was[k] - 0.05:
++				seaward += 1
++		print("  PROBE planet %d: %d walks to a shore: the line's move in bh: %s; over 0.5 bh: %d, over 3 bh: %d; nearer the start (the land grew): %d; no land found now: %d" % [sd, walks.size(), _three(shift), _over(shift, 0.5), _over(shift, 3.0), seaward, gone])
++		var dry_: int = 0
++		var wet: int = 0
++		for k in range(across.size()):
++			var q: Array = across[k]
++			WorldField.sample(F1, q[0], q[1], q[2])
++			var now: int = 1 if F1.oh >= 0.0 else 0
++			if side[k] == 0 and now == 1:
++				dry_ += 1
++			elif side[k] == 1 and now == 0:
++				wet += 1
++		print("  PROBE planet %d: %d points on lines across the shores: %d from sea to land, %d from land to sea" % [sd, across.size(), dry_, wet])
++	print("SHORE MOVES: done")
++	end_check(0)
++
++
++func _on(p: Array, t: Array, a: float) -> Array:
++	return [p[0] * cos(a) + t[0] * sin(a), p[1] * cos(a) + t[1] * sin(a), p[2] * cos(a) + t[2] * sin(a)]
++
++
++## The first land along the circle from p toward t, in bh from p (read every quarter body height, then halved twelve times); -1 when none within 30 bh.
++func _land(F, p: Array, t: Array, R: float) -> float:
++	var s: float = 0.0
++	while s < 30.0:
++		var q: Array = _on(p, t, (s + 0.25) * BH / R)
++		WorldField.sample(F, q[0], q[1], q[2])
++		if F.oh >= 0.0:
++			var lo: float = s
++			var hi: float = s + 0.25
++			for it in range(12):
++				var mid: float = 0.5 * (lo + hi)
++				var m: Array = _on(p, t, mid * BH / R)
++				WorldField.sample(F, m[0], m[1], m[2])
++				if F.oh >= 0.0:
++					hi = mid
++				else:
++					lo = mid
++			return hi
++		s += 0.25
++	return -1.0
++
++
++func _three(v: PackedFloat64Array) -> String:
++	if v.is_empty():
++		return "none"
++	var s: PackedFloat64Array = v.duplicate()
++	s.sort()
++	return "middle %.3f, 95 in 100 under %.3f, worst %.3f" % [s[s.size() / 2], s[mini(s.size() - 1, int(0.95 * float(s.size())))], s[s.size() - 1]]
++
++
++func _over(v: PackedFloat64Array, x: float) -> int:
++	var n: int = 0
++	for e in v:
++		if e > x:
++			n += 1
++	return n
