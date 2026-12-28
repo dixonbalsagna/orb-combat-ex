@@ -26,7 +26,7 @@ func _init() -> void:
 		print("  %s control, with the mend off the row above fails: %d such walls" % ["ok  " if madeFade > 0 else "FAIL", madeFade])
 	else:
 		print("  deep seas off: nothing for the rows to read")
-	print("STEP COUNT: done")
+	print("STEP COUNT: %d check(s) failed" % [int(deepSeen and madeFoot != 0) + int(deepSeen and madeFade == 0)])
 	end_check(0 if good else 1)
 
 

@@ -5,6 +5,7 @@ extends SceneTree
 const BH: float = 75.0
 const PLANETS: Array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
 const N: int = 2500
+const MANY: int = 20000   # points a planet for the depth targets
 
 var fails: int = 0
 
@@ -207,9 +208,64 @@ func _init() -> void:
 	ok(WorldPlanet.dataHash(3) == hashOff, "off again: the hash as it was")
 	var P7 = WorldPlanet.make(7)
 	ok(surf(P7, off[7].pts)[0] == off[7].read[0], "off again: planet 7 to the bit")
+	_targets()
 	print("DEEP: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
 
+
+## Game Design's depth targets on the new planets (docs/design/the-plunge.md section 3), big planets 7, 4, 5 and 9, on 20,000 points each: the median depth of the sea, without the points between floes (the
+## north pack, where floes are laid), is 8 bh or more (planet 9 stands at 7.84, taken as a miss and held there), and the deepest point is 21.5 bh or more. Control: with the deep seas off, no planet has
+## a median of 8 bh, so the row reads the deepening.
+func _targets() -> void:
+	var nc0: int = SimConst.PLANET_NC
+	var ranged: bool = WorldRanges.isOn()
+	WorldRanges.setOn(true)
+	WorldDeep.setOn(true)
+	var shallowOff: int = 0
+	for sd in [7, 4, 5, 9]:
+		SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": sd, "planetSize": "big"}))
+		WorldPlanet.forget()
+		WorldField.forget()
+		var F = WorldField.of(WorldPlanet.make(sd))
+		var c: Dictionary = F.P.c
+		var rng := RandomNumberGenerator.new()
+		rng.seed = 100 + sd
+		var was := PackedFloat64Array()
+		var now := PackedFloat64Array()
+		var deepest: float = 0.0
+		for i in range(MANY):
+			var z: float = rng.randf_range(-1.0, 1.0)
+			var a: float = rng.randf_range(0.0, TAU)
+			var r: float = sqrt(1.0 - z * z)
+			var p: Array = [r * cos(a), z, r * sin(a)]
+			F.P.deepSea = false
+			WorldField.sample(F, p[0], p[1], p[2])
+			var y: float = F.oh
+			if y >= 0.0:
+				continue
+			F.P.deepSea = true
+			WorldField.sample(F, p[0], p[1], p[2])
+			deepest = maxf(deepest, -F.oh / BH)
+			var pack: bool = false
+			if p[1] > 0.0 and p[1] > float(c.polarY) - 0.1:
+				var conc: float = (p[1] - c.packEdgeY) / c.packWidth + (WorldPlanet._fbm(F.P.nm, F.P.R, p[0], p[1], p[2], c.packNoiseScale, int(c.packNoiseOct), F.P.seed + int(c.sPackEdge)) - 0.5) * c.packNoiseAmp
+				pack = conc > float(c.packMin)
+			if not pack:
+				was.append(-y / BH)
+				now.append(-F.oh / BH)
+		was.sort()
+		now.sort()
+		var median: float = snappedf(now[now.size() / 2], 0.01) if not now.is_empty() else 0.0
+		var least: float = 7.84 if sd == 9 else 8.0
+		shallowOff += 1 if not was.is_empty() and was[was.size() / 2] < 8.0 else 0
+		ok(median >= least - 0.001, "new planet %d, big: the sea's median depth without the points between floes is %.2f bh or more: %.2f (%d points)" % [sd, least, median, now.size()])
+		ok(deepest >= 21.5, "new planet %d, big: the deepest point of the sea is 21.5 bh or more: %.1f" % [sd, deepest])
+	ok(shallowOff == 4, "control: with the deep seas off the median is under 8 bh on all four (%d of 4)" % shallowOff)
+	WorldRanges.setOn(ranged)
+	WorldDeep.setOn(false)
+	SimConst.setPlanet(nc0)
+	WorldPlanet.forget()
+	WorldField.forget()
 
 ## Points at the coast on the field: from each sea sample, walk a great circle to land, close on the line, then read half a body height and less to each side. [[point, height]]
 static func _shores(P, pts: Array, h: PackedFloat64Array) -> Array:

@@ -17,8 +17,6 @@ const TALLER: float = 0.5  # bh over the natural ground: what counts as the deep
 var madeFoot: int = 0      # walls over TALL and over WALL_DEG the deepening made or made taller, with the foot
 var madeFade: int = 0      # ... and without it (the control)
 var banks: int = 0         # walls over TALL it made that are nowhere over WALL_DEG for TALL: printed, not failed
-var thin: int = 0          # planets whose median ocean depth is under FLOOR
-const FLOOR: float = 8.0   # bh: Game Design's least median
 
 
 func _init() -> void:
@@ -37,19 +35,19 @@ func _init() -> void:
 	SimConst.setPlanet(nc0)
 	var steep: bool = _madeUp(65.0) == 1
 	var gentle: bool = _madeUp(55.0) == 0
-	var good: bool = madeFoot == 0 and madeFade > 0 and steep and gentle and thin == 0
+	var bad: int = int(madeFoot != 0) + int(madeFade == 0) + int(not steep) + int(not gentle)
 	print("  %s no wall over %.0f bh and over %.0f degrees that the deepening made or made taller, along the rays: %d" % ["ok  " if madeFoot == 0 else "FAIL", TALL, WALL_DEG, madeFoot])
 	print("  %s control, with the mend off the row above fails: %d such walls" % ["ok  " if madeFade > 0 else "FAIL", madeFade])
 	print("  %s control, a made-up step of 65 degrees is counted" % ["ok  " if steep else "FAIL"])
 	print("  %s control, a made-up step of 55 degrees is not" % ["ok  " if gentle else "FAIL"])
 	print("  PROBE slopes over %.0f bh between 45 and %.0f degrees that the deepening made or made taller, with the foot (information, not failed): %d" % [TALL, WALL_DEG, banks])
-	print("SEA WALL COUNT: done")
-	end_check(0 if good else 1)
+	print("SEA WALL COUNT: %d check(s) failed" % bad)
+	end_check(1 if bad > 0 else 0)
 
 
 ## The depth of the open sea over the planet's sample points (those under the sea in the natural ground), so nobody thins the oceans by accident: for today's (no deepening), the deepening as it was (the
 ## foot off) and with the foot, the median, the deepest and the share over 8, 11 and 17 bh; for all of the sea, and split in three: within 25 bh of a coast (a land node of the bake's), else within 25 bh
-## of floating ice, else neither. The row: with the foot the median is FLOOR bh or more (Game Design, docs/design/the-plunge.md section 3).
+## of floating ice, else neither. All of it is information: the bar on the median and the deepest is deep_check's, on 20,000 points a planet without those between floes.
 func _depths(F, pts: Array, sd: int) -> void:
 	var foot: float = float(WorldDeep._d.footSlope)
 	var names: Array = ["all the sea", "within 25 bh of a coast", "else within 25 bh of ice", "neither"]
@@ -106,9 +104,7 @@ func _depths(F, pts: Array, sd: int) -> void:
 	var all: PackedFloat64Array = runs[0][2]
 	all.sort()
 	var median: float = all[all.size() / 2] if not all.is_empty() else 0.0
-	if median < FLOOR:
-		thin += 1
-	print("  %s planet %d: the median ocean depth with the foot is %.0f bh or more: %.2f" % ["ok  " if median >= FLOOR else "FAIL", sd, FLOOR, median])
+	print("  PROBE planet %d: the median ocean depth with the foot, on these points: %.2f bh (information, not failed: deep_check holds the bar on a denser reading)" % [sd, median])
 
 
 ## The stretches over TALL along a ray (every step over 45 degrees, one way) that are at least TALLER higher than the natural ground on the same reads: those with a part over TALL that is steeper than
