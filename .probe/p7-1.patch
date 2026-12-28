@@ -1,0 +1,949 @@
+diff --git a/render/core/near_ramp.gd b/render/core/near_ramp.gd
+index c468df707..0e086eefe 100644
+--- a/render/core/near_ramp.gd
++++ b/render/core/near_ramp.gd
+@@ -24,12 +24,19 @@ const READS: int = 6          # points read a frame as the camera goes along the
+ const BATCH: int = 16         # ... and that many wait for one reckoning of the rows, far out of every fight's picture
+ const SAME: float = 0.3       # units: under half a pixel at the nearest the line is ever drawn
+ const HELD: int = 2           # lines a turn left that are still held
+-const AHEAD: int = 10         # points of the turn's end line read a frame from the match's ground, and places looked over for them in each of the two rounds
+-const LOOK: int = 24
++const AHEAD := Vector2i(2, 5) # points of the turn's end line read a frame from the match's ground: at least, and at most in a short turn
++const LOOK: int = 24          # ... and points looked over for them, from the place it turns about outward
++const SWEEP: float = 32.0     # units: in a turn a point is read from the tiles again once it has moved this far, and lies on the straight between the two readings meanwhile
++const BOW: float = 12.0       # ... or less near the place the line turns about, where its way is bent: the straight lies within a unit and a half of it (this times the distance is the step squared)
++const ASIDE: float = 3.0      # units: off that straight by more (the place the line turns about has moved), it's read again where it is
++const NOWHERE: int = -2147483648
++const MARGIN: float = 256.0   # units round the picture the ramp reaches: a triangle can have one corner outside, and part 3's tiles count as much as seen
+ const AT: float = 0.25        # units: a point read this near to where it now is stands as read
+ const NEAR := Vector2(16.0, 80.0)   # ... up to x it puts the tiles right in full, and nothing from y on
+ 
+ static var on: bool = false
++static var third_reach: bool = false   # tests only: the stretch the third cut read in a turn, whatever the picture needs of it (near_ramp_check --third-reach must fail its row "reach")
++static var read_once: bool = false     # tests only: in a turn a point keeps what the tiles had where it was first read (near_ramp_check --read-once must fail its row "same")
+ static var no_ahead: bool = false   # tests only: a turn reads its points from the tiles alone, as at first (near_ramp_check --no-ahead must fail its turn)
+ static var _data: Dictionary = {}
+ static var _told: bool = false
+@@ -44,6 +51,9 @@ var reads: int = 0            # points read from the match's ground, times the r
+ var reckons: int = 0
+ var forced: int = 0
+ var usec: int = 0             # what the last update took
++var parts := PackedInt64Array([0, 0, 0, 0, 0])   # ... of it, in a turn: reading ahead from the match, the points from the tiles, their heights now, the rows, handing it to the card (line_cost_probe)
++var tiles_read: int = 0       # points read from the tiles, since the start
++var whole: bool = false       # tests only: every point read from the tiles again in every frame, over all the third cut's stretch and more: what the savings are held against (near_ramp_check, row 6)
+ var _S: SimState = null
+ var _turning: bool = false
+ var _rest: int = 0
+@@ -52,7 +62,17 @@ var _hash: int = 0
+ var _store := PackedFloat64Array()
+ var _soft: Dictionary = {}    # points a turn left as the tiles have them, still to be read from the match: {point: its ground there, NAN not yet read}
+ var _ahead: Dictionary = {}   # points of a turn's end line, read from the match before the line gets there: {point: [where it was read, its ground]}
+-var _seen_k := PackedInt32Array([0, 0])   # the point looked over last: of those the picture will show, of all the ramp reaches to
++var _out_n: int = -1          # the point looked over last, counted outward from the place the line turns about; how many in a row had nothing to read, and how far off its place the worst of them was
++var _out_ok: int = 0
++var _out_off: float = 0.0
++var _end: Array = []          # the end line they were last looked over for
++var _kn := PackedInt32Array() # in a turn, by a point's number modulo N: which point it is, what's known of it (0 nothing, 1 the place it was read at, 2 the next one too), the two places, and what the tiles had there
++var _kt := PackedInt32Array()
++var _ka := PackedVector3Array()
++var _kb := PackedVector3Array()
++var _va := PackedVector2Array()
++var _vb := PackedVector2Array()
++var _tiles_at: int = -1       # the tiles' count when those were read
+ var _was: float = 0.0         # where on the line the match turned it last, and at which tick: how fast the fight carries the turn along
+ var _was_tick: int = -1
+ var _speed: float = 0.0
+@@ -74,6 +94,8 @@ class Line extends RefCounted:
+ 	var dug: bool = false     # a hit has changed it: until then the second half of the rows stands empty but for the first of them, and isn't read
+ 	var rows := PackedFloat32Array()   # ROWS of the ground, then ROWS of the dig, N points each
+ 	var raw := PackedByteArray()       # ... as the texture takes them
++	var cone := PackedInt32Array()     # while it turns: how many points either side of mid each row holds; empty: all of them
++	var mid: int = 0
+ 
+ 	static var _bare := PackedFloat32Array()
+ 
+@@ -85,6 +107,7 @@ class Line extends RefCounted:
+ 			_bare.resize(N * ROWS * 2)
+ 			_bare.fill(NONE)
+ 		rows = _bare.duplicate()
++		cone = PackedInt32Array()
+ 		dug = false
+ 		lo = 0
+ 		hi = 0
+@@ -128,7 +151,8 @@ static func wanted(args: Dictionary) -> bool:
+ 
+ 
+ ## This frame's line: the camera's place on it (pv), its heading and its side toward the lens; half: half the picture's width at the line, units; turn: the match is turning the planet.
+-func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: Vector3, half: float, turn: bool) -> void:
++## lens: how far the picture reaches (spread); empty: as far as the third cut read.
++func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: Vector3, half: float, turn: bool, lens: Vector3 = Vector3.ZERO) -> void:
+ 	var t0: int = Time.get_ticks_usec()
+ 	var r: float = field.R
+ 	if line == null or _S != S:
+@@ -155,7 +179,11 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
+ 			_hold()
+ 			_turning = true
+ 			_ahead.clear()
+-			_seen_k = PackedInt32Array([0, 0])
++			_out_n = -1
++			_out_ok = 0
++			_out_off = 0.0
++			_end = []
++			_kn.fill(NOWHERE)
+ 			_was_tick = -1
+ 			_speed = 0.0
+ 		_swing(pv, hd, sd, r)
+@@ -173,7 +201,7 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
+ 		line.u = x
+ 	var c: int = roundi(x / STEP)
+ 	if _turning:
+-		_read_turn(S, field, c, half)
++		_read_turn(S, field, c, _reach_of(half, lens))
+ 	else:
+ 		_read_still(S, field, c, half)
+ 	for i in range(held.size() - 1, -1, -1):   # out of every picture
+@@ -182,8 +210,10 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
+ 			_spare.append(l)
+ 			held.remove_at(i)
+ 			_stale = true
++	var t1: int = Time.get_ticks_usec()
+ 	if _stale:
+ 		_send()
++	parts[4] = Time.get_ticks_usec() - t1
+ 	usec = Time.get_ticks_usec() - t0
+ 
+ 
+@@ -192,17 +222,18 @@ func _pack() -> void:
+ 	_stale = true
+ 
+ 
+-func _send() -> void:
++## many: how many held lines the table has room for (the probe times it with other numbers of them).
++func _send(many: int = HELD) -> void:
+ 	_stale = false
+ 	var b: PackedByteArray = line.raw.duplicate()
+-	for i in range(mini(held.size(), HELD)):
++	for i in range(mini(held.size(), many)):
+ 		b.append_array(held[i].raw)
+-	b.resize(N * ROWS * 2 * 4 * (1 + HELD))
+-	if _img == null:
+-		_img = Image.create_from_data(N, ROWS * 2 * (1 + HELD), false, Image.FORMAT_RF, b)
++	b.resize(N * ROWS * 2 * 4 * (1 + many))
++	if _img == null or _img.get_height() != ROWS * 2 * (1 + many):
++		_img = Image.create_from_data(N, ROWS * 2 * (1 + many), false, Image.FORMAT_RF, b)
+ 		tex = ImageTexture.create_from_image(_img)
+ 	else:
+-		_img.set_data(N, ROWS * 2 * (1 + HELD), false, Image.FORMAT_RF, b)
++		_img.set_data(N, ROWS * 2 * (1 + many), false, Image.FORMAT_RF, b)
+ 		tex.update(_img)
+ 
+ 
+@@ -245,66 +276,262 @@ func _swing(pv: Vector3, hd: Vector3, sd: Vector3, r: float) -> void:
+ 	line.u = u
+ 
+ 
+-## While the planet turns every point lies over new ground each frame, too many to read from the match: every other one is read from the tiles, as the sight line's were, out to where the picture and the widest window end.
+-## Beside the fight those are still coarse, by 120 units on a hillside. So the points of the line it will end on are read from the match meanwhile (_look_ahead), and as the turning line comes near such a point, it takes
+-## the match's ground there and the tiles' only for the step between the two places. Which of the two a point has goes by its distance from the place read, never by time.
+-func _read_turn(S: SimState, field: RenderTileField, c: int, half: float) -> void:
++## How wide the picture is z in front of the line, for each unit from there to the lens; how far the lens stands from the line, and how far to a side of the picture's middle.
++static func spread(cam: Transform3D, tan_y: float, aspect: float) -> Vector3:
++	var out: float = 0.0
++	for sx in [-1.0, 1.0]:
++		for sy in [-1.0, 1.0]:
++			var way: Vector3 = cam.basis.x * (sx * tan_y * aspect) + cam.basis.y * (sy * tan_y) - cam.basis.z
++			if way.z < -0.05:
++				out = maxf(out, absf(way.x / way.z))
++	return Vector3(out, cam.origin.z, absf(cam.origin.x))
++
++
++## How many points either side of the camera each row of the table is needed for on the card, while the line turns. A place z in front reads the rows whose windows are nearest to side * z, and the picture is the narrower
++## the nearer to the lens. Each row is reckoned from the one before it, so that one reaches further by its step. The points themselves reach as far as the third cut's or further: who asks for land outside the picture
++## (Camera's lens does, where the line will soon be) has it reckoned from them (_row).
++func _reach_of(half: float, lens: Vector3) -> PackedInt32Array:
+ 	var nd: Dictionary = numbers()
++	var out := PackedInt32Array()
++	out.resize(ROWS)
++	var third: int = mini(KEEP, ceili((half + float(nd.side) * float(nd.reach)) / STEP / 2.0) * 2)
++	if lens == Vector3.ZERO or whole or third_reach:
++		out.fill(third if third_reach or not whole else KEEP)
++		return out
++	var most: int = ceili(FADE.y / STEP) + 1
++	for r in range(ROWS):
++		var z0: float = 0.0 if r < 2 else STEP * float(1 << (r - 2)) / float(nd.side)
++		if z0 < lens.y + 300.0:
++			out[r] = mini(ceili((lens.x * maxf(lens.y - z0, 0.0) + lens.z + MARGIN) / STEP) + 1, most)
++	for r in range(ROWS - 1, 0, -1):
++		if out[r] > 0:
++			out[r - 1] = maxi(out[r - 1], out[r] + maxi((1 << (r - 1)) >> 1, 1))
++	out[0] = mini(maxi(out[0] + (out[0] & 1), third), KEEP)
++	for r in range(1, ROWS):
++		out[r] = mini(out[r], KEEP)
++	return out
++
++
++## While the planet turns every point lies over new ground each frame, too many to read from the match. Every other one is read from the tiles, as the sight line's were, as far out as the picture needs. A height belongs
++## to its place, so it isn't kept for the point but with the place: a point is read where it is and where it will be SWEEP further on, and has the straight between the two on its way there. The further from the
++## place the line turns about the oftener; the points beside the fight are read once or twice in a turn.
++## Beside the fight the tiles are still coarse, by 120 units on a hillside. So the points of the line it will end on are read from the match meanwhile (_look_ahead), and as the turning line comes near such a point, it takes
++## the match's ground there and the tiles' only for the step between the two places. Which of the two a point has goes by its distance from the place read, never by time. The last stretch to such a place ends on it.
++func _read_turn(S: SimState, field: RenderTileField, c: int, need: PackedInt32Array) -> void:
++	var t0: int = Time.get_ticks_usec()
++	const M: int = N - 1
+ 	var r: float = field.R
+-	var m: int = mini(KEEP, ceili((half + float(nd.side) * float(nd.reach)) / STEP / 2.0) * 2)
+ 	c = c & ~1
+-	line.empty()
+-	_pend = Vector2i.ZERO
++	var m: int = need[0]
+ 	line.lo = c - m
+ 	line.hi = c + m + 1
++	_pend = Vector2i.ZERO
+ 	_soft.clear()
++	if _kn.is_empty():
++		_kn.resize(N)
++		_kt.resize(N)
++		_ka.resize(N)
++		_kb.resize(N)
++		_va.resize(N)
++		_vb.resize(N)
++		_kn.fill(NOWHERE)
+ 	_forget_hits(S, r)
++	_forget_tiles(field)
+ 	if not no_ahead and S.frame != null:
+-		_look_ahead(S, field, half, m)
++		_look_ahead(S, field, m, c)
++	var t1: int = Time.get_ticks_usec()
+ 	var n: int = m + 1
+-	var vs := PackedVector2Array()
+-	vs.resize(n)
++	var at := PackedVector3Array()
++	var offs := PackedFloat32Array()   # how far each point is from its place on the end line
++	at.resize(n)
++	offs.resize(n)
+ 	var ask := PackedVector3Array()
+-	var who := PackedInt32Array()
+-	var share_ := PackedFloat32Array()   # 0: the point where it is; more: the place read for it, and how much that puts right
++	var who := PackedInt32Array()   # which of them, and what for: 0 where it is, 1 where it will be, 2 its place on the end line
++	var about: Vector3 = Vector3(S.frame.px, S.frame.py, S.frame.pz).normalized() if S.frame != null else line.p
+ 	for i in range(n):
+ 		var k: int = line.lo + 2 * i
+ 		var d: Vector3 = line.at(float(k) * STEP, r)
++		at[i] = d
+ 		var g = _ahead.get(k)
+ 		var off: float = 1.0e9 if g == null else (d - (g[0] as Vector3)).length() * r
++		offs[i] = off
+ 		if off < AT:
+-			vs[i] = g[1]
+ 			continue
+-		_soft[k] = NAN
+-		ask.append(d)
+-		who.append(i)
+-		share_.append(0.0)
+-		if off < NEAR.y:
++		if off < NEAR.y and g[2] == null:
+ 			ask.append(g[0])
+-			who.append(i)
+-			share_.append(clampf((NEAR.y - off) / (NEAR.y - NEAR.x), 0.0, 1.0))
+-	var got: PackedVector2Array = _tiles(S, field, ask)
+-	for a in range(ask.size()):
+-		var i: int = who[a]
+-		vs[i] = got[a] if share_[a] == 0.0 else vs[i] + share_[a] * ((_ahead[line.lo + 2 * i][1] as Vector2) - got[a])
++			who.append(i * 3 + 2)
++		var q: int = k & M
++		var st: int = _kt[q] if _kn[q] == k and not whole else 0
++		if st == 2:
++			var way: Vector3 = _kb[q] - _ka[q]
++			var t: float = (d - _ka[q]).dot(way) / way.length_squared()
++			if t < -0.05 or t > 2.0 or (d - _ka[q] - way * t).length() * r > ASIDE:
++				st = 0
++			elif t >= 1.0:
++				_ka[q] = _kb[q]
++				_va[q] = _vb[q]
++				st = 1
++		if st == 1 and not read_once:
++			var from: Vector3 = _ka[q]
++			var gone: float = (d - from).length() * r
++			var wide: float = from.cross(about).length() * r   # how far it is from the place the line turns about
++			var on_: float = minf(SWEEP, sqrt(BOW * maxf(wide, 1.0)))
++			if gone > on_:
++				st = 0
++			elif gone >= AT:
++				var rest: float = 1.0e9
++				if g != null and (d - from).dot((g[0] as Vector3) - d) > 0.0:   # (its place on the end line is ahead of it: the last stretch ends there, the one before halfway)
++					rest = ((g[0] as Vector3) - from).length() * r
++				if rest <= on_:
++					_kb[q] = g[0]
++				else:
++					if rest < 2.0 * on_:
++						on_ = maxf(0.5 * rest, gone)
++					var a: float = on_ / maxf(wide, 1.0) * (1.0 if from.cross(d).dot(about) > 0.0 else -1.0)
++					_kb[q] = (from * cos(a) + about.cross(from) * sin(a) + about * (about.dot(from) * (1.0 - cos(a)))).normalized()
++				ask.append(_kb[q])
++				who.append(i * 3 + 1)
++				st = 2
++		if st == 0:
++			_kn[q] = k
++			_ka[q] = d
++			ask.append(d)
++			who.append(i * 3)
++			st = 1
++		_kt[q] = st
++	if not ask.is_empty():
++		tiles_read += ask.size()
++		var got: PackedVector2Array = _tiles(S, field, ask)
++		for a in range(ask.size()):
++			var k: int = line.lo + 2 * (who[a] / 3)
++			match who[a] % 3:
++				0: _va[k & M] = got[a]
++				1: _vb[k & M] = got[a]
++				2: _ahead[k][2] = got[a]
++	var t2: int = Time.get_ticks_usec()
++	var vs := PackedVector2Array()   # every point's ground and dig, the ones between taken as halfway
++	vs.resize(2 * m + 1)
+ 	for i in range(n):
+-		_put(line.lo + 2 * i, vs[i])
++		var k: int = line.lo + 2 * i
++		var off: float = offs[i]
++		if off < AT:
++			vs[2 * i] = _ahead[k][1]
++		else:
++			var q: int = k & M
++			var v: Vector2 = _va[q]
++			if _kt[q] == 2:
++				var way: Vector3 = _kb[q] - _ka[q]
++				v += (_vb[q] - v) * clampf((at[i] - _ka[q]).dot(way) / way.length_squared(), 0.0, 1.0)
++			if off < NEAR.y:
++				v += clampf((NEAR.y - off) / (NEAR.y - NEAR.x), 0.0, 1.0) * ((_ahead[k][1] as Vector2) - (_ahead[k][2] as Vector2))
++			vs[2 * i] = v
++			_soft[k] = NAN
+ 		if i == 0:
+ 			continue
+-		var k: int = line.lo + 2 * i - 1
+-		var v: Vector2 = 0.5 * (vs[i - 1] + vs[i])
+-		var g = _ahead.get(k)
+-		var off: float = 1.0e9 if g == null else (line.at(float(k) * STEP, r) - (g[0] as Vector3)).length() * r
++		k -= 1
++		var half_: Vector2 = 0.5 * (vs[2 * i - 2] + vs[2 * i])
++		var g = _ahead.get(k) if minf(off, offs[i - 1]) < NEAR.y + STEP else null
++		off = 1.0e9 if g == null else (line.at(float(k) * STEP, r) - (g[0] as Vector3)).length() * r
+ 		if off < AT:
+-			v = g[1]
++			half_ = g[1]
+ 		else:
+ 			_soft[k] = NAN
+ 			if off < NEAR.y and _ahead.has(k - 1) and _ahead.has(k + 1):
+-				v += clampf((NEAR.y - off) / (NEAR.y - NEAR.x), 0.0, 1.0) * ((g[1] as Vector2) - 0.5 * ((_ahead[k - 1][1] as Vector2) + (_ahead[k + 1][1] as Vector2)))
+-		_put(k, v)
++				half_ += clampf((NEAR.y - off) / (NEAR.y - NEAR.x), 0.0, 1.0) * ((g[1] as Vector2) - 0.5 * ((_ahead[k - 1][1] as Vector2) + (_ahead[k + 1][1] as Vector2)))
++		vs[2 * i - 1] = half_
+ 	_seen(S)
+-	_reckon(line.lo, line.hi - 1)
++	var t3: int = Time.get_ticks_usec()
++	_rows_of(vs, c, need)
+ 	_pack()
++	var t4: int = Time.get_ticks_usec()
++	parts[0] = t1 - t0
++	parts[1] = t2 - t1
++	parts[2] = t3 - t2
++	parts[3] = t4 - t3
++
++
++## The turning line's table from its points: each row as far out as it's needed, the rest empty. The dug ground's rows are the ground's own but for the windows a dig lies in.
++func _rows_of(vs: PackedVector2Array, c: int, need: PackedInt32Array) -> void:
++	const M: int = N - 1
++	var lo: int = c - need[0]
++	line.empty()
++	line.lo = lo
++	line.hi = lo + vs.size()
++	line.cone = need
++	line.mid = c
++	var w: PackedFloat32Array = line.rows
++	line.rows = PackedFloat32Array()   # (one owner while it's written, or every write copies it)
++	var d0: int = 1 << 40   # the first and last dug point
++	var d1: int = -(1 << 40)
++	for i in range(vs.size()):
++		var k: int = lo + i
++		w[k & M] = vs[i].x
++		if vs[i].y != 0.0:
++			d0 = mini(d0, k)
++			d1 = k
++	for r in range(1, ROWS):
++		if need[r] <= 0:
++			break
++		_row_of(w, r * N, c - need[r], c + need[r], r)
++	line.dug = d1 >= d0
++	if line.dug:
++		var half: PackedFloat32Array = w.slice(0, N * ROWS)
++		w = half.duplicate()
++		w.append_array(half)
++		for k in range(d0, d1 + 1):
++			w[N * ROWS + (k & M)] = vs[k - lo].x - vs[k - lo].y
++		for r in range(1, ROWS):
++			if need[r] <= 0:
++				break
++			var reach: int = 1 << (r - 1)
++			_row_of(w, (ROWS + r) * N, maxi(c - need[r], d0 - reach), mini(c + need[r], d1 + reach), r)
++	else:
++		for i in range(vs.size()):
++			w[N * ROWS + ((lo + i) & M)] = vs[i].x
++	line.rows = w
++
++
++## Row r of the ground or of the dig, whose numbers start at o, for points a to b: the lower of two places in the row before (_reckon's).
++static func _row_of(w: PackedFloat32Array, o: int, a: int, b: int, r: int) -> void:
++	const M: int = N - 1
++	var h: int = maxi((1 << (r - 1)) >> 1, 1)
++	var p: int = o - N
++	if r > 1:
++		for k in range(a, b + 1):
++			w[o + (k & M)] = minf(w[p + ((k - h) & M)], w[p + ((k + h) & M)])
++	else:
++		for k in range(a, b + 1):
++			w[o + (k & M)] = minf(minf(w[p + ((k - 1) & M)], w[p + ((k + 1) & M)]), w[p + (k & M)])
++
++
++## A tile came or changed since the points were read: those that lie on it are read again.
++func _forget_tiles(field: RenderTileField) -> void:
++	if field.version == _tiles_at:
++		return
++	var from: int = _tiles_at
++	_tiles_at = field.version
++	if from < 0 or from > field.version or field._stored.is_empty() or int(field._stored[0][0]) > from + 1:   # more has come than the log holds
++		_kn.fill(NOWHERE)
++		for k in _ahead:
++			_ahead[k][2] = null
++		return
++	for x in range(field._stored.size() - 1, -1, -1):
++		var e: Array = field._stored[x]
++		if int(e[0]) <= from:
++			break
++		var tile: int = int(e[1])
++		var L: int = (tile >> 3) & 7
++		var n: int = RenderTileField.level_n(L)
++		var mid: Vector3 = RenderTileGround._centre_of(tile & 7, L, n, (tile >> 6) & 511, (tile >> 15) & 511)
++		var far: float = (0.75 * RenderTileField.edge() / float(n) + SWEEP) / field.R   # (a circle round the tile, a little wide)
++		far *= far
++		for k in range(line.lo, line.hi, 2):
++			var q: int = k & (N - 1)
++			if _kn[q] == k and _ka[q].distance_squared_to(mid) < far:
++				_kn[q] = NOWHERE
++		for k in _ahead:
++			if (_ahead[k][0] as Vector3).distance_squared_to(mid) < far:
++				_ahead[k][2] = null
+ 
+ 
+ ## Places' ground and digs from the tiles.
+@@ -373,43 +600,50 @@ static func _turned(q: Vector3, h: Vector3, deg: float) -> Vector3:
+ 	return (h * cos(a) + h.cross(q) * sin(a)).normalized()
+ 
+ 
+-## The end line's points, read from the match a few a frame in two rounds: those the picture will show, then all the ramp reaches to. A point is read if it hasn't been, or if the end has moved from where it was read:
+-## the further off the more there is still to turn.
+-func _look_ahead(S: SimState, field: RenderTileField, half: float, m: int) -> void:
++## The end line's points, read from the match a few a frame, from the place it turns about outward: there the line is at its end first. A point is read if it hasn't been, or if the end has moved from where it was read:
++## the further off the more there is still to turn. Once all are read and the end stands, there's nothing to look over.
++func _look_ahead(S: SimState, field: RenderTileField, m: int, c: int) -> void:
+ 	var e: Array = _foresee(S, field.R)
+ 	var q: Vector3 = e[0]
+ 	var h: Vector3 = e[1]
+-	var mid: int = roundi(float(e[2]) / STEP)
+ 	var stray: float = clampf(2.0 * rad_to_deg((h.cross(q) - line.s).length()), AT, 8.0)
+-	var near: int = ceili(half / STEP) + 2
+-	var left: int = _round_of(S, field, 0, mid - near, mid + near, AHEAD - 2, e, stray) + 2
+-	_round_of(S, field, 1, mid - m, mid + m, left, e, stray)
+-
+-
+-## ... one round's share, from the point after the last it looked over: how many of its reads are left.
+-func _round_of(S: SimState, field: RenderTileField, i: int, lo: int, hi: int, left: int, e: Array, stray: float) -> int:
++	var mid: int = roundi(float(e[2]) / STEP)
++	var span: int = m + absi(mid - c)
++	if _end.is_empty() or _end[2] != c or _end[3] != m or (q - (_end[0] as Vector3)).length() * field.R > 0.02 or (h - (_end[1] as Vector3)).length() * float(m) * STEP > 0.02 or _out_off > stray:
++		_out_ok = 0
++		_out_off = 0.0
++		_end = [q, h, c, m]
++	elif _out_ok > 2 * span + 1:
++		return
++	var sw = S.swing
++	var rest: float = maxf(float(sw.ticks) - float(sw.tau), 1.0) if sw != null and sw.active else 1.0
++	var left: int = clampi(ceili(float(2 * m + 1 - _ahead.size()) / (0.6 * rest)), AHEAD.x, AHEAD.y)
+ 	for n in range(LOOK):
+-		if left <= 0:
++		if left <= 0 or _out_ok > 2 * span + 1:
+ 			break
+-		var k: int = _seen_k[i] + 1
+-		if k < lo or k > hi:
+-			k = lo
+-		_seen_k[i] = k
++		_out_n = _out_n + 1 if _out_n < 2 * span else 0
++		_out_ok += 1
++		var k: int = mid + ((_out_n + 1) >> 1) * (1 if _out_n & 1 else -1)
++		if k < c - m or k > c + m:
++			continue
+ 		var a: float = (float(k) * STEP - float(e[2])) / field.R
+-		var d: Vector3 = (e[0] as Vector3) * cos(a) + (e[1] as Vector3) * sin(a)
++		var d: Vector3 = q * cos(a) + h * sin(a)
+ 		var g = _ahead.get(k)
+-		if g != null and (d - (g[0] as Vector3)).length() * field.R <= stray:
++		var off: float = 1.0e9 if g == null else (d - (g[0] as Vector3)).length() * field.R
++		if off <= stray:
++			_out_off = maxf(_out_off, off)
+ 			continue
+-		_ahead[k] = [d, _read_at(S, field, d)]
++		_ahead[k] = [d, _read_at(S, field, d), null]   # (the last: what the tiles have there, once it's needed)
++		_out_ok = 0
+ 		left -= 1
+-	return left
+ 
+ 
+ ## A hit during a turn: what was read ahead within its reach is read again.
+ func _forget_hits(S: SimState, r: float) -> void:
+ 	var n: int = int(S.storeN)
+-	if _ahead.is_empty() or (n == _n and int(S.storeHash) == _hash):
++	if n == _n and int(S.storeHash) == _hash:
+ 		return
++	_out_ok = 0
+ 	const W: int = WorldStore.STRIDE
+ 	var c: int = RenderLineMarks.same(S.store, _store, mini(n, _n)) if _n > 0 else 0
+ 	var hit: Array = []
+@@ -428,6 +662,9 @@ func _forget_hits(S: SimState, r: float) -> void:
+ 		for k in _ahead.keys():
+ 			if ((_ahead[k][0] as Vector3) - mid).length() * r < far:
+ 				_ahead.erase(k)
++		for q in range(N):
++			if _kn[q] >= line.lo and _kn[q] < line.hi and ((_ka[q] - mid).length() * r < far + SWEEP):
++				_kn[q] = NOWHERE
+ 
+ 
+ ## A line that stands: the points that come into reach as the camera goes along it, those a new hit dug, and a turn's points read again from the match's own ground.
+@@ -435,6 +672,11 @@ func _read_still(S: SimState, field: RenderTileField, c: int, half: float) -> vo
+ 	var lo: int = c - KEEP
+ 	var hi: int = c + KEEP + 1
+ 	var sent: bool = false
++	if not line.cone.is_empty():   # the turn's rows reached only as far as its pictures: the rest of them now, as the camera may go along the line
++		line.cone = PackedInt32Array()
++		if line.hi > line.lo:
++			_reckon(line.lo, line.hi - 1)
++			sent = true
+ 	if line.hi <= line.lo or line.lo >= hi or line.hi <= lo:
+ 		line.empty()
+ 		line.lo = c
+@@ -686,9 +928,45 @@ func hold(y: float, d: Vector3, pv: Vector3, hd: Vector3, sd: Vector3, r: float,
+ static func _row(l: Line, r: int, x: float) -> float:
+ 	var q: float = x / STEP
+ 	var a: int = floori(q)
++	if not l.cone.is_empty() and r % ROWS > 0 and maxi(absi(a - l.mid), absi(a + 1 - l.mid)) > l.cone[r % ROWS]:   # outside the turn's pictures: from the points themselves
++		return lerpf(_low(l, r, a), _low(l, r, a + 1), q - float(a))
+ 	return lerpf(l.rows[r * N + (a & (N - 1))], l.rows[r * N + ((a + 1) & (N - 1))], q - float(a))
+ 
+ 
++## Row r at point k, by going through its points.
++static func _low(l: Line, r: int, k: int) -> float:
++	var reach: int = 1 << (r % ROWS - 1)
++	var o: int = (r / ROWS) * ROWS * N if l.dug or r < ROWS else 0
++	var out: float = NONE
++	for i in range(k - reach, k + reach + 1):
++		out = minf(out, l.rows[o + (i & (N - 1))])
++	return out
++
++
++## What holds the land at direction d, for a check's log: [how far it lies in front of the line, how high the turning line lets it stand, the held lines' two (NONE: they don't), the line's ground at its foot, the lowest
++## of it within the place's window]. (d as hold takes it.)
++func why(d: Vector3, pv: Vector3, hd: Vector3, sd: Vector3, r: float) -> PackedFloat64Array:
++	var z: float = asin(clampf(d.dot(sd), -1.0, 1.0)) * r
++	var out := PackedFloat64Array([z, NONE, NONE, NONE, NONE, NONE])
++	if line == null:
++		return out
++	var du: float = atan2(d.dot(hd), d.dot(pv)) * r
++	var x: float = line.place(pv, r) + du
++	out[4] = _row(line, ROWS, x)
++	if z <= 0.0:
++		return out
++	out[1] = _limit(line, x, du, z, 1.0)
++	for i in range(mini(held.size(), 2)):
++		var l: Line = held[i]
++		var za: float = asin(clampf(d.dot(l.s), -1.0, 1.0)) * r
++		if za > 0.0:
++			var xa: float = l.place(d, r)
++			out[2 + i] = maxf(_limit(l, xa, xa - 0.5 * float(l.lo + l.hi) * STEP, za, 1.0), out[4] - float(numbers().letGo) * z)
++	var lv: float = clampf(log(maxf(float(numbers().side) * z / STEP, 0.5)) / log(2.0) + 1.0, 0.0, float(ROWS - 1))
++	out[5] = lerpf(_row(line, int(lv), x), _row(line, mini(int(lv) + 1, ROWS - 1), x), lv - float(int(lv)))
++	return out
++
++
+ static func _limit(l: Line, x: float, du: float, z: float, opened: float) -> float:
+ 	if absf(du) >= FADE.y:
+ 		return NONE
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 681d3d409..99170ffcd 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -429,7 +429,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 	if ramped:
+ 		if ramp == null:
+ 			ramp = RenderNearRamp.new()
+-		ramp.update(S, field, _pv, _hd, _sd, 0.5 * width, S.swing != null and S.swing.active)
++		ramp.update(S, field, _pv, _hd, _sd, 0.5 * width, S.swing != null and S.swing.active, RenderNearRamp.spread(pane.cam_rig.transform, tan(deg_to_rad(pane.cam_rig.fov * 0.5)), vp.x / maxf(vp.y, 1.0)))
+ 		ramp.uniforms([mat, water_mat], _pv, field.R)
+ 		_dug = ramp.dug
+ 	elif ramp != null:   # switched off: the sight line's texture and its own points again
+diff --git a/render/tools/crater_still_check.gd b/render/tools/crater_still_check.gd
+index fad007dd9..669ad73db 100644
+--- a/render/tools/crater_still_check.gd
++++ b/render/tools/crater_still_check.gd
+@@ -428,6 +428,44 @@ func _record(S: SimState, tg: RenderTileGround, e: Array, seen: Array) -> String
+ 		(absf(p.x) - float(e[3]) * (1.0 + WorldCrater.RIM_OUT)) * s - rig.half_width(1280.0), tg._pv.distance_to(tg._cb_pv) * tg._reff, tg._cb_back, small]
+ 
+ 
++## Who holds the places, for the log: those in the picture; those outside it, by the side the view goes to and the size they'd have (what the choice ranks them by); and which in the picture have none.
++func _places(S: SimState, tg: RenderTileGround, seen: Array) -> String:
++	var rig = main.pane.cam_rig
++	var half: float = rig.half_width(1280.0)
++	var inside: Dictionary = {}
++	var has: PackedStringArray = []
++	var lost: PackedStringArray = []
++	for m in seen:
++		var e: Array = m[3]
++		inside[Vector3(e[0], e[1], e[2])] = true
++		if m[1]:
++			has.append("%.0f" % m[0])
++		else:
++			lost.append("%.0f" % m[0])
++	var n: int = int(tg.mat.get_shader_parameter("cb_n"))
++	var ahead: PackedStringArray = []
++	var behind: PackedStringArray = []
++	var rest: PackedStringArray = []
++	for k in range(n):
++		var a: Vector4 = tg._cb_a[k]
++		var v := Vector3(a.x, a.y, a.z)
++		if inside.has(v):
++			continue
++		var p: Vector2 = tg.chart(v)
++		var away: float = rig.dist - p.y
++		var s: float = rig.dist / maxf(away, 0.1 * rig.dist)
++		var r: float = a.w * (1.0 + WorldCrater.RIM_OUT)
++		var say: String = "%.0f px, %.0f units out" % [a.w * s * rig.zoom, (absf(p.x) - r) * s - half]
++		if away < -r:
++			rest.append(say + " (behind the lens)")
++		elif p.x * tg._cb_back <= 0.0:
++			ahead.append(say)
++		else:
++			behind.append(say)
++	return "%d places held: %d by craters in the picture (half widths in px: %s); outside it %d on the side the view goes to (%s), %d on the side it comes from (%s), %d others (%s). In the picture without a place: %d (%s)" % [n,
++			has.size(), " ".join(has), ahead.size(), "; ".join(ahead), behind.size(), "; ".join(behind), rest.size(), "; ".join(rest), lost.size(), " ".join(lost)]
++
++
+ ## 11. The view sets off, and turns round, with no place left over: the crater it goes to is drawn from the frame it comes in.
+ func _set_off_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
+ 	var rig = main.pane.cam_rig
+@@ -489,6 +527,7 @@ func _full_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
+ 	var took: Array = []     # a choice's time, us, for reading only
+ 	var idle: Array = []
+ 	var who: Array = []      # the first few left out wrongly
++	var told: int = 0        # frames whose 48 places were written out
+ 	for _k in range(RenderLook.TILE_BOWL_FRAMES + 1):
+ 		tg.apply(main.host, x, Vector2(1280, 720))
+ 	for s in range(161):
+@@ -511,6 +550,9 @@ func _full_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
+ 						who.append("step %d: number %d by size of %d in the picture, %.0f px half wide at x %.0f px, %d frames with room; %s" % [s, k + 1, seen.size(), seen[k][0], seen[k][2], room, _record(S, tg, seen[k][3], seen)])
+ 		worst = maxi(worst, late)
+ 		left = maxi(left, out)
++		if late > 0 and told < 2:
++			told += 1
++			who.append("step %d: %s" % [s, _places(S, tg, seen)])
+ 	_ok(tg._cb.size() > RenderLook.TILE_BOWLS and most >= 10 and worst == 0, "full: with %d craters about, more than the %d that can be drawn, and up to %d of them in the picture, at most %d of those wrongly left out while the camera panned 3,200 units (the biggest %.0f px half wide), and %d with those there was no room for" % [tg._cb.size(), RenderLook.TILE_BOWLS, most, worst, big, left])
+ 	for w in who:
+ 		print("left out, " + w)
+diff --git a/render/tools/line_cost_probe.gd b/render/tools/line_cost_probe.gd
+new file mode 100644
+index 000000000..1d857e392
+--- /dev/null
++++ b/render/tools/line_cost_probe.gd
+@@ -0,0 +1,163 @@
++extends SceneTree
++## What the near ground's line costs while the planet turns: today's sight line and the ramp (RenderNearRamp), in the same turn, on the same machine, in one run. A reading: it can't fail, and it changes nothing.
++## Today's line is read inside the frame, so the probe has it read once more after the frame, alike, and times that. The ramp times itself, and each of its parts. Then what one more held line costs, by itself.
++## Headless nothing goes to a card: what the table's way there costs, and what a held line costs the card at each corner of the ground, isn't in here.
++##   godot --headless --path . --script res://render/tools/line_cost_probe.gd [-- --planets=7,4] [--size=big] [--deg=70]
++
++const FRAMES: int = 240
++
++var main: Node
++var tg: RenderTileGround
++var S: SimState
++var planets: Array = [7, 4]
++var size: String = "big"
++var deg: float = 70.0
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(s: String) -> int: return int(s))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++		elif a.begins_with("--deg="):
++			deg = float(a.trim_prefix("--deg="))
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _frame() -> void:
++	main.host.paused = false
++	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	main.frame(1.0 / 60.0)
++
++
++func _start(planet: int) -> void:
++	main.started = true
++	main.start_match(4, {"p1": true, "p2": true}, {"planet": planet, "planetSize": size, "planetGen": 3, "intro": "skip", "horde": false})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	for k in range(180):
++		_frame()
++	tg = main.pane._tiles
++
++
++## The same line read again as the frame has just read it: microseconds.
++func _today() -> int:
++	var t0: int = Time.get_ticks_usec()
++	tg._profile(S, main.pane.view_cam_x, tg._prof_w, tg._turn_u if tg._turn else NAN)
++	return Time.get_ticks_usec() - t0
++
++
++func _say(what: String, us: Array) -> void:
++	if us.is_empty():
++		print("   %s: nothing timed" % what)
++		return
++	us.sort()
++	var sum: int = 0
++	for v in us:
++		sum += int(v)
++	print("   %s: %.2f ms a frame on average, %.2f in the middle, %.2f for one in twenty, %.2f at most, over %d frames" % [what, sum / 1000.0 / us.size(), us[us.size() / 2] / 1000.0, us[us.size() * 19 / 20] / 1000.0,
++			us[-1] / 1000.0, us.size()])
++
++
++## The ramp's parts, on average and in its worst three frames.
++func _parts(all: Array) -> void:
++	if all.is_empty():
++		return
++	const WHAT: Array = ["reading ahead from the match", "points from the tiles", "their heights now", "the rows", "handing over"]
++	var sum: Array = [0, 0, 0, 0, 0]
++	var tiles: int = 0
++	var own: int = 0
++	for e in all:
++		for q in range(5):
++			sum[q] += int(e[1][q])
++		tiles += int(e[2])
++		own += int(e[3])
++	var say: Array = []
++	for q in range(5):
++		say.append("%s %.3f" % [WHAT[q], sum[q] / 1000.0 / all.size()])
++	print("      its parts on average, ms: %s; a frame reads %.1f points from the tiles and %.1f from the match" % [", ".join(say), float(tiles) / all.size(), float(own) / all.size()])
++	var by: Array = []
++	for i in range(all.size()):
++		by.append([-int(all[i][0]), i])
++	by.sort()
++	for k in range(mini(3, by.size())):
++		var e: Array = all[by[k][1]]
++		print("      its worst, number %d: frame %d of the turn, %.2f ms: %s; %d points from the tiles, %d from the match" % [k + 1, by[k][1] + 1, e[0] / 1000.0,
++				", ".join(range(5).map(func(q: int) -> String: return "%s %.3f" % [WHAT[q], int(e[1][q]) / 1000.0])), e[2], e[3]])
++
++
++## What the lines a turn left cost, 0 to 4 of them: the table put together once, and a place's held height asked for once.
++func _held_cost() -> void:
++	var ramp: RenderNearRamp = tg.ramp
++	if ramp == null:
++		return
++	var had: Array = ramp.held.duplicate()
++	var out: Array = []
++	for n in range(5):
++		ramp.held = []
++		for k in range(n):
++			var l := RenderNearRamp.Line.new()
++			l.p = ramp.line.p
++			l.h = ramp.line.h
++			l.s = ramp.line.s
++			l.u = ramp.line.u
++			l.lo = ramp.line.lo
++			l.hi = ramp.line.hi
++			l.rows = ramp.line.rows.duplicate()
++			l.dug = ramp.line.dug
++			l.raw = l.bytes()
++			ramp.held.append(l)
++		ramp._send(n)
++		var t0: int = Time.get_ticks_usec()
++		for k in range(200):
++			ramp._send(n)
++		var sent: float = (Time.get_ticks_usec() - t0) / 200.0
++		t0 = Time.get_ticks_usec()
++		for k in range(1000):
++			ramp.hold(1.0e9, tg._dir_of(Vector2(float(k % 40) * 20.0 - 400.0, 100.0 + float(k / 40) * 60.0)), tg._pv, tg._hd, tg._sd, tg.field.R)
++		out.append("%d: %.0f and %.1f" % [n, sent, (Time.get_ticks_usec() - t0) / 1000.0])
++	ramp.held = had
++	ramp._send()
++	print("      held lines, millionths of a second for the table and for one place asked: " + "; ".join(out))
++
++
++func _run() -> void:
++	await process_frame
++	var t0: int = Time.get_ticks_usec()
++	var sum: float = 0.0
++	for k in range(1000000):
++		sum += sin(float(k))
++	print("LINE COST, a fixed sum on this machine: %.0f ms (%.3f)" % [(Time.get_ticks_usec() - t0) / 1000.0, sum])
++	for planet in planets:
++		for ramped in [false, true]:
++			RenderNearRamp.on = ramped
++			_start(planet)
++			print("LINE COST, planet %d %s (%s ground, %.0f round), a turn of %.0f degrees, %s" % [planet, size, "the planet's own" if tg.field.field_world else "NOT the planet's own", TAU * tg.field.R, deg,
++					"the ramp" if ramped else "today's sight line"])
++			var asked: bool = SimSwing.ask(S, DirSwing.tipAsk(deg, float(S.fighters[0].x)))
++			var us: Array = []
++			var parts: Array = []   # [all of it, its five parts, points read from the tiles, points read from the match]
++			for k in range(FRAMES):
++				var had: Array = [tg.ramp.tiles_read, tg.ramp.reads] if tg.ramp != null else [0, 0]
++				_frame()
++				if S.swing != null and S.swing.active:
++					us.append(tg.ramp.usec if ramped and tg.ramp != null else _today())
++					if ramped and tg.ramp != null:
++						parts.append([tg.ramp.usec, tg.ramp.parts.duplicate(), tg.ramp.tiles_read - int(had[0]), tg.ramp.reads - int(had[1])])
++				elif not us.is_empty():
++					break
++			if not asked:
++				print("   the match refused the turn")
++			_say("in the turn", us)
++			if ramped:
++				_parts(parts)
++				_held_cost()
++	quit(0)
+diff --git a/render/tools/near_ramp_check.gd b/render/tools/near_ramp_check.gd
+index 00f3dab81..c0ef22a8b 100644
+--- a/render/tools/near_ramp_check.gd
++++ b/render/tools/near_ramp_check.gd
+@@ -8,9 +8,11 @@ extends SceneTree
+ ##   5. dug: a crater on the line lets the ground in front of it down by its floor's own depth under the ground beside it, reckoned the same way; no place without a floor in its stretch moves, and none is let up but where the crater itself lifts the line (its level floor fills the low side of a slope).
+ ##      The rule before is worked out beside it, and has to be seen;
+ ##   6. turn: the line turned about the fighters: land the old line held isn't let up in front of the new one, and as the turn ends, and a second later, the line's points are the match's own;
++##      same: with every point read from the tiles in every frame of that turn, the turning line would let the land stand as high, in the picture and a little beside it, where Camera's lens asks;
++##      reach: in a narrow picture pulled back, as a half of the split has, every place finds all the points its windows reach over;
+ ##   7. back: with the switch off the sight line is what it was.
+-##   godot --headless --path . --script res://render/tools/near_ramp_check.gd [-- --as-before | --no-ahead] [--size=medium] [--planets=5,9]   (big planets 7 and 4 by itself, 5 and 9 where one of them has no such place)
+-## --as-before: the sight line, as before: row 4 must fail. --no-ahead: a turn doesn't read the line it ends on ahead: row 6 must fail. The last line is "NEAR RAMP: N check(s) failed".
++##   godot --headless --path . --script res://render/tools/near_ramp_check.gd [-- --as-before | --no-ahead | --read-once | --third-reach] [--size=medium] [--planets=5,9]   (big planets 7 and 4 by itself, 5 and 9 where one of them has no such place)
++## --as-before: the sight line, as before: row 4 must fail. --no-ahead: a turn doesn't read the line it ends on ahead: row 6 must fail. --read-once: a point keeps what the tiles had where it was first read: "same" must fail. --third-reach: the stretch the third cut read: "reach" must fail. The last line is "NEAR RAMP: N check(s) failed".
+ 
+ const PLACES: int = 2             # how many planets a place must be found on
+ const OVER: float = 120.0         # units
+@@ -19,6 +21,7 @@ const TURN_TOL: float = 6.0       # units
+ const FLOOR_TOL: float = 6.0      # units
+ const OLD_SEEN: float = 20.0      # units
+ const STILL_TOL: float = 0.05     # units: a tenth of a pixel would be 0.07
++const SAME_TOL := Vector2(4.0, 0.5)   # units, at most and on average: a point lies on the straight between two readings 32 units apart, so where the ground's slope changes by a half between them it's 4 off. What moves in the picture is the still-ground check's to judge
+ const LEAST: int = 40             # places a row must have had to read
+ 
+ var main: Node
+@@ -36,6 +39,8 @@ var _own: Dictionary = {}         # a point of the line, by its number: its grou
+ func _initialize() -> void:
+ 	as_before = OS.get_cmdline_user_args().has("--as-before")
+ 	RenderNearRamp.no_ahead = OS.get_cmdline_user_args().has("--no-ahead")
++	RenderNearRamp.third_reach = OS.get_cmdline_user_args().has("--third-reach")
++	RenderNearRamp.read_once = OS.get_cmdline_user_args().has("--read-once")
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--size="):
+ 			size = a.trim_prefix("--size=")
+@@ -293,6 +298,12 @@ func _one(planet: int) -> bool:
+ 	var turn_us: int = 0
+ 	var turn_most: int = 0
+ 	var read0: int = tg.ramp.reads
++	var tile0: int = tg.ramp.tiles_read
++	var full := RenderNearRamp.new()   # beside it, the same turn with every point read every frame
++	full.whole = true
++	for k in range(4):
++		full.update(S, tg.field, tg._pv, tg._hd, tg._sd, main.pane.cam_rig.half_width(1280.0), false)
++	var differ: Array = [0.0, 0, 0, 0.0]   # the most, at which frame, places compared, the sum
+ 	fr.px = mid.x   # (the same line, its place given as the one it turns about)
+ 	fr.py = mid.y
+ 	fr.pz = mid.z
+@@ -308,6 +319,18 @@ func _one(planet: int) -> bool:
+ 		_again(1)
+ 		turn_us += tg.ramp.usec
+ 		turn_most = maxi(turn_most, tg.ramp.usec)
++		full.update(S, tg.field, tg._pv, tg._hd, tg._sd, main.pane.cam_rig.half_width(1280.0), S.swing.active)
++		for q in range(120):
++			var z3: float = 20.0 + main.pane.cam_rig.dist * fposmod(float(k * 120 + q) * 0.6180339887, 1.0)
++			var x3: float = (main.pane.cam_rig.half_width(1280.0) * (1.0 - z3 / main.pane.cam_rig.dist) + 256.0 + 0.26 * z3) * (2.0 * fposmod(float(k * 120 + q) * 0.7548776662, 1.0) - 1.0)
++			var d3: Vector3 = tg._dir_of(Vector2(x3, z3))
++			var by: float = absf(tg.ramp.why(d3, tg._pv, tg._hd, tg._sd, tg.field.R)[1] - full.why(d3, tg._pv, tg._hd, tg._sd, tg.field.R)[1])   # (the turning line's own limit: the two may hold other lines from before)
++			differ[2] += 1
++			differ[3] += by
++			if by > differ[0]:
++				differ[0] = by
++				differ[1] = k
++	var tiles_got: int = tg.ramp.tiles_read - tile0
+ 	var ended: float = _line_off(20)
+ 	var wide: float = _line_off(60)
+ 	var let: int = 0
+@@ -330,6 +353,9 @@ func _one(planet: int) -> bool:
+ 			"the old line is still held": tg.ramp.held.size() >= 1}
+ 	_ok(not lims.values().has(false), "turn: 40 degrees about the fighters: of %d places the old line held and the new one has in front, none was let up (%.2f); the new line held some up to %.0f lower; its points within 640 units are within %.1f of the match's ground as the turn ends (within 1,920: %.1f) and %.1f a second later" % [let, up, sank, ended, wide, off] + _broke(lims))
+ 	print("     a frame of the ramp in the turn, on this machine: %.2f ms, %.2f at most; points read from the match in it and since %d" % [turn_us / 40000.0, turn_most / 1000.0, tg.ramp.reads - read0])
++	_ok(differ[0] <= SAME_TOL.x and differ[3] <= SAME_TOL.y * differ[2] and differ[2] >= LEAST, "same: over the turn's 40 frames, at %d places in front, the turning line's limit is within %.2f units (frame %d; %.3f on average; %.1f and %.1f allowed) of what it is with every point read in every frame; read from the tiles: %d points against %d" % [
++			differ[2], differ[0], differ[1], differ[3] / maxf(float(differ[2]), 1.0), SAME_TOL.x, SAME_TOL.y, tiles_got, full.tiles_read])
++	_reach()
+ 	# 7
+ 	RenderNearRamp.on = false
+ 	_again(3)
+@@ -341,6 +367,46 @@ func _one(planet: int) -> bool:
+ 
+ 
+ ## How far along the ramp's line direction d lies.
++## A half of the split, pulled back to 3,000 units: in a turn's first frame, are all the points there that each place's two windows reach over?
++func _reach() -> void:
++	const FAR: float = 3000.0
++	const WIDE: float = 0.8   # a half's width over its height
++	var tan_y: float = tan(deg_to_rad(RenderLook.FOV_DEG * 0.5))
++	var ramp := RenderNearRamp.new()
++	var lens: Vector3 = RenderNearRamp.spread(Transform3D(Basis.IDENTITY, Vector3(0.0, 300.0, FAR)), tan_y, WIDE)
++	var half: float = FAR * tan_y * WIDE
++	for k in range(4):
++		ramp.update(S, tg.field, tg._pv, tg._hd, tg._sd, half, false, lens)
++	var a: float = deg_to_rad(0.2)
++	ramp.update(S, tg.field, tg._pv, (tg._hd * cos(a) + tg._sd * sin(a)).normalized(), (tg._sd * cos(a) - tg._hd * sin(a)).normalized(), half, true, lens)
++	var side: float = float(RenderNearRamp.numbers().side)
++	var n: int = 0
++	var bad: int = 0
++	var short: int = 0
++	var wrong: int = 0
++	var z: float = 20.0
++	while z < FAR - 20.0:
++		for q in range(-4, 5):
++			var u: float = ramp.line.place(tg._pv, tg.field.R) + q / 4.0 * lens.x * (FAR - z)
++			var lv: float = clampf(log(maxf(side * z / RenderNearRamp.STEP, 0.5)) / log(2.0) + 1.0, 0.0, float(RenderNearRamp.ROWS - 1))
++			var miss: int = 0
++			for r in [int(lv), mini(int(lv) + 1, RenderNearRamp.ROWS - 1)]:
++				if r > int(lv) and lv - float(int(lv)) < 0.01:
++					continue
++				for at in [floori(u / RenderNearRamp.STEP), floori(u / RenderNearRamp.STEP) + 1]:
++					var reach: int = 0 if r == 0 else 1 << (r - 1)
++					miss = maxi(miss, maxi(ramp.line.lo - (at - reach), at + reach - (ramp.line.hi - 1)))
++					if r > 0 and absf(ramp.line.rows[r * RenderNearRamp.N + (at & (RenderNearRamp.N - 1))] - RenderNearRamp._low(ramp.line, r, at)) > 0.001:   # (the card's own number)
++						wrong += 1
++			n += 1
++			if miss > 0:
++				bad += 1
++				short = maxi(short, miss)
++		z += 40.0
++	_ok(n >= LEAST and bad == 0 and wrong == 0, "reach: in a narrow picture %.0f units back, turning: of %d places %d lack points of their windows (%d at most), and %d of the table's numbers aren't the lowest of theirs; %d points either side" % [FAR, n, bad, short, wrong,
++			(ramp.line.hi - ramp.line.lo) / 2])
++
++
+ func _along(d: Vector3) -> float:
+ 	return tg.ramp.line.place(d, tg.field.R)
+ 
