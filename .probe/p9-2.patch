@@ -1,0 +1,108 @@
+diff --git a/sim/director/tools/dbg_bowl3.gd b/sim/director/tools/dbg_bowl3.gd
+index c0d5481..dfba109 100644
+--- a/sim/director/tools/dbg_bowl3.gd
++++ b/sim/director/tools/dbg_bowl3.gd
+@@ -52,6 +52,8 @@ const ROOM: Array = [["as it is", true, true, 0.0, 0.0, 15.0], ["empty way", fal
+ 		["25, 18, roll", true, true, 0.0, 0.0, 18.0, 25.0, 3.0, S16]]
+ const PICK: Array = [["as it is", true, true, 0.0, 0.0, 15.0], ["empty way", false, false, 0.0, 0.0, 15.0], ["35, 15, roll", true, true, 0.0, 0.0, 15.0, 35.0, 3.0, S16], ["35, 13, roll", true, true, 0.0, 0.0, 13.0, 35.0, 3.0, S16],
+ 		["25, 15, roll", true, true, 0.0, 0.0, 15.0, 25.0, 3.0, S16], ["25, 13, roll", true, true, 0.0, 0.0, 13.0, 25.0, 3.0, S16], ["35, 18, roll", true, true, 0.0, 0.0, 18.0, 35.0, 3.0, S16]]
++# for the film's list: today's slide and the one chosen (--places=1 says where each throw is and what it met)
++const FILM: Array = [["as it is", true, true, 0.0, 0.0, 15.0], ["empty way", false, false, 0.0, 0.0, 15.0], ["35, 15, roll", true, true, 0.0, 0.0, 15.0, 35.0, 3.0, S16]]
+ const PAIRS: Array = [["empty, 35, 15, small", "empty, 35, 15, big"], ["empty, 25, 18, small", "empty, 25, 18, big"]]
+ 
+ var tries: Array = TRIES
+@@ -64,12 +66,15 @@ var sight: Array = []               # --sight and --hold: [Reduce flashing, slid
+ var after: int = SlideSight.AFTER   # ... and how long a throw goes on past its stop
+ var cams: Array = []                # ... the match's cameras, a SlideSight each
+ var play: bool = false              # --hands=play
++var places: bool = false            # --places=1: a line P| for each throw, for the film's list
++var _placed: int = 0
++var _start: int = 0
+ var looked: int = 0                 # ticks of a throw on which the match was the same before the cameras and after
+ var came_back: int = 0              # throws flown twice that gave the same slide and the same pictures
+ 
+ 
+ func _init() -> void:
+-	var arg: Dictionary = {"planets": "4,5,7,9", "sizes": "big", "seeds": "1017191,2210477", "ticks": "5400", "pads": "1,2", "tries": "", "sight": "", "hold": "", "hands": "still"}
++	var arg: Dictionary = {"planets": "4,5,7,9", "sizes": "big", "seeds": "1017191,2210477", "ticks": "5400", "pads": "1,2", "tries": "", "sight": "", "hold": "", "hands": "still", "places": ""}
+ 	for a in OS.get_cmdline_user_args():
+ 		var kv: PackedStringArray = a.trim_prefix("--").split("=")
+ 		if kv.size() == 2 and arg.has(kv[0]):
+@@ -89,6 +94,7 @@ func _init() -> void:
+ 			sight.append([v == "1", int(h)])
+ 			after = SlideSight.AFTER_ROOM
+ 	play = String(arg.hands) == "play"
++	places = String(arg.places) == "1"
+ 	if String(arg.tries) == "steep":
+ 		tries = STEEP
+ 	if String(arg.tries) == "own":
+@@ -102,6 +108,9 @@ func _init() -> void:
+ 	if String(arg.tries) == "room":
+ 		tries = ROOM
+ 		WorldContact.rollSeen = true
++	if String(arg.tries) == "film":
++		tries = FILM
++		WorldContact.rollSeen = true
+ 	if String(arg.tries) == "pick":
+ 		tries = PICK
+ 		WorldContact.rollSeen = true
+@@ -132,12 +141,16 @@ func _init() -> void:
+ 	_sights()
+ 	print("W| finishes that don't slide, by way: %s" % str(other))
+ 	print("%s W| the saved moment came back as it was every time but %d" % ["  ok  " if wrong == 0 and not rows.is_empty() else "  FAIL", wrong])
++	if places:
++		print("%s P| %d throws listed" % ["  ok  " if _placed > 0 else "  FAIL", _placed])
++		wrong += 0 if _placed > 0 else 1
+ 	quit(0 if wrong == 0 and not rows.is_empty() else 1)
+ 
+ 
+ func _match(sd: int, planet: int, size: String, alone: bool, ticks: int) -> void:
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, sd, {"p1": false, "p2": alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "planet": planet, "planetSize": size, "planetGen": 3, "touch": 1 + _nth % 3})
++	_start = 1 + _nth % 3
+ 	_nth += 1
+ 	var is_size: String = WorldPlanetSize.nameOfCols(S.planetNC)
+ 	var on: int = int(S.frame.seed) if S.frame != null else -1
+@@ -271,6 +284,8 @@ func _try(S: SimState, f: Array, sd: int, planet: int, size: String, alone: bool
+ 	if str(SimHash.stateHash(S)) != was:
+ 		wrong += 1
+ 	rows.append(r)
++	if places:
++		_place(S, r, planet, sd, at)
+ 	var a: Dictionary = r.res["as it is"]
+ 	print("W| p%d %s %d t%d row %d, %.1f up, %s, gap %.1f, told %.0f: %s; body hits: %s" % [planet, size, sd, at, f[2], up, biome, a.gap, f[3], ", ".join(PackedStringArray(tries.map(func(q): return "%s %.1f+%.1f of %.1f" % [q[0], r.res[q[0]].near, r.res[q[0]].far, r.res[q[0]].plan]))), str(a.hits)])
+ 	var e: Dictionary = r.res["empty way"]
+@@ -281,6 +296,23 @@ func _try(S: SimState, f: Array, sd: int, planet: int, size: String, alone: bool
+ 			"settled" if e.planned[0] else "not settled", e.planned[1], float(e.planned[2]) / BH, e.left])
+ 
+ 
++## For the film: where to find this throw again, and what each of the two slides does in it. "whole" is with Camera's slide-hold on: from a quarter second before the stop to a quarter after.
++func _place(S: SimState, r: Dictionary, planet: int, sd: int, at: int) -> void:
++	_placed += 1
++	print("P| planet %d start %d seed %d %s tick %d: a %s, %.2f bh up, %s; pads %s after the blow" % [planet, _start, sd, "one player" if r.alone else "two players", at, r.kind, r.up,
++		"tapped" if r.row <= 1 else "held", "playing on" if play else "still"])
++	for q in ["as it is", "35, 15, roll"]:
++		if not r.res.has(q):
++			continue
++		var g: Dictionary = r.res[q]
++		var o: Dictionary = {}
++		for i in range(sight.size()):
++			if sight[i][1] == 1 and g.has("sight"):
++				o = g.sight[i]
++		print("P|   %-13s first down %.2f bh on, slid %.2f, %s; houses %s; bodies %d, broken %d; %s" % [q, g.near, g.far, "rolled" if g.get("went", false) else "no roll", str(g.get("met", [])), g.hits.size(), g.broke,
++			"no camera" if o.is_empty() else "%s, %s, %s" % [o.how, "whole" if o.good else "not whole", "left for somebody else" if o.left else "watched to the end"]])
++
++
+ # the throw flown out from its blow, nobody on the pads: how far to its first touch, how far it slides, whom it hits and how much of its speed goes each time
+ func _fly(S: SimState, f: Array, within: float, told: float, bodies: bool = false, pads: Array = [], t0: int = 0) -> Dictionary:
+ 	var eyes: Array = cams if bodies else []   # (the row is for the versions as they'd be played, not for the empty ways)
+@@ -315,6 +347,9 @@ func _fly(S: SimState, f: Array, within: float, told: float, bodies: bool = fals
+ 				g.broke += 1 if broke else 0
+ 			elif e.type == "building_hit" and int(e.actor) == k and k >= 0:
+ 				g.houses += 1
++				for b in S.buildings:
++					if b.idx == int(e.b):
++						g["met"] = g.get("met", []) + ["%s, %.1f bh wide and %.1f high (%s)" % [b.kind, b.w / BH, b.h / BH, String(e.outcome)]]
+ 			elif e.type == "left_ground" and int(e.actor) == k and k >= 0 and touch != null:
+ 				g.left += 1
+ 			elif e.type in ["land", "bounce"] and int(e.actor) == k and k >= 0 and touch == null and not g.has("slope") and DirFinish.said.has(body):

@@ -1,0 +1,65 @@
+diff --git a/sim/director/tools/dbg_bowl3.gd b/sim/director/tools/dbg_bowl3.gd
+index 124998a..c0d5481 100644
+--- a/sim/director/tools/dbg_bowl3.gd
++++ b/sim/director/tools/dbg_bowl3.gd
+@@ -128,6 +128,7 @@ func _init() -> void:
+ 		_pairs()
+ 	if tries == ENDS:
+ 		_ends()
++	_rolls()
+ 	_sights()
+ 	print("W| finishes that don't slide, by way: %s" % str(other))
+ 	print("%s W| the saved moment came back as it was every time but %d" % ["  ok  " if wrong == 0 and not rows.is_empty() else "  FAIL", wrong])
+@@ -350,6 +351,8 @@ func _fly(S: SimState, f: Array, within: float, told: float, bodies: bool = fals
+ 	g.stood = g.gap + g.near + g.far
+ 	g.plan = told if within <= 0.0 else clampf(within - g.gap - g.near, 1.0, told)   # (as slidePlan asks for it)
+ 	g["past"] = g.stood - within if within > 0.0 else 0.0
++	g["meant"] = DirFinish.planned.get(body, false)   # (the roll was in the plan, whether or not a landing was ever written down)
++	g["down"] = touch != null
+ 	var o: Array = WorldContact.rolls.get(body, [])
+ 	if o.size() >= 3 and touch != null:
+ 		g["deg"] = o[1]
+@@ -436,6 +439,43 @@ func _lands(what: String, l: Array) -> void:
+ 			", ".join(PackedStringArray([25, 30, 35, 40, 45, 50].map(func(d): return str(a.filter(func(v): return v >= float(d)).size())))), b[n / 2], b[n * 3 / 4]])
+ 
+ 
++## Why a roll that was planned doesn't come, and why one comes that wasn't. Each throw is under the first reason that fits, in this order.
++func _rolls() -> void:
++	for q in tries:
++		if q.size() < 9 or not q[8].has("roll"):
++			continue
++		var need: float = float(q[8].roll)
++		var l: Array = rows.map(func(r): return r.res[q[0]])
++		var meant: Array = l.filter(func(g): return g.meant)
++		var came: Array = meant.filter(func(g): return g.get("went", false))
++		var why := {"never came down": 0, "hit a body on the way down": 0, "met a house": 0, "no landing written": 0, "landed flatter than %.0f degrees" % need: 0, "under 3 bh of flat way ahead": 0, "hit a body as it slid": 0, "stopped before the roll's speed": 0}
++		var flatter: Array = []
++		for g in meant:
++			if g.get("went", false):
++				continue
++			var k: String = "stopped before the roll's speed"
++			if not g.down:
++				k = "never came down"
++			elif g.before > 0:
++				k = "hit a body on the way down"
++			elif g.houses > 0:
++				k = "met a house"
++			elif not g.has("deg"):
++				k = "no landing written"
++			elif g.deg < need:
++				k = "landed flatter than %.0f degrees" % need
++				flatter.append(snappedf(g.deg, 0.1))
++			elif g.ahead < 3.0:
++				k = "under 3 bh of flat way ahead"
++			elif g.after > 0:
++				k = "hit a body as it slid"
++			why[k] += 1
++		var extra: Array = l.filter(func(g): return not g.meant and g.get("went", false))
++		print("T| == rolls, %s: planned %d of %d throws, came %d; the others: %s; flatter ones landed at %s degrees" % [q[0], meant.size(), l.size(), came.size(), str(why), str(flatter)])
++		print("T|    came unplanned %d: hit a body on the way down %d, met a house %d, neither %d" % [extra.size(), extra.filter(func(g): return g.before > 0).size(), extra.filter(func(g): return g.before == 0 and g.houses > 0).size(),
++			extra.filter(func(g): return g.before == 0 and g.houses == 0).size()])
++
++
+ ## Section 16's rows on the same throws: a big one's slide against a small one's, and how each version ends.
+ func _pairs() -> void:
+ 	var per := func(a: int, b: int) -> String: return "%d of %d, %.1f in 100" % [a, b, 100.0 * float(a) / float(maxi(1, b))]
