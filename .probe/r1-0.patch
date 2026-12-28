@@ -1,0 +1,66 @@
+diff --git a/sim/world/tools/gen3_ground.gd b/sim/world/tools/gen3_ground.gd
+new file mode 100644
+index 0000000..1686851
+--- /dev/null
++++ b/sim/world/tools/gen3_ground.gd
+@@ -0,0 +1,48 @@
++extends RefCounted
++## Tests only: what World's generation 3 rows share (docs/world/generation-3-checks.md). Load it at run time (load(), it has no class_name).
++## They play the planets the game is to get: generation 3 with the planet change on (WorldPin.newPlanet, the trial rows crater_cut_only and planet_change, in memory),
++## at the first fight's baked start where the file has one (the starts switched on in memory too). begin() switches that on and returns what was there;
++## finish(was) puts it back and forgets the planets made, so a check's other rows play what they played before.
++
++
++static func begin() -> Dictionary:
++	var was: Dictionary = {
++		"cut": WorldCraters.globeCutOnly(), "held": WorldCraters.globeFlattenHeld(), "deep": WorldDeep.on(), "ranges": WorldRanges.isOn(), "flood": WorldFill.floodOn(),
++		"startSet": WorldStarts.data().get("set", ""), "starts": WorldStarts.data().get("enabled", false), "planetNC": SimConst.PLANET_NC, "nc": SimConst.NC}
++	WorldPin.newPlanet()
++	WorldStarts.data()["enabled"] = true
++	return was
++
++
++static func finish(was: Dictionary) -> void:
++	WorldCraters.setCutOnly(was.cut)
++	WorldCraters.setFlattenHeld(was.held)
++	WorldDeep.setOn(was.deep)
++	WorldRanges.setOn(was.ranges)
++	WorldFill.setFlood(was.flood)
++	WorldStarts.data()["set"] = was.startSet
++	WorldStarts.data()["enabled"] = was.starts
++	WorldStarts._bakedLoaded = false
++	WorldPlanet.forget()
++	WorldField.forget()
++	WorldBiomes.planetCols = PackedByteArray()
++	WorldBiomes.fineCols = PackedByteArray()
++	SimConst.setPlanet(int(was.planetNC))
++	SimConst.setArena(int(was.nc))
++	WorldClimate.useGen(0)
++
++
++## A match's setup on `planet` at `size`: the whole ring of the baked start, as the trial build starts a match; the touch-down where the file has none, and that is said.
++static func setup(planet: int, size: String) -> Dictionary:
++	var su: Dictionary = {"planet": planet, "touch": 3, "planetGen": 3, "planetSize": size, "intro": false, "horde": false}
++	var st: Dictionary = WorldStarts.baked(su)
++	if st.is_empty():
++		print("      planet %d, %s: no baked start (none in the file, or it is stale): the match is at the touch-down" % [planet, size])
++	else:
++		su["arena"] = st.arena
++	return su
++
++
++## What the sim has, for the log.
++static func played(S: SimState) -> String:
++	return "the sim plays generation %d, %d columns, %s, %d buildings" % [S.planetGen, S.planetNC, "a field world" if S.frame != null else "NOT a field world", S.buildings.size()]
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index b84ce32..5a0489c 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -217,6 +217,7 @@
+   },
+   "leaveOut": {
+     "find_ground": "helper, not a check: finds the ground a check's row needs; find_ground_check checks it",
++    "gen3_ground": "helper, not a check: the setup and switches of the generation 3 rows of farsites_check and planet_world_check (the planet change on, in memory, and put back)",
+     "new_ground": "helper, not a check: the throw, slam and house hit on the planet change's ground that anim_check and effects_check each run as one row",
+     "ground_again_check": "boots the whole game and drives the start menu and the ground sheet with a pad (a picked ground across New match and Play again); it writes match reports under user://, so it is run by hand through tools/godot-run.sh",
+     "starts_bake": "writer: works out data/biomes/starts-baked.json (the starts of planets 1 to 12 at medium, and of the drawn planets at the other sizes), run by hand after a change to the generator; starts_baked_check checks its file",
