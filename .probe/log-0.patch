@@ -1,0 +1,589 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 93b1c2737..5d8e768af 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -642,6 +642,10 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/words_check.gd -- --negative-control'
+       - name: Match recorder check (a solo and a couch match leave a report and a save in user://reports that replay to the same final hash; a changed intent must not verify; a match of two fights is not recorded; A-UI-02)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/match_recorder_check.gd'
++      - name: "Frame log check (a report's file holds the last 20 seconds of frame times, each length with its own frame's parts, and every slow frame of the match; a pause writes none and a new match starts empty; docs/perf/report-frames-spec.md)"
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/frame_log_check.gd'
++      - name: Frame log check, negative control (a length put with the next frame's parts must be seen)
++        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/frame_log_check.gd -- --negative-control'
+       - name: Match end check (a match ends each of the three ways on the data's own switches, by a finishing move, by wear on an idle player and by the last event after the cap; A-MODES-07)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/match_end_check.gd'
+       - name: "Stray beams check (dropOnPress: a press after a refused release drops the waiting beam; RT then B is the signature only in RT's window; negative controls inside; A-COMBAT-05, A-COMBAT-11)"
+diff --git a/render/core/frame_log.gd b/render/core/frame_log.gd
+new file mode 100644
+index 000000000..57a4dd8c3
+--- /dev/null
++++ b/render/core/frame_log.gd
+@@ -0,0 +1,114 @@
++class_name RenderFrameLog
++extends RefCounted
++## How long each frame of this match took and what the game was doing in it, for a player's report (docs/perf/report-frames-spec.md; docs/rendering/report-frames.md). It only reads: nothing here is seen by the match.
++##
++## In play nothing is allocated: two arrays are made at the first match's start and written by index. A frame's length is only known when the next one starts, so its other numbers wait for it in the row (note), and the
++## length is written into the same row then (close). At a save the game's thread copies the arrays and reads the window (block); the recorder's worker puts the rows in order, zips them and turns them into text (pack).
++
++const COLS: Array = ["tick", "ticks", "wall", "sim", "fx", "view", "fill", "stored", "late", "draws", "panes", "flags", "beams", "shots", "craters", "craterR", "houses", "camx", "rerun", "held"]
++const N: int = 20
++const ROWS: int = 3000        # frames kept: the last 1,200 ticks at up to 150 frames a second
++const SPAN: int = 1200        # ticks before a save that its file holds
++const SLOW: int = 2000        # frames over SLOW_WALL kept, of the whole match
++const SLOW_WALL: int = 250    # tenths of a millisecond
++const WALL: int = 2           # the columns written when the next frame starts
++const DRAWS: int = 9
++
++var rows := PackedInt32Array()
++var slow := PackedInt32Array()
++var n: int = 0          # rows closed in this match
++var slow_n: int = 0     # slow frames in this match
++var _open: bool = false # the row at n has its parts and waits for its length
++var _from: int = 0      # ... and when its frame started
++
++
++## A match starts, a rematch too: both lists are empty again.
++func begin() -> void:
++	if rows.size() != ROWS * N:
++		rows.resize(ROWS * N)
++		slow.resize(SLOW * 2)
++	n = 0
++	slow_n = 0
++	_open = false
++
++
++## A frame starts at `now` (microseconds): the one before it is over, and its length is known. draws: the engine's count, which is of the picture drawn last, so of that frame.
++func close(now: int, draws: int) -> void:
++	if not _open:
++		return
++	_open = false
++	var o: int = (n % ROWS) * N
++	var wall: int = (now - _from + 50) / 100
++	rows[o + WALL] = wall
++	rows[o + DRAWS] = draws
++	if wall > SLOW_WALL:
++		var q: int = (slow_n % SLOW) * 2
++		slow[q] = rows[o]
++		slow[q + 1] = wall
++		slow_n += 1
++	n += 1
++
++
++## The frame that started at `from` has done its work: its parts, in COLS' order but for its length and its draw calls (close). Times in microseconds.
++func note(from: int, tick: int, ticks: int, sim: int, fx: int, view: int, fill: int, stored: int, late: int, panes: int, flags: int, beams: int, shots: int, craters: int, crater_r: int, houses: int, camx: int, rerun: int, held: int) -> void:
++	if rows.is_empty():
++		return
++	var o: int = (n % ROWS) * N
++	rows[o] = tick
++	rows[o + 1] = ticks
++	rows[o + 3] = (sim + 50) / 100
++	rows[o + 4] = (fx + 50) / 100
++	rows[o + 5] = (view + 50) / 100
++	rows[o + 6] = (fill + 50) / 100
++	rows[o + 7] = stored
++	rows[o + 8] = late
++	rows[o + 10] = panes
++	rows[o + 11] = flags
++	rows[o + 12] = beams
++	rows[o + 13] = shots
++	rows[o + 14] = craters
++	rows[o + 15] = crater_r
++	rows[o + 16] = houses
++	rows[o + 17] = camx
++	rows[o + 18] = rerun
++	rows[o + 19] = held
++	_from = from
++	_open = true
++
++
++## The game's thread, at a save: copies of both lists, and env as it is now. {} with no frame of this match in it.
++func block(env: Dictionary) -> Dictionary:
++	if n == 0:
++		return {}
++	return {"rows": rows.duplicate(), "n": n, "slow": slow.duplicate(), "slow_n": slow_n, "env": env}
++
++
++## The worker's part (MatchRecorder.write_doc): block()'s copies as the file has them. Anything else is given back as it came.
++static func pack(b: Dictionary) -> Dictionary:
++	if not (b.get("rows") is PackedInt32Array):
++		return b
++	var r: PackedInt32Array = b.rows
++	var have: int = mini(int(b.n), ROWS)
++	var out: PackedInt32Array = _ordered(r, int(b.n), ROWS, N)
++	var last: int = out[(have - 1) * N]
++	var first: int = 0
++	while first < have - 1 and out[first * N] <= last - SPAN:
++		first += 1
++	var sn: int = int(b.slow_n)
++	return {"v": 1, "cols": COLS, "rows": _text(out.slice(first * N)), "slow": _text(_ordered(b.slow, sn, SLOW, 2)), "slowDropped": maxi(0, sn - SLOW), "env": b.env}
++
++
++## The ring's entries of `wide` numbers, oldest first.
++static func _ordered(a: PackedInt32Array, count: int, places: int, wide: int) -> PackedInt32Array:
++	if count <= places:
++		return a.slice(0, count * wide)
++	var at: int = (count % places) * wide
++	var out: PackedInt32Array = a.slice(at)
++	out.append_array(a.slice(0, at))
++	return out
++
++
++static func _text(a: PackedInt32Array) -> String:
++	if a.is_empty():   # (a match with no slow frame)
++		return ""
++	return Marshalls.raw_to_base64(a.to_byte_array().compress(FileAccess.COMPRESSION_GZIP))
+diff --git a/render/core/main.gd b/render/core/main.gd
+index e2f1d2de1..e475c7fcd 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -112,6 +112,10 @@ var _render_gpu := PackedFloat64Array()
+ var _draws := PackedInt32Array()
+ var _quitting: bool = false
+ var _last_usec: int = 0
++var frame_log := RenderFrameLog.new()   # this match's frame times, for a report (perf_block)
++var _log_fill: int = -1           # the tile field's fills and stores as the last frame's row left them (_log_frame); -1 at a match's first frame
++var _log_store: int = -1
++var _inset_drawn: bool = false    # the small window was drawn this frame
+ var _bench_two := PackedFloat64Array()     # wall-clock frame ms while two full panes are drawn
+ var _bench_other := PackedFloat64Array()   # ... and otherwise
+ var ui_hud: UiHud                 # UI's HUD
+@@ -460,6 +464,9 @@ func _view_events() -> void:
+ ## A new match. setup: additions to the match setup; left out, the game's own (_match_setup), and the host files the
+ ## opening it composes in the session's intro memory.
+ func start_match(seed: int, ai: Dictionary = {}, setup = null) -> void:
++	frame_log.begin()
++	_log_fill = -1
++	_log_store = -1
+ 	_take_off_auras()
+ 	_build_queue.clear()   # a match started while the boot builds the panes (the notice's Start): those steps were the old match's
+ 	host.hub.set_net_seat(-1)   # Controls' one seat of a network match ends with it; lan_start opens it again below
+@@ -1087,6 +1094,8 @@ func _crumb() -> void:
+ 
+ ## One displayed frame: run the ticks this frame time allows, then draw at the interpolation point.
+ func frame(delta: float) -> void:
++	var from: int = Time.get_ticks_usec()
++	frame_log.close(from, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+ 	if lan_link != null:
+ 		lan_link.poll()   # the network link's frame, a planet loading too: the match to start, the call and the states for the cards
+ 	if host.loading() or not _build_queue.is_empty():
+@@ -1160,6 +1169,7 @@ func frame(delta: float) -> void:
+ 	var wall: float = (t0 - _last_usec) / 1000.0 if _last_usec > 0 else delta * 1000.0
+ 	_last_usec = t0
+ 	_record(wall, n, (t1 - t0) / 1000.0, (t2 - t1) / 1000.0)
++	_log_frame(from, n, t2 - t1)
+ 	frames += 1
+ 	if args.has("frames") and frames >= int(args["frames"]) and not _quitting:
+ 		_quitting = true
+@@ -1170,6 +1180,7 @@ func frame(delta: float) -> void:
+ ## from the split rig's camera for it (the first always, since it applies the world's changes), then the composite.
+ func render_view(a: float) -> void:
+ 	var S: SimState = host.S
++	_inset_drawn = false
+ 	var dr: float = _drift(a)
+ 	if far_on:
+ 		far_land.step(RenderLook.FAR_MAP_STEP)
+@@ -1216,6 +1227,7 @@ func render_view(a: float) -> void:
+ 		if inset != null and compositor.has_method("inset_view"):
+ 			var iv: Dictionary = compositor.inset_view(a)
+ 			if not iv.is_empty():
++				_inset_drawn = true
+ 				inset.occlusion = occlusion
+ 				inset.cutaway = iv.get("cutaway", {})
+ 				inset.render(host, a, float(iv["cam_x"]), Vector3(0.0, float(iv["cam_y"]), float(iv["cam_z"])), iv.get("jitter", Vector2.ZERO), float(iv.get("pitch", pitch)))
+@@ -2324,6 +2336,48 @@ func _record(frame_ms: float, n: int, tick_ms: float, view_ms: float) -> void:
+ 		_draws.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+ 
+ 
++## This frame's row in the report's frame times (RenderFrameLog). Only reads. What a network match's link and the ground counted since the last frame is read every frame, kept or not:
++## a pause's re-run ticks would otherwise land on the first frame back.
++func _log_frame(from: int, n: int, view_us: int) -> void:
++	var S: SimState = host.S
++	var at := Vector3i(int(host.recorder.replay.get("ticks", 0)), 0, 0)   # (tick, past ticks run again, times held): the tick as marks[].tick counts it
++	if host.lan != null:
++		at = host.lan.frameCounts() if host.lan.has_method(&"frameCounts") else Vector3i(host.ticks, 0, 0)
++	var tf: RenderTileField = planet.tile_field
++	var fill: int = 0
++	var stored: int = 0
++	if tf != null:
++		if tf._frame != _log_fill:
++			fill = tf.fill_us
++		if _log_store >= 0:
++			stored = maxi(0, tf.version - _log_store)
++		_log_fill = tf._frame
++		_log_store = tf.version
++	if host.paused or ui_hud.is_overlay_open() or ui_hud.is_loading():
++		return   # a pause, a card, a menu or the loading picture
++	var views: int = 0
++	var late: int = 0
++	for i in range(panes.size()):
++		if i == 0 or (split_frame != null and split_frame.shows(i)):
++			views += 1
++			if panes[i]._tiles != null:
++				late += panes[i]._tiles.stand_ins
++	if _inset_drawn:
++		views += 1
++		if inset._tiles != null:
++			late += inset._tiles.stand_ins
++	var flags: int = (1 if get_window().has_focus() else 0) | (2 if S.swing != null and S.swing.active else 0)
++	frame_log.note(from, at.x, n, host.frame_tick_usec, host.frame_fx_usec, view_us, fill, stored, late, views, flags, S.beams.size(), S.shots.size(),
++		int(S.world.craters), 0 if S.craters.is_empty() else roundi(S.craters.back().r), int(S.world.structuresLost), roundi(view_cam_x), at.y, at.z)
++
++
++## The frame times for a saved match file (docs/perf/report-frames-spec.md), on the game's thread: copies of the lists, and the window as it is now. {} before a match's first frame. Netcode's link asks for it by this name.
++func perf_block() -> Dictionary:
++	var px: Vector2i = get_window().size
++	return frame_log.block({"w": px.x, "h": px.y, "vsync": int(DisplayServer.window_get_vsync_mode()), "hz": maxi(0, roundi(DisplayServer.screen_get_refresh_rate())), "maxFps": Engine.max_fps,
++		"freeMB": int(OS.get_memory_info().get("free", 0)) / 1048576, "worldW": roundi(SimConst.W), "settings": UiFeedback.settings_line(ui_hud.opts)})
++
++
+ func perf_summary() -> Dictionary:
+ 	return {
+ 		"frame_ms": _mean(_ring[0]), "frame_p95": _pct(_ring[0], 0.95), "tick_ms": _mean(_ring[1]), "fx_ms": _mean(_ring[2]),
+@@ -2397,6 +2451,7 @@ static func _dist(v) -> String:
+ ## there is nothing to save or the file could not be written (the HUD then says so).
+ func _record_report(tags: String, note: String, reason: String = "report") -> String:
+ 	host.recorder.settings = "" if _solo_dir != "" else UiFeedback.settings_line(ui_hud.opts)   # in the player's folder the file says where the settings (and dials) were; beside the game it holds what a network save holds
++	host.recorder.perf = perf_block()
+ 	var saved: String = host.record_file(reason, tags, note, _solo_dir)   # reason "save" is the HUD's "Save this match" (a file the player chose to keep: the recorder never prunes it); "pause" and "over" are the cards'; F9 and the feedback panel stay "report"
+ 	if saved != "":
+ 		UiReportLogs.report_saved(MatchRecorder.DIR)   # X-28: the game's log goes beside the match file, cut to its last 200 KB and cleaned of folder paths and names
+diff --git a/render/core/match_recorder.gd b/render/core/match_recorder.gd
+index a2d395d05..8986e6aed 100644
+--- a/render/core/match_recorder.gd
++++ b/render/core/match_recorder.gd
+@@ -25,6 +25,7 @@ var done: bool = false                # the match is over (a KO) or its record i
+ var replay: Dictionary = {}
+ var exact: bool = true                # false once the match was played with numbers other than the data's (Tools' dev dials, render/core/dev_dials.gd): the file is still written, flagged "replayExact": false, because its replay would not play back on the data
+ var settings: String = ""             # the report's Settings line (UiFeedback.settings_line), set by the game just before a save, so the file says where the settings and the dials were; "" writes no field
++var perf: Dictionary = {}             # the frame times (RenderFrameLog.block), set by the game just before a save and taken by it; {} writes no field
+ var marks: Array = []                 # [{tick, kind, tag, note, at}], one per report
+ var _seed: int = 0
+ var _su: Dictionary = {}
+@@ -94,6 +95,7 @@ func arm(seed_: int, _ai: Dictionary, su_: Dictionary) -> void:
+ 	exact = true
+ 	replay = {}
+ 	marks = []
++	perf = {}
+ 
+ 
+ ## The record's header, from the state the match was started in (read before any toggle of this match, as SimReplay.recorder does).
+@@ -213,6 +215,9 @@ func save(S: SimState, reason: String, tag: String, note: String, build: Diction
+ 		doc["settings"] = settings
+ 	if not exact:
+ 		doc["replayExact"] = false
++	if not perf.is_empty():
++		doc["perf"] = perf
++		perf = {}   # (the worker has it now)
+ 	queue(write_doc.bind(doc, where, fname, vals))
+ 	return fname
+ 
+@@ -221,6 +226,8 @@ func save(S: SimState, reason: String, tag: String, note: String, build: Diction
+ static func write_doc(doc: Dictionary, where: String, fname: String, vals: Array = [], prune: bool = true) -> void:
+ 	if not vals.is_empty():
+ 		doc.replay.final = SimHash.hashValues(vals)
++	if doc.get("perf") is Dictionary:
++		doc.perf = RenderFrameLog.pack(doc.perf)   # the frame times, of either kind of file
+ 	var path: String = where.path_join(fname)
+ 	var part: String = path + ".part"
+ 	var f := FileAccess.open(part, FileAccess.WRITE)
+diff --git a/render/core/sim_host.gd b/render/core/sim_host.gd
+index ceeda3044..1c6047c93 100644
+--- a/render/core/sim_host.gd
++++ b/render/core/sim_host.gd
+@@ -52,6 +52,8 @@ var plough := RenderPlough.new()       # the ground drawn open up to a sliding b
+ var _marks0: int = 0                   # the store's marks at the same two ticks (marks_before)
+ var _marks1: int = 0
+ var fx_usec: int = 0            # cost of the last fx consume and camera step
++var frame_tick_usec: int = 0    # ... and both over every tick of this frame, for a report's frame times (RenderFrameLog)
++var frame_fx_usec: int = 0
+ var _prev := PackedFloat64Array()
+ var _cur := PackedFloat64Array()
+ var _skip_intro: int = 0        # skip_intro(): 0 not asked, 1 for the next pre-clock tick, 2 until the intro ends
+@@ -275,6 +277,8 @@ func load_step() -> bool:
+ 
+ ## Run as many fixed ticks as the frame time allows (overview.md: acc += min(0.1, frame)). Returns the tick count.
+ func advance(frame_dt: float, vw: float, vh: float) -> int:
++	frame_tick_usec = 0
++	frame_fx_usec = 0
+ 	if paused:
+ 		if lan != null:
+ 			lan.idle()   # the link and the packets go on through a pause, so the other PC waits instead of losing the link
+@@ -669,6 +673,8 @@ func tick(vw: float, vh: float) -> void:
+ 		jitter = Vector2.ZERO
+ 	fx_usec = Time.get_ticks_usec() - t1
+ 	tick_usec = t1 - t0
++	frame_tick_usec += tick_usec
++	frame_fx_usec += fx_usec
+ 	ticks += 1
+ 	_prev = _cur
+ 	_cur = _capture()
+diff --git a/render/tools/frame_log_check.gd b/render/tools/frame_log_check.gd
+new file mode 100644
+index 000000000..5a980baa6
+--- /dev/null
++++ b/render/tools/frame_log_check.gd
+@@ -0,0 +1,263 @@
++extends SceneTree
++## The frame times in a player's report (RenderFrameLog; docs/perf/report-frames-spec.md, docs/rendering/report-frames.md). First on a made-up clock: a frame's length stands with that frame's own parts, the lists keep
++## what they should and nothing is allocated in play. Then in the game itself: a match is played, paused, saved and started again, and the files are read back.
++##   godot --headless --path . --script res://render/tools/frame_log_check.gd [-- --negative-control | --keep=<folder>]
++## --negative-control: a frame's length goes with the next frame's parts, as main._record has it, and the made-up clock must see it (exit 0 when it does). --keep copies the match's file there, for the reader (docs/perf/tools/report-reader).
++## Exit 0 when every row holds.
++
++const SCRATCH: String = "user://frame_log_check"
++const FRAME: float = 1.0 / 60.0
++
++var fails: int = 0
++var rows: int = 0
++var main: Node
++var control: bool = false
++
++
++## The control: the length found when a frame starts is put with the parts that come next.
++class NextParts extends RenderFrameLog:
++	var last: int = 0
++
++	func close(now: int, draws: int) -> void:
++		var o: int = (n % ROWS) * N
++		var was: bool = _open
++		super.close(now, draws)
++		if was:
++			var mine: int = rows[o + WALL]
++			rows[o + WALL] = last
++			last = mine
++
++
++## The network link as the frame log sees it.
++class FakeLink extends RefCounted:
++	func frameCounts() -> Vector3i:
++		return Vector3i(777, 3, 2)
++
++
++func _ok(cond: bool, what: String) -> void:
++	rows += 1
++	if not cond:
++		fails += 1
++	print("%s  %s" % ["ok  " if cond else "FAIL", what])
++
++
++func _initialize() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(960, 540)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++static func _ints(text: String) -> PackedInt32Array:
++	var raw: PackedByteArray = Marshalls.base64_to_raw(text)
++	return raw.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).to_int32_array() if raw.size() > 0 else PackedInt32Array()
++
++
++func _new_log() -> RenderFrameLog:
++	return NextParts.new() if control else RenderFrameLog.new()
++
++
++## One frame on the made-up clock: it starts at `at`, runs `ticks` ticks up to `tick`, and `part` stands in its parts.
++static func _frame(g: RenderFrameLog, at: int, tick: int, ticks: int, part: int) -> void:
++	g.close(at, 0)
++	g.note(at, tick, ticks, part * 100, part * 100, part * 100, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0)
++
++
++func _clock_rows() -> void:
++	const N: int = RenderFrameLog.N
++	# ten frames, the frame i lasting 10 + i ms and saying so in its parts
++	var g: RenderFrameLog = _new_log()
++	g.begin()
++	_ok(g.block({}).is_empty(), "a match with no frame yet has no block")
++	var t: int = 1000
++	for i in range(10):
++		_frame(g, t, i + 1, 1, (10 + i) * 10)
++		t += (10 + i) * 1000
++	g.close(t, 5)
++	var p: Dictionary = RenderFrameLog.pack(g.block({"w": 1}))
++	var r: PackedInt32Array = _ints(p.rows)
++	var off: int = 0
++	for i in range(r.size() / N):
++		if r[i * N + 2] != r[i * N + 3]:
++			off += 1
++	_ok(r.size() == 10 * N and off == 0, "a frame's length stands with that frame's own parts (%d of %d rows don't match)" % [off, r.size() / N])
++	_ok(r.size() == 10 * N and r[9 * N + 9] == 5, "the draw calls read when the next frame starts are the last frame's")
++	_ok(p.v == 1 and p.cols == RenderFrameLog.COLS and (p.cols as Array).size() == N and p.env == {"w": 1} and p.slowDropped == 0, "the block has its version, its %d column names and its env" % N)
++
++	# two frames a tick for 2,500 ticks: the last 1,200 ticks are kept, in order
++	g.begin()
++	t = 0
++	for i in range(5000):
++		_frame(g, t, i / 2 + 1, 1 - i % 2, i)
++		t += 8000
++	g.close(t, 0)
++	r = _ints(RenderFrameLog.pack(g.block({})).rows)
++	var n: int = r.size() / N
++	var seq: bool = true
++	for i in range(1, n):
++		seq = seq and r[i * N + 3] == r[(i - 1) * N + 3] + 1
++	_ok(n == 2400 and r[0] == 1301 and r[(n - 1) * N] == 2500 and seq, "120 frames a second: the last 1,200 ticks, oldest first (%d rows, ticks %d to %d)" % [n, r[0], r[(n - 1) * N]])
++	g.begin()
++	for i in range(9000):
++		_frame(g, i * 3000, i / 5 + 1, 0, i)
++	g.close(9000 * 3000, 0)
++	r = _ints(RenderFrameLog.pack(g.block({})).rows)
++	n = r.size() / N
++	_ok(n == RenderFrameLog.ROWS and r[(n - 1) * N + 3] == 8999 and r[3] == 6000, "300 frames a second: the newest %d rows" % n)
++
++	# the slow ones: over 25 ms and not at it, the newest 2,000, the rest counted
++	g.begin()
++	t = 0
++	for i in range(2503):
++		_frame(g, t, i + 1, 1, 0)
++		t += 25000 if i < 3 else 25100
++	g.close(t, 0)
++	p = RenderFrameLog.pack(g.block({}))
++	r = _ints(p.slow)
++	_ok(r.size() == 2 * RenderFrameLog.SLOW and int(p.slowDropped) == 500 and r[0] == 504 and r[r.size() - 2] == 2503 and r[1] == 251, "slow frames: 25.0 ms isn't one, 25.1 is; the newest 2,000 of 2,500 are kept and 500 counted")
++
++	# what a save took isn't changed by the frames after it, and a new match starts empty
++	var held: Dictionary = g.block({})
++	var before: String = RenderFrameLog.pack(held).rows
++	for i in range(300):
++		_frame(g, t + i * 9000, 5000 + i, 1, 77)
++	_ok(RenderFrameLog.pack(held).rows == before, "what a save took stays as it was while the match goes on")
++	g.begin()
++	_ok(g.block({}).is_empty() and g.slow_n == 0, "a new match starts with both lists empty")
++
++	# nothing on the heap in play, and what a call costs
++	g.note(0, 0, 1, 100, 100, 100, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0)
++	g.close(26000, 7)   # (the copies `held` took share the lists' memory until the next write, a slow frame's too: that write is a save's, not play's)
++	var m0: int = OS.get_static_memory_usage()
++	var u0: int = Time.get_ticks_usec()
++	for i in range(10000):
++		g.close(i * 26000, 7)
++		g.note(i * 26000, i, 1, 100, 100, 100, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0)
++	var each: float = (Time.get_ticks_usec() - u0) / 10000.0
++	var grew: int = OS.get_static_memory_usage() - m0
++	_ok(grew == 0, "10,000 frames allocate nothing (memory moved by %d bytes; %.1f us a frame on this machine)" % [grew, each])
++
++
++func _settle() -> void:
++	var k: int = 0
++	while (main.host.loading() or not main._build_queue.is_empty()) and k < 20000:
++		main.frame(FRAME)
++		k += 1
++	k = 0
++	while main.host.intro_running() and k < 4000:
++		main.frame(FRAME)
++		k += 1
++
++
++func _read(name: String) -> Dictionary:
++	MatchRecorder.flush()
++	var j = JSON.parse_string(FileAccess.get_file_as_string(SCRATCH + "/" + name)) if FileAccess.file_exists(SCRATCH + "/" + name) else null
++	return j if j is Dictionary else {}
++
++
++func _game_rows() -> void:
++	const N: int = RenderFrameLog.N
++	main.started = true
++	main.start_match(41, {"p1": true, "p2": true}, {"intro": false, "horde": false})
++	_settle()
++	main.host.paused = false
++	if main.ui_hud.is_overlay_open():
++		_ok(false, "the HUD has a card open over the check's match: nothing below can be read")
++		return
++	var n0: int = main.frame_log.n
++	var k0: int = int(main.host.recorder.replay.get("ticks", 0))
++	for i in range(120):
++		main.frame(FRAME)
++	_ok(main.frame_log.n - n0 >= 119, "a playing match writes a row a frame (%d in 120)" % (main.frame_log.n - n0))
++	main.host.paused = true
++	main.frame(FRAME)
++	var n1: int = main.frame_log.n
++	OS.delay_msec(60)
++	for i in range(10):
++		main.frame(FRAME)
++	main.host.paused = false
++	main.frame(FRAME)
++	_ok(main.frame_log.n == n1, "a pause writes none")
++	for i in range(30):
++		main.frame(FRAME)
++	var hash: String = SimHash.stateHash(main.host.S).gameplay
++	for i in range(50):
++		main._log_frame(Time.get_ticks_usec(), 1, 10)
++	_ok(SimHash.stateHash(main.host.S).gameplay == hash, "reading the frame's numbers changes nothing in the match")
++	main.frame(FRAME)
++	MatchRecorder.test_dir = SCRATCH
++	var name: String = main._record_report("", "", "report")
++	var doc: Dictionary = _read(name)
++	var perf: Dictionary = doc.get("perf", {})
++	_ok(not perf.is_empty(), "the report has the block (%s)" % name)
++	if perf.is_empty():
++		return
++	var r: PackedInt32Array = _ints(perf.rows)
++	var n: int = r.size() / N
++	var ticks: int = 0
++	var up: bool = true
++	var wrong: Array = [0, 0, 0]   # rows without a length, without a view's time, with no view or more than 3
++	var split: int = 0
++	for i in range(n):
++		if r[i * N] > k0:
++			ticks += r[i * N + 1]
++		up = up and (i == 0 or r[i * N] >= r[(i - 1) * N])
++		wrong[0] += 1 if r[i * N + 2] <= 0 else 0
++		wrong[1] += 1 if r[i * N + 5] <= 0 else 0
++		wrong[2] += 1 if r[i * N + 10] < 1 or r[i * N + 10] > 3 else 0
++		split = maxi(split, r[i * N + 3] + r[i * N + 4] + r[i * N + 5] - r[i * N + 2])
++	_ok(perf.cols == RenderFrameLog.COLS and n >= 149, "it names its columns and holds the match's frames (%d)" % n)
++	_ok(up and absi(ticks - (r[(n - 1) * N] - k0)) <= 1 and int(doc.tick) - r[(n - 1) * N] <= 1, "its ticks are the match's own: %d run, the last at %d, the press at %d" % [ticks, r[(n - 1) * N], int(doc.tick)])
++	_ok(wrong == [0, 0, 0], "every row has a length, a view's time and 1 to 3 views (of %d: %d, %d and %d haven't; the first row is %s)" % [n, wrong[0], wrong[1], wrong[2], str(r.slice(0, N))])
++	_ok(split <= 2, "no frame's parts come to more than its length (by %d tenths of a ms at most)" % split)
++	var env: Dictionary = perf.env
++	var want: Array = ["w", "h", "vsync", "hz", "maxFps", "freeMB", "worldW", "settings"]
++	var keys: Array = env.keys()   # (a file's names come back in the alphabet's order)
++	keys.sort()
++	want.sort()
++	_ok(keys == want and int(env.worldW) == roundi(SimConst.W) and int(env.w) > 0 and str(env.settings) != "", "env holds the eight facts of the spec and no other: %s" % str(env))
++	var keep: String = ""
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--keep="):
++			keep = a.substr(7)
++	if keep != "":
++		DirAccess.copy_absolute(ProjectSettings.globalize_path(SCRATCH + "/" + name), keep.path_join(name))
++
++	# a network match: the link's own tick and counts, and its kind of file goes through the same worker
++	var real = main.host.lan
++	main.host.lan = FakeLink.new()
++	main._log_frame(Time.get_ticks_usec(), 1, 10)
++	main.host.lan = real
++	var o: int = (main.frame_log.n % RenderFrameLog.ROWS) * N
++	_ok(main.frame_log.rows[o] == 777 and main.frame_log.rows[o + 18] == 3 and main.frame_log.rows[o + 19] == 2, "in a network match the tick, the ticks run again and the holds are the link's")
++	MatchRecorder.write_doc({"kind": "orb-lan-match", "perf": main.perf_block()}, SCRATCH, "lan-check.json", [], false)
++	_ok(_ints(str(_read("lan-check.json").get("perf", {}).get("rows", ""))).size() == r.size(), "a network match's file holds the same rows")
++
++	# a rematch
++	main.start_match(42, {"p1": true, "p2": true}, {"intro": false, "horde": false})
++	_ok(main.frame_log.n == 0 and main.frame_log.slow_n == 0 and main.perf_block().is_empty(), "the next match starts with empty lists")
++	_settle()
++	for i in range(20):
++		main.frame(FRAME)
++	r = _ints(str(_read(main._record_report("", "", "report")).get("perf", {}).get("rows", "")))
++	_ok(r.size() > 0 and r[0] < 60 and r[7] == 0, "and its file begins with it (first tick %d)" % (r[0] if r.size() > 0 else -1))
++
++
++func _run() -> void:
++	DirAccess.make_dir_recursive_absolute(SCRATCH)
++	_clock_rows()
++	if not control:
++		_game_rows()
++	for f in DirAccess.get_files_at(SCRATCH):
++		DirAccess.remove_absolute(SCRATCH + "/" + f)
++	DirAccess.remove_absolute(SCRATCH)
++	if control:
++		print("frame log check, negative control: %s" % ("the wrong pairing is seen" if fails > 0 else "NOT SEEN"))
++		quit(0 if fails > 0 else 1)
++		return
++	print("frame log check: %d rows, %d failed" % [rows, fails])
++	quit(1 if fails > 0 else 0)
