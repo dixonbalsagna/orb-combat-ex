@@ -1,0 +1,155 @@
+diff --git a/docs/ui/hud-spec.md b/docs/ui/hud-spec.md
+index f358e4e23..a33544946 100644
+--- a/docs/ui/hud-spec.md
++++ b/docs/ui/hud-spec.md
+@@ -503,6 +503,8 @@ Orb's friend: "I'm not sure what I'm supposed to do in the game... some kind of
+ 
+ **And in sentences.** A button's letter is written only for an Xbox-layout pad or a Deck (`UiRail.pad_lettered`); any other pad is told where the button is (the Settings and Remap hints, `prompt.settings_hint_pad_other` and `remap_hint_pad_other`). "View" is written for no pad: the report line says where the button sits (Orb had asked which one it was). The beam struggle push help names its face buttons by place for every pad.
+ 
++The left middle button's chip reads **Small left** on every pad (a drawn mark after the alpha), and the remap wait line says the small button right of center cancels. On the setup page, a pad as the last thing pressed names the controller for the only player, as Start would move them to it (`_menu_pad_in_hand`).
++
+ ![Page 1](img/howto-1.png)
+ 
+ ![Page 2: a pad](img/howto-2.png)
+diff --git a/localization/pseudo/ui/data/settings.json b/localization/pseudo/ui/data/settings.json
+index 2a5043fe3..4cc631941 100644
+--- a/localization/pseudo/ui/data/settings.json
++++ b/localization/pseudo/ui/data/settings.json
+@@ -486,7 +486,7 @@
+     "hint_keys": "[ÜÜp ááñď Ďööŵñ: çĥööööšéé.  ÉÉñţééŕ: çĥááñĝéé.  Ĺééfţ ááñď Ŕííĝĥţ: ööţĥééŕ ĺááýýööüüţ.  ÉÉšç: bááçķ. ~~~~~~~~]",
+     "hint_pad": "[Ď-pááď: çĥööööšéé.  ÅÅ: çĥááñĝéé.  Ĺééfţ ááñď ŕííĝĥţ: ööţĥééŕ ĺááýýööüüţ.  B: bááçķ. ~~~~~~~]",
+     "capture_key": "[Pŕééšš ţĥéé ķééýý fööŕ {action}.  ÉÉšç çááñçééĺš. ~~]",
+-    "capture_pad": "[Pŕééšš ţĥéé büüţţööñ fööŕ {action}.  Šţááŕţ çááñçééĺš. ~~~~]",
++    "capture_pad": "[Pŕééšš ţĥéé büüţţööñ fööŕ {action}.  Ţĥéé šmááĺĺ büüţţööñ ŕííĝĥţ ööf çééñţééŕ çááñçééĺš. ~~~~~~~~]",
+     "capture_word": "[Pŕééšš...]",
+     "conflict": "[{control} ííš ááĺŕééááďýý {other}. Šŵááp ţĥéém? ]",
+     "reserved": "[{control} ííš ķéépţ fööŕ ţĥéé ĝááméé. Pííçķ ááñööţĥééŕ. ~]",
+diff --git a/ui/data/settings.json b/ui/data/settings.json
+index cbbd1a6c6..cf64a8b8c 100644
+--- a/ui/data/settings.json
++++ b/ui/data/settings.json
+@@ -135,7 +135,7 @@
+     "hint_keys": "Up and Down: choose.  Enter: change.  Left and Right: other layout.  Esc: back.",
+     "hint_pad": "D-pad: choose.  A: change.  Left and right: other layout.  B: back.",
+     "capture_key": "Press the key for {action}.  Esc cancels.",
+-    "capture_pad": "Press the button for {action}.  Start cancels.",
++    "capture_pad": "Press the button for {action}.  The small button right of center cancels.",
+     "capture_word": "Press...",
+     "conflict": "{control} is already {other}. Swap them?",
+     "reserved": "{control} is kept for the game. Pick another.",
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index d3d0f683b..116fdf773 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -2904,6 +2904,7 @@ func _menu_go(page: String, focus: int) -> void:
+ 	if page != UiMenu.PAGE_MODES:
+ 		_menu_tip = false   # the line is for the first visit: once the player goes on, it does not come back
+ 	_menu_page = page
++	_menu_pad_in_hand()
+ 	_starts_open = false
+ 	_starts_then = Callable()
+ 	_menu_page_t0 = _ut
+@@ -3290,9 +3291,17 @@ var _menu_tip := false       # this visit to the list of modes shows the one lin
+ func _menu_hint_device(d: String) -> void:
+ 	if _set_device != d:
+ 		_set_device = d
++		if d == "pad":
++			_menu_pad_in_hand()   # a pad picked up on the setup page (once: the player can still set the row back with it)
+ 		_menu_invalidate()
+ 
+ 
++## A pad was the last thing pressed and the setup page would name the keyboard for the only player: it names the controller, as Start would move them to it (_menu_start).
++func _menu_pad_in_hand() -> void:
++	if _menu_page == UiMenu.PAGE_SETUP and UiData.feature("versus_flow") and _menu_via_pad and int(_menu_cfg.get("players", 1)) == 1 and str(_menu_cfg.get("p1", "kb")) == "kb" and _pads_connected() > 0:
++		_menu_cfg["p1"] = "pad"
++
++
+ func _menu_input(event: InputEvent) -> void:
+ 	if event is InputEventKey and event.pressed and not event.echo and _menu_page == "lan" and (lan.card == "onpaste" or lan.card == "onhost") and event.keycode == KEY_V and (event.ctrl_pressed or event.meta_pressed):
+ 		_lan_paste()   # Ctrl+V, Command+V on a Mac
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index ad3058eed..22909e1fa 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -94,6 +94,7 @@ func _run() -> void:
+ 	_howto_large_rules()
+ 	await _pad_help_rules()
+ 	await _pad_words_rules()
++	await _pad_setup_rules()
+ 	_bark_timing()
+ 	_hub_rules()
+ 	_crown_rules()
+@@ -3005,6 +3006,60 @@ func _pad_words_rules() -> void:
+ 	UiPrefs.path = path_was
+ 
+ 
++## Orb 2's complaint on the setup page (2026-12-28): with a pad the last thing pressed, the only player's row names the controller, not a keyboard choice kept from before.
++## And the two words one pad alone uses are gone: "Start cancels" and the chip "Back".
++func _pad_setup_rules() -> void:
++	var held: Dictionary = UiData._feature_override.duplicate()
++	var path_was: String = UiPrefs.path
++	UiPrefs.path = "user://ui_prefs_test_padsetup.json"
++	for k in ["menu_modes", "menus_rail", "versus_flow"]:
++		UiData.set_feature(k, true)
++	var hud := UiHud.new()
++	hud.size = Vector2(1280, 720)
++	root.add_child(hud)
++	await process_frame
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	hud._pads_test = 1
++	var button := func() -> void:
++		for down in [true, false]:
++			var e := InputEventJoypadButton.new()
++			e.button_index = JOY_BUTTON_DPAD_DOWN
++			e.pressed = down
++			hud._menu_input(e)
++	var arrive := func(players: int, pad: bool) -> String:
++		hud.show_start_menu(false)
++		hud._menu_cfg.merge({"mode": "", "players": players, "p1": "kb", "p2": "kb"}, true)
++		hud._menu_via_pad = pad
++		hud._menu_go(UiMenu.PAGE_SETUP, 0)
++		return str(hud._menu_cfg["p1"])
++	var by_pad: String = arrive.call(1, true)
++	var by_key: String = arrive.call(1, false)
++	var two: String = arrive.call(2, true)
++	_ok(by_pad == "pad" and by_key == "kb" and two == "kb", "pad setup: reached by a pad, the only player's row is the controller; reached by a key it stays; with two players the choice stays (%s %s %s)" % [by_pad, by_key, two])
++	arrive.call(1, false)
++	hud._set_device = "kbd"
++	button.call()
++	var picked_up: String = str(hud._menu_cfg["p1"])
++	hud._menu_cfg["p1"] = "kb"   # the player sets the row back to the keyboard with the pad
++	button.call()
++	var kept: String = str(hud._menu_cfg["p1"])
++	_ok(picked_up == "pad" and kept == "kb", "pad setup: a pad picked up on the page moves the row once, and a choice made with it afterwards stays (%s %s)" % [picked_up, kept])
++	hud._pads_test = 0
++	var none: String = arrive.call(1, true)
++	_ok(none == "kb", "pad setup: with no controller plugged in the row stays on the keyboard (%s)" % none)
++	var wait: String = str((UiData.settings()["remap"] as Dictionary)["capture_pad"])
++	_ok(wait.contains("{action}") and wait.contains("right of center") and not wait.contains("Start"), "pad setup: the remap wait line says where the cancel button sits (%s)" % wait)
++	for fam in ["xbox", "ps", "switch", "generic"]:
++		var chip: String = str(UiGlyphs.spec_control("pad:back", fam).get("label", ""))
++		_ok(chip == "Small left", "pad setup: the left middle button's chip on a %s pad is named by where it sits (%s)" % [fam, chip])
++	hud.queue_free()
++	await process_frame
++	for k in ["menu_modes", "menus_rail", "versus_flow"]:
++		UiData.set_feature(k, held.get(k))
++	UiPrefs.forget()
++	UiPrefs.path = path_was
++
++
+ func _pad_help_rules() -> void:
+ 	var held: Dictionary = UiData._feature_override.duplicate()
+ 	var path_was: String = UiPrefs.path
+diff --git a/ui/widgets/ui_glyphs.gd b/ui/widgets/ui_glyphs.gd
+index a9ec04f35..e85bf5e70 100644
+--- a/ui/widgets/ui_glyphs.gd
++++ b/ui/widgets/ui_glyphs.gd
+@@ -115,7 +115,7 @@ static func spec_control(control: String, family: String, style: String = "neutr
+ 		"start":
+ 			return {"kind": "pad", "label": "Start"}
+ 		"back":
+-			return {"kind": "pad", "label": "Back"}
++			return {"kind": "pad", "label": "Small left"}   # "Back" and "View" are one maker's words each; where it sits holds for every pad (a drawn mark after the alpha)
+ 	return {"kind": "pad", "label": name.to_upper()}
+ 
+ 
