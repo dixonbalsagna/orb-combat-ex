@@ -147,6 +147,90 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 	}
 }
 
+// CLOSED RIMS (RenderTileRims; docs/rendering/still-ground-build.md, part 1). A point on a tile's edge that touches a wider tile is that tile's own point there: everything below is worked out as
+// the wider tile works it out, from its layer and by its numbers, so the two can't differ. No point slides between sizes, and none lies between two stored ones.
+uniform float tile_rims = 0.0;
+const vec3 TILE_N[6] = vec3[6](vec3(1.0, 0.0, 0.0), vec3(-1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0), vec3(0.0, -1.0, 0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, 0.0, -1.0));   // RenderTileField.FACES: a face's middle and its first axis;
+const vec3 TILE_U[6] = vec3[6](vec3(0.0, 1.0, 0.0), vec3(0.0, 0.0, 1.0), vec3(0.0, 0.0, 1.0), vec3(1.0, 0.0, 0.0), vec3(1.0, 0.0, 0.0), vec3(0.0, 1.0, 0.0));    // the second is the first two's cross
+
+// Along a face's side: exactly -1 and 1 at its ends, where the tangent of an eighth of a turn is a digit off and two faces would part.
+float tile_side(float a, float full) {
+	return a <= 0.0 ? -1.0 : (a >= full ? 1.0 : tan((-1.0 + 2.0 * a / full) * 0.7853982));
+}
+
+// tile_node with closed rims, and the axes the answer is in (n, u, w), which are the wider tile's on such an edge. own, own_layer: the point on the tile itself, for what's painted by the pixel.
+// The matrix's third column holds what the tile was told (RenderTileRims.words): the wider tile beside its outer side along b, along a, and at the corner between, or -1.
+void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out vec2 own, out int own_layer, out vec3 dir, out float skirt, out float h, out float wet, out ivec2 ic, out int layer, out float dist, out vec2 st, out float dsize, out float fl_l, out float fl_d) {
+	n = m[0].xyz;
+	u = m[1].xyz;
+	w = cross(n, u);
+	vec3 place = m[3].xyz;
+	vec2 uvc = clamp(uv, vec2(0.0), vec2(1.0));
+	skirt = (uv.x != uvc.x || uv.y != uvc.y) ? 1.0 : 0.0;
+	float across = floor(2.0 / place.z + 0.5);                    // tiles of its size to the face's side
+	vec2 cell = floor((place.xy + 1.0) / place.z + 0.5);
+	vec2 g = floor(uvc * 25.0 + 0.5);                             // its point on the tile,
+	vec2 a = cell * 25.0 + g;                                     // ... and on the face: whole numbers, so two tiles that touch name a place alike
+	layer = int(c.r + 0.01);
+	own_layer = layer;
+	own = g + vec2(1.0);
+	vec2 outer = mod(cell, 2.0) * 25.0;                           // (its other two sides are its own parent's other quarters')
+	bool on_a = g.x == outer.x;
+	bool on_b = g.y == outer.y;
+	float word = on_a && on_b ? m[2].z : (on_a ? m[2].x : (on_b ? m[2].y : -1.0));
+	if (word >= 0.0 && on_a != on_b) {                            // one that goes down to the tile's own corner goes where the corner goes: an even wider tile may touch it there
+		float by = float(1 << ((int(word + 0.5) >> 13) & 7));
+		float along = on_a ? a.y : a.x;
+		if (along - mod(along, by) == (on_a ? cell.y * 25.0 + outer.y : cell.x * 25.0 + outer.x)) {
+			g = outer;
+			a = cell * 25.0 + outer;
+			own = outer + vec2(1.0);
+			on_a = true;
+			on_b = true;
+			word = m[2].z;
+		}
+	}
+	if (word >= 0.0) {
+		int k = int(word + 0.5);
+		float full = across * 25.0;
+		float s = float(1 << ((k >> 13) & 7));
+		int ea = (k >> 16) & 3;
+		int eb = (k >> 18) & 3;
+		if (ea == 2 || eb == 2) {                                 // down the edge to the wider tile's nearest point
+			own -= on_a ? vec2(0.0, mod(a.y, s)) : vec2(mod(a.x, s), 0.0);
+		}
+		vec3 p = n * full + u * (2.0 * a.x - full) + w * (2.0 * a.y - full);
+		int f = (k >> 10) & 7;
+		n = TILE_N[f];
+		u = TILE_U[f];
+		w = cross(n, u);
+		a = floor((vec2(dot(p, u), dot(p, w)) + vec2(full)) * 0.5 / s);
+		float from = floor((on_a ? cell.y : cell.x) / s) * 25.0;
+		g = vec2(ea == 2 ? a.x - from : float(ea) * 25.0, eb == 2 ? a.y - from : float(eb) * 25.0);
+		across /= s;
+		layer = k & 1023;
+	}
+	float all = tile_l0 * 400.0;                                  // the finest size's points to a side: a place has one number whichever size asks
+	vec2 whole = a * floor(tile_l0 * 16.0 / across + 0.5);
+	dir = normalize(n + u * tile_side(whole.x, all) + w * tile_side(whole.y, all));
+	dist = atan(length(cross(dir, pv)), dot(dir, pv)) * globe_r;
+	st = a / (across * 25.0) * 2.0 - vec2(1.0);
+	dsize = 2.0 / across;
+	ic = ivec2(g + vec2(1.5));                                    // on the layer: the ring outside the tile is its first row
+	h = tile_h(ic, layer);
+	vec2 wq = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).gb * 255.0 + 0.5);
+	wet = (wq.x + 256.0 * wq.y) * 4.0;
+	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+	fl_l = 0.0;
+	fl_d = 0.0;
+	if (fl_n > 0 && across > tile_l0 + 0.5) {                     // (level 0's tiles take no marks)
+		fl_d = tile_dug(ic, layer);
+		fl_l = tile_floor(dir, h, fl_d);
+		h += fl_l;
+		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : (wet < 0.0 ? wet - fl_l : 0.0);   // (as tile_node)
+	}
+}
+
 // The ground's change from the bowls at a planet direction: WorldCrater.profile, the sim's own shape.
 float tile_bowls(vec3 d) {
 	float s = 0.0;
@@ -249,3 +333,25 @@ float tile_fore(float y, vec2 p) {
 	// lower pulled the triangles reaching it into steep teeth along the frame's bottom edge
 	return min(y, mix(pl - dg * at_line, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z));
 }
+
+#ifdef RIM_READ
+// THE READING (RenderGroundRead; never in play): where the card itself puts a corner, written out bit by bit: along, up and toward in red, green and blue, a pixel a bit, each fully on or off, so no
+// conversion on the way out can change what's read. A crack a last digit wide shows in no picture. what: the bit, and the corner's number on its tile.
+varying flat vec3 v_bits;
+uniform vec2 rim_sheet = vec2(1664.0, 1024.0);
+uniform int rim_plant = 0;                                        // the test of the test: the last digit of every other tile's height, turned over
+
+vec4 rim_pixel(vec3 at, vec2 what, int tile, float way, out vec3 bits) {
+	uint bit = uint(what.x + 0.5);
+	uint tall = floatBitsToUint(at.y);
+	if (rim_plant > 0 && (tile & 1) == 1) {
+		tall ^= 1u;
+	}
+	bits = vec3(float((floatBitsToUint(at.x) >> bit) & 1u), float((tall >> bit) & 1u), float((floatBitsToUint(at.z) >> bit) & 1u));
+	float corner = floor(what.y + 0.5);
+	float col = mod(corner, 52.0) * 32.0 + floor(what.x + 0.5);
+	float row = float(tile) * 2.0 + floor(corner / 52.0);
+	float over = way < 0.0 ? -1.0 : 1.0;                          // the renderer may draw its pictures upside down and turn them over in the projection: a place given by hand turns with it
+	return vec4((col + 0.5) / rim_sheet.x * 2.0 - 1.0, over * (1.0 - (row + 0.5) / rim_sheet.y * 2.0), 0.5, 1.0);
+}
+#endif

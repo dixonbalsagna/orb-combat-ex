@@ -39,10 +39,18 @@ void vertex() {
 	float dsize;
 	float fl_l;
 	float fl_d;
-	tile_node(MODEL_MATRIX, INSTANCE_CUSTOM, UV, dir, skirt, h, wet_n, ic, layer, dist, st, dsize, fl_l, fl_d);
 	vec3 n = MODEL_MATRIX[0].xyz;
 	vec3 u = MODEL_MATRIX[1].xyz;
 	vec3 wv = MODEL_MATRIX[2].xyz;
+	vec2 own;
+	int own_layer;
+	if (tile_rims > 0.5) {
+		tile_point(MODEL_MATRIX, INSTANCE_CUSTOM, UV, n, u, wv, own, own_layer, dir, skirt, h, wet_n, ic, layer, dist, st, dsize, fl_l, fl_d);
+	} else {
+		tile_node(MODEL_MATRIX, INSTANCE_CUSTOM, UV, dir, skirt, h, wet_n, ic, layer, dist, st, dsize, fl_l, fl_d);
+		own = vec2(ic);
+		own_layer = layer;
+	}
 	// The slope, by the strip frame's own axes, so its light stays with the land: a solid thing under a fixed sun.
 	float cell = dsize / 25.0;
 	vec2 c0 = tile_chart(dir, hdp, sdp, pvp);
@@ -55,7 +63,7 @@ void vertex() {
 	float hs = (tile_h(ic + ivec2(sa.x, 0), layer) - tile_h(ic - ivec2(sb.x, 0), layer)) / float(max(sa.x + sb.x, 1));
 	float ht = (tile_h(ic + ivec2(0, sa.y), layer) - tile_h(ic - ivec2(0, sb.y), layer)) / float(max(sa.y + sb.y, 1));
 	float det = cs.x * ct.y - cs.y * ct.x;
-	if (fl_n > 0 && INSTANCE_CUSTOM.a >= 16.0) {
+	if (fl_n > 0 && (tile_rims > 0.5 ? dsize * tile_l0 < 1.5 : INSTANCE_CUSTOM.a >= 16.0)) {
 		// The new craters' level floors (tile_floor) in the slope as in the height, over the same nodes the tile's own slope is read over: it's lit as it will be once the tile has them.
 		float fl_sp = float(span);
 		float fl_ds = (tile_dug(ic + ivec2(sa.x, 0), layer) - tile_dug(ic - ivec2(sb.x, 0), layer)) / float(max(sa.x + sb.x, 1)) * fl_sp;
@@ -88,8 +96,8 @@ void vertex() {
 	v_desert = 0.0;
 	v_base = h;
 	v_s = sl;
-	v_uv = vec2(ic);
-	v_layer = float(layer);
+	v_uv = own;
+	v_layer = float(own_layer);
 	v_rad = dist;
 	v_h0 = h;
 	v_wet = wet_n;
@@ -172,4 +180,10 @@ void vertex() {
 	v_wz = bw.z;
 	NORMAL = normalize(vec3(-v_grad.x, 1.0, -v_grad.y));
 	POSITION = PROJECTION_MATRIX * (VIEW_MATRIX * bw);
+#ifdef RIM_READ
+	vec3 rim_bits;
+	POSITION = rim_pixel(bw.xyz, UV2, INSTANCE_ID, PROJECTION_MATRIX[1][1], rim_bits);
+	POINT_SIZE = 1.0;
+	v_bits = rim_bits;
+#endif
 }

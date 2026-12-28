@@ -244,6 +244,7 @@ var sets: int = 0                    # for tools: the sets shown,
 var set_frames: Array = []           # ... and for the last of them the frames each took, from its marks' coming to the picture
 var quick_nodes: int = 0             # ... and the nodes worked out, not read
 var grooves: int = 0                 # grooves cut so far (none: nothing asks how deep they are)
+var sealed_at: int = -1             # `version` when the edges between tiles of one size were last given one height each (RenderTileRims.seal)
 var drafts_made: int = 0             # for tools
 var _at_lay: int = -1                # where height_at read last: the tile's layer (-1: too coarse for a groove), its point and the place past it (dug_there)
 var _at_q: int = 0
@@ -2882,6 +2883,7 @@ func _take_nodes(k: int, at: Vector3, rad: float, rc: PackedInt32Array, h: Packe
 	var low: float = 0.0 if _edge_held(n) else -INF
 	var wide: float = (R / rad) * (R / rad)
 	var any: bool = false
+	var rows: int = 0
 	var su := PackedVector3Array()   # (the points' places as _cut_nodes has them, the tangents once a column and once a row)
 	for a in range(rc[0], rc[2] + 1):
 		su.append((fc[0] as Vector3) + (fc[1] as Vector3) * tan((-1.0 + clampf(i + float(a - 1) / float(CELLS), low, far) * size) * PI / 4.0))
@@ -2891,8 +2893,11 @@ func _take_nodes(k: int, at: Vector3, rad: float, rc: PackedInt32Array, h: Packe
 		out = maxf(out, maxf(((su[0] + sv).normalized() - at).length_squared(), ((su[su.size() - 1] + sv).normalized() - at).length_squared()) * wide)
 	var all: bool = WorldTrench.grooveKept(minf(sqrt(out) * 1.001, 1.0)) == 0.0   # (its corners lie where the bowl leaves nothing, so all of it does: twice as fast)
 	for b in range(rc[1], rc[3] + 1):
-		var sv: Vector3 = (fc[2] as Vector3) * tan((-1.0 + clampf(j + float(b - 1) / float(CELLS), low, far) * size) * PI / 4.0)
 		var q: int = b * TEX + rc[0] - 1
+		if g.slice(q + 1, q + 1 + su.size()).count(0.0) == su.size():
+			continue   # (a row no groove reaches: most of them, where a trench crosses a corner)
+		rows += 1
+		var sv: Vector3 = (fc[2] as Vector3) * tan((-1.0 + clampf(j + float(b - 1) / float(CELLS), low, far) * size) * PI / 4.0)
 		for s in su:
 			q += 1
 			var was: float = g[q]
@@ -2914,7 +2919,7 @@ func _take_nodes(k: int, at: Vector3, rad: float, rc: PackedInt32Array, h: Packe
 				c[q * 4 + 1] = wq & 255
 				c[q * 4 + 2] = wq >> 8
 			any = true
-	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
+	spend((rc[2] - rc[0] + 1) * rows * RenderLook.TILE_STEADY_CUT_US)
 	return any
 
 

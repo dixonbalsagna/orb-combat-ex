@@ -464,6 +464,10 @@
       "schema": "render-sight-line.schema.json"
     },
     {
+      "match": "data/render/still-ground.json",
+      "schema": "render-still-ground.schema.json"
+    },
+    {
       "match": "data/render/streets.json",
       "schema": "render-streets.schema.json"
     },

@@ -82,6 +82,15 @@ static func laid(S: SimState, pw, tg, d: Vector3) -> float:
 ## has, so on two tiles they may differ), without what the vertex stage lays on every tile alike (laid): where only the step between two tiles is asked.
 static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool = false) -> Array:
 	var B: PackedFloat32Array = tg._buf
+	if RenderTileGround.rims:
+		var q: Array = rim_point(B, o, a, b)
+		var hq: float = tf._hs[q[1]][int(q[3]) * 28 + int(q[2])]
+		if int(q[6]) > RenderTileField.LEVEL0:   # (level 0's tiles take no marks)
+			hq += floors(tg, q[4], hq, 4.0 * float(maxi(128 - tf._cs[q[1]][(int(q[3]) * 28 + int(q[2])) * 4 + 3], 0)))
+		if own:
+			return [q[0], hq, hq]
+		var yq: float = hq + laid(S, pw, tg, q[4])
+		return [q[0], tg.fore_at(yq, tg.chart(q[4])), yq]
 	var n := Vector3(B[o], B[o + 4], B[o + 8])
 	var u := Vector3(B[o + 1], B[o + 5], B[o + 9])
 	var v := Vector3(B[o + 2], B[o + 6], B[o + 10])
@@ -127,6 +136,64 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
 	return [gm, tg.fore_at(y, tg.chart(d)), y]
 
 
+## tile_read.gdshaderinc tile_point, line for line, on instance o's own numbers: a corner of a tile with closed rims (RenderTileRims). [its place on the tile, the layer it's read from, its point there (two), its
+## direction, its place on the cube in the finest points (whole numbers, the same whichever tile asks), how many tiles of that layer's size to a face's side].
+static func rim_point(B: PackedFloat32Array, o: int, i: int, j: int) -> Array:
+	var n := Vector3(B[o], B[o + 4], B[o + 8])
+	var u := Vector3(B[o + 1], B[o + 5], B[o + 9])
+	var w: Vector3 = n.cross(u)
+	var across: float = floor(2.0 / B[o + 11] + 0.5)
+	var cell := Vector2(floor((B[o + 3] + 1.0) / B[o + 11] + 0.5), floor((B[o + 7] + 1.0) / B[o + 11] + 0.5))
+	var g := Vector2(float(i), float(j))
+	var a: Vector2 = cell * 25.0 + g
+	var layer: int = int(B[o + 12] + 0.01)
+	var own: Vector2 = g
+	var on_a: bool = g.x == fposmod(cell.x, 2.0) * 25.0
+	var on_b: bool = g.y == fposmod(cell.y, 2.0) * 25.0
+	var word: float = B[o + 10] if on_a and on_b else (B[o + 2] if on_a else (B[o + 6] if on_b else -1.0))
+	if word >= 0.0 and on_a != on_b:
+		var outer := Vector2(fposmod(cell.x, 2.0) * 25.0, fposmod(cell.y, 2.0) * 25.0)
+		var by: float = float(1 << ((int(word + 0.5) >> 13) & 7))
+		var along: float = a.y if on_a else a.x
+		if along - fposmod(along, by) == (cell.y * 25.0 + outer.y if on_a else cell.x * 25.0 + outer.x):
+			g = outer
+			a = cell * 25.0 + outer
+			own = outer
+			on_a = true
+			on_b = true
+			word = B[o + 10]
+	if word >= 0.0:
+		var k: int = int(word + 0.5)
+		var full: float = across * 25.0
+		var s: float = float(1 << ((k >> 13) & 7))
+		var ea: int = (k >> 16) & 3
+		var eb: int = (k >> 18) & 3
+		if ea == 2 or eb == 2:
+			own -= Vector2(0.0, fposmod(a.y, s)) if on_a else Vector2(fposmod(a.x, s), 0.0)
+		var p: Vector3 = n * full + u * (2.0 * a.x - full) + w * (2.0 * a.y - full)
+		var fc: Array = RenderTileField.FACES[(k >> 10) & 7]
+		n = fc[0]
+		u = fc[1]
+		w = n.cross(u)
+		a = Vector2(floor((p.dot(u) + full) * 0.5 / s), floor((p.dot(w) + full) * 0.5 / s))
+		var from: float = floor((cell.y if on_a else cell.x) / s) * 25.0
+		g = Vector2(a.x - from if ea == 2 else float(ea) * 25.0, a.y - from if eb == 2 else float(eb) * 25.0)
+		across /= s
+		layer = k & 1023
+	var all: float = float(RenderTileField.LEVEL0) * 400.0
+	var whole: Vector2 = a * floor(float(RenderTileField.LEVEL0) * 16.0 / across + 0.5)
+	return [own, layer, int(g.x) + 1, int(g.y) + 1, (n + u * _side(whole.x, all) + w * _side(whole.y, all)).normalized(), n * all + u * (2.0 * whole.x - all) + w * (2.0 * whole.y - all), int(across)]
+
+
+static func _side(a: float, full: float) -> float:
+	return -1.0 if a <= 0.0 else (1.0 if a >= full else tan((-1.0 + 2.0 * a / full) * PI / 4.0))
+
+
+## A drawn tile's third axis: with closed rims its place in the matrix holds what the tile is told of the wider ones beside it, and the other two give it.
+static func third(B: PackedFloat32Array, o: int) -> Vector3:
+	return Vector3(B[o], B[o + 4], B[o + 8]).cross(Vector3(B[o + 1], B[o + 5], B[o + 9]))
+
+
 static func _dir(n: Vector3, u: Vector3, v: Vector3, s: float, t: float) -> Vector3:
 	return (n + u * tan(s * PI / 4.0) + v * tan(t * PI / 4.0)).normalized()
 
@@ -155,7 +222,7 @@ static func on_tile(S: SimState, pw, tg, tf, o: int, d: Vector3, own: bool = fal
 	if w < 0.5:
 		return []
 	var s: float = atan(d.dot(Vector3(B[o + 1], B[o + 5], B[o + 9])) / w) / (PI / 4.0)
-	var t: float = atan(d.dot(Vector3(B[o + 2], B[o + 6], B[o + 10])) / w) / (PI / 4.0)
+	var t: float = atan(d.dot(third(B, o)) / w) / (PI / 4.0)
 	var p := Vector2((s - B[o + 3]) / B[o + 11], (t - B[o + 7]) / B[o + 11]) * 25.0
 	if p.x < -1.001 or p.y < -1.001 or p.x > 25.001 or p.y > 25.001:   # (the morph moves a tile's near rim out by up to a cell, over the next one's far cells)
 		return []

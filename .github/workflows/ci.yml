@@ -1614,6 +1614,22 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+      - name: "The ground's tiles close at every edge, whatever sizes lie side by side, with tiles missing and a trench across them (ground_rim_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_rim_check.gd'
+      - name: "... negative control (no tile is told of a wider one beside it: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/rim-alone.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_rim_check.gd -- --alone > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 3\. ' "$out"
+      - name: "... negative control (an edge's point moves to the wider tile's but keeps its own tile's height: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/rim-own.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_rim_check.gd -- --own-ground > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 5\. ' "$out"
       - name: "A crater nobody touches stays still as the camera turns, with more of them in the picture than sixteen (crater_still_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd'

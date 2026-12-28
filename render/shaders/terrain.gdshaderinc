@@ -182,6 +182,9 @@ vec3 calm_hold(vec3 calm_c, vec3 calm_ref, float calm_half) {
 }
 
 void fragment() {
+#ifdef RIM_READ
+	ALBEDO = v_bits;   // the reading (RenderGroundRead): a corner's own digits, a pixel a bit
+#else
 	// The ground's facet (Art's biome look, biome rendering window 1). Its light: the ground's normal against the sun
 	// (upper left, a little toward the viewer), lit facing it, shade turned from it, mid on the flat (Art's rule along the
 	// strip, and a slope in depth takes the light too). The normal is the ground's own, smooth across the mesh, so a tone's
@@ -576,5 +579,6 @@ void fragment() {
 	}
 #else
 	ALBEDO = lk >= 0 ? haze_step(c, v_view, -v_wz, fog_far, lk == 0 ? ladder_haze.x : (lk == 1 ? ladder_haze.y : ladder_haze.z)) : haze_ground(c, v_view, -v_wz, fog_far);   // the haze by depth (skycol.gdshaderinc); the far land's in its ridges' steps
+#endif
 #endif
 }
