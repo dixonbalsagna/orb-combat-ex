@@ -1,0 +1,83 @@
+diff --git a/sim/world/tools/median_floes.gd b/sim/world/tools/median_floes.gd
+new file mode 100644
+index 0000000..5d8d581
+--- /dev/null
++++ b/sim/world/tools/median_floes.gd
+@@ -0,0 +1,77 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only), big planets 7, 4, 5 and 9, 20,000 points a planet, with the tree's own ocean.json:
++#  (a) the ocean's median depth over all the sea, without the points between floes (the north pack, where floes are laid: concentration over packMin), and without the points within 25 bh of floating ice;
++#  (b) of the points that are sea on today's generator and land with the new seas, how many were sea ice today (a piece cut into higher ground, no longer cut) and how many were not (a spot the
++#      surface roughness had sunk, now raised).
++#   godot --headless --path . --script res://sim/world/tools/median_floes.gd
++const BH: float = 75.0
++const MANY: int = 20000
++
++
++func _init() -> void:
++	var nc0: int = SimConst.PLANET_NC
++	WorldFieldCache.enabledOverride = 0
++	WorldLand.dataHash()
++	WorldClimate.useGen(3)
++	WorldPlacesTable.ignore = true
++	WorldRanges.setOn(true)
++	WorldDeep.setOn(true)
++	for sd in [7, 4, 5, 9]:
++		SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": sd, "planetSize": "big"}))
++		WorldPlanet.forget()
++		WorldField.forget()
++		var F = WorldField.of(WorldPlanet.make(sd))
++		var c: Dictionary = F.P.c
++		var rng := RandomNumberGenerator.new()
++		rng.seed = 100 + sd
++		var all := PackedFloat64Array()
++		var noPack := PackedFloat64Array()
++		var noIce := PackedFloat64Array()
++		var fromIce: int = 0
++		var fromSunk: int = 0
++		var toSea: int = 0
++		for i in range(MANY):
++			var z: float = rng.randf_range(-1.0, 1.0)
++			var a: float = rng.randf_range(0.0, TAU)
++			var r: float = sqrt(1.0 - z * z)
++			var px: float = r * cos(a)
++			var py: float = z
++			var pz: float = r * sin(a)
++			F.P.deepSea = false
++			WorldField.sample(F, px, py, pz)
++			var was: float = F.oh
++			var wasIce: bool = F.ob == WorldPlanet.BIO_SEA_ICE
++			F.P.deepSea = true
++			WorldField.sample(F, px, py, pz)
++			var now: float = F.oh
++			if was >= 0.0:
++				toSea += 1 if now < 0.0 else 0
++				continue
++			if now >= 0.0:
++				if wasIce:
++					fromIce += 1
++				else:
++					fromSunk += 1
++			var depth: float = -now / BH
++			all.append(depth)
++			var pack: bool = false
++			if py > 0.0 and py > float(c.polarY) - 0.1:
++				var conc: float = (py - c.packEdgeY) / c.packWidth + (WorldPlanet._fbm(F.P.nm, F.P.R, px, py, pz, c.packNoiseScale, int(c.packNoiseOct), F.P.seed + int(c.sPackEdge)) - 0.5) * c.packNoiseAmp
++				pack = conc > float(c.packMin)
++			if not pack:
++				noPack.append(depth)
++			if WorldDeep.iceWay(F.P, px, py, pz, 25.0) >= 24.99:
++				noIce.append(depth)
++		print("  PROBE planet %d: median ocean depth: all the sea %s; without the points between floes %s; without the points within 25 bh of floating ice %s" % [sd, _med(all), _med(noPack), _med(noIce)])
++		print("  PROBE planet %d: of %d points that are sea today, %d are land now: %d were sea ice today, %d were not; %d points that are land today are sea now" % [sd, all.size(), fromIce + fromSunk, fromIce, fromSunk, toSea])
++	SimConst.setPlanet(nc0)
++	print("MEDIAN FLOES: done")
++	end_check(0)
++
++
++func _med(v: PackedFloat64Array) -> String:
++	if v.is_empty():
++		return "(no points)"
++	var s: PackedFloat64Array = v.duplicate()
++	s.sort()
++	return "%.2f bh (%d points)" % [s[s.size() / 2], s.size()]

@@ -1,0 +1,267 @@
+diff --git a/data/biomes/ocean.json b/data/biomes/ocean.json
+index c5c40d3..3d40e5a 100644
+--- a/data/biomes/ocean.json
++++ b/data/biomes/ocean.json
+@@ -14,6 +14,6 @@
+   "reliefOverBh": 20.0,
+   "footSlope": 0.7,
+   "footTimes": 8.0,
+-  "shoreDetail": 2.0,
++  "roughnessFloor": 8.0,
+   "iceSparesLand": 1
+ }
+diff --git a/sim/world/deep.gd b/sim/world/deep.gd
+index 2bf09c1..b8568e2 100644
+--- a/sim/world/deep.gd
++++ b/sim/world/deep.gd
+@@ -18,7 +18,7 @@ extends RefCounted
+ 
+ const PATH := "res://data/biomes/ocean.json"
+ const SCHEMA := "biomes.ocean/1"
+-const NUMS: Array = ["minCells", "baseBh", "slope", "capBh", "typicalBh", "fromBh", "rampBh", "maxBh", "reliefFromBh", "reliefOverBh", "footSlope", "footTimes", "shoreDetail", "iceSparesLand"]
++const NUMS: Array = ["minCells", "baseBh", "slope", "capBh", "typicalBh", "fromBh", "rampBh", "maxBh", "reliefFromBh", "reliefOverBh", "footSlope", "footTimes", "roughnessFloor", "iceSparesLand"]
+ const BH: float = 75.0
+ const FAR: float = 1.0e9
+ const POLAR_MARGIN: float = 0.08   # the polar zone's edge wobbles (land.json polar.amp): past this the surface itself is read
+@@ -56,8 +56,8 @@ static func _load() -> void:
+ 		if not (v is float or v is int) or float(v) < 0.0:
+ 			_errors.append("ocean.json: %s is a number, 0 or more" % k)
+ 			return
+-	if float(j.shoreDetail) > 2.0:
+-		_errors.append("ocean.json: shoreDetail is at most 2 (over that the roughness can put land under water)")
++	if float(j.roughnessFloor) > 100.0:
++		_errors.append("ocean.json: roughnessFloor is at most 100 units")
+ 		return
+ 	if float(j.footSlope) > 1.0:
+ 		_errors.append("ocean.json: footSlope is at most 1 (45 degrees)")
+@@ -91,12 +91,13 @@ static func setOn(v: bool) -> void:
+ 
+ 
+ ## TWO EDGES OF THE NATURAL GROUND, on a planet with the deep seas only (today's planets keep theirs, to the bit).
+-## How tall the surface roughness is at ground of height h: its own amp, but no more than shoreDetail x h, so a low shore isn't roughened under water (where the deepening made a saw of it).
+-static func detailAmp(P: WorldPlanet.Planet, amp: float, h: float) -> float:
+-	if not P.deepSea:
+-		return amp
+-	var k: float = float(_d.shoreDetail)
+-	return amp if k <= 0.0 else minf(amp, k * maxf(h, 0.0))
++## A land node's height after its surface roughness (rough), its own height being h. Where the roughness would put it under the sea (the deepening made a saw of those), it stands at min(h, roughnessFloor)
++## instead. Every node the roughness left dry keeps it to the bit.
++static func dry(P: WorldPlanet.Planet, rough: float, h: float) -> float:
++	if not P.deepSea or rough >= 0.0 or h < 0.0:
++		return rough
++	var least: float = float(_d.roughnessFloor)
++	return rough if least <= 0.0 else minf(h, least)
+ 
+ 
+ ## A floe or a berg of height ice over ground of height ground: is it laid? Not where it would cut a hole into higher land.
+diff --git a/sim/world/field.gd b/sim/world/field.gd
+index 7a7f7df..7bc696d 100644
+--- a/sim/world/field.gd
++++ b/sim/world/field.gd
+@@ -259,7 +259,8 @@ static func _read(F: Field, d: Array) -> void:
+ 	var bb: int = P.outB
+ 	var c: Dictionary = P.c
+ 	if bb >= WorldPlanet.BIO_PLAINS and bb <= WorldPlanet.BIO_MOUNTAINS:
+-		hh += (WorldPlanet._fbm(P.nm, P.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * WorldDeep.detailAmp(P, c.detailAmp, hh)
++		hh += (WorldPlanet._fbm(P.nm, P.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp
++		hh = WorldDeep.dry(P, hh, P.outH)
+ 	elif bb == WorldPlanet.BIO_ICE_SHEET and hh > 100.0:
+ 		hh += (WorldPlanet._fbm(P.nm, P.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
+ 	_vh = WorldPlanetSize.reliefClamp(hh)   # the detail above is added after the relief cap: never over it
+diff --git a/sim/world/planet.gd b/sim/world/planet.gd
+index 7c1d350..63ec414 100644
+--- a/sim/world/planet.gd
++++ b/sim/world/planet.gd
+@@ -1391,7 +1391,8 @@ static func readColumns(P: Planet, S: Slice, i0: int, i1: int) -> void:
+ 		var h: float = P.outH
+ 		var b: int = P.outB
+ 		if b >= BIO_PLAINS and b <= BIO_MOUNTAINS:
+-			h += (_fbm(P.nm, R, qx, qy, qz, detailScale, detailOct, dseed) - 0.5) * WorldDeep.detailAmp(P, detailAmp, h)
++			h += (_fbm(P.nm, R, qx, qy, qz, detailScale, detailOct, dseed) - 0.5) * detailAmp
++			h = WorldDeep.dry(P, h, P.outH)
+ 		elif b == BIO_ICE_SHEET and h > 100.0:
+ 			h += (_fbm(P.nm, R, qx, qy, qz, detailScale, detailOct, dseed) - 0.5) * detailAmp * detailSheet
+ 		S.heights[i] = WorldPlanetSize.reliefClamp(h)   # the detail above is added after the cap: never over it
+@@ -1622,7 +1623,8 @@ static func farColumn(P: Planet, ring: Dictionary, i: int, z: float) -> Array:
+ 	var h: float = P.outH
+ 	var b: int = P.outB
+ 	if b >= BIO_PLAINS and b <= BIO_MOUNTAINS:
+-		h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * WorldDeep.detailAmp(P, c.detailAmp, h)
++		h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp
++		h = WorldDeep.dry(P, h, P.outH)
+ 	elif b == BIO_ICE_SHEET and h > 100.0:
+ 		h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
+ 	return [h, b]
+@@ -1694,7 +1696,8 @@ static func farField(P: Planet, ring: Dictionary, c0: int, ncols: int, stride: i
+ 			var b: int = P.outB
+ 			if detail:
+ 				if b >= BIO_PLAINS and b <= BIO_MOUNTAINS:
+-					h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), detSeed) - 0.5) * WorldDeep.detailAmp(P, c.detailAmp, h)
++					h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), detSeed) - 0.5) * c.detailAmp
++					h = WorldDeep.dry(P, h, P.outH)
+ 				elif b == BIO_ICE_SHEET and h > 100.0:
+ 					h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), detSeed) - 0.5) * c.detailAmp * c.detailSheet
+ 			hs[di * ncols + ci] = h
+diff --git a/sim/world/tools/deep_check.gd b/sim/world/tools/deep_check.gd
+index cd5ebd5..3b5ee0c 100644
+--- a/sim/world/tools/deep_check.gd
++++ b/sim/world/tools/deep_check.gd
+@@ -51,10 +51,11 @@ static func compare(a: Array, b: Array) -> Array:
+ 	for i in range(a[0].size()):
+ 		var x: float = a[0][i]
+ 		var y: float = b[0][i]
+-		if a[1][i] != b[1][i]:
++		var uncut: bool = a[1][i] == WorldPlanet.BIO_SEA_ICE and y > x   # a floe or berg that stood lower than the ground it was cut into: that ground is back (ocean.json iceSparesLand)
++		if a[1][i] != b[1][i] and not uncut:
+ 			bio += 1
+ 		if x >= 0.0:
+-			if x != y:
++			if x != y and not uncut:
+ 				land += 1
+ 		else:
+ 			if y >= 0.0 or y > x:
+@@ -71,6 +72,7 @@ func _init() -> void:
+ 	ok(WorldDeep.dataErrors().is_empty(), "ocean.json reads: %s" % str(WorldDeep.dataErrors()))
+ 	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/ocean.json"))
+ 	ok(WorldDeep.on() == bool(raw.get("enabled", false)), "the switch in force is the data's (data/biomes/ocean.json enabled: %s)" % str(WorldDeep.on()))
++	WorldFieldCache.enabledOverride = 0   # the coast rows change a number of ocean.json's in memory: no bed from the disk
+ 	WorldPlacesTable.ignore = true   # towns drawn as ever on both sides: the moved table serves only with the change on, and these rows are about the sea bed alone
+ 	WorldDeep.setOn(false)   # the rows compare off with on, whichever way the data stands
+ 	ok(not WorldDeep.on() and WorldDeep.key() == "", "with ocean.json's enabled off (set here): no key")
+@@ -114,7 +116,7 @@ func _init() -> void:
+ 					smallBad += 1
+ 		var again: Array = surf(P, off[s].pts)
+ 		same = same and again[0] == r[0]
+-	ok(tot[0] == 0 and tot[1] == 0, "land to the bit and every biome as before, %d planets x %d points (%d land changed, %d biomes)" % [PLANETS.size(), N, tot[0], tot[1]])
++	ok(tot[0] == 0 and tot[1] == 0, "but where ice was cut into higher ground, land to the bit and every biome as before, %d planets x %d points (%d land changed, %d biomes)" % [PLANETS.size(), N, tot[0], tot[1]])
+ 	ok(tot[2] == 0, "no sea point dried or grew shallower: no coast moves (%d)" % tot[2])
+ 	ok(places == 0, "every place where it was (%d planets differ)" % places)
+ 	ok(smallSeen > 0 and smallBad == 0, "small waters keep their beds: %d points of bodies under %d cells, %d moved" % [smallSeen, int(WorldDeep._d.minCells), smallBad])
+@@ -129,23 +131,47 @@ func _init() -> void:
+ 	for sd in [7, 4, 5, 9]:
+ 		var P = WorldPlanet.make(sd)
+ 		shore[sd] = _shores(P, off[sd].pts, off[sd].read[0])
++		var F0 = WorldField.of(P)
++		for e in shore[sd]:   # today's biome at each, to know ice by
++			WorldField.sample(F0, e[0][0], e[0][1], e[0][2])
++			e.append(F0.ob)
+ 	WorldDeep.setOn(true)
+ 	var inland: int = 0
+ 	var inlandMoved: int = 0
+ 	var out_: int = 0
+ 	var outDeeper: int = 0
+-	for sd in shore:
+-		var F = WorldField.of(WorldPlanet.make(sd))
+-		for e in shore[sd]:
+-			var q: Array = e[0]
+-			WorldField.sample(F, q[0], q[1], q[2])
+-			if e[1] >= 0.0:
+-				inland += 1
+-				inlandMoved += 1 if F.oh != e[1] else 0
+-			else:
+-				out_ += 1
+-				outDeeper += 1 if F.oh < e[1] else 0
+-	ok(inland > 200 and inlandMoved == 0, "no coast moves on the field: %d points within half a body height inland of a shore, %d moved" % [inland, inlandMoved])
++	var roughMoved: int = 0   # moved with the roughness rule on, away from any node it raised
++	var roughNear: int = 0    # ... and by one
++	var caught: bool = false
++	var floor_: float = float(WorldDeep._d.roughnessFloor)
++	for least in [0.0, floor_]:
++		WorldDeep._d.roughnessFloor = least
++		WorldPlanet.forget()
++		WorldField.forget()
++		for sd in shore:
++			var F = WorldField.of(WorldPlanet.make(sd))
++			for e in shore[sd]:
++				var q: Array = e[0]
++				WorldField.sample(F, q[0], q[1], q[2])
++				var y: float = F.oh
++				if e[1] < 0.0:
++					if least == floor_:
++						out_ += 1
++						outDeeper += 1 if y < e[1] else 0
++					continue
++				if least == 0.0:
++					inland += 1
++					inlandMoved += 1 if y != e[1] and not (e[2] == WorldPlanet.BIO_SEA_ICE and y > e[1]) else 0
++					continue
++				if not caught and y == e[1] and not _sunkNear(F, q):
++					caught = true   # (the control: this point moved by a unit would be counted, having no raised node by it)
++				if y != e[1] and not (e[2] == WorldPlanet.BIO_SEA_ICE and y > e[1]):
++					if _sunkNear(F, q):
++						roughNear += 1
++					else:
++						roughMoved += 1
++	ok(inland > 200 and inlandMoved == 0, "no coast moves on the field with the roughness rule off: %d points within half a body height inland of a shore, %d moved" % [inland, inlandMoved])
++	ok(caught and roughMoved == 0, "with it on, a coast point moves only by a node the roughness had sunk: %d moved by one, %d moved without one" % [roughNear, roughMoved])
+ 	ok(outDeeper > 0, "control: the same read does see the change on the water side (%d of %d points deeper)" % [outDeeper, out_])
+ 	# controls: each row above against a rule broken on purpose
+ 	var d: Dictionary = WorldDeep._d
+@@ -173,7 +199,7 @@ func _init() -> void:
+ 	ok(moved > 0, "control: with every body deepened the small-water row would fail (%d points)" % moved)
+ 	var broke: Array = off[PLANETS[0]].read[0].duplicate()
+ 	for i in range(broke.size()):
+-		if broke[i] >= 0.0:
++		if broke[i] >= 0.0 and off[PLANETS[0]].read[1][i] != WorldPlanet.BIO_SEA_ICE:
+ 			broke[i] += 1.0
+ 			break
+ 	ok(compare(off[PLANETS[0]].read, [broke, off[PLANETS[0]].read[1]])[0] == 1, "control: one land point moved by a unit is caught")
+@@ -228,6 +254,30 @@ static func _shores(P, pts: Array, h: PackedFloat64Array) -> Array:
+ 	return out
+ 
+ 
++## Is there, in the point's cell or one beside it, a node (at 32 units) that the generator calls land and its roughness sinks? Read with roughnessFloor at 0.
++static func _sunkNear(F, q: Array) -> bool:
++	WorldField._locate(q[0], q[1], q[2], F.N)
++	var face: int = WorldField._lf
++	var i0: int = int(WorldField._la)
++	var j0: int = int(WorldField._lb)
++	var keep: float = float(WorldDeep._d.roughnessFloor)
++	WorldDeep._d.roughnessFloor = 0.0
++	var found: bool = false
++	for dj in range(-F.sub, 2 * F.sub + 1):
++		for di in range(-F.sub, 2 * F.sub + 1):
++			var d: Array = WorldField.dirOf(face, clampi(i0 * F.sub + di, 0, F.N * F.sub), clampi(j0 * F.sub + dj, 0, F.N * F.sub), F.N * F.sub)
++			WorldPlanet.surfRaw(F.P, d[0], d[1], d[2])
++			var h: float = F.P.outH
++			WorldField._read(F, d)
++			if h >= 0.0 and WorldField._vh < 0.0:
++				found = true
++				break
++		if found:
++			break
++	WorldDeep._d.roughnessFloor = keep
++	return found
++
++
+ static func _noBig(S, p: Array) -> bool:
+ 	var fr: float = (p[1] + 1.0) * 0.5 * float(S.h) - 0.5
+ 	var fk: float = WorldClimate._lon(p[2], p[0]) / SimMathx.TAU * float(S.w) - 0.5
+diff --git a/tools/schemas/biomes-ocean.schema.json b/tools/schemas/biomes-ocean.schema.json
+index f3049c3..5e5e6d1 100644
+--- a/tools/schemas/biomes-ocean.schema.json
++++ b/tools/schemas/biomes-ocean.schema.json
+@@ -20,7 +20,7 @@
+     "reliefOverBh",
+     "footSlope",
+     "footTimes",
+-    "shoreDetail",
++    "roughnessFloor",
+     "iceSparesLand"
+   ],
+   "additionalProperties": false,
+@@ -107,11 +107,11 @@
+       "maximum": 100,
+       "description": "With the foot, the added depth is at most this many times the bed's own depth below fromBh (for an islet the land map misses)."
+     },
+-    "shoreDetail": {
++    "roughnessFloor": {
+       "type": "number",
+       "minimum": 0,
+-      "maximum": 2,
+-      "description": "The surface roughness on land is at most this many times the ground's own height from end to end, so at 2 or less it never puts land under water. 0: the roughness is as before."
++      "maximum": 100,
++      "description": "Where the surface roughness would put a land node under the sea, the node stands at its own height or this many units, whichever is lower. No other node moves. 0: as before."
+     },
+     "iceSparesLand": {
+       "type": "integer",
