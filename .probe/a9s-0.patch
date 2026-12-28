@@ -1,0 +1,254 @@
+diff --git a/qa/godot/qa_planet.gd b/qa/godot/qa_planet.gd
+index 144aba2..d80d288 100644
+--- a/qa/godot/qa_planet.gd
++++ b/qa/godot/qa_planet.gd
+@@ -1,15 +1,19 @@
+ extends RefCounted
+-## A planet for QA's matches (docs/qa/cloud-reports/2026-10-28-gen2-baseline.md): with QA_PLANET set in the environment
+-## (the child Godot processes inherit it), records.gd, masher.gd and players.gd play each match on a planet ring
+-## instead of the hand-made world. Unset, nothing changes and the records are as they were.
+-##   QA_PLANET="gen=2;planets=3,7,11,13,17,19,23,25,37,31;touches=0,1,2,3;cols=2400"   (29 was in it until 2026-10-29: planet 29 at touch 2 has no ring, planet_scan.gd)
++## A planet for QA's matches. Unless told otherwise: GENERATION 3 (the one players get) on the WHOLE ring of the named size, medium when none is named. With QA_PLANET
++## set in the environment (the child Godot processes inherit it), records.gd, masher.gd and players.gd play each match on a planet ring instead of the hand-made world.
++## Unset, nothing changes here: the setup names no planet and the match plays the data's default world.
++##   QA_PLANET="planets=7,4,5,9;touches=3;size=big"
+ ## Seed s plays planet planets[(s-1) % P] at touch touches[((s-1) / P) % T]: every planet and touch is met in turn.
+-## gen is the setup's planetGen (1 or 2); cols the ring's columns (2400, the campaign's ringCols).
++## size=small|medium|big is the setup's planetSize. cols= names a shorter ring (the campaign's is 2400); left out, the ring is the whole planet. gen= is planetGen.
++## stretch=game starts the match where the game starts it (the baked clean stretch, sim/world/starts.gd), when the tree has one for the planet.
++## A one-on-one: the setup says horde false unless the caller's base or horde=1 says otherwise (in Orb's state a setup that says neither is a Pile-On).
++## Until 2026-12-28 the defaults were gen=2 and cols=2400; a reading made then is repeated only by naming both (every committed one does).
+ 
+ 
+ ## Set by fellBack() when a planet match's slice failed (the first message); the runners quit with exit code 3 on it, so a batch never goes on to play the hand-made world
+ ## as if it were a ring (World's W7 found planet 29 at touch 2 doing it: 120 structures, the mean lifted by about 1).
+ static var failed: String = ""
++static var _said: bool = false   # the first line of a run says which planet it plays
+ 
+ 
+ ## True when QA_PLANET is set and the match S just built has no planet world (the slice failed and newMatch fell back to the hand-made world, which leaves S.planetCols empty).
+@@ -29,10 +33,13 @@ static func setup(seed: int, base: Dictionary = {}) -> Dictionary:
+ 	var spec: String = OS.get_environment("QA_PLANET")
+ 	if spec == "":
+ 		return base
+-	var gen: int = 2
++	var gen: int = 3
+ 	var planets: Array = [7]
+ 	var touches: Array = [0]
+-	var cols: int = 2400
++	var cols: int = 0   # 0: no arena key, the whole ring
++	var size: String = ""
++	var horde: int = -1
++	var stretch: String = ""
+ 	var swing: String = ""   # swing=off|slow|full sets the match's swing motion (setup.swing); empty leaves the data's
+ 	var civilians: bool = true   # civilians=0 sets setup.civilians false: World's civilians-removed switch, a run with every person removed (RL-244)
+ 	var power: int = -1   # power=1|0 sets setup.power: the one energy model on or off for the match, as the page does (-1 leaves the data's switch)
+@@ -47,6 +54,12 @@ static func setup(seed: int, base: Dictionary = {}) -> Dictionary:
+ 				gen = int(kv[1])
+ 			"cols":
+ 				cols = int(kv[1])
++			"size":
++				size = kv[1].strip_edges()
++			"stretch":
++				stretch = kv[1].strip_edges()
++			"horde":
++				horde = 0 if kv[1].strip_edges() == "0" else 1
+ 			"swing":
+ 				swing = kv[1].strip_edges()
+ 			"civilians":
+@@ -65,7 +78,14 @@ static func setup(seed: int, base: Dictionary = {}) -> Dictionary:
+ 	var out: Dictionary = base.duplicate(true)
+ 	out["planet"] = int(planets[i % planets.size()])
+ 	out["touch"] = int(touches[(i / planets.size()) % touches.size()])
+-	out["arena"] = {"cols": cols}
++	if cols > 0:
++		out["arena"] = {"cols": cols}
++	if size != "":
++		out["planetSize"] = size
++	if horde >= 0:
++		out["horde"] = horde == 1
++	elif not out.has("horde"):
++		out["horde"] = false
+ 	out["planetGen"] = gen
+ 	out["intro"] = false
+ 	if swing != "":
+@@ -78,4 +98,11 @@ static func setup(seed: int, base: Dictionary = {}) -> Dictionary:
+ 		out["travel"] = travel
+ 	if level != "":
+ 		out["aiLevel"] = level
++	if stretch == "game" and ResourceLoader.exists("res://sim/world/starts.gd"):
++		var st: Dictionary = load("res://sim/world/starts.gd").baked(out)
++		if not st.is_empty():
++			out["arena"] = st.arena
++	if not _said:
++		_said = true
++		print("QA_PLANET: generation %d, size %s, ring %s, planets %s, touches %s" % [gen, size if size != "" else "medium (the data's)", str(cols) + " columns" if cols > 0 else "whole", str(planets), str(touches)])
+ 	return out
+diff --git b/qa/pending/alpha-balance/figures.mjs b/qa/pending/alpha-balance/figures.mjs
+new file mode 100644
+index 0000000..798b614
+--- /dev/null
++++ b/qa/pending/alpha-balance/figures.mjs
+@@ -0,0 +1,103 @@
++#!/usr/bin/env node
++// The alpha's balance figures on medium and big planets (README.md in this folder). Probe only, not for main.
++//   node figures.mjs --lines <records.json> ...   one "DUEL ..." line a match, for the job's log
++//   node figures.mjs <log files or folders> ...   the figures, and medium against big with the thresholds below
++import { readFileSync, readdirSync, statSync } from 'node:fs';
++import { join } from 'node:path';
++
++const SIZE_OF = { 4800: 'medium', 9600: 'big' };
++const PILE_POINTS = 5, SECONDS = 30, LINE = 300, SHARE_POINTS = 7;   // stated before any run
++
++const args = process.argv.slice(2);
++if (!args.length) { console.error('usage: node figures.mjs [--lines] <file or folder> ...'); process.exit(2); }
++
++if (args[0] === '--lines') {
++  for (const f of args.slice(1)) {
++    for (const r of JSON.parse(readFileSync(f, 'utf8'))) {
++      const g = r.ring || {};
++      console.log(`DUEL planet=${g.planet} size=${SIZE_OF[g.cols] || g.cols} gen=${g.gen} arm=${r.arm} seed=${r.seed} seconds=${Number(r.koAt).toFixed(1)} winner=${r.winner} wallCapped=${r.wallCapped ? 1 : 0}`);
++    }
++  }
++  process.exit(0);
++}
++
++const files = [];
++const walk = p => { if (statSync(p).isDirectory()) for (const n of readdirSync(p)) walk(join(p, n)); else files.push(p); };
++args.forEach(walk);
++
++const duels = new Map(), runs = new Map();   // keyed, so a log read twice counts once
++let unfinished = 0;
++for (const f of files) {
++  let players = 0, setting = '', world = null;
++  for (const raw of readFileSync(f, 'utf8').split(/\r?\n/)) {
++    let m;
++    if ((m = raw.match(/DUEL planet=(\d+) size=(\w+) gen=(\d+) arm=(\S+) seed=(\d+) seconds=([\d.]+) winner=(-?\d+) wallCapped=(\d)/))) {
++      duels.set(`${m[1]} ${m[2]} ${m[4]} ${m[5]}`, { planet: +m[1], size: m[2], gen: +m[3], arm: m[4], seconds: +m[6], winner: +m[7], capped: m[8] === '1' });
++    } else if ((m = raw.match(/run by run, (one pad, alone|two pads), Medium: x([\d.]+) to break.*guard from wave (\d+)/))) {
++      players = m[1] === 'two pads' ? 2 : 1;
++      setting = m[2] === '1.50' && m[3] === '2' ? 'harder' : (m[2] === '1.25' && m[3] === '3' ? 'today' : `x${m[2]}g${m[3]}`);
++    } else if ((m = raw.match(/world: generation (\d+), planet (\d+), size (\w+), ring (\d+) of (\d+) columns/))) {
++      world = { gen: +m[1], planet: +m[2], size: m[3], whole: m[4] === m[5] };
++    } else if ((m = raw.match(/\s(\d+) waves, seed (\d+): body lost ([\d.]+)(?: and ([\d.]+))? in 100; waves cleared (\d+)(.*)/))) {
++      if (!world || !players) continue;
++      const lost = [m[3], m[4]].filter(v => v !== undefined).map(Number);
++      const done = !m[6].includes('NOT TO ITS END');
++      if (!done) unfinished++;
++      runs.set(`${players} ${setting} ${m[1]} ${world.size} ${world.planet} ${m[2]}`, { players, setting, waves: +m[1], ...world, lost: lost.reduce((a, b) => a + b, 0) / lost.length });
++    }
++  }
++}
++
++const mean = a => a.reduce((x, y) => x + y, 0) / a.length;
++const variance = a => { const m = mean(a); return a.length > 1 ? a.reduce((x, y) => x + (y - m) ** 2, 0) / (a.length - 1) : 0; };
++const quant = (a, q) => { const s = [...a].sort((x, y) => x - y); const i = (s.length - 1) * q; const l = Math.floor(i); return s[l] + (s[Math.ceil(i)] - s[l]) * (i - l); };
++const badGen = [...duels.values(), ...runs.values()].filter(r => r.gen !== 3).length;
++console.log(`${duels.size} one-on-one matches, ${runs.size} Pile-On runs, from ${files.length} files. Not generation 3: ${badGen}. Pile-On runs that did not reach their end: ${unfinished}.`);
++
++const pileCells = new Map();
++for (const r of runs.values()) {
++  const k = `${r.players}|${r.setting}|${r.waves}`;
++  if (!pileCells.has(k)) pileCells.set(k, []);
++  pileCells.get(k).push(r);
++}
++for (const [k, list] of [...pileCells].sort()) {
++  const [players, setting, waves] = k.split('|');
++  console.log(`\nPILE-ON ${players === '2' ? 'for two' : 'alone'}, ${setting === 'harder' ? 'harder-for-two' : setting === 'today' ? "today's setting" : setting}, ${waves} waves: body each player loses, in 100`);
++  const by = {};
++  for (const size of ['medium', 'big']) {
++    const a = list.filter(r => r.size === size);
++    if (!a.length) { console.log(`  ${size}: no runs`); continue; }
++    const v = a.map(r => r.lost);
++    by[size] = v;
++    const planets = [...new Set(a.map(r => r.planet))].sort((x, y) => x - y).map(p => { const q = a.filter(r => r.planet === p).map(r => r.lost); return `p${p} ${mean(q).toFixed(1)} (${q.length})`; });
++    console.log(`  ${size}: ${mean(v).toFixed(1)} over ${v.length} runs (least ${Math.min(...v).toFixed(1)}, most ${Math.max(...v).toFixed(1)}); ${planets.join(', ')}`);
++  }
++  if (by.medium && by.big) {
++    const d = mean(by.big) - mean(by.medium), se = Math.sqrt(variance(by.big) / by.big.length + variance(by.medium) / by.medium.length);
++    console.log(`  big minus medium ${d.toFixed(1)} (standard error ${se.toFixed(1)}): ${Math.abs(d) > PILE_POINTS && Math.abs(d) > 2 * se ? 'DIFFERENT' : 'not different'} (bar: over ${PILE_POINTS} and over two standard errors)`);
++    if (players === '2' && setting === 'harder') console.log(`  Game Design's band for two, 25 to 40: medium ${mean(by.medium) >= 25 && mean(by.medium) <= 40 ? 'inside' : 'OUTSIDE'}, big ${mean(by.big) >= 25 && mean(by.big) <= 40 ? 'inside' : 'OUTSIDE'}`);
++  }
++}
++
++if (duels.size) {
++  console.log('\nONE ON ONE, the computer at medium on both sides');
++  const by = {};
++  for (const size of ['medium', 'big']) {
++    const a = [...duels.values()].filter(r => r.size === size);
++    if (!a.length) { console.log(`  ${size}: no matches`); continue; }
++    const secs = a.map(r => r.seconds), won = a.filter(r => r.winner >= 0);
++    const share = won.filter(r => r.winner === 0).length / Math.max(1, won.length);
++    by[size] = { med: quant(secs, 0.5), share, n: won.length };
++    console.log(`  ${size}: ${a.length} matches; length median ${quant(secs, 0.5).toFixed(0)} s, p10 ${quant(secs, 0.1).toFixed(0)}, p90 ${quant(secs, 0.9).toFixed(0)}, under five minutes ${(100 * secs.filter(s => s < LINE).length / secs.length).toFixed(0)} in 100; no winner ${a.length - won.length}, cut off by the clock of this PC ${a.filter(r => r.capped).length}`);
++    console.log(`    first slot wins ${(100 * share).toFixed(1)} in 100 of ${won.length}` + [...new Set(a.map(r => r.arm))].sort().map(arm => { const w = won.filter(r => r.arm === arm); return `; ${arm} ${(100 * w.filter(r => r.winner === 0).length / Math.max(1, w.length)).toFixed(1)} of ${w.length}`; }).join(''));
++    console.log('    by planet: ' + [...new Set(a.map(r => r.planet))].sort((x, y) => x - y).map(p => { const q = a.filter(r => r.planet === p); const w = q.filter(r => r.winner >= 0); return `p${p} ${quant(q.map(r => r.seconds), 0.5).toFixed(0)} s, first slot ${(100 * w.filter(r => r.winner === 0).length / Math.max(1, w.length)).toFixed(0)} (${q.length})`; }).join('; '));
++  }
++  if (by.medium && by.big) {
++    const dm = by.big.med - by.medium.med;
++    const crosses = (by.big.med >= LINE) !== (by.medium.med >= LINE);
++    console.log(`  length: big minus medium ${dm.toFixed(0)} s: ${Math.abs(dm) > SECONDS || crosses ? 'DIFFERENT' : 'not different'} (bar: over ${SECONDS} s, or only one of them reaching the five-minute line)`);
++    const ds = 100 * (by.big.share - by.medium.share);
++    const se = 100 * Math.sqrt(by.big.share * (1 - by.big.share) / by.big.n + by.medium.share * (1 - by.medium.share) / by.medium.n);
++    console.log(`  first slot: big minus medium ${ds.toFixed(1)} points (standard error ${se.toFixed(1)}): ${Math.abs(ds) > SHARE_POINTS && Math.abs(ds) > 2 * se ? 'DIFFERENT' : 'not different'} (bar: over ${SHARE_POINTS} points and over two standard errors)`);
++  }
++}
+diff --git a/sim/director/tools/finish_count.gd b/sim/director/tools/finish_count.gd
+index 13f4f2a..6687a7e 100644
+--- a/sim/director/tools/finish_count.gd
++++ b/sim/director/tools/finish_count.gd
+@@ -17,6 +17,11 @@ const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700
+ var _alone: bool = false
+ var _run: int = 0   # --waves: how many waves this run has (0: the data's own, for --ticks)
+ const HABITS: Array = ["rest", "toward", "aims"]
++# QA's probe (qa/pending/alpha-balance), not for main: --planet=N --size=medium|big --touch=3 play the runs on that planet, from the game's own start.
++var _planet: int = 0
++var _size: String = "big"
++var _touch: int = 3
++var _wrong: bool = false
+ 
+ 
+ func _init() -> void:
+@@ -33,6 +38,12 @@ func _init() -> void:
+ 			which = [1] if a.substr(7) == "on" else [0]
+ 		elif a == "--alone":
+ 			_alone = true
++		elif a.begins_with("--planet="):
++			_planet = int(a.substr(9))
++		elif a.begins_with("--size="):
++			_size = a.substr(7)
++		elif a.begins_with("--touch="):
++			_touch = int(a.substr(8))
+ 		elif a.begins_with("--waves="):
+ 			runs = Array(a.substr(8).split(",")).map(func(q): return int(q))
+ 		elif a == "--before":
+@@ -146,13 +157,28 @@ func _runs(seeds: Array, runs: Array) -> int:
+ 	DirFinish.force = -1
+ 	DirHorde.setChargeForce(-1)
+ 	DirBeamMove.setStrikeForce(-1)
++	if _wrong:
++		print("FINISH COUNT: a run was not on the planet asked for, so these figures are void")
++		return 1
+ 	print("FINISH COUNT: the runs are counted")
+ 	return 0
+ 
+ 
+ func _match(sd: int, ticks: int, T: Dictionary) -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}.merged({"waves": _run, "aiLevel": "medium"} if _run > 0 else {}))
++	var su: Dictionary = {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}.merged({"waves": _run, "aiLevel": "medium"} if _run > 0 else {})
++	if _planet > 0:
++		su.merge({"planet": _planet, "planetSize": _size, "planetGen": 3, "touch": _touch}, true)
++		var st: Dictionary = WorldStarts.baked(su)
++		if not st.is_empty():
++			su["arena"] = st.arena
++	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, su)
++	if _planet > 0:
++		var w: Dictionary = WorldDefault.describe(S)
++		var got: String = WorldPlanetSize.nameOfCols(SimConst.PLANET_NC)
++		print("  world: generation %d, planet %d, size %s, ring %d of %d columns, start %s" % [int(S.planetGen), int(w.planet), got, int(S.arenaCols), SimConst.PLANET_NC, "the game's" if su.has("arena") else "none"])
++		if int(S.planetGen) != 3 or int(w.planet) != _planet or got != _size:
++			_wrong = true
+ 	var houses: int = 0
+ 	for b in S.buildings:
+ 		houses += 1 if b.alive else 0
