@@ -1,0 +1,99 @@
+diff --git a/render/tools/line_cost_probe.gd b/render/tools/line_cost_probe.gd
+new file mode 100644
+index 000000000..2b470b369
+--- /dev/null
++++ b/render/tools/line_cost_probe.gd
+@@ -0,0 +1,93 @@
++extends SceneTree
++## What the near ground's line costs while the planet turns: today's sight line and the ramp (RenderNearRamp), in the same turn, on the same machine, in one run. A reading: it can't fail, and it changes nothing.
++## Today's line is read inside the frame, so the probe has it read once more after the frame, alike, and times that. The ramp times itself.
++##   godot --headless --path . --script res://render/tools/line_cost_probe.gd [-- --planets=7,4] [--size=big] [--deg=70]
++
++const FRAMES: int = 240
++
++var main: Node
++var tg: RenderTileGround
++var S: SimState
++var planets: Array = [7, 4]
++var size: String = "big"
++var deg: float = 70.0
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(s: String) -> int: return int(s))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++		elif a.begins_with("--deg="):
++			deg = float(a.trim_prefix("--deg="))
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _frame() -> void:
++	main.host.paused = false
++	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	main.frame(1.0 / 60.0)
++
++
++func _start(planet: int) -> void:
++	main.started = true
++	main.start_match(4, {"p1": true, "p2": true}, {"planet": planet, "planetSize": size, "planetGen": 3, "intro": "skip", "horde": false})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	for k in range(180):
++		_frame()
++	tg = main.pane._tiles
++
++
++## The same line read again as the frame has just read it: microseconds.
++func _today() -> int:
++	var t0: int = Time.get_ticks_usec()
++	tg._profile(S, main.pane.view_cam_x, tg._prof_w, tg._turn_u if tg._turn else NAN)
++	return Time.get_ticks_usec() - t0
++
++
++func _say(what: String, us: Array) -> void:
++	if us.is_empty():
++		print("   %s: nothing timed" % what)
++		return
++	us.sort()
++	var sum: int = 0
++	for v in us:
++		sum += int(v)
++	print("   %s: %.2f ms a frame on average, %.2f in the middle, %.2f for one in twenty, %.2f at most, over %d frames" % [what, sum / 1000.0 / us.size(), us[us.size() / 2] / 1000.0, us[us.size() * 19 / 20] / 1000.0,
++			us[-1] / 1000.0, us.size()])
++
++
++func _run() -> void:
++	await process_frame
++	var t0: int = Time.get_ticks_usec()
++	var sum: float = 0.0
++	for k in range(1000000):
++		sum += sin(float(k))
++	print("LINE COST, a fixed sum on this machine: %.0f ms (%.3f)" % [(Time.get_ticks_usec() - t0) / 1000.0, sum])
++	for planet in planets:
++		for ramped in [false, true]:
++			RenderNearRamp.on = ramped
++			_start(planet)
++			print("LINE COST, planet %d %s (%s ground, %.0f round), a turn of %.0f degrees, %s" % [planet, size, "the planet's own" if tg.field.field_world else "NOT the planet's own", TAU * tg.field.R, deg,
++					"the ramp" if ramped else "today's sight line"])
++			var asked: bool = SimSwing.ask(S, DirSwing.tipAsk(deg, float(S.fighters[0].x)))
++			var us: Array = []
++			for k in range(FRAMES):
++				_frame()
++				if S.swing != null and S.swing.active:
++					us.append(tg.ramp.usec if ramped and tg.ramp != null else _today())
++				elif not us.is_empty():
++					break
++			if not asked:
++				print("   the match refused the turn")
++			_say("in the turn", us)
++	quit(0)
