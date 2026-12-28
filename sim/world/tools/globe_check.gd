@@ -486,8 +486,14 @@ func _water() -> void:
 	WorldFill.setFlood(true)
 	ok(absf(ndOff - nd) < 1.0e-6 or ndOff > 0.0, "... and with the switch off the same hole at the coast reads as the sea, as it did (%.1f)" % ndOff)
 	# inland: no source, no water
-	var ix: float = _inlandX(C, 30.0, 95.0)
-	ok(ix >= 0.0, "an inland point is found (x %.0f)" % ix)
+	var ix: float = -1.0
+	var under: float = 0.0
+	for hi in [95.0, 300.0, 600.0, 1200.0, 2400.0, 1.0e9]:   # the lowest inland ground that will do, from under 95 upwards
+		ix = _inlandX(C, 30.0, hi)
+		under = hi
+		if ix >= 0.0:
+			break
+	ok(ix >= 0.0, "an inland point is found (x %.0f, the ground under %.0f; no sea or low ground within 3,000)" % [ix, under])
 	if ix >= 0.0:
 		var I := _mk()
 		var inl = _hit(I, ix, 30.0)

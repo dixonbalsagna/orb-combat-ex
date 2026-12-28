@@ -76,9 +76,21 @@ func _anyAngle(S: SimState, A, D, b, force: float, tierF: float) -> bool:
 
 
 ## Sends into nearest-row houses on the camera side of the line (b.z above 0), on planet 3, which has them, inside section 6's allowance (600 units off the line, bent up to 45 degrees): how many left the house's depth between the roof and the street.
+## Houses in front of the line, planet by planet until four have flown (a new planet may have none in reach); what every place flew counts.
 func _frontSends(most: int) -> Dictionary:
 	var out: Dictionary = {"flown": 0, "out": 0, "landed": 0}
-	var play: Dictionary = {"planet": 3, "touch": 3, "planetGen": 3, "power": true, "intro": false, "horde": false}
+	for at in [[3, 3], [7, 3], [4, 3], [5, 3], [9, 3], [3, 1]]:
+		_frontAt(out, most, at[0], at[1])
+		if out.flown >= 4:
+			break
+	return out
+
+
+func _frontAt(out: Dictionary, most: int, planet: int, touch: int) -> void:
+	var fit: int = 0
+	var asked: int = 0
+	var had: int = out.flown
+	var play: Dictionary = {"planet": planet, "touch": touch, "planetGen": 3, "power": true, "intro": false, "horde": false}
 	var S: SimState = SimCore.createSim()
 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, play)
 	var last: float = -1.0e9
@@ -87,11 +99,13 @@ func _frontSends(most: int) -> Dictionary:
 			break
 		if not WorldBrunt.roofTarget(h) or h.z <= 0.0 or h.z - SimBox.halfZ(h) > 600.0 or h.z > WorldBrunt.BR_Z_FRONT or absf(h.x - last) < 600.0:
 			continue
+		fit += 1
 		for tr in [[-650.0, 450.0], [650.0, 450.0], [-450.0, 600.0], [450.0, 600.0], [-650.0, 600.0], [650.0, 600.0]]:
 			var spot: Array = [SimWrap.wrap(h.x + tr[0]), WorldStructures.baseY(S, h) + WorldStructures.curH(h) + tr[1], h.idx]
 			_put(S, spot)   # ask first: only a position with a plan gets a match of its own
 			if WorldBrunt.aimDown(S, S.fighters[0], S.fighters[1], h, SimPower.sendForce(S, S.fighters[0], 1800.0, "koFallback"), 1.0) == null:
 				continue
+			asked += 1
 			var Sf: SimState = SimCore.createSim()
 			SimCore.newMatch(Sf, 7, {"p1": false, "p2": false}, play)
 			_put(Sf, spot)
@@ -131,7 +145,7 @@ func _frontSends(most: int) -> Dictionary:
 			last = h.x
 			break
 	SimCore.dispose(S)
-	return out
+	print("front houses on planet %d touch %d: %d in front of the line within 600, %d with a plan asked, %d flown" % [planet, touch, fit, asked, out.flown - had])
 
 
 ## Bodies and players placed so that every house is outside the box round the player (10 bh aside), though inside the body's own 30 bh reach: no candidate and no plan.

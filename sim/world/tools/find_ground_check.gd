@@ -75,7 +75,7 @@ func _init() -> void:
 		for b in S.buildings:
 			by += 1 if b.alive and absf(SimWrap.sdx(so.x, b.x)) <= WorldBrunt.BR_MAX else 0
 		ok(hi - lo <= 225.0 and by == 0, "  read again: %.0f from lowest to highest, %d buildings in the planner's reach" % [hi - lo, by])
-	var no4: Dictionary = F.soil(S, 0.0, SimWrap.W)
+	var no4: Dictionary = F.soil(S, 0.0, SimConst.W)
 	ok(not no4.ok, "refused: " + no4.why)
 	# what isn't there is refused, and says what came nearest
 	var no1: Dictionary = F.run(S, 23200.0, 1.0, 4500.0, 0.0001)
@@ -86,7 +86,7 @@ func _init() -> void:
 	ok(not no3.ok, "refused: " + no3.why)
 	# and a fits call holds a place to it: the sea is no run
 	var sea_x: float = -1.0
-	for i in range(int(SimWrap.W / 600.0)):
+	for i in range(int(SimConst.W / 600.0)):
 		if WorldTerrain.seaAt(S, 600.0 * float(i)):
 			sea_x = 600.0 * float(i)
 			break
