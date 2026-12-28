@@ -6491,16 +6491,18 @@ func _sp_drawn(a: AnimFighter, f) -> Array:
 
 
 ## Every body that slides lying down (slide_all): the Protagonist performs it too, and with the switch off does not (the control); too slow at its touch to get up in, it braces with no try; a beaten pack body lies
-## flat and then sprawls, with no try and no brace.
+## flat and stays flat, fast or slow, with no try and no brace.
 func _test_slide_all() -> void:
 	var fast: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -3000.0})
 	var off: Dictionary = _sp_run({"on": true, "all": false, "who": 0, "vx": -3000.0})
 	var slow: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -1900.0})
 	var beat: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -3000.0, "hd_phase": 6})
-	var said: String = "slide, every body: fast %s; switch off %s; slow %s; beaten %s" % [str(fast.beats), str(off.beats), str(slow.beats), str(beat.beats)]
+	var crawl: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -1200.0, "hd_phase": 6})
+	var said: String = "slide, every body: fast %s; switch off %s; slow %s; beaten %s; beaten and slow %s" % [str(fast.beats), str(off.beats), str(slow.beats), str(beat.beats), str(crawl.beats)]
 	_expect("flat" in fast.beats and "stand" in fast.beats and "claw" in fast.beats and off.beats.is_empty(), said)
 	_expect("flat" in slow.beats and "claw" in slow.beats and not ("stand" in slow.beats), said)
-	_expect("flat" in beat.beats and not ("stand" in beat.beats) and not ("claw" in beat.beats) and not ("stop" in beat.beats), said)
+	for b in [beat.beats, crawl.beats]:
+		_expect("flat" in b and not ("short" in b) and not ("sprawl" in b) and not ("stand" in b) and not ("claw" in b) and not ("stop" in b), said)
 	print(said)
 
 

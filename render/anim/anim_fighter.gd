@@ -2826,7 +2826,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	var limp_w: float = 0.0 if beaten else _hd_limp
 	var sliding: bool = f.state == "launched" and f.slide > 0.0 and not f.slideFeet and f.embedT <= 0 and limp_w <= 0.001 and S.game.ko == null
 	var sk: Variant = skd_stage if not skd_stage.is_empty() else f.get("skd")   # the skid's ways out (Simulation's state, never written here)
-	var lad: bool = RenderAnim.slide_ladder and sk != null and not bool(sk.get("no"))
+	var lad: bool = RenderAnim.slide_ladder and sk != null and not bool(sk.get("no")) and not beaten
 	var open: bool = lad and bool(sk.get("open"))   # a let-go would get him up
 	var fall_t: int = int(sk.get("fallT")) if lad else 0
 	var stop_t: int = int(sk.get("stopT")) if lad else 0
@@ -2867,13 +2867,13 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 			else:
 				_over_from = -1
 	_sp_fall0 = 0 if fall_t <= 0 else maxi(_sp_fall0, fall_t)
-	var un: bool = RenderAnim.slide_untouched or lad   # the skid nobody answers: no try and no fall (those come with their own event), and the ground moves the body
+	var un: bool = (RenderAnim.slide_untouched or lad) and not beaten   # the skid nobody answers: no try and no fall (those come with their own event), and the ground moves the body
 	if sliding and not _sp_was:   # once a journey: a hop off a crest or a second touch carries on from the beat he was in
 		_sp_dir = 1.0 if f.vx > 0.0 else -1.0
 		_sp_v0 = float(f.slide)
 		_sp_touch = maxf(_sp_touch, _sp_v0)
 		var backwards: bool = _sp_dir * m < 0.0   # he travels behind himself, boots toward the foe: the shapes are drawn for that
-		_sp_beat = ("short" if _sp_v0 < float(C.short_below) else "flat") if backwards else ""
+		_sp_beat = ("short" if _sp_v0 < float(C.short_below) and not beaten else "flat") if backwards else ""
 		_sp_prev = _sp_beat
 		_sp_u = 1.0
 		_sp_bt = S.T
@@ -2912,8 +2912,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 				# (every body) the slide itself says whether there is a try: a beaten body never tries, and one too slow at its touch to get up in goes from flat to the brace
 				var no_try: bool = RenderAnim.slide_all and _sp_v0 < float(C.try_above)
 				if beaten:
-					if on and float(f.slide) < float(C.claw_below) and _sp_gt >= float(C.flat_ticks):
-						next = "sprawl"
+					pass   # it lies: every other shape raises the head of a body that is out cold
 				elif lad:   # hands down on the way to the knee, one movement, the tick he could get up
 					if open and sliding and fall_t <= 0:
 						next = "claw"
