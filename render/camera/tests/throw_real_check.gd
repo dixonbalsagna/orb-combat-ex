@@ -26,9 +26,12 @@ const FORMS := {
 	"over3": [600.0, 1200.0, 3.0, 1.0, 400.0], "over4": [600.0, 1200.0, 4.0, 1.0, 400.0], "under3": [600.0, -1200.0, 3.0, 1.0, 400.0], "under4": [600.0, -1200.0, 4.0, 1.0, 400.0]}
 var on := true
 var trace := false
+var door := true
 var focus := -99
 var want: PackedStringArray = []
 var rows := 0
+var meet_most := 0.0   # how far apart the halves' pictures are while the split is nearly shut, the worst of all throws, of the width
+var meet_at := ""
 var failed := 0
 
 
@@ -53,6 +56,7 @@ func _rig(S: SimState, red: bool, human: int, seat: int) -> SplitRig:
 	r.test_human_slot = human
 	r.net_seat = seat
 	r.throw_wide = on
+	r.door_ease = door
 	r.reset(S, VW, VH)
 	return r
 
@@ -61,6 +65,7 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		on = on and a != "--old"
 		trace = trace or a == "--trace"
+		door = door and a != "--no-door-ease"   # the rows below fail without the ease in the door (SplitRig.door_ease)
 		if a.begins_with("--focus="):
 			focus = int(a.substr(8))
 		if a.begins_with("--want="):
@@ -90,6 +95,7 @@ func _init() -> void:
 			_one("solo", sd, sd % 2, form)
 	if want.is_empty():   # (each mode is asked with the loser level, over and under)
 		ok(thrown.has(0) and thrown.has(1), "either one was thrown, by real struggles won by either")
+	print("throw_real_check: the halves' pictures at most %.4f of the width apart while nearly shut (%s)" % [meet_most, meet_at])
 	print("throw_real_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
 	quit(1 if failed > 0 else 0)
 
@@ -140,7 +146,7 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
 	var toward: int = SimStrikeRead.RIGHT if SimWrap.sdx(xa, xd) >= 0.0 else SimStrikeRead.LEFT
 	var flick := {}
 	var rel := -1
-	var n := {"off": [], "excused": 0, "door": 0, "push": 0, "side": 0, "next": -1, "shot": "", "cuts": 0, "jolt": 0.0, "at": -1, "zin": 0.0, "split": -1, "far": Vector2.ZERO, "small": 9999.0, "under": 0.0, "back": -1, "opens": 0, "part": [], "hop": 0.0, "hop_at": -1}
+	var n := {"off": [], "meet": 0.0, "meet_u": -1, "wide": false, "excused": 0, "door": 0, "push": 0, "side": 0, "next": -1, "shot": "", "cuts": 0, "jolt": 0.0, "at": -1, "zin": 0.0, "split": -1, "far": Vector2.ZERO, "small": 9999.0, "under": 0.0, "back": -1, "opens": 0, "part": [], "hop": 0.0, "hop_at": -1}
 	var loser := -1
 	var was: Array = []
 	var pace := Vector2.ZERO
@@ -309,6 +315,12 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
 		if n.split < 0 and u < 60:
 			zlow = minf(zlow, fr.cam_z[0])
 			n.zin = maxf(n.zin, fr.cam_z[0] / zlow - 1.0)
+		n.wide = n.wide or fr.sep > 0.5
+		if n.wide and fr.sep > 0.001 and fr.sep <= 0.04 and fr.shows(0) and fr.shows(1):   # (nearly shut again: what's either side of the divider should be one picture)
+			var apart: float = Vector2(SimWrap.sdx(fr.cam_x[0], fr.cam_x[1]), fr.cam_y[1] - fr.cam_y[0]).length() * fr.cam_z[0] / VW
+			if apart > float(n.meet):
+				n.meet = apart
+				n.meet_u = u
 		sep0 = fr.sep
 		if trace and (u < 26 or focus >= 0 and u >= focus and u < focus + 40):
 			var ln := "  @%d %s/%s gap %.0f dy %.0f sep %.2f e %.2f want %s move %s far %s slot %d by %.3f,%.3f why %s" % [u, A.state, D.state, SimWrap.sdx(A.x, D.x), D.y - A.y, fr.sep, fr.e, r.split_wanted, r._tw_t >= 0.0, r._tw_far, r._tw_slot, r._tw_by[0], r._tw_by[1], str(r._mode_reasons.slice(-1))]
@@ -340,6 +352,10 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
 	SimCore.dispose(S)
 	var how: String = "%s, Reduce flashing %s: %s" % [tag, "on" if red else "off", "nobody thrown" if loser < 0 else "player %d thrown, %.0f across and %.0f up and down at the most" % [loser + 1, n.far.x, n.far.y]]
 	ok(loser == 1 - win and n.off.is_empty() and n.part.is_empty() and n.push == 0, "%s; somebody not whole on %d ticks%s%s" % [how, n.off.size(), ("" if n.off.is_empty() else " (%s)" % str(n.off).left(60)) + ("" if n.part.is_empty() else ", between two ticks at %s" % str(n.part).left(60)), "" if n.excused == 0 else "; %d more as the simulation dropped a body" % n.excused] + ("" if n.next < 0 else "; the next blow parts them at %d" % n.next) + ("" if n.side == 0 else "; the winner past the side in the close-up on %d" % n.side) + ("" if n.push == 0 else "; NOT WHOLE during the push on %d (from its second second on)" % n.push) + ("" if n.door == 0 else "; in the closing doorway on %d" % n.door))
+	print("  MEET %.4f of the width between the halves' pictures while nearly shut (tick %d)" % [n.meet, n.meet_u])
+	if float(n.meet) > meet_most:
+		meet_most = n.meet
+		meet_at = "%s, player %d" % [form, win]
 	ok(n.opens <= 1 and n.shot == "" and n.cuts == 0 and n.jolt <= JOLT and n.hop <= BETWEEN and late <= RUSH_JOLT and n.zin <= 0.02 and n.under <= 1.0, "... no shot of the thrown one (%s), %d cuts, pace changes by %.3f at the most (tick %d; %.3f as somebody rushes back in), a fighter moves by %.3f in half a tick (at %d), closer by %.0f%% before the split; split at %d, %d opening(s), %.0f px at the release and %.0f at the smallest (at most %.1f under his own size at the release), together at %d" % ["none" if n.shot == "" else n.shot, n.cuts, n.jolt, n.at, late, n.hop, n.hop_at, n.zin * 100.0, n.split, n.opens, minf(px0[0], px0[1]), n.small, n.under, n.back])
 	return loser
 

@@ -9937,12 +9937,16 @@ func _mass_stage(was_cut: bool) -> void:
 			continue
 		var pp: Vector2 = _mp[i]
 		var aim_v: Vector2 = Vector2.ZERO if _ma[i] == null else Vector2(SimWrap.sdx(_ma[i].x, aim.x), aim.y - _ma[i].y)
+		var off_was: float = 0.0 if _ma[i] == null else Vector2(SimWrap.sdx(_ma[i].x, pp.x), pp.y - _ma[i].y).length()
 		_ma[i] = aim
 		_mav[i] = aim_v
 		var want_v: Vector2 = Vector2(SimWrap.sdx(pp.x, aim.x), aim.y - pp.y)
 		var soft: bool = launch_director and not was_cut and ((_pk_mix <= 0.0 and _pk_phase == "") or _pk_phase == "back") and not reduced_motion and not intro_active and _ov_kind == "" and _slam_slot < 0 and not fold_active and (_speed_body(i) or _soft_settling(i, pp, aim, z))
 		if not soft and not on and on_ease and morph and not _own_step(i) and _mass_ease_out(i, pp, aim, aim_v, z, o.z, bool(easing[i])):
 			continue   # (the split started to open or close with the picture off its aim: what it is off eases out)
+		if door_ease and _slam_slot >= 0 and mass and _pk_mix <= 0.0 and not reduced_motion and not intro_active and not was_cut and _ov_kind == "" and not fold_active and not _own_step(i) \
+				and (bool(easing[i]) or off_was > CamParams.SPEED_SETTLED * vw / z) and _mass_ease_out(i, pp, aim, aim_v, z, o.z, bool(easing[i]), maxf(off_was, 0.001)):
+			continue   # (the door on a rush starts while the picture is still catching him: what it is off eases out here too)
 		if not soft and (not on or _own_step(i)):
 			# (a building send, its stage's relay and hand-over move by their own eased step)
 			_mv[i] = want_v
@@ -9977,10 +9981,15 @@ func _mass_stage(was_cut: bool) -> void:
 ## relative to the aim when the stage let go, changes it by at most MASS_ACC a tick and brakes in time to land on the aim, while the aim's own
 ## motion (the blend's, a rush that goes on after the hit-stop) goes through as it is. Once it is back on its aim the stage lets go.
 ## Returns false when there is nothing to ease.
+## The door on a rush (_slam_step) starts when the pair fits the one view: that can be ticks after the rush began, while the soft catch still trails him.
+## The momentum stops there, and the picture landed on its aim in one tick: 0.1015 of the width against 0.094 (throw_real_check, solo3-lost-arms, tick 354). False: as before.
+var door_ease: bool = true
 var _mse: Array = [false, false]                 # a pane's mass offset is easing out (_mass_ease_out)
 var _msv: Array = [Vector2.ZERO, Vector2.ZERO]   # ... and its velocity relative to the aim, units a tick
-func _mass_ease_out(i: int, pp: Vector2, aim: Vector2, aim_v: Vector2, z: float, oz: float, was_easing: bool) -> bool:
+func _mass_ease_out(i: int, pp: Vector2, aim: Vector2, aim_v: Vector2, z: float, oz: float, was_easing: bool, most: float = 0.0) -> bool:   # (most: how far it was off, where the soft catch let it run further than MASS_DEV)
 	var off: Vector2 = Vector2(SimWrap.sdx(aim.x, pp.x), pp.y - aim.y)   # the picture from its aim
+	if most > 0.0:
+		off += aim_v   # (pp is last tick's picture: without the aim's own step in it a fast aim leaves the offset at its limit, and the halves met 40 px apart)
 	var ov: Vector2 = Vector2(_msv[i]) if was_easing else Vector2(_mv[i]) - aim_v   # its velocity relative to the aim (at the start, the mass's own)
 	if off.length() < 0.5 and ov.length() < 0.5:
 		return false
@@ -9992,7 +10001,7 @@ func _mass_ease_out(i: int, pp: Vector2, aim: Vector2, aim_v: Vector2, z: float,
 		dv = dv.normalized() * acc
 	ov += dv
 	off += ov
-	var dmax: float = CamParams.MASS_DEV * vw / z
+	var dmax: float = maxf(CamParams.MASS_DEV * vw / z, most)
 	if off.length() > dmax:
 		off = off.normalized() * dmax   # (never far from the aim, as the stage itself keeps it)
 	var np: Vector2 = Vector2(SimWrap.wrap(aim.x + off.x), aim.y + off.y)
