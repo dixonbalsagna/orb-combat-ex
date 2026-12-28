@@ -1,0 +1,54 @@
+diff --git a/data/biomes/starts.json b/data/biomes/starts.json
+index 772cc13..3d67f6b 100644
+--- a/data/biomes/starts.json
++++ b/data/biomes/starts.json
+@@ -18,7 +18,8 @@
+   "boost": 1.35,
+   "halfFromBH": 20,
+   "throwForce": 24.2,
+-  "ground": "rock"
++  "ground": "rock",
++  "twoEach": false
+  },
+  "any": {
+   "aheadBH": 20,
+diff --git a/sim/world/starts.gd b/sim/world/starts.gd
+index 2e5165c..469bec1 100644
+--- a/sim/world/starts.gd
++++ b/sim/world/starts.gd
+@@ -640,7 +640,8 @@ class Job extends RefCounted:
+ 			if _kind(_on(ring, -patch)) == k and _kind(_on(ring, patch)) == k and not _hidden(_on(ring, -patch)) and not _hidden(_on(ring, patch)) and _stands(ring, _h(q), half):
+ 				var rA: float = minf(_line(ring, half, 1.0), cl[0]) if first_ and cl[0] >= clean else least
+ 				var one: bool = rA >= clean
+-				var two: bool = one and cl[1] >= clean and _line(ring, -half, -1.0) >= clean
++				var each: bool = bool(D.first.get("twoEach", false))   # ruled 28 December: two players ask any.aheadBH clear beyond each (which every spot that stands has), not the long run beyond both
++				var two: bool = each or (one and cl[1] >= clean and _line(ring, -half, -1.0) >= clean)
+ 				var river: float = _river(ring, half) if _pt.wet else -1.0
+ 				if river < 0.0 and _pt.has("off"):   # beside the water with the line running along it
+ 					river = _pt.off
+@@ -650,7 +651,7 @@ class Job extends RefCounted:
+ 					if river >= 0.0:
+ 						best["river"] = river
+ 					_pt.best = best
+-				done_ = done_ or ((two or not first_) and (not _pt.wet or best.has("river")))
++				done_ = done_ or (((one if each else two) or not first_) and (not _pt.wet or best.has("river")))   # (with twoEach the long run is still looked for: a bonus, not a bar)
+ 		else:
+ 			refused += 1
+ 		if done_:
+diff --git a/tools/schemas/biomes-starts.schema.json b/tools/schemas/biomes-starts.schema.json
+index 67ae42d..da1b126 100644
+--- a/tools/schemas/biomes-starts.schema.json
++++ b/tools/schemas/biomes-starts.schema.json
+@@ -168,9 +168,11 @@
+     "boost",
+     "halfFromBH",
+     "throwForce",
+-    "ground"
++    "ground",
++    "twoEach"
+    ],
+    "properties": {
++        "twoEach": { "type": "boolean", "description": "Two players' first fight asks any.aheadBH clear beyond each fighter, not first.aheadBH beyond both." },
+     "aheadBH": {
+      "type": "number",
+      "minimum": 5,
