@@ -213,7 +213,7 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
-# ---- a sent body hits another body (body_hit, staged: Simulation's event is not in this build yet; docs/audio/body-hit.md)
+# ---- a sent body hits another body (Simulation's event body_hit, mostly staged by hand here; docs/audio/body-hit.md)
 
 func _body_hits() -> void:
 	var M: SimState = SimCore.createSim()
@@ -221,7 +221,7 @@ func _body_hits() -> void:
 	M.tick = 100
 	var cm := AudioCues.new(bank)
 	var R: Dictionary = cm.scene.cfg.get("body_hit", {})
-	ok(not R.is_empty() and not bool(R.enabled) and bank.has_sound(String(R.get("sound", ""))), "the body hit has its sound and ships off")
+	ok(not R.is_empty() and bool(R.enabled) and bank.has_sound(String(R.get("sound", ""))), "the thud is on in the data, so the body hits' own switch brings it (no second switch to forget)")
 	var hit := func(spd: float, actor: int = 0, target: int = 1) -> Ev: return ev("body_hit", M.fighters[0].x, {"amount": spd, "actor": float(actor), "target": float(target), "y": M.fighters[0].y})
 	var thuds := func(events: Array, later: int = 100) -> Array:
 		M.tick += later
@@ -230,11 +230,14 @@ func _body_hits() -> void:
 	var fists := func(events: Array) -> int:
 		M.tick += 100
 		return cm.consume(M, events).filter(func(c): return String(c.sound).begins_with("impact.")).size()
+	R["enabled"] = false
 	ok(thuds.call([hit.call(1500.0)]).is_empty() and fists.call([hit.call(1500.0), hurt.call(1, "impact")]) == 1, "switched off: no thud, and the landing damage sounds as it did")
 	R["enabled"] = true
 	var at: Array = [thuds.call([hit.call(600.0)]), thuds.call([hit.call(1500.0)]), thuds.call([hit.call(3500.0)])]
 	var one: bool = at.all(func(a): return a.size() == 1 and a[0].cls == "body.hit")
-	ok(one and at[0][0].gain_db < at[1][0].gain_db - 3.0 and at[1][0].gain_db < at[2][0].gain_db - 1.5 and at[2][0].pitch < at[0][0].pitch - 0.08 and thuds.call([hit.call(250.0)]).is_empty(), "one thud a hit, louder and lower with the closing speed (%s), and nothing when it barely moves" % ", ".join(at.map(func(a): return "%.1f dB x%.2f" % [a[0].gain_db, a[0].pitch] if a.size() > 0 else "-")))
+	ok(one and at[0][0].gain_db < at[1][0].gain_db - 3.0 and at[1][0].gain_db < at[2][0].gain_db - 1.5 and at[2][0].pitch < at[0][0].pitch - 0.08, "one thud a hit, louder and lower with the closing speed (%s)" % ", ".join(at.map(func(a): return "%.1f dB x%.2f" % [a[0].gain_db, a[0].pitch] if a.size() > 0 else "-")))
+	var graze: Array = thuds.call([hit.call(60.0)])
+	ok(graze.size() == 1 and graze[0].gain_db < at[0][0].gain_db - 1.0 and fists.call([hit.call(60.0), hurt.call(1, "impact")]) == 0, "a graze that counted is the quietest thud, never a punch (%s)" % ("%.1f dB" % graze[0].gain_db if graze.size() > 0 else "-"))
 	var crowd: Array = thuds.call([hit.call(900.0, 2), hit.call(1400.0, 3), hit.call(2000.0, 4), hit.call(700.0, 5)])
 	ok(crowd.size() == 2 and crowd[0].gain_db > crowd[1].gain_db, "four in one tick are two, the fastest first (%d)" % crowd.size())
 	var run: Array = [thuds.call([hit.call(1500.0)]), thuds.call([hit.call(1500.0, 0, 2)], 6), thuds.call([hit.call(1500.0, 0, 3)], 6), thuds.call([hit.call(1500.0)], 90)]
@@ -245,7 +248,14 @@ func _body_hits() -> void:
 	var moved: Array = thuds.call([ev("cue", 0.0, {"kind": "horde_carry", "actor": 4.0, "text": "2"}), hit.call(1500.0, 4)], 6)
 	ok(moved.size() == 1 and moved[0].gain_db < run[0][0].gain_db - 1.5, "a pack body that changes slot mid-flight keeps its count")
 	ok(fists.call([hit.call(1500.0), hurt.call(1, "impact")]) == 0 and fists.call([hit.call(1500.0), hurt.call(0, "impact")]) == 1 and fists.call([hit.call(1500.0), hurt.call(1, "light")]) == 1 and fists.call([hurt.call(1, "impact")]) == 1, "the struck body's landing damage that tick makes no fist sound; anyone else's, a blow, and the next tick's do")
-	R["enabled"] = false
+	# the sim's own event and the struck body's damage, as the two arrive
+	M.tick += 100
+	M.out.fx.clear()
+	SimFx.bodyHit(M, 0, 1, M.fighters[1].x, M.fighters[1].y, 0.0, 1200.0, 0, "")
+	SimFx.damage(M, M.fighters[1], M.fighters[0], 12.0, "", "impact", "", false)
+	var real: Array = cm.consume(M, M.out.fx.duplicate())
+	ok(real.filter(func(c): return c.sound == "body.hit").size() == 1 and not real.any(func(c): return String(c.sound).begins_with("impact.")), "the sim's own body_hit: one thud and no punch")
+	M.out.fx.clear()
 	SimCore.dispose(M)
 
 
