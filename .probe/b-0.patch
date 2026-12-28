@@ -1,0 +1,121 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index aac2129..059f0ce 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -9937,12 +9937,16 @@ func _mass_stage(was_cut: bool) -> void:
+ 			continue
+ 		var pp: Vector2 = _mp[i]
+ 		var aim_v: Vector2 = Vector2.ZERO if _ma[i] == null else Vector2(SimWrap.sdx(_ma[i].x, aim.x), aim.y - _ma[i].y)
++		var off_was: float = 0.0 if _ma[i] == null else Vector2(SimWrap.sdx(_ma[i].x, pp.x), pp.y - _ma[i].y).length()
+ 		_ma[i] = aim
+ 		_mav[i] = aim_v
+ 		var want_v: Vector2 = Vector2(SimWrap.sdx(pp.x, aim.x), aim.y - pp.y)
+ 		var soft: bool = launch_director and not was_cut and ((_pk_mix <= 0.0 and _pk_phase == "") or _pk_phase == "back") and not reduced_motion and not intro_active and _ov_kind == "" and _slam_slot < 0 and not fold_active and (_speed_body(i) or _soft_settling(i, pp, aim, z))
+ 		if not soft and not on and on_ease and morph and not _own_step(i) and _mass_ease_out(i, pp, aim, aim_v, z, o.z, bool(easing[i])):
+ 			continue   # (the split started to open or close with the picture off its aim: what it is off eases out)
++		if door_ease and _slam_slot >= 0 and mass and _pk_mix <= 0.0 and not reduced_motion and not intro_active and not was_cut and _ov_kind == "" and not fold_active and not _own_step(i) \
++				and (bool(easing[i]) or off_was > CamParams.SPEED_SETTLED * vw / z) and _mass_ease_out(i, pp, aim, aim_v, z, o.z, bool(easing[i]), maxf(off_was, 0.001)):
++			continue   # (the door on a rush starts while the picture is still catching him: what it is off eases out here too)
+ 		if not soft and (not on or _own_step(i)):
+ 			# (a building send, its stage's relay and hand-over move by their own eased step)
+ 			_mv[i] = want_v
+@@ -9977,10 +9981,15 @@ func _mass_stage(was_cut: bool) -> void:
+ ## relative to the aim when the stage let go, changes it by at most MASS_ACC a tick and brakes in time to land on the aim, while the aim's own
+ ## motion (the blend's, a rush that goes on after the hit-stop) goes through as it is. Once it is back on its aim the stage lets go.
+ ## Returns false when there is nothing to ease.
++## The door on a rush (_slam_step) starts when the pair fits the one view: that can be ticks after the rush began, while the soft catch still trails him.
++## The momentum stops there, and the picture landed on its aim in one tick: 0.1015 of the width against 0.094 (throw_real_check, solo3-lost-arms, tick 354). False: as before.
++var door_ease: bool = true
+ var _mse: Array = [false, false]                 # a pane's mass offset is easing out (_mass_ease_out)
+ var _msv: Array = [Vector2.ZERO, Vector2.ZERO]   # ... and its velocity relative to the aim, units a tick
+-func _mass_ease_out(i: int, pp: Vector2, aim: Vector2, aim_v: Vector2, z: float, oz: float, was_easing: bool) -> bool:
++func _mass_ease_out(i: int, pp: Vector2, aim: Vector2, aim_v: Vector2, z: float, oz: float, was_easing: bool, most: float = 0.0) -> bool:   # (most: how far it was off, where the soft catch let it run further than MASS_DEV)
+ 	var off: Vector2 = Vector2(SimWrap.sdx(aim.x, pp.x), pp.y - aim.y)   # the picture from its aim
++	if most > 0.0:
++		off += aim_v   # (pp is last tick's picture: without the aim's own step in it a fast aim leaves the offset at its limit, and the halves met 40 px apart)
+ 	var ov: Vector2 = Vector2(_msv[i]) if was_easing else Vector2(_mv[i]) - aim_v   # its velocity relative to the aim (at the start, the mass's own)
+ 	if off.length() < 0.5 and ov.length() < 0.5:
+ 		return false
+@@ -9992,7 +10001,7 @@ func _mass_ease_out(i: int, pp: Vector2, aim: Vector2, aim_v: Vector2, z: float,
+ 		dv = dv.normalized() * acc
+ 	ov += dv
+ 	off += ov
+-	var dmax: float = CamParams.MASS_DEV * vw / z
++	var dmax: float = maxf(CamParams.MASS_DEV * vw / z, most)
+ 	if off.length() > dmax:
+ 		off = off.normalized() * dmax   # (never far from the aim, as the stage itself keeps it)
+ 	var np: Vector2 = Vector2(SimWrap.wrap(aim.x + off.x), aim.y + off.y)
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index eecb2de..6b90e2c 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -26,9 +26,12 @@ const FORMS := {
+ 	"over3": [600.0, 1200.0, 3.0, 1.0, 400.0], "over4": [600.0, 1200.0, 4.0, 1.0, 400.0], "under3": [600.0, -1200.0, 3.0, 1.0, 400.0], "under4": [600.0, -1200.0, 4.0, 1.0, 400.0]}
+ var on := true
+ var trace := false
++var door := true
+ var focus := -99
+ var want: PackedStringArray = []
+ var rows := 0
++var meet_most := 0.0   # how far apart the halves' pictures are while the split is nearly shut, the worst of all throws, of the width
++var meet_at := ""
+ var failed := 0
+ 
+ 
+@@ -53,6 +56,7 @@ func _rig(S: SimState, red: bool, human: int, seat: int) -> SplitRig:
+ 	r.test_human_slot = human
+ 	r.net_seat = seat
+ 	r.throw_wide = on
++	r.door_ease = door
+ 	r.reset(S, VW, VH)
+ 	return r
+ 
+@@ -61,6 +65,7 @@ func _init() -> void:
+ 	for a in OS.get_cmdline_user_args():
+ 		on = on and a != "--old"
+ 		trace = trace or a == "--trace"
++		door = door and a != "--no-door-ease"   # the rows below fail without the ease in the door (SplitRig.door_ease)
+ 		if a.begins_with("--focus="):
+ 			focus = int(a.substr(8))
+ 		if a.begins_with("--want="):
+@@ -90,6 +95,7 @@ func _init() -> void:
+ 			_one("solo", sd, sd % 2, form)
+ 	if want.is_empty():   # (each mode is asked with the loser level, over and under)
+ 		ok(thrown.has(0) and thrown.has(1), "either one was thrown, by real struggles won by either")
++	print("throw_real_check: the halves' pictures at most %.4f of the width apart while nearly shut (%s)" % [meet_most, meet_at])
+ 	print("throw_real_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+ 	quit(1 if failed > 0 else 0)
+ 
+@@ -140,7 +146,7 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 	var toward: int = SimStrikeRead.RIGHT if SimWrap.sdx(xa, xd) >= 0.0 else SimStrikeRead.LEFT
+ 	var flick := {}
+ 	var rel := -1
+-	var n := {"off": [], "excused": 0, "door": 0, "push": 0, "side": 0, "next": -1, "shot": "", "cuts": 0, "jolt": 0.0, "at": -1, "zin": 0.0, "split": -1, "far": Vector2.ZERO, "small": 9999.0, "under": 0.0, "back": -1, "opens": 0, "part": [], "hop": 0.0, "hop_at": -1}
++	var n := {"off": [], "meet": 0.0, "meet_u": -1, "wide": false, "excused": 0, "door": 0, "push": 0, "side": 0, "next": -1, "shot": "", "cuts": 0, "jolt": 0.0, "at": -1, "zin": 0.0, "split": -1, "far": Vector2.ZERO, "small": 9999.0, "under": 0.0, "back": -1, "opens": 0, "part": [], "hop": 0.0, "hop_at": -1}
+ 	var loser := -1
+ 	var was: Array = []
+ 	var pace := Vector2.ZERO
+@@ -309,6 +315,12 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 		if n.split < 0 and u < 60:
+ 			zlow = minf(zlow, fr.cam_z[0])
+ 			n.zin = maxf(n.zin, fr.cam_z[0] / zlow - 1.0)
++		n.wide = n.wide or fr.sep > 0.5
++		if n.wide and fr.sep > 0.001 and fr.sep <= 0.04 and fr.shows(0) and fr.shows(1):   # (nearly shut again: what's either side of the divider should be one picture)
++			var apart: float = Vector2(SimWrap.sdx(fr.cam_x[0], fr.cam_x[1]), fr.cam_y[1] - fr.cam_y[0]).length() * fr.cam_z[0] / VW
++			if apart > float(n.meet):
++				n.meet = apart
++				n.meet_u = u
+ 		sep0 = fr.sep
+ 		if trace and (u < 26 or focus >= 0 and u >= focus and u < focus + 40):
+ 			var ln := "  @%d %s/%s gap %.0f dy %.0f sep %.2f e %.2f want %s move %s far %s slot %d by %.3f,%.3f why %s" % [u, A.state, D.state, SimWrap.sdx(A.x, D.x), D.y - A.y, fr.sep, fr.e, r.split_wanted, r._tw_t >= 0.0, r._tw_far, r._tw_slot, r._tw_by[0], r._tw_by[1], str(r._mode_reasons.slice(-1))]
+@@ -340,6 +352,10 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 	SimCore.dispose(S)
+ 	var how: String = "%s, Reduce flashing %s: %s" % [tag, "on" if red else "off", "nobody thrown" if loser < 0 else "player %d thrown, %.0f across and %.0f up and down at the most" % [loser + 1, n.far.x, n.far.y]]
+ 	ok(loser == 1 - win and n.off.is_empty() and n.part.is_empty() and n.push == 0, "%s; somebody not whole on %d ticks%s%s" % [how, n.off.size(), ("" if n.off.is_empty() else " (%s)" % str(n.off).left(60)) + ("" if n.part.is_empty() else ", between two ticks at %s" % str(n.part).left(60)), "" if n.excused == 0 else "; %d more as the simulation dropped a body" % n.excused] + ("" if n.next < 0 else "; the next blow parts them at %d" % n.next) + ("" if n.side == 0 else "; the winner past the side in the close-up on %d" % n.side) + ("" if n.push == 0 else "; NOT WHOLE during the push on %d (from its second second on)" % n.push) + ("" if n.door == 0 else "; in the closing doorway on %d" % n.door))
++	print("  MEET %.4f of the width between the halves' pictures while nearly shut (tick %d)" % [n.meet, n.meet_u])
++	if float(n.meet) > meet_most:
++		meet_most = n.meet
++		meet_at = "%s, player %d" % [form, win]
+ 	ok(n.opens <= 1 and n.shot == "" and n.cuts == 0 and n.jolt <= JOLT and n.hop <= BETWEEN and late <= RUSH_JOLT and n.zin <= 0.02 and n.under <= 1.0, "... no shot of the thrown one (%s), %d cuts, pace changes by %.3f at the most (tick %d; %.3f as somebody rushes back in), a fighter moves by %.3f in half a tick (at %d), closer by %.0f%% before the split; split at %d, %d opening(s), %.0f px at the release and %.0f at the smallest (at most %.1f under his own size at the release), together at %d" % ["none" if n.shot == "" else n.shot, n.cuts, n.jolt, n.at, late, n.hop, n.hop_at, n.zin * 100.0, n.split, n.opens, minf(px0[0], px0[1]), n.small, n.under, n.back])
+ 	return loser
+ 
