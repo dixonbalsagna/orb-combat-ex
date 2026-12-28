@@ -319868,6 +319868,22 @@
       }
     },
     {
+      "id": "render-ground-store-enabled-required",
+      "schema": "render-ground-store.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/enabled"
+          ],
+          "file": "data/render/ground-store.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
       "id": "render-ground-store-enabled-type",
       "schema": "render-ground-store.schema.json",
       "mutate": [
@@ -319897,6 +319913,22 @@
       "expect": {
         "rule": "additionalProperties",
         "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-ground-strip-enabled-required",
+      "schema": "render-ground-strip.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/enabled"
+          ],
+          "file": "data/render/ground-strip.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
       }
     },
     {

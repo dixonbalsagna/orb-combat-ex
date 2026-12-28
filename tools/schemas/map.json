@@ -456,6 +456,14 @@
       "schema": "render-plough.schema.json"
     },
     {
+      "match": "data/render/ground-store.json",
+      "schema": "render-ground-store.schema.json"
+    },
+    {
+      "match": "data/render/ground-strip.json",
+      "schema": "render-ground-strip.schema.json"
+    },
+    {
       "match": "data/render/slide-heap.json",
       "schema": "render-slide-heap.schema.json"
     },
