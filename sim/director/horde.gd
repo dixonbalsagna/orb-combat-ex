@@ -1568,7 +1568,7 @@ static func _throw(S: SimState, A, w: int, pf: int = -1, pl: int = -1, dir: int 
 		k = DirFinish.keeps(S, A, w, _tg(A, T_KDIR), _tg(A, T_CL) - 1 if chargeOn() and _releasing else -1) if DirFinish.on(S) else -1   # section 2a: aiming a finish never changes whom it hits
 		if k < 0:
 			k = _choose(S, A, lungeReach(S), sx, sy, right)
-		if k < 0 and not right and holdOn():
+		if k < 0 and not right and holdOn() and (not hasTarget(A) or _live(S, A) or _keptBroken(S, A) or turnsForTests):   # (never after the seat's own smash on its way: the same ruling)
 			_ts(A, T_HOLD, S.tick + 1)   # a face press that found nobody to hit: held on, it may fly (_holdStep); a right-stick strike's hold is its charge
 			_ts(A, T_HT, S.horde.mark[S.fighters.find(A)] + 1 if hasTarget(A) else 0)
 			_ts(A, T_GO, 0)
@@ -2069,6 +2069,7 @@ static func setPieces() -> Array:
 	return DirLaunch.data().get("setPieces", [])
 
 
+static var turnsForTests: bool = false   # tests only: a press whose target is a smash on its way turns to the nearest body, as before 28 December (horde_check T13's control)
 static var setPieceBlind: bool = false   # tests only: a smash is caught as any launch, as before the ruling (set_piece_check's negative control)
 
 
@@ -2183,6 +2184,8 @@ static func _choose(S: SimState, A, reach: float, sx: float, sy: float, right: b
 	if n >= 0:
 		_setTarget(S, A, n, "press")   # nobody to a target: the press took one
 		return n
+	if hasTarget(A) and not turnsForTests:
+		return -1   # its target is a smash on its way, or fell this tick: a swing at the air, the target kept (rulings-2026-12-21 section 2, point 1). Turning to somebody here made them the target, unsaid
 	var m: int = _nearestPack(S, A)
 	if holdOn() and SimDetMath.hypot(sx, sy) > float(c.stickPast):
 		var q: int = _pointed(S, A, float(c.leashBh) * DirBands.BH, sx, sy)[1]   # hold to go's far cone (Game Design, 2026-12-09): only a press that found nobody to hit; the hold then takes it
