@@ -1430,6 +1430,9 @@ jobs:
       - name: "HUD check, in Orb's state (every row sets the switch it is about; UI; 8 to 11 min)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/hud_check.gd'
+      - name: "Player two changes fighter with a second pad, then a rematch, on one PC and on two (UI; about 3 min)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/two_pads_card_check.gd'
 
   # A sixth job for Orb's full state (2026-12-15): orb-state-c and orb-state-d ran over their 30 minutes (up to 36 and 33), so the longest check of each moved here. Nothing was dropped.
   orb-state-f:
