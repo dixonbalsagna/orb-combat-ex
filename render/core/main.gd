@@ -586,7 +586,8 @@ func _match_setup(seed: int = 0) -> Dictionary:
 		plain.merge(_slots_part())
 		plain.merge(_ai_part())
 		if _mode_picked:
-			plain.merge(host.hub.push_part(_dev_next))
+			if host != null:   # a check that asks main for its setup without the scene has no host, so no saved setting (match_setup_check.gd)
+				plain.merge(host.hub.push_part(_dev_next))
 			plain.merge(_horde_part())
 			plain.merge(_waves_part())
 			plain.merge(_pace_part())
