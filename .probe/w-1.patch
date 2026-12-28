@@ -1,0 +1,42 @@
+diff --git a/sim/director/tools/zz_off.gd b/sim/director/tools/zz_off.gd
+new file mode 100644
+index 000000000..163e85566
+--- /dev/null
++++ b/sim/director/tools/zz_off.gd
+@@ -0,0 +1,36 @@
++extends SceneTree
++## With the switch off, is it the branch's own game to the bit? Prints hashes; run on both trees and compared.
++func _init() -> void:
++	SimInputData.load_and_apply()
++	for bt in [-1, 1]:
++		DirBeamSpace.setForce(bt)
++		for m in [["default", 1], ["swap", 3], ["mirror-hero", 6]]:
++			var g: Dictionary = SimGolden.goldenRun(m[0], m[1], null, 9000, {})
++			print("OFF trial %d %s seed %d: %s" % [bt, m[0], m[1], str(g).md5_text()])
++		for sd in range(1, 21):
++			DirAI.level = ["easy", "medium", "hard"][sd % 3]
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, sd, {"p1": true, "p2": true}, {"intro": false, "v2": [true, true], "horde": false})
++			for _k in range(30):
++				SimCore.step(S, null)
++			var A = S.fighters[0]
++			var D = S.fighters[1]
++			D.x = SimWrap.wrap(A.x + 300.0 * float(1 + sd % 5))
++			A.y = maxf(WorldTerrain.groundY(S, A.x, A.z), WorldTerrain.groundY(S, D.x, D.z)) + 120.0 * float(sd % 6)
++			D.y = A.y
++			for f in S.fighters:
++				f.ki = 100.0
++				f.state = "locked"
++			var ex = DirExchange.newEx(A, D, "sig")
++			DirExchange.install(S, ex)
++			DirBeam.startClash(S, ex, "", 0.0)
++			var fx: String = ""
++			for _t in range(600):
++				SimCore.step(S, null)
++				for e in S.out.fx:
++					fx += String(e.type) + (String(e.kind) + String(e.text) + String(e.source) if e.type == "cue" else "")
++				S.out.fx.clear()
++				S.out.feed.clear()
++			print("OFF trial %d struggle %d: %s %s" % [bt, sd, str(SimHash.stateHash(S)).md5_text(), fx.md5_text()])
++			SimCore.dispose(S)
++	quit(0)

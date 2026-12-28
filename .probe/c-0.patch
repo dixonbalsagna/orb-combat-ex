@@ -1,0 +1,2285 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 391b0449c..b5fd65bda 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -620,6 +620,8 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/power_check.gd -- --negative-control'
+       - name: 'Press check (Game Design press-decides: a held B and a stance circle, the stops and the prices, the one rule for B, the steal, two runs one hash)'
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/press_decides_check.gd'
++      - name: 'Struggle burst check (behind its switch: a beam struggle that ends on time goes off at the point and throws them, the winner on his feet and free, a tie both; the same winners at the same price; two runs one hash)'
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/struggle_burst_check.gd'
+       - name: Rec check (the ground's records and water by the coarse grid against every big record scanned, the place table against the plain walk; Simulation places-records)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/rec_check.gd'
+       - name: Rec check, negative control (an emptied coarse grid must be seen)
+diff --git a/data/director/interrupts.json b/data/director/interrupts.json
+index 0483a6cff..9355dca3e 100644
+--- a/data/director/interrupts.json
++++ b/data/director/interrupts.json
+@@ -291,7 +291,7 @@
+     },
+     "_note": "The stances on a blow (docs/design/pad-first-press.md; sim/director/stance.gd). LB + X, the check: the guard stays up through it. LB + Y, the push: he's shoved back pushBh. LT + X, the step strike: the attacker comes out stepPastBh beyond him. First values."
+   },
+-  "beamStruggle": {"enabled": true, "endEvent": false, "pulseTicks": 20, "pulses": 15, "surgeTicks": 4, "sharpTicks": 2, "surge": 0.10, "sharp": 0.15, "comebackZone": 0.25, "comebackMul": 1.5, "headPerPoint": 0.005, "headMax": 0.15, "drawBand": 0.10, "aiHit": {"easy": 0.40, "medium": 0.65, "hard": 0.85}, "aiOffsets": [-4, -3, 3, 4], "overwhelm": {"winnerBeam": 1.0, "ownBeam": 0.5, "stickUy": 0.25}, "detonate": {"otherBeam": 0.25}, "timeLoss": {"share": 0.5}, "pushMode": {"enabled": true, "default": "stick", "values": ["stick", "face"], "reserved": ["third"], "perPlayer": true, "_note": "What a player presses to push (playable-build.md section 3), his own option, carried in the match setup per slot (setup.pushMode: a list by slot, or one word for all). stick: a flick of the right stick toward the rival on the beat pushes, away lets go, and the face buttons do nothing. face: X, Y or B, and A lets go, as below. The same window and push for both. third is reserved. enabled false: face for everyone, as before."}, "_note": "The beam struggle as a tug of war on the pulse (rule-of-cool.md section 2, 2026-10-16; energy-overhaul.md section 9; sim/director/beam.gd). The meeting point starts in the middle, moved toward the weaker side by state: headPerPoint of the line for each point of power (tier x 10, ki x 0.35, menace, flow), headMax at most. Every pulseTicks a pulse, pulses of them. X, Y or B within surgeTicks of a pulse is a surge, the point moving surge of the line toward the rival (sharp within sharpTicks). A press off the pulse, or a second press in a window, is a stray: it moves nothing and voids his next surge. Within comebackZone of his own hands a surge is times comebackMul. A on the pulse lets go: the rival's beam carries on past him, and he takes timeLoss.share of it with no launch; A off the pulse: he is caught and overwhelmed. The AI hits aiHit of the pulses by level, pressing aiOffsets ticks off it (never within sharpTicks), and never lets go. The point at a fighter: he is overwhelmed (overwhelm: shares of the winner's beam and his own; launched, the winner's stick moving the launch's rise by stickUy). On time within drawBand of the middle: the beams detonate (detonate.otherBeam each). On time further over: the side it is on takes timeLoss.share, no launch. enabled false: the clash as before."},
++  "beamStruggle": {"enabled": true, "endEvent": false, "pulseTicks": 20, "pulses": 15, "surgeTicks": 4, "sharpTicks": 2, "surge": 0.10, "sharp": 0.15, "comebackZone": 0.25, "comebackMul": 1.5, "headPerPoint": 0.005, "headMax": 0.15, "drawBand": 0.10, "aiHit": {"easy": 0.40, "medium": 0.65, "hard": 0.85}, "aiOffsets": [-4, -3, 3, 4], "overwhelm": {"winnerBeam": 1.0, "ownBeam": 0.5, "stickUy": 0.25}, "detonate": {"otherBeam": 0.25}, "timeLoss": {"share": 0.5}, "burst": {"enabled": false, "curve": 0.5, "throw": {"tie": 0.27, "near": 0.8}, "slide": {"tie": 400, "near": 0}, "way": {"up": 0.5, "down": 0.1, "lowBh": 2.0, "lowUp": 0.2}, "run": {"ticks": 8, "shortBh": 1.0, "ease": 1.5, "freezeTicks": 4}, "_note": "A struggle that ends on time goes off where the point stands and throws them (Combat, docs/combat/pending/struggle-end, 2026-12-27; sim/director/beam.gd _fling and _slideBack). lead: 0 at the edge of drawBand, 1 with the point on the loser, to the power of curve. throw: the loser's launch, a share of an overwhelm's force, from tie to near; a tie launches both with tie. slide: the winner's speed back on his feet, units a second, from tie to near. way: the most a throw climbs or falls for a unit of travel, and under lowBh body heights from the ground it climbs at least lowUp. run (2026-12-28): when the last window closes nothing pressed counts any more, and for ticks ticks the point breaks through to shortBh body heights from the loser (ease above 1 gathers speed), or stands when even; then it goes off there, and the blow holds the fight freezeTicks. Who won, the price and the throw are by the point as pushing closed. ticks 0: it goes off where it stands, with the old freeze. enabled false: on time the loser only takes timeLoss.share, and a detonation is a small shove."}, "pushMode": {"enabled": true, "default": "stick", "values": ["stick", "face"], "reserved": ["third"], "perPlayer": true, "_note": "What a player presses to push (playable-build.md section 3), his own option, carried in the match setup per slot (setup.pushMode: a list by slot, or one word for all). stick: a flick of the right stick toward the rival on the beat pushes, away lets go, and the face buttons do nothing. face: X, Y or B, and A lets go, as below. The same window and push for both. third is reserved. enabled false: face for everyone, as before."}, "_note": "The beam struggle as a tug of war on the pulse (rule-of-cool.md section 2, 2026-10-16; energy-overhaul.md section 9; sim/director/beam.gd). The meeting point starts in the middle, moved toward the weaker side by state: headPerPoint of the line for each point of power (tier x 10, ki x 0.35, menace, flow), headMax at most. Every pulseTicks a pulse, pulses of them. X, Y or B within surgeTicks of a pulse is a surge, the point moving surge of the line toward the rival (sharp within sharpTicks). A press off the pulse, or a second press in a window, is a stray: it moves nothing and voids his next surge. Within comebackZone of his own hands a surge is times comebackMul. A on the pulse lets go: the rival's beam carries on past him, and he takes timeLoss.share of it with no launch; A off the pulse: he is caught and overwhelmed. The AI hits aiHit of the pulses by level, pressing aiOffsets ticks off it (never within sharpTicks), and never lets go. The point at a fighter: he is overwhelmed (overwhelm: shares of the winner's beam and his own; launched, the winner's stick moving the launch's rise by stickUy). On time within drawBand of the middle: the beams detonate (detonate.otherBeam each). On time further over: the side it is on takes timeLoss.share, no launch. enabled false: the clash as before."},
+   "beamPlays": {
+     "enabled": true,
+     "space": {"enabled": false, "frontSpeed": {"base": 6000, "perStage": 2400}, "hitHalfWidth": {"base": 45, "perStage": 25}, "length": {"base": 4200, "perStage": 1200}, "bodyR": 40, "assistDeg": 15, "perfectTicks": 12,
+diff --git a/data/vfx/burst.json b/data/vfx/burst.json
+new file mode 100644
+index 000000000..9dd3a6ffb
+--- /dev/null
++++ b/data/vfx/burst.json
+@@ -0,0 +1,29 @@
++{
++  "version": 1,
++  "_note": "VFX's burst where a beam struggle's point goes off (docs/vfx/struggle-burst.md): read by render/vfx/burst.gd, never by the sim; drawn only on the cue `beam_end` with source `burst`. The core is as wide as the shorter beam was long, never under `min_bh` body heights times `tier_k` for the higher tier of the two, never over `max_bh` or `screen_h` of the screen's height (four body heights are kept whatever the view). It opens at `start_k` of that on the tick the beams end, is full at `grow_ticks`, breaks from `break_tick` and is gone at `gone_tick` (60 ticks a second, the hit's frozen ticks counted). Earth or water is thrown at `throw_tick` (none when the ground is further than `air_k` radii below), smoke at `smoke_tick`. With the clash's wave off, one flat ring at `throw_tick` runs out to `ring_k` radii over `ring_s` seconds (none high in the air). `calm_body` and `calm_heart` are the darkening of the beam colours and the lift of the centre under Reduce flashing or reduced motion; `heart` the lift otherwise. Won, the core is the winner's colour but for the lobes whose side is past `lose_cos` (a cosine) toward the loser; even, half and half. Its size is taken from where the point stood as pushing closed (the cue's `amount`), its place from where it went off (`x`). Counts are at quality high.",
++  "min_bh": 4.0,
++  "tier_k": [1.0, 1.25, 1.6, 2.0],
++  "max_bh": 24.0,
++  "screen_h": 0.7,
++  "start_k": 0.45,
++  "grow_ticks": 8,
++  "break_tick": 8,
++  "gone_tick": 15,
++  "lobes": 10,
++  "chips": 10,
++  "z_back": 4.0,
++  "calm_body": 0.1,
++  "calm_heart": 0.22,
++  "heart": 0.5,
++  "lose_cos": 0.8,
++  "throw_tick": 4,
++  "chunks": 18,
++  "dust": 10,
++  "spray": 28,
++  "smoke_tick": 10,
++  "smoke": 9,
++  "air_k": 1.3,
++  "ring_k": 1.6,
++  "ring_s": 0.9,
++  "ring_alpha": 0.55
++}
+diff --git a/data/vfx/clash.json b/data/vfx/clash.json
+index b452e435d..2e40f557b 100644
+--- a/data/vfx/clash.json
++++ b/data/vfx/clash.json
+@@ -138,7 +138,7 @@
+     }
+   },
+   "shockwave": {
+-    "_note": "The clash's shockwave at the meeting point (docs/vfx/clash-shockwave.md, Legal RL-246), drawn from World's cues (docs/world/struggle-meet.md): `struggle_ring` for the growth rings (at most one in ring_gap_s, rising over ring_rise_s) and `beam_clash_end` with r, rGlass, dug and the ground's shape for the release: one rise of rise_s and one fall of fall_s, a ring out to the bowl (or a thin ring at rGlass, thin_k as strong, with smoke at the point, for scorch and air), strength by dug (dug_min_k at none to full at dug_ref), a dust dome of at most dome_max units radius (6 body heights across), starting release_delay ticks after the cue. release_r, f_end, height_reach and air_k are the fallback for a cue without World's fields. VFX's PROPOSED numbers until Game Design rules them.",
++    "_note": "The clash's shockwave at the meeting point (docs/vfx/clash-shockwave.md, Legal RL-246), drawn from World's cues (docs/world/struggle-meet.md): `struggle_ring` for the growth rings (at most one in ring_gap_s, rising over ring_rise_s) and `beam_clash_end` with r, rGlass, dug and the ground's shape for the release: one rise of rise_s and one fall of fall_s, a ring out to the bowl (or a thin ring at rGlass, thin_k as strong, with smoke at the point, for scorch and air), strength by dug (dug_min_k at none to full at dug_ref), a dust dome of at most dome_max units radius (6 body heights across), starting release_delay unfrozen ticks after the cue (0 since 2026-12-27: with the hit, as the loser leaves; it was 12). release_r, f_end, height_reach and air_k are the fallback for a cue without World's fields. VFX's PROPOSED numbers until Game Design rules them.",
+     "grow_r0": 75,
+     "grow_r1": 225,
+     "ring_gap_s": 2.0,
+@@ -158,7 +158,7 @@
+     },
+     "height_reach": 1600,
+     "air_k": 0.5,
+-    "release_delay": 12,
++    "release_delay": 0,
+     "second_k": 0.7,
+     "release_alpha": 0.7,
+     "dome_k": 0.35,
+@@ -175,6 +175,8 @@
+   },
+   "trial": {
+     "_note": "The beam trial's struggle and its in-beam read (docs/vfx/beam-trial-look.md; used only with the sim's beamPlays.space switch on). knot_k: the knot's half size as a share of the wider beam's half width, never under knot_min_px pixels; knot_edge_k: the same for beams drawn by their hit, never over a third of the way to a hand; pop_*: how much the knot swells when a bead arrives, on a good flick and on a count-in press on time, settling over pop_s seconds; bead_k/bead_len: a bead's half width (share of the beam's) and its length over it; hand_gap: units from the hand a bead starts; dash_*: the pushing strokes (one every dash_gap units, moving at dash_speed units a second: dash_speed / dash_gap is the rate a point sees one pass, 2 a second at most), their length and half width (share of the beam's); hold_ease_s: how fast strokes grow and shrink; lean_k: how far the winner's colour takes the knot; spray_*: the slivers torn off a body in a beam each tick (spray_n, spray_n_calm under Reduce flashing), their speed, length and life; touch_n: the burst when the front hits; body_r and body_mid: the body's size and middle in units; full_amount: the damage a tick that gets the whole spray. met_in: where the knot slides from (where the fronts met), it is drawn no nearer either fighter than this share of the line.",
++    "pop_close": 0.34,
++    "swell_close": 0.9,
+     "pop_surge": 0.34,
+     "pop_countin": 0.18,
+     "pop_arrive": 0.09,
+diff --git a/data/vfx/energy.json b/data/vfx/energy.json
+index b873ce93b..663ad8183 100644
+--- a/data/vfx/energy.json
++++ b/data/vfx/energy.json
+@@ -257,6 +257,9 @@
+   "buck_wave": 0.3,
+   "buck_wave_min": 130.0,
+   "buck_calm": 0.5,
+-  "buck_calm_hz": 0.6
++  "buck_calm_hz": 0.6,
++  "run_ease_s": 0.05,
++  "run_buck": 1.8,
++  "run_swell": 1.25
+  }
+ }
+diff --git a/docs/vfx/struggle-burst.md b/docs/vfx/struggle-burst.md
+new file mode 100644
+index 000000000..91519c6ee
+--- /dev/null
++++ b/docs/vfx/struggle-burst.md
+@@ -0,0 +1,25 @@
++# The struggle's burst
++
++A beam struggle that goes off (Combat's `beamStruggle.burst`, the cue `beam_end` with `source` "burst") is drawn by `render/vfx/burst.gd` and `burst_view.gd`; numbers in `data/vfx/burst.json`.
++
++## What plays (60 ticks a second, the hit's frozen ticks counted)
++
++| Ticks | What |
++|---|---|
++| 0 | the beams end and the core is there, at the point, at 45% of its size, in both lane colours (each on its own beam's side) |
++| 0 to 8 | the core grows to its full size |
++| 4 | earth clods and dust, or spray and foam on water, and (clash wave off) one flat ring; nothing high in the air |
++| 8 to 15 | the core breaks into pieces that drift out and shrink; the light middle goes first |
++| 9 or so | the hit's freeze ends: with the clash wave on, its one ground ring and dust dome (`clash_wave.gd`, `release_delay` 0) |
++| 10 on | smoke, which clears as any smoke does |
++
++## Size
++
++The core is as wide as the shorter beam was long. It is never under four body heights (times `tier_k` for the higher tier of the two: 1, 1.25, 1.6, 2), never over 24, and on a close view the growth above four body heights stops at 0.7 of the screen's height.
++
++## Rules it keeps
++
++- Behind the fighters in depth. No light, no blend with the scene, no full-screen wash. Lane colours are never fire-red or white (`VfxAura.lane_color`).
++- One ring: the sim's two rings of that tick are left out of the reference view (`VfxHub.reference_events`), the wave draws one and not two and the burst none; with the wave off (the default today) the burst draws the one ring.
++- It asks the flash register as one explosion; refused, or under Reduce flashing or Reduced motion, the colours are darkened 10% and the light heart is lowered.
++- Not handled: a second fight's struggle (`otherfights`, off by default) keeps the sim's rings and shows no core.
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 4b9dd7664..238f5eab6 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -105,6 +105,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				SimInputData.padAnswersForce = v   # ... and its input half (data/input/timing.json switches.padAnswers)
+ 			"own_ending":
+ 				DirExchange.setOwnForce(v)
++			"struggle_burst":
++				DirBeam.burstForce = v   # a beam struggle that ends on time goes off at the point and throws them (data/director/interrupts.json beamStruggle.burst; Combat): duels alone, for a Pile-On has no struggle
+ 			"landmark_swing":
+ 				DirSwing.setLmForce(v)
+ 			"ground_throw":
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index d926edc82..9889130b2 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -409,6 +409,7 @@ var hand_shine: float = 0.0              # the striking hand's shine while a hel
+ var hand_shine_limb: String = ""
+ var tech_cue: float = -1.0               # the time of the last air tech (cue `tech`)
+ var chase_state: String = ""             # "", start, blow, end: the chase's cue (cue `chase`), for the body and for VFX
++var _won: Dictionary = {}               # a struggle he has just won with its blast: the firing pose stays out {t0, tick, pose, alpha, rest: [left stick, right stick] seen at rest since} (_won_layer)
+ var cast: Dictionary = {}                # the beam being cast now: {state: charge or fire, pose, w, bone} (the beam layer's own pose; `cast_origin()` is where it leaves); empty when none
+ var chase_n: int = 0                     # the number of the chase's blow now (1 to 6, from the cue's `k`)
+ var chase_tick: int = 0                  # the contact tick of the last `blow` or `arrive` (the cue's `n`, an absolute tick)
+@@ -8948,7 +8949,8 @@ func _beam_layer(S: SimState, f, T: float) -> void:
+ 		return
+ 	for b in S.beams:
+ 		if b.A == f and b.t < b.life:
+-			var bwt: float = 1.0 - smoothstep(0.55, 0.95, b.t)
++			var held: bool = RenderAnim.beam_hand and b.clashing and S.game.clash != null and DirBeam.burstOn()   # in a struggle that ends in a blast the hand stays out as long as the beam pours from it
++			var bwt: float = 1.0 if held else 1.0 - smoothstep(0.55, 0.95, b.t)
+ 			var fid: String = _cast_id("fire")
+ 			# the right stick's beam (docs/animation/stick-class.md): the snap-beam is a short beam (its own pose, which goes with the beam's short life), and the others are cast along the aim they were latched at:
+ 			# up and down at 45 degrees and behind him each have a pose of their own, mixed in by how near the beam's line is to theirs; what is left of the angle is the arms' turn, as before
+@@ -8980,7 +8982,46 @@ func _beam_layer(S: SimState, f, T: float) -> void:
+ 				_mix_pose(AnimData.pose(fid), bwt)
+ 			_aim_arms(alpha, bwt)
+ 			cast = {"state": "fire", "pose": fid, "w": bwt, "bone": _cast_bone()}
++			_fired = {"pose": fid, "alpha": alpha} if held else {}
+ 			return
++	_won_layer(S, f)
++
++
++var _fired: Dictionary = {}             # the pose and the aim of the struggle's beam as last drawn, for _won_layer
++const WON_TICKS: float = 12.0           # the hand stays out this long after the blow's freeze ...
++const WON_OUT: float = 8.0              # ... and comes down over this
++
++## He won a struggle with its blast (the cue beam_end, source burst, text time; the actor): the hand that fired stays out through the freeze and WON_TICKS after.
++func on_beam_won(S: SimState) -> void:
++	if not RenderAnim.beam_hand or _fired.is_empty():
++		return
++	_won = {"t0": S.T, "tick": S.tick, "pose": _fired.pose, "alpha": _fired.alpha, "rest": [false, false]}
++	debug["beam_won"] = int(debug.get("beam_won", 0)) + 1
++
++
++## A new press brings it down, or a stick let go and moved again; a stick he still holds from the struggle doesn't. So does anything that takes his body (a blow, a launch, an exchange).
++func _won_layer(S: SimState, f) -> void:
++	if _won.is_empty():
++		return
++	var n: float = (S.T - float(_won.t0)) / SimConst.DT   # live ticks: the freeze doesn't count
++	if n < -0.5 or n >= WON_TICKS + WON_OUT or f.state != "free" or f.rush != null or (S.dirS.ex != null and S.tick > int(_won.tick) and (S.dirS.ex.A == f or S.dirS.ex.D == f)):
++		_won = {}
++		return
++	var i = f.input
++	if i != null and S.tick > int(_won.tick):
++		var pressed: bool = i.light or i.heavy or i.sig or i.special != 0 or i.taunt != 0 or i.context or i.transform or i.guardPress or i.dodge or i.powerPress or i.rsStart
++		var moving: Array = [maxf(absf(i.mx), absf(i.my)) > 0.3, i.rsHeld]
++		for k in range(2):
++			if not moving[k]:
++				_won.rest[k] = true
++			elif _won.rest[k]:
++				pressed = true
++		if pressed:
++			_won = {}
++			return
++	var w: float = 1.0 - smoothstep(WON_TICKS, WON_TICKS + WON_OUT, n)
++	_mix_pose(AnimData.pose(String(_won.pose)), w)
++	_aim_arms(float(_won.alpha), w)
+ 
+ 
+ ## The fighter's own casting pose for a beam (data/anim/pair_live.json `roles.<fighter>.beam`: `charge` and `fire` pose ids, `bone` the firing hand): the generic closed-fist pair (beam.charge, beam.fire) when
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index 4f90e5fef..4e63d449a 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -72,6 +72,7 @@ static var secondary_motion: bool = true      # follow-through of the head, uppe
+ static var pop_juggle: bool = true            # the popped fighter's rise, hang, fall, slam, burst and landing drawn from Encounter's cue `pop` (data/anim/pop.json); --no-pop is the before
+ static var air_recover: bool = true         # a launched body that gets control back in the air at speed catches itself (data/anim/locomotion.json `recover`); --no-air-recover is the before
+ static var hit_variants: bool = true          # hit reactions with variety (data/anim/reactions.json): a variant by the blow's weight, direction and body part, never the last one twice, and a recovery; --no-hit-variants is the before
++static var beam_hand: bool = true            # in a struggle that ends in a blast (beamStruggle.burst) the firing hand stays out while the beam pours, and the winner's through the blast; --no-beam-hand is the before
+ static var struggle_dig: bool = true         # the beam struggle's dig-in (S.game.clash.mid): the pushed-back fighter sinks, trembles and is dragged back along the ground, the winner leans in; --no-struggle-dig is the before
+ static var grip_feed: bool = true            # the grip fed from the sim's grapple (DirGrapple.now and its cues) as five stages: the reach, the tie-up by grade, the pummel, the leader's set and the cave; inert with the grapple off; --no-grip-feed is the before
+ static var shiver_by_weight: bool = true       # the struck body's shake follows the hit-stop's weight (2 ticks a little over half, 8 as before, 24 at 1.6) and a blow with no stop of its own (a mash's later blows) still shakes, small; --no-shiver-weight is the before
+@@ -224,6 +225,8 @@ static func _read_args() -> void:
+ 			stick_pre = false
+ 		elif a == "--no-beam-shove":
+ 			beam_shove = false
++		elif a == "--no-beam-hand":
++			beam_hand = false
+ 		elif a == "--no-horde-strikes":
+ 			horde_strikes = false
+ 		elif a == "--no-juggle-poses":
+@@ -767,6 +770,8 @@ static func consume(S: SimState, events: Array) -> void:
+ 						fighter(S, S.fighters[who]).on_snap_miss(String(e.text), t_cue)
+ 					elif kd == "charge_in_place":
+ 						fighter(S, S.fighters[who]).on_charge_place(t_cue)
++					elif kd == "beam_end" and String(_ev(e, "source", "")) == "burst" and String(e.text) == "time":
++						fighter(S, S.fighters[who]).on_beam_won(S)   # the struggle went off on the other: the winner's hand stays out
+ 					elif kd == "beam_shove":
+ 						# a beam fired from up close throws the other fighter back to the stand-off over the rush's own time (no damage, no stun): the body digs in for as long as the slide lasts
+ 						var sr = S.fighters[who].rush
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 1af839757..335a754c2 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -4771,6 +4771,92 @@ func _struggle_probe(who: String, mid: float, ticks: int, end_at: int, off: bool
+ 	return res
+ 
+ 
++## The firing hand in a struggle that ends in a blast (Combat; beamStruggle.burst): out for as long as the beam pours, however old it is, and the winner's through the blow's freeze and
++## 12 ticks after. A stick still held from the struggle doesn't bring it down; a new press does, and so does a stick let go and moved again. `end`: [frozen ticks, live ticks, what he does from live tick 3].
++func _hand_probe(who: String, off: bool, live: int, does: String) -> Dictionary:
++	RenderAnim.beam_hand = not off
++	DirBeam.burstForce = 1
++	var S: SimState = main.host.S
++	var af: AnimFighter = _beam_scene(S, who, 0.0, 9.0, 0.2)
++	var f0 = S.fighters[0]
++	var f1 = S.fighters[1]
++	var fresh: Vector3 = af.socket("hand_r")
++	var b = S.beams[0]
++	b.clashing = true
++	b.t = 3.0
++	var res := {"fired": 0.0, "won": [], "nan": 0}
++	var step := func(frozen: bool, evs: Array) -> void:
++		S.tick += 1
++		if not frozen:
++			S.T += 1.0 / 60.0
++		var te := SimState.FxEvent.new()
++		te.type = "tick"
++		te.dt = 0.0 if frozen else 1.0 / 60.0
++		te.frozen = frozen
++		RenderAnim.consume(S, evs + [te])
++		RenderAnim.solve(S, f0)
++	var c := SimState.Clash.new()
++	c.A = f0
++	c.D = f1
++	c.t0 = S.T
++	c.dur = 4.0
++	c.mid = 0.6
++	S.game.clash = c
++	for k in range(12):
++		step.call(false, [])
++	af = RenderAnim.solve(S, f0)
++	res.fired = af.socket("hand_r").distance_to(fresh)
++	S.game.clash = null
++	S.beams.clear()
++	var i := SimIntent.new()
++	i.mx = 1.0       # the left stick still held from the struggle
++	f0.input = i
++	var e := SimState.FxEvent.new()
++	e.type = "cue"
++	e.kind = "beam_end"
++	e.text = "time"
++	e.source = "burst"
++	e.actor = 0.0
++	e.target = 1.0
++	for k in range(4 + live):
++		if k >= 4 + 3:
++			i.light = does == "press" and k == 4 + 3
++			i.mx = 0.0 if (does == "again" and k < 4 + 6) else 1.0
++		step.call(k < 4, [e] if k == 0 else [])
++		af = RenderAnim.solve(S, f0)
++		res.won.append(not af._won.is_empty())
++		for q in af.q:
++			res.nan += int(is_nan(q.x))
++		if k == 3:
++			res["freeze"] = af.socket("hand_r").distance_to(fresh)
++	f0.input = SimIntent.new()
++	DirBeam.burstForce = -1
++	RenderAnim.beam_hand = true
++	return res
++
++
++func _test_beam_hand() -> void:
++	AnimData.load_every_wave()
++	_sm(4, {"p1": false, "p2": false})
++	for i in range(10):
++		main.frame(1.0 / 60.0)
++	var bad: Array = []
++	var seen: Array = []
++	for who in ["PROTAGONIST", "RIVAL"]:
++		var held: Dictionary = _hand_probe(who, false, 26, "held")
++		var off: Dictionary = _hand_probe(who, true, 26, "held")
++		var press: Dictionary = _hand_probe(who, false, 26, "press")
++		var again: Dictionary = _hand_probe(who, false, 26, "again")
++		var up := func(r: Dictionary) -> int: return (r.won as Array).count(true)
++		seen.append("%s: the hand %.1f units from where it fired at 3 s (without: %.1f), %.1f in the freeze (%.1f); up %d ticks held, %d pressed, %d let go and moved, %d without" % [who, held.fired, off.fired, held.freeze, off.freeze, up.call(held), up.call(press), up.call(again), up.call(off)])
++		if float(held.fired) > 6.0 or float(off.fired) < 12.0 or float(held.freeze) > 8.0 or float(off.freeze) < 12.0:
++			bad.append("%s: the hand isn't held out" % who)
++		if absi(int(up.call(held)) - 24) > 1 or int(up.call(press)) != 7 or int(up.call(again)) != 10 or int(up.call(off)) != 0 or int(held.nan) + int(press.nan) + int(again.nan) > 0:
++			bad.append("%s: up for %d, %d, %d and %d ticks" % [who, up.call(held), up.call(press), up.call(again), up.call(off)])
++	_expect(bad.is_empty(), "beam hand: out while the beam pours, the winner's through the freeze and 12 ticks after; a new press or a stick moved again ends it, a stick still held doesn't: %s (%s)" % [str(bad), " | ".join(seen)])
++	print("beam hand: %s" % " | ".join(seen))
++
++
+ func _test_struggle() -> void:
+ 	AnimData.load_every_wave()
+ 	var bad: Array = []
+@@ -13413,6 +13499,7 @@ const SECTIONS := [
+ 	"_test_secondary",
+ 	"_test_pop",
+ 	"_test_struggle",
++	"_test_beam_hand",
+ 	"_test_grip_feed",
+ 	"_test_grip_throw",
+ 	"_test_tow",
+diff --git a/render/core/beam_view.gd b/render/core/beam_view.gd
+index 2d6284ffc..23bab6d23 100644
+--- a/render/core/beam_view.gd
++++ b/render/core/beam_view.gd
+@@ -137,7 +137,7 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
+ 	_flare.visible = c != null and clash_ok and not air
+ 	if c != null:
+ 		var p: float = clampf((S.T - c.t0) / c.dur, 0.0, 1.0)
+-		var ck: float = clash_strength(S.T - c.t0, c.dur)
++		var ck: float = clash_strength(S.T - c.t0, c.dur, not (c.mid >= 0.0 and DirBeam.burstOn()))   # a struggle that ends in a blast keeps both beams at strength to its last tick (Combat)
+ 		# Two beams that meet are lit already: each goes on at the strength it was last drawn at while the clash's own comes up (they went dark for the rise and came back).
+ 		# Only a beam that still left its fighter's hands: one that had gone out from them comes up as before, never whole at once.
+ 		if _in_c != c:
+@@ -178,13 +178,15 @@ func update(S: SimState, cam_x: float, z: float, host: SimHost = null) -> void:
+ 		if host != null and host.vfx.energy_heads_enabled:
+ 			_front.meet(c, Vector2(ax, c.A.y + 38.0), Vector2(ax + dx, c.D.y + 38.0), m, mz, S.T - c.t0, z, ck, ea, ed)
+ 		var mx: float = SimWrap.wrap(c.A.x + SimWrap.sdx(c.A.x, c.D.x) * mid)
+-		_ran = {"S": S, "T": S.T, "ck": ck, "bright": clash_ok, "x": mx, "y": m.y, "z": mz, "sides": [
++		_ran = {"S": S, "T": S.T, "tick": S.tick, "ck": ck, "bright": clash_ok, "x": mx, "y": m.y, "z": mz, "sides": [
+ 			{"who": c.A, "hex": String(c.A.aura), "w": (26.0 + c.A.tier * 8.0) * wa, "half": ea, "x": c.A.x, "y": c.A.y + 38.0, "z": c.A.z},
+ 			{"who": c.D, "hex": String(c.D.aura), "w": (26.0 + c.D.tier * 8.0) * wd, "half": ed, "x": c.D.x, "y": c.D.y + 38.0, "z": c.D.z}]}
+ 		n += 2
+ 	elif air:
+ 		_clash.update(S, null, Vector2.ZERO, Vector2.ZERO, Vector2.ZERO, 0.0, 0.5, 0.0, false, z, host)
+ 	if c == null:
++		if host != null and not _ran.is_empty() and host.vfx.burst.at_tick > int(_ran["tick"]):
++			_ran = {}      # it went off: the beams end in the blast, they are not drawn in to the point
+ 		n = _run_out(n, S, cam_x, z)
+ 	_front.finish(S.T)
+ 	for i in range(n, _pool.size()):
+@@ -292,8 +294,9 @@ static func fall(t: float, life: float) -> float:
+ 
+ 
+ ## A clash's strength t seconds into its dur: up over CLASH_RISE_S, down over its last CLASH_FALL_S.
+-static func clash_strength(t: float, dur: float) -> float:
+-	return smoothstep(0.0, RenderLook.CLASH_RISE_S, t) * (1.0 - smoothstep(dur - RenderLook.CLASH_FALL_S, dur, t))
++## falls false: no fall, whole to its last tick.
++static func clash_strength(t: float, dur: float, falls: bool = true) -> float:
++	return smoothstep(0.0, RenderLook.CLASH_RISE_S, t) * ((1.0 - smoothstep(dur - RenderLook.CLASH_FALL_S, dur, t)) if falls else 1.0)
+ 
+ 
+ ## Beam slots up to slot i: three layers each (a sheath, a body and a core), with their own materials.
+diff --git a/render/vfx/beam_struggle.gd b/render/vfx/beam_struggle.gd
+index d9a27cb1c..557678b46 100644
+--- a/render/vfx/beam_struggle.gd
++++ b/render/vfx/beam_struggle.gd
+@@ -22,7 +22,7 @@ const DEFAULTS: Dictionary = {
+ 	"push_k": 0.3, "ease_s": 0.35, "wave_ticks": 14.0, "surge_amp": 0.8, "sharp_k": 1.4, "beat_amp": 0.34, "stray_amp": -0.4, "wave_half": 0.15, "wave_half_max": 120.0, "lum": 0.08,
+ 	"knot_amp": 0.6, "knot_s": 1.8, "knot_surge": 0.14, "knot_decay_s": 2.5, "calm_gap": 40.0, "amp_calm": 0.8, "flare_k": 0.3, "flare_ease_s": 0.4,
+ 	"lose_min": 1.0, "buck_bulge": 0.7, "buck_bow": 0.09, "buck_bow_max": 70.0, "buck_quiv": 0.03, "buck_quiv_max": 24.0, "buck_bow_hz": 0.7, "buck_quiv_hz": 1.6, "buck_wave": 0.3,
+-	"buck_wave_min": 130.0, "buck_calm": 0.5, "buck_calm_hz": 0.6,
++	"buck_wave_min": 130.0, "buck_calm": 0.5, "buck_calm_hz": 0.6, "run_ease_s": 0.05, "run_buck": 1.8, "run_swell": 1.25,
+ }
+ 
+ var active: bool = false
+@@ -40,6 +40,8 @@ var _calm: bool = false
+ var _A = null
+ var _D = null
+ var _slots: Array = [-1, -1]      # the fighters' slots (A, D)
++var close: float = 0.0             # pushing has closed and the point runs (Encounter's cue beam_close): 1 A breaks through, -1 D does, 0 not yet, or even
++var run: float = 0.0               # ... eased, 0 to 1
+ var _flare: Array = [0.0, 0.0]    # eased: the aura's flare of the side that is losing ground
+ 
+ static var _data: Dictionary = {}
+@@ -57,6 +59,8 @@ static func p(key: String) -> float:
+ func reset() -> void:
+ 	active = false
+ 	push = 0.0
++	close = 0.0
++	run = 0.0
+ 	knot = 0.0
+ 	waves.clear()
+ 	sched.clear()
+@@ -87,8 +91,13 @@ func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0) -> voi
+ 		_slots = [S.fighters.find(c.A), S.fighters.find(c.D)]
+ 		started = clock
+ 	clock += 1.0
+-	var target: float = clampf((float(c.mid) - 0.5) * 2.0, -1.0, 1.0)
+-	push += (target - push) * (1.0 - exp(-dt / maxf(p("ease_s"), 0.02)))
++	for e in events:
++		if String(e.type) == "cue" and String(e.kind) == "beam_close" and String(e.text) == "win":
++			close = 1.0 if _slot_side(S, int(e.actor)) == 0 else -1.0
++			made["close"] = int(made.get("close", 0)) + 1
++	var target: float = clampf((float(c.mid) - 0.5) * 2.0, -1.0, 1.0) if close == 0.0 else close
++	push += (target - push) * (1.0 - exp(-dt / maxf(p("ease_s" if close == 0.0 else "run_ease_s"), 0.02)))
++	run += (absf(close) - run) * (1.0 - exp(-dt / maxf(p("run_ease_s"), 0.02)))      # the break-through: the winner's beam surges, the loser's swells and buckles along its whole length
+ 	# the loser digs in: his aura flares in proportion to the ground he has lost (his side of the push), eased
+ 	var ef: float = 1.0 - exp(-dt / maxf(p("flare_ease_s"), 0.02))
+ 	_flare[0] += (maxf(-push, 0.0) - float(_flare[0])) * ef
+@@ -203,7 +212,7 @@ func width_k(side: int) -> float:
+ 	if not active:
+ 		return 1.0
+ 	var s: float = push if side == 0 else -push
+-	return clampf(1.0 + p("push_k") * s, p("lose_min"), 1.5)
++	return clampf(1.0 + p("push_k") * s, lerpf(p("lose_min"), p("run_swell"), run), 1.5)
+ 
+ 
+ ## How much ground a side has lost, 0 to 1, eased: what the buckling grows with (his side of the push, smoothed so it starts gently).
+@@ -252,7 +261,7 @@ func apply(mat: ShaderMaterial, side: int, len: float, scale: float) -> void:
+ 		kv = Vector4(len, minf(len * 0.2, p("wave_half_max") * 1.2), p("knot_amp") * knot_level * scale, 0.0)
+ 	mat.set_shader_parameter("wv2", kv)
+ 	# the loser's buckling: geometry only, in his own beam, growing with the ground he has lost; calm (Reduce flashing or Reduced motion): half the size at 0.6 of the rate
+-	var ck: float = p("buck_calm") if _calm else 1.0
++	var ck: float = (p("buck_calm") if _calm else 1.0) * lerpf(1.0, p("run_buck"), run)
+ 	var hk: float = p("buck_calm_hz") if _calm else 1.0
+ 	mat.set_shader_parameter("buck", Vector4(lost(side), minf(len * p("buck_bow"), p("buck_bow_max")) * ck, minf(len * p("buck_quiv"), p("buck_quiv_max")) * ck, p("buck_bulge") * ck))
+ 	mat.set_shader_parameter("buck2", Vector4(p("buck_bow_hz") * hk, p("buck_quiv_hz") * hk, maxf(len * p("buck_wave"), p("buck_wave_min")), 1.0 if side == 0 else -1.0))
+diff --git a/render/vfx/burst.gd b/render/vfx/burst.gd
+new file mode 100644
+index 000000000..f666a3b9c
+--- /dev/null
++++ b/render/vfx/burst.gd
+@@ -0,0 +1,264 @@
++class_name VfxBurst
++extends RefCounted
++## The burst where a beam struggle's point goes off (the cue `beam_end` with source `burst`; docs/vfx/struggle-burst.md). Three things in turn: a core in both
++## beams' colours that grows from the knot and breaks into pieces (gone in a quarter of a second), then thrown earth or water by what is under it, then smoke
++## that clears. It is behind the fighters in depth, has no ring of its own and lights nothing. Numbers: data/vfx/burst.json.
++## Presentation only: it reads the fighters, the ground and the cues, draws no number but the pool's own cosmetic ones, and writes nothing of the sim.
++
++const DEFAULTS: Dictionary = {
++	"min_bh": 4.0, "tier_k": [1.0, 1.25, 1.6, 2.0], "max_bh": 24.0, "screen_h": 0.7, "start_k": 0.45,
++	"grow_ticks": 8, "break_tick": 8, "gone_tick": 15, "lobes": 10, "chips": 10, "z_back": 4.0,
++	"calm_body": 0.10, "calm_heart": 0.22, "heart": 0.5,
++	"lose_cos": 0.8, "throw_tick": 4, "chunks": 18, "dust": 10, "spray": 28, "smoke_tick": 10, "smoke": 9, "air_k": 1.3, "ring_k": 1.6, "ring_s": 0.9, "ring_alpha": 0.55,
++}
++
++class Boom:
++	var x: float = 0.0
++	var y: float = 0.0
++	var z: float = 0.0
++	var R: float = 0.0            # the core's radius at its largest
++	var ca := Color.WHITE         # the lane colour of the fighter at A's end, and of the one at D's
++	var cb := Color.WHITE
++	var dir: float = 1.0          # +1 when A is left of D
++	var won: int = 0              # 0 even, 1 A won, -1 D won: the core is the winner's colour but for `lose_cos` on the loser's far side
++	var age: int = 0              # ticks, the frozen ones of the hit counted too: the blast opens on the tick the beams end
++	var salt: float = 0.0       # the pieces' own places, from the tick
++	var calm: bool = false
++
++var booms: Array = []
++var made: Dictionary = {}         # counters, for the tests
++var at_tick: int = -1             # the tick the last one opened: the beams and the clash's air end on it (beam_view.gd, clash_view.gd)
++var wave_on: bool = false         # the clash's wave is on (clash_wave.gd): its release is the burst's ring, and the burst draws none
++var _pair := Vector2i(-1, -1)     # the struggle's two slots (A, D), from its start cue: the sim clears S.game.clash before the end's
++
++static var _data: Dictionary = {}
++static var _loaded: bool = false
++
++
++static func warm() -> void:
++	if _loaded:
++		return
++	_loaded = true
++	var path := "res://data/vfx/burst.json"
++	if FileAccess.file_exists(path):
++		var v = JSON.parse_string(FileAccess.get_file_as_string(path))
++		if v is Dictionary:
++			_data = v
++
++
++static func p(key: String):
++	warm()
++	var v = _data.get(key)
++	return v if v != null else DEFAULTS[key]
++
++
++static func pf(key: String) -> float:
++	return float(p(key))
++
++
++func reset() -> void:
++	booms.clear()
++	made = {}
++	_pair = Vector2i(-1, -1)
++	at_tick = -1
++
++
++## Is this the cue of a struggle that went off?
++static func is_burst(e) -> bool:
++	return e.type == "cue" and String(e.kind) == "beam_end" and String(VfxHub._g(e, "source", "")) == "burst"
++
++
++## This tick's cues. `ppu`: the closer view's pixels per unit at 768 high (0 unknown), which bounds the core's size on screen.
++## It asks the flash register as one explosion; refused, it is drawn in its calm colours.
++func on_events(S: SimState, events: Array, calm: bool, ppu: float, flashes: VfxFlashRegistry = null) -> void:
++	for e in events:
++		if e.type != "cue":
++			continue
++		if String(e.kind) == "beam_struggle" and String(e.text) == "start":
++			_pair = Vector2i(int(e.actor), int(VfxHub._g(e, "target", -1)))
++		elif is_burst(e):
++			_begin(S, e, calm, ppu, flashes)
++
++
++func _begin(S: SimState, e, calm: bool, ppu: float, flashes: VfxFlashRegistry) -> void:
++	var n: int = S.fighters.size()
++	var ia: int = _pair.x
++	var id: int = _pair.y
++	_pair = Vector2i(-1, -1)
++	if ia < 0 or id < 0 or ia >= n or id >= n or ia == id:
++		ia = 0
++		id = 1
++	if n < 2:
++		return
++	var A = S.fighters[ia]
++	var D = S.fighters[id]
++	var mid: float = clampf(float(VfxHub._g(e, "x", 0.5)), 0.0, 1.0)              # where it goes off
++	var held: float = clampf(float(VfxHub._g(e, "amount", mid)), 0.0, 1.0)        # where the point stood as pushing closed: a break-through runs on from there, and leaves the shorter beam next to nothing
++	var dx: float = SimWrap.sdx(A.x, D.x)
++	var b := Boom.new()
++	b.x = SimWrap.wrap(A.x + dx * mid)
++	b.y = A.y + 38.0 + (D.y - A.y) * mid
++	b.z = A.z + (D.z - A.z) * mid
++	# as wide as the shorter beam was long, never under `min_bh` body heights (more at a higher tier), never over `max_bh` or `screen_h` of the screen's height
++	var short: float = Vector2(dx, D.y - A.y).length() * minf(held, 1.0 - held)
++	var tiers: Array = p("tier_k")
++	var tier: int = maxi(VfxReact.tier_of(A), VfxReact.tier_of(D))
++	var floor_w: float = pf("min_bh") * float(tiers[clampi(tier - 1, 0, tiers.size() - 1)]) * VfxLook.BH
++	var w: float = minf(maxf(short, floor_w), pf("max_bh") * VfxLook.BH)
++	if ppu > 0.0:
++		w = maxf(minf(w, pf("screen_h") * 768.0 / ppu), pf("min_bh") * VfxLook.BH)      # a tier's growth gives way to a close view: never a screenful
++	b.R = w * 0.5
++	b.ca = VfxPress.lane_of(S, ia)
++	b.cb = VfxPress.lane_of(S, id)
++	b.dir = 1.0 if dx >= 0.0 else -1.0
++	if String(e.text) == "time":
++		b.won = 1 if int(e.actor) == ia else (-1 if int(e.actor) == id else 0)
++	at_tick = S.tick
++	b.salt = fposmod(float(S.tick) * 0.6180339 + 0.31, 1.0)
++	var granted: bool = true
++	if flashes != null:
++		granted = flashes.ask("explosion", VfxClashLook.mix_tint(b.ca, b.cb), S.tick, VfxFlashRegistry.disc_px(b.R, flashes.ppu_at(b.z)))
++	b.calm = calm or not granted
++	made["refused"] = int(made.get("refused", 0)) + (0 if granted else 1)
++	booms.append(b)
++	while booms.size() > 2:
++		booms.pop_front()
++	made["boom"] = int(made.get("boom", 0)) + 1
++
++
++## Once a tick, frozen or not.
++func step(S: SimState, debris: VfxDebris, quality: int, reduced: bool) -> void:
++	var i: int = 0
++	while i < booms.size():
++		var b: Boom = booms[i]
++		b.age += 1
++		var q: float = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced else 1.0)
++		if debris != null and b.age == int(p("throw_tick")):
++			_throw(S, b, debris, q)
++		if debris != null and b.age == int(p("smoke_tick")):
++			_smoke(b, debris, q)
++		if b.age > maxi(int(p("gone_tick")), int(p("smoke_tick"))):
++			booms.remove_at(i)
++		else:
++			i += 1
++
++
++## What is under the point: "air" when the ground is out of the core's reach, else "water" or "earth".
++static func under(S: SimState, b: Boom) -> String:
++	var wet: bool = WorldWater.surfaceAt(S, b.x) != WorldWater.DRY
++	if b.y - floor_at(S, b.x) > b.R * pf("air_k"):
++		return "air"
++	return "water" if wet else "earth"
++
++
++## The water's surface where there is water, else the ground.
++static func floor_at(S: SimState, x: float) -> float:
++	var s: float = WorldWater.surfaceAt(S, x)
++	return s if s != WorldWater.DRY else WorldTerrain.groundY(S, x)
++
++
++func _throw(S: SimState, b: Boom, debris: VfxDebris, q: float) -> void:
++	var what: String = under(S, b)
++	made[what] = int(made.get(what, 0)) + 1
++	if what == "air":
++		return
++	var rd: SimRng = debris._rd
++	var gy: float = floor_at(S, b.x)
++	var z: float = b.z - pf("z_back")
++	if not wave_on:
++		var rc: Color = VfxClashLook.mix_tint(b.ca, b.cb)
++		rc.a = pf("ring_alpha")
++		debris.ring_tint(b.x, gy + 6.0, z - 20.0, b.R * 0.4, b.R * pf("ring_k"), pf("ring_s"), rc, 0.1)     # the one wave: flat on the ground, behind the fighters
++		made["ring"] = int(made.get("ring", 0)) + 1
++	var speed: float = 700.0 + 2.2 * b.R
++	debris.z_shift = 0.0
++	if what == "water":
++		debris.z_shift = b.z      # the spray has no depth of its own
++		for k in range(maxi(int(round(pf("spray") * q)), 6)):
++			var off: float = rd.range_(-0.6, 0.6)
++			debris.spray(b.x + off * b.R, gy + 4.0, off * rd.range_(0.5, 1.2) * speed, rd.range_(0.6, 1.5) * speed, rd.range_(40.0, 90.0), rd.range_(0.6, 1.1), gy)
++		for k in range(maxi(int(round(pf("dust") * q)), 3)):
++			var side: float = 1.0 if k % 2 == 0 else -1.0
++			debris.foam(b.x + side * rd.range_(0.2, 1.0) * b.R, gy + 8.0, side * rd.range_(60.0, 220.0), rd.range_(20.0, 90.0), rd.range_(30.0, 60.0), rd.range_(0.8, 1.4))
++		debris.z_shift = 0.0
++		return
++	var tones: Array = VfxEarth.tones_for_surface("soil", b.x)
++	var biome: String = VfxPalette.biome_key(b.x)
++	for k in range(maxi(int(round(pf("chunks") * q)), 4)):
++		var off2: float = rd.range_(-0.6, 0.6)
++		var side2: float = 1.0 if off2 >= 0.0 else -1.0
++		debris.chunk(b.x + off2 * b.R, gy + 6.0, z, side2 * rd.range_(0.3, 1.0) * speed, rd.range_(0.6, 1.4) * speed, rd.range_(10.0, 22.0), rd.range_(0.9, 1.5), tones, 2, 10.0)
++	for k in range(maxi(int(round(pf("dust") * q)), 3)):
++		var side3: float = 1.0 if k % 2 == 0 else -1.0
++		debris.dust_puff(biome, b.x + side3 * rd.range_(0.3, 1.0) * b.R, gy + rd.range_(4.0, 24.0), z - rd.range_(0.0, 20.0), side3 * rd.range_(80.0, 320.0), rd.range_(30.0, 140.0), 36.0, 96.0, rd.range_(0.9, 1.6), k % 3)
++
++
++func _smoke(b: Boom, debris: VfxDebris, q: float) -> void:
++	var rd: SimRng = debris._rd
++	for k in range(maxi(int(round(pf("smoke") * q)), 3)):
++		debris.smoke(b.x + rd.range_(-0.6, 0.6) * b.R, b.y + rd.range_(-0.35, 0.45) * b.R, b.z - pf("z_back") - 2.0, rd.range_(0.16, 0.30) * b.R, rd.range_(0.8, 1.6))
++	made["smoke"] = int(made.get("smoke", 0)) + 1
++
++
++## The colour of a piece on side `t` (-1 A's side to 1 D's): each beam's own when even; won, the winner's but for a cap on the loser's far side.
++static func _side_col(b: Boom, t: float, ca: Color, cb: Color) -> Color:
++	if b.won == 0:
++		return cb if t > 0.0 else ca
++	if b.won > 0:
++		return cb if t > pf("lose_cos") else ca
++	return ca if t < -pf("lose_cos") else cb
++
++
++## The core as discs at this age, back to front: [x from the centre, y from the centre, radius, colour]. A closed form of age and salt, so every view draws the
++## same and a seek is right. It grows from `start_k` of its size, then breaks: each lobe drifts out and shrinks to nothing on its own tick, the middle first.
++static func discs(b: Boom, age: float) -> Array:
++	var out: Array = []
++	var gone: float = pf("gone_tick")
++	if age >= gone:
++		return out
++	var brk: float = pf("break_tick")
++	var g: float = clampf(age / maxf(pf("grow_ticks"), 1.0), 0.0, 1.0)
++	var k: float = lerpf(pf("start_k"), 1.0, 1.0 - (1.0 - g) * (1.0 - g))
++	var R: float = b.R * k
++	var drift: float = smoothstep(brk, gone, age)
++	var ca: Color = b.ca.darkened(pf("calm_body")) if b.calm else b.ca
++	var cb: Color = b.cb.darkened(pf("calm_body")) if b.calm else b.cb
++	var lift: float = pf("calm_heart") if b.calm else pf("heart")
++	ca.a = 1.0
++	cb.a = 1.0
++	var n: int = maxi(int(p("lobes")), 4)
++	var lights: Array = []
++	# the lobes: a ring of overlapping discs, each in the colour of the beam that came from its side
++	for i in range(n):
++		var h: float = fposmod(b.salt + float(i) * 0.6180339, 1.0)
++		var h2: float = fposmod(b.salt * 7.0 + float(i) * 0.4142135, 1.0)
++		var ang: float = TAU * (float(i) + 0.5 * h) / float(n)
++		var u := Vector2(cos(ang), sin(ang))
++		var col: Color = _side_col(b, u.x * b.dir, ca, cb)
++		var left: float = 1.0 - smoothstep(brk + 3.0 * h2, gone - 2.0 * h, age)
++		if left <= 0.0:
++			continue
++		var c: Vector2 = u * R * (0.62 + 0.10 * h) * (1.0 + 0.45 * drift)
++		var r: float = R * (0.30 + 0.10 * h2) * left
++		out.append([c.x, c.y, r, col])
++		lights.append([c.x * 0.86, c.y * 0.86, r * 0.55, col.lightened(lift * 0.6)])
++	# chips thrown out past the edge
++	for i in range(int(p("chips"))):
++		var h3: float = fposmod(b.salt * 3.0 + float(i) * 0.7548776, 1.0)
++		var ang2: float = TAU * h3
++		var u2 := Vector2(cos(ang2), sin(ang2))
++		var r2: float = R * (0.05 + 0.04 * fposmod(h3 * 5.0, 1.0)) * (1.0 - smoothstep(brk, gone, age))
++		if r2 > 0.5:
++			var far: float = R * (0.9 + 0.7 * fposmod(h3 * 11.0, 1.0)) * (1.0 - (1.0 - age / gone) * (1.0 - age / gone))
++			out.append([u2.x * far, u2.y * far, r2, _side_col(b, u2.x * b.dir, ca, cb)])
++	# the middle: half in each colour, a lighter heart over both; it is the first thing gone
++	var mid: float = 1.0 - smoothstep(brk - 2.0, gone - 4.0, age)
++	if mid > 0.0:
++		out.append([-b.dir * R * 0.18, 0.0, R * 0.56 * mid, cb if b.won < 0 else ca])
++		out.append([b.dir * R * 0.18, 0.0, R * 0.56 * mid, ca if b.won > 0 else cb])
++	out.append_array(lights)
++	if mid > 0.0:
++		var hc: Color = (VfxClashLook.mix_tint(b.ca, b.cb) if b.won == 0 else (b.ca if b.won > 0 else b.cb)).lightened(lift)
++		hc.a = 1.0
++		out.append([0.0, 0.0, R * 0.34 * mid, hc])
++	return out
+diff --git a/render/vfx/burst_view.gd b/render/vfx/burst_view.gd
+new file mode 100644
+index 000000000..b62dbb45a
+--- /dev/null
++++ b/render/vfx/burst_view.gd
+@@ -0,0 +1,70 @@
++class_name VfxBurstView
++extends MultiMeshInstance3D
++## One pane's drawing of burst.gd's core: solid discs on the transformation's shader (hard edge, no light, no blend, bent with the globe), behind the fighters.
++## Reads only; a child of the layer (vfx_layer.gd).
++
++const CAP := 96
++const STRIDE := 20
++
++var count: int = 0
++var _buf := PackedFloat32Array()
++
++
++func _init() -> void:
++	var q := QuadMesh.new()
++	q.size = Vector2.ONE
++	var mm := MultiMesh.new()
++	mm.transform_format = MultiMesh.TRANSFORM_3D
++	mm.use_colors = true
++	mm.use_custom_data = true
++	mm.mesh = q
++	mm.instance_count = CAP
++	mm.visible_instance_count = 0
++	mm.custom_aabb = AABB(Vector3(-40000.0, -12000.0, -4000.0), Vector3(80000.0, 40000.0, 8000.0))
++	multimesh = mm
++	var m := ShaderMaterial.new()
++	m.shader = preload("res://render/vfx/shaders/transform.gdshader")
++	m.render_priority = -1          # behind the smoke, the clods and the spray
++	material_override = m
++	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	_buf.resize(CAP * STRIDE)
++
++
++func update(hub: VfxHub, cam_x: float, half_w: float, a: float) -> void:
++	var n: int = 0
++	for b: VfxBurst.Boom in hub.burst.booms:
++		var dx: float = SimWrap.sdx(cam_x, b.x)
++		if absf(dx) > half_w + b.R * 2.0:
++			continue
++		var z: float = b.z - VfxBurst.pf("z_back")
++		for d in VfxBurst.discs(b, float(b.age) + a):
++			if n >= CAP:
++				break
++			var o: int = n * STRIDE
++			var w: float = float(d[2]) * 2.0
++			var c: Color = d[3]
++			_buf[o] = w
++			_buf[o + 1] = 0.0
++			_buf[o + 2] = 0.0
++			_buf[o + 3] = dx + float(d[0])
++			_buf[o + 4] = 0.0
++			_buf[o + 5] = w
++			_buf[o + 6] = 0.0
++			_buf[o + 7] = b.y + float(d[1])
++			_buf[o + 8] = 0.0
++			_buf[o + 9] = 0.0
++			_buf[o + 10] = 1.0
++			_buf[o + 11] = z
++			_buf[o + 12] = c.r
++			_buf[o + 13] = c.g
++			_buf[o + 14] = c.b
++			_buf[o + 15] = 1.0
++			_buf[o + 16] = 1.0      # a ring as thick as its radius: a solid disc
++			_buf[o + 17] = 0.0
++			_buf[o + 18] = 1.0
++			_buf[o + 19] = 0.0
++			n += 1
++	count = n
++	multimesh.visible_instance_count = n
++	if n > 0:
++		multimesh.buffer = _buf
+diff --git a/render/vfx/clash_view.gd b/render/vfx/clash_view.gd
+index 02a65eade..325888b7c 100644
+--- a/render/vfx/clash_view.gd
++++ b/render/vfx/clash_view.gd
+@@ -76,6 +76,8 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
+ 	if c == null or not VfxClashLook.on():
+ 		_clash = null
+ 		VfxBeamStruggle.press_ck = 0.0
++		if host != null and not _end.is_empty() and host.vfx.burst.at_tick > int(_end["tick"]):
++			_end = {}      # the struggle went off (burst.gd): nothing is drawn in to the point
+ 		visible = c == null and VfxClashLook.on() and _run_out(S)
+ 		if not visible:
+ 			_end = {}
+@@ -214,7 +216,7 @@ func update(S: SimState, c, a_pos: Vector2, d_pos: Vector2, m: Vector2, mz: floa
+ 		wd = hd * pd * VfxBeamLook.core_share(c.D)
+ 		knot_w = maxf(ha * pa, hd * pd)
+ 	_trial.draw_trial(hub.struggle_trial if hub != null else null, a_pos, d_pos, knot_at, mz, wa, wd, sa, sd, lead, S.T, soft, z, knot_w)
+-	_end = {"S": S, "T": S.T, "x": air_x, "y": m.y, "z": position.z, "R": R, "strength": strength, "A": c.A, "D": c.D, "strip": strip_hw}
++	_end = {"S": S, "T": S.T, "tick": S.tick, "x": air_x, "y": m.y, "z": position.z, "R": R, "strength": strength, "A": c.A, "D": c.D, "strip": strip_hw}
+ 	last = {"a": sa, "d": sd, "lead": lead, "knot": knot, "radius": R, "screen": screen, "bursts": live.size(), "soft": soft, "strength": strength, "ring_hz": ring_hz, "front_hz": front_hz, "at": Vector2(position.x, position.y), "core_off": core_off}
+ 
+ 
+diff --git a/render/vfx/clash_wave.gd b/render/vfx/clash_wave.gd
+index 299b86db5..af622475c 100644
+--- a/render/vfx/clash_wave.gd
++++ b/render/vfx/clash_wave.gd
+@@ -14,7 +14,7 @@ extends RefCounted
+ const DEFAULTS: Dictionary = {
+ 	"grow_r0": 75.0, "grow_r1": 225.0, "ring_gap_s": 2.0, "ring_life_s": 1.2, "ring_alpha": 0.55, "ring_rise_s": 0.1, "skirt_puffs": 3.0,
+ 	"release_r": [1136.0, 1821.0, 2466.0, 3096.0], "height_reach": 1600.0, "air_k": 0.5,
+-	"release_delay": 12.0, "rise_s": 0.3, "fall_s": 1.1, "second_k": 0.7, "release_alpha": 0.7, "thin_k": 0.6,
++	"release_delay": 0.0, "rise_s": 0.3, "fall_s": 1.1, "second_k": 0.7, "release_alpha": 0.7, "thin_k": 0.6,
+ 	"dug_ref": 400.0, "dug_min_k": 0.5, "dome_k": 0.35, "dome_max": 225.0, "dome_puffs": 14.0, "smoke_puffs": 4.0, "back": 60.0,
+ }
+ const F_END: Dictionary = {"win": 0.6, "break": 0.5, "draw": 1.0}
+@@ -31,6 +31,7 @@ class Release:
+ 	var col: Color = Color.WHITE
+ 
+ var releases: Array = []
++var one_ring: bool = false          # the next release draws one ring, not two: a struggle's burst is drawing the blast (RL-565)
+ var made: Dictionary = {}            # counters by kind, for the tests
+ var _ring_t: float = -100.0
+ var last_z: float = 0.0              # the depth of the last growth ring, for the tests
+@@ -86,6 +87,7 @@ static func release_radius(mean_tier: float, how: String) -> float:
+ 
+ func reset() -> void:
+ 	releases.clear()
++	one_ring = false
+ 	made = {}
+ 	_ring_t = -100.0
+ 	_last_end_tick = -1000
+@@ -203,7 +205,9 @@ func _release(S: SimState, r: Release, debris: VfxDebris, q: float, reduced: boo
+ 	var life: float = rise + p("fall_s")
+ 	debris.ring_tint(r.x, r.y + 6.0, r.z, r.R * 0.15, r.R, life, col, rise)
+ 	made["ring"] = int(made.get("ring", 0)) + 1
+-	if not reduced and not thin:
++	var single: bool = one_ring
++	one_ring = false
++	if not reduced and not thin and not single:
+ 		var col2: Color = r.col
+ 		col2.a = p("release_alpha") * r.k * 0.6
+ 		debris.ring_tint(r.x, r.y + 6.0, r.z, r.R * 0.1, r.R * p("second_k"), life * 1.1, col2, rise)
+diff --git a/render/vfx/reach.gd b/render/vfx/reach.gd
+index 8580725df..0f27ffbed 100644
+--- a/render/vfx/reach.gd
++++ b/render/vfx/reach.gd
+@@ -53,6 +53,7 @@ class Fx:
+ 	var fired: bool = false         # a double hit's dust has been thrown
+ 
+ var fx: Array = []
++var _st_pair := Vector2i(-1, -1)           # the struggle's two slots, from its start cue: the sim clears S.game.clash before the ending's cue
+ var struggle_on: bool = false              # a beam struggle is on (the cues `beam_struggle` to `beam_end`)
+ var struggle_marks: bool = true                  # the struggle's thin rings (beat, surge, stray): off while the beams carry the struggle (beam_struggle.gd)
+ var _last_mark: int = -1000                # the tick of the last surge or stray mark (calm mode keeps them 40 ticks apart)
+@@ -983,6 +984,7 @@ func _interject(S: SimState, e, reduced: bool) -> void:
+ func _beam_struggle(S: SimState, e, reduced: bool) -> void:
+ 	if String(e.text) != "start":
+ 		return
++	_st_pair = _pair(S, e)
+ 	_drop("spulse")
+ 	_drop("sopen")
+ 	if not struggle_marks:
+@@ -1097,14 +1099,26 @@ func _beam_end(S: SimState, e, reduced: bool, debris) -> void:
+ 		o.y = c.A.y + 38.0 + (c.D.y - c.A.y) * pt
+ 		o.dir = 1.0 if d >= 0.0 else -1.0
+ 		o.col = VfxPress.lane_of(S, fa if pt >= 0.5 else fd)       # the winner's colour: the loser is the side the point reached
++	elif _st_pair.x >= 0:
++		var A = S.fighters[_st_pair.x]
++		var D = S.fighters[_st_pair.y]
++		var d2: float = SimWrap.sdx(A.x, D.x)
++		o.slot = _st_pair.x
++		o.vic = _st_pair.y
++		o.x = SimWrap.wrap(A.x + d2 * pt)
++		o.y = A.y + 38.0 + (D.y - A.y) * pt
++		o.dir = 1.0 if d2 >= 0.0 else -1.0
++		o.col = VfxPress.lane_of(S, _st_pair.x if pt >= 0.5 else _st_pair.y)
+ 	else:
+ 		o.x = float(VfxHub._g(e, "x", 0.0))
+ 		o.y = 0.0
+ 		o.slot = int(e.actor)
+ 		o.vic = int(VfxHub._g(e, "target", 1 - o.slot))
+ 		o.col = Color(0.7, 0.8, 1.0)
+-	fx.append(o)
+ 	made["struggle_end_" + how] = int(made.get("struggle_end_" + how, 0)) + 1
++	if VfxBurst.is_burst(e):
++		return          # the point goes off (beamStruggle.burst; Combat): burst.gd draws it, with no ring from here
++	fx.append(o)
+ 	if how == "detonate" and debris != null and int(debris.quality) > 0:
+ 		var lane: Color = Color(0.0, 0.0, 0.0, 0.0)
+ 		VfxExplode.at(S, debris, o.x, o.y, 0.0, pm("detonate_bh") * VfxLook.BH, "air", "calm", lane)
+diff --git a/render/vfx/struggle_trial.gd b/render/vfx/struggle_trial.gd
+index 34c403ecb..a48aab8b0 100644
+--- a/render/vfx/struggle_trial.gd
++++ b/render/vfx/struggle_trial.gd
+@@ -11,7 +11,7 @@ extends RefCounted
+ ## number and writes nothing of the sim. Numbers: data/vfx/clash.json `trial`.
+ 
+ const DEFAULTS: Dictionary = {
+-	"pop_surge": 0.34, "pop_countin": 0.18, "pop_arrive": 0.09, "pop_s": 0.22, "knot_k": 1.35, "knot_edge_k": 1.15, "knot_min_px": 30.0, "bead_k": 0.82, "bead_len": 1.9, "hand_gap": 62.0,
++	"pop_close": 0.34, "swell_close": 0.9, "pop_surge": 0.34, "pop_countin": 0.18, "pop_arrive": 0.09, "pop_s": 0.22, "knot_k": 1.35, "knot_edge_k": 1.15, "knot_min_px": 30.0, "bead_k": 0.82, "bead_len": 1.9, "hand_gap": 62.0,
+ 	"dash_gap": 330.0, "dash_speed": 620.0, "dash_len": 130.0, "dash_k": 0.6, "hold_ease_s": 0.12, "lean_k": 1.0,
+ 	"quiet_ticks": 60.0, "quiet_ramp": 12.0, "quiet_a": 0.65, "quiet_lift": 0.7,
+ 	"spray_n": 5.0, "spray_n_calm": 4.0, "spray_speed": 950.0, "spray_len": 64.0, "spray_life": 0.28, "touch_n": 18.0, "body_r": 34.0, "body_mid": 36.0, "full_amount": 2.0, "met_in": 0.08,
+@@ -24,6 +24,8 @@ var pulses: int = 8
+ var countin: int = 2
+ var met: float = -1.0              # where the fronts met, 0 at A's hands to 1 at D's (the beam_meet cue), or -1
+ var slides: bool = false           # the data says the knot slides from there to the sim's point over the count-in
++var closed: String = ""            # pushing has closed (the cue beam_close): "win" the point runs, "even" it stands and swells till it goes off
++var _close: Array = [0.0, 0.0]     # ... and who still pushes in the picture: the winner; nobody's stick is read any more
+ var hold: Array = [0.0, 0.0]       # eased, 0 to 1: side 0 (A) and side 1 (D) is pushing
+ var flow: Array = [0.0, 0.0]       # world units each side's strokes have travelled (they keep their places when he lets go)
+ var pop: float = 0.0               # the knot's knock, 0 and up, decaying
+@@ -60,6 +62,8 @@ func _end() -> void:
+ 	pop = 0.0
+ 	_off = 0.0
+ 	_arrived = 0
++	closed = ""
++	_close = [0.0, 0.0]
+ 	met = -1.0
+ 	slides = false
+ 	_A = null
+@@ -137,6 +141,14 @@ func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0, debris
+ 					if String(e.text) == "both":
+ 						_want[1 - side] = 1.0
+ 					made["hold"] = int(made.get("hold", 0)) + 1
++			"beam_close":
++				closed = String(e.text)
++				_want = [0.0, 0.0]
++				_close = [0.0, 0.0]
++				if closed == "win" and _side(S, int(e.actor)) >= 0:
++					_close[_side(S, int(e.actor))] = 1.0
++				pop = maxf(pop, p("pop_close"))
++				made["close"] = int(made.get("close", 0)) + 1
+ 			"beam_surge":
+ 				if _side(S, int(e.actor)) >= 0:
+ 					var counting: bool = String(e.text) == "countin"
+@@ -150,12 +162,14 @@ func step(S: SimState, events: Array, calm: bool, dt: float = 1.0 / 60.0, debris
+ 	if at > _arrived and at <= pulses:
+ 		_arrived = at
+ 		pop = maxf(pop, p("pop_arrive"))
+-	pop = maxf(0.0, pop - dt / maxf(p("pop_s"), 0.02) * maxf(pop, 0.08))
++	pop = maxf(0.0, pop - dt / maxf(p("pop_s"), 0.02) * maxf(pop, 0.08)) if closed != "even" else pop + (p("swell_close") - pop) * (1.0 - exp(-dt / 0.06))
+ 	var ease: float = 1.0 - exp(-dt / maxf(p("hold_ease_s"), 0.02))
+ 	for side in range(2):
+ 		var f = _A if side == 0 else _D
+ 		var want: float = _want[side]
+-		if f.ai == null and f.input != null:
++		if closed != "":
++			want = float(_close[side])
++		elif f.ai == null and f.input != null:
+ 			want = 1.0 if (f.input.rsHeld and DirStick.relative(S, f, int(f.input.rsDir)) == DirStick.TOWARD) else 0.0      # a player's own stick is read at once: he sees his push the instant he makes it
+ 		hold[side] += (want - float(hold[side])) * ease
+ 		flow[side] += p("dash_speed") * dt * float(hold[side])
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index a89ff738c..b42ec14d6 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -280,6 +280,7 @@ func _run() -> void:
+ 	_beam_trial()
+ 	_ghost_from_parts()
+ 	_clash_wave()
++	_struggle_burst()
+ 	_shot_from_outside()
+ 	_crack_heights()
+ 	_beam_pattern()
+@@ -8432,9 +8433,119 @@ func _shot_from_outside() -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## The burst where a beam struggle's point goes off (burst.gd; docs/vfx/struggle-burst.md): on the cue's own tick, both lane colours, at least 4 body heights across and wider by
++## tier, the core gone by `gone_tick`, earth or water thrown by what is under it (nothing in the air), smoke after, no ring of its own, and the sim's rings of that tick left out.
++func _struggle_burst() -> void:
++	print("the struggle's burst")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 6)
++	var f0 = S.fighters[0]
++	var f1 = S.fighters[1]
++	var land: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	var sea: float = -1.0
++	for k in range(4000):
++		var x: float = SimWrap.wrap(float(k) * 97.0 * SimConst.PS)
++		if WorldWater.surfaceAt(S, x) != WorldWater.DRY and WorldWater.surfaceAt(S, SimWrap.wrap(x + 600.0)) != WorldWater.DRY:
++			sea = x
++			break
++	var end := func(x: float, up: float, tier: float, reduced: bool) -> VfxHub:
++		var at: float = WorldWater.surfaceAt(S, x)
++		var base: float = WorldTerrain.groundY(S, x) if at == WorldWater.DRY else at
++		f0.x = SimWrap.wrap(x - 300.0)
++		f1.x = SimWrap.wrap(x + 300.0)
++		for f in [f0, f1]:
++			f.y = base + up
++			f.tier = tier
++		var h := VfxHub.new()
++		h.reset(S, 6)
++		h.reduced_flashing = reduced
++		h.px_per_unit = 0.6
++		_tick(S, h, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
++		_tick(S, h, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5})])
++		return h
++	var h: VfxHub = end.call(land, 0.0, 1.0, true)
++	var b = h.burst.booms[0] if h.burst.booms.size() == 1 else null
++	var first: Array = VfxBurst.discs(b, float(b.age)) if b != null else []
++	var cols: Array = [false, false]
++	for d in first:
++		var c: Color = d[3]
++		var near_a: bool = absf(c.h - b.ca.h) < 0.03
++		var near_b: bool = absf(c.h - b.cb.h) < 0.03
++		cols[0] = cols[0] or near_a
++		cols[1] = cols[1] or near_b
++	_check(b != null and b.age == 1 and b.calm and first.size() >= 12 and cols[0] and cols[1] and b.R * 2.0 >= 4.0 * VfxLook.BH - 0.01, "it is there on the end cue's own tick, calm under Reduce flashing, in both lane colours, %.1f body heights across at tier 1 (%d discs)" % [(b.R * 2.0 / VfxLook.BH) if b != null else -1.0, first.size()])
++	var high: VfxHub = end.call(land, 0.0, 4.0, true)
++	_check(b != null and high.burst.booms.size() == 1 and high.burst.booms[0].R > b.R * 1.5, "wider by tier (%.0f units radius at tier 4 against %.0f)" % [high.burst.booms[0].R if high.burst.booms.size() == 1 else -1.0, b.R if b != null else -1.0])
++	_check(b != null and VfxBurst.discs(b, VfxBurst.pf("gone_tick")).is_empty() and VfxBurst.pf("gone_tick") <= 16.0, "the core is gone by tick %d, about a quarter of a second" % int(VfxBurst.pf("gone_tick")))
++	var ring := SimState.FxEvent.new()      # a real event: the small-rings pass copies it
++	ring.type = "ring"
++	ring.x = land
++	ring.gr = 400.0
++	ring.r0 = 10.0
++	var cue = VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5})
++	var kept: int = h.reference_events([ring, cue]).filter(func(ev): return ev.type == "ring").size()
++	var alone: int = h.reference_events([ring]).size()
++	_check(kept == 0 and alone == 1 and h.debris.jobs.filter(func(j): return j.kind == "xwave").is_empty() and h.debris.bits.filter(func(bt): return bt.kind == VfxDebris.RING).is_empty(), "no ring on its first tick, the sim's rings left out on that tick only, and no fire waves from the reach")
++	for k in range(int(VfxBurst.pf("smoke_tick")) + 2):
++		_tick(S, h, [])
++	var chunks: int = h.debris.bits.filter(func(bt): return bt.kind == VfxDebris.CHUNK).size()
++	_check(int(h.burst.made.get("ring", 0)) == 1, "with the clash wave off, one ring on the ground and only one (%d)" % int(h.burst.made.get("ring", 0)))
++	_check(int(h.burst.made.get("earth", 0)) == 1 and chunks >= 4 and int(h.burst.made.get("smoke", 0)) == 1, "on dry ground: %d clods thrown, then smoke" % chunks)
++	for k in range(120):
++		_tick(S, h, [])
++	_check(h.burst.booms.is_empty(), "nothing is left of the record")
++	var wet: VfxHub = end.call(sea, 0.0, 1.0, true)
++	for k in range(int(VfxBurst.pf("throw_tick")) + 1):
++		_tick(S, wet, [])
++	var drops: int = wet.debris.bits.filter(func(bt): return bt.kind == VfxDebris.SPRAY).size()
++	_check(sea >= 0.0 and int(wet.burst.made.get("water", 0)) == 1 and drops >= 6, "on water: spray (%d), no clods" % drops)
++	var air: VfxHub = end.call(land, 4000.0, 1.0, true)
++	for k in range(int(VfxBurst.pf("smoke_tick")) + 2):
++		_tick(S, air, [])
++	_check(int(air.burst.made.get("air", 0)) == 1 and air.debris.bits.filter(func(bt): return bt.kind == VfxDebris.CHUNK or bt.kind == VfxDebris.SPRAY).is_empty() and int(air.burst.made.get("smoke", 0)) == 1, "high in the air: nothing thrown, the smoke only")
++	var waved: VfxHub = end.call(land, 0.0, 1.0, true)
++	waved.clash_wave_enabled = true
++	waved.burst.wave_on = true
++	waved.burst._throw(S, waved.burst.booms[0], waved.debris, 1.0)
++	_check(int(waved.burst.made.get("ring", 0)) == 0, "with the clash wave on the ring is the wave's, and the burst draws none")
++	var full: VfxHub = end.call(land, 0.0, 1.0, false)
++	# won: the winner's colour but for a cap on the loser's far side, whichever side won; the size from where the point stood as pushing closed, the place from where it went off
++	var share := func(bm) -> Array:
++		var n: Array = [0, 0]
++		for d in VfxBurst.discs(bm, 3.0):
++			var c: Color = d[3]
++			if absf(c.h - bm.ca.h) < 0.03:
++				n[0] += 1
++			elif absf(c.h - bm.cb.h) < 0.03:
++				n[1] += 1
++		return n
++	var says: Array = []
++	var won_ok: bool = true
++	for w in [0, 1]:
++		var hw := VfxHub.new()
++		f0.x = SimWrap.wrap(land - 300.0)
++		f1.x = SimWrap.wrap(land + 300.0)
++		hw.reset(S, 6)
++		hw.reduced_flashing = true
++		hw.px_per_unit = 0.6
++		_tick(S, hw, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
++		_tick(S, hw, [VfxMock.ev("cue", {"actor": w, "kind": "beam_end", "text": "time", "source": "burst", "target": 1 - w, "x": 0.95 if w == 0 else 0.05, "amount": 0.6 if w == 0 else 0.4})])
++		var bw = hw.burst.booms[0] if hw.burst.booms.size() == 1 else null
++		var n: Array = share.call(bw) if bw != null else [0, 0]
++		says.append("%d of the winner's and %d of the loser's" % [n[w], n[1 - w]])
++		won_ok = won_ok and bw != null and int(bw.won) == (1 if w == 0 else -1) and int(n[w]) >= 3 * int(n[1 - w]) and int(n[1 - w]) >= 1 and hw.burst.at_tick == S.tick and absf(SimWrap.sdx(land, bw.x) - (270.0 if w == 0 else -270.0)) < 1.0
++		won_ok = won_ok and bw.R >= 0.75 * b.R      # a win's at least three quarters of an even one's
++	var even_n: Array = share.call(b)
++	_check(won_ok and absi(int(even_n[0]) - int(even_n[1])) <= 2, "won, the core is the winner's but for a cap on the loser's side (%s; even %d and %d), where it went off, and its size is by where the point stood as pushing closed" % [", ".join(says), even_n[0], even_n[1]])
++	_check(is_equal_approx(BeamView.clash_strength(4.0, 4.0, false), 1.0) and BeamView.clash_strength(4.0, 4.0) < 0.001 and is_equal_approx(BeamView.clash_strength(0.05, 4.0, false), BeamView.clash_strength(0.05, 4.0)), "a struggle that ends in a blast keeps its beams whole to the last tick; the others fall as they did")
++	var asked: Array = full.flashes.log.filter(func(r): return String(r["source"]) == "explosion")
++	_check(asked.size() >= 1, "with flashing allowed it asks the register as an explosion (%d ask)" % asked.size())
++	S.game.clash = null
++
++
+ ## The clash's shockwave (docs/vfx/clash-shockwave.md; docs/world/struggle-meet.md; Legal RL-246): the growth rings come from World's cue `struggle_ring`, at most one in 2 s whatever arrives, rising over at least 6 ticks, behind the fighters,
+ ## and none for a pulse; ONE release at the end (`beam_clash_end` with r, rGlass, dug and `shape`): one rise of at least 0.3 s and one fall of at least 1 s, a ring out to the bowl, or a thin ring at the glass radius with the burn
+-## in the air for scorch and air, a dust dome at most 6 body heights across, started after the cue's own tick, never two in one tick; a cue without the fields reads the crater by tier; off with the switch.
++## in the air for scorch and air, a dust dome at most 6 body heights across, on the cue's own tick (release_delay 0), never two in one tick; a cue without the fields reads the crater by tier; off with the switch.
+ func _clash_wave() -> void:
+ 	print("the clash's shockwave")
+ 	var S := SimCore.createSim()
+@@ -8488,7 +8599,7 @@ func _clash_wave() -> void:
+ 		if b.kind == VfxDebris.RING and b.mode == 3 and b.rise >= 0.3 - 1e-6 and ((b.sx - b.grow * b.age) * 0.5 + b.grow * 0.5 * b.life) > 1100.0:
+ 			big = b
+ 	var reach: float = ((big.sx - big.grow * big.age) * 0.5 + big.grow * 0.5 * big.life) if big != null else -1.0
+-	_check(made_end == 1 and at_cue == 0 and rings == 2 and dust >= 4 and big != null and absf(reach - 1200.0) < 1.0 and big.rise >= 0.3 - 1e-6 and big.life - big.rise >= 1.0 - 1e-6, "one release for the end cue (a second in the same tick is ignored): nothing in its own tick, then a ring out to the bowl (%.0f units) with a rise of %.2f s and a fall of %.2f s, a softer second inside it (%d rings), and a dust dome (%d puffs)" % [reach, big.rise if big != null else -1.0, (big.life - big.rise) if big != null else -1.0, rings, dust])
++	_check(made_end == 1 and at_cue >= 1 and rings == 2 and dust >= 4 and big != null and absf(reach - 1200.0) < 1.0 and big.rise >= 0.3 - 1e-6 and big.life - big.rise >= 1.0 - 1e-6, "one release for the end cue (a second in the same tick is ignored), on the cue's own tick (release_delay 0): a ring out to the bowl (%.0f units) with a rise of %.2f s and a fall of %.2f s, a softer second inside it (%d rings), and a dust dome (%d puffs)" % [reach, big.rise if big != null else -1.0, (big.life - big.rise) if big != null else -1.0, rings, dust])
+ 	_check(h.clash_wave.last_dome <= 3.0 * VfxLook.BH + 0.01, "the dust dome is at most 6 body heights across (%.0f units radius, %.0f allowed)" % [h.clash_wave.last_dome, 3.0 * VfxLook.BH])
+ 	# an air burst: no bowl, a thin ring at the glass radius, the burn in the air, no dust
+ 	var h2 := VfxHub.new()
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index 36588e7c9..ef946baf8 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -86,6 +86,7 @@ var shots_enabled: bool = VfxLook.SHOTS_DEFAULT   # energy blasts: every shot in
+ var shots := VfxShots.new()
+ var clash_wave_enabled: bool = VfxLook.CLASH_WAVE_DEFAULT   # the clash's shockwave at the meeting point: growth rings while it runs, one release at its end (clash_wave.gd): off by default
+ var clash_wave := VfxClashWave.new()
++var burst := VfxBurst.new()                        # the blast where a struggle's point goes off (burst.gd, burst_view.gd): only on a `beam_end` cue with source `burst`
+ var beamplay_enabled: bool = VfxLook.BEAMPLAY_DEFAULT   # the beam plays' effects, by cue (beamplay.gd, drawn by shots_view.gd)
+ var beamplay := VfxBeamPlay.new()
+ var glare_enabled: bool = VfxLook.GLARE_DEFAULT   # the rival's glasses glare (glare.gd, drawn by shots_view.gd)
+@@ -237,6 +238,7 @@ func reset(S: SimState, p_seed: int) -> void:
+ 	debris.reset(seed)
+ 	stage_feed.reset()
+ 	clash_wave.reset()
++	burst.reset()
+ 	xform.reset(seed)
+ 	aura.reset()
+ 	react.debris = debris
+@@ -562,6 +564,15 @@ func _consume(S: SimState, events: Array) -> void:
+ 				shots.carry_burst(S, debris, float(c[0]), float(c[1]), float(c[2]), float(c[3]), c[4])
+ 	else:
+ 		carry.reset()
++	if not is_other:
++		var booms: int = int(burst.made.get("boom", 0))
++		burst.wave_on = clash_wave_enabled
++		burst.on_events(S, events, reduced_motion or reduced_flashing, px_per_unit, flashes)
++		if clash_wave_enabled and int(burst.made.get("boom", 0)) > booms:
++			clash_wave.one_ring = true      # the burst has no ring of its own, and the wave's release draws one, not two (RL-565)
++		debris.quality = quality
++		debris.reduced = reduced_motion
++		burst.step(S, debris, quality, reduced_motion)
+ 	if clash_wave_enabled:
+ 		clash_wave.on_events(S, events, debris, quality, reduced_motion)
+ 		clash_wave.step(S, frozen, debris, quality, reduced_motion)
+@@ -1431,6 +1442,11 @@ func reference_events(events: Array) -> Array:
+ 			events = events.filter(func(ev): return not dash.mutes(ev))   # a move that leaves solid copies sends no outline after-images as well
+ 	if enabled and rings_small_enabled:
+ 		events = _small_rings(events)
++	if enabled and not is_other:
++		for e in events:
++			if VfxBurst.is_burst(e):
++				events = events.filter(func(ev): return ev.type != "ring")   # the sim's own two rings on a struggle's burst: the burst and the wave's one ring say it (RL-565)
++				break
+ 	if not (enabled and earth_enabled):
+ 		return events
+ 	for e in events:
+diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
+index a1d507e9e..4bc8706a2 100644
+--- a/render/vfx/vfx_layer.gd
++++ b/render/vfx/vfx_layer.gd
+@@ -11,6 +11,7 @@ var hub: VfxHub
+ var trail_view := VfxTrailView.new()
+ var transform_view := VfxTransformView.new()
+ var energy_view := VfxEnergyView.new()      # L3: a looked fighter's aura (look/energy_view.gd; empty with the switch off)
++var burst_view := VfxBurstView.new()        # a beam struggle's burst: its core (burst_view.gd)
+ var collapse_view := VfxCollapseView.new()  # a fallen building's chunks and dust (collapse_view.gd)
+ var dash_view := VfxDashView.new()          # the record a fast move leaves (dash_view.gd): copies of the body, tracers
+ var rocks_view := VfxRocksView.new()
+@@ -43,6 +44,8 @@ func _init() -> void:
+ 	add_child(energy_view)
+ 	dash_view.name = "Dash"
+ 	add_child(dash_view)
++	burst_view.name = "Burst"
++	add_child(burst_view)
+ 	collapse_view.name = "Collapse"
+ 	add_child(collapse_view)
+ 	add_child(rocks_view)
+@@ -106,6 +109,7 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
+ 		rocks_view.visible = false
+ 		energy_view.visible = false
+ 		dash_view.visible = false
++		burst_view.visible = false
+ 		collapse_view.visible = false
+ 		crack_view.visible = false
+ 		hole_view.visible = false
+@@ -128,6 +132,8 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
+ 	if pw != null and pw.get("cam_rig") != null:
+ 		trail_view.cam_dist = pw.cam_rig.dist   # the camera's distance to the fighter plane (position.z is not once the camera pitches)
+ 	trail_view.update(hub, host, a, cam_x, zoom, half_w)
++	burst_view.visible = true
++	burst_view.update(hub, cam_x, half_w, a)
+ 	collapse_view.visible = hub.collapse_on
+ 	if hub.collapse_on:
+ 		collapse_view.update(hub, cam_x, half_w)
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+index 4ff205e37..66534a558 100644
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -313,7 +313,7 @@ static func _startStruggle(S: SimState, ex, variant: String, dAdd: float) -> voi
+ 	var head: float = clampf((_power(A) - _power(D, _answerStage(A, D)) - (0.0 if fb else dAdd)) * float(bs.headPerPoint), -float(bs.headMax), float(bs.headMax))
+ 	var n: int = int(bs.pulses)
+ 	var pt: int = int(bs.pulseTicks)
+-	var endTicks: int = n * pt + int(bs.surgeTicks) + 1
++	var endTicks: int = n * pt + int(bs.surgeTicks) + 1 + _runTicks()   # with the burst's run: the ticks from the close of pushing to the blast
+ 	var c := SimState.Clash.new()
+ 	c.A = A
+ 	c.D = D
+@@ -501,6 +501,9 @@ static func clashTick(S: SimState, ex) -> void:
+ 	var bs: Dictionary = _bs()
+ 	var rel: int = int(round((ex.t - float(st.t0)) * DirData.TICKS_PER_SEC))
+ 	var pt: int = int(bs.pulseTicks)
++	if st.has("run"):   # pushing has closed: the point runs to its end, and no press, stick or guard is read any more
++		_runTick(S, ex, rb, st)
++		return
+ 	if rel > 0 and rel % pt == 0 and rel / pt <= int(bs.pulses):
+ 		var e = _cue(S, ex.A, ex.D, "beam_pulse", "countin" if (bs.has("countIn") and rel / pt <= int(bs.countIn)) else "", float(st.mid))
+ 		e.k = rel / pt   # the pulse, 1 to pulses
+@@ -535,8 +538,13 @@ static func clashTick(S: SimState, ex) -> void:
+ 			var total: float = float(pt * int(bs.pulses) + int(bs.surgeTicks))
+ 			WorldStruggleMeet.ring(S, _meetEvent(S, ex, st, "time", mid, ""), clampf(float(rel) / total, 0.0, 1.0))
+ 			st.lastRing = S.tick
+-	if mid >= 1.0 or mid <= 0.0 or st.letGo != "" or rel >= pt * int(bs.pulses) + int(bs.surgeTicks):
++	if mid >= 1.0 or mid <= 0.0 or st.letGo != "":
+ 		rb.t = ex.t   # it ends: the resolve beat runs on the next tick
++	elif rel >= pt * int(bs.pulses) + int(bs.surgeTicks):
++		if _runTicks() > 0:
++			st["run"] = 0   # the last window is over: from the next tick the point runs (the burst)
++		else:
++			rb.t = ex.t
+ 
+ 
+ ## The beam trial's steady pressure, at each pulse: a stick held toward the rival (on the face-button layout, X, Y or B held too) pushes
+@@ -628,23 +636,26 @@ static func _letGo(S: SimState, ex, f, side: String, rel: int, st: Dictionary, b
+ ## winner's beam and part of his own, launched along the beam's line, which carves what is there. A let-go on the pulse:
+ ## the rival's beam carries on past him and carves, and he takes a share of it with no launch. On time within drawBand of
+ ## the middle: the beams detonate where they meet, both are thrown back and take a share of the other's beam, and the
+-## ground there craters by the higher tier. On time further over: the side it is on takes a share, with no launch.
++## ground there craters by the higher tier. On time further over: the side it is on takes a share, with no launch. With the burst on
++## (beamStruggle.burst), both endings on time go off at the point and throw them (_fling, _slideBack).
+ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 	var A = ex.A
+ 	var D = ex.D
+ 	var st: Dictionary = args.bs
+ 	var bs: Dictionary = _bs()
+ 	var mid: float = float(st.mid)
++	var at: float = float(S.game.clash.mid) if st.has("run") and S.game.clash != null else mid   # where the point has run to; who won, what it costs and the throw stay with mid, the point as pushing closed
+ 	S.game.clash = null
+ 	if S.game.ko != null:
+ 		return
+ 	var beam: float = 260.0 * sigDamageMul()
+ 	var slip: bool = st.letGo != ""
++	var burst: bool = burstOn()   # on time, the point goes off and throws them (below)
+ 	var res: Dictionary = {"on": false}   # World's meeting point (docs/world/struggle-meet.md): the wave and the crater, once, for any ending, before what the ending does
+ 	var ev: Dictionary = {}
+ 	if WorldStruggleMeet.on():
+ 		var how: String = "letgo" if slip else ("overwhelmed" if (mid >= 1.0 or mid <= 0.0) else ("detonate" if absf(mid - 0.5) <= float(bs.drawBand) else "time"))
+-		ev = _meetEvent(S, ex, st, how, mid, String(args.variant))
++		ev = _meetEvent(S, ex, st, how, at, String(args.variant))
+ 		res = WorldStruggleMeet.meet(S, ev)
+ 	if slip or mid >= 1.0 or mid <= 0.0:
+ 		var Wn = (D if st.letGo == "A" else A) if slip else (A if mid >= 1.0 else D)
+@@ -688,30 +699,148 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 	elif absf(mid - 0.5) <= float(bs.drawBand):
+ 		var hi = A if A.tier >= D.tier else D
+ 		if not bool(res.on):   # with World's meeting point the wave and the crater above are this blast
+-			_blast(S, hi, SimWrap.wrap(A.x + SimWrap.sdx(A.x, D.x) * mid), A.y + 38.0 + (D.y - A.y) * mid - 8.0, (70.0 + hi.tier * 32.0) * SimConst.WS)
++			_pointBlast(S, A, D, at)
++		elif burst:
++			_pointBlast(S, A, D, at, false)
+ 		var share: float = float(bs.detonate.otherBeam)
+-		SimDamage.hit(S, ex, D, A, beam * share, {"ignoreStance": true, "stop": 0.16, "shake": 18.0, "big": true})
++		var stop: float = _runStop(st, 0.16)
++		SimDamage.hit(S, ex, D, A, beam * share, {"ignoreStance": true, "stop": stop, "shake": 18.0, "big": true})
+ 		if S.game.ko == null:
+-			SimDamage.hit(S, ex, A, D, beam * share, {"ignoreStance": true, "stop": 0.16, "shake": 18.0, "big": true})
++			SimDamage.hit(S, ex, A, D, beam * share, {"ignoreStance": true, "stop": stop, "shake": 18.0, "big": true})
+ 		if S.game.ko == null:
+-			DirLaunch.knockBack(S, D, A)
+-			DirLaunch.knockBack(S, A, D)
++			if burst:
++				_fling(S, D, A, 0.0)
++				_fling(S, A, D, 0.0)
++			else:
++				DirLaunch.knockBack(S, D, A)
++				DirLaunch.knockBack(S, A, D)
+ 		ex.loser = -1
+-		_cue(S, null, null, "beam_end", "detonate", mid)
+-		_clashEnd(S, A, D, null, null, "draw", "detonate", mid, st, res)
++		_cue(S, null, null, "beam_end", "detonate", mid, "burst" if burst else "").x = at
++		_clashEnd(S, A, D, null, null, "draw", "detonate", at, st, res)
+ 		SimEvents.feed(S, "THE BEAMS DETONATE", "the struggle ran out in the middle")
+ 	else:
+ 		var Wn2 = A if mid > 0.5 else D
+ 		var Ls2 = D if mid > 0.5 else A
+-		SimDamage.hit(S, ex, Wn2, Ls2, beam * float(bs.timeLoss.share), {"ignoreStance": true, "stop": 0.12, "shake": 12.0, "big": true})
+-		_cue(S, Wn2, Ls2, "beam_end", "time", mid)
+-		_clashEnd(S, A, D, Wn2, Ls2, "win", "time", mid, st, res)
++		if burst:
++			_pointBlast(S, A, D, at, not bool(res.on))
++		SimDamage.hit(S, ex, Wn2, Ls2, beam * float(bs.timeLoss.share), {"ignoreStance": true, "stop": _runStop(st, 0.12), "shake": 12.0, "big": true})
++		_cue(S, Wn2, Ls2, "beam_end", "time", mid, "burst" if burst else "").x = at   # x where it goes off, amount the point as pushing closed (VFX sizes the blast by it)
++		_clashEnd(S, A, D, Wn2, Ls2, "win", "time", at, st, res)
+ 		SimEvents.feed(S, Ls2.name + " GIVES WAY", "the struggle ran out on his side")
++		var lead: float = SimDetMath.pow(clampf((absf(mid - 0.5) - float(bs.drawBand)) / maxf(0.001, 0.5 - float(bs.drawBand)), 0.0, 1.0), float(bs.burst.curve)) if burst else 0.0
+ 		if S.game.ko == null:
++			if burst:
++				_fling(S, Wn2, Ls2, lead)
+ 			DirExchange.decisive(S, ex, Wn2, Ls2, "beam_clash")
++		if burst and S.game.ko == null and not DirExchange.finisherPlanned(ex):
++			_slideBack(S, Wn2, Ls2, lead)
++	if burst and not slip and mid > 0.0 and mid < 1.0 and S.game.ko == null:
++		st["burst"] = true   # no pause after it (DirBeamPlay.onEnd)
++		return   # the burst is the end: with nothing left to play the exchange closes on this tick, and the winner can act at once
+ 	DirExchange.schedule(ex, ex.t + 1.0, "nop")
+ 
+ 
++## ---- the burst (beamStruggle.burst; Combat, docs/combat/pending/struggle-end; the EP, 2026-12-27). A struggle that ends on time goes off where
++## the point stands, ahead or even, and throws each away from it along the beams' line: the nearer he is to it, the further. The loser is
++## launched, from a tie's share of an overwhelm's force up to `near` with the point almost on him. The winner stays on his feet: he slides
++## back, less the further ahead he was, faces the loser and can act on that tick. Even, both are launched, with the tie's share. Who wins and
++## what it costs are as they were. An overwhelm and a let-go are untouched. It reads only where the point is, so it holds however the
++## struggle comes to be fought. Off: a match is as it was, bit for bit.
++
++static var burstForce: int = -1   # tools only: 1 on, 0 off, -1 the data's burst.enabled
++
++
++static func burstOn() -> bool:
++	var b = _bs().get("burst", null)
++	return b is Dictionary and (bool(b.get("enabled", false)) if burstForce < 0 else burstForce == 1)
++
++
++## The run (burst.run; Combat, with the EP's and the Stand-in's yes, 2026-12-28): when the last window closes, who won is settled, and the point runs for
++## `ticks` ticks before it goes off. Ahead, it breaks through to shortBh body heights from the loser (ease above 1: it gathers speed), and the blast,
++## the crater and the ending's cues are there. Even, it stands and swells (VFX). Only the point the pictures read (S.game.clash.mid) runs: st.mid
++## keeps the point as pushing closed. 0 ticks: it goes off where it stands, on the tick after the window, as without the run.
++static func _runTicks() -> int:
++	return int((_bs().burst as Dictionary).get("run", {}).get("ticks", 0)) if burstOn() else 0
++
++
++## One tick of it. The first tells it (the cue beam_close: actor and target the winner and the loser, none when even; text win or even; n the tick it goes off).
++static func _runTick(S: SimState, ex, rb, st: Dictionary) -> void:
++	var ru: Dictionary = _bs().burst.run
++	var n: int = int(ru.ticks)
++	var k: int = int(st.run) + 1
++	st.run = k
++	var mid: float = float(st.mid)
++	var even: bool = absf(mid - 0.5) <= float(_bs().drawBand)
++	if k == 1:
++		var W = null if even else (ex.A if mid > 0.5 else ex.D)
++		var e = _cue(S, W, null if even else (ex.D if W == ex.A else ex.A), "beam_close", "even" if even else "win", mid, "burst")
++		e.n = S.tick + n
++	if not even:
++		var L: float = SimMathx.jmax(1.0, SimDetMath.hypot(SimWrap.sdx(ex.A.x, ex.D.x), ex.D.y - ex.A.y))
++		var lead: float = SimMathx.jmax(absf(mid - 0.5), 0.5 - float(ru.shortBh) * DirInterrupt.BH / L)   # close in, it is already nearer than that: it stays
++		var u: float = SimDetMath.pow(minf(1.0, float(k) / float(n)), float(ru.ease))
++		S.game.clash.mid = SimMathx.jlerp(mid, 0.5 + (lead if mid > 0.5 else -lead), u)
++		if st.has("ys"):
++			st.ys = []   # World's meeting point digs where it goes off, at the height it has there
++	if k >= n:
++		rb.t = ex.t   # it goes off on the next tick
++
++
++## The blow's freeze in seconds: freezeTicks after a run (the run has done the waiting; Game Design, energy-overhaul.md E102: 4, 6 at most), else as it was.
++static func _runStop(st: Dictionary, was: float) -> float:
++	return float(_bs().burst.run.freezeTicks) / DirData.TICKS_PER_SEC if st.has("run") else was
++
++
++## The blast at the meeting point: the stronger fighter's, as a detonation's always was. digs false: World's meeting point has already done the
++## damage (struggleMeet), so this is only the blast's look in the air, WorldStructures.explode's own, and there is one blast, never two.
++static func _pointBlast(S: SimState, A, D, mid: float, digs: bool = true) -> void:
++	var hi = A if A.tier >= D.tier else D
++	var x: float = SimWrap.wrap(A.x + SimWrap.sdx(A.x, D.x) * mid)
++	var y: float = A.y + 38.0 + (D.y - A.y) * mid - 8.0
++	var r: float = (70.0 + hi.tier * 32.0) * SimConst.WS
++	if digs:
++		_blast(S, hi, x, y, r)
++		return
++	SimFx.spark(S, x, y, 26, "#fff1b5", 900.0)
++	SimFx.ring(S, x, y, r * 2.6, "#ffe2a0", 0.5, 20.0)
++	SimFx.ring(S, x, y, r * 1.5, "#ff8a3d", 0.7, 10.0)
++	SimFx.fire(S, x, y, 10)
++	SimFx.debris(S, x, y, 10, "#6d6a66", 700.0)
++	SimFx.shake(S, 16.0, x)
++
++
++## f's way off the point: along the beams' line, away from his rival o, turned toward level. up and down are the most it may climb or fall for a
++## unit of travel, and under lowBh from the ground it climbs at least lowUp, so nobody is driven into the ground under him. One above the
++## other, the two part left and right: whoever has the lower slot goes the way he has his back to.
++static func _offPoint(S: SimState, f, o) -> Array:
++	var g: Dictionary = _bs().burst.way
++	var dx: float = SimWrap.sdx(o.x, f.x)
++	var dy: float = f.y - o.y
++	var s: float = SimMathx.jsign(dx)
++	if s == 0.0:
++		var first = f if S.fighters.find(f) < S.fighters.find(o) else o
++		s = -first.face if first == f else first.face
++	var uy: float = clampf(dy / SimDamage.jor(SimDetMath.hypot(dx, dy), 1.0), -float(g.down), float(g.up))
++	if f.y - WorldWater.floorAt(S, f.x) < float(g.lowBh) * DirInterrupt.BH:
++		uy = maxf(uy, float(g.lowUp))
++	return [s * sqrt(1.0 - uy * uy), uy]
++
++
++static func _fling(S: SimState, by, f, lead: float) -> void:
++	var th: Dictionary = _bs().burst["throw"]
++	var w: Array = _offPoint(S, f, by)
++	DirLaunch.doLaunch(S, by, f, {"ux": w[0], "uy": w[1]}, SimPower.sendForce(S, by, 2600.0, "beam.struggleWon") * SimMathx.jlerp(float(th.tie), float(th.near), lead), false)   # not a set piece: he brakes and is chased as from any launch
++
++
++static func _slideBack(S: SimState, W, L, lead: float) -> void:
++	var sl: Dictionary = _bs().burst.slide
++	var w: Array = _offPoint(S, W, L)
++	SimWell.sent(W)   # no draw until his own next input
++	W.vx = SimMathx.jsign(w[0]) * SimMathx.jlerp(float(sl.tie), float(sl.near), lead)
++	W.vy = 0.0
++	W.face = -SimMathx.jsign(w[0])
++
++
+ ## Beat "clashResolve": the clash winner's beam overpowers the loser.
+ static func opClashResolve(S: SimState, ex, args) -> void:
+ 	if args.has("bs"):
+diff --git a/sim/director/beamplay.gd b/sim/director/beamplay.gd
+index 317db6b78..6f9f84993 100644
+--- a/sim/director/beamplay.gd
++++ b/sim/director/beamplay.gd
+@@ -572,7 +572,7 @@ static func onEnd(S: SimState, ex) -> void:
+ 		return
+ 	DirBeamMove.onEnd(S, ex)
+ 	for b in ex.beats:
+-		if b.op == "beamArrive":
++		if b.op == "beamArrive" or (b.op == "clashResolve" and b.args is Dictionary and b.args.get("bs", {}).get("burst", false)):   # ... nor after a struggle's burst: the winner may go after him at once
+ 			S.dirS.cool = 0.0
+ 
+ 
+diff --git a/sim/director/tools/struggle_burst_check.gd b/sim/director/tools/struggle_burst_check.gd
+new file mode 100644
+index 000000000..446d0e821
+--- /dev/null
++++ b/sim/director/tools/struggle_burst_check.gd
+@@ -0,0 +1,436 @@
++extends SceneTree
++## The struggle's burst (interrupts.json beamStruggle.burst; Combat, docs/combat/pending/struggle-end; sim/director/beam.gd _fling, _slideBack):
++## a beam struggle that ends on time goes off where the point stands and throws them.
++##   seen: at every place the point can stand, the blast, the throw and the ending are one tick; the loser is launched and goes at least
++##     4 body heights, further than the winner, and further the nearer the point is to him;
++##   won: the winner is never launched, faces him, and is free on that tick; X pressed in the blow's freeze is a chase on the first tick after it;
++##   even: both are launched, and as far as each other;
++##   low: one on the ground under the other, the point over him, still goes across, and isn't driven into the ground where he stands;
++##   finisher: won against a fighter who is open on the brink, it still starts the winner's finisher, and the finisher plays to its end;
++##   crater: with World's meeting crater on as well, one blast and never two;
++##   same: with it on or off, the same struggles have the same winners at the same price, and off nobody is thrown;
++##   again: a match between computers with it on, twice, is one hash;
++##   run: when the last window closes the point breaks through to a body height from the loser over run.ticks ticks and goes off there (even, it stands); a press on
++##     the window's last tick still counts, and nothing pressed after it does: flick, let-go or guard; who won, the price and the throw are by the point as pushing closed;
++##   freeze: after a run the blow holds the fight run.freezeTicks ticks, won or even.
++##   godot --headless --path . --script res://sim/director/tools/struggle_burst_check.gd [-- --table]
++
++const BH: float = 75.0
++var _bad: int = 0
++
++
++func _ok(c: bool, what: String) -> void:
++	print(("ok    " if c else "FAIL  ") + what)
++	if not c:
++		_bad += 1
++
++
++## Two fighters dx body heights apart (D above A by dy), `up` over the ground, in a struggle that is made to end on time with the point at `mid`.
++## Returns what the ending did and where they were 45 ticks on. press: the winner presses X on the tick after it.
++func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press: bool = false, brink: bool = false) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true], "horde": false})
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	for _k in range(5):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	D.x = SimWrap.wrap(A.x + dx * BH)
++	var g: float = maxf(WorldTerrain.groundY(S, A.x, A.z), WorldTerrain.groundY(S, D.x, D.z))
++	A.y = g + up * BH
++	D.y = A.y + dy * BH
++	for f in S.fighters:
++		f.ai = null
++		f.ki = 100.0
++		f.hp = 100000.0
++		f.tier = tier
++		f.vx = 0.0
++		f.vy = 0.0
++	var ex = DirExchange.newEx(A, D, "sig")
++	A.state = "locked"
++	D.state = "locked"
++	DirExchange.install(S, ex)
++	DirBeam.startClash(S, ex, "", 0.0)
++	for _k in range(20):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	var rb = DirBeam._struggleBeat(ex)
++	rb.args.bs.mid = mid
++	S.game.clash.mid = mid
++	rb.args.bs.t0 = ex.t - float(int(DirBeam._bs().pulses) * int(DirBeam._bs().pulseTicks) + int(DirBeam._bs().surgeTicks) - 1) / 60.0   # the last tick of the last window is next
++	var W = A if mid > 0.5 else D
++	var L = D if mid > 0.5 else A
++	if brink:
++		L.wear[SimWounds.CORE] = int(L.wd.stageAt[2])   # the core broken, as a match breaks it
++		SimWounds.updateStages(S, L)
++		L.brinkOpen = true
++		L.brinkEx = -5
++	var r := {"tick": -1, "blast": -1, "late": 0, "how": "", "source": "", "go": [0.0, 0.0], "launched": [false, false], "free": -1, "face": 0.0, "cool": -1.0, "acts": -1, "fires": 0, "fin": false, "ended": false}
++	S.out.fx.clear()
++	var p0: Array = []
++	var owed: bool = press   # the winner's X, held over the freeze as the game's own input does (it goes on a tick the match runs)
++	var ran: int = 0
++	for t in range(900 if brink else 80):
++		var i := SimIntent.new()
++		if owed and int(r.tick) >= 0:
++			i.light = true
++			i.lightHeld = true
++		p0 = [[A.x, A.y], [D.x, D.y]] if int(r.tick) < 0 else p0
++		var live: bool = SimCore.step(S, [i, SimIntent.new()] if W == A else [SimIntent.new(), i])
++		if live and int(r.tick) >= 0:
++			ran += 1
++			owed = owed and not i.light
++		var boom: bool = false
++		for e in S.out.fx:
++			if e.type == "fire":
++				boom = true
++				r.fires = int(r.fires) + 1
++			elif e.type == "cue" and String(e.kind) == "beam_end":
++				r.tick = S.tick
++				r.how = String(e.text)
++				r.source = String(e.source)
++		if boom and int(r.blast) < 0:
++			r.blast = S.tick
++		if int(r.tick) == S.tick:
++			r.launched = [A.state == "launched", D.state == "launched"]
++			r.face = W.face * SimMathx.jsign(SimWrap.sdx(W.x, L.x))
++			r.cool = S.dirS.cool
++			r.fin = S.dirS.ex != null and DirExchange.finisherPlanned(S.dirS.ex)
++		if int(r.tick) >= 0:
++			if int(r.free) < 0 and W.state == "free":
++				r.free = S.tick
++			if press and int(r.acts) < 0 and S.out.fx.any(func(e): return e.type == "cue" and String(e.kind) == "chase" and String(e.text) == "start" and int(e.actor) == S.fighters.find(W)):
++				r.acts = ran
++			for k in range(2):
++				var f = S.fighters[k]
++				r.go[k] = maxf(float(r.go[k]), SimDetMath.hypot(SimWrap.sdx(float(p0[k][0]), f.x), f.y - float(p0[k][1])) / BH)
++			if boom and S.tick > int(r.tick) and S.tick <= int(r.tick) + 12:
++				r.late = int(r.late) + 1
++			if brink and S.dirS.ex == null:
++				r.ended = true
++				break
++			if not brink and S.tick >= int(r.tick) + 45:
++				break
++		S.out.fx.clear()
++		S.out.feed.clear()
++	r["win"] = S.fighters.find(W)
++	r["side"] = absf(SimWrap.sdx(float(p0[1 - int(r.win)][0]), L.x)) / BH
++	SimCore.dispose(S)
++	return r
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	if OS.get_cmdline_user_args().has("--table"):
++		_table()
++		quit(0)
++		return
++	if OS.get_cmdline_user_args().has("--finisher"):
++		DirBeam.burstForce = 1
++		_finisher()
++		quit(1 if _bad > 0 else 0)
++		return
++	for bt in [false, true]:   # main's struggle, and the beam trial's
++		DirBeamSpace.setForce(1 if bt else -1)
++		DirBeam.burstForce = 1
++		var nm: String = "the trial's struggle" if bt else "main's struggle"
++		var band: float = float(DirBeam._bs().drawBand)
++		_seen(nm, band)
++		_even(nm, band)
++		_low(nm)
++	_finisher()
++	_crater()
++	_same()
++	_again()
++	_run()
++	DirBeam.burstForce = -1
++	print("STRUGGLE BURST: %d check(s) failed" % _bad)
++	quit(1 if _bad > 0 else 0)
++
++
++func _seen(nm: String, band: float) -> void:
++	var one: Array = []
++	var small: Array = []
++	var won: Array = []
++	var grows: bool = true
++	var says: Array = []
++	for sd in [1.0, -1.0]:
++		var before: float = 0.0
++		for lead in [band + 0.01, 0.15, 0.25, 0.35, 0.45]:
++			var r: Dictionary = _end(0.5 + sd * lead, 16.0, 0.0, 12.0)
++			var w: int = int(r.win)
++			var at: String = "%.2f" % (0.5 + sd * lead)
++			if r.how != "time" or r.source != "burst" or int(r.blast) != int(r.tick) or int(r.late) > 0 or not bool(r.launched[1 - w]):
++				one.append([at, r.how, r.source, r.blast, r.tick, r.late, r.launched])
++			if float(r.go[1 - w]) < 4.0 or float(r.go[1 - w]) <= float(r.go[w]) + 1.0:
++				small.append([at, r.go])
++			if bool(r.launched[w]) or int(r.free) != int(r.tick) or float(r.face) <= 0.0 or float(r.cool) > 0.0:
++				won.append([at, r.launched, r.free, r.tick, r.face, r.cool])
++			grows = grows and float(r.go[1 - w]) >= before - 0.05
++			before = float(r.go[1 - w])
++			if sd > 0.0:
++				says.append("%s: %.1f and %.1f" % [at, float(r.go[1 - w]), float(r.go[w])])
++	_ok(one.is_empty(), "%s, seen: ten places the point can stand, each a blast, a throw and an ending in one tick, and no second blast (wrong: %s)" % [nm, str(one)])
++	_ok(small.is_empty() and grows, "%s, seen: the loser goes at least 4 body heights, further than the winner, and further the nearer the point is (loser and winner by point: %s; wrong: %s)" % [nm, ", ".join(says), str(small)])
++	_ok(won.is_empty(), "%s, won: the winner is never launched, faces him, and is free on that tick with no pause on his next press (wrong: %s)" % [nm, str(won)])
++	var pr: Dictionary = _end(0.7, 16.0, 0.0, 12.0, 1.0, true)
++	_ok(int(pr.acts) >= 1 and int(pr.acts) <= 2, "%s, won: X pressed as it goes off is a chase after the loser on the first tick the match runs again (%d)" % [nm, int(pr.acts)])
++
++
++func _even(nm: String, band: float) -> void:
++	var bad: Array = []
++	var far: Array = []
++	for m in [0.5, 0.5 + band * 0.5, 0.5 - band * 0.5]:
++		var r: Dictionary = _end(m, 16.0, 0.0, 12.0)
++		far = r.go
++		if r.how != "detonate" or r.source != "burst" or int(r.blast) != int(r.tick) or not bool(r.launched[0]) or not bool(r.launched[1]) or absf(float(r.go[0]) - float(r.go[1])) > 0.1 * float(r.go[0]) or float(r.go[0]) < 4.0:
++			bad.append([m, r.how, r.launched, r.go])
++	_ok(bad.is_empty(), "%s, even: both are launched, as far as each other (%.1f and %.1f body heights; wrong: %s)" % [nm, float(far[0]), float(far[1]), str(bad)])
++
++
++## One above the other, or the loser low: he goes across, not into the ground under him.
++func _low(nm: String) -> void:
++	var bad: Array = []
++	var says: Array = []
++	for c in [[0.3, 0.0, 12.0, 0.0], [0.3, 6.0, 12.0, 0.0], [0.3, 0.7, 9.0, 1.0], [0.7, 0.0, -12.0, 14.0], [0.3, 12.0, 0.0, 0.0]]:
++		var r: Dictionary = _end(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
++		says.append("%.1f" % float(r.side))
++		if float(r.side) < 3.5 or not bool(r.launched[1 - int(r.win)]):
++			bad.append([c, r.side, r.go, r.launched])
++	_ok(bad.is_empty(), "%s, low: under or over the other, or standing on the ground, the loser still goes across (%s body heights; wrong: %s)" % [nm, ", ".join(says), str(bad)])
++
++
++func _finisher() -> void:
++	DirBeamSpace.setForce(1)
++	var r: Dictionary = _end(0.7, 16.0, 0.0, 12.0, 1.0, false, true)
++	_ok(int(r.blast) == int(r.tick) and int(r.tick) >= 0 and bool(r.launched[1]) and bool(r.fin) and bool(r.ended), "finisher: won against a fighter open on the brink, the blast and the throw come first and the winner's finisher still plays to its end (blast %d, end %d, thrown %s, finisher %s, ended %s)" % [int(r.blast), int(r.tick), str(r.launched[1]), str(r.fin), str(r.ended)])
++
++
++## With World's meeting crater on (data/biomes/craters.json struggleMeet), it is the blast's damage and this is its look: still one blast, and the same throw.
++func _crater() -> void:
++	DirBeamSpace.setForce(1)
++	var a: Dictionary = _end(0.7, 16.0, 0.0, 6.0)
++	var was = WorldStruggleMeet.block().get("enabled", false)
++	WorldStruggleMeet.block()["enabled"] = true
++	var on: bool = WorldStruggleMeet.on()
++	var b: Dictionary = _end(0.7, 16.0, 0.0, 6.0)
++	var c: Dictionary = _end(0.5, 16.0, 0.0, 6.0)
++	WorldStruggleMeet.block()["enabled"] = was
++	_ok(on and int(a.fires) == 1 and int(b.fires) == 1 and int(c.fires) == 1 and int(b.blast) == int(b.tick) and int(b.late) == 0 and absf(float(a.go[1]) - float(b.go[1])) < 0.1, "with World's meeting crater on there is still one blast, on the same tick, and the same throw (blasts %d without it, %d with it, %d at a tie; the loser goes %.1f and %.1f)" % [int(a.fires), int(b.fires), int(c.fires), float(a.go[1]), float(b.go[1])])
++
++
++## Struggles against the medium computer, fought out by a player who holds and pushes on some of the beats: on and off, the same winners and price.
++func _same() -> void:
++	DirBeamSpace.setForce(1)
++	var got: Array = []
++	var flew: Array = [0, 0]
++	for on in [0, 1]:
++		DirBeam.burstForce = on
++		var rows: Array = []
++		for sd in range(1, 13):
++			DirAI.level = "medium"
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, sd, {"p1": false, "p2": true}, {"intro": false, "v2": [true, true], "horde": false})
++			var A = S.fighters[0]
++			var D = S.fighters[1]
++			for f in S.fighters:
++				f.hp = 100000.0
++				f.ki = 100.0
++			for _k in range(5):
++				SimCore.step(S, [SimIntent.new(), null])
++			D.x = SimWrap.wrap(A.x + 1200.0)
++			A.y = maxf(WorldTerrain.groundY(S, A.x, A.z), WorldTerrain.groundY(S, D.x, D.z)) + 700.0
++			D.y = A.y
++			var ex = DirExchange.newEx(A, D, "sig")
++			A.state = "locked"
++			D.state = "locked"
++			DirExchange.install(S, ex)
++			DirBeam.startClash(S, ex, "", 0.0)
++			var toward: int = SimStrikeRead.RIGHT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.LEFT
++			var flick: Array = []
++			for t in range(400):
++				var i := SimIntent.new()
++				i.rsDir = toward
++				i.rsHeld = true
++				i.rsStart = t == 0 or flick.has(S.tick + 1)
++				var hp: Array = [A.hp, D.hp]
++				SimCore.step(S, [i, null])
++				var over: bool = false
++				for e in S.out.fx:
++					if e.type == "cue" and String(e.kind) == "beam_pulse" and SimRng.keyed(sd, "check.beat", int(e.k)) < 0.6:
++						flick.append(S.tick + 4)
++					elif e.type == "cue" and String(e.kind) == "beam_end":
++						rows.append([sd, String(e.text), int(e.actor), snappedf(hp[0] - A.hp, 0.1), snappedf(hp[1] - D.hp, 0.1)])
++						flew[on] += int(A.state == "launched") + int(D.state == "launched") if String(e.text) != "overwhelmed" else 0
++						over = true
++				S.out.fx.clear()
++				S.out.feed.clear()
++				if over:
++					break
++			SimCore.dispose(S)
++		got.append(rows)
++	_ok((got[0] as Array).size() == 12 and str(got[0]) == str(got[1]), "same: 12 struggles against the medium computer have the same endings, winners and price with it on and off (off %s, on %s)" % [str(got[0]), str(got[1])])
++	_ok(int(flew[0]) == 0 and int(flew[1]) >= 8, "same, the control: off, nobody is thrown when time runs out (%d); on, they are (%d)" % [int(flew[0]), int(flew[1])])
++
++
++func _again() -> void:
++	DirBeamSpace.setForce(1)
++	DirBeam.burstForce = 1
++	DirAI.level = "medium"
++	var hs: Array = []
++	var n: int = 0
++	for _r in range(2):
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"intro": false, "v2": [true, true], "horde": false})
++		var next: int = 60
++		for t in range(5000):
++			if t >= next and S.dirS.ex == null and S.fighters[0].state == "free" and S.fighters[1].state == "free" and S.game.ko == null:
++				next = t + 700   # a struggle set between them, and the match goes on from however it ends
++				for f in S.fighters:
++					f.ki = 100.0
++					f.state = "locked"
++				var ex = DirExchange.newEx(S.fighters[0], S.fighters[1], "sig")
++				DirExchange.install(S, ex)
++				DirBeam.startClash(S, ex, "", 0.0)
++			SimCore.step(S, null)
++			for e in S.out.fx:
++				if e.type == "cue" and String(e.kind) == "beam_end" and String(e.source) == "burst":
++					n += 1
++			S.out.fx.clear()
++			S.out.feed.clear()
++		hs.append(str(SimHash.stateHash(S)))
++		SimCore.dispose(S)
++	_ok(hs[0] == hs[1] and n >= 4, "again: a match between computers with %d bursts in it, played twice, is one hash" % (n / 2))
++
++
++## One struggle from its start to a few ticks past its blast, the point set as its last window opens. dx body heights apart. plan: [tick from the window's last (0), what]
++## pressed by the second fighter, who is losing or even: "flick", "away", "guard". Returns the point tick by tick, the cues and the ending.
++func _fight(mid: float, dx: float, plan: Array, ticks: int = -1, freeze: int = -1) -> Dictionary:
++	var ru: Dictionary = DirBeam._bs().burst.run
++	var was: Array = [ru.ticks, ru.freezeTicks]
++	ru.ticks = ticks if ticks >= 0 else ru.ticks
++	ru.freezeTicks = freeze if freeze >= 0 else ru.freezeTicks
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true], "horde": false})
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	for _k in range(5):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	D.x = SimWrap.wrap(A.x + dx * BH)
++	A.y = maxf(WorldTerrain.groundY(S, A.x, A.z), WorldTerrain.groundY(S, D.x, D.z)) + 12.0 * BH
++	D.y = A.y
++	for f in S.fighters:
++		f.ai = null
++		f.ki = 100.0
++		f.hp = 100000.0
++		f.vx = 0.0
++		f.vy = 0.0
++		f.state = "locked"
++	var ex = DirExchange.newEx(A, D, "sig")
++	DirExchange.install(S, ex)
++	DirBeam.startClash(S, ex, "", 0.0)
++	var bs: Dictionary = DirBeam._bs()
++	var shut: int = int(bs.pulses) * int(bs.pulseTicks) + int(bs.surgeTicks)
++	var out := {"mids": [], "close": {}, "end": {}, "closeRel": -1, "endRel": -1, "surges": 0, "frozen": 0, "hurt": 0.0, "go": 0.0, "x0": D.x, "kept": 0}
++	var toward: int = SimStrikeRead.LEFT if SimWrap.sdx(A.x, D.x) >= 0.0 else SimStrikeRead.RIGHT
++	var away: int = SimStrikeRead.RIGHT if toward == SimStrikeRead.LEFT else SimStrikeRead.LEFT
++	for rel in range(1, shut + int(ru.ticks) + 60):
++		if rel == shut - int(bs.surgeTicks) - 1:
++			DirBeam._struggleBeat(ex).args.bs.mid = mid
++			S.game.clash.mid = mid
++		var i := SimIntent.new()
++		for p in plan:
++			if rel - shut >= int(p[0]) and rel - shut <= int(p[0]) + 2:
++				var first: bool = rel - shut == int(p[0])
++				if p[1] == "guard":
++					i.guard = true
++					i.guardPress = first
++				else:
++					i.rsDir = toward if p[1] == "flick" else away
++					i.rsHeld = true
++					i.rsStart = first
++		var hp: float = D.hp
++		var live: bool = SimCore.step(S, [SimIntent.new(), i])
++		if int(out.endRel) >= 0 and not live:
++			out.frozen = int(out.frozen) + 1
++		for e in S.out.fx:
++			if e.type != "cue":
++				continue
++			if String(e.kind) == "beam_close":
++				out.close = {"who": int(e.actor), "text": String(e.text), "mid": float(e.amount), "n": int(e.n) - S.tick}
++				out.closeRel = rel
++			elif String(e.kind) == "beam_end":
++				out.end = {"who": int(e.actor), "text": String(e.text), "x": float(e.x), "mid": float(e.amount), "source": String(e.source)}
++				out.endRel = rel
++				out.hurt = snappedf(hp - D.hp, 0.01)
++			elif String(e.kind) == "beam_surge" and rel >= shut - 1 and int(e.actor) == 1:
++				out.surges = int(out.surges) + 1
++		if S.game.clash != null and rel >= shut:
++			out.mids.append(float(S.game.clash.mid))
++			out.kept = float(DirBeam._struggleBeat(ex).args.bs.mid)
++		out.go = absf(SimWrap.sdx(float(out.x0), D.x)) / BH
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if int(out.endRel) >= 0 and rel > int(out.endRel) + 40:
++			break
++	out["shut"] = shut
++	SimCore.dispose(S)
++	ru.ticks = was[0]
++	ru.freezeTicks = was[1]
++	return out
++
++
++func _run() -> void:
++	var was = WorldStruggleMeet.block().get("enabled", false)
++	WorldStruggleMeet.block()["enabled"] = true
++	DirBeam.burstForce = 1
++	for bt in [false, true]:
++		DirBeamSpace.setForce(1 if bt else -1)
++		var nm: String = "the trial's struggle" if bt else "main's struggle"
++		var ru: Dictionary = DirBeam._bs().burst.run
++		var n: int = int(ru.ticks)
++		var bad: Array = []
++		var says: Array = []
++		for c in [[0.62, 16.0], [0.75, 16.0], [0.75, 40.0], [0.3, 40.0], [0.9, 6.0], [0.95, 4.0]]:
++			var r: Dictionary = _fight(float(c[0]), float(c[1]), [])
++			var up: bool = float(c[0]) > 0.5
++			var goal: float = maxf(absf(float(c[0]) - 0.5), 0.5 - float(ru.shortBh) / float(c[1]))
++			var steps: bool = (r.mids as Array).size() == n + 1
++			for k in range(1, (r.mids as Array).size()):
++				steps = steps and (float(r.mids[k]) - float(r.mids[k - 1])) * (1.0 if up else -1.0) >= (0.0 if goal <= absf(float(c[0]) - 0.5) else 0.0001)
++			var last: float = absf(float(r.mids[-1]) - 0.5) if not (r.mids as Array).is_empty() else -1.0
++			says.append("%.2f at %d: %.3f" % [float(c[0]), int(c[1]), float(r.mids[-1]) if not (r.mids as Array).is_empty() else -1.0])
++			if not steps or absf(last - goal) > 0.001 or int(r.closeRel) != int(r.shut) + 1 or int(r.endRel) != int(r.shut) + n + 1 or String(r.close.get("text", "")) != "win" or int(r.close.get("who", -1)) != (0 if up else 1) \
++					or int(r.close.get("n", -1)) != n or absf(float(r.end.get("x", -1.0)) - float(r.mids[-1])) > 0.0001 or absf(float(r.end.get("mid", -1.0)) - float(c[0])) > 0.0001 or absf(float(r.kept) - float(c[0])) > 0.0001:
++				bad.append([c, r.mids, r.close, r.end, r.closeRel, r.endRel, r.shut])
++		_ok(bad.is_empty() and n > 0, "%s, run: the point breaks through to a body height from the loser, %d ticks from the close to the blast, and goes off there; who won is by the point as it closed (%s; wrong: %s)" % [nm, n, ", ".join(says), str(bad)])
++		var even: Dictionary = _fight(0.5, 16.0, [])
++		_ok((even.mids as Array).size() == n + 1 and (even.mids as Array).all(func(m): return absf(float(m) - 0.5) < 0.0001) and String(even.close.get("text", "")) == "even" and int(even.close.get("who", 9)) == -1 and String(even.end.get("text", "")) == "detonate" and int(even.endRel) == int(even.shut) + n + 1,
++			"%s, run: even, it stands where it is for the same %d ticks (%s, %s)" % [nm, n, str(even.close), str(even.end)])
++		var free: Dictionary = _fight(0.6, 16.0, [])
++		var same: Array = []
++		for w in ["flick", "away", "guard"]:
++			for at in [1, 4, n]:
++				var r: Dictionary = _fight(0.6, 16.0, [[at, w]])
++				if str([r.mids, r.end, r.hurt, r.endRel]) != str([free.mids, free.end, free.hurt, free.endRel]):
++					same.append([w, at, r.end, r.hurt, r.endRel])
++		_ok(same.is_empty(), "%s, run: a flick, a let-go or a guard pressed after the close changes nothing (nine tried; wrong: %s)" % [nm, str(same)])
++		var late: Dictionary = _fight(0.6, 16.0, [[-1, "flick"]])
++		_ok(int(late.surges) == 1 and float(late.end.get("mid", 1.0)) < 0.55, "%s, run, the control: the same flick at the end of the window still pushes (%d surge, the point %.2f from 0.60)" % [nm, int(late.surges), float(late.end.get("mid", -1.0))])
++		var old: Dictionary = _fight(0.75, 16.0, [], 0)
++		var new: Dictionary = _fight(0.75, 16.0, [])
++		_ok(int(old.endRel) == int(old.shut) + 1 and (old.close as Dictionary).is_empty() and absf(float(old.end.get("x", -1.0)) - 0.75) < 0.0001 and is_equal_approx(float(old.hurt), float(new.hurt)) and float(new.hurt) > 0.0 and absf(float(old.go) - float(new.go)) < 2.5,
++			"%s, run: with 0 ticks it goes off where it stands on the next tick, and the price and the throw are the same with the run (%.2f and %.2f; %.1f and %.1f body heights)" % [nm, float(old.hurt), float(new.hurt), float(old.go), float(new.go)])
++		_ok(int(new.frozen) == int(ru.freezeTicks) and int(even.frozen) == int(ru.freezeTicks) and int(old.frozen) == 8, "%s, freeze: %d ticks after a run, won and even (%d and %d); without the run the old 8 (%d)" % [nm, int(ru.freezeTicks), int(new.frozen), int(even.frozen), int(old.frozen)])
++	WorldStruggleMeet.block()["enabled"] = was
++
++
++## The throws by the point, the tier and how far apart they are, for the numbers.
++func _table() -> void:
++	DirBeamSpace.setForce(1)
++	DirBeam.burstForce = 1
++	for tier in [1.0, 2.0, 3.0, 4.0]:
++		for dx in [3.0, 16.0]:
++			var s: Array = []
++			for m in [0.5, 0.54, 0.6, 0.65, 0.7, 0.8, 0.95]:
++				var r: Dictionary = _end(m, dx, 0.0, 8.0, tier)
++				s.append("%.2f: %.1f / %.1f" % [m, float(r.go[1]), float(r.go[0])])
++			print("TABLE tier %d, %d apart (loser / winner): %s" % [int(tier), int(dx), ", ".join(s)])
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 07992abd1..6e6052d9c 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -284367,6 +284367,67 @@
+         "pointer": "/rates/struggle_beat"
+       }
+     },
++    {
++      "id": "vfx-burst-valid",
++      "schema": "vfx-burst.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/version": 1
++          },
++          "file": "data/vfx/burst.json"
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "vfx-burst-version-required",
++      "schema": "vfx-burst.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/version"
++          ],
++          "file": "data/vfx/burst.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "vfx-burst-unknown-key",
++      "schema": "vfx-burst.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/vfx/burst.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "vfx-burst-screen-too-big",
++      "schema": "vfx-burst.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/screen_h": 1.5
++          },
++          "file": "data/vfx/burst.json"
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/screen_h"
++      }
++    },
+     {
+       "id": "vfx-meteor-valid",
+       "schema": "vfx-meteor.schema.json",
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index f3f2bd2ae..3aade84f5 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -4684,6 +4684,147 @@
+           },
+           "additionalProperties": false
+         },
++        "burst": {
++          "type": "object",
++          "patternProperties": {
++            "^_": {}
++          },
++          "additionalProperties": false,
++          "required": [
++            "enabled",
++            "curve",
++            "throw",
++            "slide",
++            "way",
++            "run"
++          ],
++          "properties": {
++            "enabled": {
++              "type": "boolean",
++              "description": "A struggle that ends on time goes off at the point and throws them."
++            },
++            "curve": {
++              "type": "number",
++              "exclusiveMinimum": 0,
++              "maximum": 4,
++              "description": "The lead's power: under 1, a small lead already tells."
++            },
++            "throw": {
++              "type": "object",
++              "additionalProperties": false,
++              "required": [
++                "tie",
++                "near"
++              ],
++              "properties": {
++                "tie": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 1,
++                  "description": "The share of an overwhelm's force at a tie, for both."
++                },
++                "near": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 1,
++                  "description": "... and for the loser with the point on him."
++                }
++              }
++            },
++            "slide": {
++              "type": "object",
++              "additionalProperties": false,
++              "required": [
++                "tie",
++                "near"
++              ],
++              "properties": {
++                "tie": {
++                  "type": "number",
++                  "minimum": 0,
++                  "description": "The winner's speed back on his feet with the least lead, units a second."
++                },
++                "near": {
++                  "type": "number",
++                  "minimum": 0,
++                  "description": "... and with the point on the loser."
++                }
++              }
++            },
++            "run": {
++              "type": "object",
++              "description": "From the last window's close to the blast: nothing pressed counts, and the point breaks through to the loser, or stands when even.",
++              "additionalProperties": false,
++              "required": [
++                "ticks",
++                "shortBh",
++                "ease",
++                "freezeTicks"
++              ],
++              "properties": {
++                "ticks": {
++                  "type": "integer",
++                  "minimum": 0,
++                  "maximum": 30,
++                  "description": "How long it runs. 0: it goes off where it stands, on the tick after the window, with the old freeze."
++                },
++                "shortBh": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 5,
++                  "description": "It stops this many body heights from the loser."
++                },
++                "ease": {
++                  "type": "number",
++                  "minimum": 0.25,
++                  "maximum": 4,
++                  "description": "1 an even pace; above 1 it gathers speed."
++                },
++                "freezeTicks": {
++                  "type": "integer",
++                  "minimum": 0,
++                  "maximum": 12,
++                  "description": "The blow's freeze after a run (Game Design: 4, 6 at most)."
++                }
++              }
++            },
++            "way": {
++              "type": "object",
++              "additionalProperties": false,
++              "required": [
++                "up",
++                "down",
++                "lowBh",
++                "lowUp"
++              ],
++              "properties": {
++                "up": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 0.99,
++                  "description": "The most a throw climbs for a unit of travel."
++                },
++                "down": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 0.99,
++                  "description": "The most it falls."
++                },
++                "lowBh": {
++                  "type": "number",
++                  "minimum": 0,
++                  "description": "Under this many body heights from the ground ..."
++                },
++                "lowUp": {
++                  "type": "number",
++                  "minimum": 0,
++                  "maximum": 0.99,
++                  "description": "... it climbs at least this much."
++                }
++              }
++            }
++          }
++        },
+         "pushMode": {
+           "type": "object",
+           "patternProperties": {
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index 56ef7ca8b..655856527 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -771,6 +771,10 @@
+       "match": "data/vfx/clash.json",
+       "schema": "vfx-clash.schema.json"
+     },
++    {
++      "match": "data/vfx/burst.json",
++      "schema": "vfx-burst.schema.json"
++    },
+     {
+       "match": "data/vfx/perf.json",
+       "schema": "vfx-perf.schema.json"
+diff --git a/tools/schemas/vfx-burst.schema.json b/tools/schemas/vfx-burst.schema.json
+new file mode 100644
+index 000000000..28606a916
+--- /dev/null
++++ b/tools/schemas/vfx-burst.schema.json
+@@ -0,0 +1,38 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/vfx-burst",
++  "title": "vfx struggle burst (version 1)",
++  "description": "data/vfx/burst.json: the burst where a beam struggle's point goes off (docs/vfx/struggle-burst.md). Presentation only: read by render/vfx/burst.gd, never by the sim. Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "required": ["version"],
++  "properties": {
++    "version": { "const": 1 },
++    "min_bh": { "type": "number", "exclusiveMinimum": 0 },
++    "tier_k": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 1 },
++    "max_bh": { "type": "number", "exclusiveMinimum": 0 },
++    "screen_h": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
++    "start_k": { "type": "number", "minimum": 0, "maximum": 1 },
++    "grow_ticks": { "type": "integer", "minimum": 1 },
++    "break_tick": { "type": "integer", "minimum": 1 },
++    "gone_tick": { "type": "integer", "minimum": 2 },
++    "lobes": { "type": "integer", "minimum": 4, "maximum": 20 },
++    "chips": { "type": "integer", "minimum": 0, "maximum": 20 },
++    "z_back": { "type": "number", "minimum": 0 },
++    "calm_body": { "type": "number", "minimum": 0, "maximum": 1 },
++    "calm_heart": { "type": "number", "minimum": 0, "maximum": 1 },
++    "heart": { "type": "number", "minimum": 0, "maximum": 1 },
++    "lose_cos": { "type": "number", "minimum": 0, "maximum": 1 },
++    "throw_tick": { "type": "integer", "minimum": 1 },
++    "chunks": { "type": "integer", "minimum": 0, "maximum": 40 },
++    "dust": { "type": "integer", "minimum": 0, "maximum": 30 },
++    "spray": { "type": "integer", "minimum": 0, "maximum": 60 },
++    "smoke_tick": { "type": "integer", "minimum": 1 },
++    "smoke": { "type": "integer", "minimum": 0, "maximum": 30 },
++    "air_k": { "type": "number", "minimum": 0 },
++    "ring_k": { "type": "number", "exclusiveMinimum": 0 },
++    "ring_s": { "type": "number", "exclusiveMinimum": 0 },
++    "ring_alpha": { "type": "number", "minimum": 0, "maximum": 1 }
++  },
++  "additionalProperties": false,
++  "patternProperties": { "^_": true }
++}
+diff --git a/tools/schemas/vfx-clash.schema.json b/tools/schemas/vfx-clash.schema.json
+index 8d29b517d..a7548a4b7 100644
+--- a/tools/schemas/vfx-clash.schema.json
++++ b/tools/schemas/vfx-clash.schema.json
+@@ -426,6 +426,8 @@
+         "quiet_ramp": {"type": "number", "minimum": 0, "maximum": 120},
+         "quiet_a": {"type": "number", "minimum": 0.1, "maximum": 1},
+         "quiet_lift": {"type": "number", "minimum": 0, "maximum": 1},
++        "pop_close": {"type": "number", "minimum": 0, "maximum": 1},
++        "swell_close": {"type": "number", "minimum": 0, "maximum": 1.5},
+         "pop_surge": {"type": "number", "minimum": 0, "maximum": 1},
+         "pop_countin": {"type": "number", "minimum": 0, "maximum": 1},
+         "pop_arrive": {"type": "number", "minimum": 0, "maximum": 0.5},
+@@ -544,7 +546,7 @@
+         },
+         "release_delay": {
+           "type": "number",
+-          "exclusiveMinimum": 0
++          "minimum": 0
+         },
+         "second_k": {
+           "type": "number",
+diff --git a/tools/schemas/vfx-energy.schema.json b/tools/schemas/vfx-energy.schema.json
+index 4670a31a1..e7fe02c38 100644
+--- a/tools/schemas/vfx-energy.schema.json
++++ b/tools/schemas/vfx-energy.schema.json
+@@ -608,6 +608,24 @@
+           "description": "the share of the buckling's rates kept under Reduce flashing or Reduced motion",
+           "maximum": 1,
+           "minimum": 0
++        },
++        "run_ease_s": {
++          "type": "number",
++          "description": "how fast the widths and the buckling follow once pushing has closed and the point breaks through",
++          "maximum": 1,
++          "minimum": 0.02
++        },
++        "run_buck": {
++          "type": "number",
++          "description": "the loser's bow, quiver and bulge while the point breaks through, times",
++          "maximum": 3,
++          "minimum": 1
++        },
++        "run_swell": {
++          "type": "number",
++          "description": "the loser's beam while the point breaks through, a share of its own width along its whole length: it swells, it never thins",
++          "maximum": 1.5,
++          "minimum": 1
+         }
+       },
+       "additionalProperties": false
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 27f55ad1a..370de1a72 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1085,6 +1085,15 @@
+       "path": ["enabled"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "struggle_burst",
++      "what": "When a beam struggle runs out of time, the stronger beam breaks through and goes off on the other fighter, who is thrown away from it. The winner can go after them at once. If nobody was ahead, it goes off in the middle and you're both thrown.",
++      "owner": "Combat (docs/combat/pending/struggle-end); Encounter's lines in sim/director/beam.gd",
++      "file": "data/director/interrupts.json",
++      "path": ["beamStruggle", "burst", "enabled"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }
+diff --git a/ui/core/ui_event_hub.gd b/ui/core/ui_event_hub.gd
+index e2fc1ebc1..8b0e8e552 100644
+--- a/ui/core/ui_event_hub.gd
++++ b/ui/core/ui_event_hub.gd
+@@ -100,7 +100,7 @@ func _cap(text: String, secs: float) -> void:
+ 
+ const TUG_END_HOLD := 1.0        # seconds the end of a struggle stays drawn
+ const IN_BEAM_HOLD := 0.5        # seconds IN THE BEAM stays after the last tick inside: continuous through a beam, and never more than two changes a second
+-const STRUGGLE_CUES: Array = ["beam_struggle", "beam_pulse", "beam_surge", "beam_stray", "beam_end"]   # the cues that belong to a beam struggle; every other beam_ cue is not one
++const STRUGGLE_CUES: Array = ["beam_struggle", "beam_pulse", "beam_surge", "beam_stray", "beam_close", "beam_end"]   # the cues that belong to a beam struggle; every other beam_ cue is not one
+ var hint: Dictionary = {}        # the tutorial's hint line: {id, key, text, kind (hint, nudge, done), age}
+ var beats: Dictionary = {}       # tutorial beat id to state (start, done, skipped)
+ var keep_hints: bool = false     # accessibility: a hint stays up after its beat is done, until the next one
+@@ -1529,6 +1529,11 @@ func _on_tug_cue(kind: String, d: Dictionary) -> void:
+ 			marks.append({"slot": int(d.get("actor", 0)), "kind": ("stray" if kind == "beam_stray" else ("sharp" if str(d.get("text", "")) == "sharp" else "surge")), "age": 0.0})
+ 			if marks.size() > 8:
+ 				marks.pop_front()
++		"beam_close":
++			for bm in models:
++				bm.beat_rows = []   # pushing has closed: nothing pressed counts from here to the blast, so nothing asks for a press (Combat)
++				bm.trial_push = ""
++			_cap("", 0.0)
+ 		"beam_end":
+ 			for bm in models:
+ 				bm.beat_rows = []
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 2a27afeeb..f2c5ffe44 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -8100,6 +8100,11 @@ func _refusal_struggle_rules() -> void:
+ 	struggle.call(h2)
+ 	var fourth_none: bool = p0.beat_rows.is_empty()
+ 	_ok(strays == ["Off the beat", "Off the beat", "Off the beat", ""] and ended and second and third and fourth_none, "struggle teach: a stray press says Off the beat the first three times, the rows go when the struggle ends, and only the first three struggles of a match teach")
++	var h6 := _refusal_rules_hub()
++	struggle.call(h6)
++	var asks: bool = not h6.model(0).beat_rows.is_empty()
++	h6.consume({"type": "cue", "kind": "beam_close", "actor": 1, "target": 0, "text": "win", "x": 0.4, "n": 8})
++	_ok(asks and h6.model(0).beat_rows.is_empty() and str(h6.tug.get("end", "")) == "", "struggle teach: the rows go as pushing closes (beam_close), a few ticks before the struggle ends")
+ 	# The default is the right stick; the option is per player; a computer in the fight is not taught; and the master switch off shows nothing.
+ 	var h3 := _refusal_rules_hub()
+ 	struggle.call(h3)
