@@ -1,0 +1,332 @@
+diff --git a/docs/director/tools/trial-rule-outs.mjs b/docs/director/tools/trial-rule-outs.mjs
+index 4de74a6..759aee2 100644
+--- a/docs/director/tools/trial-rule-outs.mjs
++++ b/docs/director/tools/trial-rule-outs.mjs
+@@ -19,6 +19,8 @@ const RULES = {
+   leave: [H, '\tif ups(S) == 0 and pads(S) > 0:\n\t\t_end(S, 2)', '\tif false:\n\t\t_end(S, 2)', 'horde_check.gd', 'the run ends on that tick as down'],
+   reach: [W, 'minf(float(c.get("lookBh", 0.0)) * DirInterrupt.BH, reach)', 'float(c.get("lookBh", 0.0)) * DirInterrupt.BH', 'walls_check.gd', 'the step in stays level'],
+   under: [H, 'maxf(y, WorldTerrain.groundY(S, x, z))', 'y', 'walls_check.gd', 'in or under it'],
++  own: [H, 'float(_c().play.crowdBh[0]) * DirBands.BH - 1.0 and _placeOpen(S, x, y, z)', '0.0 and _placeOpen(S, x, y, z)', 'walls_check.gd', 'W17 the places:'],
++  side: [H, '[fs, -fs] if fs != 0.0', '[fs] if fs != 0.0', 'walls_check.gd', 'it goes round to the other side'],
+ };
+ 
+ const count = (s, x) => s.split(x).length - 1;
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index b2693ad..422cfbf 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -2884,28 +2884,37 @@ static func circlePush(f, P, sm: float) -> float:
+ 
+ 
+ ## The walls: the nearest open place on a circling body's circle round P to its place at phase ph (fold side fs, as aiInput has it), at
+-## walls.placeStepDeg steps either way, up to walls.placeSteps each way, the nearer first and then the way the circle runs, then straight above or
+-## below P; [x, y], or [] when every one is inside a building (it then keeps its place, and the contact holds it at the face).
++## walls.placeStepDeg steps either way, up to walls.placeSteps each way, the nearer first and then the way the circle runs; with the fold's side closed
++## all the way round, the same on its other side; then straight above or below P. None is nearer P than the circle's inner edge (_placeFree). [x, y], or
++## [] when every one is inside a building (it then keeps its place, and the contact holds it at the face).
+ static func _openPlace(S: SimState, P, fs: float, ph: float, z: float) -> Array:
+ 	var wc: Dictionary = DirWalls.cfg()
+ 	var step: float = float(wc.get("placeStepDeg", 10.0)) * SimMathx.PI / 180.0
+-	for n in range(1, int(wc.get("placeSteps", 0)) + 1):
+-		for way in [1.0, -1.0]:
+-			var q: float = ph + way * float(n) * step
+-			var sx: float = SimDetMath.sin(q)
+-			if fs != 0.0:
+-				sx = fs * absf(sx)
+-			var x: float = SimWrap.wrap(P.x + _crowdR() * sx)
+-			var y: float = _circleY(S, P, fs != 0.0, q)
+-			if _placeOpen(S, x, y, z):
+-				return [x, y]
++	for side in ([fs, -fs] if fs != 0.0 else [0.0]):
++		for n in range(1, int(wc.get("placeSteps", 0)) + 1):
++			for way in [1.0, -1.0]:
++				var q: float = ph + way * float(n) * step
++				var sx: float = SimDetMath.sin(q)
++				if fs != 0.0:
++					sx = float(side) * absf(sx)
++				var x: float = SimWrap.wrap(P.x + _crowdR() * sx)
++				var y: float = _circleY(S, P, fs != 0.0, q)
++				if _placeFree(S, P, x, y, z):
++					return [x, y]
+ 	for q in [0.0, SimMathx.PI]:   # a gap the steps pass over: straight above P, or straight below, on P's own line down
+ 		var y: float = _circleY(S, P, fs != 0.0, q)
+-		if _placeOpen(S, P.x, y, z):
++		if _placeFree(S, P, P.x, y, z):
+ 			return [P.x, y]
+ 	return []
+ 
+ 
++## An open place that isn't P's own: the body, held at the ground, would be at least the circle's inner edge (play.crowdBh's first number) away.
++## The leaning fold's circle starts at P's own place, and a body sent there stood inside the player for as long as the player stayed (28 December).
++static func _placeFree(S: SimState, P, x: float, y: float, z: float) -> bool:
++	var up: float = maxf(WorldTerrain.groundY(S, x, z), y) - P.y
++	return SimDetMath.hypot(SimWrap.sdx(P.x, x), up) >= float(_c().play.crowdBh[0]) * DirBands.BH - 1.0 and _placeOpen(S, x, y, z)
++
++
+ ## The walls: whether a circling body could be at strip (x, y), depth z. A place under the ground is judged at the ground, where the body would be held: the
+ ## ground under a house is no open place (it would climb that house to get there).
+ static func _placeOpen(S: SimState, x: float, y: float, z: float) -> bool:
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index 5291147..a309992 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -31,8 +31,10 @@ extends SceneTree
+ ##      With the projectile meeting on nothing is cut: the cue, the distance and the reel say the way as sent, the body meets the face on it, and
+ ##      the building_hit cue at the face says where it was really stopped, thrown back or let through.
+ ## W16: a player in a gap between two houses, or with a house at the back, is come down to and hit; no circling place is under a house.
++## W17: a player high up against a tall house, every circling place on that side inside it: none is sent to the player's own place or hangs there,
++##      it goes round to the other side, and a body that is at the player's own place is hit by X, Y and B.
+ 
+-const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15", "w16"]
++const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15", "w16", "w17"]
+ var fails: int = 0
+ var checks: int = 0
+ 
+@@ -1250,3 +1252,247 @@ func _room(S: SimState, f) -> Array:
+ 		else:
+ 			out = [0.0, 0.0]
+ 	return out
++
++
++## W17: a player high up against a tall house's wall, the houses the pack leans to on that side: every circling place there is inside the house.
++func _w17() -> void:
++	print("-- W17: a player against a tall house: no circling body is sent to the player's own place, none hangs there, and one that is there is hit")
++	var was: bool = WorldBrunt.roofOn()
++	WorldBrunt.setRoof(true)   # the fold and its lean down are the roof send's
++	var at: Array = _wallSpot()
++	if at.is_empty():
++		ok(false, "W17: a tall house on planets 7, 4, 5 or 9 with the fold's side at its wall and open air on the other")
++		WorldBrunt.setRoof(was)
++		return
++	var S: SimState = at[0]
++	var side: float = at[1]
++	var x0: float = at[2]
++	var y0: float = at[3]
++	var P = S.fighters[0]
++	print("W17 where: planet %d, %.1f bh over the ground, the wall on side %.0f, the nearest house's roof %.1f bh down" % [int(at[4]), (y0 - WorldTerrain.groundY(S, x0, 0.0)) / DirBands.BH, side, (y0 - DirHorde._roofTop(S, P)) / DirBands.BH])
++	_w17places(S, P, side)
++	_w17stands(S, P, side, x0, y0)
++	_w17blows(S, P, x0, y0)
++	SimCore.dispose(S)
++	WorldBrunt.setRoof(was)
++
++
++## The places themselves, 72 round the circle (none on a whole step, so no step falls exactly over or under the player): toward the wall, away from
++## it, and not folded.
++func _w17places(S: SimState, P, side: float) -> void:
++	var closed: int = 0
++	var shut: int = 0      # the fold's whole side is closed
++	var round_: int = 0    # ... and the place given is on the other side
++	var bad: int = 0       # none given, or one inside a building
++	var own: int = 0       # nearer the player than the circle's inner edge
++	var above: int = 0     # a leaning place above the player (Game Design, rulings-2026-12-11 section 8b: never)
++	var least: float = INF
++	var edge: float = float(SimHorde.data().play.crowdBh[0]) * DirBands.BH - 1.0
++	var steps: int = int(DirWalls.cfg().placeSteps)
++	var step: float = float(DirWalls.cfg().placeStepDeg) * SimMathx.PI / 180.0
++	for fs in [side, -side, 0.0]:
++		for n in range(72):
++			var ph: float = (float(n) + 0.5) * SimMathx.PI / 36.0
++			var p: Array = _circlePlace(S, P, fs, ph)
++			if DirHorde._placeOpen(S, float(p[0]), float(p[1]), 0.0):
++				continue
++			closed += 1
++			var op: Array = DirHorde._openPlace(S, P, fs, ph, 0.0)
++			if op.is_empty() or not DirHorde._placeOpen(S, float(op[0]), float(op[1]), 0.0):
++				bad += 1
++				continue
++			var away: float = _awayFrom(S, P, op)
++			least = minf(least, away)
++			own += 1 if away < edge else 0
++			above += 1 if fs != 0.0 and float(op[1]) > P.y + 0.01 else 0
++			var free_: bool = false
++			for m in range(1, steps + 1):
++				for way in [1.0, -1.0]:
++					var t: Array = _circlePlace(S, P, fs, ph + way * float(m) * step)
++					free_ = free_ or (DirHorde._placeOpen(S, float(t[0]), float(t[1]), 0.0) and _awayFrom(S, P, t) >= edge)
++			if fs != 0.0 and not free_:
++				shut += 1
++				round_ += 1 if SimWrap.sdx(P.x, float(op[0])) * fs < -1.0 else 0
++	ok(shut > 0 and bad == 0 and own == 0 and above == 0, "W17 the places: of 216, %d are inside the house, %d of them with that whole side closed; %d sent nearer the player than the circle's inner edge (the nearest %.2f bh), %d nowhere or into a building, %d above a leaning circle" % [
++		closed, shut, own, least / DirBands.BH, bad, above])
++	ok(shut > 0 and round_ == shut, "W17 with the whole side closed it goes round to the other side: %d of %d" % [round_, shut])
++
++
++## Thirty seconds beside that wall, the player pressing nothing: the longest a body in the fight stood still at the player's own place.
++func _w17stands(S: SimState, P, side: float, x0: float, y0: float) -> void:
++	var pad: Array = [SimIntent.new(), null, null, null, null]
++	var lastX: Array = []
++	var lastY: Array = []
++	var run: Array = []
++	for f in S.fighters:
++		lastX.append(f.x)
++		lastY.append(f.y)
++		run.append(0)
++	var most: int = 0
++	var seen: int = 0
++	var inside: int = 0
++	for t in range(1800):
++		_hang(P, x0, y0)
++		SimCore.step(S, pad)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		var there: bool = false
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var f = S.fighters[k]
++			var in_: bool = not f.out and f.state == "free" and int(f.hd.phase) >= 2 and int(f.hd.phase) <= 4
++			there = there or in_
++			var on: bool = in_ and DirBands.dist(P, f) < 0.3 * DirBands.BH
++			inside += 1 if on else 0
++			var still: bool = absf(SimWrap.sdx(float(lastX[k]), f.x)) < 0.5 and absf(f.y - float(lastY[k])) < 0.5
++			run[k] = int(run[k]) + 1 if on and still else 0
++			most = maxi(most, int(run[k]))
++			lastX[k] = f.x
++			lastY[k] = f.y
++		seen += 1 if there and DirHorde._foldSide(S, P, SimHorde.seats) == side and not is_nan(DirHorde._leanRoof(S, P)) else 0
++	ok(seen >= 300, "W17 the player is where it happens: for %d of 1800 ticks a body is in the fight and the fold leans to the wall (300 or more)" % seen)
++	ok(most < 30, "W17 nobody hangs in the player: the longest a body stood still at the player's own place is %d ticks (under 30)" % most)
++	print("W17 read (not judged): %d body-ticks within 0.3 bh of the player, moving or not" % inside)
++
++
++## A body at the player's very place, the player with nobody marked: each of the three blows takes it, whichever way the player faces.
++func _w17blows(S: SimState, P, x0: float, y0: float) -> void:
++	var f = null
++	for t in range(600):
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var e = S.fighters[k]
++			if f == null and not e.out and e.state == "free" and int(e.hd.phase) == 2:
++				f = e
++		if f != null:
++			break
++		_idle(S, P, x0, y0)
++	if f == null:
++		ok(false, "W17 the blows: a body in the fight to stand in the player")
++		return
++	var landed: int = 0
++	var missed: Array = []
++	for b in ["X", "Y", "B"]:
++		for face in [1, -1]:
++			for up in [0.0, -8.0, 6.5]:
++				if _w17press(S, P, f, b, face, up, x0, y0, false, 1):
++					landed += 1
++				else:
++					missed.append("%s facing %d, %.1f up" % [b, face, up])
++	ok(landed == 18, "W17 a body at the player's own place is hit by X, Y and B: %d of 18%s" % [landed, "" if missed.is_empty() else " (missed: " + ", ".join(missed) + ")"])
++	print("W17 read (not judged), auto-target off: a tap of X lands %s, X held for 40 ticks lands %s" % [str(_w17press(S, P, f, "X", 1, -8.0, x0, y0, true, 1)), str(_w17press(S, P, f, "X", 1, -8.0, x0, y0, true, 40))])
++
++
++func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: float, y0: float, manual: bool, held: int) -> bool:
++	for t in range(240):
++		if P.hd.at == 0 and P.hd.buf == 0 and P.state == "free" and P.rush == null and not f.out and f.state == "free" and int(f.hd.phase) == 2:
++			break
++		_idle(S, P, x0, y0)
++	if f.out or int(f.hd.phase) != 2:
++		return false
++	_hang(P, x0, y0)
++	P.face = face
++	f.x = P.x
++	f.y = P.y + up
++	f.vx = 0.0
++	f.vy = 0.0
++	f.rush = null
++	f.hd.worth = 1000.0   # (it never falls to these)
++	DirHorde._ts(P, DirHorde.T_ON, 0)   # nobody marked, as after the last one fell
++	for t in range(60):
++		var i := SimIntent.new()
++		i.targetManual = manual
++		if t < held:
++			i.light = t == 0 and button == "X"
++			i.heavy = t == 0 and button == "Y"
++			i.sig = t == 0 and button == "B"
++			i.lightHeld = button == "X"
++			i.heavyHeld = button == "Y"
++			i.sigHeld = button == "B"
++		_calm(S)
++		P.hp = P.maxhp
++		SimCore.step(S, [i, null, null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if f.hd.worth < 1000.0:
++			return true
++	return false
++
++
++## One tick with nothing pressed and no wind-up begun.
++func _idle(S: SimState, P, x0: float, y0: float) -> void:
++	_calm(S)
++	if P.hd.at == 0:
++		_hang(P, x0, y0)
++	SimCore.step(S, [SimIntent.new(), null, null, null, null])
++	S.out.fx.clear()
++	S.out.feed.clear()
++
++
++func _calm(S: SimState) -> void:
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		S.fighters[k].hd.ready = S.tick + 600
++
++
++## The player kept at a place in the air, unhurt.
++func _hang(P, x: float, y: float) -> void:
++	P.hp = P.maxhp
++	if P.state != "free":
++		return
++	P.x = x
++	P.y = y
++	P.vx = 0.0
++	P.vy = 0.0
++
++
++## The place on P's circle at phase ph, on side fs of P (0: not folded), as DirHorde.aiInput has it.
++func _circlePlace(S: SimState, P, fs: float, ph: float) -> Array:
++	var sx: float = SimDetMath.sin(ph)
++	if fs != 0.0:
++		sx = fs * absf(sx)
++	return [SimWrap.wrap(P.x + DirHorde._crowdR() * sx), DirHorde._circleY(S, P, fs != 0.0, ph)]
++
++
++## How far a body sent to place p would be from P, held at the ground.
++func _awayFrom(S: SimState, P, p: Array) -> float:
++	return SimDetMath.hypot(SimWrap.sdx(P.x, float(p[0])), maxf(float(p[1]), WorldTerrain.groundY(S, float(p[0]), 0.0)) - P.y)
++
++
++## [the match, the wall's side, x, y, the planet]: seat 0 in the air a step from the wall of a house wide enough to hold the circle's half and taller
++## than the player is high, the nearest roof in reach on that same side and far enough down for the fold to lean, and open air on the other side. []
++## for none.
++func _wallSpot() -> Array:
++	var R: float = DirHorde._crowdR()
++	for planet in [7, 4, 5, 9]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": planet, "planetGen": 3, "walls": true})
++		var P = S.fighters[0]
++		for w in _across(S, 10.0 * DirBands.BH, INF, INF):
++			if SimWrap.sdx(float(w[1]), float(w[2])) < R + 2.0:
++				continue
++			for side in [1.0, -1.0]:
++				var x: float = SimWrap.wrap(float(w[1]) - 1.0 if side > 0.0 else float(w[2]) + 1.0)
++				for down in [3.0, 5.0, 8.0, 12.0]:
++					var y: float = float(w[3]) - down * DirBands.BH
++					if y - WorldTerrain.groundY(S, x, 0.0) < 6.0 * DirBands.BH or not _airAt(S, x, y, side, R):
++						continue
++					_hang(P, x, y)
++					var c: Array = WorldBrunt.roofCandidates(S, P)
++					if c.is_empty() or SimWrap.sdx(P.x, S.buildings[int(c[0])].x) * side < 0.0:
++						continue
++					DirHorde._ts(P, DirHorde.T_RNEAR, (int(c[0]) + 1) * int(side))   # as DirHorde._roofRead marks it
++					if DirHorde._foldSide(S, P, SimHorde.seats) == side and not is_nan(DirHorde._leanRoof(S, P)):
++						return [S, side, x, y, planet]
++		SimCore.dispose(S)
++	return []
++
++
++## Open air at the player's place and round the half circle away from the wall; the wall's own half is inside the house.
++func _airAt(S: SimState, x: float, y: float, side: float, R: float) -> bool:
++	for up in [-300.0, -150.0, 0.0, 150.0]:
++		if not DirHorde._placeOpen(S, x, y + up, 0.0):
++			return false
++		for part in [0.5, 1.0]:
++			if not DirHorde._placeOpen(S, SimWrap.wrap(x - side * R * part), y + up, 0.0):
++				return false
++			if DirHorde._placeOpen(S, SimWrap.wrap(x + side * R * part), y + up, 0.0):
++				return false
++	return true
