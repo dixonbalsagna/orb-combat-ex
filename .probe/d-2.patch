@@ -1,0 +1,41 @@
+diff --git a/data/biomes/water.json b/data/biomes/water.json
+index 6e9944d..a042f8f 100644
+--- a/data/biomes/water.json
++++ b/data/biomes/water.json
+@@ -70,8 +70,8 @@
+     "minDug": 6.0,
+     "wayStep": 96.0,
+     "wayTol": 4.0,
+-    "lipBearings": 32,
+-    "lipFine": 6,
++    "lipBearings": 16,
++    "lipFine": 3,
+     "riverStep": 19.0,
+     "groundWater": ["wetland", "sea_ice"],
+     "seep": { "biomes": ["beach"], "within": 450.0 },
+diff --git a/sim/world/fill.gd b/sim/world/fill.gd
+index 674e2e1..3a4974c 100644
+--- a/sim/world/fill.gd
++++ b/sim/world/fill.gd
+@@ -45,8 +45,8 @@ static var K_FLOOD_MINDUG: float = 6.0     # a hole dug less than this deep look
+ static var K_FLOOD_REACH: float = 1150.0   # the source is looked for this far (plus the hole's own radius) from its centre
+ static var K_FLOOD_RADII: int = 4          # ... at this many radii
+ static var K_FLOOD_BEARINGS: int = 8       # ... on this many of WorldGlobe's bearings (8 at most)
+-static var K_LIP_BEARINGS: int = 32        # the hole's own lip is read at this many points round it (water.json flood.lipBearings): with 8, water stood up to 2.9 bh over rim between two of them
+-static var K_LIP_FINE: int = 6             # ... and its this many lowest are read again on the fine ground (a fine read off the line is 0.35 ms)
++static var K_LIP_BEARINGS: int = 16        # the hole's own lip is read at this many points round it (water.json flood.lipBearings): with 8, water stood up to 2.9 bh over rim between two of them
++static var K_LIP_FINE: int = 3             # ... and its this many lowest are read again on the fine ground (a fine read off the line is 0.35 ms)
+ static var K_WAY_STEP: float = 96.0        # the way in: the ground between a source and a hole is read this often, in units (never more than K_WAY_MOST places)
+ static var K_RIVER_STEP: float = 19.0      # a wet hole within a big river's banks stands at the river's surface there, rounded down to whole steps of this (0: the smooth surface; docs/world/river-holes.md)
+ static var K_WAY_TOL: float = 4.0          # ... and may stand this far over the water before it shuts it off
+@@ -211,8 +211,8 @@ static func _load() -> void:
+ 	K_FLOOD_REACH = float(j.flood.reach) if j.has("flood") else 1150.0
+ 	K_FLOOD_RADII = int(j.flood.radii) if j.has("flood") else 4
+ 	K_FLOOD_BEARINGS = int(j.flood.bearings) if j.has("flood") else 8
+-	K_LIP_BEARINGS = int(j.flood.get("lipBearings", 32)) if j.has("flood") else 32
+-	K_LIP_FINE = int(j.flood.get("lipFine", 6)) if j.has("flood") else 6
++	K_LIP_BEARINGS = int(j.flood.get("lipBearings", 16)) if j.has("flood") else 16
++	K_LIP_FINE = int(j.flood.get("lipFine", 3)) if j.has("flood") else 3
+ 	K_WAY_STEP = float(j.flood.get("wayStep", 96.0)) if j.has("flood") else 96.0
+ 	K_WAY_TOL = float(j.flood.get("wayTol", 4.0)) if j.has("flood") else 4.0
+ 	K_RIVER_STEP = float(j.flood.get("riverStep", 19.0)) if j.has("flood") else 19.0

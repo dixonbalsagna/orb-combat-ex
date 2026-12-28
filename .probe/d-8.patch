@@ -1,0 +1,99 @@
+On top of deeper-holes-2.patch (World, 28 December): two rows of the check, from the first run on GitHub. Only the check changes. Not parsed, not run.
+
+diff --git a/sim/world/tools/deep_holes_check.gd b/sim/world/tools/deep_holes_check.gd
+index efb1ae4..4dd7c95 100644
+--- a/sim/world/tools/deep_holes_check.gd
++++ b/sim/world/tools/deep_holes_check.gd
+@@ -74,22 +74,27 @@ func _blow(S: SimState, x: float, energy: float, special: bool):
+ 	return WorldCrater.dig(S, x, energy, S.fighters[1], "impact", 0.0, 1.0, special)
+ 
+ 
+-## Ordinary blows into one spot until the hole stops growing, then one more and then a special one.
++## Ordinary blows into one spot until the hole stops growing, then one more and then a special one. An ordinary blow stops widening at ordinaryBh, or short of it once the walls are past reachRadii of its own radius
++## (the EP: stopping short is within the ruling; the row holds the reason).
+ func _widths() -> void:
+ 	WorldCraters.deepOverride = 1
+ 	var deep: Dictionary = WorldCraters.data().globe.deep
+ 	var lim: float = float(deep.ordinaryBh) * BH
+ 	var S: SimState = _match()
+ 	var x: float = S.fighters[0].x
++	var blowR: float = 0.0   # the radius of an ordinary blow into a hole (no settling there)
+ 	for i in range(30):
+-		_blow(S, x, ORDINARY, false)
++		var rec = _blow(S, x, ORDINARY, false)
++		if rec != null and i > 0:
++			blowR = rec.r
+ 	var at30: float = _radiusAt(S, x)
+ 	_blow(S, x, ORDINARY, false)
+ 	var at31: float = _radiusAt(S, x)
+ 	_blow(S, x, ENERGY, true)
+ 	var after: float = _radiusAt(S, x)
+ 	print("  PROBE widths: ordinary 30 blows %.1f bh, one more %.1f, then a special %.1f" % [at30 / BH, at31 / BH, after / BH])
+-	_ok(at30 >= lim - 2.0 * BH and at31 <= lim + 1.0, "on: ordinary blows widen to %.0f bh and no further (%.1f, %.1f)" % [lim / BH, at30 / BH, at31 / BH])
++	_ok(at30 > blowR and blowR > 0.0 and at30 <= lim + 1.0 and absf(at31 - at30) <= 1.0, "on: ordinary blows widen to at most %.0f bh, and one more leaves it as it is (%.1f, %.1f)" % [lim / BH, at30 / BH, at31 / BH])
++	_ok(at30 >= lim - 1.0 or at30 > float(deep.reachRadii) * blowR, "on: short of that only because the walls are past %.0f radii of the blow (the hole %.1f bh, the blow %.1f)" % [float(deep.reachRadii), at30 / BH, blowR / BH])
+ 	_ok(after > at31 + 1.0, "on: a special blow still widens it (%.1f bh)" % (after / BH))
+ 	SimCore.dispose(S)
+ 	WorldCraters.deepOverride = -1
+@@ -100,8 +105,10 @@ func _median(a: Array) -> float:
+ 	return a[a.size() / 2]
+ 
+ 
+-## One ordinary blow into a hole built to about `target` under the rule, beside the same blow's crater in today's game on the same ground untouched: milliseconds each, the middle of SPOTS.
+-func _time(target: float) -> Array:
++## One blow into a hole built to about `target` under the rule, beside the same blow's crater in today's game on the same ground untouched: milliseconds each, the middle of SPOTS. special: past the ordinary limit only
++## a special blow widens, so the hole is built with them too and the timed blow is one, aimed half way out (at the middle its own radius would not reach the walls).
++func _time(target: float, special: bool) -> Array:
++	var energy: float = ENERGY if special else ORDINARY
+ 	var A: SimState = _match()   # holes, the rule on
+ 	var B: SimState = _match()   # untouched, the rule off
+ 	var x0: float = A.fighters[0].x
+@@ -110,8 +117,14 @@ func _time(target: float) -> Array:
+ 	for i in range(SPOTS + 1):   # (the first is a warm-up and isn't counted)
+ 		var x: float = SimWrap.wrap(x0 + APART * float(i))
+ 		var n: int = 0
++		var last: float = -1.0
+ 		while _radiusAt(A, x) < target - 100.0 and n < 40:
+-			_blow(A, x, ORDINARY, false)
++			var r: float = _radiusAt(A, x)
++			if special and n > 0 and r <= last + 1.0:   # ordinary blows have stopped growing it
++				_blow(A, SimWrap.wrap(x + 0.5 * r), ENERGY, true)
++			else:
++				_blow(A, x, ORDINARY, false)
++			last = r
+ 			n += 1
+ 		built.append(x)
+ 	var wide: Array = []
+@@ -121,12 +134,13 @@ func _time(target: float) -> Array:
+ 	var dug: int = 0
+ 	for i in range(SPOTS + 1):
+ 		var x: float = built[i]
++		var at: float = SimWrap.wrap(x + 0.5 * _radiusAt(A, x)) if special else x
+ 		for turn in range(2):
+ 			if (turn + i) % 2 == 0:
+ 				WorldCraters.deepOverride = 1
+ 				var was: float = _radiusAt(A, x)
+ 				var t0: int = Time.get_ticks_usec()
+-				_blow(A, x, ORDINARY, false)
++				_blow(A, at, energy, special)
+ 				var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
+ 				if i > 0:
+ 					wide.append(ms)
+@@ -135,7 +149,7 @@ func _time(target: float) -> Array:
+ 			else:
+ 				WorldCraters.deepOverride = 0
+ 				var t1: int = Time.get_ticks_usec()
+-				var rec = _blow(B, x, ORDINARY, false)
++				var rec = _blow(B, at, energy, special)
+ 				var ms2: float = float(Time.get_ticks_usec() - t1) / 1000.0
+ 				if i > 0:
+ 					today.append(ms2)
+@@ -148,7 +162,7 @@ func _time(target: float) -> Array:
+ 
+ func _timing() -> void:
+ 	for target in [1100.0, 1500.0]:
+-		var r: Array = _time(target)
++		var r: Array = _time(target, target >= 1500.0)
+ 		print("RESULT time at a radius of %d units: today's crater %.2f ms, the wider hole %.2f ms, %.2f ms dearer (middle of %d blows; %d widened, %d of today's dug)" % [int(r[2]), r[0], r[1], r[1] - r[0], SPOTS, r[3], r[4]])
+ 		_ok(r[4] == SPOTS and r[3] >= SPOTS - 1, "time %d: both sides dug what they claim (%d widened, %d today's)" % [int(target), r[3], r[4]])
+ 		if target >= 1500.0:

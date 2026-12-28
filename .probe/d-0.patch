@@ -1,0 +1,986 @@
+diff --git a/data/biomes/water.json b/data/biomes/water.json
+index a8bf293..6e9944d 100644
+--- a/data/biomes/water.json
++++ b/data/biomes/water.json
+@@ -70,6 +70,8 @@
+     "minDug": 6.0,
+     "wayStep": 96.0,
+     "wayTol": 4.0,
++    "lipBearings": 32,
++    "lipFine": 6,
+     "riverStep": 19.0,
+     "groundWater": ["wetland", "sea_ice"],
+     "seep": { "biomes": ["beach"], "within": 450.0 },
+diff --git a/sim/world/fill.gd b/sim/world/fill.gd
+index f83c0a5..674e2e1 100644
+--- a/sim/world/fill.gd
++++ b/sim/world/fill.gd
+@@ -45,6 +45,8 @@ static var K_FLOOD_MINDUG: float = 6.0     # a hole dug less than this deep look
+ static var K_FLOOD_REACH: float = 1150.0   # the source is looked for this far (plus the hole's own radius) from its centre
+ static var K_FLOOD_RADII: int = 4          # ... at this many radii
+ static var K_FLOOD_BEARINGS: int = 8       # ... on this many of WorldGlobe's bearings (8 at most)
++static var K_LIP_BEARINGS: int = 32        # the hole's own lip is read at this many points round it (water.json flood.lipBearings): with 8, water stood up to 2.9 bh over rim between two of them
++static var K_LIP_FINE: int = 6             # ... and its this many lowest are read again on the fine ground (a fine read off the line is 0.35 ms)
+ static var K_WAY_STEP: float = 96.0        # the way in: the ground between a source and a hole is read this often, in units (never more than K_WAY_MOST places)
+ static var K_RIVER_STEP: float = 19.0      # a wet hole within a big river's banks stands at the river's surface there, rounded down to whole steps of this (0: the smooth surface; docs/world/river-holes.md)
+ static var K_WAY_TOL: float = 4.0          # ... and may stand this far over the water before it shuts it off
+@@ -209,6 +211,8 @@ static func _load() -> void:
+ 	K_FLOOD_REACH = float(j.flood.reach) if j.has("flood") else 1150.0
+ 	K_FLOOD_RADII = int(j.flood.radii) if j.has("flood") else 4
+ 	K_FLOOD_BEARINGS = int(j.flood.bearings) if j.has("flood") else 8
++	K_LIP_BEARINGS = int(j.flood.get("lipBearings", 32)) if j.has("flood") else 32
++	K_LIP_FINE = int(j.flood.get("lipFine", 6)) if j.has("flood") else 6
+ 	K_WAY_STEP = float(j.flood.get("wayStep", 96.0)) if j.has("flood") else 96.0
+ 	K_WAY_TOL = float(j.flood.get("wayTol", 4.0)) if j.has("flood") else 4.0
+ 	K_RIVER_STEP = float(j.flood.get("riverStep", 19.0)) if j.has("flood") else 19.0
+@@ -227,7 +231,6 @@ static func _load() -> void:
+ const K_LIP: float = 1.2     # the lip is read this far out, in the hole's radii (the dig's own relief ring), or half widths for a groove
+ const K_INSIDE: float = 0.6  # ... and water the hole breaks into is looked for this far out, in its radii, as well
+ const K_BETWEEN: int = 3     # a source further out: the ground is read at this many places between it and the hole
+-const K_FINE: int = 3         # the lip is read on the far bake; where the water could reach it, its this many lowest points are read again on the fine ground (a fine read off the line is 0.35 ms)
+ 
+ 
+ static func floodOn() -> bool:
+@@ -408,18 +411,65 @@ static func _around(S, q: Array, R: float, d: float, a: Array, b_: Array, r: flo
+ 	return WorldStore.DRY
+ 
+ 
+-## The lowest surface at the points of a hole's lip (their surfaces on the far bake in `low`), for water at `level`: the bake's, unless the water comes near it, then the K_FINE lowest of them on the fine ground.
++## The lowest surface at the points of a hole's lip (their surfaces on the far bake in `low`), for water at `level`: the bake's, unless the water comes near it, then the K_LIP_FINE lowest of them on the fine ground.
+ static func _lip(S, pts: Array, low: Array, level: float) -> float:
+ 	var order: Array = range(low.size())
+ 	order.sort_custom(func(i, j): return low[i] < low[j] or (low[i] == low[j] and i < j))
+ 	if order.is_empty() or level < float(low[order[0]]) - K_RISE:
+ 		return INF
+ 	var lip: float = INF
+-	for k in range(mini(K_FINE, order.size())):
++	for k in range(mini(K_LIP_FINE, order.size())):
+ 		lip = minf(lip, _surface(_at(S, pts[order[k]], 1)))
+ 	return lip
+ 
+ 
++## The directions a hole's lip is read on: WorldGlobe's eight bearings, and between each neighbouring two the middle one, again and again until there are lipBearings of them (a sum, a root and a
++## division, so the same on every machine).
++static func _lipDirs() -> Array:
++	var out: Array = WorldGlobe.bearings()
++	while out.size() < K_LIP_BEARINGS:
++		var next: Array = []
++		for i in range(out.size()):
++			var a: Array = out[i]
++			var b: Array = out[(i + 1) % out.size()]
++			var cx: float = a[0] + b[0]
++			var cy: float = a[1] + b[1]
++			var n: float = sqrt(cx * cx + cy * cy)
++			next.append(a)
++			next.append([cx / n, cy / n])
++		out = next
++	return out
++
++
++## The points a round hole's lip is read at: K_LIP radii out from its middle q.
++static func _lipRound(q: Array, r: float) -> Array:
++	var b: Array = WorldGlobe.basis(q)
++	var s: float = r * K_LIP / WorldGlobe._R()
++	var out: Array = []
++	for d in _lipDirs():
++		out.append(WorldPlanet._unit([q[0] + (b[0] * d[0] + b[3] * d[1]) * s, q[1] + (b[1] * d[0] + b[4] * d[1]) * s, q[2] + (b[2] * d[0] + b[5] * d[1]) * s]))
++	return out
++
++
++## The points a groove's lip is read at: `off` to either side (along sx, sy, sz) of the line a to b (m its middle), at its ends and between them: three places a side with eight bearings (the first
++## reading), half of lipBearings and one with more.
++static func _lipAlong(a: Array, m: Array, b: Array, sx: float, sy: float, sz: float, off: float) -> Array:
++	var n: int = 3 if K_LIP_BEARINGS <= 8 else K_LIP_BEARINGS / 2 + 1
++	var out: Array = []
++	for k in range(n):
++		var c: Array = a
++		if k == n - 1:
++			c = b
++		elif 2 * k == n - 1:
++			c = m
++		elif k > 0:
++			var t: float = float(k) / float(n - 1)
++			c = WorldPlanet._unit([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t])
++		for side in [-1.0, 1.0]:
++			out.append(WorldPlanet._unit([c[0] + sx * off * side, c[1] + sy * off * side, c[2] + sz * off * side]))
++	return out
++
++
+ ## The level a hole of radius R and depth d dug at unit direction q holds water at, or DRY. Off, or too shallow, or with no source: DRY.
+ static func floodLevelFor(S, q: Array, R: float, d: float) -> float:
+ 	if not floodOn():
+@@ -430,8 +480,6 @@ static func floodLevelFor(S, q: Array, R: float, d: float) -> float:
+ 	if float(own[1]) > WorldStore.DRY * 0.5:
+ 		return float(own[1])   # a hole in the sea's floor or a lake's bed: that water
+ 	var lv: float = WorldStore.overlappingWater(S, q, R)
+-	var pts: Array = []
+-	var low: Array = []
+ 	var b: Array = WorldGlobe.basis(q)
+ 	var step: int = WorldField.bakeStride()
+ 	for bi in range(K_FLOOD_BEARINGS):
+@@ -440,13 +488,17 @@ static func floodLevelFor(S, q: Array, R: float, d: float) -> float:
+ 		var a: Array = _at(S, p, step)
+ 		if float(a[1]) > WorldStore.DRY * 0.5 and (lv <= WorldStore.DRY * 0.5 or float(a[1]) < lv) and _wayIn(S, q, q, p, float(a[1]), R, d):
+ 			lv = float(a[1])
+-		pts.append(p)
+-		low.append(_surface(a))
+ 	if lv <= WorldStore.DRY * 0.5:
+ 		lv = _away(_around(S, q, R, d, q, q, R), own[2])
+ 	if lv <= WorldStore.DRY * 0.5:
+ 		lv = _seepLevel(S, q, float(own[0]), d)
+-	return WorldStore.DRY if lv <= WorldStore.DRY * 0.5 else minf(lv, _lip(S, pts, low, lv))
++	if lv <= WorldStore.DRY * 0.5:
++		return WorldStore.DRY
++	var pts: Array = _lipRound(q, R)
++	var low: Array = []
++	for p in pts:
++		low.append(_surface(_at(S, p, step)))
++	return minf(lv, _lip(S, pts, low, lv))
+ 
+ 
+ ## The same for a groove from planet point a to b, half width hw, cut depth deep: the lip is read either side of its ends and its middle, and a source further out is looked for round its middle.
+@@ -479,8 +531,6 @@ static func floodLevelForSegment(S, a: Array, b: Array, depth: float, hw: float)
+ 		return float(mid[1])
+ 	var lv: float = WorldStore.overlappingWater(S, m, half + hw)
+ 	var table: float = mid[2]
+-	var pts: Array = []
+-	var low: Array = []
+ 	var step: int = WorldField.bakeStride()
+ 	for c in [a, m, b]:
+ 		var end: Array = _at(S, c, step)
+@@ -495,13 +545,17 @@ static func floodLevelForSegment(S, a: Array, b: Array, depth: float, hw: float)
+ 			var at: Array = _at(S, p, step)
+ 			if float(at[1]) > WorldStore.DRY * 0.5 and (lv <= WorldStore.DRY * 0.5 or float(at[1]) < lv) and _wayIn(S, a, b, p, float(at[1]), hw, depth):
+ 				lv = float(at[1])
+-			pts.append(p)
+-			low.append(_surface(at))
+ 	if lv <= WorldStore.DRY * 0.5:
+ 		lv = _away(_around(S, m, half + hw, depth, a, b, hw), table)
+ 	if lv <= WorldStore.DRY * 0.5:
+ 		lv = _seepLevel(S, m, float(mid[0]), depth)
+-	return WorldStore.DRY if lv <= WorldStore.DRY * 0.5 else minf(lv, _lip(S, pts, low, lv))
++	if lv <= WorldStore.DRY * 0.5:
++		return WorldStore.DRY
++	var pts: Array = _lipAlong(a, m, b, sx, sy, sz, off)
++	var low: Array = []
++	for p in pts:
++		low.append(_surface(_at(S, p, step)))
++	return minf(lv, _lip(S, pts, low, lv))
+ 
+ 
+ ## The depth of the flood at unit direction q whose ground (the field's and the store's) is h: the level of the water held in the holes there, less h, where positive; 0 for none. Read by WorldField.recordWater.
+@@ -533,9 +587,7 @@ static func lipLevel(S, a: Array, b: Array, r: float) -> float:
+ 	var low: float = INF
+ 	var pts: Array = []
+ 	if a == b:
+-		var basis: Array = WorldGlobe.basis(a)
+-		for bi in range(K_FLOOD_BEARINGS):
+-			pts.append(WorldGlobe.pointAt(a, basis, bi, r * K_LIP))
++		pts = _lipRound(a, r)
+ 	else:
+ 		var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
+ 		var m: Array = WorldPlanet._unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]])
+@@ -545,10 +597,7 @@ static func lipLevel(S, a: Array, b: Array, r: float) -> float:
+ 		var sn: float = sqrt(sx * sx + sy * sy + sz * sz)
+ 		if sn < 1.0e-12:
+ 			return lipLevel(S, a, a, r)
+-		var off: float = r * K_LIP / R / sn
+-		for c in [a, m, b]:
+-			for side in [-1.0, 1.0]:
+-				pts.append(WorldPlanet._unit([c[0] + sx * off * side, c[1] + sy * off * side, c[2] + sz * off * side]))
++		pts = _lipAlong(a, m, b, sx, sy, sz, r * K_LIP / R / sn)
+ 	for p in pts:
+ 		low = minf(low, _surface(_at(S, p, step)))
+ 	return low
+diff --git a/sim/world/tools/lake_bank_count.gd b/sim/world/tools/lake_bank_count.gd
+new file mode 100644
+index 0000000..bc733e9
+--- /dev/null
++++ b/sim/world/tools/lake_bank_count.gd
+@@ -0,0 +1,160 @@
++extends "res://sim/world/tools/check_base.gd"
++## PROBE (print only): do the lakes stand on thin banks? (World, 28 December; EP.) On the new planets 7, 4, 5 and 9 at big, every lake of the match's lines at the three touch-downs: along its shore,
++## walking outward from the waterline over the UNDUG ground (the field's, with the records' own shore fill; a match just laid, so nothing is dug), does the ground fall under the lake's level within 6,
++## 12 and 20 body heights, and by how much. A shore place is a lake node beside a node that is not the lake's (at most MOST a lake, evenly taken); the walk goes from the one through the other in steps of
++## a body height. It stops where it meets the same lake's water again (another arm) and counts water standing lower than the lake (another lake, the sea) as ground under the level.
++##   godot --headless --path . --script res://sim/world/tools/lake_bank_count.gd [-- --planets=7,4,5,9]
++
++const Lake = preload("res://sim/world/tools/lake_edge_check.gd")
++const BH: float = 75.0
++const DIST: Array = [6.0, 12.0, 20.0]
++const MOST: int = 150
++const UNDER: float = 2.0   # units under the level before ground counts as under it
++
++
++func _node(F, idx: int) -> Array:
++	var s2: int = F.side * F.side
++	var f: int = idx / s2
++	var rem: int = idx - f * s2
++	var j: int = rem / F.side
++	return WorldField.dirOf(f, rem - j * F.side, j, F.N)
++
++
++func _inLake(F, nodes: Dictionary, idx: int) -> bool:
++	if nodes.has(idx):
++		return true
++	for t in WorldWaterRec._twins(F, idx):
++		if nodes.has(t):
++			return true
++	return false
++
++
++## One shore place: {} when the walk finds no water at the lake's node or never leaves it, else {"under": the greatest depth under the level (bh) within each of DIST}.
++func _walk(S: SimState, a: Array, b: Array, level: float) -> Dictionary:
++	var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
++	var ex: float = b[0] - a[0]
++	var ey: float = b[1] - a[1]
++	var ez: float = b[2] - a[2]
++	var len_: float = sqrt(ex * ex + ey * ey + ez * ez) * R
++	if len_ < 1.0:
++		return {}
++	var under: Array = [0.0, 0.0, 0.0]
++	var shore: float = -1.0   # units along the walk where the water ended
++	var wetSeen: bool = false
++	var u: float = 0.0
++	while u <= len_ + float(DIST[DIST.size() - 1]) * BH:
++		var t: float = u / len_
++		var at: Array = WorldFill._at(S, WorldPlanet._unit([a[0] + ex * t, a[1] + ey * t, a[2] + ez * t]), 1)
++		var h: float = at[0]
++		var w: float = at[1]
++		var wet: bool = w > WorldStore.DRY * 0.5
++		var own: bool = wet and absf(w - level) <= UNDER
++		if shore < 0.0:
++			if own:
++				wetSeen = true
++			elif not wetSeen:
++				return {}   # no water of this lake at its own node (a node the ground fill left dry)
++			else:
++				shore = u
++		if shore >= 0.0:
++			if own:
++				break
++			var low: float = w if wet else h
++			var d: float = (u - shore) / BH
++			if low < level - UNDER:
++				for k in range(DIST.size()):
++					if d <= float(DIST[k]):
++						under[k] = maxf(under[k], (level - low) / BH)
++		u += BH
++	return {} if shore < 0.0 else {"under": under}
++
++
++func _pct(v: PackedFloat64Array, share: float) -> float:
++	return v[mini(v.size() - 1, int(share * float(v.size())))] if not v.is_empty() else 0.0
++
++
++func _say(what: String, places: int, deep: Array, drops: PackedFloat64Array) -> void:
++	for k in range(DIST.size()):
++		var v: PackedFloat64Array = deep[k].duplicate()
++		v.sort()
++		print("  PROBE %s: within %.0f bh of the waterline the ground falls under the lake's level at %d of %d shore places (%.1f%%); by %.1f bh in the middle, %.1f at nine in ten, %.1f at most" % [what, DIST[k], v.size(), places,
++			100.0 * float(v.size()) / maxf(1.0, float(places)), _pct(v, 0.5), _pct(v, 0.9), _pct(v, 1.0)])
++	var d: PackedFloat64Array = drops.duplicate()
++	d.sort()
++	var any: int = 0
++	for x in d:
++		any += 1 if x > 0.0 else 0
++	print("  PROBE %s: %d of %d lakes have such ground within 12 bh; the deepest of it under each of those lakes: %.1f bh in the middle, %.1f at most" % [what, any, d.size(),
++		_pct(d.slice(d.size() - any), 0.5), _pct(d, 1.0)])
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	for arg in OS.get_cmdline_user_args():
++		if str(arg).begins_with("--planets="):
++			planets = Array(str(arg).get_slice("=", 1).split(",")).map(func(s): return int(s))
++	WorldDeep.setOn(true)
++	WorldRanges.setOn(true)
++	WorldCraters.setCutOnly(true)
++	WorldCraters.setFlattenHeld(true)
++	var allPlaces: int = 0
++	var allDeep: Array = [PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()]
++	var allDrops := PackedFloat64Array()
++	for planet in planets:
++		var started: int = Time.get_ticks_msec()
++		var seen: Dictionary = {}
++		var places: int = 0
++		var dry: int = 0
++		var deep: Array = [PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()]
++		var drops := PackedFloat64Array()
++		for touch in Lake.TOUCHES:
++			var S: SimState = Lake._match(planet, touch, true)
++			if S.frame == null:
++				SimCore.dispose(S)
++				continue
++			var F = WorldField.of(WorldPlanet.make(int(S.planetRing.seed)))
++			for rec in S.fieldRecs:
++				if str(rec.k) != "lake":
++					continue
++				var level: float = float(rec.level)
++				var c: Array = rec.c
++				var key: String = "%.4f %.4f %.4f %.0f" % [c[0], c[1], c[2], level]
++				if seen.has(key):
++					continue
++				seen[key] = true
++				var nodes: Dictionary = rec.nodes
++				var ids: Array = nodes.keys()
++				ids.sort()
++				var edges: Array = []
++				for idx in ids:
++					var nb: Array = WorldWaterRec._nb4(F, int(idx))
++					for k in range(4):
++						if not _inLake(F, nodes, int(nb[k])):
++							edges.append([int(idx), int(nb[k])])
++				var step: int = maxi(1, edges.size() / MOST)
++				var drop: float = 0.0
++				var walked: int = 0
++				for i in range(0, edges.size(), step):
++					var r: Dictionary = _walk(S, _node(F, edges[i][0]), _node(F, edges[i][1]), level)
++					if r.is_empty():
++						dry += 1
++						continue
++					walked += 1
++					places += 1
++					for k in range(DIST.size()):
++						if float(r.under[k]) > 0.0:
++							deep[k].append(float(r.under[k]))
++					drop = maxf(drop, float(r.under[1]))
++				if walked > 0:
++					drops.append(drop)
++			SimCore.dispose(S)
++		print("planet %d, big: %d lakes, %d shore places walked (%d passed over with no water at the lake's node), %d s" % [planet, drops.size(), places, dry, (Time.get_ticks_msec() - started) / 1000])
++		_say("planet %d" % planet, places, deep, drops)
++		allPlaces += places
++		for k in range(DIST.size()):
++			allDeep[k].append_array(deep[k])
++		allDrops.append_array(drops)
++	print("all planets: %d lakes, %d shore places" % [allDrops.size(), allPlaces])
++	_say("all", allPlaces, allDeep, allDrops)
++	print("LAKE BANK COUNT: done" if allPlaces > 0 else "LAKE BANK COUNT: found no shore to walk")
++	end_check(0 if allPlaces > 0 else 1)
+diff --git a/sim/world/tools/lake_edge_check.gd b/sim/world/tools/lake_edge_check.gd
+new file mode 100644
+index 0000000..3d6e1a5
+--- /dev/null
++++ b/sim/world/tools/lake_edge_check.gd
+@@ -0,0 +1,434 @@
++extends "res://sim/world/tools/check_base.gd"
++## Holes at a lake's edge fill (World, 28 December; the alpha list's line of that name). On the new planets 4, 5, 7 and 9 at big it looks for lake shores on the match's own line (nothing is a fixed place), digs what a
++## fight digs there (light and heavy blows, a finisher, a slide's trench out of the lake and one into it), runs the clock and reads the ground and the water. Each run digs every hole twice: with holes fill on and with
++## it off. Ends on "LAKEEDGECHECK: N check(s) failed".
++##   godot --headless --path . --script res://sim/world/tools/lake_edge_check.gd [-- --negative-control] [--planets=4,5,7,9]
++## --negative-control digs the "fill on" holes with the fill off and does nothing else: the rows "ends at its level" must fail.
++## The new planets are switched on for this process (deep sea, ranges, craters that only cut, a held floor's flatten), whatever the files say; the files are not touched.
++##
++## A hole HAS A WAY IN when ground it newly dug (lowered more than DUG, dry before, now under the lake's level by more than SLACK) is joined to water that was the lake's before the dig by columns that are all under
++## the level by more than SLACK: read from the ground alone, along the match's line, and nothing the fill says. A way round off the line is not seen: a hole with none on the line is counted and held to nothing.
++##
++## THE BARS (set before any run):
++##   1. every planet asked for has at least one lake shore on its line, and at least one hole with a way in;
++##   2. with holes fill on, EVERY hole with a way in ends at the lake's level: each of those columns holds water whose surface is within SLACK of the level;
++##   3. with holes fill off at least one hole with a way in does not (so row 2 can fail);
++##   4. over all the planets, at least one hole's way in runs FAR or more from the waterline (past what the lake's own record can reach; only the fill wets it).
++
++const PLANETS: Array = [4, 5, 7, 9]
++const TOUCHES: Array = [3, 1, 2]   # the data's touch-downs: each lays another line, with other lakes (world.json fixed.touch, then random.touches)
++const SEED: int = 77
++const WANT: int = 2                # lake shores a planet
++const SLACK: float = 2.0           # a surface is at the lake's level within this (water_body_check's own)
++const DUG: float = 6.0             # a column is newly dug when the blow lowered it more than this (water.json flood.minDug)
++const BODY: int = 4                # columns of lake at its level behind a shore, or it is no shore
++const APART: int = 60              # two shores are at least this many columns apart
++const CLEAR: int = 32              # no sea and no other lake's level this many columns round a shore
++const WINDOW: int = 200            # columns read either side of a shore (6,400 units: a finisher's crater and its way)
++const FAR: float = 256.0           # a way this long is past the lake's own shore cells (two of 128 units)
++const CLOCK: float = 60.0          # seconds run on after the dig: every pool has risen
++const STEPS: int = 1000            # water steps run after it: with the fill off the old fill windows close within these
++const TRENCH_DEPTH: float = 120.0
++## A crater: its middle `d` units inland of the last wet column (under 0: in the lake), its energy, and whether it is a special blow. A trench: from column `a` to column `b` counted inland from that column.
++const BLOWS: Array = [["a light blow", 3.0, false], ["a heavy blow", 30.0, false], ["a finisher", 30.0, true]]
++const OFFSETS: Array = [-150.0, 0.0, 150.0, 300.0, 600.0, 900.0]
++const TRENCHES: Array = [["a slide out of the lake", -5, 28], ["a slide into the lake", 28, -5]]
++
++var bad: int = 0
++var control: bool = false
++var why: bool = false   # --why: for each hole that doesn't end at the lake's level, print what its level was worked from (print only)
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++static func _x(i: int) -> float:
++	return float(posmod(i, SimConst.NC)) * SimConst.COL
++
++
++static func _match(planet: int, touch: int, fill: bool) -> SimState:
++	WorldFill.setFlood(fill)
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": "big"})
++	for t in range(3):
++		SimCore.step(S)
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return S
++
++
++## The level of the lake whose water stands at column i (its surface within SLACK of it), or DRY.
++static func _lake(S: SimState, i: int) -> float:
++	var d: float = WorldWater.depthOf(S, i)
++	if d <= 1.0:
++		return WorldStore.DRY
++	var x: float = _x(i)
++	var g: float = WorldTerrain.groundY(S, x)
++	SimField.pointAt(S, x)
++	var qx: float = SimField.ox
++	var qy: float = SimField.oy
++	var qz: float = SimField.oz
++	var F = WorldField.of(WorldPlanet.make(int(S.planetRing.seed)))
++	for rec in WorldWaterRec.near(S, qx, qy, qz):
++		if str(rec.k) != "lake":
++			continue
++		if absf(g + d - float(rec.level)) <= SLACK and WorldWaterRec.lakeDepth(F, rec, qx, qy, qz, g) > 1.0:
++			return float(rec.level)
++	return WorldStore.DRY
++
++
++## The level of water at column i that is not the lake at level L: another lake's, or the sea's (0); DRY for none.
++static func _other(S: SimState, lv: float, i: int, L: float) -> float:
++	if lv > WorldStore.DRY * 0.5:
++		return WorldStore.DRY if absf(lv - L) <= SLACK else lv
++	if WorldWater.depthOf(S, i) > 1.0 and WorldTerrain.groundY(S, _x(i)) < WorldWater.SHORE_WET:
++		return WorldWater.SEA_LEVEL
++	return WorldStore.DRY
++
++
++## Up to `want` lake shores on the line: {"e": the last wet column, "w": the way inland (1 or -1), "L": the lake's level}.
++static func _shores(S: SimState, want: int) -> Array:
++	var NC: int = SimConst.NC
++	var lv := PackedFloat64Array()
++	lv.resize(NC)
++	var wet: int = 0
++	for i in range(NC):
++		lv[i] = _lake(S, i)
++		if lv[i] > WorldStore.DRY * 0.5:
++			wet += 1
++	var out: Array = []
++	var shut: int = 0
++	for i in range(NC):
++		if out.size() >= want:
++			break
++		var L: float = lv[i]
++		if L <= WorldStore.DRY * 0.5:
++			continue
++		for w in [1, -1]:
++			var n: int = posmod(i + int(w), NC)
++			if WorldWater.depthOf(S, n) > 1.0 or WorldTerrain.groundY(S, _x(n)) < L - SLACK:   # the waterline: the next column is dry ground at the level or over it
++				continue
++			var body: bool = true
++			for k in range(1, BODY):
++				body = body and absf(lv[posmod(i - int(w) * k, NC)] - L) <= SLACK
++			if not body or out.any(func(s): return absi(WorldWater.colDelta(int(s.e), i)) < APART):
++				continue
++			var clear: bool = true
++			for k in range(-CLEAR, CLEAR + 1):
++				var j: int = posmod(i + k, NC)
++				clear = clear and _other(S, lv[j], j, L) <= WorldStore.DRY * 0.5
++			if not clear:
++				shut += 1
++				continue
++			out.append({"e": i, "w": int(w), "L": L})
++			break
++	print("      %d columns of lake water on this line; %d shores taken, %d passed over for a sea or another lake within %d columns" % [wet, out.size(), shut, CLEAR])
++	return out
++
++
++## What stands round a shore before any dig, by index m: column e + w * (m - WINDOW), so m over WINDOW is inland.
++func _before(S: SimState, sh: Dictionary) -> Dictionary:
++	var n: int = 2 * WINDOW + 1
++	var g := PackedFloat64Array()
++	var wet := PackedByteArray()
++	var lake := PackedByteArray()
++	var other := PackedFloat64Array()
++	g.resize(n)
++	wet.resize(n)
++	lake.resize(n)
++	other.resize(n)
++	for m in range(n):
++		var i: int = posmod(int(sh.e) + int(sh.w) * (m - WINDOW), SimConst.NC)
++		var lv: float = _lake(S, i)
++		g[m] = WorldTerrain.groundY(S, _x(i))
++		wet[m] = 1 if WorldWater.depthOf(S, i) > 1.0 else 0
++		lake[m] = 1 if (lv > WorldStore.DRY * 0.5 and absf(lv - float(sh.L)) <= SLACK) else 0
++		other[m] = _other(S, lv, i, float(sh.L))
++	return {"g": g, "wet": wet, "lake": lake, "other": other}
++
++
++static func _holes() -> Array:
++	var out: Array = []
++	for d in OFFSETS:
++		for b in BLOWS:
++			out.append({"name": "%s %d inland" % [b[0], int(d)], "trench": false, "d": d, "E": b[1], "special": b[2]})
++	for t in TRENCHES:
++		out.append({"name": t[0], "trench": true, "a": t[1], "b": t[2]})
++	return out
++
++
++## Digs one hole of the list at a shore, as a fight does. Whether the ground took it.
++static func _dig(S: SimState, sh: Dictionary, h: Dictionary) -> bool:
++	var e: int = sh.e
++	var w: int = sh.w
++	if not h.trench:
++		var x: float = SimWrap.wrap(_x(e) + float(w) * float(h.d))
++		var c = WorldCrater.dig(S, x, float(h.E), S.fighters[0], "impact", 0.0, 1.0, bool(h.special))
++		return c != null
++	var had: int = int(S.storeN)
++	var a: int = h.a
++	var b: int = h.b
++	var step: int = 4 if b > a else -4
++	for p in range(int(ceil(absf(float(b - a)) / 4.0))):   # piece by piece, as a sliding body cuts it
++		WorldCrater.carveSegment(S, _x(e + w * (a + step * p)), _x(e + w * (a + step * (p + 1))), TRENCH_DEPTH, false, 0.0, 0.0, 2.5 * SimConst.COL, _x(e + w * a))
++	return int(S.storeN) > had
++
++
++## Reads one dug and settled hole. {"how": "level" | "dry" | "other" | "two" | "noway_wet" | "noway_dry" | "high", "far": the way's length, "worst": [column, ground, surface]}
++func _judge(S: SimState, sh: Dictionary, was: Dictionary) -> Dictionary:
++	var n: int = 2 * WINDOW + 1
++	var L: float = sh.L
++	var g := PackedFloat64Array()
++	var d := PackedFloat64Array()
++	g.resize(n)
++	d.resize(n)
++	for m in range(n):
++		var i: int = posmod(int(sh.e) + int(sh.w) * (m - WINDOW), SimConst.NC)
++		g[m] = WorldTerrain.groundY(S, _x(i))
++		d[m] = WorldWater.depthOf(S, i)
++	var reach := PackedByteArray()   # joined to the lake under its level
++	var two := PackedByteArray()     # ... and to some other water under that one's level
++	reach.resize(n)
++	two.resize(n)
++	for way in [1, -1]:
++		var lake: bool = false
++		var level: float = WorldStore.DRY
++		for k in range(n):
++			var m: int = k if int(way) == 1 else n - 1 - k
++			if g[m] >= L - SLACK:
++				lake = false
++			elif was.lake[m] == 1:
++				lake = true
++			if was.other[m] > WorldStore.DRY * 0.5:
++				level = was.other[m]
++			if level > WorldStore.DRY * 0.5 and g[m] >= level - SLACK:
++				level = WorldStore.DRY
++			if lake:
++				reach[m] = 1
++			if level > WorldStore.DRY * 0.5:
++				two[m] = 1
++	var below: int = 0
++	var below_wet: bool = false
++	var open_: int = 0
++	var open_wet: bool = false
++	var wrong: int = 0
++	var joined: bool = false
++	var far: float = 0.0
++	var worst: Array = []
++	var off: float = 0.0
++	for m in range(n):
++		if was.wet[m] == 1 or g[m] > was.g[m] - DUG or g[m] >= L - SLACK:
++			continue
++		below += 1
++		below_wet = below_wet or d[m] > 1.0
++		if reach[m] == 0:
++			continue
++		open_ += 1
++		open_wet = open_wet or d[m] > 1.0
++		joined = joined or two[m] == 1
++		far = maxf(far, float(m - WINDOW) * SimConst.COL)
++		var miss: float = L - g[m] if d[m] <= 1.0 else absf(g[m] + d[m] - L)
++		if d[m] <= 1.0 or miss > SLACK:
++			wrong += 1
++			if miss > off:
++				off = miss
++				worst = [posmod(int(sh.e) + int(sh.w) * (m - WINDOW), SimConst.NC), g[m], g[m] + d[m] if d[m] > 1.0 else WorldStore.DRY]
++	var how: String = "high"
++	if below == 0:
++		how = "high"
++	elif open_ == 0:
++		how = "noway_wet" if below_wet else "noway_dry"
++	elif joined:
++		how = "two"
++	elif wrong == 0:
++		how = "level"
++	else:
++		how = "other" if open_wet else "dry"
++	return {"how": how, "far": far, "worst": worst, "wrong": wrong, "open": open_}
++
++
++## Why one hole stands where it does (print only). Each new record: its kind, the level it was given when made, the level it has now (drained or filled by another), and the lowest surface round its own lip as
++## the fill reads it (8 and 32 bearings, fine ground), with whether that low point lies on the lake's side. Then the columns that are off: how many, their surfaces now and where they will end.
++func _why(S: SimState, sh: Dictionary, was: Dictionary, had: int, what: String) -> void:
++	var L: float = sh.L
++	var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
++	var ent: Dictionary = WorldStore._index(S)
++	print("      WHY %s (the lake %.0f)" % [what, L])
++	var shown: int = 0
++	for k in range(had, int(S.storeN)):
++		var o: int = k * WorldStore.STRIDE
++		var kind: int = int(S.store[o])
++		if kind != WorldStore.KIND_CRATER and kind != WorldStore.KIND_TRENCH:
++			continue
++		if shown >= 3:
++			break
++		shown += 1
++		var v: Array = WorldStore._shape(S, k)
++		var a: Array = v[0]
++		var rad: float = v[2]
++		var b: Array = WorldGlobe.basis(a)
++		var own: Array = WorldFill._at(S, a, 1)
++		var lows: Array = []
++		for n in [8, 32]:
++			var low: float = INF
++			var at: Array = []
++			for i in range(int(n)):
++				var t: float = TAU * float(i) / float(n)
++				var cu: float = cos(t) * rad * WorldFill.K_LIP / R   # (WorldGlobe.basis is six numbers in a row: e1, then e2)
++				var cv: float = sin(t) * rad * WorldFill.K_LIP / R
++				var q: Array = WorldPlanet._unit([a[0] + b[0] * cu + b[3] * cv, a[1] + b[1] * cu + b[4] * cv, a[2] + b[2] * cu + b[5] * cv])
++				var f: Array = WorldFill._at(S, q, 1)
++				var top: float = WorldFill._surface(f)
++				if top < low:
++					low = top
++					at = f
++			lows.append("%.0f (%s)" % [low, "water on it at %.0f" % float(at[1]) if float(at[1]) > WorldStore.DRY * 0.5 else "dry ground"])
++		print("      WHY   record %d, %s, radius %.0f, depth %.0f: given %s, now %s; its middle's ground %.0f, water on its middle %s; lowest round its lip at 8 bearings %s, at 32 %s" % [k,
++			"crater" if kind == WorldStore.KIND_CRATER else "trench", rad, float(v[3]), _lv(float(S.store[o + WorldStore.O_WATER])), _lv(WorldStore._level(S, ent, k)), float(own[0]), _lv(float(own[1])), lows[0], lows[1]])
++	var off: int = 0
++	var rising: int = 0
++	var lo: float = INF
++	var hi: float = -INF
++	var bare: int = 0
++	for m in range(2 * WINDOW + 1):
++		var i: int = posmod(int(sh.e) + int(sh.w) * (m - WINDOW), SimConst.NC)
++		var g: float = WorldTerrain.groundY(S, _x(i))
++		if was.wet[m] == 1 or g > was.g[m] - DUG or g >= L - SLACK:
++			continue
++		SimField.pointAt(S, _x(i))
++		var now: float = WorldStore.waterNowAt(S, SimField.ox, SimField.oy, SimField.oz)
++		var end_: float = WorldStore.waterLevelAt(S, SimField.ox, SimField.oy, SimField.oz)
++		var d: float = WorldWater.depthOf(S, i)
++		if d > 1.0 and absf(g + d - L) <= SLACK:
++			continue
++		off += 1
++		if d <= 1.0:
++			bare += 1
++		else:
++			lo = minf(lo, g + d)
++			hi = maxf(hi, g + d)
++		if end_ > WorldStore.DRY * 0.5 and end_ > now + 1.0:
++			rising += 1
++	print("      WHY   columns off: %d (%d with no water, %d still rising); the others' surfaces %s" % [off, bare, rising, "none" if hi < lo else "%.0f to %.0f" % [lo, hi]])
++
++
++func _lv(v: float) -> String:
++	return "none" if v <= WorldStore.DRY * 0.5 else "%.0f" % v
++
++
++func _tally() -> Dictionary:
++	return {"holes": 0, "refused": 0, "high": 0, "noway_wet": 0, "noway_dry": 0, "two": 0, "open": 0, "level": 0, "dry": 0, "other": 0, "far": 0, "said": 0}
++
++
++func _add(into: Dictionary, t: Dictionary) -> void:
++	for k in t:
++		into[k] += t[k]
++
++
++func _say(what: String, t: Dictionary) -> void:
++	print("      %s: %d holes; with a way in %d (at the lake's level %d, dry %d, another level or part wet %d; %d of them running %d or more); no way on the line: wet %d, dry %d; above the level %d; joined to two waters %d; not dug %d" % [
++		what, t.holes, t.open, t.level, t.dry, t.other, t.far, int(FAR), t.noway_wet, t.noway_dry, t.high, t.two, t.refused])
++
++
++## Every hole at every one of a match's shores, from the same start.
++func _dug(S: SimState, shores: Array, fill: bool, label: String, show: bool) -> Dictionary:
++	var t: Dictionary = _tally()
++	WorldFill.setFlood(fill)
++	var snap: NetSnapshot = NetSnapshot.take(S)
++	for sh in shores:
++		NetSnapshot.restore(S, snap)
++		var was: Dictionary = _before(S, sh)
++		for h in _holes():
++			NetSnapshot.restore(S, snap)
++			t.holes += 1
++			var had: int = int(S.storeN)
++			if not _dig(S, sh, h):
++				t.refused += 1
++				continue
++			S.T += CLOCK
++			for k in range(STEPS):
++				WorldWater.step(S)
++			S.out.fx.clear()
++			S.out.feed.clear()
++			var r: Dictionary = _judge(S, sh, was)
++			var how: String = r.how
++			if how == "level" or how == "dry" or how == "other":
++				t.open += 1
++				t[how] += 1
++				if float(r.far) >= FAR:
++					t.far += 1
++			else:
++				t[how] += 1
++			if why and fill and (how == "dry" or how == "other" or how == "two"):
++				_why(S, sh, was, had, "%s, %s: %s" % [label, h.name, how])
++			if show and (how == "dry" or how == "other") and t.said < 6:
++				t.said += 1
++				print("      %s: %s at column %d (way %d, level %.0f): %s, %d of %d columns off; worst at column %d, ground %.0f, surface %s" % [label, h.name, sh.e, sh.w, sh.L,
++					how, r.wrong, r.open, r.worst[0], r.worst[1], "none" if float(r.worst[2]) <= WorldStore.DRY * 0.5 else "%.0f" % r.worst[2]])
++	return t
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	why = OS.get_cmdline_user_args().has("--why")
++	var planets: Array = PLANETS
++	for a in OS.get_cmdline_user_args():
++		if str(a).begins_with("--planets="):
++			planets = Array(str(a).get_slice("=", 1).split(",")).map(func(s): return int(s))
++	WorldFill.setFlood(true)
++	print("the files say: holes fill %s, deep sea %s, ranges %s, craters only cut %s, big rivers %s; all but the rivers are switched on here" % [
++		str(WorldFill.floodOn()), str(WorldDeep.on()), str(WorldRanges.isOn()), str(WorldCraters.globeCutOnly()), str(WorldRivers.enabled())])
++	WorldDeep.setOn(true)
++	WorldRanges.setOn(true)
++	WorldCraters.setCutOnly(true)
++	WorldCraters.setFlattenHeld(true)
++	ok(WorldDeep.on() and WorldRanges.isOn() and WorldCraters.globeCutOnly() and not planets.is_empty(), "the new planets are on: deep sea, ranges, craters that only cut")
++	var all_on: Dictionary = _tally()
++	var all_off: Dictionary = _tally()
++	for planet in planets:
++		print("planet %d, big" % planet)
++		var started: int = Time.get_ticks_msec()
++		var found: int = 0
++		var on: Dictionary = _tally()
++		var off: Dictionary = _tally()
++		for touch in TOUCHES:
++			if found >= WANT:
++				break
++			var S: SimState = _match(planet, touch, not control)
++			if S.frame == null:
++				print("      touch %d: no field world, so no lake records" % touch)
++				SimCore.dispose(S)
++				continue
++			print("      touch %d" % touch)
++			var shores: Array = _shores(S, WANT - found)
++			found += shores.size()
++			for sh in shores:
++				print("      shore: column %d, land %s of it, lake at %.0f" % [sh.e, "right" if int(sh.w) > 0 else "left", sh.L])
++			if shores.is_empty():
++				SimCore.dispose(S)
++				continue
++			_add(on, _dug(S, shores, not control, "planet %d touch %d, fill %s" % [planet, touch, "off (control)" if control else "on"], true))
++			SimCore.dispose(S)
++			if not control:
++				var B: SimState = _match(planet, touch, false)
++				_add(off, _dug(B, shores, false, "planet %d touch %d, fill off" % [planet, touch], false))
++				SimCore.dispose(B)
++		_say("fill off (control)" if control else "fill on", on)
++		if not control:
++			_say("fill off", off)
++		ok(found > 0 and on.open > 0, "planet %d: %d lake shores found on its lines, %d holes with a way in" % [planet, found, on.open])
++		ok(on.open > 0 and on.level == on.open, "planet %d: every hole with a way in ends at its level: %d of %d (dry %d, another level or part wet %d)" % [planet, on.level, on.open, on.dry, on.other])
++		print("      planet %d took %d s" % [planet, (Time.get_ticks_msec() - started) / 1000])
++		_add(all_on, on)
++		_add(all_off, off)
++	print("all planets")
++	_say("fill off (control)" if control else "fill on", all_on)
++	if not control:
++		_say("fill off", all_off)
++		ok(all_off.open > 0 and all_off.level < all_off.open, "with holes fill off the row above fails: %d of %d holes with a way in do not end at the level (dry %d)" % [all_off.open - all_off.level, all_off.open, all_off.dry])
++	ok(all_on.far > 0, "%d holes' way in runs %d or more from the waterline" % [all_on.far, int(FAR)])
++	print("LAKEEDGECHECK: %d check(s) failed%s" % [bad, " (negative control)" if control else ""])
++	end_check(0 if bad == 0 else 1)
+diff --git a/sim/world/tools/rim_check.gd b/sim/world/tools/rim_check.gd
+new file mode 100644
+index 0000000..1301861
+--- /dev/null
++++ b/sim/world/tools/rim_check.gd
+@@ -0,0 +1,153 @@
++extends "res://sim/world/tools/check_base.gd"
++## No hole's water stands above its own rim (World, 28 December; EP: none may show). On the new planets 7, 4, 5 and 9 at big it digs lake_edge_check's craters at the lake shores on the match's own line
++## (single craters, no trenches) and reads each new hole's rim on the fine ground at POINTS places, K_LIP radii out. Each set of holes is dug once for every setting of how the fill reads a lip
++## (bearings, lowest read again); SETTINGS' first is as it was before.
++##   godot --headless --path . --script res://sim/world/tools/rim_check.gd [-- --planets=7,4,5,9]
++##
++## THE BARS (set before any run):
++##   1. under the data's setting no hole's water stands more than BAR body heights above any of the rim's points;
++##   2. control: under the first setting (8 bearings, 3 read again) at least one does;
++##   3. every planet asked for has at least one hole with water.
++## Printed for each setting: holes with water, holes over the bar, the worst, and what floodLevelFor costs (microseconds a dig, on the machine it runs on). For the data's setting also: of the holes whose
++## water stands under the lake beside them, on which side of the hole the lowest rim point lies.
++## Not read: water that spreads into a hole after it was dug (WorldFill.lipLevel reads the far bake only), and grooves.
++
++const Lake = preload("res://sim/world/tools/lake_edge_check.gd")
++const BH: float = 75.0
++const BAR: float = 0.25   # bh a hole's water may stand over a point of its rim
++const POINTS: int = 64
++const REPS: int = 5
++const SETTINGS: Array = [[8, 3], [16, 3], [32, 6], [64, 8]]
++
++var bad: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("  ", "ok  " if c else "FAIL", " ", what)
++	if not c:
++		bad += 1
++
++
++## The lowest surface at POINTS places round a hole, on the fine ground, and where: [level, unit direction].
++func _rim(S: SimState, a: Array, rad: float) -> Array:
++	var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
++	var b: Array = WorldGlobe.basis(a)
++	var s: float = rad * WorldFill.K_LIP / R
++	var low: float = INF
++	var at: Array = []
++	for i in range(POINTS):
++		var t: float = TAU * float(i) / float(POINTS)
++		var cu: float = cos(t) * s
++		var cv: float = sin(t) * s
++		var q: Array = WorldPlanet._unit([a[0] + b[0] * cu + b[3] * cv, a[1] + b[1] * cu + b[4] * cv, a[2] + b[2] * cu + b[5] * cv])
++		var top: float = WorldFill._surface(WorldFill._at(S, q, 1))
++		if top < low:
++			low = top
++			at = q
++	return [low, at]
++
++
++## Which side of the hole at a the point q lies, seen from the shore column: "toward the lake", "to the side", "away"; "on the shore" when the hole's middle is within a body height of the shore.
++func _side(S: SimState, a: Array, q: Array, e: int) -> String:
++	var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
++	SimField.pointAt(S, Lake._x(e))
++	var sx: float = SimField.ox - a[0]
++	var sy: float = SimField.oy - a[1]
++	var sz: float = SimField.oz - a[2]
++	var sn: float = sqrt(sx * sx + sy * sy + sz * sz)
++	if sn * R < BH:
++		return "on the shore"
++	var dx: float = q[0] - a[0]
++	var dy: float = q[1] - a[1]
++	var dz: float = q[2] - a[2]
++	var cs: float = (sx * dx + sy * dy + sz * dz) / (sn * sqrt(dx * dx + dy * dy + dz * dz))
++	return "toward the lake" if cs > 0.5 else ("away from the lake" if cs < -0.5 else "to the side")
++
++
++func _init() -> void:
++	var planets: Array = [7, 4, 5, 9]
++	for arg in OS.get_cmdline_user_args():
++		if str(arg).begins_with("--planets="):
++			planets = Array(str(arg).get_slice("=", 1).split(",")).map(func(s): return int(s))
++	WorldFill.setFlood(true)
++	WorldDeep.setOn(true)
++	WorldRanges.setOn(true)
++	WorldCraters.setCutOnly(true)
++	WorldCraters.setFlattenHeld(true)
++	var mine: Array = [WorldFill.K_LIP_BEARINGS, WorldFill.K_LIP_FINE]
++	var settings: Array = SETTINGS.duplicate(true)
++	if not settings.has(mine):
++		settings.append(mine)
++	var tally: Array = []
++	for s in settings:
++		tally.append({"wet": 0, "over": 0, "worst": 0.0, "us": 0.0, "most": 0.0})
++	var sides: Dictionary = {}
++	for planet in planets:
++		var found: int = 0
++		var wetHere: int = 0
++		for touch in Lake.TOUCHES:
++			if found >= Lake.WANT:
++				break
++			var S: SimState = Lake._match(planet, touch, true)
++			if S.frame == null:
++				SimCore.dispose(S)
++				continue
++			var shores: Array = Lake._shores(S, Lake.WANT - found)
++			found += shores.size()
++			var snap: NetSnapshot = NetSnapshot.take(S)
++			for k in range(settings.size()):
++				WorldFill.K_LIP_BEARINGS = int(settings[k][0])
++				WorldFill.K_LIP_FINE = int(settings[k][1])
++				var T: Dictionary = tally[k]
++				for sh in shores:
++					for h in Lake._holes():
++						if h.trench:
++							continue
++						NetSnapshot.restore(S, snap)
++						var had: int = int(S.storeN)
++						if not Lake._dig(S, sh, h):
++							continue
++						var ent: Dictionary = WorldStore._index(S)
++						for n in range(had, int(S.storeN)):
++							if int(S.store[n * WorldStore.STRIDE]) != WorldStore.KIND_CRATER:
++								continue
++							var lv: float = WorldStore._level(S, ent, n)
++							if lv <= WorldStore.DRY * 0.5:
++								continue
++							var v: Array = WorldStore._shape(S, n)
++							var a: Array = v[0]
++							var rad: float = v[2]
++							var depth: float = v[3]
++							var rim: Array = _rim(S, a, rad)
++							var over: float = (lv - float(rim[0])) / BH
++							WorldFill.floodLevelFor(S, a, rad, depth)   # (warms the bake)
++							var t0: int = Time.get_ticks_usec()
++							for r in range(REPS):
++								WorldFill.floodLevelFor(S, a, rad, depth)
++							var us: float = float(Time.get_ticks_usec() - t0) / float(REPS)
++							T.wet += 1
++							T.us += us
++							T.most = maxf(T.most, us)
++							T.worst = maxf(T.worst, over)
++							if over > BAR:
++								T.over += 1
++							if settings[k] == mine:
++								wetHere += 1
++								if lv < float(sh.L) - BAR * BH and not rim[1].is_empty():
++									var side: String = _side(S, a, rim[1], int(sh.e))
++									sides[side] = int(sides.get(side, 0)) + 1
++			SimCore.dispose(S)
++		WorldFill.K_LIP_BEARINGS = int(mine[0])
++		WorldFill.K_LIP_FINE = int(mine[1])
++		ok(wetHere > 0, "planet %d, big: %d holes with water at %d lake shores" % [planet, wetHere, found])
++	for k in range(settings.size()):
++		var T: Dictionary = tally[k]
++		print("      %d bearings, %d read again%s: %d holes with water, %d over the bar, the worst %.2f bh over its rim; floodLevelFor %.0f us a dig in the middle, %.0f at most" % [settings[k][0], settings[k][1],
++			" (the data's)" if settings[k] == mine else "", T.wet, T.over, T.worst, T.us / maxf(1.0, float(T.wet)), T.most])
++	print("      holes under their lake, the lowest rim point: %s" % str(sides))
++	var mt: Dictionary = tally[settings.find(mine)]
++	ok(mt.wet > 0 and mt.over == 0, "no hole's water stands more than %.2f bh over its rim: %d of %d do, the worst %.2f bh" % [BAR, mt.over, mt.wet, mt.worst])
++	var first: Dictionary = tally[0]
++	ok(first.over > 0, "control: with 8 bearings and 3 read again the row above fails: %d holes" % first.over)
++	print("RIMCHECK: %d check(s) failed" % bad)
++	end_check(0 if bad == 0 else 1)
+diff --git a/tools/schemas/biomes-water.schema.json b/tools/schemas/biomes-water.schema.json
+index 2f1e793..e0186e3 100644
+--- a/tools/schemas/biomes-water.schema.json
++++ b/tools/schemas/biomes-water.schema.json
+@@ -271,6 +271,8 @@
+         "seep": { "type": "object", "description": "Sand by the sea is a source of its own (missing: none).", "required": ["biomes", "within"], "additionalProperties": false, "properties": { "biomes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }, "within": { "type": "number", "minimum": 0 } } },
+         "wayStep": { "type": "number", "exclusiveMinimum": 0 },
+         "wayTol": { "type": "number", "minimum": 0 },
++        "lipBearings": { "type": "integer", "minimum": 8, "maximum": 128, "description": "Points round a hole its own lip is read at (missing: 32)." },
++        "lipFine": { "type": "integer", "minimum": 1, "maximum": 16, "description": "Of those, the lowest read again on the fine ground (missing: 6)." },
+         "riverStep": { "type": "number", "minimum": 0, "description": "A wet hole within a big river's banks stands at the river's surface there, rounded down to whole steps of this; 0: the smooth surface." }
+       }
+     },
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 96b3c76..b79ecee 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -261,6 +261,9 @@
+     "meteor_crater_prof": "profile (timing), no verdict",
+     "step_prof": "profile (timing), no verdict",
+     "terrain_audit": "audit over real matches (reads the matches' terrain, no verdict)",
++    "lake_edge_check": "a check, not passed yet (holes at a lake's edge fill; docs/world/pending/lake-edge): move it to run, with its seconds, once it has passed on GitHub",
++    "rim_check": "a check, not run yet (no hole's water stands over its own rim): move it to run, with its seconds, once it has passed on GitHub",
++    "lake_bank_count": "probe: how often the undug ground beside a lake falls under its level; prints, passes nothing",
+     "touch_prof": "profile (timing), no verdict",
+     "try_prof": "profile (timing), no verdict",
+     "turn_ticks": "profile: the cost of each tick of a calm turn's warm-up, no verdict",
