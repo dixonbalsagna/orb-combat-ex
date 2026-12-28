@@ -3,6 +3,7 @@ extends SceneTree
 ## changes: only the finished picture is widened, and the camera decides by its own. Two cameras watch the same fights, one with the share and one without.
 ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/pile_wider_check.gd -- [--share=0.05] [--old]
 ## The share is the data's own (swing.json pileWider), or 0.2 where that is 0; --share asks for another.
+## --old-floor asks it with the size floor as it was until 28 December, never counting a player taller than straight on: the first row must fail in one fight at least (seed 3, two players, then).
 ## --old asks the same with the share at 0: the first row of every fight must fail. It needs Orb's state. Places are where the shaders draw a body (DrawnPlace).
 const PC = preload("res://render/camera/tests/pile_calm_check.gd")
 const CB = preload("res://render/camera/tests/calm_brawl_check.gd")
@@ -14,6 +15,7 @@ const HORIZON := 0.74    # on the small planet, 8 body heights up, the horizon s
 const JOLT := 0.094      # the most the picture's pace may change in a tick, widths
 var share := 0.2
 var old := false
+var old_floor := false
 var failed := 0
 var rows := 0
 
@@ -37,6 +39,7 @@ func _rig(S: SimState, w: float, reduced: bool) -> SplitRig:
 	r.flight_reveal = CamPlaces.piece("flightReveal")
 	r.flash_reduced = reduced
 	r.set("pile_wider", 0.0 if old else w)
+	r.set("pw_drawn", not old_floor)
 	r.test_human_slot = -2
 	r.reset(S, VW, VH)
 	return r
@@ -49,6 +52,7 @@ func _init() -> void:
 		if a.begins_with("--share="):
 			share = float(a.substr(8))
 		old = old or a == "--old"
+		old_floor = old_floor or a == "--old-floor"
 	if not CamPlaces.piece("pileOnCalm"):
 		print("pile_wider_check: FAILED to start: it needs Orb's state (node tools/orb-state.mjs .): the calm Pile-On view is off in this data")
 		quit(2)

@@ -164,6 +164,7 @@ var _cut_hold_until: Dictionary = {}       # why -> time: a refused cut waits th
 var _tf_calm: bool = false               # this transformation's break is calm: no hard cut (the register refused it, or reduced flashing)
 var _tf_w: float = 0.0                   # the hero angle's weight: 0 level, 1 the low angle (the gather eases it in, the settle cranes up)
 var _tf_p0: float = 0.0                  # the angle the shot took over (an angle shot still easing), eased from, not jumped
+var pw_drawn: bool = true   # pile-wider's size floor counts a player as tall as they're drawn (off: never taller than straight on, as it was; pile_wider_check --old-floor)
 var pile_wider: float = float(CamPlaces.data().get("pileWider", 0.0))   # pile-wider (docs/camera/pending/pile-wider): how much further out a Pile-On is drawn under Reduce flashing (a share; 0 off)
 var _pw_w: float = 0.0                   # ... what of it the picture has now (log): all of it from a match's start, eased out for a beam struggle and its throw, or when the option is changed
 var _pw_cam: Array = []                  # ... the cameras of the frame being made as they were before it, [x, y, zoom] for each half; empty when it changed nothing
@@ -8114,7 +8115,13 @@ func _pw_widen(f: SplitFrame) -> void:
 		var o := Vector3(f.cam_x[i], f.cam_y[i], z)
 		_pw_cam.append([f.cam_x[i], f.cam_y[i], z])
 		var to_z: float = z * exp(-_pw_w)
-		f.cam_z[i] = maxf(to_z, minf(z, least / lerpf(minf(_pw_small(f, i, 0, to_z), _pw_small(f, i, 1, to_z)), _pw_small(f, i, i, to_z), k)))
+		if pw_drawn:   # where the floor holds, the smaller player is drawn exactly that tall: their size there is asked again at the zoom it gives (it changes by a hundredth or two)
+			var at_z: float = to_z
+			for _n in range(3):
+				at_z = clampf(least / _pw_least(f, i, k, at_z), to_z, maxf(z, to_z))
+			f.cam_z[i] = at_z
+		else:
+			f.cam_z[i] = maxf(to_z, minf(z, least / lerpf(minf(_pw_small(f, i, 0, to_z), _pw_small(f, i, 1, to_z)), _pw_small(f, i, i, to_z), k)))
 		if k > 0.0 and f.cam_z[i] < z:
 			var b = _F[i]
 			var up: float = float(b.y) + CamParams.CHEST
@@ -8124,8 +8131,16 @@ func _pw_widen(f: SplitFrame) -> void:
 			f.cam_y[i] = lerpf(o.y, to.y, k)
 
 
+## The size of the player the floor counts, of those below: the smaller of the two in the one view (one who is out isn't counted), a half's own in a split.
+func _pw_least(f: SplitFrame, i: int, k: float, z: float) -> float:
+	var a: float = _pw_small(f, i, 0, z)
+	var b: float = _pw_small(f, i, 1, z)
+	var both: float = b if _F[0].out else (a if _F[1].out else minf(a, b))
+	return lerpf(both, a if i == 0 else b, k)
+
+
 ## How tall fighter b is drawn in half i at zoom z, against his size at the focus seen straight on: less for one who stands deeper or is seen from above
-## (1 at the most, and for one who is out).
+## and more for one who stands nearer (1 for one who is out).
 func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
 	var g = _F[b]
 	if g.out:
@@ -8133,7 +8148,7 @@ func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
 	var deep: float = float(g.z) - f.focus_z[i]
 	var foot: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y, deep)
 	var head: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y + CamParams.BODY_H, deep)
-	return clampf((head - foot).length() / (CamParams.BODY_H * z), 0.1, 1.0)
+	return clampf((head - foot).length() / (CamParams.BODY_H * z), 0.1, 2.0 if pw_drawn else 1.0)   # (more than 1: they stand nearer, or low in a tilted picture)
 
 
 ## ... and the frame as it would be without the share.
