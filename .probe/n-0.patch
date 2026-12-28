@@ -1,0 +1,112 @@
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index c62b7a487..a1b497719 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -1826,6 +1826,7 @@ func _draw_others(host: SimHost, a: float, cam_x: float, cam: Vector3, vp: Vecto
+ 		_shadow_at(sh, S, wx, vx, pose.y, z, true)
+ 
+ 
++static var by: Dictionary = {}
+ var ground_asks: int = 0      # how often ground_drawn was asked (body_height_check: these aren't the bodies' own heights)
+ 
+ 
+diff --git a/render/tools/body_height_check.gd b/render/tools/body_height_check.gd
+index d6d2d42f4..4248b82ad 100644
+--- a/render/tools/body_height_check.gd
++++ b/render/tools/body_height_check.gd
+@@ -98,6 +98,7 @@ func _run() -> void:
+ 	var over: int = 0
+ 	var loose_most: int = 0      # ... and heights the effects asked for in a view in a frame
+ 	var loose_all: int = 0
++	var tot: Dictionary = {}
+ 	var frames: int = 0
+ 	var twos: int = 0
+ 	var skipped: int = 0
+@@ -115,6 +116,7 @@ func _run() -> void:
+ 		for pw in main.panes:
+ 			if pw._tiles != null:
+ 				before[pw] = [pw._tiles.surface_reads, pw.ground_asks]
++		PaneWorld.by.clear()
+ 		main.frame(1.0 / 60.0)
+ 		if S.horde.over != 0:
+ 			break
+@@ -132,6 +134,10 @@ func _run() -> void:
+ 				var loose: int = pw.ground_asks - int(before[pw][1])      # what the effects asked for: pieces of a blow, debris (PaneWorld.ground_drawn)
+ 				loose_most = maxi(loose_most, loose)
+ 				loose_all += loose
++				for key in PaneWorld.by:
++					tot[key] = int(tot.get(key, 0)) + int(PaneWorld.by[key])
++				if loose > 12:
++					print("tick %d, one view %d, this frame (both views) %s" % [t, loose, PaneWorld.by])
+ 				var n: int = tg.surface_reads - int(before[pw][0]) - loose
+ 				most = maxi(most, n - asks)
+ 				over += int(n > asks)
+@@ -168,6 +174,7 @@ func _run() -> void:
+ 	_ok(looked > 2000 and twos > 500 and differ == 0, "same: %d places looked at in two views (%d frames; %d more have no ground drawn), %d of them another height%s" % [looked, twos, bare, differ, ", worst by %s: %s" % [worst, first] if differ > 0 else ""])
+ 	_ok(touched > looked / 10 and several > 50, "near craters: a crater reaches the ground at %d of them, more than one at %d (%d dug)" % [touched, several, dug])
+ 	_ok(frames > 500 and over == 0, "once: over %d views drawn, %d worked out more heights than they had bodies (at most %d too many)" % [frames, over, maxi(most, 0)])
++	print("asks by effect over the run (both views): %s" % [tot])
+ 	_ok(loose_all <= frames and loose_most <= 12, "the effects ask for few: %d heights over %d views, at most %d in one (no more than one a view on the whole, 12 in one)" % [loose_all, frames, loose_most])
+ 	_ok(wrong_skip == 0, "unseen: %d bodies passed over as off the screen, %d of their points on it" % [skipped, wrong_skip])
+ 	print("BODY HEIGHT: %d check(s) failed" % failed)
+diff --git a/render/vfx/lips_view.gd b/render/vfx/lips_view.gd
+index e53a93ec0..32f6e4897 100644
+--- a/render/vfx/lips_view.gd
++++ b/render/vfx/lips_view.gd
+@@ -109,6 +109,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
++		PaneWorld.by["lips"] = int(PaneWorld.by.get("lips", 0)) + 1
+ 		return _pane.ground_drawn(S, x, z)
+ 	var y: float = WorldTerrain.groundY(S, x, z)
+ 	if _field != null:
+diff --git a/render/vfx/plough_view.gd b/render/vfx/plough_view.gd
+index b4dfdd0c7..744442043 100644
+--- a/render/vfx/plough_view.gd
++++ b/render/vfx/plough_view.gd
+@@ -106,10 +106,11 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 		if absf(SimWrap.sdx(cam_x, a.x)) > half_w + 200.0:
+ 			continue
+ 		if is_nan(p.y0):      # read once: where it leaves the ground and where it lands
++			PaneWorld.by["plough_new_piece_x2"] = int(PaneWorld.by.get("plough_new_piece_x2", 0)) + 1
+ 			p.y0 = _ground(S, p.x0, p.z0)
+ 			p.y1 = _ground(S, p.x1, p.z1)
+ 		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
+-			p.y1 = _ground(S, p.x1, p.z1)
++			PaneWorld.by["plough_reread"] = int(PaneWorld.by.get("plough_reread", 0)) + 1; p.y1 = _ground(S, p.x1, p.z1)
+ 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+ 		if p.jet:      # down, a piece from a hand shrinks away
+ 			var over: float = float(plough.tick - p.born) - p.air * 60.0
+@@ -140,6 +141,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 			var jig: float = sin(float(plough.tick) * 0.45 + float(k) * 2.1)
+ 			var turn := Basis(Vector3(1.0, 0.0, 0.0), h.tip) * Basis(Vector3(0.0, 0.0, 1.0), -run.dir * (0.25 + 0.3 * h.up) + 0.12 * jig) * Basis(Vector3(0.0, 1.0, 0.0), h.rot)
+ 			var rise: float = clampf(float(plough.tick - run.born + 1) / maxf(float(VfxPlough.cfg()["rise_ticks"]), 1.0), 0.0, 1.0)      # it comes up out of the ground
++			PaneWorld.by["plough_pile"] = int(PaneWorld.by.get("plough_pile", 0)) + 1
+ 			list.append([x, _ground(S, x, z) + high * h.up * rise * h.flat + h.size * (0.08 - 0.45 * (1.0 - rise) - 0.55 * (1.0 - h.flat)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top, h.flat, h])
+ 	_keep_readable(plough, S, list, cam_x)
+ 	var c: Dictionary = VfxPlough.cfg()["calm"]
+diff --git a/render/vfx/skid_view.gd b/render/vfx/skid_view.gd
+index 262d10a4b..8d545f15b 100644
+--- a/render/vfx/skid_view.gd
++++ b/render/vfx/skid_view.gd
+@@ -270,6 +270,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
++		PaneWorld.by["skid"] = int(PaneWorld.by.get("skid", 0)) + 1
+ 		return _pane.ground_drawn(S, x, z)      # the triangle on the screen, the near ground held down as drawn
+ 	if _field != null:
+ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
+diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
+index a1d507e9e..bf1f8b9fd 100644
+--- a/render/vfx/vfx_layer.gd
++++ b/render/vfx/vfx_layer.gd
+@@ -93,6 +93,7 @@ var _host: SimHost = null
+ 
+ ## The height of the ground as this pane draws it (Rendering's ground_drawn), for what stands on the ground beside or under the line.
+ func _floor(x: float, z: float) -> float:
++	PaneWorld.by["debris_and_marks"] = int(PaneWorld.by.get("debris_and_marks", 0)) + 1
+ 	return get_parent().ground_drawn(_host.S, x, z)
+ 
+ 
