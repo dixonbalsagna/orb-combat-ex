@@ -1,0 +1,113 @@
+diff --git a/net/tools/fights_cost.gd b/net/tools/fights_cost.gd
+new file mode 100644
+--- /dev/null
++++ b/net/tools/fights_cost.gd
+@@ -0,0 +1,108 @@
++extends SceneTree
++## What a second fight costs the sim and rollback (docs/net/eight-players.md): a tick, a save and a restore with one fight and with two, on the big planet with the full
++## state, in one process in the order one, two, one, so a machine that drifts shows. Each fight has one bot on the buttons and one fighter of the sim's own, in both runs.
++##   godot --headless --path . --script res://net/tools/fights_cost.gd -- [--ticks=1800] [--seed=1]
++## Exit 0 only if each run was the match it says (the big planet, the new ground, the number of fights) and took time. Times from a busy machine are not a measurement.
++
++var failed: int = 0
++
++
++func _init() -> void:
++	var ticks: int = 1800
++	var seed: int = 1
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--ticks="):
++			ticks = int(a.substr(8))
++		elif a.begins_with("--seed="):
++			seed = int(a.substr(7))
++	print("fights cost   Godot %s   %d cores   seed %d   %d ticks a run   big planet" % [Engine.get_version_info().string, OS.get_processor_count(), seed, ticks])
++	_run("warm-up", 1, seed, 240, true)
++	var a: Dictionary = _run("one fight", 1, seed, ticks, false)
++	var b: Dictionary = _run("two fights", 2, seed, ticks, false)
++	var a2: Dictionary = _run("one fight again", 1, seed, ticks, false)
++	print("")
++	print("                     one fight (mean of both runs)   two fights   two/one   again/first (drift)")
++	for k in ["tick", "save", "restore"]:
++		var one: float = (float(a[k]) + float(a2[k])) * 0.5
++		var two: float = float(b[k])
++		print("%-8s ms mean      %29.3f   %10.3f   %7.2f   %19.2f" % [k, one, two, two / maxf(0.001, one), float(a2[k]) / maxf(0.001, float(a[k]))])
++	print("")
++	print("ESTIMATE, not measured: each further fight costs what the second did (a straight line)")
++	for n in [1, 2, 4]:
++		var t: Dictionary = {}
++		for k in ["tick", "save", "restore"]:
++			var one: float = (float(a[k]) + float(a2[k])) * 0.5
++			t[k] = one + float(n - 1) * (float(b[k]) - one)
++		# A late press: one restore, then each tick again with its save, then this frame's own tick and save.
++		print("  %d fight(s): tick %.2f ms, save %.2f ms, restore %.2f ms; a frame that redoes 3 ticks %.1f ms, 6 ticks %.1f ms (of 16.7)" % [n, t.tick, t.save, t.restore,
++			t.restore + 4.0 * (t.tick + t.save), t.restore + 7.0 * (t.tick + t.save)])
++	print("fights cost: %s" % ("ok" if failed == 0 else "FAIL (%d)" % failed))
++	quit(1 if failed > 0 else 0)
++
++
++func _need(cond: bool, what: String) -> void:
++	if not cond:
++		failed += 1
++		print("FAIL  " + what)
++
++
++## One match of `fights` fights for `ticks` ticks: the mean ms of a tick, a save and a restore, and the size of a save.
++func _run(label: String, fights: int, seed: int, ticks: int, quiet: bool) -> Dictionary:
++	var setup: Dictionary = (NetLan.SETUP2X if fights == 2 else NetLan.SETUP).duplicate(true)
++	setup["planetSize"] = "big"
++	setup["horde"] = false
++	var baked: Dictionary = WorldStarts.baked(setup)
++	if not baked.is_empty():
++		setup["arena"] = baked.arena
++	var ai: Dictionary = NetLan.AI2 if fights == 2 else {"p1": false, "p2": true}
++	var S := SimCore.createSim()
++	var t0: int = Time.get_ticks_usec()
++	SimCore.newMatch(S, seed, ai, setup)
++	var built: float = float(Time.get_ticks_usec() - t0) / 1000000.0
++	var cols: int = int(WorldDefault.describe(S).cols)
++	_need(cols == int(WorldPlanetSize.colsOf({"planet": 1, "planetSize": "big"})), "%s: the big planet (%d columns round)" % [label, cols])
++	_need(S.frame != null, "%s: the new ground (planetGen 3)" % label)
++	_need((S.stage != null and S.stage.fights.size() == 2) if fights == 2 else (S.stage == null and S.fighters.size() == 2), "%s: %d fight(s)" % [label, fights])
++	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
++	var pool := NetSnapshot.Pool.new()
++	var ring: Array = []
++	var usStep: int = 0
++	var usTake: int = 0
++	var usRest: int = 0
++	var rests: int = 0
++	var endedAt: int = -1
++	for t in range(ticks):
++		var u: int = Time.get_ticks_usec()
++		var snap := NetSnapshot.take(S, pool)
++		usTake += Time.get_ticks_usec() - u
++		ring.append(snap)
++		if ring.size() > 8:
++			pool.put(ring.pop_front())
++		if t % 10 == 9:
++			u = Time.get_ticks_usec()
++			NetSnapshot.restore(S, snap)   # the state it was taken from: the match goes on unchanged
++			usRest += Time.get_ticks_usec() - u
++			rests += 1
++		var ins: Array = []
++		ins.resize(fights * 2)
++		for k in range(fights):
++			ins[k * 2] = SimIntent.unpack(NetSession.NEUTRAL if t < 2 else bots[k].next())
++		u = Time.get_ticks_usec()
++		SimCore.step(S, ins)
++		usStep += Time.get_ticks_usec() - u
++		S.out.feed.clear()
++		S.out.fx.clear()
++		if endedAt < 0 and SimCore.ended(S):
++			endedAt = t
++	var out: Dictionary = {"tick": float(usStep) / float(maxi(1, ticks)) / 1000.0, "save": float(usTake) / float(maxi(1, ticks)) / 1000.0,
++		"restore": float(usRest) / float(maxi(1, rests)) / 1000.0}
++	if not quiet:
++		var m: Dictionary = NetSnapshot.measure(S)
++		print("%-16s tick %.3f ms   save %.3f ms   restore %.3f ms (%d)   save size %d bytes, %d objects   built in %.1f s%s" % [label, out.tick, out.save, out.restore, rests,
++			m.bytes, m.objects, built, "" if endedAt < 0 else "   NOTE: the match ended at tick %d, so later ticks are of a finished match" % endedAt])
++	_need(out.tick > 0.0 and out.save > 0.0 and out.restore > 0.0, "%s: every time is above zero" % label)
++	for s in ring:
++		pool.put(s)
++	pool.clear()
++	SimCore.dispose(S)
++	return out
