@@ -1,0 +1,597 @@
+diff --git a/docs/vfx/pending/ground-asks/ground-asks.patch b/docs/vfx/pending/ground-asks/ground-asks.patch
+new file mode 100644
+index 000000000..cff78519c
+--- /dev/null
++++ b/docs/vfx/pending/ground-asks/ground-asks.patch
+@@ -0,0 +1,237 @@
++diff --git a/render/vfx/ground_read.gd b/render/vfx/ground_read.gd
++new file mode 100644
++index 000000000..f5e52979b
++--- /dev/null
+++++ b/render/vfx/ground_read.gd
++@@ -0,0 +1,79 @@
+++class_name VfxGroundRead
+++extends RefCounted
+++## The drawn ground for one pane's effects, read seldom: PaneWorld.ground_drawn works out three corners of the mesh, and the effects ask most in the busy moments. The pane's ground is read at points a
+++## body height apart, kept, and read between. A point is read again only when the match's own ground there has moved, and once more LATE ticks after it was first read (the heap at a stop is drawn later).
+++## At most MOST reads in a frame, for every effect of the pane together. Where a point can't be read yet the answer is the match's ground and `misses` goes up: don't keep what was made from it.
+++
+++const CELL := 75.0       # units, along the planet and in depth
+++const MOST := 10         # reads in a frame (body_height_check allows 12 in a view)
+++const LATE := 45
+++const MOVED := 0.5
+++const KEPT := 3000       # points; past that all are dropped and read again
+++
+++var misses: int = 0
+++var _at: Dictionary = {}     # Vector2i -> [drawn, the match's, tick read for, read late, tick last looked at]
+++var _left: int = MOST
+++var _tick: int = 0
+++
+++
+++## This pane's own.
+++static func of(pane: Object) -> VfxGroundRead:
+++	if not pane.has_meta(&"vfx_ground"):
+++		pane.set_meta(&"vfx_ground", VfxGroundRead.new())
+++	return pane.get_meta(&"vfx_ground")
+++
+++
+++## The misses so far, to see whether a shape was made from the ground as drawn. 0 where nothing has asked.
+++static func missed(pane: Object) -> int:
+++	return of(pane).misses if pane != null and pane.has_meta(&"vfx_ground") else 0
+++
+++
+++## After the pane's effects have drawn: the next frame's reads.
+++func end_frame(S: SimState) -> void:
+++	_left = MOST
+++	if S.tick < _tick or _at.size() > KEPT:      # a new match, or too many kept
+++		_at.clear()
+++	_tick = S.tick
+++
+++
+++func height(pane: Object, S: SimState, x: float, z: float) -> float:
+++	if S.tick < _tick or S.tick >= _tick + 2:      # a pane that isn't drawn has no end of frame
+++		end_frame(S)
+++	var u: float = SimWrap.wrap(x) / CELL
+++	var v: float = z / CELL
+++	var i: int = int(floor(u))
+++	var k: int = int(floor(v))
+++	var a: float = _point(pane, S, i, k)
+++	var b: float = _point(pane, S, i + 1, k)
+++	var c: float = _point(pane, S, i, k + 1)
+++	var d: float = _point(pane, S, i + 1, k + 1)
+++	if is_nan(a) or is_nan(b) or is_nan(c) or is_nan(d):
+++		misses += 1
+++		return WorldTerrain.groundY(S, x, z)
+++	return lerpf(lerpf(a, b, u - float(i)), lerpf(c, d, u - float(i)), v - float(k))
+++
+++
+++## The drawn height at a point of the grid; NAN: not read, and no reads left.
+++func _point(pane: Object, S: SimState, i: int, k: int) -> float:
+++	var key := Vector2i(i, k)
+++	var had = _at.get(key)
+++	if had != null and had[4] == S.tick:
+++		return had[0]
+++	var x: float = SimWrap.wrap(float(i) * CELL)
+++	var z: float = float(k) * CELL
+++	var line: float = WorldTerrain.groundY(S, x, z)
+++	var moved: bool = had != null and absf(line - float(had[1])) > MOVED
+++	var late: bool = had != null and not moved and not had[3] and S.tick - int(had[2]) >= LATE
+++	if had != null and not moved and not late:
+++		had[4] = S.tick
+++		return had[0]
+++	if _left <= 0:
+++		if had == null:
+++			return NAN
+++		if moved:
+++			misses += 1      # an old reading of ground that has since moved
+++		return had[0]
+++	_left -= 1
+++	var h: float = pane.ground_drawn(S, x, z)
+++	_at[key] = [h, line, S.tick if had == null or moved else had[2], late, S.tick]
+++	return h
++diff --git a/render/vfx/lips_view.gd b/render/vfx/lips_view.gd
++index e53a93ec0..2b757d094 100644
++--- a/render/vfx/lips_view.gd
+++++ b/render/vfx/lips_view.gd
++@@ -109,7 +109,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
++ 	if ground_over.is_valid():
++ 		return ground_over.call(x, z)
++ 	if _pane != null and _pane.has_method("ground_drawn"):
++-		return _pane.ground_drawn(S, x, z)
+++		return VfxGroundRead.of(_pane).height(_pane, S, x, z)
++ 	var y: float = WorldTerrain.groundY(S, x, z)
++ 	if _field != null:
++ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
++@@ -360,8 +360,12 @@ func update(lips: VfxLips, S: SimState, cam_x: float, half_w: float, pane = null
++ 			placed_now += 1
++ 		var taken: Array = _taken(lips, S, q, -1)
++ 		if taken.is_empty():
+++			var miss0: int = VfxGroundRead.missed(_pane)
++ 			taken = _make(S, q)
++-			_share(lips, q, taken)
+++			if VfxGroundRead.missed(_pane) == miss0:
+++				_share(lips, q, taken)
+++			else:
+++				taken[6] = true      # made on the match's ground: made again in its turn
++ 			made_new += 1
++ 		_built[q] = taken
++ 		_waiting.remove_at(i + 1)
++@@ -383,9 +387,13 @@ func update(lips: VfxLips, S: SimState, cam_x: float, half_w: float, pane = null
++ 			had[2] = _frame
++ 			continue
++ 		var got: Array = _taken(lips, S, q, lips.tick - SHARED_AGE)
+++		var miss0: int = VfxGroundRead.missed(_pane)
++ 		if got.is_empty():
++ 			got = _make(S, q)
++-			_share(lips, q, got)
+++			if VfxGroundRead.missed(_pane) == miss0:
+++				_share(lips, q, got)
+++			else:
+++				got[6] = true
++ 		got[4] = int(had[4]) + 1
++ 		if got[0] != had[0]:
++ 			_chunks[q.serial / CHUNK].dirty = true
++diff --git a/render/vfx/plough_view.gd b/render/vfx/plough_view.gd
++index b4dfdd0c7..fccbc63ca 100644
++--- a/render/vfx/plough_view.gd
+++++ b/render/vfx/plough_view.gd
++@@ -87,7 +87,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
++ 	if ground_over.is_valid():
++ 		return ground_over.call(x, z)
++ 	if _pane != null and _pane.has_method("ground_drawn"):
++-		return _pane.ground_drawn(S, x, z)
+++		return VfxGroundRead.of(_pane).height(_pane, S, x, z)
++ 	return WorldTerrain.groundY(S, x, z)
++ 
++ 
++@@ -105,16 +105,24 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
++ 		var a: Dictionary = plough.at(p)
++ 		if absf(SimWrap.sdx(cam_x, a.x)) > half_w + 200.0:
++ 			continue
+++		var y0: float = p.y0
+++		var y1: float = p.y1
+++		var miss0: int = VfxGroundRead.missed(_pane)
++ 		if is_nan(p.y0):      # read once: where it leaves the ground and where it lands
++-			p.y0 = _ground(S, p.x0, p.z0)
++-			p.y1 = _ground(S, p.x1, p.z1)
+++			y0 = _ground(S, p.x0, p.z0)
+++			y1 = _ground(S, p.x1, p.z1)
+++			if VfxGroundRead.missed(_pane) == miss0:      # not read yet: nothing is kept
+++				p.y0 = y0
+++				p.y1 = y1
++ 		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
++-			p.y1 = _ground(S, p.x1, p.z1)
+++			y1 = _ground(S, p.x1, p.z1)
+++			if VfxGroundRead.missed(_pane) == miss0:
+++				p.y1 = y1
++ 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
++ 		if p.jet:      # down, a piece from a hand shrinks away
++ 			var over: float = float(plough.tick - p.born) - p.air * 60.0
++ 			turn = turn * Basis.from_scale(Vector3.ONE * clampf(1.0 - over / float(VfxPlough.cfg()["hands"]["linger_ticks"]), 0.0, 1.0))
++-		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
+++		list.append([a.x, lerpf(y0, y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
++ 	for i in range(plough.runs.size()):      # the pile rides at the front, jostling as it goes
++ 		var run = plough.runs[i]
++ 		if run == null or run.pile.is_empty():
++diff --git a/render/vfx/skid_view.gd b/render/vfx/skid_view.gd
++index 262d10a4b..cdec79905 100644
++--- a/render/vfx/skid_view.gd
+++++ b/render/vfx/skid_view.gd
++@@ -118,9 +118,12 @@ func _falls(S: SimState, p: VfxSkid.Piece) -> bool:
++ ## grow: rising, 0 to 1.
++ func _sod(S: SimState, p: VfxSkid.Piece, grow: float) -> void:
++ 	var bh: float = VfxSkidSteps.BH
++-	if p.near < 0:
++-		p.near = 1 if _falls(S, p) else 0
++ 	var near: bool = p.near == 1
+++	if p.near < 0:
+++		var miss0: int = VfxGroundRead.missed(_pane)
+++		near = _falls(S, p)
+++		if VfxGroundRead.missed(_pane) == miss0:
+++			p.near = 1 if near else 0
++ 	var x0: float = SimWrap.sdx(_anchor, p.x)
++ 	var front: float = p.line + p.half + p.d if near else p.z + p.d * 0.5
++ 	var rear: float = front - p.d
++@@ -210,6 +213,7 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
++ 			var up: float = 1.1 * sin(clampf(age / 3.0, 0.0, 1.0) * PI * 0.5) if age < 3.0 else lerpf(1.1, 1.0, clampf((age - 3.0) / (HINGE_TICKS - 3.0), 0.0, 1.0))
++ 			_verts = PackedVector3Array()
++ 			_cols = PackedColorArray()
+++			var miss0: int = VfxGroundRead.missed(_pane)
++ 			_yaw = p.yaw
++ 			_ax = p.x
++ 			_az = p.z
++@@ -222,7 +226,7 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
++ 				_verts = VfxPin.turn_verts(_verts, SimWrap.sdx(_anchor, p.x), p.z, p.yaw)
++ 			var yc: float = VfxPin.planet_y(_tiles, p.x, p.z) if not ground_over.is_valid() else 0.0
++ 			var had = made
++-			made = [_verts, _cols, _frame, rising, SimWrap.sdx(_anchor, p.x), p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
+++			made = [_verts, _cols, _frame, rising or VfxGroundRead.missed(_pane) != miss0, SimWrap.sdx(_anchor, p.x), p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
++ 			if had != null and made[0] == had[0]:      # nothing moved: the merged mesh stands
++ 				made[10] = had[10]
++ 		else:
++@@ -270,7 +274,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
++ 	if ground_over.is_valid():
++ 		return ground_over.call(x, z)
++ 	if _pane != null and _pane.has_method("ground_drawn"):
++-		return _pane.ground_drawn(S, x, z)      # the triangle on the screen, the near ground held down as drawn
+++		return VfxGroundRead.of(_pane).height(_pane, S, x, z)      # the triangle on the screen, the near ground held down as drawn
++ 	if _field != null:
++ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
++ 		var h: float = _field.height_at(d)
++diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
++index a1d507e9e..7f3c4e601 100644
++--- a/render/vfx/vfx_layer.gd
+++++ b/render/vfx/vfx_layer.gd
++@@ -82,6 +82,8 @@ func build(_S: SimState) -> void:
++ func update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> void:
++ 	var t0: int = Time.get_ticks_usec()
++ 	_update(host, a, cam_x, zoom, vw)
+++	if get_parent() != null and get_parent().has_meta(&"vfx_ground"):
+++		VfxGroundRead.of(get_parent()).end_frame(host.S)      # the next frame's reads of the drawn ground
++ 	var dt_us: int = Time.get_ticks_usec() - t0
++ 	stat_update_usec += dt_us
++ 	stat_update_n += 1
++@@ -93,7 +95,8 @@ var _host: SimHost = null
++ 
++ ## The height of the ground as this pane draws it (Rendering's ground_drawn), for what stands on the ground beside or under the line.
++ func _floor(x: float, z: float) -> float:
++-	return get_parent().ground_drawn(_host.S, x, z)
+++	var pane: Node = get_parent()
+++	return VfxGroundRead.of(pane).height(pane, _host.S, x, z)
++ 
++ 
++ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> void:
+diff --git a/docs/vfx/pending/ground-asks/look-count/count.py b/docs/vfx/pending/ground-asks/look-count/count.py
+new file mode 100644
+index 000000000..8fdb31d33
+--- /dev/null
++++ b/docs/vfx/pending/ground-asks/look-count/count.py
+@@ -0,0 +1,100 @@
++"""Counts only, no picture leaves the machine. usage: count.py WITH WITH_AGAIN WITHOUT
++Each folder holds <scene>-reduced/frame-NNNNNN.png and clods-NNNNNN.json from flash_worst --capture (the mend on, on again, and off)."""
++import json, os, sys
++from PIL import Image, ImageChops
++
++with_, again, without = sys.argv[1:4]
++
++
++def differing(a, b):
++    d = ImageChops.difference(Image.open(a).convert('RGB'), Image.open(b).convert('RGB'))
++    r, g, bl = d.split()
++    top = ImageChops.lighter(ImageChops.lighter(r, g), bl)
++    return sum(top.histogram()[9:])   # a pixel counts when any channel moved by more than 8 of 255
++
++
++def farthest(a, b):
++    """The farthest a point of a sits from the nearest point of b, in pixels."""
++    if not a:
++        return 0.0
++    if not b:
++        return -1.0
++    cells = {}
++    for x, y in b:
++        cells.setdefault((x // 16, y // 16), []).append((x, y))
++    worst = 0.0
++    for x, y in a:
++        best, ring, cx, cy = 1e18, 0, x // 16, y // 16
++        while ring <= 80 and (ring == 0 or best > ((ring - 1) * 16) ** 2):
++            for i in range(cx - ring, cx + ring + 1):
++                for j in range(cy - ring, cy + ring + 1):
++                    if max(abs(i - cx), abs(j - cy)) == ring:
++                        for u, v in cells.get((i, j), ()):
++                            best = min(best, (u - x) ** 2 + (v - y) ** 2)
++            ring += 1
++        worst = max(worst, best ** 0.5)
++    return worst
++
++
++def jumps(folder, numbers):
++    """Lying things that held still (within half a pixel) for six pictures and then moved more than 2 px in one: by view, (how many, the largest)."""
++    last, held, out = {}, {}, {}
++    for n in numbers:
++        dump = json.load(open(os.path.join(folder, 'clods-%06d.json' % n)))
++        for view, items in dump.get('still', {}).items():
++            out.setdefault(view, [0, 0.0])
++            for key, x, y, z, ppu in items:
++                k = (view, key)
++                if k in last:
++                    was = last[k]
++                    dx = x - was[0]
++                    if abs(dx) > 5000.0:      # across the world's seam
++                        dx = 0.0
++                    px = (dx * dx + (y - was[1]) ** 2 + (z - was[2]) ** 2) ** 0.5 * ppu
++                    if held.get(k, 0) >= 6 and px > 2.0:
++                        out[view][0] += 1
++                        out[view][1] = max(out[view][1], px)
++                    held[k] = held.get(k, 0) + 1 if px <= 0.5 else 0
++                last[k] = (x, y, z)
++    return out
++
++
++bad = 0
++for scene in ('lip', 'trench'):
++    dirs = [os.path.join(d, scene + '-reduced') for d in (with_, again, without)]
++    names = sorted(n for n in os.listdir(dirs[0]) if n.endswith('.png')) if os.path.isdir(dirs[0]) else []
++    rows = []
++    for name in names:
++        n = int(name[6:12])
++        files = [os.path.join(d, name) for d in dirs]
++        if not all(os.path.exists(f) for f in files):
++            continue
++        dumps = [json.load(open(os.path.join(d, 'clods-%06d.json' % n))) for d in dirs]
++        moved, points = {}, 0
++        for view in ('lips', 'plough', 'skid'):
++            a = [tuple(p) for p in dumps[0].get(view, [])]
++            b = [tuple(p) for p in dumps[2].get(view, [])]
++            points += len(a) + len(b)
++            moved[view] = (farthest(a, b), farthest(b, a), len(a), len(b))
++        rows.append((n, differing(files[0], files[2]), differing(files[0], files[1]), moved, points))
++    live = [r for r in rows if r[4] > 0]
++    print('== %s: %d pictures compared, %d with clods' % (scene, len(rows), len(live)))
++    if not live:
++        print('FAIL: the scene made no clods, so nothing here says anything about the mend')
++        bad = 1
++        continue
++    after = live[0][0] + 10
++    pick = [r for r in rows if r[0] in (after, after + 120)]
++    worst = max(rows, key=lambda r: r[1])
++    for label, r in [('just after the blow', x) for x in pick[:1]] + [('two seconds later', x) for x in pick[1:2]] + [('most pixels differing', worst)]:
++        m = r[3]
++        print('  picture %3d (%s): %d pixels differ with/without, %d with/with; ' % (r[0], label, r[1], r[2])
++              + '; '.join('%s farthest %.0f px (%d points, %d without)' % (v, max(m[v][0], m[v][1]), m[v][2], m[v][3]) for v in m))
++    print('  over all pictures: most differing %d, most differing with/with %d, farthest %.0f px' % (
++        max(r[1] for r in rows), max(r[2] for r in rows), max(max(r[3][v][0], r[3][v][1]) for r in rows for v in r[3])))
++    print('  (-1 px: that side drew nothing to measure from)')
++    numbers = [r[0] for r in rows]
++    for label, folder in (('with the mend', dirs[0]), ('without', dirs[2])):
++        j = jumps(folder, numbers)
++        print('  lying still, then over 2 px in one picture, %s: ' % label + ('; '.join('%s %d (largest %.0f px)' % (v, j[v][0], j[v][1]) for v in sorted(j)) or 'no lying things read'))
++sys.exit(bad)
+diff --git a/docs/vfx/pending/ground-asks/look-count/look-scene.patch b/docs/vfx/pending/ground-asks/look-count/look-scene.patch
+new file mode 100644
+index 000000000..0804aaeab
+--- /dev/null
++++ b/docs/vfx/pending/ground-asks/look-count/look-scene.patch
+@@ -0,0 +1,206 @@
++diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
++index c7dc9a73c3f481b3d582af61852117b2ee12f016..1c8b9b1875635efbaca521659df766f3dc574c8a 100644
++--- a/tools/flash/flash_worst.gd
+++++ b/tools/flash/flash_worst.gd
++@@ -24,9 +24,9 @@ const FORM_TICKS: Array = [300, 1500]
++ ## The scenarios, their lengths and the AI-match set (seeds and pairings) are tools/flash/sources.json's, so the headless runs, check-log.js and run-pixels.mjs read one list.
++ const SOURCES: String = "res://tools/flash/sources.json"
++ ## Which slots are AI (true) in each scenario.
++-const AI_SLOTS: Dictionary = {"mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true], "hithouse": [false, false], "hittower": [false, false], "sentchain": [false, false], "sentembed": [false, false], "sentbounce": [false, false], "sentglance": [false, false], "sentrow": [false, false], "sentknock": [false, false], "sentrowfast": [false, false]}
+++const AI_SLOTS: Dictionary = {"lip": [false, false], "trench": [false, false], "mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true], "hithouse": [false, false], "hittower": [false, false], "sentchain": [false, false], "sentembed": [false, false], "sentbounce": [false, false], "sentglance": [false, false], "sentrow": [false, false], "sentknock": [false, false], "sentrowfast": [false, false]}
++ ## VFX's posed sends into buildings (_sent; Legal RL-473), with the meeting on and the walls off as the next copy has them. Not in sources.json, so the standing gate does not play them: each runs only when --only names it.
++-const POSED: Array = ["hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast"]
+++const POSED: Array = ["lip", "trench", "hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast"]
++ const POSED_TICKS: int = 300
++ const SENT_AT: int = 60          # the send leaves on this tick: the frames before it are the still picture it is measured from
++ ## Where each send leaves from (steps of 773 units east of the pair's start) and how hard (times the sender's own launch speed). Found by trying them on 21 December: the run file's events say what one met, and a
++@@ -264,7 +264,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
++ 	if STRAIGHT.has(sc):
++ 		setup.merge({"planet": 7, "touch": 1, "planetGen": 3})
++ 	_sent_gone = false
++-	main.host.vfx.destruction_enabled = not POSED.has(sc)      # posed: as the game draws it, with a fall Rendering's alone
+++	main.host.vfx.destruction_enabled = not POSED.has(sc) or sc == "lip" or sc == "trench"      # posed: as the game draws it, with a fall Rendering's alone
++ 	if NAMED.has(sc):   # what the copy is read on: a player's game
++ 		main.host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT or destruction_asked
++ 	var picked: bool = main._mode_picked
++@@ -391,6 +391,8 @@ func _picture(sc: String, reduced: bool, n: int) -> void:
++ 		failed = true
++ 		return
++ 	img.save_png(dir.path_join("frame-%06d.png" % n))
+++	if sc == "lip" or sc == "trench":
+++		_clods(dir.path_join("clods-%06d.json" % n))
++ 
++ 
++ func _held_cam(fr: SplitFrame, S: SimState, _a: float) -> void:
++@@ -619,6 +621,10 @@ func _drive(sc: String, t: int, S: SimState) -> void:
++ 			_plume(t, S, "ice_sheet")
++ 		"plumevolc":      # a volcanic impact's plume, with its steady ember chips
++ 			_plume(t, S, "volcanic")
+++		"lip":
+++			_lip(t, S, true)
+++		"trench":
+++			_lip(t, S, false)
++ 		"ai":
++ 			_ready_forms(S, t, FORM_TICKS)
++ 			if t == 900:
++@@ -698,6 +704,160 @@ func _launch_ai(t: int, S: SimState) -> void:
++ 	_btn(0, "east", t % 45 < 8)
++ 
++ 
+++var _lip_x: float = 0.0
+++
+++
+++## VFX scratch: open dry ground, a crater dug 650 units on, and the first fighter thrown flat at it on tick 30, so that he ploughs over its lip.
+++func _lip(t: int, S: SimState, dug: bool) -> void:
+++	if t > 30 and t % 6 == 0:
+++		var f = S.fighters[0]
+++		var h = main.host.vfx
+++		var piles: int = 0
+++		for run in h.plough.runs:
+++			if run != null:
+++				piles += run.pile.size()
+++		printerr("LIP t %d: %s, %.0f from the send, y %.0f over %.0f, slide %.0f, pile %d, pieces %d" % [t, f.state, SimWrap.sdx(_lip_x, f.x), f.y, WorldTerrain.groundY(S, f.x), f.slide, piles, h.plough.pieces.size()])
+++	if t != 30:
+++		return
+++	var D = S.fighters[0]
+++	var A = S.fighters[1]
+++	var x: float = D.x
+++	for i in range(600):
+++		x = SimWrap.wrap(float(D.x) + float(i) * 300.0)
+++		var lo: float = INF
+++		var hi: float = -INF
+++		var clear: bool = true
+++		for k in range(-8, 41):
+++			var at: float = SimWrap.wrap(x + float(k) * 75.0)
+++			if WorldTerrain.seaAt(S, at):
+++				clear = false
+++				break
+++			lo = minf(lo, WorldTerrain.groundY(S, at))
+++			hi = maxf(hi, WorldTerrain.groundY(S, at))
+++		for b in S.buildings:
+++			if b.alive and absf(SimWrap.sdx(x + 1200.0, float(b.x))) < 2200.0 and float(b.z) - 0.5 * float(b.d) <= 120.0:
+++				clear = false
+++				break
+++		if clear and hi - lo < 150.0:
+++			break
+++	A.tier = 3.0
+++	A.hp = 1.0e9
+++	D.hp = 1.0e9
+++	_lip_x = x
+++	D.x = x
+++	D.y = WorldTerrain.groundY(S, x) + 110.0
+++	D.z = 0.0
+++	D.vx = 0.0
+++	D.vy = 0.0
+++	D.slide = 0.0
+++	D.aimB = -1
+++	A.x = SimWrap.wrap(x - 200.0)
+++	A.y = WorldTerrain.groundY(S, A.x)
+++	A.z = 0.0
+++	if dug:
+++		var at3: Vector3 = main.pane._tiles.field.dir_at(SimWrap.wrap(x + 650.0), 0.0, S.frame)
+++		WorldStore.add(S, at3.x, at3.y, at3.z, 220.0, 80.0, 0.35, 1.0, 0, 0, S.T, 0, -1)
+++	DirLaunch.doLaunch(S, A, D, {"name": "THROW", "ux": 0.97, "uy": -0.24, "throw": true}, 1500.0)
+++	printerr("LIP: sent from x %.0f, ground %.0f, the crater 650 on: %s" % [x, WorldTerrain.groundY(S, x), dug])
+++
+++
+++## Where each drawn clod, pile piece and torn block sits on this picture, in its pixels, by view (the planet's bend, which the shader adds, is left out on both sides alike).
+++func _clods(path: String) -> void:
+++	var out: Dictionary = {}
+++	var todo: Array = [vpn]
+++	while not todo.is_empty():
+++		var node: Node = todo.pop_back()
+++		todo.append_array(node.get_children())
+++		var view: String = "lips" if node is VfxLipsView else ("plough" if node is VfxPloughView else ("skid" if node is VfxSkidView else ""))
+++		if view == "":
+++			continue
+++		var seen: Dictionary = out.get(view, {})
+++		var parts: Array = [node]
+++		while not parts.is_empty():
+++			var part: Node = parts.pop_back()
+++			parts.append_array(part.get_children())
+++			if not (part is GeometryInstance3D) or not (part as Node3D).is_visible_in_tree():
+++				continue
+++			var cam: Camera3D = part.get_viewport().get_camera_3d()
+++			var points: PackedVector3Array = PackedVector3Array()
+++			if part is MultiMeshInstance3D and part.multimesh != null:
+++				var mm: MultiMesh = part.multimesh
+++				for i in range(mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count):
+++					points.append(mm.get_instance_transform(i).origin)
+++			elif part is MeshInstance3D and part.mesh != null:
+++				for k in range(part.mesh.get_surface_count()):
+++					points.append_array(part.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX])
+++			for v in points:
+++				var w: Vector3 = (part as Node3D).global_transform * v
+++				if cam == null or cam.is_position_behind(w):
+++					continue
+++				var px: Vector2 = cam.unproject_position(w)
+++				if px.x >= 0.0 and px.y >= 0.0 and px.x < float(cap_size.x) and px.y < float(cap_size.y):
+++					seen[Vector2i(roundi(px.x), roundi(px.y))] = true
+++		out[view] = seen
+++	var lists: Dictionary = {}
+++	for view in out:
+++		lists[view] = out[view].keys().map(func(k): return [k.x, k.y])
+++	lists["still"] = _lying()
+++	var f := FileAccess.open(path, FileAccess.WRITE)
+++	f.store_string(JSON.stringify(lists))
+++	f.close()
+++
+++
+++## Each thing on this picture that could be lying: [its name, x (the world's), y, z, pixels a unit at its depth], by view. A thrown clod or pile piece is named by
+++## its size and turn, which do not change once it is down; a lip clod and a torn block by the sim-side piece it is built for. Both sides of the comparison read the
+++## same fields, so nothing here touches the views.
+++func _lying() -> Dictionary:
+++	var out: Dictionary = {"lips": [], "plough": [], "skid": []}
+++	var cam_x: float = main.pane.view_cam_x
+++	var todo: Array = [vpn]
+++	while not todo.is_empty():
+++		var node: Node = todo.pop_back()
+++		todo.append_array(node.get_children())
+++		if node is VfxPloughView:
+++			for part in node.get_children():
+++				if part is MultiMeshInstance3D and part.multimesh != null:
+++					var mm: MultiMesh = part.multimesh
+++					for i in range(maxi(mm.visible_instance_count, 0)):
+++						var t: Transform3D = mm.get_instance_transform(i)
+++						var key: String = "%s %.3f %.3f %.3f %.3f %.3f %.3f" % [part.name, t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.z.z]
+++						_say_one(out["plough"], part, key, SimWrap.wrap(cam_x + t.origin.x), t.origin.y, t.origin.z, cam_x)
+++		elif node is VfxLipsView:
+++			for piece in node._built:
+++				var verts: PackedVector3Array = node._built[piece][0]
+++				if verts.is_empty():
+++					continue
+++				var mid: Vector3 = Vector3.ZERO
+++				for v in verts:
+++					mid += v
+++				mid /= float(verts.size())
+++				_say_one(out["lips"], node, str(piece.get_instance_id()), SimWrap.wrap(piece.x + mid.x), mid.y, piece.z + mid.z, cam_x)
+++		elif node is VfxSkidView:
+++			for piece in node._built:
+++				var verts2: PackedVector3Array = node._built[piece][0]
+++				if verts2.is_empty():
+++					continue
+++				var mid2: Vector3 = Vector3.ZERO
+++				for v in verts2:
+++					mid2 += v
+++				mid2 /= float(verts2.size())
+++				_say_one(out["skid"], node, str(piece.get_instance_id()), piece.x, mid2.y, mid2.z, cam_x)      # the block's own place along the ground; its height and depth as built
+++	return out
+++
+++
+++func _say_one(into: Array, node: Node3D, key: String, x: float, y: float, z: float, cam_x: float) -> void:
+++	var cam: Camera3D = node.get_viewport().get_camera_3d()
+++	if cam == null:
+++		return
+++	var at: Vector3 = node.global_transform * Vector3(SimWrap.sdx(cam_x, x), y, z)
+++	if cam.is_position_behind(at):
+++		return
+++	var px: Vector2 = cam.unproject_position(at)
+++	if px.x < 0.0 or px.y < 0.0 or px.x >= float(cap_size.x) or px.y >= float(cap_size.y):
+++		return
+++	into.append([key, x, y, z, px.distance_to(cam.unproject_position(at + Vector3(0.0, 100.0, 0.0))) / 100.0])
+++
+++
++ ## Player one goes to the other fighter and stops in reach (the other is the AI's or the dummy's): he walks, and sprints (dodge held) when a launch has sent them 900 units or more apart.
++ func _walk_in(S: SimState, near: float) -> void:
++ 	var dx: float = SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)
+diff --git a/docs/vfx/pending/ground-asks/look-count/run.sh b/docs/vfx/pending/ground-asks/look-count/run.sh
+new file mode 100644
+index 000000000..5ca930937
+--- /dev/null
++++ b/docs/vfx/pending/ground-asks/look-count/run.sh
+@@ -0,0 +1,30 @@
++#!/usr/bin/env bash
++# For a Linux runner, from the repo root, on a base that has ground-asks in it (or not), with GODOT set. Prints counts only.
++set -euo pipefail
++: "${GODOT:?}" "${RUNNER_TEMP:?}"
++here="docs/vfx/pending/ground-asks/look-count"
++mend="docs/vfx/pending/ground-asks/ground-asks.patch"
++cp "${here}/count.py" "${RUNNER_TEMP}/count.py"
++cp "${mend}" "${RUNNER_TEMP}/mend.patch"
++git apply --check -R "${RUNNER_TEMP}/mend.patch" 2>/dev/null || git apply "${RUNNER_TEMP}/mend.patch"   # the pictures "with" have the mend in
++git apply "${here}/look-scene.patch"
++node tools/orb-state.mjs .
++Xvfb :99 -screen 0 1280x720x24 > "${RUNNER_TEMP}/xvfb.txt" 2>&1 &
++xvfb=$!
++trap 'kill "${xvfb}" 2>/dev/null || true' EXIT
++sleep 3
++export DISPLAY=:99
++play() {
++  "$GODOT" --headless --path . --import > "${RUNNER_TEMP}/import-$1.txt" 2>&1
++  timeout 1500 "$GODOT" --path . --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --script res://tools/flash/flash_worst.gd -- \
++    --only=lip,trench --modes=reduced --ticks=240 --skip=40 --size=960x540 --capture="${RUNNER_TEMP}/$1" --out="${RUNNER_TEMP}/out-$1" > "${RUNNER_TEMP}/play-$1.txt" 2>&1 || { tail -n 30 "${RUNNER_TEMP}/play-$1.txt"; exit 1; }
++  echo "--- $1"
++  grep -E "^LIP|SCRIPT ERROR" "${RUNNER_TEMP}/play-$1.txt" | head -n 80
++}
++play with
++play again
++git apply -R "${RUNNER_TEMP}/mend.patch"
++play without
++python3 -c "import PIL" 2>/dev/null || pip install --quiet pillow
++python3 "${RUNNER_TEMP}/count.py" "${RUNNER_TEMP}/with" "${RUNNER_TEMP}/again" "${RUNNER_TEMP}/without"
++rm -rf "${RUNNER_TEMP:?}/with" "${RUNNER_TEMP:?}/again" "${RUNNER_TEMP:?}/without"
