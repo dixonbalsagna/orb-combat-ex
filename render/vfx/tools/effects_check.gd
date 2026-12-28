@@ -304,6 +304,7 @@ func _run() -> void:
 	_small_rings_check()
 	_arena_turn_check()
 	print("\neffects check passed" if fails == 0 else "\neffects check FAILED (%d)" % fails)
+	print("EFFECTS CHECK: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
 

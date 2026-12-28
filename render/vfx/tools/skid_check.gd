@@ -10,6 +10,7 @@ func _run() -> void:
 	_skid_rows()
 	_turn_rows()
 	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
+	print("SKID CHECK: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
 

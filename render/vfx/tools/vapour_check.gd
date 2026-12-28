@@ -8,6 +8,7 @@ func _run() -> void:
 	SimHorde.on_ = false
 	_vapour_rows()
 	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
+	print("VAPOUR CHECK: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
 

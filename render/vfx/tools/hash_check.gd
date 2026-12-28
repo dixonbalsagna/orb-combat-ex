@@ -104,6 +104,7 @@ func _run() -> void:
 		print("worst tick: ", JSON.stringify(worst_ghost))
 	ok = ok and ran and stats["flash_worst"] <= 6 and stats["flash_weight"] <= 2.5001 and stats["gh_over_limb"] == 0 and stats["gh_over_body"] - stats["gh_over_rendering"] <= 0
 	print("\nhash check passed" if ok else "\nhash check FAILED")
+	print("HASH CHECK: %d check(s) failed" % (0 if ok else 1))
 	quit(0 if ok else 1)
 
 

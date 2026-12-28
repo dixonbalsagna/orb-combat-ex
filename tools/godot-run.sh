@@ -200,11 +200,11 @@ if [ -z "$exe" ]; then
 fi
 [ "$(lower "$(posix "$exe")")" = "$(lower "$self")" ] && refuse "the engine named is this script"
 
-headless=0 exporting=0 userargs=0 scripted=0 checkonly=0 script_arg="" proj_arg="" prev=""
+headless=0 exporting=0 userargs=0 scripted=0 checkonly=0 script_arg="" proj_arg="" pack_arg="" prev=""
 for a in "$@"; do
   [ "$a" = "--" ] && userargs=1
   [ "$userargs" = 1 ] && continue
-  case "$prev" in --script|-s) script_arg="$a" ;; --path) proj_arg="$a" ;; esac
+  case "$prev" in --script|-s) script_arg="$a" ;; --path) proj_arg="$a" ;; --main-pack) pack_arg="$a" ;; esac
   case "$a" in --script=*) script_arg="${a#--script=}" ;; --check-only) checkonly=1 ;; esac
   prev="$a"
   case "$a" in
@@ -235,6 +235,8 @@ loopless() {   # loopless <script file> <project dir> [depth]: says why it is no
 }
 if [ -n "$script_arg" ] && [ "$checkonly" = 0 ]; then
   proj="$(posix "${proj_arg:-.}")"
+  # a run from a pack has an empty --path: the script is looked for in the copy the pack was made from (tools/pack-copy.mjs writes <pack>.from)
+  if [ -n "$pack_arg" ] && [ -f "$(posix "$pack_arg").from" ]; then proj="$(posix "$(head -n 1 "$(posix "$pack_arg").from")")"; fi
   case "$script_arg" in res://*) f="$proj/${script_arg#res://}" ;; /* | [A-Za-z]:*) f="$(posix "$script_arg")" ;; *) f="$proj/$script_arg" ;; esac
   why="$(loopless "$f" "$proj")"
   [ -z "$why" ] || refuse "--script $script_arg: $why, so it is not a main loop, and the engine would put up a message box and wait. Make it extend SceneTree (--check-only only compiles it)"
@@ -399,9 +401,17 @@ take_place() {
   command -v node > /dev/null 2>&1 || { echo "godot-run: no node here: running without the turnstile" >&2; return 0; }
   local me=$$
   [ "$win" = 1 ] && [ -r "/proc/$$/winpid" ] && me="$(cat "/proc/$$/winpid")"
-  # a window run has its own lock and its own clock around it (window-guard.mjs): it is counted but never held back
-  if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 ORB_TURNSTILE_MIN_FREE_GB=0 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")" || true
-  else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" ${memory:+--memory "$memory"} || true; fi
+  # NO PLACE, NO ENGINE (2026-12-28: "|| true" here let a run start whatever the turnstile had said). 4 is the turnstile's own "I give up"; anything else is its script not running, tried twice more
+  local tries=0 rc=0
+  while :; do
+    # a window run has its own lock and its own clock around it (window-guard.mjs): it is counted but never held back
+    if [ "$window" = 1 ]; then ORB_TURNSTILE_LIMIT=999 ORB_TURNSTILE_MIN_FREE_GB=0 node "$(native "$turnstile")" wait --pid "$me" --class gate --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what (window)" --dir "$(native "$tdir")"; rc=$?
+    else node "$(native "$turnstile")" wait --pid "$me" --class "$class" --session "${ORB_SESSION:-${CLAUDE_CODE_SESSION_ID:-shell}}" --label "$what" --dir "$(native "$tdir")" ${memory:+--memory "$memory"}; rc=$?; fi
+    [ "$rc" = 0 ] && break
+    tries=$((tries + 1))
+    { [ "$rc" = 4 ] || [ "$tries" -ge 3 ]; } && refuse "the turnstile gave this run no place (exit $rc), so nothing was started. Tell Tools & Pipeline; ORB_TURNSTILE=0 runs without it, and say so in your report"
+    sleep 5
+  done
   export ORB_TURNSTILE_HELD=1
 }
 

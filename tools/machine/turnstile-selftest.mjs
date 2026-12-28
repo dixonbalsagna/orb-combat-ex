@@ -1,11 +1,11 @@
 // Self-test of the turnstile (tools/machine/turnstile.mjs and its place in tools/godot-run.sh): the order of the line, the share, a dead job's place, and real launcher runs with a stand-in engine, so no
 // Godot is needed. It uses its own folder and limit; the PC's real line is never touched.   node tools/machine/turnstile-selftest.mjs
-import { chmodSync, existsSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, rmSync, utimesSync, writeFileSync } from 'node:fs';
 import { spawn, spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { AGE_MS, BIG_GB, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, jobGB, memoryLines, memoryShort, noteBig, plan, readFirst, readTickets, recentCrashes, statusLines, nobodyNamed } from './turnstile.mjs';
+import { AGE_MS, BIG_GB, JOB_GB, RULE, STARVE_MS, UNSEEN_MS, YOUNG_MS, aheadOf, floorOf, jobGB, memoryLines, memoryShort, noteBig, plan, readFirst, readTickets, recentCrashes, statusLines, nobodyNamed, limitOf, GITHUB_LINE, growTo, enginesRunning, mismatchLines } from './turnstile.mjs';
 import { openAt, parseBoxes } from './crash-boxes.mjs';
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -30,7 +30,12 @@ check('the line behind them is in order', plan([run(9, 'z'), T(1, 'a', 'normal',
 const queue = [T(1, 'a', 'gate', 1), T(2, 'sim-12', 'normal', 2)];
 check('a session named first goes ahead of a gate, by the start of its id', plan([run(9, 'z'), ...queue], 2, now, { session: 'sim' }).admit.join() === '2');
 check('...and others still run beside it', plan(queue, 2, now, { session: 'sim' }).admit.join() === '2,1');
-check('...unless it is named --only: then nobody else starts, free places or not', plan(queue, 4, now, { session: 'sim', only: true }).admit.join() === '2' && plan(queue, 4, now, { session: 'sim', only: true }).line.join() === '1');
+{
+  const others = [T(1, 'a', 'gate', 1), T(3, 'b', 'normal', 3), T(4, 'c', 'normal', 4)], keep = { session: 'sim', reserve: true };
+  check('...and with --reserve one place is kept for it: the others fill the rest, and are never all shut out', plan(others, 3, now, keep).admit.join() === '1,3' && plan(others, 3, now, keep).line.join() === '4' && plan(others, 2, now, keep).admit.length === 1);
+  check('...the kept place is its own: its job takes it, and once it holds one the others have all the rest', plan([...others, T(2, 'sim-12', 'normal', 9)], 3, now, keep).admit.join() === '2,1,3' && plan([run(9, 'sim-12'), ...others], 3, now, keep).admit.join() === '1,3');
+  check('...with one place in all nothing is kept, and what an older command wrote (only) means the same', plan(others, 1, now, keep).admit.join() === '1' && plan(others, 3, now, { session: 'sim', only: true }).admit.join() === '1,3');
+}
 
 // ---- waiting counts (pure)
 {
@@ -56,6 +61,28 @@ check('with nothing running, the first in line goes and the second does not jump
 const Q = [{ pid: 1, seen: now - UNSEEN_MS - 1 }, { pid: 2, seen: now }, { pid: 3 }, { pid: 4, seen: now }];
 check('one that has stopped looking keeps no room; one written by the older turnstile does', aheadOf(Q, [1, 2, 3, 4], 4, now) === 2 && aheadOf(Q, [1, 2, 3, 4], 1, now) === 0);
 check('the floor is turnstile.json\'s unless the shell says', floorOf({}) === 4 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '0' }) === 0 && floorOf({ ORB_TURNSTILE_MIN_FREE_GB: '6' }) === 6);
+
+// ---- the number, and three places (pure)
+check('the limit is turnstile.json\'s unless the shell says, and a number that is no whole number from 1 up is 1', limitOf({}) === JSON.parse(readFileSync(join(HERE, 'turnstile.json'), 'utf8')).limit && limitOf({ ORB_TURNSTILE_LIMIT: '7' }) === 7 && ['0', '-2', '2.5', 'three'].every((v) => limitOf({ ORB_TURNSTILE_LIMIT: v }) === 1));
+{
+  const pair = [T(1, 'a', 'normal', 1), T(2, 'b', 'gate', 2)];
+  check('with three running of three nobody starts, a gate neither', plan([run(7, 'x'), run(8, 'y'), run(9, 'z'), ...pair], 3, now).admit.length === 0);
+  check('...and with two running a short gate passes the run that waits', plan([run(8, 'y'), run(9, 'z'), ...pair], 3, now).admit.join() === '2');
+  const t0 = 1e7, full = [run(7, 'x'), run(8, 'y'), run(9, 'z'), T(1, 'a', 'normal', t0 - 7 * 60000), T(2, 'b', 'normal', t0 - 30000)];
+  check('status says how full it is, how many wait and how long the first has waited', statusLines(full, 3, t0)[0] === 'Godot jobs: 3 of 3 running, 2 waiting; the first has waited 7 min', statusLines(full, 3, t0)[0]);
+  check('...in seconds while that is short', statusLines([T(1, 'a', 'normal', t0 - 30000)], 3, t0)[0] === 'Godot jobs: 0 of 3 running, 1 waiting; the first has waited 30 s');
+}
+
+// ---- every engine is a place (pure)
+{
+  const three = { ...run(10, 'a'), places: 3 }, one = run(10, 'a'), waits = T(1, 'b', 'gate', 1), grow = (list, want = 6, ...more) => growTo(list, 10, want, 3, 1000, ...more);
+  check('a job that runs three engines fills three places', plan([three, waits], 3, now).admit.length === 0 && statusLines([three, waits], 3, 1000)[0].startsWith('Godot jobs: 3 of 3 running, 1 waiting') && /x  \(3 engines\)/.test(statusLines([three], 3, 1000).join('\n')));
+  check('a runner alone grows to the limit and no further, or to what it wants', grow([one]) === 3 && grow([one], 2) === 2 && grow([one], 1) === 1);
+  check('...takes only what is free beside others', grow([one, run(20, 'b')]) === 2 && grow([one, run(20, 'b'), run(30, 'c')]) === 1);
+  check('...and leaves a place for a job that would start now', grow([one, waits]) === 2);
+  check('...not the place kept for a named session, and none that memory has no room for', grow([one], 3, { session: 'other', reserve: true }) === 2 && grow([one], 3, null, 2, 4) === 1);
+  check('...and a process with no ticket of its own is told so', growTo([run(20, 'b')], 10, 3, 3, 1000) === 0);
+}
 
 // ---- big jobs (pure)
 const P = (pid, ppid, gb, born = '') => ({ pid, ppid, gb, born });
@@ -101,16 +128,19 @@ try {
 
   // ---- naming one to go first, from the command line
   const cli = (...a) => spawnSync(process.execPath, [join(HERE, 'turnstile.mjs'), ...a, '--dir', q], { encoding: 'utf8' });
-  const set = cli('first', 'sim', '--only', '--minutes', '30');
-  check('first <session> says what it did, and status shows it', set.status === 0 && /sim goes first, and nobody else starts/.test(set.stdout) && /goes first: sim, and nobody else starts, until \d\d:\d\d/.test(cli('status').stdout), set.stdout + set.stderr);
+  const set = cli('first', 'sim', '--reserve', '--minutes', '30');
+  check('first <session> says what it did, and status shows it', set.status === 0 && /sim goes first, with one place kept for it/.test(set.stdout) && /goes first: sim, with one place kept for it, until \d\d:\d\d/.test(cli('status').stdout), set.stdout + set.stderr);
   check('it ends by itself when its time is up', readFirst(q, Date.now() + 31 * 60000) === null && readFirst(q) === null);
   cli('first', 'sim');
   check('first --clear takes it away', cli('first', '--clear').status === 0 && readFirst(q) === null);
+  const old = cli('first', 'sim', '--only');
+  check('the old --only is taken as --reserve and says so', old.status === 0 && /read as --reserve/.test(old.stdout) && readFirst(q).reserve === true, old.stdout);
+  cli('first', '--clear');
   check('first with no name is refused', cli('first', '--only').status === 2);
   const at = (session, label) => [{ pid: 1, session, label }];
   check('a name a job has is not warned about, by its start too', nobodyNamed({ session: 'f4930' }, at('f4930939-92a3', 'x.gd')) === null && nobodyNamed({ session: 'tools' }, at('tools', 'copy build')) === null);
-  const wrong = nobodyNamed({ session: 'f4930939', only: true }, at('tools', 'copy build'));
-  check('a name no job has is warned about, with the names there are and, with --only, that nothing starts', /no job waiting or running is under "f4930939"/.test(wrong) && /NOTHING STARTS/.test(wrong) && /tools \(copy build\)/.test(wrong) && !/NOTHING/.test(nobodyNamed({ session: 'x' }, [])), wrong);
+  const wrong = nobodyNamed({ session: 'f4930939', reserve: true }, at('tools', 'copy build'));
+  check('a name no job has is warned about, with the names there are and, with --reserve, that a place stays empty', /no job waiting or running is under "f4930939"/.test(wrong) && /one place stays empty/.test(wrong) && /tools \(copy build\)/.test(wrong) && !/stays empty/.test(nobodyNamed({ session: 'x' }, [])), wrong);
   const named = cli('first', 'nobody-here');
   check('from the command line it is set all the same, and warned', named.status === 0 && /WARNING: no job/.test(named.stdout) && readFirst(q) !== null, named.stdout);
   cli('first', '--clear');
@@ -177,6 +207,19 @@ try {
       await until(() => existsSync(join(n.d, 'big-jobs.log')));
       check('the first in line writes down a running job that passed 3 GB unsaid, and stops nothing', /4\.6 GB without --memory  pid \d+  session r /.test(readFileSync(join(n.d, 'big-jobs.log'), 'utf8')) && readTickets(n.d).some((x) => x.pid === running.pid && x.state === 'running'));
 
+      const f = scene('m-full', { ORB_TURNSTILE_LIMIT: '1' }), shown = join(f.d, 'memory-real-2.json');
+      f.free(30);
+      const holder = readTickets(f.d)[0], waits = await f.queue('s-next', 'normal');
+      await until(() => existsSync(shown));
+      const figure = JSON.parse(readFileSync(shown, 'utf8'));
+      check('with every place taken, the figure an older copy reads is under the floor, so it starts no run over the limit', !waits.in && figure.held === true && figure.gb < 4 && Date.now() - figure.at < 5000, JSON.stringify(figure));
+      holders.find((h) => h.pid === holder.pid).kill(); await until(() => waits.in);
+      check('...and the waiting one goes in when a place is free', waits.in);
+
+      const given = (more) => spawnSync(process.execPath, ['--input-type=module', '-e', `const m = await import(${JSON.stringify(new URL('./turnstile.mjs', import.meta.url).href)}); console.log(m.enginesAtOnce(6, { dir: ${JSON.stringify(join(dir, 'm-engines'))}, session: 's-runner' }))`], { encoding: 'utf8', timeout: 60000, env: { ...process.env, CI: '', GITHUB_ACTIONS: '', ORB_TURNSTILE: '', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE_LIMIT: '3', ORB_TURNSTILE_MIN_FREE_GB: '0', ...more } }).stdout.trim();
+      check('a real runner asking for six engines is given the limit of three', given({}) === '3');
+      check('...one under a parent that holds one place runs one at a time, and on CI or with the queue off it runs what it asked for', given({ ORB_TURNSTILE_HELD: '1' }) === '1' && given({ CI: 'true' }) === '6' && given({ ORB_TURNSTILE: '0' }) === '6');
+
       const b = scene('m-dies');
       const head = await b.queue('s-head', 'gate'), behind = await b.queue('s-behind', 'short');
       head.h.kill(); await until(() => !readTickets(b.d).some((x) => x.pid === head.h.pid));
@@ -220,6 +263,7 @@ try {
     check('--status shows who runs and who waits, the gate first', /1 of 1 running, 2 waiting/.test(st) && /s-a/.test(st) && st.indexOf('s-g') > 0 && st.indexOf('s-g') < st.indexOf('s-b'), st);
     const [ra, rb, rg] = await Promise.all([a.done, b.done, g.done]);
     check('a waiting run says its place in one line', (rb.err.match(/waiting for a place: 1st in line \(1 of 1 running; class normal\)/g) || []).length === 1, rb.err);
+    check('...and, once, that GitHub is the quicker way; a run that did not wait says nothing of it', rb.err.split(GITHUB_LINE).length === 2 && !ra.err.includes(GITHUB_LINE), rb.err + ra.err);
     check('every run ends well, and waiting does not count against the time limit', ra.code === 0 && rb.code === 0 && rg.code === 0 && /DONE/.test(rb.out), `${ra.code} ${rb.code} ${rg.code} ${rb.err}`);
     check('one at a time, the gate before the normal run that came first', lines().join(',') === 'a start,a end,g start,g end,b start,b end', lines().join(','));
 
@@ -297,7 +341,7 @@ try {
       writeFileSync(xml, event(41, Date.now()));
       if (process.platform === 'win32') {
         const first = ran1(0, true, env), again = ran1(0, true, env);
-        const lines = () => readFileSync(join(q, 'crashes.log'), 'utf8').split('\n').filter(Boolean);
+        const lines = () => (existsSync(join(q, 'crashes.log')) ? readFileSync(join(q, 'crashes.log'), 'utf8').split('\n').filter(Boolean) : []);   // no log yet fails its row, and the rows after it still run
         check('through the launcher: a box during a run that exits 0 is said and written down with the run\'s name', first.status === 0 && /A WINDOWS CRASH BOX was shown/.test(first.stderr) && lines().length === 1 && /BOX record 41  Godot_v4\.7\.2-stable_win64\.exe  0xc06d007f at 0x\w+  open then: probe_x\.gd \(session s-crash, started \d\d:\d\d:\d\d, exit 0\)  \(when written down: [\d.]+ GB of memory free/.test(lines()[0]), `${first.status} ${first.stderr}`);
         check('the same box is written once', again.status === 0 && !/CRASH BOX/.test(again.stderr) && lines().length === 1, again.stderr);
         const off = ran1(0, true, { ...env, ORB_TURNSTILE_DIR: fwd(join(dir, 'qoff')), ORB_BOX_CHECK: '0' });
@@ -329,8 +373,85 @@ try {
     } else console.log('note: not Windows (or no csc): the inherited error mode was not read');
     const bad = spawnSync(bash, [launcher, '--class', 'urgent', '--path', '.'], { encoding: 'utf8', env: base, timeout: 30000 });
     check('a class that is none of the three is refused', bad.status === 2 && /gate, normal or short/.test(bad.stderr), bad.stderr);
-    check('a turnstile that cannot work lets the run go and says why', (() => { const f = join(dir, 'afile'); writeFileSync(f, ''); const r = spawnSync(bash, [launcher, '--path', '.', '--script', 'res://x.gd', '--', '--nap=0', '--tag=open'], { encoding: 'utf8', env: { ...base, ORB_TURNSTILE_DIR: fwd(join(f, 'no')) }, timeout: 30000 }); return r.status === 0 && /running without it/.test(r.stderr); })());
+    {
+      const f = join(dir, 'afile'); writeFileSync(f, ''); rmSync(order, { force: true });
+      const r = spawnSync(bash, [launcher, '--path', '.', '--script', 'res://x.gd', '--', '--nap=0', '--tag=shut'], { encoding: 'utf8', env: { ...base, ORB_TURNSTILE_DIR: fwd(join(f, 'no')), ORB_TURNSTILE_PATIENCE_MS: '1' }, timeout: 60000 });
+      check('a turnstile that cannot work stops the run and says why: no engine starts', r.status === 2 && /gave this run no place \(exit 4\)/.test(r.stderr) && !lines().includes('shut start'), `${r.status} ${r.stderr} ${lines().join(',')}`);
+      // the waiting script itself does not run (crashed, or half copied): the launcher does not take that for a place either
+      const broken = join(dir, 'broken'); mkdirSync(join(broken, 'machine'), { recursive: true });
+      writeFileSync(join(broken, 'godot-run.sh'), readFileSync(launcher)); writeFileSync(join(broken, 'machine', 'turnstile.mjs'), 'process.exit(1);\n');
+      const c = spawnSync(bash, [fwd(join(broken, 'godot-run.sh')), '--path', '.', '--script', 'res://x.gd', '--', '--nap=0', '--tag=crash'], { encoding: 'utf8', env: base, timeout: 90000 });
+      check('...nor does a waiting script that only crashes', c.status === 2 && /gave this run no place \(exit 1\)/.test(c.stderr) && !lines().includes('crash start'), `${c.status} ${c.stderr} ${lines().join(',')}`);
+    }
   }
+  // ---- a job is never let go while its ticket says "waiting" (2026-12-28: two were, and four engines ran where three may)
+  {
+    const d = join(dir, 'let-go'); mkdirSync(d);
+    const holders = [], waiters = [];
+    const hold = () => { const h = spawn(process.execPath, ['-e', 'setInterval(() => {}, 1e6)'], { stdio: 'ignore' }); holders.push(h); return h; };
+    const until = async (g, ms = 60000) => { const t0 = Date.now(); while (!g() && Date.now() - t0 < ms) await wait(100); return g(); };
+    const stateOf = (h) => { try { return JSON.parse(readFileSync(join(d, `${h.pid}.json`), 'utf8')); } catch { return null; } };
+    const queue = async (more = {}) => {
+      const h = hold(), w = spawn(process.execPath, [join(HERE, 'turnstile.mjs'), 'wait', '--pid', String(h.pid), '--session', 'w', '--label', 'w.gd', '--dir', d], { env: { ...process.env, ORB_TURNSTILE_LIMIT: '1', ORB_TURNSTILE_MIN_FREE_GB: '0', ...more }, stdio: ['ignore', 'ignore', 'pipe'] });
+      const me = { h, said: '', done: false, code: null }; waiters.push(w);
+      w.stderr.on('data', (x) => { me.said += x; });
+      w.on('exit', (code) => { me.done = true; me.code = code; });
+      await until(() => stateOf(h)?.seen);
+      return me;
+    };
+    try {
+      // a ticket that cannot be opened for a moment counts as running: its place is not given away
+      const a = hold(); writeFileSync(join(d, `${a.pid}.json`), JSON.stringify(T(a.pid, 'r', 'normal', 0, 'running')));
+      const busy = (file, how) => { if (file.endsWith(`${a.pid}.json`)) throw Object.assign(new Error('busy'), { code: 'EBUSY' }); return readFileSync(file, how); };
+      const seen = readTickets(d, busy);
+      check('a running ticket somebody else has open still holds its place', seen.length === 1 && seen[0].unread && plan([...seen, T(2, 'b', 'gate', 1)], 1, Date.now()).admit.length === 0, JSON.stringify(seen));
+      check('...and one that is gone holds nothing', readTickets(d, () => { throw Object.assign(new Error('gone'), { code: 'ENOENT' }); }).length === 0 && readdirSync(d).includes(`${a.pid}.json`));
+
+      const w = await queue();
+      rmSync(join(d, `${w.h.pid}.json`), { force: true });
+      await until(() => stateOf(w.h), 30000);
+      check('a waiting job whose ticket goes is not let go: the ticket is written again, with its turn', !w.done && stateOf(w.h)?.state === 'waiting' && readTickets(d).length === 2, `done ${w.done} ${JSON.stringify(stateOf(w.h))}`);
+
+      writeFileSync(join(d, `${w.h.pid}.json`), '{"pid":');
+      await wait(4000);
+      check('...nor one whose ticket is spoiled: it is written again', !w.done && stateOf(w.h)?.state === 'waiting', `done ${w.done} ${w.said}`);
+
+      // a lock that stays busy: waited out
+      const lock = join(d, 'lock');
+      const keep = () => { try { mkdirSync(lock); } catch { /* there */ } try { utimesSync(lock, new Date(), new Date()); } catch { /* next time */ } };
+      const hog = setInterval(keep, 100);
+      await until(() => /turnstile has trouble/.test(w.said));
+      await wait(2000);
+      check('a lock that stays busy does not let a job go', !w.done && /turnstile has trouble .*still waiting/.test(w.said) && stateOf(w.h)?.state === 'waiting', w.said);
+      // ...and past all patience the job is stopped, told why, and starts nothing
+      const p = await (async () => { clearInterval(hog); rmSync(lock, { recursive: true, force: true }); return queue({ ORB_TURNSTILE_PATIENCE_MS: '1' }); })();
+      const hog2 = setInterval(keep, 100);
+      await until(() => p.done, 90000);
+      clearInterval(hog2); rmSync(lock, { recursive: true, force: true });
+      check('a turnstile that stays in trouble stops the job (exit 4), says nothing was started, and leaves no ticket', p.done && p.code === 4 && /nothing was started/.test(p.said) && stateOf(p.h) === null, `done ${p.done} code ${p.code} ${p.said}`);
+      a.kill(); p.h.kill();
+      await until(() => w.done);
+      check('...and the one that waited through it all gets its place', w.done && stateOf(w.h)?.state === 'running', JSON.stringify(stateOf(w.h)));
+    } finally { for (const x of [...waiters, ...holders]) x.kill(); }
+  }
+
+  // ---- the tickets against the engines that run (pure)
+  {
+    const E = (pid, ppid, engine = '', what = '', born = '') => ({ pid, ppid, gb: 0.1, born, engine, what });
+    const gd = 'Godot_v4.exe', con = 'Godot_v4_console.exe';
+    const procs = [E(10, 1), E(11, 10), E(12, 11, con, 'a.gd'), E(13, 12, gd, 'a.gd'), E(20, 1), E(21, 20, gd, 'b.gd'), E(30, 1, gd, 'c.gd')];
+    const tk = [{ ...run(10, 'aaaa'), label: 'a.gd' }, { ...T(20, 'bbbb', 'normal', 1), label: 'b.gd' }];
+    const found = enginesRunning(procs, tk);
+    check('the console program and its engine are one engine, under the ticket above them', found.length === 3 && found[0].ticket === tk[0] && found[1].ticket === tk[1] && found[2].ticket === null, JSON.stringify(found.map((e) => [e.pid, e.ticket?.pid])));
+    const said = mismatchLines(tk, procs, 3).join('\n');
+    check('status says an engine runs under a ticket that says waiting, and one with none', /3 engine\(s\) really running, the tickets count 1 of 3/.test(said) && /engine 21 \(b\.gd\) RUNS UNDER A TICKET THAT SAYS WAITING: pid 20/.test(said) && /engine 30 \(c\.gd\) has NO TICKET/.test(said), said);
+    check('...and nothing when they agree, or when processes cannot be read', mismatchLines(tk.slice(0, 1), procs.slice(0, 4), 3, 0).length === 0 && mismatchLines(tk, null, 3).length === 0);
+    check('...more engines than a ticket holds, and more than may run at all', /runs 2 engines and holds 1 place/.test(mismatchLines([tk[0]], [E(10, 1), E(14, 10, gd), E(15, 10, gd)], 3).join()) && /2 engines run where 1 may/.test(mismatchLines([{ ...tk[0], places: 2 }], [E(10, 1), E(14, 10, gd), E(15, 10, gd)], 1).join()));
+    const idle = [{ ...run(40, 'cccc'), label: 'd.gd', started: 1000 }];
+    check('status names a ticket that holds a place with no engine, after a minute of it', /pid 40, session cccc, d\.gd HOLDS A PLACE AND HAS NO ENGINE \(given it 600 s ago\)/.test(mismatchLines(idle, [E(40, 1)], 3, 601000).join('\n')) && mismatchLines(idle, [E(40, 1)], 3, 30000).length === 0);
+    check('a parent born after its child is another process with its number', enginesRunning([E(10, 1, '', '', '9'), E(12, 10, gd, '', '5')], tk)[0].ticket === null);
+  }
+
   check('the status of an empty line reads plainly', statusLines([], 10, 0).join() === 'Godot jobs: 0 of 10 running, 0 waiting');
 } finally { rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 300 }); }
 console.log(failed ? `turnstile self-test FAILED: ${failed} of ${ran}` : `turnstile self-test ok: ${ran} checks`);

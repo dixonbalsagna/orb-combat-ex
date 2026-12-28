@@ -10,6 +10,7 @@ func _run() -> void:
 	_lips_rows()
 	_turn_rows()
 	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
+	print("LIPS CHECK: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
 
