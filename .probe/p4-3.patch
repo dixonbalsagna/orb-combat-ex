@@ -1,0 +1,381 @@
+diff --git a/render/tools/hole_probe.gd b/render/tools/hole_probe.gd
+new file mode 100644
+index 0000000..071398f
+--- /dev/null
++++ b/render/tools/hole_probe.gd
+@@ -0,0 +1,375 @@
++extends SceneTree
++## Reading only, never landed (the EP, 2026-12-28): who stands hidden in a fresh hole, by its depth, when the land in front opens the agreed way. The near ground is held under a slope of 0.10 from the fight's line, at most
++## 0.9 of a body over it (RenderNearRamp); a hole lies under that line, so land in front of it hides whoever stands in it.
++##   godot --headless --path . --script res://render/tools/hole_probe.gd -- --planets=7,4,5,9 --size=big [--places=24]
++## At places evenly round the line the camera comes to rest on the two; then the first of them gets a hole under his feet, one of HOLES after the other, each on whole ground. No hole is deeper than 3 body heights: past that
++## it's wider (docs/design/ground-that-breaks.md 3.4). Four ways for the land in front:
++##   nothing opened:     the slope from the undug ground, nothing else;
++##   today's pressing:   no slope: the sight line from the lens to the dug ground on the line, as the game does it now (RenderTileGround.fore_eval, on the game's own reading of the line);
++##   the agreed shape:   the hole is dug open toward where the lens stood at the hit: at most its floor, half a body, and (2.9 + depth - 0.5) / 22 a unit on top; as wide as the bowl to each side, its sides rising at 0.43. By
++##                       the undug ground at the hole's middle; and, beside it, by the undug ground at each place. The rule starts at 1.5 body heights: at 1 it's only asked.
++## Camera's two lines more (28 December): the pictures in which the feet at the lower edge didn't hold the lens down, alone; and the lens as high as its rule asks in all of them.
++## Counted: how much of somebody who stands anywhere on the hole's floor is hidden, for two lenses, none tipped: as today's camera comes to rest, and Camera's rule, over the UNDUG ground (_over). Water, houses and what the
++## match does after the hit aren't in it, nor a turn of the planet. "not read" stands where fewer than LEAST pictures were. A hole that came out less than nine tenths as deep as asked
++## (the sea stands in it, or the place is protected) is left out.
++## The picture is lost to a match that runs too long (slope-count-3 and -5: from about five minutes on the camera no longer went with the two), so a fresh match is started every REST standings; a picture without its hole is
++## tried once more on a fresh one, and what's still lost is told at the end. Any such line means the count isn't whole.
++
++const BH: float = 75.0
++const SLOPE: float = 0.10
++const TOP: float = 0.9            # ... body heights
++const HOLES: Array = [["1 deep", 240.0, 75.0, 15.0], ["1.5 deep", 340.0, 112.5, 25.0], ["2 deep", 420.0, 150.0, 32.0], ["2.5 deep", 500.0, 187.5, 40.0],
++		["3 deep, 19 across", 712.0, 225.0, 90.0], ["3 deep, 27 across", 1012.0, 225.0, 120.0], ["3 deep, 33 across", 1238.0, 225.0, 120.0]]   # a hole's radius, depth and rim, units (3.4's own three hits in one spot)
++const WAYS: Array = ["nothing opened", "today's pressing", "the agreed shape, by the middle", "the agreed shape, by place"]
++const LENS: Array = ["over the undug ground", "as today's comes to rest", "over the undug ground, where the feet let it rise as far as it asks", "over the undug ground, as high as it asks whatever the feet do (what a tip of the picture gives)"]
++const WAIST: float = 0.5 * BH
++const LENS_UP: float = 2.9        # the agreed slope's sum: the lens so many body heights up,
++const LENS_FAR: float = 22.0      # ... and so many away
++const SIDE: float = 0.43
++const LENS_SLOPE: float = 0.10    # Camera's rule: this share of the lens's distance,
++const LENS_OVER: float = 0.5 * BH # ... and this, over the undug ground at the one in the hole; and this over the held land right under the lens
++const LOW_EDGE: float = 720.0 * (1.0 - 0.03)   # the feet may come down to this in the picture: Camera's margin over its lower edge (WB_EDGE in render/camera/camera_params.gd)
++const APART: Array = [180.0, 1200.0, 2400.0]
++const STEP: float = 30.0
++const COLS: int = 41
++const HIDE_MOST: float = 3.0      # the EP's bar: percent of the places on the floor where half a fighter or more is hidden
++const LEAST: int = 20             # pictures
++const REST: int = 100
++
++var main: Node
++var planets: Array = [7, 4, 5, 9]
++var size: String = "big"
++var places: int = 24
++var S: SimState
++var tg: RenderTileGround
++var planet: int = 0
++var stood: int = 0                # standings since the match started
++var matches: int = 0
++var lost: Array = []              # pictures without their hole: what was so then
++var total: Dictionary = {}        # planet -> its table
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(s: String) -> int: return int(s))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++		elif a.begins_with("--places="):
++			places = int(a.trim_prefix("--places="))
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++## For each hole, lens and way: [places on its floor, a tenth of a body hidden, half of one]; and for each hole and lens the pictures: [how high the lens stood over the undug ground, body heights; 1 when the feet kept it lower].
++func _empty() -> Dictionary:
++	var hid: Array = []
++	var pics: Array = []
++	var deep: Array = []
++	for k in range(HOLES.size()):
++		deep.append([])
++		for l in range(LENS.size()):
++			pics.append([])
++			for w in range(WAYS.size()):
++				hid.append([0, 0, 0])
++	return {"hid": hid, "pics": pics, "deep": deep, "press": 0.0}
++
++
++func _run() -> void:
++	await process_frame
++	var all: Dictionary = _empty()
++	for p in planets:
++		planet = int(p)
++		total[p] = _empty()
++		_one()
++		all.press = maxf(all.press, total[p].press)
++		for k in ["hid", "pics", "deep"]:
++			for i in range(all[k].size()):
++				if k == "hid":
++					for j in range(3):
++						all[k][i][j] += total[p][k][i][j]
++				else:
++					all[k][i].append_array(total[p][k][i])
++	print("")
++	for p in planets:
++		_table("planet %d %s" % [p, size], total[p])
++	if planets.size() > 1:
++		_table("ALL %d planets" % planets.size(), all)
++	for s in lost:
++		print("HOLE LOST: " + s)
++	print("HOLE: read%s" % ("" if lost.is_empty() else ", BUT %d pictures were lost: the count isn't whole" % lost.size()))
++	quit(0)
++
++
++func _mid(of: Array) -> String:
++	var h: Array = of.duplicate()
++	h.sort()
++	return "%.1f (%.1f to %.1f)" % [h[h.size() / 2], h[0], h[-1]]
++
++
++func _table(name: String, t: Dictionary) -> void:
++	print("HOLE TABLE, %s, everything read. Percent of the places on the hole's floor where half a fighter or more is hidden (a tenth or more), then how many pictures that's from. The bar is %.0f" % [name, HIDE_MOST])
++	print("   (today's camera came to rest at most %.1f units higher or lower with the sight line than with the slope)" % t.press)
++	for l in range(LENS.size()):
++		print("   THE LENS %s" % LENS[l])
++		for k in range(HOLES.size()):
++			var n: int = t.pics[k * LENS.size() + l].size()
++			if n == 0:
++				print("      %-18s not read: no picture" % (HOLES[k][0] + ":"))
++				continue
++			print("      %-18s %d pictures; dug %s deep; the lens %s over the undug ground, the feet kept it lower than its rule asks in %d" % [HOLES[k][0] + ":", n, _mid(t.deep[k]), _mid(t.pics[k * LENS.size() + l].map(func(e): return e[0])),
++					t.pics[k * LENS.size() + l].filter(func(e): return e[1] > 0).size()])
++			for w in range(WAYS.size()):
++				var q: Array = t.hid[(k * LENS.size() + l) * WAYS.size() + w]
++				var half: float = 100.0 * q[2] / maxf(q[0], 1.0)
++				print("         %-32s %s" % [WAYS[w] + ":", "not read: %d pictures, %d wanted" % [n, LEAST] if n < LEAST else "%.1f (%.1f), from %d pictures%s" % [half, 100.0 * q[1] / maxf(q[0], 1.0), n, "" if half <= HIDE_MOST else "   OVER THE BAR"]])
++
++
++func _begin() -> bool:
++	RenderNearRamp.on = true
++	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "planetSize": size, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	WorldTrench.setOn(true)
++	tg = main.pane._tiles
++	stood = 0
++	matches += 1
++	if S.frame == null or tg == null:
++		return false
++	RenderNearRamp._data = RenderNearRamp.numbers().duplicate()
++	RenderNearRamp._data["slope"] = SLOPE
++	RenderNearRamp.top = BH * TOP
++	RenderNearRamp.knee = -1.0
++	RenderNearRamp.dugfoot = 0.0
++	return true
++
++
++## The two put there, and the camera let come to rest. Returns in how many frames it stood still; 0 when it never did.
++func _stand(x: float, apart: float) -> int:
++	stood += 1
++	var was := Vector3.INF
++	var still: int = 0
++	for k in range(900):
++		for i in range(2):
++			var f = S.fighters[i]
++			f.x = SimWrap.wrap(x + (float(i) - 0.5) * apart)
++			f.y = maxf(WorldTerrain.groundY(S, f.x), 0.0)
++			f.vx = 0.0
++			f.vy = 0.0
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++		var rig = main.pane.cam_rig
++		var now := Vector3(main.pane.view_cam_x, rig.position.y, rig.position.z)
++		still = still + 1 if k > 30 and now.distance_to(was) < 0.05 else 0
++		was = now
++		if still >= 20:
++			return k + 1
++	return 0
++
++
++## The match's own ground: as nothing was dug, and as the hits have left it.
++func _land(d: Vector3) -> float:
++	var g: Vector2 = tg.field.line_ground(d)
++	return maxf(maxf(g.x, g.y), 0.0)
++
++
++func _now(d: Vector3) -> float:
++	var g: Vector2 = tg.field.line_ground(d)
++	return maxf(maxf(g.x + WorldStore.heightDelta(S, d.x, d.y, d.z), g.y), 0.0)
++
++
++func _py(d: Vector3, y: float) -> float:
++	var rr: float = tg._reff + y
++	return (main.pane.cam_rig as Camera3D).unproject_position(Vector3(rr * d.dot(tg._hd), rr * d.dot(tg._pv) - tg._reff, rr * d.dot(tg._sd))).y
++
++
++func _hold(d: Vector3) -> float:
++	return tg.ramp.hold(1.0e6, d, tg._pv, tg._hd, tg._sd, tg.field.R, 0.0)
++
++
++func _in_picture(x: float) -> bool:
++	return absf(SimWrap.sdx(main.pane.view_cam_x, x)) <= main.pane.cam_rig.half_width(1280.0)
++
++
++func _one() -> void:
++	matches = 0
++	if not _begin():
++		print("HOLE planet %d %s: this game can't play it" % [planet, size])
++		return
++	print("HOLE planet %d %s: %.0f units from its middle to the sea, the planets' kind %d" % [planet, size, tg.field.R, WorldClimate.genNow()])
++	for run in range(APART.size()):
++		var apart: float = APART[run]
++		var left: Array = [0, 0, 0, 0]
++		var read: int = 0
++		for q in range(places):
++			var x: float = SimWrap.wrap(SimConst.W * (float(q) + 0.12 + 0.33 * float(run)) / float(places))
++			if WorldTerrain.groundY(S, x) <= 5.0:   # the sea, or a shore
++				continue
++			for k in range(HOLES.size()):
++				if stood > REST:
++					_begin()
++				var why: int = _hole(k, x, apart)
++				if why == 2:   # the picture has lost them: once more, on a fresh match
++					var said: String = "planet %d, %s at %.0f, fighters %.0f apart, in match %d after %d standings, %.0f s in, the camera %.0f from it with %.0f in the picture to a side" % [planet, HOLES[k][0], x, apart, matches, stood, S.T,
++							SimWrap.sdx(main.pane.view_cam_x, x), main.pane.cam_rig.half_width(1280.0)]
++					_begin()
++					why = _hole(k, x, apart)
++					if why == 2:
++						lost.append(said)
++				if why < 0:
++					read += 1
++				else:
++					left[why] += 1
++		print("   fighters %.0f apart: %d pictures read (left out: %d with the lens under the ground, %d where something never came to rest, %d with the hole out of the picture, %d where the sea stands in it or it couldn't be dug so deep); %d matches so far" % [apart, read, left[0], left[1], left[2], left[3], matches])
++
++
++## One hole under the first of the two, at x, on whole ground. Returns why it wasn't read, or -1.
++func _hole(k: int, x: float, apart: float) -> int:
++	var had: Array = [S.store.duplicate(), int(S.storeN), int(S.storeHash)]
++	var why: int = _dig_and_read(k, x, SimWrap.wrap(x + 0.5 * apart), apart)
++	S.store = had[0]
++	S.storeN = had[1]
++	S.storeHash = had[2]
++	RenderNearRamp.on = true
++	main.frame(1.0 / 60.0)
++	return why
++
++
++func _dig_and_read(k: int, x: float, mid: float, apart: float) -> int:
++	var t: Dictionary = total[planet]
++	if _stand(mid, apart) == 0 or tg.ramp == null or tg.ramp.line == null:
++		return 1
++	var rig = main.pane.cam_rig
++	if not _in_picture(x):
++		return 2
++	if rig.position.y <= _land(tg._dir_of(Vector2(0.0, 0.01))):
++		return 0
++	# the hit: its middle, and the way toward where the lens stands now
++	var at: Vector3 = tg._dir_of(Vector2(SimWrap.sdx(main.pane.view_cam_x, x), 0.0))
++	var to: Vector3 = tg._dir_of(Vector2(0.0, rig.dist)) - at
++	to = (to - at * to.dot(at)).normalized()
++	WorldStore.add(S, at.x, at.y, at.z, HOLES[k][1], HOLES[k][2], HOLES[k][3], 1.0, 0, 0, S.T, 0)
++	# today's ground first: the line as the game reads it without the ramp
++	RenderNearRamp.on = false
++	if _stand(mid, apart) == 0 or tg.ramp != null or tg._prof.is_empty() or tg._mix < 1.0:
++		return 1
++	var fore: Array = tg._fore_settings()
++	if fore.size() != 7:
++		return 1
++	var rows: PackedFloat32Array = tg._prof_rows.duplicate()
++	var n: int = tg._prof.size()
++	var rest_off: float = rig.position.y
++	RenderNearRamp.on = true
++	if _stand(mid, apart) == 0 or tg.ramp == null or tg.ramp.line == null:
++		return 1
++	if not _in_picture(x):
++		return 2
++	var hole_x: float = SimWrap.sdx(main.pane.view_cam_x, x)
++	var dist: float = rig.dist
++	var half: float = rig.half_width(1280.0)
++	var rest: Transform3D = rig.transform
++	t.press = maxf(t.press, absf(rest.origin.y - rest_off))
++	var him: Vector3 = tg._dir_of(Vector2(hole_x, 0.0))
++	var top: float = _land(at)
++	var deep: float = top - _now(at)
++	if deep < 0.9 * float(HOLES[k][2]):
++		return 3
++	var steep: float = (LENS_UP + deep / BH - WAIST / BH) / LENS_FAR
++	var r0: float = HOLES[k][1]
++	t.deep[k].append(deep / BH)
++	# where each lens stands
++	var highs: Array = [0.0, rest.origin.y, 0.0, 0.0]
++	var feet: Array = [0, 0, 0, 0]
++	feet[0] = 1 if _over(him, _land(him), rest.origin.y) else 0
++	highs[0] = rig.position.y
++	highs[2] = highs[0]
++	highs[3] = _asked(_land(him), rest.origin.y)
++	rig.transform = rest
++	for l in range(LENS.size()):
++		if l == 2 and feet[0] == 1:
++			continue
++		t.pics[k * LENS.size() + l].append([(highs[l] - _land(him)) / BH, feet[l]])
++	# the places on the floor, and the land in front of each, once for both lenses
++	var m: int = int(0.9 * dist / STEP)
++	var wide: float = 0.8 * r0
++	for c in range(COLS):
++		var side: float = hole_x + wide * (2.0 * float(c) / float(COLS - 1) - 1.0)
++		if absf(side) > half:
++			continue
++		var on: Vector3 = tg._dir_of(Vector2(side, 0.0))
++		var y: float = _now(on)
++		var ds := PackedVector3Array()
++		var hs := PackedFloat64Array()   # for each place in front: the land as it is, held, opened by the middle, opened by place
++		for i in range(1, m + 1):
++			var z: float = STEP * float(i)
++			var d: Vector3 = tg._dir_of(Vector2(side * (1.0 - z / dist), z))
++			var now: float = _now(d)
++			var held: float = minf(now, _hold(d))
++			var v: Vector3 = (d - at) * tg.field.R
++			var along: float = v.dot(to)
++			var open_: float = 1.0e9
++			if along > -r0:
++				open_ = -deep + WAIST + steep * maxf(along, 0.0) + SIDE * maxf(sqrt(maxf(v.length_squared() - along * along, 0.0)) - r0, 0.0)
++			ds.append(d)
++			hs.append(now)
++			hs.append(held)
++			hs.append(minf(held, maxf(top + open_, 0.0)))
++			hs.append(minf(held, maxf(_land(d) + open_, 0.0)))
++		for l in range(LENS.size()):
++			if l == 2 and feet[0] == 1:
++				continue
++			rig.position.y = highs[l]
++			var lens := Vector3(0.0, highs[l], dist)
++			var foot: float = _py(on, y)
++			var body: float = maxf(foot - _py(on, y + BH), 0.01)
++			var high := PackedFloat64Array([1.0e6, 1.0e6, 1.0e6, 1.0e6])
++			for i in range(ds.size()):
++				var o: int = 4 * i
++				var press: float = RenderTileGround.fore_eval(hs[o], tg.chart(ds[i]), lens, fore[1], fore[2], fore[3], fore[4], fore[5], fore[6], rows, n)
++				high[0] = minf(high[0], _py(ds[i], hs[o + 1]))
++				high[1] = minf(high[1], _py(ds[i], press))
++				high[2] = minf(high[2], _py(ds[i], hs[o + 2]))
++				high[3] = minf(high[3], _py(ds[i], hs[o + 3]))
++			for w in range(WAYS.size()):
++				var gone: float = (foot - high[w]) / body
++				var e: Array = t.hid[(k * LENS.size() + l) * WAYS.size() + w]
++				e[0] += 1
++				e[1] += 1 if gone > 0.1 else 0
++				e[2] += 1 if gone > 0.5 else 0
++	rig.transform = rest
++	return -1
++
++
++## How high Camera's rule wants the lens, whatever the feet do.
++func _asked(under: float, rest: float) -> float:
++	var far: float = main.pane.cam_rig.dist
++	var below: Vector3 = tg._dir_of(Vector2(0.0, far))
++	return maxf(maxf(under + LENS_SLOPE * far + LENS_OVER, minf(_now(below), _hold(below)) + LENS_OVER), rest)
++
++
++## The lens raised, not tipped: Camera's share of its distance and LENS_OVER over the undug ground at the one in the hole's middle, and LENS_OVER over the land in front as it's held, right under the lens. Never lower than it
++## came to rest (rest), nor so high that his feet go under LOW_EDGE. True: his feet kept it lower than that.
++func _over(him: Vector3, under: float, rest: float) -> bool:
++	var rig = main.pane.cam_rig
++	var want: float = _asked(under, rest)
++	var y: float = _now(him)
++	rig.position.y = want
++	if _py(him, y) <= LOW_EDGE:
++		return false
++	var lo: float = rest
++	var hi: float = want
++	for k in range(24):
++		var m: float = 0.5 * (lo + hi)
++		rig.position.y = m
++		if _py(him, y) <= LOW_EDGE:
++			lo = m
++		else:
++			hi = m
++	rig.position.y = lo
++	return true
