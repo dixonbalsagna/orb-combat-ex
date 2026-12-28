@@ -1,0 +1,49 @@
+# How much memory four checks take side by side. The four longest checks that ci-groups puts in a group and that run in Orb's full state (heavier than any group that really occurs: these four sit in different jobs).
+# Passes if all four exit 0. Read the annotations: each check's own peak, and the most the whole machine used.
+name: Probe memory of four checks
+on:
+  push:
+    branches: ['proof/probe-memory-*']
+permissions:
+  contents: read
+jobs:
+  memory:
+    name: Probe memory, four large checks on one runner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Orb's full state
+        run: node tools/orb-state.mjs . && node tools/orb-state.mjs . --check
+      - uses: ./.github/actions/setup-godot
+      - name: GNU time
+        run: 'test -x /usr/bin/time || (sudo apt-get update -q && sudo apt-get install -y -q time)'
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: four checks side by side
+        run: |
+          set -u
+          used() { awk '/^MemTotal/{t=$2} /^MemAvailable/{a=$2} END{print int((t-a)/1024)}' /proc/meminfo; }
+          echo "::notice::machine $(nproc) cores, $(awk '/^MemTotal/{print int($2/1024)}' /proc/meminfo) MB, swap $(awk '/^SwapTotal/{print int($2/1024)}' /proc/meminfo) MB, $(used) MB used before"
+          ( m=0; while true; do u=$(used); if [ "$u" -gt "$m" ]; then m=$u; echo "$m" > "$RUNNER_TEMP/peak.txt"; fi; sleep 2; done ) &
+          sampler=$!
+          one() {
+            name="$1"; shift
+            start=$(date +%s); rc=0
+            XDG_DATA_HOME="$RUNNER_TEMP/side-$name" /usr/bin/time -v -o "$RUNNER_TEMP/$name.time" node tools/gate.mjs "$@" > "$RUNNER_TEMP/$name.log" 2>&1 || rc=$?
+            kb=$(awk -F': ' '/Maximum resident set size/{print $2}' "$RUNNER_TEMP/$name.time")
+            echo "::notice::$name: exit $rc, peak $((kb / 1024)) MB, $(($(date +%s) - start)) s, $(used) MB used by all when it ended"
+            return $rc
+          }
+          one anim-push --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=push & a=$!
+          one hud -- "$GODOT" --headless --path . --script res://ui/tools/hud_check.gd & b=$!
+          one pile-calm -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd & c=$!
+          one determinism -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd & d=$!
+          bad=0
+          for p in $a $b $c $d; do wait $p || bad=1; done
+          kill $sampler
+          echo "::notice::ALL FOUR TOGETHER: peak $(cat "$RUNNER_TEMP/peak.txt") MB used on the machine"
+          for f in anim-push hud pile-calm determinism; do echo "::group::$f"; tail -n 40 "$RUNNER_TEMP/$f.log"; echo "::endgroup::"; done
+          exit $bad
