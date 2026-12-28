@@ -1,0 +1,46 @@
+diff --git a/sim/world/tools/coast_wall_probe.gd b/sim/world/tools/coast_wall_probe.gd
+new file mode 100644
+index 0000000..19a014d
+--- /dev/null
++++ b/sim/world/tools/coast_wall_probe.gd
+@@ -0,0 +1,40 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only): the steep banks the generation 3 walk found. Each place is read with the deep seas on and again with them off: if the bank goes with them, the
++# wall is the deep-sea rule's (sim/world/deep.gd), not the planet's own shore. Planet rows on:
++#   godot --headless --path . --script res://sim/world/tools/coast_wall_probe.gd
++## [planet, x] as floor_walk_probe --gen3 printed them (big planets, 28 December)
++const PLACES: Array = [[4, 273245.0], [9, 9542.0], [5, 113926.0], [7, 108539.0]]
++
++
++func _init() -> void:
++	for pl in PLACES:
++		for deep in [true, false]:
++			if not deep:
++				WorldDeep.setOn(false)
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"planet": int(pl[0]), "touch": 3, "planetGen": 3, "planetSize": "big", "intro": false, "horde": false})
++			var x0: float = float(pl[1])
++			var steep: float = 0.0
++			var at: float = x0
++			var low: float = INF
++			var high: float = -INF
++			for i in range(-75, 75):
++				var x: float = SimWrap.wrap(x0 + 8.0 * float(i))
++				var g: float = WorldTerrain.groundY(S, x)
++				var r: float = absf(WorldTerrain.groundY(S, SimWrap.wrap(x + 8.0)) - g) / 8.0
++				low = minf(low, g)
++				high = maxf(high, g)
++				if r > steep:
++					steep = r
++					at = x
++			var says: String = "PROBE planet %d x %.0f, deep seas %s: steepest %.0f degrees at x %.0f (ground there %.0f, from %.0f to %.0f within 600)" % [int(pl[0]), x0, "on" if deep else "off", rad_to_deg(atan(steep)), at, WorldTerrain.groundY(S, at), low, high]
++			if deep and WorldDeep.on():
++				SimField.pointAt(S, at)
++				var q: Array = [SimField.ox, SimField.oy, SimField.oz]
++				var sea = WorldDeep.of(WorldPlanet.make(int(pl[0])))
++				says += ", %.1f bh to land by the grid" % WorldDeep.distAt(sea, q[0], q[1], q[2])
++			print("  " + says)
++			SimCore.dispose(S)
++		WorldDeep.setOn(true)
++	print("COAST WALL PROBE: done")
++	end_check(0)
