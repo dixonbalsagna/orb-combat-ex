@@ -1,0 +1,19 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 12f0eed..86f92e6 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1964,10 +1964,11 @@ jobs:
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/capture_check.gd'
+       - name: Capture check, negative control (at no delay nothing rolls back, so its rows must fail)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/capture_check.gd -- --negative-control'
+-      # Rollback with the fighter AIs driving both slots to a KO (docs/net/rollback.md section 12; Netcode's ai-depth report, NEEDS 1): every confirmed tick equal on lan, p120 and far.
+-      - name: Rollback check, fighter AIs to a KO (NetAiDriver on every slot, lan, p120 and far)
++      # Rollback with the fighter AIs driving both slots for their first 600 ticks, 10 seconds (docs/net/rollback.md section 12; Netcode's ai-depth report, NEEDS 1): every confirmed tick equal on lan, p120 and far.
++      # No KO here: a driven match takes 10 to 40 minutes a session in this check, so the runs to a KO are a batch.
++      - name: Rollback check, fighter AIs for 600 ticks (NetAiDriver on every slot, lan, p120 and far)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far'
+-      - name: Rollback check, fighter AIs to a KO, negative control (a restore with one wrong RNG bit, a missed rollback and an impure AI must be caught)
++      - name: Rollback check, fighter AIs for 600 ticks, negative control (a restore with one wrong RNG bit, a missed rollback and an impure AI must be caught)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
+       # Walls across rollbacks (ADR 0015; docs/net/trial-setup.md): the trial on a world where a building crosses the fighters' line, so a re-run tick must meet the same face. The trial's own world has none
+       - name: Rollback check, the walls setup (a body at a wall must happen, and a rollback must re-run it)

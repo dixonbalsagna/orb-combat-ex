@@ -1,0 +1,35 @@
+diff --git a/net/tools/rollback_check.gd b/net/tools/rollback_check.gd
+index fa39f3e..c8186a2 100644
+--- a/net/tools/rollback_check.gd
++++ b/net/tools/rollback_check.gd
+@@ -94,11 +94,11 @@ extends SceneTree
+ const SETUPS: Dictionary = {
+ 	"default": {},
+ 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
+-	"planet": {"planet": 7, "touch": 3},
+-	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # the calm-moment turn: World's statics keyed by world
++	"planet": {"planet": 7, "touch": 3},   # planet-gen: the data's default ring world (gen 2); players' ground is --setup=field
++	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # the calm-moment turn: World's statics keyed by world. planet-gen: only a world with no line (gen 2) has this turn; players' gen 3 ground turns by the swing (swing_check.gd)
+ 	"depth": {"depth": true},   # fight lanes: depth physical (data/combat/depth.json's switch, on for this match)
+-	"planet2": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false},   # a gen 2 ring, as QA plays them (qa/godot/qa_planet.gd)
+-	"planet2depth": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "depth": true},
++	"planet2": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false},   # a gen 2 ring. planet-gen: the older ring's own state (fine biomes, lakes); players' ground is --setup=field
++	"planet2depth": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "depth": true},   # planet-gen: the same ring, with depth
+ 	"field": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false},   # a field world (sim/core/field.gd): its line and store, in the hash
+ 	"fights": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "fights": 2, "horde": false},   # two AI fights on one line (sim/core/stage.gd): the bots play the first; no horde, which has no two-fight form (as NetLan.SETUP2)
+ 	"lan": NetLan.SETUP,   # the LAN 1v1 exactly as the folder plays it (the energy model on, travel 1.5)
+@@ -707,6 +707,14 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
+ 						if res.err == "" and (not sess.hasInput(slot, t) or sess.confirmedInput(slot, t) != int(ref.log[slot][t])):
+ 							res.err = "peer %d: confirmed input of slot %d at tick %d differs" % [k, slot, t]
+ 	res.turns = _turnLine(recs, [0, 1], PackedInt32Array())
++	# A forced turn that never swaps (a world with no calm turn, or a refused ask) leaves every row above green with nothing tested.
++	if turnAt >= 0 and sabotage == "" and res.err == "":
++		for one in recs:
++			var swaps: int = 0
++			for w in one.win:
++				swaps += 1 if w[2] else 0
++			if swaps == 0:
++				res.err = "no turn swapped on this world, so the run tested no turn"
+ 	if pileOn:
+ 		res.turns += "  a flying body crossed %d and %d rollbacks, %d and %d restored an eased entrance, %d and %d re-ran a finish's stop" % [flights[0].crossed, flights[1].crossed, flights[0].eased, flights[1].eased, flights[0].stopped, flights[1].stopped]
+ 		flightsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
