@@ -35,6 +35,7 @@ func _rig(S: SimState, on: bool) -> SplitRig:
 	r.whole_body = true
 	r.finish_room = on
 	r.calm_brawl = false   # (its own check has the two together: calm_brawl_check.gd)
+	r.launch_room = false   # (it takes this room's place and opens on its own: only the rig with finish-room has it, so the two pictures would differ while this one is shut; calm_brawl_check has it on)
 	r.test_human_slot = -2
 	r.reset(S, VW, VH)
 	return r
