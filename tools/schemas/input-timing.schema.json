@@ -1002,6 +1002,17 @@
         "^_": true
       }
     },
+    "netSeat": {
+      "type": "object",
+      "description": "switches.netSeat's stick lines: a stick takes the seat as it goes from under stickRest to stickTake or past it.",
+      "additionalProperties": false,
+      "required": ["stickTake", "stickRest"],
+      "properties": {
+        "_note": {"type": "string"},
+        "stickTake": {"type": "number", "minimum": 0.2, "maximum": 1},
+        "stickRest": {"type": "number", "minimum": 0, "maximum": 0.5}
+      }
+    },
     "switches": {
       "type": "object",
       "description": "Parked behaviours (docs/controls/brake-and-grapple.md): each is off until its owner switches it on. Optional: absent is off.",
@@ -1081,6 +1092,10 @@
         "padAnswers": {
           "type": "boolean",
           "description": "The input half of the trial row pad_answers (data/director/interrupts.json press.padAnswers is the other): with the push-twice strike style, a right-stick push back at rest within strike.dwell is the plain strike; only a push kept out past it stays charged until the next push."
+        },
+        "netSeat": {
+          "type": "boolean",
+          "description": "A network match's one seat (SimInputHub.set_net_seat; the values in the netSeat block): whatever was last used on the PC drives its one fighter, and the other PC's takes no device of this one. Off: the host's choice at match start."
         },
         "dashHandover": {
           "type": "boolean",

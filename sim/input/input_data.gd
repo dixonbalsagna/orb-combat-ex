@@ -314,7 +314,7 @@ static func haptic_impact_on() -> bool:
 ## Reads the data as it is, sets the switches in memory and drops the caches; nothing is written.
 static func pin_switches_off() -> void:
 	var sw: Dictionary = timing.get("switches", {})
-	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions", "targetClicks", "dpadTaunts", "partnerView", "airBrakeGuard", "airBrakeOverCharge", "skidSignals", "hapticSkid"]:
+	for k in ["rightStick", "beamAim", "quickRead", "hapticLadder", "hapticIncoming", "hapticIncomingBeam", "hapticRefused", "specialsOff", "signatureRtOnly", "driverOnRb", "flightStrikeB", "chordPick", "dashHandover", "flickKept", "inertKnock", "chargeLostCue", "bNoBeam", "webRumble", "stallKeep", "hapticImpact", "hapticStages", "dodgeHeld", "fastSettle", "hapticTarget", "targetActions", "targetClicks", "dpadTaunts", "partnerView", "airBrakeGuard", "airBrakeOverCharge", "skidSignals", "hapticSkid", "netSeat"]:
 		sw[k] = false
 	timing["switches"] = sw
 	clear_overrides()
@@ -364,6 +364,15 @@ static var padAnswersForce: int = -1   # tools: -1 the data's switch, 0 off, 1 o
 
 static func pad_answers_on() -> bool:
 	return bool(t(["switches", "padAnswers"], false)) if padAnswersForce < 0 else padAnswersForce == 1
+
+
+## One seat for a network match (switches.netSeat, off; SimInputHub.set_net_seat): the PC has one player, whatever was last used on
+## it drives that player, and the other PC's fighter takes no device of this one.
+static var netSeatForce: int = -1   # tools: -1 the data's switch, 0 off, 1 on
+
+
+static func net_seat_on() -> bool:
+	return bool(t(["switches", "netSeat"], false)) if netSeatForce < 0 else netSeatForce == 1
 
 
 ## A preset with its `tauntBindings` and `viewBindings` joined while their switches are on, as `_with_target` does.

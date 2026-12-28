@@ -69,7 +69,13 @@
     "targetClicks": false,
     "dpadTaunts": false,
     "partnerView": false,
-    "padAnswers": false
+    "padAnswers": false,
+    "netSeat": false
+  },
+  "netSeat": {
+    "_note": "A network match's one seat (switches.netSeat). A stick takes the seat as it goes from rest (under stickRest) to stickTake or past it, so a stick that drifts takes it once and no more.",
+    "stickTake": 0.5,
+    "stickRest": 0.25
   },
   "target": {
     "_note": "The four target actions (switches.targetActions; docs/controls/target-actions.md). keepStickTicks: a press of a target action from a pad keeps the move stick's last push for this many ticks (the claw rule: a thumb that leaves the stick for the D-pad would otherwise stop the fighter).",

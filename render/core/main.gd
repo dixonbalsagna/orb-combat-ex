@@ -461,6 +461,7 @@ func _view_events() -> void:
 func start_match(seed: int, ai: Dictionary = {}, setup = null) -> void:
 	_take_off_auras()
 	_build_queue.clear()   # a match started while the boot builds the panes (the notice's Start): those steps were the old match's
+	host.hub.set_net_seat(-1)   # Controls' one seat of a network match ends with it; lan_start opens it again below
 	var own: bool = not (setup is Dictionary)
 	var su: Dictionary = _match_setup(seed) if own else setup
 	if strip_ground and not su.has("planet") and not su.has("world"):
@@ -1838,6 +1839,7 @@ func lan_start(seed: int, ai: Dictionary, setup: Dictionary, slot: int) -> void:
 		host.hub.slot_device[s] = "pad" if mine and not pads.is_empty() else "kb"
 		host.hub.slot_pad[s] = int(pads[0]) if mine and not pads.is_empty() else -1
 		host.hub.claimed[s] = mine
+	host.hub.set_net_seat(slot, pads)   # Controls' one seat (switches.netSeat; off, this does nothing): the device last used drives this PC's fighter
 	split_rig.test_human_slot = slot   # this PC's player is the human for the camera; the other fighter is a person too, on the other PC
 	split_rig.net_seat = slot   # ... and the picture is that player's alone, never a split (Camera's net-seat; Orb's LAN notes, 2026-12-20)
 	started = true
@@ -1900,6 +1902,8 @@ func _input(e: InputEvent) -> void:
 	if touch != _touch_last:
 		_touch_last = touch
 		ui_hud.set_option("touch_ui", touch)
+	if not (e is InputEventKey and ui_hud.is_feedback_open()):
+		host.hub.note_input(e)   # Controls: what was last used, menus and loading screens included (it moves no seat)
 	if host.loading():
 		return   # a planet is loading: no match to press into
 	if e is InputEventScreenTouch or e is InputEventScreenDrag:

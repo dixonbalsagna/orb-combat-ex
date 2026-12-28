@@ -14,10 +14,21 @@ extends RefCounted
 ##   4. otherwise, when both players are driven, a pad or key goes to a slot on another kind of device (a player
 ##      changing device), and an extra pad is ignored. A second pad never takes slot 0 from a player using it.
 ## Player two can hand the slot back to the AI: leave(1), the pause menu's entry, or unplugging the pad that drives it.
+## A network match (set_net_seat; switches.netSeat) is different: this PC has one seat, the other fighter is on the other PC. None
+## of the order above applies there: whatever was last used drives the seat (a key, a button or trigger, or a stick going from
+## rest past its line), the other fighter takes no device of this PC's, nothing joins or leaves, and a key doesn't take the seat
+## from a pad with a button or trigger held.
 ## A solo keyboard player uses the solo layout; two keyboard players use the shared halves; one keyboard next to a pad is
 ## solo. Each slot has its own pad preset, so players choose Arena, Brawler or Simple for themselves.
 ## Every intent leaves here in its canonical form (SimIntent.canon), the grid a replay reproduces; nothing here is
 ## recorded, so replays are unaffected by who joined or how.
+
+const NET_STICKS: Array = ["lx", "ly", "rx", "ry"]
+const NET_ANALOG: Array = ["lx", "ly", "rx", "ry", "lt", "rt"]
+
+var _net: bool = false        # a network match with its one seat (set_net_seat)
+var _last: Dictionary = {}    # the device last used on this PC: {} none yet, {kind: "kb"} or {kind: "pad", dev}. Kept through menus and matches.
+var _down: Dictionary = {}    # device id -> {control: true}: the buttons and triggers held and the stick axes past their line
 
 var touch: SimTouch
 var pad_preset: String = ""                  # the default pad layout
@@ -98,7 +109,7 @@ func _init() -> void:
 func set_humans(h0: bool, h1: bool) -> void:
 	humans = [h0, h1]
 	for s in range(2):
-		if _was[s] and not humans[s] and not _joins.has(s):
+		if _was[s] and not humans[s] and not _joins.has(s) and not (_net and claimed[s]):   # a network match's seat stays through the moment a trade leaves its fighter to the computer, until the claim moves
 			_free(s)
 		_was[s] = humans[s]
 
@@ -127,7 +138,7 @@ func _hand_preset(id: String, slot: int) -> String:
 
 
 func _kb_shared() -> bool:
-	return _taken(0) and _taken(1) and slot_device[0] == "kb" and slot_device[1] == "kb"
+	return net_seat() < 0 and _taken(0) and _taken(1) and slot_device[0] == "kb" and slot_device[1] == "kb"
 
 
 func _kb_layout(slot: int) -> SimLayout:
@@ -149,7 +160,7 @@ func _claim_release(slot: int) -> void:
 	match slot_device[slot]:
 		"kb":
 			var other: int = 1 - slot
-			if not (_taken(other) and slot_device[other] == "kb"):   # the other player may still be on the keyboard
+			if net_seat() >= 0 or not (_taken(other) and slot_device[other] == "kb"):   # the other player may still be on the keyboard (never in a network match)
 				for l in layouts.values():
 					l.release_all()
 		"pad":
@@ -188,7 +199,7 @@ func _assign(device: String) -> int:
 ## Whether a device that drives no slot would join as player two now: player one is playing and slot 1 is the AI. UI shows
 ## "P2: press any button to join" while this is true.
 func joinable() -> bool:
-	return _taken(0) and not _taken(1)
+	return net_seat() < 0 and _taken(0) and not _taken(1)
 
 
 ## Whether a Start press on this pad should join instead of pausing: the pad drives no slot yet and a second player could join.
@@ -243,7 +254,7 @@ func take_notes() -> Array:
 
 ## Player two hands the slot back to the AI (the pause menu's entry). False for slot 0 or a slot that is not human.
 func leave(slot: int) -> bool:
-	if slot != 1 or not (humans[1] or claimed[1]):
+	if net_seat() >= 0 or slot != 1 or not (humans[1] or claimed[1]):
 		return false
 	var dev: String = str(slot_device[1])
 	_away[1] = null
@@ -276,6 +287,11 @@ func key(code: String, down: bool) -> bool:
 
 
 func _kb_input(c: String) -> void:
+	if net_seat() >= 0:
+		note_key()
+		if str(_last.get("kind", "")) == "kb":
+			_follow()
+		return
 	var kbs: Array = []
 	for s in range(2):
 		if _taken(s) and slot_device[s] == "kb":
@@ -373,12 +389,22 @@ func _pad_slot(dev: int) -> int:
 ## the moment of the disconnect does not keep flying. If it drove player two, the slot goes back to the AI; if it drove
 ## player one, the slot goes back to the keyboard.
 func pad_disconnected(dev: int) -> void:
+	_down.erase(dev)
+	if str(_last.get("kind", "")) == "pad" and int(_last["dev"]) == dev:
+		_last = {"kind": "kb"}
 	for s in range(2):
 		if slot_pad[s] == dev:
 			_keep_brake(s)
 	if pads.has(dev):
 		pads[dev].release_all()
 		pads.erase(dev)
+	var seat: int = net_seat()
+	if seat >= 0:   # a network match: the seat stays this PC's and the keyboard has it at once; nothing leaves and no keyboard is split
+		if slot_pad[seat] == dev:
+			slot_pad[seat] = -1
+			slot_device[seat] = "kb"
+		_pad_key.erase(dev)
+		return
 	for s in range(2):
 		if slot_pad[s] == dev:
 			var had: bool = claimed[s]
@@ -395,6 +421,9 @@ func pad_disconnected(dev: int) -> void:
 
 ## The right stick, x right and y up (the strike stick; with the left-handed swap it is the one that moves). Like the left stick, it does not join on its own.
 func pad_stick_right(dev: int, x: float, y: float) -> void:
+	if net_seat() >= 0:
+		_net_stick(dev, "pad:rs", "rx", "ry", x, y)
+		return
 	for s in range(2):
 		if slot_pad[s] == dev and claimed[s]:
 			_pad(dev, s).axis("pad:rs", x, y)
@@ -437,6 +466,9 @@ func _room_dpad(name: String) -> void:
 
 ## A pad button by position name: south, east, west, north, lb, rb, l3, r3, start, back, dpad_up, ... Any button joins.
 func pad_button(dev: int, name: String, down: bool) -> void:
+	if net_seat() >= 0:
+		_net_button(dev, name, down)
+		return
 	if down:
 		var s: int = _pad_slot(dev)
 		if s < 0:
@@ -458,6 +490,9 @@ func pad_button(dev: int, name: String, down: bool) -> void:
 
 ## An analog trigger ("lt", "rt"), 0 to 1.
 func pad_trigger(dev: int, name: String, v: float) -> void:
+	if net_seat() >= 0:
+		_net_trigger(dev, name, v)
+		return
 	if v >= SimInputData.tf(["stick", "triggerOn"], 0.35):
 		var s: int = _pad_slot(dev)
 		if s < 0:
@@ -471,6 +506,9 @@ func pad_trigger(dev: int, name: String, v: float) -> void:
 
 ## The left stick, x right and y up. A stick alone does not join; it moves a pad that already drives a slot.
 func pad_stick(dev: int, x: float, y: float) -> void:
+	if net_seat() >= 0:
+		_net_stick(dev, "pad:ls", "lx", "ly", x, y)
+		return
 	for s in range(2):
 		if slot_pad[s] == dev and claimed[s]:
 			_pad(dev, s).axis("pad:ls", x, y)
@@ -480,9 +518,183 @@ func pad_stick(dev: int, x: float, y: float) -> void:
 			return
 
 
+## ---- A network match's one seat (switches.netSeat) ----
+
+## The host's word at a network match's start: this PC plays the fighter in `slot`, and `listed` is Input.get_connected_joypads().
+## The seat opens on the device last used (menus included); before anything has been used, or when that pad has gone, on the first
+## pad listed, else the keyboard: a guess the first thing used takes over. slot -1 ends it (every match start). With the switch off
+## it only ends it, so the host's own choice stands.
+func set_net_seat(slot: int, listed: Array = []) -> void:
+	_net = false
+	if slot < 0 or not SimInputData.net_seat_on():
+		return
+	var kind: String = str(_last.get("kind", ""))
+	var dev: int = -1
+	if kind == "pad" and listed.has(int(_last["dev"])):
+		dev = int(_last["dev"])
+	elif kind != "kb" and not listed.is_empty():
+		dev = int(listed[0])
+	_net = true
+	_joins.clear()
+	_away = [null, null]
+	var other: int = 1 - slot
+	claimed[other] = false
+	slot_pad[other] = -1
+	slot_device[other] = "kb"
+	claimed[slot] = true
+	slot_pad[slot] = dev
+	slot_device[slot] = "pad" if dev >= 0 else "kb"
+	if dev >= 0:
+		pads.erase(dev)   # built afresh under this seat's preset
+		_pad(dev, slot)
+
+
+## This PC's seat in a network match, or -1 when there is none. It is the claimed one, so it goes where Netcode moves the claim
+## (a trade: NetLan.moveHub).
+func net_seat() -> int:
+	if _net:
+		for s in range(2):
+			if claimed[s]:
+				return s
+	return -1
+
+
+## Every key, pad button and pad axis as the host gets it, menus and loading screens included. It records what was last used and
+## moves no seat: that is set_net_seat's and the match's own input.
+func note_input(e: InputEvent) -> void:
+	if e is InputEventKey:
+		if e.pressed and not e.echo:
+			note_key()
+	elif e is InputEventJoypadButton:
+		var name: String = str(SimInputNames.PAD_BUTTONS.get(e.button_index, ""))
+		if name != "":
+			note_pad(e.device, name, 1.0 if e.pressed else 0.0)
+	elif e is InputEventJoypadMotion:
+		var axis: String = str({JOY_AXIS_LEFT_X: "lx", JOY_AXIS_LEFT_Y: "ly", JOY_AXIS_RIGHT_X: "rx", JOY_AXIS_RIGHT_Y: "ry", JOY_AXIS_TRIGGER_LEFT: "lt", JOY_AXIS_TRIGGER_RIGHT: "rt"}.get(e.axis, ""))
+		if axis != "":
+			note_pad(e.device, axis, e.axis_value)
+
+
+## A key was pressed. Not the device last used while the pad that was has a button or trigger held (a bumped key).
+func note_key() -> void:
+	if str(_last.get("kind", "")) == "pad" and _holds(int(_last["dev"])):
+		return
+	_last = {"kind": "kb"}
+
+
+## A pad control's value: a button by its position name (1 down, 0 up), "lt" or "rt" (0 to 1), or a stick axis "lx", "ly", "rx",
+## "ry" (-1 to 1). Only going from off to on counts as use, so a stuck trigger or a drifting stick counts once.
+func note_pad(dev: int, control: String, v: float) -> void:
+	var on_at: float = 0.5
+	var off_at: float = 0.5
+	if NET_STICKS.has(control):
+		on_at = SimInputData.tf(["netSeat", "stickTake"], 0.5)
+		off_at = SimInputData.tf(["netSeat", "stickRest"], 0.25)
+	elif control == "lt" or control == "rt":
+		on_at = SimInputData.tf(["stick", "triggerOn"], 0.35)
+		off_at = on_at * 0.5
+	var held: Dictionary = _down.get(dev, {})
+	if absf(v) >= on_at:
+		if not held.has(control):
+			held[control] = true
+			_last = {"kind": "pad", "dev": dev}
+	elif absf(v) < off_at:
+		held.erase(control)
+	_down[dev] = held
+
+
+## A button or trigger held on dev (a stick doesn't count: it can drift).
+func _holds(dev: int) -> bool:
+	for c in _down.get(dev, {}):
+		if not NET_STICKS.has(c):
+			return true
+	return false
+
+
+## The seat goes to the device last used, letting go of what the old one held.
+func _follow() -> void:
+	var s: int = net_seat()
+	if s < 0 or _last.is_empty():
+		return
+	var pad: bool = str(_last["kind"]) == "pad"
+	var device: String = "pad" if pad else "kb"
+	var dev: int = int(_last["dev"]) if pad else -1
+	if slot_device[s] == device and slot_pad[s] == dev:
+		return
+	_claim_release(s)
+	slot_device[s] = device
+	slot_pad[s] = dev
+	if pad:
+		pads.erase(dev)
+		_pad(dev, s)
+
+
+## The seat, when it is this pad that drives it; else -1.
+func _net_seat_of(dev: int) -> int:
+	var s: int = net_seat()
+	return s if s >= 0 and slot_device[s] == "pad" and slot_pad[s] == dev else -1
+
+
+## ... and the seat goes to dev when dev is what was last used: a stick or trigger in use, never one resting.
+func _follow_pad(dev: int) -> void:
+	if str(_last.get("kind", "")) == "pad" and int(_last["dev"]) == dev:
+		_follow()
+
+
+func _net_button(dev: int, name: String, down: bool) -> void:
+	note_pad(dev, name, 1.0 if down else 0.0)
+	if not down:
+		if pads.has(dev):
+			pads[dev].release("pad:" + name)
+		return
+	_last = {"kind": "pad", "dev": dev}   # a press is a use, whatever was held before it
+	_follow()
+	var s: int = _net_seat_of(dev)
+	if s < 0:
+		return
+	if practice_room and name.begins_with("dpad_"):
+		_room_dpad(name)
+		return
+	_pad(dev, s).press("pad:" + name)
+	_pad_used[dev] = true
+
+
+func _net_trigger(dev: int, name: String, v: float) -> void:
+	note_pad(dev, name, v)
+	var on: bool = v >= SimInputData.tf(["stick", "triggerOn"], 0.35)
+	if on:
+		_follow_pad(dev)
+		var s: int = _net_seat_of(dev)
+		if s >= 0:
+			_pad(dev, s).analog("pad:" + name, v)
+			_pad_used[dev] = true
+	elif pads.has(dev):
+		pads[dev].analog("pad:" + name, v)
+
+
+func _net_stick(dev: int, control: String, ax: String, ay: String, x: float, y: float) -> void:
+	note_pad(dev, ax, x)
+	note_pad(dev, ay, y)
+	var take: float = SimInputData.tf(["netSeat", "stickTake"], 0.5)
+	var used: bool = absf(x) >= take or absf(y) >= take
+	if used:
+		_follow_pad(dev)
+	var s: int = _net_seat_of(dev)
+	if s >= 0:
+		_pad(dev, s).axis(control, x, y)
+		if used:
+			_pad_used[dev] = true
+
+
 ## A finger down on a touch control (the host names the widget: SimTouch.widget_at). The touch screen is one device: it
 ## takes a slot like any other (the demo's player one, else it joins as player two).
 func touch_down(id: int, x: float, y: float, widget: String) -> void:
+	var seat: int = net_seat()
+	if widget != "" and seat >= 0:
+		_claim(seat, "touch")
+		slot_pad[seat] = -1
+		touch.touch_down(id, x, y, widget)
+		return
 	if widget != "":
 		var slot: int = -1
 		for s in range(2):
@@ -507,6 +719,8 @@ func touch_up(id: int) -> void:
 
 ## The intent v2 for a human slot this tick, canonical, from whichever device holds the slot. Call once per slot per tick.
 func intent(slot: int) -> SimIntent:
+	if net_seat() >= 0 and slot != net_seat():
+		return SimIntent.canon(SimIntent.new())   # the other PC's fighter: no device of this PC's reaches it
 	var drops: Array = []
 	var tl: SimLayout = null   # the layout that built this slot's intent: its target actions (switches.targetActions)
 	var i: SimIntent
@@ -678,6 +892,10 @@ func release_all() -> void:
 	for l in pads.values():
 		l.release_all()
 	touch.release_all()
+	for held in _down.values():   # a button whose release never came can't keep a key from the seat; sticks and triggers report where they are
+		for c in held.keys():
+			if not NET_ANALOG.has(c):
+				held.erase(c)
 
 
 ## The match setup for the sim (SimCore.newMatch's `setup`): both slots are v2, and a slot on a Simple layout gets the
