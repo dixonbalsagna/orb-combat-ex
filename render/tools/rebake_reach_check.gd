@@ -32,6 +32,7 @@ extends SceneTree
 
 const Drawn = preload("res://render/tools/drawn_ground.gd")
 const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "scorch", "trench", "heap", "crack"]
+const UNDER: float = 10.0        # units: how far under the water a point has to stand for a row on that water to ask anything
 const LIPS: Array = ["merged mark", "trench with a lip", "scar with a lip"]   # last of all: with one of them near, a tile's points are read whole (RenderTileField._quick_start), and nothing in the game makes them yet
 const ROUND: float = 0.01
 const ROUND_WET: float = 0.05     # ... and the water's depth, whose level is a planet direction's own
@@ -796,6 +797,11 @@ func _run() -> void:
 	quit(1 if fails > 0 else 0)
 
 
+## The ground as the match has it at d, the hits in it.
+func _stands(d: Vector3) -> float:
+	return fd.height_at(d) + WorldStore.bowlsAt(S, d.x, d.y, d.z)
+
+
 ## 9. (at the top)
 func _older_water(at: Vector3) -> void:
 	_ground(at)
@@ -804,7 +810,7 @@ func _older_water(at: Vector3) -> void:
 	var g: float = fd.height_at(at)
 	WorldStore.add(S, at.x, at.y, at.z, 200.0, 180.0, 0.0, 1.0, 0, 0, S.T, 0)   # dry
 	_settle()
-	var far: Vector3 = _near(at, -110.0, 0.0)   # on the side away from the one to come
+	var far: Vector3 = _near(at, -70.0, 0.0)   # on the side away from the one to come, and outside its reach of 320; low enough in the bowl to stand under the water once the two pools have joined and sunk
 	var was: float = fd.water_top(far)
 	var keep: PackedFloat64Array = S.store.duplicate()
 	var keep_n: int = S.storeN
@@ -814,9 +820,10 @@ func _older_water(at: Vector3) -> void:
 	_settle()
 	var lv: float = WorldStore.waterLevelAt(S, far.x, far.y, far.z)
 	var top: float = fd.water_top(far)
+	var deep: float = lv - _stands(far)
 	var sum: Dictionary = _sum()
 	_whole(_spots(S.store, n0, S.storeN), sum)
-	_ok(was < -1.0e8 and lv > WorldStore.DRY * 0.5 and absf(top - lv) < 1.0 and sum.tiles > 5 and sum.bad == 0, "an older hole that a newer one fills, 370 units from the newer one: World has the water at %.1f, the picture at %.1f (none before: %s); %s" % [lv, top, was < -1.0e8, _say(sum)])
+	_ok(was < -1.0e8 and lv > WorldStore.DRY * 0.5 and deep >= UNDER and absf(top - lv) < 1.0 and sum.tiles > 5 and sum.bad == 0, "an older hole that a newer one fills, 330 units from the newer one: World has the water at %.1f, %.1f over the ground there (%.0f at least), the picture at %.1f (none before: %s); %s" % [lv, deep, UNDER, top, was < -1.0e8, _say(sum)])
 	S.store = keep
 	S.storeN = keep_n
 	S.storeHash = keep_h
@@ -829,7 +836,7 @@ func _older_water(at: Vector3) -> void:
 	for trench in [false, true]:
 		for part in [0.02, 0.5]:
 			var t0: float = S.T
-			var c: Vector3 = _near(at, (900.0 if trench else -900.0) + 400.0 * part, 900.0)
+			var c: Vector3 = _near(at, (900.0 if trench else -900.0) + (900.0 if trench else 400.0) * part, 900.0)   # (the second trench clear of the first, which is 200 long: on it nothing new was dug, and the water stood under the point asked)
 			_ground(c)
 			_settle()
 			n0 = S.storeN
@@ -845,10 +852,11 @@ func _older_water(at: Vector3) -> void:
 			S.T += 1000.0
 			var seen: float = fd.water_top(c)
 			var ends: float = WorldStore.waterLevelAt(S, c.x, c.y, c.z)
+			deep = ends - _stands(c)
 			sum = _sum()
 			_whole(_spots(S.store, n0, S.storeN), sum)
 			S.T = t0
-			_ok(secs > 0.0 and ends > WorldStore.DRY * 0.5 and absf(seen - ends) < 1.0 and sum.tiles > 5 and sum.bad == 0, "a %s on dry land, read %.0f in 100 of the way through its %.1f seconds of filling: the picture has its water at %.1f, it ends at %.1f; %s" % ["trench" if trench else "crater", 100.0 * part, secs, seen, ends, _say(sum)])
+			_ok(secs > 0.0 and ends > WorldStore.DRY * 0.5 and deep >= UNDER and absf(seen - ends) < 1.0 and sum.tiles > 5 and sum.bad == 0, "a %s on dry land, read %.0f in 100 of the way through its %.1f seconds of filling: the picture has its water at %.1f, it ends at %.1f, %.1f over the ground there; %s" % ["trench" if trench else "crater", 100.0 * part, secs, seen, ends, deep, _say(sum)])
 
 
 ## 7. a draft (the finer tile a trench opens before it's made, RenderTileField._draft) starts as the ground on screen: at every point the height of the wider tile it's a copy of, a beam's burn and all. From a tile too
