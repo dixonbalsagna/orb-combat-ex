@@ -1,0 +1,99 @@
+On top of lake-lower.patch (World, 28 December; EP): lake_lower_check also prints the steepest shore the lowering made, per planet, in degrees. Changes no lake. Not parsed, not run.
+
+diff --git a/sim/world/tools/lake_lower_check.gd b/sim/world/tools/lake_lower_check.gd
+index d5c2af5..93246fc 100644
+--- a/sim/world/tools/lake_lower_check.gd
++++ b/sim/world/tools/lake_lower_check.gd
+@@ -47,9 +47,10 @@ func _match(planet: int, touch: int, size: String, bank: int) -> Dictionary:
+ 		var x: float = S.fighters[i].x
+ 		stands["start %d at %.0f" % [i, x]] = WorldTerrain.groundY(S, x)
+ 	var why: Array = WorldWaterRec.goneLog.duplicate(true)
++	var steep: Array = [WorldWaterRec.steepStand, WorldWaterRec.steepGone]
+ 	SimCore.dispose(S)
+ 	WorldWaterRec.bankOverride = -1
+-	return {"lakes": lakes, "stands": stands, "why": why}
++	return {"lakes": lakes, "stands": stands, "why": why, "steep": steep}
+ 
+ 
+ func _init() -> void:
+@@ -68,9 +69,13 @@ func _init() -> void:
+ 		var controlLost: int = 0
+ 		var same: bool = true
+ 		var reasons: Dictionary = {}
++		var steepStand: float = 0.0
++		var steepGone: float = 0.0
+ 		for touch in Lake.TOUCHES:
+ 			var off: Dictionary = _match(int(p), int(touch), size, 0)
+ 			var on: Dictionary = _match(int(p), int(touch), size, -1)
++			steepStand = maxf(steepStand, float(on.steep[0]))
++			steepGone = maxf(steepGone, float(on.steep[1]))
+ 			for c in off.lakes:
+ 				same = same and on.lakes.has(c)
+ 				controlLost += 1 if off.lakes[c] == "none" else 0
+@@ -95,6 +100,7 @@ func _init() -> void:
+ 					if moved <= 5:
+ 						print("MOVED planet %s %s touch %d: %s by %.1f units" % [size, p, touch, k, dy])
+ 		print("LAKES planet %s %s: %d lakes, %d lowered, %d lost %s" % [size, p, all.size(), lowered.size(), lost.size(), reasons])
++		print("WALLS planet %s %s: the steepest shore the lowering made: %.0f degrees on a standing lake, %.0f on one let go (0: none made)" % [size, p, rad_to_deg(atan(steepStand)), rad_to_deg(atan(steepGone))])
+ 		ok(all.size() > 0 and lost.size() * 4 <= all.size(), "planet %s %s: at most a quarter of the lakes lost (%d of %d)" % [size, p, lost.size(), all.size()])
+ 		ok(same and controlLost == 0, "planet %s %s: control: without the rule none is lost, and the same lakes are seen" % [size, p])
+ 		ok(stood > 0 and moved == 0, "planet %s %s: no town, pad, building or start moved (%d of %d, the worst %.1f units)" % [size, p, moved, stood, worst])
+diff --git a/sim/world/waterrec.gd b/sim/world/waterrec.gd
+index 06e586d..8b3e0e1 100644
+--- a/sim/world/waterrec.gd
++++ b/sim/world/waterrec.gd
+@@ -95,6 +95,8 @@ static func digCfg() -> Dictionary:
+ 	return out
+ 
+ static var goneLog: Array = []       # tools: each lake of the plan under way that the bank rule let go, and why (cleared with the plan's first lake)
++static var steepStand: float = 0.0   # tools: the steepest shore the lowering made (rise over run) on a lake of the plan under way that stands
++static var steepGone: float = 0.0    # tools: and on one it let go
+ static var bankOverride: int = -1   # tools: 0 a lake stands at its spill level as before, -1 as lakes.json's bank says
+ 
+ 
+@@ -1381,6 +1383,7 @@ class LakeJob extends RefCounted:
+ 	var band: Dictionary = {}       # the ground round the water (BandJob), held at this lake's level once it stands
+ 	var cut: Dictionary = {}        # the shore's cut ground (node -> height): goes into the record's dug, never claimed
+ 	var outcome: String = ""        # kept, lowered or none ("" with the rule off or no lake at the spill)
++	var steep: float = 0.0          # the steepest shore the lowering made here, rise over run (tools)
+ 
+ 	func _init(P_: WorldPlanet.Planet, F_: WorldField.Field, circ_: Dictionary, lk_: Array, base_: PackedFloat32Array, id_: int, claimed_: Dictionary, held_: Dictionary = {}) -> void:
+ 		P = P_
+@@ -1499,8 +1502,10 @@ class LakeJob extends RefCounted:
+ 		if why == "":
+ 			why = _river(water)
+ 		if why != "":
++			WorldWaterRec.steepGone = maxf(WorldWaterRec.steepGone, steep)
+ 			_letGo(why)
+ 			return
++		WorldWaterRec.steepStand = maxf(WorldWaterRec.steepStand, steep)
+ 		outcome = "lowered"
+ 		_holdBank()
+ 		_claim()
+@@ -1514,11 +1519,15 @@ class LakeJob extends RefCounted:
+ 				if water.has(s):
+ 					continue
+ 				pairs += 1
+-				var most: float = WorldWaterRec._edgeLen(F, int(wn), int(s)) * float(bank.wallRise)
++				var span: float = WorldWaterRec._edgeLen(F, int(wn), int(s))
++				var most: float = span * float(bank.wallRise)
+ 				var was: float = float(dug.get(s, F.h[s]))
+ 				if was - L0 > most:
+ 					continue   # a wall already
+-				if float(cut.get(s, was)) - level > most:
++				var rise: float = float(cut.get(s, was)) - level
++				if rise > maxf(was - L0, 0.0) + 1.0:
++					steep = maxf(steep, rise / span)
++				if rise > most:
+ 					walls += 1
+ 		if float(walls) > float(bank.wallShare) * float(pairs):
+ 			return "a wall over the water along %d of %d of its shore" % [walls, pairs]
+@@ -1568,6 +1577,8 @@ class LakeJob extends RefCounted:
+ 	func _setup() -> void:
+ 		if id == 0:
+ 			WorldWaterRec.goneLog.clear()
++			WorldWaterRec.steepStand = 0.0
++			WorldWaterRec.steepGone = 0.0
+ 		if not WorldWaterRec.twinMemoKept:   # the bank pass reads twins before the first dig clears them: nothing of the last lake or the last match is read
+ 			WorldWaterRec._twinMemo.clear()
+ 		nc = base.size()

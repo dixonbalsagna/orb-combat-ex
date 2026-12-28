@@ -1,0 +1,180 @@
+diff --git a/sim/world/tools/lake_bank_count.gd b/sim/world/tools/lake_bank_count.gd
+index bc733e9..b87213b 100644
+--- a/sim/world/tools/lake_bank_count.gd
++++ b/sim/world/tools/lake_bank_count.gd
+@@ -3,7 +3,14 @@ extends "res://sim/world/tools/check_base.gd"
+ ## walking outward from the waterline over the UNDUG ground (the field's, with the records' own shore fill; a match just laid, so nothing is dug), does the ground fall under the lake's level within 6,
+ ## 12 and 20 body heights, and by how much. A shore place is a lake node beside a node that is not the lake's (at most MOST a lake, evenly taken); the walk goes from the one through the other in steps of
+ ## a body height. It stops where it meets the same lake's water again (another arm) and counts water standing lower than the lake (another lake, the sea) as ground under the level.
+-##   godot --headless --path . --script res://sim/world/tools/lake_bank_count.gd [-- --planets=7,4,5,9]
++##   godot --headless --path . --script res://sim/world/tools/lake_bank_count.gd [-- --planets=7,4,5,9 --sizes=big,medium]
++##
++## WHY (added with the EP's ruling that a lake's level is its lowest way out): for the deepest such ground of each shore place within 12 bh, more than 0.1 bh under the level, it says which it is:
++##   other water    water standing lower than the lake (another lake, the sea)
++##   between nodes  the four field nodes round it all stand within 0.1 bh of the level or over it: only the fine ground dips
++##   own cell       a node round it is under the level and one of them is the lake's
++##   beyond         a node round it is under the level and none is the lake's
++## and for each lake, AN ESTIMATE of the ruling's outcome from today's shore (nothing is flooded again): kept (no such ground), lowered (its depth less that ground still 1 bh or more), else raise or none.
+ 
+ const Lake = preload("res://sim/world/tools/lake_edge_check.gd")
+ const BH: float = 75.0
+@@ -31,6 +38,9 @@ func _inLake(F, nodes: Dictionary, idx: int) -> bool:
+ 
+ ## One shore place: {} when the walk finds no water at the lake's node or never leaves it, else {"under": the greatest depth under the level (bh) within each of DIST}.
+ func _walk(S: SimState, a: Array, b: Array, level: float) -> Dictionary:
++	var worst: float = 0.0
++	var worstAt: Array = []
++	var worstWet: bool = false
+ 	var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
+ 	var ex: float = b[0] - a[0]
+ 	var ey: float = b[1] - a[1]
+@@ -61,12 +71,35 @@ func _walk(S: SimState, a: Array, b: Array, level: float) -> Dictionary:
+ 				break
+ 			var low: float = w if wet else h
+ 			var d: float = (u - shore) / BH
++			if d <= float(DIST[1]) and (level - low) / BH > maxf(worst, 0.1):
++				worst = (level - low) / BH
++				worstAt = WorldPlanet._unit([a[0] + ex * t, a[1] + ey * t, a[2] + ez * t])
++				worstWet = wet
+ 			if low < level - UNDER:
+ 				for k in range(DIST.size()):
+ 					if d <= float(DIST[k]):
+ 						under[k] = maxf(under[k], (level - low) / BH)
+ 		u += BH
+-	return {} if shore < 0.0 else {"under": under}
++	return {} if shore < 0.0 else {"under": under, "worst": worst, "at": worstAt, "wet": worstWet}
++
++
++## Which kind of ground it is at q, more than 0.1 bh under the lake's level (the head says the four).
++func _why(F, nodes: Dictionary, level: float, q: Array, wet: bool) -> String:
++	if wet:
++		return "other water"
++	WorldField._locate(q[0], q[1], q[2], F.N)
++	var face: int = WorldField._lf
++	var i: int = clampi(int(WorldField._la), 0, F.N - 1)
++	var j: int = clampi(int(WorldField._lb), 0, F.N - 1)
++	var low: float = INF
++	var mine: bool = false
++	for k in range(4):
++		var idx: int = WorldField.ensure(F, face, i + (k & 1), j + (k >> 1))
++		low = minf(low, F.h[idx])
++		mine = mine or _inLake(F, nodes, idx)
++	if low >= level - 0.1 * BH:
++		return "between nodes"
++	return "own cell" if mine else "beyond"
+ 
+ 
+ func _pct(v: PackedFloat64Array, share: float) -> float:
+@@ -90,9 +123,12 @@ func _say(what: String, places: int, deep: Array, drops: PackedFloat64Array) ->
+ 
+ func _init() -> void:
+ 	var planets: Array = [7, 4, 5, 9]
++	var sizes: Array = ["big"]
+ 	for arg in OS.get_cmdline_user_args():
+ 		if str(arg).begins_with("--planets="):
+ 			planets = Array(str(arg).get_slice("=", 1).split(",")).map(func(s): return int(s))
++		if str(arg).begins_with("--sizes="):
++			sizes = Array(str(arg).get_slice("=", 1).split(","))
+ 	WorldDeep.setOn(true)
+ 	WorldRanges.setOn(true)
+ 	WorldCraters.setCutOnly(true)
+@@ -100,15 +136,31 @@ func _init() -> void:
+ 	var allPlaces: int = 0
+ 	var allDeep: Array = [PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()]
+ 	var allDrops := PackedFloat64Array()
+-	for planet in planets:
++	var allWhy: Dictionary = {}
++	var allOut: Dictionary = {}
++	var jobs: Array = []
++	for size_ in sizes:
++		for planet_ in planets:
++			jobs.append([size_, planet_])
++	for one in jobs:
++		var size: String = one[0]
++		var planet: int = one[1]
+ 		var started: int = Time.get_ticks_msec()
+ 		var seen: Dictionary = {}
+ 		var places: int = 0
+ 		var dry: int = 0
+ 		var deep: Array = [PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()]
+ 		var drops := PackedFloat64Array()
++		var why: Dictionary = {}
++		var outcome: Dictionary = {}
+ 		for touch in Lake.TOUCHES:
+-			var S: SimState = Lake._match(planet, touch, true)
++			WorldFill.setFlood(true)
++			var S: SimState = SimCore.createSim()
++			SimCore.newMatch(S, Lake.SEED, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet, "touch": touch, "planetGen": 3, "planetSize": size})
++			for t in range(3):
++				SimCore.step(S)
++			S.out.fx.clear()
++			S.out.feed.clear()
+ 			if S.frame == null:
+ 				SimCore.dispose(S)
+ 				continue
+@@ -145,10 +197,25 @@ func _init() -> void:
+ 						if float(r.under[k]) > 0.0:
+ 							deep[k].append(float(r.under[k]))
+ 					drop = maxf(drop, float(r.under[1]))
++					if float(r.worst) > 0.0:
++						var w: String = _why(F, nodes, level, r.at, bool(r.wet)) + (", dug lake" if rec.has("dug") else "")
++						why[w] = int(why.get(w, 0)) + 1
+ 				if walked > 0:
+ 					drops.append(drop)
++					var floor_: float = INF   # the lake's deepest node: its dug floor where it has one
++					var dug: Dictionary = rec.get("dug", {})
++					for idx in ids:
++						floor_ = minf(floor_, float(dug[idx]) if dug.has(idx) else F.h[int(idx)])
++					var depth: float = (level - floor_) / BH
++					var o: String = "kept" if drop <= 0.1 else ("lowered" if depth - drop >= 1.0 else "raise or none")
++					outcome[o] = int(outcome.get(o, 0)) + 1
+ 			SimCore.dispose(S)
+-		print("planet %d, big: %d lakes, %d shore places walked (%d passed over with no water at the lake's node), %d s" % [planet, drops.size(), places, dry, (Time.get_ticks_msec() - started) / 1000])
++		print("planet %d, %s: %d lakes, %d shore places walked (%d passed over with no water at the lake's node), %d s" % [planet, size, drops.size(), places, dry, (Time.get_ticks_msec() - started) / 1000])
++		print("  WHY planet %d, %s: the deepest ground over 0.1 bh under within 12 bh, by shore place %s; lakes by the ruling (estimate) %s" % [planet, size, str(why), str(outcome)])
++		for k in why:
++			allWhy[k] = int(allWhy.get(k, 0)) + int(why[k])
++		for k in outcome:
++			allOut[k] = int(allOut.get(k, 0)) + int(outcome[k])
+ 		_say("planet %d" % planet, places, deep, drops)
+ 		allPlaces += places
+ 		for k in range(DIST.size()):
+@@ -156,5 +223,6 @@ func _init() -> void:
+ 		allDrops.append_array(drops)
+ 	print("all planets: %d lakes, %d shore places" % [allDrops.size(), allPlaces])
+ 	_say("all", allPlaces, allDeep, allDrops)
++	print("  WHY all: by shore place %s; lakes by the ruling (estimate) %s" % [str(allWhy), str(allOut)])
+ 	print("LAKE BANK COUNT: done" if allPlaces > 0 else "LAKE BANK COUNT: found no shore to walk")
+ 	end_check(0 if allPlaces > 0 else 1)
+diff --git a/sim/world/tools/rim_check.gd b/sim/world/tools/rim_check.gd
+index 1301861..3b50961 100644
+--- a/sim/world/tools/rim_check.gd
++++ b/sim/world/tools/rim_check.gd
+@@ -82,6 +82,8 @@ func _init() -> void:
+ 	for s in settings:
+ 		tally.append({"wet": 0, "over": 0, "worst": 0.0, "us": 0.0, "most": 0.0})
+ 	var sides: Dictionary = {}
++	var worstHole: String = "none"   # the data's setting's worst, named (the EP)
++	var worstOver: float = 0.0
+ 	for planet in planets:
+ 		var found: int = 0
+ 		var wetHere: int = 0
+@@ -133,6 +135,10 @@ func _init() -> void:
+ 								T.over += 1
+ 							if settings[k] == mine:
+ 								wetHere += 1
++								if over > worstOver:
++									worstOver = over
++									var low: Array = rim[1]
++									worstHole = "planet %d, big, touch-down %d, shore column %d, %s, hole middle %s, radius %.0f units, depth %.0f: water at %.0f, lowest rim %.0f %s (%.1f bh from the middle)" % [planet, touch, int(sh.e), str(h.name), str(a), rad, depth, lv, float(rim[0]), _side(S, a, low, int(sh.e)), 0.0 if low.is_empty() else SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI) * sqrt(pow(low[0] - a[0], 2.0) + pow(low[1] - a[1], 2.0) + pow(low[2] - a[2], 2.0)) / BH]
+ 								if lv < float(sh.L) - BAR * BH and not rim[1].is_empty():
+ 									var side: String = _side(S, a, rim[1], int(sh.e))
+ 									sides[side] = int(sides.get(side, 0)) + 1
+@@ -145,6 +151,7 @@ func _init() -> void:
+ 		print("      %d bearings, %d read again%s: %d holes with water, %d over the bar, the worst %.2f bh over its rim; floodLevelFor %.0f us a dig in the middle, %.0f at most" % [settings[k][0], settings[k][1],
+ 			" (the data's)" if settings[k] == mine else "", T.wet, T.over, T.worst, T.us / maxf(1.0, float(T.wet)), T.most])
+ 	print("      holes under their lake, the lowest rim point: %s" % str(sides))
++	print("      the worst hole: %s" % worstHole)
+ 	var mt: Dictionary = tally[settings.find(mine)]
+ 	ok(mt.wet > 0 and mt.over == 0, "no hole's water stands more than %.2f bh over its rim: %d of %d do, the worst %.2f bh" % [BAR, mt.over, mt.wet, mt.worst])
+ 	var first: Dictionary = tally[0]
