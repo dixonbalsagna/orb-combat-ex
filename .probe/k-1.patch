@@ -1,0 +1,130 @@
+diff --git a/sim/world/tools/line_walls.gd b/sim/world/tools/line_walls.gd
+new file mode 100644
+index 0000000..0dfc293
+--- /dev/null
++++ b/sim/world/tools/line_walls.gd
+@@ -0,0 +1,124 @@
++extends "res://sim/world/tools/check_base.gd"
++#   godot --headless --path . --script res://sim/world/tools/line_walls.gd     (planet rows on)
++# PROBE (print only): three places on the new planets' prepared start lines, every 32 units: the two walls near first fights, and the deepening's left-over step on planet 5.
++const BH: float = 75.0
++
++
++func _init() -> void:
++	var f := FileAccess.open("res://data/biomes/starts-baked-new-planet.json", FileAccess.READ)
++	var baked = JSON.parse_string(f.get_as_text())
++	WorldStarts.data()["enabled"] = false
++	for job in [[4, [146656.0], []], [5, [150720.0], [112928.0]]]:
++		var planet: int = job[0]
++		var su: Dictionary = {"horde": false, "intro": false, "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}
++		for e in baked.sizes.big.starts:
++			if int(e.get("planet", -1)) == planet:
++				su["arena"] = e.arena
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++		var seed_: int = int(S.planetRing.seed)
++		var F = WorldField.of(WorldPlanet.make(seed_))
++		for x in job[2]:
++			_deep(S, F, planet, x)
++		var walls: Array = []
++		for x in job[1]:
++			walls.append(_wall(S, F, planet, x))
++		# today's generator at the same points: no chains of peaks, no deep seas
++		WorldRanges.setOn(false)
++		WorldDeep.setOn(false)
++		var P0 = WorldPlanet.make(seed_)
++		for w in walls:
++			var h0: float = 1.0e9
++			var h1: float = -1.0e9
++			var steep: float = 0.0
++			var prev: float = NAN
++			var line: String = ""
++			for i in range(w[1].size()):
++				var q: Array = w[1][i]
++				WorldPlanet.surfRaw(P0, q[0], q[1], q[2])
++				h0 = minf(h0, P0.outH)
++				h1 = maxf(h1, P0.outH)
++				if not is_nan(prev):
++					steep = maxf(steep, rad_to_deg(atan(absf(P0.outH - prev) / SimConst.COL)))
++				prev = P0.outH
++				line += " %.0f" % P0.outH
++			print("  PROBE planet %d, x %.0f on TODAY'S generator at the same points: %.0f to %.0f units, steepest %.0f degrees" % [planet, w[0], h0, h1, steep])
++			print("  PROBE   heights:%s" % line)
++		WorldRanges.setOn(true)
++		WorldDeep.setOn(true)
++		SimCore.dispose(S)
++	print("WALL PRINT: done")
++	end_check(0)
++
++
++## The whole run of columns over 45 degrees through the steepest one near x, on the ground walked on; returns [x, the printed points' directions].
++func _wall(S, F, planet: int, x: float) -> Array:
++	var at: float = x
++	var best: float = -1.0
++	for i in range(-8, 9):
++		var u: float = SimWrap.wrap(x + float(i) * SimConst.COL)
++		var s: float = absf(WorldTerrain.groundY(S, SimWrap.wrap(u + SimConst.COL)) - WorldTerrain.groundY(S, u)) / SimConst.COL
++		if s > best:
++			best = s
++			at = u
++	var sign_: float = signf(WorldTerrain.groundY(S, SimWrap.wrap(at + SimConst.COL)) - WorldTerrain.groundY(S, at))
++	var lo: int = 0
++	var hi: int = 1
++	while lo > -200:
++		var d: float = WorldTerrain.groundY(S, SimWrap.wrap(at + float(lo) * SimConst.COL)) - WorldTerrain.groundY(S, SimWrap.wrap(at + float(lo - 1) * SimConst.COL))
++		if absf(d) <= SimConst.COL or signf(d) != sign_:
++			break
++		lo -= 1
++	while hi < 200:
++		var d: float = WorldTerrain.groundY(S, SimWrap.wrap(at + float(hi + 1) * SimConst.COL)) - WorldTerrain.groundY(S, SimWrap.wrap(at + float(hi) * SimConst.COL))
++		if absf(d) <= SimConst.COL or signf(d) != sign_:
++			break
++		hi += 1
++	var a: float = WorldTerrain.groundY(S, SimWrap.wrap(at + float(lo) * SimConst.COL))
++	var b: float = WorldTerrain.groundY(S, SimWrap.wrap(at + float(hi) * SimConst.COL))
++	var wide: float = float(hi - lo) * SimConst.COL
++	print("  PROBE planet %d, x %.0f: steep run from x %.0f to %.0f: %.0f to %.0f units (%.1f bh) over %.0f units along, %.0f degrees on the whole, steepest column %.0f" % [planet, x, SimWrap.wrap(at + float(lo) * SimConst.COL), SimWrap.wrap(at + float(hi) * SimConst.COL), a, b, absf(b - a) / BH, wide, rad_to_deg(atan(absf(b - a) / wide)), rad_to_deg(atan(best))])
++	var pts: Array = []
++	var line: String = ""
++	var bios: String = ""
++	var from_: int = lo - 6
++	var to_: int = mini(hi + 6, from_ + 60)
++	for i in range(from_, to_ + 1):
++		var u: float = SimWrap.wrap(at + float(i) * SimConst.COL)
++		SimField.pointAt(S, u)
++		var q: Array = [SimField.ox, SimField.oy, SimField.oz]
++		pts.append(q)
++		line += " %.0f" % WorldTerrain.groundY(S, u)
++		WorldPlanet.surfRaw(F.P, q[0], q[1], q[2])
++		bios += " %.0f/%d" % [F.P.outH, F.P.outB]
++	print("  PROBE   ground walked on, every 32 units from x %.0f (sine of latitude there %.3f):%s" % [SimWrap.wrap(at + float(from_) * SimConst.COL), float(pts[6][1]), line])
++	print("  PROBE   the generator there, height/biome (5 ice sheet, 6 sea ice, 4 mountains, 1 plains, 0 ocean):%s" % bios)
++	return [x, pts]
++
++
++## The deepening's terms at every column round x: the bed's own depth, what the rule adds, and each limit on it, in bh.
++func _deep(S, F, planet: int, x: float) -> void:
++	var at: float = x
++	var best: float = -1.0
++	for i in range(-8, 9):
++		var u: float = SimWrap.wrap(x + float(i) * SimConst.COL)
++		var s: float = absf(WorldTerrain.groundY(S, SimWrap.wrap(u + SimConst.COL)) - WorldTerrain.groundY(S, u)) / SimConst.COL
++		if s > best:
++			best = s
++			at = u
++	print("  PROBE planet %d, the deepening round x %.0f (steepest column %.0f degrees at x %.0f); per column: ground walked, natural field, then in bh: own depth d, rule adds, 8 d, 0.7 way past ice, 0.7 way past land" % [planet, x, rad_to_deg(atan(best)), at])
++	for i in range(-6, 9):
++		var u: float = SimWrap.wrap(at + float(i) * SimConst.COL)
++		SimField.pointAt(S, u)
++		var q: Array = [SimField.ox, SimField.oy, SimField.oz]
++		F.P.deepSea = false
++		WorldField.sample(F, q[0], q[1], q[2])
++		var n: float = F.oh
++		var bio: int = F.ob
++		F.P.deepSea = true
++		var dist: float = WorldDeep.distAt(WorldDeep.of(F.P), q[0], q[1], q[2])
++		var add: float = minf(16.0, 1.5 + 0.5 * dist) - 2.0
++		var d: float = -n / BH
++		var ice: float = 0.7 * WorldDeep.iceWay(F.P, q[0], q[1], q[2], 20.0)
++		var land: float = 0.7 * WorldDeep.landWay(F, q[0], q[1], q[2], 20.0)
++		print("  PROBE   x %.0f: ground %.0f, natural %.0f (biome %d); d %.2f, rule %.2f, 8d %.2f, ice %.2f, land %.2f, sine of latitude %.3f" % [u, WorldTerrain.groundY(S, u), n, bio, d, add, 8.0 * maxf(0.0, d), ice, land, float(q[1])])
