@@ -36,6 +36,8 @@ static var K_SCALES: bool = true
 static var _shapes: Array = []   # per look code: the shape, or an empty array for no row (today's bowl)
 ## The planet store's rules for a mark (craters.json globe, optional; terrain-globe-plan.md 4.3). floor and ceil hold the store's ground (the strip's -260 and +120 x WS); repose is the wall slope past which a new crater
 ## settles wider and shallower; repeats is how many times a blow on one spot grows the crater (0: off, each blow digs its own, held by the shaft cap) and grow the radius factor each asks (brunt.json repeatCraterGrow).
+static var G_DEEP: Dictionary = {}       # globe.deep: holes stop at floorBh under untouched ground and grow wider (ground-that-breaks.md 3.4). {} or on false: off
+static var deepOverride: int = -1        # tests only: 1 forces globe.deep on (with the data's numbers), 0 off, -1 as the data says
 static var G_FLOOR: float = -2080.0
 static var G_CEIL: float = 960.0
 static var G_REPOSE: float = 1.25
@@ -56,7 +58,20 @@ static var G_SETTLE_G: bool = false   # grooves (trenches, scars) settle to the 
 static func globeFloor() -> float:
 	if not _loaded:
 		_load()
+	var deep: Dictionary = globeDeep()
+	if not deep.is_empty():   # the net under globe.deep: marks that add up across holes and grooves stop at the limit too
+		return maxf(G_FLOOR, -float(deep.floorBh) * 75.0)
 	return G_FLOOR
+
+
+## globe.deep's numbers, or {} where it is off.
+static func globeDeep() -> Dictionary:
+	if not _loaded:
+		_load()
+	var on: bool = bool(G_DEEP.get("on", false))
+	if deepOverride == 0 or (deepOverride < 0 and not on) or not G_DEEP.has("floorBh"):
+		return {}
+	return G_DEEP
 
 
 static func globeCeil() -> float:
@@ -337,6 +352,7 @@ static func _load() -> void:
 		G_FLATTEN_HELD = bool(j.globe.get("flattenHeld", false))
 		G_FLATTEN_SPARE = float(j.globe.get("flattenSpare", 0.35))
 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))
+		G_DEEP = j.globe.get("deep", {})
 	_d = j
 	_parsed = j
 	K_ON = bool(j.enabled)

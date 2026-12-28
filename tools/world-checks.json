@@ -3,7 +3,7 @@
   "run": [
     "burial_check", "floor_check", "juggle_reach_check", "sized_trench_check", "slide_walls_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
     "floor_rise_check",
-    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "bones_check", "trench_check", "brunt_check", "places_check", "starts_check", "starts_baked_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+    "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "bones_check", "deep_holes_check", "trench_check", "brunt_check", "places_check", "starts_check", "starts_baked_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
     "lake_places_check", "lake_shore_check", "major_rivers_check", "glacier_check", "river_starts_check",
     "power_world_check",
     "memory_model_check",

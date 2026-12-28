@@ -74,6 +74,7 @@
         "flattenFade": { "type": "number", "exclusiveMinimum": 1, "maximum": 2 },
         "flattenHeld": { "type": "boolean", "description": "The level floor never steepens a wall past the repose slope, or by more than flattenSpare where the hill is already steeper (docs/world/crater-new-base.md). Off." },
         "flattenSpare": { "type": "number", "minimum": 0, "maximum": 1.25 },
+        "deep": { "type": "object", "description": "Holes stop at floorBh under untouched ground and grow wider (ground-that-breaks.md 3.4). Optional, off.", "required": ["on", "floorBh", "widestBh", "ordinaryBh", "reachRadii", "rimMax"], "additionalProperties": false, "properties": { "on": { "type": "boolean" }, "floorBh": { "type": "number", "minimum": 2, "maximum": 27 }, "widestBh": { "type": "number", "minimum": 8, "maximum": 111 }, "ordinaryBh": { "type": "number", "minimum": 8, "maximum": 111 }, "reachRadii": { "type": "number", "minimum": 0, "maximum": 10 }, "rimMax": { "type": "number", "minimum": 0, "maximum": 0.4 } } },
         "heapRecords": { "type": "boolean", "description": "A fallen house's rubble is a store record at its planet point, not the strip's (docs/world/heaps-as-records.md). Optional, off." },
         "cutOnly": { "type": "boolean", "description": "Craters only ever cut: the level floor lowers ground to the centre's level and never raises it (the deepest cut wins), and a newer crater's rim is not laid inside an older bowl (docs/world/crater-new-base.md). Optional, off." }
       }

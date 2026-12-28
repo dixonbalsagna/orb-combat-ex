@@ -867,6 +867,43 @@ static func repeatsOf(S, k: int) -> int:
 	return int(S.store[k * STRIDE + O_REP])
 
 
+static func depthOf(S, k: int) -> float:
+	return S.store[k * STRIDE + 5]
+
+
+static func rimOf(S, k: int) -> float:
+	return S.store[k * STRIDE + 6]
+
+
+## The hole a blow of bowl radius r at unit direction (qx, qy, qz) lands in: of the crater bowls (not superseded) that hold the point, or whose centre the blow's own bowl holds, the one with the most earth
+## out of it (r^2 x depth; the newer of two equal). -1 for none.
+static func bowlToWiden(S, qx: float, qy: float, qz: float, r: float) -> int:
+	if int(S.storeN) == 0:
+		return -1
+	var R: float = _R()
+	var ent: Dictionary = _index(S)
+	var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
+	if not ent.grid.has(key):
+		return -1
+	var best: int = -1
+	var most: float = 0.0
+	for k in ent.grid[key]:
+		var o: int = k * STRIDE
+		var kind: int = int(S.store[o])
+		if (kind != KIND_CRATER and kind != KIND_MERGE) or ent.sup.has(k):
+			continue
+		var dx: float = (qx - S.store[o + 1]) * R
+		var dy: float = (qy - S.store[o + 2]) * R
+		var dz: float = (qz - S.store[o + 3]) * R
+		if sqrt(dx * dx + dy * dy + dz * dz) > maxf(S.store[o + 4], r):
+			continue
+		var v: float = S.store[o + 4] * S.store[o + 4] * S.store[o + 5]
+		if v > most or (v == most and k > best):
+			most = v
+			best = k
+	return best
+
+
 ## The level record k's water stands at, or DRY.
 static func waterOf(S, k: int) -> float:
 	return S.store[k * STRIDE + O_WATER]
