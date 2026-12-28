@@ -1,0 +1,128 @@
+diff --git a/render/tools/strip_rate_probe.gd b/render/tools/strip_rate_probe.gd
+new file mode 100644
+--- /dev/null
++++ b/render/tools/strip_rate_probe.gd
+@@ -0,0 +1,123 @@
++extends SceneTree
++## Reading only: how fast a planet that isn't shipped can lay the ground under a dash (docs/rendering/still-ground-build.md, before part 2).
++##   godot --headless --path . --script res://render/tools/strip_rate_probe.gd [-- --planets=1001,1002,1003 --sizes=medium,big --most=0]
++## For each planet it goes once round the fight's line and makes every finest tile under it, one after the other, as the game's own fill does, on ground nobody has read yet. Then the same tiles again with World's points
++## already read: the difference is World's own part. Then blocks of the planet's own points, 128 apart, off the line. It ends with what that says of a dash: how long a strip has to be ready, for how long a dash.
++## The first line times a fixed sum, so a run here can be set beside one on another machine.
++
++const FINEST: int = RenderTileField.LEVELS - 1
++const SHARE: float = 4.5 / 16.667      # what the game's frame gives the ground today, of one core
++const LEVELS_: Array = [0.0, 0.8, 1.0]  # a dash flat out is SimPower.flatOut * flatGrowth ^ level: a fighter at the start, one at the last tier with no power, and one full of it (data/fight/power.json)
++const WINDOW: float = 1.0              # seconds: the slowest stretch is looked for over this much of a dash
++
++var planets: Array = [1001, 1002, 1003]
++var sizes: Array = ["medium", "big"]
++var most: int = 0                      # over 0: that many tiles only
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
++		if kv.size() < 2:
++			continue
++		match kv[0]:
++			"planets": planets = Array(kv[1].split(",")).map(func(v): return int(v))
++			"sizes": sizes = Array(kv[1].split(","))
++			"most": most = int(kv[1])
++	var t0: int = Time.get_ticks_usec()
++	var sum: float = 0.0
++	for k in range(3000000):
++		sum = sum * 0.5 + sin(float(k))
++	print("STRIP RATE, a fixed sum on this machine: %.0f ms (%.3f)" % [(Time.get_ticks_usec() - t0) / 1000.0, sum])
++	for size in sizes:
++		for p in planets:
++			_one(int(p), str(size))
++	quit(0)
++
++
++func _one(planet: int, size: String) -> void:
++	var t0: int = Time.get_ticks_usec()
++	WorldField.forget()
++	var S := SimState.new()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": planet, "planetGen": 3, "planetSize": size, "intro": "skip"})
++	if WorldPlanetSize.nameOfCols(SimConst.PLANET_NC) != size or S.frame == null:
++		print("STRIP RATE, planet %d %s: this game can't play it" % [planet, size])
++		return
++	var opened: float = (Time.get_ticks_usec() - t0) / 1000.0
++	var fd := RenderTileField.new()
++	fd.begin(S)
++	var wide: float = RenderTileField.edge() / float(RenderTileField.level_n(FINEST))
++	SimPower._ensure()
++	var dash: Array = LEVELS_.map(func(l): return SimPower.flatOut * pow(SimPower.flatGrowth, l))
++	var keys: Array = []   # the finest tiles under the line, in the order a dash meets them
++	var x: float = 0.0
++	while x < SimConst.W and (most <= 0 or keys.size() < most):
++		var k: int = RenderTileField.key_at(fd.dir_at(x, 0.0, S.frame), FINEST)
++		if not keys.has(k):
++			keys.append(k)
++		x += wide / 8.0
++	var per: float = x / maxf(float(keys.size()), 1.0)   # how far along the line one of them takes it: it crosses most of them at a slant
++	WorldField.forget()   # what the match's own start read
++	fd._F = WorldField.of(fd.P)
++	var cold: PackedFloat64Array = _lay(fd, keys)
++	var warm: PackedFloat64Array = _lay(fd, keys)
++	var runs: int = maxi(1, int(dash[-1] * WINDOW / per))   # tiles the fastest one crosses in that time
++	var slow: float = 0.0
++	for a in range(cold.size()):
++		var got: float = 0.0
++		for b in range(mini(runs, cold.size())):
++			got += cold[(a + b) % cold.size()]
++		slow = maxf(slow, got / float(mini(runs, cold.size())))
++	var mean: float = _mean(cold)
++	print("STRIP RATE, planet %d %s: the match was made in %.0f ms; %d finest tiles under the line, %.0f units wide, one every %.0f units of it" % [planet, size, opened, keys.size(), wide, per])
++	print("   a tile on unread ground: %.1f ms in the middle, %.1f on average, %.1f one in ten, %.1f at most; the slowest %d in a row %.1f on average. With its ground already read: %.1f on average" % [_at(cold, 0.5), mean, _at(cold, 0.9), _at(cold, 1.0), runs, slow, _mean(warm)])
++	print("   the whole line: %.1f s of one core" % [mean * keys.size() / 1000.0])
++	# blocks of the planet's own points, 25 cells a side, off the line
++	var n: int = 25
++	var N: int = fd._F.N
++	var each: PackedFloat64Array = []
++	for b in range(24):
++		var f: int = b % 6
++		var i0: int = (b * 7 % (N / n)) * n
++		var j0: int = (b * 5 % (N / n)) * n
++		var t1: int = Time.get_ticks_usec()
++		WorldField.block(fd._F, f, i0, j0, n, 1)
++		each.append((Time.get_ticks_usec() - t1) / 1000.0)
++	print("   %d points of its own, 128 apart, in a block: %.1f ms on average, %.0f millionths of a second a point; all of the planet's %d: %.0f s of one core" % [(n + 1) * (n + 1), _mean(each), _mean(each) * 1000.0 / float((n + 1) * (n + 1)), 6 * (N + 1) * (N + 1), _mean(each) / float((n + 1) * (n + 1)) * 6.0 * (N + 1) * (N + 1) / 1000.0])
++	for v in dash:
++		for ms in [["on average", mean], ["on its slowest stretch", slow]]:
++			var says: PackedStringArray = []
++			for by in [["today's share of a frame", SHARE], ["a core of its own", 1.0]]:
++				var rate: float = float(by[1]) * 1000.0 / float(ms[1]) * per   # units of the line made a second
++				says.append("%s makes %.0f units a second: ready beforehand, for each second of it, %.0f units" % [by[0], rate, maxf(float(v) - rate, 0.0)])
++			print("   a dash at %.0f units a second, %s: %s" % [v, ms[0], "; ".join(says)])
++
++
++## Each tile made whole, as the fill makes one: its time in ms.
++func _lay(fd: RenderTileField, keys: Array) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
++	for k in keys:
++		fd._frame += 1
++		if fd._layer.has(k):   # (the second time round: let go, so it's made as a new one)
++			fd._keys[int(fd._layer[k])] = -1
++			fd._layer.erase(k)
++		var t0: int = Time.get_ticks_usec()
++		fd._start(k)
++		while fd._job_key >= 0:
++			if not fd._fill_job(RenderTileField.clock_us(), 1 << 40):
++				break
++		out.append((Time.get_ticks_usec() - t0) / 1000.0)
++	return out
++
++
++func _mean(a: PackedFloat64Array) -> float:
++	var s: float = 0.0
++	for v in a:
++		s += v
++	return s / maxf(float(a.size()), 1.0)
++
++
++func _at(a: PackedFloat64Array, share: float) -> float:
++	var b: PackedFloat64Array = a.duplicate()
++	b.sort()
++	return b[clampi(int(share * b.size()), 0, b.size() - 1)]
