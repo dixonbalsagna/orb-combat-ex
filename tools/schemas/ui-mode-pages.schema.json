@@ -102,6 +102,7 @@
                       "type": "string",
                       "pattern": "^prompt\\."
                     },
+                    "pad_acts": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } },
                     "needs": {
                       "type": "string",
                       "enum": ["juggle", "charge", "beams"]

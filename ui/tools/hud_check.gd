@@ -2953,64 +2953,142 @@ class _SecondSeat extends RefCounted:
 		return 1
 
 
-## pad_help (docs/ui/hud-spec.md section 17): whose words How to play shows, the swap, and the pad's memory.
+## pad_help (docs/ui/hud-spec.md section 17): whose words How to play shows. Presses go in as the engine sends them; the card is read after it is laid out, as
+## a drawn frame would.
 func _pad_help_rules() -> void:
 	var held: Dictionary = UiData._feature_override.duplicate()
 	var path_was: String = UiPrefs.path
 	UiPrefs.path = "user://ui_prefs_test_padhelp.json"
-	UiPrefs.set_value("pad_family", "")
 	var hud := UiHud.new()
 	hud.size = Vector2(1280, 720)
 	root.add_child(hud)
 	await process_frame
 	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
-	var press := func(button: int) -> InputEventJoypadButton:
+	hud.pad_names = {0: "XInput Gamepad", 1: "PS5 Controller"}
+	hud.pad_list = []   # whatever is plugged into the PC running this
+	var card := func() -> String:
+		hud.howto_plan()
+		return hud._card_device()
+	var send := func(e: InputEvent) -> void:
+		hud._input(e)
+		hud._unhandled_input(e)
+	var pad := func(button: int, device: int) -> void:
 		var e := InputEventJoypadButton.new()
 		e.button_index = button
+		e.device = device
 		e.pressed = true
-		return e
+		send.call(e)
+	var stick := func(value: float) -> void:
+		var e := InputEventJoypadMotion.new()
+		e.axis = JOY_AXIS_LEFT_X
+		e.axis_value = value
+		send.call(e)
+	var key := func() -> void:
+		var e := InputEventKey.new()
+		e.keycode = KEY_W
+		e.pressed = true
+		send.call(e)
+	# A PC at the menu with nothing pressed yet: `kept` is the pad it remembers from before.
+	var fresh := func(kept: String) -> void:
+		hud.hide_howto()
+		hud._last_press = ""
+		hud._last_pad = ""
+		hud.pc_last = Callable()
+		UiPrefs.set_value("pad_family", kept)
+		hud.lan.in_match = false
+		hud.lan_link = _SecondSeat.new()   # the joining PC: its own seat is the second
+		for i in 2:
+			hud.hub.model(i).ai = true
+			hud.hub.model(i).device = "kbd"
 	UiData.set_feature("pad_help", false)
-	hud.hub.model(0).ai = false
-	hud.hub.model(1).ai = false
-	hud._set_device = "pad"
+	fresh.call("xbox")
 	hud.show_howto()
-	var off: String = hud._card_device()
-	_ok(off == "kbd" and not (hud.howto_plan()["swap"] as Rect2).has_area(), "pad help: off, the card is as it was (%s)" % off)
-	hud.hide_howto()
+	var off: String = card.call()
+	_ok(off == "kbd" and not (hud.howto_plan().get("swap", Rect2()) as Rect2).has_area(), "pad help: off, the card is as it was (%s)" % off)
 	UiData.set_feature("pad_help", true)
-	hud._set_device = "kbd"
+
+	fresh.call("")
+	pad.call(JOY_BUTTON_A, 0)
 	hud.show_howto()
-	var plain: String = hud._card_device()
-	hud._unhandled_input(press.call(JOY_BUTTON_Y))
-	var swapped: String = hud._card_device()
-	_ok(plain == "kbd" and swapped == "xbox" and (hud.howto_plan()["swap"] as Rect2).has_area(), "pad help: with no pad ever, the keyboard's words first and the controller's a press away (%s, %s)" % [plain, swapped])
-	hud.hide_howto()
-	hud._input(press.call(JOY_BUTTON_A))
-	hud.hub.model(0).ai = true
-	hud.hub.model(1).ai = true
-	hud._set_device = "kbd"
-	hud.show_howto(false, 1)
-	var menu: String = hud._card_device()
-	var page_id: String = hud._howto_ids[hud.howto_page()]
-	hud._unhandled_input(press.call(JOY_BUTTON_Y))
-	var other: String = hud._card_device()
-	var same: bool = hud._howto_ids[hud.howto_page()] == page_id
-	_ok(menu != "kbd" and other == "kbd" and same, "pad help: a pad used once is remembered, in the menu too, and Y swaps on the same page (%s, then %s on %s)" % [menu, other, page_id])
-	hud.hide_howto()
-	# A network match on the joining PC: both seats hold a person, and only its own (the second) is told a device.
-	hud.hub.model(0).ai = false
-	hud.hub.model(1).ai = false
-	hud.lan_link = _SecondSeat.new()
+	var before: String = card.call()
+	_ok(before == "xbox", "pad help: the joining PC with a pad, in the menu before any match, reads the controller's words (%s)" % before)
+
+	fresh.call("")
 	hud.lan.in_match = true
-	UiData.set_feature("pad_help", false)
+	for i in 2:
+		hud.hub.model(i).ai = false
 	hud.set_device(1, "ps")
-	var joiner: String = hud._howto_device()
-	_ok(joiner == "ps" and hud._howto_slot() == 1, "pad help: on the joining PC the help speaks to its own seat (%s, seat %d)" % [joiner, hud._howto_slot()])
+	hud.show_howto()
+	var during: String = card.call()
+	_ok(during == "ps" and hud._howto_slot() == 1, "pad help: the joining PC in a match reads its own seat's words (%s, seat %d)" % [during, hud._howto_slot()])
+	hud.hide_howto()
+	pad.call(JOY_BUTTON_A, 1)
 	hud.lan.in_match = false
-	hud.lan_link = null
-	UiData.set_feature("pad_help", true)
-	var said := func(device: String) -> String:
-		var out := ""
+	for i in 2:
+		hud.hub.model(i).ai = true
+		hud.hub.model(i).device = "kbd"
+	hud.show_howto()
+	var after: String = card.call()
+	_ok(after == "ps", "pad help: and after the match it still does (%s)" % after)
+
+	fresh.call("")
+	hud.pad_list = [0, 1]
+	pad.call(JOY_BUTTON_A, 1)
+	hud.show_howto()
+	var second: String = card.call()
+	_ok(second == "ps", "pad help: the pad pressed decides, not the first in the list (%s)" % second)
+	hud.pad_list = []
+
+	fresh.call("xbox")
+	hud.show_howto()
+	var week: String = card.call()
+	key.call()
+	var now: String = card.call()
+	_ok(week == "xbox" and now == "kbd", "pad help: a pad remembered from before leads until the keyboard is used (%s, then %s)" % [week, now])
+
+	fresh.call("")
+	hud.show_howto()
+	var said: PackedStringArray = []
+	pad.call(JOY_BUTTON_LEFT_SHOULDER, 0)
+	said.append(card.call())
+	key.call()
+	said.append(card.call())
+	stick.call(0.3)
+	said.append(card.call())
+	stick.call(0.9)
+	said.append(card.call())
+	said.append(card.call())
+	_ok(said == PackedStringArray(["xbox", "kbd", "kbd", "xbox", "xbox"]), "pad help: the last press decides, a resting stick none, and it holds (%s)" % ", ".join(said))
+
+	fresh.call("")
+	key.call()
+	hud.show_howto(false, 1)
+	var page_id: String = hud._howto_ids[hud.howto_page()]
+	var first: String = card.call()
+	pad.call(JOY_BUTTON_Y, 0)
+	var turned: String = card.call()
+	pad.call(JOY_BUTTON_Y, 0)
+	var back: String = card.call()
+	var same: bool = hud._howto_ids[hud.howto_page()] == page_id
+	pad.call(JOY_BUTTON_DPAD_RIGHT, 0)
+	var kept_on: String = card.call()
+	_ok(first == "kbd" and turned == "xbox" and back == "kbd" and same and kept_on == "kbd", "pad help: Y turns the card over and back on the same page, and the swap holds while the pages turn (%s, %s, %s, %s)" % [first, turned, back, kept_on])
+	hud.hide_howto()
+
+	fresh.call("")
+	var hub_says := [""]
+	hud.pc_last = func() -> String: return hub_says[0]
+	hud.show_howto()
+	key.call()
+	hub_says[0] = "ps"
+	var theirs: String = card.call()
+	hub_says[0] = "kbd"
+	var theirs_too: String = card.call()
+	_ok(theirs == "ps" and theirs_too == "kbd", "pad help: where the host hands over the hub's word, the card takes it over what it heard itself (%s, %s)" % [theirs, theirs_too])
+	hud.hide_howto()
+
+	var lines := func(device: String) -> Dictionary:
+		var out := {"text": "", "launch": 0}
 		var lay := UiLayout.new()
 		lay.compute(Vector2(1280, 720), false)
 		var at: int = 0
@@ -3019,12 +3097,16 @@ func _pad_help_rules() -> void:
 			var pl: Dictionary = UiHowto.plan(Vector2(1280, 720), lay.s, 1.0, false, at, device, 0, "arena" if device != "kbd" else "kb-solo", "neutral", {})
 			of = int(pl["pages"])
 			for rec in pl["items"]:
-				out += " ".join(rec.get("lines", PackedStringArray())) + "\n"
+				out["text"] += " ".join(rec.get("lines", PackedStringArray())) + "\n"
+				if str((rec.get("item", {}) as Dictionary).get("icon", "")) == "launch_info":
+					out["launch"] += (rec.get("buttons", []) as Array).size()
 			at += 1
 		return out
-	var on_pad: String = said.call("xbox")
-	var on_keys: String = said.call("kbd")
-	_ok(not on_pad.contains("F1") and on_keys.contains("F1") and on_pad.contains("from the pause menu"), "pad help: the controller's card does not send you to F1")
+	var on_pad: Dictionary = lines.call("xbox")
+	var on_keys: Dictionary = lines.call("kbd")
+	_ok(not str(on_pad["text"]).contains("F1") and str(on_keys["text"]).contains("F1") and str(on_pad["text"]).contains("from the pause menu"), "pad help: the controller's card does not send you to F1")
+	_ok(int(on_pad["launch"]) == 1 and int(on_keys["launch"]) == 0, "pad help: the launch line shows its button on the controller's card (%d, %d)" % [on_pad["launch"], on_keys["launch"]])
+	hud.lan_link = null
 	hud.queue_free()
 	await process_frame
 	UiPrefs.set_value("pad_family", "")

@@ -335,6 +335,12 @@ var _touch_used_loaded := false
 var _howto_page := 0
 var _howto_swap := false              # pad_help: the card shows the other kind of controls (Y, or Tab), until it is closed
 var _howto_shown := "kbd"            # the family the card was last laid out for: what a swap turns over
+var _last_press := ""                # pad_help: "pad" or "kbd", the last thing pressed on this PC ("" until something is)
+var _last_pad := ""                  # ... and the family of the last pad pressed
+var _howto_hand := ""                # ... and the kind in use when the card was last asked: the other device being used ends a swap
+var pc_last: Callable = Callable()   # the host's: what was last used on this PC as the input hub has it ("kbd", a pad family, or "" for nothing yet)
+var pad_names: Dictionary = {}       # the check's stand-in for the system's pad names, by device id
+var pad_list = null                  # ... and for the list of connected pads
 var _howto_ids := PackedStringArray()   # the card's pages as last laid out: at the largest text a tall page is more than one (UiHowto._paged)
 var _howto_scroll := 0                # the third-party licences page: the first visible line
 var _howto_scroll_f := 0.0            # ... and the fractional part while a finger or the wheel drags
@@ -738,7 +744,7 @@ func _advance(dt: float) -> void:
 	for pm in hub.models:
 		pm.beat_steady = bool(opts["reduce_flashing"])   # Reduce flashing: the beat ring holds steady for the whole struggle (RL-248)
 		if hub.t_now <= 0.0:   # the sim reads each person's push mode from the setup at the start of a match, so the teaching does too: it follows the option until the match clock starts, then holds (an Options change mid-match is next match's)
-			pm.push_mode = str(opts["struggle_push_p2" if pm.slot == 1 else "struggle_push"]) if UiData.feature("right_hand") else "face"   # struggle_teach: each person's own push mode (with the right-hand attacks off there is no stick push: the face buttons)
+			pm.push_mode = str(opts["struggle_push_p2" if SimInputData.pref_slot(pm.slot) == 1 else "struggle_push"]) if UiData.feature("right_hand") else "face"   # struggle_teach: each person's own push mode (with the right-hand attacks off there is no stick push: the face buttons)
 	_t += dt
 	_dt = dt
 	_report_step(dt)
@@ -1365,7 +1371,7 @@ func _update_layers() -> void:
 	_l_tele.update_sig(UiReads.telegraph_sig(hub, bool(opts["show_prompts"]), reduced))
 	_l_hint.update_sig(UiReads.hint_sig(hub))
 	_update_caption()
-	_l_howto.update_sig(UiHowto.sig(layout.vp, _howto_page, _card_device(), _howto_slot(), bool(opts["touch_ui"]), dp, layout.s, _howto_preset() + str(opts["glyph_style"]) + (_set_device if UiData.feature("pad_help") else "") + "|%d|%d|%d|%d|%s" % [_howto_tab, _howto_held(), UiStance.live_bits(), _howto_scroll, _howto_first]) if _howto_open else null)
+	_l_howto.update_sig(UiHowto.sig(layout.vp, _howto_page, _card_device(), _howto_slot(), bool(opts["touch_ui"]), dp, layout.s, _howto_preset() + str(opts["glyph_style"]) + (_pc_device() if _howto_open and UiData.feature("pad_help") else "") + "|%d|%d|%d|%d|%s" % [_howto_tab, _howto_held(), UiStance.live_bits(), _howto_scroll, _howto_first]) if _howto_open else null)
 
 	_l_pmenu.update_sig(UiPause.sig(pause_menu_plan()) if _pm_open else null)
 	_turn_step()
@@ -1750,6 +1756,8 @@ func show_howto(first_run: bool = false, page: int = 0, buttons: bool = false) -
 	_howto_tab = -1
 	_howto_ids = PackedStringArray()
 	_howto_swap = false
+	_howto_hand = ""
+	_howto_shown = ""
 	var raw: Array = UiHowto.pages_for(first_run)   # the first run shows the gameplay pages only
 	if not raw.is_empty() and not hub.models.is_empty():
 		howto_plan()   # `page` counts the pages as written: open on the first part of that one
@@ -1910,18 +1918,19 @@ func _howto_slot() -> int:
 	return 0
 
 
-## pad_help: the family of a pad that is in use here or was ever used on this PC, "" for none. A seat only learns its device once a match runs, so the
-## menu's card goes by this.
+## pad_help: the family of a pad that was used on this PC, or else of one that is connected; "" for none. A seat only learns its device once a match runs, so
+## the menu's card goes by this until something is pressed.
 func _pad_memory() -> String:
 	var kept: String = str(UiPrefs.get_value("pad_family", ""))
 	if kept != "":
 		return kept
-	return "xbox" if _set_device == "pad" else ""
+	var there: Array = pad_list if pad_list != null else Input.get_connected_joypads()
+	return "" if there.is_empty() else _family_of(int(there[0]))
 
 
 ## pad_help: the family a pad's name gives (as the host names the seats' pads: render/core/main.gd pad_family).
-static func _family_of(device: int) -> String:
-	var n: String = Input.get_joy_name(device).to_lower()
+func _family_of(device: int) -> String:
+	var n: String = str(pad_names[device] if pad_names.has(device) else Input.get_joy_name(device)).to_lower()
 	if n.contains("xbox") or n.contains("xinput"):
 		return "xbox"
 	if n.contains("playstation") or n.contains("dualsense") or n.contains("dualshock") or n.contains("sony") or n.contains("ps4") or n.contains("ps5"):
@@ -1933,31 +1942,62 @@ static func _family_of(device: int) -> String:
 	return "generic"
 
 
-## The family How to play shows. With pad_help the controller comes first wherever a pad is in use or ever was, and Y (or Tab) swaps to the other kind.
+## pad_help: what this HUD heard pressed. It stands in for the hub where no host hands it over, and keeps the pad this PC has had. A resting or drifting stick
+## presses nothing.
+func _hear(event: InputEvent) -> void:
+	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		_last_press = "pad"
+		_last_pad = _family_of(event.device)
+		if str(UiPrefs.get_value("pad_family", "")) != _last_pad:
+			UiPrefs.set_value("pad_family", _last_pad)
+	elif (event is InputEventKey and event.pressed and not event.echo) or (event is InputEventMouseButton and event.pressed):
+		_last_press = "kbd"
+
+
+## pad_help: what this PC's one player is using ("kbd" or a pad family), asked in this one place. The word is the input hub's (the last thing used on this PC,
+## menus included), as the host hands it over (`pc_last`); with no host to ask, the last press this HUD heard. With nothing used yet, the hub's own seat for
+## this PC (set_device), then the pad this PC has or had.
+func _pc_device() -> String:
+	var said := ""
+	if pc_last.is_valid():
+		said = str(pc_last.call())
+	elif _last_press != "":
+		said = "kbd" if _last_press == "kbd" else _last_pad
+	if said != "":
+		return said
+	var seat: String = _howto_device()
+	if seat != "kbd":
+		return seat
+	var kept: String = _pad_memory()
+	return kept if kept != "" else "kbd"
+
+
+## The family How to play shows: what this PC's player is using, and Y (or Tab) turns it over to the other kind until the other device is used.
 func _card_device() -> String:
 	var own: String = _howto_device()
-	if not UiData.feature("pad_help") or own == "touch" or bool(opts["touch_ui"]):
+	if not _howto_open or not UiData.feature("pad_help") or own == "touch" or bool(opts["touch_ui"]):
 		return own
-	var pad: String = own if own != "kbd" else _pad_memory()
-	var show_pad: bool = pad != ""
-	if _howto_swap:
-		show_pad = not show_pad
-	if not show_pad:
+	var held: String = _pc_device()
+	var hand: String = "kbd" if held == "kbd" else "pad"
+	if hand != _howto_hand:
+		_howto_hand = hand
+		_howto_swap = false
+	if (hand == "pad") == _howto_swap:
 		return "kbd"
-	return pad if pad != "" else "xbox"
+	if hand == "pad":
+		return held
+	var kept: String = _pad_memory()
+	return kept if kept != "" else "xbox"
 
 
-## pad_help: swap the card between the controller's words and the keyboard's, on the page being read.
+## pad_help: swap the card between the controller's words and the keyboard's: the other kind from what was on screen when the press arrived.
 func _howto_swap_kind() -> void:
 	if not UiData.feature("pad_help") or bool(opts["touch_ui"]) or _howto_device() == "touch":
 		return
-	var want_pad: bool = _howto_shown == "kbd"   # the other kind from what is on screen, even if this very press is what made the pad "in use"
-	var pad_known: bool = _howto_device() != "kbd" or _pad_memory() != ""
-	var id: String = _howto_ids[_howto_page] if _howto_page < _howto_ids.size() else ""
-	_howto_swap = pad_known != want_pad
+	var want_pad: bool = _howto_shown == "kbd"
+	_card_device()   # takes in the press itself first, so that it does not end the swap it asks for
+	_howto_swap = (_howto_hand == "pad") != want_pad
 	howto_plan()
-	var at: int = _howto_ids.find(id)
-	_howto_page = at if at >= 0 else clampi(_howto_page, 0, maxi(_howto_ids.size() - 1, 0))
 	_howto_scroll = 0
 	_howto_scroll_f = 0.0
 	_l_howto.invalidate()
@@ -1998,13 +2038,23 @@ func _howto_preset() -> String:
 
 
 func howto_plan() -> Dictionary:
+	var device: String = _card_device()
+	var was_id: String = ""   # pad_help: the card changed kind, and its pages may be cut differently: stay on the page being read
+	if UiData.feature("pad_help") and _howto_open and device != _howto_shown and _howto_page < _howto_ids.size():
+		was_id = _howto_ids[_howto_page]
 	var extra: Dictionary = _howto_extra()
 	if UiData.feature("pad_help") and not bool(opts["touch_ui"]) and _howto_device() != "touch":
-		extra["hand"] = "pad" if _set_device == "pad" else "kbd"   # what is being held, for the card's buttons
+		var held: String = _pc_device()
+		extra["hand"] = "pad" if held != "kbd" else "kbd"   # what is being held, for the card's buttons
+		extra["hand_family"] = held
 		extra["swap_word"] = UiData.t("prompt.menu_kb" if _card_device() != "kbd" else "prompt.menu_pad")   # the other kind, a press away
-	var out: Dictionary = UiHowto.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), _howto_page, _card_device(), _howto_slot(), _howto_preset(), str(opts["glyph_style"]), extra)
+	var out: Dictionary = UiHowto.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), _howto_page, device, _howto_slot(), _howto_preset(), str(opts["glyph_style"]), extra)
 	_howto_ids = out["ids"]
-	_howto_shown = _card_device()
+	_howto_shown = device
+	var at: int = _howto_ids.find(was_id) if was_id != "" else -1
+	if at >= 0 and at != _howto_page:
+		_howto_page = at
+		return howto_plan()
 	return out
 
 
@@ -2132,9 +2182,6 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not _howto_open:
 		return
-	if UiData.feature("pad_help") and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton) and event.is_pressed():
-		_set_device = "pad" if event is InputEventJoypadButton else "kbd"
-		_l_howto.invalidate()
 	if event is InputEventKey:
 		if event.pressed and not event.echo:
 			match event.keycode:
@@ -4924,7 +4971,7 @@ func follow_auto_target(slot: int, on: bool) -> void:
 	_auto_seen[slot] = on
 	if was == null or on == was:
 		return
-	var key: String = "auto_target" if slot == 0 else "auto_target_p2"
+	var key: String = "auto_target" if SimInputData.pref_slot(slot) == 0 else "auto_target_p2"
 	if opts.has(key) and bool(opts[key]) == on:
 		return
 	opts[key] = on
@@ -6470,7 +6517,7 @@ func panel_floor_y() -> float:
 func _kbd_humans() -> int:
 	var n := 0
 	for m in hub.models:
-		if not m.ai and (m.device == "" or m.device == "kbd"):
+		if not m.ai and (m.device == "" or m.device == "kbd") and not (SimInputData.net_seat_on() and _remote(m.slot)):   # the other PC's keyboard shares nothing here
 			n += 1
 	return n
 
@@ -6632,10 +6679,8 @@ func _touch_button_at(pos: Vector2) -> String:
 ## Watches the fingers on the touch buttons, only to draw them (the sim's own touch layer still owns the input): the press shows on the frame it lands.
 func _input(event: InputEvent) -> void:
 	_report_input(event)
-	if event is InputEventJoypadButton and event.pressed and UiData.feature("pad_help"):
-		var family: String = _family_of(event.device)
-		if str(UiPrefs.get_value("pad_family", "")) != family:
-			UiPrefs.set_value("pad_family", family)
+	if UiData.feature("pad_help"):
+		_hear(event)
 	if _fb_open:
 		if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and not unplug_waiting():   # a dropped controller's first press back is the host's
 			if _fb_pad_input(event):

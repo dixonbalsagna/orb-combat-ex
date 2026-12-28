@@ -957,6 +957,15 @@
           "to": "Hold: push the strike stick out to charge a strike and let it go to throw. Toggle: flick to strike. Keep it pushed to charge; push again to throw."
         }
       ]
+    },
+    {
+      "id": "net_seat",
+      "what": "in a network match, whatever you last used (pad or keyboard) drives your fighter, with no joining, and you play with the settings you set as player one, also when you are the second fighter",
+      "owner": "Controls (docs/controls/pending/net-seat)",
+      "file": "data/input/timing.json",
+      "path": ["switches", "netSeat"],
+      "from": false,
+      "to": true
     }
   ]
 }

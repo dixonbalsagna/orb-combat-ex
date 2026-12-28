@@ -90,6 +90,8 @@ var adoptFn: Callable           # (seed, ai, setup) -> void: the game's own matc
 var auraFn: Callable            # () -> Dictionary: this PC's player's aura, cleaned (NetLanLink: UI's UiAura), sent in every hello of this link (NP-02)
 var auraCleanFn: Callable       # (Variant) -> Dictionary: makes whatever the friend sent a look that can be worn (UiAura.clean); without one, nothing they sent is used
 var buildProgressFn: Callable   # () -> float: how far the game's build of a match has got, 0 to 1, or -1 when it can't say (NetLanLink; the planet's load)
+var perfFn: Callable            # () -> Dictionary: the game's frame times for a saved file (docs/perf/report-frames-spec.md), copies of its arrays; {} when it keeps none (NetLanLink)
+var _atCounts: Vector2i = Vector2i.ZERO   # frameCounts' totals at its last call: ticks run again, ticks held back
 var buildingFn: Callable        # () -> bool: the game is still building the match adoptFn started (its planet loads over frames; NetLanLink). The match key and the world are
                                 # taken, and a rematch's link opened, once it says false; none: adoptFn builds at once
 var openFn: Callable            # (host: bool, addr: String) -> NetTransport, null if it can't open: a check's in-memory link (lan_cards_check); none: ENet on the port
@@ -1376,7 +1378,20 @@ func _rematchOpen() -> void:
 	_noticeMs = -1.0
 	_lastTickAt = -1.0
 	marks = []
+	slowFrames = []   # each match's file holds its own slow frames, not the last one's
 	_note("rematch %d%s%s" % [rematches, ", the same start" if _sameStart else "", ", fighters swapped" if swapped else ""])
+
+
+## For the game's frame rows (docs/perf/report-frames-spec.md: tick, rerun, held), once a frame: the match's tick, and since the last call the past ticks run
+## again and the times a tick was held for the other PC. A value: nothing is made on the heap in play.
+func frameCounts() -> Vector3i:
+	if net == null or net.session == null:
+		return Vector3i(-1, 0, 0)
+	var rerun: int = net.session.resimTicks
+	var held: int = net.waits + net.session.stalls
+	var out := Vector3i(net.session.frame, maxi(0, rerun - _atCounts.x), maxi(0, held - _atCounts.y))   # a new match counts from nought again
+	_atCounts = Vector2i(rerun, held)
+	return out
 
 
 func holdForWarning() -> void:
@@ -1508,6 +1523,9 @@ func save(reason: String) -> String:
 		"net": {"delay": sess.delay, "rollbacks": sess.rollbacks, "deepest": sess.maxDepth, "checksMatched": sess.checksMatched, "rttMs": net.rttMs(), "rejected": net.rejected, "droppedAt": droppedAt},
 		"replay": rp,
 	}
+	var perf: Dictionary = perfFn.call() if perfFn.is_valid() else {}
+	if not perf.is_empty():
+		doc["perf"] = perf
 	var dir: String = saveDir if saveDir != "" else savedDir()
 	DirAccess.make_dir_recursive_absolute(dir)
 	var stamp: String = Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")

@@ -167,11 +167,12 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 		ids.append(str((pg as Dictionary).get("id", "")))
 	var out: Dictionary = _layout(card, cs, tm, touch, page, pi, n, device, slot, data, preset, style, ex_final)
 	out["hand"] = str(extra.get("hand", ""))
+	out["hand_family"] = str(extra.get("hand_family", "xbox"))   # an unrecognized pad gets our diamonds, not letters (RL-555)
 	out["swap"] = Rect2()
 	var word: String = str(extra.get("swap_word", ""))
 	if word != "" and not touch:   # pad_help: the other kind of controls, on the small top line, left of the close button
 		var gh: float = UiText.height(int(out["fs_small"])) * 1.2
-		var entries: Array = UiRail.hint_entries("xbox" if str(out["hand"]) == "pad" else "kbd", style, [["swap", word]], gh, int(out["fs_small"]))
+		var entries: Array = UiRail.hint_entries(str(out["hand_family"]) if str(out["hand"]) == "pad" else "kbd", style, [["swap", word]], gh, int(out["fs_small"]))
 		var sw: float = float(entries[0]["w"])
 		out["swap"] = Rect2((out["close"] as Rect2).position.x - float(out["pad"]) - sw, (out["inner"] as Rect2).position.y, sw, gh)
 		out["swap_entries"] = entries
@@ -400,10 +401,15 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			heights[col] = float(heights[col]) + ha + item_gap
 		else:
 			var plain: bool = icon_name == "" or icon_name.begins_with("about_") or icon_name.begins_with("first_run_") or icon_name.begins_with("three_") or icon_name == "launch_info"   # a text-only paragraph (the About page): no icon, the whole column
+			var buttons: Array = _line_buttons(it, device, slot, style, preset) if not touch else []
+			if not buttons.is_empty():
+				plain = false
 			var tx: float = x if plain else x + isz + gap * 0.8
 			var st: String = str(it.get("stance", ""))
 			var lines_i: PackedStringArray = UiText.wrap(text, fs_body, maxf(colw - (tx - x) - (name_w if st != "" else 0.0), 20.0))
 			var hi: float = (float(lines_i.size()) * lh if plain else maxf(isz, float(lines_i.size()) * lh)) + 2.0
+			hi = maxf(hi, float(buttons.size()) * isz * 0.86 + 2.0)
+			rec["buttons"] = buttons
 			rec["rect"] = Rect2(x, y, colw, hi)
 			rec["kind"] = "icon"
 			rec["plain"] = plain
@@ -441,6 +447,21 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 	return {"need_h": need_h, "card": card, "inner": inner, "body": body, "close": close, "back": back, "next": nxt, "dots": dots, "dot_r": dot_r, "items": placed, "cs": cs, "fits": fits,
 		"fs_title": fs_title, "fs_body": fs_body, "fs_small": fs_small, "lh": lh, "btn_h": btn_h, "pad": pad, "title_text": title_text, "kicker": kicker,
 		"title_h": title_h, "tallest": tallest, "is_last": pi >= n - 1, "is_first": pi <= 0, "cols": cols, "stances": st, "licences": lic}
+
+
+## pad_help: the pad's buttons for the moves a line names (the line's `pad_acts`), a group each; none on a keyboard's card, or for a move this layout does not bind.
+static func _line_buttons(it: Dictionary, device: String, slot: int, style: String, preset: String) -> Array:
+	var out: Array = []
+	if device == "kbd" or device == "touch" or not UiData.feature("pad_help"):
+		return out
+	for a in it.get("pad_acts", []):
+		if str(a) == "strike" and not UiData.feature("right_hand"):
+			continue
+		if UiGlyphs.bound(preset, str(a), slot):
+			var group: Array = UiGlyphs.specs_for(str(a), device, slot, style, preset)
+			if not group.is_empty():
+				out.append(group)
+	return out
 
 
 ## The scrolling area of the third-party licences page, under its intro line: {rect, rows, lh, fits, tallest, total, top, max, lines, bar, thumb, fs}.
@@ -676,7 +697,17 @@ static func draw(ci: CanvasItem, p: Dictionary, device: String, slot: int, style
 					UiText.draw(ci, ln, Vector2(rec["label_x"], ly), fs_body, ink, -1)
 					ly += lh
 			_:
-				if not bool(rec.get("plain", false)):
+				var buttons: Array = rec.get("buttons", [])
+				for bi in range(buttons.size()):   # the move's buttons, one under the other, where the icon was
+					var bh: float = float(rec["isz"]) * 0.78
+					var group: Array = buttons[bi]
+					var bw: float = 0.0
+					for sp in group:
+						bw += UiGlyphs.width_spec(sp, bh)
+					var bx: float = (rec["icon_c"] as Vector2).x - bw * 0.5
+					for sp in group:
+						bx += UiGlyphs.draw_spec(ci, sp, Vector2(bx, (rec["icon_c"] as Vector2).y + float(bi) * float(rec["isz"]) * 0.86), bh, 1.0, true)
+				if not bool(rec.get("plain", false)) and buttons.is_empty():
 					_icon(ci, str(it.get("icon", "")), rec["icon_c"], rec["isz"], float(p["cs"]))
 				var ty: float = r.position.y + UiText.ascent(fs_body) + (lh - UiText.height(fs_body)) * 0.5
 				if rec["stance"] != "":
@@ -710,11 +741,11 @@ static func draw(ci: CanvasItem, p: Dictionary, device: String, slot: int, style
 	_button(ci, nxt, str(b.get("done", "GOT IT")) if p["is_last"] else str(b.get("next", "NEXT")), fs_body, true)
 	if pad_hand:   # the pad's buttons beside the card's: A next, D-pad left back, B close
 		var gh2: float = nxt.size.y * 0.55
-		var a_spec: Dictionary = UiGlyphs.spec_control("pad:south", "xbox", style)
+		var a_spec: Dictionary = UiGlyphs.spec_control("pad:south", str(p["hand_family"]), style)
 		UiGlyphs.draw_spec(ci, a_spec, Vector2(nxt.position.x - UiGlyphs.width_spec(a_spec, gh2) - 6.0, nxt.get_center().y), gh2, 1.0, true)
 		if not p["is_first"]:
 			UiGlyphs.draw_spec(ci, {"kind": "dpad", "dir": "left", "label": ""}, Vector2(back.end.x + 6.0, back.get_center().y), gh2, 1.0, true)
-		var b_spec: Dictionary = UiGlyphs.spec_control("pad:east", "xbox", style)
+		var b_spec: Dictionary = UiGlyphs.spec_control("pad:east", str(p["hand_family"]), style)
 		var gh3: float = close.size.y * 0.5
 		UiGlyphs.draw_spec(ci, b_spec, Vector2(close.position.x - gh3 * 0.4, close.end.y), gh3, 1.0, true)
 	var dots: Array = p["dots"]

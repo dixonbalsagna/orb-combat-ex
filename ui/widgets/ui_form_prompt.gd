@@ -33,7 +33,7 @@ static func full_wanted(m: UiFighterModel) -> bool:
 
 ## The words under "FULL CHARGE", longest first: how this player lets go (a hold, or a second push or press), and what goes (a blow or a beam).
 static func full_tails(m: UiFighterModel, o: Dictionary) -> Array:
-	var toggled: bool = str(o.get("strike_style_p2" if m.slot == 1 else "strike_style", "hold")) == "toggle"
+	var toggled: bool = str(o.get("strike_style_p2" if SimInputData.pref_slot(m.slot) == 1 else "strike_style", "hold")) == "toggle"
 	var how: String = "" if not toggled else ("_keys" if UiKeyWords.is_keys(m.device) else "_push")
 	var what: String = "prompt.full_fire" if m.cstage_beam else "prompt.full_strike"
 	return [UiData.t(what + how), UiData.t("prompt.full_go" + how)]
@@ -72,7 +72,7 @@ static func plan(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) -> Dic
 	var gw: float = 0.0 if touch else UiGlyphs.width(action, m.device, m.slot, gh, style, preset)
 	var word: String = UiData.t("prompt.full_charge" if full else "prompt.transform")
 	var tw1: float = UiText.width(word, fs1)
-	var toggled: bool = str(o.get("transform_style_p2" if m.slot == 1 else "transform_style", "hold")) == "toggle"
+	var toggled: bool = str(o.get("transform_style_p2" if SimInputData.pref_slot(m.slot) == 1 else "transform_style", "hold")) == "toggle"
 	var verb: String = UiData.t("prompt.form_tap" if touch else ("prompt.form_press" if toggled else "prompt.form_hold"))
 	var line1_w: float = (gw + gap if gw > 0.0 else 0.0) + tw1
 	var tail: String = ""

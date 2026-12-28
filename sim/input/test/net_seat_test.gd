@@ -8,6 +8,10 @@ extends SceneTree
 ## `_lanStart` is render/core/main.gd's lan_start as far as the hub sees it: its own choice (the first pad listed, else the
 ## keyboard), then set_net_seat. "A menu press" is what main does while a card is open: it only tells the hub (note_input), so a
 ## press there moves no fighter. (note_pad, note_key: what main's note_input turns an event into.)
+##
+## The settings rows set player one's one way and player two's another, then ask what the seat plays with. On the host the seat is
+## slot 0, which is player one's anyway, so most of those rows pass with the switch off too: the joiner's are the negative control.
+# horde-default: starts no match; it names NetLan only to move the hub's seat
 
 var fails: int = 0
 var checks: int = 0
@@ -35,8 +39,14 @@ func _init() -> void:
 		_remoteSeat(seat)
 		_leaveAndJoin(seat)
 		_trade(seat)
+		_ownSettings(seat)
+		_ownPadBuilt(seat)
+		_ownRemap(seat)
+		_ownRumble(seat)
+		_ownClicks(seat)
 	where = ""
 	_localKeepsJoining()
+	_localKeepsItsOwn()
 	SimInputData.netSeatForce = -1
 	print("net_seat_test: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -237,3 +247,149 @@ func _localKeepsJoining() -> void:
 	_tap(hub, 3, "south")
 	_tap(hub, 8, "south")
 	ok(int(hub.slot_pad[0]) == 3 and int(hub.slot_pad[1]) == 8 and hub.take_joins() == [1], "a match on one PC: the second pad's button still makes player two (%d, %d)" % [int(hub.slot_pad[0]), int(hub.slot_pad[1])])
+
+
+## Player one's settings one way, player two's the other.
+func _twoSets(hub: SimInputHub) -> void:
+	hub.set_pad_preset("arena", 0)
+	hub.set_pad_preset("simple-pad", 1)
+	for a in ["guard", "dodge", "power", "transform"]:
+		hub.set_hold_style(a, "toggle", 0)
+		hub.set_hold_style(a, "hold", 1)
+	hub.set_latch_charge(true, 0)
+	hub.set_latch_charge(false, 1)
+	hub.set_charges_off(true, 0)
+	hub.set_charges_off(false, 1)
+	hub.set_strike_style("toggle", 0)
+	hub.set_strike_style("hold", 1)
+	hub.set_brace_style("press", 0)
+	hub.set_brace_style("flick", 1)
+	hub.set_mode_style("toggle", 0)
+	hub.set_mode_style("hold", 1)
+	hub.set_stance_oneshot("on", 0)
+	hub.set_stance_oneshot("off", 1)
+	hub.set_mirror("on", 0)
+	hub.set_mirror("off", 1)
+	hub.set_auto_target(false, 0)
+	hub.set_auto_target(true, 1)
+
+
+## What the seat plays with is what was set for the only player, player one.
+func _ownSettings(seat: int) -> void:
+	var hub := _pc()
+	_twoSets(hub)
+	_lanStart(hub, seat, [3])
+	ok(hub.pad_preset_of(seat) == "arena", "the seat's layout is player one's (%s)" % hub.pad_preset_of(seat))
+	ok(hub.hold_style_of("guard", seat) == "toggle" and hub.hold_style_of("transform", seat) == "toggle", "... and the hold-or-toggle choices")
+	ok(hub.latch_charge_of(seat) and hub.charges_off_of(seat), "... and latched charge and charges off")
+	ok(hub.strike_style_of(seat) == "toggle" and hub.brace_style_of(seat) == "press" and hub.mode_style_of(seat) == "toggle", "... and the strike, brace and energy styles")
+	ok(hub.stance_oneshot_of(seat) and hub.mirror_on(seat) and not hub.auto_target_of(seat), "... and the stance tap, the D-pad mirror and auto-target")
+	ok(SimInputData.pref_slot(seat) == 0 and SimInputData.pref_slot(1 - seat) == 1 - seat, "... and UI, asking whose settings a slot plays with, is told the same")
+	hub.set_net_seat(-1)
+	ok(SimInputData.pref_slot(seat) == seat, "after the match every slot reads its own again")
+	hub = _pc()
+	hub.set_mirror("auto", -1)
+	hub.note_stick_option(0, false)   # "Controller has a second stick" turned off before any pad was in hand
+	_lanStart(hub, seat, [3])
+	ok(hub.mirror_on(seat), "the one player's own \"no second stick\" holds for whatever pad they use")
+
+
+## The pad the seat plays is built from player one's settings, at the start and on a change from the pause menu.
+func _ownPadBuilt(seat: int) -> void:
+	var hub := _pc()
+	hub.set_hand_layout("swapped", 0)
+	hub.set_hand_layout("standard", 1)
+	_lanStart(hub, seat, [3])
+	ok(_stickIn(hub, seat, 3, "rx") and not _stickIn(hub, seat, 3, "lx"), "player one is left-handed: the right stick moves this PC's fighter, and the left doesn't")
+	hub.set_hand_layout("standard", 0)   # changed in the pause menu
+	ok(_stickIn(hub, seat, 3, "lx") and not _stickIn(hub, seat, 3, "rx"), "... changed back mid-match, the left stick moves again")
+	hub.set_hand_layout("swapped", 0)
+	ok(_stickIn(hub, seat, 3, "rx"), "... and swapped again mid-match")
+
+
+func _stickIn(hub: SimInputHub, slot: int, dev: int, axis: String) -> bool:
+	hub.note_pad(dev, axis, 1.0)
+	hub.pad_stick(dev, 1.0 if axis == "lx" else 0.0, 0.0)
+	hub.pad_stick_right(dev, 1.0 if axis == "rx" else 0.0, 0.0)
+	var moved: bool = _read(hub, slot).mx > 0.5
+	hub.note_pad(dev, axis, 0.0)
+	hub.pad_stick(dev, 0.0, 0.0)
+	hub.pad_stick_right(dev, 0.0, 0.0)
+	_read(hub, slot)
+	return moved
+
+
+## The keyboard remap is the one saved for player one.
+func _ownRemap(seat: int) -> void:
+	var keys: Array = ["kb:KeyT", "kb:KeyF", "kb:KeyG", "kb:KeyV"]   # up, left, down, right: keys the layout doesn't use
+	SimInputData.clear_overrides()
+	var kb: Dictionary = SimInputData.preset("kb-solo")
+	var res: Dictionary = SimInputRemap.rebind(kb, "move", null, 0, keys)
+	ok(bool(res["ok"]), "(set-up: player one's movement can be put on T F G V: %s)" % str(res.get("reason", res.get("conflict", ""))))
+	if not bool(res["ok"]):
+		return
+	SimInputData.set_overrides("kb-solo", SimInputRemap.diff(kb, res["preset"]), 0)
+	var hub := _pc()
+	_lanStart(hub, seat, [])
+	hub.note_key()
+	hub.key("KeyV", true)
+	var moved: bool = _read(hub, seat).mx > 0.5
+	hub.key("KeyV", false)
+	_read(hub, seat)
+	ok(moved, "player one's remapped movement keys move this PC's fighter")
+	SimInputData.clear_overrides()
+
+
+func _ownRumble(seat: int) -> void:
+	SimHaptics.set_tap_level(0, "off")
+	SimHaptics.set_tap_level(1, "strong")
+	SimHaptics.set_skid_liked(0, "ticks")
+	SimHaptics.set_skid_liked(1, "off")
+	var hub := _pc()
+	_lanStart(hub, seat, [3])
+	ok(SimHaptics.tap_level(seat) == "off", "the Target tap rumble is player one's choice (%s)" % SimHaptics.tap_level(seat))
+	ok(SimHaptics.skid_pick(seat) == "ticks", "... and the slide rumble (%s)" % SimHaptics.skid_pick(seat))
+	hub.set_net_seat(-1)
+	SimHaptics.set_tap_level(-1, "medium")
+	SimHaptics.set_skid_liked(0, "")
+	SimHaptics.set_skid_liked(1, "")
+
+
+## Both stick clicks flip the one player's auto-target, the one the settings row shows.
+func _ownClicks(seat: int) -> void:
+	var sw: Dictionary = SimInputData.timing.get("switches", {})
+	var was: Dictionary = sw.duplicate()
+	sw["rightStick"] = true
+	sw["targetClicks"] = true
+	SimInputData.invalidate()
+	var hub := _pc()
+	_lanStart(hub, seat, [3])
+	hub.set_target_clicks_live(true)
+	_stickMoves(hub, seat, 3)
+	for down in [true, false]:
+		hub.pad_button(3, "l3", down)
+		hub.pad_button(3, "r3", down)
+		_read(hub, seat)
+	ok(not hub.auto_target_of(seat), "both clicks turn auto-target off for this PC's player")
+	hub.set_net_seat(-1)
+	ok(not hub.auto_target_of(0) and (seat == 0 or hub.auto_target_of(1)), "... and it is player one's setting that changed, not player two's")
+	SimInputData.timing["switches"] = was
+	SimInputData.invalidate()
+
+
+## A pad built under the network seat's settings is built afresh for a local player two.
+func _localKeepsItsOwn() -> void:
+	var hub := _pc()
+	hub.set_hand_layout("swapped", 0)
+	hub.set_hand_layout("standard", 1)
+	_lanStart(hub, 1, [3])
+	ok(_stickIn(hub, 1, 3, "rx"), "(set-up: the joiner plays player one's left-handed layout)")
+	hub.set_net_seat(-1)
+	hub.set_humans(false, false)
+	hub.set_humans(true, false)
+	_tap(hub, 8, "south")   # player one
+	_tap(hub, 3, "south")   # player two, on the pad that was the network seat's
+	hub.take_joins()
+	hub.set_humans(true, true)
+	hub.release_all()
+	ok(int(hub.slot_pad[1]) == 3 and _stickIn(hub, 1, 3, "lx") and not _stickIn(hub, 1, 3, "rx"), "on one PC again, player two's pad has player two's layout (%d)" % int(hub.slot_pad[1]))

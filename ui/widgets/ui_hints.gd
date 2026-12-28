@@ -199,7 +199,7 @@ static func preset_id(m: UiFighterModel, o: Dictionary) -> String:
 		if int(o.get("kbd_humans", o.get("humans", 1))) >= 2:
 			return "kb-shared-p%d" % (clampi(m.slot, 0, 1) + 1)
 		return "kb-solo"
-	if m.slot == 1 and o.has("pad_preset_p2"):
+	if SimInputData.pref_slot(m.slot) == 1 and o.has("pad_preset_p2"):
 		return str(o["pad_preset_p2"])
 	return str(o.get("pad_preset", "arena"))
 
@@ -277,9 +277,9 @@ const STYLE_OPTION := {"guard": "guard_style", "dodge": "manoeuvre_style", "powe
 static func styles(m: UiFighterModel, o: Dictionary) -> Dictionary:
 	var out := {}
 	for a in STYLE_OPTION:
-		out[a] = str(o.get(str(STYLE_OPTION[a]) + ("_p2" if m.slot == 1 else ""), "hold"))
+		out[a] = str(o.get(str(STYLE_OPTION[a]) + ("_p2" if SimInputData.pref_slot(m.slot) == 1 else ""), "hold"))
 	if UiData.feature("right_hand"):   # the right-hand attacks' styles, read only while Controls' switch is on: strike style, and whether this player strikes with the D-pad (dpad_mirror, or a pad with no second stick)
-		var sfx: String = "_p2" if m.slot == 1 else ""
+		var sfx: String = "_p2" if SimInputData.pref_slot(m.slot) == 1 else ""
 		out["strike"] = str(o.get("strike_style" + sfx, "hold"))
 		var mir: String = str(o.get("dpad_mirror" + sfx, "auto"))
 		var on_pad: bool = m.device != "" and m.device != "kbd"   # the D-pad mirror is for a controller
@@ -405,7 +405,7 @@ static func _act0(r: Dictionary) -> String:
 
 ## The player's own energy style ("hold" or "toggle"): player one's option, or player two's.
 static func energy_style(m: UiFighterModel, o: Dictionary) -> String:
-	return str(o.get("energy_style_p2" if m.slot == 1 else "energy_style", "hold"))
+	return str(o.get("energy_style_p2" if SimInputData.pref_slot(m.slot) == 1 else "energy_style", "hold"))
 
 
 ## The glyph specs of one row, flat: each action's binding in the layout, a power group (Power then its face buttons) joined by a plus.

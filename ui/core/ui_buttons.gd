@@ -75,7 +75,7 @@ static func pick(row: Dictionary, in_fight: String) -> Dictionary:
 
 ## This player's value of a setting (player two has his own).
 static func value(o: Dictionary, id: String, slot: int):
-	if slot == 1 and o.has(id + "_p2"):
+	if SimInputData.pref_slot(slot) == 1 and o.has(id + "_p2"):
 		return o[id + "_p2"]
 	if o.has(id):
 		return o[id]

@@ -566,8 +566,21 @@ func _stick(p: PC, dev: int, x: float) -> void:
 	p.main._input(e)
 
 
+## Start on `dev`: the pause menu opens, then the match goes on. It did even on the pad that moved nobody.
+func _pauses(p: PC, dev: int) -> bool:
+	_press(p, dev, JOY_BUTTON_START)
+	changed()
+	await frames(30)
+	var up: bool = p.hud.is_pause_menu_open()
+	p.hud.toggle_pause_menu()
+	changed()
+	await frames(60)
+	return up
+
+
 ## Push `dev`'s left stick on p: true when p's fighter gets it on the OTHER PC. The link carries p's own seat and no other, so a
-## pad the hub gave the far seat never arrives.
+## pad the hub gave the far seat never arrives. When nothing arrives it prints what did: the neutral word alone is what the dead
+## controller of 27 December left on record.
 func _arrives(p: PC, dev: int, x: float) -> bool:
 	var other: PC = pc[1 - p.index]
 	var from: int = sess(other).frame
@@ -577,10 +590,14 @@ func _arrives(p: PC, dev: int, x: float) -> bool:
 	var slot: int = p.link.lan.hubSlot
 	var s: NetSession = sess(other)
 	var got: bool = false
+	var words: Dictionary = {}
 	for t in range(from, s.frame):
-		if s.hasInput(slot, t) and absf(NetSession.intentOf(s.confirmedInput(slot, t)).mx) > 0.5:
-			got = true
-			break
+		if s.hasInput(slot, t):
+			var w: int = s.confirmedInput(slot, t)
+			words[w] = true
+			got = got or absf(NetSession.intentOf(w).mx) > 0.5
+	if not got:
+		say("%s's push: the other PC had only these words from that seat: %s" % [p.name, str(words.keys())])
 	_stick(p, dev, 0.0)
 	await frames(60)
 	return got
@@ -622,6 +639,7 @@ func _pads(silent: bool) -> void:
 			_press(p, MENU, JOY_BUTTON_A)
 			await frames(60)
 			ok(await _arrives(p, MENU, -1.0), "%s's pad moves their fighter after a press" % who)
+			ok(await _pauses(p, MENU), "%s's Start pauses the match" % who)
 			ok(await _arrives(p, LATE, 1.0), "%s's stick alone on another pad takes their seat" % who)
 			_press(p, LATE, JOY_BUTTON_A)
 			await frames(60)

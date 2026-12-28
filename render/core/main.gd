@@ -197,6 +197,7 @@ func _ready() -> void:
 	ui_hud.flash_fn = _hud_flash
 	ui_hud.howto_opened.connect(_on_howto_opened)
 	ui_hud.howto_closed.connect(_on_howto_closed)
+	ui_hud.pc_last = _pc_last_used   # How to play goes by what was last used on this PC
 	ui_hud.feedback_opened.connect(func(_context): _hold_for_overlay())
 	ui_hud.feedback_closed.connect(_release_overlay)
 	ui_hud.feedback_fn = _feedback_context
@@ -1397,6 +1398,12 @@ func _sync_players() -> void:
 		ui_hud.set_slot_layout(s, host.hub.layout_of(s) if human and dev != "touch" else "")
 
 
+## What was last used on this PC, as UI's glyphs name it: "kbd", a pad's family, or "" for nothing yet.
+func _pc_last_used() -> String:
+	var u: Dictionary = host.hub.last_used()
+	return "" if u.is_empty() else ("kbd" if str(u["kind"]) == "kb" else pad_family(int(u["dev"])))
+
+
 ## A pad's family for UI's glyphs (xbox, ps, switch, deck or generic), from the name the system gives it.
 static func pad_family(device: int) -> String:
 	var n: String = Input.get_joy_name(device).to_lower()
@@ -1494,6 +1501,8 @@ func _on_option_changed(key: String, value) -> void:
 		if host.hub.has_method("set_auto_target"):
 			host.hub.set_auto_target(bool(value), 1 if key.ends_with("_p2") else 0)
 	elif key == "pad_right_stick" or key == "pad_right_stick_p2":   # "Controller has a second stick": the pad that player holds (Controls' set_pad_has_right_stick; the mirror's auto reads it)
+		if host.hub.has_method("note_stick_option"):   # kept with no pad in hand too: a network match's one player takes player one's word
+			host.hub.note_stick_option(1 if key.ends_with("_p2") else 0, bool(value))
 		var rh_dev: int = int(host.hub.slot_pad[1 if key.ends_with("_p2") else 0])
 		if rh_dev >= 0 and host.hub.has_method("set_pad_has_right_stick"):
 			host.hub.set_pad_has_right_stick(rh_dev, bool(value))

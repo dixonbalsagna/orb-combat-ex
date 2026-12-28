@@ -17,7 +17,7 @@ extends RefCounted
 ## A network match (set_net_seat; switches.netSeat) is different: this PC has one seat, the other fighter is on the other PC. None
 ## of the order above applies there: whatever was last used drives the seat (a key, a button or trigger, or a stick going from
 ## rest past its line), the other fighter takes no device of this PC's, nothing joins or leaves, and a key doesn't take the seat
-## from a pad with a button or trigger held.
+## from a pad with a button or trigger held. That player's settings are player one's, whichever slot the fighter is (_me).
 ## A solo keyboard player uses the solo layout; two keyboard players use the shared halves; one keyboard next to a pad is
 ## solo. Each slot has its own pad preset, so players choose Arena, Brawler or Simple for themselves.
 ## Every intent leaves here in its canonical form (SimIntent.canon), the grid a replay reproduces; nothing here is
@@ -28,6 +28,7 @@ const NET_ANALOG: Array = ["lx", "ly", "rx", "ry", "lt", "rt"]
 
 var _net: bool = false        # a network match with its one seat (set_net_seat)
 var _last: Dictionary = {}    # the device last used on this PC: {} none yet, {kind: "kb"} or {kind: "pad", dev}. Kept through menus and matches.
+var _stick_word: Array = [null, null]   # per player, the "Controller has a second stick" option as the host last said it, null never
 var _down: Dictionary = {}    # device id -> {control: true}: the buttons and triggers held and the stick axes past their line
 
 var touch: SimTouch
@@ -93,6 +94,7 @@ var _pad_no_right_stick: Dictionary = {}   # device id -> true: the host says th
 
 func _init() -> void:
 	SimInputData.ensure()
+	SimInputData.netSeatFn = Callable()
 	touch = SimTouch.new()
 	pad_preset = SimInputData.default_preset("pad")
 	touch_preset = SimInputData.default_preset("touch")
@@ -126,13 +128,13 @@ func _taken(s: int) -> bool:
 
 
 func pad_preset_of(slot: int) -> String:
-	var p: String = str(pad_presets[slot])
+	var p: String = str(pad_presets[_me(slot)])
 	return p if p != "" else pad_preset
 
 
 ## The preset id a pad plays: the chosen one, or its swapped twin (`<id>-swapped`, derived by SimInputData) under hand_layout "swapped".
 func _hand_preset(id: String, slot: int) -> String:
-	if str(hand_pref[slot]) == "swapped" and not SimSwap.is_swapped_id(id) and not SimInputData.preset(SimSwap.swapped_id(id), slot).is_empty():
+	if str(hand_pref[_me(slot)]) == "swapped" and not SimSwap.is_swapped_id(id) and not SimInputData.preset(SimSwap.swapped_id(id), _me(slot)).is_empty():
 		return SimSwap.swapped_id(id)
 	return id
 
@@ -149,8 +151,8 @@ func _kb_layout(slot: int) -> SimLayout:
 
 ## The solo keyboard layout a slot plays: the standard one, or the swapped one when its hand_layout is swapped (and the preset exists).
 func _solo_id(slot: int) -> String:
-	var base: String = "solo" if slot == 0 else "solo2"
-	if str(hand_pref[slot]) == "swapped" and layouts.has(base + "_sw"):
+	var base: String = "solo" if _me(slot) == 0 else "solo2"
+	if str(hand_pref[_me(slot)]) == "swapped" and layouts.has(base + "_sw"):
 		return base + "_sw"
 	return base
 
@@ -313,7 +315,7 @@ func _pad(dev: int, slot: int) -> SimLayout:
 	if not _pad_key.has(dev):
 		_pad_key[dev] = str(pad_identity.call(dev))
 	if not pads.has(dev):
-		pads[dev] = SimLayout.new(SimInputData.preset(_hand_preset(pad_preset_of(slot), slot), slot))
+		pads[dev] = SimLayout.new(SimInputData.preset(_hand_preset(pad_preset_of(slot), slot), _me(slot)))
 	return pads[dev]
 
 
@@ -525,7 +527,12 @@ func pad_stick(dev: int, x: float, y: float) -> void:
 ## pad listed, else the keyboard: a guess the first thing used takes over. slot -1 ends it (every match start). With the switch off
 ## it only ends it, so the host's own choice stands.
 func set_net_seat(slot: int, listed: Array = []) -> void:
+	if _net:   # a pad built under the seat's settings doesn't outlive the seat
+		for l in pads.values():
+			l.release_all()
+		pads.clear()
 	_net = false
+	SimInputData.netSeatFn = Callable()
 	if slot < 0 or not SimInputData.net_seat_on():
 		return
 	var kind: String = str(_last.get("kind", ""))
@@ -535,6 +542,7 @@ func set_net_seat(slot: int, listed: Array = []) -> void:
 	elif kind != "kb" and not listed.is_empty():
 		dev = int(listed[0])
 	_net = true
+	SimInputData.netSeatFn = net_seat
 	_joins.clear()
 	_away = [null, null]
 	var other: int = 1 - slot
@@ -573,6 +581,11 @@ func note_input(e: InputEvent) -> void:
 		var axis: String = str({JOY_AXIS_LEFT_X: "lx", JOY_AXIS_LEFT_Y: "ly", JOY_AXIS_RIGHT_X: "rx", JOY_AXIS_RIGHT_Y: "ry", JOY_AXIS_TRIGGER_LEFT: "lt", JOY_AXIS_TRIGGER_RIGHT: "rt"}.get(e.axis, ""))
 		if axis != "":
 			note_pad(e.device, axis, e.axis_value)
+
+
+## The device last used on this PC: {} none yet, {kind: "kb"} or {kind: "pad", dev}. Read only (UI's help goes by it).
+func last_used() -> Dictionary:
+	return _last.duplicate()
 
 
 ## A key was pressed. Not the device last used while the pad that was has a button or trigger held (a bumped key).
@@ -733,15 +746,15 @@ func intent(slot: int) -> SimIntent:
 				pads[d].set_stance_oneshot(stance_oneshot_of(slot))
 				pads[d].set_sent(bool(sent_pref[slot]))
 				pads[d].set_send(int(send_pref[slot]))
-				pads[d].set_latch_charge(bool(latch_charge_pref[slot]))
-				pads[d].set_charges_off(bool(charges_off_pref[slot]))
+				pads[d].set_latch_charge(latch_charge_of(slot))
+				pads[d].set_charges_off(charges_off_of(slot))
 				pads[d].set_strike_style(strike_style_of(slot))
 				pads[d].set_struggle(bool(struggle_pref[slot]), bool(struggle_push_pref[slot]))
 				pads[d].set_brace_flick(brace_style_of(slot) == "flick")
 				pads[d].set_mirror_dpad(mirror_on(slot))
 				_apply_hold_styles(pads[d], slot)
-				if float(trigger_pref[slot]) > 0.0:
-					pads[d].set_trigger_threshold(float(trigger_pref[slot]))
+				if float(trigger_pref[_me(slot)]) > 0.0:
+					pads[d].set_trigger_threshold(float(trigger_pref[_me(slot)]))
 				i = pads[d].build()
 				tl = pads[d]
 				drops = pads[d].take_dropped()
@@ -752,8 +765,8 @@ func intent(slot: int) -> SimIntent:
 			touch.set_stance_oneshot(stance_oneshot_of(slot))
 			touch.set_sent(bool(sent_pref[slot]))
 			touch.set_send(int(send_pref[slot]))
-			touch.set_latch_charge(bool(latch_charge_pref[slot]))
-			touch.set_charges_off(bool(charges_off_pref[slot]))
+			touch.set_latch_charge(latch_charge_of(slot))
+			touch.set_charges_off(charges_off_of(slot))
 			i = touch.build()
 		_:
 			var kl: SimLayout = _kb_layout(slot)
@@ -761,8 +774,8 @@ func intent(slot: int) -> SimIntent:
 			kl.set_stance_oneshot(stance_oneshot_of(slot))
 			kl.set_sent(bool(sent_pref[slot]))
 			kl.set_send(int(send_pref[slot]))
-			kl.set_latch_charge(bool(latch_charge_pref[slot]))
-			kl.set_charges_off(bool(charges_off_pref[slot]))
+			kl.set_latch_charge(latch_charge_of(slot))
+			kl.set_charges_off(charges_off_of(slot))
 			kl.set_strike_style(strike_style_of(slot))
 			kl.set_struggle(bool(struggle_pref[slot]), bool(struggle_push_pref[slot]))
 			kl.set_brace_flick(brace_style_of(slot) == "flick")
@@ -774,7 +787,7 @@ func intent(slot: int) -> SimIntent:
 	_target_actions[slot] = tl.target_edges.duplicate() if tl != null else []
 	if SimInputData.target_clicks_on():
 		if _target_actions[slot].has("target_auto") and _clicks_live:
-			set_auto_target(not auto_target_of(slot), slot)
+			set_auto_target(not auto_target_of(slot), _me(slot))
 			if SimHaptics.tap_level(slot) != "off":
 				var kind: String = "target_auto_on" if auto_target_of(slot) else "target_auto_off"
 				_haptic_pending.append({"slot": slot, "kind": kind, "scale": 1.0, "reason": kind})
@@ -808,7 +821,7 @@ func set_auto_target(on: bool, slot: int = -1) -> void:
 
 
 func auto_target_of(slot: int) -> bool:
-	return bool(_auto_target[slot])
+	return bool(_auto_target[_me(slot)])
 
 
 ## The host's word that this match has more than one enemy to pick (false for a one-on-one, where the clicks do nothing, so both clicks must not flip a setting unseen).
@@ -951,7 +964,7 @@ func _stance_layout(slot: int) -> SimLayout:
 
 ## Whether a slot's stance buttons arm a stance with a tap (the one-shot): the player's choice, else the device's default (touch Full).
 func stance_oneshot_of(slot: int) -> bool:
-	var p: String = str(stance_oneshot_pref[slot])
+	var p: String = str(stance_oneshot_pref[_me(slot)])
 	if p == "on":
 		return true
 	if p == "off":
@@ -1038,16 +1051,16 @@ func _take_up_brake(slot: int) -> void:
 
 
 func latch_charge_of(slot: int) -> bool:
-	return bool(latch_charge_pref[slot])
+	return bool(latch_charge_pref[_me(slot)])
 
 
 func charges_off_of(slot: int) -> bool:
-	return bool(charges_off_pref[slot])
+	return bool(charges_off_pref[_me(slot)])
 
 
 ## The hold style of one action for a slot: "hold" or "toggle" (hold when the player has not chosen).
 func hold_style_of(action: String, slot: int) -> String:
-	return "toggle" if str((hold_style_pref[slot] as Dictionary).get(action, "hold")) == "toggle" else "hold"
+	return "toggle" if str((hold_style_pref[_me(slot)] as Dictionary).get(action, "hold")) == "toggle" else "hold"
 
 
 ## The player's choice of "hold or toggle" for Guard, Dodge (the manoeuvre stance), Power (the charging stance) or Transform (the accessibility
@@ -1109,7 +1122,7 @@ func _apply_hold_styles(l: SimLayout, slot: int) -> void:
 
 ## The strike stick's style for a slot, "hold" or "toggle" (the data default when the player has not chosen).
 func strike_style_of(slot: int) -> String:
-	var st: String = str(strike_style_pref[slot])
+	var st: String = str(strike_style_pref[_me(slot)])
 	if st == "":
 		st = str(SimInputData.t(["strike", "style"], "hold"))
 	return "toggle" if st == "toggle" else "hold"
@@ -1148,9 +1161,11 @@ func set_struggle(slot: int, on: bool, push: bool = false) -> void:
 
 
 func mirror_on(slot: int) -> bool:
-	match str(mirror_pref[slot]):
+	match str(mirror_pref[_me(slot)]):
 		"on": return true
 		"off": return false
+	if _net and slot == net_seat() and _stick_word[_me(slot)] != null:   # the network match's one player: their own word, whatever pad
+		return not bool(_stick_word[_me(slot)])
 	return bool(_pad_no_right_stick.get(slot_pad[slot], false))
 
 
@@ -1160,25 +1175,29 @@ func set_swap(on: bool, slot: int = -1) -> void:
 	set_hand_layout("swapped" if on else "standard", slot)
 
 
+## The host's word of a player's "Controller has a second stick" option, pad or no pad at that moment. Read only for a network
+## match's one player (mirror_on); elsewhere the word is the pad's (set_pad_has_right_stick).
+func note_stick_option(slot: int, has: bool) -> void:
+	_stick_word[slot] = has
+
+
 ## hand_layout, per player (-1 both): "standard" or "swapped". The slot plays the swapped preset of its pad layout (`arena-swapped`) or of the solo keyboard
 ## (`kb-solo-swapped`); what it held is let go, as a preset change. The shared keyboard's halves have no swapped preset (remap them).
 func set_hand_layout(layout: String, slot: int = -1) -> void:
 	for s in range(2):
 		if (slot < 0 or s == slot) and str(hand_pref[s]) != layout:
 			hand_pref[s] = "swapped" if layout == "swapped" else "standard"
-			if pads.has(slot_pad[s]):
-				pads[slot_pad[s]].release_all()
-				pads.erase(slot_pad[s])
+			_drop_pads_of(s)
 			for l in layouts.values():
 				l.release_all()
 
 
 func hand_layout_of(slot: int) -> String:
-	return str(hand_pref[slot])
+	return str(hand_pref[_me(slot)])
 
 
 func swap_of(slot: int) -> bool:
-	return str(hand_pref[slot]) == "swapped"
+	return str(hand_pref[_me(slot)]) == "swapped"
 
 
 ## The brace's assist for a slot: "flick" (a flick from rest with LB down sets the read; the default) or "press" (only the brace button does). -1 is both.
@@ -1189,7 +1208,7 @@ func set_brace_style(style: String, slot: int = -1) -> void:
 
 
 func brace_style_of(slot: int) -> String:
-	var st: String = str(brace_style_pref[slot])
+	var st: String = str(brace_style_pref[_me(slot)])
 	if st == "":
 		st = str(SimInputData.t(["leftHand", "braceStyle"], "flick"))
 	return "press" if st == "press" else "flick"
@@ -1200,13 +1219,14 @@ func set_trigger_threshold(on: float, slot: int = -1) -> void:
 	for s in range(2):
 		if slot < 0 or s == slot:
 			trigger_pref[s] = on
-			if on > 0.0 and slot_device[s] == "pad" and pads.has(slot_pad[s]):
-				pads[slot_pad[s]].set_trigger_threshold(on)   # takes effect before the next event, not the next build
+			for k in range(2):
+				if _me(k) == s and on > 0.0 and slot_device[k] == "pad" and pads.has(slot_pad[k]):
+					pads[slot_pad[k]].set_trigger_threshold(on)   # takes effect before the next event, not the next build
 
 
 ## The energy style a slot plays with ("hold" or "toggle"; the data default when the player has not chosen).
 func mode_style_of(slot: int) -> String:
-	var s: String = str(mode_styles[slot])
+	var s: String = str(mode_styles[_me(slot)])
 	return s if s != "" else str(SimInputData.t(["mode", "style"], "hold"))
 
 
@@ -1252,13 +1272,25 @@ func set_pad_preset(id: String, slot: int = -1) -> void:
 			return
 		pad_presets[slot] = id
 	for s in range(2):
-		if (slot < 0 or s == slot) and pads.has(slot_pad[s]):
-			pads[slot_pad[s]].release_all()
-			pads.erase(slot_pad[s])
+		if slot < 0 or s == slot:
+			_drop_pads_of(s)
 	if slot < 0:
 		for l in pads.values():
 			l.release_all()
 		pads.clear()
+
+
+## The pads of the fighters that read this player's settings are let go and built afresh on their next input.
+func _drop_pads_of(player: int) -> void:
+	for s in range(2):
+		if _me(s) == player and pads.has(slot_pad[s]):
+			pads[slot_pad[s]].release_all()
+			pads.erase(slot_pad[s])
+
+
+## Whose settings a slot plays with: its own, but player one's for a network match's one seat (SimInputData.pref_slot, for this hub).
+func _me(slot: int) -> int:
+	return 0 if _net and slot >= 0 and slot == net_seat() else slot
 
 
 ## The presets changed (the player remapped, or reset): every layout is rebuilt from SimInputData, with its holds let go.

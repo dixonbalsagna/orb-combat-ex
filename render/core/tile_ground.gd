@@ -26,6 +26,8 @@ static var most_bowls: int = RenderLook.TILE_BOWLS   # tests only: 16 is what it
 static var in_picture_first: bool = true   # tests only: false is what it was until 2026-12-27 (crater_still_check --by-nearness)
 var _cb_q := PackedVector3Array()      # their planet directions once more, for _picture_first
 var _cb_pv := Vector3.ZERO             # the camera's ground point at the last choice
+var _cb_back: float = 0.0              # ... and the side the view came from then: -1 the left, 1 the right, 0 it stood still (_picture_first)
+static var choose_on_turn: bool = true   # tests only: false is what it was until 2026-12-28 (crater_still_check's row 11)
 var _cb_a := PackedVector4Array()
 var _cb_b := PackedVector4Array()
 var marks: RenderGroundMarks = null   # ground B, G0: the marks' table (ground_marks), or null with the switch off
@@ -486,7 +488,7 @@ func _bowls(S: SimState) -> void:
 			fresh = true
 	_cb_due -= 1
 	var full: bool = _cb.size() > most_bowls and in_picture_first
-	if not fresh and _cb_due > 0 and not (full and _pv.distance_to(_cb_pv) * _reff > RenderLook.BOWL_FULL_STEP):
+	if not fresh and _cb_due > 0 and not (full and (_pv.distance_to(_cb_pv) * _reff > RenderLook.BOWL_FULL_STEP or _set_off())):
 		return
 	_cb_due = RenderLook.TILE_BOWL_FRAMES
 	var near: Array = []
@@ -529,6 +531,13 @@ func _bowls(S: SimState) -> void:
 	mat.set_shader_parameter("cb_open", RenderLook.TILE_BOWL_OPEN)
 
 
+## Has the view set off across the picture since the last choice of bowls, or turned round? A choice made at rest gives the places left over to the biggest craters just outside either side, and one made
+## on the way left looks to the left alone. Kept for BOWL_FULL_STEP after that, it left out a big one the view was going to while smaller ones were drawn (crater_still_check's row 10 on alpha-1, 2026-12-28).
+func _set_off() -> bool:
+	var x: float = chart(_cb_pv).x
+	return choose_on_turn and absf(x) > RenderLook.BOWL_TURN_STEP and signf(x) != _cb_back
+
+
 ## More craters than the vertex stage draws: the ones to draw, as _bowls' [key, which]. By nearness alone, craters beside, before and behind the picture, and those round bodies nobody sees, took the
 ## places of one at its edge, and it came in late as the camera went to it (crater_still_check's row 8 on a match with 50 of them, 2026-12-27). So: those in the picture under a body; then the biggest
 ## in it and, while the view moves, of those that can come in before the next choice; then the nearest to its edge; last those too small to see, too far off or under the horizon.
@@ -546,6 +555,7 @@ func _picture_first(feet: Array) -> Array:
 			if absf(b.x) * dist < (half + RenderLook.BOWL_SOON_REACH) * maxf(dist - b.y, 0.1 * dist):
 				stand.append(fd)
 	var back: float = signf(chart(_cb_pv).x) if _pv.distance_to(_cb_pv) * _reff > 1.0 else 0.0   # the side the view comes from: what is out of the picture there isn't about to come in
+	_cb_back = back
 	var keys := PackedInt64Array()   # a key in millionths, the smallest first, and which: numbers alone sort many times faster than pairs
 	for k in range(_cb_q.size()):
 		var q: Vector3 = _cb_q[k]

@@ -375,6 +375,19 @@ static func net_seat_on() -> bool:
 	return bool(t(["switches", "netSeat"], false)) if netSeatForce < 0 else netSeatForce == 1
 
 
+## This PC's seat in a network match (the hub's net_seat), while there is one; empty otherwise. Set by SimInputHub.set_net_seat.
+static var netSeatFn: Callable = Callable()
+
+
+## Whose settings a fighter's slot plays with. That PC's one player in a network match plays with the settings set there for the
+## only player, player one's, whichever slot the fighter is; every other slot plays with its own. Anything that reads a per-player
+## setting for a fighter asks this (the input code, the rumble, UI's hints and marks).
+static func pref_slot(slot: int) -> int:
+	if slot >= 0 and netSeatFn.is_valid() and int(netSeatFn.call()) == slot:
+		return 0
+	return slot
+
+
 ## A preset with its `tauntBindings` and `viewBindings` joined while their switches are on, as `_with_target` does.
 static func _with_dpad(p: Dictionary) -> Dictionary:
 	var keys: Array = []

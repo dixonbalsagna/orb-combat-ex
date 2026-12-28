@@ -628,7 +628,8 @@ static func skid_pick(slot: int) -> String:
 		return "light"
 	if _skid_room[slot] != "":
 		return _skid_room[slot]
-	return _skid_liked[slot] if _skid_liked[slot] != "" else "light"
+	var kept: String = _skid_liked[SimInputData.pref_slot(slot)]
+	return kept if kept != "" else "light"
 
 
 static func set_skid_room(slot: int, on: bool) -> void:
@@ -804,7 +805,7 @@ static func set_tap_level(slot: int, level: String) -> void:
 
 
 static func tap_level(slot: int) -> String:
-	return str(_tap_level[slot]) if slot >= 0 and slot <= 1 else "medium"
+	return str(_tap_level[SimInputData.pref_slot(slot)]) if slot >= 0 and slot <= 1 else "medium"
 
 
 static func target_tap_requests(e) -> Array:
@@ -813,7 +814,7 @@ static func target_tap_requests(e) -> Array:
 	var slot: int = int(e.actor)
 	if slot < 0 or slot > 1:
 		return []
-	if str(_tap_level[slot]) == "off":
+	if tap_level(slot) == "off":
 		return []   # the player's setting: nothing is sent, nothing is counted
 	var f: PackedStringArray = String(e.source).split("|")
 	var had: bool = f.size() > 1 and f[1] == "1"
@@ -855,7 +856,7 @@ static func target_tap_requests(e) -> Array:
 		_step_ticks[slot] = keep
 	else:
 		_tap_ticks[slot] = keep
-	return [{"slot": slot, "kind": String(TAP_KINDS.get(str(_tap_level[slot]), "target_tap")), "scale": 1.0}]
+	return [{"slot": slot, "kind": String(TAP_KINDS.get(tap_level(slot), "target_tap")), "scale": 1.0}]
 
 
 ## The stick's full send on the sender's pad (docs/controls/full-send-haptic.md; switches.hapticLadder, with the right stick): Encounter's cue `stick_full_send` (actor the sender, source the family) is one `full_send`,
