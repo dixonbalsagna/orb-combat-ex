@@ -7009,6 +7009,9 @@ const MEET_MAX: float = 45.0   # the most the held body is moved to meet it (mod
 const MEET_DOWN: float = 20.0  # ... and the most of that downward (the body may be near the ground)
 const MEET_UP: float = 32.0    # ... or upward
 const MEET_OUT: float = 6.0    # ticks the move takes to go once the body has left
+const MEET_CLEAR: float = 12.0 # the struck trunk and legs are never drawn nearer than this to the middle of the striker's chest
+const MEET_FACES: float = 11.0 # ... nor its head nearer than this to the striker's
+const MEET_PUSH: float = 30.0  # ... pushed forward at most this far; when that does not get it clear it stays where the fist is
 var _meet := Vector2.ZERO
 var _meet_done: bool = false   # _meet_find ran to its end (the check reads it: a script error there stops it short)
 var _meet_set: bool = false
@@ -7110,8 +7113,28 @@ func _meet_find(f, a: AnimFighter) -> Vector2:
 	var move: Vector2 = T2 + dir * maxf(float(r.get("surface", 6.5)) - MEET_IN, 0.0) - part
 	move.x = clampf(move.x, -MEET_MAX, MEET_MAX)
 	move.y = clampf(move.y, -MEET_DOWN, MEET_UP)
+	move.x += _meet_push(f, a, holder, agp, bgp, move)
 	_meet_done = true
 	return move
+
+
+## A strike whose end sits close to its own body (the elbow of a forearm ram) would bring the struck body inside the striker: how far forward to take it so it is not.
+func _meet_push(f, a: AnimFighter, holder, agp: PackedVector3Array, bgp: PackedVector3Array, move: Vector2) -> float:
+	var chest: Vector2 = _meet_screen(holder, a.vface, agp[AnimRig.index["spine_2"]] + a.root_off, holder)
+	var face: Vector2 = _meet_screen(holder, a.vface, agp[AnimRig.index["head"]] + a.root_off, holder)
+	var pts: Array = []
+	for part in MEET_PARTS:
+		pts.append([_meet_screen(f, vface, bgp[AnimRig.index[part[0]]] + root_off, holder) + move, _meet_screen(f, vface, bgp[AnimRig.index[part[1]]] + root_off, holder) + move])
+	var head: Vector2 = _meet_screen(f, vface, bgp[AnimRig.index["head"]] + root_off, holder) + move
+	var fwd := Vector2(1.0 if a.vface >= 0.0 else -1.0, 0.0)
+	for n in range(int(MEET_PUSH) + 1):
+		var by: Vector2 = fwd * float(n)
+		var clear: bool = (head + by).distance_to(face) >= MEET_FACES
+		for s in pts:
+			clear = clear and chest.distance_to(Geometry2D.get_closest_point_to_segment(chest, s[0] + by, s[1] + by)) >= MEET_CLEAR
+		if clear:
+			return fwd.x * float(n)
+	return 0.0
 
 
 func _past_lift(S: SimState, f) -> void:

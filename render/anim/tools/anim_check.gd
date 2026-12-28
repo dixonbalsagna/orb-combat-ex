@@ -8864,7 +8864,7 @@ func _fs_run(sx: float, sy: float, act: String = "", dist: float = 90.0, hold: i
 			var sh: Vector3 = ap[AnimRig.index["upper_arm_r"]]
 			var el: Vector3 = ap[AnimRig.index["forearm_r"]]
 			var hd: Vector3 = ap[AnimRig.index["hand_r"]]
-			rec.append({"said": af._fin_way, "fore": Vector2(hd.x - el.x, hd.y - el.y), "lowest": _fs_head_lowest(M), "elbow": el.y - hd.y, "drop": _fs_drop(A, M), "cover": _fs_cover(A, M) if DirFinish.holding(A) else 99.0, "arm": Vector2(hd.x - sh.x, hd.y - sh.y), "open": sh.distance_to(hd) / maxf(sh.distance_to(el) + el.distance_to(hd), 0.1), "heads": _fs_heads(A, M) if DirFinish.holding(A) else 99.0, "part": af._part, "limb": af._ci_limb, "swap": af._ci_side, "meet": float(bf.debug.get("meet", 0.0)), "gap": _fs_gap(A, M, af) if DirFinish.holding(A) else 0.0, "stop": DirFinish.holding(A), "held": DirFinish.held(M), "q": af.q.duplicate(), "way": af._fin_on, "w": float(af.debug.get("fin_w", 0.0)), "has": af.debug.has("fin"), "ci": af._ci_w,
+			rec.append({"said": af._fin_way, "fore": Vector2(hd.x - el.x, hd.y - el.y), "lowest": _fs_head_lowest(M), "elbow": el.y - hd.y, "drop": _fs_drop(A, M), "cover": _fs_cover(A, M) if DirFinish.holding(A) else 99.0, "arm": Vector2(hd.x - sh.x, hd.y - sh.y), "open": sh.distance_to(hd) / maxf(sh.distance_to(el) + el.distance_to(hd), 0.1), "heads": _fs_heads(A, M) if DirFinish.holding(A) else 99.0, "part": af._part, "limb": af._ci_limb, "swap": af._ci_side, "meet": float(bf.debug.get("meet", 0.0)), "gap": _fs_gap(A, M, af) if DirFinish.holding(A) else 0.0, "miss": _fs_gap(A, M, af, 40.0) if DirFinish.holding(A) else 99.0, "stop": DirFinish.holding(A), "held": DirFinish.held(M), "q": af.q.duplicate(), "way": af._fin_on, "w": float(af.debug.get("fin_w", 0.0)), "has": af.debug.has("fin"), "ci": af._ci_w,
 					"body": bf.q.duplicate(), "pose": String(bf.debug.get("juggle_pose", "")), "viol": AnimJoints.violations(af.q, "").size() + AnimJoints.violations(bf.q, "").size(), "off": _jg_off(af, String(AnimData.horde.finish.poses[af._fin_on])) if AnimData.horde.finish.poses.has(af._fin_on) else 99.0})
 	main.host.film_in = [null, null]
 	return rec
@@ -8899,7 +8899,7 @@ func _fs_drop(A, M) -> float:
 
 
 ## In the two views as they stand: how far the end of the striking fist or foot is from the middle of the nearest limb or trunk of the other body (sim units). Read off the drawn nodes, not the solve's own sums.
-func _fs_gap(A, M, af: AnimFighter) -> float:
+func _fs_gap(A, M, af: AnimFighter, away: float = 0.0) -> float:
 	var SS: SimState = main.host.S
 	var ia: int = SS.fighters.find(A)
 	var im: int = SS.fighters.find(M)
@@ -8911,22 +8911,36 @@ func _fs_gap(A, M, af: AnimFighter) -> float:
 	if af._ci_side and limb.contains("_"):
 		limb = limb.substr(0, limb.length() - 1) + ("l" if limb.ends_with("r") else "r")
 	var sk: Dictionary = AnimData.sockets.get("limbs", {}).get(limb.get_slice("_", 0), {})
-	if String(sk.get("mode", "")) != "ik":
-		return 0.0
 	var at := func(v, pt: Vector3) -> Vector2:
 		var w: Vector3 = v.anim_body.global_transform * pt
 		return Vector2(w.x, w.y)
 	var ap: PackedVector3Array = _fs_points(af)
-	var w0: Vector3 = ap[AnimRig.index[limb]]
-	var fore: Vector3 = ap[AnimRig.index[String(sk["chain"][1]) + "_" + limb.substr(limb.length() - 1)]]
-	var tip: Vector2 = at.call(sv, w0 + (w0 - fore).normalized() * float(sk.get("end_len", 6.0)) + af.root_off)
+	var tips: Array = []
+	if String(sk.get("mode", "")) == "ik":
+		var w0: Vector3 = ap[AnimRig.index[limb]]
+		var fore: Vector3 = ap[AnimRig.index[String(sk["chain"][1]) + "_" + limb.substr(limb.length() - 1)]]
+		tips.append(at.call(sv, w0 + (w0 - fore).normalized() * float(sk.get("end_len", 6.0)) + af.root_off))
+	elif limb.begins_with("elbow"):
+		# an elbow or forearm strike meets the body anywhere from the elbow to the hand, of either arm when the strike names both
+		var sides: Array = [limb.substr(limb.length() - 1)]
+		if String(AnimData.keysets.get(af._part, {}).get("limb2", "")).begins_with("elbow"):
+			sides = ["r", "l"]
+		for s in sides:
+			var e: Vector3 = ap[AnimRig.index["forearm_" + s]]
+			var h: Vector3 = ap[AnimRig.index["hand_" + s]]
+			for pt in [e, e.lerp(h, 0.5), h]:
+				tips.append(at.call(sv, pt + af.root_off))
+	else:
+		return 0.0
 	var bf: AnimFighter = RenderAnim.fighter(main.host.S, M)
 	var bp: PackedVector3Array = _fs_points(bf)
+	var off := Vector2(away * (1.0 if bv.anim_body.global_position.x >= sv.anim_body.global_position.x else -1.0), 0.0)   # (the body taken further from the striker: the measure's own miss case)
 	var best: float = 1.0e9
 	for part in AnimFighter.MEET_PARTS:
-		var p0: Vector2 = at.call(bv, bp[AnimRig.index[part[0]]] + bf.root_off)
-		var p1: Vector2 = at.call(bv, bp[AnimRig.index[part[1]]] + bf.root_off)
-		best = minf(best, tip.distance_to(Geometry2D.get_closest_point_to_segment(tip, p0, p1)))
+		var p0: Vector2 = at.call(bv, bp[AnimRig.index[part[0]]] + bf.root_off) + off
+		var p1: Vector2 = at.call(bv, bp[AnimRig.index[part[1]]] + bf.root_off) + off
+		for tip in tips:
+			best = minf(best, tip.distance_to(Geometry2D.get_closest_point_to_segment(tip, p0, p1)))
 	# the head is a ball above its joint, on no segment
 	var gq: Array[Quaternion] = []
 	gq.resize(AnimRig.N)
@@ -8935,7 +8949,18 @@ func _fs_gap(A, M, af: AnimFighter) -> float:
 	AnimPose.fk(bf.q, bf.hips, gq, gp)
 	var hi: int = AnimRig.index["head"]
 	var crown: Vector2 = at.call(bv, gp[hi] + gq[hi] * Vector3(0.0, 6.0, 0.0) + bf.root_off)
-	return minf(best, maxf(tip.distance_to(crown) - 2.0, 0.0))
+	for tip in tips:
+		best = minf(best, maxf(tip.distance_to(crown + off) - 2.0, 0.0))
+	return best
+
+
+## The arm a finisher's strike has: how far out it is at least at the blow (a straight arm, the overhand's bent drop, the two strikes that are bent by nature).
+func _fs_arm(part: String) -> float:
+	var bent: Dictionary = {"cross_arm_ram": 0.4, "rising_elbow": 0.55}
+	for k in bent:
+		if part.ends_with(k):
+			return float(bent[k])
+	return 0.5 if part.ends_with("overhand") else 0.75
 
 
 func _fs_points(a: AnimFighter) -> PackedVector3Array:
@@ -9148,8 +9173,8 @@ func _test_finish_stop() -> void:
 			continue
 		var r: Dictionary = rec[first + 3]
 		lines.append("full %s: %s gap %.1f arm %.2f heads %.1f cover %.1f" % [row[0], r.part, r.gap, r.open, r.heads, r.cover])
-		_expect(String(r.limb) == "hand_r" and float(r.open) >= (0.5 if String(r.part).ends_with("overhand") else 0.75) and float(r.gap) <= 6.0 and float(r.heads) >= 10.0 and float(r.cover) >= 8.0,
-				"finish stop: %s, full charge after a long lunge: its fist on the body, faces clear (%s, arm %.2f, gap %.1f, heads %.1f)" % [row[0], r.part, r.open, r.gap, r.heads])
+		_expect(String(r.limb) == String(AnimData.keysets.get(String(r.part), {}).get("limb", "hand_r")) and float(r.open) >= _fs_arm(String(r.part)) and float(r.gap) <= 6.0 and float(r.miss) > 6.0 and float(r.heads) >= 10.0 and float(r.cover) >= 8.0,
+				"finish stop: %s, full charge after a long lunge: its blow on the body, faces clear (%s, arm %.2f, gap %.1f, a miss reads %.1f, heads %.1f, cover %.1f)" % [row[0], r.part, r.open, r.gap, r.miss, r.heads, r.cover])
 	# the straight punch: the director is asked for its plain across line, tap and full charge
 	var toward: String = String(DirFinish.cfg().toward)
 	DirFinish.cfg().toward = "across"
@@ -9164,8 +9189,12 @@ func _test_finish_stop() -> void:
 			continue
 		var r: Dictionary = rec[first + 3]
 		lines.append("across %s: %s gap %.1f arm %.2f %s heads %.1f cover %.1f meet %.1f" % [row[0], r.part, r.gap, r.open, str(r.arm.snapped(Vector2(0.1, 0.1))), r.heads, r.cover, r.meet])
-		_expect(String(r.part) == String(AnimData.horde.finish.strikes[String(main.host.S.fighters[0].id)]["across"][0]) and float(r.open) >= 0.9 and r.arm.x >= 14.0 and absf(r.arm.y) <= 0.3 * r.arm.x and float(r.gap) <= 6.0 and float(r.heads) >= 17.0 and float(r.cover) >= 8.0,
-				"finish stop: across, %s: a straight fist on the body, faces clear (%s, arm %.2f and %.0f ahead, gap %.1f, heads %.1f)" % [row[0], r.part, r.open, r.arm.x, r.gap, r.heads])
+		var straight: bool = String(r.part) == String(AnimData.horde.finish.strikes[String(main.host.S.fighters[0].id)]["across"][0])
+		var ram: bool = String(r.part).ends_with("cross_arm_ram")   # (the director's other across blow, a bent arm)
+		var out: bool = float(r.open) >= 0.9 and r.arm.x >= 14.0 and absf(r.arm.y) <= 0.3 * r.arm.x and float(r.heads) >= 17.0
+		var bent: bool = float(r.open) >= _fs_arm(String(r.part)) and r.arm.x >= 8.0 and float(r.heads) >= 10.0
+		_expect(((straight and out) or (ram and bent)) and float(r.gap) <= 6.0 and float(r.miss) > 6.0 and float(r.cover) >= 8.0,
+				"finish stop: across, %s: the across blow on the body, faces clear (%s, arm %.2f and %.0f ahead, gap %.1f, a miss reads %.1f, heads %.1f, cover %.1f)" % [row[0], r.part, r.open, r.arm.x, r.gap, r.miss, r.heads, r.cover])
 	DirFinish.cfg().toward = toward
 	# what breaks the stop off, on its third tick
 	var broke: Array = []
