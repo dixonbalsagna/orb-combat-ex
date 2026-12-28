@@ -1,0 +1,31 @@
+diff --git a/render/camera/tests/throw_real_check.gd b/render/camera/tests/throw_real_check.gd
+index eecb2de..32e5700 100644
+--- a/render/camera/tests/throw_real_check.gd
++++ b/render/camera/tests/throw_real_check.gd
+@@ -26,6 +26,7 @@ const FORMS := {
+ 	"over3": [600.0, 1200.0, 3.0, 1.0, 400.0], "over4": [600.0, 1200.0, 4.0, 1.0, 400.0], "under3": [600.0, -1200.0, 3.0, 1.0, 400.0], "under4": [600.0, -1200.0, 4.0, 1.0, 400.0]}
+ var on := true
+ var trace := false
++var tr_was: Dictionary = {}
+ var focus := -99
+ var want: PackedStringArray = []
+ var rows := 0
+@@ -310,6 +311,18 @@ func _one(mode: String, sd: int, win: int, form: String) -> int:
+ 			zlow = minf(zlow, fr.cam_z[0])
+ 			n.zin = maxf(n.zin, fr.cam_z[0] / zlow - 1.0)
+ 		sep0 = fr.sep
++		if trace and focus >= 0 and u >= focus and u < focus + 40:   # who moves by a jump: a fighter (the simulation) or a picture alone
++			for k in range(2):
++				var b = S.fighters[k]
++				print("  #%d fighter %d %s: x %.1f y %.1f (moved %.1f, %.1f) speed %.0f %.0f, ground %.1f, slide %.0f, rush %s" % [u, k, b.state, b.x, b.y, SimWrap.sdx(float(tr_was.get([k, "x"], b.x)), b.x), b.y - float(tr_was.get([k, "y"], b.y)), b.vx, b.vy, WorldTerrain.groundY(S, b.x, b.z), b.slide, b.rush != null])
++				tr_was[[k, "x"]] = b.x
++				tr_was[[k, "y"]] = b.y
++			for i in range(2):
++				if fr.shows(i) and next[i] != null:
++					var st: Vector2 = next[i][1] if next[i][1] != null else Vector2.ZERO
++					var had: Vector2 = tr_was.get(i, st)
++					print("  #%d picture %d: %.1f %.1f size %.4f, pace %.4f %.4f, changed by %.4f, from half %d; sep %.3f, lens lift %.3f, tip %.2f, aim %.1f %.1f %.4f" % [u, i, fr.cam_x[i], fr.cam_y[i], fr.cam_z[i], st.x, st.y, (st - had).length(), came[i], fr.sep, float(r._lf_up[i]), float(fr.tip[i]), r._zo[i], r._mx, r._my])
++					tr_was[i] = st
+ 		if trace and (u < 26 or focus >= 0 and u >= focus and u < focus + 40):
+ 			var ln := "  @%d %s/%s gap %.0f dy %.0f sep %.2f e %.2f want %s move %s far %s slot %d by %.3f,%.3f why %s" % [u, A.state, D.state, SimWrap.sdx(A.x, D.x), D.y - A.y, fr.sep, fr.e, r.split_wanted, r._tw_t >= 0.0, r._tw_far, r._tw_slot, r._tw_by[0], r._tw_by[1], str(r._mode_reasons.slice(-1))]
+ 			for i in range(2):
