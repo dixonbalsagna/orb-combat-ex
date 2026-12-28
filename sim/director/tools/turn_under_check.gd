@@ -352,6 +352,36 @@ func _two() -> void:
 	r = _turn(S, "still", "flat out")
 	ok(int(r.stood[0]) == 1 and _round(r, 0), "one on the ground: round them: %s" % _say(r))
 	SimCore.dispose(S)
+	# One knocked down and lying: round them, ahead of a partner who stands or flies, and ahead of whose blow it was (row 1a).
+	for q in [0, 1]:
+		S = _stage(true, 0.0, 0.0)
+		_settle(S, "down", "down")
+		_switch(2)
+		DirHorde._down(S, S.fighters[q])
+		_settle(S, "still", "still")
+		var up: int = 1 - q
+		rule(DirSwing._pointPick(S, S.fighters[up]) == q, "seat %d lying, seat %d standing and striking: it's the lying one's" % [q, up])
+		S.fighters[up].y += 600.0
+		rule(DirSwing._pointPick(S, S.fighters[up]) == q, "... and with seat %d in the air" % up)
+		S.fighters[up].y -= 600.0
+		S.fighters[q].y += 600.0
+		rule(DirSwing._pointPick(S, S.fighters[q]) == up, "... but one knocked out in the air isn't lying yet: it's the standing one's")
+		S.fighters[q].y -= 600.0
+		if q == 0:
+			S.fighters[0].hd.phase = 2
+			S.fighters[0].state = "down"   # (thrown, and at rest where they landed)
+			rule(DirSwing._pointPick(S, S.fighters[1]) == 0, "... and one at rest after a throw is lying")
+			S.fighters[0].state = "free"
+			S.fighters[0].hd.phase = 7
+		snap = NetSnapshot.take(S)
+		_restNow(S)
+		r = _turn(S, "still", "still", 90, 30)
+		rule(int(r.ticks) == 0, "one lying, the other standing: no turn between waves for a second and a half")
+		NetSnapshot.restore(S, snap)
+		_restNow(S)
+		r = _turn(S, "climbing" if up == 0 else "still", "climbing" if up == 1 else "still", 120, 900, func(Q, n): if n == 20: Q.fighters[q].hd.phase = 2)
+		rule(int(r.waited) >= int(DirSwing._underCfg().airTicks) and _round(r, q), "the other takes off: it starts %d ticks later round the one lying, and stays round them as they get up: %s" % [int(r.waited), _say(r, q)])
+		SimCore.dispose(S)
 	# Both on the ground: the turn between waves waits for one of them, and no other big turn starts where the limits would hold it under leastRate.
 	S = _stage(true, 0.0, 0.0)
 	_settle(S, "down", "down")

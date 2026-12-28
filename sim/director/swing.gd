@@ -853,7 +853,7 @@ static func _pointSeat(S: SimState) -> int:
 
 
 ## Whom a turn asked for now goes round: a seat, or -1 for the core's own point, as every turn before (the switch off, a duel, two players in with `two` off). One player in: them.
-## Two: whoever is holding stiller, on the ground before in the air, then the slower in any direction; within `tie` units a second, or both on the ground, `by` (whose blow made
+## Two: one lying on the ground first, whatever the other does and whose ever the blow was (row 1a); then whoever is holding stiller, on the ground before in the air, then the slower in any direction; within `tie` units a second, or both on the ground, `by` (whose blow made
 ## the turn), or else whoever didn't have the last one. While the world turns it never changes hands: a turn that waits for the running one's rest keeps its point.
 static func _pointPick(S: SimState, by) -> int:
 	if not S.hordeOn or S.stage != null or not underOn():
@@ -869,6 +869,9 @@ static func _pointPick(S: SimState, by) -> int:
 		return 1 if a.out else 0
 	if not underTwoOn():
 		return -1
+	var la: bool = _pointLying(S, a)
+	if la != _pointLying(S, b):
+		return 0 if la else 1
 	var sa: bool = SimSwing._standing(S, a)
 	if sa != SimSwing._standing(S, b):
 		return 0 if sa else 1
@@ -879,6 +882,11 @@ static func _pointPick(S: SimState, by) -> int:
 	if by != null and S.fighters.find(by) < 2:
 		return S.fighters.find(by)
 	return 1 if (_pointWord(S) >> 2) & 3 == 1 else 0
+
+
+## Knocked down and lying there: at rest on the ground after a throw, or out of body in Pile-On. One still flying, sliding or rolling isn't yet: it goes by its speed.
+static func _pointLying(S: SimState, f) -> bool:
+	return f.state == "down" or (f.hd.phase == 7 and SimSwing._standing(S, f) and _pointSpeed(f) <= float(_underCfg().tie))
 
 
 ## How fast f flies, in every direction. A rush (a lunge, a held X's flight) moves by position with no speed of its own: it counts as faster than anybody who isn't in one.
