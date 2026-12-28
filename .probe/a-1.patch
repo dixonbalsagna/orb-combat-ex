@@ -1,0 +1,70 @@
+diff --git a/sim/world/tools/arena_check.gd b/sim/world/tools/arena_check.gd
+index bdafcdf..041a635 100644
+--- a/sim/world/tools/arena_check.gd
++++ b/sim/world/tools/arena_check.gd
+@@ -49,7 +49,7 @@ func _init() -> void:
+ 	var T: Array = pr.T
+ 	var geom: bool = true
+ 	var tang: bool = true
+-	for cols in [2400, 1600, 1200, 600]:
++	for cols in [2400, 1600, 1200, 600]:   # planet-gen: 600 stays on the old kind: a generation 3 ring that short has no building, and no player plays one
+ 		SimConst.setArena(cols)
+ 		var ring: Dictionary = WorldPlanet.ringThrough(circ, cols, 1)
+ 		var mid: int = WorldPlanet.touchCol()
+@@ -92,7 +92,7 @@ func _init() -> void:
+ 	ok(s0 != null and "%08x" % WorldPlanet.sliceHash(s0) == "d0f86ade" and s0.heights.size() == 4800, "the Planet slice (planet 7, touch 3) is today's: hash d0f86ade, 4,800 columns")
+ 	# --- the slices of the rings
+ 	var hs: Dictionary = {}
+-	for cols in [2400, 1600, 1200, 600]:
++	for cols in [2400, 1600, 1200, 600]:   # planet-gen: 600 stays on the old kind: a generation 3 ring that short has no building, and no player plays one
+ 		SimConst.setArena(cols)
+ 		var sl = WorldPlanet.sliceFor(7, 3)
+ 		var sl2 = WorldPlanet.sliceFor(7, 3)
+@@ -127,9 +127,9 @@ func _init() -> void:
+ 	var base: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3, "horde": false}, 1, 600)
+ 	var whole: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3, "arena": {"cols": 4800}, "horde": false}, 1, 600)
+ 	ok(base.hash == whole.hash and whole.cols == 4800, "an arena of 4,800 columns plays the same as none (hash %s)" % base.hash.substr(0, 8))
+-	for cols in [2400, 1600, 1200, 600]:
+-		var r1: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3, "arena": {"cols": cols}, "horde": false}, 1, ticks)
+-		var r2: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3, "arena": {"cols": cols}, "horde": false}, 1, ticks)
++	for cols in [2400, 1600, 1200, 600]:   # planet-gen: 600 stays on the old kind: a generation 3 ring that short has no building, and no player plays one
++		var r1: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3 if cols > 600 else 1, "arena": {"cols": cols}, "horde": false}, 1, ticks)
++		var r2: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3 if cols > 600 else 1, "arena": {"cols": cols}, "horde": false}, 1, ticks)
+ 		ok(r1.cols == cols and r1.base == cols and r1.deform == cols and r1.inside and r1.bld > 0 and r1.hash == r2.hash, "a %d-column match: %d buildings, %.0f people, every building and fighter inside the world, %d ticks played, the same hash twice (%s)" % [cols, r1.bld, r1.pop, r1.tick, r1.hash.substr(0, 8)])
+ 	# a default match after a small one is the default world again (no stale static)
+ 	var after: Dictionary = play({}, 1, 600)
+diff --git a/sim/world/tools/farsites_check.gd b/sim/world/tools/farsites_check.gd
+index 104b1c4..625fe8c 100644
+--- a/sim/world/tools/farsites_check.gd
++++ b/sim/world/tools/farsites_check.gd
+@@ -99,7 +99,7 @@ func _init() -> void:
+ 	ok(f.has("s") and f.s.size() == f.h.size() and fm2.places(ring7, 30000.0).size() <= P7.n, "the map's field also returns the settlement under each sample (\"s\", same layout as \"h\"), and places() is farPlaces")
+ 	# --- the match's ring, in unhashed state
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
++	SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})   # planet-gen: the pair of the turning match below, which only the old kind has
+ 	var Se := SimCore.createSim()
+ 	SimCore.newMatch(Se, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false})   # planet-gen: the calm turn is generation 2's only; 3 swings instead
+ 	var same: bool = S.epoch == null and Se.epoch != null and not S.planetRing.is_empty() and S.planetRing.cols == 2400 and S.planetRing.seed == 7
+diff --git a/sim/world/tools/ringpick_check.gd b/sim/world/tools/ringpick_check.gd
+index 080dd08..f45cde8 100644
+--- a/sim/world/tools/ringpick_check.gd
++++ b/sim/world/tools/ringpick_check.gd
+@@ -163,7 +163,7 @@ func _init() -> void:
+ 	var pick1: Dictionary = WorldRingPick.pick(PP7, claims.RIVAL, "close", 5, {"home": -1})
+ 	for r in range(2):
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "arena": WorldRingPick.arenaOf(pick1.spec), "intro": false, "horde": false})
++		SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "arena": WorldRingPick.arenaOf(pick1.spec), "intro": false, "horde": false})   # planet-gen: the rows after it pick rings from the planet this leaves loaded, and were written on the old kind
+ 		for t in range(1200):
+ 			SimCore.step(S)
+ 		res.append("%d/%d/%s" % [S.base.size(), S.buildings.size(), str(SimHash.stateHash(S).gameplay)])
+@@ -259,7 +259,7 @@ func _init() -> void:
+ 		fsteps += 1
+ 	ok(jf.spec.turned and bitsEq(jf.spec.c, fr3.c) and bitsEq(jf.spec.t, fr3.t) and fsteps >= 2 and jf.total == 13, "a stepped first ring (%d steps of 2, up to %d reads) is the one made at once, and the same twice" % [fsteps + 1, jf.total])
+ 	var S3 := SimCore.createSim()
+-	SimCore.newMatch(S3, 1, {}, {"planet": 3, "touch": 3, "planetGen": 3, "arena": WorldRingPick.arenaOf(fr3), "intro": false, "horde": false})
++	SimCore.newMatch(S3, 1, {}, {"planet": 3, "touch": 3, "arena": WorldRingPick.arenaOf(fr3), "intro": false, "horde": false})   # planet-gen: the rows after it pick rings from the planet this leaves loaded, and were written on the old kind
+ 	for t in range(120):
+ 		SimCore.step(S3)
+ 	ok(S3.arenaCols == 1200 and S3.fighters.size() == 2, "the turned first ring plays: a match on its arena, 120 ticks")

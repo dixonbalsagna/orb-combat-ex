@@ -1,0 +1,39 @@
+diff --git a/sim/world/tools/planet_world_check.gd b/sim/world/tools/planet_world_check.gd
+index 67d8020..66f743d 100644
+--- a/sim/world/tools/planet_world_check.gd
++++ b/sim/world/tools/planet_world_check.gd
+@@ -66,6 +66,34 @@ func _init() -> void:
+ 		if WorldTerrain.groundY(S, b.x) < 0.0:
+ 			groundOk = false
+ 	ok(groundOk, "every building stands on dry ground")
++	for pl in [7, 4, 5, 9]:   # the second print: at each building's own planet point, where it stands
++		var Q := planetMatch(1, pl, 3)
++		var wet: int = 0
++		var near_: Array = []
++		var deep: float = 0.0
++		var said: String = ""
++		var off: float = 0.0
++		for b in Q.buildings:
++			var i: int = b._i
++			var h: float = SimField.buildingGround(Q, i)
++			off = maxf(off, absf(WorldStructures.baseY(Q, b) - h))
++			var sea: float = WorldWater.SEA_LEVEL - h if h < WorldWater.SHORE_WET else 0.0
++			var d: float = maxf(sea, WorldField.recordWater(Q, Q.bDir[i * 3], Q.bDir[i * 3 + 1], Q.bDir[i * 3 + 2], h))
++			if d >= WorldWater.MIN_DEPTH:
++				wet += 1
++				near_.append([absf(b.z), b.x, d])
++				if d > deep:
++					deep = d
++					said = "x %.0f z %.0f stands at %.1f" % [b.x, b.z, WorldStructures.baseY(Q, b)]
++		near_.sort_custom(func(a, c): return a[0] < c[0])
++		var within: Array = [0, 0, 0]
++		for n in near_:
++			for j in range(3):
++				within[j] += 1 if n[0] <= [500.0, 2000.0, 6000.0][j] else 0
++		var first: String = ""
++		for n in near_.slice(0, 5):
++			first += " (|z| %.0f, x %.0f, %.1f deep)" % [n[0], n[1], n[2]]
++		print("  PRINT2 planet %d: %d in water at their own point of %d, deepest %.1f (%s); |z| under 500/2000/6000: %d/%d/%d; nearest%s; baseY off the field's ground by at most %.1f" % [pl, wet, Q.buildings.size(), deep, said, within[0], within[1], within[2], first, off])
+ 	for pl in [7, 4, 5, 9]:
+ 		var P := planetMatch(1, pl, 3)
+ 		var low: int = 0
