@@ -1,0 +1,276 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index c7dc9a73c3f481b3d582af61852117b2ee12f016..2b2379930c2fe709a892d8b999925cf90416d99f 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -24,9 +24,9 @@ const FORM_TICKS: Array = [300, 1500]
+ ## The scenarios, their lengths and the AI-match set (seeds and pairings) are tools/flash/sources.json's, so the headless runs, check-log.js and run-pixels.mjs read one list.
+ const SOURCES: String = "res://tools/flash/sources.json"
+ ## Which slots are AI (true) in each scenario.
+-const AI_SLOTS: Dictionary = {"mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true], "hithouse": [false, false], "hittower": [false, false], "sentchain": [false, false], "sentembed": [false, false], "sentbounce": [false, false], "sentglance": [false, false], "sentrow": [false, false], "sentknock": [false, false], "sentrowfast": [false, false]}
++const AI_SLOTS: Dictionary = {"lip": [false, false], "trench": [false, false], "slide": [false, false], "mash": [false, false], "mashcity": [false, false], "clash": [false, false], "signature": [false, true], "signaturecity": [false, true], "rushcity": [false, true], "transform": [true, true], "collapse": [true, true], "ai": [true, true], "plumedesert": [false, false], "plumeice": [false, false], "plumevolc": [false, false], "mashdummy": [false, true], "ring": [false, true], "launchai": [false, true], "clashcity": [false, false], "signaturedummy": [false, true], "blastdummy": [false, true], "hithouse": [false, false], "hittower": [false, false], "sentchain": [false, false], "sentembed": [false, false], "sentbounce": [false, false], "sentglance": [false, false], "sentrow": [false, false], "sentknock": [false, false], "sentrowfast": [false, false]}
+ ## VFX's posed sends into buildings (_sent; Legal RL-473), with the meeting on and the walls off as the next copy has them. Not in sources.json, so the standing gate does not play them: each runs only when --only names it.
+-const POSED: Array = ["hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast"]
++const POSED: Array = ["lip", "trench", "slide", "hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast"]
+ const POSED_TICKS: int = 300
+ const SENT_AT: int = 60          # the send leaves on this tick: the frames before it are the still picture it is measured from
+ ## Where each send leaves from (steps of 773 units east of the pair's start) and how hard (times the sender's own launch speed). Found by trying them on 21 December: the run file's events say what one met, and a
+@@ -264,7 +264,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	if STRAIGHT.has(sc):
+ 		setup.merge({"planet": 7, "touch": 1, "planetGen": 3})
+ 	_sent_gone = false
+-	main.host.vfx.destruction_enabled = not POSED.has(sc)      # posed: as the game draws it, with a fall Rendering's alone
++	main.host.vfx.destruction_enabled = not POSED.has(sc) or sc == "lip" or sc == "trench" or sc == "slide"      # posed: as the game draws it, with a fall Rendering's alone
+ 	if NAMED.has(sc):   # what the copy is read on: a player's game
+ 		main.host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT or destruction_asked
+ 	var picked: bool = main._mode_picked
+@@ -391,6 +391,8 @@ func _picture(sc: String, reduced: bool, n: int) -> void:
+ 		failed = true
+ 		return
+ 	img.save_png(dir.path_join("frame-%06d.png" % n))
++	if sc == "lip" or sc == "trench" or sc == "slide":
++		_clods(dir.path_join("clods-%06d.json" % n))
+ 
+ 
+ func _held_cam(fr: SplitFrame, S: SimState, _a: float) -> void:
+@@ -619,6 +621,12 @@ func _drive(sc: String, t: int, S: SimState) -> void:
+ 			_plume(t, S, "ice_sheet")
+ 		"plumevolc":      # a volcanic impact's plume, with its steady ember chips
+ 			_plume(t, S, "volcanic")
++		"lip":
++			_lip(t, S, true, true)
++		"slide":
++			_lip(t, S, false, true)
++		"trench":
++			_lip(t, S, false, false)
+ 		"ai":
+ 			_ready_forms(S, t, FORM_TICKS)
+ 			if t == 900:
+@@ -698,6 +706,228 @@ func _launch_ai(t: int, S: SimState) -> void:
+ 	_btn(0, "east", t % 45 < 8)
+ 
+ 
++var _lip_x: float = 0.0
++
++
++## VFX scratch: open dry ground, a crater dug 650 units on, and the first fighter thrown flat at it on tick 30, so that he ploughs over its lip.
++func _lip(t: int, S: SimState, dug: bool, slid: bool) -> void:
++	if t > 30 and t % 6 == 0:
++		var f = S.fighters[0]
++		var h = main.host.vfx
++		var piles: int = 0
++		for run in h.plough.runs:
++			if run != null:
++				piles += run.pile.size()
++		printerr("LIP t %d: %s, %.0f from the send, y %.0f over %.0f, slide %.0f, pile %d, pieces %d, lip clods %d" % [t, f.state, SimWrap.sdx(_lip_x, f.x), f.y, WorldTerrain.groundY(S, f.x), f.slide, piles, h.plough.pieces.size(), h.lips.pieces.size() if h.lips != null else -1])
++	if t != 30:
++		return
++	var D = S.fighters[0]
++	var A = S.fighters[1]
++	var x: float = D.x
++	for i in range(600):
++		x = SimWrap.wrap(float(D.x) + float(i) * 300.0)
++		var lo: float = INF
++		var hi: float = -INF
++		var clear: bool = true
++		for k in range(-8, 41):
++			var at: float = SimWrap.wrap(x + float(k) * 75.0)
++			if WorldTerrain.seaAt(S, at):
++				clear = false
++				break
++			lo = minf(lo, WorldTerrain.groundY(S, at))
++			hi = maxf(hi, WorldTerrain.groundY(S, at))
++		for b in S.buildings:
++			if b.alive and absf(SimWrap.sdx(x + 1200.0, float(b.x))) < 2200.0 and float(b.z) - 0.5 * float(b.d) <= 120.0:
++				clear = false
++				break
++		if clear and hi - lo < 150.0:
++			break
++	A.tier = 3.0
++	A.hp = 1.0e9
++	D.hp = 1.0e9
++	_lip_x = x
++	D.x = x
++	D.y = WorldTerrain.groundY(S, x) + 110.0
++	D.z = 0.0
++	D.vx = 0.0
++	D.vy = 0.0
++	D.slide = 0.0
++	D.aimB = -1
++	A.x = SimWrap.wrap(x - 200.0)
++	A.y = WorldTerrain.groundY(S, A.x)
++	A.z = 0.0
++	if dug:
++		var at3: Vector3 = main.pane._tiles.field.dir_at(SimWrap.wrap(x + 650.0), 0.0, S.frame)
++		WorldStore.add(S, at3.x, at3.y, at3.z, 220.0, 80.0, 0.35, 1.0, 0, 0, S.T, 0, -1)
++	if not slid:
++		DirLaunch.doLaunch(S, A, D, {"name": "THROW", "ux": 0.97, "uy": -0.24, "throw": true}, 1500.0)
++	else:      # already sliding, one touch behind, as sim/core/tools/skid_check.gd puts a body into a slide: a throw stops before it cuts a trench
++		D.launchBy = A
++		D.launchT = 1.0
++		D.launchPower = 1.0
++		D.launchTier = 3.0
++		D.launchSpecial = false
++		D.slideFeet = false
++		D.state = "launched"
++		D.y = WorldTerrain.groundY(S, x)
++		D.vx = 3000.0
++		D.slide = 3000.0
++		D.tumbleT = -1
++		D.bounces = 0.0
++		D.jContacts = 1
++		D.jT = 0
++		D.jV0 = 3000.0
++		D.jLips = 0
++		D.hopped = false
++		D.stateT = 0.0
++		D.slideE = 0.0
++		D.slideX0 = x
++		D.slideD = 0.0
++		D.slideAcc = 0.0
++		D.slideEvt = 0.0
++		D.slideDmg = 0.0
++		D.launchN += 1
++	printerr("LIP: sent from x %.0f, ground %.0f, the crater 650 on: %s" % [x, WorldTerrain.groundY(S, x), dug])
++
++
++## Where each drawn clod, pile piece and torn block sits on this picture, in its pixels, by view (the planet's bend, which the shader adds, is left out on both sides alike).
++func _clods(path: String) -> void:
++	var out: Dictionary = {}
++	var todo: Array = [vpn]
++	while not todo.is_empty():
++		var node: Node = todo.pop_back()
++		todo.append_array(node.get_children())
++		var view: String = "lips" if node is VfxLipsView else ("plough" if node is VfxPloughView else ("skid" if node is VfxSkidView else ""))
++		if view == "":
++			continue
++		var seen: Dictionary = out.get(view, {})
++		var parts: Array = [node]
++		while not parts.is_empty():
++			var part: Node = parts.pop_back()
++			parts.append_array(part.get_children())
++			if not (part is GeometryInstance3D) or not (part as Node3D).is_visible_in_tree():
++				continue
++			var cam: Camera3D = part.get_viewport().get_camera_3d()
++			var points: PackedVector3Array = PackedVector3Array()
++			if part is MultiMeshInstance3D and part.multimesh != null:
++				var mm: MultiMesh = part.multimesh
++				for i in range(mm.visible_instance_count if mm.visible_instance_count >= 0 else mm.instance_count):
++					points.append(mm.get_instance_transform(i).origin)
++			elif part is MeshInstance3D and part.mesh != null:
++				for k in range(part.mesh.get_surface_count()):
++					points.append_array(part.mesh.surface_get_arrays(k)[Mesh.ARRAY_VERTEX])
++			for v in points:
++				var w: Vector3 = (part as Node3D).global_transform * v
++				if cam == null or cam.is_position_behind(w):
++					continue
++				var px: Vector2 = cam.unproject_position(w)
++				if px.x >= 0.0 and px.y >= 0.0 and px.x < float(cap_size.x) and px.y < float(cap_size.y):
++					seen[Vector2i(roundi(px.x), roundi(px.y))] = true
++		out[view] = seen
++	var lists: Dictionary = {}
++	for view in out:
++		lists[view] = out[view].keys().map(func(k): return [k.x, k.y])
++	lists["still"] = _lying()
++	_why_jumped(lists["still"]["plough"])
++	var f := FileAccess.open(path, FileAccess.WRITE)
++	f.store_string(JSON.stringify(lists))
++	f.close()
++
++
++## Each thing on this picture that could be lying: [its name, x (the world's), y, z, pixels a unit at its depth], by view. A thrown clod or pile piece is named by
++## its size and turn, which do not change once it is down; a lip clod and a torn block by the sim-side piece it is built for. Both sides of the comparison read the
++## same fields, so nothing here touches the views.
++func _lying() -> Dictionary:
++	var out: Dictionary = {"lips": [], "plough": [], "skid": []}
++	var cam_x: float = main.pane.view_cam_x
++	var todo: Array = [vpn]
++	while not todo.is_empty():
++		var node: Node = todo.pop_back()
++		todo.append_array(node.get_children())
++		if node is VfxPloughView:
++			for part in node.get_children():
++				if part is MultiMeshInstance3D and part.multimesh != null:
++					var mm: MultiMesh = part.multimesh
++					for i in range(maxi(mm.visible_instance_count, 0)):
++						var t: Transform3D = mm.get_instance_transform(i)
++						var key: String = "%s %.3f %.3f %.3f %.3f %.3f %.3f" % [part.name, t.basis.x.x, t.basis.x.y, t.basis.x.z, t.basis.y.x, t.basis.y.y, t.basis.z.z]
++						_say_one(out["plough"], part, key, SimWrap.wrap(cam_x + t.origin.x), t.origin.y, t.origin.z, cam_x)
++		elif node is VfxLipsView:
++			for piece in node._built:
++				var verts: PackedVector3Array = node._built[piece][0]
++				if verts.is_empty():
++					continue
++				var mid: Vector3 = Vector3.ZERO
++				for v in verts:
++					mid += v
++				mid /= float(verts.size())
++				_say_one(out["lips"], node, str(piece.get_instance_id()), SimWrap.wrap(piece.x + mid.x), mid.y, piece.z + mid.z, cam_x)
++		elif node is VfxSkidView:
++			for piece in node._built:
++				var verts2: PackedVector3Array = node._built[piece][0]
++				if verts2.is_empty():
++					continue
++				var mid2: Vector3 = Vector3.ZERO
++				for v in verts2:
++					mid2 += v
++				mid2 /= float(verts2.size())
++				_say_one(out["skid"], node, str(piece.get_instance_id()), piece.x, mid2.y, mid2.z, cam_x)      # the block's own place along the ground; its height and depth as built
++	return out
++
++
++var _was: Dictionary = {}      # key -> [x, y, z, the match's ground, the drawn ground, pictures held, the piece's own y0, y1, tick]
++
++
++## A lying thing that moved: at its own place, the ground of the match and the ground as drawn, the picture before and this one, and the height the piece keeps.
++func _why_jumped(items: Array) -> void:
++	var S: SimState = main.host.S
++	var pl = main.host.vfx.plough
++	for it in items:
++		var key: String = it[0]
++		var x: float = it[1]
++		var y: float = it[2]
++		var z: float = it[3]
++		var ppu: float = it[4]
++		var line: float = WorldTerrain.groundY(S, x, z)
++		var drawn: float = float(main.pane.ground_drawn(S, x, z))
++		var y0: float = NAN
++		var y1: float = NAN
++		var what: String = "pile"
++		for p in pl.pieces:
++			var a: Dictionary = pl.at(p)
++			if absf(SimWrap.sdx(a.x, x)) < 0.05 and absf(float(a.z) - z) < 0.05:
++				what = "thrown, down %.2f" % float(a.k)
++				y0 = p.y0
++				y1 = p.y1
++				break
++		var held: int = 0
++		if _was.has(key):
++			var w: Array = _was[key]
++			var dx: float = SimWrap.sdx(w[0], x)
++			var dy: float = y - float(w[1])
++			var dz: float = z - float(w[2])
++			var px: float = sqrt(dx * dx + dy * dy + dz * dz) * ppu
++			if int(w[5]) >= 6 and px > 2.0:
++				printerr("JUMP tick %d %s, still %d: piece y %.2f -> %.2f (z %.1f -> %.1f); match ground %.2f -> %.2f; drawn ground %.2f -> %.2f; kept y1 %.2f -> %.2f" % [S.tick, what, int(w[5]), float(w[1]), y, float(w[2]), z, float(w[3]), line, float(w[4]), drawn, float(w[7]), y1])
++				if absf(dz) > 1.0:
++					printerr("JUMP   it moved in depth: the drawn ground at its old place now %.2f, the match's %.2f" % [float(main.pane.ground_drawn(S, w[0], w[2])), WorldTerrain.groundY(S, w[0], w[2])])
++			held = int(w[5]) + 1 if px <= 0.5 else 0
++		_was[key] = [x, y, z, line, drawn, held, y0, y1, S.tick]
++
++
++func _say_one(into: Array, node: Node3D, key: String, x: float, y: float, z: float, cam_x: float) -> void:
++	var cam: Camera3D = node.get_viewport().get_camera_3d()
++	if cam == null:
++		return
++	var at: Vector3 = node.global_transform * Vector3(SimWrap.sdx(cam_x, x), y, z)
++	if cam.is_position_behind(at):
++		return
++	var px: Vector2 = cam.unproject_position(at)
++	if px.x < 0.0 or px.y < 0.0 or px.x >= float(cap_size.x) or px.y >= float(cap_size.y):
++		return
++	into.append([key, x, y, z, px.distance_to(cam.unproject_position(at + Vector3(0.0, 100.0, 0.0))) / 100.0])
++
++
+ ## Player one goes to the other fighter and stops in reach (the other is the AI's or the dummy's): he walks, and sprints (dodge held) when a launch has sent them 900 units or more apart.
+ func _walk_in(S: SimState, near: float) -> void:
+ 	var dx: float = SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)
