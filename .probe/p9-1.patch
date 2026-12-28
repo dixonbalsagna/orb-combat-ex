@@ -1,0 +1,14 @@
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index e185dff43..554160c2a 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -427,6 +427,9 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		# TILE_PROFILE_FRAMES was sampled along the old heading in between, so the ground in front of the fighters sank and snapped back by up
+ 		# to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). Read every frame while it turns.
+ 		due = true
++	elif pause_still and host.paused and host.ticks > 0 and S.swing != null and S.swing.active:
++		# A pause in the middle of a turn: the line is read for the picture it holds, in its first frame, and again only if the camera moves. By the count of frames alone it came in the pause's third frame.
++		due = along != 0.0 or width != _prof_w or _hd != _prof_hd or _prof_v != field.version
+ 	if due:
+ 		_prof_wait = RenderLook.TILE_PROFILE_FRAMES
+ 		_prof_x = cam_x

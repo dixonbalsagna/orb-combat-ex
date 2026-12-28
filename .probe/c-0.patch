@@ -1,0 +1,170 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index b8a7ce5f4..72f104f2f 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1574,6 +1574,11 @@ jobs:
+       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'
++      - name: "... with the ground's closed edges on, and a pause while the planet turns (ground_gap_check --rims, --only=16)"
++        if: ${{ !cancelled() }}
++        run: |
++          node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --rims
++          node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --rims --only=16
+       - name: "... negative control (each tile shown as soon as it's done, as until 2026-12-25: must fail)"
+         if: ${{ !cancelled() }}
+         run: |
+@@ -1581,7 +1586,7 @@ jobs:
+           if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --as-before --only=1,3,8,12 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+-          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
++          for row in 1 3 8 12; do grep -qE "^ *FAIL $row\. " "$out" || { echo "row $row didn't fail"; exit 1; }; done
+       - name: "... negative control (a crater's level ground comes with its tiles: must fail)"
+         if: ${{ !cancelled() }}
+         run: |
+diff --git a/render/tools/ground_gap_check.gd b/render/tools/ground_gap_check.gd
+index 4c3a47bf4..9ed849f41 100644
+--- a/render/tools/ground_gap_check.gd
++++ b/render/tools/ground_gap_check.gd
+@@ -22,6 +22,7 @@ extends SceneTree
+ ## 16. row 12 while the planet turns. Only with --only=16. In the rows above the planet doesn't turn by itself (--turning: it may, as in play).
+ ##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays] [--fighting] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
+ ##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
++## --planet=<4> and --size=<medium or big>: another planet than 4, and its size (none named: the one a match has by itself). The first line says which it was.
+ ## Nobody plays (2026-12-28): the two hang in the air where they were put. Until then the computer fought with both of them all through the rows, and on 2026-12-28 one was sent along the ground through row 13's
+ ## place, dug a trench of his own there and stood in the crater as it came, which is then drawn open at once (RenderTileGround._under_feet). --fighting: the two fight on, as they did.
+ 
+@@ -50,6 +51,8 @@ var S: SimState
+ var fails: int = 0
+ var before: bool = false
+ var stands: bool = true          # --adrift: rows 9 and 13 look from wherever the rows before left the two, as they did
++var planet: int = 4
++var size: String = ""             # "": none named
+ var fights: bool = false         # --fighting, and with the planet turning: the computer plays both, as in the rows until 2026-12-28
+ var _stood: Array = []           # where the two stood when the rows began (_stand)
+ var _hill_shown: int = -1
+@@ -61,6 +64,11 @@ var _levels: Dictionary = {}     # what _along read, by its hash -> the level of
+ 
+ func _initialize() -> void:
+ 	before = "--as-before" in OS.get_cmdline_user_args()
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			planet = int(a.trim_prefix("--planet="))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
+ 	stands = not ("--adrift" in OS.get_cmdline_user_args())
+ 	fights = "--fighting" in OS.get_cmdline_user_args() or "--turning" in OS.get_cmdline_user_args()
+ 	RenderTileField.together = not before
+@@ -328,6 +336,14 @@ func _places(d: Vector3, r: float) -> PackedFloat64Array:
+ 	return out
+ 
+ 
++## How many of the places aren't in the picture.
++func _gone(a: PackedFloat64Array) -> int:
++	var n: int = 0
++	for v in a:
++		n += 1 if is_nan(v) else 0
++	return n
++
++
+ ## The largest difference between two of them, over the places both have.
+ func _far(a: PackedFloat64Array, b: PackedFloat64Array) -> float:
+ 	var m: float = 0.0
+@@ -379,6 +395,12 @@ func _long(hill: Vector3) -> void:
+ 	var cut: int = 0
+ 	var sets0: int = fd.sets
+ 	var done: int = -1
++	if stands:
++		_stand()
++	# (what's cut in the frame it comes is a groove, not a bowl, and only the finer tiles hold one: until 2026-12-28 the row dug bowls alone, so that limit held for nothing)
++	var near: Vector3 = _close_by()
++	var had: bool = WorldTrench.on()
++	WorldTrench.setOn(true)
+ 	var add := func(k: int) -> void:
+ 		if k == 0:
+ 			_crater(hill, GREAT, 420.0)
+@@ -387,6 +409,10 @@ func _long(hill: Vector3) -> void:
+ 		elif k >= 60 and k < 180 and k % 2 == 0:   # a beam's line, a dig every other tick
+ 			var p: Vector3 = _near(hill, -1800.0 + 30.0 * float(k - 60), -200.0)
+ 			WorldStore.add(S, p.x, p.y, p.z, 150.0, 45.0, 0.0, 1.0, 0, 0, S.T, 0)
++			if near != Vector3.ZERO:   # ... and a slide's trench beside the fight, piece by piece
++				var a: Vector3 = _near(near, -900.0 + 15.0 * float(k - 60), 0.0)
++				var b: Vector3 = _near(near, -900.0 + 15.0 * float(k - 58), 0.0)
++				WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 80.0, 150.0, S.T, 0)
+ 	for k in range(6000):
+ 		add.call(k)
+ 		var n: int = fd.sets
+@@ -410,14 +436,18 @@ func _long(hill: Vector3) -> void:
+ 				break
+ 	_ok(done > 0 and fd.sets - sets0 >= 2, "11. a great crater, four more and a beam's line while it's being made: %d sets, all in by frame %d" % [fd.sets - sets0, done])
+ 	_ok(most <= LONG_US and show <= SHOW_US, "... the most a frame's work went past its slice %d us, at %s (%d at most), and all of one that shows a set %d (%d at most)" % [most, at, LONG_US, show, SHOW_US])
+-	_ok(cut <= CUT_US, "... the digs cut in the frame they came took %d us of it at most (%d at most)" % [cut, CUT_US])
++	WorldTrench.setOn(had)
++	_ok(cut > 0 and cut <= CUT_US, "... the grooves cut in the frame they came took %d us of it at most (%d at most, and none at all is no answer)%s" % [cut, CUT_US, "" if near != Vector3.ZERO else "; no ground near enough to hold a trench was found"])
+ 
+ 
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+ 	# (the planet doesn't turn by itself, or two runs of one row stand at different houses: row 16 turns it)
+-	main.start_match(4, {"p1": fights, "p2": fights}, {"planet": 4, "intro": "skip", "horde": false, "swing": "full" if "--turning" in OS.get_cmdline_user_args() else "off"})
++	var setup: Dictionary = {"planet": planet, "intro": "skip", "horde": false, "swing": "full" if "--turning" in OS.get_cmdline_user_args() else "off"}
++	if size != "":
++		setup["planetSize"] = size
++	main.start_match(4, {"p1": fights, "p2": fights}, setup)
+ 	while main.host.loading() or not main._build_queue.is_empty():
+ 		main.frame(1.0 / 60.0)
+ 	S = main.host.S
+@@ -426,6 +456,8 @@ func _run() -> void:
+ 		_frame(true)
+ 	tg = main.pane._tiles
+ 	fd = tg.field
++	print("     run on planet %d, %s: %.0f units from its middle to the sea, %d wide tiles to a side, the planets' kind %d" % [planet, size if size != "" else "no size named", SimField.R, RenderTileField.LEVEL0, WorldClimate.genNow()])
++	print("     run with: closed edges %s, swingLine %s, %s" % ["on" if RenderTileGround.rims else "off", "on" if RenderTileGround.swing_line else "off", "the computer playing both" if fights else "nobody playing"])
+ 	_ok(fd.field_world and WorldCraters.globeFlatten(), "the planet's own ground, with craters that level it (they only cut: %s)" % WorldCraters.globeCutOnly())
+ 	_settle()
+ 	for f in S.fighters:
+@@ -652,6 +684,8 @@ func _pause(ticks: int, dt: float, in_it: bool, turning: bool = false) -> void:
+ 		return
+ 	PlanetView.record_writes = true
+ 	RenderTileGround.pause_still = false
++	var keep: Array = _stood   # (or _frame puts them back where the rows began, a long way from this house: so it was from gap-rows-4 till 2026-12-28)
++	_stood = []
+ 	for k in range(90):   # the two at its door, and the camera with them
+ 		for i in range(2):
+ 			var f = S.fighters[i]
+@@ -665,7 +699,7 @@ func _pause(ticks: int, dt: float, in_it: bool, turning: bool = false) -> void:
+ 		_ok(SimSwing.ask(S, DirSwing.tipAsk(70.0, float(S.fighters[0].x))), "16. the match turns the planet")
+ 		for k in range(20):
+ 			_frame(true)
+-	_crater(fd.dir_at(float(b.g.x) + 260.0, float(b.g.z), S.frame))
++	_crater(fd.dir_at(float(b.g.x) + 260.0, clampf(float(b.g.z), -300.0, 300.0) if in_it else float(b.g.z), S.frame))   # (under their feet, however far from the line the house stands)
+ 	var t0: int = main.host.ticks
+ 	while main.host.ticks < t0 + ticks:
+ 		main.host.paused = false
+@@ -702,10 +736,14 @@ func _pause(ticks: int, dt: float, in_it: bool, turning: bool = false) -> void:
+ 			"in every frame of a turn" if RenderTileGround.swing_line else "every %d frames in a turn: swingLine is off" % RenderLook.TILE_PROFILE_FRAMES])
+ 	var held: float = tg._clock - float(tg._cb[tg._cb.size() - 1][6])
+ 	RenderTileGround.pause_still = false
+-	_ok(was.size() > 60 and changed.is_empty() and (in_it or half < RenderLook.TILE_BOWL_OPEN) and held == half, "%d. a pause %d ticks after a crater beside house %d (%.0f uneven there), at %d frames a second: the bowl %.0f%% of its way open and held, %d things looked at in each of 120 frames, the planet %s, changed (places by more than 0.01 of a unit, numbers at all): %s" % [16 if turning else 12, main.host.ticks - t0, b.idx, up, roundi(1.0 / dt), minf(100.0 * half / RenderLook.TILE_BOWL_OPEN, 100.0), was.size(), "turning" if in_turn else "still", changed if not changed.is_empty() else "none"])
++	var far: float = maxf(absf(SimWrap.sdx(float(b.g.x), float(S.fighters[0].x))), absf(SimWrap.sdx(float(b.g.x), float(S.fighters[1].x))))
++	_ok(far <= 2400.0, "... the two stand %.0f along from that house at most (2400 allowed)" % far)
++	_ok(in_turn or not turning, "... and the planet %s" % ("was still turning as the pause came" if in_turn else "wasn't turning"))
++	_ok(was.size() > 60 and changed.is_empty() and (half >= RenderLook.TILE_BOWL_OPEN if in_it else half < RenderLook.TILE_BOWL_OPEN) and held == half, "%d. a pause %d ticks after a crater beside house %d (%.0f uneven there), at %d frames a second: the bowl %.0f%% of its way open and held, %d things looked at in each of 120 frames, the planet %s, changed (places by more than 0.01 of a unit, numbers at all): %s" % [16 if turning else 12, main.host.ticks - t0, b.idx, up, roundi(1.0 / dt), minf(100.0 * half / RenderLook.TILE_BOWL_OPEN, 100.0), was.size(), "turning" if in_turn else "still", changed if not changed.is_empty() else "none"])
+ 	for k in range(ceili(RenderLook.TILE_BOWL_OPEN * 60.0) + 1):
+ 		_frame(true)
+ 	_ok(tg._clock - float(tg._cb[tg._cb.size() - 1][6]) >= RenderLook.TILE_BOWL_OPEN, "... and it opens the rest of the way once play goes on")
++	_stood = keep
+ 
+ 
+ ## 10. Nothing dug: every other tile of the finer levels isn't made yet, as when the view has just come there, so a tile drawn from points 256 or 512 units apart lies beside a finished one.
+@@ -902,6 +940,8 @@ func _old_trench(hill: Vector3, spare: Array) -> void:
+ 					clock1[at][1] - clock1[0][1], clock0[at][1] - clock0[0][1], _plain(then), _plain(alone[at])])
+ 		print("     along the trench, whole ground: %s; the trench: %s; the crater on whole ground: %s; on the trench: %s" % [_plain(whole), _plain(open), _plain(end), _plain(now)])
+ 	_ok(others == 0, "... and nothing but the row's own digs is in the ground there (%d others)" % others)
++	var out_: int = _gone(whole) + _gone(open) + _gone(end) + _gone(now)
++	_ok(out_ == 0, "... and every place along it was in the picture each time (%d weren't)" % out_)
+ 	_ok(deep > 60.0 and not is_nan(end[5]) and last <= NEAR_ENOUGH and most <= NEAR_ENOUGH, "13. a crater on an old trench %.0f deep: over its first %d frames the ground inside it is at most %.1f units from the same crater's on whole ground (frame %d; %.0f at most), and %.1f in the end" % [deep, alone.size(), most, at, NEAR_ENOUGH, last])
+ 	S.store = (dug[0] as PackedFloat64Array).duplicate()
+ 	S.storeN = dug[1]
