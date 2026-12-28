@@ -1,0 +1,211 @@
+diff --git a/sim/core/tools/probe_slide_floor.gd b/sim/core/tools/probe_slide_floor.gd
+new file mode 100644
+index 000000000..461525442
+--- /dev/null
++++ b/sim/core/tools/probe_slide_floor.gd
+@@ -0,0 +1,142 @@
++extends SceneTree
++## Probe, never lands: a sliding body against its own floor (Animation's rows: a sent body 77 under on a slope).
++##   godot --headless --path . --script res://sim/core/tools/probe_slide_floor.gd [-- --part=ramp|sent]
++## ramp: one fighter sent along a ramp written into the ground, rising or falling ahead of the body, thrown or not.
++## sent: Animation's staging (docs/animation/pending/slide-every-body/slide-deep-rows.patch, _sp_sent): a felled pack body.
++## The sent rows print every tick (slide_tell.gd): the body, its ground and floor, and what raised the ground when it rose.
++## Each ramp line says, for one tick after the touch: the body's height over its floor, what the ground did this tick, and whether trench.json plow's
++## rule (a thrown body more than 6 units under counts as in its own notch) was holding it when the tick began.
++
++const Tell = preload("res://sim/core/tools/slide_tell.gd")
++const COL0: int = 3000
++const FOOT: float = 3000.0
++
++var args: Dictionary = {}
++var evs: Array = []   # the last tick's events
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	for a in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
++		args[kv[0]] = kv[1] if kv.size() > 1 else ""
++	WorldTrench.setOn(true)
++	WorldCraters.setCutOnly(true)
++	var part: String = args.get("part", "")
++	if part != "sent":
++		_ramps()
++	if part != "ramp":
++		for row in [["flat", {}], ["bounce", {"up": 500.0, "vy": -2600.0}], ["slope", {"slope": true}]]:
++			_sent(row[0], row[1])
++	print("PROBE DONE, %.0f s" % (Time.get_ticks_msec() / 1000.0))
++	quit(0)
++
++
++func _tick(S: SimState) -> void:
++	SimCore.step(S, null)
++	evs = S.out.fx.duplicate()
++	S.out.fx.clear()
++	S.out.feed.clear()
++
++
++## Follows body G from here for `ticks` and prints what it does after its first touch.
++func _follow(S: SimState, G, name: String, ticks: int) -> void:
++	var touched: bool = false
++	var worst: float = 0.0
++	var worstAt: int = -1
++	var bad: int = 0
++	var shown: int = 0
++	for t in range(ticks):
++		var before: PackedFloat32Array = S.deform.duplicate()
++		var bx: float = G.x
++		var by_: float = G.y
++		var held: bool = WorldContact.plowOn() and G.splashed.has(WorldBrunt.MARK_THROWN) and G.y < WorldTerrain.groundY(S, G.x, G.z) - 6.0
++		var was: Dictionary = Tell.before(S, G)
++		_tick(S)
++		if name.begins_with("sent"):
++			print(Tell.line(S, G, was, evs))
++		if G.state != "launched" and G.state != "down":
++			print("  tick %d: state %s" % [t, G.state])
++			break
++		touched = touched or G.slide > 0.0
++		if not touched:
++			continue
++		var h: float = G.y - WorldWater.floorAt(S, G.x, G.z)
++		if h < worst:
++			worst = h
++			worstAt = t
++		if h < -2.0:
++			bad += 1
++		if not name.begins_with("sent") and ((h < -2.0 and shown < 16) or t % 15 == 0):
++			shown += 1
++			var after: PackedFloat32Array = S.deform
++			var gNow: float = WorldTerrain.groundY(S, G.x, G.z)
++			var rise: float = (WorldTerrain.groundY(S, SimWrap.wrap(G.x + signf(G.vx if G.vx != 0.0 else -1.0) * 32.0), G.z) - gNow) / 32.0
++			S.deform = before
++			var gBefore: float = WorldTerrain.groundY(S, G.x, G.z)
++			var gOld: float = WorldTerrain.groundY(S, bx, G.z)
++			S.deform = after
++			print("  t %3d %s slide %5.0f tumble %3d over floor %7.1f | y %8.1f moved %6.1f rose %6.1f | ground here now %8.1f, before the tick %8.1f, where it was %8.1f | ahead %5.2f | plow held %s" % [t, G.state, G.slide, G.tumbleT, h, G.y, SimWrap.sdx(bx, G.x), G.y - by_, gNow, gBefore, gOld, rise, str(held)])
++	print("== %s: worst %.1f at tick %d; %d tick(s) more than 2 under; thrown %s; %.0f s" % [name, worst, worstAt, bad, str(G.splashed.has(WorldBrunt.MARK_THROWN)), Time.get_ticks_msec() / 1000.0])
++
++
++func _ramps() -> void:
++	for thrown in [false, true]:
++		for slope in [0.12, 0.25, -0.25]:
++			var S: SimState = SimCore.createSim()
++			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"intro": false, "horde": false, "walls": false, "planet": 7, "planetGen": 3, "planetSize": "medium"})
++			print("-- ramp %.2f thrown %s: match made, %.0f s" % [slope, str(thrown), Time.get_ticks_msec() / 1000.0])
++			for k in range(-400, 80):   # level behind COL0, then rising (or falling) toward -x, the way the body goes
++				var c: int = posmod(COL0 + k, SimConst.NC)
++				var want: float = FOOT + slope * SimConst.COL * float(clampi(-k, 0, 100 if slope > 0.0 else 300))
++				S.deform[c] += want - WorldTerrain.groundY(S, float(c) * SimConst.COL)
++			var M = S.fighters[0]
++			var A = S.fighters[1]
++			M.x = SimWrap.wrap(float(COL0 + 6) * SimConst.COL)
++			M.y = FOOT + 20.0
++			A.x = SimWrap.wrap(M.x + 900.0)
++			A.y = FOOT + 2000.0
++			DirLaunch.doLaunch(S, A, M, {"name": "DRIVE DOWN", "ux": -1.0, "uy": -0.2, "s": 0.0, "throw": thrown}, 3000.0, false, 0)
++			M.vx = -3000.0
++			M.vy = -500.0
++			_follow(S, M, "ramp %.2f, thrown asked %s" % [slope, str(thrown)], 150)
++			SimCore.dispose(S)
++
++
++func _sent(name: String, o: Dictionary) -> void:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "hordeFlight": false})
++	print("-- sent %s: match made, %.0f s, %d columns" % [name, Time.get_ticks_msec() / 1000.0, SimConst.NC])
++	var G = null
++	var ticks: int = 0
++	while ticks < 600 and G == null:
++		_tick(S)
++		ticks += 1
++		var cand = S.fighters[2]
++		if cand.hd.phase == 2 and not cand.out and ticks > 150:
++			G = cand
++	if G == null:
++		print("== sent %s: no body to send" % name)
++		return
++	var x0: float = 0.0
++	while x0 < float(SimConst.NC) * SimConst.COL:
++		var g0: float = WorldTerrain.groundY(S, x0)
++		var rise: float = WorldTerrain.groundY(S, x0 - 400.0) - g0
++		if g0 > 40.0 and WorldWater.depthAt(S, x0) <= 0.0 and (absf(rise) > 50.0 and absf(rise) < 100.0 if o.has("slope") else absf(rise) < 20.0 and absf(WorldTerrain.groundY(S, x0 - 900.0) - g0) < 40.0):
++			break
++		x0 += 100.0
++	var P = S.fighters[0]
++	P.x = SimWrap.wrap(x0 + 900.0)
++	P.y = WorldTerrain.groundY(S, P.x)
++	G.x = SimWrap.wrap(x0 + 60.0)
++	G.y = P.y
++	DirHorde._fell(S, P, G, 3)
++	G.x = x0
++	G.y = WorldTerrain.groundY(S, x0) + float(o.get("up", 20.0))
++	G.z = 0.0
++	G.vx = -3000.0
++	G.vy = float(o.get("vy", -500.0))
++	G.aimB = -1
++	print("-- sent %s: x0 %.0f, ground %.0f, 400 ahead %.0f, launch %s, %.0f s" % [name, x0, WorldTerrain.groundY(S, x0), WorldTerrain.groundY(S, x0 - 400.0), S.dirS.lastLaunch, Time.get_ticks_msec() / 1000.0])
++	_follow(S, G, "sent " + name, 220)
++	SimCore.dispose(S)
+diff --git a/sim/core/tools/slide_tell.gd b/sim/core/tools/slide_tell.gd
+new file mode 100644
+index 000000000..4feb23ef2
+--- /dev/null
++++ b/sim/core/tools/slide_tell.gd
+@@ -0,0 +1,57 @@
++extends RefCounted
++## Probe helper, never lands: what the sim's own body and the ground under it did in one tick.
++## before(S, G) ahead of the tick; line(S, G, was, events) after it gives one line: the body, its ground and floor, and, when the ground under
++## it rose, what rose it (the column's deform and rubble, the new ground records) and the tick's events near the body. Reads only.
++
++const RISE: float = 2.0   # ground under the body that rose by more than this in one tick is told
++const UNDER: float = -2.0   # a body this far under its floor is told
++const REACH: int = 8   # columns sampled each side of the body ahead of the tick
++
++
++static func before(S: SimState, G) -> Dictionary:
++	var c: int = int(floor(SimWrap.wrap(G.x) / SimConst.COL))
++	var cols: Dictionary = {}
++	for k in range(-REACH, REACH + 1):
++		var i: int = posmod(c + k, SimConst.NC)
++		cols[i] = [WorldTerrain.groundY(S, float(i) * SimConst.COL, G.z), float(S.deform[i]), float(S.rubble[i])]
++	return {"cols": cols, "n": int(S.storeN), "x": G.x, "y": G.y, "z": G.z, "slide": G.slide, "vx": G.vx, "vy": G.vy, "state": G.state}
++
++
++static func line(S: SimState, G, was: Dictionary, evs: Array) -> String:
++	var ground: float = WorldTerrain.groundY(S, G.x, G.z)
++	var flr: float = WorldWater.floorAt(S, G.x, G.z)
++	var c: int = int(floor(SimWrap.wrap(G.x) / SimConst.COL))
++	var rose: float = 0.0
++	var at: int = -1
++	for i in [c, posmod(c + 1, SimConst.NC)]:
++		if was.cols.has(i):
++			var d: float = WorldTerrain.groundY(S, float(i) * SimConst.COL, float(was.z)) - float(was.cols[i][0])
++			if d > rose:
++				rose = d
++				at = i
++	var over: float = G.y - flr
++	var lost: bool = float(was.slide) > 0.0 and G.slide == 0.0
++	var mark: String = ""
++	if over < UNDER:
++		mark += " UNDER"
++	if rose > RISE:
++		mark += " ROSE"
++	if lost:
++		mark += " SLIDE-ENDED"
++	var out: String = "  tk %d x %.0f y %.1f (moved %.1f, %.1f) %s slide %.0f>%.0f vx %.0f>%.0f vy %.0f>%.0f | ground %.1f floor %.1f over %.1f%s%s" % [S.tick, G.x, G.y, SimWrap.sdx(float(was.x), G.x), G.y - float(was.y), G.state, float(was.slide), G.slide, float(was.vx), G.vx, float(was.vy), G.vy, ground, flr, over, " WATER-FLOOR" if flr > ground + 0.5 else "", mark]
++	if rose > RISE:
++		out += "\n     rose %.1f at column %d: deform %.1f>%.1f, rubble %.1f>%.1f" % [rose, at, float(was.cols[at][1]), float(S.deform[at]), float(was.cols[at][2]), float(S.rubble[at])]
++		SimField.pointAt(S, G.x)
++		for r in range(int(was.n), int(S.storeN)):
++			var o: int = r * WorldStore.STRIDE
++			var far: float = Vector3(float(S.store[o + 1]) - SimField.ox, float(S.store[o + 2]) - SimField.oy, float(S.store[o + 3]) - SimField.oz).length()
++			out += "\n     new record %d: kind %d, size %.0f, %.1f (heap: radius and height; trench: depth and half width), %.0f from the body" % [r, int(S.store[o]), float(S.store[o + 4]), float(S.store[o + 5]), far]
++		if int(S.storeN) == int(was.n):
++			out += "\n     no new ground record"
++	if mark != "" and not evs.is_empty():
++		var said: Array = []
++		for e in evs:
++			if absf(SimWrap.sdx(G.x, float(e.x))) < 600.0 and said.size() < 14:
++				said.append("%s@%.0f,%.0f" % [e.type, float(e.x), float(e.y)])
++		out += "\n     events near: " + ", ".join(said)
++	return out
