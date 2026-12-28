@@ -1,0 +1,100 @@
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index b24cf74..40283df 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -233,6 +233,64 @@ func _good(r: Dictionary) -> bool:
+ 	return r.len > 1.0 and r.up <= 5.0 and r.trench >= r.len / 3.0 and not (r.how == "wall" and r.v > 900.0)
+ 
+ 
++## PROBE (print only). The turned and seam throws again, one thing changed at a time: "bare" has every building down, "game" turns the line as the game does
++## (SimSwing._applyTurn, the buildings re-posed) instead of beginning a new frame. And the steepest rise of the ground ahead, along each line, from the start of the throw.
++func _probeTurn(t: float, on: int, level: float) -> void:
++	var first: Array = []
++	for arm in ["as laid", "as laid, bare", "seam", "seam, bare", "turned", "turned, bare", "game", "game, bare"]:
++		var H := _entry(on, false)
++		H.fighters[0].tier = t
++		var x: float = level
++		var way: float = 1.0
++		var at: float = SimWrap.wrap(x + way * 375.0)
++		var E: float = WorldCrater.impactEnergy(SimPower.speed(H.fighters[0], 1.0), t, H)
++		WorldCrater.dig(H, at, E, H.fighters[0], "impact")
++		if arm.begins_with("turned") or arm.begins_with("game"):
++			WorldCrater.dig(H, SimWrap.wrap(at + way * 1500.0), E, H.fighters[0], "impact")
++		var fr = H.frame
++		if arm.begins_with("seam"):
++			var by_: float = floorf(at / SimConst.COL) * SimConst.COL
++			SimField.begin(H, fr.seed, [fr.px, fr.py, fr.pz], [fr.tx, fr.ty, fr.tz], SimWrap.wrap(fr.x0 - by_))
++			x = SimWrap.wrap(x - by_)
++			at = SimWrap.wrap(at - by_)
++		elif arm.begins_with("turned"):
++			var a: float = SimWrap.sdx(fr.x0, at) / SimField.R
++			var q := Vector3(fr.px, fr.py, fr.pz) * cos(a) + Vector3(fr.tx, fr.ty, fr.tz) * sin(a)
++			var h := Vector3(fr.tx, fr.ty, fr.tz) * cos(a) - Vector3(fr.px, fr.py, fr.pz) * sin(a)
++			q = q.normalized()
++			h = h.rotated(q, deg_to_rad(20.0)).normalized()
++			SimField.begin(H, fr.seed, [q.x, q.y, q.z], [h.x, h.y, h.z], at)
++		elif arm.begins_with("game"):
++			SimSwing._applyTurn(H.frame, at, 20.0)
++			SimSwing._poses(H, true)
++		if arm.ends_with("bare"):
++			for b in H.buildings:
++				b.alive = false
++		var steep: float = 0.0
++		var steepAt: float = 0.0
++		for i in range(400):
++			var u: float = SimWrap.wrap(x + way * 32.0 * float(i))
++			var r_: float = (WorldTerrain.groundY(H, SimWrap.wrap(u + way * 32.0)) - WorldTerrain.groundY(H, u)) / 32.0
++			if r_ > steep:
++				steep = r_
++				steepAt = 32.0 * float(i) / 75.0
++		var res: Dictionary = _send(H, x, way, t, true)
++		var near: int = 0
++		for b in H.buildings:
++			near += 1 if b.alive and absf(SimWrap.sdx(res.end.x, b.x)) <= 4.0 * 75.0 else 0
++		print("  PROBE tier %.0f, %s: ended '%s' at speed %.0f, slid %.2f bh, trench %.2f, steepest rise ahead %.2f (the wall rule: over %.2f) %.0f bh along, %d buildings within 4 bh of the end" % [t, arm, str(res.how), res.v, res.len, res.trench, steep, WorldContact.K_WALL, steepAt, near])
++		if arm == "as laid, bare":
++			first = res.path
++		if arm == "seam, bare" and not first.is_empty():
++			var off: float = SimWrap.sdx(x, level)
++			for k in range(mini(first.size(), res.path.size())):
++				var dx: float = SimWrap.sdx(SimWrap.wrap(res.path[k].x + off), first[k].x)
++				if absf(dx) > 0.01 or absf(res.path[k].y - first[k].y) > 0.01:
++					print("  PROBE tier %.0f, seam: the paths first differ at tick %d, by %.3f along and %.3f in height (strip x %.1f)" % [t, k, dx, res.path[k].y - first[k].y, res.path[k].x])
++					break
++		SimCore.dispose(H)
++
++
+ ## A throw out of shallow water skips off it before it first touches the ground (Combat, 22 December 2026; docs/combat/pending/water-skip/). The skip counted as its first contact, so no landing force was
+ ## taken where it came down and nothing was dug. QA's three places on planet 4, both ways, tiers 2 to 4.
+ func _skip() -> void:
+@@ -430,6 +488,8 @@ func _plow() -> void:
+ 				SimField.begin(H, fr.seed, [q.x, q.y, q.z], [h.x, h.y, h.z], at)
+ 			res.append(_send(H, at if arm.begins_with("air") else x, way, t, true, [], 150.0 if arm.begins_with("air") else 0.0))
+ 			SimCore.dispose(H)
++		if t > 0.0:
++			_probeTurn(t, on, level)
+ 		ok(_good(res[1]) and absf(res[1].len - res[0].len) <= 1.0 and absf(res[1].trench - res[0].trench) <= 1.0,
+ 			"tier %.0f: across the strip's seam the throw is the same: slid %.1f against %.1f bh, trench %.1f against %.1f" % [t, res[1].len, res[0].len, res[1].trench, res[0].trench])
+ 		ok(res[2].len > 10.0 and res[2].trench >= res[2].len / 3.0 and res[2].rise <= 1.0 and not (res[2].how == "wall" and res[2].v > 900.0),
+diff --git a/sim/world/tools/wall_hold_check.gd b/sim/world/tools/wall_hold_check.gd
+index 07c6f78..159cb79 100644
+--- a/sim/world/tools/wall_hold_check.gd
++++ b/sim/world/tools/wall_hold_check.gd
+@@ -228,9 +228,17 @@ func _repeats(marks: int) -> int:
+ 			for j in range(tw.floors):
+ 				if WorldBrunt.isStanding(tw, j):
+ 					up0 += 1
++			if sd == 1:
++				print("      PROBE tier %.0f, marks %d: the tower at x %.0f, %d floors (%d standing), %s, row %d" % [tier, marks, tw.x, tw.floors, up0, tw.kind, int(tw.row)])
+ 			for k in range(3):
+ 				if not tw.alive:
+ 					break
++				if sd == 1 and k > 0:
++					var st_: int = 0
++					for j in range(tw.floors):
++						if WorldBrunt.isStanding(tw, j):
++							st_ += 1
++					print("      PROBE   after send %d: %d floors standing, hp %.0f of %.0f" % [k, st_, tw.hp, tw.maxhp])
+ 				A.tier = tier
+ 				D.hp = 1.0e9
+ 				A.hp = 1.0e9
