@@ -7,6 +7,8 @@ extends RefCounted
 ##   the dig's share: D is how far the lowest dug ground within side * z lies under the lowest undug there. It opens the ground in front by D at the line, and on at the slope dig, so the view goes down to the floor;
 ##   from D / dig out it closes again at digBack. (D isn't the deepest dig within side * z: a crater's floor is level, so on a slope it's cut far deeper uphill, and that depth taken off the lowest ground downhill
 ##   opened land the floor never reaches: 213 units too low, 554 and more in front of a crater 50 deep.)
+##   A hit can lift the line as well: a crater's level floor fills the low side of a slope, and a heap stands up. The ramp goes up by that at the line and by a unit less for every unit out, so it's as before beyond the
+##   hit. (Taken whole, it let land up by 170 units, 600 in front.)
 ## A turn of the planet: the line it left stays held, so what it pressed keeps its shape, but for the land that comes to lie on or behind the line, or within its own height of it (letGo), which is let go.
 ## The points are the planet's, STEP apart along the line, read once from the match's own ground (RenderTileField.line_ground) and kept: they don't wait for a tile, and no zoom moves them.
 ## One for each pane; two panes on one line hold the same ramp. Reads the match, writes nothing in it.
@@ -22,14 +24,21 @@ const READS: int = 6          # points read a frame as the camera goes along the
 const BATCH: int = 16         # ... and that many wait for one reckoning of the rows, far out of every fight's picture
 const SAME: float = 0.3       # units: under half a pixel at the nearest the line is ever drawn
 const HELD: int = 2           # lines a turn left that are still held
+const AHEAD: int = 10         # points of the turn's end line read a frame from the match's ground, and places looked over for them in each of the two rounds
+const LOOK: int = 24
+const AT: float = 0.25        # units: a point read this near to where it now is stands as read
+const NEAR := Vector2(16.0, 80.0)   # ... up to x it puts the tiles right in full, and nothing from y on
 
 static var on: bool = false
+static var no_ahead: bool = false   # tests only: a turn reads its points from the tiles alone, as at first (near_ramp_check --no-ahead must fail its turn)
 static var _data: Dictionary = {}
 
 var line: Line = null
 var held: Array = []          # [Line], the newest first
 var tex: ImageTexture = null  # the rows of the line, then of the held ones: the material's plane_tex while the ramp is on, so it takes no texture unit of its own
-var dug: bool = false         # a hit has dug the line somewhere here
+var dug: bool:                # a hit has changed the line somewhere here
+	get:
+		return line != null and line.dug
 var reads: int = 0            # points read from the match's ground, times the rows were reckoned, and lines let go while they could still be seen (the checks)
 var reckons: int = 0
 var forced: int = 0
@@ -40,7 +49,12 @@ var _rest: int = 0
 var _n: int = 0
 var _hash: int = 0
 var _store := PackedFloat64Array()
-var _soft: Dictionary = {}    # points a turn read from the tiles, still to be read from the match: {point: its ground there, NAN not yet read}
+var _soft: Dictionary = {}    # points a turn left as the tiles have them, still to be read from the match: {point: its ground there, NAN not yet read}
+var _ahead: Dictionary = {}   # points of a turn's end line, read from the match before the line gets there: {point: [where it was read, its ground]}
+var _seen_k := PackedInt32Array([0, 0])   # the point looked over last: of those the picture will show, of all the ramp reaches to
+var _was: float = 0.0         # where on the line the match turned it last, and at which tick: how fast the fight carries the turn along
+var _was_tick: int = -1
+var _speed: float = 0.0
 var _sent: Dictionary = {}
 var _spare: Array = []
 var _img: Image = null
@@ -56,6 +70,7 @@ class Line extends RefCounted:
 	var u: float = 0.0
 	var lo: int = 0           # the points it holds: from lo up to hi
 	var hi: int = 0
+	var dug: bool = false     # a hit has changed it: until then the second half of the rows stands empty but for the first of them, and isn't read
 	var rows := PackedFloat32Array()   # ROWS of the ground, then ROWS of the dig, N points each
 	var raw := PackedByteArray()       # ... as the texture takes them
 
@@ -69,8 +84,17 @@ class Line extends RefCounted:
 			_bare.resize(N * ROWS * 2)
 			_bare.fill(NONE)
 		rows = _bare.duplicate()
+		dug = false
 		lo = 0
 		hi = 0
+
+	## The rows as the texture takes them: a line no hit has changed has its ground twice.
+	func bytes() -> PackedByteArray:
+		if dug:
+			return rows.to_byte_array()
+		var b: PackedByteArray = rows.slice(0, N * ROWS).to_byte_array()
+		b.append_array(b.duplicate())
+		return b
 
 	## How far along the line direction d lies.
 	func place(d: Vector3, r: float) -> float:
@@ -98,6 +122,7 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
 		line = Line.new()
 		held.clear()
 		_soft.clear()
+		_ahead.clear()
 		_turning = false
 		_n = 0
 		_hash = 0
@@ -106,6 +131,7 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
 	var off: float = (sd - line.s).length()
 	if off > 0.35 or line.p.dot(pv) < 0.5:   # another line altogether (a cut), or one the camera has left
 		held.clear()
+		_ahead.clear()
 		_soft.clear()
 		_turning = false
 		line.empty()
@@ -114,6 +140,10 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
 		if not _turning:
 			_hold()
 			_turning = true
+			_ahead.clear()
+			_seen_k = PackedInt32Array([0, 0])
+			_was_tick = -1
+			_speed = 0.0
 		_swing(pv, hd, sd, r)
 		_rest = 0
 	elif _turning and not turn:   # (held still in the middle of a turn, by a pause, it's the same turn)
@@ -144,7 +174,7 @@ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: V
 
 
 func _pack() -> void:
-	line.raw = line.rows.to_byte_array()
+	line.raw = line.bytes()
 	_stale = true
 
 
@@ -172,7 +202,7 @@ func _lay(pv: Vector3, hd: Vector3, sd: Vector3, u: float) -> void:
 ## The turn begins: the line as it stood is held, and the turning one starts from its points.
 func _hold() -> void:
 	if line.raw.is_empty():
-		line.raw = line.rows.to_byte_array()
+		line.raw = line.bytes()
 	held.push_front(line)
 	_stale = true
 	var was: Line = line
@@ -201,10 +231,12 @@ func _swing(pv: Vector3, hd: Vector3, sd: Vector3, r: float) -> void:
 	line.u = u
 
 
-## While the planet turns every point lies over new ground each frame: every other one is read from the tiles, as the sight line's were, out to where the picture and the widest window end. What the tiles don't have finest
-## yet is a little off; it's put right once the turn has ended (_read_still).
+## While the planet turns every point lies over new ground each frame, too many to read from the match: every other one is read from the tiles, as the sight line's were, out to where the picture and the widest window end.
+## Beside the fight those are still coarse, by 120 units on a hillside. So the points of the line it will end on are read from the match meanwhile (_look_ahead), and as the turning line comes near such a point, it takes
+## the match's ground there and the tiles' only for the step between the two places. Which of the two a point has goes by its distance from the place read, never by time.
 func _read_turn(S: SimState, field: RenderTileField, c: int, half: float) -> void:
 	var nd: Dictionary = numbers()
+	var r: float = field.R
 	var m: int = mini(KEEP, ceili((half + float(nd.side) * float(nd.reach)) / STEP / 2.0) * 2)
 	c = c & ~1
 	line.empty()
@@ -212,36 +244,176 @@ func _read_turn(S: SimState, field: RenderTileField, c: int, half: float) -> voi
 	line.lo = c - m
 	line.hi = c + m + 1
 	_soft.clear()
+	_forget_hits(S, r)
+	if not no_ahead and S.frame != null:
+		_look_ahead(S, field, half, m)
 	var n: int = m + 1
+	var vs := PackedVector2Array()
+	vs.resize(n)
+	var ask := PackedVector3Array()
+	var who := PackedInt32Array()
+	var share_ := PackedFloat32Array()   # 0: the point where it is; more: the place read for it, and how much that puts right
+	for i in range(n):
+		var k: int = line.lo + 2 * i
+		var d: Vector3 = line.at(float(k) * STEP, r)
+		var g = _ahead.get(k)
+		var off: float = 1.0e9 if g == null else (d - (g[0] as Vector3)).length() * r
+		if off < AT:
+			vs[i] = g[1]
+			continue
+		_soft[k] = NAN
+		ask.append(d)
+		who.append(i)
+		share_.append(0.0)
+		if off < NEAR.y:
+			ask.append(g[0])
+			who.append(i)
+			share_.append(clampf((NEAR.y - off) / (NEAR.y - NEAR.x), 0.0, 1.0))
+	var got: PackedVector2Array = _tiles(S, field, ask)
+	for a in range(ask.size()):
+		var i: int = who[a]
+		vs[i] = got[a] if share_[a] == 0.0 else vs[i] + share_[a] * ((_ahead[line.lo + 2 * i][1] as Vector2) - got[a])
+	for i in range(n):
+		_put(line.lo + 2 * i, vs[i])
+		if i == 0:
+			continue
+		var k: int = line.lo + 2 * i - 1
+		var v: Vector2 = 0.5 * (vs[i - 1] + vs[i])
+		var g = _ahead.get(k)
+		var off: float = 1.0e9 if g == null else (line.at(float(k) * STEP, r) - (g[0] as Vector3)).length() * r
+		if off < AT:
+			v = g[1]
+		else:
+			_soft[k] = NAN
+			if off < NEAR.y and _ahead.has(k - 1) and _ahead.has(k + 1):
+				v += clampf((NEAR.y - off) / (NEAR.y - NEAR.x), 0.0, 1.0) * ((g[1] as Vector2) - 0.5 * ((_ahead[k - 1][1] as Vector2) + (_ahead[k + 1][1] as Vector2)))
+		_put(k, v)
+	_seen(S)
+	_reckon(line.lo, line.hi - 1)
+	_pack()
+
+
+## Places' ground and digs from the tiles.
+static func _tiles(S: SimState, field: RenderTileField, ds: PackedVector3Array) -> PackedVector2Array:
+	var n: int = ds.size()
 	var at := PackedFloat64Array()
 	var hs := PackedFloat32Array()
-	var ds := PackedFloat32Array()
+	var gs := PackedFloat32Array()
 	var tops := PackedFloat32Array()
 	at.resize(n * 3)
 	hs.resize(n)
-	ds.resize(n)
+	gs.resize(n)
 	tops.resize(n)
 	var digs: bool = field.grooves > 0
 	for i in range(n):
-		var d: Vector3 = line.at(float(line.lo + 2 * i) * STEP, field.R)
+		var d: Vector3 = ds[i]
 		at[i * 3] = d.x
 		at[i * 3 + 1] = d.y
 		at[i * 3 + 2] = d.z
 		hs[i] = field.height_at(d)
-		ds[i] = field.dug_there() if digs else 0.0
+		gs[i] = field.dug_there() if digs else 0.0
 		tops[i] = field.top_there(d) if hs[i] >= 0.0 else 0.0
 	var bw: PackedFloat64Array = WorldStore.bowlsAtBatch(S, at)
-	dug = false
+	var out := PackedVector2Array()
+	out.resize(n)
 	for i in range(n):
-		var q: Vector2 = _parts(hs[i] + ds[i], tops[i], float(bw[i]) - ds[i])
-		_put(line.lo + 2 * i, q)
-		if i > 0:
-			_put(line.lo + 2 * i - 1, Vector2(0.5 * (line.rows[(line.lo + 2 * i - 2) & (N - 1)] + q.x), 0.5 * (line.rows[(line.lo + 2 * i - 2) & (N - 1)] - line.rows[N * ROWS + ((line.lo + 2 * i - 2) & (N - 1))] + q.y)))
-	for k in range(line.lo, line.hi):
-		_soft[k] = NAN
-	_seen(S)
-	_reckon(line.lo, line.hi - 1)
-	_pack()
+		out[i] = _parts(hs[i] + gs[i], tops[i], float(bw[i]) - gs[i])
+	return out
+
+
+## The line this turn will end on, as [a place on it, the heading there, the place's number]. The match knows the rest of a turn from its first tick (S.swing: left, above 0 toward the lens, and its plan). It turns about a
+## place between the fighters, which their flight carries along, and that moves the line it ends on, by hundreds of units in a throw: so the flight is taken on to the turn's end at the speed it has now.
+func _foresee(S: SimState, r: float) -> Array:
+	var fr = S.frame
+	var q := Vector3(fr.px, fr.py, fr.pz).normalized()
+	var h := Vector3(fr.tx, fr.ty, fr.tz)
+	h = (h - q * h.dot(q)).normalized()
+	var u: float = line.place(q, r)
+	var now: int = int(S.tick)
+	if now != _was_tick:
+		var by: float = (u - _was) / float(now - _was_tick)
+		_speed = by if _was_tick >= 0 and now > _was_tick and absf(by) < 200.0 else 0.0
+		_was = u
+		_was_tick = now
+	var sw = S.swing
+	if sw == null or not sw.active:
+		return [q, h, u]
+	var left: float = float(sw.left)
+	var n: int = clampi(ceili(float(sw.ticks) - float(sw.tau)), 0, 120) if absf(_speed) > 0.5 else 0
+	var k: int = 0
+	while k < n:   # three ticks at a time: along the line, then the turn
+		k += 3
+		var on_: float = _speed * 3.0 / r
+		var p: Vector3 = q
+		q = (p * cos(on_) + h * sin(on_)).normalized()
+		h = (h * cos(on_) - p * sin(on_)).normalized()
+		u += _speed * 3.0
+		var rest: float = float(sw.way) * (float(sw.deg) - SimSwing.at(sw, minf(float(sw.tau) + float(k), float(sw.ticks))))
+		h = _turned(q, h, left - rest)
+		left = rest
+	return [q, _turned(q, h, left), u]
+
+
+static func _turned(q: Vector3, h: Vector3, deg: float) -> Vector3:
+	var a: float = deg_to_rad(deg)
+	return (h * cos(a) + h.cross(q) * sin(a)).normalized()
+
+
+## The end line's points, read from the match a few a frame in two rounds: those the picture will show, then all the ramp reaches to. A point is read if it hasn't been, or if the end has moved from where it was read:
+## the further off the more there is still to turn.
+func _look_ahead(S: SimState, field: RenderTileField, half: float, m: int) -> void:
+	var e: Array = _foresee(S, field.R)
+	var q: Vector3 = e[0]
+	var h: Vector3 = e[1]
+	var mid: int = roundi(float(e[2]) / STEP)
+	var stray: float = clampf(2.0 * rad_to_deg((h.cross(q) - line.s).length()), AT, 8.0)
+	var near: int = ceili(half / STEP) + 2
+	var left: int = _round_of(S, field, 0, mid - near, mid + near, AHEAD - 2, e, stray) + 2
+	_round_of(S, field, 1, mid - m, mid + m, left, e, stray)
+
+
+## ... one round's share, from the point after the last it looked over: how many of its reads are left.
+func _round_of(S: SimState, field: RenderTileField, i: int, lo: int, hi: int, left: int, e: Array, stray: float) -> int:
+	for n in range(LOOK):
+		if left <= 0:
+			break
+		var k: int = _seen_k[i] + 1
+		if k < lo or k > hi:
+			k = lo
+		_seen_k[i] = k
+		var a: float = (float(k) * STEP - float(e[2])) / field.R
+		var d: Vector3 = (e[0] as Vector3) * cos(a) + (e[1] as Vector3) * sin(a)
+		var g = _ahead.get(k)
+		if g != null and (d - (g[0] as Vector3)).length() * field.R <= stray:
+			continue
+		_ahead[k] = [d, _read_at(S, field, d)]
+		left -= 1
+	return left
+
+
+## A hit during a turn: what was read ahead within its reach is read again.
+func _forget_hits(S: SimState, r: float) -> void:
+	var n: int = int(S.storeN)
+	if _ahead.is_empty() or (n == _n and int(S.storeHash) == _hash):
+		return
+	const W: int = WorldStore.STRIDE
+	var c: int = RenderLineMarks.same(S.store, _store, mini(n, _n)) if _n > 0 else 0
+	var hit: Array = []
+	for k in range(c, _n):
+		hit.append(_span(_store, k))
+	for k in range(c, n):
+		hit.append(_span(S.store, k))
+		var sk: int = int(S.store[k * W + WorldStore.O_SUP])
+		if sk >= 0 and sk < k:
+			hit.append(_span(S.store, sk))
+	for s in hit:
+		if s.is_empty():
+			continue
+		var mid: Vector3 = 0.5 * ((s[0] as Vector3) + (s[1] as Vector3))
+		var far: float = float(s[2]) + 0.5 * ((s[0] as Vector3) - (s[1] as Vector3)).length() * r
+		for k in _ahead.keys():
+			if ((_ahead[k][0] as Vector3) - mid).length() * r < far:
+				_ahead.erase(k)
 
 
 ## A line that stands: the points that come into reach as the camera goes along it, those a new hit dug, and a turn's points read again from the match's own ground.
@@ -251,7 +423,6 @@ func _read_still(S: SimState, field: RenderTileField, c: int, half: float) -> vo
 	var sent: bool = false
 	if line.hi <= line.lo or line.lo >= hi or line.hi <= lo:
 		line.empty()
-		dug = false
 		line.lo = c
 		line.hi = c
 		_pend = Vector2i.ZERO
@@ -323,25 +494,28 @@ func _read_still(S: SimState, field: RenderTileField, c: int, half: float) -> vo
 
 ## A point's ground before any hit, with a lake's or the sea's top over it, and how deep it's dug: from the match's own ground and marks.
 func _read(S: SimState, field: RenderTileField, k: int) -> Vector2:
+	return _read_at(S, field, line.at(float(k) * STEP, field.R))
+
+
+func _read_at(S: SimState, field: RenderTileField, d: Vector3) -> Vector2:
 	reads += 1
-	var d: Vector3 = line.at(float(k) * STEP, field.R)
 	var g: Vector2 = field.line_ground(d)
 	return _parts(g.x, g.y, WorldStore.heightDelta(S, d.x, d.y, d.z) if int(S.storeN) > 0 else 0.0)
 
 
-## (the ramp's foot, the dig's depth): h the ground before any hit, top the water's over it (far down where it's dry), mark what the hits added. A heap or a lip lifts the foot; a dig under water opens nothing.
+## (the ground before any hit, how deep it's dug: under 0 where a hit lifted it): h the ground, top the water's over it (far down where it's dry), mark what the hits added. A dig under water opens nothing.
 static func _parts(h: float, top: float, mark: float) -> Vector2:
 	if h < 0.0:
 		top = maxf(top, 0.0)
 	var was: float = maxf(h, top)
 	var now: float = maxf(h + mark, top)
-	return Vector2(maxf(was, now), maxf(was - now, 0.0))
+	return Vector2(was, was - now)
 
 
 func _put(k: int, v: Vector2) -> void:
 	var q: int = k & (N - 1)
-	if v.y > 0.0 and not dug:   # the first dig: until now the dug ground's rows were the ground's, and only the first of them was kept
-		dug = true
+	if v.y != 0.0 and not line.dug:   # the first hit: until now the dug ground's rows were the ground's, and only the first of them was kept
+		line.dug = true
 		for r in range(1, ROWS):
 			for i in range(N):
 				line.rows[(ROWS + r) * N + i] = line.rows[r * N + i]
@@ -372,7 +546,7 @@ func _reckon(a: int, b: int) -> void:
 		for k in range(a - reach, b + reach + 1):
 			var v: float = minf(w[p + ((k - h) & M)], w[p + ((k + h) & M)])
 			w[o + (k & M)] = v if r > 1 else minf(v, w[k & M])
-	if dug:
+	if line.dug:
 		for r in range(ROWS + 1, 2 * ROWS):
 			var reach: int = 1 << (r - ROWS - 1)
 			var h: int = maxi(reach >> 1, 1)
@@ -419,21 +593,12 @@ static func _join(a: Vector2i, b: Vector2i) -> Vector2i:
 
 ## Record k's points on the line: its reach as WorldStore reads it (RenderLineMarks._forget's), round its middle, or along a groove's length.
 func _reach(st: PackedFloat64Array, k: int, r: float) -> Vector2i:
-	var o: int = k * WorldStore.STRIDE
-	var kd: int = int(st[o])
-	var reach: float
-	var a := Vector3(st[o + 1], st[o + 2], st[o + 3])
-	var b: Vector3 = a
-	if kd == WorldStore.KIND_CRATER or kd == WorldStore.KIND_MERGE:
-		reach = WorldStore.REACH_R * float(st[o + 4])
-	elif kd == WorldStore.KIND_SCORCH or kd == WorldStore.KIND_HEAP:
-		reach = float(st[o + 4])
-	elif kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
-		reach = RenderTileField.LIP_OUT * float(st[o + 8])
-		b = Vector3(st[o + 4], st[o + 5], st[o + 6])
-	else:
-		return Vector2i(0, -1)   # a crack adds no height
-	reach = reach * 1.05 + STEP
+	var s: Array = _span(st, k)
+	if s.is_empty():
+		return Vector2i(0, -1)
+	var a: Vector3 = s[0]
+	var b: Vector3 = s[1]
+	var reach: float = s[2]
 	var za: float = asin(clampf(line.s.dot(a), -1.0, 1.0)) * r
 	var zb: float = asin(clampf(line.s.dot(b), -1.0, 1.0)) * r
 	if za * zb > 0.0 and minf(absf(za), absf(zb)) > reach:
@@ -441,6 +606,20 @@ func _reach(st: PackedFloat64Array, k: int, r: float) -> Vector2i:
 	var ua: float = line.place(a, r)
 	var ub: float = line.place(b, r)
 	return Vector2i(floori((minf(ua, ub) - reach) / STEP), ceili((maxf(ua, ub) + reach) / STEP))
+
+
+## Record k's two ends and its reach round them; empty for a crack, which adds no height.
+static func _span(st: PackedFloat64Array, k: int) -> Array:
+	var o: int = k * WorldStore.STRIDE
+	var kd: int = int(st[o])
+	var a := Vector3(st[o + 1], st[o + 2], st[o + 3])
+	if kd == WorldStore.KIND_CRATER or kd == WorldStore.KIND_MERGE:
+		return [a, a, WorldStore.REACH_R * float(st[o + 4]) * 1.05 + STEP]
+	if kd == WorldStore.KIND_SCORCH or kd == WorldStore.KIND_HEAP:
+		return [a, a, float(st[o + 4]) * 1.05 + STEP]
+	if kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
+		return [a, Vector3(st[o + 4], st[o + 5], st[o + 6]), RenderTileField.LIP_OUT * float(st[o + 8]) * 1.05 + STEP]
+	return []
 
 
 ## What the shader reads (tile_read.gdshaderinc tile_ramp): the camera's frame is the line's own; a held line brings its own.
@@ -504,8 +683,8 @@ static func _limit(l: Line, x: float, du: float, z: float, opened: float) -> flo
 	var r0: int = int(lv)
 	var r1: int = mini(r0 + 1, ROWS - 1)
 	var e: float = lerpf(_row(l, r0, x), _row(l, r1, x), lv - float(r0))
-	var dg: float = maxf(e - lerpf(_row(l, ROWS + r0, x), _row(l, ROWS + r1, x), lv - float(r0)), 0.0) * opened
-	return e + float(nd.slope) * minf(z, float(nd.reach)) + float(nd.beyond) * (maxf(z - float(nd.reach), 0.0) + maxf(absf(du) - FADE.x, 0.0)) - share(dg, z)
+	var dg: float = 0.0 if not l.dug else (e - lerpf(_row(l, ROWS + r0, x), _row(l, ROWS + r1, x), lv - float(r0))) * opened
+	return e + float(nd.slope) * minf(z, float(nd.reach)) + float(nd.beyond) * (maxf(z - float(nd.reach), 0.0) + maxf(absf(du) - FADE.x, 0.0)) - share(dg, z) + maxf(-dg - z, 0.0)
 
 
 ## How far a dig D deep on the line opens the ramp z in front of it.

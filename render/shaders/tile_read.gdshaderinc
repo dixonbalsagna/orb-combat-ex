@@ -283,10 +283,10 @@ float ramp_limit(int o, float x, float du, float z) {
 	int r1 = min(r0 + 1, 7);
 	float f = lv - float(r0);
 	float e = mix(ramp_row(o + r0, x), ramp_row(o + r1, x), f);
-	float dg = max(e - mix(ramp_row(o + 8 + r0, x), ramp_row(o + 8 + r1, x), f), 0.0);
+	float dg = e - mix(ramp_row(o + 8 + r0, x), ramp_row(o + 8 + r1, x), f);   // under 0: a hit lifted the line
 	float far = dg / ramp_dig.x;
 	float open = dg > 0.0 ? max(dg + (ramp_k.x - ramp_dig.x) * min(z, far) - ramp_dig.y * max(z - far, 0.0), 0.0) : 0.0;
-	return e + ramp_k.x * min(z, ramp_k.y) + ramp_k.z * (max(z - ramp_k.y, 0.0) + max(abs(du) - RAMP_FADE.x, 0.0)) - open;
+	return e + ramp_k.x * min(z, ramp_k.y) + ramp_k.z * (max(z - ramp_k.y, 0.0) + max(abs(du) - RAMP_FADE.x, 0.0)) - open + max(-dg - z, 0.0);
 }
 
 // A line a turn left: what it held stays held, but for the land within letGo's slope of the line now.

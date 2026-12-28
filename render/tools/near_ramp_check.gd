@@ -5,12 +5,12 @@ extends SceneTree
 ##   2. line: at the line itself the ground is held to the match's own ground at the line's points, joined straight; how far the ground between two points lies off the straight is printed;
 ##   3. ramp: everywhere in front it's the lowest of the line's points to either side, plus the slope: reckoned again here, from the match's ground, by going through the points one by one;
 ##   4. still: the fighters part, rise, run and stop, the camera with them: the height each place on the planet is held to doesn't change;
-##   5. dug: a crater on the line lets the ground in front of it down by its floor's own depth under the ground beside it, reckoned the same way; no place without a floor in its stretch moves, and none is raised.
+##   5. dug: a crater on the line lets the ground in front of it down by its floor's own depth under the ground beside it, reckoned the same way; no place without a floor in its stretch moves, and none is let up but where the crater itself lifts the line (its level floor fills the low side of a slope).
 ##      The rule before is worked out beside it, and has to be seen;
-##   6. turn: the line turned about the fighters: land the old line held isn't let up in front of the new one, and once the turn is over the line's points are the match's own again;
+##   6. turn: the line turned about the fighters: land the old line held isn't let up in front of the new one, and as the turn ends, and a second later, the line's points are the match's own;
 ##   7. back: with the switch off the sight line is what it was.
-##   godot --headless --path . --script res://render/tools/near_ramp_check.gd [-- --as-before]
-## --as-before: the sight line, as before: row 4 must fail. The last line is "NEAR RAMP: N check(s) failed".
+##   godot --headless --path . --script res://render/tools/near_ramp_check.gd [-- --as-before | --no-ahead]
+## --as-before: the sight line, as before: row 4 must fail. --no-ahead: a turn doesn't read the line it ends on ahead: row 6 must fail. The last line is "NEAR RAMP: N check(s) failed".
 
 const PLANETS: Array = [4, 7, 5, 9]
 const PLACES: int = 2             # how many planets a place must be found on
@@ -33,6 +33,7 @@ var _own: Dictionary = {}         # a point of the line, by its number: its grou
 
 func _initialize() -> void:
 	as_before = OS.get_cmdline_user_args().has("--as-before")
+	RenderNearRamp.no_ahead = OS.get_cmdline_user_args().has("--no-ahead")
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -69,6 +70,20 @@ func _at(x: float, z: float) -> Vector3:
 ## What a place is held to: 1.0e6 or more where nothing holds it.
 func _held(d: Vector3) -> float:
 	return tg.fore_at(1.0e9, tg.chart(d))
+
+
+## How far the line's points, n to either side of the camera, are off the match's ground: before any hit, and as it's dug.
+func _line_off(n: int) -> float:
+	var off: float = 0.0
+	var r: float = tg.field.R
+	for q in range(-n, n + 1):
+		var u: float = RenderNearRamp.STEP * (roundf(tg.ramp.line.place(tg._pv, r) / RenderNearRamp.STEP) + q)
+		var d: Vector3 = tg.ramp.line.at(u, r)
+		var mark: float = WorldStore.heightDelta(S, d.x, d.y, d.z)
+		var g: Vector2 = tg.field.line_ground(d)
+		var v: Vector2 = RenderNearRamp._parts(g.x, g.y, mark)
+		off = maxf(off, maxf(absf(tg.ramp._row(tg.ramp.line, 0, u) - v.x), absf(tg.ramp._row(tg.ramp.line, RenderNearRamp.ROWS, u) - (v.x - v.y))))
+	return off
 
 
 ## The frame again with the camera where it is and no tick.
@@ -199,8 +214,10 @@ func _one(planet: int) -> bool:
 	WorldStore.add(S, on.x, on.y, on.z, 130.0, deep, 0.2, 1.0, 0, 0, float(S.T), 0)
 	_again(2)
 	_own.clear()
-	var floor0: float = _land(on) + WorldStore.heightDelta(S, on.x, on.y, on.z)
-	var d0: float = _land(on) - floor0
+	var floor0: float = _low(_along(on), 0, true)   # as the line's points have it
+	var true0: float = _land(on) + WorldStore.heightDelta(S, on.x, on.y, on.z)
+	var d0: float = _land(on) - true0
+	var lifted: float = 0.0               # the most it let land up where it lies, and anywhere beyond
 	var wrong: float = 0.0
 	var raised: float = 0.0
 	var most: Array = [0.0, 0.0, 0.0]     # how far the hit let the ground down at most, and where
@@ -210,7 +227,10 @@ func _one(planet: int) -> bool:
 	for i in range(pts.size()):
 		var h: float = _held(pts[i][2])
 		wrong = maxf(wrong, absf(h - _want(pts[i], true, false)))
-		raised = maxf(raised, h - before[i])
+		if pts[i][1] > 260.0 or absf(pts[i][0] - x) > 292.0 + float(nd.side) * pts[i][1]:   # (its reach: twice its radius, and a point)
+			raised = maxf(raised, h - before[i])
+		else:
+			lifted = maxf(lifted, h - before[i])
 		var by: float = minf(before[i], _land_at[i]) - minf(h, _land_at[i])
 		if by > most[0]:
 			most = [by, pts[i][0] - x, pts[i][1]]
@@ -225,7 +245,7 @@ func _one(planet: int) -> bool:
 	while z1 <= 100.0:
 		over = maxf(over, _held(_at(x, z1)) - floor0 - float(nd.slope) * z1)
 		z1 += 5.0
-	_ok(d0 >= 0.6 * deep and wrong <= LINE_TOL and raised <= STILL_TOL and stray <= STILL_TOL and over <= FLOOR_TOL, "dug: a crater %.0f deep on the line: each place is held to the lowest ground and the lowest floor the match has within its stretch, within %.2f units (%.2f allowed); let down by %.0f at most, %.0f along and %.0f in front; with no floor in its stretch, by %.2f; raised by %.2f; just in front of the crater at most %.1f over the look down to its floor (%.0f allowed)" % [d0, wrong, LINE_TOL, most[0], most[1], most[2], stray, raised, over, FLOOR_TOL])
+	_ok(d0 >= 0.6 * deep and wrong <= LINE_TOL and raised <= STILL_TOL and stray <= STILL_TOL and over <= FLOOR_TOL, "dug: a crater %.0f deep on the line: each place is held to the lowest ground and the lowest floor the match has within its stretch, within %.2f units (%.2f allowed); let down by %.0f at most, %.0f along and %.0f in front; with no floor in its stretch, by %.2f; let up beyond the crater by %.2f (over it by %.0f); just in front of the crater at most %.1f over the look down to its floor as the points have it (%.0f allowed; the floor between them lies %.1f lower)" % [d0, wrong, LINE_TOL, most[0], most[1], most[2], stray, raised, lifted, over, FLOOR_TOL, floor0 - true0])
 	_ok(old >= OLD_SEEN, "dug, the rule before (the deepest dig taken off the lowest ground): worked out on the same ground it would let places down by %.0f more than now, and by %.2f past 554 units or to the sides, so the row above sees it" % [old, old_far])
 	# 6
 	before = pts.map(func(p: Array) -> float: return _held(p[2]))
@@ -235,12 +255,25 @@ func _one(planet: int) -> bool:
 	var way: Vector3 = (t0 - mid * t0.dot(mid)).normalized()
 	var hd0: Vector3 = tg._hd
 	var turn_us: int = 0
+	var turn_most: int = 0
+	var read0: int = tg.ramp.reads
+	fr.px = mid.x   # (the same line, its place given as the one it turns about)
+	fr.py = mid.y
+	fr.pz = mid.z
+	fr.x0 = x
 	for k in range(1, 41):
 		var a: float = deg_to_rad(float(k))
 		var h: Vector3 = (way * cos(a) + mid.cross(way) * sin(a)).normalized()
-		RenderTileGround.shown = PackedFloat64Array([mid.x, mid.y, mid.z, h.x, h.y, h.z, x])
+		fr.tx = h.x
+		fr.ty = h.y
+		fr.tz = h.z
+		S.swing.active = k < 40
+		S.swing.left = -(40.0 - k)   # (above 0 turns toward the lens: this goes the other way)
 		_again(1)
 		turn_us += tg.ramp.usec
+		turn_most = maxi(turn_most, tg.ramp.usec)
+	var ended: float = _line_off(20)
+	var wide: float = _line_off(60)
 	var let: int = 0
 	var up: float = 0.0
 	var sank: float = 0.0
@@ -256,15 +289,9 @@ func _one(planet: int) -> bool:
 			up = maxf(up, now - before[i])
 		sank = maxf(sank, before[i] - now)
 	_again(60)
-	RenderTileGround.shown = PackedFloat64Array()
-	var off: float = 0.0
-	for q in range(-20, 21):
-		var u: float = tg.ramp.line.place(tg._pv, tg.field.R) + 32.0 * q
-		var d: Vector3 = tg.ramp.line.at(u, tg.field.R)
-		var now: float = maxf(_land(d), _land(d) + WorldStore.heightDelta(S, d.x, d.y, d.z))
-		off = maxf(off, absf(tg.ramp._row(tg.ramp.line, 0, u) - now))
-	_ok(tg._hd.dot(hd0) < 0.99 and let >= 3 and up <= 1.0 and off <= TURN_TOL and tg.ramp.held.size() >= 1, "turn: 40 degrees about the fighters: of %d places the old line held and the new one has in front, none was let up (%.2f); the new line held some up to %.0f lower; its points are within %.1f of the match's ground" % [let, up, sank, off])
-	print("     a frame of the ramp in the turn: %.2f ms here; points read %d, rows reckoned %d times" % [turn_us / 40000.0, tg.ramp.reads, tg.ramp.reckons])
+	var off: float = _line_off(20)
+	_ok(tg._hd.dot(hd0) < 0.99 and let >= 3 and up <= 1.0 and ended <= TURN_TOL and off <= TURN_TOL and tg.ramp.held.size() >= 1, "turn: 40 degrees about the fighters: of %d places the old line held and the new one has in front, none was let up (%.2f); the new line held some up to %.0f lower; its points within 640 units are within %.1f of the match's ground as the turn ends (within 1,920: %.1f) and %.1f a second later" % [let, up, sank, ended, wide, off])
+	print("     a frame of the ramp in the turn, on this machine: %.2f ms, %.2f at most; points read from the match in it and since %d" % [turn_us / 40000.0, turn_most / 1000.0, tg.ramp.reads - read0])
 	# 7
 	RenderNearRamp.on = false
 	_again(3)
@@ -288,7 +315,7 @@ func _point(k: int) -> Vector2:
 		var top: float = maxf(g.y, 0.0) if g.x < 0.0 else g.y
 		var was: float = maxf(g.x, top)
 		var now: float = maxf(g.x + WorldStore.heightDelta(S, d.x, d.y, d.z), top)
-		_own[k] = Vector2(maxf(was, now), now)
+		_own[k] = Vector2(was, now)
 	return _own[k]
 
 
@@ -328,8 +355,8 @@ func _want(p: Array, is_dug: bool, old: bool) -> float:
 	if not is_dug:
 		return lim
 	var dg: float = lerpf(_low(u, st[0], true, true), _low(u, st[1], true, true), st[2]) if old else e - lerpf(_low(u, st[0], true), _low(u, st[1], true), st[2])
-	if dg <= 0.0:
-		return lim
+	if dg <= 0.0:   # (lifted: that much at the line, less by a unit for each unit out)
+		return lim if old else lim + maxf(-dg - p[1], 0.0)
 	var far: float = dg / float(nd.dig)
 	return lim - maxf(dg + (float(nd.slope) - float(nd.dig)) * minf(p[1], far) - float(nd.digBack) * maxf(p[1] - far, 0.0), 0.0)
 
