@@ -1,0 +1,331 @@
+diff --git a/render/tools/ground_twice_probe.gd b/render/tools/ground_twice_probe.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..668a773a7c229032e73874d4c6ab788bf5888daa
+--- /dev/null
++++ b/render/tools/ground_twice_probe.gd
+@@ -0,0 +1,325 @@
++extends "res://render/tools/ground_gap_check.gd"
++## Reading only, never landed (the EP, 2026-12-28): ground_gap_check's row 18 runs one slide twice, and on planet 7 the same tiles come out with other heights. Which tiles, by how much, and what of the first run is still there
++## when the second starts?
++##   godot --headless --path . --script res://render/tools/ground_twice_probe.gd -- --rims --planet=7 --size=big [--part=A,B,C,D,E,F,G,H]
++## A. the slide five times, everything dug taken back between them: each run against the one before, in its first frame and its last, and what the ground had kept of the run before when it began;
++## B. the same with every point of a set read whole (RenderTileField.quick off), none worked out from what the tile holds;
++## C. the same with nothing of the run before: every run in a match of its own, started afresh;
++## D. a trench of twelve pieces and a crater on it, dug, finished and taken back, again and again: how far the ground is from what it was, after 1, 2, 5, 10, 20, 40;
++## E. four pieces of trench and a crater, taken back two frames later without waiting for anything, as a rollback does, 600 times: the same.
++## F. the slide three times, frame by frame at its start: which pieces are in the store, where (the first run's places against each run's), how much of them is in the tiles, and what the camera does meanwhile;
++## G. as A, every piece and crater at places worked out once, before the first run: nothing of the camera is in them;
++## H. as G, and the host told how many records there are once the last run's are taken back. Taking them back by hand left its count of the tick before (SimHost._marks1) at the last run's, so the next run's first
++##    pieces passed for old ones and were cut a tick early (RenderTileField.new_from). Every run must now begin as the first did: with no groove in its first frame, and with the first's pieces in its second;
++##    and each run's ground once everything has come to rest, with the points whose water differs.
++## "Steps": how many of the smallest steps a 32-bit number of that height can take. A difference of a step or two is rounding; one that grows from round to round isn't harmless, however small.
++
++var _hill_at := Vector3.ZERO
++var _by := Vector3.ZERO
++var _spare: Array = []
++var _held_to: Dictionary = {}   # part G: a piece -> its two ends, worked out once
++var _hold: bool = false
++var _told_host: bool = false    # part H
++var _was_at: Dictionary = {}    # part F: a piece -> its two ends in the first run
++
++
++func _part(p: String) -> bool:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--part="):
++			return a.trim_prefix("--part=").split(",").has(p)
++	return true
++
++
++func _match() -> bool:
++	_stood = []
++	main.start_match(4, {"p1": false, "p2": false}, {"planet": planet, "intro": "skip", "horde": false, "swing": "off", "planetSize": size, "planetGen": RenderTileGround.gen})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	RenderTileGround.rims = true
++	for k in range(120):
++		_frame(true)
++	tg = main.pane._tiles
++	fd = tg.field
++	_settle()
++	for f in S.fighters:
++		_stood.append(Vector2(f.x, f.y))
++	_stand()
++	_hill_at = _hill()
++	if not _hill_good():
++		_hill_at = _go_to_hill()
++	WorldTrench.setOn(true)
++	_by = _close_by()
++	_spare = [S.store.duplicate(), int(S.storeN), int(S.storeHash)]
++	print("     planet %d, %s, kind %d: %d tiles, %d records in the ground before anything is dug, a hill %s, near ground for the trench %s" % [planet, size, WorldClimate.genNow(), fd._layer.size(), int(S.storeN), "found" if _hill_good() else "NOT FOUND",
++			"found" if _by != Vector3.ZERO else "NOT FOUND"])
++	return _hill_good() and _by != Vector3.ZERO
++
++
++## The ground there is: tile -> [heights, grooves, kinds, water, in the picture].
++func _shot() -> Dictionary:
++	var out: Dictionary = {}
++	for key in fd._layer:
++		var lay: int = int(fd._layer[key])
++		out[key] = [fd._hs[lay].duplicate(), fd._gs[lay].duplicate(), fd._cs[lay].duplicate(), fd._wets[lay].duplicate(), _in_picture(key)]
++	return out
++
++
++static func _step(x: float) -> float:
++	return pow(2.0, floorf(log(maxf(absf(x), 1.0e-6)) / log(2.0)) - 23.0)
++
++
++## a against b, tile by tile: names those that differ (the first `most`), and returns [tiles, points, the most units, the most steps, the grooves' most units].
++func _apart(what: String, a: Dictionary, b: Dictionary, most: int = 6) -> Array:
++	var tiles: int = 0
++	var points: int = 0
++	var far: float = 0.0
++	var steps: float = 0.0
++	var gfar: float = 0.0
++	var both: int = 0
++	var said: PackedStringArray = []
++	for key in a:
++		if not b.has(key):
++			continue
++		both += 1
++		var n: int = 0
++		var by: float = 0.0
++		var st: float = 0.0
++		var gby: float = 0.0
++		var wby: float = 0.0
++		var kinds: int = 0
++		var grooved: int = 0   # of the points that differ, how many have a groove in either
++		var ha: PackedFloat32Array = a[key][0]
++		var hb: PackedFloat32Array = b[key][0]
++		for p in range(ha.size()):
++			var d: float = absf(ha[p] - hb[p])
++			if d > 0.0:
++				n += 1
++				by = maxf(by, d)
++				st = maxf(st, d / _step(hb[p]))
++				grooved += 1 if (a[key][1].size() > p and a[key][1][p] != 0.0) or (b[key][1].size() > p and b[key][1][p] != 0.0) else 0
++		if a[key][1].size() == b[key][1].size():
++			for p in range(a[key][1].size()):
++				gby = maxf(gby, absf(a[key][1][p] - b[key][1][p]))
++		elif a[key][1].size() + b[key][1].size() > 0:
++			var one: PackedFloat32Array = a[key][1] if a[key][1].size() > 0 else b[key][1]
++			for p in range(one.size()):
++				gby = maxf(gby, absf(one[p]))
++		if a[key][3].size() == b[key][3].size():
++			for p in range(a[key][3].size()):
++				wby = maxf(wby, absf(a[key][3][p] - b[key][3][p]))
++		for p in range(mini(a[key][2].size(), b[key][2].size())):
++			kinds += 1 if a[key][2][p] != b[key][2][p] else 0
++		if n == 0 and gby == 0.0 and wby == 0.0 and kinds == 0:
++			continue
++		tiles += 1
++		points += n
++		far = maxf(far, by)
++		steps = maxf(steps, st)
++		gfar = maxf(gfar, gby)
++		if said.size() < most:
++			var c: Vector3 = fd._point_dir(int(key), 12, 12)
++			said.append("level %d face %d tile %d,%d (%s; %.0f from the trench's middle, %.0f from the great crater's): %d points by %.6f at most, %.1f steps, %d of them in a groove; grooves by %.6f, water by %.6f, %d bytes of kind and shade" % [
++					(int(key) >> 3) & 7, int(key) & 7, (int(key) >> 6) & 511, (int(key) >> 15) & 511, "in the picture" if a[key][4] else "out of it", (c - _by).length() * fd.R, (c - _hill_at).length() * fd.R, n, by, st, grooved, gby, wby, kinds])
++	print("     %s: %d of %d tiles differ, %d points, by %.6f units at most (%.1f steps); the grooves by %.6f" % [what, tiles, both, points, far, steps, gfar])
++	for s in said:
++		print("          " + s)
++	return [tiles, points, far, steps, gfar]
++
++
++## How much groove the tiles hold: points, and the deepest.
++func _grooved() -> String:
++	var n: int = 0
++	var deep: float = 0.0
++	for key in fd._layer:
++		for g in fd._gs[int(fd._layer[key])]:
++			if g != 0.0:
++				n += 1
++				deep = maxf(deep, absf(g))
++	return "%d points with a groove in the tiles, %.6f deep at most" % [n, deep]
++
++
++## Row 18's slide once, whatever was dug taken back first. Returns the ground before it, in its first frame and in its last.
++func _slide() -> Array:
++	_back(_spare)
++	if _told_host:
++		main.host._marks1 = int(S.storeN)
++		main.host._marks0 = int(S.storeN)
++	var out: Array = [_shot()]
++	print("     before it starts: %s" % _grooved())
++	for k in range(110):
++		if k == 20:
++			_crater(_hill_at, GREAT, 420.0)
++		if k == 60:
++			_crater(_by, RAD, DEEP)
++		for q in range(2 * k, 2 * k + (2 if k < 90 else 0)):
++			_piece(q)
++		_frame(true)
++		if _told_host and k < 3:
++			print("       frame %d: %s" % [k, _grooved()])
++		if k == 0 or k == 109:
++			out.append(_shot())
++	if _told_host:
++		_settle()
++		out.append(_shot())
++	return out
++
++
++## The points whose water differs between two shots by more than a unit: height, groove, water and the two bytes of it in each, and where the store has its water there, now and once it has come to rest.
++func _waters(a: Dictionary, b: Dictionary) -> void:
++	var said: int = 0
++	var all: int = 0
++	for key in a:
++		if not b.has(key) or a[key][3].size() != b[key][3].size():
++			if b.has(key):
++				print("          level %d tile %d,%d: %d points of water in one, %d in the other" % [(int(key) >> 3) & 7, (int(key) >> 6) & 511, (int(key) >> 15) & 511, a[key][3].size(), b[key][3].size()])
++			continue
++		for p in range(a[key][3].size()):
++			if absf(a[key][3][p] - b[key][3][p]) <= 1.0:
++				continue
++			all += 1
++			if said < 12:
++				said += 1
++				var d: Vector3 = fd._point_dir(int(key), p % RenderTileField.TEX - 1, p / RenderTileField.TEX - 1)
++				var ga: float = a[key][1][p] if a[key][1].size() > p else 0.0
++				var gb: float = b[key][1][p] if b[key][1].size() > p else 0.0
++				print("          level %d tile %d,%d point %d,%d: height %.3f and %.3f, groove %.3f and %.3f, water %.3f and %.3f, its bytes %d,%d and %d,%d; the store has its water at %.3f and will have it at %.3f" % [
++						(int(key) >> 3) & 7, (int(key) >> 6) & 511, (int(key) >> 15) & 511, p % RenderTileField.TEX, p / RenderTileField.TEX, a[key][0][p], b[key][0][p], ga, gb, a[key][3][p], b[key][3][p],
++						a[key][2][4 * p + 1], a[key][2][4 * p + 2], b[key][2][4 * p + 1], b[key][2][4 * p + 2], WorldStore.waterNowAt(S, d.x, d.y, d.z), WorldStore.waterLevelAt(S, d.x, d.y, d.z)])
++	print("          %d points with more than a unit between their water" % all)
++
++
++func _piece(q: int) -> void:
++	var a: Vector3 = _near(_by, -900.0 + 20.0 * float(q), 0.4 * float(q))
++	var b: Vector3 = _near(_by, -900.0 + 20.0 * float(q + 1), 0.4 * float(q + 1))
++	if _hold:
++		if not _held_to.has(q):
++			_held_to[q] = [a, b]
++		a = _held_to[q][0]
++		b = _held_to[q][1]
++	WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 80.0, 150.0, S.T, 0)
++
++
++## The start of the slide, told frame by frame.
++func _told(run: int) -> void:
++	_back(_spare)
++	print("     run %d: the store has %d records, %s; the camera at %.6f" % [run, int(S.storeN), _grooved(), main.pane.view_cam_x])
++	for k in range(6):
++		var ends: PackedStringArray = []
++		for q in range(2 * k, 2 * k + 2):
++			var a: Vector3 = _near(_by, -900.0 + 20.0 * float(q), 0.4 * float(q))
++			if not _was_at.has(q):
++				_was_at[q] = a
++			ends.append("%.6f" % ((a - (_was_at[q] as Vector3)).length() * fd.R))
++			_piece(q)
++		_frame(true)
++		var in_: PackedStringArray = []
++		for key in fd._layer:
++			var n: int = 0
++			var deep: float = 0.0
++			for g in fd._gs[int(fd._layer[key])]:
++				if g != 0.0:
++					n += 1
++					deep = maxf(deep, -g)
++			if n > 0:
++				in_.append("level %d tile %d,%d: %d points, %.6f" % [(int(key) >> 3) & 7, (int(key) >> 6) & 511, (int(key) >> 15) & 511, n, deep])
++		print("       frame %d: %d records; its two pieces %s units from where the first run had them; the camera at %.6f; grooves in %d tiles: %s; waiting to be cut or read %d, a set %s" % [k, int(S.storeN), " and ".join(ends),
++				main.pane.view_cam_x, in_.size(), "; ".join(in_), fd._rebake.size(), "open" if fd._set_open else "none"])
++
++
++func _five(name: String, afresh: bool, runs: int) -> void:
++	var was: Array = []
++	for w in range(runs):
++		if afresh and w > 0:
++			_match()
++		var now: Array = _slide()
++		if not was.is_empty():
++			for e in range(now.size()):
++				_apart("%s, run %d against run %d, %s" % [name, w + 1, w, ["before it starts", "its first frame", "its last", "come to rest"][e]], now[e], was[e])
++				if e >= 2 and _told_host:
++					_waters(now[e], was[e])
++		was = now
++	_back(_spare)
++
++
++func _run() -> void:
++	await process_frame
++	main.started = true
++	RenderTileRims.lean = false   # (the long way with the edges: what's asked is the ground, not the way)
++	if not _match():
++		_ok(false, "no ground for it here")
++		quit(1)
++		return
++	if _part("A"):
++		print("A. the slide five times, as the game works")
++		_five("A", false, 5)
++	if _part("B"):
++		print("B. the same, every point of a set read whole")
++		RenderTileField.quick = false
++		_five("B", false, 4)
++		RenderTileField.quick = true
++	if _part("C"):
++		print("C. every run in a match of its own")
++		_match()
++		_five("C", true, 3)
++	if _part("D"):
++		print("D. dug, finished and taken back, again and again")
++		_match()
++		_back(_spare)
++		var from: Dictionary = _shot()
++		for n in range(1, 41):
++			for q in range(12):
++				_piece(40 + q)
++				_frame(true)
++			_crater(_by, RAD, DEEP)
++			_settle()
++			_back(_spare)
++			if n in [1, 2, 5, 10, 20, 40]:
++				_apart("D, after %d rounds, against the ground before the first" % n, _shot(), from, 3)
++				print("          %s" % _grooved())
++	if _part("E"):
++		print("E. a rollback two frames after every hit")
++		_match()
++		_back(_spare)
++		var from: Dictionary = _shot()
++		for n in range(1, 601):
++			for q in range(4):
++				_piece(40 + q)
++			_frame(true)
++			_crater(_by, RAD, DEEP)
++			_frame(true)
++			S.store = (_spare[0] as PackedFloat64Array).duplicate()
++			S.storeN = _spare[1]
++			S.storeHash = _spare[2]
++			_frame(true)
++			if n in [1, 10, 100, 300, 600]:
++				_settle()
++				_apart("E, after %d rollbacks, against the ground before the first" % n, _shot(), from, 3)
++				print("          %s" % _grooved())
++	if _part("F"):
++		print("F. the slide's first frames")
++		_match()
++		for w in range(3):
++			_told(w + 1)
++	if _part("G"):
++		print("G. every piece at a place worked out once")
++		_match()
++		_back(_spare)
++		_hold = true
++		for q in range(182):
++			_held_to[q] = [_near(_by, -900.0 + 20.0 * float(q), 0.4 * float(q)), _near(_by, -900.0 + 20.0 * float(q + 1), 0.4 * float(q + 1))]
++		_five("G", false, 5)
++		_hold = false
++	if _part("H"):
++		print("H. as G, the host told how many records there are")
++		_match()
++		_back(_spare)
++		_hold = true
++		_told_host = true
++		for q in range(182):
++			_held_to[q] = [_near(_by, -900.0 + 20.0 * float(q), 0.4 * float(q)), _near(_by, -900.0 + 20.0 * float(q + 1), 0.4 * float(q + 1))]
++		_five("H", false, 4)
++		_told_host = false
++		_hold = false
++	print("TWICE: read, %d check(s) failed" % fails)
++	quit(0 if fails == 0 else 1)
