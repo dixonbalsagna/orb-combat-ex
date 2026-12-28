@@ -162,6 +162,20 @@ export const WEBRTC_MARK = '==== The license texts of the online add-on ====';
 // Orb's own build with Play online (Legal RL-509; desktop-local-build --lan --online): the add-on's release library beside the program, and the line the build adds to the in-game licenses page.
 export const ADDON_DLL = 'libwebrtc_native.windows.template_release.x86_64.dll';
 export const LICENCE_POINTER = "Online play uses the WebRTC add-on. Its license texts are in NOTICES.txt, in the game's folder.";
+// the friend's online copy (docs/tools/friend-online-step.md): the add-on's release library of each platform, where it sits in the package folder (on a Mac inside the app)
+export const ADDON_SO = 'libwebrtc_native.linux.template_release.x86_64.so';
+export const ADDON_FRAMEWORK = 'libwebrtc_native.macos.template_release.universal.framework';
+export const ADDON_DYLIB = 'libwebrtc_native.macos.template_release.universal.dylib';
+export const ADDON_LIBS = { windows: ADDON_DLL, linux: ADDON_SO, macos: `Orb Combat EX.app/Contents/Frameworks/${ADDON_FRAMEWORK}/${ADDON_DYLIB}` };
+/** What a pack's file list says about net/ in a package that may hold it: problems (empty when net/lan_link.gd is packed and nothing under net/tools/ is). Pure. */
+export function netPackProblems(paths) {
+  const rel = paths.map((p) => p.replace(/^res:\/\//, ''));
+  const out = [];
+  if (!rel.some((p) => p.startsWith('net/lan_link.gd'))) out.push('net/lan_link.gd is not in the pack: the network code did not go in');
+  const tools = rel.filter((p) => p.startsWith('net/tools/'));
+  if (tools.length) out.push(`${tools.length} file(s) under net/tools/ are in the pack (${tools[0]})`);
+  return out;
+}
 
 // Legal's RL-430 (a Mac) and RL-443 (Windows): docs/legal/friend-readme-words.md. The same find lines for both; only the replacements say which computer. Each find occurs once in its part.
 // where: who and may are the README sections of that key; permission is WHAT-YOU-MAY-DO.txt (its lines joined).
@@ -714,7 +728,7 @@ const tail = (file, n) => { const b = readFileSync(file); return b.subarray(Math
 export const TEXT_FILES = ['README.txt', 'NOTICES.txt', 'build_info.json'];
 /** The files a package folder of this platform may hold at its top (the Mac's app folder is checked below). `testers` false or undefined: no permission page; true: the page. Pure. */
 export function manifestOf(platform, testers, online = false) {
-  return [...TEXT_FILES, ...(testers ? [PERMISSION_FILE] : []), ...(platform === 'macos' ? [] : [NAMES[platform]]), ...(online && platform === 'windows' ? [ADDON_DLL] : [])];
+  return [...TEXT_FILES, ...(testers ? [PERMISSION_FILE] : []), ...(platform === 'macos' ? [] : [NAMES[platform]]), ...(online && platform !== 'macos' ? [ADDON_LIBS[platform]] : [])];
 }
 /** What each kind of extra file does, in the words a refusal carries. Pure. */
 function extraWhy(rel, expectedPck) {
@@ -736,6 +750,9 @@ export function extraFileProblems(platform, files, o = {}) {
     if (platform === 'macos' && f.startsWith(app)) {
       const inner = f.slice(app.length);
       if (appOk.includes(inner) || inner.startsWith('_CodeSignature/') || /^Resources\/[^/]+\.icns$/.test(inner)) continue;
+      // an online build's add-on: its own framework's library, description and signature, and no other file of that folder
+      const fw = `Frameworks/${ADDON_FRAMEWORK}/`, part = inner.startsWith(fw) ? inner.slice(fw.length) : null;
+      if (o.online === true && part !== null && (part === ADDON_DYLIB || part === 'Resources/Info.plist' || part.startsWith('_CodeSignature/'))) continue;
       if (extraWhy(f, true) !== "it is not in the package's manifest") out.push(`${f} is in the app but not part of it: ${extraWhy(f, true)}`);
       continue;
     }
@@ -752,9 +769,11 @@ export function verifyDir(platform, dir, o = {}) {
   const files = walk(dir);
   const has = (f) => files.includes(f);
   out.push(...extraFileProblems(platform, files, { testers: o.testers, online: o.online }));   // an added override.cfg, script or pack is refused (RL-320 (1))
+  // two kinds of package may be online: Orb's own Windows build (RL-509) and the friend's copy, which is a testers' package with the friend's words (RL-424, RL-425). Every other one is refused as before
+  const friendNet = o.online === true && o.friend === true && o.testers === true && !o.private;
   if (o.online) {
-    if (platform !== 'windows' || !o.private || o.testers || o.friend) out.push("only Orb's own Windows package may be checked as an online build (RL-509)");
-    if (!has(ADDON_DLL)) out.push(`${ADDON_DLL} is not beside the program: the online add-on did not go in`);
+    if (!friendNet && (platform !== 'windows' || !o.private || o.testers || o.friend)) out.push("only Orb's own Windows package may be checked as an online build (RL-509), or the friend's copy checked as one (--friend --testers, never ORB-PRIVATE: RL-425)");
+    if (!has(ADDON_LIBS[platform])) out.push(`${ADDON_LIBS[platform]} is not ${platform === 'macos' ? 'inside the app' : 'beside the program'}: the online add-on did not go in`);
   }
   for (const f of ['README.txt', 'NOTICES.txt', 'build_info.json']) if (!has(f)) out.push(`${f} is missing from the package`);
   let info = null;
@@ -876,12 +895,18 @@ export function verifyDir(platform, dir, o = {}) {
     if (!/res:[/][/](ui|render|sim)[/]/.test(b)) out.push("the package's file list could not be read (no res://ui, render or sim path in it), so the check that no online-play script is packed proves nothing");
     // RL-342: the network paragraph is in the README exactly when the program packs the network, and then as the third paragraph
     const said = has('README.txt') ? readFileSync(join(dir, 'README.txt'), 'utf8') : '';
-    if (b.includes('res://net/') && !said.includes(`${LOG_FILES}\n${NETWORK}\n`)) out.push("the package packs the network, and README.txt does not carry Legal's network paragraph after the log-files paragraph (RL-342)");
-    if (!b.includes('res://net/') && said.includes(NETWORK)) out.push('README.txt says this copy can connect to another PC, but the program holds no network (RL-342)');
-    if (b.includes('res://net/')) out.push('the package carries scripts from res://net/ (online play): the privacy line says the game makes no network connection, so net/ must stay out of the export (exclude_filter "net/*")');
+    if (friendNet) {
+      // the friend's online copy says PW-7 (checked above) in place of the home-network paragraph, which would be untrue in it, and has no home-network mode; its pack's file list is checked below
+      if (said.includes(NETWORK)) out.push("README.txt of the friend's online copy carries the home-network paragraph, which is untrue in it: PW-7 takes its place (RL-425)");
+      if (/"lan_play"\s*:\s*true/.test(b)) out.push("the friend's copy says lan_play true: it has no home-network mode (RL-339, RL-455)");
+    } else {
+      if (b.includes('res://net/') && !said.includes(`${LOG_FILES}\n${NETWORK}\n`)) out.push("the package packs the network, and README.txt does not carry Legal's network paragraph after the log-files paragraph (RL-342)");
+      if (!b.includes('res://net/') && said.includes(NETWORK)) out.push('README.txt says this copy can connect to another PC, but the program holds no network (RL-342)');
+      if (b.includes('res://net/')) out.push('the package carries scripts from res://net/ (online play): the privacy line says the game makes no network connection, so net/ must stay out of the export (exclude_filter "net/*")');
+    }
     for (const sw of NET_SWITCHES) if (!b.includes('res://net/') && new RegExp(`"${sw}"\\s*:\\s*true`).test(b)) out.push(`the package carries features.${sw} true and no network code: play over a network is off in every package without net/ (RL-374, RL-508)`);
     if (o.online && !b.includes(LICENCE_POINTER)) out.push("the in-game licenses page does not point to NOTICES.txt (RL-509 (2))");
-    if (!has(ADDON_DLL) && /"online_play"\s*:\s*true/.test(b)) out.push('the package carries features.online_play true and no online add-on: it is on only where the add-on and the network code are both packed (RL-509 (5))');
+    if (!has(ADDON_DLL) && !(o.online && has(ADDON_LIBS[platform])) && /"online_play"\s*:\s*true/.test(b)) out.push('the package carries features.online_play true and no online add-on: it is on only where the add-on and the network code are both packed (RL-509 (5))');
     // RL-196's build-time fix: the capture hook is a feature of the measurement export only
     if (/"capture_hook"\s*:\s*true/.test(b)) out.push('the package carries features.capture_hook true: the capture hook (and window.__flashcap) would be attachable in it (RL-196)');
   }
@@ -890,6 +915,7 @@ export function verifyDir(platform, dir, o = {}) {
     let paths = null;
     try { paths = packPaths(readFileSync(lockHolder)); } catch (e) { out.push(`the package's pack list could not be read (${e.message}), so nothing proves that no file under ${NEVER_PACKED.join('/, ')}/ is in it`); }
     const addOn = (paths || []).filter((p) => /^(res:\/\/)?addons\/webrtc_native\//i.test(p));
+    if (friendNet && paths) out.push(...netPackProblems(paths));
     if (!o.online && addOn.length) out.push(`the package holds ${addOn[0]}: the online add-on goes only into Orb's own online build (RL-509 (1))`);
     for (const d of paths ? NEVER_PACKED : []) {
       const rx = new RegExp(`^(res://)?${d}/`, 'i'), held = paths.filter((p) => rx.test(p));

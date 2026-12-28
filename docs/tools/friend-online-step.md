@@ -15,6 +15,14 @@ The friend build refuses while `tools/friend-switches.json` says `"online": null
 
 The words are already written and held word for word (PW-7, PW-7M, PW-7L, the add-on's notice and licence texts, the firewall lines).
 
+## As written (2026-12-28; nothing run on a real build)
+
+- **Where the routes check sits.** It reads a tree with no network (`online_play` off, `net/*` excluded) and is not changed. So the friend build and `friend-state.mjs` apply the online row and the presets **after** it, as `--lan` does. A caller that runs the check itself uses `apply <tree> --no-online`, the check, then `online <tree>`.
+- **The row** is pinned in `tools/friend.mjs` (`ONLINE_ROW`): the `online` field can set `online_play` and nothing else.
+- **The package check** takes `--friend --testers --online`. Without `--online` a friend package is refused for `net/` and the add-on, as before; every other kind of package is checked as before.
+- **On a Mac** the build only sees that the library is inside the app. The signature can be checked only on a Mac (`mac-check.yml`).
+- **The runners** need the add-on unpacked before the import to build the same packed files (and to show the Online row).
+
 ## Checks before a copy goes out
 
 1. The build's own read-back, on Orb's PC. It prints the pack's file-list hash.

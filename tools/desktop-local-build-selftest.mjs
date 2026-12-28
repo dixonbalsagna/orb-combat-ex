@@ -1,6 +1,6 @@
 // Self-test of the pure parts of tools/desktop-local-build.mjs (Tools, 2026-11-14): the package names and the bench hash reading. The build itself needs Godot and a Windows PC and is checked by running it.
 //   node tools/desktop-local-build-selftest.mjs
-import { LIST_FILE as FRIEND_LIST, excludeMusic, friendNetProblems, loadFriend } from './friend.mjs';
+import { LIST_FILE as FRIEND_LIST, ONLINE_ROW, ONLINE_STAYS_OUT, excludeMusic, friendNetProblems, loadFriend, netPresets } from './friend.mjs';
 import { loadList } from './trial-switches.mjs';
 import { musicInPack } from './desktop-package.mjs';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -146,6 +146,7 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
     const real = { 'net/webrtc.gd': readFileSync(join(root, 'net', 'webrtc.gd'), 'utf8') };
     const bad = (line) => onlineSourceProblems({ ...real, 'net/x.gd': line }).join();
     check('online: the tree asks only Cloudflare\'s STUN; another server, a relay or UPnP is found, a comment is not, and reading no address at all is a failure', onlineSourceProblems(real).length === 0 && /only stun\.cloudflare\.com/.test(bad('var s := "stun:stun.example.org:3478"')) && /no relay/.test(bad('var s := "turn:relay.example.org"')) && /uses UPNP/.test(bad('var u := UPNP.new()')) && bad('# "turn:x" and UPNP') === '' && /read the wrong files/.test(onlineSourceProblems({ 'a.gd': 'pass' }).join()));
+    check('online: a web server in a packed script is found, the class named in a comment or in data is not', /uses HTTPRequest/.test(bad('var r = HTTPRequest.new()')) && /uses WebSocketPeer/.test(bad('var w: WebSocketPeer')) && onlineSourceProblems({ ...real, 'net/x.gd': '# HTTPClient is never used here', 'data/x.json': '{"note": "HTTPRequest"}' }).length === 0);
     const src = readFileSync(join(root, 'tools', 'desktop-local-build.mjs'), 'utf8');
     check('online: the build unpacks from the named zip only, gives --online to the words and the check, and ships the zip\'s own library byte for byte', /addonInto\(tree, \{ targets: \['windows'\], zip: resolve\(online\.zip\) \}\)/.test(src) && (src.match(/\(online\.online \? \['--online'\] : \[\]\)/g) || []).length === 2 && /cpSync\(join\(exp, ADDON_DLL\), join\(pkg, ADDON_DLL\)\)/.test(src) && /sha256\(join\(pkg, ADDON_DLL\)\) === sha256\(join\(tree, 'addons', 'webrtc_native', 'lib', ADDON_DLL\)\)/.test(src));
   }
@@ -153,7 +154,7 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
   const listText = readFileSync(join(root, FRIEND_LIST), 'utf8');
   const trial = loadList(readFileSync(join(root, 'tools', 'trial-switches.json'), 'utf8')).rows;
   const f = loadFriend(listText, trial);
-  check("the committed list reads: every trial row but the music, plus Pile-On and the planet dials; the read-back table holds every trial row too", f.problems.length === 0 && f.rows.every((r) => r.id !== 'music') && f.rows.some((r) => r.id === 'friend_horde') && f.rows.some((r) => r.id === 'friend_dials') && f.all.length === trial.length + 2, f.problems.join('; '));
+  check("the committed list reads: every trial row but the music, plus Pile-On and the planet dials; the read-back table holds every trial row too", f.problems.length === 0 && f.rows.every((r) => r.id !== 'music') && f.rows.some((r) => r.id === 'friend_horde') && f.rows.some((r) => r.id === 'friend_dials') && f.all.length === trial.length + 2 + (f.online ? 1 : 0) && (!f.online || (f.rows.at(-1) === f.online && f.all.includes(f.online))), f.problems.join('; '));
   check("every key of the list is in this tree, at its main value or already at the value wanted", f.rows.every((r) => [r, ...(r.more || [])].every((k) => { const v = k.path.reduce((o, p) => (o === undefined || o === null ? undefined : o[p]), JSON.parse(readFileSync(join(root, k.file || r.file), 'utf8'))); return v !== undefined && [JSON.stringify(k.from), JSON.stringify(k.to)].includes(JSON.stringify(v)); })));
   const bad = (rows, extra = []) => loadFriend(JSON.stringify({ rows, extra }), trial).problems.join('; ');
   const one = (path, file = 'ui/data/features.json') => [{ id: 'x', file, path, from: false, to: true }];
@@ -165,7 +166,33 @@ check('the record lists the unpacked folder\'s files, and the switch rows come f
   check('a preset that is not there is an error, not a silent pass', (() => { try { excludeMusic(presets, ['Nintendo']); return false; } catch { return true; } })());
   check("the pack's file list: music under either folder or as an imported cue is named; other sounds are not", musicInPack(['res://audio/music/placeholder/end.wav.import', '.godot/imported/menu.wav-abc.sample', 'audio/sfx/blend.wav', '.godot/imported/blend.wav-abc.sample']).length === 2);
   const at = (s) => src.indexOf(s);
-  check("the friend steps are in order: refused before the commit is copied, the list applied and the music excluded before the import, both read back from the built program after the export", at('friendRefusals(list.status') > 0 && at('friendRefusals(list.status') < at('mkdtempSync(join(tmpdir()') && at('applyRows(tree, friendList.rows)') < at("'--import'") && at('excludeMusic(readFileSync(presets') < at("'--import'") && at('readBack(bytes, friendList.all, friendList.rows)') > at("'--export-release'") && at('musicInPack(packPaths(bytes))') > at("'--export-release'"));
+  check("the friend steps are in order: refused before the commit is copied, the list applied and the music excluded before the import, both read back from the built program after the export", at('friendRefusals(list.status') > 0 && at('friendRefusals(list.status') < at('mkdtempSync(join(tmpdir()') && at('applyRows(tree, friendList.rows.filter') > 0 && at('applyRows(tree, friendList.rows.filter') < at("'--import'") && at('excludeMusic(readFileSync(presets') < at("'--import'") && at('readBack(bytes, friendList.all, friendList.rows)') > at("'--export-release'") && at('musicInPack(packPaths(bytes))') > at("'--export-release'"));
+}
+
+// ---- the friend's online step (docs/tools/friend-online-step.md) ------------------------------------------------------------------------------------------------------------------------------------
+{
+  const NL = String.fromCharCode(10);
+  const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+  const trial = loadList(readFileSync(join(root, 'tools', 'trial-switches.json'), 'utf8')).rows;
+  const row = { id: ONLINE_ROW.id, what: ONLINE_ROW.what, file: ONLINE_ROW.file, path: [...ONLINE_ROW.path], from: false, to: true };
+  const L = (online) => loadFriend(JSON.stringify({ rows: ['well'], extra: [], online }), trial);
+  const good = L(row), none = L(null);
+  check('the online row is applied and read back with the rest: last of the chosen and in the read-back table; null is no step at all', good.problems.length === 0 && good.rows.map((r) => r.id).join() === `well,${ONLINE_ROW.id}` && good.rows.at(-1) === good.online && good.all.includes(good.online) && good.all.length === trial.length + 1 && none.online === null && none.rows.length === 1 && none.all.length === trial.length, good.problems.join('; '));
+  const wrong = [true, 'yes', {}, [row], { ...row, file: 'data/fight/horde.json' }, { ...row, path: ['features', 'lan_play'] }, { ...row, path: ['features', 'lock_reduce_flashing'] }, { ...row, from: true, to: false }, { ...row, id: 'well' }, { ...row, more: [{ path: ['features', 'lan_play'], from: false, to: true }] }];
+  check('nothing but that one row gets through "online": another key, file, direction or shape is refused and yields no row', wrong.every((w) => { const r = L(w); return r.rows.length === 0 && r.online === null && /"online" of/.test(r.problems.join()); }), JSON.stringify(wrong.map((w) => L(w).problems.length)));
+  check('online_play still comes by no other way: not as an extra beside the online row', /may not touch/.test(loadFriend(JSON.stringify({ rows: ['well'], extra: [{ ...row, id: 'x' }], online: row }), trial).problems.join()));
+  const presets = readFileSync(join(root, 'export_presets.cfg'), 'utf8').split(String.fromCharCode(13)).join('');
+  const desk = ['Windows Desktop', 'macOS', 'Linux'], net = netPresets(presets, desk);
+  const changed = net.split(NL).filter((l, i) => l !== presets.split(NL)[i]);
+  check("the friend's desktop presets pack net/ without net/tools/ and still leave out the capture's net step and the test folders; the web preset is untouched", changed.length === 3 && desk.every((d) => { const x = presetsOf(net).find((p) => p.name === d).exclude; return x.includes('net/tools/*') && !x.includes('net/*') && ONLINE_STAYS_OUT.every((o) => x.includes(o)); }) && JSON.stringify(presetsOf(net).find((p) => p.name === 'Web')) === JSON.stringify(presetsOf(presets).find((p) => p.name === 'Web')));
+  check('only the presets named change (a Windows-only build leaves the Mac and Linux ones excluding net/)', ['macOS', 'Linux'].every((d) => presetsOf(netPresets(presets, ['Windows Desktop'])).find((p) => p.name === d).exclude.includes('net/*')));
+  const throws = (fn) => { try { fn(); return false; } catch { return true; } };
+  check('a preset changed twice, a preset that is not there, and one that would stop leaving out what stays out are errors', throws(() => netPresets(net, desk)) && throws(() => netPresets(presets, ['Nintendo'])) && ONLINE_STAYS_OUT.every((o) => throws(() => netPresets(presets.split(`${o}`).join('x'), desk))));
+  check('it composes with the music exclusion', desk.every((d) => { const x = presetsOf(netPresets(excludeMusic(presets, desk), desk)).find((p) => p.name === d).exclude; return x.includes('net/tools/*') && x.includes('audio/music/tracks/*'); }));
+  const src = readFileSync(join(root, 'tools', 'desktop-local-build.mjs'), 'utf8'), at = (s) => src.indexOf(s);
+  check('the friend build turns Play online on only after the routes check, before the import; the pack and the library are checked after the export, the library by size and sha256, and only the friend gets --online from it', at("'routes', '--root'") > 0 && at("'routes', '--root'") < at('applyRows(tree, [friendList.online])') && at('applyRows(tree, [friendList.online])') < at('netPresets(readFileSync(presets') && at('netPresets(readFileSync(presets') < at("'--import'") && at('packed = netPackProblems(packPaths(bytes))') > at("'--export-release'") && at('cpSync(join(exp, lib), join(pkg, lib))') > at("'--export-release'") && /statSync\(to\)\.size === statSync\(from\)\.size && sha256\(to\) === sha256\(from\)/.test(src) && /\.\.\.\(friendNet \? \['--online'\] : \[\]\), \.\.\.notice\]/.test(src) && /const friendNet = friend && !!friendList\.online;/.test(src));
+  const fsrc = readFileSync(join(root, 'tools', 'friend-state.mjs'), 'utf8'), f = (s) => fsrc.indexOf(s);
+  check("friend-state: the online step runs the routes check first, under the same guard, and read requires Play online on with net/ packed and net/tools/ not", f('routeProblems(tree, { testers: true })') > 0 && f('routeProblems(tree, { testers: true })') < f('applyRows(tree, [f.online])') && (fsrc.match(/lockGuard\(tree\)/g) || []).length === 2 && /if \(online !== true\) problems\.push/.test(fsrc) && /netPackProblems\(packPaths\(bytes\)\)/.test(fsrc));
 }
 
 console.log(`desktop-local-build selftest: ${n} checks, ${bad} failed`);

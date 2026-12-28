@@ -162,7 +162,12 @@ jobs:
           { echo "### Hash trace, main's data: ${got}"; echo "${digest}"; } >> "$GITHUB_STEP_SUMMARY"
       - name: The friend's state (this checkout only)
         run: |
-          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
+          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}" --no-online
+          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
+          # the online row and the presets that pack net/ (not net/tools/), after the routes check, as the friend build does (docs/tools/friend-online-step.md)
+          node tools/friend-state.mjs online "${GITHUB_WORKSPACE}"
+          # the pinned add-on (size and sha256 checked), so the program holds the same packed files as the friend's copy; nothing of it is uploaded, cached or released
+          node tools/webrtc.mjs unpack "${GITHUB_WORKSPACE}" --targets macos
           "$GODOT" --headless --path . --import
           node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
       - name: The hash trace, ARM against x86, the friend's state
@@ -213,6 +218,7 @@ jobs:
           mkdir -p "${RUNNER_TEMP}/export" "${RUNNER_TEMP}/app"
           "$GODOT" --headless --path . --export-release "macOS" "${RUNNER_TEMP}/export/orb-combat-ex.zip"
           unzip -q "${RUNNER_TEMP}/export/orb-combat-ex.zip" -d "${RUNNER_TEMP}/app"
+          test -f "${RUNNER_TEMP}/app/Orb Combat EX.app/Contents/Frameworks/libwebrtc_native.macos.template_release.universal.framework/libwebrtc_native.macos.template_release.universal.dylib"
           codesign --verify --deep "${RUNNER_TEMP}/app/Orb Combat EX.app" && echo "codesign: the signature verifies"
           lipo -archs "${RUNNER_TEMP}/app/Orb Combat EX.app/Contents/MacOS/Orb Combat EX"
       - name: The app starts on Apple silicon and plays the same match; its packed switches, lock and music
@@ -225,7 +231,6 @@ jobs:
           echo "the app:     ${line}"
           echo "the project: ${PROJECT_BENCH}"
           node tools/friend-state.mjs read "${app}/Contents/Resources/Orb Combat EX.pck"
-          node tools/desktop-package.mjs routes --root "${GITHUB_WORKSPACE}" --testers
           [ "${line}" = "${PROJECT_BENCH}" ]
           echo "app match hash equals the project's: ${line}" >> "$GITHUB_STEP_SUMMARY"
       - name: Can this runner draw the program (a probe for G21, not a reading; no key is pressed)
