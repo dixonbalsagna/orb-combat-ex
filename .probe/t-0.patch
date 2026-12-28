@@ -1,0 +1,69 @@
+diff --git a/sim/world/tools/start_parts.gd b/sim/world/tools/start_parts.gd
+new file mode 100644
+index 0000000..0b15d8e
+--- /dev/null
++++ b/sim/world/tools/start_parts.gd
+@@ -0,0 +1,51 @@
++extends "res://sim/world/tools/check_base.gd"
++## Where the time to start an unprepared planet goes, finer than planet_gen_run's parts (the EP's alpha bar: at most a quarter slower than today). No disk cache. Prints the planet load by its own phases,
++## the match's start by its pieces (SimCore.MatchJob's phase number), and the cost of 20,000 reads of the ground the climate grid is made from. Run one size a process, today's rows and then the new ones:
++##   godot --headless --path . --script res://sim/world/tools/start_parts.gd -- --size=big --seed=13
++
++
++func _arg(name_: String, d: String) -> String:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--" + name_ + "="):
++			return a.substr(name_.length() + 3)
++	return d
++
++
++func _init() -> void:
++	WorldFieldCache.enabledOverride = 0
++	var su: Dictionary = {"planet": int(_arg("seed", "13")), "planetGen": 3, "planetSize": _arg("size", "medium"), "horde": false, "intro": false, "touch": 0, "walls": true}
++	var load_: Dictionary = {}
++	var t0: int = Time.get_ticks_msec()
++	var J = SimPlanetLoad.beginFor(su)
++	var finished: bool = false
++	while not finished:
++		var phase: String = J.phase
++		var a: int = Time.get_ticks_msec()
++		finished = J.step(2000)
++		load_[phase] = int(load_.get(phase, 0)) + Time.get_ticks_msec() - a
++	var S: SimState = SimCore.createSim()
++	var pieces: Dictionary = {}
++	var m: int = Time.get_ticks_msec()
++	var M = SimCore.beginMatch(S, 7, {"p1": true, "p2": true}, su)
++	var done: bool = M.done
++	while not done:
++		var at: String = "%02d" % M.phase
++		var b: int = Time.get_ticks_msec()
++		done = M.step()
++		pieces[at] = int(pieces.get(at, 0)) + Time.get_ticks_msec() - b
++	var total: int = Time.get_ticks_msec() - t0
++	var match_: int = Time.get_ticks_msec() - m
++	var P = WorldPlanet.make(int(su.planet))
++	var rng := SimRng.new(99)
++	var g0: int = Time.get_ticks_usec()
++	for i in range(20000):
++		var y: float = rng.next() * 2.0 - 1.0
++		var th: float = rng.next() * SimMathx.TAU
++		var c: float = sqrt(1.0 - y * y)
++		WorldPlanet.ground(P, c * SimDetMath.cos(th), y, c * SimDetMath.sin(th))
++	var ground_us: float = float(Time.get_ticks_usec() - g0) / 20000.0
++	print("START_PARTS " + JSON.stringify({"new": WorldDeep.on(), "size": su.planetSize, "seed": su.planet, "ms": total, "load": load_, "match_ms": match_, "match_pieces": pieces, "ground_us": snappedf(ground_us, 0.1)}))
++	var moved: bool = total > 0 and not load_.is_empty() and not pieces.is_empty()
++	print("START PARTS: %d check(s) failed" % (0 if moved else 1))
++	SimCore.dispose(S)
++	end_check(0 if moved else 1)
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index ff85e19..c4ea508 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -219,6 +219,7 @@
+     "step_count": 95
+   },
+   "leaveOut": {
++    "start_parts": "a timing, read by eye; run by hand on GitHub",
+     "gen3_ground": "helper, not a check: the setup and switches of the generation 3 rows of farsites_check and planet_world_check (the planet change on, in memory, and put back)",
+     "make_time": "probe: times the new ground's making with a part off and on; prints, passes nothing",
+     "find_ground": "helper, not a check: finds the ground a check's row needs; find_ground_check checks it",

@@ -1,0 +1,38 @@
+On top of start-parts.patch (World, 28 December): piece 01 split by the stage of the planet world's job, with units and the longest unit of each. Not parsed, not run.
+
+diff --git a/sim/world/tools/start_parts.gd b/sim/world/tools/start_parts.gd
+index 0b15d8e..8f53e38 100644
+--- a/sim/world/tools/start_parts.gd
++++ b/sim/world/tools/start_parts.gd
+@@ -25,14 +25,21 @@ func _init() -> void:
+ 		load_[phase] = int(load_.get(phase, 0)) + Time.get_ticks_msec() - a
+ 	var S: SimState = SimCore.createSim()
+ 	var pieces: Dictionary = {}
++	var units: Dictionary = {}
++	var longest: Dictionary = {}
+ 	var m: int = Time.get_ticks_msec()
+ 	var M = SimCore.beginMatch(S, 7, {"p1": true, "p2": true}, su)
+ 	var done: bool = M.done
+ 	while not done:
+ 		var at: String = "%02d" % M.phase
++		if M.phase == 1 and M.pgj != null:
++			at = "01 stage %02d" % M.pgj.stage   # the planet world is World's own job, a unit a step (planet_world.gd): by its stage
+ 		var b: int = Time.get_ticks_msec()
+ 		done = M.step()
+-		pieces[at] = int(pieces.get(at, 0)) + Time.get_ticks_msec() - b
++		var took: int = Time.get_ticks_msec() - b
++		pieces[at] = int(pieces.get(at, 0)) + took
++		units[at] = int(units.get(at, 0)) + 1
++		longest[at] = maxi(int(longest.get(at, 0)), took)
+ 	var total: int = Time.get_ticks_msec() - t0
+ 	var match_: int = Time.get_ticks_msec() - m
+ 	var P = WorldPlanet.make(int(su.planet))
+@@ -44,7 +51,7 @@ func _init() -> void:
+ 		var c: float = sqrt(1.0 - y * y)
+ 		WorldPlanet.ground(P, c * SimDetMath.cos(th), y, c * SimDetMath.sin(th))
+ 	var ground_us: float = float(Time.get_ticks_usec() - g0) / 20000.0
+-	print("START_PARTS " + JSON.stringify({"new": WorldDeep.on(), "size": su.planetSize, "seed": su.planet, "ms": total, "load": load_, "match_ms": match_, "match_pieces": pieces, "ground_us": snappedf(ground_us, 0.1)}))
++	print("START_PARTS " + JSON.stringify({"new": WorldDeep.on(), "size": su.planetSize, "seed": su.planet, "ms": total, "load": load_, "match_ms": match_, "match_pieces": pieces, "units": units, "longest_ms": longest, "ground_us": snappedf(ground_us, 0.1)}))
+ 	var moved: bool = total > 0 and not load_.is_empty() and not pieces.is_empty()
+ 	print("START PARTS: %d check(s) failed" % (0 if moved else 1))
+ 	SimCore.dispose(S)
