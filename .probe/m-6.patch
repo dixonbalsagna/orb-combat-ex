@@ -1,0 +1,80 @@
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index a27ee28..5f530b2 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -244,6 +244,15 @@ func _soilX(S: SimState) -> float:
+ 	return _soil
+ 
+ 
++## Where a body stands for a slide's row: the levellest dry ground there is from 2 bh behind it to `ahead` bh in front, going right, with no building within 3 bh of that stretch.
++## The slide's rows send it one way and take no building into it, so they need neither the 20 bh of level ground on the other side nor the 30 bh from every house that _soilX asks for.
++func _wayX(S: SimState, ahead: float) -> float:
++	var half: float = 0.5 * (ahead + 2.0) * BH
++	var at: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, 0.0, half + 3.0 * BH, half, 0.0)   # (a level of 0 asked for: the levellest, not the first that will do)
++	_ok(at.ok, "%.0f bh of ground ahead: %s" % [ahead, at.why])
++	return SimWrap.wrap(float(at.x) - half + 2.0 * BH)
++
++
+ func _seaX(S: SimState) -> float:
+ 	var x: float = 0.0
+ 	while x < SimConst.W:
+@@ -813,6 +822,8 @@ func _pointRow() -> void:
+ 	var off: int = 0
+ 	var caught: Array = [0, 0]
+ 	var open: int = 0
++	var lost: Array = [{}, {}]   # the ones that can't be caught, by the launch they left on: with it on, with it off
++	var there: Array = [[0, 0], [0, 0]]   # and how many of them on the level place, and at the six moments that stand elsewhere on the planet
+ 	for m in range(20):
+ 		var face: float = 1.0 if m % 2 == 0 else -1.0
+ 		var lvl: int = 1 + m % 3
+@@ -829,6 +840,10 @@ func _pointRow() -> void:
+ 					if w[0] != "spike":
+ 						open += 1 if on_ else 0
+ 						caught[0 if on_ else 1] += 1 if r.ok > 0 else 0
++						if r.ok <= 0:
++							var name_: String = String(r.plan) if String(r.plan) != "" else "no launch named"
++							lost[0 if on_ else 1][name_] = int(lost[0 if on_ else 1].get(name_, 0)) + 1
++							there[0 if on_ else 1][1 if m % 3 == 2 else 0] += 1
+ 					if not on_:
+ 						off += 1 if good else 0
+ 						continue
+@@ -837,6 +852,7 @@ func _pointRow() -> void:
+ 						bad.append([m, how, w[0], lvl, r.at, r.lvl, r.plan, snappedf(float(r.deg), 1.0), r.slam, r.rose])
+ 	_ok(bad.is_empty() and n == 200, "%d charged breaks from 20 moments, three levels, both sticks five ways: within 30 degrees of the stick, or into something on that side; straight down is slammed; %d not %s" % [n, bad.size(), str(bad.slice(0, 5))])
+ 	_ok(off < n / 2, "negative control: with it off %d of %d go where the stick points" % [off, n])
++	print("      can't be caught, by the launch they left on: with it on %s, with it off %s; of the 112 on the level place %d and %d, of the 48 elsewhere %d and %d" % [str(lost[0]), str(lost[1]), there[0][0], there[1][0], there[0][1], there[1][1]])
+ 	_ok(absi(caught[0] - caught[1]) * 100 <= 5 * open, "of %d of them, the spike left out, %d can be caught in the ticks after the break; with it off %d" % [open, caught[0], caught[1]])
+ 	# the stick at rest, a tap of B, and away from the enemy while nothing sends them past you: the planner's, the same to the bit
+ 	var same: Array = []
+@@ -1183,6 +1199,9 @@ func _slideRow() -> void:
+ 	WorldTrench.setSized(true)
+ 	var S0 := _scene(0.0, 3.0)
+ 	var soil: float = _soilX(S0)
++	var ways: Dictionary = {"near": _wayX(S0, 17.0), "film": _wayX(S0, 33.0)}   # (near's slide stops 15 bh ahead, film's longest 32)
++	var noHouse := func(S: SimState) -> void:
++		DirHorde._ts(S.fighters[0], DirHorde.T_ROOF, S.tick + 1)   # (no building this once: the finish is across, whatever stands further on)
+ 	var got: Dictionary = {}
+ 	for set_ in ["near", "film", ""]:   # "": off
+ 		c.enabled = set_ != ""
+@@ -1194,8 +1213,11 @@ func _slideRow() -> void:
+ 		var said: Array = []
+ 		for row in range(4):
+ 			for h in ([1.5, 2.5] if row == 0 else [0.0, 0.5, 0.95, 1.5, 2.0, 2.5, 3.0]):   # (a body lying down: X past the cap goes on as it does)
+-				var r: Dictionary = _slid(soil, float(h), row)
++				var r: Dictionary = _slid(float(ways["film" if set_ == "film" else "near"]), float(h), row, 1.0, 2.0, noHouse)
+ 				got["%s %d %s" % [set_, row, str(h)]] = [r.vx, r.vy, r.lx]
++				if set_ == "film" and row < 3 and float(h) <= 0.5:   # (held to near's to the bit below: at near's own place)
++					var same: Dictionary = _slid(float(ways.near), float(h), row, 1.0, 2.0, noHouse)
++					got["film %d %s" % [row, str(h)]] = [same.vx, same.vy, same.lx]
+ 				if not r.has("touch"):
+ 					bad.append([row, h, "no slide", r.way])
+ 					continue
+@@ -1228,8 +1250,6 @@ func _slideRow() -> void:
+ 	var flew: int = 0
+ 	var miss: Array = []
+ 	var said: Array = []
+-	var noHouse := func(S: SimState) -> void:
+-		DirHorde._ts(S.fighters[0], DirHorde.T_ROOF, S.tick + 1)   # (no building this once: the finish is across, whatever stands further on)
+ 	S0 = _scene(0.0, 3.0)   # (the planet as the scenes have it: a finish may have turned it since)
+ 	var places: Array = []
+ 	var gone: Dictionary = {"water": 0, "a hill that stops a slide": 0, "falls away": 0, "a building": 0}
