@@ -1,0 +1,294 @@
+diff --git a/sim/world/tools/lake_lines.gd b/sim/world/tools/lake_lines.gd
+new file mode 100644
+index 0000000..ae56c5a
+--- /dev/null
++++ b/sim/world/tools/lake_lines.gd
+@@ -0,0 +1,102 @@
++extends "res://sim/world/tools/check_base.gd"
++#   godot --headless --path . --script res://sim/world/tools/lake_lines.gd     (run twice: planet rows on, then off)
++# PROBE (print only): steps over 45 degrees made by records, on the SAME two circles whatever rows are on: the default line (starts off) and the new planets' prepared start's line, read from its file.
++const BH: float = 75.0
++
++
++func _init() -> void:
++	var f := FileAccess.open("res://data/biomes/starts-baked-new-planet.json", FileAccess.READ)
++	var baked = JSON.parse_string(f.get_as_text())
++	for planet in [9, 7, 4, 5]:
++		var arena = null
++		for e in baked.sizes.big.starts:
++			if int(e.get("planet", -1)) == planet and e.has("arena"):
++				arena = e.arena
++		for line in ["default line", "new start's line"]:
++			var su: Dictionary = {"horde": false, "intro": false, "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}
++			if line != "default line":
++				su["arena"] = arena
++			_count(su, planet, line)
++	print("LAKE LINES: done")
++	end_check(0)
++
++
++func _count(su: Dictionary, planet: int, line: String) -> void:
++	WorldStarts.data()["enabled"] = false
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	var F = WorldField.of(WorldPlanet.make(int(S.planetRing.seed)))
++	var nc: int = SimConst.NC
++	var g := PackedFloat64Array()
++	g.resize(nc)
++	for i in range(nc):
++		g[i] = WorldTerrain.groundY(S, float(i) * SimConst.COL)
++	var lakes: int = 0
++	var spill: int = 0
++	var dug: int = 0
++	for rec in S.fieldRecs:
++		if str(rec.k) == "lake":
++			lakes += 1
++			spill += 1 if rec.get("tight", false) else 0
++			dug += 1 if rec.has("dug") else 0
++	var tally: Dictionary = {}   # maker -> [steps, of 1 bh or more, the tallest]
++	var k: int = 0
++	var i0: int = 0
++	while i0 < nc and absf(g[(i0 + 1) % nc] - g[i0]) / SimConst.COL > 1.0:
++		i0 += 1
++	while k < nc:
++		var i: int = (i0 + k) % nc
++		var d: float = (g[(i + 1) % nc] - g[i]) / SimConst.COL
++		if absf(d) <= 1.0:
++			k += 1
++			continue
++		var best: float = absf(d)
++		var at: int = i
++		k += 1
++		while k < nc:
++			var j: int = (i0 + k) % nc
++			var e: float = (g[(j + 1) % nc] - g[j]) / SimConst.COL
++			if absf(e) <= 1.0 or signf(e) != signf(d):
++				break
++			if absf(e) > best:
++				best = absf(e)
++				at = j
++			k += 1
++		var tall: float = absf(g[(i0 + k) % nc] - g[i]) / BH
++		var field: Array = []
++		var kinds: Array = []
++		for end_ in [at, (at + 1) % nc]:
++			SimField.pointAt(S, float(end_) * SimConst.COL)
++			var q: Array = [SimField.ox, SimField.oy, SimField.oz]
++			WorldField.sample(F, q[0], q[1], q[2])
++			field.append(F.oh)
++			for rec in WorldWaterRec.near(S, q[0], q[1], q[2]):
++				var nm: String = str(rec.k) + (" spill" if rec.has("tight") else "") + (" dug" if rec.has("dug") else "")
++				if str(rec.k) in ["lot", "pad"]:
++					nm = "town"
++				if not kinds.has(nm):
++					kinds.append(nm)
++		var who: String = "the generator or the deep sea"
++		if absf(float(field[1]) - float(field[0])) / SimConst.COL <= 1.0:
++			kinds.sort()
++			var has_lake: bool = false
++			for n_ in kinds:
++				has_lake = has_lake or str(n_).begins_with("lake")
++			who = ("record with a lake: " if has_lake else "record, no lake: ") + ", ".join(kinds)
++		var row: Array = tally.get(who, [0, 0, 0.0])
++		row[0] += 1
++		row[1] += 1 if tall >= 1.0 else 0
++		row[2] = maxf(row[2], tall)
++		tally[who] = row
++	var by_lake: int = 0
++	var by_lake1: int = 0
++	for who in tally:
++		if str(who).begins_with("record with a lake"):
++			by_lake += tally[who][0]
++			by_lake1 += tally[who][1]
++	print("  PROBE planet %d, %s: %d lakes recorded (%d spill, %d dug); steps made by a record with a lake: %d (%d of 1 bh or more)" % [planet, line, lakes, spill, dug, by_lake, by_lake1])
++	var names: Array = tally.keys()
++	names.sort()
++	for who in names:
++		print("  PROBE   %s: %d steps, %d of 1 bh or more, tallest %.1f bh" % [who, tally[who][0], tally[who][1], tally[who][2]])
++	SimCore.dispose(S)
+diff --git a/sim/world/tools/nine_walls.gd b/sim/world/tools/nine_walls.gd
+new file mode 100644
+index 0000000..21d61d9
+--- /dev/null
++++ b/sim/world/tools/nine_walls.gd
+@@ -0,0 +1,180 @@
++extends "res://sim/world/tools/check_base.gd"
++#   godot --headless --path . --script res://sim/world/tools/nine_walls.gd
++# PROBE (print only): every wall over 3 bh the deepening still makes (sea_wall_count's rays, and the lines), with what is near it, and the ocean's depth split by what is near. Planet rows on.
++const BH: float = 75.0
++const STEP: float = 16.0
++
++
++func _init() -> void:
++	var D = load("res://sim/world/tools/deep_check.gd")
++	var nc0: int = SimConst.PLANET_NC
++	WorldLand.dataHash()
++	WorldClimate.useGen(3)
++	WorldPlacesTable.ignore = true
++	WorldRanges.setOn(true)
++	WorldDeep.setOn(true)
++	for sd in [5, 4, 9, 7]:
++		SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": sd, "planetSize": "big"}))
++		WorldPlanet.forget()
++		var P = WorldPlanet.make(sd)
++		var F = WorldField.of(P)
++		var pts: Array = D.points(sd)
++		_split(F, pts, sd)
++		_rays(D, F, pts, sd)
++	SimConst.setPlanet(nc0)
++	print("NINE: done")
++	end_check(0)
++
++
++## The deep read at a point under one foot slope, the land cells rebuilt for it.
++func _read(F, q, foot: float) -> float:
++	WorldDeep._d["footSlope"] = foot
++	WorldField.sample(F, q[0], q[1], q[2])
++	return F.oh
++
++
++## The open sea's sample points in three: within 25 bh of a coast (a land node of the bake's), else within 25 bh of floating ice, else neither.
++func _split(F, pts: Array, sd: int) -> void:
++	var names: Array = ["within 25 bh of a coast", "else within 25 bh of ice", "neither"]
++	var runs: Array = []
++	for k in range(3):
++		runs.append([PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()])
++	var lost: int = 0
++	var lostMost: float = 0.0
++	var backstop: int = 0
++	var kind: Array = []
++	var nat: Array = []
++	var at: Array = []
++	F.footCells.clear()
++	WorldDeep._d["footSlope"] = 0.5   # the land cells reach further at a gentler slope: far enough to say "within 25 bh"
++	for p in pts:
++		F.P.deepSea = false
++		WorldField.sample(F, p[0], p[1], p[2])
++		if F.oh >= 0.0:
++			continue
++		var h: float = F.oh
++		F.P.deepSea = true
++		var c: int = 2
++		if WorldDeep.landWay(F, p[0], p[1], p[2], 25.0) < 24.99:
++			c = 0
++		elif WorldDeep.iceWay(F.P, p[0], p[1], p[2], 25.0) < 24.99:
++			c = 1
++		kind.append(c)
++		nat.append(h)
++		at.append(p)
++	F.footCells.clear()
++	for i in range(at.size()):
++		var p: Array = at[i]
++		F.P.deepSea = true
++		var was: float = -_read(F, p, 0.0) / BH
++		var now: float = -_read(F, p, 0.7) / BH
++		var c: int = kind[i]
++		runs[c][0].append(-nat[i] / BH)
++		runs[c][1].append(was)
++		runs[c][2].append(now)
++		if c == 2 and was - now > 0.1:
++			lost += 1
++			lostMost = maxf(lostMost, was - now)
++			var dist: float = WorldDeep.distAt(WorldDeep.of(F.P), p[0], p[1], p[2])
++			if 8.0 * (-nat[i] / BH) < minf(16.0, 1.5 + 0.5 * dist) - 2.0:
++				backstop += 1
++	for c in range(3):
++		var line: String = "  PROBE planet %d, sea %s: %d points (%.0f%%)" % [sd, names[c], runs[c][0].size(), 100.0 * float(runs[c][0].size()) / float(maxi(1, at.size()))]
++		var labels: Array = ["today", "deep as it was", "with the foot"]
++		for k in range(3):
++			var v: PackedFloat64Array = runs[c][k]
++			v.sort()
++			if not v.is_empty():
++				line += "; %s median %.1f" % [labels[k], v[v.size() / 2]]
++		print(line)
++	print("  PROBE planet %d, 'neither' points shallower than as it was by over 0.1 bh: %d (the most %.1f bh); of them the bed's own depth is what limits: %d" % [sd, lost, lostMost, backstop])
++
++
++func _rays(D, F, pts: Array, sd: int) -> void:
++	var P = F.P
++	P.deepSea = false
++	var starts: Array = []
++	for e in D._shores(P, pts, D.surf(P, pts)[0]):
++		if e[1] < 0.0:
++			starts.append(e[0])
++	P.deepSea = true
++	var steps: int = int(30.0 * BH / STEP)
++	var R: float = P.R
++	var found: int = 0
++	for si in range(0, starts.size(), maxi(1, starts.size() / 100)):
++		var s: Array = starts[si]
++		var c := Vector3(s[0], s[1], s[2]).normalized()
++		var t1 := c.cross(Vector3.UP if absf(c.y) < 0.9 else Vector3.RIGHT).normalized()
++		var t2 := c.cross(t1).normalized()
++		for way in [t1, -t1, t2, -t2]:
++			var at: Array = []
++			var n := PackedFloat64Array()
++			var m := PackedFloat64Array()
++			WorldDeep._d["footSlope"] = 0.7
++			for i in range(steps + 1):
++				var a: float = float(i) * STEP / R
++				var p: Vector3 = (c * cos(a) + way * sin(a)).normalized()
++				at.append(p)
++				F.P.deepSea = false
++				WorldField.sample(F, p.x, p.y, p.z)
++				n.append(F.oh)
++				F.P.deepSea = true
++				WorldField.sample(F, p.x, p.y, p.z)
++				m.append(F.oh)
++			var i: int = 0
++			while i < steps:
++				var d: float = (m[i + 1] - m[i]) / STEP
++				if absf(d) <= 1.0:
++					i += 1
++					continue
++				var j: int = i + 1
++				while j < steps and absf((m[j + 1] - m[j]) / STEP) > 1.0 and signf(m[j + 1] - m[j]) == signf(d):
++					j += 1
++				var tall: float = absf(m[j] - m[i]) / BH
++				var own: float = maxf(0.0, (n[j] - n[i]) * signf(d)) / BH
++				if tall > 3.0 and minf(m[i], m[j]) < 0.0 and tall - own > 0.5:
++					found += 1
++					print("  PROBE planet %d wall %d: %.1f bh, the natural ground's part %.1f, over %.0f units; %.0f to %.0f (natural %.0f to %.0f), sine of latitude %.3f" % [sd, found, tall, own, float(j - i) * STEP, m[i], m[j], n[i], n[j], at[i].y])
++					_near(F, at[i] if m[i] > m[j] else at[j], "upper end")
++					_near(F, at[j] if m[i] > m[j] else at[i], "lower end")
++				i = j
++	print("  PROBE planet %d: %d walls on the rays" % [sd, found])
++
++
++## What the rule sees at a point, and what is really there: the nearest canonical node (128 units apart) that is land, and that is sea ice.
++func _near(F, v: Vector3, what: String) -> void:
++	var keep: bool = F.P.deepSea
++	F.P.deepSea = false
++	WorldField.sample(F, v.x, v.y, v.z)
++	var h: float = F.oh
++	var bio: int = F.ob
++	F.P.deepSea = keep
++	WorldField._locate(v.x, v.y, v.z, F.N)
++	var face: int = WorldField._lf
++	var ci: int = int(WorldField._la + 0.5)
++	var cj: int = int(WorldField._lb + 0.5)
++	var land: float = 1.0e9
++	var ice: float = 1.0e9
++	for dj in range(-20, 21):
++		for di in range(-20, 21):
++			var f: int = face
++			var a: int = ci + di
++			var b: int = cj + dj
++			var q: Array = WorldField.dirOf(face, a, b, F.N)
++			if a < 0 or a > F.N or b < 0 or b > F.N:
++				WorldField._locate(q[0], q[1], q[2], F.N)
++				f = WorldField._lf
++				a = clampi(int(WorldField._la + 0.5), 0, F.N)
++				b = clampi(int(WorldField._lb + 0.5), 0, F.N)
++				q = WorldField.dirOf(f, a, b, F.N)
++			var idx: int = WorldField.ensure(F, f, a, b)
++			var u: float = v.distance_to(Vector3(q[0], q[1], q[2])) * F.P.R / BH
++			if F.b[idx] == WorldPlanet.BIO_SEA_ICE:
++				ice = minf(ice, u)
++			elif F.h[idx] >= 0.0:
++				land = minf(land, u)
++	var dist: float = WorldDeep.distAt(WorldDeep.of(F.P), v.x, v.y, v.z)
++	F.footCells.clear()
++	var lw: float = WorldDeep.landWay(F, v.x, v.y, v.z, 20.0)
++	var iw: float = WorldDeep.iceWay(F.P, v.x, v.y, v.z, 20.0)
++	print("  PROBE     %s: natural %.0f (biome %d); nearest land node %s bh, nearest sea ice node %s bh; the rule sees: land %.1f past, ice %.1f past, grid way %.1f; 8 x own depth %.1f" % [what, h, bio, "%.1f" % land if land < 1.0e8 else "none within 34", "%.1f" % ice if ice < 1.0e8 else "none within 34", lw, iw, dist, 8.0 * maxf(0.0, -h / BH)])
