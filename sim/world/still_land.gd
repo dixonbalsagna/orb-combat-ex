@@ -197,6 +197,15 @@ static func six(v: float) -> int:
 
 ## The field's own height at node (f, i, j) of the 32-unit lattice, as WorldField.sample gives it at that point: the exact node where a cell that touches it is read at 32 units, else between the 128-unit nodes.
 func fieldAt(f: int, i: int, j: int) -> float:
+	var h: float = _nodesAt(f, i, j)
+	if h < 0.0 and F.P.deepSea:   # the deep sea's bed is laid on the ground between the nodes, not on them (WorldField.sample does the same last)
+		var q: Array = WorldField.dirOf(f, i, j, n4)
+		h = WorldDeep.bed(F.P, q[0], q[1], q[2], h)
+	return h
+
+
+## ... from the nodes alone, before the deep bed.
+func _nodesAt(f: int, i: int, j: int) -> float:
 	var ci: int = i / 4
 	var cj: int = j / 4
 	var x: int = i % 4
