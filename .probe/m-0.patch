@@ -1,0 +1,113 @@
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index 104fec2..90b34b0 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -59,6 +59,7 @@ const PIECES: Array = ["BUILDING SMASH", "ROOF SMASH", "MOUNTAINSIDE"]   # the s
+ 
+ static var force: int = -1        # tests and tools only: 0 off, 1 on, -1 the data's
+ static var stuckForTests: bool = false   # tests only: a finished body is never taken away by the clock (finish_check's negative control)
++static var ownSideForTests: bool = false     # tests only: a slide that lands in an old hole is planned by the hole's own side, as until 28 December (finish_check's negative control)
+ static var unsettledForTests: bool = false   # tests only: the slide's speed as its fourth round leaves it, from any height (finish_check's negative control)
+ static var whyForTests: Array = []       # the last pick's rows, [way, score]: tests and the debug feed
+ 
+@@ -968,7 +969,7 @@ static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int
+ 	var settled: bool = false
+ 	for _q in range(4 if unsettledForTests else SLIDE_TRIES):
+ 		p = _alongGround(S, M, hx, float(cfg().line.low.groundDeg)) if isLow else _line(_flattest(S, M, hx, v, b[1], b[0], float(c.touchBh) * DirBands.BH), hx)
+-		var m: PackedFloat64Array = _meets(S, M, p, v)
++		var m: PackedFloat64Array = _meets(S, M, p, v, A)
+ 		if m[1] <= 0.0:
+ 			at = INF
+ 			settled = true
+@@ -1002,8 +1003,8 @@ static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int
+ 
+ 
+ ## Where a body sent on this line at speed v first meets the ground, by the launch's own law, and the speed it has along that ground: [how far off, speed];
+-## [0, 0] when it meets none in the march.
+-static func _meets(S: SimState, M, p: Dictionary, v: float) -> PackedFloat64Array:
++## [0, 0] when it meets none in the march. by: who sends it, for a landing in an old hole (_landSlope); null, the ground as it lies.
++static func _meets(S: SimState, M, p: Dictionary, v: float, by = null) -> PackedFloat64Array:
+ 	var way: float = 1.0 if float(p.ux) >= 0.0 else -1.0
+ 	var tv: float = WorldSlide.launchTravel(float(p.ux), float(p.uy))
+ 	var vx: float = absf(float(p.ux)) * v
+@@ -1017,11 +1018,27 @@ static func _meets(S: SimState, M, p: Dictionary, v: float) -> PackedFloat64Arra
+ 		y += vy * SimConst.DT
+ 		var at: float = SimWrap.wrap(M.x + way * x)
+ 		if y <= WorldTerrain.groundY(S, at, M.z):
+-			var sl: float = WorldContact._gslope(S, at, M.z) * way
++			var sl: float = (WorldContact._gslope(S, at, M.z) if by == null else _landSlope(S, M, at, SimDetMath.hypot(vx, vy), by)) * way
+ 			return PackedFloat64Array([x, absf(vx + sl * vy) / (1.0 + sl * sl)])
+ 	return PackedFloat64Array([0.0, 0.0])
+ 
+ 
++## The ground's slope at x under a body thrown by `by` that lands there at speed sp, as WorldContact._land reads it: a throw goes through a hole that isn't too deep for it
++## (trench.json plow), so it lands by the ground round the hole and not by the hole's own side.
++static func _landSlope(S: SimState, M, x: float, sp: float, by) -> float:
++	var own: float = WorldContact._gslope(S, x, M.z)
++	if ownSideForTests or not WorldContact.plowOn() or WorldTerrain.seaAt(S, x):
++		return own
++	var hole: float = WorldContact._holeAt(S, x)
++	if hole <= 0.0:
++		return own
++	var force: float = WorldCrater.impactEnergy(sp, by.tier, S)
++	if hole > float(WorldTrench.data().plow.holeShare) * WorldTrench.depth(force, sp / maxf(1.0, sqrt(force) * WorldTrench.SPEED_REF), WorldContact.lookAt(S, x)):
++		return own
++	var e: float = 4.0 * SimConst.COL
++	return (WorldContact.aroundY(S, SimWrap.wrap(x + e), M.z) - WorldContact.aroundY(S, SimWrap.wrap(x - e), M.z)) / (2.0 * e)
++
++
+ ## The speed along the ground that a slide needs at `from` units ahead of M to stop `far` further on: World's own braking (WorldContact.stepContact), read
+ ## backwards from the stop, a column at a time. Ground as steep as a wall or a cliff isn't counted: the rule for sent bodies meets that.
+ static func _startFor(S: SimState, M, hx: float, from: float, far: float, tv: float) -> float:
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index f4b2320..34af4f1 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -1192,6 +1192,39 @@ func _settledRow(soil: float, places: Array, noHouse: Callable) -> void:
+ 
+ 
+ ## A finish toward comes down close and slides flat to its own length, from any height (line.slide; Game Design, docs/design/the-throw-in-pile-on.md section 0).
++## A slide that comes down in an old crater goes as far as it was meant to (28 December): World lands a throw by the ground round a hole it goes through, so the plan
++## reads that ground too. With the hole's own side in its place they came down over 1.3 times as fast along the ground as planned, on 24 of 41 such played throws.
++func _holeRow(soil: float) -> void:
++	var c: Dictionary = DirFinish.cfg().line.slide
++	var got: Dictionary = {true: [0, 0.0, []], false: [0, 0.0, []]}   # landed in such a hole, the furthest past its length, and those more than 1.5 bh past
++	for own in [true, false]:
++		DirFinish.ownSideForTests = own
++		for face in [1.0, -1.0]:
++			for q in range(12):
++				var at: float = SimWrap.wrap(soil + face * (2.5 + 0.5 * float(q % 6)) * BH)   # the crater's middle
++				var row: int = 1 + q / 6
++				var dig := func(S: SimState) -> void:
++					WorldCrater.dig(S, at, WorldCrater.impactEnergy(1100.0, 1.0, S), S.fighters[0], "impact", 0.0, 1.0)
++				var r: Dictionary = _slid(soil, 1.5, row, face, 2.0, dig)
++				if not r.has("touch") or r.way != "across":
++					continue
++				var S := _scene(soil, 1.5, face, 2.0)   # the same ground, to read where it came down
++				dig.call(S)
++				var x: float = float(r.touch)
++				var e: float = 4.0 * SimConst.COL
++				var round_: float = (WorldContact.aroundY(S, SimWrap.wrap(x + e)) - WorldContact.aroundY(S, SimWrap.wrap(x - e))) / (2.0 * e)
++				if WorldContact._holeAt(S, x) <= 0.0 or (WorldContact._gslope(S, x, 0.0) - round_) * face < 0.15:
++					continue   # (only a side that rises against it can make the plan ask for too much)
++				var past: float = float(r.far) - minf(float(c.sets.near.bh[row]), float(c.sets.near.withinBh) - (float(r.stood) - float(r.far)))
++				got[own][0] += 1
++				got[own][1] = maxf(float(got[own][1]), past)
++				if past > 1.5:
++					got[own][2].append([q, face, snappedf(float(r.near), 0.1), snappedf(float(r.far), 0.1), snappedf(past, 0.1)])
++	DirFinish.ownSideForTests = false
++	_ok(int(got[false][0]) >= 4 and (got[false][2] as Array).is_empty() and not (got[true][2] as Array).is_empty(), "a slide that comes down on the far side of an old crater stops where it was meant to: %d such, the furthest %.1f bh past its length (1.5 at most) %s; planned by the crater's own side, %d of %d go further, up to %.1f" % [
++		got[false][0], got[false][1], str((got[false][2] as Array).slice(0, 4)), (got[true][2] as Array).size(), got[true][0], got[true][1]])
++
++
+ func _slideRow() -> void:
+ 	var c: Dictionary = DirFinish.cfg().line.slide
+ 	var was: Array = [c.enabled, c.set, WorldTrench.on(), bool(WorldTrench.data().sized.enabled), WorldContact.PLOW]
+@@ -1326,6 +1359,7 @@ func _slideRow() -> void:
+ 	WorldContact.PLOW = was[4]
+ 	print("      the trench half way, in body heights, with the throw's mark and without, X, B, level 2, level 3: %s" % str(deep))
+ 	_ok(int(lip[0][0]) == 0 and int(lip[1][0]) > 0, "an old crater in the way: it ploughs through the side, off the ground %d times (slid %.1f bh); without the throw's mark %d times (%.1f)" % [lip[0][0], lip[0][1], lip[1][0], lip[1][1]])
++	_holeRow(soil)
+ 	# the planet's turn waits for it
+ 	var ticks: int = int(c.turnTicks)
+ 	var w3: Array = []
