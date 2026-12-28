@@ -23,6 +23,7 @@ static func run(main: Node, path: String) -> Dictionary:
 	rng.seed = 2027
 	main.host.paused = true
 	RenderTileGround.rims = true
+	out["kept"] = fd.kept != null   # whether the second and third size came from the store (RenderTileStore): asked for with groundkept
 	var quiet: int = 0
 	for k in range(3000):
 		await tree.process_frame
@@ -62,7 +63,7 @@ static func run(main: Node, path: String) -> Dictionary:
 static func _keep(out: Dictionary, path: String) -> Dictionary:
 	for r in out.rows:
 		print("GROUND READ %s, %s: %d tiles, %d places drawn by two or more, %d apart, by %.6f units at most%s" % [r.what, "water" if r.water else "ground", r.tiles, r.shared, r.apart, r.widest, "" if r.why == "" else " (void: %s)" % r.why])
-	print("GROUND READ: %s%s" % [out.verdict, "" if out.why == "" else ", " + str(out.why)])
+	print("GROUND READ: %s, the second and third size %s%s" % [out.verdict, "from the store" if out.get("kept", false) else "from the 800 places", "" if out.why == "" else ", " + str(out.why)])
 	var f := FileAccess.open(path, FileAccess.WRITE)
 	if f == null:
 		print("GROUND READ: the file couldn't be written")

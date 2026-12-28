@@ -102,15 +102,24 @@ static func laid(S: SimState, pw, tg, d: Vector3) -> float:
 	return pw.planet.ground.offset_at(S, int(xw / SimConst.COL) % SimConst.NC, xw, z0) + bowls(tg, d)
 
 
+## What the vertex stage has at point (x, y) of a layer: the height, and the four bytes beside it. From the store where the tile's size is kept there (RenderTileStore), so a check reads what is drawn and not what the
+## tile was made with.
+static func stored(tf, lay: int, x: int, y: int) -> Array:
+	if lay >= RenderTileField.POOL:
+		return [tf.kept.height(tf._keys[lay], x, y), tf.kept.bytes(tf._keys[lay], x, y)]
+	return [tf._hs[lay][y * 28 + x], tf._cs[lay].decode_u32((y * 28 + x) * 4)]
+
+
 ## One corner of the drawn mesh: [its place on the tile in cells, its height as drawn, that with no foreground rule]. own: the tile's own height, with the new craters' level floors (they're laid on what the tile
 ## has, so on two tiles they may differ), without what the vertex stage lays on every tile alike (laid): where only the step between two tiles is asked.
 static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool = false) -> Array:
 	var B: PackedFloat32Array = tg._buf
 	if RenderTileGround.rims:
 		var q: Array = rim_point(B, o, a, b)
-		var hq: float = tf._hs[q[1]][int(q[3]) * 28 + int(q[2])]
+		var at: Array = stored(tf, q[1], int(q[2]), int(q[3]))
+		var hq: float = at[0]
 		if int(q[6]) > RenderTileField.LEVEL0:   # (level 0's tiles take no marks)
-			hq += floors(tg, q[4], hq, 4.0 * float(maxi(128 - tf._cs[q[1]][(int(q[3]) * 28 + int(q[2])) * 4 + 3], 0)))
+			hq += floors(tg, q[4], hq, 4.0 * float(maxi(128 - (int(at[1]) >> 24 & 255), 0)))
 		if own:
 			return [q[0], hq, hq]
 		var yq: float = hq + laid(S, pw, tg, q[4])
@@ -204,6 +213,8 @@ static func rim_point(B: PackedFloat32Array, o: int, i: int, j: int) -> Array:
 		g = Vector2(a.x - from if ea == 2 else float(ea) * 25.0, a.y - from if eb == 2 else float(eb) * 25.0)
 		across /= s
 		layer = k & 1023
+		if RenderTileStore.on:
+			layer = RenderTileRims.kept_at((k >> 10) & 7, int(across), int(a.x - g.x) / 25, int(a.y - g.y) / 25, layer)
 	var all: float = float(RenderTileField.LEVEL0) * 400.0
 	var whole: Vector2 = a * floor(float(RenderTileField.LEVEL0) * 16.0 / across + 0.5)
 	return [own, layer, int(g.x) + 1, int(g.y) + 1, (n + u * _side(whole.x, all) + w * _side(whole.y, all)).normalized(), n * all + u * (2.0 * whole.x - all) + w * (2.0 * whole.y - all), int(across)]

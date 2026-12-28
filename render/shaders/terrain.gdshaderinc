@@ -228,8 +228,8 @@ void fragment() {
 	} else {
 		ivec2 u_a = clamp(ivec2(floor(u_w + 0.5)), ivec2(0), ivec2(27));
 		ivec2 u_b = clamp(ivec2(floor(u_w + u_o)), ivec2(0), ivec2(27));
-		v_ba = int(texelFetch(ids, ivec3(u_a, v_la), 0).r * 255.0 + 0.5);
-		v_bb = int(texelFetch(ids, ivec3(u_b, v_la), 0).r * 255.0 + 0.5);
+		v_ba = int(tile_id(u_a, v_la).r * 255.0 + 0.5);
+		v_bb = int(tile_id(u_b, v_la).r * 255.0 + 0.5);
 		zf = v_ba == v_bb ? 0.0 : 0.5;
 	}
 	if (shore > 0.0 && v_h0 > -shore) {

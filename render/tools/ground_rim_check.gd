@@ -11,6 +11,7 @@ extends SceneTree
 ## 6. the control's own test: today's rule, tiles missing, has stand-ins.
 ##   godot --headless --path . --script res://render/tools/ground_rim_check.gd [-- --planet=4] [--size=big] [--alone | --own-ground | --unsealed]   (--alone: no tile is told of a wider one beside it: rows 2 and 3 must fail;
 ##   --own-ground: an edge's point moves to the wider tile's, but reads its own tile's height there: row 5 must fail;
+##   --kept: with the planet's own points kept (RenderTileStore): every row must pass as without;
 ##   --unsealed, on --planet=7 --size=big: each tile keeps the edge it was made with, a copied one beside a finished one too: row 5 must fail)
 
 const Drawn = preload("res://render/tools/drawn_ground.gd")
@@ -132,7 +133,7 @@ func _look() -> Dictionary:
 				var home: Vector2 = p[0]
 				if home.x >= 0.0 and home.y >= 0.0:
 					h = fd._hs[int(B[o + 12] + 0.01)][(int(home.y) + 1) * 28 + int(home.x) + 1]
-			var wet: int = int(fd._cs[lay][e * 4 + 1]) + 256 * int(fd._cs[lay][e * 4 + 2])
+			var wet: int = int(Drawn.stored(fd, lay, e % 28, e / 28)[1]) >> 8 & 65535
 			var place: Vector3 = p[5]
 			var id: int = ((int(place.x) + M / 2) * M + int(place.y) + M / 2) * M + int(place.z) + M / 2
 			var had = at.get(id)
@@ -262,6 +263,9 @@ func _near(d: Vector3, dx: float, dz: float) -> Vector3:
 func _run() -> void:
 	await process_frame
 	main.started = true
+	if "--kept" in OS.get_cmdline_user_args():   # with the planet's own points kept: it's decided as the match starts, and needs closed edges then
+		RenderTileGround.rims = true
+		RenderTileStore.on = true
 	main.start_match(4, {"p1": true, "p2": true}, {"planet": planet, "planetSize": size, "intro": "skip", "horde": false})
 	while main.host.loading() or not main._build_queue.is_empty():
 		main.frame(1.0 / 60.0)

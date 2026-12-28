@@ -15,6 +15,8 @@ const NONE := Vector3(-1.0, -1.0, -1.0)
 const DA: Array = [-1, 0, 1, 0]   # the sides: low a, low b, high a, high b
 const DB: Array = [0, -1, 0, 1]
 
+static var lean: bool = true        # tests only: false, as until 2026-12-28: which tiles touch one is worked out when its edge is first laid, and all of a tile's edges are gone over for a groove in its middle (ground_gap_check --whole-edges)
+static var ahead_us: int = 0        # a tool's reading: what working out the new tiles' neighbours cost this frame
 static var unsealed: bool = false # tests only: copies keep the edges they were copied with (ground_rim_check --unsealed must fail)
 static var seal_us: int = 0         # a tool's reading: what the last seal() cost
 static var alone: bool = false    # tests only: no tile is told of a wider one beside it (ground_rim_check --alone must fail)
@@ -110,13 +112,14 @@ static func words(k: int, split: Dictionary, field: RenderTileField) -> Vector3:
 	return out
 
 
-## A wider tile and which of its points: its layer (10 bits), its face (3), how many sizes wider (3), and for its two directions 0 its low side, 1 its high side, 2 the direction the edge runs in (2 each).
+## A wider tile and which of its points: its layer (10 bits; 0 for one whose points are kept, RenderTileStore: those are found by its place), its face (3), how many sizes wider (3), and for its two directions 0 its low side, 1 its high side, 2 the direction the edge runs in (2 each).
 ## a, b: the place in half tiles of size L on that tile's face.
 static func _word(c: int, L: int, a: int, b: int, field: RenderTileField) -> float:
 	var s: int = L - level(c)
 	var ea: int = 2 if (a & 1) == 1 else (0 if a == (((c >> 6) & 511) << (s + 1)) else 1)
 	var eb: int = 2 if (b & 1) == 1 else (0 if b == (((c >> 15) & 511) << (s + 1)) else 1)
-	return float(field.layer_of(c) | ((c & 7) << 10) | (s << 13) | (ea << 16) | (eb << 18))
+	var lay: int = field.layer_of(c)
+	return float((lay if lay < RenderTileField.POOL else 0) | ((c & 7) << 10) | (s << 13) | (ea << 16) | (eb << 18))
 
 
 ## ONE EDGE, ONE HEIGHT. Two tiles of one size side by side each keep the edge between them, and two things can part them:
@@ -127,26 +130,36 @@ static func _word(c: int, L: int, a: int, b: int, field: RenderTileField) -> flo
 ## since: the ground's own count (RenderTileField.version) when this was last done. Returns the count now.
 static func seal(fd: RenderTileField, since: int) -> int:
 	seal_us = 0
-	if unsealed or fd.version == since or (fd._drafts.is_empty() and fd.grooves == 0 and (fd._S == null or int(fd._S.storeN) == 0)):
+	ahead_us = 0
+	if lean and not unsealed:
+		_rounds_ahead(fd)
+	if unsealed or fd.version == since:
+		return fd.version
+	if fd._drafts.is_empty() and fd.grooves == 0 and (fd._S == null or int(fd._S.storeN) == 0):   # nothing dug: every tile has its places by the same sum
+		fd._to_seal.clear()
 		return fd.version
 	var t0: int = Time.get_ticks_usec()
 	var ask: Dictionary = {}   # tile -> which of its sides and corners (_round)
-	if fd._stored.is_empty() or int(fd._stored[0][0]) > since + 1:   # more has changed than the ground's log holds
-		for k in fd._layer:
-			ask[k] = 255
-	else:
-		var e: int = fd._stored.size() - 1
-		var seen: Dictionary = {}
-		while e >= 0 and int(fd._stored[e][0]) > since:
-			var k: int = int(fd._stored[e][1])
-			e -= 1
-			if seen.has(k):
-				continue
-			seen[k] = true
+	# (by a list of their own: the ground's log holds 64, and past that every tile there is was asked, which with the second and third size kept can be thousands)
+	for k in fd._to_seal:
+		var part: int = 255
+		if lean and fd._to_seal[k] is Array:   # grooves: the rest of the tile is as it was, and its edges with it
+			part = 0
+			for rc in fd._to_seal[k]:
+				part |= _parts_in(rc)
+		if part == 255:
 			ask[k] = 255
 			var by: Dictionary = _round(k)[2]
 			for o in by:
 				ask[o] = int(ask.get(o, 0)) | int(by[o])
+		elif part > 0:
+			ask[k] = int(ask.get(k, 0)) | part
+			var on: Array = _round(k)[3]
+			for p in range(8):
+				if part & (1 << p):
+					for o in on[p]:
+						ask[o[0]] = int(ask.get(o[0], 0)) | int(o[1])
+	fd._to_seal.clear()
 	for k in ask:   # (in any order: the tile a place is read from is never changed there)
 		_seal(fd, k, ask[k])
 	seal_us = Time.get_ticks_usec() - t0
@@ -156,7 +169,8 @@ static func seal(fd: RenderTileField, since: int) -> int:
 ## Tile k among the ones of its size round it, over the cube's edges too, worked out once for a size of planet:
 ## [its four sides, each [the tile across it, that one's point beside this side's second, and the step to its next],
 ##  its four corners (0; high a; high b; both), each the other tiles that have it: [tile, its point there],
-##  every tile that touches it, and which of that one's own sides (bits 0 to 3) and corners (4 to 7) do].
+##  every tile that touches it, and which of that one's own sides (bits 0 to 3) and corners (4 to 7) do,
+##  and the same by its own four sides and four corners: [tile, which of that one's]].
 static var _rounds: Dictionary = {}
 static var _rounds_of: int = -1
 
@@ -170,21 +184,68 @@ static func _round(k: int) -> Array:
 	var sides: Array = []
 	var corners: Array = []
 	var by: Dictionary = {}
+	var on: Array = [[], [], [], [], [], [], [], []]
 	for s in range(4):
 		var p: Array = _touch(k, [0, 1, C, 1][s], [1, 0, 1, C][s])[1]
 		var q: Array = _touch(k, [0, 2, C, 2][s], [2, 0, 2, C][s])[1]
 		var at: int = _spot(p[1], p[2])
 		sides.append([p[0], at, _spot(q[1], q[2]) - at])
-		by[p[0]] = int(by.get(p[0], 0)) | (1 if p[1] == 0 else (2 if p[2] == 0 else (4 if p[1] == C else 8)))
+		var its: int = 1 if p[1] == 0 else (2 if p[2] == 0 else (4 if p[1] == C else 8))
+		by[p[0]] = int(by.get(p[0], 0)) | its
+		on[s].append([p[0], its])
 	for c in range(4):
 		var here: Array = []
 		for at in _touch(k, (c & 1) * C, (c >> 1) * C):
 			if at[0] != k:
 				here.append([at[0], _spot(at[1], at[2])])
-				by[at[0]] = int(by.get(at[0], 0)) | (16 << ((1 if at[1] == C else 0) + (2 if at[2] == C else 0)))
+				var its: int = 16 << ((1 if at[1] == C else 0) + (2 if at[2] == C else 0))
+				by[at[0]] = int(by.get(at[0], 0)) | its
+				on[4 + c].append([at[0], its])
 		corners.append(here)
-	_rounds[k] = [sides, corners, by]
+	_rounds[k] = [sides, corners, by, on]
 	return _rounds[k]
+
+
+## The sides (bits 0 to 3) and corners (4 to 7) of a tile that a rect of its layer's points has a point of.
+static func _parts_in(rc: PackedInt32Array) -> int:
+	var far: int = RenderTileField.CELLS + 1
+	var a: Array = [rc[0] <= 1 and rc[2] >= 1, rc[0] <= far and rc[2] >= far]
+	var b: Array = [rc[1] <= 1 and rc[3] >= 1, rc[1] <= far and rc[3] >= far]
+	var out: int = (1 if a[0] else 0) | (2 if b[0] else 0) | (4 if a[1] else 0) | (8 if b[1] else 0)
+	for c in range(4):
+		if a[c & 1] and b[c >> 1]:
+			out |= 16 << c
+	return out
+
+
+## _round for the tiles that came, a few a frame and the newest first, so it's there when a blow falls on them.
+static func _rounds_ahead(fd: RenderTileField) -> void:
+	if fd.version == fd.rounds_at and fd.rounds_ask.is_empty():
+		return
+	var t0: int = Time.get_ticks_usec()
+	if fd.version != fd.rounds_at:
+		if _rounds_of != RenderTileField.LEVEL0 or fd._stored.is_empty() or int(fd._stored[0][0]) > fd.rounds_at + 1:
+			for k in fd._layer:
+				if not _rounds.has(k):
+					fd.rounds_ask[k] = true
+		else:
+			for q in range(fd._stored.size() - 1, -1, -1):
+				if int(fd._stored[q][0]) <= fd.rounds_at:
+					break
+				if not _rounds.has(int(fd._stored[q][1])):
+					fd.rounds_ask[int(fd._stored[q][1])] = true
+		fd.rounds_at = fd.version
+	var ask: Array = fd.rounds_ask.keys()
+	for q in range(mini(ask.size(), RenderLook.TILE_ROUNDS)):
+		var k: int = ask[ask.size() - 1 - q]
+		fd.rounds_ask.erase(k)
+		if fd._layer.has(k):
+			_round(k)
+	if _rounds.size() > RenderLook.TILE_ROUNDS_KEPT:   # (a long match goes over far more ground than there are tiles at once)
+		for k in _rounds.keys():
+			if not fd._layer.has(k):
+				_rounds.erase(k)
+	ahead_us = Time.get_ticks_usec() - t0
 
 
 ## A tile's place a, b as a point of its layer.
@@ -349,10 +410,21 @@ static func point(buf: PackedFloat32Array, o: int, a: int, b: int) -> Array:
 		b = pb - from if eb == 2 else eb * RenderTileField.CELLS
 		across = across >> s
 		lay = k & 1023
+		if RenderTileStore.on:
+			lay = kept_at((k >> 10) & 7, across, (pa - a) / RenderTileField.CELLS, (pb - b) / RenderTileField.CELLS, lay)
 	var whole: float = float(across * RenderTileField.CELLS)
 	var fine: int = RenderTileField.LEVEL0 * 16 / across
 	var all: int = RenderTileField.LEVEL0 * 16 * RenderTileField.CELLS
 	return [own, (n + u * _side(pa, whole) + w * _side(pb, whole)).normalized(), lay, Vector2i(a + 1, b + 1), n * float(all) + u * float(2 * pa * fine - all) + w * float(2 * pb * fine - all)]
+
+
+## The place in RenderTileField's lists of the tile at i, j of `across` to a face's side, where its points are kept; else lay.
+static func kept_at(f: int, across: int, i: int, j: int, lay: int) -> int:
+	var L: int = 0
+	while RenderTileField.level_n(L) < across:
+		L += 1
+	var q: int = RenderTileStore.place_of(RenderTileField.key_of(f, L, i, j))
+	return lay if q < 0 else RenderTileField.POOL + q
 
 
 ## Along a face's side: exactly -1 and 1 at its ends, where the tangent of an eighth of a turn is a digit off and two faces would part.

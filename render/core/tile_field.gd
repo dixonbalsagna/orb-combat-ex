@@ -29,6 +29,7 @@ const FACES: Array = [
 var R: float = 1.0
 var hts: Texture2DArray
 var ids: Texture2DArray
+var kept: RenderTileStore = null   # the second and third size of tile, all of the planet's, in places of their own (data/render/still-ground.json kept; null while it's off)
 var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
 const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' second channel, in these units
 const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
@@ -53,6 +54,8 @@ var _kept: bool = false              # a re-bake was done and changed nothing si
 var _walk_at: int = 0                # ... the frame they did
 const STORED_LOG: int = 64
 var _stored: Array = []              # [version, the tile stored, the tile its slot held before or -1], the last STORED_LOG (stored_under)
+const SEAL_RECTS: int = 16          # a tile grooves changed in more places than this counts as changed all over
+var _to_seal: Dictionary = {}       # the tiles stored since the edges were last made alike (RenderTileRims.seal): true, or the rects of it a groove changed
 var line := RenderLineMarks.new()    # the marks along the fight's line, kept by column, every pane's (RenderTileGround._profile)
 var _u := Vector3.ZERO
 var _v := Vector3.ZERO
@@ -245,6 +248,10 @@ var sets: int = 0                    # for tools: the sets shown,
 var set_frames: Array = []           # ... and for the last of them the frames each took, from its marks' coming to the picture
 var quick_nodes: int = 0             # ... and the nodes worked out, not read
 var grooves: int = 0                 # grooves cut so far (none: nothing asks how deep they are)
+var rounds_at: int = -1             # `version` when the tiles that came were last noted for RenderTileRims._rounds_ahead,
+var rounds_ask: Dictionary = {}     # ... and those it hasn't worked out yet
+var cards_wait: Dictionary = {}     # closed edges: the layers a groove changed this frame. They go to the graphics card once, with their edges laid (cards_go), not before that and again after
+var hold_cards: bool = false
 var sealed_at: int = -1             # `version` when the edges between tiles of one size were last given one height each (RenderTileRims.seal)
 var drafts_made: int = 0             # for tools
 var _at_lay: int = -1                # where height_at read last: the tile's layer (-1: too coarse for a groove), its point and the place past it (dug_there)
@@ -278,6 +285,34 @@ var _off_img: Image
 var _off_dirty: bool = false
 var _off_axis := Vector3.ZERO
 var reads: int = 0
+## What a place's ground is called at strip x: "city" or "village". The line's biome says which only before the match's first tick, and after it neither, so a village made then came out a city's; and with the
+## kept sizes (RenderTileStore) two tiles share their points, made at different times under two names (kept-points' check, planet 4 at medium: 33 points). So with those on it's the kind World's own record
+## has for the nearest place, the same whenever it's asked. Without them it is as it was.
+static var names_by_place: bool = true   # tests only: false asks the line's biome with the kept sizes too (tile_store_check --names-by-tick)
+var _town_of: Dictionary = {}            # by column
+
+func _town_name(x: float) -> String:
+	if kept == null or not names_by_place:
+		var pn: String = WorldBiomes.biomeAt(x)
+		return pn if pn == "city" or pn == "village" else "city"
+	var c: int = int(x / SimConst.COL) % SimConst.NC
+	if _town_of.has(c):
+		return _town_of[c]
+	var at: float = ((float(c) + 0.5) * SimConst.COL - float(_S.frame0.x0)) / R
+	var d: Vector3 = _p0 * cos(at) + _t0 * sin(at)
+	var out: String = "city"
+	var least: float = INF
+	for rec in _S.fieldRecs:
+		if str(rec.k) != "platform":
+			continue
+		var off: float = (Vector3(rec.px, rec.py, rec.pz) - d).length() * R - float(rec.r)
+		if off < least:
+			least = off
+			out = "city" if int(P.kind[int(rec.id)]) == WorldPlanet.KIND_CITY else "village"
+	_town_of[c] = out
+	return out
+
+
 var fill_us: int = 0
 var given_us: int = 0         # ... and what it was given,
 var cut_us: int = 0           # ... and what the digs cut in the frame they came took of it (_cut_slice: a trench is never late, whatever the slice)
@@ -285,6 +320,7 @@ var cut_us: int = 0           # ... and what the digs cut in the frame they came
 
 ## Ready for the match in S: its planet, its ring (a Whole ring, the one great circle a strip can lie on), its places.
 func begin(S: SimState) -> void:
+	_town_of.clear()
 	LEVEL0 = level0_for(SimConst.PLANET_NC)   # the planet's size (World's planet-sizes): the match's columns are set before the view begins
 	_S = S
 	field_world = S.frame != null
@@ -321,18 +357,20 @@ func begin(S: SimState) -> void:
 	for k in range(POOL):
 		ih.append(ih0)
 		ic.append(ic0)
+	kept = RenderTileStore.new() if RenderTileStore.on and RenderTileGround.rims else null
+	var places: int = POOL + (RenderTileStore.tiles() if kept != null else 0)
 	hts = Texture2DArray.new()
 	hts.create_from_images(ih)
 	ids = Texture2DArray.new()
 	ids.create_from_images(ic)
-	_keys.resize(POOL)
+	_keys.resize(places)
 	_keys.fill(-1)
-	_stamp.resize(POOL)
+	_stamp.resize(places)
 	_stamp.fill(0)
-	_hs.resize(POOL)
-	_gs.resize(POOL)
-	_bs.resize(POOL)
-	for q in range(POOL):
+	_hs.resize(places)
+	_gs.resize(places)
+	_bs.resize(places)
+	for q in range(places):
 		_gs[q] = PackedFloat32Array()
 		_bs[q] = PackedFloat32Array()
 	if together and field_world:   # the marks there already are in every tile from its first bake
@@ -342,9 +380,9 @@ func begin(S: SimState) -> void:
 		for k in range(_marks_n):
 			_note(k)
 		_moves = WorldStore.waterMoves(S).duplicate() if WorldFill.floodOn() else []
-	_wets.resize(POOL)
-	_cs.resize(POOL)
-	_wet_tile.resize(POOL)
+	_wets.resize(places)
+	_cs.resize(places)
+	_wet_tile.resize(places)
 	_off.resize(OFF_N * 2)
 	_off_col.resize(OFF_N)
 	_off_col.fill(-1)
@@ -554,9 +592,7 @@ func palette_at(d: Vector3) -> int:
 	if _place.size() == SimConst.NC and pz < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
 		var px: float = fposmod(float(_S.frame0.x0) + atan2(d.dot(_t0), d.dot(_p0)) * R, SimConst.W)
 		if place_at(px, zs) * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz)) > 0.5:
-			var pn: String = WorldBiomes.biomeAt(px)
-			if pn != "city" and pn != "village":
-				pn = "city"
+			var pn: String = _town_name(px)
 			if not _pal.has(pn):
 				_pal[pn] = RenderBiomeLook.id_of(pn)
 			return int(_pal[pn])
@@ -707,8 +743,10 @@ func forget_wants(pane_id: int) -> void:
 	_live.erase(pane_id)
 
 
-## The layer a new tile can take: a free one, else the least recently wanted that no pane is using. -1 when there is none.
-func _free_slot() -> int:
+## The layer tile k can take: its own place where its size is kept (RenderTileStore), else a free one, else the least recently wanted that no pane is using. -1 when there is none.
+func _free_slot(k: int) -> int:
+	if kept != null and RenderTileStore.place_of(k) >= 0:
+		return POOL + RenderTileStore.place_of(k)
 	var slot: int = -1
 	var oldest: int = 2147483647
 	for q in range(POOL):
@@ -827,7 +865,7 @@ func fill(budget_us: int) -> void:
 			var bl: int = LEVELS
 			for part in range(3):   # the wide tiles under the bodies, then those a groove waits for, then the bodies' fine ones
 				for k in (first if part != 1 else _whole_next):
-					if (part == 1 or (((int(k) >> 3) & 7) < RenderLook.TILE_GROOVE_LEVEL) == (part == 0)) and not _layer.has(k) and _free_slot() >= 0 and not _on_draft(k):
+					if (part == 1 or (((int(k) >> 3) & 7) < RenderLook.TILE_GROOVE_LEVEL) == (part == 0)) and not _layer.has(k) and _free_slot(int(k)) >= 0 and not _on_draft(k):
 						best = k
 						break
 				if best >= 0:
@@ -858,7 +896,7 @@ func fill(budget_us: int) -> void:
 			_whole_next.erase(best)
 			if _layer.has(best) and not _drafts.has(best):
 				continue
-			if not _layer.has(best) and _free_slot() < 0:
+			if not _layer.has(best) and _free_slot(best) < 0:
 				full = true
 				break   # every layer is in use: keep what's drawn, and what's missing is asked for again when the view moves
 			_start(best)
@@ -1214,9 +1252,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	if _job_wet and field_world and WorldFill.floodOn() and int(_S.storeN) > 0:
 		wet = _hole_wet(dp[0], dp[1], dp[2], h, bare, bowl, wet)
 	if place_w > 0.5:
-		var pn: String = WorldBiomes.biomeAt(px)
-		if pn != "city" and pn != "village":
-			pn = "city"
+		var pn: String = _town_name(px)
 		if not _pal.has(pn):
 			_pal[pn] = RenderBiomeLook.id_of(pn)
 		return [h, _pal[pn], wet, rub, dug, gro, bare]
@@ -1377,7 +1413,7 @@ func _store() -> void:
 	if slot >= 0 and WorldCraters.globeFlatten():
 		_reseat_due = true   # a level floor may have moved this ground: _crater_slice sets what stands on it again
 	if slot < 0:
-		slot = _free_slot()
+		slot = _free_slot(_job_key)
 	if slot < 0:
 		_job_key = -1   # the view moved on while it was filling, and took the last layer
 		return
@@ -1404,6 +1440,7 @@ func _store() -> void:
 ## The nodes in hand go into a layer as tile _job_key.
 func _put(slot: int) -> void:
 	_stored.append([version + 1, _job_key, _keys[slot]])
+	_to_seal[_job_key] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	if _keys[slot] >= 0:
@@ -1427,10 +1464,9 @@ func _put(slot: int) -> void:
 	_pl_up.erase(_job_key)
 	_card_late.erase(slot)
 	_hs[slot] = _job_h.duplicate()
-	hts.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, _job_h.to_byte_array()), slot)
 	_wets[slot] = _job_t.duplicate() if _job_any_wet else PackedFloat32Array()
 	_wet_tile[slot] = 1 if _job_any_wet else 0
-	ids.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, _job_c), slot)
+	_send(slot, _pictures(_job_h, _job_c))
 	_cs[slot] = _job_c.duplicate()
 	_gs[slot] = _job_g.duplicate() if _any(_job_g) else PackedFloat32Array()
 	_bs[slot] = PackedFloat32Array() if _drafts.has(_job_key) or not _job_marks or _job_b.size() != TEX * TEX else _job_b.duplicate()
@@ -1446,6 +1482,9 @@ func _any(g: PackedFloat32Array) -> bool:
 func _cut_slice(t0: int, budget_us: int) -> void:
 	var touched: Dictionary = {}
 	var n: int = 0
+	var real0: int = Time.get_ticks_usec() if cut_tell else 0
+	var lap: int = RenderFrameParts.start()
+	cut_parts = {}
 	while not _cuts.is_empty():
 		var k: int = _cuts.pop_front()
 		if k < int(_S.storeN):
@@ -1456,15 +1495,25 @@ func _cut_slice(t0: int, budget_us: int) -> void:
 	cut_all = false
 	while not _dug_seen.is_empty() and clock_us() - t0 <= budget_us:
 		var k: int = _dug_seen.pop_front()
+		var t1: int = clock_us()
 		if not _layer.has(k) and not _whole_next.has(k) and not _draft(k):
 			_whole_next.append(k)
+		if cut_tell:
+			_cut_told("tiles copied as the view comes to an older groove", t1)
 	while not _again.is_empty() and clock_us() - t0 <= budget_us:
 		var k: int = _again.pop_front()
+		var t1: int = clock_us()
 		if _drafts.has(k) and _draft(k):
 			_draft_again(k)
+		if cut_tell:
+			_cut_told("copied tiles copied again", t1)
+	lap = RenderFrameParts.lap("- grooves: worked out and cut", lap)
 	for key in touched:
 		if _layer.has(key):
 			_cut_shown(key, touched[key])
+	RenderFrameParts.lap("- grooves: to the graphics card", lap)
+	if cut_tell:
+		cut_real_us = Time.get_ticks_usec() - real0
 
 
 ## Record k's groove into every tile fine enough to hold it, and what stood there goes with the ground.
@@ -1622,6 +1671,7 @@ func _close(was: PackedFloat64Array, gone: Array, n0: int) -> void:
 		(e[0] as MultiMesh).set_instance_transform(int(w[2]), w[3])
 
 
+static var short_give: bool = false    # tests only: the same for a bowl's, looked for as far as the bowl reaches (rebake_reach_check --short-give)
 static var short_close: bool = false   # tests only: the older grooves are looked for as far as those taken back reach, not as far as the rects (rebake_reach_check --short-close)
 
 ## How far from planet direction mid tile k's points in the rect lie, in units, and MARK_PAD for rounding. (Its sides are parts of great circles, so the farthest of them is a corner.)
@@ -1810,13 +1860,14 @@ func _box_rect(box: Array, n: int, i: int, j: int) -> PackedInt32Array:
 func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over: Array = [], wet: bool = false) -> void:
 	if _stand_by.has(key):
 		_stand_ask.append(key)
+	_cut_is = []
 	if _layer.has(key):
 		var slot: int = int(_layer[key])
 		if (_gs[slot] as PackedFloat32Array).is_empty():
 			var g := PackedFloat32Array()
 			g.resize(TEX * TEX)
 			_gs[slot] = g
-		if _cut_nodes(key, o, rc, _hs[slot], _gs[slot], _cs[slot], over):
+		if _cut_copy(key, o, rc, _hs[slot], _gs[slot], _cs[slot], over, "the tiles there are"):
 			touched[key] = _union(touched[key], rc) if touched.has(key) else rc
 			if wet or not (_wets[slot] as PackedFloat32Array).is_empty():   # a tile with water: how deep it stands over the groove is read with the rest of the marks
 				var st: PackedFloat64Array = _S.store
@@ -1828,23 +1879,26 @@ func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over
 				else:
 					_ask_rebake(key, rc, -1, by)
 	elif rc[0] < TEX - 2 and rc[2] > 1 and rc[1] < TEX - 2 and rc[3] > 1:   # (only where it reaches the tile's own ground, not the row past its edge alone)
+		var t1: int = clock_us()
 		if not _looked_at(key):
 			_dug[key] = true
 		elif not _draft(key) and not _whole_next.has(key):
 			_whole_next.append(key)
+		if cut_tell:
+			_cut_told("tiles copied from a wider one for a new groove", t1)
 	# the same tile in the oven: the points it has read already (one it hasn't yet is read with this groove in it)
 	if _job_key == key:
-		_cut_nodes(key, o, rc, _job_h, _job_g, _job_c, over)
+		_cut_copy(key, o, rc, _job_h, _job_g, _job_c, over)
 	if not _held.is_empty() and int(_held["k"]) == key:
-		_cut_nodes(key, o, rc, _held["h"], _held["g"], _held["c"], over)
+		_cut_copy(key, o, rc, _held["h"], _held["g"], _held["c"], over)
 	# ... and as the set in hand will have it
 	if _ready.has(key):
 		var e: Array = _ready[key]
-		if _cut_nodes(key, o, rc, e[0], e[3], e[2], over):
+		if _cut_copy(key, o, rc, e[0], e[3], e[2], over):
 			e[6] = true
 			_unpacked[key] = true
 	if not (_ready_d.get(key, []) as Array).is_empty():
-		_cut_nodes(key, o, rc, _ready_d[key][3], _ready_d[key][5], _ready_d[key][4], over)
+		_cut_copy(key, o, rc, _ready_d[key][3], _ready_d[key][5], _ready_d[key][4], over)
 		_unpacked[key] = true
 	if not over.is_empty() and not _half.is_empty() and int(_half[0]) == key:
 		_set_drafts.push_front(key)   # (copied afresh: a newer bowl may be in it already)
@@ -1858,7 +1912,7 @@ func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over
 
 ## The groove at store place o, at tile k's points in the rect: into the heights h where it's deeper than what the grooves had cut there (g), and into the colours' own byte. False: nothing changed.
 ## WorldStore._trench's own sum, written out: its call and its eight reads of the store a point were most of the time this takes (a body at full speed cuts one a tick).
-func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: PackedFloat32Array, c: PackedByteArray, over: Array = []) -> bool:
+func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: PackedFloat32Array, c: PackedByteArray, over: Array = [], keep: Array = []) -> bool:
 	var fc: Array = FACES[k & 7]
 	var size: float = 2.0 / float(level_n((k >> 3) & 7))
 	var i: float = float((k >> 6) & 511)
@@ -1870,6 +1924,9 @@ func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: 
 	var wide: float = (R / float(st[o + 8])) * (R / float(st[o + 8]))
 	var deep: float = -float(st[o + 7])
 	var any: bool = false
+	var kept: bool = not keep.is_empty()
+	var at := PackedInt32Array()
+	var by := PackedFloat64Array()
 	var su := PackedVector3Array()
 	var n: int = level_n((k >> 3) & 7)
 	var far: float = float(n) if _edge_held(n) else INF   # (_point_dir's own place for the row past a face's edge)
@@ -1890,6 +1947,9 @@ func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: 
 				var u2: float = (d + a0 - (e[0] as Vector3)).length_squared() * float(e[1])
 				if u2 < 1.0:
 					v *= WorldTrench.grooveKept(sqrt(u2))
+			if kept:
+				at.append(q)
+				by.append(v)
 			if v < g[q]:
 				h[q] += v - g[q]
 				g[q] = v
@@ -1897,14 +1957,74 @@ func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: 
 					c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
 				any = true
 	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
+	if kept:
+		keep.assign([at, by])
 	return any
+
+
+## A new groove goes into the tile on screen and into every copy of it in hand (the one being made, the one set aside, the set's own): the same points, the same depths, so it's worked out for the first of
+## them (_cut_nodes, which keeps them) and laid into the others.
+static var cut_once: bool = true   # tests only: false works it out again for each copy, as until 2026-12-28 (ground_gap_check --cut-each)
+var _cut_is: Array = []            # what _cut_tile's groove digs of its tile: [the points it reaches, how deep], once the first copy has it
+
+func _cut_copy(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: PackedFloat32Array, c: PackedByteArray, over: Array, what: String = "their copies in hand") -> bool:
+	var t0: int = clock_us()
+	var any: bool = false
+	if _cut_is.size() == 2 and cut_once:
+		any = _cut_lay(_cut_is, h, g, c)
+	else:
+		_cut_is = [null]
+		any = _cut_nodes(k, o, rc, h, g, c, over, _cut_is if cut_once and _copies(k) else [])
+	if cut_tell:
+		_cut_told(what, t0)
+	return any
+
+
+## Is there a copy of tile k in hand?
+func _copies(k: int) -> bool:
+	return _job_key == k or _ready.has(k) or (not _held.is_empty() and int(_held["k"]) == k) or not (_ready_d.get(k, []) as Array).is_empty()
+
+
+## A groove as _cut_nodes kept it, into one more copy of the tile's points: where it's deeper than what's dug there. False: nowhere.
+func _cut_lay(cut: Array, h: PackedFloat32Array, g: PackedFloat32Array, c: PackedByteArray) -> bool:
+	var at: PackedInt32Array = cut[0]
+	var by: PackedFloat64Array = cut[1]   # (float64, as _cut_nodes has it, or a copy would differ from the tile in its last bit)
+	var any: bool = false
+	for e in range(at.size()):
+		var v: float = by[e]
+		var q: int = at[e]
+		if v < g[q]:
+			h[q] += v - g[q]
+			g[q] = v
+			if v < -0.5 * DUG_STEP:
+				c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
+			any = true
+	spend(at.size() * RenderLook.TILE_STEADY_LAY_US)
+	return any
+
+
+## What one frame's new grooves cost, by where they went: [work, times]. For a tool alone (ground_gap_check's row 11).
+static var cut_tell: bool = false
+var cut_parts: Dictionary = {}
+var cut_real_us: int = 0           # ... and all of _cut_slice by the machine's own clock
+
+func _cut_told(what: String, t0: int) -> void:
+	var e: Array = cut_parts.get(what, [0, 0])
+	cut_parts[what] = [int(e[0]) + clock_us() - t0, int(e[1]) + 1]
 
 
 ## A tile whose points a groove changed, to the graphics card.
 func _cut_shown(key: int, rc: PackedInt32Array) -> void:
 	var slot: int = int(_layer[key])
 	version += 1
-	_stored.append([version, key, key])
+	_stored.append([version, key, key, rc])   # (rc: nothing else of it changed)
+	if not _to_seal.has(key):
+		_to_seal[key] = [rc]
+	elif _to_seal[key] is Array:   # (true: all of it)
+		if _to_seal[key].size() < SEAL_RECTS:
+			_to_seal[key].append(rc)
+		else:
+			_to_seal[key] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	_pl_up.erase(key)
@@ -1915,10 +2035,29 @@ func _cut_shown(key: int, rc: PackedInt32Array) -> void:
 ## done: its two pictures, if they're made already (_set_pack).
 func _to_card(slot: int, done: Array = []) -> void:
 	_card_late.erase(slot)
+	if hold_cards and done.is_empty():
+		cards_wait[slot] = true
+		return
 	if done.is_empty():
 		done = _pictures(_hs[slot], _cs[slot])
+	_send(slot, done)
+
+
+## A tile's two pictures into its layer, or, where its size is kept, into the store.
+func _send(slot: int, done: Array) -> void:
+	if slot >= POOL:
+		if _keys[slot] >= 0:   # (dropped since: tools do that)
+			kept.put(_keys[slot], done[0], done[1])
+		return
 	hts.update_layer(done[0], slot)
 	ids.update_layer(done[1], slot)
+
+
+func cards_go() -> void:
+	hold_cards = false
+	for slot in cards_wait:
+		_to_card(slot)
+	cards_wait.clear()
 
 
 func _pictures(h: PackedFloat32Array, c: PackedByteArray) -> Array:
@@ -2019,6 +2158,7 @@ func _plough_again(list: Array) -> bool:
 
 func _plough_card(key: int, slot: int) -> void:
 	_stored.append([version + 1, key, key])
+	_to_seal[key] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	_to_card(slot)
@@ -2215,7 +2355,7 @@ func _draft(k: int, later: bool = false) -> bool:
 		lay = int(_layer.get(key_of(f, L - up, i >> up, j >> up), -1))
 	var slot: int = int(_layer.get(k, -1))   # (it is one already: the wider tile it's a copy of is better now)
 	if slot < 0 and lay >= 0:
-		slot = _free_slot()
+		slot = _free_slot(k)
 	if slot < 0 or lay < 0 or slot == lay:
 		return false
 	var wk: int = key_of(f, L - up, i >> up, j >> up)
@@ -2947,15 +3087,20 @@ func _bowls_give(c: int) -> void:
 		var at: Vector3 = _took[k][0]
 		var rad: float = _took[k][1]
 		_took.erase(k)
+		var under: Array = _grooves_under(at.normalized(), rad, c)
+		var wide: float = rad
+		if not short_give:
+			for t in under:   # a tile's rect has corners past the bowl: an older bowl that reaches one takes its share of the grooves there again, so every groove there has to be laid whole before it
+				wide = maxf(wide, _rect_far(t[0], t[1], at.normalized()))
 		_near_hide = _hide_all
 		_near_back = _back_all
-		var near: PackedInt32Array = _grooves_near(at.normalized(), rad, c)
+		var near: PackedInt32Array = _grooves_near(at.normalized(), wide, c)
 		_near_hide = _hide_job
 		_near_back = _back_job
-		var near_set: PackedInt32Array = _grooves_near(at.normalized(), rad, c)   # (as the set in hand will have it)
+		var near_set: PackedInt32Array = _grooves_near(at.normalized(), wide, c)   # (as the set in hand will have it)
 		_near_hide = {}
 		_near_back = {}
-		for t in _grooves_under(at.normalized(), rad, c):
+		for t in under:
 			var key: int = t[0]
 			var rc: PackedInt32Array = t[1]
 			var bare: Dictionary = _unburnt.get(key, {})
@@ -3347,12 +3492,30 @@ func _tiles_of(m: Array) -> Array:
 		var step: float = 0.25 * edge() / float(level_n(L))
 		var nr: int = int(ceil((reach + 6.0 * step / float(CELLS)) / step))
 		walk += (int(ceil(run / step)) + 1) * (2 * nr + 1) * (2 * nr + 1)
+	if kept != null and walk * 3 >= mini(_layer.size(), POOL):   # (the sizes that are kept can be thousands of tiles, all over the planet: those are asked by points, which are few at their widths)
+		var some: Dictionary = {}
+		_by_points(m, maxi(int(m[2]), RenderTileStore.FIRST), RenderTileStore.LAST, some)
+		var all: Array = some.keys()
+		for q in range(POOL):
+			if _keys[q] >= 0:
+				all.append(_keys[q])
+		return [all, false]
 	if walk * 3 >= _layer.size():
 		return [_layer.keys(), false]
 	var got: Dictionary = {}
+	_by_points(m, int(m[2]), LEVELS - 1, got)
+	spend(walk * RenderLook.TILE_STEADY_ASK_US)
+	return [got.keys(), true]
+
+
+## The stored tiles of levels `from` to `to` under points a quarter of a tile apart over the mark's footprint, into `got`.
+func _by_points(m: Array, from: int, to: int, got: Dictionary) -> void:
+	var t: Array = m[0]
+	var reach: float = float(m[3])
+	var run: float = sqrt(float(t[2]))
 	var a0: Vector3 = (t[0] as Vector3) / R
 	var b0: Vector3 = ((t[0] as Vector3) + (t[1] as Vector3)) / R
-	for L in range(int(m[2]), LEVELS):
+	for L in range(from, to + 1):
 		var step: float = 0.25 * edge() / float(level_n(L))
 		var pick: float = reach + 6.0 * step / float(CELLS)
 		var na: int = int(ceil(run / step))
@@ -3366,8 +3529,6 @@ func _tiles_of(m: Array) -> Array:
 					var k: int = key_at((c + (t1 * clampf(float(u) * step, -pick, pick) + t2 * clampf(float(v) * step, -pick, pick)) / R).normalized(), L)
 					if not got.has(k) and _layer.has(k):
 						got[k] = true
-	spend(walk * RenderLook.TILE_STEADY_ASK_US)
-	return [got.keys(), true]
 
 
 ## The first of the set's marks that hasn't asked its tiles asks some more of them.
@@ -3657,6 +3818,7 @@ func _let_go(k: int) -> void:
 	_unburnt.erase(k)
 	version += 1
 	_stored.append([version, k, k])
+	_to_seal[k] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	walks += 1
@@ -3669,6 +3831,7 @@ func _let_go(k: int) -> void:
 func _changed(k: int, lay: int, done: Array = []) -> void:
 	version += 1
 	_stored.append([version, k, k])
+	_to_seal[k] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	_pl_up.erase(k)

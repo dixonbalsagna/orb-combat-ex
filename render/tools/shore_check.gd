@@ -120,6 +120,14 @@ func _numbers() -> void:
 			if la != lay or int((sent[0] - float(la)) * 16.0 + 0.5) != lv:
 				lost += 1
 	_ok(lost == 0, "numbers: a tile's place on the card and its level come back from one number, %d of %d lost" % [lost, RenderTileField.POOL * RenderTileField.LEVELS])
+	lost = 0
+	for lay in range(32768, 65536):   # a kept tile's (tile_read.gdshaderinc tile_kept_layer): the largest such numbers, so the coarsest steps between them
+		for lv in range(RenderTileField.LEVELS):
+			sent[0] = float(lay) + float(lv) / 16.0
+			var la: int = int(sent[0] + 0.5)
+			if la != lay or int((sent[0] - float(la)) * 16.0 + 0.5) != lv:
+				lost += 1
+	_ok(lost == 0, "numbers: ... and so do a kept tile's, %d of %d lost" % [lost, 32768 * RenderTileField.LEVELS])
 
 
 func _one(planet: int) -> void:

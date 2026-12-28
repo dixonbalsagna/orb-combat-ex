@@ -247,6 +247,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 	var S: SimState = host.S
 	if S == null or not (S.planetRing is Dictionary) or S.planetRing.is_empty():
 		return
+	var lap: int = RenderFrameParts.start()
 	if not _started:
 		_begin()
 		_started = true
@@ -369,12 +370,22 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		field.cut_all = field.cut_all or (host.paused and pause_still)   # (what's left of a trench, all of it in the pause's first frame)
 		field.last_fill = host.paused and pause_still and host.ticks > 0   # (before the first tick the fill goes on behind the menu: held)
 		field.plough_off()
+		lap = RenderFrameParts.lap("- before the ground's work", lap)
+		field.hold_cards = rims and RenderTileRims.lean
 		field.fill(_fill_slice())
+		lap = RenderFrameParts.lap("- the ground's work, grooves and all", lap)
 		if rims:
 			field.sealed_at = RenderTileRims.seal(field, field.sealed_at)
+		lap = RenderFrameParts.lap("- edges laid", lap)
+		field.cards_go()
+		lap = RenderFrameParts.lap("- edges: to the graphics card", lap)
 		_floors()
 		if RenderPlough.on:
 			field.plough_on(host.plough.shown(host, a))
+		lap = RenderFrameParts.lap("- new craters' floors, the body's furrow", lap)
+		if field.kept != null:
+			field.kept.send()   # what all that changed there, in the frame it changed, as the 800 places are
+		lap = RenderFrameParts.lap("- kept sizes: to the graphics card", lap)
 	# The tiles again once the view has moved enough to change them.
 	if absf(cam_x - _walk_x) > RenderLook.TILE_WALK_STEP or _hd.dot(_walk_hd) < 0.99999 or absf(cam_d - _walk_z) > 0.02 * cam_d or absf(cam_h - _walk_y) > 0.05 * cam_h or field.walks != _walk_v:
 		_walk_hd = _hd
@@ -383,6 +394,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		_walk_z = cam_d
 		_walk_y = cam_h
 		_select(cam_d, cam_h, reff, vp)
+	lap = RenderFrameParts.lap("- which tiles are drawn", lap)
 	# The foreground rule's line (_profile). The shader reads it from where the camera is now, so out of a turn it is read again
 	# once the camera has moved FORE_PROFILE_STEP along the line or zoomed by FORE_PROFILE_ZOOM, or the ground or the heading
 	# under it changed (a mark or a tile anywhere else on the planet is no reason while the camera stands still: _line_edited). Read only when the tiles were chosen again, it kept an earlier, wider view's line while the camera
@@ -435,6 +447,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		_prof_v = field.version
 		_prof_hd = _hd
 		_profile(S, cam_x, width, lu)
+	lap = RenderFrameParts.lap("- the line in front of the fighters", lap)
 	if _prof_d > 0.0:   # F2: the shader reads by where the camera is now, and picks its window by distance: today's points were 2.8 widths / 63 apart
 		var pk: float = log(2.8 * width / 63.0 / _prof_d) / log(2.0)
 		mat.set_shader_parameter("plane_o", _prof_o - lu)
@@ -451,6 +464,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 	if pane.planet.source == null:
 		field.bodies = host.bodies_drawn(a)
 		field.keep_off(cam_x, RenderLook.TILE_OFF_COLS / 2 if S.swing != null and S.swing.active else RenderLook.TILE_OFF_COLS)
+	RenderFrameParts.lap("- the rest of the ground", lap)
 
 
 ## The fill's slice: its least, and a share of the room this machine has under the frame's target, by the frame time smoothed over a few frames.
@@ -794,12 +808,21 @@ func _begin() -> void:
 	_make_tiles()
 
 
+## The planet's own points (RenderTileStore), for one of the two materials.
+func _kept_to(m: ShaderMaterial) -> void:
+	m.set_shader_parameter("tile_kept", 1.0 if field.kept != null else 0.0)
+	if field.kept != null:
+		m.set_shader_parameter("kept_h", field.kept.heights)
+		m.set_shader_parameter("kept_c", field.kept.kinds)
+
+
 func _make_tiles() -> void:
 	mat = ShaderMaterial.new()
 	mat.shader = load("res://render/shaders/terrain_tile.gdshader")
 	_copy_ground(pane.planet._terrain_mat)
 	mat.set_shader_parameter("hts", field.hts)
 	mat.set_shader_parameter("ids", field.ids)
+	_kept_to(mat)
 	_prof.resize(64)
 	_prof_rows.resize(64 * 6)
 	_prof_img = Image.create_from_data(64, 6, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
@@ -837,6 +860,7 @@ func _make_tiles() -> void:
 	_copy_to(water_mat, pane.planet._water_mat)
 	water_mat.set_shader_parameter("hts", field.hts)
 	water_mat.set_shader_parameter("ids", field.ids)
+	_kept_to(water_mat)
 	water_mat.set_shader_parameter("plane_tex", _prof_tex)
 	water_mat.set_shader_parameter("plane_old_tex", _old_tex)
 	water_mat.set_shader_parameter("water_skirt", 0.0 if water_edge else 1.0)
@@ -1126,6 +1150,8 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 		for o in range(15, _drawn * 16, 16):
 			var dl: float = floorf(_buf[o] / 16.0) * 16.0
 			_buf[o] = maxf(_buf[o], dl + deep)
+	if field.kept != null:
+		field.kept.send()
 	mm.visible_instance_count = 0
 	mm.buffer = _buf
 	mm.visible_instance_count = _drawn

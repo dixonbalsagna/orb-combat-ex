@@ -1574,6 +1574,11 @@ jobs:
       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'
+      - name: "... with the ground's closed edges on, and a pause while the planet turns (ground_gap_check --rims, --only=16)"
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --rims
+          node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --rims --only=16
       - name: "... negative control (each tile shown as soon as it's done, as until 2026-12-25: must fail)"
         if: ${{ !cancelled() }}
         run: |
@@ -1581,7 +1586,7 @@ jobs:
           if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --as-before --only=1,3,8,12 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
-          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+          for row in 1 3 8 12; do grep -qE "^ *FAIL $row\. " "$out" || { echo "row $row didn't fail"; exit 1; }; done
       - name: "... negative control (a crater's level ground comes with its tiles: must fail)"
         if: ${{ !cancelled() }}
         run: |

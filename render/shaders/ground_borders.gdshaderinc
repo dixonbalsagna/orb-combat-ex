@@ -7,7 +7,7 @@ const int KIND_SEA = 0;       // RenderBiomeLook.FINE: ocean,
 const int KIND_SAND = 12;     // ... and beach
 
 int kb_kind(ivec2 a, int la) {
-	return int(texelFetch(ids, ivec3(a, la), 0).r * 255.0 + 0.5);
+	return int(tile_id(a, la).r * 255.0 + 0.5);   // (tile_read.gdshaderinc: a kept tile's points lie in a block)
 }
 
 // Which of the four corners are of kind id: 1 for each that is.

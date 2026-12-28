@@ -2,6 +2,9 @@
 // vertex's node. The heights are the field's nodes, read as the mesh's own two triangles.
 uniform sampler2DArray hts : filter_nearest, repeat_disable;
 uniform sampler2DArray ids : filter_nearest, repeat_disable;
+uniform sampler2DArray kept_h : filter_nearest, repeat_disable;   // the planet's own points, a layer a block (RenderTileStore): the ground's height,
+uniform sampler2DArray kept_c : filter_nearest, repeat_disable;   // ... and the four bytes ids has
+uniform float tile_kept = 0.0;    // 1: the second and third size of tile read them there (data/render/still-ground.json kept)
 uniform vec3 pv = vec3(1.0, 0.0, 0.0);
 uniform vec3 hd = vec3(0.0, 1.0, 0.0);
 uniform vec3 sd = vec3(0.0, 0.0, 1.0);
@@ -63,8 +66,36 @@ vec2 tile_chart(vec3 d, vec3 h, vec3 s, vec3 p) {
 	return vec2(x, z) * k * globe_r;
 }
 
-float tile_h(ivec2 a, int layer) {
-	return texelFetch(hts, ivec3(clamp(a.x, 0, 27), clamp(a.y, 0, 27), layer), 0).r;
+// KEPT POINTS (RenderTileStore; docs/rendering/kept-points.md). A layer's number from 32768 on names a block of them and the tile's place in it: bit 14 its points lie two steps apart, not one; bits 12 and 13,
+// 10 and 11 which quarter of the block's side it begins at, along b and along a; the rest the block. The number is worked out here, from the tile's place: what a tile carries is cut to half precision.
+int tile_kept_layer(vec3 n, vec2 cell, float across) {
+	float q = floor(across / tile_l0 + 0.5);
+	if (tile_kept < 0.5 || q < 1.5 || q > 4.5) {
+		return -1;
+	}
+	int l0 = int(tile_l0 + 0.5);
+	int m = int(q);
+	int by = q < 2.5 ? 2 : 1;
+	ivec2 c = ivec2(cell + vec2(0.5));
+	ivec2 b = c / m;
+	ivec2 o = (c - b * m) * by;
+	int f = n.x > 0.5 ? 0 : (n.x < -0.5 ? 1 : (n.y > 0.5 ? 2 : (n.y < -0.5 ? 3 : (n.z > 0.5 ? 4 : 5))));
+	return 32768 + ((by - 1) << 14) + (o.y << 12) + (o.x << 10) + (f * l0 + b.y) * l0 + b.x;
+}
+
+ivec3 tile_place(ivec2 a, int layer) {
+	return ivec3(ivec2((layer >> 10) & 3, (layer >> 12) & 3) * 25 + ivec2(2) + (a - ivec2(1)) * (1 + ((layer >> 14) & 1)), layer & 1023);
+}
+
+float tile_h(ivec2 p, int layer) {
+	ivec2 a = clamp(p, ivec2(0), ivec2(27));
+	return layer < 32768 ? texelFetch(hts, ivec3(a, layer), 0).r : texelFetch(kept_h, tile_place(a, layer), 0).r;
+}
+
+// The four bytes beside a point's height: its kind of ground, the water over it (two), what its marks did (RenderTileField.ids).
+vec4 tile_id(ivec2 p, int layer) {
+	ivec2 a = clamp(p, ivec2(0), ivec2(27));
+	return layer < 32768 ? texelFetch(ids, ivec3(a, layer), 0) : texelFetch(kept_c, tile_place(a, layer), 0);
 }
 
 vec3 tile_dir(vec3 n, vec3 u, vec3 w, vec2 st) {
@@ -73,7 +104,7 @@ vec3 tile_dir(vec3 n, vec3 u, vec3 w, vec2 st) {
 
 // How deep the marks a tile has dug its node (the ids' fourth channel: RenderTileField._mark_byte).
 float tile_dug(ivec2 a, int layer) {
-	float v = floor(texelFetch(ids, ivec3(clamp(a.x, 0, 27), clamp(a.y, 0, 27), layer), 0).a * 255.0 + 0.5);
+	float v = floor(tile_id(a, layer).a * 255.0 + 0.5);
 	return v < 128.0 ? (128.0 - v) * 4.0 : 0.0;
 }
 
@@ -156,7 +187,7 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 	float h11 = tile_h(i0 + ivec2(1, 1), layer);
 	h = f.x + f.y <= 1.0 ? h00 + f.x * (h10 - h00) + f.y * (h01 - h00) : h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11);
 	ic = ivec2(floor(dg + 0.5));
-	vec2 wq = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).gb * 255.0 + 0.5);
+	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
 	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
 	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
 	fl_l = 0.0;
@@ -198,6 +229,10 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
 	vec2 g = floor(uvc * 25.0 + 0.5);                             // its point on the tile,
 	vec2 a = cell * 25.0 + g;                                     // ... and on the face: whole numbers, so two tiles that touch name a place alike
 	layer = int(c.r + 0.01);
+	int kept = tile_kept_layer(n, cell, across);
+	if (kept >= 0) {
+		layer = kept;
+	}
 	own_layer = layer;
 	own = g + vec2(1.0);
 	vec2 outer = mod(cell, 2.0) * 25.0;                           // (its other two sides are its own parent's other quarters')
@@ -235,6 +270,10 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
 		g = vec2(ea == 2 ? a.x - from : float(ea) * 25.0, eb == 2 ? a.y - from : float(eb) * 25.0);
 		across /= s;
 		layer = k & 1023;
+		kept = tile_kept_layer(n, floor((a - g) / 25.0 + 0.5), across);
+		if (kept >= 0) {
+			layer = kept;
+		}
 	}
 	float all = tile_l0 * 400.0;                                  // the finest size's points to a side: a place has one number whichever size asks
 	vec2 whole = a * floor(tile_l0 * 16.0 / across + 0.5);
@@ -244,7 +283,7 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
 	dsize = 2.0 / across;
 	ic = ivec2(g + vec2(1.5));                                    // on the layer: the ring outside the tile is its first row
 	h = tile_h(ic, layer);
-	vec2 wq = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).gb * 255.0 + 0.5);
+	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
 	wet = (wq.x + 256.0 * wq.y) * 4.0;
 	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
 	fl_l = 0.0;
