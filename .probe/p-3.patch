@@ -1,0 +1,145 @@
+diff --git a/docs/combat/pending/struggle-run/low_probe.gd b/docs/combat/pending/struggle-run/low_probe.gd
+new file mode 100644
+index 000000000..8997a665c
+--- /dev/null
++++ b/docs/combat/pending/struggle-run/low_probe.gd
+@@ -0,0 +1,139 @@
++extends SceneTree
++## Why does one loser stop after 2.9 body heights (struggle_burst_check.gd, low, in Orb's state with World's crater)? Prints, for the red start and its neighbours, the ground and the houses
++## round him, the hole, the way he leaves, and his path, with the crater, the houses, or neither. Checks nothing.
++## Second use (28 December): at the levelest place the fifth cut's row picked, where four of five stop at 2.2. It names what is hit, then takes away every building by his way and throws him again.
++##   godot --headless --path . --script res://docs/combat/pending/struggle-run/low_probe.gd
++const BH: float = 75.0
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	DirBeam.burstForce = 1
++	var was = WorldStruggleMeet.block().get("enabled", false)
++	print("LOW bodies meet buildings: %s; ground contact: %s; the crater in this tree: %s" % [str(SimMeet.enabled()), str(WorldContact.enabled()), str(was)])
++	for bt in [-1, 1]:
++		DirBeamSpace.setForce(bt)
++		for c in [["standing on the ground, thrown one way", 0.3, 12.0, 0.0], ["two body heights over it, thrown the other", 0.7, -12.0, 14.0]]:
++			for v in [[true, true], [false, true], [true, false], [false, false]]:
++				_one("%s, %s" % ["the trial's struggle" if bt > 0 else "main's struggle", c[0]], float(c[1]), float(c[2]), float(c[3]), bool(v[0]), bool(v[1]))
++	WorldStruggleMeet.block()["enabled"] = was
++	DirBeam.burstForce = -1
++	print("LOW done")
++	quit(0)
++
++
++func _one(what: String, mid: float, dy: float, up: float, crater: bool, houses: bool) -> void:
++	WorldStruggleMeet.block()["enabled"] = crater
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true], "horde": false})   # the check's own match (_end)
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	for _k in range(5):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	if _x < 0.0:
++		_x = _level5(S)
++	A.x = _x
++	D.x = A.x
++	var g: float = WorldTerrain.groundY(S, A.x, A.z)
++	A.y = g + up * BH
++	D.y = A.y + dy * BH
++	for f in S.fighters:
++		f.ai = null
++		f.ki = 100.0
++		f.hp = 100000.0
++		f.tier = 1.0
++		f.vx = 0.0
++		f.vy = 0.0
++	var near: Array = []
++	for b in S.buildings:
++		if b.alive and _across(A.x, b):
++			near.append("number %d: %s of %d floors, near face %.1f from the line, landmark %s, centre %.1f across and %.1f deep, %.1f wide, %.1f deep, %.1f high" % [b.idx, String(b.kind), int(b.floors), (absf(b.z) - SimBox.halfZ(b)) / BH, str(b.landmark), SimWrap.sdx(A.x, b.x) / BH, float(b.z) / BH, float(b.w) / BH, float(b.d) / BH, float(b.h) / BH])
++			if not houses:
++				b.alive = false
++	var ex = DirExchange.newEx(A, D, "sig")
++	A.state = "locked"
++	D.state = "locked"
++	DirExchange.install(S, ex)
++	DirBeam.startClash(S, ex, "", 0.0)
++	for _k in range(20):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	var rb = DirBeam._struggleBeat(ex)
++	rb.args.bs.mid = mid
++	S.game.clash.mid = mid
++	rb.args.bs.t0 = ex.t - float(int(DirBeam._bs().pulses) * int(DirBeam._bs().pulseTicks) + int(DirBeam._bs().surgeTicks) - 1) / 60.0
++	var L = D if mid > 0.5 else A
++	S.out.fx.clear()
++	var x0: float = L.x
++	var y0: float = L.y
++	var at: int = -1
++	var path: Array = []
++	var seen: Array = []
++	var last: String = ""
++	print("LOW === %s: crater %s, houses %s" % [what, "on" if crater else "off", "there" if houses else "by his way gone"])
++	for _t in range(80):
++		var bed: float = WorldTerrain.groundY(S, L.x)
++		var before: float = (L.y - WorldWater.floorAt(S, L.x)) / BH
++		x0 = L.x if at < 0 else x0
++		y0 = L.y if at < 0 else y0
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "beam_end":
++				at = S.tick
++			elif e.type == "cue" and String(e.kind) == "beam_clash_end":
++				print("LOW   the hole: %s, %.2f body heights across" % [str(e.get("shape")), 2.0 * (float(e.get("r")) if e.get("r") != null else 0.0) / BH])
++			if e.type == "building_hit":
++				print("LOW   HIT on tick %d: building %d, %s, side %s, %.1f across; speed in %.0f, out %.0f; he brings %.2f of what it takes" % [S.tick - at, int(e.b), String(e.text), String(e.side), SimWrap.sdx(x0, e.x) / BH, float(e.spd), float(e.spdOut), float(e.amount)])
++			if at >= 0 and e.type != "cue" and e.type != "shake" and e.type != "spark" and S.tick > at:
++				var w: String = "%s@%d" % [String(e.type), S.tick - at]
++				if w != last and seen.size() < 24:
++					seen.append(w)
++					last = w
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if at == S.tick:
++			print("LOW   the loser %.3f body heights over the ground before the blast, %.3f after it (the hole %.3f deep under him); leaves at %.0f across and %.0f up a second" % [before, (L.y - WorldWater.floorAt(S, L.x)) / BH, (bed - WorldTerrain.groundY(S, L.x)) / BH, L.vx, L.vy])
++			var ground: Array = []
++			for k in range(-14, 15):
++				ground.append("%.1f" % ((WorldTerrain.groundY(S, SimWrap.wrap(x0 + float(k) * BH)) - bed) / BH))
++			print("LOW   the ground after it, each body height from 14 left to 14 right, over where he stood: %s" % " ".join(ground))
++		if at >= 0 and (S.tick - at) % 3 == 0:
++			path.append("%d: %.1f, %.1f %s" % [S.tick - at, SimWrap.sdx(x0, L.x) / BH, (L.y - y0) / BH, L.state if float(L.slide) <= 0.0 else L.state + " sliding"])
++		if at >= 0 and S.tick >= at + 45:
++			break
++	print("LOW   buildings by his way, 20 body heights each side, the near face within 4 of the line: %s" % ("; ".join(near) if not near.is_empty() else "none"))
++	print("LOW   his path (ticks: across, up): %s" % " | ".join(path))
++	print("LOW   what happened on it: %s" % ", ".join(seen))
++	print("LOW   after 45 ticks %.1f body heights across" % (absf(SimWrap.sdx(x0, L.x)) / BH))
++	SimCore.dispose(S)
++
++
++var _x: float = -1.0
++
++
++## A sent body also meets a house of the front row behind the line (brunt.json reachBH, 3 in Orb's state), so its depth is asked with room to spare. SimBox.cross on the line alone missed one.
++func _across(x: float, b) -> bool:
++	return absf(SimWrap.sdx(x, b.x)) < 20.0 * BH + b.w and absf(b.z) - SimBox.halfZ(b) <= 4.0 * BH
++
++
++## The fifth cut's place, found as it found it: a building counts by how deep its centre lies.
++func _level5(S: SimState) -> float:
++	var best: float = 1.0e9
++	var where: float = -1.0
++	for i in range(int(SimConst.W / 300.0)):
++		var x: float = float(i) * 300.0
++		var lo: float = 1.0e9
++		var hi: float = -1.0e9
++		var good: bool = true
++		for k in range(-16, 17):
++			var at: float = SimWrap.wrap(x + float(k) * BH)
++			var h: float = WorldTerrain.groundY(S, at)
++			lo = minf(lo, h)
++			hi = maxf(hi, h)
++			if WorldWater.surfaceAt(S, at) >= h or (hi - lo) / BH >= best:
++				good = false
++				break
++		if good and not S.buildings.any(func(b): return b.alive and absf(b.z) < 4.0 * BH and absf(SimWrap.sdx(x, b.x)) < 18.0 * BH + b.w):
++			best = (hi - lo) / BH
++			where = x
++	print("LOW the fifth cut's place: x %.0f, %s, the ground rises and falls %.3f body heights over 32" % [where, WorldBiomes.biomeAt(where), best])
++	return where
