@@ -1,0 +1,311 @@
+diff --git a/render/core/near_ramp.gd b/render/core/near_ramp.gd
+index 0e086eefe..26126a87c 100644
+--- a/render/core/near_ramp.gd
++++ b/render/core/near_ramp.gd
+@@ -35,6 +35,19 @@ const AT: float = 0.25        # units: a point read this near to where it now is
+ const NEAR := Vector2(16.0, 80.0)   # ... up to x it puts the tiles right in full, and nothing from y on
+ 
+ static var on: bool = false
++## COUNTING ONLY, never landed: the card has neither. --ramptop=<body heights>: land may rise that far over the line's lowest ground there and no further. --rampknee=<body heights>: under that it stays as it is, and
++## what's above it is pressed together under the limit instead of being cut.
++static var top: float = _word("--ramptop=", 0.0)
++static var knee: float = _word("--rampknee=", -1.0)
++## --rampslope=<number>: another slope than the data's.
++static var steep: float = _word("--rampslope=", 0.0) / 75.0
++
++
++static func _word(name: String, none: float) -> float:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with(name):
++			return 75.0 * float(a.trim_prefix(name))
++	return none
+ static var third_reach: bool = false   # tests only: the stretch the third cut read in a turn, whatever the picture needs of it (near_ramp_check --third-reach must fail its row "reach")
+ static var read_once: bool = false     # tests only: in a turn a point keeps what the tiles had where it was first read (near_ramp_check --read-once must fail its row "same")
+ static var no_ahead: bool = false   # tests only: a turn reads its points from the tiles alone, as at first (near_ramp_check --no-ahead must fail its turn)
+@@ -134,6 +147,9 @@ static func numbers() -> Dictionary:
+ 	if _data.is_empty():
+ 		var d = RenderTileGround.sight_data().get("ramp")
+ 		_data = d if d is Dictionary else {"on": false, "slope": 0.22, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.13, "digBack": 0.5, "letGo": 1.0}
++		if steep > 0.0:
++			_data = _data.duplicate()
++			_data["slope"] = steep
+ 	return _data
+ 
+ 
+@@ -912,14 +928,14 @@ func hold(y: float, d: Vector3, pv: Vector3, hd: Vector3, sd: Vector3, r: float,
+ 		return y
+ 	var du: float = atan2(d.dot(hd), d.dot(pv)) * r
+ 	var x: float = line.place(pv, r) + du
+-	var lim: float = _limit(line, x, du, z, opened)
++	var lim: float = _press(y, line, x, du, z, opened)
+ 	for l in held:
+ 		var za: float = asin(clampf(d.dot(l.s), -1.0, 1.0)) * r
+ 		if za <= 0.0:
+ 			continue
+ 		var mid: float = 0.5 * float(l.lo + l.hi) * STEP
+ 		var xa: float = l.place(d, r)
+-		var la: float = _limit(l, xa, xa - mid, za, opened)
++		var la: float = _press(y, l, xa, xa - mid, za, opened)
+ 		if la < lim:
+ 			lim = minf(lim, maxf(la, lerpf(_row(line, 0, x), _row(line, ROWS, x), opened) - float(numbers().letGo) * z))
+ 	return minf(y, lim)
+@@ -967,6 +983,26 @@ func why(d: Vector3, pv: Vector3, hd: Vector3, sd: Vector3, r: float) -> PackedF
+ 	return out
+ 
+ 
++## How far over the line's ground the ramp lets land stand, z in front of it.
++static func _up(du: float, z: float) -> float:
++	var nd: Dictionary = numbers()
++	var up: float = float(nd.slope) * minf(z, float(nd.reach))
++	return (minf(up, top) if top > 0.0 else up) + float(nd.beyond) * (maxf(z - float(nd.reach), 0.0) + maxf(absf(du) - FADE.x, 0.0))
++
++
++## The height y as line l lets it stand: cut at its limit, or with a knee pressed together under it.
++static func _press(y: float, l: Line, x: float, du: float, z: float, opened: float) -> float:
++	var lim: float = _limit(l, x, du, z, opened)
++	if knee < 0.0:
++		return lim
++	var up: float = _up(du, z)
++	var from: float = lim - up + minf(knee, up)
++	if y <= from or lim >= NONE:
++		return y
++	var room: float = lim - from
++	return lim if room < 0.01 else from + room * (y - from) / (room + y - from)
++
++
+ static func _limit(l: Line, x: float, du: float, z: float, opened: float) -> float:
+ 	if absf(du) >= FADE.y:
+ 		return NONE
+@@ -976,7 +1012,7 @@ static func _limit(l: Line, x: float, du: float, z: float, opened: float) -> flo
+ 	var r1: int = mini(r0 + 1, ROWS - 1)
+ 	var e: float = lerpf(_row(l, r0, x), _row(l, r1, x), lv - float(r0))
+ 	var dg: float = 0.0 if not l.dug else (e - lerpf(_row(l, ROWS + r0, x), _row(l, ROWS + r1, x), lv - float(r0))) * opened
+-	return e + float(nd.slope) * minf(z, float(nd.reach)) + float(nd.beyond) * (maxf(z - float(nd.reach), 0.0) + maxf(absf(du) - FADE.x, 0.0)) - share(dg, z) + maxf(-dg - z, 0.0)
++	return e + _up(du, z) - share(dg, z) + maxf(-dg - z, 0.0)
+ 
+ 
+ ## How far a dig D deep on the line opens the ramp z in front of it.
+diff --git a/render/tools/ceiling_probe.gd b/render/tools/ceiling_probe.gd
+new file mode 100644
+index 000000000..f46e9e33e
+--- /dev/null
++++ b/render/tools/ceiling_probe.gd
+@@ -0,0 +1,218 @@
++extends SceneTree
++## Reading only, never landed (the EP, 2026-12-28): what flatter slopes and a fixed ceiling on the land by the lens would do to the near ground, beside the ramp as it is. Paper settings of RenderNearRamp (top, knee): the card has neither.
++##   godot --headless --path . --script res://render/tools/ceiling_probe.gd -- --planets=7,4,5,9 --size=big [--places=24]
++## At places evenly round the fight's line, with the two fighters on the ground and the camera at rest where they put it (no tilt), it takes the match's own ground in front of the line to the lens, as far to the sides as
++## the picture goes, and works out how each way lets it stand, and how much of a fighter it would hide, stood anywhere on the line in the picture. Four sizes of picture a place: the fighters close and further and further apart. The turns are QA's (qa/still-ground.gd turnhill with the same words).
++
++const BH: float = 75.0
++const WAYS: Array = [   # what it's called, the slope, the ceiling (0: none), the knee (under 0: none); then which way it's laid beside for "lies flat"
++	["0.22", 0.22, 0.0, -1.0, 0], ["0.22, cut at 0.9", 0.22, 0.9, -1.0, 0], ["0.22, cut at 2.5", 0.22, 2.5, -1.0, 0], ["0.22, cut at 4", 0.22, 4.0, -1.0, 0],
++	["0.13", 0.13, 0.0, -1.0, 4], ["0.13, cut at 0.9", 0.13, 0.9, -1.0, 4], ["0.13, cut at 2.5", 0.13, 2.5, -1.0, 4], ["0.13, 2.5, knee at 1.25", 0.13, 2.5, 1.25, 4],
++	["0.10", 0.10, 0.0, -1.0, 8], ["0.10, cut at 0.9", 0.10, 0.9, -1.0, 8], ["0.10, cut at 2.5", 0.10, 2.5, -1.0, 8]]
++const PLAIN: int = 6    # the cut and the knee that are laid beside each other
++const KNEE: int = 7
++const APART: Array = [180.0, 1200.0, 2400.0, 3600.0]   # the picture grows with it, till the camera splits it or stops
++const REACH: float = 3000.0   # past it the ramp climbs one for one
++const COLS: int = 41
++const STEP: float = 30.0
++
++var main: Node
++var planets: Array = [7, 4, 5, 9]
++var size: String = "big"
++var places: int = 24
++var S: SimState
++var tg: RenderTileGround
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(s: String) -> int: return int(s))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++		elif a.begins_with("--places="):
++			places = int(a.trim_prefix("--places="))
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	await process_frame
++	for p in planets:
++		_one(int(p))
++	print("CEILING: read")
++	quit(0)
++
++
++func _stand(x: float, apart: float, frames: int) -> void:
++	for k in range(frames):
++		for i in range(2):
++			var f = S.fighters[i]
++			f.x = SimWrap.wrap(x + (float(i) - 0.5) * apart)
++			f.y = maxf(WorldTerrain.groundY(S, f.x), 0.0)
++			f.vx = 0.0
++			f.vy = 0.0
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++
++
++func _land(d: Vector3) -> float:
++	var g: Vector2 = tg.field.line_ground(d)
++	return maxf(maxf(g.x, g.y), 0.0)
++
++
++func _px(d: Vector3, y: float) -> Vector2:
++	var rr: float = tg._reff + y
++	return (main.pane.cam_rig as Camera3D).unproject_position(Vector3(rr * d.dot(tg._hd), rr * d.dot(tg._pv) - tg._reff, rr * d.dot(tg._sd)))
++
++
++func _one(planet: int) -> void:
++	RenderNearRamp.on = true
++	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "planetSize": size, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	tg = main.pane._tiles
++	if S.frame == null or tg == null:
++		print("CEILING planet %d %s: this game can't play it" % [planet, size])
++		return
++	RenderNearRamp._data = RenderNearRamp.numbers().duplicate()
++	var was_slope: float = float(RenderNearRamp._data.slope)
++	for apart in APART:
++		var sum: Array = []   # each way: places read, held, on the table, how far down in all, the ups and downs left, the picture's share, pictures
++		var by: Array = []    # ... and every held place's way down from the match's ground, and from the ramp today
++		var low: Array = [0, 0, 0.0, 0.0]   # land that stands under both limits: places, those the knee takes down, by how much in all, at most
++		var bare: float = 0.0
++		var hid: Array = []   # each way, and last nothing held: columns looked at, a tenth of a body hidden, half of one, the most, those of the first where the land that does it lies past REACH
++		for w in range(WAYS.size() + 1):
++			hid.append([0, 0, 0, 0.0, 0])
++		var far := PackedFloat64Array()
++		var feet_at := PackedFloat64Array()   # how far down the picture they stand, at its middle
++		var ups: float = 0.0
++		var body := PackedFloat64Array()
++		var lens := PackedFloat64Array()
++		for w in WAYS:
++			sum.append([0, 0, 0, 0.0, 0.0, 0.0, 0.0])
++			by.append([PackedFloat64Array(), PackedFloat64Array()])
++		var got: int = 0
++		for q in range(places):
++			var x: float = SimConst.W * (float(q) + 0.5) / float(places)
++			if WorldTerrain.groundY(S, x) <= 5.0:   # the sea, or a shore
++				continue
++			_stand(x, float(apart), 45)
++			if tg.ramp == null or tg.ramp.line == null:
++				continue
++			got += 1
++			var rig = main.pane.cam_rig
++			body.append(BH * rig.zoom)
++			var foot: Vector3 = tg._dir_of(Vector2(0.0, 0.01))
++			lens.append((rig.position.y - _land(foot)) / BH)
++			far.append(rig.dist)
++			var half: float = rig.half_width(1280.0)
++			var n: int = int(rig.dist / STEP) - 1
++			var tops: Array = WAYS.map(func(_w): return 0.0)
++			var top0: float = 0.0
++			for c in range(COLS):
++				var side: float = half * (2.0 * float(c) / float(COLS - 1) - 1.0)
++				var was: Array = []
++				var high: Array = WAYS.map(func(_w): return 720.0)
++				var high0: float = 720.0
++				var where: Array = WAYS.map(func(_w): return 0.0)   # how far in front the land lies that stands highest in the picture
++				var where0: float = 0.0
++				for r in range(1, n + 1):
++					var z: float = STEP * float(r)
++					var d: Vector3 = tg._dir_of(Vector2(side * (1.0 - z / rig.dist), z))
++					var h: float = _land(d)
++					var now: Array = [h]
++					for w in range(WAYS.size()):
++						RenderNearRamp._data["slope"] = float(WAYS[w][1])
++						RenderNearRamp.top = BH * float(WAYS[w][2])
++						RenderNearRamp.knee = BH * float(WAYS[w][3]) if float(WAYS[w][3]) >= 0.0 else -1.0
++						var y: float = minf(h, tg.ramp.hold(h, d, tg._pv, tg._hd, tg._sd, tg.field.R))
++						now.append(y)
++						var s: Array = sum[w]
++						s[0] += 1
++						if y < h - 1.0:
++							s[1] += 1
++							s[3] += h - y
++							by[w][0].append(h - y)
++							if float(WAYS[w][2]) > 0.0 and w != KNEE and y < float(now[1 + int(WAYS[w][4])]) - 1.0:   # held by the ceiling, not by the climb: a flat place
++								s[2] += 1
++							if w > 0:
++								by[w][1].append(float(now[1]) - y)
++						if float(r) <= 0.9 * float(n):   # (by the lens itself a unit fills the picture)
++							var py: float = _px(d, y).y
++							if py < float(high[w]):
++								high[w] = py
++								where[w] = z
++					if float(r) <= 0.9 * float(n):
++						var p0: float = _px(d, h).y
++						if p0 < high0:
++							high0 = p0
++							where0 = z
++					if h <= float(now[1 + PLAIN]) + 0.01:   # under the ceiling of 2.5 as it is
++						low[0] += 1
++						if h - float(now[1 + KNEE]) > 1.0:
++							low[1] += 1
++							low[2] += h - float(now[1 + KNEE])
++							low[3] = maxf(low[3], h - float(now[1 + KNEE]))
++					if not was.is_empty():
++						ups += absf(h - float(was[0]))
++						for w in range(WAYS.size()):
++							sum[w][4] += absf(float(now[w + 1]) - float(was[w + 1]))
++					was = now
++				var on: Vector3 = tg._dir_of(Vector2(side, 0.0))   # who stood here, and what of them the land in front hides
++				var feet: float = _px(on, _land(on)).y
++				if c == COLS / 2:
++					feet_at.append(feet / 720.0)
++				for w in range(WAYS.size() + 1):
++					var gone: float = (feet - float(high[w] if w < WAYS.size() else high0)) / (BH * rig.zoom)
++					hid[w][0] += 1
++					hid[w][1] += 1 if gone > 0.1 else 0
++					hid[w][2] += 1 if gone > 0.5 else 0
++					hid[w][3] = maxf(hid[w][3], gone)
++					hid[w][4] += 1 if gone > 0.1 and float(where[w] if w < WAYS.size() else where0) > REACH else 0
++				for w in range(WAYS.size()):
++					tops[w] += clampf(720.0 - float(high[w]), 0.0, 720.0) / 720.0 / float(COLS)
++				top0 += clampf(720.0 - high0, 0.0, 720.0) / 720.0 / float(COLS)
++			bare += top0
++			for w in range(WAYS.size()):
++				sum[w][5] += tops[w]
++				sum[w][6] = maxf(sum[w][6], tops[w])
++		RenderNearRamp._data["slope"] = was_slope
++		RenderNearRamp.top = 0.0
++		RenderNearRamp.knee = -1.0
++		if got == 0:
++			print("CEILING planet %d %s: no land under the line at %d places" % [planet, size, places])
++			continue
++		body.sort()
++		far.sort()
++		feet_at.sort()
++		lens.sort()
++		print("CEILING planet %d %s, fighters %.0f apart: %d places on land; a body %.0f px high (%.0f to %.0f), the lens %.0f units in front (%.0f to %.0f), %.1f body heights over the line's ground (%.1f to %.1f), who stands there at %.2f of the picture's height (%.2f to %.2f); with nothing held, near land fills %.1f%% of the picture" % [planet, size, float(apart), got,
++				body[body.size() / 2], body[0], body[-1], far[far.size() / 2], far[0], far[-1], lens[lens.size() / 2], lens[0], lens[-1], feet_at[feet_at.size() / 2], feet_at[0], feet_at[-1], 100.0 * bare / got])
++		for w in range(WAYS.size()):
++			var s: Array = sum[w]
++			var a: PackedFloat64Array = by[w][0]
++			var b: PackedFloat64Array = by[w][1]
++			a.sort()
++			b.sort()
++			print("   %-24s held %.1f%% of the near land, by %.2f body heights in the middle, %.2f one in ten, %.2f at most%s; %.0f%% of the ground's ups and downs are left; near land fills %.1f%% of the picture, %.1f%% at most; HIDDEN: %s" % [str(WAYS[w][0]) + ":", 100.0 * s[1] / maxf(s[0], 1.0),
++					_at(a, 0.5), _at(a, 0.9), _at(a, 1.0), "" if w == 0 else ", lower than at 0.22 by %.2f, %.2f and %.2f%s" % [_at(b, 0.5), _at(b, 0.9), _at(b, 1.0), "" if w == KNEE or float(WAYS[w][2]) == 0.0 else "; %.1f%% lies flat under the ceiling" % (100.0 * s[2] / maxf(s[0], 1.0))],
++					100.0 * s[4] / maxf(ups, 1.0), 100.0 * s[5] / got, 100.0 * s[6], _hidden(hid[w])])
++		print("   nothing held: HIDDEN: %s" % _hidden(hid[WAYS.size()]))
++		print("   land that stands under the ceiling of 2.5 as it is: the knee takes %.1f%% of it down, by %.2f body heights on average, %.2f at most" % [100.0 * low[1] / maxf(low[0], 1.0), low[2] / maxf(low[1], 1.0) / BH, low[3] / BH])
++
++
++## Of the places along the line in the picture: where a tenth of a fighter stood there would be hidden, and half of one; the most; and how many of the first by land past the ramp's reach.
++func _hidden(q: Array) -> String:
++	return "a tenth of a fighter or more at %.1f%% of the places on the line, half at %.1f%%, %.2f body heights at most, %d of %d by land past %.0f" % [100.0 * q[1] / maxf(q[0], 1.0), 100.0 * q[2] / maxf(q[0], 1.0), q[3], q[4], q[1], REACH]
++
++
++func _at(v: PackedFloat64Array, share: float) -> float:
++	return 0.0 if v.is_empty() else v[mini(int(share * v.size()), v.size() - 1)] / BH
