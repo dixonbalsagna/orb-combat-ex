@@ -6,11 +6,18 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 
 const B = 'sim/director/body_hits.gd', H = 'sim/director/horde.gd', W = 'sim/director/walls.gd';
+const F = 'sim/director/finish.gd';
 const T = 'sim/director/tools/';
 const shown = (n) => `\tvar v: PackedFloat64Array = SimBodyHit.velocity(mover)\n\tvar t: PackedFloat64Array = SimBodyHit.velocity(target)\n\tvar ${n}`;
 const own = (n) => `\tvar v := PackedFloat64Array([mover.vx, mover.vy])\n\tvar t := PackedFloat64Array([target.vx, target.vy])\n\tvar ${n}`;
 /** rule -> [the file it lives in, its text, the text without it, the check, words of the row that must fail] */
 const RULES = {
+  lowlands: [F, '(settled or top <= 0.0 or height(S, M) <= top * DirBands.BH)', 'true', 'finish_check.gd', 'low at the press and over'],
+  lowsettled: [F, '(settled or top <= 0.0 or', '(top <= 0.0 or', 'finish_check.gd', 'what the blow read stands'],
+  upagain: [F, ' == 1 and not upAgain(S, A) else UP, 0]', ' == 1 else UP, 0]', 'finish_check.gd', 'straight up after a rising blow, pointed'],
+  uppool: [F, 'LAST_UP_AFTER if DirHorde._tg(M, DirHorde.T_JR) == 1 else 7', '7', 'finish_check.gd', 'straight up after a rising blow, pointed'],
+  even: [F, '\t\tif even > 0.0:', '\t\tif false:', 'finish_check.gd', 'degrees at most from one height to the next, 5 the bar'],
+  evenslide: [F, '(_stickDeg(t) if _blend() <= 0.0 else _tiltRange(t)[0])', '_stickDeg(t)', 'finish_check.gd', 'degrees at most from one height to the next, 5 the bar'],
   closing: [B, shown('sp:'), own('sp:'), 'body_hit_check.gd', 'on a paced first leg the speed it shows is what counts'],
   square: [B, shown('x:'), own('x:'), 'body_hit_check.gd', 'how square it is goes by that speed too'],
   on: [B, '\tvar own: PackedFloat64Array = SimBodyHit.velocity(M)', '\tvar own := PackedFloat64Array([M.vx, M.vy])', 'body_hit_check.gd', 'goes on from the speed it shows'],
@@ -19,6 +26,18 @@ const RULES = {
   leave: [H, '\tif ups(S) == 0 and pads(S) > 0:\n\t\t_end(S, 2)', '\tif false:\n\t\t_end(S, 2)', 'horde_check.gd', 'the run ends on that tick as down'],
   reach: [W, 'minf(float(c.get("lookBh", 0.0)) * DirInterrupt.BH, reach)', 'float(c.get("lookBh", 0.0)) * DirInterrupt.BH', 'walls_check.gd', 'the step in stays level'],
   under: [H, 'maxf(y, WorldTerrain.groundY(S, x, z))', 'y', 'walls_check.gd', 'in or under it'],
+  own: [H, 'float(_c().play.crowdBh[0]) * DirBands.BH - 1.0 and _placeOpen(S, x, y, z)', '0.0 and _placeOpen(S, x, y, z)', 'walls_check.gd', 'W17 the places:'],
+  beside: [H, 'for part in _c().play.besideParts:', 'for part in []:', 'walls_check.gd', 'W17 the wall behind the body'],
+  carried: [H, '\t\tA.hd.at = S.tick + n\n\tr.end', '\t\tA.hd.at = S.tick + n\n\t\tif A.y > r.y0 + 3.0 * DirBands.BH:\n\t\t\tA.rush = null\n\tr.end', 'walls_check.gd', 'W17 a blow at a body behind a tall house'],
+  roofend: ['sim/director/walls.gd', 'if far_ >= len_ and roofEndForTests and', 'if false and', 'walls_check.gd', 'W17 a blow at a body on a roof'],
+  shutoff: [H, '\t\tif _shutOff(S, A, r):', '\t\tif false:', 'walls_check.gd', 'W17 a blow with no way beside its body'],
+  keptbreak: ['sim/director/finish.gd', 'S.tick, -1.0 if v & 16 != 0 else 1.0,', 'S.tick, _hx(A, M),', 'walls_check.gd', 'W17 the wall behind the body'],
+  keptsend: ['sim/director/finish.gd', '_hx(A, M) if kept & 1 == 0 else', '_hx(A, M) if true else', 'walls_check.gd', 'W17 the wall behind the body'],
+  stepin: [H, '\t\t\t_stopBeside(S, f, P, i, sm)', '\t\t\tpass', 'walls_check.gd', 'W17 the way in with play.standClear'],
+  side: [H, '[own, -own] if own != 0.0', '[own] if own != 0.0', 'walls_check.gd', 'it goes round to the other side'],
+  clear: [H, '\tif up < r:', '\tif false:', 'walls_check.gd', 'W18 the places: open country'],
+  turnback: [H, ' != n and _endOpen(S, P, n, f.z):', ' != n:', 'walls_check.gd', 'W18 no jump'],
+  past: [H, 'if sd * SimWrap.sdx(P.x, f.x) < -DirBands.BH:', 'if false:', 'walls_check.gd', 'W18 dashed past'],
 };
 
 const count = (s, x) => s.split(x).length - 1;

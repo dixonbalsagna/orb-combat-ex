@@ -111,12 +111,18 @@ const PRE_FINISH: Array = ["t40", "t43", "t44", "t45", "t46", "t48", "t49"]
 var npOwn: Dictionary = {}
 
 
-## True when the body the fighter faced (k) is broken and past the leash: the hold's take turns to the nearest in the fight instead (DirHorde._holdStep).
-func _pastLeashBroken(S: SimState, s: int, k: int) -> bool:
+## True when the body the fighter faced (k) is broken and past the leash: the hold's take turns to the nearest in the fight instead (DirHorde._holdStep). Read as the take read it: a flight that
+## starts on this tick (started) has made its first step since, which can bring k back inside the leash (seed 5, tick 3983, 28 December).
+func _pastLeashBroken(S: SimState, s: int, k: int, started: bool) -> bool:
 	if k < 0 or k >= S.fighters.size():
 		return false
+	var A = S.fighters[s]
 	var M = S.fighters[k]
-	return DirHorde.broken(M) and DirBands.dist(S.fighters[s], M) > float(DirInterrupt.data().target.leashBh) * DirBands.BH
+	var lsh: float = float(DirInterrupt.data().target.leashBh) * DirBands.BH
+	var was: float = _gapAtLeash(S, A, M, started)
+	if DirHorde.broken(M) and was > lsh:
+		print("  T16 read: a hold's take with p%d broken and let go: %.2f bh off as it chose, %.2f after the flight's first step (the leash %.0f)" % [k, was / DirBands.BH, DirBands.dist(A, M) / DirBands.BH, lsh / DirBands.BH])
+	return DirHorde.broken(M) and was > lsh
 
 
 ## True when body k is broken and between its hit windows (DirHorde._gone): a press reads its seat as having no live target (DirHorde._live),
@@ -2229,7 +2235,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 					var gap: float = _gapAtLeash(S, A, S.fighters[cur], hold and int(w[8]) != 1)
 					fine = curHas and gap > lsh and (not hold or cur != w[2] or gap > float(w[9]) - 1.0)   # (with the hold on, only while the gap grows)
 				elif why == "hold":
-					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]) or _pastLeashBroken(S, s, w[2]))   # the hold's take: whom the fighter faced, after its ticks held
+					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]) or _pastLeashBroken(S, s, w[2], int(w[8]) != 1))   # the hold's take: whom the fighter faced, after its ticks held
 				if not fine:
 					bad = why
 					break
@@ -2303,6 +2309,8 @@ func _holdTally(S: SimState, s: int, t: int, i: SimIntent, w: Array, has: bool, 
 			var dy: float = A.y - float(w[7])
 			if SimDetMath.hypot(dx, dy) > SimShots.flatOut(S, A) * float(DirInterrupt.data().target.hold.speedMul) * S.dt + 1.0e-6:
 				r.tooFast += 1
+				print("  T16 read: too fast, t %d seat %d: %.1f across and %.1f up in a tick, flat out %.1f; from %.0f, %.0f, a house there before %s, now %s, state %s, a rush %s, the swing on %s" % [t, s, dx, dy, SimShots.flatOut(S, A) * S.dt, float(w[6]), float(w[7]),
+					str(DirWalls.inside(S, float(w[6]), float(w[7]), A.z) != null), str(DirWalls.inside(S, A.x, A.y, A.z) != null), A.state, str(A.rush != null), str(S.swing != null and S.swing.active)])
 			if int(w[2]) == ht and dx * SimWrap.sdx(float(w[6]), float(w[10])) + dy * (float(w[11]) - float(w[7])) < 0.0:
 				r.wrongWay += 1
 		else:
@@ -3575,6 +3583,11 @@ func _planText(S: SimState, M) -> String:
 			return String(e.text)
 	return ""
 
+const T19_SEEDS: Array = [39, 40, 41, 42, 43, 44]
+const T19_LIGHTS: int = 10   # set before the row was run (28 December): about a third of what the count saw in these six
+const T19_FEW: int = 5       # ... and for the rule as it was
+
+
 ## T19: GB-020, the grunt's shrug (Game Design's rulings 2026-12-11 section 2). A grunt winding up shrugs a light (and a shot counting as one): its
 ## swing holds, its blow comes on its tick, the hit counts toward its toughness, said horde_shrug. A medium, a heavy or a charged shot spoils it; a
 ## fodder's wind-up is spoiled by any blow, as before; a light that fells it fells it. Seeded: 0 lights spoil a grunt's wind-up (QA's hard row), with
@@ -3650,14 +3663,27 @@ func _t19() -> void:
 			shrugged = true
 	ok((M2.out or M2.hd.phase == 6) and not shrugged, "T19 a light that fells a winding bruiser (its last point) fells it, no shrug said (phase %d, out %s)" % [M2.hd.phase, str(M2.out)])
 	SimCore.dispose(S2)
-	# seeded: a masher of X from wave 3 (bruisers and speedsters in the pack): every light landing on a winding grunt leaves its swing whole
-	var res: Array = []
-	for old in [false, true]:
-		DirHorde.noShrugForTests = old
-		res.append(_shrugRun(39, 3000))
+	# seeded: a masher of X from wave 3 (bruisers and speedsters in the pack): every light landing on a winding grunt leaves its swing whole. Six matches
+	# of 3,000 ticks, since one alone can pass without a single such light (0 to 17 each, and 28 to 37 in the six, by the count of 28 December). The rule
+	# as it was: the same matches, until T19_FEW are spoiled.
+	var got: Array = [0, 0, 0]
+	for sd in T19_SEEDS:
+		var r: Array = _shrugRun(sd, 3000)
+		for q in range(3):
+			got[q] += r[q]
+	ok(got[0] >= T19_LIGHTS and got[1] == 0 and got[2] > 0, "T19 seeded: an X masher from wave 3, %d matches: %d lights on a winding grunt (%d or more wanted), %d spoiled its wind-up (QA's hard row: 0); %d shrugs said" % [T19_SEEDS.size(), got[0], T19_LIGHTS, got[1], got[2]])
+	var was: Array = [0, 0, 0]
+	var played: int = 0
+	DirHorde.noShrugForTests = true
+	for sd in T19_SEEDS:
+		if was[1] >= T19_FEW:
+			break
+		played += 1
+		var r: Array = _shrugRun(sd, 3000)
+		for q in range(3):
+			was[q] += r[q]
 	DirHorde.noShrugForTests = false
-	ok(res[0][0] > 0 and res[0][1] == 0 and res[0][2] > 0, "T19 seeded: an X masher from wave 3, %d lights on a winding grunt, %d spoiled its wind-up (QA's hard row: 0); %d shrugs said" % [res[0][0], res[0][1], res[0][2]])
-	ok(res[1][0] > 0 and res[1][1] > 0, "T19 seeded, the negative control (DirHorde.noShrugForTests, the rule as it was): %d lights on a winding grunt, %d spoiled" % [res[1][0], res[1][1]])
+	ok(was[1] >= T19_FEW, "T19 seeded, the negative control (DirHorde.noShrugForTests, the rule as it was), %d matches: %d lights on a winding grunt, %d spoiled (%d or more wanted)" % [played, was[0], was[1], T19_FEW])
 
 
 ## One seeded run for T19: X mashed every 8 ticks from wave 3. Returns [lights landing on a winding grunt, of them the ones that spoiled its
