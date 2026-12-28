@@ -1,0 +1,509 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index cd787d3..0d2eec9 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -47,6 +47,18 @@ const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": [
+ ## --hide=beam,effects,particles,heads,figures: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
+ const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
+ 
++const FilmMatch = preload("res://tools/flash/slide_match.gd")
++var f_from: int = 240      # the slide's film: slide-<open|house|tower|big>-<today|long|play>, slide_match.gd
++var f_touch: int = 3
++var f_pad = null
++var f_last: int = -1
++var f_log: Array = []
++var f_sound: int = -1      # --f-sound=T: no picture; the game's own sound from tick T, at real speed, off the engine's mixer (docs/audio/listening-clips.md), without the music
++var f_ear: AudioEffectCapture = null
++var f_heard: PackedVector2Array = PackedVector2Array()
++var f_t0: int = 0
++var f_tk: int = 0
++var f_late: float = 0.0    # the most a tick came late, in ms: over 40 the take is void
+ var main: Node
+ var hide: Array = []
+ var entrance: bool = false          # --entrance: a named scene opens as a player's match does (the brawls otherwise start with no entrance and no start of the game's own)
+@@ -136,6 +148,12 @@ func _initialize() -> void:
+ 				cap_size = Vector2i(int(wh[0]), int(wh[1]))
+ 		elif a.begins_with("--skip="):
+ 			cap_skip = int(a.substr(7))
++		elif a.begins_with("--f-from="):
++			f_from = int(a.substr(9))
++		elif a.begins_with("--f-touch="):
++			f_touch = int(a.substr(10))
++		elif a.begins_with("--f-sound="):
++			f_sound = int(a.substr(10))
+ 		elif a.begins_with("--modes="):
+ 			cap_modes = [a.substr(8) == "reduced"] if a.substr(8) in ["normal", "reduced"] else [false, true]
+ 		elif a.begins_with("--slots="):
+@@ -167,6 +185,7 @@ func _initialize() -> void:
+ 	vpn = SubViewport.new()
+ 	vpn.size = cap_size if capture_dir != "" else Vector2i(1280, 720)
+ 	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	vpn.audio_listener_enable_2d = true   # (a picture area of its own hears nothing otherwise)
+ 	root.add_child(vpn)
+ 	main = load("res://render/main.tscn").instantiate()
+ 	main.manual = true
+@@ -198,6 +217,9 @@ func _run() -> void:
+ 	for posed in POSED:
+ 		if only.has(posed):
+ 			list.append({"id": posed, "ticks": POSED_TICKS})
++	for q in only:
++		if str(q).begins_with("slide-"):
++			list.append({"id": q, "ticks": 6200})
+ 	for named in NAMED:
+ 		if only.has(named):
+ 			list.append({"id": named, "ticks": NAMED[named][1]})
+@@ -256,7 +278,7 @@ static func _top(ev: Dictionary) -> String:
+ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) -> Dictionary:
+ 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
+ 	var base: String = NAMED[sc][0] if NAMED.has(sc) else sc     # the scene that drives it
+-	var ai: Array = [false, true] if base == "brawl" else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
++	var ai: Array = [false, not FilmMatch.CLIPS[sc.split("-")[1]].two] if sc.begins_with("slide-") else [false, true] if base == "brawl" else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
+ 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+ 	for i in range(2, slots.size()):
+ 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
+@@ -270,6 +292,20 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	main.host.vfx.destruction_enabled = not POSED.has(sc)      # posed: as the game draws it, with a fall Rendering's alone
+ 	if NAMED.has(sc):   # what the copy is read on: a player's game
+ 		main.host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT or destruction_asked
++	if sc.begins_with("slide-"):
++		var w: PackedStringArray = sc.split("-")
++		main.host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT or destruction_asked
++		f_pad = FilmMatch.new()
++		setup = f_pad.start(w[1], w[2])
++		f_pad.twin = OS.get_cmdline_user_args().has("--f-twin")
++		if OS.get_cmdline_user_args().has("--f-skip"):
++			cap_skip = int(f_pad.c.at) - 45   # one window may film several throws, each from its own tick
++		print("  %s asks for: %s" % [sc, str(setup)])
++		if seed != int(f_pad.c.seed):
++			push_error("%s is seed %d" % [sc, int(f_pad.c.seed)])
++			failed = true
++		f_last = -1
++		f_log = []
+ 	var picked: bool = main._mode_picked
+ 	if NAMED.has(sc) and NAMED[sc][2]:
+ 		main._mode_picked = true      # one on one by name
+@@ -306,6 +342,16 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	marks.clear()
+ 	body_on = [false, false]
+ 	body_starts = [[], []]
++	var fcb := func(evs: Array, _l: Array):
++		for e in evs:
++			if e.type == "cue" and String(e.kind) == "horde_finish":
++				f_pad.landed(host.S, host.ticks, e)
++			if f_pad.at >= 0 and (e.type in ["body_hit", "building_hit", "building_fall"] or e.type == "cue" and String(e.kind) in ["horde_finish", "horde_knock", "horde_fall"]):
++				print("    %s %d: %s %s %s %s a%d" % [sc, host.ticks, e.type, e.kind, e.text, e.cause, int(e.actor)])
++		f_pad.look(host.S, main.split_rig.current() if main.compositor != null else null)
++	if sc.begins_with("slide-"):
++		host.drained.connect(fcb)
++		print("  %s plays: %s" % [sc, str(host.setup_used)])
+ 	var cb := func(evs: Array, _lines: Array):
+ 		if NAMED.has(sc) and host.S.game.clash != null:      # when the two beams start and stop pushing: the reader counts the hold and the end apart
+ 			if not marks.has("struggle:first"):
+@@ -350,6 +396,10 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			_drive(base, host.ticks, host.S)
+ 		if negative and [100, 110, 120, 130].has(host.ticks):
+ 			host.vfx.flashes.note("explosion", host.S.tick)   # four flashes the register cannot refuse in 30 ticks: the count must fail
++		if sc.begins_with("slide-") and f_pad.done(host.ticks):
++			break
++		if f_sound >= 0 and sc.begins_with("slide-"):
++			await _pace(host.ticks)
+ 		var before: int = host.ticks
+ 		if capture_dir != "" and main.ui_hud._pm_open:
+ 			main.ui_hud._pm_close("resume")   # a window that never has focus (a hidden desktop, a virtual display) is "focus lost" to the HUD, which pauses a match with a person playing (docs/ui/focus-pause.md): a capture goes on
+@@ -371,6 +421,19 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			calm_seen = PaneWorld.flash_calm
+ 			rf_seen = host.vfx.reduced_flashing
+ 	host.drained.disconnect(cb)
++	if f_sound >= 0 and sc.begins_with("slide-"):
++		_heard(sc, seed)
++	if sc.begins_with("slide-"):
++		host.drained.disconnect(fcb)
++		host.film_in = [null, null]
++		for l in f_pad.said + f_pad.told():
++			print("  %s seed %d: %s" % [sc, seed, l])
++		failed = failed or not f_pad.good
++		if f_pad.at < 0:
++			print("  %s seed %d: no moment in %d ticks" % [sc, seed, host.ticks])
++		var lf := FileAccess.open(_abs(out_dir if capture_dir == "" else capture_dir).path_join("%s-%d.json" % [sc, seed]), FileAccess.WRITE)
++		lf.store_string(JSON.stringify({"scene": sc, "seed": seed, "at": f_pad.at, "tick": f_pad.host_tick, "skip": cap_skip, "said": f_pad.said, "seat": f_pad.seat, "rows": f_log.map(func(r): return r[f_pad.seat])}))
++		lf.close()
+ 	if heldcam >= 0:
+ 		_say_held()
+ 	_release_all()
+@@ -583,6 +646,18 @@ func _walk(S: SimState, near: float) -> void:
+ 
+ 
+ func _drive(sc: String, t: int, S: SimState) -> void:
++	if sc.begins_with("slide-"):
++		if t == f_last or main.host.loading() or not S.hordeOn:
++			return
++		f_last = t
++		var two: Array = f_pad.step(S, t)
++		main.host.film_in = two
++		var both: Array = []   # a row for each seat; the page draws the buttons of the one who throws
++		for q in two:
++			var i: SimIntent = q if q != null else SimIntent.new()
++			both.append([t, i.mx, i.my, i.light, i.heavy, i.sig or i.sigHeld, i.rsHeld, f_pad.side])
++		f_log.append(both)
++		return
+ 	match sc:
+ 		"hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast":
+ 			_sent(sc, t, S)
+@@ -666,6 +741,51 @@ func _signature(t: int, S: SimState) -> void:
+ 
+ 
+ ## P1 fights the computer close in with no signature (Legal's item 5, 2026-12-25): from tick 20 the light tapped (one press in 6 ticks) and a heavy every 96, ki kept full as in `signature`.
++## Each tick at its own time, from two seconds before the take, so what is still sounding from before is the game's own.
++func _pace(t: int) -> void:
++	if t < f_sound - 120:
++		f_t0 = 0
++		return
++	if f_t0 == 0:
++		if f_ear == null:
++			f_ear = AudioEffectCapture.new()
++			f_ear.buffer_length = 4.0
++			AudioServer.add_bus_effect(0, f_ear)
++			AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), true)
++			Engine.max_fps = 500
++		f_t0 = Time.get_ticks_usec()
++		f_tk = t
++		f_late = 0.0
++		f_heard = PackedVector2Array()
++	var due: int = f_t0 + int(float(t - f_tk) * 1000000.0 / 60.0)
++	f_late = maxf(f_late, float(Time.get_ticks_usec() - due) / 1000.0)
++	while Time.get_ticks_usec() < due:
++		await process_frame
++	var k: int = f_ear.get_frames_available()
++	var got: PackedVector2Array = f_ear.get_buffer(k) if k > 0 else PackedVector2Array()
++	if t > f_sound:
++		f_heard.append_array(got)
++
++
++func _heard(sc: String, seed: int) -> void:
++	var by := PackedByteArray()
++	by.resize(f_heard.size() * 4)
++	var peak: float = 0.0
++	for q in range(f_heard.size()):
++		peak = maxf(peak, maxf(absf(f_heard[q].x), absf(f_heard[q].y)))
++		by.encode_s16(q * 4, int(clampf(f_heard[q].x, -1.0, 1.0) * 32767.0))
++		by.encode_s16(q * 4 + 2, int(clampf(f_heard[q].y, -1.0, 1.0) * 32767.0))
++	var w := AudioStreamWAV.new()
++	w.format = AudioStreamWAV.FORMAT_16_BITS
++	w.stereo = true
++	w.mix_rate = int(AudioServer.get_mix_rate())
++	w.data = by
++	w.save_to_wav(_abs(out_dir).path_join("%s-%d.wav" % [sc, seed]))
++	var want: float = float(main.host.ticks - f_sound) / 60.0
++	print("  %s seed %d: sound %.2f s for %.2f s of play, peak %.1f dB, a tick at most %.0f ms late%s" % [sc, seed, float(f_heard.size()) / float(w.mix_rate), want, linear_to_db(maxf(peak, 1.0e-6)), f_late, "" if f_late < 40.0 and peak > 0.001 else "  VOID"])
++	f_t0 = 0
++
++
+ func _brawl(t: int, S: SimState) -> void:
+ 	_walk(S, 1800.0)
+ 	S.fighters[0].ki = 100.0
+diff --git a/tools/flash/slide_match.gd b/tools/flash/slide_match.gd
+new file mode 100644
+index 0000000..3a33539
+--- /dev/null
++++ b/tools/flash/slide_match.gd
+@@ -0,0 +1,300 @@
++extends RefCounted
++## Scratch only: the slide's film from the count's own matches (docs/director/slides-proposal.md, "The film"). The match is played by the count's pad (sim/director/tools/dbg_bowl3.gd, the same function) from its first tick, with
++## today's slide; at the tick of the chosen blow the version is put on, as the count does it. So the two of a pair are the same match up to that blow, and `mark` says so. Perf/trial-next 1e684b5b1 with the thirteenth probe and Orb's switches.
++const BH: float = 75.0
++const HABITS: Array = ["rest", "toward", "aims"]
++const AFTER: int = 130   # ticks played on after the body lies still
++const SlideSight = preload("res://sim/director/tools/slide_sight.gd")   # what counts as in the picture: the count's own rule
++## a clip -> planet, start, seed, two players, the tick of its blow, and what the count read for today's slide and for 35 within 15: [bh up, first down, slid]
++const CLIPS: Dictionary = {
++	"open": {"planet": 5, "touch": 2, "seed": 2210477, "two": false, "at": 576, "today": [3.71, 8.36, 4.36], "long": [3.71, 6.69, 6.55], "play": [3.71, 6.69, 6.55]},
++	"house": {"planet": 5, "touch": 2, "seed": 2210477, "two": false, "at": 1797, "today": [2.83, 5.32, 6.11], "long": [2.83, 4.08, 8.81], "play": [2.83, 4.08, 8.81]},
++	"tower": {"planet": 7, "touch": 1, "seed": 2210477, "two": true, "at": 1517, "today": [5.83, 6.26, 4.54], "long": [5.83, 4.88, 5.93]},
++	"tower9": {"planet": 9, "touch": 1, "seed": 2210477, "two": true, "at": 3371, "today": [3.97, 7.77, 1.84], "long": [3.97, 7.34, 6.00]},   # the reserve for "tower"
++	"behind": {"planet": 7, "touch": 2, "seed": 2210477, "two": false, "at": 656, "today": [2.60, 7.77, 4.71], "long": [2.60, 5.87, 8.30]},   # an enemy winds up on the player's other side while the body slides
++	"big": {"planet": 4, "touch": 3, "seed": 1017191, "two": true, "at": 5229, "today": [4.70, 8.83, 5.10], "long": [4.70, 6.46, 5.97]},
++}
++var clip: String = ""
++var version: String = "today"   # today, long (35 within 15 with the roll), play (the same, the player presses on)
++var c: Dictionary = {}
++var at: int = -1          # the blow, once it's there
++var blow: int = -1
++var host_tick: int = -1   # the host's own count then: what --skip is told in
++var side: float = 0.0
++var said: Array = []
++var body = null
++var seat: int = 0         # whose blow it is
++var good: bool = false    # it stood and slid as the count says
++var _n: int = 0           # steps so far: the count's own t
++var _pads: Array = []
++var _x0: float = 0.0
++var _up: float = 0.0
++var _touch = null
++var _lx: float = 0.0
++var _end: int = -1
++var twin: bool = false     # --f-twin: the count's bare match is played beside the game's, up to the blow, and the first tick they part is said
++var _lies := PackedFloat64Array([0.0, 0.0, 0.0])   # where the body is, or was last
++var _rest: Array = []      # ... and, once it has stopped, that place on the planet
++var _S2: SimState = null
++var _pads2: Array = []
++var _same: int = 0
++var _setup: Dictionary = {}
++var _seen: Array = []      # from the blow on, a row a tick: [tick, the body whole in the picture, it flies or slides, {who winds up: [bh across from the thrower towards the body, in the picture]}, the thrower whole]
++
++
++func start(p_clip: String, p_version: String) -> Dictionary:
++	clip = p_clip
++	version = p_version
++	c = CLIPS[clip]
++	for _s in range(2):
++		_pads.append({"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0, "fin": []})
++	DirFinish.force = 1
++	DirHorde.setChargeForce(1)
++	DirBeamMove.setStrikeForce(1)
++	DirInterrupt.data().target.enabled = true
++	DirFinish.cfg().line.slide.enabled = true
++	DirFinish.cfg().line.slide.set = "near"
++	WorldContact.rollSeen = true
++	_put(false)
++	_setup = {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "planet": c.planet, "planetSize": "big", "planetGen": 3, "touch": c.touch}
++	return _setup.duplicate(true)
++
++
++## The count's settings for its versions "as it is" and "35, 15, roll" (dbg_bowl3's _try).
++func _put(long: bool) -> void:
++	SimBodyHit.sentWeight = 0.0
++	SimBodyHit.sentTimes = 3.0 if long else 0.0
++	SimMeet.sentMass = 0.0
++	DirFinish.cfg().line.slide.sets.near.withinBh = 15.0
++	DirFinish.steepHigh = 35.0 if long else 0.0
++	DirFinish.bigShare = 0.8 if long else 1.0
++	DirFinish.asBig = -1
++	DirFinish.steepFades = long
++	DirFinish.ownSideForTests = false
++	WorldContact.rollSin2 = pow(sin(deg_to_rad(40.0)), 2.0) if long else 0.0
++	WorldContact.rolls.clear()
++
++
++func done(_t: int) -> bool:
++	return (_end >= 0 and _n > _end + AFTER) or (blow >= 0 and _n > blow + 460) or (blow < 0 and _n > int(c.at) + 30)
++
++
++## Every fighter's place and health, as one number.
++func mark(S: SimState) -> int:
++	var p: Array = []
++	for f in S.fighters:
++		p.append([snappedf(f.x, 0.001), snappedf(f.y, 0.001), snappedf(f.hp, 0.001), f.out])
++	return hash(str(p))
++
++
++## The two seats' inputs for the next step.
++func step(S: SimState, _t: int) -> Array:
++	if _n == 0:
++		said.append("starts at tick %d of the match (0 wanted), planet %d, %s, generation %d" % [S.tick, int(S.frame.seed) if S.frame != null else -1, WorldPlanetSize.nameOfCols(S.planetNC), S.planetGen])
++	if twin:
++		_beside(S)
++	_watch(S)
++	var ins: Array = []
++	for s in range(2):
++		var P = S.fighters[s]
++		if P.out:
++			ins.append(null)
++			continue
++		if blow < 0 or version == "play":
++			ins.append(_pad(S, s, _pads[s], _n))
++			P.ki = maxf(P.ki, 60.0)
++		else:
++			ins.append(SimIntent.new())
++		P.hp = P.maxhp
++	_n += 1
++	return ins
++
++
++## The count's bare match, made and stepped as dbg_bowl3 does it, against the game's: looked at every 30 ticks.
++func _beside(S: SimState) -> void:
++	if blow >= 0 or _same < 0:
++		return
++	if _S2 == null:
++		_S2 = SimCore.createSim()
++		SimCore.newMatch(_S2, int(c.seed), {"p1": false, "p2": not c.two}, _setup.duplicate(true))
++		for _s in range(2):
++			_pads2.append({"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0, "fin": []})
++	if _n % 30 == 0:
++		if str(SimHash.stateHash(S)) != str(SimHash.stateHash(_S2)):
++			said.append("NOT THE COUNT'S MATCH from between tick %d and %d on: %s and %s" % [_same, _S2.tick, str(SimHash.stateHash(S)), str(SimHash.stateHash(_S2))])
++			for q in range(mini(S.fighters.size(), _S2.fighters.size())):
++				var a = S.fighters[q]
++				var b = _S2.fighters[q]
++				if [a.x, a.y, a.hp, a.ki, a.state, a.out] != [b.x, b.y, b.hp, b.ki, b.state, b.out]:
++					said.append("  slot %d: %s, %s" % [q, str([a.x, a.y, a.hp, a.ki, a.state, a.out]), str([b.x, b.y, b.hp, b.ki, b.state, b.out])])
++			_same = -1
++			return
++		_same = _S2.tick
++	var ins: Array = []
++	for s in range(2):
++		var P = _S2.fighters[s]
++		if P.out:
++			ins.append(null)
++			continue
++		ins.append(_pad(_S2, s, _pads2[s], _n))
++		P.hp = P.maxhp
++		P.ki = maxf(P.ki, 60.0)
++	SimCore.step(_S2, [ins[0], ins[1], null, null, null])
++	_S2.out.fx.clear()
++	_S2.out.feed.clear()
++
++
++## A finish's own cue, from the step just made. The chosen one: the version goes on now, before the next step.
++func landed(S: SimState, t: int, e) -> void:
++	if blow >= 0 or S.tick != int(c.at) or float(e.amount) <= 0.0:
++		return
++	at = S.tick
++	blow = _n
++	host_tick = t
++	body = S.fighters[int(e.actor)]
++	seat = int(e.attacker)
++	side = float(e.face)
++	_x0 = body.x
++	_lx = body.x
++	_up = DirFinish.height(S, body) / BH
++	if twin:
++		said.append("the count's own match beside it: the same up to tick %d" % _same)
++	said.append("the blow at tick %d (the game's own count %d): %s, a %s, %.2f bh up, seat %d, mark %d" % [S.tick, t, String(e.text), String(SimHorde.KINDS[body.hd.kind]), _up, seat, mark(S)])
++	_put(version != "today")
++
++
++## Each tick after the camera has read it (SimHost.drained): is the body whole in the game's own picture, and who winds up at a player, where and seen or not. Reads only.
++func look(S: SimState, fr) -> void:
++	if body == null or fr == null or (not _seen.is_empty() and int(_seen[-1][0]) == S.tick):
++		return
++	var P = S.fighters[seat]
++	var foes: Dictionary = {}
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var f = S.fighters[k]
++		if f.out or f == body or f.hd == null or f.hd.phase != 3:
++			continue
++		var seen: bool = false
++		for i in range(2):
++			seen = seen or (fr.shows(i) and DrawnPlace.shown(fr, i, DrawnPlace.at(fr, i, f.x, f.y, float(f.z), CamParams.CHEST)))
++		foes[k] = [SimWrap.sdx(P.x, f.x) * side / BH, seen]
++	var at_p := PackedFloat64Array([P.x, P.y, float(P.z)])
++	var goes: bool = _rest.is_empty() and (_seen.is_empty() or not body.out and DirFinish.sent(body))
++	if goes:
++		_lies = PackedFloat64Array([body.x, body.y, float(body.z)])
++	elif _rest.is_empty():
++		_rest = [SlideSight._planet_of(SlideSight._frame_now(S), _lies[0], _lies[2])]   # from here on its place on the planet: the slot is somebody else's soon, and the line can turn
++	else:
++		var q: Vector2 = SlideSight._line_now(S, _rest[0])
++		_lies = PackedFloat64Array([q.x, _lies[1], q.y])
++	_seen.append([S.tick, SlideSight._shown(fr, _lies, SlideSight.LIES)[0], goes, foes, SlideSight._shown(fr, at_p, SlideSight.STANDS)[0]])
++
++
++## What look() saw, in a few lines: the body's stop, and each wind-up, by ticks after the blow.
++func told() -> Array:
++	var l: Array = []
++	if _seen.is_empty():
++		return ["the picture: not read"]
++	var t0: int = int(_seen[0][0])
++	var stop: int = -1
++	for r in _seen:
++		if stop < 0 and not r[2]:
++			stop = int(r[0])
++	var about: Array = _seen.filter(func(r): return stop >= 0 and absi(int(r[0]) - stop) <= 15)
++	l.append("the picture: the body stops %d ticks after the blow, whole in the picture on %d of the %d ticks about its stop; the thrower whole on %d of %d ticks" % [stop - t0, about.filter(func(r): return r[1]).size(), about.size(),
++			_seen.filter(func(r): return r[4]).size(), _seen.size()])
++	var foes: Dictionary = {}
++	for r in _seen:
++		for k in r[3]:
++			var q: Array = foes.get(k, [])
++			if q.is_empty() or int(q[-1][1]) < int(r[0]) - 1:
++				q.append([int(r[0]), int(r[0]), float(r[3][k][0]), 0])
++			q[-1][1] = int(r[0])
++			q[-1][3] += 1 if r[3][k][1] else 0
++			foes[k] = q
++	for k in foes:
++		for q in foes[k]:
++			l.append("the picture: slot %d winds up from %d to %d ticks after the blow, %.1f bh %s the thrower, in the picture on %d of %d ticks" % [k, q[0] - t0, q[1] - t0, absf(q[2]), "behind" if q[2] < 0.0 else "ahead of", q[3], q[1] - q[0] + 1])
++	var line: String = ""
++	for n in range(0, _seen.size(), 3):
++		line += "#" if _seen[n][1] else "."
++	l.append("the picture: the body, every third tick from the blow on (# whole): %s" % line)
++	return l
++
++
++func _watch(S: SimState) -> void:
++	if body == null or _end >= 0:
++		return
++	if body.out or not DirFinish.sent(body):
++		_end = _n
++		var near: float = SimWrap.sdx(_x0, _lx if _touch == null else _touch) * side / BH
++		var far: float = SimWrap.sdx(_touch, _lx) * side / BH if _touch != null else 0.0
++		var w: Array = c[version]
++		good = absf(_up - float(w[0])) < 0.006 and absf(near - float(w[1])) < 0.006 and absf(far - float(w[2])) < 0.006
++		said.append("%s: first down %.2f bh on, slid %.2f, %s, still %.2f s after the blow; the count: %.2f up, %.2f, %.2f" % ["AS COUNTED" if good else "NOT THE COUNTED THROW", near, far, "rolled" if (WorldContact.rolls.get(body, []) as Array).size() > 3 else "no roll", float(_end - blow) / 60.0, w[0], w[1], w[2]])
++		return
++	_lx = body.x
++	if _touch == null and body.jContacts > 0 and body.state == "launched":
++		_touch = body.slideX0
++
++
++## A pad: it flies at its target, taps X and Y until the body breaks, carries it `want` blows, then B with its habit's stick (held for a level
++## now and then). The habit changes with each body.
++func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[s]
++	if A.out or A.hd.phase == 7:
++		return i
++	var k: int = S.horde.mark[s]
++	var M = S.fighters[k]
++	if M.out or M.hd.kind == 0:
++		return i
++	var dx: float = SimWrap.sdx(A.x, M.x)
++	var dy: float = M.y - A.y
++	var d: float = SimDetMath.hypot(dx, dy)
++	if p.hold > 0:   # a held B
++		p.hold -= 1
++		i.sigHeld = p.hold > 0
++		if p.said == "toward":
++			p.stick.x = 1.0 if dx >= 0.0 else -1.0   # it stays toward the enemy, whichever side they're on by now
++		i.mx = p.stick.x
++		i.my = p.stick.y
++		return i
++	if d > 2.0 * BH:
++		i.mx = clampf(dx / maxf(d, 1.0), -1.0, 1.0)
++		i.my = clampf(dy / maxf(d, 1.0), -1.0, 1.0)
++	if A.hd.at != 0 or t % 7 != s:
++		return i
++	if not DirHorde.broken(M):
++		p.n = 0
++		if d < 4.0 * BH:
++			i.light = (t / 7) % 3 != 0
++			i.heavy = not i.light
++		return i
++	if p.last != k * 100000 + S.horde.felled:
++		p.last = k * 100000 + S.horde.felled
++		p.n = 0
++		var q: float = SimRng.keyed(int(S.game.seed), "pad", t * 2 + s)
++		p.want = int(q * 4.0)
++		p.habit = HABITS[int(q * 977.0) % 3]
++	if not DirHorde.jugOk(M) or d > 4.0 * BH:
++		return i
++	if p.n < p.want and not DirHorde._onGround(M):
++		p.n += 1
++		i.light = true
++		return i
++	var fw: float = 1.0 if dx >= 0.0 else -1.0
++	match String(p.habit):
++		"toward":
++			p.stick = Vector2(fw, 0.0)
++		"aims":
++			p.stick = [Vector2(0.0, 1.0), Vector2(fw, 1.0), Vector2(fw, -1.0), Vector2(0.0, -1.0), Vector2(fw, 0.0)][(t / 7) % 5]
++		_:
++			p.stick = Vector2.ZERO
++	p.said = p.habit   # (the habit at the press: the partner's kill can change the next one while this blow still flies)
++	i.sig = true
++	i.sigHeld = true
++	p.hold = [2, 2, 14, 32][(t / 35) % 4]
++	p.fin = [S.tick + 1, d, p.hold]   # (the step that reads it moves the tick on first)
++	i.mx = p.stick.x
++	i.my = p.stick.y
++	return i
