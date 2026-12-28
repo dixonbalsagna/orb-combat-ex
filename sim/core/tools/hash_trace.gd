@@ -11,6 +11,8 @@ extends SceneTree
 ##   pile   two-seat Pile-On on the default world (both seats played by the computer)
 ##   trial  a duel with Orb's trial switches all on (net/tools/trial.gd's SETUP and its forced switches); last, as it changes the
 ##          loaded data for the rest of the process
+## Reading a parked change that is off, with and without it: compare duel, lan, vs2 and pile. A park that adds a trial row always changes "trial" (that case
+## plays with the row on: its data hash, then its states), so there the whole digest differs; --cases=duel,lan,vs2,pile gives digests that should be equal.
 ## A Pile-On key the setup doesn't name is set false for the duels (a setup without "horde" is a Pile-On where horde.json is on).
 ## Lines: "TRACE <case> <tick> <hash>"; before each match "TRACE-CASE <case> data <the replay's data hash> setup <keys>"; at the
 ## end "HASH TRACE: <cases> cases, <lines> lines, digest <hash of every TRACE line>". The digest is what two machines compare; the
