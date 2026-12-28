@@ -809,9 +809,10 @@ static func height(S: SimState, M) -> float:
 	return maxf(0.0, M.y - SimJuggle._surface(S, M.x, M.y, M.z))
 
 
-## Low: lying on the ground, or under line.low.underBh of it.
+## Low: lying on the ground in its juggle, or under line.low.underBh of what's under it. With no juggle, the height alone says it: the rule for a broken body
+## (DirHorde._onGround) takes any enemy who isn't broken yet for one lying down, flying or not.
 static func low(S: SimState, M) -> bool:
-	return DirHorde._onGround(M) or height(S, M) < float(cfg().line.low.underBh) * DirBands.BH
+	return (M.jug != null and DirHorde._onGround(M)) or height(S, M) < float(cfg().line.low.underBh) * DirBands.BH
 
 
 static func _draw(S: SimState, s: int, at: int) -> float:

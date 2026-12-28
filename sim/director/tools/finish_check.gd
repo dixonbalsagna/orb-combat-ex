@@ -883,6 +883,18 @@ func _pointRow() -> void:
 		if a2 != b2 or int(a2.at) < 0:
 			differ.append(w[0])
 	_ok(differ.is_empty(), "from a snapshot between the throw and the blow, the same five ways %s" % str(differ))
+	# an enemy who isn't broken yet is low by height alone: from 1.5 bh up a break has the way's own line and speed, and under 1 bh the ground's
+	var slow: Array = DirFinish.cfg().line.low.speed
+	var asLow: Array = []
+	for lvl in [1, 2, 3]:
+		for h in [0.5, 1.5, 4.0, 9.0]:
+			for w in [["toward", 1.0, 0.0], ["past", -1.0, 0.0], ["downAway", 1.0, -1.0]]:
+				var r: Dictionary = _charged(soil, float(h), 1.0, 2.0, 100 + lvl, "B", lvl, float(w[1]), float(w[2]))
+				var fast: bool = absf(float(r.vx)) > 1.25 * float(slow[lvl]) * WorldSlide.launchTravel(1.0, 0.0)   # (a low body's speed along the ground is about half of across's)
+				var steep: float = rad_to_deg(atan2(-float(r.vy) - 1000.0 / 60.0, absf(float(r.vx))))   # as it flies: 34 to 44 for down and away, 15 for the low line
+				if r.at < 0 or not (r.plan in DirFinish.PIECES) and (fast if h < 1.0 else (steep < 28.0 if w[0] == "downAway" else not fast)):
+					asLow.append([w[0], lvl, h, r.at, snappedf(float(r.vx), 1.0), snappedf(steep, 1.0)])
+	_ok(asLow.is_empty(), "36 charged breaks of an enemy who isn't broken yet, three levels, four heights, toward, past and down and away: only under 1 bh up do they go as a low one, at the ground's speed %s" % str(asLow.slice(0, 5)))
 	# the spike of a break is final, as any slam is
 	var end: Dictionary = _charged(soil, 3.0, 1.0, 2.0, 95, "B", 2, 0.0, -1.0, 200)
 	_ok(end.slam and end.down, "a break slammed straight down is down for good (slammed %s, down %s)" % [str(end.slam), str(end.down)])
@@ -1105,29 +1117,41 @@ func _slideRow() -> void:
 			_ok(bad.size() >= 12 and rolls > 0, "negative control: with it off %d of 23 miss, %d roll or bounce" % [bad.size(), rolls])
 		else:
 			_ok(bad.is_empty(), "%s: 23 finishes toward, 7 heights: down within 4 bh of where they were hit, or on the steepest line there is (%.0f degrees), slid flat to their length, no roll, and the cue says the side, the length and 8 ticks or more at the blow: %d wrong %s" % [set_, -float(c.toDeg), bad.size(), str(bad.slice(0, 5))])
-	var differ: Array = got.keys().filter(func(k): return k.begins_with("film ") and not k.begins_with("film 3") and got[k] != got[k.replace("film ", "near ")])
-	_ok(differ.is_empty(), "film's other three blows are near's to the bit %s" % str(differ))
+	var differ: Array = got.keys().filter(func(k): return k.begins_with("film ") and not k.begins_with("film 3") and (k.ends_with(" 0.0") or k.ends_with(" 0.5")) and got[k] != got[k.replace("film ", "near ")])
+	_ok(differ.is_empty(), "film's other blows are near's to the bit at an enemy lying or half a body height up, where near's limit from the striker cuts nothing %s" % str(differ))
 	# up and down slopes, both ways, at places round the planet: the length holds where nothing stops the slide
 	c.enabled = true
 	c.set = "near"
 	var n: int = 0
 	var miss: Array = []
-	for q in range(24):
+	var said: Array = []
+	var noHouse := func(S: SimState) -> void:
+		DirHorde._ts(S.fighters[0], DirHorde.T_ROOF, S.tick + 1)   # (no building this once: the finish is across, whatever stands further on)
+	S0 = _scene(0.0, 3.0)   # (the planet as the scenes have it: a finish may have turned it since)
+	var places: Array = []
+	for q in range(60):
 		var x: float = SimWrap.wrap(soil + float(q + 1) * 1310.0)
 		var face: float = 1.0 if q % 2 == 0 else -1.0
-		var ok_: bool = true
+		var ok_: bool = places.size() < 14
 		for k in range(-2, 40):   # dry, and nowhere steeper than 25 degrees on the way
 			var xa: float = SimWrap.wrap(x + face * float(k) * 0.5 * BH)
 			ok_ = ok_ and not WorldTerrain.seaAt(S0, xa) and absf(WorldContact._gslope(S0, xa)) < 0.47 and WorldWater.surfaceAt(S0, xa) < WorldTerrain.groundY(S0, xa)
-		if not ok_:
-			continue
-		var r: Dictionary = _slid(x, 1.5, 1 + q % 3, face)
+		for b in S0.buildings:   # and no building on it, or close beside it
+			var d: float = SimWrap.sdx(x, b.x) * face
+			ok_ = ok_ and not (b.alive and d > -2.0 * BH - b.w and d < 20.0 * BH + b.w and absf(b.z) < 0.5 * b.d + 2.0 * BH)
+		if ok_:
+			places.append([q, x, face])
+	for at in places:
+		var q: int = at[0]
+		var r: Dictionary = _slid(float(at[1]), 1.5, 1 + q % 3, float(at[2]), 2.0, noHouse)
 		if not r.has("touch") or r.lips > 0:
 			continue   # (over a crest it flies a little: the length isn't the rule's there)
 		n += 1
 		var want: float = minf(float(c.sets.near.bh[1 + q % 3]), float(c.sets.near.withinBh) - (float(r.stood) - float(r.far)))
-		if absf(float(r.far) - want) > maxf(1.0, 0.15 * want):
-			miss.append([q, snappedf(r.far, 0.1), snappedf(want, 0.1)])
+		said.append("%d %s %.1f + %.1f of %.1f" % [q, r.way, r.near, r.far, want])
+		if r.way != "across" or absf(float(r.far) - want) > maxf(1.0, 0.15 * want):
+			miss.append([q, r.way, snappedf(r.far, 0.1), snappedf(want, 0.1)])
+	print("      up and down slopes, the place, to the touch + the slide, of the length meant: %s" % "; ".join(said))
 	_ok(n >= 5 and miss.size() * 10 <= n, "on ground that rises and falls, %d places both ways: the length within 15 in 100, %d not %s" % [n, miss.size(), str(miss.slice(0, 4))])
 	# a crater in the way
 	var hole := func(S: SimState) -> void:
@@ -1176,6 +1200,7 @@ func _slideRow() -> void:
 	_ok(a3.word > 0 and a3.stopped > a3.asked and a3.went >= a3.stopped and a3.went <= a3.stopped + 2 and a3.said > 0 and b3.went - b3.asked >= 10 and b3.went - b3.asked <= 12 and b3.stopped > b3.went and w3[2].word == 0,
 		"a tip asked for under the slide waits until it has stopped, turnTicks at most (10 here), and is then asked again; with it off it doesn't wait: %s" % str(w3))
 	# over a roof or the water: across as it is
+	S0 = _scene(0.0, 3.0)   # (the tips above turned the planet: its roofs aren't where the scenes have them)
 	var roof: float = _roofX(S0)
 	var above: Array = []
 	for q in [["roof", roof, _roofZ], ["water", _seaX(S0), 0.0]]:
@@ -1188,7 +1213,7 @@ func _slideRow() -> void:
 				c.enabled = on_
 				var p: Dictionary = DirFinish._plan(S, S.fighters[0], S.fighters[_body(S)], DirFinish.ACROSS, false, 0, 2, S.tick, 1.0)
 				two.append([p.plan.ux, p.plan.uy, p.v, p.slide])
-			if two[0] != two[1]:
+			if two[0] != two[1] or DirFinish.overGround(S, S.fighters[_body(S)]):
 				above.append([q[0], h, two])
 	_ok(above.is_empty(), "over a roof and over the water, two heights each: across's own line and speed, the same with it on %s" % str(above))
 	# with the stick's height: level is the same to the bit; a little up, a flatter line that still slides; too high, it flies where the stick points
