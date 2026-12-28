@@ -1227,11 +1227,14 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 			SimDir.arrive(S, f, dt)   # Encounter's arrival: the dash eases into striking distance, never through it (bands.arrive, off)
 			if S.wayOverOn:
 				wallTurn(S, f, i, hm, pvx, pvy, dt)   # a flight or a dash that comes to a wall turns up it
+			var wx: float = f.vx   # the sideways speed this step takes: his own, or what the walk's climb allows
+			if S.walkOn:
+				wx = SimWalk.sideways(S, f, i, dt)   # on foot, a steep hillside is walked no faster than it may be climbed (sim/core/walk.gd, off)
 			if S.wellOn:   # the well's draw (sim/core/well.gd): its own movement, not his speed, so it leaves nothing behind on the tick his stick moves
-				f.x = SimWrap.wrap(f.x + (f.vx + SimWell.drawX(S, f)) * dt)
+				f.x = SimWrap.wrap(f.x + (wx + SimWell.drawX(S, f)) * dt)
 				f.y += (f.vy + SimWell.drawY(S, f)) * dt
 			else:
-				f.x = SimWrap.wrap(f.x + f.vx * dt)
+				f.x = SimWrap.wrap(f.x + wx * dt)
 				f.y += f.vy * dt
 			var g: float = floorFor(S, f, f.x, f.z, y0, x0, z0)   # at his depth (the plane's when depth is off); with the floor on, the floor of the water he is over
 			if f.y < g:

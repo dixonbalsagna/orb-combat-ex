@@ -1,0 +1,14 @@
+{
+  "_note": "A fighter on their feet never climbs more than so much a tick, or their own stride if that is longer (Game Design, docs/design/rulings-2026-12-22.md section 14; sim/core/walk.gd; docs/architecture/walk-climb.md). Walking and running only: a lunge, a brawl's drift, a dash, a send, a skid and a take-off keep their speeds, and the stick up flies off at once.",
+  "schema": "fight.walk/1",
+  "enabled": false,
+  "_enabled": "the one switch. SimCore.newMatch copies it into S.walkOn unless the match's setup has its own \"walk\". Off: nothing is called and a match is the same to the bit. On, it re-records test matches",
+  "maxClimb": 7.5,
+  "_maxClimb": "units a tick a walker may climb (Game Design): the rise limit water already has",
+  "freeSlope": 1,
+  "_freeSlope": "rise over run at or under which a walker is never slowed, however fast (Game Design, 28 December: 1, so 45 degrees or less slows nobody at any tier). The limit is maxClimb, or this many times the walker's stride if that is more. 0: maxClimb alone, which slows a tier-4 walker (9.3 a tick) from 39 degrees",
+  "onFootWithin": 37.5,
+  "_onFootWithin": "feet at most this far over the floor is on foot (half a body): walking downhill leaves them a little in the air",
+  "liftAbove": 0.35,
+  "_liftAbove": "the stick up past this (of 1) is flying off: no limit. Under it a tilted walking stick is still a walk"
+}

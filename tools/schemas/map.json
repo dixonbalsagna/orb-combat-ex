@@ -1042,6 +1042,10 @@
     {
       "match": "data/fight/skid.json",
       "schema": "fight-skid.schema.json"
+    },
+    {
+      "match": "data/fight/walk.json",
+      "schema": "fight-walk.schema.json"
     }
   ]
 }

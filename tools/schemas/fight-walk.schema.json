@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-walk",
+  "title": "fight-walk (schema \"fight.walk/1\")",
+  "description": "data/fight/walk.json: the switch and numbers of the walk's climb limit (docs/architecture/walk-climb.md). Policy: closed; a key starting with _ is a comment.",
+  "type": "object",
+  "required": ["schema", "enabled", "maxClimb", "freeSlope", "onFootWithin", "liftAbove"],
+  "properties": {
+    "schema": { "const": "fight.walk/1" },
+    "enabled": { "type": "boolean" },
+    "maxClimb": { "type": "number", "exclusiveMinimum": 0, "maximum": 75 },
+    "freeSlope": { "type": "number", "minimum": 0, "maximum": 10 },
+    "onFootWithin": { "type": "number", "minimum": 0, "maximum": 150 },
+    "liftAbove": { "type": "number", "minimum": 0, "maximum": 1 }
+  },
+  "additionalProperties": false,
+  "patternProperties": { "^_": true }
+}

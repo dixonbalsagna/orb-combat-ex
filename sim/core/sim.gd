@@ -306,6 +306,7 @@ static func _mSetupsA(J: MatchJob) -> void:
 	S.beamSegOn = setup.get("beamSeg", SimBeamSeg.defaultOn()) == true   # the beam stream: on with the beam trial, or by the data's switch (data/fight/beamseg.json), or the setup's own for this match
 	SimPower.setup(S, setup)   # one energy model: the data's switch (data/fight/power.json), or the setup's "power"; "flatOut" tries another base, "travel" another factor along the line
 	S.kickOn = setup.get("kick", SimKick.enabled()) == true   # the kick and the coin turn: the data's switch (data/fight/kick.json), or the setup's
+	S.walkOn = setup.get("walk", SimWalk.enabled()) == true   # the walk's climb limit: the data's switch (data/fight/walk.json), or the setup's own for this match
 	S.wellOn = setup.get("well", SimWell.enabled()) == true   # the gravity well: the data's switch (data/fight/well.json), or the setup's; "wellDraw" the draw's arm
 	SimWell.setup(S, setup)
 	SimKick.setup(S, setup)

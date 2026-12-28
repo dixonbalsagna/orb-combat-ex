@@ -1076,6 +1076,15 @@
       "path": ["holdSooner", "enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "walk_climb",
+      "what": "Walking or running up a very steep hillside is slow: a fighter on foot climbs only so fast, about half speed on a 63 degree slope. Nothing changes dashing, flying, attacking or being thrown, and pushing up flies off at once.",
+      "owner": "Simulation (Game Design, docs/design/rulings-2026-12-22.md section 14; docs/architecture/walk-climb.md)",
+      "file": "data/fight/walk.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
     }
   ]
 }

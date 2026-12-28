@@ -279,6 +279,8 @@ static func dataHash(setup: Dictionary = {}) -> String:
 		h.text(SimHorde.dataHash())
 	if setup.get("kick", SimKick.enabled()) == true:   # the kick and the coin turn: data/fight/kick.json, only for a match with them on
 		h.text(SimKick.dataHash())
+	if setup.get("walk", SimWalk.enabled()) == true:   # the walk's climb limit: data/fight/walk.json, only for a match with it on
+		h.text(SimWalk.dataHash())
 	if setup.get("well", SimWell.enabled()) == true:   # the gravity well: data/fight/well.json, only for a match with it on
 		h.text(SimWell.dataHash())
 		if setup.get("power", SimPower.enabled()) != true:

@@ -672,6 +672,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skid_check.gd'
       - name: Skid check, negative control (no let-go edge, no get-up and no fall)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skid_check.gd -- --negative-control'
+      - name: Walk climb check (on foot at most 7.5 a tick or the stride; up to 45 degrees unchanged; out of craters on foot, dashing and flying; two runs)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walk_check.gd'
+      - name: Walk climb check, negative control (the limit left off for the climb row, and far too strict for the crater row)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walk_check.gd -- --negative-control'
       - name: 'Flee (behind its switch: a fighter who keeps running is followed and worn down; about 2.5 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/flee_check.gd'
       - name: 'Flee brink (behind its switch: the runner is caught at the brink, F6 and F7; under 1 min)'

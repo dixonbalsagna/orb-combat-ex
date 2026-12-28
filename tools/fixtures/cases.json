@@ -321557,6 +321557,67 @@
         "rule": "required",
         "pointer": "/holdSooner"
       }
+    },
+    {
+      "id": "fight-walk-valid",
+      "schema": "fight-walk.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/walk.json",
+          "set": {
+            "/schema": "fight.walk/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-walk-key-required-enabled",
+      "schema": "fight-walk.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/walk.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-walk-climb-not-positive",
+      "schema": "fight-walk.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/walk.json",
+          "set": {
+            "/maxClimb": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/maxClimb"
+      }
+    },
+    {
+      "id": "fight-walk-lift-over-one",
+      "schema": "fight-walk.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/walk.json",
+          "set": {
+            "/liftAbove": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/liftAbove"
+      }
     }
   ],
   "text": [

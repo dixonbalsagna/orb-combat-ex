@@ -117,6 +117,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				DirHands.setForce(v)   # hands off a skidding body that holds LT (data/director/interrupts.json handsOff; Encounter's DirHands): duels, co-op's fights and the computer; Pile-On is left out of it (DirHands.on)
 			"charge_last_step":
 				_interruptKey(id, ["brawl", "chargeClose"], "lastStep", on)   # a charge let go whose last step falls short takes one more tick (data/director/interrupts.json brawl.chargeClose.lastStep; Encounter's DirBrawl): duels and Pile-On alike
+			"walk_climb":
+				SimWalk.setForce(v)   # the walk's climb limit (data/fight/walk.json; sim/core/walk.gd): every match, duels and Pile-On alike
 			"plain_fight":
 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
 			"crater_cut_only":

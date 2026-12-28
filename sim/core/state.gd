@@ -105,6 +105,7 @@ var fallOn: bool = false              # GB-019's flight slots (SimHorde.carry): 
 var kickOn: bool = false              # the kick and the coin turn (sim/core/kick.gd): data/fight/kick.json's switch, or the setup's "kick"
 var kickInstant: float = 0.8          # ... its share of top speed on the first tick: the data's, or the setup's "instant"
 var kickClimb: int = 8                # ... and its ticks to top speed: the data's, or the setup's "climbTicks"
+var walkOn: bool = false              # the walk's climb limit (sim/core/walk.gd): data/fight/walk.json's switch, or the setup's "walk"; off
 var wellOn: bool = false              # the gravity well (sim/core/well.gd): data/fight/well.json's switch, or the setup's "well"
 var wellDraw: int = 1                 # ... the draw's arm (SimWell.DRAW_*: 0 off, 1 rest, 2 capped): the data's draw.mode, or the setup's "wellDraw"
 var brakeOn: bool = false             # the air brake (sim/core/brake.gd): data/fight/brake.json's switch, or the setup's "brake"; off
