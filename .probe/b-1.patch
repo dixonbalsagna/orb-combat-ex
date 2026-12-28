@@ -1,0 +1,357 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index f80c7ce..85cf1fc 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -75,6 +75,10 @@ jobs:
+       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+         with:
+           node-version: '24.19.0'
++      - name: "A check's setup says which planet generation it plays (players get 3)"
++        run: node qa/planet-gen-lint.mjs
++      - name: Planet generation lint self-test (the control, it fails on a setup that names none)
++        run: node qa/planet-gen-lint-selftest.mjs
+       - name: Validator self-test
+         run: node tools/validate.js --self-test
+       - name: Online add-on fetch self-test (the pin, the licence texts and what is unpacked; no network, no real zip)
+diff --git a/net/tools/desync_check.gd b/net/tools/desync_check.gd
+index 784cd1d..9748113 100644
+--- a/net/tools/desync_check.gd
++++ b/net/tools/desync_check.gd
+@@ -36,7 +36,7 @@ extends SceneTree
+ const SETUPS: Dictionary = {
+ 	"default": {},
+ 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
+-	"planet": {"planet": 7, "touch": 3},
++	"planet": {"planet": 7, "touch": 3, "planetGen": 3},
+ 	"field": {"planet": 7, "touch": 1, "planetGen": 3, "intro": false},
+ 	"kick": {"kick": true},
+ 	"lan": NetLan.SETUP,   # the LAN 1v1 exactly as the folder plays it (the energy model on, travel 1.5)
+diff --git a/net/tools/net_straight.gd b/net/tools/net_straight.gd
+index f358b67..18b8b39 100644
+--- a/net/tools/net_straight.gd
++++ b/net/tools/net_straight.gd
+@@ -7,7 +7,7 @@ extends RefCounted
+ const SETUPS: Dictionary = {   # rollback_check.gd's
+ 	"default": {},
+ 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
+-	"planet": {"planet": 7, "touch": 3},
++	"planet": {"planet": 7, "touch": 3, "planetGen": 3},
+ 	"trial": NetTrial.SETUP,   # Orb's trial switches: the per-match ones here, the rest forced by NetTrial.apply in each process (enet_check, enet_peer)
+ }
+ 
+diff --git a/net/tools/rollback_bench.gd b/net/tools/rollback_bench.gd
+index 23cae10..83473d8 100644
+--- a/net/tools/rollback_bench.gd
++++ b/net/tools/rollback_bench.gd
+@@ -28,7 +28,7 @@ func _init() -> void:
+ 		elif a == "--quick":
+ 			configs = QUICK
+ 		elif a == "--planet":
+-			setup = {"planet": 7, "touch": 3}
++			setup = {"planet": 7, "touch": 3, "planetGen": 3}
+ 	print("Orb Combat EX rollback bench   Godot %s   %s   %d cores   seed %d   %d ticks   setup %s" % [Engine.get_version_info().string, OS.get_processor_name(), OS.get_processor_count(), seed, ticks, str(setup)])
+ 	_baseline(seed, ticks, setup)
+ 	print("")
+diff --git a/net/tools/spectator_check.gd b/net/tools/spectator_check.gd
+index 855c32b..5ced0ba 100644
+--- a/net/tools/spectator_check.gd
++++ b/net/tools/spectator_check.gd
+@@ -21,7 +21,7 @@ extends SceneTree
+ const SETUPS: Dictionary = {
+ 	"default": {},
+ 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
+-	"planet": {"planet": 7, "touch": 3},
++	"planet": {"planet": 7, "touch": 3, "planetGen": 3},
+ }
+ 
+ var failures: int = 0
+diff --git a/qa/godot/calm.gd b/qa/godot/calm.gd
+index 9fb39c2..f3c8f4d 100644
+--- a/qa/godot/calm.gd
++++ b/qa/godot/calm.gd
+@@ -54,7 +54,7 @@ func _init() -> void:
+ 		var t_match: int = Time.get_ticks_msec()
+ 		var capped := false
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, seed0 + m, {}, {"planet": 7, "touch": 3, "arena": {"cols": cols, "turn": true}})
++		SimCore.newMatch(S, seed0 + m, {}, {"planet": 7, "touch": 3, "arena": {"cols": cols, "turn": true}})   # planet-gen: a calm-turn probe; the calm turn is generation 2's only
+ 		if S.epoch != null:
+ 			r.epoch += 1
+ 		var askedAt := -1
+diff --git a/qa/planet-gen-lint-selftest.mjs b/qa/planet-gen-lint-selftest.mjs
+new file mode 100644
+index 0000000..a794f52
+--- /dev/null
++++ b/qa/planet-gen-lint-selftest.mjs
+@@ -0,0 +1,49 @@
++#!/usr/bin/env node
++// Self-test of qa/planet-gen-lint.mjs: text in, places out. Writes nothing and starts nothing.
++//   node qa/planet-gen-lint-selftest.mjs
++import { scan, WANTED } from './planet-gen-lint.mjs';
++
++let failed = 0;
++const row = (name, src, want) => {
++  const got = scan(src).map((h) => h.line);
++  const ok = JSON.stringify(got) === JSON.stringify(want);
++  if (!ok) failed++;
++  console.log(`${ok ? 'ok   ' : 'FAIL '} ${name}${ok ? '' : `: wanted lines ${JSON.stringify(want)}, got ${JSON.stringify(got)}`}`);
++};
++
++row('a setup with no generation is found', 'var s = {"planet": 7, "touch": 3}\n', [1]);
++row('one with it passes', 'var s = {"planet": 7, "planetGen": 3}\n', []);
++row('over several lines', 'var s = {"planet": 7,\n\t"touch": 3,\n\t"planetGen": 3}\n', []);
++row('a generation in a nested literal does not count', 'var s = {"planet": 7, "other": {"planetGen": 3}}\n', [1]);
++row('a generation in the next literal does not count', 'var a = {"planet": 7}\nvar b = {"planet": 7, "planetGen": 3}\n', [1]);
++row('a generation only in a comment does not count', 'var s = {"planet": 7}  # "planetGen": 3\n', [1]);
++row('planetSize is not planetGen', 'var s = {"planet": 7, "planetSize": "big"}\n', [1]);
++row('the excuse on the line', 'var s = {"planet": 7}  # planet-gen: the data default is what this tests\n', []);
++row('the excuse on the line above', '# planet-gen: through main.start_match\nvar s = {"planet": 7}\n', []);
++row('an excuse with no reason does not count', 'var s = {"planet": 7}  # planet-gen:\n', [1]);
++row('a comment that names planet is not a setup', '# {"planet": 7}\nvar s = {}\n', []);
++row('a # inside a string is not a comment', 'var t = "#"\nvar s = {"planet": 7}\n', [2]);
++row('a brace inside a string is not a brace', 'var s = {"planet": 7, "word": "}", "planetGen": 3}\n', []);
++row('a report record passes (its "gen")', 'var r = {"planet": 7, "gen": 3}\n', []);
++row('command-line options pass (text)', 'var o := {"planet": "7", "seed": "1"}\n', []);
++row('an answer list passes', 'return {"planet": [1, 2]}\n', []);
++row('a later write with no generation is found', 'func f():\n\tvar su = {}\n\tsu["planet"] = 7\n', [3]);
++row('a later write beside the generation passes', 'func f():\n\tsu["planet"] = 7\n\tsu["planetGen"] = 3\n', []);
++row('a later write over the default world passes', 'func f():\n\tvar su = WorldDefault.apply({}, 1, true)\n\tsu["planet"] = 7\n', []);
++row('the generation in another function does not count', 'func f():\n\tsu["planet"] = 7\n\nfunc g():\n\tsu["planetGen"] = 3\n', [2]);
++row('a literal merged over the default world passes', 'func f():\n\tvar how = WorldDefault.apply({}, 1, true)\n\thow.merge({"planet": 4}, true)\n', []);
++row('a literal merged over an unknown base is found', 'func f():\n\thow.merge({"planet": 4}, true)\n', [2]);
++row('a copy of a base that names the generation passes', 'const P = {"planet": 7, "planetGen": 3}\nfunc f():\n\tvar su = P.duplicate()\n\tsu["planet"] = 4\n', []);
++row('a copy of a base that names none is found', 'const P = {"intro": false}\nfunc f():\n\tvar su = P.duplicate()\n\tsu["planet"] = 4\n', [4]);
++row('a size question is not a setup', 'var c = WorldPlanetSize.colsOf({"planet": 1, "planetSize": "big"})\n', []);
++row('a read is not a write', 'if su["planet"] == 7:\n\tpass\n', []);
++row('CRLF text is read the same', 'var s = {"planet": 7}\r\n', [1]);
++
++for (const [path, want] of [['sim/world/tools/x_check.gd', true], ['render/camera/tests/y.gd', true], ['qa/godot/calm.gd', true], ['net/lan.gd', false], ['sim/core/sim.gd', false]]) {
++  const ok = WANTED.test(path) === want;
++  if (!ok) failed++;
++  console.log(`${ok ? 'ok   ' : 'FAIL '} ${path} is ${want ? '' : 'not '}read`);
++}
++
++console.log(`planet-gen-lint-selftest: ${failed} check(s) failed`);
++process.exit(failed ? 1 : 0);
+diff --git a/qa/planet-gen-lint.mjs b/qa/planet-gen-lint.mjs
+new file mode 100644
+index 0000000..ca4713e
+--- /dev/null
++++ b/qa/planet-gen-lint.mjs
+@@ -0,0 +1,177 @@
++#!/usr/bin/env node
++// Planet-generation lint. A setup that names "planet" and no "planetGen" plays the data's generation
++// (data/biomes/climate.json "gen"), not the one the game starts (data/biomes/world.json "fixed").
++// docs/qa/planet-generation-in-checks.md has the list and the reason.
++//
++//   node qa/planet-gen-lint.mjs [--root=<folder>]     exit 0: nothing found. exit 1: each place printed.
++//
++// A place passes when:
++//   - its {...} names "planetGen" itself (not only in a literal nested inside it);
++//   - its {...} is a report record: it has a "gen" key, or its "planet" value is text, a list or a dictionary;
++//   - it is a ["planet"] = write, or a literal handed to merge/merged, and the same function names planetGen,
++//     setup_of( or WorldDefault.apply( , or copies a dictionary of the same file that names planetGen;
++//   - its literal only asks a size (handed straight to colsOf);
++//   - a comment on its line, or on the line above, has `planet-gen:` followed by the reason.
++// It cannot see a setup that goes through the game (main.start_match adds the generation by itself, and
++// replaces one the caller named). Write `planet-gen: through main.start_match` there.
++import { readFileSync, readdirSync } from 'node:fs';
++import { join, relative } from 'node:path';
++import { fileURLToPath } from 'node:url';
++
++export const WANTED = /(^qa\/|^tools\/|\/tools\/|\/tests?\/|_(check|probe|read|bench|test)\.gd$)/;
++const SKIP = new Set(['.git', '.godot', '.private', 'docs', 'homework', 'node_modules', 'export', 'build', 'builds']);
++
++// `code` is the text with comments blanked; `flat` also blanks what is inside strings. Both keep every position.
++export function mask(text) {
++  const code = text.split('');
++  const flat = text.split('');
++  const notes = new Map(); // line -> comment
++  let line = 1;
++  let quote = '';
++  for (let i = 0; i < text.length; i++) {
++    const c = text[i];
++    if (c === '\n') { line++; continue; }
++    if (quote) {
++      if (c === '\\') { flat[i] = ' '; if (text[i + 1] !== '\n') flat[i + 1] = ' '; i++; continue; }
++      if (text.startsWith(quote, i)) { i += quote.length - 1; quote = ''; continue; }
++      flat[i] = ' ';
++      continue;
++    }
++    if (c === '#') {
++      let j = i;
++      while (j < text.length && text[j] !== '\n') { code[j] = ' '; flat[j] = ' '; j++; }
++      notes.set(line, text.slice(i, j));
++      i = j - 1;
++      continue;
++    }
++    if (c === '"' || c === "'") {
++      quote = text.startsWith(c.repeat(3), i) ? c.repeat(3) : c;
++      i += quote.length - 1;
++    }
++  }
++  return { code: code.join(''), flat: flat.join(''), notes };
++}
++
++// every {...} as [open, close]
++function braces(flat) {
++  const out = [];
++  const stack = [];
++  for (let i = 0; i < flat.length; i++) {
++    if (flat[i] === '{') stack.push(i);
++    else if (flat[i] === '}' && stack.length) out.push([stack.pop(), i]);
++  }
++  return out;
++}
++
++// a literal's own text, with the literals nested in it blanked
++function own(code, flat, open, close) {
++  let depth = 0;
++  let out = '';
++  for (let i = open + 1; i < close; i++) {
++    if (flat[i] === '{') depth++;
++    out += depth ? ' ' : code[i];
++    if (flat[i] === '}') depth--;
++  }
++  return out;
++}
++
++function functionAround(code, at) {
++  const starts = [0];
++  for (const m of code.matchAll(/^(static\s+)?func\s/gm)) starts.push(m.index);
++  let from = 0;
++  let to = code.length;
++  for (const s of starts) {
++    if (s <= at) from = s;
++    else { to = s; break; }
++  }
++  return code.slice(from, to);
++}
++
++export function scan(text) {
++  const { code, flat, notes } = mask(text.replace(/\r/g, ''));
++  const all = braces(flat);
++  const lineOf = (at) => code.slice(0, at).split('\n').length;
++  const excused = (line) => [line, line - 1].some((n) => /planet-gen:\s*\S/.test(notes.get(n) || ''));
++  const plain = /"planetGen"|setup_of\(|WorldDefault\.apply\(/;
++  // dictionaries of this file that name the generation: a copy of one carries it
++  const bases = [];
++  for (const m of code.matchAll(/\b(?:const|var)\s+(\w+)[^=\n]*=\s*\{/g)) {
++    const open = m.index + m[0].length - 1;
++    const box = all.find(([o]) => o === open);
++    if (box && /"planetGen"\s*:/.test(own(code, flat, box[0], box[1]))) bases.push(m[1]);
++  }
++  const named = { test: (body) => plain.test(body) || bases.some((b) => new RegExp(`\\b${b}\\.(duplicate|merged)\\(`).test(body)) };
++  const hits = [];
++  const add = (at, why) => {
++    const line = lineOf(at);
++    if (!excused(line)) hits.push({ line, why, text: text.split('\n')[line - 1].trim().slice(0, 140) });
++  };
++
++  for (const m of code.matchAll(/"planet"\s*:\s*/g)) {
++    const after = code[m.index + m[0].length];
++    if (after === '"' || after === '[' || after === '{') continue;
++    let box = null;
++    for (const [o, c] of all) if (o < m.index && c > m.index && (!box || o > box[0])) box = [o, c];
++    if (!box) continue;
++    const mine = own(code, flat, box[0], box[1]);
++    if (/"planetGen"\s*:/.test(mine) || /"gen"\s*:/.test(mine)) continue;
++    if (/colsOf\(\s*$/.test(code.slice(Math.max(0, box[0] - 40), box[0]))) continue;
++    const merged = /\.merged?\(\s*$/.test(code.slice(Math.max(0, box[0] - 40), box[0]));
++    if (merged && named.test(functionAround(code, m.index))) continue;
++    add(m.index, 'a setup names "planet" and no "planetGen"');
++  }
++
++  for (const m of code.matchAll(/\["planet"\]\s*=(?!=)/g)) {
++    if (named.test(functionAround(code, m.index))) continue;
++    add(m.index, '["planet"] is written and the function never names the generation');
++  }
++  return hits.sort((a, b) => a.line - b.line);
++}
++
++// Places the lint flags and that need nothing: [file, a piece of the flagged line, why]. A new place in one of these files is still flagged.
++export const ALLOW = [
++  ['render/camera/tests/clip_digest.gd', 'setup = {"planet": 7', 'through the game, which adds generation 3'],
++  ['render/camera/tests/juggle_look_read.gd', 'var o := {', 'the generation comes from a base the lint cannot follow'],
++  ['render/camera/tests/slide_hold_check.gd', 'fly[k] = {', 'a record with a "planet" key, not a setup'],
++  ['render/tools/boot_act_check.gd', 'main.start_match(', 'through the game'],
++  ['render/tools/drawn_check.gd', 'main.start_match(', 'through the game'],
++  ['render/tools/ground_gap_check.gd', 'main.start_match(', 'through the game'],
++  ['render/tools/run_calm_check.gd', 'main.start_match(', 'through the game'],
++  ['tools/preview/smoke_match.gd', '"planet"', 'through the game'],
++  ['render/tools/two_player_read.gd', 'var o := {', 'the generation comes from a base the lint cannot follow'],
++  ['sim/director/tools/horde_check.gd', '"planetSize": String(st[0])', 'the generation comes from a base the lint cannot follow'],
++  ['net/tools/lan_check.gd', 'NetLan.', 'draw rules, no match is played'],
++  ['ui/tools/hud_check.gd', '"planet"', 'menu settings, no match is played'],
++  ['sim/world/tools/size_check.gd', 'WorldPlanetSize.isHeld', 'not a match'],
++  ['sim/world/tools/world_default_check.gd', '"planet"', 'not a match'],
++  ['sim/world/tools/ground_again_check.gd', '"planet"', 'not a match'],
++  ['sim/world/tools/turn_ticks.gd', '"planet"', 'names generation 2 on a later line'],
++  ['tools/flash/flash_worst.gd', '"planet"', 'not a match'],
++];
++export const allowed = (file, text) => ALLOW.some((a) => a[0] === file && text.includes(a[1]));
++
++function walk(root, dir = root, out = []) {
++  for (const e of readdirSync(dir, { withFileTypes: true })) {
++    const p = join(dir, e.name);
++    if (e.isDirectory()) { if (!SKIP.has(e.name)) walk(root, p, out); }
++    else if (e.name.endsWith('.gd')) out.push(relative(root, p).replace(/\\/g, '/'));
++  }
++  return out;
++}
++
++if (process.argv[1] && fileURLToPath(import.meta.url) === join(process.argv[1])) {
++  const arg = process.argv.slice(2).find((a) => a.startsWith('--root='));
++  const root = arg ? arg.slice(7) : join(fileURLToPath(import.meta.url), '..', '..');
++  const files = walk(root).filter((f) => WANTED.test(f)).sort();
++  let places = 0;
++  let bad = 0;
++  for (const f of files) {
++    const hits = scan(readFileSync(join(root, f), 'utf8')).filter((h) => !allowed(f, h.text));
++    if (hits.length) bad++;
++    places += hits.length;
++    for (const h of hits) console.log(`${f}:${h.line}  ${h.why}\n    ${h.text}`);
++  }
++  console.log(`planet-gen-lint: ${places} place(s) in ${bad} file(s), of ${files.length} read`);
++  if (!files.length) { console.log('planet-gen-lint: nothing to read, so nothing shown'); process.exit(2); }
++  process.exit(places ? 1 : 0);
++}
+diff --git a/sim/core/tools/tick_prof.gd b/sim/core/tools/tick_prof.gd
+index b4bdcbd..cae2a44 100644
+--- a/sim/core/tools/tick_prof.gd
++++ b/sim/core/tools/tick_prof.gd
+@@ -122,7 +122,7 @@ func _init() -> void:
+ 		elif a.begins_with("--seed="):
+ 			seed = int(a.substr(7))
+ 		elif a == "--planet":
+-			setup = {"planet": 7, "touch": 3}
++			setup = {"planet": 7, "touch": 3, "planetGen": 3}
+ 		elif a == "--gen2":
+ 			setup = {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false}
+ 		elif a == "--bots":
+diff --git a/sim/director/tools/dash_probe.gd b/sim/director/tools/dash_probe.gd
+index e86e653..6249fa5 100644
+--- a/sim/director/tools/dash_probe.gd
++++ b/sim/director/tools/dash_probe.gd
+@@ -29,7 +29,7 @@ func _init() -> void:
+ 
+ func _row(gap: float, power: bool, lvl: String, flat: float) -> void:
+ 	var S := SimCore.createSim()
+-	var su: Dictionary = {"intro": false, "power": power, "travel": 1.5, "planet": 7}   # the page's setup, with flight's data default (Game Design, flight-3500.md)
++	var su: Dictionary = {"intro": false, "power": power, "travel": 1.5, "planet": 7, "touch": 3, "planetGen": 3}   # the page's setup, with flight's data default (Game Design, flight-3500.md)
+ 	if flat > 0.0:
+ 		su["flatOut"] = flat
+ 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)
+diff --git a/sim/world/tools/rerun_cost.gd b/sim/world/tools/rerun_cost.gd
+index 9907ffb..8d12b4b 100644
+--- a/sim/world/tools/rerun_cost.gd
++++ b/sim/world/tools/rerun_cost.gd
+@@ -9,7 +9,7 @@ func _init() -> void:
+ 		if a.begins_with("--seed="):
+ 			seed = int(a.substr(7))
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}})
++	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 3, "planetGen": 3, "arena": {"cols": 2400, "turn": true}})
+ 	var pool := NetSnapshot.Pool.new()
+ 	var snap: NetSnapshot = null
+ 	var snap40: NetSnapshot = null
