@@ -47,6 +47,8 @@
     "_lensFloor": "off; lens-floor (docs/camera/pending/lens-floor): the camera is never lower over the ground the fighters fight on, as it was before any hit, than a tenth of its distance and half a body height; the picture moves up for it, eased, and never tilts. On only together with the near ramp",
     "lensFloorLow": false,
     "_lensFloorLow": "off; the same in the shots from below (the power-up, the transformation), which lensFloor alone leaves as they are",
+    "craterTip": false,
+    "_craterTip": "off; crater-tip (docs/camera/pending/crater-tip), with lensFloor and the hole's opening only: when the land in front of a hole hides a player from the waist up for a sixth of a second, the picture tips down once, eased, by the least that shows them, and lets go when they're out",
     "nearGround": false,
     "_nearGround": "off; near-ground (docs/camera/near-ground-view.md): where the land between the camera and the fighters rises, the camera rises and tips down before it gets there, so the view is never from under the land; it stays up over hills and comes down slowly. Each half of a split on its own. Flat open country and the view from high up are as they were; a low shot is taken only where the camera still stands clear",
     "partnerInset": false,

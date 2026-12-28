@@ -41,6 +41,7 @@
         "nearGround": { "type": "boolean" },
         "lensFloor": { "type": "boolean" },
         "lensFloorLow": { "type": "boolean" },
+        "craterTip": { "type": "boolean" },
         "layoutCalmNormal": { "type": "boolean" },
         "partnerInset": { "type": "boolean" },
         "partnerView": { "type": "boolean" }

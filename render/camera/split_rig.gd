@@ -107,6 +107,10 @@ var _lf_m: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])    # how much hig
 var _lf_v: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
 var _lf_e: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])    # ... what the land right under the lens added at once
 var _lf_up: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # ... and both together, as drawn
+var crater_tip: bool = CamPlaces.piece("craterTip")   # crater-tip (CamParams.CT_*; data/camera/swing.json pieces, off): one tip down for a player whom the land in front of a hole hides
+var _ct: Array = [CraterTip.new(), CraterTip.new()]   # each half's
+var _ct_new: bool = true          # the next picture starts where it should be (a cut)
+var _ct_up: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # ... degrees, as drawn
 var near_ground: bool = CamPlaces.piece("nearGround")   # near-ground (CamParams.NG_*; data/camera/swing.json pieces, off on main)
 var _ng: PackedFloat64Array = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])        # each half's least tilt for the near land in front of it, degrees (NG_LOW: none asked)
 var _ng_v: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
@@ -3977,6 +3981,7 @@ func _snap_focus(S: SimState, i: int) -> void:
 
 func _snap_cameras(S: SimState) -> void:
 	_lf_new = true
+	_ct_new = true
 	_anch_ok = [false, false]   # a snap lands where it's aimed: no anchor ease carried over
 	_oz_valid = false
 	_od_valid = false
@@ -8466,11 +8471,139 @@ func _lf_foe(f: SplitFrame, i: int, s: int) -> int:
 	return best
 
 
+## crater-tip: one half's tip.
+class CraterTip:
+	var on: bool = false
+	var t: int = 0           # ticks since it set off
+	var to: float = 0.0      # how far it goes, degrees ...
+	var dur: int = 1         # ... in this many ticks, and back in as many
+	var back: int = -1       # ticks since it let go, -1 while it holds
+	var hid: int = 0         # ticks running the player has been hidden
+	var out: int = 99        # ticks since the player was in a hole
+	var free: int = 0        # ticks until another may begin
+	var now: float = 0.0     # as drawn
+	var base: float = 0.0    # the tilt without it, a tick ago
+
+	func take(o: CraterTip) -> void:
+		on = o.on
+		t = o.t
+		to = o.to
+		dur = o.dur
+		back = o.back
+		hid = o.hid
+		out = o.out
+		free = o.free
+		now = o.now
+		base = o.base
+
+
+## crater-tip (docs/camera/pending/crater-tip): a player down in a hole whom the land in front hides from the waist up for CT_WAIT ticks: the picture tips down once,
+## eased, by the least that shows them and CT_MORE, holds until they're out, and lets go. Only the drawn frame: the camera decides everything without it (_pw_today).
+func _ct_tip(S: SimState, f: SplitFrame) -> void:
+	_ct_up = PackedFloat64Array([0.0, 0.0])
+	if not crater_tip:
+		return
+	if CamPlaces.frame_of(S).is_empty():   # (the strip's ground has nothing beside the line to read)
+		_ct_new = true
+		return
+	if _handed >= 1:   # (pane 1 had the screen: its picture goes on as the one view)
+		_ct[0].take(_ct[_handed])
+	var rest: bool = intro_active or fold_active or _ov_kind != "" or _lf_low
+	var one: bool = sep <= 0.001
+	for i in range(2):
+		if i == 1 and one:   # (one view: one tilt, and both halves open from it)
+			_ct[1].take(_ct[0])
+		else:
+			_ct_step(S, f, i, one, rest)
+	_ct_new = false
+	var k: float = _smootherstep(sep)
+	for i in range(2):
+		_ct_up[i] = lerpf(0.5 * (_ct[0].now + _ct[1].now), _ct[i].now, k)
+		f.tip[i] += _ct_up[i]
+
+
+func _ct_step(S: SimState, f: SplitFrame, i: int, one: bool, rest: bool) -> void:
+	var c: CraterTip = _ct[i]
+	var need: float = -1.0
+	if not rest:
+		for b in range(mini(_F.size(), SimHorde.seats if _horde else 2)):   # (a picture belongs to the players in it, however many)
+			if bool(_F_out[b]) or (not one and b != i) or (net_seat >= 0 and b != net_seat) or (not _horde and not _is_human(S, b)):
+				continue
+			need = maxf(need, _ct_need(S, f, i, b, not c.on))
+	c.out = 0 if need >= 0.0 else c.out + 1
+	c.free = maxi(c.free - 1, 0)
+	c.hid = c.hid + 1 if need > 0.0 and not c.on else 0
+	if not c.on and c.hid > CamParams.CT_WAIT and c.free == 0:
+		c.on = true
+		c.t = 0
+		c.back = -1
+		c.to = minf(need + CamParams.CT_MORE, CamParams.CT_TOP)
+		c.dur = maxi(ceili(maxf(1.875 * c.to / CamParams.CT_PACE, sqrt(5.7735 * c.to / CamParams.CT_GAIN))), 1)   # (the ease's own fastest pace and change of pace)
+	var want: float = 0.0
+	if c.on:
+		c.t += 1
+		if c.back < 0 and c.out > CamParams.CT_OUT and c.t >= c.dur:
+			c.back = 0
+		if c.back >= 0:
+			c.back += 1
+			want = c.to * (1.0 - _smootherstep(float(c.back) / c.dur))
+			if c.back >= c.dur:
+				c.on = false
+				c.free = CamParams.CT_APART
+		else:
+			want = c.to * _smootherstep(float(c.t) / c.dur)
+	var base: float = f.pitch_of(i)
+	if _cut_now or _ct_new:
+		c.now = want
+	else:   # (the tilt and the tip together no faster than CT_PACE; where the tilt alone is faster, the tip adds nothing to it and holds nothing back)
+		var d: float = base - c.base
+		var most: float = maxf(CamParams.CT_PACE, absf(d))
+		c.now += clampf(want - c.now, -most - d, most - d)
+	c.base = base
+
+
+## How many degrees more half i's picture must tip down to show fighter b from the waist up over the land in front: 0 when it does, -1 when b isn't in a hole.
+## look false asks only the latter (it's the dear part: the land is read at 23 places toward the lens).
+func _ct_need(S: SimState, f: SplitFrame, i: int, b: int, look: bool) -> float:
+	var g = _F[b]
+	var bh: float = CamParams.BODY_H
+	var pl: PackedFloat64Array = CamPlaces.frame_of(S)
+	if not CamPlaces.dug_at(S, pl, g.x):
+		return -1.0
+	var before: float = CamPlaces.land_before(S, g.x)
+	if before - float(g.y) <= CamParams.CT_IN * bh:
+		return -1.0
+	if not look:
+		return 0.0
+	var z: float = maxf(f.cam_z[i], 0.001)
+	var dist: float = vh / (2.0 * z * CamParams.TAN_HALF_FOV)
+	var p: float = deg_to_rad(f.pitch_of(i))
+	var far: float = dist * cos(p) + f.focus_z[i]
+	var lens: float = f.cam_y[i] + (CamParams.PLANE_Y - 0.5) * vh / z + dist * sin(p) + far * far / (2.0 * SimField.R)
+	var dx: float = SimWrap.sdx(g.x, f.cam_x[i])
+	var gz: float = float(g.z)
+	var bend: float = (dx * dx + (far - gz) * (far - gz)) / (2.0 * SimField.R)
+	var waist: float = float(g.y) + CamParams.CHEST
+	var most: float = -1.0e9
+	for k in range(1, 24):
+		var u: float = pow(k / 24.0, 1.5)
+		var at: float = gz + (far - gz) * u
+		if at <= 1.0:
+			continue
+		var top: float = minf(CamPlaces.land_top(S, pl, SimWrap.wrap(g.x + dx * u), at), before + minf(CamParams.CT_RAMP * at, CamParams.LF_CEIL * bh))
+		most = maxf(most, (top + 1.0 - waist * (1.0 - u) + u * (1.0 - u) * bend) / u)
+	if most <= lens:
+		return 0.0
+	return maxf(rad_to_deg(asin(clampf(sin(p) + (most - lens) / dist, -1.0, 1.0)) - p), 0.01)
+
+
 ## ... and the frame as it would be without the share.
 func _pw_today() -> SplitFrame:
-	if _pw_cam.is_empty() and _lf_up[0] == 0.0 and _lf_up[1] == 0.0:
+	if _pw_cam.is_empty() and _lf_up[0] == 0.0 and _lf_up[1] == 0.0 and _ct_up[0] == 0.0 and _ct_up[1] == 0.0:
 		return _shown
 	var f: SplitFrame = _shown.duplicate()
+	for i in range(2):   # (crater-tip)
+		f.tip[i] -= _ct_up[i]
 	if _pw_cam.is_empty():   # (lens-floor alone)
 		for i in range(2):
 			f.cam_y[i] -= _lf_up[i]
@@ -8560,6 +8693,7 @@ func _make_frame(S: SimState) -> SplitFrame:
 		f.cam_y[sp] = maxf(f.cam_y[sp], _F[solo_slot].y + CamParams.CHEST - top)
 	_pw_widen(f)
 	_lf_lift(S, f)
+	_ct_tip(S, f)
 	f.panel = _panel_frame(S)
 	f.fade = clampf(_cut_fade / (CamParams.REDUCED_CUT_FADE if reduced_motion else CamParams.CUT_FADE), 0.0, 1.0) if _cut_fade > 0.0 else 0.0
 	_slam_done = false
