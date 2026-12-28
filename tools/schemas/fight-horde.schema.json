@@ -334,14 +334,15 @@
     "turnUnder": {
       "type": "object",
       "description": "Whom the planet turns round in Pile-On (ring-any-angle/game-design.md section 18; DirSwing._pointPick): the point stays under one player for the whole turn. Off on main.",
-      "required": ["enabled", "two", "leastRate", "heldTicks", "airTicks", "tie"],
+      "required": ["enabled", "two", "leastRate", "heldTicks", "airTicks", "tie", "mostSlide"],
       "properties": {
         "enabled": { "type": "boolean" },
         "two": { "type": "boolean" },
         "leastRate": { "type": "number", "minimum": 0 },
         "heldTicks": { "type": "integer", "minimum": 1 },
         "airTicks": { "type": "integer", "minimum": 0 },
-        "tie": { "type": "number", "minimum": 0 }
+        "tie": { "type": "number", "minimum": 0 },
+        "mostSlide": { "type": "number", "exclusiveMinimum": 0 }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }

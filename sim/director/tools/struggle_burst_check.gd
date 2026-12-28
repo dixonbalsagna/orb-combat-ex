@@ -266,7 +266,7 @@ func _low(nm: String) -> void:
 	var c0: Dictionary = _end(0.7, 0.0, -12.0, 14.0, 1.0, false, false, true)
 	way.down = had[0]
 	way.lowBh = had[1]
-	_ok(float(c0.side) < 3.5, "%s, low, the control: thrown straight along the beams' line he's driven into the ground under him (%.1f body heights across)" % [nm, float(c0.side)])
+	_ok(float(c0.side) < 3.5 and (c0.hits as Array).is_empty(), "%s, low, the control: thrown straight along the beams' line he's driven into the ground under him, and no building stops him (%.1f body heights across; met: %s)" % [nm, float(c0.side), str(c0.hits)])
 	# the blast's own hole: under lowBh over the ground as it was he goes up and across, whatever is dug under him, by World's crater or by the old blast
 	var was = WorldStruggleMeet.block().get("enabled", false)
 	var low: Array = []

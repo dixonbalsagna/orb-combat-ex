@@ -3,10 +3,11 @@ extends SceneTree
 ## switch itself, and measures what a player sees: the ground under a fighter before a tick and after it, on the planet, and how far they are from the point.
 ##   one      one player in, the turn between waves, asked for by the run itself: still, flat out, there and back, climbing, landing half way; and the small turn after a knock-out
 ##   seats    a friend joins, or the player leaves, while it turns
-##   two      two players in: who has the point (on the ground, then the slower, then whoever didn't have the last), that it never changes hands, the wait with both on the ground,
+##   two      two players in: who has the point (on the ground, then the slower, then whoever has waited longest), that it never changes hands, the wait with both on the ground,
 ##            a turn too slow to start and one too slow to go on, the nudge
 ##   godot --headless --path . --script res://sim/director/tools/turn_under_check.gd [-- --only=one,seats,two] [--negative-control]
-## The landmark launch is on, as in Orb's state. --negative-control: the switch stays off where a row turns it on. Every row about the rule must fail then, and every other row
+## Each turn's line ends in the match's state after it: --only=one must print the same lines, those included, before and after a change that is for more players. More than two on one line:
+## rings_n_check. The landmark launch is on, as in Orb's state. --negative-control: the switch stays off where a row turns it on. Every row about the rule must fail then, and every other row
 ## still hold: exit 0 when that's so.
 
 const FAR: float = 1.0       # units: the furthest the point may be from its player
@@ -175,11 +176,12 @@ func _turn(S: SimState, way: String, way1: String = "still", wait: int = 120, mo
 			break
 		if n + 1 >= most:
 			break
+	r["state"] = String(SimHash.stateHash(S).gameplay).left(12)
 	return r
 
 
 func _say(r: Dictionary, q: int = 0) -> String:
-	return "%.0f degrees in %d ticks (planned %d), %.0f units flown: the point at most %.1f units off, the ground sliding at most %.1f units a second" % [float(r.deg), int(r.ticks), int(r.plan), float(r.flown[q]), float(r.off[q]), float(r.slide[q])]
+	return "%.0f degrees in %d ticks (planned %d), %.0f units flown: the point at most %.1f units off, the ground sliding at most %.1f units a second (%s)" % [float(r.deg), int(r.ticks), int(r.plan), float(r.flown[q]), float(r.off[q]), float(r.slide[q]), String(r.state)]
 
 
 ## Did the whole turn go round seat q?
@@ -310,7 +312,7 @@ func _two() -> void:
 		r = _turn(S, "flat out", "slow", 120, 240)
 		hs.append(String(SimHash.stateHash(S).gameplay))
 	ok(float(r.deg) >= 44.9 and hs[0] == hs[1], "with `two` off, the same turn to the bit (%.0f degrees)" % float(r.deg))
-	# Who has it: the slower, whichever seat; the other's ground is reported, for Simulation's limit (section 18.2: 1,000).
+	# Who has it: the slower, whichever seat; the other's ground slides no faster than `mostSlide` (section 18.2: 1,000).
 	for q in [0, 1]:
 		NetSnapshot.restore(S, snap)
 		_switch(2)
@@ -320,7 +322,12 @@ func _two() -> void:
 		_restNow(S)
 		r = _turn(S, "slow" if q == 0 else "flat out", "flat out" if q == 0 else "slow")
 		rule(_round(r, q), "both in the air, seat %d the slower: round them: %s" % [q, _say(r, q)])
-		print("      the other: %s" % _say(r, 1 - q))
+		var most: float = float(DirSwing._underCfg().mostSlide)
+		if control:
+			print("      the other: %s" % _say(r, 1 - q))
+		else:
+			# (0.9: the limit has to be what holds it. How long the turn lasts isn't asked: held under leastRate for half a second it eases out)
+			ok(float(r.slide[1 - q]) >= most * 0.9 and float(r.slide[1 - q]) <= most * 1.001, "the other flies off flat out: the limit holds their ground to %.0f units a second, %.0f allowed: %s" % [float(r.slide[1 - q]), most, _say(r, 1 - q)])
 	# Somebody in a rush, a lunge or a held X's flight, is the faster one: it moves them with no speed of their own to read.
 	NetSnapshot.restore(S, snap)
 	_switch(2)
@@ -397,14 +404,24 @@ func _two() -> void:
 	r = _turn(S, "still", "climbing")
 	rule(int(r.waited) >= int(DirSwing._underCfg().airTicks) and _round(r, 0), "one takes off: it starts %d ticks later, round the one who stands: %s" % [int(r.waited), _say(r)])
 	SimCore.dispose(S)
-	# The other one lands in mid-turn: the limits hold it, and it doesn't crawl on.
-	S = _stage(true, HIGH, 150.0)
+	# The other one lands in mid-turn: the limits hold it, and it doesn't crawl on. Both hang still, so the last tie says who has the turn: ask first, then let the other one drop.
+	S = _stage(true, HIGH)
 	_restNow(S)
 	_switch(2)
-	r = _turn(S, "still", "drops")
-	print("      the other lands at tick %d; the turn is at rest at tick %d" % [int(r.stood[1]), int(r.ticks)])
-	if _landed(r):
-		rule(bool(r.done) and int(r.ticks) - int(r.stood[1]) <= int(DirSwing._underCfg().heldTicks) + int(DirSwing.cfg().restOut) + 4, "a turn the limits hold under leastRate for half a second eases out")
+	var has: int = maxi(0, DirSwing._pointPick(S, null))
+	var o: int = 1 - has
+	SimCore.dispose(S)
+	for up in [150.0, 75.0, 30.0]:   # (the ground moves under them as it turns: the first height from which they're down in time)
+		S = _stage(true, HIGH if has == 0 else up, HIGH if has == 1 else up)
+		_restNow(S)
+		_switch(2)
+		r = _turn(S, "still" if has == 0 else "drops", "still" if has == 1 else "drops")
+		if _landed(r, o) or up == 30.0:
+			break
+		SimCore.dispose(S)
+	print("      round seat %d; the other lands at tick %d; the turn is at rest at tick %d (planned %d)" % [has, int(r.stood[o]), int(r.ticks), int(r.plan)])
+	if _landed(r, o):
+		rule(bool(r.done) and _round(r, has) and int(r.ticks) - int(r.stood[o]) <= int(DirSwing._underCfg().heldTicks) + int(DirSwing.cfg().restOut) + 4, "a turn the limits hold under leastRate for half a second eases out")
 	else:
 		ok(false, "the other lands while it turns")
 	SimCore.dispose(S)
@@ -417,8 +434,8 @@ func _settle(S: SimState, way: String, way1: String) -> void:
 		SimCore.step(S, _pads(S, way, way1, t))
 
 
-func _landed(r: Dictionary) -> bool:
-	return int(r.stood[1]) > 0 and int(r.stood[1]) <= int(r.plan) - 20
+func _landed(r: Dictionary, q: int) -> bool:
+	return int(r.stood[q]) > 0 and int(r.stood[q]) <= int(r.plan) - 20
 
 
 ## The nudge, with the landmark launch off (it doesn't run otherwise): round whoever is flying it, whoever is stiller.

@@ -13,8 +13,8 @@ class_name DirSwing
 ##  - The place list stands in for World's (encounter.md section 3): the planet's cities and towns plus terrain read along a
 ##    few bearings, with a place's standing buildings a number by kind. Wear, streets, faces and homes come with World's.
 ## Signs are the core's: a turn above 0 takes the heading toward the camera, heading x point.
-## State: integers after the plane's on the first fighter's f.act.dirI. A decision and its plan share one call stack, so _plan
-## and _was hold nothing across a tick.
+## State: integers after the plane's on the first fighter's f.act.dirI; each player's flat-out clock in the same block of their own (_clockOf).
+## A decision and its plan share one call stack, so _plan and _was hold nothing across a tick.
 
 const PATH: String = "res://data/director/swing.json"
 const TENSION: Array = ["f.anguish", "f.menace", "S.mood.v"]   # the scalars timing may read (RL-215), by name   # city-ai: names only; the meters are 0 for everyone since decision 6
@@ -30,8 +30,8 @@ const W_FULL: int = 7     # its size x 4096
 const W_PAID: int = 8     # the tension a swing spent, x 1024, paid back in recency
 const W_NCAUSE: int = 9   # the cause of what's running: index in CAUSES, plus 1
 const N_ON: int = 10      # a nudge: 0 none, else its place plus 1
-const N_STICK: int = 11   # the stick he holds: (mx + 128) * 512 + (my + 128) * 2 + dash
-const N_SINCE: int = 12   # the live tick he took hold of it, plus 1
+const N_STICK: int = 11   # the stick they hold: (mx + 128) * 512 + (my + 128) * 2 + dash. A clock each, on their own integers (_clockOf)
+const N_SINCE: int = 12   # the live tick they took hold of it, plus 1. The same
 const N_SPENT: int = 13   # degrees x 4096 turned for this place
 const N_WIN: int = 14     # the live tick the 10 s window began, plus 1
 const N_WDEG: int = 15    # degrees x 4096 turned in it
@@ -239,13 +239,20 @@ static func _anchor(S: SimState):
 
 
 static func _g(S: SimState, k: int) -> int:
-	var d: PackedInt32Array = _anchor(S).act.dirI
-	var i: int = _b() + k
-	return d[i] if i < d.size() else 0
+	return _own(_anchor(S), k)
 
 
 static func _s(S: SimState, k: int, v: int) -> void:
-	var f = _anchor(S)
+	_setOwn(_anchor(S), k, v)
+
+
+## The same block on any body's own integers: a player's flat-out clock is on theirs.
+static func _own(f, k: int) -> int:
+	var i: int = _b() + k
+	return f.act.dirI[i] if i < f.act.dirI.size() else 0
+
+
+static func _setOwn(f, k: int, v: int) -> void:
 	DirPlane._size(f)
 	if f.act.dirI.size() < _b() + W_N:
 		f.act.dirI.resize(_b() + W_N)
@@ -834,12 +841,16 @@ static func _resting(sw) -> bool:
 
 # ---- whom a turn goes round (game-design.md section 18 and docs/director/turning-point.md; Pile-On's horde.json turnUnder, off) ------
 # Every turn goes round one player's fighter, chosen once as it's asked for, and the point moves with them on every tick, so the ground under them turns and never slides. Kept in
-# Pile-On's block of each seat's integers, past the grab's and the kept press's (132 to 147, both parked): sized only with the switch on.
+# Pile-On's block of each seat's integers, past the grab's and the kept press's (132 to 147, both parked): sized only with the switch on. The rules hold for any number of players on
+# the line (section 18, "The same rules for any number of players"), and none of them reads a seat's number or its place in the list.
 
-const P_WHO: int = 148   # the same on both seats (one that leaves or joins has its integers wiped: SimHorde.park, fresh): the seat the running turn goes round plus 1, 0 for none; + 4 x the last turn's, the same way; + 16 x the live ticks running its limits have held it under leastRate
-const P_AIR: int = 149   # on each seat, with two in: the live ticks it has been in the air, up to airTicks
+const P_WHO: int = 148   # the same on every seat (one that leaves or joins has its integers wiped: SimHorde.park, fresh): the seat the running turn goes round plus 1, 0 for none, and the last turn's the same way, four bits each (_whoBits); + 16 x the live ticks running its limits have held it under leastRate
+const P_AIR: int = 149   # on each seat, with `two` on: the live ticks it has been in the air, up to airTicks
+const P_HAD: int = 160   # on each seat, with `two` on: since when it has waited for the point: 2 x (the live tick it came in, or the last turn under it ended, plus 1); + 1 while the running turn is its own
+const P_HIGH: int = 24   # P_WHO: a seat's third and fourth bits are from here on, past the ticks, so a match with one player in reads and hashes as it did
 
-static var underForce: int = -1   # tools: -1 the data's switches, 0 off, 1 on with one player in, 2 with two as well
+static var underForce: int = -1   # tools: -1 the data's switches, 0 off, 1 on with one player in, 2 with more as well
+static var wrongForTests: int = 0 # tests only (rings_n_check's negative controls): 1 the last tie goes by the list's order, 2 whose turn it is has two bits, 3 every player shares one flat-out clock, 4 a turn names nobody whose ground it may not slide
 
 
 static func _underCfg() -> Dictionary:
@@ -861,18 +872,34 @@ static func _pointWord(S: SimState) -> int:
 	return v
 
 
-static func _setPointWord(S: SimState, v: int) -> void:
+## who: the running turn's seat plus 1; last: the last one's; held: the ticks its limits have held it.
+static func _setPointWord(S: SimState, who: int, last: int, held: int) -> void:
+	var v: int = _whoBits(who, 0) | _whoBits(last, 2) | (held << 4)
 	for q in range(SimHorde.seats):
 		DirHorde._ts(S.fighters[q], P_WHO, v)
 
 
+## A seat plus 1 in P_WHO's word (at 0 the running turn's, at 2 the last one's): two bits there and two past the ticks, room for fifteen.
+static func _whoBits(n: int, at: int) -> int:
+	return ((n & 3) << at) | (((n >> 2) & 3) << (P_HIGH + at))
+
+
+static func _whoIn(word: int, at: int) -> int:
+	return ((word >> at) & 3) | (0 if wrongForTests == 2 else ((word >> (P_HIGH + at)) & 3) << 2)
+
+
+static func _heldIn(word: int) -> int:
+	return (word >> 4) & ((1 << (P_HIGH - 4)) - 1)
+
+
 static func _pointSeat(S: SimState) -> int:
-	return (_pointWord(S) & 3) - 1
+	return _whoIn(_pointWord(S), 0) - 1
 
 
-## Whom a turn asked for now goes round: a seat, or -1 for the core's own point, as every turn before (the switch off, a duel, two players in with `two` off). One player in: them.
-## Two: one lying on the ground first, whatever the other does and whose ever the blow was (row 1a); then whoever is holding stiller, on the ground before in the air, then the slower in any direction; within `tie` units a second, or both on the ground, `by` (whose blow made
-## the turn), or else whoever didn't have the last one. While the world turns it never changes hands: a turn that waits for the running one's rest keeps its point.
+## Whom a turn asked for now goes round: a seat, or -1 for the core's own point, as every turn before (the switch off, a duel, more than one player in with `two` off). One player in: them.
+## More: whoever lies on the ground first, whoever's the blow was, and of several the one with the longest still to lie; then whoever is holding stillest: all who stand, or with nobody on the ground
+## everyone within `tie` units a second of the slowest, in any direction; then `by` (whose blow made the turn); then whoever has waited longest for one; then where they are (_pointPlace).
+## While the world turns it never changes hands: a turn that waits for the running one's rest keeps its point.
 static func _pointPick(S: SimState, by) -> int:
 	if not S.hordeOn or S.stage != null or not underOn():
 		return -1
@@ -889,12 +916,13 @@ static func _pointPick(S: SimState, by) -> int:
 		return who[0]
 	if not underTwoOn():
 		return -1
+	var all: Array = who
 	var some: Array = []
 	for q in who:
 		if _pointLying(S, S.fighters[q]):
 			some.append(q)
 	if not some.is_empty():
-		who = some
+		who = _least(some, func(q): return -_pointLies(S.fighters[q]))
 	some = []
 	for q in who:
 		if SimSwing._standing(S, S.fighters[q]):
@@ -911,16 +939,89 @@ static func _pointPick(S: SimState, by) -> int:
 		return who[0]
 	if by != null and who.has(S.fighters.find(by)):
 		return S.fighters.find(by)
-	var last: int = (_pointWord(S) >> 2) & 3   # the last turn's seat plus 1: the next one after it, round to the first
+	who = _least(who, func(q): return float(_pointWait(S, S.fighters[q])))
+	return who[0] if who.size() == 1 else _pointPlace(S, who, all)
+
+
+## The seats with the least of a measure: one, or all who share it to the bit.
+static func _least(who: Array, measure: Callable) -> Array:
+	var best: float = INF
+	var out: Array = []
 	for q in who:
-		if q >= last:
-			return q
-	return who[0]
+		var v: float = float(measure.call(q))
+		if v < best:
+			best = v
+			out = [q]
+		elif v == best:
+			out.append(q)
+	return out
+
+
+## The last tie, by where they are: the one whose furthest fellow on the line (`all`) is nearest, because the others' ground then slides least; then the one furthest along the line, each two
+## measured the shorter way round. Spread evenly right round the planet that can still be even: the greatest x. On the very same spot it's the same turn (it counts for all of them: _pointMine),
+## and the lowest has it. Never by the seat's number: only two on one spot at one height come down to the list, and nothing in the fight tells those apart.
+static func _pointPlace(S: SimState, tied: Array, all: Array) -> int:
+	if wrongForTests == 1:
+		return tied[0]
+	var who: Array = _least(tied, func(q): return _pointFurthest(S, q, all))
+	var level: Array = who
+	who = _least(level, func(q): return _pointAhead(S, q, level))
+	who = _least(who, func(q): return -float(S.fighters[q].x))
+	return _least(who, func(q): return float(S.fighters[q].y))[0]
+
+
+## How far seat q's furthest fellow is.
+static func _pointFurthest(S: SimState, q: int, all: Array) -> float:
+	var far: float = 0.0
+	for p in all:
+		far = maxf(far, absf(SimWrap.sdx(S.fighters[q].x, S.fighters[p].x)))
+	return far
+
+
+## How many of `who` are further along the line than seat q, by the shorter way round.
+static func _pointAhead(S: SimState, q: int, who: Array) -> float:
+	var n: int = 0
+	for p in who:
+		n += 1 if SimWrap.sdx(S.fighters[q].x, S.fighters[p].x) > 0.0 else 0
+	return float(n)
+
+
+## The live tick f's wait for the point began, plus 1. One who came in on this very tick, or whose own turn has only just stopped, begins now.
+static func _pointWait(S: SimState, f) -> int:
+	var v: int = DirHorde._tg(f, P_HAD)
+	return DirBrawl._now(S) + 1 if v == 0 or (v & 1) == 1 else v >> 1
+
+
+## A turn has started round seat h: it's theirs, and it counts as well for anybody on the very same spot (within a unit, where the limits see no distance either: SimSwing._limit).
+static func _pointMine(S: SimState, h: int) -> void:
+	if not underTwoOn():
+		return
+	_pointOver(S)   # (the last one can have stopped earlier on this same tick)
+	for q in range(SimHorde.seats):
+		var Q = S.fighters[q]
+		if not Q.out and absf(SimWrap.sdx(S.fighters[h].x, Q.x)) <= 1.0:
+			DirHorde._ts(Q, P_HAD, 2 * (DirBrawl._now(S) + 1) + 1)
+
+
+## The turn is over: whoever it counted for waits again from now.
+static func _pointOver(S: SimState) -> void:
+	for q in range(SimHorde.seats):
+		var Q = S.fighters[q]
+		if (DirHorde._tg(Q, P_HAD) & 1) == 1:
+			DirHorde._ts(Q, P_HAD, 2 * (DirBrawl._now(S) + 1))
 
 
 ## Knocked down and lying there: at rest on the ground after a throw, or out of body in Pile-On. One still flying, sliding or rolling isn't yet: it goes by its speed.
 static func _pointLying(S: SimState, f) -> bool:
 	return f.state == "down" or (f.hd.phase == 7 and SimSwing._standing(S, f) and _pointSpeed(f) <= float(_underCfg().tie))
+
+
+## How long one who lies there still has to, in seconds. Out of body: until the wave is over, all of them together, so longer than anybody thrown. Thrown: what's left of the core's 0.75 s before
+## they get up (SimFighter.stepFighter); dug in, those ticks first, and then the 0.35 s it leaves them.
+static func _pointLies(f) -> float:
+	if f.hd.phase == 7:
+		return 1.0e9
+	return float(f.embedT) * SimConst.DT + 0.35 if f.embedT > 0 else 0.75 - float(f.stateT)
 
 
 ## How fast f flies, in every direction. A rush (a lunge, a held X's flight) moves by position with no speed of its own: it counts as faster than anybody who isn't in one.
@@ -935,9 +1036,22 @@ static func _pointFlying(S: SimState, f) -> int:
 	return k if h >= 0 and not S.swing.active and k < SimHorde.seats else h
 
 
-## Would the core's limits hold a turn round seat h under leastRate now? The partner alone counts here: the point's own ground never slides.
+## Every player in but seat h, by name: under a turn round h the ground of none of them slides faster than `mostSlide` units a second (section 18). The core holds the turn to it (SimSwing.capLimit).
+static func _pointOthers(S: SimState, h: int) -> PackedStringArray:
+	var out: PackedStringArray = PackedStringArray()
+	if not underTwoOn() or wrongForTests == 4:
+		return out
+	for q in range(SimHorde.seats):
+		if q != h and not S.fighters[q].out:
+			out.append(S.fighters[q].keys)
+	return out
+
+
+## Would the limits hold a turn round seat h under leastRate now: the core's own, and what the others' ground may slide? Only the others count: the point's own ground never slides.
 static func _pointSlow(S: SimState, h: int) -> bool:
-	return SimSwing._limit(S, float(S.fighters[h].x)) < float(_underCfg().leastRate)
+	var u: Dictionary = _underCfg()
+	var x: float = float(S.fighters[h].x)
+	return minf(SimSwing._limit(S, x), SimSwing.capLimit(S, x, _pointOthers(S, h), float(u.mostSlide))) < float(u.leastRate)
 
 
 ## The ask itself, round seat h (-1: as it was asked). A big turn the limits would hold under leastRate doesn't start (section 18, "a turn that's too slow").
@@ -947,10 +1061,28 @@ static func _askRound(S: SimState, a: Dictionary, h: int) -> bool:
 	if String(a.get("cause", "launch")) != "small" and _pointSlow(S, h):
 		return false
 	a["pivotX"] = float(S.fighters[h].x)
+	var others: PackedStringArray = _pointOthers(S, h)
+	if not others.is_empty():   # (from the turn's first tick; _pointTick names them again on every tick after)
+		a["capWho"] = others
+		a["capSpeed"] = float(_underCfg().mostSlide)
+	var running: bool = S.swing.active   # (it takes over a turn that has its point, or waits for its rest: the same player's still)
 	if not SimSwing.ask(S, a):
 		return false
-	_setPointWord(S, (_pointWord(S) & 12) + h + 1)
+	if not running:
+		_pointMine(S, h)
+	_setPointWord(S, h + 1, _whoIn(_pointWord(S), 2), 0)
 	return true
+
+
+## The turn between waves waits while more than one player is on the ground, lying or standing, or less than airTicks off it (section 18, row 3): still ground under their feet comes first. With all
+## but one up it goes under the one who isn't, and takes what still fits.
+static func _pointWaits(S: SimState) -> bool:
+	var low: int = 0
+	for q in range(SimHorde.seats):
+		var Q = S.fighters[q]
+		if not Q.out and DirHorde._tg(Q, P_AIR) < int(_underCfg().airTicks):
+			low += 1
+	return low > 1
 
 
 ## Each live tick, after the fighters' own step: the point is where its player is now, so the next tick's turn goes round them wherever they fly, land or are thrown. (A held X's flight
@@ -967,13 +1099,16 @@ static func _pointTick(S: SimState) -> void:
 			var air: int = 0 if Q.out or SimSwing._standing(S, Q) else mini(was + 1, int(u.airTicks))
 			if air != was:
 				DirHorde._ts(Q, P_AIR, air)
+			if not Q.out and DirHorde._tg(Q, P_HAD) == 0:
+				DirHorde._ts(Q, P_HAD, 2 * (DirBrawl._now(S) + 1))   # they've just come in: their wait starts now, so nobody jumps the queue
 	var sw = S.swing
 	var word: int = _pointWord(S)
-	var h: int = (word & 3) - 1
+	var h: int = _whoIn(word, 0) - 1
 	if h < 0:
 		return
 	if not sw.active:
-		_setPointWord(S, (h + 1) * 4)   # over: remembered as the last
+		_pointOver(S)
+		_setPointWord(S, 0, h + 1, 0)   # over: remembered as the last
 		return
 	var P = S.fighters[h]
 	if P.out:
@@ -982,18 +1117,20 @@ static func _pointTick(S: SimState) -> void:
 		return
 	sw.pivotX = P.x
 	sw.pivotHeld = true
+	sw.capWho = _pointOthers(S, h)   # (one who has left is off it, one who has come in is on it, and a turn that waited for this one's rest gets its names here)
+	sw.capSpeed = float(u.mostSlide) if not sw.capWho.is_empty() else 0.0
 	if sw.nextDeg != 0.0:
 		sw.nextX = P.x
 		sw.nextHeld = true
 	var n: int = 0
 	if sw.cause != "small" and not _resting(sw) and float(sw.rate) < float(u.leastRate):
 		if float(sw.rate) < 0.98 * 60.0 * (SimSwing.at(sw, sw.tau + 1.0) - SimSwing.at(sw, sw.tau)):   # (held by a limit, not slow by its own plan)
-			n = (word >> 4) + 1
+			n = _heldIn(word) + 1
 	if n >= int(u.heldTicks):
 		SimSwing.rest(S, int(cfg().restOut))
 		n = 0
-	if n != word >> 4:
-		_setPointWord(S, (word & 15) + 16 * n)
+	if n != _heldIn(word):
+		_setPointWord(S, h + 1, _whoIn(word, 2), n)
 
 
 ## The plan reads the line a swing ends on, and every building where that line puts it, with the bake (the reader's rule).
@@ -1368,10 +1505,20 @@ static func _slideWait(S: SimState, A, bi: int) -> bool:
 		return false
 	var K = DirHorde._keeper(S)
 	if DirHorde._tg(K, DirFinish.F_TURN) == 0:
-		DirHorde._ts(K, DirFinish.F_TURN, S.fighters.find(A) + 1 + 8 * (bi + 1))
+		DirHorde._ts(K, DirFinish.F_TURN, _slideWord(S.fighters.find(A), bi))
 		DirHorde._ts(K, DirFinish.F_TURNT, S.tick + 1)
 		SimEvents.feed(S, "SWING tip", "a beaten enemy is sliding; it waits")
 	return true
+
+
+## That tip in one integer: its seat plus 1 in three bits, + 8 x (its building plus 1), and the seat's fourth bit past those, so the eighth player's isn't read as nobody's.
+static func _slideWord(seat: int, bi: int) -> int:
+	return ((seat + 1) & 7) + 8 * (bi + 1) + (((seat + 1) >> 3) << 24)
+
+
+## ... and back: [the seat, the building or -1].
+static func _slideRead(v: int) -> Array:
+	return [((v & 7) | ((v >> 24) << 3)) - 1, ((v & 0xFFFFFF) >> 3) - 1]
 
 
 static func _slideWaited(S: SimState) -> void:
@@ -1386,9 +1533,10 @@ static func _slideWaited(S: SimState) -> void:
 		return
 	DirHorde._ts(K, DirFinish.F_TURN, 0)
 	DirHorde._ts(K, DirFinish.F_TURNT, 0)
-	var A = S.fighters[(v & 7) - 1]
+	var w: Array = _slideRead(v)
+	var A = S.fighters[int(w[0])]
 	if tipOn() and on(S) and not A.out:
-		_tipGo(S, A, (v >> 3) - 1, true)
+		_tipGo(S, A, int(w[1]), true)
 
 
 ## A tip by its rules, now: toward building bi (from a building send, once its flight ended), or with bi -1 at the lens.
@@ -1437,12 +1585,9 @@ static func _tipGo(S: SimState, A, bi: int, waited: bool = false) -> void:
 	for q in range(SimHorde.seats):
 		var Q = S.fighters[q]
 		if Q != H and not Q.out:
-			var d: float = absf(SimWrap.sdx(pv, Q.x))
-			var allow: float = float(cfg().sweep.smallStanding) if SimSwing._standing(S, Q) else float(cfg().sweep.smallAirborne)
-			if d > 1.0:
-				size = minf(size, allow / d * 180.0 / SimMathx.PI)   # the partner may slide no further than the sweep limit (section 2.1, two players)
+			size = _smallMost(S, Q, pv, size)   # nobody slides further than their own sweep limit (section 2.1; any number of players: section 18, row 4)
 	if size < float(j.leastDeg):
-		SimEvents.feed(S, "SWING tip", _n(size) + " deg the partner allows; not taken")
+		SimEvents.feed(S, "SWING tip", _n(size) + " deg the others allow; not taken")
 		return
 	var deg: float = signf(turn) * size
 	var ta: Dictionary = tipAsk(deg, pv)
@@ -1456,6 +1601,13 @@ static func _tipGo(S: SimState, A, bi: int, waited: bool = false) -> void:
 	_s(S, W_SCORE, int(round(score * 64.0)))
 	SimEvents.feed(S, "SWING tip", _sign(deg) + _n(deg) + " deg toward the " + what + " " + _n(score) + "; pivot the seat")
 	_cue(S, A, "tip", what, deg, 0, pv, "launcher")
+
+
+## What's left of a small turn of `size` degrees round pv when f's own ground may slide no further than their allowance: 30 units standing, 600 in the air (swing.json sweep).
+static func _smallMost(S: SimState, f, pv: float, size: float) -> float:
+	var d: float = absf(SimWrap.sdx(pv, f.x))
+	var allow: float = float(cfg().sweep.smallStanding) if SimSwing._standing(S, f) else float(cfg().sweep.smallAirborne)
+	return minf(size, allow / d * 180.0 / SimMathx.PI) if d > 1.0 else size
 
 
 ## A tip's ask of the turntable (Orb's rule: camera moves ease in). tip.easeTicks above 0: the small class's smootherstep (SimSwing's SMOOTH),
@@ -1612,8 +1764,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
 		return
 	var h: int = _pointPick(S, null)
 	if h >= 0:
-		if seats.size() == 2 and maxi(DirHorde._tg(seats[0], P_AIR), DirHorde._tg(seats[1], P_AIR)) < int(_underCfg().airTicks):
-			return   # (section 18, row 3: with both on the ground it waits until one has been in the air a quarter of a second, and takes what still fits)
+		if _pointWaits(S):
+			return
 		if _pointSlow(S, h):
 			return   # (asked again next tick: nothing is scored for a turn that wouldn't start)
 	var one: bool = seats.size() == 1 or h >= 0
@@ -1716,10 +1868,10 @@ static func atBlow(S: SimState, A, D, weight: float) -> void:
 	var size: float = float(j.minDeg) + (float(j.maxDeg) - float(j.minDeg)) * w
 	var score: float = float(j.base) + float(j.weightW) * w - (float(j.recency) * SimDetMath.exp(-since / float(j.recencySec)) if last > 0 else 0.0)
 	var pv: float = float(A.x)
-	var d: float = absf(SimWrap.sdx(A.x, D.x))
-	var allow: float = float(c.sweep.smallStanding) if SimSwing._standing(S, D) else float(c.sweep.smallAirborne)
-	if d > 1.0:
-		size = minf(size, allow / d * 180.0 / SimMathx.PI)
+	size = _smallMost(S, D, pv, size)
+	for f in S.fighters:   # ... and every player on the line, each inside their own allowance
+		if f != A and f != D and f.ai == null and not f.out:
+			size = _smallMost(S, f, pv, size)
 	if size < float(j.leastDeg) or score <= 0.0:
 		SimEvents.feed(S, "SWING jolt", "score " + _n(score) + ", " + _n(size) + " deg; stay 0; not taken")
 		return
@@ -1855,19 +2007,59 @@ static func _stickMoved(f, was: int) -> bool:
 	return absf(float(f.input.mx) * 127.0 - float(mx)) > dz or absf(float(f.input.my) * 127.0 - float(my)) > dz or (was & 1 == 1) != f.input.dash
 
 
-## The human holding a flat-out flight, for a whole steadySec: while one is, the only swing allowed is the nudge.
+## Flat out by choice, and out of their rival's reach: what the clock counts.
+static func _flies(S: SimState, f) -> bool:
+	return _flat(S, f) and absf(SimWrap.sdx(f.x, DirBrawl.rivalOf(S, f).x)) > float(cfg().nudge.rivalBeyond)
+
+
+## Whose integers f's flat-out clock is on. A player's: their own, so nobody's stick starts another player's second again (section 18, any number of players: a clock each). A computer's flight, which
+## only the nudge asks about, is on the first body's, where the one clock for everybody was: so a match whose one player is the first body reads and hashes as it did.
+static func _clockOf(S: SimState, f):
+	return f if f.ai == null and wrongForTests != 3 else _anchor(S)
+
+
+## f has held the stick still for a whole steadySec, by their own clock.
+static func _steady(S: SimState, f) -> bool:
+	var since: int = _own(_clockOf(S, f), N_SINCE)
+	return since > 0 and DirBrawl._now(S) - (since - 1) >= int(float(cfg().nudge.steadySec) * DirData.TICKS_PER_SEC)
+
+
+## A player a whole steadySec into a flat-out flight of their own, or null: while there is one, the only swing allowed is the nudge. It's for the line they're on. Today everybody in S.fighters is on one
+## line, so any of them will do.
 static func _flyingByChoice(S: SimState):
 	if not bool(cfg().get("nudge", {}).get("enabled", false)):
 		return null
-	var ni: int = _g(S, N_SINCE)
-	if ni <= 0:
-		return null
-	if DirBrawl._now(S) - (ni - 1) < int(float(cfg().nudge.steadySec) * DirData.TICKS_PER_SEC):
-		return null
 	for f in S.fighters:
-		if f.ai == null and _flat(S, f):
+		if f.ai == null and _steady(S, f) and _flat(S, f):
 			return f
 	return null
+
+
+## Every clock, once a live tick: a player's runs while they fly flat out by choice with their rival out of reach, and stops when they don't. C: the computer whose flight the nudge takes, or null.
+## True on a tick a flight ended.
+static func _clocksTick(S: SimState, C) -> bool:
+	var first = _anchor(S)   # (in a match of two fights it isn't always in S.fighters)
+	var ended: bool = false
+	if C != null:
+		_clockTick(S, C)
+	elif first.ai != null and _own(first, N_SINCE) != 0:
+		_setOwn(first, N_SINCE, 0)
+		ended = true
+	for f in S.fighters:
+		if f.ai == null and _flies(S, f):
+			_clockTick(S, f)
+		elif _own(f, N_SINCE) != 0 and (f != first or C == null):   # (with C flying, the first body's is C's)
+			_setOwn(f, N_SINCE, 0)
+			ended = true
+	return ended
+
+
+## f is flying: their clock starts, or starts again when they have moved their own stick.
+static func _clockTick(S: SimState, f) -> void:
+	var K = _clockOf(S, f)
+	if _own(K, N_SINCE) == 0 or _stickMoved(f, _own(K, N_STICK)):
+		_setOwn(K, N_STICK, _stickWord(f))
+		_setOwn(K, N_SINCE, DirBrawl._now(S) + 1)
 
 
 ## Which fighter the nudge reads: a human flying flat out, or an AI if no human is (in Pile-On, never a pack body).
@@ -1876,7 +2068,7 @@ static func _flyer(S: SimState):
 	for f in S.fighters:
 		if S.hordeOn and f.hd != null and f.hd.kind != 0 and not nudgePackForTests:
 			continue   # a pack body is never the flier: a chaser flying flat out doesn't turn your ring (Game Design, pile-on-tuning.md section 3 rule 1; the EP's horde-nudge)
-		if _flat(S, f) and absf(SimWrap.sdx(f.x, DirBrawl.rivalOf(S, f).x)) > float(cfg().nudge.rivalBeyond):
+		if _flies(S, f):
 			if f.ai == null:
 				return f
 			who = f
@@ -1923,8 +2115,8 @@ static func _nudgeEnd(S: SimState, offList: bool) -> void:
 		_s(S, N_LEAD, 0)
 
 
-## Once a live tick: the clock of a flight by choice (_flyingByChoice reads it), and the nudge. The clock is a player's protection (section 13 and 18.2: after a steady
-## second flat out no turn of the director's starts, and a running one eases out), so it runs whether the nudge does or not: it stood behind the nudge's own test, and
+## Once a live tick: every player's clock of a flight by choice (_flyingByChoice reads them), and the nudge. The clock is a player's protection (section 13 and 18.2: after a steady
+## second flat out no turn of the director's starts on their line, and a running one eases out), so it runs whether the nudge does or not: it stood behind the nudge's own test, and
 ## with the landmark swing on nobody was ever flying by choice (Game Design, 27 December 2026).
 static func _nudgeTick(S: SimState) -> void:
 	var c: Dictionary = cfg().get("nudge", {})
@@ -1935,28 +2127,25 @@ static func _nudgeTick(S: SimState) -> void:
 	var f = _flyer(S)
 	if clockOnly and f != null and f.ai != null:
 		f = null   # the nudge takes the computer's flight too; the protection is a player's alone
+	var ended: bool = _clocksTick(S, f if f != null and f.ai != null else null)
 	if f == null:
-		if _g(S, N_SINCE) != 0:
-			_s(S, N_SINCE, 0)
+		if ended and (_g(S, N_OFF0) != 0 or _g(S, N_OFF1) != 0):
 			_s(S, N_OFF0, 0)   # the flight is over: the list starts again
 			_s(S, N_OFF1, 0)
 		if _g(S, N_ON) > 0:
 			SimSwing.rest(S, 1)   # at 3 degrees a second the stop can't be seen
 			_nudgeEnd(S, false)
 		return
-	var word: int = _g(S, N_STICK)
-	if _g(S, N_SINCE) == 0 or _stickMoved(f, word):
-		_s(S, N_STICK, _stickWord(f))
-		_s(S, N_SINCE, now + 1)
+	if clockOnly:
+		if S.swing.active and not _resting(S.swing) and _g(S, W_NCAUSE) != CAUSES.find("rest") + 1 and _flyingByChoice(S) != null:
+			SimSwing.rest(S, int(cfg().restOut))   # a turn running when a flight becomes any player's own eases out; the turn between waves is the one exception (18.2)
+		return
+	if _own(_clockOf(S, f), N_SINCE) == now + 1:   # it has started, or started again, on this tick
 		if _g(S, N_ON) > 0:
-			SimSwing.rest(S, 1)   # any change to what he's holding ends it on this tick, and that place is off the list
+			SimSwing.rest(S, 1)   # any change to what they're holding ends it on this tick, and that place is off the list
 			_nudgeEnd(S, true)
 		return
-	if now - (_g(S, N_SINCE) - 1) < int(float(c.steadySec) * DirData.TICKS_PER_SEC):
-		return
-	if clockOnly:
-		if S.swing.active and not _resting(S.swing) and _g(S, W_NCAUSE) != CAUSES.find("rest") + 1:
-			SimSwing.rest(S, int(cfg().restOut))   # a turn running when a flight becomes the player's own eases out; the turn between waves is the one exception (18.2)
+	if not _steady(S, f):
 		return
 	if _g(S, N_WIN) == 0 or now - (_g(S, N_WIN) - 1) >= int(float(c.windowSec) * DirData.TICKS_PER_SEC):
 		_s(S, N_WIN, now + 1)
