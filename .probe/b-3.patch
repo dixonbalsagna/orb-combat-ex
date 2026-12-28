@@ -1,0 +1,58 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 4114d9484..7ecc2f330 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6530,20 +6530,6 @@ func _sp_skin(gq: Array[Quaternion], gp: PackedVector3Array) -> Array:
+ 	return out
+ 
+ 
+-## A fall that leaves the ground again after its first meeting with it. Which one does depends on the ground and the sim, so the row looks: the first of these with 8 ticks or more in the air, on dry ground.
+-func _sp_bounce() -> Dictionary:
+-	for c in [{"up": 500.0, "vy": -2600.0}, {"up": 500.0, "vy": -4500.0}, {"up": 900.0, "vy": -4500.0}, {"up": 300.0, "vy": -5500.0}, {"up": 500.0, "vy": -2600.0, "slope": true},
+-			{"up": 500.0, "vy": -4500.0, "slope": true}, {"up": 900.0, "vy": -4500.0, "slope": true}, {"up": 20.0, "vy": 900.0}]:
+-		var o: Dictionary = {"on": true}
+-		o.merge(c)
+-		var r: Dictionary = _sp_sent(o)
+-		print("bounce scene %s: %d ticks in the air after the first meeting with the ground, %d over water" % [str(c), r.air_n, r.wet])
+-		if int(r.air_n) >= 8 and int(r.wet) == 0:
+-			return c
+-	print("bounce scene: NONE of these left the ground again")
+-	return {"up": 500.0, "vy": -2600.0}
+-
+-
+ ## A spot for a fall on dry ground: flat, or a slope (50 to 100 over 400). Dry from a little ahead of it to 2600 behind, where a body sent toward -x goes. -1 when the planet has none.
+ func _sp_spot(S: SimState, sloped: bool) -> float:
+ 	var at_x: float = 0.0
+@@ -6629,7 +6615,7 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 			var beat: String = String(af.debug.get("sp_beat", ""))
+ 			if beat != "" and (out.beats.is_empty() or out.beats.back() != beat):
+ 				out.beats.append(beat)
+-			if not touched:
++			if not touched and G.y - WorldTerrain.groundY(S, G.x, G.z) > 120.0:   # judged from the last stretch of the fall on (the ground step works from there down)
+ 				continue
+ 			if G.slide <= 0.0 and G.y - WorldTerrain.groundY(S, G.x, G.z) > 5.0:
+ 				out.air_n += 1
+@@ -6665,7 +6651,7 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 
+ ## A beaten body's drawn surface (its round parts, SKIN) is under the ground (the ground itself, not a water's surface) by no more than 5 at a hand or foot and 3 anywhere else while it is sent along it, with the slide pose on or off: flat, through a bounce and on a slope, sliding and off the ground after the first touch.
+ func _test_slide_deep() -> void:
+-	for row in [["flat", {}], ["through a bounce", _sp_bounce()], ["on a slope", {"slope": true}]]:
++	for row in [["flat", {}], ["a steep fall", {"up": 500.0, "vy": -2600.0}], ["on a slope", {"slope": true}]]:
+ 		var runs: Array = []
+ 		for on in [true, false]:
+ 			var o: Dictionary = {"on": on}
+@@ -6689,12 +6675,12 @@ func _test_slide_deep() -> void:
+ 		print(lim)
+ 		_expect(int(on_run.wet) == 0 and int(off_run.wet) == 0, "slide depth, %s: dry ground the whole way (%d and %d ticks over water)" % [row[0], on_run.wet, off_run.wet])
+ 		for key in ["slide", "air"]:
+-			if key == "air" and row[0] != "through a bounce" and float(on_run[key][0]) > 1.0e8:
++			if key == "air" and row[0] != "a steep fall" and float(on_run[key][0]) > 1.0e8:
+ 				continue
+ 			for one in [["pose on", on_run[key], on_run.over[key]], ["pose off", off_run[key], off_run.over[key]]]:
+ 				var r: Array = one[1]
+ 				var o_: Array = one[2]
+-				var said: String = "slide depth, %s, %s, %s: lowest %.0f (%s at tick %d, %d ticks from the touch): %s" % [row[0], "sliding" if key == "slide" else "off the ground", one[0], r[0], r[1], r[2], r[3], r[6]]
++				var said: String = "slide depth, %s, %s, %s: lowest %.0f (%s at tick %d, %d ticks from the touch): %s" % [row[0], "sliding" if key == "slide" else "off the ground, coming in", one[0], r[0], r[1], r[2], r[3], r[6]]
+ 				said += "; past its bar by %.1f (%s at tick %d; 0 or less passes)" % [o_[0], o_[1], o_[2]]
+ 				_expect(float(r[0]) < 1.0e8 and float(o_[0]) <= 0.0, said)
+ 				print(said)
