@@ -1771,6 +1771,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Desync detection (injected divergences are caught at a checkpoint, LAN and p120)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120'
       - name: Desync detection, negative control (a blind detector and a lazy one must be caught)
@@ -1826,6 +1829,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Rollback check, AI takeover at an agreed tick (either peer hands a slot to the sim's AI)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far'
       - name: Rollback check, AI takeover, negative control (a peer switching a tick late must be caught)
@@ -1855,6 +1861,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       # A swing under rollback (docs/net/rollback.md section 15): a forced flip of a swing and of the store, the rate bound, the digest on a field world
       - name: Swing check (late inputs flip a swing, the line and store restore, the correction stays in the rate bound)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/swing_check.gd -- --right-stick'
@@ -1885,6 +1894,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       # The intent's second word (docs/net/rollback.md section 14): the wire, prediction and rollback, the digest, the report's replay, the match key
       - name: Second word check (wire, prediction, three profiles against a straight run, digest, replay, match key)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/word_check.gd'
@@ -1926,6 +1938,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       # The private LAN test's game side, no socket (docs/net/lan-v1.md): a press goes once, a frozen tick doesn't eat it, the game gets its fx
       - name: LAN game side check
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_check.gd -- --ticks=1200'
@@ -1950,6 +1965,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Desync check, the trial setup, on lan (the trial''s injections are caught at a checkpoint; the check picks its seed)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan'
       - name: Desync check, the trial setup, negative control (the trial''s own blind digests, on lan; the check picks its seed)
@@ -1982,6 +2000,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Desync check, the trial setup, on p120 (the trial''s injections are caught at a checkpoint under rollback; the check picks its seed)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=p120'
       - name: Desync check on a field world (two seeds, because one injection can heal on a seed)
@@ -2002,6 +2023,9 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Two-process ENet match on 127.0.0.1 (both processes match each other and the straight run, LAN and p200)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=1800 --profiles=lan,p200'
       - name: Two-process ENet match, negative control (a perturbed joiner must be caught)
