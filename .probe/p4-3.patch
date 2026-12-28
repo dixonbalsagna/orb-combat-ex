@@ -1,0 +1,53 @@
+diff --git a/sim/world/tools/good_start_count.gd b/sim/world/tools/good_start_count.gd
+index 4bfb5e9..fc3c570 100644
+--- a/sim/world/tools/good_start_count.gd
++++ b/sim/world/tools/good_start_count.gd
+@@ -161,6 +161,9 @@ func _init() -> void:
+ 	WorldContact.errors()
+ 	WorldTrench.setOn(true)
+ 	_tables(22.0)
++	if not WorldBrunt.roofOn():
++		print("  FAIL the Pile-On's move to a town is off (roof.json): run node tools/orb-state.mjs . first")
++		bad = true
+ 	if not WorldStarts.enabled() or WorldStarts.setName() != "new-planet":
+ 		print("  FAIL the starts are off or the set is '%s', not new-planet: run node tools/orb-state.mjs . first" % WorldStarts.setName())
+ 		bad = true
+@@ -212,6 +215,19 @@ func _planet(p: int, size: String) -> Dictionary:
+ 			r["size"] = size
+ 			rows.append(r)
+ 			print("PLACE " + JSON.stringify(r))
++	# (the control: a Pile-On is moved to its town, so some town row stands apart from its own line row)
++	var moved: int = 0
++	var line: Dictionary = {}
++	for r in rows:
++		var key: String = "%s|%s|%d" % [r.what, r.kind, int(r.n)]
++		if r.at == "line":
++			line[key] = float(r.x)
++		elif line.has(key) and absf(SimWrap.sdx(line[key], float(r.x))) > BH:
++			moved += 1
++	print("RESULT planet %d %s: town rows the game moved: %d" % [p, size, moved])
++	if moved == 0:
++		print("  FAIL planet %d %s: no Pile-On was moved to a town, so the town rows are only the line again" % [p, size])
++		bad = true
+ 	_pick(p, size, rows)
+ 	return _sum(p, size, rows, (Time.get_ticks_msec() - t0) / 1000)
+ 
+@@ -281,8 +297,8 @@ func _place(base: Dictionary, L: Array, town: bool) -> Dictionary:
+ 		add.arena["cols"] = int(add.arena.cols)
+ 	var su: Dictionary = {"horde": town, "intro": false}.merged(base).merged(add)
+ 	var S: SimState = SimCore.createSim()
+-	SimCore.newMatch(S, 2, {"p1": true, "p2": true}, su)
+-	if S.frame == null or S.planetGen != 3 or S.hordeOn != town or S.fighters[1].out:
++	SimCore.newMatch(S, 2, {"p1": not town, "p2": not town}, su)   # a Pile-On's seat with nobody on it starts parked away, so both are people there
++	if S.frame == null or S.planetGen != 3 or S.hordeOn != town or S.fighters[0].out or S.fighters[1].out:
+ 		print("  FAIL planet %d: %s %s %d did not reach a %s with two players" % [int(base.planet), L[0], L[1], L[2], "Pile-On" if town else "duel"])
+ 		bad = true
+ 		SimCore.dispose(S)
+@@ -306,6 +322,7 @@ func _place(base: Dictionary, L: Array, town: bool) -> Dictionary:
+ 			right = maxf(right, _g(S, SimWrap.wrap(f.x + 0.5 * BH * float(k))))
+ 		hollow = maxf(hollow, (minf(left, right) - _g(S, f.x)) / BH)
+ 	r["stand"] = stand
++	r["x"] = snappedf(mid, 1.0)
+ 	r["hollow"] = hollow <= 1.0
+ 	r["hollowBh"] = snappedf(hollow, 0.01)
+ 
