@@ -75,6 +75,16 @@ var slide_ins: int = 0
 var _beam_tick: int = -1
 var _beam_n: int = 0
 var _beam_throws: int = 0
+# The crater rims by place, so a fill's front looks only at the rims near it and not at every crater on record.
+const RIM_CELL: float = 512.0    # the width aimed at for one cell, in units (the cells divide the arena evenly)
+var _rim_src: Array = []         # the records the index was built from: the same objects, in the crater list's order
+var _rim_cells: Dictionary = {}  # cell -> Array of codes (a record's serial * 2, + 1 for the rim at x + r), ascending: the crater list's order
+var _rim_base: int = 0           # the serial of _rim_src[0]; serials count up, so nothing is renumbered when the oldest goes
+var _rim_n: int = 0              # cells round the arena
+var _rim_w: float = 0.0          # one cell's width
+var _rim_len: float = -1.0       # the arena length the index was built for (-1: none)
+var rim_builds: int = 0          # counters for the tests: full builds ...
+var rim_updates: int = 0         # ... and changes followed in place
 
 
 static func warm() -> void:
@@ -123,6 +133,12 @@ func reset() -> void:
 	douses = 0
 	steam_puffs = 0
 	_front_id = 0
+	_rim_src = []
+	_rim_cells.clear()
+	_rim_len = -1.0
+	_rim_base = 0
+	rim_builds = 0
+	rim_updates = 0
 
 
 ## Called once per tick before the events: the spawn budget starts again.
@@ -476,20 +492,98 @@ func _lip(S: SimState, xf: float, side: float) -> void:
 		_foam(xf, y + 6.0, fx, fy, fs, fl)
 
 
-## Where a front crosses the rim of a crater: the water pours over it, a burst of spray and foam, once a rim.
+## Where a front crosses the rim of a crater: the water pours over it, a burst of spray and foam, once a rim. Only the rims the index holds near xf are looked at, in the crater list's order (the bursts draw
+## from one stream, so the order is part of the picture).
 func _rims(S: SimState, f: Front, xf: float, side: float) -> void:
 	var reach: float = p("fill", "rim_reach")
-	for c in S.craters:
+	_rim_index(S)
+	for code: int in _rims_near(xf, reach):
+		var c = _rim_src[(code >> 1) - _rim_base]
 		if absf(SimWrap.sdx(f.x0, c.x)) > f.r + float(c.r) + 200.0:
 			continue
-		for rs in [-1.0, 1.0]:
-			var rx: float = SimWrap.wrap(c.x + rs * float(c.r))
-			var key: int = int(round(rx))
-			if f.rims.has(key) or absf(SimWrap.sdx(xf, rx)) > reach:
-				continue
-			f.rims[key] = true
-			rim_bursts += 1
-			_burst(S, rx, side, int(p("fill", "rim_streaks")), int(p("fill", "rim_foams")))
+		var rs: float = 1.0 if (code & 1) == 1 else -1.0
+		var rx: float = SimWrap.wrap(c.x + rs * float(c.r))
+		var key: int = int(round(rx))
+		if f.rims.has(key) or absf(SimWrap.sdx(xf, rx)) > reach:
+			continue
+		f.rims[key] = true
+		rim_bursts += 1
+		_burst(S, rx, side, int(p("fill", "rim_streaks")), int(p("fill", "rim_foams")))
+
+
+## Bring the rim index up to the crater list. The tests are the engine's own comparisons of arrays, record by record as objects: unchanged, or records dropped off the front and appended (what a dig does, at the cap
+## and under it), followed in place; anything else (a record swapped or replaced, one gone from the middle, a whole other list, the other ring's line) is a full build. A record's x and r are set when it is dug
+## and never written again (WorldCrater), so the same records in the same order have the same rims. _rim_src holds the records, so a freed record's place cannot be taken by a new one unseen. Reads the sim only.
+func _rim_index(S: SimState) -> void:
+	if _rim_len == SimConst.W:
+		if S.craters == _rim_src:
+			return
+		if _rim_follow(S):
+			return
+	_rim_len = SimConst.W
+	_rim_src = S.craters.duplicate()
+	_rim_base = 0
+	_rim_n = maxi(int(SimConst.W / RIM_CELL), 1)
+	_rim_w = SimConst.W / float(_rim_n)
+	_rim_cells.clear()
+	rim_builds += 1
+	for i in range(_rim_src.size()):
+		_rim_put(_rim_src[i], i)
+
+
+## The usual change, in place: the list is the old one less some of its oldest, with some new ones on the end. False, with nothing touched, when it is not.
+func _rim_follow(S: SimState) -> bool:
+	if S.craters.is_empty():
+		return false
+	var gone: int = _rim_src.find(S.craters[0])
+	if gone < 0:
+		return false
+	var kept: int = _rim_src.size() - gone
+	if kept > S.craters.size() or S.craters.slice(0, kept) != _rim_src.slice(gone):
+		return false
+	for i in range(gone):
+		var c = _rim_src[i]
+		for k in range(2):
+			var a = _rim_cells.get(_rim_cell(c, k))
+			if a != null:
+				a.erase((_rim_base + i) * 2 + k)
+	_rim_base += gone
+	for i in range(kept, S.craters.size()):
+		_rim_put(S.craters[i], _rim_base + i)
+	_rim_src = S.craters.duplicate()
+	rim_updates += 1
+	return true
+
+
+## The cell of a record's rim: k 0 at x - r, 1 at x + r.
+func _rim_cell(c, k: int) -> int:
+	var rs: float = 1.0 if k == 1 else -1.0
+	var rx: float = SimWrap.wrap(c.x + rs * float(c.r))
+	return posmod(int(floor(rx / _rim_w)), _rim_n)
+
+
+## Both rims of a record into their cells. A serial is higher than every one there, so each cell stays ascending.
+func _rim_put(c, serial: int) -> void:
+	for k in range(2):
+		var cell: int = _rim_cell(c, k)
+		var a = _rim_cells.get(cell)
+		if a == null:
+			_rim_cells[cell] = [serial * 2 + k]
+		else:
+			a.append(serial * 2 + k)
+
+
+## The codes of every rim in a cell that reach of x touches (a unit over, for rounding), ascending. All that are within reach are among them, across the seam too.
+func _rims_near(x: float, reach: float) -> Array:
+	var lo: int = int(floor((x - reach - 1.0) / _rim_w))
+	var hi: int = int(floor((x + reach + 1.0) / _rim_w))
+	var out: Array = []
+	for k in range(mini(hi - lo + 1, _rim_n)):
+		var a = _rim_cells.get(posmod(lo + k, _rim_n))
+		if a != null:
+			out.append_array(a)
+	out.sort()
+	return out
 
 
 ## Where two fronts meet (one from each side of a basin): a bore splash, once for the pair.
