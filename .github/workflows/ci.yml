@@ -672,24 +672,6 @@ jobs:
       # A fresh clone has no class cache: the import pass registers the class_name scripts.
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
-      - name: Skid check (the skid's ways out, step 1; SK-1, SK-2, SK-3, SK-5, SK-6, hands off, the hop, a rewind; Game Design the-skid.md; about 4 minutes)
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skid_check.gd'
-      - name: Skid check, negative control (no let-go edge, no get-up and no fall)
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skid_check.gd -- --negative-control'
-      - name: Slide check (a sliding body goes on over the rubble of the houses it brings down)
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/slide_check.gd'
-      - name: Slide check, negative control (the carry off, so bodies must go under and be thrown)
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/slide_check.gd -- --negative-control'
-      - name: Skim check (a body skims only when it comes down onto the water; one leaving the sea bed stays under)
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skim_check.gd'
-      - name: Bed slide check (a body sliding on the sea bed is slowed by the water, from one body height deep)
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/bed_slide_check.gd'
-      - name: Bed slide check, negative control (no grip)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/bed_slide_check.gd -- --negative-control'
-      - name: Walk climb check (on foot at most 7.5 a tick or the stride; up to 45 degrees unchanged; out of craters on foot, dashing and flying; two runs)
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walk_check.gd'
-      - name: Walk climb check, negative control (the limit left off for the climb row, and far too strict for the crater row)
-        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walk_check.gd -- --negative-control'
       - name: 'Flee (behind its switch: a fighter who keeps running is followed and worn down; about 2.5 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/flee_check.gd'
       - name: 'Flee brink (behind its switch: the runner is caught at the brink, F6 and F7; under 1 min)'
@@ -720,6 +702,52 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row'
       - name: Horde jump row, negative control (rushes left homing on away bodies must make a body jump)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_gates.gd -- --jump-row --negative-control'
+
+  # The ground walkers, out of godot-sim-b on 2026-12-28 (cut off at its limit, run 52349140309).
+  godot-sim-walk:
+    name: Godot headless checks 2 of 3, c (skid, slide, skim, bed slide, walk climb)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; out of godot-sim-b on 2026-12-28, which was cut off at 45: about 18
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # A fresh clone has no class cache: the import pass registers the class_name scripts.
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Skid check (the skid's ways out, step 1; SK-1, SK-2, SK-3, SK-5, SK-6, hands off, the hop, a rewind; Game Design the-skid.md; about 4 minutes)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skid_check.gd'
+      - name: Skid check, negative control (no let-go edge, no get-up and no fall)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skid_check.gd -- --negative-control'
+      - name: Slide check (a sliding body goes on over the rubble of the houses it brings down)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/slide_check.gd'
+      - name: Slide check, negative control (the carry off, so bodies must go under and be thrown)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/slide_check.gd -- --negative-control'
+      - name: Skim check (a body skims only when it comes down onto the water; one leaving the sea bed stays under)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skim_check.gd'
+      - name: Bed slide check (a body sliding on the sea bed is slowed by the water, from one body height deep)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/bed_slide_check.gd'
+      - name: Bed slide check, negative control (no grip)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/bed_slide_check.gd -- --negative-control'
+      - name: Walk climb check (on foot at most 7.5 a tick or the stride; up to 45 degrees unchanged; out of craters on foot, dashing and flying; two runs)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walk_check.gd'
+      - name: Walk climb check, negative control (the limit left off for the climb row, and far too strict for the crater row)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walk_check.gd -- --negative-control'
+
+  # Rendering's checks of the drawn ground, out of godot-sim-b the same day.
+  godot-sim-ground:
+    name: Godot headless checks 2 of 3, d (crater still, ground marks, cracks and scars, streets, beam frames, startle)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; out of godot-sim-b on 2026-12-28, which was cut off at 45: about 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # A fresh clone has no class cache: the import pass registers the class_name scripts.
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       # Rendering's crater-still (docs/rendering/crater-quiver.md; its swing row: docs/rendering/pending/swing-line; its edges row: docs/rendering/pending/swing-ease). It sets its own switches, so main's data does; here because this job had the most room. About 1 min a run on Orb's PC (59 and 55 s); the swing row adds about a minute.
       - name: 'Crater still (a still crater in front of the fighters stays still while the camera moves; about 1 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd'
@@ -2337,7 +2365,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, orb-state-h, orb-state-i, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-sim-walk, godot-sim-ground, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, orb-state-h, orb-state-i, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
