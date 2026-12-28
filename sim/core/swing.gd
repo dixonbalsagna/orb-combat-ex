@@ -251,6 +251,13 @@ static func _pair(S: SimState) -> Array:
 	return [S.fighters[0], S.fighters[1]]
 
 
+## What the line is anchored and laid by: every player (_pair), but in a match of two fights the first two, the first fight's own, as before any number of players. That fight stays the
+## one-on-one of its seed to the bit while the two are apart, so its line has to re-anchor at the ticks and points a one-on-one's would: the ground's last bit hangs on where it last did.
+static func _anchorPair(S: SimState) -> Array:
+	var players: Array = _pair(S)
+	return players if S.stage == null else [players[0], players[1]]
+
+
 ## The middle of the players: of one, their place; of two, half the shorter way between them; of more, the middle of the shortest stretch of the ring that holds them all, so the
 ## list's order changes nothing.
 static func _middle(players: Array) -> float:
@@ -522,7 +529,7 @@ static func _layNear(S: SimState) -> void:
 	var r: int = int(d.layNearCols)
 	var side: int = 2 * r + 1
 	var nc: int = SimConst.NC
-	var players: Array = _pair(S)
+	var players: Array = _anchorPair(S)
 	if players.size() > 2:   # each one's own stretch in turn, by place so the list's order changes nothing
 		var cols: PackedInt32Array = PackedInt32Array()
 		for f in players:
@@ -584,7 +591,7 @@ static func _layBegin(S: SimState) -> void:
 		var kind: int = int(S.store[i * WorldStore.STRIDE])
 		if kind == WorldStore.KIND_CRACK or kind == WorldStore.KIND_SCORCH:
 			sw.layK = 0
-			sw.layC = int(floor(_middle(_pair(S)) / SimConst.COL))
+			sw.layC = int(floor(_middle(_anchorPair(S)) / SimConst.COL))
 			return
 
 
@@ -643,7 +650,7 @@ static func _anchorAtRest(S: SimState) -> void:
 	if anchorBlind:
 		return
 	var fr = S.frame
-	var players: Array = _pair(S)
+	var players: Array = _anchorPair(S)
 	var a = players[0]
 	var m: float = _middle(players)
 	if absf(SimWrap.sdx(fr.x0, a.x if anchorOld else m)) > SimConst.W * 0.125:
