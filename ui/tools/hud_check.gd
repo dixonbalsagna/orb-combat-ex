@@ -6133,7 +6133,7 @@ func _online_rules() -> void:
 	# The end of a match and the other failures say "computer".
 	hud.lan.online = true
 	var pcs: Array = []
-	for r in ["no_webrtc", "no_internet", "no_route", "version", "files", "world", "slow", "lost"]:
+	for r in ["no_webrtc", "no_internet", "no_route", "no_answer", "version", "files", "world", "slow", "lost"]:
 		hud.lan.card = "failed"
 		hud.lan.reason = r
 		var t: String = words.call(hud)
@@ -6143,6 +6143,11 @@ func _online_rules() -> void:
 	if words.call(hud).contains(" PC"):
 		pcs.append("out")
 	_ok(pcs.is_empty(), "online: every failure and end line says computer, not PC (%s)" % str(pcs))
+	hud.lan.card = "failed"
+	hud.lan.reason = "no_answer"
+	hud.lan.code = ""   # an online failure keeps no code: the line must not read "no answer from ." 
+	var silent: String = words.call(hud)
+	_ok(silent.contains("your friend's computer didn't answer") and not silent.contains("from .") and not silent.contains("network"), "online: a joiner who hears nothing is told the friend's computer didn't answer, with no code and no word of a home network (%s)" % silent)
 	hud.lan.online = false
 	hud.lan.card = "failed"
 	hud.lan.reason = "version"

@@ -43,3 +43,5 @@ The new lines are drafts for Legal.
 ## Words
 
 "computer", never "PC", in every line an online player can meet; the home network's cards keep their own. The privacy paragraph is Legal's, word for word (as corrected by RL-439), and the other lines are cleared by the same ruling. The code and reply cards say "right away", with no time limit named until Netcode has measured one. They are (`ui/data/terms.json`, keys `lan_online_*`, `lan_fail_*_online`, `lan_fail_no_*`, `lan_out_online`).
+
+A joiner who hears nothing reads `lan_fail_no_answer_online` (Netcode, docs/net/friend-pages.md): no code, since an online code is not kept after a failure, and no word of a home network.
