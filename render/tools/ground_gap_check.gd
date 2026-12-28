@@ -19,8 +19,9 @@ extends SceneTree
 ## 11. no long frame: while a great crater's ground is being made, more great ones and a beam's long line of digs come. All of them are the next set, and no frame does more than about its share of the work.
 ## 13. a crater on an old trench: from its first frame the trench is gone inside it, as in the match, and doesn't wait for the crater's tiles (a body thrown back along it had the old one open under him).
 ## 14. ... and a rollback that takes that crater back gives the trench back as it was.
-##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
-##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
+## 15. a trench into ground whose fine tiles aren't made yet, beside ground whose are: they start as copies of a wider tile (RenderTileField._draft) and stay so while they're looked at. Nothing before this row made one.
+##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays | --draft-short] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
+##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail; --draft-short: a copy's skirts as short as a finished tile's: row 15 must fail)
 
 const Drawn = preload("res://render/tools/drawn_ground.gd")
 const MOST_FRAMES: int = 50      # the tiles', at the least slice (what's seen of it is there long before: row 9)
@@ -50,6 +51,7 @@ func _initialize() -> void:
 	RenderTileField.together = not before
 	RenderTileField.floor_now = not ("--floor-late" in OS.get_cmdline_user_args())
 	RenderTileGround.deep_skirts = not ("--shallow" in OS.get_cmdline_user_args())
+	RenderTileGround.draft_skirts = not ("--draft-short" in OS.get_cmdline_user_args())
 	RenderTileField.spread = not ("--at-once" in OS.get_cmdline_user_args())
 	RenderTileField.take_now = not ("--trench-stays" in OS.get_cmdline_user_args())
 	RenderTileGround.pause_still = false   # (the rows that look at one crater's making run no tick; row 8 has the pause)
@@ -411,6 +413,11 @@ func _run() -> void:
 		WorldTrench.setOn(true)   # (so the rows run whatever the data has)
 		_old_trench(_close_by(), spare)
 		WorldTrench.setOn(had)
+	if _only(15):   # (last: its copies stay as long as they're in view)
+		var had15: bool = WorldTrench.on()
+		WorldTrench.setOn(true)
+		_copies(hill, spare)
+		WorldTrench.setOn(had15)
 	print("    %d sets shown, %d nodes worked out" % [fd.sets, fd.quick_nodes])
 	print("GROUND GAP: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
@@ -533,6 +540,84 @@ func _stand_ins() -> void:
 	_settle()
 	r = _look(tg._pv, 6000.0)
 	_ok(tg.stand_ins == 0 and r[0] == 0, "... and once they're made: %d holes, %d drawn from wider points" % [r[0], tg.stand_ins])
+
+
+## How far tile k's own edge stands from a copy of the wider one's at most: the step a finished tile beside a copy would show. -1 where either isn't there, or the ground is low or wet.
+func _copy_step(k: int) -> float:
+	var f: int = k & 7
+	var L: int = (k >> 3) & 7
+	var i: int = (k >> 6) & 511
+	var j: int = (k >> 15) & 511
+	var lay: int = int(fd._layer.get(k, -1))
+	var wide: int = int(fd._layer.get(RenderTileField.key_of(f, L - 1, i >> 1, j >> 1), -1))
+	if lay < 0 or wide < 0 or fd.tile_wet(lay) or fd.tile_wet(wide):
+		return -1.0
+	var most: float = 0.0
+	for q in range(RenderTileField.CELLS + 1):
+		for e in [Vector2i(0, q), Vector2i(RenderTileField.CELLS, q), Vector2i(q, 0), Vector2i(q, RenderTileField.CELLS)]:
+			var own: float = fd.layer_height(lay, float(e.x) + 1.0, float(e.y) + 1.0)
+			if own < 60.0:
+				return -1.0
+			most = maxf(most, absf(own - fd.layer_height(wide, 0.5 * float(i * RenderTileField.CELLS + e.x) - float((i >> 1) * RenderTileField.CELLS) + 1.0, 0.5 * float(j * RenderTileField.CELLS + e.y) - float((j >> 1) * RenderTileField.CELLS) + 1.0)))
+	return most
+
+
+## The tile of the groove's own level, drawn from its four finer ones in this view, whose copy would stand farthest from its neighbours: [key, how far].
+func _worst_copy() -> Array:
+	var best: int = -1
+	var far: float = -1.0
+	for k in fd._layer.keys():
+		if ((int(k) >> 3) & 7) != RenderLook.TILE_GROOVE_LEVEL:
+			continue
+		var all: bool = true
+		for q in range(4):
+			all = all and tg._mesh_at.has(RenderTileField.key_of(int(k) & 7, RenderLook.TILE_GROOVE_LEVEL + 1, ((int(k) >> 6) & 511) * 2 + (q & 1), ((int(k) >> 15) & 511) * 2 + (q >> 1)))
+		var s: float = _copy_step(k) if all else -1.0
+		if s > far:
+			far = s
+			best = k
+	return [best, far]
+
+
+## 15. One tile of the groove's level and its four finer ones let go, all else finished, and a trench dug along its middle, so all five start as copies and none is missing.
+func _copies(hill: Vector3, spare: Array) -> void:
+	var shallow: float = RenderLook.TILE_SKIRT * RenderTileField.edge() / float(RenderTileField.level_n(RenderTileField.LEVELS - 1))
+	var got: Array = _worst_copy()
+	if float(got[1]) < 1.5 * shallow:   # (too even here: a crater's level floor on the hill bends it)
+		_crater(hill)
+		_settle()
+		got = _worst_copy()
+	var key: int = got[0]
+	_ok(key >= 0 and float(got[1]) > shallow, "15. a place where a copy's edge would stand %.0f units from the finished ground beside it, and a finished tile's skirt hangs %.0f" % [got[1], shallow])
+	if key < 0:
+		_back(spare)
+		return
+	var f: int = key & 7
+	var i: int = (key >> 6) & 511
+	var j: int = (key >> 15) & 511
+	var five: Array = [key]
+	for q in range(4):
+		five.append(RenderTileField.key_of(f, RenderLook.TILE_GROOVE_LEVEL + 1, i * 2 + (q & 1), j * 2 + (q >> 1)))
+	for k in five:
+		if fd._layer.has(k):
+			fd._keys[int(fd._layer[k])] = -1
+			fd._layer.erase(k)
+	fd.version += 1
+	tg._walk_v = -1
+	var made: int = fd.drafts_made
+	var n: int = RenderTileField.level_n(RenderLook.TILE_GROOVE_LEVEL)
+	_watch("... a trench there, the tile and its four finer ones not made yet", RenderTileField.node_dir(f, n, i, j, 12, 12), 1300.0, false, func(k: int) -> bool:
+		if k == 0:
+			for a in range(3, 22):
+				var p: Vector3 = RenderTileField.node_dir(f, n, i, j, a, 12)
+				var q: Vector3 = RenderTileField.node_dir(f, n, i, j, a + 1, 12)
+				WorldStore.addTrench(S, [p.x, p.y, p.z], [q.x, q.y, q.z], 80.0, 150.0, S.T, 0)
+		return k < 6)   # (a trench is cut the tick after it came)
+	var copies: int = 0
+	for k in five:
+		copies += int(fd._drafts.has(k))
+	_ok(copies == 5 and tg.stand_ins == 0, "... all five are copies at the end (%d; %d made), and no tile in view is missing (%d)" % [copies, fd.drafts_made - made, tg.stand_ins])
+	_back(spare)
 
 
 ## A dry place near the camera, all of the bowl's inside on tiles fine enough to hold a trench (the hill's own are too far off: no trench is drawn there).

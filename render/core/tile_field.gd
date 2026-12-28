@@ -2397,6 +2397,13 @@ func _draft_again(k: int) -> void:
 			_again.append(d)
 
 
+## The level of the points tile k's ground really comes from: a draft's is the wider tile's it's a copy of, or what that one is a copy of itself. How far its edge can stand from a finished tile's goes by this.
+func ground_level(k: int) -> int:
+	while _drafts.has(k):
+		k = _copy_of(k)
+	return (k >> 3) & 7
+
+
 ## Does any view want this tile?
 func _looked_at(k: int) -> bool:
 	for keys in _live.values():

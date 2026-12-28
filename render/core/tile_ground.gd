@@ -42,6 +42,7 @@ static var water_edge: bool = RenderLook.TILE_WATER_EDGE   # the water's tiles e
 static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint under the sea (RenderLook.TILE_STREET_DRY); --nostreetdry
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
 static var deep_skirts: bool = true   # RenderLook.TILE_SKIRT_STAND. false: as it was, a hole wherever a stand-in's edge lies over its neighbour's by more than the skirt
+static var draft_skirts: bool = true   # ... and a draft (RenderTileField._draft) is such a tile. Tests only: false, it counts as a finished one, as until 2026-12-27 (ground_gap_check --draft-short)
 static var pause_still: bool = true    # a paused match's ground stands as it was in the pause's first frame (the one that cuts in the end of a trench): no tile is made or put in, and no house or tree is set on one. Before a match's first tick the picture behind a menu still fills in. false: it goes on being made (tools)
 static var above: bool = true          # no body is drawn under the ground on screen (body_lift). slide_feet_check --bury to compare
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
@@ -1177,7 +1178,9 @@ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
 		return
 	if dl < mini(L, RenderTileField.LEVELS - 1):
 		stand_ins += 1
-		_stand = maxf(_stand, RenderLook.TILE_SKIRT_STAND * RenderTileField.edge() / float(RenderTileField.level_n(dl) * RenderTileField.CELLS))
+	var gl: int = field.ground_level(RenderTileField.key_of(f, dl, di, dj)) if draft_skirts else dl   # (a draft has its own layer, and a wider tile's ground in it: it stands for as long as it's looked at, beside finished tiles)
+	if gl < mini(L, RenderTileField.LEVELS - 1):
+		_stand = maxf(_stand, RenderLook.TILE_SKIRT_STAND * RenderTileField.edge() / float(RenderTileField.level_n(gl) * RenderTileField.CELLS))
 	field.want(RenderTileField.key_of(f, dl, di, dj), 0.0)
 	var fc: Array = RenderTileField.FACES[f]
 	var nn: Vector3 = fc[0]

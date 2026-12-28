@@ -1504,6 +1504,13 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'
+      - name: "... negative control (a copy of a wider tile has a finished tile's short skirts, as until 2026-12-27: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/gap-copy.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --draft-short --only=15 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "... negative control (each tile shown as soon as it's done, as until 2026-12-25: must fail)"
         run: |
           out="${RUNNER_TEMP}/gap-before.txt"
