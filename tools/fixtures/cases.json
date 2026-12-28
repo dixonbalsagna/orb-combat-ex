@@ -3868,6 +3868,22 @@
       }
     },
     {
+      "id": "fight-horde-two-damage-by-waves-below-one",
+      "schema": "fight-horde.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/horde.json",
+          "set": {
+            "/pack/twoPlayers/damageByWaves/2": 0.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/pack/twoPlayers/damageByWaves/2"
+      }
+    },
+    {
       "id": "fight-horde-flurry-worth-above-one",
       "schema": "fight-horde.schema.json",
       "mutate": [

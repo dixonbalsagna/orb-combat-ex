@@ -6,11 +6,16 @@ extends SceneTree
 ## verdict but the zeros. --quick=off and --stop=off play it without the quicker B and without the stop at the blow; --high=off without what brings
 ## a high fight back down.
 ## --alone: one player. The body lost to the pack is read for each enemy beaten and in the waves played to their end.
+## --waves=2,3,4: whole runs of that many waves, each length by itself, with the aimed finish on: the body each player loses over a run, in 100ths of a
+## whole body (rulings-2026-12-20.md section 2a, "Harder for two": 25 to 40 for two), and each wave's length. The body is filled again every tick, so
+## nobody goes down and the pack plays for two throughout. Needs play.hostWaves and toughByWave (Orb's state). --before: with the numbers of before
+## 27 December.
 ##   godot --headless --path . --script res://sim/director/tools/finish_count.gd [-- --seeds=1,2 --ticks=5400 --only=on --quick=off --stop=off --high=off --alone]
 
 const BH: float = 75.0
 const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
 var _alone: bool = false
+var _run: int = 0   # --waves: how many waves this run has (0: the data's own, for --ticks)
 const HABITS: Array = ["rest", "toward", "aims"]
 
 
@@ -18,6 +23,7 @@ func _init() -> void:
 	var seeds: Array = SEEDS
 	var ticks: int = 5400
 	var which: Array = [1, 0]
+	var runs: Array = []
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--seeds="):
 			seeds = Array(a.substr(8).split(",")).map(func(q): return int(q))
@@ -27,6 +33,13 @@ func _init() -> void:
 			which = [1] if a.substr(7) == "on" else [0]
 		elif a == "--alone":
 			_alone = true
+		elif a.begins_with("--waves="):
+			runs = Array(a.substr(8).split(",")).map(func(q): return int(q))
+		elif a == "--before":
+			var hd: Dictionary = SimHorde.data()
+			hd.pack.twoPlayers.damageByWaves = []
+			hd.toughByWave.twoMul = 1.25
+			hd.toughByWave.guard.fromWave = 3
 		elif a == "--quick=off":
 			DirFinish.cfg().landing.pressTicks = 0
 		elif a == "--stop=off":
@@ -36,11 +49,14 @@ func _init() -> void:
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true
+	if not runs.is_empty():
+		quit(_runs(seeds, runs))
+		return
 	print("the finish's landing: %s" % str(DirFinish.cfg().landing))
 	var bad: int = 0
 	for on_ in which:
 		DirFinish.force = on_
-		var T: Dictionary = {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "other": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "rest": [0, 0], "longRun": 0, "press": {"arm": [], "near": [], "far": []}, "end": {}, "stops": [0, 0], "high": [], "lost": 0.0, "waveLost": 0.0, "felled": 0, "hits": 0, "ticks": 0, "missed": [], "upToward": [], "first": [0, 0]}
+		var T: Dictionary = _tally()
 		for sd in seeds:
 			_match(int(sd), ticks, T)
 		print("== the aimed finish %s, %d matches of %d ticks, %s" % ["on" if on_ == 1 else "off", seeds.size(), ticks, "one pad, alone" if _alone else "two pads"])
@@ -91,9 +107,52 @@ func _init() -> void:
 	quit(1 if bad > 0 else 0)
 
 
+func _tally() -> Dictionary:
+	return {"ways": {}, "juggles": 0, "catches": 0, "finishes": 0, "again": 0, "late": 0, "longest": 0, "uncounted": 0, "into": 0, "arrived": 0, "other": 0, "low": [[], [], [], []], "waves": [], "houses": [0, 0], "three": 0, "runs": 0, "rest": [0, 0], "longRun": 0, "press": {"arm": [], "near": [], "far": []}, "end": {}, "stops": [0, 0], "high": [], "lost": 0.0, "waveLost": 0.0, "felled": 0, "hits": 0, "ticks": 0, "missed": [], "upToward": [], "first": [0, 0]}
+
+
+## --waves: each length's runs, one line a run and one for them all. The exit code is 1 when the data's switches aren't Orb's.
+func _runs(seeds: Array, runs: Array) -> int:
+	var d: Dictionary = SimHorde.data()
+	print("run by run, %s, Medium: x%.2f to break for two, the pack's blows by the run's waves %s, bruisers guard from wave %d; hostWaves %s, toughByWave %s" % ["one pad, alone" if _alone else "two pads",
+		float(d.toughByWave.twoMul), str(d.pack.twoPlayers.damageByWaves), int(d.toughByWave.guard.fromWave), str(d.play.hostWaves), str(d.toughByWave.enabled)])
+	if not bool(d.play.hostWaves) or not bool(d.toughByWave.enabled):
+		print("FINISH COUNT: the data isn't Orb's state, so nothing is counted")
+		return 1
+	DirFinish.force = 1
+	for n in runs:
+		_run = int(n)
+		var each: Array = []
+		var by: Array = []
+		for w in range(_run):
+			by.append([])
+		for sd in seeds:
+			var T: Dictionary = _tally()
+			T["by"] = [0.0, 0.0]
+			_match(int(sd), 60000, T)
+			var part: PackedStringArray = []
+			for s in range(1 if _alone else 2):
+				each.append(100.0 * float(T.by[s]))
+				part.append("%.1f" % each[-1])
+			for w in range(mini(T.waves.size(), _run)):
+				by[w].append(int(T.waves[w]))
+			print("  %d waves, seed %d: body lost %s in 100; waves cleared %d%s, ticks %s; hits %d, enemies beaten %d" % [_run, int(sd), " and ".join(part), T.waves.size(), "" if int(T.over) == 1 else " (NOT TO ITS END: over %d)" % int(T.over), str(T.waves), int(T.hits), int(T.felled)])
+		each.sort()
+		var sum: float = 0.0
+		for q in each:
+			sum += q
+		print("== %d waves, %d runs: body lost by each player %.1f in 100 (least %.1f, middle %.1f, most %.1f); each wave's ticks, the mean: %s" % [_run, seeds.size(), sum / float(each.size()), each[0], each[each.size() / 2], each[-1],
+			str(by.map(func(q): return int(round(float(q.reduce(func(x, y): return x + y, 0)) / maxf(1.0, float(q.size()))))))])
+	DirFinish.force = -1
+	DirHorde.setChargeForce(-1)
+	DirBeamMove.setStrikeForce(-1)
+	print("FINISH COUNT: the runs are counted")
+	return 0
+
+
 func _match(sd: int, ticks: int, T: Dictionary) -> void:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]})
+	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}.merged({"waves": _run, "aiLevel": "medium"} if _run > 0 else {}))
 	var houses: int = 0
 	for b in S.buildings:
 		houses += 1 if b.alive else 0
@@ -116,6 +175,8 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 				continue
 			ins.append(_pad(S, s, pad[s], t))
 			T.lost += maxf(0.0, P.maxhp - P.hp)   # (since it was filled, a tick ago)
+			if T.has("by"):
+				T.by[s] += maxf(0.0, P.maxhp - P.hp) / P.maxhp
 			T.hits += 1 if P.hp < P.maxhp - 0.001 else 0
 			T.ticks += 1
 			T.high.append(DirFinish.over(S, P) / BH)
@@ -200,6 +261,10 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
 		S.out.feed.clear()
 	T.uncounted += live.keys().filter(func(f): return S.tick - int(live[f][0]) > int(DirFinish.cfg().downTicks) + 1).size()
 	T.felled += S.horde.felled
+	if _run > 0:
+		T["over"] = S.horde.over
+		if S.horde.over == 1:
+			T.waves.append(S.tick - wave0)   # (the last wave ends the run, with no rest after it)
 	for b in S.buildings:
 		T.houses[0] += 1 if b.alive else 0
 	SimCore.dispose(S)

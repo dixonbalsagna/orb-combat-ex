@@ -1163,7 +1163,7 @@ static func guardUp(S: SimState, M) -> bool:
 
 
 ## A body's toughness as it arrives in this wave (section 1): toughByWave.worth by kind, x (1 + perWave a wave after the first), at most maxMul;
-## with two players x twoMul (Combat's 1.25; the count grows too, by two.countMul). Off: the kind's worth, x the two-player toughMul, as it was.
+## with two players x twoMul (the count grows too, by two.countMul). Off: the kind's worth, x the two-player toughMul, as it was.
 static func _arriveWorth(S: SimState, kind: int, c: Dictionary) -> float:
 	if not toughOn():
 		return float(c.worth) * (float(_c().pack.twoPlayers.toughMul) if two(S) else 1.0)
@@ -3014,7 +3014,7 @@ static func _strike(S: SimState, f) -> void:
 	var last: bool = P.hp <= 0.0 or P.brink   # on their last legs before this blow
 	var key: int = S.horde.t * SimHorde.places + (S.fighters.find(f) - SimHorde.seats)   # one blow a place a tick at most, so no two draws share a key
 	var region: String = SimWounds.REGIONS[int(SimRng.keyed(int(S.game.seed), "horde.region", key) * 4.0) % 4]
-	SimDamage.hit(S, null, f, P, float(c.blow.damage), {"kind": "light", "weight": "light", "region": region})   # the ordinary hit, stance rule and all
+	SimDamage.hit(S, null, f, P, float(c.blow.damage) * blowMul(S), {"kind": "light", "weight": "light", "region": region})   # the ordinary hit, stance rule and all
 	if guard:
 		f.hd.t += int(c.guarded.reboundTicks)
 		SimFx.cue(S, P, "horde_pack", "guarded", String(f.keys))
@@ -3048,6 +3048,15 @@ static func _strike(S: SimState, f) -> void:
 		DirFinish.after(S, P, let)   # (what was pressed in the hold acts now)
 	elif nb != 0:
 		_next(S, P, nb, B)   # their next press is untouched: a press kept behind the spoiled blow is thrown now, never lost unsaid
+
+
+## What a pack blow's damage is multiplied by (Game Design, rulings-2026-12-20.md section 2a, "Harder for two"): with two players, both of them up, by
+## how many waves the run has (pack.twoPlayers.damageByWaves, the first for a run of one wave); a longer run, or one player, x 1. It counts who is up
+## at the blow itself, so a second blow on the tick one goes down is x 1 already, before _lone has read it.
+static func blowMul(S: SimState) -> float:
+	var by: Array = _c().pack.twoPlayers.get("damageByWaves", [])
+	var n: int = runCount(S)
+	return float(by[n - 1]) if n <= by.size() and two(S) and ups(S) >= 2 else 1.0
 
 
 ## A seat goes down: not launched, not away; its blow and kept press dropped, every wind-up at it spoiled. With no pad's seat still up, the run ends.

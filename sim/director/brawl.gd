@@ -1317,6 +1317,34 @@ static func sureWaits(S: SimState, ex, b) -> bool:
 	return true
 
 
+## True when a charge let go waits a tick (chargeClose.lastStep; docs/design/press-decides.md section 2: let go, it closes the gap, and stepping
+## back doesn't beat it). It's inside its own reach, but the rival moves in the tick it arrives, and a last step can't always make that up: the two
+## end a hand past contact.reach. The step is taken, and the blow comes one tick later, once for each blow: still short, it meets nothing. A rival
+## in a dodge is left alone, and a blow that lands as it is does so on its own tick, from the same step. Nothing here asks who lets go.
+static func chargeWaits(S: SimState, ex, b) -> bool:
+	var a = b.args
+	if not bool(cfg().get("chargeClose", {}).get("lastStep", false)) or not chargeCloses(a) or a.has("waited") or a.has("stepped") or ex.branch != "":
+		return false
+	if bool(a.get("sure", false)) or bool(a.get("double", false)) or bool(a.get("zip", false)) or bool(a.get("dodged", false)):
+		return false   # a blow by rule keeps to its own (sureWaits), and one that was slipped meets nothing
+	var f = ex.A if a.a == "A" else ex.D
+	var o = ex.D if a.a == "A" else ex.A
+	if f.stunTicks > 0 or f.state != "locked" or o.state != "locked" or S.tick - o.act.dodgeTick < SimAct.dodgeWindow:
+		return false
+	var ct: Dictionary = DirData.contact()
+	var far: float = (absf(SimWrap.sdx(f.x, o.x)) if (_lg(o, LA_POP_UNTIL) > S.tick or _lg(f, LA_POP_UNTIL) > S.tick) else DirBands.dist(f, o)) - float(ct.offset) + float(_g(f, PRE)) / 16.0   # as contact reads it
+	if far > (_reachOf(a, int(a.bk)) - float(cfg().give.edgeBh)) * DirInterrupt.BH:
+		return false   # out of its reach: contact's miss, as it was
+	_stepIn(S, ex, f, o, 1)
+	if absf(SimWrap.sdx(f.x, o.x)) <= float(ct.reach):
+		a["stepped"] = true   # it lands now: contact doesn't step again
+		return false
+	a["waited"] = 1
+	_s(f, CONTACT, _now(S) + 1)
+	DirExchange.schedule(ex, ex.t + 0.75 / DirData.TICKS_PER_SEC, "strike", a)
+	return true
+
+
 ## A blow of the brawl lands (DirExchange.runBeat, in place of the planned strike): the reach, read as it lands; the
 ## strike; then what it did. A wound blow has a reach past striking distance (medium.reachBh, heavy.reachBh, and up to
 ## heavy.charge.reachBh as a charge fills); out of it, it misses, and he is open for its recoverWhiff. A blow that

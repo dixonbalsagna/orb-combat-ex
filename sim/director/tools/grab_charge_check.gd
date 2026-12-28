@@ -858,7 +858,8 @@ func _handTick(how: String, at: int, hand: int, off: int) -> Dictionary:
 ## when they drift apart), "strike" (his flight strike X), "dodge" (LT, the stick away), "boost" (the boost, the stick away), "flat" (LT held as a pad sends it: the dodge, the boost and the dash), "burst", "" (he stays); he keeps the stick away. follow: the player flies at him from then on. What it landed, what he landed, how the player's wind-up ended, for how long
 ## he was open, and how far off the rival was at the release.
 ## tier: his own (at base the stick has two stages, so stage 3 is a higher tier's).
-func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: float = 1.0, follow: bool = false) -> Dictionary:
+## trace: each tick from the release on, as it ended, goes into r.trace (_chaseTick); it changes nothing.
+func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: float = 1.0, follow: bool = false, trace: bool = false) -> Dictionary:
 	DirInterrupt.setGrabChargeForce(1)
 	var S: SimState = _stage(11, 0.0, false)
 	var P = S.fighters[0]
@@ -866,6 +867,8 @@ func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: 
 	P.tier = tier
 	var r := {"gap": 0.0}
 	_play(S, rel + 90, func(t, S2, r2):
+		if trace and t > rel:
+			r2["trace"] = (r2.get("trace", []) as Array) + [_chaseTick(S2, t - 1)]
 		var toC: float = SimMathx.jsign(SimWrap.sdx(P.x, C.x))
 		var i := SimIntent.new()
 		var j := SimIntent.new()
@@ -916,7 +919,10 @@ func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: 
 	r["ends"] = []
 	r["why"] = ""
 	r["open"] = 0
+	r["miss"] = ""   # what the miss cue said: a blow that falls short in a brawl says it there, and its wind-up's end has no word
 	for e in r.ev:
+		if String(e[1]) == "cue" and String(e[2]) == "miss" and int(e[4]) == 0:
+			r["miss"] = "'%s' at %d, open %d ticks" % [String(e[3]), int(e[0]), int(e[8])]
 		if String(e[1]) == "damage" and int(e[5]) == 0 and int(e[6]) == 1 and String(e[2]) != "impact" and int(r.land) < 0 and int(e[0]) >= rel:
 			r["land"] = int(e[0])
 			r["dmg"] = float(e[7])
@@ -932,6 +938,23 @@ func _chase(hand: String, rel: int, how: String, d: int, bh: float = 0.0, tier: 
 	SimCore.dispose(S)
 	DirInterrupt.setGrabChargeForce(-1)
 	return r
+
+
+## One tick of a charge on its way, as it ended, for a row that went wrong: where the two stand (body units along the ring and up, the rival less the player), the floor under each less the player's own floor, the
+## fight they're in, and the blow's own numbers: the ticks to its contact, the reach it was given, and whether a last step still carries the player in.
+func _chaseTick(S: SimState, t: int) -> String:
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	var ex = DirBrawl.exOf(S)
+	var said: String = "tick %d: %.1f across, %.1f up (%.2f bh past striking distance); floor under the rival %.1f, the player %.1f over the floor; " % [t, absf(SimWrap.sdx(P.x, C.x)), C.y - P.y, _gapBh(S), WorldWater.floorAt(S, C.x) - WorldWater.floorAt(S, P.x), P.y - WorldWater.floorAt(S, P.x)]
+	said += "%s and %s, " % [String(P.state), String(C.state)]
+	if ex == null:
+		return said + ("on the way in, %d ticks left" % DirInterrupt.gi(P, DirInterrupt.APPR_LEFT) if DirBands.pending(P) else "no brawl")
+	said += "in a brawl"
+	if DirBrawl._g(P, DirBrawl.LINE) != 0:
+		var b = DirStick._beat(ex, P)
+		said += ", contact in %d, its reach %s bh" % [DirBrawl._g(P, DirBrawl.CONTACT) - DirBrawl._now(S), "%.2f" % float(b.args.get("stickReach", 0.0)) if b != null else "?"]
+	return said + (", a last step under way" if P.rush != null else "")
 
 
 func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and --quick: a few of them)
@@ -963,6 +986,7 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and 
 		for way in ["dodge", "boost", "flat"]:
 			var said: Array = []
 			var bad: int = 0
+			var wrong: Array = []   # [d, how it ended] of each let-go gone wrong
 			for d in (range(1, 31) if all else [5, 10, 12, 16, 20, 30]):
 				var b: Dictionary = _chase(h[0], h[1], way, -d, 0.0, h[3])
 				if String(b.why) != "left" or (b.ends as Array).size() != 1:
@@ -976,9 +1000,15 @@ func _chasedRows(all: bool) -> void:   # all: every tick of the sweep (--ci and 
 				if (d == 12 and way == "dodge" and got != "lands") or (d == 20 and got != "reach") or bool(b.left):
 					right = false
 				bad += 0 if right else 1
-				said.append("%d: %.1f bh %s%s" % [d, float(b.gap), got, "" if right else " WRONG"])
+				if not right:
+					wrong.append([d, "its wind-up ended %d ('%s') at %d; the miss cue: %s; %.1f damage" % [int(b.ends[0][1]), String(b.ends[0][2]), int(b.ends[0][0]), String(b.miss) if String(b.miss) != "" else "none", float(b.dmg)], int(b.ends[0][0])])
+				said.append("%d: %.1f bh %s%s" % [d, float(b.gap), got if got != "" else ("fell short, " + String(b.miss) if String(b.miss) != "" else "NO WORD"), "" if right else " WRONG"])
 			print("      %s let go 1 to 30 ticks after he left by a %s: %s" % [h[2], way, ", ".join(said)])
 			ok(bad == 0, "%s, let go 1 to 30 ticks after he left by a %s: dodged inside his dodge, then it lands while he's within %.1f bh, then reach (%d wrong)" % [h[2], way, lb, bad])
+			for w in wrong.slice(0, 3):   # (three at most: the same let-go again, tick by tick)
+				print("      %s, let go %d ticks after a %s: %s" % [h[2], int(w[0]), way, String(w[1])])
+				for line in _chase(h[0], h[1], way, -int(w[0]), 0.0, h[3], false, true).get("trace", []).slice(0, int(w[2]) - int(h[1]) + 2):
+					print("        " + String(line))
 		var fol: Dictionary = _chase(h[0], maxi(int(h[1]), 44), "dodge", -30, 0.0, h[3], true)
 		ok(one.call(fol, 4, "reach") and float(fol.gap) > lb, "%s, let go 30 ticks after he left by a tap, the player flying after him all the way: reach (%.1f bh; %s)" % [h[2], float(fol.gap), str(fol.ends)])
 	var flat: Array = _chase("b", 60, "flat", -40).gaps

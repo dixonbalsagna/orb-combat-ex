@@ -3544,6 +3544,10 @@
             "maxTicks": {
               "type": "integer",
               "minimum": 1
+            },
+            "lastStep": {
+              "type": "boolean",
+              "description": "A charge let go whose last step alone falls short of the strike's reach takes one more tick, once."
             }
           }
         },

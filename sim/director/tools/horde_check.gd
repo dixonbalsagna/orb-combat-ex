@@ -22,7 +22,7 @@ extends SceneTree
 ## T36: bodies felled in the air, by every blow and blast, fall flight off and on, land or go away within 300 ticks (Orb's playtest item 15).
 ## T37 (rulings-2026-12-20.md section 3): a blow that doesn't fell knocks its body away along its line, by weight, at a rise of its own (a face button a
 ## little, the stick up or down), and it keeps its height through the reel; a shot knocks along its shooter's line; off, it stands still as before.
-## T38 (section 1): toughness by kind and wave (two players x twoMul, at most twice by wave), and a bruiser's guard from the third wave (a front blow half).
+## T38 (section 1): toughness by kind and wave (two players x twoMul, at most twice by wave), and a bruiser's guard from guard.fromWave, the second wave since 27 December (a front blow half).
 ## T39 (section 2, Combat's hard rule): the juggle's piece picker never throws one of the last two pieces a seat threw at a body, never comes up
 ## empty, and takes Animation's slam first; the four pools by fighter are shaped so it can't (juggle pools 3 or more, slam pools apart from them).
 ## T40 (section 2, the juggle on: S.jugOn): a spent toughness breaks the body (a light in the air sends it at the table's rise and speed, a light on
@@ -49,9 +49,11 @@ extends SceneTree
 ## fell is dropped, said, with no step. Each against auto-target on (the control).
 ## T42 (section 4, the host's waves): for each count 1 to 12, its waves' rows (a short run spread over the rows, its last the last row's mix;
 ## a long run climbing past them), the run's end after that many waves, the backstop at capPerWave a wave; the default; off, as today.
+## T50 (section 2a, "Harder for two"): with two players, both up, a pack blow's damage goes by the run's waves (pack.twoPlayers.damageByWaves), and
+## is the plain blow's from four waves up, for one player, and for a second blow on the very tick one goes down; a two-wave run's last bruisers guard.
 ## -- --only=t8,t20 runs those sections alone.
 
-const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47", "t48", "t49"]
+const SECTIONS: Array = ["t1", "t2", "t3", "t5", "t6", "t7", "t8", "t9", "t10", "t11", "t12", "t13", "t14", "t15", "t16", "t17", "t18", "t19", "t20", "t21", "t22", "t23", "t24", "t25", "t26", "t27", "t28", "t29", "t30", "t31", "t32", "t33", "t34", "t35", "t36", "t37", "t38", "t39", "t40", "t41", "t42", "t43", "t44", "t45", "t46", "t47", "t48", "t49", "t50"]
 
 var fails: int = 0
 var checks: int = 0
@@ -6739,15 +6741,16 @@ func _t38() -> void:
 		arrived = arrived and absf(float(seen[j][1]) - float(t.worth[String(seen[j][0])]) * float(t.twoMul)) < 1.0e-9   # (two seats)
 	ok(arrived, "T38 the first wave, two seats, arrives at the table's first column x twoMul: %s" % str(seen.values()))
 	SimCore.dispose(H)
-	# the guard's rule (DirHorde._guardShare): a bruiser facing the blow's side, wave 3 on, not winding up, a blow not heavy
+	# the guard's rule (DirHorde._guardShare): a bruiser facing the blow's side, guard.fromWave on, not winding up, a blow not heavy
+	var gw: int = int(t.guard.fromWave)
 	var Sg: SimState = _stage([[2.0, 0.0, 2]])
 	var A = Sg.fighters[0]
 	var B = Sg.fighters[SimHorde.seats]
 	var rule: Array = []
 	var ay: float = A.y
-	for cs in [["from in front", 3, -1.0, false, 5, t.guard.share, 0.0], ["from behind", 3, 1.0, false, 5, 1.0, 0.0], ["a heavy from in front", 3, -1.0, true, 5, 1.0, 0.0],
-			["from in front in wave 2", 2, -1.0, false, 5, 1.0, 0.0], ["from in front, winding up", 3, -1.0, false, 3, 1.0, 0.0],
-			["from in front 50 deg above", 3, -1.0, false, 5, t.guard.share, 50.0], ["from in front 70 deg above", 3, -1.0, false, 5, 1.0, 70.0]]:
+	for cs in [["from in front", gw, -1.0, false, 5, t.guard.share, 0.0], ["from behind", gw, 1.0, false, 5, 1.0, 0.0], ["a heavy from in front", gw, -1.0, true, 5, 1.0, 0.0],
+			["from in front a wave before", gw - 1, -1.0, false, 5, 1.0, 0.0], ["from in front, winding up", gw, -1.0, false, 3, 1.0, 0.0],
+			["from in front 50 deg above", gw, -1.0, false, 5, t.guard.share, 50.0], ["from in front 70 deg above", gw, -1.0, false, 5, 1.0, 70.0]]:
 		Sg.horde.wave = int(cs[1])
 		B.face = float(cs[2])
 		B.hd.phase = int(cs[4])
@@ -6787,6 +6790,67 @@ func _t38() -> void:
 	SimCore.dispose(Sr)
 	DirHorde.setToughForce(-1)
 
+
+## T50: harder for two (Game Design, rulings-2026-12-20 section 2a, 27 December). Each run is staged at the same tick of the same match, so its
+## blows differ by the run's length alone.
+func _t50() -> void:
+	print("-- T50: harder for two: a short run's pack blows, and the guard in its last wave (rulings-2026-12-20 section 2a)")
+	var d: Dictionary = SimHorde.data()
+	var by: Array = d.pack.twoPlayers.damageByWaves
+	var was: bool = bool(d.play.hostWaves)
+	DirHorde.setToughForce(1)
+	d.play.hostWaves = false
+	var plain: Array = _t50blows(2, true)   # the host's waves off: the list's own eight, so the plain blow
+	d.play.hostWaves = true
+	var good: bool = float(plain[0]) > 0.0
+	var said: Array = []
+	for n in [1, 2, 3, 4, 5, 8, 12]:
+		var got: float = float(_t50blows(n, true)[0]) / maxf(float(plain[0]), 1.0e-9)
+		good = good and absf(got - (float(by[n - 1]) if n <= by.size() else 1.0)) < 1.0e-6
+		said.append("%d: x%.2f" % [n, got])
+	ok(good, "T50 two players, both up: a pack blow by the run's waves (the plain blow takes %.1f): %s" % [float(plain[0]), ", ".join(said)])
+	var one: Array = []
+	for n in [1, 2, 3, 4]:
+		one.append(float(_t50blows(n, false)[0]))
+	ok(float(one[0]) > 0.0 and one.all(func(q): return absf(float(q) - float(one[3])) < 1.0e-9), "T50 one player: the same blow whatever the run's waves: %s" % str(one))
+	var a: Array = _t50blows(2, true)
+	ok(absf(float(a[0]) - float(by[1]) * float(plain[0])) < 1.0e-6 and absf(float(a[1]) - float(plain[1])) < 1.0e-6 and int(a[3]) == 0,
+		"T50 a run of two waves: a blow takes %.1f, and the next one on the very tick the partner goes down %.1f (the plain run's %.1f), before the wave turns to one player's (lone %d)" % [a[0], a[1], plain[1], a[3]])
+	ok(absf(float(a[2]) - float(plain[2])) < 1.0e-6 and int(a[4]) == 1, "T50 ... and the tick after, with the wave one player's (lone %d): %.1f (the plain run's %.1f)" % [a[4], a[2], plain[2]])
+	var S: SimState = _stage([[2.0, 0.0, 2]], 1.0, true, {"waves": 2})
+	var up: Array = []
+	for wv in [1, 2]:
+		S.horde.wave = wv
+		up.append(DirHorde.guardUp(S, S.fighters[SimHorde.seats]))
+	ok(DirHorde.runCount(S) == 2 and up == [false, true], "T50 a run of %d waves: a bruiser's guard is up in wave 1 and 2: %s" % [DirHorde.runCount(S), str(up)])
+	SimCore.dispose(S)
+	d.play.hostWaves = was
+	DirHorde.setToughForce(-1)
+
+
+## Seat 0's body lost to three pack blows in a run of n waves: with everyone up; the partner down on that same tick; and a tick later. Then the
+## run's lone at the second and at the third.
+func _t50blows(n: int, two: bool) -> Array:
+	var S: SimState = _stage([[1.0, 0.0, 1], [1.0, 0.3, 1], [1.0, -0.3, 1]], 1.0, two, {"waves": n})
+	var P = S.fighters[0]
+	var out: Array = []
+	var lone: Array = []
+	for q in range(3):
+		var f = S.fighters[SimHorde.seats + q]
+		if q == 1 and two:
+			DirHorde._down(S, S.fighters[1])
+		if q == 2:
+			SimCore.step(S, [SimIntent.new(), SimIntent.new(), null, null, null])
+		f.x = SimWrap.wrap(P.x + BHU)
+		f.y = P.y
+		f.face = -1.0
+		P.face = 1.0
+		P.hp = P.maxhp
+		lone.append(S.horde.lone)
+		DirHorde._strike(S, f)
+		out.append(P.maxhp - P.hp)
+	SimCore.dispose(S)
+	return out + [lone[1], lone[2]]
 
 
 ## T39: the juggle's piece picker (DirHorde.jugPiece) over Combat's four pools, for each fighter's pools.

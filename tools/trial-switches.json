@@ -637,7 +637,7 @@
     },
     {
       "id": "pile_tough",
-      "what": "Pile-On's enemies take more hits to beat, more each wave, and from the third wave the big ones block some blows from the front.",
+      "what": "Pile-On's enemies take more hits to beat, more each wave, and from the second wave the big ones block some blows from the front.",
       "owner": "Game Design (rulings 2026-12-20 section 1); Encounter (docs/director/np-trial-rows-2026-12-20.md)",
       "file": "data/fight/horde.json",
       "path": ["toughByWave", "enabled"],
@@ -974,6 +974,24 @@
       "owner": "Controls (docs/controls/pending/net-seat)",
       "file": "data/input/timing.json",
       "path": ["switches", "netSeat"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "turn_under",
+      "what": "In Pile-On on your own, the planet turns right under your fighter for the whole turn, wherever you fly, so the ground no longer slides away sideways beneath you: the turn between waves, and the small turn after a hard knock-out.",
+      "owner": "Encounter (docs/director/pending/turn-under/)",
+      "file": "data/fight/horde.json",
+      "path": ["turnUnder", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "charge_last_step",
+      "what": "a held blow let go close enough to reach no longer stops a hand short when the other fighter is still moving away: it lands a moment later",
+      "owner": "Encounter (docs/director/pending/charge-last-step/)",
+      "file": "data/director/interrupts.json",
+      "path": ["brawl", "chargeClose", "lastStep"],
       "from": false,
       "to": true
     }

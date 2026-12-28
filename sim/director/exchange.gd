@@ -513,8 +513,8 @@ static func runBeat(S: SimState, ex, b) -> void:
 				who.lastAtkT = S.T
 		"strike":
 			if a.get("brawl", false):
-				if DirBrawl.sureWaits(S, ex, b):
-					return   # a sure blow still out of reach comes a tick later
+				if DirBrawl.sureWaits(S, ex, b) or DirBrawl.chargeWaits(S, ex, b):
+					return   # a sure blow still out of reach comes a tick later, and so does a charge whose last step alone fell short
 				DirBrawl.contact(S, ex, b)   # a brawl's blow: it lands, and its line, its string and its close follow
 				DirBrawl.carryOn(ex)   # the strike placed its attacker and stopped him: the pair's drift carries on
 				DirBrawl.afterBlow(S, ex, b)   # a press kept behind this blow is thrown as it lands

@@ -22,7 +22,8 @@
           "required": ["toughMul", "gapMul"],
           "properties": {
             "toughMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
-            "gapMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 }
+            "gapMul": { "type": "number", "exclusiveMinimum": 0, "maximum": 10 },
+            "damageByWaves": { "type": "array", "maxItems": 12, "items": { "type": "number", "minimum": 1, "maximum": 4 } }
           },
           "additionalProperties": false,
           "patternProperties": { "^_": true }
@@ -326,6 +327,21 @@
         "showEvery": { "type": "integer", "minimum": 1, "maximum": 600 },
         "showRuns": { "enum": [1, 2] },
         "sightD": { "type": "number", "minimum": 0, "maximum": 40000, "description": "Pile-On's shown list, tips, rest swing lens and view read count only landmarks within this many units of the player (rulings-2026-12-15.md section 6.1: a cap until World's sight matched the picture). 0: no cap." }
+      },
+      "additionalProperties": false,
+      "patternProperties": { "^_": true }
+    },
+    "turnUnder": {
+      "type": "object",
+      "description": "Whom the planet turns round in Pile-On (ring-any-angle/game-design.md section 18; DirSwing._pointPick): the point stays under one player for the whole turn. Off on main.",
+      "required": ["enabled", "two", "leastRate", "heldTicks", "airTicks", "tie"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "two": { "type": "boolean" },
+        "leastRate": { "type": "number", "minimum": 0 },
+        "heldTicks": { "type": "integer", "minimum": 1 },
+        "airTicks": { "type": "integer", "minimum": 0 },
+        "tie": { "type": "number", "minimum": 0 }
       },
       "additionalProperties": false,
       "patternProperties": { "^_": true }
