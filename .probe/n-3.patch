@@ -1,0 +1,88 @@
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+index ebd7ffb06..66534a558 100644
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -651,7 +651,6 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 	var beam: float = 260.0 * sigDamageMul()
+ 	var slip: bool = st.letGo != ""
+ 	var burst: bool = burstOn()   # on time, the point goes off and throws them (below)
+-	var under: Array = [WorldWater.floorAt(S, A.x), WorldWater.floorAt(S, D.x)] if burst else [0.0, 0.0]   # the ground under each before the blast digs: how low he is, for the way he's thrown
+ 	var res: Dictionary = {"on": false}   # World's meeting point (docs/world/struggle-meet.md): the wave and the crater, once, for any ending, before what the ending does
+ 	var ev: Dictionary = {}
+ 	if WorldStruggleMeet.on():
+@@ -710,8 +709,8 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 			SimDamage.hit(S, ex, A, D, beam * share, {"ignoreStance": true, "stop": stop, "shake": 18.0, "big": true})
+ 		if S.game.ko == null:
+ 			if burst:
+-				_fling(S, D, A, 0.0, float(under[0]))
+-				_fling(S, A, D, 0.0, float(under[1]))
++				_fling(S, D, A, 0.0)
++				_fling(S, A, D, 0.0)
+ 			else:
+ 				DirLaunch.knockBack(S, D, A)
+ 				DirLaunch.knockBack(S, A, D)
+@@ -731,10 +730,10 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 		var lead: float = SimDetMath.pow(clampf((absf(mid - 0.5) - float(bs.drawBand)) / maxf(0.001, 0.5 - float(bs.drawBand)), 0.0, 1.0), float(bs.burst.curve)) if burst else 0.0
+ 		if S.game.ko == null:
+ 			if burst:
+-				_fling(S, Wn2, Ls2, lead, float(under[0 if Ls2 == A else 1]))
++				_fling(S, Wn2, Ls2, lead)
+ 			DirExchange.decisive(S, ex, Wn2, Ls2, "beam_clash")
+ 		if burst and S.game.ko == null and not DirExchange.finisherPlanned(ex):
+-			_slideBack(S, Wn2, Ls2, lead, float(under[0 if Wn2 == A else 1]))
++			_slideBack(S, Wn2, Ls2, lead)
+ 	if burst and not slip and mid > 0.0 and mid < 1.0 and S.game.ko == null:
+ 		st["burst"] = true   # no pause after it (DirBeamPlay.onEnd)
+ 		return   # the burst is the end: with nothing left to play the exchange closes on this tick, and the winner can act at once
+@@ -811,10 +810,9 @@ static func _pointBlast(S: SimState, A, D, mid: float, digs: bool = true) -> voi
+ 
+ 
+ ## f's way off the point: along the beams' line, away from his rival o, turned toward level. up and down are the most it may climb or fall for a
+-## unit of travel, and under lowBh from the ground it climbs at least lowUp, so nobody is driven into the ground under him: `under`, the ground
+-## there before the blast dug, for the hole it makes is no height of his. One above the
++## unit of travel, and under lowBh from the ground it climbs at least lowUp, so nobody is driven into the ground under him. One above the
+ ## other, the two part left and right: whoever has the lower slot goes the way he has his back to.
+-static func _offPoint(S: SimState, f, o, under: float) -> Array:
++static func _offPoint(S: SimState, f, o) -> Array:
+ 	var g: Dictionary = _bs().burst.way
+ 	var dx: float = SimWrap.sdx(o.x, f.x)
+ 	var dy: float = f.y - o.y
+@@ -823,20 +821,20 @@ static func _offPoint(S: SimState, f, o, under: float) -> Array:
+ 		var first = f if S.fighters.find(f) < S.fighters.find(o) else o
+ 		s = -first.face if first == f else first.face
+ 	var uy: float = clampf(dy / SimDamage.jor(SimDetMath.hypot(dx, dy), 1.0), -float(g.down), float(g.up))
+-	if f.y - under < float(g.lowBh) * DirInterrupt.BH:
++	if f.y - WorldWater.floorAt(S, f.x) < float(g.lowBh) * DirInterrupt.BH:
+ 		uy = maxf(uy, float(g.lowUp))
+ 	return [s * sqrt(1.0 - uy * uy), uy]
+ 
+ 
+-static func _fling(S: SimState, by, f, lead: float, under: float) -> void:
++static func _fling(S: SimState, by, f, lead: float) -> void:
+ 	var th: Dictionary = _bs().burst["throw"]
+-	var w: Array = _offPoint(S, f, by, under)
++	var w: Array = _offPoint(S, f, by)
+ 	DirLaunch.doLaunch(S, by, f, {"ux": w[0], "uy": w[1]}, SimPower.sendForce(S, by, 2600.0, "beam.struggleWon") * SimMathx.jlerp(float(th.tie), float(th.near), lead), false)   # not a set piece: he brakes and is chased as from any launch
+ 
+ 
+-static func _slideBack(S: SimState, W, L, lead: float, under: float) -> void:
++static func _slideBack(S: SimState, W, L, lead: float) -> void:
+ 	var sl: Dictionary = _bs().burst.slide
+-	var w: Array = _offPoint(S, W, L, under)
++	var w: Array = _offPoint(S, W, L)
+ 	SimWell.sent(W)   # no draw until his own next input
+ 	W.vx = SimMathx.jsign(w[0]) * SimMathx.jlerp(float(sl.tie), float(sl.near), lead)
+ 	W.vy = 0.0
+diff --git a/sim/director/beamplay.gd b/sim/director/beamplay.gd
+index 963f4b206..6f9f84993 100644
+--- a/sim/director/beamplay.gd
++++ b/sim/director/beamplay.gd
+@@ -572,7 +572,7 @@ static func onEnd(S: SimState, ex) -> void:
+ 		return
+ 	DirBeamMove.onEnd(S, ex)
+ 	for b in ex.beats:
+-		if b.op == "beamArrive" or (b.op == "clashResolve" and b.args is Dictionary and b.args.get("bs", {}).get("burst", false) and not DirExchange.finisherPlanned(ex)):   # ... nor after a struggle's burst: the winner may go after him at once. A finisher it started has its own pause after it
++		if b.op == "beamArrive" or (b.op == "clashResolve" and b.args is Dictionary and b.args.get("bs", {}).get("burst", false)):   # ... nor after a struggle's burst: the winner may go after him at once
+ 			S.dirS.cool = 0.0
+ 
+ 
