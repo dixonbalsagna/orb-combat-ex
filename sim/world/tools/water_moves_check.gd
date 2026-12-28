@@ -18,9 +18,34 @@ func _x(i: int) -> float:
 	return float(posmod(i, SimConst.NC)) * SimConst.COL
 
 
+var planet_: int = 7   # the planet the rows stand on: the first with a shore that fits (_find)
+
+
+## Planet 7, then the data's pool in turn, until one has a shore that fits; its match, with its column in at_.
+var at_: int = -1
+func _find() -> SimState:
+	var w: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/world.json"))
+	var tried: Array = [7]
+	for p in (w.random.pool as Array):
+		if not tried.has(int(p)):
+			tried.append(int(p))
+	for p in tried:
+		planet_ = p
+		WorldPlanet.forget()
+		var S: SimState = _match()
+		at_ = _shore(S)
+		if at_ >= 0:
+			print("      planet %d has a shore that fits, at column %d" % [p, at_])
+			return S
+		print("      planet %d: no sea's edge on the line with 200 columns of gentle land (4 to 200 high) behind it" % p)
+		SimCore.dispose(S)
+	planet_ = 7
+	return _match()
+
+
 func _match() -> SimState:
 	var S: SimState = SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": planet_, "touch": 3, "planetGen": 3, "planetSize": "medium"})
 	return S
 
 
@@ -54,8 +79,8 @@ func _shore(S: SimState) -> int:
 
 func _init() -> void:
 	WorldFill.setFlood(true)
-	var S: SimState = _match()
-	var at: int = _shore(S)
+	var S: SimState = _find()
+	var at: int = at_
 	ok(at >= 0, "the staging: a shore with gentle land behind it (column %d)" % at)
 	if at < 0:
 		print("WATERMOVESCHECK: %d check(s) failed" % bad)
