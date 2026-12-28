@@ -1,0 +1,108 @@
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index 48c2fe9..c7e0a4b 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -1739,6 +1739,10 @@ func _init() -> void:
+ 			ticks = int(a.substr(8))
+ 		elif a == "--negative-control":
+ 			negative = true
++	if OS.get_cmdline_user_args().has("--leak-probe"):
++		_leakProbe()
++		quit(0)
++		return
+ 	if negative:
+ 		var r := _run("lan", false, true)
+ 		var lost: int = _lost(r.lans[0].net.session, 0, r.live[0]) + _lost(r.lans[1].net.session, 1, r.live[1])
+@@ -2611,3 +2615,92 @@ func _holdSoonerRows() -> void:
+ 		print("  hold sooner %s, %s: measured %.0f and %.0f ms, limit %d and %d, deepest %d and %d, ticks again %d, held at the limit %d" % [state, row[1], float(r.lans[0].net.hs.mine.get("highMs", -1.0)), float(r.lans[1].net.hs.mine.get("highMs", -1.0)), a.maxAhead, b.maxAhead, a.maxDepth, b.maxDepth, a.resimTicks, a.stalls])
+ 		_close(r)
+ 	NetLan.holdForce = -1
++
++
++## A probe, never to land: Godot's object count and static memory over matches, and what of an earlier match is still alive once a later one has started.
++func _objects() -> int:
++	return int(Performance.get_monitor(Performance.OBJECT_COUNT))
++
++
++func _now() -> String:
++	return "%d objects, %d MB" % [_objects(), int(Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0)]
++
++
++func _alive(w: WeakRef) -> String:
++	return "ALIVE" if w.get_ref() != null else "gone"
++
++
++## One link: a match and, where `again` (a one-on-one or a Pile-On), a K.O., Play again and a second match; then the link dropped.
++func _leakLink(kind: String, n: int) -> void:
++	var held: Dictionary = {}
++	var see: Callable = func(lans: Array, _players: Array) -> void:
++		var l: NetLan = lans[0]
++		held["in"] = _now()
++		held["lan"] = weakref(l)
++		held["host"] = weakref(l.net)
++		held["session"] = weakref(l.net.session)
++		held["state"] = weakref(l.gameHost.S)
++		held["fighter"] = weakref(l.gameHost.S.fighters[0])
++	var again: Dictionary = {"koAt": 100, "koOver": 2, "again": [400, 440], "at": {390: see}}
++	var r: Dictionary = {}
++	if kind == "1v1":
++		r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, again)
++	elif kind == "2v2":
++		r = _run("lan", true, true, 0, true, true, true, -1, true, [], true, true, -1, 0, {"at": {390: see}})
++	else:
++		r = _pileOnRun("lan", again)
++	if not held.has("in"):
++		print("  %s link %d: frame 390 never came" % [kind, n])
++	var rem: Array = [r.lans[0].rematches, r.lans[1].rematches]
++	var after: String = _now()
++	var kept: Array = [_alive(held["host"]), _alive(held["session"]), _alive(held["fighter"])]
++	_close(r)
++	r = {}
++	print("  %s link %d: at frame 390 %s; at the end %s (rematches %d and %d); the link host, session and fighter seen at 390 are now %s, %s, %s" % [kind, n, held.get("in", "-"), after, rem[0], rem[1], kept[0], kept[1], kept[2]])
++	print("  %s link %d dropped: %s; its NetLan %s, its state %s" % [kind, n, _now(), _alive(held["lan"]), _alive(held["state"])])
++
++
++func _leakProbe() -> void:
++	var su: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false}
++	print("at the start %s" % _now())
++	print("A, the sim alone, a new one each match, disposed after it")
++	for n in range(3):
++		var S: SimState = SimCore.createSim()
++		SimCore.newMatch(S, NetLan.SEED + n, NetLan.AI, su)
++		for t in range(600):
++			SimCore.step(S, null)
++		var during: String = _now()
++		var seen: Array = [weakref(S), weakref(S.fighters[0])]
++		var sizes: Array = [S.buildings.size(), S.trees.size()]
++		SimCore.dispose(S)
++		S = null
++		print("  match %d: %s while it plays, %s once dropped (%d buildings, %d trees); its state %s, its fighter %s" % [n + 1, during, _now(), sizes[0], sizes[1], _alive(seen[0]), _alive(seen[1])])
++	print("B, one sim, one match after another in it (the game's own way between two matches)")
++	var T: SimState = SimCore.createSim()
++	var first: WeakRef = null
++	for n in range(4):
++		SimCore.newMatch(T, NetLan.SEED + n, NetLan.AI, su)
++		for t in range(600):
++			SimCore.step(T, null)
++		if n == 0:
++			first = weakref(T.fighters[0])
++		print("  match %d: %s; the first match's fighter %s" % [n + 1, _now(), _alive(first)])
++	SimCore.dispose(T)
++	T = null
++	print("  once dropped: %s" % _now())
++	print("C, two PCs on a link, one-on-one")
++	for n in range(4):
++		_leakLink("1v1", n + 1)
++	print("D, the same, 2v2 (no rematch)")
++	for n in range(3):
++		_leakLink("2v2", n + 1)
++	var why: String = NetTrial.apply(true, true)
++	NetBot.trial = true
++	NetBot.brawler = true
++	print("E, the same, Pile-On with the trial switches on %s" % why)
++	for n in range(3):
++		_leakLink("Pile-On", n + 1)
++	NetBot.trial = false
++	NetBot.brawler = false
++	NetTrial.apply(false, true)
++	print("at the end %s" % _now())
