@@ -32,6 +32,7 @@ const NEAR := Vector2(16.0, 80.0)   # ... up to x it puts the tiles right in ful
 static var on: bool = false
 static var no_ahead: bool = false   # tests only: a turn reads its points from the tiles alone, as at first (near_ramp_check --no-ahead must fail its turn)
 static var _data: Dictionary = {}
+static var _told: bool = false
 
 var line: Line = null
 var held: Array = []          # [Line], the newest first
@@ -111,6 +112,19 @@ static func numbers() -> Dictionary:
 		var d = RenderTileGround.sight_data().get("ramp")
 		_data = d if d is Dictionary else {"on": false, "slope": 0.22, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.13, "digBack": 0.5, "letGo": 1.0}
 	return _data
+
+
+## Is the ramp on, by the data and the page's words? Only together with the camera's near ground (data/camera/swing.json pieces.nearGround): the ramp takes no notice of where the lens stands, so alone it can leave the
+## lens inside the land it draws. Refused, it says so once. The word nearrampalone is for measuring the ground alone, never for play.
+static func wanted(args: Dictionary) -> bool:
+	if args.has("nonearramp") or not (numbers().get("on", false) == true or args.has("nearramp") or args.has("nearrampalone")):
+		return false
+	if CamPlaces.piece("nearGround") or args.has("nearrampalone"):
+		return true
+	if not _told:
+		_told = true
+		print("near ramp: stays off, because the camera's near ground is off (data/camera/swing.json pieces.nearGround); they go on together")
+	return false
 
 
 ## This frame's line: the camera's place on it (pv), its heading and its side toward the lens; half: half the picture's width at the line, units; turn: the match is turning the planet.

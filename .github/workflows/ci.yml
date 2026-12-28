@@ -990,6 +990,15 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *LINE WATER: [1-9][0-9]* check\(s\) failed' "$out"
+      - name: "Near hills keep one shape while the camera moves, on big planets 7 and 4; a hit moves only its own ground; the switch refuses to go on without the camera's near ground (near_ramp_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/near_ramp_check.gd'
+      - name: "... negative control (held by the lens, as before: the row 'still' must fail)"
+        run: |
+          out="${RUNNER_TEMP}/near-ramp.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/near_ramp_check.gd -- --as-before --planets=7 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^FAIL still:' "$out"
       # Rendering's brawl budget (docs/rendering/pending/brawl-budget): a tile baked again after a mark is the whole bake, bit for bit; the second view's shadow read is the first view's own. Run on main's data; the last measured 18 of this job's 30.
       - name: Rebake reach (every tile near a mark baked whole again and compared bit for bit, ten kinds of mark, a rollback, marks landing in a bake; about 100 s)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'

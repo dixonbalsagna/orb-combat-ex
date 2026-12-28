@@ -1,6 +1,6 @@
 extends SceneTree
 ## The near ground held down by place (RenderNearRamp; docs/rendering/near-ramp.md): two fighters are stood where land rises between them and the camera, on each of the planets below, and what the pane holds that land
-## to is read back, headless. For each place:
+## to is read back, headless. First, 0. switch: asked for without the camera's near ground, the ramp stays off. Then for each place:
 ##   1. found: land in front stands OVER or more over the ramp, or there's nothing to hold;
 ##   2. line: at the line itself the ground is held to the match's own ground at the line's points, joined straight; how far the ground between two points lies off the straight is printed;
 ##   3. ramp: everywhere in front it's the lowest of the line's points to either side, plus the slope: reckoned again here, from the match's ground, by going through the points one by one;
@@ -9,10 +9,9 @@ extends SceneTree
 ##      The rule before is worked out beside it, and has to be seen;
 ##   6. turn: the line turned about the fighters: land the old line held isn't let up in front of the new one, and as the turn ends, and a second later, the line's points are the match's own;
 ##   7. back: with the switch off the sight line is what it was.
-##   godot --headless --path . --script res://render/tools/near_ramp_check.gd [-- --as-before | --no-ahead]
+##   godot --headless --path . --script res://render/tools/near_ramp_check.gd [-- --as-before | --no-ahead] [--size=medium] [--planets=5,9]   (big planets 7 and 4 by itself, 5 and 9 where one of them has no such place)
 ## --as-before: the sight line, as before: row 4 must fail. --no-ahead: a turn doesn't read the line it ends on ahead: row 6 must fail. The last line is "NEAR RAMP: N check(s) failed".
 
-const PLANETS: Array = [4, 7, 5, 9]
 const PLACES: int = 2             # how many planets a place must be found on
 const OVER: float = 120.0         # units
 const LINE_TOL: float = 0.5       # units: half a pixel at the nearest the line is drawn
@@ -25,6 +24,9 @@ const LEAST: int = 40             # places a row must have had to read
 var main: Node
 var fails: int = 0
 var as_before: bool = false
+var size: String = "big"          # the size players get
+var planets: Array = [7, 4, 5, 9]
+var places: int = PLACES
 var S: SimState
 var tg: RenderTileGround
 var _land_at: Array = []
@@ -34,6 +36,12 @@ var _own: Dictionary = {}         # a point of the line, by its number: its grou
 func _initialize() -> void:
 	as_before = OS.get_cmdline_user_args().has("--as-before")
 	RenderNearRamp.no_ahead = OS.get_cmdline_user_args().has("--no-ahead")
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--size="):
+			size = a.trim_prefix("--size=")
+		elif a.begins_with("--planets="):
+			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(s: String) -> int: return int(s))
+			places = mini(PLACES, planets.size())
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -125,9 +133,35 @@ func _find() -> Array:
 	return best
 
 
+## 0. The ramp goes on only with the camera's near ground.
+func _switch() -> void:
+	var pieces: Dictionary = CamPlaces.data().get("pieces", {})
+	var was = pieces.get("nearGround")
+	pieces["nearGround"] = false
+	var alone: bool = RenderNearRamp.wanted({"nearramp": "1"})
+	var measured: bool = RenderNearRamp.wanted({"nearrampalone": "1"})
+	pieces["nearGround"] = true
+	var both: bool = RenderNearRamp.wanted({"nearramp": "1"})
+	var no: bool = RenderNearRamp.wanted({"nearramp": "1", "nonearramp": "1"})
+	if was == null:
+		pieces.erase("nearGround")
+	else:
+		pieces["nearGround"] = was
+	_ok(not alone and both and measured and not no, "switch: asked for without the camera's near ground the ramp stays off (%s), with it it's on (%s); by its measuring word alone on (%s), and off by nonearramp (%s)" % [not alone, both, measured, not no])
+
+
+## Each limit a row broke, by name.
+func _broke(limits: Dictionary) -> String:
+	var out: Array = []
+	for k in limits:
+		if not limits[k]:
+			out.append(k)
+	return "" if out.is_empty() else "   BROKEN: " + ", ".join(out)
+
+
 func _one(planet: int) -> bool:
 	RenderNearRamp.on = not as_before
-	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
+	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "planetSize": size, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
 	while main.host.loading() or not main._build_queue.is_empty():
 		main.frame(1.0 / 60.0)
 	S = main.host.S
@@ -137,11 +171,11 @@ func _one(planet: int) -> bool:
 	main.frame(1.0 / 60.0)
 	var got: Array = _find()
 	if got[1] < OVER:
-		print("     planet %d: nowhere on the line does land in front stand %.0f over the ramp (%.0f at most)" % [planet, OVER, got[1]])
+		print("     planet %d %s: nowhere on the line does land in front stand %.0f over the ramp (%.0f at most)" % [planet, size, OVER, got[1]])
 		return false
 	var x: float = got[0]
 	_stand([x - 90.0, x + 90.0], 0.0, 200)
-	print("     planet %d, x %.0f, the camera at %.0f, %.0f units out" % [planet, x, main.pane.view_cam_x, main.pane.cam_rig.position.z])
+	print("     planet %d %s, x %.0f, the camera at %.0f, %.0f units out" % [planet, size, x, main.pane.view_cam_x, main.pane.cam_rig.position.z])
 	var nd: Dictionary = RenderNearRamp.numbers()
 	var pts: Array = []       # [x, z, direction]
 	for z in [20.0, 60.0, 120.0, 250.0, 400.0, 600.0, 850.0, 1100.0, 1400.0]:
@@ -245,7 +279,9 @@ func _one(planet: int) -> bool:
 	while z1 <= 100.0:
 		over = maxf(over, _held(_at(x, z1)) - floor0 - float(nd.slope) * z1)
 		z1 += 5.0
-	_ok(d0 >= 0.6 * deep and wrong <= LINE_TOL and raised <= STILL_TOL and stray <= STILL_TOL and over <= FLOOR_TOL, "dug: a crater %.0f deep on the line: each place is held to the lowest ground and the lowest floor the match has within its stretch, within %.2f units (%.2f allowed); let down by %.0f at most, %.0f along and %.0f in front; with no floor in its stretch, by %.2f; let up beyond the crater by %.2f (over it by %.0f); just in front of the crater at most %.1f over the look down to its floor as the points have it (%.0f allowed; the floor between them lies %.1f lower)" % [d0, wrong, LINE_TOL, most[0], most[1], most[2], stray, raised, lifted, over, FLOOR_TOL, floor0 - true0])
+	var lims: Dictionary = {"the crater's own depth": d0 >= 0.6 * deep, "held to the lowest ground and floor": wrong <= LINE_TOL, "let up beyond the crater": raised <= STILL_TOL,
+			"moved with no floor in its stretch": stray <= STILL_TOL, "over the look down to the floor": over <= FLOOR_TOL}
+	_ok(not lims.values().has(false), "dug: a crater %.0f deep on the line: each place is held to the lowest ground and the lowest floor the match has within its stretch, within %.2f units (%.2f allowed); let down by %.0f at most, %.0f along and %.0f in front; with no floor in its stretch, by %.2f; let up beyond the crater by %.2f (over it by %.0f); just in front of the crater at most %.1f over the look down to its floor as the points have it (%.0f allowed; the floor between them lies %.1f lower)" % [d0, wrong, LINE_TOL, most[0], most[1], most[2], stray, raised, lifted, over, FLOOR_TOL, floor0 - true0] + _broke(lims))
 	_ok(old >= OLD_SEEN, "dug, the rule before (the deepest dig taken off the lowest ground): worked out on the same ground it would let places down by %.0f more than now, and by %.2f past 554 units or to the sides, so the row above sees it" % [old, old_far])
 	# 6
 	before = pts.map(func(p: Array) -> float: return _held(p[2]))
@@ -290,7 +326,9 @@ func _one(planet: int) -> bool:
 		sank = maxf(sank, before[i] - now)
 	_again(60)
 	var off: float = _line_off(20)
-	_ok(tg._hd.dot(hd0) < 0.99 and let >= 3 and up <= 1.0 and ended <= TURN_TOL and off <= TURN_TOL and tg.ramp.held.size() >= 1, "turn: 40 degrees about the fighters: of %d places the old line held and the new one has in front, none was let up (%.2f); the new line held some up to %.0f lower; its points within 640 units are within %.1f of the match's ground as the turn ends (within 1,920: %.1f) and %.1f a second later" % [let, up, sank, ended, wide, off])
+	lims = {"the line turned": tg._hd.dot(hd0) < 0.99, "3 places the old line held": let >= 3, "let up": up <= 1.0, "the points as the turn ends": ended <= TURN_TOL, "the points a second later": off <= TURN_TOL,
+			"the old line is still held": tg.ramp.held.size() >= 1}
+	_ok(not lims.values().has(false), "turn: 40 degrees about the fighters: of %d places the old line held and the new one has in front, none was let up (%.2f); the new line held some up to %.0f lower; its points within 640 units are within %.1f of the match's ground as the turn ends (within 1,920: %.1f) and %.1f a second later" % [let, up, sank, ended, wide, off] + _broke(lims))
 	print("     a frame of the ramp in the turn, on this machine: %.2f ms, %.2f at most; points read from the match in it and since %d" % [turn_us / 40000.0, turn_most / 1000.0, tg.ramp.reads - read0])
 	# 7
 	RenderNearRamp.on = false
@@ -381,11 +419,12 @@ func _run() -> void:
 	RenderTileField.steady_fill = true   # the fill on its work clock: the same tiles whatever else the machine is doing
 	main.started = true
 	var got: int = 0
-	for pl in PLANETS:
+	_switch()
+	for pl in planets:
 		if _one(int(pl)):
 			got += 1
-		if got >= PLACES:
+		if got >= places:
 			break
-	_ok(got >= PLACES, "%d places stood at (%d wanted)" % [got, PLACES])
+	_ok(got >= places, "%d places stood at (%d wanted)" % [got, places])
 	print("NEAR RAMP: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
