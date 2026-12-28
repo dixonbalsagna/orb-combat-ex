@@ -1,0 +1,468 @@
+diff --git b/sim/world/tools/generator_run.gd b/sim/world/tools/generator_run.gd
+new file mode 100644
+index 0000000..59969ac
+--- /dev/null
++++ b/sim/world/tools/generator_run.gd
+@@ -0,0 +1,449 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (a measurement, not a gate): is the new planet generator ready for any seed, not only planets 1 to 12? One line per seed and size, and the share that passes, per line and overall.
++# Needs the trial rows crater_cut_only, planet_change and starts on in the tree it runs in (docs/world/pending/generator-run/). It refuses to run otherwise.
++#   godot --headless --path . --script res://sim/world/tools/generator_run.gd -- --seeds=13-20 --sizes=big
++#   godot --headless --path . --script res://sim/world/tools/generator_run.gd -- --dials=extremes          (lines 1 to 7, seeds 13 to 22, medium)
++#   ... --dials=cities-2,water+2   --seeds=13,15-17   --sizes=small,medium   --touch=3
++# NOTHING IS SHARED BETWEEN SEEDS: every seed and size is read in a Godot process of its own (this script again, with --child), and every time is taken in a fresh process with the disk cache off.
++
++# THE PASS LINES, set before any number was read. Never widen one. A seed fails if any line fails.
++# 1. builds: the match builds and runs 60 ticks with no script error.
++const RUN_TICKS: int = 60
++# 2. picker: every minimum of the start/ring picker is met without it relaxing any.
++# 3. walls: 0 walls over 3 bh made by the deepening along the match's line (step_count's definition).
++const WALL_BH: float = 3.0
++const WALLS_MAX: int = 0
++# 4. drowned: of 20,000 points that are land with the deep seas off, 0 are sea with them on.
++const LAND_POINTS: int = 20000
++const DROWNED_MAX: int = 0
++# 5. ocean median: 8 bh or more over 20,000 random points, not counting the points between floes.
++const OCEAN_POINTS: int = 20000
++const OCEAN_MEDIAN_MIN: float = 8.0
++# 6. town in reach: a town within the distance the picker itself demands of an opening (3,100 units, 41.3 bh: planet.json touchReach and sizes.json spawnReach, as WorldPlanet.bandReach gives it).
++const TOWN_REACH: float = 3100.0
++# 7. clear start: the opening passes the same "clear" rule starts_baked_check --clear uses.
++# 8. time to begin with nothing baked: no more than 1.0 s over a baked planet's (planet 7 as the branch bakes it) in the same job, same machine, both timed the same way (a fresh process, no disk cache).
++const TIME_OVER_MS: int = 1000
++const BAKED_PLANET: int = 7
++
++const BH: float = 75.0
++const DRAWS_MAX: int = 200000   # line 4: a planet with too little land to give 20,000 land points stops here
++const SELF: String = "res://sim/world/tools/generator_run.gd"
++const NAMES: Array = ["builds", "picker", "walls", "drowned", "ocean-median", "town-in-reach", "clear-start", "begin-time"]
++const EXTREMES: Dictionary = {"cities-2": [-2, 0, 0], "cities+2": [2, 0, 0], "climate-2": [0, -2, 0], "climate+2": [0, 2, 0], "water-2": [0, 0, -2], "water+2": [0, 0, 2]}
++
++var unread: int = 0   # rows or times that could not be read at all
++
++
++func _init() -> void:
++	var a: Dictionary = _args()
++	if a.has("child"):
++		_one(a)
++		return
++	_run(a)
++
++
++func _args() -> Dictionary:
++	var out: Dictionary = {}
++	for s in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = String(s).trim_prefix("--").split("=", true, 1)
++		out[kv[0]] = kv[1] if kv.size() > 1 else ""
++	return out
++
++
++static func _ints(text: String) -> Array:
++	var out: Array = []
++	for part in text.split(",", false):
++		var two: PackedStringArray = part.split("-", false)
++		if two.size() == 2:
++			for v in range(int(two[0]), int(two[1]) + 1):
++				out.append(v)
++		else:
++			out.append(int(part))
++	return out
++
++
++static func _json(path: String) -> Dictionary:
++	var f := FileAccess.open(path, FileAccess.READ)
++	if f == null:
++		return {}
++	var j = JSON.parse_string(f.get_as_text())
++	return j if j is Dictionary else {}
++
++
++## What of the new form is off in this tree; empty: all on.
++func _off() -> PackedStringArray:
++	var out := PackedStringArray()
++	if not WorldDeep.on():
++		out.append("ocean.json enabled")
++	if not WorldRanges.isOn():
++		out.append("ranges.json enabled")
++	if not bool(_json("res://data/biomes/water.json").get("flood", {}).get("enabled", false)):
++		out.append("water.json flood.enabled")
++	var globe: Dictionary = _json("res://data/biomes/craters.json").get("globe", {})
++	for k in ["cutOnly", "flattenHeld"]:
++		if not bool(globe.get(k, false)):
++			out.append("craters.json globe." + k)
++	if not WorldStarts.enabled():
++		out.append("starts.json enabled")
++	if WorldStarts.setName() != "new-planet":
++		out.append("starts.json set new-planet")
++	return out
++
++
++## ======================================================================= the parent: one child a read, the verdicts and the shares
++
++func _run(a: Dictionary) -> void:
++	var off: PackedStringArray = _off()
++	if not off.is_empty():
++		print("  the new form is not on in this tree: %s" % ", ".join(off))
++		print("GENERATOR RUN: 1 check(s) failed")
++		end_check(1)
++		return
++	var dialMode: bool = a.has("dials") and str(a.dials) != "off"
++	var seeds: Array = _ints(str(a.get("seeds", "13-22" if dialMode else "13-52")))
++	var sizes: PackedStringArray = str(a.get("sizes", "medium" if dialMode else "small,medium,big")).split(",", false)
++	var touch: int = int(a.get("touch", 3))
++	var settings: Array = [["off", [0, 0, 0]]]
++	if dialMode:
++		settings = []
++		var names: Array = EXTREMES.keys() if str(a.dials) == "extremes" else Array(str(a.dials).split(",", false))
++		for n in names:
++			if not EXTREMES.has(n):
++				print("  unknown dial setting %s (one of %s)" % [n, str(EXTREMES.keys())])
++				print("GENERATOR RUN: 1 check(s) failed")
++				end_check(1)
++				return
++			settings.append([n, EXTREMES[n]])
++	var lines: int = 7 if dialMode else 8
++	print("generator run: seeds %s, sizes %s, dials %s, touch %d, lines 1 to %d" % [str(seeds), str(sizes), str(settings.map(func(s): return s[0])), touch, lines])
++	var share: Dictionary = {}   # group -> [rows, passes of line 1 .. 8, rows that pass every line]
++	for size in sizes:
++		for set_ in settings:
++			var group: String = "%s dials %s" % [size, set_[0]]
++			share[group] = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
++			var before: Dictionary = {} if dialMode else _time(BAKED_PLANET, size, touch)
++			var held: Array = []
++			for sd in seeds:
++				var got: Dictionary = _child(["--child=row", "--seed=%d" % sd, "--size=%s" % size, "--touch=%d" % touch, "--set=%d,%d,%d" % [set_[1][0], set_[1][1], set_[1][2]]])
++				var row: Dictionary = _verdict(got)
++				row["seed"] = sd
++				if not dialMode:
++					row["time"] = _time(sd, size, touch)
++				print("  read %s seed %d: %s%s (%.0f s)" % [group, sd, row.say, "" if dialMode else "; begin %d ms" % int(row.time.get("ms", -1)), got.wall_ms / 1000.0])
++				held.append(row)
++			var ref: float = -1.0
++			if not dialMode:
++				var after: Dictionary = _time(BAKED_PLANET, size, touch)
++				if before.get("built", false) and after.get("built", false):
++					ref = 0.5 * (float(before.ms) + float(after.ms))
++				print("  %s reference, planet %d: begin %d ms before the seeds, %d ms after; %s" % [group, BAKED_PLANET, int(before.get("ms", -1)), int(after.get("ms", -1)),
++					"from its baked start" if before.get("baked", false) else "THE BRANCH BAKES NO START FOR IT AT THIS SIZE: it begins as an unbaked planet does"])
++			for row in held:
++				var ok: Array = row.ok
++				if not dialMode:
++					var t: Dictionary = row.time
++					ok.append(ref >= 0.0 and t.get("built", false) and float(t.ms) - ref <= float(TIME_OVER_MS))
++				var missed: Array = []
++				var marks: Array = []
++				share[group][0] += 1
++				for i in range(lines):
++					marks.append("%d=%s" % [i + 1, "P" if ok[i] else "F"])
++					if ok[i]:
++						share[group][i + 1] += 1
++					else:
++						missed.append("%d %s" % [i + 1, NAMES[i]])
++				if missed.is_empty():
++					share[group][9] += 1
++				print("GENRUN_RESULT size=%s dials=%s seed=%d %s all=%s  %s" % [size, set_[0], row.seed, " ".join(marks), "P" if missed.is_empty() else "F",
++					"passes" if missed.is_empty() else "does not pass: " + ", ".join(missed)])
++	var total: Array = [0, 0, 0, 0, 0, 0, 0, 0, 0, 0]
++	for group in share:
++		var v: Array = share[group]
++		for i in range(10):
++			total[i] += v[i]
++		_shares(group, v, lines)
++	_shares("all of this job", total, lines)
++	print("GENERATOR RUN: %d check(s) failed" % unread)   # a check here is a read that could not be made; a seed that misses a pass line is a result, not a failed check
++	end_check(1 if unread > 0 else 0)
++
++
++func _shares(group: String, v: Array, lines: int) -> void:
++	var out: Array = []
++	for i in range(lines):
++		out.append("%d %s %d/%d" % [i + 1, NAMES[i], v[i + 1], v[0]])
++	print("  share, %s: %s; every line %d/%d" % [group, "; ".join(out), v[9], v[0]])
++
++
++## Lines 1 to 7 from a child's numbers.
++func _verdict(got: Dictionary) -> Dictionary:
++	var d: Dictionary = got.data
++	if d.is_empty():
++		unread += 1
++		return {"ok": [false, false, false, false, false, false, false], "say": "NOT READ (exit %d, %d script errors)" % [got.code, got.errors]}
++	var built: bool = d.opens.size() > 0
++	var walls: int = 0
++	var far: float = 0.0
++	var clear: bool = built
++	var openText: Array = []
++	for o in d.opens:
++		built = built and o.built == true
++		walls = maxi(walls, int(o.walls))
++		far = maxf(far, float(o.town))
++		clear = clear and o.clear == true
++		openText.append("%s opening: built %s, walls %d, town %.1f bh, clear %s" % [o.name, str(o.built), int(o.walls), float(o.town) / BH, str(o.clear)])
++	var ok: Array = [
++		built and got.errors == 0 and got.code == 0,
++		d.strict == true and d.band == true and str(d.first) == "two",
++		built and walls <= WALLS_MAX,
++		int(d.land) >= LAND_POINTS and int(d.drowned) <= DROWNED_MAX,
++		int(d.seaPoints) > 0 and float(d.median) >= OCEAN_MEDIAN_MIN,
++		built and far <= TOWN_REACH,
++		clear,
++	]
++	var say: String = "picker ring %s%s, touch-down %s (%.0f units to a place; %.0f to %.0f asked), first-fight start %s; drowned %d of %d; median %.2f bh over %d; table row %s; script errors %d; %s" % [
++		"strict" if d.strict else "RELAXED", "" if d.strict else (" (relaxed ring found)" if d.relaxed else " (none: the hand-made world)"), "in its band" if d.band else "OUT OF ITS BAND", float(d.dn), float(d.clearAsked), float(d.reach),
++		str(d.first), int(d.drowned), int(d.land), float(d.median), int(d.seaPoints), "yes" if d.table else "no", got.errors, "; ".join(openText)]
++	return {"ok": ok, "say": say}
++
++
++func _time(sd: int, size: String, touch: int) -> Dictionary:
++	var got: Dictionary = _child(["--child=time", "--seed=%d" % sd, "--size=%s" % size, "--touch=%d" % touch])
++	if got.data.is_empty() or got.errors > 0:
++		unread += 1
++		return {}
++	return got.data
++
++
++## This script again in a fresh Godot, waited for. Its script errors and probe lines are printed here, so tools/gate.mjs sees them.
++func _child(args: Array) -> Dictionary:
++	var out: Array = []
++	var full: Array = ["--headless", "--path", ProjectSettings.globalize_path("res://"), "--script", SELF, "--"]
++	full.append_array(args)
++	var t0: int = Time.get_ticks_msec()
++	var code: int = OS.execute(OS.get_executable_path(), full, out, true)
++	var got: Dictionary = {"code": code, "errors": 0, "data": {}, "wall_ms": float(Time.get_ticks_msec() - t0)}
++	var after: bool = false
++	for chunk in out:
++		for line in String(chunk).split("\n"):
++			var l: String = line.strip_edges(false, true)
++			var bad: bool = l.begins_with("SCRIPT ERROR") or l.begins_with("Parse Error") or l.begins_with("ERROR: Failed to load script")
++			if l.begins_with("GENRUN_ROW ") or l.begins_with("GENRUN_TIME "):
++				var j = JSON.parse_string(l.substr(l.find(" ") + 1))
++				if j is Dictionary:
++					got.data = j
++			elif bad:
++				got.errors += 1
++				print(l)
++			elif l.begins_with("  PROBE") or (after and l.strip_edges().begins_with("at:")):
++				print(l)
++			after = bad
++	return got
++
++
++## ======================================================================= a child: one seed at one size, in a process of its own
++
++func _setup(sd: int, size: String, dials: Array, touch: int) -> Dictionary:
++	var su: Dictionary = {"planet": sd, "planetGen": 3, "planetSize": size, "horde": false, "intro": false, "touch": touch, "walls": true}
++	var keys: Array = ["dialCities", "dialClimate", "dialWater"]
++	for i in range(3):
++		if int(dials[i]) != 0:
++			su[keys[i]] = int(dials[i])
++	return su
++
++
++func _one(a: Dictionary) -> void:
++	WorldFieldCache.enabledOverride = 0   # no disk cache: planet, field, node pool and places are all made here
++	WorldLand.dataHash()
++	var sd: int = int(a.seed)
++	var size: String = str(a.size)
++	var touch: int = int(a.touch)
++	if str(a.child) == "time":
++		_oneTime(_setup(sd, size, [0, 0, 0], touch))
++	else:
++		_oneRow(sd, size, Array(str(a.get("set", "0,0,0")).split(",")).map(func(v): return int(v)), touch)
++
++
++## Line 8: what begins a match, in a process that has made nothing yet: the baked start (if the file holds one), the planet's load as the host does it, the match.
++func _oneTime(su: Dictionary) -> void:
++	var t0: int = Time.get_ticks_msec()
++	var b: Dictionary = WorldStarts.baked(su)
++	if not b.is_empty():
++		var arena: Dictionary = b.arena.duplicate()
++		arena["cols"] = int(arena.cols)
++		su["arena"] = arena
++	var J = SimPlanetLoad.beginFor(su)
++	J.finishNow()
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": true, "p2": true}, su)
++	var ms: int = Time.get_ticks_msec() - t0
++	print("GENRUN_TIME " + JSON.stringify({"ms": ms, "baked": not b.is_empty(), "built": not S.planetRing.is_empty() and int(S.planetRing.seed) == int(su.planet)}))
++	SimCore.dispose(S)
++	end_check(0)
++
++
++func _oneRow(sd: int, size: String, dials: Array, touch: int) -> void:
++	if int(dials[0]) != 0 or int(dials[1]) != 0 or int(dials[2]) != 0:
++		WorldDials.data()["enabled"] = true   # in this process only; the file is not touched
++	var su: Dictionary = _setup(sd, size, dials, touch)
++	if WorldPlanetSize.nameOf(su) != size:
++		print("  PROBE %s is not a size this tree plays" % size)
++		end_check(1)
++		return
++	var cols: int = WorldPlanetSize.colsOf(su)
++	var t0: int = Time.get_ticks_msec()
++	SimConst.setPlanet(cols)
++	WorldDials.use(su)
++	WorldClimate.useGen(3)
++	var P = WorldPlanet.make(sd)
++
++	# line 2: the ring picker's strict minimum through this touch-down, and the touch-down's own band
++	var T: Array = WorldPlanet.touchPoint(P, touch)
++	WorldPlanet.surfAt(P, T[0], T[1], T[2])
++	var th: float = P.outH
++	var tb: int = P.outB
++	var dn: float = WorldPlanet.nearestPlace(P, T)
++	var clearAsked: float = float(P.c.get("touchClear", 0.0))
++	var reach: float = WorldPlanet.bandReach(P)
++	var strict: bool = WorldPlanet.pick(P, touch).ok
++	var relaxed: bool = strict or bool(WorldPlanet.pick(P, touch, PackedByteArray(), true).ok)
++	var band: bool = th >= 0.0 and tb != WorldPlanet.BIO_SEA_ICE and tb != WorldPlanet.BIO_ICE_SHEET and dn >= clearAsked and (reach <= 0.0 or dn <= reach)
++	var table: bool = WorldPlacesTable.rowsFor(P).size() > 0
++	if reach != TOWN_REACH:
++		print("  PROBE the picker's reach here is %.0f units, not the %.0f line 6 was set on; line 6 is read on %.0f" % [reach, TOWN_REACH, TOWN_REACH])
++	var t1: int = Time.get_ticks_msec()
++
++	# lines 4 and 5
++	var out: Dictionary = _ground(P)
++	var t2: int = Time.get_ticks_msec()
++
++	# the search a planet with nothing baked gets (as starts_bake.gd makes an entry)
++	var ss: Dictionary = su.duplicate()
++	ss.erase("walls")
++	ss.erase("touch")
++	var trench0: bool = WorldTrench.on()
++	WorldContact.errors()
++	WorldTrench.setOn(WorldStarts.bakedData().get("trench", false) == true)
++	var J = WorldStarts.job(ss, true)
++	var n: int = 0
++	while J != null and not J.step(2000) and n < 100000:
++		n += 1
++	var E: Dictionary = {}
++	if J != null and J.done:
++		E = WorldStarts.bakeEntry(J)
++	WorldTrench.setOn(trench0)
++	var first: String = "none"
++	if E.has("arena"):
++		first = "two" if E.two == true else "one"
++	var t3: int = Time.get_ticks_msec()
++
++	# lines 1, 3, 6, 7 on each opening a match of this planet can begin from: the touch-down (Start before any search has ended), and the found start when there is one
++	var opens: Array = [["touch-down", {}]]
++	if E.has("arena"):
++		opens.append(["found", E.arena])
++	var rows: Array = []
++	for o in opens:
++		var m: Dictionary = su.duplicate()
++		var town: float = dn
++		if not o[1].is_empty():
++			var arena: Dictionary = o[1].duplicate()
++			arena["cols"] = int(arena.cols)
++			m["arena"] = arena
++			town = WorldPlanet.nearestPlace(P, [SimMathx.f64(str(arena.t[0])), SimMathx.f64(str(arena.t[1])), SimMathx.f64(str(arena.t[2]))])
++		rows.append(_match(o[0], m, sd, cols, town))
++	var t4: int = Time.get_ticks_msec()
++
++	print("  PROBE %s seed %d dials %s: %d places; ms: planet %d, ground reads %d, start search %d, %d match(es) %d" % [size, sd, str(dials), P.n, t1 - t0, t2 - t1, t3 - t2, rows.size(), t4 - t3])
++	out.merge({"strict": strict, "relaxed": relaxed, "band": band, "dn": dn, "clearAsked": clearAsked, "reach": reach, "table": table, "first": first, "opens": rows})
++	print("GENRUN_ROW " + JSON.stringify(out))
++	end_check(0)
++
++
++## Lines 4 and 5 (median_floes.gd's method: points uniform on the sphere, seed 100 + the planet's; the points between floes left out as it leaves them out). Two fields of their own, one read only with the deep
++## seas off and one only with them on, so no node of one is read as the other.
++func _ground(P) -> Dictionary:
++	WorldField.forget()
++	var Foff = WorldField.of(P)
++	WorldField.forget()
++	var Fon = WorldField.of(P)
++	WorldField.forget()
++	var keep: bool = P.deepSea
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 100 + P.seed
++	var land: int = 0
++	var drowned: int = 0
++	var draws: int = 0
++	var depths := PackedFloat64Array()
++	while draws < DRAWS_MAX and (draws < OCEAN_POINTS or land < LAND_POINTS):
++		var z: float = rng.randf_range(-1.0, 1.0)
++		var ang: float = rng.randf_range(0.0, TAU)
++		var r: float = sqrt(1.0 - z * z)
++		var px: float = r * cos(ang)
++		var py: float = z
++		var pz: float = r * sin(ang)
++		P.deepSea = false
++		WorldField.sample(Foff, px, py, pz)
++		var was: float = Foff.oh
++		var forMedian: bool = draws < OCEAN_POINTS and was < 0.0
++		var forLand: bool = was >= 0.0 and land < LAND_POINTS
++		draws += 1
++		if not forMedian and not forLand:
++			continue
++		P.deepSea = true
++		WorldField.sample(Fon, px, py, pz)
++		var now: float = Fon.oh
++		if forLand:
++			land += 1
++			if now < 0.0:
++				drowned += 1
++		elif not _floes(P, px, py, pz):
++			depths.append(-now / BH)
++	P.deepSea = keep
++	depths.sort()
++	return {"land": land, "drowned": drowned, "seaPoints": depths.size(), "median": depths[depths.size() / 2] if depths.size() > 0 else -1.0}
++
++
++func _floes(P, px: float, py: float, pz: float) -> bool:
++	var c: Dictionary = P.c
++	if not (py > 0.0 and py > float(c.polarY) - 0.1):
++		return false
++	var conc: float = (py - c.packEdgeY) / c.packWidth + (WorldPlanet._fbm(P.nm, P.R, px, py, pz, c.packNoiseScale, int(c.packNoiseOct), P.seed + int(c.sPackEdge)) - 0.5) * c.packNoiseAmp
++	return conc > float(c.packMin)
++
++
++## One match: built (line 1), clear at both fighters (line 7, at the first tick), the walls the deepening made along its whole line (line 3, step_count.gd's own rule), then 60 ticks.
++func _match(name_: String, su: Dictionary, sd: int, cols: int, town: float) -> Dictionary:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": true, "p2": true}, su)
++	var built: bool = not S.planetRing.is_empty() and int(S.planetRing.seed) == sd and SimConst.PLANET_NC == cols
++	var clear: bool = false
++	var walls: int = 0
++	if built:
++		clear = WorldBrunt.clearAt(S, S.fighters[0].x) and WorldBrunt.clearAt(S, S.fighters[1].x)
++		WorldDials.use(su)
++		WorldClimate.useGen(3)
++		var SC = load("res://sim/world/tools/step_count.gd")
++		if float(SC.TALL) != WALL_BH:
++			print("  PROBE step_count.gd's TALL is %.1f bh, not line 3's %.1f: line 3 is not as set" % [float(SC.TALL), WALL_BH])
++			built = false
++		var F = WorldField.of(WorldPlanet.make(sd))
++		var hn := PackedFloat64Array()
++		var hm := PackedFloat64Array()
++		var rm := PackedFloat64Array()
++		for i in range(SimConst.NC):
++			SimField.pointAt(S, float(i) * SimConst.COL)
++			var px: float = SimField.ox
++			var py: float = SimField.oy
++			var pz: float = SimField.oz
++			F.P.deepSea = false
++			WorldField.sample(F, px, py, pz)
++			hn.append(F.oh)
++			F.P.deepSea = true
++			WorldField.sample(F, px, py, pz)
++			hm.append(F.oh)
++			rm.append(WorldField.applyRecords(S, px, py, pz, hm[i]))
++		walls = SC._made(hn, hm, rm)
++		for t in range(RUN_TICKS):
++			SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	SimCore.dispose(S)
++	return {"name": name_, "built": built, "clear": clear, "walls": walls, "town": town}
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index a63e923..a2ec67e 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -261,6 +261,7 @@
+     "try_prof": "profile (timing), no verdict",
+     "turn_ticks": "profile: the cost of each tick of a calm turn's warm-up, no verdict",
+     "warm_ring_prof": "profile (timing), no verdict",
+-    "town_ground_check": "a check, not run yet (written 28 December, docs/world/pending/built-ground): move it to run, with its seconds, once it has passed on GitHub"
++    "town_ground_check": "a check, not run yet (written 28 December, docs/world/pending/built-ground): move it to run, with its seconds, once it has passed on GitHub",
++    "generator_run": "measurement, run by hand in its own jobs: is the planet generator ready for any seed (eight pass lines, one line a seed and size); needs the new-planet trial rows, and hours of runner time (docs/world/pending/generator-run)"
+   }
+ }
