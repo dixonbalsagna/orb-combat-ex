@@ -200,7 +200,7 @@ func fieldAt(f: int, i: int, j: int) -> float:
 	var h: float = _nodesAt(f, i, j)
 	if h < 0.0 and F.P.deepSea:   # the deep sea's bed is laid on the ground between the nodes, not on them (WorldField.sample does the same last)
 		var q: Array = WorldField.dirOf(f, i, j, n4)
-		h = WorldDeep.bed(F.P, q[0], q[1], q[2], h)
+		h = WorldDeep.bedOnField(F, q[0], q[1], q[2], h)
 	return h
 
 

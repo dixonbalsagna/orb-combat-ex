@@ -753,9 +753,11 @@ static func surfRaw(P: Planet, px: float, py: float, pz: float) -> void:
 			if cc > 1.0:
 				cc = 1.0
 			if P.wr < WorldPure.pow(cc, c.floePow) * c.floeCap and P.wd < c.floeR0 + c.floeR1 * cc:
-				P.outH = (c.floeH0 + c.floeH1 * P.wr) * (c.floeThin0 + c.floeThin1 * cc)
-				P.outB = BIO_SEA_ICE
-				return
+				var floe: float = (c.floeH0 + c.floeH1 * P.wr) * (c.floeThin0 + c.floeThin1 * cc)
+				if WorldDeep.iceLaid(P, floe, base + (sea - base) * wN):
+					P.outH = floe
+					P.outB = BIO_SEA_ICE
+					return
 		if conc > c.bergBandLo and conc < c.bergBandHi:
 			_worley(P, 1, px, py, pz, c.bergCell, s + int(c.sBerg))
 			var dm: float = absf(conc - c.bergBandMid) * c.bergBandSlope
@@ -763,9 +765,11 @@ static func surfRaw(P: Planet, px: float, py: float, pz: float) -> void:
 				dm = 1.0
 			var rate: float = c.bergRate * (1.0 - dm)
 			if P.wr < rate and P.wd < c.bergRadius:
-				P.outH = c.bergH0 + c.bergH1 * (P.wr / (rate if rate > 0.001 else 0.001))
-				P.outB = BIO_SEA_ICE
-				return
+				var berg: float = c.bergH0 + c.bergH1 * (P.wr / (rate if rate > 0.001 else 0.001))
+				if WorldDeep.iceLaid(P, berg, base + (sea - base) * wN):
+					P.outH = berg
+					P.outB = BIO_SEA_ICE
+					return
 		P.outH = base + (sea - base) * wN
 		P.outB = BIO_OCEAN if wN >= 1.0 else _plainBiome(P, px, py, pz, P.outH)
 		return
@@ -791,9 +795,11 @@ static func surfRaw(P: Planet, px: float, py: float, pz: float) -> void:
 	if m > c.southBergFrom:
 		_worley(P, 1, px, py, pz, c.bergCell, s + int(c.sBerg))
 		if P.wr < c.southBergRate and P.wd < c.bergRadius:
-			P.outH = c.bergH0 + c.bergH1 * (P.wr / c.southBergRate)
-			P.outB = BIO_SEA_ICE
-			return
+			var southBerg: float = c.bergH0 + c.bergH1 * (P.wr / c.southBergRate)
+			if WorldDeep.iceLaid(P, southBerg, base + (seaS - base) * wS):
+				P.outH = southBerg
+				P.outB = BIO_SEA_ICE
+				return
 	P.outH = base + (seaS - base) * wS
 	P.outB = BIO_OCEAN if wS >= 1.0 else _plainBiome(P, px, py, pz, P.outH)
 
@@ -1386,6 +1392,7 @@ static func readColumns(P: Planet, S: Slice, i0: int, i1: int) -> void:
 		var b: int = P.outB
 		if b >= BIO_PLAINS and b <= BIO_MOUNTAINS:
 			h += (_fbm(P.nm, R, qx, qy, qz, detailScale, detailOct, dseed) - 0.5) * detailAmp
+			h = WorldDeep.dry(P, h, P.outH)
 		elif b == BIO_ICE_SHEET and h > 100.0:
 			h += (_fbm(P.nm, R, qx, qy, qz, detailScale, detailOct, dseed) - 0.5) * detailAmp * detailSheet
 		S.heights[i] = WorldPlanetSize.reliefClamp(h)   # the detail above is added after the cap: never over it
@@ -1617,6 +1624,7 @@ static func farColumn(P: Planet, ring: Dictionary, i: int, z: float) -> Array:
 	var b: int = P.outB
 	if b >= BIO_PLAINS and b <= BIO_MOUNTAINS:
 		h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp
+		h = WorldDeep.dry(P, h, P.outH)
 	elif b == BIO_ICE_SHEET and h > 100.0:
 		h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
 	return [h, b]
@@ -1689,6 +1697,7 @@ static func farField(P: Planet, ring: Dictionary, c0: int, ncols: int, stride: i
 			if detail:
 				if b >= BIO_PLAINS and b <= BIO_MOUNTAINS:
 					h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), detSeed) - 0.5) * c.detailAmp
+					h = WorldDeep.dry(P, h, P.outH)
 				elif b == BIO_ICE_SHEET and h > 100.0:
 					h += (_fbm(P.nm, P.R, qx, qy, qz, c.detailScale, int(c.detailOct), detSeed) - 0.5) * c.detailAmp * c.detailSheet
 			hs[di * ncols + ci] = h

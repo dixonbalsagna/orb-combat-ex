@@ -51,10 +51,11 @@ static func compare(a: Array, b: Array) -> Array:
 	for i in range(a[0].size()):
 		var x: float = a[0][i]
 		var y: float = b[0][i]
-		if a[1][i] != b[1][i]:
+		var uncut: bool = a[1][i] == WorldPlanet.BIO_SEA_ICE and y > x   # a floe or berg that stood lower than the ground it was cut into: that ground is back (ocean.json iceSparesLand)
+		if a[1][i] != b[1][i] and not uncut:
 			bio += 1
 		if x >= 0.0:
-			if x != y:
+			if x != y and not uncut:
 				land += 1
 		else:
 			if y >= 0.0 or y > x:
@@ -71,6 +72,7 @@ func _init() -> void:
 	ok(WorldDeep.dataErrors().is_empty(), "ocean.json reads: %s" % str(WorldDeep.dataErrors()))
 	var raw = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/ocean.json"))
 	ok(WorldDeep.on() == bool(raw.get("enabled", false)), "the switch in force is the data's (data/biomes/ocean.json enabled: %s)" % str(WorldDeep.on()))
+	WorldFieldCache.enabledOverride = 0   # the coast rows change a number of ocean.json's in memory: no bed from the disk
 	WorldPlacesTable.ignore = true   # towns drawn as ever on both sides: the moved table serves only with the change on, and these rows are about the sea bed alone
 	WorldDeep.setOn(false)   # the rows compare off with on, whichever way the data stands
 	ok(not WorldDeep.on() and WorldDeep.key() == "", "with ocean.json's enabled off (set here): no key")
@@ -114,7 +116,7 @@ func _init() -> void:
 					smallBad += 1
 		var again: Array = surf(P, off[s].pts)
 		same = same and again[0] == r[0]
-	ok(tot[0] == 0 and tot[1] == 0, "land to the bit and every biome as before, %d planets x %d points (%d land changed, %d biomes)" % [PLANETS.size(), N, tot[0], tot[1]])
+	ok(tot[0] == 0 and tot[1] == 0, "but where ice was cut into higher ground, land to the bit and every biome as before, %d planets x %d points (%d land changed, %d biomes)" % [PLANETS.size(), N, tot[0], tot[1]])
 	ok(tot[2] == 0, "no sea point dried or grew shallower: no coast moves (%d)" % tot[2])
 	ok(places == 0, "every place where it was (%d planets differ)" % places)
 	ok(smallSeen > 0 and smallBad == 0, "small waters keep their beds: %d points of bodies under %d cells, %d moved" % [smallSeen, int(WorldDeep._d.minCells), smallBad])
@@ -129,23 +131,47 @@ func _init() -> void:
 	for sd in [7, 4, 5, 9]:
 		var P = WorldPlanet.make(sd)
 		shore[sd] = _shores(P, off[sd].pts, off[sd].read[0])
+		var F0 = WorldField.of(P)
+		for e in shore[sd]:   # today's biome at each, to know ice by
+			WorldField.sample(F0, e[0][0], e[0][1], e[0][2])
+			e.append(F0.ob)
 	WorldDeep.setOn(true)
 	var inland: int = 0
 	var inlandMoved: int = 0
 	var out_: int = 0
 	var outDeeper: int = 0
-	for sd in shore:
-		var F = WorldField.of(WorldPlanet.make(sd))
-		for e in shore[sd]:
-			var q: Array = e[0]
-			WorldField.sample(F, q[0], q[1], q[2])
-			if e[1] >= 0.0:
-				inland += 1
-				inlandMoved += 1 if F.oh != e[1] else 0
-			else:
-				out_ += 1
-				outDeeper += 1 if F.oh < e[1] else 0
-	ok(inland > 200 and inlandMoved == 0, "no coast moves on the field: %d points within half a body height inland of a shore, %d moved" % [inland, inlandMoved])
+	var roughMoved: int = 0   # moved with the roughness rule on, away from any node it raised
+	var roughNear: int = 0    # ... and by one
+	var caught: bool = false
+	var floor_: float = float(WorldDeep._d.roughnessFloor)
+	for least in [0.0, floor_]:
+		WorldDeep._d.roughnessFloor = least
+		WorldPlanet.forget()
+		WorldField.forget()
+		for sd in shore:
+			var F = WorldField.of(WorldPlanet.make(sd))
+			for e in shore[sd]:
+				var q: Array = e[0]
+				WorldField.sample(F, q[0], q[1], q[2])
+				var y: float = F.oh
+				if e[1] < 0.0:
+					if least == floor_:
+						out_ += 1
+						outDeeper += 1 if y < e[1] else 0
+					continue
+				if least == 0.0:
+					inland += 1
+					inlandMoved += 1 if y != e[1] and not (e[2] == WorldPlanet.BIO_SEA_ICE and y > e[1]) else 0
+					continue
+				if not caught and y == e[1] and not _sunkNear(F, q):
+					caught = true   # (the control: this point moved by a unit would be counted, having no raised node by it)
+				if y != e[1] and not (e[2] == WorldPlanet.BIO_SEA_ICE and y > e[1]):
+					if _sunkNear(F, q):
+						roughNear += 1
+					else:
+						roughMoved += 1
+	ok(inland > 200 and inlandMoved == 0, "no coast moves on the field with the roughness rule off: %d points within half a body height inland of a shore, %d moved" % [inland, inlandMoved])
+	ok(caught and roughMoved == 0, "with it on, a coast point moves only by a node the roughness had sunk: %d moved by one, %d moved without one" % [roughNear, roughMoved])
 	ok(outDeeper > 0, "control: the same read does see the change on the water side (%d of %d points deeper)" % [outDeeper, out_])
 	# controls: each row above against a rule broken on purpose
 	var d: Dictionary = WorldDeep._d
@@ -173,7 +199,7 @@ func _init() -> void:
 	ok(moved > 0, "control: with every body deepened the small-water row would fail (%d points)" % moved)
 	var broke: Array = off[PLANETS[0]].read[0].duplicate()
 	for i in range(broke.size()):
-		if broke[i] >= 0.0:
+		if broke[i] >= 0.0 and off[PLANETS[0]].read[1][i] != WorldPlanet.BIO_SEA_ICE:
 			broke[i] += 1.0
 			break
 	ok(compare(off[PLANETS[0]].read, [broke, off[PLANETS[0]].read[1]])[0] == 1, "control: one land point moved by a unit is caught")
@@ -226,6 +252,30 @@ static func _shores(P, pts: Array, h: PackedFloat64Array) -> Array:
 				continue
 			out.append([q, y])
 	return out
+
+
+## Is there, in the point's cell or one beside it, a node (at 32 units) that the generator calls land and its roughness sinks? Read with roughnessFloor at 0.
+static func _sunkNear(F, q: Array) -> bool:
+	WorldField._locate(q[0], q[1], q[2], F.N)
+	var face: int = WorldField._lf
+	var i0: int = int(WorldField._la)
+	var j0: int = int(WorldField._lb)
+	var keep: float = float(WorldDeep._d.roughnessFloor)
+	WorldDeep._d.roughnessFloor = 0.0
+	var found: bool = false
+	for dj in range(-F.sub, 2 * F.sub + 1):
+		for di in range(-F.sub, 2 * F.sub + 1):
+			var d: Array = WorldField.dirOf(face, clampi(i0 * F.sub + di, 0, F.N * F.sub), clampi(j0 * F.sub + dj, 0, F.N * F.sub), F.N * F.sub)
+			WorldPlanet.surfRaw(F.P, d[0], d[1], d[2])
+			var h: float = F.P.outH
+			WorldField._read(F, d)
+			if h >= 0.0 and WorldField._vh < 0.0:
+				found = true
+				break
+		if found:
+			break
+	WorldDeep._d.roughnessFloor = keep
+	return found
 
 
 static func _noBig(S, p: Array) -> bool:

@@ -17,7 +17,11 @@
     "rampBh",
     "maxBh",
     "reliefFromBh",
-    "reliefOverBh"
+    "reliefOverBh",
+    "footSlope",
+    "footTimes",
+    "roughnessFloor",
+    "iceSparesLand"
   ],
   "additionalProperties": false,
   "properties": {
@@ -90,6 +94,29 @@
       "exclusiveMinimum": 0,
       "maximum": 200,
       "description": "The distance over which that comes in."
+    },
+    "footSlope": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1,
+      "description": "The added depth's own slope from a shore or an ice edge; at most 1 (45 degrees). 0: no foot, the deepening fades in by the bed's own depth."
+    },
+    "footTimes": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "With the foot, the added depth is at most this many times the bed's own depth below fromBh (for an islet the land map misses)."
+    },
+    "roughnessFloor": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 100,
+      "description": "Where the surface roughness would put a land node under the sea, the node stands at its own height or this many units, whichever is lower. No other node moves. 0: as before."
+    },
+    "iceSparesLand": {
+      "type": "integer",
+      "enum": [0, 1],
+      "description": "1: a floe or a berg is laid only where it stands higher than the ground it would replace, so it never cuts a hole into land. 0: as before."
     }
   }
 }

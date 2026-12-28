@@ -53,6 +53,8 @@ class Field extends RefCounted:
 	var b := PackedByteArray()
 	var f := PackedByteArray()
 	var reads: int = 0            # nodes read (not state: a count for tools and the load's progress)
+	var footCells: Dictionary = {}   # the deep seas' foot (world/deep.gd): per bake cell, the land nodes near it, as asked (derived from the nodes)
+	var footNodes: Dictionary = {}   # ... and per bake node, its direction when it is land, else false
 	var bakeK: int = 0            # the bake's progress: nodes done, in bake order
 	var bakeN: int = 0            # the bake's nodes in all
 	var bakeDone: bool = false
@@ -258,6 +260,7 @@ static func _read(F: Field, d: Array) -> void:
 	var c: Dictionary = P.c
 	if bb >= WorldPlanet.BIO_PLAINS and bb <= WorldPlanet.BIO_MOUNTAINS:
 		hh += (WorldPlanet._fbm(P.nm, P.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp
+		hh = WorldDeep.dry(P, hh, P.outH)
 	elif bb == WorldPlanet.BIO_ICE_SHEET and hh > 100.0:
 		hh += (WorldPlanet._fbm(P.nm, P.R, d[0], d[1], d[2], c.detailScale, int(c.detailOct), P.seed + int(c.sDetail)) - 0.5) * c.detailAmp * c.detailSheet
 	_vh = WorldPlanetSize.reliefClamp(hh)   # the detail above is added after the relief cap: never over it
@@ -454,7 +457,7 @@ static func _edgeCorrections(F: Field, face: int, i0: int, j0: int, u: float, v:
 static func sample(F: Field, qx: float, qy: float, qz: float, step: int = 1) -> void:
 	_sampleNodes(F, qx, qy, qz, step)
 	if F.oh < 0.0 and F.P.deepSea:   # applied to the ground between the nodes, not to the nodes: below 0 stays below and 0 stays 0, so land and coasts are to the bit
-		F.oh = WorldDeep.bed(F.P, qx, qy, qz, F.oh)
+		F.oh = WorldDeep.bedOnField(F, qx, qy, qz, F.oh)
 
 
 static func _sampleNodes(F: Field, qx: float, qy: float, qz: float, step: int) -> void:
@@ -536,7 +539,7 @@ static func block(F: Field, face: int, i0: int, j0: int, n: int, step: int = 1) 
 			hs[k] = F.h[idx]
 			if hs[k] < 0.0 and F.P.deepSea:
 				var q: Array = dirOf(face, i0 + i * step, j0 + j * step, F.N)
-				hs[k] = WorldDeep.bed(F.P, q[0], q[1], q[2], F.h[idx])
+				hs[k] = WorldDeep.bedOnField(F, q[0], q[1], q[2], F.h[idx])
 			bs[k] = F.b[idx]
 			fs[k] = F.f[idx]
 			if not ice.is_empty():
