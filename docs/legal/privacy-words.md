@@ -14,7 +14,7 @@ Each block is a quoted line. PW-1 to PW-3 are rulings made earlier and are **unc
 
 **PW-2. Saved files** (RL-342; every desktop build, straight after PW-1)
 
-> The game also keeps log files on your computer. When you save a report or a match, or after a run that did not close properly, it puts saved matches and copies of its logs in a report folder there. None of these files is sent anywhere unless you send it.
+> The game also keeps log files on your computer. When you save a report or a match, or after a run that did not close properly, it puts saved matches and copies of its logs in a report folder there. A saved match holds how the match was set up, what each player pressed, and how long the game took over recent frames, including any slow ones. It also holds your window's size, your screen's refresh rate, how much memory was free and the game settings you changed. The log copies record what the game did and when, and the name of your graphics card. For a match between two computers, they may also note how well the connection ran and whether each player used the keyboard or a controller. None of these files is sent anywhere unless you send it.
 
 **PW-3. The two-PC link** (RL-342, RL-346; only a build that packs the network, which is Orb's and Orb 2's; never a testers' package, RL-339)
 

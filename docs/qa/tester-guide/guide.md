@@ -111,7 +111,7 @@ Everything goes to **Orb's private report channel** (the one named in your READM
 | :--- | :--- | :--- |
 | The moment something goes wrong, during a match | Press **View + RB** together (**F9** on a keyboard) | A report file is saved. The fight does not stop |
 | At the end screen | Choose **Save this match** | A file of the whole match |
-| Any time | Pause, choose **Send feedback**, choose what fits, write a line if you have a keyboard, choose **SAVE REPORT** (or **COPY REPORT** and paste the words) | **SAVE REPORT** saves one zip file of your report folder, including matches you saved earlier. On a Steam Deck it avoids the pasting problem |
+| Any time | Pause, choose **Send feedback**, choose what fits, write a line if you have a keyboard, choose **SAVE REPORT** (or **COPY REPORT** and paste the words) | **SAVE REPORT** saves one zip file of your report folder, including matches you saved earlier. A saved match holds how the match was set up, what each player pressed, and how long the game took over recent frames, including any slow ones. It also holds your window's size, your screen's refresh rate, how much memory was free and the game settings you changed. The log copies record what the game did and when, and the name of your graphics card. For a match between two computers, they may also note how well the connection ran and whether each player used the keyboard or a controller. On a Steam Deck it avoids the pasting problem |
 
 **Find your files:** after saving, pause the game. The pause screen says "Saved reports go in this folder:" followed by the folder's path.
 
