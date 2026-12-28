@@ -1,0 +1,76 @@
+World, 28 December (EP): a measurement, changes no hole. rim_check also reads by size with at most 3, 4 and 5 fine reads and prints each ("BY SIZE ..."). On top of lake-rim-3. NOT PARSED, NOT RUN.
+Run: rim_check.gd -- --planets=7,4,5,9
+
+diff --git a/sim/world/fill.gd b/sim/world/fill.gd
+index 612f5e2..e60d8cd 100644
+--- a/sim/world/fill.gd
++++ b/sim/world/fill.gd
+@@ -49,6 +49,7 @@ static var K_LIP_BEARINGS: int = 16        # the hole's own lip is read at this
+ static var bedUncapped: bool = false      # tests only: a hole whose middle is under the planet's water takes that water with no rim read, as before (rim_check --old-bed)
+ static var K_LIP_SPACING: float = 0.0     # a hole bigger than this many units of rim a point gets twice the points, twice again up to K_LIP_MOST (water.json flood.lipSpacing; 0: every hole the same)
+ const K_LIP_MOST: int = 64
++static var K_LIP_FINE_MOST: int = 8    # tools: the most lip points a big hole reads again on the fine ground (those reads are the cost)
+ static var K_LIP_FINE: int = 3             # ... and its this many lowest are read again on the fine ground (a fine read off the line is 0.35 ms)
+ static var K_WAY_STEP: float = 96.0        # the way in: the ground between a source and a hole is read this often, in units (never more than K_WAY_MOST places)
+ static var K_RIVER_STEP: float = 19.0      # a wet hole within a big river's banks stands at the river's surface there, rounded down to whole steps of this (0: the smooth surface; docs/world/river-holes.md)
+@@ -453,7 +454,7 @@ static func _lipSize(r: float) -> Array:
+ 	while K_LIP_SPACING > 0.0 and n < K_LIP_MOST and 2.0 * SimMathx.PI * K_LIP * r / float(n) > K_LIP_SPACING:
+ 		n *= 2
+ 		fine = fine * 2 if fine < 4 else fine + 2
+-	return [n, fine]
++	return [n, mini(fine, maxi(K_LIP_FINE, K_LIP_FINE_MOST))]
+ 
+ 
+ ## The points a round hole's lip is read at: K_LIP radii out from its middle q.
+diff --git a/sim/world/tools/rim_check.gd b/sim/world/tools/rim_check.gd
+index 917699a..6025d21 100644
+--- a/sim/world/tools/rim_check.gd
++++ b/sim/world/tools/rim_check.gd
+@@ -91,9 +91,11 @@ func _init() -> void:
+ 	var settings: Array = SETTINGS.duplicate(true)
+ 	if not settings.has(mine):
+ 		settings.append(mine)
++	for f in [3, 4, 5]:   # (the EP: what would by-size cost with fewer fine reads)
++		settings.append([mine[0], mine[1], mine[2], f])
+ 	var tally: Array = []
+ 	for s in settings:
+-		tally.append({"wet": 0, "over": 0, "worst": 0.0, "us": 0.0, "most": 0.0})
++		tally.append({"big": 0.0, "bigN": 0, "wet": 0, "over": 0, "worst": 0.0, "us": 0.0, "most": 0.0})
+ 	var sides: Dictionary = {}
+ 	var worstHole: String = "none"   # the data's setting's worst, named (the EP)
+ 	var worstOver: float = 0.0
+@@ -114,6 +116,7 @@ func _init() -> void:
+ 				WorldFill.K_LIP_BEARINGS = int(settings[k][0])
+ 				WorldFill.K_LIP_FINE = int(settings[k][1])
+ 				WorldFill.K_LIP_SPACING = float(settings[k][2])
++				WorldFill.K_LIP_FINE_MOST = int(settings[k][3]) if settings[k].size() > 3 else 8
+ 				var T: Dictionary = tally[k]
+ 				for sh in shores:
+ 					for h in Lake._holes():
+@@ -144,6 +147,9 @@ func _init() -> void:
+ 							var key: String = "%d %d %d %s %d" % [planet, touch, int(sh.e), str(h.name), n - had]
+ 							if k == 1:
+ 								plain[key] = us
++							if settings[k].size() > 3 and rad > SMALL and plain.has(key):
++								T.big += us - float(plain[key])
++								T.bigN += 1
+ 							if settings[k] == mine and plain.has(key):
+ 								var x: Array = extra[0 if rad <= SMALL else 1]
+ 								x[0] += us - float(plain[key])
+@@ -173,11 +179,16 @@ func _init() -> void:
+ 		WorldFill.K_LIP_BEARINGS = int(mine[0])
+ 		WorldFill.K_LIP_FINE = int(mine[1])
+ 		WorldFill.K_LIP_SPACING = float(mine[2])
++		WorldFill.K_LIP_FINE_MOST = 8
+ 		ok(wetHere > 0, "planet %d, big: %d holes with water at %d lake shores" % [planet, wetHere, found])
+ 	for k in range(settings.size()):
+ 		var T: Dictionary = tally[k]
+ 		print("      %d bearings, %d read again%s: %d holes with water, %d over the bar, the worst %.2f bh over its rim; floodLevelFor %.0f us a dig in the middle, %.0f at most" % [settings[k][0], settings[k][1],
+ 			" and more by size (the data's)" if settings[k] == mine else "", T.wet, T.over, T.worst, T.us / maxf(1.0, float(T.wet)), T.most])
++	for k in range(settings.size()):
++		if settings[k].size() > 3:
++			var V: Dictionary = tally[k]
++			print("      BY SIZE with at most %d read again: %d over the bar, the worst %.2f bh; bigger holes dearer than 16 and 3 by %.0f us on average" % [settings[k][3], V.over, V.worst, float(V.big) / maxf(1.0, float(V.bigN))])
+ 	print("      holes under their lake, the lowest rim point: %s" % str(sides))
+ 	print("      the worst hole: %s" % worstHole)
+ 	print("      globe.deep %s; of the holes over the bar, %d have their middle under the planet's water" % ["on" if deepOn == 1 else "off", inWater])
