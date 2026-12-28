@@ -24,6 +24,8 @@
     "furrow": false,
     "flatten": true,
     "flattenFade": 1.45,
+    "flattenHeld": false,
+    "flattenSpare": 0.35,
     "cutOnly": false,
     "heapRecords": false,
     "_heapRecords": "On: a fallen house's rubble is a record at its planet point (round, from any row, clear of standing neighbours), not a mark on the strip, so it stays by its house when the course turns. Overlapping heaps take the taller; a later crater removes what lies in its bowl. Folded into a replay's data hash when on. docs/world/heaps-as-records.md",

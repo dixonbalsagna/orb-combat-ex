@@ -266,7 +266,12 @@
         "minDug": { "type": "number", "exclusiveMinimum": 0 },
         "reach": { "type": "number", "exclusiveMinimum": 0 },
         "radii": { "type": "integer", "minimum": 1 },
-        "bearings": { "type": "integer", "minimum": 1, "maximum": 8 }
+        "bearings": { "type": "integer", "minimum": 1, "maximum": 8 },
+        "groundWater": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "description": "Biomes whose table fills a hole with no way in (missing: every biome in table)." },
+        "seep": { "type": "object", "description": "Sand by the sea is a source of its own (missing: none).", "required": ["biomes", "within"], "additionalProperties": false, "properties": { "biomes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }, "within": { "type": "number", "minimum": 0 } } },
+        "wayStep": { "type": "number", "exclusiveMinimum": 0 },
+        "wayTol": { "type": "number", "minimum": 0 },
+        "riverStep": { "type": "number", "minimum": 0, "description": "A wet hole within a big river's banks stands at the river's surface there, rounded down to whole steps of this; 0: the smooth surface." }
       }
     },
     "floor": {

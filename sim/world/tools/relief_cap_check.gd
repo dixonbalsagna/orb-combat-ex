@@ -182,15 +182,14 @@ func _init() -> void:
 			if int(tp[tp.size() - 1 - k][1]) == WorldPlanet.BIO_MOUNTAINS:
 				cm += 1
 		oldTop.append(cm)
-		WorldPlanetSize.setLinesOff(false)
-		WorldPlanetSize.setLinesByCap(true)
+		# the same old lines for the temperature: the fall unscaled, over a peak that is a fraction of medium's (scaling by the cap is no control: on a planet whose ranges reach the cap it is the right scale)
 		var pk: float = WorldPlanetSize.tallestCapped(Po)
 		var qc: Array = pts[0]
 		WorldClimate.climateAt(Po, qc[0], qc[1], qc[2], 0.0)
 		var Tc0: float = float(WorldClimate._cT)
 		WorldClimate.climateAt(Po, qc[0], qc[1], qc[2], pk)
 		byCap.append(Tc0 - float(WorldClimate._cT))
-		WorldPlanetSize.setLinesByCap(false)
+		WorldPlanetSize.setLinesOff(false)
 	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)
 	var Pm2 := WorldPlanet.make(7)
 	WorldClimate.climateAt(Pm2, pts[0][0], pts[0][1], pts[0][2], 0.0)
@@ -198,7 +197,7 @@ func _init() -> void:
 	WorldClimate.climateAt(Pm2, pts[0][0], pts[0][1], pts[0][2], 6739.0)
 	var dTmed: float = Tz - float(WorldClimate._cT)
 	ok(negative or int(oldTop[0]) < 10, "control (old lines): with the lines of medium unscaled, %d of the 100 tallest points of tiny are mountain biome (its tallest ground is under the unscaled line), so the mountain row can fail" % [oldTop[0]])
-	ok(negative or (float(byCap[0]) < dTmed - 0.05 and float(byCap[1]) < dTmed - 0.05), "control (the first scale, by the cap): the highest peak is only %.3f colder than the sea level on tiny and %.3f on small, against %.3f for medium's tallest relief: no snow at the top, so the temperature row can fail" % [byCap[0], byCap[1], dTmed])
+	ok(negative or (float(byCap[0]) < dTmed - 0.05 and float(byCap[1]) < dTmed - 0.05), "control (old lines, the fall unscaled): the highest peak is only %.3f colder than the sea level on tiny and %.3f on small, against %.3f for medium's tallest relief: no snow at the top, so the temperature row can fail" % [byCap[0], byCap[1], dTmed])
 	# the squeeze itself, at tiny and small: monotone, its own under the knee, never over the cap
 	for nm in ["tiny", "small"]:
 		SimConst.setPlanet(int(sizes[nm]))

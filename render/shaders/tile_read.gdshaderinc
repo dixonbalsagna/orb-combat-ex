@@ -132,6 +132,7 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 	ic = ivec2(floor(dg + 0.5));
 	vec2 wq = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).gb * 255.0 + 0.5);
 	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
+	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
 	fl_l = 0.0;
 	fl_d = 0.0;
 	if (fl_n > 0 && dl > 0.5) {   // (level 0's tiles take no marks)
@@ -142,7 +143,7 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 		fl_d = f.x + f.y <= 1.0 ? e00 + f.x * (e10 - e00) + f.y * (e01 - e00) : e11 + (1.0 - f.x) * (e01 - e11) + (1.0 - f.y) * (e10 - e11);
 		fl_l = tile_floor(dir, h, fl_d);
 		h += fl_l;
-		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : 0.0;   // (a lake's level stays where it is)
+		wet = wet > 0.0 ? max(wet - fl_l, 0.0) : (wet < 0.0 ? wet - fl_l : 0.0);   // (a lake's level stays where it is; a pool under the ground keeps its sign)
 	}
 }
 

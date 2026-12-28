@@ -314,13 +314,13 @@ static var drainOverride: int = -1   # tests only: 0 never draws a lake down (la
 
 
 ## No building stands under a lake (GB-011). The lakes are planned before the places are laid, and the trim of plan.gd (lakeMax) reaches only the places laid on the planet, so once the buildings and their pads are in
-## the records, every spill lake that holds water over one (at its centre or the middle of a side of its footprint) is drawn down to that ground. Lowering a spill lake only takes water away (it stays closed), so one
+## the records, every spill lake that holds water over one (anywhere on its footprint: w along the match's line, d across it; the centre, the ends, the corners and half way along) is drawn down to that ground. Lowering a spill lake only takes water away (it stays closed), so one
 ## pass is enough. Returns how many lakes were drawn down. Nothing with plans.lakeSpill off.
-static func drainUnder(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array) -> int:
+static func drainUnder(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, line: Array = []) -> int:
 	if not drainOn():
 		return 0
 	var drawn: Dictionary = {}
-	drainStep(S, P, buildings, dirs, 0, mini(buildings.size(), dirs.size()), drawn)
+	drainStep(S, P, buildings, dirs, 0, mini(buildings.size(), dirs.size()), drawn, line)
 	return drawn.size()
 
 
@@ -330,12 +330,13 @@ static func drainOn() -> bool:
 
 
 ## drainUnder's loop over buildings k0 to k1 (exclusive), `drawn` the lakes drawn down so far (by id): the stepped start reads a chunk of buildings a step, the whole function all of them at once.
-static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k0: int, k1: int, drawn: Dictionary) -> void:
+static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k0: int, k1: int, drawn: Dictionary, line: Array = []) -> void:   # line: the normal of the match's line, [] with none
 	var R: float = _R()
 	var F: WorldField.Field = WorldField.of(P)
 	for k in range(k0, k1):
 		var q: Array = dirs[k]
 		var half: float = 0.5 * float(buildings[k].w)
+		var deep: float = 0.5 * float(buildings[k].d)
 		var up: Array = [0.0, 0.0, 1.0] if absf(q[2]) < 0.9 else [1.0, 0.0, 0.0]
 		var ex: float = q[1] * up[2] - q[2] * up[1]
 		var ey: float = q[2] * up[0] - q[0] * up[2]
@@ -344,12 +345,21 @@ static func drainStep(S, P: WorldPlanet.Planet, buildings: Array, dirs: Array, k
 		ex /= el
 		ey /= el
 		ez /= el
+		if not line.is_empty():   # the footprint lies along the match's line, as the building is drawn and met
+			var ax: float = line[1] * q[2] - line[2] * q[1]
+			var ay: float = line[2] * q[0] - line[0] * q[2]
+			var az: float = line[0] * q[1] - line[1] * q[0]
+			var al: float = sqrt(ax * ax + ay * ay + az * az)
+			if al >= 1.0e-9:
+				ex = ax / al
+				ey = ay / al
+				ez = az / al
 		var fx: float = q[1] * ez - q[2] * ey
 		var fy: float = q[2] * ex - q[0] * ez
 		var fz: float = q[0] * ey - q[1] * ex
-		for off in [[0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]]:
+		for off in [[0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0], [0.5, 0.0], [-0.5, 0.0]]:
 			var a: float = float(off[0]) * half / R
-			var b: float = float(off[1]) * half / R
+			var b: float = float(off[1]) * deep / R
 			var px: float = q[0] + ex * a + fx * b
 			var py: float = q[1] + ey * a + fy * b
 			var pz: float = q[2] + ez * a + fz * b
@@ -377,6 +387,8 @@ static func riversNear(P: WorldPlanet.Planet, circ: Dictionary) -> Array:
 	var out: Array = []
 	if not WorldRivers.enabled():
 		return out
+	if WorldRivers.majorOn(P):   # the big rivers, whole: they are few, and the line turns
+		return majorRecords(P)
 	var F: WorldRivers.Flow = WorldRivers.flowOf(P)
 	if F == null or P.grid == null:
 		return out
@@ -403,6 +415,236 @@ static func riversNear(P: WorldPlanet.Planet, circ: Dictionary) -> Array:
 		var half: float = 0.5 * sqrt(dx * dx + dy * dy + dz * dz)
 		var wcols: int = clampi(int(round(WorldRivers.K_W0 + WorldRivers.K_W1 * sqrt(float(F.flow[i]) / WorldRivers.K_REF))), WorldRivers.K_MIN_COLS, WorldRivers.K_MAX_COLS)
 		out.append({"k": "river", "c": [mx, my, mz], "r": half + 0.5 * float(wcols) * SimConst.COL, "a": [F.px[i], F.py[i], F.pz[i]], "b": [F.px[rc], F.py[rc], F.pz[rc]], "flow": float(F.flow[i]), "w": float(wcols) * SimConst.COL})
+	return out
+
+
+const CREST: float = 96.0
+const BLEND: float = 128.0
+
+## The big rivers as records, one a section of a course (WorldRivers.majorsOf), planet-wide: the axis ends "a" and "b" with the water's level, width, depth and cut slope at each. "maj" marks them: the point of a
+## record nearest the middle of its channel shapes the ground (majorPick, majorShape), and the level is the course's own, never read from the ground.
+static func majorRecords(P: WorldPlanet.Planet) -> Array:
+	var courses: Array = WorldRivers.majorsOf(P)
+	if P.majorRecs != null and is_same(P.majorRecsOf, courses):   # made once a planet: the start search asks a line at a time. Nothing writes into a record
+		return P.majorRecs.duplicate()
+	var out: Array = []
+	var R: float = _R()
+	var pieces: int = int(WorldRivers.data().major.bendPieces)
+	for r in courses:
+		var xyz: PackedFloat64Array = r.xyz
+		var last: int = r.level.size() - 1
+		for k in range(last):
+			# a section that turns is laid as short pieces on a curve through the same points, so a bend is round; a straight one stays one piece
+			var parts: int = pieces if _bends(xyz, k, last) or _bends(xyz, k + 1, last) else 1
+			var from: Array = [xyz[3 * k], xyz[3 * k + 1], xyz[3 * k + 2]]
+			for j in range(parts):
+				var t0: float = float(j) / float(parts)
+				var t1: float = float(j + 1) / float(parts)
+				var to: Array = _curve(xyz, k, last, t1) if j < parts - 1 else [xyz[3 * k + 3], xyz[3 * k + 4], xyz[3 * k + 5]]
+				var ax: float = from[0]
+				var ay: float = from[1]
+				var az: float = from[2]
+				var bx: float = to[0]
+				var by: float = to[1]
+				var bz: float = to[2]
+				from = to
+				var mx: float = ax + bx
+				var my: float = ay + by
+				var mz: float = az + bz
+				var ml: float = sqrt(mx * mx + my * my + mz * mz)
+				var dx: float = (ax - bx) * R
+				var dy: float = (ay - by) * R
+				var dz: float = (az - bz) * R
+				var wa: float = SimMathx.jlerp(float(r.w[k]), float(r.w[k + 1]), t0)
+				var wb: float = SimMathx.jlerp(float(r.w[k]), float(r.w[k + 1]), t1)
+				var ba: float = SimMathx.jlerp(float(r.bank[k]), float(r.bank[k + 1]), t0)
+				var bb: float = SimMathx.jlerp(float(r.bank[k]), float(r.bank[k + 1]), t1)
+				var da: float = SimMathx.jlerp(float(r.d[k]), float(r.d[k + 1]), t0)
+				var db: float = SimMathx.jlerp(float(r.d[k]), float(r.d[k + 1]), t1)
+				var w: float = maxf(wa, wb)
+				var fa: float = SimMathx.jlerp(float(r.f[k]), float(r.f[k + 1]), t0)
+				var fb: float = SimMathx.jlerp(float(r.f[k]), float(r.f[k + 1]), t1)
+				out.append({"k": "river", "maj": true, "fa": fa, "fb": fb, "c": [mx / ml, my / ml, mz / ml], "r": 0.5 * sqrt(dx * dx + dy * dy + dz * dz) + 0.5 * w + CREST + maxf(ba, bb), "a": [ax, ay, az], "b": [bx, by, bz], "la": SimMathx.jlerp(float(r.level[k]), float(r.level[k + 1]), t0), "lb": SimMathx.jlerp(float(r.level[k]), float(r.level[k + 1]), t1), "wa": wa, "wb": wb, "da": da, "db": db, "ba": ba, "bb": bb, "w": w, "flow": db})
+	P.majorRecs = out
+	P.majorRecsOf = courses
+	return out.duplicate()
+
+
+## Does a course turn at its point k (by more than 8 degrees)? `last` is its last point.
+static func _bends(xyz: PackedFloat64Array, k: int, last: int) -> bool:
+	if k <= 0 or k >= last:
+		return false
+	var ux: float = xyz[3 * k] - xyz[3 * k - 3]
+	var uy: float = xyz[3 * k + 1] - xyz[3 * k - 2]
+	var uz: float = xyz[3 * k + 2] - xyz[3 * k - 1]
+	var vx: float = xyz[3 * k + 3] - xyz[3 * k]
+	var vy: float = xyz[3 * k + 4] - xyz[3 * k + 1]
+	var vz: float = xyz[3 * k + 5] - xyz[3 * k + 2]
+	var dot: float = ux * vx + uy * vy + uz * vz
+	return dot < 0.99 * sqrt((ux * ux + uy * uy + uz * uz) * (vx * vx + vy * vy + vz * vz))
+
+
+## The point t of the way from a course's point k to the next, on the curve through the points either side (Catmull-Rom), a unit direction.
+static func _curve(xyz: PackedFloat64Array, k: int, last: int, t: float) -> Array:
+	var i0: int = maxi(0, k - 1)
+	var i3: int = mini(last, k + 2)
+	var out: Array = [0.0, 0.0, 0.0]
+	for c in range(3):
+		var p0: float = xyz[3 * i0 + c]
+		var p1: float = xyz[3 * k + c]
+		var p2: float = xyz[3 * k + 3 + c]
+		var p3: float = xyz[3 * i3 + c]
+		out[c] = 0.5 * (2.0 * p1 + (p2 - p0) * t + (2.0 * p0 - 5.0 * p1 + 4.0 * p2 - p3) * t * t + (3.0 * p1 - p0 - 3.0 * p2 + p3) * t * t * t)
+	var l: float = sqrt(out[0] * out[0] + out[1] * out[1] + out[2] * out[2])
+	return [out[0] / l, out[1] / l, out[2] / l]
+
+
+## A big river's record at a unit direction: [the distance past the water's edge (below zero in the channel), the distance from the axis, the level, the depth, the half width, the cut slope's width] there, or []
+## beyond the slope.
+static func majorAt(rec: Dictionary, qx: float, qy: float, qz: float) -> Array:   # CREST: the flat top of a raised bank, between the water's edge and its fall
+	var a: Array = rec.a
+	var b: Array = rec.b
+	var ex: float = b[0] - a[0]
+	var ey: float = b[1] - a[1]
+	var ez: float = b[2] - a[2]
+	var e2: float = ex * ex + ey * ey + ez * ez
+	if e2 < 1.0e-18:
+		return []
+	var t: float = clampf(((qx - a[0]) * ex + (qy - a[1]) * ey + (qz - a[2]) * ez) / e2, 0.0, 1.0)
+	var R: float = _R()
+	var dx: float = (qx - (a[0] + ex * t)) * R
+	var dy: float = (qy - (a[1] + ey * t)) * R
+	var dz: float = (qz - (a[2] + ez * t)) * R
+	var d: float = sqrt(dx * dx + dy * dy + dz * dz)
+	var half: float = 0.5 * SimMathx.jlerp(float(rec.wa), float(rec.wb), t)
+	var bank: float = SimMathx.jlerp(float(rec.ba), float(rec.bb), t)
+	if d >= half + CREST + bank:
+		return []
+	return [d - half, d, SimMathx.jlerp(float(rec.la), float(rec.lb), t), SimMathx.jlerp(float(rec.da), float(rec.db), t), half, bank, SimMathx.jlerp(float(rec.fa), float(rec.fb), t)]
+
+
+## One reading from the readings of the records that reach a point: the one nearest the middle of its channel, eased into any other within BLEND of it, so two sections of a course meet at a joint or a bend without
+## a crease in the ground. [] for none.
+static func majorBlend(hits: Array) -> Array:
+	if hits.size() < 2:
+		return [] if hits.is_empty() else hits[0]
+	var least: float = float(hits[0][0])
+	var near_: float = float(hits[0][1])   # the distance from the course itself: the nearest section's, never an average (that would bead the water's edge)
+	for h in hits:
+		least = minf(least, float(h[0]))
+		near_ = minf(near_, float(h[1]))
+	var sum: Array = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0]
+	var total: float = 0.0
+	for h2 in hits:
+		var w: float = 1.0 - (float(h2[0]) - least) / BLEND
+		if w <= 0.0:
+			continue
+		w *= w
+		total += w
+		for k in range(2, 7):
+			sum[k] += w * float(h2[k])
+	for k2 in range(2, 7):
+		sum[k2] /= total
+	sum[1] = near_
+	sum[0] = float(sum[1]) - float(sum[4])
+	return sum
+
+
+## The blended reading of the big-river records among `recs` at a point, or [].
+static func majorPick(recs: Array, qx: float, qy: float, qz: float) -> Array:
+	var hits: Array = []
+	for rec in recs:
+		if rec.k == "river" and rec.has("maj"):
+			var hit: Array = majorAt(rec, qx, qy, qz)
+			if not hit.is_empty():
+				hits.append(hit)
+	return majorBlend(hits)
+
+
+## The channel's share of its depth at u (0 the axis, 1 the water's edge): flat in the middle, easing to the bank.
+static func majorProfile(u: float, fan: float = 0.0) -> float:
+	var flat: float = 0.4 * (1.0 - fan)   # a mouth's fan has less and less of a flat bed, and at 1 none: its sides are the whole width
+	if u <= flat:
+		return 1.0
+	var s: float = clampf((u - flat) / (1.0 - flat), 0.0, 1.0)
+	return 1.0 - s * s * (3.0 - 2.0 * s)
+
+
+## The ground in a big river from the ground `h` there: in the channel its own bed, whatever lay there (so no point of it is dry); beside it the bank stands over the water and eases back to the ground across the
+## cut slope, down into a hillside or up over a dip. At the sea (the ground under the shore's line, the level near the sea's) it only ever cuts: no bank is raised in the sea.
+static func majorShape(h: float, hit: Array) -> float:
+	var d: float = float(hit[1])
+	var level: float = float(hit[2])
+	var half: float = float(hit[4])
+	var sea: bool = h < WorldWater.SHORE_WET and (level < 75.0 or float(hit[6]) > 0.0)   # (in a mouth's fan the sea's floor is the sea's whatever the river's level: nothing is raised in it)
+	if d < half:
+		var bed: float = level - float(hit[3]) * majorProfile(d / half, float(hit[6]))
+		return minf(h, bed) if sea else bed
+	if sea:
+		return h
+	var edge: float = level + float(WorldRivers.data().major.freeboard) * minf(1.0, (d - half) / 64.0)
+	var t: float = clampf((d - half - (CREST if h < edge else 0.0)) / float(hit[5]), 0.0, 1.0)   # over a dip the bank has a flat top before it falls away
+	return edge + (h - edge) * t * t * (3.0 - 2.0 * t)
+
+
+## The strip's side of the big rivers, read from the same records as the field: the ground of the columns in a channel or its slopes is shaped as the field shapes it, and the wet runs are returned as lake entries
+## [first column, last column, level, count, flow]. A run is split where the level moves more than 20.
+static func majorStrip(P: WorldPlanet.Planet, circ: Dictionary, base: PackedFloat32Array, lakes: Array, wt := PackedFloat32Array()) -> Array:   # wt: a turned ring's weights; where it keeps the old ground (0) that ground is shaped already
+	var n: int = base.size()
+	var R: float = _R()
+	var stf: float = circ.get("st", 1.0)
+	var u: Array = circ.u
+	var v: Array = circ.v
+	var hits: Dictionary = {}   # column -> the readings of the records that reach it
+	for rec in majorRecords(P):
+		var c: Array = rec.c
+		if absf(WorldPlanet.lateral(P, circ, c[0], c[1], c[2])) > float(rec.r):
+			continue
+		var along: float = WorldPlanet.atan2f(c[0] * v[0] + c[1] * v[1] + c[2] * v[2], c[0] * u[0] + c[1] * u[1] + c[2] * u[2])
+		var mid: int = WorldPlanet.touchCol() + int(round(along * R * stf / SimConst.COL))
+		var span: int = int(ceil(float(rec.r) / SimConst.COL)) + 2
+		for k in range(-span, span + 1):
+			var i: int = posmod(mid + k, n)
+			var q: Array = WorldPlanet.columnPoint(P, circ, i)
+			var hit: Array = majorAt(rec, q[0], q[1], q[2])
+			if not hit.is_empty():
+				if not hits.has(i):
+					hits[i] = []
+				hits[i].append(hit)
+	var cols: Array = hits.keys()
+	cols.sort()
+	var out: Array = []
+	var first: int = -1
+	var last: int = -1
+	var level: float = 0.0
+	var flow: float = 0.0
+	for i in cols:
+		var hit: Array = majorBlend(hits[i])
+		if wt.is_empty() or wt[i] > 0.0:
+			base[i] = majorShape(base[i], hit)
+		var lv: float = float(hit[2])
+		if float(hit[0]) >= 0.0 or lv <= base[i] or lv <= 0.0:
+			continue
+		var inLake: bool = false
+		for lk in lakes:
+			if posmod(i - int(lk[0]), n) < int(lk[3]):
+				inLake = true
+				break
+		if inLake:
+			continue
+		if first >= 0 and i == last + 1 and absf(lv - level) <= 20.0:
+			last = i
+			level = minf(level, lv)
+			flow = maxf(flow, float(hit[3]))
+			continue
+		if first >= 0:
+			out.append([first, last, level, last - first + 1, flow])
+		first = i
+		last = i
+		level = lv
+		flow = float(hit[3])
+	if first >= 0:
+		out.append([first, last, level, last - first + 1, flow])
 	return out
 
 
@@ -457,6 +699,11 @@ static func _level(P: WorldPlanet.Planet, p: Array, t: Array) -> float:
 
 ## The bed of a river record at a point and the level there: [bed, level] or [] outside the channel.
 static func riverBed(P: WorldPlanet.Planet, rec: Dictionary, qx: float, qy: float, qz: float) -> Array:
+	if rec.has("maj"):
+		var hit: Array = majorAt(rec, qx, qy, qz)
+		if hit.is_empty() or float(hit[0]) >= 0.0:
+			return []
+		return [float(hit[2]) - float(hit[3]) * majorProfile(float(hit[1]) / float(hit[4]), float(hit[6])), float(hit[2])]
 	var ax: Array = _axis(rec, qx, qy, qz)
 	if ax.is_empty():
 		return []

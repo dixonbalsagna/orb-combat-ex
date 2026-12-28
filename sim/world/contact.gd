@@ -144,6 +144,10 @@ static func enabled() -> bool:
 	return on
 
 
+## water.json's flood keys that only holes which hold water read (the planet change): left out of the hash while nothing reads them.
+const HOLE_KEYS: Array = ["wayStep", "wayTol", "riverStep", "groundWater", "seep"]
+
+
 ## A hash of the data file's text, for the replay header's data hash.
 static func dataHash() -> String:
 	if not _loaded:
@@ -153,7 +157,12 @@ static func dataHash() -> String:
 	FighterData._canon(h, _parsed)   # the parsed data without the "_" notes, like the other loaders: a changed note keeps old replays
 	if WorldFill.on():
 		h.text("biomes.water")
-		FighterData._canon(h, WorldFill.parsed())   # water v2's switch, on: a replay must know
+		var w: Dictionary = WorldFill.parsed()
+		if not WorldFill.floodOn() and not WorldRivers.enabled() and w.has("flood"):   # nothing reads these then: they move no replay's header
+			w = w.duplicate(true)
+			for k in HOLE_KEYS:
+				(w.flood as Dictionary).erase(k)
+		FighterData._canon(h, w)   # water v2's switch, on: a replay must know
 	if WorldFill.surfaceOn():
 		h.text("biomes.surface")
 		FighterData._canon(h, WorldFill.data().surface)   # the surfacing rule, on: a replay must know
@@ -172,11 +181,19 @@ static func dataHash() -> String:
 		FighterData._canon(h, WorldTrench.data())   # the trench by force, on: a replay must know
 	if WorldCraters.on():
 		h.text("biomes.craters")
-		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
+		var cr: Dictionary = WorldCraters.parsed()
+		if cr.has("globe"):   # the held floor's two numbers are added below, on: off they move no replay's header
+			cr = cr.duplicate(true)
+			(cr.globe as Dictionary).erase("flattenHeld")
+			(cr.globe as Dictionary).erase("flattenSpare")
+		FighterData._canon(h, cr)   # a slam's crater by material, on: a replay must know
 	if WorldCraters.globeHeapRecords():
 		h.text("craters.globe.heapRecords")   # heaps as records: as cutOnly below
 	if WorldCraters.globeCutOnly():
 		h.text("craters.globe.cutOnly")   # craters that only cut (read whether or not the module is on): a replay made with it can't play without it
+	if WorldCraters.globeFlattenHeld():
+		h.text("craters.globe.flattenHeld")   # the level floor held to the repose slope: a replay made with it can't play without it
+		FighterData._canon(h, {"spare": WorldCraters.globeFlattenSpare()})
 	return h.hex()
 
 

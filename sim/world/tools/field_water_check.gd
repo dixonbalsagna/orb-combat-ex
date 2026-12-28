@@ -132,9 +132,12 @@ func _init() -> void:
 		print("  info planet %d touch %d: %d river segment records near the ring" % [cand[0], cand[1], rivers.size()])
 		# along the strongest segment: the level never jumps, the bed is under the level, the channel is as wide as the record says
 		var best: Dictionary = rivers[0]
-		for r in rivers:
-			if float(r.flow) > float(best.flow):
+		var bestWet: bool = false
+		for r in rivers:   # the strongest with a channel at its middle: a big river's last step runs into the sea, where there is none
+			var wetHere: bool = not WorldWaterRec.riverBed(P2, r, r.c[0], r.c[1], r.c[2]).is_empty()
+			if wetHere and (not bestWet or float(r.flow) > float(best.flow)):
 				best = r
+				bestWet = true
 		var jump: float = 0.0
 		var prev: float = NAN
 		var under: bool = true

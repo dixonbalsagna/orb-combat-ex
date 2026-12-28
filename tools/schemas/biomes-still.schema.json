@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/biomes-still",
+  "title": "biomes.still/1",
+  "description": "data/biomes/still.json: the water a dug hole ends up holding, worked out once (docs/world/still-water.md; WorldStill). Version field: schema. Policy: every key required, no others.",
+  "type": "object",
+  "required": ["schema", "_about", "enabled", "least", "first", "maxCells", "stream", "fall", "delayTicks", "flat", "speed", "fillMin", "fillMax", "quickRise"],
+  "additionalProperties": false,
+  "properties": {
+    "schema": { "const": "biomes.still/1" },
+    "_about": { "type": "string" },
+    "enabled": { "type": "boolean", "description": "Off: nothing asks for an answer." },
+    "least": { "type": "integer", "enum": [1, 2, 4, 8, 16], "description": "The smallest square, in 32-unit columns." },
+    "first": { "type": "integer", "minimum": 16, "maximum": 4096, "description": "Squares a hole may take before they are made twice as wide." },
+    "maxCells": { "type": "integer", "minimum": 64, "maximum": 16384, "description": "The most squares one answer may hold." },
+    "stream": { "type": "number", "minimum": 0, "maximum": 100, "description": "How deep water runs where nothing holds it back, units." },
+    "fall": { "type": "number", "minimum": 0, "maximum": 64, "description": "How far a running surface drops over a 32-unit column, units." },
+    "delayTicks": { "type": "integer", "minimum": 1, "maximum": 60, "description": "Ticks from the blow to the first water." },
+    "flat": { "type": "integer", "minimum": 1, "maximum": 1024, "description": "Sixteenths of a tick the water's edge takes to cross a 32-unit column." },
+    "speed": { "type": "integer", "minimum": 1, "maximum": 1024, "description": "How fast a pool fills; more is faster." },
+    "fillMin": { "type": "integer", "minimum": 1, "maximum": 3600, "description": "The shortest a pool takes to fill, ticks." },
+    "fillMax": { "type": "integer", "minimum": 1, "maximum": 3600, "description": "The longest a pool takes to fill, ticks." },
+    "quickRise": { "type": "number", "minimum": 0, "maximum": 4000, "description": "How far over the sea every 512-unit node near a hole must stand for it to be called dry at once, units." }
+  }
+}

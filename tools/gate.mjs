@@ -28,6 +28,32 @@ export function verdictProblems(text) {
   return lines.filter((m) => Number(m[1]) > 0).map((m) => `verdict: ${m[0].trim()}`);
 }
 
+// A run that refused the prepared starts (WorldStarts' warning) says so as its last line: its matches opened on spots the player never gets, so its rows are not sorted as the player's ground.
+const REFUSED = /starts-baked[\w-]*\.json is out of date/;
+
+/** Whether a run's output says it refused the prepared starts. Pure. */
+export function refusedStarts(text) {
+  return REFUSED.test(String(text));
+}
+
+function noteRefused(text, label) {
+  if (refusedStarts(text)) console.log(`gate: ${label}: NOTE: this run REFUSED the prepared starts (their stamp is not this data's), so its matches opened on other spots than a player's. A job that turns the planet change on switches the data files, not the memory.`);
+}
+
+// A run on the planet change that refused the moved towns' table (WorldPlacesTable's warning) played towns, and ground under them, that no player gets: that fails the run.
+const REFUSED_TOWNS = /places-new-planet\.json is out of date/;
+
+/** Whether a run's output says it refused the towns' table. Pure. */
+export function refusedTowns(text) {
+  return REFUSED_TOWNS.test(String(text));
+}
+
+function reportTowns(text, label) {
+  if (!refusedTowns(text)) return 0;
+  console.error(`gate: ${label}: this run REFUSED the towns' table (data/biomes/places-new-planet.json), so it played towns no player gets. The warning above names the data file that differs from the one the table was made on.`);
+  return 1;
+}
+
 function loadAllow(file) {
   const f = file ? resolve(file) : join(import.meta.dirname, 'gate-allow.json');
   if (!existsSync(f)) { if (file) throw new Error(`${f} does not exist`); return []; }
@@ -64,7 +90,10 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
   if (opt('--log')) {
     const text = readFileSync(resolve(opt('--log')), 'utf8');
     const lrc = report(scriptErrors(text, allow), max, opt('--log'));
-    process.exit(lrc || (wantVerdict ? reportVerdict(text, opt('--log')) : 0));
+    const lvc = wantVerdict ? reportVerdict(text, opt('--log')) : 0;
+    noteRefused(text, opt('--log'));
+    const ltc = reportTowns(text, opt('--log'));
+    process.exit(lrc || lvc || ltc);
   }
   if (dd < 0 || dd === args.length - 1) { console.error('usage: node tools/gate.mjs [--allow file] [--max N] [--verdict] -- <command> [args...]   |   --log <file>'); process.exit(2); }
   const [cmd, ...cargs] = args.slice(dd + 1);
@@ -77,6 +106,8 @@ if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.ur
     const label = `${cmd} ${cargs.slice(-2).join(' ')}`.trim();
     const rc = report(scriptErrors(buf, allow), max, label);
     const vc = wantVerdict ? reportVerdict(buf, label) : 0;
-    process.exit(code ? code : rc || vc);
+    noteRefused(buf, label);
+    const tc = reportTowns(buf, label);
+    process.exit(code ? code : rc || vc || tc);
   });
 }

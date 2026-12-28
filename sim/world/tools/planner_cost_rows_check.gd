@@ -170,12 +170,20 @@ func _flights(S: SimState) -> void:
 	var pick: Array = [houses[0], houses[1], houses[-1], houses[-2]]   # the two ends of the strip first: their flights cross the seam
 	for i in range(8):
 		pick.append(houses[(i * houses.size() / 8 + 5) % houses.size()])
+	var first: Array = pick.duplicate()
+	for h in houses:   # and, where the land stops the first twelve's flights short of the faces, more houses until over 100 meet one
+		if not pick.has(h):
+			pick.append(h)
 	var n: int = 0
 	var met: int = 0
 	var seam: int = 0
 	var differ: int = 0
 	var k: int = 0
+	var tried: int = 0
 	for e in pick:
+		if tried >= first.size() and met > 100:
+			break
+		tried += 1
 		var b = S.buildings[e[1]]
 		var roof: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
 		for dx in [-2600.0, -900.0, -300.0, 300.0, 900.0, 2600.0]:
@@ -196,13 +204,14 @@ func _flights(S: SimState) -> void:
 					met += 1 if p.ok else 0
 					seam += 1 if absf(x0 - b.x) > SimConst.W * 0.5 else 0
 					differ += 1 if var_to_str(r) != var_to_str(p) else 0
+	print("flights from %d houses (the first %d, then more until over 100 met a face)" % [tried, first.size()])
 	ok(met > 100 and seam > 0 and differ == 0, "flightTo is the plain flight: %d of %d differ (%d meet the face, %d across the seam)" % [differ, n, met, seam])
 	# ... and flights that meet the face near the end of the drag's reach (93 to 94.8% of the way drag ever lets them go; a followed flight gets 95%): the "too late" sum's own edge
 	var kAir: float = SimDetMath.pow(0.55, SimConst.DT)
 	var farMet: int = 0
 	var farDiffer: int = 0
 	var farN: int = 0
-	for e in pick:
+	for e in first:
 		var b = S.buildings[e[1]]
 		var base: float = WorldStructures.baseY(S, b)
 		var mid: float = base + 0.7 * WorldStructures.curH(b)

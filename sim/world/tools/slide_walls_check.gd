@@ -248,9 +248,17 @@ func _init() -> void:
 			var q: Dictionary = _go(S, bi, 3000.0)
 			ok(q.alive and q.hp >= 1.0 and q.out == "" and q.past > 0.0, "a barred landmark behind the line is passed in front of (%s, %.0f units past)" % [q.out, q.past])
 		SimCore.dispose(S)
-		S = _mk(true, 9, 1)
-		bi = _find(S, 0, true)
-		ok(bi >= 0, "a house standing on the line (planet 9)")
+		S = null
+		var lined: int = 9
+		for pl in [9, 7, 4, 1, 2, 3, 5, 8]:   # a planet with a house standing on the line
+			if S != null:
+				SimCore.dispose(S)
+			lined = pl
+			S = _mk(true, pl, 1)
+			bi = _find(S, 0, true)
+			if bi >= 0:
+				break
+		ok(bi >= 0, "a house standing on the line (planet %d)" % lined)
 		if bi >= 0:
 			S.buildings[bi].landmark = barred
 			var q: Dictionary = _go(S, bi, 3000.0)

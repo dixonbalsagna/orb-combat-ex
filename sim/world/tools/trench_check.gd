@@ -245,25 +245,35 @@ func _skip() -> void:
 	var skipped: int = 0
 	var marked: int = 0
 	var rows: String = ""
-	for x in [22720.0, 31680.0, 32960.0]:
+	var S0: SimState = SimCore.createSim()
+	SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+	var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
+	for i in range(int(SimConst.W / 160.0)):
+		var sx: float = float(i) * 160.0
 		for way in [1.0, -1.0]:
-			for t in [2.0, 3.0, 4.0]:
-				var S: SimState = SimCore.createSim()
-				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
-				var y0: float = WorldTerrain.groundY(S, x)
-				var r: Dictionary = _send(S, x, way, t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
-				if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
-					var deep: float = 0.0
-					for i in r.path.size():
-						if r.down[i]:
-							deep = maxf(deep, WorldContact._grooveAt(S, r.path[i].x) / 75.0)
-					skipped += 1
-					marked += 1 if deep >= 0.25 else 0
-					rows += " x%.0f%+.0ft%.0f:%.0f/%.2f" % [x, way, t, r.len, deep]
-				SimCore.dispose(S)
+			if WorldTerrain.seaAt(S0, sx) and not WorldTerrain.seaAt(S0, SimWrap.wrap(sx + way * 640.0)) and (shores.is_empty() or absf(SimWrap.sdx(shores[-1][0], sx)) > 1200.0):
+				shores.append([sx, way])
+	SimCore.dispose(S0)
+	for s in shores:
+		for t in [2.0, 3.0, 4.0]:
+			if skipped >= 12:
+				break
+			var S: SimState = SimCore.createSim()
+			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+			var r: Dictionary = _send(S, s[0], s[1], t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
+			if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+				var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
+				for i in r.path.size():
+					if r.down[i]:
+						var full: float = float(WorldTrench.thrownFloor(t, str(WorldContact.lookAt(S, r.path[i].x)))[1])
+						share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
+				skipped += 1
+				marked += 1 if share >= 0.45 else 0
+				rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
+			SimCore.dispose(S)
 	T["enabled"] = was[0]
 	P["enabled"] = was[1]
-	print("  note: skipped off water, then slid (spot, way, tier: bh slid / deepest groove under its way, bh):%s" % rows)
+	print("  note: skipped off water, then slid (spot, way, tier: bh slid / deepest groove under its way, of that ground's full trench):%s" % rows)
 	ok(skipped >= 3 and marked == skipped, "a throw that skips off water and then lands takes its landing force there: it leaves a trench (%d of %d)" % [marked, skipped])
 
 
@@ -309,19 +319,35 @@ func _plow() -> void:
 	ok(row[1][1] >= 4, "the row sees the fault: with plow off the same throws fly off the hole's side (%d of 8 over 5 bh up)" % row[1][1])
 	P["enabled"] = not control
 
-	# a full hit's hole in soil, and one twice as deep as the throw goes through
+	# a full hit's hole in soil, and one twice as deep as the throw goes through. Staged on the level stretch the check finds (_flat), not at the baked start: the planet change
+	# moved the ground there, and these rows are of the hole, not of the slope beyond it
+	var ground = load("res://sim/world/tools/find_ground.gd")
+	var level: float = -1.0
+	var on: int = 7   # the planet the stretch is on: the first of these that has one
+	for planet in [7, 4, 5, 9]:
+		var Q := _entry(planet, false)
+		var at_: Dictionary = ground.level(Q, Q.fighters[0].x)
+		print("  planet %d: %s" % [planet, at_.why])
+		SimCore.dispose(Q)
+		if at_.ok:
+			level = float(at_.x)
+			on = planet
+			break
+	ok(level >= 0.0, "the staging: a level stretch for the full-hit rows (planet %d, x %.0f)" % [on, level])
 	for t in [1.0, 2.0, 3.0, 4.0]:
-		var K := _entry(7, false)
+		if level < 0.0:
+			break
+		var K := _entry(on, false)
 		K.fighters[0].tier = t
-		var x: float = K.fighters[1].x   # the baked start's own ground: level, with the way ahead clear
-		var way: float = 1.0 if SimWrap.sdx(K.fighters[0].x, x) >= 0.0 else -1.0
+		var x: float = level
+		var way: float = 1.0
 		var E: float = WorldCrater.impactEnergy(SimPower.speed(K.fighters[0], 1.0), t, K)
 		var at: float = SimWrap.wrap(x + way * 375.0)
 		var flat_: Dictionary = _send(K, x, way, t, true)
 		SimCore.dispose(K)
 		var res: Array = []
 		for from in [at, x]:   # from inside the hole, and from 5 bh before its middle
-			var H := _entry(7, false)
+			var H := _entry(on, false)
 			H.fighters[0].tier = t
 			var g0: float = WorldTerrain.groundY(H, at)
 			WorldCrater.dig(H, at, E, H.fighters[0], "impact")
@@ -381,8 +407,8 @@ func _plow() -> void:
 		for arm in ["as laid", "seam", "turned", "air", "air, no hole"]:
 			var H := _entry(7, false)
 			H.fighters[0].tier = t
-			var x: float = H.fighters[1].x
-			var way: float = 1.0 if SimWrap.sdx(H.fighters[0].x, x) >= 0.0 else -1.0
+			var x: float = level
+			var way: float = 1.0
 			var at: float = SimWrap.wrap(x + way * 375.0)
 			var E: float = WorldCrater.impactEnergy(SimPower.speed(H.fighters[0], 1.0), t, H)
 			if arm != "air, no hole":
