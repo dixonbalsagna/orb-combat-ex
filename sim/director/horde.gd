@@ -1118,7 +1118,7 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
 		_ts(M, T_JC, 0)   # this seat's old claim (its slam's blow was spoiled, and a kept press is thrown now): this press doesn't slam, so it goes
 	var id: String = ""
 	if slam and DirFinish.ownLast(S):   # section 2a: never the strike of this player's own last finish
-		var lc: int = DirFinish.lastPool(A, M)
+		var lc: int = DirFinish.lastPool(S, A, M)
 		id = DirFinish.lastStrike(S, A, PIECE_POOLS[lc])
 		if id != "":
 			code = lc

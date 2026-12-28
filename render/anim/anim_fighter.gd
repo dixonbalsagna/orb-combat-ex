@@ -6903,7 +6903,7 @@ func _fin_plan_deg(S: SimState, f) -> float:
 	var piece: int = DirHorde._tg(f, DirFinish.F_B)   # the house plus 1, -1 a mountainside, settled at the press
 	if M == null or piece == 0:
 		return 0.0
-	var r: int = DirFinish.row(int(f.hd.w), DirHorde._tg(f, DirHorde.T_KDIR), -1)
+	var r: int = DirFinish.pressRow(f)
 	var p: Dictionary = DirFinish._plan(S, f, M, DirFinish.INTO, false, piece, r, S.tick, DirFinish._hx(f, M))
 	if int(p.way) != DirFinish.INTO:
 		return 0.0   # nothing to fly into after all: the director calls it across, and it takes the straight ones

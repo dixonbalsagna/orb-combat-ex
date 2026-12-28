@@ -51,6 +51,7 @@ const LEVEL: int = 361       # ... a level stick's number: a quarter of a degree
 const F_TURN: int = 152      # line.slide: on the keeper (DirHorde._keeper), a tip waiting for a slide to stop: its seat plus 1, + 8 x (its building plus 1); 0 none
 const F_TURNT: int = 153     # ... the tick it was asked on, plus 1
 
+const INTO_DEG: float = 20.0      # a throw into something is a rising one, or one from above, past this many degrees off level (_intoWay)
 const STEP_DEG: float = 2.0       # the across line is looked for in steps of this many degrees
 const SLIDE_TRIES: int = 6       # line.slide: how many times the speed is worked out again for where the body then touches
 const MARCH_TICKS: int = 90       # ... each at most this many ticks of flight
@@ -312,10 +313,13 @@ static func ownLast(S: SimState) -> bool:
 	return on(S) and bool(cfg().get("ownLast", false))
 
 
-## The pool for the finish just pressed (its way settled, press): up; across, for a low body, a building, and up and away after a blow that sent the body
-## up (no rising strike after a rising one); down, and the spike; past.
-static func lastPool(A, M) -> int:
-	match DirHorde._tg(A, F_PLAN) & 7:
+## The pool for the finish just pressed (its way settled, press): up; across, for a low body, and up and away after a blow that sent the body up (no rising
+## strike after a rising one); down, and the spike; past. A throw into something takes its line's own way (_intoWay), so one down into a house isn't a level blow.
+static func lastPool(S: SimState, A, M) -> int:
+	var way: int = DirHorde._tg(A, F_PLAN) & 7
+	if way == INTO:
+		way = _intoWay(S, A, M)
+	match way:
 		UP:
 			return 7
 		UP_AWAY:
@@ -325,6 +329,20 @@ static func lastPool(A, M) -> int:
 		PAST:
 			return 10
 	return 9
+
+
+## The way a finish planned into something goes, by its planned line: over INTO_DEG up, over INTO_DEG down, or across. Animation picks its hit frame by the same line
+## and the same angle (AnimFighter._fin_angle_way), so the strike and the frame agree. Planned as the blow will send it: at its own level's speed, and the plain
+## way it keeps when the thing is gone. Read only.
+static func _intoWay(S: SimState, A, M) -> int:
+	var v: int = DirHorde._tg(A, F_PLAN)
+	var p: Dictionary = _plan(S, A, M, INTO, v & 8 != 0, DirHorde._tg(A, F_B), pressRow(A), S.tick, _hx(A, M), v >> 6, DirHorde._tg(A, F_TILT))
+	if int(p.way) != INTO:
+		return int(p.way)
+	var a: float = INTO_DEG * SimMathx.PI / 180.0
+	var y: float = float(p.plan.uy) * SimDetMath.cos(a)
+	var x: float = absf(float(p.plan.ux)) * SimDetMath.sin(a)
+	return UP_AWAY if y > x else (DOWN_AWAY if y < -x else ACROSS)
 
 
 ## The strike drawn from `pool` for seat A, or "" when the fighter has no such pool.
@@ -351,6 +369,11 @@ static func struck(S: SimState, A, id: String) -> void:
 ## The share table's row: past the cap (X, Y or a flick) 0, B tapped or level 1 1, level 2 2, level 3 3.
 static func row(w: int, kd: int, lvl: int) -> int:
 	return lvl if lvl >= 2 else (1 if w >= 3 else 0)
+
+
+## The row of the blow seat A has in hand, from its press to its contact, its charge level in it (the views' too: AnimFighter._fin_plan_deg). Read only.
+static func pressRow(A) -> int:
+	return row(int(A.hd.w), DirHorde._tg(A, DirHorde.T_KDIR), DirHorde._tg(A, DirHorde.T_CL) - 1 if DirHorde.chargeOn() else -1)
 
 
 const ROWS: Array = ["light", "heavy", "level2", "level3"]
