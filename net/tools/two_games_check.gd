@@ -24,7 +24,7 @@ extends SceneTree
 const HOST_AT := "192.168.1.20"   # stand-ins, as in lan_cards_check: nothing is sent to them
 const JOIN_AT := "192.168.1.7"
 const FULL_FOR: int = 90          # whole frames after a change
-const CASES: Dictionary = {"again": "p80j", "duel": "p80j", "late": "p80j", "drop": "lan", "pads-none": "lan", "pads-silent": "lan", "control": "lan"}
+const CASES: Dictionary = {"again": "p80j", "duel": "p80j", "late": "p80j", "drop": "lan", "pads-none": "lan", "pads-silent": "lan", "pads-none-off": "lan", "pads-silent-off": "lan", "control": "lan"}
 # The pads cases' device numbers: listed first and never touched; used in the menus; picked up during the match.
 const SILENT: int = 11
 const MENU: int = 12
@@ -112,6 +112,8 @@ func _go() -> void:
 			"drop": await _drop()
 			"pads-none": await _pads(false)
 			"pads-silent": await _pads(true)
+			"pads-none-off": await _padsOff(false)
+			"pads-silent-off": await _padsOff(true)
 			"control": await _control()
 		if not finished:
 			ok(false, "the case stopped before its end (%d checks ran)" % ran)
@@ -663,6 +665,50 @@ func _pads(silent: bool) -> void:
 
 
 ## One PC's state is changed by hand, once: both PCs must say they differ. Without this a check that compares nothing would pass.
+## The control for the two pads cases (the dead controller of 27 December): with the seat rule a match used before switches.netSeat, forced here whatever the data says, the joining PC's pad
+## must be dead. With no pad listed at the start its seat's record is then the two words the real match left, neutral and then neutral in physical mode; with a silent pad listed first, the
+## first word alone. Start still pauses. If the pad moves here, the two pads cases no longer show that the rule is what mends it.
+func _padsOff(silent: bool) -> void:
+	SimInputData.netSeatForce = 0
+	NetBot.brawler = false
+	var listed: Array = [[], []]
+	for k in range(2):
+		pc[k].main.pad_list = func() -> Array: return listed[k]
+	var label: String = "the old seat rule, %s" % ("a silent pad listed first" if silent else "no pad listed at the start")
+	for q in pc:   # the menus, with the pad in hand, as in _pads
+		if silent:
+			listed[q.index].append_array([SILENT, MENU, LATE])
+		if q.hud.is_howto_open():
+			q.hud.howto_action("close")
+		if not q.hud.is_start_menu_open():
+			q.hud.show_start_menu(false)
+		if silent:
+			_press(q, MENU, JOY_BUTTON_DPAD_UP)
+	await frames(10)
+	if not await connect_up(label, "duel"):
+		return
+	if not silent:
+		for k in range(2):
+			listed[k].append_array([MENU, LATE])
+	await frames(300)
+	var p: PC = pc[1]
+	_press(p, MENU, JOY_BUTTON_A)
+	await frames(60)
+	var got: bool = await _arrives(p, MENU, -1.0)
+	ok(not got, "%s: the joiner's pad is dead after a press on it" % label)
+	var s: NetSession = sess(p)
+	var words: Array = []
+	for t in range(s.frame):
+		if s.hasInput(p.link.lan.hubSlot, t):
+			var w: int = s.confirmedInput(p.link.lan.hubSlot, t)
+			if words.is_empty() or words.back() != w:
+				words.append(w)
+	ok(words == ([32639] if silent else [32639, 98175]), "%s: the joiner's record holds %s" % [label, str(words)])
+	var paused: bool = await _pauses(p, MENU)
+	ok(paused, "%s: the joiner's Start pauses the match" % label)
+	finished = true
+
+
 func _control() -> void:
 	var h: PC = pc[0]
 	var j: PC = pc[1]
