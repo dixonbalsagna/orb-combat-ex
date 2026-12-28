@@ -1,0 +1,85 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index d926edc82..c31331069 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -3059,6 +3059,12 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
+ 		for n in ["upper_arm_", "forearm_", "hand_"]:
+ 			var bi: int = AnimRig.index[n + ("r" if _hang_right else "l")]
+ 			limp[bi] = q[bi]
++	if _hd_phi != 0.0:
++		# a body out cold has had the sim's spin taken out already, and this layer takes it out again below: hand that share back first. (Left in, the shift that goes with the turn stayed behind the new shape
++		# and put the body up to 29 units under the ground.)
++		var mine := Quaternion(Vector3(0, 0, 1), -_hd_phi * clampf(_sp_w / maxf(float(C.weight) * (0.6 if RenderAnim.reduced_motion else 1.0), 0.01), 0.0, 1.0))
++		q[1] = mine * q[1]
++		root_off = mine * root_off + _hd_arm - mine * _hd_arm
+ 	var under: Quaternion = q[0]
+ 	_wb_lay(tmp, hips_at, curl_at, _sp_w, "slide")
+ 	_wb_lean.erase("slide")
+@@ -3070,7 +3076,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
+ 	q[0] = under * Quaternion(Vector3(0, 0, 1), wrapf(2.0 * atan2(back.z, back.w), -PI, PI) * full)
+ 	if swing:
+ 		root_off.y += float(C.swing_lift) * sin(PI * k) * _sp_w
+-	root_off -= _lead_off * full
++	root_off -= _lead_off * full * (1.0 - _hd_limp)   # (the flight lean's shift: a body out cold had it wiped with every other, above, so taking it off again sank it)
+ 	for bi in limp:
+ 		q[bi] = limp[bi]
+ 	# along the ground he is on
+@@ -4746,6 +4752,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	if not zip.is_empty() or absf(_zip_tilt) > 0.002 or _zip_depth != 0.0 or (f.rush != null and float(f.rush.arc) != 0.0):
+ 		AnimZip.orient(self, S, f, dt)
+ 	_free_arm_slew(dt, String(f.state))
++	_hd_phi = 0.0
+ 	if _hd_limp > 0.001:
+ 		# out cold (a felled pack body, a downed seat): every later layer of the ground (the skid and tumble, the planted feet, the lean, the recovery in the air) is written for a body that is still fighting and sat it up as it
+ 		# slid (seen on a shore: the head back up to 53 units of 68 standing). So the limp pose is laid on again after all of them, and their offset of the root goes with it
+@@ -4766,6 +4773,8 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 			var arm: Vector3 = Vector3(0.0, FighterView.PIVOT_Y, 0.0) - (AnimRig.rest_local[1] + hips)   # from the pelvis to the view's turning point
+ 			q[1] = back * q[1]   # turned at the pelvis (the hip offset is read the same by the sockets and the skeleton there), the rest of the turn in the root's offset
+ 			root_off = back * root_off + arm - back * arm
++			_hd_phi = phi
++			_hd_arm = arm
+ 	else:
+ 		_hd_flat = 0.0
+ 	_wall_layer(S, f)
+@@ -7754,6 +7763,8 @@ var _sg_roll: float = 0.0
+ var _hd_limp: float = 0.0          # how limp the body is (the fallen or the downed): its pose is laid on again after every later layer
+ var _hd_limp_pose: AnimPose = null
+ var _hd_flat: float = 0.0          # how far the view's launch spin is taken back out (1 on the ground, 0 tumbling in the air)
++var _hd_phi: float = 0.0           # the turn the limp layer took out this solve, and the arm it took it about: the performed slide hands its share back
++var _hd_arm := Vector3.ZERO
+ var _ro_on: bool = false            # a felled body's roll over is counting (_roll_layer)
+ var _ro_ang: float = 0.0            # ... how far over it is drawn (radians, one whole turn at most)
+ var _ro_rot: float = 0.0            # ... the sim's rot as last read
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 1af839757..f8e86a4dc 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6503,7 +6503,10 @@ func _test_slide_all() -> void:
+ 	_expect("flat" in slow.beats and "claw" in slow.beats and not ("stand" in slow.beats), said)
+ 	for b in [beat.beats, crawl.beats]:
+ 		_expect("flat" in b and not ("short" in b) and not ("sprawl" in b) and not ("stand" in b) and not ("claw" in b) and not ("stop" in b), said)
+-	print(said)
++	# a beaten body still spinning from the blow lies on the ground, not in it: the sim's spin is taken out of the pose once
++	var spin: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -3000.0, "hd_phase": 6, "roll": true})
++	_expect(float(spin.deep) > -10.0 and float(spin.deep) < 1.0e8, "slide, every body: a beaten body still spinning lies on the ground, not in it (lowest %.0f units)" % spin.deep)
++	print(said, "; spinning, lowest %.0f" % spin.deep)
+ 
+ 
+ ## A felled body that rolls (roll over): once over at most at the pace of the sim's spin, nothing with the switch off, and it comes to rest as it lay.
+@@ -6634,7 +6637,7 @@ func _sp_run(o: Dictionary) -> Dictionary:
+ 	f.rot = 0.0
+ 	f.spin = 0.0
+ 	f.face = face
+-	var res := {"beats": [], "at": {}, "viol": 0, "nan": 0, "slid": 0, "brace": 0, "q": [], "hang": 0.0, "jump": 0.0, "ride": [], "stop": [], "join": 0.0, "hang_beat": "", "swung": 0, "sunk": 1.0e9, "turned": 0.0, "turned_at": "", "judged": 0, "xs": [], "flat_was": null, "flat_n": 0, "still": 0, "sg": {}, "seen": [], "hands": [], "pts": []}
++	var res := {"beats": [], "at": {}, "viol": 0, "nan": 0, "slid": 0, "brace": 0, "q": [], "hang": 0.0, "jump": 0.0, "ride": [], "stop": [], "join": 0.0, "hang_beat": "", "swung": 0, "sunk": 1.0e9, "turned": 0.0, "turned_at": "", "judged": 0, "xs": [], "flat_was": null, "flat_n": 0, "still": 0, "sg": {}, "seen": [], "hands": [], "pts": [], "deep": 1.0e9}
+ 	var was: Array = []
+ 	var was_beat: String = ""
+ 	var brace_under: float = float(AnimData.slide.claw_below)
+@@ -6726,6 +6729,7 @@ func _sp_run(o: Dictionary) -> Dictionary:
+ 			var low: float = 1.0e9
+ 			for v in now:
+ 				low = minf(low, (v as Vector2).y)
++			res.deep = minf(res.deep, low)
+ 			if low > res.hang:
+ 				res.hang = low
+ 				res.hang_beat = "%s, turned %.0f deg" % [b, rad_to_deg(float(f.rot))]

@@ -1,0 +1,116 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index f881d1f70..8ce538d16 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6520,6 +6520,10 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 	_sm(7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "hordeFlight": false})
+ 	var S: SimState = main.host.S
+ 	RenderAnim._fighters.clear()
++	var tell = load("res://sim/core/tools/slide_tell.gd")   # probe, never lands: the sim's own numbers each tick
++	var evs: Array = []
++	var hear := func(fx: Array, _lines: Array) -> void: evs.append_array(fx)
++	main.host.drained.connect(hear)
+ 	var out: Dictionary = {"staged": false, "slide": [1.0e9, "", -1, 0, 0.0, 0.0, ""], "air": [1.0e9, "", -1, 0, 0.0, 0.0, ""], "limp": 0.0, "beats": [], "spun": 0.0}
+ 	var G = null
+ 	while main.host.ticks < 600 and G == null:
+@@ -6549,6 +6553,9 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 		G.vy = float(o.get("vy", -500.0))
+ 		G.aimB = -1
+ 		out.staged = G.state == "launched" and G.hd.phase == 6
++		if bool(o.on):
++			var su: Dictionary = main.host.setup_used
++			print("SLIDE TELL up %.0f vy %.0f slope %s: planet %s gen %s size %s touch %s, %d columns | x0 %.0f, ground %.0f, 400 ahead %.0f | body slot %d %s phase %d, last launch %s" % [float(o.get("up", 20.0)), float(o.get("vy", -500.0)), str(o.get("slope", false)), str(su.get("planet", "-")), str(su.get("planetGen", "-")), str(su.get("planetSize", "-")), str(su.get("touch", "-")), SimConst.NC, x0, WorldTerrain.groundY(S, x0), WorldTerrain.groundY(S, x0 - 400.0), S.fighters.find(G), G.state, G.hd.phase, str(S.dirS.lastLaunch)])
+ 		# it travels back first (toward -x, facing +x), as a body sent by a blow does: the slide's shapes are drawn only for that
+ 		G.face = 1.0
+ 		var seen: AnimFighter = RenderAnim.fighter(S, G)
+@@ -6561,7 +6568,11 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 		for t in range(220):
+ 			if G.state == "launched" or G.state == "down":
+ 				G.face = 1.0
++			var was: Dictionary = tell.before(S, G)
++			evs.clear()
+ 			main.frame(DT)
++			if bool(o.on):
++				print(tell.line(S, G, was, evs))
+ 			if S.fighters.find(G) < 0 or G.out or not (G.state == "launched" or G.state == "down"):
+ 				break
+ 			touched = touched or G.slide > 0.0
+@@ -6590,6 +6601,7 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 					var head_at: Vector2 = af._meet_screen(G, af.vface, bp[AnimRig.index["head"]] + af.root_off, G)
+ 					var why: String = "the sim's body %.0f over its floor, depth z %.0f (floor there %.0f over the line's), hips %.0f over the floor, trunk %.0f deg to ground %.0f deg, root_off y %.0f, rot %.0f deg, vy %.0f, floor %.0f higher at the joint" % [G.y - w_floor, G.z, w_floor - WorldWater.floorAt(S, G.x, 0.0), G.y + pel_at.y - WorldWater.floorAt(S, G.x + pel_at.x, G.z), wrapf(rad_to_deg((head_at - pel_at).angle()), -90.0, 90.0), rad_to_deg(atan2(WorldWater.floorAt(S, G.x + 40.0, G.z) - WorldWater.floorAt(S, G.x - 40.0, G.z), 80.0)), af.root_off.y, rad_to_deg(wrapf(float(G.rot), -PI, PI)), G.vy, WorldWater.floorAt(S, G.x + at.x, G.z) - w_floor]
+ 					out[key] = [h, nm, t, since, af._hd_flat, 0.0, why]
++	main.host.drained.disconnect(hear)
+ 	RenderAnim.slide_proud = proud_was
+ 	RenderAnim.slide_all = all_was
+ 	WorldTrench.setOn(trench_was)
+@@ -13605,6 +13617,7 @@ const SECTIONS := [
+ ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
+ ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
+ const SETS := {
++	"deep": ["_test_slide_deep"],
+ 	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_deep", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
+ 	"tow": ["_test_tow"],
+ 	"heldx": ["_test_held_x_pile"],
+diff --git a/sim/core/tools/slide_tell.gd b/sim/core/tools/slide_tell.gd
+new file mode 100644
+index 000000000..4feb23ef2
+--- /dev/null
++++ b/sim/core/tools/slide_tell.gd
+@@ -0,0 +1,57 @@
++extends RefCounted
++## Probe helper, never lands: what the sim's own body and the ground under it did in one tick.
++## before(S, G) ahead of the tick; line(S, G, was, events) after it gives one line: the body, its ground and floor, and, when the ground under
++## it rose, what rose it (the column's deform and rubble, the new ground records) and the tick's events near the body. Reads only.
++
++const RISE: float = 2.0   # ground under the body that rose by more than this in one tick is told
++const UNDER: float = -2.0   # a body this far under its floor is told
++const REACH: int = 8   # columns sampled each side of the body ahead of the tick
++
++
++static func before(S: SimState, G) -> Dictionary:
++	var c: int = int(floor(SimWrap.wrap(G.x) / SimConst.COL))
++	var cols: Dictionary = {}
++	for k in range(-REACH, REACH + 1):
++		var i: int = posmod(c + k, SimConst.NC)
++		cols[i] = [WorldTerrain.groundY(S, float(i) * SimConst.COL, G.z), float(S.deform[i]), float(S.rubble[i])]
++	return {"cols": cols, "n": int(S.storeN), "x": G.x, "y": G.y, "z": G.z, "slide": G.slide, "vx": G.vx, "vy": G.vy, "state": G.state}
++
++
++static func line(S: SimState, G, was: Dictionary, evs: Array) -> String:
++	var ground: float = WorldTerrain.groundY(S, G.x, G.z)
++	var flr: float = WorldWater.floorAt(S, G.x, G.z)
++	var c: int = int(floor(SimWrap.wrap(G.x) / SimConst.COL))
++	var rose: float = 0.0
++	var at: int = -1
++	for i in [c, posmod(c + 1, SimConst.NC)]:
++		if was.cols.has(i):
++			var d: float = WorldTerrain.groundY(S, float(i) * SimConst.COL, float(was.z)) - float(was.cols[i][0])
++			if d > rose:
++				rose = d
++				at = i
++	var over: float = G.y - flr
++	var lost: bool = float(was.slide) > 0.0 and G.slide == 0.0
++	var mark: String = ""
++	if over < UNDER:
++		mark += " UNDER"
++	if rose > RISE:
++		mark += " ROSE"
++	if lost:
++		mark += " SLIDE-ENDED"
++	var out: String = "  tk %d x %.0f y %.1f (moved %.1f, %.1f) %s slide %.0f>%.0f vx %.0f>%.0f vy %.0f>%.0f | ground %.1f floor %.1f over %.1f%s%s" % [S.tick, G.x, G.y, SimWrap.sdx(float(was.x), G.x), G.y - float(was.y), G.state, float(was.slide), G.slide, float(was.vx), G.vx, float(was.vy), G.vy, ground, flr, over, " WATER-FLOOR" if flr > ground + 0.5 else "", mark]
++	if rose > RISE:
++		out += "\n     rose %.1f at column %d: deform %.1f>%.1f, rubble %.1f>%.1f" % [rose, at, float(was.cols[at][1]), float(S.deform[at]), float(was.cols[at][2]), float(S.rubble[at])]
++		SimField.pointAt(S, G.x)
++		for r in range(int(was.n), int(S.storeN)):
++			var o: int = r * WorldStore.STRIDE
++			var far: float = Vector3(float(S.store[o + 1]) - SimField.ox, float(S.store[o + 2]) - SimField.oy, float(S.store[o + 3]) - SimField.oz).length()
++			out += "\n     new record %d: kind %d, size %.0f, %.1f (heap: radius and height; trench: depth and half width), %.0f from the body" % [r, int(S.store[o]), float(S.store[o + 4]), float(S.store[o + 5]), far]
++		if int(S.storeN) == int(was.n):
++			out += "\n     no new ground record"
++	if mark != "" and not evs.is_empty():
++		var said: Array = []
++		for e in evs:
++			if absf(SimWrap.sdx(G.x, float(e.x))) < 600.0 and said.size() < 14:
++				said.append("%s@%.0f,%.0f" % [e.type, float(e.x), float(e.y)])
++		out += "\n     events near: " + ", ".join(said)
++	return out
