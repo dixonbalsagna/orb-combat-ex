@@ -1,0 +1,84 @@
+diff --git a/render/tools/ground_gap_check.gd b/render/tools/ground_gap_check.gd
+index 2ac47fe16..547ae6e7d 100644
+--- a/render/tools/ground_gap_check.gd
++++ b/render/tools/ground_gap_check.gd
+@@ -23,6 +23,8 @@ extends SceneTree
+ ##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
+ 
+ const Drawn = preload("res://render/tools/drawn_ground.gd")
++const STUCK: int = 400           # row 5: a tile is about 40 frames at the least slice, so none for ten tiles' time is ground that isn't coming
++const HILL_LEAST: float = 200.0  # units: a gentler hill has no edge for a hole to show at, and the rows would pass on anything
+ const MOST_FRAMES: int = 50      # the tiles', at the least slice (what's seen of it is there long before: row 9)
+ const RAD: float = 520.0         # a hard slam's crater
+ const DEEP: float = 150.0
+@@ -41,6 +43,7 @@ var fd: RenderTileField
+ var S: SimState
+ var fails: int = 0
+ var before: bool = false
++var _hill_high: float = 0.0      # how high the ground _hill() found stands over a crater there
+ var _seen: Vector2i = Vector2i(-1, -1)
+ var _worst: Dictionary = {}
+ 
+@@ -128,6 +131,7 @@ func _hill() -> Vector3:
+ 				most = over
+ 				best = d
+ 	print("the hill: %.0f units above a crater's middle at its lip" % most)
++	_hill_high = most
+ 	return best
+ 
+ 
+@@ -179,18 +183,26 @@ func _look(d: Vector3, reach: float) -> Array:
+ 
+ 
+ ## Frames until the ground's work is done, each looked at. each: called with the frame's number before it, and true while it has more to do.
+-func _watch(what: String, d: Vector3, reach: float, run: bool, each: Callable = Callable(), most: int = 4000) -> int:
++## stuck: over 0, it also ends once nothing has come for that many frames though work is waiting (a long list of tiles takes as long as it takes; ground that never comes is a fault).
++func _watch(what: String, d: Vector3, reach: float, run: bool, each: Callable = Callable(), most: int = 4000, stuck: int = 0) -> int:
+ 	var bad: int = 0
+ 	var holes: int = 0
+ 	var worst: float = 0.0
+ 	var step: float = 0.0
+ 	var took: int = -1
+ 	var looked: int = 0
++	var last: int = 0
++	var still: int = 0
+ 	_seen = Vector2i(-1, -1)
+ 	for k in range(most):
+ 		var more: bool = each.is_valid() and bool(each.call(k))
+ 		_frame(run)
+ 		var now := Vector2i(fd.version, tg._walk_v)
++		if now != _seen:
++			last = k
++		still = maxi(still, k - last)
++		if stuck > 0 and k - last > stuck and not _rest():
++			break
+ 		if now != _seen or run:
+ 			_seen = now
+ 			var r: Array = _look(d, reach)
+@@ -202,6 +214,8 @@ func _watch(what: String, d: Vector3, reach: float, run: bool, each: Callable =
+ 		if not more and _rest():
+ 			took = k + 1
+ 			break
++	if stuck > 0:
++		print("     the longest wait for the next tile was %d frames (%d at most), %d tiles still to come" % [still, stuck, fd._wanted.size() + fd._ask_list.size()])
+ 	_ok(took >= 0 and holes == 0, "%s: %d frames of the %d in which it changed have a hole (%d places at most, %.0f units deeper than the skirt; the largest step between two tiles %.0f), %d frames till it was done" % [what, bad, looked, holes, worst, step, took])
+ 	return took
+ 
+@@ -301,7 +315,7 @@ func _run() -> void:
+ 	_ok(fd.field_world and WorldCraters.globeFlatten(), "the planet's own ground, with craters that level it (they only cut: %s)" % WorldCraters.globeCutOnly())
+ 	_settle()
+ 	var hill: Vector3 = _hill()
+-	_ok(hill != Vector3.ZERO, "a hill was found")
++	_ok(hill != Vector3.ZERO and _hill_high >= HILL_LEAST, "a hill was found: %.0f units (%.0f at least)" % [_hill_high, HILL_LEAST])
+ 	var reach: float = 1.6 * RAD
+ 	var first: Array = _look(hill, reach)
+ 	_ok(first[0] == 0, "no hole before anything is dug (the largest step %.1f)" % first[2])
+@@ -338,7 +352,7 @@ func _run() -> void:
+ 		fd.version += 1
+ 		tg._walk_v = -1
+ 		_crater(hill)
+-		_watch("5. tiles that come while the ground is being made", hill, reach, false)
++		_watch("5. tiles that come while the ground is being made", hill, reach, false, Callable(), 20000, STUCK)
+ 		main.pane.view_cam_x = x
+ 		_back(spare)
+ 	if _only(6):
