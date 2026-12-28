@@ -6968,6 +6968,14 @@ var _meet := Vector2.ZERO
 var _meet_done: bool = false   # _meet_find ran to its end (the check reads it: a script error there stops it short)
 var _meet_set: bool = false
 var _meet_t: float = 0.0
+## The send back past the striker (data/anim/horde.json finish, the way "past"): his body goes past in about three ticks, faster than the move to his hands eases out, so it is drawn up over the striker's shoulder
+## for as long as it is close to him on the line. The lift follows the closeness, so no speed takes it through the chest. Picture only.
+const PAST_OVER: float = 88.0    # how high over the striker's feet the middle of the body goes (units: the shoulder, and half the body's own depth)
+const PAST_NEAR: float = 70.0    # whole inside half of this along the line, gone beyond it
+const PAST_IN: float = 3.0       # ticks the lift takes to come in, from the hands letting go
+const PAST_TICKS: float = 24.0   # after this the body is away whatever the distance says
+var _past_by = null              # the striker it goes past, and when it left the hands
+var _past_t: float = 0.0
 const MEET_PARTS: Array = [["pelvis", "spine_1"], ["spine_1", "spine_2"], ["spine_2", "neck"], ["neck", "head"], ["thigh_l", "shin_l"], ["shin_l", "foot_l"], ["thigh_r", "shin_r"], ["shin_r", "foot_r"]]
 
 
@@ -6976,6 +6984,7 @@ func _finish_meet(S: SimState, f) -> void:
 	var stopped: bool = not _jg.is_empty() and bool(_jg.get("held", false)) and f.hd != null and DirFinish.held(f)
 	if not stopped:
 		_meet_set = false
+		_past_lift(S, f)
 		if _meet == Vector2.ZERO:
 			return
 		var w: float = 1.0 - smoothstep(0.0, MEET_OUT * DT, S.T - _meet_t)
@@ -6985,6 +6994,8 @@ func _finish_meet(S: SimState, f) -> void:
 		_meet_put(f, _meet * w)
 		return
 	var a: AnimFighter = fin_holder
+	_past_by = a._fin_self if a != null and a._fin_on == "past" else null
+	_past_t = S.T
 	if not _meet_set:
 		if a == null or not a._fin_stop or a._fin_q.is_empty() or a._ci_limb == "" or a._fin_self == null:
 			return
@@ -7056,6 +7067,20 @@ func _meet_find(f, a: AnimFighter) -> Vector2:
 	move.y = clampf(move.y, -MEET_DOWN, MEET_UP)
 	_meet_done = true
 	return move
+
+
+func _past_lift(S: SimState, f) -> void:
+	if _past_by == null:
+		return
+	var age: float = (S.T - _past_t) / DT
+	if age > PAST_TICKS or age < 0.0:
+		_past_by = null
+		return
+	var near: float = 1.0 - smoothstep(0.5 * PAST_NEAR, PAST_NEAR, absf(SimWrap.sdx(float(_past_by.x), float(f.x))))
+	var lift: float = maxf(float(_past_by.y) + PAST_OVER - (float(f.y) + AnimRig.rest_local[1].y + hips.y + root_off.y), 0.0) * near * smoothstep(0.0, PAST_IN, age)
+	debug["past_lift"] = lift
+	if lift > 0.5:
+		_meet_put(f, Vector2(0.0, lift))
 
 
 ## A move on screen, taken back into the model's own offset: the view turns a launched body by its spin and draws it three-quarter on.

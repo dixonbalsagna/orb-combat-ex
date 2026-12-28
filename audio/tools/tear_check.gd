@@ -358,10 +358,14 @@ func feet_rows(S: SimState, cm: AudioCues) -> void:
 	cm.tear.cfg.feet["enabled"] = true
 	cm.reset(7)
 	cm.tear.force = "soil"
+	# the random spread on every cue (cues.json `variation`) is off for these two: the levels compared are the slide's own
+	var spread = cm.cfg["variation"]
+	cm.cfg["variation"] = {"pitch": 0.0, "gain_db": 0.0}
 	var fast: Array = slide(S, cm, 1450.0, true).got
 	cm.tear.reset()
 	var slow: Array = slide(S, cm, 700.0, true).got
 	cm.tear.reset()
+	cm.cfg["variation"] = spread
 	var beds: Array = _sounds(fast, "tear.bed.feet.soft")
 	var loops: Array = beds.filter(func(g): return g.cue.loop)
 	var pieces: Array = _sounds(fast, "tear.piece.")
@@ -371,8 +375,9 @@ func feet_rows(S: SimState, cm: AudioCues) -> void:
 	ok(pieces.size() >= 2 and int(pieces[0].n) == 1, "the heels bite on the first tick, and earth comes up along the way (%d pieces)" % pieces.size())
 	ok(heaps.size() == 1 and not stops.is_empty() and int(heaps[0].n) == int(stops[0].n), "a fast one ends in one thud, on the tick the scrape stops")
 	ok(_sounds(slow, "tear.heap.").is_empty(), "a slow one ends in no thud")
-	var f_up: Array = beds.filter(func(g): return g.cue.update)
-	var s_up: Array = _sounds(slow, "tear.bed.feet.soft").filter(func(g): return g.cue.update)
+	# (_sounds leaves the updates out, so the levels along the way are read from the slides themselves)
+	var f_up: Array = fast.filter(func(g): return g.cue.update and String(g.cue.sound) == "tear.bed.feet.soft")
+	var s_up: Array = slow.filter(func(g): return g.cue.update and String(g.cue.sound) == "tear.bed.feet.soft")
 	var sized: bool = f_up.size() > 1 and s_up.size() > 0
 	ok(sized and f_up[0].cue.gain_db > s_up[0].cue.gain_db + 2.0 and f_up[0].cue.pitch > s_up[0].cue.pitch, "sized by speed: %s" % ("%.1f dB x%.2f at 1450, %.1f dB x%.2f at 700" % [f_up[0].cue.gain_db, f_up[0].cue.pitch, s_up[0].cue.gain_db, s_up[0].cue.pitch] if sized else "no updates"))
 	ok(sized and f_up.back().cue.gain_db < f_up[0].cue.gain_db - 5.0, "it dies away as the body slows")
