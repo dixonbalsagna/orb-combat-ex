@@ -260,6 +260,7 @@
     "touch_prof": "profile (timing), no verdict",
     "try_prof": "profile (timing), no verdict",
     "turn_ticks": "profile: the cost of each tick of a calm turn's warm-up, no verdict",
-    "warm_ring_prof": "profile (timing), no verdict"
+    "warm_ring_prof": "profile (timing), no verdict",
+    "town_ground_check": "a check, not run yet (written 28 December, docs/world/pending/built-ground): move it to run, with its seconds, once it has passed on GitHub"
   }
 }

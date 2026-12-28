@@ -546,6 +546,16 @@ static func _fcol(S: SimState, col: int) -> Array:
 	return out
 
 
+## Is x on built ground, a village's or a city's: the name, or "" for open ground. The one question for anyone after a street or a town underfoot: on a field world the line's biome (WorldBiomes.biomeAt) never says village or city,
+## the places' platforms do, and the paving is read from the same (surfaceAt gives "paving" here until the ground is dug). Reads only.
+static func townAt(S: SimState, x: float) -> String:
+	if S.frame != null:
+		var town: int = _townAt(S, _colOf(x))
+		return "" if town == 0 else String(WorldPlanetWorld.BIOME_NAME[town])
+	var b: String = WorldBiomes.biomeAt(x)
+	return b if b == "village" or b == "city" else ""
+
+
 ## The stored biome of a place's ground at a column of a field world: 8 (city) or 7 (village) where the column's planet point is inside a place's platform (its disc, dry ground), 0 elsewhere. What
 ## WorldPlanetWorld.settleBiomes stamps over a first ring's chords, as a pure function of the point and the records, so it follows the line and covers every place (docs/world/pending/contact-paving).
 static func _townAt(S: SimState, col: int) -> int:
