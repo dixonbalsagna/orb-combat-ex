@@ -12811,6 +12811,7 @@ const SECTIONS := [
 	"_test_stick_class",
 	"_test_beam_aim",
 	"_test_held",
+	"_test_new_ground",   # World's row on the new ground (the rest of the check is pinned to today's planet)
 	"_test_water_stance",   # last: it runs a match with the floor switched on, and what that leaves in the sim's statics is not undone
 	"_test_water_stance_globe",   # after it, for the same reason: it too leaves the floor as it found it
 ]
@@ -12855,6 +12856,7 @@ const SETS := {
 		"_test_hand_tips", "_test_zip", "_test_beat_fields", "_test_tech_consistency", "_test_zip_slice",
 		"_test_flight_blows", "_test_pieces23", "_test_stick_class", "_test_beam_aim", "_test_held",
 		"_test_water_stance",
+		"_test_new_ground",      # World's row on the planet change's ground: a throw, a slam and a hit at a house, drawn
 		"_test_tow",              # the moving pair's hold: hands and spacing, level and tipped; a few seconds
 	],
 }
@@ -13140,6 +13142,7 @@ func _parts_selftest() -> void:
 func _run() -> void:
 	await process_frame
 	AnimData.load_all()
+	WorldPin.oldPlanet()   # World's pin (EP, 27 December): this check's stages are at fixed places on today's planet; _test_new_ground is its row on the new ground
 	var all: Array = _sections()
 	var mine: Array = all if part_n == 0 else _partition(all, SECONDS, part_n)[part_i - 1]
 	if set_name != "":
@@ -13800,3 +13803,18 @@ func _test_rush_ring() -> void:
 	RenderAnim.rush_ring = was_r
 	RenderAnim.horde_strikes = was_s
 	RenderAnim.horde_poses = was_p
+
+
+## The new ground (World's planet change): the one row of this check that plays it. A throw, a slam and a hit at a house on planet 4, big, stepped and drawn by the game.
+func _test_new_ground() -> void:
+	var NG = load("res://sim/world/tools/new_ground.gd")
+	WorldPin.newPlanet()
+	_sm(7, {"p1": false, "p2": false}, NG.SETUP.duplicate())
+	var S: SimState = main.host.S
+	for kind in NG.KINDS:
+		var st: Dictionary = NG.send(S, kind)
+		for i in range(NG.TICKS):
+			main.frame(DT)
+		var why: String = NG.failed(S, st)
+		_expect(why == "", "new ground (planet 4, big): the %s is drawn and does its work (%s)" % [kind, why])
+	WorldPin.oldPlanet()

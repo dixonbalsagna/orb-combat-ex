@@ -319,12 +319,17 @@ func _plow() -> void:
 	ok(row[1][1] >= 4, "the row sees the fault: with plow off the same throws fly off the hole's side (%d of 8 over 5 bh up)" % row[1][1])
 	P["enabled"] = not control
 
-	# a full hit's hole in soil, and one twice as deep as the throw goes through
+	# a full hit's hole in soil, and one twice as deep as the throw goes through. Staged on the level stretch the check finds (_flat), not at the baked start: the planet change
+	# moved the ground there, and these rows are of the hole, not of the slope beyond it
+	var level: float = -1.0
 	for t in [1.0, 2.0, 3.0, 4.0]:
 		var K := _entry(7, false)
 		K.fighters[0].tier = t
-		var x: float = K.fighters[1].x   # the baked start's own ground: level, with the way ahead clear
-		var way: float = 1.0 if SimWrap.sdx(K.fighters[0].x, x) >= 0.0 else -1.0
+		if level < 0.0:
+			level = _flat(K)
+			print("  (the full-hit rows stand on the level stretch at %.0f)" % level)
+		var x: float = level
+		var way: float = 1.0
 		var E: float = WorldCrater.impactEnergy(SimPower.speed(K.fighters[0], 1.0), t, K)
 		var at: float = SimWrap.wrap(x + way * 375.0)
 		var flat_: Dictionary = _send(K, x, way, t, true)
@@ -391,8 +396,8 @@ func _plow() -> void:
 		for arm in ["as laid", "seam", "turned", "air", "air, no hole"]:
 			var H := _entry(7, false)
 			H.fighters[0].tier = t
-			var x: float = H.fighters[1].x
-			var way: float = 1.0 if SimWrap.sdx(H.fighters[0].x, x) >= 0.0 else -1.0
+			var x: float = level
+			var way: float = 1.0
 			var at: float = SimWrap.wrap(x + way * 375.0)
 			var E: float = WorldCrater.impactEnergy(SimPower.speed(H.fighters[0], 1.0), t, H)
 			if arm != "air, no hole":

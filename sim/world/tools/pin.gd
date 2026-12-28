@@ -66,6 +66,29 @@ static func oldOpening() -> void:
 	WorldPlanet.forget()
 
 
+## Tests only (the planet change, 27 December 2026): today's planet, with the change OFF: no deep ocean, no rounded ranges, holes don't flood from the table, and today's baked starts.
+## For a check whose rows stage bodies and effects by hand at fixed places. Such a check tests nothing of the new ground: it keeps one row on it (new_ground.gd, newPlanet).
+static func oldPlanet() -> void:
+	_planetChange(false)
+	print("PIN WorldPin.oldPlanet: this check plays TODAY'S planet, the planet change OFF. Only a row that says 'new ground' sees the new one.")
+
+
+## Tests only: the change ON again, for that one row.
+static func newPlanet() -> void:
+	_planetChange(true)
+	print("PIN WorldPin.newPlanet: the planet change ON for the rows that follow.")
+
+
+static func _planetChange(on: bool) -> void:
+	WorldDeep.setOn(on)
+	WorldRanges.setOn(on)
+	WorldFill.setFlood(on)
+	WorldStarts.data()["set"] = "new-planet" if on else ""
+	WorldStarts._bakedLoaded = false
+	WorldPlanet.forget()
+	WorldField.forget()
+
+
 ## Tests only (GW1b): a setup that names no planet plays the hand-made arena, as it did before the default world moved to the round planet (data/biomes/world.json mode). For a check that tests the arena or a default world.
 static func arena() -> void:
 	WorldDefault.setForTest("arena", false)
