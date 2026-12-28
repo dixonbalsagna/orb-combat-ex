@@ -1,0 +1,80 @@
+diff --git a/sim/core/tools/skim_check.gd b/sim/core/tools/skim_check.gd
+new file mode 100644
+index 000000000..c48532176
+--- /dev/null
++++ b/sim/core/tools/skim_check.gd
+@@ -0,0 +1,54 @@
++extends SceneTree
++## A skim off the water is for a body that arrives from above. One that is already under the surface (it slid in along the bed, which marks nothing) is not
++## put on the surface and thrown back up (World's contact.gd, moveAir).
++##   godot --headless --path . --script res://sim/core/tools/skim_check.gd
++## One tick of the air step for one body, over the deepest level spot of planet 7: under the surface, then just above it. Without the mend the first row fails.
++
++var bad: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("ok    " if c else "FAIL  ", what)
++	if not c:
++		bad += 1
++
++
++func _init() -> void:
++	SimInputData.load_and_apply()
++	WorldContact.data()
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "planetGen": 3, "planetSize": "medium"})
++	var x: float = 0.0
++	var room: float = 0.0   # water over the ground, as the air step reads the surface
++	for i in range(SimConst.NC):
++		var at: float = (float(i) + 0.5) * SimConst.COL
++		var s: float = WorldWater.surfaceAt(S, at)
++		if s == WorldWater.DRY:
++			continue
++		var d: float = s - WorldTerrain.groundY(S, at)
++		if d > room:
++			room = d
++			x = at
++	ok(room >= 3.0 * SimDepth.BH, "there is deep water to stage it in: %.0f units" % room)
++	var top: float = WorldWater.surfaceAt(S, x)
++
++	var b = WorldContact.launchBody(x, top - 2.0 * SimDepth.BH, 2000.0, -400.0, 1.0, 3.0, false)
++	var ev: Array = []
++	WorldContact.moveAir(S, b, SimConst.DT, ev)
++	ok(b.y < top - SimDepth.BH and not _has(ev, "skim") and not _has(ev, "enter"), "already under, leaving the bed: it stays under (%.0f units below the surface), no splash there, no skim" % (WorldWater.surfaceAt(S, b.x) - b.y))
++	ok(b.wet, "and it is known to be in the water from then on")
++
++	var c = WorldContact.launchBody(x, top + 5.0, 2000.0, -600.0, 1.0, 3.0, false)
++	ev = []
++	WorldContact.moveAir(S, c, SimConst.DT, ev)
++	ok(_has(ev, "enter") and _has(ev, "skim") and c.vy > 0.0, "arriving from above, flat and fast: it splashes and skims as before (%.0f a second upward)" % c.vy)
++
++	print("SKIM CHECK: %d check(s) failed" % bad)
++	quit(1 if bad > 0 else 0)
++
++
++func _has(ev: Array, k: String) -> bool:
++	for e in ev:
++		if e.k == k:
++			return true
++	return false
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index d4a60eb2e..e3f3d450e 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -645,11 +645,15 @@ static func moveAir(S: SimState, b: Body, dt: float, ev: Array) -> void:
+ 		if spc > capv and spc > 0.0:
+ 			b.vx *= capv / spc
+ 			b.vy *= capv / spc
++	var x0: float = b.x   # where this tick's move began
++	var y0: float = b.y
+ 	b.x = SimWrap.wrap(b.x + b.vx * dt)
+ 	b.y += b.vy * dt
+ 	spinStep(b, dt)
+ 	var wsurf: float = WorldWater.surfaceAt(S, b.x)
+ 	var inW: bool = b.y < wsurf
++	if inW and not b.wet and y0 < WorldWater.surfaceAt(S, x0):
++		b.wet = true   # already under before this move (it slid in along the bed, which marks nothing): no splash at the surface for it, and no skim from below
+ 	if inW and not b.wet:
+ 		b.wet = true
+ 		ev.append({"k": "enter", "x": b.x, "y": wsurf})
