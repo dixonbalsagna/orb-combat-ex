@@ -1,0 +1,44 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 116348024..7e4476686 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -586,7 +586,8 @@ func _match_setup(seed: int = 0) -> Dictionary:
+ 		plain.merge(_slots_part())
+ 		plain.merge(_ai_part())
+ 		if _mode_picked:
+-			plain.merge(host.hub.push_part(_dev_next))
++			if host != null:   # a check that asks main for its setup without the scene has no host, so no saved setting (match_setup_check.gd)
++				plain.merge(host.hub.push_part(_dev_next))
+ 			plain.merge(_horde_part())
+ 			plain.merge(_waves_part())
+ 			plain.merge(_pace_part())
+diff --git a/tools/smoke/match_setup_check.gd b/tools/smoke/match_setup_check.gd
+index 66a2a3c53..0eb09f26d 100644
+--- a/tools/smoke/match_setup_check.gd
++++ b/tools/smoke/match_setup_check.gd
+@@ -2,6 +2,8 @@ extends SceneTree
+ ## A bench, --nointro or flashcap run plays the mode the menu picked (Tools, 2026-12-24; found by QA on eb0eedee8: _match_setup's early return named no "horde",
+ ## so on a build with the Pile-On rows every such match was a Pile-On). It calls render/core/main.gd's own _match_setup, without the scene. With nothing
+ ## picked the setup names no mode, as before, so old bench numbers stay comparable.
++## The saved "Beam struggle push" setting rides with a picked mode (UI, 2026-12-28): the last two rows of each word give main a host whose hub has it saved. Take out
++## the push_part line in _match_setup's early return and "the saved push setting goes in" fails. The rows before them run with no host, and main must not ask one there.
+ ##   godot --headless --path . --script res://tools/smoke/match_setup_check.gd
+ 
+ var bad: int = 0
+@@ -30,6 +32,16 @@ func _initialize() -> void:
+ 		var ai: Dictionary = main._match_setup(4)
+ 		_check(not pile.has("aiLevel") and ai.get("aiLevel") == "hard", "%s, a computer level picked: it goes in, and none goes in before" % word, ai)
+ 		main.free()
++		var saved: Node = script.new()
++		saved.args = {word: ""}
++		saved.host = SimHost.new()
++		saved.host.hub.set_push_mode("face")
++		var unpicked: Dictionary = saved._match_setup(4)
++		_check(not unpicked.has("pushMode"), "%s, the push setting saved and nothing picked: the setup names no push mode" % word, unpicked)
++		_pick(saved, {"mode": "versus"})
++		var picked: Dictionary = saved._match_setup(4)
++		_check(picked.get("pushMode") == ["face", "face"], "%s, a mode picked: the saved push setting goes in" % word, picked)
++		saved.free()
+ 	print("MATCH SETUP CHECK: %d failed" % bad)
+ 	quit(1 if bad > 0 else 0)
+ 
