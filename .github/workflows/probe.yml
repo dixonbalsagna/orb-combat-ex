@@ -1,0 +1,96 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  new:
+    name: "Launched enemies out of the picture, new planets"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/new-0.patch
+          node tools/orb-state.mjs .
+      - name: Import project
+        id: imp
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/camera/tests/launch_loss_probe.gd
+  old:
+    name: "The same, planets as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/old-0.patch
+          node tools/orb-state.mjs .
+          node .probe/old-land.js .
+      - name: Import project
+        id: imp
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/camera/tests/launch_loss_probe.gd
+  four:
+    name: "Four camera checks, planets as today"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/four-0.patch
+          node tools/orb-state.mjs .
+          node .probe/old-land.js .
+      - name: Import project
+        id: imp
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/camera/tests/throw_real_check.gd
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/camera/tests/whole_body_check.gd -- --quick
+      - name: Run 4
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/camera/tests/swing_still_check.gd
