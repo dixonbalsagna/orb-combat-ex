@@ -47,7 +47,7 @@ func _init() -> void:
 	var on: bool = not OS.get_cmdline_user_args().has("--old")
 	DirInterrupt.data().target.enabled = true
 	DirFinish.force = 1
-	var n := {"way": [[], []], "still": [0, 0], "shut": [0, 0], "shut_still": [0, 0], "ticks": [0, 0], "cut": [0, 0], "near": [0, 0], "low": [0, 0], "jolt": [0.0, 0.0], "seen": [[], []]}
+	var n := {"way": [[], []], "still": [0, 0], "open": [0, 0, 0], "shut": [0, 0], "shut_still": [0, 0], "ticks": [0, 0], "cut": [0, 0], "near": [0, 0], "low": [0, 0], "jolt": [0.0, 0.0], "seen": [[], []]}
 	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
 		_fight(sd, on, n)
 	var mean := [0.0, 0.0]
@@ -67,6 +67,7 @@ func _init() -> void:
 			few[i] += 100.0 * int(x < HALF) / n.seen[i].size()
 	print("FIGURES seconds %d, way a second %.3f / %.3f widths, busy second %.3f / %.3f, still %.1f / %.1f %%, launches %d seen %d / %d ticks, short %.1f / %.1f %%, cut %d / %d, jolt %.4f / %.4f (with / without)" % [n.way[0].size(), mean[0], mean[1], busy[0], busy[1], still[0], still[1], n.seen[0].size(), typ[0], typ[1], few[0], few[1], n.cut[0], n.cut[1], n.jolt[0], n.jolt[1]])
 	ok(n.way[0].size() > 200 and mean[0] <= WAY_MOST * mean[1], "the picture moves %.2f widths a second, against %.2f without it (at most %.0f%% of it; %d seconds)" % [mean[0], mean[1], WAY_MOST * 100.0, n.way[0].size()])
+	print("FIGURES the room above a launch is open by over 0.2%% / 2%% / 10%% for %.1f / %.1f / %.1f %% of the time" % [100.0 * n.open[0] / maxf(n.ticks[0], 1.0), 100.0 * n.open[1] / maxf(n.ticks[0], 1.0), 100.0 * n.open[2] / maxf(n.ticks[0], 1.0)])
 	print("FIGURES with the room above a launch shut in both: %d ticks, still %.1f / %.1f %%" % [n.shut[0], 100.0 * n.shut_still[0] / maxf(n.shut[0], 1.0), 100.0 * n.shut_still[1] / maxf(n.shut[1], 1.0)])
 	ok(still[0] >= still[1] + STILL_MORE, "... and stands still %.1f%% of the time, against %.1f%% (at least %.1f more)" % [still[0], still[1], STILL_MORE])
 	ok(n.seen[0].size() >= 100 and typ[0] >= typ[1] - SEEN_LESS and few[0] <= few[1] + SHORT_MORE, "an enemy sent up is seen %d ticks, typically, against %d, and for less than %d in %.0f of a hundred, against %.0f (%d launches)" % [typ[0], typ[1], HALF, few[0], few[1], n.seen[0].size()])
@@ -199,7 +200,9 @@ func _fight(sd: int, on: bool, n: Dictionary) -> void:
 				sum[i] += v.length()
 				var stands: int = int(v.length() < 1.0e-5 and absf(now.z / last[i].z - 1.0) < 1.0e-6)
 				n.still[i] += stands
-				if rs[0]._lr == 0.0 and rs[1]._lr == 0.0:   # (launch-room goes out for a launch with calm on and off alike)
+				for q in range(3):
+					n.open[q] += int(i == 0 and rs[0]._lr > [0.002, 0.02, 0.1][q])
+				if rs[0]._lr < 0.002 and rs[1]._lr < 0.002:   # (launch-room goes out for a launch with calm on and off alike. Under 0.2% wider is shut: its way back never quite ends)
 					n.shut[i] += 1
 					n.shut_still[i] += stands
 			last[i] = now
