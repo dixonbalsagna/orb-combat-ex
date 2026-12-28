@@ -1,0 +1,211 @@
+diff --git a/sim/director/tools/dbg_saved_match.gd b/sim/director/tools/dbg_saved_match.gd
+new file mode 100644
+index 0000000..1691e1e
+--- /dev/null
++++ b/sim/director/tools/dbg_saved_match.gd
+@@ -0,0 +1,129 @@
++extends RefCounted
++## A saved match or a View + RB report, opened and played again tick by tick, a network match's too (docs/camera/pending/saved-match). The file says whose picture it
++## was (the seat) and holds both players' presses. Data that isn't the match's is refused, and every state the file kept is compared: one that differs voids the run.
++##
++## In the whole game (main.gd), a line before each frame:
++##   var m = preload("res://render/camera/tests/saved_match.gd").new()
++##   if not m.open(path, from, to): print(m.wrong), stop        # from, to: ticks; 0 and 0 play it all
++##   m.start(main)
++##   while not m.done(main.host):
++##       if not m.feed(main.host): print(m.wrong), stop
++##       main.frame(1.0 / 60.0)                                 # (or let the game run its own frames)
++##       if m.counts(main.host.ticks): measure
++##   if not m.agrees(main.host.S, main.host.ticks): print(m.wrong), void
++## A match has no saved middle: it's always played from its first tick, and `from` only says where to start measuring.
++## With the sim alone: step(S) in place of start and feed, on a match of your own from the file's seed, ai and setup (fresh()).
++
++var rp: Dictionary = {}
++var seat: int = -1        # a network match's slot on the PC that saved it; -1: both players on one PC
++var from: int = 0
++var to: int = 0
++var wrong: String = ""    # why it can't be used, or ""
++var held: int = 0         # states that agreed
++var _in: Array = []
++var _k: int = 0
++var _g: int = 0
++var _cur: Array = [null, null]
++var _states: Dictionary = {}
++var _fed: int = -1
++
++
++func open(path: String, p_from: int = 0, p_to: int = 0) -> bool:
++	var j = JSON.parse_string(FileAccess.get_file_as_string(path))
++	if not (j is Dictionary):
++		return _no("can't read %s" % path)
++	rp = j.get("replay", j)
++	if j.get("replayExact", true) == false:
++		return _no("it was made with the dev dials moved, so it can't play back on the data")
++	if String(j.get("kind", "")) == "orb-lan-match":
++		seat = int(j.get("slot", -1))
++	# the build's name is waived: a tree has none. The data is held here, the code by the states
++	var why: String = SimReplay.refusal(rp, String(rp.get("build", "")))
++	if why != "":
++		return _no("refused (%s): its data %s, this tree's %s" % [why, rp.get("data", ""), SimReplay.dataHash(rp.get("setup", {}))])
++	to = int(rp.ticks) if p_to <= 0 else p_to
++	from = p_from
++	if to > int(rp.ticks) or from < 0 or from >= to:
++		return _no("ticks %d to %d aren't in it: it has %d" % [from, to, int(rp.ticks)])
++	for e in rp.inputs:
++		var p: int = SimReplay.join(e[2], e[3])
++		var it = SimIntent.unpack(p) if p >= 0 else null
++		if (p != -1 and it == null) or (e.size() == 5 and (it == null or not SimIntent.unpack2(int(e[4]), it))) or int(e[1]) > 1:
++			return _no("a press that isn't one, at tick %d" % int(e[0]))
++		_in.append(it)
++	for c in rp.checkpoints:
++		_states[int(c[0])] = String(c[1])
++	if String(rp.get("final", "")) != "":
++		_states[int(rp.ticks)] = String(rp.final)
++	return true
++
++
++func _no(why: String) -> bool:
++	wrong = why
++	return false
++
++
++func name() -> String:
++	return "saved match of build %s: %d ticks, seat %d, planet %s %s, %d states to compare" % [rp.get("build", "?"), int(rp.ticks), seat, str(rp.setup.get("planet", "")), str(rp.setup.get("planetSize", "")), _states.size()]
++
++
++## The match in the whole game: a network match as its own PC drew it (that player's picture, never a split), with no link.
++func start(main) -> void:
++	if seat >= 0:
++		main.lan_start(int(rp.seed), rp.ai, rp.setup, seat)
++	else:
++		main.start_match(int(rp.seed), rp.ai, rp.setup)
++
++
++## Before each frame: the next tick's presses, and the state so far against the file's. Any number of frames a tick. False: the run is void.
++func feed(host) -> bool:
++	if host.S == null or host.ticks == _fed or host.loading():
++		return true
++	if not agrees(host.S, host.ticks):
++		return false
++	_fed = host.ticks
++	var ins: Array = _presses(host.ticks, func(slot: int) -> void: host.toggle_ai(slot))
++	host.film_in = [ins[0], ins[1]]
++	return true
++
++
++func done(host) -> bool:
++	return host.ticks >= to
++
++
++## Is this tick (counted once it's played) in the stretch asked for?
++func counts(tick: int) -> bool:
++	return tick > from and tick <= to
++
++
++## The match with the sim alone.
++func fresh() -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, int(rp.seed), rp.ai, rp.get("setup", {}))
++	return S
++
++
++## ... and one tick of it, the t-th from 0. The events and the feed are left for the caller to take and clear. False: the run is void.
++func step(S: SimState, t: int) -> bool:
++	SimCore.step(S, _presses(t, func(slot: int) -> void: SimCore.toggleAI(S, slot)))
++	return agrees(S, t + 1)
++
++
++func agrees(S: SimState, ticks: int) -> bool:
++	if not _states.has(ticks):
++		return true
++	if _states[ticks] != SimHash.stateHash(S).gameplay:
++		return _no("VOID: the match isn't the saved one at tick %d (the last state that agreed: %d of them)" % [ticks, held])
++	_states.erase(ticks)
++	held += 1
++	return true
++
++
++func _presses(t: int, toggle: Callable) -> Array:
++	while _g < rp.toggles.size() and int(rp.toggles[_g][0]) <= t:
++		toggle.call(int(rp.toggles[_g][1]))
++		_g += 1
++	while _k < rp.inputs.size() and int(rp.inputs[_k][0]) <= t:
++		_cur[int(rp.inputs[_k][1])] = _in[_k]
++		_k += 1
++	return _cur
+diff --git a/sim/director/tools/dbg_walk.gd b/sim/director/tools/dbg_walk.gd
+new file mode 100644
+index 0000000..c40e63e
+--- /dev/null
++++ b/sim/director/tools/dbg_walk.gd
+@@ -0,0 +1,70 @@
++extends SceneTree
++## Private, one run on this PC: how far players move in a breather between waves, from saved matches played again tick by tick (Camera's loader compares every state the file kept).
++## -- --files=<a.json>,<b.json>    prints body heights only: no name, no place, no planet.
++
++const BH: float = 75.0
++const FITS: int = 540   # a turn still fits until about here (counted in whole Pile-Ons: tick 599)
++
++
++func _init() -> void:
++	var files: PackedStringArray = PackedStringArray()
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--files="):
++			files = a.substr(8).split(",", false)
++	var all: Array = []
++	var seen: int = 0
++	for n in range(files.size()):
++		var m = load("res://sim/director/tools/dbg_saved_match.gd").new()
++		if not m.open(files[n]):
++			print("FAIL W| match %d: %s" % [n + 1, m.wrong])
++			continue
++		var S: SimState = m.fresh()
++		var was: int = 0
++		var wave: int = 0
++		var from: Array = [0.0, 0.0]
++		var far: Array = [0.0, 0.0]
++		var mid: float = 0.0
++		var t0: int = -1
++		var when: Array = []
++		var ok: bool = true
++		for t in range(int(m.to)):
++			if not m.step(S, t):
++				print("FAIL W| match %d: %s" % [n + 1, m.wrong])
++				ok = false
++				break
++			S.out.fx.clear()
++			S.out.feed.clear()
++			var left: int = S.horde.rest
++			if left > 0 and (was <= 0 or left > was) and S.horde.wave > 0:
++				t0 = S.tick
++				wave = S.horde.wave
++				from = [S.fighters[0].x, S.fighters[1].x]
++				far = [0.0, 0.0]
++				mid = 0.0
++				when = [-1, -1, -1, -1]
++			if t0 >= 0 and left > 0:
++				var d: Array = []
++				for s in range(2):
++					d.append(SimWrap.sdx(from[s], S.fighters[s].x) / BH)
++					if S.tick - t0 <= FITS:
++						far[s] = maxf(far[s], absf(d[s]))
++				if S.tick - t0 <= FITS:
++					mid = maxf(mid, absf(0.5 * (d[0] + d[1])))
++				for q in range(4):
++					if when[q] < 0 and maxf(absf(d[0]), absf(d[1])) >= [2.0, 5.0, 10.0, 20.0][q]:
++						when[q] = S.tick - t0
++			if t0 >= 0 and left <= 0:
++				print("W| match %d, after wave %d: %d ticks; the most each player moved from where the breather began, while a turn still fits, bh: %.1f and %.1f; their middle %.1f; first past 2, 5, 10, 20 bh at tick %s" % [n + 1, wave, S.tick - t0, far[0], far[1], mid, str(when)])
++				all.append(maxf(far[0], far[1]))
++				all.append(minf(far[0], far[1]))
++				seen += 1
++				t0 = -1
++			was = left
++		print("W| match %d: %d ticks played, %d states agreed, waves %d, %s" % [n + 1, S.tick, m.held, S.horde.wave, "whole" if ok else "VOID"])
++	all.sort()
++	if seen == 0:
++		print("FAIL W| no breather between waves in any match, so nothing was measured")
++	else:
++		var over: Array = [2.0, 5.0, 10.0, 20.0].map(func(b): return all.filter(func(v): return v >= b).size())
++		print("W| RESULT: %d breathers, %d players' walks: middle %.1f bh, least %.1f, most %.1f; at least 2, 5, 10 and 20 bh: %s of %d" % [seen, all.size(), all[all.size() / 2], all[0], all[all.size() - 1], str(over), all.size()])
++	quit(0 if seen > 0 else 1)
