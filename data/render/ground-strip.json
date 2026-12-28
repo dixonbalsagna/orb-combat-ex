@@ -1,0 +1,21 @@
+{
+  "schema": "render.ground-strip/1",
+  "enabled": false,
+  "_about": "The fight's own ground, made ahead (docs/rendering/ground-strip.md; RenderTileStrip): the ground along the line a fight runs on is made at every size before anyone gets there, and kept. Off on main; trial row ground_strip; the page words groundstrip and nogroundstrip.",
+  "reach": 6800,
+  "_reach": "Units either way of the fighters. The loading picture stays until this much is made, and ground missing within it, ahead of a body, is made before what the picture wants farther off. 6,800 is a second at a full dash.",
+  "width": 200,
+  "_width": "Units across the line, the line in the middle.",
+  "land": 1600,
+  "_land": "Units either way of the place where a flying body will come down: made before anything else of the strip.",
+  "places": 2048,
+  "_places": "Tiles kept in memory, about 13 MB on the graphics card and up to three times that beside it. It was 800. It can't grow: a tile's number reaches the card in 16 bits, whole only up to 2,048.",
+  "leave": 420,
+  "_leave": "Of those, kept free of the strip for what two views draw. The planet's widest tiles are kept free on top.",
+  "nearUs": 4500,
+  "_nearUs": "Millionths of a second of a frame, while ground within reach is missing: what ground asked for ahead of a fast body gets already (RenderLook.TILE_ASK_US).",
+  "restUs": 1500,
+  "_restUs": "... and at most this for the rest of the line, when nothing else waits. It never makes a frame's share bigger than it would be.",
+  "turns": 2,
+  "_turns": "While both wait, this many of the strip's tiles, then one of the widest the picture hasn't got."
+}

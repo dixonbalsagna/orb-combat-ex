@@ -335,6 +335,7 @@ func _ready() -> void:
 	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
 	var cw: String = VfxCollapse.word()
 	RenderTileStore.eight = (RenderTileStore.data().get("enabled", false) == true or args.has("groundstore")) and not args.has("nogroundstore")   # eight ground tiles to a layer (data/render/ground-store.json)
+	RenderTileStrip.on = (RenderTileStrip.data().get("enabled", false) == true or args.has("groundstrip")) and not args.has("nogroundstrip")   # the fight's own ground, made ahead (data/render/ground-strip.json)
 	RenderSlideHeap.on = (RenderSlideHeap.data().get("enabled", false) == true or args.has("slideheap")) and not args.has("noslideheap")   # the heap a stopped body lies against (data/render/slide-heap.json enabled: the slide_heap trial row)
 	RenderPlough.on = (RenderPlough.data().get("enabled", false) == true or args.has("plough")) and not args.has("noplough")   # the body ploughs (data/render/plough.json enabled: the plough trial row)
 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
@@ -503,6 +504,8 @@ func _match_built_steps() -> Array:
 
 
 func _mb_begin() -> bool:
+	for p in all_panes():   # the fight's own ground is waited for behind the loading picture: not by the session's first match, which plays under the menu, nor by one built whole
+		p.planet.strip_hold = manual or (_match_ever and not _build_queue.is_empty())
 	_match_ever = true
 	if not manual and (args.has("nointro") or args.has("bench") or args.has("flashcap")):
 		print("match started (nointro, bench or flashcap run): %s" % ("a Pile-On" if host.S.hordeOn else "not a Pile-On"))

@@ -726,6 +726,9 @@ const TILE_ASK_US: int = 4500
 const TILE_AHEAD_SPEED: float = 2500.0     # a fighter faster than this along the line has the ground ahead of it asked for,
 const TILE_AHEAD_S: float = 2.0            # ... this far ahead,
 const TILE_AHEAD_TICKS: int = 30           # ... this often
+const STRIP_AIM_TICKS: int = 10           # the fight's own ground (RenderTileStrip): while a ring swings, where it will come to rest is worked out this often,
+const STRIP_STANDS: float = 5.0           # ... about the one body this near the ground (SimSwing's pivot),
+const STRIP_DRAG: float = 0.55            # ... and a launched body keeps this share of its speed along the line each second (SimFighter.stepLaunched)
 const TILE_CRATER_CHECKS: int = 48         # shapes a frame looked at after a crater opens
 const TILE_POSE_MARGIN: float = 500.0      # a building this near the sim's pose reach in a swing counts as past it
 ## The band between the camera and the fight: a building comes down to its kept base as its front face goes from .x to .y of depth, its base shrinks to nothing by .y and past .y it's gone; past .z a small thing is gone.

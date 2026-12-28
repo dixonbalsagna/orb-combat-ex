@@ -358,6 +358,9 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		field.cut_all = field.cut_all or (host.paused and pause_still)   # (what's left of a trench, all of it in the pause's first frame)
 		field.last_fill = host.paused and pause_still and host.ticks > 0   # (before the first tick the fill goes on behind the menu: held)
 		field.plough_off()
+		field.strip_go = field.strip != null and not host.paused   # (paused before the first tick is the menu: that match may never be played)
+		if field.strip_go:
+			field.strip.aim(field, _strip_rings(host))
 		field.fill(_fill_slice())
 		_floors()
 		if RenderPlough.on:
@@ -439,6 +442,66 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 	if pane.planet.source == null:
 		field.bodies = host.bodies_drawn(a)
 		field.keep_off(cam_x, RenderLook.TILE_OFF_COLS / 2 if S.swing != null and S.swing.active else RenderLook.TILE_OFF_COLS)
+
+
+var _strip_rest: Dictionary = {}   # a ring that's swinging -> [the tick its rest was worked out, the frame it comes to rest in]
+
+## The rings the strip is made along (RenderTileStrip.aim), each as it will lie when it has stopped turning, and where on it ground is needed: the place a flight comes down, and round each body.
+func _strip_rings(host: SimHost) -> Array:
+	var S: SimState = host.S
+	var apart: bool = SimRings.split(S)
+	var all: Array = SimStage.bodies(S) if S.stage != null and not apart else S.fighters
+	var pair: Array = all if S.stage != null and not apart else all.slice(0, 2).filter(func(f) -> bool: return not f.out)   # (an empty seat is parked far off)
+	var out: Array = [_strip_ring(0, host.ticks, S.frame, S.swing, all, pair if not pair.is_empty() else all)]
+	if apart:   # a partner's ring, for as long as the two are apart
+		for i in range(S.stage.fights.size()):
+			var g = S.stage.fights[i]
+			if i != S.stage.cur and g.line != null and g.line.frame != null:
+				out.append(_strip_ring(i + 1, host.ticks, g.line.frame, g.line.swing, g.fighters, g.fighters))
+	return out
+
+
+func _strip_ring(id: int, tk: int, fr, sw, bodies: Array, pair: Array) -> Array:
+	var up: Array = []
+	for f in bodies:
+		up.append(float(f.y) - field.height_at(field.dir_at(float(f.x), 0.0, fr)))
+	var rest = fr
+	if sw != null and sw.active and sw.left != 0.0:
+		var had: Array = _strip_rest.get(id, [])
+		if had.is_empty() or tk < int(had[0]) or tk - int(had[0]) >= RenderLook.STRIP_AIM_TICKS:
+			var x: float = float(sw.pivotX)
+			if not sw.pivotHeld:   # SimSwing's own rule: the one who stands, or the middle
+				var on: Array = []
+				var from: float = float(pair[0].x)
+				var sum: float = 0.0
+				for q in range(pair.size()):
+					sum += SimWrap.sdx(from, float(pair[q].x))
+					if pair[q].state != "launched" and float(up[q]) < RenderLook.STRIP_STANDS:
+						on.append(float(pair[q].x))
+				x = on[0] if on.size() == 1 and pair.size() == 2 else SimWrap.wrap(from + sum / float(pair.size()))
+			had = [tk, RenderTileStrip.turned(field, fr, x, float(sw.left))]
+			_strip_rest[id] = had
+		rest = had[1]
+	else:
+		_strip_rest.erase(id)
+	var asks := PackedVector3Array()
+	for q in range(bodies.size()):
+		var f = bodies[q]
+		if f.out:
+			continue
+		if f.state == "launched":
+			asks.append(Vector3(_lands(f, float(up[q])), 0.0, RenderTileStrip.num("land", 0.0)))
+		asks.append(Vector3(float(f.x), signf(float(f.vx)) if absf(float(f.vx)) > RenderTileStrip.FLIES else 0.0, 0.0))
+	return [rest, asks]
+
+
+## Where a launched body comes down, `up` over the ground now: its curve's own place, else its flight's by the match's pull and drag (SimFighter.stepLaunched), on ground as high as this.
+func _lands(f, up: float) -> float:
+	if DirArc.on() and DirArc._g(f, DirArc.A_ROW) != 0:
+		return float(DirArc.landing(f).x)
+	var g: float = SimFighter.DROP_GRAV
+	var t: float = (float(f.vy) + sqrt(float(f.vy) * float(f.vy) + 2.0 * g * maxf(up, 0.0))) / g
+	return SimWrap.wrap(float(f.x) + float(f.vx) * (1.0 - pow(RenderLook.STRIP_DRAG, t)) / -log(RenderLook.STRIP_DRAG))
 
 
 ## The fill's slice: its least, and a share of the room this machine has under the frame's target, by the frame time smoothed over a few frames.

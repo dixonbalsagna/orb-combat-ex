@@ -853,6 +853,15 @@
       "to": true
     },
     {
+      "id": "ground_strip",
+      "what": "The ground along the line the fight runs on is made before you get there, so the ground under a dash or a throw is as sharp as the rest from the first moment. The loading picture stays about two seconds longer.",
+      "owner": "Rendering (docs/rendering/ground-strip.md)",
+      "file": "data/render/ground-strip.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "plough_debris",
       "what": "A thrown body ploughs: earth breaks at its front and is thrown all round it until it stops.",
       "owner": "VFX (docs/vfx/pending/plough-debris)",

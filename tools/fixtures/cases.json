@@ -319900,6 +319900,38 @@
       }
     },
     {
+      "id": "render-ground-strip-enabled-type",
+      "schema": "render-ground-strip.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/enabled": 1
+          },
+          "file": "data/render/ground-strip.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "render-ground-strip-places-most",
+      "schema": "render-ground-strip.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/places": 4096
+          },
+          "file": "data/render/ground-strip.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/places"
+      }
+    },
+    {
       "id": "render-slide-heap-reach-required",
       "schema": "render-slide-heap.schema.json",
       "mutate": [

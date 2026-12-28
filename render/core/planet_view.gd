@@ -231,6 +231,7 @@ var tile_field: RenderTileField = null   # the tile ground's (main's --tiles); a
 var _tile_for: SimState = null
 var _tf_i: int = 0
 var _tf_first: bool = true
+var strip_hold: bool = false         # the load waits for the fight's own ground too (RenderTileField.boot_strip; main sets it as the build begins)
 var _tf_ver: int = -1
 var _tb_list := PackedInt32Array()   # the buildings to stand on the tile ground before the match's first frame (stand_opening)
 var _tb_at: int = -1                 # ... how far it has come (-1: not begun)
@@ -294,6 +295,9 @@ func _bs_tiles(S: SimState) -> bool:
 		return false
 	if not tile_field.boot_near(RenderLook.TILE_BOOT_US):
 		return false
+	if strip_hold and not tile_field.boot_strip(RenderLook.TILE_BOOT_US):
+		return false
+	strip_hold = false   # (a build in the middle of a match, World's turn, never waits)
 	tile_field.fill(RenderLook.TILE_BOOT_US)
 	return tile_field.feet_left() == 0
 

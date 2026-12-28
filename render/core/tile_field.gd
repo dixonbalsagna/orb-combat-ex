@@ -102,6 +102,12 @@ var _off_axis_was := Vector3.ZERO    # the line's axis a frame ago: once it rest
 var _off_open: bool = true           # a column in reach may wait to be read (keep_off)
 var _off_c0: int = -1                # ... the first column in reach when none did
 var _off_late: Array = []            # [frame, first, last] the columns each new mark reaches: for those no re-bake covers
+var pool: int = POOL                 # the layers this field has: POOL, or the strip's own number (RenderTileStrip "places")
+var _free_at: int = 0                # no layer under this one is free
+var strip: RenderTileStrip = null    # the fight's own ground, made ahead; null with its switch off
+var strip_go: bool = false           # ... it's made in this frame's fill too (the first pane says: not in a pause, nor behind the menu)
+var _strip_run: int = 0              # ... the strip's tiles made one after another while a view waits for its widest
+var _job_strip: int = 0              # the job is one of the strip's: 1 within its reach, 2 farther along the line, which waits for everything else
 var _live: Dictionary = {}           # pane -> the tile keys its current selection uses: these aren't evicted
 var _live_now: Dictionary = {}
 var _frame: int = 0
@@ -284,6 +290,9 @@ func begin(S: SimState) -> void:
 	LEVEL0 = level0_for(SimConst.PLANET_NC)   # the planet's size (World's planet-sizes): the match's columns are set before the view begins
 	_S = S
 	field_world = S.frame != null
+	strip = RenderTileStrip.new() if RenderTileStrip.on and field_world else null
+	pool = int(RenderTileStrip.num("places", POOL)) if strip != null else POOL
+	_free_at = 0
 	if field_world:
 		P = SimField._planet(int(S.frame.seed), int(S.frame.gen))
 		_F = WorldField.of(P)
@@ -306,17 +315,17 @@ func begin(S: SimState) -> void:
 		_c = Vector3(ring.c[0], ring.c[1], ring.c[2])
 		_touch_x = float(WorldPlanet.touchCol()) * SimConst.COL
 		_place_mask(S)
-	store = RenderTileStore.new(POOL)
+	store = RenderTileStore.new(pool)
 	hts = store.hts
 	ids = store.ids
-	_keys.resize(POOL)
+	_keys.resize(pool)
 	_keys.fill(-1)
-	_stamp.resize(POOL)
+	_stamp.resize(pool)
 	_stamp.fill(0)
-	_hs.resize(POOL)
-	_gs.resize(POOL)
-	_bs.resize(POOL)
-	for q in range(POOL):
+	_hs.resize(pool)
+	_gs.resize(pool)
+	_bs.resize(pool)
+	for q in range(pool):
 		_gs[q] = PackedFloat32Array()
 		_bs[q] = PackedFloat32Array()
 	if together and field_world:   # the marks there already are in every tile from its first bake
@@ -325,9 +334,9 @@ func begin(S: SimState) -> void:
 		_marks_was = S.store.slice(0, _marks_n * WorldStore.STRIDE)
 		for k in range(_marks_n):
 			_note(k)
-	_wets.resize(POOL)
-	_cs.resize(POOL)
-	_wet_tile.resize(POOL)
+	_wets.resize(pool)
+	_cs.resize(pool)
+	_wet_tile.resize(pool)
 	_off.resize(OFF_N * 2)
 	_off_col.resize(OFF_N)
 	_off_col.fill(-1)
@@ -577,6 +586,46 @@ func boot_near(budget_us: int) -> bool:
 	return false
 
 
+## The load's strip: the line's ground within reach either way of the fight's start, every size. True when it's there.
+func boot_strip(budget_us: int) -> bool:
+	if strip == null:
+		return true
+	strip.aim(self, [[_S.frame, PackedVector3Array([Vector3(middle_x(_S), 0.0, 0.0)])]])
+	var t0: int = clock_us()
+	while clock_us() - t0 < budget_us:
+		if _job_key < 0:
+			var k: int = strip.next(self, RenderTileStrip.num("reach", 0.0), true)
+			if k < 0:
+				return true
+			_start(k)
+		if not _fill_job(t0, budget_us):
+			return false
+	return false
+
+
+## Is tile k there with its own ground, not a copy of a wider one's?
+func whole(k: int) -> bool:
+	return _layer.has(k) and not _drafts.has(k)
+
+
+## Can tile k be made now? Not while a view looks at its copy, or it's a part of one: that ground would change shape as they look.
+func can_make(k: int) -> bool:
+	return not _on_draft(k) and not (_drafts.has(k) and _looked_at(k)) and (_layer.has(k) or _free_slot() >= 0)
+
+
+## Nothing in the making that anything waits for: no tile, or one of the strip's far ones.
+func _quiet() -> bool:
+	return (_job_key < 0 or _job_strip == 2) and _held.is_empty()
+
+
+## Does a view want one of the two widest sizes under the load's own?
+func _wants_wide() -> bool:
+	for k in _wanted:
+		if ((int(k) >> 3) & 7) <= BASE_LEVEL:
+			return true
+	return false
+
+
 ## Where the fighters are along the line: their middle, by the shortest arc from the first (the near tiles are made
 ## around it, and the test turn's pivot is there).
 static func middle_x(S: SimState) -> float:
@@ -692,12 +741,14 @@ func forget_wants(pane_id: int) -> void:
 
 ## The layer a new tile can take: a free one, else the least recently wanted that no pane is using. -1 when there is none.
 func _free_slot() -> int:
+	while _free_at < pool and _keys[_free_at] >= 0:
+		_free_at += 1
+	if _free_at < pool:
+		return _free_at
 	var slot: int = -1
 	var oldest: int = 2147483647
-	for q in range(POOL):
-		if _keys[q] < 0:
-			return q
-		if ((_keys[q] >> 3) & 7) > 0 and _stamp[q] < oldest:
+	for q in range(pool):
+		if ((_keys[q] >> 3) & 7) > 0 and _stamp[q] < oldest and (strip == null or not strip.kept.has(_keys[q])):
 			var used: bool = false
 			for keys in _live.values():
 				if keys.has(_keys[q]):
@@ -757,6 +808,15 @@ func fill(budget_us: int) -> void:
 			budget_us = maxi(budget_us, near_us)
 	elif _frame < _ask_until and not _ask_list.is_empty():
 		budget_us = maxi(budget_us, RenderLook.TILE_ASK_US)
+	var reach: float = RenderTileStrip.num("reach", 0.0) if strip_go else 0.0
+	var pressed: bool = strip_go and strip.next(self, reach) >= 0   # the line's own ground is missing near a body
+	if pressed:
+		budget_us = maxi(budget_us, int(RenderTileStrip.num("nearUs", 0.0)))
+	var rest_us: int = mini(budget_us, int(RenderTileStrip.num("restUs", 0.0))) if strip_go else budget_us
+	if _job_strip == 2 and _job_key >= 0 and (pressed or not first.is_empty() or not _wanted.is_empty() or not _rebake.is_empty() or not _set_todo.is_empty()):
+		rest_us = budget_us   # a far one of the strip's in the making holds up what's needed now: finished at once if it's half done, else made again another time
+		if _job_at * 2 < _job_n:
+			_job_key = -1
 	given_us = budget_us
 	var full: bool = false
 	if field_world:
@@ -806,6 +866,7 @@ func fill(budget_us: int) -> void:
 			_resume()
 		if _job_key < 0:
 			var best: int = -1
+			var mine: int = 0   # (_job_strip)
 			var bd: float = INF
 			var bl: int = LEVELS
 			for part in range(3):   # the wide tiles under the bodies, then those a groove waits for, then the bodies' fine ones
@@ -815,6 +876,10 @@ func fill(budget_us: int) -> void:
 						break
 				if best >= 0:
 					break
+			if best < 0 and strip_go and not (_strip_run >= int(RenderTileStrip.num("turns", 2.0)) and _wants_wide()):
+				best = strip.next(self, reach)
+				mine = 1 if best >= 0 else 0
+			_strip_run = _strip_run + 1 if mine == 1 else 0
 			for k in (_wanted if best < 0 else {}):
 				var kl: int = (int(k) >> 3) & 7
 				if kl < bl or (kl == bl and float(_wanted[k]) < bd):
@@ -827,6 +892,9 @@ func fill(budget_us: int) -> void:
 					_asked.erase(ak)
 					if not _layer.has(ak) and not _on_draft(ak):
 						best = ak
+			if best < 0 and strip_go and _rebake.is_empty() and _foots.is_empty() and clock_us() - t0 < rest_us:
+				best = strip.next(self, INF)
+				mine = 2 if best >= 0 else 0
 			for k in (_drafts if best < 0 else {}):   # last, the drafts no view looks at: whole. One in view stands as it is, or the ground beside a trench would change shape while he looks at it
 				if not _looked_at(k):
 					best = k
@@ -845,8 +913,9 @@ func fill(budget_us: int) -> void:
 				full = true
 				break   # every layer is in use: keep what's drawn, and what's missing is asked for again when the view moves
 			_start(best)
+			_job_strip = mine
 			_job_from = _frame
-		if not _fill_job(t0, budget_us):
+		if not _fill_job(t0, rest_us if _job_strip == 2 else budget_us):
 			break
 	if not _card_late.is_empty():
 		for lay in _card_late.keys().slice(0, RenderLook.TILE_CARD_LATE):
@@ -856,7 +925,7 @@ func fill(budget_us: int) -> void:
 	fill_us = clock_us() - t0
 	_owed = (_owed or not _wanted.is_empty()) and not full
 	_wanted.clear()
-	if (_kept and _frame - _walk_at >= RenderLook.TILE_WALK_FRAMES) or (_owed and _job_key < 0 and _held.is_empty() and _rebake.is_empty()):
+	if (_kept and _frame - _walk_at >= RenderLook.TILE_WALK_FRAMES) or (_owed and _quiet() and _rebake.is_empty()):
 		walks += 1
 		_walk_at = _frame
 		_owed = false
@@ -867,6 +936,7 @@ func fill(budget_us: int) -> void:
 func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> void:
 	_job_key = k
 	_job_at = 0
+	_job_strip = 0
 	_job_any_wet = false
 	_job_due = false
 	_job_dirty = PackedInt32Array()
@@ -1334,7 +1404,8 @@ func _store() -> void:
 		_ready.erase(_job_key)
 		_unready(_job_key)
 		_off_tile(_job_key, _whole())
-		tile_frames = lerpf(tile_frames, float(_frame - _job_from + 1), 0.3)
+		if _job_strip != 2:   # (one that waits for everything else says nothing of how fast this machine makes them)
+			tile_frames = lerpf(tile_frames, float(_frame - _job_from + 1), 0.3)
 	if slot >= 0 and WorldCraters.globeFlatten():
 		_reseat_due = true   # a level floor may have moved this ground: _crater_slice sets what stands on it again
 	if slot < 0:
@@ -1349,7 +1420,7 @@ func _store() -> void:
 				_job_any_wet = true
 				break
 	var made: int = _job_key
-	_put(slot)
+	_put(slot, _job_strip > 0 and not _looked_at(made))
 	if together:
 		_set_join(made)
 	elif not _job_dirty.is_empty():
@@ -1362,8 +1433,8 @@ func _store() -> void:
 		_draft_again(made)
 
 
-## The nodes in hand go into a layer as tile _job_key.
-func _put(slot: int) -> void:
+## The nodes in hand go into a layer as tile _job_key. unseen: no view wants it, so none has to choose its tiles again.
+func _put(slot: int, unseen: bool = false) -> void:
 	_stored.append([version + 1, _job_key, _keys[slot]])
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
@@ -1381,10 +1452,11 @@ func _put(slot: int) -> void:
 	_layer[_job_key] = slot
 	_dug.erase(_job_key)
 	version += 1
-	walks += 1
-	_walk_at = _frame
-	_owed = false
-	_kept = false
+	if not unseen:
+		walks += 1
+		_walk_at = _frame
+		_owed = false
+		_kept = false
 	_pl_up.erase(_job_key)
 	_card_late.erase(slot)
 	_hs[slot] = _job_h.duplicate()
@@ -2526,7 +2598,7 @@ func keep_off(x: float, budget: int) -> void:
 			stale_off()
 		_off_axis_was = ax
 		# A new mark's own columns, for any that no tile's re-bake covers (a tile baked again has its columns read again as it's done, _off_tile).
-		if not _off_late.is_empty() and ((_rebake.is_empty() and _held.is_empty() and _job_key < 0 and (not _set_open or _set_todo.is_empty())) or _frame - int(_off_late[0][0]) > RenderLook.TILE_OFF_LATE):
+		if not _off_late.is_empty() and ((_rebake.is_empty() and _quiet() and (not _set_open or _set_todo.is_empty())) or _frame - int(_off_late[0][0]) > RenderLook.TILE_OFF_LATE):
 			for e in _off_late:
 				_off_again(int(e[1]), int(e[2]))
 			_off_late.clear()
@@ -3139,7 +3211,7 @@ func _stood_for(hide: Dictionary) -> Dictionary:
 
 ## Nothing in hand and nothing waiting (for tools).
 func at_rest() -> bool:
-	return _rebake.is_empty() and _job_key < 0 and _held.is_empty() and _ask_list.is_empty() and _wanted.is_empty() and not _set_open and _pending.is_empty() and _gone.is_empty() and _next.is_empty() and _cuts.is_empty()
+	return _rebake.is_empty() and _quiet() and _ask_list.is_empty() and _wanted.is_empty() and not _set_open and _pending.is_empty() and _gone.is_empty() and _next.is_empty() and _cuts.is_empty()
 
 
 ## A record's reach as the sets use it: [its nodes' test (_reached: point, run, run squared, reach squared), its ring, the coarsest level it's in, its reach]; none for one that moves no ground.
@@ -3503,6 +3575,7 @@ func _let_go(k: int) -> void:
 	_off_tile(k, _whole())
 	_layer.erase(k)
 	_keys[lay] = -1
+	_free_at = mini(_free_at, lay)
 	_drafts.erase(k)
 	_draft_of.erase(k)
 	_unburnt.erase(k)
@@ -3957,7 +4030,7 @@ func _begin_rebake(k: int, due: bool) -> void:
 func _hold() -> void:
 	_held = {"k": _job_key, "at": 0 if _job_left else _job_at, "rect": _job_rect, "n": _job_n, "h": _job_h, "t": _job_t, "c": _job_c, "wet": _job_any_wet, "was": _job_was_wet,
 		"recs": _job_recs, "jw": _job_wet, "band": _job_band, "marks": _job_marks, "dirty": _job_dirty, "dat": _job_dirty_at,
-		"dby": _job_dirty_by, "by": _job_by, "part": _job_part, "read": _job_read, "reads": _job_reads, "skips": _job_skips, "free": _job_free, "from": _job_from, "g": _job_g, "b": _job_b}
+		"dby": _job_dirty_by, "by": _job_by, "part": _job_part, "read": _job_read, "reads": _job_reads, "skips": _job_skips, "free": _job_free, "from": _job_from, "g": _job_g, "b": _job_b, "strip": _job_strip}
 	_job_h = PackedFloat32Array()
 	_job_g = PackedFloat32Array()
 	_job_t = PackedFloat32Array()
@@ -3995,6 +4068,7 @@ func _resume() -> void:
 	_job_free = bool(_held["free"])
 	_job_from = int(_held["from"])
 	_job_b = _held["b"]
+	_job_strip = int(_held["strip"])
 	_job_quick = false
 	_job_left = false
 	_hide_use(_hide_job if _job_part else _hide_all, _back_job if _job_part else _back_all)
@@ -4279,7 +4353,7 @@ func _crater_slice() -> void:
 	if ground.crater_gen != _crater_seen:
 		_crater_seen = ground.crater_gen
 		_crater_k = 0
-	elif _reseat_due and _crater_k >= _standing.size() and _rebake.is_empty() and _job_key < 0 and _held.is_empty() and not _set_open:
+	elif _reseat_due and _crater_k >= _standing.size() and _rebake.is_empty() and _quiet() and not _set_open:
 		_reseat_due = false
 		_crater_k = 0
 	var flat: bool = WorldCraters.globeFlatten()

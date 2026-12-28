@@ -1694,6 +1694,15 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       - name: "Whoever stands on a fallen building's rubble is drawn on it, not over it by its height again (feet_check --heap)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/feet_check.gd -- --heap'
+      - name: "The fight's own ground is made before anyone gets there: the load, a full dash, a throw and a swing, on two sizes (ground_strip_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_strip_check.gd'
+      - name: "... negative control (the switch off, as the game is without it: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/ground-strip.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_strip_check.gd -- --off --sizes=medium > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *GROUND STRIP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "A thrown body slides on the ground that's drawn, and his trench opens right behind him: split screen, the least fill (slide_feet_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3,4 --spots=2 --dirs=toward --split --slow'
       - name: "... thrown out of the holes the entrance leaves, both ways, where the match takes him under its own ground: never drawn under it"

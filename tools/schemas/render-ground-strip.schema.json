@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-ground-strip",
+  "title": "render.ground-strip/1",
+  "description": "data/render/ground-strip.json: the ground along a fight's line, made ahead and kept (RenderTileStrip; docs/rendering/ground-strip.md). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "required": ["schema", "enabled", "reach", "width", "land", "places", "leave", "nearUs", "restUs", "turns"],
+  "properties": {
+    "schema": { "const": "render.ground-strip/1" },
+    "enabled": { "type": "boolean" },
+    "reach": { "type": "number", "minimum": 800, "maximum": 40000 },
+    "width": { "type": "number", "minimum": 200, "maximum": 1600, "description": "under 200 a corner of a tile on the line could be missed" },
+    "land": { "type": "number", "minimum": 0, "maximum": 6400 },
+    "places": { "type": "integer", "minimum": 800, "maximum": 2048 },
+    "leave": { "type": "integer", "minimum": 200, "maximum": 800 },
+    "nearUs": { "type": "integer", "minimum": 750, "maximum": 8000 },
+    "restUs": { "type": "integer", "minimum": 0, "maximum": 6000 },
+    "turns": { "type": "integer", "minimum": 1, "maximum": 16 }
+  }
+}
