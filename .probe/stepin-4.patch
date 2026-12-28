@@ -1,0 +1,35 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 0ffe2b6..973fd36 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -111,12 +111,18 @@ const PRE_FINISH: Array = ["t40", "t43", "t44", "t45", "t46", "t48", "t49"]
+ var npOwn: Dictionary = {}
+ 
+ 
+-## True when the body the fighter faced (k) is broken and past the leash: the hold's take turns to the nearest in the fight instead (DirHorde._holdStep).
+-func _pastLeashBroken(S: SimState, s: int, k: int) -> bool:
++## True when the body the fighter faced (k) is broken and past the leash: the hold's take turns to the nearest in the fight instead (DirHorde._holdStep). Read as the take read it: a flight that
++## starts on this tick (started) has made its first step since, which can bring k back inside the leash (seed 5, tick 3983, 28 December).
++func _pastLeashBroken(S: SimState, s: int, k: int, started: bool) -> bool:
+ 	if k < 0 or k >= S.fighters.size():
+ 		return false
++	var A = S.fighters[s]
+ 	var M = S.fighters[k]
+-	return DirHorde.broken(M) and DirBands.dist(S.fighters[s], M) > float(DirInterrupt.data().target.leashBh) * DirBands.BH
++	var lsh: float = float(DirInterrupt.data().target.leashBh) * DirBands.BH
++	var was: float = _gapAtLeash(S, A, M, started)
++	if DirHorde.broken(M) and was > lsh:
++		print("  T16 read: a hold's take with p%d broken and let go: %.2f bh off as it chose, %.2f after the flight's first step (the leash %.0f)" % [k, was / DirBands.BH, DirBands.dist(A, M) / DirBands.BH, lsh / DirBands.BH])
++	return DirHorde.broken(M) and was > lsh
+ 
+ 
+ ## True when body k is broken and between its hit windows (DirHorde._gone): a press reads its seat as having no live target (DirHorde._live),
+@@ -2229,7 +2235,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
+ 					var gap: float = _gapAtLeash(S, A, S.fighters[cur], hold and int(w[8]) != 1)
+ 					fine = curHas and gap > lsh and (not hold or cur != w[2] or gap > float(w[9]) - 1.0)   # (with the hold on, only while the gap grows)
+ 				elif why == "hold":
+-					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]) or _pastLeashBroken(S, s, w[2]))   # the hold's take: whom the fighter faced, after its ticks held
++					fine = hold and not curHas and c[1] >= 0 and int(hs[s].pressT) >= 0 and t - int(hs[s].pressT) >= hticks and (c[1] == w[2] or _outOf(S, w[2]) or _pastLeashBroken(S, s, w[2], int(w[8]) != 1))   # the hold's take: whom the fighter faced, after its ticks held
+ 				if not fine:
+ 					bad = why
+ 					break

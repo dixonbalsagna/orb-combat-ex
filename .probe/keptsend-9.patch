@@ -1,0 +1,106 @@
+diff --git a/docs/director/tools/trial-rule-outs.mjs b/docs/director/tools/trial-rule-outs.mjs
+index bdfb3d6..97996c9 100644
+--- a/docs/director/tools/trial-rule-outs.mjs
++++ b/docs/director/tools/trial-rule-outs.mjs
+@@ -31,7 +31,8 @@ const RULES = {
+   stuck: [H, 'return S.tick + 1 - _tg(A, T_PT) >= int(', 'return false and S.tick + 1 - _tg(A, T_PT) >= int(', 'walls_check.gd', 'W17 a blow whose run is held off'],
+   keptbreak: ['sim/director/finish.gd', 'S.tick, -1.0 if v & 16 != 0 else 1.0,', 'S.tick, _hx(A, M),', 'walls_check.gd', 'W17 the wall behind the body'],
+   keptsend: ['sim/director/finish.gd', '_hx(A, M) if kept & 1 == 0 else', '_hx(A, M) if true else', 'walls_check.gd', 'W17 the wall behind the body'],
+-  stepin: [H, '\t\t\t_stopBeside(S, f, P, i, true, sm)', '\t\t\tpass', 'walls_check.gd', 'W17 play.standClear'],
++  stepin: [H, '\t\t\t_stopBeside(S, f, P, i, true, sm)', '\t\t\tpass', 'walls_check.gd', 'W17 the way in with play.standClear'],
++  stepout: [H, '\t\t_stopBeside(S, f, DirBrawl.rivalOf(S, f), i, false, 1.0)', '\t\tpass', 'walls_check.gd', 'W17 play.standClear'],
+   side: [H, '[own, -own] if own != 0.0', '[own] if own != 0.0', 'walls_check.gd', 'it goes round to the other side'],
+   clear: [H, '\tif up < r:', '\tif false:', 'walls_check.gd', 'W18 the places: open country'],
+   turnback: [H, ' != n and _endOpen(S, P, n, f.z):', ' != n:', 'walls_check.gd', 'W18 no jump'],
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index c6602ac..fb45aa4 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -1284,6 +1284,7 @@ func _w17() -> void:
+ 	play["standClear"] = wasOn
+ 	ok(int(on[0]) < 15 and int(off[0]) >= 15 and int(on[1]) > 0, "W17 play.standClear: an enemy that swings doesn't stay standing in the player: %d ticks still there at most (under 15); with it off %d (15 or more). Swings %d, %d of them hit; with it off %d, %d hit" % [int(on[0]), int(off[0]),
+ 		int(on[1]), int(on[2]), int(off[1]), int(off[2])])
++	ok(int(on[3]) * 10 <= int(off[3]) and int(off[3]) >= 100, "W17 the way in with play.standClear: an enemy stops beside the player and doesn't fly through: %d body-ticks within 0.3 bh (at most a tenth of the %d with it off, and those 100 or more)" % [int(on[3]), int(off[3])])
+ 	_w17blows(S, P, side, x0, y0)
+ 	_w17sends(S, side, x0, y0)
+ 	SimCore.dispose(S)
+@@ -1333,7 +1334,7 @@ func _w17places(S: SimState, P, side: float) -> void:
+ 
+ ## Thirty seconds beside that wall, the player pressing nothing: the longest a body waiting its turn stood still at the player's own place. One that swings comes in to swing, and hangs open where it
+ ## stopped (rulings-2026-12-20.md section 2a leaves them out): their longest is printed apart, with where they stood.
+-## Returns [that longest spell, the swings that came due, those that hit].
++## Returns [that longest spell, the swings that came due, those that hit, the body-ticks within 0.3 bh of the player, moving or not].
+ func _w17stands(S: SimState, P, side: float, x0: float, y0: float) -> Array:
+ 	var pad: Array = [SimIntent.new(), null, null, null, null]
+ 	var lastX: Array = []
+@@ -1381,7 +1382,7 @@ func _w17stands(S: SimState, P, side: float, x0: float, y0: float) -> Array:
+ 	ok(seen >= 300, "W17 the player is where it happens: for %d of 1800 ticks a body is in the fight and the fold leans to the wall (300 or more)" % seen)
+ 	ok(most < 30, "W17 nobody hangs in the player: the longest a body waiting its turn stood still at the player's own place is %d ticks (under 30)" % most)
+ 	print("W17 read (not judged): one that swung, or was about to, %d ticks at most; %d body-ticks within 0.3 bh of the player, moving or not" % [longest, inside])
+-	return [longest, swings, hits]
++	return [longest, swings, hits, inside]
+ 
+ 
+ ## A body at the player's very place, the player with nobody marked: each of the three blows takes it, whichever way the player faces. The body is held
+@@ -1443,9 +1444,9 @@ func _w17blows(S: SimState, P, side: float, x0: float, y0: float) -> void:
+ 	for b in ["Y", "B"]:
+ 		for face in [1, -1]:
+ 			var q: Array = _w17press(S, P, f, b, face, 0.0, x0, y0, false, 1, true)
+-			spent.append("hit" if String(q[0]) == "it" else String(q[1]))
++			spent.append("hit" if String(q[0]) == "it" else ("it hit another, " if String(q[0]) == "another" else "") + String(q[1]))
+ 	DirHorde.besideForTests = true
+-	ok(spent.all(func(q): return q == "hit" or q.begins_with("whiff")) and spent.any(func(q): return q != "hit"), "W17 a blow whose run is held off is spent and gives the player back (the step into the house again, tests only): each of 4 hits or is spent within 60 ticks, and one at least is spent: %s" % str(spent))
++	ok(spent.all(func(q): return q == "hit" or q.begins_with("whiff") or q.begins_with("it hit another")) and spent.any(func(q): return q != "hit"), "W17 a blow whose run is held off is spent and gives the player back (the step into the house again, tests only): each of 4 hits or is spent within 60 ticks, and one at least is spent: %s" % str(spent))
+ 
+ 
+ ## One press with body f put at the player's place, `up` units over it and `out` along the line, and kept there until it's hit (stay) or let go: [whom it hit ("it", "another" or
+@@ -1498,7 +1499,7 @@ func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: floa
+ 			return ["it", "", high]
+ 		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 			if not S.fighters[k].out and S.fighters[k].hd.worth < 1000.0 and S.fighters[k].hd.worth > 900.0:
+-				return ["another", "%.2f bh from the player after %d ticks, the first one %.2f" % [DirBands.dist(P, S.fighters[k]) / DirBands.BH, t + 1, DirBands.dist(P, f) / DirBands.BH], high]
++				return ["another", "%.2f bh from the player after %d ticks, the first one %.2f; last thrown at %s; before it: %s" % [DirBands.dist(P, S.fighters[k]) / DirBands.BH, t + 1, DirBands.dist(P, f) / DirBands.BH, "the first one" if at == S.fighters.find(f) else "that one" if at == k else "body %d" % at, told], high]
+ 	return ["nobody", told, high]
+ 
+ 
+@@ -1539,7 +1540,7 @@ func _w17sends(S: SimState, side: float, x0: float, y0: float) -> void:
+ 				for st in [[-side, 0.0], [-side * 0.7071, 0.7071], [side, 0.0], [0.0, 0.0]]:
+ 					var r: Array = _w17send(S, snap, k, open, -side * float(far) * DirBands.BH, float(st[0]), float(st[1]), x0, y0)
+ 					var told: String = "%s, %.1f bh in front, the stick %.1f %.1f" % ["a finish" if open else "a break", far, st[0], st[1]]
+-					print("W17 read: %s: %s" % [told, "it wasn't sent" if not r[0] else "sent %.2f %.2f, hit from %s side" % [r[1], r[2], "its other" if r[3] else "the player's"]])
++					print("W17 read: %s: %s" % [told, "it wasn't sent (%s)" % r[4] if not r[0] else "sent %.2f %.2f, hit from %s side" % [r[1], r[2], "its other" if r[3] else "the player's"]])
+ 					if float(st[0]) == 0.0:
+ 						rest[0] += int(r[0])
+ 						rest[1] += int(r[0] and float(r[1]) * side > 0.0)
+@@ -1563,7 +1564,7 @@ func _w17sends(S: SimState, side: float, x0: float, y0: float) -> void:
+ 	DirBeamMove.setStrikeForce(-1)
+ 
+ 
+-## One B from the saved moment at body k, held `out` along the line from the player until the blow has it: [whether it was sent, the way it left (ux, uy), whether the blow came from its other side].
++## One B from the saved moment at body k, held `out` along the line from the player until the blow has it: [whether it was sent, the way it left (ux, uy), whether the blow came from its other side, what was seen of one that wasn't].
+ func _w17send(S: SimState, snap, k: int, open: bool, out: float, sx: float, sy: float, x0: float, y0: float) -> Array:
+ 	NetSnapshot.restore(S, snap)
+ 	S.out.fx.clear()
+@@ -1584,6 +1585,7 @@ func _w17send(S: SimState, snap, k: int, open: bool, out: float, sx: float, sy:
+ 	else:
+ 		f.hd.worth = 0.01
+ 	var hold: int = 0 if open else 14   # level 1's live ticks (finish_check's TICKS)
++	var seen: Array = []
+ 	for t in range(hold + 90):
+ 		var i := SimIntent.new()
+ 		i.sig = t == 0
+@@ -1609,9 +1611,11 @@ func _w17send(S: SimState, snap, k: int, open: bool, out: float, sx: float, sy:
+ 		S.out.feed.clear()
+ 		SimCore.step(S, [i, null, null, null, null])
+ 		for e in S.out.fx:
+-			if e.type == "launch" and int(e.actor) == k:
+-				return [true, e.ux, e.uy, SimWrap.sdx(P.x, x) * out < 0.0]
+-	return [false, 0.0, 0.0, false]
++			if e.type == "launch" and int(e.actor) >= 0 and S.fighters[int(e.actor)] == f:   # (broken, it goes on in a flight slot, and the tick's events with it: SimHorde.carry)
++				return [true, e.ux, e.uy, SimWrap.sdx(P.x, x) * out < 0.0, ""]
++			if e.type == "launch" or (e.type == "cue" and String(e.kind) in ["horde_blow", "horde_break", "horde_finish", "horde_carry"]):
++				seen.append("%d %s %s of %d" % [t, e.kind if e.type == "cue" else "launch", e.text if e.type == "cue" else "", int(e.actor)])
++	return [false, 0.0, 0.0, false, "body %d, now %d, state %s, phase %d, worth %.2f; seen: %s" % [k, S.fighters.find(f), f.state, int(f.hd.phase), f.hd.worth, "nothing" if seen.is_empty() else ", ".join(seen.slice(0, 12))]]
+ 
+ 
+ ## One tick with nothing pressed and no wind-up begun.
