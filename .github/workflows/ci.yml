@@ -680,6 +680,12 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/slide_check.gd'
       - name: Slide check, negative control (the carry off, so bodies must go under and be thrown)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/slide_check.gd -- --negative-control'
+      - name: Skim check (a body skims only when it comes down onto the water; one leaving the sea bed stays under)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/skim_check.gd'
+      - name: Bed slide check (a body sliding on the sea bed is slowed by the water, from one body height deep)
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/bed_slide_check.gd'
+      - name: Bed slide check, negative control (no grip)
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/bed_slide_check.gd -- --negative-control'
       - name: Walk climb check (on foot at most 7.5 a tick or the stride; up to 45 degrees unchanged; out of craters on foot, dashing and flying; two runs)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/walk_check.gd'
       - name: Walk climb check, negative control (the limit left off for the climb row, and far too strict for the crater row)

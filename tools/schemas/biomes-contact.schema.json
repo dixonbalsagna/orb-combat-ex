@@ -470,6 +470,40 @@
         "sinkBelow": {
           "type": "number",
           "minimum": 0
+        },
+        "bed": {
+          "type": "object",
+          "description": "A sent body sliding on the bed under water (the-plunge.md §3). drag: speed lost per body height travelled; in, out: the water depth in body heights where it starts and stops; price: the share of full wear the water's speed costs. Off: enabled false.",
+          "required": [
+            "enabled",
+            "drag",
+            "in",
+            "out",
+            "price"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "enabled": {
+              "type": "boolean"
+            },
+            "drag": {
+              "type": "number",
+              "minimum": 0
+            },
+            "in": {
+              "type": "number",
+              "minimum": 0
+            },
+            "out": {
+              "type": "number",
+              "minimum": 0
+            },
+            "price": {
+              "type": "number",
+              "minimum": 0,
+              "maximum": 1
+            }
+          }
         }
       },
       "description": "Skimming across water and sinking.",

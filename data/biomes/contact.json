@@ -84,7 +84,14 @@
     "skimLift": 0.65,
     "skimKeep": 0.85,
     "skimMax": 6,
-    "sinkBelow": 200
+    "sinkBelow": 200,
+    "bed": {
+      "enabled": false,
+      "drag": 225,
+      "in": 1.0,
+      "out": 0.5,
+      "price": 0.5
+    }
   },
   "biomeSurface": {
     "ocean": "soil",

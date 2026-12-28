@@ -31,6 +31,11 @@ static var K_SKIM_MAX: float = 6.0
 static var K_SKIM_LIFT: float = 0.65
 static var K_SKIM_KEEP: float = 0.85
 static var K_SINK: float = 200.0
+static var BED_ON: bool = false   # water.bed.enabled; sim/core/tools/bed_slide_check.gd turns it on for itself
+static var K_BED_DRAG: float = 0.0
+static var K_BED_IN: float = 0.0
+static var K_BED_OUT: float = 0.0
+static var K_BED_PRICE: float = 0.0
 static var K_MAXC: int = 8
 static var K_MAXC_POWER: int = 3   # contact.json power.maxContacts: the ground contacts a send may make under the power model (a skim keeps K_MAXC)
 static var K_MAXT: int = 240
@@ -118,6 +123,7 @@ class Body:
 	var sized: bool = false       # the send carries its own trench size (trench.json sized): it slides to a stop, no roll and no bounce
 	var swallow: bool = false     # biomes W6: the launch is a MARSH SWALLOW (its first landing is a slam that embeds; the runtime's only)
 	var grip: float = 1.0         # the ground's friction on him, as a multiple: LT digging (sim/core/skid.gd); 1 with no dig
+	var deep: bool = false        # sliding in water deep enough to slow him (contact.json water.bed; kept as WorldBrunt.MARK_DEEP)
 	var stopT: int = 0            # ticks left of a get-up's even stop (sim/core/skid.gd); 0: not getting up
 
 
@@ -249,6 +255,12 @@ static func _cache() -> void:
 	K_SKIM_LIFT = float(w.skimLift)
 	K_SKIM_KEEP = float(w.skimKeep)
 	K_SINK = float(w.sinkBelow)
+	var bed: Dictionary = w.get("bed", {})
+	BED_ON = bool(bed.get("enabled", false))
+	K_BED_DRAG = float(bed.get("drag", 0.0))
+	K_BED_IN = float(bed.get("in", 0.0))
+	K_BED_OUT = float(bed.get("out", 0.0))
+	K_BED_PRICE = float(bed.get("price", 0.0))
 	K_MAXC = int(D.journey.maxContacts)
 	K_MAXC_POWER = int(D.get("power", {}).get("maxContacts", 3))
 	K_MAXT = _ticks(float(D.journey.maxSeconds))
@@ -619,6 +631,8 @@ static func _wrapRot(r: float) -> float:
 
 ## The airborne part of a tick: gravity, drag, the move, the water (entry, skim, sink). Appends events {"k": ...}.
 static func moveAir(S: SimState, b: Body, dt: float, ev: Array) -> void:
+	if b.deep and not _underWater(S, b):
+		b.deep = false   # out of the water: the next slide is slowed only from the full depth again
 	b.age += dt
 	if b.contacts > 0:
 		b.t += 1
@@ -631,11 +645,15 @@ static func moveAir(S: SimState, b: Body, dt: float, ev: Array) -> void:
 		if spc > capv and spc > 0.0:
 			b.vx *= capv / spc
 			b.vy *= capv / spc
+	var x0: float = b.x   # where this tick's move began
+	var y0: float = b.y
 	b.x = SimWrap.wrap(b.x + b.vx * dt)
 	b.y += b.vy * dt
 	spinStep(b, dt)
 	var wsurf: float = WorldWater.surfaceAt(S, b.x)
 	var inW: bool = b.y < wsurf
+	if inW and not b.wet and y0 < WorldWater.surfaceAt(S, x0):
+		b.wet = true   # already under before this move (it slid in along the bed, which marks nothing): no splash at the surface for it, and no skim from below
 	if inW and not b.wet:
 		b.wet = true
 		ev.append({"k": "enter", "x": b.x, "y": wsurf})
@@ -1005,6 +1023,25 @@ static func _lineY(S: SimState, b: Body, x: float, run: float, kind: int, speed:
 	return clampf(g, b.y - 0.5 * run, b.y + float(WorldTrench.data().plow.rise) * run + maxf(0.0, here - aroundY(S, b.x, b.z)))
 
 
+## The depth of the water at x over the ground as built (0: none there). The ground has none of the match's craters and trenches in it (WorldWater.builtCol), so nothing a
+## fight digs turns land into sea (docs/design/the-plunge.md §2). A hole made before the send isn't counted either: that is §6's reading, World's, which replaces this.
+static func bedDepth(S: SimState, x: float) -> float:
+	var L: float = WorldWater.floorLevel(S, x)
+	if L == WorldWater.NO_LEVEL:
+		return 0.0
+	var c: float = SimWrap.wrap(x) / SimConst.COL
+	var fi: float = floor(c)
+	var i: int = int(fi) % SimConst.NC
+	var g: float = WorldWater.builtCol(S, i)
+	return maxf(0.0, L - (g + (WorldWater.builtCol(S, (i + 1) % SimConst.NC) - g) * (c - fi)))
+
+
+## Is the body under the water's surface?
+static func _underWater(S: SimState, b: Body) -> bool:
+	var L: float = WorldWater.floorLevel(S, b.x)
+	return L != WorldWater.NO_LEVEL and b.y < L
+
+
 ## One tick of a skid or a tumble: braking by surface (times contact.json tumble.brakeMul in a tumble: under 1, so a roll carries further), the wall rule, the leave test, the end.
 static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	b.age += dt
@@ -1032,6 +1069,13 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	var vN2: float = maxf(0.0, vN - a * dt)
 	if K_GAINCAP > 0.0:
 		vN2 = minf(vN2, K_GAINCAP * b.v0)
+	var wet: float = 0.0   # what the water takes off the speed this tick: drag units a second for every body height travelled
+	if BED_ON:
+		# from in body heights of water over the bed, until it is under out
+		b.deep = _underWater(S, b) and bedDepth(S, b.x) >= (K_BED_OUT if b.deep else K_BED_IN) * SimDepth.BH
+		if b.deep and b.stopT <= 0:
+			wet = minf(vN2, K_BED_DRAG * vN * dt / SimDepth.BH)   # by the speed, as the design's sums (plunge.py): a flat launch's stretched travel is not counted
+			vN2 -= wet
 	var standing: bool = b.stopT > 0   # a get-up (sim/core/skid.gd): his speed falls evenly to nothing, boots on the ground
 	if standing:
 		if b.mode == TUMBLE:   # boots in: the roll is over (the runtime tells it: "stood")
@@ -1084,10 +1128,10 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 		b.vN = 0.0
 		b.tumbleT = -1
 		b.lips += 1
-		b.vLost = maxf(0.0, vN - vN2)
+		b.vLost = maxf(0.0, vN - vN2 - wet * (1.0 - K_BED_PRICE))
 		ev.append({"k": "left_ground", "cause": cause, "x": b.x, "y": b.y, "vx": b.vx, "vy": b.vy, "speed": SimDetMath.hypot(vN2, vyT), "slope": sprev})
 		return
-	b.vLost = maxf(0.0, vN - (maxf(vN2, K_STOP) if standing else vN2))   # the wear; a get-up pays what a slide to its stop would: the last K_STOP is never paid
+	b.vLost = maxf(0.0, vN - (maxf(vN2, K_STOP) if standing else vN2) - wet * (1.0 - K_BED_PRICE))   # the wear (the water's part at its own price); a get-up pays what a slide to its stop would: the last K_STOP is never paid
 	b.dxStep = dx
 	b.x = x2
 	b.y = y2
@@ -1264,6 +1308,7 @@ static func toBody(S: SimState, f) -> Body:
 	b.vN = f.slide
 	b.dir = 1.0 if f.vx >= 0.0 else -1.0
 	b.thrown = f.splashed.has(WorldBrunt.MARK_THROWN)
+	b.deep = f.splashed.has(WorldBrunt.MARK_DEEP)
 	b.sized = trenchShare(f) > 0.0
 	b.bounces = f.bounces
 	b.contacts = f.jContacts
@@ -1296,6 +1341,11 @@ static func toBody(S: SimState, f) -> Body:
 
 
 static func fromBody(f, b: Body) -> void:
+	var at: int = f.splashed.find(WorldBrunt.MARK_DEEP)
+	if b.deep and at < 0:
+		f.splashed.append(WorldBrunt.MARK_DEEP)
+	elif not b.deep and at >= 0:
+		f.splashed.remove_at(at)
 	f.x = b.x
 	f.y = b.y
 	f.vx = b.vx
