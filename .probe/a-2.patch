@@ -1,0 +1,88 @@
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index 8e5f945..2f28967 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -61,7 +61,8 @@
+       "upAway": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 0.97}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2},
+       "into": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 0.95}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2},
+       "across": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 0.9}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2},
+-      "downAway": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 1.1}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2}
++      "downAway": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 1.1}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2},
++      "past": {"layers": [{"sound": "horde.slam", "gain_db": -1.0, "pitch": 1.05}], "kind": "source", "kind_db": {"B": 0.0, "stick": 0.0, "cap": -2.0, "shot": -2.0}, "priority": 64, "cls": "horde.finish", "cap": 2}
+     },
+     "juggle_land": {
+       "*/bounce": {"layers": [{"sound": "horde.fell", "gain_db": -9.0, "pitch": 1.2}], "kind": "actor", "kind_pitch": {"fodder": 1.0, "bruiser": 0.9, "speedster": 1.12}, "priority": 40, "cls": "horde.bounce", "cap": 2},
+diff --git a/audio/tools/horde_sound_check.gd b/audio/tools/horde_sound_check.gd
+index b1d2f50..348ac84 100644
+--- a/audio/tools/horde_sound_check.gd
++++ b/audio/tools/horde_sound_check.gd
+@@ -18,7 +18,7 @@ const CONTRACT: Array = [
+ 	["horde_over", ["cleared", "down", "time"]], ["horde_hold", ["go", "stop"]],
+ 	["horde_knock", ["light", "medium", "heavy"]], ["horde_guard", ["front"]],   # GD rulings-2026-12-20: the knock, and a bruiser's guard
+ 	["horde_break", ["light", "medium", "heavy"]], ["horde_juggle", ["1", "2", "3", "4", "5", "6"]], ["horde_bounce", ["land", "light", "medium", "heavy"]], ["horde_slam", [""]],   # section 2: the juggle
+-	["horde_finish", ["up", "upAway", "across", "downAway", "into"]],   # section 2a: the finish that goes where it's aimed (sim/director/finish.gd)
++	["horde_finish", ["up", "upAway", "across", "downAway", "into", "past"]],   # section 2a: the finish that goes where it's aimed (sim/director/finish.gd)
+ 	["horde_charge", ["start", "release", "spoiled"]],   # section 5: a held charged strike
+ 	["horde_carry", ["2", "3", "4"]],   # Simulation's (sim/core/horde.gd carry), the text the place the body left
+ ]
+@@ -761,11 +761,11 @@ func _juggle(horde: bool) -> void:
+ 	ok(free.size() == 1 and hit_at_once and crash.size() == 1 and after == int(J.crater_ticks) and absf((crash[0].gain_db - free[0].gain_db) - float(J.crater_db)) < 0.01 and far.size() == 1 and absf(far[0].gain_db - free[0].gain_db) < 0.01, "a slam's hit sounds at once, its crater %d live ticks later (not while frozen), %+.0f dB; another crater is as it was" % [after, float(J.get("crater_db", 0.0))])
+ 	# the finish that goes where it's aimed (section 2a): the deep hit at the blow, by the way, and the body's own thud where it stops
+ 	var ways: Dictionary = {}
+-	for row in [["up", "B"], ["upAway", "stick"], ["into", "B"], ["across", "B"], ["downAway", "stick"], ["cap", "cap"]]:
++	for row in [["up", "B"], ["upAway", "stick"], ["into", "B"], ["across", "B"], ["downAway", "stick"], ["past", "stick"], ["cap", "cap"]]:
+ 		ac.reset(41)
+ 		ways[row[0]] = _heard(ac, S, _event(S, v, "horde_finish", "up" if row[0] == "cap" else row[0], row[1]))
+ 	var one: bool = ways.values().all(func(a): return a.size() == 1 and a[0].sound == "horde.slam" and a[0].cls == "horde.finish")
+-	ok(one and ways.across[0].pitch < ways.into[0].pitch and ways.into[0].pitch < ways.upAway[0].pitch and ways.upAway[0].pitch < ways.up[0].pitch and ways.up[0].pitch < ways.downAway[0].pitch and ways.cap[0].gain_db < ways.up[0].gain_db - 1.5 and int(ways.up[0].priority) < int(ac.horde.cfg.rear.priority), "an aimed finish is the slam's deep hit at the blow, five ways, lowest along the ground, smaller past the cap")
++	ok(one and ways.across[0].pitch < ways.into[0].pitch and ways.into[0].pitch < ways.upAway[0].pitch and ways.upAway[0].pitch < ways.up[0].pitch and ways.up[0].pitch < ways.downAway[0].pitch and ways.up[0].pitch < ways.past[0].pitch and ways.past[0].pitch < ways.downAway[0].pitch and ways.cap[0].gain_db < ways.up[0].gain_db - 1.5 and int(ways.up[0].priority) < int(ac.horde.cfg.rear.priority), "an aimed finish is the slam's deep hit at the blow, six ways (past: back over the striker, a little higher than up), lowest along the ground, smaller past the cap")
+ 	var ground: float = WorldTerrain.groundY(S, body.x)
+ 	var finish := func(air: bool) -> void:
+ 		ac.reset(41)
+@@ -830,6 +830,8 @@ func _juggle_real() -> void:
+ 	var made: Dictionary = {"break": 0, "slam": 0, "finish": 0, "thud": 0, "catch": 0}
+ 	var unknown: Dictionary = {}
+ 	var slam_peak: float = -99.0
++	var by_way: Dictionary = {}     # the aimed finishes the sim said, by way
++	var ruleless: Dictionary = {}   # and those of them with no sound to make
+ 	for sd in [41, 42, 43, 44]:
+ 		var S := _match({"horde": true, "juggle": true, "assists": [[], []]}, true)
+ 		var ac := AudioCues.new(bank)
+@@ -860,6 +862,10 @@ func _juggle_real() -> void:
+ 						slam_now = true
+ 					"horde_finish":
+ 						said.finish += 1   # (section 2a, its switch on: these pads' plain B is sent another way, so a slam may never come)
++						by_way[String(e.text)] = int(by_way.get(String(e.text), 0)) + 1
++						var fr: Dictionary = ac.horde.rule_for(k, String(e.text), String(e.source))
++						if fr.is_empty() or fr.has("silent"):
++							ruleless[String(e.text)] = int(ruleless.get(String(e.text), 0)) + 1
+ 					"horde_juggle":
+ 						caught.append(int(e.actor))
+ 					"juggle_land":
+@@ -902,7 +908,7 @@ func _juggle_real() -> void:
+ 		SimCore.dispose(S)
+ 	print("     breaks %d, catches by a blow %d, slams %d, bounces %d, landings that lie %d, rebounds %d; the loudest slam tick peaks %.1f dB before the limiter" % [said["break"], said["catch"], said.slam, said.bounced, said.lay, said.rebound, slam_peak])
+ 	ok(said["break"] > 0 and said["catch"] > 0 and said.slam + said.finish > 0 and said.lay > 0 and unknown.is_empty(), "four matches reach a break, a catch, a slam or an aimed finish, and a landing, and every pack cue is in the data %s" % ", ".join(unknown.keys()))
+-	ok(made["break"] == said["break"] and made.slam == said.slam and made.finish == said.finish and made.thud == said.thud and made["catch"] == said["catch"], "each is one sound: %d of %d breaks, %d of %d slams, %d of %d aimed finishes, %d of %d thuds, %d of %d catches raised" % [made["break"], said["break"], made.slam, said.slam, made.finish, said.finish, made.thud, said.thud, made["catch"], said["catch"]])
++	ok(made["break"] == said["break"] and made.slam == said.slam and made.finish == said.finish and made.thud == said.thud and made["catch"] == said["catch"], "each is one sound: %d of %d breaks, %d of %d slams, %d of %d aimed finishes, %d of %d thuds, %d of %d catches raised (finishes by way %s; with no sound %s)" % [made["break"], said["break"], made.slam, said.slam, made.finish, said.finish, made.thud, said.thud, made["catch"], said["catch"], str(by_way), str(ruleless)])
+ 
+ 
+ # ---- charged strikes (GD rulings-2026-12-20 section 5; data/fight/horde.json charge): the hum, the level tick, the full tick, the spoil and the heavier blow.
+diff --git a/docs/audio/horde-sounds.md b/docs/audio/horde-sounds.md
+index aeda5ad..8b99375 100644
+--- a/docs/audio/horde-sounds.md
++++ b/docs/audio/horde-sounds.md
+@@ -145,11 +145,11 @@ The step and its stop are the `juggle` block of `horde_cues.json`. Nothing here
+ 
+ ## The aimed finish (Game Design's rulings of 20 December, section 2a; only with `juggle.finish.enabled` on)
+ 
+-The blow that ends a juggle goes where it is pointed. All five ways other than the spike get the spike's weight from the sounds the pack already has. The spike is as it was.
++The blow that ends a juggle goes where it is pointed. All six ways other than the spike (the sixth goes back past you) get the spike's weight from the sounds the pack already has. The spike is as it was.
+ 
+ | Moment | Sound | Cue |
+ | :--- | :--- | :--- |
+-| The finishing blow | the fight's own hit and launch, and `horde.slam` under them: up 1.0, up and away 0.97, into a building 0.95, across 0.9, down and away 1.1. Past the cap or a shot, 2 dB under. Class `horde.finish`, 2 voices, no caption | `horde_finish` |
++| The finishing blow | the fight's own hit and launch, and `horde.slam` under them: up 1.0, up and away 0.97, into a building 0.95, across 0.9, down and away 1.1, back past you 1.05. Past the cap or a shot, 2 dB under. Class `horde.finish`, 2 voices, no caption | `horde_finish` |
+ | It comes down and stops | `horde.fell`, low (0.85), a bruiser heavier. None if it is still in the air when the count ends it | `horde_fall` "down" |
+ | It digs a hole | the crater's crash, 6 ticks behind the body, as after a slam | the crater |
+ | It goes along the ground | the skid tear, from the first tick of the slide however slow | the slide |
