@@ -216,6 +216,10 @@
     "pure_check": 12
   },
   "leaveOut": {
+    "gen3_ground": "helper, not a check: the setup and switches of the generation 3 rows of farsites_check and planet_world_check (the planet change on, in memory, and put back)",
+    "make_time": "probe: times the new ground's making with a part off and on; prints, passes nothing",
+    "sea_wall_count": "a check of the deep seas, run by hand on the new planets: it reads nothing with them off and prints no verdict line yet; it moves to run when the planet change is switched on",
+    "step_count": "a check of the deep seas, run by hand on the new planets: it reads nothing with them off and prints no verdict line yet; it moves to run when the planet change is switched on",
     "find_ground": "helper, not a check: finds the ground a check's row needs; find_ground_check checks it",
     "new_ground": "helper, not a check: the throw, slam and house hit on the planet change's ground that anim_check and effects_check each run as one row",
     "ground_again_check": "boots the whole game and drives the start menu and the ground sheet with a pad (a picked ground across New match and Play again); it writes match reports under user://, so it is run by hand through tools/godot-run.sh",

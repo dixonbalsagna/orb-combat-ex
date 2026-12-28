@@ -15,7 +15,7 @@ func vclose(a: Array, b: Array, e: float = 1e-9) -> bool:
 
 
 func setup(cols: int, turn: bool = true) -> Dictionary:
-	return {"planet": 7, "touch": 3, "arena": {"cols": cols, "turn": turn}, "intro": false, "horde": false}
+	return {"planet": 7, "touch": 3, "arena": {"cols": cols, "turn": turn}, "intro": false, "horde": false}   # planet-gen: the pinned generation 1: the calm turn needs a match with no frame, and a generation 3 match has one
 
 
 func mid(S: SimState) -> float:
@@ -115,7 +115,7 @@ func _init() -> void:
 	ok(geom and worstAngle < 0.02, "a turn keeps the pivot's column on the same point (a Whole, a Half and a Close ring) and turns the way the ring runs there by its bearing (worst error %.4f degrees); a Whole ring drifts its bearing" % worstAngle)
 	# --- the match
 	var S0 := SimCore.createSim()
-	SimCore.newMatch(S0, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})
+	SimCore.newMatch(S0, 1, {}, {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false})   # planet-gen: the pinned generation 1: the calm turn needs a match with no frame, and a generation 3 match has one
 	ok(S0.epoch == null, "with the turn off (the data's switch, no setup.arena.turn) there is no epoch")
 	var S := ready(2400)
 	ok(S.epoch != null and S.epoch.n == 0 and S.epoch.ring.cols == 2400, "setup.arena.turn gives the match an epoch on its ring")
@@ -462,7 +462,7 @@ func _init() -> void:
 	var cases: Array = [[{"intro": false, "horde": false}, 1]]
 	for pl2 in [1, 3, 5, 7, 11]:
 		for cc in [1200, 2400, 4800]:
-			cases.append([{"planet": pl2, "touch": 3, "arena": {"cols": cc}, "intro": false, "horde": false}, pl2])
+			cases.append([{"planet": pl2, "touch": 3, "arena": {"cols": cc}, "intro": false, "horde": false}, pl2])   # planet-gen: the pinned generation 1: the calm turn needs a match with no frame, and a generation 3 match has one
 	for cs in cases:
 		var Sw2 := SimCore.createSim()
 		SimCore.newMatch(Sw2, 1, {}, cs[0])
