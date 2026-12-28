@@ -1,0 +1,195 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  deep:
+    name: "Deep sea: the ground drawn against the ground of the match"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index .probe/deep-0.patch
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/tools/zz_deep.gd
+  rebake-orb:
+    name: "After a rollback, full state"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index .probe/rebake-orb-0.patch
+          node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd
+  rebake-orb-old:
+    name: "After a rollback, full state without the planet change"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index .probe/rebake-orb-old-0.patch
+          node tools/orb-state.mjs .
+          node tools/zz_unrow.mjs ocean water ranges starts
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd
+  water-with:
+    name: "Older holes: water with the new drawing"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index .probe/water-with-0.patch
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd
+  water-without:
+    name: "Older holes: water with the drawing from before"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index .probe/water-without-0.patch
+          git apply --index .probe/water-without-1.patch
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd
+  steep-off:
+    name: "The two steep places, data as it is"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index .probe/steep-off-0.patch
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/world/tools/floor_walk_probe.gd
+      - name: Run 2
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/world/tools/crater_flatten_check.gd
+  steep-on:
+    name: "The two steep places, new planets"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index .probe/steep-on-0.patch
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/world/tools/floor_walk_probe.gd
+      - name: Run 2
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/world/tools/crater_flatten_check.gd
+  slam:
+    name: "The slam that digs nothing"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index .probe/slam-0.patch
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/world/tools/zz_slam.gd

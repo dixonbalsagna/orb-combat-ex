@@ -1,0 +1,69 @@
+diff --git a/render/tools/zz_deep.gd b/render/tools/zz_deep.gd
+new file mode 100644
+index 0000000..4f8d64d
+--- /dev/null
++++ b/render/tools/zz_deep.gd
+@@ -0,0 +1,63 @@
++extends SceneTree
++# Open deep sea, one place, both figures: the ground the match reads there and the ground a tile of the picture reads at the same node (RenderTileField._field_node). Change on in the data.
++var main: Node
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	print("start")
++	main.start_match(7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	for t in range(600):
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++		if not main.host.loading() and t > 40:
++			break
++	var S: SimState = main.host.S
++	var fd: RenderTileField = main.pane._tiles.field
++	var F = fd._F
++	if F == null:
++		print("FAIL no field under the picture")
++		quit(1)
++		return
++	print("match on planet 7, deep sea %s, %d canonical nodes a face" % [str(F.P.deepSea), F.N])
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 11
++	var best: float = 0.0
++	var at := Vector3.ZERO
++	for t in range(3000):
++		var q := Vector3(rng.randf_range(-1, 1), rng.randf_range(-1, 1), rng.randf_range(-1, 1)).normalized()
++		WorldField.sample(F, q.x, q.y, q.z)
++		if F.oh < best:
++			best = F.oh
++			at = q
++	var cells: int = RenderTileField.CELLS
++	var n: int = F.N / cells
++	print("a tile level with %d tiles a side (%d cells each): canonical %s" % [n, cells, str(n * cells == F.N)])
++	WorldField._locate(at.x, at.y, at.z, F.N)
++	var face: int = WorldField._lf
++	var ni: int = clampi(int(round(WorldField._la)), 1, F.N - 1)
++	var nj: int = clampi(int(round(WorldField._lb)), 1, F.N - 1)
++	var i: int = ni / cells
++	var j: int = nj / cells
++	fd._job_band = false
++	fd._job_recs = false   # a fresh match, no mark yet: the node as a tile first stores it
++	var r: Array = fd._field_node(face, n, i, j, ni - i * cells, nj - j * cells)
++	var d: Array = WorldField.dirOf(face, ni, nj, F.N)
++	WorldField.sample(F, d[0], d[1], d[2])
++	var game: float = F.oh
++	var sim: float = SimField.heightOf(int(S.frame.seed), int(S.frame.gen), 1, d[0], d[1], d[2])
++	var plain: float = F.h[WorldField.ensure(F, face, ni, nj)]
++	print("DEEP face %d node %d,%d: the match reads %.1f (SimField %.1f); a tile reads %.1f there; the bare node is %.1f; the tile's floor is %.1f units (%.1f body heights) %s the match's" % [face, ni, nj, game, sim, float(r[0]), plain, absf(float(r[0]) - game), absf(float(r[0]) - game) / 75.0, "above" if float(r[0]) > game else "below"])
++	quit(0)

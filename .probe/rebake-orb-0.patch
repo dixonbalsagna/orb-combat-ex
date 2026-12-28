@@ -1,0 +1,44 @@
+diff --git a/render/tools/rebake_reach_check.gd b/render/tools/rebake_reach_check.gd
+index fb34890..e2a326c 100644
+--- a/render/tools/rebake_reach_check.gd
++++ b/render/tools/rebake_reach_check.gd
+@@ -185,6 +185,10 @@ func _whole(spots: Array, sum: Dictionary) -> void:
+ 			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] != own[q]:
+ 				bad += 1
+ 				sum.worst = maxf(sum.worst, absf(h - was))
++				if bad <= 3:
++					var at3: Vector3 = RenderTileField.node_dir(f, n, i, j, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
++					var p3: PackedFloat64Array = WorldStore.partsX(S, at3.x, at3.y, at3.z, -1)
++					print("PROBE differ: level %d face %d tile %d,%d point %d (%d,%d): stored %.3f, baked whole %.3f; bare field %.3f; World's parts there %s; cut %s, worked out %s, wet %.2f/%.2f, country %d/%d; nearest spot %.0f units" % [L, f, i, j, q, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1, was, h, WorldStore._fieldH(S, at3.x, at3.y, at3.z), str(p3), str(cut), str(near_it), wet_was, wet, cs[q * 4], own[q], spots.map(func(e): return (at3 * fd.R).distance_to((e[0] as Vector3) * fd.R)).min()])
+ 		fd._job_key = -1
+ 		sum.tiles += 1
+ 		sum.nodes += RenderTileField.TEX * RenderTileField.TEX
+@@ -532,6 +536,7 @@ func _older_water(at: Vector3) -> void:
+ 	var top: float = fd.water_top(far)
+ 	var sum: Dictionary = _sum()
+ 	_whole(_spots(S.store, n0, S.storeN), sum)
++	print("PROBE older: ground before at the hole %.1f, its water %.1f; at the far point the drawn ground stands %.1f now (World's level there %.1f)" % [g, g - 10.0, fd.height_at(far), lv])
+ 	_ok(was < -1.0e8 and lv > WorldStore.DRY * 0.5 and absf(top - lv) < 1.0 and sum.tiles > 5 and sum.bad == 0, "an older hole that a newer one fills, 370 units from the newer one: World has the water at %.1f, the picture at %.1f (none before: %s); %s" % [lv, top, was < -1.0e8, _say(sum)])
+ 	S.store = keep
+ 	S.storeN = keep_n
+@@ -564,6 +569,7 @@ func _older_water(at: Vector3) -> void:
+ 			sum = _sum()
+ 			_whole(_spots(S.store, n0, S.storeN), sum)
+ 			S.T = t0
++			print("PROBE %s %.2f: asked level %.1f; drawn ground at its point now %.1f, 100 units along %.1f" % ["trench" if trench else "crater", part, to, fd.height_at(c), fd.height_at(_near(c, 100.0, 0.0))])
+ 			_ok(secs > 0.0 and ends > WorldStore.DRY * 0.5 and absf(seen - ends) < 1.0 and sum.tiles > 5 and sum.bad == 0, "a %s on dry land, read %.0f in 100 of the way through its %.1f seconds of filling: the picture has its water at %.1f, it ends at %.1f; %s" % ["trench" if trench else "crater", 100.0 * part, secs, seen, ends, _say(sum)])
+ 
+ 
+diff --git a/tools/zz_unrow.mjs b/tools/zz_unrow.mjs
+new file mode 100644
+index 0000000..6b768d6
+--- /dev/null
++++ b/tools/zz_unrow.mjs
+@@ -0,0 +1,7 @@
++// Probe only: takes named parts of the planet change back out of a tree the trial rows were applied to. node tools/zz_unrow.mjs ocean water ranges starts
++import { readList, applyRows } from './trial-switches.mjs';
++const want = process.argv.slice(2);
++const l = readList('.');
++const p = (l.rows || l).find((r) => r.id === 'planet_change');
++const parts = [p, ...(p.more || [])].filter((x) => want.some((w) => x.file.includes(w)));
++for (const s of applyRows('.', parts.map((x, i) => ({ id: 'undo' + i, file: x.file, path: x.path, from: x.to, to: x.from })))) console.log(s);

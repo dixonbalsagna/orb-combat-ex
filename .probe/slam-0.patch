@@ -1,0 +1,40 @@
+diff --git a/sim/world/tools/zz_slam.gd b/sim/world/tools/zz_slam.gd
+new file mode 100644
+index 0000000..2165a9a
+--- /dev/null
++++ b/sim/world/tools/zz_slam.gd
+@@ -0,0 +1,34 @@
++extends SceneTree
++# Probe: why the slam of new_ground.gd digs nothing (planet 4 big, the change on by WorldPin.newPlanet, as effects_check runs it).
++
++
++func _initialize() -> void:
++	var NG = load("res://sim/world/tools/new_ground.gd")
++	WorldPin.oldPlanet()
++	WorldPin.newPlanet()
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, NG.SETUP.duplicate())
++	print("PROBE craters only cut %s, deep sea on %s" % [str(WorldCraters.globeCutOnly()), str(WorldDeep.on())])
++	for kind in ["throw", "slam"]:
++		var D = S.fighters[0]
++		print("PROBE %s, before: x %.0f y %.0f ground %.0f state %s" % [kind, D.x, D.y, WorldTerrain.groundY(S, D.x), str(D.state)])
++		var st: Dictionary = NG.send(S, kind)
++		var n0: int = S.storeN
++		var near: int = 0
++		for b in S.buildings:
++			if b.alive and absf(SimWrap.sdx(D.x, b.x)) < b.w:
++				near += 1
++		print("PROBE %s, sent: x %.0f y %.0f ground %.0f sea %s state %s, %d buildings at that x, records %d" % [kind, D.x, D.y, WorldTerrain.groundY(S, D.x), str(WorldTerrain.seaAt(S, D.x)), str(D.state), near, n0])
++		var seen: Dictionary = {}
++		for i in range(NG.TICKS):
++			SimCore.step(S, [null, null])
++			for e in S.out.fx:
++				if e.type in ["crater", "crater_refused", "land", "floor_hit", "slide", "building_hit", "bounce", "embed", "water_fill"]:
++					if not seen.has(e.type):
++						seen[e.type] = "tick %d at x %.0f y %.0f" % [i, e.x, e.y]
++			S.out.fx.clear()
++			S.out.feed.clear()
++			if i in [1, 10, 30, 60, 150, 299]:
++				print("PROBE %s tick %d: x %.0f y %.0f ground %.0f state %s vy %.0f" % [kind, i, D.x, D.y, WorldTerrain.groundY(S, D.x), str(D.state), D.vy])
++		print("PROBE %s: records %d -> %d, first of each event %s; failed() says '%s'" % [kind, n0, S.storeN, str(seen), NG.failed(S, st)])
++	quit(0)

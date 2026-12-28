@@ -1,0 +1,42 @@
+diff --git a/sim/world/tools/crater_flatten_check.gd b/sim/world/tools/crater_flatten_check.gd
+index ed9d75d..15e9020 100644
+--- a/sim/world/tools/crater_flatten_check.gd
++++ b/sim/world/tools/crater_flatten_check.gd
+@@ -119,14 +119,20 @@ func _two(x: float, flat: bool, trench: bool) -> Dictionary:
+ 	var at: float = 0.0
+ 	var prev: float = NAN
+ 	var xs: float = lo
++	var trace: Array = []
+ 	while xs <= hi:
+ 		SimField.pointAt(S, SimWrap.wrap(xs))
+ 		var h: float = _ground(S, [SimField.ox, SimField.oy, SimField.oz])
++		trace.append([xs, h, WorldStore._fieldH(S, SimField.ox, SimField.oy, SimField.oz)])
+ 		if not is_nan(prev) and absf(h - prev) > worst:
+ 			worst = absf(h - prev)
+ 			at = xs
+ 		prev = h
+ 		xs += 8.0
++	if worst > 30.0:
++		for t3 in trace:
++			if absf(float(t3[0]) - at) <= 200.0 and int(roundf((float(t3[0]) - at) / 8.0)) % 3 == 0:
++				print("PROBE step %.1f flat %s trench %s cutOnly %s: x %.0f (%.2f radii from the first bowl) ground %.1f, the planet's own %.1f" % [worst, str(flat), str(trench), str(WorldCraters.globeCutOnly()), t3[0], absf(float(t3[0]) - x) / a.r, t3[1], t3[2]])
+ 	var out: Dictionary = {"hash": S.storeHash, "step": worst, "at": at, "ga": ga, "gb": gb, "r": a.r, "n": S.storeN}
+ 	SimCore.dispose(S)
+ 	return out
+diff --git a/sim/world/tools/floor_walk_probe.gd b/sim/world/tools/floor_walk_probe.gd
+index 5590483..bf8d503 100644
+--- a/sim/world/tools/floor_walk_probe.gd
++++ b/sim/world/tools/floor_walk_probe.gd
+@@ -190,6 +190,12 @@ func _init() -> void:
+ 		if float((r2 as Array)[4]) > 0.0 and float((r2 as Array)[1]) < float((r2 as Array)[5]) - 1.0 and float((r2 as Array)[5]) > -1.0e17:
+ 			sunk += 1
+ 	print("      start: x %.1f y %.2f floor %.2f ground %.2f water %.1f" % [on[0][0], on[0][1], on[0][2], on[0][3], on[0][4]])
++	var kmax: int = 1
++	for k in range(2, on.size()):
++		if absf(float(on[k][1]) - float(on[k - 1][1])) > absf(float(on[kmax][1]) - float(on[kmax - 1][1])):
++			kmax = k
++	for k in range(maxi(1, kmax - 3), mini(on.size(), kmax + 3)):
++		print("PROBE largest change at tick %d: tick %d x %.1f y %.2f floor %.2f ground %.2f water %.1f, moved %.2f" % [kmax, k, on[k][0], on[k][1], on[k][2], on[k][3], on[k][4], float(on[k][1]) - float(on[k - 1][1])])
+ 	var shown: int = 0
+ 	for k in range(on.size()):   # the ticks behind a failing row, so it says where it happened
+ 		var r3: Array = on[k]
