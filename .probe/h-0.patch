@@ -1,0 +1,1227 @@
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index b739f2424..2be8b23a8 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,5 +1,6 @@
+ {
+   "schema": "render.still-ground/1",
+-  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims.",
+-  "rims": false
++  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept.",
++  "rims": false,
++  "kept": false
+ }
+diff --git a/render/core/ground_read.gd b/render/core/ground_read.gd
+index 7278ed790..98707dfb9 100644
+--- a/render/core/ground_read.gd
++++ b/render/core/ground_read.gd
+@@ -23,6 +23,7 @@ static func run(main: Node, path: String) -> Dictionary:
+ 	rng.seed = 2027
+ 	main.host.paused = true
+ 	RenderTileGround.rims = true
++	out["kept"] = fd.kept != null   # whether the second and third size came from the store (RenderTileStore): asked for with groundkept
+ 	var quiet: int = 0
+ 	for k in range(3000):
+ 		await tree.process_frame
+@@ -62,7 +63,7 @@ static func run(main: Node, path: String) -> Dictionary:
+ static func _keep(out: Dictionary, path: String) -> Dictionary:
+ 	for r in out.rows:
+ 		print("GROUND READ %s, %s: %d tiles, %d places drawn by two or more, %d apart, by %.6f units at most%s" % [r.what, "water" if r.water else "ground", r.tiles, r.shared, r.apart, r.widest, "" if r.why == "" else " (void: %s)" % r.why])
+-	print("GROUND READ: %s%s" % [out.verdict, "" if out.why == "" else ", " + str(out.why)])
++	print("GROUND READ: %s, the second and third size %s%s" % [out.verdict, "from the store" if out.get("kept", false) else "from the 800 places", "" if out.why == "" else ", " + str(out.why)])
+ 	var f := FileAccess.open(path, FileAccess.WRITE)
+ 	if f == null:
+ 		print("GROUND READ: the file couldn't be written")
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 819a4d4cf..a6cd481e7 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -325,7 +325,8 @@ func _ready() -> void:
+ 	RenderTileGround.street_laid = (RenderLanes.data().get("laid", false) == true or args.has("streetlaid")) and not args.has("nostreetlaid")   # streets-laid (data/render/streets.json)
+ 	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
+ 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
+-	RenderTileGround.rims = (RenderTileGround.still_data().get("rims", false) == true or args.has("groundrims")) and not args.has("nogroundrims")   # closed edges between the ground's tiles (data/render/still-ground.json)
++	RenderTileGround.rims = (RenderTileGround.still_data().get("rims", false) == true or args.has("groundrims") or args.has("groundread")) and not args.has("nogroundrims")   # closed edges between the ground's tiles (data/render/still-ground.json)
++	RenderTileStore.on = RenderTileGround.rims and (RenderTileGround.still_data().get("kept", false) == true or args.has("groundkept")) and not args.has("nogroundkept")   # the planet's own points kept, with closed edges only (RenderTileStore)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
+ 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
+@@ -2244,8 +2245,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
+ ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
+ ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
+ ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
+-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "groundrims", "nogroundrims", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "groundrims", "nogroundrims", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "groundrims", "nogroundrims", "groundkept", "nogroundkept", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
++const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "groundrims", "nogroundrims", "groundkept", "nogroundkept", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+ 
+ 
+ ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index dbe189eca..abed7bfd3 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -29,6 +29,7 @@ const FACES: Array = [
+ var R: float = 1.0
+ var hts: Texture2DArray
+ var ids: Texture2DArray
++var kept: RenderTileStore = null   # the second and third size of tile, all of the planet's, in places of their own (data/render/still-ground.json kept; null while it's off)
+ var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
+ const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' second channel, in these units
+ const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
+@@ -53,6 +54,7 @@ var _kept: bool = false              # a re-bake was done and changed nothing si
+ var _walk_at: int = 0                # ... the frame they did
+ const STORED_LOG: int = 64
+ var _stored: Array = []              # [version, the tile stored, the tile its slot held before or -1], the last STORED_LOG (stored_under)
++var _to_seal: Dictionary = {}       # the tiles stored since the edges were last made alike (RenderTileRims.seal)
+ var line := RenderLineMarks.new()    # the marks along the fight's line, kept by column, every pane's (RenderTileGround._profile)
+ var _u := Vector3.ZERO
+ var _v := Vector3.ZERO
+@@ -320,18 +322,20 @@ func begin(S: SimState) -> void:
+ 	for k in range(POOL):
+ 		ih.append(ih0)
+ 		ic.append(ic0)
++	kept = RenderTileStore.new() if RenderTileStore.on and RenderTileGround.rims else null
++	var places: int = POOL + (RenderTileStore.tiles() if kept != null else 0)
+ 	hts = Texture2DArray.new()
+ 	hts.create_from_images(ih)
+ 	ids = Texture2DArray.new()
+ 	ids.create_from_images(ic)
+-	_keys.resize(POOL)
++	_keys.resize(places)
+ 	_keys.fill(-1)
+-	_stamp.resize(POOL)
++	_stamp.resize(places)
+ 	_stamp.fill(0)
+-	_hs.resize(POOL)
+-	_gs.resize(POOL)
+-	_bs.resize(POOL)
+-	for q in range(POOL):
++	_hs.resize(places)
++	_gs.resize(places)
++	_bs.resize(places)
++	for q in range(places):
+ 		_gs[q] = PackedFloat32Array()
+ 		_bs[q] = PackedFloat32Array()
+ 	if together and field_world:   # the marks there already are in every tile from its first bake
+@@ -341,9 +345,9 @@ func begin(S: SimState) -> void:
+ 		for k in range(_marks_n):
+ 			_note(k)
+ 		_moves = WorldStore.waterMoves(S).duplicate() if WorldFill.floodOn() else []
+-	_wets.resize(POOL)
+-	_cs.resize(POOL)
+-	_wet_tile.resize(POOL)
++	_wets.resize(places)
++	_cs.resize(places)
++	_wet_tile.resize(places)
+ 	_off.resize(OFF_N * 2)
+ 	_off_col.resize(OFF_N)
+ 	_off_col.fill(-1)
+@@ -706,8 +710,10 @@ func forget_wants(pane_id: int) -> void:
+ 	_live.erase(pane_id)
+ 
+ 
+-## The layer a new tile can take: a free one, else the least recently wanted that no pane is using. -1 when there is none.
+-func _free_slot() -> int:
++## The layer tile k can take: its own place where its size is kept (RenderTileStore), else a free one, else the least recently wanted that no pane is using. -1 when there is none.
++func _free_slot(k: int) -> int:
++	if kept != null and RenderTileStore.place_of(k) >= 0:
++		return POOL + RenderTileStore.place_of(k)
+ 	var slot: int = -1
+ 	var oldest: int = 2147483647
+ 	for q in range(POOL):
+@@ -826,7 +832,7 @@ func fill(budget_us: int) -> void:
+ 			var bl: int = LEVELS
+ 			for part in range(3):   # the wide tiles under the bodies, then those a groove waits for, then the bodies' fine ones
+ 				for k in (first if part != 1 else _whole_next):
+-					if (part == 1 or (((int(k) >> 3) & 7) < RenderLook.TILE_GROOVE_LEVEL) == (part == 0)) and not _layer.has(k) and _free_slot() >= 0 and not _on_draft(k):
++					if (part == 1 or (((int(k) >> 3) & 7) < RenderLook.TILE_GROOVE_LEVEL) == (part == 0)) and not _layer.has(k) and _free_slot(int(k)) >= 0 and not _on_draft(k):
+ 						best = k
+ 						break
+ 				if best >= 0:
+@@ -857,7 +863,7 @@ func fill(budget_us: int) -> void:
+ 			_whole_next.erase(best)
+ 			if _layer.has(best) and not _drafts.has(best):
+ 				continue
+-			if not _layer.has(best) and _free_slot() < 0:
++			if not _layer.has(best) and _free_slot(best) < 0:
+ 				full = true
+ 				break   # every layer is in use: keep what's drawn, and what's missing is asked for again when the view moves
+ 			_start(best)
+@@ -1376,7 +1382,7 @@ func _store() -> void:
+ 	if slot >= 0 and WorldCraters.globeFlatten():
+ 		_reseat_due = true   # a level floor may have moved this ground: _crater_slice sets what stands on it again
+ 	if slot < 0:
+-		slot = _free_slot()
++		slot = _free_slot(_job_key)
+ 	if slot < 0:
+ 		_job_key = -1   # the view moved on while it was filling, and took the last layer
+ 		return
+@@ -1403,6 +1409,7 @@ func _store() -> void:
+ ## The nodes in hand go into a layer as tile _job_key.
+ func _put(slot: int) -> void:
+ 	_stored.append([version + 1, _job_key, _keys[slot]])
++	_to_seal[_job_key] = true
+ 	if _stored.size() > STORED_LOG:
+ 		_stored.pop_front()
+ 	if _keys[slot] >= 0:
+@@ -1426,10 +1433,9 @@ func _put(slot: int) -> void:
+ 	_pl_up.erase(_job_key)
+ 	_card_late.erase(slot)
+ 	_hs[slot] = _job_h.duplicate()
+-	hts.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, _job_h.to_byte_array()), slot)
+ 	_wets[slot] = _job_t.duplicate() if _job_any_wet else PackedFloat32Array()
+ 	_wet_tile[slot] = 1 if _job_any_wet else 0
+-	ids.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, _job_c), slot)
++	_send(slot, _pictures(_job_h, _job_c))
+ 	_cs[slot] = _job_c.duplicate()
+ 	_gs[slot] = _job_g.duplicate() if _any(_job_g) else PackedFloat32Array()
+ 	_bs[slot] = PackedFloat32Array() if _drafts.has(_job_key) or not _job_marks or _job_b.size() != TEX * TEX else _job_b.duplicate()
+@@ -1890,6 +1896,7 @@ func _cut_shown(key: int, rc: PackedInt32Array) -> void:
+ 	var slot: int = int(_layer[key])
+ 	version += 1
+ 	_stored.append([version, key, key])
++	_to_seal[key] = true
+ 	if _stored.size() > STORED_LOG:
+ 		_stored.pop_front()
+ 	_pl_up.erase(key)
+@@ -1902,6 +1909,15 @@ func _to_card(slot: int, done: Array = []) -> void:
+ 	_card_late.erase(slot)
+ 	if done.is_empty():
+ 		done = _pictures(_hs[slot], _cs[slot])
++	_send(slot, done)
++
++
++## A tile's two pictures into its layer, or, where its size is kept, into the store.
++func _send(slot: int, done: Array) -> void:
++	if slot >= POOL:
++		if _keys[slot] >= 0:   # (dropped since: tools do that)
++			kept.put(_keys[slot], done[0], done[1])
++		return
+ 	hts.update_layer(done[0], slot)
+ 	ids.update_layer(done[1], slot)
+ 
+@@ -2004,6 +2020,7 @@ func _plough_again(list: Array) -> bool:
+ 
+ func _plough_card(key: int, slot: int) -> void:
+ 	_stored.append([version + 1, key, key])
++	_to_seal[key] = true
+ 	if _stored.size() > STORED_LOG:
+ 		_stored.pop_front()
+ 	_to_card(slot)
+@@ -2200,7 +2217,7 @@ func _draft(k: int, later: bool = false) -> bool:
+ 		lay = int(_layer.get(key_of(f, L - up, i >> up, j >> up), -1))
+ 	var slot: int = int(_layer.get(k, -1))   # (it is one already: the wider tile it's a copy of is better now)
+ 	if slot < 0 and lay >= 0:
+-		slot = _free_slot()
++		slot = _free_slot(k)
+ 	if slot < 0 or lay < 0 or slot == lay:
+ 		return false
+ 	var wk: int = key_of(f, L - up, i >> up, j >> up)
+@@ -3283,12 +3300,30 @@ func _tiles_of(m: Array) -> Array:
+ 		var step: float = 0.25 * edge() / float(level_n(L))
+ 		var nr: int = int(ceil((reach + 6.0 * step / float(CELLS)) / step))
+ 		walk += (int(ceil(run / step)) + 1) * (2 * nr + 1) * (2 * nr + 1)
++	if kept != null and walk * 3 >= mini(_layer.size(), POOL):   # (the sizes that are kept can be thousands of tiles, all over the planet: those are asked by points, which are few at their widths)
++		var some: Dictionary = {}
++		_by_points(m, maxi(int(m[2]), RenderTileStore.FIRST), RenderTileStore.LAST, some)
++		var all: Array = some.keys()
++		for q in range(POOL):
++			if _keys[q] >= 0:
++				all.append(_keys[q])
++		return [all, false]
+ 	if walk * 3 >= _layer.size():
+ 		return [_layer.keys(), false]
+ 	var got: Dictionary = {}
++	_by_points(m, int(m[2]), LEVELS - 1, got)
++	spend(walk * RenderLook.TILE_STEADY_ASK_US)
++	return [got.keys(), true]
++
++
++## The stored tiles of levels `from` to `to` under points a quarter of a tile apart over the mark's footprint, into `got`.
++func _by_points(m: Array, from: int, to: int, got: Dictionary) -> void:
++	var t: Array = m[0]
++	var reach: float = float(m[3])
++	var run: float = sqrt(float(t[2]))
+ 	var a0: Vector3 = (t[0] as Vector3) / R
+ 	var b0: Vector3 = ((t[0] as Vector3) + (t[1] as Vector3)) / R
+-	for L in range(int(m[2]), LEVELS):
++	for L in range(from, to + 1):
+ 		var step: float = 0.25 * edge() / float(level_n(L))
+ 		var pick: float = reach + 6.0 * step / float(CELLS)
+ 		var na: int = int(ceil(run / step))
+@@ -3302,8 +3337,6 @@ func _tiles_of(m: Array) -> Array:
+ 					var k: int = key_at((c + (t1 * clampf(float(u) * step, -pick, pick) + t2 * clampf(float(v) * step, -pick, pick)) / R).normalized(), L)
+ 					if not got.has(k) and _layer.has(k):
+ 						got[k] = true
+-	spend(walk * RenderLook.TILE_STEADY_ASK_US)
+-	return [got.keys(), true]
+ 
+ 
+ ## The first of the set's marks that hasn't asked its tiles asks some more of them.
+@@ -3593,6 +3626,7 @@ func _let_go(k: int) -> void:
+ 	_unburnt.erase(k)
+ 	version += 1
+ 	_stored.append([version, k, k])
++	_to_seal[k] = true
+ 	if _stored.size() > STORED_LOG:
+ 		_stored.pop_front()
+ 	walks += 1
+@@ -3605,6 +3639,7 @@ func _let_go(k: int) -> void:
+ func _changed(k: int, lay: int, done: Array = []) -> void:
+ 	version += 1
+ 	_stored.append([version, k, k])
++	_to_seal[k] = true
+ 	if _stored.size() > STORED_LOG:
+ 		_stored.pop_front()
+ 	_pl_up.erase(k)
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index e185dff43..a6eb3b102 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -375,6 +375,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		_floors()
+ 		if RenderPlough.on:
+ 			field.plough_on(host.plough.shown(host, a))
++		if field.kept != null:
++			field.kept.send()   # what all that changed there, in the frame it changed, as the 800 places are
+ 	# The tiles again once the view has moved enough to change them.
+ 	if absf(cam_x - _walk_x) > RenderLook.TILE_WALK_STEP or _hd.dot(_walk_hd) < 0.99999 or absf(cam_d - _walk_z) > 0.02 * cam_d or absf(cam_h - _walk_y) > 0.05 * cam_h or field.walks != _walk_v:
+ 		_walk_hd = _hd
+@@ -794,12 +796,21 @@ func _begin() -> void:
+ 	_make_tiles()
+ 
+ 
++## The planet's own points (RenderTileStore), for one of the two materials.
++func _kept_to(m: ShaderMaterial) -> void:
++	m.set_shader_parameter("tile_kept", 1.0 if field.kept != null else 0.0)
++	if field.kept != null:
++		m.set_shader_parameter("kept_h", field.kept.heights)
++		m.set_shader_parameter("kept_c", field.kept.kinds)
++
++
+ func _make_tiles() -> void:
+ 	mat = ShaderMaterial.new()
+ 	mat.shader = load("res://render/shaders/terrain_tile.gdshader")
+ 	_copy_ground(pane.planet._terrain_mat)
+ 	mat.set_shader_parameter("hts", field.hts)
+ 	mat.set_shader_parameter("ids", field.ids)
++	_kept_to(mat)
+ 	_prof.resize(64)
+ 	_prof_rows.resize(64 * 6)
+ 	_prof_img = Image.create_from_data(64, 6, false, Image.FORMAT_RF, _prof_rows.to_byte_array())
+@@ -834,6 +845,7 @@ func _make_tiles() -> void:
+ 	_copy_to(water_mat, pane.planet._water_mat)
+ 	water_mat.set_shader_parameter("hts", field.hts)
+ 	water_mat.set_shader_parameter("ids", field.ids)
++	_kept_to(water_mat)
+ 	water_mat.set_shader_parameter("plane_tex", _prof_tex)
+ 	water_mat.set_shader_parameter("plane_old_tex", _old_tex)
+ 	water_mat.set_shader_parameter("water_skirt", 0.0 if water_edge else 1.0)
+@@ -1123,6 +1135,8 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
+ 		for o in range(15, _drawn * 16, 16):
+ 			var dl: float = floorf(_buf[o] / 16.0) * 16.0
+ 			_buf[o] = maxf(_buf[o], dl + deep)
++	if field.kept != null:
++		field.kept.send()
+ 	mm.visible_instance_count = 0
+ 	mm.buffer = _buf
+ 	mm.visible_instance_count = _drawn
+diff --git a/render/core/tile_rims.gd b/render/core/tile_rims.gd
+index 2388e0ec1..f15e24bc8 100644
+--- a/render/core/tile_rims.gd
++++ b/render/core/tile_rims.gd
+@@ -110,13 +110,14 @@ static func words(k: int, split: Dictionary, field: RenderTileField) -> Vector3:
+ 	return out
+ 
+ 
+-## A wider tile and which of its points: its layer (10 bits), its face (3), how many sizes wider (3), and for its two directions 0 its low side, 1 its high side, 2 the direction the edge runs in (2 each).
++## A wider tile and which of its points: its layer (10 bits; 0 for one whose points are kept, RenderTileStore: those are found by its place), its face (3), how many sizes wider (3), and for its two directions 0 its low side, 1 its high side, 2 the direction the edge runs in (2 each).
+ ## a, b: the place in half tiles of size L on that tile's face.
+ static func _word(c: int, L: int, a: int, b: int, field: RenderTileField) -> float:
+ 	var s: int = L - level(c)
+ 	var ea: int = 2 if (a & 1) == 1 else (0 if a == (((c >> 6) & 511) << (s + 1)) else 1)
+ 	var eb: int = 2 if (b & 1) == 1 else (0 if b == (((c >> 15) & 511) << (s + 1)) else 1)
+-	return float(field.layer_of(c) | ((c & 7) << 10) | (s << 13) | (ea << 16) | (eb << 18))
++	var lay: int = field.layer_of(c)
++	return float((lay if lay < RenderTileField.POOL else 0) | ((c & 7) << 10) | (s << 13) | (ea << 16) | (eb << 18))
+ 
+ 
+ ## ONE EDGE, ONE HEIGHT. Two tiles of one size side by side each keep the edge between them, and two things can part them:
+@@ -127,26 +128,20 @@ static func _word(c: int, L: int, a: int, b: int, field: RenderTileField) -> flo
+ ## since: the ground's own count (RenderTileField.version) when this was last done. Returns the count now.
+ static func seal(fd: RenderTileField, since: int) -> int:
+ 	seal_us = 0
+-	if unsealed or fd.version == since or (fd._drafts.is_empty() and fd.grooves == 0 and (fd._S == null or int(fd._S.storeN) == 0)):
++	if unsealed or fd.version == since:
++		return fd.version
++	if fd._drafts.is_empty() and fd.grooves == 0 and (fd._S == null or int(fd._S.storeN) == 0):   # nothing dug: every tile has its places by the same sum
++		fd._to_seal.clear()
+ 		return fd.version
+ 	var t0: int = Time.get_ticks_usec()
+ 	var ask: Dictionary = {}   # tile -> which of its sides and corners (_round)
+-	if fd._stored.is_empty() or int(fd._stored[0][0]) > since + 1:   # more has changed than the ground's log holds
+-		for k in fd._layer:
+-			ask[k] = 255
+-	else:
+-		var e: int = fd._stored.size() - 1
+-		var seen: Dictionary = {}
+-		while e >= 0 and int(fd._stored[e][0]) > since:
+-			var k: int = int(fd._stored[e][1])
+-			e -= 1
+-			if seen.has(k):
+-				continue
+-			seen[k] = true
+-			ask[k] = 255
+-			var by: Dictionary = _round(k)[2]
+-			for o in by:
+-				ask[o] = int(ask.get(o, 0)) | int(by[o])
++	# (by a list of their own: the ground's log holds 64, and past that every tile there is was asked, which with the second and third size kept can be thousands)
++	for k in fd._to_seal:
++		ask[k] = 255
++		var by: Dictionary = _round(k)[2]
++		for o in by:
++			ask[o] = int(ask.get(o, 0)) | int(by[o])
++	fd._to_seal.clear()
+ 	for k in ask:   # (in any order: the tile a place is read from is never changed there)
+ 		_seal(fd, k, ask[k])
+ 	seal_us = Time.get_ticks_usec() - t0
+@@ -349,12 +344,23 @@ static func point(buf: PackedFloat32Array, o: int, a: int, b: int) -> Array:
+ 		b = pb - from if eb == 2 else eb * RenderTileField.CELLS
+ 		across = across >> s
+ 		lay = k & 1023
++		if RenderTileStore.on:
++			lay = kept_at((k >> 10) & 7, across, (pa - a) / RenderTileField.CELLS, (pb - b) / RenderTileField.CELLS, lay)
+ 	var whole: float = float(across * RenderTileField.CELLS)
+ 	var fine: int = RenderTileField.LEVEL0 * 16 / across
+ 	var all: int = RenderTileField.LEVEL0 * 16 * RenderTileField.CELLS
+ 	return [own, (n + u * _side(pa, whole) + w * _side(pb, whole)).normalized(), lay, Vector2i(a + 1, b + 1), n * float(all) + u * float(2 * pa * fine - all) + w * float(2 * pb * fine - all)]
+ 
+ 
++## The place in RenderTileField's lists of the tile at i, j of `across` to a face's side, where its points are kept; else lay.
++static func kept_at(f: int, across: int, i: int, j: int, lay: int) -> int:
++	var L: int = 0
++	while RenderTileField.level_n(L) < across:
++		L += 1
++	var q: int = RenderTileStore.place_of(RenderTileField.key_of(f, L, i, j))
++	return lay if q < 0 else RenderTileField.POOL + q
++
++
+ ## Along a face's side: exactly -1 and 1 at its ends, where the tangent of an eighth of a turn is a digit off and two faces would part.
+ static func _side(a: int, full: float) -> float:
+ 	return -1.0 if a <= 0 else (1.0 if float(a) >= full else tan((-1.0 + 2.0 * float(a) / full) * PI / 4.0))
+diff --git a/render/core/tile_store.gd b/render/core/tile_store.gd
+new file mode 100644
+index 000000000..148d188df
+--- /dev/null
++++ b/render/core/tile_store.gd
+@@ -0,0 +1,178 @@
++class_name RenderTileStore
++extends RefCounted
++## The planet's own points, kept (docs/rendering/kept-points.md; docs/rendering/still-ground-build.md, part 2). Off: data/render/still-ground.json, kept. It needs part 1's closed edges (rims).
++##
++## Tiles of every size used to share RenderTileField.POOL places, and ground wanted longest ago made room, to be made a second time when the fight came back. The second and third size (points 256 and 128
++## apart) have a place of their own here, each of them, for the whole planet: what's made once stays for the match.
++##
++## On the graphics card their points lie together, a block for each of the widest tiles' places: 101 points a side, 128 apart, and two more each way for the light. Both sizes read the same points, so
++## between them a place has one height. The tile isn't told where its points are: the vertex stage has it from the tile's place on the planet (tile_read.gdshaderinc, tile_kept_layer).
++##
++## Edges: the outermost points of two blocks that meet are the same places. put() gives them to every block that has them, over the cube's edges too, so two blocks never differ there, whichever size came last.
++
++const FIRST: int = 1                 # the sizes kept, by level: tiles 6,400 units wide,
++const LAST: int = 2                  # ... and 3,200
++const SPAN: int = 100                # a block's steps to a side: RenderTileField.CELLS << LAST
++const RIM: int = 2                   # points past its edge each way
++const SIDE: int = SPAN + 1 + 2 * RIM
++const NAMED: int = 32768             # a layer's number from here on names a block and a tile's place in it (named(), tile_place)
++
++static var on: bool = false
++static var no_share: bool = false    # tests only: a block's edge isn't given to the blocks beside it (tile_store_check --no-share must fail)
++static var no_ends: bool = false     # tests only: ... or only as far as the tile itself reaches, as the first cut did (--no-ends must fail)
++
++var heights: Texture2DArray          # a layer a block: the ground's height, as it is
++var kinds: Texture2DArray            # ... and the four bytes the 800 places have beside it (RenderTileField.ids)
++var puts: int = 0                    # tiles laid in, and blocks sent to the card (the checks)
++var sent: int = 0
++var _h: Array[Image] = []            # the same on the processor
++var _c: Array[Image] = []
++var _due: Dictionary = {}            # blocks the card doesn't have as they are
++var _others: Dictionary = {}         # block << 2 | side -> for each point of that side, the other blocks' points at the same place
++static var _every: Image             # every second point of a tile drawn twice as wide: the mask the second size is laid in by
++
++
++func _init() -> void:
++	var l0: int = RenderTileField.LEVEL0
++	var eh := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RF)
++	var ec := Image.create_empty(SIDE, SIDE, false, Image.FORMAT_RGBA8)
++	for b in range(6 * l0 * l0):
++		_h.append(eh.duplicate())
++		_c.append(ec.duplicate())
++	heights = Texture2DArray.new()
++	heights.create_from_images(_h)
++	kinds = Texture2DArray.new()
++	kinds.create_from_images(_c)
++	if _every == null:
++		var t: int = RenderTileField.TEX * 2
++		_every = Image.create_empty(t, t, false, Image.FORMAT_RGBA8)
++		for y in range(0, t, 2):
++			for x in range(0, t, 2):
++				_every.set_pixel(x, y, Color.WHITE)
++
++
++## How many tiles have a place here, and tile k's among them, or -1: RenderTileField has them after its POOL.
++static func tiles() -> int:
++	var l0: int = RenderTileField.LEVEL0
++	return 6 * l0 * l0 * (4 + 16)
++
++
++static func place_of(k: int) -> int:
++	var L: int = (k >> 3) & 7
++	if L < FIRST or L > LAST:
++		return -1
++	var n: int = RenderTileField.level_n(L)
++	var first: int = 0 if L == FIRST else 24 * RenderTileField.LEVEL0 * RenderTileField.LEVEL0
++	return first + ((k & 7) * n + ((k >> 15) & 511)) * n + ((k >> 6) & 511)
++
++
++static func block_of(k: int) -> int:
++	var L: int = (k >> 3) & 7
++	var l0: int = RenderTileField.LEVEL0
++	return ((k & 7) * l0 + (((k >> 15) & 511) >> L)) * l0 + (((k >> 6) & 511) >> L)
++
++
++## Tile k's points in its block: [the point its layer's first one is, how many steps lie between two of them].
++static func spot_of(k: int) -> Array:
++	var L: int = (k >> 3) & 7
++	var by: int = 1 << (LAST - L)
++	var m: int = (1 << L) - 1
++	return [Vector2i((((k >> 6) & 511) & m), (((k >> 15) & 511) & m)) * RenderTileField.CELLS * by + Vector2i(RIM - by, RIM - by), by]
++
++
++## tile_kept_layer's twin: the number the vertex stage calls tile k's points by.
++static func named(k: int) -> int:
++	var L: int = (k >> 3) & 7
++	var by: int = 1 << (LAST - L)
++	var m: int = (1 << L) - 1
++	return NAMED | ((by - 1) << 14) | (((((k >> 15) & 511) & m) * by) << 12) | (((((k >> 6) & 511) & m) * by) << 10) | block_of(k)
++
++
++## tile_place's twin: point a of what `name` calls (0 to 27 each way), in its block.
++static func place(a: Vector2i, name: int) -> Vector2i:
++	return Vector2i((name >> 10) & 3, (name >> 12) & 3) * RenderTileField.CELLS + Vector2i(RIM, RIM) + (a - Vector2i.ONE) * (1 + ((name >> 14) & 1))
++
++
++## Tile k's two pictures (RenderTileField._pictures) into its block.
++func put(k: int, hi: Image, ci: Image) -> void:
++	puts += 1
++	var b: int = block_of(k)
++	var sp: Array = spot_of(k)
++	var at: Vector2i = sp[0]
++	var T: int = RenderTileField.TEX
++	if int(sp[1]) == 1:
++		_h[b].blit_rect(hi, Rect2i(0, 0, T, T), at)
++		_c[b].blit_rect(ci, Rect2i(0, 0, T, T), at)
++	else:
++		var h2: Image = hi.duplicate()
++		var c2: Image = ci.duplicate()
++		h2.resize(T * 2, T * 2, Image.INTERPOLATE_NEAREST)
++		c2.resize(T * 2, T * 2, Image.INTERPOLATE_NEAREST)
++		_h[b].blit_rect_mask(h2, _every, Rect2i(0, 0, T * 2 - 1, T * 2 - 1), at)
++		_c[b].blit_rect_mask(c2, _every, Rect2i(0, 0, T * 2 - 1, T * 2 - 1), at)
++	_due[b] = true
++	if no_share:
++		return
++	var by: int = sp[1]
++	var from: Vector2i = at - Vector2i(RIM - by, RIM - by)   # its own first point, in steps from the block's
++	var to: Vector2i = from + Vector2i.ONE * RenderTileField.CELLS * by
++	for s in range(4):
++		if [from.x > 0, from.y > 0, to.x < SPAN, to.y < SPAN][s]:
++			continue
++		var beside: Array = _side(b, s)
++		# (and the step past its two ends: its rim lies on the block's edge there, over what a tile beside it may have been given from another block)
++		var more: int = 0 if no_ends else by
++		for t in range(maxi((from.y if s & 1 == 0 else from.x) - more, 0), mini((to.y if s & 1 == 0 else to.x) + more, SPAN) + 1, by):
++			var p := Vector2i([0, t, SPAN, t][s] + RIM, [t, 0, t, SPAN][s] + RIM)
++			for o in beside[t]:
++				_h[o.z].blit_rect(_h[b], Rect2i(p, Vector2i.ONE), Vector2i(o.x, o.y))
++				_c[o.z].blit_rect(_c[b], Rect2i(p, Vector2i.ONE), Vector2i(o.x, o.y))
++				_due[o.z] = true
++
++
++## Side s of block b (0 low a, 1 low b, 2 high a, 3 high b), point by point: the other blocks' own points there, each [x, y, block].
++func _side(b: int, s: int) -> Array:
++	var id: int = b << 2 | s
++	if _others.has(id):
++		return _others[id]
++	var l0: int = RenderTileField.LEVEL0
++	var full: int = l0 * SPAN
++	var bi: int = b % l0
++	var bj: int = b / l0 % l0
++	var out: Array = []
++	for t in range(SPAN + 1):
++		var here: Array[Vector3i] = []
++		for nm in RenderTileRims.names(b / (l0 * l0), full, bi * SPAN + int([0, t, SPAN, t][s]), bj * SPAN + int([t, 0, t, SPAN][s])):
++			var pa: int = nm[1]
++			var pb: int = nm[2]
++			for i in ([pa / SPAN, pa / SPAN - 1] if pa % SPAN == 0 else [pa / SPAN]):
++				for j in ([pb / SPAN, pb / SPAN - 1] if pb % SPAN == 0 else [pb / SPAN]):
++					if i < 0 or j < 0 or i >= l0 or j >= l0:
++						continue
++					var o: int = (int(nm[0]) * l0 + j) * l0 + i
++					if o != b:
++						here.append(Vector3i(pa - i * SPAN + RIM, pb - j * SPAN + RIM, o))
++		out.append(here)
++	_others[id] = out
++	return out
++
++
++## What changed since, to the graphics card: once a picture, before anything's drawn from it (RenderTileGround).
++func send() -> void:
++	for b in _due:
++		heights.update_layer(_h[b], b)
++		kinds.update_layer(_c[b], b)
++		sent += 1
++	_due.clear()
++
++
++## The height the vertex stage reads at point (x, y) of tile k's layer, and the four bytes beside it.
++func height(k: int, x: int, y: int) -> float:
++	var p: Vector2i = place(Vector2i(x, y), named(k))
++	return _h[block_of(k)].get_pixelv(p).r
++
++
++func bytes(k: int, x: int, y: int) -> int:
++	var p: Vector2i = place(Vector2i(x, y), named(k))
++	var c: Color = _c[block_of(k)].get_pixelv(p)
++	return c.r8 | (c.g8 << 8) | (c.b8 << 16) | (c.a8 << 24)
+diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
+index 011edb5ea..53aa54d23 100644
+--- a/render/shaders/terrain.gdshaderinc
++++ b/render/shaders/terrain.gdshaderinc
+@@ -212,8 +212,8 @@ void fragment() {
+ 	int v_la = int(v_layer + 0.5);
+ 	ivec2 u_a = clamp(ivec2(floor(u_w + 0.5)), ivec2(0), ivec2(27));
+ 	ivec2 u_b = clamp(ivec2(floor(u_w + 0.95)), ivec2(0), ivec2(27));
+-	int v_ba = int(texelFetch(ids, ivec3(u_a, v_la), 0).r * 255.0 + 0.5);
+-	int v_bb = int(texelFetch(ids, ivec3(u_b, v_la), 0).r * 255.0 + 0.5);
++	int v_ba = int(tile_id(u_a, v_la).r * 255.0 + 0.5);
++	int v_bb = int(tile_id(u_b, v_la).r * 255.0 + 0.5);
+ 	float zf = v_ba == v_bb ? 0.0 : 0.5;
+ #else
+ 	float cx = v_px.x / col_w;
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index b267053ed..4ff0c9b64 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -2,6 +2,9 @@
+ // vertex's node. The heights are the field's nodes, read as the mesh's own two triangles.
+ uniform sampler2DArray hts : filter_nearest, repeat_disable;
+ uniform sampler2DArray ids : filter_nearest, repeat_disable;
++uniform sampler2DArray kept_h : filter_nearest, repeat_disable;   // the planet's own points, a layer a block (RenderTileStore): the ground's height,
++uniform sampler2DArray kept_c : filter_nearest, repeat_disable;   // ... and the four bytes ids has
++uniform float tile_kept = 0.0;    // 1: the second and third size of tile read them there (data/render/still-ground.json kept)
+ uniform vec3 pv = vec3(1.0, 0.0, 0.0);
+ uniform vec3 hd = vec3(0.0, 1.0, 0.0);
+ uniform vec3 sd = vec3(0.0, 0.0, 1.0);
+@@ -58,8 +61,36 @@ vec2 tile_chart(vec3 d, vec3 h, vec3 s, vec3 p) {
+ 	return vec2(x, z) * k * globe_r;
+ }
+ 
+-float tile_h(ivec2 a, int layer) {
+-	return texelFetch(hts, ivec3(clamp(a.x, 0, 27), clamp(a.y, 0, 27), layer), 0).r;
++// KEPT POINTS (RenderTileStore; docs/rendering/kept-points.md). A layer's number from 32768 on names a block of them and the tile's place in it: bit 14 its points lie two steps apart, not one; bits 12 and 13,
++// 10 and 11 which quarter of the block's side it begins at, along b and along a; the rest the block. The number is worked out here, from the tile's place: what a tile carries is cut to half precision.
++int tile_kept_layer(vec3 n, vec2 cell, float across) {
++	float q = floor(across / tile_l0 + 0.5);
++	if (tile_kept < 0.5 || q < 1.5 || q > 4.5) {
++		return -1;
++	}
++	int l0 = int(tile_l0 + 0.5);
++	int m = int(q);
++	int by = q < 2.5 ? 2 : 1;
++	ivec2 c = ivec2(cell + vec2(0.5));
++	ivec2 b = c / m;
++	ivec2 o = (c - b * m) * by;
++	int f = n.x > 0.5 ? 0 : (n.x < -0.5 ? 1 : (n.y > 0.5 ? 2 : (n.y < -0.5 ? 3 : (n.z > 0.5 ? 4 : 5))));
++	return 32768 + ((by - 1) << 14) + (o.y << 12) + (o.x << 10) + (f * l0 + b.y) * l0 + b.x;
++}
++
++ivec3 tile_place(ivec2 a, int layer) {
++	return ivec3(ivec2((layer >> 10) & 3, (layer >> 12) & 3) * 25 + ivec2(2) + (a - ivec2(1)) * (1 + ((layer >> 14) & 1)), layer & 1023);
++}
++
++float tile_h(ivec2 p, int layer) {
++	ivec2 a = clamp(p, ivec2(0), ivec2(27));
++	return layer < 32768 ? texelFetch(hts, ivec3(a, layer), 0).r : texelFetch(kept_h, tile_place(a, layer), 0).r;
++}
++
++// The four bytes beside a point's height: its kind of ground, the water over it (two), what its marks did (RenderTileField.ids).
++vec4 tile_id(ivec2 p, int layer) {
++	ivec2 a = clamp(p, ivec2(0), ivec2(27));
++	return layer < 32768 ? texelFetch(ids, ivec3(a, layer), 0) : texelFetch(kept_c, tile_place(a, layer), 0);
+ }
+ 
+ vec3 tile_dir(vec3 n, vec3 u, vec3 w, vec2 st) {
+@@ -68,7 +99,7 @@ vec3 tile_dir(vec3 n, vec3 u, vec3 w, vec2 st) {
+ 
+ // How deep the marks a tile has dug its node (the ids' fourth channel: RenderTileField._mark_byte).
+ float tile_dug(ivec2 a, int layer) {
+-	float v = floor(texelFetch(ids, ivec3(clamp(a.x, 0, 27), clamp(a.y, 0, 27), layer), 0).a * 255.0 + 0.5);
++	float v = floor(tile_id(a, layer).a * 255.0 + 0.5);
+ 	return v < 128.0 ? (128.0 - v) * 4.0 : 0.0;
+ }
+ 
+@@ -130,7 +161,7 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
+ 	float h11 = tile_h(i0 + ivec2(1, 1), layer);
+ 	h = f.x + f.y <= 1.0 ? h00 + f.x * (h10 - h00) + f.y * (h01 - h00) : h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11);
+ 	ic = ivec2(floor(dg + 0.5));
+-	vec2 wq = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).gb * 255.0 + 0.5);
++	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
+ 	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
+ 	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+ 	fl_l = 0.0;
+@@ -172,6 +203,10 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
+ 	vec2 g = floor(uvc * 25.0 + 0.5);                             // its point on the tile,
+ 	vec2 a = cell * 25.0 + g;                                     // ... and on the face: whole numbers, so two tiles that touch name a place alike
+ 	layer = int(c.r + 0.01);
++	int kept = tile_kept_layer(n, cell, across);
++	if (kept >= 0) {
++		layer = kept;
++	}
+ 	own_layer = layer;
+ 	own = g + vec2(1.0);
+ 	vec2 outer = mod(cell, 2.0) * 25.0;                           // (its other two sides are its own parent's other quarters')
+@@ -209,6 +244,10 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
+ 		g = vec2(ea == 2 ? a.x - from : float(ea) * 25.0, eb == 2 ? a.y - from : float(eb) * 25.0);
+ 		across /= s;
+ 		layer = k & 1023;
++		kept = tile_kept_layer(n, floor((a - g) / 25.0 + 0.5), across);
++		if (kept >= 0) {
++			layer = kept;
++		}
+ 	}
+ 	float all = tile_l0 * 400.0;                                  // the finest size's points to a side: a place has one number whichever size asks
+ 	vec2 whole = a * floor(tile_l0 * 16.0 / across + 0.5);
+@@ -218,7 +257,7 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
+ 	dsize = 2.0 / across;
+ 	ic = ivec2(g + vec2(1.5));                                    // on the layer: the ring outside the tile is its first row
+ 	h = tile_h(ic, layer);
+-	vec2 wq = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).gb * 255.0 + 0.5);
++	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
+ 	wet = (wq.x + 256.0 * wq.y) * 4.0;
+ 	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+ 	fl_l = 0.0;
+diff --git a/render/shaders/tile_vertex.gdshaderinc b/render/shaders/tile_vertex.gdshaderinc
+index ff27d7762..7c1c9b81e 100644
+--- a/render/shaders/tile_vertex.gdshaderinc
++++ b/render/shaders/tile_vertex.gdshaderinc
+@@ -89,7 +89,7 @@ void vertex() {
+ 		v_grad += bg;
+ 	}
+ 	float sl = far_weight(dist);
+-	int pid = int(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).r * 255.0 + 0.5);
++	int pid = int(tile_id(ic, layer).r * 255.0 + 0.5);
+ 	v_col = biome_tone(pid, 1);
+ 	v_lad_n = biome_tone(pid, ladder_row);
+ 	v_lad_f = biome_tone(pid, ladder_row + 2);
+@@ -146,7 +146,7 @@ void vertex() {
+ 	// The rubble's colour from World's heap records (docs/rendering/pending/rubble-colour): the tiles carry its height (WorldStore.rubbleAt) in
+ 	// the ids' fourth channel, down from 255 in RenderTileField.RUB_STEP (3) units; with the records on, S.rubble's strip is empty. Under 128 the
+ 	// channel is what the marks dug instead, in DUG_STEP (4) units (crater bands).
+-	float ia = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).a * 255.0 + 0.5);
++	float ia = floor(tile_id(ic, layer).a * 255.0 + 0.5);
+ 	v_rubble = max(v_rubble, ia >= 128.0 ? (255.0 - ia) * 3.0 : 0.0);
+ 	if (cb_on > 1 && ia >= 128.0 && ia < 192.0) {
+ 		v_rubble = (ia - 191.0) * 3.0;   // with RenderSlideHeap on: below 0, the loose earth a stopped body left (RenderTileField._mark_byte)
+diff --git a/render/tools/drawn_ground.gd b/render/tools/drawn_ground.gd
+index 12570f49e..6bd5955c5 100644
+--- a/render/tools/drawn_ground.gd
++++ b/render/tools/drawn_ground.gd
+@@ -78,15 +78,24 @@ static func laid(S: SimState, pw, tg, d: Vector3) -> float:
+ 	return pw.planet.ground.offset_at(S, int(xw / SimConst.COL) % SimConst.NC, xw, z0) + bowls(tg, d)
+ 
+ 
++## What the vertex stage has at point (x, y) of a layer: the height, and the four bytes beside it. From the store where the tile's size is kept there (RenderTileStore), so a check reads what is drawn and not what the
++## tile was made with.
++static func stored(tf, lay: int, x: int, y: int) -> Array:
++	if lay >= RenderTileField.POOL:
++		return [tf.kept.height(tf._keys[lay], x, y), tf.kept.bytes(tf._keys[lay], x, y)]
++	return [tf._hs[lay][y * 28 + x], tf._cs[lay].decode_u32((y * 28 + x) * 4)]
++
++
+ ## One corner of the drawn mesh: [its place on the tile in cells, its height as drawn, that with no foreground rule]. own: the tile's own height, with the new craters' level floors (they're laid on what the tile
+ ## has, so on two tiles they may differ), without what the vertex stage lays on every tile alike (laid): where only the step between two tiles is asked.
+ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool = false) -> Array:
+ 	var B: PackedFloat32Array = tg._buf
+ 	if RenderTileGround.rims:
+ 		var q: Array = rim_point(B, o, a, b)
+-		var hq: float = tf._hs[q[1]][int(q[3]) * 28 + int(q[2])]
++		var at: Array = stored(tf, q[1], int(q[2]), int(q[3]))
++		var hq: float = at[0]
+ 		if int(q[6]) > RenderTileField.LEVEL0:   # (level 0's tiles take no marks)
+-			hq += floors(tg, q[4], hq, 4.0 * float(maxi(128 - tf._cs[q[1]][(int(q[3]) * 28 + int(q[2])) * 4 + 3], 0)))
++			hq += floors(tg, q[4], hq, 4.0 * float(maxi(128 - (int(at[1]) >> 24 & 255), 0)))
+ 		if own:
+ 			return [q[0], hq, hq]
+ 		var yq: float = hq + laid(S, pw, tg, q[4])
+@@ -180,6 +189,8 @@ static func rim_point(B: PackedFloat32Array, o: int, i: int, j: int) -> Array:
+ 		g = Vector2(a.x - from if ea == 2 else float(ea) * 25.0, a.y - from if eb == 2 else float(eb) * 25.0)
+ 		across /= s
+ 		layer = k & 1023
++		if RenderTileStore.on:
++			layer = RenderTileRims.kept_at((k >> 10) & 7, int(across), int(a.x - g.x) / 25, int(a.y - g.y) / 25, layer)
+ 	var all: float = float(RenderTileField.LEVEL0) * 400.0
+ 	var whole: Vector2 = a * floor(float(RenderTileField.LEVEL0) * 16.0 / across + 0.5)
+ 	return [own, layer, int(g.x) + 1, int(g.y) + 1, (n + u * _side(whole.x, all) + w * _side(whole.y, all)).normalized(), n * all + u * (2.0 * whole.x - all) + w * (2.0 * whole.y - all), int(across)]
+diff --git a/render/tools/ground_rim_check.gd b/render/tools/ground_rim_check.gd
+index 22d6f6713..de99f14ed 100644
+--- a/render/tools/ground_rim_check.gd
++++ b/render/tools/ground_rim_check.gd
+@@ -11,6 +11,7 @@ extends SceneTree
+ ## 6. the control's own test: today's rule, tiles missing, has stand-ins.
+ ##   godot --headless --path . --script res://render/tools/ground_rim_check.gd [-- --planet=4] [--size=big] [--alone | --own-ground | --unsealed]   (--alone: no tile is told of a wider one beside it: rows 2 and 3 must fail;
+ ##   --own-ground: an edge's point moves to the wider tile's, but reads its own tile's height there: row 5 must fail;
++##   --kept: with the planet's own points kept (RenderTileStore): every row must pass as without;
+ ##   --unsealed, on --planet=7 --size=big: each tile keeps the edge it was made with, a copied one beside a finished one too: row 5 must fail)
+ 
+ const Drawn = preload("res://render/tools/drawn_ground.gd")
+@@ -132,7 +133,7 @@ func _look() -> Dictionary:
+ 				var home: Vector2 = p[0]
+ 				if home.x >= 0.0 and home.y >= 0.0:
+ 					h = fd._hs[int(B[o + 12] + 0.01)][(int(home.y) + 1) * 28 + int(home.x) + 1]
+-			var wet: int = int(fd._cs[lay][e * 4 + 1]) + 256 * int(fd._cs[lay][e * 4 + 2])
++			var wet: int = int(Drawn.stored(fd, lay, e % 28, e / 28)[1]) >> 8 & 65535
+ 			var place: Vector3 = p[5]
+ 			var id: int = ((int(place.x) + M / 2) * M + int(place.y) + M / 2) * M + int(place.z) + M / 2
+ 			var had = at.get(id)
+@@ -262,6 +263,9 @@ func _near(d: Vector3, dx: float, dz: float) -> Vector3:
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
++	if "--kept" in OS.get_cmdline_user_args():   # with the planet's own points kept: it's decided as the match starts, and needs closed edges then
++		RenderTileGround.rims = true
++		RenderTileStore.on = true
+ 	main.start_match(4, {"p1": true, "p2": true}, {"planet": planet, "planetSize": size, "intro": "skip", "horde": false})
+ 	while main.host.loading() or not main._build_queue.is_empty():
+ 		main.frame(1.0 / 60.0)
+diff --git a/render/tools/tile_store_check.gd b/render/tools/tile_store_check.gd
+new file mode 100644
+index 000000000..9eee50190
+--- /dev/null
++++ b/render/tools/tile_store_check.gd
+@@ -0,0 +1,334 @@
++extends SceneTree
++## The planet's own points, kept (RenderTileStore; data/render/still-ground.json kept; docs/rendering/kept-points.md): the second and third size of tile have a place of their own for the whole planet. It turns
++## the switch on for itself, with closed edges, before the match starts.
++## 1. names: no two tiles have the same place; the vertex stage's own number for a tile (tile_read.gdshaderinc tile_kept_layer, line for line here) is the store's; every point it asks for lies inside a block.
++## 2. every tile of the two sizes that's made reads in the store what it was made with: height, kind of ground and water, at all 784 points.
++## 3. where two blocks meet, they have the same digits, over the cube's edges too.
++## 4. a flight half round the planet: every tile of the two sizes that was ever made is still there.
++## 5. a trench, a great heap on a place where blocks meet, and one of the tiles there thrown away and made again: 3 holds in every frame looked at, what changed has gone to the graphics card in the frame it changed, and 2 and 3 hold in the end.
++##   godot --headless --path . --script res://render/tools/tile_store_check.gd [-- --planet=4] [--size=big] [--no-share | --shifted | --shared]   (--no-share: a block's edge isn't given to the ones beside it: row 3
++##   must fail; --no-ends: ... or only as far as the tile itself reaches, not where its outer row crosses that edge: row 3 must fail, and names the points; --shifted: every tile is looked for one point beside where it lies: row 2 must fail; --shared, on --size=big: the store off, tiles share the 800 places as they did: row 4 must fail)
++
++const FLIGHT: int = 14            # places along the line,
++const MOVE: float = 5200.0        # ... so far apart
++const SAME: float = 0.01          # units: two sizes work out one place's height each for itself, and differ in the sixth digit where something was dug
++
++var main: Node
++var tg: RenderTileGround
++var fd: RenderTileField
++var S: SimState
++var fails: int = 0
++var planet: int = 4
++var size: String = "medium"
++var shifted: bool = false
++var shared: bool = false
++var _both := Vector2i.ZERO
++var _named: int = 0
++var _whose_is: Array = []
++var _whose_v: int = -1
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			planet = int(a.trim_prefix("--planet="))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++	shifted = "--shifted" in OS.get_cmdline_user_args()
++	shared = "--shared" in OS.get_cmdline_user_args()
++	RenderTileStore.no_share = "--no-share" in OS.get_cmdline_user_args()
++	RenderTileStore.no_ends = "--no-ends" in OS.get_cmdline_user_args()
++	RenderTileGround.pause_still = false
++	RenderTileField.steady_fill = true   # the fill on its work clock: the same frames whatever else the machine is doing
++	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
++	RenderTileField.steady_room = false
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _frame(run: bool = false) -> void:
++	main.host.paused = not run
++	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	main.frame(1.0 / 60.0)
++
++
++func _settle() -> void:
++	RenderTileField.steady_slice = 200000
++	var quiet: int = 0
++	for k in range(6000):
++		_frame()
++		quiet = quiet + 1 if fd.at_rest() else 0
++		if quiet >= 8:
++			break
++	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
++	_ok(quiet >= 8, "the ground's work runs out")
++
++
++## tile_kept_layer, line for line: the number the vertex stage has for a tile, from its place alone.
++func _card_name(n: Vector3, cell: Vector2, across: float) -> int:
++	var l0f: float = float(RenderTileField.LEVEL0)
++	var q: float = floorf(across / l0f + 0.5)
++	if q < 1.5 or q > 4.5:
++		return -1
++	var l0: int = int(l0f + 0.5)
++	var m: int = int(q)
++	var by: int = 2 if q < 2.5 else 1
++	var c := Vector2i(int(cell.x + 0.5), int(cell.y + 0.5))
++	var b := Vector2i(c.x / m, c.y / m)
++	var o: Vector2i = (c - b * m) * by
++	var f: int = 0 if n.x > 0.5 else (1 if n.x < -0.5 else (2 if n.y > 0.5 else (3 if n.y < -0.5 else (4 if n.z > 0.5 else 5))))
++	return 32768 + ((by - 1) << 14) + (o.y << 12) + (o.x << 10) + (f * l0 + b.y) * l0 + b.x
++
++
++func _names() -> void:
++	var seen: Dictionary = {}
++	var twice: int = 0
++	var other: int = 0
++	var out: int = 0
++	var wide: int = 0
++	for L in range(RenderTileField.LEVELS):
++		var n: int = RenderTileField.level_n(L)
++		for f in range(6):
++			for j in range(n):
++				for i in range(n):
++					var k: int = RenderTileField.key_of(f, L, i, j)
++					var at: int = RenderTileStore.place_of(k)
++					var card: int = _card_name(RenderTileField.FACES[f][0], Vector2(i, j), float(n))
++					if L < RenderTileStore.FIRST or L > RenderTileStore.LAST:
++						other += 1 if at >= 0 or card >= 0 else 0
++						wide += 1
++						continue
++					twice += 1 if seen.has(at) else 0
++					seen[at] = true
++					out += 1 if at < 0 or at >= RenderTileStore.tiles() else 0
++					other += 1 if card != RenderTileStore.named(k) else 0
++					for c in [Vector2i.ZERO, Vector2i(27, 0), Vector2i(0, 27), Vector2i(27, 27)]:
++						var p: Vector2i = RenderTileStore.place(c, card)
++						out += 1 if p.x < 0 or p.y < 0 or p.x >= RenderTileStore.SIDE or p.y >= RenderTileStore.SIDE or (card & 1023) >= 6 * RenderTileField.LEVEL0 * RenderTileField.LEVEL0 else 0
++	_ok(seen.size() == RenderTileStore.tiles() and twice == 0 and other == 0 and out == 0, "1. %d tiles of the two sizes: %d places had twice, %d that the vertex stage names otherwise (or that aren't kept and get a name, of %d), %d outside" % [seen.size(), twice, other, wide, out])
++
++
++## Every made tile's points beside what the store has where the vertex stage looks: [tiles, points, points apart, the most, kinds or water apart, where].
++func _read() -> Array:
++	var out: Array = [0, 0, 0, 0.0, 0, ""]
++	for key in fd._layer:
++		var k: int = key
++		if RenderTileStore.place_of(k) < 0:
++			continue
++		out[0] += 1
++		var slot: int = fd._layer[k]
++		var hs: PackedFloat32Array = fd._hs[slot]
++		var cs: PackedByteArray = fd._cs[slot]
++		var b: int = RenderTileStore.block_of(k)
++		var hd: PackedFloat32Array = fd.kept._h[b].get_data().to_float32_array()
++		var cd: PackedByteArray = fd.kept._c[b].get_data()
++		var name_: int = RenderTileStore.named(k)
++		for y in range(28):
++			for x in range(28):
++				var p: Vector2i = RenderTileStore.place(Vector2i(x, y), name_)
++				if shifted:
++					p.x += 1 if p.x < RenderTileStore.SIDE - 1 else -1
++				var e: int = p.y * RenderTileStore.SIDE + p.x
++				var off: float = absf(hd[e] - hs[y * 28 + x])
++				out[1] += 1
++				if off > SAME:
++					out[2] += 1
++				if off > float(out[3]):
++					out[3] = off
++					out[5] = "tile %d of size %d, point %d %d: made with %.4f, kept %.4f" % [k, (k >> 3) & 7, x, y, hs[y * 28 + x], hd[e]]
++				if cd.decode_u32(e * 4) != cs.decode_u32((y * 28 + x) * 4):
++					out[4] += 1
++	return out
++
++
++## Which points of each block a made tile has within its own edges: its level, or 0.
++func _whose() -> Array:
++	if _whose_v == fd.version and not _whose_is.is_empty():
++		return _whose_is
++	_whose_v = fd.version
++	_whose_is = []
++	for b in range(fd.kept._h.size()):
++		var m := PackedByteArray()
++		m.resize(RenderTileStore.SIDE * RenderTileStore.SIDE)
++		_whose_is.append(m)
++	for key in fd._layer:
++		var k: int = key
++		if RenderTileStore.place_of(k) < 0:
++			continue
++		var sp: Array = RenderTileStore.spot_of(k)
++		var by: int = sp[1]
++		var at: Vector2i = (sp[0] as Vector2i) + Vector2i(by, by)
++		var m: PackedByteArray = _whose_is[RenderTileStore.block_of(k)]
++		for y in range(RenderTileField.CELLS + 1):
++			for x in range(RenderTileField.CELLS + 1):
++				var e: int = (at.y + y * by) * RenderTileStore.SIDE + at.x + x * by
++				m[e] = maxi(m[e], (k >> 3) & 7)
++		_whose_is[RenderTileStore.block_of(k)] = m
++	return _whose_is
++
++
++## Every place two blocks share: [places, places with two heights, with two kinds]. _both: at how many of them both blocks have a made tile, and how many of those differ. The first few that differ are named.
++func _edges() -> Vector3i:
++	var made: Array = _whose()
++	_both = Vector2i.ZERO
++	var h: Array = []
++	var c: Array = []
++	for b in range(fd.kept._h.size()):
++		h.append(fd.kept._h[b].get_data().to_float32_array())
++		c.append(fd.kept._c[b].get_data())
++	var out := Vector3i.ZERO
++	var W: int = RenderTileStore.SIDE
++	for b in range(h.size()):
++		for s in range(4):
++			var beside: Array = fd.kept._side(b, s)
++			for t in range(RenderTileStore.SPAN + 1):
++				var x: int = [0, t, RenderTileStore.SPAN, t][s] + RenderTileStore.RIM
++				var y: int = [t, 0, t, RenderTileStore.SPAN][s] + RenderTileStore.RIM
++				for o in beside[t]:
++					out.x += 1
++					var la: int = made[b][y * W + x]
++					var lb: int = made[o.z][o.y * W + o.x]
++					if la > 0 and lb > 0:
++						_both.x += 1
++					if h[b][y * W + x] != h[o.z][o.y * W + o.x]:
++						if la > 0 and lb > 0:
++							_both.y += 1
++						if _named < 16:
++							_named += 1
++							print("     apart: face %d block %d, side %d, point %d of 100: %.4f, made there: %s; the other, face %d block %d, point %d %d: %.4f, made there: %s" % [b / (RenderTileField.LEVEL0 * RenderTileField.LEVEL0), b, s, t,
++									h[b][y * W + x], "nothing" if la == 0 else "size %d" % la, o.z / (RenderTileField.LEVEL0 * RenderTileField.LEVEL0), o.z, o.x - RenderTileStore.RIM, o.y - RenderTileStore.RIM, h[o.z][o.y * W + o.x], "nothing" if lb == 0 else "size %d" % lb])
++					out.y += 1 if h[b][y * W + x] != h[o.z][o.y * W + o.x] else 0
++					out.z += 1 if c[b].decode_u32((y * W + x) * 4) != c[o.z].decode_u32((o.y * W + o.x) * 4) else 0
++	return out
++
++
++func _made() -> Dictionary:
++	var out: Dictionary = {}
++	for k in fd._layer:
++		if RenderTileStore.place_of(k) >= 0:
++			out[k] = true
++	return out
++
++
++## The match's camera, and its fighters as they're drawn, `by` units on along the line: the pane takes its own place from them every frame. The match itself stands still.
++func _go(by: float) -> void:
++	var now: PackedFloat64Array = main.host._cur.duplicate()
++	for i in range(S.fighters.size() + 1):
++		now[i * 3] = SimWrap.wrap(now[i * 3] + by)
++	main.host._cur = now
++	main.host._prev = now
++	for k in range(40):
++		_frame()
++
++
++func _near(d: Vector3, dx: float, dz: float) -> Vector3:
++	var t1: Vector3 = (tg._hd - d * tg._hd.dot(d)).normalized()
++	return (d + (t1 * dx + d.cross(t1) * dz) / fd.R).normalized()
++
++
++func _says(r: Array) -> String:
++	return "%d tiles, %d points: %d more than %.2f units from what the tile was made with (%.4f at most%s), %d with another kind of ground or water" % [r[0], r[1], r[2], SAME, r[3], "; " + str(r[5]) if float(r[3]) > SAME else "", r[4]]
++
++
++func _run() -> void:
++	await process_frame
++	main.started = true
++	RenderTileGround.rims = true
++	RenderTileStore.on = not shared
++	main.start_match(4, {"p1": false, "p2": false}, {"planet": planet, "planetSize": size, "intro": "skip", "horde": false})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	for k in range(60):
++		_frame(true)
++	tg = main.pane._tiles
++	fd = tg.field
++	_ok(fd.field_world and (fd.kept != null) == not shared, "planet %d, %s: the planet's own ground, %d wide tiles to a side, %s" % [planet, size, RenderTileField.LEVEL0, "its points kept" if fd.kept != null else "nothing kept"])
++	if fd.kept == null and not shared:
++		_end()
++		return
++	_names()
++	_settle()
++	if not shared:
++		var r: Array = _read()
++		_ok(r[0] > 0 and r[2] == 0 and r[4] == 0, "2. " + _says(r))
++		var e: Vector3i = _edges()
++		_ok(_both.x > 0 and e.y == 0 and e.z == 0, "3. %d places two blocks share, %d of them where both have a made tile: %d with two heights (%d of those), %d with two kinds" % [e.x, _both.x, e.y, _both.y, e.z])
++	var ever: Dictionary = _made()
++	var first: int = ever.size()
++	for p in range(FLIGHT):
++		_go(MOVE)
++		_settle()
++		ever.merge(_made())
++	var now: Dictionary = _made()
++	_ok(ever.size() > first and now.size() == ever.size(), "4. %d places on, %.0f units apart: %d tiles of the two sizes were made, %d before the flight; %d of them are gone" % [FLIGHT, MOVE, ever.size(), first, ever.size() - now.size()])
++	if not shared:
++		_dug()
++	_end()
++
++
++func _dug() -> void:
++	var had: bool = WorldTrench.on()
++	WorldTrench.setOn(true)
++	var mid: Vector3 = tg._pv
++	for k in range(120):
++		var a: Vector3 = _near(mid, 60.0 * float(k), 0.0)
++		var b: Vector3 = _near(mid, 60.0 * float(k + 1), 0.0)
++		WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 80.0, 150.0, S.T, 0)
++	var g := Vector3.ZERO   # where blocks meet, the nearest such place
++	var l0: int = RenderTileField.LEVEL0
++	for f in range(6):
++		for j in range(l0 + 1):
++			for i in range(l0 + 1):
++				var c: Vector3 = RenderTileField.node_dir(f, l0, mini(i, l0 - 1), mini(j, l0 - 1), RenderTileField.CELLS if i == l0 else 0, RenderTileField.CELLS if j == l0 else 0)
++				if c.dot(mid) > g.dot(mid) or g == Vector3.ZERO:
++					g = c
++	var again: int = fd.key_at((g + 0.01 * mid.cross(g).normalized()).normalized(), RenderTileStore.LAST)   # a tile there, to be made anew over what the hit was laid on
++	var had_it: bool = fd._layer.has(again)
++	var gone_at: int = -1
++	var sent0: int = fd.kept.sent
++	var late: int = 0
++	var bad: int = 0
++	var looks: int = 0
++	var most: int = 0
++	for k in range(90):
++		if k == 30:
++			WorldStore.addHeap(S, [g.x, g.y, g.z], 1800.0, 350.0, S.T, 0)   # (a crater's bowl is the vertex stage's, and a trench only the finer sizes carry: neither changes a tile of these two)
++		if k == 60 and fd._layer.has(again):
++			had_it = true
++			gone_at = fd.kept.puts
++			fd._keys[int(fd._layer[again])] = -1
++			fd._layer.erase(again)
++			fd.version += 1
++			tg._walk_v = -1
++		var was: int = fd.kept.sent
++		_frame(true)
++		most = maxi(most, fd.kept.sent - was)
++		late += 0 if fd.kept._due.is_empty() else 1
++		if k % 10 == 0 or (k >= 30 and k < 34):
++			looks += 1
++			var e: Vector3i = _edges()
++			bad += 1 if e.y > 0 or e.z > 0 else 0
++	_ok(fd.kept.sent > sent0 and late == 0 and bad == 0, "5. a trench 7,200 long and a great heap: %d of %d looks had an edge with two heights; in %d of 90 frames something changed hadn't gone to the graphics card; %d blocks went, %d in one frame at most" % [bad, looks, late, fd.kept.sent - sent0, most])
++	_settle()
++	var r: Array = _read()
++	var end: Vector3i = _edges()
++	_ok(r[2] == 0 and r[4] == 0 and end.y == 0 and end.z == 0 and had_it and fd._layer.has(again), "... once it's made (a tile thrown away there: %s, made again: %s, %d put in since): %s; of %d places two blocks share, %d with a made tile in both, %d have two heights (%d of those), %d two kinds" % [
++			had_it, fd._layer.has(again), fd.kept.puts - gone_at, _says(r), end.x, _both.x, end.y, _both.y, end.z])
++	WorldTrench.setOn(had)
++
++
++func _end() -> void:
++	print("TILE STORE: %d check(s) failed" % fails)
++	quit(0 if fails == 0 else 1)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index e17ea036a..27ad5aefe 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319855,6 +319855,54 @@
+         "pointer": "/rims"
+       }
+     },
++    {
++      "id": "render-still-ground-kept-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/kept"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-kept-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/kept": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/kept"
++      }
++    },
++    {
++      "id": "render-still-ground-kept-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/kept": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/kept"
++      }
++    },
+     {
+       "id": "render-streets-laid-required",
+       "schema": "render-streets.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index 82983033b..9e1deee65 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -2,13 +2,14 @@
+   "$schema": "https://json-schema.org/draft/2020-12/schema",
+   "$id": "meridian/render-still-ground",
+   "title": "render.still-ground/1",
+-  "description": "data/render/still-ground.json: Rendering's switches for still ground (render/core/tile_ground.gd, tile_rims.gd; docs/rendering/still-ground-build.md). Policy: closed except keys starting with an underscore.",
++  "description": "data/render/still-ground.json: Rendering's switches for still ground (render/core/tile_ground.gd, tile_rims.gd, tile_store.gd; docs/rendering/still-ground-build.md). Policy: closed except keys starting with an underscore.",
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims"],
++  "required": ["schema", "rims", "kept"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+-    "rims": { "type": "boolean" }
++    "rims": { "type": "boolean" },
++    "kept": { "type": "boolean" }
+   }
+ }
