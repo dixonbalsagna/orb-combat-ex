@@ -102,10 +102,16 @@ vec3 tile_dir(vec3 n, vec3 u, vec3 w, vec2 st) {
 	return normalize(n + u * tan(st.x * 0.7853982) + w * tan(st.y * 0.7853982));
 }
 
-// How deep the marks a tile has dug its node (the ids' fourth channel: RenderTileField._mark_byte).
+// ... the kind alone: the byte's upper three bits are tile_dug's.
+int tile_kind(ivec2 a, int layer) {
+	return int(tile_id(a, layer).r * 255.0 + 0.5) & 31;
+}
+
+// How deep the marks a tile has dug its node (the ids' fourth channel, and the finer rest in the first one's upper bits: RenderTileField.dug_of is its twin).
 float tile_dug(ivec2 a, int layer) {
-	float v = floor(tile_id(a, layer).a * 255.0 + 0.5);
-	return v < 128.0 ? (128.0 - v) * 4.0 : 0.0;
+	vec4 v = floor(tile_id(a, layer) * 255.0 + 0.5);
+	float f = floor(v.r / 32.0);
+	return v.a < 128.0 ? (128.0 - v.a) * 4.0 + (f > 3.0 ? f - 8.0 : f) * 0.5625 : f * 0.28125;
 }
 
 // The most new crater k's level floor may move the ground at v from its middle, u of its radii out (RenderTileField.floor_most is its twin).

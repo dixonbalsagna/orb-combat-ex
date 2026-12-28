@@ -183,7 +183,7 @@ func _take(k: int) -> void:
 	for b in range(TEX):
 		for a in range(TEX):
 			var q: int = b * TEX + a
-			_ks[q] = cs[q * 4]
+			_ks[q] = cs[q * 4] & RenderTileField.KIND_BITS
 			var dug: int = cs[q * 4 + 3]
 			if dug < 128:
 				_hs[q] += float(128 - dug) * RenderTileField.DUG_STEP
@@ -306,7 +306,7 @@ func _mask(k: int) -> int:
 	var cs: PackedByteArray = fd._cs[int(fd._layer[k])]
 	var m: int = 0
 	for q in range(TEX * TEX):
-		m |= 1 << cs[q * 4]
+		m |= 1 << (cs[q * 4] & RenderTileField.KIND_BITS)
 	return m
 
 
@@ -331,9 +331,9 @@ func _border_in(k: int, sea: bool) -> Vector3:
 	for b in range(2, TEX - 3):
 		for a in range(2, TEX - 3):
 			var q: int = b * TEX + a
-			var here: int = cs[q * 4]
-			var right: int = cs[(q + 1) * 4]
-			var on: int = cs[(q + TEX) * 4]
+			var here: int = cs[q * 4] & RenderTileField.KIND_BITS
+			var right: int = cs[(q + 1) * 4] & RenderTileField.KIND_BITS
+			var on: int = cs[(q + TEX) * 4] & RenderTileField.KIND_BITS
 			var off: int = (2 * a - TEX) * (2 * a - TEX) + (2 * b - TEX) * (2 * b - TEX)
 			if off >= least:
 				continue

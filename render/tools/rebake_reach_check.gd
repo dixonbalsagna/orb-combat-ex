@@ -19,6 +19,8 @@ extends SceneTree
 ##    is back in the first frame, and after the re-bake. On the two sizes of tile that hold a groove, at two places it finds from the camera's ground.
 ## 11. a crater on a slanting trench, taken back before its tiles are made, beside an older burn with an older bowl on it that both reach only a corner of its box: what the bowl had left of the burn is as it was, in the
 ##    first frame and after the re-bake. (--short-give: the older grooves are looked for only as far as the crater reaches, and the bowl takes its share of the burn twice: it must fail.)
+## 12. how deep the marks dug a point, as its tile notes it (RenderTileField.dug_of), is less than a third of a unit off, whatever it is, and leaves the kind of ground and the rubble as they are; the shader has the same
+##    sum. A new crater's floor goes by it till its tiles are in. (--coarse-note: in whole steps of 4 units, as until 2026-12-28: it must fail, and with --hills so must the ground's move from the first frame to the tiles)
 ##   (--own-reach: the new mark's own reach alone is read: row 9's first must fail)
 ##   (--short-close: the older grooves are looked for only as far as the trench reaches: every line of row 10 must fail)
 ## With --hills, instead of all these: craters of three sizes along the line where the game starts a match (--planet=, --size=), each on fresh ground. How many, and by how much, have ground in the picture that isn't the
@@ -33,6 +35,7 @@ const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smalle
 const LIPS: Array = ["merged mark", "trench with a lip", "scar with a lip"]   # last of all: with one of them near, a tile's points are read whole (RenderTileField._quick_start), and nothing in the game makes them yet
 const ROUND: float = 0.01
 const ROUND_WET: float = 0.05     # ... and the water's depth, whose level is a planet direction's own
+const NOTE_OFF: float = 0.32      # units: what the note of how deep the marks dug a point may be off (half a DUG_FINE, or what lies past the last of them)
 const READ_SHARE: float = 0.7     # of the marks' boxes, the share of nodes read (36 in 100 in the brawl it was made for)
 
 var main: Node
@@ -54,6 +57,8 @@ func _initialize() -> void:
 		RenderTileField.short_close = true
 	if "--short-give" in OS.get_cmdline_user_args():
 		RenderTileField.short_give = true
+	if "--coarse-note" in OS.get_cmdline_user_args():
+		RenderTileField.fine_note = false
 	if "--loose-floor" in OS.get_cmdline_user_args():
 		RenderTileField.floor_held = false
 	var vpn := SubViewport.new()
@@ -88,7 +93,7 @@ func _country() -> void:
 			var own := PackedByteArray()
 			own.resize(RenderTileField.TEX * RenderTileField.TEX)
 			for q in range(own.size()):
-				own[q] = cs[q * 4]
+				own[q] = cs[q * 4] & RenderTileField.KIND_BITS
 			country[k] = own
 
 
@@ -197,7 +202,7 @@ func _whole(spots: Array, sum: Dictionary) -> void:
 			var near_it: bool = RenderTileField.together and RenderTileField.quick   # (worked out, not read)
 			var wet_was: float = ws[q] if not ws.is_empty() else 0.0
 			var wet_off: bool = absf(wet - wet_was) > ROUND_WET or absi(cs[q * 4 + 1] + 256 * cs[q * 4 + 2] - wq) > 1 if near_it else (wet != wet_was or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8))
-			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] != own[q]:
+			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] & RenderTileField.KIND_BITS != own[q]:
 				bad += 1
 				if sum.where == "" or absf(h - was) > sum.worst:
 					sum.where = "%s: stored %.3f, baked whole %.3f; deepest there: %s" % [_place(int(k), q), was, h, _digs(_point(int(k), q))]
@@ -449,7 +454,7 @@ func _hills() -> void:
 					else:
 						moved = maxf(moved, by)
 						if by > 0.25:
-							named.append([by, "%s, crater %d: from %.3f to %.3f; the tile had %.3f, its older marks dug %.1f there; the match gives %.3f, its marks dug %.3f; %s" % [_place(int(k), q), c, first[k][q][0], hs[q], first[k][q][2],
+							named.append([by, "%s, crater %d: from %.3f to %.3f; the tile had %.3f, its older marks dug %.3f there by its note; the match gives %.3f, its marks dug %.3f; %s" % [_place(int(k), q), c, first[k][q][0], hs[q], first[k][q][2],
 									first[k][q][3], h, float(r[4]) if r.size() > 4 else NAN, _floor_said(floors, _point(int(k), q), first[k][q][2], first[k][q][3])]])
 					lens = maxf(lens, absf(first[k][q][1]))
 			steps.append(off)
@@ -506,15 +511,62 @@ func _round_it(d: Vector3, rad: float) -> Dictionary:
 			if (p - d).length() * fd.R > reach:
 				continue
 			var h: float = (fd._hs[lay] as PackedFloat32Array)[q]
-			var dug: float = RenderTileField.DUG_STEP * float(maxi(128 - (fd._cs[lay] as PackedByteArray)[q * 4 + 3], 0))
+			var dug: float = RenderTileField.dug_of(fd._cs[lay], q)
 			got[q] = [h + fd.floor_lift(p, h, dug, true), fd.floor_lift(p, h, dug, false) - Drawn.floors(tg, p, h, dug), h, dug]
 		if not got.is_empty():
 			out[k] = got
 	return out
 
 
+## Row 12: every depth to the note's end, a hundredth of a unit apart, by itself and over one that was there.
+func _note() -> void:
+	var most: float = 0.0
+	var at: float = 0.0
+	var kinds: int = 0
+	var fourth: int = 0
+	var c := PackedByteArray([0, 7, 9, 255])
+	var fresh := PackedByteArray([0, 7, 9, 255])
+	var last: float = 0.0
+	var deeper: float = 0.0   # the same, dug a little deeper each time (as a groove cut over the tile's own)
+	var less: float = 0.0     # ... and filled a little each time, from the deepest up
+	for e in range(51201):
+		var dug: float = 0.01 * float(e)
+		var kind: int = e % 17
+		fresh[0] = kind | (e % 8) << 5   # (whatever was noted there before)
+		fresh[3] = RenderTileField._mark_byte(0.0, dug)
+		RenderTileField._fine_note(fresh, 0, dug)
+		if absf(RenderTileField.dug_of(fresh, 0) - dug) > most:
+			most = absf(RenderTileField.dug_of(fresh, 0) - dug)
+			at = dug
+		kinds += 1 if fresh[0] & RenderTileField.KIND_BITS != kind or fresh[1] != 7 or fresh[2] != 9 else 0
+		fourth += 1 if fresh[3] != (128 - clampi(int(dug / 4.0 + 0.5), 1, 128) if dug > 2.0 else 255) or RenderTileField.dug_of(fresh, 0) != Drawn.dug(fresh.decode_u32(0)) else 0
+		RenderTileField._dug_deeper(c, 0, dug)
+		deeper = maxf(deeper, absf(RenderTileField.dug_of(c, 0) - dug))
+		last = dug
+	kinds += 1 if c[0] & RenderTileField.KIND_BITS != 0 or c[1] != 7 or c[2] != 9 else 0
+	RenderTileField._dug_deeper(c, 0, 0.5 * last)
+	deeper = maxf(deeper, absf(RenderTileField.dug_of(c, 0) - last))   # (one less deep changes nothing)
+	for e in range(1, 5000):   # (once each: what one filling is off is kept, so they aren't chained)
+		var from: float = 0.1 * float(e)
+		fresh[3] = RenderTileField._mark_byte(0.0, from)
+		RenderTileField._fine_note(fresh, 0, from)
+		RenderTileField._less_dug(fresh, 0, 0.4 * from)
+		less = maxf(less, absf(RenderTileField.dug_of(fresh, 0) - 0.6 * from))
+	var rubble := PackedByteArray([12, 0, 0, RenderTileField._mark_byte(30.0, 1.5)])
+	var had: int = rubble[3]
+	RenderTileField._fine_note(rubble, 0, 1.5)
+	RenderTileField._dug_deeper(rubble, 0, 1.9)
+	_ok(most < NOTE_OFF and deeper < NOTE_OFF and less < 2.0 * NOTE_OFF, "a tile's note of how deep its marks dug a point is %.3f units off at most (at %.2f deep), %.3f when it's dug deeper bit by bit, %.3f when some of it is filled" % [most, at, deeper, less])
+	_ok(kinds == 0 and fourth == 0 and rubble[3] == had and rubble[0] & RenderTileField.KIND_BITS == 12 and RenderTileField.dug_of(PackedByteArray([16, 3, 4, 255]), 0) == 0.0,
+			"... it leaves the kind of ground, the water and the fourth byte as they are (%d and %d of 51,201 not), and the rubble over a shallow one (%d, %d before)" % [kinds, fourth, rubble[3], had])
+	var body: String = FileAccess.get_file_as_string("res://render/shaders/tile_read.gdshaderinc")
+	_ok(body.contains("return v.a < 128.0 ? (128.0 - v.a) * 4.0 + (f > 3.0 ? f - 8.0 : f) * 0.5625 : f * 0.28125;") and body.contains("* 255.0 + 0.5) & 31;") and RenderTileField.DUG_STEP == 4.0
+			and RenderTileField.DUG_FINE == 0.5625 and RenderTileField.DUG_SMALL == 0.28125 and RenderTileField.KIND_BITS == 31, "... and the shader reads it by the same numbers")
+
+
 func _run() -> void:
 	await process_frame
+	_note()
 	RenderTileField.steady_fill = true   # the fill on its work clock: the same bakes whatever else the machine is doing
 	if "--hills" in OS.get_cmdline_user_args():
 		_hills()

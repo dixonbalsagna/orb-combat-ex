@@ -35,6 +35,9 @@ const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' s
 const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
 const STAND_LEFT: float = -6.0 * RenderLook.WS   # dug deeper than this, the ground takes what stood on it
 const DUG_STEP: float = 4.0          # ... or how far the marks dug it, in these units, down from 128 to 0 (docs/rendering/pending/crater-bands): one or the other
+const DUG_FINE: float = 0.5625       # ... and what those steps leave over, up to three of these either way, in the three bits the kind of ground beside it leaves free (_fine_note): 0.32 units off at most, not 2
+const DUG_SMALL: float = 0.28125     # ... or, under half a DUG_STEP, where that byte has the rubble, all the marks dug, in these
+const KIND_BITS: int = 31            # the kind of ground itself (RenderBiomeLook.FINE, a city, a village)
 const OFF_N: int = 1024
 const OFF_REACH: int = 384          # columns kept, either side together: the width of the widest view of a pair
 
@@ -1068,6 +1071,7 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		_job_c[o + 1] = wq & 255
 		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
 		_job_c[o + 3] = _mark_byte(float(r[3]), float(r[4])) if r.size() > 4 else 255   # the rubble's height (RUB_STEP) or what the marks dug (DUG_STEP); 255 none
+		_fine_note(_job_c, q, float(r[4]) if r.size() > 4 else 0.0)
 		if _job_part:
 			_job_read[q] = 1
 			rebake_nodes += 1
@@ -1129,6 +1133,34 @@ static func _mark_byte(rub: float, dug: float) -> int:
 	if RenderSlideHeap.active():
 		return 255 - clampi(int(absf(rub) / RUB_STEP + 0.5), 0, 63) - (64 if rub < 0.0 else 0)
 	return 255 - clampi(int(rub / RUB_STEP + 0.5), 0, 127)
+
+
+## How deep a point's marks dug it, as its bytes c have it (tile_dug in tile_read.gdshaderinc is the twin). A new crater's level floor goes by it until the tile has the crater: it takes the place of what the older marks
+## dug, so what the note is off the ground is off by, till then. In whole DUG_STEPs that was up to 2 units: a step of 2.6 pixels when the tile came (docs/rendering/pending/finer-note).
+static func dug_of(c: PackedByteArray, q: int) -> float:
+	var s: int = c[q * 4 + 3]
+	var f: int = c[q * 4] >> 5
+	return DUG_STEP * float(128 - s) + DUG_FINE * float(f - 8 if f > 3 else f) if s < 128 else DUG_SMALL * float(f)
+
+
+static var fine_note: bool = true   # tests only: false leaves the bits empty, and a depth is noted in whole DUG_STEPs, as until 2026-12-28 (rebake_reach_check --coarse-note)
+
+## ... and the note's finer half, dug deep by the marks, beside the fourth byte the point has by now.
+static func _fine_note(c: PackedByteArray, q: int, dug: float) -> void:
+	var f: int = 0
+	if fine_note and dug > 0.0:
+		var s: int = c[q * 4 + 3]
+		f = clampi(roundi((dug - DUG_STEP * float(128 - s)) / DUG_FINE), -3, 3) & 7 if s < 128 else mini(roundi(dug / DUG_SMALL), 7)
+	c[q * 4] = (c[q * 4] & KIND_BITS) | (f << 5)
+
+
+## A groove that digs a point dug deep goes into its note, if that's deeper than what is noted there.
+static func _dug_deeper(c: PackedByteArray, q: int, dug: float) -> void:
+	if dug <= dug_of(c, q):
+		return
+	if dug > 0.5 * DUG_STEP:
+		c[q * 4 + 3] = _mark_byte(0.0, dug)
+	_fine_note(c, q, dug)
 
 
 ## The heaps' height at a planet direction (WorldStore.rubbleAt: the tallest there, less what a later crater dug); with RenderSlideHeap on, below 0 where a stopped body's gives it, drawn across his trench.
@@ -1695,6 +1727,7 @@ func _close_nodes(k: int, rc: PackedInt32Array, near: PackedInt32Array, h: Packe
 				g[q] = 0.0
 				if c[q * 4 + 3] <= 128:
 					c[q * 4 + 3] = 255
+				_fine_note(c, q, 0.0)
 				any = true
 	if any:
 		_grooves_into(k, rc, near, h, g, c, bare)
@@ -1745,8 +1778,7 @@ func _grooves_into(k: int, rc: PackedInt32Array, near: PackedInt32Array, h: Pack
 					if v < g[q]:
 						h[q] += v - g[q]
 						g[q] = v
-						if v < -0.5 * DUG_STEP:
-							c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
+						_dug_deeper(c, q, -v)
 			continue
 		if int(st[o]) != WorldStore.KIND_CRATER:
 			var at: PackedInt32Array = _reach_rect(k, _reach_ring(a0.normalized(), Vector3(st[o + 4], st[o + 5], st[o + 6]).normalized(), float(st[o + 8])))
@@ -1953,8 +1985,7 @@ func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: 
 			if v < g[q]:
 				h[q] += v - g[q]
 				g[q] = v
-				if v < -0.5 * DUG_STEP:
-					c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
+				_dug_deeper(c, q, -v)
 				any = true
 	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
 	if kept:
@@ -1996,8 +2027,7 @@ func _cut_lay(cut: Array, h: PackedFloat32Array, g: PackedFloat32Array, c: Packe
 		if v < g[q]:
 			h[q] += v - g[q]
 			g[q] = v
-			if v < -0.5 * DUG_STEP:
-				c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
+			_dug_deeper(c, q, -v)
 			any = true
 	spend(at.size() * RenderLook.TILE_STEADY_LAY_US)
 	return any
@@ -2286,8 +2316,7 @@ func _plough_tile(key: int, rc: PackedInt32Array, c: RenderPlough.Slide, s: floa
 			if y < g[q]:
 				h[q] += y - g[q]
 				g[q] = y
-				if y < -0.5 * DUG_STEP:
-					cc[q * 4 + 3] = mini(cc[q * 4 + 3], _mark_byte(0.0, -y))
+				_dug_deeper(cc, q, -y)
 				any = true
 	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
 	if any:
@@ -2443,9 +2472,9 @@ func _draft(k: int, later: bool = false) -> bool:
 				_hide_use(hid[0], hid[1])
 				return false
 			h[p] = y
-			c.encode_u32(p * 4, cs.decode_u32(by * 4) | (0xFF000000 if cs[by * 4 + 3] <= 128 else 0))   # its country and its rubble, not its grooves' depth
-			if g[p] < -0.5 * DUG_STEP:
-				c[p * 4 + 3] = _mark_byte(0.0, -g[p])
+			c.encode_u32(p * 4, (cs.decode_u32(by * 4) & 0xFFFFFF1F) | (0xFF000000 if cs[by * 4 + 3] <= 128 else 0))   # its country and its rubble, not its grooves' depth
+			if g[p] < 0.0:
+				_dug_deeper(c, p, -g[p])
 			if not laid.is_empty():
 				if not heap.is_empty():
 					h[p] -= heap[q] + fa * (heap[q + 1] - heap[q]) + fb * (heap[q + TEX] - heap[q]) if fa + fb <= 1.0 else heap[q + TEX + 1] + (1.0 - fa) * (heap[q + TEX] - heap[q + TEX + 1]) + (1.0 - fb) * (heap[q + 1] - heap[q + TEX + 1])
@@ -2454,6 +2483,7 @@ func _draft(k: int, later: bool = false) -> bool:
 				top[p] = maxf(0.0, -rub)
 				if rub < 0.0 or (c[p * 4 + 3] >= 128 and c[p * 4 + 3] < 192):
 					c[p * 4 + 3] = _mark_byte(minf(rub, 0.0), -g[p])
+					_fine_note(c, p, -g[p])
 			p += 1
 	spend(TEX * TEX * RenderLook.TILE_STEADY_DRAFT_US)
 	_hide_use(hid[0], hid[1])
@@ -2572,7 +2602,7 @@ func _draft_node(d: Vector3, q: int) -> Array:
 	var own: float = all - WorldStore.combine(pp[0], 0.0, 0.0, pp[4])
 	reads += 1
 	var rub: float = _heap_here(d.x, d.y, d.z, _job_earth) if _job_heaps else 0.0
-	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub), _job_c[q * 4], 0.0, rub, maxf(0.0, pp[3] - all), own]
+	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub), _job_c[q * 4] & KIND_BITS, 0.0, rub, maxf(0.0, pp[3] - all), own]
 
 
 ## Tile k came, or its ground changed: the drafts copied from it, or from one wider, are copied again in the frames to come, as the ground there would have changed without them.
@@ -3155,10 +3185,15 @@ func _water_back(rc: PackedInt32Array, g0: PackedFloat32Array, g: PackedFloat32A
 	return dry
 
 
-## A point's own byte (_mark_byte) with `up` less dug by its marks.
+## A point's own note (dug_of) with `up` less dug by its marks.
 static func _less_dug(c: PackedByteArray, q: int, up: float) -> void:
+	var dug: float = dug_of(c, q)
+	if dug <= 0.0:
+		return
+	dug = maxf(0.0, dug - up)
 	if c[q * 4 + 3] < 128:
-		c[q * 4 + 3] = _mark_byte(0.0, maxf(0.0, DUG_STEP * float(128 - c[q * 4 + 3]) - up))
+		c[q * 4 + 3] = _mark_byte(0.0, dug)
+	_fine_note(c, q, dug)
 
 
 ## Is the record at place o one that's cut straight into the tiles?
@@ -3407,13 +3442,13 @@ func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
 ## How deep a layer's marks dug it at point q and the place past it, by the mesh's own triangles (its ids' fourth channel, as the vertex stage reads it: tile_dug).
 func _marks_at(lay: int, q: int, fa: float, fb: float) -> float:
 	var c: PackedByteArray = _cs[lay]
-	var g10: float = float(maxi(128 - c[(q + 1) * 4 + 3], 0))
-	var g01: float = float(maxi(128 - c[(q + TEX) * 4 + 3], 0))
+	var g10: float = dug_of(c, q + 1)
+	var g01: float = dug_of(c, q + TEX)
 	if fa + fb <= 1.0:
-		var g00: float = float(maxi(128 - c[q * 4 + 3], 0))
-		return DUG_STEP * (g00 + fa * (g10 - g00) + fb * (g01 - g00))
-	var g11: float = float(maxi(128 - c[(q + TEX + 1) * 4 + 3], 0))
-	return DUG_STEP * (g11 + (1.0 - fa) * (g01 - g11) + (1.0 - fb) * (g10 - g11))
+		var g00: float = dug_of(c, q)
+		return g00 + fa * (g10 - g00) + fb * (g01 - g00)
+	var g11: float = dug_of(c, q + TEX + 1)
+	return g11 + (1.0 - fa) * (g01 - g11) + (1.0 - fb) * (g10 - g11)
 
 
 ## The records that one of these stands for, and that aren't among them: with it left out, they count.
@@ -4118,6 +4153,7 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 			_job_c[o + 1] = wq & 255
 			_job_c[o + 2] = wq >> 8
 			_job_c[o + 3] = _mark_byte(0.0, maxf(0.0, -mk))
+			_fine_note(_job_c, q, maxf(0.0, -mk))
 			_job_read[q] = 1
 		quick_nodes += did
 		rebake_nodes += did

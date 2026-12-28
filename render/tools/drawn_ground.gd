@@ -110,6 +110,13 @@ static func stored(tf, lay: int, x: int, y: int) -> Array:
 	return [tf._hs[lay][y * 28 + x], tf._cs[lay].decode_u32((y * 28 + x) * 4)]
 
 
+## How deep the marks had dug a point, by its four bytes (tile_read.gdshaderinc tile_dug, line for line: RenderTileField.dug_of).
+static func dug(word: int) -> float:
+	var f: int = word >> 5 & 7
+	var s: int = word >> 24 & 255
+	return 4.0 * float(128 - s) + 0.5625 * float(f - 8 if f > 3 else f) if s < 128 else 0.28125 * float(f)
+
+
 ## One corner of the drawn mesh: [its place on the tile in cells, its height as drawn, that with no foreground rule]. own: the tile's own height, with the new craters' level floors (they're laid on what the tile
 ## has, so on two tiles they may differ), without what the vertex stage lays on every tile alike (laid): where only the step between two tiles is asked.
 static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool = false) -> Array:
@@ -119,7 +126,7 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
 		var at: Array = stored(tf, q[1], int(q[2]), int(q[3]))
 		var hq: float = at[0]
 		if int(q[6]) > RenderTileField.LEVEL0:   # (level 0's tiles take no marks)
-			hq += floors(tg, q[4], hq, 4.0 * float(maxi(128 - (int(at[1]) >> 24 & 255), 0)))
+			hq += floors(tg, q[4], hq, dug(int(at[1])))
 		if own:
 			return [q[0], hq, hq]
 		var yq: float = hq + laid(S, pw, tg, q[4])
@@ -157,7 +164,7 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
 	var d: Vector3 = _dir(n, u, v, sx, sy)
 	if dl > 0.5:   # (level 0's tiles take no marks)
 		var cs: PackedByteArray = tf._cs[lay]
-		var dug := func(i: int, j: int) -> float: return 4.0 * float(maxi(128 - cs[(clampi(j, 0, 27) * 28 + clampi(i, 0, 27)) * 4 + 3], 0))
+		var dug := func(i: int, j: int) -> float: return RenderTileField.dug_of(cs, clampi(j, 0, 27) * 28 + clampi(i, 0, 27))
 		var e00: float = dug.call(i0, j0)
 		var e10: float = dug.call(i0 + 1, j0)
 		var e01: float = dug.call(i0, j0 + 1)

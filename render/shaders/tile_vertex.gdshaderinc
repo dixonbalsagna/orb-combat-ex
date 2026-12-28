@@ -90,7 +90,7 @@ void vertex() {
 		v_grad += bg;
 	}
 	float sl = far_weight(dist);
-	int pid = int(tile_id(ic, layer).r * 255.0 + 0.5);
+	int pid = tile_kind(ic, layer);
 	if (shore > 0.0 && pid == KIND_SEA) {
 		pid = KIND_SAND;   // the far land mixes its corners' colours over a triangle: a corner of sea floor hands over the sand's, or its own ran up the beach. Where it lies deep the fragment takes its own back
 	}
