@@ -1,0 +1,77 @@
+diff --git a/sim/director/tools/struggle_burst_check.gd b/sim/director/tools/struggle_burst_check.gd
+index 33e524f3aba2ef57939e67e07514dca4b00c5154..713b39e70da38bfdc68046ef949818d31b8cbdd3 100644
+--- a/sim/director/tools/struggle_burst_check.gd
++++ b/sim/director/tools/struggle_burst_check.gd
+@@ -5,7 +5,8 @@ extends SceneTree
+ ##     4 body heights, further than the winner, and further the nearer the point is to him;
+ ##   won: the winner is never launched, faces him, and is free on that tick; X pressed in the blow's freeze is a chase on the first tick after it;
+ ##   even: both are launched, and as far as each other;
+-##   low: one on the ground under the other, the point over him, still goes across, and isn't driven into the ground where he stands;
++##   low: one on the ground under the other, the point over him, still goes across, and isn't driven into the ground where he stands. On open ground the row finds
++##     for itself: in Orb's state a body stops at a house;
+ ##   finisher: won against a fighter who is open on the brink, it still starts the winner's finisher, and the finisher plays to its end;
+ ##   crater: with World's meeting crater on as well, one blast and never two;
+ ##   same: with it on or off, the same struggles have the same winners at the same price, and off nobody is thrown;
+@@ -28,13 +29,16 @@ func _ok(c: bool, what: String) -> void:
+ 
+ ## Two fighters dx body heights apart (D above A by dy), `up` over the ground, in a struggle that is made to end on time with the point at `mid`.
+ ## Returns what the ending did and where they were 45 ticks on. press: the winner presses X on the tick after it.
+-func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press: bool = false, brink: bool = false) -> Dictionary:
++func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press: bool = false, brink: bool = false, open: bool = false) -> Dictionary:
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true], "horde": false})
+ 	var A = S.fighters[0]
+ 	var D = S.fighters[1]
+ 	for _k in range(5):
+ 		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	var place: float = _open(S, A.x) if open else 0.0
++	if open and place >= 0.0:
++		A.x = place
+ 	D.x = SimWrap.wrap(A.x + dx * BH)
+ 	var g: float = maxf(WorldTerrain.groundY(S, A.x, A.z), WorldTerrain.groundY(S, D.x, D.z))
+ 	A.y = g + up * BH
+@@ -64,7 +68,7 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
+ 		SimWounds.updateStages(S, L)
+ 		L.brinkOpen = true
+ 		L.brinkEx = -5
+-	var r := {"tick": -1, "blast": -1, "late": 0, "how": "", "source": "", "go": [0.0, 0.0], "launched": [false, false], "free": -1, "face": 0.0, "cool": -1.0, "acts": -1, "fires": 0, "fin": false, "ended": false, "frozen": 0, "leave": [], "path": []}
++	var r := {"tick": -1, "blast": -1, "late": 0, "how": "", "source": "", "go": [0.0, 0.0], "launched": [false, false], "free": -1, "face": 0.0, "cool": -1.0, "acts": -1, "fires": 0, "fin": false, "ended": false, "frozen": 0, "leave": [], "path": [], "place": place}
+ 	S.out.fx.clear()
+ 	var p0: Array = []
+ 	var owed: bool = press   # the winner's X, held over the freeze as the game's own input does (it goes on a tick the match runs)
+@@ -192,15 +196,32 @@ func _even(nm: String, band: float) -> void:
+ 	_ok(bad.is_empty(), "%s, even: both are launched, as far as each other (%.1f and %.1f body heights; wrong: %s)" % [nm, float(far[0]), float(far[1]), str(bad)])
+ 
+ 
++## The nearest place to x0 with 20 body heights of dry, near level ground each way and no house standing on it, whatever the planet: -1.0 when there is none.
++func _open(S: SimState, x0: float) -> float:
++	for i in range(int(SimConst.W / 150.0)):
++		var x: float = SimWrap.wrap(x0 + (1.0 if i % 2 == 0 else -1.0) * float((i + 1) / 2) * 150.0)
++		var g: float = WorldTerrain.groundY(S, x)
++		var good: bool = true
++		for k in range(-40, 41):
++			var at: float = SimWrap.wrap(x + float(k) * 0.5 * BH)
++			var h: float = WorldTerrain.groundY(S, at)
++			if absf(h - g) > 0.75 * BH or WorldWater.surfaceAt(S, at) >= h:
++				good = false
++				break
++		if good and not WorldStructures.near(S, x, 22.0 * BH).any(func(bi): return S.buildings[bi].alive and absf(SimWrap.sdx(x, S.buildings[bi].x)) < 22.0 * BH):
++			return x
++	return -1.0
++
++
+ ## One above the other, or the loser low: he goes across, not into the ground under him.
+ func _low(nm: String) -> void:
+ 	var bad: Array = []
+ 	var says: Array = []
+ 	for c in [[0.3, 0.0, 12.0, 0.0], [0.3, 6.0, 12.0, 0.0], [0.3, 0.7, 9.0, 1.0], [0.7, 0.0, -12.0, 14.0], [0.3, 12.0, 0.0, 0.0]]:
+-		var r: Dictionary = _end(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
++		var r: Dictionary = _end(float(c[0]), float(c[1]), float(c[2]), float(c[3]), 1.0, false, false, true)
+ 		says.append("%.1f" % float(r.side))
+-		if float(r.side) < 3.5 or not bool(r.launched[1 - int(r.win)]):
+-			bad.append([c, r.side, r.go, r.launched])
++		if float(r.place) < 0.0 or float(r.side) < 3.5 or not bool(r.launched[1 - int(r.win)]):
++			bad.append([c, r.side, r.go, r.launched, r.place])
+ 	_ok(bad.is_empty(), "%s, low: under or over the other, or standing on the ground, the loser still goes across (%s body heights; wrong: %s)" % [nm, ", ".join(says), str(bad)])
+ 
+ 

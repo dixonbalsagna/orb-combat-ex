@@ -1,0 +1,24 @@
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 370de1a72..752657785 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1094,6 +1094,19 @@
+       "path": ["beamStruggle", "burst", "enabled"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "struggle_crater",
++      "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
++      "owner": "World (docs/world/struggle-meet.md); Encounter's call in sim/director/beam.gd; Combat (docs/combat/pending/struggle-crater-row)",
++      "file": "data/biomes/craters.json",
++      "path": ["struggleMeet", "enabled"],
++      "from": false,
++      "to": true,
++      "more": [
++        { "file": "data/director/interrupts.json", "path": ["beamStruggle", "endEvent"], "from": false, "to": true }
++      ],
++      "needs": ["struggle_burst"]
+     }
+   ]
+ }

@@ -1,0 +1,137 @@
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+index 66534a558a7d2f63920e5745fda0a2b92940402c..ebd7ffb062f616fe273d85466e443b95955b235b 100644
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -651,6 +651,7 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 	var beam: float = 260.0 * sigDamageMul()
+ 	var slip: bool = st.letGo != ""
+ 	var burst: bool = burstOn()   # on time, the point goes off and throws them (below)
++	var under: Array = [WorldWater.floorAt(S, A.x), WorldWater.floorAt(S, D.x)] if burst else [0.0, 0.0]   # the ground under each before the blast digs: how low he is, for the way he's thrown
+ 	var res: Dictionary = {"on": false}   # World's meeting point (docs/world/struggle-meet.md): the wave and the crater, once, for any ending, before what the ending does
+ 	var ev: Dictionary = {}
+ 	if WorldStruggleMeet.on():
+@@ -709,8 +710,8 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 			SimDamage.hit(S, ex, A, D, beam * share, {"ignoreStance": true, "stop": stop, "shake": 18.0, "big": true})
+ 		if S.game.ko == null:
+ 			if burst:
+-				_fling(S, D, A, 0.0)
+-				_fling(S, A, D, 0.0)
++				_fling(S, D, A, 0.0, float(under[0]))
++				_fling(S, A, D, 0.0, float(under[1]))
+ 			else:
+ 				DirLaunch.knockBack(S, D, A)
+ 				DirLaunch.knockBack(S, A, D)
+@@ -730,10 +731,10 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 		var lead: float = SimDetMath.pow(clampf((absf(mid - 0.5) - float(bs.drawBand)) / maxf(0.001, 0.5 - float(bs.drawBand)), 0.0, 1.0), float(bs.burst.curve)) if burst else 0.0
+ 		if S.game.ko == null:
+ 			if burst:
+-				_fling(S, Wn2, Ls2, lead)
++				_fling(S, Wn2, Ls2, lead, float(under[0 if Ls2 == A else 1]))
+ 			DirExchange.decisive(S, ex, Wn2, Ls2, "beam_clash")
+ 		if burst and S.game.ko == null and not DirExchange.finisherPlanned(ex):
+-			_slideBack(S, Wn2, Ls2, lead)
++			_slideBack(S, Wn2, Ls2, lead, float(under[0 if Wn2 == A else 1]))
+ 	if burst and not slip and mid > 0.0 and mid < 1.0 and S.game.ko == null:
+ 		st["burst"] = true   # no pause after it (DirBeamPlay.onEnd)
+ 		return   # the burst is the end: with nothing left to play the exchange closes on this tick, and the winner can act at once
+@@ -810,9 +811,10 @@ static func _pointBlast(S: SimState, A, D, mid: float, digs: bool = true) -> voi
+ 
+ 
+ ## f's way off the point: along the beams' line, away from his rival o, turned toward level. up and down are the most it may climb or fall for a
+-## unit of travel, and under lowBh from the ground it climbs at least lowUp, so nobody is driven into the ground under him. One above the
++## unit of travel, and under lowBh from the ground it climbs at least lowUp, so nobody is driven into the ground under him: `under`, the ground
++## there before the blast dug, for the hole it makes is no height of his. One above the
+ ## other, the two part left and right: whoever has the lower slot goes the way he has his back to.
+-static func _offPoint(S: SimState, f, o) -> Array:
++static func _offPoint(S: SimState, f, o, under: float) -> Array:
+ 	var g: Dictionary = _bs().burst.way
+ 	var dx: float = SimWrap.sdx(o.x, f.x)
+ 	var dy: float = f.y - o.y
+@@ -821,20 +823,20 @@ static func _offPoint(S: SimState, f, o) -> Array:
+ 		var first = f if S.fighters.find(f) < S.fighters.find(o) else o
+ 		s = -first.face if first == f else first.face
+ 	var uy: float = clampf(dy / SimDamage.jor(SimDetMath.hypot(dx, dy), 1.0), -float(g.down), float(g.up))
+-	if f.y - WorldWater.floorAt(S, f.x) < float(g.lowBh) * DirInterrupt.BH:
++	if f.y - under < float(g.lowBh) * DirInterrupt.BH:
+ 		uy = maxf(uy, float(g.lowUp))
+ 	return [s * sqrt(1.0 - uy * uy), uy]
+ 
+ 
+-static func _fling(S: SimState, by, f, lead: float) -> void:
++static func _fling(S: SimState, by, f, lead: float, under: float) -> void:
+ 	var th: Dictionary = _bs().burst["throw"]
+-	var w: Array = _offPoint(S, f, by)
++	var w: Array = _offPoint(S, f, by, under)
+ 	DirLaunch.doLaunch(S, by, f, {"ux": w[0], "uy": w[1]}, SimPower.sendForce(S, by, 2600.0, "beam.struggleWon") * SimMathx.jlerp(float(th.tie), float(th.near), lead), false)   # not a set piece: he brakes and is chased as from any launch
+ 
+ 
+-static func _slideBack(S: SimState, W, L, lead: float) -> void:
++static func _slideBack(S: SimState, W, L, lead: float, under: float) -> void:
+ 	var sl: Dictionary = _bs().burst.slide
+-	var w: Array = _offPoint(S, W, L)
++	var w: Array = _offPoint(S, W, L, under)
+ 	SimWell.sent(W)   # no draw until his own next input
+ 	W.vx = SimMathx.jsign(w[0]) * SimMathx.jlerp(float(sl.tie), float(sl.near), lead)
+ 	W.vy = 0.0
+diff --git a/sim/director/tools/struggle_burst_check.gd b/sim/director/tools/struggle_burst_check.gd
+index 713b39e70da38bfdc68046ef949818d31b8cbdd3..375227ba2480e50665e32cad9c739d38a894cf25 100644
+--- a/sim/director/tools/struggle_burst_check.gd
++++ b/sim/director/tools/struggle_burst_check.gd
+@@ -6,7 +6,7 @@ extends SceneTree
+ ##   won: the winner is never launched, faces him, and is free on that tick; X pressed in the blow's freeze is a chase on the first tick after it;
+ ##   even: both are launched, and as far as each other;
+ ##   low: one on the ground under the other, the point over him, still goes across, and isn't driven into the ground where he stands. On open ground the row finds
+-##     for itself: in Orb's state a body stops at a house;
++##     for itself: in Orb's state a body stops at a house. How low he is counts from the ground as it was, not from the bottom of the blast's own hole;
+ ##   finisher: won against a fighter who is open on the brink, it still starts the winner's finisher, and the finisher plays to its end;
+ ##   crater: with World's meeting crater on as well, one blast and never two;
+ ##   same: with it on or off, the same struggles have the same winners at the same price, and off nobody is thrown;
+@@ -68,7 +68,7 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
+ 		SimWounds.updateStages(S, L)
+ 		L.brinkOpen = true
+ 		L.brinkEx = -5
+-	var r := {"tick": -1, "blast": -1, "late": 0, "how": "", "source": "", "go": [0.0, 0.0], "launched": [false, false], "free": -1, "face": 0.0, "cool": -1.0, "acts": -1, "fires": 0, "fin": false, "ended": false, "frozen": 0, "leave": [], "path": [], "place": place}
++	var r := {"tick": -1, "blast": -1, "late": 0, "how": "", "source": "", "go": [0.0, 0.0], "launched": [false, false], "free": -1, "face": 0.0, "cool": -1.0, "acts": -1, "fires": 0, "fin": false, "ended": false, "frozen": 0, "leave": [], "path": [], "place": place, "sank": 0.0}
+ 	S.out.fx.clear()
+ 	var p0: Array = []
+ 	var owed: bool = press   # the winner's X, held over the freeze as the game's own input does (it goes on a tick the match runs)
+@@ -79,6 +79,7 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
+ 			i.light = true
+ 			i.lightHeld = true
+ 		p0 = [[A.x, A.y], [D.x, D.y]] if int(r.tick) < 0 else p0
++		var bed: float = WorldTerrain.groundY(S, L.x)
+ 		var live: bool = SimCore.step(S, [i, SimIntent.new()] if W == A else [SimIntent.new(), i])
+ 		if live and int(r.tick) >= 0:
+ 			ran += 1
+@@ -99,6 +100,7 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
+ 			r.blast = S.tick
+ 		if int(r.tick) == S.tick:
+ 			r.leave = [A.vx, A.vy, D.vx, D.vy]
++			r.sank = (bed - WorldTerrain.groundY(S, L.x)) / BH   # the hole under the loser, before he has moved
+ 			r.launched = [A.state == "launched", D.state == "launched"]
+ 			r.face = W.face * SimMathx.jsign(SimWrap.sdx(W.x, L.x))
+ 			r.cool = S.dirS.cool
+@@ -223,6 +225,23 @@ func _low(nm: String) -> void:
+ 		if float(r.place) < 0.0 or float(r.side) < 3.5 or not bool(r.launched[1 - int(r.win)]):
+ 			bad.append([c, r.side, r.go, r.launched, r.place])
+ 	_ok(bad.is_empty(), "%s, low: under or over the other, or standing on the ground, the loser still goes across (%s body heights; wrong: %s)" % [nm, ", ".join(says), str(bad)])
++	# the blast's own hole: under lowBh over the ground as it was he goes up and across, whatever is dug under him, by World's crater or by the old blast
++	var was = WorldStruggleMeet.block().get("enabled", false)
++	var low: Array = []
++	var down: Array = []
++	var dug: Array = [0.0, 0.0]
++	var bhs: float = float(DirBeam._bs().burst.way.lowBh)
++	var climb := func(r: Dictionary) -> float: return snappedf(rad_to_deg(WorldPlanet.atan2f(float(r.leave[3]), absf(float(r.leave[2])))), 0.1)
++	for on in [false, true]:
++		WorldStruggleMeet.block()["enabled"] = on
++		for h in [bhs - 0.1, bhs - 0.4]:
++			var r: Dictionary = _end(0.7, 0.0, -12.0, 12.0 + h, 3.0, false, false, true)
++			dug[int(on)] = maxf(float(dug[int(on)]), float(r.sank) - (bhs - h))
++			low.append(climb.call(r))
++		down.append(climb.call(_end(0.7, 0.0, -12.0, 12.0 + bhs + 0.5, 3.0, false, false, true)))
++	WorldStruggleMeet.block()["enabled"] = was
++	_ok(low.min() > 0.0 and float(dug[1]) > 0.0, "%s, low, the hole: just under %.0f body heights he leaves upward, %s degrees without World's crater and with it, though the hole puts him over that height (by %.2f and %.2f)" % [nm, bhs, str(low), float(dug[0]), float(dug[1])])
++	_ok(down.max() < 0.0, "%s, low, the control: half a body height over that he leaves the other way, a little down (%s)" % [nm, str(down)])
+ 
+ 
+ func _finisher() -> void:
