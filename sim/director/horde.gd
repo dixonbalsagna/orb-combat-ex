@@ -794,11 +794,17 @@ static func willSlam(S: SimState, A) -> bool:
 ## The piece seat A's blow in hand drew at its press (Animation's: the one to play, and the one the picker's record holds); "" for none (a blow at
 ## a body that isn't broken plays the brawl's own pieces).
 static func pressPiece(S: SimState, A) -> String:
-	var v: int = _tg(A, T_PP) - 1
-	if not S.jugOn or v < 0:
+	return pieceBy(A, _tg(A, T_PP)) if S.jugOn else ""
+
+
+## The piece a T_PP number names, for seat A's fighter; "" for none.
+static func pieceBy(A, pp: int) -> String:
+	if pp <= 0:
 		return ""
-	var list = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(A), {}).get(PIECE_POOLS[v & 7])
-	return String(list[v >> 3].id) if list is Array and (v >> 3) < (list as Array).size() else ""
+	var v: int = pp - 1
+	var list = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(A), {}).get(PIECE_POOLS[(v & 7) + 8 * (v >> 10)])
+	var q: int = (v >> 3) & 127
+	return String(list[q].id) if list is Array and q < (list as Array).size() else ""
 
 
 ## A broken body lying on the ground: the core's GROUND, or a launched break that landed before anyone caught it.
@@ -863,17 +869,22 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 	var hx: float = SimMathx.jsign(SimWrap.sdx(A.x, M.x)) if SimWrap.sdx(A.x, M.x) != 0.0 else SimMathx.jsign(A.face)
 	var rise: float = 0.0
 	var rising: bool = kd - 1 == SimStrikeRead.UP   # a rising blow (s05): an up strike, or the planner's uppercut; a plain send's arc isn't one
-	if w >= 3:
+	var asked: int = DirFinish.breakWay(S, A, lvl) if w >= 3 and cause == "blow" else 0   # where a charged blow's stick pointed (finish.breakAim); 0, the planner
+	if asked == DirFinish.SPIKE:
+		M.hd.phase = 6   # straight down: broken where it is, and slammed once it's in its flight slot (below)
+		M.rush = null
+		SimJuggle.send(S, M, 0.0, 0.0, 0.0, {"by": A})
+	elif w >= 3:
 		M.hd.phase = 6   # (as a heavy fall: the planner's launch)
 		M.rush = null
-		var sent: Dictionary = _send(S, A, M, _launchShare(lvl), lvl)   # Combat's plannerShare: a heavy's half, by level up to the whole
+		var sent: Dictionary = DirFinish.sendBroken(S, A, M, lvl) if asked != 0 else _send(S, A, M, _launchShare(lvl), lvl)   # Combat's plannerShare: a heavy's half, by level up to the whole
 		if S.jugOn:
 			var piece: bool = setPieces().has(String(sent.get("name", ""))) and not setPieceBlind   # rulings-2026-12-21 section 2: a set piece until it arrives
 			_ts(M, T_JSP, (M.flightHits + 1) if piece else 0)
 			_ts(M, T_JSR, (int(sent.brunt.b) + 1) if piece and bool(sent.get("roof", false)) and sent.has("brunt") else 0)
 		if A.hd != null and A.hd.kind == 0:
 			DirSwing.atFell(S, A, M, sent)   # the tips, as a heavy fall's
-		rising = rising or String(sent.get("name", "")) == "UPPERCUT"
+		rising = rising or String(sent.get("name", "")) == "UPPERCUT" or bool(sent.get("rising", false))
 	else:
 		var v: PackedFloat64Array
 		if along.size() == 2:
@@ -911,6 +922,10 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 	be.attacker = float(s)   # the player whose blow broke it (UI's hint)
 	be.cause = cause   # what broke it (Camera's partner inset): "blow", "beam", "signature" (a beam at its top stage) or "shot". A cue's own fields only: not hashed
 	be.stage = maxi(0, lvl) if cause == "blow" else stage   # a blow's charge level (0 a tap, 1 to 3), a beam's stage
+	if asked == DirFinish.SPIKE:
+		DirFinish.clear(A)
+		_ts(A, DirFinish.F_ASK, 0)
+		_claimSlam(S, A, B, w, lvl)   # the spike: a slam, final, and paid as one
 
 
 ## A seat's blow (or shot) lands on a broken body it can reach: on the ground, a hop into a fresh juggle (the ground window); in the air, the
@@ -1101,7 +1116,14 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
 		_ts(M, T_JOK, 1)
 	elif _tg(M, T_JC) == s + 1:
 		_ts(M, T_JC, 0)   # this seat's old claim (its slam's blow was spoiled, and a kept press is thrown now): this press doesn't slam, so it goes
-	var id: String = jugPiece(S, A, M, PIECE_POOLS[code], chargeOn() and _tg(A, T_CL) >= 2)   # (a charged blow, section 5: Animation's charged slam piece)
+	var id: String = ""
+	if slam and DirFinish.ownLast(S):   # section 2a: never the strike of this player's own last finish
+		var lc: int = DirFinish.lastPool(A, M)
+		id = DirFinish.lastStrike(S, A, PIECE_POOLS[lc])
+		if id != "":
+			code = lc
+	if id == "":
+		id = jugPiece(S, A, M, PIECE_POOLS[code], chargeOn() and _tg(A, T_CL) >= 2)   # (a charged blow, section 5: Animation's charged slam piece)
 	var list = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(A), {}).get(PIECE_POOLS[code])
 	var idx: int = -1
 	if list is Array:
@@ -1109,7 +1131,7 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
 			if String(list[q].id) == id:
 				idx = q
 				break
-	_ts(A, T_PP, 1 + code + 8 * idx if idx >= 0 else 0)
+	_ts(A, T_PP, 1 + (code & 7) + 8 * idx + 1024 * (code >> 3) if idx >= 0 else 0)
 	return slam
 
 
@@ -1587,6 +1609,7 @@ static func _throwAt(S: SimState, A, w: int, k: int, pf: int = -1, pl: int = -1)
 	A.hd.w = w
 	var slam: bool = _pressJug(S, A, M, w)
 	var fin: String = DirFinish.pressWay(S, A) if slam else ""
+	DirFinish.pressBreak(S, A, M, w, _tg(A, T_CL) - 1 if chargeOn() else -1)   # section 2a: where a charged blow sends a body it breaks (finish.breakAim)
 	if fin != "" and w >= 3 and _tg(A, T_KDIR) == 0:
 		DirFinish.quicken(S, A, _heldFor if _releasing else 0, fl)   # section 2a: a finishing B lands sooner
 	SimFx.cue(S, A, "horde_blow", "start", "slam" if slam and fin in ["", "spike", "downAway"] else String(M.keys))   # (section 2: Animation's piece is the one drawn at the press, and a "slam" is kept)
@@ -1716,7 +1739,7 @@ const T_JOK: int = 48    # ... 1 while a blow can reach it (kept each tick)
 const T_JA: int = 49     # ... the seat whose blow last met it, plus 1 (UI's hint; down's energy)
 const T_JC: int = 50     # ... its slam's claim: the seat whose press said "slam", plus 1; 0 none (the press is kept: _claimTick)
 const T_JCT: int = 51    # ... the claim's tick plus 1
-const T_PP: int = 52     # on a seat: the piece its blow in hand drew at the press, 1 + pool + 8 x its index (pressPiece); 0 none
+const T_PP: int = 52     # on a seat: the piece its blow in hand drew at the press, 1 + pool's low three bits + 8 x its index + 1024 x the pool's rest (pieceBy); 0 none
 const T_JB: int = 53     # on a seat: the broken body its blow in hand was pressed at, plus 1 (the blow keeps it, as a kept target's does); 0 none
 const T_JN: int = 54
 const T_CH: int = 54     # on a seat (section 5, charge.enabled): its hold's start, the live tick plus 1; 0 none
@@ -1743,7 +1766,7 @@ const T_HD: int = 98     # ... 1 from that tick to its next send, 2 once it has 
 const T_HR: int = 99     # ... on the chaser: 1 while it rides with the body, then one more each tick it comes down beside it; 0 neither; -1 closing in since they fell
 const T_HX: int = 100     # ... on the chaser, with ride.waitAtStop: where the body will stop, its strip x in whole units, plus 1; 0 not read yet
 const T_BS: int = 101    # (DirBlast, a fight's) on a body in a skid: its launchN plus 1, from the first touch until it has control; 0 none. Sized only with blast.barrage.notInSkid on
-const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down", "brawl.finish.up", "brawl.finish.across", "brawl.finish.turned"]   # (the last three: section 2a's, DirFinish.pool)
+const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down", "brawl.finish.up", "brawl.finish.across", "brawl.finish.turned", "brawl.last.up", "brawl.last.across", "brawl.last.down", "brawl.last.past"]   # (from the fifth: section 2a's, DirFinish.pool; the last four DirFinish.lastPool)
 const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
 
 static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
@@ -2725,6 +2748,7 @@ static func _land(S: SimState, A) -> void:
 		if _tg(M, T_JC) == S.fighters.find(A) + 1:
 			if DirFinish.on(S):
 				S.out.fx[S.out.fx.size() - 1].n = DirFinish.holdFor(DirFinish.row(w, _tg(A, T_KDIR), lvl))   # section 2a: the ticks both hold still at this blow
+			DirFinish.struck(S, A, pieceBy(A, pp))   # (finish.ownLast: the player's own memory)
 			_claimSlam(S, A, M, w, lvl)   # its press said "slam": it's kept, in the air or where it lies
 		else:
 			_jugHit(S, A, M, w, _tg(A, T_KDIR), pp != 0, true)
@@ -2744,6 +2768,8 @@ static func _land(S: SimState, A) -> void:
 		if M.hd.worth <= 0.0:
 			felled = true
 			if S.jugOn:
+				if DirFinish.breakWay(S, A, lvl) == DirFinish.SPIKE:
+					S.out.fx[S.out.fx.size() - 1].n = DirFinish.holdFor(DirFinish.row(w, _tg(A, T_KDIR), lvl))   # (finish.breakAim: a break that's the spike holds both still, as the spike does)
 				_break(S, A, M, w, _tg(A, T_KDIR), lvl)   # section 2: spent, it breaks open
 			else:
 				_fell(S, A, M, w)

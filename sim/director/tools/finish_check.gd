@@ -25,7 +25,7 @@ func _init() -> void:
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
+	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["own", _ownRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -348,7 +348,7 @@ func _ways() -> void:
 				runs += 1
 				var want: Array = [w[0]]
 				if w[0] == "toward":
-					want = ["across", "into"] if how[0] == "S" else ["across", "downAway", "into"]
+					want = ["across", "into"] if how[0] == "S" or String(DirFinish.cfg().toward) == "across" else ["across", "downAway", "into"]
 				elif w[0] == "downAway":
 					want = ["downAway", "into"]
 				var key: String = "%s %s" % ["left" if how[0] == "B" else "right", w[0]]
@@ -503,7 +503,8 @@ func _goes() -> void:
 		DirHorde._ts(M, DirHorde.T_JH, int(DirHorde._jc().capBlows))
 		var r2: Dictionary = _blow(S2, soil, 3.0, how, 0, 1.0 if how != "S" else 0.0, 0.0 if how != "S" else 1.0, 0)
 		c.append([how, r2.way, SimDetMath.hypot(float(r2.vx), float(r2.vy) + 16.7)])
-	_ok(c[0][1] in ["across", "downAway", "into"] and c[1][1] in ["across", "downAway", "into"] and c[2][1] == "up", "past the cap X and Y toward, and a flick up, finish: %s" % str(c))
+	var level: Array = ["across", "into"] if String(DirFinish.cfg().toward) == "across" else ["across", "downAway", "into"]
+	_ok(c[0][1] in level and c[1][1] in level and c[2][1] == "up", "past the cap X and Y toward, and a flick up, finish: %s" % str(c))
 
 
 ## Plain B many times over, the stick at rest and toward: how often each way, the same way running, never straight down, never up toward.
@@ -677,6 +678,253 @@ func _pastRow() -> void:
 		falls.append([int(p.way), signf(float(p.plan.ux)), float(p.plan.uy) < -0.6])
 	_ok(falls == [[DirFinish.PAST, -1.0, false], [DirFinish.DOWN_AWAY, 1.0, true], [DirFinish.ACROSS, 1.0, false]], "a building gone by the blow: past stays past, down and away stays down and away, and no kept way is across %s" % str(falls))
 	c["sendBack"] = was
+
+
+## A whole body, one blow from breaking, `h` over the ground at x and 1.2 body heights ahead of seat 0, which charges a blow at it: "B" or "S" (the right
+## stick), let go at level lvl, the stick at (sx, sy) from the press on. The broken one of the scene is gone. Until it breaks, `after` ticks more.
+func _charged(x: float, h: float, face: float, tier: float, seed_: int, how: String, lvl: int, sx: float, sy: float, after: int = 2, rewind: bool = false) -> Dictionary:
+	var S := _scene(x, h, face, tier, false, seed_)
+	DirHorde._away(S, _body(S), "check")
+	S.horde.up = 99
+	S.horde.over = 0
+	var A = S.fighters[0]
+	var o: int = _other(S, 1.2 * face)
+	var M = S.fighters[o]
+	M.hd.worth = 1.0
+	M.x = x
+	M.y = SimJuggle._surface(S, x, 1.0e6, 0.0) + h * BH
+	S.horde.mark[0] = o
+	DirHorde._ts(A, DirHorde.T_ON, 1)
+	_drain(S)
+	var r: Dictionary = {"at": -1, "vx": 0.0, "vy": 0.0, "plan": "", "slam": false, "down": false, "ok": 0, "bonus": 0.0, "deg": 0.0, "lvl": -1, "rose": 0}
+	var hold: int = int(TICKS[lvl])
+	var y: float = M.y
+	for t in range(hold + 90 + after):
+		var i := SimIntent.new()
+		if r.at < 0:
+			A.ki = 100.0
+			if how == "B":
+				i.sig = t == 0
+				i.sigHeld = t < hold
+				i.mx = sx if t <= hold else 0.0
+				i.my = sy if t <= hold else 0.0
+			else:
+				i.rsStart = t == 0
+				i.rsHeld = t < hold
+				i.rsRelease = t == hold
+				i.rsDir = SimStrikeRead.quadrant(sx, sy)
+				i.rsAim = SimStrikeRead.sector(sx, sy) if t <= hold else 0
+				i.rsLevel = lvl
+			M.x = x
+			M.y = y
+			M.vx = 0.0
+			M.vy = 0.0
+			if A.hd.at == 0:
+				A.x = SimWrap.wrap(x - face * 1.2 * BH)
+				A.y = maxf(y, SimFighter.floorFor(S, A, A.x, 0.0))
+				A.vx = 0.0
+				A.vy = 0.0
+		A.hp = A.maxhp
+		if rewind and r.at < 0 and A.hd.at != 0:
+			NetSnapshot.restore(S, NetSnapshot.take(S))
+			A = S.fighters[0]
+			M = S.fighters[o]
+		SimCore.step(S, [i, null, null, null, null])
+		for e in _drain(S):
+			if e.type == "launch_plan" and r.at < 0:
+				r.plan = String(e.chosen)
+			if e.type != "cue":
+				continue
+			match String(e.kind):
+				"horde_break":
+					r.at = t
+					r.lvl = int(e.stage)
+				"juggle_slam":
+					r.slam = true
+				"horde_fall":
+					r.down = r.down or String(e.text) == "down"
+		var k: int = _body(S)
+		if r.at == t and k >= 0:
+			var B = S.fighters[k]
+			r.vx = B.vx
+			r.vy = B.vy
+			r.rose = DirHorde._tg(B, DirHorde.T_JR)
+			r.deg = rad_to_deg(atan2(float(r.vy) + 1000.0 / 60.0, float(r.vx) / WorldSlide.launchTravel(1.0, 0.0)))
+		if r.at >= 0 and k >= 0 and DirHorde.jugOk(S.fighters[k]):
+			r.ok += 1
+		if r.at >= 0 and t >= int(r.at) + after:
+			break
+	return r
+
+
+## Section 2a, "Where you point, they go" (27 December; finish.breakAim): a charged blow that breaks a body sends it where the stick points, from level 1 up, and
+## the body can be caught as after any break; straight down is the spike. At rest, and for a tap of B, nothing changes.
+func _pointRow() -> void:
+	var c: Dictionary = DirFinish.cfg()
+	var was: Array = [c.get("breakAim", false), c.get("sendBack", false)]
+	c["sendBack"] = false
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var bad: Array = []
+	var n: int = 0
+	var off: int = 0
+	var caught: Array = [0, 0]
+	var open: int = 0
+	for m in range(20):
+		var face: float = 1.0 if m % 2 == 0 else -1.0
+		var lvl: int = 1 + m % 3
+		var h: float = [1.5, 2.5, 4.0, 6.5, 9.0][m % 5]
+		var x: float = SimWrap.wrap(soil + float(m) * 1700.0) if m % 3 == 2 else soil
+		for how in ["B", "S"]:
+			for w in LEFT5:
+				for on_ in [true, false]:
+					c["breakAim"] = on_
+					var r: Dictionary = _charged(x, h, face, float(1 + m % 4), 21 + m, how, lvl, float(w[1]) * face, float(w[2]), 20 if w[0] == "spike" else 2)   # (the spike holds them both first)
+					var a: float = wrapf(float(r.deg) - rad_to_deg(atan2(float(w[2]), float(w[1]) * face)), -180.0, 180.0)
+					var good: bool = r.at >= 0 and r.lvl == lvl and (r.slam if w[0] == "spike" else (absf(a) <= 30.0 or r.plan in DirFinish.PIECES) and not r.slam)
+					if w[0] != "spike":
+						open += 1 if on_ else 0
+						caught[0 if on_ else 1] += 1 if r.ok > 0 else 0
+					if not on_:
+						off += 1 if good else 0
+						continue
+					n += 1
+					if not good or (w[0] in ["up", "upAway"]) != (r.rose == 1):
+						bad.append([m, how, w[0], lvl, r.at, r.lvl, r.plan, snappedf(float(r.deg), 1.0), r.slam, r.rose])
+	_ok(bad.is_empty() and n == 200, "%d charged breaks from 20 moments, three levels, both sticks five ways: within 30 degrees of the stick, or into something on that side; straight down is slammed; %d not %s" % [n, bad.size(), str(bad.slice(0, 5))])
+	_ok(off < n / 2, "negative control: with it off %d of %d go where the stick points" % [off, n])
+	_ok(absi(caught[0] - caught[1]) * 100 <= 5 * open, "of %d of them, the spike left out, %d can be caught in the ticks after the break; with it off %d" % [open, caught[0], caught[1]])
+	# the stick at rest, a tap of B, and away from the enemy while nothing sends them past you: the planner's, the same to the bit
+	var same: Array = []
+	for q in [["at rest", 2, 0.0, 0.0], ["a tap, up", 0, 0.0, 1.0], ["a tap, toward", 0, 1.0, 0.0], ["away", 3, -1.0, 0.0]]:
+		for m in range(4):
+			var two: Array = []
+			for on_ in [true, false]:
+				c["breakAim"] = on_
+				var r: Dictionary = _charged(soil, 3.0, 1.0, 2.0, 60 + m, "B", int(q[1]), float(q[2]), float(q[3]))
+				two.append([r.at, r.vx, r.vy, r.plan, r.slam])
+			if two[0] != two[1] or int(two[0][0]) < 0:
+				same.append([q[0], two])
+	_ok(same.is_empty(), "at rest, a tap of B, and pointed away with sendBack off: the planner's own, the same to the bit %s" % str(same.slice(0, 3)))
+	# away with the send back past you on; and from a snapshot taken between the throw and the blow
+	c["breakAim"] = true
+	c["sendBack"] = true
+	var past: Array = []
+	for m in range(6):
+		var face: float = 1.0 if m % 2 == 0 else -1.0
+		var r: Dictionary = _charged(soil, 3.0, face, 2.0, 80 + m, "B" if m < 3 else "S", 1 + m % 3, -face, 0.0)
+		if r.at < 0 or float(r.vx) * face >= 0.0 or r.slam:
+			past.append([m, r.at, r.vx, r.plan])
+	_ok(past.is_empty(), "pointed away with sendBack on: 6 of 6 go past the striker %s" % str(past))
+	var differ: Array = []
+	for w in LEFT5:
+		var a2: Dictionary = _charged(soil, 3.0, 1.0, 2.0, 90, "B", 2, float(w[1]), float(w[2]), 20)
+		var b2: Dictionary = _charged(soil, 3.0, 1.0, 2.0, 90, "B", 2, float(w[1]), float(w[2]), 20, true)
+		if a2 != b2 or int(a2.at) < 0:
+			differ.append(w[0])
+	_ok(differ.is_empty(), "from a snapshot between the throw and the blow, the same five ways %s" % str(differ))
+	# the spike of a break is final, as any slam is
+	var end: Dictionary = _charged(soil, 3.0, 1.0, 2.0, 95, "B", 2, 0.0, -1.0, 200)
+	_ok(end.slam and end.down, "a break slammed straight down is down for good (slammed %s, down %s)" % [str(end.slam), str(end.down)])
+	c["breakAim"] = was[0]
+	c["sendBack"] = was[1]
+
+
+## A player's finish never uses the strike of their own last one, whoever it was on (finish.ownLast; Combat's rule and pools, docs/combat/pending/last-strike,
+## whose patch goes in first: with no brawl.last pools in recipes.json this fails).
+func _ownRow() -> void:
+	var c: Dictionary = DirFinish.cfg()
+	var was: Array = [c.get("ownLast", false), c.get("sendBack", false)]
+	c["sendBack"] = true
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var sticks: Array = LEFT5 + [["past", -1.0, 0.0]]
+	var got: Array = []
+	for on_ in [true, false]:
+		c["ownLast"] = on_
+		var again: int = 0
+		var none: int = 0
+		var strikes: Dictionary = {}
+		var last: String = ""
+		var mem: int = 0
+		var pastTwice: int = 0
+		var prev: String = ""
+		for q in range(40):   # forty enemies in a row, each finished once, toward the most often
+			var w: Array = sticks[[2, 2, 0, 2, 3, 1, 5, 4, 2, 3][q % 10]]
+			var S := _scene(soil, 3.0, 1.0, 1.0, false, 200 + q)
+			if mem != 0:
+				DirHorde._ts(S.fighters[0], DirFinish.F_OWN, mem)
+			var r: Dictionary = _blow(S, soil, 3.0, "B", 0, float(w[1]), float(w[2]), 0)
+			mem = DirHorde._tg(S.fighters[0], DirFinish.F_OWN)
+			if String(r.piece) == last:
+				if r.way == "past" and prev == "past":
+					pastTwice += 1
+				else:
+					again += 1
+			none += 1 if String(r.piece) == "" or r.way == "" else 0
+			if on_ and mem != (String(r.piece).hash() & 0x7fffffff) + 1:
+				none += 1   # (it didn't come from the way's pool, or the memory didn't take it)
+			last = String(r.piece)
+			prev = r.way
+			strikes[last] = int(strikes.get(last, 0)) + 1
+		got.append([again, none, strikes, pastTwice])
+	_ok(got[0][0] == 0 and got[0][1] == 0, "40 enemies finished one after another: the strike of the one before %d times (past you twice running left out: %d), none or not remembered %d: %s" % [got[0][0], got[0][3], got[0][1], str(got[0][2])])
+	_ok(got[1][0] > 0, "negative control: with it off, the same strike again %d times: %s" % [got[1][0], str(got[1][2])])
+	c["ownLast"] = true
+	# the draw alone, two hundred in a row by every fighter with the pools
+	var rows: Array = []
+	var pools: Dictionary = DirRecipe.rec().pools
+	for on_ in [true, false]:
+		var twice: int = 0
+		var n: int = 0
+		var S := _scene(soil, 3.0)
+		var A = S.fighters[0]
+		var id0 = A.id
+		for who in DirRecipe.cfg().get("recipes", {}).get("fighters", {}):
+			A.id = who
+			var last: String = ""
+			DirHorde._ts(A, DirFinish.F_OWN, 0)
+			if not (pools.get(DirRecipe.poolKey(A)) is Dictionary):
+				continue
+			for q in range(200):
+				S.tick += 61
+				var id: String = DirFinish.lastStrike(S, A, DirHorde.PIECE_POOLS[[8, 9, 8, 7, 8][q % 5]])
+				n += 1
+				twice += 1 if id == last or id == "" else 0
+				last = id
+				if on_:
+					DirFinish.struck(S, A, id)
+		A.id = id0
+		rows.append([n, twice])
+	_ok(rows[0][0] >= 400 and rows[0][1] == 0, "%d draws, 200 a fighter: the strike of the one before, or none, %d times" % rows[0])
+	_ok(rows[1][1] > 0, "negative control: with nothing remembered %d of %d" % [rows[1][1], rows[1][0]])
+	# after a blow that sent the body up, up goes up and away, and its strike isn't a rising one
+	var S2 := _scene(soil, 3.0)
+	DirHorde._ts(S2.fighters[_body(S2)], DirHorde.T_JR, 1)
+	var r2: Dictionary = _blow(S2, soil, 3.0, "B", 0, 0.0, 1.0, 0)
+	var key: String = DirRecipe.poolKey(S2.fighters[0])
+	var across: Array = (pools[key].get("brawl.last.across", []) as Array).map(func(q): return String(q.id))
+	_ok(r2.way == "upAway" and across.has(r2.piece), "up after a rising blow: %s, thrown with %s, one of %s" % [r2.way, r2.piece, str(across)])
+	# a finish that never lands leaves the memory as it was
+	var S3 := _scene(soil, 3.0)
+	var A3 = S3.fighters[0]
+	DirHorde._ts(A3, DirFinish.F_OWN, 77)
+	var M3 = S3.fighters[_body(S3)]
+	var drew: String = ""
+	var done: bool = false
+	for t in range(40):
+		var i := SimIntent.new()
+		i.sig = t == 0
+		if drew != "":
+			M3.x = SimWrap.wrap(A3.x + 60.0 * BH)   # gone before the blow comes
+		SimCore.step(S3, [i, null, null, null, null])
+		if drew == "":
+			drew = DirHorde.pressPiece(S3, A3)
+		for e in _drain(S3):
+			done = done or (e.type == "cue" and String(e.kind) in ["horde_finish", "juggle_slam"])
+	_ok(drew != "" and not done and DirHorde._tg(A3, DirFinish.F_OWN) == 77, "a finish pressed with %s at a body that's gone when the blow comes: nothing is finished (%s) and the memory stays (%d)" % [drew, str(done), DirHorde._tg(A3, DirFinish.F_OWN)])
+	c["ownLast"] = was[0]
+	c["sendBack"] = was[1]
 
 
 ## The energy: once, at the blow, the 2 extra with it, whichever way; nothing more when it's down. And the targets move on at the blow.

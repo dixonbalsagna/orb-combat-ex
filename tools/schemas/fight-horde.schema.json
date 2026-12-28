@@ -487,6 +487,8 @@
             "downTicks": { "type": "integer", "minimum": 60, "maximum": 600 },
             "toward": { "enum": ["forward", "across", "pick"] },
             "sendBack": { "type": "boolean" },
+            "breakAim": { "type": "boolean" },
+            "ownLast": { "type": "boolean" },
             "stickPast": { "type": "number", "minimum": 0, "maximum": 1 },
             "straightDeg": {
               "type": "object",

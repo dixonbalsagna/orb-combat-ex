@@ -41,6 +41,8 @@ const F_HE: int = 127        # on a body its finish holds: the tick it's let go,
 const F_HP: int = 128        # ... and its send, settled at the blow: 1 a low body, + 2 x the share's row, + 8 x the way, + 64 x the striker's seat, + 512 for a send to the left, + 1024 x (the set piece + 1), + 2^24 x the plain way behind it (finish.sendBack)
 const F_HB: int = 129        # on a seat: the body its finish holds, plus 1; 0 none
 const F_HK: int = 130        # ... and what it did meanwhile: 1 its kept press was made in the hold, 2 its charge was let go, + 4 x (a kept blast's kind + 1), + 16 x (that charge's aim + 1)
+const F_ASK: int = 150       # on a seat, with finish.breakAim: where its charged blow in hand sends a body it breaks, settled as it's thrown: the way, + 8 a low body, + 16 for a send to the left, + 32 x the plain way behind a set piece, + 256 x (the set piece + 1); 0 the planner picks
+const F_OWN: int = 151       # ... with finish.ownLast: the strike of its last finish that landed (its id's number, as DirHorde.jugPiece makes it)
 const F_SAIM: int = 126      # ... a right-stick strike made while the seat couldn't act (DirStick's ST_BUF): its aim, plus 1, and 64 x its direction; 0 none
 
 const STEP_DEG: float = 2.0       # the across line is looked for in steps of this many degrees
@@ -67,6 +69,13 @@ static func on(S: SimState) -> bool:
 ## piece that can't be reached by then. The press still goes at an enemy on that side first, when one stands there (keeps).
 static func sendBack() -> bool:
 	return bool(cfg().get("sendBack", false))
+
+
+## finish.breakAim (section 2a, "Where you point, they go"; off): a charged blow, level 1 and up, that breaks a body sends it where the stick points as it's
+## let go, by the finish's own ways and speeds. It's still a break: the body can be caught and juggled. Straight down is the exception, the spike: a slam, and
+## final. With the stick at rest, or away while sendBack is off, the planner picks as before.
+static func breakAim(S: SimState) -> bool:
+	return on(S) and bool(cfg().get("breakAim", false))
 
 
 # ------------------------------------------------------------------------------------------------------------------ which blows finish
@@ -189,6 +198,40 @@ static func press(S: SimState, A, M, w: int, lvl: int) -> int:
 	return int(p[0])
 
 
+## Every blow, as it's thrown at M (DirHorde._throwAt): a charged one at a body that isn't broken yet keeps where the stick points now, for the break it may
+## be (sendBroken). Any other blow keeps nothing.
+static func pressBreak(S: SimState, A, M, w: int, lvl: int) -> void:
+	if not breakAim(S):
+		return
+	var v: int = 0
+	if w >= 3 and lvl >= 1 and M.hd.kind != 0 and not DirHorde.broken(M):
+		var a: int = ask(S, A, M, DirHorde._tg(A, DirHorde.T_KDIR))
+		if a != ASK_REST and (a != ASK_AWAY or sendBack()):
+			var p: Array = settle(S, A, M, a, true, lvl)   # (toward is across with either stick)
+			v = int(p[0]) + (8 if low(S, M) else 0) + (16 if _hx(A, M) * (-1.0 if a == ASK_AWAY else 1.0) < 0.0 else 0) + 32 * (int(p[2]) if p.size() > 2 else 0) + 256 * (int(p[1]) + 1)
+	if v != DirHorde._tg(A, F_ASK):
+		DirHorde._ts(A, F_ASK, v)
+
+
+## The way seat A's charged blow sends the body it breaks, or 0: the planner picks. Read only.
+static func breakWay(S: SimState, A, lvl: int) -> int:
+	return DirHorde._tg(A, F_ASK) & 7 if lvl >= 1 and breakAim(S) else 0
+
+
+## Seat A's charged blow of level lvl breaks M, and the stick said where (any way but the spike: DirHorde._break). Sent now, as the finish of that way would be,
+## with no hold and nothing remembered: it isn't a finish. Returns the plan flown, with "rising" for one that goes up.
+static func sendBroken(S: SimState, A, M, lvl: int) -> Dictionary:
+	var v: int = DirHorde._tg(A, F_ASK)
+	DirHorde._ts(A, F_ASK, 0)
+	var p: Dictionary = _plan(S, A, M, v & 7, v & 8 != 0, (v >> 8) - 1, row(3, 0, lvl), S.tick, -1.0 if v & 16 != 0 else 1.0, (v >> 5) & 7)
+	if int(p.way) == INTO:
+		DirHorde._ts(A, DirHorde.T_ROOF, S.tick + 1)   # (one ration for every set piece a player sends)
+	_leave(S, A, M, p, S.tick, "break ")
+	var sent: Dictionary = p.plan.duplicate()
+	sent.rising = int(p.way) == UP or int(p.way) == UP_AWAY
+	return sent
+
+
 ## The blow in hand is no finish.
 static func clear(A) -> void:
 	if DirHorde._tg(A, F_PLAN) != 0:
@@ -217,6 +260,49 @@ static func pool(A, w: int) -> int:
 	return 2 if w >= 3 else 3
 
 
+## finish.ownLast (section 2a, "Where you point, they go"; Combat's rule and pools, docs/combat/pending/last-strike; off): a finish draws its strike from its
+## way's own pool (DirHorde.PIECE_POOLS), and never the strike of this player's own last finish that landed, whichever enemy, button or way that was. The
+## memory is on the player, read at the press and written at the contact, so a miss leaves it as it was. A pool with nothing else plays it again.
+static func ownLast(S: SimState) -> bool:
+	return on(S) and bool(cfg().get("ownLast", false))
+
+
+## The pool for the finish just pressed (its way settled, press): up; across, for a low body, a building, and up and away after a blow that sent the body
+## up (no rising strike after a rising one); down, and the spike; past.
+static func lastPool(A, M) -> int:
+	match DirHorde._tg(A, F_PLAN) & 7:
+		UP:
+			return 7
+		UP_AWAY:
+			return 8 if DirHorde._tg(M, DirHorde.T_JR) == 1 else 7
+		ACROSS, INTO:
+			return 8
+		PAST:
+			return 10
+	return 9
+
+
+## The strike drawn from `pool` for seat A, or "" when the fighter has no such pool.
+static func lastStrike(S: SimState, A, pool: String) -> String:
+	var list = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(A), {}).get(pool)
+	if not (list is Array) or (list as Array).is_empty():
+		return ""
+	var n: int = (list as Array).size()
+	var own: int = DirHorde._tg(A, F_OWN)
+	var start: int = int(SimRng.keyed(int(S.game.seed), "finish.last", S.tick * 4 + S.fighters.find(A)) * float(n)) % n
+	for step in range(n):
+		var id: String = String(list[(start + step) % n].id)
+		if (id.hash() & 0x7fffffff) + 1 != own:
+			return id
+	return String(list[start].id)
+
+
+## Seat A's finish landed with strike `id`.
+static func struck(S: SimState, A, id: String) -> void:
+	if ownLast(S) and id != "":
+		DirHorde._ts(A, F_OWN, (id.hash() & 0x7fffffff) + 1)
+
+
 ## The share table's row: past the cap (X, Y or a flick) 0, B tapped or level 1 1, level 2 2, level 3 3.
 static func row(w: int, kd: int, lvl: int) -> int:
 	return lvl if lvl >= 2 else (1 if w >= 3 else 0)
@@ -226,7 +312,7 @@ const ROWS: Array = ["light", "heavy", "level2", "level3"]
 
 
 ## [way, set piece] for what the stick asked. Straight up after a rising blow goes up and away. Toward: the right stick's is across, the left
-## stick's is the data's word (forward: the game picks, never up). Down and away on a low body is across's slide. A set piece inside the aim beats the plain line, when the seat's ration is ready.
+## stick's is the data's word (across since 27 December; forward: the game picks, never up). Down and away on a low body is across's slide. A set piece inside the aim beats the plain line, when the seat's ration is ready.
 static func settle(S: SimState, A, M, a: int, right: bool, r: int) -> Array:
 	match a:
 		UP:
@@ -436,8 +522,8 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 	return {"way": way, "low": isLow, "plan": plan, "v": v}
 
 
-static func _leave(S: SimState, A, M, p: Dictionary, at: int) -> void:
-	SimFx.launchPlan(S, A, M, "finish " + NAMES[int(p.way)] + (" low" if p.low else ""), String(p.plan.name))   # the debug feed's line
+static func _leave(S: SimState, A, M, p: Dictionary, at: int, what: String = "finish ") -> void:
+	SimFx.launchPlan(S, A, M, what + NAMES[int(p.way)] + (" low" if p.low else ""), String(p.plan.name))   # the debug feed's line
 	DirLaunch.doLaunch(S, A, M, p.plan, forceFor(S, A, M, p.plan, float(p.v)), false, (at * 4 + S.fighters.find(A)) & 0x3fffffff)
 
 
