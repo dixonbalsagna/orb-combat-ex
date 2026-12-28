@@ -1,0 +1,265 @@
+diff --git a/data/biomes/craters.json b/data/biomes/craters.json
+index 0c4d754..6f04853 100644
+--- a/data/biomes/craters.json
++++ b/data/biomes/craters.json
+@@ -24,6 +24,8 @@
+     "furrow": false,
+     "flatten": true,
+     "flattenFade": 1.45,
++    "flattenHeld": false,
++    "flattenSpare": 0.35,
+     "cutOnly": false,
+     "heapRecords": false,
+     "_heapRecords": "On: a fallen house's rubble is a record at its planet point (round, from any row, clear of standing neighbours), not a mark on the strip, so it stays by its house when the course turns. Overlapping heaps take the taller; a later crater removes what lies in its bowl. Folded into a replay's data hash when on. docs/world/heaps-as-records.md",
+diff --git a/docs/world/crater-new-base.md b/docs/world/crater-new-base.md
+index 0ac550a..9681625 100644
+--- a/docs/world/crater-new-base.md
++++ b/docs/world/crater-new-base.md
+@@ -44,3 +44,9 @@ Two changes in `_scan`, about ten lines ([runs/crater-new-base/prototype.diff](r
+ ## Needs
+ 
+ Orb's or Game Design's yes on the tilted floor on slopes. Then I park it with the check rewritten and the goldens listed.
++
++## The level floor on a hillside (globe.flattenHeld, off)
++
++A level floor cut into a slope has to let go between the bowl's radius and 1.45 radii. On a mountainside that leaves a wall of about 80 degrees. Held, the floor cuts no deeper than lets go at the repose slope (51 degrees), or at `flattenSpare` (0.35) more than the hill where the hill is already steeper: about 70 degrees on a 66 degree mountain. A hole is never gentler than its hill.
++
++What it costs: the floor is level to 0.9 of the radius only on hills up to about 25 degrees. On a 39 degree hill it is level to about half the radius, and the hill shows in the rest. Keeping floors level on steeper hills means letting the wall be steeper than the repose slope.
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index be31358..6bda704 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -181,11 +181,19 @@ static func dataHash() -> String:
+ 		FighterData._canon(h, WorldTrench.data())   # the trench by force, on: a replay must know
+ 	if WorldCraters.on():
+ 		h.text("biomes.craters")
+-		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
++		var cr: Dictionary = WorldCraters.parsed()
++		if cr.has("globe"):   # the held floor's two numbers are added below, on: off they move no replay's header
++			cr = cr.duplicate(true)
++			(cr.globe as Dictionary).erase("flattenHeld")
++			(cr.globe as Dictionary).erase("flattenSpare")
++		FighterData._canon(h, cr)   # a slam's crater by material, on: a replay must know
+ 	if WorldCraters.globeHeapRecords():
+ 		h.text("craters.globe.heapRecords")   # heaps as records: as cutOnly below
+ 	if WorldCraters.globeCutOnly():
+ 		h.text("craters.globe.cutOnly")   # craters that only cut (read whether or not the module is on): a replay made with it can't play without it
++	if WorldCraters.globeFlattenHeld():
++		h.text("craters.globe.flattenHeld")   # the level floor held to the repose slope: a replay made with it can't play without it
++		FighterData._canon(h, {"spare": WorldCraters.globeFlattenSpare()})
+ 	return h.hex()
+ 
+ 
+diff --git a/sim/world/craters.gd b/sim/world/craters.gd
+index 059db7e..9dfc328 100644
+--- a/sim/world/craters.gd
++++ b/sim/world/craters.gd
+@@ -44,6 +44,8 @@ static var G_SETTLE: bool = true
+ static var G_FURROW: bool = false
+ static var G_FLATTEN: bool = false      # a crater's bowl is cut on a level floor: the hills under it do not stay inside it (docs/world/crater-flatten.md)
+ static var G_FLATTEN_FADE: float = 1.45 # ... fully flat inside the lip, easing back to the ground by this many radii
++static var G_FLATTEN_HELD: bool = false # ... and never steepens a wall past the repose slope (flattenHeld; store.gd _floorLimit)
++static var G_FLATTEN_SPARE: float = 0.35 # ... or by this slope more than the hill, where the hill is already steeper
+ static var T_ON: bool = false           # an impact's energy takes its tier from a table (T_E) instead of 25 percent a tier, with the energy model off (A-WORLD-06; docs/world/crater-tiers.md)
+ static var T_E: PackedFloat64Array = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])   # ... the energy multipliers of tiers 1 to 4 (radius goes with the square root)
+ static var G_CUT_ONLY: bool = false     # ... and only ever cut: nothing is raised to the level, and a newer crater's rim is not laid inside an older bowl (globe.cutOnly; docs/world/crater-new-base.md)
+@@ -154,6 +156,24 @@ static func globeFlattenFade() -> float:
+ 	return G_FLATTEN_FADE
+ 
+ 
++static func globeFlattenHeld() -> bool:
++	if not _loaded:
++		_load()
++	return G_FLATTEN_HELD
++
++
++static func globeFlattenSpare() -> float:
++	if not _loaded:
++		_load()
++	return G_FLATTEN_SPARE
++
++
++static func setFlattenHeld(on_: bool) -> void:
++	if not _loaded:
++		_load()
++	G_FLATTEN_HELD = on_
++
++
+ static func setFlatten(on_: bool) -> void:
+ 	if not _loaded:
+ 		_load()
+@@ -314,6 +334,8 @@ static func _load() -> void:
+ 		G_HEAPS = bool(j.globe.get("heapRecords", false))
+ 		G_FLATTEN = bool(j.globe.get("flatten", false))
+ 		G_FLATTEN_FADE = float(j.globe.get("flattenFade", 1.45))
++		G_FLATTEN_HELD = bool(j.globe.get("flattenHeld", false))
++		G_FLATTEN_SPARE = float(j.globe.get("flattenSpare", 0.35))
+ 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))
+ 	_d = j
+ 	_parsed = j
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index db4062a..4cf7b8b 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -645,6 +645,7 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 			if wk > fw:
+ 				fw = wk
+ 				fk = int(fks[i])
++		var held: bool = WorldCraters.globeFlattenHeld()
+ 		if peek and (noGuard or fw <= 0.0 or not (groove < 0.0 or sum + lip > WorldCraters.globeCeil() or sum + lip < WorldCraters.globeFloor())):
+ 			lw = fw
+ 		else:
+@@ -654,7 +655,10 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 				var here: float = _fieldH(S, qx, qy, qz)
+ 				for i in range(0, fks.size(), 2):
+ 					var wc: float = fks[i + 1]
+-					cut = minf(cut, wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here))
++					var one: float = wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here)
++					if held and one < 0.0:
++						one = maxf(one, -_floorLimit(S, ent, int(fks[i]), qx, qy, qz, R))
++					cut = minf(cut, one)
+ 				lift = cut
+ 			else:
+ 				var floorG: float = 0.0
+@@ -667,6 +671,11 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
+ 						gsum += wg * _centreGround(S, ent, int(fks[i]))
+ 					floorG = gsum / wsum
+ 				lift = fw * (floorG - _fieldH(S, qx, qy, qz))
++				if held:
++					var most: float = 0.0
++					for i in range(0, fks.size(), 2):
++						most = maxf(most, _floorLimit(S, ent, int(fks[i]), qx, qy, qz, R))
++					lift = clampf(lift, -most, most)
+ 			sum += lift
+ 	_pg = groove   # set last: the flatten above reads the field, which may read the store again
+ 	_pl = lip
+@@ -1376,6 +1385,54 @@ static func _fieldH(S, qx: float, qy: float, qz: float) -> float:
+ 
+ 
+ ## The ground at crater k's centre before the store (memoised in the derived index: a pure function of the record and the field, so a rebuild finds the same number).
++## craters.json globe.flattenHeld: how far crater k's level floor may cut (or raise) the ground at a point. Letting go of the floor may steepen the ground no further than the repose slope,
++## or by flattenSpare where the hill there is already steeper: that allowance, times the distance in from where the floor's hold ends. The hill's slope is the bare ground's across the
++## band the floor lets go in (from the radius to flattenFade radii), read on eight bearings once a crater and blended by the point's own bearing.
++static func _floorLimit(S, ent: Dictionary, k: int, qx: float, qy: float, qz: float, R: float) -> float:
++	var o: int = k * STRIDE
++	var vx: float = qx - S.store[o + 1]
++	var vy: float = qy - S.store[o + 2]
++	var vz: float = qz - S.store[o + 3]
++	var left: float = WorldCraters.globeFlattenFade() * S.store[o + 4] - sqrt(vx * vx + vy * vy + vz * vz) * R
++	if left <= 0.0:
++		return 0.0
++	var ring: PackedFloat64Array = _hillRing(S, ent, k)
++	var a: float = vx * ring[0] + vy * ring[1] + vz * ring[2]
++	var b: float = vx * ring[3] + vy * ring[4] + vz * ring[5]
++	var bears: Array = WorldGlobe.bearings()
++	var wsum: float = 0.0
++	var sum: float = 0.0
++	for i in range(8):
++		var w: float = maxf(0.0, a * float(bears[i][0]) + b * float(bears[i][1]))
++		w *= w
++		w *= w
++		wsum += w
++		sum += w * ring[6 + i]
++	var hill: float = sum / wsum if wsum > 0.0 else 0.0
++	return maxf(WorldCraters.globeFlattenSpare(), WorldCraters.globeRepose() - hill) * left
++
++
++## [the two unit vectors across crater k's centre, then the bare ground's slope on each of the eight bearings across the band the floor lets go in], kept with the index like the centre's ground.
++static func _hillRing(S, ent: Dictionary, k: int) -> PackedFloat64Array:
++	var hr: Dictionary = ent.get("hr", {})
++	if not ent.has("hr"):
++		ent["hr"] = hr
++	if hr.has(k):
++		return hr[k]
++	var o: int = k * STRIDE
++	var q: Array = [S.store[o + 1], S.store[o + 2], S.store[o + 3]]
++	var r: float = S.store[o + 4]
++	var fade: float = WorldCraters.globeFlattenFade()
++	var bas: Array = WorldGlobe.basis(q)
++	var out := PackedFloat64Array(bas)
++	for i in range(8):
++		var near_: Array = WorldGlobe.pointAt(q, bas, i, r)
++		var far_: Array = WorldGlobe.pointAt(q, bas, i, fade * r)
++		out.append(absf(_fieldH(S, far_[0], far_[1], far_[2]) - _fieldH(S, near_[0], near_[1], near_[2])) / ((fade - 1.0) * r))
++	hr[k] = out
++	return out
++
++
+ static func _centreGround(S, ent: Dictionary, k: int) -> float:
+ 	var fc: Dictionary = ent.get("fc", {})
+ 	if not ent.has("fc"):
+diff --git a/sim/world/tools/crater_flatten_check.gd b/sim/world/tools/crater_flatten_check.gd
+index cca07c2..7faddeb 100644
+--- a/sim/world/tools/crater_flatten_check.gd
++++ b/sim/world/tools/crater_flatten_check.gd
+@@ -148,6 +148,19 @@ func _overlap(cands: Array) -> void:
+ 	print("two bowls at x %.0f (r %.0f): ground at the centres %.0f and %.0f; steepest step in 8 units: switch off %.1f (at %.0f), on %.1f (at %.0f); store hash off/on %s" % [pick, off.r, off.ga, off.gb, off.step, off.at, on.step, on.at, str(off.hash == on.hash)])
+ 	ok(off.hash == on.hash and off.n == on.n, "two bowls: the store is the same on and off (the second dig reads the ground without the first's level floor): %d records each" % int(off.n))
+ 	ok(on.step <= maxf(2.0 * off.step, 30.0), "two bowls: no step along the line through both centres beyond the switch-off ground's own slopes (%.1f on, %.1f off, in 8 units): the floor is blended, not taken from one bowl" % [on.step, off.step])
++	# flattenHeld (craters.json): the floor's cut or rise lets go no steeper than the repose slope, or flattenSpare more than the hill. The switch-off step is the hill's and the bowls' own.
++	WorldCraters.setFlattenHeld(true)
++	var held: Dictionary = _two(pick, true, false)
++	var heldFlat: Dictionary = _measure(pick)
++	WorldCraters.setFlattenHeld(false)
++	var bound: float = maxf(off.step, 8.0 * WorldCraters.globeRepose()) + 8.0 * WorldCraters.globeFlattenSpare() + 1.0
++	print("held: two bowls at x %.0f: steepest step in 8 units %.1f (not held %.1f, floor off %.1f), the most allowed %.1f; inside 0.9 of one bowl: humps %d, off level by %.1f; store hash as not held %s" % [pick, held.step, on.step, off.step, bound, heldFlat[true].humps, heldFlat[true].dev, str(held.hash == on.hash)])
++	ok(held.step <= bound, "flattenHeld: two bowls on a hillside: no step past the hill's own and the spare, or the repose's (%.1f in 8 units, at most %.1f)" % [held.step, bound])
++	ok(held.hash == on.hash and held.n == on.n, "flattenHeld is a read, not a record: the store is the same")
++	if on.step > bound:
++		ok(on.step > held.step, "control: not held the step is past that bound (%.1f)" % on.step)
++	else:
++		print("      (on this ground the floor not held stays inside the bound too, %.1f: no steep hill here to tell them apart)" % on.step)
+ 	var toff: Dictionary = _two(pick, false, true)
+ 	var ton: Dictionary = _two(pick, true, true)
+ 	ok(ton.step <= maxf(2.0 * toff.step, 30.0), "a trench through a levelled bowl: no step along the line (%.1f on, %.1f off, in 8 units)" % [ton.step, toff.step])
+@@ -385,6 +398,7 @@ func _init() -> void:
+ 	WorldGlobe.readFlat = oldRule
+ 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
+ 	WorldCraters.setCutOnly(false)
++	WorldCraters.setFlattenHeld(false)   # the level-floor rows test the floor not held; the held floor has its own rows (_overlap)
+ 	var S0 := _mk()
+ 	var cands: Array = _hilly(S0, 12)
+ 	ok(cands.size() >= 3, "hilly places are found on the line (%d)" % cands.size())
+diff --git a/sim/world/tools/pin.gd b/sim/world/tools/pin.gd
+index 8b43ab3..cc9aec6 100644
+--- a/sim/world/tools/pin.gd
++++ b/sim/world/tools/pin.gd
+@@ -79,12 +79,16 @@ static func newPlanet() -> void:
+ 	print("PIN WorldPin.newPlanet: the planet change ON for the rows that follow.")
+ 
+ 
++static var _heldHad = null
+ static var _cutHad = null   # craters that only cut, as the checkout had it (the trial row crater_cut_only may be on by itself)
+ 
+ 
+ static func _planetChange(on: bool) -> void:
+ 	if _cutHad == null:
+ 		_cutHad = WorldCraters.globeCutOnly()
++	if _heldHad == null:
++		_heldHad = WorldCraters.globeFlattenHeld()
++	WorldCraters.setFlattenHeld(on or bool(_heldHad))
+ 	WorldCraters.setCutOnly(on or bool(_cutHad))   # the change goes on with craters that only cut: the two are one commit when the data says on
+ 	WorldDeep.setOn(on)
+ 	WorldRanges.setOn(on)
+diff --git a/tools/schemas/biomes-craters.schema.json b/tools/schemas/biomes-craters.schema.json
+index 0eb23ab..643a718 100644
+--- a/tools/schemas/biomes-craters.schema.json
++++ b/tools/schemas/biomes-craters.schema.json
+@@ -59,7 +59,7 @@
+     "globe": {
+       "type": "object",
+       "description": "The planet store's rules for a mark (WorldCraters.globe*; docs/world/globe-step2.md). Optional: missing, the defaults are these numbers with repeats 0. Read whether or not the module is on.",
+-      "required": ["floor", "ceil", "repose", "repeats", "settle", "settleGrooves", "furrow", "flatten", "flattenFade"],
++      "required": ["floor", "ceil", "repose", "repeats", "settle", "settleGrooves", "furrow", "flatten", "flattenFade", "flattenHeld", "flattenSpare"],
+       "additionalProperties": false,
+       "patternProperties": { "^_": { "type": "string" } },
+       "properties": {
+@@ -72,6 +72,8 @@
+         "furrow": { "type": "boolean" },
+         "flatten": { "type": "boolean" },
+         "flattenFade": { "type": "number", "exclusiveMinimum": 1, "maximum": 2 },
++        "flattenHeld": { "type": "boolean", "description": "The level floor never steepens a wall past the repose slope, or by more than flattenSpare where the hill is already steeper (docs/world/crater-new-base.md). Off." },
++        "flattenSpare": { "type": "number", "minimum": 0, "maximum": 1.25 },
+         "heapRecords": { "type": "boolean", "description": "A fallen house's rubble is a store record at its planet point, not the strip's (docs/world/heaps-as-records.md). Optional, off." },
+         "cutOnly": { "type": "boolean", "description": "Craters only ever cut: the level floor lowers ground to the centre's level and never raises it (the deepest cut wins), and a newer crater's rim is not laid inside an older bowl (docs/world/crater-new-base.md). Optional, off." }
+       }
