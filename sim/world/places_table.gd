@@ -39,7 +39,7 @@ static func made() -> Dictionary:
 			"sites.json": _mark(WorldSites.dataHash()),
 			"ocean.json": _numbers("res://data/biomes/ocean.json"),
 			"ranges.json": _numbers("res://data/biomes/ranges.json"),
-			"planet.json": _mark(JSON.stringify(WorldPlanet.cfg())),
+			"planet.json": _filed(WorldPlanet.PATH),
 			"sizes.json": _mark("|".join(PackedStringArray(sizes))),
 		}
 		if WorldLand.K_B_ON:
@@ -53,6 +53,13 @@ static func made() -> Dictionary:
 
 static func _mark(text: String) -> String:
 	return text.sha256_text().left(16)
+
+
+## planet.json as the FILE has it, not as this process holds it: a check pins the opening in memory (WorldPin.oldOpening writes touchClear), no town stands by those
+## settings, and a table refused for it played towns and pads no player gets. The same mark as the bake's (WorldPlanet.cfg() is the file, parsed).
+static func _filed(path: String) -> String:
+	var j = JSON.parse_string(FileAccess.get_file_as_string(path)) if FileAccess.file_exists(path) else null
+	return _mark(JSON.stringify(j) if j is Dictionary else "")
 
 
 static func _numbers(path: String) -> String:
