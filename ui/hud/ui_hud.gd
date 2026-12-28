@@ -2904,6 +2904,7 @@ func _menu_go(page: String, focus: int) -> void:
 	if page != UiMenu.PAGE_MODES:
 		_menu_tip = false   # the line is for the first visit: once the player goes on, it does not come back
 	_menu_page = page
+	_menu_pad_in_hand()
 	_starts_open = false
 	_starts_then = Callable()
 	_menu_page_t0 = _ut
@@ -3290,7 +3291,15 @@ var _menu_tip := false       # this visit to the list of modes shows the one lin
 func _menu_hint_device(d: String) -> void:
 	if _set_device != d:
 		_set_device = d
+		if d == "pad":
+			_menu_pad_in_hand()   # a pad picked up on the setup page (once: the player can still set the row back with it)
 		_menu_invalidate()
+
+
+## A pad was the last thing pressed and the setup page would name the keyboard for the only player: it names the controller, as Start would move them to it (_menu_start).
+func _menu_pad_in_hand() -> void:
+	if _menu_page == UiMenu.PAGE_SETUP and UiData.feature("versus_flow") and _menu_via_pad and int(_menu_cfg.get("players", 1)) == 1 and str(_menu_cfg.get("p1", "kb")) == "kb" and _pads_connected() > 0:
+		_menu_cfg["p1"] = "pad"
 
 
 func _menu_input(event: InputEvent) -> void:
@@ -5484,6 +5493,8 @@ func remap_plan() -> Dictionary:
 	elif _rm_mode == "confirm":
 		conf = [str(w.get("swap", "SWAP")), str(w.get("cancel", "CANCEL"))]
 	var hint: String = str(w.get("hint_pad" if _set_device != "kbd" else "hint_keys", ""))
+	if _set_device != "kbd" and not UiRail.pad_lettered():
+		hint = UiData.t("prompt.remap_hint_pad_other")   # RL-555
 	if _rm_mode != "list":
 		hint = ""
 	var st := {"rows": rws, "focus": _rm_focus, "scroll": _rm_scroll, "device": _set_device, "title": str(w.get("title", "REMAP CONTROLS")), "hint_text": hint,

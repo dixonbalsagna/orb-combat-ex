@@ -115,7 +115,7 @@ static func spec_control(control: String, family: String, style: String = "neutr
 		"start":
 			return {"kind": "pad", "label": "Start"}
 		"back":
-			return {"kind": "pad", "label": "Back"}
+			return {"kind": "pad", "label": "Small left"}   # "Back" and "View" are one maker's words each; where it sits holds for every pad (a drawn mark after the alpha)
 	return {"kind": "pad", "label": name.to_upper()}
 
 

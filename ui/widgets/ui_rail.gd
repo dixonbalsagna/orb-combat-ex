@@ -17,6 +17,11 @@ const MIN_H := 600.0
 static var pad_family := "generic"
 
 
+## Whether that pad's own words are safe to write ("A", "B", "View"): only on one we recognize as Xbox-layout or a Deck (RL-555).
+static func pad_lettered() -> bool:
+	return pad_family == "xbox" or pad_family == "deck"
+
+
 ## A rectangle that is a real one: not negative in either direction. A plan for a window that is too small to lay out (the headless smoke's, the first frame's) can make a width or a height negative, and Godot answers
 ## `encloses` or `intersects` on such a Rect2 with an ERROR line on every frame; the plans ask these two instead, and a negative one simply does not fit.
 static func holds(outer: Rect2, inner: Rect2) -> bool:

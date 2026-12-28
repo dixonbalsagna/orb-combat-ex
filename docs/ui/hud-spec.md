@@ -501,6 +501,10 @@ Orb's friend: "I'm not sure what I'm supposed to do in the game... some kind of 
 
 **Pad marks in the menus** (RL-555). Every footer, hint and card button names the family of the pad last pressed (`UiRail.pad_family`, set by the HUD; kept or connected pad until then): a button's own letter only on a pad we recognize as Xbox-layout, our diamond on any other, and `generic` with no pad known. The Open caption names B, so another pad reads `prompt.hint_miss` (hit the lit button) instead. A teaching line in the legend draws its buttons beside its words, so the pad's button is there without the sentence naming it.
 
+**And in sentences.** A button's letter is written only for an Xbox-layout pad or a Deck (`UiRail.pad_lettered`); any other pad is told where the button is (the Settings and Remap hints, `prompt.settings_hint_pad_other` and `remap_hint_pad_other`). "View" is written for no pad: the report line says where the button sits (Orb had asked which one it was). The beam struggle push help names its face buttons by place for every pad.
+
+The left middle button's chip reads **Small left** on every pad (a drawn mark after the alpha), and the remap wait line says the small button right of center cancels. On the setup page, a pad as the last thing pressed names the controller for the only player, as Start would move them to it (`_menu_pad_in_hand`).
+
 ![Page 1](img/howto-1.png)
 
 ![Page 2: a pad](img/howto-2.png)

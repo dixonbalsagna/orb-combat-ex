@@ -93,6 +93,8 @@ func _run() -> void:
 	await _pile_hint_rules()
 	_howto_large_rules()
 	await _pad_help_rules()
+	await _pad_words_rules()
+	await _pad_setup_rules()
 	_bark_timing()
 	_hub_rules()
 	_crown_rules()
@@ -2960,6 +2962,104 @@ class _SecondSeat extends RefCounted:
 
 ## pad_help (docs/ui/hud-spec.md section 17): whose words How to play shows. Presses go in as the engine sends them; the card is read after it is laid out, as
 ## a drawn frame would.
+## RL-555 in sentences (2026-12-28): a button's letter is written only for a pad we recognize as Xbox-layout or a Deck; any other is told where the button is. "View" is
+## written for none: Orb asked which button it was, so the report line says where it sits.
+func _pad_words_rules() -> void:
+	var family_was: String = UiRail.pad_family
+	var path_was: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_padwords.json"
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var own := RegEx.create_from_string("\\b[ABXY]\\b")
+	var overflow: Dictionary = {}
+	for size_step in [1.0, 1.5]:
+		hud.set_option("text_size", size_step)
+		for fam in ["xbox", "deck", "ps", "switch", "generic"]:
+			UiRail.pad_family = fam
+			var theirs: bool = fam == "xbox" or fam == "deck"
+			hud.show_settings()
+			hud._set_device = "pad"
+			var sp: Dictionary = hud.settings_plan()
+			hud.hide_settings()
+			hud.show_remap("arena")
+			hud._set_device = "pad"
+			var rp: Dictionary = hud.remap_plan()
+			hud.hide_remap()
+			var sh: String = str(sp["hint"])
+			var rh: String = str(rp["hint"])
+			if fam == "xbox":
+				overflow = {"settings": int(sp["bad"]), "remap": int(rp["bad"])}
+			_ok(sh != "" and rh != "" and (own.search(sh) != null) == theirs and (own.search(rh) != null) == theirs, "pad words: on a %s pad at %d%% the Settings and Remap hints %s the pad's own letters (%s | %s)" % [fam, int(size_step * 100), "use" if theirs else "do not use", sh, rh])
+			_ok(int(sp["bad"]) <= int(overflow["settings"]) and int(rp["bad"]) <= int(overflow["remap"]), "pad words: on a %s pad at %d%% those hints fit as the Xbox pad's do (%d %d)" % [fam, int(size_step * 100), int(sp["bad"]), int(rp["bad"])])
+	var report: String = UiData.t("prompt.teach_report_pad")
+	_ok(report.contains("left of center") and report.contains("report a problem") and not report.contains("View"), "pad words: the report line says where the button sits, on every pad (%s)" % report)
+	for k in ["struggle_push", "struggle_push_p2"]:
+		var help: String = str(UiData.options()[k]["help"])
+		_ok(help.contains("press the left, top or right one") and not help.contains("X, Y"), "pad words: %s names the face buttons by where they are (%s)" % [k, help])
+	hud.queue_free()
+	await process_frame
+	UiRail.pad_family = family_was
+	UiPrefs.forget()
+	UiPrefs.path = path_was
+
+
+## Orb 2's complaint on the setup page (2026-12-28): with a pad the last thing pressed, the only player's row names the controller, not a keyboard choice kept from before.
+## And the two words one pad alone uses are gone: "Start cancels" and the chip "Back".
+func _pad_setup_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var path_was: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_padsetup.json"
+	for k in ["menu_modes", "menus_rail", "versus_flow"]:
+		UiData.set_feature(k, true)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud._pads_test = 1
+	var button := func() -> void:
+		for down in [true, false]:
+			var e := InputEventJoypadButton.new()
+			e.button_index = JOY_BUTTON_DPAD_DOWN
+			e.pressed = down
+			hud._menu_input(e)
+	var arrive := func(players: int, pad: bool) -> String:
+		hud.show_start_menu(false)
+		hud._menu_cfg.merge({"mode": "", "players": players, "p1": "kb", "p2": "kb"}, true)
+		hud._menu_via_pad = pad
+		hud._menu_go(UiMenu.PAGE_SETUP, 0)
+		return str(hud._menu_cfg["p1"])
+	var by_pad: String = arrive.call(1, true)
+	var by_key: String = arrive.call(1, false)
+	var two: String = arrive.call(2, true)
+	_ok(by_pad == "pad" and by_key == "kb" and two == "kb", "pad setup: reached by a pad, the only player's row is the controller; reached by a key it stays; with two players the choice stays (%s %s %s)" % [by_pad, by_key, two])
+	arrive.call(1, false)
+	hud._set_device = "kbd"
+	button.call()
+	var picked_up: String = str(hud._menu_cfg["p1"])
+	hud._menu_cfg["p1"] = "kb"   # the player sets the row back to the keyboard with the pad
+	button.call()
+	var kept: String = str(hud._menu_cfg["p1"])
+	_ok(picked_up == "pad" and kept == "kb", "pad setup: a pad picked up on the page moves the row once, and a choice made with it afterwards stays (%s %s)" % [picked_up, kept])
+	hud._pads_test = 0
+	var none: String = arrive.call(1, true)
+	_ok(none == "kb", "pad setup: with no controller plugged in the row stays on the keyboard (%s)" % none)
+	var wait: String = str((UiData.settings()["remap"] as Dictionary)["capture_pad"])
+	_ok(wait.contains("{action}") and wait.contains("right of center") and not wait.contains("Start"), "pad setup: the remap wait line says where the cancel button sits (%s)" % wait)
+	for fam in ["xbox", "ps", "switch", "generic"]:
+		var chip: String = str(UiGlyphs.spec_control("pad:back", fam).get("label", ""))
+		_ok(chip == "Small left", "pad setup: the left middle button's chip on a %s pad is named by where it sits (%s)" % [fam, chip])
+	hud.queue_free()
+	await process_frame
+	for k in ["menu_modes", "menus_rail", "versus_flow"]:
+		UiData.set_feature(k, held.get(k))
+	UiPrefs.forget()
+	UiPrefs.path = path_was
+
+
 func _pad_help_rules() -> void:
 	var held: Dictionary = UiData._feature_override.duplicate()
 	var path_was: String = UiPrefs.path
@@ -15226,7 +15326,7 @@ func _minimal_teach_rules() -> void:
 	for i in range(3):
 		hud.advance(1.0 / 60.0)
 		await process_frame
-	_ok(not hud.hub.hint.is_empty() and str(hud.hub.hint["text"]) == "Press any key to play" and bool(hud.hub.hint.get("plain", false)) and str(hud.hub.hint["kind"]) == "hint", "minimal hud: while nobody plays the one-line hint says Press any key to play (plain: the words alone, no warning icon, no tutorial dots)")
+	_ok(not hud.hub.hint.is_empty() and str(hud.hub.hint["text"]) == "Press any key or button to play" and bool(hud.hub.hint.get("plain", false)) and str(hud.hub.hint["kind"]) == "hint", "minimal hud: while nobody plays the one-line hint says Press any key to play (plain: the words alone, no warning icon, no tutorial dots)")
 	hud.hub.patch(0, {"ai": false})
 	hud.advance(1.0 / 60.0)
 	await process_frame
