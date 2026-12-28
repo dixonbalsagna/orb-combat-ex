@@ -1,0 +1,101 @@
+diff --git a/sim/core/tools/zz_bed_trace.gd b/sim/core/tools/zz_bed_trace.gd
+new file mode 100644
+index 000000000..b03d06780
+--- /dev/null
++++ b/sim/core/tools/zz_bed_trace.gd
+@@ -0,0 +1,95 @@
++extends SceneTree
++## For one run only (Simulation, 28 December): the two slides of bed_slide_check's whole-slide row, a line a tick. Not for landing.
++##   godot --headless --path . --script res://sim/core/tools/zz_bed_trace.gd
++
++const SPEED: float = 1500.0
++const TV: float = 1.5
++
++
++func _init() -> void:
++	printerr("trace: reading the data")
++	SimInputData.load_and_apply()
++	WorldContact.data()
++	printerr("trace: first match")
++	var S: SimState = _mk()
++	var deep: float = _flat(S, 2.0 * SimDepth.BH, 1.0e9)
++	print("deep spot %.0f; BH %.0f" % [deep, SimDepth.BH])
++	_trace(deep, false)
++	_trace(deep, true)
++	quit(0)
++
++
++func _mk() -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 7, "planetGen": 3, "planetSize": "medium"})
++	return S
++
++
++func _flat(S: SimState, lo: float, hi: float) -> float:
++	var col: float = SimConst.COL
++	for i in range(8, SimConst.NC - 8):
++		var x: float = float(i) * col + 0.5 * col
++		var g: float = WorldTerrain.groundY(S, x)
++		var level: bool = true
++		for k in range(-4, 5):
++			var at: float = SimWrap.wrap(x + float(k) * col)
++			if absf(WorldTerrain.groundY(S, at) - g) > 2.0 * absf(float(k)) + 0.5:
++				level = false
++				break
++			var d: float = WorldContact.bedDepth(S, at)
++			if d < lo or d > hi:
++				level = false
++				break
++		if level:
++			return x
++	return -1.0
++
++
++func _slide(S: SimState, x: float):
++	var f = S.fighters[1]
++	S.powerOn = true
++	f.launchBy = S.fighters[0]
++	f.launchT = TV
++	f.launchTier = 3.0
++	f.launchSpecial = false
++	f.slideFeet = false
++	f.state = "launched"
++	f.x = x
++	f.z = 0.0
++	f.y = WorldTerrain.groundY(S, x)
++	f.vx = SPEED * TV
++	f.vy = 0.0
++	f.slide = SPEED
++	f.slideX0 = x
++	f.tumbleT = -1
++	f.bounces = 0.0
++	f.jContacts = 1
++	f.jT = 1
++	f.jV0 = SPEED
++	f.jLips = 0
++	f.hopped = false
++	f.stateT = 0.0
++	f.splashed = PackedInt32Array()
++	return f
++
++
++func _trace(x: float, on: bool) -> void:
++	var S: SimState = _mk()
++	WorldContact.BED_ON = on
++	var f = _slide(S, x)
++	print("== %s ==" % ("WITH THE WATER" if on else "WITHOUT"))
++	print("t | state | dist | above ground | water over bed | vx | vy | slide | tumbleT | bounces | contacts | lips | hopped | stateT | marks | events")
++	for t in range(600):
++		S.out.fx.clear()
++		WorldContact.stepFighter(S, f, SimConst.DT)
++		S.tick += 1
++		var ev: PackedStringArray = PackedStringArray()
++		for e in S.out.fx:
++			var k: String = String(e.type)
++			if k != "dust" and k != "debris" and k != "shake" and not ev.has(k):
++				ev.append(k)
++		print("%d | %s | %.0f | %.1f | %.0f | %.0f | %.0f | %.0f | %d | %.0f | %d | %d | %s | %.2f | %s | %s" % [t, f.state, SimWrap.sdx(x, f.x), f.y - WorldTerrain.groundY(S, f.x), WorldContact.bedDepth(S, f.x), f.vx, f.vy, f.slide, f.tumbleT, f.bounces, f.jContacts, f.jLips, str(f.hopped), f.stateT, str(Array(f.splashed)), ",".join(ev)])
++		if f.state != "launched":
++			break
++	WorldContact.BED_ON = false
++	print("end: %.0f units from the spot, state %s" % [absf(SimWrap.sdx(x, f.x)), f.state])

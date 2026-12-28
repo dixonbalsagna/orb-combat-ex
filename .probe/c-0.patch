@@ -1,0 +1,430 @@
+diff --git a/sim/core/hash.gd b/sim/core/hash.gd
+index 8fd6ac08d..2fb12e52f 100644
+--- a/sim/core/hash.gd
++++ b/sim/core/hash.gd
+@@ -348,6 +348,11 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
+ 		_obj(out, S.swing, SimSwing.HASHED)
+ 		if S.wallsOn:
+ 			out.append(S.swing.nextMin)   # the walls' cut for a waiting swing: only with them on
++		if not S.swing.capWho.is_empty():   # a turn that holds players to a ground speed: only while one does, so every other match hashes as before
++			out.append(S.swing.capSpeed)
++			out.append(float(S.swing.capWho.size()))
++			for k in S.swing.capWho:
++				out.append(k)
+ 		out.append(float(S.storeN)); out.append(float(S.storeHash >> 32)); out.append(float(S.storeHash & 0xFFFFFFFF))   # World's planet store: its length and running hash (two lanes: a float64 holds neither whole)
+ 	out.append(float(S.trees.size()))
+ 	for i in range(S.trees.size()):
+diff --git a/sim/core/stage.gd b/sim/core/stage.gd
+index 62e1ab277..3e93d32eb 100644
+--- a/sim/core/stage.gd
++++ b/sim/core/stage.gd
+@@ -116,7 +116,7 @@ static func _copy(o):
+ 			TYPE_OBJECT:
+ 				if v != null:
+ 					push_error("SimStage: %s holds an object at match start" % p.name)
+-			TYPE_ARRAY, TYPE_DICTIONARY, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY:
++			TYPE_ARRAY, TYPE_DICTIONARY, TYPE_PACKED_BYTE_ARRAY, TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_FLOAT32_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_STRING_ARRAY:
+ 				c.set(p.name, v.duplicate(true) if typeof(v) == TYPE_ARRAY or typeof(v) == TYPE_DICTIONARY else v.duplicate())
+ 			_:
+ 				c.set(p.name, v)
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index 6d1a1ffa3..48a34a380 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -486,6 +486,8 @@ class Swing:
+ 	var nextX: float = 0.0
+ 	var nextRest: int = -1
+ 	var nextMin: float = 0.0     # the walls (ADR 0015): the least angle the waiting swing may be cut to and still be taken (hashed only with S.wallsOn)
++	var capWho: PackedStringArray = PackedStringArray()   # the players (Fighter.keys) whose ground this turn may not slide faster than capSpeed, any number of them (SimSwing.capLimit); hashed only while it holds any
++	var capSpeed: float = 0.0
+ 
+ 
+ class Clash:
+diff --git a/sim/core/swing.gd b/sim/core/swing.gd
+index 681056b31..068f7ae69 100644
+--- a/sim/core/swing.gd
++++ b/sim/core/swing.gd
+@@ -23,13 +23,14 @@ static var ticks: int = 0   # swing ticks stepped, for tools; never a sim input
+ static var sweepWhole: bool = false   # tests only: clearAngle tests every candidate on every step, as before 2026-12-21 (walls_check)
+ static var sweepBlind: int = 0        # tests only: 1, a building's reach taken as nothing past its point (walls_check's negative control)
+ static var sweepTests: int = 0        # for tools: the building tests clearAngle has asked for (its work); never a sim input
++static var pairOnly: bool = false      # tests only: _pair names the first two slots, as before any number of players (turn_any_number_check's negative control)
+ 
+ 
+ static func data() -> Dictionary:
+ 	return SimField.data()
+ 
+ 
+-## Start or replace the swing. deg: signed degrees to turn. cause: "launch", "chase", "form", "brawl" or "small". Optional rate: a peak in deg/s under the cause's. Optional blow: a small swing's cause is a blow. Optional pivotX: a
++## Start or replace the swing. Optional capWho (Fighter.keys) and capSpeed: the players whose ground it may not slide faster than that (capLimit). deg: signed degrees to turn. cause: "launch", "chase", "form", "brawl" or "small". Optional rate: a peak in deg/s under the cause's. Optional blow: a small swing's cause is a blow. Optional pivotX: a
+ ## strip x held as one planet point until rest. Optional restBy: ticks from now by which it is at rest (the angle gives way, as a flight has only so much time). False if it can't run now: no field world, or a beam in the air.
+ static func ask(S: SimState, a: Dictionary) -> bool:
+ 	if S.frame == null or S.swing == null or S.swing.motion == "off" or S.beams.size() > 0 or SimStage.halts(S) or float(a.get("deg", 0.0)) == 0.0 or SimRings.holds(S):   # (two rings: a rejoining ring takes only its own swing)
+@@ -68,6 +69,8 @@ static func ask(S: SimState, a: Dictionary) -> bool:
+ 	sw.restT = S.tick + int(a.restBy) if a.has("restBy") else -1
+ 	sw.pivotHeld = a.has("pivotX")
+ 	sw.pivotX = float(a.get("pivotX", 0.0))
++	sw.capWho = PackedStringArray(a.get("capWho", PackedStringArray()))
++	sw.capSpeed = float(a.get("capSpeed", 0.0))
+ 	sw.age = 0
+ 	_plan(sw, absf(deg), cause, a.get("blow", false) == true, float(a.get("rate", 0.0)), r0)
+ 	if a.has("restBy") and sw.ticks > float(a.restBy):
+@@ -232,17 +235,43 @@ static var _stF: Array = []
+ static var _stV: Array = []
+ 
+ 
+-## Game Design's pivot: a standing fighter if exactly one stands, the midpoint if both or neither; a swing with an arrival keeps its point until it rests.
+-## The bodies a swing answers to: its pivot, its law, who stays on the floor as it turns, whose marks and poses it keeps.
++## Game Design's pivot: a standing fighter if exactly one stands, else the middle of them; a swing with an arrival keeps its point until it rests.
++## The bodies a swing answers to: its pivot, its law, who stays on the floor as it turns, whose marks and poses it keeps. Every player who is in: in a Pile-On every seat that is, however
++## many there are; in any other match the two it is between. (The name is older than the rule: nothing here may take it that there are two.)
+ static func _pair(S: SimState) -> Array:
+ 	if S.stage != null:
+ 		return S.fighters if S.stage.split else SimStage.bodies(S)   # (two rings, split: the fight's own pair)
+-	if S.hordeOn and S.fighters[0].out != S.fighters[1].out:
+-		var f = S.fighters[1] if S.fighters[0].out else S.fighters[0]
+-		return [f, f]   # Pile-On with one player: the empty seat is parked far away and is no body of the fight (Encounter's rest swing)
++	if S.hordeOn and not pairOnly:
++		var seats: Array = []
++		for f in S.fighters:
++			if not f.out and (f.hd == null or f.hd.kind == 0):   # (a seat, not a pack body; an empty one is parked far away and out, and no body of the fight)
++				seats.append(f)
++		if not seats.is_empty():
++			return seats
+ 	return [S.fighters[0], S.fighters[1]]
+ 
+ 
++## The middle of the players: of one, their place; of two, half the shorter way between them; of more, the middle of the shortest stretch of the ring that holds them all, so the
++## list's order changes nothing.
++static func _middle(players: Array) -> float:
++	var a = players[0]
++	if players.size() < 3:
++		return SimWrap.wrap(a.x + SimWrap.sdx(a.x, players[players.size() - 1].x) * 0.5)
++	var xs: PackedFloat64Array = PackedFloat64Array()
++	for f in players:
++		xs.append(SimWrap.wrap(f.x))
++	xs.sort()
++	var n: int = xs.size()
++	var widest: float = -1.0
++	var after: int = 0
++	for i in range(n):
++		var gap: float = (xs[i + 1] - xs[i]) if i < n - 1 else (xs[0] + SimConst.W - xs[n - 1])
++		if gap > widest:
++			widest = gap
++			after = (i + 1) % n
++	return SimWrap.wrap(xs[after] + (SimConst.W - widest) * 0.5)
++
++
+ static func _pivot(S: SimState) -> float:
+ 	var sw = S.swing
+ 	if sw.pivotHeld:
+@@ -254,19 +283,17 @@ static func _pivot(S: SimState) -> float:
+ static func _pivotFree(S: SimState) -> float:
+ 	if S.stage != null and not S.stage.split:   # (two rings, split: the pivot is the fight's own pair's)
+ 		return SimStage.middle(S)
+-	var pair: Array = _pair(S)
+-	var a = pair[0]
+-	var b = pair[1]
+-	var ga: bool = _standing(S, a)
+-	var gb: bool = _standing(S, b)
+-	if ga and not gb:
+-		return a.x
+-	if gb and not ga:
+-		return b.x
+-	return SimWrap.wrap(a.x + SimWrap.sdx(a.x, b.x) * 0.5)
+-
+-
+-## The rate in deg/s the sweep limits allow at this pivot: the limit over the distance, for each of the pair (the bodies past the pair don't slow it).
++	var players: Array = _pair(S)
++	var standers: int = 0
++	var stander: float = 0.0
++	for f in players:
++		if _standing(S, f):
++			standers += 1
++			stander = f.x
++	return stander if standers == 1 else _middle(players)
++
++
++## The rate in deg/s the sweep limits allow at this pivot: the limit over the distance, for each player (other bodies don't slow it), and the turn's own cap on the players it names.
+ static func _limit(S: SimState, px: float) -> float:
+ 	var d: Dictionary = data()
+ 	if d.get("limitOff", false) == true:
+@@ -276,6 +303,24 @@ static func _limit(S: SimState, px: float) -> float:
+ 		var r: float = absf(SimWrap.sdx(px, f.x))
+ 		if r > 1.0:
+ 			lim = minf(lim, (float(d.standingLimit) if _standing(S, f) else float(d.airborneLimit)) / r * 180.0 / SimMathx.PI)
++	if S.swing != null:
++		lim = minf(lim, capLimit(S, px, S.swing.capWho, S.swing.capSpeed))
++	return lim
++
++
++## The most a turn about px may run, degrees a second, with the ground under nobody named in `who` (Fighter.keys) sliding faster than `speed` units a second (Game Design section 18:
++## 1,000, under every player but the one it turns round). Each one's distance plus one tick of their flight, as the law reads before the fighters move. Any number of names; who belongs
++## on the list is the asker's business. No names, or no speed: no cap.
++static func capLimit(S: SimState, px: float, who: PackedStringArray, speed: float) -> float:
++	var lim: float = 1.0e9
++	if who.is_empty() or speed <= 0.0:
++		return lim
++	for f in S.fighters:
++		if f.out or not who.has(f.keys):
++			continue
++		var r: float = absf(SimWrap.sdx(px, f.x)) + absf(f.vx) * SimConst.DT
++		if r > 1.0:
++			lim = minf(lim, speed / r * 180.0 / SimMathx.PI)
+ 	return lim
+ 
+ 
+@@ -399,6 +444,8 @@ static func _stop(S: SimState) -> void:
+ 	sw.rate = 0.0
+ 	sw.left = 0.0
+ 	sw.pivotHeld = false
++	sw.capWho = PackedStringArray()
++	sw.capSpeed = 0.0
+ 	sw.restT = -1
+ 	SimFx.swingEvent(S, "swing_rest", sw.cause, 0.0, sw.age)
+ 	_poses(S, S.bFirst == 0)
+@@ -475,9 +522,20 @@ static func _layNear(S: SimState) -> void:
+ 	var r: int = int(d.layNearCols)
+ 	var side: int = 2 * r + 1
+ 	var nc: int = SimConst.NC
+-	var pair: Array = _pair(S)
+-	var a: int = int(floor(SimWrap.wrap(pair[0].x) / SimConst.COL))
+-	var gap: int = int(SimWrap.sdx(pair[0].x, pair[1].x) / SimConst.COL)
++	var players: Array = _pair(S)
++	if players.size() > 2:   # each one's own stretch in turn, by place so the list's order changes nothing
++		var cols: PackedInt32Array = PackedInt32Array()
++		for f in players:
++			cols.append(int(floor(SimWrap.wrap(f.x) / SimConst.COL)))
++		cols.sort()
++		var total: int = cols.size() * side
++		for q in range(int(d.layNearPerTick)):
++			var j: int = (sw.layN + q) % total
++			_layCol(S, posmod(cols[int(floor(float(j) / float(side)))] - r + j % side, nc))
++		sw.layN = (sw.layN + int(d.layNearPerTick)) % total
++		return
++	var a: int = int(floor(SimWrap.wrap(players[0].x) / SimConst.COL))
++	var gap: int = int(SimWrap.sdx(players[0].x, players[players.size() - 1].x) / SimConst.COL)
+ 	var one: bool = absi(gap) < side   # close enough to be one stretch
+ 	var span: int = absi(gap) + side if one else 2 * side
+ 	var k: int = sw.layN
+@@ -526,9 +584,7 @@ static func _layBegin(S: SimState) -> void:
+ 		var kind: int = int(S.store[i * WorldStore.STRIDE])
+ 		if kind == WorldStore.KIND_CRACK or kind == WorldStore.KIND_SCORCH:
+ 			sw.layK = 0
+-			var pair: Array = _pair(S)
+-			var a = pair[0]
+-			sw.layC = int(floor(SimWrap.wrap(a.x + SimWrap.sdx(a.x, pair[1].x) * 0.5) / SimConst.COL))
++			sw.layC = int(floor(_middle(_pair(S)) / SimConst.COL))
+ 			return
+ 
+ 
+@@ -587,9 +643,9 @@ static func _anchorAtRest(S: SimState) -> void:
+ 	if anchorBlind:
+ 		return
+ 	var fr = S.frame
+-	var pair: Array = _pair(S)
+-	var a = pair[0]
+-	var m: float = SimWrap.wrap(a.x + SimWrap.sdx(a.x, pair[1].x) * 0.5)
++	var players: Array = _pair(S)
++	var a = players[0]
++	var m: float = _middle(players)
+ 	if absf(SimWrap.sdx(fr.x0, a.x if anchorOld else m)) > SimConst.W * 0.125:
+ 		_applyTurn(fr, m, 0.0)
+ 
+diff --git a/sim/core/tools/turn_any_number_check.gd b/sim/core/tools/turn_any_number_check.gd
+new file mode 100644
+index 000000000..2f29751dd
+--- /dev/null
++++ b/sim/core/tools/turn_any_number_check.gd
+@@ -0,0 +1,191 @@
++extends SceneTree
++## A turn of the ring with any number of players on its line (sim/core/swing.gd; docs/architecture/turning-point-core.md): every seated player counts, the ones a turn names are
++## held to its ground speed, and the order of the list changes nothing. The check fills the fighters itself; the game's own matches still hold five at most.
++## ONE ALLOWED CASE, ruled 28 December: with exactly two players the middle between them is still summed in the list's order, as before, so the point (and which marks are laid
++## first) may differ in the last bits. It is bounded here (TWO_BOUND); everywhere else the rows are exact. It goes when the recorded matches next move.
++##   godot --headless --path . --script res://sim/core/tools/turn_any_number_check.gd [-- --negative-control]
++## --negative-control: only the first two slots count, and no turn names anybody. The rows marked * must then fail and every other hold; it exits 0 when so.
++
++const COUNTS: Array = [1, 2, 3, 5, 8]
++const FAR: float = 1500.3    # each player this much further along the ring than the one before (not a round figure, so sums do round)
++const HIGH: float = 3000.0   # well off the ground: in the air by the law
++const CAP: float = 1000.0
++const TWO_BOUND: float = 0.000001   # units: the most the allowed case may differ by
++
++var bad: int = 0
++var control: bool = false
++
++
++## needs: the row holds only with the change, so the control must see it fail.
++func row(c: bool, what: String, needs: bool = false) -> void:
++	var good: bool = (c != needs) if control else c
++	print("ok    " if good else "FAIL  ", "* " if needs else "  ", what)
++	if not good:
++		bad += 1
++
++
++func _init() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	printerr("turn check: reading the data")
++	SimInputData.load_and_apply()
++	SimSwing.pairOnly = control
++	for n in COUNTS:
++		printerr("turn check: the law, %d" % n)
++		_law(n)
++	for n in COUNTS:
++		if n > 1:
++			printerr("turn check: a turn and the list reversed, %d" % n)
++			_turn(n)
++			_order(n)
++	SimSwing.pairOnly = false
++	print("TURN ANY NUMBER: %d check(s) failed" % bad)
++	quit(1 if bad > 0 else 0)
++
++
++## n players in, the first at x0 (the turn's point) and each next one FAR further on, all high in the air. With one in, the second seat is away.
++func _seats(n: int) -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"intro": false, "horde": false, "walls": false, "planet": 7, "planetGen": 3, "planetSize": "medium"})
++	var id: String = String(FighterData.order()[0])
++	var x0: float = S.fighters[0].x
++	while S.fighters.size() < n:
++		S.fighters.append(SimRoster.createFighter(FighterData.def(id), x0, "s%d" % (S.fighters.size() + 1), true))
++	for k in range(S.fighters.size()):
++		var f = S.fighters[k]
++		f.out = k >= n
++		f.x = SimWrap.wrap(x0 + (FAR * float(k) if k < n else 0.0))
++		f.y = WorldTerrain.groundY(S, f.x) + HIGH
++		f.vx = 0.0
++		f.vy = 0.0
++	return S
++
++
++## Every player but the first.
++func _others(S: SimState, n: int) -> PackedStringArray:
++	var who: PackedStringArray = PackedStringArray()
++	for k in range(1, n):
++		who.append(S.fighters[k].keys)
++	return who
++
++
++## The most a turn about S's first player may run when the furthest one held is d units off, at `speed` along the ground.
++func _rate(speed: float, d: float) -> float:
++	return 1.0e9 if d <= 1.0 else speed / d * 180.0 / SimMathx.PI
++
++
++func _law(n: int) -> void:
++	var S: SimState = _seats(n)
++	# the hash first, with the Pile-On flag off (its record is only there in a real one)
++	var plain: int = SimHash.collect(S, "gameplay").size()
++	S.swing.capWho = _others(S, n)
++	S.swing.capSpeed = CAP
++	var held: int = SimHash.collect(S, "gameplay").size()
++	row(held == plain if n == 1 else held == plain + 2 + (n - 1), "%d in: the hold is hashed only when it names somebody (%d values more)" % [n, held - plain])
++	S.swing.capWho = PackedStringArray()
++	S.swing.capSpeed = 0.0
++	S.hordeOn = true
++	var px: float = S.fighters[0].x
++	var far: float = FAR * float(n - 1)
++	var air: float = float(SimSwing.data().airborneLimit)
++	var counted: int = SimSwing._pair(S).size()
++	row(counted == n, "%d in: %d player(s) counted" % [n, counted], n != 2)
++	var lim: float = SimSwing._limit(S, px)
++	row(absf(lim - minf(1.0e9, _rate(air, far))) < 0.001, "%d in: the furthest player sets the law (%.2f deg/s)" % [n, lim], n > 2)
++	S.swing.capWho = PackedStringArray() if control else _others(S, n)
++	S.swing.capSpeed = CAP
++	lim = SimSwing._limit(S, px)
++	row(absf(lim - _rate(CAP, far)) < 0.001, "%d in: everyone but the point is held to %.0f a second (%.2f deg/s)" % [n, CAP, lim], n > 1)
++	# a computer's body far off is no player, and isn't named
++	var pack = SimRoster.createFighter(FighterData.def(String(FighterData.order()[0])), SimWrap.wrap(px - SimConst.W * 0.4), "e1", true)
++	pack.hd = SimState.HordeBody.new()
++	pack.hd.kind = 1
++	pack.y = WorldTerrain.groundY(S, pack.x) + HIGH
++	S.fighters.append(pack)
++	row(SimSwing._limit(S, px) == lim, "%d in: a pack body far off doesn't slow it" % n)
++	S.fighters.pop_back()
++	# the list's order: the law and the point, to the bit (two players: the point within TWO_BOUND)
++	var T: SimState = _seats(n)
++	T.hordeOn = true
++	T.swing.capWho = S.swing.capWho
++	T.swing.capSpeed = CAP
++	T.fighters.reverse()
++	var a: float = SimSwing._pivotFree(S)
++	var b: float = SimSwing._pivotFree(T)
++	var off: float = absf(SimWrap.sdx(a, b))
++	var point: bool = off <= TWO_BOUND if n == 2 else a == b
++	row(SimSwing._limit(T, px) == lim and point, "%d in: the list reversed: the same law, the point %.9f units off (%s)" % [n, off, "the allowed case, at most %.6f" % TWO_BOUND if n == 2 else "none allowed"], n > 2)
++	if n < 2:
++		return
++	# the furthest one knocked out no longer counts
++	if n > 2:
++		S.fighters[n - 1].out = true
++		lim = SimSwing._limit(S, px)
++		row(absf(lim - _rate(CAP, FAR * float(n - 2))) < 0.001, "%d in: the furthest knocked out, the next one sets the hold (%.2f deg/s)" % [n, lim], true)
++		S.fighters[n - 1].out = false
++	# one stands: the point with none named is under them
++	var last = S.fighters[n - 1]
++	last.y = SimFighter.floorFor(S, last, last.x, last.z)
++	var p: float = SimSwing._pivotFree(S)
++	row(absf(SimWrap.sdx(p, last.x)) < 0.001, "%d in: only the last stands, and the point is under them" % n, n > 2)
++
++
++## A launch's turn under the first player, stepped to its end: how far it went, and the fastest the planet moved under anybody else.
++func _turn(n: int) -> void:
++	var S: SimState = _seats(n)
++	var px: float = S.fighters[0].x
++	var asked: bool = SimSwing.ask(S, {"deg": 90.0, "cause": "launch", "pivotX": px, "capWho": PackedStringArray() if control else _others(S, n), "capSpeed": CAP})
++	S.hordeOn = true
++	var turned: float = 0.0
++	var worst: float = 0.0
++	var before: PackedFloat64Array = PackedFloat64Array()
++	before.resize(3 * n)
++	for _t in range(1500):
++		if not S.swing.active:
++			break
++		for k in range(1, n):
++			SimField.pointAt(S, S.fighters[k].x)
++			before[3 * k] = SimField.ox
++			before[3 * k + 1] = SimField.oy
++			before[3 * k + 2] = SimField.oz
++		SimSwing.tick(S)
++		S.tick += 1
++		turned += S.swing.rate / 60.0
++		for k in range(1, n):
++			SimField.pointAt(S, S.fighters[k].x)
++			var dx: float = SimField.ox - before[3 * k]
++			var dy: float = SimField.oy - before[3 * k + 1]
++			var dz: float = SimField.oz - before[3 * k + 2]
++			worst = maxf(worst, sqrt(dx * dx + dy * dy + dz * dz) * SimField.R * 60.0)
++	row(asked and turned > 1.0 and worst <= CAP + 0.5, "%d in: a turn under the first, %.0f degrees of it; the ground under the rest at most %.0f a second" % [n, turned, worst], true)
++
++
++## The most two matches' turns differ by: the line's numbers (units) and the clock (ticks).
++func _apart(S: SimState, T: SimState) -> float:
++	var a = S.frame
++	var b = T.frame
++	var p: float = sqrt((a.px - b.px) * (a.px - b.px) + (a.py - b.py) * (a.py - b.py) + (a.pz - b.pz) * (a.pz - b.pz))
++	var t: float = sqrt((a.tx - b.tx) * (a.tx - b.tx) + (a.ty - b.ty) * (a.ty - b.ty) + (a.tz - b.tz) * (a.tz - b.tz))
++	return maxf(maxf(p, t) * SimField.R, maxf(absf(SimWrap.sdx(a.x0, b.x0)), absf(S.swing.tau - T.swing.tau)))
++
++
++## A whole turn with no point named, so it goes round the players' own middle, played twice with the list reversed: the same line and clock on every tick.
++func _order(n: int) -> void:
++	var S: SimState = _seats(n)
++	var T: SimState = _seats(n)
++	T.fighters.reverse()
++	for U in [S, T]:
++		SimSwing.ask(U, {"deg": 90.0, "cause": "launch"})
++		U.hordeOn = true
++	var worst: float = 0.0
++	var ticks: int = 0
++	for _t in range(1500):
++		if not S.swing.active and not T.swing.active:
++			break
++		SimSwing.tick(S)
++		S.tick += 1
++		SimSwing.tick(T)
++		T.tick += 1
++		ticks += 1
++		worst = maxf(worst, _apart(S, T))
++	var same: bool = worst <= TWO_BOUND if n == 2 else worst == 0.0
++	row(ticks > 0 and same, "%d in: a whole turn with the list reversed, %d ticks, %.9f apart at most (%s)" % [n, ticks, worst, "the allowed case, at most %.6f" % TWO_BOUND if n == 2 else "none allowed"], n > 2)
