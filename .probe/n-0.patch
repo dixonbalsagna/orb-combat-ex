@@ -1,0 +1,82 @@
+diff --git a/sim/world/tools/node_read_probe.gd b/sim/world/tools/node_read_probe.gd
+new file mode 100644
+index 0000000..1420adf
+--- /dev/null
++++ b/sim/world/tools/node_read_probe.gd
+@@ -0,0 +1,76 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only): what one node read costs, on a medium and a big planet, today's and the new one (planet_change's generator switches: ranges and the deep seas, set here, whatever the data says),
++# in one run on one machine. 10,086 bake nodes (what the widest tiles read: a 41 x 41 block at the middle of each face), none read before: a fresh field for every pass. The one-time builds are done first
++# and timed on their own lines. Each pair twice, the order swapped the second time.
++#   godot --headless --path . --script res://sim/world/tools/node_read_probe.gd
++const SEED := 7
++const SIDE := 41
++
++
++func _init() -> void:
++	var nc0: int = SimConst.PLANET_NC
++	WorldClimate.useGen(3)
++	WorldPlacesTable.ignore = true
++	for size in ["medium", "big"]:
++		SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": SEED, "planetSize": size}))
++		for round_ in [0, 1]:
++			for kind in (["today's", "new"] if round_ == 0 else ["new", "today's"]):
++				_one(size, kind, round_)
++	SimConst.setPlanet(nc0)
++	print("NODE READ PROBE: done")
++	end_check(0)
++
++
++func _one(size: String, kind: String, round_: int) -> void:
++	var new_: bool = kind == "new"
++	WorldRanges.setOn(new_)
++	WorldDeep.setOn(new_)
++	WorldPlanet.forget()
++	var t0: int = Time.get_ticks_usec()
++	var P = WorldPlanet.make(SEED)
++	var t1: int = Time.get_ticks_usec()
++	var F = WorldField.of(P)
++	var t2: int = Time.get_ticks_usec()
++	WorldField.ensure(F, 0, 0, 0)   # the first read lays what a planet lays once (plates and their edges, the climate grid)
++	var t3: int = Time.get_ticks_usec()
++	if new_:
++		WorldDeep.of(P)
++	var t4: int = Time.get_ticks_usec()
++	print("  PROBE %s %s, round %d, one-time: the planet %.0f ms, the field's arrays %.0f ms, the first read %.0f ms, the sea's distance grid %.0f ms" % [size, kind, round_, float(t1 - t0) / 1000.0, float(t2 - t1) / 1000.0, float(t3 - t2) / 1000.0, float(t4 - t3) / 1000.0])
++	var rows: Array = []
++	var m: int = F.N / F.stride + 1
++	var from: int = (m - SIDE) / 2
++	for face in range(6):
++		for b in range(SIDE):
++			for a in range(SIDE):
++				rows.append([face, (from + a) * F.stride, (from + b) * F.stride])
++	var mixed: Array = rows.duplicate()
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 1
++	for i in range(mixed.size() - 1, 0, -1):
++		var j: int = rng.randi_range(0, i)
++		var was = mixed[i]
++		mixed[i] = mixed[j]
++		mixed[j] = was
++	for order in (["in rows", "scattered"] if round_ == 0 else ["scattered", "in rows"]):
++		var list: Array = rows if order == "in rows" else mixed
++		WorldField.forget()
++		F = WorldField.of(P)
++		var before: int = F.reads
++		var u0: int = Time.get_ticks_usec()
++		for n in list:
++			WorldField.ensure(F, n[0], n[1], n[2])
++		var u1: int = Time.get_ticks_usec()
++		var sea: Array = []
++		for n in list:
++			var h: float = F.h[WorldField.ensure(F, n[0], n[1], n[2])]
++			if h < 0.0:
++				sea.append([n, h])
++		var u2: int = Time.get_ticks_usec()
++		var bed_: String = ""
++		if new_:   # what a tile adds on the sea: the point's direction and the deepened bed (WorldField.block)
++			for s_ in sea:
++				var q: Array = WorldField.dirOf(s_[0][0], s_[0][1], s_[0][2], F.N)
++				WorldDeep.bed(F.P, q[0], q[1], q[2], s_[1])
++			bed_ = ", the deepened bed %.1f us a sea node more" % (float(Time.get_ticks_usec() - u2) / maxf(1.0, float(sea.size())))
++		print("  PROBE %s %s, round %d, %s: %.1f us a node (%d nodes, %d fresh reads, %d%% sea; a node already read %.1f us)%s" % [size, kind, round_, order, float(u1 - u0) / float(list.size()), list.size(), F.reads - before, 100 * sea.size() / list.size(), float(u2 - u1) / float(list.size()), bed_])

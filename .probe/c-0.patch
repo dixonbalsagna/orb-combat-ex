@@ -1,0 +1,66 @@
+diff --git a/sim/world/tools/coast_wall_probe.gd b/sim/world/tools/coast_wall_probe.gd
+new file mode 100644
+index 0000000..b8b4af5
+--- /dev/null
++++ b/sim/world/tools/coast_wall_probe.gd
+@@ -0,0 +1,60 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only): who makes the steep banks the generation 3 walk found. One match per place, so one line: at the steepest step of the ground walked on, the same two points are read with and without
++# the deep seas' deepening (that step alone: the planet, the line and the records stay), and with and without the records (towns' flats, rivers, lakes). Planet rows on:
++#   godot --headless --path . --script res://sim/world/tools/coast_wall_probe.gd
++## [planet, x] as floor_walk_probe --gen3 printed them (big planets, 28 December)
++const PLACES: Array = [[4, 273245.0], [9, 9542.0], [5, 113926.0], [7, 108539.0]]
++
++
++## [the field undeepened, deepened, each with the records, the ground walked on] at strip x
++func layers(S, F, x: float) -> Array:
++	SimField.pointAt(S, x)
++	var q: Array = [SimField.ox, SimField.oy, SimField.oz]
++	F.P.deepSea = false
++	WorldField.sample(F, q[0], q[1], q[2])
++	var n: float = F.oh
++	var nr: float = WorldField.applyRecords(S, q[0], q[1], q[2], n)
++	F.P.deepSea = true
++	WorldField.sample(F, q[0], q[1], q[2])
++	var m: float = F.oh
++	var mr: float = WorldField.applyRecords(S, q[0], q[1], q[2], m)
++	return [n, m, nr, mr, WorldTerrain.groundY(S, x)]
++
++
++func _init() -> void:
++	for pl in PLACES:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"planet": int(pl[0]), "touch": 3, "planetGen": 3, "planetSize": "big", "intro": false, "horde": false})
++		var F = WorldField.of(WorldPlanet.make(int(S.planetRing.seed)))
++		var deepOn: bool = F.P.deepSea
++		var c0: int = int(floor(float(pl[1]) / SimConst.COL))
++		var best: float = -1.0
++		var x: float = 0.0
++		for i in range(-19, 19):
++			var u: float = SimWrap.wrap(float(c0 + i) * SimConst.COL)
++			var s: float = absf(WorldTerrain.groundY(S, SimWrap.wrap(u + SimConst.COL)) - WorldTerrain.groundY(S, u)) / SimConst.COL
++			if s > best:
++				best = s
++				x = u
++		var a: Array = layers(S, F, x)
++		var b: Array = layers(S, F, SimWrap.wrap(x + SimConst.COL))
++		F.P.deepSea = deepOn
++		var deg := func(k: int) -> float:
++			return rad_to_deg(atan(absf(float(b[k]) - float(a[k])) / SimConst.COL))
++		print("  PROBE planet %d: the steepest step is at x %.0f, one column (deep seas %s in the match)" % [int(pl[0]), x, "on" if deepOn else "OFF"])
++		var names: Array = ["the field, not deepened", "the field, deepened", "not deepened, with the records", "deepened, with the records", "the ground walked on"]
++		for k in range(5):
++			print("  PROBE   %s: %.0f to %.0f, %.0f degrees" % [names[k], float(a[k]), float(b[k]), deg.call(k)])
++		for end_ in [x, SimWrap.wrap(x + SimConst.COL)]:
++			SimField.pointAt(S, end_)
++			var q: Array = [SimField.ox, SimField.oy, SimField.oz]
++			var kinds: Array = []
++			for rec in WorldWaterRec.near(S, q[0], q[1], q[2]):
++				var name_: String = str(rec.k) + (" (big river)" if rec.has("maj") else "") + (" (dug)" if rec.has("dug") else "")
++				if not kinds.has(name_):
++					kinds.append(name_)
++			var dist: float = WorldDeep.distAt(WorldDeep.of(F.P), q[0], q[1], q[2]) if deepOn else -1.0
++			print("  PROBE   at x %.0f: %.1f bh to land by the grid, water level there %.0f, records near: %s" % [end_, dist, WorldWater.floorLevel(S, end_), str(kinds) if not kinds.is_empty() else "none"])
++		SimCore.dispose(S)
++	print("COAST WALL PROBE: done")
++	end_check(0)
