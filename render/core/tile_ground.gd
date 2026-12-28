@@ -56,6 +56,7 @@ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving crack
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
 static var _sight: Dictionary = {}
 static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
+static var line_water: bool = false   # the sight line ends on the water's top, not on a lake's bed (data/render/sight-line.json endsOnWater; --linewater; docs/rendering/pending/line-water)
 static var turn_share: float = RenderLook.LINE_TURN_SHARE   # ... and its points' share of the way to the ground they're over (RenderLook.LINE_TURN_SHARE; 1: at once, crater_still_check --as-before)
 static var turn_snap: bool = false    # ... and its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP; --noturnsnap, ?noturnsnap=1 on a local page: off)
 static var ground_marks: bool = RenderLook.GROUND_MARKS   # ground B, G0: the marks' table and the place chart (RenderLook.GROUND_MARKS). --gmarks
@@ -125,6 +126,7 @@ var _prof := PackedFloat32Array()
 var _street_x: float = NAN              # streets-laid: the laid line's place the nearest districts were picked about, the state they were picked from,
 var _street_s: SimState = null
 var _laid: Dictionary = {}              # ... and World's read of the laid line for that state (WorldLanes.laid: {} off a field world, painted as before)
+var _prof_top := PackedFloat32Array()    # line_water: the water's top at each of the profile's points
 var _prof_dug := PackedFloat32Array()    # how deep a groove is at each of the profile's points
 var _dug: bool = false                   # ... and whether any is
 var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
@@ -1276,6 +1278,8 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	_prof_rows.resize(n * (nr + 1))   # the last row: how deep a groove is there (tile_fore)
 	_prof_dug.resize(n)
 	_prof_dug.fill(0.0)
+	if line_water:
+		_prof_top.resize(n)
 	var dug: bool = field.field_world and field.grooves > 0
 	_dug = dug
 	_prof_seq = field.line.seq
@@ -1295,6 +1299,8 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		var h: float = field.height_at(pd)
 		if dug:
 			_prof_dug[k] = field.dug_there()
+		if line_water:
+			_prof_top[k] = field.top_there(pd)   # (last of the reads at this place: on a coarse tile it reads the height again)
 		_prof_at[k] = pd
 		# A dent on the line is the sim's, not the tile's: on a field world it's in the store, and a read of the sim's ground here would cost a cold column every time a swing moves the frame.
 		# The tile already carries every mark but the bowls, the grooves too: only the bowls are added (WorldStore.bowlsAt).
@@ -1317,6 +1323,13 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 		var got: PackedFloat64Array = WorldStore.bowlsAtBatch(S, bat_at)
 		for i in range(bat_k.size()):
 			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
+	if line_water:
+		# On a lake the line runs over its water, as over the sea's: a body stands on that, or wades in it, and never on a deep bed. Ended on the bed, it pulled the water and the near bank in front of
+		# the fighters down by up to the lake's depth. A trench on the bed opens nothing: the water lies level over it.
+		for k in range(n):
+			if _prof_top[k] > _prof[k]:
+				_prof[k] = _prof_top[k]
+				_prof_dug[k] = 0.0
 	if _turn:
 		_soften(S, n)
 	line_rows(_prof, n, nr, _prof_rows)

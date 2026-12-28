@@ -326,6 +326,7 @@ func _ready() -> void:
 	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
 	if host != null:
@@ -1209,7 +1210,7 @@ func render_view(a: float) -> void:
 					var sq: float = clampf(float(split_frame.sep), 0.0, 1.0)
 					panes[i].sky_lead = panes[0]
 					panes[i].sky_own = sq * sq * sq * (sq * (sq * 6.0 - 15.0) + 10.0)   # smootherstep, the panes' own blend (SplitFrame.sep)
-				panes[i].render(host, a, split_frame.cam_x[i], Vector3(0.0, split_frame.cam_y[i], split_frame.cam_z[i]), j, pitch, _roll(a))
+				panes[i].render(host, a, split_frame.cam_x[i], Vector3(0.0, split_frame.cam_y[i], split_frame.cam_z[i]), j, split_frame.pitch_of(i) if fp != null else pitch, _roll(a))
 				if float(split_frame.cam_z[i]) > zmax:
 					zmax = float(split_frame.cam_z[i])
 					zfocus = panes[i].focus_z

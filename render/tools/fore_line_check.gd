@@ -66,6 +66,9 @@ func _errors(tg: RenderTileGround, S: SimState) -> PackedFloat64Array:
 		var d: Vector3 = tg._prof_at[k]
 		var h: float = tg.field.height_at(d)
 		var ex: float = 0.0 if h < 0.0 else h + minf(WorldStore.bowlsAt(S, d.x, d.y, d.z), 0.0)
+		if RenderTileGround.line_water:   # (over a lake the line is its water's top: line_water_check)
+			tg.field.height_at(d)
+			ex = maxf(ex, tg.field.top_there(d))
 		out.append(absf(ex - float(tg._prof[k])))
 	return out
 
@@ -259,7 +262,7 @@ func _true(S: SimState, tg: RenderTileGround) -> void:
 		var d: Vector3 = tg._prof_at[k]
 		var q: int = at0.find(d)
 		var h: float = tg.field.height_at(d)
-		if q < 0 or h < 0.0 or absf(WorldStore.trenchAt(S, d.x, d.y, d.z)) < GROOVE * 0.75:
+		if q < 0 or h < 0.0 or absf(WorldStore.trenchAt(S, d.x, d.y, d.z)) < GROOVE * 0.75 or (RenderTileGround.line_water and tg.field.water_top(d) > h):
 			continue
 		var went: float = _own(S, tg, d) - float(own0[q])
 		n += 1

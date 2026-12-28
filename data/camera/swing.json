@@ -39,6 +39,8 @@
     "_throwOpen": "off; throw-open (docs/camera/pending/throw-open): the stick's throw along the ground opens the split at its release, during the hit's freeze, so the thrown body stays in its view; from tier 2, against a computer the thrown side has the large share, and he settles further from the line and higher while he slides, so his trench and the ground are in his pane. The early opening is for tiers 3 and 4",
     "heightTilt": false,
     "_heightTilt": "off on main; the height tilt (docs/camera/height-tilt-plan.md): flying up, the one view tips down just enough to hold the horizon at 0.80 of the height, at most 22.5 degrees (Orb's picks, playtest of 2026-12-19), eased; Orb's dev-key dials set the horizon (Ctrl+F5) and the cap (Ctrl+F4)",
+    "nearGround": false,
+    "_nearGround": "off; near-ground (docs/camera/near-ground-view.md): where the land between the camera and the fighters rises, the camera rises and tips down before it gets there, so the view is never from under the land; it stays up over hills and comes down slowly. Each half of a split on its own. Flat open country and the view from high up are as they were; a low shot is taken only where the camera still stands clear",
     "partnerInset": false,
     "_partnerInset": "off on main; the partner inset (Game Design's rulings-2026-12-20 §8; docs/camera/partner-inset-plan.md): online and on LAN, your partner's big moments in the strip, the camera's scoring, holding back, hold and shot",
     "layoutCalmNormal": false, "partnerView": false, "_partnerView": "off on main; the partner's picture (render/camera/partner_view.gd; GD rulings-2026-12-19 9.7): a small inset of your partner's view on your half of the split, on a tap of Up",

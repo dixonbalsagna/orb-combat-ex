@@ -2515,6 +2515,22 @@ func dug_there() -> float:
 	return -(g[q + TEX + 1] + (1.0 - _at_a) * (g[q + TEX] - g[q + TEX + 1]) + (1.0 - _at_b) * (g[q + 1] - g[q + TEX + 1]))
 
 
+## The water's top at the place height_at read last: a lake's, a river's or a filled hole's level at the corners of its cell, the highest of them; -1.0e9 where none is wet. (The sea's is 0, which its
+## reader has already.) All four corners, not the nearest one: at a shore the nearest may be dry while the ground there is under the level. A tile too coarse for height_at to remember is asked by water_top.
+func top_there(d: Vector3) -> float:
+	if _at_lay < 0:
+		return water_top(d)
+	var ws: PackedFloat32Array = _wets[_at_lay]
+	if ws.is_empty():
+		return -1.0e9
+	var hs: PackedFloat32Array = _hs[_at_lay]
+	var top: float = -1.0e9
+	for q in [_at_q, _at_q + 1, _at_q + TEX, _at_q + TEX + 1]:
+		if ws[q] > 0.0:
+			top = maxf(top, hs[q] + ws[q])
+	return top
+
+
 ## The body offset's table, for the columns round x: drawn ground less the sim's base. A function of place alone, so what
 ## stands there takes the same lift whoever stands there. A few columns a frame; it uploads only if one moved.
 func keep_off(x: float, budget: int) -> void:

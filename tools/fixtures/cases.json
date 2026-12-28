@@ -319606,6 +319606,22 @@
       }
     },
     {
+      "id": "render-sight-line-endsonwater-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/endsOnWater": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/endsOnWater"
+      }
+    },
+    {
       "id": "render-streets-laid-required",
       "schema": "render-streets.schema.json",
       "mutate": [

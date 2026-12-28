@@ -191,6 +191,15 @@
       "to": true
     },
     {
+      "id": "near_ground",
+      "what": "Near a bank, a hill, a lake's shore or a crater's edge, the picture rises and looks down a little before you get there, so it never feels as if you're looking out from under the ground. It stays up over hills instead of bobbing, and comes down slowly.",
+      "owner": "Camera (docs/camera/pending/near-ground)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "nearGround"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "many_above",
       "what": "In a Pile-On, an enemy who flies out over the top of the picture gets a marker at the top edge until they come back, in one view and in each half of a split screen. Before, only one very high up did, and never in a split.",
       "owner": "Camera (docs/camera/pending/many-above)",
@@ -259,6 +268,15 @@
       "owner": "Rendering (docs/rendering/pending/swing-line)",
       "file": "data/render/sight-line.json",
       "path": ["swingLine"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "line_water",
+      "what": "By a lake, the water and the bank in front of the fighters are drawn as high as they are. Before, they were pulled down toward the lake's bed.",
+      "owner": "Rendering (docs/rendering/pending/line-water)",
+      "file": "data/render/sight-line.json",
+      "path": ["endsOnWater"],
       "from": false,
       "to": true
     },

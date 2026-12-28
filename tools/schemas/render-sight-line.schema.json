@@ -6,9 +6,10 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "swingLine"],
+  "required": ["schema", "swingLine", "endsOnWater"],
   "properties": {
     "schema": { "const": "render.sight-line/1" },
-    "swingLine": { "type": "boolean" }
+    "swingLine": { "type": "boolean" },
+    "endsOnWater": { "type": "boolean" }
   }
 }

@@ -1972,6 +1972,14 @@ static func _nudgeTick(S: SimState) -> void:
 
 # ---- the tick -------------------------------------------------------------------------------------------
 
+
+## The turn a launch has asked for and that waits for its hit-stop to end: {deg, pivotX}, {} without one. Read by the camera; it changes nothing.
+static func waiting(S: SimState) -> Dictionary:
+	if not on(S) or _g(S, W_PDEG) == 0:
+		return {}
+	return {"deg": float(_g(S, W_PDEG)) / 4096.0, "pivotX": float(_g(S, W_PPV)) / 16.0}
+
+
 ## Once a live tick, last in the director's update.
 static func tick(S: SimState, dt: float) -> void:
 	var jd: Dictionary = _joltDue

@@ -21,7 +21,7 @@ static func _lens(fr: SplitFrame, i: int, w: Vector3) -> Vector2:
 	var t: float = tan(deg_to_rad(RenderLook.FOV_DEG) * 0.5)
 	var zoom: float = fr.cam_z[i]
 	var d: float = fr.vh / (2.0 * zoom * t)
-	var p: float = deg_to_rad(fr.pitch)
+	var p: float = deg_to_rad(fr.pitch_of(i))
 	var v := Vector3(w.x, w.y - (fr.cam_y[i] + 0.2 * fr.vh / zoom + d * sin(p)), w.z - (d * cos(p) + fr.focus_z[i]))
 	var depth: float = maxf(-v.y * sin(p) - v.z * cos(p), 1.0)
 	var f: float = fr.vh * 0.5 / t
