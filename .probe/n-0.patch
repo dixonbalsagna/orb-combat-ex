@@ -1,0 +1,77 @@
+diff --git a/render/tools/note_probe.gd b/render/tools/note_probe.gd
+new file mode 100644
+index 0000000..f6d5943
+--- /dev/null
++++ b/render/tools/note_probe.gd
+@@ -0,0 +1,71 @@
++extends "res://tools/flash/flash_worst.gd"
++## Reading only: would a clip's picture show the finer note at all? In every tick with a new crater's level floor still in the shader's hands, how far the ground of the picture would stand off without the note's finer half
++## (docs/rendering/pending/finer-note): only there, over ground older marks dug, can the two commits' pictures differ. A clip where nothing stands off says nothing about the note.
++##   godot --headless --path . --script res://render/tools/note_probe.gd -- --only=pilebrawl --modes=reduced --ticks=720
++
++const PX_AT: float = 2239.0      # one pixel at 1920x1200 is the distance over this
++
++var _said: Dictionary = {"ticks": 0, "with": 0, "off": 0, "marked": 0, "half": 0, "far": 0.0, "px": 0.0, "at": 0, "first": -1}
++
++
++func _watch_body(S: SimState, tick: int) -> void:
++	super._watch_body(S, tick)
++	var tg = main.pane._tiles
++	var fd = tg.field
++	_said.ticks += 1
++	if fd.floors.is_empty():
++		return
++	_said.with += 1
++	var view := Rect2(Vector2.ZERO, main.pane.get_viewport().get_visible_rect().size)
++	var T: int = RenderTileField.TEX
++	var worst: float = 0.0
++	for keys in fd._live.values():
++		for key in keys:
++			if not fd._layer.has(key):
++				continue
++			var lay: int = int(fd._layer[key])
++			var mid: Vector3 = fd._point_dir(int(key), 12, 12)
++			var wide: float = (fd._point_dir(int(key), 0, 0) - mid).length()
++			var near: bool = false
++			for e in fd.floors:
++				near = near or ((mid - (e[1] as Vector3)).length() - wide) * float(e[2]) < 2.5
++			if not near:
++				continue
++			for b in range(1, T - 1):
++				for a in range(1, T - 1):
++					var p: int = b * T + a
++					var c: PackedByteArray = fd._cs[lay]
++					var s: int = c[p * 4 + 3]
++					var fine: float = fd.dug_of(c, p)
++					var coarse: float = RenderTileField.DUG_STEP * float(128 - s) if s < 128 else 0.0
++					if fine == coarse:
++						continue
++					_said.marked += 1
++					var d: Vector3 = fd._point_dir(int(key), a - 1, b - 1)
++					var h: float = fd._hs[lay][p]
++					var off: float = absf(fd.floor_lift(d, h, fine, false) - fd.floor_lift(d, h, coarse, false))
++					if off <= 0.0:
++						continue
++					var up: float = fd.R + h
++					var w := Vector3(up * d.dot(tg._hd), up * d.dot(tg._pv) - fd.R, up * d.dot(tg._sd))
++					if main.pane.cam_rig.is_position_behind(w) or not view.has_point(main.pane.cam_rig.unproject_position(w)):
++						continue
++					_said.off += 1
++					var px: float = off * PX_AT / maxf(main.pane.cam_rig.global_position.distance_to(w), 1.0)
++					worst = maxf(worst, px)
++					_said.far = maxf(_said.far, off)
++					if px > float(_said.px):
++						_said.px = px
++						_said.at = tick
++	if worst > 0.5:
++		_said.half += 1
++		if int(_said.first) < 0:
++			_said.first = tick
++
++
++func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) -> Dictionary:
++	_said = {"ticks": 0, "with": 0, "off": 0, "marked": 0, "half": 0, "far": 0.0, "px": 0.0, "at": 0, "first": -1}
++	var run: Dictionary = await super._play(sc, seed, reduced, ticks, slots)
++	print("NOTE PROBE: %s, seed %d: %d ticks, a new crater's floor in %d; there %d points with a finer note, %d of them in the picture and off without it, by %.3f units and %.2f pixels at most (tick %d); over half a pixel in %d ticks, first in %d" % [
++			sc, seed, _said.ticks, _said.with, _said.marked, _said.off, _said.far, _said.px, _said.at, _said.half, _said.first])
++	return run
