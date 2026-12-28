@@ -1,0 +1,91 @@
+diff --git a/sim/director/tools/dbg_inside.gd b/sim/director/tools/dbg_inside.gd
+index 22e971e..a3822f2 100644
+--- a/sim/director/tools/dbg_inside.gd
++++ b/sim/director/tools/dbg_inside.gd
+@@ -17,7 +17,7 @@ var _way: Array = [[], []]     # ... kept for each seat until it's known to be o
+ 
+ 
+ func _init() -> void:
+-	var arg: Dictionary = {"planets": "7,4,5,9", "seeds": "1017191,2210477", "pads": "1,2", "ticks": "5400", "apart": "0.9", "roofend": "1", "climb": "1", "drop": "1", "trace": "0"}
++	var arg: Dictionary = {"planets": "7,4,5,9", "seeds": "1017191,2210477", "pads": "1,2", "ticks": "5400", "apart": "0.9", "climb": "1", "drop": "1", "bank": "1", "floor": "1", "round": "1", "trace": "0"}
+ 	for a in OS.get_cmdline_user_args():
+ 		var kv: PackedStringArray = a.trim_prefix("--").split("=")
+ 		if kv.size() == 2 and arg.has(kv[0]):
+@@ -30,7 +30,9 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true
+-	DirWalls.roofEndForTests = String(arg.roofend) != "0"
++	DirHorde.bankForTests = String(arg.bank) != "0"
++	DirHorde.floorForTests = String(arg.floor) != "0"
++	DirHorde.roundForTests = String(arg.round) != "0"
+ 	DirHorde.climbForTests = String(arg.climb) != "0"
+ 	DirHorde.dropForTests = String(arg.drop) != "0"
+ 	_trace = String(arg.trace) != "0"
+@@ -58,7 +60,7 @@ func _init() -> void:
+ 
+ 
+ func _tally() -> Dictionary:
+-	var T: Dictionary = {"up": 0, "body": 0, "in": [0, 0, 0], "still": [0, 0, 0], "stands": 0, "longest": 0, "swings": 0, "lost": 0.0, "felled": 0, "flights": 0, "shut": 0, "late": 0, "slowest": 0, "climbs": 0, "highest": 0.0}
++	var T: Dictionary = {"up": 0, "body": 0, "in": [0, 0, 0], "still": [0, 0, 0], "stands": 0, "longest": 0, "swings": 0, "lost": 0.0, "felled": 0, "flights": 0, "shut": 0, "late": 0, "floored": 0, "under": 0, "whiffs": 0, "slowest": 0, "climbs": 0, "highest": 0.0}
+ 	for s in SAYS:
+ 		T[s] = 0
+ 	return T
+@@ -80,6 +82,7 @@ func _say(what: String, T: Dictionary) -> void:
+ 	print("%s %d ticks a player was up; an enemy in the player, for each 1,000 of them: waiting %s, about to swing %s, open after it %s; of those standing still %s, %s, %s; stood there 15 ticks or longer %d times, the longest %d; swings %d: hit %d, missed %d, dodged %d, blocked %d, guarded %d; body lost %.2f for each 1,000; enemies beaten %d; the player's blows that flew %d, the step beside the enemy in a house %d; over 40 ticks on the way %d, the slowest %d; over 2 bh up from both of them %d, the highest %.1f" % [
+ 		what, T.up, per.call(T["in"][0]), per.call(T["in"][1]), per.call(T["in"][2]), per.call(T.still[0]), per.call(T.still[1]), per.call(T.still[2]), T.stands, T.longest, T.swings, T.hit, T.miss, T.dodged, T.blocked, T.guarded,
+ 		100.0 * 1000.0 * float(T.lost) / maxf(1.0, float(T.up)), T.felled, T.flights, T.shut, T.late, T.slowest, T.climbs, T.highest])
++	print("%s blows that flew: %d; ended by the floor %d, %.2f in 100, %d of them at a still enemy 12 bh or more below a roof on the way, %.2f in 200 blows; missed %d, %.1f in 100; on the way for over 40 ticks %d, the longest %d" % [what, T.flights, T.floored, 100.0 * float(T.floored) / maxf(1.0, float(T.flights)), T.under, 200.0 * float(T.under) / maxf(1.0, float(T.flights)), T.whiffs, 100.0 * float(T.whiffs) / maxf(1.0, float(T.flights)), T.late, T.slowest])
+ 
+ 
+ func _match(sd: int, planet: int, alone: bool, ticks: int, way: String, apart: float, nth: int, T: Dictionary) -> void:
+@@ -123,6 +126,17 @@ func _match(sd: int, planet: int, alone: bool, ticks: int, way: String, apart: f
+ 			if e.type == "cue" and String(e.kind) == "horde_pack" and String(e.text) in SAYS:
+ 				T[String(e.text)] += 1
+ 				T.swings += 1
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_blow" and String(e.text) == "whiff" and int(e.actor) < 2:
++				T.whiffs += 1
++		for l in S.out.feed:
++			if l.tag == "BLOW ENDS":
++				T.floored += 1
++				var by: int = int(String(l.sub).get_slice(" ", 1))
++				if fly[by] != null and _under(S, float(fly[by][3]), fly[by][4]):
++					T.under += 1
++				if _trace:
++					print("I|   the floor ends a blow on tick %d" % S.tick)
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 		for s in range(2):
+@@ -170,7 +184,7 @@ func _flight(S: SimState, T: Dictionary, P, at: Vector2, fly: Array, s: int) ->
+ 		return
+ 	var M = P.rush.tgt
+ 	if fly[s] == null:
+-		fly[s] = [S.tick, maxf(at.y, M.y), 0.0]
++		fly[s] = [S.tick, maxf(at.y, M.y), 0.0, at.x, M]   # ..., where it began, its body
+ 		_way[s] = []
+ 		T.flights += 1
+ 		var side: float = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(M.x, at.x)), -P.face)
+@@ -179,10 +193,21 @@ func _flight(S: SimState, T: Dictionary, P, at: Vector2, fly: Array, s: int) ->
+ 		var b = DirWalls.inside(S, M.x, M.y - 1.5 * BH, P.z)   # the house the enemy is over, or in
+ 		var roof: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) if b != null else NAN
+ 		_way[s].append("%d: the enemy %.1f along, %.1f up, %s, phase %d, %.2f over the roof under it; the step %.1f; the player %.2f over that roof; due in %d" % [S.tick - int(fly[s][0]), SimWrap.sdx(P.x, M.x), M.y - P.y, M.state, M.hd.phase,
+-			M.y - roof, P.rush.off, P.y - roof, P.hd.at - S.tick])
++			M.y - roof, P.rush.off, P.y - roof, P.hd.at - S.tick] + ", the ground %.1f up at the step, %.1f under the player" % [WorldTerrain.groundY(S, SimWrap.wrap(M.x + P.rush.off), P.z) - M.y, P.y - WorldTerrain.groundY(S, P.x, P.z)])
+ 	fly[s][2] = maxf(float(fly[s][2]), (P.y - maxf(float(fly[s][1]), M.y)) / BH)
+ 
+ 
++## The body stands still (under 1 unit a tick) and a standing house between where the blow began and the body has its roof 12 bh or more over it.
++func _under(S: SimState, x: float, M) -> bool:
++	if SimDetMath.hypot(M.vx, M.vy) >= 60.0:
++		return false
++	for bi in WorldStructures.along(S, x, M.x, SimDepth.rx):
++		var b = S.buildings[bi]
++		if b.alive and WorldStructures.baseY(S, b) + WorldStructures.curH(b) - M.y >= 12.0 * BH:
++			return true
++	return false
++
++
+ # dbg_bowl3's pad: it closes, hits, breaks a body, carries it none to three blows and finishes it, with a habit for the left stick
+ func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
+ 	var i := SimIntent.new()
