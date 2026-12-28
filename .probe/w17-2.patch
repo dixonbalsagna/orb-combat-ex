@@ -1,0 +1,65 @@
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index 77b4e6d..42aa3bd 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -1346,6 +1346,8 @@ func _w17stands(S: SimState, P, side: float, x0: float, y0: float) -> void:
+ 			inside += 1 if on else 0
+ 			var still: bool = absf(SimWrap.sdx(float(lastX[k]), f.x)) < 0.5 and absf(f.y - float(lastY[k])) < 0.5
+ 			run[k] = int(run[k]) + 1 if on and still else 0
++			if int(run[k]) in [10, 20, 30, 40, 60]:
++				print("W17 read (not judged), still for %d ticks at tick %d: body %d of kind %d, phase %d (2 waiting its turn, 3 winding up, 4 open after its swing) with %d ticks of it left, %.0f across and %.0f up from the player, %s in a building's way" % [int(run[k]), t, k, int(f.hd.kind), int(f.hd.phase), int(f.hd.t) - S.tick, SimWrap.sdx(P.x, f.x), f.y - P.y, "not" if DirHorde._placeOpen(S, f.x, f.y, f.z) else "it is"])
+ 			most = maxi(most, int(run[k]))
+ 			lastX[k] = f.x
+ 			lastY[k] = f.y
+@@ -1377,9 +1379,11 @@ func _w17blows(S: SimState, P, x0: float, y0: float) -> void:
+ 	for b in ["X", "Y", "B"]:
+ 		for face in [1, -1]:
+ 			for up in [0.0, -8.0, 6.5]:
+-				if String(_w17press(S, P, f, b, face, up, x0, y0, false, 1, true)[0]) == "it":
++				var h: Array = _w17press(S, P, f, b, face, up, x0, y0, false, 1, true, missed.is_empty())
++				if String(h[0]) == "it":
+ 					landed += 1
+ 				else:
++					print("W17 read (not judged), held: %s facing %d, %.1f up: hit %s; %s" % [b, face, up, h[0], h[1]])
+ 					missed.append("%s facing %d, %.1f up" % [b, face, up])
+ 				var r: Array = _w17press(S, P, f, b, face, up, x0, y0, false, 1, false)
+ 				free_[["it", "another", "nobody"].find(String(r[0]))] += 1
+@@ -1392,7 +1396,7 @@ func _w17blows(S: SimState, P, x0: float, y0: float) -> void:
+ 
+ ## One press with body f put at the player's place, `up` units over it, and kept there until it's hit (stay) or let go: [whom it hit ("it", "another" or
+ ## "nobody"), what is known of a miss].
+-func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: float, y0: float, manual: bool, held: int, stay: bool) -> Array:
++func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: float, y0: float, manual: bool, held: int, stay: bool, tell: bool = false) -> Array:
+ 	for t in range(240):
+ 		if P.hd.at == 0 and P.hd.buf == 0 and P.state == "free" and P.rush == null and not f.out and f.state == "free" and int(f.hd.phase) == 2:
+ 			break
+@@ -1407,6 +1411,7 @@ func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: floa
+ 		S.fighters[k].hd.worth = 1000.0   # (none falls to these)
+ 	var at: int = -1        # whom the blow was thrown at
+ 	var told: String = "no blow was thrown"
++	var ticks: Array = []   # the press, tick by tick, printed when it hits nobody (tell)
+ 	for t in range(60):
+ 		var i := SimIntent.new()
+ 		i.targetManual = manual
+@@ -1425,6 +1430,12 @@ func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: floa
+ 			f.vx = 0.0
+ 			f.vy = 0.0
+ 		SimCore.step(S, [i, null, null, null, null])
++		if tell and t < 34:
++			var cues: Array = []
++			for e in S.out.fx:
++				if e.type == "cue" and (int(e.actor) == 0 or int(e.actor) == S.fighters.find(f)):
++					cues.append("%d %s %s" % [int(e.actor), e.kind, e.text])
++			ticks.append("W17 tick %d: player %s, %.0f across %.0f up, blow of weight %d due in %d, at %d, %s; the body %.0f across %.0f up, %s, phase %d, %.0f off in depth; %.2f bh apart; %s" % [t, P.state, SimWrap.sdx(x0, P.x), P.y - y0, int(P.hd.w), int(P.hd.at) - S.tick if P.hd.at != 0 else -99, DirHorde._tg(P, DirHorde.T_BLOW) - 1, "in a rush" if P.rush != null else "no rush", SimWrap.sdx(x0, f.x), f.y - y0, f.state, int(f.hd.phase), f.z - P.z, DirBands.dist(P, f) / DirBands.BH, ", ".join(cues)])
+ 		if DirHorde._tg(P, DirHorde.T_BLOW) > 0:
+ 			at = DirHorde._tg(P, DirHorde.T_BLOW) - 1
+ 		for e in S.out.fx:
+@@ -1439,6 +1450,8 @@ func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: floa
+ 		for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 			if not S.fighters[k].out and S.fighters[k].hd.worth < 1000.0 and S.fighters[k].hd.worth > 900.0:
+ 				return ["another", "%.2f bh from the player after %d ticks, the first one %.2f" % [DirBands.dist(P, S.fighters[k]) / DirBands.BH, t + 1, DirBands.dist(P, f) / DirBands.BH]]
++	for l in ticks:
++		print(l)
+ 	return ["nobody", told]
+ 
+ 

@@ -1,0 +1,167 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index a5746bb..9dc5e2b 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -112,7 +112,7 @@
+       "stick": {"enabled": false, "touchBh": 4, "viewBh": 11, "blendBh": 0, "offDeg": 25, "downDeg": 25, "upDeg": 20},
+       "slide": {"enabled": false, "set": "near", "touchBh": 4, "toDeg": -25, "speed": [400, 4000], "turnTicks": 60,
+         "sets": {"near": {"bh": [5, 10, 11, 13], "withinBh": 15}, "film": {"bh": [5, 10, 11, 24], "withinBh": 0}}}},
+-    "riseDeg": {"up": [70, 80], "upAway": 45},
++    "riseDeg": {"up": [78, 84], "upAway": 53},
+     "high": {"fromBh": 4, "fullBh": 6, "sinkBh": 2, "ceilingBh": 0},
+     "_high": "what brings a high fight back down, now that no slam does: from fromBh over the ground or the water up to fullBh, growing evenly, the middle of the pack's circle round a player sinks sinkBh (it reaches crowdBh above and below it, never lower than roof.fold.floorBh over a house's roof), and the juggle's ceiling goes from juggle.ceilingBh to this ceilingBh. sinkBh 0, or a ceilingBh like the juggle's: that half is off",
+     "landing": {"pressTicks": 12, "releaseTicks": 4, "stopTicks": [8, 8, 11, 14]},
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index b340d78..cfdfb59 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -25,7 +25,7 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
+-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
++	for r in [["waits", _waits], ["ways", _ways], ["away", _awayRow], ["up", _upRow], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
+ 		if only.is_empty() or only.has(r[0]):
+ 			print("-- " + r[0])
+ 			(r[1] as Callable).call()
+@@ -392,6 +392,140 @@ func _ways() -> void:
+ 	_ok(ways.size() == 1 and ways.has("spike"), "negative control: with the switch off the same five sticks give %s" % str(ways))
+ 
+ 
++## Up and away is SEEN to leave at 45 degrees, which is what section 2a rules. The data asks for more: every launch stretches the way along the ground (WorldSlide.launchTravel), and the fall takes a little more.
++## Which number that is was settled before any run (Game Design, 28 December): of 52, 53 and 54, those that keep every throw within 3 degrees of 45, then the one whose middle is nearest 45, the lower if two tie.
++func _awayRow() -> void:
++	var asks: Array = [float(DirFinish.cfg().riseDeg.upAway)]   # what the data asks for, then the numbers it was picked from; 45 is the control
++	for a in [45.0, 52.0, 53.0, 54.0]:
++		if not asks.has(a):
++			asks.append(a)
++	var tab: Array = _seenThrows("upAway", asks, [33.75, 45.0, 56.25])
++	var mine: Dictionary = tab[0]
++	var old: Dictionary = tab[asks.find(45.0)]
++	_ok(mine.fair and mine.bad.is_empty() and mine.lo >= 42.0 and mine.hi <= 48.0,
++		"up and away is seen to leave at 45 degrees, within 3: %d of %d throws read, %d met something first, %.1f to %.1f; gone another way or not read: %s" % [mine.seen.size(), mine.n, mine.met, mine.lo, mine.hi, str(mine.bad.slice(0, 4))])
++	_ok(old.fair and old.hi < 42.0, "negative control: asked for 45, not one of %d is seen within 3 degrees of it (the nearest %.1f)" % [old.seen.size(), old.hi])
++
++
++## Straight up is SEEN to leave near straight up (section 2a: 78 to 84 since 28 December; 70 to 80 looked like 67 to 79, so a stick held straight up read as a miss): never under 75, never over 84.
++func _upRow() -> void:
++	var asks: Array = [DirFinish.cfg().riseDeg.up, [70.0, 80.0]]   # what the data asks for; what it was, for the control
++	var tab: Array = _seenThrows("up", asks, [90.0, 80.0, 70.0])
++	var mine: Dictionary = tab[0]
++	var old: Dictionary = tab[1]
++	_ok(mine.fair and mine.bad.is_empty() and mine.lo >= 75.0 and mine.hi <= 84.5,
++		"straight up is seen to leave at 75 to 84 degrees, always a little away: %d of %d throws read, %d met something first, %.1f to %.1f; gone another way or not read: %s" % [mine.seen.size(), mine.n, mine.met, mine.lo, mine.hi, str(mine.bad.slice(0, 4))])
++	_ok(old.fair and old.lo < 72.0, "negative control: asked for 70 to 80, the furthest over is seen at %.1f" % old.lo)
++
++
++const AWAY: Array = [2, 3, 6, 11]   # the planets of these two rows, which no number was picked on
++const SEEN: int = 10   # ticks of flight they read a line over: a sixth of a second
++
++## One way's finishes as they're SEEN to leave, for each number of `asks` in the data's place (riseDeg[way]): the line from where the body leaves to where it is SEEN ticks of flight later. The same 48 throws
++## each time: AWAY's planets, from where a fight starts there, with seeds of their own; X past the cap, B at every charge and the right stick at levels 2 and 3, both sides, three heights, the sticks held at `sticks` degrees.
++## The launch's curve (flight) is on for half the planets: it only paces the body along its path. For each ask: seen (sorted), lo, hi, n (how many there should be), met (stopped by something first), bad (another way, or not read) and fair (enough of them, the weakest and the strongest too, from the starts players get).
++func _seenThrows(way: String, asks: Array, sticks: Array) -> Array:
++	var rise: Dictionary = DirFinish.cfg().riseDeg
++	var was = rise[way]
++	var stood = WorldStarts.data().get("enabled", false)
++	var kept: Dictionary = _base
++	_base = {}
++	_scene(0.0, 3.0)
++	var at: String = _base.keys()[0]   # where the scenes' own match stands: each planet's match takes its place in turn
++	WorldStarts.data()["enabled"] = true   # (the start the game has baked for each planet, whatever the data says)
++	var presses: Array = [["X", 0], ["S", 2], ["B", 0], ["S", 3], ["B", 2], ["B", 3]]   # (X past the cap: the weakest finish there is, thrown here with an empty power bar at tier 1)
++	var baked: int = 0
++	var tab: Array = []
++	for a in asks:
++		tab.append({"seen": [], "off": [], "speed": [], "bad": [], "met": 0, "weak": 0, "strong": 0, "fair": false, "n": 12 * AWAY.size(), "lo": INF, "hi": -INF})
++	for q in range(AWAY.size()):
++		var su: Dictionary = {"planet": int(AWAY[q]), "planetGen": 3, "planetSize": "medium"}
++		var st: Dictionary = WorldStarts.baked(su)
++		su["flight"] = q % 2 == 1
++		if not st.is_empty():   # (no start for this planet, or the baked file is older than the ground: the planet's own first place then)
++			baked += 1
++			su["arena"] = st.arena
++		var B := SimCore.createSim()   # as _scene makes its own, on this planet
++		SimCore.newMatch(B, 21, {"p1": false, "p2": true}, PLAYS.duplicate(true).merged(su, true))
++		for _t in range(40):
++			SimCore.step(B, [SimIntent.new(), null, null, null, null])
++		_base[at] = [B, NetSnapshot.take(B)]
++		var x0: float = B.fighters[0].x   # where its fight starts
++		for m in range(12):
++			var how: Array = presses[m % presses.size()]
++			var face: float = 1.0 if (m + int(m >= 6)) % 2 == 0 else -1.0
++			var tier: float = float(1 + (m + q) % 4)
++			if int(how[1]) == 3:
++				tier = maxf(tier, 2.0)   # (level 3 isn't there at tier 1: DirBeamMove.stageCount)
++			elif how[0] == "X":
++				tier = 1.0
++			var h: float = [2.0, 4.5, 8.0][(m + q) % 3]
++			var x: float = SimWrap.wrap(x0 + float(m - 6) * 1300.0)
++			var stick: float = deg_to_rad(float(sticks[(m + q) % sticks.size()]))
++			for i in range(asks.size()):
++				rise[way] = asks[i]
++				var S: SimState = _scene(x, h, face, tier, false, 700 + 31 * q + m)
++				if how[0] == "X":
++					S.fighters[0].power = 0.0
++					DirHorde._ts(S.fighters[_body(S)], DirHorde.T_JH, int(DirHorde._jc().capBlows))
++				var r: Dictionary = _blow(S, x, h, String(how[0]), int(how[1]), cos(stick) * face, sin(stick), 0, 0, _seenOff)
++				if r.has("met") and String(r.way) == way:
++					tab[i].met += 1   # (the ground or a wall before the line was read: nothing about the angle)
++					continue
++				if String(r.way) != way or not r.has("seen") or float(r.vx) * face <= 0.0:
++					tab[i].bad.append([int(AWAY[q]), m, how, r.way, r.has("seen")])
++					continue
++				tab[i].weak += int(how[0] == "X")   # the slowest throw there is, and the fastest: the spread comes from the speed
++				tab[i].strong += int(int(how[1]) == 3)
++				var a: float = float(r["seen"])
++				tab[i].seen.append(a)
++				tab[i].off.append(absf(a - rad_to_deg(stick)))
++				tab[i].speed.append(SimDetMath.hypot(float(r.vx), float(r.vy)))
++				tab[i].lo = minf(float(tab[i].lo), a)
++				tab[i].hi = maxf(float(tab[i].hi), a)
++	rise[way] = was
++	WorldStarts.data()["enabled"] = stood
++	_base = kept
++	for k in _base:   # the other rows' planet again: a match's first tick sets its size and its ground, and a scene reads the ground before that
++		SimCore.step(_base[k][0], [SimIntent.new(), SimIntent.new() if _base[k][0].fighters[1].ai == null else null, null, null, null])
++	print("      %s on planets %s, %d of them from the start the game bakes" % [way, str(AWAY), baked])
++	for i in range(asks.size()):
++		var t: Dictionary = tab[i]
++		t.fair = baked == AWAY.size() and t.seen.size() >= t.n - 8 and t.weak > 0 and t.strong > 0   # every planet from the start the game bakes, five of six throws read, the weakest and the strongest among them
++		if t.seen.is_empty():
++			continue
++		t.seen.sort()
++		t.off.sort()
++		var near: int = 0
++		for v in t.off:
++			near += int(float(v) <= 15.0)
++		print("      asked for %s: seen at %.1f to %.1f, the middle %.1f; %d of the weakest and %d of the strongest, %.0f to %.0f a second; off the stick, the middle %.1f, %d of %d within 15%s" % [str(asks[i]), t.lo, t.hi, t.seen[t.seen.size() / 2], t.weak, t.strong, t.speed.min(), t.speed.max(),
++			t.off[t.off.size() / 2], near, t.off.size(), " (the data's)" if i == 0 else ""])
++	return tab
++
++
++## For _blow's `each`: SEEN ticks of flight after the body leaves, the angle of the line it has flown, over level on the side it went; then the blow's run ends.
++func _seenOff(S: SimState, b, q: Dictionary) -> void:
++	if b == null or q.has("seen"):
++		return
++	var last: Array = q.get("s_last", [b.x, b.y])
++	if not q.has("s_from"):
++		for e in S.out.fx:
++			if e.type == "launch" and int(e.actor) == S.fighters.find(b):
++				q["s_from"] = last   # where it stood the tick before: this tick may have moved it already
++				q["s_n"] = 0
++	if q.has("s_from") and (b.state != "launched" or float(b.bounces) > 0.0):
++		q["met"] = true
++		q["down"] = S.tick
++	elif q.has("s_from") and (b.x != last[0] or b.y != last[1]):
++		q["s_n"] += 1   # (a tick the fight stands still doesn't count)
++		if int(q["s_n"]) == SEEN:
++			var from: Array = q["s_from"]
++			q["seen"] = rad_to_deg(atan2(b.y - float(from[1]), absf(SimWrap.sdx(float(from[0]), b.x))))
++			q["down"] = S.tick
++	q["s_last"] = [b.x, b.y]
++
++
+ ## Straight at 10 degrees off, a diagonal at 45: both sticks, both sides. And with beamAim off, the right stick's four.
+ func _edges() -> void:
+ 	var bad: Array = []
