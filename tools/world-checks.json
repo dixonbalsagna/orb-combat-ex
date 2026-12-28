@@ -29,6 +29,7 @@
     "store_near_check",
     "store_near_rows_check",
     "store_batch_check",
+    "store_rewind_check",
     "strength_take_check",
     "meet_flight_check",
     "heap_records_check",

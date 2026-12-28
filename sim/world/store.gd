@@ -10,7 +10,7 @@ extends RefCounted
 ##   KIND_CRACK  1: ax, ay, az, bx, by, bz, intensity, halfWidth, t, owner      (a segment of the planet, the path of a knockback slide on paved ground)
 ##   KIND_SCORCH 2: px, py, pz, halfWidth, depth, intensity, t, owner               (a beam sample's burn and groove)
 ##   KIND_TRENCH 3: ax, ay, az, bx, by, bz, depth, halfWidth, t, owner                 (the groove a knockback slide cuts along its path; never deeper than its target)
-## The grid index is derived and rebuilt when the state's count or hash is not the one it indexed. A kind is added here with its reader; the later kinds (scorch, beam scars, slides, heaps) follow the same way.
+## The grid index is derived and rebuilt when the state's count or hash is not the one it indexed (with rewindCut, cut back where the store was only put back: _rewind). A kind is added here with its reader; the later kinds (scorch, beam scars, slides, heaps) follow the same way.
 ## Once a mark is in the store its strip write stops on gen 3 only where the state has a frame (Simulation's read-through); until then the strip is written as ever. At MAX records add returns -1 and the caller
 ## keeps its strip write for that mark.
 
@@ -38,7 +38,11 @@ const HEAP_DUG: float = 1.2           # a later bowl removes a heap inside its l
 const REACH_R: float = 2.0           # a crater reaches this many bowl radii (the apron ends at 1 + RIM_OUT)
 const CRACK_WIDTH: float = 24.0      # a crack's half width in units: full intensity within it, falling to nothing at twice it
 
-static var _ix: Dictionary = {}      # state instance id -> {n, hash, grid, sup, cull}: the derived index (sup: the records another supersedes, a pure function of the store; cull: by box, the records' places and reaches packed, _cull)
+static var _ix: Dictionary = {}      # state instance id -> {n, hash, R, grid, sup, cull}: the derived index (sup: the records another supersedes, a pure function of the store; R: the planet's radius the boxes were listed at; cull: by box, the records' places and reaches packed, _cull; with rewindCut also runs: the store's hash at each count, journal: the box keys in the order records joined them, ends: the journal's length after each record)
+static var rewindCut: bool = true    # THE SWITCH: a store put back to fewer records (a network rollback) has those taken off the index's lists (_rewind) instead of every record listed again
+static var listed: int = 0           # records listed into an index since the program began: a count for checks, never state
+static var rewindNoCut: bool = false # tests only: a rewind leaves the dropped records on the lists (store_rewind_check --negative-control)
+static var rewindBlindWater: bool = false # tests only: a rewind cuts an entry that carries water written on older records (store_rewind_check --negative-control)
 
 
 ## The grid's box key: the box's three indices packed 20 bits each, offset so none is negative. It is exact for any box within 524,288 boxes of the centre (half a billion units), so no planet size and no reach can give two boxes one key (the offset that grew with the radius left a margin of two boxes, and a record is listed out to twice its own radius: at huge a crater wider than about 1,280 units near an axis listed past it, and from about 2,300 its key was a real box's on the far side; GW1c readiness C-24). The same packing as SimField's box key. A key is only looked up, never walked or hashed, so its values change nothing a match computes.
@@ -72,8 +76,9 @@ static func _fold(h0: int, rec: Array) -> int:
 	return (h.a << 32) | h.b
 
 
-## Lists record k in every grid box its reach touches.
-static func _list(grid: Dictionary, S, k: int) -> void:
+## Lists record k in every grid box its reach touches; the keys of those boxes go on the end of `journal`, where there is one.
+static func _list(grid: Dictionary, S, k: int, journal = null) -> void:
+	listed += 1
 	var o: int = k * STRIDE
 	var R: float = _R()
 	var kind: int = int(S.store[o])
@@ -105,25 +110,120 @@ static func _list(grid: Dictionary, S, k: int) -> void:
 				var lst: PackedInt32Array = grid.get(key, PackedInt32Array())
 				lst.append(k)
 				grid[key] = lst
+				if journal != null:
+					journal.append(key)
 
 
-## The index of S's store, current: built from the records when the count or hash is not what it last indexed.
+## One more record into an index entry: its boxes, what it supersedes and, where the entry can be cut back, how far its journal now reaches.
+static func _take(ent: Dictionary, S, k: int) -> void:
+	var journal = ent.get("journal")
+	_list(ent.grid, S, k, journal)
+	var sk: int = int(S.store[k * STRIDE + O_SUP])
+	if sk >= 0 and not ent.sup.has(sk):
+		ent.sup[sk] = k   # the first record to supersede it (_rewind: whether any that stays does)
+	if journal != null:
+		ent.ends.append(journal.size())
+
+
+## The index of S's store, current: built from the records when the count, hash or planet size is not what it last indexed (with rewindCut, cut back instead where it can be).
 static func _index(S) -> Dictionary:
 	var id: int = S.get_instance_id()
 	var ent: Dictionary = _ix.get(id, {})
-	if ent.is_empty() or int(ent.n) != int(S.storeN) or int(ent.hash) != int(S.storeHash):
-		var grid: Dictionary = {}
-		var sup: Dictionary = {}
+	if ent.is_empty() or int(ent.n) != int(S.storeN) or int(ent.hash) != int(S.storeHash) or float(ent.R) != _R():
+		if rewindCut and _rewind(S, ent):
+			return ent
+		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "R": _R(), "grid": {}, "sup": {}, "cull": {}}
+		if rewindCut:
+			ent["runs"] = [0]
+			ent["journal"] = []
+			ent["ends"] = []
+		var h: int = 0
 		for k in range(int(S.storeN)):
-			_list(grid, S, k)
-			var sk: int = int(S.store[k * STRIDE + O_SUP])
-			if sk >= 0:
-				sup[sk] = true
-		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "grid": grid, "sup": sup, "cull": {}}
+			_take(ent, S, k)
+			if ent.has("runs"):   # the hash at each count, folded again as _push folded it
+				h = _fold(h, Array(S.store.slice(k * STRIDE, (k + 1) * STRIDE)))
+				ent.runs.append(h)
 		if _ix.size() > 16:
 			_ix.clear()
 		_ix[id] = ent
 	return ent
+
+
+## An index whose store has been put back to fewer records (a network rollback: net/snapshot.gd writes an older store into the same state). Where the hash the index had at the state's count is the state's, the records there are the first of those listed,
+## and only the later ones come off: each box they joined loses one from its end. The cull and near lists are cut to match, the near lists of a record that is superseded no longer are made again, and the floors' centre grounds are dropped (they read
+## World's records as well as the store). False, with nothing touched, where the entry can't be cut back: _index builds it again. That is so at another planet size, and where water has been written on older records (World's joined water,
+## docs/world/pending/joined-water/: eff, with rise, moved and until beside it): a cut would not undo it, and two machines would read different water.
+static func _rewind(S, ent: Dictionary) -> bool:
+	var m: int = int(S.storeN)
+	if not ent.has("runs") or m >= int(ent.n) or int(ent.runs[m]) != int(S.storeHash) or float(ent.R) != _R():
+		return false
+	if not rewindBlindWater:
+		if not ent.get("eff", {}).is_empty():
+			return false
+		for k in ent.get("moved", {}):   # a dropped record held water: moved, rise and until would keep it
+			if k >= m:
+				return false
+	var grid: Dictionary = ent.grid
+	var journal: Array = ent.journal
+	var ends: Array = ent.ends
+	var from: int = ends[m - 1] if m > 0 else 0
+	var cut: Dictionary = {}    # the boxes that lose records
+	if not rewindNoCut:
+		for j in range(from, journal.size()):
+			var key: int = journal[j]
+			var lst: PackedInt32Array = grid[key]
+			lst.resize(lst.size() - 1)
+			if lst.is_empty():
+				grid.erase(key)
+			else:
+				grid[key] = lst
+			cut[key] = true
+	var redo: Dictionary = {}   # the boxes of a record that is superseded no longer
+	for sk in ent.sup.keys():
+		if ent.sup[sk] >= m:
+			ent.sup.erase(sk)
+			if sk < m:
+				for j in range(ends[sk - 1] if sk > 0 else 0, ends[sk]):
+					redo[journal[j]] = true
+	for key in cut:
+		var c: Cull = ent.cull.get(key)
+		if c == null:
+			continue
+		if not grid.has(key):
+			ent.cull.erase(key)
+		elif c.at > grid[key].size():
+			var i: int = c.k.size()
+			while i > 0 and c.k[i - 1] >= m:
+				i -= 1
+			c.k.resize(i)
+			c.x.resize(i)
+			c.y.resize(i)
+			c.z.resize(i)
+			c.r2.resize(i)
+			c.at = grid[key].size()
+	for e in ent.get("near", {}).values():   # [how far into its grid box's list it is, the short list, that box's key]
+		if redo.has(e[2]):
+			e[0] = 0
+			e[1] = PackedInt32Array()
+		elif cut.has(e[2]):
+			var size: int = grid[e[2]].size() if grid.has(e[2]) else 0
+			if e[0] > size:
+				var got: PackedInt32Array = e[1]
+				var i: int = got.size()
+				while i > 0 and got[i - 1] >= m:
+					i -= 1
+				got.resize(i)
+				e[0] = size
+				e[1] = got
+	ent.erase("fc")
+	if ent.has("rise"):
+		ent["rise"] = {}   # (joined water) worked out from the ground as it was when first asked, dropped records maybe in it: worked out again on the next read
+	journal.resize(from)
+	ends.resize(m)
+	ent.runs.resize(m + 1)
+	ent.n = m
+	ent.hash = int(S.storeHash)
+	return true
 
 
 ## Appends one record (kind first) to S's store, keeps the index current and the hash folded; returns its index or -1 when the store is full.
@@ -162,7 +262,9 @@ static func _push(S, rec: Array) -> int:
 	var id: int = S.get_instance_id()
 	if _ix.has(id):
 		var e: Dictionary = _ix[id]
-		live = int(e.n) == n and int(e.hash) == int(S.storeHash)
+		if rewindCut:
+			_rewind(S, e)   # the first record after a rollback: the index is cut back before this one joins it
+		live = int(e.n) == n and int(e.hash) == int(S.storeHash) and float(e.R) == _R()
 	var full: Array = []   # all STRIDE numbers, the slots at their defaults (no water, supersedes nothing) when the caller gave fewer: what is folded into the hash is what is stored
 	for k in range(STRIDE):
 		if k < rec.size():
@@ -178,9 +280,9 @@ static func _push(S, rec: Array) -> int:
 		SimField.storeGrew(S, h0, n * STRIDE)   # Simulation's memos: only what this record can reach is read again (a record that supersedes another reaches at least as far as it, so its reach is the union)
 	if live:
 		var ent: Dictionary = _ix[id]
-		_list(ent.grid, S, n)
-		if full[O_SUP] >= 0.0:
-			ent.sup[int(full[O_SUP])] = true
+		_take(ent, S, n)
+		if ent.has("runs"):
+			ent.runs.append(int(S.storeHash))
 		ent.n = n + 1
 		ent.hash = int(S.storeHash)
 	return n
@@ -337,7 +439,7 @@ static var nearShort: bool = false   # tests only: a short list loses its last r
 
 
 ## The short list for the picture's reads: of the grid box's records `lst`, in their order, those whose height can reach the NEAR box holding the point (x, y, z, in units). Every record left out adds exactly nothing
-## anywhere in that box (each kind's own test in _scan), so a scan of the short list gives the same bits. Kept in the index: the store only grows, so a list is carried on from where it stopped; a rebuilt index starts without.
+## anywhere in that box (each kind's own test in _scan), so a scan of the short list gives the same bits. Kept in the index: the store only grows, so a list is carried on from where it stopped; a rebuilt index starts without (a cut back one keeps what still stands: _rewind).
 static func _near(S, ent: Dictionary, lst: PackedInt32Array, x: float, y: float, z: float) -> PackedInt32Array:
 	var near: Dictionary = ent.get("near", {})
 	if not ent.has("near"):
@@ -348,7 +450,7 @@ static func _near(S, ent: Dictionary, lst: PackedInt32Array, x: float, y: float,
 	var nk: int = _key(ix, iy, iz)
 	var e: Array = near.get(nk, [])
 	if e.is_empty():
-		e = [0, PackedInt32Array()]
+		e = [0, PackedInt32Array(), _key(_box(x), _box(y), _box(z))]
 		near[nk] = e
 	var at: int = e[0]
 	if at == lst.size():
@@ -451,7 +553,7 @@ static func rubbleAt(S, qx: float, qy: float, qz: float) -> float:
 ## ===================================================================== the cull
 ## A box's records as a scan needs them to say which can reach a point: each one's place (a segment's middle) and the square of its reach, in the unit sphere's own units, packed in the list's order (cracks left out: they
 ## add no height). A scan reads in full only those that pass (_pick): a record left out adds exactly nothing at the point, by each kind's own test in _sum, so the bits are the same. Kept in the index by box, carried on
-## as the box's list grows and dropped with the index (a rollback, a swap). Nothing here is state. A frame that sweeps fresh ground (a turning line) costs the same as a still one.
+## as the box's list grows and dropped with the index (a rollback, a swap; with rewindCut a rollback cuts them back instead). Nothing here is state. A frame that sweeps fresh ground (a turning line) costs the same as a still one.
 class Cull:
 	var at: int = 0                          # how many of the box's list are in
 	var k := PackedInt32Array()
