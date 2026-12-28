@@ -1,0 +1,67 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    name: "What stands in front at the end of a turn, planets 4 and 5"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a-0.patch
+          node tools/orb-state.mjs .
+      - name: Import project
+        id: imp
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/dbg_ends.gd -- --planets=4
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/dbg_ends.gd -- --planets=5
+  b:
+    name: "What stands in front at the end of a turn, planets 7 and 9"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b-0.patch
+          node tools/orb-state.mjs .
+      - name: Import project
+        id: imp
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/dbg_ends.gd -- --planets=7
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/dbg_ends.gd -- --planets=9

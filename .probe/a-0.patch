@@ -1,0 +1,189 @@
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index 6e883b9..b5c4ad4 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -1374,6 +1374,7 @@ static func restMost(left: int) -> float:
+ 	return minf(float(c.maxDeg), SimSwing.mostFor(float(left - settle) / DirData.TICKS_PER_SEC, String(c.cause)))
+ 
+ 
++static var endsProbe: Callable = Callable()   # scratch, never merged (tools/dbg_ends.gd)
+ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 	if not restOn() or not on(S) or restRule(S) != "" or S.swing.active or S.swing.motion == "off" or S.beams.size() > 0:
+ 		return   # (the core refuses it with swing motion off or a beam out: it isn't asked, so the feed says nothing each tick)
+@@ -1421,6 +1422,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 			var ls: Dictionary = {"deg": float(best.turn), "cause": String(c.cause)}
+ 			if seats.size() == 1:
+ 				ls["pivotX"] = pv
++			if endsProbe.is_valid():
++				endsProbe.call(S, "rest", A, pv, best, all, true, float(c.minDeg), cap)
+ 			_take(S, "rest", A, best, ls, "fighter" if seats.size() == 1 else "pair")
+ 			return
+ 		all = []   # no size shows one: today's score
+@@ -1445,6 +1448,8 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 		return   # nothing to turn to in reach this tick
+ 	all.sort_custom(func(a, b): return float(a.s) > float(b.s))
+ 	_explain(S, "rest", all, true, "fighter" if seats.size() == 1 else "pair", 0)
++	if endsProbe.is_valid():
++		endsProbe.call(S, "rest", A, pv, best, all, false, float(c.minDeg), cap)
+ 	var spec: Dictionary = {"deg": float(best.turn), "cause": String(c.cause)}
+ 	if seats.size() == 1:
+ 		spec["pivotX"] = pv
+@@ -1469,6 +1474,8 @@ static func _offer(S: SimState, cause: String, A, D, t: float, reach: float, fix
+ 	_explain(S, cause, list, took, "fighter" if fixed else "pair", 0)
+ 	if not took:
+ 		return false
++	if endsProbe.is_valid():
++		endsProbe.call(S, cause, A, pv, list[0], list, false, _minDeg(), cap)
+ 	var spec: Dictionary = {"deg": float(list[0].turn), "cause": core}
+ 	if fixed:
+ 		spec["pivotX"] = pv
+diff --git a/sim/director/tools/dbg_ends.gd b/sim/director/tools/dbg_ends.gd
+new file mode 100644
+index 0000000..923ba88
+--- /dev/null
++++ b/sim/director/tools/dbg_ends.gd
+@@ -0,0 +1,144 @@
++extends SceneTree
++# scratch, never in a park: how much land stands in front of the camera at the end of a turn, against the best other end that is nearly as good (docs/director/turn-ends-low-land.md, "How we'll know", 1).
++#   -- --planets=4,5,7,9 --lands=old,new
++# The turns between waves in Pile-On, one player, no fights: ten breathers in a row at places 2,500 units apart, the game's own choice each time, its own memory kept from one to the next.
++# And the turns of a duel between two computers, both kept alive (chase, form, brawl, flight).
++const BH := 75.0
++const DEPTHS := [2.0, 5.0, 9.0, 14.0, 20.0]
++const ACROSS := [-12.0, -6.0, 0.0, 6.0, 12.0]
++const SLOPE := 0.22
++const MOST := 6.0
++const REST := 600
++
++var where: String = ""
++
++
++func _init() -> void:
++	var planets: Array = [4, 5, 7, 9]
++	var lands: Array = ["old", "new"]
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(v): return int(v))
++		if a.begins_with("--lands="):
++			lands = Array(a.trim_prefix("--lands=").split(","))
++	DirSwing.endsProbe = _probe
++	print("E| state landmark=%d rest=%d lens=%d walls=%d tip=%d" % [int(DirSwing.lmOn()), int(DirSwing.restOn()), int(DirSwing.lensOn()), int(SimCore.createSim().wallsOn), int(DirSwing.tipOn())])
++	for land in lands:
++		if land == "old":
++			WorldPin.oldPlanet()
++		else:
++			WorldPin.newPlanet()
++		for p in planets:
++			for touch in [1, 2, 3]:
++				_breathers(land, p, touch)
++			for touch in [1, 2]:
++				_duel(land, p, touch)
++	DirSwing.endsProbe = Callable()
++	quit()
++
++
++func _breathers(land: String, planet: int, touch: int) -> void:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 2, {"p1": false, "p2": true}, {"horde": true, "planet": planet, "touch": touch, "planetGen": 3, "intro": false})
++	where = "land=%s planet=%d touch=%d play=pile" % [land, planet, touch]
++	var idle := SimIntent.new()
++	for t in range(40):
++		SimCore.step(S, [idle, null, null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++	var A = S.fighters[0]
++	var n0: int = S.swing.n
++	for b in range(10):
++		A.x = SimWrap.wrap(A.x + 2500.0)
++		A.y = SimFighter.floorFor(S, A, A.x, A.z) + [0.0, 2.0, 6.0][b % 3] * BH
++		A.vx = 0.0
++		A.vy = 0.0
++		for i in range(REST - 20):
++			S.horde.rest = REST - i   # a breather that never ends: no wave comes
++			A.hp = A.maxhp
++			SimCore.step(S, [idle, null, null, null, null])
++			S.out.fx.clear()
++			S.out.feed.clear()
++	print("E| end %s breathers=10 turns=%d wave=%d state=%d" % [where, S.swing.n - n0, S.horde.wave, hash(String(SimHash.stateHash(S).gameplay))])
++	SimCore.dispose(S)
++
++
++func _duel(land: String, planet: int, touch: int) -> void:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 2, {"p1": true, "p2": true}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
++	where = "land=%s planet=%d touch=%d play=duel" % [land, planet, touch]
++	for t in range(3000):
++		for f in S.fighters:
++			f.hp = f.maxhp
++			f.ki = maxf(f.ki, 60.0)
++		SimCore.step(S, [null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++	print("E| end %s turns=%d" % [where, S.swing.n])
++	SimCore.dispose(S)
++
++
++# [the mean over the 25 spots, the tallest]: land over the line of the fight there plus Camera's slope, in body heights, MOST at most
++func _land(P, fr: Dictionary, turn: float) -> Array:
++	var sum: float = 0.0
++	var top: float = 0.0
++	for c in ACROSS:
++		var q0: Array = DirSwing._along(fr, turn + (0.0 if c >= 0.0 else 180.0), absf(c) * BH)
++		var line: float = maxf(0.0, WorldField.heightBake(P, q0[0], q0[1], q0[2]))
++		for d in DEPTHS:
++			var q: Array = DirSwing._along(fr, turn + rad_to_deg(atan2(d, c)), sqrt(c * c + d * d) * BH)
++			var over: float = clampf((maxf(0.0, WorldField.heightBake(P, q[0], q[1], q[2])) - line) / BH - SLOPE * d, 0.0, MOST)
++			sum += over
++			top = maxf(top, over)
++	return [sum / 25.0, top]
++
++
++func _probe(S: SimState, cause: String, A, pv: float, best: Dictionary, all: Array, lens: bool, lo: float, cap: float) -> void:
++	var P = DirSwing._planet(S)
++	var fr: Dictionary = DirSwing._frame(S, pv)
++	var ends: Array = []   # [turn, score, kind]
++	if lens:
++		var rc: Dictionary = DirSwing._restCfg()
++		var lc: Dictionary = DirSwing._lensCfg()
++		var half: float = float(DirSwing.cfg().landmark.viewHalfDeg)
++		var last: bool = DirSwing._g(S, DirSwing.W_LAST) > 0
++		var eyeAlt: float = maxf(0.0, float(A.y))
++		var seen: Dictionary = {}
++		for L in DirSwing.reach(S, fr, eyeAlt):
++			seen[int(L.id)] = L
++		for e in all:
++			if String(e.kind) != String(best.kind) or not seen.has(int(e.id)):
++				continue
++			var L = seen[int(e.id)]
++			var mid: float = float(e.turn) + DirSwing._wrap180(DirSwing._phi(L.q, fr) + 90.0 - float(e.turn))
++			for off in [-15.0, -7.5, 0.0, 7.5, 15.0]:
++				var x: float = mid + off
++				if absf(x) < lo or absf(x) > cap or not DirSwing.showsAfter(S, fr, eyeAlt, L, x):
++					continue
++				var v: float = 0.0
++				if last and absf(absf(x) - float(DirSwing._g(S, DirSwing.W_SIZE))) < float(rc.sizeBand):
++					v -= float(rc.sameSize)
++				if last and signf(x) == float(DirSwing._g(S, DirSwing.W_SIDE)):
++					v -= float(rc.sameSide)
++				var s: float = float(lc.unshown) + float(lc.kinds.get(String(L.kind), 0.0)) - float(lc.centre) * absf(off) / maxf(1.0, half) + v
++				if s >= float(best.s) - 0.9:
++					ends.append([x, s, String(L.kind)])
++	else:
++		for e in all:
++			if float(e.s) >= float(best.s) - 1.5 and (cause == "rest" or (float(e.s) > 0.0 and DirSwing._beats(S, float(e.s), float(e.turn)))):
++				ends.append([float(e.turn), float(e.s), String(e.kind)])
++	var now: Array = _land(P, fr, float(best.turn))
++	var low: Array = now
++	var lowEnd: Array = [float(best.turn), float(best.s), String(best.kind)]
++	for e in ends:
++		var l: Array = _land(P, fr, float(e[0]))
++		if float(l[0]) < float(low[0]):
++			low = l
++			lowEnd = e
++	var most: Array = [0.0, 0.0]   # what any end could have, every 15 degrees round
++	var least: Array = [9.0, 9.0]
++	for k in range(24):
++		var l: Array = _land(P, fr, 15.0 * k)
++		most = [maxf(most[0], l[0]), maxf(most[1], l[1])]
++		least = [minf(least[0], l[0]), minf(least[1], l[1])]
++	print("E| turn %s cause=%s lens=%d t=%d taken=%.1f kind=%s score=%.2f mean=%.2f top=%.2f ends=%d low=%.1f lowkind=%s lowscore=%.2f lowmean=%.2f lowtop=%.2f round=%.2f..%.2f" % [where, cause, int(lens), S.tick, float(best.turn), String(best.kind), float(best.s), now[0], now[1], ends.size(), lowEnd[0], lowEnd[2], lowEnd[1], low[0], low[1], least[0], most[0]])
