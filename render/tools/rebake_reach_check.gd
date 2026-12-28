@@ -15,7 +15,10 @@ extends SceneTree
 ## 6. burns under a trench, where World's trenches are on (Orb's state): a draft over a beam's burn is the ground that was on screen, and a trench taken back off a burn is gone in the first frame.
 ## 9. the water of older holes: a dry one that a newer one's water runs into has it to its far side, well outside the newer one's reach, and is dry again when a rollback takes the newer one back; and a crater
 ##    and a trench on dry land, read as they begin to fill and half way through, have in the picture the level they end at (the match's clock runs on after, and nothing reads them again).
+## 10. an older mark (a burn, a trench) beside a trench that a rollback takes back, where World's trenches are on: the trench's part of a tile is a box, and the mark reaches a corner of it alone. What the mark dug there
+##    is back in the first frame, and after the re-bake. On the two sizes of tile that hold a groove, at two places it finds from the camera's ground.
 ##   (--own-reach: the new mark's own reach alone is read: row 9's first must fail)
+##   (--short-close: the older grooves are looked for only as far as the trench reaches: every line of row 10 must fail)
 ##   godot --headless --path . --script res://render/tools/rebake_reach_check.gd [-- --negative-control]   (a mark's reach taken two fifths short: every row of 1 but the
 ## crack's, which moves no ground (nor, with World's cut-only craters on and its trenches off, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
 ## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
@@ -41,6 +44,8 @@ func _initialize() -> void:
 		RenderTileField.reach_scale = 0.6
 	if "--own-reach" in OS.get_cmdline_user_args():
 		RenderTileField.moves_on = false
+	if "--short-close" in OS.get_cmdline_user_args():
+		RenderTileField.short_close = true
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -184,6 +189,8 @@ func _whole(spots: Array, sum: Dictionary) -> void:
 			var wet_off: bool = absf(wet - wet_was) > ROUND_WET or absi(cs[q * 4 + 1] + 256 * cs[q * 4 + 2] - wq) > 1 if near_it else (wet != wet_was or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8))
 			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] != own[q]:
 				bad += 1
+				if sum.where == "" or absf(h - was) > sum.worst:
+					sum.where = "%s: stored %.3f, baked whole %.3f; deepest there: %s" % [_place(int(k), q), was, h, _digs(_point(int(k), q))]
 				sum.worst = maxf(sum.worst, absf(h - was))
 		fd._job_key = -1
 		sum.tiles += 1
@@ -204,11 +211,39 @@ func _repair() -> void:
 
 
 func _sum() -> Dictionary:
-	return {"tiles": 0, "nodes": 0, "bad": 0, "worst": 0.0, "wet": 0}
+	return {"tiles": 0, "nodes": 0, "bad": 0, "worst": 0.0, "wet": 0, "where": ""}
 
 
 func _say(s: Dictionary) -> String:
-	return "%d nodes of %d tiles baked whole, %d differ (worst %.3f units)" % [s.nodes, s.tiles, s.bad, s.worst]
+	return "%d nodes of %d tiles baked whole, %d differ (worst %.3f units%s)" % [s.nodes, s.tiles, s.bad, s.worst, "" if s.where == "" else ", at " + s.where]
+
+
+## Point q of tile k's layer: its direction, and its name (the node as the tile counts them, -1 to CELLS + 1).
+func _point(k: int, q: int) -> Vector3:
+	return fd._point_dir(k, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
+
+
+func _place(k: int, q: int) -> String:
+	return "level %d face %d tile %d,%d node (%d,%d)" % [(k >> 3) & 7, k & 7, (k >> 6) & 511, (k >> 15) & 511, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1]
+
+
+## Which mark's groove is the deepest at d, by itself (what a newer bowl took of it left out).
+func _digs(d: Vector3) -> String:
+	var most: float = 0.0
+	var out: String = "no groove"
+	for r in range(int(S.storeN)):
+		var o: int = r * WorldStore.STRIDE
+		var kd: int = int(S.store[o])
+		var v: float = 0.0
+		if kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
+			v = -WorldStore._trench(S, o, d.x, d.y, d.z, fd.R)
+		elif kd == WorldStore.KIND_SCORCH:
+			var u: float = 1.0 - pow((d - Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])).length() * fd.R / float(S.store[o + 4]), 2.0)
+			v = float(S.store[o + 5]) * u * u if u > 0.0 else 0.0
+		if v > most:
+			most = v
+			out = "the %s of record %d, %.3f units" % ["burn" if kd == WorldStore.KIND_SCORCH else "trench", r, v]
+	return out
 
 
 ## The table's columns in reach that aren't what reading them now gives (a body's own columns hold his place's read, not the middle's).
@@ -503,8 +538,14 @@ func _run() -> void:
 		_ok(tb6 == 0, "the line turned by %.5f radians: the table is its own again (%d columns wrong)" % [a, tb6])
 	if WorldTrench.cutsFromFloor():
 		_burns()
+		for dz in [3500.0, -3500.0]:
+			var side: Vector3 = _near(tg._pv, 0.0, dz)
+			_ground(side)
+			for L in range(RenderLook.TILE_GROOVE_LEVEL, RenderTileField.LEVELS):
+				for older in ["burn", "trench"]:
+					_beside(RenderTileField.key_at(side, L), older)
 	else:
-		print("row 6 (burns under a trench) not run: by the older groove rule nothing is cut into the tiles at once, so there is no draft and no closing (RenderTileField._cuts_in); they run in Orb's state")
+		print("rows 6 and 10 (burns under a trench, and a mark beside one) not run: by the older groove rule nothing is cut into the tiles at once, so there is no draft and no closing (RenderTileField._cuts_in); they run in Orb's state")
 	_older_water(_near(here, 1500.0, -700.0))
 	var tb7: int = _each_kind(LIPS, [here, corner, face])
 	_ok(tb7 == 0, "the table after those (%d columns wrong)" % tb7)
@@ -626,6 +667,75 @@ func _burns() -> void:
 			again.append(fd._draft_node(RenderTileField.node_dir(k & 7, RenderTileField.level_n(4), (k >> 6) & 511, (k >> 15) & 511, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1), q)[0])
 		fd._job_key = -1
 		_ok(_apart(h, wide) > 20.0 and _apart(h, again) < (20.0 if how.begins_with(" with") else (3.0 if from == 3 else 0.05)), "... with a trench across it, its points read again: %.2f units off" % _apart(h, again))
+
+
+## 10. (at the top) The trench runs from corner to corner of a square of the tile's points (the shorter way: near a corner of the cube a tile leans), so two corners of its box lie far beside it. The older mark starts at the farther
+##     one, or past it, and at least BESIDE units clear of all that the trench's own ends reach from its middle: only the box touches it. The store is as it was afterwards.
+const BESIDE: float = 4.0
+const BESIDE_WIDE: float = 100.0   # ... the older mark's half width,
+const BESIDE_DEEP: float = 24.0    # ... and depth: 17 units and more of it at the box's corner, wherever the tile is
+
+func _beside(k: int, older: String) -> void:
+	var keep: PackedFloat64Array = S.store.duplicate()
+	var keep_n: int = S.storeN
+	var keep_h: int = S.storeHash
+	var half: float = 30.0
+	var a := Vector3.ZERO
+	var b := Vector3.ZERO
+	var mid := Vector3.ZERO
+	var c := Vector3.ZERO    # the corner of the box,
+	var q: int = 0           # ... its point,
+	var far: float = 0.0     # ... how far it is from the trench's middle,
+	var own: float = 0.0     # ... and how far from there the trench itself reaches
+	for slant in [false, true]:
+		var a1: Vector3 = fd._point_dir(k, 9, 15 if slant else 9)
+		var b1: Vector3 = fd._point_dir(k, 15, 9 if slant else 15)
+		var m1: Vector3 = (a1 + b1).normalized()
+		var own1: float = maxf((a1 - m1).length(), (b1 - m1).length()) * fd.R + half
+		var rc: PackedInt32Array = fd._reach_rect(k, fd._reach_ring(a1, b1, half))
+		for p in ([rc[1] * RenderTileField.TEX + rc[0], rc[3] * RenderTileField.TEX + rc[2]] if slant else [rc[3] * RenderTileField.TEX + rc[0], rc[1] * RenderTileField.TEX + rc[2]]):
+			var c1: Vector3 = _point(k, p)
+			var far1: float = (c1 - m1).length() * fd.R
+			if q == 0 or far1 - own1 > far - own:
+				a = a1
+				b = b1
+				mid = m1
+				c = c1
+				q = p
+				far = far1
+				own = own1
+	var out: Vector3 = (c - mid * c.dot(mid)).normalized()
+	var from: float = maxf(own + BESIDE_WIDE + BESIDE, far)
+	var e: Vector3 = (mid + out * from / fd.R).normalized()
+	if older == "burn":
+		WorldStore.addScorch(S, _arr(e), BESIDE_WIDE, BESIDE_DEEP, 1.0, S.T, 0)
+	else:
+		WorldStore.addTrench(S, _arr(e), _arr((mid + out * (from + 2.0 * BESIDE_WIDE) / fd.R).normalized()), BESIDE_DEEP, BESIDE_WIDE, S.T, 0)
+	_settle()
+	if not fd.has(k) or (fd._gs[int(fd._layer[k])] as PackedFloat32Array).is_empty():
+		_ok(false, "a trench taken back beside an older %s: %s holds the older one first" % [older, _place(k, q)])
+	else:
+		var was: PackedFloat32Array = (fd._hs[int(fd._layer[k])] as PackedFloat32Array).duplicate()
+		var dug: float = -(fd._gs[int(fd._layer[k])] as PackedFloat32Array)[q]
+		var had: PackedFloat64Array = S.store.duplicate()
+		var had_n: int = S.storeN
+		var had_h: int = S.storeHash
+		WorldStore.addTrench(S, _arr(a), _arr(b), 30.0, half, S.T, 0)
+		_settle()
+		var cut: float = _apart(fd._hs[int(fd._layer[k])], was)
+		S.store = had
+		S.storeN = had_n
+		S.storeHash = had_h
+		_frame()
+		var first: float = _apart(fd._hs[int(fd._layer[k])], was)
+		_settle()
+		var sum: Dictionary = _sum()
+		_whole([[mid, 900.0]], sum)
+		_ok(dug > 10.0 and cut > 5.0 and first < 0.05 and sum.tiles > 5 and sum.bad == 0, "a trench taken back beside an older %s, which dug %.2f units at %s, a corner of its box %.0f units from its middle (it reaches %.0f itself): %.3f units off at most in the first frame; then %s" % [older, dug, _place(k, q), far, own, first, _say(sum)])
+	S.store = keep
+	S.storeN = keep_n
+	S.storeHash = keep_h
+	_settle()
 
 
 ## The most two readings of a tile's own points differ.
