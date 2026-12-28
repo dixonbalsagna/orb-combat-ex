@@ -1,0 +1,44 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index f3c1568b2..4114d9484 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6580,7 +6580,7 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 	_sm(7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "hordeFlight": false})
+ 	var S: SimState = main.host.S
+ 	RenderAnim._fighters.clear()
+-	var out: Dictionary = {"staged": false, "slide": [1.0e9, "", -1, 0, 0.0, 0.0, ""], "air": [1.0e9, "", -1, 0, 0.0, 0.0, ""], "limp": 0.0, "beats": [], "spun": 0.0, "wet": 0, "viol": 0, "air_n": 0, "over": {"slide": [-1.0e9, "", -1], "air": [-1.0e9, "", -1]}}
++	var out: Dictionary = {"staged": false, "slide": [1.0e9, "", -1, 0, 0.0, 0.0, ""], "air": [1.0e9, "", -1, 0, 0.0, 0.0, ""], "limp": 0.0, "beats": [], "spun": 0.0, "wet": 0, "viol": 0, "air_n": 0, "over": {"slide": [-1.0e9, "", -1], "air": [-1.0e9, "", -1]}, "gap": [-1.0e9, -1]}
+ 	var G = null
+ 	while main.host.ticks < 600 and G == null:
+ 		main.frame(DT)
+@@ -6638,10 +6638,12 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 			bp.resize(AnimRig.N)
+ 			AnimPose.fk(af.q, af.hips, bq, bp)
+ 			var key: String = "slide" if G.slide > 0.0 else "air"
++			var tick_low: float = 1.0e9
+ 			for part in _sp_skin(bq, bp):
+ 				var nm: String = part[0]
+ 				var at: Vector2 = af._meet_screen(G, af.vface, (part[1] as Vector3) + af.root_off, G)
+ 				var h: float = G.y + at.y - WorldTerrain.groundY(S, G.x + at.x, G.z) - float(part[2])   # (the drawn surface under it)
++				tick_low = minf(tick_low, h)
+ 				var past: float = -h - _sp_bar(nm)
+ 				if past > float(out.over[key][0]):
+ 					out.over[key] = [past, nm, t]
+@@ -6652,6 +6654,8 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 					var head_at: Vector2 = af._meet_screen(G, af.vface, bp[AnimRig.index["head"]] + af.root_off, G)
+ 					var why: String = "the sim's body %.0f over the ground, depth z %.0f (ground there %.0f over the line's), hips %.0f over the ground, trunk %.0f deg to ground %.0f deg, root_off y %.0f, rot %.0f deg, vy %.0f, ground %.0f higher at the joint" % [G.y - w_ground, G.z, w_ground - WorldTerrain.groundY(S, G.x, 0.0), G.y + pel_at.y - WorldTerrain.groundY(S, G.x + pel_at.x, G.z), wrapf(rad_to_deg((head_at - pel_at).angle()), -90.0, 90.0), rad_to_deg(atan2(WorldTerrain.groundY(S, G.x + 40.0, G.z) - WorldTerrain.groundY(S, G.x - 40.0, G.z), 80.0)), af.root_off.y, rad_to_deg(wrapf(float(G.rot), -PI, PI)), G.vy, WorldTerrain.groundY(S, G.x + at.x, G.z) - w_ground]
+ 					out[key] = [h, nm, t, since, af._hd_flat, 0.0, why]
++			if G.y - WorldTerrain.groundY(S, G.x, G.z) < 1.0 and tick_low > float(out.gap[0]):
++				out.gap = [tick_low, t]
+ 	RenderAnim.slide_proud = proud_was
+ 	RenderAnim.slide_all = all_was
+ 	WorldTrench.setOn(trench_was)
+@@ -6678,6 +6682,8 @@ func _test_slide_deep() -> void:
+ 		bare_o.merge(row[1])
+ 		var bare_run: Dictionary = _sp_sent(bare_o)
+ 		RenderAnim.limp_ground = step_was
++		var floated: String = "slide depth, %s: largest gap under the whole body while the sim has it on the ground: %.1f units (tick %d); with the ground step off %.1f (tick %d)" % [row[0], on_run.gap[0], on_run.gap[1], bare_run.gap[0], bare_run.gap[1]]
++		print(floated)
+ 		var lim: String = "slide depth, %s: joint ticks past a limit %d, %d with the ground step off" % [row[0], on_run.viol, bare_run.viol]
+ 		_expect(int(on_run.viol) <= int(bare_run.viol), lim)
+ 		print(lim)

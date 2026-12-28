@@ -1,0 +1,136 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 2212381da..8933eea91 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -9041,6 +9041,7 @@ func _test_finish_hold() -> void:
+ var _shot: Callable     # (a capture tool's: called as a sent body's scene is stepped)
+ var _tick: Callable     # (and every tick of a finish scene)
+ var _fs_who: String = ""   # (who takes the first seat in a finish scene; "" the usual pair)
++var _fs_h: float = 7.0     # (how high the finish scene is staged, in body heights)
+ 
+ func _fs_run(sx: float, sy: float, act: String = "", dist: float = 90.0, hold: int = 0) -> Array:
+ 	var su: Dictionary = {"horde": true, "intro": false, "juggle": true, "v2": [true, true]}
+@@ -9079,7 +9080,7 @@ func _fs_run(sx: float, sy: float, act: String = "", dist: float = 90.0, hold: i
+ 				S.fighters[q].hd.t = S.tick + 1000000
+ 			var M0 = S.fighters[k]
+ 			M0.x = SimWrap.wrap(x0 + dist)
+-			M0.y = SimJuggle._surface(S, M0.x, 1.0e6, 0.0) + 7.0 * 75.0
++			M0.y = SimJuggle._surface(S, M0.x, 1.0e6, 0.0) + _fs_h * 75.0
+ 			M0.hd.phase = 5
+ 			A.face = 1.0
+ 			A.y = M0.y
+diff --git a/render/anim/tools/anim_stills.gd b/render/anim/tools/anim_stills.gd
+index d89e55b06..86c66b5c9 100644
+--- a/render/anim/tools/anim_stills.gd
++++ b/render/anim/tools/anim_stills.gd
+@@ -2,6 +2,7 @@ extends "res://render/anim/tools/anim_check.gd"
+ ## Stills as the game draws them. A windowed run through the guard (headless draws nothing):
+ ##   node tools/machine/window-guard.mjs --tier high --limit 1500 -- --path . --script res://render/anim/tools/anim_stills.gd -- --capture=<scratch folder> [--only=slides|strikes]
+ ## slides: a beaten body's slide on flat ground and on a slope, today beside new. strikes: the last hit with the stick straight up, at contact and 6 ticks after the body leaves.
++## past (only with --only=past): a finish that sends the enemy past the striker, at four heights: the reach, the grip, the letting go and the closest pass.
+ ## The pictures hold fighters: they stay in scratch or Orb's homework, never in a commit.
+ 
+ var _dir: String = ""
+@@ -9,6 +10,11 @@ var _only: String = ""
+ var _stem: String = ""
+ var _contact: bool = false
+ var _after: int = -1
++var _ring: Array = []
++var _rel: int = 0
++var _near: float = 1.0e9
++var _near_img: Image = null
++var _near_said: String = ""
+ 
+ 
+ func _initialize() -> void:
+@@ -40,10 +46,13 @@ func _take() -> void:
+ 	await process_frame
+ 	AnimData.load_every_wave()
+ 	RenderAnim.horde_poses = true
+-	if _only != "strikes":
+-		_slides()
+-	if _only != "slides":
+-		_strikes()
++	if _only == "past":
++		_past()
++	else:
++		if _only != "strikes":
++			_slides()
++		if _only != "slides":
++			_strikes()
+ 	print("ANIM STILLS: done")
+ 	quit(0)
+ 
+@@ -142,3 +151,72 @@ func _on_tick(A, M, in_stop: int) -> void:
+ 	print("STRIKE %s piece %s striker %s %s struck %s leaving %.0f deg" % [name, af._fin_named, str(A.id), _px(S, A), _px(S, M), rad_to_deg(atan2(float(M.vy), maxf(absf(float(M.vx)), 1.0)))])
+ 	if name.ends_with("-after"):
+ 		_stem = ""
++
++
++func _grab() -> Image:
++	RenderingServer.force_draw(false)
++	return main.get_viewport().get_texture().get_image()
++
++
++func _past() -> void:
++	RenderAnim.finish_hold = true
++	RenderAnim.horde_strikes = true
++	RenderAnim.juggle_poses = true
++	DirFinish.force = 1
++	DirHorde.setChargeForce(1)
++	DirFinish.cfg()["ownLast"] = true
++	DirFinish.cfg()["enabled"] = true
++	DirFinish.cfg()["sendBack"] = true
++	_tick = _on_past
++	for who in ["PROTAGONIST", "RIVAL"]:
++		for h in [0.5, 2.0, 7.0, 14.0]:
++			_fs_who = who
++			_fs_h = h
++			_stem = "past-%s-h%03d" % [who.to_lower(), int(round(h * 10.0))]
++			_contact = false
++			_ring = []
++			_rel = 0
++			_near = 1.0e9
++			_near_img = null
++			_fs_run(-1.0, 0.0, "", 9.0 * 75.0, 1)   # (the stick away from the enemy: he is on the +x side)
++			if _stem != "":
++				print("ANIM STILLS: short of pictures for %s at %.1f bh (contact seen: %s, ticks after the release: %d)" % [_stem, h, str(_contact), _rel])
++	_fs_who = ""
++	_fs_h = 7.0
++	_tick = Callable()
++
++
++func _on_past(A, M, in_stop: int) -> void:
++	if _stem == "":
++		return
++	var S: SimState = main.host.S
++	var af: AnimFighter = RenderAnim.fighter(S, A)
++	var holding: bool = DirFinish.holding(A)
++	if not _contact:
++		if af._fin_way == "" and not (holding and in_stop == 1):
++			return
++		_ring.append(_grab())
++		if _ring.size() > 4:
++			_ring.pop_front()
++		if in_stop == 1 and holding:
++			_contact = true
++			(_ring[0] as Image).save_png(_dir.path_join(_stem + "-1-reach.png"))
++			print("PAST %s way %s piece %s striker %s %s struck %s" % [_stem, af._fin_on, af._fin_named, str(A.id), _px(S, A), _px(S, M)])
++	elif holding:
++		if in_stop == 3:
++			_png(_stem + "-2-grip")
++	else:
++		_rel += 1
++		var img: Image = _grab()
++		if _rel == 1:
++			img.save_png(_dir.path_join(_stem + "-3-letgo.png"))
++		var dx: float = absf(SimWrap.sdx(float(A.x), float(M.x)))
++		if dx < _near:
++			var mf: AnimFighter = RenderAnim.fighter(S, M)
++			_near = dx
++			_near_img = img
++			_near_said = "%d ticks after the release, %.0f units along from the striker, lifted %.0f, %.0f units higher" % [_rel, dx, float(mf.debug.get("past_lift", 0.0)), float(M.y) - float(A.y)]
++		if _rel == 24:
++			_near_img.save_png(_dir.path_join(_stem + "-4-over.png"))
++			print("PASTOVER %s %s; he is now %s the striker" % [_stem, _near_said, "behind" if SimWrap.sdx(float(A.x), float(M.x)) < 0.0 else "STILL IN FRONT OF"])
++			_stem = ""

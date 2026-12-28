@@ -1,0 +1,200 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 7ecc2f330..2212381da 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6587,6 +6587,10 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 		G.vx = -3000.0
+ 		G.vy = float(o.get("vy", -500.0))
+ 		G.aimB = -1
++		if o.has("shot"):   # the other seat comes near too, so the fight's own view holds the action
++			var Q = S.fighters[1]
++			Q.x = SimWrap.wrap(x0 - 400.0)
++			Q.y = WorldTerrain.groundY(S, Q.x)
+ 		out.staged = G.state == "launched" and G.hd.phase == 6
+ 		# it travels back first (toward -x, facing +x), as a body sent by a blow does: the slide's shapes are drawn only for that
+ 		G.face = 1.0
+@@ -6612,6 +6616,8 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 			var af: AnimFighter = RenderAnim.fighter(S, G)
+ 			out.viol += AnimJoints.violations(af.q, af._rd.shape_key).size()
+ 			out.limp = maxf(float(out.limp), af._hd_limp)
++			if o.has("shot") and _shot.is_valid() and touched:
++				_shot.call(String(o.shot), t, G, af)
+ 			var beat: String = String(af.debug.get("sp_beat", ""))
+ 			if beat != "" and (out.beats.is_empty() or out.beats.back() != beat):
+ 				out.beats.append(beat)
+@@ -9032,8 +9038,15 @@ func _test_finish_hold() -> void:
+ 
+ ## A broken body pinned 7 body heights up beside seat 0, B pressed with the stick (x toward the body, y up), on the real director. `act` is done on the
+ ## third tick of the stop; `dist` is how far off the body hangs, `hold` how long B is held. One record a tick from the press on: {stop, held, q, way, w, has, ci, body, pose}.
++var _shot: Callable     # (a capture tool's: called as a sent body's scene is stepped)
++var _tick: Callable     # (and every tick of a finish scene)
++var _fs_who: String = ""   # (who takes the first seat in a finish scene; "" the usual pair)
++
+ func _fs_run(sx: float, sy: float, act: String = "", dist: float = 90.0, hold: int = 0) -> Array:
+-	_sm(7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "juggle": true, "v2": [true, true]})
++	var su: Dictionary = {"horde": true, "intro": false, "juggle": true, "v2": [true, true]}
++	if _fs_who != "":
++		su["slots"] = [_fs_who, "RIVAL" if _fs_who == "PROTAGONIST" else "PROTAGONIST"]
++	_sm(7, {"p1": false, "p2": false}, su)
+ 	var S: SimState = main.host.S
+ 	var A = S.fighters[0]
+ 	var k: int = SimHorde.seats
+@@ -9109,6 +9122,8 @@ func _fs_run(sx: float, sy: float, act: String = "", dist: float = 90.0, hold: i
+ 		var bf: AnimFighter = RenderAnim.fighter(S, M)
+ 		if DirFinish.holding(A):
+ 			in_stop += 1
++		if _tick.is_valid():
++			_tick.call(A, M, in_stop)
+ 		if t >= press:
+ 			var ap: PackedVector3Array = _fs_points(af)
+ 			var sh: Vector3 = ap[AnimRig.index["upper_arm_r"]]
+diff --git a/render/anim/tools/anim_stills.gd b/render/anim/tools/anim_stills.gd
+new file mode 100644
+index 000000000..d89e55b06
+--- /dev/null
++++ b/render/anim/tools/anim_stills.gd
+@@ -0,0 +1,144 @@
++extends "res://render/anim/tools/anim_check.gd"
++## Stills as the game draws them. A windowed run through the guard (headless draws nothing):
++##   node tools/machine/window-guard.mjs --tier high --limit 1500 -- --path . --script res://render/anim/tools/anim_stills.gd -- --capture=<scratch folder> [--only=slides|strikes]
++## slides: a beaten body's slide on flat ground and on a slope, today beside new. strikes: the last hit with the stick straight up, at contact and 6 ticks after the body leaves.
++## The pictures hold fighters: they stay in scratch or Orb's homework, never in a commit.
++
++var _dir: String = ""
++var _only: String = ""
++var _stem: String = ""
++var _contact: bool = false
++var _after: int = -1
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--capture="):
++			_dir = a.substr(10)
++		elif a.begins_with("--only="):
++			_only = a.substr(7)
++	if _dir == "":
++		print("ANIM STILLS: wants --capture=<folder>")
++		quit(2)
++		return
++	if UiHud.bypass_allowed():
++		UiHud.notice_auto = false   # the first-start notice would cover the picture (a build players get answers no, and carries no tools)
++	RenderAnim.is_enabled()
++	DirData.templatesProfile = "dynamic"
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1920, 1200)
++	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS   # (nothing shows this viewport, so by itself it would never draw)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_take.call_deferred()
++
++
++func _take() -> void:
++	await process_frame
++	await process_frame
++	AnimData.load_every_wave()
++	RenderAnim.horde_poses = true
++	if _only != "strikes":
++		_slides()
++	if _only != "slides":
++		_strikes()
++	print("ANIM STILLS: done")
++	quit(0)
++
++
++func _slides() -> void:
++	_shot = _on_shot
++	for row in [["flat", {}], ["slope", {"slope": true}]]:
++		for side in [["today", false], ["new", true]]:
++			RenderAnim.limp_ground = side[1]
++			var o: Dictionary = {"on": side[1], "shot": "%s-%s" % [row[0], side[0]]}
++			o.merge(row[1])
++			var r: Dictionary = _sp_sent(o)
++			print("SLIDE %s: staged %s, ticks over water %d" % [o.shot, str(r.staged), r.wet])
++	RenderAnim.limp_ground = true
++	_shot = Callable()
++
++
++func _png(name: String) -> void:
++	RenderingServer.force_draw(false)
++	main.get_viewport().get_texture().get_image().save_png(_dir.path_join(name + ".png"))
++
++
++## Where a fighter is drawn, in pixels, and how many pixels 100 units of height come to there.
++func _px(S: SimState, f) -> String:
++	var cam = main.get_viewport().get_camera_3d()
++	var view = main.fighter_views[S.fighters.find(f)]
++	if cam == null or view.anim_body == null:
++		return "at ? ? per100 ?"
++	var p: Vector3 = view.anim_body.global_position
++	var a: Vector2 = cam.unproject_position(p)
++	return "at %.0f %.0f per100 %.0f" % [a.x, a.y, a.distance_to(cam.unproject_position(p + Vector3(0, 100, 0)))]
++
++
++func _on_shot(name: String, t: int, G, af: AnimFighter) -> void:
++	if not (t % 4 == 0 and t <= 100) and t % 16 != 0:
++		return
++	var S: SimState = main.host.S
++	_png("%s-%03d" % [name, t])
++	var bq: Array[Quaternion] = AnimPose.identity_q()
++	var bp := PackedVector3Array()
++	bp.resize(AnimRig.N)
++	AnimPose.fk(af.q, af.hips, bq, bp)
++	var low: float = 1.0e9
++	var part_name: String = ""
++	for part in _sp_skin(bq, bp):
++		var at: Vector2 = af._meet_screen(G, af.vface, (part[1] as Vector3) + af.root_off, G)
++		var h: float = G.y + at.y - WorldTerrain.groundY(S, G.x + at.x, G.z) - float(part[2])
++		if h < low:
++			low = h
++			part_name = part[0]
++	print("SHOT %s %d %s lowest %.1f %s slide %.2f state %s" % [name, t, _px(S, G), low, part_name, G.slide, G.state])
++
++
++func _strikes() -> void:
++	RenderAnim.finish_hold = true
++	RenderAnim.horde_strikes = true
++	RenderAnim.juggle_poses = true
++	DirFinish.force = 1
++	DirHorde.setChargeForce(1)
++	DirFinish.cfg()["ownLast"] = true
++	DirFinish.cfg()["enabled"] = true
++	_tick = _on_tick
++	for who in ["PROTAGONIST", "RIVAL"]:
++		var pools: Dictionary = DirRecipe.rec().pools["protagonist" if who == "PROTAGONIST" else "rival"]
++		for st in ["cross", "cross_arm_ram" if who == "PROTAGONIST" else "shoulder_check", "front_kick"]:
++			for pool in ["brawl.last.up", "brawl.last.across"]:   # (after a rising blow the director takes across's pool, aimed up)
++				pools[pool] = [{"id": "strike." + st, "status": "posed"}]
++			_fs_who = who
++			_stem = "%s-%s" % [who.to_lower(), st]
++			_contact = false
++			_after = -1
++			_fs_run(0.0, 1.0, "", 9.0 * 75.0, 60)
++			if _stem != "":
++				print("ANIM STILLS: short of pictures for %s (contact taken: %s)" % [_stem, str(_contact)])
++	_fs_who = ""
++	_tick = Callable()
++
++
++func _on_tick(A, M, in_stop: int) -> void:
++	if _stem == "":
++		return
++	var S: SimState = main.host.S
++	var name: String = ""
++	if not _contact:
++		if in_stop == 3 and DirFinish.holding(A):
++			_contact = true
++			name = _stem + "-contact"
++	elif not DirFinish.holding(A):
++		_after += 1
++		if _after == 5:
++			name = _stem + "-after"
++	if name == "":
++		return
++	_png(name)
++	var af: AnimFighter = RenderAnim.fighter(S, A)
++	print("STRIKE %s piece %s striker %s %s struck %s leaving %.0f deg" % [name, af._fin_named, str(A.id), _px(S, A), _px(S, M), rad_to_deg(atan2(float(M.vy), maxf(absf(float(M.vx)), 1.0)))])
++	if name.ends_with("-after"):
++		_stem = ""
