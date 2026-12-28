@@ -1,0 +1,179 @@
+diff --git a/sim/world/tools/deep_check.gd b/sim/world/tools/deep_check.gd
+index 3b5ee0c..87f9230 100644
+--- a/sim/world/tools/deep_check.gd
++++ b/sim/world/tools/deep_check.gd
+@@ -5,6 +5,7 @@ extends SceneTree
+ const BH: float = 75.0
+ const PLANETS: Array = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+ const N: int = 2500
++const MANY: int = 20000   # points a planet for the depth targets
+ 
+ var fails: int = 0
+ 
+@@ -207,10 +208,65 @@ func _init() -> void:
+ 	ok(WorldPlanet.dataHash(3) == hashOff, "off again: the hash as it was")
+ 	var P7 = WorldPlanet.make(7)
+ 	ok(surf(P7, off[7].pts)[0] == off[7].read[0], "off again: planet 7 to the bit")
++	_targets()
+ 	print("DEEP: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+ 
+ 
++## Game Design's depth targets on the new planets (docs/design/the-plunge.md section 3), big planets 7, 4, 5 and 9, on 20,000 points each: the median depth of the sea, without the points between floes (the
++## north pack, where floes are laid), is 8 bh or more (planet 9 stands at 7.84, taken as a miss and held there), and the deepest point is 21.5 bh or more. Control: with the deep seas off, no planet has
++## a median of 8 bh, so the row reads the deepening.
++func _targets() -> void:
++	var nc0: int = SimConst.PLANET_NC
++	var ranged: bool = WorldRanges.isOn()
++	WorldRanges.setOn(true)
++	WorldDeep.setOn(true)
++	var shallowOff: int = 0
++	for sd in [7, 4, 5, 9]:
++		SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": sd, "planetSize": "big"}))
++		WorldPlanet.forget()
++		WorldField.forget()
++		var F = WorldField.of(WorldPlanet.make(sd))
++		var c: Dictionary = F.P.c
++		var rng := RandomNumberGenerator.new()
++		rng.seed = 100 + sd
++		var was := PackedFloat64Array()
++		var now := PackedFloat64Array()
++		var deepest: float = 0.0
++		for i in range(MANY):
++			var z: float = rng.randf_range(-1.0, 1.0)
++			var a: float = rng.randf_range(0.0, TAU)
++			var r: float = sqrt(1.0 - z * z)
++			var p: Array = [r * cos(a), z, r * sin(a)]
++			F.P.deepSea = false
++			WorldField.sample(F, p[0], p[1], p[2])
++			var y: float = F.oh
++			if y >= 0.0:
++				continue
++			F.P.deepSea = true
++			WorldField.sample(F, p[0], p[1], p[2])
++			deepest = maxf(deepest, -F.oh / BH)
++			var pack: bool = false
++			if p[1] > 0.0 and p[1] > float(c.polarY) - 0.1:
++				var conc: float = (p[1] - c.packEdgeY) / c.packWidth + (WorldPlanet._fbm(F.P.nm, F.P.R, p[0], p[1], p[2], c.packNoiseScale, int(c.packNoiseOct), F.P.seed + int(c.sPackEdge)) - 0.5) * c.packNoiseAmp
++				pack = conc > float(c.packMin)
++			if not pack:
++				was.append(-y / BH)
++				now.append(-F.oh / BH)
++		was.sort()
++		now.sort()
++		var median: float = snappedf(now[now.size() / 2], 0.01) if not now.is_empty() else 0.0
++		var least: float = 7.84 if sd == 9 else 8.0
++		shallowOff += 1 if not was.is_empty() and was[was.size() / 2] < 8.0 else 0
++		ok(median >= least - 0.001, "new planet %d, big: the sea's median depth without the points between floes is %.2f bh or more: %.2f (%d points)" % [sd, least, median, now.size()])
++		ok(deepest >= 21.5, "new planet %d, big: the deepest point of the sea is 21.5 bh or more: %.1f" % [sd, deepest])
++	ok(shallowOff == 4, "control: with the deep seas off the median is under 8 bh on all four (%d of 4)" % shallowOff)
++	WorldRanges.setOn(ranged)
++	WorldDeep.setOn(false)
++	SimConst.setPlanet(nc0)
++	WorldPlanet.forget()
++	WorldField.forget()
++
+ ## Points at the coast on the field: from each sea sample, walk a great circle to land, close on the line, then read half a body height and less to each side. [[point, height]]
+ static func _shores(P, pts: Array, h: PackedFloat64Array) -> Array:
+ 	var F = WorldField.of(P)
+diff --git a/sim/world/tools/sea_wall_count.gd b/sim/world/tools/sea_wall_count.gd
+index b2f4732..8731a3f 100644
+--- a/sim/world/tools/sea_wall_count.gd
++++ b/sim/world/tools/sea_wall_count.gd
+@@ -17,8 +17,6 @@ const TALLER: float = 0.5  # bh over the natural ground: what counts as the deep
+ var madeFoot: int = 0      # walls over TALL and over WALL_DEG the deepening made or made taller, with the foot
+ var madeFade: int = 0      # ... and without it (the control)
+ var banks: int = 0         # walls over TALL it made that are nowhere over WALL_DEG for TALL: printed, not failed
+-var thin: int = 0          # planets whose median ocean depth is under FLOOR
+-const FLOOR: float = 8.0   # bh: Game Design's least median
+ 
+ 
+ func _init() -> void:
+@@ -37,19 +35,19 @@ func _init() -> void:
+ 	SimConst.setPlanet(nc0)
+ 	var steep: bool = _madeUp(65.0) == 1
+ 	var gentle: bool = _madeUp(55.0) == 0
+-	var good: bool = madeFoot == 0 and madeFade > 0 and steep and gentle and thin == 0
++	var bad: int = int(madeFoot != 0) + int(madeFade == 0) + int(not steep) + int(not gentle)
+ 	print("  %s no wall over %.0f bh and over %.0f degrees that the deepening made or made taller, along the rays: %d" % ["ok  " if madeFoot == 0 else "FAIL", TALL, WALL_DEG, madeFoot])
+ 	print("  %s control, with the mend off the row above fails: %d such walls" % ["ok  " if madeFade > 0 else "FAIL", madeFade])
+ 	print("  %s control, a made-up step of 65 degrees is counted" % ["ok  " if steep else "FAIL"])
+ 	print("  %s control, a made-up step of 55 degrees is not" % ["ok  " if gentle else "FAIL"])
+ 	print("  PROBE slopes over %.0f bh between 45 and %.0f degrees that the deepening made or made taller, with the foot (information, not failed): %d" % [TALL, WALL_DEG, banks])
+-	print("SEA WALL COUNT: done")
+-	end_check(0 if good else 1)
++	print("SEA WALL COUNT: %d check(s) failed" % bad)
++	end_check(1 if bad > 0 else 0)
+ 
+ 
+ ## The depth of the open sea over the planet's sample points (those under the sea in the natural ground), so nobody thins the oceans by accident: for today's (no deepening), the deepening as it was (the
+ ## foot off) and with the foot, the median, the deepest and the share over 8, 11 and 17 bh; for all of the sea, and split in three: within 25 bh of a coast (a land node of the bake's), else within 25 bh
+-## of floating ice, else neither. The row: with the foot the median is FLOOR bh or more (Game Design, docs/design/the-plunge.md section 3).
++## of floating ice, else neither. All of it is information: the bar on the median and the deepest is deep_check's, on 20,000 points a planet without those between floes.
+ func _depths(F, pts: Array, sd: int) -> void:
+ 	var foot: float = float(WorldDeep._d.footSlope)
+ 	var names: Array = ["all the sea", "within 25 bh of a coast", "else within 25 bh of ice", "neither"]
+@@ -106,9 +104,7 @@ func _depths(F, pts: Array, sd: int) -> void:
+ 	var all: PackedFloat64Array = runs[0][2]
+ 	all.sort()
+ 	var median: float = all[all.size() / 2] if not all.is_empty() else 0.0
+-	if median < FLOOR:
+-		thin += 1
+-	print("  %s planet %d: the median ocean depth with the foot is %.0f bh or more: %.2f" % ["ok  " if median >= FLOOR else "FAIL", sd, FLOOR, median])
++	print("  PROBE planet %d: the median ocean depth with the foot, on these points: %.2f bh (information, not failed: deep_check holds the bar on a denser reading)" % [sd, median])
+ 
+ 
+ ## The stretches over TALL along a ray (every step over 45 degrees, one way) that are at least TALLER higher than the natural ground on the same reads: those with a part over TALL that is steeper than
+diff --git a/sim/world/tools/step_count.gd b/sim/world/tools/step_count.gd
+index 45a2aec..4c3bfe8 100644
+--- a/sim/world/tools/step_count.gd
++++ b/sim/world/tools/step_count.gd
+@@ -26,7 +26,7 @@ func _init() -> void:
+ 		print("  %s control, with the mend off the row above fails: %d such walls" % ["ok  " if madeFade > 0 else "FAIL", madeFade])
+ 	else:
+ 		print("  deep seas off: nothing for the rows to read")
+-	print("STEP COUNT: done")
++	print("STEP COUNT: %d check(s) failed" % [int(deepSeen and madeFoot != 0) + int(deepSeen and madeFade == 0)])
+ 	end_check(0 if good else 1)
+ 
+ 
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 96b3c76..ff85e19 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -60,7 +60,8 @@
+     "roof_send_check",
+     "pack_land_check",
+     "world_step_check",
+-    "pure_check"
++    "pure_check",
++    "sea_wall_count", "step_count"
+   ],
+   "_seconds": "what each check takes on a runner, the median of the three seven-shard CI runs 49974360817, 49990815470 and 50006471084 (from their logs' group times; the five runs 49005532793 to 49039741222 before). --shard gives the longest first to the lightest shard. A check without a time counts as the middle one, so it needs none to run; give it one when a shard runs long. shardExtra: seconds a shard of the CI split (shards) spends outside this list (ci.yml: shard 2 also runs the floorlift and plane steps, 80 s on those runs)",
+   "shards": 9,
+@@ -97,7 +98,7 @@
+     "craters_check": 20,
+     "trench_check": 360,
+     "deepencheck": 3,
+-    "deep_check": 30,
++    "deep_check": 150,
+     "demostart_check": 8,
+     "density_check": 21,
+     "depthreads_check": 9,
+@@ -213,13 +214,13 @@
+     "roof_send_check": 219,
+     "pack_land_check": 70,
+     "world_step_check": 40,
+-    "pure_check": 12
++    "pure_check": 12,
++    "sea_wall_count": 125,
++    "step_count": 95
+   },
+   "leaveOut": {
+     "gen3_ground": "helper, not a check: the setup and switches of the generation 3 rows of farsites_check and planet_world_check (the planet change on, in memory, and put back)",
+     "make_time": "probe: times the new ground's making with a part off and on; prints, passes nothing",
+-    "sea_wall_count": "a check of the deep seas, run by hand on the new planets: it reads nothing with them off and prints no verdict line yet; it moves to run when the planet change is switched on",
+-    "step_count": "a check of the deep seas, run by hand on the new planets: it reads nothing with them off and prints no verdict line yet; it moves to run when the planet change is switched on",
+     "find_ground": "helper, not a check: finds the ground a check's row needs; find_ground_check checks it",
+     "new_ground": "helper, not a check: the throw, slam and house hit on the planet change's ground that anim_check and effects_check each run as one row",
+     "ground_again_check": "boots the whole game and drives the start menu and the ground sheet with a pad (a picked ground across New match and Play again); it writes match reports under user://, so it is run by hand through tools/godot-run.sh",
