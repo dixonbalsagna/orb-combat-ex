@@ -1,0 +1,129 @@
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 837d4b3..cf03edc 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -1568,7 +1568,7 @@ static func _throw(S: SimState, A, w: int, pf: int = -1, pl: int = -1, dir: int
+ 		k = DirFinish.keeps(S, A, w, _tg(A, T_KDIR), _tg(A, T_CL) - 1 if chargeOn() and _releasing else -1) if DirFinish.on(S) else -1   # section 2a: aiming a finish never changes whom it hits
+ 		if k < 0:
+ 			k = _choose(S, A, lungeReach(S), sx, sy, right)
+-		if k < 0 and not right and holdOn():
++		if k < 0 and not right and holdOn() and (not hasTarget(A) or _live(S, A) or _keptBroken(S, A) or turnsForTests):   # (never after the seat's own smash on its way: the same ruling)
+ 			_ts(A, T_HOLD, S.tick + 1)   # a face press that found nobody to hit: held on, it may fly (_holdStep); a right-stick strike's hold is its charge
+ 			_ts(A, T_HT, S.horde.mark[S.fighters.find(A)] + 1 if hasTarget(A) else 0)
+ 			_ts(A, T_GO, 0)
+@@ -2069,6 +2069,7 @@ static func setPieces() -> Array:
+ 	return DirLaunch.data().get("setPieces", [])
+ 
+ 
++static var turnsForTests: bool = false   # tests only: a press whose target is a smash on its way turns to the nearest body, as before 28 December (horde_check T13's control)
+ static var setPieceBlind: bool = false   # tests only: a smash is caught as any launch, as before the ruling (set_piece_check's negative control)
+ 
+ 
+@@ -2183,6 +2184,8 @@ static func _choose(S: SimState, A, reach: float, sx: float, sy: float, right: b
+ 	if n >= 0:
+ 		_setTarget(S, A, n, "press")   # nobody to a target: the press took one
+ 		return n
++	if hasTarget(A) and not turnsForTests:
++		return -1   # its target is a smash on its way, or fell this tick: a swing at the air, the target kept (rulings-2026-12-21 section 2, point 1). Turning to somebody here made them the target, unsaid
+ 	var m: int = _nearestPack(S, A)
+ 	if holdOn() and SimDetMath.hypot(sx, sy) > float(c.stickPast):
+ 		var q: int = _pointed(S, A, float(c.leashBh) * DirBands.BH, sx, sy)[1]   # hold to go's far cone (Game Design, 2026-12-09): only a press that found nobody to hit; the hold then takes it
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index e4d4ff8..6dd9b17 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -1460,6 +1460,7 @@ func _t13() -> void:
+ 	_t13edgeC()
+ 	_t13between()
+ 	_t13rules()
++	_t13smash()
+ 
+ 
+ ## S5, the shot at the wrong one: the target 4 bh behind, a body 6 bh in front, the stick toward it, RB with X. On: the bolt goes at the one
+@@ -1922,6 +1923,56 @@ func _t13between() -> void:
+ 	ok(res[1][1] >= 0 and res[1][2], "T13 S13: the control: off, the shot flies at p%d, which isn't in the fight (%s)" % [res[1][1], str(res[1][2])])
+ 
+ 
++## A press while the target is a smash on its way, the stick down and nobody near: a swing at the air, the target kept, nothing said, and held on it flies
++## after nobody (rulings-2026-12-21 section 2, point 1: "another body in reach, or nothing"). As before 28 December it turned to the nearest body, 30 bh
++## off, which was the target from then on with no word (T14, seed 7).
++func _t13smash() -> void:
++	var res: Array = []
++	for old in [false, true]:
++		_tOn(true)
++		_hOn(true)
++		var S := _stage([[2.0, 0.0, 1], [30.0, 0.0, 1]], 1.0, false, {"juggle": true})
++		_t40press(S, SimHorde.seats, 1)
++		var k: int = _t40body(S)
++		if k < 0:
++			res.append(["nobody broken"])
++			SimCore.dispose(S)
++			continue
++		var A = S.fighters[0]
++		var M = S.fighters[k]
++		_aim(S, k)
++		DirLaunch.doLaunch(S, A, M, {"name": "BUILDING SMASH", "ux": 0.8, "uy": 0.6}, 1500.0)
++		DirHorde._ts(M, DirHorde.T_JSP, M.flightHits + 1)
++		_press(S, SimIntent.new())
++		var flies: bool = DirHorde.hasTarget(A) and int(S.horde.mark[0]) == k and DirHorde._gone(M) and not DirHorde._keptBroken(S, A)
++		DirHorde.turnsForTests = old
++		var i := SimIntent.new()
++		i.mode = 0
++		i.light = true
++		i.lightHeld = true
++		i.my = -1.0
++		var ev: Array = _press(S, i)
++		var went: String = _went(S, ev)
++		var mark: int = int(S.horde.mark[0])
++		var said: int = _cues(ev, "horde_target").size()
++		var go: int = 0
++		i = SimIntent.new()
++		i.mode = 0
++		i.lightHeld = true
++		i.my = -1.0
++		for _t in range(int(DirInterrupt.data().target.hold.ticks) + 4):   # held on, the smash still flying
++			for c in _cues(_press(S, i), "horde_hold"):
++				go += 1 if c[0] == "go" else 0
++		DirHorde.turnsForTests = false
++		res.append([flies, went, mark == k, said, go, DirHorde.hasTarget(A)])
++		SimCore.dispose(S)
++	_hOn(false)
++	_tOn(false)
++	ok(res[0].size() == 6 and res[0][0] and res[0][1] == "air" and res[0][2] and res[0][3] == 0 and res[0][4] == 0,
++		"T13 a press while the target is a smash on its way, nobody near: a swing at the air, the target kept, nothing said, and held on it flies after nobody ([it was one, went, kept, said, flights, has a target] %s)" % str(res[0]))
++	ok(res[1].size() == 6 and res[1][0] and not res[1][2] and res[1][3] == 0, "T13 the control: before 28 December the nearest body, 30 bh off, became the target with no word (%s)" % str(res[1]))
++
++
+ ## The rule's other rows (on): the near tie, the near step's "in front first", the leash, escape, a dodge, a pack blow landing.
+ func _t13rules() -> void:
+ 	_tOn(true)
+@@ -2111,7 +2162,8 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
+ 			var Mk = S.fighters[S.horde.mark[s]]
+ 			was.append([A.out, DirHorde.hasTarget(A), int(S.horde.mark[s]), A.hd.buf, DirHorde._tg(A, DirHorde.T_BLOW), DirHorde._tg(A, DirHorde.T_FLICK),
+ 					A.x, A.y, DirHorde._tg(A, DirHorde.T_GO), DirBands.dist(A, Mk), Mk.x, Mk.y, A.hd.taken, DirHorde._tg(A, DirHorde.T_HOLD),
+-					DirFinish.holding(A) and DirHorde._tg(A, DirFinish.F_HK) & 13 != 0, DirHorde._tg(A, DirHorde.T_KBUF)])   # (14 and 15: a press kept in a finish's stop, a blow (1) or a shot (4 and 8), and its direction)
++					DirFinish.holding(A) and DirHorde._tg(A, DirFinish.F_HK) & 13 != 0, DirHorde._tg(A, DirHorde.T_KBUF),
++					"phase %d, a set piece %d, open %d, being slammed %d" % [Mk.hd.phase if Mk.hd != null else -1, DirHorde._tg(Mk, DirHorde.T_JSP), DirHorde._tg(Mk, DirHorde.T_JOK), DirHorde._tg(Mk, DirHorde.T_JSB)]])   # (14 and 15: a press kept in a finish's stop, a blow (1) or a shot (4 and 8), and its direction)
+ 		for s in range(2):
+ 			S.fighters[s].hp = S.fighters[s].maxhp
+ 		var pre: Array = []   # every body where it stood before the step: a press's choice is made on those, and the tick's moves come after it
+@@ -2191,7 +2243,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
+ 				if bad == "silent":
+ 					r.silent += 1
+ 				if r.first == "":
+-					r.first = "t %d seat %d (%s): %s p%d -> %s p%d, cues %s (pressed %s, stick %.2f %.2f)" % [t, s, bad, str(w[1]), w[2], str(has), mk, str(cs), str(pressed), i.mx, i.my]
++					r.first = "t %d seat %d (%s): %s p%d -> %s p%d, cues %s (pressed %s, stick %.2f %.2f); the one before: %s" % [t, s, bad, str(w[1]), w[2], str(has), mk, str(cs), str(pressed), i.mx, i.my, w[16]]
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+ 	SimCore.dispose(S)
+@@ -2393,6 +2445,10 @@ func _t14() -> void:
+ 	ok(on.unexplained == 0 and on.silent == 0 and on.point + on.fall > 0, "T14: 0 target changes from any other cause than pointing, a fall, the leash, escape, or a press that takes a target, and none unsaid, over 4 runs (pointed %d, fell %d, leash %d, escape %d; a press took one from nobody %d, the enemy on you with the target past reach %d; a kept press after a fall %d) %s" % [on.point, on.fall, on.leash, on.escape, on.press, on.pressFar, on.kept, on.first])
+ 	ok(on.airNear == 0, "T14: 0 fresh presses swing at the air with a body within 2 bh, the enemy on you coming first (on %d; off, the control's count, %d)" % [on.airNear, off.airNear])
+ 	ok(off.unexplained > 0, "T14: the control: the switch off (a pick at every press) changes target with nothing to explain it %d times (first: %s)" % [off.unexplained, off.first])
++	DirHorde.turnsForTests = true
++	var turned: Dictionary = _changes(7, true, 5000, true, 5)
++	DirHorde.turnsForTests = false
++	print("      seed 7 with the turn of before 28 December: %d said nothing (first: %s)" % [turned.silent, turned.first])   # (printed: it needs the juggle and the smashes on in the data)
+ 	if OS.get_cmdline_user_args().has("mash"):
+ 		_t14mash()   # (reported, not gated: run by hand with -- mash, as it is a long read)
+ 
