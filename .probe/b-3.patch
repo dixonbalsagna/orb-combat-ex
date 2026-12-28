@@ -1,0 +1,33 @@
+diff --git a/sim/director/tools/turn_under_check.gd b/sim/director/tools/turn_under_check.gd
+index 2f705ce..4226dfb 100644
+--- a/sim/director/tools/turn_under_check.gd
++++ b/sim/director/tools/turn_under_check.gd
+@@ -326,7 +326,8 @@ func _two() -> void:
+ 		if control:
+ 			print("      the other: %s" % _say(r, 1 - q))
+ 		else:
+-			ok(int(r.ticks) > 60 and float(r.slide[1 - q]) <= most * 1.001, "the other flies off flat out: their ground slides %.0f units a second at most, %.0f allowed: %s" % [float(r.slide[1 - q]), most, _say(r, 1 - q)])
++			# (0.9: the limit has to be what holds it. How long the turn lasts isn't asked: held under leastRate for half a second it eases out)
++			ok(float(r.slide[1 - q]) >= most * 0.9 and float(r.slide[1 - q]) <= most * 1.001, "the other flies off flat out: the limit holds their ground to %.0f units a second, %.0f allowed: %s" % [float(r.slide[1 - q]), most, _say(r, 1 - q)])
+ 	# Somebody in a rush, a lunge or a held X's flight, is the faster one: it moves them with no speed of their own to read.
+ 	NetSnapshot.restore(S, snap)
+ 	_switch(2)
+@@ -410,10 +411,14 @@ func _two() -> void:
+ 	var has: int = maxi(0, DirSwing._pointPick(S, null))
+ 	var o: int = 1 - has
+ 	SimCore.dispose(S)
+-	S = _stage(true, HIGH if has == 0 else 150.0, HIGH if has == 1 else 150.0)
+-	_restNow(S)
+-	_switch(2)
+-	r = _turn(S, "still" if has == 0 else "drops", "still" if has == 1 else "drops")
++	for up in [150.0, 75.0, 30.0]:   # (the ground moves under them as it turns: the first height from which they're down in time)
++		S = _stage(true, HIGH if has == 0 else up, HIGH if has == 1 else up)
++		_restNow(S)
++		_switch(2)
++		r = _turn(S, "still" if has == 0 else "drops", "still" if has == 1 else "drops")
++		if _landed(r, o) or up == 30.0:
++			break
++		SimCore.dispose(S)
+ 	print("      round seat %d; the other lands at tick %d; the turn is at rest at tick %d (planned %d)" % [has, int(r.stood[o]), int(r.ticks), int(r.plan)])
+ 	if _landed(r, o):
+ 		rule(bool(r.done) and _round(r, has) and int(r.ticks) - int(r.stood[o]) <= int(DirSwing._underCfg().heldTicks) + int(DirSwing.cfg().restOut) + 4, "a turn the limits hold under leastRate for half a second eases out")

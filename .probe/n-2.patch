@@ -1,0 +1,64 @@
+diff --git a/sim/director/tools/rings_n_check.gd b/sim/director/tools/rings_n_check.gd
+index 5707abe..09f28e2 100644
+--- a/sim/director/tools/rings_n_check.gd
++++ b/sim/director/tools/rings_n_check.gd
+@@ -207,7 +207,7 @@ func _onGround(t: Dictionary) -> bool:
+ 	return ["lies", "dug in", "out of body", "stands"].has(t.pose)
+ 
+ 
+-func _set(table: Array) -> void:
++func _seatAll(table: Array) -> void:
+ 	for q in range(table.size()):
+ 		var t: Dictionary = table[q]
+ 		var P = players[q]
+@@ -330,7 +330,7 @@ func _pick(n: int) -> void:
+ 	back.reverse()
+ 	for c in range(CASES):
+ 		var table: Array = _deal(n, c)
+-		_set(table)
++		_seatAll(table)
+ 		for q in range(n):
+ 			badStage += 0 if table[q].out or SimSwing._standing(sim, players[q]) == _onGround(table[q]) else 1
+ 		var by: int = _draw(2 * n) if c % 6 <= 3 else -1   # half the time somebody's blow made the turn
+diff --git a/sim/director/tools/turn_under_check.gd b/sim/director/tools/turn_under_check.gd
+index 82dea4b..2f705ce 100644
+--- a/sim/director/tools/turn_under_check.gd
++++ b/sim/director/tools/turn_under_check.gd
+@@ -403,14 +403,20 @@ func _two() -> void:
+ 	r = _turn(S, "still", "climbing")
+ 	rule(int(r.waited) >= int(DirSwing._underCfg().airTicks) and _round(r, 0), "one takes off: it starts %d ticks later, round the one who stands: %s" % [int(r.waited), _say(r)])
+ 	SimCore.dispose(S)
+-	# The other one lands in mid-turn: the limits hold it, and it doesn't crawl on.
+-	S = _stage(true, HIGH, 150.0)
++	# The other one lands in mid-turn: the limits hold it, and it doesn't crawl on. Both hang still, so the last tie says who has the turn: ask first, then let the other one drop.
++	S = _stage(true, HIGH)
+ 	_restNow(S)
+ 	_switch(2)
+-	r = _turn(S, "still", "drops")
+-	print("      the other lands at tick %d; the turn is at rest at tick %d" % [int(r.stood[1]), int(r.ticks)])
+-	if _landed(r):
+-		rule(bool(r.done) and int(r.ticks) - int(r.stood[1]) <= int(DirSwing._underCfg().heldTicks) + int(DirSwing.cfg().restOut) + 4, "a turn the limits hold under leastRate for half a second eases out")
++	var has: int = maxi(0, DirSwing._pointPick(S, null))
++	var o: int = 1 - has
++	SimCore.dispose(S)
++	S = _stage(true, HIGH if has == 0 else 150.0, HIGH if has == 1 else 150.0)
++	_restNow(S)
++	_switch(2)
++	r = _turn(S, "still" if has == 0 else "drops", "still" if has == 1 else "drops")
++	print("      round seat %d; the other lands at tick %d; the turn is at rest at tick %d (planned %d)" % [has, int(r.stood[o]), int(r.ticks), int(r.plan)])
++	if _landed(r, o):
++		rule(bool(r.done) and _round(r, has) and int(r.ticks) - int(r.stood[o]) <= int(DirSwing._underCfg().heldTicks) + int(DirSwing.cfg().restOut) + 4, "a turn the limits hold under leastRate for half a second eases out")
+ 	else:
+ 		ok(false, "the other lands while it turns")
+ 	SimCore.dispose(S)
+@@ -423,8 +429,8 @@ func _settle(S: SimState, way: String, way1: String) -> void:
+ 		SimCore.step(S, _pads(S, way, way1, t))
+ 
+ 
+-func _landed(r: Dictionary) -> bool:
+-	return int(r.stood[1]) > 0 and int(r.stood[1]) <= int(r.plan) - 20
++func _landed(r: Dictionary, q: int) -> bool:
++	return int(r.stood[q]) > 0 and int(r.stood[q]) <= int(r.plan) - 20
+ 
+ 
+ ## The nudge, with the landmark launch off (it doesn't run otherwise): round whoever is flying it, whoever is stiller.

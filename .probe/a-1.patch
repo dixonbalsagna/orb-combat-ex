@@ -1,0 +1,217 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index b825c0f..bf6f7cf 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -99,7 +99,7 @@
+     "aimDeg": 20.0,
+     "giveUpDeg": 25.0
+   },
+-  "turnUnder": {"_note": "Whom the planet turns round in Pile-On (Game Design, ring-any-angle/game-design.md section 18; docs/director/turning-point.md; DirSwing._pointPick). On: every turn goes round one player's fighter, chosen as it is asked for, and the point moves with them on every tick, so the ground under them turns and never slides: the turn between waves and the small turn after a hard knock-out. Off: those turns keep the spot of ground where they began. enabled alone: with one player in. two: with two in as well, one lying knocked down first, then whoever is holding stiller (on the ground first, then the slower; within tie units a second whoever struck, or else whoever did not have the last); it waits for Simulation's limit on how fast the ground may slide under the other. leastRate: a big turn the limits would hold under this many degrees a second does not start, and one held there heldTicks ticks running eases out. airTicks: with two in and both on the ground, the turn between waves waits until one has been in the air this long.", "enabled": false, "two": false, "leastRate": 10.0, "heldTicks": 30, "airTicks": 15, "tie": 75.0},
++  "turnUnder": {"_note": "Whom the planet turns round in Pile-On (Game Design, ring-any-angle/game-design.md section 18; docs/director/turning-point.md; DirSwing._pointPick). On: every turn goes round one player's fighter, chosen as it is asked for, and the point moves with them on every tick, so the ground under them turns and never slides: the turn between waves and the small turn after a hard knock-out. Off: those turns keep the spot of ground where they began. enabled alone: with one player in. two: with more than one in as well, however many: whoever lies knocked down first (the longest still to lie), then whoever is holding stillest (on the ground first, then everyone within tie units a second of the slowest), then whoever struck, then whoever has waited longest. mostSlide: the ground under none of the others slides faster than this many units a second. leastRate: a big turn the limits would hold under this many degrees a second does not start, and one held there heldTicks ticks running eases out. airTicks: with more than one in, the turn between waves waits until all but one have been in the air this long.", "enabled": false, "two": false, "leastRate": 10.0, "heldTicks": 30, "airTicks": 15, "tie": 75.0, "mostSlide": 1000.0},
+   "_rest": "ten seconds between waves in which nothing arrives and nothing is paused. backBody: body given back to a player still up at each breather; 0, nothing refills in a run. swing: the rest swing (Game Design, rulings-2026-12-15.md section 1.1; DirSwing.atRest): once in each rest, after the last fall's flight has ended, the fight's bearing swings minDeg to maxDeg, chosen by the swing's own score plus moment, pivoting on the player (with two, the swing law's pivot), at the core cause's rate (form: 30 deg/s, in over 20 ticks and out over 10), at rest settleSec before the next wave; its own variety marks down a size within sizeBand of the last swing's by sameSize, the same side by sameSide. Here, not in data/director/swing.json, so a duel's data hash stays main's. Off: no rest swing",
+   "worn": {"half": 0.5, "quarter": 0.25},
+   "_worn": "The body's stages for the cues and UI's plate (Game Design, rulings-2026-12-18.md section 8.1; DirHorde.stage): half and quarter of the body, then the last legs (the body spent, or the core broken). A quarter or less is WEARING DOWN, the last legs NEARLY BEATEN.",
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index 93111b6..bf87a27 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -850,7 +850,7 @@ const P_HAD: int = 160   # on each seat, with `two` on: since when it has waited
+ const P_HIGH: int = 24   # P_WHO: a seat's third and fourth bits are from here on, past the ticks, so a match with one player in reads and hashes as it did
+ 
+ static var underForce: int = -1   # tools: -1 the data's switches, 0 off, 1 on with one player in, 2 with more as well
+-static var wrongForTests: int = 0 # tests only (rings_n_check's negative controls): 1 the last tie goes by the list's order, 2 whose turn it is has two bits, 3 every player shares one flat-out clock
++static var wrongForTests: int = 0 # tests only (rings_n_check's negative controls): 1 the last tie goes by the list's order, 2 whose turn it is has two bits, 3 every player shares one flat-out clock, 4 a turn names nobody whose ground it may not slide
+ 
+ 
+ static func _underCfg() -> Dictionary:
+@@ -1036,9 +1036,22 @@ static func _pointFlying(S: SimState, f) -> int:
+ 	return k if h >= 0 and not S.swing.active and k < SimHorde.seats else h
+ 
+ 
+-## Would the core's limits hold a turn round seat h under leastRate now? Only the others count here: the point's own ground never slides. (Whom the core counts is the core's: SimSwing._pair.)
++## Every player in but seat h, by name: under a turn round h the ground of none of them slides faster than `mostSlide` units a second (section 18). The core holds the turn to it (SimSwing.capLimit).
++static func _pointOthers(S: SimState, h: int) -> PackedStringArray:
++	var out: PackedStringArray = PackedStringArray()
++	if not underTwoOn() or wrongForTests == 4:
++		return out
++	for q in range(SimHorde.seats):
++		if q != h and not S.fighters[q].out:
++			out.append(S.fighters[q].keys)
++	return out
++
++
++## Would the limits hold a turn round seat h under leastRate now: the core's own, and what the others' ground may slide? Only the others count: the point's own ground never slides.
+ static func _pointSlow(S: SimState, h: int) -> bool:
+-	return SimSwing._limit(S, float(S.fighters[h].x)) < float(_underCfg().leastRate)
++	var u: Dictionary = _underCfg()
++	var x: float = float(S.fighters[h].x)
++	return minf(SimSwing._limit(S, x), SimSwing.capLimit(S, x, _pointOthers(S, h), float(u.mostSlide))) < float(u.leastRate)
+ 
+ 
+ ## The ask itself, round seat h (-1: as it was asked). A big turn the limits would hold under leastRate doesn't start (section 18, "a turn that's too slow").
+@@ -1048,6 +1061,10 @@ static func _askRound(S: SimState, a: Dictionary, h: int) -> bool:
+ 	if String(a.get("cause", "launch")) != "small" and _pointSlow(S, h):
+ 		return false
+ 	a["pivotX"] = float(S.fighters[h].x)
++	var others: PackedStringArray = _pointOthers(S, h)
++	if not others.is_empty():   # (from the turn's first tick; _pointTick names them again on every tick after)
++		a["capWho"] = others
++		a["capSpeed"] = float(_underCfg().mostSlide)
+ 	var running: bool = S.swing.active   # (it takes over a turn that has its point, or waits for its rest: the same player's still)
+ 	if not SimSwing.ask(S, a):
+ 		return false
+@@ -1100,6 +1117,8 @@ static func _pointTick(S: SimState) -> void:
+ 		return
+ 	sw.pivotX = P.x
+ 	sw.pivotHeld = true
++	sw.capWho = _pointOthers(S, h)   # (one who has left is off it, one who has come in is on it, and a turn that waited for this one's rest gets its names here)
++	sw.capSpeed = float(u.mostSlide) if not sw.capWho.is_empty() else 0.0
+ 	if sw.nextDeg != 0.0:
+ 		sw.nextX = P.x
+ 		sw.nextHeld = true
+diff --git a/sim/director/tools/rings_n_check.gd b/sim/director/tools/rings_n_check.gd
+index 3750c82..5707abe 100644
+--- a/sim/director/tools/rings_n_check.gd
++++ b/sim/director/tools/rings_n_check.gd
+@@ -2,16 +2,16 @@ extends SceneTree
+ ## Whom the planet turns round in a Pile-On, with 1, 2, 3, 5 and 8 players on one line (DirSwing._pointPick and what goes with it; Game Design, docs/world/ring-any-angle/game-design.md
+ ## section 18, "The same rules for any number of players"). turn_under_check plays whole turns with the seats the game has; this asks the same functions about a line set up by hand: a
+ ## match holds five bodies, and one added after its start has no part in the run, so nothing here steps a match with more than one player in.
+-##   godot --headless --path . --script res://sim/director/tools/rings_n_check.gd [-- --control=order|bits|clock]
++##   godot --headless --path . --script res://sim/director/tools/rings_n_check.gd [-- --control=order|bits|clock|cap]
+ ## The controls put one old rule back each (DirSwing.wrongForTests): `order` the last tie goes by the list, `bits` whose turn it is has two bits (it breaks from the fourth player), `clock`
+-## every player shares one flat-out clock. Then that control's rows must fail and every other row still hold: 0 failed when that's so.
++## every player shares one flat-out clock, `cap` a turn names nobody whose ground it may not slide. Then that control's rows must fail and every other row still hold: 0 failed when that's so.
+ 
+ const NS: Array = [1, 2, 3, 5, 8]
+ const SEED: int = 28
+ const CASES: int = 480         # placings for each number of players
+ const APART: int = 250         # units between two places on the line: whole numbers, so every distance is exact
+ const HIGH: float = 3000.0     # over the ground: clear of most hills, as in turn_under_check
+-const CONTROLS: Array = ["order", "bits", "clock"]
++const CONTROLS: Array = ["order", "bits", "clock", "cap"]
+ const STICKS: Array = [[1.0, 0.0], [-1.0, 0.0], [0.6, 0.0], [1.0, 0.5]]   # each further from the next than the clock's dead zone
+ const SETUP: Dictionary = {"intro": false, "planet": 7, "planetSize": "small", "planetGen": 3, "touch": 2, "walls": false}
+ 
+@@ -92,7 +92,7 @@ func _open() -> void:
+ 		if q < SimHorde.seats:
+ 			players.append(sim.fighters[q])
+ 			continue
+-		var P = SimRoster.createFighter(FighterData.def(FighterData.order()[q % 2]), float(home), "", false)
++		var P = SimRoster.createFighter(FighterData.def(FighterData.order()[q % 2]), float(home), "s%d" % (q + 1), false)   # (a name each: the core holds a turn by them)
+ 		P.hd = SimState.HordeBody.new()
+ 		P.hd.was = 1
+ 		SimHorde._bodySetups(sim, P, sim.fighters[0].act.v2, sim.fighters[0].act.assist)
+@@ -541,6 +541,47 @@ func _blow(n: int) -> void:
+ 	ok(absf(got - want) < 0.001 and (n == 2) == (want == float(c.jolt.maxDeg)), "%d in: a hard blow's small turn is %.3f degrees, %.3f allowed by whoever may slide least" % [n, got, want])
+ 
+ 
++## How fast the ground may slide under everybody else (section 18: `mostSlide`, 1,000 a second). The core's own limits are on here, and in the air they allow ten times that.
++func _held(n: int) -> void:
++	var u: Dictionary = DirSwing._underCfg()
++	var most: float = float(u.mostSlide)
++	var edge: float = most / float(u.leastRate) * 180.0 / PI   # how far off somebody may be before a turn is too slow to start
++	_line(n)
++	for q in range(1, n):
++		_put(players[q], home + int(5000.0 * float(q) / float(n - 1)), HIGH)
++	SimField.data()["limitOff"] = false
++	var slow: Array = []
++	for d in [edge - 100.0, edge + 100.0]:
++		if n > 1:
++			_put(players[n - 1], home + int(d), HIGH)
++		slow.append(DirSwing._pointSlow(sim, 0))
++	if n > 1:
++		_put(players[n - 1], home + 5000, HIGH)
++	var named: bool = _askNow(0)
++	var worst: float = 0.0
++	var ran: int = 0
++	while sim.swing.active and ran < 1500:
++		var want: Array = range(1, n).filter(func(q): return not players[q].out).map(func(q): return players[q].keys)
++		named = named and Array(sim.swing.capWho) == want and (want.is_empty() or float(sim.swing.capSpeed) == most)
++		var off: Array = range(1, n).map(func(q): return 0.0 if players[q].out else absf(SimWrap.sdx(players[0].x, players[q].x)))
++		SimSwing.tick(sim)
++		for d in off:
++			worst = maxf(worst, deg_to_rad(float(sim.swing.rate)) * float(d))
++		ran += 1
++		if ran == 60 and n > 1:
++			players[n - 1].out = true   # the furthest one leaves in the middle of it
++		_tick()
++		DirSwing._pointTick(sim)
++	SimField.data()["limitOff"] = true
++	SimSwing.halt(sim)
++	if n == 1:
++		ok(named and ran > 60 and slow == [false, false], "1 in: a turn names nobody and runs as before (%d ticks)" % ran)
++		return
++	rule(named and ran > 60, "%d in: a turn names everybody else from its first tick to its last, and nobody who has left (%d ticks)" % [n, ran], "cap")
++	rule(worst <= most * 1.001 and worst >= most * 0.9, "%d in: the ground slides %.0f units a second under the others at most (%.0f allowed)" % [n, worst, most], "cap")
++	rule(slow == [false, true], "%d in: a turn starts with somebody %.0f units off, and not at %.0f, where it would be under %.0f degrees a second (%s)" % [n, edge - 100.0, edge + 100.0, float(u.leastRate), str(slow)], "cap")
++
++
+ func _words() -> void:
+ 	var wrong: int = 0
+ 	var old: int = 0
+@@ -741,7 +782,7 @@ func _init() -> void:
+ 	_alone()
+ 	_duel()
+ 	_open()
+-	SimField.data()["limitOff"] = true   # the core counts two bodies of a line (SimSwing._pair): these rows are about whom, not about how fast
++	SimField.data()["limitOff"] = true   # these rows are about whom, not about how fast; _held puts the limits back for its own
+ 	_oneWord()
+ 	for n in NS:
+ 		print("-- %d in" % n)
+@@ -751,6 +792,7 @@ func _init() -> void:
+ 		_clocks(n)
+ 		_wait(n)
+ 		_blow(n)
++		_held(n)
+ 	_words()
+ 	if control == "":
+ 		_often()
+diff --git a/sim/director/tools/turn_under_check.gd b/sim/director/tools/turn_under_check.gd
+index c75e781..82dea4b 100644
+--- a/sim/director/tools/turn_under_check.gd
++++ b/sim/director/tools/turn_under_check.gd
+@@ -312,7 +312,7 @@ func _two() -> void:
+ 		r = _turn(S, "flat out", "slow", 120, 240)
+ 		hs.append(String(SimHash.stateHash(S).gameplay))
+ 	ok(float(r.deg) >= 44.9 and hs[0] == hs[1], "with `two` off, the same turn to the bit (%.0f degrees)" % float(r.deg))
+-	# Who has it: the slower, whichever seat; the other's ground is reported, for Simulation's limit (section 18.2: 1,000).
++	# Who has it: the slower, whichever seat; the other's ground slides no faster than `mostSlide` (section 18.2: 1,000).
+ 	for q in [0, 1]:
+ 		NetSnapshot.restore(S, snap)
+ 		_switch(2)
+@@ -322,7 +322,11 @@ func _two() -> void:
+ 		_restNow(S)
+ 		r = _turn(S, "slow" if q == 0 else "flat out", "flat out" if q == 0 else "slow")
+ 		rule(_round(r, q), "both in the air, seat %d the slower: round them: %s" % [q, _say(r, q)])
+-		print("      the other: %s" % _say(r, 1 - q))
++		var most: float = float(DirSwing._underCfg().mostSlide)
++		if control:
++			print("      the other: %s" % _say(r, 1 - q))
++		else:
++			ok(int(r.ticks) > 60 and float(r.slide[1 - q]) <= most * 1.001, "the other flies off flat out: their ground slides %.0f units a second at most, %.0f allowed: %s" % [float(r.slide[1 - q]), most, _say(r, 1 - q)])
+ 	# Somebody in a rush, a lunge or a held X's flight, is the faster one: it moves them with no speed of their own to read.
+ 	NetSnapshot.restore(S, snap)
+ 	_switch(2)
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index dceaa95..71cb208 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -339,14 +339,15 @@
+     "turnUnder": {
+       "type": "object",
+       "description": "Whom the planet turns round in Pile-On (ring-any-angle/game-design.md section 18; DirSwing._pointPick): the point stays under one player for the whole turn. Off on main.",
+-      "required": ["enabled", "two", "leastRate", "heldTicks", "airTicks", "tie"],
++      "required": ["enabled", "two", "leastRate", "heldTicks", "airTicks", "tie", "mostSlide"],
+       "properties": {
+         "enabled": { "type": "boolean" },
+         "two": { "type": "boolean" },
+         "leastRate": { "type": "number", "minimum": 0 },
+         "heldTicks": { "type": "integer", "minimum": 1 },
+         "airTicks": { "type": "integer", "minimum": 0 },
+-        "tie": { "type": "number", "minimum": 0 }
++        "tie": { "type": "number", "minimum": 0 },
++        "mostSlide": { "type": "number", "exclusiveMinimum": 0 }
+       },
+       "additionalProperties": false,
+       "patternProperties": { "^_": true }
