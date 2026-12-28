@@ -1,0 +1,322 @@
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+index 4f90e5fef..d5690698b 100644
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -57,6 +57,7 @@ static var juggle_poses: bool = true         # a broken pack body's juggle, slam
+ static var horde_strikes: bool = true        # a seat's own X, Y and B in a horde match draw their strike (no exchange: a private record of the blow, from f.hd.w and f.hd.at); docs/animation/horde-strikes.md; --no-horde-strikes is the before
+ static var finish_hold: bool = true          # the striker held in the shape of the way the aimed finisher sent the body (Encounter's horde_blow cause; docs/animation/finish-hold.md); --no-finish-hold is the before. Nothing changes with the finisher off
+ static var horde_poses: bool = true          # a horde match's pack and players on the body: the wind-up tells, the swing, the reel, the fallen and downed poses, the flinch, the worn stages (docs/animation/horde-poses.md); --no-horde-poses is the before. Nothing changes with the horde switch off
++static var limp_ground: bool = true          # a limp body is never drawn under the ground: it is lifted, and its arms and legs rest on it; --no-limp-ground switches it off (the before)
+ static var snap_poses: bool = true           # the gravity well's snap on the body (Encounter's lunge cue marked snap, snap_miss, charge_in_place; wave snap1; docs/animation/snap-poses.md); --no-snap-poses is the before
+ static var pile_charge: bool = true          # the charged strike held in Pile-On (Encounter's cue horde_charge; docs/animation/pile-charge.md); --no-pile-charge is the before
+ static var plant_poses: bool = true          # the charge planted in place under grabCharge (Encounter's cue charge_plant): the look 4 ticks after the plant (docs/animation/charge-plant.md); --no-plant-poses is the before
+@@ -230,6 +231,8 @@ static func _read_args() -> void:
+ 			juggle_poses = false
+ 		elif a == "--no-finish-hold":
+ 			finish_hold = false
++		elif a == "--no-limp-ground":
++			limp_ground = false
+ 		elif a == "--no-horde-poses":
+ 			horde_poses = false
+ 		elif a == "--no-snap-poses":
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 1af839757..f3c1568b2 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6506,6 +6506,261 @@ func _test_slide_all() -> void:
+ 	print(said)
+ 
+ 
++## The most a part's drawn surface may be under the ground: a hand or a foot drags (5), everything else 3.
++func _sp_bar(nm: String) -> float:
++	return 5.0 if nm.begins_with("wrist") or nm.begins_with("fingertips") or nm.begins_with("ankle") or nm.begins_with("toes") else 3.0
++
++
++## The drawn body as round parts: [name, bone, the part's middle from that bone, its radius]. The sizes are AnimRig's mesh, front to back, as a body on its back or front meets the ground. The rows' own
++## table: the step has its own, so one can't hide the other's mistake.
++const SKIN := [["hips", "pelvis", Vector3.ZERO, 6.0], ["waist", "spine_1", Vector3.ZERO, 6.0], ["chest", "spine_2", Vector3(0, 5, 0), 7.0], ["neck", "neck", Vector3.ZERO, 2.5], ["face", "head", Vector3(0, 4, 0), 6.0],
++	["brow", "head", Vector3(0, 8, 0), 6.5], ["crown", "head", Vector3(0, 13, 0), 2.5],
++	["shoulder_l", "upper_arm_l", Vector3.ZERO, 3.6], ["elbow_l", "forearm_l", Vector3.ZERO, 3.0], ["wrist_l", "hand_l", Vector3.ZERO, 2.6], ["fingertips_l", "fingers_l", Vector3(0, -5, 0), 2.0],
++	["shoulder_r", "upper_arm_r", Vector3.ZERO, 3.6], ["elbow_r", "forearm_r", Vector3.ZERO, 3.0], ["wrist_r", "hand_r", Vector3.ZERO, 2.6], ["fingertips_r", "fingers_r", Vector3(0, -5, 0), 2.0],
++	["hip_l", "thigh_l", Vector3.ZERO, 4.4], ["knee_l", "shin_l", Vector3.ZERO, 3.4], ["ankle_l", "foot_l", Vector3.ZERO, 3.0], ["toes_l", "foot_l", Vector3(9, 0, 0), 2.4],
++	["hip_r", "thigh_r", Vector3.ZERO, 4.4], ["knee_r", "shin_r", Vector3.ZERO, 3.4], ["ankle_r", "foot_r", Vector3.ZERO, 3.0], ["toes_r", "foot_r", Vector3(9, 0, 0), 2.4]]
++
++
++## The parts of a solved pose (gq and gp as AnimPose.fk filled them): [name, the middle in the body's own space, radius].
++func _sp_skin(gq: Array[Quaternion], gp: PackedVector3Array) -> Array:
++	var out: Array = []
++	for part in SKIN:
++		var i: int = AnimRig.index[part[1]]
++		out.append([part[0], gp[i] + gq[i] * (part[2] as Vector3), float(part[3])])
++	return out
++
++
++## A fall that leaves the ground again after its first meeting with it. Which one does depends on the ground and the sim, so the row looks: the first of these with 8 ticks or more in the air, on dry ground.
++func _sp_bounce() -> Dictionary:
++	for c in [{"up": 500.0, "vy": -2600.0}, {"up": 500.0, "vy": -4500.0}, {"up": 900.0, "vy": -4500.0}, {"up": 300.0, "vy": -5500.0}, {"up": 500.0, "vy": -2600.0, "slope": true},
++			{"up": 500.0, "vy": -4500.0, "slope": true}, {"up": 900.0, "vy": -4500.0, "slope": true}, {"up": 20.0, "vy": 900.0}]:
++		var o: Dictionary = {"on": true}
++		o.merge(c)
++		var r: Dictionary = _sp_sent(o)
++		print("bounce scene %s: %d ticks in the air after the first meeting with the ground, %d over water" % [str(c), r.air_n, r.wet])
++		if int(r.air_n) >= 8 and int(r.wet) == 0:
++			return c
++	print("bounce scene: NONE of these left the ground again")
++	return {"up": 500.0, "vy": -2600.0}
++
++
++## A spot for a fall on dry ground: flat, or a slope (50 to 100 over 400). Dry from a little ahead of it to 2600 behind, where a body sent toward -x goes. -1 when the planet has none.
++func _sp_spot(S: SimState, sloped: bool) -> float:
++	var at_x: float = 0.0
++	while at_x < float(SimConst.NC) * SimConst.COL:
++		var g0: float = WorldTerrain.groundY(S, at_x)
++		var rise: float = absf(WorldTerrain.groundY(S, at_x - 400.0) - g0)
++		var fits: bool = (rise > 50.0 and rise < 100.0) if sloped else (rise < 20.0 and absf(WorldTerrain.groundY(S, at_x - 900.0) - g0) < 40.0)
++		if fits and _sp_dry(S, at_x):
++			return at_x
++		at_x += 100.0
++	return -1.0
++
++
++func _sp_dry(S: SimState, x0: float) -> bool:
++	var d: float = -2600.0
++	while d <= 300.0:
++		if WorldWater.depthAt(S, x0 + d) > 0.0:
++			return false
++		d += SimConst.COL
++	return true
++
++
++## A beaten pack body sent down the ground as Orb's matches do it: a horde match, so the limp body layer runs; the sim's own fall (DirHorde._fell), so its spin and bounces are the sim's. Only where it
++## starts and how fast it goes are set here. Returns the lowest drawn joint under the ground beneath it, sliding and off the ground after the first touch, as [units, joint, tick].
++func _sp_sent(o: Dictionary) -> Dictionary:
++	var trench_was: bool = WorldTrench.on()
++	var cut_was: bool = WorldCraters.globeCutOnly()
++	var proud_was: bool = RenderAnim.slide_proud
++	var all_was: bool = RenderAnim.slide_all
++	WorldTrench.setOn(true)
++	WorldCraters.setCutOnly(true)
++	RenderAnim.slide_proud = bool(o.on)
++	RenderAnim.slide_all = bool(o.on)
++	_sm(7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "hordeFlight": false})
++	var S: SimState = main.host.S
++	RenderAnim._fighters.clear()
++	var out: Dictionary = {"staged": false, "slide": [1.0e9, "", -1, 0, 0.0, 0.0, ""], "air": [1.0e9, "", -1, 0, 0.0, 0.0, ""], "limp": 0.0, "beats": [], "spun": 0.0, "wet": 0, "viol": 0, "air_n": 0, "over": {"slide": [-1.0e9, "", -1], "air": [-1.0e9, "", -1]}}
++	var G = null
++	while main.host.ticks < 600 and G == null:
++		main.frame(DT)
++		var cand = S.fighters[2]
++		if cand.hd.phase == 2 and not cand.out and main.host.ticks > 150:
++			G = cand
++	var x0: float = _sp_spot(S, bool(o.get("slope", false)))
++	if G != null and x0 >= 0.0:
++		var P = S.fighters[0]
++		P.x = SimWrap.wrap(x0 + 900.0)
++		P.y = WorldTerrain.groundY(S, P.x)
++		G.x = SimWrap.wrap(x0 + 60.0)
++		G.y = P.y
++		DirHorde._fell(S, P, G, 3)
++		G.x = x0
++		G.y = WorldTerrain.groundY(S, x0) + float(o.get("up", 20.0))
++		G.z = 0.0
++		G.vx = -3000.0
++		G.vy = float(o.get("vy", -500.0))
++		G.aimB = -1
++		out.staged = G.state == "launched" and G.hd.phase == 6
++		# it travels back first (toward -x, facing +x), as a body sent by a blow does: the slide's shapes are drawn only for that
++		G.face = 1.0
++		var seen: AnimFighter = RenderAnim.fighter(S, G)
++		seen.vface = 1.0
++		seen._face_init = true
++		var touched: bool = false
++		var was_sliding: bool = false
++		var since: int = 0
++		var rot0: float = float(G.rot)
++		for t in range(220):
++			if G.state == "launched" or G.state == "down":
++				G.face = 1.0
++			main.frame(DT)
++			if S.fighters.find(G) < 0 or G.out or not (G.state == "launched" or G.state == "down"):
++				break
++			touched = touched or G.slide > 0.0 or G.y - WorldTerrain.groundY(S, G.x, G.z) < 1.0   # the first meeting with the ground, a bounce's too
++			if WorldWater.depthAt(S, G.x) > 0.0:
++				out.wet += 1
++			since = 0 if G.slide > 0.0 and not was_sliding else since + 1   # ticks since the last touch of the ground
++			was_sliding = G.slide > 0.0
++			out.spun = maxf(float(out.spun), absf(wrapf(float(G.rot) - rot0, -PI, PI)))
++			var af: AnimFighter = RenderAnim.fighter(S, G)
++			out.viol += AnimJoints.violations(af.q, af._rd.shape_key).size()
++			out.limp = maxf(float(out.limp), af._hd_limp)
++			var beat: String = String(af.debug.get("sp_beat", ""))
++			if beat != "" and (out.beats.is_empty() or out.beats.back() != beat):
++				out.beats.append(beat)
++			if not touched:
++				continue
++			if G.slide <= 0.0 and G.y - WorldTerrain.groundY(S, G.x, G.z) > 5.0:
++				out.air_n += 1
++			var bq: Array[Quaternion] = AnimPose.identity_q()
++			var bp := PackedVector3Array()
++			bp.resize(AnimRig.N)
++			AnimPose.fk(af.q, af.hips, bq, bp)
++			var key: String = "slide" if G.slide > 0.0 else "air"
++			for part in _sp_skin(bq, bp):
++				var nm: String = part[0]
++				var at: Vector2 = af._meet_screen(G, af.vface, (part[1] as Vector3) + af.root_off, G)
++				var h: float = G.y + at.y - WorldTerrain.groundY(S, G.x + at.x, G.z) - float(part[2])   # (the drawn surface under it)
++				var past: float = -h - _sp_bar(nm)
++				if past > float(out.over[key][0]):
++					out.over[key] = [past, nm, t]
++				if h < float(out[key][0]):
++					# what else was true there: where the sim has the body against the ground, the ground at its depth against the line's, the hips, the trunk's line against the ground's
++					var w_ground: float = WorldTerrain.groundY(S, G.x, G.z)
++					var pel_at: Vector2 = af._meet_screen(G, af.vface, bp[AnimRig.index["pelvis"]] + af.root_off, G)
++					var head_at: Vector2 = af._meet_screen(G, af.vface, bp[AnimRig.index["head"]] + af.root_off, G)
++					var why: String = "the sim's body %.0f over the ground, depth z %.0f (ground there %.0f over the line's), hips %.0f over the ground, trunk %.0f deg to ground %.0f deg, root_off y %.0f, rot %.0f deg, vy %.0f, ground %.0f higher at the joint" % [G.y - w_ground, G.z, w_ground - WorldTerrain.groundY(S, G.x, 0.0), G.y + pel_at.y - WorldTerrain.groundY(S, G.x + pel_at.x, G.z), wrapf(rad_to_deg((head_at - pel_at).angle()), -90.0, 90.0), rad_to_deg(atan2(WorldTerrain.groundY(S, G.x + 40.0, G.z) - WorldTerrain.groundY(S, G.x - 40.0, G.z), 80.0)), af.root_off.y, rad_to_deg(wrapf(float(G.rot), -PI, PI)), G.vy, WorldTerrain.groundY(S, G.x + at.x, G.z) - w_ground]
++					out[key] = [h, nm, t, since, af._hd_flat, 0.0, why]
++	RenderAnim.slide_proud = proud_was
++	RenderAnim.slide_all = all_was
++	WorldTrench.setOn(trench_was)
++	WorldCraters.setCutOnly(cut_was)
++	return out
++
++
++## A beaten body's drawn surface (its round parts, SKIN) is under the ground (the ground itself, not a water's surface) by no more than 5 at a hand or foot and 3 anywhere else while it is sent along it, with the slide pose on or off: flat, through a bounce and on a slope, sliding and off the ground after the first touch.
++func _test_slide_deep() -> void:
++	for row in [["flat", {}], ["through a bounce", _sp_bounce()], ["on a slope", {"slope": true}]]:
++		var runs: Array = []
++		for on in [true, false]:
++			var o: Dictionary = {"on": on}
++			o.merge(row[1])
++			runs.append(_sp_sent(o))
++		var on_run: Dictionary = runs[0]
++		var off_run: Dictionary = runs[1]
++		var ran: String = "slide depth, %s: staged (%s), limp %.2f, spun %.0f deg, beats %s" % [row[0], str(on_run.staged), on_run.limp, rad_to_deg(float(on_run.spun)), str(on_run.beats)]
++		_expect(on_run.staged and off_run.staged and float(on_run.limp) > 0.5 and "flat" in on_run.beats and off_run.beats.is_empty(), ran)
++		print(ran)
++		var step_was: bool = RenderAnim.limp_ground
++		RenderAnim.limp_ground = false
++		var bare_o: Dictionary = {"on": true}
++		bare_o.merge(row[1])
++		var bare_run: Dictionary = _sp_sent(bare_o)
++		RenderAnim.limp_ground = step_was
++		var lim: String = "slide depth, %s: joint ticks past a limit %d, %d with the ground step off" % [row[0], on_run.viol, bare_run.viol]
++		_expect(int(on_run.viol) <= int(bare_run.viol), lim)
++		print(lim)
++		_expect(int(on_run.wet) == 0 and int(off_run.wet) == 0, "slide depth, %s: dry ground the whole way (%d and %d ticks over water)" % [row[0], on_run.wet, off_run.wet])
++		for key in ["slide", "air"]:
++			if key == "air" and row[0] != "through a bounce" and float(on_run[key][0]) > 1.0e8:
++				continue
++			for one in [["pose on", on_run[key], on_run.over[key]], ["pose off", off_run[key], off_run.over[key]]]:
++				var r: Array = one[1]
++				var o_: Array = one[2]
++				var said: String = "slide depth, %s, %s, %s: lowest %.0f (%s at tick %d, %d ticks from the touch): %s" % [row[0], "sliding" if key == "slide" else "off the ground", one[0], r[0], r[1], r[2], r[3], r[6]]
++				said += "; past its bar by %.1f (%s at tick %d; 0 or less passes)" % [o_[0], o_[1], o_[2]]
++				_expect(float(r[0]) < 1.0e8 and float(o_[0]) <= 0.0, said)
++				print(said)
++
++
++## A body lying still keeps its shape, and lies on the ground: nothing of the ground step moves by itself. A seat is downed on a spot and the sim is not stepped; only the picture is solved, tick after tick.
++func _test_limp_still() -> void:
++	AnimData.load_every_wave()
++	var was_g: bool = RenderAnim.limp_ground
++	var was_p: bool = RenderAnim.horde_poses
++	RenderAnim.horde_poses = true
++	var bare: float = 1.0e9   # the lowest joint anywhere with the step off
++	for row in [["flat", false], ["a slope", true]]:
++		var lows: Array = []
++		var pasts: Array = []
++		var drifts: Array = []
++		var limps: Array = []
++		var viols: Array = []
++		var spot: float = -1.0
++		for on in [true, false]:
++			RenderAnim.limp_ground = on
++			_sm(7, {"p1": false, "p2": false}, {"horde": true, "intro": false})
++			var S: SimState = main.host.S
++			RenderAnim._fighters.clear()
++			var M = S.fighters[0]
++			spot = _sp_spot(S, bool(row[1]))
++			M.x = SimWrap.wrap(spot)
++			M.y = WorldTerrain.groundY(S, M.x)
++			M.z = 0.0
++			M.vx = 0.0
++			M.vy = 0.0
++			M.rot = 0.0
++			M.slide = 0.0
++			M.state = "down"
++			M.hd.phase = 7
++			var seen: Dictionary = {"viol": 0}
++			var af: AnimFighter = _jg_run(S, M, 60, seen)
++			var gq: Array[Quaternion] = []
++			gq.resize(AnimRig.N)
++			var first := PackedVector3Array()
++			first.resize(AnimRig.N)
++			AnimPose.fk(af.q, af.hips, gq, first)
++			var r0: Vector3 = af.root_off
++			var drift: float = 0.0
++			var now := PackedVector3Array()
++			now.resize(AnimRig.N)
++			for t in range(60):
++				af = _jg_run(S, M, 1, seen)
++				AnimPose.fk(af.q, af.hips, gq, now)
++				for i in range(AnimRig.N):
++					drift = maxf(drift, (now[i] + af.root_off).distance_to(first[i] + r0))
++			var low: float = 1.0e9
++			var past: float = -1.0e9
++			for part in _sp_skin(gq, now):
++				var at: Vector2 = af._meet_screen(M, af.vface, (part[1] as Vector3) + af.root_off, M)
++				var h: float = M.y + at.y - WorldTerrain.groundY(S, M.x + at.x, M.z) - float(part[2])
++				low = minf(low, h)
++				past = maxf(past, -h - _sp_bar(part[0]))
++			lows.append(low)
++			pasts.append(past)
++			drifts.append(drift)
++			limps.append(af._hd_limp)
++			viols.append(int(seen.viol))
++		var said: String = "limp still, %s (spot %.0f): lying 60 ticks it moves %.2f units (0.1 allowed), lowest drawn surface %.1f (with the ground step off: %.1f, moves %.2f), limp %.2f, joints past a limit %d (off: %d)" % [row[0], spot, drifts[0], lows[0], lows[1], drifts[1], limps[0], viols[0], viols[1]]
++		_expect(spot >= 0.0 and float(limps[0]) > 0.9 and float(drifts[0]) <= 0.1 and float(pasts[0]) <= 0.0 and float(lows[0]) <= 1.5 and int(viols[0]) <= int(viols[1]), said)   # (within the bars, and still touching the ground: not held up in the air)
++		print(said)
++		bare = minf(bare, float(lows[1]))
++	_expect(bare < -5.0, "limp still: with the ground step off something is under the ground (lowest %.1f), so these rows do test it" % bare)
++	RenderAnim.limp_ground = was_g
++	RenderAnim.horde_poses = was_p
++
++
+ ## A felled body that rolls (roll over): once over at most at the pace of the sim's spin, nothing with the switch off, and it comes to rest as it lay.
+ func _test_slide_roll() -> void:
+ 	_sm(7, {"p1": false, "p2": false}, {"intro": false})
+@@ -8415,6 +8670,8 @@ func _test_horde_juggle() -> void:
+ 	_expect(k >= 0, "juggle poses: a pack body stands in the crowd to stage the juggle on")
+ 	if k < 0:
+ 		return
++	var was_g: bool = RenderAnim.limp_ground
++	RenderAnim.limp_ground = false   # (these rows ask which pose is drawn; the ground step bends it onto the ground: its own rows)
+ 	var M = S.fighters[k]
+ 	var floor_y: float = SimFighter.floorFor(S, M, M.x, 0.0)
+ 	var H := "hz.hold.jg_"
+@@ -8586,6 +8843,7 @@ func _test_horde_juggle() -> void:
+ 	var with_it: int = _jg_hash(true)
+ 	var without: int = _jg_hash(false)
+ 	_expect(with_it == without, "juggle poses: with no juggle from the sim a horde match is drawn exactly as without the layer (pose hash %d against %d)" % [with_it, without])
++	RenderAnim.limp_ground = was_g
+ 	RenderAnim.juggle_poses = was_j
+ 	RenderAnim.horde_poses = was_p
+ 	RenderAnim.horde_strikes = was_s
+@@ -13445,6 +13703,8 @@ const SECTIONS := [
+ 	"_test_wall_body",
+ 	"_test_slide_all",
+ 	"_test_slide_roll",
++	"_test_slide_deep",
++	"_test_limp_still",
+ 	"_test_slide_proud",
+ 	"_test_slide_tumble",
+ 	"_test_slide_takeoff",
+@@ -13490,7 +13750,7 @@ const SECTIONS := [
+ ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
+ ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
+ const SETS := {
+-	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
++	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_deep", "_test_limp_still", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
+ 	"tow": ["_test_tow"],
+ 	"heldx": ["_test_held_x_pile"],
+ 	"offfeet": ["_test_off_feet_no_reel"],
