@@ -1,0 +1,57 @@
+diff --git a/render/camera/tests/launch_room_check.gd b/render/camera/tests/launch_room_check.gd
+index 6efebbc..c69b006 100644
+--- a/render/camera/tests/launch_room_check.gd
++++ b/render/camera/tests/launch_room_check.gd
+@@ -55,7 +55,7 @@ func _init() -> void:
+ 	DirInterrupt.data().target.enabled = true
+ 	DirFinish.force = 1
+ 	for a in ARMS:
+-		arms.append({"way": 0.0, "ticks": 0, "still": 0, "cut": 0, "near": 0, "low": 0, "jolt": 0.0, "zoom": 0.0, "seen": [], "left": {}, "least": 1.0e9, "tall": 0.0, "small": 0, "tiny": 0, "out": [0.0, false, 0]})
++		arms.append({"way": 0.0, "ticks": 0, "still": 0, "cut": 0, "near": 0, "low": 0, "jolt": 0.0, "zoom": 0.0, "seen": [], "left": {}, "least": 1.0e9, "least_at": "", "way_there": [], "least_way": [], "tall": 0.0, "small": 0, "tiny": 0, "out": [0.0, false, 0]})
+ 	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
+ 		_fight(sd)
+ 	var few: Array = [0.0, 0.0]
+@@ -70,6 +70,10 @@ func _init() -> void:
+ 	ok(100.0 * a.small / n <= SMALL_MOST and a.least >= 45.0, "a standing body is under 60 px of 720 on %.1f%% of the ticks (at most %.0f), and never under 45 (%.0f)" % [100.0 * a.small / n, SMALL_MOST, a.least])
+ 	ok(a.ticks > 0 and a.cut == 0, "the player's head and feet are in the picture on every one of %d ticks (cut on %d)" % [a.ticks, a.cut])
+ 	ok(a.jolt <= JOLT, "the picture's pace changes by %.4f widths a tick at most (line %.3f)" % [a.jolt, JOLT])
++	for i in range(2):   # (a reading: where he was drawn smallest)
++		print("SMALLEST %s: %s" % [ARMS[i][0], arms[i].least_at])
++		for line in arms[i].least_way:   # (the six seconds before it)
++			print(line)
+ 	print("GOES OUT %.1f times a minute with it, %.1f without" % [arms[0].out[2] * 3600.0 / n, arms[1].out[2] * 3600.0 / maxf(arms[1].ticks, 1.0)])
+ 	_same(2, "two players")
+ 	print("launch_room_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+@@ -99,6 +103,8 @@ func _fight(sd: int) -> void:
+ 	for a in ARMS:
+ 		var r: SplitRig = _rig(S, true)   # (calm-brawl on, as Orb's state has it)
+ 		r.launch_room = a[1] and not OS.get_cmdline_user_args().has("--old")
++		if OS.get_cmdline_user_args().has("--no-sweep"):
++			r.calm_sweep = false   # (a reading: the same fights without calm-sweep)
+ 		rs.append(r)
+ 		last.append(null)
+ 		pan.append(Vector2.ZERO)
+@@ -145,13 +151,22 @@ func _fight(sd: int) -> void:
+ 		for i in range(rs.size()):
+ 			var r: SplitRig = rs[i]
+ 			var a: Dictionary = arms[i]
++			if t % 15 == 0:
++				a.way_there.append("  tick %d: %.1f px, goes %.0f a second, %.0f of it up or down; calm view %s, aims at %.1f px, sweep on %s with a pace of %.0f so at most %.1f px; turn %.2f, second view %.2f, split %.2f" % [
++					t, float(r.current().cam_z[0]) * BH, Vector2(P.vx, P.vy).length(), absf(P.vy), str(r._poc_ok), exp(r._poc_goal.z) * BH, str(r.calm_sweep), r._csw_vy, CamParams.POC_SWEEP_V * VH / maxf(r._csw_vy, 1.0) * BH, r.swing_t, r._pk_mix, r.sep])
++				if a.way_there.size() > 24:
++					a.way_there.pop_front()
+ 			if P.out or r.sep > 0.0 or r.solo_kind != "" or r.intro_active:
+ 				last[i] = null
+ 				continue
+ 			var fr: SplitFrame = r.current()
+ 			a.ticks += 1
+ 			var tall: float = float(fr.cam_z[0]) * BH
+-			a.least = minf(a.least, tall)
++			if tall < a.least:
++				a.least = tall
++				a.least_way = a.way_there.duplicate()
++				a.least_at = "seed %d, tick %d: %.1f px, of it the room %.3f (going to %.3f), so %.1f px without the room's share; the other picture %.1f px; he is %s, goes %.0f units a second, %.0f over the ground" % [
++					sd, t, tall, r._lr, r._lr_goal, tall * exp(r._lr), float(rs[1 - i].current().cam_z[0]) * BH, P.state, Vector2(P.vx, P.vy).length(), P.y - WorldTerrain.groundY(S, P.x, P.z)]
+ 			a.tall += tall
+ 			a.small += int(tall < 60.0)
+ 			a.tiny += int(tall < 48.0)
