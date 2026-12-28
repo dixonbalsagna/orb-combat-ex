@@ -1496,6 +1496,15 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/patch_check.gd'
       - name: "The city's shapes, looks and lanes (shape_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/shape_check.gd'
+      - name: "A window that changes shape while the picture stands still has ground to its new edges in the same frame (window_shape_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/window_shape_check.gd'
+      - name: "... negative control (the old shape's tiles kept, as until 2026-12-27: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/window-shape.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/window_shape_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *WINDOW SHAPE: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "Fighters in depth (depth_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/depth_check.gd'
       - name: "The drawn-ground reader against the mesh (drawn_check)"

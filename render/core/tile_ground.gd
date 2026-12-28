@@ -118,6 +118,8 @@ var _st_sent: int = -1                   # see-through: the switch and the lens'
 var _st_lens: float = 0.0
 var _walk_z: float = -1.0
 var _walk_y: float = -1.0
+var _walk_vp := Vector2.ZERO            # ... and the view's size, which the sides of the picture go by
+static var shape_seen: bool = true      # tests only: false, a window that changes shape while the camera stands still keeps the old shape's tiles, as until 2026-12-27 (window_shape_check --as-before)
 var _world_mats: Array = []
 var _chunks: Array = []
 var _chunk_x: float = 1.0e18
@@ -356,7 +358,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		if RenderPlough.on:
 			field.plough_on(host.plough.shown(host, a))
 	# The tiles again once the view has moved enough to change them.
-	if absf(cam_x - _walk_x) > RenderLook.TILE_WALK_STEP or _hd.dot(_walk_hd) < 0.99999 or absf(cam_d - _walk_z) > 0.02 * cam_d or absf(cam_h - _walk_y) > 0.05 * cam_h or field.walks != _walk_v:
+	if absf(cam_x - _walk_x) > RenderLook.TILE_WALK_STEP or _hd.dot(_walk_hd) < 0.99999 or absf(cam_d - _walk_z) > 0.02 * cam_d or absf(cam_h - _walk_y) > 0.05 * cam_h or field.walks != _walk_v or (shape_seen and vp != _walk_vp):
+		_walk_vp = vp
 		_walk_hd = _hd
 		_walk_v = field.walks
 		_walk_x = cam_x
