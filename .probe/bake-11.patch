@@ -1,0 +1,13 @@
+diff --git a/sim/world/tools/places_bake.gd b/sim/world/tools/places_bake.gd
+index 6b1cdc6..4c5463f 100644
+--- a/sim/world/tools/places_bake.gd
++++ b/sim/world/tools/places_bake.gd
+@@ -187,7 +187,7 @@ func _place(from: String, planets: Array, sizes: PackedStringArray, merge: bool)
+ 				P.majors = null   # the big rivers are routed round the towns where they now stand
+ 				var changed: int = 0
+ 				for i in range(P.n):
+-					var want: int = int(ceil(float(_arg("want", str(WANT))) * float(rows[i].n)))
++					var want: int = int(ceil(float(_arg("want", str(WANT) if round_ < ROUNDS else "1.0")) * float(rows[i].n)))   # a planet still under 95 in 100 after the first rounds: every town looks for every building
+ 					count[i] = _count(P, i).n
+ 					if count[i] >= want:
+ 						continue
