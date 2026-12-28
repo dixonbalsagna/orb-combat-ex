@@ -1,0 +1,285 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  a4:
+    name: "The slide's end in the real camera, planet 4, with room made"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a4-1.patch
+          node tools/orb-state.mjs .
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/camera/swing.json pieces.slideHold 'true'
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- --tries=ends --sight=1 --planets=4
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  a5:
+    name: "The slide's end in the real camera, planet 5, with room made"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a5-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a5-1.patch
+          node tools/orb-state.mjs .
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/camera/swing.json pieces.slideHold 'true'
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- --tries=ends --sight=1 --planets=5
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  a7:
+    name: "The slide's end in the real camera, planet 7, with room made"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a7-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a7-1.patch
+          node tools/orb-state.mjs .
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/camera/swing.json pieces.slideHold 'true'
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- --tries=ends --sight=1 --planets=7
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  a9:
+    name: "The slide's end in the real camera, planet 9, with room made"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a9-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/a9-1.patch
+          node tools/orb-state.mjs .
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/camera/swing.json pieces.slideHold 'true'
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- --tries=ends --sight=1 --planets=9
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b4:
+    name: "The slide's end in the real camera, planet 4, hands playing on, with room made"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b4-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b4-1.patch
+          node tools/orb-state.mjs .
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/camera/swing.json pieces.slideHold 'true'
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- --tries=ends --sight=1 --planets=4 --hands=play
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b5:
+    name: "The slide's end in the real camera, planet 5, hands playing on, with room made"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b5-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b5-1.patch
+          node tools/orb-state.mjs .
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/camera/swing.json pieces.slideHold 'true'
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- --tries=ends --sight=1 --planets=5 --hands=play
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b7:
+    name: "The slide's end in the real camera, planet 7, hands playing on, with room made"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b7-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b7-1.patch
+          node tools/orb-state.mjs .
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/camera/swing.json pieces.slideHold 'true'
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- --tries=ends --sight=1 --planets=7 --hands=play
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b9:
+    name: "The slide's end in the real camera, planet 9, hands playing on, with room made"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 330
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b9-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/b9-1.patch
+          node tools/orb-state.mjs .
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/camera/swing.json pieces.slideHold 'true'
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- --tries=ends --sight=1 --planets=9 --hands=play
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code

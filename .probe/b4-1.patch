@@ -1,0 +1,698 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index 422f7ec..80b5bcd 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -16,6 +16,8 @@
+     "_finishRoom": "off; finish-room (docs/camera/pending/finish-room), with wholeBody only: when a player on their own screen finishes an enemy upward in a Pile-On, the picture makes room above at the blow (the fighter a little lower, the picture 8% wider) so the enemy is seen rising, and eases back.",
+     "launchRoom": false,
+     "_launchRoom": "off; launch-room (docs/camera/pending/launch-room), with wholeBody and finishRoom only: when a player on their own screen sends an enemy up in a Pile-On and it would leave the picture within half a second, the picture goes out just far enough to keep it that long, then comes back. It takes the place of finish-room's 8% wider for every such blow. The player stands no lower",
++    "slideHold": false,
++    "_slideHold": "off; slide-hold (docs/camera/pending/slide-hold): when a player finishes an enemy along the ground in a Pile-On, the picture goes over once, eased, so that the place where the enemy stops is in it with the player, stays a moment and goes back. No wider for it, and the player always stays in it.",
+     "calmBrawl": false,
+     "_calmBrawl": "off; calm-brawl (docs/camera/pending/calm-brawl), with wholeBody and finishRoom only, under Reduce flashing only: in a one-player Pile-On the fighter moves about a larger part of the picture before it follows, whoever keeps going one way gets room ahead, and the room above an enemy sent up opens and shuts more slowly",
+     "swingStill": false,
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 91f3050..3bf477a 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -670,6 +670,20 @@ const LR_SMALLEST: float = 0.0667     # ... but a standing body is never drawn s
+ const LR_LOWER: float = 0.1           # ... he is let down to FR_Y, and no lower, by the time the picture is this much wider (log)
+ const LR_IN: float = 7.0              # ... opening and shutting as a spring that never swings past, 1 / s
+ const LR_BACK: float = 2.5
++const SLD_STEPS: int = 24              # slide-hold: a finished body's way is walked ahead by the game's own step, this many of its ticks in each of ours ...
++const SLD_FAR: int = 300               # ... and no more than this in all
++const SLD_AGAIN: int = 12              # ... again this many ticks after the last answer, for a house, a body or a hole that changed it
++const SLD_EARLY: int = 15              # ... the picture is there this many ticks before the body stops (a quarter second) ...
++const SLD_MOVE0: int = 30              # ... having taken no less than this, and no more than SLD_MOVE1, to get there
++const SLD_MOVE1: int = 66
++const SLD_STAY: int = 36               # ... it stays this many ticks after the stop, then goes back over SLD_BACK
++const SLD_BACK: int = 120
++const SLD_LET: int = 36               # ... over this many when the player goes for somebody else: it begins on that tick
++const SLD_ME: float = 0.12             # ... a player's chest is never nearer the side edge for it than this share of the width
++const SLD_LIES: float = 0.5            # ... the body lying there reaches this many body heights to either side of its middle ...
++const SLD_AIR: float = 0.03            # ... and has this share of the width beside it
++const SLD_SOFT: float = 0.5            # ... how softly the room it needs begins, body heights
++const SLD_OVER: float = 1.0            # ... a stop this many body heights further than the picture can hold is still gone for; past that the picture stays as it is
+ const CB_X0: float = 0.28             # calm-brawl: under Reduce flashing his still box across, this far from either side ...
+ const CB_Y0: float = 0.28             # ... and up to here ...
+ const CB_Y1: float = 0.72             # ... and down to here, but only high up: from CB_LOW0 to CB_LOW1 body heights over the ground (near it they stood in the bottom
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 67d6f06..e3a5891 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -819,6 +819,9 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_fr = 0.0
+ 	_lr = 0.0
+ 	_lr_v = 0.0
++	_sld.clear()
++	_sld_by = Vector2.ZERO
++	sld_told.clear()
+ 	_lr_goal = 0.0
+ 	_fr_t = -100.0
+ 	_tw_t = -1.0
+@@ -5361,6 +5364,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	var active: bool = ((_poc_on() and sep <= 0.001) or (two and sep < 0.999)) and solo_kind == "" and _pk_mix <= 0.0 and not intro_active and not fold_active and _slam_slot < 0 and _lg_slot < 0 and not _lg_rel and not _cut_now and swing_t < 0.0 and _ov_kind == ""
+ 	if not active:
+ 		_poc_ok = false
++		_sld.clear()
+ 		return
+ 	if not _poc_ok:
+ 		_poc_pos = Vector3(_mx, _my, log(maxf(_mz, 1e-4)))
+@@ -5657,11 +5661,162 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(fr_b, SimWrap.sdx(_poc_pos.x, fr_b.x))) / Hn
+ 		room = down * maxf(minf(CamParams.FR_Y, _wb_edge1(exp(zo))) - at_y, 0.0) * Hn
+ 	_mx = _poc_pos.x
+-	_my = clampf(_poc_pos.y + room, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
++	_my = _poc_pos.y + room
++	if slide_hold:   # (drawn only, as the room above: the follower doesn't know)
++		_sld_tick(S, keep, zo)
++	_my = clampf(_my, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+ 	_mz = exp(zo)
+ 
+ 
+ 
++## slide-hold (docs/camera/pending/slide-hold): somebody a player finishes along the ground stops in the picture. Where they'll stop is known as they leave: the
++## game's own step is walked ahead on a copy of the body (WorldContact.stepBody, as DirLaunch does), SLD_STEPS of it a tick. The picture then goes over once, eased
++## along the whole way, just far enough to hold the stop and every player it holds now, stays SLD_STAY after the stop, and goes back over SLD_BACK. The players come
++## first: the room beside them is never given up, and a blow of theirs at anybody else lets go at once (SLD_LET). The picture is no wider for it. A stop it can't hold leaves it where it is.
++## Works on what is drawn (_mx, _my), zo its size (log). Reads the match and writes nothing in it.
++func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
++	var z: float = exp(zo)
++	var W: float = vw / z
++	var H: float = vh / z
++	var bh: float = CamParams.BODY_H
++	var me: Array = []
++	var by_me: Array = []
++	for kb in keep:
++		if bool(kb[1]) and not kb[0] is Dictionary:
++			me.append(kb[0])
++			by_me.append(S.fighters.find(kb[0]))
++	if me.is_empty():
++		_sld.clear()
++		return
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var f = S.fighters[k]
++		if not _sld_flies(f):
++			continue
++		var by: int = DirHorde._tg(f, DirFinish.F_BY)
++		var at: int = DirHorde._tg(f, DirFinish.F_AT)
++		if not (by % 8 - 1) in by_me or not (by / 8) in [DirFinish.ACROSS, DirFinish.DOWN_AWAY, DirFinish.PAST]:
++			continue
++		var known: bool = false
++		for e in _sld:
++			known = known or (e.k == k and e.at == at)
++		if not known:
++			_sld.append({"k": k, "at": at, "b": null, "n": 0, "rest": 0, "since": 0, "ready": false, "no": false, "x": 0.0, "y": 0.0, "z": f.z, "to": Vector2.ZERO, "v": Vector2.ZERO, "go": 0.0, "dur": 1.0, "end": -1, "back": 0.0, "by": by % 8 - 1, "let": false})
++	if _sld.is_empty():
++		return
++	var side := Vector2.ZERO    # the room wanted to the right and to the left, and up and down: the fourth powers' sum, so that a second slide joins in softly
++	var up := Vector2.ZERO
++	var most := Vector4(1.0e9, 1.0e9, 1.0e9, 1.0e9)   # ... and how much of it the players leave: right, left, up, down
++	var e0: float = _wb_edge0(z)
++	var e1: float = _wb_edge1(z)
++	for b in me:
++		var dx: float = SimWrap.sdx(_mx, b.x) * _gk(b)
++		var fy: float = CamParams.PLANE_Y + (_my - _gy(b, SimWrap.sdx(_mx, b.x))) / H
++		most = Vector4(minf(most.x, dx + (0.5 - CamParams.SLD_ME) * W), minf(most.y, (0.5 - CamParams.SLD_ME) * W - dx), minf(most.z, (e1 - fy) * H), minf(most.w, (fy - e0) * H))
++	var stays: Array = []
++	for e in _sld:
++		_sld_walk(S, e)
++		if sld_lets and not e.let and _sld_fights(S, S.fighters[e.by], e.k):
++			e.let = true   # (the player's own fight first: they're at somebody else)
++			e.no = e.no or e.go == 0.0
++		if e.ready and not e.no and e.go == 0.0 and e.end < 0:   # (once, as it sets off: whether the picture can hold the stop and the players at all)
++			var gap: float = 0.0
++			for b in me:
++				gap = maxf(gap, absf(SimWrap.sdx(b.x, e.x)))
++			e.no = gap > (1.0 - CamParams.SLD_ME - CamParams.SLD_AIR) * W + (CamParams.SLD_OVER - CamParams.SLD_LIES) * bh
++		if e.end >= 0 and (e.no or not e.ready) or e.back >= 1.0 and e.end >= 0:
++			continue
++		stays.append(e)
++		if e.no or not e.ready:
++			continue
++		e.go = minf(e.go + 1.0 / e.dur, 1.0)
++		if e.let:   # (the way over runs on under it, so the pace has no corner)
++			e.back = minf(e.back + 1.0 / CamParams.SLD_LET, 1.0)
++		elif e.end >= 0 and S.tick - e.end >= CamParams.SLD_STAY:
++			e.back = minf(e.back + 1.0 / CamParams.SLD_BACK, 1.0)
++		var w: float = _smootherstep(e.go) * (1.0 - _smootherstep(e.back))
++		var dx: float = SimWrap.sdx(_mx, e.x)
++		var gk: float = _gk(e)
++		var edge: float = (0.5 - CamParams.SLD_AIR) * W - CamParams.SLD_LIES * bh
++		side += Vector2(pow(w * _sld_soft(dx * gk - edge), 4.0), pow(w * _sld_soft(-dx * gk - edge), 4.0))
++		# (up and down where it will be drawn once the picture is over there)
++		var fy: float = CamParams.PLANE_Y + (_my - _gy(e, clampf(dx, -edge / gk, edge / gk))) / H
++		up += Vector2(pow(w * _sld_soft((e0 - fy) * H), 4.0), pow(w * _sld_soft((fy - e1) * H), 4.0))
++	_sld = stays
++	_sld_by = Vector2(_sld_least(pow(side.x, 0.25), most.x) - _sld_least(pow(side.y, 0.25), most.y), _sld_least(pow(up.x, 0.25), most.z) - _sld_least(pow(up.y, 0.25), most.w))
++	_mx = SimWrap.wrap(_mx + _sld_by.x)
++	_my += _sld_by.y
++
++
++## Whether a player has a blow in hand for anybody but body k.
++static func _sld_fights(S: SimState, P, k: int) -> bool:
++	if P.out or P.hd == null or P.hd.at == 0:
++		return false
++	var to = DirHorde._blowBody(S, P)
++	return to != null and to != S.fighters[k]
++
++
++## Whether a pack body is on its way from a player's finish: sent, no longer held, and not down yet.
++static func _sld_flies(f) -> bool:
++	return f.hd != null and not f.out and f.state == "launched" and DirFinish.sent(f) and not DirFinish.held(f)
++
++
++## Where slide e stops: the walk ahead, a share of it this tick; the place told eases to a new answer. Once the body is down, where it was last.
++func _sld_walk(S: SimState, e: Dictionary) -> void:
++	var f = S.fighters[e.k]
++	if e.end < 0 and (not _sld_flies(f) or DirHorde._tg(f, DirFinish.F_AT) != e.at):
++		e.end = S.tick
++		e.b = null
++	if e.end < 0:
++		e.to = Vector2(f.x, f.y) if not e.ready else e.to
++		e.last = Vector2(f.x, f.y)
++		e.z = f.z
++		e.since += 1
++		if e.b == null and (not e.ready or e.since >= CamParams.SLD_AGAIN):
++			e.b = WorldContact._cloneBody(WorldContact.toBody(S, f))
++			e.n = 0
++			e.since = 0
++		if e.b != null:
++			var b: WorldContact.Body = WorldContact._cloneBody(e.b)   # (a copy each tick: whoever keeps a copy of this camera keeps its body too)
++			for _q in range(CamParams.SLD_STEPS):
++				if b.done or e.n >= CamParams.SLD_FAR:
++					break
++				WorldContact.stepBody(S, b, DT, _sld_ev)
++				_sld_ev.clear()
++				e.n += 1
++			e.b = b
++			if b.done or e.n >= CamParams.SLD_FAR:
++				e.to = Vector2(b.x, b.y)
++				e.rest = maxi(e.n - e.since, 0)
++				e.b = null
++				if not e.ready:
++					e.ready = true
++					e.x = e.to.x
++					e.y = e.to.y
++					e.dur = float(clampi(e.rest - CamParams.SLD_EARLY, CamParams.SLD_MOVE0, CamParams.SLD_MOVE1))
++				sld_told.append([S.tick, e.k, e.to.x, e.rest])
++				if sld_told.size() > 256:
++					sld_told.pop_front()
++	elif e.has("last"):
++		e.to = e.last
++	if e.ready:   # (a spring that never swings past)
++		var far := Vector2(SimWrap.sdx(e.x, e.to.x), e.to.y - e.y)
++		e.v += (CamParams.LR_IN * CamParams.LR_IN * far - 2.0 * CamParams.LR_IN * e.v) * DT
++		e.x = SimWrap.wrap(e.x + e.v.x * DT)
++		e.y += e.v.y * DT
++
++
++## The room n asked for, never less than it and never under 0, begun softly over SLD_SOFT.
++static func _sld_soft(n: float) -> float:
++	var s: float = CamParams.SLD_SOFT * CamParams.BODY_H
++	return 0.5 * (n + sqrt(n * n + s * s))
++
++
++## ... and no more of it than `most`, coming to it softly.
++static func _sld_least(n: float, most: float) -> float:
++	var m: float = maxf(most, 0.0)
++	return 0.0 if n <= 0.0 or m <= 0.0 else n / pow(1.0 + pow(n / m, 12.0), 1.0 / 12.0)
++
++
+ ## launch-room: how much wider the picture is for the bodies he has sent up (_lr), zo the picture's size (log) without it. For launch_room_ticks after a body
+ ## goes, where it will be at the end of them (or at its top, if that comes first) is known from its speed: if its head would be over the edge there, the picture
+ ## goes out that much, once. It comes back as soon as the last of them has had its ticks, or has turned back down.
+@@ -6504,6 +6659,12 @@ var _cb_side: float = 0.0       # ... and for a body they have just sent up, the
+ var _cb_way: float = 0.0
+ var _cb_way_t: float = -100.0
+ var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
++var slide_hold: bool = CamPlaces.piece("slideHold")   # slide-hold (CamParams.SH_*; data/camera/swing.json pieces, off): the picture goes over to where somebody a player sent along the ground stops: _sld_tick
++var _sld: Array = []                      # ... the slides it knows, one a finished body, from the leaving until the picture is back
++var sld_lets: bool = true                 # ... and lets go when the player goes for somebody else (a check turns it off)
++var _sld_by := Vector2.ZERO               # ... how far it's over for them, units (for the checks)
++var _sld_ev: Array = []                   # ... what the walk ahead would tell; nobody hears it
++var sld_told: Array = []                  # ... each answer: [tick, slot, where it stops, in how many ticks] (for the checks; cleared by reset)
+ var launch_room: bool = CamPlaces.piece("launchRoom")   # launch-room (CamParams.LR_*; data/camera/swing.json pieces, off on main): the picture goes out for a launch only when that body would leave it too soon, and only as far as it needs: _lr_tick
+ var launch_room_ticks: int = CamParams.LR_TICKS
+ var launch_room_sides: bool = true   # ... by the side as well as over the top
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+new file mode 100644
+index 0000000..696c55c
+--- /dev/null
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -0,0 +1,443 @@
++extends SceneTree
++## slide-hold (docs/camera/pending/slide-hold): somebody a player finishes along the ground in a Pile-On stops in the picture. Game Design's row
++## (docs/design/rulings-2026-12-22.md section 16): the whole body in the picture from a quarter second before the stop to a quarter after, without a break; the
++## player whole and at least 8 in 100 of the height; on at least 9 finishes in 10. One player, big planets 7, 4, 5 and 9, the same fight with it and without.
++##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/slide_hold_check.gd -- [--planets=7,4] [--size=big] [--long] [--old] [--jump] [--keep]
++## --long: with the long slide (horde.json juggle.finish.line.slide) on. Without it, today's sends.
++## --old asks the same with the move off: the first row must fail. --jump puts the picture over there in one tick: the pace's row must fail.
++## --keep: the picture doesn't let go when the player goes for somebody else: that row must fail.
++## A finish that isn't whole prints a MISS line with what the picture needed, what the player left it and what it got, and WHY counts them by reason.
++## Fights are added until the player went for somebody else LETS times; those extra ones count for that row and for the player's rows only.
++## Nothing here knows a house in front of the body, nor what is drawn on the screen over it.
++const VW := 1280.0
++const VH := 720.0
++const BH := 75.0
++const EDGE := 15        # ticks: a quarter second
++const HABITS: Array = ["toward", "toward", "toward", "down"]
++const WHOLE_LEAST := 90.0   # the bars, set before the first run: finishes whole about the stop, of a hundred ...
++const TALL_LEAST := 0.08    # ... the player's height, of the picture's (section 16)
++const JOLT := 0.094         # ... the most the picture's pace may change in a tick, widths (the EP's line for a throw)
++const FAST := 0.045         # ... and the most of the width the move itself may go in a tick
++const LET_TURN := 15        # ... ticks from the player's blow at somebody else until the picture is on its way back ...
++const LET_BACK := 45        # ... and until it's back
++const LETS := 10            # times that has to have happened ...
++const MORE := 16            # ... within this many extra fights
++var failed := 0
++var rows := 0
++var old := false
++var jump := false
++var long := false
++# for each arm, 0 with it and 1 without
++var ends: Array = [[], []]    # each finish: [whole about the stop, body heights from the player as it stops, body heights across, ticks from leaving to the stop, edge lost over, rolled, planet]
++var skipped: Dictionary = {}
++var own: Array = [0, 0, 0, 1.0e9, 0.0]    # with it: ticks, the player not whole, wider than without it, their least height, the widest
++var small := 0                # ticks under TALL_LEAST that aren't so without it
++var pace: Array = [0.0, 0.0]
++var fast := 0.0
++var turned := 0               # moves that went back before the stop
++var told: Array = []          # how far off the first answer was, body heights
++var walk_us: Array = []
++var keep := false
++var more := false             # an extra fight: the player never stands and watches
++var why: Dictionary = {}
++var lets: Array = []          # each time the player goes for somebody else with the picture over: [ticks until it's on its way back, ticks until it's back; -1 never]
++
++
++func _init() -> void:
++	var planets := PackedStringArray(["7", "4", "5", "9"])
++	var size := "big"
++	for a in OS.get_cmdline_user_args():
++		old = old or a == "--old"
++		jump = jump or a == "--jump"
++		keep = keep or a == "--keep"
++		long = long or a == "--long"
++		if a.begins_with("--planets="):
++			planets = a.substr(10).split(",", false)
++		if a.begins_with("--size="):
++			size = a.substr(7)
++	DirInterrupt.data().target.enabled = true
++	DirFinish.force = 1
++	if long:
++		DirFinish.cfg().line.slide.enabled = true
++		DirFinish.cfg().line.slide.set = "near"
++		WorldTrench.setOn(true)
++		WorldTrench.setSized(true)
++	for p in planets:
++		for n in range(2):
++			_fight(int(p), size, n)
++	var kept: Array = [ends.duplicate(true), skipped.duplicate(), told.duplicate(), why.duplicate()]
++	more = true
++	var extra := 0
++	while S_jug and lets.size() < LETS and extra < MORE:
++		_fight(int(planets[extra % planets.size()]), size, 2 + extra)
++		extra += 1
++	ends = kept[0]
++	skipped = kept[1]
++	told = kept[2]
++	why = kept[3]
++	print("EXTRA FIGHTS for the letting go: %d, %d times in all" % [extra, lets.size()])
++	for i in range(2):
++		_told(i)
++	print("WHY the ones that weren't whole, by the worst tick: %s" % str(why))
++	print("NOT COUNTED %s" % str(skipped))
++	told.sort()
++	print("THE FIRST ANSWER was off by, bh: middle %.2f, nine in ten under %.2f, most %.2f (%d finishes)" % [_at(told, 0.5), _at(told, 0.9), _at(told, 1.0), told.size()])
++	walk_us.sort()
++	print("THE MOVE ITSELF: at most %.4f of the width a tick; went back before the stop %d times. A camera tick with a slide in it, all of the camera: middle %d us, one in a hundred over %d" % [fast, turned, int(_at(walk_us, 0.5)), int(_at(walk_us, 0.99))])
++	if ends[0].is_empty() and not S_jug:
++		print("slide_hold_check: no finishes: run in Orb's state (juggles are off in this data)")
++		quit(0)
++		return
++	var w: int = ends[0].filter(func(q): return q[0]).size()
++	var w1: int = ends[1].filter(func(q): return q[0]).size()
++	var n: int = ends[0].size()
++	ok(n >= 40 and 100.0 * w / maxf(n, 1.0) >= WHOLE_LEAST, "the whole body is in the picture from %d ticks before the stop to %d after on %d of %d finishes, %.1f in 100 (at least %.0f; without it %d)" % [EDGE, EDGE, w, n, 100.0 * w / maxf(n, 1.0), WHOLE_LEAST, w1])
++	ok(own[0] > 5000 and own[1] == 0, "the player is whole in it on every one of %d ticks (%d not)" % [own[0], own[1]])
++	ok(own[0] > 5000 and small == 0, "... and never under %.0f in 100 of the height for the move (%d ticks; least of all %.1f in 100)" % [100.0 * TALL_LEAST, small, 100.0 * own[3]])
++	ok(own[0] > 5000 and own[2] == 0, "the picture is never wider for it (%d ticks; the widest of all %.1f bh)" % [own[2], own[4]])
++	ok(own[0] > 5000 and pace[0] <= JOLT, "the picture's pace changes by %.4f widths a tick at most (line %.3f; without it %.4f)" % [pace[0], JOLT, pace[1]])
++	ok(n >= 40 and fast > 0.0 and fast <= FAST, "the move goes %.4f of the width in a tick at most (line %.3f)" % [fast, FAST])
++	var late: int = lets.filter(func(q): return q[0] < 0 or q[0] > LET_TURN or q[1] < 0 or q[1] > LET_BACK).size()
++	ok(lets.size() >= LETS and late == 0, "the player goes for somebody else with the picture over: on its way back within %d ticks and back within %d, %d of %d times (the slowest %d and %d)" % [LET_TURN, LET_BACK, lets.size() - late, lets.size(), lets.reduce(func(m, q): return maxi(m, q[0]), -1), lets.reduce(func(m, q): return maxi(m, q[1]), -1)])
++	_same()
++	print("slide_hold_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
++	quit(1 if failed > 0 else 0)
++
++
++var S_jug := false
++
++
++func ok(c: bool, what: String) -> void:
++	rows += 1
++	failed += int(not c)
++	print("%s %s" % ["ok  " if c else "FAIL", what])
++
++
++static func _at(l: Array, q: float) -> float:
++	return -1.0 if l.is_empty() else float(l[mini(int(q * l.size()), l.size() - 1)])
++
++
++func _told(i: int) -> void:
++	var gaps: Array = ends[i].map(func(q): return q[1])
++	var wide: Array = ends[i].map(func(q): return q[2])
++	var ticks: Array = ends[i].map(func(q): return q[3])
++	gaps.sort()
++	wide.sort()
++	ticks.sort()
++	var by: Dictionary = {}
++	var lost: Dictionary = {}
++	for q in ends[i]:
++		var b: String = "%02d-%02d bh" % [int(q[1] / 3.0) * 3, int(q[1] / 3.0) * 3 + 3]
++		by[b] = by.get(b, Vector2i.ZERO) + Vector2i(int(q[0]), 1)
++		if not q[0]:
++			lost[q[4]] = int(lost.get(q[4], 0)) + 1
++	var said: Array = by.keys()
++	said.sort()
++	print("%s: %d finishes; the stop from the player, bh: middle %.1f, nine in ten under %.1f; the picture across %.1f in the middle; from leaving to the stop %d ticks in the middle, one in ten under %d; whole by distance: %s; lost over %s" % ["WITH IT" if i == 0 else "WITHOUT", ends[i].size(), _at(gaps, 0.5), _at(gaps, 0.9), _at(wide, 0.5), int(_at(ticks, 0.5)), int(_at(ticks, 0.1)), ", ".join(said.map(func(b): return "%s %d of %d" % [b, by[b].x, by[b].y])), str(lost)])
++
++
++## A match as the game starts one: the planet, its generation and its first start, as main.gd sets them.
++func _setup(planet: int, size: String, n: int, two: bool = false) -> SimState:
++	var su: Dictionary = {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": size}
++	WorldStarts.data()["enabled"] = true
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 900 + planet * 10 + n, {"p1": false, "p2": not two}, su)
++	S.out.fx.clear()
++	S_jug = S_jug or S.jugOn
++	print("FIGHT planet %d %s, seed %d, generation %d, %.0f round, start %s" % [planet, size, 900 + planet * 10 + n, int(S.frame.gen) if S.frame != null else -1, SimConst.W, "from the game's list" if not st.is_empty() else "NOT from the game's list"])
++	return S
++
++
++func _rig(S: SimState, on: bool) -> SplitRig:
++	var r := SplitRig.new()   # (the pieces as this data has them, but for this one)
++	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	r.flat_mode = CamPlaces.flat_mode()
++	r.flash_reduced = true
++	r.pile_calm = true
++	r.whole_body = true
++	r.finish_room = true
++	r.test_human_slot = -2
++	r.slide_hold = on
++	r.sld_lets = not keep
++	r.reset(S, VW, VH)
++	return r
++
++
++## Whether all of somebody is in the picture: feet, chest, head, and half a body to either side of the chest. [whole, the edge the furthest point is over, how far inside it, pixels].
++static func _in(fr: SplitFrame, x: float, y: float, z: float, half: float) -> Array:
++	var least := INF
++	var side := ""
++	for p in [[0.0, 2.0], [0.0, CamParams.CHEST], [0.0, 73.0], [-half, CamParams.CHEST], [half, CamParams.CHEST]]:
++		var q: Vector2 = DrawnPlace.at(fr, 0, x + float(p[0]), y, z, float(p[1]))
++		var d: Array = [q.x, VW - q.x, q.y, VH - q.y]
++		for k in range(4):
++			if d[k] < least:
++				least = d[k]
++				side = ["left", "right", "top", "bottom"][k]
++	return [least >= 0.0, side, least]
++
++
++## What the picture needed at this tick to hold body u, what the player left it, and what it got, all in body heights and toward the body's side.
++func _room(r: SplitRig, P, u: Dictionary, q: Array, t: int) -> Dictionary:
++	var fr: SplitFrame = r.current()
++	var wide: float = VW / float(fr.cam_z[0])
++	var by: float = r._sld_by.x
++	var bare: float = SimWrap.wrap(float(fr.cam_x[0]) - by)   # (where the picture would be without the move)
++	var dx: float = SimWrap.sdx(bare, u.x) * r._gk(u)
++	var to: float = 1.0 if dx >= 0.0 else -1.0
++	var need: float = absf(dx) - ((0.5 - CamParams.SLD_AIR) * wide - CamParams.SLD_LIES * BH)
++	var left: float = to * SimWrap.sdx(bare, P.x) * r._gk(P) + (0.5 - CamParams.SLD_ME) * wide
++	return {"t": t, "in": q[2], "side": q[1], "need": need / BH, "left": left / BH, "got": to * by / BH, "go": u.e.get("go", 0.0), "x": u.e.get("x", u.x), "no": u.e.get("no", false), "gap": absf(SimWrap.sdx(P.x, u.x)) / BH, "wide": wide / BH, "n": r._sld.size()}
++
++
++## One finish that wasn't whole: by the tick it was furthest out, the first of these that holds.
++func _why(u: Dictionary, k: int) -> void:
++	var w: Dictionary = u.rec[0]
++	for r in u.rec:
++		if r.in < w.in:
++			w = r
++	var off: float = absf(SimWrap.sdx(w.x, u.x)) / BH
++	var said := "something else"
++	if w.side == "bottom" or w.side == "top":
++		said = "over the %s edge" % w.side
++	elif u.e.is_empty() or u.ready < 0:
++		said = "never taken up"
++	elif w.no:
++		said = "not begun: the stop looked too far"
++	elif w.need > w.left:
++		said = "the player needs the room"
++	elif off > 0.5:
++		said = "another stop than told"
++	elif w.go < 1.0:
++		said = "still on its way"
++	why[said] = int(why.get(said, 0)) + 1
++	print("MISS planet %d body %d: %s | out %d of %d ticks, worst %.0f px over the %s at %+d ticks from the stop | the stop %.1f bh from the player, the picture %.1f across | needed %.1f, the player left %.1f, got %.1f bh, the way over at %.2f | told a stop %.1f off, the first time %.1f | known %d ticks before the stop, the way over takes %.0f, %d from leaving | rolled %s, %d slides at once" % [u.planet, k, said, u.seen[0].count(false), u.seen[0].size(), -w.in, w.side, w.t - u.down, w.gap, w.wide, w.need, w.left, w.got, w.go, off, float(u.get("first", -1.0)), u.down - u.ready if u.ready >= 0 else -1, u.e.get("dur", 0.0), u.down - u.t, str(u.roll), w.n])
++
++
++func _fight(planet: int, size: String, n: int) -> void:
++	var S: SimState = _setup(planet, size, n)
++	var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
++	var rs: Array = [_rig(S, not old), _rig(S, false)]
++	var was: Array = [null, null]
++	var pan: Array = [Vector2.ZERO, Vector2.ZERO]
++	var fly: Dictionary = {}   # body: {at, seen: for each arm the last EDGE ticks, x, y, z, t, down, after, from}
++	var by_was := Vector2.ZERO
++	var gone: Dictionary = {}   # the last blow at somebody else: {t, most, turned}
++	for t in range(5400):
++		if S.horde.over != 0:
++			break
++		var P = S.fighters[0]
++		var inp: SimIntent = _pad(S, 0, pad, t)
++		if more:
++			pad.erase("rest")
++		P.hp = P.maxhp
++		P.ki = maxf(P.ki, 60.0)
++		SimCore.step(S, [inp, null, null, null, null])
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if jump:
++			for e in rs[0]._sld:
++				e.go = 1.0
++		var us: int = Time.get_ticks_usec()
++		rs[0].step(S, VW, VH, ev)
++		us = Time.get_ticks_usec() - us
++		if not rs[0]._sld.is_empty():
++			walk_us.append(us)
++		rs[1].step(S, VW, VH, ev)
++		var plain: bool = not P.out and rs.all(func(r): return r.sep <= 0.0 and r.solo_kind == "" and not r.intro_active and r._poc_ok)
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var f = S.fighters[k]
++			var at: int = 0 if f.hd == null else DirHorde._tg(f, DirFinish.F_AT)
++			var on: bool = SplitRig._sld_flies(f) and DirHorde._tg(f, DirFinish.F_BY) % 8 == 1 and (DirHorde._tg(f, DirFinish.F_BY) / 8) in [DirFinish.ACROSS, DirFinish.DOWN_AWAY, DirFinish.PAST]
++			if on and (not fly.has(k) or fly[k].at != at):
++				if fly.has(k):
++					_count(fly[k], "another finish in the same place")
++				fly[k] = {"at": at, "seen": [[], []], "x": 0.0, "y": 0.0, "z": 0.0, "t": t, "down": -1, "after": 0, "ok": true, "roll": false, "edge": ["", ""], "slid": false, "planet": planet, "let": false, "gap": 0.0, "wide": [0.0, 0.0], "over": 0.0, "rec": [], "e": {}, "ready": -1}
++			if not fly.has(k):
++				continue
++			var u: Dictionary = fly[k]
++			for e in rs[0]._sld:
++				if e.k == k and e.at == u.at:
++					u.let = u.let or e.let
++					u.e = {"no": e.no, "go": e.go, "x": e.x, "dur": e.dur}
++					if u.ready < 0 and e.ready:
++						u.ready = t
++			if u.down < 0 and on:
++				u.x = f.x
++				u.y = f.y
++				u.z = f.z
++				u.slid = f.slide > 0.0
++				u.roll = u.roll or f.tumbleT >= 0
++				u["bottom"] = maxf(WorldTerrain.groundY(S, f.x, f.z), -1.0e9)
++			elif u.down < 0:
++				u.down = t
++				u.gap = absf(SimWrap.sdx(P.x, u.x)) / BH
++				u.wide = rs.map(func(r): return VW / (float(r.current().cam_z[0]) * BH))
++				if not u.slid:
++					_count(u, "didn't stop on the ground")
++					fly.erase(k)
++					continue
++			if not plain:
++				_count(u, "the picture was a split's or a shot's")
++				fly.erase(k)
++				continue
++			for i in range(2):
++				var q: Array = _in(rs[i].current(), u.x, u.y, u.z, 37.0)
++				u.seen[i].append(q[0])
++				if u.down < 0 and u.seen[i].size() > EDGE:
++					u.seen[i].pop_front()
++				if not q[0]:
++					u.edge[i] = q[1]
++				if i == 0:
++					u.rec.append(_room(rs[0], P, u, q, t))
++					if u.down < 0 and u.rec.size() > EDGE:
++						u.rec.pop_front()
++			if u.down >= 0:
++				u.after += 1
++				if u.after >= EDGE and u.let:
++					_count(u, "the player went for somebody else")
++					fly.erase(k)
++				elif u.after >= EDGE:
++					for i in range(2):
++						ends[i].append([u.seen[i].all(func(v): return v), u.gap, u.wide[i], u.down - u.t, u.edge[i], u.roll, planet])
++					for q in rs[0].sld_told:
++						if q[1] == k and q[0] >= S.tick - 400 and q[0] <= S.tick - EDGE:
++							u.over = absf(SimWrap.sdx(q[2], u.x)) / BH
++							if not u.has("first") and q[0] >= u.at:
++								u["first"] = u.over
++					if u.has("first"):
++						told.append(u.first)
++					if not u.seen[0].all(func(v): return v) and not more:
++						_why(u, k)
++					fly.erase(k)
++		if not plain:
++			was = [null, null]
++			by_was = rs[0]._sld_by
++			continue
++		var fr: SplitFrame = rs[0].current()
++		var tall: Array = rs.map(func(r): return float(r.current().cam_z[0]) * BH / VH)
++		own[0] += 1
++		own[1] += int(not _in(fr, P.x, P.y, P.z, 20.0)[0] and _in(rs[1].current(), P.x, P.y, P.z, 20.0)[0])
++		own[2] += int(tall[0] < tall[1] - 1.0e-9)
++		own[3] = minf(own[3], tall[0])
++		own[4] = maxf(own[4], VW / (tall[0] * VH))
++		small += int(tall[0] < TALL_LEAST and tall[1] >= TALL_LEAST)
++		if absf(rs[0]._sld_by.x - by_was.x) > 0.0:
++			fast = maxf(fast, absf(rs[0]._sld_by.x - by_was.x) * float(fr.cam_z[0]) / VW)
++			var going: bool = rs[0]._sld.any(func(e): return e.end < 0 and e.go > 0.0 and e.go < 1.0) and rs[0]._sld.size() == 1
++			turned += int(going and absf(rs[0]._sld_by.x) < absf(by_was.x) - 1.0)
++		var far: float = absf(rs[0]._sld_by.x) * float(fr.cam_z[0]) / VW
++		var at_other: bool = rs[0]._sld.size() == 1 and SplitRig._sld_fights(S, P, rs[0]._sld[0].k)
++		if gone.is_empty() and at_other and far > 0.02 and rs[0]._sld[0].back < 0.1:
++			gone = {"t": t, "far": far, "turn": -1}
++		elif not gone.is_empty():
++			if rs[0]._sld.size() > 1:   # (another finish: its own move)
++				gone = {}
++			else:
++				if gone.turn < 0 and far < gone.far:
++					gone.turn = t - gone.t
++				gone.far = far
++				if far < 0.002 or t - gone.t > 90:
++					lets.append([gone.turn, t - gone.t if far < 0.002 else -1])
++					gone = {}
++		by_was = rs[0]._sld_by
++		for i in range(2):
++			var c: SplitFrame = rs[i].current()
++			var now := Vector3(c.cam_x[0], c.cam_y[0], c.cam_z[0])
++			if was[i] != null and not c.cut:
++				var v := Vector2(SimWrap.sdx(was[i].x, now.x), now.y - was[i].y) * now.z / VW
++				pace[i] = maxf(pace[i], (v - pan[i]).length())
++				pan[i] = v
++			else:
++				pan[i] = Vector2.ZERO
++			was[i] = now
++	SimCore.dispose(S)
++
++
++func _count(_u: Dictionary, why: String) -> void:
++	skipped[why] = int(skipped.get(why, 0)) + 1
++
++
++## The camera leaves the match as it is.
++func _same() -> void:
++	var a: SimState = _setup(7, "medium", 5)
++	var b: SimState = _setup(7, "medium", 5)
++	var r: SplitRig = _rig(a, true)
++	var pa: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "toward", "last": 0}
++	var pb: Dictionary = pa.duplicate()
++	var seen := 0
++	var parted := -1
++	for t in range(1800):
++		SimCore.step(a, [_pad(a, 0, pa, t), null, null, null, null])
++		SimCore.step(b, [_pad(b, 0, pb, t), null, null, null, null])
++		r.step(a, VW, VH, a.out.fx.duplicate())
++		seen += int(not r._sld.is_empty())
++		if parted < 0 and t % 30 == 29 and str(SimHash.stateHash(a)) != str(SimHash.stateHash(b)):
++			parted = t
++		for S in [a, b]:
++			S.out.fx.clear()
++			S.out.feed.clear()
++	ok(seen > 60 and parted < 0, "the match is the same with this camera and with none (state hash every 30 of 1800 ticks; %d with a slide in hand%s)" % [seen, "" if parted < 0 else "; parted at %d" % parted])
++	SimCore.dispose(a)
++	SimCore.dispose(b)
++
++
++## A scripted player who breaks the pack, juggles and ends every juggle along the ground, then goes for the next.
++static func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[s]
++	if A.out or A.hd.phase == 7:
++		return i
++	var k: int = S.horde.mark[s]
++	if k < 0:
++		return i
++	var M = S.fighters[k]
++	if M.out or M.hd.kind == 0:
++		return i
++	var dx: float = SimWrap.sdx(A.x, M.x)
++	var dy: float = M.y - A.y
++	var d: float = SimDetMath.hypot(dx, dy)
++	if p.hold > 0:   # a held B
++		p.hold -= 1
++		i.sigHeld = p.hold > 0
++		i.mx = p.stick.x
++		i.my = p.stick.y
++		return i
++	if t < int(p.get("rest", 0)):   # (this one they watch)
++		return i
++	if d > 2.0 * BH:
++		i.mx = clampf(dx / maxf(d, 1.0), -1.0, 1.0)
++		i.my = clampf(dy / maxf(d, 1.0), -1.0, 1.0)
++	if A.hd.at != 0 or t % 7 != s:
++		return i
++	if not DirHorde.broken(M):
++		p.n = 0
++		if d < 4.0 * BH:
++			i.light = (t / 7) % 3 != 0
++			i.heavy = not i.light
++		return i
++	if p.last != k * 100000 + S.horde.felled:
++		p.last = k * 100000 + S.horde.felled
++		p.n = 0
++		var q: float = SimRng.keyed(int(S.game.seed), "pad", t * 2 + s)
++		p.want = 1 + int(q * 3.0)
++		p.habit = HABITS[int(q * 977.0) % HABITS.size()]
++	if not DirHorde.jugOk(M) or d > 4.0 * BH:
++		return i
++	if p.n < p.want and not DirHorde._onGround(M):
++		p.n += 1
++		i.light = true
++		return i
++	var fw: float = 1.0 if dx >= 0.0 else -1.0
++	p.stick = Vector2(fw, 0.0) if p.habit == "toward" else Vector2(fw * 0.8, -0.6)
++	p["rest"] = t + 150 if (t / 7) % 2 == 0 else 0
++	i.sig = true
++	i.sigHeld = true
++	p.hold = [2, 2, 14, 32][(t / 35) % 4]
++	i.mx = p.stick.x
++	i.my = p.stick.y
++	return i
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 5f7d438..0369627 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -25,6 +25,7 @@
+         "throwWide": { "type": "boolean" },
+         "calmBrawl": { "type": "boolean" },
+         "launchRoom": { "type": "boolean" },
++        "slideHold": { "type": "boolean" },
+         "pileOnCalm": { "type": "boolean" },
+         "swingView": { "type": "boolean" },
+         "peakLaunch": { "type": "boolean" },
