@@ -31,6 +31,9 @@ extends SceneTree
 ##    and then 2,400 at five times the pace, none in the picture is left out before the pan or while there are 36 or fewer there, and none of the 30 biggest there ever: of the 48 places some go to
 ##    those about to come in and to small ones under a fighter. Chosen by nearness alone, the ones out of the
 ##    picture took the places (2026-12-27: with 50 craters about, one 150 px wide came in at least 8 frames late).
+## 11. set off: as many places as there are craters in the picture, and one more crater just outside either side. The camera sets off to the right from rest, and then turns round to the right on its way left: the one
+##    on the right is drawn from the frame it comes in. The meter is tried with the choice kept until the view has gone RenderLook.BOWL_FULL_STEP, as until 2026-12-28, where it must be left out both times (on
+##    alpha-1 row 10 failed on such a one: the 15th by size, two steps late). A row 10 that fails prints the crater's record and how old the choice was.
 ## 9. feet: in the same turns, the eased line (RenderLook.LINE_TURN_SHARE) covers nobody that the line taken at once would show: for each fighter near the ground and each beaten one lying in the picture, the near
 ##    ground is asked along the sight line from the lens to his feet, his hips and his chest, with both lines: as it lies, and as if a hill stood right in front of him, where the line alone decides. The meter is tried
 ##    on every look with the line 60 units up and the hill, where it must find some covered.
@@ -347,6 +350,7 @@ func _run() -> void:
 	_many_row(S, tg, x0)
 	if not few:
 		_full_row(S, tg, x0)
+		_set_off_row(S, tg, x0)
 	if not picks_only:
 		_swing_rows()
 	print("CRATER STILL: %d check(s) failed" % fails)
@@ -385,7 +389,7 @@ func _many_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
 	_ok(most > 20 and worst == 0, "many: with %d craters in the picture, at most %d of them not drawn while the camera panned 800 units%s" % [most, worst, " (--few: the 16 nearest)" if few else ""])
 
 
-## The craters in the picture, over the horizon and big enough to see: [half width on screen in px, drawn], and how many the match has near.
+## The craters in the picture, over the horizon and big enough to see: [half width on screen in px, drawn, its middle's x in px, its entry in the ground's list].
 func _shown(tg: RenderTileGround) -> Array:
 	var on: Dictionary = {}
 	for k in range(int(tg.mat.get_shader_parameter("cb_n"))):
@@ -402,8 +406,68 @@ func _shown(tg: RenderTileGround) -> Array:
 			continue
 		var z: float = rig.zoom * rig.dist / (rig.dist - p.y)
 		if (absf(p.x) - float(e[3])) * z < 640.0 and float(e[3]) * z >= 2.0:
-			out.append([float(e[3]) * z, on.has(v), p.x * z])
+			out.append([float(e[3]) * z, on.has(v), p.x * z, e])
 	return out
+
+
+## A crater left out, for the log: its record, where it lies, and the choice that left it out.
+func _record(S: SimState, tg: RenderTileGround, e: Array, seen: Array) -> String:
+	var at: int = -1
+	for q in tg._cb_by:
+		if is_same(tg._cb_by[q], e):
+			at = int(q)
+	var rig = main.pane.cam_rig
+	var p: Vector2 = tg.chart(Vector3(e[0], e[1], e[2]))
+	var s: float = rig.dist / maxf(rig.dist - p.y, 0.1 * rig.dist)
+	var small: float = INF
+	for m in seen:
+		if m[1]:
+			small = minf(small, m[0])
+	return "record %d of %d: radius %.0f, depth %.0f, dug at %.1f s; it lies %.0f across and %.0f in front, its apron's edge %.0f units outside the picture; the choice is %.0f units old, made with the view coming from %.0f (-1 left, 1 right, 0 at rest); the smallest drawn is %.0f px half wide" % [
+		at, int(S.storeN), float(e[3]), float(e[4]), float(S.store[at * WorldStore.STRIDE + 8]) if at >= 0 else NAN, p.x, p.y,
+		(absf(p.x) - float(e[3]) * (1.0 + WorldCrater.RIM_OUT)) * s - rig.half_width(1280.0), tg._pv.distance_to(tg._cb_pv) * tg._reff, tg._cb_back, small]
+
+
+## 11. The view sets off, and turns round, with no place left over: the crater it goes to is drawn from the frame it comes in.
+func _set_off_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
+	var rig = main.pane.cam_rig
+	var r: float = 70.0
+	var z: float = 0.3 * rig.dist
+	var s: float = rig.dist / (rig.dist - z)
+	var off: float = r * (1.0 + WorldCrater.RIM_OUT) + (rig.half_width(1280.0) + 8.0) / s   # its apron's edge 8 units outside: its own comes in 75 to 80 units on, before the view has gone BOWL_FULL_STEP
+	var wide: float = tg.field.R / tg._reff   # (the chart's units to the ground's)
+	for k in range(12):   # small ones behind the fight, away from the bodies: craters under those go first, whatever their size
+		var m: Vector3 = tg.field.dir_at(SimWrap.wrap(x0 + 110.0 * (float(k) - 5.5) * wide), -z * wide, S.frame)
+		WorldStore.add(S, m.x, m.y, m.z, 20.0, 10.0, 0.2, 1.0, 0, 0, S.T, 0, -1)
+	var own: Array = []
+	for side in [1.0, -1.0]:
+		var q: Vector3 = tg.field.dir_at(SimWrap.wrap(x0 + side * off * wide), z * wide, S.frame)
+		WorldStore.add(S, q.x, q.y, q.z, r, 25.0, 0.2, 1.0, 0, 0, S.T, 0, -1)
+		own.append(q)
+	for _k in range(RenderLook.TILE_BOWL_FRAMES + 1):
+		tg.apply(main.host, x0, Vector2(1280, 720))
+	var places: int = mini(_shown(tg).size(), RenderLook.TILE_BOWLS)
+	RenderTileGround.most_bowls = places
+	var got: Array = []   # [the frames it was in the picture, and of those not drawn] from rest and at a turn, the choice kept, then as it is
+	for now in [false, true]:
+		RenderTileGround.choose_on_turn = now
+		for turn in [false, true]:
+			for _k in range(RenderLook.TILE_BOWL_FRAMES + 1):
+				tg.apply(main.host, x0 + (32.0 if turn else 0.0), Vector2(1280, 720))
+			tg._cb_due = 0
+			tg.apply(main.host, x0, Vector2(1280, 720))   # a choice right here: from rest, or on the way left
+			var n := Vector2i.ZERO
+			for k in range(1, 13):
+				tg.apply(main.host, x0 + 8.0 * float(k), Vector2(1280, 720))
+				for m in _shown(tg):
+					var e: Array = m[3]
+					if Vector3(e[0], e[1], e[2]).distance_to(own[0]) * tg.field.R < 1.0:
+						n += Vector2i(1, 0 if m[1] else 1)
+			got.append(n)
+	RenderTileGround.choose_on_turn = true
+	RenderTileGround.most_bowls = RenderLook.TILE_BOWLS
+	_ok(places >= 10 and got[2].x > 0 and got[3].x > 0 and got[2].y == 0 and got[3].y == 0, "set off: with a place for each of the %d craters in the picture and no more, the one the view goes to is drawn from the frame it comes in: of %d frames from rest %d without it, of %d after a turn %d" % [places, got[2].x, got[2].y, got[3].x, got[3].y])
+	_ok(got[0].y > 0 and got[1].y > 0, "... and the choice kept as it was leaves it out (%d of %d frames from rest, %d of %d after a turn)" % [got[0].y, got[0].x, got[1].y, got[1].x])
 
 
 ## 10. More craters about than can be drawn, the sim held.
@@ -444,7 +508,7 @@ func _full_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
 					late += 1
 					big = maxf(big, seen[k][0])
 					if who.size() < 6:
-						who.append("step %d: number %d by size of %d in the picture, %.0f px half wide at x %.0f px, %d frames with room" % [s, k + 1, seen.size(), seen[k][0], seen[k][2], room])
+						who.append("step %d: number %d by size of %d in the picture, %.0f px half wide at x %.0f px, %d frames with room; %s" % [s, k + 1, seen.size(), seen[k][0], seen[k][2], room, _record(S, tg, seen[k][3], seen)])
 		worst = maxi(worst, late)
 		left = maxi(left, out)
 	_ok(tg._cb.size() > RenderLook.TILE_BOWLS and most >= 10 and worst == 0, "full: with %d craters about, more than the %d that can be drawn, and up to %d of them in the picture, at most %d of those wrongly left out while the camera panned 3,200 units (the biggest %.0f px half wide), and %d with those there was no room for" % [tg._cb.size(), RenderLook.TILE_BOWLS, most, worst, big, left])
