@@ -1,0 +1,359 @@
+diff --git a/net/handshake.gd b/net/handshake.gd
+index 76652e7..4dd811a 100644
+--- a/net/handshake.gd
++++ b/net/handshake.gd
+@@ -25,6 +25,9 @@ extends RefCounted
+ ## The hello also carries `aura`, this PC's player's look (UI's UiAura, NP-02): a look on the friend's screen only. It is never compared,
+ ## never in the match key or a hash, and the other side keeps it raw (`theirAura`) for NetLan to clean before anything reads it. A peer
+ ## that doesn't know the key ignores it.
++## The hello also carries `assists`, the automatic helps this PC's player plays with (a Simple layout's auto burst and auto special), and `push`,
++## how that player pushes in a beam struggle. Unlike the look, both are part of the match: both PCs set both players' before the first tick
++## (NetLan.setUp), so the match key leaves the setup's `assists` and `pushMode` out.
+ ## The hello also carries `c`, the commit this PC's build was made from (NetLan, from the build's stamp). Two different ones fail the
+ ## handshake on the version card, before a joiner builds the host's match: the data hash can't see code, or a data file it doesn't fold.
+ ## A PC with no stamp (a development tree, or an older build) is never refused for it, so it needs no new PROTO.
+@@ -32,7 +35,7 @@ extends RefCounted
+ ## the delay sizes the session's first inputs (NetSession._init fills `delay` ticks), so a peer that asks for millions would
+ ## freeze this one (the audit's F-10). No chooser proposes more than NetDelay's maxDelay.
+ 
+-const PROTO: int = 11   # 2: game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way. 9: the hello carries the world each PC built (NetWorld), and two different worlds refuse each other at the start. 10: the host's hello offers its match (seed, AI flags, setup) and a joiner builds its own from it (NetOffer), so a PC of 9, which can't, is refused 11: the input record loses escape (its bit 42 spare) and gains taunt, packed as special 4 to 6 (Controls' w14), and the state hash's intent list changes with it, so a build before and one after refuse each other at the hello instead of reporting false desyncs
++const PROTO: int = 12   # 12: each hello says its player's automatic helps (`assists`) and struggle push (`push`), set on both PCs before the first tick, and the match key no longer holds the setup's. 2:game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way. 9: the hello carries the world each PC built (NetWorld), and two different worlds refuse each other at the start. 10: the host's hello offers its match (seed, AI flags, setup) and a joiner builds its own from it (NetOffer), so a PC of 9, which can't, is refused 11: the input record loses escape (its bit 42 spare) and gains taunt, packed as special 4 to 6 (Controls' w14), and the state hash's intent list changes with it, so a build before and one after refuse each other at the hello instead of reporting false desyncs
+ 
+ static var keyPlain: bool = false   # tests only: the match key leaves out the data hash (transport_check's negative control)
+ static var capDelay: bool = true    # tests only: off for lan_check's negative control (a huge proposal is taken)
+@@ -91,6 +94,10 @@ var _buildSentAt: float = -1.0
+ var _buildFinal: bool = false  # built(): the 100 goes on the next step
+ var aura = null                # this PC's player's look, sent in the hello (NetLan sets it: a Dictionary, cleaned); null: none sent
+ var theirAura = null           # the other PC's, as its hello carried it: raw, never trusted (NetLan.peerAura cleans it); null: none came
++var assists = null             # the automatic helps this PC's player plays with, names (NetLan sets it before the first hello); null: not said
++var theirAssists = null        # the other PC's, raw, never trusted (NetLan.cleanAssists); null: none came
++var push = null                # "face" or "stick": how this PC's player pushes in a beam struggle (NetLan sets it); null: not said
++var theirPush = null           # the other PC's, raw (NetLan.cleanPush)
+ 
+ 
+ func _init(matchKey_: String, device_: Dictionary, opts_: Dictionary = {}) -> void:
+@@ -185,6 +192,10 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
+ 				return
+ 			if pk.has("aura"):
+ 				theirAura = pk.get("aura")   # a look, kept raw: NetLan cleans it; nothing below compares it
++			if pk.has("assists"):
++				theirAssists = pk.get("assists")
++			if pk.has("push"):
++				theirPush = pk.get("push")
+ 			if adopt.is_valid() and not adopted:   # the host's match first: this PC builds its own from it, then compares as below
+ 				var o = pk.get("offer", null)
+ 				var bad: String = NetOffer.check(o)
+@@ -272,6 +283,10 @@ func _hello() -> Dictionary:
+ 		h["offer"] = offer
+ 	if aura != null:
+ 		h["aura"] = aura
++	if assists != null:
++		h["assists"] = assists
++	if push != null:
++		h["push"] = push
+ 	h.merge(choice)
+ 	return h
+ 
+@@ -280,5 +295,8 @@ func _hello() -> Dictionary:
+ ## the data files and the computer's level the match runs at, so call this after newMatch: a setup with no aiLevel runs
+ ## at the level the process last held (DirAI.levelOf), and a peer left on another level is refused here.
+ static func keyOf(seed: int, ai: Dictionary, setup: Dictionary) -> String:
+-	var key: String = "%d|%s|%s" % [seed, JSON.stringify(ai, "", true), JSON.stringify(setup, "", true)]
++	var held: Dictionary = setup.duplicate()
++	held.erase("assists")   # these two are each PC's own, said in the hello and set on both before the first tick (NetLan)
++	held.erase("pushMode")
++	var key: String = "%d|%s|%s" % [seed, JSON.stringify(ai, "", true), JSON.stringify(held, "", true)]
+ 	return key if keyPlain else key + "|" + SimReplay.dataHash(setup)
+diff --git a/net/lan.gd b/net/lan.gd
+index d547221..9490a2b 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -97,6 +97,8 @@ var buildingFn: Callable        # () -> bool: the game is still building the mat
+ var openFn: Callable            # (host: bool, addr: String) -> NetTransport, null if it can't open: a check's in-memory link (lan_cards_check); none: ENet on the port
+ var mayPlayFn: Callable         # () -> bool: this PC shows the match with Reduce flashing on and locked (Legal RL-362; the game's, through NetLanLink).
+                                 # While false no match starts: the handshake holds (NetHandshake.blocked). None: no gate (the checks' other rows)
++var assistsFn: Callable         # (hub slot) -> Variant: the automatic helps this PC's player plays with, names (a Simple layout's auto burst and auto special), or null when it can't say (NetLanLink)
++var pushFn: Callable            # (hub slot) -> Variant: how this PC's player pushes in a beam struggle, "face" or "stick", or null when it can't say (NetLanLink)
+ static var rfBlind: bool = false   # tests only: the gate ignored (lan_check's control: a PC with Reduce flashing off must then start)
+ var _adoptPending: bool = false # the host's match is being built here (UI's join_building)
+ const LOST: String = "the link to the other PC was lost before the match began"   # the title's "Couldn't start: ..." (no code, no address: RL-338)
+@@ -401,6 +403,7 @@ func moments() -> Array:
+ ## What the session needs from here, set as it starts.
+ func setUp(sess: NetSession) -> void:
+ 	sess.keepFn = NetMoments.keep   # each tick's moments, as the tick finally ran (moments)
++	_setSettings()   # before the first tick, and before anything is saved
+ 	if quietBefore:
+ 		net.remotePaused = false   # (NetHost starts the session, then calls this) a pause heard before this match began was the other PC's card, or the last match on this link
+ 	sess.presentOut = keepOut
+@@ -573,6 +576,69 @@ func shareMatch(host: bool) -> void:
+ 		net.hs.offer = NetOffer.of(seed, ai(), gameHost.setup_used)
+ 	elif adoptOffers:
+ 		net.hs.adopt = adoptMatch
++	if host or not adoptOffers:
++		_saySettings()   # a joiner that adopts says its own once the host's match is built: its seat is picked then
++
++
++func _saySettings() -> void:
++	net.hs.assists = cleanAssists(assistsFn.call(hubSlot)) if assistsFn.is_valid() else null
++	net.hs.push = cleanPush(pushFn.call(hubSlot)) if pushFn.is_valid() else null
++
++
++static func cleanPush(v):
++	return v if v is String and (v == "face" or v == "stick") else null
++
++
++## The names as a setup holds them, once each and in SimAct's order; null for anything else (another PC's word is never taken as it comes).
++static func cleanAssists(v):
++	if not (v is Array) or (v as Array).size() > SimAct.ASSISTS.size():
++		return null
++	var out: Array = []
++	for name in SimAct.ASSISTS:
++		if (v as Array).has(name):
++			out.append(name)
++	return out if out.size() == (v as Array).size() else null
++
++
++## What each player's own PC says of them, set on both PCs from the two hellos. The match's setup held the HOST PC's idea of both seats, so a
++## joiner's Simple layout lost its auto burst and auto special, and a joiner who pushes with the buttons was left on the stick. Each of the two
++## changes nothing when either hello said none. 2v2's pushes are left as they were: its two fights share one list by place.
++func _setSettings() -> void:
++	var mine = cleanAssists(net.hs.assists)
++	var theirs = cleanAssists(net.hs.theirAssists)
++	var myWay = cleanPush(net.hs.push)
++	var theirWay = cleanPush(net.hs.theirPush)
++	var helps: bool = mine != null and theirs != null
++	var pushes: bool = myWay != null and theirWay != null and not two
++	if not helps and not pushes:
++		return
++	var S: SimState = gameHost.S
++	var su: Dictionary = (gameHost.setup_used as Dictionary).duplicate(true)
++	var mySlot: int = localSlot()
++	var theirSlot: int = int(SLOTS2[1 - local]) if two else 1 - local
++	if helps:
++		var all: Array = su.get("assists", [])
++		for side in [[mySlot, mine], [theirSlot, theirs]]:
++			var slot: int = side[0]
++			while all.size() <= slot:
++				all.append([])
++			all[slot] = side[1]
++			var bits: int = 0
++			for name in side[1]:
++				bits |= 1 << SimAct.ASSISTS.find(name)
++			var f = S.fighters[slot] if S.stage == null else bodyAt(S, slot)
++			f.act.assist = bits
++		su["assists"] = all
++	if pushes:
++		var ways: Array = ["stick", "stick"]
++		ways[mySlot] = myWay
++		ways[theirSlot] = theirWay
++		if ways.has("face"):
++			su["pushMode"] = ways
++		else:
++			su.erase("pushMode")   # both on the stick: the setup names none, as on one PC
++		DirBeam.pushModes = DirBeam.pushModesOf(su)
++	gameHost.setup_used = su
+ 
+ 
+ ## The friend's aura, as their hello carried it and made safe (UI's UiAura.clean: an unknown pattern is the fighter's own, an unknown colour the
+@@ -607,6 +673,7 @@ func adoptMatch(o: Dictionary) -> String:
+ 			gameHost.setup_used = su
+ 	net.hs.matchKey = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
+ 	net.hs.world = NetWorld.digest(gameHost.S)
++	_saySettings()
+ 	return ""
+ 
+ 
+@@ -619,6 +686,7 @@ func _adoptDone() -> void:
+ 		if net != null:
+ 			net.hs.matchKey = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
+ 			net.hs.world = NetWorld.digest(gameHost.S)
++			_saySettings()
+ 			net.hs.built()
+ 	if _rematchPending:
+ 		_rematchPending = false
+diff --git a/net/lan_link.gd b/net/lan_link.gd
+index 9195451..230906e 100644
+--- a/net/lan_link.gd
++++ b/net/lan_link.gd
+@@ -295,6 +295,12 @@ func _newLan() -> NetLan:
+ 			onState.call(s)
+ 	l.adoptFn = func(sd: int, ai: Dictionary, su: Dictionary) -> void:
+ 		_startReq = [sd, ai.duplicate(true), su.duplicate(true)]   # started on the next poll, outside the game's tick
++	l.assistsFn = func(slot: int) -> Variant:   # this PC's player's Simple layout helps, as the input hub reads the seat's device (SimInputHub.setup)
++		var hub = game.host.get("hub")
++		return hub.setup()["assists"][slot] if hub != null and slot >= 0 and slot < 2 else null
++	l.pushFn = func(slot: int) -> Variant:   # player one's choice (the one player on this PC), for the device their seat holds (SimInputHub.push_mode_of)
++		var hub = game.host.get("hub")
++		return hub.push_mode_of(0, str(hub.slot_device[slot])) if hub != null and hub.has_method("push_mode_of") and slot >= 0 and slot < 2 else null
+ 	l.buildingFn = func() -> bool: return not _startReq.is_empty() or _building
+ 	l.auraFn = func() -> Dictionary: return _myAura()
+ 	l.auraCleanFn = func(d) -> Dictionary: return UiAura.clean(d)   # whatever the friend sent, never trusted (NP-02)
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index 4342cd0..f6dfa52 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -308,6 +308,12 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
+ 			link = hostile
+ 		l.net = NetHost.new(link, st.S, k, key, NetDelay.device(1.0), l.pad)
+ 		l.adoptOffers = offerOn and k == 1
++		if opts.has("assists"):
++			var said = (opts.assists as Array)[k]   # what this PC's input hub would say for its player
++			l.assistsFn = func(_slot: int): return said
++		if opts.has("push"):
++			var way = (opts.push as Array)[k]
++			l.pushFn = func(_slot: int): return way
+ 		l.shareMatch(k == 0)
+ 		if opts.has("quietAgain") and k == 0:
+ 			l.sendAgain = false
+@@ -322,6 +328,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
+ 		var kk: int = k
+ 		l.net.configure = func(sess: NetSession) -> void:
+ 			l.setUp(sess)
++			if opts.has("struggle"):
++				for sf in l.gameHost.S.fighters:
++					sf.ki = 100.0   # enough for a signature each, on both PCs before the first tick
+ 			if not slots:
+ 				sess.slotOf = []
+ 			sess.followBodies = follow
+@@ -369,6 +378,12 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
+ 			th.lan = l
+ 			th.throws = (opts["throws"] as Array)[k]
+ 			p = th
++		if opts.has("struggle"):
++			var sg := Struggler.new()
++			sg.lan = l
++			sg.fireAt = int(opts.struggle)
++			sg.second = k == 1
++			p = sg
+ 		p.slot = k
+ 		p.mute = tradeAt >= 0 and k == 1
+ 		players.append(p)
+@@ -933,6 +948,119 @@ func _next(r: Dictionary, firstSeed: int = NetLan.SEED) -> Dictionary:
+ 		"agrees": run and a.seed == b.seed and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched > 0 and sb.checksMatched > 0 and a.fighters() == b.fighters()}
+ 
+ 
++## Each PC's player's automatic helps (a Simple layout's auto burst and auto special), from their own PC whatever the host's set-up said for the two seats.
++func _helpRows() -> void:
++	var simple: Array = ["autoBurst", "specialAuto"]
++	var held: Dictionary = {"v2": [true, true], "assists": [["autoBurst"], []], "intro": false}   # the host PC's idea of both seats
++	var offered: Dictionary = {"seed": 4242, "setup": held}
++	var keepT: int = ticks
++	ticks = 600
++	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": offered, "assists": [[], simple]})
++	ok(_helps(r, [[], simple]), "helps: the joiner's own are on their fighter on both PCs, and the host's are the host's own, whatever the offer said")
++	_close(r)
++	r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": offered, "assists": [null, simple]})
++	ok(_helps(r, [["autoBurst"], []]), "helps: with one PC saying none, both leave the set-up as it was")
++	_close(r)
++	var q := _choiceRun([["", ""], ["", ""]], -1, {"assists": [["specialAuto"], simple]})
++	ok(q.lans[0].rematches == 1 and q.lans[1].rematches == 1 and _helps(q, [["specialAuto"], simple]), "helps: and after Play again")
++	_close(q)
++	ticks = keepT
++
++
++## A beam answered by a beam, over the link, both with the right stick (the signature is the stick's beam): the host holds its beam to the top
++## and lets go, the joiner fires back in the window, and in the struggle the joiner presses X on each beat. With the joiner saying it pushes
++## with the buttons those presses count, on both PCs; the control, with nothing said, reads the stick, and they move nothing.
++class Struggler extends Player:
++	var lan: NetLan
++	var second: bool = false     # the joiner: it fires back, then presses X
++	var fireAt: int = 30         # the host: the tick it starts holding its beam
++	var hold: int = 0            # ... and how long it holds it
++	var answeredAt: int = -1     # the joiner: the tick its fire-back went
++	var lowest: float = 2.0      # the struggle's point as this PC last saw it, at its lowest: toward the second fighter
++	var start: float = -1.0      # ... and where it began
++	var way: String = ""         # how the director reads the second fighter's push here
++
++	func intent() -> SimIntent:
++		var i := SimIntent.new()
++		if lan.net == null or lan.net.session == null:
++			return i
++		var S: SimState = lan.gameHost.S
++		var f: int = lan.net.session.frame
++		var A = S.fighters[0]
++		var D = S.fighters[1]
++		if not second:
++			if f == fireAt:
++				hold = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2
++			var held: int = f - fireAt
++			if hold > 0 and held >= 0 and held <= hold:
++				i.rsStart = held == 0
++				i.rsHeld = held < hold
++				i.rsRelease = held == hold
++				i.rsAim = DirBeamSpace.sectorTo(S, A, D)
++				_toward(i, A, D)
++		elif answeredAt == f or (answeredAt < 0 and DirBeamPlay.windowOpen(S, D)):
++			answeredAt = f
++			i.rsStart = true
++			i.rsHeld = true
++			_toward(i, D, A)
++		if S.game.clash != null:
++			if start < 0.0:
++				start = float(S.game.clash.mid)
++			lowest = minf(lowest, float(S.game.clash.mid))
++			way = DirBeam.pushModeOf(S, D)
++			var rb = DirBeam._struggleBeat(S.dirS.ex) if second else null
++			if rb != null:
++				# the beat as the tick that reads this press will count it
++				var rel: int = int(round((S.dirS.ex.t - float(rb.args.bs.t0)) * DirData.TICKS_PER_SEC)) + 1 + lan.net.session.delay
++				var past: int = rel % int(DirBeam._bs().pulseTicks)
++				i.light = past == 0
++				i.lightHeld = past < 3
++		return i
++
++	func _toward(i: SimIntent, from, to) -> void:
++		i.rsMask = DirStick.RB
++		i.stanceMask = DirStick.RB
++		i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(from.x, to.x) >= 0.0 else SimStrikeRead.LEFT
++
++
++func _struggleRow() -> void:
++	var keepT: int = ticks
++	ticks = 420
++	var duel: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false}}
++	for said in [["stick", "face"], [null, null]]:
++		var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": duel, "push": said, "struggle": 30})
++		var with: bool = said[1] == "face"
++		var good: bool = true
++		for k in range(2):
++			var l: NetLan = r.lans[k]
++			var s: NetSession = l.net.session
++			var p: Struggler = r.players[k]
++			var moved: bool = p.start >= 0.0 and p.lowest < p.start - 0.01
++			good = good and s != null and s.desync.is_empty() and s.checksMatched > 0 and p.start >= 0.0 and p.way == ("face" if with else "stick") and moved == with
++			good = good and JSON.stringify(l.gameHost.setup_used.get("pushMode")) == (JSON.stringify(said) if with else "null")
++			print("  struggle, %s, PC %d: read as %s, the point from %.3f to %.3f at its lowest, set-up %s, checks %d" % ["buttons said" if with else "control", k, p.way, p.start, p.lowest, str(l.gameHost.setup_used.get("pushMode")), s.checksMatched if s != null else -1])
++		ok(good, "struggle: a joiner who pushes with the buttons can push, on both PCs" if with else "struggle, the control: with nothing said, the buttons move nothing")
++		_close(r)
++	ticks = keepT
++
++
++## Both PCs play, and check out, with want[slot]'s helps on each fighter and in the set-up their saved files hold.
++func _helps(r: Dictionary, want: Array) -> bool:
++	var good: bool = true
++	for k in range(2):
++		var l: NetLan = r.lans[k]
++		var s: NetSession = l.net.session
++		good = good and s != null and s.desync.is_empty() and s.checksMatched > 0 and JSON.stringify(l.gameHost.setup_used.get("assists")) == JSON.stringify(want)
++		for slot in range(2):
++			var bits: int = 0
++			for name in want[slot]:
++				bits |= 1 << SimAct.ASSISTS.find(name)
++			good = good and l.gameHost.S.fighters[slot].act.assist == bits
++		if not good:
++			print("  helps, PC %d: set-up %s, fighters %d and %d, checks %d" % [k, str(l.gameHost.setup_used.get("assists")), l.gameHost.S.fighters[0].act.assist, l.gameHost.S.fighters[1].act.assist, s.checksMatched if s != null else -1])
++	return good
++
++
+ ## Play again with a fighter pick and the same start (Orb, 26 December; docs/design/the-rematch.md).
+ func _freshRows() -> void:
+ 	var pa: String = "PROTAGONIST"
+@@ -2047,6 +2175,8 @@ func _init() -> void:
+ 	_discoveryRows()
+ 	_rematchRows()
+ 	_freshRows()
++	_helpRows()
++	_struggleRow()
+ 	_againRows()
+ 	_takenBackRows()
+ 	_duelRows()

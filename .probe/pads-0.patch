@@ -1,0 +1,33 @@
+diff --git a/net/tools/zz_pads_words.gd b/net/tools/zz_pads_words.gd
+new file mode 100644
+index 0000000..5894afa
+--- /dev/null
++++ b/net/tools/zz_pads_words.gd
+@@ -0,0 +1,27 @@
++extends "res://net/tools/two_games_check.gd"
++## Scratch: the pads cases with each seat's whole record printed (distinct packed words and the tick each began).
++
++var _shown: Dictionary = {}
++
++
++func _arrives(p, dev: int, x: float) -> bool:
++	if not _shown.has(p.name) or (dev == LATE and not _shown.has(p.name + "late")):
++		_shown[p.name] = true
++		if dev == LATE:
++			_shown[p.name + "late"] = true
++		var s: NetSession = sess(p)
++		for k in range(2):
++			var seen: Array = []
++			var last: int = -1
++			var changes: int = 0
++			for t in range(0, s.frame):
++				if not s.hasInput(k, t):
++					continue
++				var w: int = s.confirmedInput(k, t)
++				if w != last:
++					last = w
++					changes += 1
++					if seen.size() < 12:
++						seen.append("%d@%d" % [w, t])
++			say("RECORD %s before dev %d: seat %d of this PC's seat %d, to tick %d, %d changes: %s" % [p.name, dev, k, p.link.lan.hubSlot, s.frame, changes, " ".join(seen)])
++	return await super(p, dev, x)
