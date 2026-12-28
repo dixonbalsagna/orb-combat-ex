@@ -819,7 +819,6 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_lr = 0.0
 	_lr_v = 0.0
 	_lr_goal = 0.0
-	_lr_last = -100.0
 	_fr_t = -100.0
 	_tw_t = -1.0
 	_tw_slot = -1
@@ -5687,8 +5686,7 @@ func _lr_tick(S: SimState, seat: int, zo: float) -> void:
 				goal = maxf(goal, clampf(log(z * head / ((stand - CamParams.WB_EDGE) * vh)) - wider, 0.0, most))
 	if any:
 		_lr_goal = maxf(_lr_goal, goal)
-		_lr_last = time
-	elif seat < 0 or time - _lr_last >= launch_room_stay or (launch_room_next and S.fighters[S.horde.mark[seat]].state != "juggled"):
+	else:   # (staying out for the next launch was tried: fewer trips out, but the fighters small for a fifth of the time and more)
 		_lr_goal = 0.0
 	var w: float = CamParams.LR_IN if _lr_goal > _lr else CamParams.LR_BACK
 	_lr_v += (w * w * (_lr_goal - _lr) - 2.0 * w * _lr_v) * DT
@@ -6506,9 +6504,6 @@ var launch_room_wide: bool = false   # ... and finish-room's own 8 in 100 wider 
 var _lr: float = 0.0            # ... how much wider the picture is for it (log), its pace a second, and where it is going
 var _lr_v: float = 0.0
 var _lr_goal: float = 0.0
-var _lr_last: float = -100.0    # ... when it last had a body to keep
-var launch_room_stay: float = 0.0   # ... and how long it stays out for the next launch, s (0: not at all),
-var launch_room_next: bool = false  # ... only while the enemy in front of him is in the air to be sent
 var _fr: float = 0.0            # ... how far it is open, and when it last opened
 var _fr_t: float = -100.0
 var _fr_at: int = -1            # ... the last such blow's clock, and its body
