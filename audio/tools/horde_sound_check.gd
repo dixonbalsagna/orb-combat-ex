@@ -18,7 +18,7 @@ const CONTRACT: Array = [
 	["horde_over", ["cleared", "down", "time"]], ["horde_hold", ["go", "stop"]],
 	["horde_knock", ["light", "medium", "heavy"]], ["horde_guard", ["front"]],   # GD rulings-2026-12-20: the knock, and a bruiser's guard
 	["horde_break", ["light", "medium", "heavy"]], ["horde_juggle", ["1", "2", "3", "4", "5", "6"]], ["horde_bounce", ["land", "light", "medium", "heavy"]], ["horde_slam", [""]],   # section 2: the juggle
-	["horde_finish", ["up", "upAway", "across", "downAway", "into"]],   # section 2a: the finish that goes where it's aimed (sim/director/finish.gd)
+	["horde_finish", ["up", "upAway", "across", "downAway", "into", "past"]],   # section 2a: the finish that goes where it's aimed (sim/director/finish.gd)
 	["horde_charge", ["start", "release", "spoiled"]],   # section 5: a held charged strike
 	["horde_carry", ["2", "3", "4"]],   # Simulation's (sim/core/horde.gd carry), the text the place the body left
 ]
@@ -761,11 +761,11 @@ func _juggle(horde: bool) -> void:
 	ok(free.size() == 1 and hit_at_once and crash.size() == 1 and after == int(J.crater_ticks) and absf((crash[0].gain_db - free[0].gain_db) - float(J.crater_db)) < 0.01 and far.size() == 1 and absf(far[0].gain_db - free[0].gain_db) < 0.01, "a slam's hit sounds at once, its crater %d live ticks later (not while frozen), %+.0f dB; another crater is as it was" % [after, float(J.get("crater_db", 0.0))])
 	# the finish that goes where it's aimed (section 2a): the deep hit at the blow, by the way, and the body's own thud where it stops
 	var ways: Dictionary = {}
-	for row in [["up", "B"], ["upAway", "stick"], ["into", "B"], ["across", "B"], ["downAway", "stick"], ["cap", "cap"]]:
+	for row in [["up", "B"], ["upAway", "stick"], ["into", "B"], ["across", "B"], ["downAway", "stick"], ["past", "stick"], ["cap", "cap"]]:
 		ac.reset(41)
 		ways[row[0]] = _heard(ac, S, _event(S, v, "horde_finish", "up" if row[0] == "cap" else row[0], row[1]))
 	var one: bool = ways.values().all(func(a): return a.size() == 1 and a[0].sound == "horde.slam" and a[0].cls == "horde.finish")
-	ok(one and ways.across[0].pitch < ways.into[0].pitch and ways.into[0].pitch < ways.upAway[0].pitch and ways.upAway[0].pitch < ways.up[0].pitch and ways.up[0].pitch < ways.downAway[0].pitch and ways.cap[0].gain_db < ways.up[0].gain_db - 1.5 and int(ways.up[0].priority) < int(ac.horde.cfg.rear.priority), "an aimed finish is the slam's deep hit at the blow, five ways, lowest along the ground, smaller past the cap")
+	ok(one and ways.across[0].pitch < ways.into[0].pitch and ways.into[0].pitch < ways.upAway[0].pitch and ways.upAway[0].pitch < ways.up[0].pitch and ways.up[0].pitch < ways.downAway[0].pitch and ways.up[0].pitch < ways.past[0].pitch and ways.past[0].pitch < ways.downAway[0].pitch and ways.cap[0].gain_db < ways.up[0].gain_db - 1.5 and int(ways.up[0].priority) < int(ac.horde.cfg.rear.priority), "an aimed finish is the slam's deep hit at the blow, six ways (past: back over the striker, a little higher than up), lowest along the ground, smaller past the cap")
 	var ground: float = WorldTerrain.groundY(S, body.x)
 	var finish := func(air: bool) -> void:
 		ac.reset(41)
@@ -830,6 +830,8 @@ func _juggle_real() -> void:
 	var made: Dictionary = {"break": 0, "slam": 0, "finish": 0, "thud": 0, "catch": 0}
 	var unknown: Dictionary = {}
 	var slam_peak: float = -99.0
+	var by_way: Dictionary = {}     # the aimed finishes the sim said, by way
+	var ruleless: Dictionary = {}   # and those of them with no sound to make
 	for sd in [41, 42, 43, 44]:
 		var S := _match({"horde": true, "juggle": true, "assists": [[], []]}, true)
 		var ac := AudioCues.new(bank)
@@ -860,6 +862,10 @@ func _juggle_real() -> void:
 						slam_now = true
 					"horde_finish":
 						said.finish += 1   # (section 2a, its switch on: these pads' plain B is sent another way, so a slam may never come)
+						by_way[String(e.text)] = int(by_way.get(String(e.text), 0)) + 1
+						var fr: Dictionary = ac.horde.rule_for(k, String(e.text), String(e.source))
+						if fr.is_empty() or fr.has("silent"):
+							ruleless[String(e.text)] = int(ruleless.get(String(e.text), 0)) + 1
 					"horde_juggle":
 						caught.append(int(e.actor))
 					"juggle_land":
@@ -902,7 +908,7 @@ func _juggle_real() -> void:
 		SimCore.dispose(S)
 	print("     breaks %d, catches by a blow %d, slams %d, bounces %d, landings that lie %d, rebounds %d; the loudest slam tick peaks %.1f dB before the limiter" % [said["break"], said["catch"], said.slam, said.bounced, said.lay, said.rebound, slam_peak])
 	ok(said["break"] > 0 and said["catch"] > 0 and said.slam + said.finish > 0 and said.lay > 0 and unknown.is_empty(), "four matches reach a break, a catch, a slam or an aimed finish, and a landing, and every pack cue is in the data %s" % ", ".join(unknown.keys()))
-	ok(made["break"] == said["break"] and made.slam == said.slam and made.finish == said.finish and made.thud == said.thud and made["catch"] == said["catch"], "each is one sound: %d of %d breaks, %d of %d slams, %d of %d aimed finishes, %d of %d thuds, %d of %d catches raised" % [made["break"], said["break"], made.slam, said.slam, made.finish, said.finish, made.thud, said.thud, made["catch"], said["catch"]])
+	ok(made["break"] == said["break"] and made.slam == said.slam and made.finish == said.finish and made.thud == said.thud and made["catch"] == said["catch"], "each is one sound: %d of %d breaks, %d of %d slams, %d of %d aimed finishes, %d of %d thuds, %d of %d catches raised (finishes by way %s; with no sound %s)" % [made["break"], said["break"], made.slam, said.slam, made.finish, said.finish, made.thud, said.thud, made["catch"], said["catch"], str(by_way), str(ruleless)])
 
 
 # ---- charged strikes (GD rulings-2026-12-20 section 5; data/fight/horde.json charge): the hum, the level tick, the full tick, the spoil and the heavier blow.
@@ -2037,7 +2043,7 @@ func _targets() -> void:
 		["point", K + "|1|0", 1, "pointed from one enemy to another: the knock"],
 		["press", K + "|0|0", 0, "a press took a target from nobody: nothing of its own"], ["press", K + "|1|0", 1, "a press took the enemy on you (the target far): the knock"],
 		["fall", "|1|1", 0, "your own blow felled it, nobody left: the knock-out carries it"], ["fall", K + "|1|1", 0, "your own blow felled it, the next one taken: the knock-out carries it"],
-		["fall", K + "|1|0", 1, "someone else felled it: the knock"], ["fall", "|1|0", 1, "it left, nobody near: the knock"],
+		["fall", K + "|1|0", 1, "someone else felled it: the knock"], ["fall", "|1|0", 3, "someone else felled it or it left, nobody near: the knock, said as [target gone]"],
 		["hold", K + "|0|0", 1, "a held press took whom it turned you to face (hold to go): the knock"],
 		["leash", "|1|0", 2, "flown past the leash: a soft let-go"], ["escape", "|1|0", 0, "the escape has its own sound"],
 	]
@@ -2047,8 +2053,8 @@ func _targets() -> void:
 		var out: Array = _heard(ac, S, _event(S, 0, "horde_target", r[0], r[1]))
 		var want: int = int(r[2])
 		var good: bool = out.size() == (0 if want == 0 else 1)
-		if want == 1:
-			good = good and out[0].sound == "horde.target" and out[0].caption == "[new target]" and absf(out[0].gain_db + 10.0) < 2.0
+		if want == 1 or want == 3:
+			good = good and out[0].sound == "horde.target" and out[0].caption == ("[new target]" if want == 1 else "[target gone]") and out[0].cls == ("horde.target" if want == 1 else "horde.target.gone") and absf(out[0].gain_db + 10.0) < 2.0
 		if want == 2:
 			good = good and out[0].sound == "horde.letgo" and out[0].caption == "" and absf(out[0].gain_db + 15.0) < 2.0
 		ok(good, "%-6s %-12s %s (%s)" % [r[0], r[1], r[3], "silent" if out.is_empty() else "%s at %.1f dB" % [out[0].sound, out[0].gain_db]])
@@ -2064,6 +2070,19 @@ func _targets() -> void:
 	S.tick += 100
 	var none: Array = _heard(ac, S, _event(S, 0, "horde_target", "fall", "|1|0"))
 	ok(none.size() == 1 and absf(none[0].x - A.x) < 0.01, "with nobody left it is at the player's own place")
+	# every cue gets a small random spread of level and pitch (cues.json variation), drawn afresh, so two knocks never match to the decimal: off for this row, and put back
+	var spread: Dictionary = ac.cfg.variation
+	ac.cfg["variation"] = {"pitch": 0.0, "gain_db": 0.0}
+	ac.reset(41)
+	S.tick += 100
+	var gone: Array = _heard(ac, S, _event(S, 0, "horde_target", "fall", "|1|0"))
+	S.tick += 100
+	var taken: Array = _heard(ac, S, _event(S, 0, "horde_target", "fall", K + "|1|0"))
+	ac.cfg["variation"] = spread
+	var told: Array = []
+	for q in [gone, taken]:
+		told.append("nothing" if q.size() != 1 else "'%s' is %s at %.3f dB, pitch %.3f" % [q[0].caption, q[0].sound, q[0].gain_db, q[0].pitch])
+	ok(gone.size() == 1 and taken.size() == 1 and gone[0].sound == taken[0].sound and is_equal_approx(gone[0].gain_db, taken[0].gain_db) and is_equal_approx(gone[0].pitch, taken[0].pitch) and gone[0].caption == "[target gone]" and taken[0].caption == "[new target]", "the same knock, told apart by its words (spread of %.1f dB off): nobody taken, %s; somebody taken, %s" % [float(spread.gain_db), told[0], told[1]])
 
 	# how loud, how long, how low, against a landed light blow
 	var k: Dictionary = _loud("horde.target")

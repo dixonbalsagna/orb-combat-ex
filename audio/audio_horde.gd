@@ -543,6 +543,8 @@ func rule_for(kind: String, text: String, source: String) -> Dictionary:
 		var had: bool = f.size() > 1 and f[1] == "1"
 		var own: bool = f.size() > 2 and f[2] == "1"
 		var key: String = text + ("/had" if had else "/none") if (text == "point" or text == "press") else (text + ("/own" if own else "/other") if text == "fall" else text)
+		if key == "fall/other" and f[0] == "":
+			key = "fall/gone"   # nobody was taken: the same knock, said as the target gone and never as a new one
 		return R.get(key, {})
 	for key in [text + "/" + source, "*/" + source, text, "*"]:
 		if source == "" and (String(key).ends_with("/") or String(key) == "*/"):

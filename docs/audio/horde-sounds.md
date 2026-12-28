@@ -145,11 +145,11 @@ The step and its stop are the `juggle` block of `horde_cues.json`. Nothing here 
 
 ## The aimed finish (Game Design's rulings of 20 December, section 2a; only with `juggle.finish.enabled` on)
 
-The blow that ends a juggle goes where it is pointed. All five ways other than the spike get the spike's weight from the sounds the pack already has. The spike is as it was.
+The blow that ends a juggle goes where it is pointed. All six ways other than the spike (the sixth goes back past you) get the spike's weight from the sounds the pack already has. The spike is as it was.
 
 | Moment | Sound | Cue |
 | :--- | :--- | :--- |
-| The finishing blow | the fight's own hit and launch, and `horde.slam` under them: up 1.0, up and away 0.97, into a building 0.95, across 0.9, down and away 1.1. Past the cap or a shot, 2 dB under. Class `horde.finish`, 2 voices, no caption | `horde_finish` |
+| The finishing blow | the fight's own hit and launch, and `horde.slam` under them: up 1.0, up and away 0.97, into a building 0.95, across 0.9, down and away 1.1, back past you 1.05. Past the cap or a shot, 2 dB under. Class `horde.finish`, 2 voices, no caption | `horde_finish` |
 | It comes down and stops | `horde.fell`, low (0.85), a bruiser heavier. None if it is still in the air when the count ends it | `horde_fall` "down" |
 | It digs a hole | the crater's crash, 6 ticks behind the body, as after a slam | the crater |
 | It goes along the ground | the skid tear, from the first tick of the slide however slow | the slide |

@@ -21206,6 +21206,9 @@ func _horde_target_words_rules() -> void:
 	_ok(from_sim.is_empty() and from_knock == PackedStringArray(["New target"]) and off.is_empty(), "horde target words: the sim's target cue draws no line; Audio's knock draws New target with Captions on, and nothing with them off (%s | %s | %s)" % [str(from_sim), str(from_knock), str(off)])
 	var cap: String = UiData.t("caption.snd_horde_target")
 	_ok(cap == "New target" and not cap.to_lower().contains("kill") and not cap.to_lower().contains("death"), "horde target words: the caption is plain words")
+	# with nobody taken the knock comes as its own class: the same line's place, other words
+	var gone: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.target.gone", "horde.target"))
+	_ok(str(gone.get("word", "")) == "snd_horde_target_gone" and UiSoundCaptions.words(gone, "", 0) == "Target gone" and str(gone.get("id", "")) == str(rule.get("id", "?")) and int(gone.get("priority", -1)) == int(rule.get("priority", -2)) and UiSoundCaptions.words(rule, "", 0) == "New target", "horde target words: with nobody taken the line says Target gone, in the New target line's place")
 	hud.queue_free()
 	await process_frame
 	UiData.set_feature("minimal_hud", minimal_before)
