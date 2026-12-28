@@ -13,7 +13,7 @@
                   "blow": {"reachBh": 1.5, "windup": 18, "damage": 4, "flinchTicks": 10}, "guarded": {"reboundTicks": 4}},
     "speedster": {"fighter": "REFERENCE", "worth": 4, "speedMul": 1.0,
                   "blow": {"reachBh": 4.0, "windup": 12, "damage": 2, "flinchTicks": 8}, "guarded": {"reboundTicks": 4}},
-    "twoPlayers": {"toughMul": 1.5, "gapMul": 0.8}
+    "twoPlayers": {"toughMul": 1.5, "gapMul": 0.8, "damageByWaves": [2, 2, 1.35]}
   },
   "_pack": "the page's kinds in two grades: fodder, and the grunt as a bruiser or a speedster. fighter: a bench or roster id (the training fighter until Art's weak-fighter body). worth: toughness. speedMul: of flat-out flight, in the fight (slower than the player). blow.damage: before the ordinary hit's stance rule (the trial's ruled arm: 2, 4, 2). windup: never shortened by the level. flinchTicks: how long the flinch's picture plays; the sim gates nothing with it (the picture's number). twoPlayers: with both seats played and up, each body's toughness x toughMul and the lane gap x gapMul",
   "play": {
