@@ -210,6 +210,21 @@ The two made before the shared list, both 45 body heights in 1.6 s:
 
 Recipes and settings: pending/ground-breaks/tear-recipes.json. `node docs/audio/pending/ground-breaks/tear-source.js` remakes the throw clip and prints its numbers. The two older clips were made by that file as first committed.
 
+### A slide on the feet
+
+A knock back that leaves the body standing made no sound of its own: the long skid on the feet played only a run of small punches (its friction wear), and the short carried one nothing. It now has a sound, **off** (`audio/data/tear_cues.json`, `feet.enabled`), with its own switch: it needs neither the step list nor the trench.
+
+| Moment | Sound |
+|---|---|
+| The heels bite | one low piece: a slab's on stone and road, a clod on soil, mud and sand, a tick on ice |
+| While moving | a heel scrape, gritty and low: one loop for hard ground, one for soft |
+| Every 1.6 body heights | a clod or a torn piece (nothing on sand or ice) |
+| The stop of a fast one | one low thud |
+
+Sized by speed: louder and a little higher when fast, thinner as the body slows. Under 500 units a second nothing starts. At most two at once, and a player's own slide takes the place of a pack body's. Friction wear makes no punch while it is heard. Levels are first values; nobody has listened.
+
+The lying slide is the long tear above: it already covers any body, two at a time.
+
 ### Needed to build it
 
 - A small addition to the synth: a recipe marked as a **loop** (rendered flat and folded onto itself).

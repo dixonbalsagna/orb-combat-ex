@@ -307,8 +307,148 @@ func _run() -> void:
 	cm.tear.reset()
 	var off: Array = slide(S, cm, 4600.0, false).got
 	ok(off.is_empty() and not cm.tear.covers(S.fighters[0].x), "switched off, no cue and nothing stands down")
+	feet_rows(S, cm)
 	SimCore.dispose(S)
 	_end()
+
+
+# where a sound sits by ear: the energy at 48 pitches from 40 Hz to 8 kHz, weighted as tone_check weighs it
+func centroid(id: String) -> float:
+	var T = load("res://audio/tools/tone_check.gd")
+	var buf: PackedFloat32Array = bank.buffer(id, 0)
+	var rate: float = float(bank.rate_of(id))
+	var n: int = mini(buf.size(), 12000)
+	var tot: float = 0.0
+	var sum: float = 0.0
+	for k in range(48):
+		var f: float = 40.0 * pow(200.0, float(k) / 47.0)
+		var co: float = 2.0 * cos(TAU * f / rate)
+		var a: float = 0.0
+		var b: float = 0.0
+		for i in range(n):
+			var v: float = buf[i] + co * a - b
+			b = a
+			a = v
+		var p: float = (a * a + b * b - co * a * b) * float(T.heard(f)) * f      # times f: the pitches are spaced by ratio
+		tot += p
+		sum += p * f
+	return sum / maxf(tot, 1e-12)
+
+
+func _feet_sounds(got: Array) -> Array:
+	return got.filter(func(g): return String(g.cue.stop_group).begins_with("feet.") or String(g.cue.cls).begins_with("tear.feet."))
+
+
+func feet_rows(S: SimState, cm: AudioCues) -> void:
+	print("6. a slide on the feet")
+	var f = S.fighters[0]
+	var unknown: Array = []
+	for fam in bank.tear.feet.ground:
+		for key in ["bed", "bite", "piece", "heap"]:
+			var id: String = String(bank.tear.feet.ground[fam][key])
+			if id != "" and not bank.tear.sounds.has(id):
+				unknown.append(id)
+	ok(unknown.is_empty() and bank.tear.looks.values().all(func(v): return bank.tear.feet.ground.has(v)), "every ground has its sounds %s" % str(unknown))
+	cm.tear.cfg["enabled"] = false      # its switch stands alone
+	cm.tear.cfg.feet["enabled"] = true
+	cm.reset(7)
+	cm.tear.force = "soil"
+	var fast: Array = slide(S, cm, 1450.0, true).got
+	cm.tear.reset()
+	var slow: Array = slide(S, cm, 700.0, true).got
+	cm.tear.reset()
+	var beds: Array = _sounds(fast, "tear.bed.feet.soft")
+	var loops: Array = beds.filter(func(g): return g.cue.loop)
+	var pieces: Array = _sounds(fast, "tear.piece.")
+	var heaps: Array = _sounds(fast, "tear.heap.")
+	var stops: Array = fast.filter(func(g): return String(g.cue.stop_group).begins_with("feet."))
+	ok(loops.size() == 1 and int(loops[0].n) == 1 and stops.size() == 1, "the scrape starts on the first tick and stops once (%d loop, %d stop)" % [loops.size(), stops.size()])
+	ok(pieces.size() >= 2 and int(pieces[0].n) == 1, "the heels bite on the first tick, and earth comes up along the way (%d pieces)" % pieces.size())
+	ok(heaps.size() == 1 and not stops.is_empty() and int(heaps[0].n) == int(stops[0].n), "a fast one ends in one thud, on the tick the scrape stops")
+	ok(_sounds(slow, "tear.heap.").is_empty(), "a slow one ends in no thud")
+	var f_up: Array = beds.filter(func(g): return g.cue.update)
+	var s_up: Array = _sounds(slow, "tear.bed.feet.soft").filter(func(g): return g.cue.update)
+	var sized: bool = f_up.size() > 1 and s_up.size() > 0
+	ok(sized and f_up[0].cue.gain_db > s_up[0].cue.gain_db + 2.0 and f_up[0].cue.pitch > s_up[0].cue.pitch, "sized by speed: %s" % ("%.1f dB x%.2f at 1450, %.1f dB x%.2f at 700" % [f_up[0].cue.gain_db, f_up[0].cue.pitch, s_up[0].cue.gain_db, s_up[0].cue.pitch] if sized else "no updates"))
+	ok(sized and f_up.back().cue.gain_db < f_up[0].cue.gain_db - 5.0, "it dies away as the body slows")
+	cm.tear.force = "sand"
+	var sand: Array = slide(S, cm, 1450.0, true).got
+	cm.tear.reset()
+	ok(_sounds(sand, "tear.piece.").size() == 1, "on sand, the bite and the scrape only (%d piece(s))" % _sounds(sand, "tear.piece.").size())
+	cm.tear.force = "paving"
+	var road: Array = slide(S, cm, 1450.0, true).got
+	cm.tear.reset()
+	ok(_sounds(road, "tear.bed.feet.hard").size() > 0 and _sounds(road, "tear.bed.feet.soft").is_empty(), "a road scrapes hard")
+	var crawl: Array = slide(S, cm, 450.0, true).got
+	cm.tear.reset()
+	ok(_feet_sounds(crawl).is_empty(), "under the least speed, nothing")
+	ok(_feet_sounds(slide(S, cm, 1450.0, false).got).is_empty(), "a lying slide is not this sound")
+	cm.tear.reset()
+
+	# the knock back the director carries: no slide, the body moved by a rush
+	cm.tear.force = "soil"
+	for row in [["slideShort", 280.0, true], ["bump", 280.0, true], ["slideShort", 90.0, false], ["drift", 280.0, false]]:
+		cm.tear.reset()
+		S.out.fx.clear()
+		S.tick += 1
+		f.slide = 0.0
+		f.slideFeet = false
+		f.vx = 0.0
+		f.state = "free"
+		f.y = WorldTerrain.groundY(S, f.x)
+		var R := SimState.Rush.new()
+		R.end = float(S.tick + 20) / 60.0
+		f.rush = R
+		SimFx.knockback(S, f, S.fighters[1], String(row[0]), float(row[1]), S.tick + 20)
+		var evs: Array = S.out.fx.duplicate()
+		var got: Array = []
+		for n in range(1, 30):
+			if n <= 20:
+				f.x = SimWrap.wrap(f.x + float(row[1]) / 20.0)
+				f.y = WorldTerrain.groundY(S, f.x)
+			else:
+				f.rush = null
+			var out: Array = []
+			cm.tear.consume(S, evs, out)
+			evs = []
+			S.tick += 1
+			for c in out:
+				got.append({"n": n, "cue": c})
+		f.rush = null
+		var heard: bool = not _sounds(got, "tear.bed.feet.").is_empty()
+		var ended: bool = got.any(func(g): return String(g.cue.stop_group).begins_with("feet.") and int(g.n) == 21)
+		ok(heard == row[2] and ended == row[2] and cm.tear._feet.is_empty() and cm.tear._knocks.is_empty(), "a carried %s of %d units: %s" % [row[0], int(row[1]), "scrapes, and stops when the carry does" if row[2] else "nothing"])
+
+	# the slide's own wear is no blow while the feet are heard
+	for on in [true, false]:
+		cm.tear.cfg.feet["enabled"] = on
+		cm.reset(5)
+		f.slideFeet = true
+		f.slide = 1200.0
+		f.vx = 1200.0
+		f.state = "launched"
+		f.y = WorldTerrain.groundY(S, f.x)
+		S.tick += 1
+		cm.tear.consume(S, [], [])
+		S.tick += 8
+		S.out.fx.clear()
+		SimFx.damage(S, f, S.fighters[1], 3.2, "", "impact", "", false)
+		var heard_hits: int = cm.consume(S, S.out.fx.duplicate()).filter(func(c): return String(c.sound).begins_with("impact.")).size()
+		ok(heard_hits == (0 if on else 1), "a skid's friction wear with the feet's sound %s: %d hit(s)" % ["on" if on else "off", heard_hits])
+	S.out.fx.clear()
+	f.slide = 0.0
+	f.slideFeet = false
+	cm.tear.cfg.feet["enabled"] = false
+	cm.tear.reset()
+	ok(_feet_sounds(slide(S, cm, 1450.0, true).got).is_empty(), "switched off, a slide on the feet is silent")
+	f.slideFeet = false
+
+	var lying: float = 0.0
+	for id in ["tear.bed.rock", "tear.bed.soft", "tear.bed.wet"]:
+		lying = maxf(lying, centroid(id))
+	for id in ["tear.bed.feet.hard", "tear.bed.feet.soft"]:
+		var c: float = centroid(id)
+		ok(c <= lying * 1.25, "%s sits low: %.0f Hz by ear (the lying slide's brightest loop is %.0f)" % [id, c, lying])
 
 
 func _end() -> void:

@@ -270,7 +270,7 @@ func extra_ids() -> Array:
 			if String(k) == "horde.half" and not bool(load_json(HORDE_DATA_PATH).get("blow", {}).get("flurry", {}).get("enabled", false)):      # only with the flurry on (horde.json blow.flurry)
 				continue
 			out.append(String(k))
-	if bool(tear.get("enabled", false)) and FileAccess.file_exists(AudioTear.STEPS):      # only with the tear on and VFX's step list in the build
+	if (bool(tear.get("enabled", false)) and FileAccess.file_exists(AudioTear.STEPS)) or bool(tear.get("feet", {}).get("enabled", false)):      # the tear (needs VFX's step list) or a slide on the feet
 		for k in tear.get("sounds", {}):
 			out.append(String(k))
 	return out

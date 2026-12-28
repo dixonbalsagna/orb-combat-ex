@@ -912,6 +912,15 @@
       "needs": ["trench"]
     },
     {
+      "id": "slide_feet_sound",
+      "what": "A knock back that leaves you on your feet is heard: your heels bite, scrape and throw up earth, louder the faster you go, and a hard one ends in a low thud.",
+      "owner": "Audio (docs/audio/ground-breaks.md)",
+      "file": "audio/data/tear_cues.json",
+      "path": ["feet", "enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "plough_debris",
       "what": "A thrown body ploughs: earth breaks at its front and is thrown all round it until it stops.",
       "owner": "VFX (docs/vfx/pending/plough-debris)",
