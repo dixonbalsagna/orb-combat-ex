@@ -669,6 +669,7 @@ static func compareRun(got: Dictionary, want: Dictionary, label: String) -> Stri
 ## The planet's golden keys (World's windows 0 and 1, c6980e25; docs/world/planet-window2.md, shifting-arena-design.md):
 ## World's slice hashes, the tick-0 gameplay hash of planet matches (the Whole ring and the Half), and one AI match.
 const PLANET_SLICES: Array = [[7, 3], [7, 9], [11, 2]]
+# planet-gen: old on purpose. These three take the data's generation (climate.json, 2), which their recorded keys hold; players' generation 3 is PLANET_MATCH's.
 const PLANET_TICK0: Array = [["7/3", {"planet": 7, "touch": 3}], ["11/2", {"planet": 11, "touch": 2}], ["7/3/half", {"planet": 7, "touch": 3, "arena": {"cols": 2400}}]]
 ## The world the game starts on and Orb played: planet 7, touch 3, generation 3 (GW1b; it played the data's generation before).
 ## Seed 4 (golden window 2, 2026-11-30) has its first crater at step 445 and its first slide at 547 under the golden's own

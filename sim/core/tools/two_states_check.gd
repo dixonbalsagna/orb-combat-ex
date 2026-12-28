@@ -31,9 +31,11 @@ extends SceneTree
 
 const SETUPS: Dictionary = {   # rollback_check.gd's
 	"default": {},
-	"planet": {"planet": 7, "touch": 3},
-	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},
-	"turn": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # calm, with a turn decided at tick TURN_AT
+	"planet": {"planet": 7, "touch": 3},   # planet-gen: the data's generation (2) on purpose; planet3 is players'
+	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # planet-gen: the data's generation (2) on purpose; calm3 is players'
+	"turn": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # planet-gen: the calm turn is on generation 2's rings only (calm, with a turn decided at tick TURN_AT)
+	"planet3": {"planet": 7, "touch": 3, "planetGen": 3},   # players' generation: a field world, so swings are asked
+	"calm3": {"planet": 7, "touch": 3, "planetGen": 3, "arena": {"cols": 2400}},   # ... on a half ring. No "turn3": generation 3 swings and has no calm turn
 	"field": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false},   # a field world, with a swing asked every SWING_EVERY ticks
 	"power": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": false},   # one energy model (sim/core/power.gd) off: it is on in the data since sprint A1, so every other setup has it
 	"travel": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.25},   # ... with the page's slider at x1.25 along the line
@@ -63,7 +65,7 @@ var sabotage: String = ""   # the negative control's current break, a key of BRE
 func _init() -> void:
 	var seeds: Array = [1, 2]
 	var ticks: int = 600
-	var setups: Array = ["default", "planet", "calm", "turn", "field", "fights"]
+	var setups: Array = ["default", "planet", "calm", "turn", "planet3", "calm3", "field", "fights"]
 	var negative: bool = false
 	for a in OS.get_cmdline_user_args():
 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
