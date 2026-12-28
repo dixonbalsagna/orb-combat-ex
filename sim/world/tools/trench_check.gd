@@ -405,7 +405,7 @@ func _plow() -> void:
 	for t in [2.0, 4.0]:
 		var res: Array = []
 		for arm in ["as laid", "seam", "turned", "air", "air, no hole"]:
-			var H := _entry(7, false)
+			var H := _entry(on, false)
 			H.fighters[0].tier = t
 			var x: float = level
 			var way: float = 1.0
@@ -416,10 +416,11 @@ func _plow() -> void:
 			if arm == "turned":   # a second crater along the old line, which the turn carries off it: the strip's list still has it on
 				WorldCrater.dig(H, SimWrap.wrap(at + way * 1500.0), E, H.fighters[0], "impact")
 			var fr = H.frame
-			if arm == "seam":   # the same planet points, strip x counted from the hole
-				SimField.begin(H, fr.seed, [fr.px, fr.py, fr.pz], [fr.tx, fr.ty, fr.tz], SimWrap.wrap(fr.x0 - at))
-				x = SimWrap.wrap(x - at)
-				at = 0.0
+			if arm == "seam":   # the same planet points, strip x counted from the hole: moved by whole columns, so the ground is read at the same places as laid
+				var by_: float = floorf(at / SimConst.COL) * SimConst.COL
+				SimField.begin(H, fr.seed, [fr.px, fr.py, fr.pz], [fr.tx, fr.ty, fr.tz], SimWrap.wrap(fr.x0 - by_))
+				x = SimWrap.wrap(x - by_)
+				at = SimWrap.wrap(at - by_)
 			elif arm == "turned":   # the line turned 20 degrees about the hole
 				var a: float = SimWrap.sdx(fr.x0, at) / SimField.R
 				var q := Vector3(fr.px, fr.py, fr.pz) * cos(a) + Vector3(fr.tx, fr.ty, fr.tz) * sin(a)
@@ -435,6 +436,7 @@ func _plow() -> void:
 			"tier %.0f: with the ring turned since the hole was dug it still goes through and isn't thrown up: slid %.0f bh, trench %.0f, rose %.1f bh after leaving the ground" % [t, res[2].len, res[2].trench, res[2].rise])
 		ok(res[3].len > 10.0 and res[3].trench >= 0.8 * res[4].trench and res[3].rise <= maxf(1.0, res[4].rise + 0.5) and not (res[3].how == "wall" and res[3].v > 900.0),
 			"tier %.0f: let go in the air over the hole it does as over flat ground: slid %.0f and %.0f bh, trench %.0f and %.0f, rose %.1f and %.1f bh" % [t, res[3].len, res[4].len, res[3].trench, res[4].trench, res[3].rise, res[4].rise])
+		print("  note: tier %.0f, turned: ended '%s' at speed %.0f" % [t, str(res[2].how), res[2].v])
 		for k in [0, 2, 3]:
 			print("  note: tier %.0f, %s: under the drawn ground %.2f bh at the most, for %d ticks" % [t, ["as laid", "seam", "turned", "air"][k], res[k].under, res[k].underT])
 

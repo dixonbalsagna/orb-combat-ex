@@ -30,16 +30,116 @@ func _tower(S: SimState, k: int = 0, gap: float = 3000.0):   # the k-th tower of
 	for b in S.buildings:
 		if b.floors >= 9 and b.floors <= 15 and int(b.row) == 1:
 			var why: String = F.approachFits(S, b, gap)
-			if why != "":
+			if why != "" and not why.begins_with("another building"):   # (it reads the ground and the sea first: houses alone leave the tower usable, _clearRun)
 				miss = why
 				continue
 			fits += 1
 			if seen == k:
+				_clearRun(S, b, gap)
 				return b
 			seen += 1
 	if k == 0 and fits == 0:
 		print("      no tower with a clear level approach of %.0f units on this planet (the last looked at: %s)" % [gap, miss])
 	return null
+
+
+var _on: int = -1   # the planet the slams are staged on: the pool's first with a tower on level ground (-1: the match's own default)
+
+
+func _setup() -> Dictionary:
+	var d: Dictionary = {"intro": false, "horde": false}
+	if _on >= 0:
+		d.merge({"planet": _on, "touch": 3, "planetGen": 3})
+	return d
+
+
+func _findPlanet() -> void:
+	var F = load("res://sim/world/tools/find_ground.gd")
+	for planet in [7, 4, 5, 9, 3, 11]:
+		_on = planet
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 1, {}, _setup())
+		var fit: int = 0
+		for b in S.buildings:
+			if b.floors >= 9 and b.floors <= 15 and int(b.row) == 1:
+				var why: String = F.approachFits(S, b, 3000.0)
+				if why == "" or why.begins_with("another building"):
+					fit += 1
+		SimCore.dispose(S)
+		print("      planet %d: %d tower(s) of 9 to 15 floors with level ground for 3,000 before them" % [planet, fit])
+		if fit >= 1:
+			return
+	_on = -1
+
+
+## The check's own world only: the other front-row houses in the run-up are taken out, so the slam meets the tower first. On these planets' towns one nearly always
+## stands before it (_withHouses prints what that does).
+func _clearRun(S: SimState, tw, gap: float) -> void:
+	for o in S.buildings:
+		if o != tw and o.alive and o.row == tw.row:
+			var back: float = SimWrap.sdx(float(o.x), float(tw.x))
+			if back > 0.0 and back < gap + 0.5 * float(o.w):
+				o.alive = false
+
+
+## Not judged, only printed: one place a planet with the houses standing, at the shipped launch travel. What the body does on the way to the tower.
+func _withHouses() -> void:
+	WorldPlan.overlapAllowed = false
+	WorldPin.launchTravelShipped()
+	WorldPin.shipped(true)
+	print("--- with the houses standing (not judged): a tier 2 slam from 2250 before a tower")
+	var F = load("res://sim/world/tools/find_ground.gd")
+	for planet in [7, 4, 5, 9]:
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": 3, "planetGen": 3})
+		var A = S.fighters[1]
+		var D = S.fighters[0]
+		A.tier = 2.0
+		D.hp = 1.0e9
+		A.hp = 1.0e9
+		var tw = null
+		var plan = null
+		for b in S.buildings:
+			if not (b.alive and b.floors >= 9 and b.floors <= 15 and int(b.row) == 1):
+				continue
+			var why: String = F.approachFits(S, b, 2250.0)
+			if why != "" and not why.begins_with("another building"):
+				continue
+			D.x = SimWrap.wrap(b.x - 2250.0)
+			D.y = WorldTerrain.groundY(S, D.x) + 100.0
+			plan = WorldBrunt.aim(S, A, D, b, 2000.0, 1.0 + A.ld.launch, false)
+			if plan != null:
+				tw = b
+				break
+		if tw == null:
+			print("      planet %d: no tower with level ground before it takes an aimed send" % planet)
+			SimCore.dispose(S)
+			continue
+		var way: Array = []
+		var was: Array = []
+		for o in S.buildings:
+			if o != tw and o.alive and o.row == tw.row:
+				var back: float = SimWrap.sdx(float(o.x), float(tw.x))
+				if back > 0.0 and back < 2250.0 + 0.5 * float(o.w):
+					way.append(o)
+					was.append(float(o.hp))
+		var towerHp: float = float(tw.hp)
+		var towerWear: float = float(tw.wear)
+		DirLaunch.doLaunch(S, A, D, plan, 2000.0)
+		var at_: int = -1
+		for g in range(900):
+			SimCore.step(S, null)
+			if at_ < 0 and (float(tw.hp) < towerHp or float(tw.wear) > towerWear or not tw.alive):
+				at_ = g + 1
+			if D.state != "launched" and g > 10:
+				break
+		var through: int = 0
+		for i in range(way.size()):
+			if not way[i].alive or float(way[i].hp) < float(was[i]):
+				through += 1
+		print("      planet %d: %d house(s) in the run-up, %d of them struck; the tower %s; he ends %.0f units %s the tower's middle, %s" % [planet, way.size(), through, ("struck after %.2f s" % (float(at_) / 60.0)) if at_ >= 0 else "never struck", absf(SimWrap.sdx(D.x, tw.x)), "short of" if SimWrap.sdx(D.x, tw.x) > 0.0 else "past", D.state])
+		SimCore.dispose(S)
+	WorldPin.launchTravelOld()
 
 
 ## One slam at a tower, then 150 ticks: [freeze seconds at the hit, peak distance off the face while he is stunned, ticks until his depth is within 20 of the line, hash], or [] when it was not a wall.
@@ -53,7 +153,7 @@ func _slam(seed: int, tier: float, gap: float = 3000.0) -> Array:
 
 func _slamAt(seed: int, tier: float, gap: float, k: int) -> Array:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {}, {"intro": false, "horde": false})
+	SimCore.newMatch(S, seed, {}, _setup())
 	S.out.fx.clear()
 	var A = S.fighters[1]
 	var D = S.fighters[0]
@@ -116,7 +216,7 @@ func _repeats(marks: int) -> int:
 	for sd in range(1, 13):
 		for tier in [1.0, 2.0]:
 			var S := SimCore.createSim()
-			SimCore.newMatch(S, sd, {}, {"intro": false, "horde": false})
+			SimCore.newMatch(S, sd, {}, _setup())
 			S.out.fx.clear()
 			WorldBrunt.cfg().heldMul = 2.0 if S.powerOn else 1.0   # Game Design's held hit (buildings.md section 9): with the model on, twice E over the mass
 			var tw = _tower(S)
@@ -168,6 +268,7 @@ func _run(model: bool) -> void:
 	WorldPin.launchTravelOld()   # GW1b: the staged send at a tower 3,000 units away was written for the launch travel 2.0 (now 1.5): memory only
 	WorldPlan.overlapAllowed = true   # these two passes' staged tower (the first of 9 to 15 floors in a block row) and what its rows were measured on are the placing before no two buildings could stand in one another; the slam is what is tested, not the town (the shipped pass below runs on the town as it stands)
 	WorldPin.shipped(model)   # GW1a: run twice, with the energy model and the dash off (the path main shipped before the data went on) and on (Orb's real path); docs/world/pins-and-the-model.md
+	_findPlanet()   # under this section's own town layout (overlapAllowed changes which towers stand)
 	print("--- the energy model and the dash %s" % ("ON (the energy model and the dash on, the staging at launch travel 2.0)" if model else "OFF (main before GW1a)"))
 	var c: Dictionary = WorldBrunt.cfg()
 	ok(WorldBrunt.dataErrors().is_empty(), "brunt.json loads clean (%s)" % str(WorldBrunt.dataErrors()))
@@ -233,6 +334,7 @@ func _shipped() -> void:
 	WorldPlan.overlapAllowed = false
 	WorldPin.launchTravelShipped()
 	WorldPin.shipped(true)
+	_findPlanet()
 	print("--- at the shipped launch travel %.1f (the energy model and the dash on, staged 2,250 from the tower)" % SimPower.launchTravel)
 	_setv(false)
 	var n: int = 0
@@ -258,8 +360,11 @@ func _shipped() -> void:
 
 func _init() -> void:
 	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
+	print("the wall slams stage on a tower with level ground before it; the other front-row houses in that run-up are taken out of this check's own world (the houses standing: the last lines, not judged)")
+	print("      with the houses standing, the longest dry clear run-up to a 9 to 15 floor front-row tower (units, planets 7, 4, 5, 9; measured 28 December): today's planets 750, 450, 450, 2250; the new planets 750, 375, 2250, 1275; none reaches the 3000 these slams take")
 	_run(false)
 	_run(true)
 	_shipped()
+	_withHouses()
 	print("WALLHOLD: %d check(s) failed" % fails)
 	end_check(0 if fails == 0 else 1)

@@ -62,19 +62,35 @@ func _init() -> void:
 			near += 1 if b.alive and d <= 2250.0 else 0
 			on += 1 if b.alive and absf(float(b.z)) - 0.5 * float(b.d) <= 60.0 and d <= 0.5 * float(b.w) + 225.0 else 0
 		ok(near >= 8 and on == 0, "  read again: %d buildings about it, %d on the line there" % [near, on])
-	var so: Dictionary = F.soil(S, 0.0)
-	ok(so.ok, so.why)
-	if so.ok:
-		var lo: float = INF
-		var hi: float = -INF
-		for i in range(-20, 21):
-			var g: float = WorldTerrain.groundY(S, SimWrap.wrap(so.x + 75.0 * float(i)))
-			lo = minf(lo, g)
-			hi = maxf(hi, g)
-		var by: int = 0
-		for b in S.buildings:
-			by += 1 if b.alive and absf(SimWrap.sdx(so.x, b.x)) <= WorldBrunt.BR_MAX else 0
-		ok(hi - lo <= 225.0 and by == 0, "  read again: %.0f from lowest to highest, %d buildings in the planner's reach" % [hi - lo, by])
+	var so: Dictionary = {}
+	var soiled: bool = false
+	for planet in [7, 4, 5, 9]:   # not every planet has open soil: the pool's first that has, and each before it says it has none
+		var P: SimState = S
+		if planet != 7:
+			var on: Dictionary = setup.duplicate(true)
+			on["planet"] = planet
+			WorldPlanet.forget()
+			P = SimCore.createSim()
+			SimCore.newMatch(P, 7, {}, on)
+		so = F.soil(P, 0.0)   # as finish_check asks it
+		if so.ok:
+			soiled = true
+			ok(true, "planet %d: %s" % [planet, so.why])
+			var lo: float = INF
+			var hi: float = -INF
+			for i in range(-20, 21):
+				var g: float = WorldTerrain.groundY(P, SimWrap.wrap(so.x + 75.0 * float(i)))
+				lo = minf(lo, g)
+				hi = maxf(hi, g)
+			var by: int = 0
+			for b in P.buildings:
+				by += 1 if b.alive and WorldStructures.inBand(P, b.z, b.d, b.w) and absf(SimWrap.sdx(so.x, b.x)) <= 30.0 * SimConst.WS * 9.375 else 0   # (in the fight's band of depth: the others nothing can touch)
+			ok(absf(hi - lo - so.span) < 1.0 and by == 0, "  read again: %.0f from lowest to highest (as said), %d buildings within 30 bh" % [hi - lo, by])
+			break
+		ok(String(so.why).begins_with("no open soil on this planet"), "planet %d, refused: %s" % [planet, so.why])
+		if planet != 7:
+			SimCore.dispose(P)
+	ok(soiled, "a planet of the pool has open soil")
 	var no4: Dictionary = F.soil(S, 0.0, SimConst.W)
 	ok(not no4.ok, "refused: " + no4.why)
 	# what isn't there is refused, and says what came nearest

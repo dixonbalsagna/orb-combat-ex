@@ -23,7 +23,7 @@ func pick(S: SimState, kind: String, which: String):
 	var best = null
 	var arr: Array = []
 	for b in S.buildings:
-		if WorldStructures.dz(b) <= WorldStructures.Z_REACH and b.kind == kind and b.alive and WorldWater.surfaceAt(S, b.x - b.w * 0.5 - 200.0) < WorldStructures.baseY(S, b) and absf(WorldTerrain.groundY(S, b.x - b.w * 0.5 - 200.0) - WorldStructures.baseY(S, b)) < 15.0 and absf(WorldTerrain.groundY(S, b.x - b.w * 0.5 - 100.0) - WorldStructures.baseY(S, b)) < 15.0:
+		if WorldStructures.dz(b) <= WorldStructures.Z_REACH and WorldStructures.inBand(S, b.z, b.d, b.w) and b.kind == kind and b.alive and WorldWater.surfaceAt(S, b.x - b.w * 0.5 - 200.0) < WorldStructures.baseY(S, b) and absf(WorldTerrain.groundY(S, b.x - b.w * 0.5 - 200.0) - WorldStructures.baseY(S, b)) < 15.0 and absf(WorldTerrain.groundY(S, b.x - b.w * 0.5 - 100.0) - WorldStructures.baseY(S, b)) < 15.0:
 			arr.append(b)
 	arr.sort_custom(func(a, c): return a.maxhp < c.maxhp)
 	if arr.is_empty():
@@ -103,7 +103,14 @@ func _init() -> void:
 	var bb = pick(S2, "house", "")
 	var c1: String = shoot(S2, bb, "charged", WorldStructures.baseY(S2, bb) + bb.h + 400.0, 1)
 	ok(bb.hp == bb.maxhp, "a charged shot flying over a house's roof does nothing to it")
+	var was: Array = []
+	for q in S2.buildings:
+		was.append(sig(q) if q.alive else -1.0)
 	var c2: String = shoot(S2, bb, "charged", WorldStructures.baseY(S2, bb) + bb.h * 0.4, 1)
+	for i in range(S2.buildings.size()):
+		var q = S2.buildings[i]
+		if (sig(q) if q.alive else -1.0) != was[i]:
+			print("  (the wall shot changed building %d (%s; aimed at %s): %.0f along from the aimed one, %.0f in depth from the line)" % [i, q.kind, str(q == bb), SimWrap.sdx(bb.x, q.x), q.z])
 	print("  (the wall shot's house: square %s, %.0f in depth from the line, %.0f deep; the shot ended '%s')" % [str(SimBox.square(bb)), bb.z, 2.0 * SimBox.halfZ(bb), c2])
 	ok(bb.hp < bb.maxhp or not bb.alive or bb.wear > 0.0, "and one at its wall does (hp %.0f of %.0f, wear pool %.0f)" % [bb.hp, bb.maxhp, bb.wear])
 	var ends := ""

@@ -83,9 +83,11 @@ static func failed(S: SimState, st: Dictionary) -> String:
 		var went: float = absf(SimWrap.sdx(st.x, D.x)) / BH
 		return "" if went >= 5.0 else "the thrown body went %.1f bh (5 or more)" % went
 	if st.kind == "slam":
-		var dug: float = 0.0
-		for k in range(-5, 6):
-			dug = maxf(dug, float(st.ground[k + 5]) - WorldTerrain.groundY(S, SimWrap.wrap(st.x + float(k) * 30.0)))
+		var dug: float = 0.0   # read at the bowls the send itself made: a slam down a slope comes to rest, and may first touch, away from where it was sent
+		for k in range(int(st.records), int(S.storeN)):
+			if int(S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_CRATER:
+				var q: Array = WorldStore.centreOf(S, k)
+				dug = maxf(dug, -WorldStore.heightDelta(S, q[0], q[1], q[2]))
 		return "" if dug > 10.0 else "the slam dug %.1f units (over 10): sent at x %.0f, he is now at x %.0f, y %.0f, state %s; records %d -> %d; craters only cut %s; ground at the send point %.0f -> %.0f" % [dug, st.x, D.x, D.y, D.state, st.records, int(S.storeN), str(WorldCraters.globeCutOnly()), float(st.ground[5]), WorldTerrain.groundY(S, st.x)]
 	var b = S.buildings[st.house]
 	return "" if (not b.alive or float(b.hp) < st.hp or int(D.flightHits) > 0) else "the sent body never struck house %d" % st.house

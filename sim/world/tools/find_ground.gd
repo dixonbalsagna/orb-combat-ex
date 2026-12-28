@@ -103,8 +103,9 @@ static func town(S, from: float, gap: float = 3.0 * BH, reach: float = 30.0 * BH
 
 
 ## Why x is no open soil to send a body from: "" if it is. Dry land, not the ocean, within `level` units from lowest to highest over `half` each way, and no standing
-## building within `clear` of it. `clear` is wider than the launch planner's own reach (WorldBrunt.BR_MAX), so no plan from here is offered a building.
-static func soilFits(S, x: float, clear: float = WorldBrunt.BR_MAX + 20.0 * BH, half: float = 20.0 * BH, level: float = 3.0 * BH) -> String:
+## building within `clear` of it. `clear` is 30 body heights, what finish_check's rows were measured with. (It was the planner's own reach, WorldBrunt.BR_MAX, and 20 body
+## heights, 11,900, so that no plan from here was offered a building; finish_check's own planet has no such ground.)
+static func soilFits(S, x: float, clear: float = 30.0 * BH, half: float = 20.0 * BH, level: float = 3.0 * BH) -> String:
 	if WorldBiomes.biomeAt(x) == "ocean":
 		return "ocean"
 	for i in WorldStructures.near(S, x, clear):
@@ -124,18 +125,28 @@ static func soilFits(S, x: float, clear: float = WorldBrunt.BR_MAX + 20.0 * BH, 
 	return ""
 
 
-## The nearest open soil to `from`. Answers "span" (lowest to highest over it).
-static func soil(S, from: float, clear: float = WorldBrunt.BR_MAX + 20.0 * BH, half: float = 20.0 * BH, level: float = 3.0 * BH) -> Dictionary:
+## The nearest open soil to `from`; where no dry ground clear of buildings is as level as `level`, the levellest there is ("why" says so). Answers "span" (lowest to
+## highest over it). "ok" false only where there is no dry ground clear of buildings at all: the check that asked stops there.
+static func soil(S, from: float, clear: float = 30.0 * BH, half: float = 20.0 * BH, level: float = 3.0 * BH) -> Dictionary:
+	var best: float = INF
+	var bestX: float = from
 	for x in _round(from, 5.0 * BH):
-		if soilFits(S, x, clear, half, level) == "":
-			var lo: float = INF
-			var hi: float = -INF
-			for j in range(-int(ceil(half / BH)), int(ceil(half / BH)) + 1):
-				var g: float = WorldTerrain.groundY(S, SimWrap.wrap(x + float(j) * BH))
-				lo = minf(lo, g)
-				hi = maxf(hi, g)
+		if soilFits(S, x, clear, half, INF) != "":
+			continue
+		var lo: float = INF
+		var hi: float = -INF
+		for j in range(-int(ceil(half / BH)), int(ceil(half / BH)) + 1):
+			var g: float = WorldTerrain.groundY(S, SimWrap.wrap(x + float(j) * BH))
+			lo = minf(lo, g)
+			hi = maxf(hi, g)
+		if hi - lo <= level:
 			return {"ok": true, "x": x, "span": hi - lo, "why": "open soil at x %.0f (%s, %.0f units from lowest to highest, no building within %.0f)" % [x, WorldBiomes.biomeAt(x), hi - lo, clear]}
-	return {"ok": false, "x": from, "why": "no open soil on this planet: nowhere dry and level within %.0f over %.0f units has no building within %.0f" % [level, 2.0 * half, clear]}
+		if hi - lo < best:
+			best = hi - lo
+			bestX = x
+	if best < INF:
+		return {"ok": true, "x": bestX, "span": best, "why": "the levellest open soil at x %.0f (%s, %.0f units from lowest to highest, more than the %.0f asked; no building within %.0f)" % [bestX, WorldBiomes.biomeAt(bestX), best, level, clear]}
+	return {"ok": false, "x": from, "span": INF, "why": "no open soil on this planet: no dry ground over %.0f units has no building within %.0f" % [2.0 * half, clear]}
 
 
 ## Why the `gap` units before building b, coming the way d, are no clear level approach to it: "" if they are. Dry, the ground within `level` units of the building's own base

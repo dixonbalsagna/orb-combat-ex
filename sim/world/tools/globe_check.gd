@@ -424,7 +424,7 @@ func _coast(S: SimState) -> Dictionary:
 	return {}
 
 
-func _inlandX(S: SimState, lo: float, hi: float = 1.0e9) -> float:
+func _inlandX(S: SimState, lo: float, hi: float = 1.0e9, marsh: bool = false) -> float:
 	# a point on the line whose ground is above lo with no sea or low ground within 3,000 units either way
 	var nc: float = float(SimConst.NC) * SimConst.COL
 	var P: WorldPlanet.Planet = WorldPlanet.make(int(S.planetRing.seed))
@@ -440,6 +440,9 @@ func _inlandX(S: SimState, lo: float, hi: float = 1.0e9) -> float:
 		for j in range(-12, 13):
 			if hs[(i + j + n) % n] < 6.0:
 				good = false
+		if good:   # a wet biome's ground water is a source (flood.table): inland with no source is ground with no table
+			SimField.pointAt(S, float(i) * step)
+			good = (float(WorldFill._at(S, [SimField.ox, SimField.oy, SimField.oz], 1)[2]) > WorldStore.DRY * 0.5) == marsh
 		if good:
 			return float(i) * step
 	return -1.0
@@ -488,15 +491,23 @@ func _water() -> void:
 	# inland: no source, no water
 	var ix: float = -1.0
 	var under: float = 0.0
-	for hi in [95.0, 300.0, 600.0, 1200.0, 2400.0, 1.0e9]:   # the lowest inland ground that will do, from under 95 upwards
+	for hi in [95.0, 105.0, 120.0, 140.0, 170.0, 300.0, 600.0, 1200.0, 2400.0, 1.0e9]:   # the lowest inland ground that will do, from under 95 upwards (the switch-off row below needs a hole that ends under the sea's level)
 		ix = _inlandX(C, 30.0, hi)
 		under = hi
 		if ix >= 0.0:
 			break
-	ok(ix >= 0.0, "an inland point is found (x %.0f, the ground under %.0f; no sea or low ground within 3,000)" % [ix, under])
+	ok(ix >= 0.0, "an inland point is found (x %.0f, the ground under %.0f; no sea or low ground within 3,000, no water table)" % [ix, under])
 	if ix >= 0.0:
+		var E: float = 30.0   # deep enough to end under the sea's level: the switch-off row below needs it
+		for e_ in [30.0, 60.0, 120.0, 240.0, 480.0]:
+			E = e_
+			var Q := _mk()
+			_hit(Q, ix, E)
+			SimField._fresh(Q)
+			if SimField.col(Q, int(floor(SimWrap.wrap(ix) / SimConst.COL)) % SimConst.NC) < -6.0:
+				break
 		var I := _mk()
-		var inl = _hit(I, ix, 30.0)
+		var inl = _hit(I, ix, E)
 		var qi: Array = _centre(I, 0)
 		ok(inl != null and I.store[WorldStore.O_WATER] == WorldStore.DRY, "an inland crater with no source holds no water")
 		ok(WorldFill.floodDepth(I, qi[0], qi[1], qi[2], -50.0) == 0.0, "... and the flood reads nothing there")
@@ -505,11 +516,26 @@ func _water() -> void:
 		ok(SimField.nativeDepth(I, icol, 0.0) == 0.0, "... and the strip's native water there is none: no sea in an inland hole however deep (%.1f deep, floor %.1f)" % [inl.depth, SimField.col(I, icol)])
 		WorldFill.setFlood(false)
 		var I2 := _mk()
-		_hit(I2, ix, 30.0)
+		_hit(I2, ix, E)
 		SimField._fresh(I2)
 		var wasSea: float = SimField.nativeDepth(I2, icol, 0.0)
 		ok(wasSea > 0.0, "(with the switch off the same hole reads as the sea, %.1f deep: the sourceless water this removes)" % wasSea)
 		WorldFill.setFlood(true)
+	# inland in a marsh: its ground water is a source (the biome's table), and it stands no higher than the crater's lowest lip
+	var mx: float = _inlandX(C, 30.0, 1.0e9, true)
+	if mx < 0.0:
+		print("  (no marsh on this planet's line: the marsh row is not run)")
+	else:
+		var M := _mk()
+		var mr = _hit(M, mx, 30.0)
+		var mq: Array = _centre(M, 0)
+		var lip: float = INF
+		var b: Array = WorldGlobe.basis(mq)
+		for bi in range(WorldFill.K_FLOOD_BEARINGS):
+			lip = minf(lip, WorldFill._surface(WorldFill._at(M, WorldGlobe.pointAt(mq, b, bi, mr.r * WorldFill.K_LIP), 1)))
+		var mw: float = M.store[WorldStore.O_WATER]
+		var table: float = float(WorldFill._at(M, mq, 1)[2])
+		ok(mw == WorldStore.DRY or mw <= lip + 1.0e-6, "a marsh's hole at x %.0f holds no water above its lowest lip (water %s, lip %.1f, the ground water stands at %.1f: %s)" % [mx, "none" if mw == WorldStore.DRY else "%.1f" % mw, lip, table, "the lip holds it down" if table > lip else "under the lip here"])
 	# shallow holes look for no source
 	var Sh := _mk()
 	var shallow = WorldCrater.dig(Sh, c.x, 0.02, Sh.fighters[0], "impact")
