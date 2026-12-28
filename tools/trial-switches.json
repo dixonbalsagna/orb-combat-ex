@@ -434,6 +434,18 @@
       ]
     },
     {
+      "id": "pad_help",
+      "what": "How to play shows the controller first where a pad is in use or ever was; Y or Tab shows the keyboard, and back.",
+      "owner": "UI (docs/ui/hud-spec.md section 17)",
+      "file": "ui/data/features.json",
+      "path": [
+        "features",
+        "pad_help"
+      ],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "rematch_card",
       "what": "After a match: Rematch on fresh ground, Change fighter or New match, instead of Play again.",
       "owner": "UI (docs/ui/rematch-card.md; Netcode's rematch calls; the words go to Legal)",

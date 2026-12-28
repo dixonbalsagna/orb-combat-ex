@@ -166,6 +166,16 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 	for pg in list:
 		ids.append(str((pg as Dictionary).get("id", "")))
 	var out: Dictionary = _layout(card, cs, tm, touch, page, pi, n, device, slot, data, preset, style, ex_final)
+	out["hand"] = str(extra.get("hand", ""))
+	out["swap"] = Rect2()
+	var word: String = str(extra.get("swap_word", ""))
+	if word != "" and not touch:   # pad_help: the other kind of controls, on the small top line, left of the close button
+		var gh: float = UiText.height(int(out["fs_small"])) * 1.2
+		var entries: Array = UiRail.hint_entries("xbox" if str(out["hand"]) == "pad" else "kbd", style, [["swap", word]], gh, int(out["fs_small"]))
+		var sw: float = float(entries[0]["w"])
+		out["swap"] = Rect2((out["close"] as Rect2).position.x - float(out["pad"]) - sw, (out["inner"] as Rect2).position.y, sw, gh)
+		out["swap_entries"] = entries
+		out["swap_gh"] = gh
 	out["ids"] = ids   # the pages as this window lays them out (a cut page's parts share its id), and the pages themselves
 	out["list"] = list
 	out["fits"] = all_fit
@@ -359,6 +369,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			heights[col] = float(heights[col]) + hh + item_gap * 0.5
 		elif it.has("note"):
 			var ntext: String = str(data.get("reopen", "")) if str(it["note"]) == "reopen" else text
+			if str(it["note"]) == "reopen" and device != "kbd" and device != "touch" and UiData.feature("pad_help"):
+				ntext = UiData.t("prompt.howto_reopen_pad")   # the same line without the keyboard's F1
 			var lines_n: PackedStringArray = UiText.wrap(ntext, fs_small, colw)
 			var hn: float = float(lines_n.size()) * UiText.height(fs_small) * 1.12 + 2.0
 			rec["rect"] = Rect2(x, y, colw, hn)
@@ -624,11 +636,16 @@ static func draw(ci: CanvasItem, p: Dictionary, device: String, slot: int, style
 	var kick_h: float = UiText.height(fs_small) * 1.1
 	UiText.draw(ci, str(p["kicker"]), Vector2(inner.position.x, inner.position.y + UiText.ascent(fs_small)), fs_small, dim, -1)
 	UiText.draw(ci, str(p["title_text"]), Vector2(inner.position.x, inner.position.y + kick_h + UiText.ascent(fs_title)), fs_title, ink, -1)
-	if not touch and close.size.x > 0.0:
+	var swap: Rect2 = p.get("swap", Rect2())
+	var pad_hand: bool = str(p.get("hand", "")) == "pad"
+	if not touch and close.size.x > 0.0 and not pad_hand:   # a pad in hand reads its buttons on the card's own buttons, not the keyboard's line
 		var hint: String = str(data.get("hint", ""))
 		var hw: float = UiText.width(hint, fs_small)
-		if close.position.x - hw - 12.0 > inner.position.x + UiText.width(str(p["title_text"]), fs_title) + 20.0:
-			UiText.draw(ci, hint, Vector2(close.position.x - 12.0, close.get_center().y + float(fs_small) * 0.35), fs_small, dim, 1)
+		var hint_right: float = (swap.position.x if swap.has_area() else close.position.x) - 12.0
+		if hint_right - hw > inner.position.x + UiText.width(str(p["title_text"]), fs_title) + 20.0:
+			UiText.draw(ci, hint, Vector2(hint_right, close.get_center().y + float(fs_small) * 0.35), fs_small, dim, 1)
+	if swap.has_area():
+		UiRail.draw_hints(ci, p["swap_entries"], swap.position.x, swap.get_center().y, float(p["swap_gh"]), fs_small, 0.0, 1.0)
 	# The close button: a cross in a square target.
 	UiIcons.rrect(ci, close, close.size.y * 0.25, Color(UiLook.col(UiLook.SCRIM), 0.8), edge, 1.6)
 	var cc: Vector2 = close.get_center()
@@ -691,6 +708,15 @@ static func draw(ci: CanvasItem, p: Dictionary, device: String, slot: int, style
 	if not p["is_first"]:
 		_button(ci, back, str(b.get("back", "BACK")), fs_body, false)
 	_button(ci, nxt, str(b.get("done", "GOT IT")) if p["is_last"] else str(b.get("next", "NEXT")), fs_body, true)
+	if pad_hand:   # the pad's buttons beside the card's: A next, D-pad left back, B close
+		var gh2: float = nxt.size.y * 0.55
+		var a_spec: Dictionary = UiGlyphs.spec_control("pad:south", "xbox", style)
+		UiGlyphs.draw_spec(ci, a_spec, Vector2(nxt.position.x - UiGlyphs.width_spec(a_spec, gh2) - 6.0, nxt.get_center().y), gh2, 1.0, true)
+		if not p["is_first"]:
+			UiGlyphs.draw_spec(ci, {"kind": "dpad", "dir": "left", "label": ""}, Vector2(back.end.x + 6.0, back.get_center().y), gh2, 1.0, true)
+		var b_spec: Dictionary = UiGlyphs.spec_control("pad:east", "xbox", style)
+		var gh3: float = close.size.y * 0.5
+		UiGlyphs.draw_spec(ci, b_spec, Vector2(close.position.x - gh3 * 0.4, close.end.y), gh3, 1.0, true)
 	var dots: Array = p["dots"]
 	for i in range(dots.size()):
 		var on: bool = i == int(p["page"])

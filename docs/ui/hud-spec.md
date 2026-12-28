@@ -497,6 +497,8 @@ Orb's friend: "I'm not sure what I'm supposed to do in the game... some kind of 
 
 **At the largest text** (150%) a page taller than the card is cut into as many pages as it needs, column by column (`UiHowto._paged`): no line is dropped and none is made smaller. The page dots and Next count the pages as cut. The stances table and the licence texts are not cut; they tab and scroll.
 
+**Whose words** (`pad_help`). The card speaks to this PC's own seat (in a network match, not the friend's). The controller's words come first wherever a pad is in use or was ever used on this PC (`ui_prefs.json` `pad_family`), in the menu as in a match. **Y** (or **Tab**) swaps between the controller's and the keyboard's, on the same page. With a pad in hand, A, D-pad left and B are drawn beside Next, Back and close, in place of the keyboard's hint line.
+
 ![Page 1](img/howto-1.png)
 
 ![Page 2: a pad](img/howto-2.png)

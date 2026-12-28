@@ -333,6 +333,8 @@ var _tl_down: Dictionary = {}          # touch index -> {name, t}: the fingers o
 var _touch_used: Dictionary = {}       # the touch controls the player has used once (saved)
 var _touch_used_loaded := false
 var _howto_page := 0
+var _howto_swap := false              # pad_help: the card shows the other kind of controls (Y, or Tab), until it is closed
+var _howto_shown := "kbd"            # the family the card was last laid out for: what a swap turns over
 var _howto_ids := PackedStringArray()   # the card's pages as last laid out: at the largest text a tall page is more than one (UiHowto._paged)
 var _howto_scroll := 0                # the third-party licences page: the first visible line
 var _howto_scroll_f := 0.0            # ... and the fractional part while a finger or the wheel drags
@@ -1363,7 +1365,7 @@ func _update_layers() -> void:
 	_l_tele.update_sig(UiReads.telegraph_sig(hub, bool(opts["show_prompts"]), reduced))
 	_l_hint.update_sig(UiReads.hint_sig(hub))
 	_update_caption()
-	_l_howto.update_sig(UiHowto.sig(layout.vp, _howto_page, _howto_device(), _howto_slot(), bool(opts["touch_ui"]), dp, layout.s, _howto_preset() + str(opts["glyph_style"]) + "|%d|%d|%d|%d|%s" % [_howto_tab, _howto_held(), UiStance.live_bits(), _howto_scroll, _howto_first]) if _howto_open else null)
+	_l_howto.update_sig(UiHowto.sig(layout.vp, _howto_page, _card_device(), _howto_slot(), bool(opts["touch_ui"]), dp, layout.s, _howto_preset() + str(opts["glyph_style"]) + (_set_device if UiData.feature("pad_help") else "") + "|%d|%d|%d|%d|%s" % [_howto_tab, _howto_held(), UiStance.live_bits(), _howto_scroll, _howto_first]) if _howto_open else null)
 
 	_l_pmenu.update_sig(UiPause.sig(pause_menu_plan()) if _pm_open else null)
 	_turn_step()
@@ -1747,6 +1749,7 @@ func show_howto(first_run: bool = false, page: int = 0, buttons: bool = false) -
 	_howto_scroll_f = 0.0
 	_howto_tab = -1
 	_howto_ids = PackedStringArray()
+	_howto_swap = false
 	var raw: Array = UiHowto.pages_for(first_run)   # the first run shows the gameplay pages only
 	if not raw.is_empty() and not hub.models.is_empty():
 		howto_plan()   # `page` counts the pages as written: open on the first part of that one
@@ -1808,6 +1811,8 @@ func howto_action(act: String) -> void:
 				_l_howto.invalidate()
 		"close":
 			hide_howto()
+		"swap":
+			_howto_swap_kind()
 		"tab_next", "tab_prev":
 			if _howto_on_licences():
 				howto_scroll(3.0 if act == "tab_next" else -3.0)   # the licences page scrolls: Up and Down move three lines
@@ -1884,8 +1889,12 @@ func buttons_page_toggle() -> bool:
 	return true
 
 
-## The glyph family and slot of the first human fighter, for the controls page ("kbd" and slot 0 if none is set).
+## The glyph family and slot the help speaks to: this PC's own seat in a network match (both seats hold a person there, and the friend's is never told a device),
+## else the first a person holds ("kbd" and slot 0 if none is set).
 func _howto_device() -> String:
+	if lan.in_match:
+		var own: UiFighterModel = hub.model(_lan_slot())
+		return own.device if own != null and own.device != "" else "kbd"
 	for m in hub.models:
 		if not m.ai and m.device != "":
 			return m.device
@@ -1893,10 +1902,65 @@ func _howto_device() -> String:
 
 
 func _howto_slot() -> int:
+	if lan.in_match:
+		return _lan_slot()
 	for m in hub.models:
 		if not m.ai:
 			return m.slot
 	return 0
+
+
+## pad_help: the family of a pad that is in use here or was ever used on this PC, "" for none. A seat only learns its device once a match runs, so the
+## menu's card goes by this.
+func _pad_memory() -> String:
+	var kept: String = str(UiPrefs.get_value("pad_family", ""))
+	if kept != "":
+		return kept
+	return "xbox" if _set_device == "pad" else ""
+
+
+## pad_help: the family a pad's name gives (as the host names the seats' pads: render/core/main.gd pad_family).
+static func _family_of(device: int) -> String:
+	var n: String = Input.get_joy_name(device).to_lower()
+	if n.contains("xbox") or n.contains("xinput"):
+		return "xbox"
+	if n.contains("playstation") or n.contains("dualsense") or n.contains("dualshock") or n.contains("sony") or n.contains("ps4") or n.contains("ps5"):
+		return "ps"
+	if n.contains("switch") or n.contains("nintendo") or n.contains("joy-con"):
+		return "switch"
+	if n.contains("steam deck"):
+		return "deck"
+	return "generic"
+
+
+## The family How to play shows. With pad_help the controller comes first wherever a pad is in use or ever was, and Y (or Tab) swaps to the other kind.
+func _card_device() -> String:
+	var own: String = _howto_device()
+	if not UiData.feature("pad_help") or own == "touch" or bool(opts["touch_ui"]):
+		return own
+	var pad: String = own if own != "kbd" else _pad_memory()
+	var show_pad: bool = pad != ""
+	if _howto_swap:
+		show_pad = not show_pad
+	if not show_pad:
+		return "kbd"
+	return pad if pad != "" else "xbox"
+
+
+## pad_help: swap the card between the controller's words and the keyboard's, on the page being read.
+func _howto_swap_kind() -> void:
+	if not UiData.feature("pad_help") or bool(opts["touch_ui"]) or _howto_device() == "touch":
+		return
+	var want_pad: bool = _howto_shown == "kbd"   # the other kind from what is on screen, even if this very press is what made the pad "in use"
+	var pad_known: bool = _howto_device() != "kbd" or _pad_memory() != ""
+	var id: String = _howto_ids[_howto_page] if _howto_page < _howto_ids.size() else ""
+	_howto_swap = pad_known != want_pad
+	howto_plan()
+	var at: int = _howto_ids.find(id)
+	_howto_page = at if at >= 0 else clampi(_howto_page, 0, maxi(_howto_ids.size() - 1, 0))
+	_howto_scroll = 0
+	_howto_scroll_f = 0.0
+	_l_howto.invalidate()
 
 
 ## A line that names buttons, in the player's own words: on a keyboard the template filled with their keys (docs/design/keyboard-wording.md), else the controller line as it was.
@@ -1910,7 +1974,7 @@ func _line_for(m: UiFighterModel, path: String) -> String:
 func _keys_layout(slot: int) -> String:
 	if bool(opts["touch_ui"]):
 		return ""
-	if slot < hub.models.size() and not (hub.models[slot] as UiFighterModel).ai:
+	if slot < hub.models.size() and not (hub.models[slot] as UiFighterModel).ai and not _remote(slot):
 		var m: UiFighterModel = hub.models[slot]
 		return UiKeyWords.keyboard_layout(UiHints.preset_id(m, _o()), slot) if UiKeyWords.is_keys(m.device) else ""
 	if _set_device != "kbd":
@@ -1918,24 +1982,36 @@ func _keys_layout(slot: int) -> String:
 	return "kb-shared-p2" if slot == 1 else "kb-solo"
 
 
-## The layout id the controls page describes: the first human's own (touch-simple on touch, kb-solo or a shared half, a pad preset).
+## The layout id the controls page describes: the card's seat's own (touch-simple on touch, kb-solo or a shared half, a pad preset). Where the card shows the
+## other kind from what the seat is on (pad_help), that kind's usual layout.
 func _howto_preset() -> String:
-	for m in hub.models:
-		if not m.ai:
-			return UiHints.preset_id(m, _o())
-	return "touch-simple" if bool(opts["touch_ui"]) else UiHints.preset_id(hub.models[0], _o())
+	var seat: int = _howto_slot()
+	var held: bool = seat < hub.models.size() and not (hub.models[seat] as UiFighterModel).ai
+	var m: UiFighterModel = hub.models[seat if held else 0]
+	if not held and bool(opts["touch_ui"]):
+		return "touch-simple"
+	if UiData.feature("pad_help") and not bool(opts["touch_ui"]):
+		var card: String = _card_device()
+		if card != "touch" and (card == "kbd") != UiKeyWords.is_keys(m.device):
+			return "kb-solo" if card == "kbd" else str(opts["pad_preset"])
+	return UiHints.preset_id(m, _o())
 
 
 func howto_plan() -> Dictionary:
-	var out: Dictionary = UiHowto.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), _howto_page, _howto_device(), _howto_slot(), _howto_preset(), str(opts["glyph_style"]), _howto_extra())
+	var extra: Dictionary = _howto_extra()
+	if UiData.feature("pad_help") and not bool(opts["touch_ui"]) and _howto_device() != "touch":
+		extra["hand"] = "pad" if _set_device == "pad" else "kbd"   # what is being held, for the card's buttons
+		extra["swap_word"] = UiData.t("prompt.menu_kb" if _card_device() != "kbd" else "prompt.menu_pad")   # the other kind, a press away
+	var out: Dictionary = UiHowto.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), _howto_page, _card_device(), _howto_slot(), _howto_preset(), str(opts["glyph_style"]), extra)
 	_howto_ids = out["ids"]
+	_howto_shown = _card_device()
 	return out
 
 
 func _paint_howto(ci: CanvasItem) -> void:
 	if not _howto_open:
 		return
-	UiHowto.draw(ci, howto_plan(), _howto_device(), _howto_slot(), str(opts["glyph_style"]), bool(opts["touch_ui"]))
+	UiHowto.draw(ci, howto_plan(), _card_device(), _howto_slot(), str(opts["glyph_style"]), bool(opts["touch_ui"]))
 
 
 ## versus_flow: the left stick moves through the start menu and How to play the way the D-pad does (the pause, Settings and Remap cards already read it): one step a push (it must come back to rest before the next), as the D-pad has no repeat.
@@ -2056,9 +2132,14 @@ func _unhandled_input(event: InputEvent) -> void:
 		return
 	if not _howto_open:
 		return
+	if UiData.feature("pad_help") and (event is InputEventKey or event is InputEventJoypadButton or event is InputEventMouseButton) and event.is_pressed():
+		_set_device = "pad" if event is InputEventJoypadButton else "kbd"
+		_l_howto.invalidate()
 	if event is InputEventKey:
 		if event.pressed and not event.echo:
 			match event.keycode:
+				KEY_TAB:
+					howto_action("swap")
 				KEY_ENTER, KEY_KP_ENTER, KEY_SPACE, KEY_RIGHT:
 					howto_action("next")
 				KEY_LEFT, KEY_BACKSPACE:
@@ -2081,6 +2162,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	elif event is InputEventJoypadButton:
 		if event.pressed:
 			match event.button_index:
+				JOY_BUTTON_Y:
+					howto_action("swap")
 				JOY_BUTTON_A, JOY_BUTTON_DPAD_RIGHT:
 					howto_action("next")
 				JOY_BUTTON_DPAD_LEFT:
@@ -2108,7 +2191,9 @@ func _unhandled_input(event: InputEvent) -> void:
 		if event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 			var pl: Dictionary = howto_plan()
 			var pos: Vector2 = event.position
-			if (pl["close"] as Rect2).has_point(pos):
+			if (pl.get("swap", Rect2()) as Rect2).has_area() and (pl["swap"] as Rect2).grow(8.0).has_point(pos):
+				howto_action("swap")
+			elif (pl["close"] as Rect2).has_point(pos):
 				howto_action("close")
 			elif (pl["next"] as Rect2).has_point(pos):
 				howto_action("next")
@@ -6547,6 +6632,10 @@ func _touch_button_at(pos: Vector2) -> String:
 ## Watches the fingers on the touch buttons, only to draw them (the sim's own touch layer still owns the input): the press shows on the frame it lands.
 func _input(event: InputEvent) -> void:
 	_report_input(event)
+	if event is InputEventJoypadButton and event.pressed and UiData.feature("pad_help"):
+		var family: String = _family_of(event.device)
+		if str(UiPrefs.get_value("pad_family", "")) != family:
+			UiPrefs.set_value("pad_family", family)
 	if _fb_open:
 		if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and not unplug_waiting():   # a dropped controller's first press back is the host's
 			if _fb_pad_input(event):
