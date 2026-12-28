@@ -1,5 +1,6 @@
 // Self-test of the saved-match flash reading's pure parts (tools/flash/match-flash-read.mjs, record-hook.mjs): the playback goes into the capture hook exactly once, a window has its lead-in, a record and the
 // check's line are read, and a page state that is not the replay's is refused. No Godot and no browser.   node tools/flash/match-flash-read-selftest.mjs
+import '../git-env-clean.mjs';
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { tmpdir } from 'node:os';

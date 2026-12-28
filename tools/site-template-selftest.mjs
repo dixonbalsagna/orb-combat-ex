@@ -2,6 +2,7 @@
 // download and its checks, the scratch tree's Web preset getting the template path (and no other preset), the built site's engine against the pin, and the command. No browser, no Godot
 // (the exporter is a stub), no network (curl fetches from a local server). CI runs it.
 //   node tools/site-template-selftest.mjs
+import './git-env-clean.mjs';
 import { createHash } from 'node:crypto';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync, existsSync } from 'node:fs';

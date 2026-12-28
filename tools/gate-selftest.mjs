@@ -16,6 +16,8 @@ const say = (lines, code = 0) => ['-e', `console.log(${JSON.stringify(lines.join
 check('a SCRIPT ERROR line is counted', scriptErrors('hello\nSCRIPT ERROR: Invalid call. Nonexistent function.\n   at: x (res://a.gd:1)').length === 1);
 check('a Parse Error line is counted', scriptErrors('Parse Error: Expected new line.').length === 1);
 check('a failed script load is counted', scriptErrors('ERROR: Failed to load script "res://x.gd" with error "Parse error".').length === 1);
+check('the "N check(s), M failed" verdict passes with 0 failed and fails with any', verdictProblems('HORDE: 502 check(s), 0 failed').length === 0 && verdictProblems('HORDE: 502 check(s), 3 failed').length === 1);
+check('...and no check run is not a pass', verdictProblems('HORDE: 0 check(s), 0 failed').length === 1);
 check('a warning and the at-exit leak lines are not counted', scriptErrors('WARNING: 62 ObjectDB instances were leaked at exit\nERROR: 4 resources still in use at exit (run with --verbose for details).\n').length === 0);
 check('an allowed line is not counted', scriptErrors('SCRIPT ERROR: known thing', [{ match: 'known thing' }]).length === 0);
 const bad = gate(['--', process.execPath, ...say(['all fine', 'SCRIPT ERROR: Invalid call', 'SCRIPT ERROR: Invalid call again'])]);

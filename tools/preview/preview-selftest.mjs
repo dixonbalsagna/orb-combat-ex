@@ -2,6 +2,7 @@
 // repository with a stand-in for Godot (the repository's files must come out untouched, the build's tree flipped and patched), the local server, and, with a browser, the smoke check on a tiny page.
 // No Godot. CI runs it; --require-browser makes a missing browser a failure.
 //   node tools/preview/preview-selftest.mjs [--require-browser]
+import '../git-env-clean.mjs';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';

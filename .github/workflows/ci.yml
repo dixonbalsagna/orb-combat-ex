@@ -83,6 +83,8 @@ jobs:
         run: node tools/movegen/test/run.mjs
       - name: Validate the data
         run: node tools/validate.js
+      - name: Practice repositories keep to their own folder (a self-test under a stray GIT_DIR leaves that repository alone)
+        run: node tools/git-env-selftest.mjs
       - name: Shot list and its archive (self-test, then the check; the AI line on every shot, nothing public without Legal and Orb)
         run: node tools/marketing/check-shot-list-selftest.mjs && node tools/marketing/check-shot-list.mjs
       - name: Desktop capture self-test (the record only, nothing else is written or uploaded)

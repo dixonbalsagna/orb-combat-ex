@@ -1,5 +1,6 @@
 // Self-test of tools/version.mjs (A-TOOLS-07): the number, the changelog entry, the check and the whole --next command on a throwaway copy of the files. Node and git only. CI runs it.
 //   node tools/version-selftest.mjs
+import './git-env-clean.mjs';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { copyFileSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';

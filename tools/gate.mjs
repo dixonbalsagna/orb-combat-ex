@@ -19,13 +19,14 @@ export function scriptErrors(text, allow = []) {
   return String(text).split(/\r?\n/).filter((l) => COUNTED.some((re) => re.test(l)) && !allow.some((a) => a && a.match && l.includes(a.match)));
 }
 
-const VERDICT = /^\s*[A-Z][A-Z0-9 ]*: (\d+) (?:check\(s\) )?failed\s*$/;
+// The third form is horde_check's, "NAME: 502 check(s), 0 failed": the first number is how many ran, and none run is not a pass.
+const VERDICT = /^\s*[A-Z][A-Z0-9 ]*: (?:(\d+) check\(s\), )?(\d+) (?:check\(s\) )?failed\s*$/;
 
 /** Problems with a script's verdict lines: none printed, or one that counts failures. Pure. */
 export function verdictProblems(text) {
   const lines = String(text).split(/\r?\n/).map((l) => VERDICT.exec(l)).filter(Boolean);
   if (!lines.length) return ['no verdict line ("NAME: N check(s) failed") in the output: the script may have quit before its checks finished'];
-  return lines.filter((m) => Number(m[1]) > 0).map((m) => `verdict: ${m[0].trim()}`);
+  return lines.filter((m) => Number(m[2]) > 0 || m[1] === '0').map((m) => `verdict: ${m[0].trim()}`);
 }
 
 function loadAllow(file) {
