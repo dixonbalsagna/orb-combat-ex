@@ -236,6 +236,15 @@
       "to": true
     },
     {
+      "id": "launch_room",
+      "what": "In a Pile-On on your own screen, an enemy you send up that would be gone in a blink stays in view for about half a second: the picture goes out just far enough for it, then comes back.",
+      "owner": "Camera (docs/camera/pending/launch-room)",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "launchRoom"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "pile_wider",
       "what": "In a Pile-On with Reduce flashing on, the whole picture stands a little further back, by the same amount all the time, so less ground rushes past.",
       "owner": "Camera (docs/camera/pending/pile-wider)",

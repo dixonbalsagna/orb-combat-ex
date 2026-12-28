@@ -14,6 +14,8 @@
     "_wholeBody": "off; whole-body (docs/camera/pending/whole-body): on one player's own screen in a Pile-On the fighter is always whole in the picture, head and feet, stands in its middle and not at its bottom edge, and the ground under them stays in view up to about 4 body heights. They stand lower only while their target, their partner or a juggled enemy is high over them. Two players in one picture get the same edges and a higher place. One on one is untouched. Nobody is drawn smaller, but for two players far over one another",
     "finishRoom": false,
     "_finishRoom": "off; finish-room (docs/camera/pending/finish-room), with wholeBody only: when a player on their own screen finishes an enemy upward in a Pile-On, the picture makes room above at the blow (the fighter a little lower, the picture 8% wider) so the enemy is seen rising, and eases back.",
+    "launchRoom": false,
+    "_launchRoom": "off; launch-room (docs/camera/pending/launch-room), with wholeBody and finishRoom only: when a player on their own screen sends an enemy up in a Pile-On and it would leave the picture within half a second, the picture goes out just far enough to keep it that long, then comes back. It takes the place of finish-room's 8% wider for every such blow. The player stands no lower",
     "calmBrawl": false,
     "_calmBrawl": "off; calm-brawl (docs/camera/pending/calm-brawl), with wholeBody and finishRoom only, under Reduce flashing only: in a one-player Pile-On the fighter moves about a larger part of the picture before it follows, whoever keeps going one way gets room ahead, and the room above an enemy sent up opens and shuts more slowly",
     "swingStill": false,

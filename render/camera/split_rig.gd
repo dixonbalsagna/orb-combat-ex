@@ -816,6 +816,10 @@ func _target_any(S: SimState, k: int) -> float:
 func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_above = {}
 	_fr = 0.0
+	_lr = 0.0
+	_lr_v = 0.0
+	_lr_goal = 0.0
+	_lr_last = -100.0
 	_fr_t = -100.0
 	_tw_t = -1.0
 	_tw_slot = -1
@@ -5631,15 +5635,66 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 			if fr_b == null and bool(kb[1]) and not kb[0] is Dictionary:
 				fr_b = kb[0]
 		_fr_tick(S, S.fighters.find(fr_b) if fr_b != null else -1)
-		zo -= log(1.0 + CamParams.FR_WIDE) * _fr
+		if launch_room:
+			_lr_tick(S, S.fighters.find(fr_b) if fr_b != null else -1, zo)
+			zo -= _lr + (log(1.0 + CamParams.FR_WIDE) * _fr if launch_room_wide else 0.0)
+		else:
+			zo -= log(1.0 + CamParams.FR_WIDE) * _fr
 		Hn = vh / exp(zo)
+	else:
+		_lr = 0.0
+		_lr_v = 0.0
+		_lr_goal = 0.0
+	var down: float = _fr if not launch_room else maxf(_fr, _smootherstep(clampf(_lr / CamParams.LR_LOWER, 0.0, 1.0)))
 	var room: float = 0.0   # finish-room: how much higher the picture is drawn, for him to stand at FR_Y in it (the follower doesn't know, so nothing is left to undo)
-	if fr_b != null and _fr > 0.0:
+	if fr_b != null and down > 0.0:
 		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(fr_b, SimWrap.sdx(_poc_pos.x, fr_b.x))) / Hn
-		room = _fr * maxf(minf(CamParams.FR_Y, _wb_edge1(exp(zo))) - at_y, 0.0) * Hn
+		room = down * maxf(minf(CamParams.FR_Y, _wb_edge1(exp(zo))) - at_y, 0.0) * Hn
 	_mx = _poc_pos.x
 	_my = clampf(_poc_pos.y + room, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
 	_mz = exp(zo)
+
+
+
+## launch-room: how much wider the picture is for the bodies he has sent up (_lr), zo the picture's size (log) without it. For launch_room_ticks after a body
+## goes, where it will be at the end of them (or at its top, if that comes first) is known from its speed: if its head would be over the edge there, the picture
+## goes out that much, once. It comes back as soon as the last of them has had its ticks, or has turned back down.
+func _lr_tick(S: SimState, seat: int, zo: float) -> void:
+	var goal: float = 0.0
+	var any: bool = false
+	if seat >= 0:
+		var me = S.fighters[seat]
+		var z: float = exp(zo)
+		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(me, SimWrap.sdx(_poc_pos.x, me.x))) * z / vh
+		var stand: float = maxf(at_y, minf(CamParams.FR_Y, _wb_edge1(z)))
+		var most: float = maxf(log(z * CamParams.BODY_H / (CamParams.LR_SMALLEST * vh)), 0.0)
+		for k in range(SimHorde.seats, S.fighters.size()):
+			var f = S.fighters[k]
+			if f.hd == null or f.out or not DirFinish.sent(f) or DirFinish.held(f) or f.vy <= 0.0:
+				continue
+			var by: int = DirHorde._tg(f, DirFinish.F_BY)
+			var left: int = launch_room_ticks - (S.tick - (DirHorde._tg(f, DirFinish.F_AT) - 1))
+			if by % 8 != seat + 1 or not (by / 8) in [DirFinish.UP, DirFinish.UP_AWAY] or left <= 0:
+				continue
+			any = true
+			var t: float = minf(left * DT, f.vy / SimJuggle.G_BASE)
+			var head: float = f.y - me.y + f.vy * t - 0.5 * SimJuggle.G_BASE * t * t + (1.0 + CamParams.LR_AIR) * CamParams.BODY_H - CamParams.CHEST
+			var wider: float = log(1.0 + CamParams.FR_WIDE) * _fr if launch_room_wide else 0.0
+			if launch_room_sides:   # (the picture widens about its middle)
+				var side: float = absf(SimWrap.sdx(_poc_pos.x, f.x) + f.vx * t) + CamParams.LR_SIDE * CamParams.BODY_H
+				goal = maxf(goal, clampf(log(z * side / ((0.5 - CamParams.WB_EDGE) * vw)) - wider, 0.0, most))
+			if head > 0.0:
+				goal = maxf(goal, clampf(log(z * head / ((stand - CamParams.WB_EDGE) * vh)) - wider, 0.0, most))
+	if any:
+		_lr_goal = maxf(_lr_goal, goal)
+		_lr_last = time
+	elif seat < 0 or time - _lr_last >= launch_room_stay or (launch_room_next and S.fighters[S.horde.mark[seat]].state != "juggled"):
+		_lr_goal = 0.0
+	var w: float = CamParams.LR_IN if _lr_goal > _lr else CamParams.LR_BACK
+	_lr_v += (w * w * (_lr_goal - _lr) - 2.0 * w * _lr_v) * DT
+	_lr = maxf(_lr + _lr_v * DT, 0.0)
+	if _lr == 0.0:
+		_lr_v = maxf(_lr_v, 0.0)
 
 
 ## finish-room: how far the room over him is open (_fr, 0 to 1), for a body this seat has just finished upward. From the blow, FR_IN seconds in, open until
@@ -6444,6 +6499,16 @@ var _cb_side: float = 0.0       # ... and for a body they have just sent up, the
 var _cb_way: float = 0.0
 var _cb_way_t: float = -100.0
 var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
+var launch_room: bool = CamPlaces.piece("launchRoom")   # launch-room (CamParams.LR_*; data/camera/swing.json pieces, off on main): the picture goes out for a launch only when that body would leave it too soon, and only as far as it needs: _lr_tick
+var launch_room_ticks: int = CamParams.LR_TICKS
+var launch_room_sides: bool = true   # ... by the side as well as over the top
+var launch_room_wide: bool = false   # ... and finish-room's own 8 in 100 wider for every launch stays too
+var _lr: float = 0.0            # ... how much wider the picture is for it (log), its pace a second, and where it is going
+var _lr_v: float = 0.0
+var _lr_goal: float = 0.0
+var _lr_last: float = -100.0    # ... when it last had a body to keep
+var launch_room_stay: float = 0.0   # ... and how long it stays out for the next launch, s (0: not at all),
+var launch_room_next: bool = false  # ... only while the enemy in front of him is in the air to be sent
 var _fr: float = 0.0            # ... how far it is open, and when it last opened
 var _fr_t: float = -100.0
 var _fr_at: int = -1            # ... the last such blow's clock, and its body
