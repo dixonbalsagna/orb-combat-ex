@@ -85,6 +85,13 @@ static func tag() -> String:
 
 
 ## For tools and checks: the switch for this process (the file is not touched), and how many giants (-1: the file's number). The made planets are forgotten, so the next one is made under it.
+## Are the ranges in force (ranges.json enabled, or setOn)?
+static func isOn() -> bool:
+	if not _loaded:
+		_load()
+	return on != null
+
+
 static func setOn(yes: bool, giants: int = -1) -> void:
 	if not _loaded:
 		_load()
