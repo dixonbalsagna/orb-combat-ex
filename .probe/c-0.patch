@@ -1,0 +1,847 @@
+diff --git a/data/vfx/burst.json b/data/vfx/burst.json
+new file mode 100644
+index 000000000..483d16e58
+--- /dev/null
++++ b/data/vfx/burst.json
+@@ -0,0 +1,28 @@
++{
++  "version": 1,
++  "_note": "VFX's burst where a beam struggle's point goes off (docs/vfx/struggle-burst.md): read by render/vfx/burst.gd, never by the sim; drawn only on the cue `beam_end` with source `burst`. The core is as wide as the shorter beam was long, never under `min_bh` body heights times `tier_k` for the higher tier of the two, never over `max_bh` or `screen_h` of the screen's height (four body heights are kept whatever the view). It opens at `start_k` of that on the tick the beams end, is full at `grow_ticks`, breaks from `break_tick` and is gone at `gone_tick` (60 ticks a second, the hit's frozen ticks counted). Earth or water is thrown at `throw_tick` (none when the ground is further than `air_k` radii below), smoke at `smoke_tick`. With the clash's wave off, one flat ring at `throw_tick` runs out to `ring_k` radii over `ring_s` seconds (none high in the air). `calm_body` and `calm_heart` are the darkening of the beam colours and the lift of the centre under Reduce flashing or reduced motion; `heart` the lift otherwise. Counts are at quality high.",
++  "min_bh": 4.0,
++  "tier_k": [1.0, 1.25, 1.6, 2.0],
++  "max_bh": 24.0,
++  "screen_h": 0.7,
++  "start_k": 0.45,
++  "grow_ticks": 8,
++  "break_tick": 8,
++  "gone_tick": 15,
++  "lobes": 10,
++  "chips": 10,
++  "z_back": 4.0,
++  "calm_body": 0.1,
++  "calm_heart": 0.22,
++  "heart": 0.5,
++  "throw_tick": 4,
++  "chunks": 18,
++  "dust": 10,
++  "spray": 28,
++  "smoke_tick": 10,
++  "smoke": 9,
++  "air_k": 1.3,
++  "ring_k": 1.6,
++  "ring_s": 0.9,
++  "ring_alpha": 0.55
++}
+diff --git a/data/vfx/clash.json b/data/vfx/clash.json
+index b452e435d..967652755 100644
+--- a/data/vfx/clash.json
++++ b/data/vfx/clash.json
+@@ -138,7 +138,7 @@
+     }
+   },
+   "shockwave": {
+-    "_note": "The clash's shockwave at the meeting point (docs/vfx/clash-shockwave.md, Legal RL-246), drawn from World's cues (docs/world/struggle-meet.md): `struggle_ring` for the growth rings (at most one in ring_gap_s, rising over ring_rise_s) and `beam_clash_end` with r, rGlass, dug and the ground's shape for the release: one rise of rise_s and one fall of fall_s, a ring out to the bowl (or a thin ring at rGlass, thin_k as strong, with smoke at the point, for scorch and air), strength by dug (dug_min_k at none to full at dug_ref), a dust dome of at most dome_max units radius (6 body heights across), starting release_delay ticks after the cue. release_r, f_end, height_reach and air_k are the fallback for a cue without World's fields. VFX's PROPOSED numbers until Game Design rules them.",
++    "_note": "The clash's shockwave at the meeting point (docs/vfx/clash-shockwave.md, Legal RL-246), drawn from World's cues (docs/world/struggle-meet.md): `struggle_ring` for the growth rings (at most one in ring_gap_s, rising over ring_rise_s) and `beam_clash_end` with r, rGlass, dug and the ground's shape for the release: one rise of rise_s and one fall of fall_s, a ring out to the bowl (or a thin ring at rGlass, thin_k as strong, with smoke at the point, for scorch and air), strength by dug (dug_min_k at none to full at dug_ref), a dust dome of at most dome_max units radius (6 body heights across), starting release_delay unfrozen ticks after the cue (0 since 2026-12-27: with the hit, as the loser leaves; it was 12). release_r, f_end, height_reach and air_k are the fallback for a cue without World's fields. VFX's PROPOSED numbers until Game Design rules them.",
+     "grow_r0": 75,
+     "grow_r1": 225,
+     "ring_gap_s": 2.0,
+@@ -158,7 +158,7 @@
+     },
+     "height_reach": 1600,
+     "air_k": 0.5,
+-    "release_delay": 12,
++    "release_delay": 0,
+     "second_k": 0.7,
+     "release_alpha": 0.7,
+     "dome_k": 0.35,
+diff --git a/docs/vfx/struggle-burst.md b/docs/vfx/struggle-burst.md
+new file mode 100644
+index 000000000..91519c6ee
+--- /dev/null
++++ b/docs/vfx/struggle-burst.md
+@@ -0,0 +1,25 @@
++# The struggle's burst
++
++A beam struggle that goes off (Combat's `beamStruggle.burst`, the cue `beam_end` with `source` "burst") is drawn by `render/vfx/burst.gd` and `burst_view.gd`; numbers in `data/vfx/burst.json`.
++
++## What plays (60 ticks a second, the hit's frozen ticks counted)
++
++| Ticks | What |
++|---|---|
++| 0 | the beams end and the core is there, at the point, at 45% of its size, in both lane colours (each on its own beam's side) |
++| 0 to 8 | the core grows to its full size |
++| 4 | earth clods and dust, or spray and foam on water, and (clash wave off) one flat ring; nothing high in the air |
++| 8 to 15 | the core breaks into pieces that drift out and shrink; the light middle goes first |
++| 9 or so | the hit's freeze ends: with the clash wave on, its one ground ring and dust dome (`clash_wave.gd`, `release_delay` 0) |
++| 10 on | smoke, which clears as any smoke does |
++
++## Size
++
++The core is as wide as the shorter beam was long. It is never under four body heights (times `tier_k` for the higher tier of the two: 1, 1.25, 1.6, 2), never over 24, and on a close view the growth above four body heights stops at 0.7 of the screen's height.
++
++## Rules it keeps
++
++- Behind the fighters in depth. No light, no blend with the scene, no full-screen wash. Lane colours are never fire-red or white (`VfxAura.lane_color`).
++- One ring: the sim's two rings of that tick are left out of the reference view (`VfxHub.reference_events`), the wave draws one and not two and the burst none; with the wave off (the default today) the burst draws the one ring.
++- It asks the flash register as one explosion; refused, or under Reduce flashing or Reduced motion, the colours are darkened 10% and the light heart is lowered.
++- Not handled: a second fight's struggle (`otherfights`, off by default) keeps the sim's rings and shows no core.
+diff --git a/render/vfx/burst.gd b/render/vfx/burst.gd
+new file mode 100644
+index 000000000..6c2f3aa94
+--- /dev/null
++++ b/render/vfx/burst.gd
+@@ -0,0 +1,248 @@
++class_name VfxBurst
++extends RefCounted
++## The burst where a beam struggle's point goes off (the cue `beam_end` with source `burst`; docs/vfx/struggle-burst.md). Three things in turn: a core in both
++## beams' colours that grows from the knot and breaks into pieces (gone in a quarter of a second), then thrown earth or water by what is under it, then smoke
++## that clears. It is behind the fighters in depth, has no ring of its own and lights nothing. Numbers: data/vfx/burst.json.
++## Presentation only: it reads the fighters, the ground and the cues, draws no number but the pool's own cosmetic ones, and writes nothing of the sim.
++
++const DEFAULTS: Dictionary = {
++	"min_bh": 4.0, "tier_k": [1.0, 1.25, 1.6, 2.0], "max_bh": 24.0, "screen_h": 0.7, "start_k": 0.45,
++	"grow_ticks": 8, "break_tick": 8, "gone_tick": 15, "lobes": 10, "chips": 10, "z_back": 4.0,
++	"calm_body": 0.10, "calm_heart": 0.22, "heart": 0.5,
++	"throw_tick": 4, "chunks": 18, "dust": 10, "spray": 28, "smoke_tick": 10, "smoke": 9, "air_k": 1.3, "ring_k": 1.6, "ring_s": 0.9, "ring_alpha": 0.55,
++}
++
++class Boom:
++	var x: float = 0.0
++	var y: float = 0.0
++	var z: float = 0.0
++	var R: float = 0.0            # the core's radius at its largest
++	var ca := Color.WHITE         # the lane colour of the fighter at A's end, and of the one at D's
++	var cb := Color.WHITE
++	var dir: float = 1.0          # +1 when A is left of D
++	var age: int = 0              # ticks, the frozen ones of the hit counted too: the blast opens on the tick the beams end
++	var salt: float = 0.0       # the pieces' own places, from the tick
++	var calm: bool = false
++
++var booms: Array = []
++var made: Dictionary = {}         # counters, for the tests
++var wave_on: bool = false         # the clash's wave is on (clash_wave.gd): its release is the burst's ring, and the burst draws none
++var _pair := Vector2i(-1, -1)     # the struggle's two slots (A, D), from its start cue: the sim clears S.game.clash before the end's
++
++static var _data: Dictionary = {}
++static var _loaded: bool = false
++
++
++static func warm() -> void:
++	if _loaded:
++		return
++	_loaded = true
++	var path := "res://data/vfx/burst.json"
++	if FileAccess.file_exists(path):
++		var v = JSON.parse_string(FileAccess.get_file_as_string(path))
++		if v is Dictionary:
++			_data = v
++
++
++static func p(key: String):
++	warm()
++	var v = _data.get(key)
++	return v if v != null else DEFAULTS[key]
++
++
++static func pf(key: String) -> float:
++	return float(p(key))
++
++
++func reset() -> void:
++	booms.clear()
++	made = {}
++	_pair = Vector2i(-1, -1)
++
++
++## Is this the cue of a struggle that went off?
++static func is_burst(e) -> bool:
++	return e.type == "cue" and String(e.kind) == "beam_end" and String(VfxHub._g(e, "source", "")) == "burst"
++
++
++## This tick's cues. `ppu`: the closer view's pixels per unit at 768 high (0 unknown), which bounds the core's size on screen.
++## It asks the flash register as one explosion; refused, it is drawn in its calm colours.
++func on_events(S: SimState, events: Array, calm: bool, ppu: float, flashes: VfxFlashRegistry = null) -> void:
++	for e in events:
++		if e.type != "cue":
++			continue
++		if String(e.kind) == "beam_struggle" and String(e.text) == "start":
++			_pair = Vector2i(int(e.actor), int(VfxHub._g(e, "target", -1)))
++		elif is_burst(e):
++			_begin(S, e, calm, ppu, flashes)
++
++
++func _begin(S: SimState, e, calm: bool, ppu: float, flashes: VfxFlashRegistry) -> void:
++	var n: int = S.fighters.size()
++	var ia: int = _pair.x
++	var id: int = _pair.y
++	_pair = Vector2i(-1, -1)
++	if ia < 0 or id < 0 or ia >= n or id >= n or ia == id:
++		ia = 0
++		id = 1
++	if n < 2:
++		return
++	var A = S.fighters[ia]
++	var D = S.fighters[id]
++	var mid: float = clampf(float(VfxHub._g(e, "x", 0.5)), 0.0, 1.0)
++	var dx: float = SimWrap.sdx(A.x, D.x)
++	var b := Boom.new()
++	b.x = SimWrap.wrap(A.x + dx * mid)
++	b.y = A.y + 38.0 + (D.y - A.y) * mid
++	b.z = A.z + (D.z - A.z) * mid
++	# as wide as the shorter beam was long, never under `min_bh` body heights (more at a higher tier), never over `max_bh` or `screen_h` of the screen's height
++	var short: float = minf(Vector2(dx * mid, b.y - A.y - 38.0).length(), Vector2(dx * (1.0 - mid), D.y + 38.0 - b.y).length())
++	var tiers: Array = p("tier_k")
++	var tier: int = maxi(VfxReact.tier_of(A), VfxReact.tier_of(D))
++	var floor_w: float = pf("min_bh") * float(tiers[clampi(tier - 1, 0, tiers.size() - 1)]) * VfxLook.BH
++	var w: float = minf(maxf(short, floor_w), pf("max_bh") * VfxLook.BH)
++	if ppu > 0.0:
++		w = maxf(minf(w, pf("screen_h") * 768.0 / ppu), pf("min_bh") * VfxLook.BH)      # a tier's growth gives way to a close view: never a screenful
++	b.R = w * 0.5
++	b.ca = VfxPress.lane_of(S, ia)
++	b.cb = VfxPress.lane_of(S, id)
++	b.dir = 1.0 if dx >= 0.0 else -1.0
++	b.salt = fposmod(float(S.tick) * 0.6180339 + 0.31, 1.0)
++	var granted: bool = true
++	if flashes != null:
++		granted = flashes.ask("explosion", VfxClashLook.mix_tint(b.ca, b.cb), S.tick, VfxFlashRegistry.disc_px(b.R, flashes.ppu_at(b.z)))
++	b.calm = calm or not granted
++	made["refused"] = int(made.get("refused", 0)) + (0 if granted else 1)
++	booms.append(b)
++	while booms.size() > 2:
++		booms.pop_front()
++	made["boom"] = int(made.get("boom", 0)) + 1
++
++
++## Once a tick, frozen or not.
++func step(S: SimState, debris: VfxDebris, quality: int, reduced: bool) -> void:
++	var i: int = 0
++	while i < booms.size():
++		var b: Boom = booms[i]
++		b.age += 1
++		var q: float = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced else 1.0)
++		if debris != null and b.age == int(p("throw_tick")):
++			_throw(S, b, debris, q)
++		if debris != null and b.age == int(p("smoke_tick")):
++			_smoke(b, debris, q)
++		if b.age > maxi(int(p("gone_tick")), int(p("smoke_tick"))):
++			booms.remove_at(i)
++		else:
++			i += 1
++
++
++## What is under the point: "air" when the ground is out of the core's reach, else "water" or "earth".
++static func under(S: SimState, b: Boom) -> String:
++	var wet: bool = WorldWater.surfaceAt(S, b.x) != WorldWater.DRY
++	if b.y - floor_at(S, b.x) > b.R * pf("air_k"):
++		return "air"
++	return "water" if wet else "earth"
++
++
++## The water's surface where there is water, else the ground.
++static func floor_at(S: SimState, x: float) -> float:
++	var s: float = WorldWater.surfaceAt(S, x)
++	return s if s != WorldWater.DRY else WorldTerrain.groundY(S, x)
++
++
++func _throw(S: SimState, b: Boom, debris: VfxDebris, q: float) -> void:
++	var what: String = under(S, b)
++	made[what] = int(made.get(what, 0)) + 1
++	if what == "air":
++		return
++	var rd: SimRng = debris._rd
++	var gy: float = floor_at(S, b.x)
++	var z: float = b.z - pf("z_back")
++	if not wave_on:
++		var rc: Color = VfxClashLook.mix_tint(b.ca, b.cb)
++		rc.a = pf("ring_alpha")
++		debris.ring_tint(b.x, gy + 6.0, z - 20.0, b.R * 0.4, b.R * pf("ring_k"), pf("ring_s"), rc, 0.1)     # the one wave: flat on the ground, behind the fighters
++		made["ring"] = int(made.get("ring", 0)) + 1
++	var speed: float = 700.0 + 2.2 * b.R
++	debris.z_shift = 0.0
++	if what == "water":
++		debris.z_shift = b.z      # the spray has no depth of its own
++		for k in range(maxi(int(round(pf("spray") * q)), 6)):
++			var off: float = rd.range_(-0.6, 0.6)
++			debris.spray(b.x + off * b.R, gy + 4.0, off * rd.range_(0.5, 1.2) * speed, rd.range_(0.6, 1.5) * speed, rd.range_(40.0, 90.0), rd.range_(0.6, 1.1), gy)
++		for k in range(maxi(int(round(pf("dust") * q)), 3)):
++			var side: float = 1.0 if k % 2 == 0 else -1.0
++			debris.foam(b.x + side * rd.range_(0.2, 1.0) * b.R, gy + 8.0, side * rd.range_(60.0, 220.0), rd.range_(20.0, 90.0), rd.range_(30.0, 60.0), rd.range_(0.8, 1.4))
++		debris.z_shift = 0.0
++		return
++	var tones: Array = VfxEarth.tones_for_surface("soil", b.x)
++	var biome: String = VfxPalette.biome_key(b.x)
++	for k in range(maxi(int(round(pf("chunks") * q)), 4)):
++		var off2: float = rd.range_(-0.6, 0.6)
++		var side2: float = 1.0 if off2 >= 0.0 else -1.0
++		debris.chunk(b.x + off2 * b.R, gy + 6.0, z, side2 * rd.range_(0.3, 1.0) * speed, rd.range_(0.6, 1.4) * speed, rd.range_(10.0, 22.0), rd.range_(0.9, 1.5), tones, 2, 10.0)
++	for k in range(maxi(int(round(pf("dust") * q)), 3)):
++		var side3: float = 1.0 if k % 2 == 0 else -1.0
++		debris.dust_puff(biome, b.x + side3 * rd.range_(0.3, 1.0) * b.R, gy + rd.range_(4.0, 24.0), z - rd.range_(0.0, 20.0), side3 * rd.range_(80.0, 320.0), rd.range_(30.0, 140.0), 36.0, 96.0, rd.range_(0.9, 1.6), k % 3)
++
++
++func _smoke(b: Boom, debris: VfxDebris, q: float) -> void:
++	var rd: SimRng = debris._rd
++	for k in range(maxi(int(round(pf("smoke") * q)), 3)):
++		debris.smoke(b.x + rd.range_(-0.6, 0.6) * b.R, b.y + rd.range_(-0.35, 0.45) * b.R, b.z - pf("z_back") - 2.0, rd.range_(0.16, 0.30) * b.R, rd.range_(0.8, 1.6))
++	made["smoke"] = int(made.get("smoke", 0)) + 1
++
++
++## The core as discs at this age, back to front: [x from the centre, y from the centre, radius, colour]. A closed form of age and salt, so every view draws the
++## same and a seek is right. It grows from `start_k` of its size, then breaks: each lobe drifts out and shrinks to nothing on its own tick, the middle first.
++static func discs(b: Boom, age: float) -> Array:
++	var out: Array = []
++	var gone: float = pf("gone_tick")
++	if age >= gone:
++		return out
++	var brk: float = pf("break_tick")
++	var g: float = clampf(age / maxf(pf("grow_ticks"), 1.0), 0.0, 1.0)
++	var k: float = lerpf(pf("start_k"), 1.0, 1.0 - (1.0 - g) * (1.0 - g))
++	var R: float = b.R * k
++	var drift: float = smoothstep(brk, gone, age)
++	var ca: Color = b.ca.darkened(pf("calm_body")) if b.calm else b.ca
++	var cb: Color = b.cb.darkened(pf("calm_body")) if b.calm else b.cb
++	var lift: float = pf("calm_heart") if b.calm else pf("heart")
++	ca.a = 1.0
++	cb.a = 1.0
++	var n: int = maxi(int(p("lobes")), 4)
++	var lights: Array = []
++	# the lobes: a ring of overlapping discs, each in the colour of the beam that came from its side
++	for i in range(n):
++		var h: float = fposmod(b.salt + float(i) * 0.6180339, 1.0)
++		var h2: float = fposmod(b.salt * 7.0 + float(i) * 0.4142135, 1.0)
++		var ang: float = TAU * (float(i) + 0.5 * h) / float(n)
++		var u := Vector2(cos(ang), sin(ang))
++		var col: Color = cb if u.x * b.dir > 0.0 else ca
++		var left: float = 1.0 - smoothstep(brk + 3.0 * h2, gone - 2.0 * h, age)
++		if left <= 0.0:
++			continue
++		var c: Vector2 = u * R * (0.62 + 0.10 * h) * (1.0 + 0.45 * drift)
++		var r: float = R * (0.30 + 0.10 * h2) * left
++		out.append([c.x, c.y, r, col])
++		lights.append([c.x * 0.86, c.y * 0.86, r * 0.55, col.lightened(lift * 0.6)])
++	# chips thrown out past the edge
++	for i in range(int(p("chips"))):
++		var h3: float = fposmod(b.salt * 3.0 + float(i) * 0.7548776, 1.0)
++		var ang2: float = TAU * h3
++		var u2 := Vector2(cos(ang2), sin(ang2))
++		var r2: float = R * (0.05 + 0.04 * fposmod(h3 * 5.0, 1.0)) * (1.0 - smoothstep(brk, gone, age))
++		if r2 > 0.5:
++			var far: float = R * (0.9 + 0.7 * fposmod(h3 * 11.0, 1.0)) * (1.0 - (1.0 - age / gone) * (1.0 - age / gone))
++			out.append([u2.x * far, u2.y * far, r2, cb if u2.x * b.dir > 0.0 else ca])
++	# the middle: half in each colour, a lighter heart over both; it is the first thing gone
++	var mid: float = 1.0 - smoothstep(brk - 2.0, gone - 4.0, age)
++	if mid > 0.0:
++		out.append([-b.dir * R * 0.18, 0.0, R * 0.56 * mid, ca])
++		out.append([b.dir * R * 0.18, 0.0, R * 0.56 * mid, cb])
++	out.append_array(lights)
++	if mid > 0.0:
++		var hc: Color = VfxClashLook.mix_tint(b.ca, b.cb).lightened(lift)
++		hc.a = 1.0
++		out.append([0.0, 0.0, R * 0.34 * mid, hc])
++	return out
+diff --git a/render/vfx/burst_view.gd b/render/vfx/burst_view.gd
+new file mode 100644
+index 000000000..b62dbb45a
+--- /dev/null
++++ b/render/vfx/burst_view.gd
+@@ -0,0 +1,70 @@
++class_name VfxBurstView
++extends MultiMeshInstance3D
++## One pane's drawing of burst.gd's core: solid discs on the transformation's shader (hard edge, no light, no blend, bent with the globe), behind the fighters.
++## Reads only; a child of the layer (vfx_layer.gd).
++
++const CAP := 96
++const STRIDE := 20
++
++var count: int = 0
++var _buf := PackedFloat32Array()
++
++
++func _init() -> void:
++	var q := QuadMesh.new()
++	q.size = Vector2.ONE
++	var mm := MultiMesh.new()
++	mm.transform_format = MultiMesh.TRANSFORM_3D
++	mm.use_colors = true
++	mm.use_custom_data = true
++	mm.mesh = q
++	mm.instance_count = CAP
++	mm.visible_instance_count = 0
++	mm.custom_aabb = AABB(Vector3(-40000.0, -12000.0, -4000.0), Vector3(80000.0, 40000.0, 8000.0))
++	multimesh = mm
++	var m := ShaderMaterial.new()
++	m.shader = preload("res://render/vfx/shaders/transform.gdshader")
++	m.render_priority = -1          # behind the smoke, the clods and the spray
++	material_override = m
++	cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
++	_buf.resize(CAP * STRIDE)
++
++
++func update(hub: VfxHub, cam_x: float, half_w: float, a: float) -> void:
++	var n: int = 0
++	for b: VfxBurst.Boom in hub.burst.booms:
++		var dx: float = SimWrap.sdx(cam_x, b.x)
++		if absf(dx) > half_w + b.R * 2.0:
++			continue
++		var z: float = b.z - VfxBurst.pf("z_back")
++		for d in VfxBurst.discs(b, float(b.age) + a):
++			if n >= CAP:
++				break
++			var o: int = n * STRIDE
++			var w: float = float(d[2]) * 2.0
++			var c: Color = d[3]
++			_buf[o] = w
++			_buf[o + 1] = 0.0
++			_buf[o + 2] = 0.0
++			_buf[o + 3] = dx + float(d[0])
++			_buf[o + 4] = 0.0
++			_buf[o + 5] = w
++			_buf[o + 6] = 0.0
++			_buf[o + 7] = b.y + float(d[1])
++			_buf[o + 8] = 0.0
++			_buf[o + 9] = 0.0
++			_buf[o + 10] = 1.0
++			_buf[o + 11] = z
++			_buf[o + 12] = c.r
++			_buf[o + 13] = c.g
++			_buf[o + 14] = c.b
++			_buf[o + 15] = 1.0
++			_buf[o + 16] = 1.0      # a ring as thick as its radius: a solid disc
++			_buf[o + 17] = 0.0
++			_buf[o + 18] = 1.0
++			_buf[o + 19] = 0.0
++			n += 1
++	count = n
++	multimesh.visible_instance_count = n
++	if n > 0:
++		multimesh.buffer = _buf
+diff --git a/render/vfx/clash_wave.gd b/render/vfx/clash_wave.gd
+index 299b86db5..af622475c 100644
+--- a/render/vfx/clash_wave.gd
++++ b/render/vfx/clash_wave.gd
+@@ -14,7 +14,7 @@ extends RefCounted
+ const DEFAULTS: Dictionary = {
+ 	"grow_r0": 75.0, "grow_r1": 225.0, "ring_gap_s": 2.0, "ring_life_s": 1.2, "ring_alpha": 0.55, "ring_rise_s": 0.1, "skirt_puffs": 3.0,
+ 	"release_r": [1136.0, 1821.0, 2466.0, 3096.0], "height_reach": 1600.0, "air_k": 0.5,
+-	"release_delay": 12.0, "rise_s": 0.3, "fall_s": 1.1, "second_k": 0.7, "release_alpha": 0.7, "thin_k": 0.6,
++	"release_delay": 0.0, "rise_s": 0.3, "fall_s": 1.1, "second_k": 0.7, "release_alpha": 0.7, "thin_k": 0.6,
+ 	"dug_ref": 400.0, "dug_min_k": 0.5, "dome_k": 0.35, "dome_max": 225.0, "dome_puffs": 14.0, "smoke_puffs": 4.0, "back": 60.0,
+ }
+ const F_END: Dictionary = {"win": 0.6, "break": 0.5, "draw": 1.0}
+@@ -31,6 +31,7 @@ class Release:
+ 	var col: Color = Color.WHITE
+ 
+ var releases: Array = []
++var one_ring: bool = false          # the next release draws one ring, not two: a struggle's burst is drawing the blast (RL-565)
+ var made: Dictionary = {}            # counters by kind, for the tests
+ var _ring_t: float = -100.0
+ var last_z: float = 0.0              # the depth of the last growth ring, for the tests
+@@ -86,6 +87,7 @@ static func release_radius(mean_tier: float, how: String) -> float:
+ 
+ func reset() -> void:
+ 	releases.clear()
++	one_ring = false
+ 	made = {}
+ 	_ring_t = -100.0
+ 	_last_end_tick = -1000
+@@ -203,7 +205,9 @@ func _release(S: SimState, r: Release, debris: VfxDebris, q: float, reduced: boo
+ 	var life: float = rise + p("fall_s")
+ 	debris.ring_tint(r.x, r.y + 6.0, r.z, r.R * 0.15, r.R, life, col, rise)
+ 	made["ring"] = int(made.get("ring", 0)) + 1
+-	if not reduced and not thin:
++	var single: bool = one_ring
++	one_ring = false
++	if not reduced and not thin and not single:
+ 		var col2: Color = r.col
+ 		col2.a = p("release_alpha") * r.k * 0.6
+ 		debris.ring_tint(r.x, r.y + 6.0, r.z, r.R * 0.1, r.R * p("second_k"), life * 1.1, col2, rise)
+diff --git a/render/vfx/reach.gd b/render/vfx/reach.gd
+index 8580725df..0f27ffbed 100644
+--- a/render/vfx/reach.gd
++++ b/render/vfx/reach.gd
+@@ -53,6 +53,7 @@ class Fx:
+ 	var fired: bool = false         # a double hit's dust has been thrown
+ 
+ var fx: Array = []
++var _st_pair := Vector2i(-1, -1)           # the struggle's two slots, from its start cue: the sim clears S.game.clash before the ending's cue
+ var struggle_on: bool = false              # a beam struggle is on (the cues `beam_struggle` to `beam_end`)
+ var struggle_marks: bool = true                  # the struggle's thin rings (beat, surge, stray): off while the beams carry the struggle (beam_struggle.gd)
+ var _last_mark: int = -1000                # the tick of the last surge or stray mark (calm mode keeps them 40 ticks apart)
+@@ -983,6 +984,7 @@ func _interject(S: SimState, e, reduced: bool) -> void:
+ func _beam_struggle(S: SimState, e, reduced: bool) -> void:
+ 	if String(e.text) != "start":
+ 		return
++	_st_pair = _pair(S, e)
+ 	_drop("spulse")
+ 	_drop("sopen")
+ 	if not struggle_marks:
+@@ -1097,14 +1099,26 @@ func _beam_end(S: SimState, e, reduced: bool, debris) -> void:
+ 		o.y = c.A.y + 38.0 + (c.D.y - c.A.y) * pt
+ 		o.dir = 1.0 if d >= 0.0 else -1.0
+ 		o.col = VfxPress.lane_of(S, fa if pt >= 0.5 else fd)       # the winner's colour: the loser is the side the point reached
++	elif _st_pair.x >= 0:
++		var A = S.fighters[_st_pair.x]
++		var D = S.fighters[_st_pair.y]
++		var d2: float = SimWrap.sdx(A.x, D.x)
++		o.slot = _st_pair.x
++		o.vic = _st_pair.y
++		o.x = SimWrap.wrap(A.x + d2 * pt)
++		o.y = A.y + 38.0 + (D.y - A.y) * pt
++		o.dir = 1.0 if d2 >= 0.0 else -1.0
++		o.col = VfxPress.lane_of(S, _st_pair.x if pt >= 0.5 else _st_pair.y)
+ 	else:
+ 		o.x = float(VfxHub._g(e, "x", 0.0))
+ 		o.y = 0.0
+ 		o.slot = int(e.actor)
+ 		o.vic = int(VfxHub._g(e, "target", 1 - o.slot))
+ 		o.col = Color(0.7, 0.8, 1.0)
+-	fx.append(o)
+ 	made["struggle_end_" + how] = int(made.get("struggle_end_" + how, 0)) + 1
++	if VfxBurst.is_burst(e):
++		return          # the point goes off (beamStruggle.burst; Combat): burst.gd draws it, with no ring from here
++	fx.append(o)
+ 	if how == "detonate" and debris != null and int(debris.quality) > 0:
+ 		var lane: Color = Color(0.0, 0.0, 0.0, 0.0)
+ 		VfxExplode.at(S, debris, o.x, o.y, 0.0, pm("detonate_bh") * VfxLook.BH, "air", "calm", lane)
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index a89ff738c..a9e560c0d 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -280,6 +280,7 @@ func _run() -> void:
+ 	_beam_trial()
+ 	_ghost_from_parts()
+ 	_clash_wave()
++	_struggle_burst()
+ 	_shot_from_outside()
+ 	_crack_heights()
+ 	_beam_pattern()
+@@ -8432,9 +8433,90 @@ func _shot_from_outside() -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## The burst where a beam struggle's point goes off (burst.gd; docs/vfx/struggle-burst.md): on the cue's own tick, both lane colours, at least 4 body heights across and wider by
++## tier, the core gone by `gone_tick`, earth or water thrown by what is under it (nothing in the air), smoke after, no ring of its own, and the sim's rings of that tick left out.
++func _struggle_burst() -> void:
++	print("the struggle's burst")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 6)
++	var f0 = S.fighters[0]
++	var f1 = S.fighters[1]
++	var land: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	var sea: float = -1.0
++	for k in range(4000):
++		var x: float = SimWrap.wrap(float(k) * 97.0 * SimConst.PS)
++		if WorldWater.surfaceAt(S, x) != WorldWater.DRY and WorldWater.surfaceAt(S, SimWrap.wrap(x + 600.0)) != WorldWater.DRY:
++			sea = x
++			break
++	var end := func(x: float, up: float, tier: float, reduced: bool) -> VfxHub:
++		var at: float = WorldWater.surfaceAt(S, x)
++		var base: float = WorldTerrain.groundY(S, x) if at == WorldWater.DRY else at
++		f0.x = SimWrap.wrap(x - 300.0)
++		f1.x = SimWrap.wrap(x + 300.0)
++		for f in [f0, f1]:
++			f.y = base + up
++			f.tier = tier
++		var h := VfxHub.new()
++		h.reset(S, 6)
++		h.reduced_flashing = reduced
++		h.px_per_unit = 0.6
++		_tick(S, h, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
++		_tick(S, h, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5})])
++		return h
++	var h: VfxHub = end.call(land, 0.0, 1.0, true)
++	var b = h.burst.booms[0] if h.burst.booms.size() == 1 else null
++	var first: Array = VfxBurst.discs(b, float(b.age)) if b != null else []
++	var cols: Array = [false, false]
++	for d in first:
++		var c: Color = d[3]
++		var near_a: bool = absf(c.h - b.ca.h) < 0.03
++		var near_b: bool = absf(c.h - b.cb.h) < 0.03
++		cols[0] = cols[0] or near_a
++		cols[1] = cols[1] or near_b
++	_check(b != null and b.age == 1 and b.calm and first.size() >= 12 and cols[0] and cols[1] and b.R * 2.0 >= 4.0 * VfxLook.BH - 0.01, "it is there on the end cue's own tick, calm under Reduce flashing, in both lane colours, %.1f body heights across at tier 1 (%d discs)" % [(b.R * 2.0 / VfxLook.BH) if b != null else -1.0, first.size()])
++	var high: VfxHub = end.call(land, 0.0, 4.0, true)
++	_check(b != null and high.burst.booms.size() == 1 and high.burst.booms[0].R > b.R * 1.5, "wider by tier (%.0f units radius at tier 4 against %.0f)" % [high.burst.booms[0].R if high.burst.booms.size() == 1 else -1.0, b.R if b != null else -1.0])
++	_check(b != null and VfxBurst.discs(b, VfxBurst.pf("gone_tick")).is_empty() and VfxBurst.pf("gone_tick") <= 16.0, "the core is gone by tick %d, about a quarter of a second" % int(VfxBurst.pf("gone_tick")))
++	var ring := SimState.FxEvent.new()      # a real event: the small-rings pass copies it
++	ring.type = "ring"
++	ring.x = land
++	ring.gr = 400.0
++	ring.r0 = 10.0
++	var cue = VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5})
++	var kept: int = h.reference_events([ring, cue]).filter(func(ev): return ev.type == "ring").size()
++	var alone: int = h.reference_events([ring]).size()
++	_check(kept == 0 and alone == 1 and h.debris.jobs.filter(func(j): return j.kind == "xwave").is_empty() and h.debris.bits.filter(func(bt): return bt.kind == VfxDebris.RING).is_empty(), "no ring on its first tick, the sim's rings left out on that tick only, and no fire waves from the reach")
++	for k in range(int(VfxBurst.pf("smoke_tick")) + 2):
++		_tick(S, h, [])
++	var chunks: int = h.debris.bits.filter(func(bt): return bt.kind == VfxDebris.CHUNK).size()
++	_check(int(h.burst.made.get("ring", 0)) == 1, "with the clash wave off, one ring on the ground and only one (%d)" % int(h.burst.made.get("ring", 0)))
++	_check(int(h.burst.made.get("earth", 0)) == 1 and chunks >= 4 and int(h.burst.made.get("smoke", 0)) == 1, "on dry ground: %d clods thrown, then smoke" % chunks)
++	for k in range(120):
++		_tick(S, h, [])
++	_check(h.burst.booms.is_empty(), "nothing is left of the record")
++	var wet: VfxHub = end.call(sea, 0.0, 1.0, true)
++	for k in range(int(VfxBurst.pf("throw_tick")) + 1):
++		_tick(S, wet, [])
++	var drops: int = wet.debris.bits.filter(func(bt): return bt.kind == VfxDebris.SPRAY).size()
++	_check(sea >= 0.0 and int(wet.burst.made.get("water", 0)) == 1 and drops >= 6, "on water: spray (%d), no clods" % drops)
++	var air: VfxHub = end.call(land, 4000.0, 1.0, true)
++	for k in range(int(VfxBurst.pf("smoke_tick")) + 2):
++		_tick(S, air, [])
++	_check(int(air.burst.made.get("air", 0)) == 1 and air.debris.bits.filter(func(bt): return bt.kind == VfxDebris.CHUNK or bt.kind == VfxDebris.SPRAY).is_empty() and int(air.burst.made.get("smoke", 0)) == 1, "high in the air: nothing thrown, the smoke only")
++	var waved: VfxHub = end.call(land, 0.0, 1.0, true)
++	waved.clash_wave_enabled = true
++	waved.burst.wave_on = true
++	waved.burst._throw(S, waved.burst.booms[0], waved.debris, 1.0)
++	_check(int(waved.burst.made.get("ring", 0)) == 0, "with the clash wave on the ring is the wave's, and the burst draws none")
++	var full: VfxHub = end.call(land, 0.0, 1.0, false)
++	var asked: Array = full.flashes.log.filter(func(r): return String(r["source"]) == "explosion")
++	_check(asked.size() >= 1, "with flashing allowed it asks the register as an explosion (%d ask)" % asked.size())
++	S.game.clash = null
++
++
+ ## The clash's shockwave (docs/vfx/clash-shockwave.md; docs/world/struggle-meet.md; Legal RL-246): the growth rings come from World's cue `struggle_ring`, at most one in 2 s whatever arrives, rising over at least 6 ticks, behind the fighters,
+ ## and none for a pulse; ONE release at the end (`beam_clash_end` with r, rGlass, dug and `shape`): one rise of at least 0.3 s and one fall of at least 1 s, a ring out to the bowl, or a thin ring at the glass radius with the burn
+-## in the air for scorch and air, a dust dome at most 6 body heights across, started after the cue's own tick, never two in one tick; a cue without the fields reads the crater by tier; off with the switch.
++## in the air for scorch and air, a dust dome at most 6 body heights across, on the cue's own tick (release_delay 0), never two in one tick; a cue without the fields reads the crater by tier; off with the switch.
+ func _clash_wave() -> void:
+ 	print("the clash's shockwave")
+ 	var S := SimCore.createSim()
+@@ -8488,7 +8570,7 @@ func _clash_wave() -> void:
+ 		if b.kind == VfxDebris.RING and b.mode == 3 and b.rise >= 0.3 - 1e-6 and ((b.sx - b.grow * b.age) * 0.5 + b.grow * 0.5 * b.life) > 1100.0:
+ 			big = b
+ 	var reach: float = ((big.sx - big.grow * big.age) * 0.5 + big.grow * 0.5 * big.life) if big != null else -1.0
+-	_check(made_end == 1 and at_cue == 0 and rings == 2 and dust >= 4 and big != null and absf(reach - 1200.0) < 1.0 and big.rise >= 0.3 - 1e-6 and big.life - big.rise >= 1.0 - 1e-6, "one release for the end cue (a second in the same tick is ignored): nothing in its own tick, then a ring out to the bowl (%.0f units) with a rise of %.2f s and a fall of %.2f s, a softer second inside it (%d rings), and a dust dome (%d puffs)" % [reach, big.rise if big != null else -1.0, (big.life - big.rise) if big != null else -1.0, rings, dust])
++	_check(made_end == 1 and at_cue >= 1 and rings == 2 and dust >= 4 and big != null and absf(reach - 1200.0) < 1.0 and big.rise >= 0.3 - 1e-6 and big.life - big.rise >= 1.0 - 1e-6, "one release for the end cue (a second in the same tick is ignored), on the cue's own tick (release_delay 0): a ring out to the bowl (%.0f units) with a rise of %.2f s and a fall of %.2f s, a softer second inside it (%d rings), and a dust dome (%d puffs)" % [reach, big.rise if big != null else -1.0, (big.life - big.rise) if big != null else -1.0, rings, dust])
+ 	_check(h.clash_wave.last_dome <= 3.0 * VfxLook.BH + 0.01, "the dust dome is at most 6 body heights across (%.0f units radius, %.0f allowed)" % [h.clash_wave.last_dome, 3.0 * VfxLook.BH])
+ 	# an air burst: no bowl, a thin ring at the glass radius, the burn in the air, no dust
+ 	var h2 := VfxHub.new()
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index be8c6f6ed..1192bf86c 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -85,6 +85,7 @@ var shots_enabled: bool = VfxLook.SHOTS_DEFAULT   # energy blasts: every shot in
+ var shots := VfxShots.new()
+ var clash_wave_enabled: bool = VfxLook.CLASH_WAVE_DEFAULT   # the clash's shockwave at the meeting point: growth rings while it runs, one release at its end (clash_wave.gd): off by default
+ var clash_wave := VfxClashWave.new()
++var burst := VfxBurst.new()                        # the blast where a struggle's point goes off (burst.gd, burst_view.gd): only on a `beam_end` cue with source `burst`
+ var beamplay_enabled: bool = VfxLook.BEAMPLAY_DEFAULT   # the beam plays' effects, by cue (beamplay.gd, drawn by shots_view.gd)
+ var beamplay := VfxBeamPlay.new()
+ var glare_enabled: bool = VfxLook.GLARE_DEFAULT   # the rival's glasses glare (glare.gd, drawn by shots_view.gd)
+@@ -236,6 +237,7 @@ func reset(S: SimState, p_seed: int) -> void:
+ 	debris.reset(seed)
+ 	stage_feed.reset()
+ 	clash_wave.reset()
++	burst.reset()
+ 	xform.reset(seed)
+ 	aura.reset()
+ 	react.debris = debris
+@@ -559,6 +561,15 @@ func _consume(S: SimState, events: Array) -> void:
+ 				shots.carry_burst(S, debris, float(c[0]), float(c[1]), float(c[2]), float(c[3]), c[4])
+ 	else:
+ 		carry.reset()
++	if not is_other:
++		var booms: int = int(burst.made.get("boom", 0))
++		burst.wave_on = clash_wave_enabled
++		burst.on_events(S, events, reduced_motion or reduced_flashing, px_per_unit, flashes)
++		if clash_wave_enabled and int(burst.made.get("boom", 0)) > booms:
++			clash_wave.one_ring = true      # the burst has no ring of its own, and the wave's release draws one, not two (RL-565)
++		debris.quality = quality
++		debris.reduced = reduced_motion
++		burst.step(S, debris, quality, reduced_motion)
+ 	if clash_wave_enabled:
+ 		clash_wave.on_events(S, events, debris, quality, reduced_motion)
+ 		clash_wave.step(S, frozen, debris, quality, reduced_motion)
+@@ -1418,6 +1429,11 @@ func reference_events(events: Array) -> Array:
+ 			events = events.filter(func(ev): return not dash.mutes(ev))   # a move that leaves solid copies sends no outline after-images as well
+ 	if enabled and rings_small_enabled:
+ 		events = _small_rings(events)
++	if enabled and not is_other:
++		for e in events:
++			if VfxBurst.is_burst(e):
++				events = events.filter(func(ev): return ev.type != "ring")   # the sim's own two rings on a struggle's burst: the burst and the wave's one ring say it (RL-565)
++				break
+ 	if not (enabled and earth_enabled):
+ 		return events
+ 	for e in events:
+diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
+index 1d98f3460..75398c681 100644
+--- a/render/vfx/vfx_layer.gd
++++ b/render/vfx/vfx_layer.gd
+@@ -11,6 +11,7 @@ var hub: VfxHub
+ var trail_view := VfxTrailView.new()
+ var transform_view := VfxTransformView.new()
+ var energy_view := VfxEnergyView.new()      # L3: a looked fighter's aura (look/energy_view.gd; empty with the switch off)
++var burst_view := VfxBurstView.new()        # a beam struggle's burst: its core (burst_view.gd)
+ var collapse_view := VfxCollapseView.new()  # a fallen building's chunks and dust (collapse_view.gd)
+ var dash_view := VfxDashView.new()          # the record a fast move leaves (dash_view.gd): copies of the body, tracers
+ var rocks_view := VfxRocksView.new()
+@@ -42,6 +43,8 @@ func _init() -> void:
+ 	add_child(energy_view)
+ 	dash_view.name = "Dash"
+ 	add_child(dash_view)
++	burst_view.name = "Burst"
++	add_child(burst_view)
+ 	collapse_view.name = "Collapse"
+ 	add_child(collapse_view)
+ 	add_child(rocks_view)
+@@ -101,6 +104,7 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
+ 		rocks_view.visible = false
+ 		energy_view.visible = false
+ 		dash_view.visible = false
++		burst_view.visible = false
+ 		collapse_view.visible = false
+ 		crack_view.visible = false
+ 		hole_view.visible = false
+@@ -123,6 +127,8 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
+ 	if pw != null and pw.get("cam_rig") != null:
+ 		trail_view.cam_dist = pw.cam_rig.dist   # the camera's distance to the fighter plane (position.z is not once the camera pitches)
+ 	trail_view.update(hub, host, a, cam_x, zoom, half_w)
++	burst_view.visible = true
++	burst_view.update(hub, cam_x, half_w, a)
+ 	collapse_view.visible = hub.collapse_on
+ 	if hub.collapse_on:
+ 		collapse_view.update(hub, cam_x, half_w)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 7c396e618..71a59b708 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -284351,6 +284351,67 @@
+         "pointer": "/rates/struggle_beat"
+       }
+     },
++    {
++      "id": "vfx-burst-valid",
++      "schema": "vfx-burst.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/version": 1
++          },
++          "file": "data/vfx/burst.json"
++        }
++      ],
++      "expect": null
++    },
++    {
++      "id": "vfx-burst-version-required",
++      "schema": "vfx-burst.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/version"
++          ],
++          "file": "data/vfx/burst.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "vfx-burst-unknown-key",
++      "schema": "vfx-burst.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/extra": 1
++          },
++          "file": "data/vfx/burst.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/extra"
++      }
++    },
++    {
++      "id": "vfx-burst-screen-too-big",
++      "schema": "vfx-burst.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/screen_h": 1.5
++          },
++          "file": "data/vfx/burst.json"
++        }
++      ],
++      "expect": {
++        "rule": "maximum",
++        "pointer": "/screen_h"
++      }
++    },
+     {
+       "id": "vfx-meteor-valid",
+       "schema": "vfx-meteor.schema.json",
+diff --git a/tools/schemas/map.json b/tools/schemas/map.json
+index c0298f042..15fb91c4c 100644
+--- a/tools/schemas/map.json
++++ b/tools/schemas/map.json
+@@ -759,6 +759,10 @@
+       "match": "data/vfx/clash.json",
+       "schema": "vfx-clash.schema.json"
+     },
++    {
++      "match": "data/vfx/burst.json",
++      "schema": "vfx-burst.schema.json"
++    },
+     {
+       "match": "data/vfx/perf.json",
+       "schema": "vfx-perf.schema.json"
+diff --git a/tools/schemas/vfx-burst.schema.json b/tools/schemas/vfx-burst.schema.json
+new file mode 100644
+index 000000000..e1415d013
+--- /dev/null
++++ b/tools/schemas/vfx-burst.schema.json
+@@ -0,0 +1,37 @@
++{
++  "$schema": "https://json-schema.org/draft/2020-12/schema",
++  "$id": "meridian/vfx-burst",
++  "title": "vfx struggle burst (version 1)",
++  "description": "data/vfx/burst.json: the burst where a beam struggle's point goes off (docs/vfx/struggle-burst.md). Presentation only: read by render/vfx/burst.gd, never by the sim. Policy: closed except keys starting with an underscore.",
++  "type": "object",
++  "required": ["version"],
++  "properties": {
++    "version": { "const": 1 },
++    "min_bh": { "type": "number", "exclusiveMinimum": 0 },
++    "tier_k": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0 }, "minItems": 1 },
++    "max_bh": { "type": "number", "exclusiveMinimum": 0 },
++    "screen_h": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 },
++    "start_k": { "type": "number", "minimum": 0, "maximum": 1 },
++    "grow_ticks": { "type": "integer", "minimum": 1 },
++    "break_tick": { "type": "integer", "minimum": 1 },
++    "gone_tick": { "type": "integer", "minimum": 2 },
++    "lobes": { "type": "integer", "minimum": 4, "maximum": 20 },
++    "chips": { "type": "integer", "minimum": 0, "maximum": 20 },
++    "z_back": { "type": "number", "minimum": 0 },
++    "calm_body": { "type": "number", "minimum": 0, "maximum": 1 },
++    "calm_heart": { "type": "number", "minimum": 0, "maximum": 1 },
++    "heart": { "type": "number", "minimum": 0, "maximum": 1 },
++    "throw_tick": { "type": "integer", "minimum": 1 },
++    "chunks": { "type": "integer", "minimum": 0, "maximum": 40 },
++    "dust": { "type": "integer", "minimum": 0, "maximum": 30 },
++    "spray": { "type": "integer", "minimum": 0, "maximum": 60 },
++    "smoke_tick": { "type": "integer", "minimum": 1 },
++    "smoke": { "type": "integer", "minimum": 0, "maximum": 30 },
++    "air_k": { "type": "number", "minimum": 0 },
++    "ring_k": { "type": "number", "exclusiveMinimum": 0 },
++    "ring_s": { "type": "number", "exclusiveMinimum": 0 },
++    "ring_alpha": { "type": "number", "minimum": 0, "maximum": 1 }
++  },
++  "additionalProperties": false,
++  "patternProperties": { "^_": true }
++}
+diff --git a/tools/schemas/vfx-clash.schema.json b/tools/schemas/vfx-clash.schema.json
+index 8d29b517d..2273e16a8 100644
+--- a/tools/schemas/vfx-clash.schema.json
++++ b/tools/schemas/vfx-clash.schema.json
+@@ -544,7 +544,7 @@
+         },
+         "release_delay": {
+           "type": "number",
+-          "exclusiveMinimum": 0
++          "minimum": 0
+         },
+         "second_k": {
+           "type": "number",

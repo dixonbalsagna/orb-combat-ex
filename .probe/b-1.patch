@@ -1,0 +1,62 @@
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index a9e560c0dfe06f24f0f9c4152714ff200c9e058e..460ea0f5f72d5e2fe1ad059e3fc00ac0be2bd2ef 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -281,6 +281,7 @@ func _run() -> void:
+ 	_ghost_from_parts()
+ 	_clash_wave()
+ 	_struggle_burst()
++	_struggle_mends()
+ 	_shot_from_outside()
+ 	_crack_heights()
+ 	_beam_pattern()
+@@ -8514,6 +8515,49 @@ func _struggle_burst() -> void:
+ 	S.game.clash = null
+ 
+ 
++## Two things a struggle's burst leaves in the air (the Stand-in's cold look at Combat's film, 2026-12-28): the calm blow mark's puff
++## where a thrown body stood, and WorldStructures.explode's flames and rock at a point the ground was never near.
++func _struggle_mends() -> void:
++	print("the struggle's burst: nothing left hanging")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 6)
++	var land: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	var g: float = WorldTerrain.groundY(S, land)
++	S.fighters[0].x = land
++	S.fighters[0].y = g + 4000.0
++	var cue: Dictionary = {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5}
++	var thrown := func(burst: bool) -> VfxHub:
++		var h := VfxHub.new()
++		h.reset(S, 6)
++		h.reduced_flashing = true
++		var evs: Array = [VfxMock.ev("launch", {"actor": 0.0, "target": 1.0, "amount": 3100.0, "face": 1.0})]
++		if burst:
++			evs.append(VfxMock.ev("cue", cue))
++		_tick(S, h, evs)
++		return h
++	var plain: VfxHub = thrown.call(false)
++	var burst_on: VfxHub = thrown.call(true)
++	_check(not plain.blows.puffs.is_empty() and burst_on.blows.puffs.is_empty(), "Reduce flashing: a launch leaves its puff (%d), a launch on the tick of a struggle's burst leaves none (%d)" % [plain.blows.puffs.size(), burst_on.blows.puffs.size()])
++	var r: float = 200.0
++	var point := func(up: float, burst: bool) -> VfxHub:
++		var h := VfxHub.new()
++		h.reset(S, 6)
++		var at := {"x": land, "y": g + up, "z": 0.0}
++		var evs: Array = [
++			VfxMock.ev("ring", at.merged({"gr": r * 1.5, "col": "#ff8a3d", "life": 0.7, "r0": 10.0, "owner": -1.0})),
++			VfxMock.ev("fire", at.merged({"n": 10})),
++			VfxMock.ev("debris", at.merged({"n": 10, "col": "#6d6a66", "spd": 700.0}))]
++		if burst:
++			evs.append(VfxMock.ev("cue", cue))
++		_tick(S, h, evs)
++		return h
++	var high: VfxHub = point.call(4000.0, true)
++	var low: VfxHub = point.call(38.0, true)
++	var today: VfxHub = point.call(4000.0, false)
++	_check(high.earth.deb_made == 0 and high.earth.flames_made == 0, "a struggle's burst out of the ground's reach draws no rock (%d) and no flames (%d)" % [high.earth.deb_made, high.earth.flames_made])
++	_check(low.earth.deb_made > 0 and low.earth.flames_made > 0 and today.earth.deb_made > 0 and today.earth.flames_made > 0, "within reach it draws both (%d rock, %d flames), and an ending with no burst is as before (%d, %d)" % [low.earth.deb_made, low.earth.flames_made, today.earth.deb_made, today.earth.flames_made])
++
++
+ ## The clash's shockwave (docs/vfx/clash-shockwave.md; docs/world/struggle-meet.md; Legal RL-246): the growth rings come from World's cue `struggle_ring`, at most one in 2 s whatever arrives, rising over at least 6 ticks, behind the fighters,
+ ## and none for a pulse; ONE release at the end (`beam_clash_end` with r, rGlass, dug and `shape`): one rise of at least 0.3 s and one fall of at least 1 s, a ring out to the bowl, or a thin ring at the glass radius with the burn
+ ## in the air for scorch and air, a dust dome at most 6 body heights across, on the cue's own tick (release_delay 0), never two in one tick; a cue without the fields reads the crater by tier; off with the switch.

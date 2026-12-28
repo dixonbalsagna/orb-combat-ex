@@ -1,0 +1,158 @@
+diff --git a/render/vfx/blow_marks.gd b/render/vfx/blow_marks.gd
+index 3ff9d63ad569853eef24867144f73f88ab153169..2a2af4ccaa317056d22325ac0ed2202af9ff1974 100644
+--- a/render/vfx/blow_marks.gd
++++ b/render/vfx/blow_marks.gd
+@@ -61,6 +61,7 @@ func _hash() -> float:
+ ## The blows of one tick. ground: f(x, z) -> the ground's height there.
+ func on_events(S: SimState, events: Array, ground: Callable) -> void:
+ 	_ground = ground
++	var burst_tick: bool = events.any(func(ev): return VfxBurst.is_burst(ev))
+ 	for e in events:
+ 		if e.type == "damage":
+ 			_knock(S, e)
+@@ -85,7 +86,7 @@ func on_events(S: SimState, events: Array, ground: Callable) -> void:
+ 			if s >= 0 and s < S.fighters.size():
+ 				var f = S.fighters[s]
+ 				var go := Vector2(f.vx, f.vy)
+-				_blow(S, f.x, f.y, f.z, go.normalized() if go.length() > 1.0 else Vector2(1.0, 0.3).normalized(), LAUNCH)
++				_blow(S, f.x, f.y, f.z, go.normalized() if go.length() > 1.0 else Vector2(1.0, 0.3).normalized(), LAUNCH, not burst_tick)   # a struggle's burst is the mark: a puff left where the body stood reads as a cloud with no cause
+ 
+ 
+ ## Every blow knocks the struck body as drawn, a blocked one too (its event's kind is "guard"; its weight says how hard) and a point-blank shot in a brawl.
+@@ -174,11 +175,12 @@ func deep_tones() -> Dictionary:
+ 
+ 
+ ## One blow on the body standing at (x, y) (its feet), sent along dir, of weight w (0 light to 3 launch).
+-func _blow(S: SimState, x: float, y: float, z: float, dir: Vector2, w: int) -> void:
++func _blow(S: SimState, x: float, y: float, z: float, dir: Vector2, w: int, puff: bool = true) -> void:
+ 	var far: float = signf(dir.x) if dir.x != 0.0 else 1.0
+ 	var back: float = float(p("back_z"))     # behind the body's far half, so nothing of this is ever over a face
+ 	var at := Vector2(x + far * float(p("side_u")), y + float(p("mid_u")))
+-	_puff(S, 0, at.x + far * float(p("puff_r")[w]) * 0.8, at.y, z - back, float(p("puff_r")[w]), 1.0)
++	if puff:
++		_puff(S, 0, at.x + far * float(p("puff_r")[w]) * 0.8, at.y, z - back, float(p("puff_r")[w]), 1.0)
+ 	var step: int = int(p("step"))
+ 	if step >= 2 and _ground.is_valid():
+ 		var g: float = _ground.call(x, z)
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index a9e560c0dfe06f24f0f9c4152714ff200c9e058e..460ea0f5f72d5e2fe1ad059e3fc00ac0be2bd2ef 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -281,6 +281,7 @@ func _run() -> void:
+ 	_ghost_from_parts()
+ 	_clash_wave()
+ 	_struggle_burst()
++	_struggle_mends()
+ 	_shot_from_outside()
+ 	_crack_heights()
+ 	_beam_pattern()
+@@ -8514,6 +8515,49 @@ func _struggle_burst() -> void:
+ 	S.game.clash = null
+ 
+ 
++## Two things a struggle's burst leaves in the air (the Stand-in's cold look at Combat's film, 2026-12-28): the calm blow mark's puff
++## where a thrown body stood, and WorldStructures.explode's flames and rock at a point the ground was never near.
++func _struggle_mends() -> void:
++	print("the struggle's burst: nothing left hanging")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 6)
++	var land: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	var g: float = WorldTerrain.groundY(S, land)
++	S.fighters[0].x = land
++	S.fighters[0].y = g + 4000.0
++	var cue: Dictionary = {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5}
++	var thrown := func(burst: bool) -> VfxHub:
++		var h := VfxHub.new()
++		h.reset(S, 6)
++		h.reduced_flashing = true
++		var evs: Array = [VfxMock.ev("launch", {"actor": 0.0, "target": 1.0, "amount": 3100.0, "face": 1.0})]
++		if burst:
++			evs.append(VfxMock.ev("cue", cue))
++		_tick(S, h, evs)
++		return h
++	var plain: VfxHub = thrown.call(false)
++	var burst_on: VfxHub = thrown.call(true)
++	_check(not plain.blows.puffs.is_empty() and burst_on.blows.puffs.is_empty(), "Reduce flashing: a launch leaves its puff (%d), a launch on the tick of a struggle's burst leaves none (%d)" % [plain.blows.puffs.size(), burst_on.blows.puffs.size()])
++	var r: float = 200.0
++	var point := func(up: float, burst: bool) -> VfxHub:
++		var h := VfxHub.new()
++		h.reset(S, 6)
++		var at := {"x": land, "y": g + up, "z": 0.0}
++		var evs: Array = [
++			VfxMock.ev("ring", at.merged({"gr": r * 1.5, "col": "#ff8a3d", "life": 0.7, "r0": 10.0, "owner": -1.0})),
++			VfxMock.ev("fire", at.merged({"n": 10})),
++			VfxMock.ev("debris", at.merged({"n": 10, "col": "#6d6a66", "spd": 700.0}))]
++		if burst:
++			evs.append(VfxMock.ev("cue", cue))
++		_tick(S, h, evs)
++		return h
++	var high: VfxHub = point.call(4000.0, true)
++	var low: VfxHub = point.call(38.0, true)
++	var today: VfxHub = point.call(4000.0, false)
++	_check(high.earth.deb_made == 0 and high.earth.flames_made == 0, "a struggle's burst out of the ground's reach draws no rock (%d) and no flames (%d)" % [high.earth.deb_made, high.earth.flames_made])
++	_check(low.earth.deb_made > 0 and low.earth.flames_made > 0 and today.earth.deb_made > 0 and today.earth.flames_made > 0, "within reach it draws both (%d rock, %d flames), and an ending with no burst is as before (%d, %d)" % [low.earth.deb_made, low.earth.flames_made, today.earth.deb_made, today.earth.flames_made])
++
++
+ ## The clash's shockwave (docs/vfx/clash-shockwave.md; docs/world/struggle-meet.md; Legal RL-246): the growth rings come from World's cue `struggle_ring`, at most one in 2 s whatever arrives, rising over at least 6 ticks, behind the fighters,
+ ## and none for a pulse; ONE release at the end (`beam_clash_end` with r, rGlass, dug and `shape`): one rise of at least 0.3 s and one fall of at least 1 s, a ring out to the bowl, or a thin ring at the glass radius with the burn
+ ## in the air for scorch and air, a dust dome at most 6 body heights across, on the cue's own tick (release_delay 0), never two in one tick; a cue without the fields reads the crater by tier; off with the switch.
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index ef946baf8d3d5d0787295dbc8c747fb2a15f6535..81ddfb4ab06a22e5bcb606380208b8285c96dba2 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -686,6 +686,7 @@ func _consume(S: SimState, events: Array) -> void:
+ 		var met: Dictionary = {}              # buildings a sent body met this tick (sim/core/meet.gd): meet_hit.gd draws those, in place of the floor path and the meeting's loose chips
+ 		var met_x: Array = []
+ 		var met_fall: Dictionary = {}         # and their falls, so the big pieces land on the heap
++		var air_ends: Array = _air_ends(S, events)
+ 		if meet.on:
+ 			for e in events:
+ 				if VfxMeet.outcome_of(e) != "":
+@@ -753,13 +754,13 @@ func _consume(S: SimState, events: Array) -> void:
+ 						water.skim(S, float(e.x), float(e.y), float(e.spd), int(e.n))
+ 						debris.z_shift = 0.0
+ 				"debris":
+-					if earth_enabled and not fall_xs.has(snappedf(float(e.x), 0.01)) and not _near_any(float(e.x), met_x):
++					if earth_enabled and not _at_point(e, air_ends) and not fall_xs.has(snappedf(float(e.x), 0.01)) and not _near_any(float(e.x), met_x):
+ 						earth.on_debris(e)
+ 				"dust":
+ 					if earth_enabled and not fall_xs.has(snappedf(float(e.x), 0.01)) and not _near_any(float(e.x), met_x):
+ 						earth.on_dust(e, 0.2 if (beamplay_enabled and beamplay.calm_at(float(e.x))) else 1.0)
+ 				"fire":
+-					if earth_enabled:
++					if earth_enabled and not _at_point(e, air_ends):
+ 						earth.on_fire(e)
+ 				"land", "bounce", "left_ground", "tumble_end", "journey_end":
+ 					if earth_enabled:
+@@ -863,6 +864,31 @@ func front_z(b) -> float:
+ 
+ 
+ ## Is x within a body's length or two of one of these places? (The loose chips a meeting's own tick throws at the body would come out on the camera side of it.)
++## Where a struggle's burst went off out of the ground's reach this tick. WorldStructures.explode still sends its flames and
++## rock there and they are not drawn: no ground was hit. Its orange ring is at the same point and 1.5 blast radii wide, so
++## the test is the sim's own (it digs when y < ground + r); a crater dug on the tick also means the ground was in reach.
++static func _air_ends(S: SimState, events: Array) -> Array:
++	var out: Array = []
++	if not events.any(func(e): return VfxBurst.is_burst(e)):
++		return out
++	for e in events:
++		if e.type != "ring" or String(e.col) != "#ff8a3d":
++			continue
++		var r: float = float(e.gr) / 1.5
++		if events.any(func(c): return c.type == "crater" and absf(SimWrap.sdx(float(e.x), float(c.x))) < r):
++			continue
++		if float(e.y) >= WorldTerrain.groundY(S, float(e.x)) + r:
++			out.append(Vector2(float(e.x), float(e.y)))
++	return out
++
++
++static func _at_point(e, points: Array) -> bool:
++	for at: Vector2 in points:
++		if absf(SimWrap.sdx(at.x, float(e.x))) < 1.0 and absf(float(e.y) - at.y) < 1.0:
++			return true
++	return false
++
++
+ static func _near_any(x: float, xs: Array) -> bool:
+ 	for m in xs:
+ 		if absf(SimWrap.sdx(x, float(m))) < 300.0:

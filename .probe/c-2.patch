@@ -1,0 +1,13 @@
+diff --git a/render/vfx/burst.gd b/render/vfx/burst.gd
+index 08881328366a1736938eab54b045331f95046357..f81e8871f2b01b0642381ed01bbd0d71046eab8d 100644
+--- a/render/vfx/burst.gd
++++ b/render/vfx/burst.gd
+@@ -291,7 +291,7 @@ static func discs(b: Boom, age: float) -> Array:
+ 		hc.a = 1.0
+ 		out.append([0.0, 0.0, R * 0.34 * mid, hc])
+ 	# once broken, nothing stays behind a body's outline: a disc that reaches one shrinks to its edge
+-	var clear: float = smoothstep(brk, brk + 2.0, age)
++	var clear: float = 0.0
+ 	if clear > 0.0:
+ 		var keep: float = pf("clear_bh") * VfxLook.BH
+ 		for d in out:
