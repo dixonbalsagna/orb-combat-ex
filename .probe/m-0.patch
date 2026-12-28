@@ -1,0 +1,241 @@
+diff --git b/net/tools/zz_mem_two_games.gd b/net/tools/zz_mem_two_games.gd
+new file mode 100644
+index 0000000..1c3bd66
+--- /dev/null
++++ b/net/tools/zz_mem_two_games.gd
+@@ -0,0 +1,235 @@
++extends "res://net/tools/two_games_check.gd"
++## Netcode's memory probe (parked in docs/net/pending/pile-on-memory; not part of the game or of CI): what a LAN evening holds. Two real games over the loopback link: the host draws whole
++## frames (a player's seat), the joiner runs the light frame. Ten minutes of play in two long matches, then short ones, each Play again on a
++## new planet. Memory is printed at every step. Args: --mode=duel|pile_on --long=2 --mins=5 --short=6
++
++
++func _mem(label: String) -> void:
++	var f: int = -1
++	if pc.size() > 0 and sess(pc[0]) != null:
++		f = sess(pc[0]).frame
++	print("MEM %s | %s | tick %d | static %.1f MB | peak %.1f | objects %d | nodes %d | resources %d | orphans %d" % [
++		Time.get_time_string_from_system(), label, f,
++		Performance.get_monitor(Performance.MEMORY_STATIC) / 1048576.0, Performance.get_monitor(Performance.MEMORY_STATIC_MAX) / 1048576.0,
++		int(Performance.get_monitor(Performance.OBJECT_COUNT)), int(Performance.get_monitor(Performance.OBJECT_NODE_COUNT)),
++		int(Performance.get_monitor(Performance.OBJECT_RESOURCE_COUNT)), int(Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT))])
++	if pc.size() == 2 and (label.ends_with("begins") or label.ends_with("card up")):
++		_holders(label)
++
++
++## WHAT GROWS, between matches: the bytes each script variable holds, roughly (an array entry 24, a dictionary entry 64, packed arrays
++## by element), summed by Class.variable over everything a seat's game reaches, then the static variables of every named class. Printed
++## as the eight that grew most since the last match began, and the node classes whose count changed. Engine memory it cannot see.
++var _prev: Dictionary = {}    # holder -> {key: bytes} at the last "begins"
++var _prevN: Dictionary = {}   # holder -> {class: nodes}
++
++
++func _bytes(v, depth: int, queue: Array) -> int:
++	var t: int = typeof(v)
++	if t == TYPE_OBJECT:
++		if is_instance_valid(v):
++			queue.append(v)
++		return 0
++	if t == TYPE_ARRAY:
++		var n: int = 24 * v.size()
++		if depth < 6:
++			for e in v:
++				n += _bytes(e, depth + 1, queue)
++		return n
++	if t == TYPE_DICTIONARY:
++		var d: int = 64 * v.size()
++		if depth < 6:
++			for k in v:
++				d += _bytes(k, depth + 1, queue) + _bytes(v[k], depth + 1, queue)
++		return d
++	match t:
++		TYPE_STRING:
++			return v.length() * 4
++		TYPE_PACKED_BYTE_ARRAY:
++			return v.size()
++		TYPE_PACKED_INT32_ARRAY, TYPE_PACKED_FLOAT32_ARRAY:
++			return v.size() * 4
++		TYPE_PACKED_INT64_ARRAY, TYPE_PACKED_FLOAT64_ARRAY, TYPE_PACKED_VECTOR2_ARRAY:
++			return v.size() * 8
++		TYPE_PACKED_VECTOR3_ARRAY:
++			return v.size() * 12
++		TYPE_PACKED_COLOR_ARRAY, TYPE_PACKED_VECTOR4_ARRAY:
++			return v.size() * 16
++		TYPE_PACKED_STRING_ARRAY:
++			return v.size() * 32
++	return 0
++
++
++func _walk(queue: Array, seen: Dictionary, sum: Dictionary, nodes: Dictionary) -> void:
++	var i: int = 0
++	while i < queue.size():
++		var o = queue[i]
++		i += 1
++		if not is_instance_valid(o) or seen.has(o.get_instance_id()):
++			continue
++		seen[o.get_instance_id()] = true
++		var sc = o.get_script()
++		var cls: String = o.get_class()
++		if sc != null:
++			cls = String(sc.get_global_name()) if String(sc.get_global_name()) != "" else sc.resource_path.get_file()
++		if o is Node:
++			queue.append_array(o.get_children(true))
++			nodes[cls] = int(nodes.get(cls, 0)) + 1
++		if sc == null:
++			continue
++		for p in o.get_property_list():
++			if int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE:
++				var b: int = _bytes(o.get(p.name), 0, queue)
++				if b > 0:
++					var key: String = cls + "." + str(p.name)
++					sum[key] = int(sum.get(key, 0)) + b
++
++
++func _report(label: String, who: String, sum: Dictionary, nodes: Dictionary, extra: String) -> void:
++	var prev: Dictionary = _prev.get(who, {})
++	var keys: Array = sum.keys()
++	keys.sort_custom(func(a, b): return int(sum[a]) - int(prev.get(a, 0)) > int(sum[b]) - int(prev.get(b, 0)))
++	var total: int = 0
++	var was: int = 0
++	for k in keys:
++		total += int(sum[k])
++	for k in prev:
++		was += int(prev[k])
++	print("HOLD %s | %s | %d KB in variables, %+d since the last match began%s" % [label, who, total / 1024, (total - was) / 1024 if was > 0 else 0, extra])
++	for k in keys.slice(0, 8):
++		print("HOLD %s | %s |    %s | %d KB | %+d" % [label, who, k, int(sum[k]) / 1024, (int(sum[k]) - int(prev.get(k, 0))) / 1024])
++	var pn: Dictionary = _prevN.get(who, {})
++	var moved: Array = []
++	if not pn.is_empty():
++		for c in nodes:
++			if int(nodes[c]) != int(pn.get(c, 0)):
++				moved.append("%s %+d" % [c, int(nodes[c]) - int(pn.get(c, 0))])
++	if not moved.is_empty():
++		print("HOLD %s | %s |    nodes changed: %s" % [label, who, ", ".join(moved.slice(0, 14))])
++	if label.ends_with("begins"):
++		_prev[who] = sum
++		_prevN[who] = nodes
++
++
++func _holders(label: String) -> void:
++	var seen: Dictionary = {}
++	for p in pc:
++		var sum: Dictionary = {}
++		var nodes: Dictionary = {}
++		_walk([p.main, p.link], seen, sum, nodes)
++		_report(label, p.name, sum, nodes, "")
++	var ssum: Dictionary = {}
++	var queue: Array = []
++	var statics: int = 0
++	for c in ProjectSettings.get_global_class_list():
++		var sc = load(c.path)
++		if sc == null:
++			continue
++		for p in sc.get_property_list():
++			if str(p.name) in ["script/source", "source_code", "resource_path", "resource_name", "resource_local_to_scene", "resource_scene_unique_id", "script"] or int(p.type) == TYPE_NIL and int(p.usage) & PROPERTY_USAGE_CATEGORY:
++				continue
++			var b: int = _bytes(sc.get(p.name), 0, queue)
++			statics += 1
++			if b > 0:
++				var key: String = str(c["class"]) + "." + str(p.name)
++				ssum[key] = int(ssum.get(key, 0)) + b
++	var snodes: Dictionary = {}
++	_walk(queue, seen, ssum, snodes)
++	_report(label, "shared", ssum, snodes, " (%d static variables read)" % statics)
++
++
++## The base check's frames, but the host always draws.
++func frames(n: int, until: Callable = Callable()) -> int:
++	for i in range(n):
++		clockMs += 1000.0 / 60.0
++		frameNo += 1
++		for p in pc:
++			if p.silent or (p.half and frameNo % 2 == 1):
++				continue
++			_drive(p)
++			if p.index == 0 or frameNo < fullUntil or not inMatch(p) or p.hud.is_pause_menu_open():
++				p.main.frame(SimConst.DT)
++			else:
++				_light(p)
++		if until.is_valid() and bool(until.call()):
++			return i + 1
++		if i % 20 == 0:
++			await process_frame
++	return n
++
++
++func _go() -> void:
++	T0 = Time.get_ticks_msec()
++	profile = "lan"
++	var mode: String = "duel"
++	var longN: int = 2
++	var mins: float = 5.0
++	var shortN: int = 6
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--mode="):
++			mode = a.get_slice("=", 1)
++		elif a.begins_with("--long="):
++			longN = int(a.get_slice("=", 1))
++		elif a.begins_with("--mins="):
++			mins = float(a.get_slice("=", 1))
++		elif a.begins_with("--short="):
++			shortN = int(a.get_slice("=", 1))
++	if not UiData.feature("lan_play"):
++		ok(false, "lan_play is off in this tree: run it in Orb's state")
++		_end("memory")
++		return
++	UiPrefs.path = "user://ui_prefs_mem.json"
++	DirAccess.remove_absolute(UiPrefs.path)
++	_newLink()
++	_mem("before the games boot")
++	pc = [await _make("host", 0, HOST_AT), await _make("joiner", 1, JOIN_AT)]
++	_mem("both booted, no match")
++	NetBot.brawler = mode == "pile_on"
++	if not await connect_up("memory", mode):
++		_end("memory")
++		return
++	pc[0].bot = NetBot.new(22, 0)
++	pc[1].bot = NetBot.new(22, 1)
++	_mem("match 1 begins")
++	var n: int = 0
++	for m in range(longN):
++		n += 1
++		for s in range(int(mins * 2.0)):
++			await frames(1800)
++			_mem("match %d, %d s of play" % [n, (s + 1) * 30])
++		await _finish(mode, "long match %d" % n)
++		_mem("match %d over, card up" % n)
++		await again("after long match %d" % n, n % 2)
++		_mem("match %d begins" % (n + 1))
++	for k in range(shortN):
++		n += 1
++		await frames(900)
++		_mem("match %d, short, 15 s of play" % n)
++		await _finish(mode, "short match %d" % n)
++		await again("after short match %d" % n, n % 2)
++		_mem("match %d begins" % (n + 1))
++	# what each seat holds: let one go, then the other
++	for p in [pc[1], pc[0]]:
++		if p.link.lan != null:
++			p.link.leave()
++		for i in range(120):
++			p.link.poll()
++			clockMs += 1000.0 / 60.0
++		p.main.get_parent().queue_free()
++		p.main = null
++		p.hud = null
++		p.link = null
++		p.bot = null
++		p.hooked = null
++		pc.erase(p)
++		for i in range(10):
++			await process_frame
++		_mem("the %s's game freed" % p.name)
++	_end("memory")
++
++
++func _finish(mode: String, label: String) -> void:
++	if mode == "pile_on":
++		await run_end(label)
++	else:
++		await ko_end(label)
