@@ -26,6 +26,7 @@ func sig(S: SimState) -> String:
 
 func _init() -> void:
 	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
+	WorldPin.oldPlanet()   # its rows are of generation 2 rings, which no player's match plays (a match is generation 3): today's planet, where they were written
 	var D: Dictionary = WorldDensity.data()
 	ok(WorldDensity.errors().is_empty() and not D.is_empty(), "density.json loads with no errors")
 	# the archetype: apply() makes a copy denser and the data does not move

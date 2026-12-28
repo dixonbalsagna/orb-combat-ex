@@ -188,6 +188,33 @@ static func turningFight(setup: Dictionary, seeds: Array, ticks: int = 1500, deg
 	return {"ok": false, "seed": -1, "deg": best, "why": "none of %d seeds turns the line %.0f degrees in %d ticks (the most: %.1f)" % [seeds.size(), deg, ticks, best]}
 
 
+## Why the stretch from `back` units before x to `ahead` after it is not level: "" if it is. Nothing standing on it, dry, and no more than `spread` from its lowest ground to its
+## highest (a long even slope is gentle step by step and is not level).
+static func levelFits(S, x: float, back: float = 900.0, ahead: float = 9000.0, spread: float = 6.0 * BH) -> String:
+	if not WorldStructures.along(S, SimWrap.wrap(x - back), SimWrap.wrap(x + ahead), 10.0).is_empty():
+		return "something stands on it"
+	var lo: float = INF
+	var hi: float = -INF
+	for i in range(int(ceil((back + ahead) / STEP)) + 1):
+		var at: float = SimWrap.wrap(x - back + STEP * float(i))
+		var y: float = WorldTerrain.groundY(S, at)
+		if WorldTerrain.seaAt(S, at) or WorldWater.surfaceAt(S, at) > y:
+			return "water"
+		lo = minf(lo, y)
+		hi = maxf(hi, y)
+		if hi - lo > spread:
+			return "more than %.0f units from lowest to highest" % spread
+	return ""
+
+
+## The nearest level stretch to `from`.
+static func level(S, from: float, back: float = 900.0, ahead: float = 9000.0, spread: float = 6.0 * BH) -> Dictionary:
+	for x in _round(from, 640.0):
+		if levelFits(S, x, back, ahead, spread) == "":
+			return {"ok": true, "x": x, "why": "a level stretch at x %.0f" % x}
+	return {"ok": false, "x": from, "why": "no stretch of %.0f units on this planet is dry, bare and within %.0f from lowest to highest" % [back + ahead, spread]}
+
+
 ## The places tried, from `from` outward: right and left by turns, once round the planet.
 static func _round(from: float, hop: float = HOP) -> Array:
 	var a: Array = [SimWrap.wrap(from)]

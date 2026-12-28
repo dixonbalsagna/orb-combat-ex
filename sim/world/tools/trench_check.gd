@@ -321,13 +321,24 @@ func _plow() -> void:
 
 	# a full hit's hole in soil, and one twice as deep as the throw goes through. Staged on the level stretch the check finds (_flat), not at the baked start: the planet change
 	# moved the ground there, and these rows are of the hole, not of the slope beyond it
+	var ground = load("res://sim/world/tools/find_ground.gd")
 	var level: float = -1.0
+	var on: int = 7   # the planet the stretch is on: the first of these that has one
+	for planet in [7, 4, 5, 9]:
+		var Q := _entry(planet, false)
+		var at_: Dictionary = ground.level(Q, Q.fighters[0].x)
+		print("  planet %d: %s" % [planet, at_.why])
+		SimCore.dispose(Q)
+		if at_.ok:
+			level = float(at_.x)
+			on = planet
+			break
+	ok(level >= 0.0, "the staging: a level stretch for the full-hit rows (planet %d, x %.0f)" % [on, level])
 	for t in [1.0, 2.0, 3.0, 4.0]:
-		var K := _entry(7, false)
-		K.fighters[0].tier = t
 		if level < 0.0:
-			level = _flat(K)
-			print("  (the full-hit rows stand on the level stretch at %.0f)" % level)
+			break
+		var K := _entry(on, false)
+		K.fighters[0].tier = t
 		var x: float = level
 		var way: float = 1.0
 		var E: float = WorldCrater.impactEnergy(SimPower.speed(K.fighters[0], 1.0), t, K)
@@ -336,7 +347,7 @@ func _plow() -> void:
 		SimCore.dispose(K)
 		var res: Array = []
 		for from in [at, x]:   # from inside the hole, and from 5 bh before its middle
-			var H := _entry(7, false)
+			var H := _entry(on, false)
 			H.fighters[0].tier = t
 			var g0: float = WorldTerrain.groundY(H, at)
 			WorldCrater.dig(H, at, E, H.fighters[0], "impact")

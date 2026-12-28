@@ -100,7 +100,7 @@ func _init() -> void:
 		coasts.sort_custom(func(a, b) -> bool: return _rise(S, a) < _rise(S, b))
 		# where the lowest by that measure still stands too high at the water's edge, take the first that doesn't
 		for k9 in range(coasts.size()):
-			if _near(S, coasts[k9]) < 100.0:
+			if _near(S, coasts[k9]) > 0.0 and _near(S, coasts[k9]) < 100.0:   # (dry land by the water: a shelf under the sea has nothing to wet)
 				var fit: Array = coasts[k9]
 				coasts.remove_at(k9)
 				coasts.push_front(fit)
@@ -133,11 +133,11 @@ func _init() -> void:
 		ok(after[0] == 0, "planet %d sea: %d of %d ocean columns above the sea after %d blows (highest %.2f; %d before any)" % [planet, after[0], after[3], blows, after[1], before[0]])
 		ok(after[4] == 0, "planet %d depth: %d stored sea depths do not end at the sea's level" % [planet, after[4]])
 		ok(after[2] > 0, "planet %d wet: %d ocean columns hold a depth" % [planet, after[2]])
-		if low < 100.0:
+		if low > 0.0 and low < 100.0:
 			lands += 1
 			ok(landWet > 0, "planet %d land: the trench from the sea wetted %d land columns that were dry" % [planet, landWet])
 		else:
-			print("      planet %d land: no coast on the line is low enough for a trench 120 deep to let the sea in; not staged here" % planet)
+			print("      planet %d land: no coast on the line has dry land low enough for a trench 120 deep to let the sea in; not staged here" % planet)
 		SimCore.dispose(S)
 	ok(seas > 0, "%d planets of the pool have a sea on the line to read" % seas)
 	ok(lands > 0, "%d of them have a coast low enough for the trench: the land row has been read" % lands)
