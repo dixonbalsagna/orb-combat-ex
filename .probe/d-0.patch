@@ -1,0 +1,308 @@
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 4a069a9524308caffb5e074a12cc33adbb3820dd..77c8c8ff43b683ad80be732b25f6fb76847023c7 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -69,6 +69,7 @@ const TILE_MAX_LEVEL: int = 4           # mesh levels: 12,800 down to 800 across
+ const EASE: int = 20
+ const HOLD: int = 40
+ const MAX_TILES: int = 512
++var left_out: int = 0                  # tiles of this frame's picture past the last of those: ground that isn't drawn (ground_gap_check row 20 holds it to none)
+ const PLANET_LINE_N: int = 128         # F2: the sight line's points (64 about the camera without it)
+ 
+ var pane: PaneWorld
+@@ -719,6 +720,8 @@ func _look_ahead(S: SimState, tk: int) -> void:
+ 			field.ask_around(float(f.x) + float(f.vx) * RenderLook.TILE_AHEAD_S, S.frame)
+ 
+ 
++static var one_under: bool = false   # tests only: with closed edges too, only the tile under a body is made first, as until 2026-12-28 (ground_gap_check --one-under)
++
+ ## The tiles under every body near the ground and under where a fast one will be in the next moments, coarsest first. By distance from the camera and level by level they came last of all a view's,
+ ## 160 of them, so a thrown body slid over ground of points 256 units apart, where a trench narrower than that is a row of pits. A level he'd have crossed before its tile is made is left out:
+ ## on a slow machine a tile takes most of a second, and at full speed only the two coarsest are wide enough to be there in time. The finer ones come as he slows.
+@@ -727,7 +730,7 @@ func _under_bodies(host: SimHost, a: float) -> Array:
+ 	var S: SimState = host.S
+ 	if not field.field_world:
+ 		return out
+-	var at: Array = []   # [direction, his speed]
++	var at: Array = []   # [direction, his speed, which of his steps]
+ 	var by: Array = []   # where a throw being wound up will send the one beside him
+ 	var step: float = maxf(RenderLook.TILE_FIRST_STEP_S, field.tile_frames / 60.0 * RenderLook.TILE_FIRST_STEP_X)
+ 	for i in range(S.fighters.size()):
+@@ -736,7 +739,7 @@ func _under_bodies(host: SimHost, a: float) -> Array:
+ 			continue
+ 		var v: float = float(S.fighters[i].vx)
+ 		for s in range(RenderLook.TILE_FIRST_STEPS if absf(v) >= RenderLook.TILE_FIRST_SPEED else 1):
+-			at.append([field.dir_at(SimWrap.wrap(host.fighter_x(i, a) + v * step * float(s)), host.fighter_z(i, a), S.frame), absf(v)])
++			at.append([field.dir_at(SimWrap.wrap(host.fighter_x(i, a) + v * step * float(s)), host.fighter_z(i, a), S.frame), absf(v), s])
+ 		if DirBeamMove.stage(S.fighters[i]) <= 0:
+ 			continue
+ 		for j in range(S.fighters.size()):   # he holds a charge: the wide tiles the other will slide over are made while it lasts, away from him first. Made as he slid, they changed the ground's shape beside the new trench
+@@ -747,6 +750,8 @@ func _under_bodies(host: SimHost, a: float) -> Array:
+ 				for s in range(1, RenderLook.TILE_THROW_STEPS + 1):
+ 					for z in [0.0, -RenderLook.TILE_THROW_BESIDE, RenderLook.TILE_THROW_BESIDE]:
+ 						by.append(field.dir_at(SimWrap.wrap(float(S.fighters[j].x) + (1.0 if gap >= 0.0 else -1.0) * way * RenderLook.TILE_THROW_STEP * float(s)), z, S.frame))
++	if rims and not one_under:
++		return _under_closed(at, by, step)
+ 	for L in range(1, RenderTileField.LEVELS):
+ 		var over: float = field.edge() / float(RenderTileField.level_n(L)) * 60.0 / field.tile_frames   # the speed that crosses one of this level in the time it takes to make
+ 		for e in at:
+@@ -762,6 +767,35 @@ func _under_bodies(host: SimHost, a: float) -> Array:
+ 	return out
+ 
+ 
++## ... with closed edges: a tile is drawn only once its sisters are made and the wider tiles round it are drawn in four, so all of those are on the list (RenderTileRims.needs), or he'd be over the wide tile till they came
++## in their turn, behind every wider one the view wants. at: [direction, his speed, how many `step`s of seconds ahead]; by: where a throw would send somebody.
++## A size he'd be past before all it takes is made is left out, as there. What's made before it counts too: it's one list, made one after the other.
++func _under_closed(at: Array, by: Array, step: float) -> Array:
++	var by_size: Array = [{}, {}, {}, {}, {}]
++	var each: float = field.tile_frames / 60.0   # seconds a tile
++	var left: int = 0   # tiles on the list so far
++	for e in at:
++		var v: float = e[1]
++		for L in range(1, RenderTileField.LEVELS):
++			var more: Array = []
++			for k in RenderTileRims.needs(RenderTileField.key_at(e[0], L)):
++				if not field.has(k) and not (by_size[RenderTileRims.level(k)] as Dictionary).has(k):
++					more.append(k)
++			if L > 1 and v > 0.0 and float(left + more.size()) * each > step * float(e[2]) + field.edge() / float(RenderTileField.level_n(L)) / v:
++				break
++			left += more.size()
++			for k in more:
++				by_size[RenderTileRims.level(k)][k] = true
++	for d in by:
++		for k in RenderTileRims.needs(RenderTileField.key_at(d, RenderLook.TILE_GROOVE_LEVEL - 1)):
++			if not field.has(k):
++				by_size[RenderTileRims.level(k)][k] = true
++	var out: Array = []
++	for one in by_size:
++		out.append_array((one as Dictionary).keys())
++	return out
++
++
+ ## The planet is being built again, so its copies are going: this drive ends with them.
+ func drop() -> void:
+ 	field.forget_wants(get_instance_id())
+@@ -1130,6 +1164,7 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
+ 	_drawn = 0
+ 	_drawn_w = 0
+ 	_stand = 0.0
++	left_out = 0
+ 	stand_ins = 0
+ 	_mesh_at.clear()
+ 	var n0: int = RenderTileField.LEVEL0
+@@ -1347,6 +1382,7 @@ func _rim_words(o: int, k: int) -> void:
+ 
+ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
+ 	if _drawn >= MAX_TILES:
++		left_out += 1
+ 		return
+ 	var dl: int = mini(L, RenderTileField.LEVELS - 1)
+ 	var di: int = i >> (L - dl)
+diff --git a/render/core/tile_rims.gd b/render/core/tile_rims.gd
+index e2119ea61e2d2a986b1b78956b847f13401075c7..8ddf375dbf714f86fd3bd2343d6c1ffdb6637a7d 100644
+--- a/render/core/tile_rims.gd
++++ b/render/core/tile_rims.gd
+@@ -14,6 +14,7 @@ extends RefCounted
+ const NONE := Vector3(-1.0, -1.0, -1.0)
+ const DA: Array = [-1, 0, 1, 0]   # the sides: low a, low b, high a, high b
+ const DB: Array = [0, -1, 0, 1]
++const NEEDS_KEPT: int = 2000        # tiles whose list (needs) is kept, before they're all let go
+ 
+ static var lean: bool = true        # tests only: false, as until 2026-12-28: which tiles touch one is worked out when its edge is first laid, and all of a tile's edges are gone over for a groove in its middle (ground_gap_check --whole-edges)
+ static var ahead_us: int = 0        # a tool's reading: what working out the new tiles' neighbours cost this frame
+@@ -35,6 +36,36 @@ static func quarter(k: int, q: int) -> int:
+ 	return RenderTileField.key_of(k & 7, level(k) + 1, ((k >> 6) & 511) * 2 + (q & 1), ((k >> 15) & 511) * 2 + (q >> 1))
+ 
+ 
++## All that has to be made before tile k can be drawn, with closed edges: coarsest first, what lies under k before what lies beside it. Its own three sisters; and since no tile lies beside one more than a size wider, the
++## sisters of the wider tiles round it, a size at a time (RenderTileGround._sizes asks for the same). For one of the finest: 16 tiles of the two finest sizes, and 32 to 48 of the two before them (kept: RenderTileStore).
++static var _needs: Dictionary = {}
++static var _needs_of: int = -1
++
++static func needs(k: int) -> PackedInt32Array:
++	if _needs_of != RenderTileField.LEVEL0 or _needs.size() > NEEDS_KEPT:
++		_needs_of = RenderTileField.LEVEL0
++		_needs.clear()
++	if _needs.has(k):
++		return _needs[k]
++	var four: Array = []   # by size: the tiles that have to be drawn in four
++	for L in range(level(k)):
++		four.append({})
++	if level(k) > 0:
++		four[level(k) - 1][parent(k)] = true
++	for L in range(level(k) - 1, 0, -1):
++		for p in four[L]:
++			four[L - 1][parent(p)] = true
++			for s in range(DA.size()):
++				four[L - 1][parent(beside(p, s))] = true
++	var out := PackedInt32Array()
++	for at in four:
++		for p in at:
++			for q in range(4):
++				out.append(quarter(p, q))
++	_needs[k] = out
++	return out
++
++
+ ## A place's names: [face, a, b], a and b in whole steps of which `full` make a face's side. One name inside a face, two on an edge of the cube, three at its corner.
+ static func names(f: int, full: int, a: int, b: int) -> Array:
+ 	var out: Array = [[f, a, b]]
+diff --git a/render/tools/ground_gap_check.gd b/render/tools/ground_gap_check.gd
+index 4d7f23e14554b3044e765916dba7d3d66373e332..919828206d8b1da56d17e457b4148e3b75a3c81e 100644
+--- a/render/tools/ground_gap_check.gd
++++ b/render/tools/ground_gap_check.gd
+@@ -27,6 +27,8 @@ extends SceneTree
+ ##     --one-bit: one point of one tile a hundredth of a unit off in one frame of the last run: its second line must fail.)
+ ## 19. a crater dug under a fighter who stands there, and under one who's coming down on the place: in no frame are his feet, as drawn, under the ground as drawn. A bowl is whole at once under a body that stands in it, and
+ ##     opens over a quarter of a second under one in the air; this is what says whether that's soon enough. (--bury: a body may be drawn under the ground, as before RenderTileGround.above.)
++## 20. the two fly on over ground nobody has seen, close over it, at three speeds: the ground in the picture near them changes size late (its finer size was due by its distance already) no oftener with closed edges than
++##     without them, and no tile of the picture is left out for want of room. Only with --only=20. (--one-under: with closed edges too, only the tile right under a body is made first, as until 2026-12-28.)
+ ## 16. row 12 while the planet turns. Only with --only=16. In the rows above the planet doesn't turn by itself (--turning: it may, as in play).
+ ##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays] [--fighting] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
+ ##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
+@@ -53,6 +55,13 @@ const BACK_FRAMES: int = 2       # ... till a trench is there again whose crater
+ const LONG_US: int = 1900        # the most a frame's fill may take on its work clock past what it was given (RenderTileField.given_us): the piece of work it ends in
+ const REAL_RUNS: int = 7         # row 17: how often each way is run,
+ const FLAT_OUT: float = 60.0     # row 18: units a frame, a body thrown at full speed
++const DASHES: Array = [60.0, 30.0, 12.0]   # row 20: units a frame,
++const DASH_FRAMES: int = 200     # ... for so long each,
++const DASH_OVER: float = 40.0    # ... so high over the ground,
++const DASH_NEAR: float = 900.0   # ... and the ground looked at, so far each way along the line, at DASH_APART
++const DASH_APART: float = 150.0
++const DASH_PX_AT: float = 2239.0  # units from the lens at which a pixel of a 1920x1200 picture is a unit
++const DASH_BESIDE: Array = [-300.0, 0.0, 250.0]
+ const REAL_MORE_US: int = 1000   # ... and how much dearer than today a frame with a new piece of trench may be, measured
+ const SHOW_US: int = 5000        # ... and one that shows a set: every tile of it in the picture goes to the graphics card
+ const NEAR_ENOUGH: float = 12.0  # units: what the dug depth's byte (RenderTileField.DUG_STEP) and a tile's own points can differ by from the floor worked out at the mesh's
+@@ -91,6 +100,7 @@ func _initialize() -> void:
+ 	RenderTileField.spread = not ("--at-once" in OS.get_cmdline_user_args())
+ 	RenderTileField.take_now = not ("--trench-stays" in OS.get_cmdline_user_args())
+ 	RenderTileField.cut_once = not ("--cut-each" in OS.get_cmdline_user_args())
++	RenderTileGround.one_under = "--one-under" in OS.get_cmdline_user_args()
+ 	RenderTileRims.lean = not ("--whole-edges" in OS.get_cmdline_user_args())
+ 	RenderTileGround.pause_still = false   # (the rows that look at one crater's making run no tick; row 8 has the pause)
+ 	RenderTileField.steady_fill = true   # the fill on its work clock: the same frames whatever else the machine is doing
+@@ -751,6 +761,114 @@ func _lean(hill: Vector3, spare: Array) -> void:
+ 	_back(spare)
+ 
+ 
++## Row 20. Each speed over the same stretch, without closed edges and with them, each time with none of its tiles made but those of the picture it starts from.
++func _dashes() -> void:
++	var had: Array = [RenderTileGround.rims, _stood.duplicate()]
++	var late: Array = [0, 0]        # changes of size in the picture that came late: without closed edges, with them
++	var most: int = 0
++	var left: int = 0
++	for v in DASHES:
++		for way in range(2):
++			RenderTileGround.rims = way == 1
++			_stood = (had[1] as Array).duplicate()
++			_forget()
++			_stand()
++			var got: Dictionary = _dash(float(v))
++			late[way] += got.late
++			most = maxi(most, got.most)
++			left = maxi(left, got.left)
++			print("     %.0f units a frame, %s: %d changes of size in the picture near them, %d of them late, by %.2f units at most and %.2f pixels (%s); the ground right under the first of them wider than it should be in %d of %d frames, by %d sizes at most; places looked at %d; %d tiles on the list at most, %d us to make it in the middle and %d at most; a tile takes %.1f frames; %d tiles drawn at most" % [
++					v, ["today's edges", "closed edges"][way], got.all, got.late, got.far, got.px, got.where, got.behind, DASH_FRAMES, got.sizes, got.seen, got.list, got.us[got.us.size() / 2], got.us[-1], fd.tile_frames, got.most])
++			_ok(got.seen > 5 * DASH_FRAMES, "... that run looked at ground in the picture (%d places)" % got.seen)
++	_ok(late[1] <= late[0], "20. over ground nobody has seen, the ground near a fast body changes size late no oftener with closed edges: %d times, %d without them" % [late[1], late[0]])
++	_ok(left == 0, "... and every tile of the picture is drawn: %d at most, %d fit, %d left out" % [most, RenderTileGround.MAX_TILES, left])
++	RenderTileGround.rims = had[0]
++	_stood = had[1]
++	_forget()
++	_stand()
++
++
++## Every tile let go but the widest and those kept for good (RenderTileStore).
++func _forget() -> void:
++	for k in range(mini(RenderTileField.POOL, fd._keys.size())):
++		var key: int = fd._keys[k]
++		if key >= 0 and ((key >> 3) & 7) >= 1:
++			fd._layer.erase(key)
++			fd._keys[k] = -1
++	fd.version += 1
++	tg._walk_v = -1
++
++
++func _dash(v: float) -> Dictionary:
++	var out: Dictionary = {"all": 0, "late": 0, "far": 0.0, "px": 0.0, "where": "none", "behind": 0, "sizes": 0, "seen": 0, "list": 0, "us": [], "most": 0, "left": 0}
++	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
++	var x: float = _stood[0].x
++	var apart: float = SimWrap.sdx(_stood[0].x, _stood[1].x)
++	var was: Dictionary = {}   # a place on the ground -> [the size drawn there, the height, the size due by its distance]: in the frame before, where it was in the picture
++	var view := Rect2(Vector2.ZERO, main.pane.get_viewport().get_visible_rect().size)
++	for k in range(DASH_FRAMES):
++		x = SimWrap.wrap(x + v)
++		main.host.paused = false
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		for i in range(2):
++			var f = S.fighters[i]
++			f.x = SimWrap.wrap(x + apart * float(i))
++			f.y = WorldTerrain.groundY(S, f.x) + DASH_OVER
++			f.vx = v * 60.0
++			f.vy = 0.0
++		main.frame(1.0 / 60.0)
++		out.most = maxi(out.most, tg._drawn)
++		out.left = maxi(out.left, tg.left_out)
++		out.list = maxi(out.list, fd.first.size())
++		var t0: int = Time.get_ticks_usec()
++		tg._under_bodies(main.host, 1.0)
++		out.us.append(Time.get_ticks_usec() - t0)
++		var now: Dictionary = {}
++		var here: float = S.fighters[0].x
++		var m0: int = int(round(here / DASH_APART))
++		for m in range(m0 - int(DASH_NEAR / DASH_APART), m0 + int(DASH_NEAR / DASH_APART) + 1):
++			for z in DASH_BESIDE:
++				var d: Vector3 = fd.dir_at(SimWrap.wrap(float(m) * DASH_APART), z, S.frame)
++				var at: Array = Drawn.at(S, main.pane, tg, fd, d)
++				if at.is_empty():
++					continue
++				var up: float = fd.R + float(at[3])
++				var w := Vector3(up * d.dot(tg._hd), up * d.dot(tg._pv) - fd.R, up * d.dot(tg._sd))
++				var due: int = _due(d)
++				if m == m0 and z == 0.0 and due > int(at[1]):
++					out.behind += 1
++					out.sizes = maxi(out.sizes, due - int(at[1]))
++				if main.pane.cam_rig.is_position_behind(w) or not view.has_point(main.pane.cam_rig.unproject_position(w)):
++					continue
++				out.seen += 1
++				var id := Vector2(float(m), z)
++				now[id] = [int(at[1]), float(at[3]), due]
++				if not was.has(id) or int(was[id][0]) == int(at[1]):
++					continue
++				out.all += 1
++				if int(at[1]) > int(was[id][0]) and int(was[id][2]) > int(was[id][0]):   # (finer now, and it was due before)
++					out.late += 1
++					var by: float = absf(float(at[3]) - float(was[id][1]))
++					if by >= out.far:
++						out.far = by
++						out.px = by * DASH_PX_AT / maxf(main.pane.cam_rig.global_position.distance_to(w), 1.0)
++						out.where = "frame %d, %.0f along from the first of them and %.0f beside the line, size %d to %d" % [k, SimWrap.sdx(here, float(m) * DASH_APART), z, was[id][0], at[1]]
++		was = now
++	out.us.sort()
++	return out
++
++
++## The size a place is due by how far it is from the camera's ground, whatever is made (RenderTileGround._sizes_ask).
++func _due(d: Vector3) -> int:
++	var cam_d: float = main.pane.cam_rig.position.z
++	for L in range(RenderTileGround.TILE_MAX_LEVEL):
++		var w: float = RenderTileField.edge() / float(RenderTileField.level_n(L))
++		var far: float = tg._in_picture(RenderTileField.key_at(d, L), w, cam_d, tg.rim_room)
++		if far < 0.0 or maxf(far - w * 0.75, 0.0) >= RenderLook.TILE_K * w:
++			return L
++	return RenderTileGround.TILE_MAX_LEVEL
++
++
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+@@ -893,6 +1011,8 @@ func _run() -> void:
+ 		_back(spare)
+ 	if "--only=17" in OS.get_cmdline_user_args():
+ 		_real(hill, spare)
++	if "--only=20" in OS.get_cmdline_user_args():
++		_dashes()
+ 	if _only(18):
+ 		_lean(hill, spare)
+ 	if _only(13) or _only(14):
