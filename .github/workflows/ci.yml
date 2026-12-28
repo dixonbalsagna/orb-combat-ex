@@ -1149,6 +1149,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/plough_check.gd'
       - name: "The dust behind a sliding body, and steam (vapour_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/vapour_check.gd'
+      - name: "Water in a hole finds the same rims from its index (water_rims_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/water_rims_check.gd'
       - name: VFX effects check (the effects that have no picture test)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
       - name: Render pane sweep (every in-view building drawn the same as a full sweep, frame by frame)
