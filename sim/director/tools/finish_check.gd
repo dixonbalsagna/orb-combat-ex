@@ -25,6 +25,14 @@ func _init() -> void:
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
+	# open soil for the rows: dry, no building within 30 bh, and level (or the levellest such ground). Without it every row would run at x = 0, so the check stops here.
+	var flat: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(_scene(0.0, 3.0), 0.0)
+	_ok(flat.ok, flat.why)
+	if not flat.ok:
+		print("FINISH: %d check(s) failed" % failed)
+		quit(1)
+		return
+	_soil = float(flat.x)
 	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
@@ -234,13 +242,8 @@ func _blow(S: SimState, x: float, h: float, how: String, lvl: int, sx: float, sy
 
 ## Level soil: the middle of the flattest dry 40 bh with no building and no water near, off the planet's own ground.
 var _soil: float = -1.0
-func _soilX(S: SimState) -> float:
-	if _soil >= 0.0:
-		return _soil
-	var at: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, 0.0)   # open soil past the planner's own reach for a building, wherever this planet has it
-	_ok(at.ok, at.why)
-	_soil = float(at.x)
-	return _soil
+func _soilX(_S: SimState) -> float:
+	return _soil   # found once, before the rows (_init)
 
 
 func _seaX(S: SimState) -> float:
