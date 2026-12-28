@@ -1,0 +1,22 @@
+--- a/render/vfx/plough_view.gd
++++ b/render/vfx/plough_view.gd
+@@ -127,8 +127,8 @@
+ 		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:
+ 			# what lies keeps its height. It moves only as the match's ground under it does (a later crater, a dig), and by as much: the drawn ground is not read again
+ 			var line: float = _line(S, p.x1, p.z1)
+-			if absf(line - p.line1) > VfxGroundRead.MOVED:
+-				y1 = p.y1 + line - p.line1
++			if true:      # CONTROL: the drawn ground read again, as before the mend
++				y1 = _ground(S, p.x1, p.z1)
+ 				p.y1 = y1
+ 				p.line1 = line
+ 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+@@ -137,7 +137,7 @@
+ 			turn = turn * Basis.from_scale(Vector3.ONE * clampf(1.0 - over / float(VfxPlough.cfg()["hands"]["linger_ticks"]), 0.0, 1.0))
+ 		var z: float = a.z
+ 		if a.k >= 1.0 and not is_nan(p.back_dz):
+-			z += p.back_dz
++			z += 0.0      # CONTROL: it comes forward again
+ 		list.append([a.x, lerpf(y0, y1, a.k) + a.h + p.lift + p.size * 0.08, z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
+ 	for i in range(plough.runs.size()):      # the pile rides at the front, jostling as it goes
+ 		var run = plough.runs[i]

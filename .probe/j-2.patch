@@ -1,0 +1,149 @@
+diff --git a/render/vfx/plough.gd b/render/vfx/plough.gd
+index 0cfb4e5aa91549ccaa2a85702877eba9f3b97998..f7ae55d35800330560659785589b511d40b24029 100644
+--- a/render/vfx/plough.gd
++++ b/render/vfx/plough.gd
+@@ -87,6 +87,8 @@ class Piece:
+ 	var side: Color
+ 	var y0: float = NAN              # the drawn ground where it leaves and lands, read once by the view
+ 	var y1: float = NAN
++	var line1: float = NAN            # the match's ground where it lands, when y1 was kept: y1 moves only as this does
++	var back_dz: float = NAN          # sent behind a fighter it would have covered: this far from its own depth, and it stays there
+ 	var lift: float = 0.0      # a lump of the pile at rest sits this far up the heap
+ 	var flat: float = 1.0      # its height against its width
+ 	var tip: float = 0.0       # how far it leans its grass to the camera, radians
+diff --git a/render/vfx/plough_view.gd b/render/vfx/plough_view.gd
+index fccbc63ca3ffff3ab06da26edb9fe36a31b755b7..e2b7049b287e1609ad67331b4d6dab36621b3067 100644
+--- a/render/vfx/plough_view.gd
++++ b/render/vfx/plough_view.gd
+@@ -19,6 +19,8 @@ var clods := MultiMeshInstance3D.new()
+ var sods := MultiMeshInstance3D.new()
+ var drawn: int = 0                   # the tests
+ var ground_over: Callable = Callable()      # the tests: the ground's height at (x, z)
++var line_over: Callable = Callable()        # the tests: the match's ground at (x, z)
++var seen: Variant = null                    # the tests: a Dictionary here is filled with what was drawn, piece -> its depth (headless keeps no instance transforms to read back)
+ var calm: bool = false             # UI's Reduce flashing (vfx_layer sets it): flung chunks stand closer in brightness to what they pass
+ var _pane = null
+ var _field = null
+@@ -91,6 +93,13 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	return WorldTerrain.groundY(S, x, z)
+ 
+ 
++## The match's own ground: what a lying piece follows.
++func _line(S: SimState, x: float, z: float) -> float:
++	if line_over.is_valid():
++		return line_over.call(x, z)
++	return WorldTerrain.groundY(S, x, z)
++
++
+ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = null, host = null, alpha: float = 1.0) -> void:
+ 	_pane = pane
+ 	var tiles = pane.get("_tiles") if pane != null else null
+@@ -114,15 +123,22 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 			if VfxGroundRead.missed(_pane) == miss0:      # not read yet: nothing is kept
+ 				p.y0 = y0
+ 				p.y1 = y1
+-		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
+-			y1 = _ground(S, p.x1, p.z1)
+-			if VfxGroundRead.missed(_pane) == miss0:
++				p.line1 = _line(S, p.x1, p.z1)
++		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:
++			# what lies keeps its height. It moves only as the match's ground under it does (a later crater, a dig), and by as much: the drawn ground is not read again
++			var line: float = _line(S, p.x1, p.z1)
++			if absf(line - p.line1) > VfxGroundRead.MOVED:
++				y1 = p.y1 + line - p.line1
+ 				p.y1 = y1
++				p.line1 = line
+ 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+ 		if p.jet:      # down, a piece from a hand shrinks away
+ 			var over: float = float(plough.tick - p.born) - p.air * 60.0
+ 			turn = turn * Basis.from_scale(Vector3.ONE * clampf(1.0 - over / float(VfxPlough.cfg()["hands"]["linger_ticks"]), 0.0, 1.0))
+-		list.append([a.x, lerpf(y0, y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
++		var z: float = a.z
++		if a.k >= 1.0 and not is_nan(p.back_dz):
++			z += p.back_dz
++		list.append([a.x, lerpf(y0, y1, a.k) + a.h + p.lift + p.size * 0.08, z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
+ 	for i in range(plough.runs.size()):      # the pile rides at the front, jostling as it goes
+ 		var run = plough.runs[i]
+ 		if run == null or run.pile.is_empty():
+@@ -175,6 +191,8 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 		mm.set_instance_custom_data(n[which], top)
+ 		n[which] += 1
+ 		drawn += 1
++		if seen != null:
++			seen[e[9]] = e[2]
+ 	for i in range(2):
+ 		(meshes[i] as MultiMesh).visible_instance_count = n[i]
+ 
+@@ -233,6 +251,10 @@ func _keep_readable(plough: VfxPlough, S: SimState, list: Array, cam_x: float =
+ 			var share: float = ox * oy / (w * tall)
+ 			if not free and hid + share > COVERED:
+ 				e[2] = f.z - BEHIND
++				if e[9] is VfxPlough.Piece:      # once down and sent behind, it does not come forward again when the fighter goes
++					var at: Dictionary = plough.at(e[9])
++					if float(at.k) >= 1.0:
++						e[9].back_dz = e[2] - float(at.z)
+ 				continue
+ 			hid += share
+ 		plough.count_cover(i, hid > COVERED)
+diff --git a/render/vfx/tools/plough_check.gd b/render/vfx/tools/plough_check.gd
+index 39d3dbe6680a795574b75180206192e16b37ec2b..4afb60ab15173a9a130953f2590538ad4916076a 100644
+--- a/render/vfx/tools/plough_check.gd
++++ b/render/vfx/tools/plough_check.gd
+@@ -15,6 +15,7 @@ func _run() -> void:
+ 	_join_rows()
+ 	_roll_rows()
+ 	print("\nrows passed" if fails == 0 else "\nrows FAILED (%d)" % fails)
++	print("plough_check: %d check(s) failed" % fails)
+ 	quit(0 if fails == 0 else 1)
+ 
+ 
+@@ -176,15 +177,47 @@ func _plough_rows() -> void:
+ 	var view := VfxPloughView.new()
+ 	get_root().add_child(view)
+ 	view.ground_over = func(_x, _z): return 0.0
++	view.line_over = func(_x, _z): return 0.0
+ 	view.update(four, S, x0 + 30.0 * bh, 8000.0)
+ 	_check(view.drawn >= four.pieces.size() * 0.9 and view.get_child_count() == 2, "the view draws them in two instanced meshes (%d)" % view.drawn)
+-	view.ground_over = func(_x, _z): return 60.0      # the ground rises under what lies there, as the end's heap does
++	view.ground_over = func(_x, _z): return 60.0      # the drawn ground alone reads higher: nothing in the match has moved
+ 	for t in range(int(c["settle_ticks"][2])):
+ 		four.tick += 1
+ 		view.update(four, S, x0 + 30.0 * bh, 8000.0)
+ 	var lain: Array = four.pieces.filter(func(p): return not is_nan(p.y0) and four.at(p).k >= 1.0)
+ 	var up: int = lain.filter(func(p): return p.y1 == 60.0).size()
+-	_check(not lain.is_empty() and up == lain.size(), "what has landed rises with the ground within %d ticks: %d of %d" % [int(c["settle_ticks"][2]), up, lain.size()])
++	_check(not lain.is_empty() and up == 0, "what lies keeps its height when only the drawn ground reads higher: %d of %d moved" % [up, lain.size()])
++	view.line_over = func(_x, _z): return 60.0      # the match's ground rises under it
++	for t in range(int(c["settle_ticks"][2])):
++		four.tick += 1
++		view.update(four, S, x0 + 30.0 * bh, 8000.0)
++	up = lain.filter(func(p): return p.y1 == 60.0).size()
++	_check(not lain.is_empty() and up == lain.size(), "it rises with the match's ground, by as much, within %d ticks: %d of %d" % [int(c["settle_ticks"][2]), up, lain.size()])
++	# a lying piece sent behind a fighter it would cover stays behind when the fighter goes: it does not pop forward again
++	if not lain.is_empty():
++		var lay: VfxPlough.Piece = lain[0]
++		var at: Dictionary = four.at(lay)
++		var who = S.fighters[0]
++		var was_at: Array = [who.x, who.y, who.z, who.slide, who.state]
++		who.slide = 0.0
++		who.state = "idle"
++		who.x = at.x
++		var e: Array = [at.x, who.y + 40.0, who.z + 10.0, 600.0, false, Basis.IDENTITY, Color.WHITE, Color.WHITE, 1.0, lay]
++		view._keep_readable(four, S, [e], x0 + 30.0 * bh)
++		var sent: float = who.z - VfxPloughView.BEHIND - float(at.z)
++		_check(not is_nan(lay.back_dz) and absf(lay.back_dz - sent) < 0.01, "a lying piece that would cover a fighter is sent behind him and remembered (%.1f)" % lay.back_dz)
++		who.x = SimWrap.wrap(at.x + 3000.0)      # he has gone
++		four.tick += 1
++		view.seen = {}
++		view.update(four, S, x0 + 30.0 * bh, 8000.0)
++		var drawn_z: float = float(view.seen.get(lay, NAN))
++		_check(view.seen.has(lay) and absf(drawn_z - (float(at.z) + sent)) < 0.05, "and it is still behind once he has gone (drawn at %.1f, its own depth %.1f)" % [drawn_z, float(at.z)])
++		view.seen = null
++		who.x = was_at[0]
++		who.y = was_at[1]
++		who.z = was_at[2]
++		who.slide = was_at[3]
++		who.state = was_at[4]
+ 	# Reduce flashing: flung chunks stand closer in brightness to what they pass
+ 	var k: Dictionary = c["calm"]
+ 	var was: bool = k["enabled"]

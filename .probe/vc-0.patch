@@ -1,0 +1,237 @@
+diff --git a/render/vfx/ground_read.gd b/render/vfx/ground_read.gd
+new file mode 100644
+index 000000000..f5e52979b
+--- /dev/null
++++ b/render/vfx/ground_read.gd
+@@ -0,0 +1,79 @@
++class_name VfxGroundRead
++extends RefCounted
++## The drawn ground for one pane's effects, read seldom: PaneWorld.ground_drawn works out three corners of the mesh, and the effects ask most in the busy moments. The pane's ground is read at points a
++## body height apart, kept, and read between. A point is read again only when the match's own ground there has moved, and once more LATE ticks after it was first read (the heap at a stop is drawn later).
++## At most MOST reads in a frame, for every effect of the pane together. Where a point can't be read yet the answer is the match's ground and `misses` goes up: don't keep what was made from it.
++
++const CELL := 75.0       # units, along the planet and in depth
++const MOST := 10         # reads in a frame (body_height_check allows 12 in a view)
++const LATE := 45
++const MOVED := 0.5
++const KEPT := 3000       # points; past that all are dropped and read again
++
++var misses: int = 0
++var _at: Dictionary = {}     # Vector2i -> [drawn, the match's, tick read for, read late, tick last looked at]
++var _left: int = MOST
++var _tick: int = 0
++
++
++## This pane's own.
++static func of(pane: Object) -> VfxGroundRead:
++	if not pane.has_meta(&"vfx_ground"):
++		pane.set_meta(&"vfx_ground", VfxGroundRead.new())
++	return pane.get_meta(&"vfx_ground")
++
++
++## The misses so far, to see whether a shape was made from the ground as drawn. 0 where nothing has asked.
++static func missed(pane: Object) -> int:
++	return of(pane).misses if pane != null and pane.has_meta(&"vfx_ground") else 0
++
++
++## After the pane's effects have drawn: the next frame's reads.
++func end_frame(S: SimState) -> void:
++	_left = MOST
++	if S.tick < _tick or _at.size() > KEPT:      # a new match, or too many kept
++		_at.clear()
++	_tick = S.tick
++
++
++func height(pane: Object, S: SimState, x: float, z: float) -> float:
++	if S.tick < _tick or S.tick >= _tick + 2:      # a pane that isn't drawn has no end of frame
++		end_frame(S)
++	var u: float = SimWrap.wrap(x) / CELL
++	var v: float = z / CELL
++	var i: int = int(floor(u))
++	var k: int = int(floor(v))
++	var a: float = _point(pane, S, i, k)
++	var b: float = _point(pane, S, i + 1, k)
++	var c: float = _point(pane, S, i, k + 1)
++	var d: float = _point(pane, S, i + 1, k + 1)
++	if is_nan(a) or is_nan(b) or is_nan(c) or is_nan(d):
++		misses += 1
++		return WorldTerrain.groundY(S, x, z)
++	return lerpf(lerpf(a, b, u - float(i)), lerpf(c, d, u - float(i)), v - float(k))
++
++
++## The drawn height at a point of the grid; NAN: not read, and no reads left.
++func _point(pane: Object, S: SimState, i: int, k: int) -> float:
++	var key := Vector2i(i, k)
++	var had = _at.get(key)
++	if had != null and had[4] == S.tick:
++		return had[0]
++	var x: float = SimWrap.wrap(float(i) * CELL)
++	var z: float = float(k) * CELL
++	var line: float = WorldTerrain.groundY(S, x, z)
++	var moved: bool = had != null and absf(line - float(had[1])) > MOVED
++	var late: bool = had != null and not moved and not had[3] and S.tick - int(had[2]) >= LATE
++	if had != null and not moved and not late:
++		had[4] = S.tick
++		return had[0]
++	if _left <= 0:
++		if had == null:
++			return NAN
++		if moved:
++			misses += 1      # an old reading of ground that has since moved
++		return had[0]
++	_left -= 1
++	var h: float = pane.ground_drawn(S, x, z)
++	_at[key] = [h, line, S.tick if had == null or moved else had[2], late, S.tick]
++	return h
+diff --git a/render/vfx/lips_view.gd b/render/vfx/lips_view.gd
+index e53a93ec0..2b757d094 100644
+--- a/render/vfx/lips_view.gd
++++ b/render/vfx/lips_view.gd
+@@ -109,7 +109,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
+-		return _pane.ground_drawn(S, x, z)
++		return VfxGroundRead.of(_pane).height(_pane, S, x, z)
+ 	var y: float = WorldTerrain.groundY(S, x, z)
+ 	if _field != null:
+ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
+@@ -360,8 +360,12 @@ func update(lips: VfxLips, S: SimState, cam_x: float, half_w: float, pane = null
+ 			placed_now += 1
+ 		var taken: Array = _taken(lips, S, q, -1)
+ 		if taken.is_empty():
++			var miss0: int = VfxGroundRead.missed(_pane)
+ 			taken = _make(S, q)
+-			_share(lips, q, taken)
++			if VfxGroundRead.missed(_pane) == miss0:
++				_share(lips, q, taken)
++			else:
++				taken[6] = true      # made on the match's ground: made again in its turn
+ 			made_new += 1
+ 		_built[q] = taken
+ 		_waiting.remove_at(i + 1)
+@@ -383,9 +387,13 @@ func update(lips: VfxLips, S: SimState, cam_x: float, half_w: float, pane = null
+ 			had[2] = _frame
+ 			continue
+ 		var got: Array = _taken(lips, S, q, lips.tick - SHARED_AGE)
++		var miss0: int = VfxGroundRead.missed(_pane)
+ 		if got.is_empty():
+ 			got = _make(S, q)
+-			_share(lips, q, got)
++			if VfxGroundRead.missed(_pane) == miss0:
++				_share(lips, q, got)
++			else:
++				got[6] = true
+ 		got[4] = int(had[4]) + 1
+ 		if got[0] != had[0]:
+ 			_chunks[q.serial / CHUNK].dirty = true
+diff --git a/render/vfx/plough_view.gd b/render/vfx/plough_view.gd
+index b4dfdd0c7..fccbc63ca 100644
+--- a/render/vfx/plough_view.gd
++++ b/render/vfx/plough_view.gd
+@@ -87,7 +87,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
+-		return _pane.ground_drawn(S, x, z)
++		return VfxGroundRead.of(_pane).height(_pane, S, x, z)
+ 	return WorldTerrain.groundY(S, x, z)
+ 
+ 
+@@ -105,16 +105,24 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane =
+ 		var a: Dictionary = plough.at(p)
+ 		if absf(SimWrap.sdx(cam_x, a.x)) > half_w + 200.0:
+ 			continue
++		var y0: float = p.y0
++		var y1: float = p.y1
++		var miss0: int = VfxGroundRead.missed(_pane)
+ 		if is_nan(p.y0):      # read once: where it leaves the ground and where it lands
+-			p.y0 = _ground(S, p.x0, p.z0)
+-			p.y1 = _ground(S, p.x1, p.z1)
++			y0 = _ground(S, p.x0, p.z0)
++			y1 = _ground(S, p.x1, p.z1)
++			if VfxGroundRead.missed(_pane) == miss0:      # not read yet: nothing is kept
++				p.y0 = y0
++				p.y1 = y1
+ 		elif a.k >= 1.0 and (nth + plough.tick) % int(settle[0] if plough.tick - p.born < int(settle[1]) else settle[2]) == 0:      # the ground moves under what has landed: the end's heap is built after the stop, a later crater digs
+-			p.y1 = _ground(S, p.x1, p.z1)
++			y1 = _ground(S, p.x1, p.z1)
++			if VfxGroundRead.missed(_pane) == miss0:
++				p.y1 = y1
+ 		var turn := Basis(Vector3(1.0, 0.0, 0.0), p.tip * a.k) * Basis(Vector3(0.0, 0.0, 1.0), -p.spin * p.air * (1.0 - a.k)) * Basis(Vector3(0.0, 1.0, 0.0), p.rot)
+ 		if p.jet:      # down, a piece from a hand shrinks away
+ 			var over: float = float(plough.tick - p.born) - p.air * 60.0
+ 			turn = turn * Basis.from_scale(Vector3.ONE * clampf(1.0 - over / float(VfxPlough.cfg()["hands"]["linger_ticks"]), 0.0, 1.0))
+-		list.append([a.x, lerpf(p.y0, p.y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
++		list.append([a.x, lerpf(y0, y1, a.k) + a.h + p.lift + p.size * 0.08, a.z, p.size, p.turf, turn, p.side, p.top, p.flat, p])
+ 	for i in range(plough.runs.size()):      # the pile rides at the front, jostling as it goes
+ 		var run = plough.runs[i]
+ 		if run == null or run.pile.is_empty():
+diff --git a/render/vfx/skid_view.gd b/render/vfx/skid_view.gd
+index 262d10a4b..cdec79905 100644
+--- a/render/vfx/skid_view.gd
++++ b/render/vfx/skid_view.gd
+@@ -118,9 +118,12 @@ func _falls(S: SimState, p: VfxSkid.Piece) -> bool:
+ ## grow: rising, 0 to 1.
+ func _sod(S: SimState, p: VfxSkid.Piece, grow: float) -> void:
+ 	var bh: float = VfxSkidSteps.BH
+-	if p.near < 0:
+-		p.near = 1 if _falls(S, p) else 0
+ 	var near: bool = p.near == 1
++	if p.near < 0:
++		var miss0: int = VfxGroundRead.missed(_pane)
++		near = _falls(S, p)
++		if VfxGroundRead.missed(_pane) == miss0:
++			p.near = 1 if near else 0
+ 	var x0: float = SimWrap.sdx(_anchor, p.x)
+ 	var front: float = p.line + p.half + p.d if near else p.z + p.d * 0.5
+ 	var rear: float = front - p.d
+@@ -210,6 +213,7 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
+ 			var up: float = 1.1 * sin(clampf(age / 3.0, 0.0, 1.0) * PI * 0.5) if age < 3.0 else lerpf(1.1, 1.0, clampf((age - 3.0) / (HINGE_TICKS - 3.0), 0.0, 1.0))
+ 			_verts = PackedVector3Array()
+ 			_cols = PackedColorArray()
++			var miss0: int = VfxGroundRead.missed(_pane)
+ 			_yaw = p.yaw
+ 			_ax = p.x
+ 			_az = p.z
+@@ -222,7 +226,7 @@ func _blocks(sk: VfxSkid, S: SimState, cam_x: float, half_w: float) -> void:
+ 				_verts = VfxPin.turn_verts(_verts, SimWrap.sdx(_anchor, p.x), p.z, p.yaw)
+ 			var yc: float = VfxPin.planet_y(_tiles, p.x, p.z) if not ground_over.is_valid() else 0.0
+ 			var had = made
+-			made = [_verts, _cols, _frame, rising, SimWrap.sdx(_anchor, p.x), p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
++			made = [_verts, _cols, _frame, rising or VfxGroundRead.missed(_pane) != miss0, SimWrap.sdx(_anchor, p.x), p.z, p.yaw, false, yc, VfxPin.held(_tiles, p.x, p.z, yc), _frame]
+ 			if had != null and made[0] == had[0]:      # nothing moved: the merged mesh stands
+ 				made[10] = had[10]
+ 		else:
+@@ -270,7 +274,7 @@ func _ground(S: SimState, x: float, z: float) -> float:
+ 	if ground_over.is_valid():
+ 		return ground_over.call(x, z)
+ 	if _pane != null and _pane.has_method("ground_drawn"):
+-		return _pane.ground_drawn(S, x, z)      # the triangle on the screen, the near ground held down as drawn
++		return VfxGroundRead.of(_pane).height(_pane, S, x, z)      # the triangle on the screen, the near ground held down as drawn
+ 	if _field != null:
+ 		var d: Vector3 = _field.dir_at(x, z, S.frame)
+ 		var h: float = _field.height_at(d)
+diff --git a/render/vfx/vfx_layer.gd b/render/vfx/vfx_layer.gd
+index a1d507e9e..7f3c4e601 100644
+--- a/render/vfx/vfx_layer.gd
++++ b/render/vfx/vfx_layer.gd
+@@ -82,6 +82,8 @@ func build(_S: SimState) -> void:
+ func update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> void:
+ 	var t0: int = Time.get_ticks_usec()
+ 	_update(host, a, cam_x, zoom, vw)
++	if get_parent() != null and get_parent().has_meta(&"vfx_ground"):
++		VfxGroundRead.of(get_parent()).end_frame(host.S)      # the next frame's reads of the drawn ground
+ 	var dt_us: int = Time.get_ticks_usec() - t0
+ 	stat_update_usec += dt_us
+ 	stat_update_n += 1
+@@ -93,7 +95,8 @@ var _host: SimHost = null
+ 
+ ## The height of the ground as this pane draws it (Rendering's ground_drawn), for what stands on the ground beside or under the line.
+ func _floor(x: float, z: float) -> float:
+-	return get_parent().ground_drawn(_host.S, x, z)
++	var pane: Node = get_parent()
++	return VfxGroundRead.of(pane).height(pane, _host.S, x, z)
+ 
+ 
+ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> void:
