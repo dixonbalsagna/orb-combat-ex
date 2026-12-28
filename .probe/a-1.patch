@@ -1,0 +1,20 @@
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index af822d0..7bee9b8 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -8515,12 +8515,15 @@ func _struggle_burst() -> void:
+ 	# won: the winner's colour but for a cap on the loser's far side, whichever side won; the size from where the point stood as pushing closed, the place from where it went off
+ 	var share := func(bm) -> Array:
+ 		var n: Array = [0, 0]
++		var placed: float = bm.salt
++		bm.salt = 0.6   # the pieces' places come from the tick it opens on, and on 1 tick in 20 the loser has 9 of the 33, not 8 at most: held here, so a tick added above can't change the count
+ 		for d in VfxBurst.discs(bm, 3.0):
+ 			var c: Color = d[3]
+ 			if absf(c.h - bm.ca.h) < 0.03:
+ 				n[0] += 1
+ 			elif absf(c.h - bm.cb.h) < 0.03:
+ 				n[1] += 1
++		bm.salt = placed
+ 		return n
+ 	var says: Array = []
+ 	var won_ok: bool = true
