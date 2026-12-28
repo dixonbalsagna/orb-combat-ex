@@ -828,6 +828,9 @@ func _make_tiles() -> void:
 		var bu: Dictionary = RenderCraterBands.uniforms()   # crater bands: dug ground as its layers
 		for k in bu:
 			mat.set_shader_parameter(k, bu[k])
+	var eu: Dictionary = RenderGroundBorders.uniforms()   # where two kinds of ground meet (both 0: as before). The strip ground's shader has neither, so _copy_ground leaves them alone
+	for k in eu:
+		mat.set_shader_parameter(k, eu[k])
 	water_mat = ShaderMaterial.new()
 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
 	water_mat.render_priority = RenderMats.WATER_PRIORITY

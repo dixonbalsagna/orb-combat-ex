@@ -448,6 +448,10 @@
       "schema": "render-ground-depth.schema.json"
     },
     {
+      "match": "data/render/ground-borders.json",
+      "schema": "render-ground-borders.schema.json"
+    },
+    {
       "match": "data/render/ground-cracks.json",
       "schema": "render-ground-cracks.schema.json"
     },

@@ -208,13 +208,36 @@ void fragment() {
 #ifdef TILE_GROUND
 	// The node's own biome. A border wanders up to a third of a node, keyed to the planet (Art's look check), with one flat band between
 	// the two biomes where the next node over is the other one. Hard edges only: no blend, no dither.
-	vec2 u_w = v_uv + vec2(tile_tri(v_q.y + 0.7 * v_q.z), tile_tri(v_q.x + 0.6 * v_q.z)) * 0.33;
+	vec2 u_t = vec2(tile_tri(v_q.y + 0.7 * v_q.z), tile_tri(v_q.x + 0.6 * v_q.z));
+	vec2 u_w = v_uv + u_t * 0.33;
+	float u_o = 0.95;
+	float u_k = 1.0;
 	int v_la = int(v_layer + 0.5);
-	ivec2 u_a = clamp(ivec2(floor(u_w + 0.5)), ivec2(0), ivec2(27));
-	ivec2 u_b = clamp(ivec2(floor(u_w + 0.95)), ivec2(0), ivec2(27));
-	int v_ba = int(texelFetch(ids, ivec3(u_a, v_la), 0).r * 255.0 + 0.5);
-	int v_bb = int(texelFetch(ids, ivec3(u_b, v_la), 0).r * 255.0 + 0.5);
-	float zf = v_ba == v_bb ? 0.0 : 0.5;
+	int u_lv = kind_edge > 0 ? int((v_layer - float(v_la)) * 16.0 + 0.5) : 4;   // the data's level (ground_borders.gdshaderinc)
+	if (u_lv < 4) {
+		// Points wider apart than 32 units: the swing and the band as wide in units as they are there. Counted in points they were up to 16 times that, and jumped as a tile changed size.
+		u_k = exp2(float(u_lv - 4));
+		u_w = v_uv + u_t * 0.33 * u_k;
+		u_o = 0.5 + 0.45 * u_k;
+	}
+	int v_ba;
+	int v_bb;
+	float zf;
+	if (kind_edge > 1 && u_lv < 4) {
+		kb_contour(u_w, 0.225 * u_k, v_la, v_ba, v_bb, zf);
+	} else {
+		ivec2 u_a = clamp(ivec2(floor(u_w + 0.5)), ivec2(0), ivec2(27));
+		ivec2 u_b = clamp(ivec2(floor(u_w + u_o)), ivec2(0), ivec2(27));
+		v_ba = int(texelFetch(ids, ivec3(u_a, v_la), 0).r * 255.0 + 0.5);
+		v_bb = int(texelFetch(ids, ivec3(u_b, v_la), 0).r * 255.0 + 0.5);
+		zf = v_ba == v_bb ? 0.0 : 0.5;
+	}
+	if (shore > 0.0 && v_h0 > -shore) {
+		// No sea floor on the beach, nor for the first of the way under the water: sand. By the pixel's own height, so the line where the sea floor starts is a contour of the ground on every tile.
+		v_ba = v_ba == KIND_SEA ? KIND_SAND : v_ba;
+		v_bb = v_bb == KIND_SEA ? KIND_SAND : v_bb;
+		zf = v_ba == v_bb ? 0.0 : zf;
+	}
 #else
 	float cx = v_px.x / col_w;
 	int ci = int(cx - float(nc) * floor(cx / float(nc))) % nc;
@@ -284,11 +307,29 @@ void fragment() {
 		float zb = -v_px.y;
 #endif
 		lk = zb < ladder_z.x ? 0 : (zb < ladder_z.y ? 1 : 2);
-		c = (lk == 0 ? v_lad_n : (lk == 1 ? mix(v_lad_n, v_lad_f, 0.5) : v_lad_f)) * (tone == 0 ? ladder_tone.x : (tone == 2 ? ladder_tone.z : ladder_tone.y));
+		vec3 ld_n = v_lad_n;
+		vec3 ld_f = v_lad_f;
+#ifdef TILE_GROUND
+		if (shore > 0.0 && v_ba == KIND_SEA) {
+			ld_n = biome_tone(KIND_SEA, ladder_row);   // still sea floor after the rule above: it lies deep. Its corners handed over the sand's colours (tile_vertex.gdshaderinc), and here it takes its own
+			ld_f = biome_tone(KIND_SEA, ladder_row + 2);
+		}
+#endif
+		c = (lk == 0 ? ld_n : (lk == 1 ? mix(ld_n, ld_f, 0.5) : ld_f)) * (tone == 0 ? ladder_tone.x : (tone == 2 ? ladder_tone.z : ladder_tone.y));
 	} else if (!ladder_on) {
-		c = mix(c, flat_shade(v_col, NORMAL, 0.55) * mix(1.2, 0.95, v_back), v_s);   // the far land: its own colour, shaded as before
+		vec3 ld_c = v_col;
+#ifdef TILE_GROUND
+		if (shore > 0.0 && v_ba == KIND_SEA) {
+			ld_c = biome_tone(KIND_SEA, 1);
+		}
+#endif
+		c = mix(c, flat_shade(ld_c, NORMAL, 0.55) * mix(1.2, 0.95, v_back), v_s);   // the far land: its own colour, shaded as before
 	}
-	if (lk < 0 && v_base < sea_base && v_h < sea_base) {
+	float u_deep = max(v_base, v_h);
+#ifdef TILE_GROUND
+	u_deep = shore > 0.0 ? v_h0 : u_deep;   // (as it was before the fight, or a deep trench in the sand turned to sea floor)
+#endif
+	if (lk < 0 && u_deep < sea_base) {
 		c = mix(sea_floor.rgb * tk, c, v_s);
 #ifdef TILE_GROUND
 	} else if (v_street > 0.001 && !cb_dug && (street_laid > 0.5 ? v_gs : length(v_grad)) < rock_slope.x && (street_dry < 0.5 || (v_base >= 0.0 && v_wet <= 0.0))) {   // no paint on a slope it would streak down, nor under the sea (TILE_STREET_DRY); laid: the ground's own slope, so a crater's wall or the held ground never uncovers a road

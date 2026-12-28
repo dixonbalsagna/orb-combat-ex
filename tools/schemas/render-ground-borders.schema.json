@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-ground-borders",
+  "title": "render.ground-borders/1",
+  "description": "data/render/ground-borders.json: Rendering's two numbers for where two kinds of ground meet on the tile ground (RenderGroundBorders; docs/rendering/pending/shore-sand). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "required": ["schema", "shore", "edge"],
+  "properties": {
+    "schema": { "const": "render.ground-borders/1" },
+    "shore": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 240,
+      "description": "how far under the sea's level the sand carries on, units; 0: off"
+    },
+    "edge": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 2,
+      "description": "0: a border's band counted in the tile's points; 1: as wide on every tile as on the finest; 2: that, and it runs across between the points"
+    }
+  }
+}

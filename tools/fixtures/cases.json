@@ -319856,6 +319856,102 @@
       }
     },
     {
+      "id": "render-ground-borders-shore-required",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/shore"
+          ],
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-ground-borders-unknown-key",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/band": 14
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/band"
+      }
+    },
+    {
+      "id": "render-ground-borders-shore-range",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/shore": 300
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/shore"
+      }
+    },
+    {
+      "id": "render-ground-borders-shore-negative",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/shore": -75
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/shore"
+      }
+    },
+    {
+      "id": "render-ground-borders-edge-whole",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/edge": 1.5
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/edge"
+      }
+    },
+    {
+      "id": "render-ground-borders-edge-range",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/edge": 3
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/edge"
+      }
+    },
+    {
       "id": "render-streets-laid-required",
       "schema": "render-streets.schema.json",
       "mutate": [

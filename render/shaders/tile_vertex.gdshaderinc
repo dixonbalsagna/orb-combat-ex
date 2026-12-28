@@ -3,10 +3,11 @@
 // sim will stand on. What lies on the ground today (craters, scorch, streets, a groove's heat) still comes from the strip's own rows, read at
 // this vertex's place in the strip's frame.
 #include "res://render/shaders/tile_read.gdshaderinc"
+#include "res://render/shaders/ground_borders.gdshaderinc"
 varying vec2 v_uv;
-varying float v_layer;
+varying float v_layer;   // with kind_edge on, the data's level rides on it in sixteenths: the fragment needs it, and it saves a varying
 varying float v_rad;
-varying float v_h0;
+varying float v_h0;      // the ground's height without the near bowls; with shore on, as it was before the fight dug it (raised ground counts as it stands)
 varying vec2 v_pv;
 varying float v_wet;     // a lake's or a river's depth here (RenderTileField.WET_STEP)
 varying float v_dug;     // crater bands: how far under its old surface the ground here stands (the bowls, the marks), units
@@ -90,6 +91,9 @@ void vertex() {
 	}
 	float sl = far_weight(dist);
 	int pid = int(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).r * 255.0 + 0.5);
+	if (shore > 0.0 && pid == KIND_SEA) {
+		pid = KIND_SAND;   // the far land mixes its corners' colours over a triangle: a corner of sea floor hands over the sand's, or its own ran up the beach. Where it lies deep the fragment takes its own back
+	}
 	v_col = biome_tone(pid, 1);
 	v_lad_n = biome_tone(pid, ladder_row);
 	v_lad_f = biome_tone(pid, ladder_row + 2);
@@ -97,7 +101,7 @@ void vertex() {
 	v_base = h;
 	v_s = sl;
 	v_uv = own;
-	v_layer = float(own_layer);
+	v_layer = float(own_layer) + (kind_edge > 0 ? floor(INSTANCE_CUSTOM.a / 16.0) / 16.0 : 0.0);
 	v_rad = dist;
 	v_h0 = h;
 	v_wet = wet_n;
@@ -154,6 +158,9 @@ void vertex() {
 	h += bw0;
 	v_dent += bw0;
 	v_dug = max(-v_dent, 0.0) + (ia < 128.0 ? (128.0 - ia) * 4.0 : 0.0) + max(-fl_l, 0.0);   // (a new level floor's share: the tile's byte will have it)
+	if (shore > 0.0) {
+		v_h0 += (ia < 128.0 ? (128.0 - ia) * 4.0 : 0.0) - min(fl_l, 0.0) + max(v_dent, 0.0);   // which ground lies here was settled before the fight: a trench in the sand isn't sea floor, however deep, and a rim or a heap over the water isn't either
+	}
 	if (cb_n > 0) {
 		// A new bowl's colours come with its opening where it lies (the store's craters aren't in the strip's rows: GroundField.held).
 		bool bany;
