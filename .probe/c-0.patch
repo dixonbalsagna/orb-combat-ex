@@ -1,0 +1,38 @@
+diff --git a/sim/world/tools/chain_cost.gd b/sim/world/tools/chain_cost.gd
+new file mode 100644
+index 0000000..9d2e705
+--- /dev/null
++++ b/sim/world/tools/chain_cost.gd
+@@ -0,0 +1,32 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only): what a node's own read costs with the chains of peaks (ranges.json) off and on, nothing else changed: the same big planet's nodes in rows, off, on, off, on in one job.
++#   godot --headless --path . --script res://sim/world/tools/chain_cost.gd
++
++
++func _init() -> void:
++	var nc0: int = SimConst.PLANET_NC
++	WorldLand.dataHash()
++	WorldClimate.useGen(3)
++	WorldPlacesTable.ignore = true
++	WorldDeep.setOn(false)
++	for sd in [4, 1001]:
++		SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": sd, "planetSize": "big"}))
++		for chains in [false, true, false, true]:
++			WorldRanges.setOn(chains)
++			WorldPlanet.forget()
++			WorldField.forget()
++			var P = WorldPlanet.make(sd)
++			var F = WorldField.of(P)
++			WorldField.ensure(F, 0, 0, 0)
++			var before: int = F.reads
++			var t0: int = Time.get_ticks_usec()
++			for face in range(6):
++				for j in range(40):
++					for i in range(42):
++						WorldField.ensure(F, face, 200 + i, 200 + j)
++			var us: float = float(Time.get_ticks_usec() - t0)
++			var many: int = F.reads - before
++			print("  PROBE planet %d, chains %s: %.1f us a node (%d fresh reads, in rows)" % [sd, "on " if chains else "off", us / float(maxi(1, many)), many])
++	SimConst.setPlanet(nc0)
++	print("CHAIN COST: done")
++	end_check(0)

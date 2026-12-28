@@ -1,0 +1,103 @@
+diff --git a/sim/world/tools/sea_wall_count.gd b/sim/world/tools/sea_wall_count.gd
+index c01e5f0..ed90b55 100644
+--- a/sim/world/tools/sea_wall_count.gd
++++ b/sim/world/tools/sea_wall_count.gd
+@@ -14,6 +14,8 @@ const TALLER: float = 0.5  # bh over the natural ground: what counts as the deep
+ 
+ var madeFoot: int = 0      # walls over TALL the deepening made or made taller, with the foot
+ var madeFade: int = 0      # ... and without it (the control)
++var thin: int = 0          # planets whose median ocean depth is under FLOOR
++const FLOOR: float = 8.0   # bh: Game Design's least median
+ 
+ 
+ func _init() -> void:
+@@ -30,38 +32,75 @@ func _init() -> void:
+ 			WorldPlanet.forget()
+ 			_count(D, size, sd)
+ 	SimConst.setPlanet(nc0)
+-	var good: bool = madeFoot == 0 and madeFade > 0
++	var good: bool = madeFoot == 0 and madeFade > 0 and thin == 0
+ 	print("  %s no wall over %.0f bh that the deepening made or made taller, along the rays: %d" % ["ok  " if madeFoot == 0 else "FAIL", TALL, madeFoot])
+ 	print("  %s control, with the mend off the row above fails: %d such walls" % ["ok  " if madeFade > 0 else "FAIL", madeFade])
+ 	print("SEA WALL COUNT: done")
+ 	end_check(0 if good else 1)
+ 
+ 
+-## The depth of the open sea over the planet's sample points (those under the sea in the natural ground): the middle one and the deepest, in bh, with no deepening (today's), with the deepening as it was
+-## (the foot off) and with the foot, so nobody thins the oceans by accident.
++## The depth of the open sea over the planet's sample points (those under the sea in the natural ground), so nobody thins the oceans by accident: for today's (no deepening), the deepening as it was (the
++## foot off) and with the foot, the median, the deepest and the share over 8, 11 and 17 bh; for all of the sea, and split in three: within 25 bh of a coast (a land node of the bake's), else within 25 bh
++## of floating ice, else neither. The row: with the foot the median is FLOOR bh or more (Game Design, docs/design/the-plunge.md section 3).
+ func _depths(F, pts: Array, sd: int) -> void:
+ 	var foot: float = float(WorldDeep._d.footSlope)
+-	var runs: Array = [PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()]
++	var names: Array = ["all the sea", "within 25 bh of a coast", "else within 25 bh of ice", "neither"]
++	var at: Array = []
++	var cls: Array = []
++	var nat: Array = []
++	F.footCells.clear()
++	WorldDeep._d["footSlope"] = 0.5   # the land cells reach further at a gentler slope: far enough to say "within 25 bh"
+ 	for p in pts:
+ 		F.P.deepSea = false
+ 		WorldField.sample(F, p[0], p[1], p[2])
+ 		if F.oh >= 0.0:
+ 			continue
+-		runs[0].append(-F.oh / BH)
++		nat.append(-F.oh / BH)
++		F.P.deepSea = true
++		var c: int = 3
++		if WorldDeep.landWay(F, p[0], p[1], p[2], 25.0) < 24.99:
++			c = 1
++		elif WorldDeep.iceWay(F.P, p[0], p[1], p[2], 25.0) < 24.99:
++			c = 2
++		cls.append(c)
++		at.append(p)
++	F.footCells.clear()
++	var runs: Array = []
++	for c in range(4):
++		runs.append([PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()])
++	for i in range(at.size()):
++		var p: Array = at[i]
+ 		F.P.deepSea = true
+ 		WorldDeep._d["footSlope"] = 0.0
+ 		WorldField.sample(F, p[0], p[1], p[2])
+-		runs[1].append(-F.oh / BH)
++		var was: float = -F.oh / BH
+ 		WorldDeep._d["footSlope"] = foot
+ 		WorldField.sample(F, p[0], p[1], p[2])
+-		runs[2].append(-F.oh / BH)
+-	F.P.deepSea = true
+-	var names: Array = ["today's (no deepening)", "before (deepening, foot off)", "after (foot on)"]
+-	for k in range(3):
+-		var v: PackedFloat64Array = runs[k]
+-		v.sort()
+-		if not v.is_empty():
+-			print("  PROBE planet %d ocean depth, %s: median %.1f bh, greatest %.1f bh (%d sea points)" % [sd, names[k], v[v.size() / 2], v[v.size() - 1], v.size()])
++		var now: float = -F.oh / BH
++		for c in [0, cls[i]]:
++			runs[c][0].append(nat[i])
++			runs[c][1].append(was)
++			runs[c][2].append(now)
++	var labels: Array = ["today's (no deepening)", "before (deepening, foot off)", "after (foot on)"]
++	for c in range(4):
++		for k in range(3):
++			var v: PackedFloat64Array = runs[c][k]
++			v.sort()
++			if v.is_empty():
++				continue
++			var over: Array = [0, 0, 0]
++			for h in v:
++				for t in range(3):
++					if h > [8.0, 11.0, 17.0][t]:
++						over[t] += 1
++			var n_: float = float(v.size())
++			print("  PROBE planet %d ocean depth, %s, %s: median %.2f bh, greatest %.1f bh, over 8 / 11 / 17 bh: %.0f%% / %.0f%% / %.0f%% (%d points)" % [sd, names[c], labels[k], v[v.size() / 2], v[v.size() - 1], 100.0 * over[0] / n_, 100.0 * over[1] / n_, 100.0 * over[2] / n_, v.size()])
++	var all: PackedFloat64Array = runs[0][2]
++	all.sort()
++	var median: float = all[all.size() / 2] if not all.is_empty() else 0.0
++	if median < FLOOR:
++		thin += 1
++	print("  %s planet %d: the median ocean depth with the foot is %.0f bh or more: %.2f" % ["ok  " if median >= FLOOR else "FAIL", sd, FLOOR, median])
+ 
+ 
+ ## The walls over TALL along a ray that are at least TALLER higher than the natural ground on the same reads.
