@@ -1,0 +1,80 @@
+diff --git a/sim/director/tools/ring_check.gd b/sim/director/tools/ring_check.gd
+index 1d83979..2a73e12 100644
+--- a/sim/director/tools/ring_check.gd
++++ b/sim/director/tools/ring_check.gd
+@@ -325,9 +325,22 @@ func _flatOut() -> void:
+ 				_fly(S, 15 + int(DirSwing.cfg().restOut) + 3, 0.25)
+ 				_expect(runs and not S.swing.active, "planet %d: a running turn eases out once a flight is the player's own (at three quarters of a second it ran: %s; %d ticks later it runs: %s)" % [p, runs, 18 + int(DirSwing.cfg().restOut), S.swing.active])
+ 				NetSnapshot.restore(S, snap)
+-				DirSwing._take(S, "rest", S.fighters[0], {"id": -1, "s": 1.0, "kind": "open"}, {"deg": 170.0, "cause": "chase"}, "fighter")
+-				_fly(S, 90)
+-				_expect(S.swing.active and not DirSwing._resting(S.swing), "planet %d: the turn between waves runs on through a flight of the player's own" % p)
++				var walls: bool = S.wallsOn
++				S.wallsOn = false   # this row asks about the flight's rule alone: a building may stop any turn (rulings-2026-12-19.md section 5), and the next row asks about that
++				var r: Array = _between(S, 170.0, 90)
++				_expect(r[0] == RUNS, "planet %d: the turn between waves runs on through a flight of the player's own (%s)" % [p, _told(r)])
++				if p == PLANETS[0]:   # the reader itself: a turn that ends by its plan, and two that are cut
++					for c in [[25.0, "", DONE], [170.0, "rest", EASED], [170.0, "halt", CUT]]:
++						NetSnapshot.restore(S, snap)
++						S.wallsOn = false
++						r = _between(S, c[0], 90, c[1])
++						_expect(r[0] == c[2], "... a turn of %.0f degrees%s reads as: %s (%s)" % [c[0], "" if c[1] == "" else ", cut after 40 ticks (%s)" % c[1], c[2], _told(r)])
++				if walls:   # as the match has them: a building may stop it or have it refused, and nothing else may
++					NetSnapshot.restore(S, snap)
++					S.wallsOn = true
++					r = _between(S, 170.0, 90)
++					_expect(r[0] in [RUNS, DONE, HOUSE, NEAR], "planet %d: with the walls, only a building ends it before its time (%s)" % [p, _told(r)])
++				S.wallsOn = walls
+ 		SimCore.dispose(S)
+ 	_expect(spots >= 9, "a player flies flat out for over a second at %d of %d spots" % [spots, PLANETS.size() * 3])
+ 	for a in asks:
+@@ -336,6 +349,49 @@ func _flatOut() -> void:
+ 		_expect(int(early.get(a, 0)) >= 3, "... and half a second after the stick has moved (%d of %d)" % [int(early.get(a, 0)), spots])
+ 
+ 
++const RUNS: String = "still running"
++const DONE: String = "came to its planned end"
++const HOUSE: String = "stopped by a building"
++const NEAR: String = "not taken, a building is nearer than its least"
++const EASED: String = "eased out"
++const CUT: String = "cut short"
++
++
++## The turn between waves, asked now, with seat 0 flying flat out for up to n ticks: [what became of it, the ticks it ran, the degrees it turned, the degrees planned].
++## The degrees are added up tick by tick, because the core sets what's left to 0 whenever a turn stops, whatever stopped it. A building's stop is asked for just before the
++## tick, with the core's own test (SimSwing._wouldTrap). cut: after 40 ticks the turn is eased out ("rest") or stopped ("halt"), for the controls.
++func _between(S: SimState, deg: float, n: int, cut: String = "") -> Array:
++	if not DirSwing._take(S, "rest", S.fighters[0], {"id": -1, "s": 1.0, "kind": "open"}, {"deg": deg, "cause": "chase"}, "fighter"):
++		var clear: float = SimSwing.clearAngle(S, SimSwing._pivotFree(S), deg, 1.0) if S.wallsOn else deg
++		return [NEAR if clear < DirSwing.wallMin("rest") else "not taken", 0, 0.0, 0.0]
++	var sw = S.swing
++	var plan: float = float(sw.deg)
++	var turned: float = 0.0
++	for k in range(n):
++		var next: float = SimSwing.at(sw, sw.tau + 1.0) - SimSwing.at(sw, sw.tau)
++		var house: bool = S.wallsOn and SimSwing._wouldTrap(S, SimSwing._pivot(S), next * sw.way)
++		var left: float = absf(sw.left)
++		if k == 40 and cut == "rest":
++			SimSwing.rest(S, 10)
++		elif k == 40 and cut == "halt":
++			SimSwing.halt(S)
++		_fly(S, 1)
++		if not sw.active:
++			if house:
++				return [HOUSE, k + 1, turned, plan]
++			if left <= next + 0.01:
++				return [DONE, k + 1, turned + left, plan]
++			return [CUT, k + 1, turned, plan]
++		if DirSwing._resting(sw):
++			return [EASED, k + 1, turned, plan]
++		turned += left - absf(sw.left)
++	return [RUNS, n, turned, plan]
++
++
++func _told(r: Array) -> String:
++	return "%s; %d ticks, %.0f of %.0f degrees turned" % [r[0], r[1], r[2], r[3]]
++
++
+ ## The same in a real fight, nothing staged: a player who only flies away flat out, one way, and a computer that comes after them. The computer flying flat out over 3,000 units
+ ## behind asks for a turn every second (DirSwing._fleeTick), so on the code before this row they start.
+ func _chased() -> void:

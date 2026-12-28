@@ -1,0 +1,40 @@
+diff --git a/sim/core/tools/golden_recipes.gd b/sim/core/tools/golden_recipes.gd
+index 34b54ec87..fbcf20e9b 100644
+--- a/sim/core/tools/golden_recipes.gd
++++ b/sim/core/tools/golden_recipes.gd
+@@ -669,6 +669,7 @@ static func compareRun(got: Dictionary, want: Dictionary, label: String) -> Stri
+ ## The planet's golden keys (World's windows 0 and 1, c6980e25; docs/world/planet-window2.md, shifting-arena-design.md):
+ ## World's slice hashes, the tick-0 gameplay hash of planet matches (the Whole ring and the Half), and one AI match.
+ const PLANET_SLICES: Array = [[7, 3], [7, 9], [11, 2]]
++# planet-gen: old on purpose. These three take the data's generation (climate.json, 2), which their recorded keys hold; players' generation 3 is PLANET_MATCH's.
+ const PLANET_TICK0: Array = [["7/3", {"planet": 7, "touch": 3}], ["11/2", {"planet": 11, "touch": 2}], ["7/3/half", {"planet": 7, "touch": 3, "arena": {"cols": 2400}}]]
+ ## The world the game starts on and Orb played: planet 7, touch 3, generation 3 (GW1b; it played the data's generation before).
+ ## Seed 4 (golden window 2, 2026-11-30) has its first crater at step 445 and its first slide at 547 under the golden's own
+diff --git a/sim/core/tools/two_states_check.gd b/sim/core/tools/two_states_check.gd
+index 79c0f7520..00106f467 100644
+--- a/sim/core/tools/two_states_check.gd
++++ b/sim/core/tools/two_states_check.gd
+@@ -31,9 +31,11 @@ extends SceneTree
+ 
+ const SETUPS: Dictionary = {   # rollback_check.gd's
+ 	"default": {},
+-	"planet": {"planet": 7, "touch": 3},
+-	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},
+-	"turn": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # calm, with a turn decided at tick TURN_AT
++	"planet": {"planet": 7, "touch": 3},   # planet-gen: the data's generation (2) on purpose; planet3 is players'
++	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # planet-gen: the data's generation (2) on purpose; calm3 is players'
++	"turn": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # planet-gen: the calm turn is on generation 2's rings only (calm, with a turn decided at tick TURN_AT)
++	"planet3": {"planet": 7, "touch": 3, "planetGen": 3},   # players' generation: a field world, so swings are asked
++	"calm3": {"planet": 7, "touch": 3, "planetGen": 3, "arena": {"cols": 2400}},   # ... on a half ring. No "turn3": generation 3 swings and has no calm turn
+ 	"field": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false},   # a field world, with a swing asked every SWING_EVERY ticks
+ 	"power": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": false},   # one energy model (sim/core/power.gd) off: it is on in the data since sprint A1, so every other setup has it
+ 	"travel": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.25},   # ... with the page's slider at x1.25 along the line
+@@ -63,7 +65,7 @@ var sabotage: String = ""   # the negative control's current break, a key of BRE
+ func _init() -> void:
+ 	var seeds: Array = [1, 2]
+ 	var ticks: int = 600
+-	var setups: Array = ["default", "planet", "calm", "turn", "field", "fights"]
++	var setups: Array = ["default", "planet", "calm", "turn", "planet3", "calm3", "field", "fights"]
+ 	var negative: bool = false
+ 	for a in OS.get_cmdline_user_args():
+ 		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
