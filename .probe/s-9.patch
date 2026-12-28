@@ -1,0 +1,256 @@
+diff --git a/data/biomes/water.json b/data/biomes/water.json
+index a042f8f..33139a6 100644
+--- a/data/biomes/water.json
++++ b/data/biomes/water.json
+@@ -73,6 +73,8 @@
+     "lipBearings": 16,
+     "lipFine": 3,
+     "riverStep": 19.0,
++    "seaStands": false,
++    "_seaStands": "On: a hole whose floor is under the sea's level and that the sea reaches (through sand, or by a way in) stands at the sea's level, not at a neighbouring hole's or a table's higher one. A lake or river with a way in still lifts it to its own level.",
+     "groundWater": ["wetland", "sea_ice"],
+     "seep": { "biomes": ["beach"], "within": 450.0 },
+     "reach": 1150.0,
+diff --git a/sim/world/fill.gd b/sim/world/fill.gd
+index 3a4974c..70cd757 100644
+--- a/sim/world/fill.gd
++++ b/sim/world/fill.gd
+@@ -48,6 +48,8 @@ static var K_FLOOD_BEARINGS: int = 8       # ... on this many of WorldGlobe's be
+ static var K_LIP_BEARINGS: int = 16        # the hole's own lip is read at this many points round it (water.json flood.lipBearings): with 8, water stood up to 2.9 bh over rim between two of them
+ static var K_LIP_FINE: int = 3             # ... and its this many lowest are read again on the fine ground (a fine read off the line is 0.35 ms)
+ static var K_WAY_STEP: float = 96.0        # the way in: the ground between a source and a hole is read this often, in units (never more than K_WAY_MOST places)
++static var K_SEA_STANDS: bool = false       # a hole the sea reaches stands at the sea's level, whatever a neighbouring hole or the biome's table would give (water.json flood.seaStands)
++static var seaStandsOverride: int = -1      # tests only: 1 forces it on, 0 off, -1 as the data says
+ static var K_RIVER_STEP: float = 19.0      # a wet hole within a big river's banks stands at the river's surface there, rounded down to whole steps of this (0: the smooth surface; docs/world/river-holes.md)
+ static var K_WAY_TOL: float = 4.0          # ... and may stand this far over the water before it shuts it off
+ const K_WAY_MOST: int = 16
+@@ -207,6 +209,7 @@ static func _load() -> void:
+ 	K_SURF_TICKS = int(j.surface.ticks) if j.has("surface") else 30
+ 	K_FLOOR_ON = bool(j.floor.enabled) if j.has("floor") else false
+ 	K_FLOOD_ON = bool(j.flood.enabled) if j.has("flood") else false
++	K_SEA_STANDS = bool(j.flood.get("seaStands", false)) if j.has("flood") else false
+ 	K_FLOOD_MINDUG = float(j.flood.minDug) if j.has("flood") else 6.0
+ 	K_FLOOD_REACH = float(j.flood.reach) if j.has("flood") else 1150.0
+ 	K_FLOOD_RADII = int(j.flood.radii) if j.has("flood") else 4
+@@ -389,6 +392,37 @@ static func _seepLevel(S, q: Array, ground: float, d: float) -> float:
+ 	return WorldStore.DRY
+ 
+ 
++## A water level that is a lake's or a river's (above the sea's), or DRY.
++static func _bodyOf(level: float) -> float:
++	return level if level > WorldWater.SEA_LEVEL + 0.5 else WorldStore.DRY
++
++
++static func seaStands() -> bool:
++	if not _loaded:
++		_load()
++	return seaStandsOverride == 1 or (seaStandsOverride < 0 and K_SEA_STANDS)
++
++
++## Is this a hole the sea may claim: it would stand over the sea's level on water that is no lake or river of its own (a neighbouring hole's, or a table's), with its floor under the sea's level?
++static func _seaTakes(lv: float, body: float, floor_: float) -> bool:
++	return seaStands() and lv > WorldWater.SEA_LEVEL + 0.5 and lv != body and floor_ < WorldWater.SEA_LEVEL - 1.0
++
++
++## Does the sea reach the hole dug `d` deep round the line a to b (middle q, its ground `ground`): through sand, or by a way in from any ring the search reads?
++static func _seaReaches(S, q: Array, ground: float, R: float, d: float, a: Array, b_: Array, r: float) -> bool:
++	if _seepLevel(S, q, ground, d) == WorldWater.SEA_LEVEL:
++		return true
++	var b: Array = WorldGlobe.basis(q)
++	var step: int = WorldField.bakeStride()
++	for ri in range(K_FLOOD_RADII):
++		var rr: float = (R + K_FLOOD_REACH) * float(ri + 1) / float(K_FLOOD_RADII)
++		for bi in range(K_FLOOD_BEARINGS):
++			var p: Array = WorldGlobe.pointAt(q, b, bi, rr)
++			if floodSource(S, p, false, step) == WorldWater.SEA_LEVEL and _wayIn(S, a, b_, p, WorldWater.SEA_LEVEL, r, d):
++				return true
++	return false
++
++
+ ## A hole that opens into no water: the nearest water further out (`far`) or the biome's table where it is dug, the lower; beside the sea the table is the sea's level.
+ static func _away(far: float, table: float) -> float:
+ 	return far if far == WorldWater.SEA_LEVEL else _lower(far, table)
+@@ -480,18 +514,26 @@ static func floodLevelFor(S, q: Array, R: float, d: float) -> float:
+ 	if float(own[1]) > WorldStore.DRY * 0.5:
+ 		return float(own[1])   # a hole in the sea's floor or a lake's bed: that water
+ 	var lv: float = WorldStore.overlappingWater(S, q, R)
++	var body: float = WorldStore.DRY   # the lowest lake or river that reaches in (a water body of its own, not a neighbouring hole's water or a table)
+ 	var b: Array = WorldGlobe.basis(q)
+ 	var step: int = WorldField.bakeStride()
+ 	for bi in range(K_FLOOD_BEARINGS):
+-		lv = _lower(lv, _at(S, WorldGlobe.pointAt(q, b, bi, R * K_INSIDE), step)[1])
++		var inside: float = _at(S, WorldGlobe.pointAt(q, b, bi, R * K_INSIDE), step)[1]
++		lv = _lower(lv, inside)
++		body = _lower(body, _bodyOf(inside))
+ 		var p: Array = WorldGlobe.pointAt(q, b, bi, R * K_LIP)
+ 		var a: Array = _at(S, p, step)
+ 		if float(a[1]) > WorldStore.DRY * 0.5 and (lv <= WorldStore.DRY * 0.5 or float(a[1]) < lv) and _wayIn(S, q, q, p, float(a[1]), R, d):
+ 			lv = float(a[1])
++			body = _lower(body, _bodyOf(lv))
+ 	if lv <= WorldStore.DRY * 0.5:
+-		lv = _away(_around(S, q, R, d, q, q, R), own[2])
++		var far: float = _around(S, q, R, d, q, q, R)
++		body = _bodyOf(far)
++		lv = _away(far, own[2])
+ 	if lv <= WorldStore.DRY * 0.5:
+ 		lv = _seepLevel(S, q, float(own[0]), d)
++	if _seaTakes(lv, body, float(own[0]) - d) and _seaReaches(S, q, float(own[0]), R, d, q, q, R):
++		lv = WorldWater.SEA_LEVEL
+ 	if lv <= WorldStore.DRY * 0.5:
+ 		return WorldStore.DRY
+ 	var pts: Array = _lipRound(q, R)
+@@ -531,10 +573,12 @@ static func floodLevelForSegment(S, a: Array, b: Array, depth: float, hw: float)
+ 		return float(mid[1])
+ 	var lv: float = WorldStore.overlappingWater(S, m, half + hw)
+ 	var table: float = mid[2]
++	var body: float = WorldStore.DRY
+ 	var step: int = WorldField.bakeStride()
+ 	for c in [a, m, b]:
+ 		var end: Array = _at(S, c, step)
+ 		lv = _lower(lv, end[1])
++		body = _lower(body, _bodyOf(end[1]))
+ 		table = _lower(table, end[2])
+ 		for side in [-1.0, 1.0]:
+ 			var px: float = c[0] + sx * off * side
+@@ -545,10 +589,15 @@ static func floodLevelForSegment(S, a: Array, b: Array, depth: float, hw: float)
+ 			var at: Array = _at(S, p, step)
+ 			if float(at[1]) > WorldStore.DRY * 0.5 and (lv <= WorldStore.DRY * 0.5 or float(at[1]) < lv) and _wayIn(S, a, b, p, float(at[1]), hw, depth):
+ 				lv = float(at[1])
++				body = _lower(body, _bodyOf(lv))
+ 	if lv <= WorldStore.DRY * 0.5:
+-		lv = _away(_around(S, m, half + hw, depth, a, b, hw), table)
++		var far: float = _around(S, m, half + hw, depth, a, b, hw)
++		body = _bodyOf(far)
++		lv = _away(far, table)
+ 	if lv <= WorldStore.DRY * 0.5:
+ 		lv = _seepLevel(S, m, float(mid[0]), depth)
++	if _seaTakes(lv, body, float(mid[0]) - depth) and _seaReaches(S, m, float(mid[0]), half + hw, depth, a, b, hw):
++		lv = WorldWater.SEA_LEVEL
+ 	if lv <= WorldStore.DRY * 0.5:
+ 		return WorldStore.DRY
+ 	var pts: Array = _lipAlong(a, m, b, sx, sy, sz, off)
+diff --git a/sim/world/tools/shore_stands_check.gd b/sim/world/tools/shore_stands_check.gd
+new file mode 100644
+index 0000000..86ad42d
+--- /dev/null
++++ b/sim/world/tools/shore_stands_check.gd
+@@ -0,0 +1,94 @@
++extends "res://sim/world/tools/check_base.gd"
++## Holes the sea reaches stand at the sea's level (water.json flood.seaStands; sim/world/fill.gd). On new planets: at spots on low shores, two holes are dug inland of the spot and then one at it, each holding
++## what floodLevelFor gives. Of the last holes whose floor is under the sea and that the sea reaches, how many stand over its level: with the rule on, none; off, the count the rule is for.
++##   godot --headless --path . --script res://sim/world/tools/shore_stands_check.gd -- --planets=4,5,7,9 --spots=40
++
++const R: float = 700.0
++const DUG: float = 260.0
++
++
++func _arg(name_: String, d: String) -> String:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--" + name_ + "="):
++			return a.substr(name_.length() + 3)
++	return d
++
++
++func _match(p: int) -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, p, {"p1": false, "p2": false}, {"planet": p, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
++	SimCore.step(S)
++	return S
++
++
++## Up to `want` spots on a low shore: [the spot, its basis, the bearing to the sea].
++func _spots(S: SimState, p: int, want: int) -> Array:
++	var out: Array = []
++	var rng := SimRng.new(p * 7919 + 17)
++	for i in range(want * 400):
++		if out.size() >= want:
++			break
++		var z: float = rng.next() * 2.0 - 1.0
++		var a: float = rng.next() * 2.0 * SimMathx.PI
++		var s: float = sqrt(maxf(0.0, 1.0 - z * z))
++		var q: Array = [s * SimDetMath.cos(a), s * SimDetMath.sin(a), z]
++		var here: Array = WorldFill._at(S, q, 1)
++		if float(here[1]) > WorldStore.DRY * 0.5 or float(here[0]) < 20.0 or float(here[0]) > DUG - 60.0:
++			continue
++		var b: Array = WorldGlobe.basis(q)
++		for bi in range(WorldGlobe.bearings().size()):
++			if WorldFill.floodSource(S, WorldGlobe.pointAt(q, b, bi, 1300.0), false) == WorldWater.SEA_LEVEL:
++				out.append([q, b, bi])
++				break
++	return out
++
++
++func _hole(S: SimState, q: Array) -> float:
++	var lv: float = WorldFill.floodLevelFor(S, q, R, DUG)
++	WorldStore.add(S, q[0], q[1], q[2], R, DUG, 40.0, 4.0, 0, 0, S.T, 0, -1, 0, lv)
++	return lv
++
++
++## [holes the sea reaches with their floor under it, of them standing over the sea's level]
++func _run(p: int, over: int, spots: int) -> Array:
++	WorldFill.seaStandsOverride = over
++	var S: SimState = _match(p)
++	var reach: int = 0
++	var high: int = 0
++	var n: int = WorldGlobe.bearings().size()
++	for sp in _spots(S, p, spots):
++		var q: Array = sp[0]
++		var away: int = (int(sp[2]) + n / 2) % n
++		_hole(S, WorldGlobe.pointAt(q, sp[1], away, 1.6 * R))
++		_hole(S, WorldGlobe.pointAt(q, sp[1], away, 0.8 * R))
++		var ground: float = WorldFill._at(S, q, 1)[0]
++		if not WorldFill._seaReaches(S, q, ground, R, DUG, q, q, R):
++			_hole(S, q)
++			continue
++		var lv: float = _hole(S, q)
++		if ground - DUG < WorldWater.SEA_LEVEL - 1.0:
++			reach += 1
++			high += 1 if lv > WorldWater.SEA_LEVEL + 0.5 else 0
++	SimCore.dispose(S)
++	WorldFill.seaStandsOverride = -1
++	return [reach, high]
++
++
++func _init() -> void:
++	var bad: int = 0
++	var onHigh: int = 0
++	var offHigh: int = 0
++	var reached: int = 0
++	for p in _arg("planets", "4,5,7,9").split(",", false):
++		var on: Array = _run(int(p), 1, int(_arg("spots", "40")))
++		var off: Array = _run(int(p), 0, int(_arg("spots", "40")))
++		print("RESULT planet %s: holes the sea reaches, floor under it: %d on, %d off; over the sea's level: %d on, %d off" % [p, on[0], off[0], on[1], off[1]])
++		reached += int(on[0])
++		onHigh += int(on[1])
++		offHigh += int(off[1])
++	var rows: Array = [[reached > 0, "the sea reaches some holes (%d)" % reached], [onHigh == 0, "on: none of them stands over the sea's level (%d)" % onHigh], [offHigh > 0, "control: off, some do (%d); 0 means the rule changes nothing here" % offHigh]]
++	for r in rows:
++		print("  %s %s" % ["ok  " if r[0] else "FAIL", r[1]])
++		bad += 0 if r[0] else 1
++	print("SHORE STANDS CHECK: %d check(s) failed" % bad)
++	end_check(1 if bad > 0 else 0)
+diff --git a/tools/schemas/biomes-water.schema.json b/tools/schemas/biomes-water.schema.json
+index e0186e3..59cf9f6 100644
+--- a/tools/schemas/biomes-water.schema.json
++++ b/tools/schemas/biomes-water.schema.json
+@@ -270,6 +270,7 @@
+         "groundWater": { "type": "array", "items": { "type": "string" }, "uniqueItems": true, "description": "Biomes whose table fills a hole with no way in (missing: every biome in table)." },
+         "seep": { "type": "object", "description": "Sand by the sea is a source of its own (missing: none).", "required": ["biomes", "within"], "additionalProperties": false, "properties": { "biomes": { "type": "array", "items": { "type": "string" }, "uniqueItems": true }, "within": { "type": "number", "minimum": 0 } } },
+         "wayStep": { "type": "number", "exclusiveMinimum": 0 },
++        "seaStands": { "type": "boolean", "description": "A hole under the sea's level that the sea reaches stands at the sea's level. Missing: off." },
+         "wayTol": { "type": "number", "minimum": 0 },
+         "lipBearings": { "type": "integer", "minimum": 8, "maximum": 128, "description": "Points round a hole its own lip is read at (missing: 32)." },
+         "lipFine": { "type": "integer", "minimum": 1, "maximum": 16, "description": "Of those, the lowest read again on the fine ground (missing: 6)." },
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 2d506a5..1fca5fd 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -1,7 +1,7 @@
+ {
+   "_why": "Which scripts in sim/world/tools/ CI runs (the world job in .github/workflows/ci.yml, through tools/world-checks.mjs and tools/gate.mjs --verdict) and which it leaves out, and why. Every .gd file there must be in one list or the other: tools/world-checks.mjs --verify fails on an unclassified script, so a new check cannot be forgotten and a new probe has to say it is one. A check is a script that prints a verdict line 'NAME: N check(s) failed' (or 'NAME: N failed') and ends; most quit with a plain quit() (exit 0) whatever they found, so the verdict line is the result (tools/gate.mjs --verdict). Measured 2026-10-30 on HEAD, three at a time at below-normal priority: all 48 pass, 169 s wall, 472 s added up one after another.",
+   "run": [
+-    "burial_check", "floor_check", "juggle_reach_check", "sized_trench_check", "slide_walls_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
++    "burial_check", "floor_check", "juggle_reach_check", "sized_trench_check", "slide_walls_check", "lane_check", "lanes_seam_check", "landmarks_cache_check", "flat_buildings_check", "sea_buildings_check", "shore_stands_check", "ground_buildings_check", "city_landmarks_check", "props_wet_check",
+     "floor_rise_check",
+     "after_check", "arena_check", "b_check", "blastcheck", "blockcheck", "bones_check", "deep_holes_check", "trench_check", "brunt_check", "places_check", "starts_check", "starts_baked_check", "calm_read_check", "campaign_check", "climate_check", "collateral_check",
+     "lake_places_check", "lake_shore_check", "major_rivers_check", "glacier_check", "river_starts_check",

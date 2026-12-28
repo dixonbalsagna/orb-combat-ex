@@ -1,0 +1,191 @@
+diff --git a/data/biomes/craters.json b/data/biomes/craters.json
+index c56bf3f..89a60aa 100644
+--- a/data/biomes/craters.json
++++ b/data/biomes/craters.json
+@@ -16,8 +16,8 @@
+   "globe": {
+     "_about": "The planet store's rules for a mark (docs/world/globe-step2.md; terrain-globe-plan.md 4.3), read whether or not the module is on. floor and ceil hold the store's ground between them (the strip's -260 and +120 x 8). repose: the wall slope past which a new crater settles wider and shallower (volume kept). repeats: how many times a blow on one spot grows its crater into the old one (0 is off: each blow digs its own, held by the shaft cap; the radius factor is brunt.json repeatCraterGrow). settle: the settling on or off. settleGrooves: a trench or scar is also widened to the angle of repose (off: Camera's chase_rush_check moves with it; step 3 sets trench widths by force). flatten: a crater is cut on a level floor, the height of the ground at its centre, so the hills under the bowl do not stay inside it (fully level inside the lip, easing back to the ground by flattenFade radii; docs/world/crater-flatten.md; off until Rendering has seen it). furrow: a glancing impact also cuts a short trench behind it along its heading (off until step 3's trenches are looked at).",
+     "floor": -2080.0,
+-    "deep": { "on": false, "floorBh": 4, "widestBh": 49.8, "reachRadii": 2, "rimMax": 0.4 },
+-    "_deep": "Game Design, 28 December (docs/design/ground-that-breaks.md 3.4). On: no hole deeper than floorBh under the ground that was there; the earth a blow cannot dig downward it digs outward, one round bowl up to widestBh in radius, where the wall is within reachRadii of the blow's own radius; the rim climbs to rimMax of the depth. Off: craters as before.",
++    "deep": { "on": false, "floorBh": 4, "widestBh": 49.8, "ordinaryBh": 20, "reachRadii": 2, "rimMax": 0.4 },
++    "_deep": "Game Design, 28 December (docs/design/ground-that-breaks.md 3.4). On: no hole deeper than floorBh under the ground that was there; the earth a blow cannot dig downward it digs outward, one round bowl up to ordinaryBh in radius for an ordinary blow and widestBh for a special one or the meteor, where the wall is within reachRadii of the blow's own radius; the rim climbs to rimMax of the depth. Off: craters as before.",
+     "ceil": 960.0,
+     "repose": 1.25,
+     "repeats": 0,
+diff --git a/sim/world/crater.gd b/sim/world/crater.gd
+index 8141d0e..4a6a147 100644
+--- a/sim/world/crater.gd
++++ b/sim/world/crater.gd
+@@ -452,12 +452,15 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
+ 				var at: float = bowlT(s / R)
+ 				var there: float = maxf(0.0, -WorldStore.heightDeltaX(S, hq[0], hq[1], hq[2], -1, false, true))
+ 				over = over or there + d * at * at > cap
+-		if over and hole >= 0 and hR - s <= float(deep.reachRadii) * R:   # it reaches a wall: one round bowl, holding the old hole's earth and all the blow would have dug in whole ground
++		# two widths (the EP, 28 December): a special blow or the meteor widens a hole to widestBh; an ordinary one to ordinaryBh, and not at all a hole already wider
++		var big: bool = special or meteor
++		var widest: float = float(deep.widestBh if big else deep.ordinaryBh) * 75.0
++		if over and hole >= 0 and hR - s <= float(deep.reachRadii) * R and (big or hR < widest):   # it reaches a wall: one round bowl, holding the old hole's earth and all the blow would have dug in whole ground
+ 			var hd: float = WorldStore.depthOf(S, hole)
+ 			var fresh: float = minf(dRaw, cap)
+ 			wd = minf(cap, hd + fresh)
+ 			wr = sqrt((hR * hR * hd + R * R * fresh) / wd)
+-			wr = maxf(maxf(hR, R), minf(wr, float(deep.widestBh) * 75.0))
++			wr = maxf(maxf(hR, R), minf(wr, widest))
+ 			wh = minf(WorldStore.rimOf(S, hole) + hr, float(deep.rimMax) * wd)
+ 			wq = hq if hR >= R else qg
+ 			wsup = hole
+diff --git a/sim/world/tools/deep_holes_check.gd b/sim/world/tools/deep_holes_check.gd
+index 758e069..428542b 100644
+--- a/sim/world/tools/deep_holes_check.gd
++++ b/sim/world/tools/deep_holes_check.gd
+@@ -2,11 +2,18 @@ extends "res://sim/world/tools/check_base.gd"
+ ## Holes stop at a limit and grow wider (craters.json globe.deep; Game Design, docs/design/ground-that-breaks.md 3.4; sim/world/crater.gd). On a new planet, full blows dug into one spot, the rule on and off:
+ ## on, the hole is never deeper than the limit under the ground that was there; each blow at the limit leaves it wider with a rim no lower; and it stays a bowl (halfway to the lip the ground stands at least
+ ## half a body above the deepest point). Off, the same blows never widen one hole (the control).
++## And an ordinary blow widens no further than ordinaryBh, where a special one still does.
+ ##   godot --headless --path . --script res://sim/world/tools/deep_holes_check.gd
++## With -- --time=1 it times one widening blow at a radius of about 1,100 and at 1,500 beside today's crater from the same blow (the EP's bar: at 1,500 no more than 2 ms dearer):
++##   godot --headless --path . --script res://sim/world/tools/deep_holes_check.gd -- --time=1
+ 
+ const BH: float = 75.0
+ const BLOWS: int = 4
+ const ENERGY: float = 2.2      # a special blow: E x 9, a bowl of about 9.5 bh
++const ORDINARY: float = 16.0   # an ordinary blow at its widest, 8 bh
++const SPOTS: int = 7
++const APART: float = 6000.0
++const BAR_MS: float = 2.0
+ var _bad: int = 0
+ 
+ 
+@@ -50,7 +57,110 @@ func _run(over: int) -> Array:
+ 	return out
+ 
+ 
++func _match() -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"planet": 7, "touch": 1, "planetGen": 3, "intro": false, "horde": false})
++	SimCore.step(S)
++	return S
++
++
++func _radiusAt(S: SimState, x: float) -> float:
++	SimField.pointAt(S, x)
++	var k: int = WorldStore.holeAt(S, SimField.ox, SimField.oy, SimField.oz, 0.0)
++	return WorldStore.radiusOf(S, k) if k >= 0 else 0.0
++
++
++func _blow(S: SimState, x: float, energy: float, special: bool):
++	return WorldCrater.dig(S, x, energy, S.fighters[1], "impact", 0.0, 1.0, special)
++
++
++## Ordinary blows into one spot until the hole stops growing, then one more and then a special one.
++func _widths() -> void:
++	WorldCraters.deepOverride = 1
++	var deep: Dictionary = WorldCraters.data().globe.deep
++	var lim: float = float(deep.ordinaryBh) * BH
++	var S: SimState = _match()
++	var x: float = S.fighters[0].x
++	for i in range(30):
++		_blow(S, x, ORDINARY, false)
++	var at30: float = _radiusAt(S, x)
++	_blow(S, x, ORDINARY, false)
++	var at31: float = _radiusAt(S, x)
++	_blow(S, x, ENERGY, true)
++	var after: float = _radiusAt(S, x)
++	print("  PROBE widths: ordinary 30 blows %.1f bh, one more %.1f, then a special %.1f" % [at30 / BH, at31 / BH, after / BH])
++	_ok(at30 >= lim - 2.0 * BH and at31 <= lim + 1.0, "on: ordinary blows widen to %.0f bh and no further (%.1f, %.1f)" % [lim / BH, at30 / BH, at31 / BH])
++	_ok(after > at31 + 1.0, "on: a special blow still widens it (%.1f bh)" % (after / BH))
++	SimCore.dispose(S)
++	WorldCraters.deepOverride = -1
++
++
++func _median(a: Array) -> float:
++	a.sort()
++	return a[a.size() / 2]
++
++
++## One ordinary blow into a hole built to about `target` under the rule, beside the same blow's crater in today's game on the same ground untouched: milliseconds each, the middle of SPOTS.
++func _time(target: float) -> Array:
++	var A: SimState = _match()   # holes, the rule on
++	var B: SimState = _match()   # untouched, the rule off
++	var x0: float = A.fighters[0].x
++	WorldCraters.deepOverride = 1
++	var built: Array = []
++	for i in range(SPOTS + 1):   # (the first is a warm-up and isn't counted)
++		var x: float = SimWrap.wrap(x0 + APART * float(i))
++		var n: int = 0
++		while _radiusAt(A, x) < target - 100.0 and n < 40:
++			_blow(A, x, ORDINARY, false)
++			n += 1
++		built.append(x)
++	var wide: Array = []
++	var today: Array = []
++	var radius: Array = []
++	var grew: int = 0
++	var dug: int = 0
++	for i in range(SPOTS + 1):
++		var x: float = built[i]
++		for turn in range(2):
++			if (turn + i) % 2 == 0:
++				WorldCraters.deepOverride = 1
++				var was: float = _radiusAt(A, x)
++				var t0: int = Time.get_ticks_usec()
++				_blow(A, x, ORDINARY, false)
++				var ms: float = float(Time.get_ticks_usec() - t0) / 1000.0
++				if i > 0:
++					wide.append(ms)
++					radius.append(_radiusAt(A, x))
++					grew += 1 if float(radius[-1]) > was + 1.0 else 0
++			else:
++				WorldCraters.deepOverride = 0
++				var t1: int = Time.get_ticks_usec()
++				var rec = _blow(B, x, ORDINARY, false)
++				var ms2: float = float(Time.get_ticks_usec() - t1) / 1000.0
++				if i > 0:
++					today.append(ms2)
++					dug += 1 if rec != null else 0
++	WorldCraters.deepOverride = -1
++	SimCore.dispose(A)
++	SimCore.dispose(B)
++	return [_median(today), _median(wide), _median(radius), grew, dug]
++
++
++func _timing() -> void:
++	for target in [1100.0, 1500.0]:
++		var r: Array = _time(target)
++		print("RESULT time at a radius of %d units: today's crater %.2f ms, the wider hole %.2f ms, %.2f ms dearer (middle of %d blows; %d widened, %d of today's dug)" % [int(r[2]), r[0], r[1], r[1] - r[0], SPOTS, r[3], r[4]])
++		_ok(r[4] == SPOTS and r[3] >= SPOTS - 1, "time %d: both sides dug what they claim (%d widened, %d today's)" % [int(target), r[3], r[4]])
++		if target >= 1500.0:
++			_ok(r[1] - r[0] <= BAR_MS, "at 1,500 no more than %.0f ms dearer than today's (%.2f ms)" % [BAR_MS, r[1] - r[0]])
++
++
+ func _init() -> void:
++	if "--time=1" in OS.get_cmdline_user_args():
++		_timing()
++		print("DEEP HOLES CHECK: %d check(s) failed" % _bad)
++		end_check(1 if _bad > 0 else 0)
++		return
+ 	var cap: float = float(WorldCraters.data().globe.deep.floorBh) * BH
+ 	var on: Array = _run(1)
+ 	var off: Array = _run(0)
+@@ -73,5 +183,6 @@ func _init() -> void:
+ 		_ok(rims, "on: and its rim no lower")
+ 		_ok(bowl, "on: the hole stays a bowl (halfway out at least half a body above the deepest)")
+ 		_ok(int(on[BLOWS - 1].n) >= 1 and float(on[BLOWS - 1].r) > float(off[BLOWS - 1].r) + BH, "control: off, the same blows leave no wider hole (%.1f bh against %.1f)" % [off[BLOWS - 1].r / BH, on[BLOWS - 1].r / BH])
++	_widths()
+ 	print("DEEP HOLES CHECK: %d check(s) failed" % _bad)
+ 	end_check(1 if _bad > 0 else 0)
+diff --git a/tools/schemas/biomes-craters.schema.json b/tools/schemas/biomes-craters.schema.json
+index ed55a96..030cbe6 100644
+--- a/tools/schemas/biomes-craters.schema.json
++++ b/tools/schemas/biomes-craters.schema.json
+@@ -74,7 +74,7 @@
+         "flattenFade": { "type": "number", "exclusiveMinimum": 1, "maximum": 2 },
+         "flattenHeld": { "type": "boolean", "description": "The level floor never steepens a wall past the repose slope, or by more than flattenSpare where the hill is already steeper (docs/world/crater-new-base.md). Off." },
+         "flattenSpare": { "type": "number", "minimum": 0, "maximum": 1.25 },
+-        "deep": { "type": "object", "description": "Holes stop at floorBh under untouched ground and grow wider (ground-that-breaks.md 3.4). Optional, off.", "required": ["on", "floorBh", "widestBh", "reachRadii", "rimMax"], "additionalProperties": false, "properties": { "on": { "type": "boolean" }, "floorBh": { "type": "number", "minimum": 2, "maximum": 27 }, "widestBh": { "type": "number", "minimum": 8, "maximum": 111 }, "reachRadii": { "type": "number", "minimum": 0, "maximum": 10 }, "rimMax": { "type": "number", "minimum": 0, "maximum": 0.4 } } },
++        "deep": { "type": "object", "description": "Holes stop at floorBh under untouched ground and grow wider (ground-that-breaks.md 3.4). Optional, off.", "required": ["on", "floorBh", "widestBh", "ordinaryBh", "reachRadii", "rimMax"], "additionalProperties": false, "properties": { "on": { "type": "boolean" }, "floorBh": { "type": "number", "minimum": 2, "maximum": 27 }, "widestBh": { "type": "number", "minimum": 8, "maximum": 111 }, "ordinaryBh": { "type": "number", "minimum": 8, "maximum": 111 }, "reachRadii": { "type": "number", "minimum": 0, "maximum": 10 }, "rimMax": { "type": "number", "minimum": 0, "maximum": 0.4 } } },
+         "heapRecords": { "type": "boolean", "description": "A fallen house's rubble is a store record at its planet point, not the strip's (docs/world/heaps-as-records.md). Optional, off." },
+         "cutOnly": { "type": "boolean", "description": "Craters only ever cut: the level floor lowers ground to the centre's level and never raises it (the deepest cut wins), and a newer crater's rim is not laid inside an older bowl (docs/world/crater-new-base.md). Optional, off." }
+       }
