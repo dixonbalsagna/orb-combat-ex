@@ -1,0 +1,258 @@
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index 6e883b9..98f5570 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -882,12 +882,37 @@ static func _launchPick(S: SimState, A, D, force: float):
+ 
+ ## A launch, before chooseLaunch (DirMelee.launchBeat, chase's catch): pick the line; the plan runs on it. With no pick and a
+ ## swing running, the plan runs on the line that one ends on.
++static func dbgWhy(S: SimState, A, D) -> String:
++	var fr: Dictionary = _frame(S, float(A.x))
++	var N: Array = fr.N
++	var T: Array = fr.T
++	var side: int = 1 if float(A.face) >= 0.0 else -1
++	var n: Dictionary = {"view": 0, "beside": 0, "under20": 0, "ground": 0, "frame": 0, "ok": 0}
++	for L in WorldLandmarks.inView(S, fr.M, maxf(0.0, maxf(float(A.y), float(D.y)))):
++		n.view += 1
++		var q: Array = L.q
++		var phi: float = WorldPlanet.atan2f(float(q[0]) * N[0] + float(q[1]) * N[1] + float(q[2]) * N[2], float(q[0]) * T[0] + float(q[1]) * T[1] + float(q[2]) * T[2]) * 180.0 / SimMathx.PI
++		if phi >= 0.0 or absf(phi + 90.0) > float(cfg().landmark.viewHalfDeg):
++			n.beside += 1
++			continue
++		if absf(_turnFor(phi, side)) < float(cfg().landmark.minDeg):
++			n.under20 += 1
++			continue
++		var r: Dictionary = WorldLandmarks.sees(S, fr.M, N, maxf(0.0, maxf(float(A.y), float(D.y))), L)
++		if r.shows:
++			n.ok += 1
++		else:
++			n[r.why] += 1
++	return "view=%d beside=%d under20=%d ground=%d frame=%d ok=%d" % [n.view, n.beside, n.under20, n.ground, n.frame, n.ok]
++
++
+ static func atLaunch(S: SimState, A, D, force: float, tilt: int = 0) -> void:
+ 	_plan = null
+ 	_lm = []
+ 	_lmPick = null
+ 	if not on(S):
+ 		return
++	print("T| launch t=%d rest=%s choice=%d tilt=%d y=%d dy=%d gnd=%d running=%d %s" % [S.tick, restRule(S) if restRule(S) != "" else "-", int(_flyingByChoice(S) != null), tilt, int(A.y), int(D.y), int(SimFighter.floorFor(S, A, A.x, A.z)), int(S.swing.active), dbgWhy(S, A, D)])
+ 	DirStick.throwTaken(S, D)
+ 	if lmOn():
+ 		# brief 3: the landmarks behind the fight go to the planner; the swing is decided by its pick (atPlanned). A stick held down keeps it here.
+@@ -921,7 +946,13 @@ static func atPlanned(S: SimState, best: Dictionary) -> void:
+ 		if not _lm.is_empty():
+ 			var L0: Dictionary = _lm[0]
+ 			SimEvents.feed(S, "SWING landmark", (String(L0.kind) + "#" + str(int(L0.id)) + " " + _sign(float(L0.turn)) + str(int(round(float(L0.turn)))) + " deg, needs " + _n(float(L0.need)) + " s") + "; " + String(best.get("name", "")) + (" flies " + _n(float(best.p.get("t", 0.0))) + " s" if best.get("p") is Dictionary else "") + ("; takes " + String(_lmPick.top.kind) + "#" + str(int(_lmPick.top.id)) if _lmPick != null else ("; aimed: no swing" if not _noTarget(best) else "; doesn't fit: no swing")))
++		dbgNeed = 99.0
++		for L in _lm:
++			dbgNeed = minf(dbgNeed, float(L.need))
+ 		_lm = []
++	if lmOn():
++		var ft: float = float(best.p.get("t", 0.0)) if best.get("p") is Dictionary else -1.0
++		print("T| planned t=%d name=%s target=%d flies=%.2f need=%.2f took=%d" % [S.tick, String(best.get("name", "")).replace(" ", "_"), int(not _noTarget(best)), ft, dbgNeed, int(_lmPick != null)])
+ 	if _plan == null:
+ 		return
+ 	if String(best.get("name", "")) == "KNOCK BACK" or not (best.get("p") is Dictionary) or best.has("throw"):
+@@ -1456,8 +1487,10 @@ static func _coreCause(cause: String) -> String:
+ 	return "chase" if cause == "flee" else cause
+ 
+ 
++static var dbgNeed: float = 0.0
+ static func _offer(S: SimState, cause: String, A, D, t: float, reach: float, fixed: bool) -> bool:
+ 	if not on(S) or restRule(S) != "" or _flyingByChoice(S) != null:
++		print("T| offer t=%d cause=%s stopped=%s" % [S.tick, cause, restRule(S) if restRule(S) != "" else "choice"])
+ 		return false
+ 	var c: Dictionary = cfg()
+ 	var core: String = _coreCause(cause)
+@@ -1467,6 +1500,7 @@ static func _offer(S: SimState, cause: String, A, D, t: float, reach: float, fix
+ 	var list: Array = scored(S, cause, A, D, pv, side, cap, reach, cap)
+ 	var took: bool = not list.is_empty() and float(list[0].s) > 0.0 and _beats(S, float(list[0].s), float(list[0].turn))
+ 	_explain(S, cause, list, took, "fighter" if fixed else "pair", 0)
++	print("T| offer t=%d cause=%s cap=%.0f places=%d best=%.2f deg=%.0f took=%d running=%d" % [S.tick, cause, cap, list.size(), float(list[0].s) if not list.is_empty() else -99.0, float(list[0].turn) if not list.is_empty() else 0.0, int(took), int(S.swing.active)])
+ 	if not took:
+ 		return false
+ 	var spec: Dictionary = {"deg": float(list[0].turn), "cause": core}
+@@ -1571,6 +1605,15 @@ static func _joltSign(S: SimState, A, _D, pv: float) -> float:
+ # ---- the slow brawl swing, and an AI's flight ---------------------------------------------------------------
+ 
+ ## A brawl: about once a second. Jolts come first (section 10); it's behind its own switch.
++static func dbgHeights(S: SimState) -> String:
++	var out: PackedStringArray = []
++	var fr: Dictionary = _frame(S, SimSwing._pivot(S))
++	for d in cfg().get("tall", {}).get("samples", []):
++		var q: Array = _along(fr, 90.0, float(d))
++		out.append("%d" % int(WorldField.heightBake(_planet(S), q[0], q[1], q[2])))
++	return ",".join(out)
++
++
+ static func _brawlTick(S: SimState) -> void:
+ 	var c: Dictionary = cfg().get("brawl", {})
+ 	if not bool(c.get("enabled", false)):
+@@ -1581,7 +1624,10 @@ static func _brawlTick(S: SimState) -> void:
+ 		return
+ 	if S.swing.active:
+ 		if now % int(c.tallEvery) == 0 and CAUSES[maxi(0, _g(S, W_NCAUSE) - 1)] == "brawl" and not _resting(S.swing):
+-			if _tallAhead(S, _planet(S), _frame(S, SimSwing._pivot(S)), 0.0) > 0.0:
++			var ta: float = _tallAhead(S, _planet(S), _frame(S, SimSwing._pivot(S)), 0.0)
++			print("T| tall t=%d age=%d left=%.1f share=%.2f end=%.2f floor=%d heights=%s" % [S.tick, S.swing.age, S.swing.left, ta, _tallAhead(S, _planet(S), _frame(S, SimSwing._pivot(S)), S.swing.left), int(WorldTerrain.groundY(S, SimSwing._pivot(S))), dbgHeights(S)])
++			if ta > 0.0:
++				print("T| rest t=%d by=tall age=%d rate=%.1f" % [S.tick, S.swing.age, S.swing.rate])
+ 				SimSwing.rest(S, int(cfg().restOut))   # a state rule: it rests rather than bring tall land round in front (section 9)
+ 		return
+ 	if now % int(c.every) != 0:
+@@ -1754,6 +1800,7 @@ static func _nudgeTick(S: SimState) -> void:
+ 		return
+ 	if S.swing.active:
+ 		if _flyingByChoice(S) != null and not _resting(S.swing):
++			print("T| rest t=%d by=choice age=%d rate=%.1f" % [S.tick, S.swing.age, S.swing.rate])
+ 			SimSwing.rest(S, int(cfg().restOut))   # a swing running when he takes control eases out
+ 		return
+ 	if now % int(c.every) != 0 or restRule(S) != "":
+@@ -1796,11 +1843,14 @@ static func tick(S: SimState, dt: float) -> void:
+ 	var waiting: int = _g(S, W_PDEG)
+ 	if waiting != 0:
+ 		_s(S, W_PDEG, 0)
++		print("T| pending t=%d deg=%.1f beams=%d held=%d" % [S.tick, float(waiting) / 4096.0, S.beams.size(), int(SimDir.lineHeld(S))])
+ 		SimSwing.ask(S, _walled({"deg": float(waiting) / 4096.0, "cause": "launch", "pivotX": float(_g(S, W_PPV)) / 16.0, "restBy": _g(S, W_PBY)}, S, "launch"))
+ 	if not jd.is_empty() and not (sw.active and int(sw.age) == 0 and String(sw.cause) != "small"):
+ 		_joltGo(S, S.fighters[int(jd.a)], float(jd.deg), float(jd.score), float(jd.pv))   # no big swing started this tick: the jolt goes
+ 	if sw.active and not _resting(sw):
+ 		var ex = DirBrawl.exOf(S)
++		if restRule(S) != "" or int(sw.age) >= int(cfg().stallTicks):
++			print("T| rest t=%d by=%s age=%d rate=%.1f" % [S.tick, restRule(S) if restRule(S) != "" else "stall", sw.age, sw.rate])
+ 		if restRule(S) != "" or int(sw.age) >= int(cfg().stallTicks):   # (a swing the law has all but stopped lets the next one come)
+ 			SimSwing.rest(S, int(cfg().restOut))
+ 		elif ex != null and DirBrawl.isBrawl(ex) and sw.cause != "small" and sw.cause != "brawl" and float(sw.rate) > float(SimSwing.data().causes.brawl.peak):
+diff --git a/sim/core/swing.gd b/sim/core/swing.gd
+index 681056b..9beaa2f 100644
+--- a/sim/core/swing.gd
++++ b/sim/core/swing.gd
+@@ -56,6 +56,7 @@ static func ask(S: SimState, a: Dictionary) -> bool:
+ 	if S.wallsOn:   # the walls (ADR 0015; rulings-2026-12-19.md section 5): it stops at the last angle that leaves every player, partner and rival clear of a standing building, and isn't taken below the asker's own minimum (a.min, degrees)
+ 		var clear: float = clearAngle(S, float(a.pivotX) if a.has("pivotX") else _pivotFree(S), absf(deg), way)
+ 		if clear < absf(deg):
++			print("T| walls t=%d cause=%s asked=%.0f clear=%.1f min=%.0f refused=%d" % [S.tick, cause, absf(deg), clear, float(a.get("min", 0.0)), int(clear <= 0.0 or clear < float(a.get("min", 0.0)))])
+ 			if clear <= 0.0 or clear < float(a.get("min", 0.0)):
+ 				return false
+ 			deg = way * clear
+@@ -74,9 +75,16 @@ static func ask(S: SimState, a: Dictionary) -> bool:
+ 		_plan(sw, minf(absf(deg), mostFor(float(a.restBy) / 60.0, cause)), cause, a.get("blow", false) == true, float(a.get("rate", 0.0)), r0)
+ 	sw.left = sw.way * sw.deg
+ 	SimFx.swingEvent(S, "swing_start", cause, deg, int(ceil(sw.ticks)))
++	print("T| start t=%d cause=%s deg=%.1f ticks=%.0f" % [S.tick, cause, deg, sw.ticks])
++	dbgLim = 0
++	dbgRise = 0
+ 	return true
+ 
+ 
++static var dbgLim: int = 0    # ticks of this turn the sweep limit slowed
++static var dbgRise: int = 0   # ticks of this turn the rising ground slowed
++
++
+ ## The peak a swing of this size may run at by its cause: the cause's, the asker's, the size ceiling, the flash governor. Degrees a second.
+ static func peakFor(deg: float, cause: String, rate: float = 0.0) -> float:
+ 	var d: Dictionary = data()
+@@ -311,7 +319,10 @@ static func tick(S: SimState) -> void:
+ 		if sw.rate > lim:
+ 			sw.clamps += 1   # a law that fell below the running rate: a fighter has just become standing; at once (Game Design 11)
+ 		k = lim / want
++		dbgLim += 1
++	var kWas: float = k
+ 	k = _riseBackstop(S, px, deg1, k)
++	dbgRise += int(k < kWas)
+ 	var nt: float = sw.tau + k
+ 	var deg: float = at(sw, nt) - at(sw, sw.tau)
+ 	var limTick: float = lim / 60.0
+@@ -327,6 +338,7 @@ static func tick(S: SimState) -> void:
+ 	sw.left = sw.way * (sw.deg - at(sw, nt))
+ 	if deg != 0.0 and S.wallsOn and _wouldTrap(S, px, deg * sw.way):   # the walls: this tick's turn would carry a player, partner or rival into a building, so it stops at the last clear angle
+ 		_stOn = false   # (the standing cache is this tick's, before the turn: never past it)
++		print("T| trap t=%d" % S.tick)
+ 		_stop(S)
+ 		return
+ 	if deg != 0.0:
+@@ -394,6 +406,7 @@ static func _applyTurn(fr, px: float, deg: float) -> void:
+ 
+ 
+ static func _stop(S: SimState) -> void:
++	print("T| stop t=%d cause=%s turned=%.1f of=%.1f age=%d lim=%d rise=%d" % [S.tick, S.swing.cause, absf(S.swing.way * S.swing.deg - S.swing.left), S.swing.deg, S.swing.age, dbgLim, dbgRise])
+ 	var sw = S.swing
+ 	sw.active = false
+ 	sw.rate = 0.0
+diff --git a/sim/director/tools/dbg_turns.gd b/sim/director/tools/dbg_turns.gd
+new file mode 100644
+index 0000000..a07dc55
+--- /dev/null
++++ b/sim/director/tools/dbg_turns.gd
+@@ -0,0 +1,70 @@
++extends SceneTree
++# scratch, never in a park: how often the planet turns in a duel, on today's land and on the new planets, and which rule said no each time (the T| lines are inst.py's).
++#   -- --planets=4,5,7,9 --lands=old,new [--tall-off]
++# --tall-off: a running brawl turn never looks for tall land in front (its look is every brawl.tallEvery ticks); everything else as it is.
++# "press" is Camera's player from swing_still_check (planet 7, touch-down 1, seed 2 is that fight); "computers" is two computers. Both are kept alive.
++const TICKS := 3000
++
++
++func _press(S: SimState, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var dx: float = SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)
++	i.mode = 0
++	i.mx = signf(dx) if absf(dx) > 90.0 else 0.0
++	i.heavy = t >= 20 and t % 96 == 0
++	i.light = t >= 20 and t % 96 >= 12 and t % 6 == 0
++	return i
++
++
++func _init() -> void:
++	var planets: Array = [4, 5, 7, 9]
++	var lands: Array = ["old", "new"]
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(v): return int(v))
++		if a.begins_with("--lands="):
++			lands = Array(a.trim_prefix("--lands=").split(","))
++		if a == "--tall-off":
++			DirSwing.cfg().brawl.tallEvery = 1000000
++	print("T| look tallEvery=%d" % int(DirSwing.cfg().brawl.tallEvery))
++	print("T| state landmark=%d walls=%d lens=%d tip=%d" % [int(DirSwing.lmOn()), int(SimCore.createSim().wallsOn), int(DirSwing.lensOn()), int(DirSwing.tipOn())])
++	for land in lands:
++		if land == "old":
++			WorldPin.oldPlanet()
++		else:
++			WorldPin.newPlanet()
++		for p in planets:
++			for run in [["press", 1, 2], ["press", 2, 2], ["press", 3, 2], ["computers", 1, 2], ["computers", 2, 2]]:
++				_fight(land, p, run[0], run[1], run[2])
++	quit()
++
++
++func _fight(land: String, planet: int, who: String, touch: int, sd: int) -> void:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, sd, {"p1": who == "computers", "p2": true}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false})
++	S.dt = SplitRig.DT
++	print("T| fight land=%s planet=%d who=%s touch=%d seed=%d walls=%d gen=%s buildings=%d" % [land, planet, who, touch, sd, int(S.wallsOn), str(S.planetGen), S.buildings.size()])
++	var turning: int = 0
++	var h: int = 0
++	var gap: float = 0.0
++	var up: float = 0.0
++	var steep: float = 0.0
++	var beams: int = 0
++	var t0: int = Time.get_ticks_msec()
++	for t in range(TICKS):
++		for f in S.fighters:
++			f.hp = f.maxhp
++			f.ki = maxf(f.ki, 60.0)
++		SimCore.step(S, [_press(S, t) if who == "press" else null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		turning += int(S.swing.active)
++		beams += int(S.beams.size() > 0)
++		gap += absf(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)) / TICKS
++		var f0 = S.fighters[0]
++		up += (f0.y - SimFighter.floorFor(S, f0, f0.x, f0.z)) / TICKS
++		steep += absf(SimField.groundIn(S, S.frame, SimWrap.wrap(f0.x + 100.0), false) - SimField.groundIn(S, S.frame, SimWrap.wrap(f0.x - 100.0), false)) / 200.0 / TICKS
++		if t % 50 == 0:
++			h = hash([h, String(SimHash.stateHash(S).gameplay)])
++	print("T| end land=%s planet=%d who=%s touch=%d turning=%d starts=%d gap=%.0f up=%.0f steep=%.3f beams=%d ko=%d state=%d ms=%d" % [land, planet, who, touch, turning, S.swing.n, gap, up, steep, beams, int(S.game.ko != null), h, Time.get_ticks_msec() - t0])
++	SimCore.dispose(S)
