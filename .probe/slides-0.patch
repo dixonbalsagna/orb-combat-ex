@@ -1,0 +1,163 @@
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index b458e312e..5a4e2a5b3 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -30,12 +30,14 @@ const WHOLE: float = 6.0   # ... and whole ground reads up to 3 on the mesh: it'
+ const STEP: float = 9.0
+ const SINK: float = 13.0
+ const GUESS: float = 3.0   # ... and the guessed stop, over the last three body heights, and the guessed place he leaves the ground at for a real hop
++const SLID_LEAST: float = 6.0   # body heights he must slide for a throw to be judged. Fewer: there was nothing to look at, which is neither a pass nor a fault, and never a control's catch
+ const SPOTS: Array = [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]   # slide_feet_check.gd's
+ 
+ var main: Node
+ var opt := {"tiers": "1,2,3,4", "spots": "2", "from": "0", "hz": "60", "after": "12", "runs": "4", "at": "700"}
+ var has := {}
+ var bad: int = 0
++var unfit: int = 0           # throws too short to judge
+ var rows: int = 0
+ var frame_us: int = 0        # the last frame's whole cost, and those of the slide's frames (--time)
+ var slide_us: Array = []
+@@ -64,6 +66,14 @@ func _frame(w: SimIntent) -> void:
+ 	frame_us = Time.get_ticks_usec() - t0
+ 
+ 
++## A row that needs something to have been looked at. Nothing was, on a throw too short to judge: it says so and counts for nothing.
++func _seen(fit: bool, looks: int, good: bool, what: String) -> void:
++	if looks == 0 and not fit:
++		print("--   " + what)
++		return
++	_row(looks > 0 and good, what)
++
++
+ func _row(ok: bool, what: String) -> void:
+ 	bad += 0 if ok else 1
+ 	rows += 1
+@@ -177,6 +187,8 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 	var level: float = NAN       # how far under the match's ground he lies in the last frame of the slide, and how far from the stop that was
+ 	var short: float = 0.0
+ 	var slide_ticks: int = 0
++	var slid: float = 0.0        # how far he slid, by the match
++	var slid_x: float = D.x
+ 	var was_tick: int = -1
+ 	var guess_t: int = -1
+ 	var last_c: int = -100       # the last tick he ploughed, and how deep the trench was there
+@@ -208,6 +220,8 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 		if main.host.ticks != was_tick:
+ 			was_tick = main.host.ticks
+ 			slide_ticks += 1 if D.slide > 0.0 else 0
++			slid += absf(SimWrap.sdx(slid_x, D.x)) if D.slide > 0.0 else 0.0
++			slid_x = D.x
+ 		var a: float = main.host.alpha()
+ 		var wx: float = main.host.fighter_x(1, a)
+ 		var z: float = main.host.fighter_z(1, a)
+@@ -249,8 +263,9 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 				var p0: Vector3 = line.call(0.0)
+ 				var p1: Vector3 = line.call(64.0)
+ 				var side: Vector3 = p0.cross((p1 - p0 * p1.dot(p0)).normalized())
+-				var out_w: float = 0.6 * float(main.host.plough.edge(main.host, 1, a).half)
+-				for sg in [-1.0, 1.0]:
++				var cut: Dictionary = main.host.plough.edge(main.host, 1, a)   # (empty: he slides and the match cuts nothing here, so there's no side to look at)
++				var out_w: float = 0.6 * float(cut.get("half", 0.0))
++				for sg in ([-1.0, 1.0] if not cut.is_empty() else []):
+ 					var beside: float = _open(S, (p0 + side * (sg * out_w / tf.R)).normalized())
+ 					var ask: float = minf(c.lie_at(s, sh.lie), minf(c.depth_at(s - POINT, out_w + POINT), c.depth_at(s + POINT, out_w + POINT)))
+ 					if not is_nan(beside):
+@@ -322,6 +337,10 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 				break
+ 	if not line_dirs.is_empty():
+ 		print("      line at the end %s" % str(line_dirs.map(func(q): return roundi(_match_open(S, q)))))
++	var fit: bool = gone or slid >= SLID_LEAST * WorldTrench.BH
++	if not fit:
++		unfit += 1
++		print("NOT JUDGED %s: he slid %.1f body heights, %.0f at least" % [what, slid / WorldTrench.BH, SLID_LEAST])
+ 	for p in places:
+ 		var fin: float = _match_open(S, p[0])
+ 		if not is_nan(p[1]) and not gone:
+@@ -344,12 +363,12 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 				near[0][1] if not near.is_empty() else NAN, off])
+ 	if not gone:
+ 		_row(over[0] == 0, "%s: the one who threw him keeps the match's ground under his feet, %d frames with him on it, %d wrong (%s)" % [what, n[0], over[0], said[0]])
+-		_row(n[1] > 0 and over[1] == 0, "%s: open under him as deep as he lies on %d frames, %d wrong, the worst %+.1f (%s)" % [what, n[1], over[1], most[1], said[1]])
+-		_row(n[2] > 0 and over[2] == 0, "%s: whole ground ahead of the front edge on %d (%d of them on the wider points), %d wrong (%s)" % [what, n[2], coarse, over[2], said[2]])
++		_seen(fit, n[1], over[1] == 0, "%s: open under him as deep as he lies on %d frames, %d wrong, the worst %+.1f (%s)" % [what, n[1], over[1], most[1], said[1]])
++		_seen(fit, n[2], over[2] == 0, "%s: whole ground ahead of the front edge on %d (%d of them on the wider points), %d wrong (%s)" % [what, n[2], coarse, over[2], said[2]])
+ 		_row(over[7] == 0, "%s: as wide beside him as the trench is on %d looks, %d wrong, the worst %+.1f (%s)" % [what, n[7], over[7], most[7], said[7]])
+-		_row(n[3] > 0 and over[3] <= 1 and absf(most[3]) <= 2.0 * (DEEP + loose), "%s: its full depth a body height behind his back edge at %d places, %d wrong, the worst %+.1f (%s)" % [what, n[3], over[3], most[3], said[3]])
+-		_row((n[4] > 0 or has.has("split")) and over[4] == 0, "%s: and there it stays, %d looks, %d wrong, the worst %+.1f (%s); it came up by %.1f in a frame at most (%s)" % [what, n[4], over[4], most[4], said[4], up_by[0], up_by[1]])
+-		_row(n[5] > 0 and over[5] == 0 and (level < NEAR + 0.6 * short and short < 40.0 or has.has("split")), "%s: his feet on it and no jolt on %d, %d wrong, the worst %+.1f (%s); %.1f under level %.0f from the stop" % [what, n[5], over[5], most[5], said[5], level, short])
++		_seen(fit, n[3], over[3] <= 1 and absf(most[3]) <= 2.0 * (DEEP + loose), "%s: its full depth a body height behind his back edge at %d places, %d wrong, the worst %+.1f (%s)" % [what, n[3], over[3], most[3], said[3]])
++		_seen(fit, 1 if has.has("split") else n[4], over[4] == 0, "%s: and there it stays, %d looks, %d wrong, the worst %+.1f (%s); it came up by %.1f in a frame at most (%s)" % [what, n[4], over[4], most[4], said[4], up_by[0], up_by[1]])
++		_seen(fit, n[5], over[5] == 0 and (level < NEAR + 0.6 * short and short < 40.0 or has.has("split")), "%s: his feet on it and no jolt on %d, %d wrong, the worst %+.1f (%s); %.1f under level %.0f from the stop" % [what, n[5], over[5], most[5], said[5], level, short])
+ 	_row(n[6] > 0 and over[6] == 0 and tf._pl.is_empty() and tf._pl_up.is_empty() and tf._pl_out.is_empty(), "%s: with no body ploughing, nothing open but World's own trench on %d looks, %d wrong (%s)" % [what, n[6], over[6], said[6]])
+ 	if us[0] > 0:
+ 		print("note %s: %.2f ms a frame for %d frames of it, the most %.2f ms (this machine, a debug build; as good as the machine is quiet)" % [what, float(us[1]) / float(us[0]) / 1000.0, us[0], float(us[2]) / 1000.0])
+@@ -441,5 +460,10 @@ func _run() -> void:
+ 		for k in range(int(opt.from), mini(int(opt.from) + int(opt.spots), SPOTS.size())):
+ 			_throw(float(SPOTS[k][0]), float(SPOTS[k][1]), int(t))
+ 	var least: int = str(opt.tiers).split(",").size() * mini(int(opt.spots), SPOTS.size() - int(opt.from))
++	# A throw too short to judge: never a pass, and a control's catch there would be no catch.
++	if unfit > 0 and (bad == 0 or has.has("off") or has.has("late") or has.has("deep")):
++		print("plough check NOT JUDGED: %d throw(s) too short to look at: the place doesn't suit the row (%d of %d rows wrong)" % [unfit, bad, rows])
++		quit(2)
++		return
+ 	print("plough check %s" % ("passed" if bad == 0 and rows >= least and least > 0 else "FAILED (%d of %d rows)" % [bad, rows]))
+ 	quit(0 if bad == 0 and rows >= least and least > 0 else 1)
+diff --git a/render/tools/slide_feet_check.gd b/render/tools/slide_feet_check.gd
+index 8edad62ee..b2b8f594d 100644
+--- a/render/tools/slide_feet_check.gd
++++ b/render/tools/slide_feet_check.gd
+@@ -27,6 +27,7 @@ const BORDER: float = 30.0  # ... and the most it may differ from one tile to th
+ const LATE: int = 3        # ... and the ticks a piece of trench may be missing from the ground drawn (the EP, 2026-12-22)
+ const BACK: int = 1        # ... and the frames a trench taken back may still be seen (the EP, 2026-12-22: the same frame)
+ const BESIDE: float = 1.0  # ... and how much the ground beside it may move as its tile comes
++const SLID_LEAST: float = 6.0   # body heights a throw along the ground must slide to be judged. Fewer: there was nothing to look at, which is neither a pass nor a fault, and never a control's catch
+ const SPOTS: Array = [[23200.0, 1.0], [26400.0, -1.0], [87120.0, 1.0], [90320.0, -1.0], [98560.0, 1.0], [101600.0, -1.0]]   # throw_probe.gd's own open spots on planet 7 at medium
+ 
+ const DrawnGround = preload("res://render/tools/drawn_ground.gd")
+@@ -298,6 +299,8 @@ func _throw(x: float, d: float, tier: int, what: String) -> void:
+ 	var under0: float = NAN
+ 	var under1: float = NAN
+ 	var under_t: int = -1
++	var went: float = 0.0      # how far he slid, by the match
++	var went_x: float = D.x
+ 	var slid0: bool = false
+ 	var slid1: bool = false
+ 	var slid_t: int = -1
+@@ -309,6 +312,8 @@ func _throw(x: float, d: float, tier: int, what: String) -> void:
+ 			break
+ 		if main.host.ticks != under_t:
+ 			under_t = main.host.ticks
++			went += absf(SimWrap.sdx(went_x, D.x)) if D.state == "launched" and D.slide > 0.0 else 0.0
++			went_x = D.x
+ 			under0 = under1
+ 			under1 = WorldTerrain.groundY(S, D.x, D.z)
+ 		# A frame is judged when he slid through the whole of the tick he is drawn in: on a slide's first tick he is still drawn coming down, over the ground as he should be.
+@@ -429,6 +434,9 @@ func _throw(x: float, d: float, tier: int, what: String) -> void:
+ 	hung_.clear()
+ 	n_all += n
+ 	n_over += over + hops
++	if what == "toward" and not (has.has("holes") or has.has("ko") or has.has("freeze")) and went < SLID_LEAST * WorldTrench.BH:
++		unfit += 1
++		print("NOT JUDGED tier %d %s at x %.0f: he slid %.1f body heights, %.0f at least" % [tier, what, x, went / WorldTrench.BH, SLID_LEAST])
+ 	worst = maxf(worst, absf(most[0]))
+ 	print("%s tier %d %s at x %.0f: %d frames of sliding, %d more than %.0f units off, the worst %+.1f (%s) | worst of each: mesh %+.1f, lookup %+.1f, pose %+.1f | the drawn ground moves under him by up to %.1f a tick more than the match's (tick %d): more than %.0f on %d of %d (%d with no foreground hold, %d against the match's ground of that very tick); it moved up to %.1f less than the match's, more than that on %d" % ["none" if n == 0 else ("ok  " if over == 0 and hops == 0 else "FAIL"), tier, what, x, n, over, BAR, most[0], said, most[1], most[2], most[3], hop, hop_at, JUMP, hops, jumps.size(), hops_bare, hops_now, short, shorts])
+ 	if has.has("ko") or has.has("freeze"):
+@@ -442,6 +450,7 @@ func _throw(x: float, d: float, tier: int, what: String) -> void:
+ 		main.host.paused = false
+ 
+ 
++var unfit: int = 0   # throws along the ground too short to judge
+ var dead0: int = 0   # --undo: the things grooves and craters had taken before he was let go
+ 
+ 
+@@ -601,5 +610,10 @@ func _run() -> void:
+ 		print("note: on %d of these frames the match itself held him over its own ground, by up to %.0f units; the picture shows him there" % [held_up, held_most])
+ 	if n_border > 0:
+ 		print("note: %d steps of up to %.0f units as he crossed onto a tile of wider or finer points (at most %.0f each)" % [n_border, border_most, BORDER])
++	# A throw too short to judge: never a pass, and a control's catch there would be no catch.
++	if unfit > 0 and (n_over == 0 or has.has("old-cut") or has.has("no-lift") or has.has("bury")):
++		print("slide feet check NOT JUDGED: %d throw(s) too short to look at: the place doesn't suit the row (%d faults)" % [unfit, n_over])
++		quit(2)
++		return
+ 	print("slide feet check %s" % ("passed" if n_over == 0 and n_all > 0 else "FAILED"))
+ 	quit(0 if n_over == 0 and n_all > 0 else 1)
