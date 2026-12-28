@@ -763,9 +763,16 @@ static func lowPlan(S: SimState, M, hx: float, r: int) -> Dictionary:
 	return p
 
 
-## `deg` degrees down into the ground as it lies under the body and one body height ahead.
+## Whether what's under body M is the ground itself, and not a roof or the water.
+static func overGround(S: SimState, M) -> bool:
+	return SimJuggle._surface(S, M.x, M.y, M.z) <= WorldTerrain.groundY(S, M.x, M.z) + 1.0
+
+
+## `deg` degrees down into the ground as it lies under the body and one body height ahead; a roof and the water are level, whatever the ground does beneath.
 static func _alongGround(S: SimState, M, hx: float, deg: float) -> Dictionary:
-	var rise: float = (WorldTerrain.groundY(S, SimWrap.wrap(M.x + hx * DirBands.BH), M.z) - WorldTerrain.groundY(S, M.x, M.z)) / DirBands.BH
+	var rise: float = 0.0
+	if overGround(S, M):
+		rise = (WorldTerrain.groundY(S, SimWrap.wrap(M.x + hx * DirBands.BH), M.z) - WorldTerrain.groundY(S, M.x, M.z)) / DirBands.BH
 	var n: float = SimDetMath.hypot(1.0, rise)
 	var cs: float = SimDetMath.cos(deg * SimMathx.PI / 180.0)
 	var sn: float = SimDetMath.sin(deg * SimMathx.PI / 180.0)

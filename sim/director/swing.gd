@@ -840,12 +840,15 @@ static func underTwoOn() -> bool:
 
 
 static func _pointWord(S: SimState) -> int:
-	return maxi(DirHorde._tg(S.fighters[0], P_WHO), DirHorde._tg(S.fighters[1], P_WHO))
+	var v: int = 0
+	for q in range(SimHorde.seats):
+		v = maxi(v, DirHorde._tg(S.fighters[q], P_WHO))
+	return v
 
 
 static func _setPointWord(S: SimState, v: int) -> void:
-	DirHorde._ts(S.fighters[0], P_WHO, v)
-	DirHorde._ts(S.fighters[1], P_WHO, v)
+	for q in range(SimHorde.seats):
+		DirHorde._ts(S.fighters[q], P_WHO, v)
 
 
 static func _pointSeat(S: SimState) -> int:
@@ -861,27 +864,43 @@ static func _pointPick(S: SimState, by) -> int:
 	if S.swing.active:
 		var h: int = _pointSeat(S)
 		return h if h >= 0 and not S.fighters[h].out else -1
-	var a = S.fighters[0]
-	var b = S.fighters[1]
-	if a.out and b.out:
+	var who: Array = []   # the seats it can still be: each rule leaves those it's true of, or everybody when it's true of nobody
+	for q in range(SimHorde.seats):
+		if not S.fighters[q].out:
+			who.append(q)
+	if who.is_empty():
 		return -1
-	if a.out or b.out:
-		return 1 if a.out else 0
+	if who.size() == 1:
+		return who[0]
 	if not underTwoOn():
 		return -1
-	var la: bool = _pointLying(S, a)
-	if la != _pointLying(S, b):
-		return 0 if la else 1
-	var sa: bool = SimSwing._standing(S, a)
-	if sa != SimSwing._standing(S, b):
-		return 0 if sa else 1
-	if not sa:
-		var gap: float = _pointSpeed(a) - _pointSpeed(b)
-		if absf(gap) > float(_underCfg().tie):
-			return 0 if gap < 0.0 else 1
-	if by != null and S.fighters.find(by) < 2:
+	var some: Array = []
+	for q in who:
+		if _pointLying(S, S.fighters[q]):
+			some.append(q)
+	if not some.is_empty():
+		who = some
+	some = []
+	for q in who:
+		if SimSwing._standing(S, S.fighters[q]):
+			some.append(q)
+	if some.is_empty():   # nobody on the ground: the slowest, and whoever is within `tie` of them
+		var least: float = INF
+		for q in who:
+			least = minf(least, _pointSpeed(S.fighters[q]))
+		for q in who:
+			if _pointSpeed(S.fighters[q]) - least <= float(_underCfg().tie):
+				some.append(q)
+	who = some
+	if who.size() == 1:
+		return who[0]
+	if by != null and who.has(S.fighters.find(by)):
 		return S.fighters.find(by)
-	return 1 if (_pointWord(S) >> 2) & 3 == 1 else 0
+	var last: int = (_pointWord(S) >> 2) & 3   # the last turn's seat plus 1: the next one after it, round to the first
+	for q in who:
+		if q >= last:
+			return q
+	return who[0]
 
 
 ## Knocked down and lying there: at rest on the ground after a throw, or out of body in Pile-On. One still flying, sliding or rolling isn't yet: it goes by its speed.
@@ -898,7 +917,7 @@ static func _pointSpeed(f) -> float:
 static func _pointFlying(S: SimState, f) -> int:
 	var h: int = _pointPick(S, f)
 	var k: int = S.fighters.find(f)
-	return k if h >= 0 and not S.swing.active and k < 2 else h
+	return k if h >= 0 and not S.swing.active and k < SimHorde.seats else h
 
 
 ## Would the core's limits hold a turn round seat h under leastRate now? The partner alone counts here: the point's own ground never slides.
@@ -927,7 +946,7 @@ static func _pointTick(S: SimState) -> void:
 		return
 	var u: Dictionary = _underCfg()
 	if underTwoOn():
-		for q in range(2):
+		for q in range(SimHorde.seats):
 			var Q = S.fighters[q]
 			var was: int = DirHorde._tg(Q, P_AIR)
 			var air: int = 0 if Q.out or SimSwing._standing(S, Q) else mini(was + 1, int(u.airTicks))

@@ -540,6 +540,11 @@ func _pickRow() -> void:
 		_ok(not n.has("spike") and (not fw or not n.has("up")) and three * 100 < 2 * N and (fw or top <= 0.4), "%d picks in open country, the stick %s: %s; twice running %.1f in 100, three times %.1f" % [N, "toward" if fw else "at rest", str(n), 100.0 * two_ / N, 100.0 * three / N])
 
 
+## The strikes a finish may be drawn with, by DirHorde.PIECE_POOLS' numbers: `last` with finish.ownLast on (Combat's pools for a last hit), `plain` without it.
+func _strikes(S: SimState, plain: int, last: int) -> Array:
+	return (DirRecipe.rec().pools[DirRecipe.poolKey(S.fighters[0])][DirHorde.PIECE_POOLS[last if DirFinish.ownLast(S) else plain]] as Array).map(func(q): return String(q.id))
+
+
 ## Toward on a low body: along the ground, at the row's speed, with World's share of the trench; and how far it slides.
 func _lowRow() -> void:
 	var S0 := _scene(0.0, 3.0)
@@ -556,10 +561,9 @@ func _lowRow() -> void:
 		slides.append(("down and away, " if float(c[2]) < 0.0 else "") + "%s bh L%d: %.1f bh, %d ticks" % [str(h), lvl, absf(SimWrap.sdx(float(r.x0), float(r.lx))) / BH, int(r.down) - int(r.blow)])
 		if r.way != "across" or not r.low:
 			bad.append("%s L%d: %s" % [str(h), lvl, r.way])
-		var ground: Array = (DirRecipe.rec().pools[DirRecipe.poolKey(S.fighters[0])]["brawl.juggle.ground"] as Array).map(func(q): return String(q.id))
-		if not ground.has(r.piece):
+		if not _strikes(S, 1, 8).has(r.piece):
 			bad.append("%s L%d plays %s" % [str(h), lvl, r.piece])
-	_ok(bad.is_empty(), "toward on a body lying down or under 1 bh, three charges, and down and away on one 0.5 bh up: all along the ground with a ground strike %s" % str(bad))
+	_ok(bad.is_empty(), "toward on a body lying down or under 1 bh, three charges, and down and away on one 0.5 bh up: all along the ground, with a strike of their own pool %s" % str(bad))
 	print("      where they stop: %s" % "; ".join(slides))
 	var S4 := _scene(soil, 1.6)
 	var r4: Dictionary = _blow(S4, soil, 1.6, "S", 2, 1.0, 0.0)
@@ -574,6 +578,33 @@ func _lowRow() -> void:
 		shares.append([float(p.trenchShare), DirFinish.forceFor(S5, A, M, p, float(l.speed[rw]))])
 		p = {}
 	_ok(shares.map(func(q): return q[0]) == [0.5, 0.7, 0.85, 1.0], "the plan carries World's trench share by charge: %s" % str(shares))
+	# low over a roof or the water: the line is level ground's, whatever the ground does beneath
+	var S6 := _scene(soil, 0.5)
+	var M6 = S6.fighters[_body(S6)]
+	var spots: Array = []
+	for b in S6.buildings:
+		if b.alive:
+			spots.append([b.x, b.z])
+	for q in range(600):
+		spots.append([SimConst.W * float(q) / 600.0, 0.0])
+	var over: Array = [0, 0]   # roofs, and places over the water
+	var tilted: int = 0
+	var wrong: Array = []
+	for q in spots:
+		var g: float = WorldTerrain.groundY(S6, float(q[0]), float(q[1]))
+		M6.x = float(q[0])
+		M6.z = float(q[1])
+		M6.y = SimJuggle._surface(S6, M6.x, 1.0e6, M6.z) + 0.3 * BH
+		if M6.y - g < 1.3 * BH:
+			continue   # (on the ground itself, or barely over it)
+		over[1 if WorldWater.surfaceAt(S6, M6.x) > g + BH else 0] += 1
+		for hx in [1.0, -1.0]:
+			var p: Dictionary = DirFinish.lowPlan(S6, M6, hx, 1)
+			var deg: float = rad_to_deg(atan2(float(p.uy), float(p.ux) * hx))
+			tilted += 1 if absf(WorldTerrain.groundY(S6, SimWrap.wrap(M6.x + hx * BH), M6.z) - g) > 0.1 * BH else 0
+			if absf(deg + float(l.groundDeg)) > 0.1:
+				wrong.append([snappedf(M6.x, 1.0), hx, snappedf(deg, 0.1)])
+	_ok(wrong.is_empty() and tilted >= 5, "low over %d roofs and %d places on the water, both ways: %.0f degrees down every time, though the ground beneath tilts more than 5 degrees in %d; %d not %s" % [over[0], over[1], float(l.groundDeg), tilted, wrong.size(), str(wrong.slice(0, 4))])
 
 
 ## finish.sendBack: aimed at the side the enemy isn't on, a finish goes that way, past the striker (Combat, docs/combat/pending/pull-through); every other finish stays as it is.
@@ -595,11 +626,11 @@ func _pastRow() -> void:
 	c["sendBack"] = true
 	var bad: Array = []
 	var n: int = 0
-	var turned: Array = (DirRecipe.rec().pools[DirRecipe.poolKey(S0.fighters[0])]["brawl.finish.turned"] as Array).map(func(q): return String(q.id))
+	var turned: Array = _strikes(S0, 6, 10)
 	for face in [1.0, -1.0]:
 		for q in [["B", 0, 1], ["B", 2, 2], ["B", 3, 3], ["S", 2, 2], ["S", 3, 3]]:
 			for sy in [0.0, 0.6]:   # level, and 31 degrees over it: both count as away
-				var S := _scene(soil, 3.0, face)
+				var S := _scene(soil, 3.0, face, 2.0)   # (tier 2: level 3 isn't there at tier 1)
 				var seen: Dictionary = {"back": false, "x": 0.0}
 				var each := func(S2: SimState, _b, _r: Dictionary) -> void:
 					if S2.fighters[0].hd.at != 0 and DirFinish.pressWay(S2, S2.fighters[0]) == "past":
@@ -631,7 +662,7 @@ func _pastRow() -> void:
 	var low: Array = []
 	for q in [["B", 0, 1], ["S", 2, 2], ["S", 3, 3]]:
 		for h in [0.2, 0.5, 0.95]:
-			var S := _scene(soil, float(h))
+			var S := _scene(soil, float(h), 1.0, 2.0)
 			var at := {}
 			var r: Dictionary = _blow(S, soil, float(h), String(q[0]), int(q[1]), -1.0, 0.0, 420, SimStrikeRead.LEFT if q[0] == "S" else 0, func(S2: SimState, body, rr: Dictionary) -> void:
 				if rr.blow >= 0 and not at.has("x") and S2.tick - 1 > int(rr.blow) + int(rr.stop) + 1 and body.y <= SimJuggle._surface(S2, body.x, body.y, body.z) + 1.0:
@@ -645,15 +676,38 @@ func _pastRow() -> void:
 	var S4 := _scene(soil, 0.0)
 	var r4: Dictionary = _blow(S4, soil, 0.0, "B", 0, -1.0, 0.0, 0)
 	_ok(r4.way == "", "a body lying on the ground, B aimed away: no finish, as today (%s)" % r4.way)
-	# an enemy standing on that side is hit first, as today
-	var S5 := _scene(soil, 3.0)
-	var k5: int = _body(S5)
-	var o: int = _other(S5, -1.2)
-	var worth: float = S5.fighters[o].hd.worth
-	var r5: Dictionary = _blow(S5, soil, 3.0, "B", 0, -1.0, 0.0, 0, 0, func(S2: SimState, _b, _q: Dictionary) -> void:
-		if S2.fighters[o].hd.worth == worth:
-			S2.fighters[o].y = S2.fighters[0].y)
-	_ok(r5.way == "" and S5.fighters[o].hd.worth < worth and not DirFinish.sent(S5.fighters[k5]), "an enemy on the side you point to is hit, and nobody is sent back past you (%s, its toughness %.1f of %.1f)" % [r5.way, S5.fighters[o].hd.worth, worth])
+	# somebody stands on that side: the right stick's strike goes at them, and B's does from further off than target.tradeBh. Nearer than that the left stick
+	# never changes the target, so B keeps the body in hand and sends it past the striker.
+	var trade: float = float(DirHorde._tc().tradeBh)
+	var there: Array = []
+	for q in [["S", 1.2], ["B", trade + 0.5], ["B", 1.2]]:
+		var S5 := _scene(soil, 3.0)
+		var k5: int = _body(S5)
+		var o: int = _other(S5, -1.2)
+		var worth: float = S5.fighters[o].hd.worth
+		var ox: float = SimWrap.wrap(soil - (float(q[1]) + 1.2) * BH)
+		var oy: float = S5.fighters[k5].y
+		var stand := func(S2: SimState) -> void:
+			if S2.fighters[o].hd.worth == worth:
+				S2.fighters[o].x = ox
+				S2.fighters[o].y = oy
+				S2.fighters[o].vx = 0.0
+				S2.fighters[o].vy = 0.0
+		var tap := func(i, t: int, since: int) -> void:
+			i.sig = t == 0
+			i.mx = -1.0 if since < 0 else 0.0
+		var before := func(S2: SimState, _r: Dictionary, _t: int) -> void:
+			stand.call(S2)
+		var after := func(S2: SimState, _b, _q: Dictionary) -> void:
+			stand.call(S2)
+		stand.call(S5)
+		var r5: Dictionary = {}
+		if float(q[1]) > trade:
+			r5 = _feel(S5, soil, 3.0, float(q[1]), tap, 90, true, before)
+		else:
+			r5 = _blow(S5, soil, 3.0, String(q[0]), 2 if q[0] == "S" else 0, -1.0, 0.0, 0, SimStrikeRead.LEFT if q[0] == "S" else 0, after)
+		there.append([r5.way, S5.fighters[o].hd.worth < worth, DirFinish.sent(S5.fighters[k5])])
+	_ok(there[0] == ["", true, false] and there[1] == ["", true, false] and there[2][0] == "past", "an enemy on the side you point to: the right stick hits them (%s), and so does B from %.1f bh off the body in hand (%s); B nearer than that sends the body past you (%s)" % [str(there[0]), trade + 0.5, str(there[1]), str(there[2])])
 	# the side is the stick's, whoever has moved past whom by the blow
 	var sides: Array = []
 	for on in [false, true]:
@@ -661,8 +715,13 @@ func _pastRow() -> void:
 		var S := _scene(soil, 3.0)
 		var r: Dictionary = _blow(S, soil, 3.0, "S", 2, 1.0, 0.0, 0, SimStrikeRead.RIGHT, func(S2: SimState, b, q: Dictionary) -> void:
 			var A2 = S2.fighters[0]
-			if q.blow < 0 and A2.hd.at != 0 and A2.hd.at - S2.tick <= 2:
-				A2.x = SimWrap.wrap(b.x + 0.6 * BH))
+			if q.blow < 0 and A2.hd.at != 0 and A2.hd.at - S2.tick <= 3:
+				A2.rush = null   # (the step in, which would bring them back to the side they came from)
+				A2.hd.t = 0
+				A2.x = SimWrap.wrap(b.x + 0.6 * BH)
+				A2.y = b.y
+				A2.vx = 0.0
+				A2.vy = 0.0)
 		sides.append([r.way, signf(float(r.vx))])
 	_ok(sides[1] == ["across", 1.0] and sides[0] == ["across", -1.0], "pointed right, the striker carried past the body before the blow: it goes right (%s); with it off, left (%s)" % [str(sides[1]), str(sides[0])])
 	c["sendBack"] = true
@@ -773,13 +832,14 @@ func _pointRow() -> void:
 	for m in range(20):
 		var face: float = 1.0 if m % 2 == 0 else -1.0
 		var lvl: int = 1 + m % 3
+		var tier: float = maxf(float(1 + m % 4), 2.0 if lvl == 3 else 1.0)   # (level 3 isn't there at tier 1: DirBeamMove.stageCount)
 		var h: float = [1.5, 2.5, 4.0, 6.5, 9.0][m % 5]
 		var x: float = SimWrap.wrap(soil + float(m) * 1700.0) if m % 3 == 2 else soil
 		for how in ["B", "S"]:
 			for w in LEFT5:
 				for on_ in [true, false]:
 					c["breakAim"] = on_
-					var r: Dictionary = _charged(x, h, face, float(1 + m % 4), 21 + m, how, lvl, float(w[1]) * face, float(w[2]), 20 if w[0] == "spike" else 2)   # (the spike holds them both first)
+					var r: Dictionary = _charged(x, h, face, tier, 21 + m, how, lvl, float(w[1]) * face, float(w[2]), 20 if w[0] == "spike" else 2)   # (the spike holds them both first)
 					var a: float = wrapf(float(r.deg) - rad_to_deg(atan2(float(w[2]), float(w[1]) * face)), -180.0, 180.0)
 					var good: bool = r.at >= 0 and r.lvl == lvl and (r.slam if w[0] == "spike" else (absf(a) <= 30.0 or r.plan in DirFinish.PIECES) and not r.slam)
 					if w[0] != "spike":
