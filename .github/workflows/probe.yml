@@ -1,0 +1,275 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  a1:
+    name: "Struggle ending, its own checks"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a1-0.patch
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/struggle_burst_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --parts-selftest
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=beam
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 4
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 5
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/hud_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  b8:
+    name: "Struggle ending, effects in Orb's state"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/b8-0.patch
+          node tools/orb-state.mjs .
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  h1:
+    name: "Old matches with the ending in the code"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/h1-0.patch
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ZXh0ZW5kcyBTY2VuZVRyZWUKIyMgV2l0aCB0aGUgc3dpdGNoIG9mZiwgaXMgaXQgdGhlIGJyYW5jaCdzIG93biBnYW1lIHRvIHRoZSBiaXQ/IFByaW50cyBoYXNoZXM7IHJ1biBvbiBib3RoIHRyZWVzIGFuZCBjb21wYXJlZC4KZnVuYyBfaW5pdCgpIC0+IHZvaWQ6CglTaW1JbnB1dERhdGEubG9hZF9hbmRfYXBwbHkoKQoJZm9yIGJ0IGluIFstMSwgMV06CgkJRGlyQmVhbVNwYWNlLnNldEZvcmNlKGJ0KQoJCWZvciBtIGluIFtbImRlZmF1bHQiLCAxXSwgWyJzd2FwIiwgM10sIFsibWlycm9yLWhlcm8iLCA2XV06CgkJCXZhciBnOiBEaWN0aW9uYXJ5ID0gU2ltR29sZGVuLmdvbGRlblJ1bihtWzBdLCBtWzFdLCBudWxsLCA5MDAwLCB7fSkKCQkJcHJpbnQoIk9GRiB0cmlhbCAlZCAlcyBzZWVkICVkOiAlcyIgJSBbYnQsIG1bMF0sIG1bMV0sIHN0cihnKS5tZDVfdGV4dCgpXSkKCQlmb3Igc2QgaW4gcmFuZ2UoMSwgMjEpOgoJCQlEaXJBSS5sZXZlbCA9IFsiZWFzeSIsICJtZWRpdW0iLCAiaGFyZCJdW3NkICUgM10KCQkJdmFyIFMgOj0gU2ltQ29yZS5jcmVhdGVTaW0oKQoJCQlTaW1Db3JlLm5ld01hdGNoKFMsIHNkLCB7InAxIjogdHJ1ZSwgInAyIjogdHJ1ZX0sIHsiaW50cm8iOiBmYWxzZSwgInYyIjogW3RydWUsIHRydWVdLCAiaG9yZGUiOiBmYWxzZX0pCgkJCWZvciBfayBpbiByYW5nZSgzMCk6CgkJCQlTaW1Db3JlLnN0ZXAoUywgbnVsbCkKCQkJdmFyIEEgPSBTLmZpZ2h0ZXJzWzBdCgkJCXZhciBEID0gUy5maWdodGVyc1sxXQoJCQlELnggPSBTaW1XcmFwLndyYXAoQS54ICsgMzAwLjAgKiBmbG9hdCgxICsgc2QgJSA1KSkKCQkJQS55ID0gbWF4ZihXb3JsZFRlcnJhaW4uZ3JvdW5kWShTLCBBLngsIEEueiksIFdvcmxkVGVycmFpbi5ncm91bmRZKFMsIEQueCwgRC56KSkgKyAxMjAuMCAqIGZsb2F0KHNkICUgNikKCQkJRC55ID0gQS55CgkJCWZvciBmIGluIFMuZmlnaHRlcnM6CgkJCQlmLmtpID0gMTAwLjAKCQkJCWYuc3RhdGUgPSAibG9ja2VkIgoJCQl2YXIgZXggPSBEaXJFeGNoYW5nZS5uZXdFeChBLCBELCAic2lnIikKCQkJRGlyRXhjaGFuZ2UuaW5zdGFsbChTLCBleCkKCQkJRGlyQmVhbS5zdGFydENsYXNoKFMsIGV4LCAiIiwgMC4wKQoJCQl2YXIgZng6IFN0cmluZyA9ICIiCgkJCWZvciBfdCBpbiByYW5nZSg2MDApOgoJCQkJU2ltQ29yZS5zdGVwKFMsIG51bGwpCgkJCQlmb3IgZSBpbiBTLm91dC5meDoKCQkJCQlmeCArPSBTdHJpbmcoZS50eXBlKSArIChTdHJpbmcoZS5raW5kKSArIFN0cmluZyhlLnRleHQpICsgU3RyaW5nKGUuc291cmNlKSBpZiBlLnR5cGUgPT0gImN1ZSIgZWxzZSAiIikKCQkJCVMub3V0LmZ4LmNsZWFyKCkKCQkJCVMub3V0LmZlZWQuY2xlYXIoKQoJCQlwcmludCgiT0ZGIHRyaWFsICVkIHN0cnVnZ2xlICVkOiAlcyAlcyIgJSBbYnQsIHNkLCBzdHIoU2ltSGFzaC5zdGF0ZUhhc2goUykpLm1kNV90ZXh0KCksIGZ4Lm1kNV90ZXh0KCldKQoJCQlTaW1Db3JlLmRpc3Bvc2UoUykKCXF1aXQoMCkK | base64 -d > off_hashes.gd && node tools/gate.mjs -- "$GODOT" --headless --path . --script res://off_hashes.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  h0:
+    name: "Old matches without it"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ZXh0ZW5kcyBTY2VuZVRyZWUKIyMgV2l0aCB0aGUgc3dpdGNoIG9mZiwgaXMgaXQgdGhlIGJyYW5jaCdzIG93biBnYW1lIHRvIHRoZSBiaXQ/IFByaW50cyBoYXNoZXM7IHJ1biBvbiBib3RoIHRyZWVzIGFuZCBjb21wYXJlZC4KZnVuYyBfaW5pdCgpIC0+IHZvaWQ6CglTaW1JbnB1dERhdGEubG9hZF9hbmRfYXBwbHkoKQoJZm9yIGJ0IGluIFstMSwgMV06CgkJRGlyQmVhbVNwYWNlLnNldEZvcmNlKGJ0KQoJCWZvciBtIGluIFtbImRlZmF1bHQiLCAxXSwgWyJzd2FwIiwgM10sIFsibWlycm9yLWhlcm8iLCA2XV06CgkJCXZhciBnOiBEaWN0aW9uYXJ5ID0gU2ltR29sZGVuLmdvbGRlblJ1bihtWzBdLCBtWzFdLCBudWxsLCA5MDAwLCB7fSkKCQkJcHJpbnQoIk9GRiB0cmlhbCAlZCAlcyBzZWVkICVkOiAlcyIgJSBbYnQsIG1bMF0sIG1bMV0sIHN0cihnKS5tZDVfdGV4dCgpXSkKCQlmb3Igc2QgaW4gcmFuZ2UoMSwgMjEpOgoJCQlEaXJBSS5sZXZlbCA9IFsiZWFzeSIsICJtZWRpdW0iLCAiaGFyZCJdW3NkICUgM10KCQkJdmFyIFMgOj0gU2ltQ29yZS5jcmVhdGVTaW0oKQoJCQlTaW1Db3JlLm5ld01hdGNoKFMsIHNkLCB7InAxIjogdHJ1ZSwgInAyIjogdHJ1ZX0sIHsiaW50cm8iOiBmYWxzZSwgInYyIjogW3RydWUsIHRydWVdLCAiaG9yZGUiOiBmYWxzZX0pCgkJCWZvciBfayBpbiByYW5nZSgzMCk6CgkJCQlTaW1Db3JlLnN0ZXAoUywgbnVsbCkKCQkJdmFyIEEgPSBTLmZpZ2h0ZXJzWzBdCgkJCXZhciBEID0gUy5maWdodGVyc1sxXQoJCQlELnggPSBTaW1XcmFwLndyYXAoQS54ICsgMzAwLjAgKiBmbG9hdCgxICsgc2QgJSA1KSkKCQkJQS55ID0gbWF4ZihXb3JsZFRlcnJhaW4uZ3JvdW5kWShTLCBBLngsIEEueiksIFdvcmxkVGVycmFpbi5ncm91bmRZKFMsIEQueCwgRC56KSkgKyAxMjAuMCAqIGZsb2F0KHNkICUgNikKCQkJRC55ID0gQS55CgkJCWZvciBmIGluIFMuZmlnaHRlcnM6CgkJCQlmLmtpID0gMTAwLjAKCQkJCWYuc3RhdGUgPSAibG9ja2VkIgoJCQl2YXIgZXggPSBEaXJFeGNoYW5nZS5uZXdFeChBLCBELCAic2lnIikKCQkJRGlyRXhjaGFuZ2UuaW5zdGFsbChTLCBleCkKCQkJRGlyQmVhbS5zdGFydENsYXNoKFMsIGV4LCAiIiwgMC4wKQoJCQl2YXIgZng6IFN0cmluZyA9ICIiCgkJCWZvciBfdCBpbiByYW5nZSg2MDApOgoJCQkJU2ltQ29yZS5zdGVwKFMsIG51bGwpCgkJCQlmb3IgZSBpbiBTLm91dC5meDoKCQkJCQlmeCArPSBTdHJpbmcoZS50eXBlKSArIChTdHJpbmcoZS5raW5kKSArIFN0cmluZyhlLnRleHQpICsgU3RyaW5nKGUuc291cmNlKSBpZiBlLnR5cGUgPT0gImN1ZSIgZWxzZSAiIikKCQkJCVMub3V0LmZ4LmNsZWFyKCkKCQkJCVMub3V0LmZlZWQuY2xlYXIoKQoJCQlwcmludCgiT0ZGIHRyaWFsICVkIHN0cnVnZ2xlICVkOiAlcyAlcyIgJSBbYnQsIHNkLCBzdHIoU2ltSGFzaC5zdGF0ZUhhc2goUykpLm1kNV90ZXh0KCksIGZ4Lm1kNV90ZXh0KCldKQoJCQlTaW1Db3JlLmRpc3Bvc2UoUykKCXF1aXQoMCkK | base64 -d > off_hashes.gd && node tools/gate.mjs -- "$GODOT" --headless --path . --script res://off_hashes.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  d1:
+    name: "Struggle ending, the push poses"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/d1-0.patch
+          node tools/orb-state.mjs .
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=push
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  d3:
+    name: "Struggle ending, the data checks"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/d3-0.patch
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/validate.js --self-test
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/validate.js
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/trial-switches-selftest.mjs && node tools/trial-switches.mjs --check && node tools/orb-state.mjs --self-test && node tools/off-switches-selftest.mjs
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 4
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { node tools/ci-local.mjs --jobs data
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
