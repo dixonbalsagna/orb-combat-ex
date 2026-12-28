@@ -178,6 +178,8 @@ static func format_time(sec: float) -> String:
 
 ## What the developer keys add to the Settings line: "dial_arrival=3" for each of Orb's dials off its start step (render/core/dev_dials.gd). Empty in every build without the developer keys.
 static var extra_settings: PackedStringArray = []
+## Whether the graphics card gave the ground's last layer back right, read once at the start (RenderTileStore.told): "right", "wrong", or "" where nothing is drawn, and then the report has no line for it.
+static var ground_check: String = ""
 
 
 ## The player-facing options as "key=value", sorted: booleans as on or off, numbers to two places.
@@ -245,6 +247,8 @@ static func build_report(ctx: Dictionary, tags: Array, notes: String, env: Dicti
 		"%s:" % word("notes"),
 		notes.strip_edges() if notes.strip_edges() != "" else "(" + word("none") + ")",
 	]
+	if ground_check != "":
+		lines.insert(lines.size() - 3, "Ground check: %s" % ground_check)   # before the tags and the notes
 	return "\n".join(lines)
 
 

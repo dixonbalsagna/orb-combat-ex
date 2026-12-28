@@ -29,6 +29,7 @@ const FACES: Array = [
 var R: float = 1.0
 var hts: Texture2DArray
 var ids: Texture2DArray
+var store: RenderTileStore = null     # ... and how the tiles lie in them: a tile's layer number here is its place there
 var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
 const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' second channel, in these units
 const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
@@ -305,21 +306,9 @@ func begin(S: SimState) -> void:
 		_c = Vector3(ring.c[0], ring.c[1], ring.c[2])
 		_touch_x = float(WorldPlanet.touchCol()) * SimConst.COL
 		_place_mask(S)
-	var ih: Array[Image] = []
-	var ic: Array[Image] = []
-	var eh := PackedFloat32Array()
-	eh.resize(TEX * TEX)
-	var ec := PackedByteArray()
-	ec.resize(TEX * TEX * 4)
-	var ih0 := Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, eh.to_byte_array())
-	var ic0 := Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, ec)
-	for k in range(POOL):
-		ih.append(ih0)
-		ic.append(ic0)
-	hts = Texture2DArray.new()
-	hts.create_from_images(ih)
-	ids = Texture2DArray.new()
-	ids.create_from_images(ic)
+	store = RenderTileStore.new(POOL)
+	hts = store.hts
+	ids = store.ids
 	_keys.resize(POOL)
 	_keys.fill(-1)
 	_stamp.resize(POOL)
@@ -1399,10 +1388,9 @@ func _put(slot: int) -> void:
 	_pl_up.erase(_job_key)
 	_card_late.erase(slot)
 	_hs[slot] = _job_h.duplicate()
-	hts.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, _job_h.to_byte_array()), slot)
 	_wets[slot] = _job_t.duplicate() if _job_any_wet else PackedFloat32Array()
 	_wet_tile[slot] = 1 if _job_any_wet else 0
-	ids.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, _job_c), slot)
+	store.put(slot, Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, _job_h.to_byte_array()), Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, _job_c))
 	_cs[slot] = _job_c.duplicate()
 	_gs[slot] = _job_g.duplicate() if _any(_job_g) else PackedFloat32Array()
 	_bs[slot] = PackedFloat32Array() if _drafts.has(_job_key) or not _job_marks or _job_b.size() != TEX * TEX else _job_b.duplicate()
@@ -1870,8 +1858,7 @@ func _to_card(slot: int, done: Array = []) -> void:
 	_card_late.erase(slot)
 	if done.is_empty():
 		done = _pictures(_hs[slot], _cs[slot])
-	hts.update_layer(done[0], slot)
-	ids.update_layer(done[1], slot)
+	store.put(slot, done[0], done[1])
 
 
 func _pictures(h: PackedFloat32Array, c: PackedByteArray) -> Array:

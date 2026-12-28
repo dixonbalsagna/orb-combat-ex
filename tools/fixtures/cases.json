@@ -319868,6 +319868,38 @@
       }
     },
     {
+      "id": "render-ground-store-enabled-type",
+      "schema": "render-ground-store.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/enabled": 1
+          },
+          "file": "data/render/ground-store.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "render-ground-store-unknown-key",
+      "schema": "render-ground-store.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/ground-store.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
       "id": "render-slide-heap-reach-required",
       "schema": "render-slide-heap.schema.json",
       "mutate": [

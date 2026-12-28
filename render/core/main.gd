@@ -334,6 +334,7 @@ func _ready() -> void:
 	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
 	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
 	var cw: String = VfxCollapse.word()
+	RenderTileStore.eight = (RenderTileStore.data().get("enabled", false) == true or args.has("groundstore")) and not args.has("nogroundstore")   # eight ground tiles to a layer (data/render/ground-store.json)
 	RenderSlideHeap.on = (RenderSlideHeap.data().get("enabled", false) == true or args.has("slideheap")) and not args.has("noslideheap")   # the heap a stopped body lies against (data/render/slide-heap.json enabled: the slide_heap trial row)
 	RenderPlough.on = (RenderPlough.data().get("enabled", false) == true or args.has("plough")) and not args.has("noplough")   # the body ploughs (data/render/plough.json enabled: the plough trial row)
 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
@@ -1081,6 +1082,7 @@ func frame(delta: float) -> void:
 	var t0: int = Time.get_ticks_usec()
 	_sync_split_options()
 	_sync_insets(vp)
+	UiFeedback.ground_check = RenderTileStore.told
 	if dev_keys:
 		dials.frame(self, delta)   # the dials hold across a new match and a network match; the report's Settings line names those off their start step
 		UiFeedback.extra_settings = dials.settings_parts()
@@ -1208,6 +1210,8 @@ func render_view(a: float) -> void:
 		pane.near_lobbies = false
 		pane.render(host, a, host.camera_x(a), host.camera(a), PaneShake.capped(host.jitter, vh, _shake()), cam_pitch, _roll(a))
 		_flash_scale(host.camera(a).z)
+	if pane.planet != null and pane.planet.tile_field != null and pane.planet.tile_field.store != null:
+		pane.planet.tile_field.store.send()   # all that the frame changed in the ground's tiles, a layer once, now that every pane is done
 	view_cam_x = pane.view_cam_x
 	host.impact.heat_changed = false
 	UiSimBridge.patch(ui_hud, S, host.hub)   # the hub is read for the armed stance's badge (UI's bridge writes nothing to it)

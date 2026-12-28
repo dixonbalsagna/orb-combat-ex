@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/render-ground-store",
+  "title": "render.ground-store/1",
+  "description": "data/render/ground-store.json: how the ground's tiles lie in the graphics card's pictures (RenderTileStore). Policy: closed except keys starting with _.",
+  "type": "object",
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "required": ["schema", "enabled"],
+  "properties": {
+    "schema": { "const": "render.ground-store/1" },
+    "enabled": { "type": "boolean", "description": "off: a tile a layer, 800 layers, more than every card has to take" }
+  }
+}

@@ -844,6 +844,15 @@
       "needs": ["trench"]
     },
     {
+      "id": "ground_store",
+      "what": "The ground's tiles are packed so that every graphics card can hold them. Nothing should look different.",
+      "owner": "Rendering (docs/rendering/pending/ground-store)",
+      "file": "data/render/ground-store.json",
+      "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "plough_debris",
       "what": "A thrown body ploughs: earth breaks at its front and is thrown all round it until it stops.",
       "owner": "VFX (docs/vfx/pending/plough-debris)",

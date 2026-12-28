@@ -1469,6 +1469,15 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/pane_check.gd'
       - name: "The foreground row's ground patch (patch_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/patch_check.gd'
+      - name: "Eight ground tiles to a layer: every tile's points where they were, to the last digit, and each changed layer sent once a frame (ground_store_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_store_check.gd'
+      - name: "... negative control (a place's sum one off: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/ground-store.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_store_check.gd -- --slip > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *GROUND STORE: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "The body ploughs, with World's trench off as main has it: nothing drawn open, and the match is the same (plough_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,4 --spots=1 --slow'
 

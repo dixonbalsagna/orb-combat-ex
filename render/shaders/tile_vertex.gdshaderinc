@@ -81,7 +81,7 @@ void vertex() {
 		v_grad += bg;
 	}
 	float sl = far_weight(dist);
-	int pid = int(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).r * 255.0 + 0.5);
+	int pid = int(texelFetch(ids, tile_at(ic, layer), 0).r * 255.0 + 0.5);
 	v_col = biome_tone(pid, 1);
 	v_lad_n = biome_tone(pid, ladder_row);
 	v_lad_f = biome_tone(pid, ladder_row + 2);
@@ -138,7 +138,7 @@ void vertex() {
 	// The rubble's colour from World's heap records (docs/rendering/pending/rubble-colour): the tiles carry its height (WorldStore.rubbleAt) in
 	// the ids' fourth channel, down from 255 in RenderTileField.RUB_STEP (3) units; with the records on, S.rubble's strip is empty. Under 128 the
 	// channel is what the marks dug instead, in DUG_STEP (4) units (crater bands).
-	float ia = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).a * 255.0 + 0.5);
+	float ia = floor(texelFetch(ids, tile_at(ic, layer), 0).a * 255.0 + 0.5);
 	v_rubble = max(v_rubble, ia >= 128.0 ? (255.0 - ia) * 3.0 : 0.0);
 	if (cb_on > 1 && ia >= 128.0 && ia < 192.0) {
 		v_rubble = (ia - 191.0) * 3.0;   // with RenderSlideHeap on: below 0, the loose earth a stopped body left (RenderTileField._mark_byte)

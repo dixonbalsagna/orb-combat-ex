@@ -1,0 +1,5 @@
+{
+  "schema": "render.ground-store/1",
+  "enabled": false,
+  "_about": "Eight ground tiles side by side on each layer of the graphics card's pictures (RenderTileStore; docs/rendering/pending/ground-store). A card only has to take 256 layers: 800 tiles, a layer each, are over that. The picture is the same. Off: a tile a layer, as before."
+}

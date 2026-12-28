@@ -2,6 +2,7 @@
 // vertex's node. The heights are the field's nodes, read as the mesh's own two triangles.
 uniform sampler2DArray hts : filter_nearest, repeat_disable;
 uniform sampler2DArray ids : filter_nearest, repeat_disable;
+uniform int tile_each = 1;   // tiles to a layer of the two: 1, or 8, four across and two down (RenderTileStore)
 uniform vec3 pv = vec3(1.0, 0.0, 0.0);
 uniform vec3 hd = vec3(0.0, 1.0, 0.0);
 uniform vec3 sd = vec3(0.0, 0.0, 1.0);
@@ -58,8 +59,21 @@ vec2 tile_chart(vec3 d, vec3 h, vec3 s, vec3 p) {
 	return vec2(x, z) * k * globe_r;
 }
 
+// Where point a of the tile at a place lies in the two pictures. EVERY read of hts and ids goes through this, and never past the tile's own points: next to them lies another tile. RenderTileStore's
+// layer_at and corner_at are its twin, and names the seven reads; ground_store_check reads the three sums below as they stand here.
+ivec3 tile_at(ivec2 a, int place) {
+	a = clamp(a, ivec2(0), ivec2(27));
+	if (tile_each == 1) {
+		return ivec3(a, place);
+	}
+	int at_x = (place & 3) * 28;
+	int at_y = ((place >> 2) & 1) * 28;
+	int at_l = place >> 3;
+	return ivec3(a.x + at_x, a.y + at_y, at_l);
+}
+
 float tile_h(ivec2 a, int layer) {
-	return texelFetch(hts, ivec3(clamp(a.x, 0, 27), clamp(a.y, 0, 27), layer), 0).r;
+	return texelFetch(hts, tile_at(a, layer), 0).r;
 }
 
 vec3 tile_dir(vec3 n, vec3 u, vec3 w, vec2 st) {
@@ -68,7 +82,7 @@ vec3 tile_dir(vec3 n, vec3 u, vec3 w, vec2 st) {
 
 // How deep the marks a tile has dug its node (the ids' fourth channel: RenderTileField._mark_byte).
 float tile_dug(ivec2 a, int layer) {
-	float v = floor(texelFetch(ids, ivec3(clamp(a.x, 0, 27), clamp(a.y, 0, 27), layer), 0).a * 255.0 + 0.5);
+	float v = floor(texelFetch(ids, tile_at(a, layer), 0).a * 255.0 + 0.5);
 	return v < 128.0 ? (128.0 - v) * 4.0 : 0.0;
 }
 
@@ -130,7 +144,7 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
 	float h11 = tile_h(i0 + ivec2(1, 1), layer);
 	h = f.x + f.y <= 1.0 ? h00 + f.x * (h10 - h00) + f.y * (h01 - h00) : h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11);
 	ic = ivec2(floor(dg + 0.5));
-	vec2 wq = floor(texelFetch(ids, ivec3(ic.x, ic.y, layer), 0).gb * 255.0 + 0.5);
+	vec2 wq = floor(texelFetch(ids, tile_at(ic, layer), 0).gb * 255.0 + 0.5);
 	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
 	fl_l = 0.0;
 	fl_d = 0.0;

@@ -209,8 +209,8 @@ void fragment() {
 	int v_la = int(v_layer + 0.5);
 	ivec2 u_a = clamp(ivec2(floor(u_w + 0.5)), ivec2(0), ivec2(27));
 	ivec2 u_b = clamp(ivec2(floor(u_w + 0.95)), ivec2(0), ivec2(27));
-	int v_ba = int(texelFetch(ids, ivec3(u_a, v_la), 0).r * 255.0 + 0.5);
-	int v_bb = int(texelFetch(ids, ivec3(u_b, v_la), 0).r * 255.0 + 0.5);
+	int v_ba = int(texelFetch(ids, tile_at(u_a, v_la), 0).r * 255.0 + 0.5);
+	int v_bb = int(texelFetch(ids, tile_at(u_b, v_la), 0).r * 255.0 + 0.5);
 	float zf = v_ba == v_bb ? 0.0 : 0.5;
 #else
 	float cx = v_px.x / col_w;
