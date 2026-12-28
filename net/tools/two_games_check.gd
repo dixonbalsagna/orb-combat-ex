@@ -388,17 +388,17 @@ func ko_end(label: String) -> void:
 
 
 ## Play again: `first` presses, the other 45 frames later; halfPc runs at half speed until both are in the next match.
-func again(label: String, first: int, halfPc: int = -1) -> void:
+func again(label: String, first: int, halfPc: int = -1, choice: String = "again") -> void:
 	var F: PC = pc[first]
 	var O: PC = pc[1 - first]
 	var old: Array = [pc[0].link.lan.net, pc[1].link.lan.net]
 	if halfPc >= 0:
 		pc[halfPc].half = true
-	F.hud.pause_menu_choose("again")
+	F.hud.pause_menu_choose(choice)
 	changed()
 	await frames(45)
 	var said: String = "the presser's card says %s, the other's %s" % [F.hud.lan.over, O.hud.lan.over]
-	O.hud.pause_menu_choose("again")
+	O.hud.pause_menu_choose(choice)
 	changed()
 	var next := func(p: PC) -> bool: return p.link.lan != null and p.link.lan.net != old[p.index] and inMatch(p) and not p.hud.is_pause_menu_open()
 	await frames(7200, func() -> bool: return both(next))
