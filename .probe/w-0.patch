@@ -1,0 +1,123 @@
+diff --git a/sim/world/tools/start_walls.gd b/sim/world/tools/start_walls.gd
+new file mode 100644
+index 0000000..b54410c
+--- /dev/null
++++ b/sim/world/tools/start_walls.gd
+@@ -0,0 +1,117 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only): the walls a Pile-On can run into: along the line of every prepared start (the first fight's and every other spot) on big planets 7, 4, 5 and 9, 200 bh each way, the ground with
++# its records read every 16 units. A wall is an unbroken stretch over 45 degrees, rising or falling, of 1 bh or more. New planets: run with the planet rows on.
++#   godot --headless --path . --script res://sim/world/tools/start_walls.gd
++## The maker: a record (town flats, rivers, lakes: the field alone rises less than half as much), the deepening (the natural field rises less than a quarter), the natural ground (three quarters or
++## more), or both; where natural ground has a part, "ice" when the higher end is sea ice or the ice sheet, else "other". Counted by how far from the start: within 25 bh, to 75, to 200.
++const BH: float = 75.0
++const STEP: float = 16.0
++const REACH: float = 200.0
++
++
++func _init() -> void:
++	WorldStarts.data()["enabled"] = true
++	var all: Dictionary = WorldStarts.bakedData()
++	var big: Dictionary = all.get("sizes", {}).get("big", {})
++	var list: Array = big.get("starts", [])
++	for planet in [7, 4, 5, 9]:
++		var found: bool = false
++		for e in list:
++			if e is Dictionary and int(e.get("planet", -1)) == planet and e.has("arena"):
++				_planet(planet, e)
++				found = true
++				break
++		if not found:
++			print("  PROBE planet %d: no prepared start in the file in force (planet rows on?)" % planet)
++	print("START WALLS: done")
++	end_check(0)
++
++
++static func _num(s: String) -> float:
++	var b: PackedByteArray = s.hex_decode()
++	b.reverse()
++	return b.decode_double(0)
++
++
++func _planet(planet: int, e: Dictionary) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big", "arena": e.arena})
++	var F = WorldField.of(WorldPlanet.make(int(S.planetRing.seed)))
++	var deepOn: bool = F.P.deepSea
++	var arenas: Array = [["the first fight", e.arena]]
++	for kind in e.get("kinds", {}):
++		for s in e.kinds[kind]:
++			arenas.append([kind, s.arena])
++	var R: float = F.P.R
++	var half: int = int(REACH * BH / STEP)
++	var tally: Dictionary = {}   # maker -> [within 25 bh, to 75, to 200 (walls of 3 bh or more), walls of 1 bh or more, the tallest]
++	var first: Array = []        # the first fight's walls of 3 bh or more: [bh from the start, height, maker]
++	var withWall: int = 0
++	for one in arenas:
++		var t := Vector3(_num(one[1].t[0]), _num(one[1].t[1]), _num(one[1].t[2]))
++		var c := Vector3(_num(one[1].c[0]), _num(one[1].c[1]), _num(one[1].c[2]))
++		var u := c.cross(t).normalized()
++		var n := PackedFloat64Array()
++		var m := PackedFloat64Array()
++		var r := PackedFloat64Array()
++		var pts: Array = []
++		for i in range(-half, half + 1):
++			var a: float = float(i) * STEP / R
++			var p: Vector3 = (t * cos(a) + u * sin(a)).normalized()
++			pts.append(p)
++			F.P.deepSea = false
++			WorldField.sample(F, p.x, p.y, p.z)
++			n.append(F.oh)
++			F.P.deepSea = deepOn
++			WorldField.sample(F, p.x, p.y, p.z)
++			m.append(F.oh)
++			r.append(WorldField.applyRecords(S, p.x, p.y, p.z, F.oh))
++		var close: bool = false
++		var i: int = 0
++		var last: int = r.size() - 1
++		while i < last:
++			var d: float = (r[i + 1] - r[i]) / STEP
++			if absf(d) <= 1.0:
++				i += 1
++				continue
++			var j: int = i + 1
++			while j < last and absf((r[j + 1] - r[j]) / STEP) > 1.0 and signf(r[j + 1] - r[j]) == signf(d):
++				j += 1
++			var tall: float = absf(r[j] - r[i]) / BH
++			if tall >= 1.0:
++				var field: float = maxf(0.0, (m[j] - m[i]) * signf(d)) / BH
++				var own: float = maxf(0.0, (n[j] - n[i]) * signf(d)) / BH
++				var who: String = "a record (town flat, river or lake)"
++				if field >= 0.5 * tall:
++					who = "the deepening"
++					if own >= 0.25 * field:
++						var q: Vector3 = pts[i if r[i] > r[j] else j]
++						WorldField.sample(F, q.x, q.y, q.z)
++						var ice_: bool = F.ob == WorldPlanet.BIO_ICE_SHEET or F.ob == WorldPlanet.BIO_SEA_ICE
++						who = ("natural " if own >= 0.75 * field else "both: ") + ("ice" if ice_ else "other ground")
++				var away: float = absf(float((i + j) / 2 - half)) * STEP / BH
++				var row: Array = tally.get(who, [0, 0, 0, 0, 0.0])
++				row[3] += 1
++				row[4] = maxf(row[4], tall)
++				if tall >= 3.0:
++					row[0 if away <= 25.0 else (1 if away <= 75.0 else 2)] += 1
++					close = close or away <= 75.0
++					if one[0] == "the first fight":
++						first.append([away, tall, who])
++				tally[who] = row
++			i = j
++		if close:
++			withWall += 1
++	F.P.deepSea = deepOn
++	print("  PROBE planet %d big, deep seas %s: %d prepared starts' lines; %d have a wall of 3 bh or more within 75 bh of the start" % [planet, "on" if deepOn else "off", arenas.size(), withWall])
++	var names: Array = tally.keys()
++	names.sort()
++	for who in names:
++		var v: Array = tally[who]
++		print("  PROBE   %s: walls of 3 bh or more within 25 bh: %d, 25 to 75: %d, 75 to 200: %d; of 1 bh or more in all: %d; the tallest %.1f bh" % [who, v[0], v[1], v[2], v[3], v[4]])
++	first.sort_custom(func(a, b): return a[0] < b[0])
++	for k in range(mini(4, first.size())):
++		print("  PROBE   first fight: a wall %.1f bh high %.0f bh from the start, %s" % [first[k][1], first[k][0], first[k][2]])
++	if first.is_empty():
++		print("  PROBE   first fight: no wall of 3 bh or more within 200 bh")
++	SimCore.dispose(S)
