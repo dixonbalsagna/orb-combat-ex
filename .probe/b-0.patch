@@ -1,0 +1,488 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 6a75ecd78..382894994 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -232,6 +232,7 @@ var _q_a0 := PackedVector3Array()    # ... a groove's end,
+ var _q_run := PackedVector3Array()   # ... run,
+ var _q_rper := PackedFloat32Array()  # ... 1 / the run squared,
+ var _q_wide := PackedFloat32Array()  # ... and 1 / its half width squared
++var _q_ring: Array = []              # a crater's record, and once a point asks how far its level floor may cut, the hill round it (floor_most)
+ # A new crater's level floor, till the set that puts it in the tiles is shown: the vertex stage draws it from the crater's first frame, as it does the bowl (tile_read.gdshaderinc tile_floor), on every tile alike, so
+ # there's nothing to wait for however wide the crater is, and the set's own frame changes next to nothing. What's worked out here (height_at) has it too (floor_lift).
+ static var floor_now: bool = true    # tests only: false, the floor comes with the tiles (ground_gap_check --floor-late)
+@@ -3146,7 +3147,7 @@ func _floors_make() -> void:
+ 		var rad: float = float(st[o + 4])
+ 		var e: Array = was.get(k, [])
+ 		if e.is_empty() or e[1] != d or float(e[2]) != R / rad:   # (a rollback may have put another in its place)
+-			e = [k, d, R / rad, WorldStore._centreGround(_S, ent, k), 1.0]
++			e = [k, d, R / rad, WorldStore._centreGround(_S, ent, k), 1.0, WorldStore._hillRing(_S, ent, k) if _floor_holds() else null]
+ 			new = true
+ 			var s: Array = _off_span([d], WorldCraters.globeFlattenFade() * rad)
+ 			_off_again(s[0], s[1])   # what stands on the fighters' line there
+@@ -3161,19 +3162,33 @@ func floors_send() -> void:
+ 		return
+ 	var a := PackedVector4Array()
+ 	var b := PackedVector4Array()
++	var hill: Array = []   # each floor's hill round it: the two directions, then the slopes on the eight bearings
++	for q in range(4):
++		var by := PackedVector4Array()
++		by.resize(RenderLook.TILE_FLOORS)
++		hill.append(by)
+ 	a.resize(RenderLook.TILE_FLOORS)
+ 	b.resize(RenderLook.TILE_FLOORS)
+ 	for q in range(floors.size()):
+ 		var e: Array = floors[q]
+ 		var d: Vector3 = e[1]
+ 		a[q] = Vector4(d.x, d.y, d.z, float(e[2]))
+-		b[q] = Vector4(float(e[3]), float(e[4]), 0.0, 0.0)
++		b[q] = Vector4(float(e[3]), float(e[4]), R / float(e[2]), 1.0 if e[5] != null else 0.0)
++		if e[5] != null:
++			var g: PackedFloat64Array = e[5]
++			hill[0][q] = Vector4(g[0], g[1], g[2], 0.0)
++			hill[1][q] = Vector4(g[3], g[4], g[5], 0.0)
++			hill[2][q] = Vector4(g[6], g[7], g[8], g[9])
++			hill[3][q] = Vector4(g[10], g[11], g[12], g[13])
+ 	for m in floor_mats:
+ 		m.set_shader_parameter("fl_n", floors.size())
+ 		m.set_shader_parameter("fl_a", a)
+ 		m.set_shader_parameter("fl_b", b)
+ 		m.set_shader_parameter("fl_ease", 1.0 / (WorldCraters.globeFlattenFade() - 1.0))
+ 		m.set_shader_parameter("fl_cut", 1.0 if WorldCraters.globeCutOnly() else 0.0)
++		m.set_shader_parameter("fl_slope", Vector2(WorldCraters.globeRepose(), WorldCraters.globeFlattenSpare()))
++		for q in range(4):
++			m.set_shader_parameter(["fl_e1", "fl_e2", "fl_h0", "fl_h1"][q], hill[q])
+ 	_floors_sent = floors.size()
+ 
+ 
+@@ -3187,6 +3202,35 @@ func _set_opened() -> bool:
+ 	return true
+ 
+ 
++## World's craters.json globe.flattenHeld (WorldStore._floorLimit): letting go of a crater's level floor steepens the hill round it no further than the repose slope. It came in with the new planets, and until
++## 2026-12-28 neither the points worked out here (_quick_rows) nor the new craters' floors (floor_lift, tile_read.gdshaderinc tile_floor) had it: beside a crater on a hill steeper than about two in five the ground
++## in the picture lay up to a body height under the match's, and a tile baked whole later stood beside one that wasn't.
++static var floor_held: bool = true   # tests only: false, as it was (rebake_reach_check --loose-floor)
++
++static func _floor_holds() -> bool:
++	return floor_held and WorldCraters.globeFlattenHeld()
++
++
++## The most a crater's level floor may move the ground at v from its middle (planet directions), u of its radii out, rad its radius. ring: the hill round it.
++static func floor_most(ring, v: Vector3, u: float, rad: float) -> float:
++	var left: float = (WorldCraters.globeFlattenFade() - u) * rad
++	if left <= 0.0:
++		return 0.0
++	var g: PackedFloat64Array = ring
++	var a: float = v.x * g[0] + v.y * g[1] + v.z * g[2]
++	var b: float = v.x * g[3] + v.y * g[4] + v.z * g[5]
++	var bears: Array = WorldGlobe.bearings()
++	var all: float = 0.0
++	var sum: float = 0.0
++	for i in range(8):
++		var w: float = maxf(0.0, a * float(bears[i][0]) + b * float(bears[i][1]))
++		w *= w
++		w *= w
++		all += w
++		sum += w * g[6 + i]
++	return maxf(WorldCraters.globeFlattenSpare(), WorldCraters.globeRepose() - (sum / all if all > 0.0 else 0.0)) * left
++
++
+ ## tile_floor's twin (tile_read.gdshaderinc): what the new craters' level floors move the ground by at a planet direction, where the tile has the height h and its marks dug it dug deep.
+ ## whole: as if they were open already (height_at).
+ func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
+@@ -3195,18 +3239,24 @@ func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
+ 	var most: float = 0.0
+ 	var all: float = 0.0
+ 	var lev: float = 0.0
++	var held: float = 0.0
+ 	for e in floors:
+-		var w: float = 1.0 - clampf(((d - (e[1] as Vector3)).length() * float(e[2]) - 1.0) * ease, 0.0, 1.0)
++		var u: float = (d - (e[1] as Vector3)).length() * float(e[2])
++		var w: float = 1.0 - clampf((u - 1.0) * ease, 0.0, 1.0)
+ 		if w <= 0.0:
+ 			continue
+-		w *= w * (3.0 - 2.0 * w) * (1.0 if whole else float(e[4]))
+-		cut = minf(cut, w * minf(0.0, float(e[3]) - h - dug))
++		var may: float = floor_most(e[5], d - (e[1] as Vector3), u, R / float(e[2])) if e[5] != null else INF
++		held = maxf(held, may)
++		w *= w * (3.0 - 2.0 * w)
++		var open: float = 1.0 if whole else float(e[4])
++		cut = minf(cut, open * maxf(w * minf(0.0, float(e[3]) - h - dug), -may))
++		w *= open
+ 		most = maxf(most, w)
+ 		all += w
+ 		lev += w * float(e[3])
+ 	if WorldCraters.globeCutOnly():
+ 		return minf(0.0, dug + cut)
+-	return most * (lev / all - h) if all > 0.0 else 0.0
++	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
+ 
+ 
+ ## How deep a layer's marks dug it at point q and the place past it, by the mesh's own triangles (its ids' fourth channel, as the vertex stage reads it: tile_dug).
+@@ -3679,7 +3729,7 @@ func _heap_of(q: int) -> Array:
+ ## The marks round the job's nodes, but those it leaves out, oldest first (the _q_ lists). Grooves only as far as they're cut: one still to come is cut into a job as into any tile (_cut_tile).
+ func _quick_list() -> void:
+ 	_q_at = _cut_count
+-	for a in [_q_kind, _q_mid, _q_per, _q_out, _q_dep, _q_rim, _q_lev, _q_a0, _q_run, _q_rper, _q_wide]:
++	for a in [_q_kind, _q_mid, _q_per, _q_out, _q_dep, _q_rim, _q_lev, _q_a0, _q_run, _q_rper, _q_wide, _q_ring]:
+ 		a.clear()
+ 	var k: int = _job_key
+ 	var fine: bool = ((k >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL
+@@ -3714,6 +3764,7 @@ func _quick_list() -> void:
+ 			var out: float = maxf(fade, 1.0 + WorldCrater.RIM_OUT if float(st[o + 6]) != 0.0 else 1.0)
+ 			if (a0 - mid).length() * R < wide + out * rad:
+ 				_quick_add(0, a0, (R / rad) * (R / rad), out * out, float(st[o + 5]), float(st[o + 6]), WorldStore._centreGround(_S, ent, r))
++				_q_ring[_q_ring.size() - 1] = int(r)
+ 		elif kd == WorldStore.KIND_SCORCH and fine:
+ 			var rad: float = float(st[o + 4])
+ 			if (a0 - mid).length() * R < wide + rad:
+@@ -3732,6 +3783,13 @@ func _quick_list() -> void:
+ 				_q_wide[e] = (R / half) * (R / half)
+ 
+ 
++## The hill round the list's crater e: 16 readings of the bare ground the first time anybody asks (the match has asked, where a body went near it).
++func _q_hill(e: int) -> PackedFloat64Array:
++	if _q_ring[e] is int:
++		_q_ring[e] = WorldStore._hillRing(_S, WorldStore._index(_S), _q_ring[e])
++	return _q_ring[e]
++
++
+ func _quick_add(kind: int, mid: Vector3, per: float, out: float, dep: float, rim: float, lev: float) -> void:
+ 	_q_kind.append(kind)
+ 	_q_mid.append(mid)
+@@ -3744,6 +3802,7 @@ func _quick_add(kind: int, mid: Vector3, per: float, out: float, dep: float, rim
+ 	_q_run.append(Vector3.ZERO)
+ 	_q_rper.append(0.0)
+ 	_q_wide.append(0.0)
++	_q_ring.append(null)
+ 
+ 
+ ## The job's nodes that its marks reach, worked out: the bare ground the tile keeps and the marks round it by WorldStore._sum's and combine's own rules, written out. Read whole
+@@ -3779,6 +3838,9 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
+ 	var floor_cut: bool = WorldTrench.cutsFromFloor()
+ 	var every: bool = _job_regroove or not floor_cut or old_cut   # (else every groove there is has been cut into this tile already: where it holds none, there is none)
+ 	var ease: float = 1.0 / (WorldCraters.globeFlattenFade() - 1.0)
++	var holds: bool = _floor_holds()
++	var spare: float = WorldCraters.globeFlattenSpare() * 0.999
++	var fade_at: float = WorldCraters.globeFlattenFade()
+ 	var lip_in: float = 1.0 - WorldCrater.RIM_IN
+ 	var lo: float = WorldCraters.globeFloor()
+ 	var hi: float = WorldCraters.globeCeil()
+@@ -3821,6 +3883,7 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
+ 			var w_most: float = 0.0
+ 			var w_all: float = 0.0
+ 			var w_lev: float = 0.0
++			var held_most: float = 0.0
+ 			for e in range(en):
+ 				var u2: float = (d - mids[e]).length_squared() * pers[e]
+ 				if u2 >= outs[e]:
+@@ -3852,8 +3915,13 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
+ 					if w > 0.0:
+ 						w *= w * (3.0 - 2.0 * w)
+ 						if cut_only:
+-							lift = minf(lift, w * minf(0.0, _q_lev[e] - bare))
++							var one: float = w * minf(0.0, _q_lev[e] - bare)
++							if holds and one < lift and -one > spare * (fade_at - u) / sqrt(pers[e]) * R:   # (floor_most is never less than that)
++								one = maxf(one, -floor_most(_q_hill(e), d - mids[e], u, R / sqrt(pers[e])))
++							lift = minf(lift, one)
+ 						else:
++							if holds:
++								held_most = maxf(held_most, floor_most(_q_hill(e), d - mids[e], u, R / sqrt(pers[e])))
+ 							w_most = maxf(w_most, w)
+ 							w_all += w
+ 							w_lev += w * _q_lev[e]
+@@ -3867,6 +3935,8 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
+ 						g = minf(g, -_q_dep[e] * t * t)
+ 			if w_all > 0.0:
+ 				lift = w_most * (w_lev / w_all - bare)
++				if holds:
++					lift = clampf(lift, -held_most, held_most)
+ 			var all: float = sum + lift
+ 			if g < 0.0:
+ 				all = minf(all, g) if all <= 0.0 and not floor_cut else all + g
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index b267053ed..b48f9957e 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -31,7 +31,12 @@ uniform float cb_now = 0.0;
+ uniform float cb_open = 0.25;      // the seconds a new bowl takes to open
+ uniform int fl_n = 0;              // the new craters whose level floor the tiles don't have yet (RenderTileField.floors), drawn here till they all do: a tile that had it beside one that hadn't was a hole
+ uniform vec4 fl_a[12];             // its planet direction, the planet's own radius over its radius (not globe_r: the tiles' floors lie by the match's planet, whatever the view's width)
+-uniform vec4 fl_b[12];             // the ground's height at its middle, how far it has opened (0 to 1: with its bowl)
++uniform vec4 fl_b[12];             // the ground's height at its middle, how far it has opened (0 to 1: with its bowl), its radius, 1 where it's held to the hill's slope (RenderTileField.floor_most)
++uniform vec4 fl_e1[12];            // ... held: two directions across its middle,
++uniform vec4 fl_e2[12];
++uniform vec4 fl_h0[12];            // ... and the hill's slope round it on eight bearings from the first, an eighth of a turn apart
++uniform vec4 fl_h1[12];
++uniform vec2 fl_slope = vec2(1.25, 0.35);   // WorldCraters.globeRepose, globeFlattenSpare
+ uniform float fl_ease = 1.0;       // 1 / (WorldCraters.globeFlattenFade() - 1)
+ uniform float fl_cut = 0.0;        // 1: a floor only cuts (WorldCraters.globeCutOnly)
+ uniform float crater_look = 0.0;   // Art's crater (RenderTileGround.crater_look): the rest of its numbers are RenderLook.CRATER_*
+@@ -72,6 +77,22 @@ float tile_dug(ivec2 a, int layer) {
+ 	return v < 128.0 ? (128.0 - v) * 4.0 : 0.0;
+ }
+ 
++// The most new crater k's level floor may move the ground at v from its middle, u of its radii out (RenderTileField.floor_most is its twin).
++float tile_floor_most(int k, vec3 v, float u) {
++	float a = dot(v, fl_e1[k].xyz) * fl_a[k].w;
++	float b = dot(v, fl_e2[k].xyz) * fl_a[k].w;
++	vec4 on = vec4(a, (a + b) * 0.70710678, b, (b - a) * 0.70710678);
++	vec4 w0 = max(on, 0.0);
++	vec4 w1 = max(-on, 0.0);
++	w0 *= w0;
++	w0 *= w0;
++	w1 *= w1;
++	w1 *= w1;
++	float all = dot(w0 + w1, vec4(1.0));
++	float hill = all > 0.0 ? (dot(w0, fl_h0[k]) + dot(w1, fl_h1[k])) / all : 0.0;
++	return max(fl_slope.y, fl_slope.x - hill) * max(1.0 + 1.0 / fl_ease - u, 0.0) * fl_b[k].z;
++}
++
+ // What the new craters' level floors move the ground by at a planet direction: the store's own rule (WorldStore.combine), on the tile's height there (h) and how deep its older marks
+ // dug it (dug). Where floors only cut, the ground is the lower of what the tile has and the new floor worked out from the ground with no mark on it: what the tile will have when it's read again.
+ // RenderTileField.floor_lift is its twin.
+@@ -80,11 +101,16 @@ float tile_floor(vec3 d, float h, float dug) {
+ 	float most = 0.0;
+ 	float all = 0.0;
+ 	float lev = 0.0;
++	float held = 0.0;
+ 	for (int k = 0; k < fl_n; k++) {
+-		float w = 1.0 - clamp((length(d - fl_a[k].xyz) * fl_a[k].w - 1.0) * fl_ease, 0.0, 1.0);
++		float u = length(d - fl_a[k].xyz) * fl_a[k].w;
++		float w = 1.0 - clamp((u - 1.0) * fl_ease, 0.0, 1.0);
+ 		if (w > 0.0) {
+-			w *= w * (3.0 - 2.0 * w) * fl_b[k].y;
+-			cut = min(cut, w * min(0.0, fl_b[k].x - h - dug));
++			float may = fl_b[k].w > 0.5 ? tile_floor_most(k, d - fl_a[k].xyz, u) : 1.0e9;
++			held = max(held, may);
++			w *= w * (3.0 - 2.0 * w);
++			cut = min(cut, fl_b[k].y * max(w * min(0.0, fl_b[k].x - h - dug), -may));
++			w *= fl_b[k].y;
+ 			most = max(most, w);
+ 			all += w;
+ 			lev += w * fl_b[k].x;
+@@ -93,7 +119,7 @@ float tile_floor(vec3 d, float h, float dug) {
+ 	if (fl_cut > 0.5) {
+ 		return min(0.0, dug + cut);
+ 	}
+-	return all > 0.0 ? most * (lev / all - h) : 0.0;
++	return all > 0.0 ? clamp(most * (lev / all - h), -held, held) : 0.0;
+ }
+ 
+ // A tile vertex: its direction on the planet, whether it's the skirt, the ground's height, a lake's or a river's depth at its node, and where
+diff --git a/render/tools/drawn_ground.gd b/render/tools/drawn_ground.gd
+index 12570f49e..518e1b0be 100644
+--- a/render/tools/drawn_ground.gd
++++ b/render/tools/drawn_ground.gd
+@@ -56,19 +56,43 @@ static func floors(tg, d: Vector3, h: float, dug: float) -> float:
+ 	var most: float = 0.0
+ 	var all: float = 0.0
+ 	var lev: float = 0.0
++	var held: float = 0.0
+ 	for k in range(n):
+ 		var a: Vector4 = A[k]
+ 		var b: Vector4 = B[k]
+-		var w: float = 1.0 - clampf(((d - Vector3(a.x, a.y, a.z)).length() * a.w - 1.0) * ease, 0.0, 1.0)
++		var v: Vector3 = d - Vector3(a.x, a.y, a.z)
++		var u: float = v.length() * a.w
++		var w: float = 1.0 - clampf((u - 1.0) * ease, 0.0, 1.0)
+ 		if w > 0.0:
+-			w *= w * (3.0 - 2.0 * w) * b.y
+-			cut = minf(cut, w * minf(0.0, b.x - h - dug))
++			var may: float = _floor_most(m, k, v, u, 1.0 + 1.0 / ease, b.z) if b.w > 0.5 else 1.0e9
++			held = maxf(held, may)
++			w *= w * (3.0 - 2.0 * w)
++			cut = minf(cut, b.y * maxf(w * minf(0.0, b.x - h - dug), -may))
++			w *= b.y
+ 			most = maxf(most, w)
+ 			all += w
+ 			lev += w * b.x
+ 	if float(m.get_shader_parameter("fl_cut")) > 0.5:
+ 		return minf(0.0, dug + cut)
+-	return most * (lev / all - h) if all > 0.0 else 0.0
++	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
++
++
++## tile_read.gdshaderinc tile_floor_most, from the tile material's own uniforms.
++static func _floor_most(m: ShaderMaterial, k: int, v: Vector3, u: float, fade: float, rad: float) -> float:
++	var e1: Vector4 = m.get_shader_parameter("fl_e1")[k]
++	var e2: Vector4 = m.get_shader_parameter("fl_e2")[k]
++	var h0: Vector4 = m.get_shader_parameter("fl_h0")[k]
++	var h1: Vector4 = m.get_shader_parameter("fl_h1")[k]
++	var to: Vector2 = m.get_shader_parameter("fl_slope")
++	var a: float = v.dot(Vector3(e1.x, e1.y, e1.z))
++	var b: float = v.dot(Vector3(e2.x, e2.y, e2.z))
++	var all: float = 0.0
++	var sum: float = 0.0
++	for i in range(8):
++		var w: float = pow(maxf(0.0, a * cos(float(i) * PI / 4.0) + b * sin(float(i) * PI / 4.0)), 4.0)
++		all += w
++		sum += w * (h0[i] if i < 4 else h1[i - 4])
++	return maxf(to.y, to.x - (sum / all if all > 0.0 else 0.0)) * maxf(fade - u, 0.0) * rad
+ 
+ 
+ ## Everything the vertex stage lays on every tile alike at a direction: the strip rows' offset and the bowls.
+diff --git a/render/tools/rebake_reach_check.gd b/render/tools/rebake_reach_check.gd
+index 00abb193f..32b334f9f 100644
+--- a/render/tools/rebake_reach_check.gd
++++ b/render/tools/rebake_reach_check.gd
+@@ -19,10 +19,14 @@ extends SceneTree
+ ##    is back in the first frame, and after the re-bake. On the two sizes of tile that hold a groove, at two places it finds from the camera's ground.
+ ##   (--own-reach: the new mark's own reach alone is read: row 9's first must fail)
+ ##   (--short-close: the older grooves are looked for only as far as the trench reaches: every line of row 10 must fail)
++## With --hills, instead of all these: craters of three sizes along the line where the game starts a match (--planet=, --size=), each on fresh ground. How many, and by how much, have ground in the picture that isn't the
++##    match's: in the tiles once they're in, and between the crater's first frame and then.
++##   (--loose-floor, with it or without: a crater's level floor cuts as deep as it likes beside it, as in the picture until 2026-12-28; on the new planets the match holds it to the hill's slope: they must fail)
+ ##   godot --headless --path . --script res://render/tools/rebake_reach_check.gd [-- --negative-control]   (a mark's reach taken two fifths short: every row of 1 but the
+ ## crack's, which moves no ground (nor, with World's cut-only craters on and its trenches off, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
+ ## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
+ 
++const Drawn = preload("res://render/tools/drawn_ground.gd")
+ const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "scorch", "trench", "heap", "crack"]
+ const LIPS: Array = ["merged mark", "trench with a lip", "scar with a lip"]   # last of all: with one of them near, a tile's points are read whole (RenderTileField._quick_start), and nothing in the game makes them yet
+ const ROUND: float = 0.01
+@@ -46,6 +50,8 @@ func _initialize() -> void:
+ 		RenderTileField.moves_on = false
+ 	if "--short-close" in OS.get_cmdline_user_args():
+ 		RenderTileField.short_close = true
++	if "--loose-floor" in OS.get_cmdline_user_args():
++		RenderTileField.floor_held = false
+ 	var vpn := SubViewport.new()
+ 	vpn.size = Vector2i(1280, 720)
+ 	root.add_child(vpn)
+@@ -328,9 +334,135 @@ func _each_kind(kinds: Array, places: Array) -> int:
+ 	return table
+ 
+ 
++## --hills (at the top).
++const HILL_SIZES: Array = [[260.0, 90.0, 24], [520.0, 150.0, 40], [2400.0, 420.0, 10]]   # radius, depth, how many: a blow, a hard slam, a special
++const HILL_APART: float = 260.0   # units along the line from one to the next,
++const HILL_SEEN: float = 8.0      # ... and a step a player can see,
++const HILL_BODY: float = 37.0     # ... and one of half a body
++
++func _hills() -> void:
++	var planet: int = 7
++	var size: String = "big"
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			planet = int(a.trim_prefix("--planet="))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++	var setup: Dictionary = {"planet": planet, "planetSize": size, "horde": false, "intro": "skip", "swing": "off"}
++	WorldStarts.data()["enabled"] = true   # (the baked starts are off in the data; on in what is played)
++	setup.merge(main._start_part(WorldDefault.apply(setup.duplicate(), 4, true)))   # (as a New match does it)
++	main.start_match(4, {"p1": false, "p2": false}, setup)
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	for t in range(40):
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++	tg = main.pane._tiles
++	fd = tg.field
++	print("     planet %d, %s, the planets' kind %d; the game's own start: %s; the match holds a level floor to the hill's slope: %s, the picture does: %s" % [planet, size, WorldClimate.genNow(),
++			"yes" if setup.has("arena") else "NONE BAKED", WorldCraters.globeFlattenHeld(), RenderTileField.floor_held])
++	_ok(fd.field_world and WorldClimate.genNow() >= 3 and setup.has("arena") and WorldCraters.globeFlattenHeld(), "a match on a new planet, where the game starts it, whose match holds the floors")
++	var x0: float = main.pane.view_cam_x
++	var keep: PackedFloat64Array = S.store.duplicate()
++	var keep_n: int = S.storeN
++	var keep_h: int = S.storeHash
++	for sz in HILL_SIZES:
++		var rad: float = sz[0]
++		var tried: int = 0
++		var seen: int = 0
++		var half: int = 0
++		var bad: int = 0
++		var most: float = 0.0
++		var where: String = ""
++		var moved: float = 0.0
++		var lens: float = 0.0
++		var early: int = 0
++		var steps: Array = []
++		for c in range(int(sz[2])):
++			var x: float = SimWrap.wrap(x0 + float((c + 1) / 2) * HILL_APART * maxf(1.0, rad / 1040.0) * (1.0 if c % 2 == 0 else -1.0))
++			var d: Vector3 = fd.dir_at(x, [0.0, -220.0, 220.0][c % 3], S.frame)
++			RenderTileField.steady_slice = 200000
++			_ground(d)
++			if WorldStore._fieldH(S, d.x, d.y, d.z) < 20.0:
++				continue   # (in the sea)
++			tried += 1
++			RenderTileField.steady_slice = RenderLook.TILE_FILL_US   # play's own slice: the crater's first frame is drawn before any tile has it
++			WorldStore.add(S, d.x, d.y, d.z, rad, sz[1], 0.0, 1.0, 0, 0, S.T, 0)
++			_frame()
++			var first: Dictionary = _round_it(d, rad)
++			var before_: bool = not fd.floors.is_empty()
++			early += 1 if before_ else 0
++			RenderTileField.steady_slice = 200000
++			_settle()
++			var off: float = 0.0
++			var at: String = ""
++			for k in first:
++				var hs: PackedFloat32Array = fd._hs[int(fd._layer[k])] if fd._layer.has(k) else PackedFloat32Array()
++				var n: int = RenderTileField.level_n((int(k) >> 3) & 7)
++				fd._start(int(k))
++				for q in (first[k] if not hs.is_empty() else {}):
++					var r: Array = fd._field_node(int(k) & 7, n, (int(k) >> 6) & 511, (int(k) >> 15) & 511, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
++					var h: float = PackedFloat32Array([r[0]])[0]
++					if absf(h - hs[q]) > off:
++						off = absf(h - hs[q])
++						at = "%s: %.1f in the picture, %.1f in the match" % [_place(int(k), q), hs[q], h]
++					if not before_:
++						continue
++					moved = maxf(moved, absf(first[k][q][0] - hs[q]))
++					lens = maxf(lens, absf(first[k][q][1]))
++			steps.append(off)
++			bad += 1 if off > ROUND else 0
++			seen += 1 if off > HILL_SEEN else 0
++			half += 1 if off > HILL_BODY else 0
++			if off > most:
++				most = off
++				where = at
++			fd._job_key = -1
++			S.store = keep.duplicate()
++			S.storeN = keep_n
++			S.storeHash = keep_h
++			_settle()
++		steps.sort()
++		_ok(tried > 0 and bad == 0, "craters %.0f wide each way: %d of %d have ground in the picture that isn't the match's; %d of them by more than %.0f units, %d by more than half a body; the middle one %.1f, the most %.1f%s" % [
++				rad, bad, tried, seen, HILL_SEEN, half, steps[steps.size() / 2] if not steps.is_empty() else 0.0, most, " (" + where + ")" if where != "" else ""])
++		_ok(early > 0 and moved < 0.05 and lens < 0.05, "... from the first frame (%d of them read before their tiles were in) to the tiles the ground moves by %.3f units at most, and the vertex stage's own sum is %.3f off at most" % [early, moved, lens])
++
++
++## The points of the tiles there are within a crater's level floor's reach: tile -> {point: [the height in this frame, with the new floors on it; how far the vertex stage's sum, by the material's numbers, is from it]}.
++func _round_it(d: Vector3, rad: float) -> Dictionary:
++	var out: Dictionary = {}
++	var reach: float = 1.02 * WorldCraters.globeFlattenFade() * rad
++	for k in fd._layer:
++		var L: int = (int(k) >> 3) & 7
++		if L == 0:
++			continue
++		var n: int = RenderTileField.level_n(L)
++		var c: Vector3 = RenderTileField.node_dir(int(k) & 7, n, (int(k) >> 6) & 511, (int(k) >> 15) & 511, RenderTileField.CELLS / 2, RenderTileField.CELLS / 2)
++		if (c - d).length() * fd.R > reach + RenderTileField.edge() / float(n):
++			continue
++		var lay: int = int(fd._layer[k])
++		var got: Dictionary = {}
++		for q in range(RenderTileField.TEX * RenderTileField.TEX):
++			var p: Vector3 = _point(int(k), q)
++			if (p - d).length() * fd.R > reach:
++				continue
++			var h: float = (fd._hs[lay] as PackedFloat32Array)[q]
++			var dug: float = RenderTileField.DUG_STEP * float(maxi(128 - (fd._cs[lay] as PackedByteArray)[q * 4 + 3], 0))
++			got[q] = [h + fd.floor_lift(p, h, dug, true), fd.floor_lift(p, h, dug, false) - Drawn.floors(tg, p, h, dug)]
++		if not got.is_empty():
++			out[k] = got
++	return out
++
++
+ func _run() -> void:
+ 	await process_frame
+ 	RenderTileField.steady_fill = true   # the fill on its work clock: the same bakes whatever else the machine is doing
++	if "--hills" in OS.get_cmdline_user_args():
++		_hills()
++		print("REBAKE REACH: %d check(s) failed" % fails)
++		quit(1 if fails > 0 else 0)
++		return
+ 	rng.seed = 23
+ 	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
+ 	S = main.host.S
