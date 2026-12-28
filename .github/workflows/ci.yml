@@ -636,6 +636,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/meet_check.gd'
       - name: Meet check, negative control (unbreakable buildings must be seen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/meet_check.gd -- --negative-control'
+      - name: A turn of the ring for one to eight players
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/turn_any_number_check.gd'
+      - name: Its negative control
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/turn_any_number_check.gd -- --negative-control'
       - name: Words check (the one shared read of beaten and furious, from wounds; Game Design rulings-2026-12-22 section 1; Simulation words-read; a few seconds)
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/words_check.gd'
       - name: Words check, negative control (a read with no data must be seen)

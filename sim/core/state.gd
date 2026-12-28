@@ -486,6 +486,8 @@ class Swing:
 	var nextX: float = 0.0
 	var nextRest: int = -1
 	var nextMin: float = 0.0     # the walls (ADR 0015): the least angle the waiting swing may be cut to and still be taken (hashed only with S.wallsOn)
+	var capWho: PackedStringArray = PackedStringArray()   # the players (Fighter.keys) whose ground this turn may not slide faster than capSpeed, any number of them (SimSwing.capLimit); hashed only while it holds any
+	var capSpeed: float = 0.0
 
 
 class Clash:

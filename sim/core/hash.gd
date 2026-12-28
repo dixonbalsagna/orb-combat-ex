@@ -348,6 +348,11 @@ static func collect(S: SimState, lane: String, beatDetail: bool = true, V: SimFx
 		_obj(out, S.swing, SimSwing.HASHED)
 		if S.wallsOn:
 			out.append(S.swing.nextMin)   # the walls' cut for a waiting swing: only with them on
+		if not S.swing.capWho.is_empty():   # a turn that holds players to a ground speed: only while one does, so every other match hashes as before
+			out.append(S.swing.capSpeed)
+			out.append(float(S.swing.capWho.size()))
+			for k in S.swing.capWho:
+				out.append(k)
 		out.append(float(S.storeN)); out.append(float(S.storeHash >> 32)); out.append(float(S.storeHash & 0xFFFFFFFF))   # World's planet store: its length and running hash (two lanes: a float64 holds neither whole)
 	out.append(float(S.trees.size()))
 	for i in range(S.trees.size()):
