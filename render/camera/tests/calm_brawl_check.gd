@@ -13,7 +13,8 @@ const HALF := 30        # ticks: half a second
 const JOLT := 0.094     # the most the picture's pace may change in a tick, widths (the EP's line for a throw)
 const AHEAD := 0.02     # going one way: at most this much less of the width ahead than without it
 const WAY_MOST := 0.92    # the way the picture goes, at most this share of the way without it
-const STILL_MORE := 1.0  # ... and it stands still this much more of the time, of a hundred
+const STILL_MORE := 1.0  # ... and it stands still this much more of the time, of a hundred: of the time the room above a launch is shut, since that goes out with calm on and off alike
+const SHUT_LEAST := 5000 # ... and that time is at least this long, ticks, or the row says nothing
 const SEEN_LESS := 2     # an enemy sent up is typically seen at most this many ticks less than without it ...
 const SHORT_MORE := 2.0  # ... and at most this many more in a hundred for less than half a second (12 more before the box gave way at the side)
 const LOW_MOST := 15.0   # near the ground, the most of the time in the bottom third, of a hundred (whole_body_check's line)
@@ -69,7 +70,8 @@ func _init() -> void:
 	ok(n.way[0].size() > 200 and mean[0] <= WAY_MOST * mean[1], "the picture moves %.2f widths a second, against %.2f without it (at most %.0f%% of it; %d seconds)" % [mean[0], mean[1], WAY_MOST * 100.0, n.way[0].size()])
 	print("FIGURES the room above a launch is open by over 0.2%% / 2%% / 10%% for %.1f / %.1f / %.1f %% of the time" % [100.0 * n.open[0] / maxf(n.ticks[0], 1.0), 100.0 * n.open[1] / maxf(n.ticks[0], 1.0), 100.0 * n.open[2] / maxf(n.ticks[0], 1.0)])
 	print("FIGURES with the room above a launch shut in both: %d ticks, still %.1f / %.1f %%" % [n.shut[0], 100.0 * n.shut_still[0] / maxf(n.shut[0], 1.0), 100.0 * n.shut_still[1] / maxf(n.shut[1], 1.0)])
-	ok(still[0] >= still[1] + STILL_MORE, "... and stands still %.1f%% of the time, against %.1f%% (at least %.1f more)" % [still[0], still[1], STILL_MORE])
+	var shut := [100.0 * n.shut_still[0] / maxf(n.shut[0], 1.0), 100.0 * n.shut_still[1] / maxf(n.shut[1], 1.0)]
+	ok(n.shut[0] >= SHUT_LEAST and shut[0] >= shut[1] + STILL_MORE, "... and with the room above a launch shut it stands still %.1f%% of the time, against %.1f%% (at least %.1f more; %d ticks, at least %d; over the whole fight %.1f%% against %.1f%%)" % [shut[0], shut[1], STILL_MORE, n.shut[0], SHUT_LEAST, still[0], still[1]])
 	ok(n.seen[0].size() >= 100 and typ[0] >= typ[1] - SEEN_LESS and few[0] <= few[1] + SHORT_MORE, "an enemy sent up is seen %d ticks, typically, against %d, and for less than %d in %.0f of a hundred, against %.0f (%d launches)" % [typ[0], typ[1], HALF, few[0], few[1], n.seen[0].size()])
 	ok(n.ticks[0] > 0 and n.cut[0] == 0, "the player's head and feet are in the picture on every one of %d ticks (cut on %d)" % [n.ticks[0], n.cut[0]])
 	var low := [100.0 * n.low[0] / maxf(n.near[0], 1.0), 100.0 * n.low[1] / maxf(n.near[1], 1.0)]
