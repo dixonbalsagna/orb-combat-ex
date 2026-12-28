@@ -223,7 +223,7 @@ A knock back that leaves the body standing made no sound of its own: the long sk
 
 Sized by speed: louder and a little higher when fast, thinner as the body slows. Under 500 units a second nothing starts. At most two at once, and a player's own slide takes the place of a pack body's. Friction wear makes no punch while it is heard. Levels are first values; nobody has listened.
 
-The lying slide is the long tear above: it already covers any body, two at a time.
+The lying slide is the long tear above: it covers any body, two at a time. A player's own slide always gets one of the two: it takes a pack body's, which fades with no thud. A pack body with no place makes no punches from its friction wear, and one that gets a place late starts from where it is.
 
 ### Needed to build it
 

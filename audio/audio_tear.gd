@@ -22,6 +22,7 @@ var cues
 var cfg: Dictionary = {}
 var _steps = null
 var _tracks: Dictionary = {}     # fighter slot -> the skid being heard
+var _missed: Dictionary = {}     # fighter slot -> true: a skid with no place among them (refused, or given up to a player's)
 var _feet: Dictionary = {}       # fighter slot -> the slide on the feet being heard
 var _knocks: Dictionary = {}     # fighter slot -> {until, rush, x}: a short knock back the director is carrying
 var _due: Array = []             # {tick, cue}: the last pieces, after the heap
@@ -45,6 +46,7 @@ func feet_on() -> bool:
 
 func reset() -> void:
 	_tracks.clear()
+	_missed.clear()
 	_feet.clear()
 	_knocks.clear()
 	_due.clear()
@@ -72,7 +74,7 @@ func wear(S: SimState, e) -> bool:
 		return false
 	var i: int = int(e.victim)
 	var feet: bool = _feet.has(i)      # only ever with the feet's switch on
-	if not feet and not (enabled() and _tracks.has(i)):
+	if not feet and not (enabled() and (_tracks.has(i) or _missed.has(i))):      # a skid with no place is still no blow
 		return false
 	var f = S.fighters[i]
 	if f.state != "down" and (f.slide <= 0.0 or f.slideFeet != feet):
@@ -104,11 +106,16 @@ func consume(S: SimState, events: Array, out: Array) -> void:
 					continue
 				_stop(S, i, f, out)
 		if not sliding:
+			if f.state != "launched":      # (in the air off a bump it is the same skid)
+				_missed.erase(i)
 			continue
 		if not _tracks.has(i):
-			if _tracks.size() >= int(cfg.max_tears):
+			if not _room(S, f, out):
+				_missed[i] = true
 				continue
 			_tracks[i] = _start(S, f)
+			if _missed.erase(i):
+				_catch_up(S, f, _tracks[i])
 		_follow(S, i, f, hit, out)
 	for k in range(_due.size() - 1, -1, -1):
 		if S.tick >= int(_due[k].tick):
@@ -231,6 +238,43 @@ func _stop(S: SimState, slot: int, f, out: Array) -> void:
 	if String(F.heap) != "" and bool(K.get("last", false)):
 		for L in cfg.last:      # the last pieces, further apart and quieter: only where slabs stood
 			_due.append({"tick": S.tick + int(round(float(L[0]) * 60.0)), "cue": _piece_cue(S, _piece(K, F), f.x, float(F.piece_db) + float(K.db) + float(L[1]), float(L[2]))})
+
+
+# a place among the tears: a player's own skid always gets one, and takes a pack body's when both are taken
+func _room(S: SimState, f, out: Array) -> bool:
+	if _tracks.size() < int(cfg.max_tears):
+		return true
+	if not _is_fighter(f):
+		return false
+	for k in _tracks:
+		if not _is_fighter(S.fighters[k]):
+			_give_up(int(k), out)
+			return true
+	return false
+
+
+# its bed fades; no heap and no settling, as the body has not stopped
+func _give_up(slot: int, out: Array) -> void:
+	var T: Dictionary = _tracks[slot]
+	_tracks.erase(slot)
+	_missed[slot] = true
+	if String(T.bed) != "":
+		_stop_group(out, String(T.group), int(cfg.bed.out_ms))
+
+
+# a skid heard late: walk the steps it has already passed without a sound, so they are not all said at once
+func _catch_up(S: SimState, f, T: Dictionary) -> void:
+	var look: String = _look(S, f.x)
+	var tick: int = 0
+	while true:
+		var steps: Array = T.tr.advance(f.slideD, float(T.dir), absf(f.vx), tick, look)
+		if steps.is_empty():
+			break
+		for st in steps:
+			T.made = int(T.made) + 1
+			T.stood = String(st.stands)
+		tick += 1000      # past the list's least gap between steps
+	T.tr.last_tick = -1000000
 
 
 # ---- a slide on the feet (data `feet`)

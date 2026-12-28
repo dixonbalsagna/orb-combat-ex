@@ -308,6 +308,7 @@ func _run() -> void:
 	var off: Array = slide(S, cm, 4600.0, false).got
 	ok(off.is_empty() and not cm.tear.covers(S.fighters[0].x), "switched off, no cue and nothing stands down")
 	feet_rows(S, cm)
+	crowd_rows(cm)
 	SimCore.dispose(S)
 	_end()
 
@@ -454,3 +455,77 @@ func feet_rows(S: SimState, cm: AudioCues) -> void:
 func _end() -> void:
 	print("tear check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
 	quit(0 if fails == 0 else 1)
+
+
+# Pile-On: two places to tear, and a player's own skid always gets one. Staged on a horde match: the slide's fields written by hand.
+func crowd_rows(cm: AudioCues) -> void:
+	print("7. a player's skid and the pack's")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 7, {}, {"horde": true})
+	if S.fighters.size() < 4:
+		ok(false, "a Pile-On has no pack places at the start (%d bodies)" % S.fighters.size())
+		SimCore.dispose(S)
+		return
+	cm.tear.cfg["enabled"] = true
+	cm.tear.cfg.feet["enabled"] = false
+	cm.reset(7)
+	cm.tear.force = "rock"
+	for i in [2, 3]:
+		if S.fighters[i].hd.kind == 0:
+			S.fighters[i].hd.kind = 1
+	var on := func(i: int, x: float) -> void:
+		var f = S.fighters[i]
+		f.x = SimWrap.wrap(x)
+		f.y = WorldTerrain.groundY(S, f.x)
+		f.slideX0 = f.x
+		f.slideD = 0.0
+		f.slide = 3000.0
+		f.vx = 3000.0
+		f.slideFeet = false
+		f.tumbleT = -1
+		f.launchTier = 3.0
+		f.state = "launched"
+	var run := func(who: Array, ticks: int) -> Array:
+		var got: Array = []
+		for n in range(ticks):
+			S.tick += 1
+			for i in who:
+				var f = S.fighters[i]
+				f.x = SimWrap.wrap(f.x + 40.0)
+				f.y = WorldTerrain.groundY(S, f.x)
+				f.slideD += 40.0
+			var out: Array = []
+			cm.tear.consume(S, [], out)
+			got.append_array(out)
+		return got
+	on.call(2, 1000.0)
+	on.call(3, 5000.0)
+	run.call([2, 3], 20)
+	ok(cm.tear._tracks.has(2) and cm.tear._tracks.has(3), "two pack bodies take the two places")
+	on.call(0, 9000.0)
+	var first: Array = run.call([2, 3, 0], 1)
+	var kept: Array = cm.tear._tracks.keys()
+	ok(cm.tear._tracks.has(0) and cm.tear._tracks.size() == 2, "a player's skid takes a pack body's place (tears on %s)" % str(kept))
+	ok(first.filter(func(c): return String(c.stop_group).begins_with("tear.")).size() == 1 and not first.any(func(c): return String(c.sound).begins_with("tear.heap.") or String(c.sound).begins_with("tear.after.")), "the one given up fades, with no thud and no settling")
+	var other: int = 3 if cm.tear._tracks.has(2) else 2
+	S.out.fx.clear()
+	SimFx.damage(S, S.fighters[other], S.fighters[0], 3.2, "", "impact", "", false)
+	ok(cm.tear.wear(S, S.out.fx[0]), "the skid with no place makes no punch of its own wear")
+	S.out.fx.clear()
+	run.call([2, 3, 0], 10)
+	ok(not cm.tear._tracks.has(other), "it does not take the place back while both are held")
+	S.fighters[0].slide = 0.0
+	S.fighters[0].state = "down"
+	var back: Array = run.call([2, 3], 1)
+	var late: bool = cm.tear._tracks.has(other) and float(cm.tear._tracks[other].tr.next_s) > float(S.fighters[other].slideD)
+	ok(late and back.any(func(c): return c.loop), "given a place again, its scrape starts and the steps it missed are passed over, not said late")
+	cm.tear.reset()
+	on.call(0, 1000.0)
+	on.call(1, 5000.0)
+	run.call([0, 1], 5)
+	on.call(2, 9000.0)
+	run.call([0, 1, 2], 5)
+	ok(cm.tear._tracks.has(0) and cm.tear._tracks.has(1) and not cm.tear._tracks.has(2), "the pack never takes a player's place")
+	cm.tear.cfg["enabled"] = false
+	cm.tear.reset()
+	SimCore.dispose(S)
