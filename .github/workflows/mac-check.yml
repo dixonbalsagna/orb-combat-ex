@@ -48,14 +48,17 @@ jobs:
         with:
           ref: ${{ inputs.ref }}
           persist-credentials: false
-      - name: Refuse a commit that is not on main (RL-262)
+      - name: Refuse a commit that is not on main or at the head of a proof branch (RL-262)
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           sha=$(git rev-parse HEAD)
           st=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${sha}" --jq .status)
           echo "the commit ${sha} against main: ${st}"
-          if [ "${st}" != "identical" ] && [ "${st}" != "behind" ]; then echo "only a commit on main is checked (the compare says '${st}')"; exit 1; fi
+          if [ "${st}" = "identical" ] || [ "${st}" = "behind" ]; then exit 0; fi
+          heads=$(gh api "repos/${GITHUB_REPOSITORY}/commits/${sha}/branches-where-head" --jq ".[].name")
+          if printf "%s\n" "${heads}" | grep -q "^proof/"; then echo "it is the head of a proof branch of this repository"; exit 0; fi
+          echo "only a commit on main, or the head of a proof/ branch, is checked (the compare says '${st}')"; exit 1
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
         with:
           node-version: '24.19.0'
@@ -264,6 +267,114 @@ jobs:
           out=$(sh tools/first-run/reach-match.sh "$(mktemp -d)" "${RUNNER_TEMP}/app/Orb Combat EX.app/Contents/MacOS/Orb Combat EX" --audio-driver Dummy 2>&1); rc=$?
           set -e
           { echo '### A match by keyboard, Apple silicon'; echo '```'; printf '%s\n' "${out}"; echo '```'; } | tee -a "$GITHUB_STEP_SUMMARY"
+          exit "${rc}"
+      - name: Both hash traces were the same
+        if: always()
+        run: |
+          echo "main's data: ${TRACE_MAIN:-not run}; the friend's state: ${TRACE_FRIEND:-not run}"
+          [ "${TRACE_MAIN:-}" = same ] && [ "${TRACE_FRIEND:-}" = same ]
+
+  # The same numbers on Windows (Netcode, 2026-12-27; docs/net/pending/two-systems): a match between a Windows PC and another system has never been compared by match ticks,
+  # only by golden vectors. No build, no package, no window: the project is run headless from source, and nothing is uploaded or kept.
+  windows:
+    name: The same numbers on a Windows machine
+    needs: x86
+    runs-on: windows-2025
+    timeout-minutes: 30
+    steps:
+      # The runner would otherwise check the files out with Windows line endings, and the report's data hash would differ for that alone.
+      - name: Keep the files' line endings as the repository has them
+        run: |
+          git config --global core.autocrlf false
+          git config --global core.eol lf
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - name: Godot 4.7.2 for Windows, checksum verified
+        working-directory: ${{ runner.temp }}
+        env:
+          # the same pin as desktop-builds and friend-read-windows, from the release's SHA512-SUMS.txt
+          GODOT_SHA512: 83decd58fdf67b9d657958a1ae6bf1929c20785315a81effe245874cdc57acb709bf868e00778a96984338c1b29dafdb453c6847747694621c6ecf5da2259993
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 -o godot.zip "https://github.com/godotengine/godot/releases/download/4.7.2-stable/Godot_v4.7.2-stable_win64.exe.zip"
+          echo "${GODOT_SHA512}  godot.zip" | sha512sum -c -
+          unzip -q godot.zip -d godot-win
+          rm godot.zip
+          echo "GODOT=${RUNNER_TEMP}/godot-win/Godot_v4.7.2-stable_win64_console.exe" >> "$GITHUB_ENV"
+      - name: Import project (main's data)
+        run: '"$GODOT" --headless --path . --import'
+      - name: The GDScript sim against its golden vectors, on Windows
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/parity.gd -- --no-bench'
+      - name: The hash trace, Windows against x86 Linux, main's data
+        env:
+          X86_TRACE: ${{ needs.x86.outputs.trace_main }}
+        run: |
+          rc=0
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/hash_trace.gd -- --out="${RUNNER_TEMP}/trace.txt" || rc=$?
+          got=DIFFERENT
+          if [ "${rc}" != 0 ] || [ ! -s "${RUNNER_TEMP}/trace.txt" ]; then
+            got='not run'
+          else
+            grep '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt"
+            grep -v '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt" | tr -d '\r' > "${RUNNER_TEMP}/trace-windows.txt"
+            printf '%s\n' "${X86_TRACE}" | tr -d '\r' > "${RUNNER_TEMP}/trace-x86.txt"
+            if diff "${RUNNER_TEMP}/trace-x86.txt" "${RUNNER_TEMP}/trace-windows.txt" > "${RUNNER_TEMP}/trace.diff"; then got=same; fi
+          fi
+          echo "hash trace, main's data: ${got}"
+          if [ "${got}" = DIFFERENT ]; then echo 'the first lines that differ (< x86 Linux, > Windows):'; head -n 12 "${RUNNER_TEMP}/trace.diff"; fi
+          digest=$(grep '^HASH TRACE:' "${RUNNER_TEMP}/trace.txt" || true)
+          echo "${digest}"
+          echo "TRACE_MAIN=${got}" >> "$GITHUB_ENV"
+          { echo "### Windows: hash trace, main's data: ${got}"; echo "${digest}"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The friend's state (this checkout only)
+        run: |
+          node tools/friend-state.mjs apply "${GITHUB_WORKSPACE}"
+          "$GODOT" --headless --path . --import
+          node tools/write-build-info.mjs --commit "$(git rev-parse HEAD)"
+      - name: The hash trace, Windows against x86 Linux, the friend's state
+        env:
+          X86_TRACE: ${{ needs.x86.outputs.trace_friend }}
+        run: |
+          rc=0
+          node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/hash_trace.gd -- --out="${RUNNER_TEMP}/trace.txt" || rc=$?
+          got=DIFFERENT
+          if [ "${rc}" != 0 ] || [ ! -s "${RUNNER_TEMP}/trace.txt" ]; then
+            got='not run'
+          else
+            grep '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt"
+            grep -v '^TRACE-INFO' "${RUNNER_TEMP}/trace.txt" | tr -d '\r' > "${RUNNER_TEMP}/trace-windows.txt"
+            printf '%s\n' "${X86_TRACE}" | tr -d '\r' > "${RUNNER_TEMP}/trace-x86.txt"
+            if diff "${RUNNER_TEMP}/trace-x86.txt" "${RUNNER_TEMP}/trace-windows.txt" > "${RUNNER_TEMP}/trace.diff"; then got=same; fi
+          fi
+          echo "hash trace, the friend's state: ${got}"
+          if [ "${got}" = DIFFERENT ]; then echo 'the first lines that differ (< x86 Linux, > Windows):'; head -n 12 "${RUNNER_TEMP}/trace.diff"; fi
+          digest=$(grep '^HASH TRACE:' "${RUNNER_TEMP}/trace.txt" || true)
+          echo "${digest}"
+          echo "TRACE_FRIEND=${got}" >> "$GITHUB_ENV"
+          { echo "### Windows: hash trace, the friend's state: ${got}"; echo "${digest}"; } >> "$GITHUB_STEP_SUMMARY"
+      - name: The project's match hash and Netcode's report, Windows, against x86 Linux
+        env:
+          X86_BENCH: ${{ needs.x86.outputs.bench }}
+          X86_REPORT: ${{ needs.x86.outputs.report }}
+        run: |
+          out=$("$GODOT" --headless --path . --fixed-fps 60 -- --seed=4 --frames=2400 --bench 2>&1)
+          line=$(printf '%s\n' "${out}" | tr -d '\r' | grep '^gameplay hash at tick' | sed -n 1p)
+          test -n "${line}"
+          echo "project, Windows: ${line}"
+          echo "project, x86:     ${X86_BENCH}"
+          "$GODOT" --headless --path . --script res://net/tools/two_pc_check.gd -- --out="${RUNNER_TEMP}/report.txt" --build="$(git rev-parse HEAD)"
+          cat "${RUNNER_TEMP}/report.txt"
+          sum=$(tr -d '\r' < "${RUNNER_TEMP}/report.txt" | sed -n '/^---$/,$p' | sha256sum | cut -d' ' -f1)
+          echo "the check lines, Windows: ${sum}"
+          echo "the check lines, x86:     ${X86_REPORT}"
+          rc=0
+          [ "${line}" = "${X86_BENCH}" ] || { echo "DIFFERENT: the match hash"; rc=1; }
+          [ "${sum}" = "${X86_REPORT}" ] || { echo "DIFFERENT: the two-processor report"; rc=1; }
+          { echo '### Windows against x86 Linux'; echo "match hash: ${line} / ${X86_BENCH}"; echo "report lines: ${sum} / ${X86_REPORT}"; } >> "$GITHUB_STEP_SUMMARY"
           exit "${rc}"
       - name: Both hash traces were the same
         if: always()
