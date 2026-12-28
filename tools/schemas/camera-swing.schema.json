@@ -39,6 +39,8 @@
         "throwOpen": { "type": "boolean" },
         "heightTilt": { "type": "boolean" },
         "nearGround": { "type": "boolean" },
+        "lensFloor": { "type": "boolean" },
+        "lensFloorLow": { "type": "boolean" },
         "layoutCalmNormal": { "type": "boolean" },
         "partnerInset": { "type": "boolean" },
         "partnerView": { "type": "boolean" }

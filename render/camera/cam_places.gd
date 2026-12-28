@@ -209,3 +209,19 @@ static func land_top(S: SimState, f: PackedFloat64Array, x: float, z: float) -> 
 	if F == null or S.get("frame") == null:
 		return WorldTerrain.groundY(S, x)
 	return maxf(F.heightOf(S.frame.seed, S.frame.gen, 0, d.x, d.y, d.z), 0.0)
+
+
+## Whether a hit has dug the line's ground at x.
+static func dug_at(S: SimState, f: PackedFloat64Array, x: float) -> bool:
+	if S.frame == null or int(S.storeN) == 0:
+		return false
+	var q: PackedFloat64Array = on_line(f, x)
+	return WorldStore.heightDelta(S, q[0], q[1], q[2]) < -1.0
+
+
+## The line's ground at x as it was before any hit (World's: the field and its own records, no crater), between the two nearest columns.
+static func land_before(S: SimState, x: float) -> float:
+	var c: float = SimWrap.wrap(x) / SimConst.COL
+	var fi: float = floorf(c)
+	var i: int = int(fi) % SimConst.NC
+	return lerpf(WorldWater.builtCol(S, i), WorldWater.builtCol(S, (i + 1) % SimConst.NC), c - fi)

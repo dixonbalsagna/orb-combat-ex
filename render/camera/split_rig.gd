@@ -98,6 +98,15 @@ var _impact_evt: Array = [false, false]
 var _last_pitch: float = 0.0
 var _pitch_now: float = 0.0              # the pitch in use: the player's plus a shot's (the transformation's low break)
 var _shot_pitch: float = 0.0
+var lens_floor: bool = CamPlaces.piece("lensFloor")   # lens-floor (CamParams.LF_*; data/camera/swing.json pieces, off on main): the lens never lower over the fighters' ground than LF_SLOPE of its distance and LF_OVER
+var lens_floor_low: bool = CamPlaces.piece("lensFloorLow")   # ... in the shots from below too
+var lf_dug: bool = false          # tests only: measured from the ground as the hits left it, as the first cut did
+var _lf_low: bool = false         # a shot from below is on, by the shot's own angle
+var _lf_new: bool = true          # the next picture starts where it should be (a cut)
+var _lf_m: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])    # how much higher each half's picture is for it, units, and its pace
+var _lf_v: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
+var _lf_e: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])    # ... what the land right under the lens added at once
+var _lf_up: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # ... and both together, as drawn
 var near_ground: bool = CamPlaces.piece("nearGround")   # near-ground (CamParams.NG_*; data/camera/swing.json pieces, off on main)
 var _ng: PackedFloat64Array = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])        # each half's least tilt for the near land in front of it, degrees (NG_LOW: none asked)
 var _ng_v: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
@@ -1175,6 +1184,7 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
 	_clash_prev = clash_now
 	# (a shot's own low angle and the swing's: the lower, which meets its ease at 0; a high angle takes the swing's on top)
 	var shot_p: float = _shot_pitch + swing_angle if _shot_pitch > 0.0 else minf(_shot_pitch, minf(swing_angle, _rv_ang))
+	_lf_low = shot_p < -0.01
 	_ht_tick(S)
 	_pitch_shot = pitch_deg + shot_p
 	# (the height tilt is the base the shots ride on: a low angle lowers it by its own degrees, a high angle takes the larger of the two)
@@ -3966,6 +3976,7 @@ func _snap_focus(S: SimState, i: int) -> void:
 
 
 func _snap_cameras(S: SimState) -> void:
+	_lf_new = true
 	_anch_ok = [false, false]   # a snap lands where it's aimed: no anchor ease carried over
 	_oz_valid = false
 	_od_valid = false
@@ -8323,11 +8334,147 @@ func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
 	return clampf((head - foot).length() / (CamParams.BODY_H * z), 0.1, 2.0 if pw_drawn else 1.0)   # (more than 1: they stand nearer, or low in a tilted picture)
 
 
+## lens-floor (docs/camera/pending/lens-floor): the finished frame moved up where its lens would be too low over the ground the fighters fight on: LF_SLOPE of
+## its distance and LF_OVER. Never tilted, no land in front read. It only ever holds the lens up; nobody's feet go past the bottom edge for it (WB_EDGE), and the
+## camera decides everything by its own cameras, without it (_pw_today). A shot from below, the intro, the fold and a cut-in keep their picture.
+func _lf_lift(S: SimState, f: SplitFrame) -> void:
+	var was: PackedFloat64Array = _lf_up
+	_lf_up = PackedFloat64Array([0.0, 0.0])
+	if not lens_floor:
+		return
+	var pl: PackedFloat64Array = CamPlaces.frame_of(S)
+	if pl.is_empty():   # (the strip's ground has nothing beside the line to read)
+		_lf_new = true
+		return
+	var fresh: bool = _lf_new or _cut_now   # (a cut lands where it should be, whoever made it)
+	var bh: float = CamParams.BODY_H
+	var k: float = _smootherstep(sep)
+	var one: bool = sep <= 0.001
+	if _handed >= 1:   # (pane 1 had the screen: its picture goes on as the one view)
+		_lf_m[0] = _lf_m[_handed]
+		_lf_v[0] = _lf_v[_handed]
+		_lf_e[0] = _lf_e[_handed]
+		_lf_m[1] = _lf_m[0]
+		_lf_v[1] = _lf_v[0]
+		_lf_e[1] = _lf_e[0]
+		was[0] = was[_handed]
+		was[1] = was[0]
+	var rest: bool = intro_active or fold_active or _ov_kind != "" or (_lf_low and not lens_floor_low)
+	var goal := PackedFloat64Array([0.0, 0.0])
+	var now := PackedFloat64Array([0.0, 0.0])
+	var room := PackedFloat64Array([1.0e9, 1.0e9])
+	if not rest:
+		var own := PackedFloat64Array([_lf_ground(S, pl, _F[0].x), _lf_ground(S, pl, _F[1].x) if _F[1] != _F[0] else -1.0e9])
+		if own[1] < -1.0e8:
+			own[1] = own[0]
+		for i in range(2):
+			if i == 1 and one:   # (one view is one picture: both halves open from it)
+				goal[1] = goal[0]
+				now[1] = now[0]
+				room[1] = room[0]
+				break
+			var z: float = maxf(f.cam_z[i], 0.001)
+			var dist: float = vh / (2.0 * z * CamParams.TAN_HALF_FOV)
+			var p: float = deg_to_rad(f.pitch_of(i))
+			var far: float = dist * cos(p) + f.focus_z[i]
+			var lens: float = f.cam_y[i] + (CamParams.PLANE_Y - 0.5) * vh / z + dist * sin(p) + far * far / (2.0 * SimField.R)
+			var both: float = -1.0e9
+			for b in range(2):
+				var feet: Vector2 = f.screen_pos(i, _F[b].x, _F[b].y, float(_F[b].z))
+				var aside: float = maxf(maxf(-feet.x, feet.x - vw) / vw, 0.0)
+				if aside == 0.0 and feet.y >= 0.0 and feet.y <= vh:
+					both = maxf(both, own[b])
+				# how much higher the picture may go before the feet are at the lower edge. A fighter under the picture leaves no room (it doesn't come back as they sink);
+				# one beside it, or the other half's own, gives way evenly, not at once
+				room[i] = minf(room[i], maxf(((1.0 - CamParams.WB_EDGE) * vh - feet.y) / z, 0.0) + CamParams.LF_ASIDE * (aside + (k if b != i else 0.0)) * vw / z)
+			if both < -1.0e8:
+				both = own[i]
+			var mine: float = own[i]
+			if _horde:   # (the enemy nearest each player in the picture: another ground than their own)
+				for s in range(mini(SimHorde.seats, 2)):
+					if (s != i and k >= 1.0) or s >= _F.size() or bool(_F_out[s]):
+						continue
+					var foe: int = _lf_foe(f, i, s)
+					if foe >= 0:
+						var under_foe: float = _lf_ground(S, pl, _F[foe].x)
+						both = maxf(both, under_foe)
+						if s == i:
+							mine = maxf(mine, under_foe)
+			var line: float = lerpf(both, mine, k)
+			goal[i] = minf(maxf(line + CamParams.LF_SLOPE * dist + CamParams.LF_OVER * bh - lens, 0.0), room[i])
+			var under: float = minf(CamPlaces.land_top(S, pl, SimWrap.wrap(f.cam_x[i]), far), _lf_ground(S, pl, f.cam_x[i]) + CamParams.LF_CEIL * bh)
+			now[i] = under + CamParams.LF_HARD * bh - lens
+	for i in range(2):
+		if fresh:
+			_lf_m[i] = goal[i]
+			_lf_v[i] = 0.0
+			_lf_e[i] = 0.0
+		else:
+			_lf_v[i] += (CamParams.LF_RATE * CamParams.LF_RATE * (goal[i] - _lf_m[i]) - 2.0 * CamParams.LF_RATE * _lf_v[i]) * DT
+			_lf_m[i] = maxf(_lf_m[i] + _lf_v[i] * DT, 0.0)
+			if _lf_m[i] == 0.0:
+				_lf_v[i] = maxf(_lf_v[i], 0.0)
+		_lf_e[i] = _lf_e[i] * exp(-CamParams.LF_LET * DT)
+		if not rest:
+			_lf_e[i] = maxf(_lf_e[i], now[i] - _lf_m[i])
+		if _lf_e[i] < 0.01:
+			_lf_e[i] = 0.0
+	if one:   # (joined: the height both halves met at goes on)
+		_lf_m.fill(0.5 * (_lf_m[0] + _lf_m[1]))
+		_lf_v.fill(0.5 * (_lf_v[0] + _lf_v[1]))
+		_lf_e.fill(0.5 * (_lf_e[0] + _lf_e[1]))
+	var mean: float = 0.5 * (_lf_m[0] + _lf_m[1] + _lf_e[0] + _lf_e[1])
+	for i in range(2):
+		var to: float = minf(lerpf(mean, _lf_m[i] + _lf_e[i], k), room[i])
+		var step: float = CamParams.LF_STEP * vw / maxf(f.cam_z[i], 0.001)
+		_lf_up[i] = to if fresh else was[i] + clampf(to - was[i], -step, step)   # (whatever asks: never a jump)
+		f.cam_y[i] += _lf_up[i]
+	_lf_new = false
+
+
+## The ground of the fight's line about x, as it was before any hit: the lowest of five places. (The near ramp holds the land in front from that ground too: a lens
+## over a hole's floor would stand inside that land.) Where nothing has dug, it's the land as drawn; in a flooded hole never under the water.
+func _lf_ground(S: SimState, pl: PackedFloat64Array, x: float) -> float:
+	var low: float = 1.0e9
+	var before: float = NAN
+	for c in range(-2, 3):
+		var at: float = SimWrap.wrap(x + 0.5 * CamParams.LF_WIDE * float(c))
+		var y: float = CamPlaces.land_top(S, pl, at, 0.0)
+		if not lf_dug and CamPlaces.dug_at(S, pl, at):
+			if is_nan(before):   # (one read for all five: it's the dear one)
+				before = CamPlaces.land_before(S, x)
+			y = maxf(y, before)
+		low = minf(low, y)
+	return low
+
+
+## The enemy nearest player s who is in half i's picture, -1 for none.
+func _lf_foe(f: SplitFrame, i: int, s: int) -> int:
+	var best: int = -1
+	var near: float = 1.0e18
+	for b in range(SimHorde.seats, _F.size()):
+		if bool(_F_out[b]):
+			continue
+		var g = _F[b]
+		var away: float = Vector2(SimWrap.sdx(_F[s].x, g.x), float(g.y) - float(_F[s].y)).length()
+		if away >= near:
+			continue
+		var at: Vector2 = f.screen_pos(i, g.x, g.y, float(g.z))
+		if at.x >= 0.0 and at.x <= vw and at.y >= 0.0 and at.y <= vh:
+			near = away
+			best = b
+	return best
+
+
 ## ... and the frame as it would be without the share.
 func _pw_today() -> SplitFrame:
-	if _pw_cam.is_empty():
+	if _pw_cam.is_empty() and _lf_up[0] == 0.0 and _lf_up[1] == 0.0:
 		return _shown
 	var f: SplitFrame = _shown.duplicate()
+	if _pw_cam.is_empty():   # (lens-floor alone)
+		for i in range(2):
+			f.cam_y[i] -= _lf_up[i]
+		return f
 	for i in range(2):
 		f.cam_x[i] = _pw_cam[i][0]
 		f.cam_y[i] = _pw_cam[i][1]
@@ -8412,6 +8559,7 @@ func _make_frame(S: SimState) -> SplitFrame:
 		var top: float = (CamParams.PLANE_Y - CamParams.INTRO_FALL_EDGE) * vh / maxf(f.cam_z[sp], 0.001)
 		f.cam_y[sp] = maxf(f.cam_y[sp], _F[solo_slot].y + CamParams.CHEST - top)
 	_pw_widen(f)
+	_lf_lift(S, f)
 	f.panel = _panel_frame(S)
 	f.fade = clampf(_cut_fade / (CamParams.REDUCED_CUT_FADE if reduced_motion else CamParams.CUT_FADE), 0.0, 1.0) if _cut_fade > 0.0 else 0.0
 	_slam_done = false

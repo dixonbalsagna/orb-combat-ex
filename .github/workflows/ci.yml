@@ -1501,9 +1501,9 @@ jobs:
   # A ninth job for Orb's full state (2026-12-28): orb-state-h had grown to about its 30 minutes, so three of its camera checks moved here. Nothing was dropped. near_ground_check is
   # still getting rows, so the room left here is for it.
   orb-state-i:
-    name: Orb's full state 9 (launch room, level picture, near ground, slide hold)
+    name: Orb's full state 9 (launch room, level picture, near ground, slide hold, lens floor)
     runs-on: ubuntu-24.04
-    timeout-minutes: 45   # budget 30 min; about 13 and the near ground check, not yet measured (launch room 5.0, level picture 1 to 2, slide hold 5.1, set-up)
+    timeout-minutes: 45   # budget 30 min; about 17 and the near ground check, not yet measured (launch room 5.0, level picture 1 to 2, slide hold 5.1, lens floor 2.7 and its control 0.8, set-up)
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -1528,6 +1528,18 @@ jobs:
       - name: "Camera slide hold check, in Orb's state (a finished enemy's slide is seen to its stop on 9 in 10 finishes and the player stays whole in the picture; the check turns the move on itself; 5 min)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/slide_hold_check.gd'
+      - name: "Camera lens floor check, in Orb's state (the camera is never low over the ground the fighters fight on, nor inside land held in front of a hole; the check turns the rule on itself; 3 min)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/lens_floor_check.gd'
+      - name: Camera lens floor, negative control (measured from the hole's own floor, the staged hole's row alone must fail; 1 min)
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/lens-floor-neg.txt"
+          if "$GODOT" --headless --path . --script res://render/camera/tests/lens_floor_check.gd -- --staged --dug > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^FAIL standing in a hole' "$out"
+          grep -qE '^lens_floor_check --staged: 1 of 8 FAILED' "$out"
 
   orb-state-g:
     name: Orb's full state 7 (Controls' input tests, VFX effects, roof send)
