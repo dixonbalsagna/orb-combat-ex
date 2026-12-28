@@ -1,0 +1,97 @@
+On top of shore-holes.patch (World, 28 December; EP): the check asks both cases. At the shore with a way in: each reached hole stands at the sea's level with water at its floor. Inland, dug under sea level with no water in reach: dry. Not parsed, not run.
+
+diff --git a/sim/world/tools/shore_stands_check.gd b/sim/world/tools/shore_stands_check.gd
+index 86ad42d..4459c61 100644
+--- a/sim/world/tools/shore_stands_check.gd
++++ b/sim/world/tools/shore_stands_check.gd
+@@ -1,6 +1,7 @@
+ extends "res://sim/world/tools/check_base.gd"
+ ## Holes the sea reaches stand at the sea's level (water.json flood.seaStands; sim/world/fill.gd). On new planets: at spots on low shores, two holes are dug inland of the spot and then one at it, each holding
+-## what floodLevelFor gives. Of the last holes whose floor is under the sea and that the sea reaches, how many stand over its level: with the rule on, none; off, the count the rule is for.
++## what floodLevelFor gives. Of the last holes whose floor is under the sea and that the sea reaches, how many stand over its level: with the rule on, none; off, the count the rule is for. Both cases are asked
++## (Orb, 28 December; EP): at the shore with a way in, the water stands AT the sea's level; inland, dug under the sea's level with no water or ground water within reach, the hole is dry to its floor.
+ ##   godot --headless --path . --script res://sim/world/tools/shore_stands_check.gd -- --planets=4,5,7,9 --spots=40
+ 
+ const R: float = 700.0
+@@ -55,6 +56,7 @@ func _run(p: int, over: int, spots: int) -> Array:
+ 	var S: SimState = _match(p)
+ 	var reach: int = 0
+ 	var high: int = 0
++	var seen: int = 0   # of them, at the sea's level with water read at the floor
+ 	var n: int = WorldGlobe.bearings().size()
+ 	for sp in _spots(S, p, spots):
+ 		var q: Array = sp[0]
+@@ -69,9 +71,48 @@ func _run(p: int, over: int, spots: int) -> Array:
+ 		if ground - DUG < WorldWater.SEA_LEVEL - 1.0:
+ 			reach += 1
+ 			high += 1 if lv > WorldWater.SEA_LEVEL + 0.5 else 0
++			seen += 1 if absf(lv - WorldWater.SEA_LEVEL) <= 0.5 and WorldFill.floodDepth(S, q[0], q[1], q[2], ground - DUG) > 0.0 else 0
+ 	SimCore.dispose(S)
+ 	WorldFill.seaStandsOverride = -1
+-	return [reach, high]
++	return [reach, high, seen]
++
++
++## Inland holes dug under the sea's level: land low enough that the cut goes under, with no water and no ground water anywhere the search reads. [holes, of them not dry at the floor]
++func _inland(p: int, want: int) -> Array:
++	WorldFill.seaStandsOverride = 1
++	var S: SimState = _match(p)
++	var holes: int = 0
++	var wet: int = 0
++	var rng := SimRng.new(p * 6007 + 29)
++	for i in range(want * 2000):
++		if holes >= want:
++			break
++		var z: float = rng.next() * 2.0 - 1.0
++		var a: float = rng.next() * 2.0 * SimMathx.PI
++		var s: float = sqrt(maxf(0.0, 1.0 - z * z))
++		var q: Array = [s * SimDetMath.cos(a), s * SimDetMath.sin(a), z]
++		var here: Array = WorldFill._at(S, q, 1)
++		var ground: float = float(here[0])
++		if float(here[1]) > WorldStore.DRY * 0.5 or ground < 40.0 or ground > DUG - 60.0 or WorldFill._seepLevel(S, q, ground, DUG) > WorldStore.DRY * 0.5:
++			continue
++		var b: Array = WorldGlobe.basis(q)
++		var near: bool = false
++		for ri in range(WorldFill.K_FLOOD_RADII):
++			var rr: float = (R + WorldFill.K_FLOOD_REACH) * float(ri + 1) / float(WorldFill.K_FLOOD_RADII)
++			for bi in range(WorldGlobe.bearings().size()):
++				if WorldFill.floodSource(S, WorldGlobe.pointAt(q, b, bi, rr), true) > WorldStore.DRY * 0.5:
++					near = true
++					break
++			if near:
++				break
++		if near:
++			continue
++		var lv: float = _hole(S, q)
++		holes += 1
++		wet += 1 if lv > WorldStore.DRY * 0.5 or WorldFill.floodDepth(S, q[0], q[1], q[2], ground - DUG) > 0.0 else 0
++	SimCore.dispose(S)
++	WorldFill.seaStandsOverride = -1
++	return [holes, wet]
+ 
+ 
+ func _init() -> void:
+@@ -79,14 +120,22 @@ func _init() -> void:
+ 	var onHigh: int = 0
+ 	var offHigh: int = 0
+ 	var reached: int = 0
++	var atSea: int = 0
++	var inland: int = 0
++	var inlandWet: int = 0
+ 	for p in _arg("planets", "4,5,7,9").split(",", false):
+ 		var on: Array = _run(int(p), 1, int(_arg("spots", "40")))
+ 		var off: Array = _run(int(p), 0, int(_arg("spots", "40")))
+ 		print("RESULT planet %s: holes the sea reaches, floor under it: %d on, %d off; over the sea's level: %d on, %d off" % [p, on[0], off[0], on[1], off[1]])
++		var dry: Array = _inland(int(p), int(_arg("inland", "10")))
++		print("RESULT planet %s: at sea level with water at the floor: %d of %d; inland holes under the sea's level: %d, of them not dry: %d" % [p, on[2], on[0], dry[0], dry[1]])
++		atSea += int(on[2])
++		inland += int(dry[0])
++		inlandWet += int(dry[1])
+ 		reached += int(on[0])
+ 		onHigh += int(on[1])
+ 		offHigh += int(off[1])
+-	var rows: Array = [[reached > 0, "the sea reaches some holes (%d)" % reached], [onHigh == 0, "on: none of them stands over the sea's level (%d)" % onHigh], [offHigh > 0, "control: off, some do (%d); 0 means the rule changes nothing here" % offHigh]]
++	var rows: Array = [[reached > 0, "the sea reaches some holes (%d)" % reached], [atSea == reached, "on: each of them stands at the sea's level, with water at its floor (%d of %d)" % [atSea, reached]], [inland > 0 and inlandWet == 0, "inland, dug under the sea's level with no water in reach: dry to the floor (%d holes, %d not dry)" % [inland, inlandWet]], [onHigh == 0, "on: none of them stands over the sea's level (%d)" % onHigh], [offHigh > 0, "control: off, some do (%d); 0 means the rule changes nothing here" % offHigh]]
+ 	for r in rows:
+ 		print("  %s %s" % ["ok  " if r[0] else "FAIL", r[1]])
+ 		bad += 0 if r[0] else 1
