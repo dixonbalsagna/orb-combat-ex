@@ -315,7 +315,7 @@ static func parts(S, qx: float, qy: float, qz: float) -> PackedFloat64Array:
 	return partsX(S, qx, qy, qz, -1)
 
 
-## parts as if record `skip` were not in the store, as heightDeltaX. (Read by the picture's tiles and the checks, never by the sim: it takes the short lists.)
+## parts as if record `skip` were not in the store, as heightDeltaX. (Read by the picture's tiles, the checks and contact.gd _grooveAt. It takes the short lists; the answer never hangs on what was asked before.)
 static func partsX(S, qx: float, qy: float, qz: float, skip: int) -> PackedFloat64Array:
 	var sum: float = _scan(S, qx, qy, qz, skip, true, false, true)
 	return PackedFloat64Array([sum, _pg, _pl, _pb, _pf])
