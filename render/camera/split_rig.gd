@@ -819,6 +819,9 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
 	_fr = 0.0
 	_lr = 0.0
 	_lr_v = 0.0
+	_sld.clear()
+	_sld_by = Vector2.ZERO
+	sld_told.clear()
 	_lr_goal = 0.0
 	_fr_t = -100.0
 	_tw_t = -1.0
@@ -5361,6 +5364,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	var active: bool = ((_poc_on() and sep <= 0.001) or (two and sep < 0.999)) and solo_kind == "" and _pk_mix <= 0.0 and not intro_active and not fold_active and _slam_slot < 0 and _lg_slot < 0 and not _lg_rel and not _cut_now and swing_t < 0.0 and _ov_kind == ""
 	if not active:
 		_poc_ok = false
+		_sld.clear()
 		return
 	if not _poc_ok:
 		_poc_pos = Vector3(_mx, _my, log(maxf(_mz, 1e-4)))
@@ -5657,9 +5661,164 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(fr_b, SimWrap.sdx(_poc_pos.x, fr_b.x))) / Hn
 		room = down * maxf(minf(CamParams.FR_Y, _wb_edge1(exp(zo))) - at_y, 0.0) * Hn
 	_mx = _poc_pos.x
-	_my = clampf(_poc_pos.y + room, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+	_my = _poc_pos.y + room
+	if slide_hold:   # (drawn only, as the room above: the follower doesn't know)
+		_sld_tick(S, keep, zo)
+	_my = clampf(_my, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
 	_mz = exp(zo)
 
+
+
+## slide-hold (docs/camera/pending/slide-hold): somebody a player finishes along the ground stops in the picture. Where they'll stop is known as they leave: the
+## game's own step is walked ahead on a copy of the body (WorldContact.stepBody, as DirLaunch does), SLD_STEPS of it a tick. The picture then goes over once, eased
+## along the whole way, just far enough to hold the stop and every player it holds now, stays SLD_STAY after the stop, and goes back over SLD_BACK. The players come
+## first: the room beside them is never given up, and a blow of theirs at anybody else lets go at once (SLD_LET). The picture is no wider for it. A stop it can't hold leaves it where it is.
+## Works on what is drawn (_mx, _my), zo its size (log). Reads the match and writes nothing in it.
+func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+	var z: float = exp(zo)
+	var W: float = vw / z
+	var H: float = vh / z
+	var bh: float = CamParams.BODY_H
+	var me: Array = []
+	var by_me: Array = []
+	for kb in keep:
+		if bool(kb[1]) and not kb[0] is Dictionary:
+			me.append(kb[0])
+			by_me.append(S.fighters.find(kb[0]))
+	if me.is_empty():
+		_sld.clear()
+		return
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if not _sld_flies(f):
+			continue
+		var by: int = DirHorde._tg(f, DirFinish.F_BY)
+		var at: int = DirHorde._tg(f, DirFinish.F_AT)
+		if not (by % 8 - 1) in by_me or not (by / 8) in [DirFinish.ACROSS, DirFinish.DOWN_AWAY, DirFinish.PAST]:
+			continue
+		var known: bool = false
+		for e in _sld:
+			known = known or (e.k == k and e.at == at)
+		if not known:
+			_sld.append({"k": k, "at": at, "b": null, "n": 0, "rest": 0, "since": 0, "ready": false, "no": false, "x": 0.0, "y": 0.0, "z": f.z, "to": Vector2.ZERO, "v": Vector2.ZERO, "go": 0.0, "dur": 1.0, "end": -1, "back": 0.0, "by": by % 8 - 1, "let": false, "stop": 0, "asked": Vector2.ZERO})
+	if _sld.is_empty():
+		return
+	var side := Vector2.ZERO    # the room wanted to the right and to the left, and up and down: the fourth powers' sum, so that a second slide joins in softly
+	var up := Vector2.ZERO
+	var most := Vector4(1.0e9, 1.0e9, 1.0e9, 1.0e9)   # ... and how much of it the players leave: right, left, up, down
+	var e0: float = _wb_edge0(z)
+	var e1: float = _wb_edge1(z)
+	for b in me:
+		var dx: float = SimWrap.sdx(_mx, b.x) * _gk(b)
+		var fy: float = CamParams.PLANE_Y + (_my - _gy(b, SimWrap.sdx(_mx, b.x))) / H
+		most = Vector4(minf(most.x, dx + (0.5 - CamParams.SLD_ME) * W), minf(most.y, (0.5 - CamParams.SLD_ME) * W - dx), minf(most.z, (e1 - fy) * H), minf(most.w, (fy - e0) * H))
+	var stays: Array = []
+	for e in _sld:
+		_sld_walk(S, e)
+		if sld_lets and not e.let and _sld_fights(S, S.fighters[e.by], e.k):
+			e.let = true   # (the player's own fight first: they're at somebody else)
+			e.no = e.no or e.go == 0.0
+		if e.ready and not e.no and e.go == 0.0 and e.end < 0:   # (each tick until it sets off: whether the picture can hold the stop and the players at all. The stop told, the players and the picture's size all still change)
+			var gap: float = 0.0
+			for b in me:
+				gap = maxf(gap, absf(SimWrap.sdx(b.x, e.x)))
+			e.asked = Vector2(gap, (1.0 - CamParams.SLD_ME - CamParams.SLD_AIR) * W * CamParams.SLD_GROWS + (CamParams.SLD_OVER - CamParams.SLD_LIES) * bh)
+			if gap <= e.asked.y:
+				e.dur = float(clampi(e.stop - S.tick - CamParams.SLD_EARLY, CamParams.SLD_MOVE0, CamParams.SLD_MOVE1))
+				e.go = 1.0e-6
+		if e.end >= 0 and (e.no or e.go == 0.0) or e.back >= 1.0 and e.end >= 0:
+			continue
+		stays.append(e)
+		if e.no or e.go == 0.0:
+			continue
+		e.go = minf(e.go + 1.0 / e.dur, 1.0)
+		if e.let:   # (the way over runs on under it, so the pace has no corner)
+			e.back = minf(e.back + 1.0 / CamParams.SLD_LET, 1.0)
+		elif e.end >= 0 and S.tick - e.end >= CamParams.SLD_STAY:
+			e.back = minf(e.back + 1.0 / CamParams.SLD_BACK, 1.0)
+		var w: float = _smootherstep(e.go) * (1.0 - _smootherstep(e.back))
+		var dx: float = SimWrap.sdx(_mx, e.x)
+		var gk: float = _gk(e)
+		var edge: float = (0.5 - CamParams.SLD_AIR) * W - CamParams.SLD_LIES * bh
+		side += Vector2(pow(w * _sld_soft(dx * gk - edge), 4.0), pow(w * _sld_soft(-dx * gk - edge), 4.0))
+		# (up and down where it will be drawn once the picture is over there)
+		var fy: float = CamParams.PLANE_Y + (_my - _gy(e, clampf(dx, -edge / gk, edge / gk))) / H
+		up += Vector2(pow(w * _sld_soft((e0 - fy) * H), 4.0), pow(w * _sld_soft((fy - e1) * H), 4.0))
+	_sld = stays
+	_sld_by = Vector2(_sld_least(pow(side.x, 0.25), most.x) - _sld_least(pow(side.y, 0.25), most.y), _sld_least(pow(up.x, 0.25), most.z) - _sld_least(pow(up.y, 0.25), most.w))
+	_mx = SimWrap.wrap(_mx + _sld_by.x)
+	_my += _sld_by.y
+
+
+## Whether a player has a blow in hand for anybody but body k.
+static func _sld_fights(S: SimState, P, k: int) -> bool:
+	if P.out or P.hd == null or P.hd.at == 0:
+		return false
+	var to = DirHorde._blowBody(S, P)
+	return to != null and to != S.fighters[k]
+
+
+## Whether a pack body is on its way from a player's finish: sent, no longer held, and not down yet.
+static func _sld_flies(f) -> bool:
+	return f.hd != null and not f.out and f.state == "launched" and DirFinish.sent(f) and not DirFinish.held(f)
+
+
+## Where slide e stops: the walk ahead, a share of it this tick; the place told eases to a new answer. Once the body is down, where it was last.
+func _sld_walk(S: SimState, e: Dictionary) -> void:
+	var f = S.fighters[e.k]
+	if e.end < 0 and (not _sld_flies(f) or DirHorde._tg(f, DirFinish.F_AT) != e.at):
+		e.end = S.tick
+		e.b = null
+	if e.end < 0:
+		e.to = Vector2(f.x, f.y) if not e.ready else e.to
+		e.last = Vector2(f.x, f.y)
+		e.z = f.z
+		e.since += 1
+		if e.b == null and (not e.ready or e.since >= CamParams.SLD_AGAIN):
+			e.b = WorldContact._cloneBody(WorldContact.toBody(S, f))
+			e.n = 0
+			e.since = 0
+		if e.b != null:
+			var b: WorldContact.Body = WorldContact._cloneBody(e.b)   # (a copy each tick: whoever keeps a copy of this camera keeps its body too)
+			for _q in range(CamParams.SLD_STEPS):
+				if b.done or e.n >= CamParams.SLD_FAR:
+					break
+				WorldContact.stepBody(S, b, DT, _sld_ev)
+				_sld_ev.clear()
+				e.n += 1
+			e.b = b
+			if b.done or e.n >= CamParams.SLD_FAR:
+				e.to = Vector2(b.x, b.y)
+				e.rest = maxi(e.n - e.since, 0)
+				e.stop = S.tick + e.rest
+				e.b = null
+				e.ready = true
+				if e.go == 0.0:   # (nothing has moved for it yet: the new answer as it is)
+					e.x = e.to.x
+					e.y = e.to.y
+					e.v = Vector2.ZERO
+				sld_told.append([S.tick, e.k, e.to.x, e.rest])
+				if sld_told.size() > 256:
+					sld_told.pop_front()
+	elif e.has("last"):
+		e.to = e.last
+	if e.ready:   # (a spring that never swings past)
+		var far := Vector2(SimWrap.sdx(e.x, e.to.x), e.to.y - e.y)
+		e.v += (CamParams.LR_IN * CamParams.LR_IN * far - 2.0 * CamParams.LR_IN * e.v) * DT
+		e.x = SimWrap.wrap(e.x + e.v.x * DT)
+		e.y += e.v.y * DT
+
+
+## The room n asked for, never less than it and never under 0, begun softly over SLD_SOFT.
+static func _sld_soft(n: float) -> float:
+	var s: float = CamParams.SLD_SOFT * CamParams.BODY_H
+	return 0.5 * (n + sqrt(n * n + s * s))
+
+
+## ... and no more of it than `most`, coming to it softly.
+static func _sld_least(n: float, most: float) -> float:
+	var m: float = maxf(most, 0.0)
+	return 0.0 if n <= 0.0 or m <= 0.0 else n / pow(1.0 + pow(n / m, CamParams.SLD_CORNER), 1.0 / CamParams.SLD_CORNER)
 
 
 ## launch-room: how much wider the picture is for the bodies he has sent up (_lr), zo the picture's size (log) without it. For launch_room_ticks after a body
@@ -6504,6 +6663,12 @@ var _cb_side: float = 0.0       # ... and for a body they have just sent up, the
 var _cb_way: float = 0.0
 var _cb_way_t: float = -100.0
 var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
+var slide_hold: bool = CamPlaces.piece("slideHold")   # slide-hold (CamParams.SH_*; data/camera/swing.json pieces, off): the picture goes over to where somebody a player sent along the ground stops: _sld_tick
+var _sld: Array = []                      # ... the slides it knows, one a finished body, from the leaving until the picture is back
+var sld_lets: bool = true                 # ... and lets go when the player goes for somebody else (a check turns it off)
+var _sld_by := Vector2.ZERO               # ... how far it's over for them, units (for the checks)
+var _sld_ev: Array = []                   # ... what the walk ahead would tell; nobody hears it
+var sld_told: Array = []                  # ... each answer: [tick, slot, where it stops, in how many ticks] (for the checks; cleared by reset)
 var launch_room: bool = CamPlaces.piece("launchRoom")   # launch-room (CamParams.LR_*; data/camera/swing.json pieces, off on main): the picture goes out for a launch only when that body would leave it too soon, and only as far as it needs: _lr_tick
 var launch_room_ticks: int = CamParams.LR_TICKS
 var launch_room_sides: bool = true   # ... by the side as well as over the top
