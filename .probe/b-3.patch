@@ -1,0 +1,127 @@
+diff --git a/net/tools/rollback_check.gd b/net/tools/rollback_check.gd
+index 3106128..9c2fa3b 100644
+--- a/net/tools/rollback_check.gd
++++ b/net/tools/rollback_check.gd
+@@ -53,6 +53,9 @@ extends SceneTree
+ ## straight run never fired the event, or if not every re-run crossed it. With --negative-control the restore keeps the fields
+ ## the entry names as they were after the event (a snapshot that missed the event's own mark), and a re-run must differ from
+ ## the straight run.
++## The struggle's row (--setup=trial: TRIAL_EVENTS, the same way): a beam struggle is staged and rolled back across its ending on purpose, so World's crater there
++## (the trial's struggle_crater) is dug again each time, with the same feed, fx and SimHash. It fails if the straight run dug none, or not every re-run dug it: the
++## sessions' bots bring on no struggle, so their green says nothing of it. With --negative-control the crater's switch is off for the row, and it must fail.
+ ##
+ ## --ai (docs/net/rollback.md section 12): each slot's input comes from the fighter AI (NetAiDriver), run on its own peer
+ ## from that peer's present state (predictions included) to a KO. --ticks is then the cap (45000 by default) and a run
+@@ -128,6 +131,10 @@ const SNAP_ON: int = 120    # ... and the ticks of the first inputs after it
+ const EVENTS: Array = [
+ 	{"name": "a body hit", "fx": "body_hit", "stage": "_stageBodyHit", "place": 1, "marks": ["hitBits", "hitLaunch"]},
+ ]
++## The same, under --setup=trial (a one-on-one). cue and shape say it happened; at and within override EVENT_AT and EVENT_WITHIN (a struggle runs some seconds).
++const TRIAL_EVENTS: Array = [
++	{"name": "a beam struggle's crater", "cue": "beam_clash_end", "shape": "bowl", "stage": "_stageStruggle", "marks": [], "at": 30, "within": 420},
++]
+ const EVENT_AT: int = 300              # the staging's first tick
+ const EVENT_WITHIN: int = 30           # the event must fire this many ticks from EVENT_AT
+ const EVENT_BACK: Array = [1, 4, 12]   # each rollback starts from this many ticks before the event's own
+@@ -370,6 +377,12 @@ func _init() -> void:
+ 			print("  %s %s across a rollback: %s" % ["ok  " if row.err == "" else "FAIL", ev.name, row.line if row.err == "" else row.err])
+ 			if row.err != "":
+ 				failures += 1
++	elif setupName == "trial":
++		for ev in TRIAL_EVENTS:
++			var row: Dictionary = _eventRow(seeds[0], setup, ev)
++			print("  %s %s across a rollback: %s" % ["ok  " if row.err == "" else "FAIL", ev.name, row.line if row.err == "" else row.err])
++			if row.err != "":
++				failures += 1
+ 	_worldCaches()
+ 	var objects1: int = int(Performance.get_monitor(Performance.OBJECT_COUNT))
+ 	print("objects alive before %d, after %d" % [objects0, objects1])
+@@ -485,6 +498,16 @@ func _negative(seeds: Array, setup: Dictionary, ticks: int, delay: int, hashEver
+ 				caught += 1
+ 			else:
+ 				missed += 1
++	elif trialOn:   # the struggle's row must fail where no crater is dug
++		NetTrial.struggleCrater(false)
++		for ev in TRIAL_EVENTS:
++			var row: Dictionary = _eventRow(seeds[0], setup, ev)
++			print("  %s %s, the crater's switch off: %s" % ["caught" if row.err != "" else "MISSED", ev.name, row.err if row.err != "" else row.line])
++			if row.err != "":
++				caught += 1
++			else:
++				missed += 1
++		NetTrial.struggleCrater(true)
+ 	print("%s  negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
+ 	quit(0 if missed == 0 and caught > 0 else 1)
+ 
+@@ -1380,14 +1403,16 @@ func _snapStep(S: SimState, e: Array, inFights: bool) -> void:
+ ## brk: the negative control's restore, which keeps ev.marks.
+ func _eventRow(seed: int, setup: Dictionary, ev: Dictionary, brk: bool = false) -> Dictionary:
+ 	var out := {"err": "", "line": "", "differ": 0}
+-	var target: int = SimHorde.seats + int(ev.place)
++	var target: int = SimHorde.seats + int(ev.get("place", 0))
++	var begin: int = int(ev.get("at", EVENT_AT))
++	var within: int = int(ev.get("within", EVENT_WITHIN))
+ 	var R := SimCore.createSim()
+ 	SimCore.newMatch(R, seed, {"p1": false, "p2": false}, setup)
+ 	var bots: Array = [NetBot.new(seed, 0), NetBot.new(seed, 1)]
+ 	var log: Array = []    # per tick [p0, w0, p1, w1]
+ 	var told: Array = []   # per tick [the feed and fx digest, the full SimHash]
+ 	var at: int = -1       # the event's tick
+-	for t in range(EVENT_AT + EVENT_WITHIN + EVENT_AFTER):
++	for t in range(begin + within + EVENT_AFTER):
+ 		var e: Array = []
+ 		for k in range(2):
+ 			e.append(bots[k].next())
+@@ -1395,11 +1420,11 @@ func _eventRow(seed: int, setup: Dictionary, ev: Dictionary, brk: bool = false)
+ 		log.append(e)
+ 		var r: Array = _eventStep(R, t, e, ev, target)
+ 		told.append([r[0], r[1]])
+-		if at < 0 and r[2] and t >= EVENT_AT:
++		if at < 0 and r[2] and t >= begin:
+ 			at = t
+ 	SimCore.dispose(R)
+-	if at < 0 or at > EVENT_AT + EVENT_WITHIN:
+-		out.err = "the staged event never fired in the straight run (%d ticks from tick %d)" % [EVENT_WITHIN, EVENT_AT]
++	if at < 0 or at > begin + within:
++		out.err = "the staged event never fired in the straight run (%d ticks from tick %d)" % [within, begin]
+ 		return out
+ 	var froms: Array = []   # the ticks of the rollbacks that crossed it
+ 	for back in EVENT_BACK:
+@@ -1452,13 +1477,36 @@ func _eventRow(seed: int, setup: Dictionary, ev: Dictionary, brk: bool = false)
+ func _eventStep(S: SimState, t: int, e: Array, ev: Dictionary, target: int) -> Array:
+ 	call(ev.stage, S, t)
+ 	SimCore.step(S, [NetSession.intentOf(int(e[0]), int(e[1])), NetSession.intentOf(int(e[2]), int(e[3]))])
+-	var fired: bool = S.out.fx.any(func(x): return x.type == ev.fx and int(x.target) == target)
++	var fired: bool = S.out.fx.any(func(x): return x.type == "cue" and x.kind == ev.cue and x.shape == ev.shape) if ev.has("cue") else S.out.fx.any(func(x): return x.type == ev.fx and int(x.target) == target)
+ 	var dig: String = NetSession.outDigest(S)
+ 	S.out.feed.clear()
+ 	S.out.fx.clear()
+ 	return [dig, SimHash.stateHash(S).gameplay, fired]
+ 
+ 
++## A beam struggle, staged as Encounter's own checks stage one: the two beside each other on the ground, full of ki and at the top tier, put into a signature's exchange
++## and its struggle started, before tick "at". From there it is the core's: the count, the bots' presses and the ending, which digs where the beams meet.
++func _stageStruggle(S: SimState, t: int) -> void:
++	if t != int(TRIAL_EVENTS[0].at):
++		return
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	D.x = SimWrap.wrap(A.x + 8.0 * DirBands.BH)
++	D.z = A.z
++	var g: float = maxf(WorldTerrain.groundY(S, A.x, A.z), WorldTerrain.groundY(S, D.x, D.z))
++	for f in [A, D]:
++		f.y = g
++		f.vx = 0.0
++		f.vy = 0.0
++		f.ki = 100.0
++		f.hp = 100000.0
++		f.tier = 4.0
++		f.state = "locked"
++	var ex = DirExchange.newEx(A, D, "sig")
++	DirExchange.install(S, ex)
++	DirBeam.startClash(S, ex, "", 0.0)
++
++
+ ## A send into a standing body, in a Pile-On. Before tick EVENT_AT the first two places' bodies are taken off, a fresh one is
+ ## put beside the first player and broken, so it flies (DirHorde._break, as a blow's does); two ticks on it is sent on hard
+ ## and another is put 1.2 body heights ahead of it. The contact is the core's own (SimBodyHit), inside the tick.
