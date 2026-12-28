@@ -67,7 +67,7 @@ static func send(S: SimState, kind: String) -> Dictionary:
 	var ground: Array = []
 	for k in range(-5, 6):
 		ground.append(WorldTerrain.groundY(S, SimWrap.wrap(D.x + float(k) * 30.0)))
-	var st := {"kind": kind, "why": "", "x": D.x, "house": house, "hp": 0.0, "ground": ground}
+	var st := {"kind": kind, "why": "", "x": D.x, "house": house, "hp": 0.0, "ground": ground, "records": int(S.storeN)}
 	if house >= 0:
 		st.hp = float(S.buildings[house].hp)
 	DirLaunch.doLaunch(S, A, D, plan, force)
@@ -86,6 +86,6 @@ static func failed(S: SimState, st: Dictionary) -> String:
 		var dug: float = 0.0
 		for k in range(-5, 6):
 			dug = maxf(dug, float(st.ground[k + 5]) - WorldTerrain.groundY(S, SimWrap.wrap(st.x + float(k) * 30.0)))
-		return "" if dug > 10.0 else "the slam dug %.1f units (over 10)" % dug
+		return "" if dug > 10.0 else "the slam dug %.1f units (over 10): sent at x %.0f, he is now at x %.0f, y %.0f, state %s; records %d -> %d; craters only cut %s; ground at the send point %.0f -> %.0f" % [dug, st.x, D.x, D.y, D.state, st.records, int(S.storeN), str(WorldCraters.globeCutOnly()), float(st.ground[5]), WorldTerrain.groundY(S, st.x)]
 	var b = S.buildings[st.house]
 	return "" if (not b.alive or float(b.hp) < st.hp or int(D.flightHits) > 0) else "the sent body never struck house %d" % st.house

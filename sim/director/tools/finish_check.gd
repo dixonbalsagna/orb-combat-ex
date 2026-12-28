@@ -237,25 +237,9 @@ var _soil: float = -1.0
 func _soilX(S: SimState) -> float:
 	if _soil >= 0.0:
 		return _soil
-	var best: float = INF
-	var x: float = 0.0
-	while x < SimConst.W:
-		var lo: float = INF
-		var hi: float = -INF
-		var bad: bool = WorldBiomes.biomeAt(x) == "ocean"
-		for j in range(-20, 21):
-			var at: float = SimWrap.wrap(x + float(j) * BH)
-			var g: float = WorldTerrain.groundY(S, at)
-			lo = minf(lo, g)
-			hi = maxf(hi, g)
-			if WorldWater.surfaceAt(S, at) > g:
-				bad = true
-				break
-		if not bad and hi - lo < best and WorldStructures.near(S, x, 30.0 * BH).is_empty():
-			best = hi - lo
-			_soil = x
-		x += 5.0 * BH
-	print("      level soil at %.0f, %s, %.0f units from its lowest to its highest over 40 bh" % [_soil, WorldBiomes.biomeAt(_soil), best])
+	var at: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, 0.0)   # open soil past the planner's own reach for a building, wherever this planet has it
+	_ok(at.ok, at.why)
+	_soil = float(at.x)
 	return _soil
 
 
@@ -908,6 +892,9 @@ func _house() -> void:
 		else:
 			_ok(false, "no %s with a clear run on this planet" % ("taller building" if big else "front-row house"))
 			continue
+		var pb = S0.buildings[bi]
+		var e0: float = WorldBrunt.nearEdge(pb, 1.0, 0.0)
+		print("      picked: building %d, %.0f high, %.0f wide, at z %.0f, its base %.0f; ground %.0f at the run's start, %.0f at its near edge, %.0f under its middle, %.0f past it" % [bi, WorldStructures.curH(pb), pb.w, pb.z, WorldStructures.baseY(S0, pb), WorldTerrain.groundY(S0, at), WorldTerrain.groundY(S0, e0), WorldTerrain.groundY(S0, pb.x), WorldTerrain.groundY(S0, SimWrap.wrap(pb.x + pb.w))])
 		var bad: Array = []
 		var met: int = 0
 		var ended: int = 0

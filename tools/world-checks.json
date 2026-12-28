@@ -43,6 +43,7 @@
     "dials_check",
     "struggle_meet_check",
     "relief_cap_check",
+    "find_ground_check",
     "ranges_check",
     "shore_level_check",
     "struggle_dir_check",
@@ -215,6 +216,7 @@
     "pure_check": 12
   },
   "leaveOut": {
+    "find_ground": "helper, not a check: finds the ground a check's row needs; find_ground_check checks it",
     "new_ground": "helper, not a check: the throw, slam and house hit on the planet change's ground that anim_check and effects_check each run as one row",
     "ground_again_check": "boots the whole game and drives the start menu and the ground sheet with a pad (a picked ground across New match and Play again); it writes match reports under user://, so it is run by hand through tools/godot-run.sh",
     "starts_bake": "writer: works out data/biomes/starts-baked.json (the starts of planets 1 to 12 at medium, and of the drawn planets at the other sizes), run by hand after a change to the generator; starts_baked_check checks its file",

@@ -27,6 +27,13 @@ func find() -> Array:
 				for k in range(int(lk[3])):
 					mx = maxf(mx, S.water[(int(lk[0]) + k) % SimConst.NC])
 				if mx >= 100.0 and int(lk[3]) >= 14 and float(lk[2]) > 5.0:
+					var x0: float = (float(int(lk[0]) - 24) + 0.5) * SimConst.COL   # where walk() sets him down: it has to be dry, or he starts under the sheet and rises to it
+					water(true)
+					var wet: float = WorldWater.floorDepth(S, x0, 0.0)
+					water(false)
+					if wet > 0.0:
+						print("      seed %d, touch %d, the lake at column %d: the walk would start in water %.0f deep, passed over" % [sd, touch, int(lk[0]), wet])
+						continue
 					return [sd, touch, int(lk[0]), int(lk[3])]
 	return []
 
@@ -151,7 +158,7 @@ func _init() -> void:
 	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now); WorldPin sets it in memory
 	var pick: Array = find()
-	ok(not pick.is_empty(), "a ring with a lake at least 100 deep and 14 columns wide: %s" % str(pick))
+	ok(not pick.is_empty(), "a ring with a lake at least 100 deep and 14 columns wide, and dry ground to start the walk from: %s" % str(pick))
 	if pick.is_empty():
 		end_check(1)
 		return

@@ -237,11 +237,14 @@ func _pastPlaces() -> Array:
 	cands.append_array(_hilly(S, 24))
 	SimCore.dispose(S)
 	var out: Array = []
+	var most: int = 0
 	for xc in cands:
-		if out.size() < 2 and _past(xc) > 4:
+		var n: int = _past(xc)
+		if out.size() < 2 and n > 4:
 			out.append(xc)
-	if not out.is_empty():
-		steepX = out[0]
+		if n > most:   # the picture's row reads where the most points stand past a limit
+			most = n
+			steepX = xc
 	while out.size() < 2:
 		out.append(87200.0 if out.is_empty() else 90400.0)   # none found: the row below says 0 points and fails
 	return out
@@ -250,9 +253,30 @@ func _pastPlaces() -> Array:
 var steepX: float = 92400.0
 
 
+## The first place, from `first` then the line's hilly ones, where the limits set now are passed at more than `least` floor points; where none is, the one that came nearest, said so.
+func _findPast(first: float, least: int) -> float:
+	var S := _mk()
+	var cands: Array = [first]
+	cands.append_array(_hilly(S, 24))
+	SimCore.dispose(S)
+	var most: int = -1
+	var at: float = first
+	for xc in cands:
+		var n: int = _past(xc)
+		if n > least:
+			return xc
+		if n > most:
+			most = n
+			at = xc
+	print("      no place tried passes the limit at more than %d floor points: the most is %d, at x %.0f" % [least, most, at])
+	return at
+
+
 func _rest() -> void:
 	var steep: Array = _pastPlaces()
-	for case in [[steep[0], -2080.0, "past the ceiling"], [steep[1], -2080.0, "past the ceiling"], [20200.0, -600.0, "under a floor limit of -600"]]:
+	WorldCraters.setGlobe(-600.0, 960.0, 1.25, 0, true)
+	var deepX: float = _findPast(20200.0, 4)
+	for case in [[steep[0], -2080.0, "past the ceiling"], [steep[1], -2080.0, "past the ceiling"], [deepX, -600.0, "under a floor limit of -600"]]:
 		WorldCraters.setGlobe(case[1], 960.0, 1.25, 0, true)
 		var r: Dictionary = _measure(case[0])
 		var n: int = _past(case[0])
