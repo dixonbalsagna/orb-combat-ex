@@ -1,0 +1,15 @@
+diff --git a/render/vfx/water.gd b/render/vfx/water.gd
+index 52bf9030c..d5d6cff86 100644
+--- a/render/vfx/water.gd
++++ b/render/vfx/water.gd
+@@ -575,8 +575,8 @@ func _rim_put(c, serial: int) -> void:
+ 
+ ## The codes of every rim in a cell that reach of x touches (a unit over, for rounding), ascending. All that are within reach are among them, across the seam too.
+ func _rims_near(x: float, reach: float) -> Array:
+-	var lo: int = int(floor((x - reach - 1.0) / _rim_w))
+-	var hi: int = int(floor((x + reach + 1.0) / _rim_w))
++	var lo: int = int(floor(x / _rim_w))   # CONTROL: the front's own cell only, the neighbours within reach missed
++	var hi: int = lo
+ 	var out: Array = []
+ 	for k in range(mini(hi - lo + 1, _rim_n)):
+ 		var a = _rim_cells.get(posmod(lo + k, _rim_n))
