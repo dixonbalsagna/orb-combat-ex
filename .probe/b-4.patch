@@ -1,0 +1,58 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index 91416d0f7..77ac78947 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -4808,8 +4808,13 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ const LG_NEAR := 120.0     # higher over the ground than this and no part can reach it
+ const LG_UNDER := 1.0      # how far under the ground a joint may be drawn before it is moved
+ const LG_SETTLE := 400.0   # how fast the lift is let go once it isn't needed (units a second): up at once, down eased
+-const LG_TRUNK := ["pelvis", "spine_1", "spine_2", "neck", "head", "upper_arm_l", "upper_arm_r", "thigh_l", "thigh_r"]
+-const LG_LIMBS := [["upper_arm_l", "forearm_l", "hand_l"], ["upper_arm_r", "forearm_r", "hand_r"], ["thigh_l", "shin_l", "foot_l"], ["thigh_r", "shin_r", "foot_r"]]
++# the drawn body as round parts, each [bone, its middle from that bone, its radius] (AnimRig's mesh, front to back): what rests on the ground is the surface, not the joint in the middle of it
++const LG_TRUNK := [["pelvis", Vector3.ZERO, 6.0], ["spine_1", Vector3.ZERO, 6.0], ["spine_2", Vector3(0, 5, 0), 7.0], ["neck", Vector3.ZERO, 2.5], ["head", Vector3(0, 4, 0), 6.0], ["head", Vector3(0, 8, 0), 6.5],
++	["head", Vector3(0, 13, 0), 2.5], ["upper_arm_l", Vector3.ZERO, 3.6], ["upper_arm_r", Vector3.ZERO, 3.6], ["thigh_l", Vector3.ZERO, 4.4], ["thigh_r", Vector3.ZERO, 4.4]]
++const LG_LIMBS := [["upper_arm_l", [["forearm_l", Vector3.ZERO, 3.0], ["hand_l", Vector3.ZERO, 2.6], ["fingers_l", Vector3(0, -5, 0), 2.0]]],
++	["upper_arm_r", [["forearm_r", Vector3.ZERO, 3.0], ["hand_r", Vector3.ZERO, 2.6], ["fingers_r", Vector3(0, -5, 0), 2.0]]],
++	["thigh_l", [["shin_l", Vector3.ZERO, 3.4], ["foot_l", Vector3.ZERO, 3.0], ["foot_l", Vector3(9, 0, 0), 2.4]]],
++	["thigh_r", [["shin_r", Vector3.ZERO, 3.4], ["foot_r", Vector3.ZERO, 3.0], ["foot_r", Vector3(9, 0, 0), 2.4]]]]
+ var _lg_lift: float = 0.0  # how far the limp body is held up off the ground it would sink into
+ var _lg_T: float = -1.0
+ 
+@@ -4835,25 +4840,28 @@ func _limp_floor_layer(S: SimState, f, T: float) -> void:
+ 	var up := Vector3(m * x1 * cos(th), cos(float(f.rot)), -x1 * sin(m * th))
+ 	AnimPose.fk(q, hips, gq, gp)
+ 	var need: float = 0.0
+-	for nm in LG_TRUNK:
+-		need = maxf(need, -_lg_height(S, f, gp[AnimRig.index[nm]] + root_off) - LG_UNDER)
++	for part in LG_TRUNK:
++		var ti: int = AnimRig.index[part[0]]
++		need = maxf(need, float(part[2]) - _lg_height(S, f, gp[ti] + gq[ti] * (part[1] as Vector3) + root_off) - LG_UNDER)
+ 	_lg_lift = maxf(need, move_toward(_lg_lift, 0.0, LG_SETTLE * dt))
+ 	root_off += up * _lg_lift
+ 	for limb in LG_LIMBS:
+ 		var r: int = AnimRig.index[limb[0]]
++		var tips: Array = limb[1]
+ 		for pass_ in range(3):   # (the elbow or knee first under may not be the last)
+ 			AnimPose.fk(q, hips, gq, gp)
+ 			var worst: float = 0.0
+-			var at: int = -1
+-			for nm in [limb[1], limb[2]]:
+-				var i: int = AnimRig.index[nm]
+-				var d: float = -_lg_height(S, f, gp[i] + root_off) - LG_UNDER
++			var low_at := Vector3.ZERO
++			for part in tips:
++				var i: int = AnimRig.index[part[0]]
++				var pt: Vector3 = gp[i] + gq[i] * (part[1] as Vector3)
++				var d: float = float(part[2]) - _lg_height(S, f, pt + root_off) - LG_UNDER
+ 				if d > worst:
+ 					worst = d
+-					at = i
+-			if at < 0:
++					low_at = pt
++			if worst <= 0.0:
+ 				break
+-			var arm: Vector3 = gp[at] - gp[r]
++			var arm: Vector3 = low_at - gp[r]
+ 			var n: float = arm.length()
+ 			if n < 1.0:
+ 				break

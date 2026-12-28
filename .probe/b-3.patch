@@ -1,0 +1,72 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 78fc5123c..6c9441223 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6506,6 +6506,25 @@ func _test_slide_all() -> void:
+ 	print(said)
+ 
+ 
++## The drawn body as round parts: [name, bone, the part's middle from that bone, its radius]. The sizes are AnimRig's mesh, front to back, as a body on its back or front meets the ground. The rows' own
++## table: the step has its own, so one can't hide the other's mistake.
++const SKIN := [["hips", "pelvis", Vector3.ZERO, 6.0], ["waist", "spine_1", Vector3.ZERO, 6.0], ["chest", "spine_2", Vector3(0, 5, 0), 7.0], ["neck", "neck", Vector3.ZERO, 2.5], ["face", "head", Vector3(0, 4, 0), 6.0],
++	["brow", "head", Vector3(0, 8, 0), 6.5], ["crown", "head", Vector3(0, 13, 0), 2.5],
++	["shoulder_l", "upper_arm_l", Vector3.ZERO, 3.6], ["elbow_l", "forearm_l", Vector3.ZERO, 3.0], ["wrist_l", "hand_l", Vector3.ZERO, 2.6], ["fingertips_l", "fingers_l", Vector3(0, -5, 0), 2.0],
++	["shoulder_r", "upper_arm_r", Vector3.ZERO, 3.6], ["elbow_r", "forearm_r", Vector3.ZERO, 3.0], ["wrist_r", "hand_r", Vector3.ZERO, 2.6], ["fingertips_r", "fingers_r", Vector3(0, -5, 0), 2.0],
++	["hip_l", "thigh_l", Vector3.ZERO, 4.4], ["knee_l", "shin_l", Vector3.ZERO, 3.4], ["ankle_l", "foot_l", Vector3.ZERO, 3.0], ["toes_l", "foot_l", Vector3(9, 0, 0), 2.4],
++	["hip_r", "thigh_r", Vector3.ZERO, 4.4], ["knee_r", "shin_r", Vector3.ZERO, 3.4], ["ankle_r", "foot_r", Vector3.ZERO, 3.0], ["toes_r", "foot_r", Vector3(9, 0, 0), 2.4]]
++
++
++## The parts of a solved pose (gq and gp as AnimPose.fk filled them): [name, the middle in the body's own space, radius].
++func _sp_skin(gq: Array[Quaternion], gp: PackedVector3Array) -> Array:
++	var out: Array = []
++	for part in SKIN:
++		var i: int = AnimRig.index[part[1]]
++		out.append([part[0], gp[i] + gq[i] * (part[2] as Vector3), float(part[3])])
++	return out
++
++
+ ## A spot for a fall on dry ground: flat, or a slope (50 to 100 over 400). Dry from a little ahead of it to 2600 behind, where a body sent toward -x goes. -1 when the planet has none.
+ func _sp_spot(S: SimState, sloped: bool) -> float:
+ 	var at_x: float = 0.0
+@@ -6598,9 +6617,10 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 			bp.resize(AnimRig.N)
+ 			AnimPose.fk(af.q, af.hips, bq, bp)
+ 			var key: String = "slide" if G.slide > 0.0 else "air"
+-			for nm in ["pelvis", "spine_1", "spine_2", "neck", "head", "upper_arm_l", "upper_arm_r", "thigh_l", "thigh_r", "forearm_l", "forearm_r", "hand_l", "hand_r", "shin_l", "shin_r", "foot_l", "foot_r"]:
+-				var at: Vector2 = af._meet_screen(G, af.vface, bp[AnimRig.index[nm]] + af.root_off, G)
+-				var h: float = G.y + at.y - WorldTerrain.groundY(S, G.x + at.x, G.z)
++			for part in _sp_skin(bq, bp):
++				var nm: String = part[0]
++				var at: Vector2 = af._meet_screen(G, af.vface, (part[1] as Vector3) + af.root_off, G)
++				var h: float = G.y + at.y - WorldTerrain.groundY(S, G.x + at.x, G.z) - float(part[2])   # (the drawn surface under it)
+ 				if h < float(out[key][0]):
+ 					# what else was true there: where the sim has the body against the ground, the ground at its depth against the line's, the hips, the trunk's line against the ground's
+ 					var w_ground: float = WorldTerrain.groundY(S, G.x, G.z)
+@@ -6615,7 +6635,7 @@ func _sp_sent(o: Dictionary) -> Dictionary:
+ 	return out
+ 
+ 
+-## No part of a beaten body is drawn more than 2 units under the ground (the ground itself, not a water's surface) while it is sent along it, with the slide pose on or off: flat, through a bounce and on a slope, sliding and off the ground after the first touch.
++## No part of a beaten body's drawn surface (its round parts, SKIN) is more than 2 units under the ground (the ground itself, not a water's surface) while it is sent along it, with the slide pose on or off: flat, through a bounce and on a slope, sliding and off the ground after the first touch.
+ func _test_slide_deep() -> void:
+ 	for row in [["flat", {}], ["through a bounce", {"up": 500.0, "vy": -2600.0}], ["on a slope", {"slope": true}]]:
+ 		var runs: Array = []
+@@ -6694,14 +6714,14 @@ func _test_limp_still() -> void:
+ 				for i in range(AnimRig.N):
+ 					drift = maxf(drift, (now[i] + af.root_off).distance_to(first[i] + r0))
+ 			var low: float = 1.0e9
+-			for nm in ["pelvis", "spine_1", "spine_2", "neck", "head", "upper_arm_l", "upper_arm_r", "thigh_l", "thigh_r", "forearm_l", "forearm_r", "hand_l", "hand_r", "shin_l", "shin_r", "foot_l", "foot_r"]:
+-				var at: Vector2 = af._meet_screen(M, af.vface, now[AnimRig.index[nm]] + af.root_off, M)
+-				low = minf(low, M.y + at.y - WorldTerrain.groundY(S, M.x + at.x, M.z))
++			for part in _sp_skin(gq, now):
++				var at: Vector2 = af._meet_screen(M, af.vface, (part[1] as Vector3) + af.root_off, M)
++				low = minf(low, M.y + at.y - WorldTerrain.groundY(S, M.x + at.x, M.z) - float(part[2]))
+ 			lows.append(low)
+ 			drifts.append(drift)
+ 			limps.append(af._hd_limp)
+ 			viols.append(int(seen.viol))
+-		var said: String = "limp still, %s (spot %.0f): lying 60 ticks it moves %.2f units (0.1 allowed), lowest joint %.1f (with the ground step off: %.1f, moves %.2f), limp %.2f, joints past a limit %d (off: %d)" % [row[0], spot, drifts[0], lows[0], lows[1], drifts[1], limps[0], viols[0], viols[1]]
++		var said: String = "limp still, %s (spot %.0f): lying 60 ticks it moves %.2f units (0.1 allowed), lowest drawn surface %.1f (with the ground step off: %.1f, moves %.2f), limp %.2f, joints past a limit %d (off: %d)" % [row[0], spot, drifts[0], lows[0], lows[1], drifts[1], limps[0], viols[0], viols[1]]
+ 		_expect(spot >= 0.0 and float(limps[0]) > 0.9 and float(drifts[0]) <= 0.1 and float(lows[0]) >= -2.0 and int(viols[0]) <= int(viols[1]), said)
+ 		print(said)
+ 		bare = minf(bare, float(lows[1]))
