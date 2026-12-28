@@ -1,0 +1,90 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index c4b41d5ec..f41bc741e 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -164,6 +164,7 @@ var _cut_hold_until: Dictionary = {}       # why -> time: a refused cut waits th
+ var _tf_calm: bool = false               # this transformation's break is calm: no hard cut (the register refused it, or reduced flashing)
+ var _tf_w: float = 0.0                   # the hero angle's weight: 0 level, 1 the low angle (the gather eases it in, the settle cranes up)
+ var _tf_p0: float = 0.0                  # the angle the shot took over (an angle shot still easing), eased from, not jumped
++var pw_drawn: bool = true   # pile-wider's size floor counts a player as tall as they're drawn (off: never taller than straight on, as it was; pile_wider_check --old-floor)
+ var pile_wider: float = float(CamPlaces.data().get("pileWider", 0.0))   # pile-wider (docs/camera/pending/pile-wider): how much further out a Pile-On is drawn under Reduce flashing (a share; 0 off)
+ var _pw_w: float = 0.0                   # ... what of it the picture has now (log): all of it from a match's start, eased out for a beam struggle and its throw, or when the option is changed
+ var _pw_cam: Array = []                  # ... the cameras of the frame being made as they were before it, [x, y, zoom] for each half; empty when it changed nothing
+@@ -8114,7 +8115,13 @@ func _pw_widen(f: SplitFrame) -> void:
+ 		var o := Vector3(f.cam_x[i], f.cam_y[i], z)
+ 		_pw_cam.append([f.cam_x[i], f.cam_y[i], z])
+ 		var to_z: float = z * exp(-_pw_w)
+-		f.cam_z[i] = maxf(to_z, minf(z, least / lerpf(minf(_pw_small(f, i, 0, to_z), _pw_small(f, i, 1, to_z)), _pw_small(f, i, i, to_z), k)))
++		if pw_drawn:   # where the floor holds, the smaller player is drawn exactly that tall: their size there is asked again at the zoom it gives (it changes by a hundredth or two)
++			var at_z: float = to_z
++			for _n in range(3):
++				at_z = clampf(least / _pw_least(f, i, k, at_z), to_z, maxf(z, to_z))
++			f.cam_z[i] = at_z
++		else:
++			f.cam_z[i] = maxf(to_z, minf(z, least / lerpf(minf(_pw_small(f, i, 0, to_z), _pw_small(f, i, 1, to_z)), _pw_small(f, i, i, to_z), k)))
+ 		if k > 0.0 and f.cam_z[i] < z:
+ 			var b = _F[i]
+ 			var up: float = float(b.y) + CamParams.CHEST
+@@ -8124,8 +8131,16 @@ func _pw_widen(f: SplitFrame) -> void:
+ 			f.cam_y[i] = lerpf(o.y, to.y, k)
+ 
+ 
++## The size of the player the floor counts, of those below: the smaller of the two in the one view (one who is out isn't counted), a half's own in a split.
++func _pw_least(f: SplitFrame, i: int, k: float, z: float) -> float:
++	var a: float = _pw_small(f, i, 0, z)
++	var b: float = _pw_small(f, i, 1, z)
++	var both: float = b if _F[0].out else (a if _F[1].out else minf(a, b))
++	return lerpf(both, a if i == 0 else b, k)
++
++
+ ## How tall fighter b is drawn in half i at zoom z, against his size at the focus seen straight on: less for one who stands deeper or is seen from above
+-## (1 at the most, and for one who is out).
++## and more for one who stands nearer (1 for one who is out).
+ func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
+ 	var g = _F[b]
+ 	if g.out:
+@@ -8133,7 +8148,7 @@ func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
+ 	var deep: float = float(g.z) - f.focus_z[i]
+ 	var foot: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y, deep)
+ 	var head: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y + CamParams.BODY_H, deep)
+-	return clampf((head - foot).length() / (CamParams.BODY_H * z), 0.1, 1.0)
++	return clampf((head - foot).length() / (CamParams.BODY_H * z), 0.1, 2.0 if pw_drawn else 1.0)   # (more than 1: they stand nearer, or low in a tilted picture)
+ 
+ 
+ ## ... and the frame as it would be without the share.
+diff --git a/render/camera/tests/pile_wider_check.gd b/render/camera/tests/pile_wider_check.gd
+index 01ffd9b77..11ffc3ae0 100644
+--- a/render/camera/tests/pile_wider_check.gd
++++ b/render/camera/tests/pile_wider_check.gd
+@@ -3,6 +3,7 @@ extends SceneTree
+ ## changes: only the finished picture is widened, and the camera decides by its own. Two cameras watch the same fights, one with the share and one without.
+ ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/pile_wider_check.gd -- [--share=0.05] [--old]
+ ## The share is the data's own (swing.json pileWider), or 0.2 where that is 0; --share asks for another.
++## --old-floor asks it with the size floor as it was until 28 December, never counting a player taller than straight on: the first row must fail in one fight at least (seed 3, two players, then).
+ ## --old asks the same with the share at 0: the first row of every fight must fail. It needs Orb's state. Places are where the shaders draw a body (DrawnPlace).
+ const PC = preload("res://render/camera/tests/pile_calm_check.gd")
+ const CB = preload("res://render/camera/tests/calm_brawl_check.gd")
+@@ -14,6 +15,7 @@ const HORIZON := 0.74    # on the small planet, 8 body heights up, the horizon s
+ const JOLT := 0.094      # the most the picture's pace may change in a tick, widths
+ var share := 0.2
+ var old := false
++var old_floor := false
+ var failed := 0
+ var rows := 0
+ 
+@@ -37,6 +39,7 @@ func _rig(S: SimState, w: float, reduced: bool) -> SplitRig:
+ 	r.flight_reveal = CamPlaces.piece("flightReveal")
+ 	r.flash_reduced = reduced
+ 	r.set("pile_wider", 0.0 if old else w)
++	r.set("pw_drawn", not old_floor)
+ 	r.test_human_slot = -2
+ 	r.reset(S, VW, VH)
+ 	return r
+@@ -49,6 +52,7 @@ func _init() -> void:
+ 		if a.begins_with("--share="):
+ 			share = float(a.substr(8))
+ 		old = old or a == "--old"
++		old_floor = old_floor or a == "--old-floor"
+ 	if not CamPlaces.piece("pileOnCalm"):
+ 		print("pile_wider_check: FAILED to start: it needs Orb's state (node tools/orb-state.mjs .): the calm Pile-On view is off in this data")
+ 		quit(2)
