@@ -41,6 +41,7 @@ static var chain_poses: bool = true          # RG4: World's interior contacts an
 static var wall_body: bool = true            # the body at a building: the curl, the slap, held in the wall and prying loose, the fold going through (data/anim/wall_body.json); inert without the projectile meeting (S.meetOn); --no-wall-body is the before
 static var tumble_brace: bool = false       # OFF: a skid that slows into a tumble braces too (no `land` event is sent there; the body reads f.tumbleT); --tumble-brace turns it on
 static var slide_proud: bool = false        # OFF: the proud fighter performs his slide, beat by beat by the speed he has left (data/anim/slide.json); --slide-proud turns it on
+static var slide_all: bool = false          # OFF: the performed slide on every body that slides lying down, not the Anti-hero alone; a beaten pack body plays it without the try (--slide-all; slide_proud has to be on)
 static var slide_untouched: bool = false    # OFF: a skid nobody answers: no try and no fall, the ground jolts the shoulders, hips and boots, and a hop stays low; --slide-untouched turns it on (slide_proud has to be on)
 static var slide_tumble: bool = false       # OFF: a skid that goes over partway is turned over once (--slide-tumble; slide_proud has to be on)
 static var slide_takeoff: bool = false      # OFF: a take-off from a skid: the kick-off and the leaning rise (--slide-takeoff; slide_proud has to be on)
@@ -135,6 +136,7 @@ static func slide_switches(d: Dictionary) -> void:
 	var a: PackedStringArray = OS.get_cmdline_user_args()
 	slide_proud = slide_proud or a.has("--slide-proud") or (bool(d.get("enabled", false)) and not a.has("--no-slide-proud"))
 	tumble_brace = tumble_brace or a.has("--tumble-brace") or (bool(d.get("tumbleBrace", false)) and not a.has("--no-tumble-brace"))
+	slide_all = slide_all or a.has("--slide-all") or (bool(d.get("all", false)) and not a.has("--no-slide-all"))
 	slide_untouched = slide_untouched or a.has("--slide-untouched") or (bool(d.get("untouched", false)) and not a.has("--no-slide-untouched"))
 	slide_ladder = slide_ladder or a.has("--slide-ladder") or (bool(d.get("ladder", false)) and not a.has("--no-slide-ladder"))
 	slide_tumble = slide_tumble or a.has("--slide-tumble") or (bool(d.get("tumble", false)) and not a.has("--no-slide-tumble"))

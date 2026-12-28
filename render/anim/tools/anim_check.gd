@@ -6490,6 +6490,20 @@ func _sp_drawn(a: AnimFighter, f) -> Array:
 	return out
 
 
+## Every body that slides lying down (slide_all): the Protagonist performs it too, and with the switch off does not (the control); too slow at its touch to get up in, it braces with no try; a beaten pack body lies
+## flat and then sprawls, with no try and no brace.
+func _test_slide_all() -> void:
+	var fast: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -3000.0})
+	var off: Dictionary = _sp_run({"on": true, "all": false, "who": 0, "vx": -3000.0})
+	var slow: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -1900.0})
+	var beat: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -3000.0, "hd_phase": 6})
+	var said: String = "slide, every body: fast %s; switch off %s; slow %s; beaten %s" % [str(fast.beats), str(off.beats), str(slow.beats), str(beat.beats)]
+	_expect("flat" in fast.beats and "stand" in fast.beats and "claw" in fast.beats and off.beats.is_empty(), said)
+	_expect("flat" in slow.beats and "claw" in slow.beats and not ("stand" in slow.beats), said)
+	_expect("flat" in beat.beats and not ("stand" in beat.beats) and not ("claw" in beat.beats) and not ("stop" in beat.beats), said)
+	print(said)
+
+
 func _sp_run(o: Dictionary) -> Dictionary:
 	# the skid's own ground, whatever the trial switches say: one clean slide (on the plain ground a skid hops its own furrow, as sim/core/tools/skid_check.gd notes)
 	var trench_was: bool = WorldTrench.on()
@@ -6522,8 +6536,15 @@ func _sp_run(o: Dictionary) -> Dictionary:
 	RenderAnim.slide_takeoff = o.has("off") and not bool(o.get("dead", false))
 	var was_rungs: bool = RenderAnim.slide_rungs
 	RenderAnim.slide_rungs = bool(o.get("rungs", false))
+	var all_was: bool = RenderAnim.slide_all
+	RenderAnim.slide_all = bool(o.get("all", false))
 	var who: int = int(o.get("who", 1))
 	var f = S.fighters[who]
+	var hd_was = f.hd
+	if o.has("hd_phase"):   # staged as a pack body in that phase (6: beaten)
+		f.hd = SimState.HordeBody.new()
+		f.hd.kind = 1
+		f.hd.phase = int(o.hd_phase)
 	if S.staminaOn and f.stm == null:   # the match was made without the meter the sim reads once the prices are on
 		f.stm = SimFlee.newMeter()
 	var x0: float = 0.0
@@ -6708,6 +6729,8 @@ func _sp_run(o: Dictionary) -> Dictionary:
 	RenderAnim.slide_tumble = was_over
 	RenderAnim.slide_takeoff = was_off
 	RenderAnim.slide_rungs = was_rungs
+	RenderAnim.slide_all = all_was
+	f.hd = hd_was
 	return res
 
 
@@ -13330,6 +13353,7 @@ const SECTIONS := [
 	"_test_held_x_pile",
 	"_test_off_feet_no_reel",
 	"_test_wall_body",
+	"_test_slide_all",
 	"_test_slide_proud",
 	"_test_slide_tumble",
 	"_test_slide_takeoff",
@@ -13375,7 +13399,7 @@ const SECTIONS := [
 ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
 ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
 const SETS := {
-	"sp": ["_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
+	"sp": ["_test_slide_all", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
 	"tow": ["_test_tow"],
 	"heldx": ["_test_held_x_pile"],
 	"offfeet": ["_test_off_feet_no_reel"],

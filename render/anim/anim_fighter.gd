@@ -2770,13 +2770,16 @@ func _wb_turn(turn: float) -> void:
 ## crest of the ground under his leading heel. Only the pose differs: how far and how fast he slides, and when control returns, stay the sim's. Reads, never writes.
 func _slide_layer(S: SimState, f, dt: float) -> void:
 	var C: Dictionary = AnimData.slide
-	if C.is_empty() or not RenderAnim.slide_proud or not (C.who as Array).has(String(f.id)):
+	if C.is_empty() or not RenderAnim.slide_proud or not (RenderAnim.slide_all or (C.who as Array).has(String(f.id))):
 		_sp_beat = ""
 		_sp_was = false
 		_sp_w = 0.0
 		return
 	var m: float = -1.0 if vface < 0.0 else 1.0
-	var sliding: bool = f.state == "launched" and f.slide > 0.0 and not f.slideFeet and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
+	# every body (slide_all): a beaten pack body, or a downed seat, is limp, and still slides as one: over the limp pose, with no try to stand and no brace
+	var beaten: bool = RenderAnim.slide_all and f.hd != null and int(f.hd.phase) in [6, 7]
+	var limp: float = 0.0 if beaten else _hd_limp
+	var sliding: bool = f.state == "launched" and f.slide > 0.0 and not f.slideFeet and f.embedT <= 0 and limp <= 0.001 and S.game.ko == null
 	var sk: Variant = skd_stage if not skd_stage.is_empty() else f.get("skd")   # the skid's ways out (Simulation's state, never written here)
 	var lad: bool = RenderAnim.slide_ladder and sk != null and not bool(sk.get("no"))
 	var open: bool = lad and bool(sk.get("open"))   # a let-go would get him up
@@ -2837,8 +2840,8 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	_sp_gap = 0.0 if sliding else _sp_gap + dt * 60.0
 	if f.state != "launched":
 		_sp_touch = 0.0
-	var air: bool = not sliding and f.state == "launched" and _sp_gap <= float(C.air_beat_ticks if un else C.gap_ticks) and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
-	var lying: bool = f.state == "down" and f.embedT <= 0 and _hd_limp <= 0.001 and S.game.ko == null
+	var air: bool = not sliding and f.state == "launched" and _sp_gap <= float(C.air_beat_ticks if un else C.gap_ticks) and f.embedT <= 0 and limp <= 0.001 and S.game.ko == null
+	var lying: bool = f.state == "down" and f.embedT <= 0 and limp <= 0.001 and S.game.ko == null and not beaten   # (stopped, a beaten body goes back to lying limp)
 	_sp_was = sliding or (_sp_was and (air or lying))
 	var hold: bool = _sp_beat != "" and (sliding or air or lying)
 	var high: float = float(f.y) - WorldWater.floorAt(S, f.x, f.z)
@@ -2861,10 +2864,15 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 			fallen = "stand" if gone < int(C.fall_up) else ("pitch" if gone < int(C.fall_over) else "sprawl")
 		match _sp_beat:
 			"flat":   # the first hop is where he twists round to get his boots under him
-				if lad:   # hands down on the way to the knee, one movement, the tick he could get up
+				# (every body) the slide itself says whether there is a try: a beaten body never tries, and one too slow at its touch to get up in goes from flat to the brace
+				var no_try: bool = RenderAnim.slide_all and _sp_v0 < float(C.try_above)
+				if beaten:
+					if on and float(f.slide) < float(C.claw_below) and _sp_gt >= float(C.flat_ticks):
+						next = "sprawl"
+				elif lad:   # hands down on the way to the knee, one movement, the tick he could get up
 					if open and sliding and fall_t <= 0:
 						next = "claw"
-				elif un:   # nothing is tried: he ploughs until the speed lets the brace work
+				elif un or no_try:   # nothing is tried: he ploughs until the speed lets the brace work
 					if on and float(f.slide) < float(C.claw_below) and _sp_gt >= float(C.flat_ticks):
 						next = "claw"
 				elif (not grounded and seen) or (on and ploughing < float(C.turn_at) and _sp_gt >= float(C.flat_ticks)):
@@ -2887,7 +2895,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 				if on and (slowed or age >= float(C.pitch_ticks)):
 					next = "claw" if float(f.slide) < float(C.claw_below) else "sprawl"
 			"sprawl":
-				if on and (seen or not was_on) and float(f.slide) < float(C.claw_below):
+				if on and (seen or not was_on) and float(f.slide) < float(C.claw_below) and not beaten:
 					next = "claw"
 			"claw" when lad and not open and sliding and stop_t <= 0:   # back down: the offer is gone
 				next = "flat"
@@ -2928,7 +2936,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 			_sp_u = 0.0
 			_sp_gt = 0.0
 	_sp_tk = S.tick
-	var swing: bool = _sp_beat == "claw" and (_sp_prev in ["pitch", "sprawl"] or (un and _sp_prev == "flat"))   # the legs come right round, from thrown past him to dug out ahead: twice the time, and over the ground, not through it
+	var swing: bool = _sp_beat == "claw" and (_sp_prev in ["pitch", "sprawl"] or ((un or RenderAnim.slide_all) and _sp_prev == "flat"))   # the legs come right round, from thrown past him to dug out ahead: twice the time, and over the ground, not through it
 	var through: bool = lad and ((_sp_prev == "flat" and _sp_beat == "claw") or (_sp_prev == "claw" and _sp_beat == "flat"))   # to the knee and back, on the ladder's own times
 	var span: float = float(C.swing_ticks if swing else C.blend_ticks)
 	if through:

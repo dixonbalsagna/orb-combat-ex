@@ -1023,6 +1023,15 @@
       "path": ["brawl", "chargeClose", "lastStep"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "slide_every_body",
+      "what": "every body that slides lying down is drawn sliding, both fighters and every enemy: flat, then the brace or the try to stand; a beaten enemy lies flat and sprawls",
+      "owner": "Animation (docs/animation/pending/slide-every-body/)",
+      "file": "data/anim/slide.json",
+      "path": ["all"],
+      "from": false,
+      "to": true
     }
   ]
 }

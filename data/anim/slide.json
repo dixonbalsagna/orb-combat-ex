@@ -3,6 +3,8 @@
   "_note": "The performed slide, docs/animation/slide-performance.md. Beats move on by the share of the starting speed left (turn_at and stand_at: of the first touch's speed, so the body lies low in the cut while it ploughs); a crest under the leading heel makes the failed try.",
   "who": ["RIVAL"],
   "enabled": false,
+  "all": false,
+  "try_above": 2200,
   "tumbleBrace": false,
   "weight": 0.92,
   "short_below": 1400,

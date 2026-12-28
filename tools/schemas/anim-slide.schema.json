@@ -38,6 +38,8 @@
     "fall_up": { "type": "integer", "minimum": 1 },
     "fall_over": { "type": "integer", "minimum": 1 },
     "untouched": { "type": "boolean" },
+    "all": { "type": "boolean" },
+    "try_above": { "type": "number", "minimum": 0 },
     "ground": {
       "type": "object",
       "required": ["station", "ahead", "from_ticks", "kick", "catch", "full", "small", "ticks", "ripple_ticks", "kick_lift", "lift", "deg", "grain", "grain_from", "grain_full", "grain_cell", "roll_deg", "roll_ticks", "big", "drift"],
