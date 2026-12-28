@@ -1,0 +1,357 @@
+diff --git a/sim/core/bodyhit.gd b/sim/core/bodyhit.gd
+index 12e3bc8..71a0dbe 100644
+--- a/sim/core/bodyhit.gd
++++ b/sim/core/bodyhit.gd
+@@ -20,6 +20,7 @@ static var _reach: float = TOUCH   # the data's numbers, read once
+ static var _most: float = MOST
+ static var _least: float = 0.0     # the lowest of the data's least speeds: the director holds the one that applies
+ static var _bounce: float = BOUNCE
++static var sentWeight: float = 0.0   # scratch (dbg_bowl): what a finished body weighs when it hits another, 0 as the data says
+ static var blind: int = 0          # tests only (body_contact_check --negative-control): 1, no swept test, only where the bodies end the tick
+ static var leastTest: float = 0.0  # tests only (body_contact_check): a least speed to keep, as a send toward a promised building gives
+ 
+@@ -88,6 +89,8 @@ static func velocity(f) -> PackedFloat64Array:
+ static func weightOf(f) -> float:
+ 	var w: Dictionary = _d.get("weight", {})
+ 	if f.hd != null and f.hd.kind != 0:
++		if sentWeight > 0.0 and f.hd.phase == 6:
++			return maxf(sentWeight, float(w.get(SimHorde.KINDS[f.hd.kind], 1.0)))
+ 		return float(w.get(SimHorde.KINDS[f.hd.kind], 1.0))
+ 	return float(w.get("fighter", 1.0))
+ 
+diff --git a/sim/core/meet.gd b/sim/core/meet.gd
+index 8cf7491..4663be5 100644
+--- a/sim/core/meet.gd
++++ b/sim/core/meet.gd
+@@ -22,6 +22,7 @@ static var _d = null
+ static var _hash: String = ""
+ static var _errors: Array = []
+ static var _on: bool = false
++static var sentMass: float = 0.0   # scratch (dbg_bowl3): how many times heavier a finished body counts against a house, 0 as it is
+ static var blind: int = 0   # tests only (meet_check --negative-control): 1, every building unbreakable (no through, no embed)
+ 
+ 
+@@ -108,6 +109,8 @@ static func decide(S: SimState, f, b, y: float, vi: float, vp: float, by) -> Dic
+ 	var sp: float = sqrt(vi * vi + vp * vp)
+ 	var u: float = maxf(SimPower.speedUnit, 1.0)
+ 	var E: float = (sp / u) * (sp / u)
++	if sentMass > 0.0 and isPack(f) and f.hd.phase == 6 and WorldBrunt.strengthClass(b) == 0:
++		E *= sentMass
+ 	var s: float = INF if blind == 1 else maxf(WorldBrunt.strength(S, b, y) - b.taken, 1.0e-9)   # the mass to beat there, less what the building has already absorbed (rulings section 2: it keeps what it takes)
+ 	var along: float = num("along", 0.7)
+ 	var reb: float = byKind("rebound", f, 0.4)
+diff --git b/sim/director/tools/dbg_bowl3.gd b/sim/director/tools/dbg_bowl3.gd
+new file mode 100644
+index 0000000..0a9c27a
+--- /dev/null
++++ b/sim/director/tools/dbg_bowl3.gd
+@@ -0,0 +1,267 @@
++extends SceneTree
++## Scratch, never to land. The third cut of dbg_bowl: the same matches, the same sliding finishes, each flown again from its saved blow with the plan's own limit
++## (horde.json line.slide.sets.near.withinBh: where a body stops, from the striker) at 15, 18, 20 and none, and with a finished body that counts 3 or 4 times
++## heavier against bodies (SimBodyHit.sentWeight) or against bodies and houses (SimMeet.sentMass). It prints the length the plan asked for beside the length told,
++## and the speed across and down as the body touches.
++##   godot --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- [--planets=4,5,7,9] [--sizes=big] [--seeds=1017191,2210477] [--ticks=5400] [--pads=1,2]
++
++const BH: float = 75.0
++const HABITS: Array = ["rest", "toward", "aims"]
++# name, body hits, houses beside the way, a finished body's weight against bodies, against houses (0: as it is), the limit from the striker (0: none)
++const TRIES: Array = [["as it is", true, true, 0.0, 0.0, 15.0], ["empty way", false, false, 0.0, 0.0, 15.0], ["empty way, no limit", false, false, 0.0, 0.0, 0.0], ["no limit", true, true, 0.0, 0.0, 0.0],
++		["18", true, true, 0.0, 0.0, 18.0], ["20", true, true, 0.0, 0.0, 20.0], ["empty way, 20", false, false, 0.0, 0.0, 20.0], ["20, bodies 3", true, true, 3.0, 0.0, 20.0], ["20, both 3", true, true, 3.0, 3.0, 20.0],
++		["20, both 4", true, true, 4.0, 4.0, 20.0], ["18, both 3", true, true, 3.0, 3.0, 18.0], ["15, both 3", true, true, 3.0, 3.0, 15.0]]
++
++var _reach: float = 0.0
++var rows: Array = []      # one a finish that slides: {try: result}
++var other: Dictionary = {}   # finishes that don't slide, by way
++var wrong: int = 0        # a moment that didn't come back as it was
++
++
++func _init() -> void:
++	var arg: Dictionary = {"planets": "4,5,7,9", "sizes": "big", "seeds": "1017191,2210477", "ticks": "5400", "pads": "1,2"}
++	for a in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = a.trim_prefix("--").split("=")
++		if kv.size() == 2 and arg.has(kv[0]):
++			arg[kv[0]] = kv[1]
++	DirFinish.force = 1
++	DirHorde.setChargeForce(1)
++	DirBeamMove.setStrikeForce(1)
++	DirInterrupt.data().target.enabled = true
++	var c: Dictionary = DirFinish.cfg().line.slide
++	c.enabled = true
++	c.set = "near"
++	_reach = float(WorldBrunt.cfg().reachBH)
++	print("W| %s; the slide on, set near; bounce %s, weights %s; reach %s bh" % [str(arg), str(DirBodyHits.data().bounce), str(DirBodyHits.data().weight), str(_reach)])
++	for pads in String(arg.pads).split(","):
++		for p in String(arg.planets).split(","):
++			for size in String(arg.sizes).split(","):
++				for sd in String(arg.seeds).split(","):
++					_match(int(sd), int(p), size, int(pads) == 1, int(arg.ticks))
++	_sum("in all", rows)
++	for q in [["under 1 bh up", func(r): return r.up < 1.0], ["1 to 3 up", func(r): return r.up >= 1.0 and r.up < 3.0], ["3 to 5 up", func(r): return r.up >= 3.0 and r.up < 5.0], ["over 5 up", func(r): return r.up >= 5.0],
++			["one pad", func(r): return r.alone], ["two pads", func(r): return not r.alone], ["a tap", func(r): return r.row <= 1], ["held", func(r): return r.row >= 2],
++			["hit a body as it is", func(r): return not r.res["as it is"].hits.is_empty()], ["a house in the way as it is", func(r): return r.res["as it is"].houses > 0]]:
++		_sum(q[0], rows.filter(q[1]))
++	print("W| finishes that don't slide, by way: %s" % str(other))
++	print("%s W| the saved moment came back as it was every time but %d" % ["  ok  " if wrong == 0 and not rows.is_empty() else "  FAIL", wrong])
++	quit(0 if wrong == 0 and not rows.is_empty() else 1)
++
++
++func _match(sd: int, planet: int, size: String, alone: bool, ticks: int) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, sd, {"p1": false, "p2": alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "planet": planet, "planetSize": size})
++	if not S.bodyHitOn or not S.meetOn:
++		print("W| body hits %s, the meeting %s: this isn't Orb's state" % [S.bodyHitOn, S.meetOn])
++	var pad: Array = []
++	for _s in range(2):
++		pad.append({"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0, "fin": []})
++	var n0: int = rows.size()
++	for t in range(ticks):
++		if S.horde.over != 0:
++			break
++		var ins: Array = []
++		for s in range(2):
++			var P = S.fighters[s]
++			if P.out:
++				ins.append(null)
++				continue
++			ins.append(_pad(S, s, pad[s], t))
++			P.hp = P.maxhp
++			P.ki = maxf(P.ki, 60.0)
++		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		var fins: Array = []
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_finish":
++				if float(e.amount) > 0.0:
++					fins.append([int(e.actor), int(e.attacker), int(e.stage), float(e.amount), String(e.text), float(e.face)])
++				else:
++					other[String(e.text)] = int(other.get(String(e.text), 0)) + 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for f in fins:
++			_try(S, f, sd, planet, size, alone)
++	print("W| planet %d %s, seed %d, %s: %d slides, %d enemies beaten, wave %d" % [planet, size, sd, "one pad" if alone else "two pads", rows.size() - n0, S.horde.felled, S.horde.wave])
++	SimCore.dispose(S)
++
++
++func _try(S: SimState, f: Array, sd: int, planet: int, size: String, alone: bool) -> void:
++	var snap = NetSnapshot.take(S)
++	var was: String = str(SimHash.stateHash(S))
++	var M = S.fighters[f[0]]
++	var r: Dictionary = {"alone": alone, "row": f[2], "told": f[3], "way": f[4], "res": {}, "up": DirFinish.height(S, M) / BH}
++	var up: float = r.up
++	var biome: String = WorldBiomes.biomeAt(M.x)
++	var at: int = S.tick
++	for q in TRIES:
++		NetSnapshot.restore(S, snap)
++		S.out.fx.clear()
++		var on: bool = S.bodyHitOn
++		S.bodyHitOn = on and q[1]
++		WorldBrunt.cfg()["reachBH"] = _reach if q[2] else 0.0
++		SimBodyHit.sentWeight = q[3]
++		SimMeet.sentMass = q[4]
++		DirFinish.cfg().line.slide.sets.near.withinBh = q[5]
++		r.res[q[0]] = _fly(S, f, q[5])
++		DirFinish.cfg().line.slide.sets.near.withinBh = 15.0
++		S.bodyHitOn = on
++		WorldBrunt.cfg()["reachBH"] = _reach
++		SimMeet.sentMass = 0.0
++		SimBodyHit.sentWeight = 0.0
++	NetSnapshot.restore(S, snap)
++	S.out.fx.clear()
++	S.out.feed.clear()
++	if str(SimHash.stateHash(S)) != was:
++		wrong += 1
++	rows.append(r)
++	var a: Dictionary = r.res["as it is"]
++	print("W| p%d %s %d t%d row %d, %.1f up, %s, gap %.1f, told %.0f: %s; body hits: %s" % [planet, size, sd, at, f[2], up, biome, a.gap, f[3], ", ".join(PackedStringArray(TRIES.map(func(q): return "%s %.1f+%.1f of %.1f" % [q[0], r.res[q[0]].near, r.res[q[0]].far, r.res[q[0]].plan]))), str(a.hits)])
++	var e: Dictionary = r.res["empty way"]
++	var n: Dictionary = r.res["empty way, no limit"]
++	print("W|   touch, across and down: with the limit %s, without %s; an empty way ends in %s, %s, %d buildings on the line" % [e.touch, n.touch, e.where, e.state, e.houses])
++
++
++# the throw flown out from its blow, nobody on the pads: how far to its first touch, how far it slides, whom it hits and how much of its speed goes each time
++func _fly(S: SimState, f: Array, within: float) -> Dictionary:
++	var body = S.fighters[f[0]]
++	var x0: float = body.x
++	var side: float = f[5]
++	var g: Dictionary = {"near": 0.0, "far": 0.0, "hits": [], "before": 0, "after": 0, "houses": 0, "broke": 0, "ended": false, "kept": [], "gap": SimWrap.sdx(S.fighters[f[1]].x, body.x) * side / BH, "touch": "none", "state": "", "where": ""}
++	var touch = null
++	var lx: float = x0
++	for t in range(300):
++		var ins: Array = []
++		for s in range(2):
++			S.fighters[s].hp = S.fighters[s].maxhp
++			ins.append(null if S.fighters[s].out else SimIntent.new())
++		var v0: float = SimDetMath.hypot(body.vx, body.vy)
++		var was: Array = [body.vx * side, body.vy]
++		var phase: Dictionary = {}
++		for q in S.fighters:
++			phase[q] = q.hd.phase if q.hd != null else -1
++		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		var k: int = S.fighters.find(body)
++		for e in S.out.fx:
++			if e.type == "body_hit" and int(e.actor) == k and k >= 0:
++				var M = S.fighters[int(e.target)]   # (its slot after the hit: a broken one may have moved)
++				var kind: String = SimHorde.KINDS[M.hd.kind] if M.hd != null and M.hd.kind != 0 else "a player"
++				var broke: bool = int(phase.get(M, -1)) != 8 and M.hd.phase == 8
++				g.hits.append("%s%s, tick %d, %s: %.0f to %.0f" % [kind, " broken" if broke else "", t, "in the air" if touch == null else "sliding", v0, SimDetMath.hypot(body.vx, body.vy)])
++				g.kept.append([kind, SimDetMath.hypot(body.vx, body.vy) / maxf(1.0, v0)])
++				g["before" if touch == null else "after"] += 1
++				g.broke += 1 if broke else 0
++			elif e.type == "building_hit" and int(e.actor) == k and k >= 0:
++				g.houses += 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if body.out or not DirFinish.sent(body):
++			g.ended = true
++			break
++		lx = body.x
++		g.state = body.state
++		if touch == null and body.jContacts > 0 and body.state == "launched":
++			touch = body.slideX0
++			g.touch = "%.0f and %.0f, then %.0f and %.0f" % [was[0], was[1], body.vx * side, body.vy]
++	g.near = SimWrap.sdx(x0, lx if touch == null else touch) * side / BH
++	g.far = SimWrap.sdx(touch, lx) * side / BH if touch != null else 0.0
++	g.where = WorldBiomes.biomeAt(lx) + (", water" if WorldTerrain.seaAt(S, lx) else "")
++	g.stood = g.gap + g.near + g.far
++	g.plan = float(f[3]) if within <= 0.0 else clampf(within - g.gap - g.near, 1.0, float(f[3]))   # (as slidePlan asks for it)
++	return g
++
++
++func _sum(what: String, l: Array) -> void:
++	if l.is_empty():
++		print("W| == %s: none" % what)
++		return
++	var n: int = l.size()
++	var before: int = l.filter(func(r): return r.res["as it is"].before > 0).size()
++	var after: int = l.filter(func(r): return r.res["as it is"].before == 0 and r.res["as it is"].after > 0).size()
++	var house: int = l.filter(func(r): return r.res["as it is"].houses > 0).size()
++	print("W| == %s: %d slides; %d hit a body before they were down, %d more only as they slid, %d met a house" % [what, n, before, after, house])
++	for q in TRIES:
++		var far: Array = l.map(func(r): return float(r.res[q[0]].far))
++		var share: Array = l.map(func(r): return float(r.res[q[0]].far) / maxf(0.1, float(r.told)))
++		var plan: Array = l.map(func(r): return float(r.res[q[0]].far) / maxf(0.1, float(r.res[q[0]].plan)))
++		var stood: Array = l.map(func(r): return float(r.res[q[0]].stood))
++		plan.sort()
++		stood.sort()
++		far.sort()
++		share.sort()
++		var hits: int = 0
++		var broke: int = 0
++		var kept: Dictionary = {}
++		for r in l:
++			hits += r.res[q[0]].hits.size()
++			broke += r.res[q[0]].broke
++			if not r.res[q[0]].kept.is_empty():
++				var first: Array = r.res[q[0]].kept[0]
++				kept[first[0]] = kept.get(first[0], []) + [first[1]]
++		for w in kept:
++			kept[w].sort()
++			kept[w] = "%d, middle %.2f, least %.2f" % [kept[w].size(), kept[w][kept[w].size() / 2], kept[w][0]]
++		print("W|    %-20s slid, bh: a quarter under %.1f, middle %.1f, a quarter over %.1f, most %.1f; of the length told: middle %.2f; under half of it %d in 100; 7 bh or more %d in 100; of the length planned: middle %.2f; stops from the striker: middle %.1f, one in ten past %.1f, most %.1f; bodies hit %d, broken %d; speed kept at its first hit: %s" % [q[0] + ":",
++				far[n / 4], far[n / 2], far[n * 3 / 4], far[-1], share[n / 2], roundi(100.0 * share.filter(func(v): return v < 0.5).size() / float(n)), roundi(100.0 * far.filter(func(v): return v >= 7.0).size() / float(n)), plan[n / 2], stood[n / 2], stood[n * 9 / 10], stood[-1], hits, broke, str(kept)])
++
++
++## A pad: it flies at its target, taps X and Y until the body breaks, carries it `want` blows, then B with its habit's stick (held for a level
++## now and then). The habit changes with each body.
++func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[s]
++	if A.out or A.hd.phase == 7:
++		return i
++	var k: int = S.horde.mark[s]
++	var M = S.fighters[k]
++	if M.out or M.hd.kind == 0:
++		return i
++	var dx: float = SimWrap.sdx(A.x, M.x)
++	var dy: float = M.y - A.y
++	var d: float = SimDetMath.hypot(dx, dy)
++	if p.hold > 0:   # a held B
++		p.hold -= 1
++		i.sigHeld = p.hold > 0
++		if p.said == "toward":
++			p.stick.x = 1.0 if dx >= 0.0 else -1.0   # it stays toward the enemy, whichever side they're on by now
++		i.mx = p.stick.x
++		i.my = p.stick.y
++		return i
++	if d > 2.0 * BH:
++		i.mx = clampf(dx / maxf(d, 1.0), -1.0, 1.0)
++		i.my = clampf(dy / maxf(d, 1.0), -1.0, 1.0)
++	if A.hd.at != 0 or t % 7 != s:
++		return i
++	if not DirHorde.broken(M):
++		p.n = 0
++		if d < 4.0 * BH:
++			i.light = (t / 7) % 3 != 0
++			i.heavy = not i.light
++		return i
++	if p.last != k * 100000 + S.horde.felled:
++		p.last = k * 100000 + S.horde.felled
++		p.n = 0
++		var q: float = SimRng.keyed(int(S.game.seed), "pad", t * 2 + s)
++		p.want = int(q * 4.0)
++		p.habit = HABITS[int(q * 977.0) % 3]
++	if not DirHorde.jugOk(M) or d > 4.0 * BH:
++		return i
++	if p.n < p.want and not DirHorde._onGround(M):
++		p.n += 1
++		i.light = true
++		return i
++	var fw: float = 1.0 if dx >= 0.0 else -1.0
++	match String(p.habit):
++		"toward":
++			p.stick = Vector2(fw, 0.0)
++		"aims":
++			p.stick = [Vector2(0.0, 1.0), Vector2(fw, 1.0), Vector2(fw, -1.0), Vector2(0.0, -1.0), Vector2(fw, 0.0)][(t / 7) % 5]
++		_:
++			p.stick = Vector2.ZERO
++	p.said = p.habit   # (the habit at the press: the partner's kill can change the next one while this blow still flies)
++	i.sig = true
++	i.sigHeld = true
++	p.hold = [2, 2, 14, 32][(t / 35) % 4]
++	p.fin = [S.tick + 1, d, p.hold]   # (the step that reads it moves the tick on first)
++	i.mx = p.stick.x
++	i.my = p.stick.y
++	return i
+diff --git b/sim/director/tools/dbg_high.gd b/sim/director/tools/dbg_high.gd
+new file mode 100644
+index 0000000..08d7b84
+--- /dev/null
++++ b/sim/director/tools/dbg_high.gd
+@@ -0,0 +1,36 @@
++extends "res://sim/director/tools/finish_check.gd"
++## Scratch, never to land. The same finish at one flat open place from 0, 2, 4 and 6 bh up, a tap and a full charge, with the plan's limit from the striker (horde.json
++## line.slide.sets.near.withinBh) at 15, 20 and none: does the body lose its speed as it lands, or was the slide planned short?
++##   godot --headless --path . --script res://sim/director/tools/dbg_high.gd -- --only=waits
++
++
++func _waits() -> void:
++	var c: Dictionary = DirFinish.cfg().line.slide
++	var had: Array = [c.enabled, c.set, c.sets.near.withinBh]
++	c.enabled = true
++	c.set = "near"
++	var soil: float = _soilX(_scene(0.0, 3.0))
++	var got: int = 0
++	for lim in [15.0, 20.0, 0.0]:
++		c.sets.near.withinBh = lim
++		for row in [1, 3]:
++			for h in [0.0, 2.0, 4.0, 6.0]:
++				var g: Dictionary = {"was": [0.0, 0.0], "in": []}
++				var r: Dictionary = _slid(soil, h, row, 1.0, 2.0, Callable(), func(_S, body) -> void:
++					if body == null or body.out:
++						return
++					if (g["in"] as Array).is_empty() and body.state == "launched" and body.jContacts > 0:
++						g["in"] = [g.was[0], g.was[1], body.vx, body.vy]
++					g.was = [body.vx, body.vy])
++				var what: String = "HI limit %s, %s, from %.0f up: %s, the line %.0f degrees" % ["none" if lim == 0.0 else "%.0f" % lim, "a tap" if row == 1 else "level 3", h, r.way, r.deg]
++				if not r.has("touch") or (g["in"] as Array).is_empty():
++					print(what + "; no slide, told %.1f" % r.told[2])
++					continue
++				got += 1
++				var gap: float = float(r.stood) - float(r.near) - float(r.far)
++				print(what + "; touches %.1f ahead at %.0f across and %.0f down, goes on at %.0f and %.0f; told %.0f, planned %.1f, slid %.1f; stops %.1f from the striker" % [r.near, g["in"][0], g["in"][1], g["in"][2], g["in"][3], r.told[2],
++						float(r.told[2]) if lim == 0.0 else clampf(lim - gap - float(r.near), 1.0, float(r.told[2])), r.far, r.stood])
++	c.enabled = had[0]
++	c.set = had[1]
++	c.sets.near.withinBh = had[2]
++	_ok(got >= 12, "the same throw from four heights: %d of 24 slid" % got)
