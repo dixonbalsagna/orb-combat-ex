@@ -1,0 +1,906 @@
+diff --git a/ui/tools/pad_pages_dump.gd b/ui/tools/pad_pages_dump.gd
+new file mode 100644
+index 000000000..f7b65e510
+--- /dev/null
++++ b/ui/tools/pad_pages_dump.gd
+@@ -0,0 +1,900 @@
++extends SceneTree
++## Prints what every help and menu page SAYS with a controller as the last thing used, as plain text, one block per page state, so a second reader can look for pages that still name a keyboard key.
++##   godot --headless --path . --script res://ui/tools/pad_pages_dump.gd
++## Every line is the one UiText drew (UiText.tracing). Button marks are tagged by a patch made IN MEMORY to UiGlyphs.draw_spec (no file is edited): [KEY Enter] is a key cap,
++## [BTN A] / [BTN diamond south] / [PAD LT] / [STICK R] / [DPAD up] are pad marks. Text boxes (the report screen's) are read from the controls and tagged [TEXTBOX].
++## Two states: "main" (the data as it is) and "orb" (tools/trial-switches.json and the LAN rows turned on in memory). Everything goes to stdout, each page as soon as it is done, under
++## "=== page | size | family" (page is state/name); it writes nothing outside user://. A page that reads exactly as one already printed says so instead of repeating it.
++## Needs the class list (an import) as any --script run does.
++
++const SIZE := Vector2i(1280, 720)
++const PREFS := "user://pad_pages_prefs.json"
++const PADS := {"xbox": "XInput Gamepad", "ps": "PS5 Controller"}
++const BOOT := "pad pressed only (real InputEventJoypadButton through Input.parse_input_event); no seat was given a device, as before a match"
++const SEAT := "pad pressed (real InputEventJoypadButton through Input.parse_input_event); seat 1 set BY HAND to the pad (set_device and set_slot_layout, as render/core/main.gd does in a match)"
++
++
++class _Errors extends Logger:
++	var list: PackedStringArray = []
++	func _log_error(function: String, file: String, line: int, code: String, rationale: String, _editor_notify: bool, _error_type: int, _bt: Array[ScriptBacktrace]) -> void:
++		list.append("%s:%d in %s: %s %s" % [file, line, function, code, rationale])
++
++
++class _Link extends RefCounted:
++	func host(_cfg: Dictionary) -> void: pass
++	func find() -> void: pass
++	func join(_code: String) -> bool: return true
++	func accept_warning() -> void: pass
++	func cancel() -> void: pass
++	func play_again() -> void: pass
++	func leave() -> void: pass
++	func save_report() -> String: return "report.json"
++	func local_slot() -> int: return 0
++	func set_fighter(_f: String) -> void: pass
++
++
++var errors := _Errors.new()
++var hud: UiHud = null
++var state := "main"
++var family := "xbox"
++var size_step := 1.0
++var printed := 0
++var seen_bodies := {}
++var empties: PackedStringArray = []
++var trial_on: PackedStringArray = []
++var last_beat := 0
++var errors_at := 0
++
++
++func _initialize() -> void:
++	last_beat = Time.get_ticks_msec()
++	OS.add_logger(errors)
++	_patch("res://ui/core/ui_text.gd",
++		"\tdefer = false\n\tfor q in _queue:\n\t\tdraw(ci, q[0], q[1], q[2], q[3], q[4], q[5])\n\t_queue.clear()",
++		"\tdefer = false\n\tvar was_tracing := tracing\n\ttracing = false\n\tfor q in _queue:\n\t\tdraw(ci, q[0], q[1], q[2], q[3], q[4], q[5])\n\t_queue.clear()\n\ttracing = was_tracing")
++	_patch("res://ui/widgets/ui_glyphs.gd",
++		"\tvar w: float = width_spec(sp, h)\n\tvar cy: float = at.y\n",
++		"\tvar w: float = width_spec(sp, h)\n\tvar cy: float = at.y\n\tif UiText.tracing:\n\t\tUiText.trace.append(\"\\u0001%s|%s|%s|%s|%s\" % [str(sp.get(\"kind\", \"\")), str(sp.get(\"label\", \"\")), str(sp.get(\"pos\", sp.get(\"dir\", \"\"))), \"1\" if bool(sp.get(\"letter\", false)) else \"\", str(sp.get(\"side\", \"\"))])\n")
++	_run.call_deferred()
++
++
++## A patch in memory. It is never fatal: if it does not take, the script is put back as it was and the pages print without the [KEY]/[BTN] tags.
++func _patch(path: String, from: String, to: String) -> void:
++	var sc: GDScript = load(path)
++	var kept: String = sc.source_code
++	var src: String = kept.replace("\r\n", "\n")
++	if not src.contains(from):
++		print("PATCH FAILED (text not found, tags or de-doubling missing): ", path)
++		return
++	sc.source_code = src.replace(from, to)
++	var err: int = sc.reload(true)
++	if err != OK:
++		sc.source_code = kept
++		sc.reload(true)
++		print("PATCH FAILED (reload %d, tags or de-doubling missing): %s" % [err, path])
++
++
++func _process(_delta: float) -> bool:
++	if last_beat > 0 and Time.get_ticks_msec() - last_beat > 180000:
++		print("STALLED: no page for 180 s. errors:\n", "\n".join(errors.list))
++		quit(3)
++	return false
++
++
++# --- the engine's own roads ----------------------------------------------------------------------------------------------------------------------------------------
++
++func press(button: int) -> void:
++	for down in [true, false]:
++		var e := InputEventJoypadButton.new()
++		e.button_index = button
++		e.device = 0
++		e.pressed = down
++		Input.parse_input_event(e)
++		Input.flush_buffered_events()
++
++
++func tick(n: int = 2) -> void:
++	for i in range(n):
++		hud.advance(1.0 / 30.0)
++
++
++func frames(n: int = 1) -> void:
++	for i in range(n):
++		await process_frame
++
++
++# --- capture -------------------------------------------------------------------------------------------------------------------------------------------------------
++
++## The lines on screen now. `only`: painter names to keep (empty: every layer).
++func cap(only: Array = []) -> PackedStringArray:
++	last_beat = Time.get_ticks_msec()
++	tick(1)
++	await process_frame
++	UiText.trace = []
++	UiText.tracing = true
++	hud.advance(1.0 / 60.0)
++	await process_frame
++	UiText.tracing = false
++	var raw: Array = UiText.trace.duplicate()
++	UiText.trace = []
++	var out := PackedStringArray()
++	var layer := ""
++	var said := ""
++	var i := 0
++	var quiet: bool = UiData.feature("legend_quiet")
++	while i < raw.size():
++		var t: String = str(raw[i])
++		i += 1
++		if t.begins_with("\u0002"):
++			layer = t.substr(1)
++			continue
++		var line := t
++		if t.begins_with("\u0001"):
++			var p: PackedStringArray = t.substr(1).split("|")
++			var kind: String = p[0]
++			var label: String = p[1]
++			var eat := ""
++			match kind:
++				"key":
++					line = "[KEY %s]" % label
++					eat = label
++				"pad":
++					line = "[PAD %s]" % label
++					eat = label
++				"plus":
++					line = "[+]"
++					eat = "+"
++				"face":
++					if p[3] == "1":
++						line = "[BTN %s]" % label
++						eat = label
++					elif quiet:
++						line = "[BTN diamond %s]" % p[2]
++					else:
++						line = "[BTN diamond %s, letter %s]" % [p[2], label]
++						eat = label
++				"dpad":
++					line = "[DPAD %s]" % p[2]
++				"stick":
++					line = "[STICK %s]" % p[4]
++					eat = p[4]
++				_:
++					line = "[MARK %s %s]" % [kind, label]
++			if eat != "" and i < raw.size() and str(raw[i]) == eat:
++				i += 1
++		if not only.is_empty() and not only.has(layer):
++			continue
++		if line.strip_edges() == "":
++			continue
++		if layer != said:
++			said = layer
++			out.append("-- %s --" % layer.trim_prefix("_paint_"))
++		out.append(line)
++	for b in hud.find_children("*", "TextEdit", true, false):
++		var te: TextEdit = b
++		if te.is_visible_in_tree() and (only.is_empty() or only.has("_paint_fb")):
++			if te.placeholder_text != "" and te.text == "":
++				out.append("[TEXTBOX placeholder] " + te.placeholder_text)
++			for ln in te.text.split("\n", false):
++				out.append("[TEXTBOX] " + ln)
++	return out
++
++
++## Lines of `more` that `have` does not hold yet, appended under a heading.
++func add(have: PackedStringArray, heading: String, more: PackedStringArray) -> void:
++	var news := PackedStringArray()
++	for ln in more:
++		if not ln.begins_with("-- ") and not have.has(ln):
++			news.append(ln)
++	if not news.is_empty():
++		have.append("## %s (only the lines not above)" % heading)
++		have.append_array(news)
++
++
++func dump(name: String, lines: PackedStringArray, how: String, note: String = "") -> void:
++	last_beat = Time.get_ticks_msec()
++	var page := "%s/%s" % [state, name]
++	var label := "%s | %d%% | %s" % [page, int(size_step * 100), family]
++	var head := PackedStringArray()
++	head.append("=== " + label)
++	head.append("# device: %s" % how)
++	head.append("# HUD heard the pad: footers' pad family = %s, last press = '%s'" % [UiRail.pad_family, hud._last_press])
++	if note != "":
++		head.append("# note: %s" % note)
++	for i in range(errors_at, errors.list.size()):
++		head.append("# SCRIPT ERROR while making this page: %s" % errors.list[i])
++	errors_at = errors.list.size()
++	var words := 0
++	for ln in lines:
++		if not ln.begins_with("-- ") and not ln.begins_with("##"):
++			words += 1
++	if words < 3:
++		empties.append("%s (%d lines)" % [label, words])
++		head.append("# SHORT: %d text lines, treat as not dumped unless the page is this small" % words)
++	var body: String = "\n".join(lines)
++	print("\n".join(head))
++	if seen_bodies.has(body) and body != "":
++		print("(same lines as === %s)" % seen_bodies[body])
++	else:
++		seen_bodies[body] = label
++		print(body)
++	printed += 1
++
++
++# --- a HUD ---------------------------------------------------------------------------------------------------------------------------------------------------------
++
++func new_hud(link: bool = false) -> void:
++	if hud != null:
++		hud.queue_free()
++		await process_frame
++	UiPrefs.set_value("pad_family", "")
++	UiPrefs.set_value("howto_seen", true)
++	for k in ["taught_beam", "taught_beam_nudge", "taught_launch"]:
++		UiPrefs.set_value(k, false)
++	UiPrefs.set_value("taught_report_n", 0)
++	UiRail.pad_family = "generic"
++	UiHowto.buttons_only = false
++	UiData.set_name_mode("")
++	hud = UiHud.new()
++	hud.size = Vector2(SIZE)
++	root.add_child(hud)
++	await process_frame
++	hud.pad_names = {0: PADS[family]}
++	hud.pad_list = [0]
++	hud.anchor_fn = func(slot): return {"pos": Vector2(500.0 + 280.0 * float(slot), 390.0), "h": 110.0, "visible": true}
++	if link:
++		hud.lan_link = _Link.new()
++	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
++	hud.set_option("text_size", size_step)
++	hud.set_option("force_redraw", true)
++	for l in hud._all_layers():
++		if l == null:
++			continue
++		var orig: Callable = l.painter
++		var nm: String = str(orig.get_method())
++		l.painter = func(ci):
++			UiText.trace.append("\u0002" + nm)
++			orig.call(ci)
++	await frames(2)
++	press(JOY_BUTTON_LEFT_STICK)   # a press no page acts on: it only tells the HUD a pad is in hand
++	await frames(1)
++
++
++func boot_seats() -> void:
++	for i in range(2):
++		hud.hub.model(i).ai = true
++
++
++func pad_seat(two: bool = false) -> void:
++	for i in range(2):
++		var m: UiFighterModel = hud.hub.model(i)
++		m.ai = i == 1 and not two
++		if not m.ai:
++			hud.set_device(i, family)
++			hud.set_slot_layout(i, str(hud.opts["pad_preset"]))
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(4)
++
++
++# --- How to play ---------------------------------------------------------------------------------------------------------------------------------------------------
++
++func howto(prefix: String, how: String, first: bool, buttons: bool = false) -> void:
++	if buttons:
++		hud.show_pause_menu()
++		hud.pause_menu_choose("buttons")
++	else:
++		hud.show_howto(first)
++	if not hud.is_howto_open():
++		dump(prefix + "-NOT-OPEN", PackedStringArray(), how, "How to play did not open")
++		return
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(3)
++	var plan: Dictionary = hud.howto_plan()
++	var n: int = int(plan["pages"])
++	for i in range(n):
++		if not hud.is_howto_open():
++			break
++		var ids: PackedStringArray = hud._howto_ids
++		var id: String = ids[hud.howto_page()] if hud.howto_page() < ids.size() else str(i)
++		var lines: PackedStringArray = await cap(["_paint_howto"])
++		if id == "stances":
++			for t in range(4):
++				press(JOY_BUTTON_DPAD_DOWN)
++				add(lines, "after D-pad down %d (next stance tab)" % (t + 1), await cap(["_paint_howto"]))
++		dump("%s-%02d-%s" % [prefix, i + 1, id], lines, how, "page %d of %d; card says device '%s'" % [i + 1, n, hud._card_device()])
++		if i < n - 1:
++			press(JOY_BUTTON_DPAD_RIGHT)
++			tick(2)
++	hud.hide_howto()
++	if buttons:
++		hud._pm_close("resume")
++
++
++# --- the start menu and the network cards --------------------------------------------------------------------------------------------------------------------------
++
++func focus_walk(only: Array, rows: Array, setter: Callable) -> PackedStringArray:
++	var lines := PackedStringArray()
++	for i in range(rows.size()):
++		setter.call(i)
++		tick(3)
++		var got: PackedStringArray = await cap(only)
++		if i == 0:
++			lines = got
++		else:
++			add(lines, "focus on row '%s'" % str(rows[i]), got)
++	return lines
++
++
++func menu_focus(i: int) -> void:
++	hud._menu_focus = i
++	hud._l_notice.invalidate()
++
++
++func start_menu() -> void:
++	await new_hud(state == "orb")
++	boot_seats()
++	hud.show_start_menu(false)
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(30)
++	if not hud.is_start_menu_open():
++		dump("startmenu-NOT-OPEN", PackedStringArray(), BOOT)
++		return
++	var where: Dictionary = hud.menu_where()
++	var rows: Array = where["rows"]
++	var page: String = str(where["page"])
++	dump("startmenu-%s" % (page if page != "" else "card"), await focus_walk(["_paint_notice"], rows, menu_focus), BOOT, "rows: %s" % str(rows))
++	for row in rows:
++		if UiModes.mode(str(row)).is_empty() or str(row) in ["skid_practice", "lan", "online"] or not UiModes.ready(str(row)):
++			continue
++		var at: int = (hud.menu_where()["rows"] as Array).find(row)
++		if at < 0:
++			continue
++		menu_focus(at)
++		press(JOY_BUTTON_A)
++		tick(45)
++		var w2: Dictionary = hud.menu_where()
++		if str(w2["page"]) != "setup":
++			continue
++		var r2: Array = w2["rows"]
++		dump("startmenu-setup-%s" % str(row), await focus_walk(["_paint_notice"], r2, menu_focus), BOOT, "reached with the pad's A; rows: %s" % str(r2))
++		if str(row) == "versus":
++			var lines := PackedStringArray()
++			for key in ["p1", "p2"]:
++				if r2.has(key):
++					menu_focus(r2.find(key))
++					press(JOY_BUTTON_DPAD_RIGHT)
++			tick(10)
++			lines = await cap(["_paint_notice"])
++			dump("startmenu-setup-versus-both-on-pad", lines, BOOT, "player 1 and 2 rows pushed right with the D-pad")
++		if r2.has("psize") and UiStarts.on():
++			hud._starts_show()
++			press(JOY_BUTTON_LEFT_STICK)
++			tick(60)
++			await frames(5)
++			tick(30)
++			dump("startmenu-where-the-fight-starts-%s" % str(row), await cap(["_paint_notice"]), BOOT, "sheet opened BY HAND (_starts_show)")
++			hud._starts_close()
++			tick(5)
++		press(JOY_BUTTON_B)
++		tick(30)
++	var q: int = (hud.menu_where()["rows"] as Array).find("quit")
++	if q >= 0:
++		menu_focus(q)
++		press(JOY_BUTTON_A)
++		tick(30)
++		dump("startmenu-quit-question", await cap(["_paint_notice"]), BOOT)
++		press(JOY_BUTTON_B)
++		tick(10)
++	hud.hide_photo_notice(false)
++	tick(5)
++	hud.show_photo_notice(true)
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(30)
++	dump("first-notice-gate", await cap(["_paint_notice"]), BOOT, "notice opened BY HAND (show_photo_notice)")
++	hud.hide_photo_notice(false)
++
++
++func network_cards() -> void:
++	await new_hud(true)
++	boot_seats()
++	hud.show_start_menu(false)
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(30)
++	var rows: Array = hud.menu_where()["rows"]
++	if not rows.has("lan"):
++		dump("network-NO-ROW", PackedStringArray(), BOOT, "no 'lan' row: %s" % str(rows))
++		return
++	menu_focus(rows.find("lan"))
++	press(JOY_BUTTON_A)
++	tick(20)
++	var one := func(name: String, note: String) -> void:
++		tick(20)
++		var r: Array = hud.menu_where()["rows"]
++		dump("network-" + name, await focus_walk(["_paint_notice"], r, menu_focus) if not r.is_empty() else await cap(["_paint_notice"]), BOOT, note)
++	await one.call("host-or-join", "reached with the pad's A")
++	hud.net_state({"state": "host_waiting", "code": "K7QM"})
++	hud._lan_card("waiting")
++	hud.lan.code = "K7QM"
++	await one.call("host-waiting", "card set BY HAND")
++	hud._lan_card("ready")
++	await one.call("host-friend-here", "card set BY HAND")
++	hud._lan_card("looking")
++	hud.net_state({"state": "join_looking", "games": [{"code": "K7QM", "state": "waiting"}, {"code": "ACDE", "state": "quiet"}]})
++	await one.call("join-list", "card and list set BY HAND")
++	hud._lan_card("code")
++	await one.call("join-type-code", "card set BY HAND")
++	hud._lan_card("calling")
++	await one.call("join-calling", "card set BY HAND")
++	hud.net_state({"state": "join_warning", "match": {"planet_size": "medium", "you": "RIVAL", "friend": "PROTAGONIST"}})
++	await one.call("join-warning-page", "state sent BY HAND (net_state)")
++	hud.lan.reason = "no_answer"
++	hud._lan_card("failed")
++	await one.call("failed", "card set BY HAND")
++	hud.lan.saved = true
++	hud._lan_card("out")
++	await one.call("out-of-step", "card set BY HAND")
++	hud.lan.online = true
++	for c in ["on0", "onpaste", "onmaking", "onhost", "onreply", "onconnect"]:
++		hud.lan.code = "ABCDEFGHJKMNPRT"
++		hud._lan_card(c)
++		await one.call("online-" + c, "card set BY HAND (online_play is off in both states)")
++	hud.lan.online = false
++	# The one line in a network match, and its pause card.
++	await new_hud(true)
++	pad_seat()
++	hud.lan.in_match = true
++	var lines := PackedStringArray()
++	for s in ["silent", "paused_by_friend", "off", "gone"]:
++		hud.net_state({"state": s})
++		tick(6)
++		add(lines, "net state " + s, await cap(["_paint_hints", "_paint_hint", "_paint_caption"]))
++	dump("network-match-lines", lines, SEAT, "states sent BY HAND")
++	hud.show_pause_menu()
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(20)
++	dump("network-pause-card-friend-gone", await cap(["_paint_pmenu"]), SEAT, "match state set BY HAND")
++	hud.lan.in_match = false
++
++
++# --- pause, match over, settings, remap, report ----------------------------------------------------------------------------------------------------------------------
++
++func pm_walk(only: Array = ["_paint_pmenu", "_paint_overcard", "_paint_overmap"]) -> PackedStringArray:
++	var ids: Array = hud._pm_ids()
++	var setter := func(i: int) -> void:
++		hud._pm_focus = i
++		hud._l_pmenu.invalidate()
++	return await focus_walk(only, ids, setter)
++
++
++func pause_pages(prefix: String, two: bool) -> void:
++	hud.set_join_available(not two, false)
++	hud.show_pause_menu()
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(30)
++	if not hud.is_pause_menu_open():
++		dump(prefix + "pause-NOT-OPEN", PackedStringArray(), SEAT)
++		return
++	dump(prefix + "pause" + ("-two-players" if two else ""), await pm_walk(), SEAT, "pause opened BY HAND (the host's Start does it in the game); rows: %s" % str(hud._pm_ids()))
++	for q in [["new", "new-match-question"], ["quit", "quit-question"]]:
++		if two or not (hud._pm_ids() as Array).has(q[0]):
++			continue
++		hud.pause_menu_choose(q[0])
++		press(JOY_BUTTON_LEFT_STICK)
++		tick(20)
++		dump(prefix + "pause-" + q[1], await pm_walk(), SEAT)
++		press(JOY_BUTTON_B)
++		tick(10)
++	hud._pm_close("resume")
++
++
++func over_pages(prefix: String) -> void:
++	await new_hud()
++	pad_seat()
++	if prefix == "pileon-":
++		UiData.set_name_mode("horde")
++		hud.hub.horde = {"wave": 3, "present": {0: true}, "pack": {}, "down": {}, "end": "down"}
++	hud._menu_last_cfg = {"mode": "horde" if prefix == "pileon-" else "solo", "players": 1, "p1": "pad", "p2": "kb"}
++	hud.hub.match_over = true
++	hud.hub.winner = 0
++	hud.show_pause_menu(true)
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(45)
++	dump(prefix + "matchover-card", await pm_walk(), SEAT, "match end set BY HAND; rows: %s" % str(hud._pm_ids()))
++	if (hud._pm_ids() as Array).has("fighter"):
++		hud.pause_menu_choose("fighter")
++		press(JOY_BUTTON_LEFT_STICK)
++		tick(20)
++		dump(prefix + "matchover-card-change-fighter", await pm_walk(), SEAT, "match end set BY HAND")
++	hud._pm_close("resume")
++	hud.hub.match_over = false
++
++
++func unplug_pages() -> void:
++	await new_hud()
++	pad_seat()
++	hud.pad_dropped([0])
++	tick(30)
++	var lines: PackedStringArray = await cap(["_paint_pmenu"])
++	hud.pad_returned()
++	tick(10)
++	add(lines, "the pad is back", await cap(["_paint_pmenu"]))
++	dump("pause-controller-unplugged", lines, SEAT, "drop and return called BY HAND (pad_dropped, pad_returned)")
++
++
++func settings_pages(two: bool) -> void:
++	await new_hud()
++	pad_seat(two)
++	hud.show_pause_menu()
++	hud.pause_menu_choose("settings")
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(20)
++	if not hud.is_settings_open():
++		dump("settings-NOT-OPEN", PackedStringArray(), SEAT)
++		return
++	var rws: Array = UiSettings.rows()
++	var by_section := {}
++	var order: Array = []
++	var sec := ""
++	for i in range(rws.size()):
++		if str(rws[i].get("kind", "")) == str(UiSettings.HEADING):
++			sec = str(rws[i].get("section", ""))
++		if UiSettings.focusable(rws).has(i):
++			if not by_section.has(sec):
++				by_section[sec] = []
++				order.append(sec)
++			(by_section[sec] as Array).append(i)
++	for s in order:
++		var lines := PackedStringArray()
++		var first := true
++		for i in by_section[s]:
++			hud._set_focus = i
++			hud._set_scroll = UiSettings.scroll_to(hud.settings_plan(), i, hud._set_scroll)
++			hud._l_settings.invalidate()
++			tick(2)
++			var got: PackedStringArray = await cap(["_paint_settings"])
++			if first:
++				first = false
++				lines.append("## focus on '%s'" % str(rws[i].get("key", rws[i].get("label", ""))))
++				lines.append_array(got)
++			else:
++				add(lines, "focus on '%s'" % str(rws[i].get("key", rws[i].get("label", ""))), got)
++		dump("settings%s-%s" % ["-two-players" if two else "", s], lines, SEAT, "opened from the pause menu; row focus set BY HAND, its help card is in the lines")
++	hud.hide_settings()
++
++
++func remap_pages() -> void:
++	for lay in ["", "arena", "arena-swapped", "simple-pad"]:
++		if lay != "" and not UiRemapModel.layouts().has(lay):
++			continue
++		await new_hud()
++		pad_seat()
++		hud.show_remap(lay, 0)
++		press(JOY_BUTTON_LEFT_STICK)
++		tick(20)
++		if not hud.is_remap_open():
++			dump("remap-NOT-OPEN", PackedStringArray(), SEAT)
++			return
++		var lines: PackedStringArray = await cap(["_paint_remap"])
++		var dry := 0
++		for i in range(40):
++			press(JOY_BUTTON_DPAD_DOWN)
++			tick(2)
++			var before: int = lines.size()
++			add(lines, "D-pad down %d" % (i + 1), await cap(["_paint_remap"]))
++			dry = dry + 1 if lines.size() == before else 0
++			if dry >= 8:
++				break
++		dump("remap-%s" % (lay if lay != "" else "as-it-opens"), lines, SEAT, "opened BY HAND (show_remap); layout shown: %s; walked with the D-pad" % hud.remap_layout())
++		if lay == "":
++			hud.hide_remap()
++			hud.show_remap(lay, 0)
++			press(JOY_BUTTON_DPAD_DOWN)
++			press(JOY_BUTTON_DPAD_DOWN)
++			press(JOY_BUTTON_A)
++			tick(10)
++			dump("remap-waiting-for-a-press", await cap(["_paint_remap"]), SEAT, "A on a row; mode now '%s'" % hud.remap_mode())
++		hud.hide_remap()
++
++
++func report_page() -> void:
++	await new_hud()
++	pad_seat()
++	hud.show_pause_menu()
++	hud.pause_menu_choose("feedback")
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(30)
++	await frames(3)
++	dump("report-screen", await cap(["_paint_fb"]), SEAT, "opened from the pause menu")
++	hud.hide_feedback()
++
++
++# --- in the match --------------------------------------------------------------------------------------------------------------------------------------------------
++
++const MATCH_LAYERS := ["_paint_hints", "_paint_prompts", "_paint_form", "_paint_hint", "_paint_caption", "_paint_intro", "_paint_join", "_paint_tele", "_paint_events", "_paint_you", "_paint_plate"]
++const SAY_LAYERS := ["_paint_hints", "_paint_prompts", "_paint_hint", "_paint_caption"]
++
++
++## The legend keeps its opening form: the clock is put back to the match's start.
++func fresh_clock() -> void:
++	hud.hub.t_now = 0.5
++	hud._quiet_t = [0.0, 0.0]
++	hud._quiet_on = [false, false]
++
++
++func legend_now(only: Array = MATCH_LAYERS) -> PackedStringArray:
++	fresh_clock()
++	tick(40)
++	return await cap(only)
++
++
++func match_new(layout_id: String = "") -> UiFighterModel:
++	await new_hud()
++	hud.set_option("control_hints", "always")
++	hud.set_option("show_prompts", true)
++	if layout_id != "":
++		hud.set_option("pad_preset", layout_id)
++	pad_seat()
++	return hud.hub.model(0)
++
++
++func match_pages(prefix: String) -> void:
++	var horde: bool = prefix == "pileon-"
++	for lay in ["arena", "simple-pad"]:
++		var m: UiFighterModel = await match_new(lay)
++		if horde:
++			UiData.set_name_mode("horde")
++		var lines: PackedStringArray = await legend_now()
++		for st in [UiStance.DEFENSIVE, UiStance.ENERGY, UiStance.CHARGING, UiStance.MANOEUVRE]:
++			m.stance_kind = st
++			add(lines, "stance held (kind %d)" % st, await legend_now())
++		m.stance_kind = 0
++		dump("%smatch-legend-%s" % [prefix, lay], lines, SEAT, "control hints Always, prompts on; stance held set BY HAND")
++
++	# Teaching lines, one by one, as the hub says them.
++	var me: UiFighterModel = await match_new()
++	if horde:
++		UiData.set_name_mode("horde")
++	var says := PackedStringArray()
++	var teach: Array = [
++		["prompt.teach_flick", ["strike"]], ["prompt.teach_chase", ["light", "heavy", "signature"]], ["prompt.teach_slam", ["strike"]], ["prompt.teach_beam", ["strike"]],
++		["prompt.teach_fire_back", ["mode", "strike"]], ["prompt.cross_out", []], ["prompt.horde_behind_hint", ["dodge", "guard"]], ["prompt.struggle_on_time", []], ["prompt.refuse_off_beat", []],
++		["prompt.teach_report_pad", []], ["prompt.card_swapped", []]]
++	if horde:
++		teach = [["prompt.horde_behind_hint", ["dodge", "guard"]], ["prompt.horde_teach_juggle", ["light", "heavy"]], ["prompt.horde_teach_finish", ["signature"]], ["prompt.horde_teach_slam", ["signature"]],
++			["prompt.horde_teach_charge", ["signature", "strike"]], ["prompt.horde_teach_beam", ["mode", "strike"]]]
++	for t in teach:
++		me.stance_kind = 0
++		me.teach_hold = 0.0
++		fresh_clock()
++		hud.hub._teach(me, hud._line_for(me, t[0]), t[1], 8.0, 0.0, true)
++		tick(10)
++		add(says, str(t[0]), await cap(SAY_LAYERS))
++	me.teach = ""
++	me.teach_left = 0.0
++	dump(prefix + "match-teaching-lines", says, SEAT, "each line put up BY HAND through the hub's own _teach and the HUD's _line_for")
++
++	if horde:
++		return
++	var refusals := PackedStringArray()
++	var codes: Array = []
++	for k in (UiData._terms.get("prompt", {}) as Dictionary).keys():
++		if str(k).begins_with("refuse_"):
++			codes.append(str(k).trim_prefix("refuse_"))
++	for c in codes:
++		me.teach_hold = 0.0
++		me.teach = ""
++		fresh_clock()
++		hud.hub.refusal(0, c)
++		tick(4)
++		add(refusals, "refusal " + c, await cap(["_paint_hints"]))
++	dump("match-refusal-words", refusals, SEAT, "refusals sent BY HAND")
++
++	var beat := PackedStringArray()
++	for mode in ["stick", "face"]:
++		var m2: UiFighterModel = await match_new()
++		m2.push_mode = mode
++		hud.set_option("struggle_push", mode)
++		fresh_clock()
++		hud.hub.struggle_n = 1
++		hud.hub._struggle_teach_on(0, 1)
++		add(beat, "push mode %s, the rows as a struggle starts" % mode, await cap(MATCH_LAYERS))
++		m2.beat_rows = hud.hub._struggle_trial_rows(mode)
++		m2.beat_stage = 0
++		fresh_clock()
++		tick(10)
++		add(beat, "push mode %s, the count-in practice rows" % mode, await cap(MATCH_LAYERS))
++	dump("match-beam-struggle", beat, SEAT, "struggle rows called BY HAND")
++
++	var m3: UiFighterModel = await match_new()
++	var hints := PackedStringArray()
++	for k in ["prompt.hint_full", "prompt.hint_full_launch", "prompt.hint_miss", "prompt.launch_hint", "prompt.demo_hint"]:
++		if UiData.t(k) == k:
++			continue
++		hud.hub.show_launch_hint(UiData.t(k))
++		tick(20)
++		add(hints, k, await cap(["_paint_hint"]))
++	dump("match-one-line-hints", hints, SEAT, "each hint put up BY HAND")
++	hud.hub.hint = {}
++	m3.launcher_known = true
++	m3.launcher_open = true
++	tick(10)
++	var caps: PackedStringArray = await cap(["_paint_caption", "_paint_hints"])
++	dump("match-opening-caption", caps, SEAT, "launch opening set BY HAND")
++	m3.launcher_open = false
++	m3.avail["transform"] = true
++	m3.form_free = true
++	var form: PackedStringArray = await legend_now(["_paint_form", "_paint_hints", "_paint_prompts"])
++	m3.avail["transform"] = false
++	m3.rs_held = true
++	m3.cstage_of = 3
++	m3.cstage = 3
++	add(form, "right stick held to full", await legend_now(["_paint_form", "_paint_hints"]))
++	dump("match-form-and-full-charge-chips", form, SEAT, "readiness set BY HAND (the chips need forms_live and full_sign)")
++	m3.rs_held = false
++	m3.cstage = 0
++
++	var intro: UiFighterModel = await match_new()
++	hud.hub.intro_active = true
++	hud.hub.intro_t = 2.0
++	hud.hub.intro_delay = 0.0
++	tick(2)
++	hud.hub.intro_active = true
++	hud.hub.intro_t = 2.0
++	dump("match-intro-skip-line", await cap(["_paint_intro"]), SEAT, "intro state set BY HAND; line = '%s'" % hud.intro_skip_text())
++	hud.hub.intro_active = false
++
++	var sk: UiFighterModel = await match_new()
++	sk.practice = true
++	var skid := PackedStringArray()
++	for v in ["", "open", "dig"]:
++		sk.skid = v
++		add(skid, "skid '%s'" % v, await legend_now(["_paint_hints", "_paint_hint", "_paint_caption", "_paint_events"]))
++	dump("match-skid-practice", skid, SEAT, "practice state set BY HAND")
++
++	await new_hud()
++	boot_seats()
++	tick(30)
++	dump("match-demo-nobody-playing", await cap(["_paint_hint", "_paint_join", "_paint_hints", "_paint_prompts"]), BOOT, "the computer against itself")
++
++	await new_hud()
++	pad_seat()
++	hud.show_loading("plates", 0.4)
++	press(JOY_BUTTON_LEFT_STICK)
++	tick(20)
++	dump("loading-screen", await cap(["_paint_loading"]), SEAT, "shown BY HAND")
++	hud.hide_loading()
++
++
++# --- the states ------------------------------------------------------------------------------------------------------------------------------------------------------
++
++## Orb's build: every row of tools/trial-switches.json and the LAN rows, in memory only.
++func orb_on() -> void:
++	var list = JSON.parse_string(FileAccess.get_file_as_string("res://tools/trial-switches.json"))
++	var keys: Array = []
++	for r in list["rows"]:
++		keys.append([r["file"], r["path"], r["to"]])
++		for k in r.get("more", []):
++			keys.append([k.get("file", r["file"]), k["path"], k["to"]])
++	keys.append(["data/fight/horde.json", ["enabled"], true])   # --lan's rows
++	keys.append(["data/biomes/dials.json", ["enabled"], true])
++	keys.append(["ui/data/features.json", ["features", "lan_play"], true])
++	SimInputData.ensure()
++	var buttons: Dictionary = UiButtons.table().get("switches", {})
++	for k in keys:
++		var file: String = str(k[0])
++		var path: Array = k[1]
++		var to = k[2]
++		if file == "ui/data/features.json" and path.size() == 2:
++			UiData.set_feature(str(path[1]), to)
++			trial_on.append(str(path[1]))
++		elif file == "data/input/timing.json" and path.size() == 2:
++			(SimInputData.timing["switches"] as Dictionary)[path[1]] = to
++		elif file == "data/fight/horde.json":
++			if path == ["enabled"]:
++				UiData.horde_override = true
++			elif path.size() == 2 and str(path[1]) == "enabled":
++				UiData.set_feature("horde_" + str(path[0]), to)
++			elif path == ["juggle", "finish", "enabled"]:
++				UiData.set_feature("horde_finish", to)
++			elif path == ["play", "hostWaves"]:
++				UiData.set_feature("host_waves", to)
++		elif file == "data/director/interrupts.json" and path == ["beamPlays", "space", "enabled"]:
++			UiData.beam_trial_override = true
++		elif file == "audio/data/music.json":
++			UiData.music_override = true
++		elif file == "data/biomes/starts.json":
++			UiStarts.on_override = 1
++		elif file == "ui/data/options.json" and path.size() == 3:
++			(UiData.options()[path[0]][path[1]] as Dictionary)[path[2]] = to
++		for id in buttons:
++			var sw: Dictionary = buttons[id]
++			if str(sw.get("file", "")) == file and str(sw.get("path", [])) == str(path) and sw.get("is", true) == to:
++				UiData.set_feature("pad_" + str(id), true)
++
++
++func _run() -> void:
++	root.content_scale_mode = Window.CONTENT_SCALE_MODE_DISABLED
++	root.size = SIZE
++	UiPrefs.background = false
++	UiPrefs.path = PREFS
++	UiData.ensure()
++	var help := ["pad_help", "pad_page", "pad_letters", "rematch_card", "forms_live", "full_sign", "pile_on_teaching", "planet_map", "planet_map_over", "aura_pick", "target_tap_live", "specials_live", "brace_live", "vanish_live", "answer_alert", "online_play"]
++	var off := PackedStringArray()
++	for k in help:
++		if not UiData.feature(k):
++			off.append(k)
++	print("features off in main's data: ", ", ".join(off))
++	for st in ["main", "orb"]:
++		state = st
++		if st == "orb":
++			orb_on()
++			print("orb state turned on: ", ", ".join(trial_on))
++		for fam in ["xbox", "ps"]:
++			family = fam
++			for sz in [1.0, 1.5]:
++				size_step = sz
++				await one_combo()
++				print("done %s %s %d: %d pages, %d errors so far" % [state, family, int(size_step * 100), printed, errors.list.size()])
++	print("PRINTED %d pages" % printed)
++	print("SHORT OR EMPTY (%d): %s" % [empties.size(), ", ".join(empties)])
++	print("SCRIPT ERRORS (%d)" % errors.list.size())
++	for e in errors.list.slice(0, 40):
++		print("  ", e)
++	quit(0)
++
++
++func one_combo() -> void:
++	# Before a match: the menus, the first card and How to play with no seat told anything.
++	await start_menu()
++	await new_hud()
++	boot_seats()
++	await howto("boot-firstcard", BOOT, true)
++	await new_hud()
++	boot_seats()
++	await howto("boot-howto", BOOT, false)
++	if state == "orb":
++		await network_cards()
++	# In a match, on the pad.
++	await new_hud()
++	pad_seat()
++	await howto("match-firstcard", SEAT, true)
++	await new_hud()
++	pad_seat()
++	await howto("match-howto", SEAT, false)
++	if UiData.feature("pad_page"):
++		await new_hud()
++		pad_seat()
++		await howto("match-buttons", SEAT, false, true)
++	await new_hud()
++	pad_seat()
++	await pause_pages("", false)
++	await new_hud()
++	pad_seat(true)
++	await pause_pages("", true)
++	await over_pages("")
++	await unplug_pages()
++	await settings_pages(false)
++	if family == "xbox" and size_step == 1.0:
++		await settings_pages(true)
++	await remap_pages()
++	await report_page()
++	await match_pages("")
++	if state == "orb":
++		await new_hud()
++		pad_seat()
++		UiData.set_name_mode("horde")
++		await howto("pileon-firstcard", SEAT, true)
++		await new_hud()
++		pad_seat()
++		UiData.set_name_mode("horde")
++		await howto("pileon-howto", SEAT, false)
++		await new_hud()
++		pad_seat()
++		UiData.set_name_mode("horde")
++		await howto("pileon-buttons", SEAT, false, true)
++		await new_hud()
++		pad_seat()
++		UiData.set_name_mode("horde")
++		await pause_pages("pileon-", false)
++		await over_pages("pileon-")
++		await match_pages("pileon-")
