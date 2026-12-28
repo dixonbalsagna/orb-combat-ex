@@ -665,6 +665,16 @@
       "needs": ["pile_juggle"]
     },
     {
+      "id": "pile_finish_back",
+      "what": "In Pile-On, point to the side your enemy isn't on as you finish them, and they fly that way, past you. If somebody stands on that side, your blow goes at them, as before.",
+      "owner": "Game Design (rulings 2026-12-20 section 2a); Encounter (docs/director/pending/finish-back)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "finish", "sendBack"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_aimed_finish"]
+    },
+    {
       "id": "pile_body_hits",
       "what": "In Pile-On an enemy you send flying hits the others it meets. A fast one breaks them open and sends them flying too; a slower one knocks them back. It never hits your partner.",
       "owner": "Game Design (rulings 2026-12-19 section 9.7); Simulation (docs/architecture/body-hit-contact.md); Encounter (docs/director/pending/body-hits)",

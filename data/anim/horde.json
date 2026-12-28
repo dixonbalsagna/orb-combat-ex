@@ -29,7 +29,7 @@
   "_target": "the kept target's body cue in Pile-On (docs/animation/target-body.md; AnimFighter._target_layer; only with data/director/interrupts.json target.enabled). gaze_ticks: the head and chest reach a new target in this many ticks, eased. pitch_k, pitch_max, yaw_max: the look's own scale and caps (radians; yaw only with depth on). nod: the chin's dip on a change (radians, up and back over gaze_ticks). arm: how much of the gaze both upper arms take (the guard hands rise or fall to the target height; 0 leaves them), not while a blow is drawn. pitch and yaw: the share of the gaze the head, neck and chest take. ready: with nobody targeted, the hold and its weight, eased in over ease_ticks, left out where the seat flies faster than calm[1] (gone at that speed, whole under calm[0]). square: a new target's short pose to the seat, ticks long (12 at most), eased in over the first in and out from out, never over a wind-up or a blow, one in gap_ticks per body",
   "finish": {
     "_about": "The aimed finisher's follow-through (docs/animation/finish-hold.md): after the blow lands, the striker is held in the shape of the way the body went. poses: one hold each way; a planned set piece (into) takes the fist and the shape of the line planned to it: near level the straight ones, clearly down the down-and-away, clearly up the up ones. Ticks count live ticks from the contact. A new press, a guard, a charge or a stick pushed a new way ends it at once (cut_ticks). Off with the finisher off (the press names no way); --no-finish-hold is the before.",
-    "poses": {"up": "hz.hold.fin_up", "upAway": "hz.hold.fin_up_away", "across": "hz.hold.fin_across", "downAway": "hz.hold.fin_down_away", "spike": "hz.hold.fin_spike"},
+    "poses": {"up": "hz.hold.fin_up", "upAway": "hz.hold.fin_up_away", "across": "hz.hold.fin_across", "downAway": "hz.hold.fin_down_away", "spike": "hz.hold.fin_spike", "past": "zq.back_throw.release"},
     "in_ticks": 2,
     "hold_ticks": 14,
     "out_ticks": 8,
@@ -37,8 +37,8 @@
     "stick_push": 0.35,
     "stick_turn_deg": 50,
     "strikes": {
-      "PROTAGONIST": {"up": ["pr.uppercut", "protag1"], "upAway": ["pr.uppercut", "protag1"], "across": ["pr.cross", "protag1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["pr.overhand", "protag1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"], "spike": ["pr.overhand", "protag1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"]},
-      "RIVAL": {"up": ["w1.uppercut", "wave1"], "upAway": ["w1.uppercut", "wave1"], "across": ["w1.cross", "wave1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["w1.overhand", "wave1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"], "spike": ["w1.overhand", "wave1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"]}
+      "PROTAGONIST": {"up": ["pr.uppercut", "protag1"], "upAway": ["pr.uppercut", "protag1"], "across": ["pr.cross", "protag1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["pr.overhand", "protag1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"], "spike": ["pr.overhand", "protag1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"], "past": ["pr.twin_spear", "protag1", "zq.back_throw.load", "hz.hold.fin_hit_wrap"]},
+      "RIVAL": {"up": ["w1.uppercut", "wave1"], "upAway": ["w1.uppercut", "wave1"], "across": ["w1.cross", "wave1", "hz.hold.fin_hit_across", "hz.hold.fin_hit_wrap"], "downAway": ["w1.overhand", "wave1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"], "spike": ["w1.overhand", "wave1", "hz.hold.fin_hit_down", "hz.hold.fin_hit_driven"], "past": ["w1.twin_spear", "wave1", "zq.back_throw.load", "hz.hold.fin_hit_wrap"]}
     }
   },
   "juggle": {

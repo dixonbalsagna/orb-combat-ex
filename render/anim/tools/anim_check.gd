@@ -9003,12 +9003,15 @@ func _test_finish_stop() -> void:
 		_expect(float(rec[leave].w) >= 0.0 and at2 <= 10.0 and float(rec[leave + 2].w) >= 0.99 and at12 <= 6.0 and float(rec[leave + 13].w) >= 0.99, "finish stop: %s: the %s shape within 2 ticks of the body leaving (%.1f units off; 10 allowed) and held (%.1f at tick 12)" % [row[0], way, at2, at12])
 		_expect(not rec[leave + 26].has, "finish stop: %s: eased away 26 ticks after it left" % row[0])
 	for id in AnimData.horde.finish.strikes:
+		_expect((AnimData.horde.finish.strikes[id] as Dictionary).has("past") and AnimData.horde.finish.poses.has("past"), "finish stop: %s has a blow for the send back past the striker" % id)
 		for way_k in AnimData.horde.finish.strikes[id]:
 			var r: Array = AnimData.horde.finish.strikes[id][way_k]
 			AnimData.ensure_wave(String(r[1]))
+			if way_k == "past":
+				AnimData.ensure_wave("pair3")
 			var ks = AnimData.keysets.get(String(r[0]))
 			_expect(ks != null and String(ks.get("limb", "hand_r")) == "hand_r", "finish stop: %s's %s blow is a near-hand fist (%s)" % [id, way_k, r[0]])
-			if way_k == "downAway" or way_k == "spike":
+			if way_k == "downAway" or way_k == "spike" or way_k == "past":
 				_expect(r.size() > 3 and AnimData.pose_exists(String(r[2])) and AnimData.pose_exists(String(r[3])), "finish stop: %s's %s blow has its own held frame and its body's (%s)" % [id, way_k, str(r)])
 	for row in [["up", 0.0, 1.0], ["across", 1.0, 0.0], ["spike", 0.0, -1.0]]:
 		var rec: Array = _fs_run(float(row[1]), float(row[2]), "", 9.0 * 75.0, 60)

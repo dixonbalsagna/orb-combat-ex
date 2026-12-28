@@ -24,20 +24,21 @@ const ACROSS: int = 3
 const DOWN_AWAY: int = 4
 const INTO: int = 5
 const SPIKE: int = 6
-const NAMES: Array = ["", "up", "upAway", "across", "downAway", "into", "spike"]   # the data's words and the cue's
+const PAST: int = 7          # back past the striker (finish.sendBack)
+const NAMES: Array = ["", "up", "upAway", "across", "downAway", "into", "spike", "past"]   # the data's words and the cue's
 
 const ASK_REST: int = 0      # what the stick asks for: nothing ...
-const ASK_AWAY: int = 7      # ... or away from the enemy: the game picks from all four; else one of UP, UP_AWAY, ACROSS (toward), DOWN_AWAY, SPIKE
+const ASK_AWAY: int = 7      # ... or away from the enemy: the game picks from all four, or with finish.sendBack it goes back past the striker; else one of UP, UP_AWAY, ACROSS (toward), DOWN_AWAY, SPIKE
 
 const F_BY: int = 119        # on a finished body: the seat that finished it plus 1, and 8 x the way; 0 none
 const F_AT: int = 120        # ... the tick of the blow plus 1 (held first, the tick it left plus 1 from then on)
-const F_PLAN: int = 121      # on a seat: its blow in hand's way, plus 8 for a low body at the press; 0 the blow is no finish
+const F_PLAN: int = 121      # on a seat: its blow in hand's way, plus 8 for a low body at the press; 0 the blow is no finish. With finish.sendBack, for a blow somebody aimed: + 16, + 32 for a send to the left, + 64 x the plain way behind a set piece
 const F_B: int = 122         # ... a set piece's building plus 1, or -1 for a mountainside; 0 none
 const F_L1: int = 123        # ... the way its last finish went
 const F_L2: int = 124        # ... and the one before
 const F_KAIM: int = 125      # ... a kept right-stick strike's aim as it was let go, plus 1; 0 none
 const F_HE: int = 127        # on a body its finish holds: the tick it's let go, plus 1; 0 not held
-const F_HP: int = 128        # ... and its send, settled at the blow: 1 a low body, + 2 x the share's row, + 8 x the way, + 64 x the striker's seat, + 512 for a send to the left, + 1024 x (the set piece + 1)
+const F_HP: int = 128        # ... and its send, settled at the blow: 1 a low body, + 2 x the share's row, + 8 x the way, + 64 x the striker's seat, + 512 for a send to the left, + 1024 x (the set piece + 1), + 2^24 x the plain way behind it (finish.sendBack)
 const F_HB: int = 129        # on a seat: the body its finish holds, plus 1; 0 none
 const F_HK: int = 130        # ... and what it did meanwhile: 1 its kept press was made in the hold, 2 its charge was let go, + 4 x (a kept blast's kind + 1), + 16 x (that charge's aim + 1)
 const F_SAIM: int = 126      # ... a right-stick strike made while the seat couldn't act (DirStick's ST_BUF): its aim, plus 1, and 64 x its direction; 0 none
@@ -59,6 +60,13 @@ static func on(S: SimState) -> bool:
 	if not S.jugOn:
 		return false
 	return force == 1 if force >= 0 else bool(cfg().get("enabled", false))
+
+
+## finish.sendBack (section 2a, "until there's a send back past you"; off): a finish aimed at the side the enemy isn't on goes that way, past the
+## striker. The side the stick asked for at the press is kept until the body leaves, whoever has moved past whom, and so is the plain way behind a set
+## piece that can't be reached by then. The press still goes at an enemy on that side first, when one stands there (keeps).
+static func sendBack() -> bool:
+	return bool(cfg().get("sendBack", false))
 
 
 # ------------------------------------------------------------------------------------------------------------------ which blows finish
@@ -170,8 +178,12 @@ static func newPress(A) -> void:
 ## The finish seat A's blow in hand is, settled as it's thrown and kept for its contact (F_PLAN, F_B). Returns the way.
 static func press(S: SimState, A, M, w: int, lvl: int) -> int:
 	var kd: int = DirHorde._tg(A, DirHorde.T_KDIR)
-	var p: Array = settle(S, A, M, ask(S, A, M, kd), kd > 0, row(w, kd, lvl))
-	DirHorde._ts(A, F_PLAN, int(p[0]) + (8 if low(S, M) else 0))
+	var a: int = ask(S, A, M, kd)
+	var p: Array = settle(S, A, M, a, kd > 0, row(w, kd, lvl))
+	var v: int = int(p[0]) + (8 if low(S, M) else 0)
+	if sendBack() and a != ASK_REST:
+		v += 16 + (32 if _hx(A, M) * (-1.0 if a == ASK_AWAY else 1.0) < 0.0 else 0) + 64 * (int(p[2]) if p.size() > 2 else 0)
+	DirHorde._ts(A, F_PLAN, v)
 	if int(p[1]) != 0 or DirHorde._tg(A, F_B) != 0:
 		DirHorde._ts(A, F_B, int(p[1]))
 	return int(p[0])
@@ -190,7 +202,7 @@ static func pressWay(S: SimState, A) -> String:
 	return String(NAMES[DirHorde._tg(A, F_PLAN) & 7])
 
 
-## Combat's pool for a way's strike: rising, across, the ground's for a low body, or today's slam pools (DirHorde.PIECE_POOLS' index).
+## Combat's pool for a way's strike: rising, across, the ground's for a low body, the turned ones for a send past the striker, or today's slam pools (DirHorde.PIECE_POOLS' index).
 static func pool(A, w: int) -> int:
 	var v: int = DirHorde._tg(A, F_PLAN)
 	match v & 7:
@@ -200,6 +212,8 @@ static func pool(A, w: int) -> int:
 			return 5
 		ACROSS:
 			return 1 if v & 8 else 5
+		PAST:
+			return 6
 	return 2 if w >= 3 else 3
 
 
@@ -229,6 +243,9 @@ static func settle(S: SimState, A, M, a: int, right: bool, r: int) -> Array:
 			return _aimed(S, A, M, r, ACROSS, -tw, tw)
 		DOWN_AWAY:
 			return _aimed(S, A, M, r, ACROSS if low(S, M) else DOWN_AWAY, -90.0 + float(cfg().straightDeg.upDown), -float(cfg().straightDeg.toward))
+		ASK_AWAY:
+			if sendBack():
+				return [PAST, 0]   # (never planned into something at first: what's on its line is met by the ordinary rule)
 	return _pick(S, A, M, r, false)
 
 
@@ -236,7 +253,7 @@ static func _aimed(S: SimState, A, M, r: int, way: int, lo: float, hi: float) ->
 	if DirHorde._roofReady(S, A):
 		var p: Dictionary = _setPiece(S, A, M, r, lo, hi, _hx(A, M))
 		if not p.is_empty():
-			return [INTO, int(p.id)]
+			return [INTO, int(p.id), way]
 	return [way, 0]
 
 
@@ -324,7 +341,7 @@ static func land(S: SimState, A, M, w: int, lvl: int) -> bool:
 		return false   # (its own hold: DirHorde._claimSlam)
 	var kd: int = DirHorde._tg(A, DirHorde.T_KDIR)
 	var r: int = row(w, kd, lvl)
-	go(S, A, M, way, (v & 8) != 0, DirHorde._tg(A, F_B), r, "B" if w >= 3 and kd == 0 else ("stick" if kd > 0 else "cap"), holdFor(r))
+	go(S, A, M, way, (v & 8) != 0, DirHorde._tg(A, F_B), r, "B" if w >= 3 and kd == 0 else ("stick" if kd > 0 else "cap"), holdFor(r), v >> 4)
 	return true
 
 
@@ -335,13 +352,14 @@ static func shot(S: SimState, A, M) -> void:
 
 
 ## The blow of a finish that isn't the spike: everything but the send is done now, and the body goes, or is held n ticks first (_hold).
-## piece: the set piece settled at the press.
-static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String, n: int = 0) -> void:
+## piece: the set piece settled at the press. kept: what the stick asked for (F_PLAN past its low bit: 1, + 2 for the left, + 4 x the plain way), 0 nothing.
+static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String, n: int = 0, kept: int = 0) -> void:
 	var s: int = S.fighters.find(A)
 	var k: int = S.fighters.find(M)
-	var p: Dictionary = _plan(S, A, M, way, lowAtPress, piece, r, S.tick, _hx(A, M))
+	var hx: float = _hx(A, M) if kept & 1 == 0 else (-1.0 if kept & 2 != 0 else 1.0)
+	var p: Dictionary = _plan(S, A, M, way, lowAtPress, piece, r, S.tick, hx, kept >> 2)
 	way = int(p.way)
-	_remember(A, way)
+	_remember(A, ACROSS if way == PAST else way)
 	if way == INTO:
 		DirHorde._ts(A, DirHorde.T_ROOF, S.tick + 1)   # the ration's clock: a set piece a player every roof.rationTicks
 	if M.state == "launched":
@@ -358,7 +376,7 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
 		if not Q.out and Q != A and Q.hd.at != 0 and Q.hd.t > 0 and DirHorde._blowBody(S, Q) == M:
 			Q.hd.t = 0   # a lunge still winding up at it never flies, as at a fall
 	if n > 0:
-		_hold(S, A, M, n, way, bool(p.low), piece, r)
+		_hold(S, A, M, n, way, bool(p.low) or (way == PAST and lowAtPress), piece, r, hx, kept >> 2)
 	else:
 		_leave(S, A, M, p, S.tick)
 	DirHorde._ts(M, F_BY, s + 1 + 8 * way)
@@ -367,6 +385,7 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
 	var e = S.out.fx[S.out.fx.size() - 1]
 	e.attacker = float(s)
 	e.stage = r
+	e.face = hx   # the side it's sent to, known at the blow (Camera): 1 right, -1 left, as the launch event says it when the body leaves
 	e.cause = "low" if p.low else ""
 	e.n = n   # the ticks it's held before it leaves (a hit on the striker cuts them short: the launch event is the leaving); 0, it leaves now
 	DirHorde.paid(A, M, true)
@@ -374,9 +393,11 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
 		DirHorde._fallen(S, k, A)
 
 
-## Where and how fast M goes: {way, low, plan, v}. A set piece is planned again from where the body is now; if it no longer arrives, plain across.
+## Where and how fast M goes: {way, low, plan, v}. A set piece is planned again from where the body is now; if it no longer arrives, `plain`, or across.
+## Past the striker is never low: across's slide would plough through the striker's own feet. From low down it keeps that slide's speed, and rises just enough to
+## come down behind them (_pastDeg).
 ## at and hx: the blow's tick and its side (the drawn degrees and the way forward are its own, wherever the striker is by the time the body goes).
-static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float) -> Dictionary:
+static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float, plain: int = 0) -> Dictionary:
 	var s: int = S.fighters.find(A)
 	var c: Dictionary = cfg()
 	var plan: Dictionary = {}
@@ -386,7 +407,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 	if way == INTO:
 		plan = _setPiece(S, A, M, r, -90.0, 90.0, hx, piece)
 		if plan.is_empty():
-			way = ACROSS
+			way = plain if plain != 0 else ACROSS
 	var isLow: bool = (way == ACROSS or way == DOWN_AWAY) and (lowAtPress or low(S, M))   # read at the press and again now: either is enough
 	match way:
 		UP, UP_AWAY:
@@ -396,6 +417,13 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 		ACROSS:
 			v = float(sh[0]) * minf(full, float(c.fullMax))
 			plan = _line(_acrossDeg(S, A, M, hx, v), hx) if not isLow else {}
+		PAST:
+			if lowAtPress or low(S, M):
+				v = float(c.line.low.speed[r])
+				plan = _line(_pastDeg(S, M, hx, v), hx)
+			else:
+				v = float(sh[0]) * minf(full, float(c.fullMax))
+				plan = _line(_acrossDeg(S, A, M, hx, v), hx)
 		DOWN_AWAY:
 			v = float(sh[0]) * minf(full, float(c.fullMax))
 			var dr: Array = c.line.downAway
@@ -453,7 +481,7 @@ static func held(M) -> bool:
 
 
 ## The hold begins: the body stands where it was struck (its juggle's arc waits), the striker where it struck from (DirStick.holdMove), until letGo.
-static func _hold(S: SimState, A, M, n: int, way: int, isLow: bool, piece: int, r: int) -> void:
+static func _hold(S: SimState, A, M, n: int, way: int, isLow: bool, piece: int, r: int, hx: float = 0.0, plain: int = 0) -> void:
 	if M.jug == null or M.state != "juggled":
 		SimJuggle.send(S, M, 0.0, 0.0, 0.0, {"by": A})   # a launched break: juggled first, as for the slam
 	M.jug.hold = n + 2   # (past its end: letGo ends it)
@@ -465,7 +493,7 @@ static func _hold(S: SimState, A, M, n: int, way: int, isLow: bool, piece: int, 
 	A.vzX = 0.0
 	A.zT = A.z
 	DirHorde._ts(M, F_HE, S.tick + n + 1)
-	DirHorde._ts(M, F_HP, (1 if isLow else 0) + 2 * r + 8 * way + 64 * S.fighters.find(A) + (512 if _hx(A, M) < 0.0 else 0) + 1024 * (piece + 1))
+	DirHorde._ts(M, F_HP, (1 if isLow else 0) + 2 * r + 8 * way + 64 * S.fighters.find(A) + (512 if (hx if hx != 0.0 else _hx(A, M)) < 0.0 else 0) + 1024 * (piece + 1) + 16777216 * plain)
 	DirHorde._ts(A, F_HB, S.fighters.find(M) + 1)
 	DirHorde._ts(A, F_HK, 0)
 
@@ -492,7 +520,7 @@ static func letGo(S: SimState, M) -> void:
 		SimJuggle.slam(S, M, A)
 		return
 	var at: int = DirHorde._tg(M, F_AT) - 1
-	_leave(S, A, M, _plan(S, A, M, (v >> 3) & 7, v & 1 == 1, (v >> 10) - 1, (v >> 1) & 3, at, -1.0 if v & 512 != 0 else 1.0), at)
+	_leave(S, A, M, _plan(S, A, M, (v >> 3) & 7, v & 1 == 1, ((v >> 10) & 16383) - 1, (v >> 1) & 3, at, -1.0 if v & 512 != 0 else 1.0, v >> 24), at)
 	DirHorde._ts(M, F_AT, S.tick + 1)   # its downTicks start as it goes
 
 
@@ -668,6 +696,15 @@ static func _acrossDeg(S: SimState, A, M, hx: float, v: float) -> float:
 			return d
 		d -= STEP_DEG
 	return float(l.toDeg)
+
+
+## A low body's line past the striker: the flattest rise, from 2 degrees up, that first touches the ground line.past.lowClearBh away or more.
+static func _pastDeg(S: SimState, M, hx: float, v: float) -> float:
+	var clear: float = float(cfg().line.past.lowClearBh) * DirBands.BH
+	var d: float = STEP_DEG
+	while d < 45.0 and _touch(S, M, _line(d, hx), v, clear) >= 0.0:
+		d += STEP_DEG
+	return d
 
 
 ## How far along the ground (or the water) a body sent on this line at speed v first meets it, by the launch's own law; -1 past `reach`.

@@ -25,7 +25,7 @@ func _init() -> void:
 	DirHorde.setChargeForce(1)
 	DirBeamMove.setStrikeForce(1)
 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
+	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -199,6 +199,7 @@ func _blow(S: SimState, x: float, h: float, how: String, lvl: int, sx: float, sy
 					r.way = String(e.text)
 					r.by = String(e.source)
 					r.low = String(e.cause) == "low"
+					r.side = float(e.face)
 					r.blow = at
 					r.stop = int(e.n)
 					if body != null:
@@ -572,6 +573,110 @@ func _lowRow() -> void:
 		shares.append([float(p.trenchShare), DirFinish.forceFor(S5, A, M, p, float(l.speed[rw]))])
 		p = {}
 	_ok(shares.map(func(q): return q[0]) == [0.5, 0.7, 0.85, 1.0], "the plan carries World's trench share by charge: %s" % str(shares))
+
+
+## finish.sendBack: aimed at the side the enemy isn't on, a finish goes that way, past the striker (Combat, docs/combat/pending/pull-through); every other finish stays as it is.
+func _pastRow() -> void:
+	var c: Dictionary = DirFinish.cfg()
+	var was = c.get("sendBack", false)
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	# off: the game picks, and nothing goes back
+	c["sendBack"] = false
+	var back0: int = 0
+	var off: Dictionary = {}
+	for seed_ in range(8):
+		var S := _scene(soil, 3.0, 1.0, 1.0, false, 100 + seed_)
+		var r: Dictionary = _blow(S, soil, 3.0, "B", 0, -1.0, 0.0, 0)
+		back0 += 1 if float(r.vx) < 0.0 else 0
+		off[r.way] = int(off.get(r.way, 0)) + 1
+	_ok(back0 == 0 and off.size() >= 2, "negative control: with it off, B aimed away 8 times goes %s, never back (%d)" % [str(off), back0])
+	c["sendBack"] = true
+	var bad: Array = []
+	var n: int = 0
+	var turned: Array = (DirRecipe.rec().pools[DirRecipe.poolKey(S0.fighters[0])]["brawl.finish.turned"] as Array).map(func(q): return String(q.id))
+	for face in [1.0, -1.0]:
+		for q in [["B", 0, 1], ["B", 2, 2], ["B", 3, 3], ["S", 2, 2], ["S", 3, 3]]:
+			for sy in [0.0, 0.6]:   # level, and 31 degrees over it: both count as away
+				var S := _scene(soil, 3.0, face)
+				var seen: Dictionary = {"back": false, "x": 0.0}
+				var each := func(S2: SimState, _b, _r: Dictionary) -> void:
+					if S2.fighters[0].hd.at != 0 and DirFinish.pressWay(S2, S2.fighters[0]) == "past":
+						seen.back = true
+					if _r.blow < 0:
+						seen.x = S2.fighters[0].x
+				var r: Dictionary = _blow(S, soil, 3.0, String(q[0]), int(q[1]), -face, float(sy), 420, SimStrikeRead.LEFT if q[0] == "S" and face > 0.0 else (SimStrikeRead.RIGHT if q[0] == "S" else 0), each)
+				n += 1
+				var past: float = SimWrap.sdx(float(seen.x), float(r.x1)) * -face / BH
+				var top: float = float(c.share[DirFinish.ROWS[int(q[2])]][0]) * minf(SimPower.fullSpeed(S.fighters[0]), float(c.fullMax))
+				if r.way != "past" or r.low or r.said != "past" or not seen.back or not turned.has(r.piece) or float(r.get("side", 0.0)) != -face or float(r.vx) * face >= 0.0 or past < 2.0 or r.down < 0 or absf(Vector2(float(r.vx) / WorldSlide.launchTravel(1.0, 0.0), float(r.vy)).length() - top) > 0.25 * top:
+					bad.append([face, q, sy, r.way, r.said, seen.back, snappedf(float(r.vx), 1.0), snappedf(past, 0.1), snappedf(top, 1.0)])
+	_ok(bad.is_empty(), "aimed away, B and the right stick, three charges, both sides: %d of %d go past the striker, at across's own speed, with a turned strike, said from the press on, the side they go to said at the blow, and come down at least 2 bh behind %s" % [n - bad.size(), n, str(bad.slice(0, 4))])
+	# the other ways are the same to the bit with it on
+	var other: Array = []
+	for w in LEFT5 + [["rest", 0.0, 0.0], ["up and back", -0.7, 0.8], ["down and back", -0.7, -0.8]]:
+		var two: Array = []
+		for on in [false, true]:
+			c["sendBack"] = on
+			var S := _scene(soil, 3.0)
+			var r: Dictionary = _blow(S, soil, 3.0, "B", 0, float(w[1]), float(w[2]), 0)
+			two.append([r.way, r.vx, r.vy, r.blow])
+		if two[0] != two[1]:
+			other.append([w[0], two])
+	_ok(other.is_empty(), "the other five ways, the stick at rest, and up or down on that side: the same to the bit with it on %s" % str(other))
+	c["sendBack"] = true
+	# a low body: at the slide's own speed, and first down at least line.past.lowClearBh from where it was, so no furrow opens under the striker
+	var clear: float = float(c.line.past.lowClearBh)
+	var low: Array = []
+	for q in [["B", 0, 1], ["S", 2, 2], ["S", 3, 3]]:
+		for h in [0.2, 0.5, 0.95]:
+			var S := _scene(soil, float(h))
+			var at := {}
+			var r: Dictionary = _blow(S, soil, float(h), String(q[0]), int(q[1]), -1.0, 0.0, 420, SimStrikeRead.LEFT if q[0] == "S" else 0, func(S2: SimState, body, rr: Dictionary) -> void:
+				if rr.blow >= 0 and not at.has("x") and S2.tick - 1 > int(rr.blow) + int(rr.stop) + 1 and body.y <= SimJuggle._surface(S2, body.x, body.y, body.z) + 1.0:
+					at.x = body.x)
+			var gone: float = -SimWrap.sdx(float(r.x0), float(at.get("x", r.x0))) / BH
+			var sp: float = Vector2(float(r.vx) / WorldSlide.launchTravel(1.0, 0.0), float(r.vy)).length()
+			if r.way != "past" or r.low or float(r.vx) >= 0.0 or gone < clear - 0.5 or absf(sp - float(c.line.low.speed[int(q[2])])) > 0.25 * float(c.line.low.speed[int(q[2])]):
+				low.append([q, h, r.way, r.low, snappedf(gone, 0.1), snappedf(sp, 1.0)])
+	_ok(low.is_empty(), "a body under 1 bh up, three heights and three charges: never along the ground, at the slide's own speed, first down %.0f bh away or more %s" % [clear, str(low.slice(0, 4))])
+	# one lying down isn't finished by it, as today
+	var S4 := _scene(soil, 0.0)
+	var r4: Dictionary = _blow(S4, soil, 0.0, "B", 0, -1.0, 0.0, 0)
+	_ok(r4.way == "", "a body lying on the ground, B aimed away: no finish, as today (%s)" % r4.way)
+	# an enemy standing on that side is hit first, as today
+	var S5 := _scene(soil, 3.0)
+	var k5: int = _body(S5)
+	var o: int = _other(S5, -1.2)
+	var worth: float = S5.fighters[o].hd.worth
+	var r5: Dictionary = _blow(S5, soil, 3.0, "B", 0, -1.0, 0.0, 0, 0, func(S2: SimState, _b, _q: Dictionary) -> void:
+		if S2.fighters[o].hd.worth == worth:
+			S2.fighters[o].y = S2.fighters[0].y)
+	_ok(r5.way == "" and S5.fighters[o].hd.worth < worth and not DirFinish.sent(S5.fighters[k5]), "an enemy on the side you point to is hit, and nobody is sent back past you (%s, its toughness %.1f of %.1f)" % [r5.way, S5.fighters[o].hd.worth, worth])
+	# the side is the stick's, whoever has moved past whom by the blow
+	var sides: Array = []
+	for on in [false, true]:
+		c["sendBack"] = on
+		var S := _scene(soil, 3.0)
+		var r: Dictionary = _blow(S, soil, 3.0, "S", 2, 1.0, 0.0, 0, SimStrikeRead.RIGHT, func(S2: SimState, b, q: Dictionary) -> void:
+			var A2 = S2.fighters[0]
+			if q.blow < 0 and A2.hd.at != 0 and A2.hd.at - S2.tick <= 2:
+				A2.x = SimWrap.wrap(b.x + 0.6 * BH))
+		sides.append([r.way, signf(float(r.vx))])
+	_ok(sides[1] == ["across", 1.0] and sides[0] == ["across", -1.0], "pointed right, the striker carried past the body before the blow: it goes right (%s); with it off, left (%s)" % [str(sides[1]), str(sides[0])])
+	c["sendBack"] = true
+	# a set piece that can't be reached by the blow: the plain way the stick asked for, not across
+	var S6 := _scene(soil, 3.0)
+	var A6 = S6.fighters[0]
+	var M6 = S6.fighters[_body(S6)]
+	var gone: int = S6.buildings.size()   # the last building's number plus 1, stood down
+	S6.buildings[gone - 1].alive = false
+	var falls: Array = []
+	for w in [DirFinish.PAST, DirFinish.DOWN_AWAY, 0]:
+		var p: Dictionary = DirFinish._plan(S6, A6, M6, DirFinish.INTO, false, gone, 1, S6.tick, -1.0 if w == DirFinish.PAST else 1.0, w)
+		falls.append([int(p.way), signf(float(p.plan.ux)), float(p.plan.uy) < -0.6])
+	_ok(falls == [[DirFinish.PAST, -1.0, false], [DirFinish.DOWN_AWAY, 1.0, true], [DirFinish.ACROSS, 1.0, false]], "a building gone by the blow: past stays past, down and away stays down and away, and no kept way is across %s" % str(falls))
+	c["sendBack"] = was
 
 
 ## The energy: once, at the blow, the 2 extra with it, whichever way; nothing more when it's down. And the targets move on at the blow.

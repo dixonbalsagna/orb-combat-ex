@@ -7079,6 +7079,8 @@ func _fin_piece(f, way: String) -> String:
 		return ""
 	if not AnimData.keysets.has(String(row[0])):
 		AnimData.ensure_wave(String(row[1]))
+	if row.size() > 2 and String(row[2]).begins_with("zq."):
+		AnimData.ensure_wave("pair3")   # (the send back past the striker: the catch and the heave are the grapple's throw behind him, loaded at the press)
 	return String(row[0]) if AnimData.keysets.has(String(row[0])) else ""
 
 

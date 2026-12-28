@@ -470,6 +470,7 @@
             },
             "downTicks": { "type": "integer", "minimum": 60, "maximum": 600 },
             "toward": { "enum": ["forward", "across", "pick"] },
+            "sendBack": { "type": "boolean" },
             "stickPast": { "type": "number", "minimum": 0, "maximum": 1 },
             "straightDeg": {
               "type": "object",
@@ -502,8 +503,9 @@
             },
             "line": {
               "type": "object",
-              "required": ["across", "downAway", "low"],
+              "required": ["across", "downAway", "low", "past"],
               "properties": {
+                "past": { "type": "object", "required": ["lowClearBh"], "properties": { "lowClearBh": { "type": "number", "minimum": 0, "maximum": 100 } }, "additionalProperties": false },
                 "across": { "type": "object", "required": ["touchBh", "fromDeg", "toDeg"], "properties": { "touchBh": { "type": "number", "minimum": 0, "maximum": 100 }, "fromDeg": { "type": "number", "minimum": -90, "maximum": 90 }, "toDeg": { "type": "number", "minimum": -90, "maximum": 90 } }, "additionalProperties": false },
                 "downAway": { "type": "array", "items": { "type": "number", "minimum": -90, "maximum": 90 }, "minItems": 2, "maxItems": 2 },
                 "low": {
