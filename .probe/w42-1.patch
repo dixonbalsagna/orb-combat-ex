@@ -1,0 +1,445 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index d1aa543976a26f99b46ee7bb0b9dbed1e8ec9266..d7b3f552cb70deb813ed2c2f2f81351a506bfcba 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -1179,6 +1179,31 @@ func _heaps_on(k: int) -> Array:
+ 	return RenderSlideHeap.of(_S, R).filter(func(b) -> bool: return (b.at - mid).length() * R < b.far + out)
+ 
+ 
++## ... those of them that are drawn (_hide_all: not one whose set is still in hand), for a copy tile whose ground is worked out from its picture (RenderTileRims._seal). While they're asked for (earth_over) the job's own list of
++## what's hidden is put by; earth_done gives it back.
++var _earth_by: Array = []
++
++func earth_drawn(k: int) -> Array:
++	var laid: Array = _heaps_on(k)
++	if laid.is_empty():
++		return laid
++	_earth_by = [_hide, _back]
++	_hide_use(_hide_all, _back_all)
++	return laid.filter(func(b) -> bool: return not _hide.has(b.k)) if not _hide_heaps.is_empty() else laid
++
++
++func earth_done() -> void:
++	if not _earth_by.is_empty():
++		_hide_use(_earth_by[0], _earth_by[1])
++		_earth_by = []
++
++
++## How high the loose earth of those lies on tile k's point p (0 to TEX * TEX - 1): what _draft lays on a copy's ground.
++func earth_over(k: int, p: int, laid: Array) -> float:
++	var d: Vector3 = _point_dir(k, p % TEX - 1, p / TEX - 1)
++	return maxf(0.0, -_heap_here(d.x, d.y, d.z, laid)) if RenderSlideHeap.over(laid, d, R) else 0.0
++
++
+ ## Whether the store holds a rubble heap (WorldStore.KIND_HEAP: World's heap records on and a house fallen), looked at again only
+ ## when the store's count or hash changes (WorldStore._index's own key: a new record, a rollback, a swap).
+ func _heaps_now() -> bool:
+@@ -4509,8 +4534,10 @@ func _off_read(col: int, force: bool = false) -> bool:
+ 		_off_open = true   # another column's place: that one waits if it's in reach
+ 	_off_col[idx] = col
+ 	var cx: float = (float(col) + 0.5) * SimConst.COL
++	var lap: int = RenderFrameParts.start()
+ 	var d: Vector3 = dir_at(cx, 0.0, _S.frame)
+ 	var b: float = float(_S.base[col]) if not field_world else _stand_ground(col, d)
++	lap = RenderFrameParts.lap("... of that table, the match's ground there", lap)
+ 	var r0: float = _off[idx * 2]
+ 	var g0: float = _off[idx * 2 + 1]
+ 	# Dry ground below sea level is drawn at the sea's level; past the shore he's on the water either way.
+@@ -4518,6 +4545,7 @@ func _off_read(col: int, force: bool = false) -> bool:
+ 	_off[idx * 2 + 1] = b if not field_world else 0.5 * (SimField.col(_S, col) + SimField.col(_S, (col + 1) % SimConst.NC))   # the ground he stands on, for the fade: a body over it by TILE_LIFT_FROM is flying
+ 	if _off[idx * 2] != r0 or _off[idx * 2 + 1] != g0:
+ 		_off_dirty = true
++	RenderFrameParts.lap("... of that table, the drawn ground there", lap)
+ 	return true
+ 
+ 
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 77c8c8ff43b683ad80be732b25f6fb76847023c7..4c35067fb0d9bc827c424fa6d06cd5b4de53e973 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -462,10 +462,11 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 	if pane._sky_mat != null:
+ 		pane._sky_mat.set_shader_parameter("horizon", hz)
+ 	pane.mats.set_sky("horizon", hz)
++	lap = RenderFrameParts.lap("- the rest of the ground", lap)
+ 	if pane.planet.source == null:
+ 		field.bodies = host.bodies_drawn(a)
+ 		field.keep_off(cam_x, RenderLook.TILE_OFF_COLS / 2 if S.swing != null and S.swing.active else RenderLook.TILE_OFF_COLS)
+-	RenderFrameParts.lap("- the rest of the ground", lap)
++	RenderFrameParts.lap("- the table of columns bodies stand on", lap)
+ 
+ 
+ ## The fill's slice: its least, and a share of the room this machine has under the frame's target, by the frame time smoothed over a few frames.
+diff --git a/render/core/tile_rims.gd b/render/core/tile_rims.gd
+index 8ddf375dbf714f86fd3bd2343d6c1ffdb6637a7d..244c943c8794346b9af740e6c11f7746ac97a1a4 100644
+--- a/render/core/tile_rims.gd
++++ b/render/core/tile_rims.gd
+@@ -20,6 +20,8 @@ static var lean: bool = true        # tests only: false, as until 2026-12-28: wh
+ static var ahead_us: int = 0        # a tool's reading: what working out the new tiles' neighbours cost this frame
+ static var unsealed: bool = false # tests only: copies keep the edges they were copied with (ground_rim_check --unsealed must fail)
+ static var seal_us: int = 0         # a tool's reading: what the last seal() cost
++static var seal_tiles: int = 0      # ... and of how many tiles it went over edges
++static var earth_twice: bool = false   # tests only: a copy's edge takes a stopped body's loose earth for its ground, as until 2026-12-28 (ground_gap_check --earth-twice: row 21 must fail)
+ static var alone: bool = false    # tests only: no tile is told of a wider one beside it (ground_rim_check --alone must fail)
+ 
+ 
+@@ -161,6 +163,7 @@ static func _word(c: int, L: int, a: int, b: int, field: RenderTileField) -> flo
+ ## since: the ground's own count (RenderTileField.version) when this was last done. Returns the count now.
+ static func seal(fd: RenderTileField, since: int) -> int:
+ 	seal_us = 0
++	seal_tiles = 0
+ 	ahead_us = 0
+ 	if lean and not unsealed:
+ 		_rounds_ahead(fd)
+@@ -193,6 +196,7 @@ static func seal(fd: RenderTileField, since: int) -> int:
+ 	fd._to_seal.clear()
+ 	for k in ask:   # (in any order: the tile a place is read from is never changed there)
+ 		_seal(fd, k, ask[k])
++	seal_tiles = ask.size()
+ 	seal_us = Time.get_ticks_usec() - t0
+ 	return fd.version
+ 
+@@ -354,6 +358,7 @@ static func _seal(fd: RenderTileField, k: int, parts: int) -> void:
+ 	var cs: PackedByteArray = fd._cs[slot]
+ 	var ws: PackedFloat32Array = fd._wets[slot]
+ 	var ground: PackedFloat32Array = fd._drafts[k] if copy else PackedFloat32Array()
++	var laid: Array = fd.earth_drawn(k) if copy and not earth_twice else []   # a copy keeps its ground without the loose earth a stopped body left (RenderSlideHeap): that's laid on again whenever it's worked out
+ 	var any: bool = false
+ 	for r in runs:
+ 		var oh: PackedFloat32Array = fd._hs[r[0]]
+@@ -374,7 +379,7 @@ static func _seal(fd: RenderTileField, k: int, parts: int) -> void:
+ 				hs[q] = h
+ 				cs.encode_u32(q * 4, c)
+ 				if copy:
+-					ground[q] = h - g
++					ground[q] = h - g - (0.0 if laid.is_empty() else fd.earth_over(k, q, laid))
+ 				elif not ws.is_empty() and not ow.is_empty():
+ 					ws[q] = ow[p]
+ 				if gs.is_empty() and g != 0.0:
+@@ -383,6 +388,7 @@ static func _seal(fd: RenderTileField, k: int, parts: int) -> void:
+ 					gs[q] = g
+ 			p += dp
+ 			q += dq
++	fd.earth_done()
+ 	if any:
+ 		fd._hs[slot] = hs
+ 		fd._gs[slot] = gs
+diff --git a/render/tools/ground_gap_check.gd b/render/tools/ground_gap_check.gd
+index 1deb2b07a2d8cbaca8f01bb13a28365e149801ec..773f20683960607733d0b6d010591b8aba718f74 100644
+--- a/render/tools/ground_gap_check.gd
++++ b/render/tools/ground_gap_check.gd
+@@ -31,6 +31,14 @@ extends SceneTree
+ ##     without them, it's drawn wider than that size no more often, right under the first of them and in the picture near them, and no tile of the picture is left out for want of room. (Lateness alone says nothing: on
+ ##     2026-12-28 closed edges with the short list never changed a size in the picture, because the ground stayed wide all the way.) The fill's clock counts work here, so it's the same on any machine, and a tile takes the
+ ##     same number of frames; in play it takes what the player's own machine needs. Only with --only=20. (--one-under: with closed edges too, only the tile right under a body is made first, as until 2026-12-28.)
++##     Where it's wider under the first of them, the row says why: the next finer tile itself isn't made; it is, but one of its three sisters isn't; or all four are, and a tile beside them isn't drawn fine enough yet.
++##     Two readings, not bars: --fill=<2, 4, ...>: the ground's work gets so many times the time a frame; --wide-there: the second and third size along the way are made before, as when the whole planet's come with the game.
++##     A third, on a machine that does nothing else: --screen=<59.94, 60, ...>: the fill goes by the machine's own clock, as in play, and the frames come as on a screen of so many pictures a second; one that isn't done in time
++##     waits for the next. What the game's frame would take for the graphics card isn't in it.
++## 21. a stopped body's loose earth over the edge of a tile that's a copy (RenderTileField._draft): once its edge has been given the height its neighbours have there, its picture is still its own ground, its grooves and the
++##     earth, each once. Only with --only=21, with --rims. (--earth-twice: the edge's earth goes into the copy's ground too, and lies there twice at the next reading: it must fail.)
++## 22. what the frame costs in which a great crater's tiles are shown, all at once, with closed edges against today, by the machine's own clock: every edge of every one of them is gone over in it. A reading, it judges nothing.
++##     Only with --only=22, on a machine that does nothing else.
+ ## 16. row 12 while the planet turns. Only with --only=16. In the rows above the planet doesn't turn by itself (--turning: it may, as in play).
+ ##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays] [--fighting] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
+ ##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
+@@ -56,6 +64,7 @@ const TAKE_US: int = 16000      # ... and what a great bowl takes of a long olde
+ const BACK_FRAMES: int = 2       # ... till a trench is there again whose crater a rollback took back
+ const LONG_US: int = 1900        # the most a frame's fill may take on its work clock past what it was given (RenderTileField.given_us): the piece of work it ends in
+ const REAL_RUNS: int = 7         # row 17: how often each way is run,
++const SHOWN_FRAMES: int = 90     # row 22: its tiles are in after 55 to 59 on the four big planets
+ const FLAT_OUT: float = 60.0     # row 18: units a frame, a body thrown at full speed
+ const DASHES: Array = [60.0, 30.0, 12.0]   # row 20: units a frame,
+ const DASH_FRAMES: int = 200     # ... for so long each,
+@@ -103,6 +112,7 @@ func _initialize() -> void:
+ 	RenderTileField.take_now = not ("--trench-stays" in OS.get_cmdline_user_args())
+ 	RenderTileField.cut_once = not ("--cut-each" in OS.get_cmdline_user_args())
+ 	RenderTileGround.one_under = "--one-under" in OS.get_cmdline_user_args()
++	RenderTileRims.earth_twice = "--earth-twice" in OS.get_cmdline_user_args()
+ 	RenderTileRims.lean = not ("--whole-edges" in OS.get_cmdline_user_args())
+ 	RenderTileGround.pause_still = false   # (the rows that look at one crater's making run no tick; row 8 has the pause)
+ 	RenderTileField.steady_fill = true   # the fill on its work clock: the same frames whatever else the machine is doing
+@@ -589,6 +599,60 @@ func _real(hill: Vector3, spare: Array) -> void:
+ 	_back(spare)
+ 
+ 
++## Row 22. The fill's clock counts work, so the crater's tiles come in the same frame in every run. Of each frame the least of the runs, as in row 17.
++func _shown_at_once(hill: Vector3, spare: Array) -> void:
++	const WAYS: Array = [1, 2, 4]   # (REAL_WAYS)
++	var once: bool = RenderTileField.cut_once
++	var lean: bool = RenderTileRims.lean
++	RenderFrameParts.on = true
++	var least: Array = []
++	var parts: Array = []
++	var tiles: Array = []
++	for w in range(WAYS.size()):
++		least.append([])
++		parts.append([])
++		tiles.append([])
++		for k in range(SHOWN_FRAMES):
++			least[w].append(1 << 40)
++			parts[w].append({})
++			tiles[w].append(0)
++	for turn in range(WAYS.size() * (REAL_RUNS + 1)):
++		var w: int = turn % WAYS.size()
++		_real_way(WAYS[w], once)
++		_back(spare)
++		_crater(hill, GREAT, 420.0)
++		for k in range(SHOWN_FRAMES):
++			RenderFrameParts.us = {}
++			var t0: int = Time.get_ticks_usec()
++			_frame(true)
++			var us: int = Time.get_ticks_usec() - t0
++			if turn < WAYS.size():
++				continue
++			least[w][k] = mini(least[w][k], us)
++			tiles[w][k] = RenderTileRims.seal_tiles
++			for what in RenderFrameParts.us:
++				parts[w][k][what] = mini(int(parts[w][k].get(what, 1 << 40)), int(RenderFrameParts.us[what]))
++	var frames: Array = range(SHOWN_FRAMES)
++	var none: Array = _against(least[0], least[1], frames)
++	var got: Array = _against(least[0], least[2], frames)
++	print("     22. a great crater's %d frames, MEASURED on this machine: today's against today's again, the frame that got dearer the most got %d us dearer, the five most %s; closed edges: %d us dearer than today's, %d frames after the hit, the five most %s, the middle one %d" % [
++			SHOWN_FRAMES, none[0], none[1], got[0], got[4], got[1], got[2]])
++	for w in range(WAYS.size()):
++		var top: int = 0
++		var sealed: int = 0
++		for k in frames:
++			top = k if least[w][k] > least[w][top] else top
++			sealed = k if int(parts[w][k].get("- edges laid", 0)) > int(parts[w][sealed].get("- edges laid", 0)) else sealed
++		print("       %s: the dearest frame %d us, %d after the hit; the most the edges took %d us, %d after it, over %d tiles (that whole frame %d us, the same frame today %d); to the graphics card %d us" % [
++				REAL_WAYS[WAYS[w]], least[w][top], top, int(parts[w][sealed].get("- edges laid", 0)), sealed, tiles[w][sealed], least[w][sealed], least[0][sealed], int(parts[w][sealed].get("- edges: to the graphics card", 0))])
++	RenderFrameParts.on = false
++	RenderFrameParts.us = {}
++	RenderTileField.cut_once = once
++	RenderTileRims.lean = lean
++	RenderTileGround.rims = "--rims" in OS.get_cmdline_user_args()
++	_back(spare)
++
++
+ ## b's frames against a's: [the most one got dearer, the five most, the middle one, all of them together, which frame it was].
+ func _against(a: Array, b: Array, frames: Array) -> Array:
+ 	var by: Array = []
+@@ -686,6 +750,10 @@ func _lean(hill: Vector3, spare: Array) -> void:
+ 	var runs: Array = []
+ 	var ends: Array = []   # the ground itself, in each run's first frame and its last
+ 	var bits: int = 0
++	var laid: Array = []   # the pieces' ends, worked out once: from frame to frame the camera still comes to rest, and what's laid by it lay a ten-thousandth of a unit elsewhere in each run
++	for q in range(181 if near != Vector3.ZERO else 0):
++		var e: Vector3 = _near(near, -900.0 + 20.0 * float(q), 0.4 * float(q))
++		laid.append([e.x, e.y, e.z])
+ 	for w in range(4):   # one that isn't counted (the tiles of the first run come afresh); the long way, the long way again (the row's own steadiness), the short one
+ 		RenderTileRims.lean = w == 3
+ 		_back(spare)
+@@ -697,9 +765,7 @@ func _lean(hill: Vector3, spare: Array) -> void:
+ 			if k == 60:
+ 				_crater(near, RAD, DEEP)
+ 			for q in range(2 * k, 2 * k + (2 if near != Vector3.ZERO and k < 90 else 0)):
+-				var a: Vector3 = _near(near, -900.0 + 20.0 * float(q), 0.4 * float(q))
+-				var b: Vector3 = _near(near, -900.0 + 20.0 * float(q + 1), 0.4 * float(q + 1))
+-				WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 80.0, 150.0, S.T, 0)
++				WorldStore.addTrench(S, laid[q], laid[q + 1], 80.0, 150.0, S.T, 0)
+ 			_frame(true)
+ 			if w == 3 and k == 50 and "--one-bit" in OS.get_cmdline_user_args():
+ 				for q in fd._layer:
+@@ -778,7 +844,15 @@ func _dashes() -> void:
+ 			_stood = (had[1] as Array).duplicate()
+ 			_forget()
+ 			_stand()
+-			var got: Dictionary = _dash(float(v))
++			if "--wide-there" in OS.get_cmdline_user_args():
++				_dash(float(v), 200000)
++				_stood = (had[1] as Array).duplicate()
++				_forget(3)
++				_stand()
++			var got: Dictionary = _dash(float(v), _fill_us())
++			if _screen() > 0.0:
++				print("       (as on a screen of %.2f pictures a second: %d of %d frames weren't done in time; the fill was given %d us in the middle frame and took %d; %d tiles came)" % [_screen(), got.over, DASH_FRAMES, _mid(got.given), _mid(got.took), got.came.size()])
++			print("       (why it's wider under the first of them: in %d frames the finer tile isn't made, in %d a sister of it, in %d a tile beside them isn't fine enough yet; by two sizes or more in %d frames)" % [got.why[0], got.why[1], got.why[2], got.two])
+ 			late[way] += got.late
+ 			under[way] += got.behind
+ 			wide[way] += got.wide
+@@ -798,20 +872,45 @@ func _dashes() -> void:
+ 	_stand()
+ 
+ 
+-## Every tile let go but the widest and those kept for good (RenderTileStore).
+-func _forget() -> void:
++func _screen() -> float:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--screen="):
++			return float(a.trim_prefix("--screen="))
++	return 0.0
++
++
++static func _mid(of: Array) -> int:
++	var by: Array = of.duplicate()
++	by.sort()
++	return int(by[by.size() / 2]) if not by.is_empty() else 0
++
++
++## The least time a frame gives the ground's work, --fill times as much.
++func _fill_us() -> int:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--fill="):
++			return int(float(RenderLook.TILE_FILL_US) * float(a.trim_prefix("--fill=")))
++	return RenderLook.TILE_FILL_US
++
++
++## Every tile let go but those kept for good (RenderTileStore) and the sizes wider than `from`.
++func _forget(from: int = 1) -> void:
+ 	for k in range(mini(RenderTileField.POOL, fd._keys.size())):
+ 		var key: int = fd._keys[k]
+-		if key >= 0 and ((key >> 3) & 7) >= 1:
++		if key >= 0 and ((key >> 3) & 7) >= from:
+ 			fd._layer.erase(key)
+ 			fd._keys[k] = -1
+ 	fd.version += 1
+ 	tg._walk_v = -1
+ 
+ 
+-func _dash(v: float) -> Dictionary:
+-	var out: Dictionary = {"all": 0, "late": 0, "far": 0.0, "px": 0.0, "where": "none", "behind": 0, "sizes": 0, "seen": 0, "wide": 0, "list": 0, "us": [], "most": 0, "left": 0}
+-	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
++func _dash(v: float, slice: int) -> Dictionary:
++	var out: Dictionary = {"all": 0, "late": 0, "far": 0.0, "px": 0.0, "where": "none", "behind": 0, "sizes": 0, "seen": 0, "wide": 0, "list": 0, "us": [], "most": 0, "left": 0, "why": [0, 0, 0], "two": 0, "over": 0, "given": [], "took": [], "came": {}}
++	RenderTileField.steady_slice = slice
++	var beat: int = int(1.0e6 / _screen()) if _screen() > 0.0 and slice < 200000 else 0
++	RenderTileField.steady_fill = beat == 0
++	var there: Dictionary = fd._layer.duplicate()
++	var next: int = Time.get_ticks_usec() + beat
+ 	var x: float = _stood[0].x
+ 	var apart: float = SimWrap.sdx(_stood[0].x, _stood[1].x)
+ 	var was: Dictionary = {}   # a place on the ground -> [the size drawn there, the height, the size due by its distance]: in the frame before, where it was in the picture
+@@ -826,7 +925,21 @@ func _dash(v: float) -> Dictionary:
+ 			f.y = WorldTerrain.groundY(S, f.x) + DASH_OVER
+ 			f.vx = v * 60.0
+ 			f.vy = 0.0
++		if beat > 0:
++			while Time.get_ticks_usec() < next:
++				OS.delay_usec(20)
+ 		main.frame(1.0 / 60.0)
++		if beat > 0:
++			next += beat
++			while Time.get_ticks_usec() > next:   # not done in time
++				next += beat
++				out.over += 1
++		var read0: int = Time.get_ticks_usec()
++		out.given.append(fd.given_us)
++		out.took.append(fd.fill_us)
++		for key in fd._layer:
++			if not there.has(key):
++				out.came[key] = true
+ 		out.most = maxi(out.most, tg._drawn)
+ 		out.left = maxi(out.left, tg.left_out)
+ 		out.list = maxi(out.list, fd.first.size())
+@@ -848,6 +961,13 @@ func _dash(v: float) -> Dictionary:
+ 				if m == m0 and z == 0.0 and due > int(at[1]):
+ 					out.behind += 1
+ 					out.sizes = maxi(out.sizes, due - int(at[1]))
++					out.two += 1 if due - int(at[1]) > 1 else 0
++					var next: int = RenderTileField.key_at(d, int(at[1]) + 1)
++					var here_: int = RenderTileField.key_at(d, int(at[1]))
++					var sisters: bool = true
++					for q in range(4):
++						sisters = sisters and fd.has(RenderTileField.key_of(here_ & 7, int(at[1]) + 1, ((here_ >> 6) & 511) * 2 + (q & 1), ((here_ >> 15) & 511) * 2 + (q >> 1)))
++					out.why[0 if not fd.has(next) else (1 if not sisters else 2)] += 1
+ 				if main.pane.cam_rig.is_position_behind(w) or not view.has_point(main.pane.cam_rig.unproject_position(w)):
+ 					continue
+ 				out.seen += 1
+@@ -865,7 +985,13 @@ func _dash(v: float) -> Dictionary:
+ 						out.px = by * DASH_PX_AT / maxf(main.pane.cam_rig.global_position.distance_to(w), 1.0)
+ 						out.where = "frame %d, %.0f along from the first of them and %.0f beside the line, size %d to %d" % [k, SimWrap.sdx(here, float(m) * DASH_APART), z, was[id][0], at[1]]
+ 		was = now
++		if beat > 0:   # the check's own reading isn't the game's: neither the screen nor the fill's own look at the time between frames counts it
++			var read_us: int = Time.get_ticks_usec() - read0
++			next += read_us
++			tg._fill_at += read_us
+ 	out.us.sort()
++	RenderTileField.steady_fill = true
++	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
+ 	return out
+ 
+ 
+@@ -1024,6 +1150,10 @@ func _run() -> void:
+ 		_real(hill, spare)
+ 	if "--only=20" in OS.get_cmdline_user_args():
+ 		_dashes()
++	if "--only=21" in OS.get_cmdline_user_args():
++		_earth(spare)
++	if "--only=22" in OS.get_cmdline_user_args():
++		_shown_at_once(hill, spare)
+ 	if _only(18):
+ 		_lean(hill, spare)
+ 	if _only(13) or _only(14):
+@@ -1313,6 +1443,62 @@ func _close_by() -> Vector3:
+ 	return Vector3.ZERO
+ 
+ 
++func _earth(spare: Array) -> void:
++	var had: Array = [WorldTrench.on(), WorldCraters.globeHeapRecords(), RenderCraterBands.on, RenderSlideHeap.on]
++	WorldTrench.setOn(true)
++	WorldCraters.setHeapRecords(true)
++	RenderCraterBands.on = true
++	RenderSlideHeap.on = true
++	var by: Vector3 = _close_by()
++	var k: int = RenderTileField.key_at(by, 4) if by != Vector3.ZERO else -1
++	var said: String = "no place for it"
++	var good: bool = false
++	if k >= 0:
++		var mid: Vector3 = fd._point_dir(k, 0, 12)   # the middle of one of its sides
++		for q in range(3):   # the end of a trench, narrowing to where he stopped, 140 short of the heap's middle
++			var a: Vector3 = _near(mid, -365.0 + 75.0 * float(q), 0.0)
++			var b: Vector3 = _near(mid, -290.0 + 75.0 * float(q), 0.0)
++			WorldStore.addTrench(S, [a.x, a.y, a.z], [b.x, b.y, b.z], 60.0 - 20.0 * float(q), 140.0 * (1.0 - 0.3 * float(q)), S.T, -1)
++		WorldStore.addHeap(S, [mid.x, mid.y, mid.z], 140.0, 60.0, S.T, -1)
++		_frame(true)
++		_settle()
++		var copy: bool = fd._layer.has(k) and (fd._drafts.has(k) or fd._draft(k)) and fd._drafts.has(k)
++		said = "the tile couldn't be made a copy (there %s)" % fd._layer.has(k)
++		if copy:
++			var slot: int = int(fd._layer[k])
++			var was: PackedFloat32Array = (fd._hs[slot] as PackedFloat32Array).duplicate()
++			var before_: float = _twice(k)[0]
++			RenderTileRims._seal(fd, k, 255)
++			var got: Array = _twice(k)
++			var edge: int = 0   # points of its edge with earth on them that the neighbours' heights changed
++			for p in got[1]:
++				edge += 1 if fd._hs[slot][p] != was[p] else 0
++			good = edge >= 3 and before_ < 0.01 and float(got[0]) < 0.01
++			said = "%d points of the copy have earth on them, and at %d of those the edge took its neighbours' height; its picture was %.4f units at most from its ground, its grooves and the earth before that, and %.4f after (0.01 allowed)" % [(got[1] as Array).size(), edge, before_, float(got[0])]
++	_ok(good, "21. loose earth over a copied tile's edge: %s" % said)
++	_back(spare)
++	WorldTrench.setOn(had[0])
++	WorldCraters.setHeapRecords(had[1])
++	RenderCraterBands.on = had[2]
++	RenderSlideHeap.on = had[3]
++
++
++## Copied tile k: how far its picture is, at most, from its own ground, its grooves and the loose earth over it, each once; and its points with more than a unit of earth.
++func _twice(k: int) -> Array:
++	var slot: int = int(fd._layer[k])
++	var laid: Array = fd._heaps_on(k)
++	var off: float = 0.0
++	var on: Array = []
++	for p in range(RenderTileField.TEX * RenderTileField.TEX):
++		var d: Vector3 = fd._point_dir(k, p % RenderTileField.TEX - 1, p / RenderTileField.TEX - 1)
++		var earth: float = maxf(0.0, -fd._heap_here(d.x, d.y, d.z, laid)) if not laid.is_empty() else 0.0
++		var g: float = fd._gs[slot][p] if not (fd._gs[slot] as PackedFloat32Array).is_empty() else 0.0
++		off = maxf(off, absf(fd._hs[slot][p] - g - fd._drafts[k][p] - earth))
++		if earth > 1.0:
++			on.append(p)
++	return [off, on]
++
++
+ ## How far any of the places is from what it was in the other run about frame k (a bowl may open a frame sooner or later there).
+ func _past(a: PackedFloat64Array, other: Array, k: int) -> float:
+ 	var m: float = 0.0
+@@ -1508,4 +1694,7 @@ func _back(spare: Array) -> void:
+ 	S.store = (spare[0] as PackedFloat64Array).duplicate()
+ 	S.storeN = spare[1]
+ 	S.storeHash = spare[2]
++	# no tick has run since: the host's count of the marks the last tick began with is still the run's before, and the next run's first piece of trench would pass for an old one and be cut a tick early (RenderTileField.new_from)
++	main.host._marks0 = int(S.storeN)
++	main.host._marks1 = int(S.storeN)
+ 	_settle()
