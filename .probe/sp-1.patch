@@ -1,0 +1,160 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index f8e86a4dc..20ae39d30 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -6503,10 +6503,117 @@ func _test_slide_all() -> void:
+ 	_expect("flat" in slow.beats and "claw" in slow.beats and not ("stand" in slow.beats), said)
+ 	for b in [beat.beats, crawl.beats]:
+ 		_expect("flat" in b and not ("short" in b) and not ("sprawl" in b) and not ("stand" in b) and not ("claw" in b) and not ("stop" in b), said)
+-	# a beaten body still spinning from the blow lies on the ground, not in it: the sim's spin is taken out of the pose once
+-	var spin: Dictionary = _sp_run({"on": true, "all": true, "who": 0, "vx": -3000.0, "hd_phase": 6, "roll": true})
+-	_expect(float(spin.deep) > -10.0 and float(spin.deep) < 1.0e8, "slide, every body: a beaten body still spinning lies on the ground, not in it (lowest %.0f units)" % spin.deep)
+-	print(said, "; spinning, lowest %.0f" % spin.deep)
++	print(said)
++
++
++## A beaten pack body sent down the ground as Orb's matches do it: a horde match, so the limp body layer runs; the sim's own fall (DirHorde._fell), so its spin and bounces are the sim's. Only where it
++## starts and how fast it goes are set here. Returns the lowest drawn joint under the ground beneath it, sliding and off the ground after the first touch, as [units, joint, tick].
++func _sp_sent(o: Dictionary) -> Dictionary:
++	var trench_was: bool = WorldTrench.on()
++	var cut_was: bool = WorldCraters.globeCutOnly()
++	var proud_was: bool = RenderAnim.slide_proud
++	var all_was: bool = RenderAnim.slide_all
++	WorldTrench.setOn(true)
++	WorldCraters.setCutOnly(true)
++	RenderAnim.slide_proud = bool(o.on)
++	RenderAnim.slide_all = bool(o.on)
++	_sm(7, {"p1": false, "p2": false}, {"horde": true, "intro": false, "hordeFlight": false})
++	var S: SimState = main.host.S
++	RenderAnim._fighters.clear()
++	var out: Dictionary = {"staged": false, "slide": [1.0e9, "", -1, 0, 0.0, 0.0], "air": [1.0e9, "", -1, 0, 0.0, 0.0], "limp": 0.0, "beats": [], "spun": 0.0}
++	var G = null
++	while main.host.ticks < 600 and G == null:
++		main.frame(DT)
++		var cand = S.fighters[2]
++		if cand.hd.phase == 2 and not cand.out and main.host.ticks > 150:
++			G = cand
++	var x0: float = 0.0
++	while x0 < float(SimConst.NC) * SimConst.COL:
++		var g0: float = WorldTerrain.groundY(S, x0)
++		var rise: float = WorldTerrain.groundY(S, x0 - 400.0) - g0
++		var sloped: bool = bool(o.get("slope", false))
++		if g0 > 40.0 and WorldWater.depthAt(S, x0) <= 0.0 and (absf(rise) > 50.0 and absf(rise) < 100.0 if sloped else absf(rise) < 20.0 and absf(WorldTerrain.groundY(S, x0 - 900.0) - g0) < 40.0):
++			break
++		x0 += 100.0
++	if G != null:
++		var P = S.fighters[0]
++		P.x = SimWrap.wrap(x0 + 900.0)
++		P.y = WorldTerrain.groundY(S, P.x)
++		G.x = SimWrap.wrap(x0 + 60.0)
++		G.y = P.y
++		DirHorde._fell(S, P, G, 3)
++		G.x = x0
++		G.y = WorldTerrain.groundY(S, x0) + float(o.get("up", 20.0))
++		G.z = 0.0
++		G.vx = -3000.0
++		G.vy = float(o.get("vy", -500.0))
++		G.aimB = -1
++		out.staged = G.state == "launched" and G.hd.phase == 6
++		# it travels back first (toward -x, facing +x), as a body sent by a blow does: the slide's shapes are drawn only for that
++		G.face = 1.0
++		var seen: AnimFighter = RenderAnim.fighter(S, G)
++		seen.vface = 1.0
++		seen._face_init = true
++		var touched: bool = false
++		var was_sliding: bool = false
++		var since: int = 0
++		var rot0: float = float(G.rot)
++		for t in range(220):
++			if G.state == "launched" or G.state == "down":
++				G.face = 1.0
++			main.frame(DT)
++			if S.fighters.find(G) < 0 or G.out or not (G.state == "launched" or G.state == "down"):
++				break
++			touched = touched or G.slide > 0.0
++			since = 0 if G.slide > 0.0 and not was_sliding else since + 1   # ticks since the last touch of the ground
++			was_sliding = G.slide > 0.0
++			out.spun = maxf(float(out.spun), absf(wrapf(float(G.rot) - rot0, -PI, PI)))
++			var af: AnimFighter = RenderAnim.fighter(S, G)
++			out.limp = maxf(float(out.limp), af._hd_limp)
++			var beat: String = String(af.debug.get("sp_beat", ""))
++			if beat != "" and (out.beats.is_empty() or out.beats.back() != beat):
++				out.beats.append(beat)
++			if not touched:
++				continue
++			var bq: Array[Quaternion] = AnimPose.identity_q()
++			var bp := PackedVector3Array()
++			bp.resize(AnimRig.N)
++			AnimPose.fk(af.q, af.hips, bq, bp)
++			var key: String = "slide" if G.slide > 0.0 else "air"
++			for nm in ["pelvis", "spine_1", "spine_2", "neck", "head", "forearm_l", "forearm_r", "hand_l", "hand_r", "shin_l", "shin_r", "foot_l", "foot_r"]:
++				var at: Vector2 = af._meet_screen(G, af.vface, bp[AnimRig.index[nm]] + af.root_off, G)
++				var h: float = G.y + at.y - WorldWater.floorAt(S, G.x + at.x, G.z)
++				if h < float(out[key][0]):
++					out[key] = [h, nm, t, since, af._hd_flat, WorldWater.floorAt(S, G.x + at.x, G.z) - WorldWater.floorAt(S, G.x, G.z)]
++	RenderAnim.slide_proud = proud_was
++	RenderAnim.slide_all = all_was
++	WorldTrench.setOn(trench_was)
++	WorldCraters.setCutOnly(cut_was)
++	return out
++
++
++## The performed slide never draws a beaten body deeper in the ground than it lies with the pose off (2 units allowed): on flat ground, through a bounce and on a slope, sliding and off the ground.
++func _test_slide_deep() -> void:
++	for row in [["flat", {}], ["through a bounce", {"up": 500.0, "vy": -2600.0}], ["on a slope", {"slope": true}]]:
++		var runs: Array = []
++		for on in [true, false]:
++			var o: Dictionary = {"on": on}
++			o.merge(row[1])
++			runs.append(_sp_sent(o))
++		var on_run: Dictionary = runs[0]
++		var off_run: Dictionary = runs[1]
++		var ran: String = "slide depth, %s: staged (%s), limp %.2f, spun %.0f deg, beats %s" % [row[0], str(on_run.staged), on_run.limp, rad_to_deg(float(on_run.spun)), str(on_run.beats)]
++		_expect(on_run.staged and off_run.staged and float(on_run.limp) > 0.5 and "flat" in on_run.beats and off_run.beats.is_empty(), ran)
++		print(ran)
++		for key in ["slide", "air"]:
++			var a: Array = on_run[key]
++			var b: Array = off_run[key]
++			if key == "air" and row[0] != "through a bounce" and float(a[0]) > 1.0e8:
++				continue
++			# (and what else was true there: ticks since the touch, how far the limp layer had laid the body flat, and how much higher the ground is under that joint than under the body)
++			var said: String = "slide depth, %s, %s: lowest %.0f (%s at tick %d, %d ticks from the touch, flat %.2f, ground %.0f higher there); with the pose off %.0f (%s at tick %d, %d, %.2f, %.0f)" % [row[0], "sliding" if key == "slide" else "off the ground", a[0], a[1], a[2], a[3], a[4], a[5], b[0], b[1], b[2], b[3], b[4], b[5]]
++			_expect(float(a[0]) < 1.0e8 and float(b[0]) < 1.0e8 and float(a[0]) >= minf(float(b[0]), 0.0) - 2.0, said)
++			print(said)
+ 
+ 
+ ## A felled body that rolls (roll over): once over at most at the pace of the sim's spin, nothing with the switch off, and it comes to rest as it lay.
+@@ -6637,7 +6744,7 @@ func _sp_run(o: Dictionary) -> Dictionary:
+ 	f.rot = 0.0
+ 	f.spin = 0.0
+ 	f.face = face
+-	var res := {"beats": [], "at": {}, "viol": 0, "nan": 0, "slid": 0, "brace": 0, "q": [], "hang": 0.0, "jump": 0.0, "ride": [], "stop": [], "join": 0.0, "hang_beat": "", "swung": 0, "sunk": 1.0e9, "turned": 0.0, "turned_at": "", "judged": 0, "xs": [], "flat_was": null, "flat_n": 0, "still": 0, "sg": {}, "seen": [], "hands": [], "pts": [], "deep": 1.0e9}
++	var res := {"beats": [], "at": {}, "viol": 0, "nan": 0, "slid": 0, "brace": 0, "q": [], "hang": 0.0, "jump": 0.0, "ride": [], "stop": [], "join": 0.0, "hang_beat": "", "swung": 0, "sunk": 1.0e9, "turned": 0.0, "turned_at": "", "judged": 0, "xs": [], "flat_was": null, "flat_n": 0, "still": 0, "sg": {}, "seen": [], "hands": [], "pts": []}
+ 	var was: Array = []
+ 	var was_beat: String = ""
+ 	var brace_under: float = float(AnimData.slide.claw_below)
+@@ -6729,7 +6836,6 @@ func _sp_run(o: Dictionary) -> Dictionary:
+ 			var low: float = 1.0e9
+ 			for v in now:
+ 				low = minf(low, (v as Vector2).y)
+-			res.deep = minf(res.deep, low)
+ 			if low > res.hang:
+ 				res.hang = low
+ 				res.hang_beat = "%s, turned %.0f deg" % [b, rad_to_deg(float(f.rot))]
+@@ -13449,6 +13555,7 @@ const SECTIONS := [
+ 	"_test_wall_body",
+ 	"_test_slide_all",
+ 	"_test_slide_roll",
++	"_test_slide_deep",
+ 	"_test_slide_proud",
+ 	"_test_slide_tumble",
+ 	"_test_slide_takeoff",
+@@ -13494,7 +13601,7 @@ const SECTIONS := [
+ ## `--set=<name>` runs a short list from SECTIONS, in SECTIONS' order (never with --part). "push" is what every push runs in Orb's state, kept to about 6 minutes on this PC (twice that on a CI runner):
+ ## the sections another director's change is likeliest to break. Everything else runs nightly, and whole before any render/anim change is parked. `--parts-selftest` proves every name is a section.
+ const SETS := {
+-	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
++	"sp": ["_test_slide_all", "_test_slide_roll", "_test_slide_deep", "_test_slide_proud", "_test_slide_ground", "_test_slide_ladder", "_test_slide_tumble", "_test_slide_takeoff", "_test_slide_rungs"],
+ 	"tow": ["_test_tow"],
+ 	"heldx": ["_test_held_x_pile"],
+ 	"offfeet": ["_test_off_feet_no_reel"],
