@@ -1526,6 +1526,9 @@ jobs:
       - name: "Camera wider Pile-On check, in Orb's state (with Reduce flashing on, the Pile-On view stands a steady share further out, and nothing else about it changes)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_wider_check.gd'
+      - name: "Camera level picture check, in Orb's state (one on one with Reduce flashing on, the picture doesn't tilt while the planet turns, and the camera's path through a throw is the same tick for tick; about 1 to 2 min)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_still_check.gd'
       - name: "Render determinism, in Orb's state (gameplay hashes match with the scene running; both seeds, 5,400 ticks; Simulation's one-line fix to the check, 1c54e14eb; 6 to 8 min)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
@@ -1693,6 +1696,11 @@ jobs:
       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'
+      - name: "... with the ground's closed edges on, and a pause while the planet turns (ground_gap_check --rims, --only=16)"
+        if: ${{ !cancelled() }}
+        run: |
+          node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --rims
+          node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --rims --only=16
       - name: "... negative control (each tile shown as soon as it's done, as until 2026-12-25: must fail)"
         if: ${{ !cancelled() }}
         run: |
@@ -1700,7 +1708,7 @@ jobs:
           if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --as-before --only=1,3,8,12 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
-          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+          for row in 1 3 8 12; do grep -qE "^ *FAIL $row\. " "$out" || { echo "row $row didn't fail"; exit 1; }; done
       - name: "... negative control (a crater's level ground comes with its tiles: must fail)"
         if: ${{ !cancelled() }}
         run: |
@@ -1733,6 +1741,22 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+      - name: "The ground's tiles close at every edge, whatever sizes lie side by side, with tiles missing and a trench across them (ground_rim_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_rim_check.gd'
+      - name: "... negative control (no tile is told of a wider one beside it: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/rim-alone.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_rim_check.gd -- --alone > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 3\. ' "$out"
+      - name: "... negative control (an edge's point moves to the wider tile's but keeps its own tile's height: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/rim-own.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_rim_check.gd -- --own-ground > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 5\. ' "$out"
       - name: "A crater nobody touches stays still as the camera turns, with more of them in the picture than sixteen (crater_still_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd'
@@ -2004,49 +2028,72 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Desync detection (injected divergences are caught at a checkpoint, LAN and p120)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120'
       - name: Desync detection, negative control (a blind detector and a lazy one must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control'
       - name: Desync detection, the AI's timers (a changed timer is reported at the next checkpoint)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120'
       - name: Desync detection, the AI's timers, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --ai-timers --seeds=1 --ticks=600 --profiles=lan,p120 --negative-control'
       # A slow PC's long last frame (Netcode, 2026-12-20: a big planet hung at "Getting ready"): the joiner stops for 20 s before the handshake and the match must still begin; its control runs ENet's own limits and must lose the link. They open a port: CI only, never on Orb's PC
       - name: 'Two-process ENet match, the joiner unserviced for 20 s before the handshake (it must start and agree; CI only, it opens a port)'
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --join-stall=20000'
       - name: 'Two-process ENet match, the same stall with the engine''s own limits, control (the link must be lost; CI only, it opens a port)'
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --join-stall=20000 --stall-control --timeout=60'
       - name: Spectator check (a spectator's hashes match the players', LAN, p120 and far)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/spectator_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far'
       - name: Spectator check, negative control (deliberate breaks must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/spectator_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
       - name: Delay chooser check (the input delay follows the device and the round trip)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/delay_check.gd'
       - name: Delay chooser check, negative control (two broken choosers must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/delay_check.gd -- --negative-control'
       - name: Transport check (the codec, the handshake on every profile and device pair, two hosts through the codec)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/transport_check.gd'
       - name: Transport check, negative control (a smaller-proposal handshake and no time sync must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/transport_check.gd -- --negative-control'
       - name: Online code check (the codes two players swap to play online, round trips, pastes, refusals, descriptions and 6,000 bad pastes, no sockets)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/online_code_check.gd'
       - name: Online code check, negative control (a skipped check, home addresses let through and home candidates carried must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/online_code_check.gd -- --negative-control'
       - name: Capture check (Tools' two-sided capture, the host's and the joiner's screens at p80j and p200 roll back and agree, no socket)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/capture_check.gd'
       - name: Capture check, negative control (at no delay nothing rolls back, so its rows must fail)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/capture_check.gd -- --negative-control'
       # Rollback with the fighter AIs driving both slots for their first 600 ticks, 10 seconds (docs/net/rollback.md section 12; Netcode's ai-depth report, NEEDS 1): every confirmed tick equal on lan, p120 and far.
       # No KO here: a driven match takes 10 to 40 minutes a session in this check, so the runs to a KO are a batch.
       - name: Rollback check, fighter AIs for 600 ticks (NetAiDriver on every slot, lan, p120 and far)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far'
       - name: Rollback check, fighter AIs for 600 ticks, negative control (a restore with one wrong RNG bit, a missed rollback and an impure AI must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
       # Walls across rollbacks (ADR 0015; docs/net/trial-setup.md): the trial on a world where a building crosses the fighters' line, so a re-run tick must meet the same face. The trial's own world has none
       - name: Rollback check, the walls setup (a body at a wall must happen, and a rollback must re-run it)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=walls --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120'
       - name: Rollback check, the walls setup, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=walls --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
 
   net-b:
@@ -2060,22 +2107,32 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Rollback check, AI takeover at an agreed tick (either peer hands a slot to the sim's AI)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far'
       - name: Rollback check, AI takeover, negative control (a peer switching a tick late must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --takeover=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
       - name: Rollback check, a dropped peer (its slot dropped at an agreed tick)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far'
       - name: Rollback check, a dropped peer, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
       # No calm-turn rollback row (Netcode, 2026-12-28). It decided its turn at tick 301 and never swapped, so it passed with the swap untested. Players' planets (generation 3) have no calm turn; their turn,
       # the swing, is rolled back by swing_check, with a control. The setup stays: rollback_check --setup=calm --turn-at=300, which fails unless a turn swaps.
       - name: Rollback check, the trial setup (Orb''s trial switches on; streams, grabs and ballistic shots must happen)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120'
       - name: Rollback check, the trial setup, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
       # From net-3 on 2026-12-15 (it ran 32 of its 30 minutes on a slow runner); the check itself stays there, the two need nothing of each other.
       - name: LAN game side check, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_check.gd -- --ticks=1200 --negative-control'
 
   net-5:
@@ -2089,20 +2146,29 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       # A swing under rollback (docs/net/rollback.md section 15): a forced flip of a swing and of the store, the rate bound, the digest on a field world
       - name: Swing check (late inputs flip a swing, the line and store restore, the correction stays in the rate bound)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/swing_check.gd -- --right-stick'
       - name: Swing check, negative control (each deliberate break must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/swing_check.gd -- --negative-control'
       # The kick under rollback, its desync pair (docs/net/rollback.md section 16): moved here from net-3 on 2026-12-02, when the LAN parks grew net-3's LAN pair
       - name: Desync check with the kick on
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120'
       - name: Desync check with the kick on, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=kick --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
       # UI's network cards on NetLan's own states (docs/ui/lan-cards.md section 8a): two links over in-memory links, each with UI's HUD, pressed as a player presses it. No socket
       - name: LAN cards on the link (host, join, the six failures, out of step, play again, cancel, Reduce flashing held on)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd'
       - name: LAN cards on the link, negative control (the states held back, the cards must miss them)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd -- --negative-control'
 
   # The second half of the network checks (split from the job above on 2026-11-14, when the one job took 49 minutes against its limit of 60): the second word, the two-PC compare, the LAN game side, the swing, the field world,
@@ -2119,34 +2185,50 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       # The intent's second word (docs/net/rollback.md section 14): the wire, prediction and rollback, the digest, the report's replay, the match key
       - name: Second word check (wire, prediction, three profiles against a straight run, digest, replay, match key)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/word_check.gd'
       - name: Second word check, negative control (each deliberate break must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/word_check.gd -- --negative-control'
       - name: Rollback check with the right stick on (two peers match the straight run, LAN and two lossy profiles)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --right-stick --seeds=1 --ticks=300 --profiles=lan,p80j,p200'
       # Do two processors agree? (docs/net/two-pc-check.md): the report and its compare, here on one machine
       - name: Two-PC check, self-test (two runs agree, a rematch equals a fresh match)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/two_pc_check.gd -- --self-test --ticks=900'
       - name: Two-PC check, negative control (each deliberate change must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/two_pc_check.gd -- --negative-control --ticks=900'
       - name: Rollback check, sim AI as P2 (the AI inside the tick, re-run by rollbacks)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far'
       - name: Rollback check, sim AI as P2, negative control (the same breaks must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --ai=sim --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
       - name: Rollback check, depth setup (fight lanes with depth physical, scripted inputs)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far'
       - name: Rollback check, depth setup, negative control (a wrong restore and a missed rollback must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=depth --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
       - name: Rollback check, planet2 setup (a gen 2 ring planet, as QA plays them)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far'
       - name: Rollback check, planet2 setup, negative control (a wrong restore and a missed rollback must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=planet2 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
       # The partner inset's confirmed moments (docs/net/confirmed-moments.md): what a network match hands the render is each tick as it finally ran
       - name: Confirmed moments check (every final tick handed over once and equal to a straight run, never a guess a rollback took back)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/moments_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far'
       - name: Confirmed moments check, negative control (keeping the first runs must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/moments_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far --negative-control'
 
   net-3:
@@ -2160,15 +2242,22 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       # The private LAN test's game side, no socket (docs/net/lan-v1.md): a press goes once, a frozen tick doesn't eat it, the game gets its fx
       - name: LAN game side check
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_check.gd -- --ticks=1200'
       - name: Rollback check on a field world, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=field --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
       # The kick under rollback (docs/net/rollback.md section 16): flying bots, which must kick
       - name: Rollback check with the kick on
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far'
       - name: Rollback check with the kick on, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=kick --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
 
   # The trial setup's desync row, one profile a job since 2026-12-03 (the EP's lever): with lan and p120 in one row it took 30.8 minutes on run 47067731910
@@ -2184,25 +2273,38 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Desync check, the trial setup, on lan (the trial''s injections are caught at a checkpoint; the check picks its seed)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan'
       - name: Desync check, the trial setup, negative control (the trial''s own blind digests, on lan; the check picks its seed)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=lan --negative-control'
       - name: 'Throw rollback (the release of a held throw reaches the other PC 7 ticks late and is run again: the same send, slide and state on both; tiers 1 and 3, and over the sea; Netcode, under 2 min)'
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd'
       - name: Throw rollback, negative control (a release heard and not run again must be seen)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --negative-control'
       - name: 'Throw rollback on the trench (tiers 3 and 4, the trial setup: a late release digs the same trench on both PCs, and a late input mid-slide takes back digging ticks; Netcode, about 1 min)'
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --stack'
       - name: Throw rollback on the trench, negative control (a release heard and not run again must be seen, in the ground too)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --stack --negative-control'
       - name: Throw rollback from the entrance's holes (as the game begins a match, both ways at tiers 2 to 4, late release and mid-slide; Netcode)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --entry'
       - name: Throw rollback from the entrance's holes, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --entry --negative-control'
       - name: Throw rollback with a house in the way (tiers 2 to 4, the ticks it is hit in are run again; Netcode)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --house'
       - name: Throw rollback with a house in the way, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/throw_rollback_check.gd -- --house --negative-control'
 
   net-8:
@@ -2216,11 +2318,17 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Desync check, the trial setup, on p120 (the trial''s injections are caught at a checkpoint under rollback; the check picks its seed)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=trial --seeds=auto --ticks=720 --profiles=p120'
       - name: Desync check on a field world (two seeds, because one injection can heal on a seed)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120'
       - name: Desync check on a field world, negative control
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/desync_check.gd -- --setup=field --seeds=1,2 --ticks=600 --profiles=lan,p120 --negative-control'
       - name: 'Skid rollback (the skid''s ways out, every new switch on: a try that reaches the other PC 7 ticks late is run again, too soon and in time, a throw that starts in a re-run, both skidding at once; Netcode, about 1.5 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/skid_rollback_check.gd'
@@ -2242,34 +2350,50 @@ jobs:
       - uses: ./.github/actions/setup-godot
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on in the data files for the network checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: Two-process ENet match on 127.0.0.1 (both processes match each other and the straight run, LAN and p200)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=1800 --profiles=lan,p200'
       - name: Two-process ENet match, negative control (a perturbed joiner must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=1800 --profiles=lan,p200 --negative-control'
       - name: Two-process ENet match, a late host (the PC that joins started 40 s first; Netcode two-fights; CI only, it opens a port)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --late-host=40000'
       - name: Two-process ENet match, calls left over while the host's port goes unserviced for 8 s (the listener's spare slots must let the live call in; CI only, it opens a port)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --late-host=4000 --listen-stall=8000'
       - name: Two-process ENet match, calls left over, control (one slot, the old listener; the peers must not meet within 20 s)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --ticks=600 --profiles=lan --late-host=4000 --listen-stall=8000 --one-slot --timeout=20'
       - name: Two-process ENet match, the trial setup (Orb's trial switches in both processes; streams, grabs and ballistic shots must happen; CI only, it opens a port)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --setup=trial --seed=2 --ticks=900 --profiles=lan,p200'
       - name: Two-process ENet match, the trial setup, negative control (a perturbed joiner must be caught)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/enet_check.gd -- --setup=trial --seed=2 --ticks=900 --profiles=lan,p200 --negative-control'
       - name: Rollback desync on Pile-On's 13 bodies (Orb's Pile-On setup for two, two seeds, state hashes every 30 ticks, LAN and p120; about 70 s; Netcode's snapshot cuts)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=pileon --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120'
       - name: Rollback desync on Pile-On's 13 bodies, negative control (a planted break must be caught on p120 and far; about 100 s)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=pileon --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
       # LAN discovery over real UDP sockets (docs/net/lan-v1.md): a host on 127.0.0.1 and a joiner on 127.0.0.2, port 47101 and the one after it, no outside service. CI only: never on Orb's PC (a firewall prompt).
       - name: LAN discovery over UDP (a joiner lists the hosting PC's game once, then the two port-taken failures are provoked for the log check; CI only, it opens two ports)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/discovery_check.gd'
       - name: LAN discovery over UDP, negative control (a PC that isn't hosting answers nothing)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/discovery_check.gd -- --negative-control'
       # Legal RL-338: no address and no join code in the ENet peers' own logs and out files, or in Godot's own last logs (the two discovery runs above among them).
       # It must run straight after them: Godot keeps a project's last 5 logs. It opens no socket, but it reads only what the steps above leave, so the EP's local mirror skips it.
       - name: No address or join code in the logs (the ENet peers' own logs and out files, Godot's own last logs; Legal RL-338)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/addr_check.gd -- --need-peers=4 --need-discovery'
       - name: No address or join code in the logs, negative control (planted documentation addresses must be found, clean lines not)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/addr_check.gd -- --negative-control'
 
   # World's checks (sim/world/tools): the 48 scripts that print a verdict line, listed in tools/world-checks.json (the probes, profiles, benches and soaks beside them are left out there, each with its reason).
@@ -2317,7 +2441,7 @@ jobs:
   world:
     name: World checks (sim/world/tools, verdict lines), shard ${{ matrix.shard }} of 9
     runs-on: ubuntu-24.04
-    timeout-minutes: 35   # budget 20 min; nine shards from 2026-12-24 (seven ran 14.6 to 20.7, 27.8 at most): about 14 expected (tools/world-checks.json seconds)
+    timeout-minutes: 90   # PROOF BRANCH ONLY (with the planet change on); budget 20 min; nine shards from 2026-12-24 (seven ran 14.6 to 20.7, 27.8 at most): about 14 expected (tools/world-checks.json seconds)
     strategy:
       fail-fast: false
       matrix:
@@ -2333,6 +2457,9 @@ jobs:
         run: node tools/world-checks.mjs --verify
       - name: World checks' shard self-test (the shards together run every listed check once; a bad shard is refused)
         run: node tools/world-checks-selftest.mjs
+      - name: "PROOF BRANCH ONLY, never landed: the planet change on for the World checks"
+        run: |
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(s);"
       - name: World checks, this shard (each through tools/gate.mjs --verdict)
         run: node tools/world-checks.mjs --run --shard ${{ matrix.shard }}/9
       - name: A body under the lake and sea floor rises at most 7.5 a tick (floor on)

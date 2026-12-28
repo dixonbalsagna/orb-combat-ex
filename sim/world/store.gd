@@ -128,21 +128,23 @@ static func _take(ent: Dictionary, S, k: int) -> void:
 ## The index of S's store, current: built from the records when the count, hash or planet size is not what it last indexed (with rewindCut, cut back instead where it can be).
 static func _index(S) -> Dictionary:
 	var id: int = S.get_instance_id()
-	var ent: Dictionary = _ix.get(id, {})
-	if ent.is_empty() or int(ent.n) != int(S.storeN) or int(ent.hash) != int(S.storeHash) or float(ent.R) != _R():
-		if rewindCut and _rewind(S, ent):
+	var ent = _ix.get(id)   # (no default: a read with the index current allocates nothing)
+	if ent == null or int(ent.n) != int(S.storeN) or int(ent.hash) != int(S.storeHash) or float(ent.R) != _R():
+		if rewindCut and ent != null and _rewind(S, ent):
 			return ent
-		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "R": _R(), "grid": {}, "sup": {}, "cull": {}}
+		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "R": _R(), "grid": {}, "sup": {}, "cull": {}, "eff": {}, "rise": {}, "moved": {}, "moves": [], "noted": {}, "until": 0.0}
 		if rewindCut:
 			ent["runs"] = [0]
 			ent["journal"] = []
 			ent["ends"] = []
 		var h: int = 0
-		for k in range(int(S.storeN)):
+		for k in range(int(S.storeN)):   # in order, as they were added: what the water did after each is what it did then
 			_take(ent, S, k)
 			if ent.has("runs"):   # the hash at each count, folded again as _push folded it
 				h = _fold(h, Array(S.store.slice(k * STRIDE, (k + 1) * STRIDE)))
 				ent.runs.append(h)
+			if S.store[k * STRIDE + O_WATER] > DRY * 0.5:
+				_spread(S, ent, k)
 		if _ix.size() > 16:
 			_ix.clear()
 		_ix[id] = ent
@@ -271,6 +273,9 @@ static func _push(S, rec: Array) -> int:
 			full.append(float(rec[k]))
 		else:
 			full.append(DRY if k == O_WATER else (-1.0 if k == O_SUP else 0.0))
+	if full[O_WATER] > DRY * 0.5 and S is SimState:
+		_index(S)   # current before the record goes in, so what its water does to the older holes is seen now, and their cue sent, whatever was read before
+		live = true
 	for k in range(STRIDE):
 		S.store.append(full[k])
 	var h0: int = int(S.storeHash)
@@ -285,6 +290,13 @@ static func _push(S, rec: Array) -> int:
 			ent.runs.append(int(S.storeHash))
 		ent.n = n + 1
 		ent.hash = int(S.storeHash)
+		if full[O_WATER] > DRY * 0.5:
+			var changed: Array = []   # [record, the surface it held before] of each older hole this one's water changes
+			_spread(S, ent, n, changed)
+			if S is SimState and WorldFill.planetWater(S):
+				_douse(S, n)
+				for c in changed:
+					_cueLevel(S, ent, int(c[0]), float(c[1]))
 	return n
 
 
@@ -735,6 +747,7 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 			if wk > fw:
 				fw = wk
 				fk = int(fks[i])
+		var held: bool = WorldCraters.globeFlattenHeld()
 		if peek and (noGuard or fw <= 0.0 or not (groove < 0.0 or sum + lip > WorldCraters.globeCeil() or sum + lip < WorldCraters.globeFloor())):
 			lw = fw
 		else:
@@ -744,7 +757,10 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 				var here: float = _fieldH(S, qx, qy, qz)
 				for i in range(0, fks.size(), 2):
 					var wc: float = fks[i + 1]
-					cut = minf(cut, wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here))
+					var one: float = wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here)
+					if held and one < 0.0:
+						one = maxf(one, -_floorLimit(S, ent, int(fks[i]), qx, qy, qz, R))
+					cut = minf(cut, one)
 				lift = cut
 			else:
 				var floorG: float = 0.0
@@ -757,6 +773,11 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 						gsum += wg * _centreGround(S, ent, int(fks[i]))
 					floorG = gsum / wsum
 				lift = fw * (floorG - _fieldH(S, qx, qy, qz))
+				if held:
+					var most: float = 0.0
+					for i in range(0, fks.size(), 2):
+						most = maxf(most, _floorLimit(S, ent, int(fks[i]), qx, qy, qz, R))
+					lift = clampf(lift, -most, most)
 			sum += lift
 	_pg = groove   # set last: the flatten above reads the field, which may read the store again
 	_pl = lip
@@ -948,6 +969,43 @@ static func repeatsOf(S, k: int) -> int:
 	return int(S.store[k * STRIDE + O_REP])
 
 
+static func depthOf(S, k: int) -> float:
+	return S.store[k * STRIDE + 5]
+
+
+static func rimOf(S, k: int) -> float:
+	return S.store[k * STRIDE + 6]
+
+
+## The hole a blow of bowl radius r at unit direction (qx, qy, qz) lands in: of the crater bowls (not superseded) that hold the point, or whose centre the blow's own bowl holds, the one with the most earth
+## out of it (r^2 x depth; the newer of two equal). -1 for none.
+static func bowlToWiden(S, qx: float, qy: float, qz: float, r: float) -> int:
+	if int(S.storeN) == 0:
+		return -1
+	var R: float = _R()
+	var ent: Dictionary = _index(S)
+	var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
+	if not ent.grid.has(key):
+		return -1
+	var best: int = -1
+	var most: float = 0.0
+	for k in ent.grid[key]:
+		var o: int = k * STRIDE
+		var kind: int = int(S.store[o])
+		if (kind != KIND_CRATER and kind != KIND_MERGE) or ent.sup.has(k):
+			continue
+		var dx: float = (qx - S.store[o + 1]) * R
+		var dy: float = (qy - S.store[o + 2]) * R
+		var dz: float = (qz - S.store[o + 3]) * R
+		if sqrt(dx * dx + dy * dy + dz * dz) > maxf(S.store[o + 4], r):
+			continue
+		var v: float = S.store[o + 4] * S.store[o + 4] * S.store[o + 5]
+		if v > most or (v == most and k > best):
+			most = v
+			best = k
+	return best
+
+
 ## The level record k's water stands at, or DRY.
 static func waterOf(S, k: int) -> float:
 	return S.store[k * STRIDE + O_WATER]
@@ -1091,7 +1149,26 @@ static func _inside(S, k: int, qx: float, qy: float, qz: float, R: float) -> boo
 	return false
 
 
-## The level the water stands at in the holes that reach the unit direction (the highest of the records there that hold water), or DRY. A record holds water only if WorldFill.floodLevelFor found a source when it was made.
+## A wet hole within a big river's banks stands at the river's own surface at the water's edge, coming across the bank to `lv`, the level its record holds, where the bank ends; rounded down to whole steps and never
+## under the sea (docs/world/river-holes.md). Anywhere else: `lv`. The river falls along its course, so a hole holds a row of short pools. A pure function of the river records, the record's level and the point.
+static func _riverLevel(S, lv: float, qx: float, qy: float, qz: float) -> float:
+	if not riverSteps or lv <= DRY * 0.5 or S.fieldRecs.is_empty() or not WorldRivers.enabled():
+		return lv
+	var hit: Array = WorldWaterRec.majorPick(WorldWaterRec.near(S, qx, qy, qz), qx, qy, qz)
+	if hit.is_empty():
+		return lv
+	var top: float = float(hit[2])
+	top += (lv - top) * clampf(float(hit[0]) / (WorldWaterRec.CREST + float(hit[5])), 0.0, 1.0)   # past the water's edge: across the bank to its own level
+	if WorldFill.K_RIVER_STEP > 0.0:
+		top = floor(top / WorldFill.K_RIVER_STEP) * WorldFill.K_RIVER_STEP
+	return maxf(top, WorldWater.SEA_LEVEL)
+
+
+static var riverSteps: bool = true   # (a check's negative control gives each hole its one flat level again)
+
+
+## The level the water stands at in the holes that reach the unit direction (the highest of the records there that hold water), or DRY. A record holds water if WorldFill.floodLevelFor found a source when it
+## was made, or if a later record holding water touched it (_spread). This is where the water ends up: what is drawn. What the rules read is waterNowAt.
 static func waterLevelAt(S, qx: float, qy: float, qz: float) -> float:
 	if int(S.storeN) == 0:
 		return DRY
@@ -1102,21 +1179,304 @@ static func waterLevelAt(S, qx: float, qy: float, qz: float) -> float:
 		return DRY
 	var best: float = DRY
 	for k in ent.grid[key]:
-		var lv: float = S.store[k * STRIDE + O_WATER]
+		var lv: float = _level(S, ent, k)
 		if lv <= DRY * 0.5 or ent.sup.has(k) or lv <= best:
 			continue
 		if _inside(S, k, qx, qy, qz, R):
 			best = lv
-	return best
+	return _riverLevel(S, best, qx, qy, qz)
 
 
-## The level of the highest water held by a record whose hole overlaps a new one of radius `radius` at unit direction q (their reaches closer than the two radii together), or DRY: a trench cut on from a flooded one, or a bowl dug in a flooded crater, takes its level.
+## Which newer record changed which older one's water: [newer, older] pairs, in the newer records' order, for the picture to redraw the older. The index's own list: read it, never change it. It only grows while the
+## records only grow; whenever the index is built again (a rollback among other things) it is another Array, so a caller that kept the last one tells by is_same() and reads the whole of the new one. Not state:
+## it is worked out from the records, and joins neither the snapshot nor the hash. A superseded record can be named.
+static func waterMoves(S) -> Array:
+	return NONE if int(S.storeN) == 0 else _index(S).moves
+
+
+## The level the water stands at there now: a pool rises to its level over the run-in's time (WorldFill.riseTime) from the tick its water came.
+static func waterNowAt(S, qx: float, qy: float, qz: float) -> float:
+	if int(S.storeN) == 0:
+		return DRY
+	var R: float = _R()
+	var ent: Dictionary = _index(S)
+	var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
+	if not ent.grid.has(key):
+		return DRY
+	var best: float = DRY
+	var rest: float = DRY   # the level the water will stand at there when it has risen
+	for k in ent.grid[key]:
+		var lv: float = _level(S, ent, k)
+		if lv <= DRY * 0.5 or ent.sup.has(k) or not _inside(S, k, qx, qy, qz, R):
+			continue
+		rest = maxf(rest, lv)
+		if lv <= best:
+			continue
+		if float(S.T) < float(ent.until):
+			var w: Array = _rise(S, ent, k)   # [from, depth, start time, seconds]
+			var f: float = clampf((float(S.T) - float(w[2])) / float(w[3]), 0.0, 1.0)
+			if f < 1.0:
+				lv = float(w[0]) + float(w[1]) * f
+		if lv > best:
+			best = lv
+	if best <= DRY * 0.5:
+		return best
+	return _riverLevel(S, rest, qx, qy, qz) - (rest - best)   # in a river's banks: the same way still to rise, below the river's level there
+
+
+## Is any pool still rising? While one is, a memo of water depth is stale (SimField reads it fresh).
+static func risingNow(S) -> bool:
+	return int(S.storeN) > 0 and float(S.T) < float(_index(S).until)
+
+
+static func _level(S, ent: Dictionary, k: int) -> float:
+	var e = ent.eff.get(k)   # water that came later, or that drained
+	return float(S.store[k * STRIDE + O_WATER]) if e == null else float(e[0])
+
+
+static func _born(S, k: int) -> float:
+	var kind: int = int(S.store[k * STRIDE])
+	return S.store[k * STRIDE + (9 if kind == KIND_TRENCH or kind == KIND_SCAR else 8)]
+
+
+## Record k's line (a crater: its centre twice), its radius or half width, and its dug depth.
+static func _shape(S, k: int) -> Array:
+	var o: int = k * STRIDE
+	var kind: int = int(S.store[o])
+	if kind == KIND_TRENCH or kind == KIND_SCAR:
+		return [[S.store[o + 1], S.store[o + 2], S.store[o + 3]], [S.store[o + 4], S.store[o + 5], S.store[o + 6]], S.store[o + 8], S.store[o + 7]]
+	var c: Array = [S.store[o + 1], S.store[o + 2], S.store[o + 3]]
+	return [c, c, S.store[o + 4], S.store[o + 5]]
+
+
+## Record n holds water: the dry holes dug before it that it touches take it in, and those they touch (down a trench, out of a hole it breaks into), each no higher than its own lip. Joined water stands at one level
+## (24 December): water that n's touches and that stands higher drains to n's, and n itself settles at the lowest water it breaks into, so a cut from the sea leaves no piece standing at the old level. Only water
+## the planet itself holds up (a lake's bed, a river's channel) keeps its own. A pure function of the records in their order, so it is the same after a rollback.
+static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
+	ent.moved[n] = true
+	var t0: float = _born(S, n)
+	var until: float = t0 + _riseBound(S, n)
+	var at: float = _level(S, ent, n)
+	if drainJoined and not _fed(S, n, at):
+		var low: float = at
+		for k in _touching(S, ent, n):
+			if k >= n or ent.sup.has(k):
+				continue
+			var h: float = _level(S, ent, k)
+			if h > DRY * 0.5 and h < low - 1.0:
+				low = h
+		if low < at:
+			ent.eff[n] = [low, t0, at]
+			ent.rise.erase(n)
+			at = low
+	var stack: Array = [[n, at, true]]   # [record, level, whether the level is a water's own (a hole's lip that holds it lower drains no one)]
+	while not stack.is_empty():
+		var cur: Array = stack.pop_back()
+		for k in _touching(S, ent, int(cur[0])):
+			if k >= n or ent.sup.has(k):
+				continue
+			var held: float = _level(S, ent, k)
+			var sea: bool = float(cur[1]) == WorldWater.SEA_LEVEL
+			if held > DRY * 0.5 and held > float(cur[1]) + 1.0 and (sea or bool(cur[2])):
+				var drains: bool = drainJoined and not _fed(S, k, held)
+				if not drainJoined and sea and held > WorldWater.SEA_LEVEL + 1.0:
+					var s: Array = _shape(S, k)
+					drains = held <= WorldFill.tableWater(S, s[0], s[1]) + 1.0   # (as it was: only a pool of its own ground water)
+				if drains:
+					_note(ent, changed, k, held, n)
+					ent.eff[k] = [float(cur[1]), t0, held]
+					ent.rise.erase(k)
+					until = maxf(until, t0 + _riseBound(S, k))
+					stack.append([k, float(cur[1]), cur[2]])
+					continue
+			if S.store[k * STRIDE + O_WATER] > DRY * 0.5:
+				continue
+			var had = ent.eff.get(k)
+			if had != null and float(had[0]) >= float(cur[1]) - 1.0:
+				continue
+			var w: Array = _shape(S, k)
+			var lv: float = minf(float(cur[1]), WorldFill.lipLevel(S, w[0], w[1], float(w[2])))
+			if had != null and lv <= float(had[0]) + 1.0:
+				continue
+			_note(ent, changed, k, DRY if had == null else float(had[0]), n)
+			ent.eff[k] = [lv, t0, DRY if had == null else float(had[0])]
+			ent.rise.erase(k)
+			until = maxf(until, t0 + _riseBound(S, k))
+			stack.append([k, lv, bool(cur[2]) and lv >= float(cur[1]) - 1.0])
+	ent.until = maxf(float(ent.until), until)
+
+
+## An older record whose water this spread changes: kept for the moving list, and (once a spread, the surface it had before it) for the cue.
+static func _note(ent: Dictionary, changed, k: int, was: float, by: int) -> void:
+	ent.moved[k] = true
+	if ent.noted.get(k, -1) != by:   # (waterMoves: once for each newer record and older one, one look however many a record changes)
+		ent.noted[k] = by
+		ent.moves.append([by, k])
+	if changed != null and not changed.any(func(c): return c[0] == k):
+		changed.append([k, was])
+
+
+## Whether the planet's own water holds record k up at level `lv`: a lake, a river or the sea stands that high over its line's middle.
+static func _fed(S, k: int, lv: float) -> bool:
+	var v: Array = _shape(S, k)
+	var a: Array = v[0]
+	var b: Array = v[1]
+	var m: Array = a if a == b else WorldPlanet._unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]])
+	# a big river holds no piece at a level of its own: within its banks its water is read point by point (_riverLevel), so joined pieces settle at one level and meet it there
+	if riverSteps and lv != WorldWater.SEA_LEVEL and WorldRivers.enabled() and not WorldWaterRec.majorPick(WorldWaterRec.near(S, m[0], m[1], m[2]), m[0], m[1], m[2]).is_empty():
+		return false
+	return float(WorldFill._at(S, m, 1)[1]) >= lv - 1.0
+
+
+const NONE: Array = []   # what rising() gives when nothing moves
+static var drainJoined: bool = true   # (a check's negative control puts the old draining back)
+
+
+const RISE_OVER: float = 600.0   # a pool may stand this much deeper than the hole was dug (ground already under the sea) and still rise at its own pace
+
+
+static func _riseBound(S, k: int) -> float:
+	var w: Array = _shape(S, k)
+	return WorldFill.riseTime(float(w[3]) + RISE_OVER, float(w[2]))
+
+
+## [from, depth, start, seconds] of record k's rise: from its floor (or from the water already there) to its level; a pool that drains falls the same way (depth under 0).
+static func _rise(S, ent: Dictionary, k: int) -> Array:
+	var w = ent.rise.get(k)
+	if w != null:
+		return w
+	var level: float = _level(S, ent, k)
+	var shape: Array = _shape(S, k)
+	var e = ent.eff.get(k)
+	var t0: float = _born(S, k) if e == null else float(e[1])
+	var m: Array = shape[0]
+	if shape[0] != shape[1]:
+		var a: Array = shape[0]
+		var b: Array = shape[1]
+		m = WorldPlanet._unit([a[0] + b[0], a[1] + b[1], a[2] + b[2]])
+	var floor_: float = _fieldH(S, m[0], m[1], m[2]) - float(shape[3])
+	var sk: int = int(S.store[k * STRIDE + O_SUP])
+	if sk >= 0 and _level(S, ent, sk) > DRY * 0.5:
+		floor_ = maxf(floor_, _level(S, ent, sk))   # the crater it grew from held water: it rises from there
+	if e != null and float(e[2]) > level:
+		var fall: float = float(e[2]) - level
+		w = [float(e[2]), -fall, t0, maxf(1.0e-3, WorldFill.riseTime(fall, float(shape[2])))]
+		ent.rise[k] = w
+		return w
+	if e != null and float(e[2]) > DRY * 0.5:
+		floor_ = maxf(floor_, float(e[2]))
+	var deep: float = clampf(level - floor_, 0.0, float(shape[3]) + RISE_OVER)
+	w = [level - deep, deep, t0, maxf(1.0e-3, WorldFill.riseTime(deep, float(shape[2])))]
+	ent.rise[k] = w
+	return w
+
+
+## The holes whose water is still moving, in record order (docs/world/pending/joined-water/README.md: the names Rendering builds against): [{rec, a, b, r, from, to, t0, secs}]. The surface of one now is
+## lerp(from, to, clamp((S.T - t0) / secs, 0, 1)), what waterNowAt reads for it. Read only; with nothing moving it gives the shared empty NONE and allocates nothing.
+static func rising(S) -> Array:
+	if int(S.storeN) == 0:
+		return NONE
+	var ent: Dictionary = _index(S)
+	if float(S.T) >= float(ent.until):
+		return NONE
+	var recs: Array = ent.moved.keys()
+	recs.sort()
+	var out: Array = []
+	for k in recs:
+		if ent.sup.has(k) or _level(S, ent, k) <= DRY * 0.5:
+			continue
+		var w: Array = _rise(S, ent, k)   # [from, depth, start, seconds]
+		if absf(float(w[1])) < 0.5 or float(S.T) >= float(w[2]) + float(w[3]):
+			continue
+		var shape: Array = _shape(S, k)
+		out.append({"rec": int(k), "a": shape[0].duplicate(), "b": shape[1].duplicate(), "r": float(shape[2]), "from": float(w[0]), "to": float(w[0]) + float(w[1]), "t0": float(w[2]), "secs": float(w[3])})
+	return out
+
+
+## The cue for an older hole whose water a new mark has just changed: water_level (the fields in the README above). was: the surface it held before, or DRY.
+static func _cueLevel(S, ent: Dictionary, k: int, was: float) -> void:
+	var w: Array = _rise(S, ent, k)
+	var level: float = _level(S, ent, k)
+	var shape: Array = _shape(S, k)
+	var a: Array = shape[0]
+	var m: Array = a if a == shape[1] else WorldPlanet._unit([a[0] + shape[1][0], a[1] + shape[1][1], a[2] + shape[1][2]])
+	SimField.strip(S, m[0], m[1], m[2])
+	var e := SimFx._ev(S, "water_level")
+	e.n = k
+	e.x = SimField.sx
+	e.z = SimField.sz
+	e.r = float(shape[2])
+	e.y = level
+	e.y1 = was
+	e.amount = absf(float(w[1]))
+	e.dur = float(w[3])
+	e.cause = "drain" if was > level else "fill"
+	if e.cause == "fill":
+		_douse(S, k)
+
+
+## Record n's water over burnt ground (WorldFill.douse), along the strip from one end of its hole to the other.
+static func _douse(S, n: int) -> void:
+	var shape: Array = _shape(S, n)
+	SimField.strip(S, shape[0][0], shape[0][1], shape[0][2])
+	var x0: float = SimField.sx
+	SimField.strip(S, shape[1][0], shape[1][1], shape[1][2])
+	var along: float = SimWrap.sdx(x0, SimField.sx)
+	WorldFill.douse(S, SimWrap.wrap(x0 + 0.5 * along), 0.5 * absf(along) + float(shape[2]))
+
+
+## The records whose holes touch record n's (their reaches closer than the two radii together), in the grid's order.
+static func _touching(S, ent: Dictionary, n: int) -> Array:
+	var R: float = _R()
+	var w: Array = _shape(S, n)
+	var a: Array = w[0]
+	var b: Array = w[1]
+	var r: float = w[2]
+	var out: Array = []
+	var seen: Dictionary = {n: true}
+	for ix in range(_box(minf(a[0], b[0]) * R - r), _box(maxf(a[0], b[0]) * R + r) + 1):
+		for iy in range(_box(minf(a[1], b[1]) * R - r), _box(maxf(a[1], b[1]) * R + r) + 1):
+			for iz in range(_box(minf(a[2], b[2]) * R - r), _box(maxf(a[2], b[2]) * R + r) + 1):
+				var key: int = _key(ix, iy, iz)
+				if not ent.grid.has(key):
+					continue
+				for k in ent.grid[key]:
+					if seen.has(k):
+						continue
+					seen[k] = true
+					var kind: int = int(S.store[k * STRIDE])
+					if kind != KIND_CRATER and kind != KIND_MERGE and kind != KIND_TRENCH and kind != KIND_SCAR:
+						continue
+					var v: Array = _shape(S, k)
+					var d: float = minf(minf(_toLine(a, b, v[0], R), _toLine(a, b, v[1], R)), minf(_toLine(v[0], v[1], a, R), _toLine(v[0], v[1], b, R)))
+					if d < r + float(v[2]):
+						out.append(k)
+	return out
+
+
+## The distance in units from unit direction p to the line a to b.
+static func _toLine(a: Array, b: Array, p: Array, R: float) -> float:
+	var ex: float = b[0] - a[0]
+	var ey: float = b[1] - a[1]
+	var ez: float = b[2] - a[2]
+	var e2: float = ex * ex + ey * ey + ez * ez
+	var t: float = 0.0
+	if e2 > 1.0e-24:
+		t = clampf(((p[0] - a[0]) * ex + (p[1] - a[1]) * ey + (p[2] - a[2]) * ez) / e2, 0.0, 1.0)
+	var dx: float = (p[0] - (a[0] + ex * t)) * R
+	var dy: float = (p[1] - (a[1] + ey * t)) * R
+	var dz: float = (p[2] - (a[2] + ez * t)) * R
+	return sqrt(dx * dx + dy * dy + dz * dz)
+
+
+## The sea's level if any water it overlaps is the sea's (the sea wins: a pool it reaches drains, _spread); else the level of the highest water held by a record whose hole overlaps a new one of radius `radius` at unit direction q (their reaches closer than the two radii together), or DRY: a trench cut on from a flooded one, or a bowl dug in a flooded crater, takes its level.
 static func overlappingWater(S, q: Array, radius: float) -> float:
 	if int(S.storeN) == 0:
 		return DRY
 	var R: float = _R()
 	var ent: Dictionary = _index(S)
 	var best: float = DRY
+	var sea: bool = false
 	var seen: Dictionary = {}
 	var cx: float = q[0] * R
 	var cy: float = q[1] * R
@@ -1132,13 +1492,14 @@ static func overlappingWater(S, q: Array, radius: float) -> float:
 						continue
 					seen[k] = true
 					var o: int = k * STRIDE
-					var lv: float = S.store[o + O_WATER]
-					if lv <= DRY * 0.5 or ent.sup.has(k) or lv <= best:
+					var lv: float = _level(S, ent, k)
+					if lv <= DRY * 0.5 or ent.sup.has(k) or (lv <= best and lv != WorldWater.SEA_LEVEL):
 						continue
 					var d: float = _segDist(S, o, q[0], q[1], q[2], R) if (int(S.store[o]) == KIND_TRENCH or int(S.store[o]) == KIND_SCAR) else _chord(S, o, q, R)
 					if d < radius + radiusOf(S, k):
-						best = lv
-	return best
+						sea = sea or lv == WorldWater.SEA_LEVEL
+						best = maxf(best, lv)
+	return WorldWater.SEA_LEVEL if sea else best
 
 
 static func _chord(S, o: int, q: Array, R: float) -> float:
@@ -1163,6 +1524,54 @@ static func _fieldH(S, qx: float, qy: float, qz: float) -> float:
 
 
 ## The ground at crater k's centre before the store (memoised in the derived index: a pure function of the record and the field, so a rebuild finds the same number).
+## craters.json globe.flattenHeld: how far crater k's level floor may cut (or raise) the ground at a point. Letting go of the floor may steepen the ground no further than the repose slope,
+## or by flattenSpare where the hill there is already steeper: that allowance, times the distance in from where the floor's hold ends. The hill's slope is the bare ground's across the
+## band the floor lets go in (from the radius to flattenFade radii), read on eight bearings once a crater and blended by the point's own bearing.
+static func _floorLimit(S, ent: Dictionary, k: int, qx: float, qy: float, qz: float, R: float) -> float:
+	var o: int = k * STRIDE
+	var vx: float = qx - S.store[o + 1]
+	var vy: float = qy - S.store[o + 2]
+	var vz: float = qz - S.store[o + 3]
+	var left: float = WorldCraters.globeFlattenFade() * S.store[o + 4] - sqrt(vx * vx + vy * vy + vz * vz) * R
+	if left <= 0.0:
+		return 0.0
+	var ring: PackedFloat64Array = _hillRing(S, ent, k)
+	var a: float = vx * ring[0] + vy * ring[1] + vz * ring[2]
+	var b: float = vx * ring[3] + vy * ring[4] + vz * ring[5]
+	var bears: Array = WorldGlobe.bearings()
+	var wsum: float = 0.0
+	var sum: float = 0.0
+	for i in range(8):
+		var w: float = maxf(0.0, a * float(bears[i][0]) + b * float(bears[i][1]))
+		w *= w
+		w *= w
+		wsum += w
+		sum += w * ring[6 + i]
+	var hill: float = sum / wsum if wsum > 0.0 else 0.0
+	return maxf(WorldCraters.globeFlattenSpare(), WorldCraters.globeRepose() - hill) * left
+
+
+## [the two unit vectors across crater k's centre, then the bare ground's slope on each of the eight bearings across the band the floor lets go in], kept with the index like the centre's ground.
+static func _hillRing(S, ent: Dictionary, k: int) -> PackedFloat64Array:
+	var hr: Dictionary = ent.get("hr", {})
+	if not ent.has("hr"):
+		ent["hr"] = hr
+	if hr.has(k):
+		return hr[k]
+	var o: int = k * STRIDE
+	var q: Array = [S.store[o + 1], S.store[o + 2], S.store[o + 3]]
+	var r: float = S.store[o + 4]
+	var fade: float = WorldCraters.globeFlattenFade()
+	var bas: Array = WorldGlobe.basis(q)
+	var out := PackedFloat64Array(bas)
+	for i in range(8):
+		var near_: Array = WorldGlobe.pointAt(q, bas, i, r)
+		var far_: Array = WorldGlobe.pointAt(q, bas, i, fade * r)
+		out.append(absf(_fieldH(S, far_[0], far_[1], far_[2]) - _fieldH(S, near_[0], near_[1], near_[2])) / ((fade - 1.0) * r))
+	hr[k] = out
+	return out
+
+
 static func _centreGround(S, ent: Dictionary, k: int) -> float:
 	var fc: Dictionary = ent.get("fc", {})
 	if not ent.has("fc"):

@@ -293,7 +293,16 @@ func _init() -> void:
 	SimCore.newMatch(S, 1, {}, {"planet": 7, "planetGen": 1, "arena": {"cols": 2400}, "intro": false, "horde": false})
 	ok(WorldGround.propsNear(S, 1000.0, 400.0).is_empty(), "a gen 1 planet: propsNear is [] even with the switch on")
 	WorldGround.K_PROVISIONAL = false
-	var setup: Dictionary = {"planet": 8, "touch": 3, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}
+	var bergPlanet: int = 8   # a planet whose ring holds a berg cell: 8 as the row was written, else the first that does
+	for pl in [8, 1, 2, 3, 4, 5, 6, 7, 9, 10, 11, 12]:
+		SimCore.newMatch(S, 1, {}, {"planet": pl, "touch": 3, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false})
+		var cell: bool = false
+		for i in range(WorldBiomes.fineCols.size()):
+			cell = cell or (int(WorldBiomes.fineCols[i]) == WorldClimate.F_SEA_ICE and int(WorldBiomes.planetCols[i]) < 7 and S.base[i] >= h0)
+		if cell:
+			bergPlanet = pl
+			break
+	var setup: Dictionary = {"planet": bergPlanet, "touch": 3, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}
 	SimCore.newMatch(S, 1, {}, setup)
 	ok(WorldGround.propsNear(S, 1000.0, 4000.0).is_empty(), "gen 2 with the switch off: propsNear is []")
 	WorldGround.K_PROVISIONAL = true
@@ -315,9 +324,18 @@ func _init() -> void:
 		kinds[p.kind] = int(kinds.get(p.kind, 0)) + 1
 		if p.get("cell", false):
 			cellsP += 1
-	ok(runs > 0 and cellsP == runs, "planet 8: %d berg cell(s) in the ring, %d berg(s) on them; %d bergs, %d lone trees, %d boulders in all" % [runs, cellsP, int(kinds.get("berg", 0)), int(kinds.get("lone_tree", 0)), int(kinds.get("boulder", 0))])
+	ok(runs > 0 and cellsP == runs, "planet %d: %d berg cell(s) in the ring, %d berg(s) on them; %d bergs, %d lone trees, %d boulders in all" % [bergPlanet, runs, cellsP, int(kinds.get("berg", 0)), int(kinds.get("lone_tree", 0)), int(kinds.get("boulder", 0))])
 	# planet 6, touch 2: open savanna, where the ring's trees leave room for lone trees
-	setup = {"planet": 6, "touch": 2, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}
+	var lonePlanet: int = 6   # a planet that lays lone trees: 6 as the row was written, else the first that does
+	for pl in [6, 1, 2, 3, 4, 5, 7, 8, 9, 10, 11, 12]:
+		SimCore.newMatch(S, 1, {}, {"planet": pl, "touch": 2, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false})
+		var hasLone: bool = false
+		for p in WorldGround.propsIn(WorldBiomes.fineCols, WorldBiomes.planetCols, S.base, int(S.planetRing.seed), 0, WorldBiomes.fineCols.size(), S.trees, S.planetRing.get("lakes", [])):
+			hasLone = hasLone or p.kind == "lone_tree"
+		if hasLone:
+			lonePlanet = pl
+			break
+	setup = {"planet": lonePlanet, "touch": 2, "planetGen": 2, "arena": {"cols": 2400}, "intro": false, "horde": false}
 	SimCore.newMatch(S, 1, {}, setup)
 	fc = WorldBiomes.fineCols
 	pc = WorldBiomes.planetCols
@@ -342,7 +360,7 @@ func _init() -> void:
 		for q in lonesP:
 			gapP = gapP and (q == p or arc(float(p.x), float(q.x), n) >= gp)
 		gapP = gapP and (f == WorldClimate.F_SAVANNA or f == WorldClimate.F_BEACH) and not WorldLakes.inLake(lakesP, int(p.col), n)
-	ok(lonesP.size() > 0 and gapP, "planet 6: %d lone trees on savanna and beach, each clear of the ring's %d trees and of each other by its gap, none in a lake; %d smash targets in all" % [lonesP.size(), S.trees.size(), smashP])
+	ok(lonesP.size() > 0 and gapP, "planet %d: %d lone trees on savanna and beach, each clear of the ring's %d trees and of each other by its gap, none in a lake; %d smash targets in all" % [lonePlanet, lonesP.size(), S.trees.size(), smashP])
 	# propsNear: the smash targets within reach by shortest arc, nearest first; the same as the whole ring filtered, at the seam too
 	var near: bool = true
 	var seamSeen: bool = false

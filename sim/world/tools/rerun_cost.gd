@@ -9,7 +9,7 @@ func _init() -> void:
 		if a.begins_with("--seed="):
 			seed = int(a.substr(7))
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}})
+	SimCore.newMatch(S, seed, {"p1": false, "p2": false}, {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}})   # planet-gen: the data's generation (2): a cost figure of the older kind, not what a match on today's planets costs
 	var pool := NetSnapshot.Pool.new()
 	var snap: NetSnapshot = null
 	var snap40: NetSnapshot = null

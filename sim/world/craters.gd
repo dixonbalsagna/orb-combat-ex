@@ -36,6 +36,8 @@ static var K_SCALES: bool = true
 static var _shapes: Array = []   # per look code: the shape, or an empty array for no row (today's bowl)
 ## The planet store's rules for a mark (craters.json globe, optional; terrain-globe-plan.md 4.3). floor and ceil hold the store's ground (the strip's -260 and +120 x WS); repose is the wall slope past which a new crater
 ## settles wider and shallower; repeats is how many times a blow on one spot grows the crater (0: off, each blow digs its own, held by the shaft cap) and grow the radius factor each asks (brunt.json repeatCraterGrow).
+static var G_DEEP: Dictionary = {}       # globe.deep: holes stop at floorBh under untouched ground and grow wider (ground-that-breaks.md 3.4). {} or on false: off
+static var deepOverride: int = -1        # tests only: 1 forces globe.deep on (with the data's numbers), 0 off, -1 as the data says
 static var G_FLOOR: float = -2080.0
 static var G_CEIL: float = 960.0
 static var G_REPOSE: float = 1.25
@@ -44,6 +46,8 @@ static var G_SETTLE: bool = true
 static var G_FURROW: bool = false
 static var G_FLATTEN: bool = false      # a crater's bowl is cut on a level floor: the hills under it do not stay inside it (docs/world/crater-flatten.md)
 static var G_FLATTEN_FADE: float = 1.45 # ... fully flat inside the lip, easing back to the ground by this many radii
+static var G_FLATTEN_HELD: bool = false # ... and never steepens a wall past the repose slope (flattenHeld; store.gd _floorLimit)
+static var G_FLATTEN_SPARE: float = 0.35 # ... or by this slope more than the hill, where the hill is already steeper
 static var T_ON: bool = false           # an impact's energy takes its tier from a table (T_E) instead of 25 percent a tier, with the energy model off (A-WORLD-06; docs/world/crater-tiers.md)
 static var T_E: PackedFloat64Array = PackedFloat64Array([1.0, 1.25, 1.5, 1.75])   # ... the energy multipliers of tiers 1 to 4 (radius goes with the square root)
 static var G_CUT_ONLY: bool = false     # ... and only ever cut: nothing is raised to the level, and a newer crater's rim is not laid inside an older bowl (globe.cutOnly; docs/world/crater-new-base.md)
@@ -54,7 +58,20 @@ static var G_SETTLE_G: bool = false   # grooves (trenches, scars) settle to the 
 static func globeFloor() -> float:
 	if not _loaded:
 		_load()
+	var deep: Dictionary = globeDeep()
+	if not deep.is_empty():   # the net under globe.deep: marks that add up across holes and grooves stop at the limit too
+		return maxf(G_FLOOR, -float(deep.floorBh) * 75.0)
 	return G_FLOOR
+
+
+## globe.deep's numbers, or {} where it is off.
+static func globeDeep() -> Dictionary:
+	if not _loaded:
+		_load()
+	var on: bool = bool(G_DEEP.get("on", false))
+	if deepOverride == 0 or (deepOverride < 0 and not on) or not G_DEEP.has("floorBh"):
+		return {}
+	return G_DEEP
 
 
 static func globeCeil() -> float:
@@ -152,6 +169,24 @@ static func globeFlattenFade() -> float:
 	if not _loaded:
 		_load()
 	return G_FLATTEN_FADE
+
+
+static func globeFlattenHeld() -> bool:
+	if not _loaded:
+		_load()
+	return G_FLATTEN_HELD
+
+
+static func globeFlattenSpare() -> float:
+	if not _loaded:
+		_load()
+	return G_FLATTEN_SPARE
+
+
+static func setFlattenHeld(on_: bool) -> void:
+	if not _loaded:
+		_load()
+	G_FLATTEN_HELD = on_
 
 
 static func setFlatten(on_: bool) -> void:
@@ -314,7 +349,10 @@ static func _load() -> void:
 		G_HEAPS = bool(j.globe.get("heapRecords", false))
 		G_FLATTEN = bool(j.globe.get("flatten", false))
 		G_FLATTEN_FADE = float(j.globe.get("flattenFade", 1.45))
+		G_FLATTEN_HELD = bool(j.globe.get("flattenHeld", false))
+		G_FLATTEN_SPARE = float(j.globe.get("flattenSpare", 0.35))
 		G_SETTLE_G = bool(j.globe.get("settleGrooves", false))
+		G_DEEP = j.globe.get("deep", {})
 	_d = j
 	_parsed = j
 	K_ON = bool(j.enabled)
@@ -441,7 +479,8 @@ static func breakThrough(S: SimState, mid: int, wcols: int) -> void:
 		var i2: int = posmod(mid - (wcols - 1) / 2 + q, NC)
 		S.deform[i2] = minf(S.deform[i2], -(WorldTerrain.baseAt(S, i2) + dep))
 		S.rubble[i2] = 0.0
-		S.water[i2] = maxf(S.water[i2], -(WorldTerrain.baseAt(S, i2) + S.deform[i2]) + WorldWater.SEA_LEVEL)
+		if not WorldFill.planetWater(S):   # (the planet's own water reads the sea through the gap by itself)
+			S.water[i2] = maxf(S.water[i2], -(WorldTerrain.baseAt(S, i2) + S.deform[i2]) + WorldWater.SEA_LEVEL)
 		WorldAfter._put(S, i2, WorldAfter.SPLIT, 0)
 
 

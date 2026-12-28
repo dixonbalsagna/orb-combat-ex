@@ -44,3 +44,9 @@ Two changes in `_scan`, about ten lines ([runs/crater-new-base/prototype.diff](r
 ## Needs
 
 Orb's or Game Design's yes on the tilted floor on slopes. Then I park it with the check rewritten and the goldens listed.
+
+## The level floor on a hillside (globe.flattenHeld, off)
+
+A level floor cut into a slope has to let go between the bowl's radius and 1.45 radii. On a mountainside that leaves a wall of about 80 degrees. Held, the floor cuts no deeper than lets go at the repose slope (51 degrees), or at `flattenSpare` (0.35) more than the hill where the hill is already steeper: about 70 degrees on a 66 degree mountain. A hole is never gentler than its hill.
+
+What it costs: the floor is level to 0.9 of the radius only on hills up to about 25 degrees. On a 39 degree hill it is level to about half the radius, and the hill shows in the rest. Keeping floors level on steeper hills means letting the wall be steeper than the repose slope.

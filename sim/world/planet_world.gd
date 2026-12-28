@@ -156,7 +156,7 @@ class SettleJob extends RefCounted:
 			nb.place = ch[0]
 			nb.plan = int(e.get("pi", ei)) + 1000 * planTag
 			if P.gen >= 3 and not circ.is_empty():
-				dirs.append(e["dir"] if e.has("dir") else WorldPlan.dirAtStrip(P, circ, float(e.x), float(e.z)))
+				dirs.append(e["dir"] if e.has("dir") else WorldPlanetWorld._lotDir(P, circ, float(e.x), float(e.z)))
 			nb.x = e.x; nb.w = e.w; nb.d = e.d; nb.h = e.h; nb.kind = e.kind; nb.row = float(e.row); nb.z = e.z; nb.seed = e.seed
 			nb.district = dOff + int(e.district); nb.shape = String(e.shape); nb.landmark = int(e.landmark)
 			nb.floors = e.floors
@@ -204,6 +204,13 @@ class SettleJob extends RefCounted:
 				rest_places.append({"id": pid, "yaw": loose[i][3], "buildings": []})
 			rest_places[-1].buildings.append(e)
 		result = {"buildings": buildings, "dlist": dlist, "pop": newPop, "dirs": dirs, "rest": {"buildings": rest_b, "dirs": rest_dirs, "places": rest_places}}
+
+
+## The planet point of a house no plan laid. Its x need not be on a terrain column, and the nearest column's point
+## then stands up to half a column from it: the house is drawn and struck there, not where it was laid. With the new planets on (the mountain ranges) it is the exact
+## point; today's planets keep every house where it was (saved matches and replays).
+static func _lotDir(P: WorldPlanet.Planet, circ: Dictionary, x: float, z: float) -> Array:
+	return WorldPlan.pointAtX(P, circ, x, z) if WorldRanges.isOn() else WorldPlan.dirAtStrip(P, circ, x, z)
 
 
 ## Every place the first ring does not hold, as the whole of its plan, planet-fixed (WorldPlan.layFree): {buildings (Building records), dirs, dlist (their districts, which no lane or ground shader matches), lots}. Places in
@@ -651,7 +658,9 @@ class GenJob extends RefCounted:
 			WorldBiomes.fineCols = fine
 			S.trees = WorldGround.layTrees(sl.fine, cols, S.base, WorldPlanet.treeSeed(P, sh), PackedFloat32Array(), WorldPlanet.treeKeys(sl))
 			lakes = WorldLakes.plan(S.base, chords, sl.fine, cols)   # window 5: the valleys of the ring that hold water; trees do not grow in them
-			if WorldRivers.enabled():   # window 14: where the ring crosses a river it is cut into the ground and planted as a narrow shallow lake
+			if WorldRivers.majorOn(P):   # rivers.json major (gen 3): the strip reads the same records the field does, so its trees, its ground and its water agree with them
+				lakes = lakes + WorldWaterRec.majorStrip(P, sl.circ, S.base, lakes)
+			elif WorldRivers.enabled():   # window 14: where the ring crosses a river it is cut into the ground and planted as a narrow shallow lake
 				var rsp: Dictionary = WorldPlanetWorld.specOf(sl.circ)
 				if not rsp.is_empty():
 					var rv: Array = WorldRivers.plan(P, rsp, S.base, chords, sl.fine, cols, lakes)
@@ -767,7 +776,10 @@ class GenJob extends RefCounted:
 			return
 		var n: int = mini(gen.buildings.size(), gen.dirs.size())
 		var k1: int = mini(n, drainK + DRAIN_CHUNK)
-		WorldWaterRec.drainStep(S, P, gen.buildings, gen.dirs, drainK, k1, drawn)
+		var cu: Array = sl.circ.u
+		var cv: Array = sl.circ.v
+		var line: Array = [cu[1] * cv[2] - cu[2] * cv[1], cu[2] * cv[0] - cu[0] * cv[2], cu[0] * cv[1] - cu[1] * cv[0]]   # the normal of the line the match plays on
+		WorldWaterRec.drainStep(S, P, gen.buildings, gen.dirs, drainK, k1, drawn, line)
 		drainK = k1
 		if drainK >= n:
 			stage = 7

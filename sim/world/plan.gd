@@ -88,7 +88,7 @@ static func farReach() -> float:
 ## ===================================================================== the far places in the cache
 ## A far place's laid plan (its buildings with their planet points and ground, its districts, its lots) is a pure function of the planet and the data, not of the ring: only a building's strip x and z read the ring,
 ## and they are two reads from its planet point. So the whole set is kept in the field cache (WorldFieldCache.writeBlob, one blob a planet, `var_to_bytes`) and a warm match start reads it back: the plans' geometry
-## and the bake's ground reads, about 1 s native, are not done again. Not kept while rivers are on (a river cuts the ground the lots read, and it is read through the ring).
+## and the bake's ground reads, about 1 s native, are not done again. Not kept while the small rivers are on (they cut the ground the lots read, and it is read through the ring); the big rivers are planet records, which the ground's digest covers.
 const PLACES_REV: int = 11   # 11: a landmark that goes back is sized as the plain building it was, and the landmark chosen for a place does not depend on plans.everywhere (batch2-fixes); 10: no building stands on ice or a peak; 9: the sea test reads the bake only; 8: a place has one set of landmarks (Orb, 2026-12-19); 7: no building stands in the sea (Orb, 2026-12-19); 6: far towns' streets are turned to the starting line and their footprints judged in the strip's coordinates, as drawn (far-streets); 3: no two footprints of a place overlap (2026-11-30): a kept layout from before holds buildings that stood in each other. 2: the layouts the kept places hold are made for their exact shift (docs/world/field-cache-determinism.md); rev 1 blobs hold the history-dependent ones; 4: a kept blob carries the ground it was laid on (groundDigest); 5: the blob holds several spots
 const PLACES_SPOTS: int = 3             # the starting spots whose far towns are kept, a planet and size, the newest laid first; about 2 MB a spot at medium. A cache choice, not a rule of the world: not in data, whose hash keys the cache and the replay header
 static var lastGround: String = ""       # the last match's groundDigest (checks read the kept places back with it)
@@ -97,7 +97,7 @@ static var keptAnyGround: bool = false  # tests only: kept places are reused wha
 
 
 static func placesKey(P: WorldPlanet.Planet) -> String:
-	return "places|rev %d|seed %d|%s|%s|%s|%s%s" % [PLACES_REV, P.seed, WorldPlanet.dataHash(3), WorldField.dataHash(), WorldSettle.dataHash(), str(Engine.get_version_info().get("string", "")), _sizeTag() + ("|overlapping" if overlapAllowed else "") + ("|unturned" if freeTurnOff else "")]
+	return "places|rev %d|seed %d|%s|%s|%s|%s%s" % [PLACES_REV, P.seed, WorldPlanet.dataHash(3), WorldField.dataHash(), WorldSettle.dataHash(), str(Engine.get_version_info().get("string", "")), _sizeTag() + ("|riv %s" % WorldRivers.dataHash() if WorldRivers.clearOn(P) else "") + ("|overlapping" if overlapAllowed else "") + ("|unturned" if freeTurnOff else "")]
 
 
 ## The planet's size in a key when it is not medium (the places are laid on the size's own ring and capped to its play height: docs/world/planet-sizes.md); medium's keys are as they were.
@@ -106,7 +106,7 @@ static func _sizeTag() -> String:
 
 
 static func placesCached() -> bool:
-	return WorldFieldCache.enabled() and not WorldRivers.enabled()
+	return WorldFieldCache.enabled() and (not WorldRivers.enabled() or WorldRivers.K_MAJ_N > 0)
 
 
 ## What of a match's own ground a far town's layout reads: the records standing when it is laid (every place's platform, in the order they are applied, and this spot's lakes and rivers). Which of a town's buildings are drowned or
@@ -569,6 +569,8 @@ static func inSea(S: SimState, P: WorldPlanet.Planet, circ: Dictionary, q: Array
 		g = WorldField.applyRecords(S, q[0], q[1], q[2], WorldField.heightBake(P, q[0], q[1], q[2]), P)
 	if g < seaLine():
 		return true
+	if WorldRivers.clearOn(P) and WorldRivers.byMajor(P, q, dirAtStrip(P, circ, x + 0.5 * w, z), dirAtStrip(P, circ, x, z + 0.5 * d)):
+		return true
 	if wetAsBefore or g >= COAST_NEAR:
 		return false
 	for su in [-0.5, 0.5]:
@@ -775,6 +777,12 @@ class LayFreeJob extends RefCounted:
 		if dig_corners and WorldPlan._cornersDrowned(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d), lake_max):   # a dug lake's shore is a slope and the pad is flat across
 			drowned += 1
 			return
+		if WorldRivers.clearOn(P) and WorldRivers.byMajor(P, q, WorldPlan.pointOf(P, id, yaw, float(e.x) - float(geo.xc) + 0.5 * float(e.w), float(e.z)), WorldPlan.pointOf(P, id, yaw, float(e.x) - float(geo.xc), float(e.z) + 0.5 * float(e.d))):   # in a big river or on its bank
+			drowned += 1
+			return
+		if not dig_corners and lake_max >= 0.0 and WorldRivers.clearOn(P) and WorldPlan._cornerInPond(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d)):   # a corner in a pond (the changed planets only)
+			drowned += 1
+			return
 		if gmax > 0.0 and WorldPlan._overhangs(S, P, id, yaw, float(e.x) - float(geo.xc), float(e.z), 0.5 * float(e.w), 0.5 * float(e.d), g0, gmax):
 			cliffed += 1
 			return
@@ -804,6 +812,22 @@ class LayFreeJob extends RefCounted:
 				out.append(kept[i])
 		WorldPlan.oneSet([out])
 		result = {"buildings": out, "dist": geo.dist, "yaw": yaw, "cliffed": cliffed, "drowned": drowned, "overlapped": kept.size() - out.size()}
+
+
+## Is any of sixteen points on the circle round the footprint (half its diagonal) in a lake, deeper than 1: a corner or a side standing in a pond the middle is clear of. Only points a lake record reaches
+## are read.
+static func _cornerInPond(S: SimState, P: WorldPlanet.Planet, id: int, yaw: float, u: float, v: float, hw: float, hd: float) -> bool:
+	var r: float = sqrt(hw * hw + hd * hd)
+	var q8: float = SimMathx.f64("3fd921fb54442d18")   # pi/8 from its bits
+	for k in range(16):
+		var qc: Array = pointOf(P, id, yaw, u + r * SimDetMath.cos(float(k) * q8), v + r * SimDetMath.sin(float(k) * q8))
+		for rec in WorldWaterRec.near(S, qc[0], qc[1], qc[2]):
+			if rec.k == "lake":
+				var gc: float = WorldField.applyRecords(S, qc[0], qc[1], qc[2], WorldField.heightBake(P, qc[0], qc[1], qc[2]), P)
+				if WorldField.recordWater(S, qc[0], qc[1], qc[2], gc, P) > 1.0:
+					return true
+				break
+	return false
 
 
 ## Is the water over any of eight points on the circle round the footprint's centre (the half diagonal: the footprint turned to any line has its corners on it) deeper than `lake_max`? The same points as _overhangs.

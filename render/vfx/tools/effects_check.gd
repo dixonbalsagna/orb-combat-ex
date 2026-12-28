@@ -21,6 +21,7 @@ func _run() -> void:
 	# The old opening (World's window 8, planet.json touchClear): several rows below stand a case on a named place of the planet (an open sea, a block of buildings, a dry slope), and the clear opening moves the
 	# touch-down and with it what stands there. They test VFX behaviour, not the opening, so the whole check plays the opening those places were chosen on; hash_check plays the opening as it ships.
 	WorldPin.oldOpening()
+	WorldPin.oldPlanet()   # World's pin (EP, 27 December): these rows stand on named places of today's planet; _new_ground is the row on the new ground
 	# Every match here is the two-fighter fight unless it names the Pile-On ({"horde": true}). A match that names neither is read as data/fight/horde.json's switch, which Orb's build turns on: unpinned, the duel
 	# rows get a Pile-On there (no entrance craters, no zip, no second fight). Memory only.
 	SimHorde.enabled()      # loads the data, so the load can't write the switch back over the pin
@@ -304,6 +305,7 @@ func _run() -> void:
 	_real_stages()
 	_small_rings_check()
 	_arena_turn_check()
+	_new_ground()
 	print("\neffects check passed" if fails == 0 else "\neffects check FAILED (%d)" % fails)
 	print("EFFECTS CHECK: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
@@ -12575,3 +12577,74 @@ func _meet_hits() -> void:
 	tally.step(S, [a], press, zip, false, false)
 	_check(with_on == 1 and tally.after.is_empty(), "no after-image is counted where Rendering draws none (%d, %d)" % [with_on, tally.after.size()])
 	ParticleView.after_on = after_was
+
+
+## The new ground's slam, from a place of its own: World's finder's open soil (dry, no house near, level within three body heights), so the row doesn't stand where the
+## throw before it happened to end. Staged as new_ground.gd's slam is. --slam-unsent: he is let go and not sent (the control: nothing is dug, the row must fail).
+func _slam_on_soil(S: SimState, NG) -> Dictionary:
+	var F = load("res://sim/world/tools/find_ground.gd")
+	var D = S.fighters[0]
+	var A = S.fighters[1]
+	var at: Dictionary = F.soil(S, D.x)
+	print("  the slam's place: %s" % at.why)
+	A.tier = 3.0
+	A.hp = 1.0e9
+	D.hp = 1.0e9
+	D.x = float(at.x)
+	D.y = WorldTerrain.groundY(S, D.x) + 8.0 * NG.BH
+	D.z = 0.0
+	D.vx = 0.0
+	D.vy = 0.0
+	D.slide = 0.0
+	D.aimB = -1
+	var ground: Array = []
+	for k in range(-5, 6):
+		ground.append(WorldTerrain.groundY(S, SimWrap.wrap(D.x + float(k) * 30.0)))
+	var level: bool = bool(at.ok) and float(at.span) <= 3.0 * NG.BH
+	var st := {"kind": "slam", "why": "" if level else "no level open soil: %s" % at.why, "x": D.x, "house": -1, "hp": 0.0, "ground": ground, "records": int(S.storeN)}
+	if level and not OS.get_cmdline_user_args().has("--slam-unsent"):
+		DirLaunch.doLaunch(S, A, D, {"name": "SLAM DOWN", "ux": 0.0, "uy": -1.0}, 2000.0)
+	return st
+
+
+## The new ground (World's planet change): the one row of this check that plays it. A throw, a slam and a hit at a house on planet 4, big, their events taken by the effects hub.
+func _new_ground() -> void:
+	print("new ground (planet 4, big, the planet change on)")
+	var NG = load("res://sim/world/tools/new_ground.gd")
+	WorldPin.newPlanet()
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, NG.SETUP.duplicate())
+	var h := VfxHub.new()
+	h.cracks_enabled = true
+	h.destruction_enabled = true
+	h.embers_enabled = true
+	h.reset(S, 7)
+	for kind in NG.KINDS:
+		var st: Dictionary = _slam_on_soil(S, NG) if kind == "slam" else NG.send(S, kind)
+		var touched: String = "never"
+		for i in range(NG.TICKS):
+			SimCore.step(S, [null, null])
+			if kind == "slam" and touched == "never":      # where he comes down, said whatever the row says
+				var D = S.fighters[0]
+				var under: float = WorldTerrain.groundY(S, D.x)
+				var top: float = WorldWater.surfaceAt(S, D.x)
+				if D.y <= maxf(under, top) + 2.0:
+					touched = "tick %d, x %.0f, y %.0f, %.0f from the send, %s" % [i, D.x, D.y, SimWrap.sdx(float(st.x), D.x), "water" if top > under else "dry ground"]
+			var tk := SimState.FxEvent.new()
+			tk.type = "tick"
+			tk.dt = SimConst.DT
+			tk.frozen = false
+			var evs: Array = S.out.fx.duplicate()
+			evs.append(tk)
+			h.consume(S, evs)
+			S.out.fx.clear()
+			S.out.feed.clear()
+		var why: String = NG.failed(S, st)
+		if kind == "slam":
+			var made: Array = []
+			for k in range(int(st.records), int(S.storeN)):
+				made.append(int(S.store[k * WorldStore.STRIDE]))
+			print("  the slam: first down %s; marks it made, by kind: %s (a crater is %d)" % [touched, made, WorldStore.KIND_CRATER])
+		_check(why == "", "new ground: the %s is taken by the effects and does its work (%s)" % [kind, why])
+	SimCore.dispose(S)
+	WorldPin.oldPlanet()

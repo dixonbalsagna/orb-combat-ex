@@ -27,6 +27,13 @@ func find() -> Array:
 				for k in range(int(lk[3])):
 					mx = maxf(mx, S.water[(int(lk[0]) + k) % SimConst.NC])
 				if mx >= 100.0 and int(lk[3]) >= 14 and float(lk[2]) > 5.0:
+					var x0: float = (float(int(lk[0]) - 24) + 0.5) * SimConst.COL   # where walk() sets him down: it has to be dry, or he starts under the sheet and rises to it
+					water(true)
+					var wet: float = WorldWater.floorDepth(S, x0, 0.0)
+					water(false)
+					if wet > 0.0:
+						print("      seed %d, touch %d, the lake at column %d: the walk would start in water %.0f deep, passed over" % [sd, touch, int(lk[0]), wet])
+						continue
 					return [sd, touch, int(lk[0]), int(lk[3])]
 	return []
 
@@ -151,7 +158,7 @@ func _init() -> void:
 	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now); WorldPin sets it in memory
 	var pick: Array = find()
-	ok(not pick.is_empty(), "a ring with a lake at least 100 deep and 14 columns wide: %s" % str(pick))
+	ok(not pick.is_empty(), "a ring with a lake at least 100 deep and 14 columns wide, and dry ground to start the walk from: %s" % str(pick))
 	if pick.is_empty():
 		end_check(1)
 		return
@@ -165,6 +172,7 @@ func _init() -> void:
 	var below: int = 0
 	var off_floor: int = 0
 	var maxDy: float = 0.0
+	var steepest: float = 0.0   # the steepest tick of walking the ground itself
 	var inWater: int = 0
 	var lag: int = 0
 	var onSheet: int = 0
@@ -185,15 +193,30 @@ func _init() -> void:
 		if float(r[5]) > -1.0e17 and float(r[1]) == float(r[5]):
 			onSheet += 1
 		if k > 0:
-			maxDy = maxf(maxDy, absf(float(r[1]) - float((on[k - 1] as Array)[1])))
+			# ending the tick on a floor that is the ground, a step as large as the ground's own change is its slope (a lake's bank as much as a dry hill): only what he moved beyond it counts
+			var was: Array = on[k - 1]
+			var moved: float = absf(float(r[1]) - float(was[1]))
+			if absf(float(r[1]) - float(r[2])) < 1.0e-6 and absf(float(r[2]) - float(r[3])) < 1.0e-6:   # (a body lifted to a floor that did not move still counts in full)
+				steepest = maxf(steepest, moved)
+				moved -= absf(float(r[3]) - float(was[3]))
+			maxDy = maxf(maxDy, moved)
 	for r2 in off:
 		if float((r2 as Array)[4]) > 0.0 and float((r2 as Array)[1]) < float((r2 as Array)[5]) - 1.0 and float((r2 as Array)[5]) > -1.0e17:
 			sunk += 1
+	print("      start: x %.1f y %.2f floor %.2f ground %.2f water %.1f" % [on[0][0], on[0][1], on[0][2], on[0][3], on[0][4]])
+	var shown: int = 0
+	for k in range(on.size()):   # the ticks behind a failing row, so it says where it happened
+		var r3: Array = on[k]
+		var dy: float = float(r3[1]) - float((on[k - 1] as Array)[1]) if k > 0 else 0.0
+		if shown < 24 and (float(r3[1]) < float(r3[2]) - 1.0e-6 or absf(dy) > WorldWater.riseMax(10) + 1.0e-6):
+			shown += 1
+			print("      tick %d: x %.1f y %.2f floor %.2f ground %.2f water %.1f, moved %.2f" % [k, r3[0], r3[1], r3[2], r3[3], r3[4], dy])
 	ok(inWater > 40, "%d ticks in the lake's water to read" % inWater)
 	ok(below == 0, "never under the floor (%d ticks)" % below)
 	ok(off_floor <= 3, "stick down in the water: on the floor every tick the floor does not fall away under him (%d ticks off it; %d ticks he is following a falling floor down)" % [off_floor, lag])
 	ok(onSheet > 10, "and on the sheet where the lake is deep: %d ticks at exactly the surface rules ask about (seaTop), so never 'below' it" % onSheet)
-	ok(maxDy <= WorldWater.riseMax(10) + 1.0e-6, "an ordinary walk stays on the floor: the largest change of height in one tick is %.2f, under the rise limit %.1f (a fighter's own speed is %.2f a tick)" % [maxDy, WorldWater.riseMax(10), 430.0 / 60.0])
+	print("      walking the ground, the steepest tick moved him %.2f" % steepest)
+	ok(maxDy <= WorldWater.riseMax(10) + 1.0e-6, "an ordinary walk stays on the floor: the largest change of height in one tick, past the ground's own slope where he walks it, is %.2f, under the rise limit %.1f (a fighter's own speed is %.2f a tick)" % [maxDy, WorldWater.riseMax(10), 430.0 / 60.0])
 	ok(sunk > 10, "control, floor off: he sinks under the surface of the deep water (%d ticks under it)" % sunk)
 	# --- row 9: a body below his floor rises over ticks, with the stick kept; the control (riseTicks 1: the whole depth in a tick) is the lift the review measured
 	var real: Dictionary = rise(10)

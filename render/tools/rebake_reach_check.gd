@@ -13,17 +13,30 @@ extends SceneTree
 ## 5. the table: after each of these, where no fine tile is stored, and after the line has turned by a little and by a lot, every column in reach is what reading it
 ##    now gives.
 ## 6. burns under a trench, where World's trenches are on (Orb's state): a draft over a beam's burn is the ground that was on screen, and a trench taken back off a burn is gone in the first frame.
+## 9. the water of older holes: a dry one that a newer one's water runs into has it to its far side, well outside the newer one's reach, and is dry again when a rollback takes the newer one back; and a crater
+##    and a trench on dry land, read as they begin to fill and half way through, have in the picture the level they end at (the match's clock runs on after, and nothing reads them again).
 ## 10. an older mark (a burn, a trench) beside a trench that a rollback takes back, where World's trenches are on: the trench's part of a tile is a box, and the mark reaches a corner of it alone. What the mark dug there
 ##    is back in the first frame, and after the re-bake. On the two sizes of tile that hold a groove, at two places it finds from the camera's ground.
+## 11. a crater on a slanting trench, taken back before its tiles are made, beside an older burn with an older bowl on it that both reach only a corner of its box: what the bowl had left of the burn is as it was, in the
+##    first frame and after the re-bake. (--short-give: the older grooves are looked for only as far as the crater reaches, and the bowl takes its share of the burn twice: it must fail.)
+## 12. how deep the marks dug a point, as its tile notes it (RenderTileField.dug_of), is less than a third of a unit off, whatever it is, and leaves the kind of ground and the rubble as they are; the shader has the same
+##    sum. A new crater's floor goes by it till its tiles are in. (--coarse-note: in whole steps of 4 units, as until 2026-12-28: it must fail, and with --hills so must the ground's move from the first frame to the tiles)
+##   (--own-reach: the new mark's own reach alone is read: row 9's first must fail)
 ##   (--short-close: the older grooves are looked for only as far as the trench reaches: every line of row 10 must fail)
+## With --hills, instead of all these: craters of three sizes along the line where the game starts a match (--planet=, --size=), each on fresh ground. How many, and by how much, have ground in the picture that isn't the
+##    match's: in the tiles once they're in, and between the crater's first frame and then.
+##   (--loose-floor, with it or without: a crater's level floor cuts as deep as it likes beside it, as in the picture until 2026-12-28; on the new planets the match holds it to the hill's slope: they must fail)
 ##   godot --headless --path . --script res://render/tools/rebake_reach_check.gd [-- --negative-control]   (a mark's reach taken two fifths short: every row of 1 but the
-## crack's, which moves no ground (nor, with World's cut-only craters on and its trenches off, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
+## crack's, which moves no ground (and, with World's cut-only craters on and its trenches off, the scorch's, which moves some only where it falls beside a crater), must fail by itself: the tiles are made right before each. A fifth isn't
 ## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
 
+const Drawn = preload("res://render/tools/drawn_ground.gd")
 const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "scorch", "trench", "heap", "crack"]
+const UNDER: float = 10.0        # units: how far under the water a point has to stand for a row on that water to ask anything
 const LIPS: Array = ["merged mark", "trench with a lip", "scar with a lip"]   # last of all: with one of them near, a tile's points are read whole (RenderTileField._quick_start), and nothing in the game makes them yet
 const ROUND: float = 0.01
 const ROUND_WET: float = 0.05     # ... and the water's depth, whose level is a planet direction's own
+const NOTE_OFF: float = 0.32      # units: what the note of how deep the marks dug a point may be off (half a DUG_FINE, or what lies past the last of them)
 const READ_SHARE: float = 0.7     # of the marks' boxes, the share of nodes read (36 in 100 in the brawl it was made for)
 
 var main: Node
@@ -39,8 +52,16 @@ var country: Dictionary = {}      # tile -> its nodes' biomes as first stored
 func _initialize() -> void:
 	if "--negative-control" in OS.get_cmdline_user_args():
 		RenderTileField.reach_scale = 0.6
+	if "--own-reach" in OS.get_cmdline_user_args():
+		RenderTileField.moves_on = false
 	if "--short-close" in OS.get_cmdline_user_args():
 		RenderTileField.short_close = true
+	if "--short-give" in OS.get_cmdline_user_args():
+		RenderTileField.short_give = true
+	if "--coarse-note" in OS.get_cmdline_user_args():
+		RenderTileField.fine_note = false
+	if "--loose-floor" in OS.get_cmdline_user_args():
+		RenderTileField.floor_held = false
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -73,7 +94,7 @@ func _country() -> void:
 			var own := PackedByteArray()
 			own.resize(RenderTileField.TEX * RenderTileField.TEX)
 			for q in range(own.size()):
-				own[q] = cs[q * 4]
+				own[q] = cs[q * 4] & RenderTileField.KIND_BITS
 			country[k] = own
 
 
@@ -174,7 +195,7 @@ func _whole(spots: Array, sum: Dictionary) -> void:
 			if wet > 0.0:
 				var d: Vector3 = RenderTileField.node_dir(f, n, i, j, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
 				sum.wet += 1 if WorldStore.waterLevelAt(S, d.x, d.y, d.z) > WorldStore.DRY * 0.5 else 0
-			var wq: int = clampi(int(float(r[2]) / RenderTileField.WET_STEP + 0.5), 0, 65535)
+			var wq: int = RenderTileField.wet_code(float(r[2]))
 			var was: float = (fd._hs[lay] as PackedFloat32Array)[q]
 			var ws: PackedFloat32Array = fd._wets[lay]
 			var cs: PackedByteArray = fd._cs[lay]
@@ -182,7 +203,7 @@ func _whole(spots: Array, sum: Dictionary) -> void:
 			var near_it: bool = RenderTileField.together and RenderTileField.quick   # (worked out, not read)
 			var wet_was: float = ws[q] if not ws.is_empty() else 0.0
 			var wet_off: bool = absf(wet - wet_was) > ROUND_WET or absi(cs[q * 4 + 1] + 256 * cs[q * 4 + 2] - wq) > 1 if near_it else (wet != wet_was or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8))
-			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] != own[q]:
+			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] & RenderTileField.KIND_BITS != own[q]:
 				bad += 1
 				if sum.where == "" or absf(h - was) > sum.worst:
 					sum.where = "%s: stored %.3f, baked whole %.3f; deepest there: %s" % [_place(int(k), q), was, h, _digs(_point(int(k), q))]
@@ -304,28 +325,255 @@ func _turn(a: float) -> void:
 	fr.tz = t2.z
 
 
+## The match's ground round d, 25 units apart, 600 each way: further than a mark near it reaches.
+func _match_round(d: Vector3) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for a in range(-24, 25):
+		for b in range(-24, 25):
+			var q: Vector3 = _near(d, 25.0 * float(a), 25.0 * float(b))
+			out.append(WorldStore.heightDelta(S, q.x, q.y, q.z))
+	return out
+
+
 ## Each kind of mark by itself at each place; the table's columns that were wrong.
 func _each_kind(kinds: Array, places: Array) -> int:
 	var table: int = 0
 	for kind in kinds:
 		var sum: Dictionary = _sum()
 		var moved: int = 0
+		var burn: bool = kind == "scorch" and WorldCraters.globeCutOnly() and not WorldTrench.cutsFromFloor()   # ... digs only where the marks there are shallower than it is: whether it moves any ground depends on the
+		var idle: int = 0   # craters it falls on. So the match is asked: the tiles stored again though none of its ground moved
 		for d in places:
 			_repair()
 			var v0: int = fd.version
+			var was: PackedFloat64Array = _match_round(d) if burn else PackedFloat64Array()
 			_mark(kind, _near(d, rng.randf_range(-90.0, 90.0), rng.randf_range(-90.0, 90.0)))
 			_settle()
 			moved += fd.version - v0
+			if burn and fd.version > v0 and _match_round(d) == was:
+				idle += fd.version - v0
 			_whole([[d, 1300.0]], sum)
 			table += _table()
-		var still: bool = kind == "crack" or (kind == "scorch" and WorldCraters.globeCutOnly() and not WorldTrench.cutsFromFloor())   # these move no ground: a crack; a scorch once craters only cut (World's cut-only)
-		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (not still) and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
+		var still: bool = kind == "crack"   # moves no ground
+		_ok(sum.tiles > 20 and sum.bad == 0 and idle == 0 and (burn or (moved > 0) == (not still)) and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s%s" % [kind, _say(sum), moved,
+				"; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else "", ", %d of them where it moved none of the match's ground" % idle if burn else ""])
 	return table
+
+
+## --hills (at the top).
+const HILL_SIZES: Array = [[260.0, 90.0, 24], [520.0, 150.0, 40], [2400.0, 420.0, 10]]   # radius, depth, how many: a blow, a hard slam, a special
+const HILL_APART: float = 260.0   # units along the line from one to the next,
+const HILL_SEEN: float = 8.0      # ... and a step a player can see,
+const HILL_BODY: float = 37.0     # ... and one of half a body
+const PX_AT: float = 2239.0       # so many units off, a unit is one pixel at 1920x1200: the lens stands nearer than that to the fight when it rests
+
+func _hills() -> void:
+	var hill_size: float = 0.0
+	var planet: int = 7
+	var size: String = "big"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--planet="):
+			planet = int(a.trim_prefix("--planet="))
+		elif a.begins_with("--size="):
+			size = a.trim_prefix("--size=")
+		elif a.begins_with("--rad="):
+			hill_size = float(a.trim_prefix("--rad="))   # (one of HILL_SIZES alone)
+	var setup: Dictionary = {"planet": planet, "planetGen": 3, "planetSize": size, "horde": false, "intro": "skip", "swing": "off"}   # (the kind by name: the baked starts are found by it, and the data's own is another)
+	WorldStarts.data()["enabled"] = true   # (the baked starts are off in the data; on in what is played)
+	setup.merge(main._start_part(WorldDefault.apply(setup.duplicate(), 4, true)))   # (as a New match does it)
+	main.start_match(4, {"p1": false, "p2": false}, setup)
+	while main.host.loading() or not main._build_queue.is_empty():
+		main.frame(1.0 / 60.0)
+	S = main.host.S
+	for t in range(40):
+		main.host.film_in = [SimIntent.new(), SimIntent.new()]
+		main.frame(1.0 / 60.0)
+	tg = main.pane._tiles
+	fd = tg.field
+	print("     planet %d, %s, the planets' kind %d; the game's own start: %s; the match holds a level floor to the hill's slope: %s, the picture does: %s" % [planet, size, WorldClimate.genNow(),
+			"yes" if setup.has("arena") else "NONE BAKED", WorldCraters.globeFlattenHeld(), RenderTileField.floor_held])
+	_ok(fd.field_world and WorldClimate.genNow() >= 3 and setup.has("arena") and WorldCraters.globeFlattenHeld(), "a match on a new planet, where the game starts it, whose match holds the floors")
+	var x0: float = main.pane.view_cam_x
+	var px: float = main.pane.cam_rig.dist / PX_AT   # units
+	print("     the lens stands %.0f units off: a pixel is %.2f units" % [main.pane.cam_rig.dist, px])
+	var keep: PackedFloat64Array = S.store.duplicate()
+	var keep_n: int = S.storeN
+	var keep_h: int = S.storeHash
+	print("     %d marks in the match before any of these" % keep_n)
+	for sz in HILL_SIZES:
+		var rad: float = sz[0]
+		if hill_size > 0.0 and rad != hill_size:
+			continue
+		var named: Array = []       # the points that move most: [units, the line about it]
+		var tried: int = 0
+		var seen: int = 0
+		var half: int = 0
+		var bad: int = 0
+		var most: float = 0.0
+		var where: String = ""
+		var moved: float = 0.0
+		var moved_in: float = 0.0   # the same, where the tile read had the crater already while its floor still lay on it
+		var over: int = 0           # points that move by more than a pixel
+		var lens: float = 0.0
+		var early: int = 0
+		var steps: Array = []
+		for c in range(int(sz[2])):
+			var x: float = SimWrap.wrap(x0 + float((c + 1) / 2) * HILL_APART * maxf(1.0, rad / 1040.0) * (1.0 if c % 2 == 0 else -1.0))
+			var d: Vector3 = fd.dir_at(x, [0.0, -220.0, 220.0][c % 3], S.frame)
+			RenderTileField.steady_slice = 200000
+			_ground(d)
+			if WorldStore._fieldH(S, d.x, d.y, d.z) < 20.0:
+				continue   # (in the sea)
+			tried += 1
+			RenderTileField.steady_slice = RenderLook.TILE_FILL_US   # play's own slice: the crater's first frame is drawn before any tile has it
+			WorldStore.add(S, d.x, d.y, d.z, rad, sz[1], 0.0, 1.0, 0, 0, S.T, 0)
+			_frame()
+			var first: Dictionary = _round_it(d, rad)
+			var floors: Array = fd.floors.duplicate()
+			var before_: bool = not fd.floors.is_empty()
+			early += 1 if before_ else 0
+			RenderTileField.steady_slice = 200000
+			_settle()
+			var off: float = 0.0
+			var at: String = ""
+			for k in first:
+				var hs: PackedFloat32Array = fd._hs[int(fd._layer[k])] if fd._layer.has(k) else PackedFloat32Array()
+				var n: int = RenderTileField.level_n((int(k) >> 3) & 7)
+				fd._start(int(k))
+				for q in (first[k] if not hs.is_empty() else {}):
+					var r: Array = fd._field_node(int(k) & 7, n, (int(k) >> 6) & 511, (int(k) >> 15) & 511, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
+					var h: float = PackedFloat32Array([r[0]])[0]
+					if absf(h - hs[q]) > off:
+						off = absf(h - hs[q])
+						at = "%s: %.1f in the picture, %.1f in the match" % [_place(int(k), q), hs[q], h]
+					if not before_:
+						continue
+					var by: float = absf(first[k][q][0] - hs[q])
+					over += 1 if by > px else 0
+					if first[k][q][2] == hs[q]:
+						moved_in = maxf(moved_in, by)
+					else:
+						moved = maxf(moved, by)
+						if by > 0.25:
+							named.append([by, "%s, crater %d: from %.3f to %.3f; the tile had %.3f, its older marks dug %.3f there by its note; the match gives %.3f, its marks dug %.3f; %s" % [_place(int(k), q), c, first[k][q][0], hs[q], first[k][q][2],
+									first[k][q][3], h, float(r[4]) if r.size() > 4 else NAN, _floor_said(floors, _point(int(k), q), first[k][q][2], first[k][q][3])]])
+					lens = maxf(lens, absf(first[k][q][1]))
+			steps.append(off)
+			bad += 1 if off > ROUND else 0
+			seen += 1 if off > HILL_SEEN else 0
+			half += 1 if off > HILL_BODY else 0
+			if off > most:
+				most = off
+				where = at
+			fd._job_key = -1
+			S.store = keep.duplicate()
+			S.storeN = keep_n
+			S.storeHash = keep_h
+			_settle()
+		steps.sort()
+		named.sort_custom(func(a, b): return float(a[0]) > float(b[0]))
+		print("     %d points move by more than 0.25 units once their tiles are in; the most:" % named.size())
+		for e in named.slice(0, 12):
+			print("       %.3f: %s" % e)
+		_ok(tried > 0 and bad == 0, "craters %.0f wide each way: %d of %d have ground in the picture that isn't the match's; %d of them by more than %.0f units, %d by more than half a body; the middle one %.1f, the most %.1f%s" % [
+				rad, bad, tried, seen, HILL_SEEN, half, steps[steps.size() / 2] if not steps.is_empty() else 0.0, most, " (" + where + ")" if where != "" else ""])
+		# (still ground's own bar: a pixel from one frame to the next, at the distance the lens rests at)
+		_ok(early > 0 and maxf(moved, moved_in) <= px and lens < 0.05, "... from the first frame (%d of them read before their tiles were in) to the tiles the ground moves by %.3f units at most, and by %.3f where the tile had the crater already: %.1f pixels (1 allowed), over one at %d points; the vertex stage's own sum is %.3f off at most" % [
+				early, moved, moved_in, maxf(moved, moved_in) / px, over, lens])
+
+
+## What the new craters' level floors ask of a point of height h whose older marks dug it dug: how many radii out it lies, the floor's height, its share there, the most it may move the ground.
+func _floor_said(floors: Array, p: Vector3, h: float, dug: float) -> String:
+	var out: PackedStringArray = []
+	for e in floors:
+		var u: float = (p - (e[1] as Vector3)).length() * float(e[2])
+		var w: float = 1.0 - clampf((u - 1.0) / (WorldCraters.globeFlattenFade() - 1.0), 0.0, 1.0)
+		out.append("%.4f radii out, floor at %.3f, share %.4f, asks %.3f, may move it %.3f" % [u, e[3], w * w * (3.0 - 2.0 * w), w * w * (3.0 - 2.0 * w) * minf(0.0, float(e[3]) - h - dug),
+				RenderTileField.floor_most(e[5], p - (e[1] as Vector3), u, fd.R / float(e[2])) if e[5] != null else INF])
+	return "; ".join(out) if not out.is_empty() else "no new floor"
+
+
+## The points of the tiles there are within a crater's level floor's reach: tile -> {point: [the height in this frame, with the new floors on it; how far the vertex stage's sum, by the material's numbers, is from it; the tile's own height]}.
+func _round_it(d: Vector3, rad: float) -> Dictionary:
+	var out: Dictionary = {}
+	var reach: float = 1.02 * WorldCraters.globeFlattenFade() * rad
+	for k in fd._layer:
+		var L: int = (int(k) >> 3) & 7
+		if L == 0:
+			continue
+		var n: int = RenderTileField.level_n(L)
+		var c: Vector3 = RenderTileField.node_dir(int(k) & 7, n, (int(k) >> 6) & 511, (int(k) >> 15) & 511, RenderTileField.CELLS / 2, RenderTileField.CELLS / 2)
+		if (c - d).length() * fd.R > reach + RenderTileField.edge() / float(n):
+			continue
+		var lay: int = int(fd._layer[k])
+		var got: Dictionary = {}
+		for q in range(RenderTileField.TEX * RenderTileField.TEX):
+			var p: Vector3 = _point(int(k), q)
+			if (p - d).length() * fd.R > reach:
+				continue
+			var h: float = (fd._hs[lay] as PackedFloat32Array)[q]
+			var dug: float = RenderTileField.dug_of(fd._cs[lay], q)
+			got[q] = [h + fd.floor_lift(p, h, dug, true), fd.floor_lift(p, h, dug, false) - Drawn.floors(tg, p, h, dug), h, dug]
+		if not got.is_empty():
+			out[k] = got
+	return out
+
+
+## Row 12: every depth to the note's end, a hundredth of a unit apart, by itself and over one that was there.
+func _note() -> void:
+	var most: float = 0.0
+	var at: float = 0.0
+	var kinds: int = 0
+	var fourth: int = 0
+	var c := PackedByteArray([0, 7, 9, 255])
+	var fresh := PackedByteArray([0, 7, 9, 255])
+	var last: float = 0.0
+	var deeper: float = 0.0   # the same, dug a little deeper each time (as a groove cut over the tile's own)
+	var less: float = 0.0     # ... and filled a little each time, from the deepest up
+	for e in range(51201):
+		var dug: float = 0.01 * float(e)
+		var kind: int = e % 17
+		fresh[0] = kind | (e % 8) << 5   # (whatever was noted there before)
+		fresh[3] = RenderTileField._mark_byte(0.0, dug)
+		RenderTileField._fine_note(fresh, 0, dug)
+		if absf(RenderTileField.dug_of(fresh, 0) - dug) > most:
+			most = absf(RenderTileField.dug_of(fresh, 0) - dug)
+			at = dug
+		kinds += 1 if fresh[0] & RenderTileField.KIND_BITS != kind or fresh[1] != 7 or fresh[2] != 9 else 0
+		fourth += 1 if fresh[3] != (128 - clampi(int(dug / 4.0 + 0.5), 1, 128) if dug > 2.0 else 255) or RenderTileField.dug_of(fresh, 0) != Drawn.dug(fresh.decode_u32(0)) else 0
+		RenderTileField._dug_deeper(c, 0, dug)
+		deeper = maxf(deeper, absf(RenderTileField.dug_of(c, 0) - dug))
+		last = dug
+	kinds += 1 if c[0] & RenderTileField.KIND_BITS != 0 or c[1] != 7 or c[2] != 9 else 0
+	RenderTileField._dug_deeper(c, 0, 0.5 * last)
+	deeper = maxf(deeper, absf(RenderTileField.dug_of(c, 0) - last))   # (one less deep changes nothing)
+	for e in range(1, 5000):   # (once each: what one filling is off is kept, so they aren't chained)
+		var from: float = 0.1 * float(e)
+		fresh[3] = RenderTileField._mark_byte(0.0, from)
+		RenderTileField._fine_note(fresh, 0, from)
+		RenderTileField._less_dug(fresh, 0, 0.4 * from)
+		less = maxf(less, absf(RenderTileField.dug_of(fresh, 0) - 0.6 * from))
+	var rubble := PackedByteArray([12, 0, 0, RenderTileField._mark_byte(30.0, 1.5)])
+	var had: int = rubble[3]
+	RenderTileField._fine_note(rubble, 0, 1.5)
+	RenderTileField._dug_deeper(rubble, 0, 1.9)
+	_ok(most < NOTE_OFF and deeper < NOTE_OFF and less < 2.0 * NOTE_OFF, "a tile's note of how deep its marks dug a point is %.3f units off at most (at %.2f deep), %.3f when it's dug deeper bit by bit, %.3f when some of it is filled" % [most, at, deeper, less])
+	_ok(kinds == 0 and fourth == 0 and rubble[3] == had and rubble[0] & RenderTileField.KIND_BITS == 12 and RenderTileField.dug_of(PackedByteArray([16, 3, 4, 255]), 0) == 0.0,
+			"... it leaves the kind of ground, the water and the fourth byte as they are (%d and %d of 51,201 not), and the rubble over a shallow one (%d, %d before)" % [kinds, fourth, rubble[3], had])
+	var body: String = FileAccess.get_file_as_string("res://render/shaders/tile_read.gdshaderinc")
+	_ok(body.contains("return v.a < 128.0 ? (128.0 - v.a) * 4.0 + (f > 3.0 ? f - 8.0 : f) * 0.5625 : f * 0.28125;") and body.contains("* 255.0 + 0.5) & 31;") and RenderTileField.DUG_STEP == 4.0
+			and RenderTileField.DUG_FINE == 0.5625 and RenderTileField.DUG_SMALL == 0.28125 and RenderTileField.KIND_BITS == 31, "... and the shader reads it by the same numbers")
 
 
 func _run() -> void:
 	await process_frame
+	_note()
 	RenderTileField.steady_fill = true   # the fill on its work clock: the same bakes whatever else the machine is doing
+	if "--hills" in OS.get_cmdline_user_args():
+		_hills()
+		print("REBAKE REACH: %d check(s) failed" % fails)
+		quit(1 if fails > 0 else 0)
+		return
 	rng.seed = 23
 	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
 	S = main.host.S
@@ -539,12 +787,76 @@ func _run() -> void:
 			for L in range(RenderLook.TILE_GROOVE_LEVEL, RenderTileField.LEVELS):
 				for older in ["burn", "trench"]:
 					_beside(RenderTileField.key_at(side, L), older)
+				_given_back(RenderTileField.key_at(side, L))
 	else:
-		print("rows 6 and 10 (burns under a trench, and a mark beside one) not run: by the older groove rule nothing is cut into the tiles at once, so there is no draft and no closing (RenderTileField._cuts_in); they run in Orb's state")
+		print("rows 6, 10 and 11 (burns under a trench, a mark beside one, a crater taken back on one) not run: by the older groove rule nothing is cut into the tiles at once, so there is no draft and no closing (RenderTileField._cuts_in); they run in Orb's state")
+	_older_water(_near(here, 1500.0, -700.0))
 	var tb7: int = _each_kind(LIPS, [here, corner, face])
 	_ok(tb7 == 0, "the table after those (%d columns wrong)" % tb7)
 	print("REBAKE REACH: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## The ground as the match has it at d, the hits in it.
+func _stands(d: Vector3) -> float:
+	return fd.height_at(d) + WorldStore.bowlsAt(S, d.x, d.y, d.z)
+
+
+## 9. (at the top)
+func _older_water(at: Vector3) -> void:
+	_ground(at)
+	_settle()
+	var n0: int = S.storeN
+	var g: float = fd.height_at(at)
+	WorldStore.add(S, at.x, at.y, at.z, 200.0, 180.0, 0.0, 1.0, 0, 0, S.T, 0)   # dry
+	_settle()
+	var far: Vector3 = _near(at, -70.0, 0.0)   # on the side away from the one to come, and outside its reach of 320; low enough in the bowl to stand under the water once the two pools have joined and sunk
+	var was: float = fd.water_top(far)
+	var keep: PackedFloat64Array = S.store.duplicate()
+	var keep_n: int = S.storeN
+	var keep_h: int = S.storeHash
+	var b: Vector3 = _near(at, 260.0, 0.0)
+	WorldStore.add(S, b.x, b.y, b.z, 160.0, 150.0, 0.0, 1.0, 0, 0, S.T, 0, -1, 0, g - 10.0)
+	_settle()
+	var lv: float = WorldStore.waterLevelAt(S, far.x, far.y, far.z)
+	var top: float = fd.water_top(far)
+	var deep: float = lv - _stands(far)
+	var sum: Dictionary = _sum()
+	_whole(_spots(S.store, n0, S.storeN), sum)
+	_ok(was < -1.0e8 and lv > WorldStore.DRY * 0.5 and deep >= UNDER and absf(top - lv) < 1.0 and sum.tiles > 5 and sum.bad == 0, "an older hole that a newer one fills, 330 units from the newer one: World has the water at %.1f, %.1f over the ground there (%.0f at least), the picture at %.1f (none before: %s); %s" % [lv, deep, UNDER, top, was < -1.0e8, _say(sum)])
+	S.store = keep
+	S.storeN = keep_n
+	S.storeHash = keep_h
+	_settle()
+	top = fd.water_top(far)
+	sum = _sum()
+	_whole([[at, 1300.0]], sum)
+	_ok(top < -1.0e8 and sum.tiles > 5 and sum.bad == 0, "... and dry again when a rollback takes the newer one back: %s; %s" % ["none" if top < -1.0e8 else "the picture still has it at %.1f" % top, _say(sum)])
+	# read as it begins to fill, and half way: the clock runs on after, and nothing asks for the tile again
+	for trench in [false, true]:
+		for part in [0.02, 0.5]:
+			var t0: float = S.T
+			var c: Vector3 = _near(at, (900.0 if trench else -900.0) + (900.0 if trench else 400.0) * part, 900.0)   # (the second trench clear of the first, which is 200 long: on it nothing new was dug, and the water stood under the point asked)
+			_ground(c)
+			_settle()
+			n0 = S.storeN
+			var to: float = fd.height_at(c) - 5.0   # dry land, the water a little under its brink
+			if trench:
+				WorldStore.addTrench(S, _arr(c), _arr(_near(c, 200.0, 0.0)), 90.0, 60.0, S.T, 0, 0.0, to)
+			else:
+				WorldStore.add(S, c.x, c.y, c.z, 170.0, 120.0, 0.0, 1.0, 0, 0, S.T, 0, -1, 0, to)
+			var up: Array = WorldStore.rising(S)
+			var secs: float = float(up[up.size() - 1].secs) if not up.is_empty() else 0.0
+			S.T += part * secs
+			_settle()
+			S.T += 1000.0
+			var seen: float = fd.water_top(c)
+			var ends: float = WorldStore.waterLevelAt(S, c.x, c.y, c.z)
+			deep = ends - _stands(c)
+			sum = _sum()
+			_whole(_spots(S.store, n0, S.storeN), sum)
+			S.T = t0
+			_ok(secs > 0.0 and ends > WorldStore.DRY * 0.5 and deep >= UNDER and absf(seen - ends) < 1.0 and sum.tiles > 5 and sum.bad == 0, "a %s on dry land, read %.0f in 100 of the way through its %.1f seconds of filling: the picture has its water at %.1f, it ends at %.1f, %.1f over the ground there; %s" % ["trench" if trench else "crater", 100.0 * part, secs, seen, ends, deep, _say(sum)])
 
 
 ## 7. a draft (the finer tile a trench opens before it's made, RenderTileField._draft) starts as the ground on screen: at every point the height of the wider tile it's a copy of, a beam's burn and all. From a tile too
@@ -671,6 +983,72 @@ func _beside(k: int, older: String) -> void:
 		var sum: Dictionary = _sum()
 		_whole([[mid, 900.0]], sum)
 		_ok(dug > 10.0 and cut > 5.0 and first < 0.05 and sum.tiles > 5 and sum.bad == 0, "a trench taken back beside an older %s, which dug %.2f units at %s, a corner of its box %.0f units from its middle (it reaches %.0f itself): %.3f units off at most in the first frame; then %s" % [older, dug, _place(k, q), far, own, first, _say(sum)])
+	S.store = keep
+	S.storeN = keep_n
+	S.storeHash = keep_h
+	_settle()
+
+
+## 11. (at the top) The burn and the bowl on it lie round the corner of the crater's box farthest from its middle; the trench runs between the two corners beside that one, through the middle.
+const GIVE: float = 400.0          # the crater's radius,
+const GIVE_BURN: float = 100.0     # ... the burn's, which must not reach the crater,
+const GIVE_BOWL: float = 260.0     # ... and the older bowl's at least, which must (as much larger as the corner lies further off: on the wider tiles this one never reached the crater, and the row asked nothing)
+
+func _given_back(k: int) -> void:
+	var keep: PackedFloat64Array = S.store.duplicate()
+	var keep_n: int = S.storeN
+	var keep_h: int = S.storeHash
+	var mid: Vector3 = fd._point_dir(k, 12, 12)
+	var rc: PackedInt32Array = fd._reach_rect(k, fd._reach_ring(mid, mid, GIVE))
+	var ends: Array = [Vector2i(rc[0], rc[1]), Vector2i(rc[2], rc[1]), Vector2i(rc[2], rc[3]), Vector2i(rc[0], rc[3])]
+	var best: int = 0
+	var far: float = 0.0
+	for e in range(4):
+		var off: float = (_point(k, ends[e].y * RenderTileField.TEX + ends[e].x) - mid).length() * fd.R
+		if off > far:
+			far = off
+			best = e
+	var at: int = ends[best].y * RenderTileField.TEX + ends[best].x
+	var c: Vector3 = _point(k, at)
+	var a: Vector3 = _point(k, ends[(best + 1) % 4].y * RenderTileField.TEX + ends[(best + 1) % 4].x)
+	var b: Vector3 = _point(k, ends[(best + 3) % 4].y * RenderTileField.TEX + ends[(best + 3) % 4].x)
+	# (the burn stands clear of the crater, and the bowl's middle so far off the corner that it takes about half of what the burn dug there)
+	var out: Vector3 = (c - mid * c.dot(mid)).normalized()
+	var burn: Vector3 = (mid + out * maxf(far, GIVE + GIVE_BURN + BESIDE) / fd.R).normalized()
+	var aside: float = 0.5 * (1.0 + WorldTrench._eraseFrom)
+	var bowl: float = GIVE_BOWL
+	while Vector2(far, aside * bowl).length() > GIVE + bowl - BESIDE and bowl < 4.0 * GIVE:
+		bowl += 10.0
+	var on: Vector3 = (c + mid.cross(out).normalized() * aside * bowl / fd.R).normalized()
+	WorldStore.addScorch(S, _arr(burn), GIVE_BURN, 40.0, 1.0, S.T, 0)
+	WorldStore.add(S, on.x, on.y, on.z, bowl, 60.0, 0.0, 1.0, 0, 0, S.T, 0)
+	WorldStore.addTrench(S, _arr(a), _arr(b), 60.0, 80.0, S.T, 0)
+	_settle()
+	var had: PackedFloat64Array = S.store.duplicate()
+	var had_n: int = S.storeN
+	var had_h: int = S.storeHash
+	if not fd.has(k) or (fd._gs[int(fd._layer[k])] as PackedFloat32Array).is_empty():
+		_ok(false, "a crater taken back on a trench: %s holds the older grooves first" % _place(k, at))
+	else:
+		var was: PackedFloat32Array = (fd._hs[int(fd._layer[k])] as PackedFloat32Array).duplicate()
+		var left: float = -(fd._gs[int(fd._layer[k])] as PackedFloat32Array)[at]
+		var whole: float = 40.0 * pow(maxf(0.0, 1.0 - ((c - burn) * fd.R / GIVE_BURN).length_squared()), 2.0)
+		RenderTileField.steady_slice = 0   # none of the crater's own tiles is made before it's taken back
+		WorldStore.add(S, mid.x, mid.y, mid.z, GIVE, 90.0, 0.0, 1.0, 0, 0, S.T, 0)
+		_frame()
+		var took: float = _apart(fd._hs[int(fd._layer[k])], was)
+		S.store = had
+		S.storeN = had_n
+		S.storeHash = had_h
+		_frame()
+		var first: float = _apart(fd._hs[int(fd._layer[k])], was)
+		RenderTileField.steady_slice = RenderLook.TILE_FILL_STEADY_US
+		_settle()
+		var sum: Dictionary = _sum()
+		_whole([[mid, 900.0]], sum)
+		_ok(whole > 10.0 and left > 0.2 * whole and left < 0.8 * whole and (c - on).length() * fd.R < bowl and (c - mid).length() * fd.R > GIVE and (on - mid).length() * fd.R < GIVE + bowl,
+				"a crater taken back on a trench, at %s: at the corner of its box %.0f units from its middle (it reaches %.0f) an older bowl, %.0f wide each way and %.0f from it, had left %.1f of a burn's %.1f units" % [_place(k, at), far, GIVE, bowl, (on - mid).length() * fd.R, left, whole])
+		_ok(took > 20.0 and first < 0.05 and sum.tiles > 5 and sum.bad == 0, "... it took up to %.1f units of the trench in its first frame; taken back, the ground is %.3f units off at most in the first frame; then %s" % [took, first, _say(sum)])
 	S.store = keep
 	S.storeN = keep_n
 	S.storeHash = keep_h

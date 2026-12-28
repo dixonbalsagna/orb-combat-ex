@@ -2573,7 +2573,7 @@ func _pileOnControl() -> void:
 	rows.append(["the eased entrance", func() -> void: SimHorde.data().play["entryEaseTicks"] = 0.0, func() -> void: SimHorde.data().play["entryEaseTicks"] = float(NetTrial.trialValue("entry_ease")), PILE_ON_BREAK_FROM, [], {}])
 	for row in rows:
 		NetBot.roam = row[4]
-		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3]}}, FAR_CONTROL_FRAMES if not row[4].is_empty() else PILE_ON_CONTROL_FRAMES, row[5])
+		var r := _pileOnRun("lan", {"differ": {"pc": 1, "off": row[1], "on": row[2], "from": row[3]}}, FAR_CONTROL_FRAMES if not row[4].is_empty() else PILE_ON_FRAMES if row[0] == "the pack landing" else PILE_ON_CONTROL_FRAMES, row[5])   # the pack landing: the row's whole match (on the new ground its first 360 frames hold one felled landing)
 		NetBot.roam = []
 		var sa: NetSession = r.lans[0].net.session
 		var sb: NetSession = r.lans[1].net.session

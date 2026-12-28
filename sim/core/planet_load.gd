@@ -85,6 +85,7 @@ class Job extends RefCounted:
 	var _cacheTried: bool = false  # the bake cache was asked (once a load)
 	var _poolStored: bool = false
 	var _places: int = 0
+	var _courses: int = 0          # the big rivers' courses, worked after the places (none when the planet comes made)
 	var _setup: Dictionary = {}
 	var _dialSetup: Dictionary = {}   # the setup the planet dials are read from (WorldDials.use around each piece, as the size is bound)
 	var _cols: int = 0             # the match's arena, in columns (0: no ring to read)
@@ -127,7 +128,8 @@ class Job extends RefCounted:
 			SimConst.setArena(_cols)   # the ring's memo is keyed by the arena's columns, as the match reads it
 			_ringDone = not _ring.is_empty() and WorldPlanet.ringRead(sd, _ring)
 			SimConst.setArena(nc)
-		total = maxi(1, _cells + _flow + _places + _bake + (_cols * COLUMN_UNITS if _cols > 0 else 0))
+		_courses = WorldCourse.UNITS if g >= 3 and not pj.done and WorldRivers.majorOn(P) else 0
+		total = maxi(1, _cells + _flow + _places + _courses + _bake + (_cols * COLUMN_UNITS if _cols > 0 else 0))
 		if g < 2 or pj.done:   # gen 1 has no grid or plates; a planet made already may want only its flow field or ring
 			phase = "places"
 		_settle()
@@ -232,4 +234,4 @@ class Job extends RefCounted:
 			spent = maxi(spent, _cells + _flow)
 		else:
 			phase = "ring"
-			spent = maxi(spent, _cells + _flow + _places)
+			spent = maxi(spent, _cells + _flow + _places + _courses)

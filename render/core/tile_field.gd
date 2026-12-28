@@ -29,11 +29,15 @@ const FACES: Array = [
 var R: float = 1.0
 var hts: Texture2DArray
 var ids: Texture2DArray
+var kept: RenderTileStore = null   # the second and third size of tile, all of the planet's, in places of their own (data/render/still-ground.json kept; null while it's off)
 var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
 const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' second channel, in these units
 const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
 const STAND_LEFT: float = -6.0 * RenderLook.WS   # dug deeper than this, the ground takes what stood on it
 const DUG_STEP: float = 4.0          # ... or how far the marks dug it, in these units, down from 128 to 0 (docs/rendering/pending/crater-bands): one or the other
+const DUG_FINE: float = 0.5625       # ... and what those steps leave over, up to three of these either way, in the three bits the kind of ground beside it leaves free (_fine_note): 0.32 units off at most, not 2
+const DUG_SMALL: float = 0.28125     # ... or, under half a DUG_STEP, where that byte has the rubble, all the marks dug, in these
+const KIND_BITS: int = 31            # the kind of ground itself (RenderBiomeLook.FINE, a city, a village)
 const OFF_N: int = 1024
 const OFF_REACH: int = 384          # columns kept, either side together: the width of the widest view of a pair
 
@@ -53,6 +57,8 @@ var _kept: bool = false              # a re-bake was done and changed nothing si
 var _walk_at: int = 0                # ... the frame they did
 const STORED_LOG: int = 64
 var _stored: Array = []              # [version, the tile stored, the tile its slot held before or -1], the last STORED_LOG (stored_under)
+const SEAL_RECTS: int = 16          # a tile grooves changed in more places than this counts as changed all over
+var _to_seal: Dictionary = {}       # the tiles stored since the edges were last made alike (RenderTileRims.seal): true, or the rects of it a groove changed
 var line := RenderLineMarks.new()    # the marks along the fight's line, kept by column, every pane's (RenderTileGround._profile)
 var _u := Vector3.ZERO
 var _v := Vector3.ZERO
@@ -213,6 +219,10 @@ var _job_left: bool = false          # ... but for those in a heap, or a stopped
 var _job_regroove: bool = false      # ... and a mark it's for may bring back grooves a bowl took
 var _job_sea: bool = false           # ... whether a lake, a river or a hole's water may reach it
 var _job_heap_at: Array = []         # ... the heaps on it: [middle, reach squared]
+var _moves: Array = []               # the older holes a newer one filled or drained, as last asked for: World's own list, [the newer record, the older one] each (WorldStore.waterMoves)
+var _wet_asks: Dictionary = {}       # ... and the holes whose water the next set reads again: a hash of the record's place -> its mark (_water_mark)
+var _set_wets: Dictionary = {}       # the set's own part of those, for one that's dropped (_set_drop)
+static var moves_on: bool = true     # tests only: false reads the new mark's own reach alone (rebake_reach_check --own-reach)
 var _set_gone: Array = []            # the set's own part of _gone and _next, for one that's dropped (_set_drop)
 var _set_next: Array = []
 var _cut_count: int = 0              # the grooves cut at once so far,
@@ -228,6 +238,7 @@ var _q_a0 := PackedVector3Array()    # ... a groove's end,
 var _q_run := PackedVector3Array()   # ... run,
 var _q_rper := PackedFloat32Array()  # ... 1 / the run squared,
 var _q_wide := PackedFloat32Array()  # ... and 1 / its half width squared
+var _q_ring: Array = []              # a crater's record, and once a point asks how far its level floor may cut, the hill round it (floor_most)
 # A new crater's level floor, till the set that puts it in the tiles is shown: the vertex stage draws it from the crater's first frame, as it does the bowl (tile_read.gdshaderinc tile_floor), on every tile alike, so
 # there's nothing to wait for however wide the crater is, and the set's own frame changes next to nothing. What's worked out here (height_at) has it too (floor_lift).
 static var floor_now: bool = true    # tests only: false, the floor comes with the tiles (ground_gap_check --floor-late)
@@ -240,6 +251,11 @@ var sets: int = 0                    # for tools: the sets shown,
 var set_frames: Array = []           # ... and for the last of them the frames each took, from its marks' coming to the picture
 var quick_nodes: int = 0             # ... and the nodes worked out, not read
 var grooves: int = 0                 # grooves cut so far (none: nothing asks how deep they are)
+var rounds_at: int = -1             # `version` when the tiles that came were last noted for RenderTileRims._rounds_ahead,
+var rounds_ask: Dictionary = {}     # ... and those it hasn't worked out yet
+var cards_wait: Dictionary = {}     # closed edges: the layers a groove changed this frame. They go to the graphics card once, with their edges laid (cards_go), not before that and again after
+var hold_cards: bool = false
+var sealed_at: int = -1             # `version` when the edges between tiles of one size were last given one height each (RenderTileRims.seal)
 var drafts_made: int = 0             # for tools
 var _at_lay: int = -1                # where height_at read last: the tile's layer (-1: too coarse for a groove), its point and the place past it (dug_there)
 var _at_q: int = 0
@@ -272,6 +288,34 @@ var _off_img: Image
 var _off_dirty: bool = false
 var _off_axis := Vector3.ZERO
 var reads: int = 0
+## What a place's ground is called at strip x: "city" or "village". The line's biome says which only before the match's first tick, and after it neither, so a village made then came out a city's; and with the
+## kept sizes (RenderTileStore) two tiles share their points, made at different times under two names (kept-points' check, planet 4 at medium: 33 points). So with those on it's the kind World's own record
+## has for the nearest place, the same whenever it's asked. Without them it is as it was.
+static var names_by_place: bool = true   # tests only: false asks the line's biome with the kept sizes too (tile_store_check --names-by-tick)
+var _town_of: Dictionary = {}            # by column
+
+func _town_name(x: float) -> String:
+	if kept == null or not names_by_place:
+		var pn: String = WorldBiomes.biomeAt(x)
+		return pn if pn == "city" or pn == "village" else "city"
+	var c: int = int(x / SimConst.COL) % SimConst.NC
+	if _town_of.has(c):
+		return _town_of[c]
+	var at: float = ((float(c) + 0.5) * SimConst.COL - float(_S.frame0.x0)) / R
+	var d: Vector3 = _p0 * cos(at) + _t0 * sin(at)
+	var out: String = "city"
+	var least: float = INF
+	for rec in _S.fieldRecs:
+		if str(rec.k) != "platform":
+			continue
+		var off: float = (Vector3(rec.px, rec.py, rec.pz) - d).length() * R - float(rec.r)
+		if off < least:
+			least = off
+			out = "city" if int(P.kind[int(rec.id)]) == WorldPlanet.KIND_CITY else "village"
+	_town_of[c] = out
+	return out
+
+
 var fill_us: int = 0
 var given_us: int = 0         # ... and what it was given,
 var cut_us: int = 0           # ... and what the digs cut in the frame they came took of it (_cut_slice: a trench is never late, whatever the slice)
@@ -279,6 +323,7 @@ var cut_us: int = 0           # ... and what the digs cut in the frame they came
 
 ## Ready for the match in S: its planet, its ring (a Whole ring, the one great circle a strip can lie on), its places.
 func begin(S: SimState) -> void:
+	_town_of.clear()
 	LEVEL0 = level0_for(SimConst.PLANET_NC)   # the planet's size (World's planet-sizes): the match's columns are set before the view begins
 	_S = S
 	field_world = S.frame != null
@@ -315,18 +360,20 @@ func begin(S: SimState) -> void:
 	for k in range(POOL):
 		ih.append(ih0)
 		ic.append(ic0)
+	kept = RenderTileStore.new() if RenderTileStore.on and RenderTileGround.rims else null
+	var places: int = POOL + (RenderTileStore.tiles() if kept != null else 0)
 	hts = Texture2DArray.new()
 	hts.create_from_images(ih)
 	ids = Texture2DArray.new()
 	ids.create_from_images(ic)
-	_keys.resize(POOL)
+	_keys.resize(places)
 	_keys.fill(-1)
-	_stamp.resize(POOL)
+	_stamp.resize(places)
 	_stamp.fill(0)
-	_hs.resize(POOL)
-	_gs.resize(POOL)
-	_bs.resize(POOL)
-	for q in range(POOL):
+	_hs.resize(places)
+	_gs.resize(places)
+	_bs.resize(places)
+	for q in range(places):
 		_gs[q] = PackedFloat32Array()
 		_bs[q] = PackedFloat32Array()
 	if together and field_world:   # the marks there already are in every tile from its first bake
@@ -335,9 +382,10 @@ func begin(S: SimState) -> void:
 		_marks_was = S.store.slice(0, _marks_n * WorldStore.STRIDE)
 		for k in range(_marks_n):
 			_note(k)
-	_wets.resize(POOL)
-	_cs.resize(POOL)
-	_wet_tile.resize(POOL)
+		_moves = WorldStore.waterMoves(S).duplicate() if WorldFill.floodOn() else []
+	_wets.resize(places)
+	_cs.resize(places)
+	_wet_tile.resize(places)
 	_off.resize(OFF_N * 2)
 	_off_col.resize(OFF_N)
 	_off_col.fill(-1)
@@ -547,9 +595,7 @@ func palette_at(d: Vector3) -> int:
 	if _place.size() == SimConst.NC and pz < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
 		var px: float = fposmod(float(_S.frame0.x0) + atan2(d.dot(_t0), d.dot(_p0)) * R, SimConst.W)
 		if place_at(px, zs) * (1.0 - smoothstep(RenderLook.TILE_PLACE_DEPTH, RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE, pz)) > 0.5:
-			var pn: String = WorldBiomes.biomeAt(px)
-			if pn != "city" and pn != "village":
-				pn = "city"
+			var pn: String = _town_name(px)
 			if not _pal.has(pn):
 				_pal[pn] = RenderBiomeLook.id_of(pn)
 			return int(_pal[pn])
@@ -700,8 +746,10 @@ func forget_wants(pane_id: int) -> void:
 	_live.erase(pane_id)
 
 
-## The layer a new tile can take: a free one, else the least recently wanted that no pane is using. -1 when there is none.
-func _free_slot() -> int:
+## The layer tile k can take: its own place where its size is kept (RenderTileStore), else a free one, else the least recently wanted that no pane is using. -1 when there is none.
+func _free_slot(k: int) -> int:
+	if kept != null and RenderTileStore.place_of(k) >= 0:
+		return POOL + RenderTileStore.place_of(k)
 	var slot: int = -1
 	var oldest: int = 2147483647
 	for q in range(POOL):
@@ -820,7 +868,7 @@ func fill(budget_us: int) -> void:
 			var bl: int = LEVELS
 			for part in range(3):   # the wide tiles under the bodies, then those a groove waits for, then the bodies' fine ones
 				for k in (first if part != 1 else _whole_next):
-					if (part == 1 or (((int(k) >> 3) & 7) < RenderLook.TILE_GROOVE_LEVEL) == (part == 0)) and not _layer.has(k) and _free_slot() >= 0 and not _on_draft(k):
+					if (part == 1 or (((int(k) >> 3) & 7) < RenderLook.TILE_GROOVE_LEVEL) == (part == 0)) and not _layer.has(k) and _free_slot(int(k)) >= 0 and not _on_draft(k):
 						best = k
 						break
 				if best >= 0:
@@ -851,7 +899,7 @@ func fill(budget_us: int) -> void:
 			_whole_next.erase(best)
 			if _layer.has(best) and not _drafts.has(best):
 				continue
-			if not _layer.has(best) and _free_slot() < 0:
+			if not _layer.has(best) and _free_slot(best) < 0:
 				full = true
 				break   # every layer is in use: keep what's drawn, and what's missing is asked for again when the view moves
 			_start(best)
@@ -1014,15 +1062,16 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		# A lake's or a river's depth, and whether this tile has any water: the sheet draws only the tiles that do.
 		var wet: float = float(r[2]) if r.size() > 2 else 0.0
 		_job_t[q] = wet
-		if wet > 0.0 or float(r[0]) < 0.0:
+		if wet != 0.0 or float(r[0]) < 0.0:
 			_job_any_wet = true
 		var o: int = q * 4
 		if not _job_part:
 			_job_c[o] = r[1]   # a mark doesn't change what country a node is in: a re-bake keeps it (a village's own name is only given before the first tick, so read again it came out a city's)
-		var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+		var wq: int = wet_code(wet)
 		_job_c[o + 1] = wq & 255
 		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
 		_job_c[o + 3] = _mark_byte(float(r[3]), float(r[4])) if r.size() > 4 else 255   # the rubble's height (RUB_STEP) or what the marks dug (DUG_STEP); 255 none
+		_fine_note(_job_c, q, float(r[4]) if r.size() > 4 else 0.0)
 		if _job_part:
 			_job_read[q] = 1
 			rebake_nodes += 1
@@ -1086,6 +1135,34 @@ static func _mark_byte(rub: float, dug: float) -> int:
 	return 255 - clampi(int(rub / RUB_STEP + 0.5), 0, 127)
 
 
+## How deep a point's marks dug it, as its bytes c have it (tile_dug in tile_read.gdshaderinc is the twin). A new crater's level floor goes by it until the tile has the crater: it takes the place of what the older marks
+## dug, so what the note is off the ground is off by, till then. In whole DUG_STEPs that was up to 2 units: a step of 2.6 pixels when the tile came (docs/rendering/pending/finer-note).
+static func dug_of(c: PackedByteArray, q: int) -> float:
+	var s: int = c[q * 4 + 3]
+	var f: int = c[q * 4] >> 5
+	return DUG_STEP * float(128 - s) + DUG_FINE * float(f - 8 if f > 3 else f) if s < 128 else DUG_SMALL * float(f)
+
+
+static var fine_note: bool = true   # tests only: false leaves the bits empty, and a depth is noted in whole DUG_STEPs, as until 2026-12-28 (rebake_reach_check --coarse-note)
+
+## ... and the note's finer half, dug deep by the marks, beside the fourth byte the point has by now.
+static func _fine_note(c: PackedByteArray, q: int, dug: float) -> void:
+	var f: int = 0
+	if fine_note and dug > 0.0:
+		var s: int = c[q * 4 + 3]
+		f = clampi(roundi((dug - DUG_STEP * float(128 - s)) / DUG_FINE), -3, 3) & 7 if s < 128 else mini(roundi(dug / DUG_SMALL), 7)
+	c[q * 4] = (c[q * 4] & KIND_BITS) | (f << 5)
+
+
+## A groove that digs a point dug deep goes into its note, if that's deeper than what is noted there.
+static func _dug_deeper(c: PackedByteArray, q: int, dug: float) -> void:
+	if dug <= dug_of(c, q):
+		return
+	if dug > 0.5 * DUG_STEP:
+		c[q * 4 + 3] = _mark_byte(0.0, dug)
+	_fine_note(c, q, dug)
+
+
 ## The heaps' height at a planet direction (WorldStore.rubbleAt: the tallest there, less what a later crater dug); with RenderSlideHeap on, below 0 where a stopped body's gives it, drawn across his trench.
 func _heap_here(x: float, y: float, z: float, earth: Array) -> float:
 	var rub: float = _cone_here(x, y, z)
@@ -1115,6 +1192,13 @@ func _heaps_now() -> bool:
 					_heap_any = true
 					break
 	return _heap_any
+
+
+## A node's water in the ids' two bytes: its depth over the node's ground, in WET_STEPs. Below 0 (the planet's own water only: a level under a ground the vertex stage's bowls are yet to dig) from 32768 up.
+static func wet_code(wet: float) -> int:
+	if not wet_deep:
+		return clampi(int(wet / WET_STEP + 0.5), 0, 255)
+	return clampi(int(wet / WET_STEP + 0.5), 0, 32767) if wet >= 0.0 else 32768 + clampi(int(-wet / WET_STEP + 0.5), 0, 32767)
 
 
 func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
@@ -1173,6 +1257,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	var dug: float = 0.0
 	var gro: float = 0.0
 	var bare: float = h   # (for _quick_rows: the ground without the marks)
+	var bowl: float = 0.0   # what the vertex stage's bowls will take from it (0 or below, but for the rims)
 	if _job_marks:
 		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
 		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
@@ -1180,6 +1265,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		var cut: bool = ((_job_key >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL   # a coarser tile's points can't carry a groove: one of them in it is a pit, not a trench
 		var mk: float = WorldStore.combine(pp[0], pp[1] if cut else 0.0, pp[2] if cut else 0.0, pp[4]) - pp[3]
 		h += mk
+		bowl = pp[3]
 		gro = pp[1] if cut else 0.0
 		dug = maxf(0.0, -mk)   # crater bands: how far a trench or a groove dug it, for the layers (the bowls' own the vertex stage knows)
 		# The rubble's colour (docs/rendering/pending/rubble-colour): with World's heap records on, a fallen house's heap is a record, not
@@ -1192,11 +1278,13 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 				h += add
 				dug = maxf(0.0, dug - add)
 	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
-		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h)
+		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h, null, not WorldFill.floodOn())
+	# The planet's own water (World's WorldFill.floodOn; docs/world/planet-water.md). A pool is its hole's record, wherever the tile is, and its level goes as a SIGNED depth over the node's ground: that ground is without the
+	# bowls the vertex stage draws, so a pool on dry land is a negative one. A hole dug from dry land below the sea's level with no water to reach it gets a level just under its floor: no sheet is drawn over it.
+	if _job_wet and field_world and WorldFill.floodOn() and int(_S.storeN) > 0:
+		wet = _hole_wet(dp[0], dp[1], dp[2], h, bare, bowl, wet)
 	if place_w > 0.5:
-		var pn: String = WorldBiomes.biomeAt(px)
-		if pn != "city" and pn != "village":
-			pn = "city"
+		var pn: String = _town_name(px)
 		if not _pal.has(pn):
 			_pal[pn] = RenderBiomeLook.id_of(pn)
 		return [h, _pal[pn], wet, rub, dug, gro, bare]
@@ -1205,6 +1293,15 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		var fi: int = int(_F.f[idx])
 		_pal_field[key] = RenderBiomeLook.id_of(WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(int(_F.b[idx]), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)]))
 	return [h, _pal_field[key], wet, rub, dug, gro, bare]
+
+
+## ... that depth at a point whose ground is h with the fight's marks but for the bowls, `bare` without any, and `bowl` what the bowls take: the level the holes' water ENDS at, whatever it stands at now
+## (WorldStore.waterNowAt: a tile read while a pool rises would keep it half full). `wet`: what a lake, a river or the sea stands there anyway. For both ways a point is read (_field_node, _quick_rows).
+func _hole_wet(x: float, y: float, z: float, h: float, bare: float, bowl: float, wet: float) -> float:
+	var lv: float = WorldStore.waterLevelAt(_S, x, y, z)
+	if lv > WorldStore.DRY * 0.5 and lv > h + bowl:
+		return maxf(wet, lv - h) if wet > 0.0 else lv - h
+	return bowl - 8.0 if wet <= 0.0 and bare >= 0.0 and h + bowl < 0.0 else wet
 
 
 ## World's parts at a point (WorldStore.partsX) without the records the job leaves out (_hide): a tile being made has the marks its neighbours in the picture have, and no newer one.
@@ -1348,14 +1445,14 @@ func _store() -> void:
 	if slot >= 0 and WorldCraters.globeFlatten():
 		_reseat_due = true   # a level floor may have moved this ground: _crater_slice sets what stands on it again
 	if slot < 0:
-		slot = _free_slot()
+		slot = _free_slot(_job_key)
 	if slot < 0:
 		_job_key = -1   # the view moved on while it was filling, and took the last layer
 		return
 	if _job_was_wet and not _job_any_wet:
 		# a part of a wet tile baked again, and dry: the tile keeps its water if a node it kept has any
 		for q in range(TEX * TEX):
-			if _job_t[q] > 0.0 or _job_h[q] < 0.0:
+			if _job_t[q] != 0.0 or _job_h[q] < 0.0:
 				_job_any_wet = true
 				break
 	var made: int = _job_key
@@ -1375,6 +1472,7 @@ func _store() -> void:
 ## The nodes in hand go into a layer as tile _job_key.
 func _put(slot: int) -> void:
 	_stored.append([version + 1, _job_key, _keys[slot]])
+	_to_seal[_job_key] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	if _keys[slot] >= 0:
@@ -1398,10 +1496,9 @@ func _put(slot: int) -> void:
 	_pl_up.erase(_job_key)
 	_card_late.erase(slot)
 	_hs[slot] = _job_h.duplicate()
-	hts.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RF, _job_h.to_byte_array()), slot)
 	_wets[slot] = _job_t.duplicate() if _job_any_wet else PackedFloat32Array()
 	_wet_tile[slot] = 1 if _job_any_wet else 0
-	ids.update_layer(Image.create_from_data(TEX, TEX, false, Image.FORMAT_RGBA8, _job_c), slot)
+	_send(slot, _pictures(_job_h, _job_c))
 	_cs[slot] = _job_c.duplicate()
 	_gs[slot] = _job_g.duplicate() if _any(_job_g) else PackedFloat32Array()
 	_bs[slot] = PackedFloat32Array() if _drafts.has(_job_key) or not _job_marks or _job_b.size() != TEX * TEX else _job_b.duplicate()
@@ -1417,6 +1514,9 @@ func _any(g: PackedFloat32Array) -> bool:
 func _cut_slice(t0: int, budget_us: int) -> void:
 	var touched: Dictionary = {}
 	var n: int = 0
+	var real0: int = Time.get_ticks_usec() if cut_tell else 0
+	var lap: int = RenderFrameParts.start()
+	cut_parts = {}
 	while not _cuts.is_empty():
 		var k: int = _cuts.pop_front()
 		if k < int(_S.storeN):
@@ -1427,15 +1527,25 @@ func _cut_slice(t0: int, budget_us: int) -> void:
 	cut_all = false
 	while not _dug_seen.is_empty() and clock_us() - t0 <= budget_us:
 		var k: int = _dug_seen.pop_front()
+		var t1: int = clock_us()
 		if not _layer.has(k) and not _whole_next.has(k) and not _draft(k):
 			_whole_next.append(k)
+		if cut_tell:
+			_cut_told("tiles copied as the view comes to an older groove", t1)
 	while not _again.is_empty() and clock_us() - t0 <= budget_us:
 		var k: int = _again.pop_front()
+		var t1: int = clock_us()
 		if _drafts.has(k) and _draft(k):
 			_draft_again(k)
+		if cut_tell:
+			_cut_told("copied tiles copied again", t1)
+	lap = RenderFrameParts.lap("- grooves: worked out and cut", lap)
 	for key in touched:
 		if _layer.has(key):
 			_cut_shown(key, touched[key])
+	RenderFrameParts.lap("- grooves: to the graphics card", lap)
+	if cut_tell:
+		cut_real_us = Time.get_ticks_usec() - real0
 
 
 ## Record k's groove into every tile fine enough to hold it, and what stood there goes with the ground.
@@ -1487,8 +1597,13 @@ func _cut_tiles(k: int, touched: Dictionary) -> void:
 			break
 		var o: int = _craters[q] * WorldStore.STRIDE
 		over.append([Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3]), (R / float(_S.store[o + 4])) * (R / float(_S.store[o + 4]))])
+	var wet: bool = false   # it holds water: how deep is read once it's cut, in a tile that was dry too
+	if WorldFill.floodOn():
+		var o: int = k * WorldStore.STRIDE
+		var m: Vector3 = Vector3(_S.store[o + 1] + _S.store[o + 4], _S.store[o + 2] + _S.store[o + 5], _S.store[o + 3] + _S.store[o + 6]).normalized()
+		wet = WorldStore.waterLevelAt(_S, m.x, m.y, m.z) > WorldStore.DRY * 0.5
 	for e in _groove_tiles(_S.store, k * WorldStore.STRIDE):
-		_cut_tile(e[0], k * WorldStore.STRIDE, e[1], touched, over)
+		_cut_tile(e[0], k * WorldStore.STRIDE, e[1], touched, over, wet)
 
 
 ## The tiles the groove at place o of a store reaches, those fine enough to hold one, each with the rect of its points: [[key, rect]].
@@ -1588,6 +1703,7 @@ func _close(was: PackedFloat64Array, gone: Array, n0: int) -> void:
 		(e[0] as MultiMesh).set_instance_transform(int(w[2]), w[3])
 
 
+static var short_give: bool = false    # tests only: the same for a bowl's, looked for as far as the bowl reaches (rebake_reach_check --short-give)
 static var short_close: bool = false   # tests only: the older grooves are looked for as far as those taken back reach, not as far as the rects (rebake_reach_check --short-close)
 
 ## How far from planet direction mid tile k's points in the rect lie, in units, and MARK_PAD for rounding. (Its sides are parts of great circles, so the farthest of them is a corner.)
@@ -1611,6 +1727,7 @@ func _close_nodes(k: int, rc: PackedInt32Array, near: PackedInt32Array, h: Packe
 				g[q] = 0.0
 				if c[q * 4 + 3] <= 128:
 					c[q * 4 + 3] = 255
+				_fine_note(c, q, 0.0)
 				any = true
 	if any:
 		_grooves_into(k, rc, near, h, g, c, bare)
@@ -1661,8 +1778,7 @@ func _grooves_into(k: int, rc: PackedInt32Array, near: PackedInt32Array, h: Pack
 					if v < g[q]:
 						h[q] += v - g[q]
 						g[q] = v
-						if v < -0.5 * DUG_STEP:
-							c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
+						_dug_deeper(c, q, -v)
 			continue
 		if int(st[o]) != WorldStore.KIND_CRATER:
 			var at: PackedInt32Array = _reach_rect(k, _reach_ring(a0.normalized(), Vector3(st[o + 4], st[o + 5], st[o + 6]).normalized(), float(st[o + 8])))
@@ -1773,18 +1889,19 @@ func _box_rect(box: Array, n: int, i: int, j: int) -> PackedInt32Array:
 
 
 ## The groove at store place o into tile key, at the rect rc of its points.
-func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over: Array = []) -> void:
+func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over: Array = [], wet: bool = false) -> void:
 	if _stand_by.has(key):
 		_stand_ask.append(key)
+	_cut_is = []
 	if _layer.has(key):
 		var slot: int = int(_layer[key])
 		if (_gs[slot] as PackedFloat32Array).is_empty():
 			var g := PackedFloat32Array()
 			g.resize(TEX * TEX)
 			_gs[slot] = g
-		if _cut_nodes(key, o, rc, _hs[slot], _gs[slot], _cs[slot], over):
+		if _cut_copy(key, o, rc, _hs[slot], _gs[slot], _cs[slot], over, "the tiles there are"):
 			touched[key] = _union(touched[key], rc) if touched.has(key) else rc
-			if not (_wets[slot] as PackedFloat32Array).is_empty():   # a tile with water: how deep it stands over the groove is read with the rest of the marks
+			if wet or not (_wets[slot] as PackedFloat32Array).is_empty():   # a tile with water: how deep it stands over the groove is read with the rest of the marks
 				var st: PackedFloat64Array = _S.store
 				var p: Vector3 = Vector3(st[o + 1], st[o + 2], st[o + 3]) * R
 				var along: Vector3 = Vector3(st[o + 4], st[o + 5], st[o + 6]) * R - p
@@ -1794,23 +1911,26 @@ func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over
 				else:
 					_ask_rebake(key, rc, -1, by)
 	elif rc[0] < TEX - 2 and rc[2] > 1 and rc[1] < TEX - 2 and rc[3] > 1:   # (only where it reaches the tile's own ground, not the row past its edge alone)
+		var t1: int = clock_us()
 		if not _looked_at(key):
 			_dug[key] = true
 		elif not _draft(key) and not _whole_next.has(key):
 			_whole_next.append(key)
+		if cut_tell:
+			_cut_told("tiles copied from a wider one for a new groove", t1)
 	# the same tile in the oven: the points it has read already (one it hasn't yet is read with this groove in it)
 	if _job_key == key:
-		_cut_nodes(key, o, rc, _job_h, _job_g, _job_c, over)
+		_cut_copy(key, o, rc, _job_h, _job_g, _job_c, over)
 	if not _held.is_empty() and int(_held["k"]) == key:
-		_cut_nodes(key, o, rc, _held["h"], _held["g"], _held["c"], over)
+		_cut_copy(key, o, rc, _held["h"], _held["g"], _held["c"], over)
 	# ... and as the set in hand will have it
 	if _ready.has(key):
 		var e: Array = _ready[key]
-		if _cut_nodes(key, o, rc, e[0], e[3], e[2], over):
+		if _cut_copy(key, o, rc, e[0], e[3], e[2], over):
 			e[6] = true
 			_unpacked[key] = true
 	if not (_ready_d.get(key, []) as Array).is_empty():
-		_cut_nodes(key, o, rc, _ready_d[key][3], _ready_d[key][5], _ready_d[key][4], over)
+		_cut_copy(key, o, rc, _ready_d[key][3], _ready_d[key][5], _ready_d[key][4], over)
 		_unpacked[key] = true
 	if not over.is_empty() and not _half.is_empty() and int(_half[0]) == key:
 		_set_drafts.push_front(key)   # (copied afresh: a newer bowl may be in it already)
@@ -1824,7 +1944,7 @@ func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over
 
 ## The groove at store place o, at tile k's points in the rect: into the heights h where it's deeper than what the grooves had cut there (g), and into the colours' own byte. False: nothing changed.
 ## WorldStore._trench's own sum, written out: its call and its eight reads of the store a point were most of the time this takes (a body at full speed cuts one a tick).
-func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: PackedFloat32Array, c: PackedByteArray, over: Array = []) -> bool:
+func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: PackedFloat32Array, c: PackedByteArray, over: Array = [], keep: Array = []) -> bool:
 	var fc: Array = FACES[k & 7]
 	var size: float = 2.0 / float(level_n((k >> 3) & 7))
 	var i: float = float((k >> 6) & 511)
@@ -1836,6 +1956,9 @@ func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: 
 	var wide: float = (R / float(st[o + 8])) * (R / float(st[o + 8]))
 	var deep: float = -float(st[o + 7])
 	var any: bool = false
+	var kept: bool = not keep.is_empty()
+	var at := PackedInt32Array()
+	var by := PackedFloat64Array()
 	var su := PackedVector3Array()
 	var n: int = level_n((k >> 3) & 7)
 	var far: float = float(n) if _edge_held(n) else INF   # (_point_dir's own place for the row past a face's edge)
@@ -1856,21 +1979,82 @@ func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: 
 				var u2: float = (d + a0 - (e[0] as Vector3)).length_squared() * float(e[1])
 				if u2 < 1.0:
 					v *= WorldTrench.grooveKept(sqrt(u2))
+			if kept:
+				at.append(q)
+				by.append(v)
 			if v < g[q]:
 				h[q] += v - g[q]
 				g[q] = v
-				if v < -0.5 * DUG_STEP:
-					c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
+				_dug_deeper(c, q, -v)
 				any = true
 	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
+	if kept:
+		keep.assign([at, by])
 	return any
+
+
+## A new groove goes into the tile on screen and into every copy of it in hand (the one being made, the one set aside, the set's own): the same points, the same depths, so it's worked out for the first of
+## them (_cut_nodes, which keeps them) and laid into the others.
+static var cut_once: bool = true   # tests only: false works it out again for each copy, as until 2026-12-28 (ground_gap_check --cut-each)
+var _cut_is: Array = []            # what _cut_tile's groove digs of its tile: [the points it reaches, how deep], once the first copy has it
+
+func _cut_copy(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g: PackedFloat32Array, c: PackedByteArray, over: Array, what: String = "their copies in hand") -> bool:
+	var t0: int = clock_us()
+	var any: bool = false
+	if _cut_is.size() == 2 and cut_once:
+		any = _cut_lay(_cut_is, h, g, c)
+	else:
+		_cut_is = [null]
+		any = _cut_nodes(k, o, rc, h, g, c, over, _cut_is if cut_once and _copies(k) else [])
+	if cut_tell:
+		_cut_told(what, t0)
+	return any
+
+
+## Is there a copy of tile k in hand?
+func _copies(k: int) -> bool:
+	return _job_key == k or _ready.has(k) or (not _held.is_empty() and int(_held["k"]) == k) or not (_ready_d.get(k, []) as Array).is_empty()
+
+
+## A groove as _cut_nodes kept it, into one more copy of the tile's points: where it's deeper than what's dug there. False: nowhere.
+func _cut_lay(cut: Array, h: PackedFloat32Array, g: PackedFloat32Array, c: PackedByteArray) -> bool:
+	var at: PackedInt32Array = cut[0]
+	var by: PackedFloat64Array = cut[1]   # (float64, as _cut_nodes has it, or a copy would differ from the tile in its last bit)
+	var any: bool = false
+	for e in range(at.size()):
+		var v: float = by[e]
+		var q: int = at[e]
+		if v < g[q]:
+			h[q] += v - g[q]
+			g[q] = v
+			_dug_deeper(c, q, -v)
+			any = true
+	spend(at.size() * RenderLook.TILE_STEADY_LAY_US)
+	return any
+
+
+## What one frame's new grooves cost, by where they went: [work, times]. For a tool alone (ground_gap_check's row 11).
+static var cut_tell: bool = false
+var cut_parts: Dictionary = {}
+var cut_real_us: int = 0           # ... and all of _cut_slice by the machine's own clock
+
+func _cut_told(what: String, t0: int) -> void:
+	var e: Array = cut_parts.get(what, [0, 0])
+	cut_parts[what] = [int(e[0]) + clock_us() - t0, int(e[1]) + 1]
 
 
 ## A tile whose points a groove changed, to the graphics card.
 func _cut_shown(key: int, rc: PackedInt32Array) -> void:
 	var slot: int = int(_layer[key])
 	version += 1
-	_stored.append([version, key, key])
+	_stored.append([version, key, key, rc])   # (rc: nothing else of it changed)
+	if not _to_seal.has(key):
+		_to_seal[key] = [rc]
+	elif _to_seal[key] is Array:   # (true: all of it)
+		if _to_seal[key].size() < SEAL_RECTS:
+			_to_seal[key].append(rc)
+		else:
+			_to_seal[key] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	_pl_up.erase(key)
@@ -1881,10 +2065,29 @@ func _cut_shown(key: int, rc: PackedInt32Array) -> void:
 ## done: its two pictures, if they're made already (_set_pack).
 func _to_card(slot: int, done: Array = []) -> void:
 	_card_late.erase(slot)
+	if hold_cards and done.is_empty():
+		cards_wait[slot] = true
+		return
 	if done.is_empty():
 		done = _pictures(_hs[slot], _cs[slot])
+	_send(slot, done)
+
+
+## A tile's two pictures into its layer, or, where its size is kept, into the store.
+func _send(slot: int, done: Array) -> void:
+	if slot >= POOL:
+		if _keys[slot] >= 0:   # (dropped since: tools do that)
+			kept.put(_keys[slot], done[0], done[1])
+		return
 	hts.update_layer(done[0], slot)
 	ids.update_layer(done[1], slot)
+
+
+func cards_go() -> void:
+	hold_cards = false
+	for slot in cards_wait:
+		_to_card(slot)
+	cards_wait.clear()
 
 
 func _pictures(h: PackedFloat32Array, c: PackedByteArray) -> Array:
@@ -1985,6 +2188,7 @@ func _plough_again(list: Array) -> bool:
 
 func _plough_card(key: int, slot: int) -> void:
 	_stored.append([version + 1, key, key])
+	_to_seal[key] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	_to_card(slot)
@@ -2112,8 +2316,7 @@ func _plough_tile(key: int, rc: PackedInt32Array, c: RenderPlough.Slide, s: floa
 			if y < g[q]:
 				h[q] += y - g[q]
 				g[q] = y
-				if y < -0.5 * DUG_STEP:
-					cc[q * 4 + 3] = mini(cc[q * 4 + 3], _mark_byte(0.0, -y))
+				_dug_deeper(cc, q, -y)
 				any = true
 	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
 	if any:
@@ -2181,7 +2384,7 @@ func _draft(k: int, later: bool = false) -> bool:
 		lay = int(_layer.get(key_of(f, L - up, i >> up, j >> up), -1))
 	var slot: int = int(_layer.get(k, -1))   # (it is one already: the wider tile it's a copy of is better now)
 	if slot < 0 and lay >= 0:
-		slot = _free_slot()
+		slot = _free_slot(k)
 	if slot < 0 or lay < 0 or slot == lay:
 		return false
 	var wk: int = key_of(f, L - up, i >> up, j >> up)
@@ -2269,9 +2472,9 @@ func _draft(k: int, later: bool = false) -> bool:
 				_hide_use(hid[0], hid[1])
 				return false
 			h[p] = y
-			c.encode_u32(p * 4, cs.decode_u32(by * 4) | (0xFF000000 if cs[by * 4 + 3] <= 128 else 0))   # its country and its rubble, not its grooves' depth
-			if g[p] < -0.5 * DUG_STEP:
-				c[p * 4 + 3] = _mark_byte(0.0, -g[p])
+			c.encode_u32(p * 4, (cs.decode_u32(by * 4) & 0xFFFFFF1F) | (0xFF000000 if cs[by * 4 + 3] <= 128 else 0))   # its country and its rubble, not its grooves' depth
+			if g[p] < 0.0:
+				_dug_deeper(c, p, -g[p])
 			if not laid.is_empty():
 				if not heap.is_empty():
 					h[p] -= heap[q] + fa * (heap[q + 1] - heap[q]) + fb * (heap[q + TEX] - heap[q]) if fa + fb <= 1.0 else heap[q + TEX + 1] + (1.0 - fa) * (heap[q + TEX] - heap[q + TEX + 1]) + (1.0 - fb) * (heap[q + 1] - heap[q + TEX + 1])
@@ -2280,6 +2483,7 @@ func _draft(k: int, later: bool = false) -> bool:
 				top[p] = maxf(0.0, -rub)
 				if rub < 0.0 or (c[p * 4 + 3] >= 128 and c[p * 4 + 3] < 192):
 					c[p * 4 + 3] = _mark_byte(minf(rub, 0.0), -g[p])
+					_fine_note(c, p, -g[p])
 			p += 1
 	spend(TEX * TEX * RenderLook.TILE_STEADY_DRAFT_US)
 	_hide_use(hid[0], hid[1])
@@ -2398,7 +2602,7 @@ func _draft_node(d: Vector3, q: int) -> Array:
 	var own: float = all - WorldStore.combine(pp[0], 0.0, 0.0, pp[4])
 	reads += 1
 	var rub: float = _heap_here(d.x, d.y, d.z, _job_earth) if _job_heaps else 0.0
-	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub), _job_c[q * 4], 0.0, rub, maxf(0.0, pp[3] - all), own]
+	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub), _job_c[q * 4] & KIND_BITS, 0.0, rub, maxf(0.0, pp[3] - all), own]
 
 
 ## Tile k came, or its ground changed: the drafts copied from it, or from one wider, are copied again in the frames to come, as the ground there would have changed without them.
@@ -2458,7 +2662,7 @@ func water_top(d: Vector3) -> float:
 			if ws.is_empty():
 				return -1.0e9
 			var q: int = clampi(int((pt - float(j)) * float(CELLS) + 1.5), 0, TEX - 1) * TEX + clampi(int((ps - float(i)) * float(CELLS) + 1.5), 0, TEX - 1)
-			return float((_hs[lay] as PackedFloat32Array)[q]) + ws[q] if ws[q] > 0.0 else -1.0e9   # the node's own ground and depth, as the sheet draws them
+			return float((_hs[lay] as PackedFloat32Array)[q]) + ws[q] if ws[q] != 0.0 else -1.0e9   # the node's own ground and depth, as the sheet draws them
 	return -1.0e9
 
 
@@ -2651,6 +2855,8 @@ func _marks_ask() -> void:
 		_craters = _below(_craters, c)
 		_heaps_at = _below(_heaps_at, c)
 		_holds = _below(_holds, c)
+	if together:
+		_moves_ask(c)
 	for k in range(c, _marks_n):
 		_mark_came(_marks_was, k, true)   # taken back by a rollback (the network's two players): the ground it held comes back
 		if _cuts_in(_marks_was, k * WorldStore.STRIDE):
@@ -2697,6 +2903,40 @@ func _late_ask(n: int) -> bool:
 	return _pending.size() != had   # (a trench that's read with the rest of the marks)
 
 
+## A new hole can fill or drain older ones it breaks into, and those they touch, far outside its own reach (WorldStore.waterMoves: which record did it to which, in the records' order, the same after a rollback).
+## Each is read again with the next set, over its own width, so all the water a hit moves changes in the frame its own hole's does; so is each one a rollback gives its old water back (records from c on are gone).
+func _moves_ask(c: int) -> void:
+	if not WorldFill.floodOn() or not moves_on:
+		return
+	var now: Array = WorldStore.waterMoves(_S)
+	var same: int = _moves.size()
+	while same > 0 and int(_moves[same - 1][0]) >= c:
+		same -= 1
+		_water_ask(_marks_was, int(_moves[same][1]))
+	for q in range(same, now.size()):
+		_water_ask(_S.store, int(now[q][1]))
+	_moves.resize(same)
+	_moves.append_array(now.slice(same))
+
+
+func _water_ask(store: PackedFloat64Array, k: int) -> void:
+	var o: int = k * WorldStore.STRIDE
+	var id: int = hash(store.slice(o, o + 9))
+	if not _wet_asks.has(id):
+		_wet_asks[id] = _water_mark(store, o)
+
+
+## The water of the hole at place o of a store, as a mark of a set (_mark_of): as wide as the hole (WorldStore._inside), in every level that takes marks.
+func _water_mark(st: PackedFloat64Array, o: int) -> Array:
+	var run: bool = int(st[o]) == WorldStore.KIND_TRENCH or int(st[o]) == WorldStore.KIND_SCAR
+	var a0: Vector3 = Vector3(st[o + 1], st[o + 2], st[o + 3]).normalized()
+	var b0: Vector3 = Vector3(st[o + 4], st[o + 5], st[o + 6]).normalized() if run else a0
+	var reach: float = float(st[o + 8]) if run else float(st[o + 4])
+	var along: Vector3 = (b0 - a0) * R
+	var far: float = reach * reach_scale + MARK_PAD
+	return [[a0 * R, along, along.length_squared(), far * far], _reach_ring(a0, b0, reach), 1, reach, false]
+
+
 ## Record k came or went: its own ground, and that of the one it supersedes (not read with it, read again without it).
 func _mark_came(store: PackedFloat64Array, k: int, gone: bool = false) -> void:
 	var o: int = k * WorldStore.STRIDE
@@ -2704,6 +2944,8 @@ func _mark_came(store: PackedFloat64Array, k: int, gone: bool = false) -> void:
 	grooves += 1 if groove else 0
 	if together and not gone:
 		_note(k)
+	if groove and together and WorldFill.floodOn() and float(store[o + WorldStore.O_WATER]) > WorldStore.DRY * 0.5:
+		_water_ask(store, k)   # (its ground goes into the finest tiles alone, at once; its water is in the others too, and is read)
 	if not gone and _cuts_in(store, o):
 		_cuts.append(k)   # a groove and nothing else, laid on what's there: cut at once (_cut_slice). One with a raised lip, or by the older rule, is read with the rest of the marks
 		return
@@ -2842,6 +3084,7 @@ func _take_nodes(k: int, at: Vector3, rad: float, rc: PackedInt32Array, h: Packe
 	var low: float = 0.0 if _edge_held(n) else -INF
 	var wide: float = (R / rad) * (R / rad)
 	var any: bool = false
+	var rows: int = 0
 	var su := PackedVector3Array()   # (the points' places as _cut_nodes has them, the tangents once a column and once a row)
 	for a in range(rc[0], rc[2] + 1):
 		su.append((fc[0] as Vector3) + (fc[1] as Vector3) * tan((-1.0 + clampf(i + float(a - 1) / float(CELLS), low, far) * size) * PI / 4.0))
@@ -2851,8 +3094,11 @@ func _take_nodes(k: int, at: Vector3, rad: float, rc: PackedInt32Array, h: Packe
 		out = maxf(out, maxf(((su[0] + sv).normalized() - at).length_squared(), ((su[su.size() - 1] + sv).normalized() - at).length_squared()) * wide)
 	var all: bool = WorldTrench.grooveKept(minf(sqrt(out) * 1.001, 1.0)) == 0.0   # (its corners lie where the bowl leaves nothing, so all of it does: twice as fast)
 	for b in range(rc[1], rc[3] + 1):
-		var sv: Vector3 = (fc[2] as Vector3) * tan((-1.0 + clampf(j + float(b - 1) / float(CELLS), low, far) * size) * PI / 4.0)
 		var q: int = b * TEX + rc[0] - 1
+		if g.slice(q + 1, q + 1 + su.size()).count(0.0) == su.size():
+			continue   # (a row no groove reaches: most of them, where a trench crosses a corner)
+		rows += 1
+		var sv: Vector3 = (fc[2] as Vector3) * tan((-1.0 + clampf(j + float(b - 1) / float(CELLS), low, far) * size) * PI / 4.0)
 		for s in su:
 			q += 1
 			var was: float = g[q]
@@ -2868,13 +3114,13 @@ func _take_nodes(k: int, at: Vector3, rad: float, rc: PackedInt32Array, h: Packe
 			h[q] += up
 			g[q] = kept
 			_less_dug(c, q, up)
-			if not w.is_empty() and w[q] > 0.0:
-				w[q] = maxf(0.0, w[q] - up)
-				var wq: int = clampi(int(w[q] / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+			if not w.is_empty() and w[q] != 0.0:
+				w[q] = maxf(0.0, w[q] - up) if w[q] > 0.0 else w[q] - up   # (below 0: a pool's level, under this ground)
+				var wq: int = wet_code(w[q])
 				c[q * 4 + 1] = wq & 255
 				c[q * 4 + 2] = wq >> 8
 			any = true
-	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
+	spend((rc[2] - rc[0] + 1) * rows * RenderLook.TILE_STEADY_CUT_US)
 	return any
 
 
@@ -2887,15 +3133,20 @@ func _bowls_give(c: int) -> void:
 		var at: Vector3 = _took[k][0]
 		var rad: float = _took[k][1]
 		_took.erase(k)
+		var under: Array = _grooves_under(at.normalized(), rad, c)
+		var wide: float = rad
+		if not short_give:
+			for t in under:   # a tile's rect has corners past the bowl: an older bowl that reaches one takes its share of the grooves there again, so every groove there has to be laid whole before it
+				wide = maxf(wide, _rect_far(t[0], t[1], at.normalized()))
 		_near_hide = _hide_all
 		_near_back = _back_all
-		var near: PackedInt32Array = _grooves_near(at.normalized(), rad, c)
+		var near: PackedInt32Array = _grooves_near(at.normalized(), wide, c)
 		_near_hide = _hide_job
 		_near_back = _back_job
-		var near_set: PackedInt32Array = _grooves_near(at.normalized(), rad, c)   # (as the set in hand will have it)
+		var near_set: PackedInt32Array = _grooves_near(at.normalized(), wide, c)   # (as the set in hand will have it)
 		_near_hide = {}
 		_near_back = {}
-		for t in _grooves_under(at.normalized(), rad, c):
+		for t in under:
 			var key: int = t[0]
 			var rc: PackedInt32Array = t[1]
 			var bare: Dictionary = _unburnt.get(key, {})
@@ -2940,20 +3191,25 @@ func _water_back(rc: PackedInt32Array, g0: PackedFloat32Array, g: PackedFloat32A
 		for q in range(b * TEX + rc[0], b * TEX + rc[2] + 1):
 			if g[q] >= g0[q]:
 				continue
-			if w[q] <= 0.0:
+			if w[q] == 0.0:
 				dry = true
 				continue
 			w[q] += g0[q] - g[q]
-			var wq: int = clampi(int(w[q] / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+			var wq: int = wet_code(w[q])
 			c[q * 4 + 1] = wq & 255
 			c[q * 4 + 2] = wq >> 8
 	return dry
 
 
-## A point's own byte (_mark_byte) with `up` less dug by its marks.
+## A point's own note (dug_of) with `up` less dug by its marks.
 static func _less_dug(c: PackedByteArray, q: int, up: float) -> void:
+	var dug: float = dug_of(c, q)
+	if dug <= 0.0:
+		return
+	dug = maxf(0.0, dug - up)
 	if c[q * 4 + 3] < 128:
-		c[q * 4 + 3] = _mark_byte(0.0, maxf(0.0, DUG_STEP * float(128 - c[q * 4 + 3]) - up))
+		c[q * 4 + 3] = _mark_byte(0.0, dug)
+	_fine_note(c, q, dug)
 
 
 ## Is the record at place o one that's cut straight into the tiles?
@@ -3087,7 +3343,7 @@ func _floors_make() -> void:
 		var rad: float = float(st[o + 4])
 		var e: Array = was.get(k, [])
 		if e.is_empty() or e[1] != d or float(e[2]) != R / rad:   # (a rollback may have put another in its place)
-			e = [k, d, R / rad, WorldStore._centreGround(_S, ent, k), 1.0]
+			e = [k, d, R / rad, WorldStore._centreGround(_S, ent, k), 1.0, WorldStore._hillRing(_S, ent, k) if _floor_holds() else null]
 			new = true
 			var s: Array = _off_span([d], WorldCraters.globeFlattenFade() * rad)
 			_off_again(s[0], s[1])   # what stands on the fighters' line there
@@ -3102,19 +3358,33 @@ func floors_send() -> void:
 		return
 	var a := PackedVector4Array()
 	var b := PackedVector4Array()
+	var hill: Array = []   # each floor's hill round it: the two directions, then the slopes on the eight bearings
+	for q in range(4):
+		var by := PackedVector4Array()
+		by.resize(RenderLook.TILE_FLOORS)
+		hill.append(by)
 	a.resize(RenderLook.TILE_FLOORS)
 	b.resize(RenderLook.TILE_FLOORS)
 	for q in range(floors.size()):
 		var e: Array = floors[q]
 		var d: Vector3 = e[1]
 		a[q] = Vector4(d.x, d.y, d.z, float(e[2]))
-		b[q] = Vector4(float(e[3]), float(e[4]), 0.0, 0.0)
+		b[q] = Vector4(float(e[3]), float(e[4]), R / float(e[2]), 1.0 if e[5] != null else 0.0)
+		if e[5] != null:
+			var g: PackedFloat64Array = e[5]
+			hill[0][q] = Vector4(g[0], g[1], g[2], 0.0)
+			hill[1][q] = Vector4(g[3], g[4], g[5], 0.0)
+			hill[2][q] = Vector4(g[6], g[7], g[8], g[9])
+			hill[3][q] = Vector4(g[10], g[11], g[12], g[13])
 	for m in floor_mats:
 		m.set_shader_parameter("fl_n", floors.size())
 		m.set_shader_parameter("fl_a", a)
 		m.set_shader_parameter("fl_b", b)
 		m.set_shader_parameter("fl_ease", 1.0 / (WorldCraters.globeFlattenFade() - 1.0))
 		m.set_shader_parameter("fl_cut", 1.0 if WorldCraters.globeCutOnly() else 0.0)
+		m.set_shader_parameter("fl_slope", Vector2(WorldCraters.globeRepose(), WorldCraters.globeFlattenSpare()))
+		for q in range(4):
+			m.set_shader_parameter(["fl_e1", "fl_e2", "fl_h0", "fl_h1"][q], hill[q])
 	_floors_sent = floors.size()
 
 
@@ -3128,6 +3398,35 @@ func _set_opened() -> bool:
 	return true
 
 
+## World's craters.json globe.flattenHeld (WorldStore._floorLimit): letting go of a crater's level floor steepens the hill round it no further than the repose slope. It came in with the new planets, and until
+## 2026-12-28 neither the points worked out here (_quick_rows) nor the new craters' floors (floor_lift, tile_read.gdshaderinc tile_floor) had it: beside a crater on a hill steeper than about two in five the ground
+## in the picture lay up to a body height under the match's, and a tile baked whole later stood beside one that wasn't.
+static var floor_held: bool = true   # tests only: false, as it was (rebake_reach_check --loose-floor)
+
+static func _floor_holds() -> bool:
+	return floor_held and WorldCraters.globeFlattenHeld()
+
+
+## The most a crater's level floor may move the ground at v from its middle (planet directions), u of its radii out, rad its radius. ring: the hill round it.
+static func floor_most(ring, v: Vector3, u: float, rad: float) -> float:
+	var left: float = (WorldCraters.globeFlattenFade() - u) * rad
+	if left <= 0.0:
+		return 0.0
+	var g: PackedFloat64Array = ring
+	var a: float = v.x * g[0] + v.y * g[1] + v.z * g[2]
+	var b: float = v.x * g[3] + v.y * g[4] + v.z * g[5]
+	var bears: Array = WorldGlobe.bearings()
+	var all: float = 0.0
+	var sum: float = 0.0
+	for i in range(8):
+		var w: float = maxf(0.0, a * float(bears[i][0]) + b * float(bears[i][1]))
+		w *= w
+		w *= w
+		all += w
+		sum += w * g[6 + i]
+	return maxf(WorldCraters.globeFlattenSpare(), WorldCraters.globeRepose() - (sum / all if all > 0.0 else 0.0)) * left
+
+
 ## tile_floor's twin (tile_read.gdshaderinc): what the new craters' level floors move the ground by at a planet direction, where the tile has the height h and its marks dug it dug deep.
 ## whole: as if they were open already (height_at).
 func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
@@ -3136,30 +3435,36 @@ func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
 	var most: float = 0.0
 	var all: float = 0.0
 	var lev: float = 0.0
+	var held: float = 0.0
 	for e in floors:
-		var w: float = 1.0 - clampf(((d - (e[1] as Vector3)).length() * float(e[2]) - 1.0) * ease, 0.0, 1.0)
+		var u: float = (d - (e[1] as Vector3)).length() * float(e[2])
+		var w: float = 1.0 - clampf((u - 1.0) * ease, 0.0, 1.0)
 		if w <= 0.0:
 			continue
-		w *= w * (3.0 - 2.0 * w) * (1.0 if whole else float(e[4]))
-		cut = minf(cut, w * minf(0.0, float(e[3]) - h - dug))
+		var may: float = floor_most(e[5], d - (e[1] as Vector3), u, R / float(e[2])) if e[5] != null else INF
+		held = maxf(held, may)
+		w *= w * (3.0 - 2.0 * w)
+		var open: float = 1.0 if whole else float(e[4])
+		cut = minf(cut, open * maxf(w * minf(0.0, float(e[3]) - h - dug), -may))
+		w *= open
 		most = maxf(most, w)
 		all += w
 		lev += w * float(e[3])
 	if WorldCraters.globeCutOnly():
 		return minf(0.0, dug + cut)
-	return most * (lev / all - h) if all > 0.0 else 0.0
+	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
 
 
 ## How deep a layer's marks dug it at point q and the place past it, by the mesh's own triangles (its ids' fourth channel, as the vertex stage reads it: tile_dug).
 func _marks_at(lay: int, q: int, fa: float, fb: float) -> float:
 	var c: PackedByteArray = _cs[lay]
-	var g10: float = float(maxi(128 - c[(q + 1) * 4 + 3], 0))
-	var g01: float = float(maxi(128 - c[(q + TEX) * 4 + 3], 0))
+	var g10: float = dug_of(c, q + 1)
+	var g01: float = dug_of(c, q + TEX)
 	if fa + fb <= 1.0:
-		var g00: float = float(maxi(128 - c[q * 4 + 3], 0))
-		return DUG_STEP * (g00 + fa * (g10 - g00) + fb * (g01 - g00))
-	var g11: float = float(maxi(128 - c[(q + TEX + 1) * 4 + 3], 0))
-	return DUG_STEP * (g11 + (1.0 - fa) * (g01 - g11) + (1.0 - fb) * (g10 - g11))
+		var g00: float = dug_of(c, q)
+		return g00 + fa * (g10 - g00) + fb * (g01 - g00)
+	var g11: float = dug_of(c, q + TEX + 1)
+	return g11 + (1.0 - fa) * (g01 - g11) + (1.0 - fb) * (g10 - g11)
 
 
 ## The records that one of these stands for, and that aren't among them: with it left out, they count.
@@ -3174,7 +3479,7 @@ func _stood_for(hide: Dictionary) -> Dictionary:
 
 ## Nothing in hand and nothing waiting (for tools).
 func at_rest() -> bool:
-	return _rebake.is_empty() and _job_key < 0 and _held.is_empty() and _ask_list.is_empty() and _wanted.is_empty() and not _set_open and _pending.is_empty() and _gone.is_empty() and _next.is_empty() and _cuts.is_empty()
+	return _rebake.is_empty() and _job_key < 0 and _held.is_empty() and _ask_list.is_empty() and _wanted.is_empty() and not _set_open and _pending.is_empty() and _gone.is_empty() and _next.is_empty() and _wet_asks.is_empty() and _cuts.is_empty()
 
 
 ## A record's reach as the sets use it: [its nodes' test (_reached: point, run, run squared, reach squared), its ring, the coarsest level it's in, its reach]; none for one that moves no ground.
@@ -3238,12 +3543,30 @@ func _tiles_of(m: Array) -> Array:
 		var step: float = 0.25 * edge() / float(level_n(L))
 		var nr: int = int(ceil((reach + 6.0 * step / float(CELLS)) / step))
 		walk += (int(ceil(run / step)) + 1) * (2 * nr + 1) * (2 * nr + 1)
+	if kept != null and walk * 3 >= mini(_layer.size(), POOL):   # (the sizes that are kept can be thousands of tiles, all over the planet: those are asked by points, which are few at their widths)
+		var some: Dictionary = {}
+		_by_points(m, maxi(int(m[2]), RenderTileStore.FIRST), RenderTileStore.LAST, some)
+		var all: Array = some.keys()
+		for q in range(POOL):
+			if _keys[q] >= 0:
+				all.append(_keys[q])
+		return [all, false]
 	if walk * 3 >= _layer.size():
 		return [_layer.keys(), false]
 	var got: Dictionary = {}
+	_by_points(m, int(m[2]), LEVELS - 1, got)
+	spend(walk * RenderLook.TILE_STEADY_ASK_US)
+	return [got.keys(), true]
+
+
+## The stored tiles of levels `from` to `to` under points a quarter of a tile apart over the mark's footprint, into `got`.
+func _by_points(m: Array, from: int, to: int, got: Dictionary) -> void:
+	var t: Array = m[0]
+	var reach: float = float(m[3])
+	var run: float = sqrt(float(t[2]))
 	var a0: Vector3 = (t[0] as Vector3) / R
 	var b0: Vector3 = ((t[0] as Vector3) + (t[1] as Vector3)) / R
-	for L in range(int(m[2]), LEVELS):
+	for L in range(from, to + 1):
 		var step: float = 0.25 * edge() / float(level_n(L))
 		var pick: float = reach + 6.0 * step / float(CELLS)
 		var na: int = int(ceil(run / step))
@@ -3257,8 +3580,6 @@ func _tiles_of(m: Array) -> Array:
 					var k: int = key_at((c + (t1 * clampf(float(u) * step, -pick, pick) + t2 * clampf(float(v) * step, -pick, pick)) / R).normalized(), L)
 					if not got.has(k) and _layer.has(k):
 						got[k] = true
-	spend(walk * RenderLook.TILE_STEADY_ASK_US)
-	return [got.keys(), true]
 
 
 ## The first of the set's marks that hasn't asked its tiles asks some more of them.
@@ -3288,7 +3609,7 @@ func _set_asks() -> void:
 func _set_begin() -> void:
 	if not together or _set_open or not _ready.is_empty() or not _rebake.is_empty() or (_job_key >= 0 and _job_part):
 		return
-	if _pending.is_empty() and _gone.is_empty() and _next.is_empty():
+	if _pending.is_empty() and _gone.is_empty() and _next.is_empty() and _wet_asks.is_empty():
 		return
 	var recs: Array = _pending.keys().filter(func(k) -> bool: return int(_S.store[int(k) * WorldStore.STRIDE]) != WorldStore.KIND_HEAP)
 	if recs.is_empty():
@@ -3311,6 +3632,9 @@ func _set_begin() -> void:
 		if not m.is_empty():
 			m.append(true)   # (grooves its bowl took may come back)
 			_set.append(m)
+	_set.append_array(_wet_asks.values())
+	_set_wets = _wet_asks
+	_wet_asks = {}
 	_set_gone = _gone
 	_gone = []
 	_hides()
@@ -3356,6 +3680,7 @@ func _set_drop(c: int) -> void:
 	_pending.merge(_set_recs)   # (_mark_came takes out those that are gone)
 	_gone.append_array(_set_gone)
 	_next.append_array(_set_next)
+	_wet_asks.merge(_set_wets)
 	_rebake.clear()
 	_rebake_rect.clear()
 	_rebake_by.clear()
@@ -3379,6 +3704,7 @@ func _set_over() -> void:
 	_set_look_at = 0
 	_set_recs = {}
 	_set_gone = []
+	_set_wets = {}
 	_set_next = []
 	_set_drafts = []
 	_set_open = false
@@ -3420,7 +3746,7 @@ func _into_ready(slot: int) -> void:
 	var ws: PackedFloat32Array = at[1]
 	if _job_was_wet and not _job_any_wet:   # a part of a wet tile read again, and dry: the tile keeps its water if a node it kept has any
 		for q in range(TEX * TEX):
-			if _job_t[q] > 0.0 or _job_h[q] < 0.0:
+			if _job_t[q] != 0.0 or _job_h[q] < 0.0:
 				_job_any_wet = true
 				break
 	new = new or (_job_any_wet and _job_t != ws) or _job_any_wet == ws.is_empty()
@@ -3543,6 +3869,7 @@ func _let_go(k: int) -> void:
 	_unburnt.erase(k)
 	version += 1
 	_stored.append([version, k, k])
+	_to_seal[k] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	walks += 1
@@ -3555,6 +3882,7 @@ func _let_go(k: int) -> void:
 func _changed(k: int, lay: int, done: Array = []) -> void:
 	version += 1
 	_stored.append([version, k, k])
+	_to_seal[k] = true
 	if _stored.size() > STORED_LOG:
 		_stored.pop_front()
 	_pl_up.erase(k)
@@ -3589,7 +3917,7 @@ func _quick_start(k: int) -> void:
 		if ((m[0] as Vector3) - mid).length() * R < float(m[1]) + w:
 			_job_heap_at.append([m[0], (float(m[1]) / R) * (float(m[1]) / R)])
 	_job_sea = _job_was_wet or _recs_reach(k)[1]
-	for q in (_holds if not _job_sea else PackedInt32Array()):
+	for q in (_holds if not _job_sea and not WorldFill.floodOn() else PackedInt32Array()):   # (with the planet's own water every point asks for its holes': _hole_wet)
 		var o: int = q * WorldStore.STRIDE
 		var kd: int = int(_S.store[o])
 		var at := Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])
@@ -3615,7 +3943,7 @@ func _heap_of(q: int) -> Array:
 ## The marks round the job's nodes, but those it leaves out, oldest first (the _q_ lists). Grooves only as far as they're cut: one still to come is cut into a job as into any tile (_cut_tile).
 func _quick_list() -> void:
 	_q_at = _cut_count
-	for a in [_q_kind, _q_mid, _q_per, _q_out, _q_dep, _q_rim, _q_lev, _q_a0, _q_run, _q_rper, _q_wide]:
+	for a in [_q_kind, _q_mid, _q_per, _q_out, _q_dep, _q_rim, _q_lev, _q_a0, _q_run, _q_rper, _q_wide, _q_ring]:
 		a.clear()
 	var k: int = _job_key
 	var fine: bool = ((k >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL
@@ -3650,6 +3978,7 @@ func _quick_list() -> void:
 			var out: float = maxf(fade, 1.0 + WorldCrater.RIM_OUT if float(st[o + 6]) != 0.0 else 1.0)
 			if (a0 - mid).length() * R < wide + out * rad:
 				_quick_add(0, a0, (R / rad) * (R / rad), out * out, float(st[o + 5]), float(st[o + 6]), WorldStore._centreGround(_S, ent, r))
+				_q_ring[_q_ring.size() - 1] = int(r)
 		elif kd == WorldStore.KIND_SCORCH and fine:
 			var rad: float = float(st[o + 4])
 			if (a0 - mid).length() * R < wide + rad:
@@ -3668,6 +3997,13 @@ func _quick_list() -> void:
 				_q_wide[e] = (R / half) * (R / half)
 
 
+## The hill round the list's crater e: 16 readings of the bare ground the first time anybody asks (the match has asked, where a body went near it).
+func _q_hill(e: int) -> PackedFloat64Array:
+	if _q_ring[e] is int:
+		_q_ring[e] = WorldStore._hillRing(_S, WorldStore._index(_S), _q_ring[e])
+	return _q_ring[e]
+
+
 func _quick_add(kind: int, mid: Vector3, per: float, out: float, dep: float, rim: float, lev: float) -> void:
 	_q_kind.append(kind)
 	_q_mid.append(mid)
@@ -3680,6 +4016,7 @@ func _quick_add(kind: int, mid: Vector3, per: float, out: float, dep: float, rim
 	_q_run.append(Vector3.ZERO)
 	_q_rper.append(0.0)
 	_q_wide.append(0.0)
+	_q_ring.append(null)
 
 
 ## The job's nodes that its marks reach, worked out: the bare ground the tile keeps and the marks round it by WorldStore._sum's and combine's own rules, written out. Read whole
@@ -3715,10 +4052,14 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 	var floor_cut: bool = WorldTrench.cutsFromFloor()
 	var every: bool = _job_regroove or not floor_cut or old_cut   # (else every groove there is has been cut into this tile already: where it holds none, there is none)
 	var ease: float = 1.0 / (WorldCraters.globeFlattenFade() - 1.0)
+	var holds: bool = _floor_holds()
+	var spare: float = WorldCraters.globeFlattenSpare() * 0.999
+	var fade_at: float = WorldCraters.globeFlattenFade()
 	var lip_in: float = 1.0 - WorldCrater.RIM_IN
 	var lo: float = WorldCraters.globeFloor()
 	var hi: float = WorldCraters.globeCeil()
 	var sea: bool = _job_sea and _job_recs and _job_wet
+	var holes: bool = _job_wet and WorldFill.floodOn()
 	while _job_at < _job_n:
 		var b: int = _job_rect[1] + _job_at / rw
 		var sv: Vector3 = (fc[2] as Vector3) * tan((-1.0 + clampf(j + float(b - 1) / float(CELLS), low, far) * size) * PI / 4.0)
@@ -3756,6 +4097,7 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 			var w_most: float = 0.0
 			var w_all: float = 0.0
 			var w_lev: float = 0.0
+			var held_most: float = 0.0
 			for e in range(en):
 				var u2: float = (d - mids[e]).length_squared() * pers[e]
 				if u2 >= outs[e]:
@@ -3787,8 +4129,13 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 					if w > 0.0:
 						w *= w * (3.0 - 2.0 * w)
 						if cut_only:
-							lift = minf(lift, w * minf(0.0, _q_lev[e] - bare))
+							var one: float = w * minf(0.0, _q_lev[e] - bare)
+							if holds and one < lift and -one > spare * (fade_at - u) / sqrt(pers[e]) * R:   # (floor_most is never less than that)
+								one = maxf(one, -floor_most(_q_hill(e), d - mids[e], u, R / sqrt(pers[e])))
+							lift = minf(lift, one)
 						else:
+							if holds:
+								held_most = maxf(held_most, floor_most(_q_hill(e), d - mids[e], u, R / sqrt(pers[e])))
 							w_most = maxf(w_most, w)
 							w_all += w
 							w_lev += w * _q_lev[e]
@@ -3802,6 +4149,8 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 						g = minf(g, -_q_dep[e] * t * t)
 			if w_all > 0.0:
 				lift = w_most * (w_lev / w_all - bare)
+				if holds:
+					lift = clampf(lift, -held_most, held_most)
 			var all: float = sum + lift
 			if g < 0.0:
 				all = minf(all, g) if all <= 0.0 and not floor_cut else all + g
@@ -3809,15 +4158,18 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 			var h: float = bare + mk
 			_job_h[q] = h
 			_job_g[q] = g
-			var wet: float = WorldField.recordWater(_S, d.x, d.y, d.z, h) if sea else 0.0
+			var wet: float = WorldField.recordWater(_S, d.x, d.y, d.z, h, null, not holes) if sea else 0.0
+			if holes:
+				wet = _hole_wet(d.x, d.y, d.z, h, bare, sum - over, wet)
 			_job_t[q] = wet
-			if wet > 0.0 or h < 0.0:
+			if wet != 0.0 or h < 0.0:
 				_job_any_wet = true
 			var o: int = q * 4
-			var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+			var wq: int = wet_code(wet)
 			_job_c[o + 1] = wq & 255
 			_job_c[o + 2] = wq >> 8
 			_job_c[o + 3] = _mark_byte(0.0, maxf(0.0, -mk))
+			_fine_note(_job_c, q, maxf(0.0, -mk))
 			_job_read[q] = 1
 		quick_nodes += did
 		rebake_nodes += did

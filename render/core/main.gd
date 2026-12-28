@@ -325,6 +325,8 @@ func _ready() -> void:
 	RenderTileGround.street_laid = (RenderLanes.data().get("laid", false) == true or args.has("streetlaid")) and not args.has("nostreetlaid")   # streets-laid (data/render/streets.json)
 	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
+	RenderTileGround.rims = (RenderTileGround.still_data().get("rims", false) == true or args.has("groundrims") or args.has("groundread")) and not args.has("nogroundrims")   # closed edges between the ground's tiles (data/render/still-ground.json)
+	RenderTileStore.on = RenderTileGround.rims and (RenderTileGround.still_data().get("kept", false) == true or args.has("groundkept")) and not args.has("nogroundkept")   # the planet's own points kept, with closed edges only (RenderTileStore)
 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
@@ -335,6 +337,7 @@ func _ready() -> void:
 	RenderTileGround.gm_view = clampi(int(args.get("gmarkview", 0)), 0, 2)   # G0's developer look: 1 the place chart's cells, 2 the marks' reach
 	RenderGroundDepth.on = (RenderLook.GROUND_DEPTH or RenderGroundDepth.data().get("enabled", false) == true or args.has("gdepth") or args.has("gdepthdbg")) and not args.has("nogdepth")   # ground B, G2 (data/render/ground-depth.json enabled: the ground_depth trial row)
 	RenderGroundDepth.on_b = (RenderGroundDepth.data().get("g2b", {}).get("enabled", false) == true or args.has("gdepthb")) and not args.has("nogdepthb")   # G2b, Art's cues 3 and 5 (data/render/ground-depth.json g2b)
+	RenderGroundBorders.choose(args)   # where two kinds of ground meet: no sea floor on a beach, and borders as wide on every tile (data/render/ground-borders.json; --shore=<units>, --kindedge=<0, 1 or 2>, ?shore= and ?kindedge= on a local page)
 	RenderCraterBands.on = (RenderCraterBands.data().get("enabled", false) == true or args.has("cbands")) and not args.has("nocbands")   # crater bands (data/render/crater-bands.json enabled: the crater_bands trial row; Art's crater-wall-bands.md)
 	var cw: String = VfxCollapse.word()
 	RenderSlideHeap.on = (RenderSlideHeap.data().get("enabled", false) == true or args.has("slideheap")) and not args.has("noslideheap")   # the heap a stopped body lies against (data/render/slide-heap.json enabled: the slide_heap trial row)
@@ -1137,7 +1140,9 @@ func frame(delta: float) -> void:
 	host.sky.snap_still = manual
 	host.sky.advance(host.S, (float(host.ticks) + host.acc / SimConst.DT) * SimConst.DT)
 	PaneWorld.flash_calm = host.vfx.reduced_motion or host.vfx.reduced_flashing   # the register's reduced mode: the grooves glow and char faintly
+	var lap: int = RenderFrameParts.start()
 	var n: int = host.advance(delta, vp.x, vp.y)
+	lap = RenderFrameParts.lap("THE MATCH'S PART", lap)
 	if args.has("preview"):
 		_publish_probe()
 	if args.has("flash-soak") and frames % 40 == 0 and not FlashSet.ids().is_empty():
@@ -1149,7 +1154,9 @@ func frame(delta: float) -> void:
 	ui_hud.refusals(host.hub.take_refusals())   # the presses the game let go of this frame (Controls' refusals), for UI's word at the edge (docs/ui/hud-spec.md section 85)
 	_view_events()
 	render_view(host.alpha())
+	lap = RenderFrameParts.start()
 	ui_hud.advance(0.0 if host.paused else delta)
+	RenderFrameParts.lap("the HUD's own frame", lap)
 	# Audio's warm-up takes its quiet budget while nothing is being played: the sim held, or a notice, a card, the start
 	# menu or the loading screen up (an AI match plays behind the first-start card, so the pause alone does not say it).
 	host.audio_cues.bank.warm_quiet = 1 if host.paused or ui_hud.is_notice_open() or ui_hud.is_howto_open() or ui_hud.is_start_menu_open() or ui_hud.is_loading() else 0
@@ -1236,11 +1243,13 @@ func render_view(a: float) -> void:
 		_flash_scale(host.camera(a).z)
 	view_cam_x = pane.view_cam_x
 	host.impact.heat_changed = false
+	var lap: int = RenderFrameParts.start()
 	UiSimBridge.patch(ui_hud, S, host.hub)   # the hub is read for the armed stance's badge (UI's bridge writes nothing to it)
 	# UiHud draws nothing itself: its layers redraw when their own content changes (UI, docs/ui/pending/hud-cache/
 	# main-redraw.patch), so it is not asked to every frame. The greybox HUD redraws when what it draws changes
 	# (Performance's audit, hot spot 1): every tick in a match, as its corner line shows the tick, and not while a
 	# pause, a frozen tick or the demo's prompt holds it still.
+	RenderFrameParts.lap("the HUD's numbers", lap)
 	var hk: Array = hud.redraw_key()
 	if hk != _hud_key:
 		_hud_key = hk
@@ -2245,8 +2254,8 @@ const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge",
 ## host (gate_args). What a public page's link may still set are four reviewed look switches: skyreact, panhaze, nopanhaze, keyhelp (tools/site-url-words.json; a change to them runs the flash clips
 ## like any look change, and tools/site-routes.mjs fails on any other word that is not here). The debug and A/B words added since (the camera roll, the slow drift, the far map, the culling and
 ## cover switches, the touch scale, the fill, ladder and fine switches) are local-only too (Legal RL-196).
-const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
-const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const LOCAL_ONLY_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "groundrims", "nogroundrims", "groundkept", "nogroundkept", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "shore", "kindedge", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "study", "flashcap", "nointro", "staticsky", "sky", "skymood", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
+const URL_ARGS: Array = ["calmstep", "calmsplit", "nocalmsplit", "calmsnow", "calmcrater", "planet", "touch", "preview", "craterlook", "nocraterlook", "steadylens", "nosteadylens", "planetline", "noplanetline", "crackplanet", "nocrackplanet", "swingline", "noswingline", "groundrims", "nogroundrims", "groundkept", "nogroundkept", "noturnsnap", "gmarks", "nogmarks", "gmarkview", "gdepth", "nogdepth", "gdepthdbg", "gdepthb", "nogdepthb", "seethrough", "noseethrough", "cbands", "nocbands", "gcracks", "nogcracks", "streetlaid", "nostreetlaid", "placemask", "noplacemask", "shore", "kindedge", "gscars", "nogscars", "nobeamcarry", "nodevkeys", "nowetdeep", "nostreetdry", "nowateredge", "others", "tiles", "notiles", "flat", "tilerate", "tilequick", "nearmode", "tileshare", "tilegen", "nofore", "noforerelief", "nonearfloor", "nointro", "skyreact", "study", "flashcap", "panhaze", "nopanhaze", "staticsky", "sky", "skymood", "keyhelp", "roll", "drift", "farmap", "farnow", "nocull", "nocover", "touchscale", "nofill", "noladder", "nofine"]
 
 
 ## The scene a debug route asks for, or "" (the game, as always). --study opens Animation's flurry study in place of
@@ -2362,6 +2371,8 @@ func _finish() -> void:
 		if OS.has_feature("web"):
 			# For browser drivers (research/engine-spike/tools/bench-browser.mjs polls window.__benchResult).
 			JavaScriptBridge.eval("window.__benchResult = %s;" % JSON.stringify(res), true)
+	if args.has("groundread"):
+		await RenderGroundRead.run(self, args["groundread"])
 	if args.has("shot"):
 		await RenderingServer.frame_post_draw
 		var img: Image = get_viewport().get_texture().get_image()

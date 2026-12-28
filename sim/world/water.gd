@@ -54,6 +54,16 @@ static func isReservoir(S: SimState, i: int) -> bool:
 	return WorldTerrain.baseAt(S, i) < RESERVOIR_BASE
 
 
+## Is column i open sea? With the planet's own water (WorldFill.planetWater) a hole a fight dug is not, however deep: its water, if it has any, is its record's.
+static func openSea(S: SimState, i: int) -> bool:
+	var b: float = WorldTerrain.baseAt(S, i)
+	if b >= RESERVOIR_BASE:
+		return false
+	if not WorldFill.planetWater(S) or int(S.storeN) == 0:
+		return true
+	return b - minf(0.0, SimField.holeAt(S, i)) < RESERVOIR_BASE
+
+
 ## Depth of the water at x (the column it falls in), 0 when dry.
 static func depthAt(S: SimState, x: float) -> float:
 	var d: float = depthOf(S, int(floor(SimWrap.wrap(x) / SimConst.COL)))
@@ -92,7 +102,7 @@ static func deepIsSea() -> bool:
 ## is neither. On any world without a lake it is 0 over the sea and NO_SEA elsewhere, which is `y < 0 and seaAt` as the rules were written.
 static func seaTop(S: SimState, x: float) -> float:
 	var i: int = int(floor(SimWrap.wrap(x) / SimConst.COL)) % SimConst.NC
-	if WorldTerrain.baseAt(S, i) < RESERVOIR_BASE:
+	if openSea(S, i):
 		return SEA_LEVEL
 	if depthOf(S, i) >= seaMin() and deepIsSea():
 		return WorldTerrain.baseAt(S, i) + WorldTerrain.lowD(S)[i] + depthOf(S, i)
@@ -109,6 +119,8 @@ static func nativeLevel(S: SimState, i: int) -> float:
 	if S.frame != null:   # a field world: its own water is the sea and the records, never a fight's
 		var low: float = WorldTerrain.lowD(S)[i]
 		var nd: float = SimField.nativeDepth(S, i, low)
+		if nd >= MIN_DEPTH and WorldFill.planetWater(S) and int(S.storeN) > 0:
+			nd = _ringDepth(S, i, low, nd)
 		return WorldTerrain.baseAt(S, i) + low + nd if nd >= MIN_DEPTH else NO_LEVEL
 	var d: float = S.water[i]
 	if d < MIN_DEPTH:
@@ -118,6 +130,21 @@ static func nativeLevel(S: SimState, i: int) -> float:
 		if lakes.is_empty() or not WorldLakes.inLake(lakes, i, SimConst.NC):
 			return NO_LEVEL
 	return WorldTerrain.baseAt(S, i) + WorldTerrain.lowD(S)[i] + d
+
+
+## Where a fight's pool holds water at column i, the ring's own water there without it: the sea over ground that was sea, and the lakes. (The floor never lifts anyone in a hole a fight filled.)
+static func _ringDepth(S: SimState, i: int, low: float, nd: float) -> float:
+	var h: float = SimField.col(S, i)
+	SimField.pointAt(S, float(i) * SimConst.COL)
+	var qx: float = SimField.ox
+	var qy: float = SimField.oy
+	var qz: float = SimField.oz
+	if WorldFill.floodDepth(S, qx, qy, qz, h) <= 0.0:
+		return nd
+	var ground: float = h + low
+	var sea: float = maxf(0.0, SEA_LEVEL - ground) if ground < SHORE_WET and ground - SimField.holeAt(S, i) < SHORE_WET else 0.0
+	var rec: float = WorldField.recordWater(S, qx, qy, qz, h, null, false)
+	return maxf(sea, rec - low if rec > 0.0 else 0.0)
 
 
 ## The ring's own water level at x (the two nearest columns' levels, a dry one counting as its ground, so it is continuous), or NO_LEVEL where there is none.
@@ -289,6 +316,8 @@ static func _fineBase(S: SimState, i: int) -> float:
 ## Terrain changed around column c0 (half width cols) and the lowest ground there is minG: keep the reservoir
 ## columns full, and open a flow window if any of it is below sea level.
 static func touched(S: SimState, c0: int, cols: int, minG: float) -> void:
+	if WorldFill.planetWater(S):
+		return   # the planet's own water: the sea, the lakes and a hole's record are read where they stand; nothing is kept by column or flows
 	var NC: int = SimConst.NC
 	var base: PackedFloat32Array = S.base
 	var dfm: PackedFloat32Array = WorldTerrain.lowD(S)

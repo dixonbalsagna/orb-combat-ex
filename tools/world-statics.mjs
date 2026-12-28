@@ -10,7 +10,7 @@ import { join, resolve } from 'node:path';
 const root = resolve(import.meta.dirname, '..');
 export const FILE = join(root, 'tools', 'world-statics.json');
 /** The modules of sim/world a build runs (stage A, the planet and its ring, and stage B, the match's world), by the census of docs/world/planet-build-audit.md. */
-export const MODULES = ['planet', 'climate', 'land', 'sites', 'rivers', 'field', 'field_cache', 'size', 'dials', 'biomes', 'lakes', 'plan', 'waterrec', 'settlements', 'plateb', 'lanes', 'terrain', 'water', 'landmarks', 'density'];
+export const MODULES = ['planet', 'climate', 'land', 'sites', 'rivers', 'field', 'field_cache', 'size', 'dials', 'biomes', 'lakes', 'plan', 'waterrec', 'settlements', 'plateb', 'ranges', 'lanes', 'terrain', 'water', 'landmarks', 'density'];
 export const KINDS = ['data', 'bind', 'memo', 'slot', 'override', 'counter', 'unreviewed'];
 
 /** The static var names of a GDScript source, in order. Pure. */

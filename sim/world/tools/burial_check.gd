@@ -58,7 +58,7 @@ func slam(x: float, on: bool) -> Dictionary:
 
 
 ## The hand-made world's column whose water is nearest to depth (the sea's own, 5 either side), with the sea's open water on both sides if asked; NAN if none.
-func column(S: SimState, depth: float, openSea: bool) -> float:
+func column(S: SimState, depth: float, openSea: bool, not_at: Array = []) -> float:   # not_at: columns already tried
 	var best: float = NAN
 	var off: float = 5.0
 	for c in range(SimConst.NC):
@@ -66,7 +66,7 @@ func column(S: SimState, depth: float, openSea: bool) -> float:
 		var e: float = absf(WorldWater.floorDepth(S, x) - depth)
 		if e >= off:
 			continue
-		if openSea != (S.base[c] < WorldWater.RESERVOIR_BASE):
+		if openSea != (S.base[c] < WorldWater.RESERVOIR_BASE) or not_at.has(x):
 			continue
 		off = e
 		best = x
@@ -177,6 +177,12 @@ func _init() -> void:
 	var xm: float = column(H2, 50.0, false)
 	var xd: float = column(H2, 90.0, false)
 	var xo: float = column(H2, 600.0, true)
+	var tried: Array = []   # the 50 deep row needs a column where the slam reaches the bed: its control (floor off) says whether it does
+	while tried.size() < 5 and not is_nan(xm) and int(slam(xm, false).emb) == 0:
+		tried.append(xm)
+		WorldFill.setFloor(true)
+		xm = column(H2, 50.0, false, tried)
+	WorldFill.setFloor(true)
 	ok(not is_nan(xe) and not is_nan(xm) and not is_nan(xd) and not is_nan(xo), "shore columns about 20, 50 and 90 deep and an open-sea column to slam into (%s)" % str([xe, xm, xd, xo]))
 	if not (is_nan(xe) or is_nan(xm) or is_nan(xd) or is_nan(xo)):
 		for p in [["20 deep", xe, true], ["50 deep", xm, false], ["90 deep", xd, false], ["open sea", xo, false]]:

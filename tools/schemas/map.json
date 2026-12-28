@@ -448,6 +448,10 @@
       "schema": "render-ground-depth.schema.json"
     },
     {
+      "match": "data/render/ground-borders.json",
+      "schema": "render-ground-borders.schema.json"
+    },
+    {
       "match": "data/render/ground-cracks.json",
       "schema": "render-ground-cracks.schema.json"
     },
@@ -462,6 +466,10 @@
     {
       "match": "data/render/sight-line.json",
       "schema": "render-sight-line.schema.json"
+    },
+    {
+      "match": "data/render/still-ground.json",
+      "schema": "render-still-ground.schema.json"
     },
     {
       "match": "data/render/streets.json",
@@ -596,6 +604,10 @@
       "schema": "biomes-water.schema.json"
     },
     {
+      "match": "data/biomes/still.json",
+      "schema": "biomes-still.schema.json"
+    },
+    {
       "match": "data/biomes/after.json",
       "schema": "biomes-after.schema.json"
     },
@@ -616,12 +628,24 @@
       "schema": "biomes-starts-baked.schema.json"
     },
     {
+      "match": "data/biomes/starts-baked-new-planet.json",
+      "schema": "biomes-starts-baked.schema.json"
+    },
+    {
+      "match": "data/biomes/places-new-planet.json",
+      "schema": "biomes-places-moved.schema.json"
+    },
+    {
       "match": "data/biomes/craters.json",
       "schema": "biomes-craters.schema.json"
     },
     {
       "match": "data/biomes/dials.json",
       "schema": "biomes-dials.schema.json"
+    },
+    {
+      "match": "data/biomes/ocean.json",
+      "schema": "biomes-ocean.schema.json"
     },
     {
       "match": "data/biomes/fire.json",
@@ -650,6 +674,10 @@
     {
       "match": "data/biomes/plates-b.json",
       "schema": "biomes-plates-b.schema.json"
+    },
+    {
+      "match": "data/biomes/ranges.json",
+      "schema": "biomes-ranges.schema.json"
     },
     {
       "match": "data/biomes/planet.json",

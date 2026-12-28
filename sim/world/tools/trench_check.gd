@@ -233,6 +233,32 @@ func _good(r: Dictionary) -> bool:
 	return r.len > 1.0 and r.up <= 5.0 and r.trench >= r.len / 3.0 and not (r.how == "wall" and r.v > 900.0)
 
 
+## The turned throw's own bar: it goes on, its trench with it, is not thrown up, and does not end at a wall at speed.
+func _through(r: Dictionary) -> bool:
+	return r.len > 10.0 and r.trench >= r.len / 3.0 and r.rise <= 1.0 and not (r.how == "wall" and r.v > 900.0)
+
+
+## The first turn of the ring about `at` whose line has no step the wall rule would stop a slide at, on the undug ground from x for `reach` units. Chosen by the ground alone, never by how a
+## throw ends. 0 when no turn tried has one (the row then fails and says so).
+func _clearTurn(planet: int, x: float, at: float, reach: float) -> float:
+	var G := _entry(planet, false)
+	var laid = G.frame.copy()
+	var found: float = 0.0
+	for deg in [20.0, -20.0, 30.0, -30.0, 45.0, -45.0]:
+		G.frame = laid.copy()
+		SimSwing._applyTurn(G.frame, at, deg)
+		var steep: float = 0.0
+		for i in range(int(reach / 32.0)):
+			var u: float = SimWrap.wrap(x + 32.0 * float(i))
+			steep = maxf(steep, (WorldTerrain.groundY(G, SimWrap.wrap(u + 32.0)) - WorldTerrain.groundY(G, u)) / 32.0)
+		print("  note: the ring turned %.0f degrees: the steepest rise ahead %.2f (the wall rule: over %.2f)%s" % [deg, steep, WorldContact.K_WALL, "" if steep <= 0.9 * WorldContact.K_WALL else ", refused"])
+		if steep <= 0.9 * WorldContact.K_WALL:
+			found = deg
+			break
+	SimCore.dispose(G)
+	return found
+
+
 ## A throw out of shallow water skips off it before it first touches the ground (Combat, 22 December 2026; docs/combat/pending/water-skip/). The skip counted as its first contact, so no landing force was
 ## taken where it came down and nothing was dug. QA's three places on planet 4, both ways, tiers 2 to 4.
 func _skip() -> void:
@@ -245,25 +271,35 @@ func _skip() -> void:
 	var skipped: int = 0
 	var marked: int = 0
 	var rows: String = ""
-	for x in [22720.0, 31680.0, 32960.0]:
+	var S0: SimState = SimCore.createSim()
+	SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+	var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
+	for i in range(int(SimConst.W / 160.0)):
+		var sx: float = float(i) * 160.0
 		for way in [1.0, -1.0]:
-			for t in [2.0, 3.0, 4.0]:
-				var S: SimState = SimCore.createSim()
-				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
-				var y0: float = WorldTerrain.groundY(S, x)
-				var r: Dictionary = _send(S, x, way, t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
-				if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
-					var deep: float = 0.0
-					for i in r.path.size():
-						if r.down[i]:
-							deep = maxf(deep, WorldContact._grooveAt(S, r.path[i].x) / 75.0)
-					skipped += 1
-					marked += 1 if deep >= 0.25 else 0
-					rows += " x%.0f%+.0ft%.0f:%.0f/%.2f" % [x, way, t, r.len, deep]
-				SimCore.dispose(S)
+			if WorldTerrain.seaAt(S0, sx) and not WorldTerrain.seaAt(S0, SimWrap.wrap(sx + way * 640.0)) and (shores.is_empty() or absf(SimWrap.sdx(shores[-1][0], sx)) > 1200.0):
+				shores.append([sx, way])
+	SimCore.dispose(S0)
+	for s in shores:
+		for t in [2.0, 3.0, 4.0]:
+			if skipped >= 12:
+				break
+			var S: SimState = SimCore.createSim()
+			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+			var r: Dictionary = _send(S, s[0], s[1], t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
+			if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+				var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
+				for i in r.path.size():
+					if r.down[i]:
+						var full: float = float(WorldTrench.thrownFloor(t, str(WorldContact.lookAt(S, r.path[i].x)))[1])
+						share = maxf(share, WorldContact._grooveAt(S, r.path[i].x) / maxf(1.0, full))
+				skipped += 1
+				marked += 1 if share >= 0.45 else 0
+				rows += " x%.0f%+.0ft%.0f:%.0f/%.0f%%" % [s[0], s[1], t, r.len, 100.0 * share]
+			SimCore.dispose(S)
 	T["enabled"] = was[0]
 	P["enabled"] = was[1]
-	print("  note: skipped off water, then slid (spot, way, tier: bh slid / deepest groove under its way, bh):%s" % rows)
+	print("  note: skipped off water, then slid (spot, way, tier: bh slid / deepest groove under its way, of that ground's full trench):%s" % rows)
 	ok(skipped >= 3 and marked == skipped, "a throw that skips off water and then lands takes its landing force there: it leaves a trench (%d of %d)" % [marked, skipped])
 
 
@@ -309,19 +345,35 @@ func _plow() -> void:
 	ok(row[1][1] >= 4, "the row sees the fault: with plow off the same throws fly off the hole's side (%d of 8 over 5 bh up)" % row[1][1])
 	P["enabled"] = not control
 
-	# a full hit's hole in soil, and one twice as deep as the throw goes through
+	# a full hit's hole in soil, and one twice as deep as the throw goes through. Staged on the level stretch the check finds (_flat), not at the baked start: the planet change
+	# moved the ground there, and these rows are of the hole, not of the slope beyond it
+	var ground = load("res://sim/world/tools/find_ground.gd")
+	var level: float = -1.0
+	var on: int = 7   # the planet the stretch is on: the first of these that has one
+	for planet in [7, 4, 5, 9]:
+		var Q := _entry(planet, false)
+		var at_: Dictionary = ground.level(Q, Q.fighters[0].x)
+		print("  planet %d: %s" % [planet, at_.why])
+		SimCore.dispose(Q)
+		if at_.ok:
+			level = float(at_.x)
+			on = planet
+			break
+	ok(level >= 0.0, "the staging: a level stretch for the full-hit rows (planet %d, x %.0f)" % [on, level])
 	for t in [1.0, 2.0, 3.0, 4.0]:
-		var K := _entry(7, false)
+		if level < 0.0:
+			break
+		var K := _entry(on, false)
 		K.fighters[0].tier = t
-		var x: float = K.fighters[1].x   # the baked start's own ground: level, with the way ahead clear
-		var way: float = 1.0 if SimWrap.sdx(K.fighters[0].x, x) >= 0.0 else -1.0
+		var x: float = level
+		var way: float = 1.0
 		var E: float = WorldCrater.impactEnergy(SimPower.speed(K.fighters[0], 1.0), t, K)
 		var at: float = SimWrap.wrap(x + way * 375.0)
 		var flat_: Dictionary = _send(K, x, way, t, true)
 		SimCore.dispose(K)
 		var res: Array = []
 		for from in [at, x]:   # from inside the hole, and from 5 bh before its middle
-			var H := _entry(7, false)
+			var H := _entry(on, false)
 			H.fighters[0].tier = t
 			var g0: float = WorldTerrain.groundY(H, at)
 			WorldCrater.dig(H, at, E, H.fighters[0], "impact")
@@ -378,37 +430,44 @@ func _plow() -> void:
 	# the same throw with the hole on the strip's seam, after the ring has turned about it, and let go in the air over it
 	for t in [2.0, 4.0]:
 		var res: Array = []
-		for arm in ["as laid", "seam", "turned", "air", "air, no hole"]:
-			var H := _entry(7, false)
+		var turn: float = 0.0
+		for arm in ["as laid", "seam", "turned", "air", "air, no hole", "turned, every rise a wall"]:
+			if arm == "turned":
+				turn = _clearTurn(on, level, SimWrap.wrap(level + 375.0), float(res[0].len) * 75.0 + 1125.0)
+			var H := _entry(on, false)
 			H.fighters[0].tier = t
-			var x: float = H.fighters[1].x
-			var way: float = 1.0 if SimWrap.sdx(H.fighters[0].x, x) >= 0.0 else -1.0
+			var x: float = level
+			var way: float = 1.0
 			var at: float = SimWrap.wrap(x + way * 375.0)
 			var E: float = WorldCrater.impactEnergy(SimPower.speed(H.fighters[0], 1.0), t, H)
 			if arm != "air, no hole":
 				WorldCrater.dig(H, at, E, H.fighters[0], "impact")
-			if arm == "turned":   # a second crater along the old line, which the turn carries off it: the strip's list still has it on
+			if arm.begins_with("turned"):   # a second crater along the old line, which the turn carries off it: the strip's list still has it on
 				WorldCrater.dig(H, SimWrap.wrap(at + way * 1500.0), E, H.fighters[0], "impact")
 			var fr = H.frame
-			if arm == "seam":   # the same planet points, strip x counted from the hole
-				SimField.begin(H, fr.seed, [fr.px, fr.py, fr.pz], [fr.tx, fr.ty, fr.tz], SimWrap.wrap(fr.x0 - at))
-				x = SimWrap.wrap(x - at)
-				at = 0.0
-			elif arm == "turned":   # the line turned 20 degrees about the hole
-				var a: float = SimWrap.sdx(fr.x0, at) / SimField.R
-				var q := Vector3(fr.px, fr.py, fr.pz) * cos(a) + Vector3(fr.tx, fr.ty, fr.tz) * sin(a)
-				var h := Vector3(fr.tx, fr.ty, fr.tz) * cos(a) - Vector3(fr.px, fr.py, fr.pz) * sin(a)
-				q = q.normalized()
-				h = h.rotated(q, deg_to_rad(20.0)).normalized()
-				SimField.begin(H, fr.seed, [q.x, q.y, q.z], [h.x, h.y, h.z], at)
+			if arm == "seam":   # the same planet points, strip x counted from the hole: moved by whole columns, so the ground is read at the same places as laid
+				var by_: float = floorf(at / SimConst.COL) * SimConst.COL
+				SimField.begin(H, fr.seed, [fr.px, fr.py, fr.pz], [fr.tx, fr.ty, fr.tz], SimWrap.wrap(fr.x0 - by_))
+				x = SimWrap.wrap(x - by_)
+				at = SimWrap.wrap(at - by_)
+				SimSwing._poses(H, true)   # the buildings at their new columns, as a turn of the game's leaves them
+			elif arm.begins_with("turned"):   # the ring turned about the hole as the game turns it (and the buildings re-posed)
+				SimSwing._applyTurn(H.frame, at, turn)
+				SimSwing._poses(H, true)
+			var kw: float = WorldContact.K_WALL
+			if arm == "turned, every rise a wall":
+				WorldContact.K_WALL = 0.05
 			res.append(_send(H, at if arm.begins_with("air") else x, way, t, true, [], 150.0 if arm.begins_with("air") else 0.0))
+			WorldContact.K_WALL = kw
 			SimCore.dispose(H)
 		ok(_good(res[1]) and absf(res[1].len - res[0].len) <= 1.0 and absf(res[1].trench - res[0].trench) <= 1.0,
 			"tier %.0f: across the strip's seam the throw is the same: slid %.1f against %.1f bh, trench %.1f against %.1f" % [t, res[1].len, res[0].len, res[1].trench, res[0].trench])
-		ok(res[2].len > 10.0 and res[2].trench >= res[2].len / 3.0 and res[2].rise <= 1.0 and not (res[2].how == "wall" and res[2].v > 900.0),
-			"tier %.0f: with the ring turned since the hole was dug it still goes through and isn't thrown up: slid %.0f bh, trench %.0f, rose %.1f bh after leaving the ground" % [t, res[2].len, res[2].trench, res[2].rise])
+		ok(turn != 0.0 and _through(res[2]),
+			"tier %.0f: with the ring turned %.0f degrees since the hole was dug it still goes through and isn't thrown up: slid %.0f bh, trench %.0f, rose %.1f bh after leaving the ground" % [t, turn, res[2].len, res[2].trench, res[2].rise])
+		ok(turn != 0.0 and not _through(res[5]), "control: tier %.0f: the same turned throw with every rise a wall fails that row (ended '%s' at speed %.0f after %.0f bh)" % [t, str(res[5].how), res[5].v, res[5].len])
 		ok(res[3].len > 10.0 and res[3].trench >= 0.8 * res[4].trench and res[3].rise <= maxf(1.0, res[4].rise + 0.5) and not (res[3].how == "wall" and res[3].v > 900.0),
 			"tier %.0f: let go in the air over the hole it does as over flat ground: slid %.0f and %.0f bh, trench %.0f and %.0f, rose %.1f and %.1f bh" % [t, res[3].len, res[4].len, res[3].trench, res[4].trench, res[3].rise, res[4].rise])
+		print("  note: tier %.0f, turned: ended '%s' at speed %.0f" % [t, str(res[2].how), res[2].v])
 		for k in [0, 2, 3]:
 			print("  note: tier %.0f, %s: under the drawn ground %.2f bh at the most, for %d ticks" % [t, ["as laid", "seam", "turned", "air"][k], res[k].under, res[k].underT])
 

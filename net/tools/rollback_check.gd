@@ -149,6 +149,8 @@ var trialCount: Dictionary = {}   # its events in the straight runs (NetTrial.ta
 var wallsRolled: Array = [0, 0]   # --setup=trial or pileon, with the walls on: the sessions' rollbacks, and the ones that re-ran a tick with a body at a wall (NetTrial.Flights.walled)
 const WALLS_WORLD: Dictionary = {"planet": 7, "touch": 1, "planetGen": 3}   # --setup=walls: the world whose line crosses buildings (15 across it)
 var townStart: bool = false   # --setup=walls: the two start either side of the nearest building across the line (_townStart), before tick 0 on every run of it
+var townBuilding: int = -1     # ... the building picked (-1: none across the line that can be met side on)
+var townSaid: String = ""      # ... the last line printed about it (the start is run again by every re-run of tick 0)
 var wallsOn: bool = false     # the match's walls: the setup's "walls", or depth.json's
 var heapsRolled: Array = [0, 0]   # --setup=trial or pileon, with heaps as records on: the sessions' rollbacks, and the ones whose span laid a heap record (NetTrial.Flights.heaped)
 var flightsRolled: Array = [0, 0, 0]   # --setup=pileon: the sessions' rollbacks, the ones a flying body crossed and the ones that restored an eased entrance (NetTrial.Flights)
@@ -290,6 +292,8 @@ func _init() -> void:
 			return
 		trialOn = true
 		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
+		if setupName == "walls":
+			WorldPin.oldPlanet()   # on a new planet the sweep meets none of its buildings side on, so this setup stands on today's planet (after the trial's rows)
 		NetBot.brawler = pileOn   # in a Pile-On: near the start, with heavies, so roof sends happen
 		wallsOn = setup.get("walls", SimDepth.walls()) == true
 		if setupName == "walls" and wallsOn and not aiMode and turnAt < 0:
@@ -406,7 +410,7 @@ func _trialVerdict() -> int:
 			print("note  the fight laid %d heap record(s) in the straight runs, none inside any of %d rollbacks (no house felled by the check here): untested here" % [int(trialCount.get("heaps", 0)), heapsRolled[0]])
 	if wallsOn and townStart:   # the walls: a body at a face must be taken back with the snapshot and meet the face again
 		if int(trialCount.get("walled", 0)) == 0:
-			print("FAIL  --setup=walls tested no wall: the two started beside a building, but no body was ever at one")
+			print("FAIL  --setup=walls tested no wall: %s" % ("the two started beside a building, but no body was ever at one" if townBuilding >= 0 else "no building across the line to start beside, and no body was ever at a wall"))
 			return 1
 		if wallsRolled[0] > 0 and wallsRolled[1] == 0:
 			print("FAIL  --setup=walls had %d body-ticks at a wall in the straight runs, and none inside any of %d rollbacks" % [int(trialCount.get("walled", 0)), wallsRolled[0]])
@@ -1123,16 +1127,25 @@ func _townStart(S: SimState, t: int) -> void:
 		if hit.hit and String(hit.face) != "top" and String(hit.face) != "bottom":
 			best = bi
 			bd = d
+	townBuilding = best
 	if best < 0:
+		_townSay("walls: no building across the line to start beside (none of %d standing is met side on by a sweep along the line at its foot); the two start where the match put them" % S.buildings.filter(func(b): return b.alive).size())
 		return
 	var B = S.buildings[best]
 	var off: float = SimBox.halfX(B) + 3.0 * rx
+	_townSay("walls: the two start either side of building %d, %.1f bh from the first fighter's place, its half width %.1f bh" % [best, bd / DirInterrupt.BH, SimBox.halfX(B) / DirInterrupt.BH])
 	for k in range(2):
 		var f = S.fighters[k]
 		f.x = SimWrap.wrap(B.x + (-off if k == 0 else off))
 		f.y = WorldTerrain.groundY(S, f.x)
 		f.vx = 0.0
 		f.vy = 0.0
+
+
+func _townSay(line: String) -> void:
+	if line != townSaid:
+		townSaid = line
+		print(line)
 
 
 ## With heaps as records on (--setup=trial or pileon): before tick fellAt and every FELL_EVERY ticks after it to fellEnd, on every run of those ticks,

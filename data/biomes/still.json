@@ -1,0 +1,16 @@
+{
+  "schema": "biomes.still/1",
+  "_about": "The still water a dug hole ends up holding, worked out once when the hole opens (WorldStill, sim/world/still.gd; docs/world/still-water.md; Research, research/water-in-holes). enabled: off, and nothing in the game calls it yet. least: the smallest square, in 32-unit columns; first: squares a hole may take before they are made twice as wide; maxCells: the most squares one answer may hold (past it, wider squares). stream: how deep water runs where nothing holds it back, units; fall: how far its surface drops over a 32-unit column running downhill, units. delayTicks: from the blow to the water showing, the time both players have to finish the answer; flat: the water's edge crosses a 32-unit column in this many sixteenths of a tick; speed: how fast a pool fills (more is faster), between fillMin and fillMax ticks. quickRise: a hole whose nearby 512-unit nodes all stand more than this over the sea, and that no lake or river record comes near, is dry without another look.",
+  "enabled": false,
+  "least": 2,
+  "first": 256,
+  "maxCells": 1024,
+  "stream": 14,
+  "fall": 6,
+  "delayTicks": 10,
+  "flat": 20,
+  "speed": 14,
+  "fillMin": 30,
+  "fillMax": 240,
+  "quickRise": 300
+}

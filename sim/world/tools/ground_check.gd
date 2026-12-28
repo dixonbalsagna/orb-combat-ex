@@ -31,7 +31,7 @@ func run(setup: Dictionary, ticks: int) -> String:
 
 func turn_match(extra: Dictionary) -> SimState:
 	var Se := SimCore.createSim()
-	var setup: Dictionary = {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false}
+	var setup: Dictionary = {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}, "intro": false, "horde": false}   # planet-gen: generation 1 on purpose: these rows hold the old play's hashes
 	setup.merge(extra)
 	SimCore.newMatch(Se, 1, {}, setup)
 	for t in range(30):
@@ -86,10 +86,10 @@ func _init() -> void:
 	ok(gentle, "the profiles follow climate.json's order; plains, forest, desert and mountains keep their old surfaces; grip/absorb/rough/furrow: %s" % ", ".join(named))
 
 	# --- generation 1 is bit for bit what it was (the same hashes as before this window)
-	var h7: String = run({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false}, 180)
-	var h3: String = run({"planet": 3, "touch": 5, "arena": {"cols": 1200}, "intro": false, "horde": false}, 180)
-	var h25: String = run({"planet": 25, "touch": 2, "arena": {"cols": 4800}, "intro": false, "horde": false}, 120)
-	var h11: String = run({"planet": 11, "touch": 9, "arena": {"cols": 2400}, "intro": false, "horde": false}, 180)
+	var h7: String = run({"planet": 7, "touch": 3, "arena": {"cols": 2400}, "intro": false, "horde": false}, 180)   # planet-gen: generation 1 on purpose: these rows hold the old play's hashes
+	var h3: String = run({"planet": 3, "touch": 5, "arena": {"cols": 1200}, "intro": false, "horde": false}, 180)   # planet-gen: generation 1 on purpose: these rows hold the old play's hashes
+	var h25: String = run({"planet": 25, "touch": 2, "arena": {"cols": 4800}, "intro": false, "horde": false}, 120)   # planet-gen: generation 1 on purpose: these rows hold the old play's hashes
+	var h11: String = run({"planet": 11, "touch": 9, "arena": {"cols": 2400}, "intro": false, "horde": false}, 180)   # planet-gen: generation 1 on purpose: these rows hold the old play's hashes
 	var hh: String = run({"intro": false, "horde": false}, 180)
 	var Ht := turn_match({})
 	var ht: String = "n=%d %s" % [int(Ht.epoch.n), str(SimHash.stateHash(Ht).gameplay)]
@@ -283,7 +283,7 @@ func _init() -> void:
 	SimCore.newMatch(Sh2, 1, {}, {"intro": false, "horde": false})
 	ok(WorldBiomes.fineCols.size() == 0 and not WorldGround.live(), "a hand-made match built after a gen 2 one starts with no fine columns (newMatch clears them), so live() is false")
 	var Sg1 := SimCore.createSim()
-	SimCore.newMatch(Sg1, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "intro": false, "horde": false})
+	SimCore.newMatch(Sg1, 1, {}, {"planet": 7, "touch": pick, "arena": {"cols": 2400}, "intro": false, "horde": false})   # planet-gen: generation 1 on purpose: these rows hold the old play's hashes
 	ok(WorldBiomes.fineCols.size() == 0 and Sg1.trees.size() == 0 and WorldClimate.genNow() == 1, "a gen 1 planet match after a gen 2 one resets the fine columns, has no trees and the data's generation")
 
 	# --- trees and props are pure functions

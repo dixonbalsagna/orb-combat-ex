@@ -321679,6 +321679,469 @@
         "rule": "maximum",
         "pointer": "/liftAbove"
       }
+    },
+    {
+      "id": "ocean-enabled-not-boolean",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "ocean-slope-over-45",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/slope": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/slope"
+      }
+    },
+    {
+      "id": "ocean-min-cells-zero",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/minCells": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/minCells"
+      }
+    },
+    {
+      "id": "ocean-ramp-zero",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/rampBh": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/rampBh"
+      }
+    },
+    {
+      "id": "still-enabled-not-boolean",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/enabled": "on"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "still-least-three",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/least": 3
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/least"
+      }
+    },
+    {
+      "id": "still-delay-zero",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/delayTicks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/delayTicks"
+      }
+    },
+    {
+      "id": "still-max-cells-too-many",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/maxCells": 100000
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/maxCells"
+      }
+    },
+    {
+      "id": "ranges-on-ok",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/enabled": true
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "ranges-two-giants-ok",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/giants": 2
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "ranges-switch-word",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/enabled": "rounded"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "ranges-join-zero",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/join": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/join"
+      }
+    },
+    {
+      "id": "ranges-stray-too-far",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/stray": 0.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/stray"
+      }
+    },
+    {
+      "id": "ranges-giants-half",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/giants": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/giants"
+      }
+    },
+    {
+      "id": "render-still-ground-rims-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/rims"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-unknown-key",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/extra": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "render-still-ground-rims-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/rims": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/rims"
+      }
+    },
+    {
+      "id": "render-still-ground-kept-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/kept"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-kept-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/kept": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/kept"
+      }
+    },
+    {
+      "id": "render-still-ground-kept-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/kept": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/kept"
+      }
+    },
+    {
+      "id": "render-ground-borders-shore-required",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/shore"
+          ],
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-ground-borders-unknown-key",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/band": 14
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/band"
+      }
+    },
+    {
+      "id": "render-ground-borders-shore-range",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/shore": 300
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/shore"
+      }
+    },
+    {
+      "id": "render-ground-borders-shore-negative",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/shore": -75
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/shore"
+      }
+    },
+    {
+      "id": "render-ground-borders-edge-whole",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/edge": 1.5
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/edge"
+      }
+    },
+    {
+      "id": "render-ground-borders-edge-range",
+      "schema": "render-ground-borders.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/edge": 3
+          },
+          "file": "data/render/ground-borders.json"
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/edge"
+      }
+    },
+    {
+      "id": "places-moved-mark-not-a-hash",
+      "schema": "biomes-places-moved.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/made/climate.json": "abc"
+          },
+          "file": "data/biomes/places-new-planet.json"
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/made/climate.json"
+      }
+    },
+    {
+      "id": "places-moved-town-short",
+      "schema": "biomes-places-moved.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/sizes/4800/1/0": [
+              0,
+              "3ff0000000000000",
+              "0000000000000000",
+              "0000000000000000"
+            ]
+          },
+          "file": "data/biomes/places-new-planet.json"
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/sizes/4800/1/0"
+      }
+    },
+    {
+      "id": "places-moved-no-radius",
+      "schema": "biomes-places-moved.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/sizes/4800/1/0/4": 0
+          },
+          "file": "data/biomes/places-new-planet.json"
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/sizes/4800/1/0/4"
+      }
     }
   ],
   "text": [

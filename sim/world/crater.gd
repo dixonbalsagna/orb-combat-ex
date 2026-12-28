@@ -401,6 +401,13 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
 		relief = ring - S.deform[c0]
 	var dRaw: float = R0 * DEPTH_RATIO * sD * (GRAZE_MIN + (1.0 - GRAZE_MIN) * clampf(vert, 0.0, 1.0))
 	var d: float = minf(dRaw, RELIEF_MAX_RATIO * R0 * sD - relief)
+	# globe.deep (ground-that-breaks.md 3.4): no hole deeper than the limit under the ground that was there; the earth a blow can't dig downward it digs outward. Inside a hole that limit stands in place of the shaft cap.
+	var deep: Dictionary = WorldCraters.globeDeep() if glob else {}
+	var hole: int = -1
+	if not deep.is_empty():
+		hole = WorldStore.bowlToWiden(S, qg[0], qg[1], qg[2], R)
+		if hole >= 0:
+			d = minf(dRaw, float(deep.floorBh) * 75.0)
 	if d < MIN_DEPTH:
 		_refused(xw, y0, R, relief, E, dRaw)
 		return null
@@ -409,7 +416,7 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
 	var dt: float = d / sD   # the depth today's bowl would have had, for today's rim
 	var hr: float = minf(dt * volFrac * RIM_H_PER_VOL, RIM_DEPTH_MAX * dt) * sRim
 	var Rb: float = R   # the blow's own radius, for a refusal's event (the settling may widen R)
-	if glob and WorldCraters.globeSettle():   # the wall eased to the angle of repose: wider and shallower, the volume kept, held to the cap and the shaft cap again
+	if glob and hole < 0 and WorldCraters.globeSettle():   # the wall eased to the angle of repose: wider and shallower, the volume kept, held to the cap and the shaft cap again
 		var st: Array = WorldGlobe.settle(S, qg, R, d, hr, rcap, RELIEF_MAX_RATIO * R0 * sD, relief, _gSup)
 		R = st[0]
 		d = st[1]
@@ -418,10 +425,66 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
 			_refused(xw, y0, Rb, relief, E, dRaw)
 			return null
 	sitDepth = minf(dRaw, maxf(relief, 0.0) + d)
+	# what the store takes: the blow's own bowl, or under globe.deep the hole grown by it
+	var wq: Array = qg if glob else []
+	var wr: float = R
+	var wd: float = d
+	var wh: float = hr
+	var wsup: int = _gSup if glob else -1
+	var wrep: int = _gRep if glob else 0
+	var widened: bool = false
+	if not deep.is_empty():
+		var cap: float = float(deep.floorBh) * 75.0
+		var dug: float = maxf(0.0, -WorldStore.heightDeltaX(S, qg[0], qg[1], qg[2], -1, false, true))   # how far under the ground that was there the blow lands
+		var over: bool = dug + d > cap
+		var s: float = 0.0
+		var hR: float = 0.0
+		var hq: Array = []
+		if hole >= 0:
+			hq = WorldStore.centreOf(S, hole)
+			hR = WorldStore.radiusOf(S, hole)
+			var prad: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
+			var dx: float = qg[0] - hq[0]
+			var dy: float = qg[1] - hq[1]
+			var dz: float = qg[2] - hq[2]
+			s = sqrt(dx * dx + dy * dy + dz * dz) * prad
+			if s < R:   # the blow's bowl covers the old hole's middle: it may be that place that would go too deep
+				var at: float = bowlT(s / R)
+				var there: float = maxf(0.0, -WorldStore.heightDeltaX(S, hq[0], hq[1], hq[2], -1, false, true))
+				over = over or there + d * at * at > cap
+		# two widths (the EP, 28 December): a special blow or the meteor widens a hole to widestBh; an ordinary one to ordinaryBh, and not at all a hole already wider
+		var big: bool = special or meteor
+		var widest: float = float(deep.widestBh if big else deep.ordinaryBh) * 75.0
+		if over and hole >= 0 and hR - s <= float(deep.reachRadii) * R and (big or hR < widest):   # it reaches a wall: one round bowl, holding the old hole's earth and all the blow would have dug in whole ground
+			var hd: float = WorldStore.depthOf(S, hole)
+			var fresh: float = minf(dRaw, cap)
+			wd = minf(cap, hd + fresh)
+			wr = sqrt((hR * hR * hd + R * R * fresh) / wd)
+			wr = maxf(maxf(hR, R), minf(wr, widest))
+			wh = minf(WorldStore.rimOf(S, hole) + hr, float(deep.rimMax) * wd)
+			wq = hq if hR >= R else qg
+			wsup = hole
+			wrep = WorldStore.repeatsOf(S, hole) + 1
+			widened = true
+		elif over:   # the walls are out of its reach (or there is no hole to widen): down to the limit, and no further
+			wd = minf(d, cap - dug)
+			if wd < MIN_DEPTH:
+				_refused(xw, y0, R, relief, E, dRaw)
+				sitDepth = minf(dRaw, cap)   # a hard hit still buries: what counts is what it would dig in whole ground
+				return null
+			wh = minf(hr, float(deep.rimMax) * wd)
+			d = wd
+			hr = wh
 	var n: int = int(ceil(R * (1.0 + RIM_OUT) / COL)) + 1
 	var minG: float = 1e9
-	var lv: float = WorldFill.floodLevelFor(S, qg, R, d) if glob else WorldStore.DRY   # B1: where water could come from (off unless water.json flood.enabled)
-	var stored: bool = _record(S, xw, R, d, hr, E, kind, cause, special, qg if glob else [], _gSup if glob else -1, _gRep if glob else 0, lv)
+	var lv: float = WorldFill.floodLevelFor(S, wq, wr, wd) if glob else WorldStore.DRY   # B1: where water could come from (off unless water.json flood.enabled)
+	var stood: float = WorldFill.NONE   # the planet's water as it stands before this blow, for the slam's wave
+	var stoodAt: float = WorldFill.NONE
+	if kind == "impact" and WorldFill.planetWater(S):
+		var wc: int = int(floor(SimWrap.wrap(xw) / COL)) % NC
+		stood = WorldWater.depthOf(S, wc)
+		stoodAt = WorldTerrain.baseAt(S, wc) + WorldTerrain.lowD(S)[wc] + stood
+	var stored: bool = _record(S, xw, wr, wd, wh, E, kind, cause, special, wq, wsup, wrep, lv)
 	var live: bool = stored and ("frame" in S) and S.frame != null   # the read-through reads the store: no strip bowl
 	_lastLive = live
 	if live:
@@ -473,11 +536,15 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
 					S.deform[i2] = target
 			skid = -dir * len
 	for t in S.trees:
-		if t.alive and absf(SimWrap.sdx(xw, t.x)) < R * TREE_FELL_K:
+		if t.alive and absf(SimWrap.sdx(xw, t.x)) < wr * TREE_FELL_K:
 			t.alive = false
 			SimFx.debris(S, t.x, WorldTerrain.groundY(S, t.x) + 10.0, 3, "#2f4a25", 300.0)
 	S.world.craters += 1.0
 	var rec := SimState.Crater.new()
+	if widened:   # a hole widened (globe.deep): the event and its readers keep the blow's own numbers, what it would dig in whole ground (a hard hit still buries), over the floor as it now stands
+		d = minf(dRaw, float(deep.floorBh) * 75.0)
+		sitDepth = d
+		y0 = WorldTerrain.groundY(S, xw) + d
 	rec.x = xw; rec.y = y0; rec.r = R; rec.depth = d; rec.rim = hr; rec.energy = E
 	rec.cause = kind; rec.owner = _slot(S, cause); rec.t = S.T; rec.skid = skid; rec.sdepth = sdepth
 	rec.special = 1.0 if special else 0.0
@@ -493,7 +560,11 @@ static func _dig(S: SimState, x: float, energy: float, cause, kind: String, dirx
 		minG = minf(minG, relax(S, c0, cols))
 	WorldTerrain.lowRefresh(S, c0, cols)
 	if kind == "impact":
-		WorldFill.slam(S, xw, E)   # a slam into water already standing throws the wave (before the fill reacts to this hole)
+		WorldFill.slam(S, xw, E, stood, stoodAt)   # a slam into water already standing throws the wave (before the fill reacts to this hole)
+	if stored and lv > WorldStore.DRY * 0.5 and WorldFill.planetWater(S):
+		var pool: float = lv - WorldTerrain.groundY(S, xw)
+		if pool > 0.0:
+			WorldFill.cuePool(S, xw, lv, R, pool)
 	WorldWater.touched(S, c0, cols, minG)
 	return rec
 
@@ -521,6 +592,14 @@ static func deepen(S: SimState, x: float, cause, k: float, z: float = NAN) -> fl
 	var COL: float = SimConst.COL
 	var extra: float = rec.depth * (k - 1.0)
 	var R: float = rec.r
+	var deep: Dictionary = WorldCraters.globeDeep() if (S.frame != null and _globeLive(S)) else {}
+	if not deep.is_empty():   # the follow-up digs no deeper than the limit either
+		var q: Array = _pointOf(S, SimWrap.wrap(rec.x))
+		if not q.is_empty():
+			extra = minf(extra, float(deep.floorBh) * 75.0 - maxf(0.0, -WorldStore.heightDeltaX(S, q[0], q[1], q[2], -1, false, true)))
+		if extra < MIN_DEPTH:
+			WorldTerrain.leaveRow(S, kr)
+			return 0.0
 	if S.frame != null and _record(S, SimWrap.wrap(rec.x), R, extra, 0.0, 0.0, "impact", cause, false):   # a field world: the follow-up joins the crater as a record of its own, at the line's point; the strip isn't written. At the store's cap it digs the strip, as ever
 		rec.depth += extra
 		return extra

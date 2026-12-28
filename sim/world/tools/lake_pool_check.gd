@@ -16,6 +16,18 @@ func ok(c: bool, what: String) -> void:
 		fails += 1
 
 
+## At q: the direction of the match's first line and the direction across it, both of length 1.
+func _lineAxes(S: SimState, q: Array) -> Array:
+	var f = S.frame0 if S.frame0 != null else S.frame
+	var n: Array = [f.ty * f.pz - f.tz * f.py, f.tz * f.px - f.tx * f.pz, f.tx * f.py - f.ty * f.px]
+	var a: Array = [n[1] * q[2] - n[2] * q[1], n[2] * q[0] - n[0] * q[2], n[0] * q[1] - n[1] * q[0]]
+	var l: float = sqrt(a[0] * a[0] + a[1] * a[1] + a[2] * a[2])
+	if l < 1.0e-9:
+		return _basis(q)
+	a = [a[0] / l, a[1] / l, a[2] / l]
+	return [a, [q[1] * a[2] - q[2] * a[1], q[2] * a[0] - q[0] * a[2], q[0] * a[1] - q[1] * a[0]]]
+
+
 func _point(q: Array, a: float, b: float, e1: Array, e2: Array) -> Array:
 	var p: Array = [q[0] + e1[0] * a + e2[0] * b, q[1] + e1[1] * a + e2[1] * b, q[2] + e1[2] * a + e2[2] * b]
 	var l: float = sqrt(p[0] * p[0] + p[1] * p[1] + p[2] * p[2])
@@ -50,10 +62,11 @@ func _config(planet: int, size: String, touch: int) -> Dictionary:
 	var drowned: int = 0
 	for i in range(S.buildings.size()):
 		var q: Array = [S.bDir[3 * i], S.bDir[3 * i + 1], S.bDir[3 * i + 2]]
-		var half: float = 0.5 * float(S.buildings[i].w) / R
-		var e: Array = _basis(q)
-		for off in [[0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0]]:
-			var p: Array = _point(q, float(off[0]) * half, float(off[1]) * half, e[0], e[1])
+		var half: float = 0.5 * float(S.buildings[i].w) / R   # its footprint: w along the line, d across it, middle, ends and corners
+		var deep: float = 0.5 * float(S.buildings[i].g.d) / R
+		var e: Array = _lineAxes(S, q)
+		for off in [[0.0, 0.0], [1.0, 0.0], [-1.0, 0.0], [0.0, 1.0], [0.0, -1.0], [1.0, 1.0], [1.0, -1.0], [-1.0, 1.0], [-1.0, -1.0], [0.5, 0.0], [-0.5, 0.0]]:
+			var p: Array = _point(q, float(off[0]) * half, float(off[1]) * deep, e[0], e[1])
 			var near: Array = WorldWaterRec.near(S, p[0], p[1], p[2])
 			var any: bool = false
 			for rec in near:

@@ -323,6 +323,7 @@ func _throw_calm(S: SimState) -> float:
 ## also applies the world's changes.
 func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2, pitch: float = 0.0, roll: float = 0.0) -> void:
 	var S: SimState = host.S
+	var lap: int = RenderFrameParts.start()
 	var vp: Vector2 = get_viewport().get_visible_rect().size
 	view_cam_x = cam_x
 	cam_rig.frame(cam.y, cam.z, jitter, vp.y, pitch, focus_z)
@@ -363,7 +364,9 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	var sweep_late: bool = PlanetView.pane_sweep and planet.source != null and _tiles == null and RenderTileGround.on and planet.tile_field != null
 	if PlanetView.pane_sweep and not sweep_late:
 		_sweep(host, S, cam_x, vp)
+	lap = RenderFrameParts.lap("sky, camera, cues", lap)
 	planet.update(S, cam_x, host.impact.heat, host.impact.heat_changed)
+	lap = RenderFrameParts.lap("houses, trees, people", lap)
 	if _tiles != null and _tiles.field != planet.tile_field:
 		_tiles.drop()
 		_tiles = null
@@ -375,6 +378,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 			_sweep(host, S, cam_x, vp)
 	else:
 		planet.cull_to(cam_rig, vis_plane)   # the split's culling: chunks wholly on this pane's hidden side are not drawn
+	lap = RenderFrameParts.lap("THE GROUND", lap)
 	if S.hordeOn:
 		_horde_carry(host, (float(host.ticks) + a) * SimConst.DT)   # first: a body carried is drawn by its own view in its new slot (after the falls before it)
 		_horde_fallen(host, a, cam_x, vp)   # first: a new fall's picture takes its slot's pose as last drawn, before the slot's view moves on
@@ -408,10 +412,12 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 			_tiles.unseen = false
 	if SimHost.draw_others:
 		_draw_others(host, a, cam_x, cam, vp)
+	lap = RenderFrameParts.lap("the bodies", lap)
 	_occlusion(S, cam_x, vp)
 	_lane_cues(host, a)
 	_pair_mark(host, a)
 	_sky_react(host, cam_x)
+	lap = RenderFrameParts.lap("see-through houses, lane marks", lap)
 	_drawing = self   # VFX's clear query is this pane's while its effects are drawn
 	vfx_layer.update(host, a, cam_x, cam.z, vp.x)
 	_drawing = null
@@ -420,6 +426,7 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	particles.widen = cam_rig.half_width(vp.x) / maxf(cam_rig.dist, 1.0) if S.depthOn else 0.0
 	ParticleView.owner_drawn_only = S.fallOn   # the fall flight: an away view (a carried or landed body's, where it was last drawn) owns no after-image
 	particles.update(host.fxv, host.impact, cam_x, cam.z, cam_rig.half_width(vp.x, RenderLook.Z_PARTICLES - focus_z), fighter_views)
+	RenderFrameParts.lap("effects, beams, particles", lap)
 
 
 ## The dynamic sky for this pane's camera (render/core/sky_drive.gd; docs/rendering/dynamic-sky.md): the four bands'
