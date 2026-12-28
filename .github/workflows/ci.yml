@@ -1568,6 +1568,9 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^FAIL standing in a hole' "$out"
           grep -qE '^lens_floor_check --staged: 1 of 8 FAILED' "$out"
+      - name: "Camera crater tip check, in Orb's state (the camera tips once, slowly, when a deep hole hides the player; the check turns it on itself; under 2 min)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/crater_tip_check.gd'
 
   orb-state-g:
     name: Orb's full state 7 (Controls' input tests, VFX effects, roof send)
