@@ -326,6 +326,7 @@ func _ready() -> void:
 	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+	RenderNearRamp.on = (RenderNearRamp.numbers().get("on", false) == true or args.has("nearramp")) and not args.has("nonearramp")   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp)
 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)

@@ -151,6 +151,7 @@ var _ease_da: float = 1.0
 var _old_tex: ImageTexture
 var _old_rows := PackedFloat32Array()
 var _old_n: int = 0
+var ramp: RenderNearRamp = null          # the near ground held by place, in the sight line's stead (RenderNearRamp.on); null while it isn't
 var _mix: float = 1.0                    # plane_mix as set: 1 the line alone
 var _prof_tex: ImageTexture
 var _q := PackedFloat32Array()
@@ -409,7 +410,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		# TILE_PROFILE_FRAMES was sampled along the old heading in between, so the ground in front of the fighters sank and snapped back by up
 		# to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). Read every frame while it turns.
 		due = true
-	if due:
+	var ramped: bool = RenderNearRamp.on and field.field_world
+	if due and not ramped:
 		_prof_wait = RenderLook.TILE_PROFILE_FRAMES
 		_prof_x = cam_x
 		_prof_w = width
@@ -424,6 +426,19 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		mat.set_shader_parameter("plane_k", pk)
 		water_mat.set_shader_parameter("plane_k", pk)
 	_ease(width)
+	if ramped:
+		if ramp == null:
+			ramp = RenderNearRamp.new()
+		ramp.update(S, field, _pv, _hd, _sd, 0.5 * width, S.swing != null and S.swing.active)
+		ramp.uniforms([mat, water_mat], _pv, field.R)
+		_dug = ramp.dug
+	elif ramp != null:   # switched off: the sight line's texture and its own points again
+		ramp = null
+		_prof_o = NAN
+		_prof_w = -1.0
+		for rm in [mat, water_mat]:
+			rm.set_shader_parameter("ramp_n", 0)
+			rm.set_shader_parameter("plane_tex", _prof_tex)
 	_cull_chunks(cam_x, cam_h, reff)
 	# The sky's horizon is the globe's, from the camera's height over the ground below it.
 	var hz: float = -tan(acos(reff / (reff + cam_h)))
@@ -1640,6 +1655,13 @@ func body_lift(S: SimState, x: float, y: float, z: float, g: float) -> float:
 	return (h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_TO, y - g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z)))
 
 
+## For the camera's lens (Camera's near-ground): the land, or the water over it, at a planet direction, as the near ramp leaves it, a hit's bowl taken off. It never depends on the lens, so a lens that reads it can't
+## chase itself; with the ramp off it's the land unpressed.
+func land_held(S: SimState, d: Vector3) -> float:
+	var h: float = maxf(field.height_at(d) + WorldStore.bowlsAt(S, d.x, d.y, d.z), field.water_top(d))
+	return h if ramp == null else ramp.hold(h, d, _pv, _hd, _sd, field.R)
+
+
 ## tile_chart's twin (tile_read.gdshaderinc): d's place in this pane's chart, along the view and toward the camera, in units.
 func chart(d: Vector3) -> Vector2:
 	var x: float = d.dot(_hd)
@@ -1649,6 +1671,15 @@ func chart(d: Vector3) -> Vector2:
 	return Vector2(x, z) * k * _reff
 
 
+## ... and the direction of a place in the chart.
+func _dir_of(p: Vector2) -> Vector3:
+	var l: float = p.length()
+	if l < 1.0e-6:
+		return _pv
+	var q: float = l / _reff
+	return _pv * cos(q) + (_hd * p.x + _sd * p.y) * (sin(q) / l)
+
+
 ## tile_fore's twin (tile_read.gdshaderinc), exactly: ground y at chart point p, held at or under the sight line from the lens to the line's own ground
 ## when it lies in front of the fighter plane. The profile's window rows as the texture holds them (_prof_rows), blended by depth with fore_relief;
 ## with F2 (plane_d > 0) the points fixed to the planet, the row picked by distance (plane_k) and a fifth row. A uniform this material doesn't hold
@@ -1656,6 +1687,8 @@ func chart(d: Vector3) -> Vector2:
 func fore_at(y: float, p: Vector2) -> float:
 	if p.y <= 0.0 or mat == null:
 		return y
+	if ramp != null:
+		return ramp.hold(y, _dir_of(p), _pv, _hd, _sd, field.R)
 	var s: Array = _fore_got if _in_surface and not _fore_got.is_empty() else _fore_settings()
 	if s.is_empty():
 		return y   # no camera yet: the pane hasn't drawn
@@ -1737,6 +1770,8 @@ func house_hold() -> Array:
 func _held_at(h: Array, p: Vector2, opened: float) -> float:
 	if p.y <= 0.0:
 		return 1.0e9
+	if ramp != null:
+		return ramp.hold(1.0e9, _dir_of(p), _pv, _hd, _sd, field.R, opened)
 	return fore_eval(1.0e9, p, h[0], h[1], h[2], h[3], h[4], h[5], h[6], _prof_rows, _prof.size(), _old_rows, _old_n if _mix < 1.0 else 0, h[7], h[8], h[9], _mix, opened)
 
 

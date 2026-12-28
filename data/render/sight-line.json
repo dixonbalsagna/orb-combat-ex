@@ -2,5 +2,16 @@
   "schema": "render.sight-line/1",
   "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline. endsOnWater (docs/rendering/pending/line-water): over a lake or a river the line ends on the water's top, as it does over the sea; off, it ends on the bed, and the water and the near bank in front of the fighters are drawn lower than they are, by up to the lake's depth. Page words: linewater, nolinewater.",
   "swingLine": false,
-  "endsOnWater": false
+  "endsOnWater": false,
+  "ramp": {
+    "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's nearGround (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. reach: how far in front of the line it runs at that slope, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. dig: from the bottom of a dug place the ground in front opens at no more than this slope, so the view reaches its floor; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. Page words: nearramp, nonearramp.",
+    "on": false,
+    "slope": 0.22,
+    "reach": 3000,
+    "beyond": 1.0,
+    "side": 0.43,
+    "dig": 0.13,
+    "digBack": 0.5,
+    "letGo": 1.0
+  }
 }

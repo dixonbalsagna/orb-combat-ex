@@ -156,10 +156,10 @@ void vertex() {
 		surf += max(water_drama(xw, z0).x, -0.6 * max(surf - h, 0.0));   // a ring (never below the floor)
 	}
 	float ground0 = cb_n > 0 ? h + tile_bowls(dir) : h;
-	float ground = tile_fore(ground0, p);   // a bowl below the water's top floods
+	float ground = tile_held(ground0, p, dir);   // a bowl below the water's top floods
 	v_ok = surf < fore_cam.y ? 1.0 : 0.0;   // a lens under the water's top doesn't draw the sheet: from below it's a flat wall across the frame
 	float surf0 = surf;
-	surf = tile_fore(surf, p);
+	surf = tile_held(surf, p, dir);
 	v_under = 0.0;
 	v_depth = surf - ground;
 	if (surf0 > ground0 + 0.5 && surf < surf0 - 0.5) {

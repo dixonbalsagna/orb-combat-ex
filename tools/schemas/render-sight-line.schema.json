@@ -6,10 +6,26 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "swingLine", "endsOnWater"],
+  "required": ["schema", "swingLine", "endsOnWater", "ramp"],
   "properties": {
     "schema": { "const": "render.sight-line/1" },
     "swingLine": { "type": "boolean" },
-    "endsOnWater": { "type": "boolean" }
+    "endsOnWater": { "type": "boolean" },
+    "ramp": {
+      "type": "object",
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "required": ["on", "slope", "reach", "beyond", "side", "dig", "digBack", "letGo"],
+      "properties": {
+        "on": { "type": "boolean" },
+        "slope": { "type": "number", "minimum": 0.05, "maximum": 0.6 },
+        "reach": { "type": "number", "minimum": 500, "maximum": 6000 },
+        "beyond": { "type": "number", "minimum": 0, "maximum": 10 },
+        "side": { "type": "number", "minimum": 0.1, "maximum": 1 },
+        "dig": { "type": "number", "minimum": 0.05, "maximum": 0.6 },
+        "digBack": { "type": "number", "minimum": 0.05, "maximum": 10 },
+        "letGo": { "type": "number", "minimum": 0.1, "maximum": 10 }
+      }
+    }
   }
 }

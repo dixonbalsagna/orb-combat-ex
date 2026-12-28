@@ -4179,6 +4179,15 @@ func _stand_ground(col: int, d: Vector3) -> float:
 	return g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, the lift not measured): the tiles carry the grooves and a level floor's lift (one not yet baked: he stands on the drawn, unbaked ground)
 
 
+## The match's own ground at d less every hit, and the water's top over it (-1.0e9 where it's dry; the sea's is 0): what the near ramp starts from (RenderNearRamp). It asks no tile, so it's the same before one is made.
+func line_ground(d: Vector3) -> Vector2:
+	var h: float = _sim_ground(d)
+	if h < 0.0:
+		return Vector2(h, 0.0)
+	var wet: float = WorldField.recordWater(_S, d.x, d.y, d.z, h)
+	return Vector2(h, h + wet if wet > 0.0 else -1.0e9)
+
+
 func _sim_ground(d: Vector3) -> float:
 	return WorldField.applyRecords(_S, d.x, d.y, d.z, SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, d.x, d.y, d.z))
 

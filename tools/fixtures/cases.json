@@ -319622,6 +319622,70 @@
       }
     },
     {
+      "id": "render-sight-line-ramp-slope-required",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/ramp/slope"
+          ],
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/ramp"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-unknown-key",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/steep": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/ramp/steep"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-side-range",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/side": 0
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/ramp/side"
+      }
+    },
+    {
+      "id": "render-sight-line-ramp-on-type",
+      "schema": "render-sight-line.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/ramp/on": 1
+          },
+          "file": "data/render/sight-line.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/ramp/on"
+      }
+    },
+    {
       "id": "render-streets-laid-required",
       "schema": "render-streets.schema.json",
       "mutate": [
