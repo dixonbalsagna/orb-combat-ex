@@ -1,0 +1,157 @@
+diff --git a/sim/world/tools/step_count.gd b/sim/world/tools/step_count.gd
+new file mode 100644
+index 0000000..b833697
+--- /dev/null
++++ b/sim/world/tools/step_count.gd
+@@ -0,0 +1,151 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only): the steps steeper than 45 degrees along the fight's line, and what makes each, on big planets 7, 4, 5 and 9. The line is the baked start's, whole (every column, one circuit).
++# It reads whatever rows are on: run it once with the planet rows on (the new planets) and once off (today's).
++#   godot --headless --path . --script res://sim/world/tools/step_count.gd
++## A step is a run of neighbouring columns, all rising or all falling over 45 degrees. It is named at its steepest column, by the first of these that already has it:
++##   the generator (terraces and canyons: gone with land.json's plateau mix and canyon depth at 0; else mountains: over the mountain line; else other land), the deep sea's deepening,
++##   a record (a town's lot or pad, a river, a lake, a platform), the strip (marks on the columns).
++const BH: float = 75.0
++
++
++func _init() -> void:
++	WorldLand.dataHash()
++	for planet in [7, 4, 5, 9]:
++		_count(planet)
++	print("STEP COUNT: done")
++	end_check(0)
++
++
++func _count(planet: int) -> void:
++	var su: Dictionary = {"horde": false, "intro": "skip", "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}
++	WorldStarts.data()["enabled"] = true
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	su["intro"] = false
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	var seed_: int = int(S.planetRing.seed)
++	var F = WorldField.of(WorldPlanet.make(seed_))
++	var flat = null   # a second field of the same planet, its nodes read with no terraces and no canyons
++	var deepOn: bool = F.P.deepSea
++	var mix: float = WorldLand.K_P_MIX
++	var cut: float = WorldLand.K_K_DEPTH
++	var nc: int = SimConst.NC
++	var g := PackedFloat64Array()
++	g.resize(nc)
++	for i in range(nc):
++		g[i] = WorldTerrain.groundY(S, float(i) * SimConst.COL)
++	var made: Dictionary = {}   # maker -> [steps, at 70 degrees or more, at a shore, rising or falling 1 bh or more, the tallest in bh, the steepest in degrees, its x]
++	var i0: int = 0
++	while i0 < nc and absf(g[(i0 + 1) % nc] - g[i0]) / SimConst.COL > 1.0:   # start the circuit between steps
++		i0 += 1
++	var k: int = 0
++	while k < nc:
++		var i: int = (i0 + k) % nc
++		var d: float = (g[(i + 1) % nc] - g[i]) / SimConst.COL
++		if absf(d) <= 1.0:
++			k += 1
++			continue
++		var best: float = absf(d)
++		var at: int = i
++		var lo: float = minf(g[i], g[(i + 1) % nc])
++		var hi: float = maxf(g[i], g[(i + 1) % nc])
++		k += 1
++		while k < nc:
++			var j: int = (i0 + k) % nc
++			var e: float = (g[(j + 1) % nc] - g[j]) / SimConst.COL
++			if absf(e) <= 1.0 or signf(e) != signf(d):
++				break
++			lo = minf(lo, g[(j + 1) % nc])
++			hi = maxf(hi, g[(j + 1) % nc])
++			if absf(e) > best:
++				best = absf(e)
++				at = j
++			k += 1
++		# the two ends of the steepest column, layer by layer
++		var xa: float = float(at) * SimConst.COL
++		var xb: float = float((at + 1) % nc) * SimConst.COL
++		var n := [0.0, 0.0]
++		var m := [0.0, 0.0]
++		var r := [0.0, 0.0]
++		var q: Array = [null, null]
++		for side in range(2):
++			SimField.pointAt(S, xa if side == 0 else xb)
++			q[side] = [SimField.ox, SimField.oy, SimField.oz]
++			F.P.deepSea = false
++			WorldField.sample(F, q[side][0], q[side][1], q[side][2])
++			n[side] = F.oh
++			F.P.deepSea = deepOn
++			WorldField.sample(F, q[side][0], q[side][1], q[side][2])
++			m[side] = F.oh
++			r[side] = WorldField.applyRecords(S, q[side][0], q[side][1], q[side][2], m[side])
++		var steep := func(v: Array) -> bool:
++			return absf(float(v[1]) - float(v[0])) / SimConst.COL > 1.0
++		var who: String = ""
++		if steep.call(n):
++			if flat == null:
++				flat = _second(F)
++			WorldLand.K_P_MIX = 0.0
++			WorldLand.K_K_DEPTH = 0.0
++			flat.P.deepSea = false
++			var p := [0.0, 0.0]
++			for side in range(2):
++				WorldField.sample(flat, q[side][0], q[side][1], q[side][2])
++				p[side] = flat.oh
++			flat.P.deepSea = deepOn
++			WorldLand.K_P_MIX = mix
++			WorldLand.K_K_DEPTH = cut
++			if not steep.call(p):
++				who = "terraces and canyons"
++			elif hi > float(F.P.c.mountainAbove):
++				who = "mountains"
++			else:
++				who = "other land of the generator's"
++		elif steep.call(m):
++			who = "the deep sea's deepening"
++		elif steep.call(r):
++			var kinds: Array = []
++			for side in range(2):
++				for rec in WorldWaterRec.near(S, q[side][0], q[side][1], q[side][2]):
++					var nm: String = "a town's flat" if str(rec.k) in ["lot", "pad"] else "a " + str(rec.k)
++					if not kinds.has(nm):
++						kinds.append(nm)
++			kinds.sort()
++			who = "a record: " + (", ".join(kinds) if not kinds.is_empty() else "none found near")
++		else:
++			who = "the strip (marks, or the column's own reading)"
++		var tall: float = (hi - lo) / BH
++		var shore: bool = lo < 40.0 and hi > -40.0
++		var row: Array = made.get(who, [0, 0, 0, 0, 0.0, 0.0, 0.0])
++		row[0] += 1
++		row[1] += 1 if best >= tan(deg_to_rad(70.0)) else 0
++		row[2] += 1 if shore else 0
++		row[3] += 1 if tall >= 1.0 else 0
++		if tall > row[4]:
++			row[4] = tall
++		if rad_to_deg(atan(best)) > row[5]:
++			row[5] = rad_to_deg(atan(best))
++			row[6] = xa
++		made[who] = row
++	var all: int = 0
++	for who in made:
++		all += made[who][0]
++	print("  PROBE planet %d big, deep seas %s: %d steps over 45 degrees along the line (%d columns)" % [planet, "on" if deepOn else "off", all, nc])
++	var names: Array = made.keys()
++	names.sort()
++	for who in names:
++		var v: Array = made[who]
++		print("  PROBE   %s: %d steps, %d at 70 degrees or more, %d at a shore, %d of 1 bh or more, the tallest %.1f bh, the steepest %.0f degrees at x %.0f" % [who, v[0], v[1], v[2], v[3], v[4], v[5], v[6]])
++	SimCore.dispose(S)
++
++
++## Another field of F's planet, with its own nodes: F's is put by, a fresh one made, and F's put back.
++func _second(F):
++	var kept: Dictionary = WorldField._fields.duplicate()
++	WorldField.forget()
++	var G = WorldField.of(F.P)
++	WorldField.forget()
++	for key in kept:
++		WorldField._fields[key] = kept[key]
++	return G
