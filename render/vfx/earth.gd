@@ -298,7 +298,7 @@ func _ploughed_slide(S: SimState, e) -> bool:
 	return _ploughed(S, who)
 
 
-## A body sliding now that the plough's earth speaks for (plough.gd serves the first four slots only: a felled pack body flies past them): a smaller cloud at its
+## A body sliding now that the plough's earth speaks for (plough.gd serves the first four slots unless every_slot: a felled pack body flies past them): a smaller cloud at its
 ## touch and no backward spray.
 func _ploughing(S: SimState, i: int) -> bool:
 	return plough != null and VfxPlough.on() and i >= 0 and i < mini(plough.runs.size(), S.fighters.size()) and VfxPlough.ploughs(S.fighters[i]) and S.fighters[i].slide > 0.0

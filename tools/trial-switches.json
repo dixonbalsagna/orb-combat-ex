@@ -713,6 +713,16 @@
       "needs": ["pile_aimed_finish"]
     },
     {
+      "id": "pile_stick_height",
+      "what": "In Pile-On, an enemy you finish straight ahead comes down in view if they're low enough. If they're too high for that, they fly the way you point the stick, a little up or a little down. The same goes for one you send back past you, and for one a held hit breaks open.",
+      "owner": "Game Design (docs/design/the-throw-in-pile-on.md section 0); Encounter (docs/director/pending/stick-height)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "finish", "line", "stick", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_aimed_finish"]
+    },
+    {
       "id": "pile_body_hits",
       "what": "In Pile-On an enemy you send flying hits the others it meets. A fast one breaks them open and sends them flying too; a slower one knocks them back. It never hits your partner.",
       "owner": "Game Design (rulings 2026-12-19 section 9.7); Simulation (docs/architecture/body-hit-contact.md); Encounter (docs/director/pending/body-hits)",
@@ -969,6 +979,21 @@
       "needs": ["trench"]
     },
     {
+      "id": "slide_feet_earth",
+      "what": "Sliding bodies throw up earth: a rolling body kicks up clods, a torn patch and dust each time it strikes, a knock back on the feet gets a pile and slabs, beaten Pile-On enemies get them too, and a slide into water splashes.",
+      "owner": "VFX (docs/vfx/pending/slide-earth)",
+      "file": "data/vfx/plough.json",
+      "path": ["feet", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["plough_debris"],
+      "more": [
+        { "file": "data/vfx/plough.json", "path": ["every_slot"], "from": false, "to": true },
+        { "file": "data/vfx/plough.json", "path": ["roll", "enabled"], "from": false, "to": true },
+        { "file": "data/vfx/plough.json", "path": ["slide_in"], "from": false, "to": true }
+      ]
+    },
+    {
       "id": "trench_clods",
       "what": "Torn turf and clods lie along both lips of the trench a thrown body cuts.",
       "owner": "VFX (docs/vfx/pending/lip-clods)",
@@ -1048,6 +1073,15 @@
       "owner": "Animation (docs/animation/pending/slide-every-body/)",
       "file": "data/anim/slide.json",
       "path": ["all"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "hold_sooner",
+      "what": "two PCs on a quick line: when the other PC stutters, this one waits a moment sooner instead of playing on and redoing it, so its catch-up is shorter; in a long stutter the picture holds still about a twentieth of a second longer; on a slow internet line, as before",
+      "owner": "Netcode (docs/net/pending/hold-sooner/)",
+      "file": "data/net/lan.json",
+      "path": ["holdSooner", "enabled"],
       "from": false,
       "to": true
     }

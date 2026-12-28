@@ -308,6 +308,12 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			link = hostile
 		l.net = NetHost.new(link, st.S, k, key, NetDelay.device(1.0), l.pad)
 		l.adoptOffers = offerOn and k == 1
+		if opts.has("assists"):
+			var said = (opts.assists as Array)[k]   # what this PC's input hub would say for its player
+			l.assistsFn = func(_slot: int): return said
+		if opts.has("push"):
+			var way = (opts.push as Array)[k]
+			l.pushFn = func(_slot: int): return way
 		l.shareMatch(k == 0)
 		if opts.has("quietAgain") and k == 0:
 			l.sendAgain = false
@@ -322,6 +328,9 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 		var kk: int = k
 		l.net.configure = func(sess: NetSession) -> void:
 			l.setUp(sess)
+			if opts.has("struggle"):
+				for sf in l.gameHost.S.fighters:
+					sf.ki = 100.0   # enough for a signature each, on both PCs before the first tick
 			if not slots:
 				sess.slotOf = []
 			sess.followBodies = follow
@@ -369,6 +378,12 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			th.lan = l
 			th.throws = (opts["throws"] as Array)[k]
 			p = th
+		if opts.has("struggle"):
+			var sg := Struggler.new()
+			sg.lan = l
+			sg.fireAt = int(opts.struggle)
+			sg.second = k == 1
+			p = sg
 		p.slot = k
 		p.mute = tradeAt >= 0 and k == 1
 		players.append(p)
@@ -931,6 +946,119 @@ func _next(r: Dictionary, firstSeed: int = NetLan.SEED) -> Dictionary:
 		ground = ground and not (r.first[k] as Dictionary).is_empty() and w.get("g") == r.first[k].get("g") and w.get("t") == r.first[k].get("t") and w.get("n") == r.first[k].get("n")
 	return {"same": a.seed == firstSeed, "one": a.seed == b.seed, "who": who, "swapped": [a.swapped, b.swapped], "ground": ground,
 		"agrees": run and a.seed == b.seed and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched > 0 and sb.checksMatched > 0 and a.fighters() == b.fighters()}
+
+
+## Each PC's player's automatic helps (a Simple layout's auto burst and auto special), from their own PC whatever the host's set-up said for the two seats.
+func _helpRows() -> void:
+	var simple: Array = ["autoBurst", "specialAuto"]
+	var held: Dictionary = {"v2": [true, true], "assists": [["autoBurst"], []], "intro": false}   # the host PC's idea of both seats
+	var offered: Dictionary = {"seed": 4242, "setup": held}
+	var keepT: int = ticks
+	ticks = 600
+	var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": offered, "assists": [[], simple]})
+	ok(_helps(r, [[], simple]), "helps: the joiner's own are on their fighter on both PCs, and the host's are the host's own, whatever the offer said")
+	_close(r)
+	r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": offered, "assists": [null, simple]})
+	ok(_helps(r, [["autoBurst"], []]), "helps: with one PC saying none, both leave the set-up as it was")
+	_close(r)
+	var q := _choiceRun([["", ""], ["", ""]], -1, {"assists": [["specialAuto"], simple]})
+	ok(q.lans[0].rematches == 1 and q.lans[1].rematches == 1 and _helps(q, [["specialAuto"], simple]), "helps: and after Play again")
+	_close(q)
+	ticks = keepT
+
+
+## A beam answered by a beam, over the link, both with the right stick (the signature is the stick's beam): the host holds its beam to the top
+## and lets go, the joiner fires back in the window, and in the struggle the joiner presses X on each beat. With the joiner saying it pushes
+## with the buttons those presses count, on both PCs; the control, with nothing said, reads the stick, and they move nothing.
+class Struggler extends Player:
+	var lan: NetLan
+	var second: bool = false     # the joiner: it fires back, then presses X
+	var fireAt: int = 30         # the host: the tick it starts holding its beam
+	var hold: int = 0            # ... and how long it holds it
+	var answeredAt: int = -1     # the joiner: the tick its fire-back went
+	var lowest: float = 2.0      # the struggle's point as this PC last saw it, at its lowest: toward the second fighter
+	var start: float = -1.0      # ... and where it began
+	var way: String = ""         # how the director reads the second fighter's push here
+
+	func intent() -> SimIntent:
+		var i := SimIntent.new()
+		if lan.net == null or lan.net.session == null:
+			return i
+		var S: SimState = lan.gameHost.S
+		var f: int = lan.net.session.frame
+		var A = S.fighters[0]
+		var D = S.fighters[1]
+		if not second:
+			if f == fireAt:
+				hold = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(A) - 1]) + 2
+			var held: int = f - fireAt
+			if hold > 0 and held >= 0 and held <= hold:
+				i.rsStart = held == 0
+				i.rsHeld = held < hold
+				i.rsRelease = held == hold
+				i.rsAim = DirBeamSpace.sectorTo(S, A, D)
+				_toward(i, A, D)
+		elif answeredAt == f or (answeredAt < 0 and DirBeamPlay.windowOpen(S, D)):
+			answeredAt = f
+			i.rsStart = true
+			i.rsHeld = true
+			_toward(i, D, A)
+		if S.game.clash != null:
+			if start < 0.0:
+				start = float(S.game.clash.mid)
+			lowest = minf(lowest, float(S.game.clash.mid))
+			way = DirBeam.pushModeOf(S, D)
+			var rb = DirBeam._struggleBeat(S.dirS.ex) if second else null
+			if rb != null:
+				# the beat as the tick that reads this press will count it
+				var rel: int = int(round((S.dirS.ex.t - float(rb.args.bs.t0)) * DirData.TICKS_PER_SEC)) + 1 + lan.net.session.delay
+				var past: int = rel % int(DirBeam._bs().pulseTicks)
+				i.light = past == 0
+				i.lightHeld = past < 3
+		return i
+
+	func _toward(i: SimIntent, from, to) -> void:
+		i.rsMask = DirStick.RB
+		i.stanceMask = DirStick.RB
+		i.rsDir = SimStrikeRead.RIGHT if SimWrap.sdx(from.x, to.x) >= 0.0 else SimStrikeRead.LEFT
+
+
+func _struggleRow() -> void:
+	var keepT: int = ticks
+	ticks = 420
+	var duel: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false}}
+	for said in [["stick", "face"], [null, null]]:
+		var r := _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": duel, "push": said, "struggle": 30})
+		var with: bool = said[1] == "face"
+		var good: bool = true
+		for k in range(2):
+			var l: NetLan = r.lans[k]
+			var s: NetSession = l.net.session
+			var p: Struggler = r.players[k]
+			var moved: bool = p.start >= 0.0 and p.lowest < p.start - 0.01
+			good = good and s != null and s.desync.is_empty() and s.checksMatched > 0 and p.start >= 0.0 and p.way == ("face" if with else "stick") and moved == with
+			good = good and JSON.stringify(l.gameHost.setup_used.get("pushMode")) == (JSON.stringify(said) if with else "null")
+			print("  struggle, %s, PC %d: read as %s, the point from %.3f to %.3f at its lowest, set-up %s, checks %d" % ["buttons said" if with else "control", k, p.way, p.start, p.lowest, str(l.gameHost.setup_used.get("pushMode")), s.checksMatched if s != null else -1])
+		ok(good, "struggle: a joiner who pushes with the buttons can push, on both PCs" if with else "struggle, the control: with nothing said, the buttons move nothing")
+		_close(r)
+	ticks = keepT
+
+
+## Both PCs play, and check out, with want[slot]'s helps on each fighter and in the set-up their saved files hold.
+func _helps(r: Dictionary, want: Array) -> bool:
+	var good: bool = true
+	for k in range(2):
+		var l: NetLan = r.lans[k]
+		var s: NetSession = l.net.session
+		good = good and s != null and s.desync.is_empty() and s.checksMatched > 0 and JSON.stringify(l.gameHost.setup_used.get("assists")) == JSON.stringify(want)
+		for slot in range(2):
+			var bits: int = 0
+			for name in want[slot]:
+				bits |= 1 << SimAct.ASSISTS.find(name)
+			good = good and l.gameHost.S.fighters[slot].act.assist == bits
+		if not good:
+			print("  helps, PC %d: set-up %s, fighters %d and %d, checks %d" % [k, str(l.gameHost.setup_used.get("assists")), l.gameHost.S.fighters[0].act.assist, l.gameHost.S.fighters[1].act.assist, s.checksMatched if s != null else -1])
+	return good
 
 
 ## Play again with a fighter pick and the same start (Orb, 26 December; docs/design/the-rematch.md).
@@ -1938,7 +2066,7 @@ func _init() -> void:
 		ok(r.lans[0].viewMoves == 0 and r.lans[1].viewMoves == 0 and r.lans[0].ownLiveWrong == 0 and r.lans[1].ownLiveWrong == 0, "%s, 2v2 together, hitching: NetLan never found S moved between ticks, nor ended a tick off its standing player's fight (%d, %d; %d, %d)" % [pname, r.lans[0].viewMoves, r.lans[1].viewMoves, r.lans[0].ownLiveWrong, r.lans[1].ownLiveWrong])
 		ok(a.maxDepth <= NetLan.LAN_AHEAD + NetLan.SAVE_EVERY and b.maxDepth <= NetLan.LAN_AHEAD + NetLan.SAVE_EVERY, "%s, the second PC hitching: the deepest rollback stays within the LAN's lead and a save (%d, %d; at most %d)" % [pname, a.maxDepth, b.maxDepth, NetLan.LAN_AHEAD + NetLan.SAVE_EVERY])
 		ok(int(r.waitRun) <= NetLan.SYNC_MAX_WAIT, "%s, the second PC hitching: time sync waits at most %d frames in a row (%d)" % [pname, NetLan.SYNC_MAX_WAIT, r.waitRun])
-		ok(a.maxAhead == NetLan.LAN_AHEAD and a.saveEvery == NetLan.SAVE_EVERY and r.lans[0].net.sync.maxWait == NetLan.SYNC_MAX_WAIT and r.lans[0].net.sync.every == NetLan.SYNC_EVERY, "%s: the LAN's tuning is set (lead %d, saves every %d, waits %d every %d)" % [pname, a.maxAhead, a.saveEvery, r.lans[0].net.sync.maxWait, r.lans[0].net.sync.every])
+		ok(a.maxAhead == NetLan.aheadFor(float(r.lans[0].net.hs.mine.get("highMs", -1.0))) and a.saveEvery == NetLan.SAVE_EVERY and r.lans[0].net.sync.maxWait == NetLan.SYNC_MAX_WAIT and r.lans[0].net.sync.every == NetLan.SYNC_EVERY, "%s: the LAN's tuning is set (lead %d, saves every %d, waits %d every %d)" % [pname, a.maxAhead, a.saveEvery, r.lans[0].net.sync.maxWait, r.lans[0].net.sync.every])
 		print("  %-5s 2v2 together, the second PC stuck %d frames in all, paused %d: off its own fight %d and %d, deepest rollbacks %d and %d, longest wait %d, rollbacks %d and %d" % [pname, r.stalled, r.paused, r.ownLive[0], r.ownLive[1], a.maxDepth, b.maxDepth, r.waitRun, a.rollbacks, b.rollbacks])
 		_close(r)
 	var logPath: String = OS.get_user_data_dir().path_join("lan_check_log.txt")
@@ -2047,12 +2175,15 @@ func _init() -> void:
 	_discoveryRows()
 	_rematchRows()
 	_freshRows()
+	_helpRows()
+	_struggleRow()
 	_againRows()
 	_takenBackRows()
 	_duelRows()
 	_drawRows()
 	_pileOnRows()
 	_farRows()
+	_holdSoonerRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
@@ -2455,3 +2586,28 @@ func _pileOnControl() -> void:
 	NetBot.trial = false
 	NetBot.brawler = false
 	NetTrial.apply(false, true)
+
+
+## Holding sooner (data/net/lan.json holdSooner; NetLan.aheadFor): off, every line guesses NetLan.LAN_AHEAD ticks; on, a near line nearAhead and a far one
+## LAN_AHEAD, and with the second PC hitching (183 ms every 2 s) the checkpoints still match.
+func _holdSoonerRows() -> void:
+	var d: Dictionary = NetLan.holdSooner()
+	var near: int = int(d.get("nearAhead", -1))
+	var edge: float = float(d.get("nearRttMs", -1.0))
+	var far: int = NetLan.LAN_AHEAD
+	NetLan.holdForce = 0
+	ok(NetLan.aheadFor(1.0) == far, "hold sooner off: a near line guesses %d as ever (%d)" % [far, NetLan.aheadFor(1.0)])
+	NetLan.holdForce = 1
+	var got: Array = [NetLan.aheadFor(1.0), NetLan.aheadFor(edge), NetLan.aheadFor(edge + 1.0), NetLan.aheadFor(-1.0)]
+	ok(near >= 1 and near < far and got == [near, near, far, far], "hold sooner on: %d up to %.0f ms, %d past it or with nothing measured (%s)" % [near, edge, far, str(got)])
+	for row in [[0, "lan", far], [1, "lan", near], [1, "p40", near], [1, "p200", far]]:
+		NetLan.holdForce = row[0]
+		var r := _run(row[1], true, true, 0, false, true, true, -1, true, [], true, false, -1, 0, {"stallEvery": 120, "stallFor": 11})
+		var a: NetSession = r.lans[0].net.session
+		var b: NetSession = r.lans[1].net.session
+		var state: String = "on" if row[0] == 1 else "off"
+		ok(a.maxAhead == row[2] and b.maxAhead == row[2], "hold sooner %s, %s: both PCs may guess %d ticks (%d, %d)" % [state, row[1], row[2], a.maxAhead, b.maxAhead])
+		ok(a.desync.is_empty() and b.desync.is_empty() and a.checksMatched > 0 and a.maxDepth <= row[2] + NetLan.SAVE_EVERY and b.maxDepth <= row[2] + NetLan.SAVE_EVERY, "hold sooner %s, %s, hitching: checkpoints match (%d), deepest re-run %d and %d" % [state, row[1], a.checksMatched, a.maxDepth, b.maxDepth])
+		print("  hold sooner %s, %s: measured %.0f and %.0f ms, limit %d and %d, deepest %d and %d, ticks again %d, held at the limit %d" % [state, row[1], float(r.lans[0].net.hs.mine.get("highMs", -1.0)), float(r.lans[1].net.hs.mine.get("highMs", -1.0)), a.maxAhead, b.maxAhead, a.maxDepth, b.maxDepth, a.resimTicks, a.stalls])
+		_close(r)
+	NetLan.holdForce = -1

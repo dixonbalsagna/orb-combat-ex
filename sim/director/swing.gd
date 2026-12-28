@@ -1347,8 +1347,39 @@ static func _buildingTurn(S: SimState, A, bi: int, at: float = NAN) -> float:
 	return _turnFor(WorldPlanet.atan2f(q0 * N[0] + q1 * N[1] + q2 * N[2], q0 * T[0] + q1 * T[1] + q2 * T[2]) * 180.0 / SimMathx.PI, 1 if float(A.face) >= 0.0 else -1)
 
 
+## A finished body is sliding (DirFinish.sliding; horde.json finish.line.slide, off): the tip waits until it has stopped, turnTicks at most, one at a time.
+static func _slideWait(S: SimState, A, bi: int) -> bool:
+	if not DirFinish.slideOn() or not DirFinish.sliding(S):
+		return false
+	var K = DirHorde._keeper(S)
+	if DirHorde._tg(K, DirFinish.F_TURN) == 0:
+		DirHorde._ts(K, DirFinish.F_TURN, S.fighters.find(A) + 1 + 8 * (bi + 1))
+		DirHorde._ts(K, DirFinish.F_TURNT, S.tick + 1)
+		SimEvents.feed(S, "SWING tip", "a beaten enemy is sliding; it waits")
+	return true
+
+
+static func _slideWaited(S: SimState) -> void:
+	if not S.hordeOn or not DirFinish.slideOn():
+		return
+	var K = DirHorde._keeper(S)
+	var v: int = DirHorde._tg(K, DirFinish.F_TURN)
+	if v == 0:
+		return
+	var age: int = S.tick - (DirHorde._tg(K, DirFinish.F_TURNT) - 1)
+	if DirFinish.sliding(S) and age < int(DirFinish.cfg().line.slide.turnTicks):
+		return
+	DirHorde._ts(K, DirFinish.F_TURN, 0)
+	DirHorde._ts(K, DirFinish.F_TURNT, 0)
+	var A = S.fighters[(v & 7) - 1]
+	if tipOn() and on(S) and not A.out:
+		_tipGo(S, A, (v >> 3) - 1, true)
+
+
 ## A tip by its rules, now: toward building bi (from a building send, once its flight ended), or with bi -1 at the lens.
-static func _tipGo(S: SimState, A, bi: int) -> void:
+static func _tipGo(S: SimState, A, bi: int, waited: bool = false) -> void:
+	if not waited and _slideWait(S, A, bi):
+		return
 	if restRule(S) != "" or S.swing.active or S.swing.motion == "off" or S.beams.size() > 0:
 		return
 	if underOn() and _flyingByChoice(S) != null:
@@ -2001,6 +2032,7 @@ static func tick(S: SimState, dt: float) -> void:
 			SimSwing.rest(S, int(cfg().restOut))
 		elif ex != null and DirBrawl.isBrawl(ex) and sw.cause != "small" and sw.cause != "brawl" and float(sw.rate) > float(SimSwing.data().causes.brawl.peak):
 			SimSwing.ask(S, _walled({"deg": float(sw.left), "cause": "brawl"}, S, "brawl"))   # a swing the pair has caught up with comes down to a brawl's rate
+	_slideWaited(S)
 	_impacts(S)
 	_showTick(S)
 	_nudgeTick(S)

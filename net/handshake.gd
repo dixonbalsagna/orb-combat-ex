@@ -25,6 +25,9 @@ extends RefCounted
 ## The hello also carries `aura`, this PC's player's look (UI's UiAura, NP-02): a look on the friend's screen only. It is never compared,
 ## never in the match key or a hash, and the other side keeps it raw (`theirAura`) for NetLan to clean before anything reads it. A peer
 ## that doesn't know the key ignores it.
+## The hello also carries `assists`, the automatic helps this PC's player plays with (a Simple layout's auto burst and auto special), and `push`,
+## how that player pushes in a beam struggle. Unlike the look, both are part of the match: both PCs set both players' before the first tick
+## (NetLan.setUp), so the match key leaves the setup's `assists` and `pushMode` out.
 ## The hello also carries `c`, the commit this PC's build was made from (NetLan, from the build's stamp). Two different ones fail the
 ## handshake on the version card, before a joiner builds the host's match: the data hash can't see code, or a data file it doesn't fold.
 ## A PC with no stamp (a development tree, or an older build) is never refused for it, so it needs no new PROTO.
@@ -32,7 +35,7 @@ extends RefCounted
 ## the delay sizes the session's first inputs (NetSession._init fills `delay` ticks), so a peer that asks for millions would
 ## freeze this one (the audit's F-10). No chooser proposes more than NetDelay's maxDelay.
 
-const PROTO: int = 11   # 2: game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way. 9: the hello carries the world each PC built (NetWorld), and two different worlds refuse each other at the start. 10: the host's hello offers its match (seed, AI flags, setup) and a joiner builds its own from it (NetOffer), so a PC of 9, which can't, is refused 11: the input record loses escape (its bit 42 spare) and gains taunt, packed as special 4 to 6 (Controls' w14), and the state hash's intent list changes with it, so a build before and one after refuse each other at the hello instead of reporting false desyncs
+const PROTO: int = 12   # 12: each hello says its player's automatic helps (`assists`) and struggle push (`push`), set on both PCs before the first tick, and the match key no longer holds the setup's. 2:game packets may carry the AI's takeovers (rollback.md section 13). 3: the digest reads the AI's timers, the match key holds the data hash. 4: game packets may carry the second word (section 14), and the digest reads it. 5: the digest reads a field world's line, swing and store (section 15). 6 (GW1b): the digest reads the buildings' marks and floor damage, every fighter field SimHash reads and the director's per-fighter integers, so a GW1a build and a GW1b build, whose digests differ, refuse each other at the hello instead of reporting false desyncs. 7: the digest reads the beam stream's state (a beam with segments), so a build that reads it and one that doesn't refuse each other. 8: the digest reads the beam in space's fields (a trial beam), the same way. 9: the hello carries the world each PC built (NetWorld), and two different worlds refuse each other at the start. 10: the host's hello offers its match (seed, AI flags, setup) and a joiner builds its own from it (NetOffer), so a PC of 9, which can't, is refused 11: the input record loses escape (its bit 42 spare) and gains taunt, packed as special 4 to 6 (Controls' w14), and the state hash's intent list changes with it, so a build before and one after refuse each other at the hello instead of reporting false desyncs
 
 static var keyPlain: bool = false   # tests only: the match key leaves out the data hash (transport_check's negative control)
 static var capDelay: bool = true    # tests only: off for lan_check's negative control (a huge proposal is taken)
@@ -91,6 +94,10 @@ var _buildSentAt: float = -1.0
 var _buildFinal: bool = false  # built(): the 100 goes on the next step
 var aura = null                # this PC's player's look, sent in the hello (NetLan sets it: a Dictionary, cleaned); null: none sent
 var theirAura = null           # the other PC's, as its hello carried it: raw, never trusted (NetLan.peerAura cleans it); null: none came
+var assists = null             # the automatic helps this PC's player plays with, names (NetLan sets it before the first hello); null: not said
+var theirAssists = null        # the other PC's, raw, never trusted (NetLan.cleanAssists); null: none came
+var push = null                # "face" or "stick": how this PC's player pushes in a beam struggle (NetLan sets it); null: not said
+var theirPush = null           # the other PC's, raw (NetLan.cleanPush)
 
 
 func _init(matchKey_: String, device_: Dictionary, opts_: Dictionary = {}) -> void:
@@ -185,6 +192,10 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 				return
 			if pk.has("aura"):
 				theirAura = pk.get("aura")   # a look, kept raw: NetLan cleans it; nothing below compares it
+			if pk.has("assists"):
+				theirAssists = pk.get("assists")
+			if pk.has("push"):
+				theirPush = pk.get("push")
 			if adopt.is_valid() and not adopted:   # the host's match first: this PC builds its own from it, then compares as below
 				var o = pk.get("offer", null)
 				var bad: String = NetOffer.check(o)
@@ -272,6 +283,10 @@ func _hello() -> Dictionary:
 		h["offer"] = offer
 	if aura != null:
 		h["aura"] = aura
+	if assists != null:
+		h["assists"] = assists
+	if push != null:
+		h["push"] = push
 	h.merge(choice)
 	return h
 
@@ -280,5 +295,8 @@ func _hello() -> Dictionary:
 ## the data files and the computer's level the match runs at, so call this after newMatch: a setup with no aiLevel runs
 ## at the level the process last held (DirAI.levelOf), and a peer left on another level is refused here.
 static func keyOf(seed: int, ai: Dictionary, setup: Dictionary) -> String:
-	var key: String = "%d|%s|%s" % [seed, JSON.stringify(ai, "", true), JSON.stringify(setup, "", true)]
+	var held: Dictionary = setup.duplicate()
+	held.erase("assists")   # these two are each PC's own, said in the hello and set on both before the first tick (NetLan)
+	held.erase("pushMode")
+	var key: String = "%d|%s|%s" % [seed, JSON.stringify(ai, "", true), JSON.stringify(held, "", true)]
 	return key if keyPlain else key + "|" + SimReplay.dataHash(setup)

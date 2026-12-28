@@ -295,6 +295,12 @@ func _newLan() -> NetLan:
 			onState.call(s)
 	l.adoptFn = func(sd: int, ai: Dictionary, su: Dictionary) -> void:
 		_startReq = [sd, ai.duplicate(true), su.duplicate(true)]   # started on the next poll, outside the game's tick
+	l.assistsFn = func(slot: int) -> Variant:   # this PC's player's Simple layout helps, as the input hub reads the seat's device (SimInputHub.setup)
+		var hub = game.host.get("hub")
+		return hub.setup()["assists"][slot] if hub != null and slot >= 0 and slot < 2 else null
+	l.pushFn = func(slot: int) -> Variant:   # player one's choice (the one player on this PC), for the device their seat holds (SimInputHub.push_mode_of)
+		var hub = game.host.get("hub")
+		return hub.push_mode_of(0, str(hub.slot_device[slot])) if hub != null and hub.has_method("push_mode_of") and slot >= 0 and slot < 2 else null
 	l.buildingFn = func() -> bool: return not _startReq.is_empty() or _building
 	l.auraFn = func() -> Dictionary: return _myAura()
 	l.auraCleanFn = func(d) -> Dictionary: return UiAura.clean(d)   # whatever the friend sent, never trusted (NP-02)

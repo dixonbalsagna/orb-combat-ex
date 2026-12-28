@@ -52,6 +52,27 @@
     "tip_dim"
   ],
   "properties": {
+    "feet": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["enabled", "speed", "length_bh", "level", "off_bh", "half_bh", "kick", "slab_every_bh", "slab_bh", "slab_flat"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "speed": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2, "maxItems": 2},
+        "length_bh": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2, "maxItems": 2},
+        "level": {"type": "array", "items": {"type": "number", "minimum": 1, "maximum": 4}, "minItems": 2, "maxItems": 2},
+        "off_bh": {"type": "number", "minimum": 0, "maximum": 3},
+        "half_bh": {"type": "number", "exclusiveMinimum": 0, "maximum": 3},
+        "kick": {"type": "integer", "minimum": 0, "maximum": 40},
+        "slab_every_bh": {"type": "number", "exclusiveMinimum": 0},
+        "slab_bh": {"type": "array", "items": {"type": "number", "minimum": 0}, "minItems": 2, "maxItems": 2},
+        "slab_flat": {"type": "number", "exclusiveMinimum": 0, "maximum": 1}
+      }
+    },
+    "roll": {"type": "object", "additionalProperties": false, "required": ["enabled", "turn", "gap_ticks", "speed", "clods", "up_bh", "patch_bh", "patch_flat", "dust"], "properties": {"enabled": {"type": "boolean"}, "turn": {"type": "number", "minimum": 0.1, "maximum": 4}, "gap_ticks": {"type": "integer", "minimum": 1, "maximum": 120}, "speed": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 10000}, "minItems": 2, "maxItems": 2}, "clods": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 60}, "minItems": 2, "maxItems": 2}, "up_bh": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 3}, "minItems": 2, "maxItems": 2}, "patch_bh": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 2}, "minItems": 2, "maxItems": 2}, "patch_flat": {"type": "number", "minimum": 0.05, "maximum": 1}, "dust": {"type": "array", "items": {"type": "integer", "minimum": 0, "maximum": 8}, "minItems": 2, "maxItems": 2}}},
+    "every_slot": {"type": "boolean"},
+    "slide_in": {"type": "boolean"},
+    "pack_share": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
     "version": {"const": 1},
     "hands": {"type": "object", "additionalProperties": false, "required": ["enabled", "per_s", "size_bh", "back_bh", "up_bh", "air_s", "spread_bh", "apart_bh", "near_low", "near_short", "light", "linger_ticks", "near_ground"], "properties": {"enabled": {"type": "boolean"}, "per_s": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 300}, "minItems": 4, "maxItems": 4}, "size_bh": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 2, "maxItems": 2}, "back_bh": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 4}, "minItems": 2, "maxItems": 2}, "up_bh": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 2, "maxItems": 2}, "air_s": {"type": "array", "items": {"type": "number", "minimum": 0, "maximum": 1}, "minItems": 2, "maxItems": 2}, "spread_bh": {"type": "number", "minimum": 0, "maximum": 1}, "apart_bh": {"type": "number", "minimum": 0, "maximum": 2}, "light": {"type": "number", "minimum": 0, "maximum": 1}, "near_low": {"type": "number", "minimum": 0, "maximum": 1}, "near_short": {"type": "number", "minimum": 0, "maximum": 1}, "linger_ticks": {"type": "integer", "minimum": 1, "maximum": 120}, "near_ground": {"type": "number", "minimum": 0, "maximum": 75}}},
     "settle_ticks": {"type": "array", "items": {"type": "integer", "minimum": 1, "maximum": 600}, "minItems": 3, "maxItems": 3},

@@ -201,6 +201,7 @@
         "^_": true
       }
     },
+    "slide_in": {"type": "object", "description": "The splash where a sliding body runs into water.", "required": ["above"], "properties": {"above": {"type": "number", "minimum": 0, "maximum": 1000}}, "additionalProperties": false},
     "wake": {
       "type": "object",
       "description": "The wake of a fighter flying low over the water.",

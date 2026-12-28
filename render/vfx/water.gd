@@ -12,6 +12,7 @@ const DEFAULTS: Dictionary = {
 	"plunge": {"height_per_speed": 0.25, "height_min": 300.0, "height_max": 3500.0, "streaks_base": 22, "streaks_per_scale": 18, "cone_deg": 26.0, "column_puffs_base": 6, "column_puffs_per_scale": 5, "rebound_delay": 0.28, "rebound_share": 0.45},
 	"beam": {"throw_chance": 0.3, "throws_per_tick": 4, "streaks_per_throw": 4, "power_gain": 0.35, "puff_every": 2, "forward_deg_min": 20.0, "forward_deg_max": 60.0},
 	"wake": {"min_speed": 2200.0, "max_height": 160.0, "streaks_per_tick": 2, "puff_every": 4},
+	"slide_in": {"above": 150.0},      # the splash where a sliding body runs into water (switch: plough.json slide_in): how high over the surface it may be
 	"caps": {"spray_alive": 260, "per_tick": 60},
 	"fill": {"lip_every": 2, "lip_streaks": 2, "lip_foam_min": 50.0, "lip_foam_max": 110.0, "start_streaks": 4, "rim_streaks": 8, "rim_foams": 3, "rim_reach": 70.0, "bore_streaks": 12, "bore_foams": 4, "seep_foams": 4, "max_fronts": 4},
 	"wave": {"streaks_per_pulse": 3, "foam_per_pulse": 1, "rim_streaks": 10, "rim_foams": 3, "max_waves": 3},
@@ -69,6 +70,8 @@ var beam_hits: int = 0
 var wakes: int = 0
 var _tick_n: int = 0             # spray spawned this tick (budget caps.per_tick)
 var _wake_t: int = 0
+var _in: Dictionary = {}            # slot -> [launched and sliding on the last tick, over water then]
+var slide_ins: int = 0
 var _beam_tick: int = -1
 var _beam_n: int = 0
 var _beam_throws: int = 0
@@ -99,6 +102,8 @@ func reset() -> void:
 	plunges = 0
 	slaps = 0
 	_spd.clear()
+	_in.clear()
+	slide_ins = 0
 	beam_hits = 0
 	wakes = 0
 	_tick_n = 0
@@ -123,6 +128,27 @@ func reset() -> void:
 ## Called once per tick before the events: the spawn budget starts again.
 func begin_tick() -> void:
 	_tick_n = 0
+
+
+## A body sliding along the ground that runs into water splashes where it goes in. The match slows it nowhere yet: this is the picture only. None where the
+## match's own splash or skim is on that spot this tick.
+func slide_in(S: SimState, events: Array) -> void:
+	if not VfxPlough.slide_in_on():
+		return
+	for i in range(S.fighters.size()):
+		var f = S.fighters[i]
+		var was: Array = _in.get(i, [false, false])
+		var surf: float = WorldWater.surfaceAt(S, f.x)
+		var wet: bool = surf != WorldWater.DRY
+		_in[i] = [f.state == "launched" and f.slide > 0.0, wet]
+		if not (was[0] and wet and not was[1] and f.state == "launched" and f.y - surf < p("slide_in", "above")):
+			continue
+		if events.any(func(e): return (e.type == "splash" or e.type == "skim") and absf(SimWrap.sdx(float(e.x), f.x)) < 400.0):
+			continue
+		slide_ins += 1
+		debris.z_shift = f.z
+		skim(S, f.x, surf, maxf(float(f.slide), absf(f.vx)), 1)
+		debris.z_shift = 0.0
 
 
 ## Size of an effect from speed and the power tier: 1 at the reference speed and tier 1.

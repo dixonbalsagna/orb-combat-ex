@@ -82,6 +82,11 @@ var tilts: Array = [0.0, 0.0, 0.0, 0.0]        # the last standing block's tilt 
 var highs: Array = [0.0, 0.0, 0.0, 0.0]        # the last piece's height, units
 var rows: Array = [0, 0, 0, 0]                 # how many have stood in a row
 var closed: Array = [false, false, false, false]   # the last one stood by the tier, short of the stop
+var _own: Array = []                            # the body being stepped has a trench size of its own (own_size), else []
+var _own_k: float = 1.0                         # ... and its slabs are this much larger for it
+static var sized_over: Callable = Callable()    # the tests: (S, f) -> [half width, depth, force] in World's place
+static var _sized = null                        # World's contact rules, when they have a size of a slide's own to give
+static var _sized_looked: bool = false
 var look_over: String = ""                     # the tests: this ground class for every step
 var field = null                               # the drawing pane's tile ground (RenderTileField), read only, for its colours
 var tick: int = 0
@@ -102,6 +107,15 @@ func reset(seed: int) -> void:
 	seed_ = seed
 	pieces = []
 	tracks = [null, null, null, null]
+	dirs = [1.0, 1.0, 1.0, 1.0]
+	lasts = [0.0, 0.0, 0.0, 0.0]
+	first_v = [1.0, 1.0, 1.0, 1.0]
+	tilts = [0.0, 0.0, 0.0, 0.0]
+	highs = [0.0, 0.0, 0.0, 0.0]
+	rows = [0, 0, 0, 0]
+	closed = [false, false, false, false]
+	_own = []
+	_own_k = 1.0
 	made = 0
 	pin = VfxPin.new()
 	tick = 0
@@ -183,6 +197,42 @@ func _drop_undercut(S: SimState) -> void:
 		if over_cut(S, pieces[_look], pieces[_look].half):
 			pieces.remove_at(_look)
 			crumbled += 1
+
+
+## A pack body: one of the horde's weak fighters, not a player's.
+static func is_pack(f) -> bool:
+	return f.hd != null and f.hd.kind != 0
+
+
+## World's size for a slide that carries its own (Pile-On's forward finisher: it slides slowly and digs by tier and charge): [half width, depth, force], or []
+## for an ordinary slide, which keeps the size worked out from its speed. Read with the earth in every slot (data/vfx/plough.json every_slot); asked for by
+## name, so this runs without World's change.
+static func own_size(S: SimState, f) -> Array:
+	if not VfxPlough.every_slot():
+		return []
+	var r = null
+	if sized_over.is_valid():
+		r = sized_over.call(S, f)
+	else:
+		if not _sized_looked:
+			_sized_looked = true
+			var sc = load("res://sim/world/contact.gd")
+			if sc != null:
+				for m in sc.get_script_method_list():
+					if String(m.name) == "sizedTrench":
+						_sized = sc
+						break
+		if _sized != null:
+			r = _sized.call("sizedTrench", S, f, f.get("launchBy"), String(WorldContact.lookAt(S, f.x)))
+	if (r is Array or r is PackedFloat64Array or r is PackedFloat32Array) and r.size() >= 2:
+		return Array(r)
+	return []
+
+
+## Half the width of the trench a body is digging: its own when it has one, else the speed's.
+static func width_of(S: SimState, f, cls: String) -> float:
+	var own: Array = own_size(S, f)
+	return float(own[0]) if not own.is_empty() else half_width(f, cls)
 
 
 ## Half the width of the trench under a skidding body now, units: the ground's own number, so the slabs stand on its edge and come in as
@@ -274,6 +324,7 @@ func step(S: SimState) -> void:
 	_drop_undercut(S)
 	if _places_of != S.buildings.size():
 		_bucket_places(S)      # the houses by where they stand, made before any slab asks: a few ms, not to be spent in the frame a trench starts
+	_grow(VfxPlough.slots(S))
 	for i in range(mini(tracks.size(), S.fighters.size())):
 		var f = S.fighters[i]
 		# on the ground and skidding: not in the air, not on its feet (two lines, never a trench), not yet rolling (a thin furrow)
@@ -294,16 +345,23 @@ func step(S: SimState) -> void:
 			dirs[i] = signf(f.vx) if absf(f.vx) > 1.0 else (signf(way) if absf(way) > 1.0 else 1.0)
 		lasts[i] = f.slideD
 		for st: VfxSkidSteps.Step in tr.advance(f.slideD, dirs[i], absf(f.vx), tick, cls):
+			_own = own_size(S, f)
+			_own_k = 1.0
 			# biggest near the touch, dying away to the speed he starts to roll at (World's own number)
 			var left: float = (f.slide - WorldContact.K_SK2TU) / maxf(1.0, first_v[i] - WorldContact.K_SK2TU)
+			if not _own.is_empty():      # a sized send has no roll: it slides to its stop, and its slabs are as large as its trench is wide
+				left = f.slide / maxf(1.0, first_v[i])
+				_own_k = clampf(float(_own[0]) / maxf(half_width(f, cls), 1.0), 1.0, float(VfxSkidSteps.cfg()["own_max"]))
 			_raise(S, st, f, dirs[i], cls, i, clampf(left, 0.0, 1.0))
+	if VfxPlough.every_slot():
+		pieces = VfxPlough.nearest(pieces, CAP, S, &"x")
 
 
 ## What one step brings up. share: how much of the skid's speed is left above a roll, 1 at the touch.
 func _raise(S: SimState, st: VfxSkidSteps.Step, f, dir: float, cls: String, slot: int, share: float) -> void:
 	var rng := SimRng.new(SimRng.deriveSeed(seed_ + st.k * 977 + slot * 131071 + int(st.x), "vfx.skid"))
 	var bh: float = VfxSkidSteps.BH
-	var half: float = maxf(half_width(f, cls), bh)          # never on the fighters' own line
+	var half: float = maxf(float(_own[0]) if not _own.is_empty() else half_width(f, cls), bh)          # never on the fighters' own line
 	# It comes up just behind the body, on the tick of its thud. The list allows one step in 6 ticks, so at speed a step's own point falls 3 to 5
 	# body heights behind, which the following camera does not show.
 	var here: float = SimWrap.wrap(f.x - dir * bh * 0.5)
@@ -356,7 +414,7 @@ func _stand(S: SimState, st: VfxSkidSteps.Step, here: float, f, dir: float, cls:
 	var rise_of: float = sin(a) + THICK * TOP_SHOW * cos(a)      # a slab's height for each unit of its length
 	var high: float = bh * lerpf(HIGH_SLOW_BH, HIGH_FAST_BH, fast) * (1.0 if last_high <= 0.0 else rng.range_(0.75, 1.0))
 	var long_: float = bh * lerpf(SHORT_BH, LONG_MAX, fast)
-	var thickest: float = depth_at(f, cls)
+	var thickest: float = float(_own[1]) if not _own.is_empty() else depth_at(f, cls)
 	if close:
 		high = bh * float((cfg["near_high_bh"] as Array)[tier - 1]) * rng.range_(0.92, 1.0)
 	if sod:
@@ -539,10 +597,42 @@ static func pal_of(id: int) -> Dictionary:
 	return _pals[id]
 
 
+## A sized send's piece, made larger by its share: the near edge and the end just behind the body stay where they were, and it is never thicker than its
+## own trench is deep.
+func _enlarge(p: Piece) -> void:
+	var k: float = _own_k
+	p.x = SimWrap.wrap(p.x - p.dir * p.w * (k - 1.0))
+	p.z -= p.d * (k - 1.0) * 0.5
+	p.w *= k
+	p.d *= k
+	p.t = minf(p.t * k, maxf(p.t, float(_own[1])))
+	p.tuft *= k
+	for j in range(p.top.size()):
+		p.top[j] *= k
+	for bit: Array in p.bits:
+		bit[0] *= k
+		bit[1] *= k
+
+
 func _add(p: Piece) -> void:
+	if _own_k > 1.0:
+		_enlarge(p)
 	pieces.append(p)
-	while pieces.size() > CAP:
+	while not VfxPlough.every_slot() and pieces.size() > CAP:      # with every slot served the step trims, by nearness
 		pieces.pop_front()
+
+
+## The per-slot lists, long enough for n fighters.
+func _grow(n: int) -> void:
+	while tracks.size() < n:
+		tracks.append(null)
+		dirs.append(1.0)
+		lasts.append(0.0)
+		first_v.append(1.0)
+		tilts.append(0.0)
+		highs.append(0.0)
+		rows.append(0)
+		closed.append(false)
 
 
 ## How far a skidding body still has to go, units: World's braking law, on the average slope of the ground ahead (on flat ground alone it

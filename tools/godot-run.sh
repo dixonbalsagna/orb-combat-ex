@@ -127,6 +127,11 @@ place() {
 put_templates() {
   src="$(templates)" || return 1
   if [ "$win" = 1 ]; then dst="$data/appdata/Godot/export_templates"; else dst="$data/xdg/godot/export_templates"; fi
+  # A hard link cannot cross drives (2026-12-27: with the data on another drive, every run tried about a hundred links that could not be made). Only an export needs the files, and it copies them.
+  if [ "$win" = 1 ] && [ "${1:-}" != copy ]; then
+    local from to; from="$(cygpath -m "$src")"; to="$(cygpath -m "$dst")"
+    [ "$(lower "${from:0:2}")" = "$(lower "${to:0:2}")" ] || return 0
+  fi
   for v in "$src"/*/; do
     v="${v%/}"; [ -d "$v" ] || continue; mkdir -p "$dst/${v##*/}"
     for f in "$v"/*; do
@@ -146,6 +151,7 @@ drop() {
     if [ -n "$sid" ]; then
       [ "$data" = "$tmp/orb-run-data/$sid" ] || set -- "$@" "$tmp/orb-run-data/$sid"
       for d in "$tmp"/claude/*/"$sid"; do [ -d "$d" ] && set -- "$@" "$d"; done
+      d="${ORB_WORK_ROOT:-E:/OrbCombat-dev/work}/${sid%%-*}"; [ -d "$d" ] && set -- "$@" "$d"   # the session's folder on the second drive (2026-12-27)
     fi
   fi
   for d in "$@"; do
@@ -160,7 +166,7 @@ drop() {
       case "$rc" in "$c"*) refuse "--drop: $d holds a real data folder" ;; esac
     done
     # not a folder that holds several sessions' run data
-    for r in "$tmp/orb-run-data" "$tmp/claude"; do
+    for r in "$tmp/orb-run-data" "$tmp/claude" "${ORB_WORK_ROOT:-E:/OrbCombat-dev/work}"; do
       rc="$(canon "$r")" || continue
       case "$rc" in "$c"*) refuse "--drop: $d holds other sessions' folders too" ;; esac
     done
@@ -237,6 +243,16 @@ fi
 if [ "$exporting" = 1 ]; then put_templates copy || refuse "no export templates found (ORB_TEMPLATES, $real_roaming/Godot/export_templates, $real_xdg/godot/export_templates, or the OS's own folder)"
 elif [ -z "$fresh" ] || [ "$fresh" = 0 ]; then put_templates || true; fi   # a kept folder: links only; a fresh one-run folder gets none
 
+# Whole copies of the repo piled up once to hundreds (2026-12-27): a session holding too many is told at each of its runs. It never stops a run and never makes one wait: what is said is the note of
+# the last count, and a new count starts behind the run when the note is over ten minutes old (a count took 6 to 60 s on a busy drive with a full scratchpad).
+if [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] && [ -z "${ORB_TURNSTILE_HELD:-}" ] && [ -n "${CLAUDE_CODE_SESSION_ID:-}" ] && command -v node > /dev/null 2>&1 && [ -f "${turnstile%/*}/scratch-clean.mjs" ]; then
+  note="$tdir/copies-${CLAUDE_CODE_SESSION_ID%%-*}.txt"
+  [ -s "$note" ] && cat "$note" >&2
+  if [ -z "$(find "$note" -mmin -10 2> /dev/null)" ] && mkdir -p "$tdir" 2> /dev/null && touch "$note" 2> /dev/null; then   # touched first: one count at a time, not one for every run
+    node "$(native "${turnstile%/*}/scratch-clean.mjs")" --copies --note "$(native "$note")" < /dev/null > /dev/null 2>&1 &
+  fi
+fi
+
 # Does this run wait its turn? A Godot run (the engine or a built program) on a person's PC; not CI, not a run started by a run that already holds a place (it would wait for itself), not a stand-in engine.
 queue=0
 if [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] && [ "${ORB_TURNSTILE:-}" != 0 ] && [ -z "${ORB_TURNSTILE_HELD:-}" ] && [ -f "$turnstile" ]; then
@@ -299,7 +315,7 @@ crash_note() {   # crash_note <rc> <seconds> <engine> <args...>
 
 # A --script run is guarded (see the top): the engine is a child, its output passes through, and a log line that shows a script did not compile, or the time limit, stops it.
 guarded_run() {
-  local lim="$1" watch="$2" g epid wpid fo fe rc hit i awkprog t0=$SECONDS
+  local lim="$1" watch="$2" g epid wpid fo fe rc hit i awkprog t0=$SECONDS still="${ORB_IMPORT_STILL:-300}"
   shift 2
   g="$data/.guard-$$-$RANDOM"
   : > "$g.pid"
@@ -333,10 +349,17 @@ guarded_run() {
   epid=$!
   echo "$epid" > "$g.pid"
   (  # the clock, and the second stop for an engine that ignores the first
-    start=$SECONDS; hs=0
+    start=$SECONDS; hs=0; looked=$SECONDS
     while kill -0 "$epid" 2>/dev/null; do
       sleep 1
       if [ -e "$g.hit" ]; then hs=$((hs + 1)); [ "$hs" -ge 5 ] && kill -KILL "$epid" 2>/dev/null; fi
+      # an import that has done its work and does not exit (2026-12-27: seen twice, 19 minutes idle): its uid cache was written by this run and nothing in .godot has changed for $still seconds
+      if [ -n "$imported" ] && [ $((SECONDS - looked)) -ge "$(( still < 30 ? 1 : 30 ))" ]; then
+        looked=$SECONDS
+        if [ "$imported/uid_cache.bin" -nt "$g.pid" ] && [ -z "$(find "$imported" -type f -newermt "$still seconds ago" -print -quit 2>/dev/null)" ]; then
+          : > "$g.still"; tree_of "$epid" > "$g.tree"; kill -TERM $(cat "$g.tree") 2>/dev/null; sleep 8; kill -KILL $(cat "$g.tree") 2>/dev/null; break
+        fi
+      fi
       if [ "$lim" -gt 0 ] && [ $((SECONDS - start)) -ge "$lim" ]; then
         : > "$g.timeout"; tree_of "$epid" > "$g.tree"; kill -TERM $(cat "$g.tree") 2>/dev/null; sleep 8; kill -KILL $(cat "$g.tree") 2>/dev/null; break
       fi
@@ -355,13 +378,16 @@ guarded_run() {
   if [ -n "$hit" ]; then
     echo "godot-run: STOPPED: the log shows a script that did not compile ($hit); the engine was stopped, as it would otherwise run the main scene and never exit (ORB_RUN_LOGWATCH=0 turns this off)" >&2
     rc=3
+  elif [ -e "$g.still" ]; then
+    echo "godot-run: the import finished its work and did not exit (nothing in .godot changed for $still s after its uid cache was written); the engine was stopped, and this is counted as done" >&2
+    rc=0
   elif [ -e "$g.timeout" ]; then
     echo "godot-run: STOPPED: the time limit of $lim s was reached (--time-limit N or ORB_RUN_TIMEOUT=N changes it, 0 turns it off)" >&2
     rc=124
   else
     crash_note "$rc" "$((SECONDS - t0))" "$@"
   fi
-  rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.tree" "${g:?}.o" "${g:?}.e"
+  rm -f -- "${g:?}.pid" "${g:?}.hit" "${g:?}.timeout" "${g:?}.still" "${g:?}.tree" "${g:?}.o" "${g:?}.e"
   exit "$rc"
 }
 # the limit in whole seconds (0: none) into LIM; a word or a negative is refused before anything runs (set, not echoed: a refuse inside $( ) would only end the substitution)
@@ -379,12 +405,25 @@ take_place() {
   export ORB_TURNSTILE_HELD=1
 }
 
+imported=""
 if [ "$scripted" = 1 ] && [ "$exporting" = 0 ] && [ -z "$program" ]; then
   limit_secs "${limit:-${ORB_RUN_TIMEOUT:-7200}}"
   take_place
   guarded_run "$LIM" "${ORB_RUN_LOGWATCH:-1}" "$exe" "$@"
 fi
-# any other run (a scene run, an import, an export, --program) keeps a limit that was asked for: the clock only, no log watch (2026-12-21)
+# An import on a person's PC is watched for the hang above (with any limit asked for); where the project is comes from --path, else here. ORB_IMPORT_STILL=0 turns it off.
+imported=""
+if [ -z "${CI:-}${GITHUB_ACTIONS:-}" ] && [ -z "$program" ] && [ "${ORB_IMPORT_STILL:-300}" != 0 ]; then
+  p="."; prev=""; isimport=0
+  for a in "$@"; do [ "$a" = -- ] && break; [ "$a" = --import ] && isimport=1; [ "$prev" = --path ] && p="$a"; prev="$a"; done
+  if [ "$isimport" = 1 ]; then
+    imported="$(posix "$p")/.godot"
+    limit_secs "${limit:-${ORB_RUN_TIMEOUT:-0}}"
+    take_place
+    guarded_run "$LIM" 0 "$exe" "$@"
+  fi
+fi
+# any other run (a scene run, an export, --program) keeps a limit that was asked for: the clock only, no log watch (2026-12-21)
 if [ -n "${limit:-${ORB_RUN_TIMEOUT:-}}" ]; then
   limit_secs "${limit:-${ORB_RUN_TIMEOUT:-}}"
   [ "$LIM" -gt 0 ] && { take_place; guarded_run "$LIM" 0 "$exe" "$@"; }

@@ -19,7 +19,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
-const NOT_SIM: Array = ["near_ground", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "slide_every_body", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound"]   # an aura look, a Settings row,
+const NOT_SIM: Array = ["slide_feet_earth", "near_ground", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "slide_every_body", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound"]   # an aura look, a Settings row,
                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
@@ -48,7 +48,7 @@ const NOT_SIM: Array = ["near_ground", "line_water", "pad_page", "rematch_card",
                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
-const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
@@ -62,7 +62,7 @@ const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_f
                          # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
                          # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
 # The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json, read only in a horde match. pileKey below.
-const PILE_KEYS: Dictionary = {"pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"]}
+const PILE_KEYS: Dictionary = {"pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"]}
 const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
 const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
                          # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
@@ -116,8 +116,7 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 			"hands_off":
 				DirHands.setForce(v)   # hands off a skidding body that holds LT (data/director/interrupts.json handsOff; Encounter's DirHands): duels, co-op's fights and the computer; Pile-On is left out of it (DirHands.on)
 			"charge_last_step":
-				var cc: Dictionary = DirBrawl.cfg().chargeClose
-				cc["lastStep"] = _held(id, on, bool(cc.get("lastStep", false)))   # a charge let go whose last step falls short takes one more tick (data/director/interrupts.json brawl.chargeClose.lastStep; Encounter's DirBrawl): duels and Pile-On alike
+				_interruptKey(id, ["brawl", "chargeClose"], "lastStep", on)   # a charge let go whose last step falls short takes one more tick (data/director/interrupts.json brawl.chargeClose.lastStep; Encounter's DirBrawl): duels and Pile-On alike
 			"plain_fight":
 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
 			"crater_cut_only":
@@ -135,6 +134,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 			"ballistic_shots":
 				SimShots.ballistic()   # the data first, so a later load can't put the switch back
 				SimShots.ballisticOverride = v
+			"hold_sooner":
+				NetLan.holdForce = v   # each PC guesses less far on a near line (data/net/lan.json holdSooner; NetLan.aheadFor): no sim state, so the checks' pairs both take it
 			_:
 				if PER_MATCH.has(id):
 					if SETUP.get(PER_MATCH[id]) != true:
@@ -160,8 +161,7 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 ## (data/fight/horde.json rest.swing.enabled; read only by DirSwing.atRest, from DirHorde.tick's rest) has the swing's own tool force, as landmark_swing. The rear third is rearThird.
 static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
 	if id == "kept_target":
-		var tc: Dictionary = DirInterrupt.data().get("target", {})
-		tc["enabled"] = _held(id, on, bool(tc.get("enabled", false)))
+		_interruptKey(id, ["target"], "enabled", on)
 	elif id == "roof_send":
 		WorldBrunt.setRoof(_held(id, on, WorldBrunt.roofOn()))
 	elif id == "pack_landing":
@@ -427,6 +427,23 @@ static func _held(id: String, on: bool, now: bool) -> bool:
 	var v: bool = bool(_was.get(id, now))
 	_was.erase(id)
 	return v
+
+
+## A key of data/director/interrupts.json (`at` names its block) on, or back to the file's. DirInterrupt.data() is the file, or while grab and charge
+## is on a copy of it with grabCharge.set merged in, made once: a key written to whichever was in play stays in the other, and a second on would take it
+## for the file's. So the file's data is read and written, and the copy too.
+static func _interruptKey(id: String, at: Array, key: String, on: bool) -> void:
+	DirInterrupt.data()
+	var file: Dictionary = DirInterrupt._data
+	for k in at:
+		file = file[k]
+	var v: bool = _held(id, on, bool(file.get(key, false)))
+	file[key] = v
+	if DirInterrupt._dataOn != null:
+		var copy: Dictionary = DirInterrupt._dataOn
+		for k in at:
+			copy = copy[k]
+		copy[key] = v
 
 
 ## What is on, for the check's log.

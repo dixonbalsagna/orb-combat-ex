@@ -42,6 +42,9 @@ const LAN_AHEAD: int = 8         # ticks a PC may run past what the other has co
 const SYNC_MAX_WAIT: int = 2     # time sync's most frames in one wait (NetTimeSync.maxWait is 8): catching up is a skipped tick or two, not a hold
 const SYNC_EVERY: int = 10       # ... and how often it may decide (30)
 const SAVE_EVERY: int = 2        # a snapshot every second predicted tick (NetSession.saveEvery is 1): a re-run tick is its step and half a save
+const HOLD_PATH: String = "res://data/net/lan.json"   # holdSooner: a lower LAN_AHEAD on a near line (aheadFor)
+static var holdForce: int = -1   # the trial setup and checks only: holdSooner 1 on, 0 off, -1 the data's
+static var _hold = null          # the data's holdSooner block, once read
 const PARTNER_AT: float = 1.8    # his fight's KO clock when the camera's KO close-up has played (CamParams.WRECK_AT; the clock runs slowed through the KO's slow motion)...
 const PARTNER_TICKS: int = 2     # ... and a PC whose player is out shows his partner's fight this many sim ticks after the tick it first reads that (Camera). The kit sets partnerAt from CamParams
 const DROP_MS: float = 8000.0    # nothing from the other PC this long: it's gone (a paused one keeps sending; its worst hitch is a fraction of a second)
@@ -97,6 +100,8 @@ var buildingFn: Callable        # () -> bool: the game is still building the mat
 var openFn: Callable            # (host: bool, addr: String) -> NetTransport, null if it can't open: a check's in-memory link (lan_cards_check); none: ENet on the port
 var mayPlayFn: Callable         # () -> bool: this PC shows the match with Reduce flashing on and locked (Legal RL-362; the game's, through NetLanLink).
                                 # While false no match starts: the handshake holds (NetHandshake.blocked). None: no gate (the checks' other rows)
+var assistsFn: Callable         # (hub slot) -> Variant: the automatic helps this PC's player plays with, names (a Simple layout's auto burst and auto special), or null when it can't say (NetLanLink)
+var pushFn: Callable            # (hub slot) -> Variant: how this PC's player pushes in a beam struggle, "face" or "stick", or null when it can't say (NetLanLink)
 static var rfBlind: bool = false   # tests only: the gate ignored (lan_check's control: a PC with Reduce flashing off must then start)
 var _adoptPending: bool = false # the host's match is being built here (UI's join_building)
 const LOST: String = "the link to the other PC was lost before the match began"   # the title's "Couldn't start: ..." (no code, no address: RL-338)
@@ -401,6 +406,7 @@ func moments() -> Array:
 ## What the session needs from here, set as it starts.
 func setUp(sess: NetSession) -> void:
 	sess.keepFn = NetMoments.keep   # each tick's moments, as the tick finally ran (moments)
+	_setSettings()   # before the first tick, and before anything is saved
 	if quietBefore:
 		net.remotePaused = false   # (NetHost starts the session, then calls this) a pause heard before this match began was the other PC's card, or the last match on this link
 	sess.presentOut = keepOut
@@ -414,13 +420,33 @@ func setUp(sess: NetSession) -> void:
 		net.bot = NetAiDriver.new(local, seed, sess)   # Tools' capture: this side's fighter is the game's AI, sent as presses
 
 
-## The LAN's session and time sync (LAN_AHEAD, SAVE_EVERY, SYNC_MAX_WAIT, SYNC_EVERY): neither changes what the sim does, only when a PC waits and what a rollback costs.
+## The LAN's session and time sync (LAN_AHEAD or aheadFor's lower one, SAVE_EVERY, SYNC_MAX_WAIT, SYNC_EVERY): neither changes what the sim does, only when a PC waits and what a rollback costs.
 static func tune(sess: NetSession, host: NetHost) -> void:
-	sess.maxAhead = LAN_AHEAD
+	sess.maxAhead = aheadFor(float(host.hs.mine.get("highMs", -1.0)) if host != null else -1.0)
 	sess.saveEvery = SAVE_EVERY
 	if host != null:
 		host.sync.maxWait = SYNC_MAX_WAIT
 		host.sync.every = SYNC_EVERY
+
+
+## The ticks a PC may run past what the other has confirmed, for the round trip it measured at connect (ms: the high one the input
+## wait is chosen from, NetDelay's highMs; below 0: none measured). LAN_AHEAD, or with data/net/lan.json holdSooner on, nearAhead on
+## a line of nearRttMs or less: a hitch on the other PC then costs a short hold in place of a long re-run. Each PC's own: no sim
+## state, not in the match key.
+static func aheadFor(highMs: float) -> int:
+	var d: Dictionary = holdSooner()
+	var on: bool = d.get("enabled", false) == true if holdForce < 0 else holdForce == 1
+	if on and highMs >= 0.0 and highMs <= float(d.get("nearRttMs", -1.0)):
+		return clampi(int(d.get("nearAhead", LAN_AHEAD)), 1, LAN_AHEAD)
+	return LAN_AHEAD
+
+
+## data/net/lan.json's holdSooner block, read once; {} when the file can't be read (then it is off).
+static func holdSooner() -> Dictionary:
+	if _hold == null:
+		var j = JSON.parse_string(FileAccess.get_file_as_string(HOLD_PATH)) if FileAccess.file_exists(HOLD_PATH) else null
+		_hold = j.holdSooner if j is Dictionary and j.get("holdSooner") is Dictionary else {}
+	return _hold
 
 
 const LIGHT_FPS: int = 30   # Performance's Light setup caps the frame at this (Engine.max_fps 30): a frame runs two ticks and a rollback lands in it
@@ -573,6 +599,69 @@ func shareMatch(host: bool) -> void:
 		net.hs.offer = NetOffer.of(seed, ai(), gameHost.setup_used)
 	elif adoptOffers:
 		net.hs.adopt = adoptMatch
+	if host or not adoptOffers:
+		_saySettings()   # a joiner that adopts says its own once the host's match is built: its seat is picked then
+
+
+func _saySettings() -> void:
+	net.hs.assists = cleanAssists(assistsFn.call(hubSlot)) if assistsFn.is_valid() else null
+	net.hs.push = cleanPush(pushFn.call(hubSlot)) if pushFn.is_valid() else null
+
+
+static func cleanPush(v):
+	return v if v is String and (v == "face" or v == "stick") else null
+
+
+## The names as a setup holds them, once each and in SimAct's order; null for anything else (another PC's word is never taken as it comes).
+static func cleanAssists(v):
+	if not (v is Array) or (v as Array).size() > SimAct.ASSISTS.size():
+		return null
+	var out: Array = []
+	for name in SimAct.ASSISTS:
+		if (v as Array).has(name):
+			out.append(name)
+	return out if out.size() == (v as Array).size() else null
+
+
+## What each player's own PC says of them, set on both PCs from the two hellos. The match's setup held the HOST PC's idea of both seats, so a
+## joiner's Simple layout lost its auto burst and auto special, and a joiner who pushes with the buttons was left on the stick. Each of the two
+## changes nothing when either hello said none. 2v2's pushes are left as they were: its two fights share one list by place.
+func _setSettings() -> void:
+	var mine = cleanAssists(net.hs.assists)
+	var theirs = cleanAssists(net.hs.theirAssists)
+	var myWay = cleanPush(net.hs.push)
+	var theirWay = cleanPush(net.hs.theirPush)
+	var helps: bool = mine != null and theirs != null
+	var pushes: bool = myWay != null and theirWay != null and not two
+	if not helps and not pushes:
+		return
+	var S: SimState = gameHost.S
+	var su: Dictionary = (gameHost.setup_used as Dictionary).duplicate(true)
+	var mySlot: int = localSlot()
+	var theirSlot: int = int(SLOTS2[1 - local]) if two else 1 - local
+	if helps:
+		var all: Array = su.get("assists", [])
+		for side in [[mySlot, mine], [theirSlot, theirs]]:
+			var slot: int = side[0]
+			while all.size() <= slot:
+				all.append([])
+			all[slot] = side[1]
+			var bits: int = 0
+			for name in side[1]:
+				bits |= 1 << SimAct.ASSISTS.find(name)
+			var f = S.fighters[slot] if S.stage == null else bodyAt(S, slot)
+			f.act.assist = bits
+		su["assists"] = all
+	if pushes:
+		var ways: Array = ["stick", "stick"]
+		ways[mySlot] = myWay
+		ways[theirSlot] = theirWay
+		if ways.has("face"):
+			su["pushMode"] = ways
+		else:
+			su.erase("pushMode")   # both on the stick: the setup names none, as on one PC
+		DirBeam.pushModes = DirBeam.pushModesOf(su)
+	gameHost.setup_used = su
 
 
 ## The friend's aura, as their hello carried it and made safe (UI's UiAura.clean: an unknown pattern is the fighter's own, an unknown colour the
@@ -607,6 +696,7 @@ func adoptMatch(o: Dictionary) -> String:
 			gameHost.setup_used = su
 	net.hs.matchKey = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
 	net.hs.world = NetWorld.digest(gameHost.S)
+	_saySettings()
 	return ""
 
 
@@ -619,6 +709,7 @@ func _adoptDone() -> void:
 		if net != null:
 			net.hs.matchKey = NetHandshake.keyOf(seed, ai(), gameHost.setup_used)
 			net.hs.world = NetWorld.digest(gameHost.S)
+			_saySettings()
 			net.hs.built()
 	if _rematchPending:
 		_rematchPending = false
@@ -698,7 +789,7 @@ func _log(_now: float) -> void:
 	if net != null and net.hs.worldDiff != "":   # the title says it plainly; the log says which part, and both PCs' worlds
 		line += "; the worlds differ: %s; this PC's %s, the other's %s" % [net.hs.worldDiff, NetWorld.line(net.hs.world), NetWorld.line(net.hs.theirWorld)]
 	if sess != null:
-		line += "; tick %d, delay %d, rollbacks %d, deepest %d, checks matched %d, ping %.1f ms, packets in %d out %d" % [sess.frame, sess.delay, sess.rollbacks, sess.maxDepth, sess.checksMatched, net.rttMs(), net.tr.pktIn, net.tr.pktOut]
+		line += "; tick %d, delay %d, rollbacks %d, deepest %d, checks matched %d, ping %.1f ms, packets in %d out %d, guess limit %d" % [sess.frame, sess.delay, sess.rollbacks, sess.maxDepth, sess.checksMatched, net.rttMs(), net.tr.pktIn, net.tr.pktOut, sess.maxAhead]
 		line += "; frames: worst %.0f ms, over 50 ms %d, over 100 ms %d, ticks dropped %d, most re-run in a frame %d, waits %d, stalls %d" % [float(_fr.get("worst", 0.0)), int(_fr.get("slow50", 0)), int(_fr.get("slow100", 0)), int(round(float(_fr.get("dropped", 0.0)))), int(_fr.get("most", 0)), net.waits - int(_fr.get("waits0", 0)), sess.stalls - int(_fr.get("stalls0", 0))]
 		if two:
 			line += "; view fight %d (%s), view changes %d, moved between ticks %d" % [viewFight, "his partner's" if viewFight >= 0 and viewFight != NetSession.slotNow(gameHost.S, SLOTS2[local]) / 2 else "his own", viewChanges, viewMoves]
@@ -1520,7 +1611,7 @@ func save(reason: String) -> String:
 		"tick": sess.frame,
 		"marks": marks.duplicate(true),
 		"frames": {"slow": slowFrames.duplicate(), "rollbacks": sess.rollbackLog.duplicate()},
-		"net": {"delay": sess.delay, "rollbacks": sess.rollbacks, "deepest": sess.maxDepth, "checksMatched": sess.checksMatched, "rttMs": net.rttMs(), "rejected": net.rejected, "droppedAt": droppedAt},
+		"net": {"delay": sess.delay, "ahead": sess.maxAhead, "rollbacks": sess.rollbacks, "deepest": sess.maxDepth, "checksMatched": sess.checksMatched, "rttMs": net.rttMs(), "rejected": net.rejected, "droppedAt": droppedAt},
 		"replay": rp,
 	}
 	var perf: Dictionary = perfFn.call() if perfFn.is_valid() else {}

@@ -73,6 +73,19 @@
    0.95
   ]
  ],
+ "roll": {
+  "_": "A rolling body: a thud and a small torn piece at each strike of VFX's rule (VfxPlough.RollStrikes), and the scrape lower while it rolls. thud_db and piece_db are added to the ground's own levels; force_db is how much quieter the weakest strike is. First values, not listened to.",
+  "bed_db": -6,
+  "thud_db": -4,
+  "force_db": 4,
+  "piece_db": -2,
+  "thud": {
+   "priority": 40,
+   "cls": "tear.roll",
+   "cap": 2,
+   "caption": "[body tumbles]"
+  }
+ },
  "feet": {
   "enabled": false,
   "_": "A slide on the feet (audio/audio_tear.gd; docs/audio/ground-breaks.md §9). Its own switch, off until Orb has heard it. Speeds are units a second, distances units (75 is a body height). Levels and pitch follow the speed against full_speed. Under min_speed nothing starts; a knock back shorter than min_dist makes nothing. A piece comes up every piece_every units travelled; a slide that began at heap_min_u of full speed or more ends in a thud. ground: what each kind of ground gives ('' is nothing). First values, not listened to.",

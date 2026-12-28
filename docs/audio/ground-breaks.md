@@ -210,6 +210,8 @@ The two made before the shared list, both 45 body heights in 1.6 s:
 
 Recipes and settings: pending/ground-breaks/tear-recipes.json. `node docs/audio/pending/ground-breaks/tear-source.js` remakes the throw clip and prints its numbers. The two older clips were made by that file as first committed.
 
+**A rolling body** thuds and tears a small piece at each strike (the roll's start, then each half turn: VFX's rule, asked through my own `VfxPlough.RollStrikes`), softer the slower it is. Sand and snow get the thud only, water nothing. The scrape sits 6 dB lower while it rolls. Data `roll`; not listened to.
+
 ### A slide on the feet
 
 A knock back that leaves the body standing made no sound of its own: the long skid on the feet played only a run of small punches (its friction wear), and the short carried one nothing. It now has a sound, **off** (`audio/data/tear_cues.json`, `feet.enabled`), with its own switch: it needs neither the step list nor the trench.

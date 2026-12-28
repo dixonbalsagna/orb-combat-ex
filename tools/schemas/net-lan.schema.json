@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/net-lan",
+  "title": "net.lan/1",
+  "description": "data/net/lan.json: Netcode's numbers for the link between two PCs that a build can switch (net/lan.gd NetLan.holdSooner). Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "patternProperties": { "^_": {} },
+  "additionalProperties": false,
+  "required": ["schema", "holdSooner"],
+  "properties": {
+    "schema": { "const": "net.lan/1" },
+    "holdSooner": {
+      "type": "object",
+      "patternProperties": { "^_": {} },
+      "additionalProperties": false,
+      "required": ["enabled", "nearRttMs", "nearAhead"],
+      "properties": {
+        "enabled": { "type": "boolean" },
+        "nearRttMs": { "type": "number", "minimum": 0, "maximum": 500 },
+        "nearAhead": { "type": "integer", "minimum": 1, "maximum": 8 }
+      }
+    }
+  }
+}

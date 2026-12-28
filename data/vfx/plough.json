@@ -42,5 +42,10 @@
   "cover_ticks": 15,
   "clear_ticks": 30,
   "calm": {"enabled": false, "mid": 0.1, "keep": 0.35, "keep_rock": 0.2, "from_bh": 0.18, "full_bh": 0.36},
-  "hands": {"enabled": false, "per_s": [70, 85, 100, 115], "size_bh": [0.11, 0.21], "back_bh": [2.1, 2.7], "up_bh": [0.68, 0.76], "air_s": [0.22, 0.27], "spread_bh": 0.03, "apart_bh": 0.35, "near_low": 0.22, "near_short": 0.55, "light": 0.3, "linger_ticks": 4, "near_ground": 8}
+  "hands": {"enabled": false, "per_s": [70, 85, 100, 115], "size_bh": [0.11, 0.21], "back_bh": [2.1, 2.7], "up_bh": [0.68, 0.76], "air_s": [0.22, 0.27], "spread_bh": 0.03, "apart_bh": 0.35, "near_low": 0.22, "near_short": 0.55, "light": 0.3, "linger_ticks": 4, "near_ground": 8},
+  "feet": {"enabled": false, "speed": [600, 1450], "length_bh": [3.5, 8], "level": [2, 3], "off_bh": 0.45, "half_bh": 0.7, "kick": 10, "slab_every_bh": 1.6, "slab_bh": [0.6, 1], "slab_flat": 0.3},
+  "every_slot": false,
+  "slide_in": false,
+  "pack_share": 0.5,
+  "roll": {"enabled": false, "turn": 0.5, "gap_ticks": 6, "speed": [150, 1400], "clods": [4, 12], "up_bh": [0.25, 0.9], "patch_bh": [0.45, 0.8], "patch_flat": 0.28, "dust": [1, 3]}
 }

@@ -321496,7 +321496,68 @@
     {"id": "fight-skid-no-switch", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "del": ["/enabled"]}], "expect": {"rule": "required", "pointer": ""}},
     {"id": "fight-skid-grip-under-one", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/dig/grip": 0.5}}], "expect": {"rule": "minimum", "pointer": "/ways/dig/grip"}},
     {"id": "fight-skid-stop-of-nothing", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/getUp/stopTicks": 0}}], "expect": {"rule": "minimum", "pointer": "/ways/getUp/stopTicks"}},
-    {"id": "fight-skid-stray-key", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/dig/stray": 1}}], "expect": {"rule": "additionalProperties", "pointer": "/ways/dig/stray"}}
+    {"id": "fight-skid-stray-key", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/dig/stray": 1}}], "expect": {"rule": "additionalProperties", "pointer": "/ways/dig/stray"}},
+    {
+      "id": "net-lan-on",
+      "schema": "net-lan.schema.json",
+      "mutate": [
+        {
+          "file": "data/net/lan.json",
+          "set": {
+            "/holdSooner/enabled": true
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "net-lan-ahead-too-far",
+      "schema": "net-lan.schema.json",
+      "mutate": [
+        {
+          "file": "data/net/lan.json",
+          "set": {
+            "/holdSooner/nearAhead": 9
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/holdSooner/nearAhead"
+      }
+    },
+    {
+      "id": "net-lan-switch-not-boolean",
+      "schema": "net-lan.schema.json",
+      "mutate": [
+        {
+          "file": "data/net/lan.json",
+          "set": {
+            "/holdSooner/enabled": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/holdSooner/enabled"
+      }
+    },
+    {
+      "id": "net-lan-near-required",
+      "schema": "net-lan.schema.json",
+      "mutate": [
+        {
+          "file": "data/net/lan.json",
+          "del": [
+            "/holdSooner/nearRttMs"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": "/holdSooner"
+      }
+    }
   ],
   "text": [
     {

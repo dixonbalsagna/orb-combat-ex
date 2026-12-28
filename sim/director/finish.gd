@@ -45,7 +45,14 @@ const F_ASK: int = 150       # on a seat, with finish.breakAim: where its charge
 const F_OWN: int = 151       # ... with finish.ownLast: the strike of its last finish that landed (its id's number, as DirHorde.jugPiece makes it)
 const F_SAIM: int = 126      # ... a right-stick strike made while the seat couldn't act (DirStick's ST_BUF): its aim, plus 1, and 64 x its direction; 0 none
 
+const F_TILT: int = 154      # with line.stick: on a seat, how far over level the stick points for its blow in hand, settled as it's thrown (tilt); on a body its finish holds, the same for its send. 0 nothing
+const LEVEL: int = 361       # ... a level stick's number: a quarter of a degree a step, 1 straight down to 721 straight up
+
+const F_TURN: int = 152      # line.slide: on the keeper (DirHorde._keeper), a tip waiting for a slide to stop: its seat plus 1, + 8 x (its building plus 1); 0 none
+const F_TURNT: int = 153     # ... the tick it was asked on, plus 1
+
 const STEP_DEG: float = 2.0       # the across line is looked for in steps of this many degrees
+const SLIDE_TRIES: int = 4       # line.slide: how many times the speed is worked out again for where the body then touches
 const MARCH_TICKS: int = 90       # ... each at most this many ticks of flight
 const PIECES: Array = ["BUILDING SMASH", "ROOF SMASH", "MOUNTAINSIDE"]   # the set pieces a finish can plan (launch.json setPieces decides which are on)
 
@@ -108,23 +115,11 @@ static func keeps(S: SimState, A, w: int, kd: int, lvl: int) -> int:
 ## The way the stick points, read as the blow is thrown: the right stick for its own strike, the left stick for B, X and Y. Up, down and toward
 ## count within straightDeg of straight, with a diagonal between them; on the side away from the enemy 45 degrees each way. ACROSS is "toward".
 static func ask(S: SimState, A, M, kd: int) -> int:
-	var x: float = 0.0
-	var y: float = 0.0
-	if kd > 0:
-		var a: int = strikeAim(A)
-		if a >= 0:
-			var an: float = float(a) * SimMathx.TAU / 32.0
-			x = SimDetMath.cos(an)
-			y = SimDetMath.sin(an)
-		else:
-			x = -1.0 if kd - 1 == SimStrikeRead.LEFT else (1.0 if kd - 1 == SimStrikeRead.RIGHT else 0.0)
-			y = 1.0 if kd - 1 == SimStrikeRead.UP else (-1.0 if kd - 1 == SimStrikeRead.DOWN else 0.0)
-	else:
-		x = A.heldMx
-		y = A.heldMy
-		if SimDetMath.hypot(x, y) <= float(cfg().stickPast):
-			return ASK_REST
-	x *= _hx(A, M)
+	var q: PackedFloat64Array = _stick(A, kd)
+	if q.is_empty():
+		return ASK_REST
+	var x: float = q[0] * _hx(A, M)
+	var y: float = q[1]
 	if x < -1.0e-9:
 		return (UP if y > 0.0 else SPIKE) if absf(y) >= -x - 1.0e-9 else ASK_AWAY   # (a tie goes to up and down, as the stick's own read does)
 	var ud: float = float(cfg().straightDeg.upDown) * SimMathx.PI / 180.0
@@ -134,6 +129,53 @@ static func ask(S: SimState, A, M, kd: int) -> int:
 	if absf(y) * SimDetMath.cos(tw) <= x * SimDetMath.sin(tw):
 		return ACROSS
 	return UP_AWAY if y > 0.0 else DOWN_AWAY
+
+
+## The stick behind the blow being thrown, [right, up]; nothing for a left stick at rest.
+static func _stick(A, kd: int) -> PackedFloat64Array:
+	if kd > 0:
+		var a: int = strikeAim(A)
+		if a >= 0:
+			var an: float = float(a) * SimMathx.TAU / 32.0
+			return PackedFloat64Array([SimDetMath.cos(an), SimDetMath.sin(an)])
+		return PackedFloat64Array([-1.0 if kd - 1 == SimStrikeRead.LEFT else (1.0 if kd - 1 == SimStrikeRead.RIGHT else 0.0), 1.0 if kd - 1 == SimStrikeRead.UP else (-1.0 if kd - 1 == SimStrikeRead.DOWN else 0.0)])
+	if SimDetMath.hypot(A.heldMx, A.heldMy) <= float(cfg().stickPast):
+		return PackedFloat64Array()
+	return PackedFloat64Array([A.heldMx, A.heldMy])
+
+
+## line.stick (Game Design, docs/design/the-throw-in-pile-on.md section 0, "When you point a little up, or they're high"; off): a send across, a finish's or a
+## charged break's, toward or back past the striker, follows the height the stick points at (_sendDeg).
+static func stickOn() -> bool:
+	return bool(cfg().line.get("stick", {}).get("enabled", false))
+
+
+## How far over level the stick points for the blow being thrown, whichever side it points to: LEVEL and a quarter of a degree a step (the right stick's 32 aims
+## are whole steps; a strike that only has its four directions is level). 0 with the stick at rest, or line.stick off. Read only.
+static func tilt(A, kd: int) -> int:
+	if not stickOn():
+		return 0
+	var q: PackedFloat64Array = _stick(A, kd)
+	if q.is_empty():
+		return 0
+	var x: float = absf(q[0])
+	var lo: int = 1
+	var hi: int = 2 * LEVEL
+	while hi - lo > 1:   # the last step whose lower edge the stick is over
+		var mid: int = (lo + hi) >> 1
+		var a: float = (float(mid - LEVEL) - 0.5) * SimMathx.PI / 720.0
+		if q[1] * SimDetMath.cos(a) >= x * SimDetMath.sin(a):
+			lo = mid
+		else:
+			hi = mid
+	return lo
+
+
+## The blow being thrown keeps its stick's height until its body leaves, as its way is kept.
+static func _keepTilt(A, kd: int) -> void:
+	var t: int = tilt(A, kd)
+	if t != DirHorde._tg(A, F_TILT):
+		DirHorde._ts(A, F_TILT, t)
 
 
 ## The right stick's exact aim for the strike being thrown, 0 to 31 (0 right, counter-clockwise), or -1: the strike's own direction, one of
@@ -193,6 +235,7 @@ static func press(S: SimState, A, M, w: int, lvl: int) -> int:
 	if sendBack() and a != ASK_REST:
 		v += 16 + (32 if _hx(A, M) * (-1.0 if a == ASK_AWAY else 1.0) < 0.0 else 0) + 64 * (int(p[2]) if p.size() > 2 else 0)
 	DirHorde._ts(A, F_PLAN, v)
+	_keepTilt(A, kd)
 	if int(p[1]) != 0 or DirHorde._tg(A, F_B) != 0:
 		DirHorde._ts(A, F_B, int(p[1]))
 	return int(p[0])
@@ -209,6 +252,7 @@ static func pressBreak(S: SimState, A, M, w: int, lvl: int) -> void:
 		if a != ASK_REST and (a != ASK_AWAY or sendBack()):
 			var p: Array = settle(S, A, M, a, true, lvl)   # (toward is across with either stick)
 			v = int(p[0]) + (8 if low(S, M) else 0) + (16 if _hx(A, M) * (-1.0 if a == ASK_AWAY else 1.0) < 0.0 else 0) + 32 * (int(p[2]) if p.size() > 2 else 0) + 256 * (int(p[1]) + 1)
+			_keepTilt(A, DirHorde._tg(A, DirHorde.T_KDIR))
 	if v != DirHorde._tg(A, F_ASK):
 		DirHorde._ts(A, F_ASK, v)
 
@@ -223,7 +267,7 @@ static func breakWay(S: SimState, A, lvl: int) -> int:
 static func sendBroken(S: SimState, A, M, lvl: int) -> Dictionary:
 	var v: int = DirHorde._tg(A, F_ASK)
 	DirHorde._ts(A, F_ASK, 0)
-	var p: Dictionary = _plan(S, A, M, v & 7, v & 8 != 0, (v >> 8) - 1, row(3, 0, lvl), S.tick, -1.0 if v & 16 != 0 else 1.0, (v >> 5) & 7)
+	var p: Dictionary = _plan(S, A, M, v & 7, v & 8 != 0, (v >> 8) - 1, row(3, 0, lvl), S.tick, -1.0 if v & 16 != 0 else 1.0, (v >> 5) & 7, DirHorde._tg(A, F_TILT), false)
 	if int(p.way) == INTO:
 		DirHorde._ts(A, DirHorde.T_ROOF, S.tick + 1)   # (one ration for every set piece a player sends)
 	_leave(S, A, M, p, S.tick, "break ")
@@ -427,7 +471,7 @@ static func land(S: SimState, A, M, w: int, lvl: int) -> bool:
 		return false   # (its own hold: DirHorde._claimSlam)
 	var kd: int = DirHorde._tg(A, DirHorde.T_KDIR)
 	var r: int = row(w, kd, lvl)
-	go(S, A, M, way, (v & 8) != 0, DirHorde._tg(A, F_B), r, "B" if w >= 3 and kd == 0 else ("stick" if kd > 0 else "cap"), holdFor(r), v >> 4)
+	go(S, A, M, way, (v & 8) != 0, DirHorde._tg(A, F_B), r, "B" if w >= 3 and kd == 0 else ("stick" if kd > 0 else "cap"), holdFor(r), v >> 4, DirHorde._tg(A, F_TILT))
 	return true
 
 
@@ -439,11 +483,12 @@ static func shot(S: SimState, A, M) -> void:
 
 ## The blow of a finish that isn't the spike: everything but the send is done now, and the body goes, or is held n ticks first (_hold).
 ## piece: the set piece settled at the press. kept: what the stick asked for (F_PLAN past its low bit: 1, + 2 for the left, + 4 x the plain way), 0 nothing.
-static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String, n: int = 0, kept: int = 0) -> void:
+## t: how high it pointed (tilt).
+static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, by: String, n: int = 0, kept: int = 0, t: int = 0) -> void:
 	var s: int = S.fighters.find(A)
 	var k: int = S.fighters.find(M)
 	var hx: float = _hx(A, M) if kept & 1 == 0 else (-1.0 if kept & 2 != 0 else 1.0)
-	var p: Dictionary = _plan(S, A, M, way, lowAtPress, piece, r, S.tick, hx, kept >> 2)
+	var p: Dictionary = _plan(S, A, M, way, lowAtPress, piece, r, S.tick, hx, kept >> 2, t)
 	way = int(p.way)
 	_remember(A, ACROSS if way == PAST else way)
 	if way == INTO:
@@ -462,7 +507,7 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
 		if not Q.out and Q != A and Q.hd.at != 0 and Q.hd.t > 0 and DirHorde._blowBody(S, Q) == M:
 			Q.hd.t = 0   # a lunge still winding up at it never flies, as at a fall
 	if n > 0:
-		_hold(S, A, M, n, way, bool(p.low) or (way == PAST and lowAtPress), piece, r, hx, kept >> 2)
+		_hold(S, A, M, n, way, bool(p.low) or (way == PAST and lowAtPress), piece, r, hx, kept >> 2, t)
 	else:
 		_leave(S, A, M, p, S.tick)
 	DirHorde._ts(M, F_BY, s + 1 + 8 * way)
@@ -474,16 +519,20 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
 	e.face = hx   # the side it's sent to, known at the blow (Camera): 1 right, -1 left, as the launch event says it when the body leaves
 	e.cause = "low" if p.low else ""
 	e.n = n   # the ticks it's held before it leaves (a hit on the striker cuts them short: the launch event is the leaving); 0, it leaves now
+	if bool(p.slide):
+		var sl: Dictionary = cfg().line.slide
+		e.amount = float(sl.sets[String(sl.set)].bh[r])   # ... and how far it's meant to slide, in body heights, for the room Camera makes from the blow on
 	DirHorde.paid(A, M, true)
 	if DirHorde.targetOn():
 		DirHorde._fallen(S, k, A)
 
 
-## Where and how fast M goes: {way, low, plan, v}. A set piece is planned again from where the body is now; if it no longer arrives, `plain`, or across.
+## Where and how fast M goes: {way, low, plan, v, high, slide}. high: too high to come down in view, so it goes where the stick points (line.stick). slide: it comes down close and slides its length (line.slide). A set piece is planned again from where the body is now; if it no longer arrives, `plain`, or across.
 ## Past the striker is never low: across's slide would plough through the striker's own feet. From low down it keeps that slide's speed, and rises just enough to
 ## come down behind them (_pastDeg).
+## fin false: a break's send, not a finish (sendBroken): no line.slide for it.
 ## at and hx: the blow's tick and its side (the drawn degrees and the way forward are its own, wherever the striker is by the time the body goes).
-static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float, plain: int = 0) -> Dictionary:
+static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float, plain: int = 0, t: int = 0, fin: bool = true) -> Dictionary:
 	var s: int = S.fighters.find(A)
 	var c: Dictionary = cfg()
 	var plan: Dictionary = {}
@@ -495,6 +544,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 		if plan.is_empty():
 			way = plain if plain != 0 else ACROSS
 	var isLow: bool = (way == ACROSS or way == DOWN_AWAY) and (lowAtPress or low(S, M))   # read at the press and again now: either is enough
+	var line: Array = [0.0, false]   # a send across: its angle, and whether it's too high
 	match way:
 		UP, UP_AWAY:
 			v = float(sh[1]) * minf(full, float(c.fullMaxUp))
@@ -502,14 +552,17 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 			plan = _line(float(ur[0]) + (float(ur[1]) - float(ur[0])) * _draw(S, s, at) if way == UP else float(c.riseDeg.upAway), hx)
 		ACROSS:
 			v = float(sh[0]) * minf(full, float(c.fullMax))
-			plan = _line(_acrossDeg(S, A, M, hx, v), hx) if not isLow else {}
+			if not isLow:
+				line = _sendDeg(S, A, M, hx, v, t)
+				plan = _line(float(line[0]), hx)
 		PAST:
 			if lowAtPress or low(S, M):
 				v = float(c.line.low.speed[r])
 				plan = _line(_pastDeg(S, M, hx, v), hx)
 			else:
 				v = float(sh[0]) * minf(full, float(c.fullMax))
-				plan = _line(_acrossDeg(S, A, M, hx, v), hx)
+				line = _sendDeg(S, A, M, hx, v, t)
+				plan = _line(float(line[0]), hx)
 		DOWN_AWAY:
 			v = float(sh[0]) * minf(full, float(c.fullMax))
 			var dr: Array = c.line.downAway
@@ -517,9 +570,19 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 	if isLow:   # along the ground, down and away the same
 		v = float(c.line.low.speed[r])
 		plan = lowPlan(S, M, hx, r)
+	var slide: bool = false
+	if fin and way == ACROSS and slideOn() and overGround(S, M):   # (over a roof or the water, across as it is: a roof ends, and nobody slides on the water)
+		if bool(line[1]):   # too high to come down in view: it flies, and ploughs where it lands, as every finish across does
+			plan.trenchShare = float(sh[0])
+			plan["throw"] = true
+		else:
+			var sl: Array = slidePlan(S, A, M, hx, r, isLow, t)
+			plan = sl[0]
+			v = float(sl[1])
+			slide = true
 	if not plan.has("name"):
 		plan.name = "FINISH"
-	return {"way": way, "low": isLow, "plan": plan, "v": v}
+	return {"way": way, "low": isLow, "plan": plan, "v": v, "high": bool(line[1]), "slide": slide}
 
 
 static func _leave(S: SimState, A, M, p: Dictionary, at: int, what: String = "finish ") -> void:
@@ -567,7 +630,7 @@ static func held(M) -> bool:
 
 
 ## The hold begins: the body stands where it was struck (its juggle's arc waits), the striker where it struck from (DirStick.holdMove), until letGo.
-static func _hold(S: SimState, A, M, n: int, way: int, isLow: bool, piece: int, r: int, hx: float = 0.0, plain: int = 0) -> void:
+static func _hold(S: SimState, A, M, n: int, way: int, isLow: bool, piece: int, r: int, hx: float = 0.0, plain: int = 0, t: int = 0) -> void:
 	if M.jug == null or M.state != "juggled":
 		SimJuggle.send(S, M, 0.0, 0.0, 0.0, {"by": A})   # a launched break: juggled first, as for the slam
 	M.jug.hold = n + 2   # (past its end: letGo ends it)
@@ -580,6 +643,8 @@ static func _hold(S: SimState, A, M, n: int, way: int, isLow: bool, piece: int, 
 	A.zT = A.z
 	DirHorde._ts(M, F_HE, S.tick + n + 1)
 	DirHorde._ts(M, F_HP, (1 if isLow else 0) + 2 * r + 8 * way + 64 * S.fighters.find(A) + (512 if (hx if hx != 0.0 else _hx(A, M)) < 0.0 else 0) + 1024 * (piece + 1) + 16777216 * plain)
+	if t != DirHorde._tg(M, F_TILT):
+		DirHorde._ts(M, F_TILT, t)   # (the striker may dodge away and throw another blow before the body leaves)
 	DirHorde._ts(A, F_HB, S.fighters.find(M) + 1)
 	DirHorde._ts(A, F_HK, 0)
 
@@ -606,7 +671,10 @@ static func letGo(S: SimState, M) -> void:
 		SimJuggle.slam(S, M, A)
 		return
 	var at: int = DirHorde._tg(M, F_AT) - 1
-	_leave(S, A, M, _plan(S, A, M, (v >> 3) & 7, v & 1 == 1, ((v >> 10) & 16383) - 1, (v >> 1) & 3, at, -1.0 if v & 512 != 0 else 1.0, v >> 24), at)
+	var t: int = DirHorde._tg(M, F_TILT)
+	if t != 0:
+		DirHorde._ts(M, F_TILT, 0)
+	_leave(S, A, M, _plan(S, A, M, (v >> 3) & 7, v & 1 == 1, ((v >> 10) & 16383) - 1, (v >> 1) & 3, at, -1.0 if v & 512 != 0 else 1.0, v >> 24, t), at)
 	DirHorde._ts(M, F_AT, S.tick + 1)   # its downTicks start as it goes
 
 
@@ -789,6 +857,127 @@ static func _acrossDeg(S: SimState, A, M, hx: float, v: float) -> float:
 			return d
 		d -= STEP_DEG
 	return float(l.toDeg)
+
+
+## A send across, by the stick's height t (tilt): [degrees over level, too high]. Low enough to land in the picture: the flattest line that touches within
+## touchBh, never more than offDeg below the stick nor downDeg below level (nor flatter than offDeg over the stick). Too high, when even its steepest first touches
+## past viewBh: the stick's own angle, held to upDeg over level and downDeg below. With the stick at rest or line.stick off, across's own line. The angles are the
+## launch line's, as every way's: the flight itself is flatter, by the sideways factor every launch has (WorldSlide.launchTravel).
+static func _sendDeg(S: SimState, A, M, hx: float, v: float, t: int) -> Array:
+	if t == 0:
+		return [_acrossDeg(S, A, M, hx, v), false]
+	var c: Dictionary = cfg().line.stick
+	var b: PackedFloat64Array = _tiltRange(t)
+	if _touch(S, M, _line(b[0], hx), v, float(c.viewBh) * DirBands.BH) < 0.0:
+		return [clampf(float(t - LEVEL) / 4.0, -float(c.downDeg), float(c.upDeg)), true]
+	return [_flattest(S, M, hx, v, b[1], b[0], float(c.touchBh) * DirBands.BH), false]
+
+
+## The steepest and the flattest a send across may leave at, by the stick's height t, in degrees over level.
+static func _tiltRange(t: int) -> PackedFloat64Array:
+	var c: Dictionary = cfg().line.stick
+	var at: float = float(t - LEVEL) / 4.0
+	var lo: float = clampf(at - float(c.offDeg), -float(c.downDeg), float(c.upDeg))
+	return PackedFloat64Array([lo, maxf(lo, minf(float(cfg().line.across.fromDeg), at + float(c.offDeg)))])
+
+
+## The flattest line from `top` degrees down to `end` that touches within `reach` at speed v; `end` when none does. A flatter line lands further off, so the
+## steps are halved, not walked.
+static func _flattest(S: SimState, M, hx: float, v: float, top: float, end: float, reach: float) -> float:
+	if _touch(S, M, _line(top, hx), v, reach) >= 0.0:
+		return top
+	var lo: int = 0   # steps down from the top: lo is too flat, hi touches (or is the end)
+	var hi: int = int(ceil((top - end) / STEP_DEG))
+	while hi - lo > 1:
+		var mid: int = (lo + hi) >> 1
+		if _touch(S, M, _line(top - STEP_DEG * mid, hx), v, reach) >= 0.0:
+			hi = mid
+		else:
+			lo = mid
+	return maxf(end, top - STEP_DEG * hi)
+
+
+## line.slide (Game Design, docs/design/the-throw-in-pile-on.md section 0; off): a finish across comes down close to the striker and slides flat to a set
+## length, whatever height it was hit at.
+static func slideOn() -> bool:
+	return bool(cfg().line.get("slide", {}).get("enabled", false))
+
+
+## Whether a finished body is on its way along such a slide, or still flying to where it touches.
+static func sliding(S: SimState) -> bool:
+	for k in range(SimHorde.seats, S.fighters.size()):
+		var f = S.fighters[k]
+		if not f.out and f.state == "launched" and f.hd != null and sent(f) and WorldContact.trenchShare(f) > 0.0:
+			return true
+	return false
+
+
+## The plan of a finish that slides, and the speed that gives its length on the ground ahead: [plan, speed]. It carries the size of its trench (a sized body
+## neither rolls nor bounces) and the throw's mark (it ploughs through a crater's side). The speed and the place it touches hang on each other: a few rounds.
+## t: the stick's height (line.stick); 0, at rest or with that off: line.slide.toDeg down at most.
+static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int = 0) -> Array:
+	var c: Dictionary = cfg().line.slide
+	var st: Dictionary = c.sets[String(c.set)]
+	var gap: float = SimWrap.sdx(A.x, M.x) * hx   # how far ahead of the striker it leaves from
+	var v: float = float(cfg().share[ROWS[r]][0]) * minf(SimPower.fullSpeed(A), float(cfg().fullMax))
+	var b: PackedFloat64Array = _tiltRange(t) if t != 0 else PackedFloat64Array([float(c.toDeg), float(cfg().line.across.fromDeg)])
+	var p: Dictionary = {}
+	for _q in range(SLIDE_TRIES):
+		p = _alongGround(S, M, hx, float(cfg().line.low.groundDeg)) if isLow else _line(_flattest(S, M, hx, v, b[1], b[0], float(c.touchBh) * DirBands.BH), hx)
+		var m: PackedFloat64Array = _meets(S, M, p, v)
+		if m[1] <= 0.0:
+			break   # it meets nothing in the march: at this speed, then
+		var far: float = float(st.bh[r]) * DirBands.BH
+		if float(st.withinBh) > 0.0:
+			far = minf(far, float(st.withinBh) * DirBands.BH - gap - m[0])
+		var was: float = v
+		v = clampf(v * _startFor(S, M, hx, m[0], maxf(far, DirBands.BH), WorldSlide.launchTravel(float(p.ux), float(p.uy))) / m[1], float(c.speed[0]), float(c.speed[1]))
+		if absf(v - was) < 0.01 * was:
+			break
+	p.name = "FINISH"
+	p.trenchShare = float(cfg().share[ROWS[r]][0])
+	p["throw"] = true
+	return [p, v]
+
+
+## Where a body sent on this line at speed v first meets the ground, by the launch's own law, and the speed it has along that ground: [how far off, speed];
+## [0, 0] when it meets none in the march.
+static func _meets(S: SimState, M, p: Dictionary, v: float) -> PackedFloat64Array:
+	var way: float = 1.0 if float(p.ux) >= 0.0 else -1.0
+	var tv: float = WorldSlide.launchTravel(float(p.ux), float(p.uy))
+	var vx: float = absf(float(p.ux)) * v
+	var vy: float = float(p.uy) * v
+	var x: float = 0.0
+	var y: float = M.y
+	for _q in range(MARCH_TICKS):
+		vy -= 1000.0 * SimConst.DT
+		vx *= SimDetMath.pow(0.55, SimConst.DT)
+		x += vx * tv * SimConst.DT
+		y += vy * SimConst.DT
+		var at: float = SimWrap.wrap(M.x + way * x)
+		if y <= WorldTerrain.groundY(S, at, M.z):
+			var sl: float = WorldContact._gslope(S, at, M.z) * way
+			return PackedFloat64Array([x, absf(vx + sl * vy) / (1.0 + sl * sl)])
+	return PackedFloat64Array([0.0, 0.0])
+
+
+## The speed along the ground that a slide needs at `from` units ahead of M to stop `far` further on: World's own braking (WorldContact.stepContact), read
+## backwards from the stop, a column at a time. Ground as steep as a wall or a cliff isn't counted: the rule for sent bodies meets that.
+static func _startFor(S: SimState, M, hx: float, from: float, far: float, tv: float) -> float:
+	var n: int = maxi(1, roundi(far / SimConst.COL))
+	var e: float = far / float(n)
+	var u: float = WorldContact.K_STOP
+	var g1: float = WorldTerrain.groundY(S, SimWrap.wrap(M.x + hx * (from + far)), M.z)
+	for q in range(n - 1, -1, -1):
+		var x0: float = SimWrap.wrap(M.x + hx * (from + e * q))
+		var g0: float = WorldTerrain.groundY(S, x0, M.z)
+		var sl: float = (g1 - g0) / e
+		if absf(sl) > WorldContact.K_WALL:
+			sl = 0.0
+		var a: float = WorldSlide.MU * WorldContact._brake(S, x0) + WorldSlide.KV * u + WorldSlide.GRAV * sl
+		u = sqrt(maxf(WorldContact.K_STOP * WorldContact.K_STOP, u * u + 2.0 * a * e / tv))
+		g1 = g0
+	return u
 
 
 ## A low body's line past the striker: the flattest rise, from 2 degrees up, that first touches the ground line.past.lowClearBh away or more.

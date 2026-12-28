@@ -107,6 +107,8 @@ func step(S: SimState) -> void:
 	tick += 1
 	var bh: float = VfxSkidSteps.BH
 	var c: Dictionary = cfg()
+	while _runs.size() < VfxPlough.slots(S):
+		_runs.append(null)
 	for i in range(mini(_runs.size(), S.fighters.size())):
 		var f = S.fighters[i]
 		if f.slide <= 0.0 or f.slideFeet:      # in the air or on its feet: no trench, no lips (a body rolling to its stop still cuts one)

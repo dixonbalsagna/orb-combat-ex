@@ -10,6 +10,7 @@ const LYING := Vector3(1.1, 0.15, 0.6)      # a sliding body's box: how wide, ho
 const COVERED := 1.0 / 3.0           # over this much of it hidden, he is covered
 const BEHIND := 40.0                 # where a piece over the limit goes: this far behind his line
 const PIECE_SHADE := 0.72            # the faces turned from the camera
+const PILE_ROOM := 300               # with every slot served, room past the thrown pieces' cap for the piles (30 lumps a sliding body at most), so none loses its pile
 
 const CLOD: Array = [Vector2(-0.52, -0.06), Vector2(-0.34, 0.32), Vector2(-0.04, 0.2), Vector2(0.18, 0.46), Vector2(0.5, 0.1), Vector2(0.24, -0.38), Vector2(-0.22, -0.34)]
 const SOD: Array = [Vector2(-0.52, -0.06), Vector2(-0.4, 0.2), Vector2(0.04, 0.24), Vector2(0.5, 0.12), Vector2(0.4, -0.1), Vector2(0.02, -0.26), Vector2(-0.3, -0.2)]
@@ -33,7 +34,7 @@ func _ready() -> void:
 		mm.use_colors = true
 		mm.use_custom_data = true
 		mm.mesh = pair[1]
-		mm.instance_count = int(VfxPlough.cfg()["cap"])
+		mm.instance_count = int(VfxPlough.cfg()["cap"]) + (PILE_ROOM if VfxPlough.every_slot() else 0)
 		mm.visible_instance_count = 0
 		at.multimesh = mm
 		at.material_override = m
@@ -121,7 +122,7 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 		var front: float = run.front
 		var line: float = run.line
 		var high: float = run.high
-		if host != null and pane != null and pane.has_method("plough_edge"):      # the ground's own open edge, in this frame
+		if i < 4 and host != null and pane != null and pane.has_method("plough_edge") and not run.feet:      # the ground's own open edge, in this frame (Rendering keeps it for the first four slots; a later slot's pile rides at its own front)
 			var e: Dictionary = pane.plough_edge(host, i, alpha)
 			if not e.is_empty():
 				run.edge = e.x           # and what is thrown ahead leaves from it too
@@ -202,9 +203,11 @@ func _drawn_off(i: int, f, cam_x: float) -> float:
 ## Camera-side pieces over a fighter: they may hide up to a third of him, and more only while he may be covered. The rest pass behind.
 func _keep_readable(plough: VfxPlough, S: SimState, list: Array, cam_x: float = 0.0) -> void:
 	var bh: float = VfxSkidSteps.BH
-	for i in range(mini(4, S.fighters.size())):
+	for i in range(mini(plough.runs.size(), S.fighters.size())):
 		var f = S.fighters[i]
-		var lies: bool = f.state == "down" or (f.state == "launched" and f.slide > 0.0)
+		if i >= 4 and plough.runs[i] == null:
+			continue
+		var lies: bool = f.state == "down" or (f.state == "launched" and f.slide > 0.0 and not f.slideFeet)      # (on his feet he stands in it)
 		var w: float = (LYING.x if lies else BODY_W_BH) * bh
 		var tall: float = (LYING.z if lies else BODY_H_BH) * bh
 		var free: bool = plough.may_cover(i, S)

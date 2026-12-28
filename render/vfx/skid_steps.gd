@@ -20,6 +20,7 @@ const DEFAULTS: Dictionary = {
 		"paving": ["slab", "slab", "slab", "slab"], "turf": ["sod", "sod", "sod", "sod"], "litter": ["sod", "sod", "sod", "sod"],
 		"soil": ["sod", "sod", "sod", "sod"], "ice": ["none", "none", "plate", "plate"],
 	},
+	"own_max": 2.0,      # a slide with a trench size of its own has slabs at most this much larger (VfxSkid.own_size)
 }
 
 class Step:

@@ -12,6 +12,16 @@ extends SceneTree
 class Forced extends AudioTear:
 	var force: String = ""
 	var slabs: int = -1      # -1: the picture's own count
+	var hits: Array = []     # roll strikes staged by hand
+	var real: bool = false   # ask VFX's rule instead
+	var found: int = 0       # what it gave
+
+	func strikes(S: SimState) -> Array:
+		if not real:
+			return hits
+		var got: Array = super(S)
+		found += got.size()
+		return got
 
 	func drawn_slots(S: SimState) -> int:
 		return slabs if slabs >= 0 else super(S)
@@ -313,6 +323,7 @@ func _run() -> void:
 	ok(off.is_empty() and not cm.tear.covers(S.fighters[0].x), "switched off, no cue and nothing stands down")
 	feet_rows(S, cm)
 	crowd_rows(cm)
+	roll_rows(cm)
 	SimCore.dispose(S)
 	_end()
 
@@ -575,6 +586,64 @@ func crowd_rows(cm: AudioCues) -> void:
 		ok(got.any(func(c): return c.loop), "a pack body's skid scrapes, slabs or none")
 	cm.tear.slabs = -1
 	ok(cracks[0] == 0 and cracks[1] >= 2, "a slot the picture gives no slabs cracks none (%d), one it does cracks (%d)" % [cracks[0], cracks[1]])
+	cm.tear.cfg["enabled"] = false
+	cm.tear.reset()
+	SimCore.dispose(S)
+
+
+# A rolling body: the strikes are VFX's (staged here; its own rule in the last row, where it is in the build).
+func roll_rows(cm: AudioCues) -> void:
+	print("8. a rolling body")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 7, {}, {"horde": false})
+	cm.tear.cfg["enabled"] = true
+	cm.tear.cfg.feet["enabled"] = false
+	var roll := func(look: String, force: float) -> Array:
+		cm.reset(7)
+		cm.tear.force = look
+		var f = S.fighters[0]
+		f.x = 1000.0
+		f.y = WorldTerrain.groundY(S, f.x)
+		f.slideX0 = f.x
+		f.slideD = 0.0
+		f.slide = 1500.0
+		f.vx = 1500.0
+		f.slideFeet = false
+		f.tumbleT = 0
+		f.launchTier = 2.0
+		f.state = "launched"
+		cm.tear.hits = [{"slot": 0, "x": f.x, "force": force}]
+		S.tick += 1
+		f.slideD += 25.0
+		var out: Array = []
+		cm.tear.consume(S, [], out)
+		cm.tear.hits = []
+		return out.filter(func(c): return not c.loop and not c.update and String(c.stop_group) == "")
+	var names := func(cs: Array) -> Array:
+		return cs.map(func(c): return String(c.sound))
+	var soil: Array = roll.call("soil", 1.0)
+	var soft: Array = roll.call("soil", 0.0)
+	ok(names.call(soil) == ["tear.heap.soft", "tear.piece.clod"], "a strike on soil: a thud and a clod (%s)" % str(names.call(soil)))
+	ok(soil.size() == 2 and soft.size() == 2 and soil[0].gain_db > soft[0].gain_db, "a harder strike is louder")
+	ok(names.call(roll.call("sand", 0.5)) == ["tear.heap.soft"], "on sand, the thud and no torn piece")
+	ok(roll.call("water", 0.5).is_empty(), "on water, nothing")
+	S.fighters[0].slide = 0.0
+	S.fighters[0].state = "down"
+	cm.reset(7)
+	cm.tear.hits = [{"slot": 1, "x": 0.0, "force": 1.0}]
+	var none: Array = []
+	cm.tear.consume(S, [], none)
+	ok(none.is_empty(), "a body with no place among the tears strikes unheard")
+	cm.tear.hits = []
+	if cm.tear._rolls == null:
+		print("  (VFX's RollStrikes is not in this build: its row is not run)")
+	else:
+		cm.tear.real = true
+		cm.tear.force = "soil"      # (the rows above leave it on water, where nothing is heard)
+		var got: Array = slide(S, cm, 1500.0, false, 2.0, 1).got
+		ok(cm.tear.found > 0 and not _sounds(got, "tear.heap.").is_empty(), "VFX's rule finds the strike a roll starts with (%d found, %d thud(s) heard)" % [cm.tear.found, _sounds(got, "tear.heap.").size()])
+		cm.tear.real = false
+	cm.tear.force = ""
 	cm.tear.cfg["enabled"] = false
 	cm.tear.reset()
 	SimCore.dispose(S)

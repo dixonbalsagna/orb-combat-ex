@@ -4,7 +4,8 @@ extends RefCounted
 ## (render/vfx/skid_steps.gd, VfxSkidSteps): a low loop under the body that follows its speed, a sound on a step for what stands
 ## there (Step.stands: a slab's crack with its thud 5 ticks into the same recipe, a faint pat for a sod, a tick for an ice plate,
 ## nothing for "none"), the heap where the body stops, and the ground settling after it. A step sounds on the tick the list gives it.
-## A rolling body raises no steps. A hop off a bump is the same skid: the bed stops while the
+## A rolling body raises no steps: at each strike VFX's rule finds (VfxPlough.RollStrikes; the match sends no event) it thuds and
+## tears a small piece, and the scrape sits lower between them. A hop off a bump is the same skid: the bed stops while the
 ## body is in the air and the step count goes on where it was, as in the picture. Presentation only: reads the fighters, never writes them.
 ## Off by `enabled` in data/tear_cues.json, and off while the step list is not in the build (it lands with VFX's skid-slabs park), so
 ## the list is loaded by path and not by class name.
@@ -24,6 +25,7 @@ var cues
 var cfg: Dictionary = {}
 var _steps = null
 var _plough = null              # VFX's plough script where it says which slots it serves (VfxPlough.slots)
+var _rolls = null               # my own VfxPlough.RollStrikes, where the script has it
 var _tracks: Dictionary = {}     # fighter slot -> the skid being heard
 var _missed: Dictionary = {}     # fighter slot -> true: a skid with no place among them (refused, or given up to a player's)
 var _feet: Dictionary = {}       # fighter slot -> the slide on the feet being heard
@@ -41,6 +43,7 @@ func _init(p_cues) -> void:
 		var P: Script = load(PLOUGH)
 		if P.get_script_method_list().any(func(m): return String(m.name) == "slots"):
 			_plough = P
+			_new_rolls()
 
 
 func enabled() -> bool:
@@ -57,6 +60,17 @@ func reset() -> void:
 	_feet.clear()
 	_knocks.clear()
 	_due.clear()
+	_new_rolls()
+
+
+func _new_rolls() -> void:
+	if _plough != null and _plough.get_script_constant_map().has("RollStrikes"):
+		_rolls = _plough.get_script_constant_map()["RollStrikes"].new()
+
+
+# the strikes of this tick: [{slot, x, force, ...}]
+func strikes(S: SimState) -> Array:
+	return _rolls.step(S) if _rolls != null else []
 
 
 ## True while a tear is being heard near x: the ordinary slide sound stands down there (AudioWorld).
@@ -124,6 +138,9 @@ func consume(S: SimState, events: Array, out: Array) -> void:
 			if _missed.erase(i):
 				_catch_up(S, f, _tracks[i])
 		_follow(S, i, f, hit, out)
+	for s in strikes(S):      # asked every tick: the rule counts the body's turns
+		if _tracks.has(int(s.slot)):      # the two places, players first, as for the scrape
+			_strike(S, s, out)
 	for k in range(_due.size() - 1, -1, -1):
 		if S.tick >= int(_due[k].tick):
 			out.append(_due[k].cue)
@@ -192,6 +209,8 @@ func _bed(S: SimState, slot: int, f, u: float, F: Dictionary, out: Array) -> voi
 	var db: float = float(F.bed_db) + float(B.db_per_log) * log(clampf(u, float(B.u_min), float(B.u_max))) / log(10.0)
 	if S.tick < int(T.duck_to):
 		db += float(B.duck_db)
+	if f.tumbleT >= 0:
+		db += float(cfg.roll.bed_db)
 	# the last stretch is only a thin furrow (4 body heights on rock, 3 on soil, by the speed share that leaves): thin out before the heap
 	db += float(B.thin_db) * clampf((float(F.thin_u) - u) / maxf(float(F.thin_u) - float(B.thin_floor), 0.01), 0.0, 1.0)
 	var pitch: float = float(B.pitch_base) + float(B.pitch_per_u) * minf(u, float(B.pitch_u_max))
@@ -217,6 +236,22 @@ func _bed(S: SimState, slot: int, f, u: float, F: Dictionary, out: Array) -> voi
 		up.ramp_ms = int(B.ramp_ms)
 		up.ttl_ms = int(B.ttl_ms)
 		out.append(up)
+
+
+# one strike of a rolling body: the thud, and the piece of ground it tears (the feet's pieces; none on sand, snow or water)
+func _strike(S: SimState, s, out: Array) -> void:
+	var R: Dictionary = cfg.roll
+	var look: String = _look(S, s.x)
+	if look == "water":
+		return
+	var fam: String = _family(look)
+	var F: Dictionary = cfg.families[fam]
+	var G: Dictionary = cfg.feet.ground[fam]
+	var by_force: float = float(R.force_db) * (clampf(float(s.force), 0.0, 1.0) - 1.0)
+	if String(F.heap) != "":
+		out.append(_cue(S, String(F.heap), float(s.x), float(F.heap_db) + float(R.thud_db) + by_force, 1.0, R.thud))
+	if String(G.piece) != "":
+		out.append(_piece_cue(S, String(G.piece), float(s.x), float(G.piece_db) + float(R.piece_db) + by_force, 1.0))
 
 
 # in the air: the bed goes quiet, and the list and its count are kept

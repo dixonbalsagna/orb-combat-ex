@@ -688,6 +688,10 @@
       "schema": "input-stances.schema.json"
     },
     {
+      "match": "data/net/lan.json",
+      "schema": "net-lan.schema.json"
+    },
+    {
       "match": "data/input/timing.json",
       "schema": "input-timing.schema.json"
     },

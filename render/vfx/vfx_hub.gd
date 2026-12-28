@@ -699,6 +699,9 @@ func _consume(S: SimState, events: Array) -> void:
 				"chain_link":
 					if destruction_enabled:
 						_on_chain_link(S, e)
+				"knockback":
+					if plough != null:
+						plough.knock(S, e)
 				"building_fall":
 					if collapse_on and int(_g(e, "b", -1)) >= 0 and (String(_g(e, "mode", "implode")) == "implode" or (VfxCollapse.hit_first() and met.has(int(_g(e, "b", -1))))):
 						_on_collapse(S, e)
@@ -785,6 +788,7 @@ func _consume(S: SimState, events: Array) -> void:
 						debris.z_shift = 0.0
 		if water_enabled and not frozen:
 			water.wake(S)
+			water.slide_in(S, events)
 		if water_enabled and not frozen:
 			water.step_fills(S)
 		# Bits fly on sim time: a tenth of a step in hit-stop, like the reference consumer's particles.
