@@ -64,6 +64,7 @@ static var gen: int = 3                 # the world it draws: 3 a field world, o
 const TILE_MAX_LEVEL: int = 4           # mesh levels: 12,800 down to 800 across
 const EASE: int = 20
 const HOLD: int = 40
+static var seam_fit: bool = true       # no tile's edge slides while a finer one stands beside it (RenderLook.TILE_SPLIT). Tests only: false, as until 2026-12-27 (size_seam_check --as-before)
 const MAX_TILES: int = 512
 const PLANET_LINE_N: int = 128         # F2: the sight line's points (64 about the camera without it)
 
@@ -1147,7 +1148,7 @@ func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
 		return
 	if d - reach > _reach:
 		return
-	var split: bool = L < TILE_MAX_LEVEL and maxf(d - w * 0.75, 0.0) < RenderLook.TILE_K * w
+	var split: bool = L < TILE_MAX_LEVEL and (_within(f, n, i, j, d / w) if seam_fit else maxf(d - w * 0.75, 0.0) < RenderLook.TILE_K * w)
 	if split and L + 1 < RenderTileField.LEVELS:
 		# The mesh goes on whether or not the finer data are there, for what lies on the ground, and each part reads the finest it has (_emit). It waited for
 		# all four of a finer level under 128: with one of them on its way, the ground under a fighter was drawn from points 256 units apart while his
@@ -1159,6 +1160,43 @@ func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
 			_walk(f, L + 1, i * 2 + (q & 1), j * 2 + (q >> 1), cam_d)
 		return
 	_emit(f, L, i, j, w)
+
+
+## Is the tile's nearest point within TILE_SPLIT of its widths of the camera's place? d: its centre's distance, in its widths. Its four sides are arcs of great circles, so the nearest point of each is worked out
+## as it is; most tiles are told by their centre alone (no corner is farther from it than 0.82 widths, no side nearer than 0.35).
+func _within(f: int, n: int, i: int, j: int, d: float) -> bool:
+	if d - 0.35 < RenderLook.TILE_SPLIT:
+		return true
+	if d - 0.82 >= RenderLook.TILE_SPLIT:
+		return false
+	var fc: Array = RenderTileField.FACES[f]
+	var a: float = (fc[0] as Vector3).dot(_pv)
+	var b: float = (fc[1] as Vector3).dot(_pv)
+	var c: float = (fc[2] as Vector3).dot(_pv)
+	var s0: float = tan((2.0 * float(i) / float(n) - 1.0) * PI / 4.0)
+	var s1: float = tan((2.0 * float(i + 1) / float(n) - 1.0) * PI / 4.0)
+	var t0: float = tan((2.0 * float(j) / float(n) - 1.0) * PI / 4.0)
+	var t1: float = tan((2.0 * float(j + 1) / float(n) - 1.0) * PI / 4.0)
+	var best: float = -1.0   # the cosine of the angle to the nearest point of a side he's beyond
+	if b < a * s0:
+		best = maxf(best, _side(a, b, c, s0, t0, t1))
+	if b > a * s1:
+		best = maxf(best, _side(a, b, c, s1, t0, t1))
+	if c < a * t0:
+		best = maxf(best, _side(a, c, b, t0, s0, s1))
+	if c > a * t1:
+		best = maxf(best, _side(a, c, b, t1, s0, s1))
+	return best > cos(RenderLook.TILE_SPLIT * 0.5 * PI / float(n))   # (a tile's width is a quarter of the way round over n)
+
+
+## The cosine of the angle from the camera's place (a, b, c along the face's axes) to the nearest point of the side at e across it, from lo to hi along it.
+static func _side(a: float, b: float, c: float, e: float, lo: float, hi: float) -> float:
+	var g: float = a + b * e
+	var q: float = 1.0 + e * e
+	if g > 0.0:
+		var y: float = clampf(c * q / g, lo, hi)
+		return (g + c * y) / sqrt(q + y * y)
+	return maxf((g + c * lo) / sqrt(q + lo * lo), (g + c * hi) / sqrt(q + hi * hi))
 
 
 ## One tile in the instance buffer: its face, its place on it, its layer and the data level, its morph.
@@ -1202,8 +1240,8 @@ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
 	_buf[o + 10] = v.z
 	_buf[o + 11] = size
 	_buf[o + 12] = float(lay)
-	_buf[o + 13] = (1.4 * RenderLook.TILE_K * w if L > 0 else 3.0e5) / 1000.0
-	_buf[o + 14] = (1.95 * RenderLook.TILE_K * w if L > 0 else 3.1e5) / 1000.0
+	_buf[o + 13] = ((RenderLook.TILE_SLIDE_FROM if seam_fit else 1.4 * RenderLook.TILE_K) * w if L > 0 else 3.0e5) / 1000.0
+	_buf[o + 14] = ((RenderLook.TILE_SLIDE_TO if seam_fit else 1.95 * RenderLook.TILE_K) * w if L > 0 else 3.1e5) / 1000.0
 	_buf[o + 15] = float(dl) * 16.0 + RenderLook.TILE_SKIRT * w / RenderLook.TILE_SKIRT_UNIT   # the data level over the skirt's depth: instance data can be half floats, so a fraction on a large layer number would be lost
 	if field.tile_wet(lay):
 		var ow: int = _drawn_w * 16

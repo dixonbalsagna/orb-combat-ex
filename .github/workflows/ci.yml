@@ -1500,6 +1500,15 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/depth_check.gd'
       - name: "The drawn-ground reader against the mesh (drawn_check)"
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/drawn_check.gd -- --tiles'
+      - name: "Where two sizes of ground tile meet, both have the same edge, however far off and in flight too (size_seam_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/size_seam_check.gd'
+      - name: "... negative control (tiles split and slid as until 2026-12-27: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/size-seam.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/size_seam_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *SIZE SEAMS: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"

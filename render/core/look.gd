@@ -629,6 +629,9 @@ const SLOW_DRIFT_ON: bool = false
 ## The tile ground (RenderTileGround, RenderTileField; docs/world/ring-any-angle/rendering.md): off unless main's --tiles.
 const TILE_PLANET: int = 7                 # with no planet in the setup, this one
 const TILE_K: float = 1.6                  # a tile splits within this many of its widths
+const TILE_SPLIT: float = 2.0              # ... or, so that the two sides of an edge fit (RenderTileGround.seam_fit), when its nearest point is within this many of its widths,
+const TILE_SLIDE_FROM: float = 3.66        # ... and it slides into the next wider size's shape from this many of its widths away
+const TILE_SLIDE_TO: float = 3.92          # ... to this many. A wider tile's edge beside a finer one lies at most TILE_SPLIT and a tile's longest diagonal (1.63) away, a finer one's beside a wider at least twice TILE_SPLIT: so no edge between two sizes is in a slide, with 48 units to spare for how far the camera moves and turns between two choices of tiles (TILE_WALK_STEP). docs/rendering/ground-openings.md 2, size_seam_check
 const TILE_TALLEST: float = 7200.0         # the tallest ground, for how far past the horizon a tile can show
 const TILE_CHUNK_TALL: float = 1500.0      # ... and the crowd's and cover's chunks
 const TILE_CHUNK_STEP: float = 256.0
