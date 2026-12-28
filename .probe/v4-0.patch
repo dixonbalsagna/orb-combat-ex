@@ -1,0 +1,646 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index c31ebeb..2963866 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -796,6 +796,11 @@ const NG_FORE_DROP: float = 0.03      # ... (RenderLook.FORE_DROP: how far under
+ const NG_ROWS: Array = [0.2, 0.4, 0.6, 0.8, 1.0]   # where it reads the land, shares of the way from the fighters to the lens; pressed land counts from the second
+ const NG_READS: int = 6               # ... this many places a tick, over the view and NG_LEAD seconds of the flight ahead
+ const NG_LEAD: float = 2.0
++const NG_HARD: float = 0.5             # the hard floor, body heights: a lens nearer than this to the land right under it is lifted out in the same frame, by its tilt (the fighters stay where they are). The one move that isn't eased: the land never gives way for a late lens, and reading ahead is what keeps this from being needed
++const NG_RUSH: Vector3 = Vector3(0.35, 5.0, 2.0)   # ... a picture that rushes along tilts up faster: degrees a second for every body height a second of its pace, at most so many times NG_UP, given back at so many times a second (a dash at 4,000 units a second is over a bank in a third of a second; the sweep of the picture is ten times the tilt's own)
++const NG_BODY: float = 0.7             # ... a dash's first ticks, before the camera has its pace, count for this long ahead, s (a burst is over by then: read as two seconds of flight it asked for land nobody came to)
++const NG_FLOOR: Vector2 = Vector2(1.2, 0.8)   # the lens of a level picture stays this far over the lowest of the ground and the fighters' feet, body heights, met over the second (a landing after a fast drop took it under the ground)
++const NG_CATCH: Vector3 = Vector3(6.0, 6.0, 0.05)   # ... over this many times more for every body height a tick it falls, up to y body heights, and back to the second at this share a tick: a hard landing doesn't stop the picture short
+ const NG_TURN: float = 0.5236         # ... while the world turns as many again, on the line where it will be within that time, at this pace at least (30 degrees a second: the turn gathers speed)
+ const NG_SLOT: float = 0.25           # ... the highest of each row kept in slots this long, NG_SLOTS of them, s
+ const NG_SLOTS: int = 5
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index f488a66..71d34e5 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -99,6 +99,25 @@ var _last_pitch: float = 0.0
+ var _pitch_now: float = 0.0              # the pitch in use: the player's plus a shot's (the transformation's low break)
+ var _shot_pitch: float = 0.0
+ var near_ground: bool = CamPlaces.piece("nearGround")   # near-ground (CamParams.NG_*; data/camera/swing.json pieces, off on main)
++var ng_body: float = CamParams.NG_BODY   # ... its numbers, for a count that sets several side by side
++var ng_hold: Vector2 = CamParams.NG_HOLD
++var ng_down: float = CamParams.NG_DOWN
++var ng_cap: float = CamParams.NG_CAP
++var ng_floor: bool = true
++var ng_hard: bool = true
++var ng_hard_frames: int = 6       # ... over how many frames it lifts: it reads the land as far ahead as the camera goes in them, and the camera's own fall
++var _ng_eye: PackedFloat64Array = PackedFloat64Array([NAN, NAN])   # ... the level lens's height last frame, and its pace
++var _ng_fall: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
++var ng_fires: int = 0             # ... how often the hard floor has lifted the lens, for how many ticks, and the most in one, degrees (counted for the tests)
++var ng_fire_ticks: int = 0
++var ng_fire_most: float = 0.0
++var _ng_fired: PackedByteArray = PackedByteArray([0, 0])
++var _ng_soft: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])      # the soft floor: over how much it's met, and how high the lens was last frame
++var _ng_was: PackedFloat64Array = PackedFloat64Array([NAN, NAN])
++var _ng_level: float = 0.0     # the tilt without near land's, this tick
++var _ng_new: bool = true   # no picture yet: the first one starts at the tilt its land asks
++var ng_rush: float = CamParams.NG_RUSH.x
++var _ng_quick: PackedFloat64Array = PackedFloat64Array([1.0, 1.0])   # ... how many times faster it may tilt up now
+ var _ng: PackedFloat64Array = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])        # each half's least tilt for the near land in front of it, degrees (NG_LOW: none asked)
+ var _ng_v: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
+ var _ng_goal: PackedFloat64Array = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])   # ... where it is going
+@@ -1063,6 +1082,12 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_ng_line = PackedFloat64Array([NAN, NAN])
+ 	_ng_x = PackedFloat64Array([NAN, NAN])
+ 	_ng_pace = PackedFloat64Array([0.0, 0.0])
++	_ng_quick = PackedFloat64Array([1.0, 1.0])
++	_ng_eye = PackedFloat64Array([NAN, NAN])
++	_ng_fall = PackedFloat64Array([0.0, 0.0])
++	_ng_fired = PackedByteArray([0, 0])
++	_ng_new = true
++	_ng_was = PackedFloat64Array([NAN, NAN])
+ 	_ng_k = 0
+ 	_ng_slot = -1
+ 	_ng_tip = PackedFloat64Array([0.0, 0.0])
+@@ -1080,6 +1105,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_shown = _make_frame(S)
+ 	_shown.cut = true
+ 	_cur = _pw_today()
++	_ng_start(S, pitch_deg)
+ 	_prev = _shown
+ 
+ 
+@@ -1200,9 +1226,12 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
+ 	if cut:
+ 		_mark_cut("relocate", true)   # a relocation is a cut for the foreground's state too
+ 	_pw_tick(cut or _cut_now or S.T < 0.1)
++	_ng_new = _ng_new or cut
+ 	_shown = _make_frame(S)
+ 	_shown.cut = cut or _cut_now
+ 	_cur = _pw_today()
++	if cut:
++		_ng_start(S, _ng_level)
+ 	if _handed >= 1:
+ 		# The display draws frames between ticks: from the last tick (pane 1 had the screen) to this one (the one view, pane 0's) it
+ 		# blended pane 0's own camera into pane 1's picture and the door from 0.97 shut to open (a half-and-half frame). It now
+@@ -4562,18 +4591,28 @@ func _ng_tick(S: SimState) -> void:
+ 			a[0] = 0.5 * (a[0] + a[1])
+ 			a[1] = a[0]
+ 	var level: float = _pitch_now
++	_ng_level = level
+ 	var rest: float = level - CamParams.NG_SOFT   # as low as it goes: from here _ng_over gives the level tilt itself, and the way up starts at once
+ 	var asks: bool = not intro_active and not fold_active and _ov_kind == ""   # (a cut-in's camera is its own, for a moment: what was asked stands)
++	var fresh: bool = _ng_new and asks   # (nothing has been seen yet: every place read at once, and no rise to ease)
++	_ng_new = false
+ 	for i in range(1 if one else 2):
+ 		if asks:
+-			_ng_read(S, f, i)
++			for _n in range(16 if fresh else 1):
++				_ng_read(S, f, i)
+ 		var want: float = _ng_want(i, CamParams.NG_CLEAR.x) if not intro_active and not fold_active else CamParams.NG_LOW
+-		var ask: float = minf(want + (CamParams.NG_ROOM if want > 0.0 else 0.0), CamParams.NG_CAP)
+-		var acc: float = CamParams.NG_ACC_TURN if _ng_turn else CamParams.NG_ACC
+-		var brake: float = 2.0 * CamParams.NG_ACC * CamParams.NG_BRAKE   # (one brake for both: a turn that ends on the way up changes nothing)
++		var ask: float = minf(want + (CamParams.NG_ROOM if want > 0.0 else 0.0), ng_cap)
++		_ng_quick[i] = maxf(clampf(1.0 + ng_rush * absf(_ng_pace[i]) / (CamParams.BODY_H * CamParams.NG_UP), 1.0, CamParams.NG_RUSH.y), 1.0 + (_ng_quick[i] - 1.0) * (1.0 - CamParams.NG_RUSH.z * DT))
++		var quick: float = _ng_quick[i]
++		var acc: float = maxf(CamParams.NG_ACC_TURN if _ng_turn else CamParams.NG_ACC, CamParams.NG_ACC * quick)
++		if _ng[i] < level + CamParams.NG_SOFT:   # (where it joins the level tilt the picture's own pace changes up to three times as hard as the tilt's: a rush starts no harder than a turn)
++			acc = minf(acc, CamParams.NG_ACC_TURN * (0.9 if quick > 1.0 else 1.0))
++		var brake: float = 2.0 * CamParams.NG_ACC * lerpf(1.0, quick, 0.6) * CamParams.NG_BRAKE   # (one brake for both: a turn that ends on the way up changes nothing)
+ 		if want > _ng_goal[i]:
+ 			_ng_goal[i] = ask
+ 			_ng_t[i] = 0.0
++			if fresh and ask > level:
++				_ng[i] = ask
+ 		else:
+ 			if want > 0.0 and _ng[i] < _ng_goal[i]:   # still on its way up: no higher than is asked now, or than it can stop at
+ 				_ng_goal[i] = maxf(ask, minf(_ng_goal[i], _ng[i] + maxf(_ng_v[i], 0.0) * _ng_v[i] / brake))
+@@ -4581,16 +4620,18 @@ func _ng_tick(S: SimState) -> void:
+ 				_ng_t[i] = 0.0
+ 			else:
+ 				_ng_t[i] += DT
+-				if _ng_t[i] > (CamParams.NG_HOLD.y if want > 0.0 else CamParams.NG_HOLD.x):
+-					_ng_goal[i] = maxf(ask, _ng_goal[i] - CamParams.NG_DOWN * DT)
++				if _ng_t[i] > (ng_hold.y if want > 0.0 else ng_hold.x):
++					_ng_goal[i] = maxf(ask, _ng_goal[i] - ng_down * DT)
+ 		if _ng[i] <= rest:
+ 			_ng[i] = rest
+ 			_ng_v[i] = maxf(_ng_v[i], 0.0)
+ 			if _ng_goal[i] <= rest:
+ 				_ng_v[i] = 0.0
+ 				continue
++		if _ng[i] > _ng_goal[i] and _ng_v[i] >= 0.0 and _ng_t[i] <= 0.0:
++			_ng_goal[i] = minf(_ng[i], ng_cap)   # (a rush that ends on the way up may carry it a little past: it stays there, and comes down with the rest)
+ 		var err: float = _ng_goal[i] - _ng[i]
+-		var go: float = signf(err) * minf(minf(CamParams.NG_UP if err > 0.0 else CamParams.NG_DOWN, sqrt(brake * absf(err))), absf(err) / DT)   # (braked in time)
++		var go: float = signf(err) * minf(minf(CamParams.NG_UP * quick if err > 0.0 else ng_down, sqrt(brake * absf(err))), absf(err) / DT)   # (braked in time)
+ 		_ng_v[i] += clampf(go - _ng_v[i], -acc * DT, acc * DT)
+ 		_ng[i] += _ng_v[i] * DT
+ 	if one:
+@@ -4607,6 +4648,101 @@ func _ng_tick(S: SimState) -> void:
+ 		_ng_size[i] = 1.0 + CamParams.NG_SIZE * maxf(sin(deg_to_rad(_pp(i))) - sin(deg_to_rad(level)), 0.0)
+ 
+ 
++
++## near-ground: a view that opens, or is cut to another place: what was read and asked elsewhere is forgotten, the land round it is read at once, and its first
++## frame already has the tilt that land asks for (there's no frame before it to ease from). level: the tilt without near land's.
++func _ng_start(S: SimState, level: float) -> void:
++	if not near_ground:
++		return
++	_ng = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])
++	_ng_v = PackedFloat64Array([0.0, 0.0])
++	_ng_goal = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])
++	_ng_t = PackedFloat64Array([0.0, 0.0])
++	_ng_top.fill(-1.0e9)
++	_ng_line = PackedFloat64Array([NAN, NAN])
++	_ng_x = PackedFloat64Array([NAN, NAN])
++	_ng_pace = PackedFloat64Array([0.0, 0.0])
++	_ng_eye = PackedFloat64Array([NAN, NAN])
++	_ng_was = PackedFloat64Array([NAN, NAN])
++	_ng_new = true
++	_pitch_now = level
++	_ng_tick(S)
++	_ng_new = false   # (the strip's ground has nothing to read)
++	_shown = _make_frame(S)
++	_shown.cut = true
++	_cur = _pw_today()
++
++
++## near-ground: a landing after a fast drop doesn't take the lens under the ground: the follower goes on down for a moment and comes back, and the picture stops at
++## NG_FLOOR over the lowest of the fighters' ground and their feet (someone under the sea stays in it). The drawn frame only: the follower doesn't know.
++func _ng_floor_tick(f: SplitFrame) -> void:
++	if not near_ground or not ng_floor or solo_kind != "" or intro_active or fold_active:
++		return
++	for i in range(2):
++		if is_nan(_ng_line[i]):
++			continue
++		var low: float = _ng_line[i]
++		for k in range(2):
++			if (k == i or sep <= 0.001) and not bool(_F_out[k]):
++				low = minf(low, float(_F[k].y))
++		var over: float = (f.cam_y[i] + (CamParams.PLANE_Y - 0.5) * vh / maxf(f.cam_z[i], 0.001) - low) / CamParams.BODY_H
++		var falls: float = 0.0 if is_nan(_ng_was[i]) else maxf(_ng_was[i] - over, 0.0)   # (body heights a tick)
++		_ng_was[i] = over
++		var soft: float = minf(CamParams.NG_FLOOR.y + CamParams.NG_CATCH.x * falls, CamParams.NG_CATCH.y)
++		_ng_soft[i] = soft if soft > _ng_soft[i] else _ng_soft[i] + (soft - _ng_soft[i]) * CamParams.NG_CATCH.z
++		var near: float = maxf(1.0 - absf(over - CamParams.NG_FLOOR.x) / _ng_soft[i], 0.0)
++		f.cam_y[i] += (maxf(over, CamParams.NG_FLOOR.x) + near * near * _ng_soft[i] * 0.25 - over) * CamParams.BODY_H
++
++
++## near-ground: the hard floor (CamParams.NG_HARD). On the frame as it's drawn, against the land as it's drawn: the tilt that has the lens clear, at once, and
++## the eased tilt goes on from there.
++func _ng_hard_tick(S: SimState, f: SplitFrame) -> void:
++	if not near_ground or not ng_hard or _ng_new or solo_kind != "" or _ov_kind != "" or intro_active or fold_active:
++		return
++	var g: PackedFloat64Array = CamPlaces.frame_of(S)
++	if g.is_empty():
++		return
++	var one: bool = sep <= 0.001
++	for i in range(1 if one else 2):
++		var z: float = maxf(f.cam_z[i], 0.001)
++		var dist: float = vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++		var eye: float = f.cam_y[i] + (CamParams.PLANE_Y - 0.5) * vh / z
++		var was: float = f.pitch_of(i)
++		var p: float = was
++		var step: float = 0.0 if is_nan(_ng_eye[i]) or f.cut else eye - _ng_eye[i]
++		_ng_fall[i] = 0.0 if absf(step) > 4.0 * CamParams.BODY_H else _ng_fall[i] + (step - _ng_fall[i]) * 0.5
++		_ng_eye[i] = eye
++		for n in range(maxi(ng_hard_frames, 1)):   # (where the lens is n frames from now, and an even share of the way there in this one)
++			var x: float = f.cam_x[i] + _ng_pace[i] * DT * float(n)
++			var low: float = eye + minf(_ng_fall[i], 0.0) * float(n)
++			var to: float = was
++			for _it in range(2):   # (tipped, the lens stands a little nearer the line: once more there)
++				var back: float = dist * cos(deg_to_rad(to))
++				var top: float = -1.0e9
++				for k in range(-1, 2):
++					top = maxf(top, CamPlaces.land_top(S, g, SimWrap.wrap(x + float(k) * CamParams.BODY_H), back))
++				var need: float = top - back * back * PI / SimConst.W + CamParams.NG_HARD * CamParams.BODY_H
++				if low + dist * sin(deg_to_rad(to)) < need:
++					to = maxf(to, minf(rad_to_deg(asin(clampf((need - low) / dist, -1.0, 1.0))), ng_cap))
++			p = maxf(p, was + (to - was) / float(n + 1))
++		var fired: int = int(p > was + 0.001)
++		if fired == 1:
++			ng_fires += int(_ng_fired[i] == 0)
++			ng_fire_ticks += 1
++			ng_fire_most = maxf(ng_fire_most, p - was)
++			_ng[i] = maxf(_ng[i], p)
++			if one:
++				_ng[1] = _ng[0]
++				f.pitch += p - was
++			else:
++				f.tip[i] += p - was
++		_ng_fired[i] = fired
++		if one:
++			_ng_eye[1] = _ng_eye[0]
++			_ng_fall[1] = _ng_fall[0]
++			_ng_fired[1] = _ng_fired[0]
++
++
+ ## The larger of a tilt and near land's, meeting over NG_SOFT.
+ func _ng_over(a: float, b: float) -> float:
+ 	var h: float = maxf(CamParams.NG_SOFT - absf(a - b), 0.0) / CamParams.NG_SOFT
+@@ -4627,7 +4763,7 @@ func _ng_read(S: SimState, f: PackedFloat64Array, i: int) -> void:
+ 	var h: float = _smootherstep(sep)
+ 	var mid: float = SimWrap.wrap(cam + SimWrap.sdx(cam, _F[i].x) * h)
+ 	var ahead: float = _ng_pace[i] * CamParams.NG_LEAD
+-	var body: float = float(_F[i].vx) * CamParams.NG_LEAD if h > 0.5 else 0.5 * (float(_F[0].vx) + float(_F[1].vx)) * CamParams.NG_LEAD
++	var body: float = float(_F[i].vx) * ng_body if h > 0.5 else 0.5 * (float(_F[0].vx) + float(_F[1].vx)) * ng_body
+ 	if absf(body) > absf(ahead):
+ 		ahead = clampf(body, -20000.0, 20000.0)   # (a dash's first ticks: the camera hasn't its pace yet)
+ 	var nr: int = CamParams.NG_ROWS.size()
+@@ -4700,7 +4836,7 @@ func _ng_want(i: int, low: float) -> float:
+ 			need = maxf(need, own + over / t + CamParams.NG_FORE_DROP * dist)
+ 	if need < -1.0e8:
+ 		return CamParams.NG_LOW
+-	return clampf(rad_to_deg(asin(clampf((need - eye) / dist, -1.0, 1.0))), CamParams.NG_LOW, CamParams.NG_CAP)
++	return clampf(rad_to_deg(asin(clampf((need - eye) / dist, -1.0, 1.0))), CamParams.NG_LOW, ng_cap)
+ 
+ 
+ ## near-ground: a low shot's angle (negative, on top of the height tilt), no lower than keeps the lens NG_CLEAR.y over the land and the fighters' ground NG_LOOK under level.
+@@ -7256,7 +7392,8 @@ func _outputs(S: SimState) -> void:
+ 			var f_i = _F[i]
+ 			var ps: Vector2 = _proj(shared.x, shared.y, shared.z, _pitch_now, vw, vh, f_i.x, f_i.y + CamParams.CHEST, float(f_i.z) - fz_sh)
+ 			var rest_i: Vector2 = _anchors[i]
+-			if bool(_cp_ok[i]):
++			if bool(_cp_ok[i]) or near_ground:
++				# (near-ground too: a tilted picture comes here where a level one does not, and a half that leaned toward its target jumped 0.13 of the width to the resting place on the first tick of a closing split)
+ 				# (calm-panes: to where his half keeps him, not its ordinary resting place: when this blend let go, the picture jumped from one to the other)
+ 				rest_i = _proj(_owns[i].x, _owns[i].y, _owns[i].z, _pp(i), vw, vh, f_i.x, f_i.y + CamParams.CHEST, float(f_i.z) - float(_fz[i]))
+ 			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, Vector2(lerpf(ps.x, rest_i.x, 1.0 - w), lerpf(ps.y, rest_i.y, 1.0 - w_y)), _ng_tip[i])
+@@ -8156,6 +8293,8 @@ func _make_frame(S: SimState) -> SplitFrame:
+ 	f.shake = _shk.duplicate()
+ 	f.pitch = _pitch_now
+ 	f.tip = _ng_tip.duplicate()
++	_ng_floor_tick(f)
++	_ng_hard_tick(S, f)
+ 	f.focus_z = PackedFloat64Array([float(_fzo[0]), float(_fzo[1])])
+ 	if solo_kind == "intro" and _in_phase == "fall" and solo_slot >= 0 and solo_slot <= 1 and not reduced_motion and f.pitch == 0.0:
+ 		# An intro fall's subject is never over the top edge: an air arrival's fall starts at its fastest, and on the cut's frame
+diff --git a/render/camera/tests/near_ground_check.gd b/render/camera/tests/near_ground_check.gd
+index 24bd47c..94ede02 100644
+--- a/render/camera/tests/near_ground_check.gd
++++ b/render/camera/tests/near_ground_check.gd
+@@ -1,14 +1,21 @@
+ extends SceneTree
+ ## near-ground (docs/camera/near-ground-view.md): the view is never from under the land. Staged land on the real rig, each row beside the rig with the switch
+ ## off, which must show the fault. Nothing here writes the sim but the bodies' places, on matches of its own.
+-##   godot --headless --path . --script res://render/camera/tests/near_ground_check.gd [-- --fights=N]
++##   godot --headless --path . --script res://render/camera/tests/near_ground_check.gd [-- --size=big --planet=N --fights=N]
++## The staged country lies on big planet 7, and the last rows run over big planets 7 and 4 as they are; --planet=N takes that one for both.
+ ## --fights=N: N computer matches as well, counted with the switch off and on (a reading, not a row).
+ 
+ const Read = preload("res://render/camera/tests/near_ground_read.gd")
+ const VW: float = 1280.0
+ const VH: float = 720.0
++const HARD_MOST: float = 1.5   # the hard floor lifts the lens by at most this in a tick, degrees: 0.03 of the width for the far land, a third of the line for a throw
+ const Y0: float = 1000.0      # the staged country's height
+ 
++var size: String = "big"
++var planets: Array = [7, 4]
++var bites: int = 0             # planets on which a rush takes the control's lens into the land
++var bite_least: float = 1.0e9
++var feet: Dictionary = {}      # the line's ground on a planet of its own, one entry every 32 units
+ var fails: int = 0
+ var checks: int = 0
+ var land: Callable            # (x, z) -> height over Y0, on the staged planet
+@@ -17,6 +24,7 @@ var pivot: float = 0.0
+ var moving: PackedFloat64Array = PackedFloat64Array()   # the frame, where a row turns the world round a fighter who flies
+ var sw: Dictionary = {}
+ var next: Dictionary = {}     # the turn a launch has asked for, before it starts
++var beside: Callable = Callable()   # set, the first rig isn't the one with the switch off but one with it on and changed by this: the row's own control
+ 
+ 
+ func _ok(cond: bool, what: String) -> void:
+@@ -60,7 +68,7 @@ func _land_at(_S, f: PackedFloat64Array, x: float, z: float) -> float:
+ 
+ func _match() -> SimState:
+ 	var S: SimState = SimCore.createSim()
+-	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false})
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "planet": int(planets[0]), "touch": 1, "planetGen": 3, "planetSize": size, "intro": false})
+ 	S.dt = SplitRig.DT
+ 	for _t in range(30):
+ 		SimCore.step(S)
+@@ -97,7 +105,10 @@ func _play(ticks: int, bodies: Callable, from: int = 60) -> Array:
+ 	bodies.call(S, 0)
+ 	var out: Array = []
+ 	for on in [false, true]:
+-		out.append({"rig": _rig(S, on), "tally": Read.tally(), "halves": [Read.tally(), Read.tally()], "turns": 0, "dir": 0, "most": -90.0, "step": 0.0, "acc": 0.0, "last": [], "place": 0.0, "size": 0.0, "at": [], "frames": []})
++		var g: SplitRig = _rig(S, on or beside.is_valid())
++		if not on and beside.is_valid():
++			beside.call(g)
++		out.append({"rig": g, "rose": -1, "quick": 0, "lens": 1.0e9, "hop": 0.0, "eye": NAN, "eye_v": 0.0, "tally": Read.tally(), "halves": [Read.tally(), Read.tally()], "turns": 0, "dir": 0, "most": -90.0, "step": 0.0, "acc": 0.0, "last": [], "place": 0.0, "size": 0.0, "at": [], "frames": []})
+ 	for t in range(ticks):
+ 		bodies.call(S, t)
+ 		for o in out:
+@@ -109,6 +120,7 @@ func _play(ticks: int, bodies: Callable, from: int = 60) -> Array:
+ 					if t >= from:
+ 						Read.add(o.tally, r)
+ 						Read.add(o.halves[i], r)
++						o.lens = minf(o.lens, r.lens)
+ 			var p: float = fr.pitch_of(0)
+ 			if not o.last.is_empty():
+ 				var d: float = p - float(o.last[0])
+@@ -118,10 +130,20 @@ func _play(ticks: int, bodies: Callable, from: int = 60) -> Array:
+ 				if way != 0 and way != int(o.dir):
+ 					o.turns += 1
+ 					o.dir = way
++					if way > 0:
++						o.rose = t
++					elif int(o.rose) >= 0 and t - int(o.rose) < 120:   # up, and down again within two seconds: what makes people sick
++						o.quick += 1
+ 				o.last = [p, d]
+ 			else:
+ 				o.last = [p, 0.0]
+ 			o.most = maxf(o.most, p)
++			# the picture's own way up and down, in widths a tick, and how much that changes
++			if not is_nan(o.eye) and t >= from:
++				var ev: float = (fr.cam_y[0] - float(o.eye)) * fr.cam_z[0] / VW
++				o.hop = maxf(o.hop, absf(ev - float(o.eye_v))) if t > from else 0.0
++				o.eye_v = ev
++			o.eye = fr.cam_y[0]
+ 			o.at.append([fr.pitch_of(0), fr.pitch_of(1), fr.sep])
+ 		# where the bodies stand and how tall they're drawn, off against on
+ 		var a: SplitFrame = out[0].rig.current()
+@@ -143,10 +165,22 @@ func _say(what: String, o: Array) -> void:
+ 		print("%s, %s: %s; most tilt %.1f, turns %d, step %.3f a tick" % [what, "off" if k == 0 else "on", Read.line(o[k].tally), o[k].most, o[k].turns, o[k].step])
+ 
+ 
+-## What every row holds the new camera to: no jolt (0.02 degrees a tick is 0.0004 of the width), and the fighters where they were.
+-func _calm(what: String, o: Dictionary) -> void:
+-	_ok(o.step <= (CamParams.NG_UP + 0.5) * SplitRig.DT, "%s: the tilt moved %.3f degrees in a tick" % [what, o.step])
++## The most a tilt may move in a tick: NG_UP, and in a picture that rushes along at v units a second as much more as NG_RUSH gives it.
++func _fast(v: float) -> float:
++	return (CamParams.NG_UP * clampf(1.0 + CamParams.NG_RUSH.x * absf(v) / (CamParams.BODY_H * CamParams.NG_UP), 1.0, CamParams.NG_RUSH.y) + 0.5) * SplitRig.DT
++
++
++## Every move is eased: no hard start and no hard stop in either direction (0.02 degrees a tick is 0.0004 of the width), rush or not. And never up and straight
++## down again.
++func _eased(what: String, o: Dictionary, v: float = 0.0) -> void:
++	_ok(o.step <= _fast(v), "%s: the tilt moved %.3f degrees in a tick (at most %.3f)" % [what, o.step, _fast(v)])
+ 	_ok(o.acc <= 0.02, "%s: the tilt's pace changed by %.4f in a tick" % [what, o.acc])
++	_ok(o.quick == 0, "%s: the tilt went up and came down again within two seconds %d times" % [what, o.quick])
++
++
++## What every row holds the new camera to: eased, and the fighters where they were.
++func _calm(what: String, o: Dictionary, v: float = 0.0) -> void:
++	_eased(what, o, v)
+ 	_ok(o.place <= 0.03, "%s: a fighter stands %.3f of the width from where they stood" % [what, o.place])
+ 	_ok(o.size <= 0.03, "%s: a fighter is drawn %.1f%% another size" % [what, 100.0 * o.size])
+ 
+@@ -163,6 +197,11 @@ func _run_at(v: float) -> Callable:
+ 
+ 
+ func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++		elif a.begins_with("--planet="):
++			planets = [int(a.trim_prefix("--planet="))]
+ 	CamPlaces.frame_source = Callable(self, "_frame")
+ 	CamPlaces.swing_source = Callable(self, "_swing")
+ 	CamPlaces.swing_next_source = Callable(self, "_next")
+@@ -170,6 +209,9 @@ func _initialize() -> void:
+ 	_open_country()
+ 	_a_bank()
+ 	_a_bank_ahead()
++	_a_rush()
++	_a_drop()
++	_the_land_goes()
+ 	_hills()
+ 	_halves()
+ 	_a_turn()
+@@ -180,6 +222,10 @@ func _initialize() -> void:
+ 	CamPlaces.frame_source = Callable()
+ 	CamPlaces.swing_source = Callable()
+ 	CamPlaces.swing_next_source = Callable()
++	for p in planets:
++		_own_ground(p)
++	if planets.has(4):   # (big 4 has the steepest rises of the four; on big 7 the control stays 0.59 body heights over the land)
++		_ok(bites > 0, "the planets' own ground, the control: inside the land on none of them (%.2f): the rushes show nothing" % bite_least)
+ 	CamPlaces.land_top_source = Callable()
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--fights="):
+@@ -226,7 +272,75 @@ func _a_bank_ahead() -> void:
+ 		_ok(o[0].tally.low > 0, "a bank ahead at %d: with the switch off the rule finds nothing" % int(v))
+ 		_ok(o[1].tally.low == 0, "a bank ahead at %d: the lens is too near the land in %d pictures" % [int(v), o[1].tally.low])
+ 		_ok(o[1].turns <= 1, "a bank ahead at %d: the tilt turned round %d times" % [int(v), o[1].turns])
+-		_calm("a bank ahead at %d" % int(v), o[1])
++		_calm("a bank ahead at %d" % int(v), o[1], v)
++
++
++## From standing still to 5,000 units a second with a hill close by, which the ramp holds to 22 in 100 (docs/rendering/near-ramp.md): nothing moves before it, so
++## nothing can be read ahead, and the lens is over the hill a third of a second later. The control tilts at its ordinary pace only.
++func _a_rush() -> void:
++	land = func(x: float, z: float) -> float: return 0.22 * maxf(z, 0.0) * smoothstep(1300.0, 1700.0, x)
++	beside = func(g: SplitRig) -> void:   # (the control: the tilt's ordinary pace and no hard floor)
++		g.ng_rush = 0.0
++		g.ng_hard = false
++	var go: Callable = func(S: SimState, t: int) -> void:
++		var v: float = 5000.0 * smoothstep(0.0, 1.0, (t - 180) / 8.0) if t < 252 else 0.0
++		var gone: float = 0.0
++		for k in range(180, mini(t, 252)):
++			gone += 5000.0 * smoothstep(0.0, 1.0, (k - 180) / 8.0) / 60.0
++		_place(S, 0, -150.0 + gone, 0.0, v)
++		_place(S, 1, 150.0 + gone, 0.0, v)
++	var o: Array = _play(360, go, 170)
++	beside = func(g: SplitRig) -> void: g.ng_hard = false
++	var bare: Array = _play(360, go, 170)   # ([without the hard floor, with it])
++	beside = Callable()
++	var g1: SplitRig = o[1].rig
++	print("a rush at a hill, the hard floor: %d times, %d ticks, %.2f degrees a tick at most (%.4f of the width for the far land); without it the least clearance is %.2f" % [g1.ng_fires, g1.ng_fire_ticks, g1.ng_fire_most, g1.ng_fire_most / 30.0 * VH / VW, bare[0].tally.least])
++	print("a rush at a hill: least clearance %.2f body heights, %.2f at the ordinary pace; tilt %.3f degrees a tick at most, its pace changes by %.4f" % [o[1].tally.least, o[0].tally.least, o[1].step, o[1].acc])
++	_ok(o[1].tally.least > 0.0, "a rush at a hill: the lens is inside the land, %.2f body heights over it" % o[1].tally.least)
++	_ok(o[0].tally.least <= 0.0, "a rush at a hill: the control isn't inside the land (%.2f): this row shows nothing" % o[0].tally.least)
++	_ok(g1.ng_fires <= 1 and g1.ng_fire_most <= HARD_MOST, "a rush at a hill: the hard floor lifts %d times, %.2f degrees in a tick (at most once, %.2f)" % [g1.ng_fires, g1.ng_fire_most, HARD_MOST])
++	_eased("a rush at a hill, without the hard floor", bare[0], 5000.0)
++
++
++## One comes down at 4,300 units a second and stops at the ground, the other some way off, the picture far out: it goes on down after them, and the lens stays over the ground.
++## Four ways, as Orb's flight at the lake went (27 December); the control must go under in one of them at least.
++func _a_drop() -> void:
++	land = func(_x: float, _z: float) -> float: return 0.0
++	var worst: float = 1.0e9
++	for row in [[1200.0, 0.0, 1000.0, 0.0], [1800.0, 0.0, 1100.0, 0.0], [2900.0, 0.0, 1000.0, 0.0], [1800.0, 2000.0, 1100.0, 0.0]]:
++		var falls: int = int(float(row[0]) / 4300.0 * 60.0)
++		beside = func(g: SplitRig) -> void:
++			g.ng_floor = false
++			g.ng_hard = false
++		var o: Array = _play(200 + falls + 160, func(S: SimState, t: int) -> void:
++			var gone: float = clampf((t - 200) / 60.0, 0.0, falls / 60.0)
++			var up: float = maxf(float(row[0]) - 4300.0 * gone, 0.0) if t < 200 + falls else 0.0
++			var fast: bool = t > 200 and t < 200 + falls
++			_place(S, 0, -float(row[2]) - float(row[1]) * gone, up, -float(row[1]) if fast else 0.0)
++			S.fighters[0].vy = -4300.0 if fast else 0.0
++			_place(S, 1, float(row[2]), float(row[3])), 60)
++		beside = Callable()
++		var what: String = "a drop from %d, %d sideways" % [int(row[0]), int(row[1])]
++		print("%s: the lens at least %.2f body heights over the ground, %.2f without the floors; the picture's pace up and down changes by %.4f widths a tick, %.4f without; the hard floor %d times" % [what, o[1].lens, o[0].lens, o[1].hop, o[0].hop, o[1].rig.ng_fires])
++		worst = minf(worst, o[0].lens)
++		_ok(o[1].lens >= 1.0, "%s: the lens is %.2f body heights over the ground" % [what, o[1].lens])
++		_ok(o[1].hop <= maxf(o[0].hop + 0.002, 0.02), "%s: the floor jolts the picture, %.4f widths a tick against %.4f" % [what, o[1].hop, o[0].hop])
++		_eased(what, o[1])
++	_ok(worst < 0.0, "a drop: the control never goes under (%.2f): these rows show nothing" % worst)
++
++
++## A run past one bank and on over open country: the sky comes back. Over 8 degrees for no longer than the land asks for it, and a fair wait after.
++func _the_land_goes() -> void:
++	land = func(x: float, z: float) -> float: return 330.0 * smoothstep(3000.0, 3600.0, x) * (1.0 - smoothstep(6000.0, 6600.0, x)) * smoothstep(500.0, 800.0, z)
++	var o: Array = _play(1500, _run_at(1500.0), 60)
++	var high: int = 0
++	for a in o[1].at:
++		high += int(float(a[0]) > 8.0)
++	print("the land goes: over 8 degrees for %.1f s of 25; the bank passes in 2.4 s; most tilt %.1f, at the end %.1f" % [high / 60.0, o[1].most, float(o[1].at[-1][0])])
++	_ok(o[1].most > 8.0, "the land goes: the bank never asked for 8 degrees (%.1f): this row shows nothing" % o[1].most)
++	_ok(high <= 60 * 12, "the land goes: over 8 degrees for %.1f s" % (high / 60.0))
++	_ok(float(o[1].at[-1][0]) < 0.5, "the land goes: still tipped by %.1f degrees 15 seconds after" % float(o[1].at[-1][0]))
++	_eased("the land goes", o[1], 1500.0)
+ 
+ 
+ ## A long dash over hills of different heights: up once, and it stays. A restless view makes people sick (the EP's first condition).
+@@ -237,7 +351,7 @@ func _hills() -> void:
+ 		_say("hills at %d" % int(v), o)
+ 		_ok(o[1].turns <= 2, "hills at %d: the lens went up and down %d times in 20 seconds" % [int(v), o[1].turns])
+ 		_ok(o[1].tally.low * 50 <= o[1].tally.n, "hills at %d: the lens is too near the land in %d of %d pictures" % [int(v), o[1].tally.low, o[1].tally.n])
+-		_calm("hills at %d" % int(v), o[1])
++		_calm("hills at %d" % int(v), o[1], v)
+ 
+ 
+ ## Two far apart, a bank in front of one of them: that half rises and the other stays.
+@@ -301,7 +415,7 @@ func _a_turn_under_a_fighter() -> void:
+ 		_ok(o[0].tally.low > 0, "%s: with the switch off the rule finds nothing" % what)
+ 		_ok(o[1].tally.low * 4 <= o[0].tally.low, "%s: the lens is too near the land in %d pictures, against %d" % [what, o[1].tally.low, o[0].tally.low])
+ 		_ok(o[1].turns <= 2, "%s: the tilt turned round %d times" % [what, o[1].turns])
+-		_calm(what, o[1])
++		_calm(what, o[1], 1000.0)   # (the ground slides past at 520 units a second, and the flight adds to it)
+ 	moving = PackedFloat64Array()
+ 
+ 
+@@ -348,6 +462,132 @@ func _again() -> void:
+ 	_ok(most == 0.0, "again: the second match starts tipped by %.2f" % most)
+ 
+ 
++## The planet's own land with nothing pressed, water where it's under water.
++func _bare(S: SimState, f: PackedFloat64Array, x: float, z: float) -> float:
++	CamPlaces.land_top_source = Callable()
++	var y: float = maxf(CamPlaces.land_top(S, f, SimWrap.wrap(x), z), 0.0)
++	CamPlaces.land_top_source = Callable(self, "_held")
++	return y
++
++
++## ... and with the land in front held under Rendering's ramp (docs/rendering/near-ramp.md: 22 up for every 100 toward the camera, from the lowest of the line's
++## ground within half the depth to either side): the two go on together or not at all.
++func _held(S: SimState, f: PackedFloat64Array, x: float, z: float) -> float:
++	var y: float = _bare(S, f, x, z)
++	if z <= 1.0:
++		return y
++	var foot: float = 1.0e9
++	for k in range(-4, 5):
++		var c: int = int(roundf((x + 0.125 * z * float(k)) / 32.0))
++		if not feet.has(c):
++			feet[c] = _bare(S, f, 32.0 * c, 0.0)
++		foot = minf(foot, feet[c])
++	return minf(y, foot + 0.22 * minf(z, 3000.0) + 1.1 * maxf(z - 3000.0, 0.0))
++
++
++## Over the planet's own hills: the 24 rushes along the line, either way, that run at the steepest rises, 2,000 units apart at least: the land under the lens, half a second and
++## more into the rush, against the ground it starts from. Each from standing still for two seconds to 5,000 units a second for one, on the ground all the way, each with
++## a camera of its own start. The lens is never inside the land; with no floors, no reading of a rush and the tilt's ordinary pace it goes under on some, or the row says nothing.
++func _own_ground(p: int) -> void:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "planet": p, "touch": 1, "planetGen": 3, "planetSize": size, "intro": false})
++	S.dt = SplitRig.DT
++	feet = {}
++	var f: PackedFloat64Array = CamPlaces.frame_of(S)
++	if f.is_empty():
++		_ok(false, "planet %d: no planet to read" % p)
++		return
++	CamPlaces.land_top_source = Callable(self, "_held")
++	var rigs: Array = [_rig(S, true), _rig(S, true)]
++	rigs[0].ng_rush = 0.0
++	rigs[0].ng_floor = false
++	rigs[0].ng_hard = false
++	var least: Array = [1.0e9, 1.0e9]
++	var under: Array = [0, 0]
++	var bad: Array = [0, 0]   # ... and on how many of the rushes
++	var fires: int = 0
++	var fired: int = 0
++	var fire_most: float = 0.0
++	var standing: int = 0          # ticks on which the hard floor lifts a view that has just opened, or stands
++	var lifts: PackedStringArray = PackedStringArray()
++	var n: int = 0
++	var most: float = 0.0
++	var starts: Array = []
++	var x: float = 0.0
++	while x < SimConst.W:
++		var foot: float = _bare(S, f, x, 0.0)
++		for way in [1.0, -1.0]:
++			var up: float = 0.0
++			for off in [600.0, 1200.0, 1800.0, 2400.0, 3000.0]:
++				up = maxf(up, _held(S, f, x + way * off, 1600.0) - foot)
++			starts.append([up, x, way])
++		x += 640.0
++	starts.sort_custom(func(a, b): return a[0] > b[0])
++	var courses: Array = []
++	for c in starts:
++		if courses.size() < 24 and courses.all(func(d): return d[2] != c[2] or absf(SimWrap.sdx(d[1], c[1])) >= 2000.0):
++			courses.append(c)
++	var flown: int = -1
++	var went: Array = [false, false]
++	for t in range(courses.size() * 192):
++		var k: int = t % 192   # 116 ticks standing, 4 up to speed, 68 at it, 4 down
++		var way: float = courses[t / 192][2]
++		if t / 192 != flown:
++			flown = t / 192
++			x = courses[flown][1]
++			fires += rigs[1].ng_fires
++			fired += rigs[1].ng_fire_ticks
++			went = [false, false]
++		var v: float = way * 5000.0 * smoothstep(0.0, 1.0, minf((k - 116) / 4.0, (192 - k) / 4.0)) if k > 116 else 0.0
++		x += v / 60.0
++		for i in range(2):
++			var b = S.fighters[i]
++			b.x = SimWrap.wrap(x + 300.0 * i)
++			b.y = _bare(S, f, x + 300.0 * i, 0.0)
++			b.vx = v
++			b.vy = 0.0
++		most = maxf(most, S.fighters[0].y)
++		for q in range(2):
++			if k == 0:
++				rigs[q].reset(S, VW, VH)
++				rigs[q].ng_fires = 0
++				rigs[q].ng_fire_ticks = 0
++			var lit: int = rigs[q].ng_fire_ticks
++			var was: float = rigs[q].current().pitch_of(0) if k > 0 else 0.0
++			rigs[q].step(S, VW, VH, [])
++			fire_most = maxf(fire_most, rigs[1].ng_fire_most)
++			if q == 1 and rigs[1].ng_fire_ticks > lit:
++				standing += int(k <= 116)
++				lifts.append("course %d (x %d, %+d) tick %d: %.2f to %.2f, the picture at %d a second, the body at %d" % [flown, int(courses[flown][1]), int(way), k, was, rigs[1].current().pitch_of(0), int(rigs[1]._ng_pace[0]), int(v)])
++			if k < 60:
++				continue
++			var fr: SplitFrame = rigs[q].current()
++			var tip: float = deg_to_rad(fr.pitch_of(0))
++			var dist: float = fr.vh / (2.0 * maxf(fr.cam_z[0], 0.001) * CamParams.TAN_HALF_FOV)
++			var far: float = dist * cos(tip)
++			var over: float = (fr.cam_y[0] + (CamParams.PLANE_Y - 0.5) * fr.vh / fr.cam_z[0] + dist * sin(tip) + far * far * PI / SimConst.W - _held(S, f, fr.cam_x[0], far)) / CamParams.BODY_H
++			least[q] = minf(least[q], over)
++			under[q] += int(over < 0.0)
++			if over < 0.0 and not went[q]:
++				went[q] = true
++				bad[q] += 1
++			if q == 1:
++				n += 1
++	fires += rigs[1].ng_fires
++	fired += rigs[1].ng_fire_ticks
++	var what: String = "%s planet %d, its own ground" % [size, p]
++	print("%s: %d rushes at the steepest rises (%d to %d units under the lens): the lens at least %.2f body heights over the land, inside it on %d of %d ticks, %d of the rushes; without the floors and the rush %.2f, %d ticks, %d of the rushes; the hard floor %d times, %d ticks, %.2f degrees a tick at most; the highest ground %d" % [
++		what, courses.size(), int(courses[-1][0]), int(courses[0][0]), least[1], under[1], n, bad[1], least[0], under[0], bad[0], fires, fired, fire_most, int(most)])
++	_ok(under[1] == 0, "%s: the lens is inside the land on %d ticks, %.2f body heights at worst" % [what, under[1], least[1]])
++	for l in lifts:
++		print("    lifted: " + l)
++	bites += int(under[0] > 0)
++	bite_least = minf(bite_least, least[0])
++	_ok(standing == 0, "%s: the hard floor lifts a view that has just opened, or stands, on %d ticks" % [what, standing])
++	_ok(fire_most <= HARD_MOST, "%s: the hard floor lifts by %.2f degrees in a tick (at most %.2f)" % [what, fire_most, HARD_MOST])
++	SimCore.dispose(S)
++
++
+ ## Computer matches on the data's own planet, the same fight on both rigs. A reading.
+ func _fights(n: int) -> void:
+ 	var sum: Array = [Read.tally(), Read.tally()]
