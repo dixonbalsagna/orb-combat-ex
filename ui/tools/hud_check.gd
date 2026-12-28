@@ -2995,7 +2995,7 @@ func _pad_words_rules() -> void:
 			_ok(sh != "" and rh != "" and (own.search(sh) != null) == theirs and (own.search(rh) != null) == theirs, "pad words: on a %s pad at %d%% the Settings and Remap hints %s the pad's own letters (%s | %s)" % [fam, int(size_step * 100), "use" if theirs else "do not use", sh, rh])
 			_ok(int(sp["bad"]) <= int(overflow["settings"]) and int(rp["bad"]) <= int(overflow["remap"]), "pad words: on a %s pad at %d%% those hints fit as the Xbox pad's do (%d %d)" % [fam, int(size_step * 100), int(sp["bad"]), int(rp["bad"])])
 	var report: String = UiData.t("prompt.teach_report_pad")
-	_ok(report.contains("left of center") and report.contains("report a problem") and not report.contains("View"), "pad words: the report line says where the button sits, on every pad (%s)" % report)
+	_ok(report.contains("left of center") and report.contains("right shoulder button") and report.contains("report a problem") and not report.contains("View") and not report.contains("RB"), "pad words: the report line says where its buttons sit, on every pad (%s)" % report)
 	for k in ["struggle_push", "struggle_push_p2"]:
 		var help: String = str(UiData.options()[k]["help"])
 		_ok(help.contains("press the left, top or right one") and not help.contains("X, Y"), "pad words: %s names the face buttons by where they are (%s)" % [k, help])
