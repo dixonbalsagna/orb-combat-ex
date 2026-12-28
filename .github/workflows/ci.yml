@@ -1183,20 +1183,27 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
       - name: 'Horde, in Orb''s state, part a (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
+        if: ${{ !cancelled() }}
         run: |
           rows="$(node tools/horde-split.mjs a)"
           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
       - name: "With the throw on: the long tear of a skid (tear_check; here because this job has room)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tear_check.gd'
       - name: "Audio leave check, over the network too (the friend or the host leaves, a lost connection, after the result)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/leave_check.gd'
       - name: "... the slabs beside its trench (skid_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/skid_check.gd'
       - name: "... the torn turf along its lips (lips_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/lips_check.gd'
       - name: "... and the earth it ploughs up (plough_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/plough_check.gd'
       - name: "A real struggle's end: whoever is thrown stays in the picture, up and down as well (throw_real_check; Camera)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/throw_real_check.gd'
 
   orb-state-horde-b:
@@ -1217,6 +1224,7 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
       - name: 'Horde, in Orb''s state, part b (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
+        if: ${{ !cancelled() }}
         run: |
           rows="$(node tools/horde-split.mjs b)"
           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
@@ -1239,6 +1247,7 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       # -- --trial first checks that every key of the trial list, and Pile-On itself, is on in the data. No --verdict, as on main: its last line is not a verdict line; the check's own exit code fails the job.
       - name: 'Horde, in Orb''s state, part c (the sections tools/horde-split.mjs lists; every switch on, each row sets the switch it is about; Encounter)'
+        if: ${{ !cancelled() }}
         run: |
           rows="$(node tools/horde-split.mjs c)"
           node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/director/tools/horde_check.gd -- --trial "--only=$rows"
@@ -1260,30 +1269,43 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: 'Fall flight, in Orb''s state (GB-019''s flight slots with every switch on; about 7 min)'
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd'
       - name: Fall flight in Orb's state, negative control (about 2 min)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/fall_flight_check.gd -- --negative-control'
       - name: Horde build, in Orb's state
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd'
       - name: Horde build in Orb's state, negative control (a blast that counts nothing must fell nothing)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_build_check.gd -- --negative-control'
       - name: Horde bodies set up, in Orb's state (every body holds its well and flee state)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/horde_body_check.gd'
       - name: "Pack landing, in Orb's state (a felled pack body's landing by the sender's tier; World)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/pack_land_check.gd'
       - name: "Audio host, in Orb's state (seeded matches through the audio hook: the sim unchanged, cues reproducible; about 1 to 2 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/host_check.gd'
       - name: "Audio beam sound, in Orb's state (the beam trial's cues, staged, trial off and on)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/beam_sound_check.gd'
       - name: "Audio brawl, in Orb's state (with the music's arm)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/brawl_check.gd'
       - name: "Audio carry, in Orb's state (with the music's arm)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/carry_check.gd'
       - name: "Audio moments, in Orb's state (with the music's arm)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/moments_check.gd'
       - name: "Audio tug, in Orb's state (with the music's and the beam trial's arms)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/tug_check.gd'
       - name: "Audio snap, in Orb's state (the well on and the horde named; about 2 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://audio/tools/snap_check.gd'
       # A new check in Orb's state goes to orb-state-c below.
 
@@ -1305,17 +1327,23 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Audio coop, in Orb's state (both players' cues in one match)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/coop_check.gd'
       - name: "Camera target frame, in Orb's state (the check names the camera it judges)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/target_frame_check.gd'
       - name: "Encounter's director checks, in Orb's state (the same 28; a red one is named at the end of this log; about 5 min)"
+        if: ${{ !cancelled() }}
         run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
       # anim_check's short set is the job below, and the whole check runs nightly in parts (.github/workflows/orb-nightly.yml).
       - name: "Computer level, in Orb's state (about 2 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/difficulty_check.gd'
       - name: "HUD cost savings, in Orb's state (about 1 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/frame_cost_check.gd'
       - name: "Juggle core, in Orb's state (every switch on; about 3 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/juggle_check.gd'
       # horde_sound (audio/tools/horde_sound_check.gd, Audio) joins here when Orb has listened: 7 rows fail in this state until then.
 
@@ -1338,8 +1366,10 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Animation check, the parts are the whole (every section once, no match played)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --parts-selftest'
       - name: "Animation check, the push set, in Orb's state (about 15 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/anim/tools/anim_check.gd -- --set=push'
 
   # A fourth job for Orb's full state (2026-12-13): orb-state-b ran 17 minutes of 30 and orb-state-c 18 to 23, and these two checks are about 15 more together. A new check in Orb's state goes to orb-state-c above.
@@ -1360,6 +1390,7 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Grab and charges, in Orb's state (--trial: the switch is on in the data; CI size; Encounter; about 6 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/grab_charge_check.gd -- --ci --trial'
 
   # A fifth job for Orb's full state (2026-12-15): orb-state-d is at about 26 of its 30 minutes with render determinism, and Controls' input tests are about 4 more on a runner (Controls' own count: 294 s in all for 44 of them on their PC, 51 now, 3 at a time, so about 2 minutes there and about twice that here). A new check in Orb's state goes to orb-state-c.
@@ -1381,10 +1412,13 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       # Netcode's cards check, the same two lines as in the network job, here with every trial row and the three --lan rows on (66 s in Orb's state on Netcode's PC): UI's network cards on NetLan's own states, in memory, no socket.
       - name: "LAN cards on the link, in Orb's state (host, join, the six failures, out of step, play again, cancel, Reduce flashing held on; Netcode)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd'
       - name: "LAN cards on the link, in Orb's state, negative control (the states held back, the cards must miss them)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/lan_cards_check.gd -- --negative-control'
       - name: "HUD check, in Orb's state (every row sets the switch it is about; UI; 8 to 11 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://ui/tools/hud_check.gd'
 
   # A sixth job for Orb's full state (2026-12-15): orb-state-c and orb-state-d ran over their 30 minutes (up to 36 and 33), so the longest check of each moved here. Nothing was dropped.
@@ -1405,10 +1439,13 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Camera pile-on calm, in Orb's state (12 to 17 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_calm_check.gd'
       - name: Camera whole body check, in Orb's state (in a Pile-On the player's fighter is whole in the picture and stands over ground you can see)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/whole_body_check.gd -- --quick'
       - name: Camera finish room check, in Orb's state (an enemy knocked up with a finish is seen rising, and the picture comes back)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/finish_room_check.gd'
 
   # An eighth job for Orb's full state (2026-12-26): orb-state-f ran out of its 45 minutes on run 52031906211 with render determinism still running, so its last three checks moved here. Nothing was dropped.
@@ -1429,18 +1466,42 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: Camera calm brawl check, in Orb's state (with Reduce flashing on, the picture moves less in a Pile-On brawl, the player is never cut and launched enemies are seen about as long)
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/calm_brawl_check.gd'
+      - name: "Camera wider Pile-On check, in Orb's state (with Reduce flashing on, the Pile-On view stands a steady share further out, and nothing else about it changes)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_wider_check.gd'
+      - name: "Render determinism, in Orb's state (gameplay hashes match with the scene running; both seeds, 5,400 ticks; Simulation's one-line fix to the check, 1c54e14eb; 6 to 8 min)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
+
+  # A ninth job for Orb's full state (2026-12-28): orb-state-h had grown to about its 30 minutes, so three of its camera checks moved here. Nothing was dropped. near_ground_check is
+  # still getting rows, so the room left here is for it.
+  orb-state-i:
+    name: Orb's full state 9 (launch room, level picture, near ground)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; about 8 and the near ground check, not yet measured (launch room 5.0, level picture 1 to 2, set-up)
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: "Camera launch room check, in Orb's state (an enemy sent up stays in view for half a second, the player no lower and the fighters not small for long; it fails without the room)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/launch_room_check.gd'
-      - name: "Camera wider Pile-On check, in Orb's state (with Reduce flashing on, the Pile-On view stands a steady share further out, and nothing else about it changes)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/pile_wider_check.gd'
       - name: "Camera level picture check, in Orb's state (one on one with Reduce flashing on, the picture doesn't tilt while the planet turns, and the camera's path through a throw is the same tick for tick; about 1 to 2 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/swing_still_check.gd'
       - name: "Camera near ground check, in Orb's state (the view is never from under the land close in front of it, and doesn't nod over hills)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/near_ground_check.gd'
-      - name: "Render determinism, in Orb's state (gameplay hashes match with the scene running; both seeds, 5,400 ticks; Simulation's one-line fix to the check, 1c54e14eb; 6 to 8 min)"
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/determinism.gd'
 
   orb-state-g:
     name: Orb's full state 7 (Controls' input tests, VFX effects, roof send)
@@ -1460,14 +1521,18 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       # The same list and command as the Controls input tests in godot-director (all of sim/input/test), each through tools/gate.mjs so a SCRIPT ERROR under exit 0 fails it. The tests name the match or switch they mean, so Orb's state does not move them.
       - name: "Controls input tests, in Orb's state (all of sim/input/test, 3 at a time; Controls)"
+        if: ${{ !cancelled() }}
         run: |
           ls sim/input/test/*_test.gd | xargs -P 3 -I{} node tools/gate.mjs -- "$GODOT" --headless --path . --script res://{}
       # VFX's effects check again, here with every trial row and the three --lan rows on: in this state it once failed 35 rows from its own setup (615891976) with nothing to show it. 338 s in this state on Tools' PC at below-normal priority.
       - name: "VFX effects check, in Orb's state (the effects that have no picture test; VFX; about 5 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/vfx/tools/effects_check.gd'
       - name: "Roof send, in Orb's state (a body sent down through a house to the street, with every switch on; World; about 3 min)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/roof_send_check.gd'
       - name: "Every button does the same in every mode, or the difference is declared (Tools; about 2 min; it swallows one press itself and must notice)"
+        if: ${{ !cancelled() }}
         run: node tools/pad-modes-check.mjs
 
   # Rendering's checks that had no row here (2026-12-22): all headless, none needs a graphics card. Eight on main's data, all twenty in Orb's state in two jobs (three since 2026-12-23: the sliding body is render-checks-orb-c).
@@ -1517,32 +1582,46 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Buildings that open round a fighter, and the towers' lobbies (open_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/open_check.gd'
       - name: "After-images, a beam's tail, and two beams that meet (after_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/after_check.gd'
       - name: "The head flash against Art's spec (flash_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/flash_check.gd'
       - name: "Every full flash asks the flash register first (flash_reg_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/flash_reg_check.gd'
       - name: "A building is drawn at its damage stage (stage_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/stage_check.gd'
       - name: "Two buildings' shared front wall does not strobe (back_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/back_check.gd'
       - name: "Split-screen panes (pane_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/pane_check.gd'
       - name: "The foreground row's ground patch (patch_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/patch_check.gd'
       - name: "The city's shapes, looks and lanes (shape_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/shape_check.gd'
       - name: "Fighters in depth (depth_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/depth_check.gd'
       - name: "The drawn-ground reader against the mesh (drawn_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/drawn_check.gd -- --tiles'
       - name: "The ground's re-bakes with trenches on: a groove cut into the tiles at once is the ground a full re-read gives, over a beam's burn too (rebake_reach_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
       - name: "No hole opens in the ground when it's dug, on any drawn frame, and nothing of it changes in a pause (ground_gap_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd'
       - name: "... negative control (each tile shown as soon as it's done, as until 2026-12-25: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/gap-before.txt"
           if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --as-before --only=1,3,8,12 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1550,6 +1629,7 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "... negative control (a crater's level ground comes with its tiles: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/gap-late.txt"
           if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --floor-late --only=9 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1557,6 +1637,7 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "... negative control (every skirt as short as it was: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/gap-shallow.txt"
           if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --shallow --only=10 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1564,6 +1645,7 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "... negative control (every waiting mark asks its tiles in one frame: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/gap-once.txt"
           if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --at-once --only=11 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1571,6 +1653,7 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "... negative control (an old trench under a new crater stays till the crater's tiles come: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/gap-trench.txt"
           if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --trench-stays --only=13 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1578,8 +1661,10 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "A crater nobody touches stays still as the camera turns, with more of them in the picture than sixteen (crater_still_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd'
       - name: "... negative control (only the sixteen nearest drawn, as until 2026-12-23: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/crater-few.txt"
           if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --few > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1587,6 +1672,7 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL many: ' "$out"
       - name: "... negative control (with more craters about than can be drawn, the nearest to the camera chosen, in the picture or not, as until 2026-12-27: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/crater-nearness.txt"
           if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --by-nearness > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1610,20 +1696,28 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Evacuation as drawn (about 9 min on the development machine) (flight_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/flight_check.gd'
       - name: "Cue events drawn as poses (about 5 min on the development machine) (cue_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/cue_check.gd'
       - name: "Pile-On as drawn (horde_draw_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/horde_draw_check.gd'
       - name: "The old HUD names fighters by their display names (hud_words_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/hud_words_check.gd'
       - name: "The drawn ground is the sim's (ground_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/ground_check.gd'
       - name: "The ground keeps its tile field across matches (ground_link_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/ground_link_check.gd'
       - name: "The ground's height under a body is worked out once a view and is the number it was, among more than thirty craters (body_height_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd'
       - name: "... negative control (every height worked out as it was, twice a body: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/height-before.txt"
           if "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1631,6 +1725,7 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *BODY HEIGHT: 1 check\(s\) failed' "$out"
       - name: "... negative control (a crater that reaches a place left out: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/height-few.txt"
           if "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd -- --few-craters > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1638,12 +1733,16 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *BODY HEIGHT: 1 check\(s\) failed' "$out"
       - name: "What the sky shader is handed (sky_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/sky_check.gd'
       - name: "Lane colours, colour-blind presets and safe-area insets (lane_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lane_check.gd'
       - name: "What a fight first draws in its middle and no plain square stands for is drawn at the start, in every view, and leaves nothing behind (boot_act_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/boot_act_check.gd'
       - name: "... negative control (it is left out of the start: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/boot-act-left.txt"
           if "$GODOT" --headless --path . --script res://render/tools/boot_act_check.gd -- --leave-out > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1651,8 +1750,10 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *BOOT ACTS: 3 check\(s\) failed' "$out"
       - name: "Who is drawn under water is who the match has under it, in the sea, in lakes and in holes a fight dug (under_level_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/under_level_check.gd'
       - name: "... negative control (the level read from the ground as it was before the fight: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/under-level-before.txt"
           if "$GODOT" --headless --path . --script res://render/tools/under_level_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1660,8 +1761,10 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *UNDER LEVEL: 2 check\(s\) failed' "$out"
       - name: "A tree the planet's turn brings close goes whole, by its foot, and none stands before the fight (trees_whole_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/trees_whole_check.gd'
       - name: "... negative control (each corner of it asked by itself: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/trees-by-corner.txt"
           if "$GODOT" --headless --path . --script res://render/tools/trees_whole_check.gd -- --by-corner > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1669,6 +1772,7 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *TREES WHOLE: 1 check\(s\) failed' "$out"
       - name: "Developer keys do nothing when they are off (dev_keys_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/dev_keys_check.gd'
 
   # The sliding body in Orb's state, out of render-checks-orb on 2026-12-23 (that job would have run about 31 of its 30 minutes, and 42 on a slow runner). A new slide or plough check goes here.
@@ -1688,18 +1792,25 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Whoever stands on a fallen building's rubble is drawn on it, not over it by its height again (feet_check --heap)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/feet_check.gd -- --heap'
       - name: "A thrown body slides on the ground that's drawn, and his trench opens right behind him: split screen, the least fill (slide_feet_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3,4 --spots=2 --dirs=toward --split --slow'
       - name: "... thrown out of the holes the entrance leaves, both ways, where the match takes him under its own ground: never drawn under it"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --holes --tiers=2,3,4 --dirs=toward --split --slow'
       - name: "... and a throw the network takes back: its trench is gone in the same frame"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --undo --after=20 --tiers=3,4 --spots=1 --dirs=toward --split --slow'
       - name: "... and the match held on the very tick he stops, as by a pause or the match-over card: the slope his trench ends in is there"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --freeze --tiers=3 --spots=1 --dirs=toward --split --slow'
       - name: "... and a smash down that skids over the heap an earlier throw left, and hops off it: the ground it's drawn on keeps still under him (whole screen, tier 3)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- --tiers=3 --spots=2'
       - name: "The sliding body, negative controls (his feet at the match's height; drawn under the ground in a hole; the trench cut, and taken back, by the tiles' own re-bakes, as until 2026-12-22: each must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/slide-neg.txt"
           for a in "--holes --tiers=3 --no-lift" "--holes --tiers=3 --bury" "--tiers=3 --spots=1 --old-cut" "--undo --tiers=4 --spots=1 --old-cut"; do
@@ -1709,12 +1820,16 @@ jobs:
             grep -qE '^slide feet check FAILED' "$out"
           done
       - name: "The body ploughs: the ground is open under him and full deep a body height behind him on every frame, in every tier, and the match is the same without it (plough_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=1,2,3,4 --spots=2 --slow'
       - name: "... and a hole on the way, 150 units deep: tier 2 flies out of it, tiers 3 and 4 go through it"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,3,4 --spots=2 --slow --dip=150'
       - name: "... in split screen, and taken out of a slide (a catch): nothing drawn that the match hasn't cut"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=3 --spots=1 --split --slow --catch'
       - name: "The body ploughs, negative controls (without it; drawn a tick late; the trench at full depth under him: each must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/plough-neg.txt"
           for a in --off --late --deep; do
@@ -1740,8 +1855,10 @@ jobs:
       - name: Import project
         run: '"$GODOT" --headless --path . --import'
       - name: "Every building between the lens and the fight stands on the ground that's drawn, or has gone with its hill: a tier 4 throw in split screen, then 20 s of fighting at three places; none blinks, none a fighter is near goes (house_foot_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/house_foot_check.gd -- --places=3 --fight=20'
       - name: "... negative control (every building at the match's height, as until 2026-12-23: one hangs in the sky, and it must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/house-neg.txt"
           if "$GODOT" --headless --path . --script res://render/tools/house_foot_check.gd -- --places=0 --no-drop > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1749,8 +1866,10 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^house foot check FAILED' "$out"
       - name: "No solid wall hides any part of a player, and no house that hides nobody stands open: behind houses, in them, beside them, as they fall, after a turn, down a street (house_seen_check)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd'
       - name: "... negative control (the old rule: must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/house-seen-before.txt"
           if "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd -- --as-before --places=2 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
@@ -1758,8 +1877,10 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^FAIL .*looks at a house in nobody' "$out"
       - name: "With Reduce flashing on, what a fast view passes is calmed before it moves, gently, not at all in a still view, and never changes its tone in one tick when somebody is sent (docs/rendering/fast-view-calm.md)"
+        if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/town_calm_check.gd'
       - name: "... negative control (the calm waits for the view to move, and it must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/calm-neg.txt"
           if "$GODOT" --headless --path . --script res://render/tools/town_calm_check.gd -- --late > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
@@ -1767,6 +1888,7 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^town calm check FAILED' "$out"
       - name: "... negative control (the ground goes from the fast view's calm to a throw's in one tick, as until 2026-12-24, and it must fail)"
+        if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/calm-jump.txt"
           if "$GODOT" --headless --path . --script res://render/tools/town_calm_check.gd -- --jump > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
@@ -2176,7 +2298,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, orb-state-h, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
+    needs: [qa, sim, data, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, orb-state-h, orb-state-i, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10
