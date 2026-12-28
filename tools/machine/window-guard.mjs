@@ -9,6 +9,7 @@
 // What it does, in order, and refuses at the first that fails:
 //   1 only a script or a program that tools/machine/window-allow.json names (a capture or a bench tool); ORB_RUN_DATA must be set (a scratch data folder, never Orb's game data) and the run goes through
 //     tools/godot-run.sh (--window, which only this tool may pass: it holds a nonce the launcher checks);
+//     before the lock it waits its turn in the queue (turnstile.mjs; only a reservation holds a window job back), so a waiting one holds nothing;
 //   2 ONE window at a time across the whole PC: a lock directory (mkdir is atomic) with the holder, its time limit and a nonce; a stale one (dead holder, or past its limit and a minute) is taken over;
 //   3 the PC is idle: the card's 3D engine under a few percent for the other programs over three samples, and nothing covering a whole monitor in front (a game); else it does not start (exit 76 or 77);
 //   4 the program starts on a HIDDEN DESKTOP of this session (window-probe.ps1): never drawn to a screen, never able to take focus or input, below-normal priority, in a job object that ends it with this
@@ -22,6 +23,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { homedir, platform, tmpdir, userInfo } from 'node:os';
 import { basename, dirname, extname, isAbsolute, join, relative, resolve, sep } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { holdPlace } from './turnstile.mjs';
 
 const here = import.meta.dirname;
 const repo = resolve(here, '..', '..');
@@ -53,6 +55,22 @@ export function release(dir, nonce) {
 
 const realPath = (p) => { try { return realpathSync.native(p); } catch { return null; } };
 const within = (child, root) => { const r = relative(root, child); return !!r && r !== '..' && !r.startsWith('..' + sep) && !isAbsolute(r); };
+
+/** Whether godot-run.sh would have this run take a turn: the engine or a built program, not a stand-in engine unless ORB_TURNSTILE=1. CI, ORB_TURNSTILE=0 and a parent that holds a place are holdPlace's. Pure. */
+export function takesTurn(godotArgs, env = process.env) {
+  const exe = env.ORB_GODOT_EXE || env.GODOT || '';
+  return env.ORB_TURNSTILE === '1' || godotArgs.includes('--program') || !exe || /godot/i.test(basename(exe));
+}
+/** The turn first, the lock second (2026-12-27): the run used to queue inside godot-run.sh while it held the one-window lock, so under a reservation another session's waiting window job kept the named
+ *  one out, and both waited. Counted in the queue but never held back for places or memory (the lock already allows one window): only a reservation holds it. */
+function waitTurn(godotArgs) {
+  const i = godotArgs.findIndex((a) => a === '--script' || a === '-s');
+  const what = i >= 0 ? String(godotArgs[i + 1]).split('/').pop() : 'a built program';
+  const kept = ['ORB_TURNSTILE_LIMIT', 'ORB_TURNSTILE_MIN_FREE_GB'].map((k) => [k, process.env[k]]);
+  process.env.ORB_TURNSTILE_LIMIT = '999'; process.env.ORB_TURNSTILE_MIN_FREE_GB = '0';
+  try { holdPlace({ cls: 'gate', label: `${what} (window)` }); }   // the place is this process's until it ends; godot-run.sh sees it is held and does not queue again
+  finally { for (const [k, v] of kept) { if (v === undefined) delete process.env[k]; else process.env[k] = v; } }
+}
 
 /** Why a movie may not be written to `file` (null: it may). It must be a new or plain .avi or .png inside the caller's scratch: ORB_RUN_DATA, ORB_SCRATCH or this session's scratchpad, each
  *  under the temp folder, with links resolved. The engine writes wherever it is told, so this is what keeps a movie out of the repo, the homework folder and anyone's own files. */
@@ -189,6 +207,7 @@ function main(argv) {
   if (!process.env.ORB_RUN_DATA) problems.push('ORB_RUN_DATA is not set: a window run needs its own scratch data folder (never Orb\'s game data)');
   if (problems.length) { for (const p of problems) console.error(`window-guard REFUSED: ${p}`); return 2; }
 
+  if (takesTurn(godotArgs)) waitTurn(godotArgs);
   const dir = lockDir();
   const nonce = randomBytes(8).toString('hex');
   const owner = { pid: process.pid, nonce, session: process.env.CLAUDE_CODE_SESSION_ID || process.env.MERIDIAN_SESSION || 'unknown', startedMs: Date.now(), startedAt: new Date().toISOString(), limitS, args: godotArgs.join(' ').slice(0, 300) };

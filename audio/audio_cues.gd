@@ -113,6 +113,7 @@ func consume(S: SimState, events: Array) -> Array:
 	beamtrial.begin(events)
 	horde.begin(events)
 	tear.begin(events)
+	scene.begin(events)
 	for e in events:
 		match e.type:
 			"damage":
@@ -210,6 +211,11 @@ func _damage(S: SimState, e, out: Array) -> void:
 	if brawl.handles(e) or brawl.covers(S, e):
 		if brawl.handles(e):
 			out.append_array(brawl.hit(S, e))
+		for rule in cfg.get("grunts", []):
+			if rule.on == "damage" and e.amount >= float(rule.get("min_amount", 0.0)):
+				_grunt(S, rule, e, out)
+		return
+	if scene.covers(e):      # a sent body's hit on another body: its own thud (scene body_hit), not a fist's
 		for rule in cfg.get("grunts", []):
 			if rule.on == "damage" and e.amount >= float(rule.get("min_amount", 0.0)):
 				_grunt(S, rule, e, out)

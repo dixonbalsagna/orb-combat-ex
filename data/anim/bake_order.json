@@ -469,6 +469,8 @@
   "cl.hold.behind": 100,
   "cl.hold.brace": 100,
   "cl.hold.carry": 100,
+  "cl.hold.tow_drive": 100,
+  "cl.hold.towed": 100,
   "cl.hold.pin": 100,
   "cl.hold.pin_brace": 100,
   "cl.hold.pummel_l": 100,

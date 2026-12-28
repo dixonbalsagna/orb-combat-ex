@@ -70,7 +70,6 @@
  "control": {"group": "pile_on:near", "press": "X tap", "swallow": "west"},
  "differs": [
   {"presses": ["A tap", "A held", "RT+A", "LT+A"], "at": ["near", "far"], "does": ["refused:horde_grab"], "why": "Pile-On has no grab yet; the press is refused with a knock and 'Not now' (controller-map.md, A).", "modes": ["pile_on"]},
-  {"presses": ["X held"], "modes": ["pile_on"], "at": ["near", "far"], "does": ["quick"], "why": "A held X gives no flurry in Pile-On (not in controller-map.md; this check saw it)."},
   {"presses": ["Right stick flick", "LB + right stick flick", "LT + right stick flick"], "modes": ["pile_on"], "at": ["far"], "does": ["medium"], "why": "A right stick flick is a medium blow in Pile-On (one on one: a medium close, a quick from far; controller-map.md, right stick)."},
   {"presses": ["Right stick held"], "modes": ["pile_on"], "at": ["near", "far"], "does": ["big", "charge"], "why": "A held right stick charges to the big blow in Pile-On (controller-map.md)."},
   {"presses": ["LT+B"], "modes": ["pile_on_p2"], "at": ["far"], "does": ["swing"], "why": "After LT's dodge the nearest body is further than a Pile-On blow flies, so B swings at the air."}

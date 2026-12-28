@@ -216,7 +216,7 @@ func _ready() -> void:
 		# The card names that folder, so a solo or couch match goes there too (Orb's playtest, 24 December). Where it can't be written (a protected folder, a macOS app), or from
 		# the editor, where the executable is Godot's own, the player's folder stays and the card names that one.
 		if not OS.has_feature("editor"):
-			var beside: String = lan_link.saveDir if lan_link.saveDir != "" else OS.get_executable_path().get_base_dir().path_join("saved")
+			var beside: String = lan_link.saved_dir()   # beside the game; on a Mac the game's own data folder (Netcode's NetLan.savedDir)
 			DirAccess.make_dir_recursive_absolute(beside)
 			var probe := FileAccess.open(beside.path_join("write-test.tmp"), FileAccess.WRITE)
 			if probe != null:

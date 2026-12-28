@@ -397,6 +397,8 @@ func _initialize() -> void:
 	for frames in [[150, BUILD_FRAMES], [1200, BUILD_FRAMES], [BUILD_FRAMES, 150]]:
 		await _joinerFirstRow(frames[0], frames[1])
 	for mode in [ONE_ON_ONE, PILE_ON]:
+		await _freshLinkRow(mode)
+	for mode in [ONE_ON_ONE, PILE_ON]:
 		await _undoneRow(false, mode)
 		await _undoneRow(true, mode)
 		await _missedRow(false, mode)
@@ -834,6 +836,42 @@ func _joinerFirstRow(hostFrames: int, joinerFrames: int = BUILD_FRAMES) -> void:
 	ok(ended and took >= maxi(hostFrames, joinerFrames) and answered and started and agree and closed,
 		"play again, the joiner first, the next match %d frames to build on the host and %d on the joiner: no card fails, the next match starts on both and agrees, and both cards close (%s %s %s %s %s, after %d frames; joiner %s)" % [
 		hostFrames, joinerFrames, ended, answered, started, agree, closed, took, str(_names(j).slice(from))])
+	await _done([h, j])
+
+
+## Play again with a fighter pick and the same start, through the link UI is given (NetLanLink). The friend takes the host's fighter and the host asks for the same start: the next match is
+## built once on each PC (both choices are there before either builds), on the same seed, with the two swapped, and both links say so.
+func _freshLinkRow(mode: Dictionary) -> void:
+	var p: Array = await _inMatch(_endHook(mode), _endHook(mode), {"held": true, "mode": mode})
+	var h: PC = p[0]
+	var j: PC = p[1]
+	_frames([h, j], PILE_ON_END_FRAMES, func() -> bool: return SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S))
+	var ended: bool = SimCore.ended(h.game.host.S) and SimCore.ended(j.game.host.S) and _endedAs(h, mode) and _endedAs(j, mode)
+	var was: Array = h.link.fighters()
+	var seed0: int = h.link.lan.seed
+	var built0: int = h.game.starts + j.game.starts
+	var old: Array = [h.link.lan.net, j.link.lan.net]
+	var from: Array = [h.states.size(), j.states.size()]
+	j.link.set_fighter(str(was[0]))
+	h.link.set_ground("fresh")
+	_frames([h, j], 30)
+	var card: bool = h.link.friend_fighter() == was[0] and j.link.ground() == "fresh" and not h.link.friend_ready() and not j.link.friend_ready() and h.link.lan.rematches == 0
+	j.link.play_again()
+	_frames([h, j], 30)
+	card = card and h.link.friend_ready() and not j.link.friend_ready()
+	h.link.play_again()
+	_frames([h, j], 400, func() -> bool: return h.link.lan.net != old[0] and j.link.lan.net != old[1] and h.link.lan.net.session != null and j.link.lan.net.session != null)
+	_frames([h, j], 200)
+	var on: bool = h.link.lan.rematches == 1 and j.link.lan.rematches == 1 and h.link.lan.net != old[0] and j.link.lan.net != old[1] and h.link.lan.net.session != null and j.link.lan.net.session != null
+	var swap: bool = h.link.fighters() == [was[1], was[0]] and j.link.fighters() == h.link.fighters() and h.link.swapped() and j.link.swapped()
+	var once: bool = h.game.starts + j.game.starts == built0 + 2 and h.link.lan.seed == seed0 and j.link.lan.seed == seed0
+	var played: bool = on and str(h.game.host.S.fighters[0].id) == str(was[1]) and str(j.game.host.S.fighters[0].id) == str(was[1]) \
+		and h.link.lan.net.session.checksMatched > 0 and h.link.lan.net.session.desync.is_empty() and j.link.lan.net.session.desync.is_empty()
+	var told: bool = h.states.slice(int(from[0])).any(func(x) -> bool: return x.state == "starting" and x.get("swapped") == true) \
+		and j.states.slice(int(from[1])).any(func(x) -> bool: return x.state == "starting" and x.get("swapped") == true)
+	ok(ended and was.size() == 2 and card and told and on and swap and once and played,
+		"the match-over card through the link, %s: each reads the other's choice before pressing, the next match is built once on each PC on the same seed with the two swapped, both are told as it starts, and they agree (%s %s %s %s %s %s %s; %s then %s)" % [
+		_modeName(mode), ended, card, told, on, swap, once, played, str(was), str(h.link.fighters())])
 	await _done([h, j])
 
 

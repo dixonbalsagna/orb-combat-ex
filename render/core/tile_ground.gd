@@ -23,6 +23,11 @@ var _clock: float = 0.0               # the render's own clock (the host's ticks
 var _cb_seen: int = 0                  # the store's records read
 var _cb_due: int = 0
 static var most_bowls: int = RenderLook.TILE_BOWLS   # tests only: 16 is what it was (crater_still_check --few)
+static var in_picture_first: bool = true   # tests only: false is what it was until 2026-12-27 (crater_still_check --by-nearness)
+var _cb_q := PackedVector3Array()      # their planet directions once more, for _picture_first
+var _cb_pv := Vector3.ZERO             # the camera's ground point at the last choice
+var _cb_back: float = 0.0              # ... and the side the view came from then: -1 the left, 1 the right, 0 it stood still (_picture_first)
+static var choose_on_turn: bool = true   # tests only: false is what it was until 2026-12-28 (crater_still_check's row 11)
 var _cb_a := PackedVector4Array()
 var _cb_b := PackedVector4Array()
 var marks: RenderGroundMarks = null   # ground B, G0: the marks' table (ground_marks), or null with the switch off
@@ -44,6 +49,8 @@ static var above: bool = true          # no body is drawn under the ground on sc
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
 static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
 static var street_laid: bool = false   # streets-laid (docs/rendering/pending/streets-laid): the streets painted on the line they were laid on, S.frame0 (data/render/streets.json laid; --streetlaid)
+const COPY_NOT: Array = ["ww_n", "ww_a", "ww_b", "wf_n", "wf_a", "wf_b", "wf_c", "fore_tone", "fore_relief", "fore_tone_k", "fore_tone_ramp", "fore_flat_span", "near_floor", "near_floor_k", "near_floor_band", "hts", "ids", "plane_tex", "pv", "pv0", "pvp", "hdp", "sdp", "hd", "sd", "hd0", "sd0", "strip_x", "plane_span", "globe_sx", "globe_off", "globe_lift_on", "globe_m"]   # the strip ground's uniforms the tiles never take (_copy_to)
+static var _copy_names: Dictionary = {}   # a shader's instance id -> the names _copy_to takes from it: asked of the shader and gone through once, not every time
 const STREET_OWN: Array = ["span_n", "street_spans", "avenue_n", "avenues"]   # ... and the uniforms it then sets itself, not copied from the strip ground
 static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving cracks keyed to the planet (RenderLook.CRACK_PLANET). --crackplanet
 static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
@@ -460,6 +467,7 @@ func _bowls(S: SimState) -> void:
 	var wide: float = maxf(1.0, WorldCraters.globeFlattenFade() / (1.0 + WorldCrater.RIM_OUT)) if RenderTileField.together and RenderTileField.floor_now and WorldCraters.globeFlatten() else 1.0
 	if S.storeN < _cb_seen:
 		_cb.clear()
+		_cb_q.clear()
 		_cb_by.clear()
 		_cb_seen = 0
 		_cb_fresh = true
@@ -468,6 +476,7 @@ func _bowls(S: SimState) -> void:
 		if int(S.store[o]) == WorldStore.KIND_CRATER:
 			var made: float = _clock - RenderLook.TILE_BOWL_OPEN - 1.0 if (_cb_fresh or _under_feet(S, Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]), float(S.store[o + 4]) * wide)) else _clock - maxf(S.T - float(S.store[o + 8]), 0.0)
 			_cb.append([S.store[o + 1], S.store[o + 2], S.store[o + 3], S.store[o + 4], S.store[o + 5], S.store[o + 6], made])
+			_cb_q.append(Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3]))
 			_cb_by[_cb_seen] = _cb[_cb.size() - 1]
 			fresh = true
 		_cb_seen += 1
@@ -478,14 +487,17 @@ func _bowls(S: SimState) -> void:
 			e[6] = _clock - RenderLook.TILE_BOWL_OPEN - 1.0
 			fresh = true
 	_cb_due -= 1
-	if not fresh and _cb_due > 0:
+	var full: bool = _cb.size() > most_bowls and in_picture_first
+	if not fresh and _cb_due > 0 and not (full and (_pv.distance_to(_cb_pv) * _reff > RenderLook.BOWL_FULL_STEP or _set_off())):
 		return
 	_cb_due = RenderLook.TILE_BOWL_FRAMES
 	var near: Array = []
 	var feet: Array = []   # where the bodies stand: a bowl under one is drawn before any nearer the camera (A1 clipping)
 	for f in (SimStage.bodies(S) if S.stage != null else S.fighters):
 		feet.append(field.dir_at(float(f.x), float(f.z) if "z" in f else 0.0, S.frame))
-	for k in range(_cb.size()):
+	if full:
+		near = _picture_first(feet)
+	for k in range(_cb.size() if not full else 0):
 		var e: Array = _cb[k]
 		var q := Vector3(e[0], e[1], e[2])
 		var dd: float = _pv.distance_squared_to(q)
@@ -494,8 +506,10 @@ func _bowls(S: SimState) -> void:
 				dd -= 16.0   # before every bowl by distance alone (a squared chord is under 4)
 				break
 		near.append([dd, k])
-	near.sort()
-	var n: int = mini(near.size(), mini(most_bowls, 16))
+	if not full:
+		near.sort()
+	_cb_pv = _pv
+	var n: int = mini(near.size(), mini(most_bowls, 16)) if not full else near.size()
 	var far: float = maxf(RenderLook.TILE_BOWL_REACH, 3.0 * pane.cam_rig.half_width(1280.0)) / field.R
 	for k in range(n, near.size()):   # then every other one that can be in the picture
 		var e: Array = _cb[int(near[k][1])]
@@ -515,6 +529,66 @@ func _bowls(S: SimState) -> void:
 	mat.set_shader_parameter("cb_b", _cb_b)
 	mat.set_shader_parameter("cb_rim", Vector2(WorldCrater.RIM_IN, WorldCrater.RIM_OUT))
 	mat.set_shader_parameter("cb_open", RenderLook.TILE_BOWL_OPEN)
+
+
+## Has the view set off across the picture since the last choice of bowls, or turned round? A choice made at rest gives the places left over to the biggest craters just outside either side, and one made
+## on the way left looks to the left alone. Kept for BOWL_FULL_STEP after that, it left out a big one the view was going to while smaller ones were drawn (crater_still_check's row 10 on alpha-1, 2026-12-28).
+func _set_off() -> bool:
+	var x: float = chart(_cb_pv).x
+	return choose_on_turn and absf(x) > RenderLook.BOWL_TURN_STEP and signf(x) != _cb_back
+
+
+## More craters than the vertex stage draws: the ones to draw, as _bowls' [key, which]. By nearness alone, craters beside, before and behind the picture, and those round bodies nobody sees, took the
+## places of one at its edge, and it came in late as the camera went to it (crater_still_check's row 8 on a match with 50 of them, 2026-12-27). So: those in the picture under a body; then the biggest
+## in it and, while the view moves, of those that can come in before the next choice; then the nearest to its edge; last those too small to see, too far off or under the horizon.
+## feet: where the bodies stand.
+func _picture_first(feet: Array) -> Array:
+	var rig = pane.cam_rig
+	var dist: float = rig.dist
+	var zoom: float = rig.zoom
+	var half: float = rig.half_width(1280.0)
+	var sees: float = sqrt(2.0 * _reff) * (sqrt(maxf(rig.position.y, 1.0)) + sqrt(RenderLook.BOWL_HORIZON_HILL))   # as far off as the ground still shows over the horizon
+	var stand := PackedVector3Array()   # the bodies in the picture, or nearly
+	for fd in feet:
+		if _pv.distance_to(fd) * _reff < sees:
+			var b: Vector2 = chart(fd)
+			if absf(b.x) * dist < (half + RenderLook.BOWL_SOON_REACH) * maxf(dist - b.y, 0.1 * dist):
+				stand.append(fd)
+	var back: float = signf(chart(_cb_pv).x) if _pv.distance_to(_cb_pv) * _reff > 1.0 else 0.0   # the side the view comes from: what is out of the picture there isn't about to come in
+	_cb_back = back
+	var keys := PackedInt64Array()   # a key in millionths, the smallest first, and which: numbers alone sort many times faster than pairs
+	for k in range(_cb_q.size()):
+		var q: Vector3 = _cb_q[k]
+		var r: float = float(_cb[k][3]) * (1.0 + WorldCrater.RIM_OUT)
+		var off: float = _pv.distance_to(q) * _reff
+		if off - r > sees:
+			keys.append(int(3.0e11 + off * 1.0e6) * 65536 + k)
+			continue
+		var p: Vector2 = chart(q)
+		var away: float = dist - p.y   # from the lens, in depth
+		var s: float = dist / maxf(away, 0.1 * dist)
+		var size: float = r * s
+		if away < -r or size * zoom < RenderLook.BOWL_SMALL_PX:
+			keys.append(int(3.0e11 + off * 1.0e6) * 65536 + k)
+			continue
+		var out: float = (absf(p.x) - r) * s - half   # how far outside the picture its edge is, in units at the fight's own depth
+		var key: float = 1.0 / (1.0 + size)
+		if out > 0.0:
+			var soon: bool = out < RenderLook.BOWL_SOON_REACH * s and p.x * back <= 0.0
+			key = (2.0 if back == 0.0 else 1.0) + key if soon else 4.0 + out
+		else:
+			key += 1.0
+			var by: float = (r + RenderLook.BOWL_FEET_NEAR) / field.R
+			for fd in stand:
+				if q.distance_squared_to(fd) < by * by:
+					key -= 1.0
+					break
+		keys.append(int(key * 1.0e6) * 65536 + k)
+	keys.sort()
+	var near: Array = []
+	for k in range(mini(keys.size(), most_bowls)):
+		near.append([0.0, keys[k] % 65536])
+	return near
 
 
 ## The level floors of the craters no tile has yet (RenderTileField.floors), each as open as its bowl, by the same clock and the same curve (tile_bowls), and all of them to every pane's ground.
@@ -831,13 +905,24 @@ func _copy_ground(src: ShaderMaterial) -> void:
 	_copy_to(mat, src)
 
 
+## The uniforms the tiles' materials take from a strip shader: all of them but COPY_NOT.
+static func copy_names(sh: Shader) -> Array:
+	var id: int = sh.get_instance_id()
+	if _copy_names.has(id):
+		return _copy_names[id]
+	var out: Array = []
+	for u in sh.get_shader_uniform_list():
+		if not (u.name in COPY_NOT):
+			out.append(u.name)
+	if not out.is_empty():
+		_copy_names[id] = out
+	return out
+
+
 func _copy_to(to: ShaderMaterial, src: ShaderMaterial) -> void:
-	for u in src.shader.get_shader_uniform_list():
-		var nm: String = u.name
+	for nm in copy_names(src.shader):
 		if street_laid and not _laid.is_empty() and nm in STREET_OWN:
 			continue   # streets-laid: the tile ground picks its own, the nearest the camera (_pick_streets)
-		if nm in ["ww_n", "ww_a", "ww_b", "wf_n", "wf_a", "wf_b", "wf_c", "fore_tone", "fore_relief", "fore_tone_k", "fore_tone_ramp", "fore_flat_span", "near_floor", "near_floor_k", "near_floor_band", "hts", "ids", "plane_tex", "pv", "pv0", "pvp", "hdp", "sdp", "hd", "sd", "hd0", "sd0", "strip_x", "plane_span", "globe_sx", "globe_off", "globe_lift_on", "globe_m"]:
-			continue
 		var v: Variant = src.get_shader_parameter(nm)
 		if v != null:
 			to.set_shader_parameter(nm, v)
@@ -1234,15 +1319,7 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
 	if _turn:
 		_soften(S, n)
-	for k in range(n):
-		_prof_rows[k] = _prof[k]
-	for r in range(1, nr):
-		var w: int = 1 << (r - 1)
-		for k in range(n):
-			var lo: float = _prof[k]
-			for q in range(maxi(k - w, 0), mini(k + w, n - 1) + 1):
-				lo = minf(lo, _prof[q])
-			_prof_rows[r * n + k] = lo
+	line_rows(_prof, n, nr, _prof_rows)
 	for k in range(n):   # over five points, so a groove's end doesn't step the ground in front of it
 		_prof_rows[nr * n + k] = 0.2 * (_prof_dug[maxi(k - 2, 0)] + _prof_dug[maxi(k - 1, 0)] + _prof_dug[k] + _prof_dug[mini(k + 1, n - 1)] + _prof_dug[mini(k + 2, n - 1)]) if dug else 0.0
 	nr += 1
@@ -1263,6 +1340,19 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
 	mat.set_shader_parameter("plane_span", half)
 	mat.set_shader_parameter("plane_d", _prof_d)   # F2: 0, the points about the camera over plane_span
 	water_mat.set_shader_parameter("plane_d", _prof_d)
+
+
+## The line's points (row 0) and the lowest of the points 1, 2, 4, 8 and 16 either side (the rows after it), written into rows. Each row is the lower of two
+## places in the row before, half its reach either side, which between them cover it: reading every point of every window was 8,600 reads a line.
+static func line_rows(prof: PackedFloat32Array, n: int, nr: int, rows: PackedFloat32Array) -> void:
+	for k in range(n):
+		rows[k] = prof[k]
+	for r in range(1, nr):
+		var h: int = maxi(1 << (r - 1) >> 1, 1)
+		var o: int = (r - 1) * n
+		for k in range(n):
+			var lo: float = minf(rows[o + maxi(k - h, 0)], rows[o + mini(k + h, n - 1)])
+			rows[r * n + k] = lo if r > 1 else minf(lo, rows[k])
 
 
 ## A turning line's points, eased towards the ground they're over now (RenderLook.LINE_TURN_SHARE): the same places along the strip as last frame, a point new at the window's end as it is. Where a crater has

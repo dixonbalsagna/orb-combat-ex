@@ -63,6 +63,12 @@ var failReason: String = ""   # failed's kind, for UI's card (docs/ui/lan-cards.
 var round: int = 0             # the match this handshake starts: 0 the first, then each rematch; a hello of another round is from another match, and is not this one's
 var sawRound: int = -1         # the highest round seen in the other PC's hellos (NetLan: a later one means it has started the rematch)
 var theirAgain: int = -1       # the other PC pressed Play again after match number theirAgain (NetLan's rematches)
+var choice: Dictionary = {}    # what this PC's player chose for the match this handshake starts (NetLan._choice), said in its hellos for a PC still on the last one ({}: nothing)
+var theirPick: String = ""     # the fighter the other PC's player takes after match number theirAgain ("": the one they have)
+var theirGround: String = ""   # ... and, a host's, the ground it takes: "new", "fresh" or "kept" ("": not said)
+var theirCard: Dictionary = {}   # the other PC's match-over card as it stands, before its player presses: {n, k, pick, ground}. For the screen only: a match is never built from it
+const GROUNDS: Array = ["new", "fresh", "kept"]
+static var choiceBlind: bool = false   # tests only: the other PC's choice not read (lan_check's control: a friend's pick must then be lost)
 var bye: bool = false          # the other PC left (Back to menu, Main menu, Quit)
 var hold: bool = false         # a joiner's: its hello waits while true (UI's warning before ready; NetLan.accept_warning)
 var world: Dictionary = {}     # NetWorld.digest of this PC's match as built ({}: not sent, as in the loopback checks)
@@ -137,7 +143,13 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 		"again":   # the other PC pressed Play again (NetLan.play_again), after its match number n
 			var n = pk.get("n", -1)
 			if (n is int or n is float) and int(n) >= 0 and int(n) < 1000000:
-				theirAgain = maxi(theirAgain, int(n))
+				_heardAgain(int(n), pk)
+		"card":   # the other PC's match-over card after its match number n, its k-th telling: only a newer one is taken (they can arrive out of order)
+			var cn = pk.get("n", -1)
+			var ck = pk.get("k", -1)
+			if not choiceBlind and (cn is int or cn is float) and (ck is int or ck is float) and int(cn) >= 0 and int(cn) < 1000000 and int(ck) >= 0 \
+					and (theirCard.is_empty() or int(cn) > int(theirCard.n) or (int(cn) == int(theirCard.n) and int(ck) > int(theirCard.k))):
+				theirCard = {"n": int(cn), "k": int(ck), "pick": _pickOf(pk), "ground": _groundOf(pk)}
 		"bye":   # the other PC left
 			bye = true
 		"building":   # the other PC builds the match, this far (a joiner, before its hello); only a number 0 to 100 is taken
@@ -157,6 +169,8 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 			var r = pk.get("r", 0)
 			if r is int or r is float:
 				sawRound = maxi(sawRound, int(r))
+				if int(r) >= 1 and int(r) < 1000000:   # a rematch's hello says what its sender chose, as its "again" did
+					_heardAgain(int(r) - 1, pk)
 			if not roundBlind and not ((r is int or r is float) and int(r) == round):
 				return   # a hello of another match: the one before a rematch, or the next (NetLan starts it on sawRound)
 			if int(pk.get("v", -1)) != PROTO:
@@ -211,6 +225,29 @@ func take(now: float, pk: Dictionary, tr: NetTransport) -> void:
 				tr.send(now, _hello())
 
 
+## The other PC pressed Play again after match number n, with its player's choice for the next. The choice is another PC's word: the pick is a short text or nothing (NetLan checks it
+## against the roster), the ground one of the three words or nothing.
+func _heardAgain(n: int, pk: Dictionary) -> void:
+	if n < theirAgain:
+		return   # an old one, late
+	theirAgain = n
+	if choiceBlind:
+		return
+	theirPick = _pickOf(pk)
+	theirGround = _groundOf(pk)
+
+
+## A choice is another PC's word: the pick a short text or nothing (NetLan checks it against the roster), the ground one of the three words or nothing.
+static func _pickOf(pk: Dictionary) -> String:
+	var p = pk.get("pick", "")
+	return p if p is String and p.length() <= 64 else ""
+
+
+static func _groundOf(pk: Dictionary) -> String:
+	var g = pk.get("ground", "")
+	return g if g is String and GROUNDS.has(g) else ""
+
+
 ## The match adopt started is built (matchKey and world set): the hellos go, and the round trips are measured again.
 func built() -> void:
 	adoptPending = false
@@ -235,6 +272,7 @@ func _hello() -> Dictionary:
 		h["offer"] = offer
 	if aura != null:
 		h["aura"] = aura
+	h.merge(choice)
 	return h
 
 

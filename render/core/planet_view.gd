@@ -243,6 +243,7 @@ var _crowd_first := PackedInt32Array()
 var _crowd_x := PackedFloat64Array()   # world x per person
 var _crowd_z := PackedFloat64Array()
 var _shown := PackedInt32Array()       # per building: figures standing at home, -1 before the first placement
+var _homes: Dictionary = {}            # the buildings with figures at home, of _shown
 var flight := CrowdFlight.new()
 var _blows: Array = []                 # this frame's blows (x): craters, scorch, building damage
 var _startled: Dictionary = {}         # crowd instance -> sim time it calms down (RenderLook.STARTLE_*)
@@ -1085,35 +1086,41 @@ func _startle(S: SimState) -> void:
 
 
 ## _startle's blows, each building and each of its figures looked at once (RenderLook.STARTLE_ONCE): a blow a key as there, the
-## buildings each reaches as there, then each figure against the blows that reach its building until one is within R. The same
-## figures are startled with the same time; a blast's 18 blows walked the same figures over and over.
+## buildings with people at home that each reaches, then each figure against the blows that reach its building until one is
+## within R. The same figures are startled with the same time. Few buildings have anybody at home, and finding every building
+## near each of a blast's 18 blows by its place took nine tenths of the pass (docs/rendering/beam-frames.md).
 func _startle_once(S: SimState, R: float) -> void:
+	if _blows.is_empty() or _homes.is_empty():
+		return
+	var far: float = R + _wmax + RenderLook.CROWD_SPREAD
+	var W: float = SimConst.W
 	var seen: Dictionary = {}
-	var by: Dictionary = {}          # building -> the blows that reach it, in their order
-	var order := PackedInt32Array()
+	var at := PackedFloat64Array()   # the blows' places in order along the planet, one near the seam on both sides of it
+	var by: Dictionary = {}          # ... and each one's own x
 	for bx in _blows:
-		var key: int = int(floor(SimWrap.wrap(bx) / (R * 0.5)))
+		var x: float = SimWrap.wrap(bx)
+		var key: int = int(floor(x / (R * 0.5)))
 		if seen.has(key):
 			continue
 		seen[key] = true
-		var cand := PackedInt32Array()
-		if _xs.size() == S.buildings.size():
-			_near_x(S, bx, R + _wmax + RenderLook.CROWD_SPREAD, cand)
-		else:
-			cand = PackedInt32Array(range(S.buildings.size()))
-		for bi in cand:
-			if _shown[bi] <= 0:
-				continue
-			var b = S.buildings[bi]
-			if absf(SimWrap.sdx(bx, b.x)) > R + b.w + RenderLook.CROWD_SPREAD:
-				continue
-			if not by.has(bi):
-				by[bi] = []
-				order.append(bi)
-			by[bi].append(bx)
+		for w in [x, x + W, x - W]:
+			if w > -far and w < W + far:
+				at.append(w)
+				by[w] = bx
+	at.sort()
 	var until: float = S.T + RenderLook.STARTLE_S
-	for bi in order:
-		var bl: Array = by[bi]
+	for bi in _homes:
+		var b = S.buildings[bi]
+		var x: float = SimWrap.wrap(b.x)
+		var i: int = at.bsearch(x - far)
+		var bl: Array = []
+		while i < at.size() and at[i] <= x + far:
+			var bx: float = by[at[i]]
+			if absf(SimWrap.sdx(bx, b.x)) <= R + b.w + RenderLook.CROWD_SPREAD:
+				bl.append(bx)
+			i += 1
+		if bl.is_empty():
+			continue
 		for j in range(_shown[bi]):
 			var ci: int = _crowd_first[bi] + j
 			var cx: float = _crowd_x[ci]
@@ -2330,6 +2337,10 @@ func _set_crowd(S: SimState, bi: int, b, alive: int) -> void:
 		for ci in flight.vanish(S, bi, b.x, slots, _crowd_x, _crowd_z, ground):
 			gone_now[ci] = true
 	_shown[bi] = alive
+	if alive > 0:
+		_homes[bi] = true
+	else:
+		_homes.erase(bi)
 	if tile_field != null and bi < _cv_ver.size():
 		_tiles_seen()
 		_cv_ver[bi] = tile_field.version
@@ -4267,6 +4278,7 @@ func _make_props(S: SimState) -> void:
 		_crowd.set_instance_color(ci, Color.WHITE)
 	_shown.resize(nb)
 	_shown.fill(-1)
+	_homes.clear()
 	flight.reset(nb)
 	_blows.clear()
 	_startled.clear()

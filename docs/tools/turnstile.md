@@ -51,7 +51,7 @@ node tools/machine/turnstile.mjs first simulation --only          # and nobody e
 node tools/machine/turnstile.mjs first --clear
 ```
 
-The name is the start of a session id (the column in `--status`) or the `ORB_SESSION` name it runs under. It ends by itself after 2 hours (`--minutes N`). Nothing running is stopped, and only runs through the launcher are held.
+The name is the start of a session id (the column in `--status`) or the `ORB_SESSION` name it runs under. A tool's job can be under another name than its session's (Orb's copy build is under `tools`): if no job waiting or running is under the name, `first` still sets it and warns, listing the names there are. It ends by itself after 2 hours (`--minutes N`). Nothing running is stopped, and only runs through the launcher are held.
 
 ## What it does not see
 

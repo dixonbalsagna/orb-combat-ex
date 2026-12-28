@@ -679,6 +679,7 @@ func _held_and_grind() -> void:
 	ok(sounds[0] == "impact.light.lite" and sounds[5] == "impact.light" and sounds[-1] == "impact.light", "the burst starts as the lite rattle and relaxes into the full light as the gap grows")
 	ok(pitches[0] > pitches[3] and pitches[3] > pitches[6] and absf(pitches[-1] - pitches[6]) < 0.03, "the pitch falls as it slows and then holds at its floor pace (one move settling)")
 	ok(pitches[0] / pitches[6] > 1.10 and pitches[0] / pitches[6] < 1.25, "by about three semitones (%.3f)" % (pitches[0] / pitches[6]))
+	_held_pile_on(t + 100000, lands, pitches, sounds, SEEDS)
 	# a mash replaces the burst: no settle for the mash's blows
 	cues.reset(92)
 	tick(t + 500, [cue("burst", "start", 0, {"source": "x", "n": t + 518})])
@@ -723,6 +724,54 @@ func _held_and_grind() -> void:
 	cues.reset(95)
 	var rr: Array = tick(t5 + 500, [cue("launcher_rest", "flurry", 0, {"target": 1.0})])
 	ok(rr.size() == 1 and rr[0].sound == "launcher.rest" and rr[0].bus == "Sfx" and rr[0].duck.is_empty(), "an opening while the launcher rests: a dull knock, no ping, no duck")
+
+
+## A held X in Pile-On (rulings-2026-12-20 section 2b): the same burst start and end, but the hits come with no blow cue, and from the third
+## the grunt says horde_blow "half". It must sound as one on one's held run does.
+func _held_pile_on(t: int, lands: Array, duel_p: Array, duel_s: Array, seeds: int) -> void:
+	var was = S.fighters[1].hd
+	S.fighters[1].hd = SimState.HordeBody.new()
+	S.fighters[1].hd.kind = 1
+	var half := func() -> SimState.FxEvent: return cue("horde_blow", "half", 0, {"source": String(S.fighters[1].keys)})
+	var mean_p: Array = []
+	var sounds: Array = []
+	for sd in range(seeds):
+		cues.reset(1000 + sd)
+		var tb: int = t + sd * 1000
+		var run_p: Array = []
+		var run_s: Array = []
+		tick(tb, [dmg(0, "light", 12.0)])
+		tick(tb + 16, [cue("burst", "start", 0, {"source": "x", "n": tb + 18})])
+		var ats: Array = lands.map(func(l): return tb + l) + [tb + 66, tb + 76, tb + 86]
+		for i in range(ats.size()):
+			if i == lands.size():
+				tick(tb + 57, [cue("burst", "end", 0, {"source": "x", "k": 8.0})])
+			var r: Array = tick(ats[i], ([half.call()] if i >= 1 else []) + [dmg(0, "light", 12.0)])
+			var c = r.filter(func(x): return x.sound.begins_with("impact.light") or x.sound == "horde.half")[0]
+			run_p.append(c.pitch)
+			run_s.append(c.sound)
+		if mean_p.is_empty():
+			mean_p = run_p.map(func(_x): return 0.0)
+			sounds = run_s
+		for i in range(run_p.size()):
+			mean_p[i] += run_p[i] / float(seeds)
+	print("     held X in Pile-On, sound by blow: %s" % str(sounds))
+	ok(sounds == duel_s, "a held X in Pile-On has one on one's knocks, blow for blow, not the half's tiny one")
+	var apart: float = 0.0
+	for i in range(mean_p.size()):
+		apart = maxf(apart, absf(mean_p[i] - duel_p[i]))
+	ok(mean_p.size() == duel_p.size() and apart < 0.04, "and settles in pitch as it does (%.3f apart at most)" % apart)
+	# no burst: a half is still the half's own knock
+	cues.reset(96)
+	var alone: Array = tick(t + 40000, [half.call(), dmg(0, "light", 12.0)])
+	ok(alone.any(func(x): return x.sound == "horde.half"), "a tap's half sounds as before")
+	# a pause after the run: the next tap is a tap
+	cues.reset(97)
+	tick(t + 41000, [cue("burst", "start", 0, {"source": "x", "n": t + 41018})])
+	tick(t + 41018, [dmg(0, "light", 12.0)])
+	var later: Array = tick(t + 41060, [half.call(), dmg(0, "light", 12.0)])
+	ok(later.any(func(x): return x.sound == "horde.half"), "after a pause the run is over")
+	S.fighters[1].hd = was
 
 
 # ---- step 1: the voices (needs the scene tree)

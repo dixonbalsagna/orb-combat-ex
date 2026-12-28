@@ -394,7 +394,10 @@ func _run(pname: String, freezeRule: bool, keepOut: bool, askDelay: int = 0, two
 			(at[frame] as Callable).call(lans, players)
 		for kk2 in range(2):
 			if frame == int(again[kk2]):
-				lans[kk2].play_again()
+				var ch: Array = opts.get("choices", [["", ""], ["", ""]])[kk2]   # [the fighter this PC's card picks, its ground]; "" leaves it
+				if str(ch[0]) != "":
+					lans[kk2].set_fighter(str(ch[0]))
+				lans[kk2].play_again(str(ch[1]))
 		if int(leaveAt[0]) >= 0 and frame == int(leaveAt[1]):
 			lans[int(leaveAt[0])].leave()
 		if frame == int(rfOff[1]) - 1:
@@ -890,6 +893,120 @@ func _rematched(r: Dictionary) -> bool:
 	return a.rematches == 1 and b.rematches == 1 and a.seed == b.seed and a.seed != int(r.firstSeed) and sa != null and sb != null and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched > 0 and sb.checksMatched > 0 and a.net.hs.failed == "" and b.net.hs.failed == ""
 
 
+## A rematch as _rematchRun's, a one-on-one's, where each PC presses with its own choice: [[the host's pick, ground], [the friend's]]. quiet: the PC whose "again" is never sent (0 or 1,
+## -1 neither), so the other hears its choice from its next hello only. extra: more of _run's options. r.first is the first match's world, both PCs'.
+func _choiceRun(choices: Array, quiet: int = -1, extra: Dictionary = {}) -> Dictionary:
+	var keepT: int = ticks
+	ticks = 600
+	var first: Array = [[{}, {}]]
+	var opts: Dictionary = {"koAt": 100, "koOver": 2, "again": [160, 200] if quiet == 0 else [200, 160], "choices": choices,
+		"at": {1: func(lans, _p) -> void:
+			first[0] = [(lans[0].net.hs.world as Dictionary).duplicate(), (lans[1].net.hs.world as Dictionary).duplicate()]
+			if quiet >= 0:
+				lans[quiet].sendAgain = false}}
+	opts.merge(extra, true)
+	var r: Dictionary = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, opts)
+	ticks = keepT
+	r["first"] = first[0]
+	return r
+
+
+## The next match both PCs are on: [the same seed as the first, the two seeds agree, the two fighters each PC plays it with, the swap each says, its ground and towns as the first match's, it agrees].
+func _next(r: Dictionary, firstSeed: int = NetLan.SEED) -> Dictionary:
+	var a: NetLan = r.lans[0]
+	var b: NetLan = r.lans[1]
+	var sa: NetSession = a.net.session
+	var sb: NetSession = b.net.session
+	var run: bool = a.rematches == 1 and b.rematches == 1 and sa != null and sb != null
+	var who: Array = []
+	for l in [a, b]:
+		who.append([String(l.gameHost.S.fighters[0].id), String(l.gameHost.S.fighters[1].id)])
+	var ground: bool = run
+	for k in range(2):
+		var w: Dictionary = r.lans[k].net.hs.world
+		ground = ground and not (r.first[k] as Dictionary).is_empty() and w.get("g") == r.first[k].get("g") and w.get("t") == r.first[k].get("t") and w.get("n") == r.first[k].get("n")
+	return {"same": a.seed == firstSeed, "one": a.seed == b.seed, "who": who, "swapped": [a.swapped, b.swapped], "ground": ground,
+		"agrees": run and a.seed == b.seed and sa.desync.is_empty() and sb.desync.is_empty() and sa.checksMatched > 0 and sb.checksMatched > 0 and a.fighters() == b.fighters()}
+
+
+## Play again with a fighter pick and the same start (Orb, 26 December; docs/design/the-rematch.md).
+func _freshRows() -> void:
+	var pa: String = "PROTAGONIST"
+	var rv: String = "RIVAL"
+	ok(NetLan.pickable() == [pa, rv] and UiModes.fighters() == NetLan.pickable(), "fresh: the two the roster lets a player take, as UI's list has them (%s)" % str(NetLan.pickable()))
+	var bad: Array = []
+	for c in [[["", ""], [pa, rv], false], [["", pa], [rv, pa], true], [[rv, ""], [rv, pa], true], [[rv, pa], [rv, pa], false], [[pa, ""], [pa, rv], false], [["REFERENCE", "NOBODY"], [pa, rv], false], [[rv, rv], [rv, pa], true], [[pa, pa], [rv, pa], true]]:
+		var got: Dictionary = NetLan.pairOf([pa, rv], c[0][0], c[0][1], NetLan.pickable(), false)
+		if got.slots != c[1] or got.swapped != c[2]:
+			bad.append([c[0], got])
+	ok(bad.is_empty() and NetLan.pairOf([pa, rv], "", pa, NetLan.pickable(), true) == {"slots": [pa, pa], "swapped": false},
+		"fresh: one pick of the other's fighter swaps the two and says so, an exchange both asked for says nothing, a pick the roster hasn't got keeps, and two may share one where the game allows it (%s)" % str(bad))
+	ok(NetLan.savedDirFor("macOS", "/A.app/Contents/MacOS", "/data") == "/data/saved" and NetLan.savedDirFor("Windows", "C:/g", "C:/u") == "C:/g/saved" and NetLan.savedDirFor("Linux", "/g", "/u") == "/g/saved",
+		"saved: beside the game on Windows and Linux, in the game's own data folder on a Mac")
+	var plain := _choiceRun([["", ""], ["", ""]])
+	var n0: Dictionary = _next(plain)
+	ok(not n0.same and n0.agrees and n0.who == [[pa, rv], [pa, rv]] and n0.swapped == [false, false] and plain.lans[0].net.hs.choice.is_empty() and plain.lans[1].net.hs.choice.is_empty(),
+		"fresh: a plain Play again is as it was: a new seed, the same fighters, and nothing more said (%s)" % str(n0))
+	_close(plain)
+	for row in [
+			["the host's same start, the friend's choice of it not needed", [["", "fresh"], ["", ""]], -1, true, [pa, rv], false],
+			["only the friend asks for the same start: the host's word counts", [["", ""], ["", "fresh"]], -1, false, [pa, rv], false],
+			["the friend takes the host's fighter: swapped", [["", "fresh"], [pa, ""]], -1, true, [rv, pa], true],
+			["the host takes the friend's, its again lost: the friend hears it from the hello", [[rv, "fresh"], ["", ""]], 0, true, [rv, pa], true],
+			["the friend takes the host's, their again lost: the host hears it from the hello", [["", "fresh"], [pa, ""]], 1, true, [rv, pa], true],
+			["both ask for each other's: exchanged, with nothing to say", [[rv, "kept"], [pa, ""]], -1, true, [rv, pa], false],
+			["picks the roster hasn't got are not taken", [["REFERENCE", "fresh"], ["NOBODY", "nonsense"]], -1, true, [pa, rv], false]]:
+		var r := _choiceRun(row[1], row[2])
+		var n: Dictionary = _next(r)
+		print("  fresh, %s: %s" % [row[0], str(n)])
+		ok(n.agrees and n.same == row[3] and (not row[3] or n.ground) and n.who == [row[4], row[4]] and n.swapped == [row[5], row[5]], "fresh, %s (%s)" % [row[0], str(n)])
+		_close(r)
+	_cardRows()
+	var host: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": true}   # a Pile-On: the players are its first two
+	var po := _choiceRun([["", "fresh"], [pa, ""]], -1, {"offer": {"seed": 4242, "setup": host}})
+	var np: Dictionary = _next(po, 4242)
+	ok(np.agrees and np.same and np.ground and np.who == [[rv, pa], [rv, pa]] and np.swapped == [true, true] and po.lans[0].gameHost.S.hordeOn,
+		"fresh, a Pile-On: the same start with the two swapped, on both, and they agree (%s)" % str(np))
+	_close(po)
+
+
+## The match-over card before anyone has pressed: each PC's choice on the other's screen; then the presses, a changed mind, and a late card that must not undo a press.
+func _cardRows() -> void:
+	var pa: String = "PROTAGONIST"
+	var rv: String = "RIVAL"
+	var seen: Array = [{}, {}]
+	var r := _choiceRun([["", ""], ["", ""]], -1, {"again": [260, 240], "at": {
+		1: func(lans, _p) -> void: seen[1] = [(lans[0].net.hs.world as Dictionary).duplicate(), (lans[1].net.hs.world as Dictionary).duplicate()],
+		150: func(lans, _p) -> void:
+			lans[1].set_fighter(pa)
+			lans[0].set_ground("fresh"),
+		200: func(lans, _p) -> void: seen[0] = {"friend": [lans[0].friendFighter(), lans[1].friendFighter()], "ground": [lans[0].ground(), lans[1].ground()], "ready": [lans[0].friendReady(), lans[1].friendReady()], "rematches": lans[0].rematches}}})
+	r.first = seen[1]
+	var n: Dictionary = _next(r)
+	var told: Array = (r.lans[0].stateLog as Array).filter(func(x) -> bool: return x.get("friend") == pa)
+	var heard: Array = (r.lans[1].stateLog as Array).filter(func(x) -> bool: return x.get("ground") == "fresh")
+	var both: Array = []
+	for k in range(2):
+		both.append((r.lans[k].stateLog as Array).any(func(x) -> bool: return x.state == "starting" and x.get("swapped") == true))
+	print("  the card before the press: %s; then %s" % [str(seen[0]), str(n)])
+	ok(seen[0].friend == [pa, pa] and seen[0].ground == ["fresh", "fresh"] and seen[0].ready == [false, false] and seen[0].rematches == 0 and not told.is_empty() and not heard.is_empty(),
+		"card: before anyone presses, the host sees the friend's pick and the friend the host's ground, both on the states UI is given (%s, %d and %d states)" % [str(seen[0]), told.size(), heard.size()])
+	ok(n.agrees and n.same and n.ground and n.who == [[rv, pa], [rv, pa]] and both == [true, true] and r.lans[0].nextPick == "" and r.lans[1].nextPick == "" and r.lans[0].ground() == "new" and r.lans[1].ground() == "new",
+		"card: both then press: the next match has what the cards held, both are told they swapped as it starts, and the next card starts clean (%s %s)" % [str(n), str(both)])
+	_close(r)
+	var mid: Array = [{}, {}]
+	var q := _choiceRun([["", ""], ["", ""]], -1, {"again": [240, 200], "at": {
+		150: func(lans, _p) -> void: lans[1].set_fighter(pa),
+		180: func(lans, _p) -> void: lans[1].set_fighter(rv),
+		205: func(lans, _p) -> void: lans[1].net.tr.send(0.0, {"hs": "card", "n": 0, "k": 999999, "pick": pa, "ground": ""}),
+		225: func(lans, _p) -> void: mid[0] = {"friend": lans[0].friendFighter(), "ready": [lans[0].friendReady(), lans[1].friendReady()], "late": lans[0].net.hs.theirCard.get("pick")}}})
+	var m: Dictionary = _next(q)
+	print("  a changed mind and a late card: %s; then %s" % [str(mid[0]), str(m.who)])
+	ok(mid[0].late == pa and mid[0].friend == rv and mid[0].ready == [true, false] and m.who == [[pa, rv], [pa, rv]] and m.swapped == [false, false] and m.agrees,
+		"card: the friend's press is their last word: a card telling that arrives after it changes nothing, and the host reads them as ready (%s %s)" % [str(mid[0]), str(m)])
+	_close(q)
+
+
 ## Step 5: Play again, a lost again, a leave after the match and a leave in it.
 func _rematchRows() -> void:
 	var r: Dictionary = _rematchRun(false, [-1, -1], 1)   # in a Pile-On, after the waves are cleared; the rows below, after both are down
@@ -1339,6 +1456,14 @@ func _drawRows() -> void:
 			"draw, %s: both PCs play planet %d, drawn off that match's seed, on its baked start, and agree (%s)" % [row[2], int(row[1]), str(g)])
 	ok(r.lans[0].rematches == 1 and r.lans[1].rematches == 1 and int(first[0].get("planet", [0])[0]) != int(next.get("planet", [0])[0]), "draw: Play again moved both to another planet, though the next match's own seed draws the same one")
 	_close(r)
+	var kept: Array = [{}]
+	var look2 := func(lans, _p) -> void:
+		kept[0] = _drawn(lans)
+	r = _run("lan", true, true, 0, false, true, true, -1, true, [], false, false, -1, 0, {"offer": {"seed": seedA, "setup": su}, "koAt": 200, "again": [600, 640], "choices": [["", "fresh"], ["", ""]], "at": {590: look2}})
+	var held: Dictionary = _drawn(r.lans)
+	ok(r.lans[0].rematches == 1 and r.lans[1].rematches == 1 and r.lans[0].seed == seedA and r.lans[1].seed == seedA and held.get("planet") == kept[0].get("planet") and held.get("same", 0) > 0 and held.get("diff", 1) == 0,
+		"draw: with the same start asked for, a drawn planet is kept: the same planet and seed again, and they agree (%s)" % str(held))
+	_close(r)
 	WorldDefault.setForTest(wasMode, wasRandom)
 	WorldStarts.data()["enabled"] = wasStarts
 	ticks = keepT
@@ -1615,6 +1740,20 @@ func _init() -> void:
 		print("control, the net_state events off: the PCs raised %d and %d states" % [so.lans[0].stateLog.size(), so.lans[1].stateLog.size()])
 		ok(so.lans[0].stateLog.is_empty() and so.lans[1].stateLog.is_empty(), "with the events off, no state may reach UI, and the state rows would fail")
 		_close(so)
+		NetHandshake.choiceBlind = true
+		var cp := _choiceRun([["", "fresh"], ["PROTAGONIST", ""]])
+		NetHandshake.choiceBlind = false
+		var cn: Dictionary = _next(cp)
+		print("control, the other PC's choice not read: %s" % str(cn))
+		ok(cn.who != [["RIVAL", "PROTAGONIST"], ["RIVAL", "PROTAGONIST"]] or cn.swapped != [true, true], "with the other PC's choice not read, the friend's pick must be lost")
+		_close(cp)
+		NetLan.sameBlind = true
+		var cs := _choiceRun([["", "fresh"], ["", ""]])
+		NetLan.sameBlind = false
+		var sn: Dictionary = _next(cs)
+		print("control, the same start ignored: %s" % str(sn))
+		ok(not sn.same, "with the same start ignored, a new seed must be drawn")
+		_close(cs)
 		NetHandshake.commitBlind = true
 		_w0 = null
 		var cb: Array = _worldPair("", ["1a2b3c4", "9f8e7d6"])
@@ -1903,6 +2042,7 @@ func _init() -> void:
 	_rfRows()
 	_discoveryRows()
 	_rematchRows()
+	_freshRows()
 	_againRows()
 	_takenBackRows()
 	_duelRows()

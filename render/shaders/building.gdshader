@@ -1036,27 +1036,38 @@ void fragment() {
 		float calm_over = lum(col) - lum(calm_w);
 		col = calm_over > calm_tone.y ? at_lum(col, lum(col) - calm_k * lit_w * (calm_over - calm_tone.y)) : col;   // a lit pane: nearer its wall, and as warm as it was
 	}
+	bool gh_line = gh_on && gh_edge <= ghost_look.z;
+	vec3 gplain = vec3(0.0);
 	if (gh_on) {
-		// see-through: plain, no windows or marks; the edges darker
-		vec3 gplain = flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35) * calm_house;
-		gplain = gh_edge <= ghost_look.z ? gplain * ghost_look.w : gplain;
-		col = gh_low ? mix(col, gplain, gh_k) : gplain;   // (the footing's doors and windows go as it does)
+		// see-through: plain, no windows or marks; the edges darker; and all of it as far as the wall has gone. (Its windows went in the first frame of an opening
+		// and came back in the one after the last of a closing, so for two or three frames a wall that was all but solid stood there blank.)
+		gplain = flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35) * calm_house;
+		if (gh_line) {
+			gplain *= ghost_look.w;   // (put on last, below: the calm isn't for a line, and one that was half calm stood out pale)
+		} else {
+			col = mix(col, gplain, gh_k);
+		}
 	}
 	if (v_look.z > 0.001) {
 		// The rows' haze: the air's colour toward the horizon in this direction, more of it the farther back the row.
 		vec3 far_c = sky_color(min(elevation(v_view), horizon + 0.3 * sky_tan));
 		col = mix(col, far_c, v_look.z);
 		calm_w = mix(calm_w, far_c, v_look.z);
+		gplain = mix(gplain, far_c, v_look.z);
 	}
-	if (calm_k > 0.0 && !(gh_on && gh_edge <= ghost_look.z)) {   // (a see-through model's edges stay dark: they are lines)
+	float gh_all = gh_on && !gh_line ? gh_k : 0.0;
+	if (calm_k > 0.0) {
 		// a lit pane goes as far as its wall does, so it still shows on it; one sky tone for the whole picture, or a wall would be dark at the top and pale at the foot, like fog
-		float cw = mix(lum(col), lum(calm_w), gh_on ? 0.0 : lit_w);
+		float cw = mix(lum(col), lum(calm_w), lit_w * (1.0 - gh_all));
 		float calm_n = smoothstep(-2200.0, -1200.0, vi_dmg.w);
 		float calm_was = max(lum(col), 0.0001);
 		col = at_lum(col, calm_was + calm_k * (calm_lum(cw, calm_n) - cw));
 		float calm_is = lum(col);
 		// ... and as much as a near wall loses in light it gains in colour, so a cream house, an ochre one and a gray one stay three houses
 		col = max(vec3(calm_is) + (col - vec3(calm_is)) * (1.0 + calm_town_by.w * calm_n * max(1.0 - calm_is / calm_was, 0.0)), vec3(0.0));
+	}
+	if (gh_line) {
+		col = mix(col, gplain, gh_k);   // a see-through model's edges are lines, and stay dark
 	}
 	float ph = max(pan_haze, pan_whip);   // the whole town's haze behind its switch, or a whip's
 	if (ph > 0.001) {

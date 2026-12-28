@@ -250,6 +250,8 @@ jobs:
         run: node tools/clips/trial-clips-selftest.mjs
       - name: "Other people's code (no unlisted copy of a listed snippet, so every package carries its notice)"
         run: node tools/third-party.mjs --check
+      - name: 'The button table prints every page (Combat''s data, tools/buttons.mjs)'
+        run: node tools/buttons.mjs --self-check
       - name: "The licenses screen's copy of those credits is current (UI's generator)"
         run: node ui/tools/third_party_notices.mjs --check
       - name: 'Linux first-start kit (the script a person runs for G23, tried with a stand-in program)'
@@ -702,15 +704,15 @@ jobs:
       - name: Crater still, negative control (with both switches off exactly 3 rows must fail)
         run: |
           out="${RUNNER_TEMP}/crater-neg.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --negative-control > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --negative-control > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *CRATER STILL: 3 check\(s\) failed' "$out"
       - name: Crater still, swing negative control (swing-line off, its swing and edges rows alone must fail)
         run: |
           out="${RUNNER_TEMP}/crater-swing-neg.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --negative-swing > "$out" 2>&1; then cat "$out"; echo "the swing negative control passed: the swing row cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --negative-swing > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the swing negative control passed: the swing row cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *CRATER STILL: 2 check\(s\) failed' "$out"
       # Rendering's ground marks (ground B, G0: docs/rendering/pending/ground-marks). It sets its own switch, so main's data does. Under 1 min.
@@ -719,8 +721,8 @@ jobs:
       - name: Ground marks, negative control (a spoiled row and forgotten made clocks, exactly 2 rows must fail)
         run: |
           out="${RUNNER_TEMP}/ground-marks-neg.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_marks_check.gd -- --negative-control > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_marks_check.gd -- --negative-control > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND MARKS: 2 check\(s\) failed' "$out"
       # Rendering's ground cracks (ground B, G1: docs/rendering/pending/ground-cracks). It sets its own switch, so main's data does. Under 1 min.
@@ -729,8 +731,8 @@ jobs:
       - name: Ground cracks, negative control (a spoiled table, exactly 1 row must fail)
         run: |
           out="${RUNNER_TEMP}/ground-cracks-neg.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_cracks_check.gd -- --negative-control > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_cracks_check.gd -- --negative-control > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND CRACKS: 1 check\(s\) failed' "$out"
       # Rendering's streets laid (docs/rendering/pending/streets-laid; World's docs/world/road-paint.md). It sets its own switch, so main's data does. About 1 min.
@@ -739,8 +741,8 @@ jobs:
       - name: Streets laid, negative control (the switch off, exactly 2 rows must fail)
         run: |
           out="${RUNNER_TEMP}/streets-neg.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/streets_check.gd -- --negative-control > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/streets_check.gd -- --negative-control > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *STREETS LAID: 2 check\(s\) failed' "$out"
       # Rendering's ground scars (ground B step 3: docs/rendering/pending/ground-scars). It sets its own switch, so main's data does. About 1 min.
@@ -749,10 +751,29 @@ jobs:
       - name: Ground scars, negative control (the switch off, exactly 3 rows must fail)
         run: |
           out="${RUNNER_TEMP}/ground-scars-neg.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_scars_check.gd -- --negative-control > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_scars_check.gd -- --negative-control > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND SCARS: 3 check\(s\) failed' "$out"
+      # Rendering's beam frames (docs/rendering/beam-frames.md): the same picture for less work in one frame. Under a minute.
+      - name: 'Beam frames (the scars read once for both views and only the new records, the sight line and the settings as before, bit for bit; under 1 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/beam_frames_check.gd'
+      - name: Beam frames, negative control (every record again for each view, as before; exactly 1 row must fail)
+        run: |
+          out="${RUNNER_TEMP}/beam-frames-neg.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/beam_frames_check.gd -- --as-was > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *BEAM FRAMES: 1 check\(s\) failed' "$out"
+      - name: 'Who a blast startles is as asking each figure gives, found through the houses with people at home (docs/rendering/beam-frames.md; under 2 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/startle_check.gd'
+      - name: ... negative control (one house missing from the list; exactly 2 rows must fail)
+        run: |
+          out="${RUNNER_TEMP}/startle-neg.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/startle_check.gd -- --one-lost > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *STARTLE: 2 check\(s\) failed' "$out"
 
   # Split from godot-sim-b on 2026-12-12 (26 minutes of 30).
   godot-horde:
@@ -796,6 +817,10 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/set_piece_check.gd -- --ci'
       - name: 'Aimed finish (Pile-On: a finish goes up, up and away, across, down and away or into something by the stick, on one body from one saved moment; no match left waiting for a finished body, with its negative controls inside; Encounter, about 2 min)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/finish_check.gd'
+      - name: 'Held X (Pile-On: X kept down is one on one''s burst at the same enemy, its pace, worth and every stop; it never breaks one sooner than a slow mash and never finishes one; the switch off is one blow; with its negative controls inside; Combat)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/held_check.gd'
+      - name: 'Body hits (Pile-On: what a sent body does to another it touches: who is hit, from what speed, broken, knocked, pushed or sent on, never a player, and a send into a building still gets there; each touch staged; Encounter, about 2 min)'
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/body_hit_check.gd'
 
   # Split from godot-parity-b and godot-sim on 2026-12-12.
   godot-states:
@@ -938,8 +963,8 @@ jobs:
       - name: "... negative control (nothing waits: must fail)"
         run: |
           out="${RUNNER_TEMP}/blast-frame-before.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/blast_frame_check.gd -- --as-before > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/blast_frame_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^FAIL .*frames took a crater' "$out"
       - name: Foreground line (the sight line over the marks kept by column is the store's own ground, asks few columns a read, makes no read while nothing changes, and holds through a rollback and a turn; about a minute)
@@ -1482,36 +1507,36 @@ jobs:
       - name: "... negative control (each tile shown as soon as it's done, as until 2026-12-25: must fail)"
         run: |
           out="${RUNNER_TEMP}/gap-before.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --as-before --only=1,3,8,12 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --as-before --only=1,3,8,12 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "... negative control (a crater's level ground comes with its tiles: must fail)"
         run: |
           out="${RUNNER_TEMP}/gap-late.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --floor-late --only=9 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --floor-late --only=9 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "... negative control (every skirt as short as it was: must fail)"
         run: |
           out="${RUNNER_TEMP}/gap-shallow.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --shallow --only=10 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --shallow --only=10 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "... negative control (every waiting mark asks its tiles in one frame: must fail)"
         run: |
           out="${RUNNER_TEMP}/gap-once.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --at-once --only=11 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --at-once --only=11 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "... negative control (an old trench under a new crater stays till the crater's tiles come: must fail)"
         run: |
           out="${RUNNER_TEMP}/gap-trench.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --trench-stays --only=13 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --trench-stays --only=13 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "A crater nobody touches stays still as the camera turns, with more of them in the picture than sixteen (crater_still_check)"
@@ -1519,10 +1544,17 @@ jobs:
       - name: "... negative control (only the sixteen nearest drawn, as until 2026-12-23: must fail)"
         run: |
           out="${RUNNER_TEMP}/crater-few.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --few > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --few > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL many: ' "$out"
+      - name: "... negative control (with more craters about than can be drawn, the nearest to the camera chosen, in the picture or not, as until 2026-12-27: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/crater-nearness.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/crater_still_check.gd -- --by-nearness > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL full: ' "$out"
 
   render-checks-orb-b:
     name: Rendering checks in Orb's full state 2 (evacuation, cues, ground)
@@ -1556,15 +1588,15 @@ jobs:
       - name: "... negative control (every height worked out as it was, twice a body: must fail)"
         run: |
           out="${RUNNER_TEMP}/height-before.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd -- --as-before > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *BODY HEIGHT: 1 check\(s\) failed' "$out"
       - name: "... negative control (a crater that reaches a place left out: must fail)"
         run: |
           out="${RUNNER_TEMP}/height-few.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd -- --few-craters > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/body_height_check.gd -- --few-craters > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *BODY HEIGHT: 1 check\(s\) failed' "$out"
       - name: "What the sky shader is handed (sky_check)"
@@ -1576,8 +1608,8 @@ jobs:
       - name: "... negative control (it is left out of the start: must fail)"
         run: |
           out="${RUNNER_TEMP}/boot-act-left.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/boot_act_check.gd -- --leave-out > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/boot_act_check.gd -- --leave-out > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *BOOT ACTS: 3 check\(s\) failed' "$out"
       - name: "Who is drawn under water is who the match has under it, in the sea, in lakes and in holes a fight dug (under_level_check)"
@@ -1585,8 +1617,8 @@ jobs:
       - name: "... negative control (the level read from the ground as it was before the fight: must fail)"
         run: |
           out="${RUNNER_TEMP}/under-level-before.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/under_level_check.gd -- --as-before > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/under_level_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *UNDER LEVEL: 2 check\(s\) failed' "$out"
       - name: "A tree the planet's turn brings close goes whole, by its foot, and none stands before the fight (trees_whole_check)"
@@ -1594,8 +1626,8 @@ jobs:
       - name: "... negative control (each corner of it asked by itself: must fail)"
         run: |
           out="${RUNNER_TEMP}/trees-by-corner.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/trees_whole_check.gd -- --by-corner > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/trees_whole_check.gd -- --by-corner > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *TREES WHOLE: 1 check\(s\) failed' "$out"
       - name: "Developer keys do nothing when they are off (dev_keys_check)"
@@ -1633,8 +1665,8 @@ jobs:
         run: |
           out="${RUNNER_TEMP}/slide-neg.txt"
           for a in "--holes --tiers=3 --no-lift" "--holes --tiers=3 --bury" "--tiers=3 --spots=1 --old-cut" "--undo --tiers=4 --spots=1 --old-cut"; do
-            if "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- $a --dirs=toward --slow > "$out" 2>&1; then cat "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
-            cat "$out"
+            if "$GODOT" --headless --path . --script res://render/tools/slide_feet_check.gd -- $a --dirs=toward --slow > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
+            sed 's/^/control: /' "$out"
             if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
             grep -qE '^slide feet check FAILED' "$out"
           done
@@ -1648,8 +1680,8 @@ jobs:
         run: |
           out="${RUNNER_TEMP}/plough-neg.txt"
           for a in --off --late --deep; do
-            if "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- $a --tiers=3 --spots=1 --slow > "$out" 2>&1; then cat "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
-            cat "$out"
+            if "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- $a --tiers=3 --spots=1 --slow > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control $a passed: the check cannot fail"; exit 1; fi
+            sed 's/^/control: /' "$out"
             if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
             grep -qE '^plough check FAILED' "$out"
           done
@@ -1674,8 +1706,8 @@ jobs:
       - name: "... negative control (every building at the match's height, as until 2026-12-23: one hangs in the sky, and it must fail)"
         run: |
           out="${RUNNER_TEMP}/house-neg.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/house_foot_check.gd -- --places=0 --no-drop > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/house_foot_check.gd -- --places=0 --no-drop > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^house foot check FAILED' "$out"
       - name: "No solid wall hides any part of a player, and no house that hides nobody stands open: behind houses, in them, beside them, as they fall, after a turn, down a street (house_seen_check)"
@@ -1683,8 +1715,8 @@ jobs:
       - name: "... negative control (the old rule: must fail)"
         run: |
           out="${RUNNER_TEMP}/house-seen-before.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd -- --as-before --places=2 > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd -- --as-before --places=2 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^FAIL .*looks at a house in nobody' "$out"
       - name: "With Reduce flashing on, what a fast view passes is calmed before it moves, gently, not at all in a still view, and never changes its tone in one tick when somebody is sent (docs/rendering/fast-view-calm.md)"
@@ -1692,31 +1724,34 @@ jobs:
       - name: "... negative control (the calm waits for the view to move, and it must fail)"
         run: |
           out="${RUNNER_TEMP}/calm-neg.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/town_calm_check.gd -- --late > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/town_calm_check.gd -- --late > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^town calm check FAILED' "$out"
       - name: "... negative control (the ground goes from the fast view's calm to a throw's in one tick, as until 2026-12-24, and it must fail)"
         run: |
           out="${RUNNER_TEMP}/calm-jump.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/town_calm_check.gd -- --jump > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/town_calm_check.gd -- --jump > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^FAIL in the first 20 ticks of those the ground' "$out"
       - name: "With Reduce flashing on and run_calm, the ground's light and dark are nearer together all the time, and never change in a run or a throw (docs/rendering/pending/run-calm-always)"
+        if: ${{ !cancelled() }}   # also after an earlier check failed, so that one red check does not hide this one
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/run_calm_check.gd'
       - name: "... negative control (it goes out for one frame of a throw, and it must fail)"
+        if: ${{ !cancelled() }}   # also after an earlier check failed, so that one red check does not hide this one
         run: |
           out="${RUNNER_TEMP}/run-calm-neg.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/run_calm_check.gd -- --blink > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/run_calm_check.gd -- --blink > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^FAIL one on one, with a hard throw' "$out"
       - name: "... negative control (the trees get none and the waterline stays white, and both rows must fail; docs/rendering/pending/run-calm-shores)"
+        if: ${{ !cancelled() }}   # also after an earlier check failed, so that one red check does not hide this one
         run: |
           out="${RUNNER_TEMP}/run-calm-bare.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/run_calm_check.gd -- --bare > "$out" 2>&1; then cat "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
-          cat "$out"
+          if "$GODOT" --headless --path . --script res://render/tools/run_calm_check.gd -- --bare > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot see it"; exit 1; fi
+          sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^FAIL the waterline is the soft one' "$out"
           grep -qE '^FAIL the trees are sent it' "$out"

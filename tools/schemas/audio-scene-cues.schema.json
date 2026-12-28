@@ -424,6 +424,16 @@
       "additionalProperties": false,
       "patternProperties": {"^_": true}
     },
+    "body_hit": {
+      "type": "object", "required": ["enabled", "sound", "db", "silent_below", "ref_speed", "db_per_doubling", "speed_db_min", "speed_db_max", "pitch_per_doubling", "pitch_min", "pitch_max", "max_per_tick", "flight_ticks", "later_db", "later_db_min", "later_pitch", "priority", "cls", "cap"], "additionalProperties": false,
+      "properties": {
+        "_": {"type": "string"}, "enabled": {"type": "boolean"}, "sound": {"type": "string", "minLength": 1}, "db": {"type": "number"}, "silent_below": {"type": "number", "minimum": 0},
+        "ref_speed": {"type": "number", "exclusiveMinimum": 0}, "db_per_doubling": {"type": "number", "minimum": 0, "maximum": 6}, "speed_db_min": {"type": "number", "maximum": 0}, "speed_db_max": {"type": "number", "minimum": 0, "maximum": 8},
+        "pitch_per_doubling": {"type": "number", "minimum": -0.2, "maximum": 0}, "pitch_min": {"type": "number", "exclusiveMinimum": 0}, "pitch_max": {"type": "number", "exclusiveMinimum": 0},
+        "max_per_tick": {"type": "integer", "minimum": 1}, "flight_ticks": {"type": "integer", "minimum": 1}, "later_db": {"type": "number", "maximum": 0}, "later_db_min": {"type": "number", "maximum": 0}, "later_pitch": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "priority": {"type": "integer"}, "cls": {"type": "string", "minLength": 1}, "cap": {"type": "integer", "minimum": 1}
+      }
+    },
     "rubble": {
       "type": "object", "required": ["enabled", "max_per_tick", "db", "weight_db", "priority", "cls", "cap", "sizes", "materials"], "additionalProperties": false,
       "properties": {

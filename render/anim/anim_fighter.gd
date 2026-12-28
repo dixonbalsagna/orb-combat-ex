@@ -107,6 +107,10 @@ var _lead_off := Vector3.ZERO           # the shift of the root that goes with t
 var _seq_next: Dictionary = {}          # the sequence that follows `_seq` when it ends (the ceiling's slam, then its rebound)
 var _gr: Dictionary = {}                # the clinch's hold read (on_hold): partner, kind, role, grade, side, grips
 var _gr_w: float = 0.0                 # the hold's weight now: in over ramp_ticks, out over the same
+var _tow_u: float = 0.0                # the moving pair: how far into the drive and tow poses (0 standing, 1 flying)
+var _tow_tilt: float = 0.0             # ... and the one lean of the two, radians in the world (positive: the right-hand end up)
+var _tow_R := Quaternion.IDENTITY       # the turn this body's last solve carries, about _tow_M (its own space), so a partner can read it upright
+var _tow_M := Vector3.ZERO
 var _rc: Dictionary = {}                # the recoil exit playing (on_recoil): kind, t0, dur, cfg, seq, the surface's normal
 var _fid: String = ""                 # this body's roster id, kept from the ragdoll's tick (for the per-fighter sequences)
 var _pre: Dictionary = {}               # the stick's pre-read pose easing in (_pre_layer): pose id, start, last seen, end
@@ -421,6 +425,7 @@ var _wing_w: Array = [0.0, 0.0]          # how far each free arm is drawn to the
 var press_bob: float = 0.0               # the mash's beat this solve: how far the pelvis is dipped on the blow (units; debug and tests)
 var march_w: float = 0.0                 # the mashed heavy's footfall pulse this solve (0 to 1; debug and tests)
 var dig_w: float = 0.0                   # the held X's dig-in weight this solve (debug and tests)
+var _held_t: float = -1.0e9             # the last time Pile-On's held X had its flurry running (DirHorde H_N 2 on), so the dig-in holds between blows
 var burst_set: float = 0.0               # how far the burst's set pose is laid over the body this tick (0 to 0.9; VFX and the tools read it)
 var _ci_step_k: float = 1.0                # the share of that step a medium on 12 ticks takes (Combat's w6: a half step)
 var _ci_opp = null
@@ -1876,6 +1881,10 @@ func _grip_layer(S: SimState, f, dt: float) -> void:
 		return
 	var w: float = _gr_w * (0.6 if RenderAnim.reduced_motion else 1.0)
 	var kind: String = String(_gr.get("kind", "tie"))
+	if kind == "tow":
+		if _tow_on():
+			return   # the moving pair poses late, over the flight and ground layers (_tow_layer)
+		kind = "tie"
 	# the two bodies pass in depth by a few units (render only: the sim's plane is flat), the lower slot nearer the camera, so two arms reaching across do not pass through one another
 	root_off.z += float(C.get("depth_offset", 0.0)) * (1.0 if slot < pi else -1.0) * w
 	var P: Dictionary = C.get("poses", {})
@@ -1921,14 +1930,80 @@ func _grip_layer(S: SimState, f, dt: float) -> void:
 		_grip_one(S, f, opp, oaf, String(hand), String(_gr.grips[hand]), w)
 
 
+static func _tow_on() -> bool:
+	return bool(AnimData.clinch.get("tow", {}).get("enabled", false))
+
+
+## The moving pair (data/anim/clinch.json tow). Laid late, over the flight, ground and recoil layers, so the pair has one lean and no other: the holder's drive and
+## the caught's tow (the standing seat when still or flown backwards), the hands on their regions, then both drawn bodies turned as one about the point between them
+## by the pair's climb or dive. The hands are solved upright, so the one turn keeps them on. Render only.
+func _tow_layer(S: SimState, f, dt: float) -> void:
+	_tow_R = Quaternion.IDENTITY
+	if _gr.is_empty() or String(_gr.get("kind", "")) != "tow" or _gr_w <= 0.001 or not _tow_on() or not RenderAnim.grip_layer:
+		_tow_u = 0.0
+		_tow_tilt = 0.0
+		return
+	var pi: int = int(_gr.get("partner", -1))
+	if pi < 0 or pi >= S.fighters.size() or S.fighters[pi] == f:
+		return
+	var opp = S.fighters[pi]
+	var oaf: AnimFighter = RenderAnim.fighter(S, opp)
+	var C: Dictionary = AnimData.clinch.tow
+	var w: float = _gr_w
+	var held_role: bool = String(_gr.get("role", "holder")) == "held"
+	var face: float = -vface if held_role else vface   # the way the holder faces
+	var vx: float = 0.5 * (float(f.vx) + float(opp.vx))
+	var vy: float = 0.5 * (float(f.vy) + float(opp.vy))
+	var speed: float = Vector2(vx, vy).length()
+	var fly: float = smoothstep(float(C.drive_from), float(C.drive_full), speed)
+	var driving: float = fly if vx * face >= -0.25 * speed else 0.0
+	_tow_u = move_toward(_tow_u, driving, dt * 60.0 / maxf(float(C.pose_ticks), 1.0))
+	_mix_pose(AnimData.pose(String(C.stand_held if held_role else C.stand)), w)
+	_mix_pose(AnimData.pose(String(C.held if held_role else C.holder)), w * _tow_u)
+	root_off *= 1.0 - w
+	root_off.z += float(AnimData.clinch.get("depth_offset", 0.0)) * (-1.0 if held_role else 1.0) * w   # the holder nearer the camera: the hands show on the caught
+	# the one lean: the climb or the dive of the pair, mirrored for a pair flying left
+	var way: float = signf(vx) if absf(vx) > float(C.drive_from) else face
+	var most: float = deg_to_rad(float(C.tilt_max_deg))
+	var phi: float = clampf(atan2(vy, absf(vx)), -most, most) * way * fly
+	_tow_tilt = move_toward(_tow_tilt, phi, dt * 60.0 * deg_to_rad(float(C.tilt_step_deg)))
+	if RenderAnim.debug_checks:
+		debug["tow"] = [_tow_u, _tow_tilt * w]
+	# the hands are solved upright (the partner's points un-turned, _grip_one), and the one turn of both keeps them on
+	if not held_role and oaf.version != 0:
+		var at: Dictionary = _gr.grips if not (_gr.get("grips", {}) as Dictionary).is_empty() else C.grips
+		for hand in at:
+			_grip_one(S, f, opp, oaf, String(hand), String(at[hand]), w, float(C.hand_back))
+	if absf(_tow_tilt * w) >= 0.001:
+		_tow_turn(f, opp, _tow_tilt * w, float(C.pivot_y))
+
+
+## Both bodies of a moving pair turned as one: this one, about the point between the two, in its own space (the view draws it mirrored and three-quarter on).
+func _tow_turn(f, opp, lean: float, pivot_y: float) -> void:
+	var th: float = _meet_turn(f)
+	var m: float = 1.0 if vface >= 0.0 else -1.0
+	var x: float = 0.5 * SimWrap.sdx(f.x, opp.x)
+	var mid := Vector3(m * x * cos(th), pivot_y + 0.5 * (float(opp.y) - float(f.y)), -m * x * sin(th))
+	var turn := Quaternion(Vector3(sin(th), 0.0, cos(th)), m * lean)
+	var pel: Vector3 = root_off + AnimRig.rest_local[1] + hips
+	root_off += mid + turn * (pel - mid) - pel
+	q[1] = turn * q[1]
+	AnimPose.fk(q, hips, gq, gp)
+	_full_fk = true
+	_tow_R = turn
+	_tow_M = mid
+
+
 ## One hand to one region of the partner's body: the wrist goes to the region's point, short of it by `hand_back` of the hand's length, in this body's own model space (the partner's point through the world and back). IK keeps the elbow on the side the pose has it.
-func _grip_one(S: SimState, f, opp, oaf: AnimFighter, hand: String, region: String, w: float) -> void:
+func _grip_one(S: SimState, f, opp, oaf: AnimFighter, hand: String, region: String, w: float, back: float = -1.0) -> void:
 	var C: Dictionary = AnimData.clinch
 	var sk: Dictionary = AnimData.sockets.get("limbs", {}).get("hand", {})
 	if sk.is_empty() or not hand.begins_with("hand_"):
 		return
 	var sfx: String = hand.substr(hand.length() - 1)
 	var rp: Vector3 = oaf._region_point(region)
+	if oaf._tow_R != Quaternion.IDENTITY:
+		rp = oaf._tow_M + oaf._tow_R.inverse() * (rp - oaf._tow_M)   # a turned partner, read upright
 	var dx: float = SimWrap.sdx(f.x, opp.x)
 	var mx: float = (dx + oaf.vface * rp.x) * vface
 	var my: float = (opp.y - f.y) + rp.y
@@ -1937,7 +2012,7 @@ func _grip_one(S: SimState, f, opp, oaf: AnimFighter, hand: String, region: Stri
 	var a: int = ix[String(ch[0]) + "_" + sfx]
 	var b: int = ix[String(ch[1]) + "_" + sfx]
 	var c: int = ix[hand]
-	var tgt := Vector3(mx - float(C.get("hand_back", 0.7)) * float(sk.get("end_len", 6.0)), my, rp.z - root_off.z)
+	var tgt := Vector3(mx - (back if back >= 0.0 else float(C.get("hand_back", 0.7))) * float(sk.get("end_len", 6.0)), my, rp.z - root_off.z)
 	AnimPose.fk(q, hips, gq, gp)
 	_full_fk = true
 	var qa0: Quaternion = q[a]
@@ -3996,6 +4071,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
 	_slide_layer(S, f, dt)
 	_finish_still(shv)
 	_finish_meet(S, f)
+	_tow_layer(S, f, dt)
 	# 6b. the limb pass: elbows and knees stay hinges in human range, arms stay out of the shoulder's blind spot
 	if RenderAnim.joint_audit:
 		audit["D"] = AnimJoints.violations(q, _rd.shape_key)
@@ -5331,6 +5407,7 @@ func _dig_in(strikes: Array, psts: Array, T: float, limb: String) -> void:
 			t_last = maxf(t_last, float(strikes[n][0]))
 	if t_last < 0.0:
 		return
+	t_last = maxf(t_last, _held_t)   # Pile-On: the run is still on between blows
 	var a: float = t_first - float(dg.get("lead", 6)) * DT
 	var w: float = smoothstep(a, a + float(dg.get("in", 3)) * DT, T) * (1.0 - smoothstep(t_last, t_last + float(dg.get("out", 6)) * DT, T)) * float(dg.get("w", 0.8))
 	if limb.begins_with("foot") or limb.begins_with("knee"):
@@ -5352,12 +5429,19 @@ func _dig_in(strikes: Array, psts: Array, T: float, limb: String) -> void:
 ## next beat to key the set on. The set is laid by the brawl's own slots instead: X_LIVE (the live tick of the light press while the button is still down) and BURST_N 0 (no burst yet): a pure read, as
 ## `DirBrawl.winding` is. It comes in 5 ticks after the press (the light's own follow-through is done) and is gone by 16, where the burst's first blow is already winding. Same pose, same row as `_burst_set`.
 func _x_hold_set(S: SimState, f, T: float, strikes: Array = []) -> void:
-	if not RenderAnim.second_pass() or not DirBrawl.inBrawl(S, f):
-		return
-	var x: int = DirBrawl._g(f, DirBrawl.X_LIVE)
-	if x <= 0 or DirBrawl._g(f, DirBrawl.BURST_N) != 0:
-		return
-	var xt: int = DirBrawl._now(S) - x
+	var xt: int = -1
+	if S.hordeOn:
+		# Pile-On's held X waiting for its first flurry blow (DirHorde: H_N 1, H_AT the press's own landing + 1), counted from the press as one on one counts it
+		if f.hd == null or DirHorde._tg(f, DirHorde.H_N) != 1 or DirHorde._tg(f, DirHorde.H_AT) == 0:
+			return
+		xt = S.tick - (DirHorde._tg(f, DirHorde.H_AT) - 1) + int(DirBrawl.cfg().light.contactTicks)
+	else:
+		if not RenderAnim.second_pass() or not DirBrawl.inBrawl(S, f):
+			return
+		var x: int = DirBrawl._g(f, DirBrawl.X_LIVE)
+		if x <= 0 or DirBrawl._g(f, DirBrawl.BURST_N) != 0:
+			return
+		xt = DirBrawl._now(S) - x
 	var row: Dictionary = AnimData.press.get("styles", {}).get("burst", {}).get("set", {})
 	if row.is_empty() or xt < 4 or xt > 17:
 		return
@@ -5955,6 +6039,8 @@ func _horde_strike(S: SimState, f, T: float):
 		_hs_ex = null
 		_hs_at = 0
 		return null
+	if DirHorde._tg(f, DirHorde.H_N) >= 2:
+		_held_t = T
 	var h = f.hd
 	var me: int = S.fighters.find(f)
 	# the sim paces a lunge by distance and moves the blow's landing tick while the seat flies (DirHorde._pace; h.t is 0 in flight, a new press sets it): the same blow, so its beats move and no second one is drawn
@@ -5998,11 +6084,18 @@ func _horde_strike(S: SimState, f, T: float):
 			args["held"] = _pc_ks   # a charged release: the blow comes out of the hold, on the side it was held
 			args["hand"] = "r"
 			_pc_ks = ""
+		# a held X (cue burst, DirHorde.heldBlow): one on one's burst row, planted, and at a broken body the director's own piece for each blow (no horde_blow "start" says it)
+		var hn: int = DirHorde.heldBlow(f)
+		if hn > 0:
+			args["burst"] = hn - 1
+			var held_piece: String = DirHorde.pressPiece(S, f)
+			if held_piece != "":
+				args["press"] = held_piece
 		DirExchange.schedule(_hs_ex, tc - _hs_t0, "strike", args)
 		_hs_beat = null
 		_hs_rush = null
 		var rargs: Dictionary = {}
-		if int(h.t) != 0 and int(h.t) < _hs_at:
+		if hn == 0 and int(h.t) != 0 and int(h.t) < _hs_at:   # (a flurry's blow is thrown from where he stands)
 			var rs: float = T + float(int(h.t) - S.tick) * DT   # the lunge: the seat flies to beside its mark, landing as the blow does
 			rargs = {"dur": tc - rs, "entry": ""}
 			DirExchange.schedule(_hs_ex, maxf(rs - _hs_t0, 0.0), "rush", rargs)

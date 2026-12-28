@@ -23,11 +23,11 @@
         },
         {
           "action": "light",
-          "label": "[Ĺíĝĥţ]"
+          "label": "[Qüíçķ]"
         },
         {
           "action": "heavy",
-          "label": "[Ĥéávý]"
+          "label": "[Méďíüm]"
         },
         {
           "action": "context",
@@ -80,11 +80,11 @@
         },
         {
           "action": "light",
-          "label": "[Ĺíĝĥţ]"
+          "label": "[Qüíçķ]"
         },
         {
           "action": "heavy",
-          "label": "[Ĥéávý]"
+          "label": "[Méďíüm]"
         },
         {
           "action": "context",
@@ -146,11 +146,11 @@
         },
         {
           "action": "light",
-          "label": "[Ĺíĝĥţ]"
+          "label": "[Qüíçķ]"
         },
         {
           "action": "heavy",
-          "label": "[Ĥéávý]"
+          "label": "[Méďíüm]"
         },
         {
           "action": "context",
@@ -211,11 +211,11 @@
         },
         {
           "action": "light",
-          "label": "[Ĺíĝĥţ]"
+          "label": "[Qüíçķ]"
         },
         {
           "action": "heavy",
-          "label": "[Ĥéávý]"
+          "label": "[Méďíüm]"
         },
         {
           "action": "context",
@@ -276,11 +276,11 @@
         },
         {
           "action": "light",
-          "label": "[Ĺíĝĥţ]"
+          "label": "[Qüíçķ]"
         },
         {
           "action": "heavy",
-          "label": "[Ĥéávý]"
+          "label": "[Méďíüm]"
         },
         {
           "action": "context",
@@ -343,11 +343,11 @@
         },
         {
           "action": "light",
-          "label": "[Ĺííĝĥţ (ĥööĺď: ĥééáávýý) ]"
+          "label": "[Qüüííçķ (ĥööĺď: mééďííüüm)]"
         },
         {
           "action": "signature",
-          "label": "[Šííĝñáţüüŕé]"
+          "label": "[Bííĝ bĺöŵ]"
         },
         {
           "action": "guard",

@@ -128,9 +128,49 @@ func accept_warning() -> void:
 		lan.accept_warning()
 
 
-func play_again() -> void:
+## The match-over card (docs/net/lan-v1.md). play_again is ready: both must press it. ground: "new", "fresh" or "kept" ("" leaves what set_ground set); only the host's is played.
+func play_again(ground: String = "") -> void:
 	if lan != null:
-		lan.play_again()
+		lan.play_again(ground)
+
+
+## The fighter this PC's player takes into the next match ("" keeps theirs), until the press.
+func set_fighter(id: String) -> void:
+	if lan != null:
+		lan.set_fighter(id)
+
+
+## The host's ground as their card moves, so the friend can read it before pressing.
+func set_ground(word: String) -> void:
+	if lan != null:
+		lan.set_ground(word)
+
+
+func ground() -> String:
+	return lan.ground() if lan != null else "new"
+
+
+func friend_fighter() -> String:
+	return lan.friendFighter() if lan != null else ""
+
+
+func friend_ready() -> bool:
+	return lan != null and lan.friendReady()
+
+
+## The fighters of the match on screen, [the host's, the friend's]; [] with no link.
+func fighters() -> Array:
+	return lan.fighters() if lan != null else []
+
+
+## Whether the match now on swapped the two fighters because both players wanted one: each screen says so.
+func swapped() -> bool:
+	return lan != null and lan.swapped
+
+
+## Where this copy's match files and reports are (NetLan.savedDir): for the report's zip and the game's own saves.
+func saved_dir() -> String:
+	return saveDir if saveDir != "" else NetLan.savedDir()
 
 
 ## Stop (UI's Cancel and Back). NetLan.cancel() is final: the next Host or Join makes a new one. The stream says "off".
@@ -243,7 +283,8 @@ func _newLan() -> NetLan:
 	l.sayTitle = false
 	l.reportBanner = false   # UI's report-this shows its own notice
 	l.saveDir = saveDir
-	var dir: String = saveDir if saveDir != "" else OS.get_executable_path().get_base_dir().path_join(NetLan.SAVE_DIR)
+	l.mirrorOk = UiModes.mirror_ok()
+	var dir: String = saved_dir()
 	DirAccess.make_dir_recursive_absolute(dir)
 	l.args["lan-log"] = dir.path_join("lan-log.txt")   # the LAN log in the saved folder, which the one-press report zip carries: a failure before a match leaves no match file
 	l.openFn = openFn

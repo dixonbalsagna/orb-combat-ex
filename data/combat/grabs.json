@@ -1,0 +1,84 @@
+{
+  "schema": "combat.grabs/1",
+  "_about": "What each fighter plays for each press of the grab (docs/design/the-open-hand.md): reach (pressed up close), far (held at someone further off, the tackle), rush (pressed as a rush arrives). Each has a catch, a hold and four releases: onward (the way the pair is flying, or at rest), back, up and down. The rules and every number are the same for everyone and live with the code; this is only the looks. An entry is posed (an id in data/anim/waves) or waiting (what it needs). An empty list is a sketch's. Nothing reads this file yet. When the game plays from it, it joins the replay's data hash.",
+  "fighters": {
+    "protagonist": {
+      "state": "built",
+      "reach": {
+        "catch": [{"id": "cl.hold.tie_reach", "status": "posed"}],
+        "hold": {"drive": [{"status": "waiting", "what": "flying their way, back first"}], "brace": [{"status": "waiting", "what": "stopped short, flying your way"}]},
+        "release": {
+          "onward": [{"id": "zq.hurl", "status": "posed"}],
+          "back": [{"id": "zq.turn_throw", "status": "posed"}],
+          "up": [{"id": "zq.lift", "status": "posed"}],
+          "down": [{"id": "zq.drive_down", "status": "posed"}]
+        }
+      },
+      "far": {
+        "catch": [{"id": "zp.tackle", "status": "posed"}],
+        "hold": {"drive": [{"status": "waiting", "what": "flying their way, back first"}], "brace": [{"status": "waiting", "what": "stopped short, flying your way"}]},
+        "release": {
+          "onward": [{"id": "zq.hurl", "status": "posed"}],
+          "back": [{"id": "zq.turn_throw", "status": "posed"}],
+          "up": [{"id": "zq.lift", "status": "posed"}],
+          "down": [{"id": "zq.drive_down", "status": "posed"}]
+        }
+      },
+      "rush": {
+        "catch": [{"id": "cl.hold.tie_reach", "status": "posed"}],
+        "hold": {"drive": [{"status": "waiting", "what": "flying their way, back first"}], "brace": [{"status": "waiting", "what": "stopped short, flying your way"}]},
+        "release": {
+          "onward": [{"id": "zq.hurl", "status": "posed"}],
+          "back": [{"id": "zq.turn_throw", "status": "posed"}],
+          "up": [{"id": "zq.lift", "status": "posed"}],
+          "down": [{"id": "zq.drive_down", "status": "posed"}]
+        }
+      }
+    },
+    "rival": {
+      "state": "built",
+      "reach": {
+        "catch": [{"id": "cl.hold.tie_reach", "status": "posed"}],
+        "hold": {"drive": [{"status": "waiting", "what": "flying their way, back first"}], "brace": [{"status": "waiting", "what": "stopped short, flying your way"}]},
+        "release": {
+          "onward": [{"id": "zq.sling", "status": "posed"}],
+          "back": [{"id": "zq.back_throw", "status": "posed"}],
+          "up": [{"id": "zq.jolt", "status": "posed"}],
+          "down": [{"id": "zq.spike", "status": "posed"}]
+        }
+      },
+      "far": {
+        "catch": [{"id": "zp.tackle", "status": "posed"}],
+        "hold": {"drive": [{"status": "waiting", "what": "flying their way, back first"}], "brace": [{"status": "waiting", "what": "stopped short, flying your way"}]},
+        "release": {
+          "onward": [{"id": "zq.sling", "status": "posed"}],
+          "back": [{"id": "zq.back_throw", "status": "posed"}],
+          "up": [{"id": "zq.jolt", "status": "posed"}],
+          "down": [{"id": "zq.spike", "status": "posed"}]
+        }
+      },
+      "rush": {
+        "catch": [{"id": "cl.hold.tie_reach", "status": "posed"}],
+        "hold": {"drive": [{"status": "waiting", "what": "flying their way, back first"}], "brace": [{"status": "waiting", "what": "stopped short, flying your way"}]},
+        "release": {
+          "onward": [{"id": "zq.sling", "status": "posed"}],
+          "back": [{"id": "zq.back_throw", "status": "posed"}],
+          "up": [{"id": "zq.jolt", "status": "posed"}],
+          "down": [{"id": "zq.spike", "status": "posed"}]
+        }
+      }
+    },
+    "empress": {
+      "state": "sketch",
+      "reach": {"catch": [], "hold": {"drive": [], "brace": []}, "release": {"onward": [], "back": [], "up": [], "down": []}},
+      "far": {"catch": [], "hold": {"drive": [], "brace": []}, "release": {"onward": [], "back": [], "up": [], "down": []}},
+      "rush": {"catch": [], "hold": {"drive": [], "brace": []}, "release": {"onward": [], "back": [], "up": [], "down": []}}
+    },
+    "cyborg": {
+      "state": "sketch",
+      "reach": {"catch": [], "hold": {"drive": [], "brace": []}, "release": {"onward": [], "back": [], "up": [], "down": []}},
+      "far": {"catch": [], "hold": {"drive": [], "brace": []}, "release": {"onward": [], "back": [], "up": [], "down": []}},
+      "rush": {"catch": [], "hold": {"drive": [], "brace": []}, "release": {"onward": [], "back": [], "up": [], "down": []}}
+    }
+  }
+}

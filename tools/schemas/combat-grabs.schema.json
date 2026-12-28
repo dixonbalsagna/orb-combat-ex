@@ -1,0 +1,170 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/combat-grabs",
+  "title": "combat.grabs/1",
+  "description": "docs/combat/button-table.md: data/combat/grabs.json, what each fighter plays for each press of the grab (docs/design/the-open-hand.md). Nothing reads it yet. Policy: closed except keys starting with an underscore.",
+  "type": "object",
+  "required": [
+    "schema",
+    "fighters"
+  ],
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema": {
+      "const": "combat.grabs/1"
+    },
+    "fighters": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "pattern": "^[a-z0-9]+(_[a-z0-9]+)*$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "required": [
+          "state",
+          "reach",
+          "far",
+          "rush"
+        ],
+        "patternProperties": {
+          "^_": {}
+        },
+        "additionalProperties": false,
+        "properties": {
+          "state": {
+            "enum": [
+              "built",
+              "sketch"
+            ]
+          },
+          "reach": {
+            "$ref": "#/$defs/press"
+          },
+          "far": {
+            "$ref": "#/$defs/press"
+          },
+          "rush": {
+            "$ref": "#/$defs/press"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "slot": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": [
+              "id",
+              "status"
+            ],
+            "patternProperties": {
+              "^_": {}
+            },
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "pattern": "^[a-z0-9_]+(\\.[a-z0-9_]+)+$"
+              },
+              "status": {
+                "const": "posed"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": [
+              "status",
+              "what"
+            ],
+            "patternProperties": {
+              "^_": {}
+            },
+            "additionalProperties": false,
+            "properties": {
+              "status": {
+                "const": "waiting"
+              },
+              "what": {
+                "type": "string",
+                "minLength": 2,
+                "maxLength": 130
+              }
+            }
+          }
+        ]
+      }
+    },
+    "press": {
+      "type": "object",
+      "required": [
+        "catch",
+        "hold",
+        "release"
+      ],
+      "patternProperties": {
+        "^_": {}
+      },
+      "additionalProperties": false,
+      "properties": {
+        "catch": {
+          "$ref": "#/$defs/slot"
+        },
+        "hold": {
+          "type": "object",
+          "required": [
+            "drive",
+            "brace"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "drive": {
+              "$ref": "#/$defs/slot"
+            },
+            "brace": {
+              "$ref": "#/$defs/slot"
+            }
+          }
+        },
+        "release": {
+          "type": "object",
+          "required": [
+            "onward",
+            "back",
+            "up",
+            "down"
+          ],
+          "patternProperties": {
+            "^_": {}
+          },
+          "additionalProperties": false,
+          "properties": {
+            "onward": {
+              "$ref": "#/$defs/slot"
+            },
+            "back": {
+              "$ref": "#/$defs/slot"
+            },
+            "up": {
+              "$ref": "#/$defs/slot"
+            },
+            "down": {
+              "$ref": "#/$defs/slot"
+            }
+          }
+        }
+      }
+    }
+  }
+}

@@ -1,0 +1,45 @@
+{
+  "schema": "fight.bodyhit/1",
+  "_note": "A sent body hits the sender's other enemies: Game Design's rulings-2026-12-19.md section 9.7. The contact is Simulation's (docs/architecture/body-hit-contact.md), who is hit and what they do Encounter's (docs/director/body-hits.md, sim/director/body_hits.gd), the numbers Combat's (docs/combat/body-hit-numbers.md, 26 December 2026). Speeds are units a second: 75 is a body height (bh). Given: the speed the struck body is given",
+  "enabled": false,
+  "_enabled": "the one switch (S.bodyHitOn; a setup may set its own \"bodyHit\"). Off, a sent body passes through the others as before and a match is the same to the bit",
+  "touch": 60,
+  "_touch": "units between the two centres at a touch: 0.8 bh, two bodies of radius 30",
+  "weight": {
+    "fighter": 1,
+    "fodder": 1,
+    "speedster": 1,
+    "bruiser": 2
+  },
+  "bounce": 0.2,
+  "_bounce": "the struck body is given (1 + bounce) x the sent one's share of the weight x the closing speed along the line between them, and the sent one loses the rest of it (Simulation's sum). 0: both go on together",
+  "least": {
+    "air": 900,
+    "skid": 300
+  },
+  "_least": "the closing speed under which nothing happens. air: 12 bh a second, Game Design's line for bowling (docs/design/the-open-hand.md section 5). skid: a body sliding along the ground, slow on purpose (horde.json juggle.finish.line.low: 910 to 1,500 at the start)",
+  "most": 3000,
+  "_most": "the closing speed counts up to here, 40 bh a second. A sent body really does fly faster (a tier 4 finish up to 120): it hits as if at this",
+  "worthPerBh": 0.5,
+  "worthMax": 12,
+  "_worthPerBh": "toughness lost for each bh a second given: 5 a medium's (2.5), 12 a heavy's (6), 24 a full charge's (12), worthMax at most",
+  "reelFrom": 375,
+  "_reelFrom": "given less than 5 bh a second, one with toughness left is only pushed: a swing it had started still comes. From here it reels and the swing is off",
+  "turnDeg": 30,
+  "_turnDeg": "the struck body leaves along the line between the two centres, up to this far off the sent one's way",
+  "riseDeg": 20,
+  "_riseDeg": "a struck body on the ground, or just over it, leaves at least this steep",
+  "slide": {
+    "ticks": 16,
+    "most": 1125
+  },
+  "_slide": "one with toughness left starts at the speed it's given, up to most (15 bh a second), and stops over ticks: 0.7 to 2 bh",
+  "airCap": 2500,
+  "_airCap": "a beaten body in the air is given its speed on top of its own, up to this",
+  "skid": {
+    "worth": 6,
+    "upBh": 1,
+    "popDeg": 75
+  },
+  "_skid": "a body ploughing along the ground (Game Design's the-throw-in-pile-on.md section 3): it hits those under upBh over the ground, takes a heavy's toughness whatever its speed, and one it breaks pops up at popDeg with a heavy's send, open to a juggle"
+}

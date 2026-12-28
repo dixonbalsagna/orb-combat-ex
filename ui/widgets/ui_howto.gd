@@ -17,6 +17,10 @@ const REFERENCE_PAGES: Array = ["about", "about_privacy", "about_more", "licence
 
 
 ## The pages the card shows: all of them, or for the first run only the gameplay pages (they come first, so the page indexes are the same).
+static var buttons_only: bool = false   # opened from the pause menu's Buttons entry (or Back): the list of every button and its pages, nothing else
+static var touch_pages := false   # the last device is touch: the table's pages are for buttons, so How to play keeps its touch page (set as the card opens)
+
+
 static func pages_for(first_run: bool) -> Array:
 	var pages: Array = UiData.howto().get("pages", [])
 	var mp: Dictionary = UiData.mode_page()   # a mode's own page (a Pile-On's), while features.json pile_on_teaching is on
@@ -24,15 +28,19 @@ static func pages_for(first_run: bool) -> Array:
 		if first_run:
 			for pg in pages:
 				if str((pg as Dictionary).get("id", "")) == "controls":
-					return [mp, pg]   # the first run of that mode: its page, then Controls (the one-on-one's pages are not its game)
+					var two: Array = [mp, pg]
+					return UiButtons.pages(two) if UiData.feature("pad_page") and not touch_pages and UiButtons.ready() else two   # the first run of that mode: its page, then Controls (the one-on-one's pages are not its game)
 		pages = [mp] + pages
+	var every: bool = UiData.feature("pad_page") and not touch_pages and UiButtons.ready()
 	if not first_run:
-		return pages
+		if every and buttons_only:
+			return UiButtons.own_pages(pages)
+		return UiButtons.pages(pages) if every else pages
 	var out: Array = []
 	for pg in pages:
 		if not REFERENCE_PAGES.has(str((pg as Dictionary).get("id", ""))):
 			out.append(pg)
-	return out
+	return UiButtons.pages(out) if every else out
 
 
 ## A page's lines less what the mode refuses (UiData.refused): a Pile-On's Controls page has no Big blow, Action or Beam line.
@@ -163,7 +171,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 	for i in range(n):
 		dots.append(Vector2(footer.position.x + footer.size.x * 0.5 + (float(i) - float(n - 1) * 0.5) * dot_gap, footer.position.y + btn_h * 0.5))
 	# The items, in columns. Two columns when the body is wide; items carry their own column in the data (col 0 or 1).
-	var items: Array = allowed_items(page.get("items", []))
+	var printed: bool = page.has("table") and not touch   # a page Combat's button table prints (UiButtons): already filtered for the mode, the layout and the player
+	var items: Array = UiButtons.items(page, device, preset, slot, extra.get("options", {}), str((extra.get("styles", {}) as Dictionary).get("_mirror", "off")) == "on", style, bool(extra.get("can_join", false))) if printed else allowed_items(page.get("items", []))
 	if touch and page.has("touch_items"):
 		items = page["touch_items"]
 	var stances_page: bool = str(page.get("id", "")) == "stances"   # its items are the page's notes; the table is laid out below
@@ -187,13 +196,13 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 		var col: int = mini(int(it.get("col", 0)), cols - 1) if cols == 2 else 0
 		if it.has("note") and str(it["note"]) == "kbd_p2" and not preset.begins_with("kb-shared"):
 			continue
-		if (it.has("action") or it.has("actions")) and not touch:
+		if (it.has("action") or it.has("actions")) and not touch and not it.has("table"):
 			# A row for an action the player's layout does not bind is left out.
 			var first: String = str((it["actions"] as Array)[0]) if it.has("actions") else str(it["action"])
 			if not UiGlyphs.bound(preset, first, slot):
 				continue
 		var icon_name: String = str(it.get("icon", ""))
-		if (it.has("action") or it.has("actions")) and not UiHints.press_live((it["actions"] as Array) if it.has("actions") else [str(it["action"])]):
+		if (it.has("action") or it.has("actions")) and not it.has("table") and not UiHints.press_live((it["actions"] as Array) if it.has("actions") else [str(it["action"])]):
 			continue   # a line for a press that does nothing in this build
 		if icon_name == "rh_brace" and not UiData.feature("brace_live"):
 			continue
@@ -273,7 +282,10 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 		elif it.has("action") or it.has("actions"):
 			var acts: Array = it["actions"] if it.has("actions") else [it["action"]]
 			var gh: float = isz
-			var specs: Array = UiGlyphs.group_specs(acts, device, slot, style, preset)
+			var specs: Array = it["specs"] if it.has("specs") else UiGlyphs.group_specs(acts, device, slot, style, preset)
+			var held: Array = it.get("with", [])
+			for i in range(held.size() - 1, -1, -1):
+				specs = UiGlyphs.specs_for(str(held[i]), device, slot, style, preset) + [{"kind": "plus", "label": "+"}] + specs   # the buttons held first
 			var gw_total: float = 0.0
 			for sp in specs:
 				gw_total += UiGlyphs.width_spec(sp, gh) + gh * 0.08
@@ -317,10 +329,12 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 		tallest = float(lic["tallest"]) + item_gap
 	var fits: bool = tallest - item_gap <= body.size.y + 0.5 and (st.is_empty() or bool(st["fits"])) and (lic.is_empty() or bool(lic["fits"]))
 	var title_text: String = str(page.get("title", ""))
+	if page.has("table") and touch:
+		title_text = UiData.t("prompt.pad_page_touch")
 	var dl: Dictionary = page.get("device_label", {})
 	if not dl.is_empty():
 		title_text += ": " + str(dl.get("touch" if touch else device, ""))
-	var kicker: String = str(data.get("title", ""))
+	var kicker: String = UiData.t("prompt.pause_buttons") if buttons_only else str(data.get("title", ""))
 	var title_w: float = UiText.width(title_text, fs_title)
 	if inner.position.x + title_w > close.position.x - pad * 0.5:
 		fits = false

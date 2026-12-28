@@ -16,7 +16,7 @@ extends RefCounted
 ## snapshot is taken every SAVE_EVERY predicted ticks. When the link closes, or nothing comes from the other PC for DROP_MS, its seat goes to the computer
 ## (NetSession.dropSlot) and the match goes on; the title, the log and a banner in the game say so (the audit's F-10).
 ## The match is saved (the EP's brief after Orb's lost seed-77 match): at "The match is over", on entering a pause, when the window closes (the kit)
-## and on a report (report()), each PC writes lan-<commit8>-<main|old>-<yyyymmdd-hhmmss>-<reason>.json to "saved" beside the game (--lan-save=DIR for
+## and on a report (report()), each PC writes lan-<commit8>-<main|old>-<yyyymmdd-hhmmss>-<reason>.json to "saved" beside the game (savedDir; a Mac: the data folder) (--lan-save=DIR for
 ## tests), in the shape of the page's black box:
 ## {kind "orb-lan-match", pc, slot, mode, build, reason, savedAt, tick, marks, frames, net, replay}. The replay is SimReplay's, of every player's confirmed
 ## inputs, with the gameplay hash at each final checkpoint and, when the confirmed tick is the present, the final hash: it plays back on the folder's tree.
@@ -46,7 +46,7 @@ const PARTNER_TICKS: int = 2     # ... and a PC whose player is out shows his pa
 const DROP_MS: float = 8000.0    # nothing from the other PC this long: it's gone (a paused one keeps sending; its worst hitch is a fraction of a second)
 const NOTICE_EVERY: float = 2500.0   # the banner again this often...
 const NOTICE_FOR: float = 15000.0    # ... for this long after the drop
-const SAVE_DIR: String = "saved"   # beside the game: what Orb drops into homework
+const SAVE_DIR: String = "saved"   # what Orb drops into homework: beside the game, and on a Mac in the game's own data folder (savedDir)
 const SLOW_KEEP: int = 4000         # slow frames a save lists, at most
 const SLOW_MS: Array = [50.0, 100.0]   # a frame over these is counted in the log; past the second the game loop drops time (SimHost.advance: acc += min(0.1, frame))
 
@@ -72,6 +72,16 @@ var adoptOffers: bool = false   # a joiner that builds its match from the host's
 var wantAgain: bool = false     # this PC's player pressed Play again (play_again); taken back if the end it was pressed on is (_afterMatch)
 static var againLoose: bool = false   # tests only: Play again, and the match saved as over, as before 2026-12-13: on any end, one still a guess too (lan_check's control)
 var rematches: int = 0          # the matches played after the first on this link (each a new handshake round)
+var nextPick: String = ""       # the fighter this PC's card holds for the next match (set_fighter; "": the one they have)
+var nextGround: String = ""     # ... and the ground, the host's word counting (set_ground, play_again): "" or "new" a new seed and planet, "fresh" the last start again made whole,
+                                # "kept" (the damage kept: not built yet, plays as "fresh")
+var _carded: bool = false       # this PC's card has set something since the last match: told to the other PC while the card is up
+var _cardK: int = 0             # ... each telling numbered, so a late one is dropped
+var _sameStart: bool = false    # the match now on was built as the last start again
+var swapped: bool = false       # the match now on was made by a swap: both players wanted one fighter (UI says so on both)
+var mirrorOk: bool = false      # two players may take one fighter (NetLanLink: UI's mirror_pick)
+var _said: Dictionary = {}      # the choice the last "again" carried, said again with it
+static var sameBlind: bool = false   # tests only: the same start ignored (lan_check's control: a new seed and planet must then be drawn)
 var sendAgain: bool = true      # tests only: false sends no "again" (lan_check: a lost one; the other PC's next-round hello must start the rematch)
 var _byeLeft: int = -1          # frames left to say bye before closing (leave)
 const BYE_FRAMES: int = 30
@@ -128,7 +138,7 @@ var handOver: bool = true     # tests only: off for the negative control (a gone
 var droppedAt: int = -1        # the tick from which the computer plays the other PC's seat
 var notices: int = 0           # banners shown about it
 var _droppedMs: float = -1.0
-var saveDir: String = ""       # --lan-save=DIR, else SAVE_DIR beside the game
+var saveDir: String = ""       # --lan-save=DIR, else savedDir()
 var marks: Array = []          # this match's reports: {tick, kind, tag, note, at}
 var slowFrames: Array = []     # [tick, ms] of the frames over SLOW_MS[0]
 var saves: Array = []          # the files written
@@ -177,6 +187,16 @@ func _init(gameHost_, args_: Dictionary) -> void:
 
 
 ## Whether the sim carries a setup's "outside" into the match (Simulation's per-setup key, S.stage.outside). Until it does, the checks force the blows from outside on for the together setup.
+## Where match files, reports and the LAN log go: "saved" beside the program, where a player finds it, and on a Mac in the game's own data folder, since the program there is inside
+## an app that must not be written to (and a downloaded one may run from a read-only copy).
+static func savedDirFor(os: String, exeDir: String, userDir: String) -> String:
+	return (userDir if os == "macOS" else exeDir).path_join(SAVE_DIR)
+
+
+static func savedDir() -> String:
+	return savedDirFor(OS.get_name(), OS.get_executable_path().get_base_dir(), OS.get_user_data_dir())
+
+
 ## The match a setup makes, in the card's words, as SimCore.newMatch reads it: a setup that names no "horde" follows the data's switch.
 static func modeOf(su: Dictionary) -> String:
 	return "pile_on" if su.get("horde", SimHorde.enabled()) == true else "duel"
@@ -805,12 +825,12 @@ func netState(now: float) -> Dictionary:
 		return {"state": "friend_left"}
 	if droppedAt >= 0 or not net.tr.isOpen():
 		return {"state": "gone"}
-	if SimCore.ended(gameHost.S):   # the match-over card: who has pressed Play again
-		if wantAgain:
-			return {"state": "over_waiting"}
-		if hs.theirAgain >= rematches:
-			return {"state": "friend_wants_rematch"}
-		return {"state": "off"}
+	if SimCore.ended(gameHost.S):   # the match-over card: who has pressed Play again, and, once either card has set something, the friend's fighter and the host's ground
+		var over: Dictionary = {"state": "over_waiting" if wantAgain else ("friend_wants_rematch" if hs.theirAgain >= rematches else "off")}
+		if not two and (_carded or nextPick != "" or nextGround != "" or _theirs("pick") != "" or _theirs("ground") != ""):
+			over["friend"] = friendFighter()
+			over["ground"] = ground()
+		return over
 	if net.remotePaused and (begun() or not quietBefore):   # a pause said before this PC's match began is about a card, or the last match
 		return {"state": "paused_by_friend"}
 	if now >= 0.0 and net.heardAt >= 0.0 and now - net.heardAt > SILENT_MS:
@@ -845,6 +865,8 @@ func _emitState(now: float) -> void:
 		s = {"state": "back"}
 	if String(s.state) == "starting":
 		_startOwed = false
+		if swapped:
+			s["swapped"] = true   # both wanted one fighter: each screen says they've swapped
 	if s == _ns:
 		return
 	_ns = s
@@ -1102,9 +1124,94 @@ func overSure() -> bool:
 	return againLoose or sess == null or sess.overAt < 0 or sess.overFinal()
 
 
-## Step 5, UI's match-over card: Play again. The rematch starts when both have pressed it on an end that stands (_afterMatch).
-func play_again() -> void:
+## Step 5, UI's match-over card: Play again (ready). The rematch starts when both have pressed it on an end that stands (_afterMatch). ground: what set_ground takes ("" leaves it).
+## This PC's fighter and ground are fixed at the press.
+func play_again(ground: String = "") -> void:
+	if ground != "":
+		set_ground(ground)
 	wantAgain = true
+
+
+## The card's fighter for this PC's player ("" keeps theirs).
+func set_fighter(id: String) -> void:
+	if not wantAgain:
+		nextPick = id
+		_carded = true
+
+
+## The card's ground: "new", "fresh" or "kept". Only the host's is played; the friend reads it (ground) before pressing.
+func set_ground(word: String) -> void:
+	if not wantAgain:
+		nextGround = word if NetHandshake.GROUNDS.has(word) else ""
+		_carded = true
+
+
+## The host's ground as it stands, on either PC ("new" until it says otherwise).
+func ground() -> String:
+	var g: String = nextGround if local == 0 else _theirs("ground")
+	return g if g != "" else "new"
+
+
+## The other player's fighter as their card stands: the one they pressed with, else the one their card shows, else the one they have.
+func friendFighter() -> String:
+	var p: String = _theirs("pick")
+	return p if pickable().has(p) else str(fighters()[1 - local])
+
+
+## The other player has pressed Play again on this end.
+func friendReady() -> bool:
+	return net != null and net.hs.theirAgain >= rematches
+
+
+func _theirs(what: String) -> String:
+	if net == null:
+		return ""
+	if net.hs.theirAgain >= rematches:   # pressed: their final word, whatever a late card says
+		return net.hs.theirPick if what == "pick" else net.hs.theirGround
+	return String(net.hs.theirCard[what]) if int(net.hs.theirCard.get("n", -1)) == rematches else ""
+
+
+## What this PC's "again" and next hellos say of its choice: nothing at all where the card set nothing, so those packets are as they were.
+func _choice() -> Dictionary:
+	var c := {}
+	if nextPick != "":
+		c["pick"] = nextPick
+	if nextGround != "":
+		c["ground"] = nextGround
+	return c
+
+
+## The fighters of the match as it stands, [the host's, the friend's], for UI's card.
+func fighters() -> Array:
+	return slotsOf(gameHost.setup_used).slice(0, 2)
+
+
+## A setup's fighters, as SimCore.newMatch reads them: one that names none plays the roster's first two.
+static func slotsOf(su: Dictionary) -> Array:
+	var s = su.get("slots")
+	return (s as Array).duplicate() if s is Array and (s as Array).size() >= 2 else FighterData.order().slice(0, 2)
+
+
+## The fighters a player can take: the roster's, without its reference fighter (as UI's UiModes.fighters()).
+static func pickable() -> Array:
+	return FighterData.order().filter(func(id) -> bool: return String(FighterData.def(id).get("role", "")) != "reference")
+
+
+## The next match's two fighters. now: [the host's, the friend's]; a pick is a fighter's id, and "" or one the roster hasn't got keeps the one they have (another PC's word is
+## never trusted). While two players can't share a fighter, the one who changed to the other's gets it and the other takes theirs (the EP, 26 December: both screens say so).
+static func pairOf(now: Array, hostPick: String, friendPick: String, roster: Array, mirror: bool) -> Dictionary:
+	var h: String = hostPick if roster.has(hostPick) else str(now[0])
+	var f: String = friendPick if roster.has(friendPick) else str(now[1])
+	var swap: bool = h == f and not mirror and str(now[0]) != str(now[1])
+	if swap:
+		if h != str(now[0]):
+			f = str(now[0])
+		else:
+			h = str(now[1])
+	var out: Array = now.duplicate()
+	out[0] = h
+	out[1] = f
+	return {"slots": out, "swapped": swap}
 
 
 ## The match-over card is on the screen (the HUD, two frames after it came up): its file.
@@ -1152,28 +1259,53 @@ func _afterMatch(now: float) -> void:
 	# The second PC to press says "again" and moves on in the same call. Were that one packet lost, the other would wait on the last match for good: an adopting joiner's new handshake says
 	# nothing the host would read. So it is said on, through this PC's build, until the other is seen on this round. It also tells a joiner that has built first that the host is there.
 	if rematches > 0 and sendAgain and not againOnce and not _cancelled and not _noAnswer and (_rematchPending or net.session == null) and net.hs.failed == "" and net.hs.sawRound < rematches:
-		net.tr.send(now, {"hs": "again", "n": rematches - 1})
+		var old := {"hs": "again", "n": rematches - 1}
+		old.merge(_said)
+		net.tr.send(now, old)
 	if wantAgain and not againLoose and net.session != null and not SimCore.ended(gameHost.S):
 		# A late input took back the end this was pressed on: the press goes with it, so the next match never starts on a wish for another card. The other PC never
 		# heard of it: "again" is sent only once the end is sure (below), and what is sure here is so there too.
 		wantAgain = false
 		_ns = {}   # UI hears the present state again: its card may still say it waits
 		_note("Play again taken back: a late input undid the end it was pressed on")
+	if _carded and not wantAgain and not _cancelled and net.session != null and SimCore.ended(gameHost.S):   # the card as it stands, for the friend's screen; "again" says the last word
+		_cardK += 1
+		net.tr.send(now, {"hs": "card", "n": rematches, "k": _cardK, "pick": nextPick, "ground": nextGround})
 	if _cancelled or not wantAgain or net.session == null or not overSure() or net.hs.bye:
 		return
 	if sendAgain:
-		net.tr.send(now, {"hs": "again", "n": rematches})
+		var again := {"hs": "again", "n": rematches}
+		again.merge(_choice())
+		net.tr.send(now, again)
 	if net.hs.theirAgain >= rematches or net.hs.sawRound > rematches:   # both pressed, or the other PC has started the next match already
 		_rematch(now)
 
 
-## The next match on the same link: a seed both PCs derive from the last, the same setup (a joiner that adopts takes the host's offer
-## again), a new handshake of the next round, and this PC's per-match state cleared. The warning isn't repeated (Legal RL-343).
+## The next match on the same link: a seed both PCs derive from the last and the same setup (a marked setup draws a new planet), or the last start again where the host chose that; the
+## two players' fighters; a new handshake of the next round, and this PC's per-match state cleared. Both PCs make it from the same two choices, so a joiner that adopts builds once,
+## and the host's offer still has the last word. The warning isn't repeated (Legal RL-343).
 func _rematch(_now: float) -> void:
+	var word: String = nextGround if local == 0 else net.hs.theirGround
+	var same: bool = (word == "fresh" or word == "kept") and not sameBlind
+	_sameStart = same
+	var hostPick: String = nextPick if local == 0 else net.hs.theirPick
+	var friendPick: String = net.hs.theirPick if local == 0 else nextPick
+	_said = _choice()
+	nextPick = ""   # the next card starts clean: a pick kept on would ask for the old swap again
+	nextGround = ""
+	_carded = false
 	rematches += 1
 	wantAgain = false
-	seed = SimRng.deriveSeed(seed, "rematch")
-	var su: Dictionary = redraw((gameHost.setup_used as Dictionary).duplicate(true), seed)
+	var su: Dictionary = (gameHost.setup_used as Dictionary).duplicate(true)
+	if not same:
+		seed = SimRng.deriveSeed(seed, "rematch")
+		su = redraw(su, seed)
+	swapped = false
+	if not two:
+		var next: Dictionary = pairOf(slotsOf(su), hostPick, friendPick, pickable(), mirrorOk)
+		if next.slots != slotsOf(su):
+			su["slots"] = next.slots
+		swapped = next.swapped
 	if net.session != null:
 		net.session.close()   # the last match's checkpoint hashes awaited and its copies let go; the link stays open
 	if adoptFn.is_valid():
@@ -1194,6 +1326,7 @@ func _rematchOpen() -> void:
 	var mine: Dictionary = net.hs.mine   # this PC's proposal for the input wait, measured for the link's first match
 	net = NetHost.new(tr, gameHost.S, local, NetHandshake.keyOf(seed, ai(), gameHost.setup_used), NetDelay.device(1.0), pad)
 	net.hs.round = rematches
+	net.hs.choice = _said.duplicate()
 	if not rematchMeasures:
 		net.hs.mine = mine.duplicate()   # the same link, so the same wait, and no ping: one sent while the other PC builds is answered only after its build, which asked for 8 ticks on a LAN
 	if not rematchWaitOld:
@@ -1211,7 +1344,7 @@ func _rematchOpen() -> void:
 	_noticeMs = -1.0
 	_lastTickAt = -1.0
 	marks = []
-	_note("rematch %d" % rematches)
+	_note("rematch %d%s%s" % [rematches, ", the same start" if _sameStart else "", ", fighters swapped" if swapped else ""])
 
 
 func holdForWarning() -> void:
@@ -1343,7 +1476,7 @@ func save(reason: String) -> String:
 		"net": {"delay": sess.delay, "rollbacks": sess.rollbacks, "deepest": sess.maxDepth, "checksMatched": sess.checksMatched, "rttMs": net.rttMs(), "rejected": net.rejected, "droppedAt": droppedAt},
 		"replay": rp,
 	}
-	var dir: String = saveDir if saveDir != "" else OS.get_executable_path().get_base_dir().path_join(SAVE_DIR)
+	var dir: String = saveDir if saveDir != "" else savedDir()
 	DirAccess.make_dir_recursive_absolute(dir)
 	var stamp: String = Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")
 	var commit: String = commit8(doc.build)   # the build's commit, so files from different builds never mix (the EP)

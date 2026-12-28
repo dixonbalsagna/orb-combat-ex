@@ -9,8 +9,8 @@
     "today": {
       "rows": [
         { "action": "move", "label": "Fly" },
-        { "action": "light", "label": "Light" },
-        { "action": "heavy", "label": "Heavy" },
+        { "action": "light", "label": "Quick" },
+        { "action": "heavy", "label": "Medium" },
         { "action": "context", "label": "Action" },
         { "action": "signature", "label": "Big blow" },
         { "action": "guard", "label": "Guard (hold)", "label_toggle": "Guard (toggle)" },
@@ -24,8 +24,8 @@
     "kb-solo": {
       "rows": [
         { "action": "move", "label": "Fly" },
-        { "action": "light", "label": "Light" },
-        { "action": "heavy", "label": "Heavy" },
+        { "action": "light", "label": "Quick" },
+        { "action": "heavy", "label": "Medium" },
         { "action": "context", "label": "Action" },
         { "action": "signature", "label": "Big blow" },
         { "action": "guard", "label": "Guard (hold)", "label_toggle": "Guard (toggle)" },
@@ -41,8 +41,8 @@
     "kb-shared-p1": {
       "rows": [
         { "action": "move", "label": "Fly" },
-        { "action": "light", "label": "Light" },
-        { "action": "heavy", "label": "Heavy" },
+        { "action": "light", "label": "Quick" },
+        { "action": "heavy", "label": "Medium" },
         { "action": "context", "label": "Action" },
         { "action": "signature", "label": "Big blow" },
         { "action": "guard", "label": "Guard (hold)", "label_toggle": "Guard (toggle)" },
@@ -58,8 +58,8 @@
     "kb-shared-p2": {
       "rows": [
         { "action": "move", "label": "Fly" },
-        { "action": "light", "label": "Light" },
-        { "action": "heavy", "label": "Heavy" },
+        { "action": "light", "label": "Quick" },
+        { "action": "heavy", "label": "Medium" },
         { "action": "context", "label": "Action" },
         { "action": "signature", "label": "Big blow" },
         { "action": "guard", "label": "Guard (hold)", "label_toggle": "Guard (toggle)" },
@@ -75,8 +75,8 @@
     "arena": {
       "rows": [
         { "action": "move", "label": "Fly" },
-        { "action": "light", "label": "Light" },
-        { "action": "heavy", "label": "Heavy" },
+        { "action": "light", "label": "Quick" },
+        { "action": "heavy", "label": "Medium" },
         { "action": "context", "label": "Action" },
         { "action": "signature", "label": "Big blow" },
         { "action": "guard", "label": "Guard (hold)", "label_toggle": "Guard (toggle)" },
@@ -92,8 +92,8 @@
     "simple-pad": {
       "rows": [
         { "action": "move", "label": "Fly" },
-        { "action": "light", "label": "Light (hold: heavy)" },
-        { "action": "signature", "label": "Signature" },
+        { "action": "light", "label": "Quick (hold: medium)" },
+        { "action": "signature", "label": "Big blow" },
         { "action": "guard", "label": "Guard (hold)", "label_toggle": "Guard (toggle)" },
         { "action": "dodge", "label": "Dodge, sprint", "label_toggle": "Dodge, sprint (toggle)" },
         { "action": "power", "label": "Power (hold)", "label_toggle": "Power (toggle)" },

@@ -214,13 +214,23 @@ func _step(hub: SimInputHub, S: SimState, seat: int = -1) -> Array:
 	for ev in S.out.fx:
 		var actor = ev.get("actor")
 		var name: String = str(ev.get("kind")) if str(ev.type) == "cue" else str(ev.type)
-		if actor != null and name in _answers:
+		if actor != null and _answered(name, ev):
 			hub.note_press_answered(int(actor))
 		var w: String = _word(ev, seat, S)
 		if w != "":
 			words.append(w)
 	S.out.fx.clear()
 	return words
+
+
+## Whether this cue is one the host takes as a press's answer. A Pile-On cue counts only as SimHaptics.horde_answers
+## says: a blow's later news (it landed, it was let go) is not an answer to the press that is waiting.
+func _answered(name: String, ev) -> bool:
+	if not name in _answers:
+		return false
+	if name != "horde_charge" and name != "horde_blow":
+		return true
+	return SimHaptics.horde_answers(name, str(ev.get("text")), str(ev.get("source")))
 
 
 ## One event of the seat's fighter in a player's words. What a press asks for is read, not whether it lands: a crowd

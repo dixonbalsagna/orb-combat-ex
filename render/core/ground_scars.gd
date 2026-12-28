@@ -16,7 +16,9 @@ const HOT_MAX: int = 8
 const ROWS: int = ARCS_MAX + CRACKS_MAX + HOT_MAX
 
 static var on: bool = false
+static var whole: bool = false   # tests only: every record read again for every view at each new one, as it was (beam_frames_check)
 static var _data: Dictionary = {}
+static var _last: WeakRef = null  # the store's runs as the last view asked for them (Runs): the other view of the same match takes the same
 
 var tex: ImageTexture
 var counts := Vector3i.ZERO     # the runs, cracks and hot craters in the table now
@@ -24,6 +26,7 @@ var buf := PackedFloat32Array()  # the table as sent (the checks' twin reads it)
 var arcs: Array = []             # every run: [p, t, n, s_last, inten, hw, t0, t1, h0, mid]
 var cracks: Array = []           # every slide crack: [a, b, inten, hw, mid]
 var beam_craters: Array = []     # every beam crater: [c, r, h0, t]
+var _runs: Runs = null
 var _img: Image
 var _s: SimState = null
 var _hash: int = 0
@@ -54,7 +57,15 @@ func update(S: SimState, cam: Vector3, now: float) -> bool:
 		_s = S
 		_n = int(S.storeN)
 		_hash = int(S.storeHash)
-		_build(S)
+		if _runs == null or whole or not is_same(_runs.of, S):
+			var got = _last.get_ref() if _last != null and not whole else null
+			_runs = got if got != null and is_same(got.of, S) else Runs.new()
+			_runs.of = S
+			_last = weakref(_runs)
+		_runs.sync(S)
+		arcs = _runs.arcs
+		cracks = _runs.cracks
+		beam_craters = _runs.beam_craters
 		changed = true
 	var hot: Array = _hot(now)
 	var step: float = float(data().get("pickStep", 1000.0)) / SimField.R
@@ -73,65 +84,6 @@ func _hot(now: float) -> Array:
 		if now - float(beam_craters[k][3]) < 5.0 * ImpactFx.HEAT_TAU:
 			out.append(k)
 	return out
-
-
-func _build(S: SimState) -> void:
-	arcs.clear()
-	cracks.clear()
-	beam_craters.clear()
-	var R: float = SimField.R
-	var gap: float = float(data().get("linkGap", 1.6)) * 36.0 * SimConst.WS / R
-	var secs: float = float(data().get("linkSeconds", 1.0))
-	var open: Dictionary = {}   # owner -> the run being joined: [points, times, inten, hw]
-	var runs: Array = []
-	for i in range(int(S.storeN)):
-		var o: int = i * WorldStore.STRIDE
-		var kind: int = int(S.store[o])
-		var q := Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])
-		if kind == WorldStore.KIND_SCORCH:
-			var ow: int = int(S.store[o + 8])
-			var t: float = float(S.store[o + 7])
-			var run = open.get(ow, null)
-			if run != null and ((run[0][-1] as Vector3).distance_to(q) > gap or t - float(run[1][-1]) > secs):
-				runs.append(run)
-				run = null
-			if run == null:
-				run = [[], [], 0.0, 0.0]
-				open[ow] = run
-			run[0].append(q)
-			run[1].append(t)
-			run[2] = maxf(run[2], float(S.store[o + 6]))
-			run[3] = maxf(run[3], float(S.store[o + 4]))
-		elif kind == WorldStore.KIND_CRACK:
-			var b := Vector3(S.store[o + 4], S.store[o + 5], S.store[o + 6])
-			cracks.append([q, b, float(S.store[o + 7]), float(S.store[o + 8]), (q + b).normalized()])
-		elif kind == WorldStore.KIND_CRATER and int(S.store[o + 10]) == 1:   # a beam's (WorldCrater.dig's cause 1): ImpactFx glowed them
-			beam_craters.append([q, float(S.store[o + 4]), minf(1.6, 0.6 + 0.08 * float(S.store[o + 7])), float(S.store[o + 8])])
-	for ow in open:
-		runs.append(open[ow])
-	for run in runs:
-		arcs.append(_arc(run, R))
-
-
-## A run as an arc of the great circle through its first and last samples: its first sample p, the heading t toward its last, the side n, the
-## last's place along (units), the strongest burn and widest half width of its samples, the first and last sample's times and its glow's start
-## (ImpactFx: min(1.6, 0.35 + 0.28 P), P from the burn: WorldCrater's clamp(0.35 + 0.15 P)).
-func _arc(run: Array, R: float) -> Array:
-	var pts: Array = run[0]
-	var p: Vector3 = pts[0]
-	var last: Vector3 = pts[-1]
-	var t: Vector3 = last - p * last.dot(p)
-	if t.length() < 1.0e-9:
-		t = p.cross(Vector3.UP if absf(p.y) < 0.9 else Vector3.RIGHT)
-	t = t.normalized()
-	var n: Vector3 = p.cross(t).normalized()
-	var sl: float = 0.0
-	for q in pts:
-		sl = maxf(sl, R * atan2((q as Vector3).dot(t), (q as Vector3).dot(p)))
-	var inten: float = float(run[2])
-	var power: float = (inten - WorldCrater.SCORCH_INT0) / WorldCrater.SCORCH_INT_P
-	var a: float = 0.5 * sl / R
-	return [p, t, n, sl, inten, float(run[3]), float(run[1][0]), float(run[1][-1]), minf(1.6, 0.35 + 0.28 * power), (p * cos(a) + t * sin(a)).normalized()]
 
 
 ## The nearest of each to the camera's ground into the table.
@@ -164,7 +116,7 @@ func _nearest(items: Array, at: int, cam: Vector3, cap: int, len_at: int) -> Arr
 	for k in range(items.size()):
 		var g: float = acos(clampf(cam.dot(items[k][at]), -1.0, 1.0)) * SimField.R - (0.5 * float(items[k][len_at]) if len_at >= 0 else 0.0)
 		cand.append([g, k])
-	cand.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	cand.sort()   # by distance, then by index (an array compares its items in turn)
 	var out: Array = []
 	for c in cand.slice(0, cap):
 		out.append(c[1])
@@ -174,3 +126,92 @@ func _nearest(items: Array, at: int, cam: Vector3, cap: int, len_at: int) -> Arr
 func _row(r: int, v: Array) -> void:
 	for k in range(16):
 		buf[r * 16 + k] = float(v[k])
+
+
+## A run as an arc of the great circle through its first and last samples: its first sample p, the heading t toward its last, the side n, the
+## last's place along (units), the strongest burn and widest half width of its samples, the first and last sample's times and its glow's start
+## (ImpactFx: min(1.6, 0.35 + 0.28 P), P from the burn: WorldCrater's clamp(0.35 + 0.15 P)).
+static func _arc(run: Array, R: float) -> Array:
+	var pts: Array = run[0]
+	var p: Vector3 = pts[0]
+	var last: Vector3 = pts[-1]
+	var t: Vector3 = last - p * last.dot(p)
+	if t.length() < 1.0e-9:
+		t = p.cross(Vector3.UP if absf(p.y) < 0.9 else Vector3.RIGHT)
+	t = t.normalized()
+	var n: Vector3 = p.cross(t).normalized()
+	var sl: float = 0.0
+	for q in pts:
+		sl = maxf(sl, R * atan2((q as Vector3).dot(t), (q as Vector3).dot(p)))
+	var inten: float = float(run[2])
+	var power: float = (inten - WorldCrater.SCORCH_INT0) / WorldCrater.SCORCH_INT_P
+	var a: float = 0.5 * sl / R
+	return [p, t, n, sl, inten, float(run[3]), float(run[1][0]), float(run[1][-1]), minf(1.6, 0.35 + 0.28 * power), (p * cos(a) + t * sin(a)).normalized()]
+
+
+## The store's scorch, cracks and beam craters, read once for every view of a match and only the records that are new: all of it again for each view at
+## each mark was most of the ground's share of a beam shot's frame late in a match (docs/rendering/beam-frames.md). After a rollback, all of it again.
+class Runs:
+	var of: SimState = null
+	var arcs: Array = []             # every run: the finished ones in the order they ended, then the ones still open
+	var cracks: Array = []
+	var beam_craters: Array = []
+	var read: int = 0                # records read (beam_frames_check)
+	var _n: int = 0
+	var _hash: int = 0
+	var _was := PackedFloat64Array() # the records read, as they were
+	var _open: Dictionary = {}       # owner -> the run being joined: [points, times, inten, hw, its arc or null]
+	var _done: Array = []            # the finished runs' arcs
+
+
+	func sync(S: SimState) -> void:
+		var n: int = int(S.storeN)
+		if _n > 0 and n == _n and int(S.storeHash) == _hash:
+			return   # (the other view has just read it)
+		_hash = int(S.storeHash)
+		if n < _n or S.store.slice(0, _n * WorldStore.STRIDE) != _was:
+			_n = 0
+			_open = {}
+			_done = []
+			cracks = []
+			beam_craters = []
+		_read(S, _n, n)
+		read += n - _n
+		_n = n
+		_was = S.store.slice(0, n * WorldStore.STRIDE)
+
+
+	func _read(S: SimState, from: int, to: int) -> void:
+		var R: float = SimField.R
+		var gap: float = float(RenderGroundScars.data().get("linkGap", 1.6)) * 36.0 * SimConst.WS / R
+		var secs: float = float(RenderGroundScars.data().get("linkSeconds", 1.0))
+		for i in range(from, to):
+			var o: int = i * WorldStore.STRIDE
+			var kind: int = int(S.store[o])
+			var q := Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])
+			if kind == WorldStore.KIND_SCORCH:
+				var ow: int = int(S.store[o + 8])
+				var t: float = float(S.store[o + 7])
+				var run = _open.get(ow, null)
+				if run != null and ((run[0][-1] as Vector3).distance_to(q) > gap or t - float(run[1][-1]) > secs):
+					_done.append(run[4] if run[4] != null else RenderGroundScars._arc(run, R))
+					run = null
+				if run == null:
+					run = [[], [], 0.0, 0.0, null]
+					_open[ow] = run
+				run[0].append(q)
+				run[1].append(t)
+				run[2] = maxf(run[2], float(S.store[o + 6]))
+				run[3] = maxf(run[3], float(S.store[o + 4]))
+				run[4] = null
+			elif kind == WorldStore.KIND_CRACK:
+				var b := Vector3(S.store[o + 4], S.store[o + 5], S.store[o + 6])
+				cracks.append([q, b, float(S.store[o + 7]), float(S.store[o + 8]), (q + b).normalized()])
+			elif kind == WorldStore.KIND_CRATER and int(S.store[o + 10]) == 1:   # a beam's (WorldCrater.dig's cause 1): ImpactFx glowed them
+				beam_craters.append([q, float(S.store[o + 4]), minf(1.6, 0.6 + 0.08 * float(S.store[o + 7])), float(S.store[o + 8])])
+		arcs = _done.duplicate()
+		for ow in _open:
+			var run: Array = _open[ow]
+			if run[4] == null:
+				run[4] = RenderGroundScars._arc(run, R)
+			arcs.append(run[4])

@@ -10,7 +10,7 @@
       "id": "idea",
       "title": "What you control",
       "items": [
-        { "icon": "plan", "col": 0, "text": "You are the fighter. Fly, dodge, guard, hit light or heavy, hold power, charge a beam to its top for your signature, transform. Transform when the prompt shows: you hit harder for the rest of the match." },
+        { "icon": "plan", "col": 0, "text": "You are the fighter. Fly, dodge, guard, hit quick, medium or big, hold power, charge a beam to its top for your signature, transform. Transform when the prompt shows: you hit harder for the rest of the match." },
         { "icon": "auto", "col": 0, "text": "No combo inputs to learn. Blows and combos play out on their own." },
         { "icon": "body", "col": 0, "text": "No health bars. Damage shows on the bodies." },
         { "icon": "finisher", "col": 0, "text": "A finishing move ends the fight, not a clock." },
@@ -25,8 +25,8 @@
       "device_label": { "kbd": "Keyboard", "xbox": "Controller", "ps": "Controller", "switch": "Controller", "deck": "Controller", "generic": "Controller", "touch": "Touch" },
       "items": [
         { "action": "move", "col": 0, "text": "Fly" },
-        { "action": "light", "col": 0, "text": "Light" },
-        { "action": "heavy", "col": 0, "text": "Heavy" },
+        { "action": "light", "col": 0, "text": "Quick" },
+        { "action": "heavy", "col": 0, "text": "Medium" },
         { "action": "strike", "col": 0, "text": "Strike (flick for a quick blow, hold to charge)", "text_toggle": "Strike (push to charge, push again to throw)" },
         { "action": "strike_mirror", "col": 0, "text": "Strike on the D-pad (a press, or hold to charge)", "text_toggle": "Strike on the D-pad (press to charge, press again to throw)" },
         { "action": "strike_key", "col": 0, "text": "Strike (press with a direction held)" },

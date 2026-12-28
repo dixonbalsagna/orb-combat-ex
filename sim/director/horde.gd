@@ -166,6 +166,8 @@ static func tick(S: SimState, dt: float) -> void:
 				DirFinish.seatTick(S, f)   # ... and its hold at a finish's blow
 			if chargeOn() and _tg(f, T_CH) != 0:
 				_chargeTick(S, f, dt)   # section 5: a held B or stick strike climbs the ladder, and goes at its release
+			if heldOn() and _tg(f, H_N) != 0:
+				_heldStep(S, f)   # section 2b: X still down after its blow landed: the flurry's next blow, or its end
 			if h.at != 0 and (h.t > 0 or f.rush != null) and (f.input.dodge or f.input.guardPress):
 				h.at = 0   # the player's own lunge, called off by a dodge or a guard press: at once, at no cost
 				h.buf = 0
@@ -256,6 +258,7 @@ static func _seats(S: SimState) -> void:
 			SimFx.cue(S, P, "horde_join", "fresh" if h.taken == 0 and h.downs == 0 else "back", "")
 		elif P.ai != null and not P.out:
 			P.out = true   # let go: away, its phase and body kept; every wind-up at it spoiled
+			_heldEnd(S, P, "left")
 			h.at = 0
 			h.buf = 0
 			h.t = 0
@@ -826,7 +829,7 @@ static func _sendV(v: float, rise: float, hx: float) -> PackedFloat64Array:
 ## a light or a medium sends it by the send table (the stick up at stickUpRiseDeg, down at stickDownRiseDeg); a heavy is the planner's launch (the
 ## wall slam and the ladder as a heavy fall's), and its juggle starts at its first catch. The first landing bounces bounceBh. It throws nothing,
 ## guards nothing and leaves the pack's count; its place refills (a flight slot takes it, as a sent body). It's counted felled only when down.
-static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: PackedFloat64Array = PackedFloat64Array(), cause: String = "blow", stage: int = 0) -> void:
+static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: PackedFloat64Array = PackedFloat64Array(), cause: String = "blow", stage: int = 0, speed: float = 0.0) -> void:
 	var k: int = S.fighters.find(M)
 	if M.out or M.hd.phase == 6 or M.hd.phase == 8:
 		return
@@ -865,7 +868,7 @@ static func _break(S: SimState, A, M, w: int, kd: int, lvl: int = -1, along: Pac
 		var v: PackedFloat64Array
 		if along.size() == 2:
 			var hv: Dictionary = c.send.heavy   # a beam's break (section 5): along its line, at a heavy send's speed
-			var asp: float = _sendSpeed(float(hv.bh), float(hv.riseDeg))
+			var asp: float = speed if speed > 0.0 else _sendSpeed(float(hv.bh), float(hv.riseDeg))   # (speed: another sent body's hit gives its own, DirBodyHits)
 			v = PackedFloat64Array([asp * along[0], asp * along[1]])
 			rise = 0.0
 		elif w == 1 and M.y <= SimFighter.floorFor(S, M, M.x, M.z) + float(_c().knock.standBh) * DirBands.BH:
@@ -1197,16 +1200,21 @@ static func _knock(S: SimState, A, M, w: int, kd: int) -> void:
 	var vx: float = hx * SimDetMath.cos(a)
 	var vy: float = SimDetMath.sin(a)
 	var d: float = float(c.bh[WEIGHT[w]]) * DirBands.BH
+	_slideTo(S, M, vx, vy, d, float(c.ticks[WEIGHT[w]]))
+	SimFx.cue(S, M, "horde_knock", WEIGHT[w], SimHorde.KINDS[M.hd.kind])
+
+
+## M slides d units along the unit way (vx, vy) over `ticks`: a point rush, a send (the walls' stop at a face applies).
+static func _slideTo(S: SimState, M, vx: float, vy: float, d: float, ticks: float) -> void:
 	var r := SimState.Rush.new()
 	r.px = SimWrap.wrap(M.x + vx * d)
 	r.py = maxf(M.y + vy * d, SimFighter.floorFor(S, M, r.px, M.z))
 	r.pz = M.z
-	r.end = S.T + float(c.ticks[WEIGHT[w]]) * SimConst.DT   # (with the walls: a send, so DirWalls.stopShort here, once both are in)
+	r.end = S.T + ticks * SimConst.DT   # (with the walls: a send, so DirWalls.stopShort here, once both are in)
 	r.send = true
 	M.rush = r
 	M.vx = 0.0
 	M.vy = 0.0
-	SimFx.cue(S, M, "horde_knock", WEIGHT[w], SimHorde.KINDS[M.hd.kind])
 
 
 ## The right stick's direction of the press being made, plus 1; 0 a face press.
@@ -1397,6 +1405,8 @@ static func _shrugs(M, heavier: bool) -> bool:
 
 static func _end(S: SimState, which: int) -> void:
 	S.horde.over = which
+	for s in range(SimHorde.seats):
+		_heldEnd(S, S.fighters[s], "over")
 	SimFx.cue(S, null, "horde_over", ["", "cleared", "down", "time"][which], "")
 
 
@@ -1445,6 +1455,8 @@ static func takes(S: SimState, A, kind: String) -> bool:
 			return true   # hold to go: the Simple layouts' hold edge inside a hold is that hold (its weight rises), never a press of its own
 		_holdEnd(S, A, "press", "a new press: a new choice", _tg(A, T_GO) == 1)   # any other press ends the hold, so a mash restarts it from each press and never flies
 	var big: bool = DirBrawl.isB(A, kind)   # B with no stance held is the heavy
+	if heldOn():
+		_heldPress(S, A, kind == "light" and not big and not DirStick.asking and A.act.mode != 1)   # section 2b: any press ends a flurry, and goes first; X itself may begin one
 	if kind != "sig" and A.act.mode == 1:
 		if DirFinish.holding(A):
 			DirFinish.keepBlast(A, DirExchange.KIND.find(kind))   # section 2a: in a finish's hold, kept until it ends
@@ -1707,6 +1719,9 @@ const T_TW: int = 80     # (a fight's, not the pack's: DirStick's throw) the tic
 const T_UX: int = 81     # ... where that fighter stood as the stick was last let go: its strip x in whole units, plus 1; 0 none waiting to land. A full hold toward only (DirStick._throwLetGo)
 const T_US: int = 82     # ... 1 when the rival was on the ground at that moment (DirStick._grounded)
 const T_TL: int = 83     # ... the flight a throw sent this fighter on: its launchN, plus 1; 0 none yet; -1 over, another blow took it on its way (DirStick.lineHeld). Written only with swing.json throwHold on
+const H_AT: int = 112    # on a seat (section 2b, blow.held; 84 to 111 are parked work's, 119 to 130 DirFinish's): the tick its flurry's last blow landed, plus 1; 0 while its press's own blow is still to land
+const H_N: int = 113     # ... the blows it has thrown: 0 no flurry, 1 the press's own, 2 on the flurry's
+const H_K: int = 114     # ... the body it stays on, plus 1 (it follows the body into a flight slot: _carryRefs). All three sized only once written: with the switch on
 const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down", "brawl.finish.up", "brawl.finish.across"]   # (the last two: section 2a's, DirFinish.pool)
 const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
 
@@ -1954,7 +1969,7 @@ static func _carryRefs(S: SimState, k: int, j: int) -> void:
 		return
 	for q in range(SimHorde.seats):
 		var Q = S.fighters[q]
-		for slot in [T_HT, T_BLOW, T_FLICK, T_JB, DirFinish.F_HB]:
+		for slot in [T_HT, T_BLOW, T_FLICK, T_JB, DirFinish.F_HB, H_K]:
 			var v: int = _tg(Q, slot)
 			if v == k + 1:
 				_ts(Q, slot, j + 1)
@@ -2437,6 +2452,158 @@ static func _who(S: SimState, k: int) -> String:
 	return String(S.fighters[k].name) + " (" + String(S.fighters[k].keys) + ")"
 
 
+# ---- Game Design's rulings-2026-12-20.md section 2b (26 December 2026): a held X is the flurry; horde.json blow.held, off on main -----------------
+# Keep X down as its blow lands and more blows follow at that same enemy, at one on one's pace (interrupts.json brawl.burst, timing.json
+# read.burstStart), each worth little: mashing always breaks an enemy sooner. They are the director's blows, not presses, and never a finish.
+
+static var _heldForce: int = -1   # tools: -1 the data's switch (horde.json blow.held.enabled), 0 off, 1 on
+
+
+static func heldOn() -> bool:
+	return bool(_c().blow.get("held", {}).get("enabled", false)) if _heldForce < 0 else _heldForce == 1
+
+
+static func setHeldForce(v: int) -> void:
+	_heldForce = v
+
+
+## The number of the flurry's blow seat A has on its way (2 on; the press's own was the first), 0 for any other blow or none. For the views: a
+## flurry's blow has no horde_blow "start" (cue burst "start" and "end" say the run, as one on one).
+static func heldBlow(A) -> int:
+	var n: int = _tg(A, H_N)
+	return n if n >= 2 and A.hd != null and A.hd.at != 0 else 0
+
+
+## The ticks from the landing before it to the landing of the flurry's blow n (2 on): one on one's burst, then its floor pace; 0, no more blows.
+static func heldGap(n: int) -> int:
+	var b: Dictionary = DirBrawl.cfg()
+	var lands: Array = b.burst.lands
+	if n == 2:
+		return maxi(int(lands[0]) - int(b.light.contactTicks), SimInputData.ti(["read", "burstStart"], 16))
+	return int(lands[n - 2]) - int(lands[n - 3]) if n - 2 < lands.size() else int(b.burst.floorGap)
+
+
+## What the flurry's blow n is worth, as a share of a tap: the first two whole, then held.rate for each tick of the gap before it.
+static func heldWorth(n: int) -> float:
+	return 1.0 if n <= 2 else float(_c().blow.held.rate) * float(heldGap(n))
+
+
+## A press by seat A: a flurry stops for it, and its blow on the way with it ("that press goes first"). x: the press is a face X, so while it stays
+## down it may begin one, once its own blow has landed (or the one a held fly-in arrives with).
+static func _heldPress(S: SimState, A, x: bool) -> void:
+	if _tg(A, H_N) != 0:
+		_heldOff(A)
+		_heldEnd(S, A, "press")
+	if x and A.state == "free" and A.input != null and A.input.lightHeld:
+		_ts(A, H_N, 1)
+
+
+## The flurry's blow on its way is called off, at no cost: nothing lands.
+static func _heldOff(A) -> void:
+	if heldBlow(A) == 0:
+		return
+	A.hd.at = 0
+	A.hd.t = 0
+	A.rush = null
+	for slot in [T_PP, T_JB]:
+		if _tg(A, slot) != 0:
+			_ts(A, slot, 0)
+
+
+## Something else than X pressed this tick, or RB or LB down: it goes first. (The attacks come through _heldPress, before this.)
+static func _heldOther(A) -> bool:
+	var i = A.input
+	return A.act.mode == 1 or i.dodge or i.guard or i.guardPress or i.context or i.powerPress or i.rsStart or i.rsHeld or i.transform or i.special != 0 or i.taunt != 0
+
+
+## Once a live tick for a seat with a flurry begun or waiting to (H_N): its end, or its next blow. Let go, the blow on its way still lands.
+static func _heldStep(S: SimState, A) -> void:
+	var n: int = _tg(A, H_N)
+	var coming: bool = heldBlow(A) != 0
+	if A.input == null or not A.input.lightHeld:
+		if not coming:
+			_heldEnd(S, A, "letgo")
+		return
+	if _heldOther(A) or A.state != "free" or A.stunTicks > 0:
+		var why: String = "press" if _heldOther(A) else "notfree"
+		_heldOff(A)
+		_heldEnd(S, A, why)
+		return
+	if coming or _tg(A, H_AT) == 0:
+		return   # its blow is on its way, or its press's own is still to land
+	var k: int = _tg(A, H_K) - 1
+	var M = S.fighters[k]
+	var s: int = S.fighters.find(A)
+	if _gone(M) or (targetOn() and S.horde.mark[s] != k):
+		_heldEnd(S, A, "gone")   # it never moves on to someone else
+		return
+	var gap: int = heldGap(n + 1)
+	if gap <= 0:
+		_heldEnd(S, A, "spent")
+		return
+	var lead: int = _lead(1)
+	if S.tick < _tg(A, H_AT) - 1 + gap - lead:
+		return
+	if broken(M) and (_slams(S, M, 1, 0, s, S.tick + lead) or (not _onGround(M) and _capped(S, M, S.tick + lead))):
+		_heldEnd(S, A, "cap")   # a held X never throws the finish: the body falls, and the next press finishes it where it's aimed
+		return
+	if DirBands.dist(A, M) > float(_c().blow.held.reachBh) * DirBands.BH:
+		_heldEnd(S, A, "reach")   # it steps in that far, and never lunges
+		return
+	_heldThrow(S, A, M, k, n + 1)
+
+
+## The flurry's blow n at body k: a tap's step in and contact, with no press of its own (no horde_blow "start").
+static func _heldThrow(S: SimState, A, M, k: int, n: int) -> void:
+	var h = A.hd
+	_ts(A, H_N, n)
+	if n == 2:
+		SimFx.cue(S, A, "burst", "start", "x")   # as one on one's: n, the tick its next blow lands
+		S.out.fx[S.out.fx.size() - 1].n = S.tick + _lead(1)
+		SimEvents.feed(S, A.name + " FLURRY", "X still down " + str(S.tick - (_tg(A, H_AT) - 1)) + " ticks after its blow landed: quick blows at " + _who(S, k) + " until they let go")
+	if _tg(A, T_CL) != 0:
+		_ts(A, T_CL, 0)
+	_pressed(A, S.tick, S.tick)   # (a tap's: a grunt's half for quick lights counts from here)
+	if targetOn():
+		_ts(A, T_BLOW, k + 1)
+		_ts(A, T_MID, 0)
+	else:
+		S.horde.mark[S.fighters.find(A)] = k
+	if knockOn() or S.jugOn:
+		_ts(A, T_KDIR, 0)
+	h.t = S.tick
+	h.at = S.tick + _lead(1)
+	h.w = 1
+	_pressJug(S, A, M, 1)   # at a broken body the picker draws its piece, as for a press; it never says "slam" (_heldStep stops at the cap)
+
+
+## A blow of seat A's with a flurry begun or waiting to landed on M (met), or met nobody: the clock to the next starts here, while X is down.
+static func _heldLanded(S: SimState, A, M, w: int, met: bool) -> void:
+	if not met or w != 1 or A.input == null or not A.input.lightHeld:
+		_heldEnd(S, A, "letgo" if met and w == 1 else "whiff")
+		return
+	_ts(A, H_AT, S.tick + 1)
+	_ts(A, H_K, S.fighters.find(M) + 1)
+
+
+## Seat A's flurry is over, or never begins: X does nothing more until it's pressed again. Its end is said only if it began: k, the blows thrown.
+static func _heldEnd(S: SimState, A, why: String) -> void:
+	var n: int = _tg(A, H_N)
+	if n == 0:
+		return
+	for slot in [H_AT, H_N, H_K]:
+		if _tg(A, slot) != 0:
+			_ts(A, slot, 0)
+	if n < 2:
+		return
+	SimFx.cue(S, A, "burst", "end", "x")
+	var e = S.out.fx[S.out.fx.size() - 1]
+	e.k = float(n)
+	e.n = S.tick
+	e.cause = why   # (for the feed and the checks: letgo, press, notfree, hit, gone, reach, cap, whiff, spent, down, left, over)
+	SimEvents.feed(S, A.name + " FLURRY ENDS", str(n) + " blows: " + why)
+
+
 ## The kept press, once the blow before it is over (landed, whiffed, or spoiled by a pack blow); B is the body that blow was at. With the switch
 ## off, a fresh pick, as before. On (Game Design, 2026-12-09): a kept right-stick flick that picked a body other than the target as it was made
 ## (T_FLICK) goes to it while it stands and is in reach, whether or not B fell, and it becomes the target, said ("point"). Otherwise, as a kept
@@ -2517,13 +2684,19 @@ static func _land(S: SimState, A) -> void:
 		_ts(A, T_JB, 0)
 	if S.jugOn and M != null and M.hd != null and M.hd.kind != 0 and _tg(M, T_JC) == S.fighters.find(A) + 1 and (_gone(M) or DirBands.dist(A, M) > maxf(float(DirData.contact().reach), _offset() * 1.5) + SimDetMath.hypot(M.vx, M.vy) * SimConst.DT):
 		_ts(M, T_JC, 0)   # a claim whose blow can't meet it (a safety: the claim keeps the body, and the lunge follows it) lets it go on
+	var hn: int = _tg(A, H_N) if heldOn() else 0   # section 2b: the flurry's blow, by its number
+	var hm: float = heldWorth(hn) if hn >= 2 else 1.0   # ... and its worth
+	var met: bool = true
 	var felled: bool = false   # (this blow felled its body: the kept press's fall is the player's own)
 	var tol: float = maxf(float(DirData.contact().reach), _offset() * 1.5) + SimDetMath.hypot(M.vx, M.vy) * SimConst.DT   # (a seat steps before the pack: its step-in ends where the body was, and the body has moved one tick since)
 	if _gone(M) or M.hd.kind == 0 or DirBands.dist(A, M) > tol:
 		SimFx.cue(S, A, "horde_blow", "whiff", "")
+		met = false
 	elif broken(M):
 		A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, M.x)), A.face)
-		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _blowWorth(w, lvl), {"kind": WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (a hit doesn't end a juggle: the catch below does the rest)
+		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _blowWorth(w, lvl) * hm, {"kind": WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (a hit doesn't end a juggle: the catch below does the rest)
+		if hn >= 3:
+			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # section 2b: the flurry's lighter hit, from its third blow on
 		_landCue(S, A, M, w, lvl, false)
 		if _tg(M, T_JC) == S.fighters.find(A) + 1:
 			if DirFinish.on(S):
@@ -2534,14 +2707,14 @@ static func _land(S: SimState, A) -> void:
 	else:
 		A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, M.x)), A.face)
 		var gs: float = _guardShare(S, A, M, w >= 3)   # section 1: a bruiser's guard takes a blow from in front at half (read before its wind-up is spoiled)
-		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _blowWorth(w, lvl), {"kind": "guard" if gs < 1.0 else WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (Audio's: a guarded blow is a hit of kind guard)
+		SimDamage.hit(S, null, A, M, float(DirBrawl.cfg().light.damage) * _blowWorth(w, lvl) * hm, {"kind": "guard" if gs < 1.0 else WEIGHT[w], "weight": WEIGHT[w], "region": "core"})   # (Audio's: a guarded blow is a hit of kind guard)
 		var shrug: bool = _shrugs(M, w > 1)
 		if not shrug:
 			_spoil(S, M)   # any blow spoils its wind-up, but a grunt's shrugs a light (GB-020)
 		var share: float = _flurry(S, A, M, _tg(A, P_F) - 1, _tg(A, P_L) - 1) if w == 1 else 1.0
-		if share < 1.0:
-			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # a flurry's light: the lighter hit (the views' picture)
-		share *= gs
+		if share < 1.0 or hn >= 3:
+			SimFx.cue(S, A, "horde_blow", "half", String(M.keys))   # a flurry's light: the lighter hit (the views' picture); section 2b: and a held X's, from its third blow on
+		share *= gs * hm
 		M.hd.worth -= _blowWorth(w, lvl) * share
 		_landCue(S, A, M, w, lvl, gs < 1.0)   # (after the half: the views' lighter hit reads back from its cue to the damage)
 		if M.hd.worth <= 0.0:
@@ -2560,6 +2733,8 @@ static func _land(S: SimState, A) -> void:
 			M.rush = null
 			if knockOn():
 				_knock(S, A, M, w, _tg(A, T_KDIR))   # section 3: knocked along the blow's line, and it reels where that takes it
+	if hn != 0 and (hn >= 2 or h.buf == 0):   # (a press kept behind this blow has its own landing to come)
+		_heldLanded(S, A, M, w, met)
 	if h.buf != 0 and not DirFinish.holding(A):   # the kept press: the string's next (section 2a: after a finish's hold, DirFinish.after)
 		var nw: int = h.buf
 		h.buf = 0
@@ -2811,6 +2986,7 @@ static func _strike(S: SimState, f) -> void:
 		SimFx.cue(S, P, "horde_pack", "guarded", String(f.keys))
 		return
 	P.hd.taken += 1
+	_heldEnd(S, P, "hit")   # section 2b: a hit on them ends the flurry at once (its blow on the way is spoiled below)
 	var shrugged: bool = not (last and bool(_c().down.onLastBlow) and not _inGrace(S, P)) and _chargeShrugs(P, f)   # (the blow that puts the player down is never shrugged off)
 	if not shrugged:
 		_chargeSpoil(S, P)   # section 5: a pack blow that lands spoils a hold
@@ -2843,6 +3019,7 @@ static func _strike(S: SimState, f) -> void:
 static func _down(S: SimState, P) -> void:
 	var h = P.hd
 	_chargeSpoil(S, P)
+	_heldEnd(S, P, "down")
 	if holdOn() and _tg(P, T_HOLD) != 0:
 		_holdEnd(S, P, "down", "he went down", _tg(P, T_GO) == 1)
 	if DirFinish.cut(S, P) != null or _tg(P, DirFinish.F_HK) != 0:

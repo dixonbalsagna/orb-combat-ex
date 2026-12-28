@@ -411,6 +411,29 @@
       "to": true
     },
     {
+      "id": "pad_page",
+      "what": "Buttons: the pause menu has a page of what every button does, and a pad we recognize as Xbox layout shows plain A, B, X and Y.",
+      "owner": "UI (docs/ui/pad-page.md; Legal RL-555; the words are Combat's table)",
+      "file": "ui/data/features.json",
+      "path": [
+        "features",
+        "pad_page"
+      ],
+      "from": false,
+      "to": true,
+      "more": [
+        {
+          "file": "ui/data/features.json",
+          "path": [
+            "features",
+            "pad_letters"
+          ],
+          "from": false,
+          "to": true
+        }
+      ]
+    },
+    {
       "id": "planet_map",
       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",
       "owner": "UI",
@@ -676,6 +699,15 @@
       "from": false,
       "to": true,
       "needs": ["pile_charge"]
+    },
+    {
+      "id": "pile_held_x",
+      "what": "In Pile-On holding X keeps quick blows coming at the same enemy, fast at first and then slower, as it does one on one. Tapping X fast still beats an enemy sooner, and only a new press finishes one.",
+      "owner": "Game Design (rulings 2026-12-20 section 2b); Combat (docs/combat/pending/held-x)",
+      "file": "data/fight/horde.json",
+      "path": ["blow", "held", "enabled"],
+      "from": false,
+      "to": true
     },
     {
       "id": "ground_throw",

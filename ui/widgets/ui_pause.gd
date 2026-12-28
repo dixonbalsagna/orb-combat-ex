@@ -32,6 +32,9 @@ static func ids(confirm: bool, two: bool = false, over: bool = false, quit_ask: 
 		base = CONFIRM if confirm else (ENTRIES_TWO if two else ENTRIES)
 	if not confirm and quit_listed():
 		base = base + ["quit"]
+	if UiData.feature("pad_page") and not confirm and not over:
+		base = base.duplicate()
+		base.insert(1, "buttons")   # what every button does, one press from the pause
 	return base
 
 

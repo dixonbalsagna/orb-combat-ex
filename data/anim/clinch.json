@@ -10,5 +10,13 @@
   "ramp_ticks": 6,
   "gap_budget": 3,
   "hand_back": 0.7,
-  "depth_offset": 7
+  "depth_offset": 7,
+  "tow": {
+    "_about": "The moving pair (docs/design/the-open-hand.md section 2): a hold read of kind tow. Behind the grab's own switch: enabled false, and a tow read is then drawn as a tie-up. Flying toward where the holder faces (or straight up or down) past drive_from units a second the two take the drive and the tow poses, fully at drive_full; flown backwards they keep the standing pose (poses 3 and 4 are not made). Both drawn bodies turn as one about the point between them by the pair's climb or dive, never past tilt_max_deg (0: upright always), eased tilt_step_deg a tick.",
+    "enabled": false,
+    "holder": "cl.hold.tow_drive", "held": "cl.hold.towed", "stand": "cl.hold.ahead", "stand_held": "cl.hold.pin_brace",
+    "grips": {"hand_r": "collar_r", "hand_l": "waist"}, "hand_back": 0.2,
+    "drive_from": 150, "drive_full": 420, "pose_ticks": 8,
+    "tilt_max_deg": 30, "tilt_step_deg": 4, "pivot_y": 40
+  }
 }

@@ -1,0 +1,191 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-bodyhit",
+  "title": "fight-bodyhit (schema \"fight.bodyhit/1\")",
+  "description": "data/fight/bodyhit.json: a sent body hits the sender's other enemies: the switch and the numbers (docs/architecture/body-hit-contact.md, docs/director/body-hits.md; sim/director/body_hits.gd; Game Design's rulings-2026-12-19.md section 9.7; Combat's values, docs/combat/body-hit-numbers.md). Policy: closed; a key starting with _ is a comment.",
+  "type": "object",
+  "required": [
+    "schema",
+    "enabled",
+    "touch",
+    "weight",
+    "bounce",
+    "least",
+    "most",
+    "worthPerBh",
+    "worthMax",
+    "reelFrom",
+    "turnDeg",
+    "riseDeg",
+    "slide",
+    "airCap",
+    "skid"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fight.bodyhit/1"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "touch": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 300
+    },
+    "weight": {
+      "type": "object",
+      "required": [
+        "fighter",
+        "fodder",
+        "speedster",
+        "bruiser"
+      ],
+      "properties": {
+        "fighter": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 20
+        },
+        "fodder": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 20
+        },
+        "speedster": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 20
+        },
+        "bruiser": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 20
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "bounce": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 1
+    },
+    "least": {
+      "type": "object",
+      "required": [
+        "air",
+        "skid"
+      ],
+      "properties": {
+        "air": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        },
+        "skid": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "most": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 20000
+    },
+    "worthPerBh": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10
+    },
+    "worthMax": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 50
+    },
+    "reelFrom": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 10000
+    },
+    "turnDeg": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 90
+    },
+    "riseDeg": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 90
+    },
+    "slide": {
+      "type": "object",
+      "required": [
+        "ticks",
+        "most"
+      ],
+      "properties": {
+        "ticks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 60
+        },
+        "most": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10000
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "airCap": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 20000
+    },
+    "skid": {
+      "type": "object",
+      "required": [
+        "worth",
+        "upBh",
+        "popDeg"
+      ],
+      "properties": {
+        "worth": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 50
+        },
+        "upBh": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 10
+        },
+        "popDeg": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 90
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    }
+  },
+  "additionalProperties": false,
+  "patternProperties": {
+    "^_": true
+  }
+}

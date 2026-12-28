@@ -17,6 +17,7 @@ function xrefFight({ get, err, esc, isObj, plainKeys, docsFor, root }) {
   require('./xref-beat-cues').xrefBeatCues({ get, err, esc, isObj });
   require('./xref-lanes').xrefLanes({ get, err, esc, isObj });
   require('./xref-brawl-keys').xrefBrawlKeys({ get, err, esc, isObj });
+  require('./xref-buttons').xrefButtons({ get, err, esc, isObj, docsFor });
   require('./xref-brunt').xrefBrunt({ get, err, esc, isObj });
   require('./xref-world-cues').xrefWorldCues({ get, err, esc, isObj });
   require('./xref-biome-look').xrefBiomeLook({ get, err, esc, isObj });
