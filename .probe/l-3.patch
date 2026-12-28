@@ -1,0 +1,13 @@
+diff --git a/sim/world/tools/line_walls.gd b/sim/world/tools/line_walls.gd
+index 0dfc293..66846b6 100644
+--- a/sim/world/tools/line_walls.gd
++++ b/sim/world/tools/line_walls.gd
+@@ -8,7 +8,7 @@ func _init() -> void:
+ 	var f := FileAccess.open("res://data/biomes/starts-baked-new-planet.json", FileAccess.READ)
+ 	var baked = JSON.parse_string(f.get_as_text())
+ 	WorldStarts.data()["enabled"] = false
+-	for job in [[4, [146656.0], []], [5, [150720.0], [112928.0]]]:
++	for job in [[4, [146656.0], []], [5, [150720.0, 113920.0], [112928.0]]]:
+ 		var planet: int = job[0]
+ 		var su: Dictionary = {"horde": false, "intro": false, "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}
+ 		for e in baked.sizes.big.starts:

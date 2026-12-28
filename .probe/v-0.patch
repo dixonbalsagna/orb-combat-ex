@@ -1,0 +1,915 @@
+diff --git a/data/biomes/ocean.json b/data/biomes/ocean.json
+index f2d6615..e677cb6 100644
+--- a/data/biomes/ocean.json
++++ b/data/biomes/ocean.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "biomes.ocean/1",
+-  "_about": "Deep open seas behind shallow coasts (sim/world/deep.gd; docs/world/deep-oceans-and-rivers.md; Game Design's depth targets, docs/design/the-plunge.md section 6). enabled: off, a planet is as it was, bit for bit, and no key or hash moves. Gen 3 only. minCells: a body of water of fewer cells of the climate grid (about 11 bh across) keeps its ground. The bed of a sea point goes down by min(capBh, baseBh + slope x the way to land in bh) less typicalBh, faded in over rampBh from fromBh of its own depth (a bed shallower than fromBh stays; no coast moves whatever these are, since the rule is laid on the ground between the field's nodes); never past maxBh. From reliefFromBh of way to land, a bed deeper than typicalBh goes past the rule by its own extra, all of it by reliefFromBh + reliefOverBh, so the open floor has hills and hollows. slope is at most 1 (45 degrees).",
++  "_about": "Deep open seas behind shallow coasts (sim/world/deep.gd; docs/world/deep-oceans-and-rivers.md; Game Design's depth targets, docs/design/the-plunge.md section 6). enabled: off, a planet is as it was, bit for bit, and no key or hash moves. Gen 3 only. minCells: a body of water of fewer cells of the climate grid (about 11 bh across) keeps its ground. The bed of a sea point goes down by min(capBh, baseBh + slope x the way to land in bh) less typicalBh, faded in over rampBh from fromBh of its own depth (a bed shallower than fromBh stays; no coast moves whatever these are, since the rule is laid on the ground between the field's nodes); never past maxBh. From reliefFromBh of way to land, a bed deeper than typicalBh goes past the rule by its own extra, all of it by reliefFromBh + reliefOverBh, so the open floor has hills and hollows. slope is at most 1 (45 degrees). footSlope (over 0): the depth added at a point is at most this many body heights for each body height of way past the nearest floating ice and the nearest land (at most 1), and at most footTimes the bed's own depth below fromBh; it replaces the fade over rampBh. footSlope 0: the fade.",
+   "enabled": false,
+   "minCells": 100,
+   "baseBh": 1.5,
+@@ -11,5 +11,7 @@
+   "rampBh": 1.5,
+   "maxBh": 28.0,
+   "reliefFromBh": 20.0,
+-  "reliefOverBh": 20.0
++  "reliefOverBh": 20.0,
++  "footSlope": 0.7,
++  "footTimes": 8.0
+ }
+diff --git a/sim/world/deep.gd b/sim/world/deep.gd
+index f5823a5..5236273 100644
+--- a/sim/world/deep.gd
++++ b/sim/world/deep.gd
+@@ -6,6 +6,10 @@ extends RefCounted
+ ## bed's own depth, and never past T or maxBh (a bed already that deep stays). The bed's own bumps keep their size below T, and from reliefFromBh out they come back past it too (all of them by reliefFromBh + reliefOverBh).
+ ## Land and places are untouched.
+ ##
++## THE SLOPED FOOT (footSlope over 0; docs/world/pending/fifth-finds/proposal-sea-walls.md). Fading the deepening in by the bed's own depth multiplied the ground's slope and stood walls at shores and round the
++## sea ice. With the foot, the depth added at a point is instead at most footSlope body heights for each body height of way past the nearest floe or berg (from their own circles) and past the nearest land (on the
++## field: from the bake's nodes), and at most footTimes the bed's own depth below fromBh (for an islet no map catches). footSlope 0: the fade, as before (the checks' control).
++##
+ ## On the field the rule is laid on the ground read BETWEEN the nodes (WorldField.sample, block), never on a node: it keeps every height at or above 0 and takes 0 to 0, so the coastline is where it was to the bit.
+ ## (Deepening the nodes themselves tilted each coast triangle and moved the line by up to half a body height.)
+ ##
+@@ -14,10 +18,14 @@ extends RefCounted
+ 
+ const PATH := "res://data/biomes/ocean.json"
+ const SCHEMA := "biomes.ocean/1"
+-const NUMS: Array = ["minCells", "baseBh", "slope", "capBh", "typicalBh", "fromBh", "rampBh", "maxBh", "reliefFromBh", "reliefOverBh"]
++const NUMS: Array = ["minCells", "baseBh", "slope", "capBh", "typicalBh", "fromBh", "rampBh", "maxBh", "reliefFromBh", "reliefOverBh", "footSlope", "footTimes"]
+ const BH: float = 75.0
+ const FAR: float = 1.0e9
+ const POLAR_MARGIN: float = 0.08   # the polar zone's edge wobbles (land.json polar.amp): past this the surface itself is read
++const ICE_MARGIN: float = 128.0    # units, one canonical node: the field draws an ice edge between two nodes, so nothing is added within one of them
++const ICE_GRAD: float = 0.025      # a body height: more than the north pack's concentration changes over one (its latitude term and its noise, at medium and big)
++const ICE_GRAD_SOUTH: float = 0.05 # ... and than the south's ice mask changes
++const FOOT_PAD: int = 6            # bake cells round a cell that are searched for land
+ 
+ static var _loaded: bool = false
+ static var _errors: Array = []
+@@ -48,6 +56,9 @@ static func _load() -> void:
+ 		if not (v is float or v is int) or float(v) < 0.0:
+ 			_errors.append("ocean.json: %s is a number, 0 or more" % k)
+ 			return
++	if float(j.footSlope) > 1.0:
++		_errors.append("ocean.json: footSlope is at most 1 (45 degrees)")
++		return
+ 	if float(j.slope) > 1.0 or float(j.rampBh) <= 0.0 or float(j.reliefOverBh) <= 0.0 or float(j.minCells) < 1.0:
+ 		_errors.append("ocean.json: slope is at most 1 (45 degrees), rampBh and reliefOverBh over 0, minCells at least 1")
+ 		return
+@@ -211,8 +222,17 @@ static func distAt(S: Sea, px: float, py: float, pz: float) -> float:
+ 	return maxf(0.0, a * (1.0 - tr) + b * tr - S.half)
+ 
+ 
+-## The bed of a sea point of height y (below 0) at p: the new height, never above y.
++## The bed of a sea point of height y (below 0) at p: the new height, never above y. From the planet alone (surfAt): the way to land is the climate grid's.
+ static func bed(P: WorldPlanet.Planet, px: float, py: float, pz: float, y: float) -> float:
++	return _bed(P, null, px, py, pz, y)
++
++
++## The same for the field's ground (sample, block, the still water): with the foot, the way to land is also read from the bake's nodes, so the added depth has its own slope from the shore the field draws.
++static func bedOnField(F: WorldField.Field, px: float, py: float, pz: float, y: float) -> float:
++	return _bed(F.P, F, px, py, pz, y)
++
++
++static func _bed(P: WorldPlanet.Planet, F: WorldField.Field, px: float, py: float, pz: float, y: float) -> float:
+ 	var S: Sea = of(P)
+ 	var dist: float = distAt(S, px, py, pz)
+ 	var rule: float = minf(float(_d.capBh), float(_d.baseBh) + float(_d.slope) * dist)   # the most this far from land
+@@ -222,6 +242,184 @@ static func bed(P: WorldPlanet.Planet, px: float, py: float, pz: float, y: float
+ 	var most: float = rule + maxf(0.0, d - float(_d.typicalBh)) * clampf((dist - float(_d.reliefFromBh)) / float(_d.reliefOverBh), 0.0, 1.0)
+ 	if add <= 0.0 or d >= most:
+ 		return y
+-	var t: float = clampf((d - float(_d.fromBh)) / float(_d.rampBh), 0.0, 1.0)
+-	var deep: float = minf(d + t * t * (3.0 - 2.0 * t) * add, minf(most, float(_d.maxBh)))
++	var foot: float = float(_d.footSlope)
++	var a: float
++	if foot <= 0.0:   # no foot: the deepening fades in by the bed's own depth
++		var t: float = clampf((d - float(_d.fromBh)) / float(_d.rampBh), 0.0, 1.0)
++		a = t * t * (3.0 - 2.0 * t) * add
++	else:
++		a = minf(add, float(_d.footTimes) * maxf(0.0, d - float(_d.fromBh)))
++		if a > 0.0:
++			a = minf(a, foot * iceWay(P, px, py, pz, a / foot))
++		if a > 0.0 and F != null:
++			a = minf(a, foot * landWay(F, px, py, pz, a / foot))
++		if a <= 0.0:
++			return y
++	var deep: float = minf(d + a, minf(most, float(_d.maxBh)))
+ 	return minf(y, -BH * deep)
++
++
++## ===================================================================== the way to land, from the bake's nodes
++## The way from p to the nearest land node of the bake's lattice, less one node's spacing, in bh, never past `limit`. A node is land when it is at or above the sea and is not floating ice. The nodes are the
++## field's own (read once, whoever asks first), so this is the same whatever was read before. The sample's place on the lattice (WorldField._lf, _la, _lb) is put back: cellKey reads it after a sample.
++static func landWay(F: WorldField.Field, px: float, py: float, pz: float, limit: float) -> float:
++	var keepF: int = WorldField._lf
++	var keepA: float = WorldField._la
++	var keepB: float = WorldField._lb
++	var m: int = F.N / F.stride
++	WorldField._locate(px, py, pz, m)
++	var face: int = WorldField._lf
++	var i: int = clampi(int(WorldField._la), 0, m - 1)
++	var j: int = clampi(int(WorldField._lb), 0, m - 1)
++	var key: int = (face * m + j) * m + i
++	var near = F.footCells.get(key)
++	if near == null:
++		near = _landNear(F, face, i, j, m)
++		F.footCells[key] = near
++	WorldField._lf = keepF
++	WorldField._la = keepA
++	WorldField._lb = keepB
++	var best: float = 1.0e18
++	for k in range(0, near.size(), 3):
++		var ex: float = near[k] - px
++		var ey: float = near[k + 1] - py
++		var ez: float = near[k + 2] - pz
++		best = minf(best, ex * ex + ey * ey + ez * ez)
++	if best > 1.0e17:
++		return limit
++	var margin: float = F.P.R * SimMathx.TAU * 0.25 / float(m)   # the bake's node spacing
++	return minf(limit, maxf(0.0, sqrt(best) * F.P.R - margin) / BH)
++
++
++## The land nodes that can be the nearest to a point of bake cell (i, j), as unit directions: those no further from the cell's middle than the nearest is, plus the cell's own width.
++static func _landNear(F: WorldField.Field, face: int, i: int, j: int, m: int) -> PackedFloat64Array:
++	var mid: Array = WorldField.dirOf(face, 2 * i + 1, 2 * j + 1, 2 * m)
++	var half: float = 0.0   # the furthest corner from the middle, units
++	for q in [WorldField.dirOf(face, i, j, m), WorldField.dirOf(face, i + 1, j, m), WorldField.dirOf(face, i, j + 1, m), WorldField.dirOf(face, i + 1, j + 1, m)]:
++		half = maxf(half, _chord(mid, q) * F.P.R)
++	var reach: float = F.P.R * SimMathx.TAU * 0.25 / float(m) + half + maxf(0.0, float(_d.capBh) - float(_d.typicalBh)) / float(_d.footSlope) * BH
++	var found: Array = []
++	var away := PackedFloat64Array()
++	var least: float = 1.0e18
++	for dj in range(-FOOT_PAD, FOOT_PAD + 2):
++		for di in range(-FOOT_PAD, FOOT_PAD + 2):
++			var e = _landDir(F, face, i + di, j + dj, m)
++			if not (e is Array):
++				continue
++			var u: float = _chord(mid, e) * F.P.R
++			if u > reach:
++				continue
++			found.append(e)
++			away.append(u)
++			least = minf(least, u)
++	var out := PackedFloat64Array()
++	for k in range(found.size()):
++		if away[k] <= least + 2.0 * half:
++			out.append(found[k][0])
++			out.append(found[k][1])
++			out.append(found[k][2])
++	return out
++
++
++## Bake node (i, j) of a face, past its edges too (then the neighbour face's node nearest that direction): its direction when it is land, else false.
++static func _landDir(F: WorldField.Field, face: int, i: int, j: int, m: int):
++	var w: int = m + 2 * FOOT_PAD + 3
++	var key: int = (face * w + j + FOOT_PAD + 1) * w + i + FOOT_PAD + 1
++	var v = F.footNodes.get(key)
++	if v == null:
++		var f: int = face
++		var a: int = i
++		var b: int = j
++		if i < 0 or i > m or j < 0 or j > m:
++			var q: Array = WorldField.dirOf(face, i, j, m)
++			WorldField._locate(q[0], q[1], q[2], m)
++			f = WorldField._lf
++			a = clampi(int(floor(WorldField._la + 0.5)), 0, m)
++			b = clampi(int(floor(WorldField._lb + 0.5)), 0, m)
++		var idx: int = WorldField.ensure(F, f, a * F.stride, b * F.stride)
++		v = false
++		if F.h[idx] >= 0.0 and F.b[idx] != WorldPlanet.BIO_SEA_ICE:
++			v = WorldField.dirOf(f, a, b, m)
++		F.footNodes[key] = v
++	return v
++
++
++static func _chord(a: Array, b: Array) -> float:
++	var x: float = a[0] - b[0]
++	var y: float = a[1] - b[1]
++	var z: float = a[2] - b[2]
++	return sqrt(x * x + y * y + z * z)
++
++
++## ===================================================================== the way to floating ice
++## At least how far the nearest floe or berg's edge is from p, less ICE_MARGIN, in bh, never past `limit`: worked from the pieces' own circles with the generator's own tests (WorldPlanet.surfRaw), so it
++## needs no map. It is never more than the true way, and it changes no faster than the way walked (where a piece would only exist some way off in a thicker pack, the way to that thickness counts).
++static func iceWay(P: WorldPlanet.Planet, px: float, py: float, pz: float, limit: float) -> float:
++	var c: Dictionary = P.c
++	if absf(py) < float(c.polarY) - POLAR_MARGIN:
++		return limit
++	var s: int = P.seed
++	var best: float = limit * BH + ICE_MARGIN
++	if py > 0.0:
++		var conc: float = (py - c.packEdgeY) / c.packWidth + (WorldPlanet._fbm(P.nm, P.R, px, py, pz, c.packNoiseScale, int(c.packNoiseOct), s + int(c.sPackEdge)) - 0.5) * c.packNoiseAmp
++		if (float(c.packMin) - conc) / ICE_GRAD * BH < best:
++			best = _pieces(P, 0, px, py, pz, conc, best)
++		if maxf(float(c.bergBandLo) - conc, conc - float(c.bergBandHi)) / ICE_GRAD * BH < best:
++			best = _pieces(P, 1, px, py, pz, conc, best)
++	else:
++		var m: float = (-py - c.southMaskY) / c.southWidth + (WorldPlanet._fbm(P.nm, P.R, px, py, pz, c.southMaskScale, int(c.southMaskOct), s + int(c.sSouthMask)) - 0.5) * c.southMaskAmp
++		if (float(c.southBergFrom) - m) / ICE_GRAD_SOUTH * BH < best:
++			best = _pieces(P, 2, px, py, pz, m, best)
++	return clampf((best - ICE_MARGIN) / BH, 0.0, limit)
++
++
++## The nearest piece of one kind (0 north floe, 1 north berg, 2 south berg) under `best` units, or `best`. `conc` is the pack's concentration at p (the south's mask for kind 2). The pieces' centres are read
++## as _worley reads them, through the same caches.
++static func _pieces(P: WorldPlanet.Planet, kind: int, px: float, py: float, pz: float, conc: float, best: float) -> float:
++	var c: Dictionary = P.c
++	var cell: float = float(c.floeCell) if kind == 0 else float(c.bergCell)
++	var sd: int = P.seed + (int(c.sFloe) if kind == 0 else int(c.sBerg))
++	var rmax: float = float(c.floeR0) + float(c.floeR1) if kind == 0 else float(c.bergRadius)
++	var cache: Dictionary = P.wf if kind == 0 else P.wb
++	var k: float = P.R / cell
++	var qx: float = px * k
++	var qy: float = py * k
++	var qz: float = pz * k
++	var reach: float = best / cell + rmax
++	for cx in range(int(floor(qx - reach)), int(floor(qx + reach)) + 1):
++		var bx: float = maxf(0.0, maxf(float(cx) - qx, qx - float(cx) - 1.0))
++		for cy in range(int(floor(qy - reach)), int(floor(qy + reach)) + 1):
++			var by: float = maxf(0.0, maxf(float(cy) - qy, qy - float(cy) - 1.0))
++			if (sqrt(bx * bx + by * by) - rmax) * cell >= best:
++				continue
++			for cz in range(int(floor(qz - reach)), int(floor(qz + reach)) + 1):
++				var bz: float = maxf(0.0, maxf(float(cz) - qz, qz - float(cz) - 1.0))
++				if (sqrt(bx * bx + by * by + bz * bz) - rmax) * cell >= best:
++					continue
++				var key: int = ((cx + 4096) << 26) | ((cy + 4096) << 13) | (cz + 4096)
++				var fp = cache.get(key)
++				if fp == null:
++					fp = [float(cx) + WorldPlanet._lat(cx, cy, cz, sd), float(cy) + WorldPlanet._lat(cx, cy, cz, sd + 11), float(cz) + WorldPlanet._lat(cx, cy, cz, sd + 23), WorldPlanet._lat(cx, cy, cz, sd + 37)]
++					cache[key] = fp
++				var away: float = sqrt((fp[0] - qx) * (fp[0] - qx) + (fp[1] - qy) * (fp[1] - qy) + (fp[2] - qz) * (fp[2] - qz)) * cell
++				var t: float
++				if kind == 0:
++					var need: float = WorldPure.pow(fp[3] / float(c.floeCap), 1.0 / float(c.floePow))
++					if need > 1.0:
++						continue
++					var edge: float = (away - (float(c.floeR0) + float(c.floeR1) * clampf(conc, 0.0, 1.0)) * cell) / (1.0 + float(c.floeR1) * cell * ICE_GRAD / BH)   # a floe grows with the pack on the way to it
++					t = maxf(edge, maxf(need - conc, float(c.packMin) - conc) / ICE_GRAD * BH)
++				elif kind == 1:
++					if fp[3] >= float(c.bergRate):
++						continue
++					var band: float = (1.0 - fp[3] / float(c.bergRate)) / float(c.bergBandSlope)
++					var short: float = maxf(absf(conc - float(c.bergBandMid)) - band, maxf(float(c.bergBandLo) - conc, conc - float(c.bergBandHi)))
++					t = maxf(away - float(c.bergRadius) * cell, short / ICE_GRAD * BH)
++				else:
++					if fp[3] >= float(c.southBergRate):
++						continue
++					t = maxf(away - float(c.bergRadius) * cell, (float(c.southBergFrom) - conc) / ICE_GRAD_SOUTH * BH)
++				best = minf(best, t)
++	if cache.size() > 30000:
++		cache.clear()
++	return best
+diff --git a/sim/world/field.gd b/sim/world/field.gd
+index cb8702a..f82fe47 100644
+--- a/sim/world/field.gd
++++ b/sim/world/field.gd
+@@ -53,6 +53,8 @@ class Field extends RefCounted:
+ 	var b := PackedByteArray()
+ 	var f := PackedByteArray()
+ 	var reads: int = 0            # nodes read (not state: a count for tools and the load's progress)
++	var footCells: Dictionary = {}   # the deep seas' foot (world/deep.gd): per bake cell, the land nodes near it, as asked (derived from the nodes)
++	var footNodes: Dictionary = {}   # ... and per bake node, its direction when it is land, else false
+ 	var bakeK: int = 0            # the bake's progress: nodes done, in bake order
+ 	var bakeN: int = 0            # the bake's nodes in all
+ 	var bakeDone: bool = false
+@@ -454,7 +456,7 @@ static func _edgeCorrections(F: Field, face: int, i0: int, j0: int, u: float, v:
+ static func sample(F: Field, qx: float, qy: float, qz: float, step: int = 1) -> void:
+ 	_sampleNodes(F, qx, qy, qz, step)
+ 	if F.oh < 0.0 and F.P.deepSea:   # applied to the ground between the nodes, not to the nodes: below 0 stays below and 0 stays 0, so land and coasts are to the bit
+-		F.oh = WorldDeep.bed(F.P, qx, qy, qz, F.oh)
++		F.oh = WorldDeep.bedOnField(F, qx, qy, qz, F.oh)
+ 
+ 
+ static func _sampleNodes(F: Field, qx: float, qy: float, qz: float, step: int) -> void:
+@@ -536,7 +538,7 @@ static func block(F: Field, face: int, i0: int, j0: int, n: int, step: int = 1)
+ 			hs[k] = F.h[idx]
+ 			if hs[k] < 0.0 and F.P.deepSea:
+ 				var q: Array = dirOf(face, i0 + i * step, j0 + j * step, F.N)
+-				hs[k] = WorldDeep.bed(F.P, q[0], q[1], q[2], F.h[idx])
++				hs[k] = WorldDeep.bedOnField(F, q[0], q[1], q[2], F.h[idx])
+ 			bs[k] = F.b[idx]
+ 			fs[k] = F.f[idx]
+ 			if not ice.is_empty():
+diff --git a/sim/world/still_land.gd b/sim/world/still_land.gd
+index ace78f1..ca97d3e 100644
+--- a/sim/world/still_land.gd
++++ b/sim/world/still_land.gd
+@@ -200,7 +200,7 @@ func fieldAt(f: int, i: int, j: int) -> float:
+ 	var h: float = _nodesAt(f, i, j)
+ 	if h < 0.0 and F.P.deepSea:   # the deep sea's bed is laid on the ground between the nodes, not on them (WorldField.sample does the same last)
+ 		var q: Array = WorldField.dirOf(f, i, j, n4)
+-		h = WorldDeep.bed(F.P, q[0], q[1], q[2], h)
++		h = WorldDeep.bedOnField(F, q[0], q[1], q[2], h)
+ 	return h
+ 
+ 
+diff --git a/sim/world/tools/make_time.gd b/sim/world/tools/make_time.gd
+new file mode 100644
+index 0000000..d09bcd7
+--- /dev/null
++++ b/sim/world/tools/make_time.gd
+@@ -0,0 +1,46 @@
++extends "res://sim/world/tools/check_base.gd"
++# PROBE (print only): what the sloped foot adds to making a planet. Planet 7 at medium and big, made cold (no memo, no cache files) with the foot off and on in turn, on one machine in one run:
++# the match's load (planet, bake, ring), then every column of the line read once (where the sea's reads are). The first make of each size is thrown away (it warms the machine). Planet rows on.
++#   godot --headless --path . --script res://sim/world/tools/make_time.gd
++
++
++func _init() -> void:
++	WorldStarts.data()["enabled"] = false   # no start search and no town file in the timing: the default line
++	WorldField.data()["cache"] = {"enabled": false}
++	var was: float = 0.0
++	if not WorldDeep.on():
++		print("  the planet rows are off: the deep seas are not on, so the two arms are the same")
++	was = float(WorldDeep._d.footSlope)
++	for size in ["medium", "big"]:
++		_make(size, was)
++		var sums: Array = [[0, 0, 0], [0, 0, 0]]   # per arm: makes, load ms, line ms
++		for arm in [0, 1, 0, 1, 1, 0]:
++			var t: Array = _make(size, 0.0 if arm == 0 else was)
++			sums[arm][0] += 1
++			sums[arm][1] += t[0]
++			sums[arm][2] += t[1]
++			print("  PROBE %s foot %s: load %d ms, the line's columns %d ms" % [size, "off" if arm == 0 else "on", t[0], t[1]])
++		var off: int = (sums[0][1] + sums[0][2]) / sums[0][0]
++		var on: int = (sums[1][1] + sums[1][2]) / sums[1][0]
++		print("  PROBE %s planet 7, load and line together: %d ms with the foot off, %d ms with it on: %+d ms" % [size, off, on, on - off])
++	WorldDeep._d["footSlope"] = was
++	print("MAKE TIME: done")
++	end_check(0)
++
++
++## [the load's ms, the line's columns' ms]
++func _make(size: String, foot: float) -> Array:
++	WorldDeep._d["footSlope"] = foot
++	WorldPlanet.forget()
++	var S := SimCore.createSim()
++	var su: Dictionary = {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": size}
++	var t0: int = Time.get_ticks_msec()
++	var job: SimPlanetLoad.Job = SimPlanetLoad.beginFor(su)   # the game's own load: planet, bake, ring
++	job.finishNow()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	var t1: int = Time.get_ticks_msec()
++	for i in range(SimConst.NC):
++		WorldTerrain.groundY(S, float(i) * SimConst.COL)
++	var t2: int = Time.get_ticks_msec()
++	SimCore.dispose(S)
++	return [t1 - t0, t2 - t1]
+diff --git a/sim/world/tools/sea_wall_count.gd b/sim/world/tools/sea_wall_count.gd
+new file mode 100644
+index 0000000..b2f4732
+--- /dev/null
++++ b/sim/world/tools/sea_wall_count.gd
+@@ -0,0 +1,274 @@
++extends "res://sim/world/tools/check_base.gd"
++# CHECK: no wall over 3 bh AND over 60 degrees that the deepening made or made taller (by more than 0.5 bh over the natural ground on the same reads). A wall is what a diver sees as a wall: a slope of 45 to
++# 60 degrees under the water reads as a steep bank, and curing it would take depth from the open sea, so those are printed and not failed (EP, 28 December). Controls: the same reads with ocean.json's
++# footSlope set to 0 (the fade, as before the sloped foot) must find such walls; a made-up step of 65 degrees must be counted and one of 55 must not. Also prints the walls in and at the sea, by HEIGHT and by maker. Out from the shores of big planets 7, 4, 5 and 9, on the field, the ground read every 16 units along 30 bh rays. A
++# wall is an unbroken stretch of steps all over 45 degrees, all rising or all falling, that reaches below the sea's level. Counted over 1, 3 and 6 bh of height, and of those, the ones a fighter can
++# meet (some of the stretch between the sea's level and 6 bh under it). The deep seas are set on here, whatever the data says; the natural ground is the same read with the deepening off.
++#   godot --headless --path . --script res://sim/world/tools/sea_wall_count.gd
++## The maker: the deep sea's deepening (the natural ground rises less than a quarter of the wall over the same reads); the natural ground (three quarters or more); both (between). Where the natural
++## ground has a part in it, named: ice (the higher end is sea ice or the ice sheet), terraces or canyons (half of it gone with land.json's plateau mix and canyon depth at 0), mountains, other ground.
++## One wall may be crossed by more than one ray: these are crossings, not walls.
++const BH: float = 75.0
++const STEP: float = 16.0
++const TALL: float = 3.0    # bh: the walls the rows count
++const WALL_DEG: float = 60.0   # ... and only when a part of them over TALL is steeper than this
++const TALLER: float = 0.5  # bh over the natural ground: what counts as the deepening's doing
++
++var madeFoot: int = 0      # walls over TALL and over WALL_DEG the deepening made or made taller, with the foot
++var madeFade: int = 0      # ... and without it (the control)
++var banks: int = 0         # walls over TALL it made that are nowhere over WALL_DEG for TALL: printed, not failed
++var thin: int = 0          # planets whose median ocean depth is under FLOOR
++const FLOOR: float = 8.0   # bh: Game Design's least median
++
++
++func _init() -> void:
++	var D = load("res://sim/world/tools/deep_check.gd")
++	var nc0: int = SimConst.PLANET_NC
++	WorldLand.dataHash()
++	WorldClimate.useGen(3)
++	WorldPlacesTable.ignore = true
++	WorldRanges.setOn(true)
++	WorldDeep.setOn(true)
++	for size in ["big"]:
++		for sd in [7, 4, 5, 9]:
++			SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": sd, "planetSize": size}))
++			WorldPlanet.forget()
++			_count(D, size, sd)
++	SimConst.setPlanet(nc0)
++	var steep: bool = _madeUp(65.0) == 1
++	var gentle: bool = _madeUp(55.0) == 0
++	var good: bool = madeFoot == 0 and madeFade > 0 and steep and gentle and thin == 0
++	print("  %s no wall over %.0f bh and over %.0f degrees that the deepening made or made taller, along the rays: %d" % ["ok  " if madeFoot == 0 else "FAIL", TALL, WALL_DEG, madeFoot])
++	print("  %s control, with the mend off the row above fails: %d such walls" % ["ok  " if madeFade > 0 else "FAIL", madeFade])
++	print("  %s control, a made-up step of 65 degrees is counted" % ["ok  " if steep else "FAIL"])
++	print("  %s control, a made-up step of 55 degrees is not" % ["ok  " if gentle else "FAIL"])
++	print("  PROBE slopes over %.0f bh between 45 and %.0f degrees that the deepening made or made taller, with the foot (information, not failed): %d" % [TALL, WALL_DEG, banks])
++	print("SEA WALL COUNT: done")
++	end_check(0 if good else 1)
++
++
++## The depth of the open sea over the planet's sample points (those under the sea in the natural ground), so nobody thins the oceans by accident: for today's (no deepening), the deepening as it was (the
++## foot off) and with the foot, the median, the deepest and the share over 8, 11 and 17 bh; for all of the sea, and split in three: within 25 bh of a coast (a land node of the bake's), else within 25 bh
++## of floating ice, else neither. The row: with the foot the median is FLOOR bh or more (Game Design, docs/design/the-plunge.md section 3).
++func _depths(F, pts: Array, sd: int) -> void:
++	var foot: float = float(WorldDeep._d.footSlope)
++	var names: Array = ["all the sea", "within 25 bh of a coast", "else within 25 bh of ice", "neither"]
++	var at: Array = []
++	var cls: Array = []
++	var nat: Array = []
++	F.footCells.clear()
++	WorldDeep._d["footSlope"] = 0.5   # the land cells reach further at a gentler slope: far enough to say "within 25 bh"
++	for p in pts:
++		F.P.deepSea = false
++		WorldField.sample(F, p[0], p[1], p[2])
++		if F.oh >= 0.0:
++			continue
++		nat.append(-F.oh / BH)
++		F.P.deepSea = true
++		var c: int = 3
++		if WorldDeep.landWay(F, p[0], p[1], p[2], 25.0) < 24.99:
++			c = 1
++		elif WorldDeep.iceWay(F.P, p[0], p[1], p[2], 25.0) < 24.99:
++			c = 2
++		cls.append(c)
++		at.append(p)
++	F.footCells.clear()
++	var runs: Array = []
++	for c in range(4):
++		runs.append([PackedFloat64Array(), PackedFloat64Array(), PackedFloat64Array()])
++	for i in range(at.size()):
++		var p: Array = at[i]
++		F.P.deepSea = true
++		WorldDeep._d["footSlope"] = 0.0
++		WorldField.sample(F, p[0], p[1], p[2])
++		var was: float = -F.oh / BH
++		WorldDeep._d["footSlope"] = foot
++		WorldField.sample(F, p[0], p[1], p[2])
++		var now: float = -F.oh / BH
++		for c in [0, cls[i]]:
++			runs[c][0].append(nat[i])
++			runs[c][1].append(was)
++			runs[c][2].append(now)
++	var labels: Array = ["today's (no deepening)", "before (deepening, foot off)", "after (foot on)"]
++	for c in range(4):
++		for k in range(3):
++			var v: PackedFloat64Array = runs[c][k]
++			v.sort()
++			if v.is_empty():
++				continue
++			var over: Array = [0, 0, 0]
++			for h in v:
++				for t in range(3):
++					if h > [8.0, 11.0, 17.0][t]:
++						over[t] += 1
++			var n_: float = float(v.size())
++			print("  PROBE planet %d ocean depth, %s, %s: median %.2f bh, greatest %.1f bh, over 8 / 11 / 17 bh: %.0f%% / %.0f%% / %.0f%% (%d points)" % [sd, names[c], labels[k], v[v.size() / 2], v[v.size() - 1], 100.0 * over[0] / n_, 100.0 * over[1] / n_, 100.0 * over[2] / n_, v.size()])
++	var all: PackedFloat64Array = runs[0][2]
++	all.sort()
++	var median: float = all[all.size() / 2] if not all.is_empty() else 0.0
++	if median < FLOOR:
++		thin += 1
++	print("  %s planet %d: the median ocean depth with the foot is %.0f bh or more: %.2f" % ["ok  " if median >= FLOOR else "FAIL", sd, FLOOR, median])
++
++
++## The stretches over TALL along a ray (every step over 45 degrees, one way) that are at least TALLER higher than the natural ground on the same reads: those with a part over TALL that is steeper than
++## WALL_DEG from end to end of the part are counted; the others are added to `bank` as [height in bh, degrees on the whole, the first step's index].
++static func _made(n: PackedFloat64Array, m: PackedFloat64Array, bank: Array) -> int:
++	var out: int = 0
++	var i: int = 0
++	var last: int = m.size() - 1
++	var least: float = tan(deg_to_rad(WALL_DEG))
++	while i < last:
++		var d: float = (m[i + 1] - m[i]) / STEP
++		if absf(d) <= 1.0:
++			i += 1
++			continue
++		var j: int = i + 1
++		while j < last and absf((m[j + 1] - m[j]) / STEP) > 1.0 and signf(m[j + 1] - m[j]) == signf(d):
++			j += 1
++		var tall: float = absf(m[j] - m[i]) / BH
++		var own: float = maxf(0.0, (n[j] - n[i]) * signf(d)) / BH
++		if tall > TALL and minf(m[i], m[j]) < 0.0 and tall - own > TALLER:
++			var wall: bool = false
++			for x in range(i, j):
++				for y in range(x + 1, j + 1):
++					var rise: float = absf(m[y] - m[x])
++					if rise > TALL * BH and rise > least * float(y - x) * STEP:
++						wall = true
++			if wall:
++				out += 1
++			else:
++				bank.append([tall, rad_to_deg(atan(tall * BH / (float(j - i) * STEP))), i])
++		i = j
++	return out
++
++
++## A made-up sea floor with one step of `deg` degrees, about 4 bh tall, on flat natural ground: what _made counts on it.
++static func _madeUp(deg: float) -> int:
++	var n := PackedFloat64Array()
++	var m := PackedFloat64Array()
++	var fall: float = tan(deg_to_rad(deg)) * STEP
++	var h: float = -BH
++	for i in range(40):
++		n.append(-BH)
++		m.append(h)
++		if i >= 5 and h > -5.0 * BH:
++			h -= fall
++	return _made(n, m, [])
++
++
++func _count(D, size: String, sd: int) -> void:
++	var P = WorldPlanet.make(sd)
++	var F = WorldField.of(P)
++	var kept: Dictionary = WorldField._fields.duplicate()
++	WorldField.forget()
++	var flat = WorldField.of(P)   # its own nodes, read with no terraces and no canyons
++	WorldField.forget()
++	for key in kept:
++		WorldField._fields[key] = kept[key]
++	var mix: float = WorldLand.K_P_MIX
++	var cut: float = WorldLand.K_K_DEPTH
++	var pts: Array = D.points(sd)
++	P.deepSea = false
++	var starts: Array = []
++	for e in D._shores(P, pts, D.surf(P, pts)[0]):
++		if e[1] < 0.0:
++			starts.append(e[0])
++	P.deepSea = true
++	var use: Array = []
++	for i in range(0, starts.size(), maxi(1, starts.size() / 100)):
++		use.append(starts[i])
++	_depths(F, pts, sd)
++	var R: float = P.R
++	var tally: Dictionary = {}   # maker -> [over 1, over 3, over 6, met over 1, met over 3, met over 6, the tallest in bh]
++	var rays: int = 0
++	var steps: int = int(30.0 * BH / STEP)
++	for s in use:
++		var c := Vector3(s[0], s[1], s[2]).normalized()
++		var t1 := c.cross(Vector3.UP if absf(c.y) < 0.9 else Vector3.RIGHT).normalized()
++		var t2 := c.cross(t1).normalized()
++		for way in [t1, -t1, t2, -t2]:
++			rays += 1
++			var at: Array = []
++			var n := PackedFloat64Array()
++			var m := PackedFloat64Array()
++			var o := PackedFloat64Array()
++			var foot: float = float(WorldDeep._d.footSlope)
++			for i in range(steps + 1):
++				var a: float = float(i) * STEP / R
++				var p: Vector3 = (c * cos(a) + way * sin(a)).normalized()
++				at.append(p)
++				F.P.deepSea = false
++				WorldField.sample(F, p.x, p.y, p.z)
++				n.append(F.oh)
++				F.P.deepSea = true
++				WorldField.sample(F, p.x, p.y, p.z)
++				m.append(F.oh)
++				WorldDeep._d["footSlope"] = 0.0
++				WorldField.sample(F, p.x, p.y, p.z)
++				o.append(F.oh)
++				WorldDeep._d["footSlope"] = foot
++			var gentle: Array = []
++			madeFoot += _made(n, m, gentle)
++			madeFade += _made(n, o, [])
++			for g in gentle:
++				banks += 1
++				var q: Vector3 = at[g[2]]
++				print("  PROBE   planet %d, a slope of %.1f bh at %.0f degrees, ray %d, %.0f units from the shore, sine of latitude %.3f" % [sd, g[0], g[1], rays, float(g[2]) * STEP, q.y])
++			var i: int = 0
++			while i < steps:
++				var d: float = (m[i + 1] - m[i]) / STEP
++				if absf(d) <= 1.0:
++					i += 1
++					continue
++				var j: int = i + 1
++				while j < steps and absf((m[j + 1] - m[j]) / STEP) > 1.0 and signf(m[j + 1] - m[j]) == signf(d):
++					j += 1
++				var tall: float = absf(m[j] - m[i]) / BH
++				var low: float = minf(m[i], m[j])
++				var high: float = maxf(m[i], m[j])
++				if tall > 1.0 and low < 0.0:
++					var own: float = maxf(0.0, (n[j] - n[i]) * signf(d)) / BH
++					var who: String = "the deep sea's deepening"
++					if own >= 0.25 * tall:
++						var top: int = i if m[i] > m[j] else j
++						var q: Vector3 = at[top]
++						F.P.deepSea = false
++						WorldField.sample(F, q.x, q.y, q.z)
++						var bio: int = F.ob
++						var ground_: String = "ice"
++						if bio != WorldPlanet.BIO_ICE_SHEET and bio != WorldPlanet.BIO_SEA_ICE:
++							WorldLand.K_P_MIX = 0.0
++							WorldLand.K_K_DEPTH = 0.0
++							flat.P.deepSea = false
++							WorldField.sample(flat, at[i].x, at[i].y, at[i].z)
++							var h0: float = flat.oh
++							WorldField.sample(flat, at[j].x, at[j].y, at[j].z)
++							var h1: float = flat.oh
++							WorldLand.K_P_MIX = mix
++							WorldLand.K_K_DEPTH = cut
++							if absf(h1 - h0) / BH < 0.5 * own:
++								ground_ = "terraces or canyons"
++							elif n[top] > float(P.c.mountainAbove):
++								ground_ = "mountains"
++							else:
++								ground_ = "other ground"
++						F.P.deepSea = true
++						who = ("the natural ground: " if own >= 0.75 * tall else "both, the natural part: ") + ground_
++					var met: bool = low <= 0.0 and high >= -6.0 * BH
++					var row: Array = tally.get(who, [0, 0, 0, 0, 0, 0, 0.0])
++					for k in range(3):
++						if tall > [1.0, 3.0, 6.0][k]:
++							row[k] += 1
++							row[3 + k] += 1 if met else 0
++					row[6] = maxf(row[6], tall)
++					tally[who] = row
++				i = j
++	print("  PROBE %s planet %d: %d rays from %d shore points, the ground read every %.0f units" % [size, sd, rays, use.size(), STEP])
++	var names: Array = tally.keys()
++	names.sort()
++	for who in names:
++		var v: Array = tally[who]
++		print("  PROBE   %s: walls over 1 / 3 / 6 bh: %d / %d / %d; of those a fighter meets: %d / %d / %d; the tallest %.1f bh" % [who, v[0], v[1], v[2], v[3], v[4], v[5], v[6]])
++	if names.is_empty():
++		print("  PROBE   no wall over 1 bh reaching under the sea")
+diff --git a/sim/world/tools/step_count.gd b/sim/world/tools/step_count.gd
+new file mode 100644
+index 0000000..45a2aec
+--- /dev/null
++++ b/sim/world/tools/step_count.gd
+@@ -0,0 +1,231 @@
++extends "res://sim/world/tools/check_base.gd"
++# CHECK (with the planet rows on): no wall over 3 bh along the line that the deepening made or made taller; the control, ocean.json's footSlope set to 0, must find such walls. With the rows off it only
++# prints. Also prints the steps steeper than 45 degrees along the fight's line, and what makes each, on big planets 7, 4, 5 and 9. The line is the baked start's, whole (every column, one circuit).
++# It reads whatever rows are on: run it once with the planet rows on (the new planets) and once off (today's).
++#   godot --headless --path . --script res://sim/world/tools/step_count.gd
++## A step is a run of neighbouring columns, all rising or all falling over 45 degrees. It is named at its steepest column, by the first of these that already has it:
++##   the generator (terraces and canyons: gone with land.json's plateau mix and canyon depth at 0; else mountains: over the mountain line; else other land), the deep sea's deepening,
++##   a record (a town's lot or pad, a river, a lake, a platform), the strip (marks on the columns).
++const BH: float = 75.0
++const TALL: float = 3.0    # bh: the walls the rows count
++const TALLER: float = 0.5  # bh over the natural ground: what counts as the deepening's doing
++
++var madeFoot: int = 0      # walls over TALL the deepening made or made taller, with the foot
++var madeFade: int = 0      # ... and without it (the control)
++var deepSeen: bool = false
++
++
++func _init() -> void:
++	WorldLand.dataHash()
++	for planet in [7, 4, 5, 9]:
++		_count(planet)
++	var good: bool = true
++	if deepSeen:
++		good = madeFoot == 0 and madeFade > 0
++		print("  %s no wall over %.0f bh that the deepening made or made taller, along the lines: %d" % ["ok  " if madeFoot == 0 else "FAIL", TALL, madeFoot])
++		print("  %s control, with the mend off the row above fails: %d such walls" % ["ok  " if madeFade > 0 else "FAIL", madeFade])
++	else:
++		print("  deep seas off: nothing for the rows to read")
++	print("STEP COUNT: done")
++	end_check(0 if good else 1)
++
++
++## The walls over TALL along the line (h, with records) whose rise the deep ground makes: at least TALLER more than the natural ground's rise over the same columns, and half the wall or more.
++static func _made(n: PackedFloat64Array, m: PackedFloat64Array, h: PackedFloat64Array) -> int:
++	var out: int = 0
++	var nc: int = h.size()
++	var i0: int = 0
++	while i0 < nc and absf(h[(i0 + 1) % nc] - h[i0]) / SimConst.COL > 1.0:
++		i0 += 1
++	var k: int = 0
++	while k < nc:
++		var i: int = (i0 + k) % nc
++		var d: float = (h[(i + 1) % nc] - h[i]) / SimConst.COL
++		if absf(d) <= 1.0:
++			k += 1
++			continue
++		k += 1
++		while k < nc:
++			var j: int = (i0 + k) % nc
++			var e: float = (h[(j + 1) % nc] - h[j]) / SimConst.COL
++			if absf(e) <= 1.0 or signf(e) != signf(d):
++				break
++			k += 1
++		var z: int = (i0 + k) % nc
++		var tall: float = absf(h[z] - h[i]) / BH
++		var deep: float = (m[z] - m[i]) * signf(d) / BH
++		if tall > TALL and deep >= 0.5 * tall and deep - maxf(0.0, (n[z] - n[i]) * signf(d) / BH) > TALLER:
++			out += 1
++	return out
++
++
++func _count(planet: int) -> void:
++	var su: Dictionary = {"horde": false, "intro": "skip", "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}
++	# the prepared start's line, read straight from the baked file: the mend re-stamps the file's ground key and moves no spot (the bake reads the sea by its sign only), so the line is right before the rebake too
++	WorldStarts.data()["enabled"] = true
++	var sizes: Dictionary = WorldStarts.bakedData().get("sizes", {})
++	var found: bool = false
++	for e in sizes.get("big", {}).get("starts", []):
++		if e is Dictionary and int(e.get("planet", -1)) == planet and e.has("arena"):
++			su["arena"] = e.arena
++			found = true
++			break
++	if not found:
++		print("  PROBE planet %d: no prepared start in the file in force (today's planets have their own file): the default line" % planet)
++	su["intro"] = false
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	var seed_: int = int(S.planetRing.seed)
++	var F = WorldField.of(WorldPlanet.make(seed_))
++	var flat = null   # a second field of the same planet, its nodes read with no terraces and no canyons
++	var deepOn: bool = F.P.deepSea
++	var mix: float = WorldLand.K_P_MIX
++	var cut: float = WorldLand.K_K_DEPTH
++	var nc: int = SimConst.NC
++	var g := PackedFloat64Array()
++	g.resize(nc)
++	for i in range(nc):
++		g[i] = WorldTerrain.groundY(S, float(i) * SimConst.COL)
++	if deepOn:
++		deepSeen = true
++		var foot: float = float(WorldDeep._d.footSlope)
++		var hn := PackedFloat64Array()   # natural, deep with the foot, deep without; then the two deep ones with the records
++		var hm := PackedFloat64Array()
++		var ho := PackedFloat64Array()
++		var rm := PackedFloat64Array()
++		var ro := PackedFloat64Array()
++		for i in range(nc):
++			SimField.pointAt(S, float(i) * SimConst.COL)
++			var px: float = SimField.ox
++			var py: float = SimField.oy
++			var pz: float = SimField.oz
++			F.P.deepSea = false
++			WorldField.sample(F, px, py, pz)
++			hn.append(F.oh)
++			F.P.deepSea = true
++			WorldField.sample(F, px, py, pz)
++			hm.append(F.oh)
++			rm.append(WorldField.applyRecords(S, px, py, pz, hm[i]))
++			WorldDeep._d["footSlope"] = 0.0
++			WorldField.sample(F, px, py, pz)
++			ho.append(F.oh)
++			ro.append(WorldField.applyRecords(S, px, py, pz, ho[i]))
++			WorldDeep._d["footSlope"] = foot
++		var a: int = _made(hn, hm, rm)
++		var b: int = _made(hn, ho, ro)
++		madeFoot += a
++		madeFade += b
++		print("  PROBE planet %d: walls over %.0f bh the deepening made or made taller: %d with the foot, %d without" % [planet, TALL, a, b])
++	var made: Dictionary = {}   # maker -> [steps, at 70 degrees or more, at a shore, rising or falling 1 bh or more, the tallest in bh, the steepest in degrees, its x]
++	var i0: int = 0
++	while i0 < nc and absf(g[(i0 + 1) % nc] - g[i0]) / SimConst.COL > 1.0:   # start the circuit between steps
++		i0 += 1
++	var k: int = 0
++	while k < nc:
++		var i: int = (i0 + k) % nc
++		var d: float = (g[(i + 1) % nc] - g[i]) / SimConst.COL
++		if absf(d) <= 1.0:
++			k += 1
++			continue
++		var best: float = absf(d)
++		var at: int = i
++		var lo: float = minf(g[i], g[(i + 1) % nc])
++		var hi: float = maxf(g[i], g[(i + 1) % nc])
++		k += 1
++		while k < nc:
++			var j: int = (i0 + k) % nc
++			var e: float = (g[(j + 1) % nc] - g[j]) / SimConst.COL
++			if absf(e) <= 1.0 or signf(e) != signf(d):
++				break
++			lo = minf(lo, g[(j + 1) % nc])
++			hi = maxf(hi, g[(j + 1) % nc])
++			if absf(e) > best:
++				best = absf(e)
++				at = j
++			k += 1
++		# the two ends of the steepest column, layer by layer
++		var xa: float = float(at) * SimConst.COL
++		var xb: float = float((at + 1) % nc) * SimConst.COL
++		var n := [0.0, 0.0]
++		var m := [0.0, 0.0]
++		var r := [0.0, 0.0]
++		var q: Array = [null, null]
++		for side in range(2):
++			SimField.pointAt(S, xa if side == 0 else xb)
++			q[side] = [SimField.ox, SimField.oy, SimField.oz]
++			F.P.deepSea = false
++			WorldField.sample(F, q[side][0], q[side][1], q[side][2])
++			n[side] = F.oh
++			F.P.deepSea = deepOn
++			WorldField.sample(F, q[side][0], q[side][1], q[side][2])
++			m[side] = F.oh
++			r[side] = WorldField.applyRecords(S, q[side][0], q[side][1], q[side][2], m[side])
++		var steep := func(v: Array) -> bool:
++			return absf(float(v[1]) - float(v[0])) / SimConst.COL > 1.0
++		var who: String = ""
++		if steep.call(n):
++			if flat == null:
++				flat = _second(F)
++			WorldLand.K_P_MIX = 0.0
++			WorldLand.K_K_DEPTH = 0.0
++			flat.P.deepSea = false
++			var p := [0.0, 0.0]
++			for side in range(2):
++				WorldField.sample(flat, q[side][0], q[side][1], q[side][2])
++				p[side] = flat.oh
++			flat.P.deepSea = deepOn
++			WorldLand.K_P_MIX = mix
++			WorldLand.K_K_DEPTH = cut
++			if not steep.call(p):
++				who = "terraces and canyons"
++			elif hi > float(F.P.c.mountainAbove):
++				who = "mountains"
++			else:
++				who = "other land of the generator's"
++		elif steep.call(m):
++			who = "the deep sea's deepening"
++		elif steep.call(r):
++			var kinds: Array = []
++			for side in range(2):
++				for rec in WorldWaterRec.near(S, q[side][0], q[side][1], q[side][2]):
++					var nm: String = "a town's flat" if str(rec.k) in ["lot", "pad"] else "a " + str(rec.k)
++					if not kinds.has(nm):
++						kinds.append(nm)
++			kinds.sort()
++			who = "a record: " + (", ".join(kinds) if not kinds.is_empty() else "none found near")
++		else:
++			who = "the strip (marks, or the column's own reading)"
++		var tall: float = (hi - lo) / BH
++		var shore: bool = lo < 40.0 and hi > -40.0
++		var row: Array = made.get(who, [0, 0, 0, 0, 0.0, 0.0, 0.0])
++		row[0] += 1
++		row[1] += 1 if best >= tan(deg_to_rad(70.0)) else 0
++		row[2] += 1 if shore else 0
++		row[3] += 1 if tall >= 1.0 else 0
++		if tall > row[4]:
++			row[4] = tall
++		if rad_to_deg(atan(best)) > row[5]:
++			row[5] = rad_to_deg(atan(best))
++			row[6] = xa
++		made[who] = row
++	var all: int = 0
++	for who in made:
++		all += made[who][0]
++	print("  PROBE planet %d big, deep seas %s: %d steps over 45 degrees along the line (%d columns)" % [planet, "on" if deepOn else "off", all, nc])
++	var names: Array = made.keys()
++	names.sort()
++	for who in names:
++		var v: Array = made[who]
++		print("  PROBE   %s: %d steps, %d at 70 degrees or more, %d at a shore, %d of 1 bh or more, the tallest %.1f bh, the steepest %.0f degrees at x %.0f" % [who, v[0], v[1], v[2], v[3], v[4], v[5], v[6]])
++	SimCore.dispose(S)
++
++
++## Another field of F's planet, with its own nodes: F's is put by, a fresh one made, and F's put back.
++func _second(F):
++	var kept: Dictionary = WorldField._fields.duplicate()
++	WorldField.forget()
++	var G = WorldField.of(F.P)
++	WorldField.forget()
++	for key in kept:
++		WorldField._fields[key] = kept[key]
++	return G
+diff --git a/tools/schemas/biomes-ocean.schema.json b/tools/schemas/biomes-ocean.schema.json
+index 6efa968..07f4be5 100644
+--- a/tools/schemas/biomes-ocean.schema.json
++++ b/tools/schemas/biomes-ocean.schema.json
+@@ -17,7 +17,9 @@
+     "rampBh",
+     "maxBh",
+     "reliefFromBh",
+-    "reliefOverBh"
++    "reliefOverBh",
++    "footSlope",
++    "footTimes"
+   ],
+   "additionalProperties": false,
+   "properties": {
+@@ -90,6 +92,18 @@
+       "exclusiveMinimum": 0,
+       "maximum": 200,
+       "description": "The distance over which that comes in."
++    },
++    "footSlope": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 1,
++      "description": "The added depth's own slope from a shore or an ice edge; at most 1 (45 degrees). 0: no foot, the deepening fades in by the bed's own depth."
++    },
++    "footTimes": {
++      "type": "number",
++      "minimum": 0,
++      "maximum": 100,
++      "description": "With the foot, the added depth is at most this many times the bed's own depth below fromBh (for an islet the land map misses)."
+     }
+   }
+ }
