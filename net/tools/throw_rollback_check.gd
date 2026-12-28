@@ -186,6 +186,11 @@ func _case(c: Dictionary, negative: bool) -> bool:
 			"%s: at tick %d the whole state's hash and the ground along the line are the same on all three (%s)" % [c.what, F, hashA.left(12)])
 		if stack:
 			var M: int = spec.M
+			var seen: PackedStringArray = []
+			for t in range(M, M + LATE):
+				seen.append("%d: %s" % [t, one.where.get(t, "not recorded")])
+			print("      %s: the thrown body at the release (tick %d): %s" % [c.what, R, one.where.get(R - 1, "not recorded")])
+			print("      %s: and in the ticks taken back mid-slide, %s" % [c.what, "; ".join(seen)])
 			var deep: Array = _dug(Sa, spec, recA.path)
 			ok(float(deep[0]) >= 0.25 * BH and M > 0, "%s: the slide dug a trench, %.1f bh deep at the most, at %d of the %d points the body passed" % [c.what, deep[0] / BH, deep[1], recA.path.size()])
 			var ra: Array = rollsA.filter(func(r): return r[1] == M + LATE and r[0] <= M)
@@ -292,7 +297,7 @@ func _alone(spec: Dictionary) -> Dictionary:
 	spec.y = spot[2]
 	S = _world(spec)
 	var seat: int = int(spec.seat)
-	var rec: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}, "store": {}, "path": {}}
+	var rec: Dictionary = {"dig": {}, "fam": {}, "plan": {}, "state": {}, "store": {}, "path": {}, "where": {}}   # "where": in this run only, for the printed lines
 	var launched: int = -1
 	var end: int = -1
 	var from: float = spec.x
@@ -330,7 +335,7 @@ func _alone(spec: Dictionary) -> Dictionary:
 		if spec.R < MOST and launched < 0 and t > spec.R + 200:
 			break
 	var out: Dictionary = {"dig": rec.dig, "end": end, "state": String(S.fighters[1 - seat].state), "far": absf(SimWrap.sdx(from, S.fighters[1 - seat].x)),
-		"launched": launched, "stores": rec.store, "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec), "hit": hit, "struck": struck, "houses": _houses(S, struck)}
+		"launched": launched, "stores": rec.store, "fam": ",".join(rec.fam.values()), "plan": ",".join(rec.plan.values()), "hash": str(SimHash.stateHash(S).gameplay), "ground": _ground(S, spec), "hit": hit, "struck": struck, "houses": _houses(S, struck), "where": rec.where}
 	SimCore.dispose(S)
 	return out
 
@@ -435,6 +440,8 @@ func _note(S: SimState, t: int, spec: Dictionary, rec: Dictionary) -> void:
 		rec.store[t] = int(S.storeN)
 		rec.path.erase(t)
 		var D = S.fighters[1 - int(spec.seat)]
+		if rec.has("where"):
+			rec.where[t] = _whereIs(S, D)
 		if D.state == "launched":
 			SimField.pointAt(S, D.x)   # the planet point under him: the ring turns during a throw, so a place on the line is not a place on the planet
 			rec.path[t] = [SimField.ox, SimField.oy, SimField.oz]
@@ -446,6 +453,13 @@ func _note(S: SimState, t: int, spec: Dictionary, rec: Dictionary) -> void:
 			rec.fam[t] = String(e.source)
 		if String(e.type) == "launch_plan" and int(e.target) == 1 - int(spec.seat):
 			rec.plan[t] = String(e.chosen)
+
+
+## Where a body is, for the printed lines: its height over the ground under it in body heights, open water under it or not, the ground's slope
+## across two body heights, and its state.
+func _whereIs(S: SimState, D) -> String:
+	var rise: float = WorldTerrain.groundY(S, SimWrap.wrap(D.x + BH), D.z) - WorldTerrain.groundY(S, SimWrap.wrap(D.x - BH), D.z)
+	return "%.1f bh up%s, ground %.0f deg, %s" % [(D.y - WorldTerrain.groundY(S, D.x, D.z)) / BH, " over water" if WorldTerrain.seaAt(S, D.x) else "", rad_to_deg(atan(rise / (2.0 * BH))), D.state]
 
 
 ## The first tick after the launch on which the rival isn't launched.

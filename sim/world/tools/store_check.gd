@@ -29,6 +29,7 @@ func _crater(S, p: Array, r: float, d: float, rim: float, e: float, cause: int, 
 
 
 func _init() -> void:
+	WorldCraters.setCutOnly(false)   # these rows are the plain sum: with craters that only cut (globe.cutOnly) a newer rim is not laid in an older bowl, so order matters by design (crater_flatten_check reads that)
 	var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
 	var st := Fake.new()
 	var c0: Array = _pt(0, 150, 150)
@@ -65,7 +66,7 @@ func _init() -> void:
 	_crater(sb, c1, 200.0, 30.0, 8.0, 2.0, 1, 0, 11.0, 1)
 	_crater(sb, c0, 300.0, 40.0, 12.0, 4.0, 0, 1, 10.0, 0)
 	var mid: Array = _pt(0, 152, 150)
-	ok(WorldStore.heightDelta(sa, mid[0], mid[1], mid[2]) == WorldStore.heightDelta(sb, mid[0], mid[1], mid[2]), "the ground is the sum, whatever the order")
+	ok(WorldStore.heightDelta(sa, mid[0], mid[1], mid[2]) == WorldStore.heightDelta(sb, mid[0], mid[1], mid[2]), "with craters.json globe.cutOnly off (set here) the ground is the sum, whatever the order")
 	ok(sa.storeHash != sb.storeHash and sa.storeHash == st.storeHash and sa.storeHash != 0, "the running hash follows the order of adds")
 	# a restored state: copy the arrays into another state (a snapshot), then roll the first one back and forward
 	var snap := Fake.new()

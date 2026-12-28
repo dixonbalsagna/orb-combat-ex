@@ -13,6 +13,9 @@ extends SceneTree
 ## 5. the table: after each of these, where no fine tile is stored, and after the line has turned by a little and by a lot, every column in reach is what reading it
 ##    now gives.
 ## 6. burns under a trench, where World's trenches are on (Orb's state): a draft over a beam's burn is the ground that was on screen, and a trench taken back off a burn is gone in the first frame.
+## 9. the water of older holes: a dry one that a newer one's water runs into has it to its far side, well outside the newer one's reach, and is dry again when a rollback takes the newer one back; and a crater
+##    and a trench on dry land, read as they begin to fill and half way through, have in the picture the level they end at (the match's clock runs on after, and nothing reads them again).
+##   (--own-reach: the new mark's own reach alone is read: row 9's first must fail)
 ##   godot --headless --path . --script res://render/tools/rebake_reach_check.gd [-- --negative-control]   (a mark's reach taken two fifths short: every row of 1 but the
 ## crack's, which moves no ground (nor, with World's cut-only craters on and its trenches off, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
 ## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
@@ -36,6 +39,8 @@ var country: Dictionary = {}      # tile -> its nodes' biomes as first stored
 func _initialize() -> void:
 	if "--negative-control" in OS.get_cmdline_user_args():
 		RenderTileField.reach_scale = 0.6
+	if "--own-reach" in OS.get_cmdline_user_args():
+		RenderTileField.moves_on = false
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -169,7 +174,7 @@ func _whole(spots: Array, sum: Dictionary) -> void:
 			if wet > 0.0:
 				var d: Vector3 = RenderTileField.node_dir(f, n, i, j, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
 				sum.wet += 1 if WorldStore.waterLevelAt(S, d.x, d.y, d.z) > WorldStore.DRY * 0.5 else 0
-			var wq: int = clampi(int(float(r[2]) / RenderTileField.WET_STEP + 0.5), 0, 65535)
+			var wq: int = RenderTileField.wet_code(float(r[2]))
 			var was: float = (fd._hs[lay] as PackedFloat32Array)[q]
 			var ws: PackedFloat32Array = fd._wets[lay]
 			var cs: PackedByteArray = fd._cs[lay]
@@ -500,10 +505,66 @@ func _run() -> void:
 		_burns()
 	else:
 		print("row 6 (burns under a trench) not run: by the older groove rule nothing is cut into the tiles at once, so there is no draft and no closing (RenderTileField._cuts_in); they run in Orb's state")
+	_older_water(_near(here, 1500.0, -700.0))
 	var tb7: int = _each_kind(LIPS, [here, corner, face])
 	_ok(tb7 == 0, "the table after those (%d columns wrong)" % tb7)
 	print("REBAKE REACH: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
+
+
+## 9. (at the top)
+func _older_water(at: Vector3) -> void:
+	_ground(at)
+	_settle()
+	var n0: int = S.storeN
+	var g: float = fd.height_at(at)
+	WorldStore.add(S, at.x, at.y, at.z, 200.0, 180.0, 0.0, 1.0, 0, 0, S.T, 0)   # dry
+	_settle()
+	var far: Vector3 = _near(at, -110.0, 0.0)   # on the side away from the one to come
+	var was: float = fd.water_top(far)
+	var keep: PackedFloat64Array = S.store.duplicate()
+	var keep_n: int = S.storeN
+	var keep_h: int = S.storeHash
+	var b: Vector3 = _near(at, 260.0, 0.0)
+	WorldStore.add(S, b.x, b.y, b.z, 160.0, 150.0, 0.0, 1.0, 0, 0, S.T, 0, -1, 0, g - 10.0)
+	_settle()
+	var lv: float = WorldStore.waterLevelAt(S, far.x, far.y, far.z)
+	var top: float = fd.water_top(far)
+	var sum: Dictionary = _sum()
+	_whole(_spots(S.store, n0, S.storeN), sum)
+	_ok(was < -1.0e8 and lv > WorldStore.DRY * 0.5 and absf(top - lv) < 1.0 and sum.tiles > 5 and sum.bad == 0, "an older hole that a newer one fills, 370 units from the newer one: World has the water at %.1f, the picture at %.1f (none before: %s); %s" % [lv, top, was < -1.0e8, _say(sum)])
+	S.store = keep
+	S.storeN = keep_n
+	S.storeHash = keep_h
+	_settle()
+	top = fd.water_top(far)
+	sum = _sum()
+	_whole([[at, 1300.0]], sum)
+	_ok(top < -1.0e8 and sum.tiles > 5 and sum.bad == 0, "... and dry again when a rollback takes the newer one back: %s; %s" % ["none" if top < -1.0e8 else "the picture still has it at %.1f" % top, _say(sum)])
+	# read as it begins to fill, and half way: the clock runs on after, and nothing asks for the tile again
+	for trench in [false, true]:
+		for part in [0.02, 0.5]:
+			var t0: float = S.T
+			var c: Vector3 = _near(at, (900.0 if trench else -900.0) + 400.0 * part, 900.0)
+			_ground(c)
+			_settle()
+			n0 = S.storeN
+			var to: float = fd.height_at(c) - 5.0   # dry land, the water a little under its brink
+			if trench:
+				WorldStore.addTrench(S, _arr(c), _arr(_near(c, 200.0, 0.0)), 90.0, 60.0, S.T, 0, 0.0, to)
+			else:
+				WorldStore.add(S, c.x, c.y, c.z, 170.0, 120.0, 0.0, 1.0, 0, 0, S.T, 0, -1, 0, to)
+			var up: Array = WorldStore.rising(S)
+			var secs: float = float(up[up.size() - 1].secs) if not up.is_empty() else 0.0
+			S.T += part * secs
+			_settle()
+			S.T += 1000.0
+			var seen: float = fd.water_top(c)
+			var ends: float = WorldStore.waterLevelAt(S, c.x, c.y, c.z)
+			sum = _sum()
+			_whole(_spots(S.store, n0, S.storeN), sum)
+			S.T = t0
+			_ok(secs > 0.0 and ends > WorldStore.DRY * 0.5 and absf(seen - ends) < 1.0 and sum.tiles > 5 and sum.bad == 0, "a %s on dry land, read %.0f in 100 of the way through its %.1f seconds of filling: the picture has its water at %.1f, it ends at %.1f; %s" % ["trench" if trench else "crater", 100.0 * part, secs, seen, ends, _say(sum)])
 
 
 ## 7. a draft (the finer tile a trench opens before it's made, RenderTileField._draft) starts as the ground on screen: at every point the height of the wider tile it's a copy of, a beam's burn and all. From a tile too

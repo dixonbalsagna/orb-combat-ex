@@ -109,6 +109,22 @@ func _init() -> void:
 				print("     planet %d touch %d did not start well" % [pl, tc])
 			SimCore.dispose(M)
 	ok(bad == 0, "%d planets at %d touches each: all generate and play 90 ticks" % [pool.size(), WorldDefault.K_TOUCHES.size()])
+	print("no fall back to the hand-made world, at the sizes and starting places Orb plays")
+	var fell: PackedStringArray = []
+	var looked: int = 0
+	var strict: PackedStringArray = []   # no ring by the strict minimums: counted whether or not a looser ring then serves
+	for size in ["medium", "big"]:
+		for pl2 in [4, 5, 7, 9]:
+			for tc2 in range(4):
+				var N := _match(3, {"intro": false, "horde": false, "planet": pl2, "touch": tc2, "planetGen": 3, "planetSize": size}, 0)
+				looked += 1
+				if not WorldPlanet.pick(WorldPlanet.make(pl2), tc2).ok:   # read while the match's size is in force
+					strict.append("planet %d %s touch %d" % [pl2, size, tc2])
+				if N.planetCols.is_empty():
+					fell.append("planet %d %s touch %d" % [pl2, size, tc2])
+				SimCore.dispose(N)
+	print("      no ring by the strict minimums: %d (%s)" % [strict.size(), ", ".join(strict)])
+	ok(looked == 32 and fell.is_empty(), "planets 4, 5, 7 and 9 at medium and big, touch-downs 0 to 3: %d of %d play their own planet (fell back: %s)" % [looked - fell.size(), looked, "none" if fell.is_empty() else ", ".join(fell)])
 	WorldDefault.setForTest(shipped, false)
 	print("WORLDDEFAULT: %d check(s) failed%s" % [fails, " (negative control)" if negative else ""])
 	end_check(0)

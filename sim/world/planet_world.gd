@@ -651,7 +651,9 @@ class GenJob extends RefCounted:
 			WorldBiomes.fineCols = fine
 			S.trees = WorldGround.layTrees(sl.fine, cols, S.base, WorldPlanet.treeSeed(P, sh), PackedFloat32Array(), WorldPlanet.treeKeys(sl))
 			lakes = WorldLakes.plan(S.base, chords, sl.fine, cols)   # window 5: the valleys of the ring that hold water; trees do not grow in them
-			if WorldRivers.enabled():   # window 14: where the ring crosses a river it is cut into the ground and planted as a narrow shallow lake
+			if WorldRivers.majorOn(P):   # rivers.json major (gen 3): the strip reads the same records the field does, so its trees, its ground and its water agree with them
+				lakes = lakes + WorldWaterRec.majorStrip(P, sl.circ, S.base, lakes)
+			elif WorldRivers.enabled():   # window 14: where the ring crosses a river it is cut into the ground and planted as a narrow shallow lake
 				var rsp: Dictionary = WorldPlanetWorld.specOf(sl.circ)
 				if not rsp.is_empty():
 					var rv: Array = WorldRivers.plan(P, rsp, S.base, chords, sl.fine, cols, lakes)
@@ -767,7 +769,10 @@ class GenJob extends RefCounted:
 			return
 		var n: int = mini(gen.buildings.size(), gen.dirs.size())
 		var k1: int = mini(n, drainK + DRAIN_CHUNK)
-		WorldWaterRec.drainStep(S, P, gen.buildings, gen.dirs, drainK, k1, drawn)
+		var cu: Array = sl.circ.u
+		var cv: Array = sl.circ.v
+		var line: Array = [cu[1] * cv[2] - cu[2] * cv[1], cu[2] * cv[0] - cu[0] * cv[2], cu[0] * cv[1] - cu[1] * cv[0]]   # the normal of the line the match plays on
+		WorldWaterRec.drainStep(S, P, gen.buildings, gen.dirs, drainK, k1, drawn, line)
 		drainK = k1
 		if drainK >= n:
 			stage = 7

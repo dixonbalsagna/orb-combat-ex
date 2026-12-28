@@ -648,29 +648,49 @@ static func nativeDepth(S: SimState, i: int, low: float) -> float:
 		w = 0.0
 	elif _far > 0:
 		var c0: int = i - i % _st
-		if _t0[c0] != _serial:
+		var rising: bool = WorldStore.risingNow(S)   # B1: while a pool rises its depth changes with the clock, so it isn't kept
+		if rising or _t0[c0] != _serial:
 			var hc: float = _coarse(S, c0)
 			pointAt(S, float(c0) * SimConst.COL)
 			_w0[c0] = WorldField.recordWater(S, ox, oy, oz, hc)
-			_t0[c0] = _serial
+			_t0[c0] = -1 if rising else _serial
 		w = _w0[c0]
 	else:
-		if _t1[i] != _serial:
+		var rising: bool = WorldStore.risingNow(S)
+		if rising or _t1[i] != _serial:
 			pointAt(S, float(i) * SimConst.COL)
 			_w1[i] = WorldField.recordWater(S, ox, oy, oz, h)
-			_t1[i] = _serial
+			_t1[i] = -1 if rising else _serial
 		w = _w1[i]
 	var g: float = h + low
-	if WorldFill.floodOn() and S.storeN > 0:   # B1: a hole the fight dug is not the sea however deep it is: the sea is the field's ground, and the hole's own water is the flood's (WorldFill.floodDepth, read in recordWater above)
-		pointAt(S, float(i) * SimConst.COL)
-		g -= WorldStore.heightDelta(S, ox, oy, oz)
+	var ground: float = g
+	if WorldFill.floodOn() and S.storeN > 0 and ground < WorldWater.SEA_LEVEL:   # B1: whether this is sea is asked of the ground before the fight's marks (a hole dug from dry land is not, however deep); the sea's depth is down to the ground as it is now. A hole's own water is the flood's (read in recordWater above)
+		g -= holeAt(S, i)
 	var wetLine: float = WorldWater.SHORE_WET   # ground the fight dug under sea level is wet from the first unit, as the water sheet draws it; ground that lay there already keeps the shore line
 	if g < WorldWater.SEA_LEVEL and g >= WorldWater.SHORE_WET and S.storeN > 0:
 		pointAt(S, float(i) * SimConst.COL)
 		if WorldStore.heightDelta(S, ox, oy, oz) < 0.0:
 			wetLine = WorldWater.SEA_LEVEL
-	var sea: float = WorldWater.SEA_LEVEL - g if g < wetLine else 0.0
+	var sea: float = maxf(0.0, WorldWater.SEA_LEVEL - ground) if g < wetLine else 0.0
 	return maxf(sea, w - low if w > 0.0 else 0.0)
+
+
+static var _holes: Dictionary = {}   # column -> the store's marks there (holeAt), for the memo's serial _holesAt: a cache, never hashed
+static var _holesAt: int = -1
+
+
+## WorldStore.heightDelta at column i, kept while the line and the store stand (the planet's own water asks it of every wet column; a read is 10 to 50 us, a flattened crater's samples the field).
+static func holeAt(S: SimState, i: int) -> float:
+	_fresh(S)
+	if _holesAt != _serial:
+		_holes.clear()
+		_holesAt = _serial
+	var v: Variant = _holes.get(i)
+	if v == null:
+		pointAt(S, float(i) * SimConst.COL)
+		v = WorldStore.heightDelta(S, ox, oy, oz)
+		_holes[i] = v
+	return v
 
 
 ## The untouched ground at strip x, depth z, through the frame: the depth rows' read on a field world (no memo: only with depth on).
@@ -831,7 +851,7 @@ static func warmStep(S: SimState) -> void:
 		if not S.fieldRecs.is_empty() and _t0[cw] != _serial:
 			pointAt(S, float(cw) * SimConst.COL)
 			_w0[cw] = WorldField.recordWater(S, ox, oy, oz, hc)
-			_t0[cw] = _serial
+			_t0[cw] = -1 if WorldStore.risingNow(S) else _serial
 		k += 1
 	if (_wCur >= total or nw <= 0) and nb > 0 and S.bDir.size() == S.buildings.size() * 3:
 		var near: bool = S.bFirst > 0   # with places everywhere, those the pose list holds: a plan only asks about buildings near the pair
@@ -1094,11 +1114,11 @@ static func _ceilRead(S: SimState, col_: int, cols: int = 0) -> float:
 		var cw: int = c % _nc
 		hi = maxf(hi, _coarse(S, cw))
 		if not S.fieldRecs.is_empty() and c < c0 + n:
-			if _t0[cw] != _serial:
+			if _t0[cw] != _serial or WorldStore.risingNow(S):
 				var hc: float = _coarse(S, cw)
 				pointAt(S, float(cw) * SimConst.COL)
 				_w0[cw] = WorldField.recordWater(S, ox, oy, oz, hc)
-				_t0[cw] = _serial
+				_t0[cw] = -1 if WorldStore.risingNow(S) else _serial
 			wet = maxf(wet, _w0[cw])
 		c += _st
 	_far -= 1

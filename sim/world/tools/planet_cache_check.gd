@@ -25,18 +25,33 @@ func _init() -> void:
 	var seeds: Array = [7, 3]
 	# fresh planets with the cache off: their digests
 	WorldFieldCache.enabledOverride = 0
+	# two sets: the planet change off (ocean.json and ranges.json enabled off, set here), which must stay what it was, and on
+	var deepWas: bool = WorldDeep.on()
+	var rangesWas: bool = WorldRanges.tag() != ""
+	WorldDeep.setOn(true)
+	WorldRanges.setOn(true)
+	var digOn: Dictionary = {}
+	for s in seeds:
+		digOn[s] = WorldPlanetCache.digest(_made(s))
+	WorldDeep.setOn(false)
+	WorldRanges.setOn(false)
 	var dig: Dictionary = {}
 	for s in seeds:
 		dig[s] = WorldPlanetCache.digest(_made(s))
 	if write:
-		print("VECTORS ", JSON.stringify({"rev": WorldPlanetCache.CODE_REV, "digests": {"7": dig[7], "3": dig[3]}}))
+		print("VECTORS ", JSON.stringify({"rev": WorldPlanetCache.CODE_REV, "digests": {"7": dig[7], "3": dig[3]}, "digestsOn": {"7": digOn[7], "3": digOn[3]}}))
 	var vj = JSON.parse_string(FileAccess.get_file_as_string(VECTORS))
 	if vj is Dictionary:
 		ok(int(vj.rev) == WorldPlanetCache.CODE_REV, "the vectors are for CODE_REV %d (the file's %d)" % [WorldPlanetCache.CODE_REV, int(vj.rev)])
 		for s in seeds:
-			ok(str(vj.digests.get(str(s), "")) == dig[s], "the made planet %d is the vectors' (%s): if this fails the planet's code changed, so update the vectors and bump WorldPlanetCache.CODE_REV" % [s, dig[s]])
+			ok(str((vj.get("digestsOn", {}) as Dictionary).get(str(s), "")) == digOn[s], "with the planet change on, the made planet %d is the vectors' digestsOn (%s; with no such entry, this is the figure to add)" % [s, digOn[s]])
+			ok(str(vj.digests.get(str(s), "")) == dig[s], "with the planet change off, the made planet %d is the vectors' (%s): if this fails the planet's code changed, so update the vectors and bump WorldPlanetCache.CODE_REV" % [s, dig[s]])
 	else:
 		ok(false, "planet_cache_vectors.json loads")
+	WorldDeep.setOn(deepWas)   # the cache rows are read with the data's own switches
+	WorldRanges.setOn(rangesWas)
+	for s in seeds:
+		dig[s] = digOn[s] if deepWas and rangesWas else dig[s]
 	# the cache, in a folder of its own
 	var d: String = "user://planet-cache-check/"
 	WorldFieldCache.dirOverride = d

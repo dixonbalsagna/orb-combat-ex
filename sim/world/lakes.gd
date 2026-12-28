@@ -251,7 +251,10 @@ static func refill(S: SimState, c0: int, cols: int) -> void:
 		return
 	var n: int = SimConst.NC
 	var dfm: PackedFloat32Array = WorldTerrain.lowD(S)
+	var fieldRivers: bool = WorldRivers.enabled() and WorldRivers.K_MAJ_N > 0 and S.planetGen >= 3 and S.frame != null   # a big river is a planet record: refilling its columns of the line it was planned on leaves phantom water when the line swings
 	for lk in lakes:
+		if fieldRivers and lk.size() > 4:
+			continue
 		for k in range(-cols, cols + 1):
 			var c: int = (c0 + k + n) % n
 			var off: int = (c - int(lk[0]) + n) % n

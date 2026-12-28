@@ -296827,6 +296827,70 @@
       }
     },
     {
+      "id": "ocean-enabled-not-boolean",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/enabled": "yes"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "ocean-slope-over-45",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/slope": 2
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/slope"
+      }
+    },
+    {
+      "id": "ocean-min-cells-zero",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/minCells": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/minCells"
+      }
+    },
+    {
+      "id": "ocean-ramp-zero",
+      "schema": "biomes-ocean.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ocean.json",
+          "set": {
+            "/rampBh": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/rampBh"
+      }
+    },
+    {
       "id": "dials-enabled-not-boolean",
       "schema": "biomes-dials.schema.json",
       "mutate": [
@@ -296957,6 +297021,70 @@
       "expect": {
         "rule": "type",
         "pointer": "/floor/enabled"
+      }
+    },
+    {
+      "id": "still-enabled-not-boolean",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/enabled": "on"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "still-least-three",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/least": 3
+          }
+        }
+      ],
+      "expect": {
+        "rule": "enum",
+        "pointer": "/least"
+      }
+    },
+    {
+      "id": "still-delay-zero",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/delayTicks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/delayTicks"
+      }
+    },
+    {
+      "id": "still-max-cells-too-many",
+      "schema": "biomes-still.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/still.json",
+          "set": {
+            "/maxCells": 100000
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/maxCells"
       }
     },
     {
@@ -297419,6 +297547,96 @@
       "expect": {
         "rule": "exclusiveMaximum",
         "pointer": "/params/landShare"
+      }
+    },
+    {
+      "id": "ranges-on-ok",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/enabled": true
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "ranges-two-giants-ok",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/giants": 2
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "ranges-switch-word",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/enabled": "rounded"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/enabled"
+      }
+    },
+    {
+      "id": "ranges-join-zero",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/join": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/join"
+      }
+    },
+    {
+      "id": "ranges-stray-too-far",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/stray": 0.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/stray"
+      }
+    },
+    {
+      "id": "ranges-giants-half",
+      "schema": "biomes-ranges.schema.json",
+      "mutate": [
+        {
+          "file": "data/biomes/ranges.json",
+          "set": {
+            "/giants": 1.5
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/giants"
       }
     },
     {
@@ -321414,6 +321632,59 @@
       "expect": {
         "rule": "minLength",
         "pointer": "/ground"
+      }
+    },
+    {
+      "id": "places-moved-mark-not-a-hash",
+      "schema": "biomes-places-moved.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/made/climate.json": "abc"
+          },
+          "file": "data/biomes/places-new-planet.json"
+        }
+      ],
+      "expect": {
+        "rule": "pattern",
+        "pointer": "/made/climate.json"
+      }
+    },
+    {
+      "id": "places-moved-town-short",
+      "schema": "biomes-places-moved.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/sizes/4800/1/0": [
+              0,
+              "3ff0000000000000",
+              "0000000000000000",
+              "0000000000000000"
+            ]
+          },
+          "file": "data/biomes/places-new-planet.json"
+        }
+      ],
+      "expect": {
+        "rule": "minItems",
+        "pointer": "/sizes/4800/1/0"
+      }
+    },
+    {
+      "id": "places-moved-no-radius",
+      "schema": "biomes-places-moved.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/sizes/4800/1/0/4": 0
+          },
+          "file": "data/biomes/places-new-planet.json"
+        }
+      ],
+      "expect": {
+        "rule": "exclusiveMinimum",
+        "pointer": "/sizes/4800/1/0/4"
       }
     },
     {

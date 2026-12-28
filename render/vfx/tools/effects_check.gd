@@ -21,6 +21,7 @@ func _run() -> void:
 	# The old opening (World's window 8, planet.json touchClear): several rows below stand a case on a named place of the planet (an open sea, a block of buildings, a dry slope), and the clear opening moves the
 	# touch-down and with it what stands there. They test VFX behaviour, not the opening, so the whole check plays the opening those places were chosen on; hash_check plays the opening as it ships.
 	WorldPin.oldOpening()
+	WorldPin.oldPlanet()   # World's pin (EP, 27 December): these rows stand on named places of today's planet; _new_ground is the row on the new ground
 	# Every match here is the two-fighter fight unless it names the Pile-On ({"horde": true}). A match that names neither is read as data/fight/horde.json's switch, which Orb's build turns on: unpinned, the duel
 	# rows get a Pile-On there (no entrance craters, no zip, no second fight). Memory only.
 	SimHorde.enabled()      # loads the data, so the load can't write the switch back over the pin
@@ -303,6 +304,7 @@ func _run() -> void:
 	_real_stages()
 	_small_rings_check()
 	_arena_turn_check()
+	_new_ground()
 	print("\neffects check passed" if fails == 0 else "\neffects check FAILED (%d)" % fails)
 	quit(0 if fails == 0 else 1)
 
@@ -12394,3 +12396,34 @@ func _meet_hits() -> void:
 	tally.step(S, [a], press, zip, false, false)
 	_check(with_on == 1 and tally.after.is_empty(), "no after-image is counted where Rendering draws none (%d, %d)" % [with_on, tally.after.size()])
 	ParticleView.after_on = after_was
+
+
+## The new ground (World's planet change): the one row of this check that plays it. A throw, a slam and a hit at a house on planet 4, big, their events taken by the effects hub.
+func _new_ground() -> void:
+	print("new ground (planet 4, big, the planet change on)")
+	var NG = load("res://sim/world/tools/new_ground.gd")
+	WorldPin.newPlanet()
+	var S: SimState = SimCore.createSim()
+	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, NG.SETUP.duplicate())
+	var h := VfxHub.new()
+	h.cracks_enabled = true
+	h.destruction_enabled = true
+	h.embers_enabled = true
+	h.reset(S, 7)
+	for kind in NG.KINDS:
+		var st: Dictionary = NG.send(S, kind)
+		for i in range(NG.TICKS):
+			SimCore.step(S, [null, null])
+			var tk := SimState.FxEvent.new()
+			tk.type = "tick"
+			tk.dt = SimConst.DT
+			tk.frozen = false
+			var evs: Array = S.out.fx.duplicate()
+			evs.append(tk)
+			h.consume(S, evs)
+			S.out.fx.clear()
+			S.out.feed.clear()
+		var why: String = NG.failed(S, st)
+		_check(why == "", "new ground: the %s is taken by the effects and does its work (%s)" % [kind, why])
+	SimCore.dispose(S)
+	WorldPin.oldPlanet()

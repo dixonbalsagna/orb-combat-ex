@@ -199,10 +199,18 @@ func _init() -> void:
 	ok(jumps > 3 and jump < 150.0, "across a plate edge the ground does not jump: %d adjacent columns straddle an edge, the largest step is %.0f units" % [jumps, jump])
 	ok(p999 < 4.0 and maxSlope2 < 10.0, "slopes between adjacent columns: 99.9%% under %.2f, the steepest %.2f (units of height per unit along)" % [p999, maxSlope2])
 	ok(WorldLand._bump(0.0, 260.0) == 1.0 and WorldLand._bump(1300.0, 260.0) == 0.0, "the shoreline term is full at sea level and zero past two and a half bands")
-	# --- plateaus: more of the high ground is flat (adjacent columns within 0.03 of level) than in gen 1
+	# --- plateaus: more of the high ground is flat (adjacent columns within 0.03 of level) than in gen 1. They are land.gd's own ranges' plateaus: ranges.json's rounded ranges
+	# replace them by design (the planet change), so with those on the count is read again with them off
+	var rounded: bool = WorldRanges.on != null
+	if rounded:
+		WorldRanges.setOn(false)
+		var high: Array = _highGround(WorldPlanet.make(7))
+		hiP2 = high[0]
+		flatP2 = high[1]
+		WorldRanges.setOn(true)
 	var ff1: float = float(flatP1) / float(maxi(hiP1, 1))
 	var ff2: float = float(flatP2) / float(maxi(hiP2, 1))
-	ok(hiP2 > 800 and ff2 > ff1 + 0.04, "plateaus: %.0f%% of adjacent high-ground columns (%d pairs) are level to 0.03 in gen 2, %.0f%% in gen 1" % [ff2 * 100.0, hiP2, ff1 * 100.0])
+	ok(hiP2 > 800 and ff2 > ff1 + 0.04, "plateaus: %.0f%% of adjacent high-ground columns (%d pairs) are level to 0.03 in gen 2%s, %.0f%% in gen 1" % [ff2 * 100.0, hiP2, " with the rounded ranges off" if rounded else "", ff1 * 100.0])
 	# --- the polar edge is ragged: the zone's edge moves with the noise and stays within bounds, so the ground gives way to the poles along no ruled latitude
 	var wmin: float = 9.0
 	var wmax: float = -9.0
@@ -227,3 +235,33 @@ func _init() -> void:
 	WorldClimate.useGen(0)
 	print("LAND: %d check(s) failed" % fails)
 	end_check()
+
+
+## [high-ground column pairs, those level to 0.03] of a gen 2 planet: the same 12,000 draws as the slope rows.
+func _highGround(P) -> Array:
+	var above: float = float(WorldLand.data().plateaus.above)
+	var rng := SimRng.new(31337)
+	var hi: int = 0
+	var flat: int = 0
+	for k in range(12000):
+		var p: Array = unit_from(rng)
+		if absf(p[1]) > 0.7:
+			continue
+		var q: Array = unit_from(rng)
+		var dp: float = p[0] * q[0] + p[1] * q[1] + p[2] * q[2]
+		var tx: float = q[0] - dp * p[0]
+		var ty: float = q[1] - dp * p[1]
+		var tz: float = q[2] - dp * p[2]
+		var tl: float = sqrt(tx * tx + ty * ty + tz * tz)
+		var a: float = 32.0 / P.R
+		var cs: float = 1.0 - 0.5 * a * a
+		var p2: Array = [p[0] * cs + tx / tl * a, p[1] * cs + ty / tl * a, p[2] * cs + tz / tl * a]
+		var pn: float = sqrt(p2[0] * p2[0] + p2[1] * p2[1] + p2[2] * p2[2])
+		WorldPlanet.surfAt(P, p[0], p[1], p[2])
+		var ha: float = P.outH
+		WorldPlanet.surfAt(P, p2[0] / pn, p2[1] / pn, p2[2] / pn)
+		if ha > above:
+			hi += 1
+			if absf(P.outH - ha) / 32.0 < 0.03:
+				flat += 1
+	return [hi, flat]

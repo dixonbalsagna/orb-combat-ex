@@ -62,3 +62,76 @@ Erosion carving, deltas and floodplains, tides, a river that changes course in a
 4. A "Rivers" setting, if wanted, is the count: none 0, few 2, some 4, many 8.
 
 All of it is in World's `rivers.gd` and `waterrec.gd`, pure and drawn from nothing, so the same on every PC. **Before any river is switched on for gen 3** the faults in `planet-with-bones.md` section 2 (row C: rivers through towns, trees cleared in the wrong place, buildings with their feet in the bed) have to be fixed.
+
+## Big rivers on gen 3, routed from high ground to the sea (parked off; 23 December)
+
+`rivers.json` `major`, read only with `enabled` on and only on gen 3. Gen 2 keeps the threshold rivers. It replaces the first try (rivers chosen by their drainage), whose heads stood 2.6 body heights (bh) above the sea.
+
+**The rules** (the EP's and Orb's):
+
+| Rule | How it is met |
+| --- | --- |
+| A visible source | A head stands at least 30 bh above the sea, and is the river's highest point. A planet that would get fewer than two rivers that way goes down to 20. Colder than `glacierT`: a glacier, painted (below). Otherwise a lake, and only where ground rises over it in at least 5 of 16 ways within 18 bh |
+| Never uphill | One water level laid from source to sea, never rising. A fall over 2 bh between sections is eased where the cut allows; the rest is a waterfall |
+| Reaches a sea | It ends in a sea of at least 100 climate cells |
+| No dry point | In the channel the ground is the river's own bed, whatever lay there |
+| Banks hold it | Beside the water the ground is raised over a dip (at most 1 bh planned) or cut back into a hillside (at most 5 bh) |
+| Never at a place | The route and the course keep clear of every town, city, volcano and ice cap |
+| It winds | Fitted into the valleys, then given gentle bends in hills and wide ones on the flat. A turn over 18 degrees between sections is eased before the levels and banks are worked, and what bend is left is laid on a curve |
+| A soft mouth | It runs on up to 36 bh, turning to the lowest water, spreading and shallowing until the sea is deeper than its bed or the depth is gone. Where a place leaves no way out, its own last sections shallow instead |
+| Depth | 1 bh at a head to 3 at the sea, 2.7 in a source lake, never over 5. Width 3 bh to 12, a source lake 14 |
+
+**How it is worked** (`sim/world/rivercourse.gd`). One search of the climate grid from the sea inward finds every cell's way down. Heads are taken from the highest ground, two glaciers and two lakes where the planet has both, heads at least 160 bh apart. Each course is then fitted to the real ground. It is worked **once, where the planet is made**, sliced with the rest of the planet's job, and kept with it in the planet cache. A match reads it back.
+
+**Glaciers** (`sim/world/glacier.gd`, `rivers.json` `major.ice`). A cold source is under a glacier: painted ground, the ice sheet the game already draws and skates on. Nothing is built, grown or started on it, and no height changes.
+
+- It lies down the river's own valley from the source to a snout up to 30 bh away. **The water starts at the snout**, still 30 bh or more above the sea, with a river of 40 bh or more left below it.
+- Above the source it climbs on up the valley, up to 20 bh, to the basin it gathers in.
+- A short foot lies along the first 3 bh of water, with ice either side.
+- It keeps off towns, cities and volcanoes. A lake's source has none.
+- It is laid once from the planet's courses, the first time the ground is read. The nodes and the baked field are untouched, so switching it off leaves no trace.
+
+**Near-river starts** (`starts.json` `river`, `sim/world/starts.gd`). Where a planet has rivers, some matches open beside one.
+
+- The start search also tries points beside each river, on both sides, with the fight's line across the water or along it. A spot passes every rule any other start passes, and neither fighter stands in the river or on its bank. Along the water is often the one that passes: a line across a river's valley can make the match fill that valley as a lake.
+- A spot within 36 bh of the water is marked. `share` (0.45) is how often a dealt match opens on a marked spot, where the dealt kind of ground has one. Every kind the planet offered before it still offers.
+- Nine of twelve planets have a marked spot; 1, 2 and 6 have none. A river side is mostly refused for a town or a lake by it (counted on planets 4 and 7).
+
+**How often a fight meets a river** in its first minute (AI against AI, a fighter within 20 bh of the water; 12 planets, the first fight and four dealt starts each; measured 23 December):
+
+| Starts | First fights | Dealt starts | Together |
+| --- | --- | --- | --- |
+| Without near-river starts | 1 of 12 | 7 of 48 | 8 of 60 (13%) |
+| With them | 1 of 12 | 14 of 48 | 15 of 60 (25%) |
+
+A sample of 60 is good to about 6 points either way. At a share of 0.75 it was 18 to 20 of 60 (30 to 33%).
+
+**Cost, on the development machine** (planets 7, 4, 5 and 9, everything on, planet cache cold):
+
+| | Rivers off | Rivers on |
+| --- | --- | --- |
+| Planet load | 3.3 to 3.8 s | 4.1 to 5.2 s |
+| Longest slice of the load | 24 to 26 ms (one outlier of 263) | 63 to 137 ms |
+| Match start | 2.8 to 4.5 s | 2.9 to 4.6 s |
+| Start search, for a planet with no baked starts | 15 to 19 s of work | 18 to 24 s |
+
+Timed before the bends were eased. The run with the easing in was on a loaded machine, so it isn't a cost measure. In it the longest slice with rivers on was 83 to 235 ms against 22 to 27 ms off, so that hitch wants timing again.
+
+The start search runs about 4 ms a frame behind the menu, so 18 to 24 s of work is about 70 to 100 s on the menu at 60 frames a second; the kinds show as they are found. Tick: no change.
+
+**Numbers.** Twelve planets: 48 rivers (30 from glaciers, 18 from lakes), four on every one, 175 bh long in the middle. The biggest single drop is 9.5 bh. The longest stretch turning under 5 degrees is 20 bh.
+
+**Wetter planets** (water dial +2, seeds 104, 163, 19, 72, 162, 120) get 3, 2, 2, 0, 3 and 2. They have little ground over 30 bh. Going down to 20 gives 19 and 120 their second river; 72 has no head that makes a course.
+
+**Not done, or known.**
+- A glacier is flat paint on the ground: no raised tongue, ice cliff or crevasse.
+- No fall over 4 bh in one section or in two together (`major.dropMost`): the water upstream is cut down as far as `major.gorge` allows, and a course that would need more is refused. Nothing draws a fall as a fall.
+- The baked starts go stale with rivers on: they have to be baked again at landing, and the search keeps a first fight's start off a river.
+- The tile ground draws the part of a crater's pool inside the channel only; the part outside needs `planet-water/grant-rendering.patch`, asked as `floodOn() or riverFill(S)`.
+- Water doesn't flow down a dug trench from far off.
+- Making the courses still has one slice of about 0.15 s on the loading bar.
+- A faint edge can show where a mouth's bed meets deeper sea.
+
+**Lines for others.** Rendering: river surfaces that slope and fall; the far map now marks the courses (`sim/world/farmap.gd`). Simulation: the records go into `S.fieldRecs`; a granted change in `sim/core/planet_load.gd` counts the courses in the loading total, so the bar no longer rests near the end.
+
+**Checks:** `sim/world/tools/glacier_check.gd` (eight planets: ice on every cold source and down to the water, the tongue whole, off every place, no height moved, gone when off, with three controls); `sim/world/tools/river_starts_check.gd` (marked spots, kinds kept, the water on the line, neither in the river, with a control); `sim/world/tools/major_rivers_check.gd`: twelve planets, six wetter and two cold and two hot, every rule read on the real ground, each with a river spoiled on purpose that must fail it; then the line's water, a hole in a bed, the cache, and that the switch off moves nothing.

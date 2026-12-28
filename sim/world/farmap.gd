@@ -66,6 +66,15 @@ func _mark_sites() -> void:
 ## The rivers' layer: each river segment of the planet's flow field (from a river cell's centre to its receiver's, WorldRivers) is walked at a third of a texel and marks the texels it crosses with its size class
 ## (the larger of two crossing). About 1,000 segments, a few thousand marks: a few milliseconds.
 func _mark_rivers() -> void:
+	if WorldRivers.majorOn(P):   # the big rivers are courses, a point a section (under a texel apart): the texels they stand in, by their width
+		for r in WorldRivers.majorsOf(P):
+			var xyz: PackedFloat64Array = r.xyz
+			for i in range(r.level.size()):
+				var cl: int = 1 if r.w[i] < 420.0 else (2 if r.w[i] < 660.0 else 3)
+				var at: Vector2 = _uv(xyz[3 * i], xyz[3 * i + 1], xyz[3 * i + 2])
+				var tk: int = _tex(int(floor(at.x + 0.5)), int(floor(at.y + 0.5)))
+				rivers[tk] = maxi(int(rivers[tk]), cl)
+		return
 	var F: WorldRivers.Flow = WorldRivers.flowOf(P)
 	if F == null:
 		return

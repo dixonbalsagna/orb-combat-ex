@@ -9,6 +9,7 @@ const RUN: int = 34           # the trench is the deepest cut at these many plac
 const ON: String = "soil"       # the ground the rows are measured on
 
 var bad: int = 0
+var home: int = 7   # the planet the sends are made on: one with open ground of the named look (_init finds it)
 var control: bool = false
 
 
@@ -42,8 +43,8 @@ func _open(S: SimState, look: String = "") -> float:
 
 
 ## A body sent at 20 degrees to the ground by a sender of this tier, with this share (0: none), run until the journey ends. {deep (the deepest cut, units), length (bh), rolled, bounced, last (speed on the last tick)}
-func _send(tier: float, share: float, speed: float = SPEED, look: String = "", planet: int = 7) -> Dictionary:
-	var S := _mk(planet)
+func _send(tier: float, share: float, speed: float = SPEED, look: String = "", planet: int = -1) -> Dictionary:
+	var S := _mk(home if planet < 0 else planet)
 	var x: float = _open(S, look)
 	if x < 0.0:
 		SimCore.dispose(S)
@@ -169,11 +170,25 @@ func _init() -> void:
 	var sized: Dictionary = WorldTrench.data()["sized"]
 	var was: bool = bool(sized.enabled)
 	sized["enabled"] = not control
+	for pl in [7, 3, 4, 5, 9, 11, 12, 1]:
+		var P0 := _mk(pl)
+		var open_: float = _open(P0, ON)
+		SimCore.dispose(P0)
+		if open_ >= 0.0:
+			home = pl
+			break
+	print("  open %s ground: planet %d" % [ON, home])
 	var one: Dictionary = _send(1.0, 1.0, SPEED, ON)
 	var four: Dictionary = _send(4.0, 1.0, SPEED, ON)
 	var half: Dictionary = _send(4.0, 0.5, SPEED, ON)
 	var none: Dictionary = _send(4.0, 0.0, SPEED, ON)
 	ok(one.found, "open ground found")
+	if not (one.found and four.found and half.found and none.found):   # no ground to send on: end here, with a verdict, not a script error
+		sized["enabled"] = was
+		WorldTrench.setOn(trenchWas)
+		print("SIZED TRENCH: %d check(s) failed" % maxi(bad, 1))
+		end_check(1)
+		return
 	ok(one.deep > 20.0 and four.deep >= one.deep * 1.8, "the same slide: tier 4's trench is clearly deeper than tier 1's (%.0f and %.0f units)" % [four.deep, one.deep])
 	ok(half.deep >= four.deep * 0.35 and half.deep <= four.deep * 0.65, "half the share, about half the trench (%.0f of %.0f)" % [half.deep, four.deep])
 	ok(not four.rolled and not four.bounced, "a sized slide neither rolls nor bounces")

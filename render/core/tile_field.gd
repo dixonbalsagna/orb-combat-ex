@@ -213,6 +213,10 @@ var _job_left: bool = false          # ... but for those in a heap, or a stopped
 var _job_regroove: bool = false      # ... and a mark it's for may bring back grooves a bowl took
 var _job_sea: bool = false           # ... whether a lake, a river or a hole's water may reach it
 var _job_heap_at: Array = []         # ... the heaps on it: [middle, reach squared]
+var _moves: Array = []               # the older holes a newer one filled or drained, as last asked for: World's own list, [the newer record, the older one] each (WorldStore.waterMoves)
+var _wet_asks: Dictionary = {}       # ... and the holes whose water the next set reads again: a hash of the record's place -> its mark (_water_mark)
+var _set_wets: Dictionary = {}       # the set's own part of those, for one that's dropped (_set_drop)
+static var moves_on: bool = true     # tests only: false reads the new mark's own reach alone (rebake_reach_check --own-reach)
 var _set_gone: Array = []            # the set's own part of _gone and _next, for one that's dropped (_set_drop)
 var _set_next: Array = []
 var _cut_count: int = 0              # the grooves cut at once so far,
@@ -335,6 +339,7 @@ func begin(S: SimState) -> void:
 		_marks_was = S.store.slice(0, _marks_n * WorldStore.STRIDE)
 		for k in range(_marks_n):
 			_note(k)
+		_moves = WorldStore.waterMoves(S).duplicate() if WorldFill.floodOn() else []
 	_wets.resize(POOL)
 	_cs.resize(POOL)
 	_wet_tile.resize(POOL)
@@ -1014,12 +1019,12 @@ func _fill_job(t0: int, budget_us: int) -> bool:
 		# A lake's or a river's depth, and whether this tile has any water: the sheet draws only the tiles that do.
 		var wet: float = float(r[2]) if r.size() > 2 else 0.0
 		_job_t[q] = wet
-		if wet > 0.0 or float(r[0]) < 0.0:
+		if wet != 0.0 or float(r[0]) < 0.0:
 			_job_any_wet = true
 		var o: int = q * 4
 		if not _job_part:
 			_job_c[o] = r[1]   # a mark doesn't change what country a node is in: a re-bake keeps it (a village's own name is only given before the first tick, so read again it came out a city's)
-		var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+		var wq: int = wet_code(wet)
 		_job_c[o + 1] = wq & 255
 		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
 		_job_c[o + 3] = _mark_byte(float(r[3]), float(r[4])) if r.size() > 4 else 255   # the rubble's height (RUB_STEP) or what the marks dug (DUG_STEP); 255 none
@@ -1117,6 +1122,13 @@ func _heaps_now() -> bool:
 	return _heap_any
 
 
+## A node's water in the ids' two bytes: its depth over the node's ground, in WET_STEPs. Below 0 (the planet's own water only: a level under a ground the vertex stage's bowls are yet to dig) from 32768 up.
+static func wet_code(wet: float) -> int:
+	if not wet_deep:
+		return clampi(int(wet / WET_STEP + 0.5), 0, 255)
+	return clampi(int(wet / WET_STEP + 0.5), 0, 32767) if wet >= 0.0 else 32768 + clampi(int(-wet / WET_STEP + 0.5), 0, 32767)
+
+
 func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	var ni: int
 	var nj: int
@@ -1173,6 +1185,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	var dug: float = 0.0
 	var gro: float = 0.0
 	var bare: float = h   # (for _quick_rows: the ground without the marks)
+	var bowl: float = 0.0   # what the vertex stage's bowls will take from it (0 or below, but for the rims)
 	if _job_marks:
 		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
 		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
@@ -1180,6 +1193,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		var cut: bool = ((_job_key >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL   # a coarser tile's points can't carry a groove: one of them in it is a pit, not a trench
 		var mk: float = WorldStore.combine(pp[0], pp[1] if cut else 0.0, pp[2] if cut else 0.0, pp[4]) - pp[3]
 		h += mk
+		bowl = pp[3]
 		gro = pp[1] if cut else 0.0
 		dug = maxf(0.0, -mk)   # crater bands: how far a trench or a groove dug it, for the layers (the bowls' own the vertex stage knows)
 		# The rubble's colour (docs/rendering/pending/rubble-colour): with World's heap records on, a fallen house's heap is a record, not
@@ -1192,7 +1206,11 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 				h += add
 				dug = maxf(0.0, dug - add)
 	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
-		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h)
+		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h, null, not WorldFill.floodOn())
+	# The planet's own water (World's WorldFill.floodOn; docs/world/planet-water.md). A pool is its hole's record, wherever the tile is, and its level goes as a SIGNED depth over the node's ground: that ground is without the
+	# bowls the vertex stage draws, so a pool on dry land is a negative one. A hole dug from dry land below the sea's level with no water to reach it gets a level just under its floor: no sheet is drawn over it.
+	if _job_wet and field_world and WorldFill.floodOn() and int(_S.storeN) > 0:
+		wet = _hole_wet(dp[0], dp[1], dp[2], h, bare, bowl, wet)
 	if place_w > 0.5:
 		var pn: String = WorldBiomes.biomeAt(px)
 		if pn != "city" and pn != "village":
@@ -1205,6 +1223,15 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		var fi: int = int(_F.f[idx])
 		_pal_field[key] = RenderBiomeLook.id_of(WorldClimate.fineName(fi) if fi > 0 else str(WorldPlanetWorld.BIOME_NAME[clampi(int(_F.b[idx]), 0, WorldPlanetWorld.BIOME_NAME.size() - 1)]))
 	return [h, _pal_field[key], wet, rub, dug, gro, bare]
+
+
+## ... that depth at a point whose ground is h with the fight's marks but for the bowls, `bare` without any, and `bowl` what the bowls take: the level the holes' water ENDS at, whatever it stands at now
+## (WorldStore.waterNowAt: a tile read while a pool rises would keep it half full). `wet`: what a lake, a river or the sea stands there anyway. For both ways a point is read (_field_node, _quick_rows).
+func _hole_wet(x: float, y: float, z: float, h: float, bare: float, bowl: float, wet: float) -> float:
+	var lv: float = WorldStore.waterLevelAt(_S, x, y, z)
+	if lv > WorldStore.DRY * 0.5 and lv > h + bowl:
+		return maxf(wet, lv - h) if wet > 0.0 else lv - h
+	return bowl - 8.0 if wet <= 0.0 and bare >= 0.0 and h + bowl < 0.0 else wet
 
 
 ## World's parts at a point (WorldStore.partsX) without the records the job leaves out (_hide): a tile being made has the marks its neighbours in the picture have, and no newer one.
@@ -1355,7 +1382,7 @@ func _store() -> void:
 	if _job_was_wet and not _job_any_wet:
 		# a part of a wet tile baked again, and dry: the tile keeps its water if a node it kept has any
 		for q in range(TEX * TEX):
-			if _job_t[q] > 0.0 or _job_h[q] < 0.0:
+			if _job_t[q] != 0.0 or _job_h[q] < 0.0:
 				_job_any_wet = true
 				break
 	var made: int = _job_key
@@ -1487,8 +1514,13 @@ func _cut_tiles(k: int, touched: Dictionary) -> void:
 			break
 		var o: int = _craters[q] * WorldStore.STRIDE
 		over.append([Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3]), (R / float(_S.store[o + 4])) * (R / float(_S.store[o + 4]))])
+	var wet: bool = false   # it holds water: how deep is read once it's cut, in a tile that was dry too
+	if WorldFill.floodOn():
+		var o: int = k * WorldStore.STRIDE
+		var m: Vector3 = Vector3(_S.store[o + 1] + _S.store[o + 4], _S.store[o + 2] + _S.store[o + 5], _S.store[o + 3] + _S.store[o + 6]).normalized()
+		wet = WorldStore.waterLevelAt(_S, m.x, m.y, m.z) > WorldStore.DRY * 0.5
 	for e in _groove_tiles(_S.store, k * WorldStore.STRIDE):
-		_cut_tile(e[0], k * WorldStore.STRIDE, e[1], touched, over)
+		_cut_tile(e[0], k * WorldStore.STRIDE, e[1], touched, over, wet)
 
 
 ## The tiles the groove at place o of a store reaches, those fine enough to hold one, each with the rect of its points: [[key, rect]].
@@ -1759,7 +1791,7 @@ func _box_rect(box: Array, n: int, i: int, j: int) -> PackedInt32Array:
 
 
 ## The groove at store place o into tile key, at the rect rc of its points.
-func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over: Array = []) -> void:
+func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over: Array = [], wet: bool = false) -> void:
 	if _stand_by.has(key):
 		_stand_ask.append(key)
 	if _layer.has(key):
@@ -1770,7 +1802,7 @@ func _cut_tile(key: int, o: int, rc: PackedInt32Array, touched: Dictionary, over
 			_gs[slot] = g
 		if _cut_nodes(key, o, rc, _hs[slot], _gs[slot], _cs[slot], over):
 			touched[key] = _union(touched[key], rc) if touched.has(key) else rc
-			if not (_wets[slot] as PackedFloat32Array).is_empty():   # a tile with water: how deep it stands over the groove is read with the rest of the marks
+			if wet or not (_wets[slot] as PackedFloat32Array).is_empty():   # a tile with water: how deep it stands over the groove is read with the rest of the marks
 				var st: PackedFloat64Array = _S.store
 				var p: Vector3 = Vector3(st[o + 1], st[o + 2], st[o + 3]) * R
 				var along: Vector3 = Vector3(st[o + 4], st[o + 5], st[o + 6]) * R - p
@@ -2444,7 +2476,7 @@ func water_top(d: Vector3) -> float:
 			if ws.is_empty():
 				return -1.0e9
 			var q: int = clampi(int((pt - float(j)) * float(CELLS) + 1.5), 0, TEX - 1) * TEX + clampi(int((ps - float(i)) * float(CELLS) + 1.5), 0, TEX - 1)
-			return float((_hs[lay] as PackedFloat32Array)[q]) + ws[q] if ws[q] > 0.0 else -1.0e9   # the node's own ground and depth, as the sheet draws them
+			return float((_hs[lay] as PackedFloat32Array)[q]) + ws[q] if ws[q] != 0.0 else -1.0e9   # the node's own ground and depth, as the sheet draws them
 	return -1.0e9
 
 
@@ -2637,6 +2669,8 @@ func _marks_ask() -> void:
 		_craters = _below(_craters, c)
 		_heaps_at = _below(_heaps_at, c)
 		_holds = _below(_holds, c)
+	if together:
+		_moves_ask(c)
 	for k in range(c, _marks_n):
 		_mark_came(_marks_was, k, true)   # taken back by a rollback (the network's two players): the ground it held comes back
 		if _cuts_in(_marks_was, k * WorldStore.STRIDE):
@@ -2683,6 +2717,40 @@ func _late_ask(n: int) -> bool:
 	return _pending.size() != had   # (a trench that's read with the rest of the marks)
 
 
+## A new hole can fill or drain older ones it breaks into, and those they touch, far outside its own reach (WorldStore.waterMoves: which record did it to which, in the records' order, the same after a rollback).
+## Each is read again with the next set, over its own width, so all the water a hit moves changes in the frame its own hole's does; so is each one a rollback gives its old water back (records from c on are gone).
+func _moves_ask(c: int) -> void:
+	if not WorldFill.floodOn() or not moves_on:
+		return
+	var now: Array = WorldStore.waterMoves(_S)
+	var same: int = _moves.size()
+	while same > 0 and int(_moves[same - 1][0]) >= c:
+		same -= 1
+		_water_ask(_marks_was, int(_moves[same][1]))
+	for q in range(same, now.size()):
+		_water_ask(_S.store, int(now[q][1]))
+	_moves.resize(same)
+	_moves.append_array(now.slice(same))
+
+
+func _water_ask(store: PackedFloat64Array, k: int) -> void:
+	var o: int = k * WorldStore.STRIDE
+	var id: int = hash(store.slice(o, o + 9))
+	if not _wet_asks.has(id):
+		_wet_asks[id] = _water_mark(store, o)
+
+
+## The water of the hole at place o of a store, as a mark of a set (_mark_of): as wide as the hole (WorldStore._inside), in every level that takes marks.
+func _water_mark(st: PackedFloat64Array, o: int) -> Array:
+	var run: bool = int(st[o]) == WorldStore.KIND_TRENCH or int(st[o]) == WorldStore.KIND_SCAR
+	var a0: Vector3 = Vector3(st[o + 1], st[o + 2], st[o + 3]).normalized()
+	var b0: Vector3 = Vector3(st[o + 4], st[o + 5], st[o + 6]).normalized() if run else a0
+	var reach: float = float(st[o + 8]) if run else float(st[o + 4])
+	var along: Vector3 = (b0 - a0) * R
+	var far: float = reach * reach_scale + MARK_PAD
+	return [[a0 * R, along, along.length_squared(), far * far], _reach_ring(a0, b0, reach), 1, reach, false]
+
+
 ## Record k came or went: its own ground, and that of the one it supersedes (not read with it, read again without it).
 func _mark_came(store: PackedFloat64Array, k: int, gone: bool = false) -> void:
 	var o: int = k * WorldStore.STRIDE
@@ -2690,6 +2758,8 @@ func _mark_came(store: PackedFloat64Array, k: int, gone: bool = false) -> void:
 	grooves += 1 if groove else 0
 	if together and not gone:
 		_note(k)
+	if groove and together and WorldFill.floodOn() and float(store[o + WorldStore.O_WATER]) > WorldStore.DRY * 0.5:
+		_water_ask(store, k)   # (its ground goes into the finest tiles alone, at once; its water is in the others too, and is read)
 	if not gone and _cuts_in(store, o):
 		_cuts.append(k)   # a groove and nothing else, laid on what's there: cut at once (_cut_slice). One with a raised lip, or by the older rule, is read with the rest of the marks
 		return
@@ -2854,9 +2924,9 @@ func _take_nodes(k: int, at: Vector3, rad: float, rc: PackedInt32Array, h: Packe
 			h[q] += up
 			g[q] = kept
 			_less_dug(c, q, up)
-			if not w.is_empty() and w[q] > 0.0:
-				w[q] = maxf(0.0, w[q] - up)
-				var wq: int = clampi(int(w[q] / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+			if not w.is_empty() and w[q] != 0.0:
+				w[q] = maxf(0.0, w[q] - up) if w[q] > 0.0 else w[q] - up   # (below 0: a pool's level, under this ground)
+				var wq: int = wet_code(w[q])
 				c[q * 4 + 1] = wq & 255
 				c[q * 4 + 2] = wq >> 8
 			any = true
@@ -2926,11 +2996,11 @@ func _water_back(rc: PackedInt32Array, g0: PackedFloat32Array, g: PackedFloat32A
 		for q in range(b * TEX + rc[0], b * TEX + rc[2] + 1):
 			if g[q] >= g0[q]:
 				continue
-			if w[q] <= 0.0:
+			if w[q] == 0.0:
 				dry = true
 				continue
 			w[q] += g0[q] - g[q]
-			var wq: int = clampi(int(w[q] / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+			var wq: int = wet_code(w[q])
 			c[q * 4 + 1] = wq & 255
 			c[q * 4 + 2] = wq >> 8
 	return dry
@@ -3160,7 +3230,7 @@ func _stood_for(hide: Dictionary) -> Dictionary:
 
 ## Nothing in hand and nothing waiting (for tools).
 func at_rest() -> bool:
-	return _rebake.is_empty() and _job_key < 0 and _held.is_empty() and _ask_list.is_empty() and _wanted.is_empty() and not _set_open and _pending.is_empty() and _gone.is_empty() and _next.is_empty() and _cuts.is_empty()
+	return _rebake.is_empty() and _job_key < 0 and _held.is_empty() and _ask_list.is_empty() and _wanted.is_empty() and not _set_open and _pending.is_empty() and _gone.is_empty() and _next.is_empty() and _wet_asks.is_empty() and _cuts.is_empty()
 
 
 ## A record's reach as the sets use it: [its nodes' test (_reached: point, run, run squared, reach squared), its ring, the coarsest level it's in, its reach]; none for one that moves no ground.
@@ -3274,7 +3344,7 @@ func _set_asks() -> void:
 func _set_begin() -> void:
 	if not together or _set_open or not _ready.is_empty() or not _rebake.is_empty() or (_job_key >= 0 and _job_part):
 		return
-	if _pending.is_empty() and _gone.is_empty() and _next.is_empty():
+	if _pending.is_empty() and _gone.is_empty() and _next.is_empty() and _wet_asks.is_empty():
 		return
 	var recs: Array = _pending.keys().filter(func(k) -> bool: return int(_S.store[int(k) * WorldStore.STRIDE]) != WorldStore.KIND_HEAP)
 	if recs.is_empty():
@@ -3297,6 +3367,9 @@ func _set_begin() -> void:
 		if not m.is_empty():
 			m.append(true)   # (grooves its bowl took may come back)
 			_set.append(m)
+	_set.append_array(_wet_asks.values())
+	_set_wets = _wet_asks
+	_wet_asks = {}
 	_set_gone = _gone
 	_gone = []
 	_hides()
@@ -3342,6 +3415,7 @@ func _set_drop(c: int) -> void:
 	_pending.merge(_set_recs)   # (_mark_came takes out those that are gone)
 	_gone.append_array(_set_gone)
 	_next.append_array(_set_next)
+	_wet_asks.merge(_set_wets)
 	_rebake.clear()
 	_rebake_rect.clear()
 	_rebake_by.clear()
@@ -3365,6 +3439,7 @@ func _set_over() -> void:
 	_set_look_at = 0
 	_set_recs = {}
 	_set_gone = []
+	_set_wets = {}
 	_set_next = []
 	_set_drafts = []
 	_set_open = false
@@ -3406,7 +3481,7 @@ func _into_ready(slot: int) -> void:
 	var ws: PackedFloat32Array = at[1]
 	if _job_was_wet and not _job_any_wet:   # a part of a wet tile read again, and dry: the tile keeps its water if a node it kept has any
 		for q in range(TEX * TEX):
-			if _job_t[q] > 0.0 or _job_h[q] < 0.0:
+			if _job_t[q] != 0.0 or _job_h[q] < 0.0:
 				_job_any_wet = true
 				break
 	new = new or (_job_any_wet and _job_t != ws) or _job_any_wet == ws.is_empty()
@@ -3575,7 +3650,7 @@ func _quick_start(k: int) -> void:
 		if ((m[0] as Vector3) - mid).length() * R < float(m[1]) + w:
 			_job_heap_at.append([m[0], (float(m[1]) / R) * (float(m[1]) / R)])
 	_job_sea = _job_was_wet or _recs_reach(k)[1]
-	for q in (_holds if not _job_sea else PackedInt32Array()):
+	for q in (_holds if not _job_sea and not WorldFill.floodOn() else PackedInt32Array()):   # (with the planet's own water every point asks for its holes': _hole_wet)
 		var o: int = q * WorldStore.STRIDE
 		var kd: int = int(_S.store[o])
 		var at := Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])
@@ -3705,6 +3780,7 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 	var lo: float = WorldCraters.globeFloor()
 	var hi: float = WorldCraters.globeCeil()
 	var sea: bool = _job_sea and _job_recs and _job_wet
+	var holes: bool = _job_wet and WorldFill.floodOn()
 	while _job_at < _job_n:
 		var b: int = _job_rect[1] + _job_at / rw
 		var sv: Vector3 = (fc[2] as Vector3) * tan((-1.0 + clampf(j + float(b - 1) / float(CELLS), low, far) * size) * PI / 4.0)
@@ -3795,12 +3871,14 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 			var h: float = bare + mk
 			_job_h[q] = h
 			_job_g[q] = g
-			var wet: float = WorldField.recordWater(_S, d.x, d.y, d.z, h) if sea else 0.0
+			var wet: float = WorldField.recordWater(_S, d.x, d.y, d.z, h, null, not holes) if sea else 0.0
+			if holes:
+				wet = _hole_wet(d.x, d.y, d.z, h, bare, sum - over, wet)
 			_job_t[q] = wet
-			if wet > 0.0 or h < 0.0:
+			if wet != 0.0 or h < 0.0:
 				_job_any_wet = true
 			var o: int = q * 4
-			var wq: int = clampi(int(wet / WET_STEP + 0.5), 0, 65535 if wet_deep else 255)
+			var wq: int = wet_code(wet)
 			_job_c[o + 1] = wq & 255
 			_job_c[o + 2] = wq >> 8
 			_job_c[o + 3] = _mark_byte(0.0, maxf(0.0, -mk))

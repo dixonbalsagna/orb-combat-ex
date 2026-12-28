@@ -27,6 +27,13 @@ func find() -> Array:
 				for k in range(int(lk[3])):
 					mx = maxf(mx, S.water[(int(lk[0]) + k) % SimConst.NC])
 				if mx >= 100.0 and int(lk[3]) >= 14 and float(lk[2]) > 5.0:
+					var x0: float = (float(int(lk[0]) - 24) + 0.5) * SimConst.COL   # where walk() sets him down: it has to be dry, or he starts under the sheet and rises to it
+					water(true)
+					var wet: float = WorldWater.floorDepth(S, x0, 0.0)
+					water(false)
+					if wet > 0.0:
+						print("      seed %d, touch %d, the lake at column %d: the walk would start in water %.0f deep, passed over" % [sd, touch, int(lk[0]), wet])
+						continue
 					return [sd, touch, int(lk[0]), int(lk[3])]
 	return []
 
@@ -151,7 +158,7 @@ func _init() -> void:
 	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now); WorldPin sets it in memory
 	var pick: Array = find()
-	ok(not pick.is_empty(), "a ring with a lake at least 100 deep and 14 columns wide: %s" % str(pick))
+	ok(not pick.is_empty(), "a ring with a lake at least 100 deep and 14 columns wide, and dry ground to start the walk from: %s" % str(pick))
 	if pick.is_empty():
 		end_check(1)
 		return
@@ -189,6 +196,14 @@ func _init() -> void:
 	for r2 in off:
 		if float((r2 as Array)[4]) > 0.0 and float((r2 as Array)[1]) < float((r2 as Array)[5]) - 1.0 and float((r2 as Array)[5]) > -1.0e17:
 			sunk += 1
+	print("      start: x %.1f y %.2f floor %.2f ground %.2f water %.1f" % [on[0][0], on[0][1], on[0][2], on[0][3], on[0][4]])
+	var shown: int = 0
+	for k in range(on.size()):   # the ticks behind a failing row, so it says where it happened
+		var r3: Array = on[k]
+		var dy: float = float(r3[1]) - float((on[k - 1] as Array)[1]) if k > 0 else 0.0
+		if shown < 24 and (float(r3[1]) < float(r3[2]) - 1.0e-6 or absf(dy) > WorldWater.riseMax(10) + 1.0e-6):
+			shown += 1
+			print("      tick %d: x %.1f y %.2f floor %.2f ground %.2f water %.1f, moved %.2f" % [k, r3[0], r3[1], r3[2], r3[3], r3[4], dy])
 	ok(inWater > 40, "%d ticks in the lake's water to read" % inWater)
 	ok(below == 0, "never under the floor (%d ticks)" % below)
 	ok(off_floor <= 3, "stick down in the water: on the floor every tick the floor does not fall away under him (%d ticks off it; %d ticks he is following a falling floor down)" % [off_floor, lag])

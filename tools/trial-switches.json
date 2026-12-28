@@ -1033,6 +1033,53 @@
       "to": 8
     },
     {
+      "id": "planet_change",
+      "what": "Planets have deep open ocean, holes near water that fill, and rounded mountains; the towns stand on the new ground. The big rivers wait. It needs craters that only cut (crater_cut_only): when the files themselves say on, both go on in the same commit.",
+      "owner": "World (docs/world/pending/planet-change/)",
+      "file": "data/biomes/ocean.json",
+      "path": [
+        "enabled"
+      ],
+      "from": false,
+      "to": true,
+      "more": [
+        {
+          "file": "data/biomes/water.json",
+          "path": [
+            "flood",
+            "enabled"
+          ],
+          "from": false,
+          "to": true
+        },
+        {
+          "file": "data/biomes/ranges.json",
+          "path": [
+            "enabled"
+          ],
+          "from": false,
+          "to": true
+        },
+        {
+          "file": "data/biomes/starts.json",
+          "path": [
+            "set"
+          ],
+          "from": "",
+          "to": "new-planet"
+        },
+        {
+          "file": "data/biomes/craters.json",
+          "path": ["globe", "flattenHeld"],
+          "from": false,
+          "to": true
+        }
+      ],
+      "needs": [
+        "crater_cut_only"
+      ]
+    },
+    {
       "id": "pad_answers",
       "what": "LB with A on a guard, with nothing to turn back or knock aside, is an ordinary A. RB with A lays a mine at any distance. With the push-twice stick setting, a quick flick is still a plain strike.",
       "owner": "Controls (docs/controls/pending/pad-answers)",

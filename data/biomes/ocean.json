@@ -1,0 +1,15 @@
+{
+  "schema": "biomes.ocean/1",
+  "_about": "Deep open seas behind shallow coasts (sim/world/deep.gd; docs/world/deep-oceans-and-rivers.md; Game Design's depth targets, docs/design/the-plunge.md section 6). enabled: off, a planet is as it was, bit for bit, and no key or hash moves. Gen 3 only. minCells: a body of water of fewer cells of the climate grid (about 11 bh across) keeps its ground. The bed of a sea point goes down by min(capBh, baseBh + slope x the way to land in bh) less typicalBh, faded in over rampBh from fromBh of its own depth (a bed shallower than fromBh stays; no coast moves whatever these are, since the rule is laid on the ground between the field's nodes); never past maxBh. From reliefFromBh of way to land, a bed deeper than typicalBh goes past the rule by its own extra, all of it by reliefFromBh + reliefOverBh, so the open floor has hills and hollows. slope is at most 1 (45 degrees).",
+  "enabled": false,
+  "minCells": 100,
+  "baseBh": 1.5,
+  "slope": 0.5,
+  "capBh": 16.0,
+  "typicalBh": 2.0,
+  "fromBh": 0.0,
+  "rampBh": 1.5,
+  "maxBh": 28.0,
+  "reliefFromBh": 20.0,
+  "reliefOverBh": 20.0
+}

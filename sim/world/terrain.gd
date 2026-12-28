@@ -497,7 +497,7 @@ static func _groundZ(S: SimState, x: float, z: float) -> float:
 ## fill with water are WorldWater's business (S.water); this rule is what the AI, launch planner and fighter speed use.
 static func seaAt(S: SimState, x: float) -> bool:
 	var i: int = int(floor(SimWrap.wrap(x) / SimConst.COL))
-	if WorldTerrain.baseAt(S, i) < WorldWater.RESERVOIR_BASE:
+	if WorldWater.openSea(S, i):
 		return true
 	# a gen 2 lake deep enough to hide in is sea to every rule that asks (a landing slams, a body skims or sinks): water is water (Game Design, rulings 2026-10-23b item 13)
 	return WorldWater.depthOf(S, i) >= WorldWater.seaMin() and WorldWater.deepIsSea()

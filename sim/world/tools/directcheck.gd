@@ -34,7 +34,8 @@ func pick(S: SimState, kind: String, which: String):
 # fire one LINE shot of the kind from 600 units to the left of the building at height y, run it to its end; returns its end cause
 func shoot(S: SimState, b, kind: String, y: float, tier: int, power: float = -1.0) -> String:
 	S.fighters[0].tier = float(tier)
-	var o := {"x": SimWrap.wrap(b.x - b.w * 0.5 - 200.0), "y": y, "z": 0.0, "ux": 1.0, "uy": 0.0}
+	# a square house is met from the fight's line at any depth in reach; a turned one only where the shot's own path crosses it, so the shot flies at its depth
+	var o := {"x": SimWrap.wrap(b.x - b.w * 0.5 - 200.0), "y": y, "z": 0.0 if SimBox.square(b) else b.z, "ux": 1.0, "uy": 0.0}
 	if power > 0.0:
 		o["power"] = power
 	var sh = SimShots.fire(S, 0, kind, o)
@@ -103,6 +104,7 @@ func _init() -> void:
 	var c1: String = shoot(S2, bb, "charged", WorldStructures.baseY(S2, bb) + bb.h + 400.0, 1)
 	ok(bb.hp == bb.maxhp, "a charged shot flying over a house's roof does nothing to it")
 	var c2: String = shoot(S2, bb, "charged", WorldStructures.baseY(S2, bb) + bb.h * 0.4, 1)
+	print("  (the wall shot's house: square %s, %.0f in depth from the line, %.0f deep; the shot ended '%s')" % [str(SimBox.square(bb)), bb.z, 2.0 * SimBox.halfZ(bb), c2])
 	ok(bb.hp < bb.maxhp or not bb.alive or bb.wear > 0.0, "and one at its wall does (hp %.0f of %.0f, wear pool %.0f)" % [bb.hp, bb.maxhp, bb.wear])
 	var ends := ""
 	for e in S2.out.fx:
