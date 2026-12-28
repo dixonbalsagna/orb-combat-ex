@@ -1317,6 +1317,9 @@ static func fromBody(f, b: Body) -> void:
 		f.skd.stopT = b.stopT
 
 
+static var CARRY: bool = true   # tools turn it off: the negative control of sim/core/tools/slide_check.gd
+
+
 ## Called from SimFighter.stepLaunched when S.contactOn: one tick of a launched fighter's flight, skid or tumble, with every
 ## side effect (craters, trenches, damage, dust, events). Replaces the old slide step and impact.
 static func stepFighter(S: SimState, f, dt: float) -> void:
@@ -1329,6 +1332,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 	var ev: Array = _ev
 	ev.clear()
 	f.contactT = mini(f.contactT + 1, CONTACT_MAX)   # saturating ticks since the last contact (the early-recovery window)
+	var gx: float = f.x   # where the body is once it has moved, and the ground there before the move brings anything down
+	var g0: float = 0.0
 	if b.mode == AIR:
 		var ox: float = b.x
 		var oy: float = b.y
@@ -1344,6 +1349,8 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		if not b.done and not (hitNow and f.aimB >= 0):
 			groundPhase(S, b, ev)
 		fromBody(f, b)
+		gx = f.x
+		g0 = WorldTerrain.groundY(S, gx, f.z)
 	else:
 		var xa: float = b.x
 		var ya: float = b.y
@@ -1353,12 +1360,19 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		if not _hk.is_empty() and b.dxStep != 0.0:
 			_hookPath(S, f, by, b, xa, b.y)
 		fromBody(f, b)
+		gx = f.x
+		g0 = WorldTerrain.groundY(S, gx, f.z)
 		if b.dxStep != 0.0:
 			_skidEffects(S, f, by, b, xa)
 		if skateOn() or String(_hk.get("kind", "")) == "ICE SKID":   # ICE SKID: control at the rock stop, then the skate (biomes W6)
 			_skateCheck(S, f, b)
 	for e in ev:
 		_apply(S, f, by, b, e)
+	# What came down under the body in this tick (a house's rubble) carries it up with it, and it goes on along the top. Left under it, the leave
+	# test reads the gap to the ground ahead as a steep ramp and throws the body off the heap. A throw in its own notch keeps its depth.
+	var g1: float = WorldTerrain.groundY(S, gx, f.z)
+	if CARRY and g1 > g0 and f.y < g1 and f.x == gx:
+		f.y = minf(g1, f.y + g1 - g0)
 	if b.done:
 		_finish(S, f, by, b)
 	_hk = _NO_HOOK
