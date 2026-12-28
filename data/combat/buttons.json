@@ -26,7 +26,7 @@
   },
   "no_hold": {"heavy": "charges_off", "signature": "charges_off"},
   "fights": {"duel": {"title": "One on one"}, "horde": {"title": "Pile-On"}, "practice": {"title": "Practice", "like": "duel"}, "menu": {"title": "Outside a fight"}},
-  "modes": {"solo": "duel", "versus": "duel", "couch_2v2": "duel", "horde": "horde", "practice": "practice", "custom_planet": "match", "lan": "match", "online": "match", "campaign": "match"},
+  "modes": {"solo": "duel", "versus": "duel", "couch_2v2": "duel", "horde": "horde", "practice": "practice", "skid_practice": "practice", "custom_planet": "match", "lan": "match", "online": "match", "campaign": "match"},
   "when": {
     "reach": "Up close",
     "near_miss": "Just out of reach",
@@ -110,12 +110,12 @@
     "skid": {"built": false, "plan": "must", "what": "Dig in and get up on a skid (docs/design/the-skid.md)"},
     "skid_fly": {"built": false, "plan": "if_time", "what": "Take off from a skid, for stamina (docs/design/the-skid.md)"},
     "grab_charge": {"file": "data/director/interrupts.json", "path": ["grabCharge", "enabled"]},
-    "pad_answers": {"built": false, "plan": "must", "what": "No silent press, and attacks from far off: interrupts.json press.padAnswers (docs/controls/pending/pad-answers)"},
+    "pad_answers": {"file": "data/director/interrupts.json", "path": ["press", "padAnswers"]},
     "open_hand_pile": {"built": false, "plan": "must", "what": "The grab in Pile-On (docs/design/the-open-hand.md)"},
     "open_hand_duel": {"built": false, "plan": "after", "what": "The grab one on one (docs/design/the-open-hand.md section 6)"},
     "rush_catch": {"built": false, "plan": "asked", "what": "Catch a rush (the-open-hand.md, Q1: Orb's)"},
     "pile_bowl": {"built": false, "plan": "must", "what": "A low finish bowls the pack over (docs/design/the-throw-in-pile-on.md)"},
-    "help_button": {"built": false, "plan": "must", "what": "The help button opens this page"},
+    "help_button": {"file": "data/director/interrupts.json", "path": ["press", "padAnswers"]},
     "medium_charge": {"built": false, "plan": "asked", "what": "A held medium blow charges (docs/director/pending/nine-cells-pass2; Orb's)"},
     "pile_flight_strikes": {"built": false, "plan": "after", "what": "The four ways in, in Pile-On"},
     "slide_room": {"built": false, "plan": "if_time", "what": "The slide practice room (docs/controls/skid-practice-room.md)"}
@@ -153,8 +153,14 @@
       "id": "strike",
       "action": "strike",
       "in": {
-        "duel": [{"text": "Flick to strike, hold to charge.", "text_toggle": "Push to charge a strike, push again to throw it."}],
-        "horde": [{"text": "Flick to strike, hold to charge.", "text_toggle": "Push to charge a strike, push again to throw it."}]
+        "duel": [
+          {"if": ["pad_answers"], "text": "Flick to strike, hold to charge.", "text_toggle": "Flick to strike. Keep it pushed to charge; push again to throw."},
+          {"text": "Flick to strike, hold to charge.", "text_toggle": "Push to charge a strike, push again to throw it."}
+        ],
+        "horde": [
+          {"if": ["pad_answers"], "text": "Flick to strike, hold to charge.", "text_toggle": "Flick to strike. Keep it pushed to charge; push again to throw."},
+          {"text": "Flick to strike, hold to charge.", "text_toggle": "Push to charge a strike, push again to throw it."}
+        ]
       }
     },
     {"id": "move", "action": "move", "in": {"duel": [{"text": "Fly, pick a target, aim."}], "horde": [{"text": "Fly, pick a target, aim."}]}},
@@ -597,6 +603,12 @@
       "in": {
         "duel": [
           {
+            "if": ["stick_strikes", "pad_answers"],
+            "short": "Charged strike",
+            "text": "Hold to charge it, and let go to throw it. It charges in three steps.",
+            "text_toggle": "Keep it pushed to charge, and push again to throw."
+          },
+          {
             "if": ["stick_strikes"],
             "short": "Charged strike",
             "text": "Hold to charge it, and let go to throw it. It charges in three steps.",
@@ -669,7 +681,7 @@
       "when": "far",
       "in": {
         "duel": [
-          {"if": ["pad_answers"], "short": "Fly in", "text": "Flick to fly in and strike.", "not_toggled": ["strike"]},
+          {"if": ["pad_answers"], "short": "Fly in", "text": "Flick to fly in and strike."},
           {"if": ["far_taunt"], "short": "Taunt", "text": "Flick to taunt."},
           {"plain": true}
         ],
@@ -689,12 +701,18 @@
             "if": ["pad_answers", "grab_charge"],
             "short": "Fly in",
             "text": "Hold to charge it where you stand. Let go, and you fly in to throw it.",
-            "text_toggle": "Push to charge it and fly in. Push again to throw it."
+            "text_toggle": "Keep it pushed to charge and fly in. Push again to throw."
           },
-          {"if": ["pad_answers"], "short": "Fly in", "text": "Hold to fly in and strike.", "text_toggle": "Push to fly in. Push again to strike."},
+          {"if": ["pad_answers"], "short": "Fly in", "text": "Hold to fly in and strike.", "text_toggle": "Keep it pushed to fly in. Push again to strike."},
           {"plain": true}
         ],
         "horde": [
+          {
+            "if": ["pile_charge", "pad_answers"],
+            "short": "Fly in",
+            "text": "Hold to charge it where you stand. Let go, and you fly in to throw it.",
+            "text_toggle": "Keep it pushed to charge where you stand. Push again to fly in and throw."
+          },
           {
             "if": ["pile_charge"],
             "short": "Fly in",
@@ -1066,6 +1084,12 @@
       "in": {
         "duel": [
           {
+            "if": ["pad_answers"],
+            "short": "Beam",
+            "text": "Hold to charge a beam, and let go to fire it. The longer you hold, the bigger it gets.",
+            "text_toggle": "Keep it pushed to charge a beam. Push again to fire."
+          },
+          {
             "short": "Beam",
             "text": "Hold to charge a beam, and let go to fire it. The longer you hold, the bigger it gets.",
             "text_toggle": "Push to start charging a beam, and push again to fire it."
@@ -1346,7 +1370,7 @@
       "group": "system",
       "page": "main",
       "press": {"action": "hints", "how": "tap"},
-      "_note": "Nothing handles it today. The EP's ruling of 26 December: it opens the button page. UI's line.",
+      "_note": "The EP's ruling of 26 December: it opens the button page. Controls' pad_answers brings it, and the page itself waits for pad_page.",
       "in": {"duel": [{"if": ["help_button"], "short": "Help", "text": "Show this page."}, {"silent": true}], "horde": [{"same": "duel"}]}
     },
     {

@@ -1,0 +1,115 @@
+# TRIAL BRANCHES ONLY (Encounter, 27 December 2026): it runs on a push to proof/..., and never goes on main or on alpha-1. What ci.yml doesn't play for body-hits-4, the held guard, the last one down
+# and the gap between two houses: their checks in Orb's state, the two sound and network checks that read a break by a body, and each new rule taken out so that its row must fail.
+name: Trial, bodies
+
+on:
+  push:
+    branches: ['proof/**']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# A newer push cancels the older run of the same branch, as in ci.yml.
+concurrency:
+  group: trial-bodies-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  orb-bodies:
+    name: Orb's full state, body hits, held X and the aimed finish
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Put the checkout in Orb's full state
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on, body hits with it
+        run: |
+          node tools/orb-state.mjs . --check
+          grep -q '"enabled": true' data/fight/bodyhit.json
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Body hits, in Orb's state
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/body_hit_check.gd'
+      - name: Body contact, in Orb's state
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/core/tools/body_contact_check.gd'
+      - name: Aimed finish, in Orb's state
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/finish_check.gd'
+      - name: Held X, in Orb's state
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/director/tools/held_check.gd'
+
+  bodies-alone:
+    name: Main's data with body hits alone on (sounds, network moments)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Switch body hits on
+        run: |
+          sed -i 's/"enabled": false/"enabled": true/' data/fight/bodyhit.json
+          test "$(grep -c '"enabled": true' data/fight/bodyhit.json)" = 1
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Pile-On sounds
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://audio/tools/horde_sound_check.gd'
+      - name: Network moments
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/moments_check.gd -- --seeds=1 --ticks=600 --profiles=lan,p120,far'
+
+  rule-outs:
+    name: Without its rule the row fails (${{ matrix.rule }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        include:
+          - { rule: closing, check: body_hit_check, only: speed }
+          - { rule: square, check: body_hit_check, only: speed }
+          - { rule: 'on', check: body_hit_check, only: sentOn }
+          - { rule: least, check: body_hit_check, only: arrives }
+          - { rule: guard, check: held_check, only: stops }
+          - { rule: leave, check: horde_check, only: t5 }
+          - { rule: reach, check: walls_check, only: w16 }
+          - { rule: under, check: walls_check, only: w16 }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Take the rule out
+        run: |
+          node docs/director/tools/trial-rule-outs.mjs fits
+          node docs/director/tools/trial-rule-outs.mjs out ${{ matrix.rule }}
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: The check, which must fail at that row
+        run: |
+          out="${RUNNER_TEMP}/out.txt"
+          timeout 1800 "$GODOT" --headless --path . --script res://sim/director/tools/${{ matrix.check }}.gd -- --only=${{ matrix.only }} > "$out" 2>&1 || true
+          cat "$out"
+          node docs/director/tools/trial-rule-outs.mjs caught ${{ matrix.rule }} "$out"

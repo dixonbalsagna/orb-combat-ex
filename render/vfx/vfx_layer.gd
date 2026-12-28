@@ -20,6 +20,7 @@ var plough_view = VfxPloughView.new() if VfxPlough.on() else null
 var crack_view := VfxCrackView.new()
 var hole_view := VfxHoleView.new()
 var shard_view := VfxShardView.new()
+var vapour_view: VfxVapourView = VfxVapourView.new() if VfxVapour.on() else null
 var stat_update_usec: int = 0      # time spent in update(), for the bench and the budget table
 var stat_update_n: int = 0
 var stat_update_max: int = 0
@@ -51,6 +52,8 @@ func _init() -> void:
 		add_child(lips_view)
 	if plough_view != null:
 		add_child(plough_view)
+	if vapour_view != null:
+		add_child(vapour_view)
 
 
 ## A new match (PaneWorld.build, after the planet has built): nothing kept between matches on the drawing side. The
@@ -66,6 +69,8 @@ func build(_S: SimState) -> void:
 		lips_view.clear()
 	if plough_view != null:
 		plough_view.clear()
+	if vapour_view != null:
+		vapour_view.clear()
 	trail_view.visible = true
 	var pw = get_parent()
 	if pw != null and pw.get("mats") != null and pw.get("planet") != null:
@@ -132,6 +137,8 @@ func _update(host: SimHost, a: float, cam_x: float, zoom: float, vw: float) -> v
 		skid_view.update(hub.skid, host.S, cam_x, half_w, pw as PaneWorld)
 	if lips_view != null and hub.lips != null:
 		lips_view.update(hub.lips, host.S, cam_x, half_w, pw as PaneWorld)
+	if vapour_view != null and hub.vapour != null:
+		vapour_view.update(hub, cam_x, half_w, pw)
 	if plough_view != null and hub.plough != null:
 		plough_view.calm = hub.reduced_flashing
 		plough_view.update(hub.plough, host.S, cam_x, half_w, pw as PaneWorld, host, a)

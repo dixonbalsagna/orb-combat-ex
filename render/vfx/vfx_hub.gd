@@ -76,6 +76,7 @@ var rocks := VfxRocks.new()
 var skid: VfxSkid = VfxSkid.new() if VfxSkidSteps.on() else null   # what a trench-tearing slide leaves standing (data/vfx/skid.json)
 var lips: VfxLips = VfxLips.new() if VfxLips.on() else null   # torn turf and clods along its lips (the same file's "lips")
 var plough: VfxPlough = VfxPlough.new() if VfxPlough.on() else null   # earth thrown up all round a ploughing body (data/vfx/plough.json)
+var vapour: VfxVapour = VfxVapour.new() if VfxVapour.on() else null   # dust behind a skidding body, steam off ice, snow and water (data/vfx/vapour.json)
 var blast_enabled: bool = VfxLook.BLAST_DEFAULT   # craters are bigger to look at by the causer's tier: shock ring, rim chunks, dust dome, a second fall, settling dust (blast.gd)
 var blast_powerup_enabled: bool = VfxLook.BLAST_POWERUP_DEFAULT   # ... also for ground-level power-up craters, at the transformation's break only (Legal, RL-059)
 var blast := VfxBlast.new()
@@ -248,6 +249,8 @@ func reset(S: SimState, p_seed: int) -> void:
 		lips.reset(seed)
 	if plough != null:
 		plough.reset(seed)
+	if vapour != null:
+		vapour.reset(seed)
 	blast.reset()
 	pressure.reset()
 	shots.reset()
@@ -592,6 +595,11 @@ func _consume(S: SimState, events: Array) -> void:
 	if not is_other:
 		FighterView.jolt_by = blows.jolt_offsets(SimConst.DT, FighterView.HEIGHT, reduced_motion)
 		FighterView.deep_by = blows.deep_tones()
+	if vapour != null and not is_other:
+		vapour.calm = reduced_flashing or flashes.reduced
+		vapour.still = reduced_motion
+		vapour.share = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)]
+		vapour.step(S, events, dt * 0.1 if frozen else dt, frozen, debris)
 	if press_enabled:
 		press.beat_glint = beat_glint_enabled
 		press.step(S, frozen)
@@ -634,6 +642,7 @@ func _consume(S: SimState, events: Array) -> void:
 			if frozen:
 				plough.keep(S)      # the line may turn under what lies, moving or not
 			else:
+				plough.own_fight = not is_other
 				plough.step(S, debris)
 		if earth_enabled and not frozen:
 			earth.step_skid(S)

@@ -434,6 +434,54 @@
       ]
     },
     {
+      "id": "pad_help",
+      "what": "How to play shows the controller first where a pad is in use or ever was; Y or Tab shows the keyboard, and back.",
+      "owner": "UI (docs/ui/hud-spec.md section 17)",
+      "file": "ui/data/features.json",
+      "path": [
+        "features",
+        "pad_help"
+      ],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "rematch_card",
+      "what": "After a match: Rematch on fresh ground, Change fighter or New match, instead of Play again.",
+      "owner": "UI (docs/ui/rematch-card.md; Netcode's rematch calls; the words go to Legal)",
+      "file": "ui/data/features.json",
+      "path": [
+        "features",
+        "rematch_card"
+      ],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "forms_live",
+      "what": "Transforming is told: a sign when a form is ready, and its line on the Buttons page and How to play.",
+      "owner": "UI (docs/ui/hud-spec.md section 31; the press itself already works: data/fight/ladder.json manualTierUp)",
+      "file": "ui/data/features.json",
+      "path": [
+        "features",
+        "forms_live"
+      ],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "full_sign",
+      "what": "A held right stick that is full says so: a sign with what to do, in the same place as the transform sign.",
+      "owner": "UI (docs/ui/hud-spec.md section 31b)",
+      "file": "ui/data/features.json",
+      "path": [
+        "features",
+        "full_sign"
+      ],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "planet_map",
       "what": "Planet map: a small globe at the top left with a red line where you have flown. Settings, Planet map, picks Off, Small, Medium or Large.",
       "owner": "UI",
@@ -612,6 +660,16 @@
       "owner": "Game Design (rulings 2026-12-20 section 2a); Combat (docs/combat/pending/aimed-finish); Encounter (docs/director/pending/aimed-finish)",
       "file": "data/fight/horde.json",
       "path": ["juggle", "finish", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_juggle"]
+    },
+    {
+      "id": "pile_body_hits",
+      "what": "In Pile-On an enemy you send flying hits the others it meets. A fast one breaks them open and sends them flying too; a slower one knocks them back. It never hits your partner.",
+      "owner": "Game Design (rulings 2026-12-19 section 9.7); Simulation (docs/architecture/body-hit-contact.md); Encounter (docs/director/pending/body-hits)",
+      "file": "data/fight/bodyhit.json",
+      "path": ["enabled"],
       "from": false,
       "to": true,
       "needs": ["pile_juggle"]
@@ -884,7 +942,7 @@
     },
     {
       "id": "planet_change",
-      "what": "Planets have deep open ocean, holes near water that fill, and rounded mountains; the towns stand on the new ground. The big rivers wait.",
+      "what": "Planets have deep open ocean, holes near water that fill, and rounded mountains; the towns stand on the new ground. The big rivers wait. It needs craters that only cut (crater_cut_only): when the files themselves say on, both go on in the same commit.",
       "owner": "World (docs/world/pending/planet-change/)",
       "file": "data/biomes/ocean.json",
       "path": [
@@ -922,6 +980,33 @@
       "needs": [
         "crater_cut_only"
       ]
+    },
+    {
+      "id": "pad_answers",
+      "what": "LB with A on a guard, with nothing to turn back or knock aside, is an ordinary A. RB with A lays a mine at any distance. With the push-twice stick setting, a quick flick is still a plain strike.",
+      "owner": "Controls (docs/controls/pending/pad-answers)",
+      "file": "data/director/interrupts.json",
+      "path": ["press", "padAnswers"],
+      "from": false,
+      "to": true,
+      "more": [
+        { "file": "data/input/timing.json", "path": ["switches", "padAnswers"], "from": false, "to": true },
+        {
+          "file": "ui/data/options.json",
+          "path": ["options", "strike_style", "help"],
+          "from": "Hold: push the strike stick out to charge a strike and let it go to throw. Toggle: push to start the charge and push again to throw.",
+          "to": "Hold: push the strike stick out to charge a strike and let it go to throw. Toggle: flick to strike. Keep it pushed to charge; push again to throw."
+        }
+      ]
+    },
+    {
+      "id": "net_seat",
+      "what": "in a network match, whatever you last used (pad or keyboard) drives your fighter, with no joining, and you play with the settings you set as player one, also when you are the second fighter",
+      "owner": "Controls (docs/controls/pending/net-seat)",
+      "file": "data/input/timing.json",
+      "path": ["switches", "netSeat"],
+      "from": false,
+      "to": true
     }
   ]
 }

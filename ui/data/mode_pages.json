@@ -22,20 +22,20 @@
           {
             "icon": "auto",
             "col": 0,
-            "text": "Hit them. A quick blow drops a weak one where it stands; a big blow sends it flying.",
+            "pad_acts": ["light", "signature"], "text": "Hit them. A quick blow drops a weak one where it stands; a big blow sends it flying.",
             "text_juggle": "Hit them. A beaten one goes flying: a quick blow pops it up, a big blow sends it far."
           },
           {
             "icon": "stance_1",
             "col": 0,
-            "text": "A fighter that steps in and pulls an arm back is about to swing. Hit it first, tap dodge, or hold guard."
+            "pad_acts": ["dodge", "guard"], "text": "A fighter that steps in and pulls an arm back is about to swing. Hit it first, tap dodge, or hold guard."
           },
           {
             "icon": "plan",
             "col": 0,
             "needs": "juggle",
             "keys": "prompt.howto_pile_slam_keys",
-            "text": "Catch a body you sent flying and hit it again. Press the big blow, or strike down, to slam it to the ground.",
+            "pad_acts": ["signature", "strike"], "text": "Catch a body you sent flying and hit it again. Press the big blow, or strike down, to slam it to the ground.",
             "text_finish": "Catch someone you sent flying and hit them again. Finish with the big blow: it sends them where the stick points.",
             "keys_finish": "prompt.howto_pile_finish_keys"
           },
@@ -44,7 +44,7 @@
             "col": 0,
             "needs": "charge",
             "keys": "prompt.howto_pile_charge_keys",
-            "text": "Hold the strike stick, or the big blow, to charge it: the longer the hold, the harder it sends. A hit on you spoils the charge."
+            "pad_acts": ["strike", "signature"], "text": "Hold the strike stick, or the big blow, to charge it: the longer the hold, the harder it sends. A hit on you spoils the charge."
           },
           {
             "icon": "body",
@@ -71,7 +71,7 @@
             "col": 1,
             "needs": "beams",
             "keys": "prompt.howto_pile_beam_keys",
-            "text": "Hold Energy and flick the strike stick for a blast. Push and hold it to charge a beam, then let go. The longer the hold, the bigger the beam. A beam costs Charge and never hits your partner."
+            "pad_acts": ["mode", "strike"], "text": "Hold Energy and flick the strike stick for a blast. Push and hold it to charge a beam, then let go. The longer the hold, the bigger the beam. A beam costs Charge and never hits your partner."
           }
         ]
       }

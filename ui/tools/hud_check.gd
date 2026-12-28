@@ -10,7 +10,23 @@ var fails: int = 0
 var checks: int = 0
 
 
+## A script error ends the row it happens in, not the run, so the rows after it would read whatever that row left switched on. The check stops there instead, and says where.
+class _Stop extends Logger:
+	var where: String = ""
+	func _log_error(function: String, file: String, line: int, _code: String, _rationale: String, _editor_notify: bool, error_type: int, _script_backtraces: Array[ScriptBacktrace]) -> void:
+		if error_type != ERROR_TYPE_SCRIPT or where != "":
+			return
+		where = "%s:%d in %s" % [file, line, function]
+		print("FAIL  a script error stopped a row (%s): the check stops here and nothing after it counts" % where)
+		(Engine.get_main_loop() as SceneTree).quit.call_deferred(1)
+
+
+var _stop := _Stop.new()
+
+
 func _ok(cond: bool, what: String) -> void:
+	if _stop.where != "":
+		return
 	checks += 1
 	if not cond:
 		fails += 1
@@ -44,8 +60,12 @@ func _set_controls_switches(on: bool) -> void:
 ## The page of every button and the pad's letters are on in Orb's state (their trial row). The older rules count the pause entries and read the neutral
 ## glyphs, so both are held off; _pad_page_rules turns both on itself. A reload drops the hold, so every reload here goes through _reload().
 func _pin_pad() -> void:
+	UiData.set_feature("pad_help", false)   # its trial row too: the older How to play rules read the seat's own kind; _pad_help_rules turns it on itself
 	UiData.set_feature("pad_page", false)
 	UiData.set_feature("pad_letters", false)
+	UiData.set_feature("rematch_card", false)   # its trial row too: the older rules read the card with Play again alone; _rematch_card_rules turns it on itself
+	UiData.set_feature("full_sign", false)   # its trial row too: _full_sign_rules turns it on itself
+	UiData.set_feature("forms_live", false)   # its trial row too: the older rules read a build that tells no transform; a rule that needs the sign turns it on itself
 
 
 func _reload() -> void:
@@ -54,6 +74,7 @@ func _reload() -> void:
 
 
 func _run() -> void:
+	OS.add_logger(_stop)
 	UiPrefs.background = false   # the file is written at once, so a rule can read it back or delete it with nothing in flight (_prefs_memory_rules tests the worker thread)
 	_set_controls_switches(false)
 	_terms()
@@ -61,6 +82,7 @@ func _run() -> void:
 	UiData.set_feature("minimal_hud", false)   # minimal_hud is on as shipped (features.json); the older rules look at the full HUD, and _minimal_hud_rules runs the shipped default and the rest explicitly
 	_pin_pad()
 	UiData.set_feature("pile_on_teaching", false)   # on in Orb's state (the trial row): the older rules look at the legend and the Controls page as they were; _pile_on_teaching_rules turns it on itself
+	UiData.set_feature("plates_own_half", false)   # off as shipped, on wherever a trial row turns it on: the older rules look at the panels as they were (Fixed means the corners); _plates_own_half_rules turns it on itself
 	UiData.set_name_mode("")
 	_live_on()
 	_layouts()
@@ -69,6 +91,8 @@ func _run() -> void:
 	await _pile_on_teaching_rules()
 	_pile_page_rules()
 	await _pile_hint_rules()
+	_howto_large_rules()
+	await _pad_help_rules()
 	_bark_timing()
 	_hub_rules()
 	_crown_rules()
@@ -91,6 +115,8 @@ func _run() -> void:
 	_damage_chip_rules()
 	await _hints_rules()
 	await _form_prompt_rules()
+	_form_sign_rules()
+	await _full_sign_rules()
 	await _intro_laststand_rules()
 	await _energy_rules()
 	await _incoming_rules()
@@ -193,6 +219,10 @@ func _run() -> void:
 	await _acc_rules()
 	await _legend_clear_rules()
 	await _legend_half_rules()
+	await _legend_own_half_rules()
+	await _plates_own_half_rules()
+	await _skid_row_rules()
+	await _skid_practice_rules()
 	await _legend_blink_rules()
 	await _legend_shift_rules()
 	await _lists_apart_rules()
@@ -218,6 +248,8 @@ func _run() -> void:
 	await _held_true_rules()
 	await _back_whole_rules()
 	await _pad_page_rules()
+	_howto_answers_rules()
+	await _rematch_card_rules()
 	await _light_rules()
 	await _horde_ui_rules()
 	await _end_from_state_rules()
@@ -251,6 +283,9 @@ func _run() -> void:
 	await _switches_on_rules()
 	await _horde_real_start_rules()   # last: it runs the game's own scene
 	await _partner_view_rules()   # also the game's own scene (the partner's picture, render/camera/partner_view.gd)
+	OS.remove_logger(_stop)
+	if _stop.where != "":
+		fails += 1
 	print("hud_check: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
 
@@ -1727,6 +1762,235 @@ func _no_blink_rules() -> void:
 ## A list kept away by a body is judged as the list that would come back: whole, with its box beside the map. Judged short, it came back over the body and was cut on the next picture, again every 1.5 s.
 ## The alpha's one set of words (Quick, Medium, Big blow) and the pages of every button (features.json pad_page and pad_letters), printed
 ## from Combat's button table (data/combat/buttons.json).
+## The match-over card's link: the calls it takes and what it reads back (net/lan_link.gd).
+class _RematchLink extends RefCounted:
+	var calls: Array = []
+	var slot: int = 0
+	var theirs: String = "RIVAL"
+	var word: String = "new"
+	var swap: bool = false
+	func local_slot() -> int:
+		return slot
+	func play_again(ground: String = "") -> void:
+		calls.append(["play_again", ground])
+	func set_fighter(id: String) -> void:
+		calls.append(["set_fighter", id])
+	func set_ground(w: String) -> void:
+		calls.append(["set_ground", w])
+	func ground() -> String:
+		return word
+	func friend_fighter() -> String:
+		return theirs
+	func friend_ready() -> bool:
+		return false
+	func fighters() -> Array:
+		return ["PROTAGONIST", "RIVAL"]
+	func swapped() -> bool:
+		return swap
+	func save_report() -> String:
+		return ""
+	func leave() -> void:
+		calls.append(["leave"])
+
+
+func _rm_card_hud(started: Array, cfg: Dictionary, two: bool = false) -> UiHud:
+	var hud: UiHud = await _lan_hud(Vector2(1280, 720))
+	hud.hub.model(1).ai = not two
+	hud.menu_started.connect(func(c: Dictionary) -> void: started.append(c))
+	hud._menu_last_cfg = cfg.duplicate()
+	hud.show_pause_menu(true)
+	return hud
+
+
+func _rm_card_labels(hud: UiHud) -> Array:
+	return (hud.pause_menu_plan()["items"] as Array).map(func(i): return str(i["label"]))
+
+
+func _rm_card_key(hud: UiHud, key: int) -> void:
+	var e := InputEventKey.new()
+	e.keycode = key
+	e.pressed = true
+	hud._pause_input(e)
+
+
+func _rm_card_pad(hud: UiHud, device: int, button: int) -> void:
+	var e := InputEventJoypadButton.new()
+	e.device = device
+	e.button_index = button
+	e.pressed = true
+	hud._pause_input(e)
+
+
+## The match-over card's three choices (docs/ui/rematch-card.md): Rematch on fresh ground, Change fighter, New match.
+func _rematch_card_rules() -> void:
+	var was: Dictionary = {}
+	for f in ["rematch_card", "versus_flow", "save_match"]:
+		was[f] = UiData.feature(f)
+	var was_mode: String = UiData.name_mode
+	UiData.set_name_mode("")
+	UiData.set_feature("save_match", false)
+	UiData.set_feature("versus_flow", true)
+	var tail: Array = ["menu", "feedback"] + (["quit"] if UiPause.quit_listed() else [])
+	var cfg: Dictionary = {"players": 1, "p1": "pad", "intros": true, "p1_fighter": "PROTAGONIST", "p2_fighter": "RIVAL", "planet": 7, "arena": {"at": 3}}
+	var out: Array = []
+
+	UiData.set_feature("rematch_card", false)
+	var off: UiHud = await _rm_card_hud(out, cfg)
+	_ok(off._pm_ids() == ["again"] + tail and not _rm_card_labels(off).has("Rematch on fresh ground"), "match card: with its switch off the card is as it was (%s)" % str(off._pm_ids()))
+	off.queue_free()
+	await process_frame
+
+	UiData.set_feature("rematch_card", true)
+	var hud: UiHud = await _rm_card_hud(out, cfg)
+	var ids: Array = hud._pm_ids()
+	_ok(ids == ["again", "fighter", "over_new"] + tail and hud.pause_menu_focus() == 0 and _rm_card_labels(hud).slice(0, 3) == ["Rematch on fresh ground", "Change fighter", "New match"], "match card: fresh ground, change fighter, new match, with the focus on the rematch (%s)" % str(_rm_card_labels(hud)))
+	hud.pause_menu_choose("again")
+	_ok(out.size() == 1 and out[0].get("same_start") == true and out[0]["intros"] == false and out[0]["planet"] == 7 and (out[0]["arena"] as Dictionary)["at"] == 3 and out[0]["p1_fighter"] == "PROTAGONIST" and not hud.is_pause_menu_open(), "match card: Rematch asks for the same start, with no intro (%s)" % str(out))
+	hud.show_pause_menu(true)
+	hud.pause_menu_choose("over_new")
+	_ok(out.size() == 2 and not out[1].has("same_start") and out[1]["intros"] == false and not hud.is_pause_menu_open(), "match card: New match is a new start, with no question first")
+
+	hud.show_pause_menu(true)
+	hud.pause_menu_choose("fighter")
+	var plan: Dictionary = hud.pause_menu_plan()
+	var a: String = UiData.display_name("PROTAGONIST")
+	var b: String = UiData.display_name("RIVAL")
+	_ok(hud._pm_ids() == ["pick1", "pick2", "pick_done"] and str(plan["title"]) == "Change fighter" and _rm_card_labels(hud) == ["You: " + a, "Computer: " + b, "Done"], "match card: the pick names your fighter and the computer's (%s)" % str(_rm_card_labels(hud)))
+	hud.pause_menu_action("right")
+	_ok(_rm_card_labels(hud).slice(0, 2) == ["You: " + b, "Computer: " + a] and hud._card_note == "", "match card: a step onto the computer's fighter swaps the two")
+	hud.pause_menu_action("back")
+	_ok(hud.is_pause_menu_open() and hud._pm_ids()[hud.pause_menu_focus()] == "fighter", "match card: Back leaves the pick, onto Change fighter")
+	hud.pause_menu_choose("again")
+	_ok(out.size() == 3 and out[2]["p1_fighter"] == "RIVAL" and out[2]["p2_fighter"] == "PROTAGONIST" and hud._menu_last_cfg["p1_fighter"] == "RIVAL", "match card: the picked fighters go into the next match and stay picked (%s)" % str(out.back()))
+	hud.queue_free()
+	await process_frame
+
+	UiData.set_name_mode("horde")
+	var pile: UiHud = await _rm_card_hud(out, {"players": 1, "p1": "pad", "mode": "horde", "p1_fighter": "PROTAGONIST", "p2_fighter": "RIVAL"})
+	pile.pause_menu_choose("fighter")
+	_ok(pile._pm_ids() == ["pick1", "pick_done"], "match card: in a Pile-On alone there is no computer's fighter to pick (%s)" % str(pile._pm_ids()))
+	pile.queue_free()
+	await process_frame
+	UiData.set_name_mode("")
+
+	var two: UiHud = await _rm_card_hud(out, {"players": 2, "p1": "pad", "p2": "pad", "p1_fighter": "PROTAGONIST", "p2_fighter": "RIVAL"}, true)
+	two.pad_slot_fn = func(device: int) -> int: return 1 if device == 7 else 0
+	two.pause_menu_choose("fighter")
+	_ok(_rm_card_labels(two) == ["Player one: " + a, "Player two: " + b, "Done"], "match card: two players are named (%s)" % str(_rm_card_labels(two)))
+	_rm_card_pad(two, 7, JOY_BUTTON_DPAD_RIGHT)
+	_ok(two._card_pair == ["RIVAL", "PROTAGONIST"] and two.pause_menu_focus() == 1 and two._card_note == "You've swapped fighters" and (str(two.pause_menu_plan()["facts_lines"]) + str(two.pause_menu_plan()["join_lines"])).contains("swapped"), "match card: player two's controller changes player two's fighter, and the card says the two swapped (%s)" % str(two._card_pair))
+	two.hub.model(0).device = "kbd"
+	two.hub.model(1).device = "kbd"
+	two._pm_focus = 1
+	_rm_card_key(two, KEY_A)
+	_ok(two._card_pair == ["PROTAGONIST", "RIVAL"] and two.pause_menu_focus() == 0, "match card: on a shared keyboard each player's own keys change their own fighter")
+	two.queue_free()
+	await process_frame
+
+	for slot in [0, 1]:
+		var h: UiHud = await _lan_hud(Vector2(1280, 720))
+		var link := _RematchLink.new()
+		link.slot = slot
+		h.lan_link = link
+		h.lan.in_match = true
+		h.show_pause_menu(true)
+		var facts: String = str(h.pause_menu_plan()["facts_lines"])
+		if slot == 0:
+			_ok(h._pm_ids() == ["again", "fighter", "over_new"] + tail and not facts.contains("host picks"), "match card, host: the host has the ground to choose (%s)" % str(h._pm_ids()))
+			h.pause_menu_action("down")
+			h.pause_menu_action("down")
+			var moved: Array = link.calls.duplicate()
+			h.pause_menu_action("up")
+			h.pause_menu_action("up")
+			_ok(moved == [["set_ground", "fresh"], ["set_ground", "new"]] and link.calls.back() == ["set_ground", "fresh"], "match card, host: the ground follows the focus, so the friend reads it (%s)" % str(link.calls))
+		else:
+			_ok(h._pm_ids() == ["again", "fighter"] + tail and _rm_card_labels(h)[0] == "Ready" and facts.contains("The host picks the ground: a new match.") and facts.contains("Your friend: " + b), "match card, friend: Ready, with the host's ground and fighter named (%s; %s)" % [str(_rm_card_labels(h)), facts])
+			link.word = "fresh"
+			h.net_state({"state": "off"})
+			_ok(str(h.pause_menu_plan()["facts_lines"]).contains("The host picks the ground: fresh ground."), "match card, friend: a change of ground is read")
+		h.pause_menu_choose("fighter")
+		h.pause_menu_action("right")
+		var mine: String = "RIVAL" if slot == 0 else "PROTAGONIST"
+		_ok(h._pm_ids() == ["pick%d" % (slot + 1), "pick_done"] and link.calls.back() == ["set_fighter", mine] and _rm_card_labels(h)[0].begins_with("You: "), "match card: on two PCs each picks their own fighter (%s)" % str(link.calls.back()))
+		h.pause_menu_choose("pick_done")
+		h.pause_menu_choose("again")
+		var greyed: Array = (h.pause_menu_plan()["items"] as Array).filter(func(i): return not bool(i.get("enabled", true))).map(func(i): return str(i["id"]))
+		_ok(link.calls.back() == ["play_again", "fresh" if slot == 0 else ""] and h.is_pause_menu_open() and greyed == (["again", "fighter", "over_new"] if slot == 0 else ["again", "fighter"]) and str(h.pause_menu_plan()["facts_lines"]).contains("Waiting for your friend"), "match card: the first press waits, with the choices greyed (%s, %s)" % [str(link.calls.back()), str(greyed)])
+		var sent: int = link.calls.size()
+		h.pause_menu_choose("again")
+		h.pause_menu_choose("pick1")
+		_ok(link.calls.size() == sent, "match card: nothing is sent twice, and no fighter changes after the press")
+		h.lan.over = "wants"
+		_ok(str(h.pause_menu_plan()["facts_lines"]).contains("Your friend is ready."), "match card: the other side reads that the friend is ready")
+		h.lan.over = "left"
+		_ok(h._pm_ids() == tail, "match card: with the friend gone there is nothing to ready for (%s)" % str(h._pm_ids()))
+		link.swap = true
+		h.hub.model(slot).teach = ""
+		h.net_state({"state": "starting"})
+		var closed: bool = not h.is_pause_menu_open()
+		for i in range(30):
+			h.advance(0.1) if h.has_method("advance") else h._process(0.1)
+		_ok(closed and str(h.hub.model(slot).teach) == "You've swapped fighters", "match card: a match that begins by a swap says so (%s)" % str(h.hub.model(slot).teach))
+		h.queue_free()
+		await process_frame
+
+	# Every button a whole target on a card that is on screen, on the card and on the pick.
+	var crowded: Array = []
+	for cs in [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(3840, 2160), 1.0], [Vector2(2532, 1170), 3.0], [Vector2(844, 390), 1.0], [Vector2(390, 844), 1.0], [Vector2(360, 640), 1.0]]:
+		for big in [1.0, 1.5]:
+			for slot in [-1, 1]:
+				var h: UiHud = await _lan_hud(cs[0])
+				h.set_option("text_size", big)
+				h.hub.model(1).ai = false
+				h._menu_last_cfg = {"players": 2, "p1_fighter": "PROTAGONIST", "p2_fighter": "RIVAL"}
+				if slot == 1:
+					var link := _RematchLink.new()
+					link.slot = 1
+					h.lan_link = link
+					h.lan.in_match = true
+				h.show_pause_menu(true)
+				for page in [false, true]:
+					h._pm_pick = page
+					var p: Dictionary = h.pause_menu_plan()
+					var whole: bool = bool(p["fits"])
+					for it in p["items"]:
+						whole = whole and UiPause.hit(p, (it["rect"] as Rect2).get_center()) == it["id"] and (it["rect"] as Rect2).size.y >= float(p["tm"]) - 0.01
+					if not whole:
+						crowded.append("%s x%.1f slot %d pick=%s" % [str(cs[0]), big, slot, str(page)])
+				h.queue_free()
+				await process_frame
+	UiText.size_mult = 1.0
+	UiLook.text_floor = UiLook.MIN_TEXT_PX
+	_ok(crowded.is_empty(), "match card: the card and the pick fit at every size (%s)" % str(crowded.slice(0, 8)))
+
+	for f in was:
+		UiData.set_feature(f, was[f])
+	UiData.set_name_mode(was_mode)
+
+
+## How to play's short Controls page follows pad_answers: a player with the strike stick on Toggle reads that a flick strikes and a push that is kept charges.
+func _howto_answers_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var line := func(style: String) -> String:
+		var n: int = UiHowto.pages_for(false).size()
+		for p in range(n):
+			for rec in UiHowto.plan(Vector2(1920, 1080), 1.0, 1.0, false, p, "xbox", 0, "arena", "neutral", {"styles": {"strike": style}})["items"]:
+				if str((rec["item"] as Dictionary).get("action", "")) == "strike":
+					return " ".join(PackedStringArray(rec.get("lines", [])))
+		return ""
+	_set_controls_switches(true)   # the strike line is a right-stick line: it is on the page only while Controls' switch is
+	UiData.set_feature("right_hand", true)
+	UiData.set_feature("pad_page", false)
+	UiData.set_feature("pad_pad_answers", false)
+	var was: Array = [line.call("hold"), line.call("toggle")]
+	UiData.set_feature("pad_pad_answers", true)
+	var is_now: Array = [line.call("hold"), line.call("toggle")]
+	_ok(str(was[1]).contains("push to charge") and is_now[0] == was[0] and str(is_now[1]).contains("keep it pushed"), "how to play: the short page's strike line follows pad_answers on Toggle, and only there (%s)" % str(is_now))
+	_set_controls_switches(false)
+	for k in ["pad_page", "pad_pad_answers", "right_hand"]:
+		UiData.set_feature(k, held.get(k))
+
+
 func _pad_page_rules() -> void:
 	var was: Dictionary = {}
 	for f in ["pad_page", "pad_letters"]:
@@ -1770,7 +2034,7 @@ func _pad_page_rules() -> void:
 	UiText.size_mult = 1.5
 	var large: int = UiHowto.page_count()
 	UiText.size_mult = size_was
-	_ok(str(pages[0].get("table", "")) == "glance" and groups.size() >= 3 and pages.size() == groups.size() + 1 and pages.size() <= 6 and large <= 9, "one pad: the Buttons pages are the list and at most five more, eight at the largest text (%d, %d)" % [pages.size(), large])
+	_ok(str(pages[0].get("table", "")) == "glance" and groups.size() >= 3 and pages.size() == groups.size() + 1 and pages.size() <= 6 and large <= 10, "one pad: the Buttons pages are the list and at most five more, nine at the largest text (%d, %d)" % [pages.size(), large])
 	UiHowto.buttons_only = false
 	var first: Array = UiHowto.pages_for(true)
 	_ok(first.any(func(p): return str(p.get("table", "")) == "glance") and not first.any(func(p): return str(p.get("table", "")) == "groups"), "one pad: the first run shows the one list, not every press")
@@ -1918,8 +2182,8 @@ func _pad_page_rules() -> void:
 					h.set_option("control_scheme", d[1])
 					# Each table page on its own, on the card as tall as the screen allows (the plan's own "fits" is every page's at once).
 					UiHowto.buttons_only = true
-					var list: Array = UiHowto.pages_for(false)
 					var shown: Dictionary = h.howto_plan()
+					var list: Array = shown["list"]
 					var my: float = maxf(size.y * 0.04, 10.0)
 					var card := Rect2((shown["card"] as Rect2).position.x, my, (shown["card"] as Rect2).size.x, size.y - 2.0 * my)
 					var ex: Dictionary = h._howto_extra()
@@ -2450,6 +2714,35 @@ func _pile_hint_rules() -> void:
 		if not bool(pl["fits"]):
 			bad.append("%s %dx%d" % [c[0], int(c[2].x), int(c[2].y)])
 	_ok(bad.is_empty(), "pile hints: the fuller page still fits (%s)" % str(bad))
+	# At the largest text the page is two or more, each one column: every one fits, and no line is lost.
+	var size_was: float = UiText.size_mult
+	var h_was: float = UiButtons.window_h
+	UiText.size_mult = 1.0
+	var one_page: int = (page.call("xbox", "arena", Vector2(1280, 720), false)["items"] as Array).size()
+	UiText.size_mult = 1.5
+	var tall: Array = []
+	var lines_shown: int = 0
+	for c in [["xbox", "arena", Vector2(1920, 1080)], ["xbox", "arena", Vector2(1280, 720)], ["kbd", "kb-solo", Vector2(1280, 720)], ["kbd", "kb-shared-p1", Vector2(1280, 720)]]:
+		UiButtons.window_h = c[2].y
+		var lay := UiLayout.new()
+		lay.compute(c[2], false)
+		lines_shown = 0
+		var ids: PackedStringArray = UiHowto.plan(c[2], lay.s, 1.0, false, 0, c[0], 0, c[1], "neutral", {})["ids"]
+		var parts: int = 0
+		for pi in range(ids.size()):
+			if not ids[pi].begins_with("pile_on"):
+				continue
+			parts += 1
+			var pl: Dictionary = UiHowto.plan(c[2], lay.s, 1.0, false, pi, c[0], 0, c[1], "neutral", {})
+			lines_shown += (pl["items"] as Array).size()
+			if not bool(pl["fits"]):
+				tall.append("%s %dx%d %s page %d" % [c[0], int(c[2].x), int(c[2].y), ids[pi], pi])
+		if parts < 2 or lines_shown != one_page:
+			tall.append("%s %s %dx%d: %d of %d lines" % [c[0], c[1], int(c[2].x), int(c[2].y), lines_shown, one_page])
+	UiText.size_mult = size_was
+	UiButtons.window_h = h_was
+	UiLook.text_floor = UiLook.MIN_TEXT_PX
+	_ok(tall.is_empty() and lines_shown == one_page and UiHowto.page_index("pile_on_more") < 0, "pile hints: at 150%% the page is two or more, every one fits and no line is lost (%s; %d of %d lines)" % [str(tall), lines_shown, one_page])
 	# In the fight.
 	var hud: UiHud = UiHud.new()
 	hud.size = Vector2(1280, 720)
@@ -2584,6 +2877,241 @@ func _pile_hint_rules() -> void:
 	if FileAccess.file_exists(UiPrefs.path):
 		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
 	UiPrefs.path = prefs_before
+
+
+## Every page of the How to play card at 150%, by name: the card is one size for all its pages, so one tall page makes the whole card too tall, and "it does not fit" says nothing about which.
+func _howto_large_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var was_name: String = UiData.name_mode
+	var size_was: float = UiText.size_mult
+	var h_was: float = UiButtons.window_h
+	var only_was: bool = UiHowto.buttons_only
+	_set_controls_switches(true)
+	UiData.set_feature("right_hand", true)
+	UiData.set_feature("legend_beam", true)
+	UiText.size_mult = 1.5
+	var tall: Array = []
+	var seen: int = 0
+	for mode in ["", "horde"]:
+		UiData.set_name_mode(mode)
+		UiData.set_feature("pile_on_teaching", mode == "horde")
+		for every in [false, true]:
+			UiData.set_feature("pad_page", every)
+			for kind in ["card", "first run", "buttons"]:
+				if kind == "buttons" and not every:
+					continue
+				UiHowto.buttons_only = kind == "buttons"
+				for c in [["xbox", "arena", Vector2(1280, 720)], ["xbox", "arena", Vector2(1920, 1080)], ["kbd", "kb-solo", Vector2(1280, 720)], ["kbd", "kb-shared-p1", Vector2(1280, 720)]]:
+					UiButtons.window_h = c[2].y
+					var lay := UiLayout.new()
+					lay.compute(c[2], false)
+					var pl: Dictionary = UiHowto.plan(c[2], lay.s, 1.0, false, 0, c[0], 0, c[1], "neutral", {"first_run": kind == "first run"})
+					seen += int(pl["pages"])
+					for id in pl["unfit"]:
+						var line: String = "%s %s %dx%d %s %s%s" % [mode if mode != "" else "one on one", c[1], int(c[2].x), int(c[2].y), kind, id, ", every press on" if every else ""]
+						if not tall.has(line):
+							tall.append(line)
+	_ok(seen > 0 and tall.is_empty(), "how to play at 150%%: every page of the card fits (%s)" % str(tall))
+	UiHowto.buttons_only = false
+	UiButtons.window_h = 720.0
+	var lost: Array = []
+	var lay_l := UiLayout.new()
+	lay_l.compute(Vector2(1280, 720), false)
+	for mode in ["", "horde"]:
+		UiData.set_name_mode(mode)
+		UiData.set_feature("pile_on_teaching", mode == "horde")
+		for every in [false, true]:
+			UiData.set_feature("pad_page", every)
+			var said: Array = [{}, {}]
+			for big in [0, 1]:
+				UiText.size_mult = 1.5 if big == 1 else 1.0
+				var at: int = 0
+				var of: int = 1
+				while at < of:
+					var pl: Dictionary = UiHowto.plan(Vector2(1280, 720), lay_l.s, 1.0, false, at, "xbox", 0, "arena", "neutral", {})
+					of = int(pl["pages"])
+					for rec in pl["items"]:
+						var it: Dictionary = rec["item"]
+						said[big]["%s|%s|%s" % [it.get("text", ""), it.get("heading", ""), it.get("action", it.get("icon", ""))]] = true
+					at += 1
+			for key in said[0]:
+				if not said[1].has(key):
+					lost.append("%s%s %s" % [mode if mode != "" else "one on one", ", every press on" if every else "", key])
+	_ok(lost.is_empty(), "how to play at 150%%: the pages hold every line the card holds at the usual size (%s)" % str(lost.slice(0, 6)))
+	UiText.size_mult = 1.5
+	UiHowto.buttons_only = only_was
+	UiText.size_mult = size_was
+	UiButtons.window_h = h_was
+	_set_controls_switches(false)
+	for k in ["right_hand", "legend_beam", "pile_on_teaching", "pad_page"]:
+		UiData.set_feature(k, held.get(k))
+	UiData.set_name_mode(was_name)
+
+
+class _SecondSeat extends RefCounted:
+	func local_slot() -> int:
+		return 1
+
+
+## pad_help (docs/ui/hud-spec.md section 17): whose words How to play shows. Presses go in as the engine sends them; the card is read after it is laid out, as
+## a drawn frame would.
+func _pad_help_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var path_was: String = UiPrefs.path
+	UiPrefs.path = "user://ui_prefs_test_padhelp.json"
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.pad_names = {0: "XInput Gamepad", 1: "PS5 Controller"}
+	hud.pad_list = []   # whatever is plugged into the PC running this
+	var card := func() -> String:
+		hud.howto_plan()
+		return hud._card_device()
+	var send := func(e: InputEvent) -> void:
+		hud._input(e)
+		hud._unhandled_input(e)
+	var pad := func(button: int, device: int) -> void:
+		var e := InputEventJoypadButton.new()
+		e.button_index = button
+		e.device = device
+		e.pressed = true
+		send.call(e)
+	var stick := func(value: float) -> void:
+		var e := InputEventJoypadMotion.new()
+		e.axis = JOY_AXIS_LEFT_X
+		e.axis_value = value
+		send.call(e)
+	var key := func() -> void:
+		var e := InputEventKey.new()
+		e.keycode = KEY_W
+		e.pressed = true
+		send.call(e)
+	# A PC at the menu with nothing pressed yet: `kept` is the pad it remembers from before.
+	var fresh := func(kept: String) -> void:
+		hud.hide_howto()
+		hud._last_press = ""
+		hud._last_pad = ""
+		hud.pc_last = Callable()
+		UiPrefs.set_value("pad_family", kept)
+		hud.lan.in_match = false
+		hud.lan_link = _SecondSeat.new()   # the joining PC: its own seat is the second
+		for i in 2:
+			hud.hub.model(i).ai = true
+			hud.hub.model(i).device = "kbd"
+	UiData.set_feature("pad_help", false)
+	fresh.call("xbox")
+	hud.show_howto()
+	var off: String = card.call()
+	_ok(off == "kbd" and not (hud.howto_plan().get("swap", Rect2()) as Rect2).has_area(), "pad help: off, the card is as it was (%s)" % off)
+	UiData.set_feature("pad_help", true)
+
+	fresh.call("")
+	pad.call(JOY_BUTTON_A, 0)
+	hud.show_howto()
+	var before: String = card.call()
+	_ok(before == "xbox", "pad help: the joining PC with a pad, in the menu before any match, reads the controller's words (%s)" % before)
+
+	fresh.call("")
+	hud.lan.in_match = true
+	for i in 2:
+		hud.hub.model(i).ai = false
+	hud.set_device(1, "ps")
+	hud.show_howto()
+	var during: String = card.call()
+	_ok(during == "ps" and hud._howto_slot() == 1, "pad help: the joining PC in a match reads its own seat's words (%s, seat %d)" % [during, hud._howto_slot()])
+	hud.hide_howto()
+	pad.call(JOY_BUTTON_A, 1)
+	hud.lan.in_match = false
+	for i in 2:
+		hud.hub.model(i).ai = true
+		hud.hub.model(i).device = "kbd"
+	hud.show_howto()
+	var after: String = card.call()
+	_ok(after == "ps", "pad help: and after the match it still does (%s)" % after)
+
+	fresh.call("")
+	hud.pad_list = [0, 1]
+	pad.call(JOY_BUTTON_A, 1)
+	hud.show_howto()
+	var second: String = card.call()
+	_ok(second == "ps", "pad help: the pad pressed decides, not the first in the list (%s)" % second)
+	hud.pad_list = []
+
+	fresh.call("xbox")
+	hud.show_howto()
+	var week: String = card.call()
+	key.call()
+	var now: String = card.call()
+	_ok(week == "xbox" and now == "kbd", "pad help: a pad remembered from before leads until the keyboard is used (%s, then %s)" % [week, now])
+
+	fresh.call("")
+	hud.show_howto()
+	var said: PackedStringArray = []
+	pad.call(JOY_BUTTON_LEFT_SHOULDER, 0)
+	said.append(card.call())
+	key.call()
+	said.append(card.call())
+	stick.call(0.3)
+	said.append(card.call())
+	stick.call(0.9)
+	said.append(card.call())
+	said.append(card.call())
+	_ok(said == PackedStringArray(["xbox", "kbd", "kbd", "xbox", "xbox"]), "pad help: the last press decides, a resting stick none, and it holds (%s)" % ", ".join(said))
+
+	fresh.call("")
+	key.call()
+	hud.show_howto(false, 1)
+	var page_id: String = hud._howto_ids[hud.howto_page()]
+	var first: String = card.call()
+	pad.call(JOY_BUTTON_Y, 0)
+	var turned: String = card.call()
+	pad.call(JOY_BUTTON_Y, 0)
+	var back: String = card.call()
+	var same: bool = hud._howto_ids[hud.howto_page()] == page_id
+	pad.call(JOY_BUTTON_DPAD_RIGHT, 0)
+	var kept_on: String = card.call()
+	_ok(first == "kbd" and turned == "xbox" and back == "kbd" and same and kept_on == "kbd", "pad help: Y turns the card over and back on the same page, and the swap holds while the pages turn (%s, %s, %s, %s)" % [first, turned, back, kept_on])
+	hud.hide_howto()
+
+	fresh.call("")
+	var hub_says := [""]
+	hud.pc_last = func() -> String: return hub_says[0]
+	hud.show_howto()
+	key.call()
+	hub_says[0] = "ps"
+	var theirs: String = card.call()
+	hub_says[0] = "kbd"
+	var theirs_too: String = card.call()
+	_ok(theirs == "ps" and theirs_too == "kbd", "pad help: where the host hands over the hub's word, the card takes it over what it heard itself (%s, %s)" % [theirs, theirs_too])
+	hud.hide_howto()
+
+	var lines := func(device: String) -> Dictionary:
+		var out := {"text": "", "launch": 0}
+		var lay := UiLayout.new()
+		lay.compute(Vector2(1280, 720), false)
+		var at: int = 0
+		var of: int = 1
+		while at < of:
+			var pl: Dictionary = UiHowto.plan(Vector2(1280, 720), lay.s, 1.0, false, at, device, 0, "arena" if device != "kbd" else "kb-solo", "neutral", {})
+			of = int(pl["pages"])
+			for rec in pl["items"]:
+				out["text"] += " ".join(rec.get("lines", PackedStringArray())) + "\n"
+				if str((rec.get("item", {}) as Dictionary).get("icon", "")) == "launch_info":
+					out["launch"] += (rec.get("buttons", []) as Array).size()
+			at += 1
+		return out
+	var on_pad: Dictionary = lines.call("xbox")
+	var on_keys: Dictionary = lines.call("kbd")
+	_ok(not str(on_pad["text"]).contains("F1") and str(on_keys["text"]).contains("F1") and str(on_pad["text"]).contains("from the pause menu"), "pad help: the controller's card does not send you to F1")
+	_ok(int(on_pad["launch"]) == 1 and int(on_keys["launch"]) == 0, "pad help: the launch line shows its button on the controller's card (%d, %d)" % [on_pad["launch"], on_keys["launch"]])
+	hud.lan_link = null
+	hud.queue_free()
+	await process_frame
+	UiPrefs.set_value("pad_family", "")
+	UiPrefs.path = path_was
+	UiData.set_feature("pad_help", held.get("pad_help"))
 
 
 func _pile_on_teaching_rules() -> void:
@@ -2991,6 +3519,382 @@ func _partner_view_rules() -> void:
 	main.queue_free()
 	await process_frame
 	_ok(bad.is_empty(), "partner view: a tap of Up opens a picture of the partner on each half of the split, on the facing edge, off every fighter, for 3 s; nothing while merged or with the switch off; with reduced motion it is a still place that changes at most once a second %s" % str(bad.slice(0, 4)))
+
+
+# --- In a split, each player's list is on the half that shows them, also when the halves trade sides, turn or close (the-skid.md §4) ---
+
+func _split_stub(c: Vector2, n: Vector2, sep: float = 1.0) -> Dictionary:
+	return {"sep": sep, "c": c, "n": n, "gap": 6.0, "fade": 1.0, "sigma": 1 if n.x >= 0.0 else -1, "pointer": "split", "ring": {"angle_A": 1.0, "angle_B": 2.0, "sigma": 1, "arc_A": 0.3, "arc_B": 0.3, "swing": 0.0, "sep": sep}}
+
+
+## The list's box as it is painted, empty when it is not drawn.
+func _list_box(hud: UiHud, s: int) -> Rect2:
+	if hud._l_hints[s].sig == null:
+		return Rect2()
+	var hr: Rect2 = hud._legend_rect(hud.hub.model(s))
+	if hr.size.y <= 0.0:
+		return Rect2()
+	return UiHints.screen_box(hud.hub.model(s), Rect2(hr.position + Vector2(float(hud._lc_dx[s]), 0.0), hr.size), hud.layout.s, hud._legend_o(hud.hub.model(s), s))
+
+
+## Whether all of `box` is on seat `s`'s side of the divider through `c` with normal `n` (seat 0 is on the -n side).
+func _on_side(box: Rect2, s: int, c: Vector2, n: Vector2) -> bool:
+	var d: Vector2 = n * (-1.0 if s == 0 else 1.0)
+	for q in [box.position, box.end, Vector2(box.position.x, box.end.y), Vector2(box.end.x, box.position.y)]:
+		if ((q as Vector2) - c).dot(d) < -0.5:
+			return false
+	return true
+
+
+## plates_own_half: two people's columns ride the split, by the rows the EP gave (2026-12-24).
+func _plates_own_half_rules() -> void:
+	var was_half: bool = UiData.feature("legend_own_half")
+	var was_plates: bool = UiData.feature("plates_own_half")
+	var was_clear: bool = UiData.feature("legend_clear")
+	UiData.set_feature("legend_clear", true)
+	UiData.set_feature("legend_own_half", true)
+	UiData.set_feature("plates_own_half", false)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	hud.set_option("control_hints", "always")
+	hud.set_option("show_prompts", true)
+	var vp: Vector2 = hud.layout.vp
+	var mid: Vector2 = vp * 0.5
+	hud.anchor_fn = func(_slot: int) -> Dictionary: return {"pos": Vector2(-999.0, -999.0), "h": vp.y * 0.1, "visible": false}
+	var split := [{}]
+	hud.split_fn = func() -> Dictionary: return split[0]
+	var step := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+	var on_left := func(seat: int) -> bool: return hud.layout.plate[seat].get_center().x < mid.x
+	var traded: Dictionary = _split_stub(mid, Vector2(-1.0, 0.0))
+	var level: Dictionary = _split_stub(mid, Vector2(1.0, 0.0))
+	split[0] = traded
+	step.call(90)
+	_ok(on_left.call(0) and not on_left.call(1), "plates: with their switch off they keep their seats, as before")
+	split[0] = {}
+	UiData.set_feature("plates_own_half", true)
+	step.call(5)
+	var still := [hud.layout.map, hud.layout.damage_chip, hud.layout.pause_btn, hud.layout.plate[0], hud.layout.plate[1]]
+	split[0] = _split_stub(mid, Vector2(-1.0, 0.0), 0.6)
+	step.call(60)
+	_ok(on_left.call(0), "plates: no change while the split is on its way")
+	split[0] = traded
+	step.call(16)
+	_ok(on_left.call(0), "plates: nor before it has held 0.3 s")
+	var lists := [_list_box(hud, 0), _list_box(hud, 1)]
+	step.call(4)
+	_ok(not on_left.call(0) and on_left.call(1) and hud.layout.plate[0] == still[4] and hud.layout.plate[1] == still[3], "plates: then both change sides in one cut, each onto its player's half")
+	_ok(hud.layout.cards[0].position.x > mid.x and hud.layout.bark[0].position.x > mid.x and hud.layout.cards[1].end.x < mid.x and hud.hub.model(0).left_side == false and hud.hub.model(1).left_side, "plates: their cards and speech lines go with them, mirrored")
+	_ok(hud.layout.map == still[0] and hud.layout.damage_chip == still[1] and hud.layout.pause_btn == still[2], "plates: the map, the damage chip and the pause button stay put")
+	_ok((lists[0] as Rect2).size.x > 0.0 and _list_box(hud, 0) == lists[0] and _list_box(hud, 1) == lists[1], "plates: the lists were on their halves already and do not move at the cut (%s, %s to %s, %s)" % [str(lists[0]), str(lists[1]), str(_list_box(hud, 0)), str(_list_box(hud, 1))])
+	_ok((lists[0] as Rect2).end.x > vp.x * 0.9 and (lists[1] as Rect2).position.x < vp.x * 0.1, "plates: a list in either column is laid from the screen's edge (%s)" % str(lists))
+	split[0] = {}
+	step.call(30)
+	_ok(not on_left.call(0) and on_left.call(1) and _list_box(hud, 0).get_center().x > mid.x and _list_box(hud, 1).get_center().x < mid.x, "plates: in one picture they stay where the last split left them, each list under its own plate")
+	# A hit's freeze holds them.
+	step.call(60)
+	hud.hub.patch(0, {"frozen": true})
+	hud.hub.patch(1, {"frozen": true})
+	split[0] = level
+	step.call(40)
+	_ok(not on_left.call(0), "plates: nothing changes in a hit's freeze")
+	hud.hub.patch(0, {"frozen": false})
+	hud.hub.patch(1, {"frozen": false})
+	step.call(1)
+	_ok(on_left.call(0), "plates: and the change comes on the first frame after it")
+	# Never two changes within a second, however the split goes to and fro.
+	var changes: Array = []
+	var was: bool = on_left.call(0)
+	for i in range(900):
+		split[0] = traded if (i / 21) % 2 == 0 else level
+		step.call(1)
+		if on_left.call(0) != was:
+			was = on_left.call(0)
+			changes.append(i)
+	var closest: int = 9999
+	for i in range(1, changes.size()):
+		closest = mini(closest, int(changes[i]) - int(changes[i - 1]))
+	_ok(changes.size() >= 5 and closest >= 60, "plates: never two changes within a second (%d changes, closest %d frames)" % [changes.size(), closest])
+	split[0] = level
+	step.call(120)
+	split[0] = _split_stub(mid, Vector2(0.0, 1.0))
+	step.call(60)
+	_ok(on_left.call(0), "plates: with the halves one above the other no trade helps, and they stay")
+	split[0] = traded
+	step.call(120)
+	_ok(not on_left.call(0), "plates: traded again")
+	hud.hub.reset()
+	split[0] = {}
+	step.call(2)
+	_ok(on_left.call(0) and not on_left.call(1), "plates: a new match starts by seat")
+	split[0] = traded
+	step.call(120)
+	hud.hub.model(1).ai = true
+	split[0] = {}
+	step.call(2)
+	_ok(on_left.call(0) and not hud._plates_ride(), "plates: not against the computer, which puts them back by seat")
+	hud.hub.model(1).ai = false
+	hud.hub.horde = {"x": 1}
+	_ok(not hud._plates_ride(), "plates: not in Pile-On")
+	hud.hub.horde = {}
+	UiData.set_feature("legend_own_half", false)
+	_ok(not hud._plates_ride(), "plates: not without the lists' own half")
+	UiData.set_feature("legend_own_half", was_half)
+	UiData.set_feature("plates_own_half", was_plates)
+	UiData.set_feature("legend_clear", was_clear)
+	hud.queue_free()
+	await process_frame
+
+
+func _legend_own_half_rules() -> void:
+	var was_clear: bool = UiData.feature("legend_clear")
+	var was_half: bool = UiData.feature("legend_own_half")
+	UiData.set_feature("legend_clear", true)
+	UiData.set_feature("legend_own_half", false)
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	hud.set_option("control_hints", "always")
+	var vp: Vector2 = hud.layout.vp
+	var mid: Vector2 = vp * 0.5
+	hud.anchor_fn = func(_slot: int) -> Dictionary: return {"pos": Vector2(-999.0, -999.0), "h": vp.y * 0.1, "visible": false}
+	var split := [{}]
+	hud.split_fn = func() -> Dictionary: return split[0]
+	var step := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+	step.call(5)
+	var home := [_list_box(hud, 0), _list_box(hud, 1)]
+	_ok((home[0] as Rect2).size.x > 0.0 and (home[1] as Rect2).size.x > 0.0 and (home[0] as Rect2).end.x < mid.x and (home[1] as Rect2).position.x > mid.x, "own half: in one picture each list is in its own column (%s)" % str(home))
+	split[0] = _split_stub(mid, Vector2(-1.0, 0.0))
+	step.call(3)
+	_ok(_list_box(hud, 0) == home[0] and _list_box(hud, 1) == home[1], "own half: with its switch off, a list keeps its column whichever half that is, as before")
+	UiData.set_feature("legend_own_half", true)
+	var wrong := PackedStringArray()
+	for sc in [["side by side", Vector2(1.0, 0.0)], ["sides traded", Vector2(-1.0, 0.0)], ["player 1 above", Vector2(0.0, 1.0)], ["player 1 below", Vector2(0.0, -1.0)], ["traded and tilted", Vector2(-1.0, 0.35).normalized()]]:
+		split[0] = _split_stub(mid, sc[1])
+		step.call(3)
+		for seat in 2:
+			var b: Rect2 = _list_box(hud, seat)
+			if b.size.x <= 0.0:
+				wrong.append("%s: player %d has no list" % [sc[0], seat + 1])
+			elif not _on_side(b, seat, mid, sc[1]):
+				wrong.append("%s: player %d's list %s is on the other half" % [sc[0], seat + 1, str(b)])
+	_ok(wrong.is_empty(), "own half: each player's list is on their own half, whichever way the split lies (%s)" % "; ".join(wrong))
+	# The halves turning right round, five degrees at a time: never on the other half, and nearly always drawn.
+	var drawn := [0, 0]
+	var across := PackedStringArray()
+	for i in range(73):
+		var n := Vector2.from_angle(TAU * float(i) / 72.0)
+		split[0] = _split_stub(mid, n)
+		step.call(2)
+		for seat in 2:
+			var b: Rect2 = _list_box(hud, seat)
+			if b.size.x > 0.0:
+				drawn[seat] += 1
+				if not _on_side(b, seat, mid, n):
+					across.append("%d deg player %d %s" % [i * 5, seat + 1, str(b)])
+	# The marks over each list go with it.
+	var marks := func(seat: int) -> Rect2:
+		var out := Rect2()
+		var first := true
+		for c in UiPrompts.plan(hud.hub.model(seat), hud._prompt_rect(seat), hud.layout.s, hud._prompt_o(seat)):
+			out = c["rect"] if first else out.merge(c["rect"])
+			first = false
+		return out
+	hud.set_option("show_prompts", true)
+	split[0] = {}
+	step.call(3)
+	var seats := [marks.call(0), marks.call(1)]
+	_ok((seats[0] as Rect2).size.x > 0.0 and (seats[0] as Rect2).end.x < mid.x and (seats[1] as Rect2).position.x > mid.x, "own half: in one picture each player's marks are over their own seat (%s)" % str(seats))
+	split[0] = _split_stub(mid, Vector2(-1.0, 0.0))
+	step.call(3)
+	var traded := [marks.call(0), marks.call(1)]
+	_ok(_on_side(traded[0], 0, mid, Vector2(-1.0, 0.0)) and _on_side(traded[1], 1, mid, Vector2(-1.0, 0.0)) and int(hud._marks_col(0)) == int(hud._lc_col[0]) and (traded[0] as Rect2).end.x > vp.x * 0.8 and (traded[1] as Rect2).position.x < vp.x * 0.2, "own half: with the sides traded the marks go over with their list, each laid from its new edge (%s)" % str(traded))
+	var piled := PackedStringArray()
+	for i in range(73):
+		split[0] = _split_stub(mid, Vector2.from_angle(TAU * float(i) / 72.0))
+		step.call(2)
+		if (marks.call(0) as Rect2).intersects(marks.call(1)):
+			piled.append("%d deg" % (i * 5))
+	_ok(piled.is_empty(), "own half: while the split turns the two rows of marks never fall on each other (%s)" % ", ".join(piled))
+	hud.hub.model(1).ai = true
+	split[0] = _split_stub(mid, Vector2(-1.0, 0.0))
+	step.call(3)
+	_ok(int(hud._marks_col(0)) == 1 and int(hud._marks_col(1)) == 0 and not (marks.call(0) as Rect2).intersects(marks.call(1)), "own half: against the computer its marks take the side the player left")
+	hud.hub.model(1).ai = false
+	hud.set_option("show_prompts", false)
+	_ok(across.is_empty() and drawn[0] >= 66 and drawn[1] >= 66, "own half: while the split turns, never on the other half, and drawn in %d and %d of 73 steps (%s)" % [drawn[0], drawn[1], "; ".join(across)])
+	# Resting on the limit, the divider trembling: the list does not go to and fro.
+	for at in [0.78, 1.57, 2.36]:
+		split[0] = _split_stub(mid, Vector2.from_angle(at))
+		step.call(5)
+		var moves := 0
+		var last := [int(hud._lc_col[0]), int(hud._lc_col[1])]
+		for i in range(120):
+			split[0] = _split_stub(mid, Vector2.from_angle(at + (0.012 if i % 2 == 0 else -0.012)))
+			step.call(1)
+			for seat in 2:
+				if int(hud._lc_col[seat]) != last[seat]:
+					moves += 1
+					last[seat] = int(hud._lc_col[seat])
+		_ok(moves <= 2, "own half: a divider trembling at %.2f rad does not send the lists to and fro (%d changes in 2 s)" % [at, moves])
+	# The split closing: traded sides first, then one picture again.
+	split[0] = _split_stub(mid, Vector2(-1.0, 0.0))
+	step.call(3)
+	split[0] = _split_stub(mid, Vector2(-1.0, 0.0), 0.3)
+	step.call(3)
+	_ok(_list_box(hud, 0) == home[0] and _list_box(hud, 1) == home[1], "own half: closing back to one picture puts each list in its own column again")
+	hud.queue_free()
+	await process_frame
+	UiData.set_feature("legend_clear", was_clear)
+	UiData.set_feature("legend_own_half", was_half)
+
+
+# --- A thrown player in a skid reads one row: the button that digs in (the-skid.md §2, §4) ---
+
+func _skid_row_rules() -> void:
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	hud.hub.model(0).ai = false
+	hud.hub.model(1).ai = false
+	hud.set_option("control_scheme", "arena")
+	hud.set_option("control_hints", "auto")
+	hud.set_device(0, "xbox")
+	hud.set_device(1, "xbox")
+	var step := func(n: int) -> void:
+		for i in range(n):
+			hud.advance(1.0 / 60.0)
+	step.call(5)
+	hud._hint_t0 = [-100.0, -100.0]   # well after the first twelve seconds: no list is up
+	step.call(240)
+	var rows := func(s: int) -> Array:
+		var m: UiFighterModel = hud.hub.model(s)
+		return UiHints.rows(m, UiHints.preset_id(m, hud._o()), UiHints.energy_style(m, hud._o()), UiHints.styles(m, hud._o()))
+	_ok(hud._l_hints[0].sig == null, "skid row: after the intro nothing is listed for a player who is doing nothing")
+	# A real throw takes a list that is up, and the slide opens a moment later: the one row does not wait out the time a gone list stays away.
+	hud._hint_t0 = [hud.hub.t_now, hud.hub.t_now]
+	step.call(120)
+	_ok(hud._l_hints[0].sig != null, "skid row: (a list is up before the throw)")
+	hud.hub.patch(0, {"flung": true})
+	step.call(6)
+	_ok(hud._l_hints[0].sig == null, "skid row: thrown and not yet sliding, no list")
+	hud._hint_t0 = [-100.0, -100.0]
+	hud.hub.patch(0, {"skid": "open", "flung": true})
+	step.call(1)
+	var r: Array = rows.call(0)
+	_ok(hud._l_hints[0].sig != null and r.size() == 1 and r[0]["acts"] == ["dodge"] and str(r[0]["label"]) == UiData.t("prompt.skid_dig") and not bool(r[0]["held"]), "skid row: the moment LT counts, one row, the dodge button: %s" % str(r))
+	_ok(rows.call(1).size() > 1, "skid row: the other player's rows are as they were")
+	hud.hub.patch(0, {"skid": "dig"})
+	step.call(1)
+	r = rows.call(0)
+	_ok(r.size() == 1 and str(r[0]["label"]) == UiData.t("prompt.skid_up") and bool(r[0]["held"]), "skid row: while they dig, the row says to let go, and it is short enough to read in a slide: %s" % str(r))
+	var box: Rect2 = _list_box(hud, 0)
+	var column: Rect2 = hud._legend_half(0, 0)
+	_ok(box.size.x > 0.0 and box.size.y < 100.0 and absf(box.end.y - column.end.y) < 2.0, "skid row: it is drawn, a line or two high, at the foot of its column, under the ground (%s in %s)" % [str(box), str(column)])
+	# A thrown body where the row stands: it is at the top of the column the same frame, not cut and waited for.
+	var far := Vector2(-999.0, -999.0)
+	var at := [far]
+	var tall: float = hud.layout.vp.y * 0.1
+	hud.anchor_fn = func(slot: int) -> Dictionary:
+		return {"pos": at[0] if slot == 0 else far, "h": tall, "visible": slot == 0 and (at[0] as Vector2) != far}
+	at[0] = Vector2(box.get_center().x, box.end.y)
+	step.call(1)
+	var low: Rect2 = _list_box(hud, 0)
+	_ok(low.size.x > 0.0 and low.end.y < box.position.y and not low.intersects(hud._legend_body(hud.anchor_fn.call(0), true)), "skid row: a body where it stands, and it is at the top of the column in the same frame (%s, then %s)" % [str(box), str(low)])
+	var held_at: Rect2 = low
+	var flicks := 0
+	for i in range(60):
+		at[0] = Vector2(box.get_center().x, box.end.y + (2.0 if i % 2 == 0 else -2.0))
+		step.call(1)
+		flicks += 1 if _list_box(hud, 0) != held_at else 0
+	_ok(flicks == 0, "skid row: a body trembling there does not flick it (%d changes)" % flicks)
+	at[0] = far
+	step.call(30)
+	_ok(_list_box(hud, 0) == held_at, "skid row: and it stays put when the body has gone, not jumping back")
+	hud.anchor_fn = Callable()
+	hud.hub.patch(0, {"skid": "", "flung": false})
+	step.call(1)
+	_ok(hud._l_hints[0].sig == null, "skid row: gone when LT no longer does anything")
+	hud.set_option("manoeuvre_style", "toggle")
+	hud.hub.patch(0, {"skid": "open"})
+	step.call(1)
+	r = rows.call(0)
+	_ok(r.size() == 1 and str(r[0]["label"]) == UiData.t("prompt.skid_dig_toggle"), "skid row: with dodge as a press on, press again, it says press: %s" % str(r))
+	hud.set_option("manoeuvre_style", "hold")
+	var simple: Array = UiHints.skid_rows(hud.hub.model(0), "simple-pad")
+	var keys: Array = UiHints.skid_rows(hud.hub.model(0), "kb-solo")
+	_ok(simple.size() == 1 and simple[0]["acts"] == ["guard"] and keys.size() == 1 and keys[0]["acts"] == ["dodge"], "skid row: Guard on the simple layout, the dodge key on the keyboard")
+	hud.set_option("control_hints", "off")
+	step.call(3)
+	_ok(hud._l_hints[0].sig == null, "skid row: with control hints off there is none")
+	hud.queue_free()
+	await process_frame
+
+
+# --- The practice thrower's way in, and what its player reads (the-skid.md §8, step 1) ---
+
+func _skid_practice_rules() -> void:
+	var was_path: String = UiPrefs.path
+	var was_modes: bool = UiData.feature("menu_modes")
+	var was_ready: bool = UiModes.skid_ready
+	UiPrefs.path = "user://ui_prefs_test_skid.json"
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiData.set_feature("menu_modes", true)
+	var ids := func() -> Array:
+		return UiModes.modes().map(func(m): return str(m["id"]))
+	UiModes.skid_ready = false
+	var off: Array = ids.call()
+	UiModes.skid_ready = true
+	var on: Array = ids.call()
+	_ok(not off.has("skid_practice") and on.has("skid_practice") and on.size() == off.size() + 1 and UiModes.ready("skid_practice") and UiModes.mode_for_players(1) != "skid_practice", "practice row: listed only where the host says it can be played, and never taken for a saved choice (%s)" % str(on))
+	var hud := UiHud.new()
+	hud.size = Vector2(1280, 720)
+	root.add_child(hud)
+	await process_frame
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	var sent: Array = []
+	hud.menu_started.connect(func(cfg): sent.append(cfg))
+	hud.show_start_menu(false)
+	hud.advance(1.0 / 60.0)
+	await process_frame
+	var saved = UiPrefs.get_value("menu", {})
+	var played: bool = hud.first_match_played()
+	hud._menu_activate("skid_practice")
+	_ok(sent.size() == 1 and str(sent[0]["mode"]) == "skid_practice" and int(sent[0]["players"]) == 1 and not hud.is_start_menu_open(), "practice row: one press starts it, for one player (%s)" % str(sent))
+	_ok(str(UiPrefs.get_value("menu", {})) == str(saved) and hud.first_match_played() == played, "practice row: the saved menu choices and the first match are left as they were")
+	hud.hub.patch(0, {"practice": true, "ai": false})
+	hud.hub.patch(1, {"ai": true})
+	var m: UiFighterModel = hud.hub.model(0)
+	var r: Array = UiHints.rows(m, "arena")
+	_ok(r.size() == 1 and str(r[0]["label"]) == UiData.t("prompt.skid_wait") and str(r[0]["label"]).contains("too soon") and not UiData.t("prompt.skid_up").contains("oo soon") and UiHints.legend_alpha(m, "auto", false, 500.0) == 1.0, "practice row: between slides its player reads which button, when, and what going too soon does: %s" % str(r))
+	hud.hub.patch(0, {"skid": "open"})
+	_ok(str(UiHints.rows(m, "arena")[0]["label"]) == UiData.t("prompt.skid_dig"), "practice row: and the moment LT counts, the words change to say so")
+	hud.set_join_available(true, false)
+	_ok(not hud.join_due(), "practice row: nobody is asked to join the thrower")
+	var words: String = UiData.t("prompt.skid_wait") + UiData.t("prompt.skid_dig") + UiData.t("prompt.skid_up") + str(UiModes.mode("skid_practice")["label"]) + str(UiModes.mode("skid_practice")["detail"])
+	_ok(words.to_lower().find("take off") < 0 and words.to_lower().find("stamina") < 0 and words.to_lower().find("fly") < 0, "practice row: no row promises flying off or stamina, which are not built")
+	hud.queue_free()
+	await process_frame
+	UiModes.skid_ready = was_ready
+	UiData.set_feature("menu_modes", was_modes)
+	if FileAccess.file_exists(UiPrefs.path):
+		DirAccess.remove_absolute(ProjectSettings.globalize_path(UiPrefs.path))
+	UiPrefs.path = was_path
 
 
 # --- The control list keeps off both fighters, lying ones too, in a split also the one the other half belongs to, and never shows half a row (Orb's rule) ---
@@ -5571,6 +6475,20 @@ func _lan_card_rules() -> void:
 	var gone_card: bool = str(hud.pause_menu_plan()["facts_lines"]).contains("start a new game") and hud._pm_ids().has("menu")
 	hud.pause_menu_choose("resume")
 	_ok(gone_card, "lan match: with the friend gone, the pause card says how to play together again")
+	# The same in a Pile-On, where nobody takes a gone friend's place.
+	var mode_was: String = UiData.name_mode
+	UiData.set_name_mode("horde")
+	var theirs: UiFighterModel = hud.hub.model(0)
+	hud.lan.line = ""
+	me.teach = ""
+	me.teach_left = 0.0
+	hud.net_state({"state": "gone"})
+	hud.advance(1.0 / 60.0)
+	var card_lay := UiLayout.new()
+	card_lay.compute(Vector2(1280, 720), false)
+	var row: Dictionary = UiPlate.row1_plan(400.0, card_lay.s, card_lay.pm, theirs.name, "" if theirs.no_tag else theirs.net_tag, false, "", false)
+	_ok(me.teach == "Your friend left. You play on alone." and theirs.no_tag and theirs.net_tag == "" and str(row["tag"]) == "" and not me.no_tag and me.net_tag == "YOU", "lan match, Pile-On: a friend who left says you play on alone, and their plate takes no tag (%s; '%s')" % [me.teach, theirs.net_tag])
+	UiData.set_name_mode(mode_was)
 	# A friend who goes silent (sleep, Wi-Fi): the computer takes over, and the card at the end of that run has no Play again. It has to say why.
 	for when in ["before the card", "while waiting for them"]:
 		hud.net_state({"state": "starting"})
@@ -6211,8 +7129,9 @@ func _live_on() -> void:
 
 
 func _first_press_words_rules() -> void:
-	for k in ["forms_live", "specials_live", "brace_live", "vanish_live"]:
+	for k in ["specials_live", "brace_live", "vanish_live"]:
 		UiData.set_feature(k, null)
+	UiData.set_feature("forms_live", false)   # a trial row turns it on in Orb's state: this row is the build that tells no transform
 	var shipped_off: bool = not UiData.feature("forms_live") and not UiData.feature("specials_live") and not UiData.feature("brace_live") and not UiData.feature("vanish_live")
 	var hub := _hub()
 	var m: UiFighterModel = hub.model(0)
@@ -9548,6 +10467,130 @@ func _frames(hud: UiHud, n: int) -> void:
 
 ## The form-ready prompt (docs/ui/hud-spec.md section 31): the chip's slot in the column at every size, its words and glyphs per layout, when it shows,
 ## the pulse (and its reduced-motion steady highlight), the legend and the prompt row giving way, the haptic edge, the touch button's pulse.
+## What the trial row forms_live tells (docs/ui/hud-spec.md section 31): the sign, with the words for a hold or a single press, and Transform on the page of every button.
+func _form_sign_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var mode_was: String = UiData.name_mode
+	UiData.set_name_mode("")
+	var m := UiFighterModel.new()
+	m.ai = false
+	m.avail["transform"] = true
+	m.form_free = true
+	UiData.set_feature("forms_live", false)
+	var off: bool = UiFormPrompt.wanted(m)
+	UiData.set_feature("forms_live", true)
+	var on: bool = UiFormPrompt.wanted(m)
+	var lay := UiLayout.new()
+	lay.compute(Vector2(1280, 720), false)
+	var said: Array = []
+	for slot in range(2):
+		m.slot = slot
+		m.device = "xbox"
+		m.left_side = slot == 0
+		var key: String = "transform_style_p2" if slot == 1 else "transform_style"
+		for style in ["hold", "toggle"]:
+			var pl: Dictionary = UiFormPrompt.plan(m, lay.form[slot], lay.s, {"glyph_style": "neutral", "control_scheme": "arena", key: style})
+			said.append(str(pl.get("tail", "")))
+	_ok(not off and on and str(said[0]).begins_with("Hold") and str(said[1]).begins_with("Press once") and str(said[2]).begins_with("Hold") and str(said[3]).begins_with("Press once"), "form sign: shown only with forms told, and it says hold or press once as each player has it set (%s)" % str(said))
+	var lines := func() -> String:
+		var out := ""
+		for page in UiButtons.own_pages(UiData.howto().get("pages", [])):
+			for it in UiButtons.items(page, "xbox", "arena", 0, {}, false, "neutral", false):
+				out += str((it as Dictionary).get("text", "")) + "\n"
+		return out
+	UiData.set_feature("pad_page", true)
+	var told: String = lines.call()
+	UiData.set_feature("forms_live", false)
+	var quiet: String = lines.call()
+	_ok(told.contains("to transform") and not quiet.contains("to transform"), "form sign: the page of every button carries Transform only while forms are told")
+	for k in ["forms_live", "pad_page"]:
+		UiData.set_feature(k, held.get(k))
+	UiData.set_name_mode(mode_was)
+
+
+## full_sign (docs/ui/hud-spec.md section 31b): the chip at a held right stick's top stage, its words, and everything that takes it away.
+func _full_sign_rules() -> void:
+	var held: Dictionary = UiData._feature_override.duplicate()
+	var mode_was: String = UiData.name_mode
+	var m := UiFighterModel.new()
+	m.ai = false
+	m.rs_held = true
+	m.cstage = 2
+	m.cstage_of = 2
+	m.device = "xbox"
+	UiData.set_feature("full_sign", false)
+	var off: bool = UiFormPrompt.full_wanted(m)
+	UiData.set_feature("full_sign", true)
+	var on: bool = UiFormPrompt.full_wanted(m)
+	m.cstage = 1
+	var early: bool = UiFormPrompt.full_wanted(m)
+	m.cstage = 2
+	m.rs_held = false
+	var gone: bool = UiFormPrompt.full_wanted(m)
+	m.rs_held = true
+	m.ai = true
+	var cpu: bool = UiFormPrompt.full_wanted(m)
+	m.ai = false
+	_ok(on and not off and not early and not gone and not cpu, "full sign: only with its row on, at the top stage, while a person holds the stick")
+	var lay := UiLayout.new()
+	lay.compute(Vector2(1280, 720), false)
+	var tails: Array = []
+	for c in [["xbox", "hold", false], ["xbox", "hold", true], ["xbox", "toggle", false], ["kbd", "toggle", true]]:
+		m.device = c[0]
+		m.cstage_beam = c[2]
+		var pl: Dictionary = UiFormPrompt.plan(m, lay.form[0], lay.s, {"glyph_style": "neutral", "control_scheme": "kb-solo" if c[0] == "kbd" else "arena", "strike_style": c[1]})
+		tails.append("%s|%s" % [pl.get("word", ""), pl.get("tail", "")])
+	_ok(str(tails) == str(["FULL CHARGE|Let go to strike", "FULL CHARGE|Let go to fire", "FULL CHARGE|Push again to strike", "FULL CHARGE|Press again to fire"]), "full sign: the words for a blow and a beam, a hold and a second push (%s)" % str(tails))
+	root.size = Vector2i(1280, 720)
+	var hud := UiHud.new()
+	root.add_child(hud)
+	hud.setup(["protagonist", "anti_hero"], ["ONE", "TWO"])
+	await _frames(hud, 3)
+	hud.hub.model(0).ai = false
+	hud.set_device(0, "xbox")
+	var fm: UiFighterModel = hud.hub.model(0)
+	var full_up := func() -> bool: return bool((hud._form_plan[0] as Dictionary).get("full", false))
+	var say := func(kind: String, extra: Dictionary) -> void:
+		var e: Dictionary = {"type": "cue", "actor": 0, "kind": kind}
+		e.merge(extra)
+		hud.consume(e)
+	var charge := func() -> void:
+		hud.hub.patch(0, {"rs_held": true, "form_free": false})
+		say.call("stick_stage", {"k": 2, "n": 2, "source": ""})
+	UiData.set_feature("forms_live", true)
+	charge.call()
+	await _frames(hud, 3)
+	var up: bool = full_up.call()
+	var ends: Array = []
+	hud.hub.patch(0, {"rs_held": false})
+	await _frames(hud, 3)
+	ends.append(not full_up.call())
+	for how in [["windup", {"text": "end", "source": "y", "k": 0}], ["horde_charge", {"text": "spoiled"}], ["stick_release", {"text": "strike"}]]:
+		charge.call()
+		await _frames(hud, 3)
+		var was: bool = full_up.call()
+		say.call(how[0], how[1])
+		await _frames(hud, 3)
+		ends.append(was and not full_up.call() and fm.cstage == 0)
+	_ok(up and not ends.has(false), "full sign: up inside an exchange, and gone when the stick is let go or the charge is lost, spoiled or thrown (%s)" % str(ends))
+	hud.hub.patch(0, {"avail_transform": true, "form_free": true, "rs_held": false})
+	await _frames(hud, 3)
+	var form_first: bool = not (hud._form_plan[0] as Dictionary).is_empty() and not full_up.call()
+	charge.call()
+	hud.hub.patch(0, {"form_free": true})
+	await _frames(hud, 3)
+	var full_over: bool = full_up.call()
+	say.call("stick_release", {"text": "strike"})
+	hud.hub.patch(0, {"rs_held": false})
+	await _frames(hud, 3)
+	_ok(form_first and full_over and not (hud._form_plan[0] as Dictionary).is_empty() and not full_up.call(), "full sign: it takes the slot from TRANSFORM while the stick is full, and TRANSFORM comes back")
+	hud.queue_free()
+	await process_frame
+	for k in ["full_sign", "forms_live"]:
+		UiData.set_feature(k, held.get(k))
+	UiData.set_name_mode(mode_was)   # horde_charge is a Pile-On cue: the frames after it named the mode
+
+
 func _form_prompt_rules() -> void:
 	var cases: Array = [[Vector2(1920, 1080), 1.0], [Vector2(1280, 720), 1.0], [Vector2(1024, 576), 1.0], [Vector2(2400, 1080), 2.6], [Vector2(2532, 1170), 3.0], [Vector2(1560, 720), 2.0], [Vector2(2560, 1600), 2.0], [Vector2(3840, 2160), 1.0],
 		[Vector2(1170, 2532), 3.0], [Vector2(1080, 2340), 2.75], [Vector2(1125, 2436), 3.0], [Vector2(828, 1792), 2.0], [Vector2(750, 1334), 2.0], [Vector2(390, 844), 1.0], [Vector2(360, 640), 1.0]]
@@ -12423,7 +13466,14 @@ func _names_in(lines: Array) -> PackedStringArray:
 ## The roster ids are PROTAGONIST and RIVAL and every name a player sees is looked up from them (fighter_names.json, the id as the
 ## fallback). The words are looked up, so the later rename only changes the keys there. A tracer on UiText.draw collects every drawn line.
 func _display_name_rules() -> void:
-	_ok(UiData.display_name("PROTAGONIST") == "Grist" and UiData.display_name("rival") == "Loupe" and UiData.display_name("EMPRESS") == "Empress Orza" and UiData.display_name("cyborg") == "Bolus" and UiData.display_name("REFERENCE") == "Opponent" and UiData.display_name("NOBODY") == "NOBODY" and UiData.display_name("") == "", "display names: the roster ids (any case) map to Orb's names (RL-211: Grist, Loupe, Empress Orza, Bolus), the reference body is Opponent (RL-408), any other name stays itself")
+	var mode_in: String = UiData.name_mode
+	UiData.set_name_mode("")   # the names of a plain start: a mode's own rows (reference_horde) have their rules elsewhere
+	var wrong: Array = []
+	for want in [["PROTAGONIST", "Grist"], ["rival", "Loupe"], ["EMPRESS", "Empress Orza"], ["cyborg", "Bolus"], ["REFERENCE", "Opponent"], ["NOBODY", "NOBODY"], ["", ""]]:
+		var got: String = UiData.display_name(want[0])
+		if got != want[1]:
+			wrong.append("%s reads %s, not %s" % [want[0], got, want[1]])
+	_ok(wrong.is_empty(), "display names: the roster ids (any case) map to Orb's names (RL-211: Grist, Loupe, Empress Orza, Bolus), the reference body is Opponent (RL-408), any other name stays itself (%s; mode left by the rows before: '%s')" % [str(wrong), mode_in])
 	_ok(UiData.display_text("K.O.  PROTAGONIST WINS") == "K.O.  GRIST WINS" and UiData.display_text("RIVAL POWERS UP  TIER 2") == "LOUPE POWERS UP  TIER 2" and UiData.display_text("EMPRESS TAKES CYBORG") == "EMPRESS ORZA TAKES BOLUS" and UiData.display_text("RIVAL goes to ground") == "Loupe goes to ground" and UiData.display_text("PROTAGONIST! PROTAGONISTS RIVAL's") == "Grist! PROTAGONISTS Loupe's" and UiData.display_text("my rival, protagonist") == "my rival, protagonist" and UiData.display_text("no names here") == "no names here", "display names: names inside a sentence change by whole word and in capitals only (the English word rival and a mixed-case Kai are left alone)")
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
@@ -18074,7 +19124,7 @@ func _menus_a1_rules() -> void:
 	var setup2: Array = UiMenu.rows_page("setup", cfg2, false, false)
 	_ok(setup1.slice(0, 4) == ["p1", "f1", "ai", "f2"] and setup2.slice(0, 4) == ["p1", "f1", "p2", "f2"] and setup1.back() == "back" and setup1[setup1.size() - 2] == "start" and setup1.size() == setup2.size(), "a1 menus: the setup's rows are Player 1, its fighter, the computer's level or Player 2, that fighter, the boxes, Start, Back; the two cases are the same length")
 	var mrows: Array = UiMenu.rows_page("modes", cfg1, false, false)
-	var listed: Array = ids.filter(func(i): return i != "online" or UiModes.online_ready)   # Play online has no row in a copy that cannot
+	var listed: Array = ids.filter(func(i): return (i != "online" or UiModes.online_ready) and (i != "skid_practice" or UiModes.skid_ready))   # Play online and the practice thrower have no row in a copy that cannot
 	_ok(mrows.slice(0, UiModes.modes().size()) == listed.slice(0, UiModes.modes().size()) and mrows.has("quit") == UiPause.quit_listed() and UiMenu.rows_page("modes", cfg1, true, false).has("back"), "a1 menus: the list's rows are the modes from the data, then Back to the match mid-match and Quit")
 	# The HUD: opened as the game opens it, a pad alone.
 	UiPrefs.path = "user://ui_prefs_test_a1.json"
@@ -18702,7 +19752,7 @@ func _dead_flag_rows() -> void:
 		var key: String = c[0]
 		var flag: String = c[1]
 		var kept = UiData._feature_override.get(flag)
-		UiData.set_feature(flag, null)
+		UiData.set_feature(flag, c[2] if flag == "forms_live" else null)   # forms_live has a trial row, so in Orb's state the file itself says on
 		var as_shipped: bool = UiData.feature(flag)
 		var hidden: bool = not _listed(key)
 		UiData.set_feature(flag, c[3])

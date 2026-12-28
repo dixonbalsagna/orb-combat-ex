@@ -54,7 +54,8 @@
         "action": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
         "actions": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } },
         "hud": { "enum": ["minimal", "full"] },
-        "feature": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" }
+        "feature": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" },
+        "pad_acts": { "type": "array", "minItems": 1, "items": { "type": "string", "pattern": "^[a-z][a-z0-9_]*$" } }
       },
       "additionalProperties": false
     }

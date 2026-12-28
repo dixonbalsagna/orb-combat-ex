@@ -298659,6 +298659,67 @@
       }
     },
     {
+      "id": "fight-pair-valid",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "set": {
+            "/schema": "fight.pair/1"
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "fight-pair-key-required-enabled",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "del": [
+            "/enabled"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "fight-pair-gap-wide",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "set": {
+            "/gap": 400
+          }
+        }
+      ],
+      "expect": {
+        "rule": "maximum",
+        "pointer": "/gap"
+      }
+    },
+    {
+      "id": "fight-pair-ticks-zero",
+      "schema": "fight-pair.schema.json",
+      "mutate": [
+        {
+          "file": "data/fight/pair.json",
+          "set": {
+            "/gapTicks": 0
+          }
+        }
+      ],
+      "expect": {
+        "rule": "minimum",
+        "pointer": "/gapTicks"
+      }
+    },
+    {
       "id": "fight-bodyhit-valid",
       "schema": "fight-bodyhit.schema.json",
       "mutate": [
@@ -316343,6 +316404,67 @@
       }
     },
     {
+      "id": "director-thrower-valid",
+      "schema": "director-thrower.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/thrower.json",
+          "set": {
+            "/tier": 2
+          }
+        }
+      ],
+      "expect": null
+    },
+    {
+      "id": "director-thrower-key-required",
+      "schema": "director-thrower.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/thrower.json",
+          "del": [
+            "/pick"
+          ]
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "director-thrower-unknown-key",
+      "schema": "director-thrower.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/thrower.json",
+          "set": {
+            "/extra": 1
+          }
+        }
+      ],
+      "expect": {
+        "rule": "additionalProperties",
+        "pointer": "/extra"
+      }
+    },
+    {
+      "id": "director-thrower-tier-type",
+      "schema": "director-thrower.schema.json",
+      "mutate": [
+        {
+          "file": "data/director/thrower.json",
+          "set": {
+            "/tier": "high"
+          }
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/tier"
+      }
+    },
+    {
       "id": "director-rally-valid",
       "schema": "director-rally.schema.json",
       "mutate": [
@@ -321564,6 +321686,11 @@
         "pointer": "/starts/0/arena/c"
       }
     },
+    {"id": "vfx-vapour-live-valid", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "set": {"/dust/cap": 64}}], "expect": null},
+    {"id": "vfx-vapour-enabled-not-bool", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "set": {"/dust/enabled": 1}}], "expect": {"rule": "type", "pointer": "/dust/enabled"}},
+    {"id": "vfx-vapour-too-many-puffs", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "set": {"/dust/cap": 4000}}], "expect": {"rule": "maximum", "pointer": "/dust/cap"}},
+    {"id": "vfx-vapour-calm-lift-bright", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "set": {"/steam/lift_calm": 0.4}}], "expect": {"rule": "maximum", "pointer": "/steam/lift_calm"}},
+    {"id": "vfx-vapour-no-steam", "schema": "vfx-vapour.schema.json", "mutate": [{"file": "data/vfx/vapour.json", "del": ["/steam"]}], "expect": {"rule": "required", "pointer": ""}},
     {"id": "vfx-plough-live-valid", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "set": {"/burst": 0.3}}], "expect": null},
     {"id": "vfx-plough-enabled-not-bool", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "set": {"/enabled": 1}}], "expect": {"rule": "type", "pointer": "/enabled"}},
     {"id": "vfx-plough-share-over-one", "schema": "vfx-plough.schema.json", "mutate": [{"file": "data/vfx/plough.json", "set": {"/turf_share": 1.5}}], "expect": {"rule": "maximum", "pointer": "/turf_share"}},
@@ -321603,7 +321730,12 @@
     {"id": "combat-buttons-glance-long", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/glance/0/in/duel/0/text": "Quick blow. Quick blow. Quick blow. Quick blow. Quick blow. Quick blow. Quick blow. "}}], "expect": {"rule": "maxLength", "pointer": "/glance/0/in/duel/0/text"}},
     {"id": "combat-buttons-glance-no-toggle-words", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/glance/6/in/duel/0/text": "Hold to guard."}}], "expect": {"rule": "xref:buttons-toggle", "pointer": "/glance/6/in/duel/0"}},
     {"id": "combat-buttons-toggle-once", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/rows/1/in/duel/0/toggle_once": true}}], "expect": {"rule": "xref:buttons-toggle", "pointer": "/rows/1/in/duel/0/toggle_once"}},
-    {"id": "combat-buttons-not-toggled", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/rows/1/in/duel/0/not_toggled": ["guard"]}}], "expect": {"rule": "xref:buttons-toggle", "pointer": "/rows/1/in/duel/0/not_toggled"}}
+    {"id": "combat-buttons-not-toggled", "schema": "combat-buttons.schema.json", "mutate": [{"file": "data/combat/buttons.json", "set": {"/rows/1/in/duel/0/not_toggled": ["guard"]}}], "expect": {"rule": "xref:buttons-toggle", "pointer": "/rows/1/in/duel/0/not_toggled"}},
+    {"id": "fight-skid-valid", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/schema": "fight.skid/1"}}], "expect": null},
+    {"id": "fight-skid-no-switch", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "del": ["/enabled"]}], "expect": {"rule": "required", "pointer": ""}},
+    {"id": "fight-skid-grip-under-one", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/dig/grip": 0.5}}], "expect": {"rule": "minimum", "pointer": "/ways/dig/grip"}},
+    {"id": "fight-skid-stop-of-nothing", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/getUp/stopTicks": 0}}], "expect": {"rule": "minimum", "pointer": "/ways/getUp/stopTicks"}},
+    {"id": "fight-skid-stray-key", "schema": "fight-skid.schema.json", "mutate": [{"file": "data/fight/skid.json", "set": {"/ways/dig/stray": 1}}], "expect": {"rule": "additionalProperties", "pointer": "/ways/dig/stray"}}
   ],
   "text": [
     {

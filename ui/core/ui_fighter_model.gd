@@ -56,6 +56,9 @@ var charge: float = 60.0           # 0..100
 var sig_cost: float = 45.0
 var charging: bool = false
 var flung: bool = false            # thrown, or sliding after it (the sim's "launched"): the prompt row gives way to the body
+var skid: String = ""              # in a skid whose ways out are open: "open" (LT would dig), "dig" (it is digging), else "" (the list then reads that one row)
+var practice: bool = false         # the player in Combat's practice thrower: only LT works, so the list is that one row
+var frozen: bool = false             # a hit's freeze holds the fight (the sim's own stop): the plates do not change sides in it
 var floored: bool = false          # down, dropped or juggled: with flung, the states in which the body lies out wide (the control list keeps further off)
 var ego_name: String = "respect"
 var ego: float = 0.0               # 0..100
@@ -97,6 +100,8 @@ var cstage: int = 0                    # the stick charge's stage now (Encounter
 var cstage_of: int = 0                  # how many stages this charge has (the cue's n)
 var cstage_capped: bool = false         # it stopped rising at what the energy pays (the cue's source `capped`)
 var cstage_t: float = 0.0
+var cstage_beam: bool = false          # the charge began with Energy held: a beam, not a blow (full_sign's words)
+var rs_held: bool = false              # the right stick is held, as the sim reads it this tick (full_sign: no chip once it is let go)
 var charge_on: bool = false
 var launcher_known: bool = false       # the director says whether this fighter's launcher is ready or resting (patch keys launcher_ready and launcher_rest_left): the plate's LAUNCH or RESTING mark
 var launcher_ready: bool = false
@@ -119,6 +124,7 @@ var gauge_full: bool = false           # the rival's run of unanswered blows is 
 var launcher_open: bool = false        # this fighter may launch the staggered rival now (the `launcher_open` cue): B's glyph is lit
 var parry_clean: float = 0.0        # retired (timing presses are gone): always 0
 var you_label: String = ""           # YOU (or P1 and P2) for a human fighter, "" for an AI: set by the HUD, shown on the plate
+var no_tag: bool = false             # no tag at all: a friend who left a Pile-On, whose place nobody takes
 var net_tag: String = ""             # a network match's tag instead (YOU, FRIEND, or CPU once the friend has gone); "" everywhere else
 var weight: String = "light"         # the sticky attack weight, "light" or "heavy" (Game Design R9); the plate and the stance ring show it
 var weight_fallback_t: float = 99.0  # seconds since a heavy fell back to light for lack of Charge (a mark shows for 1.5 s)
@@ -198,6 +204,8 @@ func reset_wounds() -> void:
 	cstage_of = 0
 	cstage_capped = false
 	cstage_t = 0.0
+	cstage_beam = false
+	rs_held = false
 	blow_kind = ""
 	blow_t = 99.0
 	open_left = 0.0
@@ -293,7 +301,7 @@ func advance(dt: float, sim_dt: float = -1.0) -> void:
 	if charge_on and charge_t > maxf(charge_dur * 2.0, 1.5):
 		charge_on = false   # an end cue that never came: the ring does not stay up
 	if cstage > 0:
-		cstage_t += sdt
+		cstage_t = 0.0 if rs_held else cstage_t + sdt   # a held stick's stage is never stale
 		if cstage_t > STAGE_STALE:
 			cstage = 0   # a release or refusal cue that never came: the digit does not stay up
 			cstage_of = 0

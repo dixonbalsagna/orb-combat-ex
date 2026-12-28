@@ -1,0 +1,71 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/fight-pair",
+  "title": "fight-pair (schema \"fight.pair/1\")",
+  "description": "data/fight/pair.json: two bodies held together, the grab's pair (docs/architecture/pair.md; sim/core/pair.gd; numbers from docs/design/the-open-hand.md section 2). Policy: closed; a key starting with _ is a comment.",
+  "type": "object",
+  "required": [
+    "schema",
+    "enabled",
+    "gap",
+    "gapTicks",
+    "lift",
+    "push",
+    "drive",
+    "dash",
+    "struck",
+    "mostPerTick"
+  ],
+  "properties": {
+    "schema": {
+      "const": "fight.pair/1"
+    },
+    "enabled": {
+      "type": "boolean"
+    },
+    "gap": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 150
+    },
+    "gapTicks": {
+      "type": "integer",
+      "minimum": 1,
+      "maximum": 60
+    },
+    "lift": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 150
+    },
+    "push": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 500
+    },
+    "drive": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 5000
+    },
+    "dash": {
+      "type": "number",
+      "minimum": 0,
+      "maximum": 5000
+    },
+    "struck": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 5000
+    },
+    "mostPerTick": {
+      "type": "number",
+      "minimum": 1,
+      "maximum": 300
+    }
+  },
+  "patternProperties": {
+    "^_": {}
+  },
+  "additionalProperties": false
+}

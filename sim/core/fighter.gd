@@ -1085,6 +1085,8 @@ static func flightSpeed(S: SimState, f, dash: bool, held: float = NAN) -> float:
 			sp *= 1.0 + (SimConst.TRAV_FREE - 1.0) * ramp
 		if S.fleeOn:
 			sp *= SimFlee.flightMul(f)   # the flee rules (F1): winded, flat-out flight is slower
+		elif S.staminaOn and f.stm != null and f.stm.winded:
+			sp *= SimFlee.windedFlight   # the skid's stamina (the-skid.md section 7): out of breath, the same
 	if f.y < WorldWater.seaTop(S, f.x) and not WorldFill.floorOn():   # in the sea or a deep lake: below its surface (with the floor on a fighter under his own control is never below it: rulings 2026-10-30 row 2)
 		sp *= 0.55
 	return sp
@@ -1117,12 +1119,16 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 			f.meetB = -1   # the projectile meeting: out of flight, no face held
 			f.meetFace = 0
 	var i: SimIntent = f.input
-	if f.turnDir != 0 and (f.turnV < 0.0 or f.state != "free" or f.rush != null or i.charge or f.stunTicks > 0):
+	if f.turnDir != 0 and (f.pr != null or f.turnV < 0.0 or f.state != "free" or f.rush != null or i.charge or f.stunTicks > 0):
 		wallTurnDrop(f)   # a hit, a lock, a launch, a rush, a charge or a stun ends a climb up a wall
 	if S.brakeOn:
 		SimBrake.tick(S, f, dt)   # the air brake: a sent fighter who holds it slows, and has control back under a third of the send's speed
+	if S.skidOn and f.skd != null:
+		SimSkid.tick(S, f, dt)   # the skid's ways out: LT digs him in; letting go gets him up, or takes his feet
 	if S.fleeOn:
 		SimFlee.tick(S, f, dt)   # the flee rules: opening the gap, the turned back, the wind's spend and rest
+	elif S.staminaOn and f.stm != null:
+		SimFlee.meterTick(S, f, dt)   # the skid's stamina meter: rest and out of breath, none of the flee rules
 	f.power = SimMathx.jmin(100.0, f.power + f.ld.fill * dt)
 	var nt: float = tierByPower(f)
 	var steps: bool = SimForms.has(S, f)   # forms: his own steps (sim/core/forms.gd) in place of the ladder's thresholds
@@ -1185,11 +1191,15 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 		spin(S, f, dt, SPIN_FREE)
 
 	if S.kickOn:
-		SimKick.note(S, f, f.rush == null and f.state == "free" and not i.charge)
+		SimKick.note(S, f, f.rush == null and f.state == "free" and f.pr == null and not i.charge)
 	if S.slipOn:
-		SimPower.slipNote(f, f.rush == null and f.state == "free" and not i.charge)
+		SimPower.slipNote(f, f.rush == null and f.state == "free" and f.pr == null and not i.charge)
 	if f.rush != null:
 		stepRush(S, f, dt)
+	elif f.pr != null and f.state == "free":
+		pass   # held or holding: the pair places him, after everybody has moved (sim/core/pair.gd)
+	elif f.state == "free" and S.takeOffOn and f.skd != null and f.skd.flyT > 0:
+		SimSkid.fly(S, f, o, dt, x0, y0, z0)   # the take-off's climb, in place of the stick's flight
 	elif f.state == "free":
 		var dxo: float = SimWrap.sdx(f.x, o.x)
 		if absf(dxo) > 20.0:
@@ -1297,7 +1307,7 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 			f.vzX *= keep
 		f.x = SimWrap.wrap(f.x + f.vx * dt)
 		f.y = SimMathx.jmax(floorFor(S, f, f.x, f.z, y0, x0, z0), f.y + f.vy * dt)
-	if not S.depthOn and S.wallsOn and not rushed and f.state != "launched" and f.state != "down" and f.state != "juggled":   # (a juggled body meets buildings by the juggle's own contact: SimJuggle._walls)
+	if not S.depthOn and S.wallsOn and not rushed and f.pr == null and f.state != "launched" and f.state != "down" and f.state != "juggled":   # (a juggled body meets buildings by the juggle's own contact: SimJuggle._walls)
 		if contactLine(S, f, x0, y0):   # the walls (ADR 0015): with depth off, the contact at the line's own depth; where it moved him, the floor there
 			var gl: float = floorFor(S, f, f.x, f.z, y0, x0, z0)
 			if f.y < gl:
@@ -1316,3 +1326,5 @@ static func stepFighter(S: SimState, f, dt: float) -> void:
 				f.y = gz
 	if S.game.ko == null:
 		SimHiding.updateHidden(S, f, dt)
+	if S.skidOn and f.skd != null:
+		SimSkid.show(S, f)   # the skid's `open`: whether a let-go would get them up, as things stand after the tick

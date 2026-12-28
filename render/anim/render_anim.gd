@@ -41,6 +41,11 @@ static var chain_poses: bool = true          # RG4: World's interior contacts an
 static var wall_body: bool = true            # the body at a building: the curl, the slap, held in the wall and prying loose, the fold going through (data/anim/wall_body.json); inert without the projectile meeting (S.meetOn); --no-wall-body is the before
 static var tumble_brace: bool = false       # OFF: a skid that slows into a tumble braces too (no `land` event is sent there; the body reads f.tumbleT); --tumble-brace turns it on
 static var slide_proud: bool = false        # OFF: the proud fighter performs his slide, beat by beat by the speed he has left (data/anim/slide.json); --slide-proud turns it on
+static var slide_untouched: bool = false    # OFF: a skid nobody answers: no try and no fall, the ground jolts the shoulders, hips and boots, and a hop stays low; --slide-untouched turns it on (slide_proud has to be on)
+static var slide_tumble: bool = false       # OFF: a skid that goes over partway is turned over once (--slide-tumble; slide_proud has to be on)
+static var slide_takeoff: bool = false      # OFF: a take-off from a skid: the kick-off and the leaning rise (--slide-takeoff; slide_proud has to be on)
+static var slide_rungs: bool = false        # OFF: a skid's "can take off" and "too tired" states, and the hard breath when stamina is paid (--slide-rungs; slide_ladder has to be on)
+static var slide_ladder: bool = false       # OFF: in a match with the skid's ways out (f.skd), the postures follow its open, close, fall and get-up; --slide-ladder turns it on (slide_proud has to be on)
 static var grip_layer: bool = true            # the clinch's grip layer (docs/animation/clinch-sizing.md slice C2): the sim's hold read mixes the clinch poses in and puts each gripping hand on its region of the partner; inert without a read; --no-grip-layer is the before
 static var recoil_flips: bool = true          # recoil exits and ricochets (docs/combat/choreography-feel.md): Encounter's cue `recoil` turns the struck body over in an arc (back flip, handspring, back tuck, skip, ricochet); inert without the cue; --no-recoil-flips is the before
 static var stick_pre: bool = true             # the right stick's strike drawn before the request starts (Controls' hub.strike_pre(slot), published only with switches.quickRead): the host fills `strike_pre`; --no-stick-pre is the before
@@ -130,6 +135,11 @@ static func slide_switches(d: Dictionary) -> void:
 	var a: PackedStringArray = OS.get_cmdline_user_args()
 	slide_proud = slide_proud or a.has("--slide-proud") or (bool(d.get("enabled", false)) and not a.has("--no-slide-proud"))
 	tumble_brace = tumble_brace or a.has("--tumble-brace") or (bool(d.get("tumbleBrace", false)) and not a.has("--no-tumble-brace"))
+	slide_untouched = slide_untouched or a.has("--slide-untouched") or (bool(d.get("untouched", false)) and not a.has("--no-slide-untouched"))
+	slide_ladder = slide_ladder or a.has("--slide-ladder") or (bool(d.get("ladder", false)) and not a.has("--no-slide-ladder"))
+	slide_tumble = slide_tumble or a.has("--slide-tumble") or (bool(d.get("tumble", false)) and not a.has("--no-slide-tumble"))
+	slide_takeoff = slide_takeoff or a.has("--slide-takeoff") or (bool(d.get("takeoff", false)) and not a.has("--no-slide-takeoff"))
+	slide_rungs = slide_rungs or a.has("--slide-rungs") or (bool(d.get("rungs", false)) and not a.has("--no-slide-rungs"))
 
 
 ## Whether an overhaul layer runs: the master switch (--noragdoll), the quality level and the tools' own switches.
@@ -198,6 +208,10 @@ static func _read_args() -> void:
 			tumble_brace = true
 		elif a == "--slide-proud":
 			slide_proud = true
+		elif a == "--slide-untouched":
+			slide_untouched = true
+		elif a == "--slide-ladder":
+			slide_ladder = true
 		elif a == "--no-grip-layer":
 			grip_layer = false
 		elif a == "--no-recoil-flips":
@@ -590,6 +604,11 @@ static func consume(S: SimState, events: Array) -> void:
 				var lg: int = int(_ev(e, "actor", -1))
 				if lg >= 0 and lg < S.fighters.size():
 					fighter(S, S.fighters[lg]).on_lodge(float(_ev(e, "hold", 0.6)), S.T)
+			"skid":
+				# the skid's ways out (docs/sim/pending/skid-ways/CONTRACT.md): the postures read f.skd; only a let-go that does nothing needs its event
+				var sa: int = int(_ev(e, "actor", -1))
+				if String(_ev(e, "text", "")) == "let_go" and not (String(_ev(e, "kind", "")) in ["up", "fall", "tumble", "takeoff"]) and sa >= 0 and sa < S.fighters.size():
+					fighter(S, S.fighters[sa]).on_let_go_nothing(int(e.tick))
 			"air_brake":
 				# the sim's brake in the air (text start or end, kind the reason, amount the speed at the start)
 				var ba: int = int(_ev(e, "actor", -1))

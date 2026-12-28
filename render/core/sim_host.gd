@@ -592,6 +592,8 @@ func tick(vw: float, vh: float) -> void:
 		if S.fighters[k].ai == null:
 			if SimInputData.right_stick_on():
 				hub.set_struggle(k, SimDir.inStruggle(S, S.fighters[k]), DirBeam.pushModeOf(S, S.fighters[k]) == "stick")   # a beam clash or a finisher's contest: the stick does nothing there (Controls' K3), unless his push mode is the stick (struggle.pushMode; DirBeam.pushModeOf is "face" with it off): then it is read as the push
+			hub.set_send(k, SimSkid.sendOf(S.fighters[k]))   # the skid: a let-go counts only for a press made in this send (docs/controls/brake-let-go.md)
+			hub.set_sent(k, S.fighters[k].state == "launched")   # the air brake (docs/controls/brake-held.md): the layout puts the brake's button on the brake's bit while its fighter is thrown; reads sim state, the recorded intent carries the result
 			inputs[k] = hub.intent(k)
 	for k in range(2):
 		if film_in[k] != null:

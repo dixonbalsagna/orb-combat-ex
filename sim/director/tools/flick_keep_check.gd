@@ -34,6 +34,7 @@ func _init() -> void:
 	_answered()
 	_ownExchange(false)
 	_ownExchange(true)
+	_signatureKeeps()
 	sc.pendFollow.enabled = pf0
 	sc.flickKeep.enabled = keep0
 	DirStick.setForce(-1)
@@ -256,3 +257,31 @@ func _firstMoveOnce() -> void:
 	print("      off, the rival's first move: %s" % str(said))
 	_expect(said == ["stick_refused/not_yours"], "a stick press the first move refuses is told once: stick_refused not_yours, and no press_ack refused")
 	SimCore.dispose(S)
+
+
+## press.padAnswers: a flick on its way in when the rival's signature starts is kept and goes on his first free tick, as with
+## the row off. It is never "Hit" (DirBands.drop leaves "his signature" alone).
+func _signatureKeeps() -> void:
+	DirBlast.setPadForce(1)
+	var S := _fresh(450.0)
+	var A = S.fighters[0]
+	var D = S.fighters[1]
+	DirStick._go(S, A, DirStick.TOWARD, 0)
+	_said(S)
+	var flying: bool = DirBands.pending(A) and DirStick._g(A, DirStick.ST_PEND) != 0
+	DirExchange.ownBeam = true
+	DirExchange._start(S, D, "sig")
+	DirExchange.ownBeam = false
+	var began: bool = S.dirS.ex != null and S.dirS.ex.A == D
+	var said: Array = _said(S)
+	DirStick._followed(S, A, DirBrawl._now(S))
+	said.append_array(_said(S))
+	var kept: bool = DirStick._g(A, DirStick.ST_BUF) != 0
+	S.dirS.ex = null
+	A.state = "free"
+	D.state = "free"
+	said.append_array(_wait(S, A, 1))
+	print("      on, the rival's signature: flying %s, began %s, said %s, kept %s, went %s" % [str(flying), str(began), str(said), str(kept), str(_went(S, A))])
+	_expect(flying and began and said.is_empty() and kept and _went(S, A), "on: a flick on its way in when the rival's signature starts is kept, and goes when he's free")
+	SimCore.dispose(S)
+	DirBlast.setPadForce(-1)

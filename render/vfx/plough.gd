@@ -49,6 +49,10 @@ const DEFAULTS: Dictionary = {
 	"cover_over": 0.5,                   # over this share of the touch's speed, debris may cover the sliding body (Orb, 22 December)
 	"cover_ticks": 15,                   # at most this long at a time
 	"clear_ticks": 30,                   # and then this long without
+	# Earth jetting back from the hands of a fighter digging in (a skid with LT down): per_s is pieces a second from each hand by tier;
+	# back_bh is how far behind the body a piece comes down, so a stream keeps its shape at any speed; the two streams run apart_bh apart
+	# in depth; light lifts their tone off the trench's; near_ground is how close a hand is
+	"hands": {"enabled": false, "per_s": [70, 85, 100, 115], "size_bh": [0.11, 0.21], "back_bh": [2.1, 2.7], "up_bh": [0.68, 0.76], "air_s": [0.22, 0.27], "spread_bh": 0.03, "apart_bh": 0.35, "near_low": 0.22, "near_short": 0.55, "light": 0.3, "linger_ticks": 4, "near_ground": 8},
 }
 const AHEAD := 0
 const SIDE := 1
@@ -78,6 +82,7 @@ class Piece:
 	var on_line: bool = false        # it comes down where the body has yet to go: the body takes it up again
 	var soft: PackedColorArray       # its side and top as drawn under Reduce flashing, worked out once by the view
 	var stone: bool = false           # a chip of rock or road: it is calmed further (keep_rock)
+	var jet: bool = false            # from a digging hand: short-lived, it shrinks away once down
 	var slot: int
 
 
@@ -124,6 +129,10 @@ var _idle: Array = [0, 0, 0, 0]                    # ticks neither launched nor 
 var tick: int = 0
 var made: int = 0                    # the tests
 var puffs: int = 0
+var jets_made: int = 0
+var _jet_acc: Dictionary = {}        # slot * 2 + hand -> the part of a piece owed
+var own_fight: bool = true           # the hub's: false for another fight's, whose poses Animation holds apart
+var hands_over: Callable = Callable()      # the tests: a body's hands on the ground, [[x, z], ...]
 var field = null                     # the planet's ground (set by the view), for a piece's biome
 var look_over: String = ""           # the tests: a ground class
 var seed_: int = 0
@@ -159,6 +168,8 @@ func reset(seed: int) -> void:
 	tick = 0
 	made = 0
 	puffs = 0
+	jets_made = 0
+	_jet_acc = {}
 	pin = VfxPin.new()
 
 
@@ -230,8 +241,10 @@ func step(S: SimState, debris = null) -> void:
 		while run.acc >= 1.0:
 			run.acc -= 1.0
 			_throw(S, f, i, tier, u)
-		if debris != null and tick % int(c["dust_every"][tier - 1]) == 0:
+		if debris != null and not VfxVapour.dust_on() and tick % int(c["dust_every"][tier - 1]) == 0:      # with the dust trail on (vapour.gd) the plough's own puffs stand aside
 			_trail(S, f, run, tier, u, debris)
+		if bool(c["hands"]["enabled"]) and digging(f):
+			_jets(S, f, i, tier, run.dir)
 	_drop_taken(S)
 
 
@@ -484,6 +497,8 @@ func _lying(run: Run, h: Heap) -> Piece:
 func _drop_taken(S: SimState) -> void:
 	var keep: Array = []
 	for p: Piece in pieces:
+		if p.jet and float(tick - p.born) / 60.0 >= p.air + float(cfg()["hands"]["linger_ticks"]) / 60.0:
+			continue
 		if p.on_line and float(tick - p.born) / 60.0 >= p.air:
 			var f = S.fighters[p.slot]
 			var run: Run = runs[p.slot]
@@ -491,6 +506,69 @@ func _drop_taken(S: SimState) -> void:
 				continue
 		keep.append(p)
 	pieces = keep
+
+
+## Is this body digging its hands in (the skid's LT, Simulation's state; a match with no skid ways has none)?
+static func digging(f) -> bool:
+	var k = f.get("skd")
+	return k != null and k.dig and f.slide > 0.0
+
+
+## Where a digging body's hands are on the ground, as Animation draws them (docs/animation/pending/skid-dig-read): x and depth of each
+## hand near enough the ground. A broken arm is not placed, so it gives none.
+func hands(S: SimState, f) -> Array:
+	if hands_over.is_valid():
+		return hands_over.call(S, f)
+	if not own_fight:
+		return []
+	var a = RenderAnim.fighter(S, f)
+	var m: float = 1.0 if a.vface >= 0.0 else -1.0
+	var near: float = float(cfg()["hands"]["near_ground"])
+	var out: Array = []
+	for n: String in ["hand_r", "hand_l"]:
+		var p: Vector3 = a.socket(n)
+		var v: Vector2 = Vector2(m * p.x, p.y - FighterView.PIVOT_Y).rotated(-float(f.rot)) + Vector2(0.0, FighterView.PIVOT_Y)
+		var x: float = SimWrap.wrap(f.x + v.x)
+		if f.y + v.y - WorldTerrain.groundY(S, x, f.z) <= near:
+			out.append([x, f.z + clampf(p.z, -30.0, 30.0)])
+	return out
+
+
+## Two jets of earth from the hands, back along the slide and low. They come out of the plough's own pool and never push anything out of it.
+func _jets(S: SimState, f, slot: int, tier: int, dir: float) -> void:
+	var g: Array = _ground_kind(S, f)
+	if g[2] == "":
+		return
+	var at: Array = hands(S, f)
+	for h in range(at.size()):
+		var key: int = slot * 2 + h
+		var owed: float = float(_jet_acc.get(key, 0.0)) + float(cfg()["hands"]["per_s"][tier - 1]) / 60.0
+		while owed >= 1.0:
+			owed -= 1.0
+			_jet(f, slot, tier, dir, g, at[h], 1.0 if h == 0 else -1.0)
+		_jet_acc[key] = owed
+
+
+func _jet(f, slot: int, tier: int, dir: float, g: Array, hand: Array, side: float) -> void:
+	var c: Dictionary = cfg()["hands"]
+	var bh: float = VfxSkidSteps.BH
+	jets_made += 1
+	var rng := SimRng.new(SimRng.deriveSeed(seed_ + 70001 + jets_made * 7919 + slot * 131071 + tick, "vfx.plough"))
+	var p := _new(slot)
+	p.jet = true
+	p.size = bh * rng.range_(float(c["size_bh"][0]), float(c["size_bh"][1])) * (0.85 + 0.1 * float(tier))
+	p.up = bh * rng.range_(float(c["up_bh"][0]), float(c["up_bh"][1])) * (float(c["near_low"]) if side > 0.0 else 1.0)      # one skims, one arcs: two streams to the eye
+	p.air = rng.range_(float(c["air_s"][0]), float(c["air_s"][1]))
+	p.x0 = SimWrap.wrap(float(hand[0]) - dir * f.slide / 60.0 * rng.range_(0.0, 1.0))      # all along what the hand swept this tick
+	p.x1 = SimWrap.wrap(p.x0 + dir * (f.slide * p.air - bh * rng.range_(float(c["back_bh"][0]), float(c["back_bh"][1])) * (float(c["near_short"]) if side > 0.0 else 1.0)))      # it falls back from a body that goes on
+	p.z0 = float(hand[1]) + rng.range_(-4.0, 4.0)
+	p.z1 = p.z0 + bh * (side * float(c["apart_bh"]) + rng.range_(-float(c["spread_bh"]), float(c["spread_bh"])))      # the two streams part as they go
+	p.rot = rng.range_(-0.7, 0.7)
+	p.spin = (1.0 if rng.range_(0.0, 1.0) < 0.5 else -1.0) * TAU / maxf(p.air, 0.05)
+	var cols: Array = _vary(rng, colours(rng, g[2], g[1], false, 0.0))
+	p.top = (cols[0] as Color).lerp(Color("#fff4dc"), float(c["light"]))      # fresh and light, to stand off the trench and the lumps
+	p.side = (cols[1] as Color).lerp(Color("#fff4dc"), float(c["light"]) * 0.6)
+	_add(p)
 
 
 ## The pile's height a share of the way along the slide: the touch's, growing to the heap's.

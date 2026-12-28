@@ -34,6 +34,12 @@
     "most": 1125
   },
   "_slide": "one with toughness left starts at the speed it's given, up to most (15 bh a second), and stops over ticks: 0.7 to 2 bh",
+  "offFeet": {
+    "from": 900,
+    "lieTicks": 30,
+    "mostTicks": 240
+  },
+  "_offFeet": "given 12 bh a second or more, one with toughness left flies at that speed, lies where it lands for lieTicks, gets up and goes back to its place; it can be hit all the while (sim/director/off_feet.gd). A grab's release uses the same. mostTicks: a fall that hasn't landed by then ends",
   "airCap": 2500,
   "_airCap": "a beaten body in the air is given its speed on top of its own, up to this",
   "skid": {

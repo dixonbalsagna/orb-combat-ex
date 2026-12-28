@@ -117,6 +117,8 @@ class Body:
 	var rics: int = 0             # Simulation's ricochets in this send's row so far (SimRicochet.inRow): a glance's cap
 	var sized: bool = false       # the send carries its own trench size (trench.json sized): it slides to a stop, no roll and no bounce
 	var swallow: bool = false     # biomes W6: the launch is a MARSH SWALLOW (its first landing is a slam that embeds; the runtime's only)
+	var grip: float = 1.0         # the ground's friction on him, as a multiple: LT digging (sim/core/skid.gd); 1 with no dig
+	var stopT: int = 0            # ticks left of a get-up's even stop (sim/core/skid.gd); 0: not getting up
 
 
 # ===================================================================== data
@@ -414,7 +416,7 @@ static func surfaceAt(S: SimState, x: float) -> String:
 ## Ruling 12's hand-over (one tick of a skid or tumble, after the step): when a skid begins its reference run is made once and ctrlT is the journey tick control returns at; at that tick the journey ends here if
 ## the body still has speed to skate. A tumble has no reference stop to hand over at.
 static func _skateCheck(S: SimState, f, b: Body) -> void:
-	if b.done:
+	if b.done or b.stopT > 0 or b.grip != 1.0:   # (a dig or a get-up is the fighter's own way out: the hand-over waits)
 		return
 	if int(f.ctrlT) == -1:
 		if b.mode == SKID and b.vN > 0.0:
@@ -1030,20 +1032,35 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	var sl: float = (WorldTerrain.groundY(S, b.x + dir * SimConst.COL, b.z) - b.y) / SimConst.COL
 	if plowing:
 		sl = (_lineY(S, b, SimWrap.wrap(b.x + dir * SimConst.COL), SimConst.COL, kind, vN) - b.y) / SimConst.COL
-	var a: float = WorldSlide.MU * _brake(S, b.x) + WorldSlide.KV * vN + WorldSlide.GRAV * sl
-	if b.mode == TUMBLE:
+	var fric: float = WorldSlide.MU * _brake(S, b.x) + WorldSlide.KV * vN
+	if b.grip != 1.0:   # LT digging (sim/core/skid.gd): the ground's friction, not the slope's pull
+		fric *= b.grip
+	var a: float = fric + WorldSlide.GRAV * sl
+	if b.mode == TUMBLE or (b.grip != 1.0 and vN < K_SK2TU):   # (a dig starts no roll, but multiplies what the ground would do: under a roll's speed, the roll's braking)
 		a *= K_TUMBRAKE
 	var vN2: float = maxf(0.0, vN - a * dt)
 	if K_GAINCAP > 0.0:
 		vN2 = minf(vN2, K_GAINCAP * b.v0)
+	var standing: bool = b.stopT > 0   # a get-up (sim/core/skid.gd): his speed falls evenly to nothing, boots on the ground
+	if standing:
+		if b.mode == TUMBLE:   # boots in: the roll is over (the runtime tells it: "stood")
+			ev.append({"k": "stood", "ticks": b.tumbleT})
+			b.mode = SKID
+			b.tumbleT = -1
+			b.spin = 0.0
+		vN2 = vN * float(b.stopT - 1) / float(b.stopT)
+		b.stopT -= 1
 	var dx: float = dir * (vN + vN2) * 0.5 * tv * dt
 	var x2: float = SimWrap.wrap(b.x + dx)
 	var y2: float = _lineY(S, b, x2, absf(dx), kind, vN) if plowing else WorldTerrain.groundY(S, x2, b.z)
 	var run: float = maxf(absf(dx), 1.0e-6)
 	var rise: float = (y2 - b.y) / run
 	# ground that rises like a wall stops him with a stop-impact
-	if rise > K_WALL and vN2 > K_STOP:
+	if rise > K_WALL and vN2 > K_STOP and not (standing and y2 - b.y <= SimDepth.BH and WorldTerrain.groundY(S, SimWrap.wrap(x2 + dir * SimDepth.BH), b.z) - b.y <= SimDepth.BH):   # (a get-up's boots step over a bump, his own furrow's end among them; ground still climbing a body height further on is a wall)
 		b.done = true
+		if standing and vN2 < K_WALLHALT:
+			b.end = "up"   # (getting up against a slow wall: he's up)
+			return
 		if vN2 < K_WALLHALT and not b.feet:
 			b.end = "stop"   # a slow skid against a wall just halts: no stop-impact
 			return
@@ -1061,7 +1078,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	var yb: float = b.y + (vyT - 1000.0 * dt) * dt
 	# past the journey's caps (8 contacts or 4 s) he tumbles to a stop: no more leaving the ground
 	var capNow: bool = b.contacts >= _maxC(S) or b.t >= K_MAXT
-	if not capNow and not plowing and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
+	if (not standing or b.y - y2 > SimDepth.BH) and not capNow and not plowing and vN2 > 0.0 and yb - WorldTerrain.groundY(S, xa, b.z) > K_CLEAR and not _staysDown(S, b, dt, vN2, vyT):
 		var cause: String = "crest"   # natural ground: a hill's or ridge's crest
 		if S.rubble[int(floor(SimWrap.wrap(b.x) / SimConst.COL)) % SimConst.NC] > 0.0 or _recordRubble(S, b.x) > 0.0:
 			cause = "heap"
@@ -1070,6 +1087,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 		elif -rise > 1.0:
 			cause = "cliff"
 		b.mode = AIR
+		b.stopT = 0   # a get-up ends if the ground is taken from under them
 		b.vx = dir * vN2 * tv
 		b.vy = vyT
 		b.vN = 0.0
@@ -1078,7 +1096,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 		b.vLost = maxf(0.0, vN - vN2)
 		ev.append({"k": "left_ground", "cause": cause, "x": b.x, "y": b.y, "vx": b.vx, "vy": b.vy, "speed": SimDetMath.hypot(vN2, vyT), "slope": sprev})
 		return
-	b.vLost = maxf(0.0, vN - vN2)
+	b.vLost = maxf(0.0, vN - (maxf(vN2, K_STOP) if standing else vN2))   # the wear; a get-up pays what a slide to its stop would: the last K_STOP is never paid
 	b.dxStep = dx
 	b.x = x2
 	b.y = y2
@@ -1086,10 +1104,20 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	b.vx = dir * vN2 * tv
 	b.vy = 0.0
 	b.slideD += absf(dx)
-	if b.mode == SKID and vN2 < K_SK2TU and not b.sized:
+	if standing:
+		if b.stopT == 0:
+			b.done = true
+			b.end = "up"
+		return
+	if b.mode == SKID and vN2 < K_SK2TU and b.grip == 1.0 and not b.sized:   # (a digging body never rolls)
 		b.mode = TUMBLE
 		b.tumbleT = 0
 		b.spin = _spinFor(b, dir * vN2)
+	elif b.mode == TUMBLE and b.grip != 1.0 and vN2 < K_SK2TU and not b.capped:   # LT dug in under a roll's speed: not shown rolling (Game Design), the roll's braking kept
+		ev.append({"k": "stood", "ticks": b.tumbleT})
+		b.mode = SKID
+		b.tumbleT = -1
+		b.spin = 0.0
 	var mayEnd: bool = vN2 < K_ENDBELOW or b.t >= K_MAXT + K_HOLDT
 	if b.mode == TUMBLE:
 		b.tumbleT += 1
@@ -1099,7 +1127,7 @@ static func stepContact(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	if vN2 <= K_STOP and not b.done:
 		b.done = true
 		b.end = "stop"
-	if not b.done and capNow and not b.capped and mayEnd:
+	if not b.done and capNow and not b.capped and mayEnd and (b.grip == 1.0 or b.t >= K_MAXT + K_HOLDT):   # (a dig takes the caps' tail only past both: a long slope could hold it for ever)
 		b.capped = true
 		b.mode = TUMBLE
 		b.tumbleT = maxi(maxi(b.tumbleT, 0), K_TUMT - K_TAILT)
@@ -1168,7 +1196,7 @@ static func journey(S: SimState, b: Body) -> Dictionary:
 			area.append({"x": b.x, "power": b.vN})
 	if b.mode == TUMBLE:
 		tumbled = true
-	return {"contacts": contacts, "end": {"x": b.x, "y": b.y, "t": float(b.t) * dt, "kind": b.end}, "n": b.contacts, "lips": b.lips,
+	return {"contacts": contacts, "end": {"x": b.x, "y": b.y, "t": float(b.t) * dt, "kind": "stop" if b.end == "up" else b.end}, "n": b.contacts, "lips": b.lips,
 		"bounces": int(b.bounces), "tumble": tumbled, "dist": absf(SimWrap.sdx(x0, b.x)), "area": area, "ticks": ticks}
 
 
@@ -1268,6 +1296,8 @@ static func toBody(S: SimState, f) -> Body:
 	b.lips = f.jLips
 	b.rics = SimRicochet.inRow(f)
 	b.swallow = String(_hk.get("kind", "")) == "MARSH SWALLOW"
+	b.grip = SimSkid.grip(f)
+	b.stopT = f.skd.stopT if f.skd != null else 0
 	b.mode = AIR
 	if f.slide > 0.0:
 		b.mode = TUMBLE if f.tumbleT >= 0 else SKID
@@ -1292,6 +1322,8 @@ static func fromBody(f, b: Body) -> void:
 	f.hopped = b.hopped
 	f.slideD = b.slideD
 	f.jLips = b.lips
+	if f.skd != null:
+		f.skd.stopT = b.stopT
 
 
 ## Called from SimFighter.stepLaunched when S.contactOn: one tick of a launched fighter's flight, skid or tumble, with every
@@ -1546,6 +1578,12 @@ static func _apply(S: SimState, f, by, b: Body, e: Dictionary) -> void:
 			SimRicochet.told(S, f, "glance", String(e.surface), float(e.x), float(e.y))   # Simulation's: the row, the event
 	elif k == "stop":
 		pass
+	elif k == "stood":   # a get-up (sim/core/skid.gd) ended a roll
+		var te := SimFx.contactEvent(S, "tumble_end", f, f.x, f.y, b.vN)
+		te.kind = "recover"
+		te.contacts = f.jContacts
+		te.dur = float(maxi(int(e.ticks), 0))
+		te.n = _launchN(f)
 	elif k == "left_ground":
 		if _thrownCuts(S, f, b):   # the trench up to where it left the ground: the trailing cut had not reached there, and would find air later
 			var at_: float = maxf(0.0, SimWrap.sdx(f.slideX0, e.x) * b.dir)
@@ -1681,11 +1719,15 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
 		f.skateDir = b.dir
 		f.skateTv = b.launchT
 		b.end = "stop"
+	var got: bool = b.end == "up"   # (sim/core/skid.gd: LT let go, the even stop run out)
+	var free: bool = f.skd != null and SimSkid.ended(S, f, b.end, b.dir)   # got up, or dug all the way: up, not down
+	if got:
+		b.end = "stop"   # to the ground, the record and journey_end it is a stop
 	var how: String = b.end
 	var E: float = f.slideE
 	if how != "water" and b.mode != AIR and _thrownCuts(S, f, b):
 		_thrownTail(S, f, by, b, SimWrap.sdx(f.slideX0, f.x) * b.dir)
-	if how == "wall":
+	if how == "wall" or (free and f.skd.flyT > 0):   # (a skid that ran out under a take-off leaves early: no heap, as a take-off leaves none)
 		pass
 	elif how in ["tumble", "stop"] and f.slideEvt != 0.0 and WorldTrench.on():
 		if not f.slideFeet:   # trench.json: the body lies against a heap on the planet; feet leave none
@@ -1724,8 +1766,8 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
 	f.ctrlT = -1
 	if how == "water":
 		return
-	f.state = "down"
-	f.stateT = (0.75 - WorldSlide.RECOVER) if slid else 0.0
+	f.state = "free" if free else "down"
+	f.stateT = 0.0 if free or not slid else 0.75 - WorldSlide.RECOVER
 	f.bounces = 0.0
 	f.launchBy = null
 	f.launchT = 1.0
@@ -1776,6 +1818,31 @@ static func recoilEnd(S: SimState, f) -> void:
 	f.vx = 0.0
 	f.vy = 0.0
 	brakeEnd(S, f, "recoil")
+
+
+## A take-off off a skid (sim/core/skid.gd, step 2; docs/design/the-skid.md section 2): the journey ends where the body
+## leaves the ground, as the brake's does (journey_end kind "takeoff"). What the slide has done is cut, paid and recorded as at
+## a skid's end; no heap is left, the earth going up with the body. SimSkid flies them from here at the speed it kept.
+static func takeOffEnd(S: SimState, f) -> void:
+	var by = f.launchBy
+	if by != null:
+		var b := toBody(S, f)
+		if b.mode != AIR and _thrownCuts(S, f, b):
+			_thrownTail(S, f, by, b, SimWrap.sdx(f.slideX0, f.x) * b.dir)
+		if f.slideAcc > 0.0:
+			_pay(S, f, by, f.slideAcc)
+			f.slideAcc = 0.0
+		if f.slideEvt != 0.0:
+			_record(S, f, by)
+	if f.tumbleT >= 0:   # a roll under the speed a let-go always works at: it ends as a recovery
+		var te := SimFx.contactEvent(S, "tumble_end", f, f.x, f.y, f.slide)
+		te.kind = "recover"
+		te.contacts = f.jContacts
+		te.dur = float(f.tumbleT)
+		te.n = _launchN(f)
+	brakeEnd(S, f, "takeoff")
+	if f.hp <= 0.0:
+		f.state = "down"
 
 
 static func _record(S: SimState, f, by) -> void:

@@ -21,7 +21,7 @@ const MIN_LEVEL := {"all": 0, "charged": 1, "signature": 4}
 
 
 static func suffix(slot: int) -> String:
-	return "_p2" if slot == 1 else ""
+	return "_p2" if SimInputData.pref_slot(slot) == 1 else ""
 
 
 ## What a player chose, one value per family, with Reduce flashing's limit applied: the strong air, the bright glint, the thick line and the loudest, hardest answers come down a step.

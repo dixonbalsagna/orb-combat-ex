@@ -405,7 +405,7 @@ func _expPlain(x: float) -> float:
 
 
 func _intentPack() -> String:
-	var bools: Array = ["guard", "guardPress", "dodge", "sprint", "power", "powerPress", "powerTap", "light", "heavy", "sig", "context", "transform", "dash", "charge", "lightHeld", "heavyHeld", "contextHeld", "sigHeld"]
+	var bools: Array = ["guard", "guardPress", "dodge", "sprint", "power", "powerPress", "powerTap", "light", "heavy", "sig", "context", "transform", "dash", "charge", "lightHeld", "heavyHeld", "contextHeld", "sigHeld", "brakeLetGo", "brakeHeld"]
 	var fields: Array = ["mx", "my", "mode", "upgrade", "special", "taunt", "stance", "waited", "stanceMask"] + bools
 	var same := func(x: SimIntent, y: SimIntent) -> bool:
 		for k in fields:
@@ -483,10 +483,20 @@ func _intentPack() -> String:
 		var back = JSON.parse_string(JSON.stringify(two))
 		if two[0] < 0 or two[0] > SimReplay.LOW_MASK or two[1] < 0 or SimReplay.join(back[0], back[1]) != p:
 			return "a replay entry does not carry packed %d through JSON (%s)" % [p, str(two)]
-	var top := SimIntent.new()
-	top.sigHeld = true   # the record's top bit
-	if (SimIntent.pack(top) ^ SimIntent.pack(neutral)) != 1 << (SimIntent.BITS - 1) or SimIntent.BITS != 53:
-		return "sigHeld is not the top bit of a 53-bit record (BITS %d, packed %d)" % [SimIntent.BITS, SimIntent.pack(top)]
+	# the record's high levels, each on its own bit by name, and each through a replay entry and JSON (brakeHeld is the top one)
+	var named: Dictionary = {"brakeLetGo": 42, "sigHeld": 52, "brakeHeld": 53}
+	for k in named.keys():
+		var one := SimIntent.new()
+		one.set(k, true)
+		var packed: int = SimIntent.pack(one)
+		if (packed ^ SimIntent.pack(neutral)) != 1 << int(named[k]):
+			return "%s is not bit %d of the record (packed %d)" % [k, int(named[k]), packed]
+		var entry: Array = JSON.parse_string(JSON.stringify([7, 1] + SimReplay.split(packed)))
+		var joined: int = SimReplay.join(entry[2], entry[3])
+		if joined != packed or not SimIntent.unpack(joined).get(k):
+			return "a replay entry with %s set does not carry it through JSON (%s)" % [k, str(entry)]
+	if SimIntent.BITS != 54:
+		return "the record is %d bits, not 54" % SimIntent.BITS
 	if SimReplay.split(-1) != [null, null] or SimReplay.join(null, null) != -1:
 		return "no intent is not [null, null] in a replay entry"
 	for badpair in [[null, 0], [0, null], [0.5, 0], [0, 0.5], [-1, 0], [0, -1], [SimReplay.LOW_MASK + 1, 0], [0, SimReplay.HIGH_MAX + 1], ["1", 0]]:
@@ -498,7 +508,7 @@ func _intentPack() -> String:
 	var c: SimIntent = SimIntent.canon(off)
 	if c.mx != 64.0 / 127.0 or c.my != -42.0 / 127.0 or SimIntent.pack(c) != SimIntent.pack(off):
 		return "canon() does not put the stick on its 1 / 127 grid"
-	for badp in [-1, 1 << 53, 1 << 62, 255, 255 << 8, 3 << 16, 3 << 18, 5 << 35, 7 << 35]:
+	for badp in [-1, 1 << 54, 1 << 62, 255, 255 << 8, 3 << 16, 3 << 18, 5 << 35, 7 << 35]:
 		if SimIntent.unpack(badp) != null:
 			return "unpack accepted %d, which is not a packed intent" % badp
 	return ""
@@ -3878,7 +3888,7 @@ func _replayModule() -> String:
 		bad[edit[0]] = edit[1]
 		if SimReplay.play(bad).reason != "format":
 			return "a replay with %s %s was not refused" % [edit[0], str(edit[1])]
-	# an entry above the 53-bit record, one of the old shape, one with half an intent, one with a fraction
+	# an entry above the 54-bit record, one of the old shape, one with half an intent, one with a fraction
 	for wrong in [[0, 1 << (SimIntent.BITS - 32)], [1 << 40], [0, null], [0.5, 0]]:
 		bad = rp.duplicate(true)
 		bad.inputs[at] = [bad.inputs[at][0], bad.inputs[at][1]] + wrong
@@ -3896,12 +3906,13 @@ func _replayModule() -> String:
 		hold.stanceMask = (t / 20) % 16
 		hold.contextHeld = (t / 30) % 2 == 1
 		hold.sigHeld = (t / 45) % 2 == 0
+		hold.brakeHeld = (t / 25) % 2 == 0   # bit 53, the record's top one
 		var stunned: bool = S4.fighters[0].stunTicks > 0   # a stun ends the held states (SimWounds.gateIntent): such a tick carries none
 		var live: bool = rec4.step([hold, null])   # (a hit-stop tick consumes no input)
 		if not live or stunned:
 			continue
 		compared += 1
-		if S4.fighters[0].input.stanceMask != hold.stanceMask or S4.fighters[0].input.sigHeld != hold.sigHeld or S4.fighters[0].input.contextHeld != hold.contextHeld:
+		if S4.fighters[0].input.stanceMask != hold.stanceMask or S4.fighters[0].input.sigHeld != hold.sigHeld or S4.fighters[0].input.contextHeld != hold.contextHeld or S4.fighters[0].input.brakeHeld != hold.brakeHeld:
 			return "the stance mask and the held levels did not reach the fighter's input"
 	if compared < 200:
 		return "only %d of 240 ticks carried the held fields to the fighter's input" % compared

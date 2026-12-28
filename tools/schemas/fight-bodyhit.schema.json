@@ -18,6 +18,7 @@
     "turnDeg",
     "riseDeg",
     "slide",
+    "offFeet",
     "airCap",
     "skid"
   ],
@@ -142,6 +143,35 @@
           "type": "number",
           "minimum": 0,
           "maximum": 10000
+        }
+      },
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      }
+    },
+    "offFeet": {
+      "type": "object",
+      "required": [
+        "from",
+        "lieTicks",
+        "mostTicks"
+      ],
+      "properties": {
+        "from": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20000
+        },
+        "lieTicks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 600
+        },
+        "mostTicks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 1200
         }
       },
       "additionalProperties": false,

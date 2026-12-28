@@ -47,6 +47,8 @@ static func dispose(S: SimState, keepWorld: bool = false) -> void:
 ## "names": [name, name] renames them (the mirror arms), "flip": true swaps the spawn sides. {} is the default match.
 ## Fight lanes: "depth": true makes depth physical for this match (S.depthOn).
 ## The air brake: "brake": true turns it on for this match (S.brakeOn).
+## The skid's ways out (sim/core/skid.gd): "skid": true turns them on for this match (S.skidOn).
+## ... its step 2, with them on: "takeOff": true the take-off (S.takeOffOn), "stamina": true the prices and their meter (S.staminaOn).
 ## The flee rules and the wind: "flee": true turns them on for this match (S.fleeOn).
 ## The beam stream: "beamSeg": true makes the beam in space a stream of segments for this match (S.beamSegOn).
 ## One energy model: "power" turns it on or off for this match (S.powerOn); "flatOut" tries another base for flat-out flight, in the data's range, and "travel" another
@@ -295,6 +297,10 @@ static func _mSetupsA(J: MatchJob) -> void:
 	S.depthOn = setup.get("depth", SimDepth.enabled()) == true   # fighters in depth: the data's switch (data/combat/depth.json), or the setup's own for this match
 	S.brakeOn = setup.get("brake", SimBrake.enabled()) == true   # the air brake: the data's switch (data/fight/brake.json), or the setup's own for this match
 	SimBrake.setup(S)   # each fighter's brake state while the brake is on
+	S.skidOn = setup.get("skid", SimSkid.enabled()) == true   # the skid's ways out: the data's switch (data/fight/skid.json), or the setup's own for this match
+	S.takeOffOn = SimSkid.takeOffFor(S, setup)   # ... step 2's parts, only with the ways on
+	S.staminaOn = SimSkid.staminaFor(S, setup)
+	SimSkid.setup(S)   # each fighter's skid state while they are on
 	S.fleeOn = setup.get("flee", SimFlee.enabled()) == true   # the flee rules and the wind: the data's switch (data/fight/vitals.json flee), or the setup's own for this match
 	SimFlee.setup(S)   # each fighter's wind while they are on
 	S.beamSegOn = setup.get("beamSeg", SimBeamSeg.defaultOn()) == true   # the beam stream: on with the beam trial, or by the data's switch (data/fight/beamseg.json), or the setup's own for this match
@@ -306,6 +312,9 @@ static func _mSetupsA(J: MatchJob) -> void:
 	S.hordeOn = setup.get("horde", SimHorde.enabled()) == true   # the horde: the data's switch (data/fight/horde.json), or the setup's
 	S.jugOn = SimJuggle.onFor(S, setup)   # the pack's juggle: horde.json juggle.enabled, or the setup's "juggle" (sim/core/juggle.gd)
 	S.fallOn = S.hordeOn and SimHorde.flightsFor(setup) > 0   # GB-019's flight slots: horde.json flight.enabled, or the setup's "hordeFlight" (sim/core/horde.gd carry)
+	S.pairOn = setup.get("pair", SimPair.enabled()) == true   # two bodies held together: data/fight/pair.json's switch, or the setup's "pair" (sim/core/pair.gd)
+	SimPair.setup(S)
+	S.bodyHitOn = S.hordeOn and setup.get("bodyHit", SimBodyHit.enabled()) == true   # bodies hit bodies: data/fight/bodyhit.json's switch, or the setup's "bodyHit" (sim/core/bodyhit.gd)
 	J.phase = 4
 
 
@@ -354,6 +363,8 @@ static func _mEnd(J: MatchJob) -> void:
 	S.bindStructures()   # the world's buildings and trees: their per-tick fields into the state's arrays (snapshots share the records)
 	SimSwing.warmIndex(S)   # a field world: the swing index's cells, a loading screen's 15 ms rather than the first turn's
 	SimHorde.start(S, J.setup)   # the roof send's start: a horde match by World's town, before the first tick (World's roof.json switch, off), unless the ground was picked
+	if J.setup.has("thrower"):   # a match set up for the computer thrower (sim/director/thrower.gd): nothing else asks for one
+		SimDir.thrower(S, J.setup)
 	J.done = true
 
 
@@ -483,10 +494,17 @@ static func _fightTick(S: SimState, inputs, dtReal: float, dt: float) -> bool:
 		SimControl.control(S, S.fighters[k], inputs[k] if inputs != null and k < inputs.size() else null)
 	if S.wellOn:
 		SimWell.tick(S)   # the wells: each fighter's zone against the rival's well, and the draw, from the bodies as the tick began
+	if S.pairOn:
+		SimPair.prune(S)   # a hold another system broke since the pairs last flew is over before anyone moves (sim/core/pair.gd)
+	var bodies: Array = SimBodyHit.before(S) if S.bodyHitOn else []   # where each body is before it moves
 	for f in S.fighters:
 		if S.hordeOn and f.out:
 			continue   # the horde: an away body is not stepped (no power fills, no tier rises, no pause from an empty slot)
 		SimFighter.stepFighter(S, f, dt)
+	if S.pairOn:
+		SimPair.step(S, dt)   # held pairs fly from one point (sim/core/pair.gd); the director reads what they met this same tick
+	if S.bodyHitOn:
+		SimBodyHit.step(S, bodies, dt)   # bodies in flight meet bodies, in order of the time of touch (sim/core/bodyhit.gd)
 	DirExchange.dirUpdate(S, dt)
 	DirBeam.beamStep(S, dt)
 	SimShots.step(S, dt)   # energy blasts in flight: they move, trade, and meet fighters and the ground

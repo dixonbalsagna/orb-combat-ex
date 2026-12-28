@@ -14,7 +14,8 @@ extends RefCounted
 ## end of every frame (view(), which the kit's SimHost calls). A change of the view, and S found holding another fight at the start of a tick, each get a line in the log, with the tick and why.
 ## On a LAN (docs/net/two-v-two-lan.md, Orb's first 2v2 together): a PC runs at most LAN_AHEAD ticks past what the other has confirmed, time sync's waits come a frame or two at a time, and a
 ## snapshot is taken every SAVE_EVERY predicted ticks. When the link closes, or nothing comes from the other PC for DROP_MS, its seat goes to the computer
-## (NetSession.dropSlot) and the match goes on; the title, the log and a banner in the game say so (the audit's F-10).
+## (NetSession.dropSlot) and the match goes on; the title, the log and a banner in the game say so (the audit's F-10). In a Pile-On the director empties
+## a computer's seat instead, so the fighter leaves the field (sim/director/horde.gd _seats), and the words say this player plays on alone.
 ## The match is saved (the EP's brief after Orb's lost seed-77 match): at "The match is over", on entering a pause, when the window closes (the kit)
 ## and on a report (report()), each PC writes lan-<commit8>-<main|old>-<yyyymmdd-hhmmss>-<reason>.json to "saved" beside the game (savedDir; a Mac: the data folder) (--lan-save=DIR for
 ## tests), in the shape of the page's black box:
@@ -89,6 +90,8 @@ var adoptFn: Callable           # (seed, ai, setup) -> void: the game's own matc
 var auraFn: Callable            # () -> Dictionary: this PC's player's aura, cleaned (NetLanLink: UI's UiAura), sent in every hello of this link (NP-02)
 var auraCleanFn: Callable       # (Variant) -> Dictionary: makes whatever the friend sent a look that can be worn (UiAura.clean); without one, nothing they sent is used
 var buildProgressFn: Callable   # () -> float: how far the game's build of a match has got, 0 to 1, or -1 when it can't say (NetLanLink; the planet's load)
+var perfFn: Callable            # () -> Dictionary: the game's frame times for a saved file (docs/perf/report-frames-spec.md), copies of its arrays; {} when it keeps none (NetLanLink)
+var _atCounts: Vector2i = Vector2i.ZERO   # frameCounts' totals at its last call: ticks run again, ticks held back
 var buildingFn: Callable        # () -> bool: the game is still building the match adoptFn started (its planet loads over frames; NetLanLink). The match key and the world are
                                 # taken, and a rematch's link opened, once it says false; none: adoptFn builds at once
 var openFn: Callable            # (host: bool, addr: String) -> NetTransport, null if it can't open: a check's in-memory link (lan_cards_check); none: ENet on the port
@@ -275,6 +278,7 @@ func tick(i: SimIntent) -> bool:
 		_say("Couldn't connect: " + failed)
 		_emitState(-1.0)
 		return false
+	logControls()
 	_gate()
 	var held: bool = freezeRule and net.session != null and _frozenPast(gameHost.S, net.session.delay)
 	var send: SimIntent = _heldOnly(i) if held else i
@@ -662,7 +666,7 @@ func _report(now: float) -> void:
 	elif two and bodyAt(gameHost.S, NetSession.slotNow(gameHost.S, SLOTS2[local])).out:
 		_say("You're out. Your partner fights on")
 	elif droppedAt >= 0:
-		_say("The other PC has gone: the computer plays its fighter")
+		_say("The other PC has gone: %s" % _whoPlays())
 	else:
 		_say("Connected, input wait %d ticks" % sess.delay)
 	if now - _logAt >= 10000.0 or (sess != null and sess.frame % 600 == 0 and sess.frame != _logTick):
@@ -734,8 +738,38 @@ func _note(msg: String) -> void:
 		f.close()
 
 
-## The other PC is gone (its link closed, or nothing from it for dropAfter): the computer plays its seat from frame + delay, and this
-## PC rolls nothing back (NetSession.dropSlot). Only once; a PC that comes back after it finds the match parted (OUT OF STEP).
+var _controlsSeen: String = ""   # logControls' last line
+
+
+## The LAN log's line on this PC's controls, written at the match's start and again whenever it changes: how many pads Godot lists, and what each of the hub's two
+## seats is on. A pad is named by its place in that list (1 is the first listed), never by its name: these logs come to us from friends.
+func logControls() -> void:
+	var hub = gameHost.get("hub")
+	if hub == null or not args.has("lan-log"):
+		return
+	var pads: Array = Input.get_connected_joypads()
+	var seats: Array = []
+	for s in range(2):
+		var what: String = "nothing"
+		if bool(hub.claimed[s]):
+			what = String(hub.slot_device[s])
+			if what == "pad":
+				var at: int = pads.find(int(hub.slot_pad[s]))
+				what = "pad %d" % (at + 1) if at >= 0 else "a pad no longer listed"
+		seats.append(what)
+	var line: String = "controls: %d pad(s) listed; this PC's seat %d is on %s; the other seat on %s" % [pads.size(), hubSlot + 1, seats[hubSlot], seats[1 - hubSlot]]
+	if line != _controlsSeen:
+		_controlsSeen = line
+		_note(line)
+
+
+## What happens to a gone PC's fighter, for the title and the log: in a Pile-On its seat empties (sim/director/horde.gd _seats), else the computer plays it.
+func _whoPlays() -> String:
+	return "you play on alone" if gameHost.S.hordeOn else "the computer plays its fighter"
+
+
+## The other PC is gone (its link closed, or nothing from it for dropAfter): the computer takes its seat from frame + delay (a Pile-On's director then
+## empties it), and this PC rolls nothing back (NetSession.dropSlot). Only once; a PC that comes back after it finds the match parted (OUT OF STEP).
 func _checkDrop(now: float) -> void:
 	if not handOver or droppedAt >= 0 or net.session == null:
 		return
@@ -743,7 +777,7 @@ func _checkDrop(now: float) -> void:
 		return
 	droppedAt = net.session.dropSlot(net.remote)
 	_droppedMs = now
-	_note("the other PC has gone: the computer plays its fighter from tick %d" % droppedAt)
+	_note("the other PC has gone: %s from tick %d" % [_whoPlays(), droppedAt])
 
 
 ## The game's own notice of it, not only the window's title: a banner (the HUD shows the sim's banners), now and again for a while.
@@ -752,7 +786,7 @@ func _notice(now: float, S: SimState) -> void:
 	if droppedAt < 0 or now - _droppedMs > NOTICE_FOR or (_noticeMs >= 0.0 and now - _noticeMs < NOTICE_EVERY):
 		return
 	_noticeMs = now
-	SimFx.banner(S, "THE OTHER PC HAS GONE" if notices % 2 == 0 else "THE COMPUTER PLAYS ITS FIGHTER", "#ffd060", 2.2)
+	SimFx.banner(S, "THE OTHER PC HAS GONE" if notices % 2 == 0 else ("YOU PLAY ON ALONE" if S.hordeOn else "THE COMPUTER PLAYS ITS FIGHTER"), "#ffd060", 2.2)
 	notices += 1
 
 
@@ -1344,7 +1378,20 @@ func _rematchOpen() -> void:
 	_noticeMs = -1.0
 	_lastTickAt = -1.0
 	marks = []
+	slowFrames = []   # each match's file holds its own slow frames, not the last one's
 	_note("rematch %d%s%s" % [rematches, ", the same start" if _sameStart else "", ", fighters swapped" if swapped else ""])
+
+
+## For the game's frame rows (docs/perf/report-frames-spec.md: tick, rerun, held), once a frame: the match's tick, and since the last call the past ticks run
+## again and the times a tick was held for the other PC. A value: nothing is made on the heap in play.
+func frameCounts() -> Vector3i:
+	if net == null or net.session == null:
+		return Vector3i(-1, 0, 0)
+	var rerun: int = net.session.resimTicks
+	var held: int = net.waits + net.session.stalls
+	var out := Vector3i(net.session.frame, maxi(0, rerun - _atCounts.x), maxi(0, held - _atCounts.y))   # a new match counts from nought again
+	_atCounts = Vector2i(rerun, held)
+	return out
 
 
 func holdForWarning() -> void:
@@ -1476,6 +1523,9 @@ func save(reason: String) -> String:
 		"net": {"delay": sess.delay, "rollbacks": sess.rollbacks, "deepest": sess.maxDepth, "checksMatched": sess.checksMatched, "rttMs": net.rttMs(), "rejected": net.rejected, "droppedAt": droppedAt},
 		"replay": rp,
 	}
+	var perf: Dictionary = perfFn.call() if perfFn.is_valid() else {}
+	if not perf.is_empty():
+		doc["perf"] = perf
 	var dir: String = saveDir if saveDir != "" else savedDir()
 	DirAccess.make_dir_recursive_absolute(dir)
 	var stamp: String = Time.get_datetime_string_from_system().replace("-", "").replace(":", "").replace("T", "-")

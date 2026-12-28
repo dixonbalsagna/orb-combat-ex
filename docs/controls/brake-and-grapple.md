@@ -1,6 +1,6 @@
 # The air brake's bit, the clinch's "A only", and the grapple's reads: built and parked behind switches
 
-Controls, 2026-10-17, from the EP's brief (Game Design's rulings): `docs/design/buildings.md` section 7.2 and `docs/architecture/brake-core.md` for the brake, `docs/design/grapple.md` and `docs/controls/grapple-input.md` for the grapple. **Everything here is off until its owner switches it on, and with it off every intent, replay and checkpoint is the same to the bit.** `docs/controls/` holds the two patches; nothing outside `sim/input/` and `data/input/` is edited.
+Controls, 2026-10-17, from the EP's brief (Game Design's rulings): `docs/design/buildings.md` section 7.2 and `docs/architecture/brake-core.md` for the brake, `docs/design/grapple.md` and `docs/controls/grapple-input.md` for the grapple. **Everything here is off until its owner switches it on, and with it off every intent, replay and checkpoint is the same to the bit.** Since 23 December the air brake's switch is on, the host's line is in, and RT no longer takes the brake: [brake-held.md](brake-held.md). `docs/controls/` holds the two patches; nothing outside `sim/input/` and `data/input/` is edited.
 
 ## The switches (`switches` in `data/input/timing.json`)
 

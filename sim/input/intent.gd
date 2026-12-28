@@ -14,7 +14,7 @@ extends RefCounted
 ## rather than played back differently. 5 when stance, dash and charge leave (I3, its own later slice).
 const VERSION: int = 5
 ## pack(): bit widths, least significant first.
-const BITS: int = 53
+const BITS: int = 54
 ## pack2(): the second word's width.
 const BITS2: int = 31
 ## The target command (pack2 bits 27 to 29): one edge a tick, as the layout read it (switches.targetActions with rightStick; docs/controls/target-actions.md). 5 is the clicks' "nearest" and 6 and 7 are held for the sim, all
@@ -79,6 +79,8 @@ var braceDir: int = 0        # which read: 1 up (his heavy), 2 down (his flurry)
 var targetCmd: int = 0       # edge, 0 to 7: the target action pressed this tick (TARGET_*; bits 27 to 29); two at once, the first of previous, next, partner, call; 6 and 7 are Up's ring commands (RING_*), sent only when no target command is
 var targetManual: bool = false   # held (bit 30): auto-targeting is off for this player. Reserved for the stick clicks: nothing writes it yet, and the sim reads nothing of either
 var dodgeHeld: bool = false  # held: the dodge control (LT) is physically down this tick (switches.dodgeHeld, off); the flight strike's take-back needs LT still held at the face press (Game Design, playable-build.md section 1)
+var brakeLetGo: bool = false # edge: the player's own finger came off the brake control (LT; the dodge key; Guard on Simple and touch), never because of another button, a pause or a lost pad. The skid's get-up reads it (sim/core/skid.gd, docs/controls/lt-on-a-skid.md). Bit 42
+var brakeHeld: bool = false  # held: the finger is on the brake control (LT; the dodge key; Guard on Simple and touch; or its toggle is on), WHATEVER ELSE IS HELD, thrown or not: another button, a transformation and a stagger never clear it (the stance mask loses LT to RT and LB, so the skid's dig reads this). Bit 53
 # Today's fields, until I3:
 var dash: bool = false
 var charge: bool = false
@@ -108,6 +110,8 @@ static func clearIntent(i: SimIntent) -> void:
 	i.lightHeld = false
 	i.heavyHeld = false
 	i.waited = 0
+	i.brakeLetGo = false
+	i.brakeHeld = false
 	i.stanceMask = 0
 	i.contextHeld = false
 	i.sigHeld = false
@@ -158,6 +162,8 @@ static func applyIntent(dst: SimIntent, src: SimIntent) -> void:
 	dst.lightHeld = src.lightHeld
 	dst.heavyHeld = src.heavyHeld
 	dst.waited = src.waited
+	dst.brakeLetGo = src.brakeLetGo
+	dst.brakeHeld = src.brakeHeld
 	dst.stanceMask = src.stanceMask
 	dst.contextHeld = src.contextHeld
 	dst.sigHeld = src.sigHeld
@@ -180,10 +186,10 @@ static func applyIntent(dst: SimIntent, src: SimIntent) -> void:
 	dst.targetManual = src.targetManual
 
 
-## The whole record as one integer (53 bits; the sim keeps it as one integer and only the replay's JSON splits it): mx and my as 8 bits each (k + 127 for k / 127), mode + 1 in
+## The whole record as one integer (54 bits; the sim keeps it as one integer and only the replay's JSON splits it, so it may pass what a JSON number holds): mx and my as 8 bits each (k + 127 for k / 127), mode + 1 in
 ## 2 bits, upgrade in 2, special in 3, twelve single bits, then today's stance + 1 in 3 bits, dash and charge, then the
-## agency fields lightHeld and heavyHeld in bits 40 and 41 (bit 42 was Escape's; spare, and unpack ignores it so an older record still reads), waited in 43 to 46, then stanceMask in 47 to 50, contextHeld in 51
-## and sigHeld in 52. Replays
+## agency fields lightHeld and heavyHeld in bits 40 and 41, brakeLetGo in bit 42 (Escape's until intent version 5, so no record of this version had it set), waited in 43 to 46, then stanceMask in 47 to 50, contextHeld in 51
+## sigHeld in 52 and brakeHeld in 53. Replays
 ## and, later, rollback carry this integer; equal canonical intents are equal integers.
 static func pack(i: SimIntent) -> int:
 	var p: int = _q(i.mx) | (_q(i.my) << 8) | ((clampi(i.mode, -1, 1) + 1) << 16) | (clampi(i.upgrade, 0, 2) << 18) | (_specialBits(i) << 20)
@@ -201,12 +207,16 @@ static func pack(i: SimIntent) -> int:
 		p |= 1 << 40
 	if i.heavyHeld:
 		p |= 1 << 41
+	if i.brakeLetGo:
+		p |= 1 << 42
 	p |= clampi(i.waited, 0, 15) << 43
 	p |= (i.stanceMask & 15) << 47
 	if i.contextHeld:
 		p |= 1 << 51
 	if i.sigHeld:
 		p |= 1 << 52
+	if i.brakeHeld:
+		p |= 1 << 53
 	return p
 
 
@@ -262,10 +272,12 @@ static func unpack(p: int) -> SimIntent:
 	i.charge = ((p >> 39) & 1) == 1
 	i.lightHeld = ((p >> 40) & 1) == 1
 	i.heavyHeld = ((p >> 41) & 1) == 1
+	i.brakeLetGo = ((p >> 42) & 1) == 1
 	i.waited = (p >> 43) & 15
 	i.stanceMask = (p >> 47) & 15
 	i.contextHeld = ((p >> 51) & 1) == 1
 	i.sigHeld = ((p >> 52) & 1) == 1
+	i.brakeHeld = ((p >> 53) & 1) == 1
 	return i
 
 

@@ -26,17 +26,22 @@ static func weight(f) -> float:
 	return float(w[SimHorde.KINDS[f.hd.kind]] if f.hd != null and f.hd.kind != 0 else w.fighter)
 
 
-## How fast the sent body closes on the other, along its own way.
+## How fast the sent body closes on the other, along its own way, by the speeds they show (SimBodyHit.velocity: a paced first leg shows less, or more, than
+## the body's own numbers), as the contact counts it.
 static func closing(mover, target) -> float:
-	var sp: float = SimDetMath.hypot(mover.vx, mover.vy)
-	return ((mover.vx - target.vx) * mover.vx + (mover.vy - target.vy) * mover.vy) / sp if sp > 0.0 else 0.0
+	var v: PackedFloat64Array = SimBodyHit.velocity(mover)
+	var t: PackedFloat64Array = SimBodyHit.velocity(target)
+	var sp: float = SimDetMath.hypot(v[0], v[1])
+	return ((v[0] - t[0]) * v[0] + (v[1] - t[1]) * v[1]) / sp if sp > 0.0 else 0.0
 
 
 ## How square a touch is: 1 head on, 0 only grazed. It's the cosine between the way the two close and `line`, from the sent one's centre to the struck
 ## one's at the touch. Only the speed along that line changes hands (Combat), for both of them.
 static func square(mover, target, line: PackedFloat64Array) -> float:
-	var x: float = mover.vx - target.vx
-	var y: float = mover.vy - target.vy
+	var v: PackedFloat64Array = SimBodyHit.velocity(mover)
+	var t: PackedFloat64Array = SimBodyHit.velocity(target)
+	var x: float = v[0] - t[0]
+	var y: float = v[1] - t[1]
 	var d: float = SimDetMath.hypot(x, y) * SimDetMath.hypot(line[0], line[1])
 	return SimMathx.jclamp((x * line[0] + y * line[1]) / d, 0.0, 1.0) if d > 0.0 else 1.0
 
@@ -66,7 +71,7 @@ static func bodyHit(S: SimState, mover, target, push: PackedFloat64Array, line: 
 	var worth: float = float(c.skid.worth) if skid else SimMathx.jmin(float(c.worthMax), float(c.worthPerBh) * p / DirBands.BH)
 	target.hd.worth -= worth
 	# what it takes, said as a landing's: no fist's sound (Audio), no number, no freeze, and no draw (the region is named)
-	SimDamage.hurt(S, target, float(DirBrawl.cfg().light.damage) * worth, A, "core", "impact", "", false, "", 0, SimWounds.CORE)
+	SimDamage.hurt(S, target, float(DirBrawl.cfg().light.damage) * worth, A, "spread", "impact", "", false, "", 0, SimWounds.CORE)
 	if target.hd.worth <= 0.0:
 		if skid:   # it pops up where it stood, a heavy's send at popDeg
 			var h: Dictionary = DirHorde._jc().send.heavy
@@ -81,6 +86,8 @@ static func bodyHit(S: SimState, mover, target, push: PackedFloat64Array, line: 
 			_slide(S, target, v, p)   # (one in the middle of a swing stands its ground)
 		SimFx.cue(S, target, "horde_shrug", "body", SimHorde.KINDS[target.hd.kind])
 		last = "pushed"
+	elif p >= float(c.offFeet.from) and DirOffFeet.start(S, A, target, v[0], v[1]):
+		last = "off its feet"
 	else:
 		_knocked(S, target, v, p)
 		last = "knocked"
@@ -88,7 +95,8 @@ static func bodyHit(S: SimState, mover, target, push: PackedFloat64Array, line: 
 
 
 ## The speed, units a second, a sent body must keep after a hit: 0 for most. One on its way into a building keeps what it needs to get there on its way
-## and meet it as planned (the EP, 26 December 2026: it's slowed like any other, and still arrives). Read before the loss; it writes nothing.
+## and meet it as planned (the EP, 26 December 2026: it's slowed like any other, and still arrives). Read before the loss; it writes nothing. In the body's
+## own numbers, which its course and the forecast fly, not the speed a paced leg shows.
 static func leastSpeed(S: SimState, mover) -> float:
 	if not promised(S, mover):
 		return 0.0
@@ -181,10 +189,11 @@ static func _turned(S: SimState, mover, target, line: PackedFloat64Array, p: flo
 	return PackedFloat64Array([x * p, y * p])
 
 
-## A beaten body in the air is sent on: its own velocity and the push, airCap at most. Its window opens again; it isn't one of its six blows.
+## A beaten body in the air is sent on: the velocity it shows and the push, airCap at most. Its window opens again; it isn't one of its six blows.
 static func _on(S: SimState, A, M, v: PackedFloat64Array) -> void:
-	var x: float = M.vx + v[0]
-	var y: float = M.vy + v[1]
+	var own: PackedFloat64Array = SimBodyHit.velocity(M)
+	var x: float = own[0] + v[0]
+	var y: float = own[1] + v[1]
 	var sp: float = SimDetMath.hypot(x, y)
 	var cap: float = float(data().airCap)
 	var k: float = cap / sp if sp > cap else 1.0

@@ -9,6 +9,7 @@
     {"id": "couch_2v2", "label": "Two against two, one PC", "detail": "Two teams of two on this PC.", "state": "coming", "testers": true},
     {"id": "horde", "label": "Horde", "detail": "You and a friend against waves of weaker fighters.", "state": "coming", "testers": true},
     {"id": "practice", "label": "Practice", "detail": "A fighter that stands still, to try moves on.", "state": "coming", "testers": true},
+    {"id": "skid_practice", "label": "Practice: getting out of a slide", "detail": "The computer throws you. Hold LT, or your dodge key, to dig in. Let go to get up.", "state": "ready", "players": 1, "testers": true},
     {"id": "custom_planet", "label": "Custom planet", "detail": "Pick the planet and shape it before the match.", "state": "coming", "testers": true},
     {"id": "lan", "label": "Play over a network", "detail": "Host a match or join one on your local network.", "state": "coming", "testers": false},
     {"id": "online", "label": "Play online", "detail": "Play a friend over the internet.", "state": "coming", "testers": true},

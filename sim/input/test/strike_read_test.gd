@@ -196,14 +196,14 @@ func _toggle() -> void:
 	var r := SimStrikeRead.new()
 	r.toggle = true
 	var seq: Array = _hold(Vector2.ZERO, 2)
-	seq.append_array(_hold(Vector2(1.0, 0.0), 6))
+	seq.append_array(_hold(Vector2(1.0, 0.0), 20))   # past strike.dwell: with switches.padAnswers a quicker push throws at once
 	seq.append_array(_hold(Vector2.ZERO, 30))      # the thumb rests; nothing is thrown
 	var o: Dictionary = _drive(r, seq)
 	ok(o["starts"] == 1 and o["releases"] == 0, "toggle: a push starts and the rest throws nothing")
 	ok(r.is_active() and r.level >= 1, "toggle: the charge goes on while the stick rests (level %d)" % r.level)
 	var seq2: Array = _hold(Vector2(1.0, 0.0), 4)  # the next push
 	seq2.append_array(_hold(Vector2.ZERO, 6))
-	var live: int = 40
+	var live: int = 60
 	var rel: bool = false
 	for t in range(seq2.size()):
 		r.step(seq2[t].x, seq2[t].y, 0, 100 + t, live, 0)

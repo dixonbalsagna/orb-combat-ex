@@ -10,7 +10,10 @@ extends SceneTree
 ##     duel    against each other: Play again after a K.O., each PC pressing first
 ##     late    a Pile-On to its last wave over a link that makes both PCs rewind, then Play again
 ##     drop    one PC goes silent, or leaves by Main menu (each of the two PCs): what the other one gets
-##   -- --negative-control   one PC's state is nudged by hand; it passes only if both PCs then say they differ
+##     pads-none    no pad is listed when the match starts, and pads turn up afterwards: each PC's pad must move its own fighter
+##     pads-silent  a pad nobody touches is listed first: the pad used in the menus, and any other picked up later, must move the fighter
+##             (both pads cases need Controls' switches.netSeat on in the tree they run in; off, they fail, as the copy would)
+##   -- --negative-control  one PC's state is nudged by hand; it passes only if both PCs then say they differ
 ##   --profile=<name>        the link (NetLoopback.PROFILES), in place of the case's own
 ## It ends on "TWO GAMES: N check(s) failed" (tools/gate.mjs --verdict reads it). A case that stops half way fails.
 ##
@@ -21,7 +24,11 @@ extends SceneTree
 const HOST_AT := "192.168.1.20"   # stand-ins, as in lan_cards_check: nothing is sent to them
 const JOIN_AT := "192.168.1.7"
 const FULL_FOR: int = 90          # whole frames after a change
-const CASES: Dictionary = {"again": "p80j", "duel": "p80j", "late": "p80j", "drop": "lan", "control": "lan"}
+const CASES: Dictionary = {"again": "p80j", "duel": "p80j", "late": "p80j", "drop": "lan", "pads-none": "lan", "pads-silent": "lan", "control": "lan"}
+# The pads cases' device numbers: listed first and never touched; used in the menus; picked up during the match.
+const SILENT: int = 11
+const MENU: int = 12
+const LATE: int = 13
 
 var clockMs: float = 1000.0
 var profile: String = ""
@@ -103,6 +110,8 @@ func _go() -> void:
 			"duel": await _duel()
 			"late": await _late()
 			"drop": await _drop()
+			"pads-none": await _pads(false)
+			"pads-silent": await _pads(true)
 			"control": await _control()
 		if not finished:
 			ok(false, "the case stopped before its end (%d checks ran)" % ran)
@@ -535,6 +544,119 @@ func _drop() -> void:
 		await frames(300)
 		for p in pc:
 			p.bot = null
+			p.hud.show_start_menu(false)
+		await frames(30)
+	finished = true
+
+
+func _press(p: PC, dev: int, button: JoyButton) -> void:
+	for down in [true, false]:
+		var e := InputEventJoypadButton.new()
+		e.device = dev
+		e.button_index = button
+		e.pressed = down
+		p.main._input(e)
+
+
+func _stick(p: PC, dev: int, x: float) -> void:
+	var e := InputEventJoypadMotion.new()
+	e.device = dev
+	e.axis = JOY_AXIS_LEFT_X
+	e.axis_value = x
+	p.main._input(e)
+
+
+## Start on `dev`: the pause menu opens, then the match goes on. It did even on the pad that moved nobody.
+func _pauses(p: PC, dev: int) -> bool:
+	_press(p, dev, JOY_BUTTON_START)
+	changed()
+	await frames(30)
+	var up: bool = p.hud.is_pause_menu_open()
+	p.hud.toggle_pause_menu()
+	changed()
+	await frames(60)
+	return up
+
+
+## Push `dev`'s left stick on p: true when p's fighter gets it on the OTHER PC. The link carries p's own seat and no other, so a
+## pad the hub gave the far seat never arrives. When nothing arrives it prints what did: the neutral word alone is what the dead
+## controller of 27 December left on record.
+func _arrives(p: PC, dev: int, x: float) -> bool:
+	var other: PC = pc[1 - p.index]
+	var from: int = sess(other).frame
+	_stick(p, dev, x)
+	changed()
+	await frames(90)
+	var slot: int = p.link.lan.hubSlot
+	var s: NetSession = sess(other)
+	var got: bool = false
+	var words: Dictionary = {}
+	for t in range(from, s.frame):
+		if s.hasInput(slot, t):
+			var w: int = s.confirmedInput(slot, t)
+			words[w] = true
+			got = got or absf(NetSession.intentOf(w).mx) > 0.5
+	if not got:
+		say("%s's push: the other PC had only these words from that seat: %s" % [p.name, str(words.keys())])
+	_stick(p, dev, 0.0)
+	await frames(60)
+	return got
+
+
+## Host and Join with the pads each PC lists set by hand (a: none at the start; b: a silent one first), then other pads press and push.
+## The first match of the run is a fresh start; the second mode is a later join in the same run.
+func _pads(silent: bool) -> void:
+	NetBot.brawler = false
+	var listed: Array = [[], []]
+	for k in range(2):
+		pc[k].main.pad_list = func() -> Array: return listed[k]
+	for mode in ["duel", "pile_on"]:
+		var label: String = "%s, %s" % ["a silent pad listed first" if silent else "no pad listed at the start", mode]
+		say("--- " + label)
+		_newLink()
+		for p in pc:   # the menus, with the pad in hand
+			listed[p.index].clear()
+			if silent:
+				listed[p.index].append_array([SILENT, MENU, LATE])
+			p.bot = null
+			if p.hud.is_howto_open():
+				p.hud.howto_action("close")
+			if not p.hud.is_start_menu_open():
+				p.hud.show_start_menu(false)
+			if silent:
+				_press(p, MENU, JOY_BUTTON_DPAD_UP)
+		await frames(10)
+		if not await connect_up(label, mode):
+			return
+		if not silent:
+			for k in range(2):
+				listed[k].append_array([MENU, LATE])
+		await frames(300)
+		for p in pc:
+			var who: String = "%s: the %s" % [label, p.name]
+			if silent:
+				ok(await _arrives(p, MENU, 1.0), "%s's pad from the menus moves their fighter, nothing pressed in the match" % who)
+			_press(p, MENU, JOY_BUTTON_A)
+			await frames(60)
+			ok(await _arrives(p, MENU, -1.0), "%s's pad moves their fighter after a press" % who)
+			ok(await _pauses(p, MENU), "%s's Start pauses the match" % who)
+			ok(await _arrives(p, LATE, 1.0), "%s's stick alone on another pad takes their seat" % who)
+			_press(p, LATE, JOY_BUTTON_A)
+			await frames(60)
+			ok(await _arrives(p, LATE, -1.0), "%s's other pad moves their fighter after a press on it" % who)
+			ok(await _arrives(p, MENU, 1.0), "%s's first pad takes it back" % who)
+		agree(label + ", after the pads", 8)
+		for p in pc:   # both leave by Main menu
+			if p.link.lan != null:
+				p.hud.show_pause_menu(false)
+				p.hud.pause_menu_choose("menu")
+				changed()
+				await frames(120)
+		for p in pc:
+			if p.link.lan != null:
+				p.link.leave()
+		await frames(300)
+		for p in pc:
 			p.hud.show_start_menu(false)
 		await frames(30)
 	finished = true

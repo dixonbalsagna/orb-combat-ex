@@ -25,12 +25,13 @@ static func pages_for(first_run: bool) -> Array:
 	var pages: Array = UiData.howto().get("pages", [])
 	var mp: Dictionary = UiData.mode_page()   # a mode's own page (a Pile-On's), while features.json pile_on_teaching is on
 	if not mp.is_empty():
+		var own: Array = _sized(mp)
 		if first_run:
 			for pg in pages:
 				if str((pg as Dictionary).get("id", "")) == "controls":
-					var two: Array = [mp, pg]
+					var two: Array = own + [pg]
 					return UiButtons.pages(two) if UiData.feature("pad_page") and not touch_pages and UiButtons.ready() else two   # the first run of that mode: its page, then Controls (the one-on-one's pages are not its game)
-		pages = [mp] + pages
+		pages = own + pages
 	var every: bool = UiData.feature("pad_page") and not touch_pages and UiButtons.ready()
 	if not first_run:
 		if every and buttons_only:
@@ -41,6 +42,22 @@ static func pages_for(first_run: bool) -> Array:
 		if not REFERENCE_PAGES.has(str((pg as Dictionary).get("id", ""))):
 			out.append(pg)
 	return UiButtons.pages(out) if every else out
+
+
+## A mode's page at very large text (or large text in a short window): its two columns become two pages, each one column the whole width of the card. As one page it was taller than a 720p screen at 150%.
+static func _sized(page: Dictionary) -> Array:
+	if UiText.size_mult * maxf(1.0, 720.0 / maxf(UiButtons.window_h, 1.0)) < 1.4:
+		return [page]
+	var out: Array = []
+	for c in [0, 1]:
+		var half: Dictionary = page.duplicate()
+		half["items"] = (page.get("items", []) as Array).filter(func(it): return int((it as Dictionary).get("col", 0)) == c)
+		half["cols"] = 1
+		half["split"] = true   # a page cut in two is not the narrowest column: it keeps every line
+		if c == 1:
+			half["id"] = str(page.get("id", "")) + "_more"
+		out.append(half)
+	return out
 
 
 ## A page's lines less what the mode refuses (UiData.refused): a Pile-On's Controls page has no Big blow, Action or Beam line.
@@ -100,9 +117,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 	extra = extra.merged({"tall": vp.y > vp.x})
 	var data: Dictionary = UiData.howto()
 	var pages: Array = pages_for(bool(extra.get("first_run", false)))
-	var n: int = pages.size()
-	var pi: int = clampi(page_i, 0, maxi(n - 1, 0))
-	var page: Dictionary = pages[pi] if n > 0 else {}
+	var large: bool = UiText.size_mult >= 1.4   # the largest text: a tall page is cut in two or more (_paged) before any type is shrunk
 	var tm: float = maxf(48.0 * dp, 44.0)
 	var margin: float = maxf(vp.x * 0.03, 12.0)
 	var my: float = maxf(vp.y * 0.04, 10.0)
@@ -117,15 +132,23 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 	# still does not fit is laid out tight (rows and gaps closer together) before the card gives up: the shared keyboard's Controls page, with its extra note,
 	# needed that on a phone and at density 2.
 	var tight := false
+	var unfit := PackedStringArray()   # the pages still too tall, by id, for the checks to name
 	var ex: Dictionary = extra.duplicate()
+	var list: Array = pages
+	var n: int = list.size()
 	while true:
 		ex["tight"] = tight
+		list = _paged(card, cs, tm, touch, pages, device, slot, data, preset, style, ex) if large else pages
+		n = list.size()
 		need_h = 0.0
 		all_fit = true
+		unfit.clear()
 		for k in range(n):
-			var r: Dictionary = _layout(card, cs, tm, touch, pages[k], k, n, device, slot, data, preset, style, ex)
+			var r: Dictionary = _layout(card, cs, tm, touch, list[k], k, n, device, slot, data, preset, style, ex)
 			need_h = maxf(need_h, float(r["need_h"]))
 			all_fit = all_fit and bool(r["fits"])
+			if not bool(r["fits"]):
+				unfit.append(str((list[k] as Dictionary).get("id", "")))
 		if all_fit or (cs <= cs_min + 0.001 and tight):
 			break
 		if cs <= cs_min + 0.001:
@@ -137,12 +160,82 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 	card = Rect2(card.position.x, (vp.y - h2) * 0.5, cw, h2)
 	var ex_final: Dictionary = ex.duplicate()
 	ex_final["final"] = true   # only the shown page wraps the licence text (about 90,000 characters)
+	var pi: int = clampi(page_i, 0, maxi(n - 1, 0))
+	var page: Dictionary = list[pi] if n > 0 else {}
+	var ids := PackedStringArray()
+	for pg in list:
+		ids.append(str((pg as Dictionary).get("id", "")))
 	var out: Dictionary = _layout(card, cs, tm, touch, page, pi, n, device, slot, data, preset, style, ex_final)
+	out["hand"] = str(extra.get("hand", ""))
+	out["hand_family"] = str(extra.get("hand_family", "xbox"))   # an unrecognized pad gets our diamonds, not letters (RL-555)
+	out["swap"] = Rect2()
+	var word: String = str(extra.get("swap_word", ""))
+	if word != "" and not touch:   # pad_help: the other kind of controls, on the small top line, left of the close button
+		var gh: float = UiText.height(int(out["fs_small"])) * 1.2
+		var entries: Array = UiRail.hint_entries(str(out["hand_family"]) if str(out["hand"]) == "pad" else "kbd", style, [["swap", word]], gh, int(out["fs_small"]))
+		var sw: float = float(entries[0]["w"])
+		out["swap"] = Rect2((out["close"] as Rect2).position.x - float(out["pad"]) - sw, (out["inner"] as Rect2).position.y, sw, gh)
+		out["swap_entries"] = entries
+		out["swap_gh"] = gh
+	out["ids"] = ids   # the pages as this window lays them out (a cut page's parts share its id), and the pages themselves
+	out["list"] = list
 	out["fits"] = all_fit
+	out["unfit"] = unfit
 	out["tight"] = tight
 	out["page"] = pi
 	out["pages"] = n
 	out["tm"] = tm
+	return out
+
+
+## At the largest text a page taller than the card becomes as many pages as it needs, at the type the player chose: no line is dropped and none is made smaller.
+## Each column is cut on its own, so a two-column page stays two columns while both have lines left; a heading goes with the lines under it. The stances table
+## and the licence texts are not cut (one tabs, one scrolls).
+static func _paged(card: Rect2, cs: float, tm: float, touch: bool, pages: Array, device: String, slot: int, data: Dictionary, preset: String, style: String, extra: Dictionary) -> Array:
+	var out: Array = []
+	var room: float = card.size.y + 0.5
+	for k in range(pages.size()):
+		var whole: Dictionary = (pages[k] as Dictionary).duplicate()
+		whole["split"] = true   # a page that may be cut is never the narrowest column: it keeps every line
+		var r: Dictionary = _layout(card, cs, tm, touch, whole, k, pages.size(), device, slot, data, preset, style, extra)
+		if float(r["need_h"]) <= room or ["stances", "licences"].has(str(whole.get("id", ""))):
+			out.append(whole)
+			continue
+		var cols: Array = [[], []]
+		for rec in r["items"]:
+			(cols[int(rec["col"])] as Array).append(rec["item"])
+		var cut: Array = [[], []]
+		for c in [0, 1]:
+			var left: Array = cols[c]
+			while not left.is_empty():
+				var take: int = 1
+				while take < left.size() and float(_layout(card, cs, tm, touch, _part(whole, left.slice(0, take + 1)), k, pages.size(), device, slot, data, preset, style, extra)["need_h"]) <= room:
+					take += 1
+				if take > 1 and take < left.size() and (left[take - 1] as Dictionary).has("heading"):
+					take -= 1
+				(cut[c] as Array).append(left.slice(0, take))
+				left = left.slice(take)
+		var parts: int = maxi((cut[0] as Array).size(), (cut[1] as Array).size())
+		if parts == 0:
+			out.append(whole)
+		for i in range(parts):
+			var a: Array = cut[0][i] if i < (cut[0] as Array).size() else []
+			var b: Array = cut[1][i] if i < (cut[1] as Array).size() else []
+			if a.is_empty():   # only the right column has lines left: they start at the left
+				var moved: Array = []
+				for it in b:
+					var line: Dictionary = (it as Dictionary).duplicate()
+					line["col"] = 0
+					moved.append(line)
+				b = moved
+			out.append(_part(whole, a + b))
+	return out
+
+
+## One part of a cut page: the page itself (its id, title and table) with these lines, already filtered, and no others.
+static func _part(page: Dictionary, items: Array) -> Dictionary:
+	var out: Dictionary = page.duplicate()
+	out["part_items"] = items
 	return out
 
 
@@ -175,6 +268,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 	var items: Array = UiButtons.items(page, device, preset, slot, extra.get("options", {}), str((extra.get("styles", {}) as Dictionary).get("_mirror", "off")) == "on", style, bool(extra.get("can_join", false))) if printed else allowed_items(page.get("items", []))
 	if touch and page.has("touch_items"):
 		items = page["touch_items"]
+	if page.has("part_items"):
+		items = page["part_items"]
 	var stances_page: bool = str(page.get("id", "")) == "stances"   # its items are the page's notes; the table is laid out below
 	if stances_page:
 		items = []
@@ -208,9 +303,9 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			continue
 		if icon_name == "rh_beam" and not UiData.feature("legend_beam"):
 			continue
-		if icon_name == "rh_beam" and tight and cols == 1:
+		if icon_name == "rh_beam" and tight and cols == 1 and not page.has("split"):
 			continue   # a line the legend also says, left out of the narrowest column once the page is laid out tight and still would not fit (a phone held upright)
-		if icon_name == "about_fulltexts" and tight and cols == 1:
+		if icon_name == "about_fulltexts" and tight and cols == 1 and not page.has("split"):
 			continue   # a pointer to the next page, not a notice: left out in the narrowest column once the page would not fit (a phone held upright; RL-265's longer licence line)
 		if icon_name == "rh_vanish" and not UiData.feature("vanish_live"):
 			continue   # the vanish is off the first press (it is only the dodge today): no line for it
@@ -250,6 +345,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 		var is_toggle: bool = it.has("action") and str(styles.get("strike" if str(it["action"]).begins_with("strike") else str(it["action"]), "hold")) == "toggle"   # this player's guard, power, manoeuvre or energy is a toggle: the page says so
 		if is_toggle and it.has("text_toggle"):
 			text = str(it["text_toggle"])
+		if is_toggle and it.has("action") and str(it["action"]) == "strike" and UiButtons.on("pad_answers"):
+			text = UiData.t("prompt.howto_strike_answers")   # with press.padAnswers a flick is a plain strike whatever the Strike style, so the push-twice line says both (the switch is in Combat's button table)
 		if it.has("text_own_ending") and UiData.own_ending():
 			text = str(it["text_own_ending"])   # your own full-charge blow can end a match (Encounter's switch): the page has no opening to read, so it says so whenever the switch is on
 		if it.has("action") and UiStance.three() and ["heavy", "signature"].has(str(it["action"])):
@@ -273,6 +370,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			heights[col] = float(heights[col]) + hh + item_gap * 0.5
 		elif it.has("note"):
 			var ntext: String = str(data.get("reopen", "")) if str(it["note"]) == "reopen" else text
+			if str(it["note"]) == "reopen" and device != "kbd" and device != "touch" and UiData.feature("pad_help"):
+				ntext = UiData.t("prompt.howto_reopen_pad")   # the same line without the keyboard's F1
 			var lines_n: PackedStringArray = UiText.wrap(ntext, fs_small, colw)
 			var hn: float = float(lines_n.size()) * UiText.height(fs_small) * 1.12 + 2.0
 			rec["rect"] = Rect2(x, y, colw, hn)
@@ -302,10 +401,15 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			heights[col] = float(heights[col]) + ha + item_gap
 		else:
 			var plain: bool = icon_name == "" or icon_name.begins_with("about_") or icon_name.begins_with("first_run_") or icon_name.begins_with("three_") or icon_name == "launch_info"   # a text-only paragraph (the About page): no icon, the whole column
+			var buttons: Array = _line_buttons(it, device, slot, style, preset) if not touch else []
+			if not buttons.is_empty():
+				plain = false
 			var tx: float = x if plain else x + isz + gap * 0.8
 			var st: String = str(it.get("stance", ""))
 			var lines_i: PackedStringArray = UiText.wrap(text, fs_body, maxf(colw - (tx - x) - (name_w if st != "" else 0.0), 20.0))
 			var hi: float = (float(lines_i.size()) * lh if plain else maxf(isz, float(lines_i.size()) * lh)) + 2.0
+			hi = maxf(hi, float(buttons.size()) * isz * 0.86 + 2.0)
+			rec["buttons"] = buttons
 			rec["rect"] = Rect2(x, y, colw, hi)
 			rec["kind"] = "icon"
 			rec["plain"] = plain
@@ -343,6 +447,21 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 	return {"need_h": need_h, "card": card, "inner": inner, "body": body, "close": close, "back": back, "next": nxt, "dots": dots, "dot_r": dot_r, "items": placed, "cs": cs, "fits": fits,
 		"fs_title": fs_title, "fs_body": fs_body, "fs_small": fs_small, "lh": lh, "btn_h": btn_h, "pad": pad, "title_text": title_text, "kicker": kicker,
 		"title_h": title_h, "tallest": tallest, "is_last": pi >= n - 1, "is_first": pi <= 0, "cols": cols, "stances": st, "licences": lic}
+
+
+## pad_help: the pad's buttons for the moves a line names (the line's `pad_acts`), a group each; none on a keyboard's card, or for a move this layout does not bind.
+static func _line_buttons(it: Dictionary, device: String, slot: int, style: String, preset: String) -> Array:
+	var out: Array = []
+	if device == "kbd" or device == "touch" or not UiData.feature("pad_help"):
+		return out
+	for a in it.get("pad_acts", []):
+		if str(a) == "strike" and not UiData.feature("right_hand"):
+			continue
+		if UiGlyphs.bound(preset, str(a), slot):
+			var group: Array = UiGlyphs.specs_for(str(a), device, slot, style, preset)
+			if not group.is_empty():
+				out.append(group)
+	return out
 
 
 ## The scrolling area of the third-party licences page, under its intro line: {rect, rows, lh, fits, tallest, total, top, max, lines, bar, thumb, fs}.
@@ -538,11 +657,16 @@ static func draw(ci: CanvasItem, p: Dictionary, device: String, slot: int, style
 	var kick_h: float = UiText.height(fs_small) * 1.1
 	UiText.draw(ci, str(p["kicker"]), Vector2(inner.position.x, inner.position.y + UiText.ascent(fs_small)), fs_small, dim, -1)
 	UiText.draw(ci, str(p["title_text"]), Vector2(inner.position.x, inner.position.y + kick_h + UiText.ascent(fs_title)), fs_title, ink, -1)
-	if not touch and close.size.x > 0.0:
+	var swap: Rect2 = p.get("swap", Rect2())
+	var pad_hand: bool = str(p.get("hand", "")) == "pad"
+	if not touch and close.size.x > 0.0 and not pad_hand:   # a pad in hand reads its buttons on the card's own buttons, not the keyboard's line
 		var hint: String = str(data.get("hint", ""))
 		var hw: float = UiText.width(hint, fs_small)
-		if close.position.x - hw - 12.0 > inner.position.x + UiText.width(str(p["title_text"]), fs_title) + 20.0:
-			UiText.draw(ci, hint, Vector2(close.position.x - 12.0, close.get_center().y + float(fs_small) * 0.35), fs_small, dim, 1)
+		var hint_right: float = (swap.position.x if swap.has_area() else close.position.x) - 12.0
+		if hint_right - hw > inner.position.x + UiText.width(str(p["title_text"]), fs_title) + 20.0:
+			UiText.draw(ci, hint, Vector2(hint_right, close.get_center().y + float(fs_small) * 0.35), fs_small, dim, 1)
+	if swap.has_area():
+		UiRail.draw_hints(ci, p["swap_entries"], swap.position.x, swap.get_center().y, float(p["swap_gh"]), fs_small, 0.0, 1.0)
 	# The close button: a cross in a square target.
 	UiIcons.rrect(ci, close, close.size.y * 0.25, Color(UiLook.col(UiLook.SCRIM), 0.8), edge, 1.6)
 	var cc: Vector2 = close.get_center()
@@ -573,7 +697,17 @@ static func draw(ci: CanvasItem, p: Dictionary, device: String, slot: int, style
 					UiText.draw(ci, ln, Vector2(rec["label_x"], ly), fs_body, ink, -1)
 					ly += lh
 			_:
-				if not bool(rec.get("plain", false)):
+				var buttons: Array = rec.get("buttons", [])
+				for bi in range(buttons.size()):   # the move's buttons, one under the other, where the icon was
+					var bh: float = float(rec["isz"]) * 0.78
+					var group: Array = buttons[bi]
+					var bw: float = 0.0
+					for sp in group:
+						bw += UiGlyphs.width_spec(sp, bh)
+					var bx: float = (rec["icon_c"] as Vector2).x - bw * 0.5
+					for sp in group:
+						bx += UiGlyphs.draw_spec(ci, sp, Vector2(bx, (rec["icon_c"] as Vector2).y + float(bi) * float(rec["isz"]) * 0.86), bh, 1.0, true)
+				if not bool(rec.get("plain", false)) and buttons.is_empty():
 					_icon(ci, str(it.get("icon", "")), rec["icon_c"], rec["isz"], float(p["cs"]))
 				var ty: float = r.position.y + UiText.ascent(fs_body) + (lh - UiText.height(fs_body)) * 0.5
 				if rec["stance"] != "":
@@ -605,6 +739,15 @@ static func draw(ci: CanvasItem, p: Dictionary, device: String, slot: int, style
 	if not p["is_first"]:
 		_button(ci, back, str(b.get("back", "BACK")), fs_body, false)
 	_button(ci, nxt, str(b.get("done", "GOT IT")) if p["is_last"] else str(b.get("next", "NEXT")), fs_body, true)
+	if pad_hand:   # the pad's buttons beside the card's: A next, D-pad left back, B close
+		var gh2: float = nxt.size.y * 0.55
+		var a_spec: Dictionary = UiGlyphs.spec_control("pad:south", str(p["hand_family"]), style)
+		UiGlyphs.draw_spec(ci, a_spec, Vector2(nxt.position.x - UiGlyphs.width_spec(a_spec, gh2) - 6.0, nxt.get_center().y), gh2, 1.0, true)
+		if not p["is_first"]:
+			UiGlyphs.draw_spec(ci, {"kind": "dpad", "dir": "left", "label": ""}, Vector2(back.end.x + 6.0, back.get_center().y), gh2, 1.0, true)
+		var b_spec: Dictionary = UiGlyphs.spec_control("pad:east", str(p["hand_family"]), style)
+		var gh3: float = close.size.y * 0.5
+		UiGlyphs.draw_spec(ci, b_spec, Vector2(close.position.x - gh3 * 0.4, close.end.y), gh3, 1.0, true)
 	var dots: Array = p["dots"]
 	for i in range(dots.size()):
 		var on: bool = i == int(p["page"])

@@ -170,7 +170,7 @@ static func _digest(S: SimState) -> String:
 ## the slip and the director's integers are read further on, as before. desync_check's coverage row changes each of these on a planet state and
 ## the digest must move.
 const FIGHTER_REST: Array = ["launchPower", "wetT", "ctrlT", "skateV", "skateDir", "skateTv", "boon", "brink", "stunTicks", "wallZ", "rally", "rallied", "rallies",
-	"rallyCool", "breathWear", "id", "sigReadyT", "limbBreaks", "brinkSetups", "brinkOpen", "brinkEx", "flightHits", "wallIn", "wallSide", "wallTurns", "turnDir", "turnB", "turnV"]
+	"rallyCool", "breathWear", "id", "sigReadyT", "limbBreaks", "brinkSetups", "brinkOpen", "brinkEx", "flightHits", "wallIn", "wallSide", "wallTurns", "turnDir", "turnB", "turnV", "hitBits", "hitLaunch"]
 const ACT_HASHED: Array = ["v2", "guardSince", "dodgeTick", "dodgeCool", "burstCool", "mode", "assist", "formReady", "burstFired", "breakIn", "flow"]   # as SimHash's fighter block lists them
 const RUSH_HASHED: Array = ["off", "end", "arc", "x0", "y0", "dur", "loop", "lr", "lm", "lu", "ls", "px", "py", "pz"]
 const STYLE_HASHED: Array = ["bi", "filled", "label", "leaveT", "shiftAt", "runKind", "runLen", "runMax", "sigLanded"]
@@ -196,6 +196,13 @@ static func _fighterRest(v: PackedFloat64Array, md: HashingContext, S: SimState,
 	_fields(v, md, f.act, ACT_HASHED)
 	if S.brakeOn and f.brk != null:
 		_fields(v, md, f.brk, SimBrake.HASHED)
+	if S.skidOn and f.skd != null:
+		_fields(v, md, f.skd, SimSkid.HASHED)
+		_fields(v, md, f.input, SimHash.SKID_INTENT)   # the skid's two signals, as SimHash reads them
+		if S.takeOffOn or S.staminaOn:
+			_fields(v, md, f.skd, SimSkid.HASHED2)
+	if S.staminaOn and not S.fleeOn and f.stm != null:
+		_fields(v, md, f.stm, SimFlee.METER)
 	if S.fleeOn and f.fle != null:
 		_fields(v, md, f.fle, SimFlee.HASHED)
 	if S.formsOn and f.form != null:

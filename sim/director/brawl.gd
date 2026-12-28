@@ -3255,7 +3255,14 @@ static func inPlaceTick(S: SimState, f) -> void:
 	var most: int = int(ch.maxTicks)
 	if kept:
 		most = (1 << 30) if DirBeamMove.strikeOn() else int(DirStick.cfg().autoGoTicks)   # as in the brawl it left: with the stages on, a hold never goes by itself
-	if held and n < most:
+	if held and (k & GC_STEER) != 0 and (SimWell.heldAway(f, o) or DirBands.band(f, o) != DirBands.CLOSE):
+		# press.padAnswers: he never let go, so it never goes by itself while he steers away (it waits, as a held X or Y does);
+		# with the left stick back it goes, as they do
+		if SimWell.heldAway(f, o) or DirStick.heldFor(S, f) < SimInputData.ti(["strike", "dwell"], 12):
+			return
+	elif held and n < most:
+		return
+	if (k & GC_STEER) != 0 and _steerEnd(S, f, o):
 		return
 	var full: bool = n >= most or ((n >= int(ch.fullTicks)) if kind == 1 else DirBeamMove.fullNow(f))
 	_ipEnd(f)
@@ -3290,6 +3297,25 @@ static func inPlaceTick(S: SimState, f) -> void:
 		_gcS(f, GC_IPK, 2 | GC_BGO | ((S.tick + 1) << 9))   # the stick's planted charge on its way in: so what stops it can be named (gcStopped). Nothing else reads it: begin() takes it off
 
 
+## press.padAnswers: the release of a charge planted by a push made while he steered away. Steering away
+## still and out of reach: under the dwell it was a flick, refused with no strike ("Steering away"); past it the charge is
+## thrown where he stands and meets nothing, with no flight and no turn. Otherwise (the left stick back, or the rival come
+## into reach) it goes as any planted charge does.
+static func _steerEnd(S: SimState, f, o) -> bool:
+	if not SimWell.heldAway(f, o) or DirBands.band(f, o) == DirBands.CLOSE:
+		return false
+	if DirStick.heldFor(S, f) < SimInputData.ti(["strike", "dwell"], 12):   # live ticks: a hit-stop doesn't make a flick a hold
+		DirStick.requestEnd(S, f, "steering", false)
+		_ipLost(S, f, 0, "taken back")
+		SimFx.cue(S, f, "charge_drop", "", "")
+		SimEvents.feed(S, f.name + " STEERING AWAY", "a flick: no strike")
+	else:
+		_ipLost(S, f, 4, "reach")
+		SimFx.cue(S, f, "charge_drop", "reach", "")
+		SimEvents.feed(S, f.name + " THROWS IT WHERE HE STANDS", "let go while steering away: it meets nothing")
+	return true
+
+
 ## grabCharge C5 (outlivesBrawl): the brawl's ends that are no blow, send or set piece of their own: the rival's flight strike, signature,
 ## Driver, boost-away (left) or burst, the pair apart or walking apart, an idle brawl, a zip, a beam. A blow, a send, a set piece, a KO
 ## never come here. His own action ends the charge as it starts (inPlaceTick, gcOwnAction).
@@ -3299,6 +3325,7 @@ const GC_BGO: int = 128     # GC_IPK, not in place: a B let go outside a brawl, 
 const GC_BFULL: int = 256   # ... let go full
 const GC_CHASE: int = 16    # GC_IPK, with GC_BRAWL (a charge in place from the middle band has its press-log entry there): let go in a brawl he then left, and it goes after him
 const GC_LEFT: int = 32     # ... and he left by a dodge
+const GC_STEER: int = 512   # in place only (above it, a release's tick): planted by a push made while he steered away (press.padAnswers)
 const GC_CHASES: Array = ["flight", "left", "apart", "walk", "idle", "zip"]   # how he leaves, for a blow that goes after him
 const GC_BEATS: Dictionary = {"burst": "his burst", "signature": "his signature", "beam": "beam"}   # ... and what beats it as the brawl ends
 static var _gcHanding: bool = false   # a charge being handed in (_gcHandIn), for _throw, in one call stack
@@ -4781,10 +4808,11 @@ static func sentTick(S: SimState) -> void:
 				_s(f, SENT, 1)
 		elif _g(f, SENT) == 1 and f.state == "free" and f.stunTicks <= 0:
 			_s(f, SENT, 0)
-			_s(f, MOVE_AT, S.tick + lock)
+			_s(f, MOVE_AT, S.tick + (mini(lock, int(cfg().firstMove.get("afterWayOut", 0))) if S.takeOffOn and _wayOut(f) and S.tick - f.skd.upTick <= 1 else lock))
 			if bool(_rcfg().get("enabled", false)):
 				_s(f, RET_N, 1)   # he is returning: his approach back and his first blow back are read (bands.return)
 				_s(f, RET_AT, _now(S))
+		_keptRefused(S, f)
 
 
 ## No window shorter for a freeze (DirWindows; rulings-2026-10-19b 4c): his windows that count every tick, the riposte
@@ -4850,6 +4878,36 @@ static func recoilFree(f) -> void:
 ## True while the first move is the rival's: f was sent, and is free for fewer than firstMove.lockTicks.
 static func moveLocked(S: SimState, f) -> bool:
 	return on() and (_g(f, SENT) == 1 or S.tick < _g(f, MOVE_AT))
+
+
+## The skid f is just out of ended in a way out they paid stamina for (SimSkid): a get-up or a take-off. It lifts the wait
+## (the-skid.md section 2, "An attack from out of reach"). After a dig to the stop, a brake in a hop or nothing pressed it stands.
+static func _wayOut(f) -> bool:
+	return f.skd != null and f.skd.upTick >= 0 and (f.skd.flyT > 0 or f.skd.keep > SimSkid.keepDigTicks)
+
+
+## True while f digs, gets up or takes off: a press from out of reach is kept for the tick of control, as nobody knows yet
+## whether the wait will stand. If it does, _keptRefused refuses it then.
+static func keeps(S: SimState, f) -> bool:
+	return S.takeOffOn and f.act.v2 and f.state == "launched" and f.skd != null and (f.skd.dig or f.skd.stopT > 0 or f.skd.offT > 0)
+
+
+## A press made at tick `at`, before the way out f paid for gave control: it flies in from any distance.
+static func keptOver(S: SimState, f, at: int) -> bool:
+	return S.takeOffOn and _wayOut(f) and at >= 0 and at <= f.skd.upTick
+
+
+## The kept presses of a skid that ended without one: refused from out of reach, and told. Before DirHands reads the queue: a press
+## that comes to nothing doesn't end the ticks nothing may land on them.
+static func _keptRefused(S: SimState, f) -> void:
+	if not S.takeOffOn or f.act.queue.is_empty() or f.state != "free" or not moveLocked(S, f) or DirBands.band(f, rivalOf(S, f)) == DirBands.CLOSE:
+		return
+	while not SimAct.peek(f).is_empty():
+		var q: Array = SimAct.peek(f)
+		if int(q[0]) == SimAct.SIG or int(q[1]) == 1:
+			return   # (energy isn't held back)
+		SimAct.pop(f)
+		moveRefused(S, f, DirExchange.KIND[int(q[0])])
 
 
 ## True while A has the first move on D (firstMove.pursue): D was sent, is free again, and may not yet start an

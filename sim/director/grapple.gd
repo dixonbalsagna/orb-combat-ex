@@ -137,7 +137,7 @@ static func telling(f) -> bool:
 ## True when a catch of f's on o would be taken now (DirBrawl._aiVsHold): the grapple on, no lockout on f, o not just
 ## thrown and still in the brawl. f's line being free is the caller's to read.
 static func canCatch(S: SimState, f, o) -> bool:
-	return on() and S.tick >= _g(f, LOCK) and S.tick >= _g(o, NOGRAB) and o.state == "locked"
+	return on() and S.tick >= _g(f, LOCK) and S.tick >= _g(o, NOGRAB) and o.state == "locked" and not DirHands.off(S, o)
 
 
 ## For UI, Animation and QA: f's grapple now. Empty when none. mode: "tell" or "clinch"; role: "catcher" or "caught";
@@ -165,6 +165,9 @@ static func takesA(S: SimState, f) -> bool:
 ## A outside a brawl: in the close band it starts a brawl with the catch as its first blow, as X starts one with a blow; anywhere else it's the
 ## far band's taunt, on its own ladder. False when he can't act, or it's not his to take: the empty-button cue says so.
 static func press(S: SimState, f) -> bool:
+	if DirOpenHand.on(S):
+		DirOpenHand.press(S, f)   # the grab in Pile-On (docs/director/open-hand-build.md; horde.json grab, off on main)
+		return true
 	if on() and DirHorde.on(S):
 		DirExchange.refused(S, f, "horde_grab")   # the horde: the grab is not in the first version, said
 		return true
@@ -173,7 +176,7 @@ static func press(S: SimState, f) -> bool:
 	if (f.state != "free" and f.state != "charging") or f.stunTicks > 0:
 		return false
 	var o = SimRoster.opp(S, f)
-	if o.state == "launched" or o.state == "down" or o.state == "dropped":
+	if o.state == "launched" or o.state == "down" or o.state == "dropped" or DirHands.off(S, o):
 		return false
 	if DirBands.band(f, o) == DirBands.CLOSE:
 		if _reachMisses(f, o) and S.tick >= _g(f, LOCK):
@@ -224,7 +227,7 @@ static func tick(S: SimState, ex) -> void:
 	var c: Dictionary = cfg()
 	for f in [ex.A, ex.D]:
 		var o = ex.D if f == ex.A else ex.A
-		if _g(f, MODE) == 0 and _g(o, MODE) != 2 and f.stunTicks <= 0 and f.input.context and not f.input.guard and f.act.mode != 1:
+		if _g(f, MODE) == 0 and _g(o, MODE) != 2 and f.stunTicks <= 0 and f.input.context and (not f.input.guard or DirInterrupt.bareNow(S, f)) and f.act.mode != 1:
 			if _g(o, MODE) == 1:
 				_s(f, VOID, 1)   # an A in the rival's tell is early: it voids his tech
 				_cue(S, f, o, "grapple_stray", "early")

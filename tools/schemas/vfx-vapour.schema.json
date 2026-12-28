@@ -1,0 +1,385 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "meridian/vfx-vapour",
+  "title": "vfx dust and steam (version 1)",
+  "description": "data/vfx/vapour.json: the dust behind a skidding body and the steam off ice, snow and water. Presentation only. Version field: version. Policy: closed.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "version",
+    "cold",
+    "dust",
+    "steam"
+  ],
+  "properties": {
+    "version": {
+      "const": 1
+    },
+    "cold": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "ice",
+        "snow"
+      ],
+      "properties": {
+        "ice": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        },
+        "snow": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "dust": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "cap",
+        "min_speed",
+        "step_bh",
+        "per_tick",
+        "size_bh",
+        "slow_size",
+        "life_s",
+        "grow_s",
+        "back_bh",
+        "depth_bh",
+        "front_share",
+        "follow",
+        "rise",
+        "drag",
+        "soil_dry",
+        "lift",
+        "lift_calm",
+        "tone",
+        "tone_calm",
+        "alpha"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "cap": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 128
+        },
+        "min_speed": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 5000
+        },
+        "step_bh": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 4
+        },
+        "per_tick": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 4
+        },
+        "size_bh": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 3
+          }
+        },
+        "slow_size": {
+          "type": "number",
+          "minimum": 0.1,
+          "maximum": 1
+        },
+        "life_s": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 3
+          }
+        },
+        "grow_s": {
+          "type": "number",
+          "minimum": 0.02,
+          "maximum": 1
+        },
+        "back_bh": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 4
+          }
+        },
+        "depth_bh": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 2
+          }
+        },
+        "front_share": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.4
+        },
+        "follow": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        },
+        "rise": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 300
+          }
+        },
+        "drag": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "soil_dry": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1
+        },
+        "lift": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        },
+        "lift_calm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.15
+        },
+        "tone": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "tone_calm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.1
+        },
+        "alpha": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 1
+        }
+      }
+    },
+    "steam": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "enabled",
+        "cap",
+        "per_tick",
+        "slide_per_s",
+        "slide_size_bh",
+        "burst",
+        "burst_size_bh",
+        "beam_size_bh",
+        "beam_gap_ticks",
+        "charge_per_s",
+        "life_s",
+        "grow_s",
+        "rise",
+        "drag",
+        "sway_bh",
+        "ground",
+        "lift",
+        "lift_calm",
+        "lum_max",
+        "lum_water",
+        "tone",
+        "tone_calm",
+        "alpha",
+        "alpha_calm"
+      ],
+      "properties": {
+        "enabled": {
+          "type": "boolean"
+        },
+        "cap": {
+          "type": "integer",
+          "minimum": 8,
+          "maximum": 64
+        },
+        "per_tick": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 8
+        },
+        "slide_per_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 40
+        },
+        "slide_size_bh": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 2
+          }
+        },
+        "burst": {
+          "type": "array",
+          "minItems": 4,
+          "maxItems": 4,
+          "items": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 16
+          }
+        },
+        "burst_size_bh": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 2
+          }
+        },
+        "beam_size_bh": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0.1,
+            "maximum": 2
+          }
+        },
+        "beam_gap_ticks": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 30
+        },
+        "charge_per_s": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 30
+        },
+        "life_s": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0.2,
+            "maximum": 3
+          }
+        },
+        "grow_s": {
+          "type": "number",
+          "minimum": 0.02,
+          "maximum": 1
+        },
+        "rise": {
+          "type": "array",
+          "minItems": 2,
+          "maxItems": 2,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 400
+          }
+        },
+        "drag": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 20
+        },
+        "sway_bh": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        },
+        "ground": {
+          "type": "array",
+          "minItems": 3,
+          "maxItems": 3,
+          "items": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 1
+          }
+        },
+        "lift": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.5
+        },
+        "lift_calm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.15
+        },
+        "lum_max": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 0.9
+        },
+        "tone": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.2
+        },
+        "tone_calm": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 0.1
+        },
+        "alpha": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 1
+        },
+        "alpha_calm": {
+          "type": "number",
+          "minimum": 0.2,
+          "maximum": 1
+        },
+        "lum_water": {
+          "type": "number",
+          "minimum": 0.3,
+          "maximum": 0.8
+        }
+      }
+    }
+  }
+}

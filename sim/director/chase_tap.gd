@@ -82,7 +82,7 @@ static func sent(S: SimState, att, plan: Dictionary) -> void:
 ## The one he sent, in the air, that a tap can go after; null if none.
 static func _target(S: SimState, A):
 	var D = DirBrawl.rivalOf(S, A)
-	if D.state != "launched" or D.launchBy != A or D.launchSpecial or _g(A, T_KNOCK) != 0:
+	if D.state != "launched" or D.launchBy != A or D.launchSpecial or _g(A, T_KNOCK) != 0 or DirHands.leaving(D):
 		return null   # (a knock-back isn't a send; a B send's journey is the defender's until he's down: Game Design, 2026-12-07)
 	return D
 
@@ -319,6 +319,12 @@ static func landed(S: SimState, A, D, heavy: bool) -> void:
 	_s(A, T_RISEW, 2 if heavy else 1)
 
 
+## The blow that waits at a landing goes: the body has left the ground by itself (DirHands.leaves).
+static func forget(A) -> void:
+	if _g(A, T_RISE) != 0:
+		_s(A, T_RISE, 0)
+
+
 ## The blow that reached his landing lands as he gets up, an ordinary blow he can guard (power-scale.md, "a tap that reaches a landing":
 ## it replaces "for the first move", and stands in for the meteor's apex spike). If he got up out of reach (a crater's bounce carries him
 ## off), the chaser rushes to him, in riseRushTicks at most, and it lands as he arrives: the follow-up always hits something. It lapses after
@@ -333,11 +339,18 @@ static func _rising(S: SimState, A) -> void:
 	if S.game.ko != null or DirBrawl.exOf(S) != null or D.state == "launched" and (w & 4) != 0 or (A.state != "free" and A.rush == null) or now - (at - 1) > int(cfg().get("riseTicks", 60)):
 		_s(A, T_RISE, 0)
 		return
-	if (w & 4) == 0 and (D.state == "launched" or D.embedT > 0):
-		_s(A, T_RISE, now + 1)   # still coming down (a curve's chaser gets there first), or embedded: riseTicks counts from his get-up
+	if (w & 4) == 0 and (D.state == "launched" or D.embedT > 0 or DirHands.off(S, D)):
+		_s(A, T_RISE, now + 1)   # still coming down (a curve's chaser gets there first), or embedded, or hands are off a body that skidded: riseTicks counts from there
 		return
-	if D.state != "free" or ((w & 4) != 0 and now < at - 1):
+	var late: int = DirHands.waited(D)   # hands were off it: the blow has waited for this tick
+	if (D.state != "free" and not (late > 0 and D.state == "charging")) or ((w & 4) != 0 and now < at - 1):
 		return   # still down, or on the way to him
+	if late == 2:   # a dodge tapped as they came up: the blow that waited meets nothing
+		_s(A, T_RISE, 0)
+		A.rush = null
+		var ms = DirBrawl._ev(S, A, "miss", "dodged", "y" if (w & 3) == 2 else "x")
+		ms.target = float(S.fighters.find(D))
+		return
 	var reach: float = 2.0 * float(DirChase.cfg().get("catchBh", 1.5)) * DirInterrupt.BH
 	if DirBands.dist(A, D) > reach and (w & 4) == 0:
 		var ticks: int = clampi(int(ceil(DirBands.dist(A, D) / (float(cfg().maxSpeed) * SimConst.DT))), 2, int(cfg().get("riseRushTicks", 20)))

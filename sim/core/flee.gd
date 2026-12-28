@@ -47,6 +47,8 @@ const FILE: String = "res://data/fight/vitals.json"
 const BH: float = 75.0   # a body height in units (DirInterrupt.BH)
 ## The flee state the gameplay hash reads, only while S.fleeOn (hash.gd).
 const HASHED: Array = ["wind", "winded", "openT", "backLeft", "back", "opening", "far", "spent", "restWait"]
+## ... and what of Fighter.stm it reads, only while S.staminaOn and the flee rules are off.
+const METER: Array = ["wind", "winded", "restWait"]
 
 static var _d = null
 static var _hash: String = ""
@@ -229,7 +231,7 @@ static func rival(S: SimState, f):
 ## Free and under his own control: his own flight moves him (not a rush, a send, a hold, a stun, or the running exchange, whose
 ## beats move him: a slip's flight is one).
 static func own(S: SimState, f) -> bool:
-	if f.state != "free" or f.rush != null or f.stunTicks > 0:
+	if f.state != "free" or f.rush != null or f.stunTicks > 0 or f.pr != null:   # (a carry costs no wind)
 		return false
 	var ex = SimDir.exOf(S)
 	return ex == null or (ex.A != f and ex.D != f)
@@ -282,21 +284,75 @@ static func tick(S: SimState, f, dt: float) -> void:
 		fl.restWait -= 1   # R3: no rest until restDelaySec after the last spend
 	elif restWhenOpening or not fl.opening:
 		# F2: resting, out of the running exchange, spending nothing, not opening the gap
-		var ex = SimDir.exOf(S)
-		var r: float = restPerSec * (bodyRegen0 + bodyRegen1 * SimMathx.jclamp(f.hp / f.maxhp, 0.0, 1.0))
-		if SimWounds.battered(f, SimWounds.LEGS):
-			r *= legsMul
-		if ex != null and (ex.A == f or ex.D == f):
-			r *= restInEx
-		fl.wind = minf(windMax, fl.wind + r * dt)
-	if fl.wind <= 0.0:
-		fl.winded = true
-	elif fl.winded and fl.wind >= recoverAt:
-		fl.winded = false
+		_rest(S, f, fl, dt)
+	_breath(fl)
 	if fl.winded != wasWinded:
 		_tell(S, f, "winded", fl.winded)
 	if fl.back != wasBack:
 		_tell(S, f, "turned_back", fl.back)
+
+
+## One resting tick (F2): the flee rules' wind, and the skid's meter.
+static func _rest(S: SimState, f, fl, dt: float) -> void:
+	var ex = SimDir.exOf(S)
+	var r: float = restPerSec * (bodyRegen0 + bodyRegen1 * SimMathx.jclamp(f.hp / f.maxhp, 0.0, 1.0))
+	if SimWounds.battered(f, SimWounds.LEGS):
+		r *= legsMul
+	if ex != null and (ex.A == f or ex.D == f):
+		r *= restInEx
+	fl.wind = minf(windMax, fl.wind + r * dt)
+
+
+## Out of breath at 0, and until the wind is back to recoverAt.
+static func _breath(fl) -> void:
+	if fl.wind <= 0.0:
+		fl.winded = true
+	elif fl.winded and fl.wind >= recoverAt:
+		fl.winded = false
+
+
+# ------------------------------------------------------------------ the stamina meter
+# The wind as the skid's stamina (docs/design/the-skid.md section 7; S.staminaOn). Where the flee rules run it is their wind,
+# and their tick rests it. Where they don't it is Fighter.stm, with none of their rules: a spend, the rest and out of breath.
+
+## A new fighter's meter, full.
+static func newMeter() -> SimState.FleeState:
+	_ensure()
+	var m := SimState.FleeState.new()
+	m.wind = windMax
+	return m
+
+
+## The meter a spend comes from: the flee rules' wind where they run, else the skid's own; null with neither.
+static func meterOf(f):
+	return f.fle if f.fle != null else f.stm
+
+
+## Spend up to `amount` of the meter and say what was paid. A spend starts the wait before rest; one that empties it winds them.
+static func spend(S: SimState, f, amount: float) -> float:
+	var m = meterOf(f)
+	var paid: float = clampf(amount, 0.0, m.wind)
+	if paid <= 0.0:
+		return 0.0
+	m.wind -= paid
+	m.restWait = restDelayTicks
+	if m.wind <= 0.0 and not m.winded:
+		m.winded = true
+		_tell(S, f, "winded", true)
+	return paid
+
+
+## Each live tick of Fighter.stm while the flee rules are off (SimFighter.stepFighter, where their tick would be).
+static func meterTick(S: SimState, f, dt: float) -> void:
+	var m = f.stm
+	var was: bool = m.winded
+	if m.restWait > 0:
+		m.restWait -= 1
+	else:
+		_rest(S, f, m, dt)
+	_breath(m)
+	if m.winded != was:
+		_tell(S, f, "winded", m.winded)
 
 
 ## A change told: the cue (kind, "on" or "off") and the feed's line.

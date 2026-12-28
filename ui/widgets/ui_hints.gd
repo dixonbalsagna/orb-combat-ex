@@ -48,6 +48,8 @@ static func legend_alpha(m: UiFighterModel, mode: String, prompts_on: bool, t: f
 	var base: float = visible_alpha(m, mode, prompts_on, t)
 	if m.ai or mode == "off":
 		return base
+	if m.skid != "" or m.practice:
+		return 1.0   # the one row that works now
 	var pop: float = clampf((3.0 - m.stance_kind_t) / 0.5, 0.0, 1.0)
 	if POP_ACKS.has(m.press_ack_kind):
 		pop = maxf(pop, clampf((ACK_POP - m.press_ack_t) / 0.3, 0.0, 1.0))
@@ -197,7 +199,7 @@ static func preset_id(m: UiFighterModel, o: Dictionary) -> String:
 		if int(o.get("kbd_humans", o.get("humans", 1))) >= 2:
 			return "kb-shared-p%d" % (clampi(m.slot, 0, 1) + 1)
 		return "kb-solo"
-	if m.slot == 1 and o.has("pad_preset_p2"):
+	if SimInputData.pref_slot(m.slot) == 1 and o.has("pad_preset_p2"):
 		return str(o["pad_preset_p2"])
 	return str(o.get("pad_preset", "arena"))
 
@@ -275,9 +277,9 @@ const STYLE_OPTION := {"guard": "guard_style", "dodge": "manoeuvre_style", "powe
 static func styles(m: UiFighterModel, o: Dictionary) -> Dictionary:
 	var out := {}
 	for a in STYLE_OPTION:
-		out[a] = str(o.get(str(STYLE_OPTION[a]) + ("_p2" if m.slot == 1 else ""), "hold"))
+		out[a] = str(o.get(str(STYLE_OPTION[a]) + ("_p2" if SimInputData.pref_slot(m.slot) == 1 else ""), "hold"))
 	if UiData.feature("right_hand"):   # the right-hand attacks' styles, read only while Controls' switch is on: strike style, and whether this player strikes with the D-pad (dpad_mirror, or a pad with no second stick)
-		var sfx: String = "_p2" if m.slot == 1 else ""
+		var sfx: String = "_p2" if SimInputData.pref_slot(m.slot) == 1 else ""
 		out["strike"] = str(o.get("strike_style" + sfx, "hold"))
 		var mir: String = str(o.get("dpad_mirror" + sfx, "auto"))
 		var on_pad: bool = m.device != "" and m.device != "kbd"   # the D-pad mirror is for a controller
@@ -285,7 +287,20 @@ static func styles(m: UiFighterModel, o: Dictionary) -> Dictionary:
 	return out
 
 
+## A thrown player in a skid, and the player of the practice thrower: nothing else they could press does anything, so the list is the one row for the button that digs in (docs/design/the-skid.md §2).
+## The dodge button, or Guard on the simple layout (Controls' brake button). No taking off and no stamina: those are not built.
+static func skid_rows(m: UiFighterModel, scheme: String, styles: Dictionary = {}) -> Array:
+	var act: String = "guard" if scheme.begins_with("simple") else "dodge"
+	if not UiGlyphs.bound(scheme, act, m.slot):
+		return []
+	var toggle: String = "_toggle" if str(styles.get(act, "hold")) == "toggle" else ""
+	var word: String = "prompt.skid_up" if m.skid == "dig" else ("prompt.skid_dig" if m.skid == "open" else "prompt.skid_wait")   # "" only in the practice, between LT's moments: it says when
+	return [{"acts": [act], "label": UiData.t(word + toggle), "teach": true, "held": m.skid == "dig"}]
+
+
 static func rows(m: UiFighterModel, scheme: String, energy: String = "hold", styles: Dictionary = {}) -> Array:
+	if m.skid != "" or m.practice:
+		return skid_rows(m, scheme, styles)
 	var sc: Dictionary = scheme_of(scheme)
 	var out: Array = []
 	var by_stance: bool = stance_layout(scheme, m.slot)
@@ -390,7 +405,7 @@ static func _act0(r: Dictionary) -> String:
 
 ## The player's own energy style ("hold" or "toggle"): player one's option, or player two's.
 static func energy_style(m: UiFighterModel, o: Dictionary) -> String:
-	return str(o.get("energy_style_p2" if m.slot == 1 else "energy_style", "hold"))
+	return str(o.get("energy_style_p2" if SimInputData.pref_slot(m.slot) == 1 else "energy_style", "hold"))
 
 
 ## The glyph specs of one row, flat: each action's binding in the layout, a power group (Power then its face buttons) joined by a plus.
@@ -662,7 +677,7 @@ static func lit_b(m: UiFighterModel) -> bool:
 static func sig(m: UiFighterModel, alpha: float, preset: String, energy: String = "hold", reduced: bool = false, compact: bool = false, styles: Dictionary = {}) -> Array:
 	var ack_step: int = 0 if m.press_ack_kind == "" or m.press_ack_t >= ACK_SECONDS else (1 if reduced else 1 + int(m.press_ack_t / ACK_SECONDS * 6.0))
 	var cf: float = charge_frac(m, reduced)
-	return [m.teach, m.teach_acts.size(), m.beat_rows.size() + 100 * m.beat_stage, m.trial_push, int(m.beat_ring * 10.0), m.out, m.cstage, m.device, m.slot, int(alpha * 10.0), preset, m.avail["transform"], m.left_side, m.form_shown, energy, m.stance_kind, m.press_ack_kind, m.press_ack_cell, ack_step,
+	return [m.skid, m.practice, m.teach, m.teach_acts.size(), m.beat_rows.size() + 100 * m.beat_stage, m.trial_push, int(m.beat_ring * 10.0), m.out, m.cstage, m.device, m.slot, int(alpha * 10.0), preset, m.avail["transform"], m.left_side, m.form_shown, energy, m.stance_kind, m.press_ack_kind, m.press_ack_cell, ack_step,
 		int(cf * 8.0) if cf >= 0.0 else -1, m.charge_cell if m.charge_on else "", lit_b(m), UiStance.three(), m.punish_left > 0.0, m.flurry_dots, UiStance.launch_marks() and m.gauge_full, compact, str(styles.get("guard", "hold")) + str(styles.get("dodge", "hold")) + str(styles.get("power", "hold")) + str(styles.get("strike", "")) + str(styles.get("_mirror", "")), UiData.refused("actions").size()]
 
 
@@ -672,7 +687,7 @@ static func screen_box(m: UiFighterModel, rect: Rect2, s: float, o: Dictionary) 
 	if (p["rows"] as Array).is_empty():
 		return Rect2()
 	var box: Rect2 = p["box"]
-	var bx: float = box.position.x if m.left_side else rect.end.x - box.size.x
+	var bx: float = box.position.x if bool(o.get("left", m.left_side)) else rect.end.x - box.size.x
 	var out := Rect2(bx, box.position.y, box.size.x, box.size.y)
 	var up: Rect2 = p.get("beside_box", Rect2())
 	if up.size.y > 0.0:
@@ -699,7 +714,7 @@ static func draw(ci: CanvasItem, m: UiFighterModel, rect: Rect2, s: float, o: Di
 	var gh: float = p["gh"]
 	var fs: int = p["fs"]
 	var gap: float = p["gap"]
-	var left: bool = m.left_side
+	var left: bool = bool(o.get("left", m.left_side))   # (a list in the other column is laid from that column's edge, as the marks are)
 	var box: Rect2 = p["box"]
 	var ack_a: float = ack_alpha(m, bool(o.get("reduced_motion", false)))
 	UiText.no_outline = true

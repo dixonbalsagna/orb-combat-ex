@@ -13,6 +13,8 @@ extends RefCounted
 ##   AIR      it flies an arc from where the send found it, under hangGrav of the launched step's gravity, with no drag. The arc's
 ##            landing is read once at the send: if it would land in under hangTicks, its clock slows so it takes hangTicks, but
 ##            never below paceFloor of real pace. The pace changes time, never the path: it lands where its arc lands.
+##            With the body hit on (S.bodyHitOn), a send whose own speed is fullPaceFrom or more is never slowed: it's a
+##            projectile, and the speed it shows is the speed that hits (Game Design, rulings section 2, "Into the pack").
 ##   GROUND   it lies still where it landed, live and hittable, until the director sends it again or puts it down (its _away).
 ##   SLAM     it's driven straight down at slam.speed to the ground or a roof, however high.
 ##   SLAMMED  it lies in the crater its slam dug, until the director puts it down.
@@ -84,6 +86,7 @@ static func send(S: SimState, f, vx: float, vy: float, vz: float = 0.0, o: Dicti
 	f.state = "juggled"
 	f.rush = null
 	f.launchBy = null
+	f.hitBits = 0   # a new flight has struck nothing (sim/core/bodyhit.gd)
 	f.stateT = 0.0
 	f.embedT = 0
 	j.phase = AIR
@@ -107,6 +110,15 @@ static func send(S: SimState, f, vx: float, vy: float, vz: float = 0.0, o: Dicti
 	_tumble(f, j, vx, vy)
 	SimFx.cue(S, f, "juggle_send", str(j.sends), "")
 	return true
+
+
+## A body hit took some of its speed (sim/core/bodyhit.gd): the arc is drawn again from where it is, at the same pace, with
+## `factor` of the speed it shows. A slam is driven straight down and keeps its own.
+static func slow(S: SimState, f, factor: float) -> void:
+	var j = f.jug
+	if j == null or j.phase != AIR or j.k <= 0.0:
+		return
+	_arc(S, f, j, f.vx * factor / j.k, f.vy * factor / j.k, j.vz, false)
 
 
 ## A catch is a send on a body already in the air: the same call, so the two never drift apart.
@@ -211,7 +223,9 @@ static func _arc(S: SimState, f, j, vx: float, vy: float, vz: float, plan: bool)
 		if audit:
 			_auditForecast(S, j, n)
 		var hang: float = num("hangTicks", 40.0)
-		j.k = 1.0 if float(n) >= hang else maxf(float(n) / hang, num("paceFloor", 0.25))
+		var full: float = num("fullPaceFrom", 0.0)   # 0: none
+		var thrown: bool = S.bodyHitOn and full > 0.0 and SimDetMath.hypot(vx, vy) >= full   # a projectile: never slowed
+		j.k = 1.0 if float(n) >= hang or thrown else maxf(float(n) / hang, num("paceFloor", 0.25))
 		if blind == 1:
 			j.k = 1.0
 		j.left = int(ceil(float(n) / j.k))

@@ -512,6 +512,10 @@
       "schema": "director-stick.schema.json"
     },
     {
+      "match": "data/director/thrower.json",
+      "schema": "director-thrower.schema.json"
+    },
+    {
       "match": "data/director/plain_fight.json",
       "schema": "director-plain-fight.schema.json"
     },
@@ -738,6 +742,10 @@
     {
       "match": "data/vfx/plough.json",
       "schema": "vfx-plough.schema.json"
+    },
+    {
+      "match": "data/vfx/vapour.json",
+      "schema": "vfx-vapour.schema.json"
     },
     {
       "match": "data/vfx/skid.json",
@@ -1036,12 +1044,20 @@
       "schema": "fight-meet.schema.json"
     },
     {
+      "match": "data/fight/pair.json",
+      "schema": "fight-pair.schema.json"
+    },
+    {
       "match": "data/fight/bodyhit.json",
       "schema": "fight-bodyhit.schema.json"
     },
     {
       "match": "data/fight/words.json",
       "schema": "fight-words.schema.json"
+    },
+    {
+      "match": "data/fight/skid.json",
+      "schema": "fight-skid.schema.json"
     }
   ]
 }

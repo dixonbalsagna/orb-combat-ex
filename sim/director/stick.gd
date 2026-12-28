@@ -309,6 +309,12 @@ static func requestEnd(S: SimState, f, why: String, queue: bool) -> void:
 		SimFx.cue(S, f, "stick_refused", NAMES[dir], why)
 
 
+## The pad hears that a push planted while he steers away (DirBands.farPressNow) was answered: it charges.
+static func heard(S: SimState, f) -> void:
+	var p: int = _g(f, ST_PEND)
+	SimFx.cue(S, f, "stick_start", NAMES[p & 7], str(((p >> 3) & 511) - 1))
+
+
 ## How far a carried charge let go outside a brawl reaches past striking distance, in body heights: what a hold let go in a brawl does (_release): chargeClose's firstBh at stage 2 and fullBh at 3, its level's own reach below.
 static func carryReach(S: SimState, f) -> float:
 	var l: int = _payable(f, _strikeLvl(S, f, f.input) if (f.input.rsRelease or DirBeamMove.strikeOn()) else int(_reader().level_at(heldFor(S, f))))
@@ -572,6 +578,11 @@ static func _start(S: SimState, f, i) -> void:
 		if DirHorde.on(S) and not DirHorde.beamsOn():
 			SimFx.cue(S, f, "stick_refused", NAMES[dir], "horde_sig")   # the horde: the stick's beam is refused (section 5's beams.enabled lifts it), said once (as every stick refusal)
 			return
+		if DirOpenHand.holding(f):
+			return   # a grab holds somebody: the stick is the release on this layer too, as any blow is, and it charges nothing
+		if DirOpenHand.handsFull(f):
+			SimFx.cue(S, f, "stick_refused", NAMES[dir], "busy")   # a grab reaches, or has just missed: no beam from those hands
+			return
 		if dir == TOWARD and DirBeamPlay.stickAnswer(S, f):
 			var told: bool = false
 			for k in range(S.out.fx.size() - 1, -1, -1):
@@ -661,11 +672,13 @@ static func _waiting(S: SimState, f) -> void:
 		return
 	if not _cant(S, f) and not (swept and _planned(S, f)):
 		_s(f, ST_BUF, 0)
-		if (b & RECOV) != 0 and age > int(cfg().flickKeep.get("recoverTicks", 20)):
+		if (b & RECOV) != 0 and age > SimSkid.keepLife(S, f, int(cfg().flickKeep.get("recoverTicks", 20))):   # (longer for a skid's dig and get-up)
 			SimFx.cue(S, f, "stick_refused", NAMES[d], "recovering")   # made early in his flight: too old to be his first blow out (ruling 1)
 			return
 		if not swept or f.input.rsHeld:
+			keptOver = DirBrawl.keptOver(S, f, S.tick - age)   # (made before a way out of a skid gave control: from far off it flies in, where a fresh flick taunts)
 			_go(S, f, d, ((b >> 3) & 511) - 1, swept and not keepOn())   # (a swept hold goes only if he's still holding it, and quietly: its press was told; with flickKeep it wasn't)
+			keptOver = false
 			if swept:
 				_s(f, ST_RL, _g(f, ST_RL) | RL_SWEPT)
 		elif keepOn():
@@ -735,6 +748,7 @@ static func _bufTicks() -> int:
 
 
 static var asking: bool = false       # not state: true while _go asks for its request (DirBrawl.moveRefused then stays quiet)
+static var keptOver: bool = false     # not state: ... and that press was kept over a way out of a skid (DirBrawl.keptOver)
 static var askRefused: bool = false   # not state: ... and the first move refused it
 
 

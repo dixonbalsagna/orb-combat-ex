@@ -160,14 +160,19 @@ static func tick(S: SimState, f, dt: float) -> void:
 			_end(S, f, "ground")
 			return
 		var v: float = speed(f)
+		var low: float = b.v0 / controlDiv if S.skidOn and SimSkid.holdsBrake(f) else 0.0   # (a skid's hop, before the skid opens: it slows no further than where it would give control back, so they fall on)
+		if low > 0.0 and v <= low:
+			return
 		var r: float = rate * (1.0 if f.ki > 0.0 else noKiMul)
-		var nv: float = SimMathx.jmax(0.0, v - r * dt)
+		var nv: float = SimMathx.jmax(low, v - r * dt)
 		var k: float = nv / v if v > 0.0 else 0.0
 		f.vx *= k
 		f.vy *= k
 		f.ki = SimMathx.jmax(0.0, f.ki - kiPerSec * dt)
 		if nv < b.v0 / controlDiv:
 			_end(S, f, "speed")
+			if S.skidOn and f.skd != null:
+				SimSkid.braked(S, f)
 			_control(S, f)
 	elif held and can:
 		b.on = true

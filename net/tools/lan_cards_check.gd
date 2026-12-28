@@ -714,8 +714,11 @@ func _againRow(mode: Dictionary = ONE_ON_ONE) -> void:
 	j.hud.show_pause_menu(true)
 	h.hud.pause_menu_choose("again")
 	_frames([h, j], 30)
-	var waiting: bool = h.hud.lan.over == "waiting" and str(h.hud.pause_menu_plan()["facts_lines"]).contains("press Play again")
-	var wants: bool = j.hud.lan.over == "wants" and str(j.hud.pause_menu_plan()["facts_lines"]).contains("wants to play again")
+	var card: bool = UiData.feature("rematch_card")   # with the three-choice card (UI) both lines read differently; with its switch on, the card's own words must show
+	var mine: String = UiData.t("prompt.card_waiting") if card else UiLanFlow.word("wait_again")
+	var theirs: String = UiData.t("prompt.card_friend_ready") if card else UiLanFlow.word("wants_again")
+	var waiting: bool = h.hud.lan.over == "waiting" and str(h.hud.pause_menu_plan()["facts_lines"]).contains(mine)
+	var wants: bool = j.hud.lan.over == "wants" and str(j.hud.pause_menu_plan()["facts_lines"]).contains(theirs)
 	ok(ended and waiting and wants, "play again, %s: the match over on both; the PC that pressed waits for its friend, the other sees its friend wants to play again (%s %s %s)" % [_modeName(mode), ended, waiting, wants])
 	var built0: int = h.game.starts + j.game.starts
 	var old: Array = [h.link.lan.net, j.link.lan.net]

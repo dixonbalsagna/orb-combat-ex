@@ -119,6 +119,8 @@ static func hint_specs(device: String, id: String, style: String) -> Array:
 			return [UiGlyphs.spec_control("pad:east", "xbox", style)] if pad else [{"kind": "key", "label": "Esc"}]
 		"start":
 			return [UiGlyphs.spec_control("pad:start", "xbox", style)] if pad else [{"kind": "key", "label": "P"}]
+		"swap":
+			return [UiGlyphs.spec_control("pad:north", "xbox", style)] if pad else [{"kind": "key", "label": "Tab"}]
 		"move", "change":
 			return [{"kind": "dpad", "dir": "all", "label": ""}] if pad else [{"kind": "key", "label": "Arrows"}]
 		"letter":

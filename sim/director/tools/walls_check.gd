@@ -30,8 +30,9 @@ extends SceneTree
 ##      cue's end. W14 the knock-back's flip in the air: its end, its air time (RC_AIR). (recoilFlip on for W13 and W14: off on main.)
 ##      With the projectile meeting on nothing is cut: the cue, the distance and the reel say the way as sent, the body meets the face on it, and
 ##      the building_hit cue at the face says where it was really stopped, thrown back or let through.
+## W16: a player in a gap between two houses, or with a house at the back, is come down to and hit; no circling place is under a house.
 
-const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15"]
+const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15", "w16"]
 var fails: int = 0
 var checks: int = 0
 
@@ -289,18 +290,18 @@ func _w3() -> void:
 			var ph: float = float(n) * SimMathx.PI / 36.0
 			var x: float = SimWrap.wrap(P.x + DirHorde._crowdR() * SimDetMath.sin(ph))
 			var y: float = DirHorde._circleY(S, P, false, ph)
-			if DirWalls.openAt(S, x, y, 0.0):
+			if DirHorde._placeOpen(S, x, y, 0.0):
 				continue
 			found = true
 			var op: Array = DirHorde._openPlace(S, P, 0.0, ph, 0.0)
-			var open_: bool = not op.is_empty() and DirWalls.openAt(S, float(op[0]), float(op[1]), 0.0)
+			var open_: bool = not op.is_empty() and DirHorde._placeOpen(S, float(op[0]), float(op[1]), 0.0)
 			# the nearest: no open place on the circle a smaller step away either way
 			var k: int = 0
 			for m in range(1, int(DirWalls.cfg().placeSteps) + 1):
 				var q0: float = ph + float(m) * step
 				var q1: float = ph - float(m) * step
-				if DirWalls.openAt(S, SimWrap.wrap(P.x + DirHorde._crowdR() * SimDetMath.sin(q0)), DirHorde._circleY(S, P, false, q0), 0.0) \
-						or DirWalls.openAt(S, SimWrap.wrap(P.x + DirHorde._crowdR() * SimDetMath.sin(q1)), DirHorde._circleY(S, P, false, q1), 0.0):
+				if DirHorde._placeOpen(S, SimWrap.wrap(P.x + DirHorde._crowdR() * SimDetMath.sin(q0)), DirHorde._circleY(S, P, false, q0), 0.0) \
+						or DirHorde._placeOpen(S, SimWrap.wrap(P.x + DirHorde._crowdR() * SimDetMath.sin(q1)), DirHorde._circleY(S, P, false, q1), 0.0):
 					k = m
 					break
 			var mine: float = 0.0
@@ -1150,3 +1151,102 @@ func _w15roof(w: Array) -> Dictionary:
 	var on: float = f.y - float(w[3])
 	SimCore.dispose(S)
 	return {"ok": hits == 0 and on >= -1.0 and on < 30.0, "said": "it ends %.1f over the roof, %d meeting(s)" % [on, hits]}
+
+
+## W16: a player close to houses is reached (docs/audio/pending/leave-check-stuck: 99 wind-ups in 90 s, none landed). The match Audio saved: its first seat starts between two
+## houses with less than two bodies' room, and stands still. Then the two rules behind it, on field planet 7.
+func _w16() -> void:
+	print("-- W16: a player in a gap between two houses, or with a house at the back, is come down to and hit")
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 13807805, {"p1": false, "p2": true}, {"aiLevel": "medium", "arena": {"c": ["bfebbbb2881d6a7b", "3fdcf775732f9856", "bfcadd18c366db3c"], "cols": 4800,
+		"t": ["bfdbb84c50243e38", "bfec860944800000", "bfc11d5c1fc7a639"]}, "assists": [[], []], "horde": true, "intro": false, "planet": 4, "planetGen": 3, "planetSize": "medium",
+		"slots": ["PROTAGONIST", "RIVAL"], "touch": 1, "v2": [true, true], "waves": 4, "walls": true})
+	var P = S.fighters[0]
+	_ground(S, P, 131000.0)
+	var room: Array = _room(S, P)   # how far P can go either way before a house stops it
+	var pad: Array = [SimIntent.new(), null, null, null, null]
+	var wind: int = 0
+	var hits: int = 0
+	var first: int = -1
+	var most: int = 0   # the most pack bodies within half a body of another at one tick, while no blow holds them (read, not judged)
+	var stood: bool = true
+	for t in range(1800):
+		P.hp = P.maxhp   # (an idle seat outlives the count)
+		SimCore.step(S, pad)
+		for e in S.out.fx:
+			if e.type == "cue" and e.kind == "horde_wind":
+				wind += 1
+			elif e.type == "cue" and e.kind == "horde_pack" and int(e.actor) == 0 and String(e.text) == "hit":
+				hits += 1
+				first = t if first < 0 else first
+		S.out.fx.clear()
+		S.out.feed.clear()
+		stood = stood and absf(SimWrap.sdx(131000.0, P.x)) < DirBands.BH
+		var close: int = 0
+		for i in range(SimHorde.seats, SimHorde.placeEnd()):
+			for j in range(i + 1, SimHorde.placeEnd()):
+				var a = S.fighters[i]
+				var b = S.fighters[j]
+				if not a.out and not b.out and a.hd.phase == 2 and b.hd.phase == 2 and DirBands.dist(a, b) < 0.5 * DirBands.BH:
+					close += 1
+		most = maxi(most, close)
+	var narrow: bool = float(room[0]) + float(room[1]) < 2.0 * SimDepth.rx
+	ok(narrow and stood and hits >= 5, "W16 the gap: room for %.0f units left and %.0f right; in 30 s %d wind-ups, %d hits (5 or more), the first at %.1f s" % [
+		float(room[0]), float(room[1]), wind, hits, float(first) / 60.0])
+	print("W16 read (not judged): at most %d pair(s) of circling bodies in one place at a tick" % most)
+	SimCore.dispose(S)
+
+	S = SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": 7, "planetGen": 3, "walls": true})
+	var w: Array = _pick(S, _across(S, 150.0, 900.0, 900.0), [[-1.0, 0.0], [-3.0 * DirBands.BH, 0.0]])
+	if w.is_empty():
+		ok(false, "W16: field planet 7 has a house across the line with open ground before it")
+		SimCore.dispose(S)
+		return
+	P = S.fighters[0]
+	_ground(S, P, float(w[1]) - 1.0)   # the house at P's back
+	var f = S.fighters[2]
+	_ground(S, f, float(w[1]) - 3.0 * DirBands.BH)
+	f.state = "free"
+	f.rush = null
+	var dx: float = SimWrap.sdx(f.x, P.x)
+	var near_ := SimIntent.new()
+	near_.mx = 0.35
+	DirWalls.steer(S, f, near_, absf(dx))
+	var far_ := SimIntent.new()
+	far_.mx = 0.35
+	DirWalls.steer(S, f, far_, absf(SimWrap.sdx(f.x, float(w[2]))) + 10.0)
+	ok(near_.my == 0.0 and near_.mx == 0.35 and far_.my == 1.0, "W16 a house at the player's back: the step in stays level (up %.0f); going past the house, it climbs (up %.0f)" % [near_.my, far_.my])
+
+	var under: int = 0
+	var blocked: int = 0
+	for n in range(72):
+		var ph: float = float(n) * SimMathx.PI / 36.0
+		var x: float = SimWrap.wrap(P.x + DirHorde._crowdR() * SimDetMath.sin(ph))
+		var y: float = DirHorde._circleY(S, P, false, ph)
+		if DirHorde._placeOpen(S, x, y, 0.0):
+			under += 1 if DirWalls.inside(S, x, maxf(y, WorldTerrain.groundY(S, x, 0.0)), 0.0) != null else 0
+			continue
+		blocked += 1
+		var op: Array = DirHorde._openPlace(S, P, 0.0, ph, 0.0)
+		if op.is_empty() or DirWalls.inside(S, float(op[0]), maxf(float(op[1]), WorldTerrain.groundY(S, float(op[0]), 0.0)), 0.0) != null:
+			under += 1
+	ok(under == 0 and blocked > 0, "W16 circling beside a house: of 72 places %d are in or under it, and each is moved to one that isn't (%d left there)" % [blocked, under])
+	SimCore.dispose(S)
+
+
+## How far seat f can go along the line before a standing building stops it: [left, right], up to 600 units.
+func _room(S: SimState, f) -> Array:
+	var out: Array = [600.0, 600.0]
+	for b in S.buildings:
+		if not b.alive or not SimBox.span(b, f.z, SimDepth.rx, SimDepth.rz) or f.y > WorldStructures.baseY(S, b) + WorldStructures.curH(b):
+			continue
+		var lo: float = SimWrap.sdx(f.x, b.x + SimBox.lo)
+		var hi: float = SimWrap.sdx(f.x, b.x + SimBox.hi)
+		if lo > 0.0:
+			out[1] = minf(out[1], lo)
+		elif hi < 0.0:
+			out[0] = minf(out[0], -hi)
+		else:
+			out = [0.0, 0.0]
+	return out

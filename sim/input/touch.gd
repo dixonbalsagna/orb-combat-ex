@@ -79,6 +79,7 @@ var req_sig: bool = false
 
 # I2c: edges and holds that intent v2 carries.
 var _guard_press: bool = false
+var _let_go: bool = false
 var _dodge_edge: bool = false
 var _power_press: bool = false
 var _power_tap: bool = false
@@ -160,9 +161,17 @@ func energy_latched() -> bool:
 	return _full != null and _full.energy_latched()
 
 
+## The host's word, each tick: SimSkid.sendOf this fighter.
+func set_send(n: int) -> void:
+	if _full != null:
+		_full.set_send(n)
+
+
 ## The host's word, each tick, that this fighter is sent (launched). Full touch has its Dodge hold (LT's bit) and ignores it.
 func set_sent(on: bool) -> void:
 	sent = on
+	if _full != null:
+		_full.set_sent(on)
 
 
 ## The two slow-button settings (Full touch only; the Simple attack's hold is a weight, not a charge): a latched charge, and charges off.
@@ -338,6 +347,8 @@ func touch_up(id: int) -> void:
 		_owner.erase(t.w)
 		_touches.erase(id)
 		return
+	if t.w == "guard" and not full_mode and SimInputData.skid_signals_on():
+		_let_go = true   # the finger off Guard: the skid's let-go (never release_all)
 	if t.w == "attack" and t.layer and not t.fired:
 		_special_edge = 7   # Power held and a tap on Attack: the director's special, on the release
 	elif t.w == "attack" and not t.fired:
@@ -372,6 +383,7 @@ func release_all() -> void:
 	req_heavy = false
 	req_sig = false
 	_guard_press = false
+	_let_go = false
 	_dodge_edge = false
 	_power_press = false
 	_power_tap = false
@@ -414,8 +426,10 @@ func _check_flick(t: Dictionary) -> void:
 	_dash_until = tick + int(cfg.dashTicks)
 	_dodge_edge = true
 	if full_mode:
+		var had: bool = _full.let_go_waiting()
 		_full.press("touch:dodge")
 		_full.release("touch:dodge")
+		_full.drop_let_go(had)   # a flick is a dodge, not a finger coming off the brake
 
 
 func _axis(a: float) -> float:
@@ -475,6 +489,8 @@ func build() -> SimIntent:
 	i.my = my
 	i.guard = guard
 	i.guardPress = _guard_press
+	i.brakeLetGo = _let_go
+	i.brakeHeld = SimInputData.skid_signals_on() and guard
 	i.dodge = _dodge_edge
 	i.sprint = sprint
 	i.power = power
@@ -511,7 +527,7 @@ func build() -> SimIntent:
 	i.guard = i.guard and (mask & SimStance.DEFENSIVE) != 0
 	i.guardPress = i.guardPress and (mask & SimStance.DEFENSIVE) != 0
 	i.sprint = i.sprint and (mask & SimStance.MANOEUVRE) != 0
-	i.stanceMask = SimStance.air_brake_mask(mask, sent, true)   # Guard held while sent is the air brake's bit (switch, off)
+	i.stanceMask = SimStance.air_brake_mask(mask, sent, true, on_now)   # sent: Guard (and the outer ring over Power) is the air brake's bit
 	# Today's fields, until I3: a flick's dash or a sprint is the dash; Power held past holdTicks is the channel.
 	i.dash = dashing or i.sprint
 	i.charge = power and not _power_voided and (tick - _power_t0) >= int(cfg.holdTicks)
@@ -653,6 +669,7 @@ func consumed() -> void:
 
 ## The requests are spent (a step took them, or a pause dropped them). Only a step that was taken advances `live`.
 func _clear_requests() -> void:
+	_let_go = false
 	req_light = false
 	req_heavy = false
 	req_sig = false

@@ -229,6 +229,7 @@ func poll() -> void:
 		_startReq = []
 		_building = true
 		game.lan_start(r[0], r[1], r[2], lan.hubSlot)
+		lan.logControls()   # which pad was picked, before anything is pressed
 		_drops = _hostDrops()
 	if _building and not bool(game.lan_building()):
 		_building = false
@@ -298,6 +299,7 @@ func _newLan() -> NetLan:
 	l.auraFn = func() -> Dictionary: return _myAura()
 	l.auraCleanFn = func(d) -> Dictionary: return UiAura.clean(d)   # whatever the friend sent, never trusted (NP-02)
 	l.buildProgressFn = func() -> float: return float(game.lan_build_progress()) if game.has_method("lan_build_progress") else -1.0   # 0 to 1 while it builds (main.gd); -1 from a game that can't say
+	l.perfFn = func() -> Dictionary: return game.perf_block() if game.has_method("perf_block") else {}   # the report's frame times (main.gd)
 	l.mayPlayFn = func() -> bool: return bool(game.lan_reduced())
 	return l
 

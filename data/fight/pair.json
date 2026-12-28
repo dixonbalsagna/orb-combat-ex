@@ -1,0 +1,22 @@
+{
+  "schema": "fight.pair/1",
+  "_note": "Two bodies held together, the grab's pair (sim/core/pair.gd, docs/architecture/pair.md). Numbers: Game Design's docs/design/the-open-hand.md section 2. Units: 75 is a body height (bh); speeds are units a second.",
+  "enabled": false,
+  "_enabled": "the one switch (S.pairOn; a setup may set its own \"pair\"). Off, nobody can be taken and a match is the same to the bit",
+  "gap": 34,
+  "_gap": "centre to centre, level",
+  "gapTicks": 6,
+  "_gapTicks": "the gap is closed to and the two brought level in this many ticks, each moving half",
+  "lift": 22.5,
+  "_lift": "0.3 bh: both ride this far over the ground, or the water's floor",
+  "push": 44,
+  "_push": "what the holder's stick adds a tick",
+  "drive": 430,
+  "_drive": "how fast the stick alone takes the pair",
+  "dash": 1750,
+  "_dash": "and with LT held",
+  "struck": 900,
+  "_struck": "into the ground, a wall or a house at this or more, straight into it, the pair tells the director; slower it slides or passes",
+  "mostPerTick": 225,
+  "_mostPerTick": "3 bh: the furthest the pair goes in a tick"
+}
