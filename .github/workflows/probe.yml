@@ -1,0 +1,139 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  w2-new:
+    name: "Harder for two, runs of 2 waves, new numbers"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --waves=2
+  w2-old:
+    name: "Harder for two, runs of 2 waves, old numbers"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --waves=2 --before
+  w3-new:
+    name: "Harder for two, runs of 3 waves, new numbers"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --waves=3
+  w3-old:
+    name: "Harder for two, runs of 3 waves, old numbers"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --waves=3 --before
+  w4-new:
+    name: "Harder for two, runs of 4 waves, new numbers"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --waves=4
+  w4-old:
+    name: "Harder for two, runs of 4 waves, old numbers"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: Run 1
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/director/tools/finish_count.gd -- --waves=4 --before
