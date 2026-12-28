@@ -1,0 +1,141 @@
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index e9e04f5..104fec2 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -332,11 +332,13 @@ static func lastPool(S: SimState, A, M) -> int:
+ 
+ 
+ ## The way a finish planned into something goes, by its planned line: over INTO_DEG up, over INTO_DEG down, or across. Animation picks its hit frame by the same line
+-## and the same angle (AnimFighter._fin_angle_way), so the strike and the frame agree. Read only.
++## and the same angle (AnimFighter._fin_angle_way), so the strike and the frame agree. Planned as the blow will send it: at its own level's speed, and the plain
++## way it keeps when the thing is gone. Read only.
+ static func _intoWay(S: SimState, A, M) -> int:
+-	var p: Dictionary = _plan(S, A, M, INTO, false, DirHorde._tg(A, F_B), row(int(A.hd.w), DirHorde._tg(A, DirHorde.T_KDIR), -1), S.tick, _hx(A, M))
++	var v: int = DirHorde._tg(A, F_PLAN)
++	var p: Dictionary = _plan(S, A, M, INTO, v & 8 != 0, DirHorde._tg(A, F_B), pressRow(A), S.tick, _hx(A, M), v >> 6, DirHorde._tg(A, F_TILT))
+ 	if int(p.way) != INTO:
+-		return ACROSS
++		return int(p.way)
+ 	var a: float = INTO_DEG * SimMathx.PI / 180.0
+ 	var y: float = float(p.plan.uy) * SimDetMath.cos(a)
+ 	var x: float = absf(float(p.plan.ux)) * SimDetMath.sin(a)
+@@ -369,6 +371,11 @@ static func row(w: int, kd: int, lvl: int) -> int:
+ 	return lvl if lvl >= 2 else (1 if w >= 3 else 0)
+ 
+ 
++## The row of the blow seat A has in hand, from its press to its contact, its charge level in it (the views' too: AnimFighter._fin_plan_deg). Read only.
++static func pressRow(A) -> int:
++	return row(int(A.hd.w), DirHorde._tg(A, DirHorde.T_KDIR), DirHorde._tg(A, DirHorde.T_CL) - 1 if DirHorde.chargeOn() else -1)
++
++
+ const ROWS: Array = ["light", "heavy", "level2", "level3"]
+ 
+ 
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index 3169e9d..b59644b 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -25,7 +25,7 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
+-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house]]:
++	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
+ 		if only.is_empty() or only.has(r[0]):
+ 			print("-- " + r[0])
+ 			(r[1] as Callable).call()
+@@ -1867,6 +1867,94 @@ func _house() -> void:
+ 	_walls = false
+ 
+ 
++## A finish thrown into something draws its strike from the way its line goes (finish.ownLast; Combat's into-by-its-line, docs/combat/pending/last-strike): over
++## 20 degrees up, over 20 down, or across. A tap and a full charge: level at towers stood on the line, and down and toward from over the houses. Only a roof takes a
++## throw from above (WorldBrunt.aimDown; every aim at a wall rises, AIM_UY), and only with World's roofs on (roof.json: off here, on in Orb's state), so they're on for
++## this row in both. The line is the one the blow of that level flies; within a degree of a border either strike is right.
++func _intoRow() -> void:
++	var c: Dictionary = DirFinish.cfg()
++	var had: Array = [c.get("ownLast", false), _walls, WorldBrunt.roofOn()]
++	c["ownLast"] = true
++	_walls = true
++	WorldBrunt.setRoof(true)
++	var pools: Dictionary = DirRecipe.rec().pools
++	var S0 := _scene(0.0, 3.0, 1.0, 2.0)   # (the tier the blows are thrown at)
++	var throws: Array = []   # [what, x, h, face, level, the building to stand on the line or -1]
++	var towers: int = 0
++	var bi: int = -1
++	while towers < 6:
++		bi = _alongside(S0, true, bi + 1)
++		if bi < 0:
++			break
++		towers += 1
++		for gap in [1.8, 2.6]:
++			for h in [2.0, 3.5]:
++				for lvl in [0, 3]:
++					throws.append(["level", SimWrap.wrap(WorldBrunt.nearEdge(S0.buildings[bi], 1.0, 0.0) - gap * BH), h, 1.0, lvl, bi])
++	# from 4 bh over a roof and 4 bh to a side of it, both ways: those the finish can be aimed at from there, one a house for each level
++	var A0 = S0.fighters[0]
++	var M0 = S0.fighters[_body(S0)]
++	var houses: Array = [0, 0]
++	for b in S0.buildings:
++		if not b.alive or not WorldBrunt.roofTarget(b):
++			continue
++		for lvl in [0, 3]:
++			if houses[lvl / 3] >= 8:
++				continue
++			for hx in [1.0, -1.0]:
++				M0.x = SimWrap.wrap(b.x - hx * 4.0 * BH)
++				M0.y = WorldStructures.baseY(S0, b) + WorldStructures.curH(b) + 4.0 * BH
++				A0.x = SimWrap.wrap(M0.x - hx * 1.2 * BH)
++				A0.y = M0.y
++				if WorldTerrain.seaAt(S0, M0.x) or not DirFinish._setPiece(S0, A0, M0, DirFinish.row(3, 0, lvl), -90.0 + float(c.straightDeg.upDown), -float(c.straightDeg.toward), hx).get("roof", false):
++					continue
++				throws.append(["down", M0.x, (M0.y - SimJuggle._surface(S0, M0.x, 1.0e6, 0.0)) / BH, hx, lvl, -1])
++				houses[lvl / 3] += 1
++				break
++	var into: Dictionary = {"tap down": 0, "tap level": 0, "full down": 0, "full level": 0}
++	var bad: Array = []
++	var close: int = 0
++	var acrossWrong: int = 0   # ... that a strike always from across's pool would get wrong
++	var slowWrong: int = 0     # ... that a line planned without the charge would
++	for t in throws:
++		var lvl: int = t[4]
++		var S := _scene(float(t[1]), float(t[2]), float(t[3]), 2.0)
++		var z: float = 0.0
++		if int(t[5]) >= 0:
++			z = S.buildings[t[5]].z
++			S.buildings[t[5]].z = 0.0
++		var line: Array = []
++		var each := func(S2: SimState, body, _r: Dictionary) -> void:
++			var A = S2.fighters[0]
++			if not line.is_empty() or body == null or A.hd.at == 0 or DirHorde._tg(A, DirFinish.F_PLAN) & 7 != DirFinish.INTO:
++				return
++			for of_ in [DirFinish.row(int(A.hd.w), DirHorde._tg(A, DirHorde.T_KDIR), lvl), DirFinish.row(int(A.hd.w), DirHorde._tg(A, DirHorde.T_KDIR), -1)]:
++				var p: Dictionary = DirFinish._plan(S2, A, body, DirFinish.INTO, false, DirHorde._tg(A, DirFinish.F_B), of_, S2.tick, DirFinish._hx(A, body))
++				line.append(rad_to_deg(atan2(float(p.plan.uy), absf(float(p.plan.ux)))) if int(p.way) == DirFinish.INTO else 0.0)
++		var side: float = float(t[3]) * (0.7071 if t[0] == "down" else 1.0)
++		var r: Dictionary = _blow(S, S.fighters[_body(S)].x, float(t[2]), "S" if lvl > 0 else "B", lvl, side, -0.7071 if t[0] == "down" else 0.0, -80, 0, each)
++		if int(t[5]) >= 0:
++			S.buildings[t[5]].z = z
++		if String(r.said) != "into" or line.is_empty():
++			continue
++		var key: String = "%s %s" % ["full" if lvl > 0 else "tap", t[0]]
++		into[key] += 1
++		if absf(absf(float(line[0])) - 20.0) < 1.0:
++			close += 1
++			continue
++		var from := func(deg: float) -> String: return "brawl.last.up" if deg > 20.0 else ("brawl.last.down" if deg < -20.0 else "brawl.last.across")
++		var pool: String = from.call(float(line[0]))
++		if not (pools[DirRecipe.poolKey(S.fighters[0])][pool] as Array).any(func(q): return String(q.id) == String(r.piece)):
++			bad.append("%s, line %.0f: %s" % [key, line[0], r.piece])
++		acrossWrong += 1 if pool != "brawl.last.across" else 0
++		slowWrong += 1 if pool != from.call(float(line[1])) else 0
++	_ok(bad.is_empty() and int(into["tap down"]) > 0 and int(into["full down"]) > 0 and int(into["tap level"]) + int(into["full level"]) > 0, "thrown into something, level at %d towers and down at %d and %d houses (a tap, a full charge), %s went in: %d with another way's strike than their line's %s (%d within a degree of a border)" % [towers, houses[0], houses[1], str(into), bad.size(), str(bad.slice(0, 6)), close])
++	_ok(acrossWrong > 0, "negative control: a strike always from across's pool would be wrong for %d of them; a line planned without the charge for %d" % [acrossWrong, slowWrong])
++	WorldBrunt.setRoof(had[2])
++	c["ownLast"] = had[0]
++	_walls = had[1]
++
++
+ ## The first building of its kind (a house whose front is within 3 bh behind the line, or a taller one anywhere) with 2.8 bh of clear, level ground before it.
+ func _alongside(S0: SimState, big: bool, from: int = 0) -> int:
+ 	for bi in range(from, S0.buildings.size()):
