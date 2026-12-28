@@ -1,0 +1,231 @@
+diff --git a/sim/director/tools/dbg_reds.gd b/sim/director/tools/dbg_reds.gd
+new file mode 100644
+index 0000000..03f159f
+--- /dev/null
++++ b/sim/director/tools/dbg_reds.gd
+@@ -0,0 +1,225 @@
++extends SceneTree
++## Scratch, never to land. Two rows of horde_check went red in the whole run with the mends of 28 December: T19 (an X masher never hit a winding grunt) and T36 (no charged blast sent a body). Is it the
++## circle (play.clearCircle), the way in (play.standClear), or the one seed? Each run is played four ways, over the seeds given.
++##   godot --headless --path . --script res://sim/director/tools/dbg_reds.gd -- [--t19=39,40,41,42,43,44] [--t36=5,6,7,8,9,10] [--ticks=3000]
++## The pads are horde_check's own: _qmasher (X every 8 ticks) and _t36run's. Prints FAIL when nobody wound up, or no charged blast was let go.
++
++const BHU: float = 75.0
++const PLAYS: Dictionary = {"power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
++const WAYS: Array = [["was", false, false], ["circle", true, false], ["way in", false, true], ["both", true, true]]
++
++var _bad: int = 0
++
++
++func _init() -> void:
++	var arg: Dictionary = {"t19": "39,40,41,42,43,44", "t36": "5,6,7,8,9,10", "ticks": "3000"}
++	for a in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = a.trim_prefix("--").split("=")
++		if kv.size() == 2 and arg.has(kv[0]):
++			arg[kv[0]] = kv[1]
++	var play: Dictionary = SimHorde.data().play
++	print("R| %s; Pile-On %s, target %s, hold %s, walls %s, blasts %s" % [str(arg), str(SimHorde.enabled()), str(DirHorde.targetOn()), str(DirHorde.holdOn()), str(SimDepth.walls()), str(DirBlast.on())])
++	for w in WAYS:
++		play["clearCircle"] = w[1]
++		play["standClear"] = w[2]
++		var all: Dictionary = {}
++		for sd in String(arg.t19).split(",", false):
++			var r: Dictionary = _masher(int(sd), int(arg.ticks))
++			print("R|   T19 seed %s, %s: %s" % [sd, w[0], _say19(r)])
++			_add(all, r)
++		if not all.is_empty():
++			print("R| == T19, an X masher from wave 3, %s: %s" % [w[0], _say19(all)])
++			if int(all.winds) == 0:
++				print("  FAIL R| T19 %s: no grunt wound up: nothing to read" % w[0])
++				_bad += 1
++	for w in WAYS:
++		play["clearCircle"] = w[1]
++		play["standClear"] = w[2]
++		var all: Dictionary = {}
++		for sd in String(arg.t36).split(",", false):
++			var r: Dictionary = _blaster(int(sd), int(arg.ticks))
++			print("R|   T36 seed %s, %s: %s" % [sd, w[0], _say36(r)])
++			_add(all, r)
++		if not all.is_empty():
++			print("R| == T36, every attack in turn, fall flight on, %s: %s" % [w[0], _say36(all)])
++			if int(all.fired) == 0:
++				print("  FAIL R| T36 %s: no charged blast was let go: nothing to read" % w[0])
++				_bad += 1
++	print("REDS: %d check(s) failed" % _bad)
++	quit(1 if _bad > 0 else 0)
++
++
++func _add(to: Dictionary, r: Dictionary) -> void:
++	for k in r.keys():
++		to[k] = to.get(k, 0) + r[k]
++
++
++func _say19(r: Dictionary) -> String:
++	return "%d ticks; grunts (bruisers and speedsters) wound up %d times, for %d ticks, the player %.1f bh off as a wind-up began and %.1f as its blow came due; all enemies' blows: hit %d, missed %d; X landed on grunts %d times: in the fight %d, winding up %d, open %d, reeling %d; on fodder %d; shrugs %d; felled %d" % [
++		r.ticks, r.winds, r.windTicks, float(r.begin) / maxf(1.0, float(r.winds)), float(r.due) / maxf(1.0, float(r.dues)), r.hit, r.miss, int(r.on2) + int(r.on3) + int(r.on4) + int(r.on5), r.on2, r.on3, r.on4, r.on5, r.fodder, r.shrugs, r.felled]
++
++
++func _say36(r: Dictionary) -> String:
++	return "%d ticks; charged blasts begun %d, let go %d, landed on an enemy %d (%d of them already broken or sent); bolts and tapped blasts landed %d; falls by a blast: dropped %d, sent %d, launched %d; by a blow: %d, %d, %d" % [
++		r.ticks, r.begun, r.fired, r.big, r.bigLate, r.small, r["blast dropped"], r["blast sent"], r["blast launched"], r["blow dropped"], r["blow sent"], r["blow launched"]]
++
++
++func _near(S: SimState, s: int):
++	var a = S.fighters[s]
++	var best = null
++	var bd: float = INF
++	for k in range(2, 5):
++		var M = S.fighters[k]
++		if M.out or M.hd.phase == 6:
++			continue
++		var d: float = DirBands.dist(a, M)
++		if d < bd:
++			bd = d
++			best = M
++	return best
++
++
++## horde_check's _shrugRun with its _qmasher, counted by what the enemy was doing as the tick began.
++func _masher(seed: int, ticks: int) -> Dictionary:
++	var su: Dictionary = PLAYS.duplicate(true)
++	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
++	S.horde.wave = 2
++	var r: Dictionary = {"ticks": 0, "winds": 0, "windTicks": 0, "begin": 0.0, "due": 0.0, "dues": 0, "hit": 0, "miss": 0, "on2": 0, "on3": 0, "on4": 0, "on5": 0, "fodder": 0, "shrugs": 0, "felled": 0}
++	for t in range(ticks):
++		var P = S.fighters[0]
++		var was: Dictionary = {}
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var M = S.fighters[k]
++			was[k] = [0 if M.out else int(M.hd.phase), int(M.hd.kind), int(M.hd.at)]
++		P.hp = P.maxhp
++		var i := SimIntent.new()
++		i.mode = 0
++		var N = _near(S, 0)
++		if N != null and DirBands.dist(P, N) > 2.0 * BHU:
++			i.mx = 1.0 if SimWrap.sdx(P.x, N.x) > 0.0 else -1.0
++			i.my = clampf((N.y - P.y) / 400.0, -1.0, 1.0)
++			i.dash = DirBands.dist(P, N) > 20.0 * BHU
++		i.light = t % 8 == 0
++		i.lightHeld = t % 8 == 0
++		SimCore.step(S, [i, null, null, null, null])
++		r.ticks += 1
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var M = S.fighters[k]
++			if M.out or M.hd.kind == 1:
++				continue
++			if M.hd.phase == 3:
++				r.windTicks += 1
++				if int(was[k][0]) != 3:
++					r.winds += 1
++					r.begin += DirBands.dist(P, M) / BHU
++			elif int(was[k][0]) == 3 and M.hd.phase == 4:
++				r.dues += 1
++				r.due += DirBands.dist(P, M) / BHU
++		for e in S.out.fx:
++			if e.type == "cue" and String(e.kind) == "horde_shrug":
++				r.shrugs += 1
++			elif e.type == "cue" and String(e.kind) == "horde_pack":
++				r.hit += 1 if String(e.text) == "hit" else 0
++				r.miss += 1 if String(e.text) in ["miss", "dodged", "blocked", "guarded"] else 0
++			elif e.type == "cue" and String(e.kind) in ["horde_fall", "horde_break"]:
++				r.felled += 1
++			elif e.type == "damage" and bool(e.number) and String(e.kind) == "light" and int(e.attacker) == 0 and was.has(int(e.victim)):
++				var w: Array = was[int(e.victim)]
++				if int(w[1]) == 1:
++					r.fodder += 1
++				elif r.has("on%d" % int(w[0])):
++					r["on%d" % int(w[0])] += 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++		if SimCore.ended(S):
++			break
++	SimCore.dispose(S)
++	return r
++
++
++## horde_check's _t36run with fall flight on.
++func _blaster(seed: int, ticks: int) -> Dictionary:
++	var su: Dictionary = PLAYS.duplicate(true)
++	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "aiLevel": "medium", "hordeFlight": true}, true)
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, seed, {"p1": false, "p2": true}, su)
++	var r: Dictionary = {"ticks": 0, "begun": 0, "fired": 0, "big": 0, "bigLate": 0, "small": 0}
++	for a in ["blast", "blow"]:
++		for b in ["dropped", "sent", "launched"]:
++			r["%s %s" % [a, b]] = 0
++	var ct: int = int(DirBlast.data().heavy.chargeTicks) + 4
++	var cyc: int = 0
++	var hold: int = 0
++	var up: Dictionary = {}
++	while int(r.ticks) < ticks and S.horde.over == 0:
++		var t: int = int(r.ticks)
++		var P = S.fighters[0]
++		P.hp = P.maxhp
++		P.ki = 100.0
++		S.fighters[1].hp = S.fighters[1].maxhp
++		var i := SimIntent.new()
++		i.mode = 0
++		var M = null
++		var bd: float = INF
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var f = S.fighters[k]
++			up[k] = not f.out and f.hd.phase >= 1 and f.hd.phase <= 5
++			if up[k]:
++				var q: float = absf(SimWrap.sdx(P.x, f.x)) + absf(f.y - P.y) * 0.5
++				if q < bd:
++					bd = q
++					M = f
++		if hold > 0:
++			hold -= 1
++			i.mode = 1
++			i.heavyHeld = hold > 0
++			r.fired += 1 if hold == 0 else 0
++		elif M != null:
++			var d: float = DirBands.dist(P, M)
++			if d > DirHorde.lungeReach(S) * 0.7:
++				i.mx = 1.0 if SimWrap.sdx(P.x, M.x) > 0.0 else -1.0
++				i.my = clampf((M.y - P.y) / 400.0, -1.0, 1.0)
++			if d <= DirHorde.lungeReach(S) and t % 15 == 0:
++				var n: int = cyc % 7
++				cyc += 1
++				i.light = n == 0 or n == 3 or n == 5
++				i.heavy = n == 1 or n == 4 or n == 6
++				i.sig = n == 2
++				i.mode = 1 if n >= 3 else 0
++				i.heavyHeld = n == 6
++				hold = ct if n == 6 else 0
++				r.begun += 1 if n == 6 else 0
++		var alt: float = P.y - WorldTerrain.groundY(S, P.x, P.z)
++		if alt < 1800.0:
++			i.my = 1.0
++		elif alt > 2400.0:
++			i.my = -1.0
++		SimCore.step(S, [i, SimIntent.new(), null, null, null])
++		r.ticks += 1
++		var shot: Dictionary = {}
++		var from: Dictionary = {}
++		for e in S.out.fx:
++			if e.type == "shot_hit" and String(e.outcome) == "hit":
++				shot[int(e.victim)] = true
++				if String(e.kind) == "charged":
++					r.big += 1
++					r.bigLate += 0 if up.get(int(e.victim), false) else 1
++				else:
++					r.small += 1
++			elif e.type == "cue" and String(e.kind) == "horde_carry":
++				from[int(e.actor)] = int(String(e.text))
++		for e in S.out.fx:
++			if e.type != "cue" or String(e.kind) != "horde_fall":
++				continue
++			var k: int = int(e.actor)
++			if not up.get(int(from.get(k, k)), false):
++				continue
++			var c: String = "%s %s" % ["blast" if shot.has(k) else "blow", String(e.text)]
++			if r.has(c):
++				r[c] += 1
++		S.out.fx.clear()
++		S.out.feed.clear()
++	SimCore.dispose(S)
++	return r

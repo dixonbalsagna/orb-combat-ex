@@ -1,0 +1,363 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 0a00171..1723402 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -111,7 +111,7 @@
+       "suitsAt": {"low": "up", "middle": "across", "high": "downAway"}, "forward": ["across", "downAway", "into"]},
+     "line": {"across": {"touchBh": 8, "fromDeg": 10, "toDeg": -20}, "downAway": [-50, -40],
+       "low": {"underBh": 1, "groundDeg": 20, "slideBh": [3, 4, 6, 7], "speed": [910, 1080, 1380, 1500]}, "past": {"lowClearBh": 3},
+-      "stick": {"enabled": false, "touchBh": 4, "viewBh": 11, "offDeg": 25, "downDeg": 25, "upDeg": 20},
++      "stick": {"enabled": false, "touchBh": 4, "viewBh": 11, "blendBh": 0, "offDeg": 25, "downDeg": 25, "upDeg": 20},
+       "slide": {"enabled": false, "set": "near", "touchBh": 4, "toDeg": -25, "speed": [400, 4000], "turnTicks": 60,
+         "sets": {"near": {"bh": [5, 10, 11, 13], "withinBh": 15}, "film": {"bh": [5, 10, 11, 24], "withinBh": 0}}}},
+     "riseDeg": {"up": [70, 80], "upAway": 45},
+diff --git a/docs/director/tools/trial-rule-outs.mjs b/docs/director/tools/trial-rule-outs.mjs
+index f198219..d80347a 100644
+--- a/docs/director/tools/trial-rule-outs.mjs
++++ b/docs/director/tools/trial-rule-outs.mjs
+@@ -6,11 +6,14 @@
+ import { readFileSync, writeFileSync } from 'node:fs';
+ 
+ const B = 'sim/director/body_hits.gd', H = 'sim/director/horde.gd', W = 'sim/director/walls.gd';
++const F = 'sim/director/finish.gd';
+ const T = 'sim/director/tools/';
+ const shown = (n) => `\tvar v: PackedFloat64Array = SimBodyHit.velocity(mover)\n\tvar t: PackedFloat64Array = SimBodyHit.velocity(target)\n\tvar ${n}`;
+ const own = (n) => `\tvar v := PackedFloat64Array([mover.vx, mover.vy])\n\tvar t := PackedFloat64Array([target.vx, target.vy])\n\tvar ${n}`;
+ /** rule -> [the file it lives in, its text, the text without it, the check, words of the row that must fail] */
+ const RULES = {
++  even: [F, '\t\tif even > 0.0:', '\t\tif false:', 'finish_check.gd', 'degrees at most from one height to the next, 5 the bar'],
++  evenslide: [F, '(_stickDeg(t) if _blend() <= 0.0 else _tiltRange(t)[0])', '_stickDeg(t)', 'finish_check.gd', 'degrees at most from one height to the next, 5 the bar'],
+   closing: [B, shown('sp:'), own('sp:'), 'body_hit_check.gd', 'on a paced first leg the speed it shows is what counts'],
+   square: [B, shown('x:'), own('x:'), 'body_hit_check.gd', 'how square it is goes by that speed too'],
+   on: [B, '\tvar own: PackedFloat64Array = SimBodyHit.velocity(M)', '\tvar own := PackedFloat64Array([M.vx, M.vy])', 'body_hit_check.gd', 'goes on from the speed it shows'],
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index a56549f..375e565 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -48,7 +48,7 @@ const NOT_SIM: Array = ["launch_room", "slide_feet_earth", "line_water", "pad_pa
+                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
+                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
+                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
+-const PILE_ON_ONLY: Array = ["pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -61,8 +61,8 @@ const PILE_ON_ONLY: Array = ["pile_circle_clear", "kept_target", "roof_send", "p
+                          # (the same file's play.farFlatOut): only a circling pack body's push reads it (DirHorde.circlePush), so a one-on-one never does, and the same
+                          # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
+                          # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
+-# The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json, read only in a horde match. pileKey below.
+-const PILE_KEYS: Dictionary = {"pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"]}
++# The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json (pile_stick_even a number, its row's "to"), read only in a horde match. pileKey below.
++const PILE_KEYS: Dictionary = {"pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"], "pile_stick_even": ["juggle", "finish", "line", "stick", "blendBh"]}
+ const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+ const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
+                          # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
+@@ -192,7 +192,7 @@ static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
+ 	elif id == "pile_body_hits":
+ 		bodyHits(_held(id, on, SimBodyHit.enabled()))
+ 	elif PILE_KEYS.has(id):
+-		pileKey(id, on)
++		pileKey(id, on, to)
+ 	elif id == "down_grace":
+ 		DirHorde.setGraceForce(1 if on else -1)   # the down's grace (horde.json down.lastGrace; read only in a Pile-On: DirHorde, behind S.hordeOn)
+ 	else:
+@@ -248,10 +248,20 @@ static func _pileBlock(at: Array) -> Dictionary:
+ 
+ 
+ ## One of the PILE_KEYS switches on or off in this process as in a build whose data/fight/horde.json says so: the data and the file's hash, as for the
+-## fall flight; the juggle also has SimHorde's copy of its switch (the flight slots a seat read it when a setup names no "juggle").
+-static func pileKey(id: String, on: bool) -> void:
++## fall flight; the juggle also has SimHorde's copy of its switch (the flight slots a seat read it when a setup names no "juggle"). to: the row's value; a number
++## is written as one, and the data's own comes back with it off, as the eased entrance's.
++static func pileKey(id: String, on: bool, to = true) -> void:
+ 	var at: Array = PILE_KEYS[id]
+ 	var block: Dictionary = _pileBlock(at)
++	if not (to is bool):
++		var now: float = float(block.get(at[-1], 0.0))
++		if on and not _was.has(id):
++			_was[id] = now
++		block[at[-1]] = float(to) if on else float(_was.get(id, now))
++		if not on:
++			_was.erase(id)
++		_hordeHash()
++		return
+ 	var v: bool = _held(id, on, bool(block.get(at[-1], false)))
+ 	block[at[-1]] = v
+ 	if id == "pile_juggle":
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index 90b34b0..ca42a76 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -552,7 +552,7 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
+ 		DirHorde._fallen(S, k, A)
+ 
+ 
+-## Where and how fast M goes: {way, low, plan, v, high, slide}. high: too high to come down in view, so it goes where the stick points (line.stick). slide: it comes down close and slides its length (line.slide). A set piece is planned again from where the body is now; if it no longer arrives, `plain`, or across.
++## Where and how fast M goes: {way, low, plan, v, high, slide}. high: too high to come down in view, so it goes where the stick points (line.stick), or part of the way there (blendBh). slide: it comes down close and slides its length (line.slide). A set piece is planned again from where the body is now; if it no longer arrives, `plain`, or across.
+ ## Past the striker is never low: across's slide would plough through the striker's own feet. From low down it keeps that slide's speed, and rises just enough to
+ ## come down behind them (_pastDeg).
+ ## fin false: a break's send, not a finish (sendBroken): no line.slide for it.
+@@ -606,7 +606,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r:
+ 				plan = sl[0]
+ 				v = float(sl[1])
+ 			else:   # in view at its own speed, but not at the slide's
+-				line = [_stickDeg(t) if t != 0 else float(line[0]), true]
++				line = [float(line[0]) if t == 0 else (_stickDeg(t) if _blend() <= 0.0 else _tiltRange(t)[0]), true]   # (with blendBh the steepest, as the slide's own line is just under this height)
+ 				plan = _line(float(line[0]), hx)
+ 		if not slide:   # too high to come down in view: it flies, and ploughs where it lands, as every finish across does
+ 			plan.trenchShare = float(sh[0])
+@@ -893,7 +893,8 @@ static func _acrossDeg(S: SimState, A, M, hx: float, v: float) -> float:
+ 
+ ## A send across, by the stick's height t (tilt): [degrees over level, too high]. Low enough to land in the picture: the flattest line that touches within
+ ## touchBh, never more than offDeg below the stick nor downDeg below level (nor flatter than offDeg over the stick). Too high, when even its steepest first touches
+-## past viewBh: the stick's own angle, held to upDeg over level and downDeg below. With the stick at rest or line.stick off, across's own line. The angles are the
++## past viewBh: the stick's own angle, held to upDeg over level and downDeg below; with blendBh, from the steepest evenly up to that, by how high the steepest still
++## is over the ground as it leaves the picture (_clears), all of the way at blendBh. With the stick at rest or line.stick off, across's own line. The angles are the
+ ## launch line's, as every way's: the flight itself is flatter, by the sideways factor every launch has (WorldSlide.launchTravel).
+ static func _sendDeg(S: SimState, A, M, hx: float, v: float, t: int) -> Array:
+ 	if t == 0:
+@@ -901,7 +902,11 @@ static func _sendDeg(S: SimState, A, M, hx: float, v: float, t: int) -> Array:
+ 	var c: Dictionary = cfg().line.stick
+ 	var b: PackedFloat64Array = _tiltRange(t)
+ 	if _touch(S, M, _line(b[0], hx), v, float(c.viewBh) * DirBands.BH) < 0.0:
+-		return [_stickDeg(t), true]
++		var deg: float = _stickDeg(t)
++		var even: float = _blend()
++		if even > 0.0:
++			deg = b[0] + (deg - b[0]) * clampf(_clears(S, M, _line(b[0], hx), v, float(c.viewBh) * DirBands.BH) / even, 0.0, 1.0)
++		return [deg, true]
+ 	return [_flattest(S, M, hx, v, b[1], b[0], float(c.touchBh) * DirBands.BH), false]
+ 
+ 
+@@ -911,6 +916,12 @@ static func _stickDeg(t: int) -> float:
+ 	return clampf(float(t - LEVEL) / 4.0, -float(c.downDeg), float(c.upDeg))
+ 
+ 
++## line.stick.blendBh in units (Game Design, docs/design/rulings-2026-12-22.md section 16, part 3, rule 4: the line changes evenly with height and never jumps).
++## 0, off: past viewBh the line is the stick's own at once.
++static func _blend() -> float:
++	return float(cfg().line.get("stick", {}).get("blendBh", 0.0)) * DirBands.BH
++
++
+ ## The steepest and the flattest a send across may leave at, by the stick's height t, in degrees over level.
+ static func _tiltRange(t: int) -> PackedFloat64Array:
+ 	var c: Dictionary = cfg().line.stick
+@@ -1086,6 +1097,29 @@ static func _touch(S: SimState, M, p: Dictionary, v: float, reach: float) -> flo
+ 	return -1.0
+ 
+ 
++## The least height a body sent on this line at speed v keeps over the ground (or the water) until it has gone `reach`, by the launch's own law, its last tick cut
++## at `reach` itself: so it grows exactly as the body's own height does, whatever the ground. Under 0 when it's in the ground by then.
++static func _clears(S: SimState, M, p: Dictionary, v: float, reach: float) -> float:
++	var vx: float = float(p.ux) * v * WorldSlide.launchTravel(float(p.ux), float(p.uy))
++	var vy: float = float(p.uy) * v
++	var x: float = 0.0
++	var y: float = M.y
++	var least: float = INF
++	for _q in range(MARCH_TICKS):
++		vy -= 1000.0 * SimConst.DT
++		vx *= SimDetMath.pow(0.55, SimConst.DT)
++		var part: float = 1.0
++		if absf(x + vx * SimConst.DT) > reach:
++			part = (reach - absf(x)) / absf(vx * SimConst.DT)
++		x += vx * SimConst.DT * part
++		y += vy * SimConst.DT * part
++		var at: float = SimWrap.wrap(M.x + x)
++		least = minf(least, y - maxf(WorldTerrain.groundY(S, at, M.z), WorldWater.surfaceAt(S, at)))
++		if part < 1.0:
++			break
++	return least
++
++
+ ## The force that sends M on `plan` at speed v, whatever doLaunch multiplies it by.
+ static func forceFor(S: SimState, A, M, plan: Dictionary, v: float) -> float:
+ 	var h: float = 1.0 if plan.has("id") else SimDetMath.hypot(float(plan.ux), float(plan.uy))   # (a set piece flies at the force it was aimed with)
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index 34af4f1..cd905ab 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -25,7 +25,7 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
+-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
++	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
+ 		if only.is_empty() or only.has(r[0]):
+ 			print("-- " + r[0])
+ 			(r[1] as Callable).call()
+@@ -922,6 +922,10 @@ func _stickRow() -> void:
+ 	var soil: float = _soilX(S0)
+ 	var held := func(at: float) -> float:   # where the stick's own angle is held to
+ 		return clampf(at, -float(k.downDeg), float(k.upDeg))
++	# what an enemy too high to come down in view leaves on: all of the way to the stick's own angle, or with blendBh between the steepest line and that
++	var blend: float = float(k.get("blendBh", 0.0)) * BH
++	var flies := func(deg: float, at: float, whole: bool, slack: float) -> bool:
++		return deg <= float(held.call(at)) + slack and deg >= float(held.call(at if whole else at - float(k.offDeg))) - slack
+ 	# the right stick's 32 aims, read as whole steps whichever side they point to
+ 	k.enabled = true
+ 	var A0 = S0.fighters[0]
+@@ -952,14 +956,21 @@ func _stickRow() -> void:
+ 					var p0: Dictionary = DirFinish._plan(S, A, M, way, false, 0, rw, S.tick, hx)
+ 					var deg: float = rad_to_deg(atan2(float(p.plan.uy), absf(float(p.plan.ux))))
+ 					var far: float = DirFinish._touch(S, M, p.plan, float(p.v), float(k.viewBh) * BH)
++					var whole: bool = blend <= 0.0 or DirFinish._clears(S, M, DirFinish._line(float(held.call(at - float(k.offDeg))), hx), float(p.v), float(k.viewBh) * BH) >= blend
+ 					n += 1
+ 					high += 1 if p.high else 0
+ 					off += 1 if absf(rad_to_deg(atan2(float(p0.plan.uy), absf(float(p0.plan.ux)))) - at) > float(k.offDeg) + 0.01 else 0
+-					if float(p.plan.ux) * hx <= 0.0 or p.v != p0.v or p0.high or absf(deg - at) > float(k.offDeg) + 0.01 or deg > float(k.upDeg) + 0.01 or deg < -float(k.downDeg) - 0.01 or (absf(deg - float(held.call(at))) > 0.01 if p.high else far < 0.0):
++					if float(p.plan.ux) * hx <= 0.0 or p.v != p0.v or p0.high or absf(deg - at) > float(k.offDeg) + 0.01 or deg > float(k.upDeg) + 0.01 or deg < -float(k.downDeg) - 0.01 or (not flies.call(deg, at, whole, 0.01) if p.high else far < 0.0):
+ 						bad.append([h, DirFinish.NAMES[way], rw, at, snappedf(deg, 0.1), p.high, snappedf(far / BH, 0.1)])
+-	_ok(bad.is_empty() and high * 5 > n and high * 5 < 4 * n, "%d sends toward and past, 6 heights, 3 charges: each within %.0f degrees of the stick, %.0f up at most; %d come down within %.0f bh, and the %d too high for that go at the stick's own angle; %d not %s" % [n, float(k.offDeg), float(k.upDeg), n - high, float(k.viewBh), high, bad.size(), str(bad.slice(0, 4))])
++	_ok(bad.is_empty() and high * 5 > n and high * 5 < 4 * n, "%d sends toward and past, 6 heights, 3 charges: each within %.0f degrees of the stick, %.0f up at most; %d come down within %.0f bh, and the %d too high for that go at the stick's own angle%s; %d not %s" % [n, float(k.offDeg), float(k.upDeg), n - high, float(k.viewBh), high, ", or on the way to it until the steepest line leaves the picture %.1f bh up" % (blend / BH) if blend > 0.0 else "", bad.size(), str(bad.slice(0, 4))])
+ 	_ok(off * 10 >= n, "negative control: across's own line is further off the stick than that in %d of %d" % [off, n])
+-	# pressed: both sticks, toward and past, and the height kept until the body leaves (the right stick is back in the middle by then)
++	# pressed: both sticks, toward and past, and the height kept until the body leaves (the right stick is back in the middle by then). From 9 bh up even the slowest
++	# of these blows, B, on the steepest line there is, leaves the picture past blendBh: the stick's own angle, nothing between
++	M.y = SimJuggle._surface(S, soil, 1.0e6, 0.0) + 9.0 * BH
++	var nine: bool = blend <= 0.0
++	if not nine:
++		var slow: float = float(c.share[DirFinish.ROWS[1]][0]) * minf(SimPower.fullSpeed(A), float(c.fullMax))
++		nine = [1.0, -1.0].all(func(hx: float) -> bool: return DirFinish._clears(S, M, DirFinish._line(-float(k.downDeg), hx), slow, float(k.viewBh) * BH) >= blend)
+ 	bad = []
+ 	n = 0
+ 	off = 0
+@@ -976,7 +987,7 @@ func _stickRow() -> void:
+ 						DirHorde._ts(S1.fighters[0], DirHorde.T_ROOF, S1.tick + 1)   # (no building this once: from high up a far one can be in reach)
+ 						var r: Dictionary = _blow(S1, soil, float(h), String(q[0]), int(q[1]), cos(deg_to_rad(float(at))) * face * side, sin(deg_to_rad(float(at))), 0)
+ 						var deg: float = _lineDeg(float(r.vx), float(r.vy))
+-						var good: bool = r.way == ("across" if side > 0.0 else "past") and float(r.vx) * face * side > 0.0 and absf(deg - at) <= float(k.offDeg) + 1.5 and deg <= float(k.upDeg) + 1.5 and (h < 9.0 or absf(deg - float(held.call(at))) <= 1.5)
++						var good: bool = r.way == ("across" if side > 0.0 else "past") and float(r.vx) * face * side > 0.0 and absf(deg - at) <= float(k.offDeg) + 1.5 and deg <= float(k.upDeg) + 1.5 and (h < 9.0 or flies.call(deg, at, nine, 1.5))
+ 						if not on_:
+ 							off += 0 if good else 1
+ 							continue
+@@ -1000,7 +1011,7 @@ func _stickRow() -> void:
+ 								continue
+ 							var r: Dictionary = _charged(soil, float(h), 1.0, 2.0, 120 + n, how, lvl, cos(deg_to_rad(float(at))) * side, sin(deg_to_rad(float(at))))
+ 							var deg: float = _lineDeg(float(r.vx), float(r.vy))
+-							var good: bool = r.at >= 0 and float(r.vx) * side > 0.0 and r.plan in DirFinish.PIECES or r.at >= 0 and float(r.vx) * side > 0.0 and absf(deg - at) <= float(k.offDeg) + 1.5 and deg <= float(k.upDeg) + 1.5 and (h < 9.0 or absf(deg - float(held.call(at))) <= 1.5)
++							var good: bool = r.at >= 0 and float(r.vx) * side > 0.0 and r.plan in DirFinish.PIECES or r.at >= 0 and float(r.vx) * side > 0.0 and absf(deg - at) <= float(k.offDeg) + 1.5 and deg <= float(k.upDeg) + 1.5 and (h < 9.0 or flies.call(deg, at, nine, 1.5))
+ 							if not on_:
+ 								off += 0 if good else 1
+ 								continue
+@@ -1041,6 +1052,73 @@ func _stickRow() -> void:
+ 	c["breakAim"] = was[2]
+ 
+ 
++## The same press at an enemy a little higher up sends them on nearly the same line (line.stick.blendBh; Game Design, docs/design/rulings-2026-12-22.md section 16,
++## part 3, rule 4): from 1 to 14 bh up, a quarter of one at a time, on level ground, the plans alone. Tier 1's X past the cap is the one the slide loses at a
++## height it would still come down in view from, so both tiers. With the data's own blendBh, or 2.
++func _evenRow() -> void:
++	var c: Dictionary = DirFinish.cfg()
++	var k: Dictionary = c.line.stick
++	var sl: Dictionary = c.line.slide
++	var was: Array = [k.enabled, k.get("blendBh", 0.0), sl.enabled, sl.set]
++	var by: float = float(was[1]) if float(was[1]) > 0.0 else 2.0
++	k.enabled = true
++	sl.set = "near"
++	var soil: float = _soilX(_scene(0.0, 3.0))
++	var view: float = float(k.viewBh) * BH
++	var n: int = 0
++	var most: Array = [0.0, 0.0]     # the most the line turns from one height to the next, one of the two too high to come down in view: with blendBh, and with it 0
++	var jumps: Array = []
++	var today: Array = [0.0, 0.0]    # where both come down in view: the most, and the last height it turns at
++	var differ: Array = []           # what blendBh may never change: a line that comes down in view, any speed, what slides
++	var seen: Array = [0, 0]         # on a line between the steepest and the stick's own; in view at its own speed and not at the slide's
++	for tier in [1.0, 2.0]:
++		var S := _scene(soil, 3.0, 1.0, float(tier))
++		var A = S.fighters[0]
++		var M = S.fighters[_body(S)]
++		var floor_: float = SimJuggle._surface(S, soil, 1.0e6, 0.0) + 0.01   # (a hair over: under 1 bh a body is low, and goes along the ground)
++		for slides in [false, true]:
++			sl.enabled = slides
++			for way in [DirFinish.ACROSS, DirFinish.PAST]:
++				var hx: float = 1.0 if way == DirFinish.ACROSS else -1.0
++				for rw in range(4):
++					for q in range(-1, 3):
++						var t: int = DirFinish.LEVEL + 45 * q
++						var last: Array = []
++						for j in range(53):
++							var h: float = 1.0 + 0.25 * float(j)
++							M.y = floor_ + h * BH
++							var two: Array = []
++							for b in [by, 0.0]:
++								k["blendBh"] = b
++								var p: Dictionary = DirFinish._plan(S, A, M, way, false, 0, rw, S.tick, hx, 0, t)
++								two.append([rad_to_deg(atan2(float(p.plan.uy), absf(float(p.plan.ux)))), p.high, p.v, p.slide, p.plan.ux, p.plan.uy])
++							var now: Array = two[0]
++							n += 1
++							if now.slice(1, 4) != two[1].slice(1, 4) or (not now[1] and now != two[1]):
++								differ.append([tier, slides, DirFinish.NAMES[way], rw, q, h, now, two[1]])
++							if now[1]:
++								var steep: float = DirFinish._tiltRange(t)[0]
++								seen[0] += 1 if float(now[0]) > steep + 0.01 and float(now[0]) < DirFinish._stickDeg(t) - 0.01 else 0
++								seen[1] += 1 if slides and DirFinish._touch(S, M, DirFinish._line(steep, hx), float(now[2]), view) >= 0.0 else 0
++							for e in range(2 if not last.is_empty() else 0):
++								var turn: float = absf(float(two[e][0]) - float(last[e][0]))
++								if two[e][1] or last[e][1]:
++									most[e] = maxf(most[e], turn)
++									if e == 0 and turn > 5.0:
++										jumps.append([tier, slides, DirFinish.NAMES[way], rw, q, h, snappedf(float(last[0][0]), 0.1), snappedf(float(now[0]), 0.1)])
++								elif e == 0 and turn > 0.01:
++									today = [maxf(today[0], turn), maxf(today[1], h)]
++							last = two
++	k.enabled = was[0]
++	k["blendBh"] = was[1]
++	sl.enabled = was[2]
++	sl.set = was[3]
++	print("      where both lines come down in view, blendBh or not, the line turns %.1f degrees at most from one height to the next, and none over %.2f bh up" % today)
++	_ok(jumps.is_empty() and seen[0] > 0 and seen[1] > 0, "%d plans, two tiers, four blows, toward and past, the stick from a step down to two up, with the slide and without, blendBh %.1f: once too high to come down in view the line turns %.1f degrees at most from one height to the next, 5 the bar (%d between the steepest and the stick's own, %d in view and not at the slide's speed); %d turn more %s" % [n, by, most[0], seen[0], seen[1], jumps.size(), str(jumps.slice(0, 3))])
++	_ok(float(most[1]) > 12.0, "negative control: with blendBh 0 it turns %.1f degrees at one height (more than 12)" % most[1])
++	_ok(differ.is_empty(), "blendBh turns only that line: a line that comes down in view is the same to the bit, and so is every speed and what slides %s" % str(differ.slice(0, 2)))
++
++
+ ## One finish toward at a body h over the soil (row: 0 an X past the cap, 1 B, 2 and 3 the right stick), and the slide it makes, in body heights: how far off it
+ ## touches, how long it runs, where it stops from the striker, its ticks rolled, its bounces, the times it left the ground again, the angle it leaves at,
+ ## and how deep its trench is half way along. up: how far over level the stick points.
+@@ -1134,7 +1212,10 @@ func _settledRow(soil: float, places: Array, noHouse: Callable) -> void:
+ 							var p0: Dictionary = DirFinish._plan(S, A, M, DirFinish.ACROSS, false, 0, row, S.tick, hx, 0, t)
+ 							c.enabled = true
+ 							var flies: Array = [p.plan.ux, p.plan.uy, p.v]
+-							if not p.high or p.v != p0.v or (t == 0 and flies != [p0.plan.ux, p0.plan.uy, p0.v]) or (t != 0 and absf(float(p.plan.uy)) > 0.001):
++							var level: float = 0.0   # with the stick level: level. With blendBh the line it has without the slide, or the steepest where that one comes down in view
++							if t != 0 and float(DirFinish.cfg().line.stick.get("blendBh", 0.0)) > 0.0:
++								level = float(p0.plan.uy) if p0.high else SimDetMath.sin(DirFinish._tiltRange(t)[0] * SimMathx.PI / 180.0)
++							if not p.high or p.v != p0.v or (t == 0 and flies != [p0.plan.ux, p0.plan.uy, p0.v]) or (t != 0 and absf(float(p.plan.uy) - level) > 0.001):
+ 								odd.append([g, 0.5 * float(q), row, t, flies, [p0.plan.ux, p0.plan.uy, p0.v]])
+ 							continue
+ 						slid += 1
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index f19a8cc..db9c18d 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -530,7 +530,7 @@
+                   "required": ["enabled", "touchBh", "viewBh", "offDeg", "downDeg", "upDeg"],
+                   "properties": {
+                     "enabled": { "type": "boolean" }, "touchBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "viewBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 },
+-                    "offDeg": { "type": "number", "minimum": 0, "maximum": 90 }, "downDeg": { "type": "number", "minimum": 0, "maximum": 90 }, "upDeg": { "type": "number", "minimum": 0, "maximum": 90 }
++                    "blendBh": { "type": "number", "minimum": 0, "maximum": 100 }, "offDeg": { "type": "number", "minimum": 0, "maximum": 90 }, "downDeg": { "type": "number", "minimum": 0, "maximum": 90 }, "upDeg": { "type": "number", "minimum": 0, "maximum": 90 }
+                   },
+                   "additionalProperties": false
+                 },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 22fa3d2..e65a5de 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -722,6 +722,16 @@
+       "to": true,
+       "needs": ["pile_aimed_finish"]
+     },
++    {
++      "id": "pile_stick_even",
++      "what": "In Pile-On, the line you send an enemy on, ahead or back past you, changes a little at a time the higher they are, instead of jumping from steep to level at one height.",
++      "owner": "Game Design (docs/design/rulings-2026-12-22.md section 16, part 3, rule 4); Encounter (docs/director/pending/aim-even)",
++      "file": "data/fight/horde.json",
++      "path": ["juggle", "finish", "line", "stick", "blendBh"],
++      "from": 0,
++      "to": 2,
++      "needs": ["pile_stick_height"]
++    },
+     {
+       "id": "pile_body_hits",
+       "what": "In Pile-On an enemy you send flying hits the others it meets. A fast one breaks them open and sends them flying too; a slower one knocks them back. It never hits your partner.",

@@ -1,0 +1,357 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 25b1d79..4647a59 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -37,10 +37,9 @@
+     "_clearCircle": "Game Design, rulings-2026-12-20.md section 2a (28 December): on, no place an enemy circles to is nearer the player than crowdBh's first number, at any height, over a town or not. The heights stay. Where the circle's top or bottom would come nearer than that, the enemy turns back on the side it came from instead of passing through. Off: the circle as it was, whose top is the player's own place from 6 body heights up and over a town.",
+     "standClear": false,
+     "standClearBh": 0.9,
+-    "stepOutTicks": 12,
+-    "_standClear": "28 December: on, an enemy that swings stops standClearBh body heights beside the player and doesn't come to rest inside them. If it would, it steps out in the first stepOutTicks after its swing. When it swings, how far its blow reaches and how long it's open (openTicks) don't change. Off: it flies straight at the player, lets go 0.9 body heights off, coasts in and hangs there.",
+-    "stuckTicks": 8,
+-    "_stuckTicks": "28 December, with the walls on: a player's blow whose run got no nearer the enemy for this many ticks is spent where the player is, instead of being put off for ever.",
++    "_standClear": "28 December: on, an enemy that comes in to swing stops standClearBh body heights beside the player instead of flying on into them. When it swings, how far its blow reaches and how long it's open (openTicks) don't change. Off: it flies straight at the player, lets go 0.9 body heights off, coasts in and hangs there.",
++    "besideParts": [1.0, 0.8, 0.6],
++    "_besideParts": "28 December, with the walls on: how far beside an enemy a player's blow is thrown from, in shares of the usual step. The first that isn't inside a house is taken, on the player's side, then on the enemy's other side. With none open the player stops at the house, and the blow comes from there.",
+     "dodgeAgainTicks": 30,
+     "perfectReelTicks": 20,
+     "hostWaves": false,
+diff --git a/docs/director/tools/trial-rule-outs.mjs b/docs/director/tools/trial-rule-outs.mjs
+index 97996c9..fd0ac13 100644
+--- a/docs/director/tools/trial-rule-outs.mjs
++++ b/docs/director/tools/trial-rule-outs.mjs
+@@ -27,12 +27,12 @@ const RULES = {
+   reach: [W, 'minf(float(c.get("lookBh", 0.0)) * DirInterrupt.BH, reach)', 'float(c.get("lookBh", 0.0)) * DirInterrupt.BH', 'walls_check.gd', 'the step in stays level'],
+   under: [H, 'maxf(y, WorldTerrain.groundY(S, x, z))', 'y', 'walls_check.gd', 'in or under it'],
+   own: [H, 'float(_c().play.crowdBh[0]) * DirBands.BH - 1.0 and _placeOpen(S, x, y, z)', '0.0 and _placeOpen(S, x, y, z)', 'walls_check.gd', 'W17 the places:'],
+-  beside: [H, 'for part in [1.0, 0.8, 0.6, -1.0, -0.8, -0.6]:', 'for part in []:', 'walls_check.gd', "W17 the player's back to the wall"],
+-  stuck: [H, 'return S.tick + 1 - _tg(A, T_PT) >= int(', 'return false and S.tick + 1 - _tg(A, T_PT) >= int(', 'walls_check.gd', 'W17 a blow whose run is held off'],
++  beside: [H, 'for part in _c().play.besideParts:', 'for part in []:', 'walls_check.gd', "W17 the player's back to the wall"],
++  carried: [H, '\t\tA.hd.at = S.tick + n\n\tr.end', '\t\tA.hd.at = S.tick + n\n\t\tif A.y > r.y0 + 3.0 * DirBands.BH:\n\t\t\tA.rush = null\n\tr.end', 'walls_check.gd', 'W17 a blow at a body behind a tall house'],
++  shutoff: [H, '\t\tif _shutOff(S, A, r):', '\t\tif false:', 'walls_check.gd', 'W17 a blow with no way beside its body'],
+   keptbreak: ['sim/director/finish.gd', 'S.tick, -1.0 if v & 16 != 0 else 1.0,', 'S.tick, _hx(A, M),', 'walls_check.gd', 'W17 the wall behind the body'],
+   keptsend: ['sim/director/finish.gd', '_hx(A, M) if kept & 1 == 0 else', '_hx(A, M) if true else', 'walls_check.gd', 'W17 the wall behind the body'],
+-  stepin: [H, '\t\t\t_stopBeside(S, f, P, i, true, sm)', '\t\t\tpass', 'walls_check.gd', 'W17 the way in with play.standClear'],
+-  stepout: [H, '\t\t_stopBeside(S, f, DirBrawl.rivalOf(S, f), i, false, 1.0)', '\t\tpass', 'walls_check.gd', 'W17 play.standClear'],
++  stepin: [H, '\t\t\t_stopBeside(S, f, P, i, sm)', '\t\t\tpass', 'walls_check.gd', 'W17 the way in with play.standClear'],
+   side: [H, '[own, -own] if own != 0.0', '[own] if own != 0.0', 'walls_check.gd', 'it goes round to the other side'],
+   clear: [H, '\tif up < r:', '\tif false:', 'walls_check.gd', 'W18 the places: open country'],
+   turnback: [H, ' != n and _endOpen(S, P, n, f.z):', ' != n:', 'walls_check.gd', 'W18 no jump'],
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 23631d5..e1018b9 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -1630,34 +1630,35 @@ static func _fly(S: SimState, A) -> void:
+ 	r.off = _beside(S, A, M, SimDamage.jor(SimMathx.jsign(SimWrap.sdx(M.x, A.x)), -A.face))
+ 	r.end = _rushEnd(S, h.at)
+ 	A.rush = r
+-	if S.wallsOn and _tg(A, T_PW) != 0:
+-		_ts(A, T_PW, 0)   # a new run (_noNearer)
+ 	A.vx = 0.0
+ 	A.vy = 0.0
+ 	_pace(S, A)
+ 
+ 
+ ## Where a seat's blow at M is thrown from: a step beside it, on side `side` of it, the one the seat is on. With the walls on, never inside a building: the rush would climb to that roof
+-## (DirWalls._over) and hang there, its blow put off tick by tick, for as long as M stayed by the wall (walls_check W17, 28 December). Then a little nearer M on that side, and if that's
+-## inside too, the same on M's other side. Every one of them closed: a step beside it, as it was.
++## (DirWalls._over) and hang there, its blow put off tick by tick, for as long as M stayed by the wall (walls_check W17, 28 December). Then a little nearer M on that side (play.besideParts), and
++## if that's inside too, the same on M's other side. Every one of them closed: a step beside it, as it was, and _shutOff ends the run.
+ static var besideForTests: bool = true   # tests only: false, the step as it was, inside a house or not
+ static func _beside(S: SimState, A, M, side: float) -> float:
+ 	var off: float = side * _offset()
+ 	if S.wallsOn and besideForTests:
+-		for part in [1.0, 0.8, 0.6, -1.0, -0.8, -0.6]:
+-			if DirWalls.openAt(S, SimWrap.wrap(M.x + part * off), M.y, A.z):
+-				return part * off
++		for way in [1.0, -1.0]:
++			for part in _c().play.besideParts:
++				if DirWalls.openAt(S, SimWrap.wrap(M.x + way * float(part) * off), M.y, A.z):
++					return way * float(part) * off
+ 	return off
+ 
+ 
+-## Whether a blow's run has got no nearer its body for play.stuckTicks (28 December, the Executive Producer: "give the rush an end"): something holds it off, so its blow would be put off for ever.
+-static func _noNearer(S: SimState, A, path: float) -> bool:
+-	var q: int = int(path) + 1
+-	if _tg(A, T_PW) == 0 or q < _tg(A, T_PW):
+-		_ts(A, T_PW, q)
+-		_ts(A, T_PT, S.tick + 1)
++## Whether the run r of a seat's blow ends inside a building and A has come to that building (within one tick of the lunge): it can get no nearer, and the rush would only carry A up the face
++## and hold it over the roof (28 December, the Executive Producer: "give the rush an end"). Read afresh each live tick, so a run over a tall house to an open place is never cut short.
++static func _shutOff(S: SimState, A, r) -> bool:
++	var b = DirWalls.inside(S, SimWrap.wrap(r.tgt.x + r.off), r.tgt.y, A.z)
++	if b == null:
+ 		return false
+-	return S.tick + 1 - _tg(A, T_PT) >= int(_c().play.get("stuckTicks", 8))
++	SimBox.span(b, A.z, SimDepth.rx, SimDepth.rz)
++	var d: float = SimWrap.sdx(b.x, A.x)
++	var step: float = _lungeSpeed(S) * SimConst.DT
++	return d > SimBox.lo - step and d < SimBox.hi + step
+ 
+ 
+ ## A seat's lunge in flight, paced by distance (Simulation's G3, 2026-12-06: a body that moved off during the wind-up was reached in the ticks
+@@ -1671,6 +1672,9 @@ static func _pace(S: SimState, A) -> void:
+ 		return
+ 	if S.wallsOn and not DirWalls.openAt(S, SimWrap.wrap(r.tgt.x + r.off), r.tgt.y, A.z):
+ 		r.off = _beside(S, A, r.tgt, SimMathx.jsign(r.off))   # it has come to a wall since
++		if _shutOff(S, A, r):
++			A.rush = null   # no way beside it: A stays at that house, and the blow comes on its tick from there (_land reads whether it reaches)
++			return
+ 	var path: float = SimDetMath.hypot(SimWrap.sdx(A.x, SimWrap.wrap(r.tgt.x + r.off)), r.tgt.y - A.y)
+ 	if path > lungeReach(S):
+ 		A.rush = null
+@@ -1680,12 +1684,7 @@ static func _pace(S: SimState, A) -> void:
+ 		return   # the blow is due: _land reads where he is (a rush the clock's rounding kept alive a hair past its last move ends there)
+ 	var chase: float = minf(_lungeSpeed(S), SimDetMath.hypot(r.tgt.vx, r.tgt.vy)) * SimConst.DT   # the body's own move a tick, at most the lunge's: a lunge keeps up with a body in the fight
+ 	var n: int = int(ceil(path / (_lungeSpeed(S) * SimConst.DT + chase) - 1.0e-9))   # the ticks he still needs (0: he's there)
+-	var stuck: bool = S.wallsOn and _noNearer(S, A, path)
+ 	if S.tick + n > A.hd.at:
+-		if stuck:
+-			A.rush = null
+-			A.hd.at = S.tick   # spent now: _land reads whether it reaches from here
+-			return
+ 		A.hd.at = S.tick + n
+ 	r.end = _rushEnd(S, A.hd.at)
+ 
+@@ -1785,8 +1784,6 @@ const T_JL: int = 59     # ... its landings seen so far (SimJuggle's lands), so
+ const T_JSP: int = 60    # ... a set piece in flight (rulings-2026-12-21 section 2): its launch's flightHits at the plan, plus 1; 0 none
+ const T_JSR: int = 61    # ... the building a ROOF SMASH was planned at, plus 1 (0: not a roof smash)
+ const T_YN: int = 62
+-const T_PW: int = 156    # on a seat whose blow is on its way, the walls on: the shortest way left of its run so far, in whole units, plus 1; 0 none
+-const T_PT: int = 157    # ... the tick it last got shorter, plus 1
+ const T_SIDE: int = 155  # on a pack body (play.clearCircle): the side of its player it circles on, (the next live tick) x 4 + 2 on the circle's way up + 1 on the side ahead in x; sized only once written
+ const T_TW: int = 80     # (a fight's, not the pack's: DirStick's throw) the tick a throw sent this fighter, plus 1, until the first tick up and in control again; 0 none. Sized only with the throw on
+ const T_UX: int = 81     # ... where that fighter stood as the stick was last let go: its strip x in whole units, plus 1; 0 none waiting to land. A full hold toward only (DirStick._throwLetGo)
+@@ -3236,34 +3233,32 @@ static func _down(S: SimState, P) -> void:
+ 	_end(S, 2)
+ 
+ 
+-## play.standClear (28 December, the Executive Producer; off on main): an enemy that swings stops beside its mark and doesn't come to rest inside it. It flew at the mark flat out, let go 0.9 body heights off, coasted
+-## on into it and hung open there (walls_check W17: 42 ticks). When it swings, how far its blow reaches and how long it's open after it stay as they are.
++## play.standClear (28 December, the Executive Producer; off on main): an enemy that comes in to swing stops beside its mark. It flew at the mark flat out, let go 0.9 body heights off, coasted on into it and
++## hung open there (walls_check W17: 42 ticks). When it swings, how far its blow reaches and how long it's open after it stay as they are.
++const COAST: float = 0.0008   # the share of its speed a free body with the stick at rest keeps after a second: SimFighter.stepFighter's own number (walls_check W17 measures it on a body)
+ static func standClear() -> bool:
+ 	return _c().play.get("standClear", false) == true
+ 
+ 
+-## The stick across of a pack body that would come to rest nearer its mark P than play.standClearBh. Coming in to swing (coming): it aims to come to rest that far off on the side it comes from, and lets go in time. Open
+-## after its swing: it steps out to there, on the side it would rest on. A place inside a building: the other side; both inside: the stick stays as it was.
+-static func _stopBeside(S: SimState, f, P, i, coming: bool, sm: float) -> void:
++## The stick across of an enemy f coming in to swing at its mark P: it aims to come to rest play.standClearBh off P on the side it comes from, and lets go in time. A place inside a building: the
++## other side; both inside: the stick stays as it was.
++static func _stopBeside(S: SimState, f, P, i, sm: float) -> void:
+ 	if f.state != "free" or f.rush != null or P.out:
+ 		return
+ 	var r: float = float(_c().play.standClearBh) * DirBands.BH
+-	var k: float = 1.0 - SimDetMath.pow(0.0008, SimConst.DT)   # (the share of the way to its stick's speed a free body goes in a tick: SimFighter.stepFighter)
+-	var coast: float = SimConst.DT * (1.0 - k) / k   # ... so a speed let go carries it on for this many seconds' worth
++	var k: float = 1.0 - SimDetMath.pow(COAST, SimConst.DT)
++	var coast: float = SimConst.DT * (1.0 - k) / k   # a speed let go carries it on for this many seconds' worth
+ 	var x0: float = SimWrap.sdx(P.x, f.x)
+ 	var x: float = x0 + (f.vx - P.vx) * coast   # where it would rest, from its mark, with the stick let go now
+ 	var y: float = f.y - P.y + (f.vy - P.vy) * coast
+-	if not coming and x * x + y * y >= r * r:
+-		return
+-	var by: float = x0 if coming else x
+-	var side: float = SimMathx.jsign(by) if absf(by) > 0.1 * r else SimDamage.jor(SimMathx.jsign(x0), -f.face)
++	var side: float = SimDamage.jor(SimMathx.jsign(x0), -f.face)
+ 	var want: float = side * sqrt(maxf(0.0, r * r - y * y))
+ 	if S.wallsOn and not _placeOpen(S, SimWrap.wrap(P.x + want), P.y + y, f.z):
+ 		want = -want
+ 		if not _placeOpen(S, SimWrap.wrap(P.x + want), P.y + y, f.z):
+ 			return
+ 	var out: bool = (want - x) * side > 0.0   # ... it would rest too near: a step out, at its own flying speed (a dash turned round would plant and kick)
+-	if coming and not out and i.mx == 0.0:
++	if not out and i.mx == 0.0:
+ 		return   # near enough to swing already: it comes no nearer than it did
+ 	if out:
+ 		i.dash = false
+@@ -3275,8 +3270,6 @@ static func aiInput(S: SimState, f, i) -> bool:
+ 	if not S.hordeOn:
+ 		return false
+ 	var h = f.hd
+-	if h.phase == 4 and h.kind != 0 and not f.out and S.horde.over == 0 and standClear() and h.t - S.tick > int(_c().play.openTicks) - int(_c().play.stepOutTicks):
+-		_stopBeside(S, f, DirBrawl.rivalOf(S, f), i, false, 1.0)   # open after its swing: it steps out of its mark first, and is open as long as ever
+ 	if f.out or h.kind == 0 or h.phase == 1 or h.phase >= 4 or S.horde.over != 0:
+ 		return true   # away, an empty seat, arriving (its entrance flies it), open, reeling or sent, or the run is over: nothing is pressed
+ 	var P = DirBrawl.rivalOf(S, f)
+@@ -3291,7 +3284,7 @@ static func aiInput(S: SimState, f, i) -> bool:
+ 			i.mx = SimMathx.jsign(dx) * sm
+ 			i.my = clampf(dy / 200.0, -1.0, 1.0) * sm
+ 		if standClear():
+-			_stopBeside(S, f, P, i, true, sm)
++			_stopBeside(S, f, P, i, sm)
+ 		DirWalls.steer(S, f, i, absf(dx))   # the walls (ADR 0015): a building in the way is climbed and crossed; one past the mark isn't in the way
+ 		return true
+ 	# in the fight: circle the mark, a third of a turn apart by place, at its own flying speed
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 973fd36..5de0d9d 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -2309,6 +2309,8 @@ func _holdTally(S: SimState, s: int, t: int, i: SimIntent, w: Array, has: bool,
+ 			var dy: float = A.y - float(w[7])
+ 			if SimDetMath.hypot(dx, dy) > SimShots.flatOut(S, A) * float(DirInterrupt.data().target.hold.speedMul) * S.dt + 1.0e-6:
+ 				r.tooFast += 1
++				print("  T16 read: too fast, t %d seat %d: %.1f across and %.1f up in a tick, flat out %.1f; from %.0f, %.0f, a house there before %s, now %s, state %s, a rush %s, the swing on %s" % [t, s, dx, dy, SimShots.flatOut(S, A) * S.dt, float(w[6]), float(w[7]),
++					str(DirWalls.inside(S, float(w[6]), float(w[7]), A.z) != null), str(DirWalls.inside(S, A.x, A.y, A.z) != null), A.state, str(A.rush != null), str(S.swing != null and S.swing.active)])
+ 			if int(w[2]) == ht and dx * SimWrap.sdx(float(w[6]), float(w[10])) + dy * (float(w[11]) - float(w[7])) < 0.0:
+ 				r.wrongWay += 1
+ 		else:
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index fb45aa4..da9c52a 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -33,7 +33,8 @@ extends SceneTree
+ ## W16: a player in a gap between two houses, or with a house at the back, is come down to and hit; no circling place is under a house.
+ ## W17: a player high up against a tall house, every circling place on that side inside it: none is sent to the player's own place or hangs there,
+ ##      it goes round to the other side, and a body that is at the player's own place is hit by X, Y and B. So is one just in front of a player whose
+-##      back is to that wall: no blow climbs the house because the step beside its body would be inside. A blow whose run something holds off is spent.
++##      back is to that wall: no blow climbs the house because the step beside its body would be inside. A blow with no way beside its body stays at the
++##      house and comes on its tick. One at a body behind a tall house goes over and arrives.
+ ##      With play.standClear, an enemy that swings doesn't stay standing in the player either. Auto-target off, a tap misses there and a held X hits.
+ ##      A blow that has to come from the body's other side still sends it where the stick points.
+ ## W18: with play.clearCircle, no circling place is nearer the player than 2 bh, at any height, over a town or not, and no waiting body passes through.
+@@ -1286,6 +1287,11 @@ func _w17() -> void:
+ 		int(on[1]), int(on[2]), int(off[1]), int(off[2])])
+ 	ok(int(on[3]) * 10 <= int(off[3]) and int(off[3]) >= 100, "W17 the way in with play.standClear: an enemy stops beside the player and doesn't fly through: %d body-ticks within 0.3 bh (at most a tenth of the %d with it off, and those 100 or more)" % [int(on[3]), int(off[3])])
+ 	_w17blows(S, P, side, x0, y0)
++	var snap = NetSnapshot.take(S)
++	_w17coast(S, side, x0, y0)
++	NetSnapshot.restore(S, snap)
++	_w17over(S, x0, y0)
++	NetSnapshot.restore(S, snap)
+ 	_w17sends(S, side, x0, y0)
+ 	SimCore.dispose(S)
+ 	WorldBrunt.setRoof(was)
+@@ -1441,12 +1447,15 @@ func _w17blows(S: SimState, P, side: float, x0: float, y0: float) -> void:
+ 		ok(String(tap[0]) == "nobody" and String(keep[0]) == "it", "W17 auto-target off (rulings-2026-12-19.md section 8.4), the body held there: a tap of X swings at the air and hits %s; X held for 40 ticks takes it and hits %s%s" % [tap[0], keep[0], "" if String(keep[1]) == "" else " (" + String(keep[1]) + ")"])
+ 	DirHorde.besideForTests = false
+ 	var spent: Array = []
++	var top: float = 0.0
+ 	for b in ["Y", "B"]:
+ 		for face in [1, -1]:
+ 			var q: Array = _w17press(S, P, f, b, face, 0.0, x0, y0, false, 1, true)
+-			spent.append("hit" if String(q[0]) == "it" else ("it hit another, " if String(q[0]) == "another" else "") + String(q[1]))
++			top = maxf(top, float(q[2]))
++			spent.append(String(q[0]) if String(q[0]) != "nobody" else String(q[1]))
+ 	DirHorde.besideForTests = true
+-	ok(spent.all(func(q): return q == "hit" or q.begins_with("whiff") or q.begins_with("it hit another")) and spent.any(func(q): return q != "hit"), "W17 a blow whose run is held off is spent and gives the player back (the step into the house again, tests only): each of 4 hits or is spent within 60 ticks, and one at least is spent: %s" % str(spent))
++	ok(not DirWalls.openAt(S, SimWrap.wrap(x0 + side * DirHorde._offset()), y0, P.z) and spent.all(func(q): return q == "it" or q == "another") and spent.count("it") >= 2 and top < 1.0,
++		"W17 a blow with no way beside its body (the step into the house again, tests only) isn't carried up the wall: the player at most %.1f bh up (under 1), each of 4 lands within 60 ticks: %s" % [top, str(spent)])
+ 
+ 
+ ## One press with body f put at the player's place, `up` units over it and `out` along the line, and kept there until it's hit (stay) or let go: [whom it hit ("it", "another" or
+@@ -1503,6 +1512,97 @@ func _w17press(S: SimState, P, f, button: String, face: int, up: float, x0: floa
+ 	return ["nobody", told, high]
+ 
+ 
++## The first body in the fight, waiting its turn, within ten seconds; null, none.
++func _w17body(S: SimState, x0: float, y0: float):
++	for t in range(600):
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var e = S.fighters[k]
++			if not e.out and e.state == "free" and int(e.hd.phase) == 2:
++				return e
++		_idle(S, S.fighters[0], x0, y0)
++	return null
++
++
++## DirHorde.COAST is the core's own number (SimFighter.stepFighter), written a second time: a body open after its swing, 12 bh from anybody, let go at 900 units a second, slows by it.
++func _w17coast(S: SimState, side: float, x0: float, y0: float) -> void:
++	var f = _w17body(S, x0, y0)
++	if f == null:
++		ok(false, "W17 the coast: a body in the fight to let go")
++		return
++	f.hd.phase = 4
++	f.hd.t = S.tick + 60
++	f.x = SimWrap.wrap(x0 - side * 12.0 * DirBands.BH)
++	f.y = y0
++	f.vx = 900.0
++	f.vy = 0.0
++	SimCore.step(S, [SimIntent.new(), null, null, null, null])
++	var want: float = 900.0 * SimDetMath.pow(DirHorde.COAST, SimConst.DT)
++	ok(absf(f.vx - want) < 1.0, "W17 the coast: a body let go at 900 units a second goes %.2f a tick later; the way in counts on %.2f" % [f.vx, want])
++	S.out.fx.clear()
++	S.out.feed.clear()
++
++
++## A blow at a body behind a tall house, its own place open: the run goes up the face, a body height a tick at most (DirWalls._over), so for a while it gets no nearer. It still goes over and arrives.
++func _w17over(S: SimState, x0: float, y0: float) -> void:
++	var P = S.fighters[0]
++	var f = _w17body(S, x0, y0)
++	var spot: Array = []
++	for b in S.buildings:
++		if not b.alive or not SimBox.span(b, P.z, SimDepth.rx, SimDepth.rz):
++			continue
++		var lo: float = SimBox.lo
++		var hi: float = SimBox.hi
++		var y: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) - 10.0 * DirBands.BH
++		var xa: float = SimWrap.wrap(b.x + lo - 10.0)
++		var xb: float = SimWrap.wrap(b.x + hi + 2.0 * DirHorde._offset())
++		if hi - lo + 4.0 * DirHorde._offset() > 0.9 * DirHorde.lungeReach(S) or y < maxf(WorldTerrain.groundY(S, xa, P.z), WorldTerrain.groundY(S, xb, P.z)) + DirBands.BH:
++			continue
++		if DirWalls.openAt(S, xa, y, P.z) and DirWalls.openAt(S, xb, y, P.z) and DirWalls.openAt(S, SimWrap.wrap(xb - DirHorde._offset()), y, P.z):
++			spot = [xa, xb, y]
++			break
++	if f == null or spot.is_empty():
++		ok(false, "W17 over a tall house: a body in the fight, and a house here to put it behind")
++		return
++	_hang(P, float(spot[0]), float(spot[2]))
++	P.face = 1.0
++	f.rush = null
++	DirHorde._ts(P, DirHorde.T_ON, 0)
++	var least: float = INF
++	var still: int = 0
++	var most: int = 0
++	var hit: int = -1
++	var high: float = 0.0
++	for t in range(120):
++		_calm(S)
++		P.hp = P.maxhp
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):   # the others wait far behind the player
++			var e = S.fighters[k]
++			e.hd.worth = 1000.0
++			if e != f and not e.out:
++				e.x = SimWrap.wrap(float(spot[0]) - 25.0 * DirBands.BH)
++				e.y = float(spot[2])
++		f.x = float(spot[1])
++		f.y = float(spot[2])
++		f.vx = 0.0
++		f.vy = 0.0
++		var i := SimIntent.new()
++		i.heavy = t == 0
++		i.heavyHeld = t == 0
++		SimCore.step(S, [i, null, null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		high = maxf(high, (P.y - float(spot[2])) / DirBands.BH)
++		if f.hd.worth < 1000.0:
++			hit = t + 1
++			break
++		if P.rush != null:
++			var d: float = DirBands.dist(P, f)
++			still = 0 if d < least else still + 1
++			least = minf(least, d)
++			most = maxi(most, still)
++	ok(hit > 0 and most >= 8, "W17 a blow at a body behind a tall house goes over it and lands: %s, the player %.1f bh up on the way, %d ticks in a row no nearer (8 or more, or this row shows nothing)" % ["after %d ticks" % hit if hit > 0 else "it didn't", high, most])
++
++
+ ## A body just in front of a player whose back is to the wall is hit from its other side (DirHorde._beside), so the wall is behind it. It still goes where the stick points (the Executive
+ ## Producer, 28 December: into the wall may be right, away from the stick isn't). Each from the same saved moment: a B let go at level 1 that breaks the body, and a B at one already broken; the stick
+ ## level away from the wall, up and away from it, and level at the wall. At rest the stick asks for nothing: where the body goes then is printed, not judged.
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index ae2d2b9..0089768 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -65,8 +65,7 @@
+         "clearCircle": { "type": "boolean" },
+         "standClear": { "type": "boolean" },
+         "standClearBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 1.4 },
+-        "stepOutTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+-        "stuckTicks": { "type": "integer", "minimum": 2, "maximum": 600 },
++        "besideParts": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 1 }, "minItems": 1, "maxItems": 6 },
+         "dodgeAgainTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+         "perfectReelTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+         "hostWaves": { "type": "boolean" },

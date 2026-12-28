@@ -1,0 +1,451 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 1723402..95bc387 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -105,12 +105,12 @@
+   "_flight": "GB-019 (Game Design, docs/design/rulings-2026-12-11.md section 2): a felled body leaves its place when it falls and flies on in a flight slot past the places (SimHorde.carry), its flight unchanged: path, roof send, crater, landing. perSeat: flight slots a seat, for the bodies its blows fell; with both busy the next felled body keeps its place until it lands. Off: no flight slot exists",
+   "juggle": {"enabled": false, "hangGrav": 0.6, "hangTicks": 40, "fullPaceFrom": 900, "paceFloor": 0.25, "reboundKeep": 0.6, "slam": {"speed": 2000.0, "bh": 6}, "send": {"light": {"bh": 1, "riseDeg": 60}, "medium": {"bh": 2, "riseDeg": 42}, "heavy": {"bh": 3, "riseDeg": 30}}, "stickUpRiseDeg": 75, "stickDownRiseDeg": -45, "coneDeg": 20, "popBh": 0.5, "popRiseDeg": 70, "plannerShare": {"heavy": 0.5, "level1": 0.5, "level2": 0.75, "level3": 1}, "windowTicks": 45, "rehitMul": 0.85, "capBlows": 6, "capTicks": 150, "ceilingBh": 1, "bounceBh": 1.5, "ground": {"windowTicks": 30, "blows": 3, "bounceBh": 0.5, "windows": 1}, "finish": {
+     "enabled": false, "closingBlow": false, "holdLevel": 2, "downTicks": 210, "toward": "across", "stickPast": 0.3,
+-    "straightDeg": {"upDown": 28, "toward": 28}, "sendBack": false, "breakAim": false, "ownLast": false,
++    "straightDeg": {"upDown": 28, "toward": 28}, "sendBack": false, "breakAim": false, "ownLast": false, "upAgain": false,
+     "share": {"light": [0.5, 0.35], "heavy": [0.7, 0.5], "level2": [0.85, 0.6], "level3": [1.0, 0.7]}, "fullMax": 2800, "fullMaxUp": 2200,
+     "pick": {"base": 10, "suits": 2, "into": 14, "partner": 4, "noise": 12, "repeat": [8, 4], "lowBh": 2, "highBh": 6,
+       "suitsAt": {"low": "up", "middle": "across", "high": "downAway"}, "forward": ["across", "downAway", "into"]},
+     "line": {"across": {"touchBh": 8, "fromDeg": 10, "toDeg": -20}, "downAway": [-50, -40],
+-      "low": {"underBh": 1, "groundDeg": 20, "slideBh": [3, 4, 6, 7], "speed": [910, 1080, 1380, 1500]}, "past": {"lowClearBh": 3},
++      "low": {"underBh": 1, "pressBh": 0, "groundDeg": 20, "slideBh": [3, 4, 6, 7], "speed": [910, 1080, 1380, 1500]}, "past": {"lowClearBh": 3},
+       "stick": {"enabled": false, "touchBh": 4, "viewBh": 11, "blendBh": 0, "offDeg": 25, "downDeg": 25, "upDeg": 20},
+       "slide": {"enabled": false, "set": "near", "touchBh": 4, "toDeg": -25, "speed": [400, 4000], "turnTicks": 60,
+         "sets": {"near": {"bh": [5, 10, 11, 13], "withinBh": 15}, "film": {"bh": [5, 10, 11, 24], "withinBh": 0}}}},
+@@ -119,7 +119,7 @@
+     "_high": "what brings a high fight back down, now that no slam does: from fromBh over the ground or the water up to fullBh, growing evenly, the middle of the pack's circle round a player sinks sinkBh (it reaches crowdBh above and below it, never lower than roof.fold.floorBh over a house's roof), and the juggle's ceiling goes from juggle.ceilingBh to this ceilingBh. sinkBh 0, or a ceilingBh like the juggle's: that half is off",
+     "landing": {"pressTicks": 12, "releaseTicks": 4, "stopTicks": [8, 8, 11, 14]},
+     "_landing": "a finishing B's blow lands pressTicks after its press, or releaseTicks after the let-go if that's later; a lunge's flight comes on top; pressTicks 0: a plain B's ticks. Then the striker and the body alone hold still for stopTicks (by share's rows: light, heavy, level2, level3) before the body goes; all 0: it goes at once. Game Design's rulings-2026-12-20.md section 2a, How fast it lands",
+-    "_note": "The finish that goes where it's aimed (Game Design, rulings-2026-12-20.md section 2a; the numbers are Combat's, docs/combat/pending/aimed-finish; sim/director/finish.gd). enabled: the switch, off on main; off, a finish is the slam. holdLevel: the right stick held to this level or more finishes. downTicks: a finished body still going this long after the blow is counted down. toward: the left stick held toward the enemy: across (section 2a, Where you point, they go: as the right stick's), forward (the game picks among pick.forward), or pick (all four). sendBack (off): a finish aimed at the side the enemy isn't on goes that way, past the striker, on across's line at across's speed, and the side the stick asked for is kept until the body leaves; off, the game picks from all four. breakAim (off): a charged blow of level 1 and up that breaks a body sends it where the stick points as the charge is let go, by the ways and speeds here, and it can be caught as after any break; straight down is the spike, final; the stick at rest, or away with sendBack off, leaves it to the planner. ownLast (off): a finish draws its strike from Combat's brawl.last pools, never the one this player's last landed finish was thrown with. line.past: a body under underBh sent past keeps line.low's speed and rises just enough to come down lowClearBh away. stickPast: the left stick's push that counts. straightDeg: how near straight up or down, or toward, counts; the diagonals lie between. share: of the striker's full launch speed, [across, up], by the blow (X, Y or a flick past the cap; B tapped or level 1; level 2; level 3); the full speed counts only to fullMax across and fullMaxUp up, with no limit into something. line.across: the first line from fromDeg down to toDeg that meets the ground within touchBh. line.low: a body under underBh leaves at groundDeg to the ground, at speed by the same four rows, to slide slideBh (the aim; speed is what the game uses). closingBlow and pick.partner: the second step, not built, read by nothing."
++    "_note": "The finish that goes where it's aimed (Game Design, rulings-2026-12-20.md section 2a; the numbers are Combat's, docs/combat/pending/aimed-finish; sim/director/finish.gd). enabled: the switch, off on main; off, a finish is the slam. holdLevel: the right stick held to this level or more finishes. downTicks: a finished body still going this long after the blow is counted down. toward: the left stick held toward the enemy: across (section 2a, Where you point, they go: as the right stick's), forward (the game picks among pick.forward), or pick (all four). sendBack (off): a finish aimed at the side the enemy isn't on goes that way, past the striker, on across's line at across's speed, and the side the stick asked for is kept until the body leaves; off, the game picks from all four. breakAim (off): a charged blow of level 1 and up that breaks a body sends it where the stick points as the charge is let go, by the ways and speeds here, and it can be caught as after any break; straight down is the spike, final; the stick at rest, or away with sendBack off, leaves it to the planner. ownLast (off): a finish draws its strike from Combat's brawl.last pools, never the one this player's last landed finish was thrown with. upAgain (off): pointed straight up, a body goes straight up after a rising blow too, with a strike of brawl.last.up.after; it takes ownLast and that pool in the fighter's recipes, and without them it goes up and away. line.past: a body under underBh sent past keeps line.low's speed and rises just enough to come down lowClearBh away. stickPast: the left stick's push that counts. straightDeg: how near straight up or down, or toward, counts; the diagonals lie between. share: of the striker's full launch speed, [across, up], by the blow (X, Y or a flick past the cap; B tapped or level 1; level 2; level 3); the full speed counts only to fullMax across and fullMaxUp up, with no limit into something. line.across: the first line from fromDeg down to toDeg that meets the ground within touchBh. line.low: a body under underBh, or under it at the press and no higher than pressBh as the blow lands (0: however high), leaves at groundDeg to the ground, at speed by the same four rows, to slide slideBh (the aim; speed is what the game uses). closingBlow and pick.partner: the second step, not built, read by nothing."
+   }},
+   "_juggle": "Game Design, rulings-2026-12-20.md section 2: a spent toughness breaks a body into a juggle (sim/core/juggle.gd; the director's side DirHorde). enabled: the switch (S.jugOn; a setup's \"juggle\"). The core's numbers (Combat's to tune): hangGrav, the share of the launched step's gravity a juggled body falls under; hangTicks, the least live ticks a send's arc takes before it lands, its clock slowed for it but never below paceFloor of real pace; fullPaceFrom, units a second: with the body hit on (data/fight/bodyhit.json, or a setup's \"bodyHit\"), a send whose own speed is this or more is never slowed (rulings-2026-12-20 section 2, Into the pack: 900, the speed that bowls in the air; keep it no higher than bodyhit.json least.air); with the body hit off it is not read; reboundKeep, the share of its speed a rebound keeps off a building's face or ground sloped ricochet.json minSlope or more, below ricochet.json line, at most maxInRow in a row; slam.speed, units a second straight down to the ground or a roof. flight.perSeatJuggle: a seat's flight slots with it on The director's keys (Encounter, DirHorde; Combat's numbers): the break sends by weight (send: bh, riseDeg; the speed derived, Combat's: what flies bh at riseDeg under the hang's gravity, so a plain send fills the 40-tick hang at real pace; a light on a standing body pops popBh at popRiseDeg; a heavy, or a charge from level 1, is the planner's launch at plannerShare, and the juggle starts at its first catch); for windowTicks after each send it can be hit, each catch flying bh x rehitMul for each catch before it (the first whole), a stick up strike at stickUpRiseDeg, a down strike at stickDownRiseDeg, never a rise after a rise, its bearing inside coneDeg; capBlows or capTicks in the air, then it falls and a catch slams it; B or the stick's down strike on it slams it (slam: bh down at speed, the drive-down bury and a crater by tier, inside its coneDeg); its first landing bounces bounceBh; after a landing that wasn't a slam, the ground window (ground: windowTicks, blows, each a bounceBh hop, windows a body) A juggled body's sends rise only under its ceiling, ceilingBh above where it broke or last touched the ground (Combat's first value; rulings-2026-12-20 section 2): at or over it a send keeps its speed and goes level along its line, an up strike's too",
+   "charge": {"enabled": false, "worth": [6, 9, 12], "landsOnRelease": false, "shrugsLight": false, "shrug": {"hits": 1, "from": ["fodder", "speedster"]}},
+diff --git a/docs/director/tools/trial-rule-outs.mjs b/docs/director/tools/trial-rule-outs.mjs
+index d80347a..1b9f3bb 100644
+--- a/docs/director/tools/trial-rule-outs.mjs
++++ b/docs/director/tools/trial-rule-outs.mjs
+@@ -12,6 +12,10 @@ const shown = (n) => `\tvar v: PackedFloat64Array = SimBodyHit.velocity(mover)\n
+ const own = (n) => `\tvar v := PackedFloat64Array([mover.vx, mover.vy])\n\tvar t := PackedFloat64Array([target.vx, target.vy])\n\tvar ${n}`;
+ /** rule -> [the file it lives in, its text, the text without it, the check, words of the row that must fail] */
+ const RULES = {
++  lowlands: [F, '(settled or top <= 0.0 or height(S, M) <= top * DirBands.BH)', 'true', 'finish_check.gd', 'low at the press and over'],
++  lowsettled: [F, '(settled or top <= 0.0 or', '(top <= 0.0 or', 'finish_check.gd', 'what the blow read stands'],
++  upagain: [F, ' == 1 and not upAgain(S, A) else UP, 0]', ' == 1 else UP, 0]', 'finish_check.gd', 'straight up after a rising blow, pointed'],
++  uppool: [F, 'LAST_UP_AFTER if DirHorde._tg(M, DirHorde.T_JR) == 1 else 7', '7', 'finish_check.gd', 'straight up after a rising blow, pointed'],
+   even: [F, '\t\tif even > 0.0:', '\t\tif false:', 'finish_check.gd', 'degrees at most from one height to the next, 5 the bar'],
+   evenslide: [F, '(_stickDeg(t) if _blend() <= 0.0 else _tiltRange(t)[0])', '_stickDeg(t)', 'finish_check.gd', 'degrees at most from one height to the next, 5 the bar'],
+   closing: [B, shown('sp:'), own('sp:'), 'body_hit_check.gd', 'on a paced first leg the speed it shows is what counts'],
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 375e565..24f36ab 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -48,7 +48,7 @@ const NOT_SIM: Array = ["launch_room", "slide_feet_earth", "line_water", "pad_pa
+                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
+                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
+                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
+-const PILE_ON_ONLY: Array = ["pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height", "pile_stick_even", "pile_low_lands", "pile_up_again"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -61,8 +61,8 @@ const PILE_ON_ONLY: Array = ["pile_circle_clear", "kept_target", "roof_send", "p
+                          # (the same file's play.farFlatOut): only a circling pack body's push reads it (DirHorde.circlePush), so a one-on-one never does, and the same
+                          # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
+                          # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
+-# The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json (pile_stick_even a number, its row's "to"), read only in a horde match. pileKey below.
+-const PILE_KEYS: Dictionary = {"pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"], "pile_stick_even": ["juggle", "finish", "line", "stick", "blendBh"]}
++# The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json (pile_stick_even and pile_low_lands a number, their row's "to"), read only in a horde match. pileKey below.
++const PILE_KEYS: Dictionary = {"pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"], "pile_stick_even": ["juggle", "finish", "line", "stick", "blendBh"], "pile_low_lands": ["juggle", "finish", "line", "low", "pressBh"], "pile_up_again": ["juggle", "finish", "upAgain"]}
+ const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+ const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
+                          # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index ca42a76..4050755 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -322,7 +322,7 @@ static func lastPool(S: SimState, A, M) -> int:
+ 		way = _intoWay(S, A, M)
+ 	match way:
+ 		UP:
+-			return 7
++			return LAST_UP_AFTER if DirHorde._tg(M, DirHorde.T_JR) == 1 else 7
+ 		UP_AWAY:
+ 			return 8 if DirHorde._tg(M, DirHorde.T_JR) == 1 else 7
+ 		ACROSS, INTO:
+@@ -332,6 +332,16 @@ static func lastPool(S: SimState, A, M) -> int:
+ 	return 9
+ 
+ 
++const LAST_UP_AFTER: int = 11   # DirHorde.PIECE_POOLS' place of the strikes for straight up after a rising blow
++
++
++## finish.upAgain (Game Design, section 2a, "Straight up after a rising blow"; off): pointed straight up, a body goes straight up after a rising blow too, thrown
++## with a strike of a pool of its own, none of which rises. It takes ownLast, and that pool in this fighter's data: without either the strike would be a second
++## rising one, so it goes up and away, as today.
++static func upAgain(S: SimState, A) -> bool:
++	return ownLast(S) and bool(cfg().get("upAgain", false)) and lastStrike(S, A, DirHorde.PIECE_POOLS[LAST_UP_AFTER]) != ""
++
++
+ ## The way a finish planned into something goes, by its planned line: over INTO_DEG up, over INTO_DEG down, or across. Animation picks its hit frame by the same line
+ ## and the same angle (AnimFighter._fin_angle_way), so the strike and the frame agree. Planned as the blow will send it: at its own level's speed, and the plain
+ ## way it keeps when the thing is gone. Read only.
+@@ -380,12 +390,12 @@ static func pressRow(A) -> int:
+ const ROWS: Array = ["light", "heavy", "level2", "level3"]
+ 
+ 
+-## [way, set piece] for what the stick asked. Straight up after a rising blow goes up and away. Toward: the right stick's is across, the left
++## [way, set piece] for what the stick asked. Straight up after a rising blow goes up and away, or straight up with a strike of its own (upAgain). Toward: the right stick's is across, the left
+ ## stick's is the data's word (across since 27 December; forward: the game picks, never up). Down and away on a low body is across's slide. A set piece inside the aim beats the plain line, when the seat's ration is ready.
+ static func settle(S: SimState, A, M, a: int, right: bool, r: int) -> Array:
+ 	match a:
+ 		UP:
+-			return [UP_AWAY if DirHorde._tg(M, DirHorde.T_JR) == 1 else UP, 0]
++			return [UP_AWAY if DirHorde._tg(M, DirHorde.T_JR) == 1 and not upAgain(S, A) else UP, 0]
+ 		UP_AWAY, SPIKE:
+ 			return [a, 0]
+ 		ACROSS:
+@@ -532,7 +542,7 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
+ 		if not Q.out and Q != A and Q.hd.at != 0 and Q.hd.t > 0 and DirHorde._blowBody(S, Q) == M:
+ 			Q.hd.t = 0   # a lunge still winding up at it never flies, as at a fall
+ 	if n > 0:
+-		_hold(S, A, M, n, way, bool(p.low) or (way == PAST and lowAtPress), piece, r, hx, kept >> 2, t)
++		_hold(S, A, M, n, way, bool(p.low) or (way == PAST and lowAtPress and _lowNow(S, M, true)), piece, r, hx, kept >> 2, t)
+ 	else:
+ 		_leave(S, A, M, p, S.tick)
+ 	DirHorde._ts(M, F_BY, s + 1 + 8 * way)
+@@ -556,8 +566,9 @@ static func go(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int
+ ## Past the striker is never low: across's slide would plough through the striker's own feet. From low down it keeps that slide's speed, and rises just enough to
+ ## come down behind them (_pastDeg).
+ ## fin false: a break's send, not a finish (sendBroken): no line.slide for it.
++## settled: the blow already said whether it's low (letGo), so lowAtPress is that, whatever the body's height by now.
+ ## at and hx: the blow's tick and its side (the drawn degrees and the way forward are its own, wherever the striker is by the time the body goes).
+-static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float, plain: int = 0, t: int = 0, fin: bool = true) -> Dictionary:
++static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: int, at: int, hx: float, plain: int = 0, t: int = 0, fin: bool = true, settled: bool = false) -> Dictionary:
+ 	var s: int = S.fighters.find(A)
+ 	var c: Dictionary = cfg()
+ 	var plan: Dictionary = {}
+@@ -568,7 +579,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r:
+ 		plan = _setPiece(S, A, M, r, -90.0, 90.0, hx, piece)
+ 		if plan.is_empty():
+ 			way = plain if plain != 0 else ACROSS
+-	var isLow: bool = (way == ACROSS or way == DOWN_AWAY) and (lowAtPress or low(S, M))   # read at the press and again now: either is enough
++	var isLow: bool = (way == ACROSS or way == DOWN_AWAY) and _lowNow(S, M, lowAtPress, settled)   # read at the press and again now
+ 	var line: Array = [0.0, false]   # a send across: its angle, and whether it's too high
+ 	match way:
+ 		UP, UP_AWAY:
+@@ -581,7 +592,7 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r:
+ 				line = _sendDeg(S, A, M, hx, v, t)
+ 				plan = _line(float(line[0]), hx)
+ 		PAST:
+-			if lowAtPress or low(S, M):
++			if _lowNow(S, M, lowAtPress, settled):
+ 				v = float(c.line.low.speed[r])
+ 				plan = _line(_pastDeg(S, M, hx, v), hx)
+ 			else:
+@@ -705,7 +716,7 @@ static func letGo(S: SimState, M) -> void:
+ 	var t: int = DirHorde._tg(M, F_TILT)
+ 	if t != 0:
+ 		DirHorde._ts(M, F_TILT, 0)
+-	_leave(S, A, M, _plan(S, A, M, (v >> 3) & 7, v & 1 == 1, ((v >> 10) & 16383) - 1, (v >> 1) & 3, at, -1.0 if v & 512 != 0 else 1.0, v >> 24, t), at)
++	_leave(S, A, M, _plan(S, A, M, (v >> 3) & 7, v & 1 == 1, ((v >> 10) & 16383) - 1, (v >> 1) & 3, at, -1.0 if v & 512 != 0 else 1.0, v >> 24, t, true, true), at)
+ 	DirHorde._ts(M, F_AT, S.tick + 1)   # its downTicks start as it goes
+ 
+ 
+@@ -846,6 +857,15 @@ static func low(S: SimState, M) -> bool:
+ 	return (M.jug != null and DirHorde._onGround(M)) or height(S, M) < float(cfg().line.low.underBh) * DirBands.BH
+ 
+ 
++## Whether a body struck now goes along the ground: it's low now, or it was at the press and is no higher than line.low.pressBh by now (Game Design, section 2a,
++## "Low at the press, up as the blow lands"; 0, off: however high it is by now). settled: that has been read already, so lowAtPress stands.
++static func _lowNow(S: SimState, M, lowAtPress: bool, settled: bool = false) -> bool:
++	if low(S, M):
++		return true
++	var top: float = float(cfg().line.low.get("pressBh", 0.0))
++	return lowAtPress and (settled or top <= 0.0 or height(S, M) <= top * DirBands.BH)
++
++
+ static func _draw(S: SimState, s: int, at: int) -> float:
+ 	return SimRng.keyed(int(S.game.seed), "horde.finish.deg", at * 4 + s)
+ 
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index e82ece7..7cf446e 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -1767,7 +1767,7 @@ const T_HD: int = 98     # ... 1 from that tick to its next send, 2 once it has
+ const T_HR: int = 99     # ... on the chaser: 1 while it rides with the body, then one more each tick it comes down beside it; 0 neither; -1 closing in since they fell
+ const T_HX: int = 100     # ... on the chaser, with ride.waitAtStop: where the body will stop, its strip x in whole units, plus 1; 0 not read yet
+ const T_BS: int = 101    # (DirBlast, a fight's) on a body in a skid: its launchN plus 1, from the first touch until it has control; 0 none. Sized only with blast.barrage.notInSkid on
+-const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down", "brawl.finish.up", "brawl.finish.across", "brawl.finish.turned", "brawl.last.up", "brawl.last.across", "brawl.last.down", "brawl.last.past"]   # (from the fifth: section 2a's, DirFinish.pool; the last four DirFinish.lastPool)
++const PIECE_POOLS: Array = ["brawl.juggle.air", "brawl.juggle.ground", "brawl.slam", "brawl.slam.down", "brawl.finish.up", "brawl.finish.across", "brawl.finish.turned", "brawl.last.up", "brawl.last.across", "brawl.last.down", "brawl.last.past", "brawl.last.up.after"]   # (from the fifth: section 2a's, DirFinish.pool; the last five DirFinish.lastPool)
+ const CLAIM_TICKS: int = 300   # a claim's safety only: its blow's contact is fixed at the press (a lunge's wind-up and flight, under 200 ticks)
+ 
+ static var holdBlind: bool = false   # tests only: letting go doesn't end the flight (horde_check T16's negative control)
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index cd905ab..19e1279 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -25,7 +25,7 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true   # the kept target, as Orb plays it
+-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
++	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
+ 		if only.is_empty() or only.has(r[0]):
+ 			print("-- " + r[0])
+ 			(r[1] as Callable).call()
+@@ -379,7 +379,8 @@ func _ways() -> void:
+ 	var S2 := _scene(soil, 3.0)
+ 	DirHorde._ts(S2.fighters[_body(S2)], DirHorde.T_JR, 1)
+ 	var r2: Dictionary = _blow(S2, soil, 3.0, "B", 0, 0.0, 1.0, 0)
+-	_ok(r2.way == "upAway", "straight up after a rising blow goes up and away (%s)" % r2.way)
++	var again: String = "up" if DirFinish.upAgain(S2, S2.fighters[0]) else "upAway"
++	_ok(r2.way == again, "straight up after a rising blow goes %s (%s)" % ["straight up, with finish.upAgain" if again == "up" else "up and away", r2.way])
+ 	# with the switch off the same five are one spike
+ 	DirFinish.force = 0
+ 	var ways: Dictionary = {}
+@@ -1119,6 +1120,161 @@ func _evenRow() -> void:
+ 	_ok(differ.is_empty(), "blendBh turns only that line: a line that comes down in view is the same to the bit, and so is every speed and what slides %s" % str(differ.slice(0, 2)))
+ 
+ 
++## Low as the blow lands is always enough for the ground line; low at the press alone counts up to line.low.pressBh as it lands (Game Design, docs/design/
++## rulings-2026-12-20.md section 2a, "Low at the press, up as the blow lands"). The enemy hangs under 1 bh up until the press is thrown, and then rises evenly to
++## its height for the blow. With the data's own pressBh, or 1.5.
++func _landsRow() -> void:
++	var c: Dictionary = DirFinish.cfg()
++	var l: Dictionary = c.line.low
++	var k: Dictionary = c.line.stick
++	var was: Array = [l.get("pressBh", 0.0), c.get("sendBack", false), k.enabled, c.line.slide.enabled]
++	var top: float = float(was[0]) if float(was[0]) > 0.0 else 1.5
++	c["sendBack"] = true
++	k.enabled = true
++	c.line.slide.enabled = false   # (a slide has a speed of its own, and the speed is what tells the two apart here)
++	var soil: float = _soilX(_scene(0.0, 3.0))
++	var rows: Array = []   # with the limit, and without: [blows that landed that high, along the ground, off the stick, blows no higher than the limit, not along the ground]
++	var said: Array = []
++	for on_ in [true, false]:
++		l["pressBh"] = top if on_ else 0.0
++		var got: Array = [0, 0, 0, 0, 0]
++		for q in [["B", 0], ["S", 2]]:
++			for at in [0.0, 22.5, -22.5, -45.0, 180.0]:   # the stick, degrees over level on the enemy's side; the last one the other way, level
++				for face in [1.0, -1.0]:
++					for up in [[0.5, top + 0.3], [0.9, top + 0.8], [0.5, top - 0.2]]:
++						var back: bool = at > 90.0
++						var S := _scene(soil, float(up[0]), face, 2.0)
++						var A = S.fighters[0]
++						var M = S.fighters[_body(S)]
++						DirHorde._ts(A, DirHorde.T_ROOF, S.tick + 1)   # (no building this once)
++						var sx: float = cos(deg_to_rad(float(at))) * face
++						var sy: float = sin(deg_to_rad(float(at))) if not back else 0.0
++						var hold: int = int(TICKS[int(q[1])])
++						var now: Dictionary = {"h": float(up[0]), "low": false, "at": -1.0, "moved": false}
++						var play := func(i, t: int, since: int) -> void:
++							if q[0] == "B":
++								i.sig = t == 0
++								i.sigHeld = t < hold
++								i.mx = sx if since < 0 else 0.0
++								i.my = sy if since < 0 else 0.0
++							else:
++								i.rsStart = t == 0
++								i.rsHeld = t < hold
++								i.rsRelease = t == hold
++								i.rsDir = SimStrikeRead.quadrant(sx, sy)
++								i.rsAim = SimStrikeRead.sector(sx, sy) if t <= hold else 0
++								i.rsLevel = int(q[1])
++						var each := func(S2: SimState, r: Dictionary, _t: int) -> void:
++							if int(r.hit) < 0 and DirHorde.broken(M):
++								if A.hd.at != 0:
++									now.low = DirHorde._tg(A, DirFinish.F_PLAN) & 8 != 0
++									now.h = float(now.h) + (float(up[1]) - float(now.h)) / float(maxi(1, int(A.hd.at) - S2.tick))
++								_pin(S2, S2.fighters.find(M), soil, float(now.h))
++								now.at = DirFinish.height(S2, M) / BH
++								if A.hd.at == 0:
++									A.x = SimWrap.wrap(soil - A.face * 1.2 * BH)
++									A.y = maxf(M.y, SimFighter.floorFor(S2, A, A.x, 0.0))
++									A.vx = 0.0
++									A.vy = 0.0
++							elif DirFinish.held(M) and not now.moved and float(up[1]) < top:
++								now.moved = true
++								M.y += 0.6 * BH   # over the limit by the time it leaves
++						var r: Dictionary = _feel(S, soil, float(up[0]), 1.2, play, hold + 90, false, each)
++						var want: String = "past" if back else "across"
++						if r.way != want or r.left < 0 or not now.low or absf(float(now.at) - float(up[1])) > 0.15:
++							said.append([q[0], at, face, up, r.way, r.left, now.low, snappedf(float(now.at), 0.01)])
++							continue
++						var side: float = -face if back else face
++						var line: float = _lineDeg(float(r.vx), float(r.vy))
++						var seen: float = rad_to_deg(atan2(float(r.vy) + 1000.0 / 60.0, absf(float(r.vx))))
++						var rw: int = DirFinish.row(3, 0 if q[0] == "B" else SimStrikeRead.quadrant(sx, sy) + 1, int(q[1]))
++						var sp: float = absf(float(r.vx)) / maxf(0.01, cos(deg_to_rad(line)) * WorldSlide.launchTravel(cos(deg_to_rad(line)), sin(deg_to_rad(line))))
++						var air: float = float(c.share[DirFinish.ROWS[rw]][0]) * minf(SimPower.fullSpeed(A), float(c.fullMax))
++						var ground: bool = bool(r.get("low", false)) or absf(sp - float(l.speed[rw])) < absf(sp - air)   # (one sent back past the striker isn't called low: its speed says)
++						if float(up[1]) < top:
++							got[3] += 1
++							got[4] += 0 if ground else 1
++							continue
++						got[0] += 1
++						got[1] += 1 if ground else 0
++						var level: float = 0.0 if back else float(at)
++						var good: bool = float(r.vx) * side > 0.0 and (absf(seen - level) <= 30.0 or (level < -float(k.downDeg) and absf(line + float(k.downDeg)) <= 1.5))
++						got[2] += 0 if good else 1
++						if on_ and (ground or not good):
++							said.append([q[0], at, face, up, "ground" if ground else "air", snappedf(line, 0.1), snappedf(seen, 0.1)])
++		rows.append(got)
++	l["pressBh"] = was[0]
++	c["sendBack"] = was[1]
++	k.enabled = was[2]
++	c.line.slide.enabled = was[3]
++	_ok(rows[0][0] >= 20 and rows[0][1] == 0 and rows[0][2] == 0, "low at the press and over %.1f bh as the blow lands, B and the right stick, four ways toward and one back: %d blows, %d along the ground, %d further than 30 degrees from the stick as seen and not on across's steepest line; not counted or not right: %s" % [top, rows[0][0], rows[0][1], rows[0][2], str(said.slice(0, 5))])
++	_ok(rows[0][3] >= 10 and rows[0][4] == 0, "low at the press and no higher than that as it lands: %d blows, all along the ground, though the body is lifted over the limit before it leaves: what the blow read stands (%d don't)" % [rows[0][3], rows[0][4]])
++	_ok(rows[1][0] >= 20 and rows[1][1] == rows[1][0], "negative control: with no limit %d of those %d go along the ground from there" % [rows[1][1], rows[1][0]])
++
++
++## Straight up after a rising blow (finish.upAgain; Game Design, section 2a): straight up again, at up's own angles, and never with a second rising strike. Without the
++## strikes for it in the fighter's data it stays up and away. Until Combat's are there the row lends it two of across's.
++func _upAgainRow() -> void:
++	var c: Dictionary = DirFinish.cfg()
++	var was: Array = [c.get("ownLast", false), c.get("upAgain", false)]
++	c["ownLast"] = true
++	var S0 := _scene(0.0, 3.0)
++	var soil: float = _soilX(S0)
++	var pools: Dictionary = DirRecipe.rec().pools[DirRecipe.poolKey(S0.fighters[0])]
++	var own: String = DirHorde.PIECE_POOLS[DirFinish.LAST_UP_AFTER]
++	var had = pools.get(own)
++	var ids := func(list) -> Array:
++		return (list as Array).map(func(q): return String(q.id)) if list is Array else []
++	var rising: Array = ids.call(pools.get("brawl.last.up")) + ids.call(pools.get("brawl.finish.up"))
++	var lent: Array = (pools.get("brawl.last.across", []) as Array).filter(func(q): return not rising.has(String(q.id))).slice(0, 2)
++	var mine: Array = had if had is Array and not (had as Array).is_empty() else lent
++	var span: Array = c.riseDeg.up
++	var rows: Array = []
++	for how in ["on", "no strikes", "off"]:
++		c["upAgain"] = how != "off"
++		if how == "no strikes":
++			pools.erase(own)
++		else:
++			pools[own] = mine
++		var up: int = 0
++		var away: int = 0
++		var rose: int = 0
++		var bad: Array = []
++		var least: float = 999.0
++		var most: float = -999.0
++		for m in range(20):
++			var face: float = 1.0 if m % 2 == 0 else -1.0
++			var h: float = [1.5, 2.5, 4.0, 6.5, 9.0][m % 5]
++			var S := _scene(soil, h, face, 2.0, false, 300 + m)
++			DirHorde._ts(S.fighters[_body(S)], DirHorde.T_JR, 1)
++			var r: Dictionary = _blow(S, soil, h, "B" if m % 4 < 2 else "S", [0, 2, 2, 3][m % 4], 0.0, 1.0, 0)
++			var deg: float = _lineDeg(float(r.vx), float(r.vy))
++			up += 1 if r.way == "up" else 0
++			away += 1 if r.way == "upAway" else 0
++			rose += 1 if rising.has(r.piece) or r.piece == "" else 0
++			if r.way == "up":
++				least = minf(least, deg)
++				most = maxf(most, deg)
++				if deg < float(span[0]) - 1.5 or deg > float(span[1]) + 1.5 or not ids.call(mine).has(r.piece):
++					bad.append([m, r.piece, snappedf(deg, 0.1)])
++		rows.append([up, away, rose, bad, least, most])
++	c["upAgain"] = true
++	pools[own] = mine
++	var S1 := _scene(soil, 3.0)
++	DirHorde._ts(S1.fighters[_body(S1)], DirHorde.T_JR, 1)
++	var r1: Dictionary = _blow(S1, soil, 3.0, "B", 0, 1.0, 1.0, 0)
++	if had == null:
++		pools.erase(own)
++	else:
++		pools[own] = had
++	c["ownLast"] = was[0]
++	c["upAgain"] = was[1]
++	_ok(not mine.is_empty() and rows[0][0] == 20 and rows[0][2] == 0 and (rows[0][3] as Array).is_empty(), "straight up after a rising blow, pointed: %d of 20 go straight up, %.0f to %.0f degrees over level (the data says %.0f to %.0f), %d with a rising strike or none, %s %s" % [rows[0][0], rows[0][4], rows[0][5], float(span[0]), float(span[1]), rows[0][2], "thrown with Combat's strikes for it" if had != null else "thrown with two of across's until Combat's are in the data", str((rows[0][3] as Array).slice(0, 4))])
++	_ok(rows[1][1] == 20 and rows[1][2] == 0, "with no such strikes in the fighter's data: %d of 20 up and away, %d with a rising strike" % [rows[1][1], rows[1][2]])
++	_ok(rows[2][0] == 0 and rows[2][1] == 20, "negative control: with it off %d of 20 go straight up, %d up and away" % [rows[2][0], rows[2][1]])
++	_ok(r1.way == "upAway" and ids.call(pools.get("brawl.last.across")).has(r1.piece), "up and away after a rising blow stays that, with one of across's strikes (%s, %s)" % [r1.way, r1.piece])
++
++
+ ## One finish toward at a body h over the soil (row: 0 an X past the cap, 1 B, 2 and 3 the right stick), and the slide it makes, in body heights: how far off it
+ ## touches, how long it runs, where it stops from the striker, its ticks rolled, its bounces, the times it left the ground again, the angle it leaves at,
+ ## and how deep its trench is half way along. up: how far over level the stick points.
+@@ -1609,13 +1765,14 @@ func _ownRow() -> void:
+ 		rows.append([n, twice])
+ 	_ok(rows[0][0] >= 400 and rows[0][1] == 0, "%d draws, 200 a fighter: the strike of the one before, or none, %d times" % rows[0])
+ 	_ok(rows[1][1] > 0, "negative control: with nothing remembered %d of %d" % [rows[1][1], rows[1][0]])
+-	# after a blow that sent the body up, up goes up and away, and its strike isn't a rising one
++	# after a blow that sent the body up, up goes up and away, or with finish.upAgain straight up, and its strike isn't a rising one
+ 	var S2 := _scene(soil, 3.0)
+ 	DirHorde._ts(S2.fighters[_body(S2)], DirHorde.T_JR, 1)
+ 	var r2: Dictionary = _blow(S2, soil, 3.0, "B", 0, 0.0, 1.0, 0)
+ 	var key: String = DirRecipe.poolKey(S2.fighters[0])
+-	var across: Array = (pools[key].get("brawl.last.across", []) as Array).map(func(q): return String(q.id))
+-	_ok(r2.way == "upAway" and across.has(r2.piece), "up after a rising blow: %s, thrown with %s, one of %s" % [r2.way, r2.piece, str(across)])
++	var again: bool = DirFinish.upAgain(S2, S2.fighters[0])
++	var across: Array = (pools[key].get("brawl.last.up.after" if again else "brawl.last.across", []) as Array).map(func(q): return String(q.id))
++	_ok(r2.way == ("up" if again else "upAway") and across.has(r2.piece), "up after a rising blow: %s, thrown with %s, one of %s" % [r2.way, r2.piece, str(across)])
+ 	# a finish that never lands leaves the memory as it was
+ 	var S3 := _scene(soil, 3.0)
+ 	var A3 = S3.fighters[0]
+@@ -2225,6 +2382,7 @@ func _feel(S: SimState, x: float, h: float, gap: float, play: Callable, most: in
+ 				"horde_finish":
+ 					r.nf = int(e.n)
+ 					r.way = String(e.text)
++					r["low"] = String(e.cause) == "low"
+ 				"juggle_slam":
+ 					r.left = t
+ 					r.way = "spike"
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index db9c18d..b904890 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -490,6 +490,7 @@
+             "sendBack": { "type": "boolean" },
+             "breakAim": { "type": "boolean" },
+             "ownLast": { "type": "boolean" },
++            "upAgain": { "type": "boolean" },
+             "stickPast": { "type": "number", "minimum": 0, "maximum": 1 },
+             "straightDeg": {
+               "type": "object",
+@@ -560,7 +561,7 @@
+                   "type": "object",
+                   "required": ["underBh", "groundDeg", "slideBh", "speed"],
+                   "properties": {
+-                    "underBh": { "type": "number", "minimum": 0, "maximum": 100 }, "groundDeg": { "type": "number", "minimum": -90, "maximum": 90 },
++                    "underBh": { "type": "number", "minimum": 0, "maximum": 100 }, "pressBh": { "type": "number", "minimum": 0, "maximum": 100 }, "groundDeg": { "type": "number", "minimum": -90, "maximum": 90 },
+                     "slideBh": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 100 }, "minItems": 4, "maxItems": 4 },
+                     "speed": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 10000 }, "minItems": 4, "maxItems": 4 }
+                   },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index e65a5de..70f901d 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -722,6 +722,26 @@
+       "to": true,
+       "needs": ["pile_aimed_finish"]
+     },
++    {
++      "id": "pile_low_lands",
++      "what": "In Pile-On, an enemy who was near the ground when you pressed, but is up in the air as your last hit lands, flies off instead of being driven along the ground.",
++      "owner": "Game Design (docs/design/rulings-2026-12-20.md section 2a, Low at the press, up as the blow lands); Encounter (docs/director/pending/aim-even)",
++      "file": "data/fight/horde.json",
++      "path": ["juggle", "finish", "line", "low", "pressBh"],
++      "from": 0,
++      "to": 1.5,
++      "needs": ["pile_aimed_finish"]
++    },
++    {
++      "id": "pile_up_again",
++      "what": "In Pile-On, pointing straight up on the last hit sends the enemy straight up even when your blow before that one already lifted them.",
++      "owner": "Game Design (docs/design/rulings-2026-12-20.md section 2a, Straight up after a rising blow); Combat (the strike); Encounter (docs/director/pending/aim-even)",
++      "file": "data/fight/horde.json",
++      "path": ["juggle", "finish", "upAgain"],
++      "from": false,
++      "to": true,
++      "needs": ["pile_own_last"]
++    },
+     {
+       "id": "pile_stick_even",
+       "what": "In Pile-On, the line you send an enemy on, ahead or back past you, changes a little at a time the higher they are, instead of jumping from steep to level at one height.",
