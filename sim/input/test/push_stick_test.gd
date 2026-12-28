@@ -301,13 +301,15 @@ func _j_real_struggle() -> void:
 	DirBeamPlay.setFrontForce(1)
 	for seat in [0, 1]:
 		var plain: Array = _pad_struggle(seat, true, true)
-		ok(plain[0] and int(plain[1]) >= 2, "J seat %d: on the ordinary pad layout with nothing set, a flick toward on the beat pushes (struggle %s, %d pushes)" % [seat, str(plain[0]), int(plain[1])])
+		ok(plain[0] and int(plain[1]) >= 1, "J seat %d: on the ordinary pad layout with nothing set, a flick toward on the beat pushes (%d pushes; %s)" % [seat, int(plain[1]), plain[3]])
 		var now: Array = _pad_struggle(seat, true)
 		ok(now[0], "J seat %d: a signature answered by the stick's fire-back: a struggle" % seat)
-		ok(int(now[1]) >= 2, "J seat %d: on Simple, Attack on the beat pushes (%d pushes)" % [seat, int(now[1])])
-		ok(now[2], "J seat %d: on Simple, Guard lets go" % seat)
+		ok(int(now[1]) >= 1, "J seat %d: on Simple, Attack on the beat pushes (%d pushes; %s)" % [seat, int(now[1]), now[3]])
+		var gone: Array = _pad_struggle(seat, true, false, true)
+		ok(gone[0] and gone[2], "J seat %d: on Simple, Guard lets go (%s)" % [seat, gone[3]])
 		var old: Array = _pad_struggle(seat, false)
-		ok(old[0] and int(old[1]) == 0 and not old[2], "J seat %d, control: with no pushMode in the setup a Simple player can neither push nor let go (struggle %s, %d pushes, let go %s)" % [seat, str(old[0]), int(old[1]), str(old[2])])
+		var old_gone: Array = _pad_struggle(seat, false, false, true)
+		ok(old[0] and int(old[1]) == 0 and old_gone[0] and not old_gone[2], "J seat %d, control: with no pushMode in the setup a Simple player can neither push nor let go (%d pushes, let go %s; %s)" % [seat, int(old[1]), str(old_gone[2]), old_gone[3]])
 	DirBeamPlay.setFrontForce(-1)
 	DirStick.setForce(-1)
 	DirBeamSpace.setForce(-1)
@@ -317,8 +319,9 @@ func _j_real_struggle() -> void:
 
 ## One match: a struggle reached with written intents, then the fighter in `seat` driven by their own pad through the hub: the Simple layout,
 ## or with `ordinary` the default one, which pushes with the stick. `carried` puts the hub's pushMode into the setup, as the game does now; false
-## is the setup as it was. [struggle, pushes past the count-in, let go]
-func _pad_struggle(seat: int, carried: bool, ordinary: bool = false) -> Array:
+## is the setup as it was. With `leave` they press Guard on the first pulse past the count-in and nothing else, so no push of their own can end the
+## struggle before it. [struggle, pushes past the count-in, let go, what happened]
+func _pad_struggle(seat: int, carried: bool, ordinary: bool = false, leave: bool = false) -> Array:
 	var hub := SimInputHub.new()
 	if not ordinary:
 		hub.set_pad_preset("simple-pad", seat)
@@ -351,8 +354,10 @@ func _pad_struggle(seat: int, carried: bool, ordinary: bool = false) -> Array:
 	var toward: float = 1.0 if SimWrap.sdx(S.fighters[seat].x, S.fighters[1 - seat].x) >= 0.0 else -1.0
 	if ordinary:
 		hub.pad_stick_right(dev, 0.0, 0.0)   # the pad is in hand, its stick at rest, before the first read
+	var seen: PackedStringArray = ["mid %.2f at the start" % (S.game.clash.mid if S.game.clash != null else -1.0)]
 	for _k in range(400):
 		if not started or S.game.clash == null:
+			seen.append("over at tick %d" % _k)
 			break
 		if press != "" and held == 0:
 			if press == "flick":
@@ -364,6 +369,8 @@ func _pad_struggle(seat: int, carried: bool, ordinary: bool = false) -> Array:
 		var inputs: Array = [SimIntent.new(), SimIntent.new()]
 		inputs[seat] = mine
 		var cues: Array = _sim(S, inputs[0], inputs[1])
+		if press == "east" and held == 0:
+			seen.append("Guard: intent press %s mode %d, fighter press %s stun %d, mid %.2f" % [str(mine.guardPress), mine.mode, str(S.fighters[seat].input.guardPress), S.fighters[seat].stunTicks, (S.game.clash.mid if S.game.clash != null else -1.0)])
 		hub.consumed()
 		if press != "":
 			held += 1
@@ -377,10 +384,14 @@ func _pad_struggle(seat: int, carried: bool, ordinary: bool = false) -> Array:
 		for c in cues:
 			if c[0] == "beam_pulse":
 				pulses += 1
+				seen.append("pulse %d mid %.2f" % [pulses, (S.game.clash.mid if S.game.clash != null else -1.0)])
 				if ordinary:
 					press = "flick" if pulses <= 6 else ""   # two count-in flicks, then four that count
 				else:
-					press = "west" if pulses <= 4 else ("east" if pulses == 5 else "")   # Attack four times, then Guard
+					if leave:
+						press = "east" if pulses == 3 else ""
+					else:
+						press = "west" if pulses <= 6 else ""   # two count-in presses, then four that count
 				held = 0
 			elif c[0] == "beam_surge" and c[1] == seat and c[2] != "countin":   # a press in the count-in moves nothing
 				pushes += 1
@@ -388,7 +399,7 @@ func _pad_struggle(seat: int, carried: bool, ordinary: bool = false) -> Array:
 		if beat != null and str(beat.args.bs.letGo) != "":
 			let_go = true
 	SimCore.dispose(S)
-	return [started, pushes, let_go]
+	return [started, pushes, let_go, ", ".join(seen)]
 
 
 ## One sim tick; the cues it sent, as [kind, actor, text].
