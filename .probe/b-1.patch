@@ -1,0 +1,316 @@
+diff --git a/render/tools/ground_gap_check.gd b/render/tools/ground_gap_check.gd
+index 7e2cce1a4..4854b333b 100644
+--- a/render/tools/ground_gap_check.gd
++++ b/render/tools/ground_gap_check.gd
+@@ -19,12 +19,15 @@ extends SceneTree
+ ## 11. no long frame: while a great crater's ground is being made, more great ones and a beam's long line of digs come. All of them are the next set, and no frame does more than about its share of the work.
+ ## 13. a crater on an old trench: from its first frame the trench is gone inside it, as in the match, and doesn't wait for the crater's tiles (a body thrown back along it had the old one open under him).
+ ## 14. ... and a rollback that takes that crater back gives the trench back as it was.
++## 16. row 12 while the planet turns. Only with --only=16. In the rows above the planet doesn't turn by itself (--turning: it may, as in play).
+ ##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
+ ##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
+ 
+ const Drawn = preload("res://render/tools/drawn_ground.gd")
+ const STUCK: int = 400           # row 5: a tile is about 40 frames at the least slice, so none for ten tiles' time is ground that isn't coming
+ const HILL_LEAST: float = 200.0  # units: a gentler hill has no edge for a hole to show at, and the rows would pass on anything
++const HILL_SEEN: int = 10         # ... and of the 19 places over a crater on it, so many in the picture (row 9 is judged by them)
++const HILL_TRIES: int = 12       # hillsides looked at along the line, if there's none where the match starts
+ const MOST_FRAMES: int = 50      # the tiles', at the least slice (what's seen of it is there long before: row 9)
+ const RAD: float = 520.0         # a hard slam's crater
+ const DEEP: float = 150.0
+@@ -45,6 +48,7 @@ var fails: int = 0
+ var before: bool = false
+ var stands: bool = true          # --adrift: rows 9 and 13 look from wherever the rows before left the two, as they did
+ var _stood: Array = []           # where the two stood when the rows began (_stand)
++var _hill_shown: int = -1
+ var _hill_high: float = 0.0      # how high the ground _hill() found stands over a crater there
+ var _seen: Vector2i = Vector2i(-1, -1)
+ var _worst: Dictionary = {}
+@@ -169,9 +173,53 @@ func _hill() -> Vector3:
+ 				best = d
+ 	print("the hill: %.0f units above a crater's middle at its lip, %d of 19 places over it in the picture" % [most, shown])
+ 	_hill_high = most
++	_hill_shown = shown
+ 	return best
+ 
+ 
++func _hill_good() -> bool:
++	return _hill_high >= HILL_LEAST and (_hill_shown >= HILL_SEEN or not stands)
++
++
++## The match can start by the sea, with no such hillside in the picture: then the two are put where there is one, the nearest along their line first, and the camera goes with them.
++func _go_to_hill() -> Vector3:
++	var x0: float = _stood[0].x
++	var from: Array = _stood.duplicate()
++	var tries: int = 0
++	for k in range(1, int(SimConst.W / 600.0)):
++		var by: float = 600.0 * float((k + 1) / 2) * (1.0 if k % 2 == 1 else -1.0)
++		var f: Array = fd.frame_at(SimWrap.wrap(x0 + by), S.frame)
++		var steep: bool = false
++		for dz in [-600.0, -1500.0, -2400.0]:
++			var d: Vector3 = ((f[0] as Vector3) + (f[0] as Vector3).cross(f[1]) * dz / fd.R).normalized()
++			var t1: Vector3 = ((f[1] as Vector3) - d * d.dot(f[1])).normalized()
++			var h: float = WorldStore._fieldH(S, d.x, d.y, d.z)
++			var over: float = 0.0
++			var dry: bool = h > 60.0
++			for q in range(8):
++				var e: Vector3 = (d + (t1 * cos(q * PI / 4.0) + d.cross(t1) * sin(q * PI / 4.0)) * RAD / fd.R).normalized()
++				var he: float = WorldStore._fieldH(S, e.x, e.y, e.z)
++				dry = dry and he > 20.0
++				over = maxf(over, he - h)
++			steep = steep or (dry and over >= HILL_LEAST)
++		for i in range(from.size()):
++			var x: float = SimWrap.wrap(from[i].x + by)
++			var y: float = WorldTerrain.groundY(S, x)
++			steep = steep and y > 20.0
++			_stood[i] = Vector2(x, y)
++		if not steep:
++			continue
++		tries += 1
++		if tries > HILL_TRIES:
++			break
++		_stand()
++		var hill: Vector3 = _hill()
++		if _hill_good():
++			print("     no hillside in the picture where the match starts: the two were put %.0f further along the line" % by)
++			return hill
++	return Vector3.ZERO
++
++
+ ## Along the drawn tiles' edges within reach of d: [holes, the largest step over its skirt, how large it is].
+ func _look(d: Vector3, reach: float) -> Array:
+ 	var B: PackedFloat32Array = tg._buf
+@@ -339,6 +387,14 @@ func _long(hill: Vector3) -> void:
+ 		if k > 210 and _rest():
+ 			done = k
+ 			break
++	if done < 0:
++		print("     after 6000 frames there's still this to come: %d tiles to make again, %d held, %d asked for, %d wanted, %d waiting to be shown%s%s" % [fd._rebake.size(), fd._held.size(), fd._ask_list.size(), fd._wanted.size(), fd._pending.size(),
++				", one half made" if fd._job_key >= 0 else "", ", a set open" if fd._set_open else ""])
++		for k in range(6000, 24000):
++			_frame(true)
++			if _rest():
++				print("     ... and it was all in by frame %d" % k)
++				break
+ 	_ok(done > 0 and fd.sets - sets0 >= 2, "11. a great crater, four more and a beam's line while it's being made: %d sets, all in by frame %d" % [fd.sets - sets0, done])
+ 	_ok(most <= LONG_US and show <= SHOW_US, "... the most a frame's work went past its slice %d us, at %s (%d at most), and all of one that shows a set %d (%d at most)" % [most, at, LONG_US, show, SHOW_US])
+ 	_ok(cut <= CUT_US, "... the digs cut in the frame they came took %d us of it at most (%d at most)" % [cut, CUT_US])
+@@ -347,7 +403,8 @@ func _long(hill: Vector3) -> void:
+ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+-	main.start_match(4, {"p1": true, "p2": true}, {"planet": 4, "intro": "skip", "horde": false})
++	# (the planet doesn't turn by itself, or two runs of one row stand at different houses: row 16 turns it)
++	main.start_match(4, {"p1": true, "p2": true}, {"planet": 4, "intro": "skip", "horde": false, "swing": "full" if "--turning" in OS.get_cmdline_user_args() else "off"})
+ 	while main.host.loading() or not main._build_queue.is_empty():
+ 		main.frame(1.0 / 60.0)
+ 	S = main.host.S
+@@ -363,7 +420,14 @@ func _run() -> void:
+ 	if stands:
+ 		_stand()   # (the hill is looked for from where the camera comes to rest, or the rows dig out of its picture)
+ 	var hill: Vector3 = _hill()
+-	_ok(hill != Vector3.ZERO and _hill_high >= HILL_LEAST, "a hill was found: %.0f units (%.0f at least)" % [_hill_high, HILL_LEAST])
++	if stands and not _hill_good():
++		hill = _go_to_hill()
++	if not _hill_good():
++		_ok(false, "no dry hillside of %.0f units to be seen anywhere along the line: nothing here can be checked on this planet, and no row was run" % HILL_LEAST)
++		print("GROUND GAP: %d check(s) failed" % fails)
++		quit(1)
++		return
++	_ok(true, "a hill was found: %.0f units (%.0f at least)" % [_hill_high, HILL_LEAST])
+ 	var reach: float = 1.6 * RAD
+ 	var first: Array = _look(hill, reach)
+ 	_ok(first[0] == 0, "no hole before anything is dug (the largest step %.1f)" % first[2])
+@@ -458,6 +522,8 @@ func _run() -> void:
+ 		_wait("... a great one", hill, GREAT, 420.0)
+ 		_back(spare)
+ 	if _only(10):
++		if stands:
++			_stand()
+ 		_stand_ins()
+ 	if _only(11):
+ 		_long(hill)
+@@ -468,9 +534,15 @@ func _run() -> void:
+ 			_back(spare)
+ 		_pause(1, 1.0 / 20.0, false)
+ 		_back(spare)
++	if "--only=16" in OS.get_cmdline_user_args():   # (only when it's asked for: nobody has said yet what it must show)
++		_pause(2, 1.0 / 60.0, false, true)
++		S.swing.motion = "off"
++		_back(spare)
+ 	if _only(13) or _only(14):
+ 		var had: bool = WorldTrench.on()
+ 		WorldTrench.setOn(true)   # (so the rows run whatever the data has)
++		if stands:
++			_stand()   # (row 12 leaves the two at a house: the place is looked for from where the row will look at it)
+ 		_old_trench(_close_by(), spare)
+ 		WorldTrench.setOn(had)
+ 	print("    %d sets shown, %d nodes worked out" % [fd.sets, fd.quick_nodes])
+@@ -522,8 +594,40 @@ func _alike(a: Variant, b: Variant) -> bool:
+ 	return a == b
+ 
+ 
++## How far apart two of them are, for the line that says what changed.
++func _how_far(a: Variant, b: Variant) -> String:
++	if typeof(a) != typeof(b):
++		return "not there before"
++	match typeof(a):
++		TYPE_FLOAT, TYPE_INT:
++			return "%.6f" % absf(float(a) - float(b))
++		TYPE_TRANSFORM3D:
++			return "%.4f units" % (a.origin as Vector3).distance_to(b.origin)
++		TYPE_VECTOR2, TYPE_VECTOR3, TYPE_VECTOR4:
++			return "%.4f" % (a - b).length()
++		TYPE_ARRAY, TYPE_PACKED_VECTOR4_ARRAY, TYPE_PACKED_VECTOR3_ARRAY, TYPE_PACKED_VECTOR2_ARRAY, TYPE_PACKED_FLOAT32_ARRAY:
++			for i in range(mini(a.size(), b.size())):
++				if not _alike(a[i], b[i]):
++					return "%s in its place %d" % [_how_far(a[i], b[i]), i]
++			return "%d places more" % (a.size() - b.size())
++	return "%s, not %s" % [a, b]
++
++
++## The ground as it's drawn at 60 places between the fight's line and the lens: [its height, how many pixels a unit is there at 1,200 lines].
++func _front() -> Array:
++	var out: Array = []
++	var rig = main.pane.cam_rig
++	for a in range(5):
++		for b in range(12):
++			var z: float = rig.dist * (0.05 + 0.15 * float(a))
++			var x: float = rig.half_width(main.pane.get_viewport().get_visible_rect().size.x) * (float(b) / 5.5 - 1.0) * (1.0 - z / rig.dist)
++			var h: float = tg.surface_at(S, tg._dir_of(Vector2(x, z)))
++			out.append([0.0 if is_nan(h) else h, 600.0 / tan(deg_to_rad(rig.fov * 0.5)) / maxf(rig.dist - z, 100.0)])
++	return out
++
++
+ ## 12. A crater beside a house, `ticks` ticks of play in frames of dt, then a pause. in_it: the players stand in it, so its bowl is whole at once (RenderTileGround._under_feet), else beside it, and it's half open.
+-func _pause(ticks: int, dt: float, in_it: bool) -> void:
++func _pause(ticks: int, dt: float, in_it: bool, turning: bool = false) -> void:
+ 	var b = null
+ 	var up: float = -1.0
+ 	for c in S.buildings:
+@@ -549,6 +653,11 @@ func _pause(ticks: int, dt: float, in_it: bool) -> void:
+ 		_frame(true)
+ 	_settle()
+ 	RenderTileGround.pause_still = not before
++	if turning:
++		S.swing.motion = "full"
++		_ok(SimSwing.ask(S, DirSwing.tipAsk(70.0, float(S.fighters[0].x))), "16. the match turns the planet")
++		for k in range(20):
++			_frame(true)
+ 	_crater(fd.dir_at(float(b.g.x) + 260.0, float(b.g.z), S.frame))
+ 	var t0: int = main.host.ticks
+ 	while main.host.ticks < t0 + ticks:
+@@ -560,16 +669,33 @@ func _pause(ticks: int, dt: float, in_it: bool) -> void:
+ 	var was: Dictionary = _shown()
+ 	var half: float = tg._clock - float(tg._cb[tg._cb.size() - 1][6])
+ 	var changed: Dictionary = {}
++	var by: Dictionary = {}
++	var in_turn: bool = S.swing != null and S.swing.active
++	var land: Array = _front()
++	var most: float = 0.0
++	var when: int = -1
+ 	for k in range(120):
+ 		main.frame(dt)
++		var front: Array = _front()
++		for q in range(front.size()):
++			var px: float = absf(front[q][0] - land[q][0]) * front[q][1]
++			if px > most:
++				most = px
++				when = k + 1
++		land = front
+ 		var now: Dictionary = _shown()
+ 		for n in now:
+ 			if not _alike(now[n], was.get(n)):
+ 				changed[n] = int(changed.get(n, 0)) + 1
++				by[n] = "frame %d, by %s" % [k + 1, _how_far(now[n], was.get(n))] if not by.has(n) else by[n]
+ 		was = now
++	for n in by:
++		print("     %s: first in %s of the pause" % [n, by[n]])
++	print("     the ground from the line to the lens moved by at most %.2f pixels at 1,200 lines in one of those frames%s (its line is read %s)" % [most, "" if when < 0 else ", in frame %d" % when,
++			"in every frame of a turn" if RenderTileGround.swing_line else "every %d frames in a turn: swingLine is off" % RenderLook.TILE_PROFILE_FRAMES])
+ 	var held: float = tg._clock - float(tg._cb[tg._cb.size() - 1][6])
+ 	RenderTileGround.pause_still = false
+-	_ok(was.size() > 60 and changed.is_empty() and (in_it or half < RenderLook.TILE_BOWL_OPEN) and held == half, "12. a pause %d ticks after a crater beside house %d (%.0f uneven there), at %d frames a second: the bowl %.0f%% of its way open and held, %d things looked at in each of 120 frames, changed by more than 0.01 of a unit: %s" % [main.host.ticks - t0, b.idx, up, roundi(1.0 / dt), minf(100.0 * half / RenderLook.TILE_BOWL_OPEN, 100.0), was.size(), changed if not changed.is_empty() else "none"])
++	_ok(was.size() > 60 and changed.is_empty() and (in_it or half < RenderLook.TILE_BOWL_OPEN) and held == half, "%d. a pause %d ticks after a crater beside house %d (%.0f uneven there), at %d frames a second: the bowl %.0f%% of its way open and held, %d things looked at in each of 120 frames, the planet %s, changed (places by more than 0.01 of a unit, numbers at all): %s" % [16 if turning else 12, main.host.ticks - t0, b.idx, up, roundi(1.0 / dt), minf(100.0 * half / RenderLook.TILE_BOWL_OPEN, 100.0), was.size(), "turning" if in_turn else "still", changed if not changed.is_empty() else "none"])
+ 	for k in range(ceili(RenderLook.TILE_BOWL_OPEN * 60.0) + 1):
+ 		_frame(true)
+ 	_ok(tg._clock - float(tg._cb[tg._cb.size() - 1][6]) >= RenderLook.TILE_BOWL_OPEN, "... and it opens the rest of the way once play goes on")
+@@ -653,9 +779,32 @@ func _along(at: PackedVector3Array) -> PackedFloat64Array:
+ 	return out
+ 
+ 
++## The records from number `from` on that this row didn't put there: the match runs in it, and a body that lands digs too. own: a kind that's the row's.
++func _others(from: int, what: String, own: int = -1) -> int:
++	var n: int = 0
++	for k in range(from, int(S.storeN)):
++		var o: int = k * WorldStore.STRIDE
++		if int(S.store[o]) == own:
++			continue
++		n += 1
++		if n <= 4:
++			print("     dug %s, and not by the row: kind %d, radius %.0f, depth %.0f" % [what, int(S.store[o]), S.store[o + 4], S.store[o + 5]])
++	return n
++
++
++func _plain(at: PackedFloat64Array) -> String:
++	var out: PackedStringArray = []
++	for v in at:
++		out.append("%.0f" % v)
++	return " ".join(out)
++
++
+ ## 13 and 14. The same crater twice, on whole ground and on an old trench: frame by frame the ground inside it is the same ground.
+ func _old_trench(hill: Vector3, spare: Array) -> void:
+ 	_ok(WorldTrench.cutsFromFloor() and hill != Vector3.ZERO, "13. a newer bowl takes the grooves under it, in the data, and there's near ground for it")
++	if hill == Vector3.ZERO:
++		print("     rows 13 to 15 weren't run: no ground near enough to hold a trench")
++		return
+ 	var mid: PackedVector3Array = _middle(hill)
+ 	var line := PackedVector3Array()
+ 	for k in range(41):
+@@ -664,6 +813,10 @@ func _old_trench(hill: Vector3, spare: Array) -> void:
+ 		_stand()
+ 	var whole: PackedFloat64Array = _along(mid)
+ 	print("     on whole ground: ", _where(whole))
++	if is_nan(whole[5]):
++		_ok(false, "13. the crater's middle isn't in the picture: rows 13 to 15 weren't run")
++		return
++	var had: int = int(S.storeN)
+ 	_crater(hill)
+ 	var alone: Array = []
+ 	for k in range(OPEN_FRAMES + 4):
+@@ -671,14 +824,20 @@ func _old_trench(hill: Vector3, spare: Array) -> void:
+ 		alone.append(_along(mid))
+ 	_settle()
+ 	var end: PackedFloat64Array = _along(mid)
++	var others: int = _others(had + 1, "while the crater on whole ground opened")
+ 	_back(spare)
++	had = int(S.storeN)
+ 	_dig_trench(line)
++	others += _others(had, "while the trench was dug", WorldStore.KIND_TRENCH)
+ 	var open: PackedFloat64Array = _along(mid)
+ 	var deep: float = _far(whole, open)
+ 	var dug: Array = [S.store.duplicate(), int(S.storeN), int(S.storeHash)]
++	had = int(S.storeN)
+ 	if stands:
+ 		_stand()
++	others += _others(had, "while the two were put back")
+ 	print("     on the trench: ", _where(_along(mid)))
++	had = int(S.storeN)
+ 	_crater(hill)
+ 	var most: float = 0.0
+ 	var at: int = -1
+@@ -689,7 +848,12 @@ func _old_trench(hill: Vector3, spare: Array) -> void:
+ 			most = off
+ 			at = k
+ 	_settle()
+-	var last: float = _far(_along(mid), end)
++	var now: PackedFloat64Array = _along(mid)
++	var last: float = _far(now, end)
++	others += _others(had + 1, "while the crater on the trench opened")
++	if most > NEAR_ENOUGH or last > NEAR_ENOUGH:
++		print("     along the trench, whole ground: %s; the trench: %s; the crater on whole ground: %s; on the trench: %s" % [_plain(whole), _plain(open), _plain(end), _plain(now)])
++	_ok(others == 0, "... and nothing but the row's own digs is in the ground there (%d others)" % others)
+ 	_ok(deep > 60.0 and not is_nan(end[5]) and last <= NEAR_ENOUGH and most <= NEAR_ENOUGH, "13. a crater on an old trench %.0f deep: over its first %d frames the ground inside it is at most %.1f units from the same crater's on whole ground (frame %d; %.0f at most), and %.1f in the end" % [deep, alone.size(), most, at, NEAR_ENOUGH, last])
+ 	S.store = (dug[0] as PackedFloat64Array).duplicate()
+ 	S.storeN = dug[1]
