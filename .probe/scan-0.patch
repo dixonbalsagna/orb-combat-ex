@@ -1,0 +1,402 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index c7dc9a7..2962bcf 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -47,6 +47,17 @@ const NAMED: Dictionary = {"struggle": ["signature", 1020, true], "struggle2": [
+ ## --hide=beam,effects,particles,heads,figures: the pieces left out of the captured picture (the sim runs as ever), to find what carries a count
+ const HIDEABLE: Array = ["beam", "effects", "particles", "heads", "figures"]
+ 
++var f_from: int = 240      # the slide's film: slide-<b|hold2|hold3|pack|two>-<today|near|film>, slide_pad.gd
++var f_touch: int = 3
++var f_pad = null
++var f_last: int = -1
++var f_log: Array = []
++var f_sound: int = -1      # --f-sound=T: no picture; the game's own sound from tick T, at real speed, off the engine's mixer (docs/audio/listening-clips.md), without the music
++var f_ear: AudioEffectCapture = null
++var f_heard: PackedVector2Array = PackedVector2Array()
++var f_t0: int = 0
++var f_tk: int = 0
++var f_late: float = 0.0    # the most a tick came late, in ms: over 40 the take is void
+ var main: Node
+ var hide: Array = []
+ var entrance: bool = false          # --entrance: a named scene opens as a player's match does (the brawls otherwise start with no entrance and no start of the game's own)
+@@ -135,6 +146,12 @@ func _initialize() -> void:
+ 				cap_size = Vector2i(int(wh[0]), int(wh[1]))
+ 		elif a.begins_with("--skip="):
+ 			cap_skip = int(a.substr(7))
++		elif a.begins_with("--f-from="):
++			f_from = int(a.substr(9))
++		elif a.begins_with("--f-touch="):
++			f_touch = int(a.substr(10))
++		elif a.begins_with("--f-sound="):
++			f_sound = int(a.substr(10))
+ 		elif a.begins_with("--modes="):
+ 			cap_modes = [a.substr(8) == "reduced"] if a.substr(8) in ["normal", "reduced"] else [false, true]
+ 		elif a.begins_with("--slots="):
+@@ -164,6 +181,7 @@ func _initialize() -> void:
+ 	vpn = SubViewport.new()
+ 	vpn.size = cap_size if capture_dir != "" else Vector2i(1280, 720)
+ 	vpn.render_target_update_mode = SubViewport.UPDATE_ALWAYS
++	vpn.audio_listener_enable_2d = true   # (a picture area of its own hears nothing otherwise)
+ 	root.add_child(vpn)
+ 	main = load("res://render/main.tscn").instantiate()
+ 	main.manual = true
+@@ -195,6 +213,9 @@ func _run() -> void:
+ 	for posed in POSED:
+ 		if only.has(posed):
+ 			list.append({"id": posed, "ticks": POSED_TICKS})
++	for q in only:
++		if str(q).begins_with("slide-"):
++			list.append({"id": q, "ticks": 3600})
+ 	for named in NAMED:
+ 		if only.has(named):
+ 			list.append({"id": named, "ticks": NAMED[named][1]})
+@@ -253,7 +274,7 @@ static func _top(ev: Dictionary) -> String:
+ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = []) -> Dictionary:
+ 	VfxBiome.override_biome = ""      # the plume clips force a biome for their own run only (_plume)
+ 	var base: String = NAMED[sc][0] if NAMED.has(sc) else sc     # the scene that drives it
+-	var ai: Array = [false, true] if base == "brawl" else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
++	var ai: Array = [false, sc.split("-")[1] != "two"] if sc.begins_with("slide-") else [false, true] if base == "brawl" else AI_SLOTS[base]   # the brawl is only ever a named scene: Rendering's capture hook has no slot for it
+ 	var ai_set: Dictionary = {"p1": ai[0], "p2": ai[1]}
+ 	for i in range(2, slots.size()):
+ 		ai_set["p%d" % (i + 1)] = sc == "ring"   # the ring's bodies past the pair fight; any other scene's stand
+@@ -267,6 +288,21 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	main.host.vfx.destruction_enabled = not POSED.has(sc)      # posed: as the game draws it, with a fall Rendering's alone
+ 	if NAMED.has(sc):   # what the copy is read on: a player's game
+ 		main.host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT or destruction_asked
++	if sc.begins_with("slide-"):
++		var w: PackedStringArray = sc.split("-")
++		setup = {"horde": true, "intro": false, "planet": 4, "touch": f_touch, "planetGen": 3, "planetSize": "big"}
++		main.host.vfx.destruction_enabled = VfxLook.DESTRUCTION_DEFAULT or destruction_asked
++		var L: Dictionary = DirFinish.cfg().line
++		L.slide.enabled = w[2] != "today"
++		L.slide.set = "film" if w[2] == "film" else "near"
++		L.stick.enabled = w[2] != "today"   # today: as the copy Orb plays, with neither
++		f_pad = load("res://tools/flash/slide_pad.gd").new()
++		f_pad.lvl = {"b": 0, "hold2": 2}.get(w[1], 3)
++		f_pad.two = w[1] == "two"
++		f_pad.pack = w[1] == "pack"
++		f_pad.from = f_from
++		f_last = -1
++		f_log = []
+ 	var picked: bool = main._mode_picked
+ 	if NAMED.has(sc) and NAMED[sc][2]:
+ 		main._mode_picked = true      # one on one by name
+@@ -293,6 +329,14 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	marks.clear()
+ 	body_on = [false, false]
+ 	body_starts = [[], []]
++	var fcb := func(evs: Array, _l: Array):
++		for e in evs:
++			if e.type == "cue" and String(e.kind) == "horde_finish":
++				f_pad.landed(host.S, host.ticks, e)
++			if f_pad.at >= 0 and (e.type in ["body_hit", "building_hit", "building_fall"] or e.type == "cue" and String(e.kind) in ["horde_finish", "horde_knock", "horde_fall"]):
++				print("    %s %d: %s %s %s %s a%d" % [sc, host.ticks, e.type, e.kind, e.text, e.cause, int(e.actor)])
++	if sc.begins_with("slide-"):
++		host.drained.connect(fcb)
+ 	var cb := func(evs: Array, _lines: Array):
+ 		if NAMED.has(sc) and host.S.game.clash != null:      # when the two beams start and stop pushing: the reader counts the hold and the end apart
+ 			if not marks.has("struggle:first"):
+@@ -337,6 +381,10 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			_drive(base, host.ticks, host.S)
+ 		if negative and [100, 110, 120, 130].has(host.ticks):
+ 			host.vfx.flashes.note("explosion", host.S.tick)   # four flashes the register cannot refuse in 30 ticks: the count must fail
++		if sc.begins_with("slide-") and f_pad.done(host.ticks):
++			break
++		if f_sound >= 0 and sc.begins_with("slide-"):
++			await _pace(host.ticks)
+ 		var before: int = host.ticks
+ 		if capture_dir != "" and main.ui_hud._pm_open:
+ 			main.ui_hud._pm_close("resume")   # a window that never has focus (a hidden desktop, a virtual display) is "focus lost" to the HUD, which pauses a match with a person playing (docs/ui/focus-pause.md): a capture goes on
+@@ -358,6 +406,18 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			calm_seen = PaneWorld.flash_calm
+ 			rf_seen = host.vfx.reduced_flashing
+ 	host.drained.disconnect(cb)
++	if f_sound >= 0 and sc.begins_with("slide-"):
++		_heard(sc, seed)
++	if sc.begins_with("slide-"):
++		host.drained.disconnect(fcb)
++		host.film_in = [null, null]
++		for l in f_pad.said:
++			print("  %s seed %d: %s" % [sc, seed, l])
++		if f_pad.at < 0:
++			print("  %s seed %d: no moment in %d ticks" % [sc, seed, host.ticks])
++		var lf := FileAccess.open(_abs(out_dir if capture_dir == "" else capture_dir).path_join("%s-%d.json" % [sc, seed]), FileAccess.WRITE)
++		lf.store_string(JSON.stringify({"scene": sc, "seed": seed, "at": f_pad.at, "blow": f_pad.blow, "skip": cap_skip, "said": f_pad.said, "rows": f_log}))
++		lf.close()
+ 	if heldcam >= 0:
+ 		_say_held()
+ 	_release_all()
+@@ -570,6 +630,15 @@ func _walk(S: SimState, near: float) -> void:
+ 
+ 
+ func _drive(sc: String, t: int, S: SimState) -> void:
++	if sc.begins_with("slide-"):
++		if t == f_last or main.host.loading() or not S.hordeOn:
++			return
++		f_last = t
++		var two: Array = f_pad.step(S, t)
++		main.host.film_in = two
++		var i: SimIntent = two[0]
++		f_log.append([t, i.mx, i.my, i.light, i.heavy, i.sig or i.sigHeld, i.rsHeld, f_pad.side])
++		return
+ 	match sc:
+ 		"hithouse", "hittower", "sentchain", "sentembed", "sentbounce", "sentglance", "sentrow", "sentknock", "sentrowfast":
+ 			_sent(sc, t, S)
+@@ -653,6 +722,51 @@ func _signature(t: int, S: SimState) -> void:
+ 
+ 
+ ## P1 fights the computer close in with no signature (Legal's item 5, 2026-12-25): from tick 20 the light tapped (one press in 6 ticks) and a heavy every 96, ki kept full as in `signature`.
++## Each tick at its own time, from two seconds before the take, so what is still sounding from before is the game's own.
++func _pace(t: int) -> void:
++	if t < f_sound - 120:
++		f_t0 = 0
++		return
++	if f_t0 == 0:
++		if f_ear == null:
++			f_ear = AudioEffectCapture.new()
++			f_ear.buffer_length = 4.0
++			AudioServer.add_bus_effect(0, f_ear)
++			AudioServer.set_bus_mute(AudioServer.get_bus_index("Music"), true)
++			Engine.max_fps = 500
++		f_t0 = Time.get_ticks_usec()
++		f_tk = t
++		f_late = 0.0
++		f_heard = PackedVector2Array()
++	var due: int = f_t0 + int(float(t - f_tk) * 1000000.0 / 60.0)
++	f_late = maxf(f_late, float(Time.get_ticks_usec() - due) / 1000.0)
++	while Time.get_ticks_usec() < due:
++		await process_frame
++	var k: int = f_ear.get_frames_available()
++	var got: PackedVector2Array = f_ear.get_buffer(k) if k > 0 else PackedVector2Array()
++	if t > f_sound:
++		f_heard.append_array(got)
++
++
++func _heard(sc: String, seed: int) -> void:
++	var by := PackedByteArray()
++	by.resize(f_heard.size() * 4)
++	var peak: float = 0.0
++	for q in range(f_heard.size()):
++		peak = maxf(peak, maxf(absf(f_heard[q].x), absf(f_heard[q].y)))
++		by.encode_s16(q * 4, int(clampf(f_heard[q].x, -1.0, 1.0) * 32767.0))
++		by.encode_s16(q * 4 + 2, int(clampf(f_heard[q].y, -1.0, 1.0) * 32767.0))
++	var w := AudioStreamWAV.new()
++	w.format = AudioStreamWAV.FORMAT_16_BITS
++	w.stereo = true
++	w.mix_rate = int(AudioServer.get_mix_rate())
++	w.data = by
++	w.save_to_wav(_abs(out_dir).path_join("%s-%d.wav" % [sc, seed]))
++	var want: float = float(main.host.ticks - f_sound) / 60.0
++	print("  %s seed %d: sound %.2f s for %.2f s of play, peak %.1f dB, a tick at most %.0f ms late%s" % [sc, seed, float(f_heard.size()) / float(w.mix_rate), want, linear_to_db(maxf(peak, 1.0e-6)), f_late, "" if f_late < 40.0 and peak > 0.001 else "  VOID"])
++	f_t0 = 0
++
++
+ func _brawl(t: int, S: SimState) -> void:
+ 	_walk(S, 1800.0)
+ 	S.fighters[0].ki = 100.0
+diff --git a/tools/flash/slide_pad.gd b/tools/flash/slide_pad.gd
+new file mode 100644
+index 0000000..4e612e7
+--- /dev/null
++++ b/tools/flash/slide_pad.gd
+@@ -0,0 +1,199 @@
++extends RefCounted
++## Scratch only: the long slide's film (docs/director/pending/long-slide). One scripted player, or two, in a real Pile-On: they fight until player one has a broken body
++## in the air with the right ground ahead, then one finish goes toward it. Reads the state only, and nothing before that finish goes toward, so the match is the same
++## to that blow whichever slide is on; `mark()` proves it.
++const BH: float = 75.0
++const HOLD: Array = [2, 14, 32, 54]   # ticks held for a tap and levels 1 to 3 (finish_check's)
++const CLEAR_BH: float = 30.0          # ground needed ahead: the film's 24 and the way to the touch
++const AFTER: int = 170                # ticks played after the blow
++var lvl: int = 0          # 0 B tapped; 2 or 3 the right stick held
++var two: bool = false     # a partner beside player one
++var pack: bool = false    # others stand on the line ahead
++var from: int = 240       # no finish before this tick
++var at: int = -1          # the press
++var side: float = 0.0
++var body = null
++var blow: int = -1
++var others: int = 0       # how many stood on the line at the press
++var said: Array = []
++var x0: float = 0.0       # where the body and the striker were at the blow, where it touched, where it is
++var a0: float = 0.0
++var h0: float = 0.0
++var touch: float = INF
++var stop: float = 0.0
++var end_: int = -1
++var _q: int = 0           # live ticks since the press
++var _n: Array = [0, 0]
++var _last: Array = [-1, -1]
++var _up: int = -1         # the tick a finish straight up was pressed, to clear a body the film can't use
++
++func done(t: int) -> bool:
++	return (blow >= 0 and t >= blow + AFTER) or (at >= 0 and blow < 0 and t > at + hold() + 120)   # (or it never landed: no film)
++
++func hold() -> int:
++	return int(HOLD[lvl])
++
++## Every fighter's place and health, as one number: the same in the three versions up to the blow.
++func mark(S: SimState) -> int:
++	var p: Array = []
++	for f in S.fighters:
++		p.append([snappedf(f.x, 0.001), snappedf(f.y, 0.001), snappedf(f.hp, 0.001), f.out])
++	return hash(str(p))
++
++func _up_bh(S: SimState, f) -> float:
++	return DirFinish.height(S, f) / BH
++
++## Nothing on the way: dry, no hill that stops a slide, nowhere steeper down than 25 degrees, no building on the line.
++func _open(S: SimState, x: float) -> bool:
++	for k in range(-8, int(CLEAR_BH * 4.0)):
++		var xa: float = SimWrap.wrap(x + side * float(k) * 0.25 * BH)
++		var g: float = WorldTerrain.groundY(S, xa)
++		var rise: float = (WorldTerrain.groundY(S, SimWrap.wrap(xa + side * SimConst.COL)) - g) / SimConst.COL
++		if WorldTerrain.seaAt(S, xa) or WorldWater.surfaceAt(S, xa) >= g or rise > WorldContact.K_WALL or rise < -0.466:
++			return false
++	for b in S.buildings:
++		var d: float = SimWrap.sdx(x, b.x) * side
++		if b.alive and d > -2.0 * BH - b.w and d < CLEAR_BH * BH + b.w and absf(b.z) < 0.5 * b.d + 2.0 * BH:
++			return false
++	return true
++
++## The others on the line ahead, 2.5 to 14 body heights past the body and within 3 of the ground.
++func _ahead(S: SimState, x: float) -> int:
++	var n: int = 0
++	for k in range(SimHorde.seats, S.fighters.size()):
++		var O = S.fighters[k]
++		if O == body or O.out or O.hd == null or O.hd.kind == 0 or O.state != "free" or DirHorde.broken(O):
++			continue
++		var d: float = SimWrap.sdx(x, O.x) * side / BH
++		if d > 2.5 and d < 14.0 and _up_bh(S, O) < 3.0:
++			n += 1
++	return n
++
++func _ready(S: SimState, t: int, A, M) -> bool:
++	if t < from or _n[0] < 1 or DirFinish.height(S, M) > (6.0 if lvl >= 2 else 2.5) * BH:
++		return false
++	if two and (S.fighters[1].out or absf(SimWrap.sdx(A.x, S.fighters[1].x)) > 7.0 * BH):
++		return false
++	side = DirFinish._hx(A, M)
++	body = M
++	others = _ahead(S, M.x)
++	return (others >= 2 if pack else true) and _open(S, M.x)
++
++## Flies at its enemy, X and Y until it breaks, one X to carry it. Player two stays by player one and leaves broken ones alone.
++func _fight(S: SimState, s: int, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[s]
++	if A.out or A.hd.phase == 7:
++		return i
++	var k: int = S.horde.mark[s]
++	if k < SimHorde.seats:
++		return i   # nobody is its enemy yet
++	var M = S.fighters[k]
++	var to = M
++	if s == 1 and (M.out or M.hd.kind == 0 or absf(SimWrap.sdx(S.fighters[0].x, M.x)) > 6.0 * BH):
++		to = S.fighters[0]
++	elif M.out or M.hd.kind == 0:
++		return i
++	var dx: float = SimWrap.sdx(A.x, to.x)
++	var dy: float = to.y - A.y
++	var d: float = SimDetMath.hypot(dx, dy)
++	if d > (3.0 if to == S.fighters[0] else 2.0) * BH:
++		i.mx = clampf(dx / maxf(d, 1.0), -1.0, 1.0)
++		i.my = clampf(dy / maxf(d, 1.0), -1.0, 1.0)
++	if to != M or A.hd.at != 0 or t % 7 != 0:
++		return i
++	if not DirHorde.broken(M):
++		_n[s] = 0
++		if d < 4.0 * BH:
++			i.light = (t / 7) % 3 != 0
++			i.heavy = not i.light
++		return i
++	if s == 1:
++		return i
++	var id: int = k * 100000 + S.horde.felled
++	if _last[s] != id:
++		_last[s] = id
++		_n[s] = 0
++	if DirHorde.jugOk(M) and d < 4.0 * BH and _n[s] < 1 and not DirHorde._onGround(M):
++		_n[s] += 1
++		i.light = true
++	return i
++
++func _finish() -> SimIntent:
++	var i := SimIntent.new()
++	var q: int = _q
++	_q += 1
++	if lvl == 0:
++		i.sig = q == 0
++		i.sigHeld = q < hold()
++		if q <= hold() + 2:
++			i.mx = side
++	else:
++		i.rsStart = q == 0
++		i.rsHeld = q < hold()
++		i.rsRelease = q == hold()
++		i.rsDir = SimStrikeRead.quadrant(side, 0.0)
++		i.rsAim = SimStrikeRead.sector(side, 0.0) if q <= hold() else 0
++		i.rsLevel = 3 if q >= 54 else (2 if q >= 32 else (1 if q >= 14 else 0))
++	return i
++
++## The two seats' inputs for this tick. A frozen tick (a hit-stop, a pause) takes no press, so nothing moves on in it.
++func step(S: SimState, t: int) -> Array:
++	if S.dirS.stop > 0.0 or S.pause.left > 0:
++		_watch(S, t)
++		return [SimIntent.new(), SimIntent.new() if two else null]
++	return _live(S, t)
++
++
++func _live(S: SimState, t: int) -> Array:
++	var A = S.fighters[0]
++	var P2 = _fight(S, 1, t) if two and at < 0 else (SimIntent.new() if two else null)
++	if at >= 0:
++		_watch(S, t)
++		return [_finish(), P2]
++	var mk: int = S.horde.mark[0]
++	if mk < SimHorde.seats:
++		return [_fight(S, 0, t), P2]
++	var M = S.fighters[mk]
++	if _up >= 0 and t - _up < 6:   # (clearing: B with the stick straight up, the same blow in every version)
++		var u := SimIntent.new()
++		u.sigHeld = t - _up < 2
++		u.my = 1.0
++		return [u, P2]
++	if not A.out and A.hd.phase != 7 and not M.out and M.hd.kind != 0 and DirHorde.broken(M) and DirHorde.jugOk(M) and A.hd.at == 0 and _n[0] >= 1:
++		if _ready(S, t, A, M):
++			at = t
++			said.append("pressed at %d: %.1f bh up, %d on the line, going %s, %s, mark %d" % [t, _up_bh(S, M), others, "right" if side > 0.0 else "left", WorldBiomes.biomeAt(M.x), mark(S)])
++			return [_finish(), P2]
++		if DirHorde._onGround(M) or _up_bh(S, M) < 0.8:
++			_up = t
++			var u := SimIntent.new()
++			u.sig = true
++			u.sigHeld = true
++			u.my = 1.0
++			return [u, P2]
++	return [_fight(S, 0, t), P2]
++
++## What the finish did: called with the tick before's state, so a word here is at most a tick late.
++func _watch(S: SimState, t: int) -> void:
++	if body == null or blow < 0 or end_ >= 0:
++		return
++	if body.out or (touch != INF and body.state != "launched"):
++		end_ = t
++		said.append("first down %.1f bh from where it was hit, slid %.1f, stopped %.1f from the striker, %.2f s from the blow to the stop" % [SimWrap.sdx(x0, touch) * side / BH if touch != INF else -1.0,
++			SimWrap.sdx(touch, stop) * side / BH if touch != INF else -1.0, SimWrap.sdx(a0, stop) * side / BH, float(end_ - blow) / 60.0])
++		return
++	stop = body.x
++	if touch == INF and body.jContacts > 0 and body.state == "launched":
++		touch = body.slideX0
++
++## The finish's own cue, as it lands.
++func landed(S: SimState, t: int, e) -> void:
++	if at < 0 or blow >= 0:
++		return
++	blow = t
++	x0 = body.x
++	a0 = S.fighters[0].x
++	h0 = _up_bh(S, body)
++	stop = body.x
++	said.append("lands at %d: %s, %.1f bh up, length told %.0f" % [t, String(e.text), h0, float(e.amount)])
