@@ -1,0 +1,94 @@
+World, 28 December (EP): the rim read as accepted: 64 bearings for big holes, 3 fine reads (flood.lipFine, unchanged), the cost bar for bigger holes at 3,500 us. On top of lake-rim-3; lake-rim-fine and -local do not land. It goes with the second bake's batch; no baked byte.
+
+diff --git a/sim/world/fill.gd b/sim/world/fill.gd
+index 612f5e2..b8a23c8 100644
+--- a/sim/world/fill.gd
++++ b/sim/world/fill.gd
+@@ -416,13 +416,13 @@ static func _around(S, q: Array, R: float, d: float, a: Array, b_: Array, r: flo
+ 
+ 
+ ## The lowest surface at the points of a hole's lip (their surfaces on the far bake in `low`), for water at `level`: the bake's, unless the water comes near it, then the K_LIP_FINE lowest of them on the fine ground.
+-static func _lip(S, pts: Array, low: Array, level: float, fine: int) -> float:
++static func _lip(S, pts: Array, low: Array, level: float) -> float:
+ 	var order: Array = range(low.size())
+ 	order.sort_custom(func(i, j): return low[i] < low[j] or (low[i] == low[j] and i < j))
+ 	if order.is_empty() or level < float(low[order[0]]) - K_RISE:
+ 		return INF
+ 	var lip: float = INF
+-	for k in range(mini(fine, order.size())):
++	for k in range(mini(K_LIP_FINE, order.size())):
+ 		lip = minf(lip, _surface(_at(S, pts[order[k]], 1)))
+ 	return lip
+ 
+@@ -445,15 +445,13 @@ static func _lipDirs(want: int) -> Array:
+ 	return out
+ 
+ 
+-## How many points round a hole of radius r, and how many of them again on the fine ground: [lipBearings, lipFine], doubled while a point has more than lipSpacing units of rim (16, 3 then 32, 6
+-## then 64, 8). Only a big hole pays.
+-static func _lipSize(r: float) -> Array:
++## How many points round a hole of radius r: lipBearings, doubled while a point has more than lipSpacing units of rim (16, 32, 64); lipFine of them are read again on the fine ground whatever the
++## size (measured: 3 holds the water as 8 did). Only a big hole pays.
++static func _lipCount(r: float) -> int:
+ 	var n: int = K_LIP_BEARINGS
+-	var fine: int = K_LIP_FINE
+ 	while K_LIP_SPACING > 0.0 and n < K_LIP_MOST and 2.0 * SimMathx.PI * K_LIP * r / float(n) > K_LIP_SPACING:
+ 		n *= 2
+-		fine = fine * 2 if fine < 4 else fine + 2
+-	return [n, fine]
++	return n
+ 
+ 
+ ## The points a round hole's lip is read at: K_LIP radii out from its middle q.
+@@ -461,7 +459,7 @@ static func _lipRound(q: Array, r: float) -> Array:
+ 	var b: Array = WorldGlobe.basis(q)
+ 	var s: float = r * K_LIP / WorldGlobe._R()
+ 	var out: Array = []
+-	for d in _lipDirs(int(_lipSize(r)[0])):
++	for d in _lipDirs(_lipCount(r)):
+ 		out.append(WorldPlanet._unit([q[0] + (b[0] * d[0] + b[3] * d[1]) * s, q[1] + (b[1] * d[0] + b[4] * d[1]) * s, q[2] + (b[2] * d[0] + b[5] * d[1]) * s]))
+ 	return out
+ 
+@@ -487,16 +485,16 @@ static func _lipAlong(a: Array, m: Array, b: Array, sx: float, sy: float, sz: fl
+ 
+ ## Water in a hole never stands over the hole's own way out, whatever the level of the water it came from (EP, 28 December): lv, capped at the lowest of the lip's points pts. Where every point is
+ ## under that water (a hole whole within a lake or the sea) they read its level and nothing is lowered.
+-static func _held(S, pts: Array, lv: float, step: int, fine: int = -1) -> float:
++static func _held(S, pts: Array, lv: float, step: int) -> float:
+ 	var low: Array = []
+ 	for p in pts:
+ 		low.append(_surface(_at(S, p, step)))
+-	return minf(lv, _lip(S, pts, low, lv, K_LIP_FINE if fine < 0 else fine))
++	return minf(lv, _lip(S, pts, low, lv))
+ 
+ 
+-## _held for a round hole: its points and fine reads by its size.
++## _held for a round hole: its points by its size.
+ static func _heldRound(S, q: Array, R: float, lv: float, step: int) -> float:
+-	return _held(S, _lipRound(q, R), lv, step, int(_lipSize(R)[1]))
++	return _held(S, _lipRound(q, R), lv, step)
+ 
+ 
+ ## The level a hole of radius R and depth d dug at unit direction q holds water at, or DRY. Off, or too shallow, or with no source: DRY.
+diff --git a/sim/world/tools/rim_check.gd b/sim/world/tools/rim_check.gd
+index 917699a..9b3d6c2 100644
+--- a/sim/world/tools/rim_check.gd
++++ b/sim/world/tools/rim_check.gd
+@@ -151,7 +151,7 @@ func _init() -> void:
+ 								x[2] = maxf(float(x[2]), us - float(plain[key]))
+ 							if settings[k] == mine and over > BAR and listed < 8:
+ 								listed += 1
+-								print("      over: planet %d, touch-down %d, column %d, %s, radius %.0f units, %d points: %.2f bh" % [planet, touch, int(sh.e), str(h.name), rad, int(WorldFill._lipSize(rad)[0]), over])
++								print("      over: planet %d, touch-down %d, column %d, %s, radius %.0f units, %d points: %.2f bh" % [planet, touch, int(sh.e), str(h.name), rad, WorldFill._lipCount(rad), over])
+ 							T.wet += 1
+ 							T.us += us
+ 							T.most = maxf(T.most, us)
+@@ -185,7 +185,7 @@ func _init() -> void:
+ 	ok(mt.wet > 0 and mt.over * 129 <= mt.wet and mt.worst <= 0.6, "at most 1 hole in 129 stands more than %.2f bh over its rim and none more than 0.6: %d of %d do, the worst %.2f bh" % [BAR, mt.over, mt.wet, mt.worst])
+ 	for i in range(2):
+ 		var x: Array = extra[i]
+-		var bar: float = 1000.0 if i == 0 else 2000.0
++		var bar: float = 1000.0 if i == 0 else 3500.0   # 3,500 accepted by the EP (28 December): 64 bearings cost bigger holes beside water 2.6 to 2.9 ms; reading only beside the lowest was cheaper but let water over 3 to 6 rims of 129
+ 		var mean: float = float(x[0]) / maxf(1.0, float(x[1]))
+ 		ok(mean <= bar, "%s: %d holes, floodLevelFor dearer than with 16 and 3 by %.0f us on average (bar %.0f), %.0f at most" % ["holes up to 10 bh across" if i == 0 else "bigger holes", int(x[1]), mean, bar, float(x[2])])
+ 	var first: Dictionary = tally[0]

@@ -1,0 +1,50 @@
+World, 28 December (EP): the lot row with the EP's bar, written before the baked run: at most 2 lots a planet on a platform over a body height (none over 1.5 bh), none under water. On top of lake-rim-3. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/lake_lower_check.gd b/sim/world/tools/lake_lower_check.gd
+index 72efd21..348ddf3 100644
+--- a/sim/world/tools/lake_lower_check.gd
++++ b/sim/world/tools/lake_lower_check.gd
+@@ -6,11 +6,14 @@ extends "res://sim/world/tools/check_base.gd"
+ ##      later lot's number. Lots and pads in only one build are counted and printed, not failed (other water, other buildings).
+ ##   4. a lot MAY change height (a lowered shore takes its ground with it): each that does stands on that ground (what it cuts or fills at its middle no more than a body height over the same
+ ##      lot's without the rule) and not under water. A town's pad or a start that changes is a fault (row 3).
++##      EP, 28 December, written before the baked run: a house on a platform up to 1.5 bh into a shore bank is no fault; FEW such lots over the body height pass on a planet. Under water never does.
+ ## The shore itself (no lake over its bank) is lake_bank_count's row; holes at shores are rim_check's.
+ ##   godot --headless --path . --script res://sim/world/tools/lake_lower_check.gd -- --planets=7 [--size=big]
+ 
+ const Lake = preload("res://sim/world/tools/lake_edge_check.gd")
+ const MOVED: float = 1.0
++const FEW: int = 2            # lots on a planet whose platform may cut or fill over a body height more than without the rule
++const DEEPEST: float = 112.5  # units (1.5 bh): and no platform of them deeper than this
+ 
+ var bad: int = 0
+ 
+@@ -95,6 +98,7 @@ func _init() -> void:
+ 		var onlyOne: int = 0
+ 		var lotsMoved: int = 0
+ 		var lotsBad: int = 0
++		var lotsDeep: Dictionary = {}   # spot -> over the body height, but a platform a player would not call a fault
+ 		var lotsFar: int = 0
+ 		var others: Dictionary = {"pad": 0, "start": 0}
+ 		var same: bool = true
+@@ -135,7 +139,11 @@ func _init() -> void:
+ 						lotsMoved += 1
+ 						var now: Array = on.fits[k]
+ 						var was: Array = off.fits[k]
+-						var fault: bool = float(now[0]) > float(was[0]) + 75.0 or float(now[1]) > 1.0
++						var over: bool = float(now[0]) > float(was[0]) + 75.0
++						var fault: bool = float(now[1]) > 1.0 or (over and float(now[0]) > DEEPEST)
++						if over and not fault:
++							lotsDeep[k] = float(now[0])
++							print("DEEP planet %s %s touch %d: %s cuts or fills %.0f units (%.0f without the rule)" % [size, p, touch, k, now[0], was[0]])
+ 						lotsBad += 1 if fault else 0
+ 						if fault and lotsBad <= 5:
+ 							print("LOT planet %s %s touch %d: %s cuts or fills %.0f units (%.0f without the rule), %.0f of water over it" % [size, p, touch, k, now[0], was[0], now[1]])
+@@ -166,6 +174,6 @@ func _init() -> void:
+ 		print("SPOTS planet %s %s: %d pads, lots and starts in both builds, %d in only one" % [size, p, stood, onlyOne])
+ 		print("CHANGED planet %s %s: %d lots, %d town pads, %d starts of %d spots, the worst %.1f units; %d of the pads and lots lie outside every lowered lake's reach" % [size, p, lotsMoved, others.pad, others.start, stood, worst, lotsFar])
+ 		ok(stood > 0 and others.pad == 0 and others.start == 0, "planet %s %s: no town pad or start at the same spot changed height (%d pads, %d starts)" % [size, p, others.pad, others.start])
+-		ok(lotsBad == 0, "planet %s %s: every lot that changed height stands on its ground and not under water (%d of %d do not)" % [size, p, lotsBad, lotsMoved])
++		ok(lotsBad == 0 and lotsDeep.size() <= FEW, "planet %s %s: every lot that changed height stands on its ground and not under water (%d of %d do not; %d more on a platform over a body height and under 1.5 bh, %d may)" % [size, p, lotsBad, lotsMoved, lotsDeep.size(), FEW])
+ 	print("LAKE LOWER CHECK: %d check(s) failed" % bad)
+ 	end_check(1 if bad > 0 else 0)
