@@ -52,12 +52,13 @@ const F_TURN: int = 152      # line.slide: on the keeper (DirHorde._keeper), a t
 const F_TURNT: int = 153     # ... the tick it was asked on, plus 1
 
 const STEP_DEG: float = 2.0       # the across line is looked for in steps of this many degrees
-const SLIDE_TRIES: int = 4       # line.slide: how many times the speed is worked out again for where the body then touches
+const SLIDE_TRIES: int = 6       # line.slide: how many times the speed is worked out again for where the body then touches
 const MARCH_TICKS: int = 90       # ... each at most this many ticks of flight
 const PIECES: Array = ["BUILDING SMASH", "ROOF SMASH", "MOUNTAINSIDE"]   # the set pieces a finish can plan (launch.json setPieces decides which are on)
 
 static var force: int = -1        # tests and tools only: 0 off, 1 on, -1 the data's
 static var stuckForTests: bool = false   # tests only: a finished body is never taken away by the clock (finish_check's negative control)
+static var unsettledForTests: bool = false   # tests only: the slide's speed as its fourth round leaves it, from any height (finish_check's negative control)
 static var whyForTests: Array = []       # the last pick's rows, [way, score]: tests and the debug feed
 
 
@@ -572,14 +573,20 @@ static func _plan(S: SimState, A, M, way: int, lowAtPress: bool, piece: int, r: 
 		plan = lowPlan(S, M, hx, r)
 	var slide: bool = false
 	if fin and way == ACROSS and slideOn() and overGround(S, M):   # (over a roof or the water, across as it is: a roof ends, and nobody slides on the water)
-		if bool(line[1]):   # too high to come down in view: it flies, and ploughs where it lands, as every finish across does
+		if not isLow and not bool(line[1]) and t == 0 and not unsettledForTests:   # (a stick at rest: as for a level one, and it goes on across's own line)
+			line[1] = _touch(S, M, _line(float(c.line.slide.toDeg), hx), v, float(c.line.stick.viewBh) * DirBands.BH) < 0.0
+		if not bool(line[1]):
+			var sl: Array = slidePlan(S, A, M, hx, r, isLow, t)
+			slide = isLow or unsettledForTests or float(sl[2]) <= float(c.line.stick.viewBh) * DirBands.BH
+			if slide:
+				plan = sl[0]
+				v = float(sl[1])
+			else:   # in view at its own speed, but not at the slide's
+				line = [_stickDeg(t) if t != 0 else float(line[0]), true]
+				plan = _line(float(line[0]), hx)
+		if not slide:   # too high to come down in view: it flies, and ploughs where it lands, as every finish across does
 			plan.trenchShare = float(sh[0])
 			plan["throw"] = true
-		else:
-			var sl: Array = slidePlan(S, A, M, hx, r, isLow, t)
-			plan = sl[0]
-			v = float(sl[1])
-			slide = true
 	if not plan.has("name"):
 		plan.name = "FINISH"
 	return {"way": way, "low": isLow, "plan": plan, "v": v, "high": bool(line[1]), "slide": slide}
@@ -870,8 +877,14 @@ static func _sendDeg(S: SimState, A, M, hx: float, v: float, t: int) -> Array:
 	var c: Dictionary = cfg().line.stick
 	var b: PackedFloat64Array = _tiltRange(t)
 	if _touch(S, M, _line(b[0], hx), v, float(c.viewBh) * DirBands.BH) < 0.0:
-		return [clampf(float(t - LEVEL) / 4.0, -float(c.downDeg), float(c.upDeg)), true]
+		return [_stickDeg(t), true]
 	return [_flattest(S, M, hx, v, b[1], b[0], float(c.touchBh) * DirBands.BH), false]
+
+
+## The stick's own angle by its height t, for an enemy too high to come down in view: held to upDeg over level and downDeg below.
+static func _stickDeg(t: int) -> float:
+	var c: Dictionary = cfg().line.stick
+	return clampf(float(t - LEVEL) / 4.0, -float(c.downDeg), float(c.upDeg))
 
 
 ## The steepest and the flattest a send across may leave at, by the stick's height t, in degrees over level.
@@ -914,7 +927,9 @@ static func sliding(S: SimState) -> bool:
 
 
 ## The plan of a finish that slides, and the speed that gives its length on the ground ahead: [plan, speed]. It carries the size of its trench (a sized body
-## neither rolls nor bounces) and the throw's mark (it ploughs through a crater's side). The speed and the place it touches hang on each other: a few rounds.
+## neither rolls nor bounces) and the throw's mark (it ploughs through a crater's side). The speed and the place it touches hang on each other (faster, it touches
+## further off, and has less room left), so it's a few rounds, each between the speeds that stopped short and those that went too far. Unsettled after the last
+## one, it's the fastest that stopped short: never past the length meant. Returned third: where it touches, in units ahead of M (INF: nowhere in the march).
 ## t: the stick's height (line.stick); 0, at rest or with that off: line.slide.toDeg down at most.
 static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int = 0) -> Array:
 	var c: Dictionary = cfg().line.slide
@@ -923,22 +938,44 @@ static func slidePlan(S: SimState, A, M, hx: float, r: int, isLow: bool, t: int 
 	var v: float = float(cfg().share[ROWS[r]][0]) * minf(SimPower.fullSpeed(A), float(cfg().fullMax))
 	var b: PackedFloat64Array = _tiltRange(t) if t != 0 else PackedFloat64Array([float(c.toDeg), float(cfg().line.across.fromDeg)])
 	var p: Dictionary = {}
-	for _q in range(SLIDE_TRIES):
+	var at: float = INF
+	var slow: float = 0.0   # the fastest speed tried that stops short, its line and where it touches; and the slowest that goes too far
+	var short: Array = []
+	var fast: float = INF
+	var settled: bool = false
+	for _q in range(4 if unsettledForTests else SLIDE_TRIES):
 		p = _alongGround(S, M, hx, float(cfg().line.low.groundDeg)) if isLow else _line(_flattest(S, M, hx, v, b[1], b[0], float(c.touchBh) * DirBands.BH), hx)
 		var m: PackedFloat64Array = _meets(S, M, p, v)
 		if m[1] <= 0.0:
+			at = INF
+			settled = true
 			break   # it meets nothing in the march: at this speed, then
+		at = m[0]
 		var far: float = float(st.bh[r]) * DirBands.BH
 		if float(st.withinBh) > 0.0:
 			far = minf(far, float(st.withinBh) * DirBands.BH - gap - m[0])
 		var was: float = v
 		v = clampf(v * _startFor(S, M, hx, m[0], maxf(far, DirBands.BH), WorldSlide.launchTravel(float(p.ux), float(p.uy))) / m[1], float(c.speed[0]), float(c.speed[1]))
 		if absf(v - was) < 0.01 * was:
+			settled = true
 			break
+		if unsettledForTests:
+			continue
+		if v > was and was > slow:
+			slow = was
+			short = [p, was, at]
+		elif v < was:
+			fast = minf(fast, was)
+		if v <= slow or v >= fast:
+			v = (maxf(slow, float(c.speed[0])) + minf(fast, float(c.speed[1]))) * 0.5
+	if not settled and not unsettledForTests and not short.is_empty():
+		p = short[0]
+		v = float(short[1])
+		at = float(short[2])
 	p.name = "FINISH"
 	p.trenchShare = float(cfg().share[ROWS[r]][0])
 	p["throw"] = true
-	return [p, v]
+	return [p, v, at]
 
 
 ## Where a body sent on this line at speed v first meets the ground, by the launch's own law, and the speed it has along that ground: [how far off, speed];

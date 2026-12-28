@@ -1082,6 +1082,115 @@ func _slid(x: float, h: float, row: int, face: float = 1.0, tier: float = 2.0, s
 	return r
 
 
+## How far a slide goes that starts `from` units ahead of M at speed u along the ground, in units: World's own braking, a column at a time (WorldContact.stepContact).
+func _runs(S: SimState, M, hx: float, from: float, u: float, tv: float) -> float:
+	var far: float = 0.0
+	while u > WorldContact.K_STOP and far < 60.0 * BH:
+		var at: float = SimWrap.wrap(M.x + hx * (from + far))
+		var sl: float = (WorldTerrain.groundY(S, SimWrap.wrap(at + hx * SimConst.COL), M.z) - WorldTerrain.groundY(S, at, M.z)) / SimConst.COL
+		if absf(sl) > WorldContact.K_WALL:
+			sl = 0.0
+		u = sqrt(maxf(0.0, u * u - 2.0 * (WorldSlide.MU * WorldContact._brake(S, at) + WorldSlide.KV * u + WorldSlide.GRAV * sl) * SimConst.COL / tv))
+		far += SimConst.COL
+	return far
+
+
+## The slide's speed is settled, and too high is too high (Combat's third count, 28 December): from any height, whatever the ground, a finish that slides first
+## touches in the picture and stops inside withinBh of the striker; one that can't leaves as a finish too high does, with the stick at rest too.
+func _settledRow(soil: float, places: Array, noHouse: Callable) -> void:
+	var c: Dictionary = DirFinish.cfg().line.slide
+	var view: float = float(DirFinish.cfg().line.stick.viewBh)
+	c.enabled = true
+	c.set = "near"
+	var grounds: Array = [[soil, 1.0], [soil, -1.0]] + places.map(func(q): return [q[1], q[2]])
+	var counts: Array = []
+	var ways: Array = []
+	var slowest: Array = []
+	for old in [false, true]:
+		DirFinish.unsettledForTests = old
+		var n: int = 0
+		var slid: int = 0
+		var late: int = 0     # first touch out of the picture
+		var past: int = 0     # stops past the limit
+		var most: float = 0.0
+		var odd: Array = []   # doesn't slide, and isn't the finish it would be without the slide
+		var usec: int = 0
+		for g in grounds:
+			var hx: float = float(g[1])
+			var S := _scene(float(g[0]), 3.0, hx, 2.0)
+			var A = S.fighters[0]
+			var M = S.fighters[_body(S)]
+			var gap: float = SimWrap.sdx(A.x, M.x) * hx
+			for q in range(2, 29):
+				M.y = SimJuggle._surface(S, M.x, 1.0e6, 0.0) + 0.5 * float(q) * BH
+				for row in range(4):
+					for t in [0, DirFinish.LEVEL]:
+						var t0: int = Time.get_ticks_usec()
+						var p: Dictionary = DirFinish._plan(S, A, M, DirFinish.ACROSS, false, 0, row, S.tick, hx, 0, t)
+						usec = maxi(usec, Time.get_ticks_usec() - t0)
+						n += 1
+						if not p.slide:
+							c.enabled = false
+							var p0: Dictionary = DirFinish._plan(S, A, M, DirFinish.ACROSS, false, 0, row, S.tick, hx, 0, t)
+							c.enabled = true
+							var flies: Array = [p.plan.ux, p.plan.uy, p.v]
+							if not p.high or p.v != p0.v or (t == 0 and flies != [p0.plan.ux, p0.plan.uy, p0.v]) or (t != 0 and absf(float(p.plan.uy)) > 0.001):
+								odd.append([g, 0.5 * float(q), row, t, flies, [p0.plan.ux, p0.plan.uy, p0.v]])
+							continue
+						slid += 1
+						var m: PackedFloat64Array = DirFinish._meets(S, M, p.plan, float(p.v))
+						var stop: float = (gap + m[0] + _runs(S, M, hx, m[0], m[1], WorldSlide.launchTravel(float(p.plan.ux), float(p.plan.uy)))) / BH
+						late += 1 if m[1] <= 0.0 or m[0] > (view + 0.2) * BH else 0
+						past += 1 if stop > float(c.sets.near.withinBh) + 0.5 else 0
+						most = maxf(most, stop)
+		counts.append([n, slid, late, past, snappedf(most, 0.1)])
+		ways.append(odd)
+		slowest.append(usec)
+	DirFinish.unsettledForTests = false
+	print("      finishes toward from 1 to 14 bh up at %d places, at rest and level: planned, sliding, first touch out of the picture, past %.0f bh from the striker, the furthest: %s; with four rounds and no limit at rest: %s; the slowest plan %.1f ms, before %.1f" % [grounds.size(), float(c.sets.near.withinBh), str(counts[0]), str(counts[1]), slowest[0] / 1000.0, slowest[1] / 1000.0])
+	_ok(int(counts[0][1]) * 4 >= int(counts[0][0]) and int(counts[0][2]) == 0 and int(counts[0][3]) == 0 and ways[0].is_empty(), "each that slides touches within %.0f bh and stops within %.0f; each that doesn't leaves as a finish too high does, at rest on across's own line %s" % [view, float(c.sets.near.withinBh), str(ways[0].slice(0, 3))])
+	_ok(int(counts[1][2]) * 20 >= int(counts[1][0]) and int(counts[1][3]) * 20 >= int(counts[1][0]), "negative control: with the four rounds and no limit at rest, %d touch out of the picture and %d stop past it" % [counts[1][2], counts[1][3]])
+	# played: on up and down ground from 3.5 and 5 bh up; and a stick at rest under a high enemy, whom the game sends across
+	var said: Array = []
+	var far: Array = []
+	for k in range(mini(places.size(), 8)):
+		for h in [3.5, 5.0]:
+			var r: Dictionary = _slid(float(places[k][1]), float(h), 1 + k % 3, float(places[k][2]), 2.0, noHouse)
+			if float(r.told[2]) <= 0.0 or not r.has("touch"):
+				said.append("%d from %.1f flew" % [places[k][0], h])
+				continue
+			said.append("%d from %.1f: %.1f + %.1f" % [places[k][0], h, r.near, r.far])
+			if float(r.stood) > float(c.sets.near.withinBh) + 0.8 or float(r.near) > view + 1.0:
+				far.append([places[k][0], h, snappedf(r.near, 0.1), snappedf(r.stood, 0.1)])
+	print("      played on up and down ground, the place, to the touch + the slide: %s" % "; ".join(said))
+	_ok(far.is_empty() and said.filter(func(l): return not l.ends_with("flew")).size() >= 6, "played from 3.5 and 5 bh up on ground that rises and falls: those that slide stop within %.0f bh of the striker %s" % [float(c.sets.near.withinBh), str(far)])
+	var rest: Array = []
+	var differ: Array = []
+	for sd in range(40):
+		if rest.size() >= 6:
+			break
+		var two: Array = []
+		var told: float = 0.0
+		for on_ in [true, false]:
+			c.enabled = on_
+			var S1 := _scene(soil, 9.0, 1.0, 2.0, false, 300 + sd)
+			DirHorde._ts(S1.fighters[0], DirHorde.T_ROOF, S1.tick + 1)   # (no building this once)
+			var cue: Array = [0.0]
+			var r1: Dictionary = _blow(S1, soil, 9.0, "B", 0, 0.0, 0.0, 0, 0, func(S2: SimState, _body2, _q2: Dictionary) -> void:
+				for e in S2.out.fx:
+					if e.type == "cue" and String(e.kind) == "horde_finish":
+						cue[0] = float(e.amount))
+			two.append([r1.way, r1.vx, r1.vy])
+			told = cue[0] if on_ else told
+		if two[0][0] != "across":
+			continue
+		rest.append(sd)
+		if two[0] != two[1] or told != 0.0:
+			differ.append([sd, two, told])
+	c.enabled = true
+	_ok(rest.size() >= 3 and differ.is_empty(), "B with the stick at rest under an enemy 9 bh up: of the %d the game sent across, each leaves as it does without the slide, and the cue says no length %s" % [rest.size(), str(differ)])
+
+
 ## A finish toward comes down close and slides flat to its own length, from any height (line.slide; Game Design, docs/design/the-throw-in-pile-on.md section 0).
 func _slideRow() -> void:
 	var c: Dictionary = DirFinish.cfg().line.slide
@@ -1261,6 +1370,7 @@ func _slideRow() -> void:
 			tilts.append([row, snappedf(r1.deg, 0.1), r1.told, r1.roll, snappedf(r2.deg, 0.1), r2.told, r2.roll, r2.way])
 	DirFinish.cfg().line.stick.enabled = st0
 	_ok(flat.is_empty() and tilts.is_empty(), "a level stick slides as one at rest does, to the bit; 11 degrees up, from 1.5 bh it leaves flatter and slides, and from 9 bh it flies where the stick points, the cue saying length 0, and doesn't roll where it lands %s %s" % [str(flat.slice(0, 1)), str(tilts.slice(0, 3))])
+	_settledRow(soil, places, noHouse)
 	# every other way, and a charged break, the same to the bit
 	var other: Array = []
 	var back = DirFinish.cfg().get("sendBack", false)
