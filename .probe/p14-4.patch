@@ -1,0 +1,417 @@
+SCRATCH, NOT TO LAND (World, 28 December). Applies after rim-and-banks, lake-why-counts, lip-16, lake-level, in that order. Not parsed, not run.
+Probe: godot --headless --path . --script res://sim/world/tools/lake_gone_probe.gd -- --planets=7 --size=big   (one job a planet: 7,4,5,9,13,14,15)
+Check: godot --headless --path . --script res://sim/world/tools/lake_twice_check.gd   (controls, each must FAIL: -- --keep-memo ; -- --stale-plan)
+
+diff --git a/data/biomes/lakes.json b/data/biomes/lakes.json
+index b1758a3..e21a8f6 100644
+--- a/data/biomes/lakes.json
++++ b/data/biomes/lakes.json
+@@ -1,13 +1,13 @@
+ {
+   "schema": "biomes.lakes/1",
+-  "_about": "bank (generation 3; World, 28 December): a lake stands no higher than the ground within bandBh of its water, to underBh; left under minDepthBh deep, the low ground is raised to the spill level instead, sloping away at slope beyond the band, no node by more than maxRaiseBh; else no lake. Planet generation 2's lakes (docs/world/planet-gen2.md, window 5; read by sim/world/lakes.gd). A gen 2 match's ring is a line of ground heights, and a valley in it that is walled on both sides holds a lake: from each local minimum the ground is climbed to a crest on each side, the lake stands at the lower crest, and the water is the depth from the valley floor to that level (a flat surface). A valley counts when its water is at least minDepth deep and minWidth columns wide, its floor is above minFloor (the sea is not a lake), its level is under maxLevel, no town or city stands within margin columns of it, and its floor's fine biome is not in refuse (no lake in a desert or on a volcano). Trees do not grow in water. The water is put in S.water at the match's start, where a crater's lake would be; the water module's flow leaves inland water alone.",
++  "_about": "bank (generation 3; World, 28 December): a lake stands no higher than the ground within bandBh of its water, to underBh; left under minDepthBh deep, the low ground is raised to the spill level instead, sloping away at slope beyond the band, no node by more than maxRaiseBh; else no lake. Where the dug water reaches a lower bank the lake is dug again lower, at most rounds times. Planet generation 2's lakes (docs/world/planet-gen2.md, window 5; read by sim/world/lakes.gd). A gen 2 match's ring is a line of ground heights, and a valley in it that is walled on both sides holds a lake: from each local minimum the ground is climbed to a crest on each side, the lake stands at the lower crest, and the water is the depth from the valley floor to that level (a flat surface). A valley counts when its water is at least minDepth deep and minWidth columns wide, its floor is above minFloor (the sea is not a lake), its level is under maxLevel, no town or city stands within margin columns of it, and its floor's fine biome is not in refuse (no lake in a desert or on a volcano). Trees do not grow in water. The water is put in S.water at the match's start, where a crater's lake would be; the water module's flow leaves inland water alone.",
+   "minDepth": 50.0,
+   "minWidth": 16,
+   "minFloor": 5.0,
+   "maxLevel": 3500.0,
+   "margin": 10,
+   "maxSpan": 480,
+-  "bank": {"on": true, "bandBh": 12, "underBh": 0.1, "minDepthBh": 1, "maxRaiseBh": 2, "slope": 0.2},
++  "bank": {"on": true, "bandBh": 12, "underBh": 0.1, "minDepthBh": 1, "maxRaiseBh": 2, "slope": 0.2, "rounds": 3},
+   "refuse": [
+     "desert",
+     "volcanic",
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 6b1fcba..6a4bd15 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -145,7 +145,7 @@ static func enabled() -> bool:
+ 
+ 
+ ## water.json's flood keys that only holes which hold water read (the planet change): left out of the hash while nothing reads them.
+-const HOLE_KEYS: Array = ["wayStep", "wayTol", "riverStep", "groundWater", "seep"]
++const HOLE_KEYS: Array = ["wayStep", "wayTol", "riverStep", "groundWater", "seep", "lipBearings", "lipFine", "seaStands"]
+ 
+ 
+ ## A hash of the data file's text, for the replay header's data hash.
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index df15e05..3624efb 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -683,11 +683,23 @@ class GenJob extends RefCounted:
+ 			lakeJ = WorldWaterRec.LakeJob.new(P, wf, sl.circ, sorted[nl], S.base, nl, claimed)
+ 		if lakeJ.step():   # a lake a flood's chunk of nodes a step
+ 			S.fieldRecs.append(lakeJ.result)
++			_tellPlan(sorted[nl], lakeJ.result)
+ 			lakeJ = null
+ 			nl += 1
+ 			if nl >= sorted.size():
+ 				stage = 2
+ 
++	## The ring's list of lakes is told what the bank rule did with one: the column water (WorldLakes.refill, where the planet's own water is off), the director and the renderer read that list, and must not
++	## put water back at the old level or see a lake that is gone. lk is the list's own entry (sorted holds the same arrays).
++	func _tellPlan(lk: Array, rec: Dictionary) -> void:
++		if WorldWaterRec.planStale:
++			return
++		var b: String = str(rec.get("bank", ""))
++		if b == "none":
++			lakes.erase(lk)
++		elif b != "":
++			lk[2] = float(rec.level)
++
+ 	func _rivers() -> void:
+ 		S.fieldRecs.append_array(WorldWaterRec.riversNear(P, sl.circ))
+ 		stage = 3
+diff --git a/sim/world/tools/lake_gone_probe.gd b/sim/world/tools/lake_gone_probe.gd
+new file mode 100644
+index 0000000..47fc7ac
+--- /dev/null
++++ b/sim/world/tools/lake_gone_probe.gd
+@@ -0,0 +1,47 @@
++extends "res://sim/world/tools/check_base.gd"
++## SCRATCH PROBE (not to land; print only; World, 28 December): for each lake the bank rule removes on the new planets, what it was and which rule removed it. Heights and lengths in body heights, areas in
++## square body heights (a node's cell each).
++##   godot --headless --path . --script res://sim/world/tools/lake_gone_probe.gd -- --planets=7 --size=big [--touches=3,1,2]
++
++const Lake = preload("res://sim/world/tools/lake_edge_check.gd")
++const BH: float = 75.0
++
++
++func _arg(name_: String, d: String) -> String:
++	for a in OS.get_cmdline_user_args():
++		if str(a).begins_with("--" + name_ + "="):
++			return str(a).substr(name_.length() + 3)
++	return d
++
++
++func _init() -> void:
++	WorldDeep.setOn(true)
++	WorldRanges.setOn(true)
++	WorldCraters.setCutOnly(true)
++	WorldCraters.setFlattenHeld(true)
++	var size: String = _arg("size", "big")
++	var touches: Array = Array(_arg("touches", ",".join(PackedStringArray(Lake.TOUCHES.map(func(t): return str(t))))).split(",", false)).map(func(s): return int(s))
++	for p in _arg("planets", "7").split(",", false):
++		for touch in touches:
++			WorldWaterRec.goneLog.clear()
++			WorldFill.setFlood(true)
++			var S: SimState = SimCore.createSim()
++			SimCore.newMatch(S, Lake.SEED, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": int(p), "touch": touch, "planetGen": 3, "planetSize": size})
++			var told: Dictionary = {}
++			for rec in S.fieldRecs:
++				if str(rec.k) == "lake" and rec.has("bank"):
++					told[rec.bank] = int(told.get(rec.bank, 0)) + 1
++			print("LAKES planet %s %s touch %d: %s" % [size, p, touch, told])
++			for d in WorldWaterRec.goneLog:
++				var a: float = pow(float(d.cell) / BH, 2.0)
++				var head: String = "LOST planet %s %s touch %d lake %d:" % [size, p, touch, d.id]
++				print("%s plan level %.1f; the way out it found %.2f below that; water there %.0f bh2, deepest %.2f" % [head, float(d.plan) / BH, (float(d.plan) - float(d.L0)) / BH, a * float(d.nodes0), float(d.deep0) / BH])
++				print("%s the bank holds %.2f below the way out (the ground that forces it is %s from the water); left there %.0f bh2 at the natural ground" % [head, (float(d.L0) - float(d.top)) / BH,
++					"%.1f" % (float(d.force) / BH) if float(d.force) >= 0.0 else "n/a", a * float(d.nodesTop)])
++				print("%s tried: %.0f bh2, depth %.2f, dug nodes %d, rounds %d (%s); dig: %s" % [head, a * float(d.get("nodesTried", 0)), float(d.get("deepTried", 0.0)) / BH, d.get("dugTried", 0), d.get("rounds", 0),
++					d.get("leftWhy", "?"), d.get("digSaid", "?")])
++				var why: String = "not 1 bh deep even at the way out" if not bool(d.get("deepSpill", true)) else "raised to the way out, the bank needs %.2f (%d of %d band nodes over maxRaiseBh)" % [float(d.get("need", 0.0)) / BH, d.get("over", 0), d.get("band", 0)]
++				print("%s REMOVED BY: %s; then: %s" % [head, d.get("leftWhy", "?"), why])
++			SimCore.dispose(S)
++	print("LAKE GONE PROBE DONE")
++	end_check(0)
+diff --git a/sim/world/tools/lake_twice_check.gd b/sim/world/tools/lake_twice_check.gd
+new file mode 100644
+index 0000000..678dc73
+--- /dev/null
++++ b/sim/world/tools/lake_twice_check.gd
+@@ -0,0 +1,82 @@
++extends "res://sim/world/tools/check_base.gd"
++## Two things the new planets' lake records must hold (World, 28 December; QA's cold read).
++##   THE SAME TWICE: a match built again after a match on a planet of another size has the same lakes, to the bit (what is read about the edges of the cube's faces is kept between lakes only while it is
++##                   the same field's; kept longer, two PCs that played different matches before would build different worlds).
++##   THE RING'S LIST: the column water (WorldLakes.refill, where the planet's own water is off), the director and the renderer read S.planetRing.lakes: it has one entry a lake that stands, at that lake's
++##                   level, and none for a lake the bank rule removed.
++##   godot --headless --path . --script res://sim/world/tools/lake_twice_check.gd
++## Controls, which must FAIL: -- --keep-memo (the memo outlives its field: the first row), -- --stale-plan (the list is not told: the second).
++
++const SEED: int = 77
++const FIRST: Array = [7, "medium"]
++const OTHER: Array = [4, "big"]
++
++var fails: int = 0
++
++
++func ok(c: bool, what: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", what])
++	if not c:
++		fails += 1
++
++
++## One match on a new planet: its lakes as text (one line a lake), and what the list and the records say of each standing lake's level.
++func _lakes(one: Array) -> Dictionary:
++	WorldFill.setFlood(true)
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, SEED, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": one[0], "planetGen": 3, "planetSize": one[1]})
++	var text := PackedStringArray()
++	var stand: Array = []
++	var list: Array = []
++	var told: Dictionary = {}
++	for rec in S.fieldRecs:
++		if str(rec.k) != "lake":
++			continue
++		var nodes: Array = rec.nodes.keys()
++		nodes.sort()
++		var dug: Array = []
++		for key in ["dug", "raised"]:
++			var d: Dictionary = rec.get(key, {})
++			var ks: Array = d.keys()
++			ks.sort()
++			for k in ks:
++				dug.append([key, k, d[k]])
++		text.append(var_to_str([rec.id, rec.level, rec.get("bank", ""), rec.face, rec.r, nodes, dug]))
++		var b: String = str(rec.get("bank", ""))
++		told[b] = int(told.get(b, 0)) + 1
++		if b != "none":
++			stand.append(float(rec.level))
++	for lk in S.planetRing.get("lakes", []):
++		if lk.size() == 4:
++			list.append(float(lk[2]))
++	stand.sort()
++	list.sort()
++	SimCore.dispose(S)
++	return {"text": text, "stand": stand, "list": list, "told": told}
++
++
++func _init() -> void:
++	for arg in OS.get_cmdline_user_args():
++		if str(arg) == "--keep-memo":
++			WorldWaterRec.twinMemoKept = true
++		if str(arg) == "--stale-plan":
++			WorldWaterRec.planStale = true
++	WorldDeep.setOn(true)
++	WorldRanges.setOn(true)
++	WorldCraters.setCutOnly(true)
++	WorldCraters.setFlattenHeld(true)
++	var a: Dictionary = _lakes(FIRST)
++	var between: Dictionary = _lakes(OTHER)
++	var again: Dictionary = _lakes(FIRST)
++	print("planet %s %d: %d lakes %s; then planet %s %d: %d lakes %s" % [FIRST[1], FIRST[0], a.text.size(), a.told, OTHER[1], OTHER[0], between.text.size(), between.told])
++	var differ: int = absi(a.text.size() - again.text.size())
++	for i in range(mini(a.text.size(), again.text.size())):
++		if a.text[i] != again.text[i]:
++			differ += 1
++	ok(a.text.size() > 0 and between.text.size() > 0, "there are lakes to compare")
++	ok(differ == 0, "built again after a match of another size, the same lakes to the bit (%d differ)" % differ)
++	var changed: int = int(a.told.get("lowered", 0)) + int(a.told.get("none", 0)) + int(between.told.get("lowered", 0)) + int(between.told.get("none", 0))
++	ok(changed > 0, "the bank rule lowered or removed a lake, so the list row can fail (%d)" % changed)
++	ok(a.list == a.stand and between.list == between.stand, "the ring's list has each standing lake at its level and no other (%d and %d entries for %d and %d lakes)" % [a.list.size(), between.list.size(), a.stand.size(), between.stand.size()])
++	print("LAKE TWICE: %d check(s) failed" % fails)
++	end_check(1 if fails > 0 else 0)
+diff --git a/sim/world/waterrec.gd b/sim/world/waterrec.gd
+index 038a1bd..0f3b24d 100644
+--- a/sim/world/waterrec.gd
++++ b/sim/world/waterrec.gd
+@@ -271,10 +271,16 @@ static func _twins(F: WorldField.Field, idx: int) -> Array:
+ 
+ 
+ static var twinsUnfilled: bool = false   # tests only: a twin node is named but not read from the field, as before (lake_first_build_check --negative-control)
+-static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube); cleared by each lake
++static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube). Finding a twin also reads it into the field, so the memo must never outlive that field: cleared as each lake begins and when the field is another one
++static var _twinFor: int = 0            # the field the memo was filled from (its instance id)
++static var twinMemoKept: bool = false   # tests only: the memo outlives its lake and its field, as before (lake_twice_check --keep-memo)
++static var planStale: bool = false      # tests only: the ring's list of lakes is not told what became of them (lake_twice_check --stale-plan)
+ 
+ 
+ static func _twinsOf(F: WorldField.Field, idx: int) -> Array:
++	if F.get_instance_id() != _twinFor and not twinMemoKept:
++		_twinMemo.clear()
++		_twinFor = F.get_instance_id()
+ 	if _twinMemo.has(idx):
+ 		return _twinMemo[idx]
+ 	var tw: Array = _twins(F, idx)
+@@ -314,6 +320,10 @@ static func _spillFlood(F: WorldField.Field, best: int, level: float, q: Array,
+ ## The level is the lake's spill level (level0). The ground the bowl may take: inside the footprint, joined to the seed, at most maxD over the level, and not the ground beyond a pass: a node whose natural ground is under
+ ## the level and which the natural flood did not reach (X: the lower ground the water would run to) is never dug, and neither is a node that touches one (the rim: it keeps its height, so the level holds). Digging the
+ ## rim down is what made the level crawl down a valley's exit; with it kept, a lake on a slope is a pit above its rim, and a hollow is the hollow, deepened.
++## SCRATCH (not to land): what the bank rule did to each lake it removed, for lake_gone_probe.
++static var goneLog: Array = []
++
++
+ static func _digLake(F: WorldField.Field, q: Array, maxr: float, best: int, planLevel: float, level0: float, claimed: Dictionary, cfg: Dictionary) -> Dictionary:
+ 	return DigJob.new(F, q, maxr, best, planLevel, level0, claimed, cfg).finish()
+ 
+@@ -1185,7 +1195,8 @@ class DigJob extends RefCounted:
+ 			return true
+ 		match ph:
+ 			0:
+-				WorldWaterRec._twinMemo.clear()
++				if not WorldWaterRec.twinMemoKept:
++					WorldWaterRec._twinMemo.clear()
+ 				best = WorldWaterRec._canon(F, best)
+ 				fpj = FootJob.new(F, best, planLevel, q, maxr, claimed)
+ 				ph = 1
+@@ -1400,6 +1411,7 @@ class LakeJob extends RefCounted:
+ 	var rounds: int = 0             # digs redone because the dug water reached a lower bank
+ 	var raised: Dictionary = {}
+ 	var outcome: String = ""        # kept, lowered, raised or none ("" with the rule off or no lake at the spill)
++	var dbg: Dictionary = {}       # SCRATCH (goneLog)
+ 
+ 	func _init(P_: WorldPlanet.Planet, F_: WorldField.Field, circ_: Dictionary, lk_: Array, base_: PackedFloat32Array, id_: int, claimed_: Dictionary) -> void:
+ 		P = P_
+@@ -1463,7 +1475,7 @@ class LakeJob extends RefCounted:
+ 
+ 	func _reach(extra: float) -> float:
+ 		var nb: Array = WorldWaterRec._nb4(F, best)
+-		return float(bank.bandBh) * 75.0 + WorldWaterRec._edgeLen(F, best, int(nb[0])) + extra   # a node's spacing more: the waterline lies up to that far outside the outermost water node
++		return float(bank.bandBh) * WorldTerrain.BH + WorldWaterRec._edgeLen(F, best, int(nb[0])) + extra   # a node's spacing more: the waterline lies up to that far outside the outermost water node
+ 
+ 	## The level comes down to what the ground round the water holds.
+ 	func _lower() -> void:
+@@ -1471,8 +1483,23 @@ class LakeJob extends RefCounted:
+ 		for pp in passes:
+ 			var c: int = WorldWaterRec._canon(F, int(pp[0]))
+ 			wet[c] = minf(float(pp[1]), float(wet.get(c, 1.0e18)))
+-		level = WorldWaterRec.bankTop(F, L0, bandJ.out, wet, claimed, float(bank.underBh) * 75.0)
++		level = WorldWaterRec.bankTop(F, L0, bandJ.out, wet, claimed, float(bank.underBh) * WorldTerrain.BH)
+ 		nodes = _under(level)
++		var tol: float = float(bank.underBh) * WorldTerrain.BH
++		var force: float = -1.0
++		for n in bandJ.out:
++			var hn: float = F.h[n]
++			if claimed.has(n) or hn < WorldWater.SEA_LEVEL or level >= L0 - 0.5:
++				continue
++			if absf(maxf(hn + tol, float(bandJ.out[n][0])) - level) <= 0.5:
++				force = float(bandJ.out[n][1])
++				break
++		var deep0: float = 0.0
++		for pp in passes:
++			deep0 = maxf(deep0, L0 - F.h[WorldWaterRec._canon(F, int(pp[0]))])
++		var nb0: Array = WorldWaterRec._nb4(F, best)
++		dbg = {"plan": planLevel, "L0": L0, "top": level, "force": force, "nodes0": passes.size(), "deep0": deep0, "nodesTop": nodes.size(), "cell": WorldWaterRec._edgeLen(F, best, int(nb0[0]))}
++		WorldWaterRec.digLog.append("no dig")
+ 		bandJ = null
+ 		ph = 3
+ 
+@@ -1481,7 +1508,7 @@ class LakeJob extends RefCounted:
+ 		if bank.is_empty():
+ 			_claim()
+ 		elif raising:
+-			bandJ = BandJob.new(F, nodes.keys().map(func(n): return [n, -1.0e18]), _reach(float(bank.maxRaiseBh) * 75.0 / float(bank.slope)))
++			bandJ = BandJob.new(F, nodes.keys().map(func(n): return [n, -1.0e18]), _reach(float(bank.maxRaiseBh) * WorldTerrain.BH / float(bank.slope)))
+ 			ph = 8
+ 		elif not dug.is_empty():
+ 			bandJ = BandJob.new(F, nodes.keys().map(func(n): return [n, -1.0e18]), _reach(0.0))
+@@ -1493,11 +1520,11 @@ class LakeJob extends RefCounted:
+ 		var skip: Dictionary = claimed.duplicate()
+ 		skip.merge(WorldWaterRec.canonSet(F, nodes))
+ 		skip.merge(dug)
+-		var to: float = WorldWaterRec.bankTop(F, level, bandJ.out, {}, skip, float(bank.underBh) * 75.0)
++		var to: float = WorldWaterRec.bankTop(F, level, bandJ.out, {}, skip, float(bank.underBh) * WorldTerrain.BH)
+ 		bandJ = null
+ 		if to >= level - 0.5:
+ 			_depth(true)
+-		elif rounds < 3:
++		elif rounds < int(bank.rounds):
+ 			rounds += 1
+ 			level = to
+ 			nodes = _under(level)
+@@ -1512,6 +1539,16 @@ class LakeJob extends RefCounted:
+ 			outcome = "kept" if level >= L0 - 0.5 else "lowered"
+ 			_claim()
+ 			return
++		var deepest: float = 0.0
++		for n in nodes:
++			deepest = maxf(deepest, level - float(dug.get(n, F.h[n])))
++		dbg["levelTried"] = level
++		dbg["nodesTried"] = nodes.size()
++		dbg["deepTried"] = deepest
++		dbg["dugTried"] = dug.size()
++		dbg["rounds"] = rounds
++		dbg["digSaid"] = str(WorldWaterRec.digLog.back())
++		dbg["leftWhy"] = "under minDepthBh at the bank's level" if holds else "the dug water still reached a lower bank after the rounds"
+ 		raising = true
+ 		level = L0
+ 		nodes = _under(level)
+@@ -1520,18 +1557,20 @@ class LakeJob extends RefCounted:
+ 
+ 	func _deep(lv: float) -> bool:
+ 		for n in nodes:
+-			if lv - float(dug.get(n, F.h[n])) >= float(bank.minDepthBh) * 75.0:
++			if lv - float(dug.get(n, F.h[n])) >= float(bank.minDepthBh) * WorldTerrain.BH:
+ 				return true
+ 		return false
+ 
+ 	func _raise() -> void:
+ 		var D: float = _reach(0.0)
+-		var most: float = float(bank.maxRaiseBh) * 75.0
++		var most: float = float(bank.maxRaiseBh) * WorldTerrain.BH
+ 		var slope: float = float(bank.slope)
+ 		var ok: bool = _deep(level)
+ 		var water: Dictionary = WorldWaterRec.canonSet(F, nodes)
++		dbg["deepSpill"] = ok
++		dbg["nodesSpill"] = nodes.size()
+ 		for n in bandJ.out:
+-			if not ok:
++			if not bool(dbg.deepSpill):
+ 				break
+ 			if water.has(n) or dug.has(n) or claimed.has(n):
+ 				continue
+@@ -1541,7 +1580,10 @@ class LakeJob extends RefCounted:
+ 			var to: float = level - slope * maxf(0.0, float(bandJ.out[n][1]) - D)   # to the level itself, never over it: a lake's record raises no ground above its water (SimField's ceiling holds)
+ 			if h >= to:
+ 				continue
++			dbg["band"] = int(dbg.get("band", 0)) + 1
++			dbg["need"] = maxf(float(dbg.get("need", 0.0)), to - h)
+ 			if to - h > most:
++				dbg["over"] = int(dbg.get("over", 0)) + 1
+ 				ok = false
+ 			else:
+ 				raised[n] = to
+@@ -1555,12 +1597,16 @@ class LakeJob extends RefCounted:
+ 			raised.merge(tw)
+ 		else:
+ 			outcome = "none"
++			dbg["id"] = id
++			WorldWaterRec.goneLog.append(dbg)
+ 			nodes = {}
+ 			dug = {}
+ 			raised = {}
+ 		_claim()
+ 
+ 	func _setup() -> void:
++		if not WorldWaterRec.twinMemoKept:   # the bank pass reads twins before the first dig clears them: nothing of the last lake or the last match is read
++			WorldWaterRec._twinMemo.clear()
+ 		nc = base.size()
+ 		first = int(lk[0])
+ 		w = int(lk[3])
+diff --git a/tools/schemas/biomes-lakes.schema.json b/tools/schemas/biomes-lakes.schema.json
+index 02459dc..67af529 100644
+--- a/tools/schemas/biomes-lakes.schema.json
++++ b/tools/schemas/biomes-lakes.schema.json
+@@ -21,7 +21,7 @@
+     "bank": {
+       "type": "object",
+       "description": "Generation 3: a lake stands no higher than the ground round it (sim/world/waterrec.gd bankCfg).",
+-      "required": ["on", "bandBh", "underBh", "minDepthBh", "maxRaiseBh", "slope"],
++      "required": ["on", "bandBh", "underBh", "minDepthBh", "maxRaiseBh", "slope", "rounds"],
+       "additionalProperties": false,
+       "properties": {
+         "on": {"type": "boolean"},
+@@ -29,6 +29,7 @@
+         "underBh": {"type": "number", "minimum": 0, "maximum": 1},
+         "minDepthBh": {"type": "number", "exclusiveMinimum": 0, "maximum": 8},
+         "maxRaiseBh": {"type": "number", "exclusiveMinimum": 0, "maximum": 6},
++        "rounds": {"type": "integer", "minimum": 0, "maximum": 8},
+         "slope": {"type": "number", "minimum": 0.05, "maximum": 1}
+       }
+     },
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 2094876..20378f5 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -266,6 +266,8 @@
+     "terrain_audit": "audit over real matches (reads the matches' terrain, no verdict)",
+     "lake_edge_check": "a check, not passed yet (holes at a lake's edge fill; docs/world/pending/lake-edge): move it to run, with its seconds, once it has passed on GitHub",
+     "rim_check": "a check, not run yet (no hole's water stands over its own rim): move it to run, with its seconds, once it has passed on GitHub",
++    "lake_twice_check": "a check, not run yet (the same lakes whatever was played before, and the ring list of lakes follows the bank rule; three matches, several minutes): move it to run, with its seconds, once it has passed on GitHub",
++    "lake_gone_probe": "SCRATCH probe: why each lake the bank rule removed was removed; prints, passes nothing",
+     "lake_bank_count": "probe: how often the undug ground beside a lake falls under its level; prints, passes nothing",
+     "touch_prof": "profile (timing), no verdict",
+     "try_prof": "profile (timing), no verdict",
