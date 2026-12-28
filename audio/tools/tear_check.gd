@@ -225,8 +225,18 @@ func _run() -> void:
 	print("4. what raises nothing")
 	cm.tear.reset()
 	cm.tear.force = "rock"
+	# the feet have their own switch, which a trial may hold on: off for the long tear's row, then on
+	var feet_was: bool = bool(cm.tear.cfg.feet["enabled"])
+	cm.tear.cfg.feet["enabled"] = false
 	var feet: Array = slide(S, cm, 4600.0, true).got
-	ok(feet.is_empty(), "a skid on the feet is silent here (%d cues)" % feet.size())
+	ok(feet.is_empty(), "a skid on the feet is silent with the feet's sound off (%d cues)" % feet.size())
+	cm.tear.reset()
+	cm.tear.cfg.feet["enabled"] = true
+	var own_feet: Array = slide(S, cm, 4600.0, true).got
+	var beds: Array = _sounds(own_feet, "tear.bed.")
+	ok(not beds.is_empty() and beds.all(func(g): return String(g.cue.sound).begins_with("tear.bed.feet.")) and _sounds(own_feet, "tear.after.").is_empty(), "with it on, the skid has the feet's sound and none of the long tear (%d cues)" % own_feet.size())
+	cm.tear.cfg.feet["enabled"] = feet_was
+	cm.tear.reset()
 	var bump: Array = slide(S, cm, 900.0, false).got
 	ok(not bump.any(func(g): return String(g.cue.sound).begins_with("tear.heap.")) and not bump.any(func(g): return g.cue.loop), "a slow bump has no bed and no heap (%d cues)" % bump.size())
 	cm.tear.reset()
