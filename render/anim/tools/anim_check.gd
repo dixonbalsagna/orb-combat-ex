@@ -8922,6 +8922,45 @@ func _fs_turn(a: Array, b: Array) -> float:
 	return worst
 
 
+## The last hit's two strikes a way (finish.named): each is posed and thrown with the near arm, every strike Combat's pools name has one, and the named one is drawn only with the director's switch on.
+func _test_finish_named(main) -> void:
+	var F: Dictionary = AnimData.horde.finish
+	var pools: Dictionary = DirRecipe.rec().get("pools", {})
+	for id in F.named:
+		for nm in F.named[id]:
+			var r: Array = F.named[id][nm]
+			AnimData.ensure_wave(String(r[1]))
+			if r.size() > 2 and String(r[2]).begins_with("zq."):
+				AnimData.ensure_wave("pair3")
+			var ks = AnimData.keysets.get(String(r[0]))
+			var limb: String = String(ks.get("limb", "hand_r")) if ks != null else ""
+			_expect(limb in ["hand_r", "elbow_r", "shoulder_r"], "last strike: %s's %s is posed and thrown with the near arm (%s %s)" % [id, nm, r[0], limb])
+			for k in range(2, r.size()):
+				_expect(String(r[k]) == "" or AnimData.pose_exists(String(r[k])), "last strike: %s's %s names a pose that exists (%s)" % [id, nm, r[k]])
+		for way_k in ["up", "across", "down", "past"]:
+			for row in pools.get(String(id).to_lower(), {}).get("brawl.last." + way_k, []):
+				var want: String = String(row.id).trim_prefix("strike.")
+				_expect((F.named[id] as Dictionary).has(want), "last strike: %s has a row for %s, which Combat's brawl.last.%s names" % [id, want, way_k])
+	var who = main.host.S.fighters[0]
+	var af: AnimFighter = RenderAnim.fighter(main.host.S, who)
+	var cfg: Dictionary = DirFinish.cfg()
+	var had = cfg.get("ownLast")
+	for nm in F.named[String(who.id)]:
+		af._jg_press = "strike." + String(nm)
+		af.on_finish_press("up")
+		cfg["ownLast"] = false
+		var off: String = af._fin_piece(who, "up")
+		cfg["ownLast"] = true
+		var on: String = af._fin_piece(who, "up")
+		_expect(off == String(F.strikes[String(who.id)]["up"][0]) and on == String(F.named[String(who.id)][nm][0]), "last strike: %s is drawn only with the switch on (off %s, on %s)" % [nm, off, on])
+	if had == null:
+		cfg.erase("ownLast")
+	else:
+		cfg["ownLast"] = had
+	af._jg_press = ""
+	af.on_finish_press("")
+
+
 func _test_finish_stop() -> void:
 	AnimData.load_every_wave()
 	var was: Array = [RenderAnim.finish_hold, RenderAnim.horde_poses, RenderAnim.horde_strikes, RenderAnim.juggle_poses, DirInterrupt.data().target.enabled]
@@ -9002,6 +9041,7 @@ func _test_finish_stop() -> void:
 		_expect(hits and body_moved <= 0.001, "finish stop: %s: the held body is in one hit frame (%s), still (%.4f radians)" % [row[0], str(poses.keys()), body_moved])
 		_expect(float(rec[leave].w) >= 0.0 and at2 <= 10.0 and float(rec[leave + 2].w) >= 0.99 and at12 <= 6.0 and float(rec[leave + 13].w) >= 0.99, "finish stop: %s: the %s shape within 2 ticks of the body leaving (%.1f units off; 10 allowed) and held (%.1f at tick 12)" % [row[0], way, at2, at12])
 		_expect(not rec[leave + 26].has, "finish stop: %s: eased away 26 ticks after it left" % row[0])
+	_test_finish_named(main)
 	for id in AnimData.horde.finish.strikes:
 		_expect((AnimData.horde.finish.strikes[id] as Dictionary).has("past") and AnimData.horde.finish.poses.has("past"), "finish stop: %s has a blow for the send back past the striker" % id)
 		for way_k in AnimData.horde.finish.strikes[id]:

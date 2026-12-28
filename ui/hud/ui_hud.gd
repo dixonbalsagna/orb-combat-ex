@@ -558,6 +558,7 @@ func setup(ids: Array, names: Array) -> void:
 	_pm_sim = {}
 	_pm_field = null
 	hub.line_for = _line_for
+	_rail_pad(_pad_memory())
 	hub.setup_fighters(ids, names)
 	_apply_vision()
 	_last_size = Vector2.ZERO
@@ -1942,6 +1943,18 @@ func _family_of(device: int) -> String:
 	return "generic"
 
 
+## The pad the menus' footers name (RL-555). Only a change of family redraws.
+func _rail_pad(family: String) -> void:
+	var to: String = family if family != "" else "generic"
+	if to == UiRail.pad_family:
+		return
+	UiRail.pad_family = to
+	_menu_invalidate()
+	for l in [_l_pmenu, _l_settings, _l_remap, _l_howto]:
+		if l != null:
+			l.invalidate()
+
+
 ## pad_help: what this HUD heard pressed. It stands in for the hub where no host hands it over, and keeps the pad this PC has had. A resting or drifting stick
 ## presses nothing.
 func _hear(event: InputEvent) -> void:
@@ -1987,7 +2000,7 @@ func _card_device() -> String:
 	if hand == "pad":
 		return held
 	var kept: String = _pad_memory()
-	return kept if kept != "" else "xbox"
+	return kept if kept != "" else UiRail.pad_family
 
 
 ## pad_help: swap the card between the controller's words and the keyboard's: the other kind from what was on screen when the press arrived.
@@ -2033,7 +2046,7 @@ func _howto_preset() -> String:
 	if UiData.feature("pad_help") and not bool(opts["touch_ui"]):
 		var card: String = _card_device()
 		if card != "touch" and (card == "kbd") != UiKeyWords.is_keys(m.device):
-			return "kb-solo" if card == "kbd" else str(opts["pad_preset"])
+			return "kb-solo" if card == "kbd" else str(opts["pad_preset_p2" if m.slot == 1 and opts.has("pad_preset_p2") else "pad_preset"])   # each player's own pad settings
 	return UiHints.preset_id(m, _o())
 
 
@@ -5350,7 +5363,7 @@ func _rm_fam() -> String:
 	if str(p.get("device", "")) == "kb":
 		return "kbd"
 	var dev: String = _howto_device()
-	return dev if dev != "kbd" and dev != "touch" and dev != "" else "xbox"
+	return dev if dev != "kbd" and dev != "touch" and dev != "" else UiRail.pad_family
 
 
 func _rm_is_kb() -> bool:
@@ -6681,6 +6694,8 @@ func _input(event: InputEvent) -> void:
 	_report_input(event)
 	if UiData.feature("pad_help"):
 		_hear(event)
+	if (event is InputEventJoypadButton and event.pressed) or (event is InputEventJoypadMotion and absf(event.axis_value) > 0.5):
+		_rail_pad(_family_of(event.device))
 	if _fb_open:
 		if (event is InputEventJoypadButton or event is InputEventJoypadMotion) and not unplug_waiting():   # a dropped controller's first press back is the host's
 			if _fb_pad_input(event):
@@ -7391,6 +7406,9 @@ func caption_text() -> String:
 	if not hub.caption.is_empty():
 		return str(hub.caption["text"])
 	if _cap_open_left > 0.0:
+		# RL-555: the line names B, so a pad that is not an Xbox-layout one is told to hit the lit button (the words Legal already cleared).
+		if not bool(opts["touch_ui"]) and ["ps", "switch", "generic"].has(_cap_open_m.device):
+			return UiData.t("prompt.hint_miss")
 		return _line_for(_cap_open_m, "prompt.cap_open")
 	return ""
 

@@ -167,7 +167,8 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 		ids.append(str((pg as Dictionary).get("id", "")))
 	var out: Dictionary = _layout(card, cs, tm, touch, page, pi, n, device, slot, data, preset, style, ex_final)
 	out["hand"] = str(extra.get("hand", ""))
-	out["hand_family"] = str(extra.get("hand_family", "xbox"))   # an unrecognized pad gets our diamonds, not letters (RL-555)
+	var hand_family: String = str(extra.get("hand_family", ""))
+	out["hand_family"] = hand_family if (hand_family != "" and hand_family != "kbd") else UiRail.pad_family   # an unrecognized pad gets our diamonds, not letters (RL-555)
 	out["swap"] = Rect2()
 	var word: String = str(extra.get("swap_word", ""))
 	if word != "" and not touch:   # pad_help: the other kind of controls, on the small top line, left of the close button

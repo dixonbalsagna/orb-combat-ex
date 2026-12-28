@@ -499,6 +499,8 @@ Orb's friend: "I'm not sure what I'm supposed to do in the game... some kind of 
 
 **Whose words** (`pad_help`). The card speaks to this PC's own seat (in a network match, not the friend's). The **last thing used** on this PC decides, as the input hub has it (a key, a pad's button or trigger, a stick going from rest), menus included; the host hands it over as `UiHud.pc_last`. With nothing pressed yet it goes by the seat, then by a pad that was used here before (`ui_prefs.json` `pad_family`) or is connected. **Y** (or **Tab**) turns the card over to the other kind, on the same page, until it is closed or the other device is used. With a pad in hand, its buttons are drawn beside Next, Back and close in place of the keyboard's hint line: letters only on a recognized pad. A line that names a move carries that move's pad buttons where its icon was (`pad_acts` in `howto.json` and `mode_pages.json`). The one function that asks what the player is using is `UiHud._pc_device`; with no host to ask (the check) it goes by the presses the HUD heard.
 
+**Pad marks in the menus** (RL-555). Every footer, hint and card button names the family of the pad last pressed (`UiRail.pad_family`, set by the HUD; kept or connected pad until then): a button's own letter only on a pad we recognize as Xbox-layout, our diamond on any other, and `generic` with no pad known. The Open caption names B, so another pad reads `prompt.hint_miss` (hit the lit button) instead. A teaching line in the legend draws its buttons beside its words, so the pad's button is there without the sentence naming it.
+
 ![Page 1](img/howto-1.png)
 
 ![Page 2: a pad](img/howto-2.png)

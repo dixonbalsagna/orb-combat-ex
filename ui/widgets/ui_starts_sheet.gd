@@ -189,7 +189,7 @@ static func _button(ci: CanvasItem, r: Rect2, text: String, pad: String, key: St
 	var cs: float = p["cs"]
 	var fs: int = p["fs"]
 	UiIcons.rrect(ci, r, 10.0 * cs, UiRail.GOLD if main else Color(0, 0, 0, 0), Color(0, 0, 0, 0) if main else ink, 0.0 if main else 2.0)
-	var sp: Dictionary = UiGlyphs.spec_control(pad, "xbox", str(p["style"])) if str(p["device"]) == "pad" else {"kind": "key", "label": key}
+	var sp: Dictionary = UiGlyphs.spec_control(pad, UiRail.pad_family, str(p["style"])) if str(p["device"]) == "pad" else {"kind": "key", "label": key}
 	var gh: float = minf(r.size.y * 0.55, UiText.height(fs) * 1.25)
 	var gw: float = UiGlyphs.width_spec(sp, gh)
 	var tw: float = UiText.width(text, fs)

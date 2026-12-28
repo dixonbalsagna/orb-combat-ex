@@ -2897,15 +2897,20 @@ func _howto_large_rules() -> void:
 		UiData.set_feature("pile_on_teaching", mode == "horde")
 		for every in [false, true]:
 			UiData.set_feature("pad_page", every)
-			for kind in ["card", "first run", "buttons"]:
+			for kind in ["card", "first run", "buttons", "card with a pad in hand", "first run with a pad in hand"]:
 				if kind == "buttons" and not every:
 					continue
 				UiHowto.buttons_only = kind == "buttons"
+				var in_hand: bool = kind.ends_with("pad in hand")
+				UiData.set_feature("pad_help", in_hand)
 				for c in [["xbox", "arena", Vector2(1280, 720)], ["xbox", "arena", Vector2(1920, 1080)], ["kbd", "kb-solo", Vector2(1280, 720)], ["kbd", "kb-shared-p1", Vector2(1280, 720)]]:
 					UiButtons.window_h = c[2].y
 					var lay := UiLayout.new()
 					lay.compute(c[2], false)
-					var pl: Dictionary = UiHowto.plan(c[2], lay.s, 1.0, false, 0, c[0], 0, c[1], "neutral", {"first_run": kind == "first run"})
+					var extra := {"first_run": kind.begins_with("first run")}
+					if in_hand:
+						extra.merge({"hand": "pad", "hand_family": "xbox", "swap_word": UiData.t("prompt.menu_kb" if c[0] != "kbd" else "prompt.menu_pad")})
+					var pl: Dictionary = UiHowto.plan(c[2], lay.s, 1.0, false, 0, c[0], 0, c[1], "neutral", extra)
 					seen += int(pl["pages"])
 					for id in pl["unfit"]:
 						var line: String = "%s %s %dx%d %s %s%s" % [mode if mode != "" else "one on one", c[1], int(c[2].x), int(c[2].y), kind, id, ", every press on" if every else ""]
@@ -3106,12 +3111,38 @@ func _pad_help_rules() -> void:
 	var on_keys: Dictionary = lines.call("kbd")
 	_ok(not str(on_pad["text"]).contains("F1") and str(on_keys["text"]).contains("F1") and str(on_pad["text"]).contains("from the pause menu"), "pad help: the controller's card does not send you to F1")
 	_ok(int(on_pad["launch"]) == 1 and int(on_keys["launch"]) == 0, "pad help: the launch line shows its button on the controller's card (%d, %d)" % [on_pad["launch"], on_keys["launch"]])
+
+	# The menus' footers: a button's letter only on a pad we recognize as Xbox-layout (RL-555), whatever pad was pressed last.
+	hud.hide_howto()
+	hud.pc_last = Callable()
+	var marks := func() -> Array:
+		return ["accept", "back"].map(func(id): return UiRail.hint_specs("pad", id, "neutral")[0])
+	UiData.set_feature("pad_letters", true)
+	pad.call(JOY_BUTTON_DPAD_DOWN, 1)
+	var ps_marks: Array = marks.call()
+	pad.call(JOY_BUTTON_DPAD_DOWN, 0)
+	var xbox_marks: Array = marks.call()
+	_ok(not (ps_marks[0] as Dictionary).has("letter") and not (ps_marks[1] as Dictionary).has("letter") and str((xbox_marks[0] as Dictionary).get("label", "")) == "A" and str((xbox_marks[1] as Dictionary).get("label", "")) == "B", "menu footers: A and B only on a recognized pad, the diamond on another (%s, %s)" % [ps_marks[0].get("label", ""), xbox_marks[0].get("label", "")])
+
+	# A teaching line that names an attack draws the pad's button for it, on a pad with letters and one without.
+	var bare: PackedStringArray = []
+	for family in ["xbox", "ps"]:
+		for preset in ["arena", "simple-pad"]:
+			var m: UiFighterModel = hud.hub.model(0)
+			m.device = family
+			for acts in [["light", "heavy"], ["signature"], ["signature", "strike"], ["mode", "strike"], ["dodge", "guard"], ["strike"], ["light", "heavy", "signature"]]:
+				var drawn: Array = UiHints.row_specs(m, acts, preset, "neutral")
+				if drawn.is_empty():
+					bare.append("%s %s %s" % [family, preset, "+".join(PackedStringArray(acts))])
+	_ok(bare.is_empty(), "pad teaching: every teaching line's buttons are drawn beside it (%s)" % str(bare))
 	hud.lan_link = null
 	hud.queue_free()
 	await process_frame
 	UiPrefs.set_value("pad_family", "")
 	UiPrefs.path = path_was
 	UiData.set_feature("pad_help", held.get("pad_help"))
+	UiData.set_feature("pad_letters", held.get("pad_letters"))
+	UiRail.pad_family = "generic"
 
 
 func _pile_on_teaching_rules() -> void:

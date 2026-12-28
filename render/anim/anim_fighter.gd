@@ -6812,6 +6812,7 @@ func _height(S: SimState, f) -> float:
 # ------------------------------------------------------------------ the aimed finisher's follow-through (docs/animation/finish-hold.md; data/anim/horde.json "finish")
 var _fin_way: String = ""           # the way of the finishing blow in hand, said at its press; "" for any other blow
 var _fin_mark = null                # ... the body it was thrown at
+var _fin_named: String = ""         # ... and the strike the director named for it, when it picks between two (finish.ownLast)
 var _fin_on: String = ""            # the way whose follow-through is held, "" for none
 var _fin_drawn: bool = false       # the last solve drew it: the solve after it is dropped is not skipped
 var _fin_age: int = 0               # live ticks since the contact
@@ -6875,6 +6876,7 @@ func fin_struck(way: String) -> String:
 
 func on_finish_press(way: String) -> void:
 	_fin_way = way
+	_fin_named = _jg_press.trim_prefix("strike.") if way != "" else ""
 	_fin_on = ""   # a new blow is the player acting: the hold is over at once
 	_fin_stop = false
 	_fin_quick = false
@@ -7071,10 +7073,20 @@ func _meet_turn(who) -> float:
 	return deg_to_rad(clampf(a, 0.0, 89.0))
 
 
-## The finisher's own blow for the way it is aimed (data/anim/horde.json finish.strikes): a fist, so the follow-through comes out of the same arm. "" for a fighter with no row.
+## The finisher's row: the named strike's (finish.named) when the director picks between two, else the way's (finish.strikes).
+func _fin_row(f, way: String) -> Array:
+	var C: Dictionary = AnimData.horde.get("finish", {})
+	if _fin_named != "" and bool(DirFinish.cfg().get("ownLast", false)):
+		var own: Array = C.get("named", {}).get(String(f.id), {}).get(_fin_named, [])
+		if own.size() > 1:
+			return own
+	var by: Dictionary = C.get("strikes", {}).get(String(f.id), {})
+	return by.get(way, by.get("across", []))
+
+
+## The finisher's own blow for the way it is aimed: thrown with the near arm, so the follow-through comes out of the same arm. "" for a fighter with no row.
 func _fin_piece(f, way: String) -> String:
-	var by: Dictionary = AnimData.horde.get("finish", {}).get("strikes", {}).get(String(f.id), {})
-	var row: Array = by.get(way, by.get("across", []))
+	var row: Array = _fin_row(f, way)
 	if row.size() < 2:
 		return ""
 	if not AnimData.keysets.has(String(row[0])):
@@ -7089,9 +7101,9 @@ func _finish_still(shv: Vector3) -> void:
 		_fin_q.clear()
 		return
 	if _fin_stop:
-		var row: Array = AnimData.horde.finish.get("strikes", {}).get(String(_fin_self.id), {}).get(_fin_on, [])
+		var row: Array = _fin_row(_fin_self, _fin_on)
 		if _fin_q.is_empty():
-			if row.size() > 2:   # (a straight punch has its own frame for the stop: the arm level at chest height, the hips in behind it)
+			if row.size() > 2 and String(row[2]) != "":   # (a straight punch has its own frame for the stop: the arm level at chest height, the hips in behind it)
 				_set_pose(AnimData.pose(String(row[2])))
 				_fin_curl = curl
 			_fin_q = q.duplicate()
@@ -7269,7 +7281,7 @@ func _juggle_layer(S: SimState, f, h, H: Dictionary, T: float) -> bool:
 		hitting = true
 		want = String(J.hits[_fin_hit][0])
 		if fin_holder != null and fin_holder._fin_self != null:
-			var hrow: Array = AnimData.horde.get("finish", {}).get("strikes", {}).get(String(fin_holder._fin_self.id), {}).get(fin_holder._fin_on, [])
+			var hrow: Array = fin_holder._fin_row(fin_holder._fin_self, fin_holder._fin_on)
 			if hrow.size() > 3:   # (the striker's row names this body's frame: folded round a straight punch, or driven head down under an overhand)
 				want = String(hrow[3])
 			_jg.carry = int(J.slam_ticks) if hrow.size() > 3 and (fin_holder._fin_on == "downAway" or fin_holder._fin_on == "spike") else 0   # (driven down: the body keeps that shape into its flight, as long as a slammed one does)
