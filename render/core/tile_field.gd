@@ -94,7 +94,8 @@ static var rebake_whole: bool = false   # tests only: a re-bake reads every node
 static var reach_scale: float = 1.0     # tests only: a mark's reach taken this much of its own (rebake_reach_check's control)
 static var steady_slice: int = RenderLook.TILE_FILL_STEADY_US   # its slice on the work clock; a tool sets play's least (TILE_FILL_US) to stand for a slow machine
 static var steady_room: bool = true   # ... and whether it has the frame room for the urgent budget (a slow machine hasn't)
-var frame_room: bool = true          # the frame is under its target: the fill may take its urgent budget
+var frame_room: bool = true          # the frames come on time: the fill may take its urgent budget
+var near_us: int = RenderLook.TILE_FILL_US * RenderLook.TILE_URGENT_X   # ... and how much that is (RenderTileGround._share)
 var _off_stale_at: int = -1000000
 var _off_axis_was := Vector3.ZERO    # the line's axis a frame ago: once it rests, a table read while it turned is read again
 var _off_open: bool = true           # a column in reach may wait to be read (keep_off)
@@ -764,7 +765,7 @@ func fill(budget_us: int) -> void:
 			break
 	if _frame < _urgent_until:
 		if frame_room:
-			budget_us = maxi(budget_us, RenderLook.TILE_FILL_US * RenderLook.TILE_URGENT_X)
+			budget_us = maxi(budget_us, near_us)
 	elif _frame < _ask_until and not _ask_list.is_empty():
 		budget_us = maxi(budget_us, RenderLook.TILE_ASK_US)
 	given_us = budget_us

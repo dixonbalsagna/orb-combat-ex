@@ -109,6 +109,9 @@ var _line_turn: bool = false            # the line the texture holds was a turni
 var line_reads: int = 0                # the times it was read (the checks)
 var _fill_at: int = 0
 var _fill_dt: float = float(RenderLook.TILE_FILL_TARGET_US)
+static var on_time: bool = true         # tests only: false is what it was until 2026-12-27, room only under the target (fill_share_check --as-before)
+var screen_us: float = 0.0              # the screen's own frame, 0 where it doesn't say
+var _late_for: int = 0                  # frames the fill still keeps to its least after one that came late
 var _walk_x: float = 1.0e18
 var _walk_hd := Vector3.ZERO
 var _walk_v: int = -1
@@ -177,6 +180,8 @@ var _tan: float = 0.5
 func _init(p: PaneWorld, f: RenderTileField) -> void:
 	pane = p
 	field = f
+	var hz: float = DisplayServer.screen_get_refresh_rate()
+	screen_us = 1.0e6 / hz if hz >= 24.0 else 0.0
 
 
 ## data/render/sight-line.json, read once (empty when missing): the sight line's switches (swingLine).
@@ -439,10 +444,31 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 ## The fill's slice: its least, and a share of the room this machine has under the frame's target, by the frame time smoothed over a few frames.
 func _fill_slice() -> int:
 	var now: int = Time.get_ticks_usec()
-	if _fill_at > 0:
-		_fill_dt = lerpf(_fill_dt, float(now - _fill_at), 0.1)
+	var dt: int = now - _fill_at if _fill_at > 0 else -1
 	_fill_at = now
-	field.frame_room = RenderTileField.steady_room if RenderTileField.steady_fill else _fill_dt < float(RenderLook.TILE_FILL_TARGET_US)
+	return _share(dt)
+
+
+## The slice of a frame that came dt millionths of a second after the last (-1: the first), and what ground wanted near the camera gets (RenderTileField.near_us). With the screen's sync on, a frame
+## that's on time is never shorter than the screen's own, 16,667 at 60 Hz: asked to be under that, it had room or not by the clock's jitter, and at 59.94 Hz never.
+func _share(dt: int) -> int:
+	if dt >= 0:
+		_fill_dt = lerpf(_fill_dt, float(dt), 0.1)
+	var target: float = float(RenderLook.TILE_FILL_TARGET_US)
+	field.near_us = RenderLook.TILE_FILL_US * RenderLook.TILE_URGENT_X
+	if RenderTileField.steady_fill:
+		field.frame_room = RenderTileField.steady_room
+	elif not on_time:
+		field.frame_room = _fill_dt < target
+	else:
+		var due: float = maxf(target, screen_us)
+		if float(dt) > due * RenderLook.TILE_LATE or _fill_dt > due * (1.0 + RenderLook.TILE_ON_TIME):
+			_late_for = RenderLook.TILE_LATE_HOLD
+		elif _late_for > 0:
+			_late_for -= 1
+		field.frame_room = _late_for == 0
+		if _fill_dt >= target * (1.0 - RenderLook.TILE_ROOM_SURE):
+			field.near_us = RenderLook.TILE_NEAR_US
 	if RenderTileField.steady_fill:   # a capture: its slow frames are its own, not the machine's room; its slice is play's at an ordinary frame, on the work clock
 		return RenderTileField.steady_slice
 	return clampi(RenderLook.TILE_FILL_US + int(RenderLook.TILE_FILL_ROOM * (float(RenderLook.TILE_FILL_TARGET_US) - _fill_dt)), RenderLook.TILE_FILL_US, RenderLook.TILE_FILL_MAX_US)
