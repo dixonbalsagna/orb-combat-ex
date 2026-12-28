@@ -1,0 +1,47 @@
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index 3169e9d..7bbc055 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -1611,23 +1611,30 @@ func _breakRow() -> void:
+ 	var S0 := _scene(0.0, 3.0)
+ 	var soil: float = _soilX(S0)
+ 	var v: Array = []
++	var at: Array = []   # dry places round the planet with nothing built on them: what the planner likes hangs on where each send would come down, so no one place does on every planet
++	for q in range(240):
++		var x: float = SimWrap.wrap(soil + float(q) * 12347.0)
++		if at.size() < 24 and not WorldTerrain.seaAt(S0, x) and WorldWater.surfaceAt(S0, x) < WorldTerrain.groundY(S0, x) and not S0.buildings.any(func(b): return absf(SimWrap.sdx(x, b.x)) < 0.5 * (b.w + b.d) + 2.0 * BH and absf(b.z) < 0.5 * (b.w + b.d) + BH):
++			at.append(x)
+ 	for on_ in [1, 0]:
+ 		DirFinish.force = on_
+ 		var best: float = 0.0
+ 		var seen: int = 0
+ 		var chose: Dictionary = {}
+ 		for sd in range(24):
+-			var S := _scene(soil, 0.3, 1.0, 4.0, false, 40 + sd)
++			var S := _scene(float(at[sd % at.size()]), 0.3, 1.0, 4.0, false, 40 + sd)
+ 			var A = S.fighters[0]
+ 			var k: int = _body(S)
+ 			var M = S.fighters[k]
+ 			M.hd.phase = 5
+ 			M.state = "free"
+ 			S.horde.felled = sd
+-			S.dirS.lastLaunch = "SMASH ACROSS"   # (the planner's repeat penalty, so it looks further than its favourite)
+-			S.dirS.lastLaunch2 = "SMASH ACROSS"
++			S.dirS.lastLaunch = ["SMASH ACROSS", "DRIVE DOWN"][sd % 2]   # (the planner's repeat penalty, so it looks further than its favourites)
++			S.dirS.lastLaunch2 = ["DRIVE DOWN", "SMASH ACROSS"][sd % 2]
+ 			for b in S.buildings:
+ 				b.alive = false   # (none for the planner to aim at, on any planet: it looks 11,900 units round for one, and there may be no spot that clear. The next scene has them back)
++			for t in S.trees:
++				t.alive = false   # (and no TREE LINE, which it takes wherever trees stand)
+ 			DirHorde._break(S, A, M, 3, 0, 3)
+ 			for e in _drain(S):
+ 				if e.type == "launch_plan":
+@@ -1636,7 +1643,7 @@ func _breakRow() -> void:
+ 					seen += 1
+ 					best = maxf(best, SimDetMath.hypot(M.vx, M.vy))
+ 		v.append([seen, best])
+-		print("      breaks at tier 4, level 3, by the planner's choice: %s" % str(chose))
++		print("      breaks at tier 4, level 3, by the planner's choice, at %d places: %s" % [at.size(), str(chose)])
+ 	DirFinish.force = 1
+ 	_ok(int(v[0][0]) > 0 and float(v[0][1]) <= float(DirFinish.cfg().fullMaxUp) * 1.5 and float(v[1][1]) > float(v[0][1]), "a level 3 break at tier 4 that goes UPPERCUT: %d of 24, at most %.0f a second (with the switch off %d, %.0f)" % [int(v[0][0]), float(v[0][1]), int(v[1][0]), float(v[1][1])])
+ 

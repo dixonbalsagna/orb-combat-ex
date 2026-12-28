@@ -1,0 +1,62 @@
+diff --git a/sim/director/finish.gd b/sim/director/finish.gd
+index 3185aa4..e9e04f5 100644
+--- a/sim/director/finish.gd
++++ b/sim/director/finish.gd
+@@ -51,6 +51,7 @@ const LEVEL: int = 361       # ... a level stick's number: a quarter of a degree
+ const F_TURN: int = 152      # line.slide: on the keeper (DirHorde._keeper), a tip waiting for a slide to stop: its seat plus 1, + 8 x (its building plus 1); 0 none
+ const F_TURNT: int = 153     # ... the tick it was asked on, plus 1
+ 
++const INTO_DEG: float = 20.0      # a throw into something is a rising one, or one from above, past this many degrees off level (_intoWay)
+ const STEP_DEG: float = 2.0       # the across line is looked for in steps of this many degrees
+ const SLIDE_TRIES: int = 6       # line.slide: how many times the speed is worked out again for where the body then touches
+ const MARCH_TICKS: int = 90       # ... each at most this many ticks of flight
+@@ -312,10 +313,13 @@ static func ownLast(S: SimState) -> bool:
+ 	return on(S) and bool(cfg().get("ownLast", false))
+ 
+ 
+-## The pool for the finish just pressed (its way settled, press): up; across, for a low body, a building, and up and away after a blow that sent the body
+-## up (no rising strike after a rising one); down, and the spike; past.
+-static func lastPool(A, M) -> int:
+-	match DirHorde._tg(A, F_PLAN) & 7:
++## The pool for the finish just pressed (its way settled, press): up; across, for a low body, and up and away after a blow that sent the body up (no rising
++## strike after a rising one); down, and the spike; past. A throw into something takes its line's own way (_intoWay), so one down into a house isn't a level blow.
++static func lastPool(S: SimState, A, M) -> int:
++	var way: int = DirHorde._tg(A, F_PLAN) & 7
++	if way == INTO:
++		way = _intoWay(S, A, M)
++	match way:
+ 		UP:
+ 			return 7
+ 		UP_AWAY:
+@@ -327,6 +331,18 @@ static func lastPool(A, M) -> int:
+ 	return 9
+ 
+ 
++## The way a finish planned into something goes, by its planned line: over INTO_DEG up, over INTO_DEG down, or across. Animation picks its hit frame by the same line
++## and the same angle (AnimFighter._fin_angle_way), so the strike and the frame agree. Read only.
++static func _intoWay(S: SimState, A, M) -> int:
++	var p: Dictionary = _plan(S, A, M, INTO, false, DirHorde._tg(A, F_B), row(int(A.hd.w), DirHorde._tg(A, DirHorde.T_KDIR), -1), S.tick, _hx(A, M))
++	if int(p.way) != INTO:
++		return ACROSS
++	var a: float = INTO_DEG * SimMathx.PI / 180.0
++	var y: float = float(p.plan.uy) * SimDetMath.cos(a)
++	var x: float = absf(float(p.plan.ux)) * SimDetMath.sin(a)
++	return UP_AWAY if y > x else (DOWN_AWAY if y < -x else ACROSS)
++
++
+ ## The strike drawn from `pool` for seat A, or "" when the fighter has no such pool.
+ static func lastStrike(S: SimState, A, pool: String) -> String:
+ 	var list = DirRecipe.rec().get("pools", {}).get(DirRecipe.poolKey(A), {}).get(pool)
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 837d4b3..f4824a5 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -1118,7 +1118,7 @@ static func _pressJug(S: SimState, A, M, w: int) -> bool:
+ 		_ts(M, T_JC, 0)   # this seat's old claim (its slam's blow was spoiled, and a kept press is thrown now): this press doesn't slam, so it goes
+ 	var id: String = ""
+ 	if slam and DirFinish.ownLast(S):   # section 2a: never the strike of this player's own last finish
+-		var lc: int = DirFinish.lastPool(A, M)
++		var lc: int = DirFinish.lastPool(S, A, M)
+ 		id = DirFinish.lastStrike(S, A, PIECE_POOLS[lc])
+ 		if id != "":
+ 			code = lc
