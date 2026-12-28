@@ -191,7 +191,7 @@ static func turningFight(setup: Dictionary, seeds: Array, ticks: int = 1500, deg
 ## The places tried, from `from` outward: right and left by turns, once round the planet.
 static func _round(from: float, hop: float = HOP) -> Array:
 	var a: Array = [SimWrap.wrap(from)]
-	for i in range(1, int(SimWrap.HALF / hop) + 1):
+	for i in range(1, int(SimConst.HALF / hop) + 1):
 		a.append(SimWrap.wrap(from + hop * float(i)))
 		a.append(SimWrap.wrap(from - hop * float(i)))
 	return a
