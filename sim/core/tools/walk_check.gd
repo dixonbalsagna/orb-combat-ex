@@ -50,7 +50,7 @@ func _init() -> void:
 		_craters()
 		_stacked()
 		_lake()
-	print("walk_check: %d check(s) failed" % bad)
+	print("WALK CHECK: %d check(s) failed" % bad)
 	quit(1 if bad > 0 else 0)
 
 
