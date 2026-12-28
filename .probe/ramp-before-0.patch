@@ -1,0 +1,3679 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index ec7237ddf..1a037c1f4 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -39,6 +39,8 @@
+     "_throwOpen": "off; throw-open (docs/camera/pending/throw-open): the stick's throw along the ground opens the split at its release, during the hit's freeze, so the thrown body stays in its view; from tier 2, against a computer the thrown side has the large share, and he settles further from the line and higher while he slides, so his trench and the ground are in his pane. The early opening is for tiers 3 and 4",
+     "heightTilt": false,
+     "_heightTilt": "off on main; the height tilt (docs/camera/height-tilt-plan.md): flying up, the one view tips down just enough to hold the horizon at 0.80 of the height, at most 22.5 degrees (Orb's picks, playtest of 2026-12-19), eased; Orb's dev-key dials set the horizon (Ctrl+F5) and the cap (Ctrl+F4)",
++    "nearGround": false,
++    "_nearGround": "off; near-ground (docs/camera/near-ground-view.md): where the land between the camera and the fighters rises, the camera rises and tips down before it gets there, so the view is never from under the land; it stays up over hills and comes down slowly. Each half of a split on its own. Flat open country and the view from high up are as they were; a low shot is taken only where the camera still stands clear",
+     "partnerInset": false,
+     "_partnerInset": "off on main; the partner inset (Game Design's rulings-2026-12-20 §8; docs/camera/partner-inset-plan.md): online and on LAN, your partner's big moments in the strip, the camera's scoring, holding back, hold and shot",
+     "layoutCalmNormal": false, "partnerView": false, "_partnerView": "off on main; the partner's picture (render/camera/partner_view.gd; GD rulings-2026-12-19 9.7): a small inset of your partner's view on your half of the split, on a tap of Up",
+diff --git a/data/render/sight-line.json b/data/render/sight-line.json
+index 00b0ac582..acb50700c 100644
+--- a/data/render/sight-line.json
++++ b/data/render/sight-line.json
+@@ -1,5 +1,17 @@
+ {
+   "schema": "render.sight-line/1",
+-  "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline.",
+-  "swingLine": false
++  "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline. endsOnWater (docs/rendering/pending/line-water): over a lake or a river the line ends on the water's top, as it does over the sea; off, it ends on the bed, and the water and the near bank in front of the fighters are drawn lower than they are, by up to the lake's depth. Page words: linewater, nolinewater.",
++  "swingLine": false,
++  "endsOnWater": false,
++  "ramp": {
++    "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's nearGround (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. reach: how far in front of the line it runs at that slope, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. dig: from the bottom of a dug place the ground in front opens at no more than this slope, so the view reaches its floor; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. Page words: nearramp, nonearramp.",
++    "on": false,
++    "slope": 0.22,
++    "reach": 3000,
++    "beyond": 1.0,
++    "side": 0.43,
++    "dig": 0.13,
++    "digBack": 0.5,
++    "letGo": 1.0
++  }
+ }
+diff --git a/render/camera/cam_places.gd b/render/camera/cam_places.gd
+index f8a83299a..e74aecad6 100644
+--- a/render/camera/cam_places.gd
++++ b/render/camera/cam_places.gd
+@@ -12,6 +12,8 @@ static var frame_source: Callable = Callable()
+ static var swing_source: Callable = Callable()
+ static var biome_source: Callable = Callable()
+ static var land_source: Callable = Callable()
++static var land_top_source: Callable = Callable()   # near-ground's land: (S, frame, x, z) -> height
++static var tiles_source: Callable = Callable()      # ... from the tiles as drawn: (planet direction) -> height, NAN for none (SplitView sets it)
+ 
+ const _DATA: String = "res://data/camera/swing.json"
+ static var _d = null
+@@ -131,6 +133,20 @@ static func turned(f: PackedFloat64Array, a: float) -> PackedFloat64Array:
+ 	return PackedFloat64Array([f[0], f[1], f[2], c * f[3] + s * sv.x, c * f[4] + s * sv.y, c * f[5] + s * sv.z, f[6]])
+ 
+ 
++## The frame s seconds on, in a turn with to_go radians left at rate a second, round a point that moves along the line at v (the fighter it's under; 0: a spot).
++static func ahead(f: PackedFloat64Array, to_go: float, rate: float, v: float, s: float) -> PackedFloat64Array:
++	var n: int = maxi(1, ceili(s / 0.25))
++	var dt: float = s / float(n)
++	for _k in range(n):
++		var x: float = SimWrap.wrap(f[6] + v * dt)
++		var q: PackedFloat64Array = on_line(f, x)
++		q.append(x)
++		var a: float = signf(to_go) * minf(rate * dt, absf(to_go))
++		to_go -= a
++		f = turned(q, a)
++	return f
++
++
+ ## How far the line turned from frame a to frame b, signed as `turned` turns: the angle between the two great circles' axes.
+ static func turn_between(a: PackedFloat64Array, b: PackedFloat64Array) -> float:
+ 	var na: Vector3 = side(a)
+@@ -146,7 +162,7 @@ static func swing_of(S: SimState) -> Dictionary:
+ 	var sw = S.get("swing")
+ 	if sw == null or not bool(sw.active):
+ 		return {}
+-	return {"cause": String(sw.cause), "toGo": deg_to_rad(float(sw.left))}
++	return {"cause": String(sw.cause), "toGo": deg_to_rad(float(sw.left)), "rate": deg_to_rad(float(sw.rate))}
+ 
+ 
+ ## Tall land round x within r (Game Design's fixed test, height only): the bake's heights on two rings of points, on the view's own line.
+@@ -164,3 +180,22 @@ static func land_tall(S: SimState, x: float, r: float, tall: float) -> bool:
+ 			if F.heightOf(S.frame.seed, S.frame.gen, 0, F.ox, F.oy, F.oz) - base > tall:
+ 				return true
+ 	return false
++
++
++## The land or the water over it at x along the line and z toward the camera, on frame f: the tiles' as drawn, else the bake's (coarse, and the sea its only water).
++static func land_top(S: SimState, f: PackedFloat64Array, x: float, z: float) -> float:
++	if land_top_source.is_valid():
++		return land_top_source.call(S, f, x, z)
++	var q: PackedFloat64Array = on_line(f, x)
++	var sv: Vector3 = side(f)
++	var c: float = cos(z / radius())
++	var s: float = sin(z / radius())
++	var d := Vector3(q[0] * c + sv.x * s, q[1] * c + sv.y * s, q[2] * c + sv.z * s)
++	if tiles_source.is_valid():
++		var h: float = tiles_source.call(d)
++		if not is_nan(h):
++			return h
++	var F = _field()
++	if F == null or S.get("frame") == null:
++		return WorldTerrain.groundY(S, x)
++	return maxf(F.heightOf(S.frame.seed, S.frame.gen, 0, d.x, d.y, d.z), 0.0)
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index c6acb487f..ec7c58cdc 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -788,6 +788,26 @@ const HT_RATE: float = 4.0            # it tips down at most this fast, degrees
+ const HT_RATE_BACK: float = 12.0      # ... and comes back up at most this fast
+ const HT_ACC: float = 10.0            # ... gathering and losing speed at most this, degrees a second squared, tipping down (no start with a jolt) ...
+ const HT_ACC_BACK: float = 24.0       # ... and coming back
++# Near ground (docs/camera/near-ground-view.md): the lens stands clear over the land between it and the fighters, so the view is never from under it. Where near
++# land rises, the camera tips down by what that asks, which raises the lens; the fighters keep their place and size. Each half of a split on its own.
++const NG_CLEAR: Vector2 = Vector2(1.25, 2.0)   # the lens over near land, body heights: over land no higher than the fighters' own, and over land a body height higher or more
++const NG_PRESSED: float = 0.25        # ... and so high that no more than this of it is pressed under the sight line, body heights ...
++const NG_FORE_DROP: float = 0.03      # ... (RenderLook.FORE_DROP: how far under the sight line near land is held, of its depth)
++const NG_ROWS: Array = [0.2, 0.4, 0.6, 0.8, 1.0]   # where it reads the land, shares of the way from the fighters to the lens; pressed land counts from the second
++const NG_READS: int = 6               # ... this many places a tick, over the view and NG_LEAD seconds of the flight ahead
++const NG_LEAD: float = 2.0
++const NG_TURN: float = 0.5236         # ... while the world turns as many again, on the line where it will be within that time, at this pace at least (30 degrees a second: the turn gathers speed)
++const NG_SLOT: float = 0.25           # ... the highest of each row kept in slots this long, NG_SLOTS of them, s
++const NG_SLOTS: int = 5
++const NG_CAP: float = 12.0            # the most it tips, degrees: land higher than that clears is pressed, as before
++const NG_ROOM: float = 0.75           # ... a little more than asked as it rises, so the next hill, a little higher, doesn't move it again
++const NG_HOLD: float = 1.5            # ... it stays up this long after the last land that asked for it, s: no nodding over hills
++const NG_UP: float = 6.0              # ... and rises at most this fast, degrees a second,
++const NG_DOWN: float = 2.5            # ... comes down at most this fast,
++const NG_ACC: float = 12.0            # ... gathering and losing speed at most this, degrees a second squared
++const NG_SOFT: float = 0.5            # ... meeting another tilt over this, degrees
++const NG_LOW: float = -12.0           # nothing asked
++const NG_LOOK: float = 7.0            # a low shot only where the fighters' ground is still looked down at by this, degrees, and NG_CLEAR.y holds under it
+ const POC_PITCH_EASE: bool = true     # ... whether the picture eases to an angled shot's height as the shot begins, with one player as with two. Off (until 2026-12-13): it took the jump to it as the player's own pace and went there in a few ticks
+ const POC_WIND_MOVE: bool = false     # ... whether a wind-up begun outside the picture moves it (until 2026-12-12 it did). Off: a pack blow needs its thrower within 1.5 body heights of the player (4 for a speedster), so it brings itself into the picture before the blow, and the move only jolted it (docs/camera/pile-on-camera.md)
+ const POC_FOCUS_DWELL: float = 0.5    # ... with no target held, another pick takes over the focus when it has been the pick this long, s
+diff --git a/render/camera/split_frame.gd b/render/camera/split_frame.gd
+index 0e57daee3..355336b11 100644
+--- a/render/camera/split_frame.gd
++++ b/render/camera/split_frame.gd
+@@ -35,6 +35,7 @@ var flash: float = 0.0               # seconds left of the divider's slam flash
+ var shake: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # each pane's shake amount, px, before the cap and the player's scale
+ var fade: float = 0.0                # 0..1: a safety cut's brightness dip, fading in (the compositor darkens by CUT_DIM x this)
+ var pitch: float = 0.0               # the cameras' pitch in degrees (0: straight on); Rendering's CameraRig takes it
++var tip: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # ... and how much more each half's own camera is tipped down (near land in front of it; a planet-scale launch's half, high up); pitch_of has the sum
+ var focus_z: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # per pane: the depth the zoom is defined at, the pivot of the camera's orbit (units, positive toward the camera). 0 with depth off or the dolly off: the fighter plane
+ var scroll: Array = [0.0, 0.0]          # per pane: how fast the scenery crosses it, in px a tick at 1024 wide (eased; in one view both are the shared camera's). Rendering fades the windows' and facades' contrast with it
+ var incoming: Array = [{}, {}]       # per fighter: the other fighter coming at him: {active, aimed, eta, dist_u, dist_bh, closing, side, shown, lost (he is in neither pane: active whether or not he is closing), screen_dir} (the HUD's edge marker reads it)
+@@ -87,6 +88,7 @@ func duplicate() -> SplitFrame:
+ 	f.slam = slam
+ 	f.many_off = many_off.duplicate(true)
+ 	f.pitch = pitch
++	f.tip = tip.duplicate()
+ 	f.cutaway = cutaway.duplicate(true)
+ 	f.clear = clear.duplicate(true)
+ 	f.fade = fade
+@@ -123,19 +125,24 @@ func weight1(p: Vector2) -> float:
+ 	return smoothstep(-feather, feather, s)
+ 
+ 
++## How far pane i's camera is tipped down, degrees.
++func pitch_of(i: int) -> float:
++	return pitch + tip[i]
++
++
+ ## The screen point of a world point as pane i draws it: the reference camera's mapping (docs/rendering/README.md).
+ ## wz is the fighter's depth (Fighter.z, positive toward the camera): a deep fighter draws at s = d / (d + w) of the way
+ ## out from the camera's axis (docs/camera/depth-and-chains.md section 2), d being the camera's distance to the plane.
+ func screen_pos(i: int, wx: float, wy: float, wz: float = 0.0) -> Vector2:
+ 	wz -= focus_z[i]   # the pane's camera stands at the focus plane's depth (the dolly): a point is placed by its depth from it
+-	if pitch == 0.0 and wz == 0.0 and globe == 0.0:
++	if pitch_of(i) == 0.0 and wz == 0.0 and globe == 0.0:
+ 		return Vector2(SimWrap.sdx(cam_x[i], wx) * cam_z[i] + vw * 0.5, vh * CamParams.PLANE_Y - (wy - cam_y[i]) * cam_z[i])
+-	return project(cam_x[i], cam_y[i], cam_z[i], pitch, vw, vh, wx, wy, wz, globe, focus_z[i])
++	return project(cam_x[i], cam_y[i], cam_z[i], pitch_of(i), vw, vh, wx, wy, wz, globe, focus_z[i])
+ 
+ 
+ ## The same point as it is drawn on a planet of radius r, whatever this frame's own sum is (the checks read every camera with it).
+ func drawn_pos(i: int, wx: float, wy: float, wz: float, r: float) -> Vector2:
+-	return project(cam_x[i], cam_y[i], cam_z[i], pitch, vw, vh, wx, wy, wz - focus_z[i], r, focus_z[i])
++	return project(cam_x[i], cam_y[i], cam_z[i], pitch_of(i), vw, vh, wx, wy, wz - focus_z[i], r, focus_z[i])
+ 
+ 
+ ## The pinhole projection of CameraRig (render/camera/camera_rig.gd): the camera orbits the fighter-plane point at the
+@@ -318,6 +325,8 @@ static func lerp_frames(a: SplitFrame, b: SplitFrame, t: float) -> SplitFrame:
+ 	f.swing = lerpf(a.swing, b.swing, t) if a.swing >= 0.0 and b.swing >= 0.0 else b.swing
+ 	f.flash = lerpf(a.flash, b.flash, t)
+ 	f.pitch = lerpf(a.pitch, b.pitch, t)
++	for i in range(2):
++		f.tip[i] = lerpf(a.tip[i], b.tip[i], t)
+ 	f.held_u = lerpf(a.held_u, b.held_u, t)
+ 	if a.place.size() == 7 and b.place.size() == 7:
+ 		f.place = _lerp_place(a.place, b.place, t)
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 6c0eae251..6e63d87f1 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -98,6 +98,18 @@ var _impact_evt: Array = [false, false]
+ var _last_pitch: float = 0.0
+ var _pitch_now: float = 0.0              # the pitch in use: the player's plus a shot's (the transformation's low break)
+ var _shot_pitch: float = 0.0
++var near_ground: bool = CamPlaces.piece("nearGround")   # near-ground (CamParams.NG_*; data/camera/swing.json pieces, off on main)
++var _ng: PackedFloat64Array = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])        # each half's least tilt for the near land in front of it, degrees (NG_LOW: none asked)
++var _ng_v: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
++var _ng_goal: PackedFloat64Array = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])   # ... where it is going
++var _ng_t: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])                                # ... and how long less has been asked for
++var _ng_top: PackedFloat64Array = PackedFloat64Array()   # the highest land read, a half, a row and a slot of time
++var _ng_line: PackedFloat64Array = PackedFloat64Array([NAN, NAN])                             # the fighters' own ground, eased
++var _ng_x: PackedFloat64Array = PackedFloat64Array([NAN, NAN])                                # each camera's place last tick, and its pace, units a second
++var _ng_pace: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])
++var _ng_k: int = 0
++var _ng_slot: int = -1
++var _ng_tip: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # what each half tips beyond _pitch_now, as drawn
+ var _pitch_shot: float = 0.0             # the pitch in use less the height tilt's: a shot's (and the player's), what makes "the height is the shot's"
+ var height_tilt: bool = CamPlaces.piece("heightTilt")   # the height tilt (CamParams.HT_*; data/camera/swing.json pieces, off on main)
+ var ht_horizon: float = CamParams.HT_HORIZON   # ... Orb's dials (render/core/dev_dials.gd): where the horizon is held ...
+@@ -1041,6 +1053,17 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_mode_reasons.clear()
+ 	_solo_decisions.clear()
+ 	time = 0.0
++	_ng = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])
++	_ng_v = PackedFloat64Array([0.0, 0.0])
++	_ng_goal = PackedFloat64Array([CamParams.NG_LOW, CamParams.NG_LOW])
++	_ng_t = PackedFloat64Array([0.0, 0.0])
++	_ng_top = PackedFloat64Array()
++	_ng_line = PackedFloat64Array([NAN, NAN])
++	_ng_x = PackedFloat64Array([NAN, NAN])
++	_ng_pace = PackedFloat64Array([0.0, 0.0])
++	_ng_k = 0
++	_ng_slot = -1
++	_ng_tip = PackedFloat64Array([0.0, 0.0])
+ 	_prev_state = [A.state, B.state]
+ 	r_now = _metric(S)
+ 	# A match's opening (S.T, the fight's clock, still through the intro) starts in one view when the one view holds the pair above the floor: where the start
+@@ -1155,6 +1178,7 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
+ 			else:
+ 				_pitch_now = _last_pitch + clampf(_pitch_now - _last_pitch, -0.9 * CamParams.PITCH_CUT_DEG, 0.9 * CamParams.PITCH_CUT_DEG)   # refused: a tilt, eased
+ 		_last_pitch = _pitch_now
++	_ng_tick(S)
+ 	_update_trigger(S)
+ 	_update_layout()
+ 	_update_pushes()
+@@ -1187,6 +1211,7 @@ func step(S: SimState, p_vw: float, p_vh: float, events: Array = []) -> void:
+ 		pv.cam_y[0] = pv.cam_y[k]
+ 		pv.cam_z[0] = pv.cam_z[k]
+ 		pv.focus_z[0] = pv.focus_z[k]
++		pv.tip[0] = pv.tip[k]
+ 		pv.anchor[0] = pv.anchor[k]
+ 		pv.scroll[0] = pv.scroll[k]
+ 		pv.sep = 0.0
+@@ -3395,7 +3420,7 @@ func _low_pitch(deg: float, anchor_y: float) -> float:
+ 	var off: float = vh * (anchor_y - 0.5)
+ 	var lim: float = ((CamParams.BREAK_CAM_MIN_H - CamParams.CHEST) * z - off) / (CamParams.K_FACTOR * vh)
+ 	var total_min: float = rad_to_deg(asin(clampf(lim, -1.0, 1.0)))
+-	return minf(0.0, maxf(deg, total_min - pitch_deg))
++	return _ng_low(minf(0.0, maxf(deg, total_min - pitch_deg)), solo_slot)
+ 
+ 
+ # ---------------------------------------------------------------------------------------------------- the opening
+@@ -4033,12 +4058,12 @@ func _tw_own_tick(S: SimState) -> void:
+ 
+ 
+ ## Where body f's feet and head are drawn by camera cam (x, y, zoom) at focus depth fzo: on the round planet, as Rendering stands them.
+-func _tw_ends(cam: Vector3, f, fzo: float) -> Array:
++func _tw_ends(cam: Vector3, f, fzo: float, tip: float = 0.0) -> Array:
+ 	var out: Array = []
+ 	# (and across: a thrown body flies head first, laid out flat)
+ 	var half: float = CamParams.TW_LIES if f.state in ["launched", "down"] else CamParams.TW_STANDS
+ 	for at in [Vector2(0.0, 0.0), Vector2(0.0, CamParams.BODY_H), Vector2(-half, CamParams.CHEST), Vector2(half, CamParams.CHEST)]:
+-		out.append(SplitFrame.project(cam.x, cam.y, cam.z, _pitch_now, vw, vh, f.x + at.x, float(f.y) + at.y, float(f.z) - fzo, SimConst.W / TAU, fzo))
++		out.append(SplitFrame.project(cam.x, cam.y, cam.z, _pitch_now + tip, vw, vh, f.x + at.x, float(f.y) + at.y, float(f.z) - fzo, SimConst.W / TAU, fzo))
+ 	return out
+ 
+ 
+@@ -4083,7 +4108,7 @@ func _tw_keep(S: SimState) -> void:
+ 			var y1: float = -1.0e9
+ 			var line: float = 1.0e9
+ 			for f in ([_F[i]] if (two or alone) else [_F[0], _F[1]]):
+-				for q in _tw_ends(c, f, float(_fzo[i])):
++				for q in _tw_ends(c, f, float(_fzo[i]), _ng_tip[i]):
+ 					x0 = minf(x0, q.x)
+ 					x1 = maxf(x1, q.x)
+ 					y0 = minf(y0, q.y)
+@@ -4133,7 +4158,7 @@ func _tw_over(i: int, room: float) -> bool:
+ 	if i == 0:
+ 		o = Vector3(SimWrap.wrap(o.x + float(_tw_was[1].x)), o.y + float(_tw_was[1].y), o.z)   # (the other half's push, last tick's: its own comes after)
+ 	var side: float = 1.0 if i == 0 else -1.0
+-	for q in _tw_ends(o, _F[i], float(_fzo[1 - i])):
++	for q in _tw_ends(o, _F[i], float(_fzo[1 - i]), _ng_tip[1 - i]):
+ 		if q.x < 0.0 or q.x > vw or q.y < 0.0 or q.y > vh or side * (q - _cur.c).dot(_cur.n) < room:
+ 			return false
+ 	return true
+@@ -4507,6 +4532,161 @@ func _ht_tick(S: SimState) -> void:
+ 		_ht_goal = 0.0
+ 
+ 
++## near-ground: the most of near land's asks. Each half of a split reads the land between its lens and its fighter, NG_READS places a tick: the width of its picture
++## and as far ahead as its camera goes in NG_LEAD, in rows from the fighters to under the lens, and while the world turns, as many again on the land the turn
++## brings within that time. The highest of each row is kept a little over a second. What that land asks is a goal that goes up at once and comes down only after
++## NG_HOLD, slowly; the tilt follows it, eased. One picture: one tilt, both halves' the same. The land is read, never written.
++func _ng_tick(S: SimState) -> void:
++	_ng_tip = PackedFloat64Array([0.0, 0.0])
++	if not near_ground or _cur == null:
++		return
++	var f: PackedFloat64Array = CamPlaces.frame_of(S)
++	if f.is_empty():
++		return   # (the strip's ground has nothing beside the line to read)
++	var nr: int = CamParams.NG_ROWS.size()
++	if _ng_top.size() != 2 * nr * CamParams.NG_SLOTS:
++		_ng_top.resize(2 * nr * CamParams.NG_SLOTS)
++		_ng_top.fill(-1.0e9)
++	var slot: int = int(time / CamParams.NG_SLOT) % CamParams.NG_SLOTS
++	if slot != _ng_slot:
++		_ng_slot = slot
++		for k in range(2 * nr):
++			_ng_top[k * CamParams.NG_SLOTS + slot] = -1.0e9
++	var one: bool = sep <= 0.001
++	if one and _ng[0] != _ng[1]:   # the halves have joined: one tilt from here, where the picture stands
++		for a in [_ng, _ng_v, _ng_goal]:
++			a[0] = 0.5 * (a[0] + a[1])
++			a[1] = a[0]
++	var asks: bool = not intro_active and not fold_active and _ov_kind == ""   # (a cut-in's camera is its own, for a moment: what was asked stands)
++	for i in range(1 if one else 2):
++		if asks:
++			_ng_read(S, f, i)
++		var want: float = _ng_want(i, CamParams.NG_CLEAR.x) if not intro_active and not fold_active else CamParams.NG_LOW
++		if want > _ng_goal[i]:
++			_ng_goal[i] = minf(want + (CamParams.NG_ROOM if want > 0.0 else 0.0), CamParams.NG_CAP)
++			_ng_t[i] = 0.0
++		elif want > _ng_goal[i] - 2.0 * CamParams.NG_ROOM:
++			_ng_t[i] = 0.0
++		else:
++			_ng_t[i] += DT
++			if _ng_t[i] > CamParams.NG_HOLD:
++				_ng_goal[i] = maxf(want, _ng_goal[i] - CamParams.NG_DOWN * DT)
++		var err: float = _ng_goal[i] - _ng[i]
++		var go: float = signf(err) * minf(minf(CamParams.NG_UP if err > 0.0 else CamParams.NG_DOWN, sqrt(2.0 * CamParams.NG_ACC * absf(err))), absf(err) / DT)   # (braked in time)
++		_ng_v[i] += clampf(go - _ng_v[i], -CamParams.NG_ACC * DT, CamParams.NG_ACC * DT)
++		_ng[i] += _ng_v[i] * DT
++	if one:
++		for a in [_ng, _ng_v, _ng_goal, _ng_t, _ng_line, _ng_x, _ng_pace]:
++			a[1] = a[0]
++		for k in range(nr * CamParams.NG_SLOTS):
++			_ng_top[nr * CamParams.NG_SLOTS + k] = _ng_top[k]
++	# one tilt for what both halves share, and what each has beyond it, in as the halves open
++	var level: float = _pitch_now
++	_pitch_now = _ng_over(level, 0.5 * (_ng[0] + _ng[1]))
++	if not one:
++		for i in range(2):
++			_ng_tip[i] = (_ng_over(level, _ng[i]) - _pitch_now) * _smootherstep(sep)
++
++
++## The larger of a tilt and near land's, meeting over NG_SOFT.
++func _ng_over(a: float, b: float) -> float:
++	var h: float = maxf(CamParams.NG_SOFT - absf(a - b), 0.0) / CamParams.NG_SOFT
++	return maxf(a, b) + h * h * CamParams.NG_SOFT * 0.25
++
++
++## This tick's places for half i, taken in turn so that each row is covered evenly from the first tick on (steps of the golden ratio).
++func _ng_read(S: SimState, f: PackedFloat64Array, i: int) -> void:
++	var z: float = maxf(float(_cur.cam_z[i]), 0.001)
++	var dist: float = vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++	var cam: float = float(_cur.cam_x[i])
++	if not is_nan(_ng_x[i]):
++		var v: float = SimWrap.sdx(_ng_x[i], cam) / DT
++		if absf(v) < 60000.0:   # (a cut isn't a pace)
++			_ng_pace[i] += (v - _ng_pace[i]) * (1.0 - exp(-DT / 0.15))
++	_ng_x[i] = cam
++	# in a half: round its own fighter, half as wide
++	var h: float = _smootherstep(sep)
++	var mid: float = SimWrap.wrap(cam + SimWrap.sdx(cam, _F[i].x) * h)
++	var ahead: float = _ng_pace[i] * CamParams.NG_LEAD
++	var body: float = float(_F[i].vx) * CamParams.NG_LEAD if h > 0.5 else 0.5 * (float(_F[0].vx) + float(_F[1].vx)) * CamParams.NG_LEAD
++	if absf(body) > absf(ahead):
++		ahead = clampf(body, -20000.0, 20000.0)   # (a dash's first ticks: the camera hasn't its pace yet)
++	var nr: int = CamParams.NG_ROWS.size()
++	# the world turning: the line some way into the turn, another moment each tick, round a point that goes with the fighter it's under (docs/director/turning-point.md)
++	var turn: Dictionary = CamPlaces.swing_of(S)
++	var togo: float = float(turn.get("toGo", 0.0))
++	var then: PackedFloat64Array = f
++	var then_s: float = 0.0
++	if togo != 0.0:
++		then_s = CamParams.NG_LEAD * fposmod(float(_ng_k) * 0.7548776662, 1.0)
++		var v0: float = 0.0
++		for k in range(2):
++			if absf(SimWrap.sdx(f[6], _F[k].x)) < 0.5 * CamParams.BODY_H + absf(float(_F[k].vx)) * DT:
++				v0 = float(_F[k].vx)
++				break
++		then = CamPlaces.ahead(f, togo, maxf(absf(float(turn.get("rate", 0.0))), CamParams.NG_TURN), v0, then_s)
++	for n in range(CamParams.NG_READS * (2 if togo != 0.0 else 1)):
++		_ng_k += 1
++		var row: int = _ng_k % (nr + 1)
++		var t: float = 0.0 if row == nr else float(CamParams.NG_ROWS[row])
++		var half: float = maxf(0.5 * vw / z * lerpf(1.0, 0.5, h) * (1.0 - t), 2.0 * CamParams.BODY_H)
++		var u: float = fposmod(float(_ng_k) * 0.6180339887, 1.0)
++		var x: float
++		if row == nr:   # the fighters' own ground: the middle of the picture, no land ahead
++			x = mid + half * (u - 0.5)
++		else:
++			x = mid + lerpf(minf(-half, -half + ahead), maxf(half, half + ahead), u)
++		var g: PackedFloat64Array = f
++		if n >= CamParams.NG_READS and row < nr:
++			g = then
++			x = mid + ahead / CamParams.NG_LEAD * then_s + half * (2.0 * u - 1.0)
++		var top: float = CamPlaces.land_top(S, g, SimWrap.wrap(x), t * dist)
++		if row == nr:
++			_ng_line[i] = top if is_nan(_ng_line[i]) else _ng_line[i] + (top - _ng_line[i]) * 0.1
++		else:
++			var at: int = (i * nr + row) * CamParams.NG_SLOTS + _ng_slot
++			_ng_top[at] = maxf(_ng_top[at], top - t * t * dist * dist * PI / SimConst.W)   # (the planet's curve takes it down by z^2 / 2R)
++
++
++## The least tilt, degrees, that has half i's lens over the land it has read: `low` body heights over land no higher than the fighters' own, NG_CLEAR.y over land a
++## body height higher, and high enough that at most NG_PRESSED of it is held down. Under 0: the lens could be lower.
++func _ng_want(i: int, low: float) -> float:
++	if _ng_top.is_empty() or is_nan(_ng_line[i]):
++		return CamParams.NG_LOW
++	var z: float = maxf(float(_cur.cam_z[i]), 0.001)
++	var dist: float = vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++	var eye: float = float(_cur.cam_y[i]) + (CamParams.PLANE_Y - 0.5) * vh / z   # the lens with no tilt; tipped by p it is dist x sin(p) higher
++	var own: float = _ng_line[i]
++	var bh: float = CamParams.BODY_H
++	var need: float = -1.0e9
++	var nr: int = CamParams.NG_ROWS.size()
++	for r in range(nr):
++		var top: float = -1.0e9
++		for q in range(CamParams.NG_SLOTS):
++			top = maxf(top, _ng_top[(i * nr + r) * CamParams.NG_SLOTS + q])
++		if top < -1.0e8:
++			continue
++		need = maxf(need, top + bh * lerpf(low, CamParams.NG_CLEAR.y, clampf((top - own) / bh, 0.0, 1.0)))
++		var over: float = top - own - CamParams.NG_PRESSED * bh
++		if r > 0 and over > 0.0:
++			var t: float = CamParams.NG_ROWS[r]
++			need = maxf(need, own + over / t + CamParams.NG_FORE_DROP * dist)
++	if need < -1.0e8:
++		return CamParams.NG_LOW
++	return clampf(rad_to_deg(asin(clampf((need - eye) / dist, -1.0, 1.0))), CamParams.NG_LOW, CamParams.NG_CAP)
++
++
++## near-ground: a low shot's angle (negative, on top of the height tilt), no lower than keeps the lens NG_CLEAR.y over the land and the fighters' ground NG_LOOK under level.
++func _ng_low(deg: float, i: int = 0) -> float:
++	if not near_ground or _cur == null or _ng_top.is_empty() or is_nan(_ng_line[i]):
++		return deg
++	var z: float = maxf(float(_cur.cam_z[i]), 0.001)
++	var dist: float = vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++	var eye: float = float(_cur.cam_y[i]) + (CamParams.PLANE_Y - 0.5) * vh / z
++	var look: float = rad_to_deg(asin(clampf((_ng_line[i] - eye) / dist + tan(deg_to_rad(CamParams.NG_LOOK)), -1.0, 1.0)))
++	return minf(0.0, maxf(deg, maxf(_ng_want(i, CamParams.NG_CLEAR.y), look) - pitch_deg - ht))
++
++
+ ## The height tilt for a level eye e units over the ground at zoom z: the least tilt that holds the horizon at ht_horizon of the height (0 when it is
+ ## already higher), at most ht_cap. A few fixed-point steps: the tilt raises the camera, which lowers the horizon a little.
+ func _ht_want(e: float, z: float) -> float:
+@@ -4609,7 +4789,7 @@ func _cp_tick(S: SimState, i: int) -> bool:
+ 		_cp_zg[i] = want
+ 		_cp_lz[i] = want
+ 		_cp_vz[i] = 0.0
+-		_cp_cam[i] = _cam_at(f.x, f.y + CamParams.CHEST, fz, exp(want), _cp_box(q0, a))
++		_cp_cam[i] = _cam_at(f.x, f.y + CamParams.CHEST, fz, exp(want), _cp_box(q0, a), _ng_tip[i])
+ 		_cp_goal[i] = Vector2(_cp_cam[i].x, _cp_cam[i].y)
+ 		_cp_vel[i] = Vector2.ZERO
+ 		_cp_gv[i] = mv / DT if mv.length() < 400.0 else Vector2.ZERO
+@@ -4634,18 +4814,18 @@ func _cp_tick(S: SimState, i: int) -> bool:
+ 		# while the split opens, the half holds his height in his box with no lag: the opening's blend with the one view is the ease, as with the ordinary
+ 		# halves. (A follower lagging behind a climbing player left the blend on the one view's wide, low picture for the whole opening: Rendering's
+ 		# wander-off clip.) Across, the follower as ever: held there too, a lunge in the opening went straight into the picture (violent starts 0.9 to 3.3 a minute)
+-		var qo: Vector2 = _proj(float(_cp_cam[i].x), float(_cp_cam[i].y), z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, fz)
+-		var co: Vector3 = _cam_at(f.x, f.y + CamParams.CHEST, fz, z, _cp_box(qo, a))
++		var qo: Vector2 = _proj(float(_cp_cam[i].x), float(_cp_cam[i].y), z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, fz)
++		var co: Vector3 = _cam_at(f.x, f.y + CamParams.CHEST, fz, z, _cp_box(qo, a), _ng_tip[i])
+ 		_cp_cam[i] = Vector3(float(_cp_cam[i].x), co.y, float(_cp_cam[i].z))
+ 		_cp_goal[i] = Vector2(Vector2(_cp_goal[i]).x, co.y)
+ 		_cp_vel[i] = Vector2(Vector2(_cp_vel[i]).x, 0.0)
+ 	# the goal: moved only as far as brings him back to his box
+ 	var g: Vector2 = _cp_goal[i]
+-	var q: Vector2 = _proj(g.x, g.y, z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, fz)
++	var q: Vector2 = _proj(g.x, g.y, z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, fz)
+ 	var qb: Vector2 = _cp_box(q, a)
+ 	var gn: Vector2 = g
+ 	if qb != q:
+-		var c: Vector3 = _cam_at(f.x, f.y + CamParams.CHEST, fz, z, qb)
++		var c: Vector3 = _cam_at(f.x, f.y + CamParams.CHEST, fz, z, qb, _ng_tip[i])
+ 		gn = Vector2(c.x, c.y)
+ 	var gv: Vector2 = Vector2(SimWrap.sdx(g.x, gn.x), gn.y - g.y)
+ 	gv = Vector2(clampf(gv.x, minf(mv.x, 0.0), maxf(mv.x, 0.0)), clampf(gv.y, minf(mv.y, 0.0), maxf(mv.y, 0.0))) / DT   # (his own pace; a jump of the aim is the capped approach's)
+@@ -4655,7 +4835,7 @@ func _cp_tick(S: SimState, i: int) -> bool:
+ 	var pos := Vector2(_cp_cam[i].x, _cp_cam[i].y)
+ 	var held: Vector3 = _cp_keep(i, Vector3(pos.x, pos.y, z), float(_fz[i]), CamParams.POC_PANE_GIVE)
+ 	var give: float = CamParams.POC_GIVE if absf(SimWrap.sdx(held.x, pos.x)) + absf(held.y - pos.y) > 0.01 else 1.0
+-	var far: float = (SplitFrame.project(pos.x, pos.y, z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, fz, _globe) - qb).length()
++	var far: float = (SplitFrame.project(pos.x, pos.y, z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, fz, _globe) - qb).length()
+ 	if far > CamParams.POC_PANE_FAR * vw:
+ 		give = maxf(give, CamParams.POC_PANE_HASTE)   # (well outside his box, as after a dash back toward the divider: what he fights is across it until the half has caught up)
+ 	var cap: float = CamParams.POC_ACC * vw / z * give
+@@ -4698,14 +4878,14 @@ func _cp_box(q: Vector2, a: Vector2) -> Vector2:
+ func _cp_at(i: int, z: float, fz: float) -> Vector3:
+ 	var f = _F[i]
+ 	var c: Vector3 = _cp_cam[i]
+-	return _cam_at(f.x, f.y + CamParams.CHEST, fz, z, _proj(c.x, c.y, c.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, fz))
++	return _cam_at(f.x, f.y + CamParams.CHEST, fz, z, _proj(c.x, c.y, c.z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, fz), _ng_tip[i])
+ 
+ 
+ ## calm-panes: how far inside his own side of the divider camera o draws player i, pixels (under 0: on the other side).
+ func _cp_side(i: int, o: Vector3, fz0: float) -> float:
+ 	var f = _F[i]
+ 	var n := Vector2(cos(theta), sin(theta))
+-	var q: Vector2 = _proj(o.x, o.y, o.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - fz0)
++	var q: Vector2 = _proj(o.x, o.y, o.z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - fz0)
+ 	return (1.0 if i == 1 else -1.0) * (q - Vector2(vw * 0.5, vh * 0.5) - n * _share_delta(n)).dot(n)
+ 
+ 
+@@ -4717,8 +4897,8 @@ func _cp_keep(i: int, o: Vector3, fz0: float, pad: float = CamParams.POC_HARD, l
+ 	var side: float = 1.0 if i == 1 else -1.0
+ 	var c := Vector2(vw * 0.5, vh * 0.5) + n * _share_delta(n)
+ 	var need: float = line if line > -1.0e8 else (pad - CamParams.POC_HARD + CamParams.POC_PANE_DIV) * vw
+-	for _it in range(3 if _globe > 0.0 else (2 if _pitch_now != 0.0 or float(f.z) != fz0 else 1)):
+-		var q: Vector2 = _proj(o.x, o.y, o.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - fz0)
++	for _it in range(3 if _globe > 0.0 else (2 if _pp(i) != 0.0 or float(f.z) != fz0 else 1)):
++		var q: Vector2 = _proj(o.x, o.y, o.z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - fz0)
+ 		var p := q
+ 		var s_in: float = side * (p - c).dot(n)
+ 		if s_in < need:
+@@ -5750,7 +5930,7 @@ func _own_zoom_target(S: SimState, i: int) -> float:
+ 	var f = _F[i]
+ 	var m: float = _m()
+ 	var r: float = CamParams.R_PANE * m
+-	var pz: float = 1.0 / cos(deg_to_rad(_pitch_now))   # a pitched camera foreshortens a standing fighter by cos(pitch)
++	var pz: float = 1.0 / cos(deg_to_rad(_pp(i)))   # a pitched camera foreshortens a standing fighter by cos(pitch)
+ 	if chase_slot == i:
+ 		r = CamParams.R_LAUNCH * m
+ 	var tier_f: float = 1.0 - CamParams.REF_TIER * (f.tier - 1.0)
+@@ -5989,7 +6169,7 @@ func _anchor(S: SimState, i: int) -> Vector2:
+ 
+ 
+ func _cam_from_focus(i: int, z: float, p: Vector2, fz: float = 0.0) -> Vector3:
+-	return _cam_at(_fx[i], _fy[i], fz, z, p)
++	return _cam_at(_fx[i], _fy[i], fz, z, p, _ng_tip[i])
+ 
+ 
+ ## The planet's radius the rig places bodies on now (docs/camera/curve.md): the true globe Rendering draws, in a Pile-On with two players in it, and with one
+@@ -6009,6 +6189,11 @@ func _globe_of(S: SimState) -> float:
+ 	return float(SimField.R) / k if k > 0.0 else 0.0
+ 
+ 
++## How far half i's camera is tipped, as drawn: the shared tilt, and its own for the near land in front of it.
++func _pp(i: int) -> float:
++	return _pitch_now + _ng_tip[i]
++
++
+ func _proj(cx: float, cy: float, zoom: float, pitch_now: float, w: float, h: float, wx: float, wy: float, wz: float) -> Vector2:
+ 	return SplitFrame.project(cx, cy, zoom, pitch_now, w, h, wx, wy, wz, _globe)
+ 
+@@ -6025,7 +6210,7 @@ func _gy(b, dx: float) -> float:
+ 
+ 
+ ## The camera (x, y, zoom) that puts the world point (fx, fy) at depth fz on the screen point p.
+-func _cam_at(fx: float, fy: float, fz: float, z: float, p: Vector2) -> Vector3:
++func _cam_at(fx: float, fy: float, fz: float, z: float, p: Vector2, tip: float = 0.0) -> Vector3:   # tip: what this half tips beyond _pitch_now
+ 	# A deep fighter lands at C + (plane point - C) * s, so aim the plane mapping at C + (p - C) / s.
+ 	var target: Vector2 = p
+ 	if fz != 0.0:
+@@ -6035,23 +6220,23 @@ func _cam_at(fx: float, fy: float, fz: float, z: float, p: Vector2) -> Vector3:
+ 		p = c0 + (p - c0) / s
+ 	var x: float = SimWrap.wrap(fx - (p.x - vw * 0.5) / z)
+ 	var y: float = clampf(fy - (vh * CamParams.PLANE_Y - p.y) / z, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+-	if _pitch_now == 0.0 and _globe == 0.0:
++	if _pitch_now + tip == 0.0 and _globe == 0.0:
+ 		return Vector3(x, y, z)
+-	return _refine_cam(Vector3(x, y, z), fx, fy, fz, target)
++	return _refine_cam(Vector3(x, y, z), fx, fy, fz, target, _pitch_now + tip)
+ 
+ 
+ ## With a pitch the plane mapping is a projection: refine the straight-on guess with Newton steps (a numerical Jacobian)
+ ## until the fighter's chest lands on `target`.
+-func _refine_cam(cam: Vector3, fx: float, fy: float, fz: float, target: Vector2) -> Vector3:
++func _refine_cam(cam: Vector3, fx: float, fy: float, fz: float, target: Vector2, pitch: float) -> Vector3:
+ 	var cx: float = cam.x
+ 	var cy: float = cam.y
+ 	for it in range(3):
+-		var s0: Vector2 = _proj(cx, cy, cam.z, _pitch_now, vw, vh, fx, fy, fz)
++		var s0: Vector2 = _proj(cx, cy, cam.z, pitch, vw, vh, fx, fy, fz)
+ 		var er: Vector2 = target - s0
+ 		if er.length() < 0.2:
+ 			break
+-		var sx: Vector2 = (_proj(cx + 25.0, cy, cam.z, _pitch_now, vw, vh, fx, fy, fz) - s0) / 25.0
+-		var sy: Vector2 = (_proj(cx, cy + 25.0, cam.z, _pitch_now, vw, vh, fx, fy, fz) - s0) / 25.0
++		var sx: Vector2 = (_proj(cx + 25.0, cy, cam.z, pitch, vw, vh, fx, fy, fz) - s0) / 25.0
++		var sy: Vector2 = (_proj(cx, cy + 25.0, cam.z, pitch, vw, vh, fx, fy, fz) - s0) / 25.0
+ 		var det: float = sx.x * sy.y - sy.x * sx.y
+ 		if absf(det) < 1e-12:
+ 			break
+@@ -7036,7 +7221,7 @@ func _outputs(S: SimState) -> void:
+ 		var fzo_i: float = lerpf(float(_fz[i]), fz_sh, w)   # the depth the displayed camera is defined at
+ 		_fzo[i] = fzo_i
+ 		var fz_i: float = float(_F[i].z) - fzo_i
+-		if w > 0.0 and w < 1.0 and (_pitch_now != 0.0 or absf(fz_i) > 1.0 or absf(float(_fz[i]) - fz_sh) > 1.0 or _sv_hold) and solo_kind == "" and _ov_kind == "":   # (_sv_hold: the trial's struggle joins a pair up to the ring apart, and a camera blend slid both out of their panes mid-join)
++		if w > 0.0 and w < 1.0 and (_pp(i) != 0.0 or absf(fz_i) > 1.0 or absf(float(_fz[i]) - fz_sh) > 1.0 or _sv_hold) and solo_kind == "" and _ov_kind == "":   # (_sv_hold: the trial's struggle joins a pair up to the ring apart, and a camera blend slid both out of their panes mid-join)
+ 			# At a pitch or in depth the screen is not linear in the camera's y: blending the cameras let the fighter
+ 			# leave the screen mid-blend (a pair 2,600 units apart in depth at 49 degrees: fighter 0 190 px below the
+ 			# bottom while the split opened). Blend where he is on the screen instead: the camera that puts him at
+@@ -7046,8 +7231,8 @@ func _outputs(S: SimState) -> void:
+ 			var rest_i: Vector2 = _anchors[i]
+ 			if bool(_cp_ok[i]):
+ 				# (calm-panes: to where his half keeps him, not its ordinary resting place: when this blend let go, the picture jumped from one to the other)
+-				rest_i = _proj(_owns[i].x, _owns[i].y, _owns[i].z, _pitch_now, vw, vh, f_i.x, f_i.y + CamParams.CHEST, float(f_i.z) - float(_fz[i]))
+-			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, Vector2(lerpf(ps.x, rest_i.x, 1.0 - w), lerpf(ps.y, rest_i.y, 1.0 - w_y)))
++				rest_i = _proj(_owns[i].x, _owns[i].y, _owns[i].z, _pp(i), vw, vh, f_i.x, f_i.y + CamParams.CHEST, float(f_i.z) - float(_fz[i]))
++			o = _cam_at(f_i.x, f_i.y + CamParams.CHEST, fz_i, o.z, Vector2(lerpf(ps.x, rest_i.x, 1.0 - w), lerpf(ps.y, rest_i.y, 1.0 - w_y)), _ng_tip[i])
+ 			if _sv_hold:
+ 				sv_pt = ps.lerp(_anchors[i], 1.0 - w)
+ 		# Whatever the blends do, the drawn zoom never changes faster than the comfort limit; the slam's door gets the
+@@ -7068,7 +7253,7 @@ func _outputs(S: SimState) -> void:
+ 				# the struggle's join: the comfort cap holds the zoom narrower than the blend's, so aim for the zoom that is drawn with fighter i
+ 				# on the same screen point (at the blend's zoom and aim he slid out of his pane for 6 ticks from 3,000 apart)
+ 				var f_sv = _F[i]
+-				o = _cam_at(f_sv.x, f_sv.y + CamParams.CHEST, fz_i, z_held, sv_pt)
++				o = _cam_at(f_sv.x, f_sv.y + CamParams.CHEST, fz_i, z_held, sv_pt, _ng_tip[i])
+ 			# The approach cap's other half: the lens (the focus depth plus the camera's distance to it) is the same whatever moves
+ 			# it, so a zoom that comes in while the focus goes deeper is held when the lens would close on the face ahead faster
+ 			# than DOLLY_NEAR_RATE of its distance a second (by at most 2% a tick: never a pop).
+@@ -7102,7 +7287,7 @@ func _outputs(S: SimState) -> void:
+ 				var hs: int = _human_slot(S)
+ 				if hs >= 0:
+ 					var fh = _F[hs]
+-					var ph: Vector2 = _proj(o.x, o.y, z_held, _pitch_now, vw, vh, fh.x, fh.y + CamParams.CHEST, float(fh.z) - fzo_i)   # where he's drawn: with his depth and the pitch
++					var ph: Vector2 = _proj(o.x, o.y, z_held, _pp(i), vw, vh, fh.x, fh.y + CamParams.CHEST, float(fh.z) - fzo_i)   # where he's drawn: with his depth and the pitch
+ 					var px: float = ph.x
+ 					var m_in: float = CamParams.KEEP_HUMAN_IN * vw
+ 					var ds_h: float = z_held * _depth_s_at(fh, fzo_i, z_held)
+@@ -7351,7 +7536,7 @@ func _pc_in(S: SimState, i: int, c: Vector3, fi: int, pad: float) -> bool:
+ 	var mx: float = pad * vw
+ 	var my: float = pad * vh
+ 	var f = _F[fi]
+-	var p: Vector2 = _proj(c.x, c.y, c.z * _punch_mult(), _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]))   # (as the frame draws it: with the punch)
++	var p: Vector2 = _proj(c.x, c.y, c.z * _punch_mult(), _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]))   # (as the frame draws it: with the punch)
+ 	if p.x < mx or p.x > vw - mx or p.y < my or p.y > vh - my:
+ 		return false
+ 	if split:
+@@ -7418,7 +7603,7 @@ func _subject_leaving(S: SimState, i: int, cam: Vector3) -> bool:
+ 	var cx: float = lerpf(0.5 * vw, a.x, split_w)
+ 	for k in subj:
+ 		var f = _F[int(k)]
+-		var ps: Vector2 = _proj(cam.x, cam.y, cam.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]))
++		var ps: Vector2 = _proj(cam.x, cam.y, cam.z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]))
+ 		if absf(ps.x - cx) > half - pad or ps.y < pad or ps.y > vh - pad:
+ 			return true
+ 	return false
+@@ -7847,7 +8032,7 @@ func _pw_widen(f: SplitFrame) -> void:
+ 			var b = _F[i]
+ 			var up: float = float(b.y) + CamParams.CHEST
+ 			var deep: float = float(b.z) - f.focus_z[i]
+-			var to: Vector3 = _cam_at(b.x, up, deep, f.cam_z[i], _proj(o.x, o.y, z, f.pitch, vw, vh, b.x, up, deep))
++			var to: Vector3 = _cam_at(b.x, up, deep, f.cam_z[i], _proj(o.x, o.y, z, f.pitch_of(i), vw, vh, b.x, up, deep), f.tip[i])
+ 			f.cam_x[i] = SimWrap.wrap(o.x + SimWrap.sdx(o.x, to.x) * k)
+ 			f.cam_y[i] = lerpf(o.y, to.y, k)
+ 
+@@ -7859,8 +8044,8 @@ func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
+ 	if g.out:
+ 		return 1.0
+ 	var deep: float = float(g.z) - f.focus_z[i]
+-	var foot: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch, vw, vh, g.x, g.y, deep)
+-	var head: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch, vw, vh, g.x, g.y + CamParams.BODY_H, deep)
++	var foot: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y, deep)
++	var head: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y + CamParams.BODY_H, deep)
+ 	return clampf((head - foot).length() / (CamParams.BODY_H * z), 0.1, 1.0)
+ 
+ 
+@@ -7943,6 +8128,7 @@ func _make_frame(S: SimState) -> SplitFrame:
+ 	f.slam = _slam_done
+ 	f.shake = _shk.duplicate()
+ 	f.pitch = _pitch_now
++	f.tip = _ng_tip.duplicate()
+ 	f.focus_z = PackedFloat64Array([float(_fzo[0]), float(_fzo[1])])
+ 	if solo_kind == "intro" and _in_phase == "fall" and solo_slot >= 0 and solo_slot <= 1 and not reduced_motion and f.pitch == 0.0:
+ 		# An intro fall's subject is never over the top edge: an air arrival's fall starts at its fastest, and on the cut's frame
+@@ -8265,7 +8451,7 @@ func _ground_low(deg: float, z: float) -> float:
+ 	var off: float = vh * (CamParams.PLANE_Y - 0.5)
+ 	var lim: float = ((CamParams.BREAK_CAM_MIN_H - CamParams.CHEST) * zz - off) / (CamParams.K_FACTOR * vh)
+ 	var total_min: float = rad_to_deg(asin(clampf(lim, -1.0, 1.0)))
+-	return minf(0.0, maxf(deg, total_min - pitch_deg))
++	return _ng_low(minf(0.0, maxf(deg, total_min - pitch_deg)))
+ 
+ 
+ ## Whether the ground near the pair has something a high angle shows: a crater, a building, or ANGLE_SHOW_COLS columns of
+@@ -8330,7 +8516,7 @@ func _turn_pitch() -> float:
+ 	var off: float = vh * (CamParams.PLANE_Y - 0.5)
+ 	var lim: float = ((CamParams.BREAK_CAM_MIN_H - CamParams.CHEST) * z - off) / (CamParams.K_FACTOR * vh)
+ 	var total_min: float = rad_to_deg(asin(clampf(lim, -1.0, 1.0)))
+-	return minf(0.0, maxf(CamParams.TURN_PITCH, total_min - pitch_deg))
++	return _ng_low(minf(0.0, maxf(CamParams.TURN_PITCH, total_min - pitch_deg)))
+ 
+ 
+ ## Every cut says why (CamParams.CUT_REASONS; docs/camera/launch-director.md): the reason's written down, and launch_shots_check fails one that has none.
+@@ -8717,9 +8903,9 @@ func _reveal_outputs(S: SimState) -> void:
+ 		var o: Vector3 = _outs[i]
+ 		var now_w: float = vw / maxf(o.z, 0.001) * 1.778 / (vw / vh)
+ 		var nz: float = o.z * exp(log(now_w / top) * w) if now_w < top else o.z   # (his place in the frame eases either way: skipping it jumped)
+-		var p: Vector2 = _proj(o.x, o.y, o.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]))
++		var p: Vector2 = _proj(o.x, o.y, o.z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]))
+ 		p.y = lerpf(p.y, vh * CamParams.REVEAL_PLACE, w)
+-		_outs[i] = _cam_at(f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]), nz, p)
++		_outs[i] = _cam_at(f.x, f.y + CamParams.CHEST, float(f.z) - float(_fzo[i]), nz, p, _ng_tip[i])
+ 		_oz[i] = nz
+ 
+ 
+@@ -9037,7 +9223,7 @@ func _lag_pane_keep(S: SimState) -> void:
+ 			var fdz: float = float(f.z) - float(_fzo[i])
+ 			var w: Vector3 = o
+ 			for _it in range(2):
+-				var q: Vector2 = _proj(w.x, w.y, w.z, _pitch_now, vw, vh, f.x, f.y + CamParams.CHEST, fdz)
++				var q: Vector2 = _proj(w.x, w.y, w.z, _pp(i), vw, vh, f.x, f.y + CamParams.CHEST, fdz)
+ 				var s_in: float = side * (q - _cur.c).dot(n_d)   # his distance inside his own side, px
+ 				if s_in >= need - 0.5:
+ 					break
+@@ -9128,8 +9314,8 @@ func _mass_follow(was_cut: bool) -> void:
+ 			var fi = _F[i]
+ 			var zh: float = maxf(_outs[i].z, 0.001)
+ 			var dz: float = float(fi.z) - float(_fzo[i])
+-			var qa: Vector2 = _proj(aim.x, aim.y, zh, _pitch_now, vw, vh, fi.x, fi.y + CamParams.CHEST, dz)
+-			var qp: Vector2 = _proj(pos.x, pos.y, zh, _pitch_now, vw, vh, fi.x, fi.y + CamParams.CHEST, dz)
++			var qa: Vector2 = _proj(aim.x, aim.y, zh, _pp(i), vw, vh, fi.x, fi.y + CamParams.CHEST, dz)
++			var qp: Vector2 = _proj(pos.x, pos.y, zh, _pp(i), vw, vh, fi.x, fi.y + CamParams.CHEST, dz)
+ 			var mg := Vector2(CamParams.POC_HARD * vw, CamParams.POC_HARD * vh)
+ 			var qk := Vector2(clampf(qp.x, minf(qa.x, mg.x), maxf(qa.x, vw - mg.x)), clampf(qp.y, minf(qa.y, mg.y), maxf(qa.y, vh - mg.y)))
+ 			var nd: Vector2 = Vector2(cos(theta), sin(theta)) * (1.0 if i == 1 else -1.0)
+diff --git a/render/camera/split_view.gd b/render/camera/split_view.gd
+index e8698c664..1d7367af6 100644
+--- a/render/camera/split_view.gd
++++ b/render/camera/split_view.gd
+@@ -118,9 +118,18 @@ func attach(m) -> void:
+ 	main.split_rig.flash_ask = Callable(self, "ask_register")
+ 	main.split_rig.flash_cut = Callable(self, "ask_cut")
+ 	main.split_rig.flash_note = Callable(self, "note_register")
++	CamPlaces.tiles_source = Callable(self, "_land_drawn")
+ 	_on_resized()
+ 
+ 
++## The land and the water's top at a planet direction, from the tiles the panes draw, before the near ground is pressed (near-ground, SplitRig._ng_tick). NAN: no tiles.
++func _land_drawn(d: Vector3) -> float:
++	if main == null or main.panes.is_empty() or main.panes[0].planet == null or main.panes[0].planet.tile_field == null:
++		return NAN
++	var tf = main.panes[0].planet.tile_field
++	return maxf(tf.height_at(d), tf.water_top(d))
++
++
+ ## Back to one view. Pane 0 stays in its SubViewport and is shown unmasked.
+ func detach() -> void:
+ 	if main != null:
+diff --git a/render/camera/tests/near_ground_check.gd b/render/camera/tests/near_ground_check.gd
+new file mode 100644
+index 000000000..7b6f3a1a7
+--- /dev/null
++++ b/render/camera/tests/near_ground_check.gd
+@@ -0,0 +1,383 @@
++extends SceneTree
++## near-ground (docs/camera/near-ground-view.md): the view is never from under the land. Staged land on the real rig, each row beside the rig with the switch
++## off, which must show the fault. Nothing here writes the sim but the bodies' places, on matches of its own.
++##   godot --headless --path . --script res://render/camera/tests/near_ground_check.gd [-- --fights=N]
++## --fights=N: N computer matches as well, counted with the switch off and on (a reading, not a row).
++
++const Read = preload("res://render/camera/tests/near_ground_read.gd")
++const VW: float = 1280.0
++const VH: float = 720.0
++const Y0: float = 1000.0      # the staged country's height
++
++var fails: int = 0
++var checks: int = 0
++var land: Callable            # (x, z) -> height over Y0, on the staged planet
++var theta: float = 0.0        # the world's turn
++var pivot: float = 0.0
++var moving: PackedFloat64Array = PackedFloat64Array()   # the frame, where a row turns the world round a fighter who flies
++var sw: Dictionary = {}
++
++
++func _ok(cond: bool, what: String) -> void:
++	checks += 1
++	if not cond:
++		fails += 1
++		print("FAIL ", what)
++
++
++func _rest() -> PackedFloat64Array:
++	return PackedFloat64Array([1.0, 0.0, 0.0, 0.0, 1.0, 0.0, pivot])
++
++
++func _frame(_S = null) -> PackedFloat64Array:
++	if not moving.is_empty():
++		return moving
++	return CamPlaces.turned(_rest(), theta)
++
++
++func _swing(_S = null) -> Dictionary:
++	return sw
++
++
++## The staged land at x and z on frame f: turned back to the rest frame's own x and z, so a turn carries it round.
++func _land_at(_S, f: PackedFloat64Array, x: float, z: float) -> float:
++	if not moving.is_empty():   # (by its place on the planet: the point has moved. Near the start only, where a flat map holds)
++		var q: PackedFloat64Array = CamPlaces.on_line(f, x)
++		var sv: Vector3 = CamPlaces.side(f)
++		var c: float = cos(z / CamPlaces.radius())
++		var s: float = sin(z / CamPlaces.radius())
++		var at: Vector2 = CamPlaces.view_of(_rest(), pivot, [q[0] * c + sv.x * s, q[1] * c + sv.y * s, q[2] * c + sv.z * s])
++		return Y0 + float(land.call(at.x, at.y))
++	var a: float = CamPlaces.turn_between(_rest(), f)
++	var dx: float = SimWrap.sdx(pivot, x)
++	return Y0 + float(land.call(dx * cos(a) - z * sin(a), dx * sin(a) + z * cos(a)))
++
++
++func _match() -> SimState:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false})
++	S.dt = SplitRig.DT
++	for _t in range(30):
++		SimCore.step(S)
++		S.out.fx.clear()
++		S.out.feed.clear()
++	return S
++
++
++func _rig(S: SimState, on: bool) -> SplitRig:
++	var r := SplitRig.new()
++	r.near_ground = on
++	r.height_tilt = false
++	r.landscape = false
++	r.angles = false
++	r.reset(S, VW, VH)
++	return r
++
++
++func _place(S: SimState, i: int, x: float, up: float = 0.0, vx: float = 0.0) -> void:
++	var f = S.fighters[i]
++	f.x = SimWrap.wrap(pivot + x)
++	f.y = Y0 + up
++	f.vx = vx
++
++
++## Plays `ticks` with bodies(t) placing them, on both rigs: [off, on], each {tally, turns: how often the tilt turned round, most: the most it reached, jolt, step}
++func _play(ticks: int, bodies: Callable, from: int = 60) -> Array:
++	var S: SimState = _match()
++	pivot = S.fighters[0].x
++	theta = 0.0
++	moving = PackedFloat64Array()
++	sw = {}
++	bodies.call(S, 0)
++	var out: Array = []
++	for on in [false, true]:
++		out.append({"rig": _rig(S, on), "tally": Read.tally(), "halves": [Read.tally(), Read.tally()], "turns": 0, "dir": 0, "most": -90.0, "step": 0.0, "acc": 0.0, "last": [], "place": 0.0, "size": 0.0, "at": [], "frames": []})
++	for t in range(ticks):
++		bodies.call(S, t)
++		for o in out:
++			o.rig.step(S, VW, VH, [])
++			var fr: SplitFrame = o.rig.current()
++			for i in range(2):
++				if fr.shows(i):
++					var r: Dictionary = Read.read(S, fr, i)
++					if t >= from:
++						Read.add(o.tally, r)
++						Read.add(o.halves[i], r)
++			var p: float = fr.pitch_of(0)
++			if not o.last.is_empty():
++				var d: float = p - float(o.last[0])
++				o.step = maxf(o.step, absf(d))
++				o.acc = maxf(o.acc, absf(d - float(o.last[1])))
++				var way: int = 0 if absf(d) < 0.005 else int(signf(d))   # (0.3 degrees a second: under that nobody sees it move)
++				if way != 0 and way != int(o.dir):
++					o.turns += 1
++					o.dir = way
++				o.last = [p, d]
++			else:
++				o.last = [p, 0.0]
++			o.most = maxf(o.most, p)
++			o.at.append([fr.pitch_of(0), fr.pitch_of(1), fr.sep])
++		# where the bodies stand and how tall they're drawn, off against on
++		var a: SplitFrame = out[0].rig.current()
++		var b: SplitFrame = out[1].rig.current()
++		if t >= from and a.sep <= 0.001 and b.sep <= 0.001:
++			for i in range(2):
++				var f = S.fighters[i]
++				var pa: Vector2 = a.screen_pos(0, f.x, f.y + CamParams.CHEST)
++				var pb: Vector2 = b.screen_pos(0, f.x, f.y + CamParams.CHEST)
++				out[1].place = maxf(out[1].place, (pa - pb).length() / VW)
++				var ha: float = pa.y - a.screen_pos(0, f.x, f.y + CamParams.CHEST + 30.0).y
++				var hb: float = pb.y - b.screen_pos(0, f.x, f.y + CamParams.CHEST + 30.0).y
++				out[1].size = maxf(out[1].size, absf(hb / maxf(ha, 0.001) - 1.0))
++	return out
++
++
++func _say(what: String, o: Array) -> void:
++	for k in range(2):
++		print("%s, %s: %s; most tilt %.1f, turns %d, step %.3f a tick" % [what, "off" if k == 0 else "on", Read.line(o[k].tally), o[k].most, o[k].turns, o[k].step])
++
++
++## What every row holds the new camera to: no jolt (0.02 degrees a tick is 0.0004 of the width), and the fighters where they were.
++func _calm(what: String, o: Dictionary) -> void:
++	_ok(o.step <= (CamParams.NG_UP + 0.5) * SplitRig.DT, "%s: the tilt moved %.3f degrees in a tick" % [what, o.step])
++	_ok(o.acc <= 0.02, "%s: the tilt's pace changed by %.4f in a tick" % [what, o.acc])
++	_ok(o.place <= 0.03, "%s: a fighter stands %.3f of the width from where they stood" % [what, o.place])
++	_ok(o.size <= 0.03, "%s: a fighter is drawn %.1f%% another size" % [what, 100.0 * o.size])
++
++
++func _stand(S: SimState, _t: int) -> void:
++	_place(S, 0, -150.0)
++	_place(S, 1, 150.0)
++
++
++func _run_at(v: float) -> Callable:
++	return func(S: SimState, t: int) -> void:
++		_place(S, 0, -150.0 + v * t / 60.0, 0.0, v)
++		_place(S, 1, 150.0 + v * t / 60.0, 0.0, v)
++
++
++func _initialize() -> void:
++	CamPlaces.frame_source = Callable(self, "_frame")
++	CamPlaces.swing_source = Callable(self, "_swing")
++	CamPlaces.land_top_source = Callable(self, "_land_at")
++	_open_country()
++	_a_bank()
++	_a_bank_ahead()
++	_hills()
++	_halves()
++	_a_turn()
++	_a_turn_under_a_fighter()
++	_too_high()
++	_low_shot()
++	_again()
++	CamPlaces.frame_source = Callable()
++	CamPlaces.swing_source = Callable()
++	CamPlaces.land_top_source = Callable()
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--fights="):
++			_fights(int(a.trim_prefix("--fights=")))
++	if fails == 0:
++		print("near_ground_check: %d checks passed" % checks)
++	else:
++		print("near_ground_check: %d of %d checks FAILED" % [fails, checks])
++	quit(1 if fails > 0 else 0)
++
++
++## Flat open country, standing, running, and high up: the picture is today's to the bit.
++func _open_country() -> void:
++	land = func(_x: float, _z: float) -> float: return 0.0
++	for row in [["standing", _stand], ["running", _run_at(3000.0)], ["high up", func(S: SimState, _t: int) -> void:
++			_place(S, 0, -150.0, 4000.0)
++			_place(S, 1, 150.0, 4000.0)]]:
++		var o: Array = _play(240, row[1])
++		var same: bool = true
++		for t in range(o[0].at.size()):
++			same = same and o[0].at[t] == o[1].at[t]
++		_ok(same, "open country, %s: the picture isn't today's (most tilt %.3f)" % [row[0], o[1].most])
++		_ok(o[1].tally.low == 0, "open country, %s: the rule finds %d pictures at fault" % [row[0], o[1].tally.low])
++
++
++## A bank two body heights high, halfway to the lens and on past it.
++func _a_bank() -> void:
++	land = func(_x: float, z: float) -> float: return 150.0 * smoothstep(500.0, 800.0, z)
++	var o: Array = _play(360, _stand, 240)
++	_say("a bank", o)
++	_ok(o[0].tally.near > 0 and o[0].tally.slab > 0.0, "a bank: with the switch off the rule finds nothing (it must: this is the fault)")
++	_ok(o[1].tally.low == 0, "a bank: the lens is too near the land in %d pictures" % o[1].tally.low)
++	_ok(o[1].tally.slab == 0.0, "a bank: land in the nearer half is still pressed")
++	_ok(o[1].turns <= 1, "a bank: the tilt turned round %d times for land that stands still" % o[1].turns)
++	_calm("a bank", o[1])
++
++
++## The same bank, met at a run and at a dash: the lens is up when it comes, not after.
++func _a_bank_ahead() -> void:
++	land = func(x: float, z: float) -> float: return 150.0 * smoothstep(9000.0, 9400.0, x) * smoothstep(500.0, 800.0, z)
++	for v in [1500.0, 3000.0, 5000.0]:
++		var o: Array = _play(int(60.0 * 13000.0 / v), _run_at(v), 60)
++		_say("a bank ahead at %d" % int(v), o)
++		_ok(o[0].tally.low > 0, "a bank ahead at %d: with the switch off the rule finds nothing" % int(v))
++		_ok(o[1].tally.low == 0, "a bank ahead at %d: the lens is too near the land in %d pictures" % [int(v), o[1].tally.low])
++		_ok(o[1].turns <= 1, "a bank ahead at %d: the tilt turned round %d times" % [int(v), o[1].turns])
++		_calm("a bank ahead at %d" % int(v), o[1])
++
++
++## A long dash over hills of different heights: up once, and it stays. A restless view makes people sick (the EP's first condition).
++func _hills() -> void:
++	land = func(x: float, z: float) -> float: return (130.0 + 60.0 * sin(x / 2700.0)) * maxf(0.0, sin(x / 480.0)) * smoothstep(300.0, 700.0, z)
++	for v in [1500.0, 5000.0]:
++		var o: Array = _play(1200, _run_at(v), 120)
++		_say("hills at %d" % int(v), o)
++		_ok(o[1].turns <= 2, "hills at %d: the lens went up and down %d times in 20 seconds" % [int(v), o[1].turns])
++		_ok(o[1].tally.low * 50 <= o[1].tally.n, "hills at %d: the lens is too near the land in %d of %d pictures" % [int(v), o[1].tally.low, o[1].tally.n])
++		_calm("hills at %d" % int(v), o[1])
++
++
++## Two far apart, a bank in front of one of them: that half rises and the other stays.
++func _halves() -> void:
++	land = func(x: float, z: float) -> float: return 200.0 * smoothstep(9000.0, 10000.0, x) * smoothstep(400.0, 700.0, z)
++	var o: Array = _play(420, func(S: SimState, t: int) -> void:
++		_place(S, 0, 0.0)
++		_place(S, 1, minf(300.0 + 60.0 * t, 14000.0)), 330)
++	_say("halves", o)
++	var last: Array = o[1].at[-1]
++	_ok(float(last[2]) >= 0.999, "halves: the split isn't open")
++	var hi: int = 1
++	_ok(float(last[hi]) > 2.0, "halves: the half with the bank tips %.2f" % float(last[hi]))
++	_ok(absf(float(last[1 - hi]) - float(o[0].at[-1][1 - hi])) < 0.05, "halves: the other half moved too, by %.2f" % (float(last[1 - hi]) - float(o[0].at[-1][1 - hi])))
++	_ok(o[1].halves[hi].low == 0, "halves: the lens is too near the land in %d pictures" % o[1].halves[hi].low)
++	_calm("halves", o[1])
++
++
++## The world turns 90 degrees and brings a hill round to the lens: it counts before it arrives.
++func _a_turn() -> void:
++	land = func(x: float, z: float) -> float: return 150.0 * smoothstep(500.0, 800.0, absf(x)) * (1.0 - smoothstep(200.0, 700.0, absf(z)))
++	for side in [1.0, -1.0]:
++		var o: Array = _play(300, func(S: SimState, t: int) -> void:
++			_stand(S, t)
++			var k: float = clampf((t - 120) / 90.0, 0.0, 1.0)
++			theta = side * deg_to_rad(90.0) * smoothstep(0.0, 1.0, k)
++			sw = {"cause": "launch", "toGo": side * deg_to_rad(90.0) - theta} if t >= 120 and k < 1.0 else {}, 120)
++		_say("a turn", o)
++		_ok(o[0].tally.low > 0, "a turn: with the switch off the rule finds nothing")
++		_ok(o[1].tally.low * 4 <= o[0].tally.low, "a turn: the lens is too near the land in %d pictures, against %d" % [o[1].tally.low, o[0].tally.low])
++		_ok(o[1].turns <= 2, "a turn: the tilt turned round %d times" % o[1].turns)
++		_calm("a turn", o[1])
++
++
++## The turning point under one fighter and moving with them (docs/director/turning-point.md), the other 1,000 units off: 90 degrees at 30 a second. Their ground
++## slides at 520 units a second, so the hill comes round to their side of the lens fast. Once with the first standing, once flying.
++func _a_turn_under_a_fighter() -> void:
++	for v in [0.0, 800.0]:
++		if v == 0.0:
++			land = func(x: float, _z: float) -> float: return 200.0 * smoothstep(400.0, 700.0, -x)
++		else:
++			land = func(x: float, z: float) -> float: return 200.0 * smoothstep(1000.0, 1300.0, z) * smoothstep(0.0, 300.0, -x)
++		var left: Array = [deg_to_rad(90.0)]
++		var o: Array = _play(420, func(S: SimState, t: int) -> void:
++			var go: bool = t >= 120 and float(left[0]) > 0.0
++			var gone: float = v * maxf(t - 119, 0) / 60.0
++			if t < 120:
++				moving = _rest()
++			else:
++				var a: float = minf(deg_to_rad(30.0) / 60.0, float(left[0]))
++				moving = CamPlaces.ahead(moving, a, deg_to_rad(30.0), v, 1.0 / 60.0)
++				left[0] = float(left[0]) - a
++			_place(S, 0, gone, 0.0, v if t >= 120 else 0.0)
++			_place(S, 1, 1000.0 + gone, 0.0, v if t >= 120 else 0.0)
++			sw = {"cause": "chase", "toGo": float(left[0]), "rate": deg_to_rad(30.0)} if go and float(left[0]) > 1.0e-9 else {}, 120)
++		var what: String = "a turn under a fighter %s" % ("standing" if v == 0.0 else "flying")
++		_say(what, o)
++		_ok(absf(CamPlaces.turn_between(_rest(), moving)) > 1.0, "%s: the world didn't turn" % what)
++		_ok(o[0].tally.low > 0, "%s: with the switch off the rule finds nothing" % what)
++		_ok(o[1].tally.low * 4 <= o[0].tally.low, "%s: the lens is too near the land in %d pictures, against %d" % [what, o[1].tally.low, o[0].tally.low])
++		_ok(o[1].turns <= 2, "%s: the tilt turned round %d times" % [what, o[1].turns])
++		_calm(what, o[1])
++	moving = PackedFloat64Array()
++
++
++## A cliff no tilt clears: it goes to its most and stays there, and what's left is counted, not hidden.
++func _too_high() -> void:
++	land = func(_x: float, z: float) -> float: return 1500.0 * smoothstep(500.0, 800.0, z)
++	var o: Array = _play(420, _stand, 300)
++	_say("a cliff", o)
++	_ok(absf(o[1].most - CamParams.NG_CAP) < 0.2, "a cliff: the most tilt is %.2f" % o[1].most)
++	_ok(o[1].tally.slab > 0.0, "a cliff: nothing is counted as pressed (it must be: the land is over the lens)")
++	_calm("a cliff", o[1])
++
++
++## A low shot near the ground is refused, and high up it's taken as before.
++func _low_shot() -> void:
++	land = func(_x: float, _z: float) -> float: return 0.0
++	for row in [[0.0, false], [2000.0, true]]:
++		var up: float = row[0]
++		var o: Array = _play(120, func(S: SimState, _t: int) -> void:
++			_place(S, 0, -150.0, up)
++			_place(S, 1, 150.0, up))
++		var r: SplitRig = o[1].rig
++		for deg in [CamParams.SCAPE_PITCH, CamParams.ANGLE_LOW]:
++			var got: float = r._ng_low(deg)
++			_ok((got == deg) if row[1] else (got > -1.0), "a low shot of %.0f at %.0f up came out at %.2f" % [deg, up, got])
++			_ok(o[0].rig._ng_low(deg) == deg, "a low shot with the switch off came out at %.2f" % o[0].rig._ng_low(deg))
++
++
++## A second match on the same rig starts level: nothing asked in the last one is carried over.
++func _again() -> void:
++	moving = PackedFloat64Array()
++	land = func(_x: float, z: float) -> float: return 150.0 * smoothstep(500.0, 800.0, z)
++	var o: Array = _play(240, _stand)
++	var r: SplitRig = o[1].rig
++	_ok(r.current().pitch_of(0) > 1.0, "again: the first match never tipped")
++	land = func(_x: float, _z: float) -> float: return 0.0
++	var S: SimState = _match()
++	_stand(S, 0)
++	r.reset(S, VW, VH)
++	var most: float = 0.0
++	for _t in range(120):
++		r.step(S, VW, VH, [])
++		most = maxf(most, absf(r.current().pitch_of(0)))
++	_ok(most == 0.0, "again: the second match starts tipped by %.2f" % most)
++
++
++## Computer matches on the data's own planet, the same fight on both rigs. A reading.
++func _fights(n: int) -> void:
++	var sum: Array = [Read.tally(), Read.tally()]
++	var turns: Array = [0, 0]
++	var secs: float = 0.0
++	for k in range(n):
++		var S: SimState = SimCore.createSim()
++		SimCore.newMatch(S, 100 + k, {"p1": true, "p2": true}, {"horde": false})
++		S.dt = SplitRig.DT
++		if S.frame == null:
++			print("fights: no planet to read (the strip's ground)")
++			return
++		var rigs: Array = []
++		for on in [false, true]:
++			var r := SplitRig.new()
++			r.near_ground = on
++			r.reset(S, VW, VH)
++			rigs.append([r, 0.0, 0, 0.0])
++		for t in range(3600):
++			SimCore.step(S)
++			var ev: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			for q in range(2):
++				var r: SplitRig = rigs[q][0]
++				r.step(S, VW, VH, ev)
++				var fr: SplitFrame = r.current()
++				var p: float = fr.pitch_of(0)
++				var d: float = p - float(rigs[q][1])
++				var way: int = 0 if absf(d) < 0.005 else int(signf(d))
++				if way != 0 and way != int(rigs[q][2]):
++					turns[q] += 1
++					rigs[q][2] = way
++				rigs[q][1] = p
++				if t % 10 == 0 and not r.intro_active:
++					for i in range(2):
++						if fr.shows(i):
++							Read.add(sum[q], Read.read(S, fr, i))
++			secs += SplitRig.DT
++			if SimCore.ended(S):
++				break
++	for q in range(2):
++		print("fights, %s: %s; the tilt turned round %.1f times a minute" % ["off" if q == 0 else "on", Read.line(sum[q]), 60.0 * turns[q] / maxf(secs, 1.0)])
+diff --git a/render/camera/tests/near_ground_read.gd b/render/camera/tests/near_ground_read.gd
+new file mode 100644
+index 000000000..832583977
+--- /dev/null
++++ b/render/camera/tests/near_ground_read.gd
+@@ -0,0 +1,79 @@
++extends RefCounted
++## near-ground's rule (docs/camera/near-ground-view.md), counted on a drawn frame: is the picture a view from ground level? The land is read through
++## CamPlaces.land_top, before anything is pressed; what the picture draws is that land held under the sight line (RenderLook.FORE_DROP), as tile_fore does.
++## Read only. A check, a fight count and a replay all ask here, so they can't disagree about what the rule is.
++
++const DEPTHS: int = 20      # places from the fighters to the lens ...
++const ACROSS: int = 9       # ... and across the picture at each
++const NEAR_SHARE: float = 0.05    # land in the nearer half of the way covers at most this of the height, from the bottom
++const PRESSED: float = 0.25       # body heights held down that count as pressed
++
++
++## Pane i of frame fr: {clear: the lens over the highest land in view between it and the fighters' line, body heights (under what CamParams.NG_CLEAR asks: low),
++## low, look: degrees the fighters' ground is looked down at, near: the share of the height that land in the nearer half of the way covers, pressed: the share of
++## the places read where land is held down, slab: ... in the nearer half, lens: over the fighters' ground, body heights}
++static func read(S: SimState, fr: SplitFrame, i: int) -> Dictionary:
++	var f: PackedFloat64Array = CamPlaces.frame_of(S)
++	var bh: float = CamParams.BODY_H
++	var z: float = maxf(fr.cam_z[i], 0.001)
++	var dist: float = fr.vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++	var p: float = deg_to_rad(fr.pitch_of(i))
++	var lens: float = fr.cam_y[i] + (CamParams.PLANE_Y - 0.5) * fr.vh / z + dist * sin(p)
++	var back: float = dist * cos(p)      # from the line to the lens
++	var two: bool = fr.shows(0) and fr.shows(1)
++	var mid: float = 0.0                 # the middle of what this pane shows, in widths from the screen's
++	var half_w: float = 0.5
++	if two:
++		mid = (-0.25 if i == 0 else 0.25) * signf(fr.n.x) if absf(fr.n.x) > 0.5 else 0.0
++		half_w = 0.25 if absf(fr.n.x) > 0.5 else 0.5
++	var own: float = CamPlaces.land_top(S, f, SimWrap.wrap(fr.cam_x[i] + mid * fr.vw / z), 0.0)
++	var worst: float = 1.0e9
++	var short: float = 1.0e9
++	var pressed: int = 0
++	var slab: int = 0
++	var near: float = 0.0
++	for a in range(ACROSS):
++		var u: float = mid + half_w * (2.0 * (float(a) + 0.5) / float(ACROSS) - 1.0)
++		var line: float = CamPlaces.land_top(S, f, SimWrap.wrap(fr.cam_x[i] + u * fr.vw / z), 0.0)   # where these sight lines end
++		var top_y: float = 1.0
++		for d in range(1, DEPTHS + 1):
++			var t: float = float(d) / float(DEPTHS)
++			var x: float = SimWrap.wrap(fr.cam_x[i] + u * fr.vw / z * (1.0 - t))
++			var g: float = CamPlaces.land_top(S, f, x, t * back) - t * t * back * back * PI / SimConst.W
++			var over: float = lens - g
++			worst = minf(worst, over / bh)
++			short = minf(short, over / bh - lerpf(CamParams.NG_CLEAR.x, CamParams.NG_CLEAR.y, clampf((g - own) / bh, 0.0, 1.0)))
++			var cap: float = lerpf(line, lens, t) - CamParams.NG_FORE_DROP * t * back
++			if g > cap + PRESSED * bh:
++				pressed += 1
++				if t >= 0.5:
++					slab += 1
++			if t >= 0.5 and t < 0.99:
++				# the height on the screen of what is drawn there: the angle under level, less the tilt
++				var ang: float = atan2(lens - minf(g, cap), back * (1.0 - t)) - p
++				if ang < PI * 0.49:
++					top_y = minf(top_y, 0.5 + tan(ang) / (2.0 * CamParams.TAN_HALF_FOV))
++		near += clampf(1.0 - top_y, 0.0, 1.0) / float(ACROSS)
++	return {"clear": worst, "low": short < -0.02, "look": rad_to_deg(atan2(lens - own, back)), "near": near, "lens": (lens - own) / bh,
++		"pressed": float(pressed) / float(ACROSS * DEPTHS), "slab": float(slab) / float(ACROSS * (DEPTHS / 2 + 1))}
++
++
++## Counts over many frames.
++static func tally() -> Dictionary:
++	return {"n": 0, "low": 0, "near": 0, "look": 0, "pressed": 0.0, "slab": 0.0, "least": 1.0e9}
++
++
++static func add(t: Dictionary, r: Dictionary) -> void:
++	t.n += 1
++	t.low += 1 if r.low else 0
++	t.near += 1 if r.near > NEAR_SHARE else 0
++	t.look += 1 if r.look < CamParams.NG_LOOK else 0
++	t.pressed += r.pressed
++	t.slab += r.slab
++	t.least = minf(t.least, r.clear)
++
++
++static func line(t: Dictionary) -> String:
++	var n: float = maxf(float(t.n), 1.0)
++	return "%d pictures: lens too near the land %.1f%%, near land over %d%% of the height %.1f%%, ground seen under %d degrees %.1f%%; land still pressed %.1f%% of the places (%.1f%% in the nearer half); least clearance %.2f bh" % [
++		t.n, 100.0 * t.low / n, int(100.0 * NEAR_SHARE), 100.0 * t.near / n, int(CamParams.NG_LOOK), 100.0 * t.look / n, 100.0 * t.pressed / n, 100.0 * t.slab / n, t.least]
+diff --git a/render/core/frame_log.gd b/render/core/frame_log.gd
+new file mode 100644
+index 000000000..b3b77dea1
+--- /dev/null
++++ b/render/core/frame_log.gd
+@@ -0,0 +1,112 @@
++class_name RenderFrameLog
++extends RefCounted
++## How long each frame of this match took and what the game was doing in it, for a player's report (docs/perf/report-frames-spec.md; docs/rendering/report-frames.md). It only reads: nothing here is seen by the match.
++##
++## In play nothing is allocated: two arrays are made at the first match's start and written by index. A frame's length is only known when the next one starts, so its other numbers wait for it in the row (note), and the
++## length is written into the same row then (close). At a save the game's thread copies the arrays and reads the window (block); the recorder's worker puts the rows in order, zips them and turns them into text (pack).
++
++const COLS: Array = ["tick", "ticks", "wall", "sim", "fx", "view", "fill", "stored", "late", "draws", "panes", "flags", "beams", "shots", "craters", "craterR", "houses", "camx", "rerun", "held"]
++const N: int = 20
++const ROWS: int = 3000        # frames kept: the last 1,200 ticks at up to 150 frames a second
++const SPAN: int = 1200        # ticks before a save that its file holds
++const SLOW: int = 2000        # frames over SLOW_WALL kept, of the whole match
++const SLOW_WALL: int = 250    # tenths of a millisecond
++const WALL: int = 2           # the columns written when the next frame starts
++const DRAWS: int = 9
++
++var rows := PackedInt32Array()
++var slow := PackedInt32Array()
++var n: int = 0          # rows closed in this match
++var slow_n: int = 0     # slow frames in this match
++var _open: bool = false # the row at n has its parts and waits for its length
++var _from: int = 0      # ... and when its frame started
++
++
++## A match starts, a rematch too: both lists are empty again.
++func begin() -> void:
++	if rows.size() != ROWS * N:
++		rows.resize(ROWS * N)
++		slow.resize(SLOW * 2)
++	n = 0
++	slow_n = 0
++	_open = false
++
++
++## A frame starts at `now` (microseconds): the one before it is over, and its length is known. draws: the engine's count, which is of the picture drawn last, so of that frame.
++func close(now: int, draws: int) -> void:
++	if not _open:
++		return
++	_open = false
++	var o: int = (n % ROWS) * N
++	var wall: int = (now - _from + 50) / 100
++	rows[o + WALL] = wall
++	rows[o + DRAWS] = draws
++	if wall > SLOW_WALL:
++		var q: int = (slow_n % SLOW) * 2
++		slow[q] = rows[o]
++		slow[q + 1] = wall
++		slow_n += 1
++	n += 1
++
++
++## The frame that started at `from` has done its work: its parts, in COLS' order but for its length and its draw calls (close). Times in microseconds.
++func note(from: int, tick: int, ticks: int, sim: int, fx: int, view: int, fill: int, stored: int, late: int, panes: int, flags: int, beams: int, shots: int, craters: int, crater_r: int, houses: int, camx: int, rerun: int, held: int) -> void:
++	if rows.is_empty():
++		return
++	var o: int = (n % ROWS) * N
++	rows[o] = tick
++	rows[o + 1] = ticks
++	rows[o + 3] = (sim + 50) / 100
++	rows[o + 4] = (fx + 50) / 100
++	rows[o + 5] = (view + 50) / 100
++	rows[o + 6] = (fill + 50) / 100
++	rows[o + 7] = stored
++	rows[o + 8] = late
++	rows[o + 10] = panes
++	rows[o + 11] = flags
++	rows[o + 12] = beams
++	rows[o + 13] = shots
++	rows[o + 14] = craters
++	rows[o + 15] = crater_r
++	rows[o + 16] = houses
++	rows[o + 17] = camx
++	rows[o + 18] = rerun
++	rows[o + 19] = held
++	_from = from
++	_open = true
++
++
++## The game's thread, at a save: copies of both lists, and env as it is now. {} with no frame of this match in it.
++func block(env: Dictionary) -> Dictionary:
++	if n == 0:
++		return {}
++	return {"rows": rows.duplicate(), "n": n, "slow": slow.duplicate(), "slow_n": slow_n, "env": env}
++
++
++## The worker's part (MatchRecorder.write_doc): block()'s copies as the file has them. Anything else is given back as it came.
++static func pack(b: Dictionary) -> Dictionary:
++	if not (b.get("rows") is PackedInt32Array):
++		return b
++	var r: PackedInt32Array = b.rows
++	var have: int = mini(int(b.n), ROWS)
++	var out: PackedInt32Array = _ordered(r, int(b.n), ROWS, N)
++	var last: int = out[(have - 1) * N]
++	var first: int = 0
++	while first < have - 1 and out[first * N] <= last - SPAN:
++		first += 1
++	var sn: int = int(b.slow_n)
++	return {"v": 1, "cols": COLS, "rows": _text(out.slice(first * N)), "slow": _text(_ordered(b.slow, sn, SLOW, 2)), "slowDropped": maxi(0, sn - SLOW), "env": b.env}
++
++
++## The ring's entries of `wide` numbers, oldest first.
++static func _ordered(a: PackedInt32Array, count: int, places: int, wide: int) -> PackedInt32Array:
++	if count <= places:
++		return a.slice(0, count * wide)
++	var at: int = (count % places) * wide
++	var out: PackedInt32Array = a.slice(at)
++	out.append_array(a.slice(0, at))
++	return out
++
++
++static func _text(a: PackedInt32Array) -> String:
++	return Marshalls.raw_to_base64(a.to_byte_array().compress(FileAccess.COMPRESSION_GZIP))
+diff --git a/render/core/main.gd b/render/core/main.gd
+index e2f1d2de1..7e401efb6 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -112,6 +112,10 @@ var _render_gpu := PackedFloat64Array()
+ var _draws := PackedInt32Array()
+ var _quitting: bool = false
+ var _last_usec: int = 0
++var frame_log := RenderFrameLog.new()   # this match's frame times, for a report (perf_block)
++var _log_fill: int = -1           # the tile field's fills and stores as the last frame's row left them (_log_frame); -1 at a match's first frame
++var _log_store: int = -1
++var _inset_drawn: bool = false    # the small window was drawn this frame
+ var _bench_two := PackedFloat64Array()     # wall-clock frame ms while two full panes are drawn
+ var _bench_other := PackedFloat64Array()   # ... and otherwise
+ var ui_hud: UiHud                 # UI's HUD
+@@ -326,6 +330,8 @@ func _ready() -> void:
+ 	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
+ 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
++	RenderNearRamp.on = (RenderNearRamp.numbers().get("on", false) == true or args.has("nearramp")) and not args.has("nonearramp")   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp)
++	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+ 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
+ 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
+ 	if host != null:
+@@ -460,6 +466,9 @@ func _view_events() -> void:
+ ## A new match. setup: additions to the match setup; left out, the game's own (_match_setup), and the host files the
+ ## opening it composes in the session's intro memory.
+ func start_match(seed: int, ai: Dictionary = {}, setup = null) -> void:
++	frame_log.begin()
++	_log_fill = -1
++	_log_store = -1
+ 	_take_off_auras()
+ 	_build_queue.clear()   # a match started while the boot builds the panes (the notice's Start): those steps were the old match's
+ 	host.hub.set_net_seat(-1)   # Controls' one seat of a network match ends with it; lan_start opens it again below
+@@ -1087,6 +1096,8 @@ func _crumb() -> void:
+ 
+ ## One displayed frame: run the ticks this frame time allows, then draw at the interpolation point.
+ func frame(delta: float) -> void:
++	var from: int = Time.get_ticks_usec()
++	frame_log.close(from, RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+ 	if lan_link != null:
+ 		lan_link.poll()   # the network link's frame, a planet loading too: the match to start, the call and the states for the cards
+ 	if host.loading() or not _build_queue.is_empty():
+@@ -1160,6 +1171,7 @@ func frame(delta: float) -> void:
+ 	var wall: float = (t0 - _last_usec) / 1000.0 if _last_usec > 0 else delta * 1000.0
+ 	_last_usec = t0
+ 	_record(wall, n, (t1 - t0) / 1000.0, (t2 - t1) / 1000.0)
++	_log_frame(from, n, t2 - t1)
+ 	frames += 1
+ 	if args.has("frames") and frames >= int(args["frames"]) and not _quitting:
+ 		_quitting = true
+@@ -1170,6 +1182,7 @@ func frame(delta: float) -> void:
+ ## from the split rig's camera for it (the first always, since it applies the world's changes), then the composite.
+ func render_view(a: float) -> void:
+ 	var S: SimState = host.S
++	_inset_drawn = false
+ 	var dr: float = _drift(a)
+ 	if far_on:
+ 		far_land.step(RenderLook.FAR_MAP_STEP)
+@@ -1209,13 +1222,14 @@ func render_view(a: float) -> void:
+ 					var sq: float = clampf(float(split_frame.sep), 0.0, 1.0)
+ 					panes[i].sky_lead = panes[0]
+ 					panes[i].sky_own = sq * sq * sq * (sq * (sq * 6.0 - 15.0) + 10.0)   # smootherstep, the panes' own blend (SplitFrame.sep)
+-				panes[i].render(host, a, split_frame.cam_x[i], Vector3(0.0, split_frame.cam_y[i], split_frame.cam_z[i]), j, pitch, _roll(a))
++				panes[i].render(host, a, split_frame.cam_x[i], Vector3(0.0, split_frame.cam_y[i], split_frame.cam_z[i]), j, split_frame.pitch_of(i) if fp != null else pitch, _roll(a))
+ 				if float(split_frame.cam_z[i]) > zmax:
+ 					zmax = float(split_frame.cam_z[i])
+ 					zfocus = panes[i].focus_z
+ 		if inset != null and compositor.has_method("inset_view"):
+ 			var iv: Dictionary = compositor.inset_view(a)
+ 			if not iv.is_empty():
++				_inset_drawn = true
+ 				inset.occlusion = occlusion
+ 				inset.cutaway = iv.get("cutaway", {})
+ 				inset.render(host, a, float(iv["cam_x"]), Vector3(0.0, float(iv["cam_y"]), float(iv["cam_z"])), iv.get("jitter", Vector2.ZERO), float(iv.get("pitch", pitch)))
+@@ -2324,6 +2338,48 @@ func _record(frame_ms: float, n: int, tick_ms: float, view_ms: float) -> void:
+ 		_draws.append(RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
+ 
+ 
++## This frame's row in the report's frame times (RenderFrameLog). Only reads. What a network match's link and the ground counted since the last frame is read every frame, kept or not:
++## a pause's re-run ticks would otherwise land on the first frame back.
++func _log_frame(from: int, n: int, view_us: int) -> void:
++	var S: SimState = host.S
++	var at := Vector3i(int(host.recorder.replay.get("ticks", 0)), 0, 0)   # (tick, past ticks run again, times held): the tick as marks[].tick counts it
++	if host.lan != null:
++		at = host.lan.frameCounts() if host.lan.has_method(&"frameCounts") else Vector3i(host.ticks, 0, 0)
++	var tf: RenderTileField = planet.tile_field
++	var fill: int = 0
++	var stored: int = 0
++	if tf != null:
++		if tf._frame != _log_fill:
++			fill = tf.fill_us
++		if _log_store >= 0:
++			stored = maxi(0, tf.version - _log_store)
++		_log_fill = tf._frame
++		_log_store = tf.version
++	if host.paused or ui_hud.is_overlay_open() or ui_hud.is_loading():
++		return   # a pause, a card, a menu or the loading picture
++	var views: int = 0
++	var late: int = 0
++	for i in range(panes.size()):
++		if i == 0 or (split_frame != null and split_frame.shows(i)):
++			views += 1
++			if panes[i]._tiles != null:
++				late += panes[i]._tiles.stand_ins
++	if _inset_drawn:
++		views += 1
++		if inset._tiles != null:
++			late += inset._tiles.stand_ins
++	var flags: int = (1 if get_window().has_focus() else 0) | (2 if S.swing != null and S.swing.active else 0)
++	frame_log.note(from, at.x, n, host.frame_tick_usec, host.frame_fx_usec, view_us, fill, stored, late, views, flags, S.beams.size(), S.shots.size(),
++		int(S.world.craters), 0 if S.craters.is_empty() else roundi(S.craters.back().r), int(S.world.structuresLost), roundi(view_cam_x), at.y, at.z)
++
++
++## The frame times for a saved match file (docs/perf/report-frames-spec.md), on the game's thread: copies of the lists, and the window as it is now. {} before a match's first frame. Netcode's link asks for it by this name.
++func perf_block() -> Dictionary:
++	var px: Vector2i = get_window().size
++	return frame_log.block({"w": px.x, "h": px.y, "vsync": int(DisplayServer.window_get_vsync_mode()), "hz": maxi(0, roundi(DisplayServer.screen_get_refresh_rate())), "maxFps": Engine.max_fps,
++		"freeMB": int(OS.get_memory_info().get("free", 0)) / 1048576, "worldW": roundi(SimConst.W), "settings": UiFeedback.settings_line(ui_hud.opts)})
++
++
+ func perf_summary() -> Dictionary:
+ 	return {
+ 		"frame_ms": _mean(_ring[0]), "frame_p95": _pct(_ring[0], 0.95), "tick_ms": _mean(_ring[1]), "fx_ms": _mean(_ring[2]),
+@@ -2397,6 +2453,7 @@ static func _dist(v) -> String:
+ ## there is nothing to save or the file could not be written (the HUD then says so).
+ func _record_report(tags: String, note: String, reason: String = "report") -> String:
+ 	host.recorder.settings = "" if _solo_dir != "" else UiFeedback.settings_line(ui_hud.opts)   # in the player's folder the file says where the settings (and dials) were; beside the game it holds what a network save holds
++	host.recorder.perf = perf_block()
+ 	var saved: String = host.record_file(reason, tags, note, _solo_dir)   # reason "save" is the HUD's "Save this match" (a file the player chose to keep: the recorder never prunes it); "pause" and "over" are the cards'; F9 and the feedback panel stay "report"
+ 	if saved != "":
+ 		UiReportLogs.report_saved(MatchRecorder.DIR)   # X-28: the game's log goes beside the match file, cut to its last 200 KB and cleaned of folder paths and names
+diff --git a/render/core/match_recorder.gd b/render/core/match_recorder.gd
+index a2d395d05..8986e6aed 100644
+--- a/render/core/match_recorder.gd
++++ b/render/core/match_recorder.gd
+@@ -25,6 +25,7 @@ var done: bool = false                # the match is over (a KO) or its record i
+ var replay: Dictionary = {}
+ var exact: bool = true                # false once the match was played with numbers other than the data's (Tools' dev dials, render/core/dev_dials.gd): the file is still written, flagged "replayExact": false, because its replay would not play back on the data
+ var settings: String = ""             # the report's Settings line (UiFeedback.settings_line), set by the game just before a save, so the file says where the settings and the dials were; "" writes no field
++var perf: Dictionary = {}             # the frame times (RenderFrameLog.block), set by the game just before a save and taken by it; {} writes no field
+ var marks: Array = []                 # [{tick, kind, tag, note, at}], one per report
+ var _seed: int = 0
+ var _su: Dictionary = {}
+@@ -94,6 +95,7 @@ func arm(seed_: int, _ai: Dictionary, su_: Dictionary) -> void:
+ 	exact = true
+ 	replay = {}
+ 	marks = []
++	perf = {}
+ 
+ 
+ ## The record's header, from the state the match was started in (read before any toggle of this match, as SimReplay.recorder does).
+@@ -213,6 +215,9 @@ func save(S: SimState, reason: String, tag: String, note: String, build: Diction
+ 		doc["settings"] = settings
+ 	if not exact:
+ 		doc["replayExact"] = false
++	if not perf.is_empty():
++		doc["perf"] = perf
++		perf = {}   # (the worker has it now)
+ 	queue(write_doc.bind(doc, where, fname, vals))
+ 	return fname
+ 
+@@ -221,6 +226,8 @@ func save(S: SimState, reason: String, tag: String, note: String, build: Diction
+ static func write_doc(doc: Dictionary, where: String, fname: String, vals: Array = [], prune: bool = true) -> void:
+ 	if not vals.is_empty():
+ 		doc.replay.final = SimHash.hashValues(vals)
++	if doc.get("perf") is Dictionary:
++		doc.perf = RenderFrameLog.pack(doc.perf)   # the frame times, of either kind of file
+ 	var path: String = where.path_join(fname)
+ 	var part: String = path + ".part"
+ 	var f := FileAccess.open(part, FileAccess.WRITE)
+diff --git a/render/core/near_ramp.gd b/render/core/near_ramp.gd
+new file mode 100644
+index 000000000..cf1afcea8
+--- /dev/null
++++ b/render/core/near_ramp.gd
+@@ -0,0 +1,512 @@
++class_name RenderNearRamp
++extends RefCounted
++## The near ground held down by place (docs/rendering/near-ramp.md; STILL GROUND). Between the fight's line and the lens, land may not stand over a ramp: it starts at the line's own ground, before any hit dug it, and climbs
++## toward the lens's side at one fixed slope. The sight line it replaces (RenderTileGround._profile, tile_fore) ran from this frame's lens, so the ground in front changed shape whenever the camera moved. Nothing about the
++## lens is in the ramp. The camera's side of it: the lens looks down on the line steeper than the ramp climbs, wherever land stands to it (Camera's near-ground).
++##   the ramp at u along the line and z in front of it  =  the lowest the line's ground lies within side * z either way  +  slope * z (+ beyond * z past reach)  -  the dig's share
++##   the dig's share: a hit that dug the line by D opens the ground in front of it by D at the line and dig * z less further out, so the view goes down to its floor; from D / dig out it closes again at digBack.
++## A turn of the planet: the line it left stays held, so what it pressed keeps its shape, but for the land that comes to lie on or behind the line, or within its own height of it (letGo), which is let go.
++## The points are the planet's, STEP apart along the line, read once from the match's own ground (RenderTileField.line_ground) and kept: they don't wait for a tile, and no zoom moves them.
++## One for each pane; two panes on one line hold the same ramp. Reads the match, writes nothing in it.
++
++const N: int = 512            # the texture's points along the line, by their number modulo N; a power of two
++const STEP: float = 32.0      # units between them
++const KEEP: int = 184         # points kept either side of the camera; the rest of N stands empty, more than the widest window, so the two ends never meet in one
++const ROWS: int = 8           # each point's own ground, and the lowest within 1, 2, 4, .. 64 points either side; as many rows again for how deep it's dug
++const NONE: float = 1.0e6     # nothing is held there
++const AXIS_TOL: float = 1.0e-5   # the line is the same one while its axis is within this of the kept one's (a quarter of a unit on the ground at medium)
++const FADE: Vector2 = Vector2(4800.0, 5300.0)   # nothing is held further from the camera than y along the line; from x on the ramp climbs away
++const READS: int = 6          # points read a frame as the camera goes along the line: 11,000 units a second
++const BATCH: int = 16         # ... and that many wait for one reckoning of the rows, far out of every fight's picture
++const SAME: float = 0.3       # units: under half a pixel at the nearest the line is ever drawn
++const HELD: int = 2           # lines a turn left that are still held
++
++static var on: bool = false
++static var _data: Dictionary = {}
++
++var line: Line = null
++var held: Array = []          # [Line], the newest first
++var tex: ImageTexture = null  # the rows of the line, then of the held ones: the material's plane_tex while the ramp is on, so it takes no texture unit of its own
++var dug: bool = false         # a hit has dug the line somewhere here
++var reads: int = 0            # points read from the match's ground, times the rows were reckoned, and lines let go while they could still be seen (the checks)
++var reckons: int = 0
++var forced: int = 0
++var usec: int = 0             # what the last update took
++var _S: SimState = null
++var _turning: bool = false
++var _rest: int = 0
++var _n: int = 0
++var _hash: int = 0
++var _store := PackedFloat64Array()
++var _soft: Dictionary = {}    # points a turn read from the tiles, still to be read from the match: {point: its ground there, NAN not yet read}
++var _sent: Dictionary = {}
++var _spare: Array = []
++var _img: Image = null
++var _stale: bool = true
++var _pend := Vector2i.ZERO    # points read at the line's two ends whose rows are still to be reckoned
++
++
++## One line: a great circle with its points.
++class Line extends RefCounted:
++	var p := Vector3.UP       # a place on it, the heading there and its side toward the lens, and how far along the line that place is
++	var h := Vector3.RIGHT
++	var s := Vector3.BACK
++	var u: float = 0.0
++	var lo: int = 0           # the points it holds: from lo up to hi
++	var hi: int = 0
++	var rows := PackedFloat32Array()   # ROWS of the ground, then ROWS of the dig, N points each
++	var raw := PackedByteArray()       # ... as the texture takes them
++
++	static var _bare := PackedFloat32Array()
++
++	func _init() -> void:
++		empty()
++
++	func empty() -> void:
++		if _bare.is_empty():
++			_bare.resize(N * ROWS)
++			_bare.fill(NONE)
++			_bare.resize(N * ROWS * 2)   # (the rest: no dig, 0)
++		rows = _bare.duplicate()
++		lo = 0
++		hi = 0
++
++	## How far along the line direction d lies.
++	func place(d: Vector3, r: float) -> float:
++		return u + atan2(h.dot(d), p.dot(d)) * r
++
++	func at(x: float, r: float) -> Vector3:
++		var a: float = (x - u) / r
++		return p * cos(a) + h * sin(a)
++
++
++## data/render/sight-line.json's ramp: its numbers.
++static func numbers() -> Dictionary:
++	if _data.is_empty():
++		var d = RenderTileGround.sight_data().get("ramp")
++		_data = d if d is Dictionary else {"on": false, "slope": 0.22, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.13, "digBack": 0.5, "letGo": 1.0}
++	return _data
++
++
++## This frame's line: the camera's place on it (pv), its heading and its side toward the lens; half: half the picture's width at the line, units; turn: the match is turning the planet.
++func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: Vector3, half: float, turn: bool) -> void:
++	var t0: int = Time.get_ticks_usec()
++	var r: float = field.R
++	if line == null or _S != S:
++		_S = S
++		line = Line.new()
++		held.clear()
++		_soft.clear()
++		_turning = false
++		_n = 0
++		_hash = 0
++		_store = PackedFloat64Array()
++		_lay(pv, hd, sd, 0.0)
++	var off: float = (sd - line.s).length()
++	if off > 0.35 or line.p.dot(pv) < 0.5:   # another line altogether (a cut), or one the camera has left
++		held.clear()
++		_soft.clear()
++		_turning = false
++		line.empty()
++		_lay(pv, hd, sd, 0.0)
++	elif off > AXIS_TOL:
++		if not _turning:
++			_hold()
++			_turning = true
++		_swing(pv, hd, sd, r)
++		_rest = 0
++	elif _turning and not turn:   # (held still in the middle of a turn, by a pause, it's the same turn)
++		_rest += 1
++		if _rest > 1:
++			_turning = false
++	var x: float = line.place(pv, r)
++	if absf(x - line.u) > 0.25 * r:   # the anchor goes with the camera, so a flight round the planet has no seam
++		var a: float = (x - line.u) / r
++		var h: Vector3 = (line.h * cos(a) - line.p * sin(a)).normalized()
++		line.p = pv
++		line.h = (h - pv * h.dot(pv)).normalized()
++		line.u = x
++	var c: int = roundi(x / STEP)
++	if _turning:
++		_read_turn(S, field, c, half)
++	else:
++		_read_still(S, field, c, half)
++	for i in range(held.size() - 1, -1, -1):   # out of every picture
++		var l: Line = held[i]
++		if acos(clampf(l.at(0.5 * float(l.lo + l.hi) * STEP, r).dot(pv), -1.0, 1.0)) * r > FADE.y + 4.0 * maxf(half, 900.0):
++			_spare.append(l)
++			held.remove_at(i)
++			_stale = true
++	if _stale:
++		_send()
++	usec = Time.get_ticks_usec() - t0
++
++
++func _pack() -> void:
++	line.raw = line.rows.to_byte_array()
++	_stale = true
++
++
++func _send() -> void:
++	_stale = false
++	var b: PackedByteArray = line.raw.duplicate()
++	for i in range(mini(held.size(), HELD)):
++		b.append_array(held[i].raw)
++	b.resize(N * ROWS * 2 * 4 * (1 + HELD))
++	if _img == null:
++		_img = Image.create_from_data(N, ROWS * 2 * (1 + HELD), false, Image.FORMAT_RF, b)
++		tex = ImageTexture.create_from_image(_img)
++	else:
++		_img.set_data(N, ROWS * 2 * (1 + HELD), false, Image.FORMAT_RF, b)
++		tex.update(_img)
++
++
++func _lay(pv: Vector3, hd: Vector3, sd: Vector3, u: float) -> void:
++	line.p = pv
++	line.h = (hd - pv * hd.dot(pv)).normalized()
++	line.s = sd
++	line.u = u
++
++
++## The turn begins: the line as it stood is held, and the turning one starts from its points.
++func _hold() -> void:
++	if line.raw.is_empty():
++		line.raw = line.rows.to_byte_array()
++	held.push_front(line)
++	_stale = true
++	var was: Line = line
++	line = _spare.pop_back() if not _spare.is_empty() else Line.new()
++	line.p = was.p
++	line.h = was.h
++	line.s = was.s
++	line.u = was.u
++	while held.size() > HELD:
++		_spare.append(held.pop_back())
++		forced += 1
++
++
++## The line turned a little further about the place where the two cross: that place keeps its number.
++func _swing(pv: Vector3, hd: Vector3, sd: Vector3, r: float) -> void:
++	var q: Vector3 = line.s.cross(sd)
++	q = q.normalized() if q.length_squared() > 1.0e-14 else pv
++	if q.dot(pv) < 0.0:
++		q = -q
++	if q.dot(pv) < 0.9:
++		q = pv
++	var u: float = line.place(q, r)
++	line.p = (q - sd * q.dot(sd)).normalized()
++	line.h = (hd - line.p * hd.dot(line.p) - sd * hd.dot(sd)).normalized()
++	line.s = sd
++	line.u = u
++
++
++## While the planet turns every point lies over new ground each frame: every other one is read from the tiles, as the sight line's were, out to where the picture and the widest window end. What the tiles don't have finest
++## yet is a little off; it's put right once the turn has ended (_read_still).
++func _read_turn(S: SimState, field: RenderTileField, c: int, half: float) -> void:
++	var nd: Dictionary = numbers()
++	var m: int = mini(KEEP, ceili((half + float(nd.side) * float(nd.reach)) / STEP / 2.0) * 2)
++	c = c & ~1
++	line.empty()
++	_pend = Vector2i.ZERO
++	line.lo = c - m
++	line.hi = c + m + 1
++	_soft.clear()
++	var n: int = m + 1
++	var at := PackedFloat64Array()
++	var hs := PackedFloat32Array()
++	var ds := PackedFloat32Array()
++	var tops := PackedFloat32Array()
++	at.resize(n * 3)
++	hs.resize(n)
++	ds.resize(n)
++	tops.resize(n)
++	var digs: bool = field.grooves > 0
++	for i in range(n):
++		var d: Vector3 = line.at(float(line.lo + 2 * i) * STEP, field.R)
++		at[i * 3] = d.x
++		at[i * 3 + 1] = d.y
++		at[i * 3 + 2] = d.z
++		hs[i] = field.height_at(d)
++		ds[i] = field.dug_there() if digs else 0.0
++		tops[i] = field.top_there(d) if hs[i] >= 0.0 else 0.0
++	var bw: PackedFloat64Array = WorldStore.bowlsAtBatch(S, at)
++	dug = false
++	for i in range(n):
++		var q: Vector2 = _parts(hs[i] + ds[i], tops[i], float(bw[i]) - ds[i])
++		_put(line.lo + 2 * i, q)
++		if i > 0:
++			_put(line.lo + 2 * i - 1, Vector2(0.5 * (line.rows[(line.lo + 2 * i - 2) & (N - 1)] + q.x), 0.5 * (line.rows[N * ROWS + ((line.lo + 2 * i - 2) & (N - 1))] + q.y)))
++	for k in range(line.lo, line.hi):
++		_soft[k] = NAN
++	_seen(S)
++	_reckon(line.lo, line.hi - 1)
++	_pack()
++
++
++## A line that stands: the points that come into reach as the camera goes along it, those a new hit dug, and a turn's points read again from the match's own ground.
++func _read_still(S: SimState, field: RenderTileField, c: int, half: float) -> void:
++	var lo: int = c - KEEP
++	var hi: int = c + KEEP + 1
++	var sent: bool = false
++	if line.hi <= line.lo or line.lo >= hi or line.hi <= lo:
++		line.empty()
++		dug = false
++		line.lo = c
++		line.hi = c
++		_pend = Vector2i.ZERO
++		_soft.clear()
++		_seen(S)
++	while line.lo < lo:
++		_drop(line.lo)
++		line.lo += 1
++	while line.hi > hi:
++		line.hi -= 1
++		_drop(line.hi)
++	# a new hit
++	var touched: Vector2i = _hits(S, field.R)
++	if touched.y >= touched.x:
++		for k in range(maxi(touched.x, line.lo), mini(touched.y, line.hi - 1) + 1):
++			_put(k, _read(S, field, k))
++			_soft.erase(k)
++		_reckon(maxi(touched.x, line.lo), mini(touched.y, line.hi - 1))
++		sent = true
++	var first: bool = line.hi - line.lo < 2 * ceili(half / STEP)   # nothing to see yet: all of it at once
++	var room: int = 4 * KEEP if first else READS
++	while room > 0 and (line.lo > lo or line.hi < hi):
++		room -= 1
++		if line.hi >= hi or (line.lo > lo and c - line.lo < line.hi - c):
++			line.lo -= 1
++			_put(line.lo, _read(S, field, line.lo))
++			_pend.x += 1
++		else:
++			_put(line.hi, _read(S, field, line.hi))
++			line.hi += 1
++			_pend.y += 1
++	if _pend.x >= BATCH or (_pend.x > 0 and (first or line.lo == lo)):
++		_reckon(line.lo, line.lo + _pend.x - 1)
++		_pend.x = 0
++		sent = true
++	if _pend.y >= BATCH or (_pend.y > 0 and (first or line.hi == hi)):
++		_reckon(line.hi - _pend.y, line.hi - 1)
++		_pend.y = 0
++		sent = true
++	# a turn's points: the match's own ground where it's the same to less than half a pixel, else once the point is out of the picture
++	if not _soft.is_empty():
++		var far: float = half + float(numbers().side) * float(numbers().reach) + STEP
++		var left: int = READS
++		var from: int = 1 << 40
++		var to: int = -(1 << 40)
++		for k in _soft.keys():
++			if k < line.lo or k >= line.hi:
++				_soft.erase(k)
++				continue
++			var v = _soft[k]
++			if not v is Vector2:
++				if left <= 0:
++					continue
++				left -= 1
++				v = _read(S, field, k)
++				_soft[k] = v
++			var q: int = k & (N - 1)
++			if (absf(v.x - line.rows[q]) < SAME and absf(v.y - line.rows[N * ROWS + q]) < SAME) or absf(float(k - c)) * STEP > far:
++				_put(k, v)
++				_soft.erase(k)
++				from = mini(from, k)
++				to = maxi(to, k)
++		if to >= from:
++			_reckon(from, to)
++			sent = true
++	if sent:
++		_pack()
++
++
++## A point's ground before any hit, with a lake's or the sea's top over it, and how deep it's dug: from the match's own ground and marks.
++func _read(S: SimState, field: RenderTileField, k: int) -> Vector2:
++	reads += 1
++	var d: Vector3 = line.at(float(k) * STEP, field.R)
++	var g: Vector2 = field.line_ground(d)
++	return _parts(g.x, g.y, WorldStore.heightDelta(S, d.x, d.y, d.z) if int(S.storeN) > 0 else 0.0)
++
++
++## (the ramp's foot, the dig's depth): h the ground before any hit, top the water's over it (far down where it's dry), mark what the hits added. A heap or a lip lifts the foot; a dig under water opens nothing.
++static func _parts(h: float, top: float, mark: float) -> Vector2:
++	if h < 0.0:
++		top = maxf(top, 0.0)
++	var was: float = maxf(h, top)
++	var now: float = maxf(h + mark, top)
++	return Vector2(maxf(was, now), maxf(was - now, 0.0))
++
++
++func _put(k: int, v: Vector2) -> void:
++	var q: int = k & (N - 1)
++	line.rows[q] = v.x
++	line.rows[N * ROWS + q] = v.y
++	if v.y > 0.0:
++		dug = true
++
++
++func _drop(k: int) -> void:
++	var q: int = k & (N - 1)
++	for r in range(ROWS):
++		line.rows[r * N + q] = NONE
++		line.rows[(ROWS + r) * N + q] = 0.0
++
++
++## The rows over points a to b, which have changed: each is the lower (a dig: the deeper) of two places in the row before, which between them cover it.
++func _reckon(a: int, b: int) -> void:
++	if b < a:
++		return
++	reckons += 1
++	const M: int = N - 1
++	var w: PackedFloat32Array = line.rows
++	line.rows = PackedFloat32Array()   # (one owner while it's written, or every write copies it)
++	for r in range(1, ROWS):
++		var reach: int = 1 << (r - 1)
++		var h: int = maxi(reach >> 1, 1)
++		var o: int = r * N
++		var p: int = o - N
++		for k in range(a - reach, b + reach + 1):
++			var v: float = minf(w[p + ((k - h) & M)], w[p + ((k + h) & M)])
++			w[o + (k & M)] = v if r > 1 else minf(v, w[k & M])
++	if dug:
++		for r in range(ROWS + 1, 2 * ROWS):
++			var reach: int = 1 << (r - ROWS - 1)
++			var h: int = maxi(reach >> 1, 1)
++			var o: int = r * N
++			var p: int = o - N
++			for k in range(a - reach, b + reach + 1):
++				var v: float = maxf(w[p + ((k - h) & M)], w[p + ((k + h) & M)])
++				w[o + (k & M)] = v if r > ROWS + 1 else maxf(v, w[ROWS * N + (k & M)])
++	line.rows = w
++
++
++## The points the hits since the last look can have changed: (first, last), last < first for none. A rollback's records, taken back or put in others' places, count too.
++func _hits(S: SimState, r: float) -> Vector2i:
++	var n: int = int(S.storeN)
++	if n == _n and int(S.storeHash) == _hash:
++		return Vector2i(0, -1)
++	const W: int = WorldStore.STRIDE
++	var c: int = RenderLineMarks.same(S.store, _store, mini(n, _n)) if _n > 0 else 0
++	var out := Vector2i(0, -1)
++	for k in range(c, _n):
++		out = _join(out, _reach(_store, k, r))
++	for k in range(c, n):
++		out = _join(out, _reach(S.store, k, r))
++		var sk: int = int(S.store[k * W + WorldStore.O_SUP])
++		if sk >= 0 and sk < k:
++			out = _join(out, _reach(S.store, sk, r))
++	_seen(S)
++	return out
++
++
++func _seen(S: SimState) -> void:
++	if int(S.storeN) == _n and int(S.storeHash) == _hash:
++		return
++	_n = int(S.storeN)
++	_hash = int(S.storeHash)
++	_store = S.store.slice(0, _n * WorldStore.STRIDE)
++
++
++static func _join(a: Vector2i, b: Vector2i) -> Vector2i:
++	if b.y < b.x:
++		return a
++	return b if a.y < a.x else Vector2i(mini(a.x, b.x), maxi(a.y, b.y))
++
++
++## Record k's points on the line: its reach as WorldStore reads it (RenderLineMarks._forget's), round its middle, or along a groove's length.
++func _reach(st: PackedFloat64Array, k: int, r: float) -> Vector2i:
++	var o: int = k * WorldStore.STRIDE
++	var kd: int = int(st[o])
++	var reach: float
++	var a := Vector3(st[o + 1], st[o + 2], st[o + 3])
++	var b: Vector3 = a
++	if kd == WorldStore.KIND_CRATER or kd == WorldStore.KIND_MERGE:
++		reach = WorldStore.REACH_R * float(st[o + 4])
++	elif kd == WorldStore.KIND_SCORCH or kd == WorldStore.KIND_HEAP:
++		reach = float(st[o + 4])
++	elif kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
++		reach = RenderTileField.LIP_OUT * float(st[o + 8])
++		b = Vector3(st[o + 4], st[o + 5], st[o + 6])
++	else:
++		return Vector2i(0, -1)   # a crack adds no height
++	reach = reach * 1.05 + STEP
++	var za: float = asin(clampf(line.s.dot(a), -1.0, 1.0)) * r
++	var zb: float = asin(clampf(line.s.dot(b), -1.0, 1.0)) * r
++	if za * zb > 0.0 and minf(absf(za), absf(zb)) > reach:
++		return Vector2i(0, -1)
++	var ua: float = line.place(a, r)
++	var ub: float = line.place(b, r)
++	return Vector2i(floori((minf(ua, ub) - reach) / STEP), ceili((maxf(ua, ub) + reach) / STEP))
++
++
++## What the shader reads (tile_read.gdshaderinc tile_ramp): the camera's frame is the line's own; a held line brings its own.
++func uniforms(mats: Array, pv: Vector3, r: float) -> void:
++	var nd: Dictionary = numbers()
++	var u: Dictionary = {"ramp_n": 1 + held.size(), "ramp_r": r, "ramp_u": _fold(line.place(pv, r)), "plane_tex": tex,
++		"ramp_k": Vector4(float(nd.slope), float(nd.reach), float(nd.beyond), float(nd.side)), "ramp_dig": Vector3(float(nd.dig), float(nd.digBack), float(nd.letGo))}
++	for i in range(held.size()):
++		var l: Line = held[i]
++		var x: float = 0.5 * float(l.lo + l.hi) * STEP
++		var p: Vector3 = l.at(x, r)
++		u["ramp_p%d" % (i + 1)] = p
++		u["ramp_h%d" % (i + 1)] = (l.h - p * l.h.dot(p)).normalized()
++		u["ramp_s%d" % (i + 1)] = l.s
++		u["ramp_u%d" % (i + 1)] = _fold(x)
++	for k in u:
++		if _sent.get(k) != u[k]:
++			_sent[k] = u[k]
++			for m in mats:
++				m.set_shader_parameter(k, u[k])
++
++
++## The texture repeats every N points, and a place far round the planet is too long a number for the shader.
++static func _fold(x: float) -> float:
++	return fposmod(x, float(N) * STEP)
++
++
++## tile_ramp's twin (tile_read.gdshaderinc): the height y at direction d as it's held; pv, hd, sd this frame's line at the camera. opened 0 leaves the digs on the line out of it.
++func hold(y: float, d: Vector3, pv: Vector3, hd: Vector3, sd: Vector3, r: float, opened: float = 1.0) -> float:
++	if line == null:
++		return y
++	var z: float = asin(clampf(d.dot(sd), -1.0, 1.0)) * r
++	if z <= 0.0:
++		return y
++	var du: float = atan2(d.dot(hd), d.dot(pv)) * r
++	var x: float = line.place(pv, r) + du
++	var lim: float = _limit(line, x, du, z, opened)
++	for l in held:
++		var za: float = asin(clampf(d.dot(l.s), -1.0, 1.0)) * r
++		if za <= 0.0:
++			continue
++		var mid: float = 0.5 * float(l.lo + l.hi) * STEP
++		var xa: float = l.place(d, r)
++		var la: float = _limit(l, xa, xa - mid, za, opened)
++		if la < lim:
++			lim = minf(lim, maxf(la, _row(line, 0, x) - _row(line, ROWS, x) * opened - float(numbers().letGo) * z))
++	return minf(y, lim)
++
++
++static func _row(l: Line, r: int, x: float) -> float:
++	var q: float = x / STEP
++	var a: int = floori(q)
++	return lerpf(l.rows[r * N + (a & (N - 1))], l.rows[r * N + ((a + 1) & (N - 1))], q - float(a))
++
++
++static func _limit(l: Line, x: float, du: float, z: float, opened: float) -> float:
++	if absf(du) >= FADE.y:
++		return NONE
++	var nd: Dictionary = numbers()
++	var lv: float = clampf(log(maxf(float(nd.side) * z / STEP, 0.5)) / log(2.0) + 1.0, 0.0, float(ROWS - 1))
++	var r0: int = int(lv)
++	var r1: int = mini(r0 + 1, ROWS - 1)
++	var e: float = lerpf(_row(l, r0, x), _row(l, r1, x), lv - float(r0))
++	var dg: float = lerpf(_row(l, ROWS + r0, x), _row(l, ROWS + r1, x), lv - float(r0)) * opened
++	return e + float(nd.slope) * minf(z, float(nd.reach)) + float(nd.beyond) * (maxf(z - float(nd.reach), 0.0) + maxf(absf(du) - FADE.x, 0.0)) - share(dg, z)
++
++
++## How far a dig D deep on the line opens the ramp z in front of it.
++static func share(dg: float, z: float) -> float:
++	var nd: Dictionary = numbers()
++	var rise: float = float(nd.slope) - float(nd.dig)
++	var far: float = dg / float(nd.dig)
++	return maxf(dg + rise * minf(z, far) - float(nd.digBack) * maxf(z - far, 0.0), 0.0) if dg > 0.0 else 0.0
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index 8a2e4298c..5fcd0014d 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -289,7 +289,7 @@ func _bs_tiles(S: SimState) -> bool:
+ 			tile_field.add_feet(cv[2])
+ 		if _crowd != null:
+ 			for cm in _crowd.chunks:
+-				tile_field.add_feet(cm)
++				tile_field.add_feet(cm, true)   # (_tile_foot_slice and _crowd_still see to them)
+ 	if not tile_field.boot(RenderLook.TILE_BOOT_US):
+ 		return false
+ 	if not tile_field.boot_near(RenderLook.TILE_BOOT_US):
+diff --git a/render/core/sim_host.gd b/render/core/sim_host.gd
+index ceeda3044..1c6047c93 100644
+--- a/render/core/sim_host.gd
++++ b/render/core/sim_host.gd
+@@ -52,6 +52,8 @@ var plough := RenderPlough.new()       # the ground drawn open up to a sliding b
+ var _marks0: int = 0                   # the store's marks at the same two ticks (marks_before)
+ var _marks1: int = 0
+ var fx_usec: int = 0            # cost of the last fx consume and camera step
++var frame_tick_usec: int = 0    # ... and both over every tick of this frame, for a report's frame times (RenderFrameLog)
++var frame_fx_usec: int = 0
+ var _prev := PackedFloat64Array()
+ var _cur := PackedFloat64Array()
+ var _skip_intro: int = 0        # skip_intro(): 0 not asked, 1 for the next pre-clock tick, 2 until the intro ends
+@@ -275,6 +277,8 @@ func load_step() -> bool:
+ 
+ ## Run as many fixed ticks as the frame time allows (overview.md: acc += min(0.1, frame)). Returns the tick count.
+ func advance(frame_dt: float, vw: float, vh: float) -> int:
++	frame_tick_usec = 0
++	frame_fx_usec = 0
+ 	if paused:
+ 		if lan != null:
+ 			lan.idle()   # the link and the packets go on through a pause, so the other PC waits instead of losing the link
+@@ -669,6 +673,8 @@ func tick(vw: float, vh: float) -> void:
+ 		jitter = Vector2.ZERO
+ 	fx_usec = Time.get_ticks_usec() - t1
+ 	tick_usec = t1 - t0
++	frame_tick_usec += tick_usec
++	frame_fx_usec += fx_usec
+ 	ticks += 1
+ 	_prev = _cur
+ 	_cur = _capture()
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index e65c89e1c..07cd6e342 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -266,6 +266,11 @@ var _near_made: bool = false
+ var _boot_f: int = 0
+ var _boot_i: int = 0
+ var _foots: Array = []               # [multimesh, next instance] still to be set on the ground
++var _feet_own: Dictionary = {}       # the multimeshes that are set on new ground by whoever placed them (the crowd: PlanetView)
++var _feet_due: Dictionary = {}       # tiles (TILE_GROOVE_LEVEL) with new ground: what stands on them is set down again
++static var feet_follow: bool = true  # off (tools only): it stays where the load put it, on the widest tiles' ground
++static var feet_record: bool = false # tools only: feet_set keeps what's set down again (a headless run keeps no MultiMesh data)
++var feet_set: Dictionary = {}        # ... [multimesh, instance] -> height
+ var _off := PackedFloat32Array()
+ var _off_col := PackedInt32Array()
+ var _off_img: Image
+@@ -344,6 +349,8 @@ func begin(S: SimState) -> void:
+ 	_off_img = Image.create_from_data(OFF_N, 1, false, Image.FORMAT_RGF, _off.to_byte_array())
+ 	off_tex = ImageTexture.create_from_image(_off_img)
+ 	_foots.clear()
++	_feet_own.clear()
++	_feet_due.clear()
+ 
+ 
+ ## Per column, how far inside a place's band: the buildings stand on the strip's ground, so its heights hold there.
+@@ -861,6 +868,7 @@ func fill(budget_us: int) -> void:
+ 	if not _card_late.is_empty():
+ 		for lay in _card_late.keys().slice(0, RenderLook.TILE_CARD_LATE):
+ 			_to_card(lay)
++	_feet_slice(t0, budget_us)
+ 	_foot_slice(t0, budget_us)
+ 	_crater_slice()
+ 	fill_us = clock_us() - t0
+@@ -1149,6 +1157,8 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 		idx = WorldField.ensure(_F, f, ni, nj)
+ 		h = _F.h[idx]
+ 		dp = WorldField.dirOf(f, ni, nj, nN)
++		if h < 0.0 and _F.P.deepSea:   # the open sea's bed, as WorldField.sample and block have it: the kept nodes are the ground before it
++			h = WorldDeep.bed(_F.P, dp[0], dp[1], dp[2], h)
+ 	reads += 1
+ 	var wet: float = 0.0
+ 	if _job_recs:
+@@ -1395,6 +1405,7 @@ func _put(slot: int) -> void:
+ 	_walk_at = _frame
+ 	_owed = false
+ 	_kept = false
++	_feet_ask(_job_key)
+ 	_pl_up.erase(_job_key)
+ 	_card_late.erase(slot)
+ 	_hs[slot] = _job_h.duplicate()
+@@ -2515,6 +2526,22 @@ func dug_there() -> float:
+ 	return -(g[q + TEX + 1] + (1.0 - _at_a) * (g[q + TEX] - g[q + TEX + 1]) + (1.0 - _at_b) * (g[q + 1] - g[q + TEX + 1]))
+ 
+ 
++## The water's top at the place height_at read last: a lake's, a river's or a filled hole's level at the corners of its cell, the highest of them; -1.0e9 where none is wet. (The sea's is 0, which its
++## reader has already.) All four corners, not the nearest one: at a shore the nearest may be dry while the ground there is under the level. A tile too coarse for height_at to remember is asked by water_top.
++func top_there(d: Vector3) -> float:
++	if _at_lay < 0:
++		return water_top(d)
++	var ws: PackedFloat32Array = _wets[_at_lay]
++	if ws.is_empty():
++		return -1.0e9
++	var hs: PackedFloat32Array = _hs[_at_lay]
++	var top: float = -1.0e9
++	for q in [_at_q, _at_q + 1, _at_q + TEX, _at_q + TEX + 1]:
++		if ws[q] > 0.0:
++			top = maxf(top, hs[q] + ws[q])
++	return top
++
++
+ ## The body offset's table, for the columns round x: drawn ground less the sim's base. A function of place alone, so what
+ ## stands there takes the same lift whoever stands there. A few columns a frame; it uploads only if one moved.
+ func keep_off(x: float, budget: int) -> void:
+@@ -4163,6 +4190,15 @@ func _stand_ground(col: int, d: Vector3) -> float:
+ 	return g - WorldStore.bowlsAt(_S, d.x, d.y, d.z)   # less the bowls only (parts()[3] bit for bit, the lift not measured): the tiles carry the grooves and a level floor's lift (one not yet baked: he stands on the drawn, unbaked ground)
+ 
+ 
++## The match's own ground at d less every hit, and the water's top over it (-1.0e9 where it's dry; the sea's is 0): what the near ramp starts from (RenderNearRamp). It asks no tile, so it's the same before one is made.
++func line_ground(d: Vector3) -> Vector2:
++	var h: float = _sim_ground(d)
++	if h < 0.0:
++		return Vector2(h, 0.0)
++	var wet: float = WorldField.recordWater(_S, d.x, d.y, d.z, h)
++	return Vector2(h, h + wet if wet > 0.0 else -1.0e9)
++
++
+ func _sim_ground(d: Vector3) -> float:
+ 	return WorldField.applyRecords(_S, d.x, d.y, d.z, SimField.heightOf(int(_S.frame.seed), int(_S.frame.gen), 1, d.x, d.y, d.z))
+ 
+@@ -4265,9 +4301,12 @@ func lift(x: float, y: float, z: float) -> float:
+ 
+ 
+ ## The cover's, the trees' and the props' feet: on the planet's ground, a slice a frame. Nothing stands in the sea.
+-func add_feet(mm: MultiMesh) -> void:
++## own: whoever placed them sets them on new ground too.
++func add_feet(mm: MultiMesh, own: bool = false) -> void:
+ 	if mm != null and mm.instance_count > 0:
+ 		_foots.append([mm, 0])
++		if own:
++			_feet_own[mm] = true
+ 
+ 
+ func feet_left() -> int:
+@@ -4326,6 +4365,57 @@ func _crater_slice() -> void:
+ 			_crater_k -= 1
+ 
+ 
++## Tile k has new ground: what stands on it is set down again. The load sets every foot on the finest tile there is by then, and that's points 512 units apart but near the start: one tree in five stood
++## 15 units and more over its ground, or in it, once the fine tiles had come (docs/rendering/feet-follow.md).
++func _feet_ask(k: int) -> void:
++	if not feet_follow or _stand_by.is_empty():
++		return
++	const G: int = RenderLook.TILE_GROOVE_LEVEL
++	var f: int = k & 7
++	var L: int = (k >> 3) & 7
++	var i: int = (k >> 6) & 511
++	var j: int = (k >> 15) & 511
++	if L >= G:
++		var on: int = key_of(f, G, i >> (L - G), j >> (L - G))
++		if _stand_by.has(on):
++			_feet_due[on] = true
++		return
++	var n: int = 1 << (G - L)
++	for b in range(n):
++		for a in range(n):
++			var on: int = key_of(f, G, i * n + a, j * n + b)
++			if _stand_by.has(on):
++				_feet_due[on] = true
++
++
++## ... in the frame the ground is drawn, one tile's at least; the rest as the fill's time allows.
++func _feet_slice(t0: int, budget_us: int) -> void:
++	if _feet_due.is_empty() or not _foots.is_empty():   # (while the load still sets them, those set already wait for it)
++		return
++	for on in _feet_due.keys():
++		_feet_due.erase(on)
++		for e in _stand_by.get(on, []):
++			if int(e[1]) < 0 or _feet_own.has(e[0]):
++				continue
++			var fh: float = height_at(e[4])
++			var mm: MultiMesh = e[0]
++			var t: Transform3D = mm.get_instance_transform(int(e[1]))
++			if t.origin.y == fh:
++				continue
++			if feet_record:
++				feet_set[[mm, int(e[1])]] = fh
++			t.origin.y = fh
++			if fh < WorldWater.SHORE_WET or (field_world and WorldField.recordWater(_S, e[4].x, e[4].y, e[4].z, fh) > 0.0):   # the fine ground has water there
++				t.basis = t.basis.scaled(Vector3.ZERO)
++				mm.set_instance_transform(int(e[1]), t)
++				e[1] = -1   # (_crater_slice drops it)
++				continue
++			mm.set_instance_transform(int(e[1]), t)
++			spend(RenderLook.TILE_STEADY_FOOT_US)
++		if clock_us() - t0 > budget_us:
++			break
++
++
+ func _foot_slice(t0: int, budget_us: int) -> void:
+ 	while not _foots.is_empty() and clock_us() - t0 < budget_us:
+ 		var e: Array = _foots[0]
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index e76a0f114..df9a064b1 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -56,6 +56,7 @@ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving crack
+ static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+ static var _sight: Dictionary = {}
+ static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
++static var line_water: bool = false   # the sight line ends on the water's top, not on a lake's bed (data/render/sight-line.json endsOnWater; --linewater; docs/rendering/pending/line-water)
+ static var turn_share: float = RenderLook.LINE_TURN_SHARE   # ... and its points' share of the way to the ground they're over (RenderLook.LINE_TURN_SHARE; 1: at once, crater_still_check --as-before)
+ static var turn_snap: bool = false    # ... and its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP; --noturnsnap, ?noturnsnap=1 on a local page: off)
+ static var ground_marks: bool = RenderLook.GROUND_MARKS   # ground B, G0: the marks' table and the place chart (RenderLook.GROUND_MARKS). --gmarks
+@@ -125,6 +126,7 @@ var _prof := PackedFloat32Array()
+ var _street_x: float = NAN              # streets-laid: the laid line's place the nearest districts were picked about, the state they were picked from,
+ var _street_s: SimState = null
+ var _laid: Dictionary = {}              # ... and World's read of the laid line for that state (WorldLanes.laid: {} off a field world, painted as before)
++var _prof_top := PackedFloat32Array()    # line_water: the water's top at each of the profile's points
+ var _prof_dug := PackedFloat32Array()    # how deep a groove is at each of the profile's points
+ var _dug: bool = false                   # ... and whether any is
+ var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
+@@ -149,6 +151,7 @@ var _ease_da: float = 1.0
+ var _old_tex: ImageTexture
+ var _old_rows := PackedFloat32Array()
+ var _old_n: int = 0
++var ramp: RenderNearRamp = null          # the near ground held by place, in the sight line's stead (RenderNearRamp.on); null while it isn't
+ var _mix: float = 1.0                    # plane_mix as set: 1 the line alone
+ var _prof_tex: ImageTexture
+ var _q := PackedFloat32Array()
+@@ -407,7 +410,8 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		# TILE_PROFILE_FRAMES was sampled along the old heading in between, so the ground in front of the fighters sank and snapped back by up
+ 		# to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). Read every frame while it turns.
+ 		due = true
+-	if due:
++	var ramped: bool = RenderNearRamp.on and field.field_world
++	if due and not ramped:
+ 		_prof_wait = RenderLook.TILE_PROFILE_FRAMES
+ 		_prof_x = cam_x
+ 		_prof_w = width
+@@ -422,6 +426,19 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		mat.set_shader_parameter("plane_k", pk)
+ 		water_mat.set_shader_parameter("plane_k", pk)
+ 	_ease(width)
++	if ramped:
++		if ramp == null:
++			ramp = RenderNearRamp.new()
++		ramp.update(S, field, _pv, _hd, _sd, 0.5 * width, S.swing != null and S.swing.active)
++		ramp.uniforms([mat, water_mat], _pv, field.R)
++		_dug = ramp.dug
++	elif ramp != null:   # switched off: the sight line's texture and its own points again
++		ramp = null
++		_prof_o = NAN
++		_prof_w = -1.0
++		for rm in [mat, water_mat]:
++			rm.set_shader_parameter("ramp_n", 0)
++			rm.set_shader_parameter("plane_tex", _prof_tex)
+ 	_cull_chunks(cam_x, cam_h, reff)
+ 	# The sky's horizon is the globe's, from the camera's height over the ground below it.
+ 	var hz: float = -tan(acos(reff / (reff + cam_h)))
+@@ -1276,6 +1293,8 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 	_prof_rows.resize(n * (nr + 1))   # the last row: how deep a groove is there (tile_fore)
+ 	_prof_dug.resize(n)
+ 	_prof_dug.fill(0.0)
++	if line_water:
++		_prof_top.resize(n)
+ 	var dug: bool = field.field_world and field.grooves > 0
+ 	_dug = dug
+ 	_prof_seq = field.line.seq
+@@ -1295,6 +1314,8 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 		var h: float = field.height_at(pd)
+ 		if dug:
+ 			_prof_dug[k] = field.dug_there()
++		if line_water:
++			_prof_top[k] = field.top_there(pd)   # (last of the reads at this place: on a coarse tile it reads the height again)
+ 		_prof_at[k] = pd
+ 		# A dent on the line is the sim's, not the tile's: on a field world it's in the store, and a read of the sim's ground here would cost a cold column every time a swing moves the frame.
+ 		# The tile already carries every mark but the bowls, the grooves too: only the bowls are added (WorldStore.bowlsAt).
+@@ -1317,6 +1338,13 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 		var got: PackedFloat64Array = WorldStore.bowlsAtBatch(S, bat_at)
+ 		for i in range(bat_k.size()):
+ 			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
++	if line_water:
++		# On a lake the line runs over its water, as over the sea's: a body stands on that, or wades in it, and never on a deep bed. Ended on the bed, it pulled the water and the near bank in front of
++		# the fighters down by up to the lake's depth. A trench on the bed opens nothing: the water lies level over it.
++		for k in range(n):
++			if _prof_top[k] > _prof[k]:
++				_prof[k] = _prof_top[k]
++				_prof_dug[k] = 0.0
+ 	if _turn:
+ 		_soften(S, n)
+ 	line_rows(_prof, n, nr, _prof_rows)
+@@ -1636,6 +1664,15 @@ func chart(d: Vector3) -> Vector2:
+ 	return Vector2(x, z) * k * _reff
+ 
+ 
++## ... and the direction of a place in the chart.
++func _dir_of(p: Vector2) -> Vector3:
++	var l: float = p.length()
++	if l < 1.0e-6:
++		return _pv
++	var q: float = l / _reff
++	return _pv * cos(q) + (_hd * p.x + _sd * p.y) * (sin(q) / l)
++
++
+ ## tile_fore's twin (tile_read.gdshaderinc), exactly: ground y at chart point p, held at or under the sight line from the lens to the line's own ground
+ ## when it lies in front of the fighter plane. The profile's window rows as the texture holds them (_prof_rows), blended by depth with fore_relief;
+ ## with F2 (plane_d > 0) the points fixed to the planet, the row picked by distance (plane_k) and a fifth row. A uniform this material doesn't hold
+@@ -1643,6 +1680,8 @@ func chart(d: Vector3) -> Vector2:
+ func fore_at(y: float, p: Vector2) -> float:
+ 	if p.y <= 0.0 or mat == null:
+ 		return y
++	if ramp != null:
++		return ramp.hold(y, _dir_of(p), _pv, _hd, _sd, field.R)
+ 	var s: Array = _fore_got if _in_surface and not _fore_got.is_empty() else _fore_settings()
+ 	if s.is_empty():
+ 		return y   # no camera yet: the pane hasn't drawn
+@@ -1724,6 +1763,8 @@ func house_hold() -> Array:
+ func _held_at(h: Array, p: Vector2, opened: float) -> float:
+ 	if p.y <= 0.0:
+ 		return 1.0e9
++	if ramp != null:
++		return ramp.hold(1.0e9, _dir_of(p), _pv, _hd, _sd, field.R, opened)
+ 	return fore_eval(1.0e9, p, h[0], h[1], h[2], h[3], h[4], h[5], h[6], _prof_rows, _prof.size(), _old_rows, _old_n if _mix < 1.0 else 0, h[7], h[8], h[9], _mix, opened)
+ 
+ 
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index 1f63f2719..1ac5b73bc 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -248,3 +248,76 @@ float tile_fore(float y, vec2 p) {
+ 	// lower pulled the triangles reaching it into steep teeth along the frame's bottom edge
+ 	return min(y, mix(pl - dg * at_line, fore_cam.y, t) - fore_drop * min(p.y, 0.95 * fore_cam.z));
+ }
++
++// The near ground held by place (RenderNearRamp; its twin is RenderNearRamp.hold): in front of the fight's line nothing stands over a ramp from the line's own ground, at one fixed slope. Nothing about the lens is in it.
++uniform int ramp_n = 0;                  // 0: the sight line (tile_fore), as before; else 1 and the lines a turn left that are still held
++uniform float ramp_r = 1.0;              // the planet's radius, units
++uniform vec4 ramp_k = vec4(0.22, 3000.0, 1.0, 0.43);    // slope, reach, beyond, side
++uniform vec3 ramp_dig = vec3(0.13, 0.5, 1.0);           // dig, digBack, letGo
++uniform float ramp_u = 0.0;              // the camera's place along the line, folded to the texture's length
++// plane_tex holds the ramp's lines while it's on: 512 points 32 units apart; for the line now and each held one 8 rows of its ground, then 8 of how deep it's dug
++uniform vec3 ramp_p1 = vec3(0.0, 1.0, 0.0);
++uniform vec3 ramp_h1 = vec3(1.0, 0.0, 0.0);
++uniform vec3 ramp_s1 = vec3(0.0, 0.0, 1.0);
++uniform float ramp_u1 = 0.0;
++uniform vec3 ramp_p2 = vec3(0.0, 1.0, 0.0);
++uniform vec3 ramp_h2 = vec3(1.0, 0.0, 0.0);
++uniform vec3 ramp_s2 = vec3(0.0, 0.0, 1.0);
++uniform float ramp_u2 = 0.0;
++const float RAMP_STEP = 32.0;
++const vec2 RAMP_FADE = vec2(4800.0, 5300.0);
++
++float ramp_row(int r, float x) {
++	float q = x / RAMP_STEP;
++	float a = floor(q);
++	int k = int(a);
++	return mix(texelFetch(plane_tex, ivec2(k & 511, r), 0).r, texelFetch(plane_tex, ivec2((k + 1) & 511, r), 0).r, q - a);
++}
++
++float ramp_limit(int o, float x, float du, float z) {
++	if (abs(du) >= RAMP_FADE.y) {
++		return 1.0e6;
++	}
++	float lv = clamp(log2(max(ramp_k.w * z / RAMP_STEP, 0.5)) + 1.0, 0.0, 7.0);
++	int r0 = int(lv);
++	int r1 = min(r0 + 1, 7);
++	float f = lv - float(r0);
++	float e = mix(ramp_row(o + r0, x), ramp_row(o + r1, x), f);
++	float dg = mix(ramp_row(o + 8 + r0, x), ramp_row(o + 8 + r1, x), f);
++	float far = dg / ramp_dig.x;
++	float open = dg > 0.0 ? max(dg + (ramp_k.x - ramp_dig.x) * min(z, far) - ramp_dig.y * max(z - far, 0.0), 0.0) : 0.0;
++	return e + ramp_k.x * min(z, ramp_k.y) + ramp_k.z * (max(z - ramp_k.y, 0.0) + max(abs(du) - RAMP_FADE.x, 0.0)) - open;
++}
++
++// A line a turn left: what it held stays held, but for the land within letGo's slope of the line now.
++float ramp_held(int o, float lim, float own, float z, vec3 d, vec3 p, vec3 h, vec3 s, float u) {
++	float za = asin(clamp(dot(d, s), -1.0, 1.0)) * ramp_r;
++	if (za <= 0.0) {
++		return lim;
++	}
++	float du = atan(dot(d, h), dot(d, p)) * ramp_r;
++	return min(lim, max(ramp_limit(o, u + du, du, za), own - ramp_dig.z * z));
++}
++
++float tile_ramp(float y, vec3 d) {
++	float z = asin(clamp(dot(d, sd), -1.0, 1.0)) * ramp_r;
++	if (z <= 0.0) {
++		return y;
++	}
++	float du = atan(dot(d, hd), dot(d, pv)) * ramp_r;
++	float x = ramp_u + du;
++	float lim = ramp_limit(0, x, du, z);
++	if (ramp_n > 1) {
++		float own = ramp_row(0, x) - ramp_row(8, x);
++		lim = ramp_held(16, lim, own, z, d, ramp_p1, ramp_h1, ramp_s1, ramp_u1);
++		if (ramp_n > 2) {
++			lim = ramp_held(32, lim, own, z, d, ramp_p2, ramp_h2, ramp_s2, ramp_u2);
++		}
++	}
++	return min(y, lim);
++}
++
++// Near ground at height y, held down: by place (the ramp), or under this frame's sight line. p its place in the chart, d its direction.
++float tile_held(float y, vec2 p, vec3 d) {
++	return ramp_n > 0 ? tile_ramp(y, d) : tile_fore(y, p);
++}
+diff --git a/render/shaders/tile_vertex.gdshaderinc b/render/shaders/tile_vertex.gdshaderinc
+index f451bacd0..1e0f53109 100644
+--- a/render/shaders/tile_vertex.gdshaderinc
++++ b/render/shaders/tile_vertex.gdshaderinc
+@@ -158,7 +158,7 @@ void vertex() {
+ 	vec2 p = tile_chart(dir, hd, sd, pv);
+ 	v_pv = vec2(strip_x + p.x, p.y);
+ 	v_back = clamp((z_front - p.y) / (z_front - z_band_back), 0.0, 1.0);
+-	float y = tile_fore(h, p);   // the real bed under the sea and a lake: the water sheet lies over it (water_tile.gdshader)
++	float y = tile_held(h, p, dir);   // the real bed under the sea and a lake: the water sheet lies over it (water_tile.gdshader)
+ 	if (fore_relief > 0.5) {
+ 		v_grad *= 1.0 - clamp((h - y) / fore_flat_span, 0.0, 1.0);   // held under the sight line: lit flatter the more it is held, so no lit corner beside a flat one
+ 	} else if (y < h - 0.5) {
+diff --git a/render/shaders/water.gdshaderinc b/render/shaders/water.gdshaderinc
+index 06443bfa2..9e828c1ee 100644
+--- a/render/shaders/water.gdshaderinc
++++ b/render/shaders/water.gdshaderinc
+@@ -156,10 +156,10 @@ void vertex() {
+ 		surf += max(water_drama(xw, z0).x, -0.6 * max(surf - h, 0.0));   // a ring (never below the floor)
+ 	}
+ 	float ground0 = cb_n > 0 ? h + tile_bowls(dir) : h;
+-	float ground = tile_fore(ground0, p);   // a bowl below the water's top floods
++	float ground = tile_held(ground0, p, dir);   // a bowl below the water's top floods
+ 	v_ok = surf < fore_cam.y ? 1.0 : 0.0;   // a lens under the water's top doesn't draw the sheet: from below it's a flat wall across the frame
+ 	float surf0 = surf;
+-	surf = tile_fore(surf, p);
++	surf = tile_held(surf, p, dir);
+ 	v_under = 0.0;
+ 	v_depth = surf - ground;
+ 	if (surf0 > ground0 + 0.5 && surf < surf0 - 0.5) {
+diff --git a/render/tools/deep_bed_check.gd b/render/tools/deep_bed_check.gd
+new file mode 100644
+index 000000000..a53b49f1c
+--- /dev/null
++++ b/render/tools/deep_bed_check.gd
+@@ -0,0 +1,77 @@
++extends SceneTree
++## The sea's bed as the wide tiles draw it is the match's own (RenderTileField reads World's kept nodes directly there; the open sea is deepened after them, WorldDeep.bed): on each planet below, every node of every
++## tile of levels 0 to 2 that lies under the open sea is read again through WorldField.sample, at its own direction.
++##   1. found: at least LEAST of those nodes are ones the open sea deepened by more than a unit, or there's nothing to compare. They're also the control: the kept nodes themselves would fail row 2 there;
++##   2. bed: none is more than TOL off the match's read.
++## The deep seas are turned on here whatever data/biomes/ocean.json says.
++##   godot --headless --path . --script res://render/tools/deep_bed_check.gd
++## The last line is "DEEP BED: N check(s) failed".
++
++const PLANETS: Array = [4, 7]
++const LEAST: int = 200
++const TOL: float = 0.02
++
++var main: Node
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	main.started = true
++	WorldDeep.setOn(true)
++	_ok(WorldDeep.on(), "the deep seas are on")
++	for pl in PLANETS:
++		main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": pl, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
++		while main.host.loading() or not main._build_queue.is_empty():
++			main.frame(1.0 / 60.0)
++		var tf: RenderTileField = main.pane._tiles.field if main.pane._tiles != null else null
++		if tf == null or not tf.field_world:
++			_ok(false, "planet %d: the round planet's ground is there" % pl)
++			continue
++		var n: int = 0
++		var deep: int = 0
++		var worst: float = 0.0
++		for k in tf._layer:
++			var f: int = k & 7
++			var L: int = (k >> 3) & 7
++			if L > 2:
++				continue
++			var i: int = (k >> 6) & 511
++			var j: int = (k >> 15) & 511
++			var h: PackedFloat32Array = tf._hs[int(tf._layer[k])]
++			for b in range(0, RenderTileField.CELLS + 1, 3):
++				for a in range(0, RenderTileField.CELLS + 1, 3):
++					var got: float = h[(b + 1) * RenderTileField.TEX + a + 1]
++					if got >= 0.0:
++						continue
++					var d: Vector3 = tf.node_dir(f, RenderTileField.level_n(L), i, j, a, b)
++					if absf(asin(clampf(d.dot(tf._s0), -1.0, 1.0))) * tf.R < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
++						continue   # beside the line a place's ground is the plan's strip, not the field's
++					WorldField._sampleNodes(tf._F, d.x, d.y, d.z, 1)
++					var raw: float = tf._F.oh
++					WorldField.sample(tf._F, d.x, d.y, d.z, 1)
++					var want: float = WorldField.applyRecords(tf._S, d.x, d.y, d.z, tf._F.oh)
++					n += 1
++					deep += 1 if want < raw - 1.0 else 0
++					worst = maxf(worst, absf(got - want))
++		_ok(deep >= LEAST, "found: planet %d: %d nodes of the wide tiles lie under the sea, %d of them where the open sea was deepened (%d wanted)" % [pl, n, deep, LEAST])
++		_ok(worst <= TOL, "bed: the drawn bed is %.2f units off the match's at most (%.2f allowed)" % [worst, TOL])
++	print("DEEP BED: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/drawn_place.gd b/render/tools/drawn_place.gd
+index 358c95712..7f2dc795f 100644
+--- a/render/tools/drawn_place.gd
++++ b/render/tools/drawn_place.gd
+@@ -21,7 +21,7 @@ static func _lens(fr: SplitFrame, i: int, w: Vector3) -> Vector2:
+ 	var t: float = tan(deg_to_rad(RenderLook.FOV_DEG) * 0.5)
+ 	var zoom: float = fr.cam_z[i]
+ 	var d: float = fr.vh / (2.0 * zoom * t)
+-	var p: float = deg_to_rad(fr.pitch)
++	var p: float = deg_to_rad(fr.pitch_of(i))
+ 	var v := Vector3(w.x, w.y - (fr.cam_y[i] + 0.2 * fr.vh / zoom + d * sin(p)), w.z - (d * cos(p) + fr.focus_z[i]))
+ 	var depth: float = maxf(-v.y * sin(p) - v.z * cos(p), 1.0)
+ 	var f: float = fr.vh * 0.5 / t
+diff --git a/render/tools/feet_follow_check.gd b/render/tools/feet_follow_check.gd
+new file mode 100644
+index 000000000..8de490b0b
+--- /dev/null
++++ b/render/tools/feet_follow_check.gd
+@@ -0,0 +1,131 @@
++extends SceneTree
++## What stands behind the fight's line (trees, grass, rocks, a match's props) stands on the ground that's drawn (RenderTileField._feet_ask, _feet_slice; docs/rendering/feet-follow.md). A headless run keeps no MultiMesh
++## data, so the check stands its own things: PER of them behind the line some way from the start, set as the load sets the others. Then the fighters go there, the fine tiles come, and every one has to be on the new ground.
++##   1. found: the ground under at least LEAST of them changed by MOVED or more, or there's nothing to follow;
++##   2. feet: each stands on the drawn ground, or is gone where the fine ground has water;
++##   3. late: none is behind its ground for more than LATE frames.
++##   godot --headless --path . --script res://render/tools/feet_follow_check.gd [-- --as-before]
++## --as-before: they stay as the load set them, as before: rows 2 and 3 must fail. The last line is "FEET FOLLOW: N check(s) failed".
++
++const PER: int = 240
++const LEAST: int = 24
++const MOVED: float = 5.0     # units
++const TOL: float = 0.01
++const LATE: int = 3          # frames
++const WAIT: int = 900        # frames for the fine tiles at each place
++
++var main: Node
++var fails: int = 0
++
++
++func _initialize() -> void:
++	RenderTileField.feet_follow = not OS.get_cmdline_user_args().has("--as-before")
++	RenderTileField.feet_record = true
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _frame(S: SimState, x: float) -> void:
++	for i in range(2):
++		var f = S.fighters[i]
++		f.x = SimWrap.wrap(x - 90.0 + 180.0 * i)
++		f.y = maxf(WorldTerrain.groundY(S, f.x), 0.0)
++		f.vx = 0.0
++		f.vy = 0.0
++	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	main.frame(1.0 / 60.0)
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true   # the fill on its work clock: the same frames whatever else the machine is doing
++	main.started = true
++	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": 7, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	var S: SimState = main.host.S
++	var tf: RenderTileField = main.pane._tiles.field if main.pane._tiles != null else null
++	if tf == null or S.frame == null:
++		_ok(false, "the round planet's ground is there")
++		quit(1)
++		return
++	var x0: float = float(S.fighters[0].x)
++	for k in range(60):
++		_frame(S, x0)
++	var mm := MultiMesh.new()
++	mm.transform_format = MultiMesh.TRANSFORM_3D
++	mm.instance_count = PER
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 7
++	var on: Array = []       # [the thing, its height, frames behind, the ground under it at the start]
++	for k in range(PER):
++		var x: float = SimWrap.wrap(x0 + 16000.0 * (1 + k % 3) + rng.randf_range(-1500.0, 1500.0))
++		var z: float = rng.randf_range(-1700.0, -260.0)
++		var d: Vector3 = tf.dir_at(x, z, S.frame0)
++		var e: Array = [mm, k, x, z, d]
++		var h: float = tf.height_at(d)
++		if h < WorldWater.SHORE_WET:
++			continue
++		tf._standing.append(e)
++		var key: int = tf.key_at(d, RenderLook.TILE_GROOVE_LEVEL)
++		if not tf._stand_by.has(key):
++			tf._stand_by[key] = []
++		tf._stand_by[key].append(e)
++		on.append([e, h, 0, h])
++	var late: int = 0
++	var moved: int = 0
++	var worst: float = 0.0
++	var off: int = 0
++	var gone: int = 0
++	var us: int = 0
++	for p in range(1, 4):
++		var x: float = x0 + 16000.0 * p
++		var quiet: int = 0
++		var ver: int = -1
++		for k in range(WAIT):
++			_frame(S, x)
++			us = maxi(us, tf.fill_us)
++			for a in on:
++				var e: Array = a[0]
++				if tf.feet_set.has([mm, e[1]]):
++					a[1] = tf.feet_set[[mm, e[1]]]
++				if int(e[1]) >= 0 and absf(a[1] - tf.height_at(e[4])) > TOL:
++					a[2] += 1
++					late = maxi(late, a[2])
++				else:
++					a[2] = 0
++			quiet = quiet + 1 if tf.version == ver else 0
++			ver = tf.version
++			if quiet > 60:
++				break
++	for a in on:
++		var e: Array = a[0]
++		var h: float = tf.height_at(e[4])
++		if absf(h - a[3]) >= MOVED:
++			moved += 1
++		if int(e[1]) < 0:
++			gone += 1
++			if h >= WorldWater.SHORE_WET and WorldField.recordWater(S, e[4].x, e[4].y, e[4].z, h) <= 0.0:
++				off += 1
++			continue
++		var by: float = absf(a[1] - h)
++		worst = maxf(worst, by)
++		if by > TOL:
++			off += 1
++	_ok(moved >= LEAST, "found: %d things behind the line at 3 places; the ground under %d of them moved by %.0f units or more once its fine tiles came (%d wanted)" % [on.size(), moved, MOVED, LEAST])
++	_ok(off == 0, "feet: %d of them stand off the ground that's drawn, by %.1f units at most; %d are gone where the fine ground has water" % [off, worst, gone])
++	_ok(late <= LATE, "late: %d frames at most between the ground and what stands on it (%d allowed)" % [late, LATE])
++	print("     the longest fill: %.1f ms on its work clock" % (us / 1000.0))
++	print("FEET FOLLOW: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/fore_line_check.gd b/render/tools/fore_line_check.gd
+index f108f8fb4..57ad21707 100644
+--- a/render/tools/fore_line_check.gd
++++ b/render/tools/fore_line_check.gd
+@@ -66,6 +66,9 @@ func _errors(tg: RenderTileGround, S: SimState) -> PackedFloat64Array:
+ 		var d: Vector3 = tg._prof_at[k]
+ 		var h: float = tg.field.height_at(d)
+ 		var ex: float = 0.0 if h < 0.0 else h + minf(WorldStore.bowlsAt(S, d.x, d.y, d.z), 0.0)
++		if RenderTileGround.line_water:   # (over a lake the line is its water's top: line_water_check)
++			tg.field.height_at(d)
++			ex = maxf(ex, tg.field.top_there(d))
+ 		out.append(absf(ex - float(tg._prof[k])))
+ 	return out
+ 
+@@ -259,7 +262,7 @@ func _true(S: SimState, tg: RenderTileGround) -> void:
+ 		var d: Vector3 = tg._prof_at[k]
+ 		var q: int = at0.find(d)
+ 		var h: float = tg.field.height_at(d)
+-		if q < 0 or h < 0.0 or absf(WorldStore.trenchAt(S, d.x, d.y, d.z)) < GROOVE * 0.75:
++		if q < 0 or h < 0.0 or absf(WorldStore.trenchAt(S, d.x, d.y, d.z)) < GROOVE * 0.75 or (RenderTileGround.line_water and tg.field.water_top(d) > h):
+ 			continue
+ 		var went: float = _own(S, tg, d) - float(own0[q])
+ 		n += 1
+diff --git a/render/tools/frame_log_check.gd b/render/tools/frame_log_check.gd
+new file mode 100644
+index 000000000..25cd8f356
+--- /dev/null
++++ b/render/tools/frame_log_check.gd
+@@ -0,0 +1,256 @@
++extends SceneTree
++## The frame times in a player's report (RenderFrameLog; docs/perf/report-frames-spec.md, docs/rendering/report-frames.md). First on a made-up clock: a frame's length stands with that frame's own parts, the lists keep
++## what they should and nothing is allocated in play. Then in the game itself: a match is played, paused, saved and started again, and the files are read back.
++##   godot --headless --path . --script res://render/tools/frame_log_check.gd [-- --negative-control | --keep=<folder>]
++## --negative-control: a frame's length goes with the next frame's parts, as main._record has it, and the made-up clock must see it (exit 0 when it does). --keep copies the match's file there, for the reader (docs/perf/tools/report-reader).
++## Exit 0 when every row holds.
++
++const SCRATCH: String = "user://frame_log_check"
++const FRAME: float = 1.0 / 60.0
++
++var fails: int = 0
++var rows: int = 0
++var main: Node
++var control: bool = false
++
++
++## The control: the length found when a frame starts is put with the parts that come next.
++class NextParts extends RenderFrameLog:
++	var last: int = 0
++
++	func close(now: int, draws: int) -> void:
++		var o: int = (n % ROWS) * N
++		var was: bool = _open
++		super.close(now, draws)
++		if was:
++			var mine: int = rows[o + WALL]
++			rows[o + WALL] = last
++			last = mine
++
++
++## The network link as the frame log sees it.
++class FakeLink extends RefCounted:
++	func frameCounts() -> Vector3i:
++		return Vector3i(777, 3, 2)
++
++
++func _ok(cond: bool, what: String) -> void:
++	rows += 1
++	if not cond:
++		fails += 1
++	print("%s  %s" % ["ok  " if cond else "FAIL", what])
++
++
++func _initialize() -> void:
++	control = OS.get_cmdline_user_args().has("--negative-control")
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(960, 540)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++static func _ints(text: String) -> PackedInt32Array:
++	var raw: PackedByteArray = Marshalls.base64_to_raw(text)
++	return raw.decompress_dynamic(-1, FileAccess.COMPRESSION_GZIP).to_int32_array() if raw.size() > 0 else PackedInt32Array()
++
++
++func _new_log() -> RenderFrameLog:
++	return NextParts.new() if control else RenderFrameLog.new()
++
++
++## One frame on the made-up clock: it starts at `at`, runs `ticks` ticks up to `tick`, and `part` stands in its parts.
++static func _frame(g: RenderFrameLog, at: int, tick: int, ticks: int, part: int) -> void:
++	g.close(at, 0)
++	g.note(at, tick, ticks, part * 100, part * 100, part * 100, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0)
++
++
++func _clock_rows() -> void:
++	const N: int = RenderFrameLog.N
++	# ten frames, the frame i lasting 10 + i ms and saying so in its parts
++	var g: RenderFrameLog = _new_log()
++	g.begin()
++	_ok(g.block({}).is_empty(), "a match with no frame yet has no block")
++	var t: int = 1000
++	for i in range(10):
++		_frame(g, t, i + 1, 1, (10 + i) * 10)
++		t += (10 + i) * 1000
++	g.close(t, 5)
++	var p: Dictionary = RenderFrameLog.pack(g.block({"w": 1}))
++	var r: PackedInt32Array = _ints(p.rows)
++	var off: int = 0
++	for i in range(r.size() / N):
++		if r[i * N + 2] != r[i * N + 3]:
++			off += 1
++	_ok(r.size() == 10 * N and off == 0, "a frame's length stands with that frame's own parts (%d of %d rows don't match)" % [off, r.size() / N])
++	_ok(r.size() == 10 * N and r[9 * N + 9] == 5, "the draw calls read when the next frame starts are the last frame's")
++	_ok(p.v == 1 and p.cols == RenderFrameLog.COLS and (p.cols as Array).size() == N and p.env == {"w": 1} and p.slowDropped == 0, "the block has its version, its %d column names and its env" % N)
++
++	# two frames a tick for 2,500 ticks: the last 1,200 ticks are kept, in order
++	g.begin()
++	t = 0
++	for i in range(5000):
++		_frame(g, t, i / 2 + 1, 1 - i % 2, i)
++		t += 8000
++	g.close(t, 0)
++	r = _ints(RenderFrameLog.pack(g.block({})).rows)
++	var n: int = r.size() / N
++	var seq: bool = true
++	for i in range(1, n):
++		seq = seq and r[i * N + 3] == r[(i - 1) * N + 3] + 1
++	_ok(n == 2400 and r[0] == 1301 and r[(n - 1) * N] == 2500 and seq, "120 frames a second: the last 1,200 ticks, oldest first (%d rows, ticks %d to %d)" % [n, r[0], r[(n - 1) * N]])
++	g.begin()
++	for i in range(9000):
++		_frame(g, i * 3000, i / 5 + 1, 0, i)
++	g.close(9000 * 3000, 0)
++	r = _ints(RenderFrameLog.pack(g.block({})).rows)
++	n = r.size() / N
++	_ok(n == RenderFrameLog.ROWS and r[(n - 1) * N + 3] == 8999 and r[3] == 6000, "300 frames a second: the newest %d rows" % n)
++
++	# the slow ones: over 25 ms and not at it, the newest 2,000, the rest counted
++	g.begin()
++	t = 0
++	for i in range(2503):
++		_frame(g, t, i + 1, 1, 0)
++		t += 25000 if i < 3 else 25100
++	g.close(t, 0)
++	p = RenderFrameLog.pack(g.block({}))
++	r = _ints(p.slow)
++	_ok(r.size() == 2 * RenderFrameLog.SLOW and int(p.slowDropped) == 500 and r[0] == 504 and r[r.size() - 2] == 2503 and r[1] == 251, "slow frames: 25.0 ms isn't one, 25.1 is; the newest 2,000 of 2,500 are kept and 500 counted")
++
++	# what a save took isn't changed by the frames after it, and a new match starts empty
++	var held: Dictionary = g.block({})
++	var before: String = RenderFrameLog.pack(held).rows
++	for i in range(300):
++		_frame(g, t + i * 9000, 5000 + i, 1, 77)
++	_ok(RenderFrameLog.pack(held).rows == before, "what a save took stays as it was while the match goes on")
++	g.begin()
++	_ok(g.block({}).is_empty() and g.slow_n == 0, "a new match starts with both lists empty")
++
++	# nothing on the heap in play, and what a call costs
++	var m0: int = OS.get_static_memory_usage()
++	var u0: int = Time.get_ticks_usec()
++	for i in range(10000):
++		g.close(i * 26000, 7)
++		g.note(i * 26000, i, 1, 100, 100, 100, 0, 0, 0, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0)
++	var each: float = (Time.get_ticks_usec() - u0) / 10000.0
++	var grew: int = OS.get_static_memory_usage() - m0
++	_ok(grew == 0, "10,000 frames allocate nothing (memory moved by %d bytes; %.1f us a frame on this machine)" % [grew, each])
++
++
++func _settle() -> void:
++	var k: int = 0
++	while (main.host.loading() or not main._build_queue.is_empty()) and k < 20000:
++		main.frame(FRAME)
++		k += 1
++	k = 0
++	while main.host.intro_running() and k < 4000:
++		main.frame(FRAME)
++		k += 1
++
++
++func _read(name: String) -> Dictionary:
++	MatchRecorder.flush()
++	var j = JSON.parse_string(FileAccess.get_file_as_string(SCRATCH + "/" + name)) if FileAccess.file_exists(SCRATCH + "/" + name) else null
++	return j if j is Dictionary else {}
++
++
++func _game_rows() -> void:
++	const N: int = RenderFrameLog.N
++	main.started = true
++	main.start_match(41, {"p1": true, "p2": true}, {"intro": false, "horde": false})
++	_settle()
++	main.host.paused = false
++	if main.ui_hud.is_overlay_open():
++		_ok(false, "the HUD has a card open over the check's match: nothing below can be read")
++		return
++	var n0: int = main.frame_log.n
++	var k0: int = int(main.host.recorder.replay.get("ticks", 0))
++	for i in range(120):
++		main.frame(FRAME)
++	_ok(main.frame_log.n - n0 >= 119, "a playing match writes a row a frame (%d in 120)" % (main.frame_log.n - n0))
++	main.host.paused = true
++	main.frame(FRAME)
++	var n1: int = main.frame_log.n
++	OS.delay_msec(60)
++	for i in range(10):
++		main.frame(FRAME)
++	main.host.paused = false
++	main.frame(FRAME)
++	_ok(main.frame_log.n == n1, "a pause writes none")
++	for i in range(30):
++		main.frame(FRAME)
++	var hash: String = SimHash.stateHash(main.host.S).gameplay
++	for i in range(50):
++		main._log_frame(Time.get_ticks_usec(), 1, 10)
++	_ok(SimHash.stateHash(main.host.S).gameplay == hash, "reading the frame's numbers changes nothing in the match")
++	main.frame(FRAME)
++	MatchRecorder.test_dir = SCRATCH
++	var name: String = main._record_report("", "", "report")
++	var doc: Dictionary = _read(name)
++	var perf: Dictionary = doc.get("perf", {})
++	_ok(not perf.is_empty(), "the report has the block (%s)" % name)
++	if perf.is_empty():
++		return
++	var r: PackedInt32Array = _ints(perf.rows)
++	var n: int = r.size() / N
++	var ticks: int = 0
++	var up: bool = true
++	var sane: bool = true
++	var split: int = 0
++	for i in range(n):
++		if r[i * N] > k0:
++			ticks += r[i * N + 1]
++		up = up and (i == 0 or r[i * N] >= r[(i - 1) * N])
++		sane = sane and r[i * N + 2] > 0 and r[i * N + 5] > 0 and r[i * N + 10] >= 1 and r[i * N + 10] <= 3
++		split = maxi(split, r[i * N + 3] + r[i * N + 4] + r[i * N + 5] - r[i * N + 2])
++	_ok(perf.cols == RenderFrameLog.COLS and n >= 149, "it names its columns and holds the match's frames (%d)" % n)
++	_ok(up and absi(ticks - (r[(n - 1) * N] - k0)) <= 1 and int(doc.tick) - r[(n - 1) * N] <= 1, "its ticks are the match's own: %d run, the last at %d, the press at %d" % [ticks, r[(n - 1) * N], int(doc.tick)])
++	_ok(sane, "every row has a length, a view's time and 1 to 3 views")
++	_ok(split <= 2, "no frame's parts come to more than its length (by %d tenths of a ms at most)" % split)
++	var env: Dictionary = perf.env
++	var want: Array = ["w", "h", "vsync", "hz", "maxFps", "freeMB", "worldW", "settings"]
++	_ok(env.keys() == want and int(env.worldW) == roundi(SimConst.W) and int(env.w) > 0 and str(env.settings) != "", "env holds the eight facts of the spec and no other")
++	var keep: String = ""
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--keep="):
++			keep = a.substr(7)
++	if keep != "":
++		DirAccess.copy_absolute(ProjectSettings.globalize_path(SCRATCH + "/" + name), keep.path_join(name))
++
++	# a network match: the link's own tick and counts, and its kind of file goes through the same worker
++	var real = main.host.lan
++	main.host.lan = FakeLink.new()
++	main._log_frame(Time.get_ticks_usec(), 1, 10)
++	main.host.lan = real
++	var o: int = (main.frame_log.n % RenderFrameLog.ROWS) * N
++	_ok(main.frame_log.rows[o] == 777 and main.frame_log.rows[o + 18] == 3 and main.frame_log.rows[o + 19] == 2, "in a network match the tick, the ticks run again and the holds are the link's")
++	MatchRecorder.write_doc({"kind": "orb-lan-match", "perf": main.perf_block()}, SCRATCH, "lan-check.json", [], false)
++	_ok(_ints(str(_read("lan-check.json").get("perf", {}).get("rows", ""))).size() == r.size(), "a network match's file holds the same rows")
++
++	# a rematch
++	main.start_match(42, {"p1": true, "p2": true}, {"intro": false, "horde": false})
++	_ok(main.frame_log.n == 0 and main.frame_log.slow_n == 0 and main.perf_block().is_empty(), "the next match starts with empty lists")
++	_settle()
++	for i in range(20):
++		main.frame(FRAME)
++	r = _ints(str(_read(main._record_report("", "", "report")).get("perf", {}).get("rows", "")))
++	_ok(r.size() > 0 and r[0] < 60 and r[7] == 0, "and its file begins with it (first tick %d)" % (r[0] if r.size() > 0 else -1))
++
++
++func _run() -> void:
++	DirAccess.make_dir_recursive_absolute(SCRATCH)
++	_clock_rows()
++	if not control:
++		_game_rows()
++	for f in DirAccess.get_files_at(SCRATCH):
++		DirAccess.remove_absolute(SCRATCH + "/" + f)
++	DirAccess.remove_absolute(SCRATCH)
++	if control:
++		print("frame log check, negative control: %s" % ("the wrong pairing is seen" if fails > 0 else "NOT SEEN"))
++		quit(0 if fails > 0 else 1)
++		return
++	print("frame log check: %d rows, %d failed" % [rows, fails])
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/line_water_check.gd b/render/tools/line_water_check.gd
+new file mode 100644
+index 000000000..5cc90bbfc
+--- /dev/null
++++ b/render/tools/line_water_check.gd
+@@ -0,0 +1,222 @@
++extends SceneTree
++## By a lake the sight line the ground in front of the fighters is held to ends on the water's top, not on the lake's bed (RenderTileGround.line_water; docs/rendering/pending/line-water). Two fighters are
++## stood on lakes of the planets below, and what the pane last gave its materials is read back, headless. For each lake:
++##   1. found: a lake DEEP deep or more, WIDE columns of water either side, over the sea, with the camera on it;
++##   2. line: well inside the lake the line lies no lower than the water, by the MATCH'S own water (WorldWater.surfaceAt), not the tiles';
++##   3. in front: no water, and no bank that stands at the water's level or over it, is drawn under that level in front of the fighters (tile_fore's twin, fore_at);
++##   4. only there: where no water stands the line is what it was, to the last digit, and nowhere is it lower;
++##   5. turning: with the line at another heading, as while the ring turns, row 2 holds by the tiles' water;
++##   6. as it was: with the switch off rows 2 and 3 are out by SEEN or more, or this check looks at nothing.
++##   godot --headless --path . --script res://render/tools/line_water_check.gd [-- --as-before]
++## --as-before: the line stays on the bed: rows 2, 3 and 5 must fail. The last line is "LINE WATER: N check(s) failed".
++
++const PLANETS: Array = [7, 47, 21, 3, 11, 4]
++const LAKES: int = 2              # how many lakes, each on a planet of its own
++const DEEP: float = 60.0          # units: a body is 75 tall
++const WIDE: int = 10              # columns of water either side of the middle (32 units each)
++const OVER_SEA: float = 20.0
++const LINE_TOL: float = 6.0       # units: a lake's depth is kept in steps of 4 on the card, and its level is the same all over
++const SEEN: float = 30.0          # units: what the fault must come to with the switch off
++const LEAST: int = 6              # places a row must have had to read
++
++var main: Node
++var fails: int = 0
++var as_before: bool = false
++
++
++func _initialize() -> void:
++	as_before = OS.get_cmdline_user_args().has("--as-before")
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _setup(planet: int) -> Dictionary:
++	return {"horde": false, "planet": planet, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"}
++
++
++## The middle of the match's deepest wide lake on the fighters' line, -1 for none.
++func _lake(S: SimState) -> float:
++	var n: int = SimConst.NC
++	var wet := PackedFloat32Array()
++	for i in range(n):
++		var x: float = (float(i) + 0.5) * SimConst.COL
++		var d: float = WorldWater.depthOf(S, i)
++		wet.append(d if d >= WorldWater.MIN_DEPTH and WorldWater.surfaceAt(S, x) > OVER_SEA else 0.0)
++	var best: float = DEEP
++	var at: float = -1.0
++	for i in range(n):
++		if wet[i] < best:
++			continue
++		var all_wet: bool = true
++		for k in range(-WIDE, WIDE + 1):
++			all_wet = all_wet and wet[posmod(i + k, n)] > 0.0
++		if all_wet:
++			best = wet[i]
++			at = (float(i) + 0.5) * SimConst.COL
++	return at
++
++
++## The ground's frame again with the camera where it is and no tick (fore_line_check).
++func _again(tg: RenderTileGround, n: int) -> void:
++	main.host._marks0 = int(main.host.S.storeN)
++	for k in range(n):
++		tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
++
++
++func _settle(tg: RenderTileGround) -> bool:
++	var quiet: int = 0
++	for k in range(6000):
++		var v: int = tg.field.version
++		_again(tg, 1)
++		quiet = quiet + 1 if tg.field.version == v and tg.field._rebake.is_empty() else 0
++		if quiet >= 240:
++			return true
++	return false
++
++
++## The line read again where the camera stands, with the switch on or off.
++func _reread(tg: RenderTileGround, on: bool) -> void:
++	RenderTileGround.line_water = on
++	tg._prof_x += 64.0
++	tg._prof_o = NAN
++	_again(tg, 1)
++
++
++## How far the line lies under the match's own water, where that stands two columns either side: [places, the worst].
++func _under_water(S: SimState, tg: RenderTileGround) -> Array:
++	var n: int = 0
++	var worst: float = 0.0
++	for k in range(tg._prof.size()):
++		var d: Vector3 = tg._prof_at[k]
++		var x: float = SimWrap.wrap(main.pane.view_cam_x + atan2(d.dot(tg._hd), d.dot(tg._pv)) * tg.field.R)
++		var top: float = WorldWater.surfaceAt(S, x)
++		if top <= OVER_SEA:
++			continue
++		var inside: bool = true
++		for q in range(-2, 3):
++			inside = inside and WorldWater.depthOf(S, posmod(int(floor(x / SimConst.COL)) + q, SimConst.NC)) >= WorldWater.MIN_DEPTH
++		if inside:
++			n += 1
++			worst = maxf(worst, top - float(tg._prof[k]))
++	return [n, worst]
++
++
++## The planet direction at a place in the pane's chart: tile_chart's, the other way.
++func _dir(tg: RenderTileGround, p: Vector2) -> Vector3:
++	var r: float = p.length()
++	if r < 1.0e-3:
++		return tg._pv
++	return (tg._pv * cos(r / tg._reff) + (tg._hd * p.x + tg._sd * p.y) / r * sin(r / tg._reff)).normalized()
++
++
++## In front of the fighters, over the lake's middle: how far what stands at the lake's level or over it is drawn under that level: [places, the worst].
++func _in_front(tg: RenderTileGround, level: float) -> Array:
++	var n: int = 0
++	var worst: float = 0.0
++	for z in range(40, 401, 40):   # (further out the line is read past the lake's own ends)
++		for x in range(-80, 81, 40):
++			var p := Vector2(float(x), float(z))
++			var d: Vector3 = _dir(tg, p)
++			var y: float = maxf(tg.field.height_at(d), tg.field.water_top(d))   # the water's top, or the bank's
++			if y < level - LINE_TOL:
++				continue
++			n += 1
++			worst = maxf(worst, level - tg.fore_at(y, p))
++	return [n, worst]
++
++
++func _one(planet: int) -> bool:
++	main.start_match(1, {"p1": false, "p2": false}, _setup(planet))
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	var S: SimState = main.host.S
++	var x: float = _lake(S)
++	if S.frame == null or x < 0.0:
++		return false
++	var level: float = WorldWater.surfaceAt(S, x)
++	for k in range(900):   # the two on the water, and the camera with them
++		for i in range(2):
++			var f = S.fighters[i]
++			f.x = SimWrap.wrap(x + (90.0 if i == 1 else -90.0))
++			f.y = level
++			f.vx = 0.0
++			f.vy = 0.0
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++		if k >= 90 and absf(SimWrap.sdx(x, main.pane.view_cam_x)) < 60.0:
++			break
++	var tg: RenderTileGround = main.pane._tiles
++	var still: bool = _settle(tg)
++	var lens = tg.mat.get_shader_parameter("fore_cam")
++	_ok(still and absf(SimWrap.sdx(x, main.pane.view_cam_x)) < 60.0 and lens != null and lens.y > level, "found: planet %d, a lake %.0f deep at x %.0f, its water at %.0f; the camera %.0f units off, the lens at %.0f" % [planet, WorldWater.depthAt(S, x), x, level, absf(SimWrap.sdx(x, main.pane.view_cam_x)), lens.y if lens != null else NAN])
++	_reread(tg, false)
++	var was: PackedFloat32Array = tg._prof.duplicate()
++	var line0: Array = _under_water(S, tg)
++	var front0: Array = _in_front(tg, level)
++	_reread(tg, not as_before)
++	var line1: Array = _under_water(S, tg)
++	var front1: Array = _in_front(tg, level)
++	_ok(line1[0] >= LEAST and line1[1] <= LINE_TOL, "line: at %d of its points in the lake it lies at most %.1f units under the match's own water (%.0f allowed; %.1f as it was)" % [line1[0], line1[1], LINE_TOL, line0[1]])
++	_ok(front1[0] >= LEAST and front1[1] <= LINE_TOL, "in front: at %d places the water, and the bank at its level or over it, are drawn at most %.1f units under that level (%.0f allowed; %.1f as it was)" % [front1[0], front1[1], LINE_TOL, front0[1]])
++	var dry: int = 0
++	var moved: int = 0
++	var lower: int = 0
++	for k in range(tg._prof.size()):
++		var d: Vector3 = tg._prof_at[k]
++		tg.field.height_at(d)
++		if tg.field.top_there(d) <= -1.0e8:
++			dry += 1
++			moved += 1 if tg._prof[k] != was[k] else 0
++		lower += 1 if tg._prof[k] < was[k] else 0
++	_ok(was.size() == tg._prof.size() and moved == 0 and lower == 0, "only there: of %d points with no water by them %d moved, and %d of all %d are lower than they were" % [dry, moved, lower, was.size()])
++	# the ring turned about the lake's middle
++	var fr = S.frame
++	var a: float = SimWrap.sdx(float(fr.x0), x) / tg.field.R
++	var p0 := Vector3(fr.px, fr.py, fr.pz)
++	var t0 := Vector3(fr.tx, fr.ty, fr.tz)
++	var mid: Vector3 = (p0 * cos(a) + t0 * sin(a)).normalized()
++	var way: Vector3 = (t0 * cos(a) - p0 * sin(a)).normalized()
++	way = (way * cos(0.3) + mid.cross(way) * sin(0.3)).normalized()
++	var hd: Vector3 = tg._hd
++	RenderTileGround.shown = PackedFloat64Array([mid.x, mid.y, mid.z, way.x, way.y, way.z, x])
++	_settle(tg)
++	_reread(tg, not as_before)
++	var n: int = 0
++	var worst: float = 0.0
++	for k in range(tg._prof.size()):
++		var top: float = tg.field.water_top(tg._prof_at[k])
++		if top > OVER_SEA:
++			n += 1
++			worst = maxf(worst, top - float(tg._prof[k]))
++	_ok(tg._hd.dot(hd) < 0.999 and n >= LEAST and worst <= LINE_TOL, "turning: at another heading over the lake it lies at most %.1f units under the water at %d of its points (%.0f allowed)" % [worst, n, LINE_TOL])
++	RenderTileGround.shown = PackedFloat64Array()
++	_ok(line0[1] >= SEEN and front0[1] >= SEEN, "as it was: with the switch off the line lay %.1f units under the water, and what's in front was drawn %.1f under it (%.0f wanted)" % [line0[1], front0[1], SEEN])
++	return true
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true   # the fill on its work clock: the same tiles whatever else the machine is doing
++	main.started = true
++	var got: int = 0
++	for pl in PLANETS:
++		if _one(int(pl)):
++			got += 1
++		else:
++			print("     planet %d: no lake that deep and wide on the line" % int(pl))
++		if got >= LAKES:
++			break
++	_ok(got >= LAKES, "%d lakes stood on (%d wanted)" % [got, LAKES])
++	print("LINE WATER: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/render/tools/near_ramp_check.gd b/render/tools/near_ramp_check.gd
+new file mode 100644
+index 000000000..b8a2f40ff
+--- /dev/null
++++ b/render/tools/near_ramp_check.gd
+@@ -0,0 +1,265 @@
++extends SceneTree
++## The near ground held down by place (RenderNearRamp; docs/rendering/near-ramp.md): two fighters are stood where land rises between them and the camera, on each of the planets below, and what the pane holds that land
++## to is read back, headless. For each place:
++##   1. found: land in front stands OVER or more over the ramp, or there's nothing to hold;
++##   2. line: at the line itself the ground is held to the match's own ground, no lower and no higher;
++##   3. ramp: everywhere in front it's the lowest of the line's ground to either side, plus the slope: reckoned again here, from the match's ground, by going through it place by place;
++##   4. still: the fighters part, rise, run and stop, the camera with them: the height each place on the planet is held to doesn't change;
++##   5. dug: a crater on the line opens the ground in front of it down to its floor, and nothing far off or to the side;
++##   6. turn: the line turned about the fighters: land the old line held isn't let up in front of the new one, and once the turn is over the line's points are the match's own again;
++##   7. back: with the switch off the sight line is what it was.
++##   godot --headless --path . --script res://render/tools/near_ramp_check.gd [-- --as-before]
++## --as-before: the sight line, as before: row 4 must fail. The last line is "NEAR RAMP: N check(s) failed".
++
++const PLANETS: Array = [4, 7, 5, 9]
++const PLACES: int = 2             # how many planets a place must be found on
++const OVER: float = 120.0         # units
++const LINE_TOL: float = 6.0       # units: between two points of the line, 32 apart
++const STILL_TOL: float = 0.05     # units: a tenth of a pixel would be 0.07
++const LEAST: int = 40             # places a row must have had to read
++
++var main: Node
++var fails: int = 0
++var as_before: bool = false
++var S: SimState
++var tg: RenderTileGround
++var _land_at: Array = []
++
++
++func _initialize() -> void:
++	as_before = OS.get_cmdline_user_args().has("--as-before")
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++## The ground before any hit, or the water over it, by the match.
++func _land(d: Vector3) -> float:
++	var g: Vector2 = tg.field.line_ground(d)
++	return maxf(maxf(g.x, g.y), 0.0)
++
++
++## The place x along the match's line and z in front of it.
++func _at(x: float, z: float) -> Vector3:
++	var fr = S.frame
++	var r: float = tg.field.R
++	var a: float = SimWrap.sdx(float(fr.x0), x) / r
++	var p := Vector3(fr.px, fr.py, fr.pz)
++	var t := Vector3(fr.tx, fr.ty, fr.tz)
++	var on: Vector3 = p * cos(a) + t * sin(a)
++	var side: Vector3 = tg._sd
++	return (on * cos(z / r) + side * sin(z / r)).normalized()
++
++
++## What a place is held to: 1.0e6 or more where nothing holds it.
++func _held(d: Vector3) -> float:
++	return tg.fore_at(1.0e9, tg.chart(d))
++
++
++## The frame again with the camera where it is and no tick.
++func _again(n: int) -> void:
++	main.host._marks0 = int(S.storeN)
++	for k in range(n):
++		tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
++
++
++func _stand(xs: Array, up: float, frames: int, each: Callable = Callable()) -> void:
++	for k in range(frames):
++		for i in range(2):
++			var f = S.fighters[i]
++			var x: float = SimWrap.wrap(float(xs[i].call(k)) if xs[i] is Callable else float(xs[i]))
++			f.x = x
++			f.y = maxf(WorldTerrain.groundY(S, x), 0.0) + up
++			f.vx = 0.0
++			f.vy = 0.0
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++		if each.is_valid():
++			each.call(k)
++
++
++## Where on the line land in front stands furthest over the ramp: [x, how far].
++func _find() -> Array:
++	var best: Array = [-1.0, 0.0]
++	var slope: float = float(RenderNearRamp.numbers().slope)
++	var x: float = 0.0
++	while x < SimConst.W:
++		var y: float = _land(_at(x, 0.0))
++		if y > 20.0 and tg.field.line_ground(_at(x, 0.0)).y < -1.0e8:
++			var over: float = 0.0
++			for z in [300.0, 600.0, 900.0, 1200.0]:
++				over = maxf(over, _land(_at(x, z)) - y - slope * z)
++			if over > best[1]:
++				best = [x, over]
++		x += 640.0
++	return best
++
++
++func _one(planet: int) -> bool:
++	RenderNearRamp.on = not as_before
++	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	tg = main.pane._tiles
++	if S.frame == null or tg == null:
++		return false
++	main.frame(1.0 / 60.0)
++	var got: Array = _find()
++	if got[1] < OVER:
++		print("     planet %d: nowhere on the line does land in front stand %.0f over the ramp (%.0f at most)" % [planet, OVER, got[1]])
++		return false
++	var x: float = got[0]
++	_stand([x - 90.0, x + 90.0], 0.0, 200)
++	print("     planet %d, x %.0f, the camera at %.0f, %.0f units out" % [planet, x, main.pane.view_cam_x, main.pane.cam_rig.position.z])
++	var nd: Dictionary = RenderNearRamp.numbers()
++	var pts: Array = []       # [x, z, direction]
++	for z in [20.0, 60.0, 120.0, 250.0, 400.0, 600.0, 850.0, 1100.0, 1400.0]:
++		for q in range(-6, 7):
++			pts.append([x + 100.0 * q, z, _at(x + 100.0 * q, z)])
++	var holds: int = 0
++	for p in pts:
++		holds += 1 if _held(p[2]) < _land(p[2]) - 1.0 else 0
++	_ok(holds >= 5, "found: land in front stands %.0f over the ramp; %d of %d places are held down" % [got[1], holds, pts.size()])
++	# 4, both ways round
++	var was: Array = pts.map(func(p: Array) -> float: return _held(p[2]))
++	var first: Array = was.duplicate()
++	var seen: Dictionary = {"step": 0.0, "all": 0.0, "far": 0.0, "k": -1}
++	var watch: Callable = func(k: int) -> void:
++		for i in range(pts.size()):
++			var h: float = _held(pts[i][2])
++			var land: float = _land_at[i]
++			var a: float = minf(h, land)
++			var b: float = minf(was[i], land)
++			if absf(a - b) > seen.step:
++				seen.step = absf(a - b)
++				seen.k = k
++			seen.all = maxf(seen.all, absf(a - minf(first[i], land)))
++			was[i] = h
++		seen.far = maxf(seen.far, main.pane.cam_rig.position.z)
++	_land_at = pts.map(func(p: Array) -> float: return _land(p[2]))
++	_stand([func(k: int) -> float: return x - 90.0 - 4.0 * k, func(k: int) -> float: return x + 90.0 + 4.0 * k], 0.0, 180, watch)
++	_stand([x - 90.0, x + 90.0], 420.0, 120, watch)
++	_stand([func(k: int) -> float: return x - 90.0 + 40.0 * minf(k, 30), func(k: int) -> float: return x + 90.0 + 40.0 * minf(k, 30)], 0.0, 90, watch)
++	_stand([x - 90.0, x + 90.0], 0.0, 120, watch)
++	_ok(seen.step <= STILL_TOL and seen.all <= STILL_TOL, "still: the camera out to %.0f units and back, up and along: the ground drawn at %d places moved %.2f units in a frame at most (frame %d) and %.2f in all (%.2f allowed)" % [seen.far, pts.size(), seen.step, seen.k, seen.all, STILL_TOL])
++	if as_before:
++		return true
++	# 2
++	var worst: float = 0.0
++	for q in range(-60, 61):
++		var d: Vector3 = _at(x + 11.0 * q, 0.05)
++		worst = maxf(worst, absf(_held(d) - _land(d)))
++	_ok(worst <= LINE_TOL, "line: at 121 places on it the ground is held within %.1f units of the match's own (%.0f allowed)" % [worst, LINE_TOL])
++	# 3
++	var low: float = 0.0
++	var high: float = 0.0
++	for p in pts:
++		var w: float = float(nd.side) * p[1]
++		var near: float = _low_of(p[0], 0.5 * w)
++		var wide: float = _low_of(p[0], 2.0 * w + 32.0)
++		var rise: float = float(nd.slope) * p[1]
++		var h: float = _held(p[2])
++		high = maxf(high, h - near - rise)
++		low = maxf(low, wide + rise - h)
++	_ok(high <= LINE_TOL and low <= LINE_TOL, "ramp: at %d places it's no higher than the line's lowest ground close to either side allows (%.1f over) and no lower than its lowest twice as far out (%.1f under)" % [pts.size(), high, low])
++	# 5
++	var before: Array = pts.map(func(p: Array) -> float: return _held(p[2]))
++	var on: Vector3 = _at(x, 0.0)
++	var deep: float = 50.0
++	WorldStore.add(S, on.x, on.y, on.z, 130.0, deep, 0.2, 1.0, 0, 0, float(S.T), 0)
++	_again(2)
++	var floor0: float = _land(on) + WorldStore.heightDelta(S, on.x, on.y, on.z)
++	var d0: float = _land(on) - floor0
++	var blocked: float = 0.0
++	var z1: float = 5.0
++	while z1 < d0 / float(nd.dig):
++		blocked = maxf(blocked, _held(_at(x, z1)) - floor0 - float(nd.dig) * z1)
++		z1 += 10.0
++	var strayed: float = 0.0
++	var shut: float = d0 / float(nd.dig) + (d0 + (float(nd.slope) - float(nd.dig)) * d0 / float(nd.dig)) / float(nd.digBack)
++	for i in range(pts.size()):
++		if pts[i][1] > shut * 1.05 or absf(pts[i][0] - x) > 300.0 + 2.0 * float(nd.side) * pts[i][1]:
++			strayed = maxf(strayed, absf(minf(_held(pts[i][2]), _land_at[i]) - minf(before[i], _land_at[i])))
++	_ok(d0 >= 0.6 * deep and blocked <= LINE_TOL and strayed <= STILL_TOL, "dug: a crater %.0f deep on the line: in front of it the ground is held at most %.1f units over the way down to its floor; past %.0f units, and to the sides, nothing moved (%.2f)" % [d0, blocked, shut, strayed])
++	# 6
++	before = pts.map(func(p: Array) -> float: return _held(p[2]))
++	var fr = S.frame
++	var mid: Vector3 = on
++	var t0 := Vector3(fr.tx, fr.ty, fr.tz)
++	var way: Vector3 = (t0 - mid * t0.dot(mid)).normalized()
++	var hd0: Vector3 = tg._hd
++	var turn_us: int = 0
++	for k in range(1, 41):
++		var a: float = deg_to_rad(float(k))
++		var h: Vector3 = (way * cos(a) + mid.cross(way) * sin(a)).normalized()
++		RenderTileGround.shown = PackedFloat64Array([mid.x, mid.y, mid.z, h.x, h.y, h.z, x])
++		_again(1)
++		turn_us += tg.ramp.usec
++	var let: int = 0
++	var up: float = 0.0
++	var sank: float = 0.0
++	for i in range(pts.size()):
++		var z2: float = tg.chart(pts[i][2]).y
++		if z2 <= 60.0 or before[i] >= _land_at[i]:
++			continue
++		var now: float = _held(pts[i][2])
++		var u2: float = tg.ramp.line.place(tg._pv, tg.field.R) + tg.chart(pts[i][2]).x
++		var own: float = tg.ramp._row(tg.ramp.line, 0, u2) - tg.ramp._row(tg.ramp.line, RenderNearRamp.ROWS, u2) - z2
++		let += 1
++		if now > own + 1.0:   # (within its own height of the new line it's let go)
++			up = maxf(up, now - before[i])
++		sank = maxf(sank, before[i] - now)
++	_again(60)
++	RenderTileGround.shown = PackedFloat64Array()
++	var off: float = 0.0
++	for q in range(-20, 21):
++		var u: float = tg.ramp.line.place(tg._pv, tg.field.R) + 32.0 * q
++		var d: Vector3 = tg.ramp.line.at(u, tg.field.R)
++		var now: float = maxf(_land(d), _land(d) + WorldStore.heightDelta(S, d.x, d.y, d.z))
++		off = maxf(off, absf(tg.ramp._row(tg.ramp.line, 0, u) - now))
++	_ok(tg._hd.dot(hd0) < 0.99 and let >= 3 and up <= 1.0 and off <= LINE_TOL and tg.ramp.held.size() >= 1, "turn: 40 degrees about the fighters: of %d places the old line held and the new one has in front, none was let up (%.2f); the new line held some up to %.0f lower; its points are within %.1f of the match's ground" % [let, up, sank, off])
++	print("     a frame of the ramp in the turn: %.2f ms here; points read %d, rows reckoned %d times" % [turn_us / 40000.0, tg.ramp.reads, tg.ramp.reckons])
++	# 7
++	RenderNearRamp.on = false
++	_again(3)
++	var n0 = tg.mat.get_shader_parameter("ramp_n")
++	var back: bool = tg.ramp == null and int(n0) == 0 and tg.mat.get_shader_parameter("plane_tex") == tg._prof_tex and tg.water_mat.get_shader_parameter("plane_tex") == tg._prof_tex
++	_ok(back, "back: switched off, the ground and the water read the sight line's own texture again")
++	RenderNearRamp.on = true
++	return true
++
++
++## The line's lowest ground within w either side of x, place by place.
++func _low_of(x: float, w: float) -> float:
++	var lo: float = _land(_at(x, 0.0))
++	var q: float = 8.0
++	while q <= w:
++		lo = minf(lo, minf(_land(_at(x - q, 0.0)), _land(_at(x + q, 0.0))))
++		q += 8.0
++	return lo
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true   # the fill on its work clock: the same tiles whatever else the machine is doing
++	main.started = true
++	var got: int = 0
++	for pl in PLANETS:
++		if _one(int(pl)):
++			got += 1
++		if got >= PLACES:
++			break
++	_ok(got >= PLACES, "%d places stood at (%d wanted)" % [got, PLACES])
++	print("NEAR RAMP: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index f72a09f19..ddab801f4 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -10,6 +10,7 @@
+     "sim/director/tools/relief_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the hero's relief (launch.json relief; it holds Legal's RL-219 conditions, so it stays while the feature does), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "sim/director/tools/walk_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the wall push (launch.json walk), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "audio/tools/warm_async_check.gd": "Audio's answer (2026-11-14): its timing rows fail under load, so a shared runner would give false failures; run by hand on a quiet machine when the warm-up changes.",
++    "render/tools/deep_bed_check.gd": "Rendering's (docs/rendering/pending/deep-bed): it guards the deep seas' bed in the wide tiles, whose switch (data/biomes/ocean.json enabled) is off on main; run it before that switch is turned on, and give it a CI step then.",
+     "render/anim/tools/water_tile_check.gd": "Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21).",
+     "sim/world/tools/ground_again_check.gd": "World's (2026-12-22; docs/world/pending/ground-kinds): boots the whole game and drives the start menu and the ground sheet with a pad (a picked ground across New match and Play again) and writes match reports under user://, so it is run by hand through tools/godot-run.sh when New match, Play again or the ground sheet changes.",
+     "sim/director/tools/ai_inputs_check.gd": "Encounter's (X-17 for A2, 2026-12-01; the EP): a candidate-day check, taken by hand on the candidate's export with the candidate's data (about 4.5 minutes plus the import), not a CI line. It reads that the computer uses only inputs a player has; its last line is the verdict.",
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 02f67ea26..63721360b 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319605,6 +319605,86 @@
+         "pointer": "/swingLine"
+       }
+     },
++    {
++      "id": "render-sight-line-endsonwater-type",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/endsOnWater": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/endsOnWater"
++      }
++    },
++    {
++      "id": "render-sight-line-ramp-slope-required",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/ramp/slope"
++          ],
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": "/ramp"
++      }
++    },
++    {
++      "id": "render-sight-line-ramp-unknown-key",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/ramp/steep": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "additionalProperties",
++        "pointer": "/ramp/steep"
++      }
++    },
++    {
++      "id": "render-sight-line-ramp-side-range",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/ramp/side": 0
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "minimum",
++        "pointer": "/ramp/side"
++      }
++    },
++    {
++      "id": "render-sight-line-ramp-on-type",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/ramp/on": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/ramp/on"
++      }
++    },
+     {
+       "id": "render-streets-laid-required",
+       "schema": "render-streets.schema.json",
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 6cbf64a9d..99670fff2 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -36,6 +36,7 @@
+         "calmSweep": { "type": "boolean" },
+         "throwOpen": { "type": "boolean" },
+         "heightTilt": { "type": "boolean" },
++        "nearGround": { "type": "boolean" },
+         "layoutCalmNormal": { "type": "boolean" },
+         "partnerInset": { "type": "boolean" },
+         "partnerView": { "type": "boolean" }
+diff --git a/tools/schemas/render-sight-line.schema.json b/tools/schemas/render-sight-line.schema.json
+index 474e87c8a..1fcbf33f1 100644
+--- a/tools/schemas/render-sight-line.schema.json
++++ b/tools/schemas/render-sight-line.schema.json
+@@ -6,9 +6,26 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "swingLine"],
++  "required": ["schema", "swingLine", "endsOnWater", "ramp"],
+   "properties": {
+     "schema": { "const": "render.sight-line/1" },
+-    "swingLine": { "type": "boolean" }
++    "swingLine": { "type": "boolean" },
++    "endsOnWater": { "type": "boolean" },
++    "ramp": {
++      "type": "object",
++      "patternProperties": { "^_": {} },
++      "additionalProperties": false,
++      "required": ["on", "slope", "reach", "beyond", "side", "dig", "digBack", "letGo"],
++      "properties": {
++        "on": { "type": "boolean" },
++        "slope": { "type": "number", "minimum": 0.05, "maximum": 0.6 },
++        "reach": { "type": "number", "minimum": 500, "maximum": 6000 },
++        "beyond": { "type": "number", "minimum": 0, "maximum": 10 },
++        "side": { "type": "number", "minimum": 0.1, "maximum": 1 },
++        "dig": { "type": "number", "minimum": 0.05, "maximum": 0.6 },
++        "digBack": { "type": "number", "minimum": 0.05, "maximum": 10 },
++        "letGo": { "type": "number", "minimum": 0.1, "maximum": 10 }
++      }
++    }
+   }
+ }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 993151207..6f823b8df 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -190,6 +190,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "near_ground",
++      "what": "Near a bank, a hill, a lake's shore or a crater's edge, the picture rises and looks down a little before you get there, so it never feels as if you're looking out from under the ground. It stays up over hills instead of bobbing, and comes down slowly.",
++      "owner": "Camera (docs/camera/pending/near-ground)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "nearGround"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "many_above",
+       "what": "In a Pile-On, an enemy who flies out over the top of the picture gets a marker at the top edge until they come back, in one view and in each half of a split screen. Before, only one very high up did, and never in a split.",
+@@ -262,6 +271,25 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "line_water",
++      "what": "By a lake, the water and the bank in front of the fighters are drawn as high as they are. Before, they were pulled down toward the lake's bed.",
++      "owner": "Rendering (docs/rendering/pending/line-water)",
++      "file": "data/render/sight-line.json",
++      "path": ["endsOnWater"],
++      "from": false,
++      "to": true
++    },
++    {
++      "id": "near_ramp",
++      "what": "The ground between you and the camera keeps its shape while the camera moves. Before, any land high enough to stand in the way was pressed down and shifted under you with every zoom and every step.",
++      "owner": "Rendering (docs/rendering/near-ramp.md)",
++      "file": "data/render/sight-line.json",
++      "path": ["ramp", "on"],
++      "from": false,
++      "to": true,
++      "needs": ["near_ground", "line_water"]
++    },
+     {
+       "id": "ground_depth",
+       "what": "The ground stops looking flat and grey: each kind of land has a pattern of a fixed real size (patches, stones, joints) that shrinks and squashes with distance, and slopes take a lit or a shaded tone, so you can tell the ground's angle and how far away it is.",
