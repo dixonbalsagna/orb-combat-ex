@@ -1,0 +1,30 @@
+diff --git a/sim/world/tools/planet_world_check.gd b/sim/world/tools/planet_world_check.gd
+index 6efeae9..67d8020 100644
+--- a/sim/world/tools/planet_world_check.gd
++++ b/sim/world/tools/planet_world_check.gd
+@@ -66,6 +66,25 @@ func _init() -> void:
+ 		if WorldTerrain.groundY(S, b.x) < 0.0:
+ 			groundOk = false
+ 	ok(groundOk, "every building stands on dry ground")
++	for pl in [7, 4, 5, 9]:
++		var P := planetMatch(1, pl, 3)
++		var low: int = 0
++		var wet: int = 0
++		var own: int = 0
++		var deep: float = 0.0
++		var said: String = ""
++		for b in P.buildings:
++			var g: float = WorldTerrain.groundY(P, b.x)
++			var gz: float = WorldTerrain.groundY(P, b.x, b.z)
++			var w: float = WorldWater.surfaceAt(P, b.x)
++			low += 1 if g < 0.0 else 0
++			own += 1 if gz < 0.0 else 0
++			if w != WorldWater.DRY and w > gz:
++				wet += 1
++				if w - gz > deep:
++					deep = w - gz
++					said = "x %.0f z %.0f ground %.1f water %.1f" % [b.x, b.z, gz, w]
++		print("  PRINT planet %d: %d buildings; ground under 0 on the line %d, at their own depth %d; under water %d, deepest %.1f (%s)" % [pl, P.buildings.size(), low, own, wet, deep, said])
+ 	# ---- a smoke run, twice (determinism)
+ 	var n: int = run(S, ticks)
+ 	var h1: String = SimHash.stateHash(S).gameplay
