@@ -1,0 +1,279 @@
+diff --git a/render/camera/split_view.gd b/render/camera/split_view.gd
+index 1d7367a..1c15e55 100644
+--- a/render/camera/split_view.gd
++++ b/render/camera/split_view.gd
+@@ -123,11 +123,20 @@ func attach(m) -> void:
+ 
+ 
+ ## The land and the water's top at a planet direction, from the tiles the panes draw, before the near ground is pressed (near-ground, SplitRig._ng_tick). NAN: no tiles.
++## With Rendering's near ramp on, the land as that holds it (RenderTileGround.land_held): the lens looks out for the hills that are drawn, not the ones that aren't.
+ func _land_drawn(d: Vector3) -> float:
+ 	if main == null or main.panes.is_empty() or main.panes[0].planet == null or main.panes[0].planet.tile_field == null:
+ 		return NAN
++	var tg = main.panes[0]._tiles
++	if tg != null and main.panes.size() > 1 and main.split_rig.sep > 0.001:   # (a pane's ramp reaches only so far from its own middle: the nearer pane's)
++		var other = main.panes[1]._tiles
++		if other != null and other.ramp != null and other._pv.dot(d) > tg._pv.dot(d):
++			tg = other
++	if tg != null and tg.ramp != null and main.host != null and main.host.S != null:
++		return tg.land_held(main.host.S, d)
+ 	var tf = main.panes[0].planet.tile_field
+-	return maxf(tf.height_at(d), tf.water_top(d))
++	var dug: float = WorldStore.bowlsAt(main.host.S, d.x, d.y, d.z) if main.host != null and main.host.S != null else 0.0   # (the tiles carry every mark but the craters' bowls and rims)
++	return maxf(tf.height_at(d) + dug, tf.water_top(d))
+ 
+ 
+ ## Back to one view. Pane 0 stays in its SubViewport and is shown unmasked.
+diff --git b/render/camera/tests/lens_land_check.gd b/render/camera/tests/lens_land_check.gd
+new file mode 100644
+index 0000000..767dd59
+--- /dev/null
++++ b/render/camera/tests/lens_land_check.gd
+@@ -0,0 +1,247 @@
++extends SceneTree
++## near-ground and Rendering's near ramp together (docs/camera/pending/near-ground/; docs/rendering/near-ramp.md): what the camera's lens is told of the land (SplitView._land_drawn) is the
++## land its own view draws, and the lens is over it. In the whole game, headless, on big planets 7 and 4: two fighters stand where land in front rises over the ramp, close together (one view),
++## then the second one far along the line (a split, each half read by itself).
++##   told: over the ground between the fighters and the lens, from edge to edge, in each view, within TOL of the height that view draws (its own chart and fore_at, as the ground is drawn);
++##   over: the lens of each view is over the land it draws on every frame;
++##   dug: a great crater under the lens: what the lens is told and the match's own ground there agree within DUG units, with the ramp on (the match's ground held as the view holds it) and off;
++##     with the ramp off, read without the craters' bowls and rims as it was before 28 December, it must be SEEN units wrong;
++##   controls: the land with nothing held must differ somewhere by SEEN, or the rows show nothing; and in the split the first view's ramp must be wrong for the second.
++##   godot --headless --path . --script res://render/camera/tests/lens_land_check.gd [-- --planet=N --size=big]
++
++const TOL: float = 1.0       # units
++const SEEN: float = 40.0     # units
++const FAR: float = 12000.0   # units along the line, the second fighter in the split
++const DUG: float = 4.0       # units
++const LEAST: int = 200       # places read
++
++var main: Node
++var view: SplitView
++var S: SimState
++var size: String = "big"
++var planets: Array = [7, 4]
++var fails: int = 0
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++		elif a.begins_with("--planet="):
++			planets = [int(a.trim_prefix("--planet="))]
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _run() -> void:
++	view = SplitView.new()
++	main.add_child(view)
++	view.attach(main)
++	RenderNearRamp.on = true
++	main.split_rig.near_ground = true
++	for p in planets:
++		_planet(p)
++	print("LENS LAND: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _tiles(i: int) -> RenderTileGround:
++	return main.panes[i]._tiles
++
++
++## The place x along the match's line and z in front of it.
++func _at(x: float, z: float) -> Vector3:
++	var r: float = _tiles(0).field.R
++	var fr = S.frame
++	var a: float = SimWrap.sdx(float(fr.x0), x) / r
++	var on: Vector3 = Vector3(fr.px, fr.py, fr.pz) * cos(a) + Vector3(fr.tx, fr.ty, fr.tz) * sin(a)
++	return (on * cos(z / r) + _tiles(0)._sd * sin(z / r)).normalized()
++
++
++## The land with nothing held, or the water over it, and the hits' bowls.
++func _bare(d: Vector3) -> float:
++	var f = _tiles(0).field
++	return maxf(f.height_at(d) + WorldStore.bowlsAt(S, d.x, d.y, d.z), f.water_top(d))
++
++
++## ... and as view i draws it.
++func _drawn(i: int, d: Vector3) -> float:
++	return _tiles(i).fore_at(_bare(d), _tiles(i).chart(d))
++
++
++func _stand(x0: float, x1: float, frames: int, each: Callable = Callable()) -> void:
++	for k in range(frames):
++		for i in range(2):
++			var f = S.fighters[i]
++			f.x = SimWrap.wrap([x0, x1][i])
++			f.y = maxf(WorldTerrain.groundY(S, f.x), 0.0)
++			f.vx = 0.0
++			f.vy = 0.0
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++		if each.is_valid():
++			each.call()
++
++
++## Where on the line land in front stands furthest over the ramp: [x, how far].
++func _find() -> Array:
++	var best: Array = [-1.0, 0.0]
++	var x: float = 0.0
++	while x < SimConst.W:
++		var y: float = _bare(_at(x, 0.0))
++		if y > 20.0:
++			for z in [300.0, 600.0, 900.0, 1200.0]:
++				var over: float = _bare(_at(x, z)) - y - 0.22 * z
++				if over > best[1]:
++					best = [x, over]
++		x += 640.0
++	return best
++
++
++func _planet(p: int) -> void:
++	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": p, "touch": 1, "planetGen": RenderTileGround.gen, "planetSize": size, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	main.frame(1.0 / 60.0)
++	var what: String = "%s planet %d" % [size, p]
++	if S.frame == null or _tiles(0) == null:
++		_ok(false, "%s: no tile ground to read" % what)
++		return
++	var got: Array = _find()
++	_ok(got[1] > SEEN, "%s: at x %.0f land in front stands %.0f units over the ramp" % [what, got[0], got[1]])
++	for far in [false, true]:
++		var x0: float = SimWrap.wrap(got[0] - FAR) if far else got[0] - 90.0
++		var x1: float = got[0] if far else got[0] + 90.0   # (the second half stands at the hill)
++		_stand(x0, x1, 300)
++		var split: bool = main.split_rig.sep > 0.001
++		_ok(split == far, "%s, %s: the picture is %s" % [what, "far apart" if far else "together", "split" if split else "whole"])
++		if split != far:
++			continue
++		for i in range(2 if far else 1):
++			_view(what, i, x0, x1, far)
++	_stand(got[0] - 90.0, got[0] + 90.0, 300)   # (last: its crater stays)
++	_ok(main.split_rig.sep <= 0.001, "%s: the picture is whole again for the crater" % what)
++	_dug(what, got[0] - 90.0, got[0] + 90.0)
++
++
++func _view(what: String, i: int, x0: float, x1: float, far: bool) -> void:
++	var got: Dictionary = {"n": 0, "off": 0.0, "bare": 0.0, "first": 0.0, "lens": 1.0e9}
++	_stand(x0, x1, 60, func() -> void:
++		var fr: SplitFrame = main.split_frame
++		var z: float = maxf(fr.cam_z[i], 0.001)
++		var dist: float = fr.vh / (2.0 * z * CamParams.TAN_HALF_FOV)
++		var tip: float = deg_to_rad(fr.pitch_of(i))
++		var back: float = dist * cos(tip)
++		var eye: float = fr.cam_y[i] + (CamParams.PLANE_Y - 0.5) * fr.vh / z + dist * sin(tip)
++		var under: float = _drawn(i, _at(fr.cam_x[i], back)) - back * back * PI / SimConst.W
++		got.lens = minf(got.lens, (eye - under) / CamParams.BODY_H)
++		if int(got.n) >= 4 * LEAST:
++			return
++		for a in range(-3, 4):
++			for t in [0.1, 0.3, 0.5, 0.7, 0.85, 1.0]:
++				var d: Vector3 = _at(SimWrap.wrap(fr.cam_x[i] + a / 3.0 * 0.5 * fr.vw / z * (1.0 - 0.5 * t)), t * back)
++				var drawn: float = _drawn(i, d)
++				got.n += 1
++				got.off = maxf(got.off, absf(view._land_drawn(d) - drawn))
++				got.bare = maxf(got.bare, absf(_bare(d) - drawn))
++				got.first = maxf(got.first, absf(_tiles(0).land_held(S, d) - drawn)))
++	var who: String = "%s, %s" % [what, ("half %d" % (i + 1)) if far else "one view"]
++	_ok(got.n >= LEAST and got.off <= TOL, "%s: told: %d places, the lens is told the land its view draws within %.2f units (%.2f allowed)" % [who, got.n, got.off, TOL])
++	_ok(got.lens > 0.0, "%s: over: the lens is %.2f body heights over the land drawn, at the least" % [who, got.lens])
++	if not far or i == 1:
++		_ok(got.bare >= SEEN, "%s: control: with nothing held it would be told %.0f units wrong (at least %.0f)" % [who, got.bare, SEEN])
++	if far and i == 1:
++		_ok(got.first >= SEEN, "%s: control: the first view's ramp is %.0f units wrong here (at least %.0f)" % [who, got.first, SEEN])
++
++
++## The match's own ground: the field and its records, the hits and the rubble, or the water over it.
++func _match_ground(d: Vector3) -> float:
++	var h: float = WorldStore._fieldH(S, d.x, d.y, d.z) + WorldStore.heightDelta(S, d.x, d.y, d.z) + WorldStore.rubbleAt(S, d.x, d.y, d.z)
++	return maxf(h, _tiles(0).field.water_top(d))
++
++
++## The 169 places round the lens: how far what it's told, and what it would be told without the bowls, lie from the match's ground at the most; how many have a fine tile; and the worst place.
++func _around(mid: float, back: float) -> Dictionary:
++	var tg: RenderTileGround = _tiles(0)
++	var out: Dictionary = {"n": 0, "off": 0.0, "blind": 0.0, "fine": 0, "say": ""}
++	for a in range(-6, 7):
++		for b in range(-6, 7):
++			var d: Vector3 = _at(SimWrap.wrap(mid + 100.0 * a), back + 100.0 * b)
++			var own: float = _match_ground(d)
++			var bare: float = maxf(tg.field.height_at(d), tg.field.water_top(d))
++			if tg.ramp != null:
++				own = tg.fore_at(own, tg.chart(d))
++				bare = tg.fore_at(bare, tg.chart(d))
++			var told: float = view._land_drawn(d)
++			var lev: int = -1
++			for l in range(RenderTileField.LEVELS - 1, -1, -1):
++				if tg.field.has(RenderTileField.key_at(d, l)):
++					lev = l
++					break
++			out.n += 1
++			out.fine += int(lev == RenderTileField.LEVELS - 1)
++			out.blind = maxf(out.blind, absf(bare - own))
++			if absf(told - own) >= out.off:
++				out.off = absf(told - own)
++				var q: PackedFloat64Array = WorldStore.parts(S, d.x, d.y, d.z)
++				out.say = "worst at %d along and %d toward the lens from it: told %.1f, the match %.1f (field %.1f, marks %.1f of which bowls %.1f and the level floor's lift %.1f, rubble %.1f), tile level %d" % [
++					100 * a, 100 * b, told, own, WorldStore._fieldH(S, d.x, d.y, d.z), WorldStore.heightDelta(S, d.x, d.y, d.z), q[3], q[4], WorldStore.rubbleAt(S, d.x, d.y, d.z), lev]
++	return out
++
++
++## Every place there gets its fine tile, as close land has when it's drawn from near by.
++func _fine(mid: float, back: float) -> void:
++	var f = _tiles(0).field
++	for a in range(-6, 7):
++		for b in range(-6, 7):
++			var k: int = RenderTileField.key_at(_at(SimWrap.wrap(mid + 100.0 * a), back + 100.0 * b), RenderTileField.LEVELS - 1)
++			for _n in range(60):
++				if f.has(k):
++					break
++				f.want(k, 0.0)
++				f.fill(200000)
++
++
++func _dug(what: String, x0: float, x1: float) -> void:
++	var fr: SplitFrame = main.split_frame
++	var back: float = fr.vh / (2.0 * maxf(fr.cam_z[0], 0.001) * CamParams.TAN_HALF_FOV) * cos(deg_to_rad(fr.pitch_of(0)))
++	var mid: float = fr.cam_x[0]
++	RenderNearRamp.on = false
++	_stand(x0, x1, 120)
++	var was: Dictionary = _around(mid, back)
++	print("     %s, no crater yet, the ramp off: within %.2f units, %d of %d on fine tiles; %s" % [what, was.off, was.fine, was.n, was.say])
++	_fine(mid, back)
++	was = _around(mid, back)
++	print("     %s, no crater yet, fine tiles: within %.2f units, %d of %d on fine tiles; %s" % [what, was.off, was.fine, was.n, was.say])
++	var at: Vector3 = _at(mid, back)
++	WorldStore.add(S, at.x, at.y, at.z, 420.0, 260.0, 0.25, 1.0, 0, 0, float(S.T), 0)
++	for on in [true, false]:
++		RenderNearRamp.on = on
++		_stand(x0, x1, 120)
++		var frames: int = 120
++		while not _tiles(0).field._pending.is_empty() and frames < 1800:   # (a mark is shown once every tile it reaches is made)
++			_stand(x0, x1, 10)
++			frames += 10
++		var got: Dictionary = _around(mid, back)
++		var who: String = "%s, a crater under the lens, the ramp %s" % [what, "on" if on else "off"]
++		print("     %s, as it stands after %d frames (%d marks still waiting): within %.2f units, %d of %d on fine tiles; %s" % [who, frames, _tiles(0).field._pending.size(), got.off, got.fine, got.n, got.say])
++		_fine(mid, back)
++		got = _around(mid, back)
++		_ok((_tiles(0).ramp != null) == on and got.fine == got.n and got.off <= DUG, "%s: at %d places, %d on fine tiles, the lens is told the match's ground within %.2f units (%.2f allowed); %s" % [who, got.n, got.fine, got.off, DUG, got.say])
++		if on:   # (land over the ramp is held there either way, so a crater in it may not show)
++			print("     %s: without the bowls and rims it would be told %.0f units wrong (a reading)" % [who, got.blind])
++		else:
++			_ok(got.blind >= SEEN, "%s: control: without the bowls and rims, as before 28 December, it would be told %.0f units wrong (at least %.0f)" % [who, got.blind, SEEN])
++	RenderNearRamp.on = true
