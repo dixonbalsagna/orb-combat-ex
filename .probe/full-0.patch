@@ -1,0 +1,13 @@
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index 3169e9d..9cd842b 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -1628,6 +1628,8 @@ func _breakRow() -> void:
+ 			S.dirS.lastLaunch2 = "SMASH ACROSS"
+ 			for b in S.buildings:
+ 				b.alive = false   # (none for the planner to aim at, on any planet: it looks 11,900 units round for one, and there may be no spot that clear. The next scene has them back)
++			for t in S.trees:
++				t.alive = false   # (and no TREE LINE, which it takes 24 times of 24 where trees stand)
+ 			DirHorde._break(S, A, M, 3, 0, 3)
+ 			for e in _drain(S):
+ 				if e.type == "launch_plan":
