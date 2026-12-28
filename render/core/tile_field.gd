@@ -232,6 +232,7 @@ var _q_a0 := PackedVector3Array()    # ... a groove's end,
 var _q_run := PackedVector3Array()   # ... run,
 var _q_rper := PackedFloat32Array()  # ... 1 / the run squared,
 var _q_wide := PackedFloat32Array()  # ... and 1 / its half width squared
+var _q_ring: Array = []              # a crater's record, and once a point asks how far its level floor may cut, the hill round it (floor_most)
 # A new crater's level floor, till the set that puts it in the tiles is shown: the vertex stage draws it from the crater's first frame, as it does the bowl (tile_read.gdshaderinc tile_floor), on every tile alike, so
 # there's nothing to wait for however wide the crater is, and the set's own frame changes next to nothing. What's worked out here (height_at) has it too (floor_lift).
 static var floor_now: bool = true    # tests only: false, the floor comes with the tiles (ground_gap_check --floor-late)
@@ -3146,7 +3147,7 @@ func _floors_make() -> void:
 		var rad: float = float(st[o + 4])
 		var e: Array = was.get(k, [])
 		if e.is_empty() or e[1] != d or float(e[2]) != R / rad:   # (a rollback may have put another in its place)
-			e = [k, d, R / rad, WorldStore._centreGround(_S, ent, k), 1.0]
+			e = [k, d, R / rad, WorldStore._centreGround(_S, ent, k), 1.0, WorldStore._hillRing(_S, ent, k) if _floor_holds() else null]
 			new = true
 			var s: Array = _off_span([d], WorldCraters.globeFlattenFade() * rad)
 			_off_again(s[0], s[1])   # what stands on the fighters' line there
@@ -3161,19 +3162,33 @@ func floors_send() -> void:
 		return
 	var a := PackedVector4Array()
 	var b := PackedVector4Array()
+	var hill: Array = []   # each floor's hill round it: the two directions, then the slopes on the eight bearings
+	for q in range(4):
+		var by := PackedVector4Array()
+		by.resize(RenderLook.TILE_FLOORS)
+		hill.append(by)
 	a.resize(RenderLook.TILE_FLOORS)
 	b.resize(RenderLook.TILE_FLOORS)
 	for q in range(floors.size()):
 		var e: Array = floors[q]
 		var d: Vector3 = e[1]
 		a[q] = Vector4(d.x, d.y, d.z, float(e[2]))
-		b[q] = Vector4(float(e[3]), float(e[4]), 0.0, 0.0)
+		b[q] = Vector4(float(e[3]), float(e[4]), R / float(e[2]), 1.0 if e[5] != null else 0.0)
+		if e[5] != null:
+			var g: PackedFloat64Array = e[5]
+			hill[0][q] = Vector4(g[0], g[1], g[2], 0.0)
+			hill[1][q] = Vector4(g[3], g[4], g[5], 0.0)
+			hill[2][q] = Vector4(g[6], g[7], g[8], g[9])
+			hill[3][q] = Vector4(g[10], g[11], g[12], g[13])
 	for m in floor_mats:
 		m.set_shader_parameter("fl_n", floors.size())
 		m.set_shader_parameter("fl_a", a)
 		m.set_shader_parameter("fl_b", b)
 		m.set_shader_parameter("fl_ease", 1.0 / (WorldCraters.globeFlattenFade() - 1.0))
 		m.set_shader_parameter("fl_cut", 1.0 if WorldCraters.globeCutOnly() else 0.0)
+		m.set_shader_parameter("fl_slope", Vector2(WorldCraters.globeRepose(), WorldCraters.globeFlattenSpare()))
+		for q in range(4):
+			m.set_shader_parameter(["fl_e1", "fl_e2", "fl_h0", "fl_h1"][q], hill[q])
 	_floors_sent = floors.size()
 
 
@@ -3187,6 +3202,35 @@ func _set_opened() -> bool:
 	return true
 
 
+## World's craters.json globe.flattenHeld (WorldStore._floorLimit): letting go of a crater's level floor steepens the hill round it no further than the repose slope. It came in with the new planets, and until
+## 2026-12-28 neither the points worked out here (_quick_rows) nor the new craters' floors (floor_lift, tile_read.gdshaderinc tile_floor) had it: beside a crater on a hill steeper than about two in five the ground
+## in the picture lay up to a body height under the match's, and a tile baked whole later stood beside one that wasn't.
+static var floor_held: bool = true   # tests only: false, as it was (rebake_reach_check --loose-floor)
+
+static func _floor_holds() -> bool:
+	return floor_held and WorldCraters.globeFlattenHeld()
+
+
+## The most a crater's level floor may move the ground at v from its middle (planet directions), u of its radii out, rad its radius. ring: the hill round it.
+static func floor_most(ring, v: Vector3, u: float, rad: float) -> float:
+	var left: float = (WorldCraters.globeFlattenFade() - u) * rad
+	if left <= 0.0:
+		return 0.0
+	var g: PackedFloat64Array = ring
+	var a: float = v.x * g[0] + v.y * g[1] + v.z * g[2]
+	var b: float = v.x * g[3] + v.y * g[4] + v.z * g[5]
+	var bears: Array = WorldGlobe.bearings()
+	var all: float = 0.0
+	var sum: float = 0.0
+	for i in range(8):
+		var w: float = maxf(0.0, a * float(bears[i][0]) + b * float(bears[i][1]))
+		w *= w
+		w *= w
+		all += w
+		sum += w * g[6 + i]
+	return maxf(WorldCraters.globeFlattenSpare(), WorldCraters.globeRepose() - (sum / all if all > 0.0 else 0.0)) * left
+
+
 ## tile_floor's twin (tile_read.gdshaderinc): what the new craters' level floors move the ground by at a planet direction, where the tile has the height h and its marks dug it dug deep.
 ## whole: as if they were open already (height_at).
 func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
@@ -3195,18 +3239,24 @@ func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
 	var most: float = 0.0
 	var all: float = 0.0
 	var lev: float = 0.0
+	var held: float = 0.0
 	for e in floors:
-		var w: float = 1.0 - clampf(((d - (e[1] as Vector3)).length() * float(e[2]) - 1.0) * ease, 0.0, 1.0)
+		var u: float = (d - (e[1] as Vector3)).length() * float(e[2])
+		var w: float = 1.0 - clampf((u - 1.0) * ease, 0.0, 1.0)
 		if w <= 0.0:
 			continue
-		w *= w * (3.0 - 2.0 * w) * (1.0 if whole else float(e[4]))
-		cut = minf(cut, w * minf(0.0, float(e[3]) - h - dug))
+		var may: float = floor_most(e[5], d - (e[1] as Vector3), u, R / float(e[2])) if e[5] != null else INF
+		held = maxf(held, may)
+		w *= w * (3.0 - 2.0 * w)
+		var open: float = 1.0 if whole else float(e[4])
+		cut = minf(cut, open * maxf(w * minf(0.0, float(e[3]) - h - dug), -may))
+		w *= open
 		most = maxf(most, w)
 		all += w
 		lev += w * float(e[3])
 	if WorldCraters.globeCutOnly():
 		return minf(0.0, dug + cut)
-	return most * (lev / all - h) if all > 0.0 else 0.0
+	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
 
 
 ## How deep a layer's marks dug it at point q and the place past it, by the mesh's own triangles (its ids' fourth channel, as the vertex stage reads it: tile_dug).
@@ -3679,7 +3729,7 @@ func _heap_of(q: int) -> Array:
 ## The marks round the job's nodes, but those it leaves out, oldest first (the _q_ lists). Grooves only as far as they're cut: one still to come is cut into a job as into any tile (_cut_tile).
 func _quick_list() -> void:
 	_q_at = _cut_count
-	for a in [_q_kind, _q_mid, _q_per, _q_out, _q_dep, _q_rim, _q_lev, _q_a0, _q_run, _q_rper, _q_wide]:
+	for a in [_q_kind, _q_mid, _q_per, _q_out, _q_dep, _q_rim, _q_lev, _q_a0, _q_run, _q_rper, _q_wide, _q_ring]:
 		a.clear()
 	var k: int = _job_key
 	var fine: bool = ((k >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL
@@ -3714,6 +3764,7 @@ func _quick_list() -> void:
 			var out: float = maxf(fade, 1.0 + WorldCrater.RIM_OUT if float(st[o + 6]) != 0.0 else 1.0)
 			if (a0 - mid).length() * R < wide + out * rad:
 				_quick_add(0, a0, (R / rad) * (R / rad), out * out, float(st[o + 5]), float(st[o + 6]), WorldStore._centreGround(_S, ent, r))
+				_q_ring[_q_ring.size() - 1] = int(r)
 		elif kd == WorldStore.KIND_SCORCH and fine:
 			var rad: float = float(st[o + 4])
 			if (a0 - mid).length() * R < wide + rad:
@@ -3732,6 +3783,13 @@ func _quick_list() -> void:
 				_q_wide[e] = (R / half) * (R / half)
 
 
+## The hill round the list's crater e: 16 readings of the bare ground the first time anybody asks (the match has asked, where a body went near it).
+func _q_hill(e: int) -> PackedFloat64Array:
+	if _q_ring[e] is int:
+		_q_ring[e] = WorldStore._hillRing(_S, WorldStore._index(_S), _q_ring[e])
+	return _q_ring[e]
+
+
 func _quick_add(kind: int, mid: Vector3, per: float, out: float, dep: float, rim: float, lev: float) -> void:
 	_q_kind.append(kind)
 	_q_mid.append(mid)
@@ -3744,6 +3802,7 @@ func _quick_add(kind: int, mid: Vector3, per: float, out: float, dep: float, rim
 	_q_run.append(Vector3.ZERO)
 	_q_rper.append(0.0)
 	_q_wide.append(0.0)
+	_q_ring.append(null)
 
 
 ## The job's nodes that its marks reach, worked out: the bare ground the tile keeps and the marks round it by WorldStore._sum's and combine's own rules, written out. Read whole
@@ -3779,6 +3838,9 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 	var floor_cut: bool = WorldTrench.cutsFromFloor()
 	var every: bool = _job_regroove or not floor_cut or old_cut   # (else every groove there is has been cut into this tile already: where it holds none, there is none)
 	var ease: float = 1.0 / (WorldCraters.globeFlattenFade() - 1.0)
+	var holds: bool = _floor_holds()
+	var spare: float = WorldCraters.globeFlattenSpare() * 0.999
+	var fade_at: float = WorldCraters.globeFlattenFade()
 	var lip_in: float = 1.0 - WorldCrater.RIM_IN
 	var lo: float = WorldCraters.globeFloor()
 	var hi: float = WorldCraters.globeCeil()
@@ -3821,6 +3883,7 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 			var w_most: float = 0.0
 			var w_all: float = 0.0
 			var w_lev: float = 0.0
+			var held_most: float = 0.0
 			for e in range(en):
 				var u2: float = (d - mids[e]).length_squared() * pers[e]
 				if u2 >= outs[e]:
@@ -3852,8 +3915,13 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 					if w > 0.0:
 						w *= w * (3.0 - 2.0 * w)
 						if cut_only:
-							lift = minf(lift, w * minf(0.0, _q_lev[e] - bare))
+							var one: float = w * minf(0.0, _q_lev[e] - bare)
+							if holds and one < lift and -one > spare * (fade_at - u) / sqrt(pers[e]) * R:   # (floor_most is never less than that)
+								one = maxf(one, -floor_most(_q_hill(e), d - mids[e], u, R / sqrt(pers[e])))
+							lift = minf(lift, one)
 						else:
+							if holds:
+								held_most = maxf(held_most, floor_most(_q_hill(e), d - mids[e], u, R / sqrt(pers[e])))
 							w_most = maxf(w_most, w)
 							w_all += w
 							w_lev += w * _q_lev[e]
@@ -3867,6 +3935,8 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
 						g = minf(g, -_q_dep[e] * t * t)
 			if w_all > 0.0:
 				lift = w_most * (w_lev / w_all - bare)
+				if holds:
+					lift = clampf(lift, -held_most, held_most)
 			var all: float = sum + lift
 			if g < 0.0:
 				all = minf(all, g) if all <= 0.0 and not floor_cut else all + g

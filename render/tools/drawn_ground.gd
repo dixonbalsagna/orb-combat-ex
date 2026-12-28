@@ -56,19 +56,43 @@ static func floors(tg, d: Vector3, h: float, dug: float) -> float:
 	var most: float = 0.0
 	var all: float = 0.0
 	var lev: float = 0.0
+	var held: float = 0.0
 	for k in range(n):
 		var a: Vector4 = A[k]
 		var b: Vector4 = B[k]
-		var w: float = 1.0 - clampf(((d - Vector3(a.x, a.y, a.z)).length() * a.w - 1.0) * ease, 0.0, 1.0)
+		var v: Vector3 = d - Vector3(a.x, a.y, a.z)
+		var u: float = v.length() * a.w
+		var w: float = 1.0 - clampf((u - 1.0) * ease, 0.0, 1.0)
 		if w > 0.0:
-			w *= w * (3.0 - 2.0 * w) * b.y
-			cut = minf(cut, w * minf(0.0, b.x - h - dug))
+			var may: float = _floor_most(m, k, v, u, 1.0 + 1.0 / ease, b.z) if b.w > 0.5 else 1.0e9
+			held = maxf(held, may)
+			w *= w * (3.0 - 2.0 * w)
+			cut = minf(cut, b.y * maxf(w * minf(0.0, b.x - h - dug), -may))
+			w *= b.y
 			most = maxf(most, w)
 			all += w
 			lev += w * b.x
 	if float(m.get_shader_parameter("fl_cut")) > 0.5:
 		return minf(0.0, dug + cut)
-	return most * (lev / all - h) if all > 0.0 else 0.0
+	return clampf(most * (lev / all - h), -held, held) if all > 0.0 else 0.0
+
+
+## tile_read.gdshaderinc tile_floor_most, from the tile material's own uniforms.
+static func _floor_most(m: ShaderMaterial, k: int, v: Vector3, u: float, fade: float, rad: float) -> float:
+	var e1: Vector4 = m.get_shader_parameter("fl_e1")[k]
+	var e2: Vector4 = m.get_shader_parameter("fl_e2")[k]
+	var h0: Vector4 = m.get_shader_parameter("fl_h0")[k]
+	var h1: Vector4 = m.get_shader_parameter("fl_h1")[k]
+	var to: Vector2 = m.get_shader_parameter("fl_slope")
+	var a: float = v.dot(Vector3(e1.x, e1.y, e1.z))
+	var b: float = v.dot(Vector3(e2.x, e2.y, e2.z))
+	var all: float = 0.0
+	var sum: float = 0.0
+	for i in range(8):
+		var w: float = pow(maxf(0.0, a * cos(float(i) * PI / 4.0) + b * sin(float(i) * PI / 4.0)), 4.0)
+		all += w
+		sum += w * (h0[i] if i < 4 else h1[i - 4])
+	return maxf(to.y, to.x - (sum / all if all > 0.0 else 0.0)) * maxf(fade - u, 0.0) * rad
 
 
 ## Everything the vertex stage lays on every tile alike at a direction: the strip rows' offset and the bowls.

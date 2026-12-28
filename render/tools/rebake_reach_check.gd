@@ -19,10 +19,14 @@ extends SceneTree
 ##    is back in the first frame, and after the re-bake. On the two sizes of tile that hold a groove, at two places it finds from the camera's ground.
 ##   (--own-reach: the new mark's own reach alone is read: row 9's first must fail)
 ##   (--short-close: the older grooves are looked for only as far as the trench reaches: every line of row 10 must fail)
+## With --hills, instead of all these: craters of three sizes along the line where the game starts a match (--planet=, --size=), each on fresh ground. How many, and by how much, have ground in the picture that isn't the
+##    match's: in the tiles once they're in, and between the crater's first frame and then.
+##   (--loose-floor, with it or without: a crater's level floor cuts as deep as it likes beside it, as in the picture until 2026-12-28; on the new planets the match holds it to the hill's slope: they must fail)
 ##   godot --headless --path . --script res://render/tools/rebake_reach_check.gd [-- --negative-control]   (a mark's reach taken two fifths short: every row of 1 but the
-## crack's, which moves no ground (nor, with World's cut-only craters on and its trenches off, the scorch's), must fail by itself: the tiles are made right before each. A fifth isn't
+## crack's, which moves no ground (and, with World's cut-only craters on and its trenches off, the scorch's, which moves some only where it falls beside a crater), must fail by itself: the tiles are made right before each. A fifth isn't
 ## enough for a crater: a tile carries only its level floor, to craters.json flattenFade 1.45 radii of the 2 its record reaches, unless a groove or a limit is there)
 
+const Drawn = preload("res://render/tools/drawn_ground.gd")
 const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smaller one", "scorch", "trench", "heap", "crack"]
 const LIPS: Array = ["merged mark", "trench with a lip", "scar with a lip"]   # last of all: with one of them near, a tile's points are read whole (RenderTileField._quick_start), and nothing in the game makes them yet
 const ROUND: float = 0.01
@@ -46,6 +50,8 @@ func _initialize() -> void:
 		RenderTileField.moves_on = false
 	if "--short-close" in OS.get_cmdline_user_args():
 		RenderTileField.short_close = true
+	if "--loose-floor" in OS.get_cmdline_user_args():
+		RenderTileField.floor_held = false
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -309,28 +315,182 @@ func _turn(a: float) -> void:
 	fr.tz = t2.z
 
 
+## The match's ground round d, 25 units apart, 600 each way: further than a mark near it reaches.
+func _match_round(d: Vector3) -> PackedFloat64Array:
+	var out := PackedFloat64Array()
+	for a in range(-24, 25):
+		for b in range(-24, 25):
+			var q: Vector3 = _near(d, 25.0 * float(a), 25.0 * float(b))
+			out.append(WorldStore.heightDelta(S, q.x, q.y, q.z))
+	return out
+
+
 ## Each kind of mark by itself at each place; the table's columns that were wrong.
 func _each_kind(kinds: Array, places: Array) -> int:
 	var table: int = 0
 	for kind in kinds:
 		var sum: Dictionary = _sum()
 		var moved: int = 0
+		var burn: bool = kind == "scorch" and WorldCraters.globeCutOnly() and not WorldTrench.cutsFromFloor()   # ... digs only where the marks there are shallower than it is: whether it moves any ground depends on the
+		var idle: int = 0   # craters it falls on. So the match is asked: the tiles stored again though none of its ground moved
 		for d in places:
 			_repair()
 			var v0: int = fd.version
+			var was: PackedFloat64Array = _match_round(d) if burn else PackedFloat64Array()
 			_mark(kind, _near(d, rng.randf_range(-90.0, 90.0), rng.randf_range(-90.0, 90.0)))
 			_settle()
 			moved += fd.version - v0
+			if burn and fd.version > v0 and _match_round(d) == was:
+				idle += fd.version - v0
 			_whole([[d, 1300.0]], sum)
 			table += _table()
-		var still: bool = kind == "crack" or (kind == "scorch" and WorldCraters.globeCutOnly() and not WorldTrench.cutsFromFloor())   # these move no ground: a crack; a scorch once craters only cut (World's cut-only)
-		_ok(sum.tiles > 20 and sum.bad == 0 and (moved > 0) == (not still) and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s" % [kind, _say(sum), moved, "; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else ""])
+		var still: bool = kind == "crack"   # moves no ground
+		_ok(sum.tiles > 20 and sum.bad == 0 and idle == 0 and (burn or (moved > 0) == (not still)) and (sum.wet > 0 or kind != "flooded crater"), "%s: %s; %d tiles stored again%s%s" % [kind, _say(sum), moved,
+				"; %d nodes under the holes' water" % sum.wet if kind == "flooded crater" else "", ", %d of them where it moved none of the match's ground" % idle if burn else ""])
 	return table
+
+
+## --hills (at the top).
+const HILL_SIZES: Array = [[260.0, 90.0, 24], [520.0, 150.0, 40], [2400.0, 420.0, 10]]   # radius, depth, how many: a blow, a hard slam, a special
+const HILL_APART: float = 260.0   # units along the line from one to the next,
+const HILL_SEEN: float = 8.0      # ... and a step a player can see,
+const HILL_BODY: float = 37.0     # ... and one of half a body
+const PX_AT: float = 2239.0       # so many units off, a unit is one pixel at 1920x1200: the lens stands nearer than that to the fight when it rests
+
+func _hills() -> void:
+	var planet: int = 7
+	var size: String = "big"
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--planet="):
+			planet = int(a.trim_prefix("--planet="))
+		elif a.begins_with("--size="):
+			size = a.trim_prefix("--size=")
+	var setup: Dictionary = {"planet": planet, "planetGen": 3, "planetSize": size, "horde": false, "intro": "skip", "swing": "off"}   # (the kind by name: the baked starts are found by it, and the data's own is another)
+	WorldStarts.data()["enabled"] = true   # (the baked starts are off in the data; on in what is played)
+	setup.merge(main._start_part(WorldDefault.apply(setup.duplicate(), 4, true)))   # (as a New match does it)
+	main.start_match(4, {"p1": false, "p2": false}, setup)
+	while main.host.loading() or not main._build_queue.is_empty():
+		main.frame(1.0 / 60.0)
+	S = main.host.S
+	for t in range(40):
+		main.host.film_in = [SimIntent.new(), SimIntent.new()]
+		main.frame(1.0 / 60.0)
+	tg = main.pane._tiles
+	fd = tg.field
+	print("     planet %d, %s, the planets' kind %d; the game's own start: %s; the match holds a level floor to the hill's slope: %s, the picture does: %s" % [planet, size, WorldClimate.genNow(),
+			"yes" if setup.has("arena") else "NONE BAKED", WorldCraters.globeFlattenHeld(), RenderTileField.floor_held])
+	_ok(fd.field_world and WorldClimate.genNow() >= 3 and setup.has("arena") and WorldCraters.globeFlattenHeld(), "a match on a new planet, where the game starts it, whose match holds the floors")
+	var x0: float = main.pane.view_cam_x
+	var px: float = main.pane.cam_rig.dist / PX_AT   # units
+	print("     the lens stands %.0f units off: a pixel is %.2f units" % [main.pane.cam_rig.dist, px])
+	var keep: PackedFloat64Array = S.store.duplicate()
+	var keep_n: int = S.storeN
+	var keep_h: int = S.storeHash
+	for sz in HILL_SIZES:
+		var rad: float = sz[0]
+		var tried: int = 0
+		var seen: int = 0
+		var half: int = 0
+		var bad: int = 0
+		var most: float = 0.0
+		var where: String = ""
+		var moved: float = 0.0
+		var moved_in: float = 0.0   # the same, where the tile read had the crater already while its floor still lay on it
+		var over: int = 0           # points that move by more than a pixel
+		var lens: float = 0.0
+		var early: int = 0
+		var steps: Array = []
+		for c in range(int(sz[2])):
+			var x: float = SimWrap.wrap(x0 + float((c + 1) / 2) * HILL_APART * maxf(1.0, rad / 1040.0) * (1.0 if c % 2 == 0 else -1.0))
+			var d: Vector3 = fd.dir_at(x, [0.0, -220.0, 220.0][c % 3], S.frame)
+			RenderTileField.steady_slice = 200000
+			_ground(d)
+			if WorldStore._fieldH(S, d.x, d.y, d.z) < 20.0:
+				continue   # (in the sea)
+			tried += 1
+			RenderTileField.steady_slice = RenderLook.TILE_FILL_US   # play's own slice: the crater's first frame is drawn before any tile has it
+			WorldStore.add(S, d.x, d.y, d.z, rad, sz[1], 0.0, 1.0, 0, 0, S.T, 0)
+			_frame()
+			var first: Dictionary = _round_it(d, rad)
+			var before_: bool = not fd.floors.is_empty()
+			early += 1 if before_ else 0
+			RenderTileField.steady_slice = 200000
+			_settle()
+			var off: float = 0.0
+			var at: String = ""
+			for k in first:
+				var hs: PackedFloat32Array = fd._hs[int(fd._layer[k])] if fd._layer.has(k) else PackedFloat32Array()
+				var n: int = RenderTileField.level_n((int(k) >> 3) & 7)
+				fd._start(int(k))
+				for q in (first[k] if not hs.is_empty() else {}):
+					var r: Array = fd._field_node(int(k) & 7, n, (int(k) >> 6) & 511, (int(k) >> 15) & 511, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
+					var h: float = PackedFloat32Array([r[0]])[0]
+					if absf(h - hs[q]) > off:
+						off = absf(h - hs[q])
+						at = "%s: %.1f in the picture, %.1f in the match" % [_place(int(k), q), hs[q], h]
+					if not before_:
+						continue
+					var by: float = absf(first[k][q][0] - hs[q])
+					over += 1 if by > px else 0
+					if first[k][q][2] == hs[q]:
+						moved_in = maxf(moved_in, by)
+					else:
+						moved = maxf(moved, by)
+					lens = maxf(lens, absf(first[k][q][1]))
+			steps.append(off)
+			bad += 1 if off > ROUND else 0
+			seen += 1 if off > HILL_SEEN else 0
+			half += 1 if off > HILL_BODY else 0
+			if off > most:
+				most = off
+				where = at
+			fd._job_key = -1
+			S.store = keep.duplicate()
+			S.storeN = keep_n
+			S.storeHash = keep_h
+			_settle()
+		steps.sort()
+		_ok(tried > 0 and bad == 0, "craters %.0f wide each way: %d of %d have ground in the picture that isn't the match's; %d of them by more than %.0f units, %d by more than half a body; the middle one %.1f, the most %.1f%s" % [
+				rad, bad, tried, seen, HILL_SEEN, half, steps[steps.size() / 2] if not steps.is_empty() else 0.0, most, " (" + where + ")" if where != "" else ""])
+		# (still ground's own bar: a pixel from one frame to the next, at the distance the lens rests at)
+		_ok(early > 0 and maxf(moved, moved_in) <= px and lens < 0.05, "... from the first frame (%d of them read before their tiles were in) to the tiles the ground moves by %.3f units at most, and by %.3f where the tile had the crater already: %.1f pixels (1 allowed), over one at %d points; the vertex stage's own sum is %.3f off at most" % [
+				early, moved, moved_in, maxf(moved, moved_in) / px, over, lens])
+
+
+## The points of the tiles there are within a crater's level floor's reach: tile -> {point: [the height in this frame, with the new floors on it; how far the vertex stage's sum, by the material's numbers, is from it; the tile's own height]}.
+func _round_it(d: Vector3, rad: float) -> Dictionary:
+	var out: Dictionary = {}
+	var reach: float = 1.02 * WorldCraters.globeFlattenFade() * rad
+	for k in fd._layer:
+		var L: int = (int(k) >> 3) & 7
+		if L == 0:
+			continue
+		var n: int = RenderTileField.level_n(L)
+		var c: Vector3 = RenderTileField.node_dir(int(k) & 7, n, (int(k) >> 6) & 511, (int(k) >> 15) & 511, RenderTileField.CELLS / 2, RenderTileField.CELLS / 2)
+		if (c - d).length() * fd.R > reach + RenderTileField.edge() / float(n):
+			continue
+		var lay: int = int(fd._layer[k])
+		var got: Dictionary = {}
+		for q in range(RenderTileField.TEX * RenderTileField.TEX):
+			var p: Vector3 = _point(int(k), q)
+			if (p - d).length() * fd.R > reach:
+				continue
+			var h: float = (fd._hs[lay] as PackedFloat32Array)[q]
+			var dug: float = RenderTileField.DUG_STEP * float(maxi(128 - (fd._cs[lay] as PackedByteArray)[q * 4 + 3], 0))
+			got[q] = [h + fd.floor_lift(p, h, dug, true), fd.floor_lift(p, h, dug, false) - Drawn.floors(tg, p, h, dug), h]
+		if not got.is_empty():
+			out[k] = got
+	return out
 
 
 func _run() -> void:
 	await process_frame
 	RenderTileField.steady_fill = true   # the fill on its work clock: the same bakes whatever else the machine is doing
+	if "--hills" in OS.get_cmdline_user_args():
+		_hills()
+		print("REBAKE REACH: %d check(s) failed" % fails)
+		quit(1 if fails > 0 else 0)
+		return
 	rng.seed = 23
 	main.start_match(4, {"p1": false, "p2": false}, {"horde": true})
 	S = main.host.S

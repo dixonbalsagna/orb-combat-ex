@@ -31,7 +31,12 @@ uniform float cb_now = 0.0;
 uniform float cb_open = 0.25;      // the seconds a new bowl takes to open
 uniform int fl_n = 0;              // the new craters whose level floor the tiles don't have yet (RenderTileField.floors), drawn here till they all do: a tile that had it beside one that hadn't was a hole
 uniform vec4 fl_a[12];             // its planet direction, the planet's own radius over its radius (not globe_r: the tiles' floors lie by the match's planet, whatever the view's width)
-uniform vec4 fl_b[12];             // the ground's height at its middle, how far it has opened (0 to 1: with its bowl)
+uniform vec4 fl_b[12];             // the ground's height at its middle, how far it has opened (0 to 1: with its bowl), its radius, 1 where it's held to the hill's slope (RenderTileField.floor_most)
+uniform vec4 fl_e1[12];            // ... held: two directions across its middle,
+uniform vec4 fl_e2[12];
+uniform vec4 fl_h0[12];            // ... and the hill's slope round it on eight bearings from the first, an eighth of a turn apart
+uniform vec4 fl_h1[12];
+uniform vec2 fl_slope = vec2(1.25, 0.35);   // WorldCraters.globeRepose, globeFlattenSpare
 uniform float fl_ease = 1.0;       // 1 / (WorldCraters.globeFlattenFade() - 1)
 uniform float fl_cut = 0.0;        // 1: a floor only cuts (WorldCraters.globeCutOnly)
 uniform float crater_look = 0.0;   // Art's crater (RenderTileGround.crater_look): the rest of its numbers are RenderLook.CRATER_*
@@ -72,6 +77,22 @@ float tile_dug(ivec2 a, int layer) {
 	return v < 128.0 ? (128.0 - v) * 4.0 : 0.0;
 }
 
+// The most new crater k's level floor may move the ground at v from its middle, u of its radii out (RenderTileField.floor_most is its twin).
+float tile_floor_most(int k, vec3 v, float u) {
+	float a = dot(v, fl_e1[k].xyz) * fl_a[k].w;
+	float b = dot(v, fl_e2[k].xyz) * fl_a[k].w;
+	vec4 on = vec4(a, (a + b) * 0.70710678, b, (b - a) * 0.70710678);
+	vec4 w0 = max(on, 0.0);
+	vec4 w1 = max(-on, 0.0);
+	w0 *= w0;
+	w0 *= w0;
+	w1 *= w1;
+	w1 *= w1;
+	float all = dot(w0 + w1, vec4(1.0));
+	float hill = all > 0.0 ? (dot(w0, fl_h0[k]) + dot(w1, fl_h1[k])) / all : 0.0;
+	return max(fl_slope.y, fl_slope.x - hill) * max(1.0 + 1.0 / fl_ease - u, 0.0) * fl_b[k].z;
+}
+
 // What the new craters' level floors move the ground by at a planet direction: the store's own rule (WorldStore.combine), on the tile's height there (h) and how deep its older marks
 // dug it (dug). Where floors only cut, the ground is the lower of what the tile has and the new floor worked out from the ground with no mark on it: what the tile will have when it's read again.
 // RenderTileField.floor_lift is its twin.
@@ -80,11 +101,16 @@ float tile_floor(vec3 d, float h, float dug) {
 	float most = 0.0;
 	float all = 0.0;
 	float lev = 0.0;
+	float held = 0.0;
 	for (int k = 0; k < fl_n; k++) {
-		float w = 1.0 - clamp((length(d - fl_a[k].xyz) * fl_a[k].w - 1.0) * fl_ease, 0.0, 1.0);
+		float u = length(d - fl_a[k].xyz) * fl_a[k].w;
+		float w = 1.0 - clamp((u - 1.0) * fl_ease, 0.0, 1.0);
 		if (w > 0.0) {
-			w *= w * (3.0 - 2.0 * w) * fl_b[k].y;
-			cut = min(cut, w * min(0.0, fl_b[k].x - h - dug));
+			float may = fl_b[k].w > 0.5 ? tile_floor_most(k, d - fl_a[k].xyz, u) : 1.0e9;
+			held = max(held, may);
+			w *= w * (3.0 - 2.0 * w);
+			cut = min(cut, fl_b[k].y * max(w * min(0.0, fl_b[k].x - h - dug), -may));
+			w *= fl_b[k].y;
 			most = max(most, w);
 			all += w;
 			lev += w * fl_b[k].x;
@@ -93,7 +119,7 @@ float tile_floor(vec3 d, float h, float dug) {
 	if (fl_cut > 0.5) {
 		return min(0.0, dug + cut);
 	}
-	return all > 0.0 ? most * (lev / all - h) : 0.0;
+	return all > 0.0 ? clamp(most * (lev / all - h), -held, held) : 0.0;
 }
 
 // A tile vertex: its direction on the planet, whether it's the skirt, the ground's height, a lake's or a river's depth at its node, and where
