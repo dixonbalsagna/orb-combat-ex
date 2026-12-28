@@ -1,0 +1,44 @@
+diff --git a/sim/world/tools/lanes_laid_check.gd b/sim/world/tools/lanes_laid_check.gd
+index 374ab3c..477bdf9 100644
+--- a/sim/world/tools/lanes_laid_check.gd
++++ b/sim/world/tools/lanes_laid_check.gd
+@@ -54,6 +54,7 @@ func _rows(S: SimState, deg: float) -> void:
+ 		worst = maxf(worst, d)
+ 		if d > 1.0:
+ 			off_place += 1
++			print("  PROBE building %d: first far building %d; row %.0f, kind %s, place %d, plan %d; its record's x %.1f, its planet point reads x %.1f" % [i, S.bFirst, b.row, b.kind, b.g.place, b.g.plan, b.g.x, float(at[0])])
+ 			print("  (off its place: building %d, district %d, x %.1f, laid at %.1f z %.1f against %.1f z %.1f, width %.0f, floors %s, people %.0f)" % [i, b.district, b.x, float(at[0]), float(at[1]), float(b.g.x), float(b.g.z), b.w, str(b.get("floors")), float(b.pop)])
+ 		if float(b.pop) <= 0.0:
+ 			continue   # a far-plan building beyond the streets (no people): it stands outside the stretch, with no street of the table
+diff --git a/sim/world/tools/relief_cap_check.gd b/sim/world/tools/relief_cap_check.gd
+index 9ddd733..f944b55 100644
+--- a/sim/world/tools/relief_cap_check.gd
++++ b/sim/world/tools/relief_cap_check.gd
+@@ -190,6 +190,7 @@ func _init() -> void:
+ 		var Tc0: float = float(WorldClimate._cT)
+ 		WorldClimate.climateAt(Po, qc[0], qc[1], qc[2], pk)
+ 		byCap.append(Tc0 - float(WorldClimate._cT))
++		print("  PROBE %s: tallest capped %.0f; temperature at the sea %.3f, at that height %.3f, difference %.3f; ranges on %s" % [nm, pk, Tc0, float(WorldClimate._cT), Tc0 - float(WorldClimate._cT), str(WorldRanges.on != null)])
+ 		WorldPlanetSize.setLinesByCap(false)
+ 	SimConst.setPlanet(SimConst.PLANET_NC_MEDIUM)
+ 	var Pm2 := WorldPlanet.make(7)
+@@ -197,6 +198,7 @@ func _init() -> void:
+ 	var Tz: float = float(WorldClimate._cT)
+ 	WorldClimate.climateAt(Pm2, pts[0][0], pts[0][1], pts[0][2], 6739.0)
+ 	var dTmed: float = Tz - float(WorldClimate._cT)
++	print("  PROBE medium: tallest %.0f (the row reads it at 6739); temperature at the sea %.3f, at 6739 %.3f, difference %.3f; at its own tallest the difference is read by the line above's rule" % [WorldPlanetSize.tallestCapped(Pm2), Tz, float(WorldClimate._cT), dTmed])
+ 	ok(negative or int(oldTop[0]) < 10, "control (old lines): with the lines of medium unscaled, %d of the 100 tallest points of tiny are mountain biome (its tallest ground is under the unscaled line), so the mountain row can fail" % [oldTop[0]])
+ 	ok(negative or (float(byCap[0]) < dTmed - 0.05 and float(byCap[1]) < dTmed - 0.05), "control (the first scale, by the cap): the highest peak is only %.3f colder than the sea level on tiny and %.3f on small, against %.3f for medium's tallest relief: no snow at the top, so the temperature row can fail" % [byCap[0], byCap[1], dTmed])
+ 	# the squeeze itself, at tiny and small: monotone, its own under the knee, never over the cap
+diff --git a/sim/world/tools/river_starts_check.gd b/sim/world/tools/river_starts_check.gd
+index 3d57e2c..1efaf67 100644
+--- a/sim/world/tools/river_starts_check.gd
++++ b/sim/world/tools/river_starts_check.gd
+@@ -122,6 +122,7 @@ func _init() -> void:
+ 		for k in offKinds[seed_]:
+ 			if not J2.kinds().has(k):
+ 				lost += 1
++				print("  PROBE planet %d lost the kind '%s': without rivers %s; with them %s" % [seed_, str(k), ", ".join(offKinds[seed_]), ", ".join(J2.kinds())])
+ 		var n: int = _count(J2, marked)
+ 		D.river.share = 0.0
+ 		var n0: int = _count(J2, marked)

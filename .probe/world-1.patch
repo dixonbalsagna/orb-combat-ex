@@ -1,0 +1,13 @@
+diff --git a/net/tools/rollback_check.gd b/net/tools/rollback_check.gd
+index 851f5d1..31067ca 100644
+--- a/net/tools/rollback_check.gd
++++ b/net/tools/rollback_check.gd
+@@ -290,6 +290,8 @@ func _init() -> void:
+ 			return
+ 		trialOn = true
+ 		NetBot.trial = true   # more A presses, so grabs happen (the bots don't read the state)
++		if setupName == "walls":
++			WorldPin.oldPlanet()   # on a new planet the sweep meets none of its buildings side on, so this setup stands on today's planet (after the trial's rows)
+ 		NetBot.brawler = pileOn   # in a Pile-On: near the start, with heavies, so roof sends happen
+ 		wallsOn = setup.get("walls", SimDepth.walls()) == true
+ 		if setupName == "walls" and wallsOn and not aiMode and turnAt < 0:

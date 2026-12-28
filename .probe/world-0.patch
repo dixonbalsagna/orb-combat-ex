@@ -1,0 +1,112 @@
+diff --git a/sim/world/tools/globe_check.gd b/sim/world/tools/globe_check.gd
+index a48e31e..19a4ae9 100644
+--- a/sim/world/tools/globe_check.gd
++++ b/sim/world/tools/globe_check.gd
+@@ -486,8 +486,14 @@ func _water() -> void:
+ 	WorldFill.setFlood(true)
+ 	ok(absf(ndOff - nd) < 1.0e-6 or ndOff > 0.0, "... and with the switch off the same hole at the coast reads as the sea, as it did (%.1f)" % ndOff)
+ 	# inland: no source, no water
+-	var ix: float = _inlandX(C, 30.0, 95.0)
+-	ok(ix >= 0.0, "an inland point is found (x %.0f)" % ix)
++	var ix: float = -1.0
++	var under: float = 0.0
++	for hi in [95.0, 300.0, 600.0, 1200.0, 2400.0, 1.0e9]:   # the lowest inland ground that will do, from under 95 upwards
++		ix = _inlandX(C, 30.0, hi)
++		under = hi
++		if ix >= 0.0:
++			break
++	ok(ix >= 0.0, "an inland point is found (x %.0f, the ground under %.0f; no sea or low ground within 3,000)" % [ix, under])
+ 	if ix >= 0.0:
+ 		var I := _mk()
+ 		var inl = _hit(I, ix, 30.0)
+diff --git a/sim/world/tools/planner_cost_rows_check.gd b/sim/world/tools/planner_cost_rows_check.gd
+index e76b1bc..6219f95 100644
+--- a/sim/world/tools/planner_cost_rows_check.gd
++++ b/sim/world/tools/planner_cost_rows_check.gd
+@@ -170,12 +170,20 @@ func _flights(S: SimState) -> void:
+ 	var pick: Array = [houses[0], houses[1], houses[-1], houses[-2]]   # the two ends of the strip first: their flights cross the seam
+ 	for i in range(8):
+ 		pick.append(houses[(i * houses.size() / 8 + 5) % houses.size()])
++	var first: Array = pick.duplicate()
++	for h in houses:   # and, where the land stops the first twelve's flights short of the faces, more houses until over 100 meet one
++		if not pick.has(h):
++			pick.append(h)
+ 	var n: int = 0
+ 	var met: int = 0
+ 	var seam: int = 0
+ 	var differ: int = 0
+ 	var k: int = 0
++	var tried: int = 0
+ 	for e in pick:
++		if tried >= first.size() and met > 100:
++			break
++		tried += 1
+ 		var b = S.buildings[e[1]]
+ 		var roof: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+ 		for dx in [-2600.0, -900.0, -300.0, 300.0, 900.0, 2600.0]:
+@@ -196,13 +204,14 @@ func _flights(S: SimState) -> void:
+ 					met += 1 if p.ok else 0
+ 					seam += 1 if absf(x0 - b.x) > SimConst.W * 0.5 else 0
+ 					differ += 1 if var_to_str(r) != var_to_str(p) else 0
++	print("flights from %d houses (the first %d, then more until over 100 met a face)" % [tried, first.size()])
+ 	ok(met > 100 and seam > 0 and differ == 0, "flightTo is the plain flight: %d of %d differ (%d meet the face, %d across the seam)" % [differ, n, met, seam])
+ 	# ... and flights that meet the face near the end of the drag's reach (93 to 94.8% of the way drag ever lets them go; a followed flight gets 95%): the "too late" sum's own edge
+ 	var kAir: float = SimDetMath.pow(0.55, SimConst.DT)
+ 	var farMet: int = 0
+ 	var farDiffer: int = 0
+ 	var farN: int = 0
+-	for e in pick:
++	for e in first:
+ 		var b = S.buildings[e[1]]
+ 		var base: float = WorldStructures.baseY(S, b)
+ 		var mid: float = base + 0.7 * WorldStructures.curH(b)
+diff --git a/sim/world/tools/roof_send_check.gd b/sim/world/tools/roof_send_check.gd
+index 264ec95..59b0978 100644
+--- a/sim/world/tools/roof_send_check.gd
++++ b/sim/world/tools/roof_send_check.gd
+@@ -76,9 +76,21 @@ func _anyAngle(S: SimState, A, D, b, force: float, tierF: float) -> bool:
+ 
+ 
+ ## Sends into nearest-row houses on the camera side of the line (b.z above 0), on planet 3, which has them, inside section 6's allowance (600 units off the line, bent up to 45 degrees): how many left the house's depth between the roof and the street.
++## Houses in front of the line, planet by planet until four have flown (a new planet may have none in reach); what every place flew counts.
+ func _frontSends(most: int) -> Dictionary:
+ 	var out: Dictionary = {"flown": 0, "out": 0, "landed": 0}
+-	var play: Dictionary = {"planet": 3, "touch": 3, "planetGen": 3, "power": true, "intro": false, "horde": false}
++	for at in [[3, 3], [7, 3], [4, 3], [5, 3], [9, 3], [3, 1]]:
++		_frontAt(out, most, at[0], at[1])
++		if out.flown >= 4:
++			break
++	return out
++
++
++func _frontAt(out: Dictionary, most: int, planet: int, touch: int) -> void:
++	var fit: int = 0
++	var asked: int = 0
++	var had: int = out.flown
++	var play: Dictionary = {"planet": planet, "touch": touch, "planetGen": 3, "power": true, "intro": false, "horde": false}
+ 	var S: SimState = SimCore.createSim()
+ 	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, play)
+ 	var last: float = -1.0e9
+@@ -87,11 +99,13 @@ func _frontSends(most: int) -> Dictionary:
+ 			break
+ 		if not WorldBrunt.roofTarget(h) or h.z <= 0.0 or h.z - SimBox.halfZ(h) > 600.0 or h.z > WorldBrunt.BR_Z_FRONT or absf(h.x - last) < 600.0:
+ 			continue
++		fit += 1
+ 		for tr in [[-650.0, 450.0], [650.0, 450.0], [-450.0, 600.0], [450.0, 600.0], [-650.0, 600.0], [650.0, 600.0]]:
+ 			var spot: Array = [SimWrap.wrap(h.x + tr[0]), WorldStructures.baseY(S, h) + WorldStructures.curH(h) + tr[1], h.idx]
+ 			_put(S, spot)   # ask first: only a position with a plan gets a match of its own
+ 			if WorldBrunt.aimDown(S, S.fighters[0], S.fighters[1], h, SimPower.sendForce(S, S.fighters[0], 1800.0, "koFallback"), 1.0) == null:
+ 				continue
++			asked += 1
+ 			var Sf: SimState = SimCore.createSim()
+ 			SimCore.newMatch(Sf, 7, {"p1": false, "p2": false}, play)
+ 			_put(Sf, spot)
+@@ -131,7 +145,7 @@ func _frontSends(most: int) -> Dictionary:
+ 			last = h.x
+ 			break
+ 	SimCore.dispose(S)
+-	return out
++	print("front houses on planet %d touch %d: %d in front of the line within 600, %d with a plan asked, %d flown" % [planet, touch, fit, asked, out.flown - had])
+ 
+ 
+ ## Bodies and players placed so that every house is outside the box round the player (10 bh aside), though inside the body's own 30 bh reach: no candidate and no plan.
