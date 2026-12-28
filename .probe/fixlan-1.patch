@@ -1,0 +1,31 @@
+diff --git a/net/lan.gd b/net/lan.gd
+index b9945ae..08fc499 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -1541,19 +1541,20 @@ func report(tag: String = "", note: String = "") -> String:
+ var _pressLog: Array = []
+ var _pressTo: int = 0             # every tick below it is in the list
+ var _pressLast: Array = []        # per player: [packed, second word] as last listed
+-var _pressOf: NetSession = null   # the session the list is of (the next match starts a new one)
++var _pressOf: int = 0             # the instance id of the session the list is of (the next match starts a new one). The id, never the session: held here, it kept a dropped link alive
++                                  # for good wherever a hook on that session held the link, and the match's state with it
+ var _head: Dictionary = {}        # the replay's header for that session, made once: making it at each save cost about 7 ms (the data's hash)
+-var _headOf: NetSession = null
++var _headOf: int = 0              # ... and of the header
+ 
+ func _header() -> Dictionary:
+-	if net.session != _headOf:
+-		_headOf = net.session
++	if net.session.get_instance_id() != _headOf:
++		_headOf = net.session.get_instance_id()
+ 		_head = SimReplay.header(seed, gameHost.setup_used, ai(), 0)
+ 	return _head
+ 
+ func _listPresses(sess: NetSession, upto: int) -> void:
+-	if sess != _pressOf:
+-		_pressOf = sess
++	if sess.get_instance_id() != _pressOf:
++		_pressOf = sess.get_instance_id()
+ 		_pressLog = []
+ 		_pressTo = 0
+ 		_pressLast = []
