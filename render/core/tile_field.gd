@@ -1549,6 +1549,9 @@ func _close(was: PackedFloat64Array, gone: Array, n0: int) -> void:
 		var o: int = int(k) * WorldStore.STRIDE
 		for q in [1, 4]:
 			wide = maxf(wide, (Vector3(was[o + q], was[o + q + 1], was[o + q + 2]) - mid).length() * R + float(was[o + 8]))
+	if not short_close:
+		for key in rects:   # every point of a tile's rect is cleared below, and a slanting groove's rect has corners well past the groove: an older mark that reaches a corner alone is cut in again too
+			wide = maxf(wide, _rect_far(key, rects[key], mid))
 	_near_hide = _hide_all
 	_near_back = _back_all
 	var near: PackedInt32Array = _grooves_near(mid, wide, n0)
@@ -1585,7 +1588,18 @@ func _close(was: PackedFloat64Array, gone: Array, n0: int) -> void:
 		(e[0] as MultiMesh).set_instance_transform(int(w[2]), w[3])
 
 
-## Tile k's points in the rect without the grooves there now, and with those of `near` cut in again. False: there were none.
+static var short_close: bool = false   # tests only: the older grooves are looked for as far as those taken back reach, not as far as the rects (rebake_reach_check --short-close)
+
+## How far from planet direction mid tile k's points in the rect lie, in units, and MARK_PAD for rounding. (Its sides are parts of great circles, so the farthest of them is a corner.)
+func _rect_far(k: int, rc: PackedInt32Array, mid: Vector3) -> float:
+	var far: float = 0.0
+	for a in [rc[0], rc[2]]:
+		for b in [rc[1], rc[3]]:
+			far = maxf(far, (_point_dir(k, a - 1, b - 1) - mid).length() * R)
+	return far + MARK_PAD
+
+
+## Tile k's points in the rect without the grooves there now, and with those of `near` cut in again: `near` has to hold every groove that reaches a point of the rect. False: there were none.
 func _close_nodes(k: int, rc: PackedInt32Array, near: PackedInt32Array, h: PackedFloat32Array, g: PackedFloat32Array, c: PackedByteArray, bare: Dictionary) -> bool:
 	if g.is_empty():
 		return false
