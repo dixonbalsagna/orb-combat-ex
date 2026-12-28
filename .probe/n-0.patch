@@ -1,0 +1,79 @@
+diff --git a/sim/world/tools/wall_hold_check.gd b/sim/world/tools/wall_hold_check.gd
+index 07c6f78..4a6c2d4 100644
+--- a/sim/world/tools/wall_hold_check.gd
++++ b/sim/world/tools/wall_hold_check.gd
+@@ -205,21 +205,52 @@ func _slamAt(seed: int, tier: float, gap: float, k: int) -> Array:
+ 	return [freeze, peak, home, h]
+ 
+ 
++func _towerAt(S: SimState, idx: int):
++	for b in S.buildings:
++		if b.idx == idx:
++			_clearRun(S, b, 3000.0)
++			return b
++	return null
++
++
++## The model-off repeats row needs a tower that three sends with the memory off leave standing at both tiers: a lighter one falls at tier 2 by its own worn floors, memory or none, and the row then says
++## nothing about the memory. The lightest such front-row tower (9 floors or more, a clear approach) on the pool's planets: [planet, idx, floors, hp]; empty when none stands (the row fails).
++func _heavyTower() -> Array:
++	var F = load("res://sim/world/tools/find_ground.gd")
++	var cands: Array = []
++	for planet in [7, 4, 5, 9, 3, 11]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 1, {}, {"intro": false, "horde": false, "planet": planet, "touch": 3, "planetGen": 3})
++		for b in S.buildings:
++			if b.floors >= 9 and int(b.row) == 1:
++				var why: String = F.approachFits(S, b, 3000.0)
++				if why == "" or why.begins_with("another building"):
++					cands.append([float(b.maxhp), planet, int(b.idx), int(b.floors)])
++		SimCore.dispose(S)
++	cands.sort_custom(func(a, b): return a[0] < b[0] if a[0] != b[0] else a[1] * 100000 + a[2] < b[1] * 100000 + b[2])
++	for c in cands:
++		if _repeats(0, c[2], c[1], 1) == 0:
++			print("      the repeats tower: planet %d, %d floors, %.0f hp (of %d towers looked at)" % [c[1], c[3], c[0], cands.size()])
++			return [c[1], c[2], c[3], c[0]]
++	print("      no tower of the %d on the pool's planets stands three sends with the memory off" % cands.size())
++	return []
++
++
+ ## Three sends at one tower: [how many of the 24 towers fell].
+ var _broken: int = 0   # the last _repeats's towers that lost a floor or fell (a held hit under the energy model breaks the covered floors; the tower stands until its core goes)
+ 
+ 
+-func _repeats(marks: int) -> int:
++func _repeats(marks: int, idx: int = -1, planet: int = -1, seeds: int = 12) -> int:
+ 	_broken = 0
+ 	WorldBrunt.cfg().repeatMarks = marks
+ 	var down: int = 0
+-	for sd in range(1, 13):
++	for sd in range(1, seeds + 1):
+ 		for tier in [1.0, 2.0]:
+ 			var S := SimCore.createSim()
+-			SimCore.newMatch(S, sd, {}, _setup())
++			SimCore.newMatch(S, sd, {}, _setup() if idx < 0 else {"intro": false, "horde": false, "planet": planet, "touch": 3, "planetGen": 3})
+ 			S.out.fx.clear()
+ 			WorldBrunt.cfg().heldMul = 2.0 if S.powerOn else 1.0   # Game Design's held hit (buildings.md section 9): with the model on, twice E over the mass
+-			var tw = _tower(S)
++			var tw = _tower(S) if idx < 0 else _towerAt(S, idx)
+ 			if tw == null:
+ 				continue
+ 			var A = S.fighters[1]
+@@ -318,13 +349,14 @@ func _run(model: bool) -> void:
+ 	ok(onFar == 0 and onPeak / float(onN) <= 40.0, "set on: he stays at the face for the hold (%.0f units off on average)" % [onPeak / float(onN)])
+ 	ok(onHome / float(onN) > 28.0, "set on: his depth stays for the hold and then eases home (%.0f ticks)" % [onHome / float(onN)])
+ 	ok(twice, "the same slam twice gives one hash")
+-	var d0: int = _repeats(0)
++	var hv: Array = [] if model else _heavyTower()
++	var d0: int = _repeats(0) if hv.is_empty() else _repeats(0, hv[1], hv[0])
+ 	var b0: int = _broken
+-	var d2: int = _repeats(2)
++	var d2: int = _repeats(2) if hv.is_empty() else _repeats(2, hv[1], hv[0])
+ 	var b2: int = _broken
+ 	print("      three sends at one tower, 24 towers: %d fall with the building's memory off, %d with repeatMarks 2; %d and %d lost a floor or fell" % [d0, d2, b0, b2])
+ 	if not model:
+-		ok(d0 == 0 and d2 >= 20, "the building remembers: repeats break it (0 fall off, %d of 24 with repeatMarks 2)" % d2)
++		ok(not hv.is_empty() and d0 == 0 and d2 >= 20, "the building remembers: repeats break it (%d of 24 fall with the memory off, %d with repeatMarks 2; %s)" % [d0, d2, "no tower stands three sends without it" if hv.is_empty() else "%d floors, %.0f hp, the lightest tower that stands three sends without it" % [hv[2], hv[3]]])
+ 	else:
+ 		ok(b2 > b0 and d2 >= d0, "with the energy model on a mark is one model tier of the building's mass and a held hit does heldMul 2 (Game Design, buildings.md section 9; memory_model_check): three sends at the model's energy break the covered floors of %d of 24 towers with the memory against %d without (%d and %d fall)" % [b2, b0, d2, d0])
+ 
