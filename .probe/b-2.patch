@@ -1,0 +1,106 @@
+diff --git a/render/tools/near_ramp_check.gd b/render/tools/near_ramp_check.gd
+index c0ef22a8b..a258b4730 100644
+--- a/render/tools/near_ramp_check.gd
++++ b/render/tools/near_ramp_check.gd
+@@ -12,7 +12,7 @@ extends SceneTree
+ ##      reach: in a narrow picture pulled back, as a half of the split has, every place finds all the points its windows reach over;
+ ##   7. back: with the switch off the sight line is what it was.
+ ##   godot --headless --path . --script res://render/tools/near_ramp_check.gd [-- --as-before | --no-ahead | --read-once | --third-reach] [--size=medium] [--planets=5,9]   (big planets 7 and 4 by itself, 5 and 9 where one of them has no such place)
+-## --as-before: the sight line, as before: row 4 must fail. --no-ahead: a turn doesn't read the line it ends on ahead: row 6 must fail. --read-once: a point keeps what the tiles had where it was first read: "same" must fail. --third-reach: the stretch the third cut read: "reach" must fail. The last line is "NEAR RAMP: N check(s) failed".
++## --as-before: the sight line, as before: row 4 must fail. --no-ahead: a turn doesn't read the line it ends on ahead: row 6 must fail. --own-count: row 6's full line keeps its own count of its points: its row "same" must fail. --read-once: a point keeps what the tiles had where it was first read: "same" must fail. --third-reach: the stretch the third cut read: "reach" must fail. The last line is "NEAR RAMP: N check(s) failed".
+ 
+ const PLACES: int = 2             # how many planets a place must be found on
+ const OVER: float = 120.0         # units
+@@ -301,9 +301,19 @@ func _one(planet: int) -> bool:
+ 	var tile0: int = tg.ramp.tiles_read
+ 	var full := RenderNearRamp.new()   # beside it, the same turn with every point read every frame
+ 	full.whole = true
++	full.update(S, tg.field, tg._pv, tg._hd, tg._sd, main.pane.cam_rig.half_width(1280.0), false)
++	var apart: float = absf(wrapf(tg.ramp.line.place(tg._pv, tg.field.R) - full.line.place(tg._pv, tg.field.R), -0.5 * RenderNearRamp.STEP, 0.5 * RenderNearRamp.STEP))
++	if not OS.get_cmdline_user_args().has("--own-count"):   # its points where the ramp's are: a line counts its points from where it was first laid, so by its own count they lie up to 16 units beside them, on other ground
++		full.line.empty()
++		full.line.p = tg.ramp.line.p
++		full.line.h = tg.ramp.line.h
++		full.line.s = tg.ramp.line.s
++		full.line.u = tg.ramp.line.u
++	print("     by its own count the full line's points lie %.1f units beside the ramp's" % apart)
+ 	for k in range(4):
+ 		full.update(S, tg.field, tg._pv, tg._hd, tg._sd, main.pane.cam_rig.half_width(1280.0), false)
+ 	var differ: Array = [0.0, 0, 0, 0.0]   # the most, at which frame, places compared, the sum
++	var note: String = ""                  # ... and what the points under it read
+ 	fr.px = mid.x   # (the same line, its place given as the one it turns about)
+ 	fr.py = mid.y
+ 	fr.pz = mid.z
+@@ -330,6 +340,8 @@ func _one(planet: int) -> bool:
+ 			if by > differ[0]:
+ 				differ[0] = by
+ 				differ[1] = k
++				if by > SAME_TOL.x:
++					note = _apart(d3, full)
+ 	var tiles_got: int = tg.ramp.tiles_read - tile0
+ 	var ended: float = _line_off(20)
+ 	var wide: float = _line_off(60)
+@@ -355,6 +367,8 @@ func _one(planet: int) -> bool:
+ 	print("     a frame of the ramp in the turn, on this machine: %.2f ms, %.2f at most; points read from the match in it and since %d" % [turn_us / 40000.0, turn_most / 1000.0, tg.ramp.reads - read0])
+ 	_ok(differ[0] <= SAME_TOL.x and differ[3] <= SAME_TOL.y * differ[2] and differ[2] >= LEAST, "same: over the turn's 40 frames, at %d places in front, the turning line's limit is within %.2f units (frame %d; %.3f on average; %.1f and %.1f allowed) of what it is with every point read in every frame; read from the tiles: %d points against %d" % [
+ 			differ[2], differ[0], differ[1], differ[3] / maxf(float(differ[2]), 1.0), SAME_TOL.x, SAME_TOL.y, tiles_got, full.tiles_read])
++	if note != "":
++		print("     same, the worst place: " + note)
+ 	_reach()
+ 	# 7
+ 	RenderNearRamp.on = false
+@@ -366,6 +380,54 @@ func _one(planet: int) -> bool:
+ 	return true
+ 
+ 
++## Why the ramp and the line read whole in every frame differ over direction d, for the log: of the line's points its limit goes by, the one that lies furthest apart, how each has it, and the ground as the tiles have it
++## along the way that point goes between its two readings.
++func _apart(d: Vector3, full: RenderNearRamp) -> String:
++	const N_: int = RenderNearRamp.N
++	var rp: RenderNearRamp = tg.ramp
++	var r: float = tg.field.R
++	var mine: PackedFloat64Array = rp.why(d, tg._pv, tg._hd, tg._sd, r)
++	var all: PackedFloat64Array = full.why(d, tg._pv, tg._hd, tg._sd, r)
++	var x: float = rp.line.place(tg._pv, r) + atan2(d.dot(tg._hd), d.dot(tg._pv)) * r
++	var c: int = roundi(x / RenderNearRamp.STEP)
++	var wide: int = ceili(2.0 * float(RenderNearRamp.numbers().side) * mine[0] / RenderNearRamp.STEP) + 1
++	var at: int = c
++	var most: float = -1.0
++	var low := Vector4(1.0e9, 1.0e9, 1.0e9, 1.0e9)
++	var has := func(l: RenderNearRamp.Line, k: int) -> Vector2:   # a point's ground, without the digs and with them
++		return Vector2(l.rows[k & (N_ - 1)], l.rows[(RenderNearRamp.ROWS * N_ if l.dug else 0) + (k & (N_ - 1))])
++	for q in range(maxi(c - wide, rp.line.lo), mini(c + wide, rp.line.hi - 1) + 1):
++		var a: Vector2 = has.call(rp.line, q)
++		var b: Vector2 = has.call(full.line, q)
++		low = Vector4(minf(low.x, a.x), minf(low.y, a.y), minf(low.z, b.x), minf(low.w, b.y))
++		var by: float = maxf(absf(a.x - b.x), absf(a.y - b.y))
++		if by > most:
++			most = by
++			at = q
++	var out: String = "%.0f units in front, held to %.1f and with every point read to %.1f; the lowest of the points about it %.1f (%.1f with the digs) and %.1f (%.1f); furthest apart point %d, %d from the camera's: %s and %s" % [mine[0], mine[1], all[1], low.x, low.y, low.z, low.w, at,
++			at - roundi(rp.line.place(tg._pv, r) / RenderNearRamp.STEP), str(has.call(rp.line, at)), str(has.call(full.line, at))]
++	for k in ([at] if posmod(at - rp.line.lo, 2) == 0 else [at - 1, at + 1]):   # (a point between two is taken as halfway)
++		var q: int = k & (N_ - 1)
++		var now: Vector3 = rp.line.at(float(k) * RenderNearRamp.STEP, r)
++		if rp._kn[q] != k:
++			out += "; point %d isn't kept" % k
++			continue
++		var from: Vector3 = rp._ka[q]
++		var to: Vector3 = rp._kb[q] if rp._kt[q] == 2 else now
++		var ds := PackedVector3Array([now])
++		for e in range(9):
++			ds.append((from + (to - from) * (float(e) / 8.0)).normalized())
++		var hs: PackedVector2Array = RenderNearRamp._tiles(S, tg.field, ds)
++		var way: PackedStringArray = []
++		for e in range(1, 10):
++			way.append("%.1f" % (hs[e].x - hs[e].y))
++		var got: Array = [rp._ahead.get(k), full._ahead.get(k)]
++		out += "; point %d: %s, read %.1f units back as %.1f%s, the tiles have %.1f where it is and %s along the way; its place at the turn's end: %s" % [k, "between two readings" if rp._kt[q] == 2 else "as it was read", (now - from).length() * r,
++				rp._va[q].x - rp._va[q].y, "" if rp._kt[q] != 2 else " and %.1f on as %.1f" % [(to - now).length() * r, rp._vb[q].x - rp._vb[q].y], hs[0].x - hs[0].y, " ".join(way),
++				" and ".join(got.map(func(g) -> String: return "not read" if g == null else "%.0f units off" % ((now - (g[0] as Vector3)).length() * r)))]
++	return out
++
++
+ ## How far along the ramp's line direction d lies.
+ ## A half of the split, pulled back to 3,000 units: in a turn's first frame, are all the points there that each place's two windows reach over?
+ func _reach() -> void:
