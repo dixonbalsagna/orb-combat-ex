@@ -15,6 +15,12 @@ class Forced extends AudioTear:
 	var hits: Array = []     # roll strikes staged by hand
 	var real: bool = false   # ask VFX's rule instead
 	var found: int = 0       # what it gave
+	var forget: bool = false # a broken tear, for a control: the skid is forgotten as it leaves the ground
+
+	func _lift(slot: int, out: Array) -> void:
+		super(slot, out)
+		if forget:
+			_tracks.erase(slot)
 
 	func strikes(S: SimState) -> Array:
 		if not real:
@@ -111,6 +117,17 @@ func _mean_db(a: Array) -> float:
 	for g in a:
 		t += float(g.cue.gain_db)
 	return t / maxf(float(a.size()), 1.0)
+
+
+# One piece a step on the list's ticks, never under 6 apart, each further along the slide than the last (none said twice), and the
+# count going on after the hop that ends at tick 34.
+func _once_in_order(way: Array, ticks: Array, x0: float) -> bool:
+	if way.map(func(g): return int(g.n)) != ticks:
+		return false
+	for i in range(1, way.size()):
+		if int(way[i].n) - int(way[i - 1].n) < 6 or SimWrap.sdx(x0, way[i].cue.x) <= SimWrap.sdx(x0, way[i - 1].cue.x):
+			return false
+	return way.any(func(g): return int(g.n) > 34)
 
 
 ## One staged skid on `look` at `tier`. want: the piece's sound, or "" for no piece at all. heap: whether one is expected.
@@ -260,12 +277,22 @@ func _run() -> void:
 			h_stop = int(g.n)
 	var h_way: Array = _sounds(h_got, "tear.piece.").filter(func(g): return int(g.n) < h_stop)
 	var h_expect: Array = hopped.list.map(func(s): return int(s.n))
-	ok(h_way.map(func(g): return int(g.n)) == h_expect and h_way.size() <= _sounds(whole.got, "tear.piece.").size(), "the count goes on: the pieces are still on the list's ticks %s, none said twice" % str(h_expect))
+	var h_x0: float = S.fighters[0].slideX0
+	ok(_once_in_order(h_way, h_expect, h_x0), "the count goes on: the pieces are still on the list's ticks %s, none said twice (heard on %s)" % [str(h_expect), str(h_way.map(func(g): return int(g.n)))])
 	var h_beds: Array = _sounds(h_got, "tear.bed.")
 	ok(h_beds.size() == 2 and int(h_beds[1].n) == 35 and h_got.any(func(g): return String(g.cue.stop_group).begins_with("tear.") and int(g.n) == 20), "the bed stops as the body leaves the ground and starts again as it comes down")
 	var h_heaps: Array = _sounds(h_got, "tear.heap.")
 	ok(h_heaps.size() == 1 and int(h_heaps[0].n) == h_stop and _sounds(h_got, "tear.after.").size() == 1, "one heap, where it stops and not where it hops")
 	cm.tear.reset()
+	# the control: a tear that forgets the skid in the air says the first slabs again, and the row above must see it
+	var x_was: float = S.fighters[0].x
+	cm.tear.forget = true
+	var broken: Dictionary = slide(S, cm, 4600.0, false, 3.0, 0, [20, 34])
+	cm.tear.forget = false
+	cm.tear.reset()
+	var b_way: Array = _sounds(broken.got, "tear.piece.")
+	ok(not _once_in_order(b_way, b_way.map(func(g): return int(g.n)), S.fighters[0].slideX0), "control: a tear that starts the count again is caught (%d pieces)" % b_way.size())
+	S.fighters[0].x = x_was      # the rows after start where they did without it
 	var dropped: Array = slide(S, cm, 4600.0, false, 3.0, 0, [20, 40], 40).got
 	ok(_sounds(dropped, "tear.heap.").is_empty() and _sounds(dropped, "tear.after.").is_empty() and _sounds(dropped, "tear.bed.").size() == 1, "a body that comes down without sliding raises no heap")
 	# the slide's own friction wear is not a hit, on the way or at the stop, and it leaves the bed up
