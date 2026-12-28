@@ -1,0 +1,35 @@
+# The self-test of the groups, run on GitHub (only GitHub can show it). Expected: the job FAILS; the annotations say "slow green ran", "red ran", "block green ran", "later group ran" and "later two ran",
+# and NOT "later plain ran" (a step with no condition after a red is skipped, as today).
+name: Probe red in a group
+on:
+  push:
+    branches: ['proof/probe-red-*']
+permissions:
+  contents: read
+jobs:
+  red:
+    name: Probe a red inside a group
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - parallel:
+          - name: slow and green, beside a red
+            if: ${{ !cancelled() }}
+            run: 'XDG_DATA_HOME="$RUNNER_TEMP/side-1" bash -c ''sleep 40; echo "::notice::slow green ran $XDG_DATA_HOME"'''
+          - name: red at once
+            if: ${{ !cancelled() }}
+            run: 'echo "::notice::red ran"; exit 1'
+          - name: a block script, green, no condition
+            run: |
+              export XDG_DATA_HOME="$RUNNER_TEMP/side-3"
+              sleep 20
+              echo "::notice::block green ran"
+      - name: a later step with no condition
+        run: 'echo "::notice::later plain ran"'
+      - parallel:
+          - name: a later group runs after the red
+            if: ${{ !cancelled() }}
+            run: 'echo "::notice::later group ran"'
+          - name: the second of the later group
+            if: ${{ !cancelled() }}
+            run: 'echo "::notice::later two ran"'
