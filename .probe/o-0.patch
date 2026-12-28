@@ -1,0 +1,165 @@
+diff --git a/sim/director/tools/finish_check.gd b/sim/director/tools/finish_check.gd
+index a27ee28..af03e14 100644
+--- a/sim/director/tools/finish_check.gd
++++ b/sim/director/tools/finish_check.gd
+@@ -8,9 +8,12 @@ extends SceneTree
+ const BH: float = 75.0
+ const PLAYS: Dictionary = {"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}
+ const TICKS: Array = [0, 14, 32, 54]   # a hold's live ticks for a tap and levels 1 to 3
++const GROUND: Array = [7, 4, 5, 9]   # the big planets a slide's level row looks for its ground on, in this order
++const LEVEL: float = 35.0   # units from lowest to highest: what that row's lengths were first held to
+ 
+ var failed: int = 0
+-var _base: Dictionary = {}   # two seats or one -> [the match, its snapshot]
++var _base: Dictionary = {}   # the planet, two seats or one, and walls or none -> [the match, its snapshot]
++var _planet: int = 0   # the scenes' planet: 0 is PLAYS' own, any other a big one
+ var _zAt: float = 0.0   # the depth the scene's body hangs at (a roof's row)
+ var only: Array = []
+ var _walls: bool = false   # the scenes stand in a match where bodies meet buildings, the front row included
+@@ -46,15 +49,16 @@ func _ok(good: bool, what: String) -> void:
+ 
+ ## A match with nobody but seat 0 and one broken body `h` body heights over the ground at `x`, `gap` body heights ahead on the side `face`.
+ func _scene(x: float, h: float, face: float = 1.0, tier: float = 1.0, two: bool = false, seed_: int = 21, gap: float = 1.2) -> SimState:
+-	var bk: String = "%s %s" % [two, _walls]
++	var bk: String = "%d %s %s" % [_planet, two, _walls]
+ 	if not _base.has(bk):   # one match for each number of seats, played 40 ticks once; every scene starts from its snapshot
+ 		var B := SimCore.createSim()
+-		SimCore.newMatch(B, 21, {"p1": false, "p2": not two}, PLAYS.duplicate(true).merged({"meet": true, "walls": true} if _walls else {}, true))
++		SimCore.newMatch(B, 21, {"p1": false, "p2": not two}, PLAYS.duplicate(true).merged({"meet": true, "walls": true} if _walls else {}, true).merged({"planet": _planet, "planetSize": "big"} if _planet > 0 else {}, true))
+ 		for _t in range(40):
+ 			SimCore.step(B, [SimIntent.new(), SimIntent.new() if two else null, null, null, null])
+ 		_base[bk] = [B, NetSnapshot.take(B)]
+ 	var S: SimState = _base[bk][0]
+ 	NetSnapshot.restore(S, _base[bk][1])
++	_bind(S)
+ 	S.game.seed = seed_
+ 	var R = S.horde
+ 	R.rest = 0
+@@ -102,6 +106,17 @@ func _scene(x: float, h: float, face: float = 1.0, tier: float = 1.0, two: bool
+ 	return S
+ 
+ 
++## This match's own statics (its size, its arena's length, its biomes), as its first tick takes them: a scene reads the ground before that, and the last one may have stood on another planet.
++func _bind(S: SimState) -> void:
++	SimConst.setPlanet(S.planetNC)
++	SimConst.setArena(S.arenaCols)
++	WorldBiomes.planetCols = S.planetCols
++	WorldBiomes.fineCols = S.fineCols
++	WorldClimate.curGen = S.planetGen
++	WorldBiomes.worldId = S.worldId
++	SimField.bindStep(S)
++
++
+ func _drain(S: SimState) -> Array:
+ 	var ev: Array = S.out.fx.duplicate()
+ 	S.out.fx.clear()
+@@ -244,6 +259,26 @@ func _soilX(S: SimState) -> float:
+ 	return _soil
+ 
+ 
++## Where a body stands for the slide's level row: the first dry stretch on the big planets of GROUND, in their order, that rises no more than LEVEL from 2 bh behind it to `ahead` bh in front, going
++## right, with no building within 3 bh of it. Leaves the scenes on that planet; _planet = 0 takes them back. INF, and a FAIL with each planet's levellest, where none of them has one.
++func _levelX(ahead: float) -> float:
++	var half: float = 0.5 * (ahead + 2.0) * BH
++	var none: Array = []
++	for p in GROUND:
++		_planet = p
++		var S := _scene(0.0, 3.0)
++		var at: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, 0.0, half + 3.0 * BH, half, LEVEL)
++		if S.planetNC > SimConst.PLANET_NC_MEDIUM and at.ok and float(at.span) <= LEVEL:
++			var x: float = SimWrap.wrap(float(at.x) - half + 2.0 * BH)
++			_ok(true, "%.0f bh of level ground ahead, %.0f units from lowest to highest (%.0f at most): planet %d, %d columns round, x %.0f" % [ahead, at.span, LEVEL, p, S.planetNC, x])
++			return x
++		none.append("planet %d, %d columns: %s" % [p, S.planetNC, at.why])
++		_base.clear()   # (a big planet each: only the one in use is kept)
++	_planet = 0
++	_ok(false, "no %.0f bh of ground that rises %.0f units at most on any of the big planets %s, so the slide's level row isn't judged: %s" % [ahead, LEVEL, str(GROUND), "; ".join(none)])
++	return INF
++
++
+ func _seaX(S: SimState) -> float:
+ 	var x: float = 0.0
+ 	while x < SimConst.W:
+@@ -811,8 +846,11 @@ func _pointRow() -> void:
+ 	var bad: Array = []
+ 	var n: int = 0
+ 	var off: int = 0
++	# the spike left out, with the aim and without it: the breaks that went into no building, how many of those can be caught, and the ones that can't, by the way the stick pointed
++	var loose: Array = [0, 0]
+ 	var caught: Array = [0, 0]
+-	var open: int = 0
++	var lost: Array = [{}, {}]
++	var stray: Array = []   # can't be caught, and went into nothing
+ 	for m in range(20):
+ 		var face: float = 1.0 if m % 2 == 0 else -1.0
+ 		var lvl: int = 1 + m % 3
+@@ -827,8 +865,14 @@ func _pointRow() -> void:
+ 					var a: float = wrapf(float(r.deg) - rad_to_deg(atan2(float(w[2]), float(w[1]) * face)), -180.0, 180.0)
+ 					var good: bool = r.at >= 0 and r.lvl == lvl and (r.slam if w[0] == "spike" else (absf(a) <= 30.0 or r.plan in DirFinish.PIECES) and not r.slam)
+ 					if w[0] != "spike":
+-						open += 1 if on_ else 0
+-						caught[0 if on_ else 1] += 1 if r.ok > 0 else 0
++						var arm: int = 0 if on_ else 1
++						var into: bool = r.plan in DirFinish.PIECES
++						loose[arm] += 0 if into else 1
++						caught[arm] += 1 if r.ok > 0 and not into else 0
++						if r.ok <= 0:
++							lost[arm][w[0]] = int(lost[arm].get(w[0], 0)) + 1
++							if not into:
++								stray.append([m, how, w[0], "with the aim" if on_ else "without", r.at, r.plan])
+ 					if not on_:
+ 						off += 1 if good else 0
+ 						continue
+@@ -837,7 +881,9 @@ func _pointRow() -> void:
+ 						bad.append([m, how, w[0], lvl, r.at, r.lvl, r.plan, snappedf(float(r.deg), 1.0), r.slam, r.rose])
+ 	_ok(bad.is_empty() and n == 200, "%d charged breaks from 20 moments, three levels, both sticks five ways: within 30 degrees of the stick, or into something on that side; straight down is slammed; %d not %s" % [n, bad.size(), str(bad.slice(0, 5))])
+ 	_ok(off < n / 2, "negative control: with it off %d of %d go where the stick points" % [off, n])
+-	_ok(absi(caught[0] - caught[1]) * 100 <= 5 * open, "of %d of them, the spike left out, %d can be caught in the ticks after the break; with it off %d" % [open, caught[0], caught[1]])
++	# (two rows; how many go into a building when you point at one isn't theirs: rulings-2026-12-22.md section 13)
++	_ok(loose[0] > 0 and loose[1] > 0 and caught[0] * loose[1] * 100 >= caught[1] * loose[0] * 100 - 5 * loose[0] * loose[1], "breaks that go into no building, the spike left out: %d of %d can be caught in the first two ticks after the break, without the aim %d of %d; a share at most 5 in 100 lower (more is no fault)" % [caught[0], loose[0], caught[1], loose[1]])
++	_ok(stray.is_empty(), "every break that can't be caught in those two ticks was sent into a building or a mountain's side; by the way the stick pointed, with the aim %s, without it %s; into nothing %s" % [str(lost[0]), str(lost[1]), str(stray.slice(0, 5))])
+ 	# the stick at rest, a tap of B, and away from the enemy while nothing sends them past you: the planner's, the same to the bit
+ 	var same: Array = []
+ 	for q in [["at rest", 2, 0.0, 0.0], ["a tap, up", 0, 0.0, 1.0], ["a tap, toward", 0, 1.0, 0.0], ["away", 3, -1.0, 0.0]]:
+@@ -1183,8 +1229,11 @@ func _slideRow() -> void:
+ 	WorldTrench.setSized(true)
+ 	var S0 := _scene(0.0, 3.0)
+ 	var soil: float = _soilX(S0)
++	var noHouse := func(S: SimState) -> void:
++		DirHorde._ts(S.fighters[0], DirHorde.T_ROOF, S.tick + 1)   # (no building this once: the finish is across, whatever stands further on)
++	var levelAt: float = _levelX(33.0)   # (near's slide stops 15 bh ahead, film's longest 32)
+ 	var got: Dictionary = {}
+-	for set_ in ["near", "film", ""]:   # "": off
++	for set_ in (["near", "film", ""] if levelAt < INF else []):   # "": off
+ 		c.enabled = set_ != ""
+ 		c.set = set_ if set_ != "" else "near"
+ 		var st: Dictionary = c.sets[c.set]
+@@ -1194,7 +1243,7 @@ func _slideRow() -> void:
+ 		var said: Array = []
+ 		for row in range(4):
+ 			for h in ([1.5, 2.5] if row == 0 else [0.0, 0.5, 0.95, 1.5, 2.0, 2.5, 3.0]):   # (a body lying down: X past the cap goes on as it does)
+-				var r: Dictionary = _slid(soil, float(h), row)
++				var r: Dictionary = _slid(levelAt, float(h), row, 1.0, 2.0, noHouse)
+ 				got["%s %d %s" % [set_, row, str(h)]] = [r.vx, r.vy, r.lx]
+ 				if not r.has("touch"):
+ 					bad.append([row, h, "no slide", r.way])
+@@ -1219,7 +1268,7 @@ func _slideRow() -> void:
+ 			if set_ == "near":
+ 				_ok(long[0] * 10 >= long[1] * 8, "TP-1: %d of %d finishes with B or a hold, from under 3 bh up, slide 7 bh or more and stop within 15 of you" % long)
+ 	var differ: Array = got.keys().filter(func(k): return k.begins_with("film ") and not k.begins_with("film 3") and (k.ends_with(" 0.0") or k.ends_with(" 0.5")) and got[k] != got[k.replace("film ", "near ")])
+-	_ok(differ.is_empty(), "film's other blows are near's to the bit at an enemy lying or half a body height up, where near's limit from the striker cuts nothing %s" % str(differ))
++	_ok(differ.is_empty() and not got.is_empty(), "film's other blows are near's to the bit at an enemy lying or half a body height up, where near's limit from the striker cuts nothing %s" % str(differ))
+ 	# up and down slopes, both ways, at places round the planet: the length holds where nothing stops the slide. One that breaks a house beside its way (World's reach, brunt.json
+ 	# reachBH: 3 bh in Orb's state, 0 here) pays for it, so there the same finish is held to its length with no reach. Half the places at most, each house named; one that stands, a tower, or anything on the line or past the reach excuses nothing
+ 	c.enabled = true
+@@ -1228,8 +1277,8 @@ func _slideRow() -> void:
+ 	var flew: int = 0
+ 	var miss: Array = []
+ 	var said: Array = []
+-	var noHouse := func(S: SimState) -> void:
+-		DirHorde._ts(S.fighters[0], DirHorde.T_ROOF, S.tick + 1)   # (no building this once: the finish is across, whatever stands further on)
++	_planet = 0
++	_base.clear()   # (the big planet goes)
+ 	S0 = _scene(0.0, 3.0)   # (the planet as the scenes have it: a finish may have turned it since)
+ 	var places: Array = []
+ 	var gone: Dictionary = {"water": 0, "a hill that stops a slide": 0, "falls away": 0, "a building": 0}
