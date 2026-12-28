@@ -27,6 +27,10 @@ static var in_picture_first: bool = true   # tests only: false is what it was un
 var _cb_q := PackedVector3Array()      # their planet directions once more, for _picture_first
 var _cb_pv := Vector3.ZERO             # the camera's ground point at the last choice
 var _cb_back: float = 0.0              # ... and the side the view came from then: -1 the left, 1 the right, 0 it stood still (_picture_first)
+var _cb_wait := PackedInt32Array()     # ... the craters just outside the picture there was no place for: the choice is made again in the frame one of them comes in,
+var _cb_left: bool = false             # ... and whether one in the picture had none: made again a few frames later, places may have come free
+var _cb_was := Vector3i.ZERO           # ... and how many were in the picture, how many about to come in, and the places (for a check's log)
+static var soon_first: bool = false    # tests only: true is what it was until 2026-12-28, big ones about to come in before small ones in the picture (crater_still_check --soon-first)
 static var choose_on_turn: bool = true   # tests only: false is what it was until 2026-12-28 (crater_still_check's row 11)
 var _cb_a := PackedVector4Array()
 var _cb_b := PackedVector4Array()
@@ -490,9 +494,11 @@ func _bowls(S: SimState) -> void:
 			fresh = true
 	_cb_due -= 1
 	var full: bool = _cb.size() > most_bowls and in_picture_first
-	if not fresh and _cb_due > 0 and not (full and (_pv.distance_to(_cb_pv) * _reff > RenderLook.BOWL_FULL_STEP or _set_off())):
+	if not fresh and _cb_due > 0 and not (full and (_pv.distance_to(_cb_pv) * _reff > RenderLook.BOWL_FULL_STEP or _set_off() or _came_in())):
 		return
 	_cb_due = RenderLook.TILE_BOWL_FRAMES
+	_cb_wait.clear()
+	_cb_left = false
 	var near: Array = []
 	var feet: Array = []   # where the bodies stand: a bowl under one is drawn before any nearer the camera (A1 clipping)
 	for f in (SimStage.bodies(S) if S.stage != null else S.fighters):
@@ -540,9 +546,31 @@ func _set_off() -> bool:
 	return choose_on_turn and absf(x) > RenderLook.BOWL_TURN_STEP and signf(x) != _cb_back
 
 
+## Has a crater come into the picture that had no place at the last choice, or was one in it left without for BOWL_LEFT_FRAMES? Until 2026-12-28 the choice stood for up to 15 frames all the same: two small ones behind
+## the fight stayed shut in the picture for the sake of bigger ones that were only about to come in (crater_still_check's row 10 in Orb's state).
+func _came_in() -> bool:
+	if soon_first or not choose_on_turn:
+		return false
+	if _cb_left and _cb_due <= RenderLook.TILE_BOWL_FRAMES - RenderLook.BOWL_LEFT_FRAMES:
+		return true
+	if _cb_wait.is_empty():
+		return false
+	var dist: float = pane.cam_rig.dist
+	var half: float = pane.cam_rig.half_width(1280.0)
+	for k in _cb_wait:
+		if k < _cb_q.size() and _outside(chart(_cb_q[k]), float(_cb[k][3]) * (1.0 + WorldCrater.RIM_OUT), dist, half) <= 0.0:
+			return true
+	return false
+
+
+## How far outside the picture the edge of a crater lies that reaches r round p, in units at the fight's own depth.
+func _outside(p: Vector2, r: float, dist: float, half: float) -> float:
+	return (absf(p.x) - r) * dist / maxf(dist - p.y, 0.1 * dist) - half
+
+
 ## More craters than the vertex stage draws: the ones to draw, as _bowls' [key, which]. By nearness alone, craters beside, before and behind the picture, and those round bodies nobody sees, took the
 ## places of one at its edge, and it came in late as the camera went to it (crater_still_check's row 8 on a match with 50 of them, 2026-12-27). So: those in the picture under a body; then the biggest
-## in it and, while the view moves, of those that can come in before the next choice; then the nearest to its edge; last those too small to see, too far off or under the horizon.
+## in it; then the biggest of those that can come in before the next choice (which is made in the frame one of them does, if it had no place); then the nearest to its edge; last those too small to see, too far off or under the horizon.
 ## feet: where the bodies stand.
 func _picture_first(feet: Array) -> Array:
 	var rig = pane.cam_rig
@@ -573,11 +601,11 @@ func _picture_first(feet: Array) -> Array:
 		if away < -r or size * zoom < RenderLook.BOWL_SMALL_PX:
 			keys.append(int(3.0e11 + off * 1.0e6) * 65536 + k)
 			continue
-		var out: float = (absf(p.x) - r) * s - half   # how far outside the picture its edge is, in units at the fight's own depth
+		var out: float = _outside(p, r, dist, half)
 		var key: float = 1.0 / (1.0 + size)
 		if out > 0.0:
 			var soon: bool = out < RenderLook.BOWL_SOON_REACH * s and p.x * back <= 0.0
-			key = (2.0 if back == 0.0 else 1.0) + key if soon else 4.0 + out
+			key = (1.0 if soon_first and back != 0.0 else 2.0) + key if soon else 4.0 + out
 		else:
 			key += 1.0
 			var by: float = (r + RenderLook.BOWL_FEET_NEAR) / field.R
@@ -587,6 +615,18 @@ func _picture_first(feet: Array) -> Array:
 					break
 		keys.append(int(key * 1.0e6) * 65536 + k)
 	keys.sort()
+	_cb_was = Vector3i(0, 0, most_bowls)
+	for k in range(keys.size()):
+		var sure: int = keys[k] / 65536   # under 2,000,000: in the picture; under 4,000,000: about to come in
+		if sure >= 4000000:
+			break
+		if sure < 2000000:
+			_cb_was.x += 1
+			_cb_left = _cb_left or k >= most_bowls
+		else:
+			_cb_was.y += 1
+			if k >= most_bowls:
+				_cb_wait.append(keys[k] % 65536)
 	var near: Array = []
 	for k in range(mini(keys.size(), most_bowls)):
 		near.append([0.0, keys[k] % 65536])

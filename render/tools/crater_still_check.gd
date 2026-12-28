@@ -34,6 +34,8 @@ extends SceneTree
 ## 11. set off: as many places as there are craters in the picture, and one more crater just outside either side. The camera sets off to the right from rest, and then turns round to the right on its way left: the one
 ##    on the right is drawn from the frame it comes in. The meter is tried with the choice kept until the view has gone RenderLook.BOWL_FULL_STEP, as until 2026-12-28, where it must be left out both times (on
 ##    alpha-1 row 10 failed on such a one: the 15th by size, two steps late). A row 10 that fails prints the crater's record and how old the choice was.
+## 12. small ones stay: a dozen small craters in the picture, a place for each and no more, and a big one the view goes to. None of the small ones is left out before the big one's apron comes in, and it's drawn from
+##    the frame it does. The meter is tried with the rule until 2026-12-28 (RenderTileGround.soon_first), where the big one takes a small one's place while it is still outside (row 10 in Orb's state: two of them, 31 px).
 ## 9. feet: in the same turns, the eased line (RenderLook.LINE_TURN_SHARE) covers nobody that the line taken at once would show: for each fighter near the ground and each beaten one lying in the picture, the near
 ##    ground is asked along the sight line from the lens to his feet, his hips and his chest, with both lines: as it lies, and as if a hill stood right in front of him, where the line alone decides. The meter is tried
 ##    on every look with the line 60 units up and the hill, where it must find some covered.
@@ -41,6 +43,7 @@ extends SceneTree
 ## --as-before (with --swing-only --seeds=4): the turning line's points take the ground they're over at once (RenderTileGround.turn_share 1), as until 2026-12-25: row 6 jumped 18.6 px at seed 4, tick 3195, in
 ## Orb's state, where the line swept over a steep notch in torn ground.
 ## --by-nearness: with more craters than can be drawn, the nearest to the camera are chosen, in the picture or not, as until 2026-12-27: row 10 must fail (row 8 may, where the match has dug enough itself).
+## --soon-first: ... or those about to come in before smaller ones in the picture, and the choice kept while one in it has no place, as until 2026-12-28: row 10 must fail in the state it was seen in (Orb's, 2026-12-28).
 ## --few: only the 16 nearest bowls drawn: row 8 must fail (and row 3 where the match has dug more than that).
 ## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3). --negative-swing: swing-line off (and its ease): rows 6 and 7 alone must
 ## fail (exactly 2).
@@ -85,6 +88,9 @@ func _initialize() -> void:
 		elif a == "--few":
 			few = true
 		elif a == "--picks-only":
+			picks_only = true
+		elif a == "--soon-first":
+			RenderTileGround.soon_first = true
 			picks_only = true
 		elif a == "--by-nearness":
 			RenderTileGround.in_picture_first = false
@@ -351,6 +357,7 @@ func _run() -> void:
 	if not few:
 		_full_row(S, tg, x0)
 		_set_off_row(S, tg, x0)
+		_small_stay_row(S, tg, x0)
 	if not picks_only:
 		_swing_rows()
 	print("CRATER STILL: %d check(s) failed" % fails)
@@ -423,9 +430,9 @@ func _record(S: SimState, tg: RenderTileGround, e: Array, seen: Array) -> String
 	for m in seen:
 		if m[1]:
 			small = minf(small, m[0])
-	return "record %d of %d: radius %.0f, depth %.0f, dug at %.1f s; it lies %.0f across and %.0f in front, its apron's edge %.0f units outside the picture; the choice is %.0f units old, made with the view coming from %.0f (-1 left, 1 right, 0 at rest); the smallest drawn is %.0f px half wide" % [
+	return "record %d of %d: radius %.0f, depth %.0f, dug at %.1f s; it lies %.0f across and %.0f in front, its apron's edge %.0f units outside the picture; the choice is %.0f units old, %d frames, with %d in the picture then and %d about to come in for %d places, made with the view coming from %.0f (-1 left, 1 right, 0 at rest); the smallest drawn is %.0f px half wide" % [
 		at, int(S.storeN), float(e[3]), float(e[4]), float(S.store[at * WorldStore.STRIDE + 8]) if at >= 0 else NAN, p.x, p.y,
-		(absf(p.x) - float(e[3]) * (1.0 + WorldCrater.RIM_OUT)) * s - rig.half_width(1280.0), tg._pv.distance_to(tg._cb_pv) * tg._reff, tg._cb_back, small]
+		(absf(p.x) - float(e[3]) * (1.0 + WorldCrater.RIM_OUT)) * s - rig.half_width(1280.0), tg._pv.distance_to(tg._cb_pv) * tg._reff, RenderLook.TILE_BOWL_FRAMES - tg._cb_due, tg._cb_was.x, tg._cb_was.y, tg._cb_was.z, tg._cb_back, small]
 
 
 ## 11. The view sets off, and turns round, with no place left over: the crater it goes to is drawn from the frame it comes in.
@@ -468,6 +475,62 @@ func _set_off_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
 	RenderTileGround.most_bowls = RenderLook.TILE_BOWLS
 	_ok(places >= 10 and got[2].x > 0 and got[3].x > 0 and got[2].y == 0 and got[3].y == 0, "set off: with a place for each of the %d craters in the picture and no more, the one the view goes to is drawn from the frame it comes in: of %d frames from rest %d without it, of %d after a turn %d" % [places, got[2].x, got[2].y, got[3].x, got[3].y])
 	_ok(got[0].y > 0 and got[1].y > 0, "... and the choice kept as it was leaves it out (%d of %d frames from rest, %d of %d after a turn)" % [got[0].y, got[0].x, got[1].y, got[1].x])
+
+
+## 12. The view goes to a big crater: the small ones in the picture keep their places until it comes in.
+func _small_stay_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
+	var rig = main.pane.cam_rig
+	var x: float = x0
+	var least: int = 1 << 30
+	for c in range(1, 12):   # where the match dug the fewest
+		var at: float = SimWrap.wrap(x0 + SimConst.W * float(c) / 12.0)
+		var here: Vector3 = tg.field.dir_at(at, 0.0, S.frame)
+		var n: int = 0
+		for e in tg._cb:
+			n += 1 if here.distance_to(Vector3(e[0], e[1], e[2])) * tg.field.R < 3000.0 else 0
+		if n < least:
+			least = n
+			x = at
+	var r: float = 70.0
+	var z: float = 0.3 * rig.dist
+	var wide: float = tg.field.R / tg._reff
+	var off: float = r * (1.0 + WorldCrater.RIM_OUT) + (rig.half_width(1280.0) + 8.0) * (rig.dist - z) / rig.dist   # its apron's edge 8 units outside from x
+	for k in range(12):
+		var m: Vector3 = tg.field.dir_at(SimWrap.wrap(x + 110.0 * (float(k) - 5.5) * wide), -z * wide, S.frame)
+		WorldStore.add(S, m.x, m.y, m.z, 20.0, 10.0, 0.2, 1.0, 0, 0, S.T, 0, -1)
+	var big: Vector3 = tg.field.dir_at(SimWrap.wrap(x + off * wide), z * wide, S.frame)
+	WorldStore.add(S, big.x, big.y, big.z, r, 25.0, 0.2, 1.0, 0, 0, S.T, 0, -1)
+	var kept: bool = RenderTileGround.soon_first
+	var got: Array = []   # as it was, then as it is: [small ones left out before the big one comes in, frames the big one was in, and of those not drawn, places, about to come in]
+	for before in [true, false]:
+		RenderTileGround.soon_first = before
+		RenderTileGround.most_bowls = RenderLook.TILE_BOWLS
+		for _k in range(RenderLook.TILE_BOWL_FRAMES + 1):
+			tg.apply(main.host, x - 32.0, Vector2(1280, 720))
+		for places in [false, true]:   # the same step twice: how many are in the picture there, then with a place for each of those alone
+			tg._cb_due = 0
+			tg.apply(main.host, x - 32.0, Vector2(1280, 720))
+			RenderTileGround.most_bowls = clampi(tg._cb_was.x, 1, RenderLook.TILE_BOWLS) if places else RenderLook.TILE_BOWLS
+			tg._cb_due = 0
+			tg.apply(main.host, x - 24.0, Vector2(1280, 720))
+		var n: Array = [0, 0, 0, RenderTileGround.most_bowls, tg._cb_was.y]
+		for k in range(-3, 13):
+			if k > -3:
+				tg.apply(main.host, x + 8.0 * float(k), Vector2(1280, 720))
+			for m in _shown(tg):
+				var e: Array = m[3]
+				if Vector3(e[0], e[1], e[2]).distance_to(big) * tg.field.R < 1.0:
+					n[1] += 1
+					n[2] += 0 if m[1] else 1
+				elif k <= 0 and not m[1]:
+					n[0] += 1
+		got.append(n)
+	RenderTileGround.soon_first = kept
+	RenderTileGround.most_bowls = RenderLook.TILE_BOWLS
+	var was: Array = got[0]
+	var now: Array = got[1]
+	_ok(now[3] >= 12 and now[4] > 0 and now[1] > 0 and now[0] == 0 and now[2] == 0, "small ones stay: with %d places, one for each crater in the picture, and %d about to come in, %d were left out before the big one came in, and that one in %d of its %d frames" % [now[3], now[4], now[0], now[2], now[1]])
+	_ok(was[0] > 0, "... and with those about to come in chosen first, as it was, %d were" % was[0])
 
 
 ## 10. More craters about than can be drawn, the sim held.

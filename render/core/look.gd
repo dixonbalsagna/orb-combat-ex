@@ -736,6 +736,7 @@ const BOWL_HORIZON_HILL: float = 200.0
 const BOWL_FEET_NEAR: float = 75.0   # ... and one whose rim is this near a body in the picture, before them all (a body's height)
 const BOWL_FULL_STEP: float = 100.0    # ... and chosen again when the view has gone this far, or after TILE_BOWL_FRAMES
 const BOWL_TURN_STEP: float = 4.0      # ... or once it has set off, or turned round, by this much: the last choice looked for what comes in on both sides, or on the other one
+const BOWL_LEFT_FRAMES: int = 3        # ... or this many frames later while one in the picture has no place
 const BOWL_SOON_REACH: float = 160.0   # ... so while it moves, one less than this outside the picture on the side it goes to (at the crater's own depth) counts as in it: it can come in before the next choice
 const TILE_BOWL_OPEN: float = 0.25
 ## The tile water sheet's depth in two bytes of the ids texture (RenderTileField.WET_STEP steps, to 262,140), not one (to 1,020): a crater in a sea
