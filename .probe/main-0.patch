@@ -1,0 +1,72 @@
+diff --git a/render/camera/tests/swing_still_check.gd b/render/camera/tests/swing_still_check.gd
+index df2578f..32df145 100644
+--- a/render/camera/tests/swing_still_check.gd
++++ b/render/camera/tests/swing_still_check.gd
+@@ -2,6 +2,8 @@ extends SceneTree
+ ## swing-still (docs/camera/pending/swing-still): with Reduce flashing on, a fight outside a Pile-On keeps its picture level and centred while the planet turns
+ ## under it, and nothing else about the picture changes. Two cameras watch the same real fights, one with the switch and one without.
+ ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/swing_still_check.gd -- [--old]
++## near-ground (docs/camera/pending/near-ground) tilts the picture for tall land by itself, and lets a turn's low angle go only where the ground leaves room: the rows
++## that hold two pictures against each other tick for tick are about the turn alone and play without it. With it on, both lean, and _near says what must still hold.
+ ## --old asks the same with the switch off: it must fail. It needs Orb's state (the planet turns there).
+ const VW := 1280.0
+ const VH := 720.0
+@@ -20,8 +22,9 @@ func ok(c: bool, what: String) -> void:
+ 	print("%s %s" % ["ok  " if c else "FAIL", what])
+ 
+ 
+-func _rig(S: SimState, still: bool, reduced: bool) -> SplitRig:
++func _rig(S: SimState, still: bool, reduced: bool, near: bool = false) -> SplitRig:
+ 	var r := SplitRig.new()
++	r.near_ground = near
+ 	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
+ 	r.flat_mode = CamPlaces.flat_mode()
+ 	r.swing_view = CamPlaces.piece("swingView")   # (the pieces the game sets, as it does)
+@@ -47,6 +50,8 @@ func _init() -> void:
+ 		return
+ 	for f in FIGHTS:
+ 		_fight(f[0], f[1], f[2])
++	_near(18, 3, 12345)
++	_near(6, 2, 12345)
+ 	ok(flights >= 100, "a fighter was in the air from a throw or a launch on %d of the ticks compared, over all the fights (at least 100)" % flights)
+ 	_same("Reduce flashing off, one on one", false, false)
+ 	_same("a Pile-On, Reduce flashing on", true, true)
+@@ -155,6 +160,38 @@ func _fight(planet: int, touch: int, sd: int) -> void:
+ 	SimCore.dispose(S)
+ 
+ 
++## The same with near-ground on in both: the turn itself still gives the picture with the switch no angle and no lean, that picture tilts no more in all than the
++## other one, both are held off the land by the same rule, and nobody is cut who wasn't.
++func _near(planet: int, touch: int, sd: int) -> void:
++	var S: SimState = _setup(planet, touch, sd, false)
++	var a: SplitRig = _rig(S, not old, true, true)
++	var b: SplitRig = _rig(S, false, true, true)
++	var turned := 0
++	var mine := 0
++	var tilted := 0
++	var parts := 0
++	var cut: Array = [0, 0]
++	var walk: Array = [0.0, 0.0]
++	var was: Array = [0.0, 0.0]
++	for t in range(TICKS):
++		_tick(S, _press(S, t), [a, b])
++		turned += int(absf(b.swing_deg) > 0.5)
++		mine += int(a.swing_gesture > 0.0 or a.swing_angle != 0.0)
++		parts += int(absf(a.current().sep - b.current().sep) > 1.0e-9)
++		tilted += int(a.current().pitch > 1.0)
++		for r in range(2):
++			var f: SplitFrame = [a, b][r].current()
++			cut[r] += int(_cut(f, S, 0)) + int(_cut(f, S, 1))
++			walk[r] += absf(f.pitch - was[r])
++			was[r] = f.pitch
++	var who := "planet %d, touch-down %d, near-ground on" % [planet, touch]
++	ok(turned > 20 and mine == 0, "%s: the planet turns on %d ticks; the picture tilts and leans for the turn itself on %d (0)" % [who, turned, mine])
++	ok(tilted > 60, "%s: ... near land tilts it on %d ticks (at least 60, or this shows nothing)" % [who, tilted])
++	ok(walk[0] <= walk[1] + 2.0, "%s: ... it tilts %.1f degrees in all, up and down, against %.1f (at most 2 more)" % [who, walk[0], walk[1]])
++	ok(parts == 0 and cut[0] <= cut[1], "%s: ... a split opens and shuts on the same ticks (%d not), and a fighter is cut on %d ticks, against %d" % [who, parts, cut[0], cut[1]])
++	SimCore.dispose(S)
++
++
+ ## Where the switch has no say it changes nothing.
+ func _same(what: String, horde: bool, reduced: bool) -> void:
+ 	var S: SimState = _setup(18, 3, 12345, horde)
