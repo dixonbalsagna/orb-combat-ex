@@ -1189,9 +1189,20 @@ func push_mode_of(slot: int, device: String = "") -> String:
 	if str(push_pref[_me(slot)]) == "face":
 		return "face"
 	var id: String = str({"pad": pad_preset_of(slot), "touch": touch_preset}.get(device if device != "" else str(slot_device[slot]), ""))
-	if id != "" and SimInputData.preset(id).get("strikeBindings", []).is_empty():
+	if id != "" and not _has_strike(id):
 		return "face"
 	return "stick"
+
+
+## Whether a preset has a strike control. It is listed in `strikeBindings` with switches.rightStick off; with it on (as shipped) the loader
+## folds that list into `bindings` and drops the key, so both are read.
+static func _has_strike(id: String) -> bool:
+	var p: Dictionary = SimInputData.preset(id)
+	for key in ["bindings", "strikeBindings"]:
+		for b in p.get(key, []):
+			if str(b.get("action", "")) == "strike":
+				return true
+	return false
 
 
 ## The setup's "pushMode" by slot, for the next match: nothing when both push with the stick, the data's default, so such a setup hashes as
