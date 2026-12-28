@@ -144,10 +144,27 @@ func _overlap(cands: Array) -> void:
 	ok(pick >= 0.0, "a hilly place where two overlapping bowls stand on ground that differs by 60 or more at their centres is found (x %.0f, %.0f apart)" % [pick, absf(off.ga - off.gb)])
 	if pick < 0.0:
 		return
+	WorldCraters.setFlattenHeld(heldData)
 	var on: Dictionary = _two(pick, true, false)
 	print("two bowls at x %.0f (r %.0f): ground at the centres %.0f and %.0f; steepest step in 8 units: switch off %.1f (at %.0f), on %.1f (at %.0f); store hash off/on %s" % [pick, off.r, off.ga, off.gb, off.step, off.at, on.step, on.at, str(off.hash == on.hash)])
 	ok(off.hash == on.hash and off.n == on.n, "two bowls: the store is the same on and off (the second dig reads the ground without the first's level floor): %d records each" % int(off.n))
 	ok(on.step <= maxf(2.0 * off.step, 30.0), "two bowls: no step along the line through both centres beyond the switch-off ground's own slopes (%.1f on, %.1f off, in 8 units): the floor is blended, not taken from one bowl" % [on.step, off.step])
+	# flattenHeld (craters.json): the floor's cut or rise lets go no steeper than the repose slope, or flattenSpare more than the hill. The switch-off step is the hill's and the bowls' own.
+	WorldCraters.setFlattenHeld(false)
+	var loose: Dictionary = _two(pick, true, false)
+	WorldCraters.setFlattenHeld(true)
+	var held: Dictionary = _two(pick, true, false)
+	var heldFlat: Dictionary = _measure(pick)
+	WorldCraters.setFlattenHeld(false)
+	var bound: float = maxf(off.step, 8.0 * WorldCraters.globeRepose()) + 8.0 * WorldCraters.globeFlattenSpare() + 1.0
+	print("held: two bowls at x %.0f: steepest step in 8 units %.1f (not held %.1f, floor off %.1f), the most allowed %.1f; inside 0.9 of one bowl: humps %d, off level by %.1f; store hash as not held %s" % [pick, held.step, loose.step, off.step, bound, heldFlat[true].humps, heldFlat[true].dev, str(held.hash == loose.hash)])
+	ok(held.step <= bound, "flattenHeld: two bowls on a hillside: no step past the hill's own and the spare, or the repose's (%.1f in 8 units, at most %.1f)" % [held.step, bound])
+	ok(held.hash == on.hash and held.n == on.n, "flattenHeld is a read, not a record: the store is the same")
+	if loose.step > bound:
+		ok(loose.step > held.step, "control: not held the step is past that bound (%.1f)" % loose.step)
+	else:
+		print("      (on this ground the floor not held stays inside the bound too, %.1f: no steep hill here to tell them apart)" % loose.step)
+	WorldCraters.setFlattenHeld(heldData)   # the trench through a levelled bowl, as the game plays it
 	var toff: Dictionary = _two(pick, false, true)
 	var ton: Dictionary = _two(pick, true, true)
 	ok(ton.step <= maxf(2.0 * toff.step, 30.0), "a trench through a levelled bowl: no step along the line (%.1f on, %.1f off, in 8 units)" % [ton.step, toff.step])
@@ -376,6 +393,9 @@ func _dig(S: SimState, x: float, flat: bool):
 	return WorldCrater.dig(S, x, 17.2, S.fighters[0], "impact", 0.0, 1.0, true)   # a special: x9 energy, a radius of about 1,990
 
 
+var heldData: bool = false   # craters.json globe.flattenHeld as the run was started
+
+
 func _init() -> void:
 	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	negative = OS.get_cmdline_user_args().has("--negative-control")
@@ -385,6 +405,8 @@ func _init() -> void:
 	WorldGlobe.readFlat = oldRule
 	WorldCraters.setGlobe(-2080.0, 960.0, 1.25, 0, true)
 	WorldCraters.setCutOnly(false)
+	heldData = WorldCraters.globeFlattenHeld()   # the data's: the "no step" rows play it, as the game does
+	WorldCraters.setFlattenHeld(false)   # the level-floor rows test the floor not held; the held floor has its own rows (_overlap)
 	var S0 := _mk()
 	var cands: Array = _hilly(S0, 12)
 	ok(cands.size() >= 3, "hilly places are found on the line (%d)" % cands.size())
@@ -404,6 +426,7 @@ func _init() -> void:
 	_rest()
 	if not negative:
 		_overlap(cands)
+		WorldCraters.setFlattenHeld(false)
 		_shore()
 		_picture(x)
 	if not oldRule and not WorldStore.flatClipped:
@@ -567,6 +590,7 @@ func _cutRows(x: float, cands: Array) -> void:
 		var r: Array = _inside(x, off_, true)
 		ok(r[3] > 0.0 and r[0] == 0, "a second blow %.2f radii from the first raises nothing (%d points rose, by up to %.1f)" % [off_, r[0], r[1]])
 		ok(r[2] > r[3] - 3.0 and r[2] < r[3] + 3.0, "... and its middle drops by its own depth (%.1f of %.1f)" % [r[2], r[3]])
+	WorldCraters.setFlattenHeld(heldData)   # two bowls and a trench, as the game plays them
 	var pick: float = -1.0
 	for xc in cands:
 		var t: Dictionary = _two(xc, false, false)
@@ -580,6 +604,7 @@ func _cutRows(x: float, cands: Array) -> void:
 		var tr: Dictionary = _two(pick, true, true)
 		var trOff: Dictionary = _two(pick, false, true)
 		ok(two.step <= maxf(2.0 * flat_off.step, 30.0) and tr.step <= maxf(2.0 * trOff.step, 30.0), "two bowls, and a trench through one: no step along the line (%.1f and %.1f in 8 units)" % [two.step, tr.step])
+	WorldCraters.setFlattenHeld(false)
 	_cutOn(true)
 	var hill: Dictionary = _reads(x, true, false)
 	var cut: Dictionary = _reads(x, true, true)

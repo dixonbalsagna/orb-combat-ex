@@ -79,12 +79,16 @@ static func newPlanet() -> void:
 	print("PIN WorldPin.newPlanet: the planet change ON for the rows that follow.")
 
 
+static var _heldHad = null
 static var _cutHad = null   # craters that only cut, as the checkout had it (the trial row crater_cut_only may be on by itself)
 
 
 static func _planetChange(on: bool) -> void:
 	if _cutHad == null:
 		_cutHad = WorldCraters.globeCutOnly()
+	if _heldHad == null:
+		_heldHad = WorldCraters.globeFlattenHeld()
+	WorldCraters.setFlattenHeld(on or bool(_heldHad))
 	WorldCraters.setCutOnly(on or bool(_cutHad))   # the change goes on with craters that only cut: the two are one commit when the data says on
 	WorldDeep.setOn(on)
 	WorldRanges.setOn(on)

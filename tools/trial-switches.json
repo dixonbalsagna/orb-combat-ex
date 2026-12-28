@@ -975,6 +975,12 @@
           ],
           "from": "",
           "to": "new-planet"
+        },
+        {
+          "file": "data/biomes/craters.json",
+          "path": ["globe", "flattenHeld"],
+          "from": false,
+          "to": true
         }
       ],
       "needs": [

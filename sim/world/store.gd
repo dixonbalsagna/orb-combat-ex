@@ -645,6 +645,7 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 			if wk > fw:
 				fw = wk
 				fk = int(fks[i])
+		var held: bool = WorldCraters.globeFlattenHeld()
 		if peek and (noGuard or fw <= 0.0 or not (groove < 0.0 or sum + lip > WorldCraters.globeCeil() or sum + lip < WorldCraters.globeFloor())):
 			lw = fw
 		else:
@@ -654,7 +655,10 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 				var here: float = _fieldH(S, qx, qy, qz)
 				for i in range(0, fks.size(), 2):
 					var wc: float = fks[i + 1]
-					cut = minf(cut, wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here))
+					var one: float = wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here)
+					if held and one < 0.0:
+						one = maxf(one, -_floorLimit(S, ent, int(fks[i]), qx, qy, qz, R))
+					cut = minf(cut, one)
 				lift = cut
 			else:
 				var floorG: float = 0.0
@@ -667,6 +671,11 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 						gsum += wg * _centreGround(S, ent, int(fks[i]))
 					floorG = gsum / wsum
 				lift = fw * (floorG - _fieldH(S, qx, qy, qz))
+				if held:
+					var most: float = 0.0
+					for i in range(0, fks.size(), 2):
+						most = maxf(most, _floorLimit(S, ent, int(fks[i]), qx, qy, qz, R))
+					lift = clampf(lift, -most, most)
 			sum += lift
 	_pg = groove   # set last: the flatten above reads the field, which may read the store again
 	_pl = lip
@@ -1376,6 +1385,54 @@ static func _fieldH(S, qx: float, qy: float, qz: float) -> float:
 
 
 ## The ground at crater k's centre before the store (memoised in the derived index: a pure function of the record and the field, so a rebuild finds the same number).
+## craters.json globe.flattenHeld: how far crater k's level floor may cut (or raise) the ground at a point. Letting go of the floor may steepen the ground no further than the repose slope,
+## or by flattenSpare where the hill there is already steeper: that allowance, times the distance in from where the floor's hold ends. The hill's slope is the bare ground's across the
+## band the floor lets go in (from the radius to flattenFade radii), read on eight bearings once a crater and blended by the point's own bearing.
+static func _floorLimit(S, ent: Dictionary, k: int, qx: float, qy: float, qz: float, R: float) -> float:
+	var o: int = k * STRIDE
+	var vx: float = qx - S.store[o + 1]
+	var vy: float = qy - S.store[o + 2]
+	var vz: float = qz - S.store[o + 3]
+	var left: float = WorldCraters.globeFlattenFade() * S.store[o + 4] - sqrt(vx * vx + vy * vy + vz * vz) * R
+	if left <= 0.0:
+		return 0.0
+	var ring: PackedFloat64Array = _hillRing(S, ent, k)
+	var a: float = vx * ring[0] + vy * ring[1] + vz * ring[2]
+	var b: float = vx * ring[3] + vy * ring[4] + vz * ring[5]
+	var bears: Array = WorldGlobe.bearings()
+	var wsum: float = 0.0
+	var sum: float = 0.0
+	for i in range(8):
+		var w: float = maxf(0.0, a * float(bears[i][0]) + b * float(bears[i][1]))
+		w *= w
+		w *= w
+		wsum += w
+		sum += w * ring[6 + i]
+	var hill: float = sum / wsum if wsum > 0.0 else 0.0
+	return maxf(WorldCraters.globeFlattenSpare(), WorldCraters.globeRepose() - hill) * left
+
+
+## [the two unit vectors across crater k's centre, then the bare ground's slope on each of the eight bearings across the band the floor lets go in], kept with the index like the centre's ground.
+static func _hillRing(S, ent: Dictionary, k: int) -> PackedFloat64Array:
+	var hr: Dictionary = ent.get("hr", {})
+	if not ent.has("hr"):
+		ent["hr"] = hr
+	if hr.has(k):
+		return hr[k]
+	var o: int = k * STRIDE
+	var q: Array = [S.store[o + 1], S.store[o + 2], S.store[o + 3]]
+	var r: float = S.store[o + 4]
+	var fade: float = WorldCraters.globeFlattenFade()
+	var bas: Array = WorldGlobe.basis(q)
+	var out := PackedFloat64Array(bas)
+	for i in range(8):
+		var near_: Array = WorldGlobe.pointAt(q, bas, i, r)
+		var far_: Array = WorldGlobe.pointAt(q, bas, i, fade * r)
+		out.append(absf(_fieldH(S, far_[0], far_[1], far_[2]) - _fieldH(S, near_[0], near_[1], near_[2])) / ((fade - 1.0) * r))
+	hr[k] = out
+	return out
+
+
 static func _centreGround(S, ent: Dictionary, k: int) -> float:
 	var fc: Dictionary = ent.get("fc", {})
 	if not ent.has("fc"):

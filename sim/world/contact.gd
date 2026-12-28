@@ -181,11 +181,19 @@ static func dataHash() -> String:
 		FighterData._canon(h, WorldTrench.data())   # the trench by force, on: a replay must know
 	if WorldCraters.on():
 		h.text("biomes.craters")
-		FighterData._canon(h, WorldCraters.parsed())   # a slam's crater by material, on: a replay must know
+		var cr: Dictionary = WorldCraters.parsed()
+		if cr.has("globe"):   # the held floor's two numbers are added below, on: off they move no replay's header
+			cr = cr.duplicate(true)
+			(cr.globe as Dictionary).erase("flattenHeld")
+			(cr.globe as Dictionary).erase("flattenSpare")
+		FighterData._canon(h, cr)   # a slam's crater by material, on: a replay must know
 	if WorldCraters.globeHeapRecords():
 		h.text("craters.globe.heapRecords")   # heaps as records: as cutOnly below
 	if WorldCraters.globeCutOnly():
 		h.text("craters.globe.cutOnly")   # craters that only cut (read whether or not the module is on): a replay made with it can't play without it
+	if WorldCraters.globeFlattenHeld():
+		h.text("craters.globe.flattenHeld")   # the level floor held to the repose slope: a replay made with it can't play without it
+		FighterData._canon(h, {"spare": WorldCraters.globeFlattenSpare()})
 	return h.hex()
 
 
