@@ -1,0 +1,10 @@
+diff --git a/tools/zz-rows-off.js b/tools/zz-rows-off.js
+new file mode 100644
+index 000000000..cf17779a8
+--- /dev/null
++++ b/tools/zz-rows-off.js
+@@ -0,0 +1,4 @@
++// node .probe/rows-off.js id,id : puts rows of tools/trial-switches.json back to "from"
++const fs=require('fs');const doc=JSON.parse(fs.readFileSync('tools/trial-switches.json'));const L=doc.rows;
++for(const id of process.argv[2].split(',')){const r=L.find(x=>x.id===id);if(!r)throw new Error('no row '+id);
++ for(const e of [r,...(r.more||[])]){const j=JSON.parse(fs.readFileSync(e.file));let o=j;for(const k of e.path.slice(0,-1))o=o[k];const was=o[e.path.at(-1)];o[e.path.at(-1)]=e.from;fs.writeFileSync(e.file,JSON.stringify(j,null,2)+'\n');console.log(id,e.file,e.path.join('.'),was,'->',e.from);}}
