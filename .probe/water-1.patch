@@ -1,0 +1,439 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 56daffae34b5930a05153b56828a1e5e4bcc13ad..899b07caa23a5ecc227b8d11ea354c2022776243 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -969,6 +969,15 @@ jobs:
+           grep -qE '^FAIL .*frames took a crater' "$out"
+       - name: Foreground line (the sight line over the marks kept by column is the store's own ground, asks few columns a read, makes no read while nothing changes, and holds through a rollback and a turn; about a minute)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/fore_line_check.gd'
++      - name: "By a lake the ground in front of the fighters is held to the water's top, not to the bed: the water there is drawn at its own height (line_water_check)"
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/line_water_check.gd'
++      - name: "... negative control (the line on the bed, as before: must fail)"
++        run: |
++          out="${RUNNER_TEMP}/line-water.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/line_water_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *LINE WATER: [1-9][0-9]* check\(s\) failed' "$out"
+       # Rendering's brawl budget (docs/rendering/pending/brawl-budget): a tile baked again after a mark is the whole bake, bit for bit; the second view's shadow read is the first view's own. Run on main's data; the last measured 18 of this job's 30.
+       - name: Rebake reach (every tile near a mark baked whole again and compared bit for bit, ten kinds of mark, a rollback, marks landing in a bake; about 100 s)
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd'
+diff --git a/data/render/sight-line.json b/data/render/sight-line.json
+index 00b0ac58230722ff1881051fbf0c326e622890d5..14178856a28d36a722f65e4318e0fb7aaad07468 100644
+--- a/data/render/sight-line.json
++++ b/data/render/sight-line.json
+@@ -1,5 +1,6 @@
+ {
+   "schema": "render.sight-line/1",
+-  "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline.",
+-  "swingLine": false
++  "_about": "Rendering's switches for the foreground rule's sight line (render/core/tile_ground.gd; docs/rendering/crater-quiver.md). swingLine (swing-line, docs/rendering/pending/swing-line): through a swing (S.swing.active) the line is read every frame, at F2's spacing and count, about the camera, starting where F2's points were; off, it is read every TILE_PROFILE_FRAMES frames about the camera while the heading turns every frame, and the ground in front of the fighters sinks and snaps back by up to 54 px every 4 frames (crater_still in Orb's state, 2026-12-18). A trial row (tools/trial-switches.json swing_line) turns it on in Orb's copy. Page words: swingline, noswingline. endsOnWater (docs/rendering/pending/line-water): over a lake or a river the line ends on the water's top, as it does over the sea; off, it ends on the bed, and the water and the near bank in front of the fighters are drawn lower than they are, by up to the lake's depth. Page words: linewater, nolinewater.",
++  "swingLine": false,
++  "endsOnWater": false
+ }
+diff --git a/render/core/main.gd b/render/core/main.gd
+index a97f902b7d9e11683f712cd68e7631f8969c6e36..e49821d9808f6528d2be4b1fb90b5df1c1f4e1cd 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -324,6 +324,7 @@ func _ready() -> void:
+ 	RenderTileField.mask2d = (RenderTileField.places_data().get("mask2d", false) == true or args.has("placemask")) and not args.has("noplacemask")   # the place mask on two axes (data/render/places.json)
+ 	RenderGroundScars.on = (RenderGroundScars.data().get("enabled", false) == true or args.has("gscars")) and not args.has("nogscars")   # ground scars, ground B step 3 (data/render/ground-scars.json)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
++	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+ 	RenderTileGround.turn_snap = RenderLook.LINE_TURN_SNAP and not args.has("noturnsnap")   # ... its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP)
+ 	RenderGroundCracks.on = (RenderLook.GROUND_CRACKS or RenderGroundCracks.data().get("enabled", false) == true or args.has("gcracks")) and not args.has("nogcracks")   # ground B, G1 (it reads G0's table; data/render/ground-cracks.json enabled: the ground_cracks trial row)
+ 	if host != null:
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index e65c89e1c7d582cd2cf7e3fefeb5c70816e6e408..38463e1f6caa7cef0c790581f6f7d270f748a0d5 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -2515,6 +2515,22 @@ func dug_there() -> float:
+ 	return -(g[q + TEX + 1] + (1.0 - _at_a) * (g[q + TEX] - g[q + TEX + 1]) + (1.0 - _at_b) * (g[q + 1] - g[q + TEX + 1]))
+ 
+ 
++## The water's top at the place height_at read last: a lake's, a river's or a filled hole's level at the corners of its cell, the highest of them; -1.0e9 where none is wet. (The sea's is 0, which its
++## reader has already.) All four corners, not the nearest one: at a shore the nearest may be dry while the ground there is under the level. A tile too coarse for height_at to remember is asked by water_top.
++func top_there(d: Vector3) -> float:
++	if _at_lay < 0:
++		return water_top(d)
++	var ws: PackedFloat32Array = _wets[_at_lay]
++	if ws.is_empty():
++		return -1.0e9
++	var hs: PackedFloat32Array = _hs[_at_lay]
++	var top: float = -1.0e9
++	for q in [_at_q, _at_q + 1, _at_q + TEX, _at_q + TEX + 1]:
++		if ws[q] > 0.0:
++			top = maxf(top, hs[q] + ws[q])
++	return top
++
++
+ ## The body offset's table, for the columns round x: drawn ground less the sim's base. A function of place alone, so what
+ ## stands there takes the same lift whoever stands there. A few columns a frame; it uploads only if one moved.
+ func keep_off(x: float, budget: int) -> void:
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 1e501dde184fb9f6d4537e33261748dc5f91f592..131d8fd6c66302ed39cdb55a4dec92001b5e8804 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -54,6 +54,7 @@ static var crack_planet: bool = RenderLook.CRACK_PLANET   # F5: the paving crack
+ static var planet_line: bool = RenderLook.PLANET_LINE   # F2: the sight line's points fixed to the planet (RenderLook.PLANET_LINE). --planetline
+ static var _sight: Dictionary = {}
+ static var swing_line: bool = false   # swing-line: through a swing the sight line is read every frame (data/render/sight-line.json swingLine; --swingline)
++static var line_water: bool = false   # the sight line ends on the water's top, not on a lake's bed (data/render/sight-line.json endsOnWater; --linewater; docs/rendering/pending/line-water)
+ static var turn_share: float = RenderLook.LINE_TURN_SHARE   # ... and its points' share of the way to the ground they're over (RenderLook.LINE_TURN_SHARE; 1: at once, crater_still_check --as-before)
+ static var turn_snap: bool = false    # ... and its turning line on a grid along the strip (RenderLook.LINE_TURN_SNAP; --noturnsnap, ?noturnsnap=1 on a local page: off)
+ static var ground_marks: bool = RenderLook.GROUND_MARKS   # ground B, G0: the marks' table and the place chart (RenderLook.GROUND_MARKS). --gmarks
+@@ -123,6 +124,7 @@ var _prof := PackedFloat32Array()
+ var _street_x: float = NAN              # streets-laid: the laid line's place the nearest districts were picked about, the state they were picked from,
+ var _street_s: SimState = null
+ var _laid: Dictionary = {}              # ... and World's read of the laid line for that state (WorldLanes.laid: {} off a field world, painted as before)
++var _prof_top := PackedFloat32Array()    # line_water: the water's top at each of the profile's points
+ var _prof_dug := PackedFloat32Array()    # how deep a groove is at each of the profile's points
+ var _dug: bool = false                   # ... and whether any is
+ var _prof_rows := PackedFloat32Array()   # the profile and four rows of its lowest within 1, 2, 4 and 8 points either side (tile_fore's window); with F2 a fifth, 16
+@@ -1266,6 +1268,8 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 	_prof_rows.resize(n * (nr + 1))   # the last row: how deep a groove is there (tile_fore)
+ 	_prof_dug.resize(n)
+ 	_prof_dug.fill(0.0)
++	if line_water:
++		_prof_top.resize(n)
+ 	var dug: bool = field.field_world and field.grooves > 0
+ 	_dug = dug
+ 	_prof_seq = field.line.seq
+@@ -1285,6 +1289,8 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 		var h: float = field.height_at(pd)
+ 		if dug:
+ 			_prof_dug[k] = field.dug_there()
++		if line_water:
++			_prof_top[k] = field.top_there(pd)   # (last of the reads at this place: on a coarse tile it reads the height again)
+ 		_prof_at[k] = pd
+ 		# A dent on the line is the sim's, not the tile's: on a field world it's in the store, and a read of the sim's ground here would cost a cold column every time a swing moves the frame.
+ 		# The tile already carries every mark but the bowls, the grooves too: only the bowls are added (WorldStore.bowlsAt).
+@@ -1307,6 +1313,13 @@ func _profile(S: SimState, cam_x: float, width: float, lu: float = NAN) -> void:
+ 		var got: PackedFloat64Array = WorldStore.bowlsAtBatch(S, bat_at)
+ 		for i in range(bat_k.size()):
+ 			_prof[bat_k[i]] = bat_h[i] + minf(got[i], 0.0)
++	if line_water:
++		# On a lake the line runs over its water, as over the sea's: a body stands on that, or wades in it, and never on a deep bed. Ended on the bed, it pulled the water and the near bank in front of
++		# the fighters down by up to the lake's depth. A trench on the bed opens nothing: the water lies level over it.
++		for k in range(n):
++			if _prof_top[k] > _prof[k]:
++				_prof[k] = _prof_top[k]
++				_prof_dug[k] = 0.0
+ 	if _turn:
+ 		_soften(S, n)
+ 	line_rows(_prof, n, nr, _prof_rows)
+diff --git a/render/tools/fore_line_check.gd b/render/tools/fore_line_check.gd
+index f108f8fb48b6a7de9609b648b5ba2f1812aaa483..57ad21707b5f467c44f8db77dcae9fac7822ac68 100644
+--- a/render/tools/fore_line_check.gd
++++ b/render/tools/fore_line_check.gd
+@@ -66,6 +66,9 @@ func _errors(tg: RenderTileGround, S: SimState) -> PackedFloat64Array:
+ 		var d: Vector3 = tg._prof_at[k]
+ 		var h: float = tg.field.height_at(d)
+ 		var ex: float = 0.0 if h < 0.0 else h + minf(WorldStore.bowlsAt(S, d.x, d.y, d.z), 0.0)
++		if RenderTileGround.line_water:   # (over a lake the line is its water's top: line_water_check)
++			tg.field.height_at(d)
++			ex = maxf(ex, tg.field.top_there(d))
+ 		out.append(absf(ex - float(tg._prof[k])))
+ 	return out
+ 
+@@ -259,7 +262,7 @@ func _true(S: SimState, tg: RenderTileGround) -> void:
+ 		var d: Vector3 = tg._prof_at[k]
+ 		var q: int = at0.find(d)
+ 		var h: float = tg.field.height_at(d)
+-		if q < 0 or h < 0.0 or absf(WorldStore.trenchAt(S, d.x, d.y, d.z)) < GROOVE * 0.75:
++		if q < 0 or h < 0.0 or absf(WorldStore.trenchAt(S, d.x, d.y, d.z)) < GROOVE * 0.75 or (RenderTileGround.line_water and tg.field.water_top(d) > h):
+ 			continue
+ 		var went: float = _own(S, tg, d) - float(own0[q])
+ 		n += 1
+diff --git a/render/tools/line_water_check.gd b/render/tools/line_water_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..5cc90bbfc48f898d5106a31ebbcd1f082d5d0a20
+--- /dev/null
++++ b/render/tools/line_water_check.gd
+@@ -0,0 +1,222 @@
++extends SceneTree
++## By a lake the sight line the ground in front of the fighters is held to ends on the water's top, not on the lake's bed (RenderTileGround.line_water; docs/rendering/pending/line-water). Two fighters are
++## stood on lakes of the planets below, and what the pane last gave its materials is read back, headless. For each lake:
++##   1. found: a lake DEEP deep or more, WIDE columns of water either side, over the sea, with the camera on it;
++##   2. line: well inside the lake the line lies no lower than the water, by the MATCH'S own water (WorldWater.surfaceAt), not the tiles';
++##   3. in front: no water, and no bank that stands at the water's level or over it, is drawn under that level in front of the fighters (tile_fore's twin, fore_at);
++##   4. only there: where no water stands the line is what it was, to the last digit, and nowhere is it lower;
++##   5. turning: with the line at another heading, as while the ring turns, row 2 holds by the tiles' water;
++##   6. as it was: with the switch off rows 2 and 3 are out by SEEN or more, or this check looks at nothing.
++##   godot --headless --path . --script res://render/tools/line_water_check.gd [-- --as-before]
++## --as-before: the line stays on the bed: rows 2, 3 and 5 must fail. The last line is "LINE WATER: N check(s) failed".
++
++const PLANETS: Array = [7, 47, 21, 3, 11, 4]
++const LAKES: int = 2              # how many lakes, each on a planet of its own
++const DEEP: float = 60.0          # units: a body is 75 tall
++const WIDE: int = 10              # columns of water either side of the middle (32 units each)
++const OVER_SEA: float = 20.0
++const LINE_TOL: float = 6.0       # units: a lake's depth is kept in steps of 4 on the card, and its level is the same all over
++const SEEN: float = 30.0          # units: what the fault must come to with the switch off
++const LEAST: int = 6              # places a row must have had to read
++
++var main: Node
++var fails: int = 0
++var as_before: bool = false
++
++
++func _initialize() -> void:
++	as_before = OS.get_cmdline_user_args().has("--as-before")
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _setup(planet: int) -> Dictionary:
++	return {"horde": false, "planet": planet, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"}
++
++
++## The middle of the match's deepest wide lake on the fighters' line, -1 for none.
++func _lake(S: SimState) -> float:
++	var n: int = SimConst.NC
++	var wet := PackedFloat32Array()
++	for i in range(n):
++		var x: float = (float(i) + 0.5) * SimConst.COL
++		var d: float = WorldWater.depthOf(S, i)
++		wet.append(d if d >= WorldWater.MIN_DEPTH and WorldWater.surfaceAt(S, x) > OVER_SEA else 0.0)
++	var best: float = DEEP
++	var at: float = -1.0
++	for i in range(n):
++		if wet[i] < best:
++			continue
++		var all_wet: bool = true
++		for k in range(-WIDE, WIDE + 1):
++			all_wet = all_wet and wet[posmod(i + k, n)] > 0.0
++		if all_wet:
++			best = wet[i]
++			at = (float(i) + 0.5) * SimConst.COL
++	return at
++
++
++## The ground's frame again with the camera where it is and no tick (fore_line_check).
++func _again(tg: RenderTileGround, n: int) -> void:
++	main.host._marks0 = int(main.host.S.storeN)
++	for k in range(n):
++		tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
++
++
++func _settle(tg: RenderTileGround) -> bool:
++	var quiet: int = 0
++	for k in range(6000):
++		var v: int = tg.field.version
++		_again(tg, 1)
++		quiet = quiet + 1 if tg.field.version == v and tg.field._rebake.is_empty() else 0
++		if quiet >= 240:
++			return true
++	return false
++
++
++## The line read again where the camera stands, with the switch on or off.
++func _reread(tg: RenderTileGround, on: bool) -> void:
++	RenderTileGround.line_water = on
++	tg._prof_x += 64.0
++	tg._prof_o = NAN
++	_again(tg, 1)
++
++
++## How far the line lies under the match's own water, where that stands two columns either side: [places, the worst].
++func _under_water(S: SimState, tg: RenderTileGround) -> Array:
++	var n: int = 0
++	var worst: float = 0.0
++	for k in range(tg._prof.size()):
++		var d: Vector3 = tg._prof_at[k]
++		var x: float = SimWrap.wrap(main.pane.view_cam_x + atan2(d.dot(tg._hd), d.dot(tg._pv)) * tg.field.R)
++		var top: float = WorldWater.surfaceAt(S, x)
++		if top <= OVER_SEA:
++			continue
++		var inside: bool = true
++		for q in range(-2, 3):
++			inside = inside and WorldWater.depthOf(S, posmod(int(floor(x / SimConst.COL)) + q, SimConst.NC)) >= WorldWater.MIN_DEPTH
++		if inside:
++			n += 1
++			worst = maxf(worst, top - float(tg._prof[k]))
++	return [n, worst]
++
++
++## The planet direction at a place in the pane's chart: tile_chart's, the other way.
++func _dir(tg: RenderTileGround, p: Vector2) -> Vector3:
++	var r: float = p.length()
++	if r < 1.0e-3:
++		return tg._pv
++	return (tg._pv * cos(r / tg._reff) + (tg._hd * p.x + tg._sd * p.y) / r * sin(r / tg._reff)).normalized()
++
++
++## In front of the fighters, over the lake's middle: how far what stands at the lake's level or over it is drawn under that level: [places, the worst].
++func _in_front(tg: RenderTileGround, level: float) -> Array:
++	var n: int = 0
++	var worst: float = 0.0
++	for z in range(40, 401, 40):   # (further out the line is read past the lake's own ends)
++		for x in range(-80, 81, 40):
++			var p := Vector2(float(x), float(z))
++			var d: Vector3 = _dir(tg, p)
++			var y: float = maxf(tg.field.height_at(d), tg.field.water_top(d))   # the water's top, or the bank's
++			if y < level - LINE_TOL:
++				continue
++			n += 1
++			worst = maxf(worst, level - tg.fore_at(y, p))
++	return [n, worst]
++
++
++func _one(planet: int) -> bool:
++	main.start_match(1, {"p1": false, "p2": false}, _setup(planet))
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	var S: SimState = main.host.S
++	var x: float = _lake(S)
++	if S.frame == null or x < 0.0:
++		return false
++	var level: float = WorldWater.surfaceAt(S, x)
++	for k in range(900):   # the two on the water, and the camera with them
++		for i in range(2):
++			var f = S.fighters[i]
++			f.x = SimWrap.wrap(x + (90.0 if i == 1 else -90.0))
++			f.y = level
++			f.vx = 0.0
++			f.vy = 0.0
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++		if k >= 90 and absf(SimWrap.sdx(x, main.pane.view_cam_x)) < 60.0:
++			break
++	var tg: RenderTileGround = main.pane._tiles
++	var still: bool = _settle(tg)
++	var lens = tg.mat.get_shader_parameter("fore_cam")
++	_ok(still and absf(SimWrap.sdx(x, main.pane.view_cam_x)) < 60.0 and lens != null and lens.y > level, "found: planet %d, a lake %.0f deep at x %.0f, its water at %.0f; the camera %.0f units off, the lens at %.0f" % [planet, WorldWater.depthAt(S, x), x, level, absf(SimWrap.sdx(x, main.pane.view_cam_x)), lens.y if lens != null else NAN])
++	_reread(tg, false)
++	var was: PackedFloat32Array = tg._prof.duplicate()
++	var line0: Array = _under_water(S, tg)
++	var front0: Array = _in_front(tg, level)
++	_reread(tg, not as_before)
++	var line1: Array = _under_water(S, tg)
++	var front1: Array = _in_front(tg, level)
++	_ok(line1[0] >= LEAST and line1[1] <= LINE_TOL, "line: at %d of its points in the lake it lies at most %.1f units under the match's own water (%.0f allowed; %.1f as it was)" % [line1[0], line1[1], LINE_TOL, line0[1]])
++	_ok(front1[0] >= LEAST and front1[1] <= LINE_TOL, "in front: at %d places the water, and the bank at its level or over it, are drawn at most %.1f units under that level (%.0f allowed; %.1f as it was)" % [front1[0], front1[1], LINE_TOL, front0[1]])
++	var dry: int = 0
++	var moved: int = 0
++	var lower: int = 0
++	for k in range(tg._prof.size()):
++		var d: Vector3 = tg._prof_at[k]
++		tg.field.height_at(d)
++		if tg.field.top_there(d) <= -1.0e8:
++			dry += 1
++			moved += 1 if tg._prof[k] != was[k] else 0
++		lower += 1 if tg._prof[k] < was[k] else 0
++	_ok(was.size() == tg._prof.size() and moved == 0 and lower == 0, "only there: of %d points with no water by them %d moved, and %d of all %d are lower than they were" % [dry, moved, lower, was.size()])
++	# the ring turned about the lake's middle
++	var fr = S.frame
++	var a: float = SimWrap.sdx(float(fr.x0), x) / tg.field.R
++	var p0 := Vector3(fr.px, fr.py, fr.pz)
++	var t0 := Vector3(fr.tx, fr.ty, fr.tz)
++	var mid: Vector3 = (p0 * cos(a) + t0 * sin(a)).normalized()
++	var way: Vector3 = (t0 * cos(a) - p0 * sin(a)).normalized()
++	way = (way * cos(0.3) + mid.cross(way) * sin(0.3)).normalized()
++	var hd: Vector3 = tg._hd
++	RenderTileGround.shown = PackedFloat64Array([mid.x, mid.y, mid.z, way.x, way.y, way.z, x])
++	_settle(tg)
++	_reread(tg, not as_before)
++	var n: int = 0
++	var worst: float = 0.0
++	for k in range(tg._prof.size()):
++		var top: float = tg.field.water_top(tg._prof_at[k])
++		if top > OVER_SEA:
++			n += 1
++			worst = maxf(worst, top - float(tg._prof[k]))
++	_ok(tg._hd.dot(hd) < 0.999 and n >= LEAST and worst <= LINE_TOL, "turning: at another heading over the lake it lies at most %.1f units under the water at %d of its points (%.0f allowed)" % [worst, n, LINE_TOL])
++	RenderTileGround.shown = PackedFloat64Array()
++	_ok(line0[1] >= SEEN and front0[1] >= SEEN, "as it was: with the switch off the line lay %.1f units under the water, and what's in front was drawn %.1f under it (%.0f wanted)" % [line0[1], front0[1], SEEN])
++	return true
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true   # the fill on its work clock: the same tiles whatever else the machine is doing
++	main.started = true
++	var got: int = 0
++	for pl in PLANETS:
++		if _one(int(pl)):
++			got += 1
++		else:
++			print("     planet %d: no lake that deep and wide on the line" % int(pl))
++		if got >= LAKES:
++			break
++	_ok(got >= LAKES, "%d lakes stood on (%d wanted)" % [got, LAKES])
++	print("LINE WATER: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 7c396e6187684bb6c350e840ba7dfb36c1af1793..ef161f099349659597a9e41816312544990d7001 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -319467,6 +319467,22 @@
+         "pointer": "/swingLine"
+       }
+     },
++    {
++      "id": "render-sight-line-endsonwater-type",
++      "schema": "render-sight-line.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/endsOnWater": 1
++          },
++          "file": "data/render/sight-line.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/endsOnWater"
++      }
++    },
+     {
+       "id": "render-streets-laid-required",
+       "schema": "render-streets.schema.json",
+diff --git a/tools/schemas/render-sight-line.schema.json b/tools/schemas/render-sight-line.schema.json
+index 474e87c8a3be912cadc5361d412c03965aaaa28e..a8ac5585f5345de6d6508ff8aefec6dac10071ec 100644
+--- a/tools/schemas/render-sight-line.schema.json
++++ b/tools/schemas/render-sight-line.schema.json
+@@ -6,9 +6,10 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "swingLine"],
++  "required": ["schema", "swingLine", "endsOnWater"],
+   "properties": {
+     "schema": { "const": "render.sight-line/1" },
+-    "swingLine": { "type": "boolean" }
++    "swingLine": { "type": "boolean" },
++    "endsOnWater": { "type": "boolean" }
+   }
+ }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 5f658046f56b6dd55aba1152ed0457927cf95113..862b4fe8edc7a1d535fb4258b504d8a306063b34 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -262,6 +262,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "line_water",
++      "what": "By a lake, the water and the bank in front of the fighters are drawn as high as they are. Before, they were pulled down toward the lake's bed.",
++      "owner": "Rendering (docs/rendering/pending/line-water)",
++      "file": "data/render/sight-line.json",
++      "path": ["endsOnWater"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "ground_depth",
+       "what": "The ground stops looking flat and grey: each kind of land has a pattern of a fixed real size (patches, stones, joints) that shrinks and squashes with distance, and slopes take a lit or a shaded tone, so you can tell the ground's angle and how far away it is.",
