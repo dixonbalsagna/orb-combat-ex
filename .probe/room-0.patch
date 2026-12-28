@@ -1,0 +1,56 @@
+diff --git a/render/camera/tests/finish_room_check.gd b/render/camera/tests/finish_room_check.gd
+index d83fda6..4b358bf 100644
+--- a/render/camera/tests/finish_room_check.gd
++++ b/render/camera/tests/finish_room_check.gd
+@@ -2,7 +2,7 @@ extends SceneTree
+ ## finish-room (docs/camera/pending/finish-room): an enemy finished upward is seen rising. For a player on their own screen with whole-body on, the picture
+ ## makes room above at the blow and gives it back.
+ ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/finish_room_check.gd -- [--old]
+-## --old asks the same with the switch off: the first two rows must fail. The aimed finisher is on here whatever the data say; it needs the juggle and the
++## --old asks the same with the switch off: the two rows "the room opens" and "longer than without the room" must fail. The aimed finisher is on here whatever the data say; it needs the juggle and the
+ ## camera of Orb's state. Places are where the shaders draw a body (DrawnPlace).
+ const PC = preload("res://render/camera/tests/pile_calm_check.gd")
+ const VW := 1280.0
+@@ -13,6 +13,8 @@ const HALF := 30          # ticks: half a second
+ const SHORT_MOST := 40.0  # the most launches seen rising for less than that, in a hundred (28 with the room, 66 without; the hard ones go fast)
+ const LOW_MOST := 15.0    # near the ground, the most of the time in the bottom third (whole_body_check's line; 6.6 on 2026-12-25: watch it climb) ...
+ const ROOM_LOW := 1.0     # ... and how much of it the room itself may add
++const OPENS := 100        # it opens at least this often over the six fights (176 on 2026-12-28; 0 with the switch off)
++const LONGER := 1.02      # the enemies sent up are seen rising this many times as long, all of them together, as in the same flights without the room
+ const JOLT := 0.094       # the most the picture's pace may change in a tick, widths (the EP's line for a throw)
+ const SAME := 0.01        # px: rounding, no more
+ const TILT_PX := 0.5      # px: how far the horizon's tilt, which still settles after the room has shut, may stand the player's chest from where it would be
+@@ -45,7 +47,7 @@ func _init() -> void:
+ 	var on: bool = not OS.get_cmdline_user_args().has("--old")
+ 	DirInterrupt.data().target.enabled = true
+ 	DirFinish.force = 1
+-	var n := {"rise": [], "near": 0, "low": 0, "low0": 0, "ticks": 0, "cut": 0, "jolt": 0.0, "opens": 0, "early": 0, "open": 0, "most": 0, "shut": 0, "moved": 0, "off": 0.0, "drawn": 0.0}
++	var n := {"rise": [], "near": 0, "low": 0, "low0": 0, "ticks": 0, "cut": 0, "jolt": 0.0, "opens": 0, "early": 0, "open": 0, "most": 0, "shut": 0, "moved": 0, "off": 0.0, "drawn": 0.0, "seen": 0, "seen0": 0}
+ 	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
+ 		_one(sd, on, n)
+ 	n.rise.sort()
+@@ -56,11 +58,12 @@ func _init() -> void:
+ 	var typ: int = n.rise[m / 2] if m > 0 else 0
+ 	ok(m >= 100 and typ >= HALF, "an enemy finished upward is seen rising for %d ticks, typically (at least %d; %d launches)" % [typ, HALF, m])
+ 	ok(m >= 100 and 100.0 * few / m <= SHORT_MOST, "... and for less than %d ticks in %.0f launches of a hundred (at most %.0f)" % [HALF, 100.0 * few / maxf(m, 1), SHORT_MOST])
++	ok(n.seen0 >= 1000 and float(n.seen) >= LONGER * float(n.seen0), "... and together for %d ticks, against %d in the same flights without the room: %.3f times as long (at least %.2f)" % [n.seen, n.seen0, float(n.seen) / maxf(n.seen0, 1), LONGER])
+ 	ok(n.near >= 1500 and 100.0 * n.low / n.near <= LOW_MOST and 100.0 * (n.low - n.low0) / n.near <= ROOM_LOW, "near the ground the player is in the bottom third on %.1f%% of %d ticks (at most %.0f), of which the room adds %.1f (at most %.0f)" % [100.0 * n.low / maxf(n.near, 1), n.near, LOW_MOST, 100.0 * (n.low - n.low0) / maxf(n.near, 1), ROOM_LOW])
+ 	ok(n.ticks > 0 and n.cut == 0, "the player's head and feet are in the picture on every one of %d ticks (cut on %d)" % [n.ticks, n.cut])
+ 	ok(n.jolt <= JOLT, "the picture's pace changes by %.4f widths a tick at most (line %.3f)" % [n.jolt, JOLT])
+ 	var whole: int = int(ceil((CamParams.FR_HOLD + CamParams.FR_OUT) * 60.0)) + 2
+-	ok(not on or (n.opens > 20 and n.most <= whole and n.early == 0), "the room opens %d times, is shut again within %d ticks (at most %d), and never opens again before that (%d)" % [n.opens, n.most, whole, n.early])
++	ok(n.opens >= OPENS and n.most <= whole and n.early == 0, "the room opens %d times (at least %d), is shut again within %d ticks (at most %d), and never opens again before that (%d)" % [n.opens, OPENS, n.most, whole, n.early])
+ 	ok(n.drawn <= TILT_PX, "... and drawn, with the tilt and the wider view on it, the player stands at most %.3f px from where they would (at most %.1f)" % [n.drawn, TILT_PX])
+ 	ok(n.shut > 0 and n.moved == 0, "while it is shut the picture is the one without it, to a hundredth of a pixel (%d ticks, %d not; at most %.5f px off)" % [n.shut, n.moved, n.off])
+ 	_two(on)
+@@ -188,6 +191,10 @@ func _one(sd: int, on: bool, n: Dictionary) -> void:
+ 				fly.erase(k)
+ 				gone.erase(k)
+ 				continue
++			if not DirFinish.held(f) and f.vy > 0.0:   # (the same body on the same tick, in both pictures)
++				for two in [[fr, "seen"], [plain.current(), "seen0"]]:
++					var spot: Vector2 = DrawnPlace.at(two[0], 0, f.x, f.y, f.z, CamParams.CHEST)
++					n[two[1]] += int(spot.x >= 0.0 and spot.x <= VW and spot.y >= 0.0 and spot.y <= VH)
+ 			if DirFinish.held(f) or gone.has(k) or (f.vy <= 0.0 and not fly.has(k)):
+ 				continue
+ 			var at: Vector2 = DrawnPlace.at(fr, 0, f.x, f.y, f.z, CamParams.CHEST)
