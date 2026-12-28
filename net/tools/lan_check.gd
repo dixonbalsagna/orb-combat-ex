@@ -2184,6 +2184,7 @@ func _init() -> void:
 	_pileOnRows()
 	_farRows()
 	_holdSoonerRows()
+	_droppedRows()
 	print("LAN: %d check(s) failed" % fails)
 	quit(0 if fails == 0 else 1)
 
@@ -2611,3 +2612,24 @@ func _holdSoonerRows() -> void:
 		print("  hold sooner %s, %s: measured %.0f and %.0f ms, limit %d and %d, deepest %d and %d, ticks again %d, held at the limit %d" % [state, row[1], float(r.lans[0].net.hs.mine.get("highMs", -1.0)), float(r.lans[1].net.hs.mine.get("highMs", -1.0)), a.maxAhead, b.maxAhead, a.maxDepth, b.maxDepth, a.resimTicks, a.stalls])
 		_close(r)
 	NetLan.holdForce = -1
+
+## A dropped link leaves nothing behind (28 December). This check's own per-tick hook holds the link, as any hook that reads it would: whatever the link held of its session then kept both,
+## and the match's state, after the link was let go (about 12,000 objects and 50 MB a link).
+func _droppedRows() -> void:
+	for two in [false, true]:
+		var held: Dictionary = _droppedLink(two)
+		var kept: Array = held.keys().filter(func(what) -> bool: return (held[what] as WeakRef).get_ref() != null)
+		ok(kept.is_empty(), "%s: after its link is dropped, each PC's link, session and match state are gone (still alive: %s)" % ["2v2" if two else "1v1 with a Play again", str(kept)])
+
+
+## One link (a one-on-one: a K.O. and Play again, so two matches), dropped: weak references to what must not stay.
+func _droppedLink(two: bool) -> Dictionary:
+	var opts: Dictionary = {} if two else {"koAt": 100, "koOver": 2, "again": [400, 440]}
+	var r := _run("lan", true, true, 0, two, true, true, -1, true, [], true, two, -1, 0, opts)
+	var held: Dictionary = {}
+	for k in range(2):
+		held["link %d" % k] = weakref(r.lans[k])
+		held["session %d" % k] = weakref(r.lans[k].net.session)
+		held["state %d" % k] = weakref(r.lans[k].gameHost.S)
+	_close(r)
+	return held

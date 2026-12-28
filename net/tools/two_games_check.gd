@@ -46,8 +46,15 @@ var ctl: Dictionary = {"keep": true, "weak": false, "endAt": 1 << 30, "koAt": 1 
 
 
 class Cut extends NetLinkTransport:
+	var tag: String = ""      # the PC it was watched on, and where its closing is noted (_watch)
+	var closes: Array = []
+
 	func isOpen() -> bool:
 		return true
+
+	func close() -> void:
+		closes.append(tag)
+		super.close()
 
 
 class PC:
@@ -447,7 +454,50 @@ func _duel() -> void:
 		await frames(400)
 		agree("the match after " + String(c[0]), 4)
 	ok(sess(h).rollbacks > 0 and sess(j).rollbacks > 0, "the link made both PCs rewind (%d and %d)" % [sess(h).rollbacks, sess(j).rollbacks])
+	# Leave, then host and join again in the same run, as two players did on 27 December: nothing may still hold either PC's last link, session or connection, and each connection is closed.
+	var closes: Array = []
+	var was: Dictionary = _watch(closes)
+	for p in pc:
+		p.bot = null
+		p.hud.show_pause_menu(false)
+		p.hud.pause_menu_choose("menu")
+		changed()
+		await frames(120)
+	for p in pc:
+		if p.link.lan != null:
+			p.link.leave()
+	await frames(300)
+	say("      after leaving, alive: %s; connections closed: %s" % [str(_alive(was)), str(closes)])
+	for p in pc:
+		p.hooked = null   # this check's own hold on the last session it hooked (_drive): what it keeps says nothing about the game
+	ok(_alive(was).is_empty(), "after both leave, the game holds neither PC's last link, session or connection (alive: %s)" % str(_alive(was)))
+	ok(closes.has("host") and closes.has("joiner"), "and each PC closed its connection (closed: %s)" % str(closes))
+	await frames(600)   # ten seconds more, for anything that lets go late
+	ok(_alive(was).is_empty(), "ten seconds later (alive: %s)" % str(_alive(was)))
+	for p in pc:
+		p.hud.show_start_menu(false)
+	_newLink()
+	if not await connect_up("against each other, again", "duel"):
+		return
+	ok(_alive(was).is_empty(), "and once they have joined again (alive: %s)" % str(_alive(was)))
 	finished = true
+
+
+## Weak references to each PC's link, session and connection, by name. Its own function, so that no local of a case holds one of them.
+func _watch(closes: Array) -> Dictionary:
+	var was: Dictionary = {}
+	for p in pc:
+		var tr = p.link.lan.net.tr
+		tr.tag = p.name
+		tr.closes = closes
+		was["%s's link" % p.name] = weakref(p.link.lan)
+		was["%s's session" % p.name] = weakref(sess(p))
+		was["%s's connection" % p.name] = weakref(tr)
+	return was
+
+
+func _alive(was: Dictionary) -> Array:
+	return was.keys().filter(func(what) -> bool: return (was[what] as WeakRef).get_ref() != null)
 
 
 func _late() -> void:
