@@ -1097,6 +1097,7 @@ func _slideRow() -> void:
 		var st: Dictionary = c.sets[c.set]
 		var bad: Array = []
 		var rolls: int = 0
+		var long: Array = [0, 0]   # TP-1: of B's and the holds' finishes from under 3 bh up, those 7 bh or longer that stop in view, and all
 		var said: Array = []
 		for row in range(4):
 			for h in ([1.5, 2.5] if row == 0 else [0.0, 0.5, 0.95, 1.5, 2.0, 2.5, 3.0]):   # (a body lying down: X past the cap goes on as it does)
@@ -1107,44 +1108,64 @@ func _slideRow() -> void:
 					continue
 				rolls += 1 if r.roll > 0 or r.bounce > 0 else 0
 				said.append("%d from %s: %.1f + %.1f, %.2f s, %.2f deep" % [row, str(h), r.near, r.far, r.secs, r.deep])
+				if row > 0 and float(h) < 3.0:
+					long[1] += 1
+					long[0] += int(r.way == "across" and float(r.far) >= 7.0 and float(r.stood) <= 15.7 and r.roll == 0 and r.bounce == 0)
+				# TP-1b, the first touch: 4, 5.5, 7 and 8 bh at most from up to 1.5, 2, 2.5 and 3 bh up, and half a bh for the tick it's read on (they fly about that far in one). The film's set has no row
+				var most: float = [4.0, 5.5, 7.0, 8.0][clampi(ceili((float(h) - 1.5) * 2.0), 0, 3)] + 0.5 if set_ == "near" else 9.0
 				var want: float = float(st.bh[row])
 				if float(st.withinBh) > 0.0:
 					want = minf(want, float(st.withinBh) - (float(r.stood) - float(r.far)))
-				if r.way != "across" or absf(float(r.far) - want) > maxf(0.7, 0.08 * want) or r.roll > 0 or r.bounce > 0 or r.told[0] != 1.0 or r.told[1] < 8 or r.told[2] != float(st.bh[row]) or (float(r.near) > 4.4 and float(r.deg) > float(c.toDeg) + 1.5) or float(r.near) > 9.0 or (float(r.deg) < float(c.toDeg) - 1.5 and float(h) >= 1.0) or (float(st.withinBh) > 0.0 and float(r.stood) > float(st.withinBh) + 0.7):
+				if r.way != "across" or absf(float(r.far) - want) > maxf(0.7, 0.08 * want) or r.roll > 0 or r.bounce > 0 or r.told[0] != 1.0 or r.told[1] < 8 or r.told[2] != float(st.bh[row]) or (float(r.near) > 4.4 and float(r.deg) > float(c.toDeg) + 1.5) or float(r.near) > most or (float(r.deg) < float(c.toDeg) - 1.5 and float(h) >= 1.0) or (float(st.withinBh) > 0.0 and float(r.stood) > float(st.withinBh) + 0.7):
 					bad.append([row, h, r.way, snappedf(r.near, 0.1), snappedf(r.far, 0.1), "want", snappedf(want, 0.1), snappedf(r.stood, 0.1), r.roll, r.bounce, snappedf(r.deg, 1.0)])
 		print("      %s, the blow and the height, to the touch + the slide, the trench half way: %s" % [set_ if set_ != "" else "off", "; ".join(said)])
 		if set_ == "":
 			_ok(bad.size() >= 12 and rolls > 0, "negative control: with it off %d of 23 miss, %d roll or bounce" % [bad.size(), rolls])
 		else:
-			_ok(bad.is_empty(), "%s: 23 finishes toward, 7 heights: down within 4 bh of where they were hit, or on the steepest line there is (%.0f degrees), slid flat to their length, no roll, and the cue says the side, the length and 8 ticks or more at the blow: %d wrong %s" % [set_, -float(c.toDeg), bad.size(), str(bad.slice(0, 5))])
+			_ok(bad.is_empty(), "%s: 23 finishes toward, 7 heights: first down where the page says (TP-1b) and on a line planned %.0f degrees down at most, slid flat to their length, no roll, and the cue says the side, the length and 8 ticks or more at the blow: %d wrong %s" % [set_, -float(c.toDeg), bad.size(), str(bad.slice(0, 5))])
+			if set_ == "near":
+				_ok(long[0] * 10 >= long[1] * 8, "TP-1: %d of %d finishes with B or a hold, from under 3 bh up, slide 7 bh or more and stop within 15 of you" % long)
 	var differ: Array = got.keys().filter(func(k): return k.begins_with("film ") and not k.begins_with("film 3") and (k.ends_with(" 0.0") or k.ends_with(" 0.5")) and got[k] != got[k.replace("film ", "near ")])
 	_ok(differ.is_empty(), "film's other blows are near's to the bit at an enemy lying or half a body height up, where near's limit from the striker cuts nothing %s" % str(differ))
 	# up and down slopes, both ways, at places round the planet: the length holds where nothing stops the slide
 	c.enabled = true
 	c.set = "near"
 	var n: int = 0
+	var flew: int = 0
 	var miss: Array = []
 	var said: Array = []
 	var noHouse := func(S: SimState) -> void:
 		DirHorde._ts(S.fighters[0], DirHorde.T_ROOF, S.tick + 1)   # (no building this once: the finish is across, whatever stands further on)
 	S0 = _scene(0.0, 3.0)   # (the planet as the scenes have it: a finish may have turned it since)
 	var places: Array = []
+	var gone: Dictionary = {"water": 0, "a hill that stops a slide": 0, "falls away": 0, "a building": 0}
 	for q in range(60):
 		var x: float = SimWrap.wrap(soil + float(q + 1) * 1310.0)
 		var face: float = 1.0 if q % 2 == 0 else -1.0
-		var ok_: bool = places.size() < 14
-		for k in range(-2, 40):   # dry, and nowhere steeper than 25 degrees on the way
-			var xa: float = SimWrap.wrap(x + face * float(k) * 0.5 * BH)
-			ok_ = ok_ and not WorldTerrain.seaAt(S0, xa) and absf(WorldContact._gslope(S0, xa)) < 0.47 and WorldWater.surfaceAt(S0, xa) < WorldTerrain.groundY(S0, xa)
+		var why: String = ""
+		for k in range(-8, 80):   # every quarter of a bh, from 2 bh behind to 20 ahead
+			var xa: float = SimWrap.wrap(x + face * float(k) * 0.25 * BH)
+			var g0: float = WorldTerrain.groundY(S0, xa)
+			var rise: float = (WorldTerrain.groundY(S0, SimWrap.wrap(xa + face * SimConst.COL)) - g0) / SimConst.COL
+			if WorldTerrain.seaAt(S0, xa) or WorldWater.surfaceAt(S0, xa) >= g0:
+				why = "water"
+			elif rise > WorldContact.K_WALL and why == "":
+				why = "a hill that stops a slide"   # World's own rule (contact's leave.wall): a body sliding into ground this steep stops there
+			elif rise < -0.466 and why == "":
+				why = "falls away"   # steeper down than the steepest line there is, 25 degrees: they may fly over it
 		for b in S0.buildings:   # and no building on it, or close beside it
 			var d: float = SimWrap.sdx(x, b.x) * face
-			ok_ = ok_ and not (b.alive and d > -2.0 * BH - b.w and d < 20.0 * BH + b.w and absf(b.z) < 0.5 * b.d + 2.0 * BH)
-		if ok_:
+			if b.alive and d > -2.0 * BH - b.w and d < 20.0 * BH + b.w and absf(b.z) < 0.5 * b.d + 2.0 * BH:
+				why = "a building"
+		if why != "":
+			gone[why] += 1
+		elif places.size() < 14:
 			places.append([q, x, face])
 	for at in places:
 		var q: int = at[0]
 		var r: Dictionary = _slid(float(at[1]), 1.5, 1 + q % 3, float(at[2]), 2.0, noHouse)
 		if not r.has("touch") or r.lips > 0:
+			flew += 1
 			continue   # (over a crest it flies a little: the length isn't the rule's there)
 		n += 1
 		var want: float = minf(float(c.sets.near.bh[1 + q % 3]), float(c.sets.near.withinBh) - (float(r.stood) - float(r.far)))
@@ -1152,6 +1173,7 @@ func _slideRow() -> void:
 		if r.way != "across" or absf(float(r.far) - want) > maxf(1.0, 0.15 * want):
 			miss.append([q, r.way, snappedf(r.far, 0.1), snappedf(want, 0.1)])
 	print("      up and down slopes, the place, to the touch + the slide, of the length meant: %s" % "; ".join(said))
+	print("      left out by a rule, of 60 places: %s; %d more flew over a crest" % [str(gone), flew])
 	_ok(n >= 5 and miss.size() * 10 <= n, "on ground that rises and falls, %d places both ways: the length within 15 in 100, %d not %s" % [n, miss.size(), str(miss.slice(0, 4))])
 	# a crater in the way
 	var hole := func(S: SimState) -> void:
@@ -1494,6 +1516,8 @@ func _breakRow() -> void:
 			S.horde.felled = sd
 			S.dirS.lastLaunch = "SMASH ACROSS"   # (the planner's repeat penalty, so it looks further than its favourite)
 			S.dirS.lastLaunch2 = "SMASH ACROSS"
+			for b in S.buildings:
+				b.alive = false   # (none for the planner to aim at, on any planet: it looks 11,900 units round for one, and there may be no spot that clear. The next scene has them back)
 			DirHorde._break(S, A, M, 3, 0, 3)
 			for e in _drain(S):
 				if e.type == "launch_plan":
@@ -1696,6 +1720,12 @@ func _house() -> void:
 	for big in [false, true]:   # a front-row house where it stands, then a taller building stood on the line
 		var at: float = -1.0
 		var bi: int = _alongside(S0, big)
+		var tried: int = 1
+		while big and bi >= 0 and tried <= 80 and not _aimable(S0, bi):
+			bi = _alongside(S0, big, bi + 1)
+			tried += 1
+		if big:
+			print("      the taller building is number %d, the %d. tried" % [bi, tried])
 		if bi >= 0:
 			at = SimWrap.wrap(WorldBrunt.nearEdge(S0.buildings[bi], 1.0, 0.0) - 1.8 * BH)
 		else:
@@ -1728,8 +1758,8 @@ func _house() -> void:
 
 
 ## The first building of its kind (a house whose front is within 3 bh behind the line, or a taller one anywhere) with 2.8 bh of clear, level ground before it.
-func _alongside(S0: SimState, big: bool) -> int:
-	for bi in range(S0.buildings.size()):
+func _alongside(S0: SimState, big: bool, from: int = 0) -> int:
+	for bi in range(from, S0.buildings.size()):
 		var b = S0.buildings[bi]
 		var back: float = -b.z - SimBox.halfZ(b)
 		if not b.alive or (WorldBrunt.sizeClass(b) != 0) != big or WorldSettle.noTarget(b.landmark):
@@ -1744,6 +1774,22 @@ func _alongside(S0: SimState, big: bool) -> int:
 			continue
 		return bi
 	return -1
+
+
+## Can a finish toward be aimed at this building, stood on the line, from 1.8 bh before it: at level 3 on a body lying down, and at level 2 on one 2 bh up? One along the ground
+## needn't get as far as the wall, so it's the aimed ones that meet it.
+func _aimable(S0: SimState, bi: int) -> bool:
+	var at: float = SimWrap.wrap(WorldBrunt.nearEdge(S0.buildings[bi], 1.0, 0.0) - 1.8 * BH)
+	var deg: float = float(DirFinish.cfg().straightDeg.toward)
+	for c in [[0.0, 3, 2.0], [2.0, 2, 1.0]]:
+		var S := _scene(at, float(c[0]), 1.0, float(c[2]))
+		var z: float = S.buildings[bi].z
+		S.buildings[bi].z = 0.0
+		var p: Dictionary = DirFinish._setPiece(S, S.fighters[0], S.fighters[_body(S)], int(c[1]), -deg, deg, 1.0)
+		S.buildings[bi].z = z
+		if p.is_empty() or int(p.id) <= 0:   # (-1: a mountainside)
+			return false
+	return true
 
 
 ## The finisher leaves the match, or goes down, while the body flies: it's still counted.

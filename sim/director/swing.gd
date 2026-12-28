@@ -693,16 +693,31 @@ static func _biomeRoom(S: SimState, kind: String) -> float:
 
 
 ## How much a turn would bring tall land round in front of the plane: land over the line within the bound, on the near
-## side once turned (Camera, camera.md section 5). 0 to 1, height only.
-static func _tallAhead(_S: SimState, P, fr: Dictionary, turn: float) -> float:
+## side once turned (Camera, camera.md section 5). 0 to 1, height only. ground: the height tall is measured from, the sea's unless one is given.
+static func _tallAhead(_S: SimState, P, fr: Dictionary, turn: float, ground: float = 0.0) -> float:
 	var c: Dictionary = cfg().get("tall", {})
 	var over: int = 0
 	var ds: Array = c.get("samples", [])
 	for d in ds:
 		var q: Array = _along(fr, turn + 90.0, float(d))
-		if WorldField.heightBake(P, q[0], q[1], q[2]) >= float(c.height):
+		if WorldField.heightBake(P, q[0], q[1], q[2]) >= float(c.height) + ground:
 			over += 1
 	return float(over) / float(maxi(1, ds.size()))
+
+
+## Does the land in front stop a brawl's turn? With brawl.tallMore off, any tall land there does, also what stood there before the turn. On: only more of it than when the turn began.
+## Both are read from where the fight is now, the turn so far taken back for the second. (A brawl's turn always starts from rest, so its plan's clock covers all of it.)
+## fromFight: tall is measured from the ground under the fight, or the sea where that's higher, not from the sea.
+static func _tallStops(S: SimState) -> bool:
+	var P = _planet(S)
+	var fr: Dictionary = _frame(S, SimSwing._pivot(S))
+	var m: Dictionary = cfg().get("brawl", {}).get("tallMore", {})
+	if not bool(m.get("enabled", false)):
+		return _tallAhead(S, P, fr, 0.0) > 0.0
+	var ground: float = 0.0
+	if bool(m.get("fromFight", false)):
+		ground = maxf(0.0, WorldField.heightBake(P, fr.M[0], fr.M[1], fr.M[2]))
+	return _tallAhead(S, P, fr, 0.0, ground) > _tallAhead(S, P, fr, -S.swing.way * SimSwing.at(S.swing, S.swing.tau), ground)
 
 
 # ---- deciding -----------------------------------------------------------------------------------------
@@ -1789,7 +1804,7 @@ static func _brawlTick(S: SimState) -> void:
 		return
 	if S.swing.active:
 		if now % int(c.tallEvery) == 0 and CAUSES[maxi(0, _g(S, W_NCAUSE) - 1)] == "brawl" and not _resting(S.swing):
-			if _tallAhead(S, _planet(S), _frame(S, SimSwing._pivot(S)), 0.0) > 0.0:
+			if _tallStops(S):
 				SimSwing.rest(S, int(cfg().restOut))   # a state rule: it rests rather than bring tall land round in front (section 9)
 		return
 	if now % int(c.every) != 0:
