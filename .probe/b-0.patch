@@ -1,0 +1,123 @@
+diff --git a/audio/audio_horde.gd b/audio/audio_horde.gd
+index a89e3d8..3ea1bf6 100644
+--- a/audio/audio_horde.gd
++++ b/audio/audio_horde.gd
+@@ -543,6 +543,8 @@ func rule_for(kind: String, text: String, source: String) -> Dictionary:
+ 		var had: bool = f.size() > 1 and f[1] == "1"
+ 		var own: bool = f.size() > 2 and f[2] == "1"
+ 		var key: String = text + ("/had" if had else "/none") if (text == "point" or text == "press") else (text + ("/own" if own else "/other") if text == "fall" else text)
++		if key == "fall/other" and f[0] == "":
++			key = "fall/gone"   # nobody was taken: the same knock, said as the target gone and never as a new one
+ 		return R.get(key, {})
+ 	for key in [text + "/" + source, "*/" + source, text, "*"]:
+ 		if source == "" and (String(key).ends_with("/") or String(key) == "*/"):
+diff --git a/audio/data/horde_cues.json b/audio/data/horde_cues.json
+index 8e5f945..218b9a4 100644
+--- a/audio/data/horde_cues.json
++++ b/audio/data/horde_cues.json
+@@ -148,6 +148,7 @@
+       "press/had": {"layers": [{"sound": "horde.target", "gain_db": -9.2, "pitch": 1.0}], "priority": 56, "cls": "horde.target", "cap": 1, "caption": "[new target]", "limit": true, "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}},
+       "fall/own": {"silent": "the player's own blow felled it: the knock-out's own sound carries it (about twice a second in a run)"},
+       "fall/other": {"layers": [{"sound": "horde.target", "gain_db": -9.2, "pitch": 1.0}], "priority": 56, "cls": "horde.target", "cap": 1, "caption": "[new target]", "limit": true, "uncaused": true, "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}},
++      "fall/gone": {"layers": [{"sound": "horde.target", "gain_db": -9.2, "pitch": 1.0}], "priority": 56, "cls": "horde.target.gone", "cap": 1, "caption": "[target gone]", "limit": true, "uncaused": true, "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}},
+       "hold": {"layers": [{"sound": "horde.target", "gain_db": -9.2, "pitch": 1.0}], "priority": 56, "cls": "horde.target", "cap": 1, "caption": "[new target]", "limit": true, "far": {"near": 100000.0, "full": 100001.0, "db": 0.0, "pan": 0.6, "skip_on_screen": false}},
+       "leash": {"layers": [{"sound": "horde.letgo", "gain_db": -15.0, "pitch": 1.0}], "priority": 50, "cls": "horde.letgo", "cap": 1, "limit": true},
+       "escape": {"silent": "the escape has its own sound"}
+diff --git a/audio/tools/horde_sound_check.gd b/audio/tools/horde_sound_check.gd
+index b1d2f50..f334273 100644
+--- a/audio/tools/horde_sound_check.gd
++++ b/audio/tools/horde_sound_check.gd
+@@ -2037,7 +2037,7 @@ func _targets() -> void:
+ 		["point", K + "|1|0", 1, "pointed from one enemy to another: the knock"],
+ 		["press", K + "|0|0", 0, "a press took a target from nobody: nothing of its own"], ["press", K + "|1|0", 1, "a press took the enemy on you (the target far): the knock"],
+ 		["fall", "|1|1", 0, "your own blow felled it, nobody left: the knock-out carries it"], ["fall", K + "|1|1", 0, "your own blow felled it, the next one taken: the knock-out carries it"],
+-		["fall", K + "|1|0", 1, "someone else felled it: the knock"], ["fall", "|1|0", 1, "it left, nobody near: the knock"],
++		["fall", K + "|1|0", 1, "someone else felled it: the knock"], ["fall", "|1|0", 3, "someone else felled it or it left, nobody near: the knock, said as [target gone]"],
+ 		["hold", K + "|0|0", 1, "a held press took whom it turned you to face (hold to go): the knock"],
+ 		["leash", "|1|0", 2, "flown past the leash: a soft let-go"], ["escape", "|1|0", 0, "the escape has its own sound"],
+ 	]
+@@ -2047,8 +2047,8 @@ func _targets() -> void:
+ 		var out: Array = _heard(ac, S, _event(S, 0, "horde_target", r[0], r[1]))
+ 		var want: int = int(r[2])
+ 		var good: bool = out.size() == (0 if want == 0 else 1)
+-		if want == 1:
+-			good = good and out[0].sound == "horde.target" and out[0].caption == "[new target]" and absf(out[0].gain_db + 10.0) < 2.0
++		if want == 1 or want == 3:
++			good = good and out[0].sound == "horde.target" and out[0].caption == ("[new target]" if want == 1 else "[target gone]") and out[0].cls == ("horde.target" if want == 1 else "horde.target.gone") and absf(out[0].gain_db + 10.0) < 2.0
+ 		if want == 2:
+ 			good = good and out[0].sound == "horde.letgo" and out[0].caption == "" and absf(out[0].gain_db + 15.0) < 2.0
+ 		ok(good, "%-6s %-12s %s (%s)" % [r[0], r[1], r[3], "silent" if out.is_empty() else "%s at %.1f dB" % [out[0].sound, out[0].gain_db]])
+@@ -2064,6 +2064,9 @@ func _targets() -> void:
+ 	S.tick += 100
+ 	var none: Array = _heard(ac, S, _event(S, 0, "horde_target", "fall", "|1|0"))
+ 	ok(none.size() == 1 and absf(none[0].x - A.x) < 0.01, "with nobody left it is at the player's own place")
++	S.tick += 100
++	var taken: Array = _heard(ac, S, _event(S, 0, "horde_target", "fall", K + "|1|0"))
++	ok(none.size() == 1 and taken.size() == 1 and none[0].sound == taken[0].sound and is_equal_approx(none[0].gain_db, taken[0].gain_db) and none[0].caption == "[target gone]" and taken[0].caption == "[new target]", "the same knock, told apart by its words: with nobody taken '%s', with somebody taken '%s'" % [none[0].caption if none.size() == 1 else "", taken[0].caption if taken.size() == 1 else ""])
+ 
+ 	# how loud, how long, how low, against a landed light blow
+ 	var k: Dictionary = _loud("horde.target")
+diff --git a/docs/audio/target-sounds.md b/docs/audio/target-sounds.md
+index 45d797b..ec79f21 100644
+--- a/docs/audio/target-sounds.md
++++ b/docs/audio/target-sounds.md
+@@ -27,7 +27,7 @@ The refused shot (`press_refused` with `horde_none`) is Audio's coop set (`audio
+ - **Low, short and round,** like a knuckle on a heavy door: two tones (250 to 190 Hz and 110 to 80 Hz) and a tick of low noise, 54 ms long, audible to about 30 ms, no ring. Its heard centroid is 283 Hz (limit 340, in `tone_check`).
+ - **About 10 dB under a landed light blow** (raised 0.8 dB on 2026-12-12, to -9.2 dB in the rules, so it sits there beside the chunky light as well: beside the thin light 9.2 dB under by peak and 9.9 by its first 120 ms, beside the chunky light 10.2 and 12.4; it was 10.0 and 10.7, and 11.0 and 13.2): before the raise its peak was 10.0 dB under `impact.light`'s, and its average level over the first 120 ms 10.7 dB under. 68% of its energy is above 180 Hz, where a small speaker plays (the light blow's 50%), so it is not lost on a laptop.
+ - **From the new target's side,** at the new target's place, its pan held to 60% (`far.pan`; the distance does not take it down). With nobody, at the player.
+-- **Caption:** `[new target]`; UI's rule `horde_target` (`horde.target`, "New target") is already in `ui/data/sound_captions.json`. The let-go has none.
++- **Caption:** `[new target]` when somebody was taken, and `[target gone]` when nobody was (the same knock). On screen: "New target" and "Target gone", by UI's rules for `horde.target` and `horde.target.gone` in `ui/data/sound_captions.json`. The let-go has none.
+ - **A player's own knock replaces their last:** one voice a player (`horde.target.<slot>`).
+ 
+ ## The rations (`target_limit`, in sim ticks, a player at a time)
+diff --git a/localization/pseudo/ui/data/terms.json b/localization/pseudo/ui/data/terms.json
+index ab5a513..2e93eac 100644
+--- a/localization/pseudo/ui/data/terms.json
++++ b/localization/pseudo/ui/data/terms.json
+@@ -183,6 +183,7 @@
+     "snd_horde_behind": "[ÅÅţţááçķ fŕööm bééĥííñď]",
+     "snd_horde_worn": "[{name}: ŵééááŕííñĝ ďööŵñ]",
+     "snd_horde_target": "[Ñééŵ ţááŕĝéţ]",
++    "snd_horde_target_gone": "[Ţááŕĝéţ ĝööñé]",
+     "snd_horde_break": "[Bŕööķéñ ööpéñ]",
+     "snd_horde_slam": "[Šĺám]",
+     "snd_inset_stakes": "[{name}: ñéééďš ýýöü]",
+diff --git a/ui/data/sound_captions.json b/ui/data/sound_captions.json
+index b991e3d..fdb1cf6 100644
+--- a/ui/data/sound_captions.json
++++ b/ui/data/sound_captions.json
+@@ -56,6 +56,7 @@
+     { "id": "horde_slam", "cls": "horde.slam", "word": "snd_horde_slam", "priority": 64, "secs": 1.0 },
+     { "id": "horde_break", "cls": "horde.break", "word": "snd_horde_break", "priority": 56, "secs": 1.0 },
+     { "id": "horde_target", "cls": "horde.target", "word": "snd_horde_target", "priority": 28, "secs": 0.7 },
++    { "id": "horde_target", "cls": "horde.target.gone", "word": "snd_horde_target_gone", "priority": 28, "secs": 0.7 },
+     { "id": "bolt", "cls": "energy.bolt", "sound": "energy.bolt", "word": "snd_bolt", "priority": 30, "secs": 0.7, "who": true, "side": true, "off_only": true },
+     { "id": "miss", "cls": "miss", "word": "snd_miss", "priority": 22, "secs": 0.6 }
+   ]
+diff --git a/ui/data/terms.json b/ui/data/terms.json
+index 182cb1f..1c3b834 100644
+--- a/ui/data/terms.json
++++ b/ui/data/terms.json
+@@ -85,7 +85,7 @@
+     "LOCK LOST — TARGET HIDDEN": "LOST SIGHT",
+     "LOCK LOST": "LOST SIGHT"
+   },
+-  "caption": {"snd_effort": "{name}: effort", "snd_grunt": "{name}: grunt", "snd_pain": "{name}: cry of pain", "snd_indignant": "{name}: indignant cry", "snd_sigh": "{name}: sigh", "snd_static_effort": "{name}: static effort", "snd_static_cry": "{name}: static cry", "snd_fan": "{name}: fan spinning down", "snd_ko": "Knock-out", "snd_meteor": "Huge impact", "snd_brink": "{name}: nearly beaten", "snd_beam_charge": "{name}: beam charging", "snd_beam_fire": "{name}: beam fired", "snd_beam_danger": "Beam: danger", "snd_pulse": "Beam: pulse", "snd_count": "Beam: count-in", "snd_far_blast": "Distant blast", "snd_far_crumble": "Distant crumble", "snd_far_collapse": "Distant collapse", "snd_full": "{name}: fully charged", "snd_winding": "{name}: heavy blow coming", "snd_gather": "{name}: energy gathering", "snd_open": "{name}: left open", "snd_form": "{name}: form ready", "snd_perfect": "Perfect block", "snd_parry": "Parry", "snd_grab": "Grab", "snd_blast": "Energy blast", "snd_double": "Double hit", "snd_heavy": "Heavy hit", "snd_blocked": "Blocked", "snd_building": "Building collapses", "snd_bolt": "{name}: energy bolt", "snd_miss": "Miss", "snd_horde_down": "{name}: down", "snd_horde_up": "{name}: back up", "snd_horde_behind": "Attack from behind", "snd_horde_worn": "{name}: wearing down", "snd_horde_target": "New target", "snd_horde_break": "Broken open", "snd_horde_slam": "Slam", "snd_inset_stakes": "{name}: needs you", "snd_inset_awesome": "{name}: big moment", "snd_horde_spoil": "{name}: charge lost", "snd_wall_smash": "Wall smash", "snd_building_hit": "Building hit", "snd_off_left": "{line} (off screen, left)", "snd_off_right": "{line} (off screen, right)",
++  "caption": {"snd_effort": "{name}: effort", "snd_grunt": "{name}: grunt", "snd_pain": "{name}: cry of pain", "snd_indignant": "{name}: indignant cry", "snd_sigh": "{name}: sigh", "snd_static_effort": "{name}: static effort", "snd_static_cry": "{name}: static cry", "snd_fan": "{name}: fan spinning down", "snd_ko": "Knock-out", "snd_meteor": "Huge impact", "snd_brink": "{name}: nearly beaten", "snd_beam_charge": "{name}: beam charging", "snd_beam_fire": "{name}: beam fired", "snd_beam_danger": "Beam: danger", "snd_pulse": "Beam: pulse", "snd_count": "Beam: count-in", "snd_far_blast": "Distant blast", "snd_far_crumble": "Distant crumble", "snd_far_collapse": "Distant collapse", "snd_full": "{name}: fully charged", "snd_winding": "{name}: heavy blow coming", "snd_gather": "{name}: energy gathering", "snd_open": "{name}: left open", "snd_form": "{name}: form ready", "snd_perfect": "Perfect block", "snd_parry": "Parry", "snd_grab": "Grab", "snd_blast": "Energy blast", "snd_double": "Double hit", "snd_heavy": "Heavy hit", "snd_blocked": "Blocked", "snd_building": "Building collapses", "snd_bolt": "{name}: energy bolt", "snd_miss": "Miss", "snd_horde_down": "{name}: down", "snd_horde_up": "{name}: back up", "snd_horde_behind": "Attack from behind", "snd_horde_worn": "{name}: wearing down", "snd_horde_target": "New target", "snd_horde_target_gone": "Target gone", "snd_horde_break": "Broken open", "snd_horde_slam": "Slam", "snd_inset_stakes": "{name}: needs you", "snd_inset_awesome": "{name}: big moment", "snd_horde_spoil": "{name}: charge lost", "snd_wall_smash": "Wall smash", "snd_building_hit": "Building hit", "snd_off_left": "{line} (off screen, left)", "snd_off_right": "{line} (off screen, right)",
+     "effort.light": "grunt", "effort.heavy": "hard grunt", "pain.head": "yelp", "pain.limb": "wince",
+     "wince": "wince", "laugh.short": "short laugh", "laugh.long": "long laugh", "laugh.cruel": "cruel laugh",
+     "growl": "growl", "scoff": "scoff", "sneer": "sneer", "sigh": "sigh", "sigh.heavy": "heavy sigh",
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 2a27afe..62c3e8e 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -21206,6 +21206,9 @@ func _horde_target_words_rules() -> void:
+ 	_ok(from_sim.is_empty() and from_knock == PackedStringArray(["New target"]) and off.is_empty(), "horde target words: the sim's target cue draws no line; Audio's knock draws New target with Captions on, and nothing with them off (%s | %s | %s)" % [str(from_sim), str(from_knock), str(off)])
+ 	var cap: String = UiData.t("caption.snd_horde_target")
+ 	_ok(cap == "New target" and not cap.to_lower().contains("kill") and not cap.to_lower().contains("death"), "horde target words: the caption is plain words")
++	# with nobody taken the knock comes as its own class: the same line's place, other words
++	var gone: Dictionary = UiSoundCaptions.rule_for(_snd_cue("horde.target.gone", "horde.target"))
++	_ok(str(gone.get("word", "")) == "snd_horde_target_gone" and UiSoundCaptions.words(gone, "", 0) == "Target gone" and str(gone.get("id", "")) == str(rule.get("id", "?")) and int(gone.get("priority", -1)) == int(rule.get("priority", -2)) and UiSoundCaptions.words(rule, "", 0) == "New target", "horde target words: with nobody taken the line says Target gone, in the New target line's place")
+ 	hud.queue_free()
+ 	await process_frame
+ 	UiData.set_feature("minimal_hud", minimal_before)
