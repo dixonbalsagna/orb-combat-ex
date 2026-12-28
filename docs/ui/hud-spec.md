@@ -495,6 +495,8 @@ Orb's friend: "I'm not sure what I'm supposed to do in the game... some kind of 
 2. **Controls.** The keys (P1's, and a line for P2's on a shared keyboard), the pad glyphs or the touch controls, for the **player's own device** (the first human fighter's `device`, the same neutral glyphs as the prompts). Fly, dash, light, heavy, signature, charge, special, transform, the four stances and pause.
 3. **Reading the fight.** The few HUD reads, each with a small picture: the wear ring, the wound cards, the brink ring, the closing ring (parry and chain), the finisher rings, the toll chip and the planet strip (which says it wraps).
 
+**At the largest text** (150%) a page taller than the card is cut into as many pages as it needs, column by column (`UiHowto._paged`): no line is dropped and none is made smaller. The page dots and Next count the pages as cut. The stances table and the licence texts are not cut; they tab and scroll.
+
 ![Page 1](img/howto-1.png)
 
 ![Page 2: a pad](img/howto-2.png)

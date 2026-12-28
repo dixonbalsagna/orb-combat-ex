@@ -333,6 +333,7 @@ var _tl_down: Dictionary = {}          # touch index -> {name, t}: the fingers o
 var _touch_used: Dictionary = {}       # the touch controls the player has used once (saved)
 var _touch_used_loaded := false
 var _howto_page := 0
+var _howto_ids := PackedStringArray()   # the card's pages as last laid out: at the largest text a tall page is more than one (UiHowto._paged)
 var _howto_scroll := 0                # the third-party licences page: the first visible line
 var _howto_scroll_f := 0.0            # ... and the fractional part while a finger or the wheel drags
 var _howto_tab := -1                 # the stances page on a narrow screen: the stance tab shown (-1 follows the stance held)
@@ -1741,10 +1742,17 @@ func show_howto(first_run: bool = false, page: int = 0, buttons: bool = false) -
 	# A list of every button needs room: a small window, or a short one with large text, keeps the short Controls page.
 	UiHowto.touch_pages = bool(opts["touch_ui"]) or layout.vp.x / maxf(dp, 0.1) < BUTTON_PAGES_MIN.x or UiButtons.window_h / UiText.size_mult < BUTTON_PAGES_MIN.y
 	UiHowto.buttons_only = buttons
-	_howto_page = clampi(page, 0, maxi(UiHowto.page_count(first_run) - 1, 0))   # the first run shows the gameplay pages only
+	_howto_page = 0
 	_howto_scroll = 0
 	_howto_scroll_f = 0.0
 	_howto_tab = -1
+	_howto_ids = PackedStringArray()
+	var raw: Array = UiHowto.pages_for(first_run)   # the first run shows the gameplay pages only
+	if not raw.is_empty() and not hub.models.is_empty():
+		howto_plan()   # `page` counts the pages as written: open on the first part of that one
+		_howto_page = maxi(_howto_ids.find(str((raw[clampi(page, 0, raw.size() - 1)] as Dictionary).get("id", ""))), 0)
+	elif not raw.is_empty():
+		_howto_page = clampi(page, 0, raw.size() - 1)
 	_l_howto.invalidate()
 	howto_opened.emit(first_run)
 
@@ -1785,7 +1793,7 @@ func howto_action(act: String) -> void:
 	AudioVoices.ui("back" if act == "close" else "move")
 	match act:
 		"next":
-			if _howto_page >= UiHowto.page_count(_howto_first) - 1:
+			if _howto_page >= (UiHowto.page_count(_howto_first) if hub.models.is_empty() else int(howto_plan()["pages"])) - 1:
 				hide_howto()
 			else:
 				_howto_page += 1
@@ -1811,7 +1819,11 @@ func howto_action(act: String) -> void:
 
 
 func _howto_on_licences() -> bool:
-	return _howto_open and _howto_page == UiHowto.page_index("licences")
+	if not _howto_open:
+		return false
+	if _howto_page < _howto_ids.size():
+		return _howto_ids[_howto_page] == "licences"
+	return _howto_page == UiHowto.page_index("licences")
 
 
 ## Scroll the third-party licences page by `lines` (positive is down); the offset stays inside the text. Does nothing on other pages.
@@ -1915,7 +1927,9 @@ func _howto_preset() -> String:
 
 
 func howto_plan() -> Dictionary:
-	return UiHowto.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), _howto_page, _howto_device(), _howto_slot(), _howto_preset(), str(opts["glyph_style"]), _howto_extra())
+	var out: Dictionary = UiHowto.plan(layout.vp, layout.s, dp, bool(opts["touch_ui"]), _howto_page, _howto_device(), _howto_slot(), _howto_preset(), str(opts["glyph_style"]), _howto_extra())
+	_howto_ids = out["ids"]
+	return out
 
 
 func _paint_howto(ci: CanvasItem) -> void:

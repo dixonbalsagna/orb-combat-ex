@@ -117,9 +117,7 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 	extra = extra.merged({"tall": vp.y > vp.x})
 	var data: Dictionary = UiData.howto()
 	var pages: Array = pages_for(bool(extra.get("first_run", false)))
-	var n: int = pages.size()
-	var pi: int = clampi(page_i, 0, maxi(n - 1, 0))
-	var page: Dictionary = pages[pi] if n > 0 else {}
+	var large: bool = UiText.size_mult >= 1.4   # the largest text: a tall page is cut in two or more (_paged) before any type is shrunk
 	var tm: float = maxf(48.0 * dp, 44.0)
 	var margin: float = maxf(vp.x * 0.03, 12.0)
 	var my: float = maxf(vp.y * 0.04, 10.0)
@@ -136,17 +134,21 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 	var tight := false
 	var unfit := PackedStringArray()   # the pages still too tall, by id, for the checks to name
 	var ex: Dictionary = extra.duplicate()
+	var list: Array = pages
+	var n: int = list.size()
 	while true:
 		ex["tight"] = tight
+		list = _paged(card, cs, tm, touch, pages, device, slot, data, preset, style, ex) if large else pages
+		n = list.size()
 		need_h = 0.0
 		all_fit = true
 		unfit.clear()
 		for k in range(n):
-			var r: Dictionary = _layout(card, cs, tm, touch, pages[k], k, n, device, slot, data, preset, style, ex)
+			var r: Dictionary = _layout(card, cs, tm, touch, list[k], k, n, device, slot, data, preset, style, ex)
 			need_h = maxf(need_h, float(r["need_h"]))
 			all_fit = all_fit and bool(r["fits"])
 			if not bool(r["fits"]):
-				unfit.append(str((pages[k] as Dictionary).get("id", "")))
+				unfit.append(str((list[k] as Dictionary).get("id", "")))
 		if all_fit or (cs <= cs_min + 0.001 and tight):
 			break
 		if cs <= cs_min + 0.001:
@@ -158,13 +160,71 @@ static func plan(vp: Vector2, s: float, dp: float, touch: bool, page_i: int, dev
 	card = Rect2(card.position.x, (vp.y - h2) * 0.5, cw, h2)
 	var ex_final: Dictionary = ex.duplicate()
 	ex_final["final"] = true   # only the shown page wraps the licence text (about 90,000 characters)
+	var pi: int = clampi(page_i, 0, maxi(n - 1, 0))
+	var page: Dictionary = list[pi] if n > 0 else {}
+	var ids := PackedStringArray()
+	for pg in list:
+		ids.append(str((pg as Dictionary).get("id", "")))
 	var out: Dictionary = _layout(card, cs, tm, touch, page, pi, n, device, slot, data, preset, style, ex_final)
+	out["ids"] = ids   # the pages as this window lays them out (a cut page's parts share its id), and the pages themselves
+	out["list"] = list
 	out["fits"] = all_fit
 	out["unfit"] = unfit
 	out["tight"] = tight
 	out["page"] = pi
 	out["pages"] = n
 	out["tm"] = tm
+	return out
+
+
+## At the largest text a page taller than the card becomes as many pages as it needs, at the type the player chose: no line is dropped and none is made smaller.
+## Each column is cut on its own, so a two-column page stays two columns while both have lines left; a heading goes with the lines under it. The stances table
+## and the licence texts are not cut (one tabs, one scrolls).
+static func _paged(card: Rect2, cs: float, tm: float, touch: bool, pages: Array, device: String, slot: int, data: Dictionary, preset: String, style: String, extra: Dictionary) -> Array:
+	var out: Array = []
+	var room: float = card.size.y + 0.5
+	for k in range(pages.size()):
+		var whole: Dictionary = (pages[k] as Dictionary).duplicate()
+		whole["split"] = true   # a page that may be cut is never the narrowest column: it keeps every line
+		var r: Dictionary = _layout(card, cs, tm, touch, whole, k, pages.size(), device, slot, data, preset, style, extra)
+		if float(r["need_h"]) <= room or ["stances", "licences"].has(str(whole.get("id", ""))):
+			out.append(whole)
+			continue
+		var cols: Array = [[], []]
+		for rec in r["items"]:
+			(cols[int(rec["col"])] as Array).append(rec["item"])
+		var cut: Array = [[], []]
+		for c in [0, 1]:
+			var left: Array = cols[c]
+			while not left.is_empty():
+				var take: int = 1
+				while take < left.size() and float(_layout(card, cs, tm, touch, _part(whole, left.slice(0, take + 1)), k, pages.size(), device, slot, data, preset, style, extra)["need_h"]) <= room:
+					take += 1
+				if take > 1 and take < left.size() and (left[take - 1] as Dictionary).has("heading"):
+					take -= 1
+				(cut[c] as Array).append(left.slice(0, take))
+				left = left.slice(take)
+		var parts: int = maxi((cut[0] as Array).size(), (cut[1] as Array).size())
+		if parts == 0:
+			out.append(whole)
+		for i in range(parts):
+			var a: Array = cut[0][i] if i < (cut[0] as Array).size() else []
+			var b: Array = cut[1][i] if i < (cut[1] as Array).size() else []
+			if a.is_empty():   # only the right column has lines left: they start at the left
+				var moved: Array = []
+				for it in b:
+					var line: Dictionary = (it as Dictionary).duplicate()
+					line["col"] = 0
+					moved.append(line)
+				b = moved
+			out.append(_part(whole, a + b))
+	return out
+
+
+## One part of a cut page: the page itself (its id, title and table) with these lines, already filtered, and no others.
+static func _part(page: Dictionary, items: Array) -> Dictionary:
+	var out: Dictionary = page.duplicate()
+	out["part_items"] = items
 	return out
 
 
@@ -197,6 +257,8 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 	var items: Array = UiButtons.items(page, device, preset, slot, extra.get("options", {}), str((extra.get("styles", {}) as Dictionary).get("_mirror", "off")) == "on", style, bool(extra.get("can_join", false))) if printed else allowed_items(page.get("items", []))
 	if touch and page.has("touch_items"):
 		items = page["touch_items"]
+	if page.has("part_items"):
+		items = page["part_items"]
 	var stances_page: bool = str(page.get("id", "")) == "stances"   # its items are the page's notes; the table is laid out below
 	if stances_page:
 		items = []
@@ -232,7 +294,7 @@ static func _layout(card: Rect2, cs: float, tm: float, touch: bool, page: Dictio
 			continue
 		if icon_name == "rh_beam" and tight and cols == 1 and not page.has("split"):
 			continue   # a line the legend also says, left out of the narrowest column once the page is laid out tight and still would not fit (a phone held upright)
-		if icon_name == "about_fulltexts" and tight and cols == 1:
+		if icon_name == "about_fulltexts" and tight and cols == 1 and not page.has("split"):
 			continue   # a pointer to the next page, not a notice: left out in the narrowest column once the page would not fit (a phone held upright; RL-265's longer licence line)
 		if icon_name == "rh_vanish" and not UiData.feature("vanish_live"):
 			continue   # the vanish is off the first press (it is only the dodge today): no line for it

@@ -2180,8 +2180,8 @@ func _pad_page_rules() -> void:
 					h.set_option("control_scheme", d[1])
 					# Each table page on its own, on the card as tall as the screen allows (the plan's own "fits" is every page's at once).
 					UiHowto.buttons_only = true
-					var list: Array = UiHowto.pages_for(false)
 					var shown: Dictionary = h.howto_plan()
+					var list: Array = shown["list"]
 					var my: float = maxf(size.y * 0.04, 10.0)
 					var card := Rect2((shown["card"] as Rect2).position.x, my, (shown["card"] as Rect2).size.x, size.y - 2.0 * my)
 					var ex: Dictionary = h._howto_extra()
@@ -2712,7 +2712,7 @@ func _pile_hint_rules() -> void:
 		if not bool(pl["fits"]):
 			bad.append("%s %dx%d" % [c[0], int(c[2].x), int(c[2].y)])
 	_ok(bad.is_empty(), "pile hints: the fuller page still fits (%s)" % str(bad))
-	# At the largest text the page is two, each one column: both fit, and no line is lost.
+	# At the largest text the page is two or more, each one column: every one fits, and no line is lost.
 	var size_was: float = UiText.size_mult
 	var h_was: float = UiButtons.window_h
 	UiText.size_mult = 1.0
@@ -2725,17 +2725,22 @@ func _pile_hint_rules() -> void:
 		var lay := UiLayout.new()
 		lay.compute(c[2], false)
 		lines_shown = 0
-		for id in ["pile_on", "pile_on_more"]:
-			var pl: Dictionary = UiHowto.plan(c[2], lay.s, 1.0, false, UiHowto.page_index(id), c[0], 0, c[1], "neutral", {})
+		var ids: PackedStringArray = UiHowto.plan(c[2], lay.s, 1.0, false, 0, c[0], 0, c[1], "neutral", {})["ids"]
+		var parts: int = 0
+		for pi in range(ids.size()):
+			if not ids[pi].begins_with("pile_on"):
+				continue
+			parts += 1
+			var pl: Dictionary = UiHowto.plan(c[2], lay.s, 1.0, false, pi, c[0], 0, c[1], "neutral", {})
 			lines_shown += (pl["items"] as Array).size()
-			if UiHowto.page_index(id) < 0 or not bool(pl["fits"]):
-				tall.append("%s %dx%d %s" % [c[0], int(c[2].x), int(c[2].y), id])
-		if lines_shown != one_page:
+			if not bool(pl["fits"]):
+				tall.append("%s %dx%d %s page %d" % [c[0], int(c[2].x), int(c[2].y), ids[pi], pi])
+		if parts < 2 or lines_shown != one_page:
 			tall.append("%s %s %dx%d: %d of %d lines" % [c[0], c[1], int(c[2].x), int(c[2].y), lines_shown, one_page])
 	UiText.size_mult = size_was
 	UiButtons.window_h = h_was
 	UiLook.text_floor = UiLook.MIN_TEXT_PX
-	_ok(tall.is_empty() and lines_shown == one_page and UiHowto.page_index("pile_on_more") < 0, "pile hints: at 150%% the page is two, both fit and no line is lost (%s; %d of %d lines)" % [str(tall), lines_shown, one_page])
+	_ok(tall.is_empty() and lines_shown == one_page and UiHowto.page_index("pile_on_more") < 0, "pile hints: at 150%% the page is two or more, every one fits and no line is lost (%s; %d of %d lines)" % [str(tall), lines_shown, one_page])
 	# In the fight.
 	var hud: UiHud = UiHud.new()
 	hud.size = Vector2(1280, 720)
@@ -2905,6 +2910,33 @@ func _howto_large_rules() -> void:
 						if not tall.has(line):
 							tall.append(line)
 	_ok(seen > 0 and tall.is_empty(), "how to play at 150%%: every page of the card fits (%s)" % str(tall))
+	UiHowto.buttons_only = false
+	UiButtons.window_h = 720.0
+	var lost: Array = []
+	var lay_l := UiLayout.new()
+	lay_l.compute(Vector2(1280, 720), false)
+	for mode in ["", "horde"]:
+		UiData.set_name_mode(mode)
+		UiData.set_feature("pile_on_teaching", mode == "horde")
+		for every in [false, true]:
+			UiData.set_feature("pad_page", every)
+			var said: Array = [{}, {}]
+			for big in [0, 1]:
+				UiText.size_mult = 1.5 if big == 1 else 1.0
+				var at: int = 0
+				var of: int = 1
+				while at < of:
+					var pl: Dictionary = UiHowto.plan(Vector2(1280, 720), lay_l.s, 1.0, false, at, "xbox", 0, "arena", "neutral", {})
+					of = int(pl["pages"])
+					for rec in pl["items"]:
+						var it: Dictionary = rec["item"]
+						said[big]["%s|%s|%s" % [it.get("text", ""), it.get("heading", ""), it.get("action", it.get("icon", ""))]] = true
+					at += 1
+			for key in said[0]:
+				if not said[1].has(key):
+					lost.append("%s%s %s" % [mode if mode != "" else "one on one", ", every press on" if every else "", key])
+	_ok(lost.is_empty(), "how to play at 150%%: the pages hold every line the card holds at the usual size (%s)" % str(lost.slice(0, 6)))
+	UiText.size_mult = 1.5
 	UiHowto.buttons_only = only_was
 	UiText.size_mult = size_was
 	UiButtons.window_h = h_was
@@ -10311,6 +10343,7 @@ func _form_sign_rules() -> void:
 ## full_sign (docs/ui/hud-spec.md section 31b): the chip at a held right stick's top stage, its words, and everything that takes it away.
 func _full_sign_rules() -> void:
 	var held: Dictionary = UiData._feature_override.duplicate()
+	var mode_was: String = UiData.name_mode
 	var m := UiFighterModel.new()
 	m.ai = false
 	m.rs_held = true
@@ -10387,6 +10420,7 @@ func _full_sign_rules() -> void:
 	await process_frame
 	for k in ["full_sign", "forms_live"]:
 		UiData.set_feature(k, held.get(k))
+	UiData.set_name_mode(mode_was)   # horde_charge is a Pile-On cue: the frames after it named the mode
 
 
 func _form_prompt_rules() -> void:
@@ -13264,7 +13298,14 @@ func _names_in(lines: Array) -> PackedStringArray:
 ## The roster ids are PROTAGONIST and RIVAL and every name a player sees is looked up from them (fighter_names.json, the id as the
 ## fallback). The words are looked up, so the later rename only changes the keys there. A tracer on UiText.draw collects every drawn line.
 func _display_name_rules() -> void:
-	_ok(UiData.display_name("PROTAGONIST") == "Grist" and UiData.display_name("rival") == "Loupe" and UiData.display_name("EMPRESS") == "Empress Orza" and UiData.display_name("cyborg") == "Bolus" and UiData.display_name("REFERENCE") == "Opponent" and UiData.display_name("NOBODY") == "NOBODY" and UiData.display_name("") == "", "display names: the roster ids (any case) map to Orb's names (RL-211: Grist, Loupe, Empress Orza, Bolus), the reference body is Opponent (RL-408), any other name stays itself")
+	var mode_in: String = UiData.name_mode
+	UiData.set_name_mode("")   # the names of a plain start: a mode's own rows (reference_horde) have their rules elsewhere
+	var wrong: Array = []
+	for want in [["PROTAGONIST", "Grist"], ["rival", "Loupe"], ["EMPRESS", "Empress Orza"], ["cyborg", "Bolus"], ["REFERENCE", "Opponent"], ["NOBODY", "NOBODY"], ["", ""]]:
+		var got: String = UiData.display_name(want[0])
+		if got != want[1]:
+			wrong.append("%s reads %s, not %s" % [want[0], got, want[1]])
+	_ok(wrong.is_empty(), "display names: the roster ids (any case) map to Orb's names (RL-211: Grist, Loupe, Empress Orza, Bolus), the reference body is Opponent (RL-408), any other name stays itself (%s; mode left by the rows before: '%s')" % [str(wrong), mode_in])
 	_ok(UiData.display_text("K.O.  PROTAGONIST WINS") == "K.O.  GRIST WINS" and UiData.display_text("RIVAL POWERS UP  TIER 2") == "LOUPE POWERS UP  TIER 2" and UiData.display_text("EMPRESS TAKES CYBORG") == "EMPRESS ORZA TAKES BOLUS" and UiData.display_text("RIVAL goes to ground") == "Loupe goes to ground" and UiData.display_text("PROTAGONIST! PROTAGONISTS RIVAL's") == "Grist! PROTAGONISTS Loupe's" and UiData.display_text("my rival, protagonist") == "my rival, protagonist" and UiData.display_text("no names here") == "no names here", "display names: names inside a sentence change by whole word and in capitals only (the English word rival and a mixed-case Kai are left alone)")
 	root.size = Vector2i(1280, 720)
 	var hud: UiHud = load("res://ui/hud/ui_hud.tscn").instantiate()
