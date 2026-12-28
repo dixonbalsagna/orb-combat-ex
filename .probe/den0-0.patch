@@ -1,0 +1,26 @@
+diff --git a/sim/world/tools/density_check.gd b/sim/world/tools/density_check.gd
+index 4f64152..ab22c77 100644
+--- a/sim/world/tools/density_check.gd
++++ b/sim/world/tools/density_check.gd
+@@ -83,6 +83,21 @@ func _init() -> void:
+ 			n += 1
+ 			if M.buildings.size() < 40:
+ 				under.append("%s: %d" % [tag, M.buildings.size()])
++				var sea9: int = 0
++				var wet9: int = 0
++				var lo9: float = INF
++				var hi9: float = -INF
++				var bio9: Dictionary = {}
++				for c9 in range(SimConst.NC):
++					var x9: float = (float(c9) + 0.5) * SimConst.COL
++					var g9: float = WorldTerrain.groundY(M, x9)
++					lo9 = minf(lo9, g9)
++					hi9 = maxf(hi9, g9)
++					sea9 += 1 if WorldTerrain.seaAt(M, x9) else 0
++					wet9 += 1 if WorldWater.surfaceAt(M, x9) > g9 + 1.0 else 0
++					var b9: String = WorldBiomes.biomeAt(x9)
++					bio9[b9] = int(bio9.get(b9, 0)) + 1
++				print("PROBE %s: %d buildings; of %d columns %d sea, %d under water, ground %.0f to %.0f; biomes %s; picker ok %s; ranges on %s" % [tag, M.buildings.size(), SimConst.NC, sea9, wet9, lo9, hi9, str(bio9), str(not strict.has(tag)), str(WorldRanges.on != null)])
+ 	var mean: float = float(tot) / float(maxi(1, n))
+ 	print("      no ring by the strict minimums: %d of 40 (%s)" % [strict.size(), ", ".join(strict)])
+ 	ok(fell.size() <= 5, "%d of the forty fall back to the hand-made world and are left out (%s); from six on the true average is under 60" % [fell.size(), ", ".join(fell)])

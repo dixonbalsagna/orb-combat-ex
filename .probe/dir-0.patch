@@ -1,0 +1,18 @@
+diff --git a/sim/world/tools/directcheck.gd b/sim/world/tools/directcheck.gd
+index 7e9a78d..e3b0ada 100644
+--- a/sim/world/tools/directcheck.gd
++++ b/sim/world/tools/directcheck.gd
+@@ -103,6 +103,13 @@ func _init() -> void:
+ 	var c1: String = shoot(S2, bb, "charged", WorldStructures.baseY(S2, bb) + bb.h + 400.0, 1)
+ 	ok(bb.hp == bb.maxhp, "a charged shot flying over a house's roof does nothing to it")
+ 	var c2: String = shoot(S2, bb, "charged", WorldStructures.baseY(S2, bb) + bb.h * 0.4, 1)
++	var y9: float = WorldStructures.baseY(S2, bb) + bb.h * 0.4
++	var g9: PackedStringArray = []
++	for k9 in range(0, 9):
++		var x9: float = SimWrap.wrap(bb.x - bb.w * 0.5 - 200.0 + 25.0 * float(k9))
++		g9.append("%d:%.0f" % [k9 * 25, WorldTerrain.groundY(S2, x9)])
++	var ends9: Array = S2.out.fx.filter(func(e9): return String(e9.type) in ["shot_end", "building_hit"]).map(func(e9): return "%s at x %.0f y %.0f %s" % [e9.type, e9.x, e9.y, str(e9.get("cause"))])
++	print("PROBE wall shot: house at x %.0f z %.0f, %.0f wide, %.0f high, base %.0f; shot at height %.0f from %.0f left of its wall; ground from there, every 25: %s; causes '%s' then '%s'; events %s; craters only cut %s" % [bb.x, bb.z, bb.w, bb.h, WorldStructures.baseY(S2, bb), y9, 200.0, " ".join(g9), c1, c2, str(ends9), str(WorldCraters.globeCutOnly())])
+ 	ok(bb.hp < bb.maxhp or not bb.alive or bb.wear > 0.0, "and one at its wall does (hp %.0f of %.0f, wear pool %.0f)" % [bb.hp, bb.maxhp, bb.wear])
+ 	var ends := ""
+ 	for e in S2.out.fx:
