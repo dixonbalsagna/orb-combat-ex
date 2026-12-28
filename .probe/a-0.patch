@@ -1,0 +1,109 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index f41bc74..9df862c 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -5374,6 +5374,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		_poc_zin = 0
+ 		_wb_low = 0.0
+ 		_wb_high = 0.0
++		_csw_out = false
+ 		_poc_ok = true
+ 		return
+ 	var keep: Array = _poc_keep_list()
+@@ -5404,6 +5405,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 	if two:
+ 		z_read = log(CamParams.R_FLOOR * vh_s / CamParams.BODY_H)   # (two players: as small as any picture may draw one; the split opens long before)
+ 	var z_sw: float = _poc_sweep_cap(S) if (calm_sweep and not two) else 1.0e9   # (calm-sweep: the zoom at which the ground crosses no faster than POC_SWEEP_V)
++	var z_free: float = z_read   # (the least size without the sweep)
+ 	_poc_sweeping = false   # (only while the cap binds, below)
+ 	if z_sw < 1.0e8:
+ 		z_read = minf(z_read, z_sw)
+@@ -5426,6 +5428,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		zg = z_sw   # (calm-sweep: out until the ground crosses slowly enough)
+ 		_poc_zin = 0
+ 	_poc_sweeping = z_sw < 1.0e8 and zg <= z_sw + 1.0e-6 and z_sw < _poc_pos.z   # (the goal is the sweep's and the picture is still tighter: only then does the zoom go out at the sweep's pace; the calm zoom's other moves keep their own)
++	if zg < z_free - 1.0e-6:
++		_csw_out = true   # (only the sweep takes the goal under the least size)
++	elif _poc_pos.z >= z_free - 0.01:
++		_csw_out = false
+ 	var z_use: float = exp(maxf(zg, _poc_pos.z))   # (the tighter of the goal's zoom and the shown: a box that holds at both)
+ 	var W: float = vw / z_use
+ 	var H: float = vh / z_use
+@@ -5667,7 +5673,7 @@ func _lr_tick(S: SimState, seat: int, zo: float) -> void:
+ 		var z: float = exp(zo)
+ 		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(me, SimWrap.sdx(_poc_pos.x, me.x))) * z / vh
+ 		var stand: float = maxf(at_y, minf(CamParams.FR_Y, _wb_edge1(z)))
+-		var most: float = maxf(log(z * CamParams.BODY_H / (CamParams.LR_SMALLEST * vh)), 0.0)
++		var most: float = maxf(log(z * CamParams.BODY_H / (launch_room_least * vh)), 0.0)
+ 		for k in range(SimHorde.seats, S.fighters.size()):
+ 			var f = S.fighters[k]
+ 			if f.hd == null or f.out or not DirFinish.sent(f) or DirFinish.held(f) or f.vy <= 0.0:
+@@ -6500,6 +6506,7 @@ var _cb_way_t: float = -100.0
+ var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
+ var launch_room: bool = CamPlaces.piece("launchRoom")   # launch-room (CamParams.LR_*; data/camera/swing.json pieces, off on main): the picture goes out for a launch only when that body would leave it too soon, and only as far as it needs: _lr_tick
+ var launch_room_ticks: int = CamParams.LR_TICKS
++var launch_room_least: float = CamParams.LR_SMALLEST   # ... a check sets it lower to see its row fail
+ var launch_room_sides: bool = true   # ... by the side as well as over the top
+ var launch_room_wide: bool = false   # ... and finish-room's own 8 in 100 wider for every launch stays too
+ var _lr: float = 0.0            # ... how much wider the picture is for it (log), its pace a second, and where it is going
+@@ -6519,6 +6526,7 @@ var _wb_high: float = 0.0       # ... how far his box is let down for his target
+ var _wb_high_t: float = -100.0
+ var calm_sweep: bool = CamPlaces.piece("calmSweep")   # calm-sweep (CamParams.POC_SWEEP_*; data/camera/swing.json pieces, off on main)
+ var _poc_sweeping: bool = false       # ... its cap binds this tick: the goal's zoom is the sweep's
++var _csw_out: bool = false            # ... it holds the picture out, or the picture is still on its way back from it (read by launch_room_check; nothing here reads it)
+ var _csw_vy: float = 0.0               # ... his speed up or down, smoothed, units a second
+ var _csw_py: float = 1.0e18            # ... his height last tick
+ var pile_top_speed: float = 0.0   # Orb's dial (dev keys; docs/ep/proposals/fast-but-readable-2026-12-14.md): the one-player calm picture's top speed while a fight is on, screen widths a second; 0 no ceiling (today). It gives way near the edge, so the player is never let out
+diff --git a/render/camera/tests/launch_room_check.gd b/render/camera/tests/launch_room_check.gd
+index 6efebbc..c1a7c9c 100644
+--- a/render/camera/tests/launch_room_check.gd
++++ b/render/camera/tests/launch_room_check.gd
+@@ -3,6 +3,7 @@ extends SceneTree
+ ## what it costs stays small. calm_brawl_check's own six fights, with the room and without it side by side.
+ ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/launch_room_check.gd -- [--old]
+ ## --old asks the same with the room off: the first row must fail.
++## --no-floor lets the room draw him as small as it likes: the row of 45 px must fail.
+ const PC = preload("res://render/camera/tests/pile_calm_check.gd")
+ const VW := 1280.0
+ const VH := 720.0
+@@ -55,7 +56,7 @@ func _init() -> void:
+ 	DirInterrupt.data().target.enabled = true
+ 	DirFinish.force = 1
+ 	for a in ARMS:
+-		arms.append({"way": 0.0, "ticks": 0, "still": 0, "cut": 0, "near": 0, "low": 0, "jolt": 0.0, "zoom": 0.0, "seen": [], "left": {}, "least": 1.0e9, "tall": 0.0, "small": 0, "tiny": 0, "out": [0.0, false, 0]})
++		arms.append({"way": 0.0, "ticks": 0, "still": 0, "cut": 0, "near": 0, "low": 0, "jolt": 0.0, "zoom": 0.0, "seen": [], "left": {}, "least": 1.0e9, "swept": 0, "least_swept": 1.0e9, "tall": 0.0, "small": 0, "tiny": 0, "out": [0.0, false, 0]})
+ 	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
+ 		_fight(sd)
+ 	var few: Array = [0.0, 0.0]
+@@ -67,7 +68,8 @@ func _init() -> void:
+ 	var n: float = maxf(a.ticks, 1.0)
+ 	ok(a.seen.size() >= 100 and few[0] <= SHORT_MOST, "an enemy sent up is seen for under half a second in %.1f of a hundred (at most %.0f; without it %.1f; %d launches)" % [few[0], SHORT_MOST, few[1], a.seen.size()])
+ 	ok(a.near > 1500 and 100.0 * a.low / maxf(a.near, 1.0) <= LOW_MOST, "near the ground the player is in the bottom third on %.1f%% of the ticks (at most %.0f)" % [100.0 * a.low / maxf(a.near, 1.0), LOW_MOST])
+-	ok(100.0 * a.small / n <= SMALL_MOST and a.least >= 45.0, "a standing body is under 60 px of 720 on %.1f%% of the ticks (at most %.0f), and never under 45 (%.0f)" % [100.0 * a.small / n, SMALL_MOST, a.least])
++	ok(100.0 * a.small / n <= SMALL_MOST and a.least >= 45.0, "a standing body is under 60 px of 720 on %.1f%% of the ticks (at most %.0f), and never under 45 (%.0f), but for calm-sweep" % [100.0 * a.small / n, SMALL_MOST, a.least])
++	ok(a.swept == 0 or a.least_swept >= CamParams.POC_SWEEP_R * VH - 0.1, "while calm-sweep has the picture out (%.1f%% of the ticks), a standing body is never under 35 px%s" % [100.0 * a.swept / n, " (%.1f)" % a.least_swept if a.swept > 0 else ""])
+ 	ok(a.ticks > 0 and a.cut == 0, "the player's head and feet are in the picture on every one of %d ticks (cut on %d)" % [a.ticks, a.cut])
+ 	ok(a.jolt <= JOLT, "the picture's pace changes by %.4f widths a tick at most (line %.3f)" % [a.jolt, JOLT])
+ 	print("GOES OUT %.1f times a minute with it, %.1f without" % [arms[0].out[2] * 3600.0 / n, arms[1].out[2] * 3600.0 / maxf(arms[1].ticks, 1.0)])
+@@ -99,6 +101,8 @@ func _fight(sd: int) -> void:
+ 	for a in ARMS:
+ 		var r: SplitRig = _rig(S, true)   # (calm-brawl on, as Orb's state has it)
+ 		r.launch_room = a[1] and not OS.get_cmdline_user_args().has("--old")
++		if OS.get_cmdline_user_args().has("--no-floor"):
++			r.launch_room_least = 0.03
+ 		rs.append(r)
+ 		last.append(null)
+ 		pan.append(Vector2.ZERO)
+@@ -151,7 +155,11 @@ func _fight(sd: int) -> void:
+ 			var fr: SplitFrame = r.current()
+ 			a.ticks += 1
+ 			var tall: float = float(fr.cam_z[0]) * BH
+-			a.least = minf(a.least, tall)
++			if r._csw_out:   # (calm-sweep has the picture out, by its own word: its own least size, POC_SWEEP_R)
++				a.swept += 1
++				a.least_swept = minf(a.least_swept, tall)
++			else:
++				a.least = minf(a.least, tall)
+ 			a.tall += tall
+ 			a.small += int(tall < 60.0)
+ 			a.tiny += int(tall < 48.0)
