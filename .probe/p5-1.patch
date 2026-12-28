@@ -1,0 +1,169 @@
+diff --git a/render/anim/anim_fighter.gd b/render/anim/anim_fighter.gd
+index d926edc82..658a5002d 100644
+--- a/render/anim/anim_fighter.gd
++++ b/render/anim/anim_fighter.gd
+@@ -3059,6 +3059,12 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
+ 		for n in ["upper_arm_", "forearm_", "hand_"]:
+ 			var bi: int = AnimRig.index[n + ("r" if _hang_right else "l")]
+ 			limp[bi] = q[bi]
++	if _hd_phi != 0.0:
++		# a body out cold has had the sim's spin taken out already, and this layer takes it out again below: hand that share back first. (Left in, the shift that goes with the turn stayed behind the new shape
++		# and put the body up to 29 units under the ground.)
++		var mine := Quaternion(Vector3(0, 0, 1), -_hd_phi * clampf(_sp_w / maxf(float(C.weight) * (0.6 if RenderAnim.reduced_motion else 1.0), 0.01), 0.0, 1.0))
++		q[1] = mine * q[1]
++		root_off = mine * root_off + _hd_arm - mine * _hd_arm
+ 	var under: Quaternion = q[0]
+ 	_wb_lay(tmp, hips_at, curl_at, _sp_w, "slide")
+ 	_wb_lean.erase("slide")
+@@ -3070,7 +3076,7 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
+ 	q[0] = under * Quaternion(Vector3(0, 0, 1), wrapf(2.0 * atan2(back.z, back.w), -PI, PI) * full)
+ 	if swing:
+ 		root_off.y += float(C.swing_lift) * sin(PI * k) * _sp_w
+-	root_off -= _lead_off * full
++	root_off -= _lead_off * full * (1.0 - _hd_limp)   # (the flight lean's shift: a body out cold had it wiped with every other, above, so taking it off again sank it)
+ 	for bi in limp:
+ 		q[bi] = limp[bi]
+ 	# along the ground he is on
+@@ -4475,7 +4481,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	_prof = prof
+ 	# On twos: a snappy fighter with nothing happening (no exchange, cue, reaction or beam) solves every second tick and the
+ 	# bone writes are skipped on the others. A blow always solves, so no contact frame is missed.
+-	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _jg.is_empty() and _fin_on == "" and not _fin_drawn and _idle(S, f):   # (a juggled body spins under its pose: solved every tick)
++	if version > 0 and float(prof.get("solve_hz", 60.0)) < 59.0 and (S.tick & 1) == 1 and _jg.is_empty() and _fin_on == "" and not _fin_drawn and not (RenderAnim.limp_ground and _hd_limp > 0.001 and f.state == "launched") and _idle(S, f):   # (a juggled body spins under its pose: solved every tick)
+ 		frame = RenderAnim._frame_key(S)
+ 		return
+ 	version += 1
+@@ -4746,6 +4752,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	if not zip.is_empty() or absf(_zip_tilt) > 0.002 or _zip_depth != 0.0 or (f.rush != null and float(f.rush.arc) != 0.0):
+ 		AnimZip.orient(self, S, f, dt)
+ 	_free_arm_slew(dt, String(f.state))
++	_hd_phi = 0.0
+ 	if _hd_limp > 0.001:
+ 		# out cold (a felled pack body, a downed seat): every later layer of the ground (the skid and tumble, the planted feet, the lean, the recovery in the air) is written for a body that is still fighting and sat it up as it
+ 		# slid (seen on a shore: the head back up to 53 units of 68 standing). So the limp pose is laid on again after all of them, and their offset of the root goes with it
+@@ -4766,6 +4773,8 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 			var arm: Vector3 = Vector3(0.0, FighterView.PIVOT_Y, 0.0) - (AnimRig.rest_local[1] + hips)   # from the pelvis to the view's turning point
+ 			q[1] = back * q[1]   # turned at the pelvis (the hip offset is read the same by the sockets and the skeleton there), the rest of the turn in the root's offset
+ 			root_off = back * root_off + arm - back * arm
++			_hd_phi = phi
++			_hd_arm = arm
+ 	else:
+ 		_hd_flat = 0.0
+ 	_wall_layer(S, f)
+@@ -4779,6 +4788,7 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	if RenderAnim.joint_audit:
+ 		audit["D"] = AnimJoints.violations(q, _rd.shape_key)
+ 	debug["limit_fix"] = AnimPose.limit_limbs(q, _rd.shape_key)
++	_limp_floor_layer(S, f, T)   # last: nothing after it may push a limp body back down
+ 	# 7. sockets: only the chains the views read (the head and the near hand); the rest is on demand
+ 	AnimPose.fk_chain(q, hips, gq, gp, SOCKET_CHAIN)
+ 	_full_fk = false
+@@ -4795,6 +4805,99 @@ func solve(S: SimState, f, prof: Dictionary) -> void:
+ 	frame = RenderAnim._frame_key(S)
+ 
+ 
++const LG_NEAR := 120.0     # higher over the ground than this and no part can reach it
++const LG_UNDER := 1.0       # units the drawn surface of the trunk, head, elbows and knees may rest in the ground
++const LG_DRAG := 3.0        # and of the hands and feet: a limp one drags in the dirt
++const LG_SETTLE := 400.0   # how fast the lift is let go once it isn't needed (units a second): up at once, down eased
++# the drawn body as round parts, each [bone, its middle from that bone, its radius] (AnimRig's mesh, front to back): what rests on the ground is the surface, not the joint in the middle of it
++const LG_TRUNK := [["pelvis", Vector3.ZERO, 6.0], ["spine_1", Vector3.ZERO, 6.0], ["spine_2", Vector3(0, 5, 0), 7.0], ["neck", Vector3.ZERO, 2.5], ["head", Vector3(0, 4, 0), 6.0], ["head", Vector3(0, 8, 0), 6.5],
++	["head", Vector3(0, 13, 0), 2.5], ["upper_arm_l", Vector3.ZERO, 3.6], ["upper_arm_r", Vector3.ZERO, 3.6], ["thigh_l", Vector3.ZERO, 4.4], ["thigh_r", Vector3.ZERO, 4.4]]
++const LG_LIMBS := [["upper_arm_l", [["forearm_l", Vector3.ZERO, 3.0], ["hand_l", Vector3.ZERO, 2.6], ["fingers_l", Vector3(0, -5, 0), 2.0]]],
++	["upper_arm_r", [["forearm_r", Vector3.ZERO, 3.0], ["hand_r", Vector3.ZERO, 2.6], ["fingers_r", Vector3(0, -5, 0), 2.0]]],
++	["thigh_l", [["shin_l", Vector3.ZERO, 3.4], ["foot_l", Vector3.ZERO, 3.0], ["foot_l", Vector3(9, 0, 0), 2.4]]],
++	["thigh_r", [["shin_r", Vector3.ZERO, 3.4], ["foot_r", Vector3.ZERO, 3.0], ["foot_r", Vector3(9, 0, 0), 2.4]]]]
++var _lg_lift: float = 0.0  # how far the limp body is held up off the ground it would sink into
++var _lg_T: float = -1.0
++
++
++## A joint's height over the ground under it (the ground itself: a body that has gone into water lies on the bed, not on the surface), as the view draws it.
++func _lg_height(S: SimState, f, pt: Vector3) -> float:
++	var v: Vector2 = _meet_screen(f, vface, pt, f)
++	return f.y + v.y - WorldTerrain.groundY(S, f.x + v.x, f.z)
++
++
++## A limp body is never drawn under the ground, sliding, bouncing or lying. The trunk, neck, head, shoulders and hips lift the whole body by what the lowest of them is under; an arm or leg still under after that turns up
++## at its shoulder or hip until it rests on the ground. It reads the ground and changes only the picture.
++func _limp_floor_layer(S: SimState, f, T: float) -> void:
++	var dt: float = clampf(T - _lg_T, 0.0, 0.1) if _lg_T >= 0.0 else 0.0
++	_lg_T = T
++	if not RenderAnim.limp_ground or _hd_limp <= 0.001 or f.out or f.y - WorldTerrain.groundY(S, f.x, f.z) > LG_NEAR:
++		_lg_lift = 0.0
++		return
++	# the world's up, in the body's own space (the view's turn and the sim's spin taken back off it)
++	var th: float = _meet_turn(f)
++	var m: float = -1.0 if vface < 0.0 else 1.0
++	var x1: float = -sin(float(f.rot))
++	var up := Vector3(m * x1 * cos(th), cos(float(f.rot)), -x1 * sin(m * th))
++	AnimPose.fk(q, hips, gq, gp)
++	var need: float = 0.0
++	for part in LG_TRUNK:
++		var ti: int = AnimRig.index[part[0]]
++		need = maxf(need, float(part[2]) - _lg_height(S, f, gp[ti] + gq[ti] * (part[1] as Vector3) + root_off) - LG_UNDER)
++	_lg_lift = maxf(need, move_toward(_lg_lift, 0.0, LG_SETTLE * dt))
++	root_off += up * _lg_lift
++	var bent: bool = false
++	for limb in LG_LIMBS:
++		var r: int = AnimRig.index[limb[0]]
++		var tips: Array = limb[1]
++		var mid: Array = tips[0]   # the elbow or knee
++		var mi_: int = AnimRig.index[mid[0]]
++		var end_: int = AnimRig.index[tips[1][0]]   # the wrist or ankle
++		# the elbow or knee under: the whole limb swings up from the shoulder or hip
++		AnimPose.fk(q, hips, gq, gp)
++		var d_mid: float = float(mid[2]) - _lg_height(S, f, gp[mi_] + root_off) - LG_UNDER
++		if d_mid > 0.0:
++			var arm: Vector3 = gp[mi_] - gp[r]
++			var n: float = maxf(arm.length(), 1.0)
++			var axis: Vector3 = arm.cross(up)
++			if axis.length_squared() < 0.0001:
++				axis = arm.cross(Vector3(0.0, 0.0, 1.0))   # (pointing straight down: any way round is up)
++			var rise: float = arm.dot(up) / n
++			var turn: float = asin(clampf(rise + d_mid / n, -1.0, 1.0)) - asin(clampf(rise, -1.0, 1.0))
++			q[r] = q[r] * gq[r].inverse() * Quaternion(axis.normalized(), turn) * gq[r]
++			bent = true
++		# the hand or foot under: where it was reaching for stops at the surface, and the limb is solved to there as the rig solves any reach, inside its joints
++		for pass_ in range(3):
++			AnimPose.fk(q, hips, gq, gp)
++			var worst: float = 0.0
++			for k in range(1, tips.size()):
++				var i: int = AnimRig.index[tips[k][0]]
++				var pt: Vector3 = gp[i] + gq[i] * (tips[k][1] as Vector3)
++				worst = maxf(worst, float(tips[k][2]) - _lg_height(S, f, pt + root_off) - LG_DRAG)
++			if worst <= 0.0:
++				break
++			AnimPose.ik_limb(q, gq, gp, r, mi_, end_, gp[end_] + up * worst, gp[mi_] + up * (worst * 0.5), 1.0 if String(limb[0]).begins_with("upper_arm") else -1.0, _rd.shape_key, 0.0, true)
++			bent = true
++	if not bent:
++		return
++	for k in range(3):   # (a shoulder's range depends on the elbow under it)
++		if AnimPose.limit_limbs(q, _rd.shape_key) < 0.0005:
++			break
++	# where a joint stops a limb short of the surface, the whole body rides up by what is left
++	AnimPose.fk(q, hips, gq, gp)
++	var left: float = 0.0
++	for part in LG_TRUNK:
++		var i: int = AnimRig.index[part[0]]
++		left = maxf(left, float(part[2]) - _lg_height(S, f, gp[i] + gq[i] * (part[1] as Vector3) + root_off) - LG_UNDER)
++	for limb in LG_LIMBS:
++		for k in range(limb[1].size()):
++			var part: Array = limb[1][k]
++			var i: int = AnimRig.index[part[0]]
++			left = maxf(left, float(part[2]) - _lg_height(S, f, gp[i] + gq[i] * (part[1] as Vector3) + root_off) - (LG_UNDER if k == 0 else LG_DRAG))
++	root_off += up * left
++	_lg_lift += left
++
++
+ ## Nothing is asking for a precise pose this tick.
+ func _idle(S: SimState, f) -> bool:
+ 	var ex = S.dirS.ex
+@@ -7754,6 +7857,8 @@ var _sg_roll: float = 0.0
+ var _hd_limp: float = 0.0          # how limp the body is (the fallen or the downed): its pose is laid on again after every later layer
+ var _hd_limp_pose: AnimPose = null
+ var _hd_flat: float = 0.0          # how far the view's launch spin is taken back out (1 on the ground, 0 tumbling in the air)
++var _hd_phi: float = 0.0           # the turn the limp layer took out this solve, and the arm it took it about: the performed slide hands its share back
++var _hd_arm := Vector3.ZERO
+ var _ro_on: bool = false            # a felled body's roll over is counting (_roll_layer)
+ var _ro_ang: float = 0.0            # ... how far over it is drawn (radians, one whole turn at most)
+ var _ro_rot: float = 0.0            # ... the sim's rot as last read
