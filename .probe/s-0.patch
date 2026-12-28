@@ -1,0 +1,196 @@
+diff --git a/sim/world/tools/drowned_probe.gd b/sim/world/tools/drowned_probe.gd
+new file mode 100644
+index 0000000..22c1f64
+--- /dev/null
++++ b/sim/world/tools/drowned_probe.gd
+@@ -0,0 +1,93 @@
++extends "res://sim/world/tools/check_base.gd"
++## PROBE (print only; World, 28 December; the EP): seed 48 at small had one point of 20,000 that is land with the deep seas off and sea with them on. It draws generator_run's own points and, for each such
++## point, says where it is, what each field read, the four nodes round it on each, and whether its cell is refined. On the new planets (node tools/orb-state.mjs . first).
++##   godot --headless --path . --script res://sim/world/tools/drowned_probe.gd [-- --seed=48 --size=small]
++
++const POINTS: int = 20000
++const DRAWS_MAX: int = 200000
++
++
++func _arg(name_: String, d: String) -> String:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--" + name_ + "="):
++			return a.substr(name_.length() + 3)
++	return d
++
++
++## The nodes round q on a field: their heights in units, and whether the cell is refined.
++func _cell(F, q: Array) -> String:
++	WorldField._locate(q[0], q[1], q[2], F.N)
++	var face: int = WorldField._lf
++	var i: int = clampi(int(WorldField._la), 0, F.N - 1)
++	var j: int = clampi(int(WorldField._lb), 0, F.N - 1)
++	var u: float = WorldField._la - float(i)
++	var v: float = WorldField._lb - float(j)
++	var h: PackedStringArray = []
++	for k in range(4):
++		h.append("%.3f" % F.h[WorldField.ensure(F, face, i + (k & 1), j + (k >> 1))])
++	return "face %d cell %d %d at %.3f %.3f, nodes %s, refined %s" % [face, i, j, u, v, ", ".join(h), str(F.refine and WorldField.cellRefined(F, face, i, j))]
++
++
++func _init() -> void:
++	var sd: int = int(_arg("seed", "48"))
++	var size: String = _arg("size", "small")
++	var su: Dictionary = {"planet": sd, "planetGen": 3, "planetSize": size, "horde": false, "intro": false, "walls": true}
++	WorldFieldCache.enabledOverride = 0
++	WorldLand.dataHash()
++	SimConst.setPlanet(WorldPlanetSize.colsOf(su))
++	WorldDials.use(su)
++	WorldClimate.useGen(3)
++	var P = WorldPlanet.make(sd)
++	WorldField.forget()
++	var Foff = WorldField.of(P)
++	WorldField.forget()
++	var Fon = WorldField.of(P)
++	WorldField.forget()
++	var keep: bool = P.deepSea
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 100 + P.seed
++	var land: int = 0
++	var drowned: int = 0
++	var draws: int = 0
++	while draws < DRAWS_MAX and (draws < POINTS or land < POINTS):
++		var z: float = rng.randf_range(-1.0, 1.0)
++		var ang: float = rng.randf_range(0.0, TAU)
++		var r: float = sqrt(1.0 - z * z)
++		var q: Array = [r * cos(ang), z, r * sin(ang)]
++		P.deepSea = false
++		WorldField.sample(Foff, q[0], q[1], q[2])
++		var was: float = Foff.oh
++		var forMedian: bool = draws < POINTS and was < 0.0
++		var forLand: bool = was >= 0.0 and land < POINTS
++		draws += 1
++		if not forMedian and not forLand:
++			continue
++		P.deepSea = true
++		WorldField.sample(Fon, q[0], q[1], q[2])
++		if not forLand:
++			continue
++		land += 1
++		if Fon.oh >= 0.0:
++			continue
++		drowned += 1
++		var now: float = Fon.oh
++		print("  PROBE drowned point %d (draw %d) %s: off %.6f, on %.6f units" % [drowned, draws, str(q), was, now])
++		P.deepSea = false
++		WorldField.sample(Foff, q[0], q[1], q[2])
++		print("    off again %.6f; %s" % [Foff.oh, _cell(Foff, q)])
++		P.deepSea = true
++		WorldField.sample(Fon, q[0], q[1], q[2])
++		print("    on again %.6f; %s" % [Fon.oh, _cell(Fon, q)])
++		print("    on the field read with them off: %.6f" % _off(Fon, P, q))
++	P.deepSea = keep
++	print("  PROBE seed %d %s: %d drowned of %d land points" % [sd, size, drowned, land])
++	print("DROWNED PROBE: done" if land > 0 else "DROWNED PROBE: found no land")
++	end_check(0 if land > 0 else 1)
++
++
++## The field whose nodes were made with the deep seas on, read with them off: the nodes' own part of the difference.
++func _off(F, P, q: Array) -> float:
++	P.deepSea = false
++	WorldField.sample(F, q[0], q[1], q[2])
++	P.deepSea = true
++	return F.oh
+diff --git a/sim/world/tools/sea_today_probe.gd b/sim/world/tools/sea_today_probe.gd
+new file mode 100644
+index 0000000..91c0c94
+--- /dev/null
++++ b/sim/world/tools/sea_today_probe.gd
+@@ -0,0 +1,78 @@
++extends "res://sim/world/tools/check_base.gd"
++## PROBE (print only; World, 28 December; the EP): how deep the sea is on today's planets (generation 3, deep seas off) beside the same planet with them on, size by size, on the same points (generator_run's
++## draw: uniform on the sphere, seed 100 + the planet's; the points between floes left out). On the new planets (node tools/orb-state.mjs . first).
++##   godot --headless --path . --script res://sim/world/tools/sea_today_probe.gd [-- --seeds=1,2 --sizes=small,medium,big]
++
++const POINTS: int = 20000
++const BH: float = 75.0
++
++
++func _arg(name_: String, d: String) -> String:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--" + name_ + "="):
++			return a.substr(name_.length() + 3)
++	return d
++
++
++func _floes(P, q: Array) -> bool:
++	var c: Dictionary = P.c
++	if not (q[1] > 0.0 and q[1] > float(c.polarY) - 0.1):
++		return false
++	var conc: float = (q[1] - c.packEdgeY) / c.packWidth + (WorldPlanet._fbm(P.nm, P.R, q[0], q[1], q[2], c.packNoiseScale, int(c.packNoiseOct), P.seed + int(c.sPackEdge)) - 0.5) * c.packNoiseAmp
++	return conc > float(c.packMin)
++
++
++func _mid(a: PackedFloat64Array) -> float:
++	a.sort()
++	return a[a.size() / 2] if a.size() > 0 else -1.0
++
++
++func _init() -> void:
++	var seeds: PackedStringArray = _arg("seeds", "1,2,3,4,5,6,7,8").split(",")
++	var sizes: PackedStringArray = _arg("sizes", "small,medium,big").split(",")
++	WorldFieldCache.enabledOverride = 0
++	WorldLand.dataHash()
++	var done: int = 0
++	var less: int = 0
++	for size in sizes:
++		for s in seeds:
++			var sd: int = int(s)
++			var su: Dictionary = {"planet": sd, "planetGen": 3, "planetSize": size, "horde": false, "intro": false, "walls": true}
++			SimConst.setPlanet(WorldPlanetSize.colsOf(su))
++			WorldDials.use(su)
++			WorldClimate.useGen(3)
++			var P = WorldPlanet.make(sd)
++			WorldField.forget()
++			var Foff = WorldField.of(P)
++			WorldField.forget()
++			var Fon = WorldField.of(P)
++			WorldField.forget()
++			var keep: bool = P.deepSea
++			var rng := RandomNumberGenerator.new()
++			rng.seed = 100 + P.seed
++			var today := PackedFloat64Array()
++			var deep := PackedFloat64Array()
++			for i in range(POINTS):
++				var z: float = rng.randf_range(-1.0, 1.0)
++				var ang: float = rng.randf_range(0.0, TAU)
++				var r: float = sqrt(1.0 - z * z)
++				var q: Array = [r * cos(ang), z, r * sin(ang)]
++				P.deepSea = false
++				WorldField.sample(Foff, q[0], q[1], q[2])
++				var was: float = Foff.oh
++				if was >= 0.0 or _floes(P, q):
++					continue
++				P.deepSea = true
++				WorldField.sample(Fon, q[0], q[1], q[2])
++				today.append(-was / BH)
++				deep.append(-Fon.oh / BH)
++			P.deepSea = keep
++			var a: float = _mid(today)
++			var b: float = _mid(deep)
++			done += 1
++			if b < a:
++				less += 1
++			print("  PROBE sea %s seed %d: sea points %d of %d; median depth today %.2f bh, deep seas on %.2f bh; made with them %s" % [size, sd, today.size(), POINTS, a, b, str(keep)])
++	print("  PROBE sea: %d planets, %d shallower with the deep seas on than today" % [done, less])
++	print("SEA TODAY PROBE: done" if done > 0 else "SEA TODAY PROBE: read nothing")
++	end_check(0 if done > 0 else 1)
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index ff85e19..553aea0 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -230,6 +230,8 @@
+     "globe_audit": "soak: 40 AI matches on gen 3 planets, steps over 1 body height in the store ground (the goal 0 to 6 a match); minutes long, run by hand at below-normal priority",
+     "pin": "helper: WorldPin.shipped() sets main's pre-GW1a data in memory for the checks that test the old path, no verdict",
+     "statics_census": "helper: every static var of the sim scripts read by name and reduced to a digest, so two moments can be diffed (docs/world/planet-build-audit.md); no verdict",
++    "sea_today_probe": "probe, run by hand in a job: the sea's depth on today's planets beside the deep seas on",
++    "drowned_probe": "probe, run by hand in a job: where a planet's land goes under with the deep seas on",
+     "dig_probe": "probe: digests of the ground, towns, lakes and records for ten setups, printed for a before-and-after compare (docs/world/stepped-world-2.md); run by hand, one at a time, below normal priority; no verdict",
+     "build_probe": "probe: one cold planet build at a size and generation, its stage A and B times, memory and the statics each wrote (docs/world/planet-build-audit.md; run by hand, one at a time, below normal priority); no verdict",
+     "check_base": "helper: the script every check extends, so a script error ends the run instead of leaving it idle for ever, no verdict",
