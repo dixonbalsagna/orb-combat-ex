@@ -1,0 +1,438 @@
+diff --git a/render/tools/hole_probe.gd b/render/tools/hole_probe.gd
+new file mode 100644
+index 000000000..b53aa663c
+--- /dev/null
++++ b/render/tools/hole_probe.gd
+@@ -0,0 +1,432 @@
++extends SceneTree
++## Reading only, never landed (the EP, 2026-12-28): how the land in front of a fresh hole may open. In front of the fight's line land is held under a slope of 0.10, at most 0.9 of a body over the line (RenderNearRamp). When a
++## hit digs a hole on the line, whoever stands in it is seen only if land in front of it goes down too, or if the lens rises. This lays the ways to open it beside each other, on paper, on the match's own ground.
++##   godot --headless --path . --script res://render/tools/hole_probe.gd -- --planets=7,4,5,9 --size=big [--places=24]
++## At places evenly round the line the camera comes to rest on the two; then the first of them gets a hole under his feet: one blow's, several blows' in nearly one place, or a special's.
++##   FALLING: in the hit's own frame, from where the lens stood before it: land the hit itself didn't touch that lies lower than before, by more than 2 pixels at 1920x1200. Land the player saw before the hit, and land that
++##            only came in sight with it, are counted apart. The hit's dust isn't taken for cover. The largest falls of the way that opens touched land and shuts toward its edge are named; a hole of several blows isn't read for it.
++##   HIDDEN:  how much of a fighter who stands anywhere on the hole's floor the land in front hides, once the lens is there: at rest, and raised (not tipped) till it looks down on the line at 8 degrees.
++##   BACK:    the fight goes on along the line, 300 to 2,000 units: land round the hole that lies higher or lower than it did, by more than 2 pixels.
++## The last lines are the table over everything the run read: no line above them is the whole. A turn of the planet isn't read, nor the points the card draws land at.
++
++const BH: float = 75.0
++const SLOPE: float = 0.10
++const TOP: float = 0.9            # ... body heights
++const CLOSE: float = 0.5          # how fast the opening shuts toward the edge of the touched land, for the way that shuts
++const HOLES: Array = [["one blow, 1 bh deep", 240.0, 75.0, 15.0], ["one blow, 2.5 deep", 500.0, 187.5, 40.0], ["several blows, 4 deep", 360.0, 110.0, 25.0, 4.0], ["several blows, 6.3 deep", 420.0, 130.0, 30.0, 6.3], ["a special, 5.6 deep", 2400.0, 420.0, 0.0]]   # each blow's radius, depth, rim; several: till the middle is so many body heights deep
++const BLOWS: int = 14             # ... and never more than this
++const SHUT_IN: float = 4.0        # the way that opens from a little further inside the reach
++const RIMS: Array = [4.0, 20.0, 100.0, 1.0e9]
++const WAYS: Array = ["the closing form (now)", "touched land, to its edge", "touched land, shutting", "all the way", "only what was dug", "touched, shutting, 4 in"]
++const OLD: int = 0
++const EDGE: int = 1
++const SHUT: int = 2
++const ALL: int = 3
++const NONE_: int = 4
++const SHUT4: int = 5
++const LENS: Array = [0.0, 8.0]   # degrees over the line; 0: at rest (the look-down of 12 was dropped, the EP, 2026-12-28)
++const FAR: float = 10.0 * BH      # land this far in front, or further, is counted apart
++const APART: Array = [180.0, 1200.0, 2400.0]
++const WALK: Array = [300.0, 600.0, 1200.0, 2000.0]
++const STEP: float = 30.0
++const COLS: int = 41
++const PX: float = 1200.0 / 720.0
++const LEAST_PX: float = 2.0       # the EP's bar
++const HIDE_MOST: float = 3.0      # ... and this: percent of the places on the floor where half a fighter or more is hidden
++const NAMED: int = 20             # the largest falls, a planet
++
++var main: Node
++var planets: Array = [7, 4, 5, 9]
++var size: String = "big"
++var places: int = 24
++var S: SimState
++var tg: RenderTileGround
++var named: int = 0
++# the hole in hand
++var kind: int = 0
++var hole_at := Vector3.ZERO
++var hole_x: float = 0.0
++var out_r: float = 0.0            # how far its touch reaches
++var blows: Array = []             # the hole's blows: [its middle, how far it touches]
++var falls: Array = []             # land inside the reach that the blow didn't move and the shutting way lets down: [px, the line about it, how far inside]
++var falls4: Array = [0, 0.0]      # ... and what's left of them when it opens from SHUT_IN further in
++var deeps: Array = []             # how deep the holes of several blows came to be, and with how many
++var total: Dictionary = {}        # planet -> its table; "all" is added up from them
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = Array(a.trim_prefix("--planets=").split(",")).map(func(s: String) -> int: return int(s))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++		elif a.begins_with("--places="):
++			places = int(a.trim_prefix("--places="))
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++## A way's sums: [falling places seen before the hit, the most px, pictures with any; the same three for places seen only after it; the same for touched land that goes down further than it was dug; places back, most px, walks
++## with any], then for each hole and lens [places on its floor, a tenth of a body hidden, half of one].
++func _empty() -> Array:
++	var out: Array = []
++	for w in range(WAYS.size()):
++		var h: Array = []
++		for k in range(HOLES.size() * LENS.size()):
++			h.append([0, 0, 0, 0, 0])
++		out.append({"seen": [0, 0.0, 0], "after": [0, 0.0, 0], "touched": [0, 0.0, 0], "back": [0, 0.0, 0], "hid": h})
++	return out
++
++
++func _run() -> void:
++	await process_frame
++	for p in planets:
++		total[p] = {"ways": _empty(), "pictures": 0, "walks": 0, "seen": 0}
++		_one(int(p))
++	print("")
++	for p in planets:
++		for s in total[p].get("falls", []):
++			print(s)
++	print("")
++	for p in planets:
++		_table("planet %d %s" % [p, size], total[p])
++	if planets.size() > 1:
++		var all: Dictionary = {"ways": _empty(), "pictures": 0, "walks": 0, "seen": 0}
++		for p in planets:
++			for k in ["pictures", "walks", "seen"]:
++				all[k] += total[p][k]
++			for w in range(WAYS.size()):
++				for k in ["seen", "after", "touched", "back"]:
++					all.ways[w][k][0] += total[p].ways[w][k][0]
++					all.ways[w][k][1] = maxf(all.ways[w][k][1], total[p].ways[w][k][1])
++					all.ways[w][k][2] += total[p].ways[w][k][2]
++				for q in range(HOLES.size() * LENS.size()):
++					for i in range(5):
++						all.ways[w].hid[q][i] += total[p].ways[w].hid[q][i]
++		_table("ALL %d planets" % planets.size(), all)
++	print("HOLE: read")
++	quit(0)
++
++
++func _table(name: String, t: Dictionary) -> void:
++	print("HOLE TABLE, %s, everything read: %d pictures with a fresh hole, %d walks on from one, %d seen places the hits didn't touch" % [name, t.pictures, t.walks, t.seen])
++	for w in range(WAYS.size()):
++		var e: Dictionary = t.ways[w]
++		var fall: bool = e.seen[0] == 0 and e.back[0] == 0
++		print("   %-27s FALLING, seen before: %d places over 2 px, %.0f px at most, in %d pictures; seen only after: %d, %.0f px, in %d; touched land lower than it was dug: %d, %.0f px, in %d; BACK: %d, %.0f px, in %d walks%s" % [WAYS[w] + ":",
++				e.seen[0], e.seen[1], e.seen[2], e.after[0], e.after[1], e.after[2], e.touched[0], e.touched[1], e.touched[2], e.back[0], e.back[1], e.back[2], "" if t.pictures == 0 else (" -> inside the bar of 2 px" if fall else " -> OVER the bar of 2 px")])
++		for l in range(LENS.size()):
++			var parts: PackedStringArray = []
++			var n: int = 0
++			var half: int = 0
++			for k in range(HOLES.size()):
++				var q: Array = e.hid[k * LENS.size() + l]
++				n += q[0]
++				half += q[2]
++				parts.append("%s %.1f%% (a tenth: %.1f%%; by land over 10 bh in front: %.0f in 100 of the half hidden, that land %.1f bh in front on average)" % [HOLES[k][0], 100.0 * q[2] / maxf(q[0], 1.0), 100.0 * q[1] / maxf(q[0], 1.0),
++						100.0 * q[3] / maxf(q[2], 1.0), q[4] / BH / maxf(q[2], 1.0)])
++			print("      lens %-10s half a fighter or more HIDDEN at %.1f%% of the places on the holes' floors%s: %s" % ["at rest:" if l == 0 else "at %.0f°:" % LENS[l], 100.0 * half / maxf(n, 1.0),
++					"" if n == 0 else (", inside the bar of 3%" if 100.0 * half / n <= HIDE_MOST else ", OVER the bar of 3%"), "; ".join(parts)])
++
++
++## The two put there, and the camera let come to rest. Returns in how many frames it stood still; 0 when it never did.
++func _stand(x: float, apart: float) -> int:
++	var was := Vector3.INF
++	var still: int = 0
++	for k in range(900):
++		for i in range(2):
++			var f = S.fighters[i]
++			f.x = SimWrap.wrap(x + (float(i) - 0.5) * apart)
++			f.y = maxf(WorldTerrain.groundY(S, f.x), 0.0)
++			f.vx = 0.0
++			f.vy = 0.0
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++		var rig = main.pane.cam_rig
++		var now := Vector3(main.pane.view_cam_x, rig.position.y, rig.position.z)
++		still = still + 1 if k > 30 and now.distance_to(was) < 0.05 else 0
++		was = now
++		if still >= 20:
++			return k + 1
++	return 0
++
++
++## The match's own ground: as nothing was dug, and as the hits have left it.
++func _land(d: Vector3) -> float:
++	var g: Vector2 = tg.field.line_ground(d)
++	return maxf(maxf(g.x, g.y), 0.0)
++
++
++func _now(d: Vector3) -> float:
++	var g: Vector2 = tg.field.line_ground(d)
++	return maxf(maxf(g.x + WorldStore.heightDelta(S, d.x, d.y, d.z), g.y), 0.0)
++
++
++func _py(d: Vector3, y: float) -> float:
++	var rr: float = tg._reff + y
++	return (main.pane.cam_rig as Camera3D).unproject_position(Vector3(rr * d.dot(tg._hd), rr * d.dot(tg._pv) - tg._reff, rr * d.dot(tg._sd))).y
++
++
++## How far inside the land the hit reaches d lies: by the hit's own measures, as the ramp could have them.
++func _inside(d: Vector3) -> float:
++	var most: float = -INF
++	for e in blows:
++		most = maxf(most, float(e[1]) - (d - (e[0] as Vector3)).length() * tg.field.R)
++	return most
++
++
++func _hold(d: Vector3, foot: float, opened: float) -> float:
++	RenderNearRamp.dugfoot = foot
++	return tg.ramp.hold(1.0e6, d, tg._pv, tg._hd, tg._sd, tg.field.R, opened)
++
++
++## How high each of the WAYS lets land stand at d with the hole there, and last how high it could before.
++func _limits(d: Vector3) -> PackedFloat64Array:
++	var shut: float = _hold(d, 0.0, 0.0)
++	var all: float = _hold(d, -1.0, 1.0)
++	var deep: float = maxf(shut - all, 0.0)
++	var room: float = _inside(d)
++	return PackedFloat64Array([_hold(d, 0.0, 1.0), shut - (deep if room > 0.0 else 0.0), shut - minf(deep, CLOSE * maxf(room, 0.0)), all, shut, shut - minf(deep, CLOSE * maxf(room - SHUT_IN, 0.0)), shut])
++
++
++func _one(planet: int) -> void:
++	RenderNearRamp.on = true
++	main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": planet, "planetSize": size, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
++	while main.host.loading() or not main._build_queue.is_empty():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	WorldTrench.setOn(true)
++	tg = main.pane._tiles
++	if S.frame == null or tg == null:
++		print("HOLE planet %d %s: this game can't play it" % [planet, size])
++		return
++	print("HOLE planet %d %s: %.0f units from its middle to the sea, the planets' kind %d" % [planet, size, tg.field.R, WorldClimate.genNow()])
++	RenderNearRamp._data = RenderNearRamp.numbers().duplicate()
++	RenderNearRamp._data["slope"] = SLOPE
++	RenderNearRamp.top = BH * TOP
++	RenderNearRamp.knee = -1.0
++	named = 0
++	var t: Dictionary = total[planet]
++	for run in range(HOLES.size() * APART.size()):
++		kind = run / APART.size()
++		var apart: float = APART[run % APART.size()]
++		var left: Array = [0, 0, 0]   # places not read: the camera under the line's ground, or never at rest, or the hole out of the picture
++		var read: int = 0
++		for q in range(places):
++			var x: float = SimWrap.wrap(SimConst.W * (float(q) + 0.12 + 0.11 * float(run)) / float(places))   # (every hole on ground of its own)
++			if WorldTerrain.groundY(S, x) <= 5.0:   # the sea, or a shore
++				continue
++			var mid: float = SimWrap.wrap(x + 0.5 * apart)   # (the first of the two stands at x)
++			var had: Array = [S.store.duplicate(), int(S.storeN), int(S.storeHash)]
++			var why: int = _place(t, x, mid, apart)
++			if why < 0:
++				read += 1
++			else:
++				left[why] += 1
++			S.store = had[0]
++			S.storeN = had[1]
++			S.storeHash = had[2]
++			main.frame(1.0 / 60.0)
++		deeps.sort()
++		print("   %s, fighters %.0f apart: %d places read (left out: %d with the lens under the line's ground, %d where it never came to rest, %d with the hole out of the picture)%s" % [HOLES[kind][0], apart, read, left[0], left[1], left[2],
++				"; the middle one is %.1f bh deep, from %.1f to %.1f, of %d blows" % [deeps[deeps.size() / 2][0], deeps[0][0], deeps[-1][0], deeps[deeps.size() / 2][1]] if not deeps.is_empty() else ""])
++		deeps = []
++	RenderNearRamp.dugfoot = 0.0
++	RenderNearRamp.top = 0.0
++	falls.sort_custom(func(p, q): return float(p[0]) > float(q[0]))
++	var by: PackedStringArray = []
++	var low: float = -INF
++	for edge in RIMS:
++		var some: Array = falls.filter(func(e): return float(e[2]) > low and float(e[2]) <= float(edge))
++		by.append("%s: %d, %.0f px at most" % ["up to %.0f units inside" % edge if float(edge) < 1.0e8 else "further in", some.size(), some[0][0] if not some.is_empty() else 0.0])
++		low = edge
++	var line: String = "HOLE FALLS, planet %d %s: the shutting way lets down %d places over 2 px that the player saw, inside a blow's reach, and that the blow itself moved by nothing. %s. Opening from %.0f units further in leaves %d, %.0f px at most" % [
++			planet, size, falls.size(), "; ".join(by), SHUT_IN, falls4[0], falls4[1]]
++	total[planet]["falls"] = [line] + falls.slice(0, NAMED).map(func(e): return "     %.1f px: %s" % [e[0], e[1]])
++	falls = []
++	falls4 = [0, 0.0]
++
++
++## One hole under the first of the two, at x. Returns why it wasn't read, or -1.
++func _place(t: Dictionary, x: float, mid: float, apart: float) -> int:
++	if _stand(mid, apart) == 0 or tg.ramp == null or tg.ramp.line == null:
++		return 1
++	var rig = main.pane.cam_rig
++	var foot: Vector3 = tg._dir_of(Vector2(0.0, 0.01))
++	if rig.position.y <= _land(foot):
++		return 0
++	hole_x = SimWrap.sdx(main.pane.view_cam_x, x)
++	var dist: float = rig.dist
++	var half: float = rig.half_width(1280.0)
++	if absf(hole_x) > half:
++		return 2
++	var before: Transform3D = rig.transform
++	var reff: float = tg._reff
++	var spec: Array = HOLES[kind]
++	hole_at = tg._dir_of(Vector2(hole_x, 0.0))
++	blows = []
++	out_r = WorldStore.REACH_R * float(spec[1])
++	for k in range(BLOWS if spec.size() > 4 else 1):
++		var b: Vector3 = tg._dir_of(Vector2(hole_x + 110.0 * sin(2.4 * float(k)), 70.0 * sin(1.7 * float(k)))) if k > 0 else hole_at   # (no two in quite the same place)
++		WorldStore.add(S, b.x, b.y, b.z, spec[1], spec[2], spec[3], 1.0, 0, 0, S.T, 0)
++		blows.append([b, out_r])
++		if spec.size() > 4 and -WorldStore.heightDelta(S, hole_at.x, hole_at.y, hole_at.z) >= float(spec[4]) * BH:
++			break
++	deeps.append([-WorldStore.heightDelta(S, hole_at.x, hole_at.y, hole_at.z) / BH, blows.size()])
++	if _stand(mid, apart) == 0:
++		return 1
++	hole_x = SimWrap.sdx(main.pane.view_cam_x, x)
++	# the hit's own frame: the lens where it was
++	var after: Transform3D = rig.transform
++	rig.transform = Transform3D(before.basis, before.origin + Vector3(0.0, reff - tg._reff, 0.0))
++	if spec.size() <= 4:   # (a hole of several blows opened with each of them: what fell in the last one's frame isn't read)
++		_falling(t, x, apart, half, dist)
++	rig.transform = after
++	# then who stands on its floor
++	var under: float = _land(foot)
++	for l in range(LENS.size()):
++		if l > 0:
++			rig.position.y = maxf(after.origin.y, under + tan(deg_to_rad(LENS[l])) * rig.dist)
++		_hidden(t, l, half, rig.dist)
++		rig.transform = after
++	t.pictures += 1
++	if apart == APART[0]:
++		_walk(t, x, mid, apart)
++	return -1
++
++
++func _falling(t: Dictionary, x: float, apart: float, half: float, dist: float) -> void:
++	var n: int = int(0.95 * dist / STEP)
++	var any: Array = WAYS.map(func(_w): return [false, false, false])
++	for c in range(2 * COLS - 1):
++		var side: float = half * (float(c) / float(COLS - 1) - 1.0)
++		var top0: float = 720.0   # the highest land so far, from the lens inward: what lies behind it isn't seen
++		var top1: Array = WAYS.map(func(_w): return 720.0)
++		for q in range(n, 0, -1):
++			var z: float = STEP * float(q)
++			var d: Vector3 = tg._dir_of(Vector2(side * (1.0 - z / dist), z))
++			var h0: float = _land(d)
++			var h1: float = _now(d)
++			var room: float = _inside(d)
++			var out: bool = room <= 0.0   # (by the hit's reach, not by how far the land moved: where its dig and its heap cancel out, it touched the land all the same)
++			var lay: bool = absf(WorldStore.heightDelta(S, d.x, d.y, d.z)) < 0.01
++			var lim: PackedFloat64Array = _limits(d)
++			var y0: float = minf(h0, lim[WAYS.size()])
++			var p0: float = _py(d, y0)
++			var see0: bool = p0 < top0 and p0 >= 0.0
++			top0 = minf(top0, p0)
++			if see0 and out:
++				t.seen += 1
++			for w in range(WAYS.size()):
++				var y1: float = minf(h1, lim[w])
++				var p1: float = _py(d, y1)
++				var see1: bool = p1 < float(top1[w]) and p1 >= 0.0
++				top1[w] = minf(float(top1[w]), p1)
++				if not (see0 or see1):
++					continue
++				var by: float = absf(p1 - p0) * PX if out else maxf(_py(d, minf(y0, h1)) - p1, -1.0e6) * -PX   # (touched: what it goes down past its own dig)
++				if by <= LEAST_PX:
++					continue
++				var into: String = ("seen" if see0 else "after") if out else "touched"
++				if into == "touched" and not see0:
++					continue
++				var e: Array = t.ways[w][into]
++				e[0] += 1
++				e[1] = maxf(e[1], by)
++				any[w][["seen", "after", "touched"].find(into)] = true
++				if lay and see0 and w == SHUT:
++					falls.append([by, "%s at %.0f, fighters %.0f apart: %.0f along from its middle and %.0f in front, %.1f inside the reach: from %.1f to %.1f; the land there stood %.1f, the blow moved it %.3f" % [HOLES[kind][0], x, apart,
++							atan2(d.dot(tg._hd), d.dot(tg._pv)) * tg.field.R - hole_x, z, room, y0, y1, h0, WorldStore.heightDelta(S, d.x, d.y, d.z)], room])
++				if lay and see0 and w == SHUT4:
++					falls4[0] += 1
++					falls4[1] = maxf(falls4[1], by)
++	for w in range(WAYS.size()):
++		for i in range(3):
++			if any[w][i]:
++				t.ways[w][["seen", "after", "touched"][i]][2] += 1
++
++
++## Somebody anywhere on the hole's floor in the picture: how much of them the land in front hides.
++func _hidden(t: Dictionary, l: int, half: float, dist: float) -> void:
++	var wide: float = 0.8 * float(HOLES[kind][1])
++	var n: int = int(0.9 * dist / STEP)
++	for c in range(COLS):
++		var side: float = hole_x + wide * (2.0 * float(c) / float(COLS - 1) - 1.0)
++		if absf(side) > half:
++			continue
++		var on: Vector3 = tg._dir_of(Vector2(side, 0.0))
++		var y: float = _now(on)
++		var feet: float = _py(on, y)
++		var body: float = maxf(feet - _py(on, y + BH), 0.01)
++		var high: Array = WAYS.map(func(_w): return 1.0e6)
++		var by: Array = WAYS.map(func(_w): return 0.0)   # how far in front the land lies that hides the most
++		for r in range(1, n + 1):
++			var z: float = STEP * float(r)
++			var d: Vector3 = tg._dir_of(Vector2(side * (1.0 - z / dist), z))
++			var h: float = _now(d)
++			var lim: PackedFloat64Array = _limits(d)
++			for w in range(WAYS.size()):
++				var p: float = _py(d, minf(h, lim[w]))
++				if p < float(high[w]):
++					high[w] = p
++					by[w] = z
++		for w in range(WAYS.size()):
++			var gone: float = (feet - float(high[w])) / body
++			var e: Array = t.ways[w].hid[kind * LENS.size() + l]
++			e[0] += 1
++			e[1] += 1 if gone > 0.1 else 0
++			if gone > 0.5:
++				e[2] += 1
++				e[3] += 1 if float(by[w]) >= FAR else 0
++				e[4] += by[w]
++
++
++## The fight goes on along the line: does the land round the hole stay as it lay?
++func _walk(t: Dictionary, x: float, mid: float, apart: float) -> void:
++	var at: Array = []
++	var was: Array = []
++	for a in range(-12, 13):
++		for b in range(15):
++			var d: Vector3 = tg._dir_of(Vector2(hole_x + 100.0 * float(a), 30.0 + 60.0 * float(b)))
++			at.append(d)
++			was.append(_heights(d))
++	for far in WALK:
++		if _stand(SimWrap.wrap(mid + far), apart) == 0:
++			continue
++		hole_x = SimWrap.sdx(main.pane.view_cam_x, x)
++		t.walks += 1
++		var half: float = main.pane.cam_rig.half_width(1280.0)
++		var dist: float = main.pane.cam_rig.dist
++		var any: Array = WAYS.map(func(_w): return false)
++		for i in range(at.size()):
++			var d: Vector3 = at[i]
++			var z: float = asin(clampf(d.dot(tg._sd), -1.0, 1.0)) * tg.field.R
++			if z >= 0.95 * dist or absf(atan2(d.dot(tg._hd), d.dot(tg._pv)) * tg.field.R) > half * (1.0 - z / dist):
++				continue
++			var now: PackedFloat64Array = _heights(d)
++			for w in range(WAYS.size()):
++				var by: float = absf(_py(d, now[w]) - _py(d, was[i][w])) * PX
++				if by > LEAST_PX:
++					var e: Array = t.ways[w].back
++					e[0] += 1
++					e[1] = maxf(e[1], by)
++					any[w] = true
++					named += 1
++					if named <= NAMED and (w == EDGE or w == SHUT):
++						print("     back, %s: %s at %.0f, the fight %.0f further on: %.0f in front: from %.1f to %.1f, %.1f px" % [WAYS[w], HOLES[kind][0], x, far, z, was[i][w], now[w], by])
++		for w in range(WAYS.size()):
++			t.ways[w].back[2] += 1 if any[w] else 0
++
++
++func _heights(d: Vector3) -> PackedFloat64Array:
++	var h: float = _now(d)
++	var lim: PackedFloat64Array = _limits(d)
++	var out := PackedFloat64Array()
++	for w in range(WAYS.size()):
++		out.append(minf(h, lim[w]))
++	return out
