@@ -1,0 +1,37 @@
+diff --git a/sim/director/tools/dbg_bowl3.gd b/sim/director/tools/dbg_bowl3.gd
+index 015339a..d11d12d 100644
+--- a/sim/director/tools/dbg_bowl3.gd
++++ b/sim/director/tools/dbg_bowl3.gd
+@@ -4,7 +4,7 @@ extends SceneTree
+ ## heavier against bodies (SimBodyHit.sentWeight) or against bodies and houses (SimMeet.sentMass). It prints the length the plan asked for beside the length told,
+ ## and the speed across and down as the body touches.
+ ##   godot --headless --path . --script res://sim/director/tools/dbg_bowl3.gd -- [--planets=4,5,7,9] [--sizes=big] [--seeds=1017191,2210477] [--ticks=5400] [--pads=1,2] [--tries=steep]
+-## tries=steep: the same throws with the line down at 25, 35 and 45 degrees at most and the limit at 15, instead of the first list.
++## tries=steep: the same throws with a steeper line for a body hit high up, instead of the first list: 25 degrees down at most up to 2 bh, as today, then evenly up to 35 (or 45) from 3 bh on.
+ 
+ const BH: float = 75.0
+ const HABITS: Array = ["rest", "toward", "aims"]
+@@ -13,10 +13,10 @@ const TRIES: Array = [["as it is", true, true, 0.0, 0.0, 15.0], ["empty way", fa
+ 		["18", true, true, 0.0, 0.0, 18.0], ["20", true, true, 0.0, 0.0, 20.0], ["empty way, 20", false, false, 0.0, 0.0, 20.0], ["20, bodies 3", true, true, 3.0, 0.0, 20.0], ["20, both 3", true, true, 3.0, 3.0, 20.0],
+ 		["20, both 4", true, true, 4.0, 4.0, 20.0], ["18, both 3", true, true, 3.0, 3.0, 18.0], ["15, both 3", true, true, 3.0, 3.0, 15.0]]
+ 
+-# the same with a steeper line: the seventh is how many degrees down at most
+-const STEEP: Array = [["as it is", true, true, 0.0, 0.0, 15.0], ["empty way", false, false, 0.0, 0.0, 15.0], ["empty way, 35 down", false, false, 0.0, 0.0, 15.0, 35.0], ["empty way, 45 down", false, false, 0.0, 0.0, 15.0, 45.0],
+-		["35 down", true, true, 0.0, 0.0, 15.0, 35.0], ["45 down", true, true, 0.0, 0.0, 15.0, 45.0], ["35 down, both 3", true, true, 3.0, 3.0, 15.0, 35.0], ["45 down, both 3", true, true, 3.0, 3.0, 15.0, 45.0],
+-		["35 down, 18, both 3", true, true, 3.0, 3.0, 18.0, 35.0]]
++# the same with a steeper line for a body hit high up: the seventh is how many degrees down at most from 3 bh up on (_try)
++const STEEP: Array = [["as it is", true, true, 0.0, 0.0, 15.0], ["empty way", false, false, 0.0, 0.0, 15.0], ["empty way, 35 high", false, false, 0.0, 0.0, 15.0, 35.0], ["35 high", true, true, 0.0, 0.0, 15.0, 35.0],
++		["35 high, both 3", true, true, 3.0, 3.0, 15.0, 35.0], ["35 high, both 4", true, true, 4.0, 4.0, 15.0, 35.0], ["empty way, 35 high, 18", false, false, 0.0, 0.0, 18.0, 35.0], ["35 high, 18, both 3", true, true, 3.0, 3.0, 18.0, 35.0],
++		["empty way, 45 high", false, false, 0.0, 0.0, 15.0, 45.0], ["45 high, both 3", true, true, 3.0, 3.0, 15.0, 45.0]]
+ 
+ var tries: Array = TRIES
+ var _reach: float = 0.0
+@@ -111,7 +111,7 @@ func _try(S: SimState, f: Array, sd: int, planet: int, size: String, alone: bool
+ 		SimBodyHit.sentWeight = q[3]
+ 		SimMeet.sentMass = q[4]
+ 		DirFinish.cfg().line.slide.sets.near.withinBh = q[5]
+-		_steepest(float(q[6]) if q.size() > 6 else 25.0)
++		_steepest(25.0 + (float(q[6]) - 25.0) * clampf(up - 2.0, 0.0, 1.0) if q.size() > 6 else 25.0)
+ 		r.res[q[0]] = _fly(S, f, q[5])
+ 		_steepest(25.0)
+ 		DirFinish.cfg().line.slide.sets.near.withinBh = 15.0
