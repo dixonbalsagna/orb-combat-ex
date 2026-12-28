@@ -1,0 +1,63 @@
+diff --git a/render/tools/town_calm_check.gd b/render/tools/town_calm_check.gd
+index 04ef44bf8..ee79938a4 100644
+--- a/render/tools/town_calm_check.gd
++++ b/render/tools/town_calm_check.gd
+@@ -42,7 +42,8 @@ var e_down := {}
+ var e_hit := [0.0, ""]      # ... and the ground's in the first ticks of a throw in a view that is calm already
+ var e_hits := {}            # what -> how many of those there were
+ var e_thrown: float = 0.0
+-var e_since: int = 1000
++var e_since := {}           # pane -> ticks since a throw began while its own view was fast already (1000 and more: its view was still, or slow)
++var e_from := {}            # ... and how calm each half's view was then, for the log
+ var e_tick: int = -1
+ var e_join := [0.0, ""]     # the most the two halves' ground differs as they join
+ var e_lift: float = 0.0     # the most a throw from a still view brought pale ground down in a tick (said, not judged)
+@@ -82,16 +83,28 @@ func _near(l: float, t: float, room: float) -> float:
+ 
+ 
+ ## How much each tone moved since the tick before, in every pane; a pane that comes on is held against the first one's, whose picture it was.
++## Whether a throw began in a view that was fast already is asked of each half by itself (2026-12-28): until then both were judged by the first one's view, and a second half that stood still, whose pale
++## ground a throw may bring down at once, was held to the rule of a fast one because the first had been flying.
+ func _even(what: String, tk: int) -> void:
+ 	if tk == e_tick:
+ 		return
+ 	e_tick = tk
+ 	var was: Dictionary = e_was.duplicate()
+-	var calm: float = float(was[0][2]) if was.has(0) else 0.0
+-	e_since += 1
++	var calms := {}   # each half's own view, the tick before; one that has just come on: the first's
++	for pw in _panes():
++		var q: int = main.panes.find(pw)
++		var had: Array = was.get(q, [])
++		if had.is_empty() or tk - int(had[0]) > 1:
++			had = was.get(0, [])
++		calms[q] = float(had[2]) if not had.is_empty() else 0.0
++		e_since[q] = int(e_since.get(q, e_since.get(0, 1000))) + 1 if was.has(q) and tk - int(was[q][0]) <= 1 else int(e_since.get(0, 1000)) + (1 if q == 0 else 0)
+ 	if PaneWorld._run > 0.0 and e_thrown <= 0.0:
+-		e_since = 0 if calm >= FASTISH else 1000
+-		if calm >= FASTISH:
++		var fast: bool = false
++		for q in calms:
++			e_since[q] = 0 if calms[q] >= FASTISH else 1000
++			fast = fast or calms[q] >= FASTISH
++		e_from = calms.duplicate()
++		if fast:
+ 			e_hits[what] = int(e_hits.get(what, 0)) + 1
+ 	e_thrown = PaneWorld._run
+ 	var on := {}
+@@ -106,12 +119,12 @@ func _even(what: String, tk: int) -> void:
+ 			for k in now:
+ 				for i in range(now[k].size()):
+ 					var d: float = float(now[k][i]) - float(at[1][k][i])
+-					var line: String = "%s, pane %d, tick %d: %.3f to %.3f" % [what, q, tk, at[1][k][i], now[k][i]]
++					var line: String = "%s, pane %d, tick %d: %.3f to %.3f; the views' calm %s, as the throw began %s" % [what, q, tk, at[1][k][i], now[k][i], calms, e_from]
+ 					if d > float(e_up.get(k, [0.0])[0]):
+ 						e_up[k] = [d, line]
+-					if k == "ground" and e_since < 20 and d > float(e_hit[0]):
++					if k == "ground" and int(e_since[q]) < 20 and d > float(e_hit[0]):
+ 						e_hit = [d, line]
+-					if k == "ground" and e_thrown > 0.0 and calm < FASTISH and e_since >= 20:
++					if k == "ground" and e_thrown > 0.0 and float(calms[q]) < FASTISH and int(e_since[q]) >= 20:
+ 						e_lift = maxf(e_lift, -d)
+ 					elif -d > float(e_down.get(k, [0.0])[0]):
+ 						e_down[k] = [-d, line]
