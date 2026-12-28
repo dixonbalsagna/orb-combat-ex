@@ -229,6 +229,7 @@ func poll() -> void:
 		_startReq = []
 		_building = true
 		game.lan_start(r[0], r[1], r[2], lan.hubSlot)
+		lan.logControls()   # which pad was picked, before anything is pressed
 		_drops = _hostDrops()
 	if _building and not bool(game.lan_building()):
 		_building = false

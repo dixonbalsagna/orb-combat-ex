@@ -1829,11 +1829,15 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	return {"seed": sd, "setup": su}
 
 
+## The pads a network start picks from. Godot gives a script no way to plug one in, so a check hands its own list here.
+var pad_list: Callable = Callable(Input, "get_connected_joypads")
+
+
 ## A network match from a setup (the host's, or the one this PC adopts from the host): this PC's player on the hub's `slot` (a joining
 ## PC plays the second fighter), the other slot left to the link. Its planet may load over frames (lan_building).
 func lan_start(seed: int, ai: Dictionary, setup: Dictionary, slot: int) -> void:
 	start_match(seed, ai, setup)
-	var pads: Array = Input.get_connected_joypads()
+	var pads: Array = pad_list.call()
 	for s in range(2):
 		var mine: bool = s == slot
 		host.hub.slot_device[s] = "pad" if mine and not pads.is_empty() else "kb"

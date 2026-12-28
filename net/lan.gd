@@ -276,6 +276,7 @@ func tick(i: SimIntent) -> bool:
 		_say("Couldn't connect: " + failed)
 		_emitState(-1.0)
 		return false
+	logControls()
 	_gate()
 	var held: bool = freezeRule and net.session != null and _frozenPast(gameHost.S, net.session.delay)
 	var send: SimIntent = _heldOnly(i) if held else i
@@ -733,6 +734,31 @@ func _note(msg: String) -> void:
 		f.seek_end()
 		f.store_line("%s; %s; tick %d" % [Time.get_datetime_string_from_system(), msg, net.session.frame if net != null and net.session != null else -1])
 		f.close()
+
+
+var _controlsSeen: String = ""   # logControls' last line
+
+
+## The LAN log's line on this PC's controls, written at the match's start and again whenever it changes: how many pads Godot lists, and what each of the hub's two
+## seats is on. A pad is named by its place in that list (1 is the first listed), never by its name: these logs come to us from friends.
+func logControls() -> void:
+	var hub = gameHost.get("hub")
+	if hub == null or not args.has("lan-log"):
+		return
+	var pads: Array = Input.get_connected_joypads()
+	var seats: Array = []
+	for s in range(2):
+		var what: String = "nothing"
+		if bool(hub.claimed[s]):
+			what = String(hub.slot_device[s])
+			if what == "pad":
+				var at: int = pads.find(int(hub.slot_pad[s]))
+				what = "pad %d" % (at + 1) if at >= 0 else "a pad no longer listed"
+		seats.append(what)
+	var line: String = "controls: %d pad(s) listed; this PC's seat %d is on %s; the other seat on %s" % [pads.size(), hubSlot + 1, seats[hubSlot], seats[1 - hubSlot]]
+	if line != _controlsSeen:
+		_controlsSeen = line
+		_note(line)
 
 
 ## What happens to a gone PC's fighter, for the title and the log: in a Pile-On its seat empties (sim/director/horde.gd _seats), else the computer plays it.

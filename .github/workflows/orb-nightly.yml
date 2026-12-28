@@ -1,6 +1,6 @@
 # Checks of Orb's full state that are too long for every push, once a night on main. Now: the whole of Animation's check (render/anim/tools/anim_check.gd), about 30 minutes on a PC and twice that on a runner, in five
 # parts side by side (docs/animation/runs/d7d4b2d2/anim-parts/park; the parts are every section once). Every push runs its short set (ci.yml, orb-state-anim). If a part passes 20 minutes here, go to six: the matrix
-# and the /5 below. And Netcode's two-games check (net/tools/two_games_check.gd): two copies of the game as two PCs, in memory, five cases side by side. Nothing here gates a deploy and nothing is published; GitHub emails the repository owner about a failed scheduled run.
+# and the /5 below. And Netcode's two-games check (net/tools/two_games_check.gd): two copies of the game as two PCs, in memory, seven cases side by side. Nothing here gates a deploy and nothing is published; GitHub emails the repository owner about a failed scheduled run.
 name: Orb's state nightly
 
 on:
@@ -123,7 +123,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        case: [again, duel, late, drop, control]
+        case: [again, duel, late, drop, pads-none, pads-silent, control]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
