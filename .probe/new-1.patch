@@ -1,0 +1,241 @@
+diff --git a/render/camera/tests/launch_room_probe6.gd b/render/camera/tests/launch_room_probe6.gd
+new file mode 100644
+index 000000000..30f442b46
+--- /dev/null
++++ b/render/camera/tests/launch_room_probe6.gd
+@@ -0,0 +1,235 @@
++extends SceneTree
++## launch-room, version 5 (staying out for the next launch): today's camera and several settings of the room beside it on calm_brawl_check's own six fights, against the Executive Producer's bars. Needs launch-room-5.patch.
++##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/launch_room_probe6.gd
++## A reading, not a check: it always ends well when every fight was played. One line an arm (ARM), one with how its short launches left (LEFT), and which bars it misses.
++const PC = preload("res://render/camera/tests/pile_calm_check.gd")
++const VW := 1280.0
++const VH := 720.0
++const BH := 75.0
++const HABITS: Array = ["rest", "toward", "aims"]
++const HALF := 30        # ticks: half a second
++const ARMS: Array = [   # the name, launch_room, its ticks, by the side too, how long it stays out (s), only while the next enemy is in the air
++	["today", false, 0, false, 0.0, false],
++	["32 ticks and the sides", true, 32, true, 0.0, false],
++	["... out half a second more", true, 32, true, 0.5, false],
++	["... out a second more", true, 32, true, 1.0, false],
++	["... out a second more while the next is in the air", true, 32, true, 1.0, true]]
++const SHORT_MOST := 8.0     # the bars: launches seen for under half a second, of a hundred ...
++const LOW_MOST := 15.0      # ... near the ground, the player's middle in the bottom third, of a hundred ticks
++const SMALL_MOST := 20.0    # ... a standing body under 60 px of 720, of a hundred ticks
++const PACE_MORE := 1.05     # ... the picture's way a second against today's; and it goes out no more often than today
++var arms: Array = []
++
++
++func _rig(S: SimState, on: bool, reduced: bool = true, room: bool = true) -> SplitRig:
++	var r := SplitRig.new()
++	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	r.flat_mode = CamPlaces.flat_mode()
++	r.flash_reduced = reduced
++	r.pile_calm = true
++	r.whole_body = true
++	r.finish_room = room
++	r.calm_brawl = on
++	r.pile_wider = 0.0   # (off: this check compares today's rules at the camera's own size. The share has its own rows, how long an enemy sent up is seen, in pile_wider_check.)
++	r.test_human_slot = -2
++	r.reset(S, VW, VH)
++	return r
++
++
++## One tick of a body's drawn height: it goes out when it falls 5 in 100 under its last high, and is on its way back once it's 5 in 100 over its last low.
++func _out(o: Array, tall: float) -> void:
++	if o[0] == 0.0:
++		o[0] = tall
++	elif o[1]:
++		o[0] = minf(o[0], tall)
++		if tall > o[0] * 1.05:
++			o[0] = tall
++			o[1] = false
++	else:
++		o[0] = maxf(o[0], tall)
++		if tall < o[0] * 0.95:
++			o[0] = tall
++			o[1] = true
++			o[2] += 1
++
++
++func _init() -> void:
++	DirInterrupt.data().target.enabled = true
++	DirFinish.force = 1
++	for a in ARMS:
++		arms.append({"way": 0.0, "ticks": 0, "still": 0, "cut": 0, "near": 0, "low": 0, "jolt": 0.0, "zoom": 0.0, "seen": [], "left": {}, "least": 1.0e9, "tall": 0.0, "small": 0, "tiny": 0, "out": [0.0, false, 0]})
++	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
++		_fight(sd)
++	var base: Dictionary = {}
++	for i in range(ARMS.size()):
++		var a: Dictionary = arms[i]
++		var n: float = maxf(a.ticks, 1.0)
++		var few: int = 0
++		for x in a.seen:
++			few += int(x < HALF)
++		a.seen.sort()
++		var r: Dictionary = {"short": 100.0 * few / maxf(a.seen.size(), 1.0), "low": 100.0 * a.low / maxf(a.near, 1.0), "small": 100.0 * a.small / n, "out": a.out[2] * 3600.0 / n, "pace": a.way * 60.0 / n}
++		if i == 0:
++			base = r
++		print("ARM %s: %d launches, short %.1f in 100, typically seen %d ticks; bottom third %.1f%% near the ground; body least %.0f, mean %.1f, under 60 %.1f%%, under 48 %.1f%%; goes out %.1f a minute; pace %.3f widths a second, still %.1f%%, jolt %.4f, zoom at most %.4f a tick; player cut on %d ticks" % [
++			ARMS[i][0], a.seen.size(), r.short, a.seen[a.seen.size() / 2] if a.seen.size() > 0 else 0, r.low, a.least, a.tall / n, r.small, 100.0 * a.tiny / n, r.out, r.pace, 100.0 * a.still / n, a.jolt, a.zoom, a.cut])
++		print("LEFT %s: %s" % [ARMS[i][0], str(a.left)])
++		var miss: PackedStringArray = PackedStringArray()
++		for b in [["short", r.short <= SHORT_MOST], ["bottom third", r.low <= LOW_MOST], ["small", r.small <= SMALL_MOST], ["goes out", r.out <= base.out + 0.05], ["pace", r.pace <= base.pace * PACE_MORE], ["jolt", a.jolt <= 0.094], ["cut", a.cut == 0]]:
++			if not b[1]:
++				miss.append(b[0])
++		print("BARS %s: %s" % [ARMS[i][0], "all met" if miss.is_empty() else "misses " + ", ".join(miss)])
++	print("launch_room_probe6: every fight counted")
++	quit(0)
++
++
++func _setup(sd: int, two: bool) -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, sd, {"p1": false, "p2": not two}, WorldDefault.apply({"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []]}, sd, true))
++	S.out.fx.clear()
++	return S
++
++
++func _fight(sd: int) -> void:
++	var S: SimState = _setup(sd, false)
++	print("FIGHT seed %d planet %s round %.0f, the player starts at %.0f on ground %.0f" % [sd, str(S.frame.seed) if S.frame != null else "none", SimConst.W, S.fighters[0].x, WorldTerrain.groundY(S, S.fighters[0].x)])
++	var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0}
++	var rs: Array = []
++	var last: Array = []
++	var pan: Array = []
++	for a in ARMS:
++		var r: SplitRig = _rig(S, true)   # (calm-brawl on, as Orb's state has it)
++		r.launch_room = a[1]
++		if a[1]:
++			r.launch_room_ticks = a[2]
++			r.launch_room_sides = a[3]
++			r.launch_room_stay = a[4]
++			r.launch_room_next = a[5]
++		rs.append(r)
++		last.append(null)
++		pan.append(Vector2.ZERO)
++	var up: Dictionary = {}   # body: for each arm [ticks seen, gone from the picture, by which edge]
++	for t in range(5400):
++		if S.horde.over != 0:
++			break
++		var P = S.fighters[0]
++		var inp: SimIntent = _pad(S, 0, pad, t)
++		P.hp = P.maxhp
++		P.ki = maxf(P.ki, 60.0)
++		SimCore.step(S, [inp, null, null, null, null])
++		var ev: Array = S.out.fx.duplicate()
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for r in rs:
++			r.step(S, VW, VH, ev)
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var f = S.fighters[k]
++			var by: int = 0 if f.hd == null or f.out or not DirFinish.sent(f) else DirHorde._tg(f, DirFinish.F_BY)
++			if by % 8 != 1 or not (by / 8) in [DirFinish.UP, DirFinish.UP_AWAY]:
++				if up.has(k):
++					for i in range(rs.size()):
++						var u: Array = up[k][i]
++						arms[i].seen.append(u[0])
++						if u[0] < HALF:
++							var e: String = u[2] if u[1] else ("in the picture to its end" + (", out" if f.out else ""))
++							arms[i].left[e] = int(arms[i].left.get(e, 0)) + 1
++				up.erase(k)
++				continue
++			if not up.has(k):
++				up[k] = []
++				for i in range(rs.size()):
++					up[k].append([0, false, ""])
++			if DirFinish.held(f):
++				continue
++			for i in range(rs.size()):
++				var at: Vector2 = DrawnPlace.at(rs[i].current(), 0, f.x, f.y, f.z, CamParams.CHEST)
++				var u: Array = up[k][i]
++				if not u[1] and (at.x < 0.0 or at.x > VW or at.y < 0.0 or at.y > VH):
++					u[1] = true
++					u[2] = "left" if at.x < 0.0 else ("right" if at.x > VW else ("top" if at.y < 0.0 else "bottom"))
++				u[0] += int(not u[1])
++		for i in range(rs.size()):
++			var r: SplitRig = rs[i]
++			var a: Dictionary = arms[i]
++			if P.out or r.sep > 0.0 or r.solo_kind != "" or r.intro_active:
++				last[i] = null
++				continue
++			var fr: SplitFrame = r.current()
++			a.ticks += 1
++			var tall: float = float(fr.cam_z[0]) * BH
++			a.least = minf(a.least, tall)
++			a.tall += tall
++			a.small += int(tall < 60.0)
++			a.tiny += int(tall < 48.0)
++			_out(a.out, tall)
++			var feet: float = DrawnPlace.at(fr, 0, P.x, P.y, P.z, 0.0).y
++			var head: float = DrawnPlace.at(fr, 0, P.x, P.y, P.z, CamParams.BODY_H).y
++			a.cut += int(feet > VH or head < 0.0)
++			if P.y - WorldTerrain.groundY(S, P.x, P.z) < 2.0 * CamParams.BODY_H:
++				a.near += 1
++				a.low += int((feet + head) * 0.5 > VH * 2.0 / 3.0)
++			var now := Vector3(fr.cam_x[0], fr.cam_y[0], fr.cam_z[0])
++			if last[i] != null and not fr.cut:
++				var v := Vector2(SimWrap.sdx(last[i].x, now.x), now.y - last[i].y) * now.z / VW
++				a.jolt = maxf(a.jolt, (v - pan[i]).length())
++				a.zoom = maxf(a.zoom, absf(log(now.z / last[i].z)))
++				pan[i] = v
++				a.way += v.length()
++				a.still += int(v.length() < 1.0e-5 and absf(now.z / last[i].z - 1.0) < 1.0e-6)
++			last[i] = now
++	SimCore.dispose(S)
++
++
++## A scripted player who breaks the pack, juggles and ends every juggle with a finish straight up.
++static func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[s]
++	if A.out or A.hd.phase == 7:
++		return i
++	var k: int = S.horde.mark[s]
++	var M = S.fighters[k]
++	if M.out or M.hd.kind == 0:
++		return i
++	var dx: float = SimWrap.sdx(A.x, M.x)
++	var dy: float = M.y - A.y
++	var d: float = SimDetMath.hypot(dx, dy)
++	if p.hold > 0:   # a held B
++		p.hold -= 1
++		i.sigHeld = p.hold > 0
++		if p.said == "toward":
++			p.stick.x = 1.0 if dx >= 0.0 else -1.0   # it stays toward the enemy, whichever side they're on by now
++		i.mx = p.stick.x
++		i.my = p.stick.y
++		return i
++	if d > 2.0 * BH:
++		i.mx = clampf(dx / maxf(d, 1.0), -1.0, 1.0)
++		i.my = clampf(dy / maxf(d, 1.0), -1.0, 1.0)
++	if A.hd.at != 0 or t % 7 != s:
++		return i
++	if not DirHorde.broken(M):
++		p.n = 0
++		if d < 4.0 * BH:
++			i.light = (t / 7) % 3 != 0
++			i.heavy = not i.light
++		return i
++	if p.last != k * 100000 + S.horde.felled:
++		p.last = k * 100000 + S.horde.felled
++		p.n = 0
++		var q: float = SimRng.keyed(int(S.game.seed), "pad", t * 2 + s)
++		p.want = 1 + int(q * 3.0)
++		p.habit = HABITS[int(q * 977.0) % 3]
++	if not DirHorde.jugOk(M) or d > 4.0 * BH:
++		return i
++	if p.n < p.want and not DirHorde._onGround(M):
++		p.n += 1
++		i.light = true
++		return i
++	var fw: float = 1.0 if dx >= 0.0 else -1.0
++	p.stick = Vector2(0.0, 1.0)
++	p.said = p.habit   # (the habit at the press: the partner's kill can change the next one while this blow still flies)
++	i.sig = true
++	i.sigHeld = true
++	p.hold = [2, 2, 14, 32][(t / 35) % 4]
++	i.mx = p.stick.x
++	i.my = p.stick.y
++	return i

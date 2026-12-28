@@ -1,0 +1,10 @@
+diff --git a/.probe/old-land.js b/.probe/old-land.js
+new file mode 100644
+index 000000000..65aa4d649
+--- /dev/null
++++ b/.probe/old-land.js
+@@ -0,0 +1,4 @@
++// today's land in a tree that has every trial row on: undo planet_change alone (read from the tree's own row), all else stays
++const fs=require('fs'),T=process.argv[2];const f=JSON.parse(fs.readFileSync(T+'/tools/trial-switches.json','utf8'));
++const L=(f.switches||f.rows||Object.values(f).find(Array.isArray));const r=L.find(x=>x.id==='planet_change');
++for(const k of [r,...r.more]){const p=T+'/'+k.file,j=JSON.parse(fs.readFileSync(p,'utf8'));let o=j;for(const q of k.path.slice(0,-1))o=o[q];const z=k.path.at(-1);const was=o[z];o[z]=k.from;fs.writeFileSync(p,JSON.stringify(j,null,1)+'\n');console.log(k.file,k.path.join('.'),JSON.stringify(was),'->',JSON.stringify(JSON.parse(fs.readFileSync(p,'utf8'))&&o[z]))}

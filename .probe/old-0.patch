@@ -1,0 +1,167 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index 1a037c1..422f7ec 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -14,6 +14,8 @@
+     "_wholeBody": "off; whole-body (docs/camera/pending/whole-body): on one player's own screen in a Pile-On the fighter is always whole in the picture, head and feet, stands in its middle and not at its bottom edge, and the ground under them stays in view up to about 4 body heights. They stand lower only while their target, their partner or a juggled enemy is high over them. Two players in one picture get the same edges and a higher place. One on one is untouched. Nobody is drawn smaller, but for two players far over one another",
+     "finishRoom": false,
+     "_finishRoom": "off; finish-room (docs/camera/pending/finish-room), with wholeBody only: when a player on their own screen finishes an enemy upward in a Pile-On, the picture makes room above at the blow (the fighter a little lower, the picture 8% wider) so the enemy is seen rising, and eases back.",
++    "launchRoom": false,
++    "_launchRoom": "off; launch-room (docs/camera/pending/launch-room), with wholeBody and finishRoom only: when a player on their own screen sends an enemy up in a Pile-On and it would leave the picture within half a second, the picture goes out just far enough to keep it that long, then comes back. It takes the place of finish-room's 8% wider for every such blow. The player stands no lower",
+     "calmBrawl": false,
+     "_calmBrawl": "off; calm-brawl (docs/camera/pending/calm-brawl), with wholeBody and finishRoom only, under Reduce flashing only: in a one-player Pile-On the fighter moves about a larger part of the picture before it follows, whoever keeps going one way gets room ahead, and the room above an enemy sent up opens and shuts more slowly",
+     "swingStill": false,
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index c31ebeb..91f3050 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -663,6 +663,13 @@ const FR_WIDE: float = 0.08           # ... and the picture is this much wider
+ const FR_IN: float = 0.2              # ... in this many seconds from the blow, until FR_HOLD after it, back over FR_OUT
+ const FR_HOLD: float = 0.6
+ const FR_OUT: float = 0.95
++const LR_TICKS: int = 32              # launch-room: a body sent up is kept in the picture this many ticks after it goes (half a second and a little) ...
++const LR_AIR: float = 0.05            # ... its head this many body heights under the edge
++const LR_SIDE: float = 0.4               # ... sideways, its middle this many body heights inside the edge, WB_EDGE of the width in
++const LR_SMALLEST: float = 0.0667     # ... but a standing body is never drawn smaller for it than this share of the height (48 px of 720)
++const LR_LOWER: float = 0.1           # ... he is let down to FR_Y, and no lower, by the time the picture is this much wider (log)
++const LR_IN: float = 7.0              # ... opening and shutting as a spring that never swings past, 1 / s
++const LR_BACK: float = 2.5
+ const CB_X0: float = 0.28             # calm-brawl: under Reduce flashing his still box across, this far from either side ...
+ const CB_Y0: float = 0.28             # ... and up to here ...
+ const CB_Y1: float = 0.72             # ... and down to here, but only high up: from CB_LOW0 to CB_LOW1 body heights over the ground (near it they stood in the bottom
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index f488a66..4fd695f 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -816,6 +816,10 @@ func _target_any(S: SimState, k: int) -> float:
+ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_above = {}
+ 	_fr = 0.0
++	_lr = 0.0
++	_lr_v = 0.0
++	_lr_goal = 0.0
++	_lr_last = -100.0
+ 	_fr_t = -100.0
+ 	_tw_t = -1.0
+ 	_tw_slot = -1
+@@ -5631,17 +5635,68 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			if fr_b == null and bool(kb[1]) and not kb[0] is Dictionary:
+ 				fr_b = kb[0]
+ 		_fr_tick(S, S.fighters.find(fr_b) if fr_b != null else -1)
+-		zo -= log(1.0 + CamParams.FR_WIDE) * _fr
++		if launch_room:
++			_lr_tick(S, S.fighters.find(fr_b) if fr_b != null else -1, zo)
++			zo -= _lr + (log(1.0 + CamParams.FR_WIDE) * _fr if launch_room_wide else 0.0)
++		else:
++			zo -= log(1.0 + CamParams.FR_WIDE) * _fr
+ 		Hn = vh / exp(zo)
++	else:
++		_lr = 0.0
++		_lr_v = 0.0
++		_lr_goal = 0.0
++	var down: float = _fr if not launch_room else maxf(_fr, _smootherstep(clampf(_lr / CamParams.LR_LOWER, 0.0, 1.0)))
+ 	var room: float = 0.0   # finish-room: how much higher the picture is drawn, for him to stand at FR_Y in it (the follower doesn't know, so nothing is left to undo)
+-	if fr_b != null and _fr > 0.0:
++	if fr_b != null and down > 0.0:
+ 		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(fr_b, SimWrap.sdx(_poc_pos.x, fr_b.x))) / Hn
+-		room = _fr * maxf(minf(CamParams.FR_Y, _wb_edge1(exp(zo))) - at_y, 0.0) * Hn
++		room = down * maxf(minf(CamParams.FR_Y, _wb_edge1(exp(zo))) - at_y, 0.0) * Hn
+ 	_mx = _poc_pos.x
+ 	_my = clampf(_poc_pos.y + room, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+ 	_mz = exp(zo)
+ 
+ 
++
++## launch-room: how much wider the picture is for the bodies he has sent up (_lr), zo the picture's size (log) without it. For launch_room_ticks after a body
++## goes, where it will be at the end of them (or at its top, if that comes first) is known from its speed: if its head would be over the edge there, the picture
++## goes out that much, once. It comes back as soon as the last of them has had its ticks, or has turned back down.
++func _lr_tick(S: SimState, seat: int, zo: float) -> void:
++	var goal: float = 0.0
++	var any: bool = false
++	if seat >= 0:
++		var me = S.fighters[seat]
++		var z: float = exp(zo)
++		var at_y: float = CamParams.PLANE_Y + (_poc_pos.y - _gy(me, SimWrap.sdx(_poc_pos.x, me.x))) * z / vh
++		var stand: float = maxf(at_y, minf(CamParams.FR_Y, _wb_edge1(z)))
++		var most: float = maxf(log(z * CamParams.BODY_H / (CamParams.LR_SMALLEST * vh)), 0.0)
++		for k in range(SimHorde.seats, S.fighters.size()):
++			var f = S.fighters[k]
++			if f.hd == null or f.out or not DirFinish.sent(f) or DirFinish.held(f) or f.vy <= 0.0:
++				continue
++			var by: int = DirHorde._tg(f, DirFinish.F_BY)
++			var left: int = launch_room_ticks - (S.tick - (DirHorde._tg(f, DirFinish.F_AT) - 1))
++			if by % 8 != seat + 1 or not (by / 8) in [DirFinish.UP, DirFinish.UP_AWAY] or left <= 0:
++				continue
++			any = true
++			var t: float = minf(left * DT, f.vy / SimJuggle.G_BASE)
++			var head: float = f.y - me.y + f.vy * t - 0.5 * SimJuggle.G_BASE * t * t + (1.0 + CamParams.LR_AIR) * CamParams.BODY_H - CamParams.CHEST
++			var wider: float = log(1.0 + CamParams.FR_WIDE) * _fr if launch_room_wide else 0.0
++			if launch_room_sides:   # (the picture widens about its middle)
++				var side: float = absf(SimWrap.sdx(_poc_pos.x, f.x) + f.vx * t) + CamParams.LR_SIDE * CamParams.BODY_H
++				goal = maxf(goal, clampf(log(z * side / ((0.5 - CamParams.WB_EDGE) * vw)) - wider, 0.0, most))
++			if head > 0.0:
++				goal = maxf(goal, clampf(log(z * head / ((stand - CamParams.WB_EDGE) * vh)) - wider, 0.0, most))
++	if any:
++		_lr_goal = maxf(_lr_goal, goal)
++		_lr_last = time
++	elif seat < 0 or time - _lr_last >= launch_room_stay or (launch_room_next and S.fighters[S.horde.mark[seat]].state != "juggled"):
++		_lr_goal = 0.0
++	var w: float = CamParams.LR_IN if _lr_goal > _lr else CamParams.LR_BACK
++	_lr_v += (w * w * (_lr_goal - _lr) - 2.0 * w * _lr_v) * DT
++	_lr = maxf(_lr + _lr_v * DT, 0.0)
++	if _lr == 0.0:
++		_lr_v = maxf(_lr_v, 0.0)
++
++
+ ## finish-room: how far the room over him is open (_fr, 0 to 1), for a body this seat has just finished upward. From the blow, FR_IN seconds in, open until
+ ## FR_HOLD after it, back over fr_out. Another blow doesn't open it again before it is shut.
+ func _fr_tick(S: SimState, seat: int) -> void:
+@@ -6444,6 +6499,16 @@ var _cb_side: float = 0.0       # ... and for a body they have just sent up, the
+ var _cb_way: float = 0.0
+ var _cb_way_t: float = -100.0
+ var _cb_s: float = 0.0          # ... seconds they have gone that way, signed
++var launch_room: bool = CamPlaces.piece("launchRoom")   # launch-room (CamParams.LR_*; data/camera/swing.json pieces, off on main): the picture goes out for a launch only when that body would leave it too soon, and only as far as it needs: _lr_tick
++var launch_room_ticks: int = CamParams.LR_TICKS
++var launch_room_sides: bool = true   # ... by the side as well as over the top
++var launch_room_wide: bool = false   # ... and finish-room's own 8 in 100 wider for every launch stays too
++var _lr: float = 0.0            # ... how much wider the picture is for it (log), its pace a second, and where it is going
++var _lr_v: float = 0.0
++var _lr_goal: float = 0.0
++var _lr_last: float = -100.0    # ... when it last had a body to keep
++var launch_room_stay: float = 0.0   # ... and how long it stays out for the next launch, s (0: not at all),
++var launch_room_next: bool = false  # ... only while the enemy in front of him is in the air to be sent
+ var _fr: float = 0.0            # ... how far it is open, and when it last opened
+ var _fr_t: float = -100.0
+ var _fr_at: int = -1            # ... the last such blow's clock, and its body
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 99670ff..5f7d438 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -24,6 +24,7 @@
+         "swingStill": { "type": "boolean" },
+         "throwWide": { "type": "boolean" },
+         "calmBrawl": { "type": "boolean" },
++        "launchRoom": { "type": "boolean" },
+         "pileOnCalm": { "type": "boolean" },
+         "swingView": { "type": "boolean" },
+         "peakLaunch": { "type": "boolean" },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index b19cad7..5fe9a20 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -235,6 +235,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "launch_room",
++      "what": "In a Pile-On on your own screen, an enemy you send up that would be gone in a blink stays in view for about half a second: the picture goes out just far enough for it, then comes back.",
++      "owner": "Camera (docs/camera/pending/launch-room)",
++      "file": "data/camera/swing.json",
++      "path": ["pieces", "launchRoom"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "pile_wider",
+       "what": "In a Pile-On with Reduce flashing on, the whole picture stands a little further back, by the same amount all the time, so less ground rushes past.",
