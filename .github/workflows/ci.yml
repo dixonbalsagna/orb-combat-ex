@@ -1976,7 +1976,7 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=walls --seeds=2 --ticks=600 --hash-every=30 --profiles=p120,far --negative-control'
 
   net-b:
-    name: Network checks 2 of 6 (takeover, dropped peer, calm turn, the LAN side's control)
+    name: Network checks 2 of 6 (takeover, dropped peer, the LAN side's control)
     runs-on: ubuntu-24.04
     timeout-minutes: 45   # budget 30 min; 17.4 to 24.6 on runs 49974360817, 49990815470, 50006471084 with the LAN side's control (305 to 404 s; the takeover pair 376 to 554 s)
     steps:
@@ -1994,8 +1994,8 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far'
       - name: Rollback check, a dropped peer, negative control
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --drop=150 --seeds=1 --ticks=300 --profiles=lan,p120,far --negative-control'
-      - name: Rollback check, the calm turn under rollback (rollbacks across the swap)
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=calm --turn-at=300 --seeds=1 --ticks=600 --profiles=lan,p120,far'
+      # No calm-turn rollback row (Netcode, 2026-12-28). It decided its turn at tick 301 and never swapped, so it passed with the swap untested. Players' planets (generation 3) have no calm turn; their turn,
+      # the swing, is rolled back by swing_check, with a control. The setup stays: rollback_check --setup=calm --turn-at=300, which fails unless a turn swaps.
       - name: Rollback check, the trial setup (Orb''s trial switches on; streams, grabs and ballistic shots must happen)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://net/tools/rollback_check.gd -- --setup=trial --seeds=2 --ticks=900 --hash-every=30 --profiles=lan,p120'
       - name: Rollback check, the trial setup, negative control
