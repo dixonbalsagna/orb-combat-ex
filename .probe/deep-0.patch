@@ -1,0 +1,108 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index f647ece0d..c626a7cca 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -1161,6 +1161,8 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+ 		idx = WorldField.ensure(_F, f, ni, nj)
+ 		h = _F.h[idx]
+ 		dp = WorldField.dirOf(f, ni, nj, nN)
++		if h < 0.0 and _F.P.deepSea:   # the open sea's bed, as WorldField.sample and block have it: the kept nodes are the ground before it
++			h = WorldDeep.bed(_F.P, dp[0], dp[1], dp[2], h)
+ 	reads += 1
+ 	var wet: float = 0.0
+ 	if _job_recs:
+diff --git a/render/tools/deep_bed_check.gd b/render/tools/deep_bed_check.gd
+new file mode 100644
+index 000000000..a53b49f1c
+--- /dev/null
++++ b/render/tools/deep_bed_check.gd
+@@ -0,0 +1,77 @@
++extends SceneTree
++## The sea's bed as the wide tiles draw it is the match's own (RenderTileField reads World's kept nodes directly there; the open sea is deepened after them, WorldDeep.bed): on each planet below, every node of every
++## tile of levels 0 to 2 that lies under the open sea is read again through WorldField.sample, at its own direction.
++##   1. found: at least LEAST of those nodes are ones the open sea deepened by more than a unit, or there's nothing to compare. They're also the control: the kept nodes themselves would fail row 2 there;
++##   2. bed: none is more than TOL off the match's read.
++## The deep seas are turned on here whatever data/biomes/ocean.json says.
++##   godot --headless --path . --script res://render/tools/deep_bed_check.gd
++## The last line is "DEEP BED: N check(s) failed".
++
++const PLANETS: Array = [4, 7]
++const LEAST: int = 200
++const TOL: float = 0.02
++
++var main: Node
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	if not cond:
++		fails += 1
++
++
++func _run() -> void:
++	await process_frame
++	RenderTileField.steady_fill = true
++	main.started = true
++	WorldDeep.setOn(true)
++	_ok(WorldDeep.on(), "the deep seas are on")
++	for pl in PLANETS:
++		main.start_match(1, {"p1": false, "p2": false}, {"horde": false, "planet": pl, "touch": 3, "planetGen": RenderTileGround.gen, "intro": "skip"})
++		while main.host.loading() or not main._build_queue.is_empty():
++			main.frame(1.0 / 60.0)
++		var tf: RenderTileField = main.pane._tiles.field if main.pane._tiles != null else null
++		if tf == null or not tf.field_world:
++			_ok(false, "planet %d: the round planet's ground is there" % pl)
++			continue
++		var n: int = 0
++		var deep: int = 0
++		var worst: float = 0.0
++		for k in tf._layer:
++			var f: int = k & 7
++			var L: int = (k >> 3) & 7
++			if L > 2:
++				continue
++			var i: int = (k >> 6) & 511
++			var j: int = (k >> 15) & 511
++			var h: PackedFloat32Array = tf._hs[int(tf._layer[k])]
++			for b in range(0, RenderTileField.CELLS + 1, 3):
++				for a in range(0, RenderTileField.CELLS + 1, 3):
++					var got: float = h[(b + 1) * RenderTileField.TEX + a + 1]
++					if got >= 0.0:
++						continue
++					var d: Vector3 = tf.node_dir(f, RenderTileField.level_n(L), i, j, a, b)
++					if absf(asin(clampf(d.dot(tf._s0), -1.0, 1.0))) * tf.R < RenderLook.TILE_PLACE_DEPTH + RenderLook.TILE_PLACE_EASE:
++						continue   # beside the line a place's ground is the plan's strip, not the field's
++					WorldField._sampleNodes(tf._F, d.x, d.y, d.z, 1)
++					var raw: float = tf._F.oh
++					WorldField.sample(tf._F, d.x, d.y, d.z, 1)
++					var want: float = WorldField.applyRecords(tf._S, d.x, d.y, d.z, tf._F.oh)
++					n += 1
++					deep += 1 if want < raw - 1.0 else 0
++					worst = maxf(worst, absf(got - want))
++		_ok(deep >= LEAST, "found: planet %d: %d nodes of the wide tiles lie under the sea, %d of them where the open sea was deepened (%d wanted)" % [pl, n, deep, LEAST])
++		_ok(worst <= TOL, "bed: the drawn bed is %.2f units off the match's at most (%.2f allowed)" % [worst, TOL])
++	print("DEEP BED: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index f72a09f19..ddab801f4 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -10,6 +10,7 @@
+     "sim/director/tools/relief_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the hero's relief (launch.json relief; it holds Legal's RL-219 conditions, so it stays while the feature does), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "sim/director/tools/walk_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the wall push (launch.json walk), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "audio/tools/warm_async_check.gd": "Audio's answer (2026-11-14): its timing rows fail under load, so a shared runner would give false failures; run by hand on a quiet machine when the warm-up changes.",
++    "render/tools/deep_bed_check.gd": "Rendering's (docs/rendering/pending/deep-bed): it guards the deep seas' bed in the wide tiles, whose switch (data/biomes/ocean.json enabled) is off on main; run it before that switch is turned on, and give it a CI step then.",
+     "render/anim/tools/water_tile_check.gd": "Animation's (docs/animation/water-tile-check.md, the EP's brief of 2026-11-20): on the GW1b stack its `dry` row fails by itself (4 of 161 places up to 31.9 units from the drawn ground) and its `lake` and `shore` rows are findings of World's open lake and shore faults (GW2), so a CI line would be red from the first run. Run by hand with --strict; wire it when Animation and World have cleared the dry row (Tools, 2026-11-21).",
+     "sim/world/tools/ground_again_check.gd": "World's (2026-12-22; docs/world/pending/ground-kinds): boots the whole game and drives the start menu and the ground sheet with a pad (a picked ground across New match and Play again) and writes match reports under user://, so it is run by hand through tools/godot-run.sh when New match, Play again or the ground sheet changes.",
+     "sim/director/tools/ai_inputs_check.gd": "Encounter's (X-17 for A2, 2026-12-01; the EP): a candidate-day check, taken by hand on the candidate's export with the candidate's data (about 4.5 minutes plus the import), not a CI line. It reads that the computer uses only inputs a player has; its last line is the verdict.",
