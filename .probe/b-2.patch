@@ -1,0 +1,64 @@
+diff --git a/render/tools/ground_gap_check.gd b/render/tools/ground_gap_check.gd
+index 97d4a40c7..4c3a47bf4 100644
+--- a/render/tools/ground_gap_check.gd
++++ b/render/tools/ground_gap_check.gd
+@@ -20,10 +20,13 @@ extends SceneTree
+ ## 13. a crater on an old trench: from its first frame the trench is gone inside it, as in the match, and doesn't wait for the crater's tiles (a body thrown back along it had the old one open under him).
+ ## 14. ... and a rollback that takes that crater back gives the trench back as it was.
+ ## 16. row 12 while the planet turns. Only with --only=16. In the rows above the planet doesn't turn by itself (--turning: it may, as in play).
+-##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
++##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays] [--fighting] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
+ ##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
++## Nobody plays (2026-12-28): the two hang in the air where they were put. Until then the computer fought with both of them all through the rows, and on 2026-12-28 one was sent along the ground through row 13's
++## place, dug a trench of his own there and stood in the crater as it came, which is then drawn open at once (RenderTileGround._under_feet). --fighting: the two fight on, as they did.
+ 
+ const Drawn = preload("res://render/tools/drawn_ground.gd")
++const AIR: float = 260.0         # so high over the ground the two hang while nobody plays: no crater is under their feet (RenderLook.BOWL_FEET_LIFT)
+ const STUCK: int = 400           # row 5: a tile is about 40 frames at the least slice, so none for ten tiles' time is ground that isn't coming
+ const HILL_LEAST: float = 200.0  # units: a gentler hill has no edge for a hole to show at, and the rows would pass on anything
+ const HILL_SEEN: int = 10         # ... and of the 19 places over a crater on it, so many in the picture (row 9 is judged by them)
+@@ -47,6 +50,7 @@ var S: SimState
+ var fails: int = 0
+ var before: bool = false
+ var stands: bool = true          # --adrift: rows 9 and 13 look from wherever the rows before left the two, as they did
++var fights: bool = false         # --fighting, and with the planet turning: the computer plays both, as in the rows until 2026-12-28
+ var _stood: Array = []           # where the two stood when the rows began (_stand)
+ var _hill_shown: int = -1
+ var _hill_high: float = 0.0      # how high the ground _hill() found stands over a crater there
+@@ -58,6 +62,7 @@ var _levels: Dictionary = {}     # what _along read, by its hash -> the level of
+ func _initialize() -> void:
+ 	before = "--as-before" in OS.get_cmdline_user_args()
+ 	stands = not ("--adrift" in OS.get_cmdline_user_args())
++	fights = "--fighting" in OS.get_cmdline_user_args() or "--turning" in OS.get_cmdline_user_args()
+ 	RenderTileField.together = not before
+ 	RenderTileField.floor_now = not ("--floor-late" in OS.get_cmdline_user_args())
+ 	RenderTileGround.deep_skirts = not ("--shallow" in OS.get_cmdline_user_args())
+@@ -92,6 +97,8 @@ func _only(row: int) -> bool:
+ func _frame(run: bool = false) -> void:
+ 	main.host.paused = not run
+ 	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	if run and not fights and not _stood.is_empty():
++		_pin()
+ 	main.frame(1.0 / 60.0)
+ 
+ 
+@@ -125,6 +132,10 @@ func _pin() -> void:
+ 	for i in range(_stood.size()):
+ 		S.fighters[i].x = _stood[i].x
+ 		S.fighters[i].y = _stood[i].y
++		if not fights:
++			S.fighters[i].y = maxf(_stood[i].y, WorldTerrain.groundY(S, _stood[i].x) + AIR)
++			S.fighters[i].vx = 0.0
++			S.fighters[i].vy = 0.0
+ 
+ 
+ ## Where they are now, along the line from where they stood, and how many of the places aren't in the picture: said beside a row.
+@@ -406,7 +417,7 @@ func _run() -> void:
+ 	await process_frame
+ 	main.started = true
+ 	# (the planet doesn't turn by itself, or two runs of one row stand at different houses: row 16 turns it)
+-	main.start_match(4, {"p1": true, "p2": true}, {"planet": 4, "intro": "skip", "horde": false, "swing": "full" if "--turning" in OS.get_cmdline_user_args() else "off"})
++	main.start_match(4, {"p1": fights, "p2": fights}, {"planet": 4, "intro": "skip", "horde": false, "swing": "full" if "--turning" in OS.get_cmdline_user_args() else "off"})
+ 	while main.host.loading() or not main._build_queue.is_empty():
+ 		main.frame(1.0 / 60.0)
+ 	S = main.host.S
