@@ -1,0 +1,81 @@
+diff --git a/docs/director/tools/trial-rule-outs.mjs b/docs/director/tools/trial-rule-outs.mjs
+index 4f48c39..36655bf 100644
+--- a/docs/director/tools/trial-rule-outs.mjs
++++ b/docs/director/tools/trial-rule-outs.mjs
+@@ -28,7 +28,6 @@ const RULES = {
+   under: [H, 'maxf(y, WorldTerrain.groundY(S, x, z))', 'y', 'walls_check.gd', 'in or under it'],
+   own: [H, 'float(_c().play.crowdBh[0]) * DirBands.BH - 1.0 and _placeOpen(S, x, y, z)', '0.0 and _placeOpen(S, x, y, z)', 'walls_check.gd', 'W17 the places:'],
+   beside: [H, 'for part in _c().play.besideParts:', 'for part in []:', 'walls_check.gd', 'W17 the wall behind the body'],
+-  carried: [H, '\t\tA.hd.at = S.tick + n\n\tif S.wallsOn and floor', '\t\tA.hd.at = S.tick + n\n\tif A.y > r.y0 + 3.0 * DirBands.BH:\n\t\tA.rush = null\n\t\treturn\n\tif S.wallsOn and floor', 'walls_check.gd', 'W17 a blow at a body behind a tall house'],
+   climb: [H, 'if not climbForTests or not', 'if true or not', 'walls_check.gd', 'W17 a blow at a body behind a tall house'],
+   drop: [H, 'if S.frame != null and dropForTests and', 'if false and', 'walls_check.gd', 'W17 a blow at a body behind a tall house'],
+   bank: [H, 'if S.wallsOn and bankForTests else M.y', 'if false else M.y', 'walls_check.gd', 'W17 a blow at a body at the foot of a steep bank'],
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index eaf2c73..52b35bf 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -1419,7 +1419,7 @@ func _w17blows(S: SimState, P, side: float, x0: float, y0: float) -> void:
+ 	for b in ["X", "Y", "B"]:
+ 		for face in [1, -1]:
+ 			for up in [0.0, -8.0, 6.5]:
+-				if String(_w17press(S, P, f, b, face, up, x0, y0, false, 1, true)[0]) == "it":
++				if String(_w17press(S, P, f, b, face, up, x0, y0, false, 1, true, 0.0, true)[0]) == "it":
+ 					landed += 1
+ 				else:
+ 					missed.append("%s facing %d, %.1f up" % [b, face, up])
+@@ -1438,7 +1438,7 @@ func _w17blows(S: SimState, P, side: float, x0: float, y0: float) -> void:
+ 		shut += int(not DirWalls.openAt(S, SimWrap.wrap(x0 + out + side * DirHorde._offset()), y0, P.z))
+ 		for b in ["X", "Y", "B"]:
+ 			for face in [1, -1]:
+-				var q: Array = _w17press(S, P, f, b, face, 0.0, x0, y0, false, 1, true, out)
++				var q: Array = _w17press(S, P, f, b, face, 0.0, x0, y0, false, 1, true, out, true)
+ 				high = maxf(high, float(q[2]))
+ 				if String(q[0]) == "it":
+ 					hit += 1
+@@ -1658,7 +1658,7 @@ func _bankAt(S: SimState) -> Array:
+ 
+ 
+ ## The floor under a seat's blow (DirHorde._noNearer): held off by a raised bank with that mend out (tests only), it ends once it's no nearer for 12 ticks; led on by a body that's always a little
+-## nearer and never there, 90 ticks after it was sent. The player is free again both times. Without the floor neither ends.
++## nearer and never there, 90 ticks after it was sent. (From 4 bh along the bank the player slides nearer for 35 ticks first: 47 in all, 28 December.) The player is free again both times. Without the floor neither ends.
+ func _w17floor() -> void:
+ 	var said: Array = []
+ 	var got: Dictionary = {}
+@@ -1667,7 +1667,8 @@ func _w17floor() -> void:
+ 			var S: SimState = _pack(7)
+ 			var x: float = floor(SimWrap.wrap(_openX(S)) / SimConst.COL) * SimConst.COL
+ 			var g: float = WorldTerrain.groundY(S, x)
+-			var y0: float = g + (25.0 if how == "led" else 11.4) * DirBands.BH
++			var y0: float = g + (25.0 if how == "led" else 7.6) * DirBands.BH   # (held: 1 bh over the raised bank)
++			var along: float = SimWrap.wrap(x + (4.0 if how == "led" else 1.5) * DirBands.BH)
+ 			var f = _w17body(S, x, y0)
+ 			if f == null:
+ 				ok(false, "W17 the floor under a blow: a body in the fight")
+@@ -1681,8 +1682,8 @@ func _w17floor() -> void:
+ 			for t in range(240):
+ 				if P.hd.at == 0 and P.hd.buf == 0 and P.state == "free" and P.rush == null and f.state == "free" and int(f.hd.phase) == 2:
+ 					break
+-				_idle(S, P, SimWrap.wrap(x + 4.0 * DirBands.BH), y0)
+-			_hang(P, SimWrap.wrap(x + 4.0 * DirBands.BH), y0)
++				_idle(S, P, along, y0)
++			_hang(P, along, y0)
+ 			P.face = -1.0
+ 			f.rush = null
+ 			DirHorde._ts(P, DirHorde.T_ON, 0)
+@@ -1758,12 +1759,14 @@ func _w17said(r: Dictionary) -> String:
+ 	return "after %d ticks" % r.hit if r.hit > 0 else "it didn't land in 120 ticks"
+ 
+ 
+-## The others of the pack 25 bh behind the player, out of a run's reach, as high as it.
++## The others of the pack 25 bh behind the player, or 25 ahead where that's inside a house: out of a run's reach, as high as it. A blow goes first to an enemy the player faces, however near one behind
++## is, and going round the player (DirHorde._wayRound) the others pass over to the wall's side.
+ func _w17away(S: SimState, f, x: float, y: float) -> void:
++	var way: float = -25.0 if DirWalls.openAt(S, SimWrap.wrap(x - 25.0 * DirBands.BH), y, 0.0) else 25.0
+ 	for k in range(SimHorde.seats, SimHorde.placeEnd()):
+ 		var e = S.fighters[k]
+ 		if e != f and not e.out:
+-			e.x = SimWrap.wrap(x - 25.0 * DirBands.BH)
++			e.x = SimWrap.wrap(x + way * DirBands.BH)
+ 			e.y = y
+ 
+ 
