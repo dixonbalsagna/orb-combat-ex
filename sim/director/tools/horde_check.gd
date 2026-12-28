@@ -2109,7 +2109,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
 			var Mk = S.fighters[S.horde.mark[s]]
 			was.append([A.out, DirHorde.hasTarget(A), int(S.horde.mark[s]), A.hd.buf, DirHorde._tg(A, DirHorde.T_BLOW), DirHorde._tg(A, DirHorde.T_FLICK),
 					A.x, A.y, DirHorde._tg(A, DirHorde.T_GO), DirBands.dist(A, Mk), Mk.x, Mk.y, A.hd.taken, DirHorde._tg(A, DirHorde.T_HOLD),
-					DirFinish.holding(A) and DirHorde._tg(A, DirFinish.F_HK) & 1 != 0, DirHorde._tg(A, DirHorde.T_KBUF)])   # (14 and 15: a press kept in a finish's stop, and its direction)
+					DirFinish.holding(A) and DirHorde._tg(A, DirFinish.F_HK) & 13 != 0, DirHorde._tg(A, DirHorde.T_KBUF)])   # (14 and 15: a press kept in a finish's stop, a blow (1) or a shot (4 and 8), and its direction)
 		for s in range(2):
 			S.fighters[s].hp = S.fighters[s].maxhp
 		var pre: Array = []   # every body where it stood before the step: a press's choice is made on those, and the tick's moves come after it

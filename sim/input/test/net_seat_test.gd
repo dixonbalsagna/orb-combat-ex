@@ -39,6 +39,7 @@ func _init() -> void:
 		_remoteSeat(seat)
 		_leaveAndJoin(seat)
 		_trade(seat)
+		_silentPick(seat)
 		_ownSettings(seat)
 		_ownPadBuilt(seat)
 		_ownRemap(seat)
@@ -235,6 +236,27 @@ func _trade(seat: int) -> void:
 	hub.set_humans(true, true)
 	ok(_stickMoves(hub, to, 3), "after a trade the pad moves this PC's player in his new place")
 	ok(_keyMoves(hub, to) and hub.slot_device[to] == "kb", "... and the keyboard still takes it there")
+
+
+## The pad the seat starts on says nothing, or none is listed, and the person presses Start on another in the menu (Orb 2's first match,
+## 2026-12-27: that PC sent nothing for 1550 ticks while its own pause button worked). Whatever that pad does next is this PC's fighter's.
+func _silentPick(seat: int) -> void:
+	for listed in [[3], [3, 5], []]:
+		var told: String = "a silent pad has the seat (listed %s), Start pressed on another in the menu" % str(listed)
+		var hub := _pc()
+		_lanStart(hub, seat, listed)
+		_read(hub, seat)
+		hub.note_pad(5, "start", 1.0)   # a menu press: main only tells the hub
+		hub.note_pad(5, "start", 0.0)
+		ok(_stickMoves(hub, seat, 5), told + ": its stick moves this PC's fighter")
+		ok(hub.slot_device[seat] == "pad" and int(hub.slot_pad[seat]) == 5, "... and the seat is that pad's (%s %d)" % [str(hub.slot_device[seat]), int(hub.slot_pad[seat])])
+		hub = _pc()
+		_lanStart(hub, seat, listed)
+		_read(hub, seat)
+		hub.note_pad(5, "start", 1.0)
+		hub.note_pad(5, "start", 0.0)
+		_tap(hub, 5, "south")
+		ok(hub.slot_device[seat] == "pad" and int(hub.slot_pad[seat]) == 5, "... or a button, with the stick still at rest (%s %d)" % [str(hub.slot_device[seat]), int(hub.slot_pad[seat])])
 
 
 ## A match on one PC keeps today's joining: a second pad's button is player two, also straight after a network match.

@@ -585,6 +585,7 @@ func _match_setup(seed: int = 0) -> Dictionary:
 		plain.merge(_slots_part())
 		plain.merge(_ai_part())
 		if _mode_picked:
+			plain.merge(host.hub.push_part(_dev_next))
 			plain.merge(_horde_part())
 			plain.merge(_waves_part())
 			plain.merge(_pace_part())
@@ -596,6 +597,7 @@ func _match_setup(seed: int = 0) -> Dictionary:
 	su.merge(_horde_part())
 	su.merge(_waves_part())
 	su.merge(_pace_part())
+	su.merge(host.hub.push_part(_dev_next))
 	if not strip_ground:   # (a tool pinned to the old strip ground plays no planet)
 		su.merge(_start_part(WorldDefault.apply(su, seed, true)))   # a New match names no planet: asked of the planet it will play
 	return su
@@ -613,6 +615,21 @@ func _start_part(setup: Dictionary) -> Dictionary:
 var _ai_level: String = ""
 var _horde: bool = false   # the start menu's mode is Horde (UI: cfg.mode "horde"): every match of the run carries "horde" in its setup (docs/ui/horde-ui.md); Simulation's switch decides whether the sim plays it
 var _size_picked: String = ""   # the menu's size row at the last Start (World's sizes.json): New match keeps it (_planet_setup); "" before any Start
+
+## What each player is about to play on, while the menu's Start builds its setup: the slots are claimed after the match is started. [] the slots' own.
+var _dev_next: Array = []
+
+
+## The same dealing as the claim at the end of _on_menu_started: the pads in order to whoever asked for one, else the keyboard.
+func _devices_of(cfg: Dictionary) -> Array:
+	var out: Array = []
+	var pads: int = Input.get_connected_joypads().size()
+	for k in ["p1", "p2"]:
+		var pad: bool = str(cfg.get(k, "kb")) == "pad" and pads > 0
+		pads -= 1 if pad else 0
+		out.append("pad" if pad else "kb")
+	return out
+
 
 var _mode_picked: bool = false   # a menu Start has named the mode: it holds in a bench, nointro or flashcap run too (_match_setup)
 
@@ -1773,11 +1790,13 @@ func _on_menu_started(cfg: Dictionary) -> void:
 	_take_mode(cfg)
 	_size_picked = str(cfg.get("planet_size", ""))
 	_slots = [str(cfg["p1_fighter"]), str(cfg["p2_fighter"])] if (cfg.has("p1_fighter") and cfg.has("p2_fighter")) else []
+	_dev_next = [] if bool(cfg.get("keep_devices", false)) and bool(host.hub.claimed[0]) else _devices_of(cfg)
 	if again:
 		# The last start again: its seed and its whole setup (docs/design/the-rematch.md section 0: the same place made whole), with the fighters the card picked. The controls' own keys are read as they stand now.
 		var last: Dictionary = host.setup_used.duplicate(true)
-		for k in ["v2", "assists"]:
+		for k in ["v2", "assists", "pushMode"]:
 			last.erase(k)
+		last.merge(host.hub.push_part(_dev_next))
 		last.merge(_slots_part(), true)
 		last["intro"] = host.intro_record(sd) if bool(cfg.get("intros", true)) else false
 		start_match(sd, ai, last)
@@ -1790,9 +1809,11 @@ func _on_menu_started(cfg: Dictionary) -> void:
 		su.merge(_waves_part())
 		su.merge(_pace_part())
 		su.merge(_horde_part())
+		su.merge(host.hub.push_part(_dev_next))
 		start_match(sd, ai, su)
 	_planet_next = {}
 	_menu_seed = -1
+	_dev_next = []
 	var pads: Array = Input.get_connected_joypads()
 	var next_pad := 0
 	# Play again (GB-026): each player stays on the controller or keyboard they hold, rather than being dealt the pads again in plug order.
@@ -1825,6 +1846,9 @@ func lan_match(cfg: Dictionary) -> Dictionary:
 	var su: Dictionary = _match_setup(sd)   # the planet and fighters through the starts' own entry, so a page that routes them routes this one too (the joining PC builds the host's setup whole)
 	su["intro"] = false
 	su["aiLevel"] = _ai_level
+	su.erase("pushMode")   # a network match has one player to a PC: the host's is player one's; the joiner's isn't sent to the host yet (hub.push_mode_of(0, ...) on their PC), so the second fighter keeps the stick
+	if host.hub.push_mode_of(0, "pad" if not pad_list.call().is_empty() else "kb") == "face":
+		su["pushMode"] = ["face", "stick"]
 	if str(cfg.get("start_kind", "")) != "" and su.has("arena"):
 		su["startKind"] = str(cfg["start_kind"])   # what the host picked, for the joining PC's card: a word only, the match reads setup.arena (net/offer.gd checks both)
 	su["horde"] = UiData.horde_on()   # no network card picks a mode yet: a build with Simulation's switch on plays the horde over the network (two seats), any other build a plain match (Netcode's horde-lan-pick)
@@ -2211,7 +2235,7 @@ const WINDOWED_SIZE := Vector2i(1280, 720)
 ## UI's options for Controls' two charge settings: slot 0's, and with _p2 slot 1's.
 const CHARGE_OPTIONS: Array = ["latch_charge", "latch_charge_p2", "charges_off", "charges_off_p2"]
 ## UI's options for Controls' right-hand attacks (SimInputHub): each is slot 0's, and with _p2 slot 1's. They are listed in Settings only while timing.json switches.rightStick is on.
-const RIGHT_HAND_OPTIONS := {"hand_layout": "set_hand_layout", "dpad_mirror": "set_mirror", "strike_style": "set_strike_style", "brace_style": "set_brace_style", "target_tap": "set_tap_level"}
+const RIGHT_HAND_OPTIONS := {"hand_layout": "set_hand_layout", "dpad_mirror": "set_mirror", "strike_style": "set_strike_style", "brace_style": "set_brace_style", "target_tap": "set_tap_level", "struggle_push": "set_push_mode"}
 ## The hold-or-toggle options and the action each is for (Controls' SimInputHub.set_hold_style; docs/controls/hold-toggles.md); each has a _p2.
 const HOLD_STYLE_OPTIONS := {"guard_style": "guard", "manoeuvre_style": "dodge", "charge_style": "power", "transform_style": "transform"}
 ## The options a web page's URL may set (parse_args): off unless the URL names them. Those in LOCAL_ONLY_ARGS start

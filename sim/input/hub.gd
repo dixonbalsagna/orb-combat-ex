@@ -28,6 +28,7 @@ const NET_ANALOG: Array = ["lx", "ly", "rx", "ry", "lt", "rt"]
 
 var _net: bool = false        # a network match with its one seat (set_net_seat)
 var _last: Dictionary = {}    # the device last used on this PC: {} none yet, {kind: "kb"} or {kind: "pad", dev}. Kept through menus and matches.
+var push_pref: Array = ["stick", "stick"]   # per player, "Beam struggle push": "stick" or "face" (set_push_mode)
 var _stick_word: Array = [null, null]   # per player, the "Controller has a second stick" option as the host last said it, null never
 var _down: Dictionary = {}    # device id -> {control: true}: the buttons and triggers held and the stick axes past their line
 
@@ -1164,7 +1165,7 @@ func mirror_on(slot: int) -> bool:
 	match str(mirror_pref[_me(slot)]):
 		"on": return true
 		"off": return false
-	if _net and slot == net_seat() and _stick_word[_me(slot)] != null:   # the network match's one player: their own word, whatever pad
+	if _stick_word[_me(slot)] != null and (slot_pad[slot] >= 0 or (_net and slot == net_seat())):   # the player's own word, whatever pad they hold (a saved "off" is said before any pad is in hand)
 		return not bool(_stick_word[_me(slot)])
 	return bool(_pad_no_right_stick.get(slot_pad[slot], false))
 
@@ -1175,8 +1176,36 @@ func set_swap(on: bool, slot: int = -1) -> void:
 	set_hand_layout("swapped" if on else "standard", slot)
 
 
-## The host's word of a player's "Controller has a second stick" option, pad or no pad at that moment. Read only for a network
-## match's one player (mirror_on); elsewhere the word is the pad's (set_pad_has_right_stick).
+## "Beam struggle push", per player (-1 both): "stick" (flick the right stick) or "face" (the buttons). Read when a match's setup is made (push_part).
+func set_push_mode(mode: String, slot: int = -1) -> void:
+	for s in range(2):
+		if slot < 0 or s == slot:
+			push_pref[s] = "face" if mode == "face" else "stick"
+
+
+## How the player in `slot` pushes on `device` ("pad", "kb" or "touch"; "" the slot's own): their setting, but always "face" on a layout
+## with no strike control (the Simple pad layout, both touch ones), which has nothing to flick (Combat's rule, docs/combat/beam-struggle-push.md).
+func push_mode_of(slot: int, device: String = "") -> String:
+	if str(push_pref[_me(slot)]) == "face":
+		return "face"
+	var id: String = str({"pad": pad_preset_of(slot), "touch": touch_preset}.get(device if device != "" else str(slot_device[slot]), ""))
+	if id != "" and SimInputData.preset(id).get("strikeBindings", []).is_empty():
+		return "face"
+	return "stick"
+
+
+## The setup's "pushMode" by slot, for the next match: nothing when both push with the stick, the data's default, so such a setup hashes as
+## it always did. `devices` names what each player is about to use where the slots aren't claimed yet. Not part of setup(): a joining PC
+## merges the host's setup over its own, and a key only its own had would make the two differ.
+func push_part(devices: Array = []) -> Dictionary:
+	var modes: Array = []
+	for s in range(2):
+		modes.append(push_mode_of(s, str(devices[s]) if s < devices.size() else ""))
+	return {"pushMode": modes} if modes.has("face") else {}
+
+
+## The host's word of a player's "Controller has a second stick" option, pad or no pad at that moment. mirror_on reads it for whatever
+## pad that player holds; with none said, it goes by the pad's own mark (set_pad_has_right_stick).
 func note_stick_option(slot: int, has: bool) -> void:
 	_stick_word[slot] = has
 

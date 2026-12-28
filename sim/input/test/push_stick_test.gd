@@ -7,6 +7,8 @@ extends SceneTree
 ##   D  the faces stay free, and a face press just before a flick does not delay it (no reverse lockout)
 ##   E  with no push word the stick does nothing in a struggle, as ruled for face mode; outside a struggle the push word means nothing
 ##   F  the hub: a stick-push struggle's flick is never a request left unanswered (no "no answer" refusal), a flick outside it still is
+##   H  in a face-button struggle X, Y and B each read as a push and A as letting go, through the hub and the director's reader; on Simple, Attack pushes and Guard lets go
+##   I  the setting into the match setup: nothing when both push with the stick; a layout with no strike control is "face" whatever the setting says
 ##   G  the six-rung beam ladder: the reader's rungs, the intent's level cut to 3, the pad's pulses at 12 / 28 / 46, a short list is refused
 ## From the repo root:
 ##   godot --headless --path . --script res://sim/input/test/push_stick_test.gd
@@ -37,6 +39,8 @@ func _init() -> void:
 	_d_faces()
 	_e_no_push()
 	_f_hub()
+	_h_face_mode()
+	_i_push_part()
 	_g_ladder()
 	print("push_stick_test: %d checks, %d failed" % [checks, fails])
 	quit(1 if fails > 0 else 0)
@@ -230,6 +234,54 @@ func _hub_flick(struggle: bool) -> Array:
 		refusals.append_array(hub.take_refusals())
 		hub.consumed()
 	return [refusals, edges, knocks]
+
+
+func _h_face_mode() -> void:
+	_h_presses("", {"west": "surge", "north": "surge", "east": "surge", "south": "letgo"})
+	_h_presses("simple-pad", {"west": "surge", "east": "letgo"})
+
+
+func _h_presses(preset: String, want: Dictionary) -> void:
+	for name in want:
+		var hub := SimInputHub.new()
+		if preset != "":
+			hub.set_pad_preset(preset, 0)
+		hub.set_humans(true, false)
+		hub.pad_button(7, "south", true)
+		hub.pad_button(7, "south", false)
+		hub.take_joins()
+		hub.set_humans(true, false)
+		var got: Array = []
+		var prev := SimIntent.new()
+		for t in range(40):
+			if t == 20:
+				hub.pad_button(7, name, true)
+			if t == 24:
+				hub.pad_button(7, name, false)
+			hub.set_struggle(0, true, false)
+			var i: SimIntent = hub.intent(0)
+			if t >= 15:
+				var r: String = str(SimPressRead.struggle_press(prev, i))
+				if r != "none" and r != "":
+					got.append(r)
+			SimIntent.applyIntent(prev, i)
+			hub.consumed()
+		ok(got.has(want[name]), "H: face mode %s, %s reads as %s (got %s)" % [preset, name, str(want[name]), str(got)])
+
+
+func _i_push_part() -> void:
+	var hub := SimInputHub.new()
+	ok(hub.push_part().is_empty() and hub.push_part(["pad", "kb"]).is_empty(), "I: both on the stick: the setup names no pushMode")
+	hub.set_push_mode("face", 1)
+	ok(hub.push_part() == {"pushMode": ["stick", "face"]}, "I: player two on the buttons (%s)" % str(hub.push_part()))
+	hub.set_push_mode("stick", 1)
+	hub.set_push_mode("face", 0)
+	ok(hub.push_part(["pad", "pad"]) == {"pushMode": ["face", "stick"]}, "I: player one on the buttons (%s)" % str(hub.push_part(["pad", "pad"])))
+	hub.set_push_mode("stick", 0)
+	hub.set_pad_preset("simple-pad", 0)
+	ok(hub.push_part(["pad", "pad"]) == {"pushMode": ["face", "stick"]}, "I: the Simple layout pushes with its buttons whatever the setting says (%s)" % str(hub.push_part(["pad", "pad"])))
+	ok(hub.push_mode_of(0, "kb") == "stick", "I: the same player on the keyboard has strike keys, and keeps the stick")
+	ok(hub.push_mode_of(1, "touch") == "face", "I: a touch layout has nothing to flick")
 
 
 func _g_ladder() -> void:
