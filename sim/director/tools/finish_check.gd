@@ -1236,7 +1236,8 @@ func _slideRow() -> void:
 				_ok(long[0] * 10 >= long[1] * 8, "TP-1: %d of %d finishes with B or a hold, from under 3 bh up, slide 7 bh or more and stop within 15 of you" % long)
 	var differ: Array = got.keys().filter(func(k): return k.begins_with("film ") and not k.begins_with("film 3") and (k.ends_with(" 0.0") or k.ends_with(" 0.5")) and got[k] != got[k.replace("film ", "near ")])
 	_ok(differ.is_empty(), "film's other blows are near's to the bit at an enemy lying or half a body height up, where near's limit from the striker cuts nothing %s" % str(differ))
-	# up and down slopes, both ways, at places round the planet: the length holds where nothing stops the slide
+	# up and down slopes, both ways, at places round the planet: the length holds where nothing stops the slide. One that breaks a house beside its way (World's reach, brunt.json
+	# reachBH: 3 bh in Orb's state, 0 here) pays for it, so there the same finish is held to its length with no reach. Half the places at most, each house named; one that stands, a tower, or anything on the line or past the reach excuses nothing
 	c.enabled = true
 	c.set = "near"
 	var n: int = 0
@@ -1270,20 +1271,43 @@ func _slideRow() -> void:
 			gone[why] += 1
 		elif places.size() < 14:
 			places.append([q, x, face])
+	var reach: float = float(WorldBrunt.cfg().reachBH)
+	var paid: Array = []
 	for at in places:
 		var q: int = at[0]
-		var r: Dictionary = _slid(float(at[1]), 1.5, 1 + q % 3, float(at[2]), 2.0, noHouse)
+		var seen: Dictionary = {"was": [], "houses": {}, "other": false}
+		var r: Dictionary = _slid(float(at[1]), 1.5, 1 + q % 3, float(at[2]), 2.0, noHouse, func(S: SimState, _body) -> void:
+			var now: Array = S.buildings.map(func(b): return [b.alive, b.fmask])
+			if not (seen.was as Array).is_empty() and seen.was != now:
+				for k in range(now.size()):
+					if now[k] != seen.was[k]:
+						var b = S.buildings[k]
+						var back: float = (-b.z - SimBox.halfZ(b)) / BH   # how far behind the line its near face stands, as WorldBrunt.reachHit asks it
+						if WorldBrunt.isHouse(b) and back > 0.0 and back <= reach:
+							seen.houses[k] = "house %d, %.1f ahead and %.1f beside" % [k, SimWrap.sdx(float(at[1]), b.x) * float(at[2]) / BH, back]
+						else:
+							seen.other = true
+			seen.was = now)
+		var with: float = float(r.get("far", 0.0))
+		var pays: bool = not (seen.houses as Dictionary).is_empty() and not seen.other
+		if pays:
+			WorldBrunt.cfg()["reachBH"] = 0.0
+			r = _slid(float(at[1]), 1.5, 1 + q % 3, float(at[2]), 2.0, noHouse)
+			WorldBrunt.cfg()["reachBH"] = reach
 		if not r.has("touch") or r.lips > 0:
 			flew += 1
 			continue   # (over a crest it flies a little: the length isn't the rule's there)
 		n += 1
+		if pays:
+			paid.append("%d %.1f, not %.1f (%s)" % [q, with, r.far, "; ".join(PackedStringArray((seen.houses as Dictionary).values()))])
 		var want: float = minf(float(c.sets.near.bh[1 + q % 3]), float(c.sets.near.withinBh) - (float(r.stood) - float(r.far)))
 		said.append("%d %s %.1f + %.1f of %.1f" % [q, r.way, r.near, r.far, want])
 		if r.way != "across" or absf(float(r.far) - want) > maxf(1.0, 0.15 * want):
 			miss.append([q, r.way, snappedf(r.far, 0.1), snappedf(want, 0.1)])
 	print("      up and down slopes, the place, to the touch + the slide, of the length meant: %s" % "; ".join(said))
 	print("      left out by a rule, of 60 places: %s; %d more flew over a crest" % [str(gone), flew])
-	_ok(n >= 5 and miss.size() * 10 <= n, "on ground that rises and falls, %d places both ways: the length within 15 in 100, %d not %s" % [n, miss.size(), str(miss.slice(0, 4))])
+	print("      broke a house beside the way and slid shorter for it, the place, the slide and the house: %s" % ("none" if paid.is_empty() else "; ".join(paid)))
+	_ok(n >= 5 and miss.size() * 10 <= n and paid.size() * 2 <= n, "on ground that rises and falls, %d places both ways: the length within 15 in 100, %d not %s; %d of them, half at most, held to it without the house they broke" % [n, miss.size(), str(miss.slice(0, 4)), paid.size()])
 	# a crater in the way
 	var hole := func(S: SimState) -> void:
 		WorldCrater.dig(S, SimWrap.wrap(soil + 6.0 * BH), WorldCrater.impactEnergy(1100.0, 1.0, S), S.fighters[0], "impact", 0.0, 1.0)
