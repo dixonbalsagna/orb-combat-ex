@@ -191,15 +191,6 @@
       "to": true
     },
     {
-      "id": "near_ground",
-      "what": "Near a bank, a hill, a lake's shore or a crater's edge, the picture rises and looks down a little before you get there, so it never feels as if you're looking out from under the ground. It stays up over hills instead of bobbing, and comes down slowly.",
-      "owner": "Camera (docs/camera/pending/near-ground)",
-      "file": "data/camera/swing.json",
-      "path": ["pieces", "nearGround"],
-      "from": false,
-      "to": true
-    },
-    {
       "id": "many_above",
       "what": "In a Pile-On, an enemy who flies out over the top of the picture gets a marker at the top edge until they come back, in one view and in each half of a split screen. Before, only one very high up did, and never in a split.",
       "owner": "Camera (docs/camera/pending/many-above)",
@@ -1074,15 +1065,6 @@
       "owner": "Encounter (docs/director/pending/charge-last-step/)",
       "file": "data/director/interrupts.json",
       "path": ["brawl", "chargeClose", "lastStep"],
-      "from": false,
-      "to": true
-    },
-    {
-      "id": "slide_every_body",
-      "what": "every body that slides lying down is drawn sliding, both fighters and every enemy: flat, then the brace or the try to stand; a beaten enemy lies flat and sprawls",
-      "owner": "Animation (docs/animation/pending/slide-every-body/)",
-      "file": "data/anim/slide.json",
-      "path": ["all"],
       "from": false,
       "to": true
     },
