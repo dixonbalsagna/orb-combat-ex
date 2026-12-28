@@ -94,11 +94,11 @@ extends SceneTree
 const SETUPS: Dictionary = {
 	"default": {},
 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
-	"planet": {"planet": 7, "touch": 3},
-	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # the calm-moment turn: World's statics keyed by world
+	"planet": {"planet": 7, "touch": 3},   # planet-gen: the data's default ring world (gen 2); players' ground is --setup=field
+	"calm": {"planet": 7, "touch": 3, "arena": {"cols": 2400, "turn": true}},   # the calm-moment turn: World's statics keyed by world. planet-gen: only a world with no line (gen 2) has this turn; players' gen 3 ground turns by the swing (swing_check.gd)
 	"depth": {"depth": true},   # fight lanes: depth physical (data/combat/depth.json's switch, on for this match)
-	"planet2": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false},   # a gen 2 ring, as QA plays them (qa/godot/qa_planet.gd)
-	"planet2depth": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "depth": true},
+	"planet2": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false},   # a gen 2 ring. planet-gen: the older ring's own state (fine biomes, lakes); players' ground is --setup=field
+	"planet2depth": {"planet": 7, "touch": 3, "arena": {"cols": 2400}, "planetGen": 2, "intro": false, "depth": true},   # planet-gen: the same ring, with depth
 	"field": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false},   # a field world (sim/core/field.gd): its line and store, in the hash
 	"fights": {"planet": 7, "touch": 3, "planetGen": 3, "intro": false, "fights": 2, "horde": false},   # two AI fights on one line (sim/core/stage.gd): the bots play the first; no horde, which has no two-fight form (as NetLan.SETUP2)
 	"lan": NetLan.SETUP,   # the LAN 1v1 exactly as the folder plays it (the energy model on, travel 1.5)
@@ -133,6 +133,8 @@ const EVENT_WITHIN: int = 30           # the event must fire this many ticks fro
 const EVENT_BACK: Array = [1, 4, 12]   # each rollback starts from this many ticks before the event's own
 const EVENT_AFTER: int = 8             # ... and the run goes this many ticks past it before rolling back
 const EVENT_SEND: float = 2500.0       # the staged body's speed, units a second
+## A rollback row on these profiles must roll back: inputs arrive late on them, and with every input on time the row only compares two straight runs (_noRollback).
+const MUST_ROLL: Array = ["p120", "p160", "p200", "p200c", "asym", "far"]
 const TURN_TAIL: int = 60   # AI mode: the full SimHash on every confirmed tick from a turn's decision to this many after its swap
 
 var failures: int = 0
@@ -348,6 +350,8 @@ func _init() -> void:
 			var ref := _ref(seed, setup, ticks, d, hashEvery)
 			for who in _proposers():
 				var res := _session(seed, setup, ticks, d, hashEvery, NetLoopback.PROFILES[pname], ref, who)
+				if res.err == "" and pname in MUST_ROLL:
+					res.err = _noRollback(res)
 				sessions += 1
 				hashed += int(res.hashed)
 				var tag: String = "ok  " if res.err == "" else "FAIL"
@@ -424,6 +428,11 @@ func _proposers() -> Array:
 	return [takeSlot, 1 - takeSlot]
 
 
+## "" if the session rolled back at least once, else why its row is red.
+static func _noRollback(res: Dictionary) -> String:
+	return "" if int(res.rollbacks) > 0 else "nothing was ever rolled back: no input arrived late, so no rollback was tested"
+
+
 ## Each break must be caught on every profile that rolls back (lan never does, so it is skipped).
 func _negative(seeds: Array, setup: Dictionary, ticks: int, delay: int, hashEvery: int, profiles: Array) -> void:
 	var missed: int = 0
@@ -441,12 +450,26 @@ func _negative(seeds: Array, setup: Dictionary, ticks: int, delay: int, hashEver
 				sabotage = brk
 				var res := _session(seed, setup, ticks, d, hashEvery, NetLoopback.PROFILES[pname], ref)
 				if res.mispred == 0:
+					if pname in MUST_ROLL:   # ... but on a profile made for late inputs that is a failure
+						missed += 1
+						print("  MISSED %-10s %-6s  nothing was predicted wrong, so the break was never tried" % [brk, pname])
 					continue   # every input arrived in time: nothing was predicted wrong, so nothing to catch
 				print("  %s %-10s %-6s  delay %d  %s" % ["caught" if res.err != "" else "MISSED", brk, pname, d, res.err])
 				if res.err == "":
 					missed += 1
 				else:
 					caught += 1
+	# The control for "a rollback row must roll back": a link that delivers every input on time has to turn a row red.
+	sabotage = ""
+	var lanDelay: int = _delayFor(seeds[0], "", setup, "lan", delay)
+	if lanDelay >= 0:
+		var lanRef := _ref(seeds[0], setup, ticks, lanDelay, hashEvery)
+		var quiet := _noRollback(_session(seeds[0], setup, ticks, lanDelay, hashEvery, NetLoopback.PROFILES["lan"], lanRef))
+		print("  %s inputs on time (lan)  %s" % ["caught" if quiet != "" else "MISSED", quiet])
+		if quiet != "":
+			caught += 1
+		else:
+			missed += 1
 	for brk in ["owned alias", "owned subclass", "skip a field", "in-place miss"]:
 		var found: Array = _snapRows(seeds[0], setup, brk)
 		print("  %s snapshot rows, %s: %s" % ["caught" if not found.is_empty() else "MISSED", brk, found[0] if not found.is_empty() else "nothing found"])
@@ -707,6 +730,14 @@ func _session(seed: int, setup: Dictionary, ticks: int, delay: int, hashEvery: i
 						if res.err == "" and (not sess.hasInput(slot, t) or sess.confirmedInput(slot, t) != int(ref.log[slot][t])):
 							res.err = "peer %d: confirmed input of slot %d at tick %d differs" % [k, slot, t]
 	res.turns = _turnLine(recs, [0, 1], PackedInt32Array())
+	# A forced turn that never swaps (a world with no calm turn, or a refused ask) leaves every row above green with nothing tested.
+	if turnAt >= 0 and sabotage == "" and res.err == "":
+		for one in recs:
+			var swaps: int = 0
+			for w in one.win:
+				swaps += 1 if w[2] else 0
+			if swaps == 0:
+				res.err = "no turn swapped on this world, so the run tested no turn"
 	if pileOn:
 		res.turns += "  a flying body crossed %d and %d rollbacks, %d and %d restored an eased entrance, %d and %d re-ran a finish's stop" % [flights[0].crossed, flights[1].crossed, flights[0].eased, flights[1].eased, flights[0].stopped, flights[1].stopped]
 		flightsRolled[0] += flights[0].rollbacks + flights[1].rollbacks
@@ -741,6 +772,8 @@ func _logMain(seeds: Array, setupName: String, setup: Dictionary, cap: int, dela
 			for who in _proposers():
 				var t0: int = Time.get_ticks_msec()
 				var res := _logSession(seed, setup, cap, d, hashEvery, pname, who)
+				if res.err == "" and pname in MUST_ROLL:
+					res.err = _noRollback(res)
 				sessions += 1
 				hashed += int(res.hashed)
 				digests += int(res.digests)
@@ -784,6 +817,9 @@ func _aiNegative(seeds: Array, setup: Dictionary, cap: int, delay: int, hashEver
 				sabotage = brk
 				var res := _logSession(seed, setup, cap, d, hashEvery, pname)
 				if brk != "impure" and res.mispred == 0:
+					if pname in MUST_ROLL:
+						missed += 1
+						print("  MISSED %-10s seed %d %-6s  nothing was predicted wrong, so the break was never tried" % [brk, seed, pname])
 					continue
 				print("  %s %-10s seed %d %-6s  delay %d  %s" % ["caught" if res.err != "" else "MISSED", brk, seed, pname, d, res.err])
 				if res.err == "":
@@ -791,6 +827,14 @@ func _aiNegative(seeds: Array, setup: Dictionary, cap: int, delay: int, hashEver
 				else:
 					caught += 1
 	sabotage = ""
+	var lanDelay: int = _delayFor(seeds[0], "", setup, "lan", delay)   # a link on time has to turn a row red
+	if lanDelay >= 0:
+		var quiet := _noRollback(_logSession(seeds[0], setup, cap, lanDelay, hashEvery, "lan"))
+		print("  %s inputs on time (lan)  %s" % ["caught" if quiet != "" else "MISSED", quiet])
+		if quiet != "":
+			caught += 1
+		else:
+			missed += 1
 	print("%s  AI negative control: %d break(s) caught, %d missed" % ["PASS" if missed == 0 and caught > 0 else "FAIL", caught, missed])
 	quit(0 if missed == 0 and caught > 0 else 1)
 
