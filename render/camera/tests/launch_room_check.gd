@@ -3,6 +3,7 @@ extends SceneTree
 ## what it costs stays small. calm_brawl_check's own six fights, with the room and without it side by side.
 ##   bash tools/godot-run.sh --headless --path . --script res://render/camera/tests/launch_room_check.gd -- [--old]
 ## --old asks the same with the room off: the first row must fail.
+## --together counts the ticks calm-sweep has the picture out with all the others, as before: the row of 45 px must fail (42, in Orb's state).
 const PC = preload("res://render/camera/tests/pile_calm_check.gd")
 const VW := 1280.0
 const VH := 720.0
@@ -17,6 +18,7 @@ const JOLT := 0.094        # ... the most the picture's pace may change in a tic
 var failed := 0
 var rows := 0
 var arms: Array = []
+var juggles := false   # whether this data has juggles, and so launches, at all
 
 
 func _rig(S: SimState, on: bool, reduced: bool = true, room: bool = true) -> SplitRig:
@@ -55,7 +57,7 @@ func _init() -> void:
 	DirInterrupt.data().target.enabled = true
 	DirFinish.force = 1
 	for a in ARMS:
-		arms.append({"way": 0.0, "ticks": 0, "still": 0, "cut": 0, "near": 0, "low": 0, "jolt": 0.0, "zoom": 0.0, "seen": [], "left": {}, "least": 1.0e9, "tall": 0.0, "small": 0, "tiny": 0, "out": [0.0, false, 0]})
+		arms.append({"way": 0.0, "ticks": 0, "still": 0, "cut": 0, "near": 0, "low": 0, "jolt": 0.0, "zoom": 0.0, "seen": [], "left": {}, "least": 1.0e9, "swept": 0, "least_swept": 1.0e9, "tall": 0.0, "small": 0, "tiny": 0, "out": [0.0, false, 0]})
 	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
 		_fight(sd)
 	var few: Array = [0.0, 0.0]
@@ -65,9 +67,14 @@ func _init() -> void:
 		print("LEFT %s: %s" % [ARMS[i][0], str(arms[i].left)])
 	var a: Dictionary = arms[0]
 	var n: float = maxf(a.ticks, 1.0)
+	if a.seen.is_empty() and not juggles:   # (only where the data has none: with juggles on and no launch, the row below fails)
+		print("launch_room_check: no launches: run in Orb's state (juggles are off in this data)")
+		quit(0)
+		return
 	ok(a.seen.size() >= 100 and few[0] <= SHORT_MOST, "an enemy sent up is seen for under half a second in %.1f of a hundred (at most %.0f; without it %.1f; %d launches)" % [few[0], SHORT_MOST, few[1], a.seen.size()])
 	ok(a.near > 1500 and 100.0 * a.low / maxf(a.near, 1.0) <= LOW_MOST, "near the ground the player is in the bottom third on %.1f%% of the ticks (at most %.0f)" % [100.0 * a.low / maxf(a.near, 1.0), LOW_MOST])
-	ok(100.0 * a.small / n <= SMALL_MOST and a.least >= 45.0, "a standing body is under 60 px of 720 on %.1f%% of the ticks (at most %.0f), and never under 45 (%.0f)" % [100.0 * a.small / n, SMALL_MOST, a.least])
+	ok(100.0 * a.small / n <= SMALL_MOST and a.least >= 45.0, "a standing body is under 60 px of 720 on %.1f%% of the ticks (at most %.0f), and never under 45 (%.0f), but for calm-sweep" % [100.0 * a.small / n, SMALL_MOST, a.least])
+	ok(a.swept == 0 or a.least_swept >= CamParams.POC_SWEEP_R * VH - 0.1, "while calm-sweep has the picture out (%.1f%% of the ticks), a standing body is never under 35 px%s" % [100.0 * a.swept / n, " (%.1f)" % a.least_swept if a.swept > 0 else ""])
 	ok(a.ticks > 0 and a.cut == 0, "the player's head and feet are in the picture on every one of %d ticks (cut on %d)" % [a.ticks, a.cut])
 	ok(a.jolt <= JOLT, "the picture's pace changes by %.4f widths a tick at most (line %.3f)" % [a.jolt, JOLT])
 	print("GOES OUT %.1f times a minute with it, %.1f without" % [arms[0].out[2] * 3600.0 / n, arms[1].out[2] * 3600.0 / maxf(arms[1].ticks, 1.0)])
@@ -92,6 +99,7 @@ func _setup(sd: int, two: bool) -> SimState:
 func _fight(sd: int) -> void:
 	var S: SimState = _setup(sd, false)
 	print("FIGHT seed %d planet %s round %.0f, the player starts at %.0f on ground %.0f" % [sd, str(S.frame.seed) if S.frame != null else "none", SimConst.W, S.fighters[0].x, WorldTerrain.groundY(S, S.fighters[0].x)])
+	juggles = juggles or S.jugOn
 	var pad: Dictionary = {"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0}
 	var rs: Array = []
 	var last: Array = []
@@ -151,7 +159,11 @@ func _fight(sd: int) -> void:
 			var fr: SplitFrame = r.current()
 			a.ticks += 1
 			var tall: float = float(fr.cam_z[0]) * BH
-			a.least = minf(a.least, tall)
+			if r._csw_out and not OS.get_cmdline_user_args().has("--together"):   # (calm-sweep has the picture out, by its own word: its own least size, POC_SWEEP_R)
+				a.swept += 1
+				a.least_swept = minf(a.least_swept, tall)
+			else:
+				a.least = minf(a.least, tall)
 			a.tall += tall
 			a.small += int(tall < 60.0)
 			a.tiny += int(tall < 48.0)

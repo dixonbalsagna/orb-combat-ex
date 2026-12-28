@@ -5374,6 +5374,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		_poc_zin = 0
 		_wb_low = 0.0
 		_wb_high = 0.0
+		_csw_out = false
 		_poc_ok = true
 		return
 	var keep: Array = _poc_keep_list()
@@ -5404,6 +5405,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 	if two:
 		z_read = log(CamParams.R_FLOOR * vh_s / CamParams.BODY_H)   # (two players: as small as any picture may draw one; the split opens long before)
 	var z_sw: float = _poc_sweep_cap(S) if (calm_sweep and not two) else 1.0e9   # (calm-sweep: the zoom at which the ground crosses no faster than POC_SWEEP_V)
+	var z_free: float = z_read   # (the least size without the sweep)
 	_poc_sweeping = false   # (only while the cap binds, below)
 	if z_sw < 1.0e8:
 		z_read = minf(z_read, z_sw)
@@ -5426,6 +5428,10 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
 		zg = z_sw   # (calm-sweep: out until the ground crosses slowly enough)
 		_poc_zin = 0
 	_poc_sweeping = z_sw < 1.0e8 and zg <= z_sw + 1.0e-6 and z_sw < _poc_pos.z   # (the goal is the sweep's and the picture is still tighter: only then does the zoom go out at the sweep's pace; the calm zoom's other moves keep their own)
+	if zg < z_free - 1.0e-6:
+		_csw_out = true   # (only the sweep takes the goal under the least size)
+	elif _poc_pos.z >= z_free - 0.01:
+		_csw_out = false
 	var z_use: float = exp(maxf(zg, _poc_pos.z))   # (the tighter of the goal's zoom and the shown: a box that holds at both)
 	var W: float = vw / z_use
 	var H: float = vh / z_use
@@ -6519,6 +6525,7 @@ var _wb_high: float = 0.0       # ... how far his box is let down for his target
 var _wb_high_t: float = -100.0
 var calm_sweep: bool = CamPlaces.piece("calmSweep")   # calm-sweep (CamParams.POC_SWEEP_*; data/camera/swing.json pieces, off on main)
 var _poc_sweeping: bool = false       # ... its cap binds this tick: the goal's zoom is the sweep's
+var _csw_out: bool = false            # ... it holds the picture out, or the picture is still on its way back from it (read by launch_room_check; nothing here reads it)
 var _csw_vy: float = 0.0               # ... his speed up or down, smoothed, units a second
 var _csw_py: float = 1.0e18            # ... his height last tick
 var pile_top_speed: float = 0.0   # Orb's dial (dev keys; docs/ep/proposals/fast-but-readable-2026-12-14.md): the one-player calm picture's top speed while a fight is on, screen widths a second; 0 no ceiling (today). It gives way near the edge, so the player is never let out
