@@ -1,0 +1,22 @@
+diff --git a/sim/director/tools/dbg_inside.gd b/sim/director/tools/dbg_inside.gd
+index 8ef7db4..22e971e 100644
+--- a/sim/director/tools/dbg_inside.gd
++++ b/sim/director/tools/dbg_inside.gd
+@@ -17,7 +17,7 @@ var _way: Array = [[], []]     # ... kept for each seat until it's known to be o
+ 
+ 
+ func _init() -> void:
+-	var arg: Dictionary = {"planets": "7,4,5,9", "seeds": "1017191,2210477", "pads": "1,2", "ticks": "5400", "apart": "0.9", "roofend": "1", "trace": "0"}
++	var arg: Dictionary = {"planets": "7,4,5,9", "seeds": "1017191,2210477", "pads": "1,2", "ticks": "5400", "apart": "0.9", "roofend": "1", "climb": "1", "drop": "1", "trace": "0"}
+ 	for a in OS.get_cmdline_user_args():
+ 		var kv: PackedStringArray = a.trim_prefix("--").split("=")
+ 		if kv.size() == 2 and arg.has(kv[0]):
+@@ -31,6 +31,8 @@ func _init() -> void:
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true
+ 	DirWalls.roofEndForTests = String(arg.roofend) != "0"
++	DirHorde.climbForTests = String(arg.climb) != "0"
++	DirHorde.dropForTests = String(arg.drop) != "0"
+ 	_trace = String(arg.trace) != "0"
+ 	print("I| %s; an enemy counts as in the player within %.1f bh, still under %.1f units a tick" % [str(arg), NEAR, STILL])
+ 	for pads in String(arg.pads).split(","):

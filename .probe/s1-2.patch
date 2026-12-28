@@ -1,0 +1,52 @@
+diff --git a/sim/director/tools/dbg_inside.gd b/sim/director/tools/dbg_inside.gd
+index 0ee4751..8ef7db4 100644
+--- a/sim/director/tools/dbg_inside.gd
++++ b/sim/director/tools/dbg_inside.gd
+@@ -12,10 +12,12 @@ const WAYS: Array = ["step", "clear"]
+ const SAYS: Array = ["hit", "miss", "dodged", "blocked", "guarded"]
+ 
+ var _bad: int = 0
++var _trace: bool = false       # a line for each of the first ticks of a blow on its way for over 40
++var _way: Array = [[], []]     # ... kept for each seat until it's known to be one
+ 
+ 
+ func _init() -> void:
+-	var arg: Dictionary = {"planets": "7,4,5,9", "seeds": "1017191,2210477", "pads": "1,2", "ticks": "5400", "apart": "0.9"}
++	var arg: Dictionary = {"planets": "7,4,5,9", "seeds": "1017191,2210477", "pads": "1,2", "ticks": "5400", "apart": "0.9", "roofend": "1", "trace": "0"}
+ 	for a in OS.get_cmdline_user_args():
+ 		var kv: PackedStringArray = a.trim_prefix("--").split("=")
+ 		if kv.size() == 2 and arg.has(kv[0]):
+@@ -28,6 +30,8 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true
++	DirWalls.roofEndForTests = String(arg.roofend) != "0"
++	_trace = String(arg.trace) != "0"
+ 	print("I| %s; an enemy counts as in the player within %.1f bh, still under %.1f units a tick" % [str(arg), NEAR, STILL])
+ 	for pads in String(arg.pads).split(","):
+ 		var all: Dictionary = {}
+@@ -155,6 +159,8 @@ func _flight(S: SimState, T: Dictionary, P, at: Vector2, fly: Array, s: int) ->
+ 		if fly[s] != null:
+ 			var n: int = S.tick - int(fly[s][0])
+ 			T.late += 1 if n > 40 else 0
++			if _trace and n > 40:
++				print("I|   on the way for %d ticks, from tick %d, seat %d: %s" % [n, int(fly[s][0]), s, "; ".join(_way[s])])
+ 			T.slowest = maxi(T.slowest, n)
+ 			T.climbs += 1 if float(fly[s][2]) > 2.0 else 0
+ 			T.highest = maxf(T.highest, float(fly[s][2]))
+@@ -163,9 +169,15 @@ func _flight(S: SimState, T: Dictionary, P, at: Vector2, fly: Array, s: int) ->
+ 	var M = P.rush.tgt
+ 	if fly[s] == null:
+ 		fly[s] = [S.tick, maxf(at.y, M.y), 0.0]
++		_way[s] = []
+ 		T.flights += 1
+ 		var side: float = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(M.x, at.x)), -P.face)
+ 		T.shut += 0 if DirWalls.openAt(S, SimWrap.wrap(M.x + side * DirHorde._offset()), M.y, P.z) else 1
++	if _trace and (S.tick - int(fly[s][0]) < 24 or (S.tick - int(fly[s][0])) % 20 == 0):
++		var b = DirWalls.inside(S, M.x, M.y - 1.5 * BH, P.z)   # the house the enemy is over, or in
++		var roof: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) if b != null else NAN
++		_way[s].append("%d: the enemy %.1f along, %.1f up, %s, phase %d, %.2f over the roof under it; the step %.1f; the player %.2f over that roof; due in %d" % [S.tick - int(fly[s][0]), SimWrap.sdx(P.x, M.x), M.y - P.y, M.state, M.hd.phase,
++			M.y - roof, P.rush.off, P.y - roof, P.hd.at - S.tick])
+ 	fly[s][2] = maxf(float(fly[s][2]), (P.y - maxf(float(fly[s][1]), M.y)) / BH)
+ 
+ 
