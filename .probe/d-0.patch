@@ -1,0 +1,327 @@
+diff --git a/net/host.gd b/net/host.gd
+index 17fd71e..4331034 100644
+--- a/net/host.gd
++++ b/net/host.gd
+@@ -32,6 +32,7 @@ var stallFrames: int = 0      # tests only: the next this many frames run nothin
+ var paused: bool = false      # this PC's game is paused: idle() keeps the link and says so
+ var remotePaused: bool = false   # the other PC said it's paused, and hasn't moved on since
+ var heardAt: float = -1.0       # when anything last came from the other peer (NetLan's drop rule reads it)
++var waitAt: float = -1.0        # a joining PC: when the host last said it is still building its match (NetLan._sayBuilding)
+ var rejected: int = 0           # game packets dropped whole by the checks
+ static var check: bool = true   # tests only: off for lan_check's negative controls (a bad packet is used)
+ const MAX_INPUTS: int = 128     # inputs in one packet (a peer sends at most 64: NetSession.localSince)
+@@ -110,6 +111,9 @@ func _packet(now: float) -> Dictionary:
+ 
+ 
+ func _take(now: float, pk: Dictionary) -> void:
++	if pk.has("wait"):
++		waitAt = now
++		return
+ 	if str(pk.get("hs", "")) == "pause":
+ 		remotePaused = bool(pk.get("on", false))
+ 		return
+diff --git a/net/lan.gd b/net/lan.gd
+index 08fc499..c525ab1 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -35,7 +35,7 @@ const SETUP2: Dictionary = {"v2": [true, true, true, true], "assists": [[], [],
+ const AI2: Dictionary = {"p1": false, "p2": true, "p3": false, "p4": true}
+ const SLOTS2: Array = [0, 2]   # the sim's slot each PC's player plays
+ const FOREVER: int = 1 << 30
+-const REMATCH_GIVE_UP_MS: float = 120000.0   # a rematch's joiner waits this long on its new handshake, past the 15 s of a first call: the host's next match can take far longer to build than its own, in one step with no frame in it
++const REMATCH_GIVE_UP_MS: float = 120000.0   # a rematch's joiner waits this long on its new handshake, and an online joiner once it is connected, past the 15 s of a first call: the host's match can take far longer to build than the joiner's own, in one step with no frame in it
+ const REDIAL_MS: float = 3000.0   # a call with no answer yet starts again this often, so the two PCs can press Start in any order, however far apart
+ const LAN_AHEAD: int = 8         # ticks a PC may run past what the other has confirmed (NetSession.maxAhead is 20). On a LAN, past 133 ms the other PC has stalled, not the link, and holding costs
+                                  # less than re-running 20 ticks of two fights afterwards (measured: 45 ms against 19 for 8, this PC; the old PC 2.2 times that)
+@@ -109,6 +109,9 @@ var lost: bool = false          # the link to the friend closed before the match
+ var _rematchPending: bool = false   # the next match is being built here: no tick runs until it is, then its link opens (_rematchOpen)
+ var _startOwed: bool = false      # a rematch's link is open and UI hasn't heard "starting" for it yet: it closes the match-over card on that
+ static var rematchWaitOld: bool = false   # tests only: a joiner's 15 s runs from its first call through a rematch, as on 09f9b7992 (lan_check's and lan_cards_check's control)
++static var onlineWaitOld: bool = false   # tests only: online as before: a host still building says nothing, and the joiner gives up joinGiveUpMs after connecting (lan_cards_check's control)
++var _saidAt: float = -1.0       # an online host whose link isn't open yet: when it last said it is building (_sayBuilding)
++static var byeIsLeft: bool = false   # tests only: a friend who quits mid-match reads friend_left, so no line says it (lan_cards_check's control)
+ static var againOnce: bool = false     # tests only: "again" is not said again once this PC has moved on (lan_check's and lan_cards_check's control)
+ static var rematchMeasures: bool = false   # tests only: a rematch measures the link again (lan_check's control)
+ static var adoptKeeps: bool = false   # tests only: a joiner that answers the offer but keeps its own match (lan_check's negative control: it must be refused)
+@@ -938,7 +941,8 @@ func netState(now: float) -> Dictionary:
+ 			var p: int = _pct(_buildProgress())
+ 			return {"state": "join_building", "progress": p} if p >= 0 else {"state": "join_building"}
+ 		if online != null and (hs.heardAt < 0.0 or (adoptOffers and not hs.adopted)):
+-			return {"state": "online_connecting"}
++			# The host says it is still building: the card says the world is being built, with no percent (it would be the host's, and this PC's own build follows).
++			return {"state": "join_building"} if net.waitAt >= 0.0 else {"state": "online_connecting"}
+ 		if hs.heardAt < 0.0 or (adoptOffers and not hs.adopted):   # a PC that adopts has no match to warn about before the host's offer
+ 			return {"state": "join_calling", "code": joinCode} if joinCode != "" else {"state": "join_calling"}
+ 		if hs.hold:
+@@ -946,10 +950,10 @@ func netState(now: float) -> Dictionary:
+ 		return {"state": "join_ready"}
+ 	if not sess.desync.is_empty():
+ 		return {"state": "out_of_step", "saved": desyncReport != ""}
+-	if hs.bye:
+-		return {"state": "friend_left"}
+-	if droppedAt >= 0 or not net.tr.isOpen():
+-		return {"state": "gone"}
++	if hs.bye and (SimCore.ended(gameHost.S) or byeIsLeft):
++		return {"state": "friend_left"}   # they went back to the menu from the result card, which says so
++	if droppedAt >= 0 or not net.tr.isOpen() or hs.bye:
++		return {"state": "gone"}   # silent, closed, or quit mid-match: the match's line says so (docs/ui/lan-cards.md section 5)
+ 	if SimCore.ended(gameHost.S):   # the match-over card: who has pressed Play again, and, once either card has set something, the friend's fighter and the host's ground
+ 		var over: Dictionary = {"state": "over_waiting" if wantAgain else ("friend_wants_rematch" if hs.theirAgain >= rematches else "off")}
+ 		if not two and (_carded or nextPick != "" or nextGround != "" or _theirs("pick") != "" or _theirs("ground") != ""):
+@@ -1162,11 +1166,25 @@ func poll(now: float) -> void:
+ 	_adoptDone()
+ 	_swap(now)
+ 	_listen()
++	_sayBuilding(now)
+ 	_discover(now)
+ 	_afterMatch(now)
+ 	_emitState(now)
+ 
+ 
++## Online, the host, connected and still building its match: says so once a second on the open connection, before its own link to it opens, and the joiner's card says the world
++## is being built. Not a handshake packet: a friend's ping sent after one would count the rest of the build as its round trip.
++func _sayBuilding(now: float) -> void:
++	if online == null or local != 0 or net != null or _cancelled or onlineWaitOld or not online.isOpen():
++		return
++	if not (buildingFn.is_valid() and bool(buildingFn.call())) or (_saidAt >= 0.0 and now - _saidAt < NetHandshake.BUILD_EVERY_MS):
++		return
++	var tr: NetTransport = online.transport()
++	if tr != null:
++		tr.send(now, {"wait": "build"})
++		_saidAt = now
++
++
+ ## A hosting PC (UI's Host) opens its game link from the menus' frame once its match is built and the game's ticks go through this
+ ## (NetLanLink's hand-over). Its game waits behind the waiting card, which holds the sim, so no tick ran to open it (tick()): nothing listened
+ ## on the port, and every join failed no_answer (Orb's LAN test of fdc0ed4d, 2026-12-10). Opening runs no tick; the handshake goes on in
+@@ -1357,8 +1375,8 @@ func _saveOverNow() -> void:
+ 		save("over")
+ 
+ 
+-## Back to menu (and the pause card's Main menu and Quit): say bye for a moment, then close. The other PC shows friend_left; mid-match
+-## the computer takes this side there.
++## Back to menu (and the pause card's Main menu and Quit): say bye for a moment, then close. After a match the other PC shows friend_left;
++## mid-match it shows gone, and the computer takes this side there.
+ func leave() -> void:
+ 	if cardsTold and _overFrames > 0:
+ 		_saveOverNow()      # left before the card came: the file is still kept
+@@ -1514,14 +1532,16 @@ func save_report() -> String:
+ 	return report("button", "")
+ 
+ 
+-## A joiner that has heard nothing for joinGiveUpMs stops calling: "failed", "no_answer". On a rematch's link it waits REMATCH_GIVE_UP_MS.
++## A joiner that has heard nothing for joinGiveUpMs stops calling: "failed", "no_answer". On a rematch's link, and online, it waits REMATCH_GIVE_UP_MS: online the link opens when the two
++## games connect, which can be before the host has built its match. The wait counts from the last the host said it was building.
+ func _giveUp(now: float) -> void:
+ 	if joinGiveUpMs <= 0.0 or local == 0 or net == null or net.session != null or net.hs.heardAt >= 0.0 or _noAnswer:
+ 		return
+-	var limit: float = joinGiveUpMs if rematches == 0 or rematchWaitOld else maxf(joinGiveUpMs, REMATCH_GIVE_UP_MS)
++	var waitsLong: bool = (rematches > 0 and not rematchWaitOld) or (online != null and not onlineWaitOld)
++	var limit: float = maxf(joinGiveUpMs, REMATCH_GIVE_UP_MS) if waitsLong else joinGiveUpMs
+ 	if _openAt < 0.0:
+ 		_openAt = now
+-	elif now - _openAt >= limit:
++	elif now - maxf(_openAt, net.waitAt) >= limit:
+ 		_noAnswer = true
+ 		net.close()
+ 
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+index 01a742c..dc84f81 100644
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -29,6 +29,9 @@ extends SceneTree
+ ##         a paste of junk, of the wrong kind or for an earlier code is refused with its reason, then the warning, the match on both and
+ ##         agreement; no code, address or description in the state log or the LAN log; and no_internet, no_webrtc and no_route (refused, and
+ ##         waited out) on the failure card;
++##   online by the cards, in a one-on-one and in a Pile-On: both PCs' players press their way from Play online to the match, the codes carried from one clipboard to the other's,
++##         and the friend leaves; and online with the host still building when the two connect: the joiner's card says the world is being built and it waits, and a host that stops
++##         saying anything is given up on only past REMATCH_GIVE_UP_MS;
+ ##   a web build (ADR 0016: no browser version; the internal web build is a test tool): it offers neither Online nor the home network, and a
+ ##         native build offers the home network;
+ ##   lost (Orb's LAN test of d0e047ef): a link that closes before the match fails both cards ("lost"), never "getting ready" for ever;
+@@ -53,6 +56,8 @@ extends SceneTree
+ ## Play again row with it off from the match-over card on; and with Play again kept on an end that is undone (NetLan.againLoose), the corrected end's row must fail;
+ ## and with a native build read as the web build, the web build's row must fail; and with a joiner's wait counted from its first call through a rematch
+ ## (NetLan.rematchWaitOld, with "again" said once, NetLan.againOnce, as on 09f9b7992), the joiner-first Play again row must fail.
++## With the states held back the online cards' row must fail; with a friend who quits mid-match read as friend_left (NetLan.byeIsLeft) it must fail too; and with an online
++## joiner's wait as it was (NetLan.onlineWaitOld) the slow host's row must.
+ ## It passes only if each does.
+ 
+ const ARENA: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "world": "arena"}   # quick to build; the menu's planet is the game's business
+@@ -373,11 +378,29 @@ func _initialize() -> void:
+ 		var dropMissed: int = fails - before
+ 		NetLanLink.dropBlind = false
+ 		print("  with a dropped build read as built, %d dropped-build rows failed" % dropMissed)
++		NetLan.statesOff = true
++		before = fails
++		await _onlineCardsRow(ONE_ON_ONE)
++		var cardsMissed: int = fails - before
++		NetLan.statesOff = false
++		print("  with the states held back, %d of the online cards' rows failed" % cardsMissed)
++		NetLan.byeIsLeft = true
++		before = fails
++		await _onlineCardsRow(ONE_ON_ONE)
++		var byeMissed: int = fails - before
++		NetLan.byeIsLeft = false
++		print("  with a mid-match quit read as friend_left, %d of the online cards' rows failed" % byeMissed)
++		NetLan.onlineWaitOld = true
++		before = fails
++		await _onlineSlowHostRow()
++		var slowMissed: int = fails - before
++		NetLan.onlineWaitOld = false
++		print("  with an online joiner's wait as it was, %d slow-host rows failed" % slowMissed)
+ 		print("  with home candidates carried into the online codes, %d of the online rows failed" % homeCarried)
+ 		print("  with a native build read as the web build, %d web build row failed" % webMissed)
+ 		print("  with Play again kept on an end that is undone, %d of the corrected end's rows failed" % loose)
+ 		fails = 0
+-		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0 and homeCarried > 0 and webMissed > 0 and dropMissed > 0 and oldWait > 0
++		var all: bool = hostMissed > 0 and joinMissed > 0 and failMissed > 0 and earlyHost > 0 and earlyJoin > 0 and quietJoin > 0 and quietAgain > 0 and loose > 0 and homeCarried > 0 and webMissed > 0 and dropMissed > 0 and oldWait > 0 and cardsMissed > 0 and byeMissed > 0 and slowMissed > 0
+ 		print("%s  negative control: with the states held back the host's code, the list and the failure card were missed (%d, %d and %d rows failed); with the host's link opened on its first tick only the held host and held join rows failed (%d and %d); with a held PC saying it's paused before its match began the held join and held Play again rows failed (%d and %d)" % [
+ 			"PASS" if all else "FAIL", hostMissed, joinMissed, failMissed, earlyHost, earlyJoin, quietJoin, quietAgain])
+ 		quit(0 if all else 1)
+@@ -415,6 +438,9 @@ func _initialize() -> void:
+ 	await _paceRow()
+ 	await _groundRow()
+ 	await _onlineRow()
++	for mode in [ONE_ON_ONE, PILE_ON]:
++		await _onlineCardsRow(mode)
++	await _onlineSlowHostRow()
+ 	await _onlineAgainRow()
+ 	await _onlineFailRows()
+ 	await _onlineOnlyRow()
+@@ -1360,6 +1386,100 @@ func _onlineRow() -> void:
+ 	await _done([h, j])
+ 
+ 
++## Online by the cards, both ends at once: each PC's player presses their way from Play online to the match, as two people would (the host sends the code and the friend the reply: here,
++## from one PC's clipboard to the other's). Then the friend leaves and the host is told. The row asks nothing of a link itself.
++func _onlineCardsRow(mode: Dictionary) -> void:
++	var p: Array = await _onlinePCs()
++	var h: PC = p[0]
++	var j: PC = p[1]
++	var clip: Array = ["", ""]   # the host's clipboard and the joiner's
++	h.hud.clip_write = func(t: String) -> void: clip[0] = t
++	h.hud.clip_read = func() -> String: return clip[0]
++	j.hud.clip_write = func(t: String) -> void: clip[1] = t
++	j.hud.clip_read = func() -> String: return clip[1]
++	UiData.rf_net_lock = false   # the cards lock Reduce flashing themselves (Legal RL-362)
++	for pc in p:
++		pc.game.mode = mode
++		pc.hud.opts["reduce_flashing"] = false
++		pc.hud.lan_link = pc.link   # handed over again: the menu reads what a link offers when it gets it
++	var h0: bool = _row(h.hud, "online") and h.hud.lan.card == "on0" and _words(h.hud).contains(UiLanFlow.word("online_privacy")) and bool(h.hud.opts["reduce_flashing"])
++	var h1: bool = _row(h.hud, "host") and h.link.lan == null   # the setup page and its warning: nothing is asked of the link yet
++	var h2: bool = _row(h.hud, "start") and h.hud.lan.card == "onmaking"
++	_frames([h, j], BUILD_FRAMES + 10, func() -> bool: return h.hud.lan.card == "onhost")
++	var h3: bool = _row(h.hud, "copy") and clip[0] != ""
++	UiData.rf_net_lock = false   # one process: the joiner's cards lock their own
++	var j0: bool = _row(j.hud, "online") and j.hud.lan.card == "on0" and _words(j.hud).contains(UiLanFlow.word("online_privacy")) and bool(j.hud.opts["reduce_flashing"]) and j.link.lan == null
++	var j1: bool = _row(j.hud, "join") and j.hud.lan.card == "onpaste" and j.link.lan != null and j.link.lan.online != null and j.link.lan.online.state == "idle"
++	clip[1] = clip[0]   # the host's code, as it reaches the friend in a message
++	var j2: bool = _row(j.hud, "paste")
++	_frames([h, j], 30, func() -> bool: return j.hud.lan.card == "onreply")
++	var j3: bool = _row(j.hud, "copy") and clip[1] != "" and clip[1] != clip[0]
++	ok(h0 and h1 and h2 and h3 and j0 and j1 and j2 and j3,
++		"online by the cards, %s: Play online shows the privacy words first and holds Reduce flashing on; Host makes a code at I understand, start and no sooner; Join makes nothing before the paste; each copies its code (%s %s %s %s; %s %s %s %s; host %s; joiner %s)" % [
++		_modeName(mode), h0, h1, h2, h3, j0, j1, j2, j3, str(_names(h)), str(_names(j))])
++	clip[0] = clip[1]   # and the reply, back to the host
++	var h4: bool = _row(h.hud, "paste")
++	_frames([h, j], 400, func() -> bool: return j.hud._menu_page == UiMenu.PAGE_SETUP and str(j.hud._menu_cfg.get("mode", "")) == "lan_join")
++	var warned: bool = str(j.hud._menu_cfg.get("mode", "")) == "lan_join" and j.link.lan != null and j.link.lan.net != null and j.link.lan.net.session == null
++	var j4: bool = warned and _row(j.hud, "start")
++	_frames([h, j], 600, func() -> bool: return h.hud.lan.in_match and j.hud.lan.in_match)
++	_frames([h, j], 200)
++	var both: bool = h.hud.lan.in_match and j.hud.lan.in_match and not bool(h.hud.menu_where()["open"]) and not bool(j.hud.menu_where()["open"])
++	var sess: NetSession = h.link.lan.net.session if both else null
++	var agree: bool = sess != null and sess.checksMatched > 0 and sess.desync.is_empty()
++	ok(h4 and j4 and both and agree,
++		"online by the cards, %s: the reply pasted, the joiner reads the warning and presses, and the match is on both screens with the menus gone, the two agreeing (%s %s %s %s; host %s; joiner %s)" % [
++		_modeName(mode), h4, j4, both, agree, str(_names(h)), str(_names(j))])
++	j.hud._lan_leave()   # the pause card's Main menu
++	_frames([h, j], 600, func() -> bool: return h.hud.lan.gone)
++	ok(h.hud.lan.gone and h.hud.lan.line == "gone",
++		"online by the cards, %s: the friend leaves and the host's screen says so (%s, '%s'; host %s)" % [_modeName(mode), h.hud.lan.gone, h.hud.lan.line, str(_names(h).slice(-4))])
++	await _done([h, j])
++
++
++## Online, the host still building when the two games connect (a big planet). The host says it is building, and the joiner's card says the world is being built and waits, where a
++## first call is given up after 2 s here (15 s in the game); then both play. A host that stops saying anything is still given up on, REMATCH_GIVE_UP_MS after the last it said.
++func _onlineSlowHostRow() -> void:
++	var p: Array = await _onlinePCs()
++	var h: PC = p[0]
++	var j: PC = p[1]
++	j.hud.lan.online = true
++	j.hud.lan.card = "onmaking"   # where UI's Paste leaves the card; the link is driven here, as in the Play again row
++	h.game.buildFrames = 600   # ten seconds of frames
++	var codes: Array = _swapCodes(h, j)
++	var taken: bool = String(codes[1]) != "" and h.link.reply(String(codes[1]))
++	_frames([h, j], 400, func() -> bool: return _names(j).has("failed"))
++	var waited: bool = taken and h.game.left > 0 and not _names(j).has("failed")
++	var said: bool = j.hud.lan.card == "getting" and _words(j.hud).contains(UiLanFlow.word("building"))
++	ok(waited and said, "online, the host still building when the two connect: the joiner waits, and its card says the world is being built (%s %s, '%s'; joiner %s)" % [waited, said, _words(j.hud), str(_names(j))])
++	_frames([h, j], 600, func() -> bool: return _names(j).has("join_warning") or _names(j).has("failed"))
++	j.link.accept_warning()
++	_frames([h, j], 400, func() -> bool: return h.link.in_match() and j.link.in_match())
++	_frames([h, j], 200)
++	var both: bool = h.link.in_match() and j.link.in_match()
++	var sess: NetSession = h.link.lan.net.session if both else null
++	var agree: bool = sess != null and sess.checksMatched > 0 and sess.desync.is_empty()
++	ok(both and agree, "online, the slow host built: both play and agree (%s %s; joiner %s)" % [both, agree, str(_names(j))])
++	await _done([h, j])
++	p = await _onlinePCs()
++	h = p[0]
++	j = p[1]
++	h.game.buildFrames = 1000000   # a host that never finishes
++	codes = _swapCodes(h, j)
++	taken = String(codes[1]) != "" and h.link.reply(String(codes[1]))
++	_frames([h, j], 400)
++	h.game.oneStep = true   # the host's game stops: it says nothing more
++	_frames([h, j], 10)
++	clockMs += NetLan.REMATCH_GIVE_UP_MS - 20000.0
++	_frames([h, j], 10)
++	var still: bool = not _names(j).has("failed")
++	clockMs += 30000.0
++	_frames([h, j], 10)
++	ok(taken and still and String(_last(j, "failed").get("reason", "")) == "no_answer" and h.game.left > 0,
++		"online, a host that stops saying anything: the joiner is still waiting short of %.0f s and gives up past it, no_answer (%s %s; joiner %s)" % [NetLan.REMATCH_GIVE_UP_MS / 1000.0, taken, still, str(_names(j))])
++	await _done([h, j])
++
++
+ ## Play again online, the joiner first and its next match 2.5 s longer to build than the host's: the next match starts on both, each PC hears "starting" for it, and both
+ ## match-over cards close. Between the two matches an online link says "online_connecting", which is no state before a match.
+ func _onlineAgainRow() -> void:
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index fb85ad7..3e930c8 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -73,7 +73,7 @@ extends SceneTree
+ ## code's address. --negative-control: with the answer checks off (NetDiscovery.checkOff) the bad answers are listed.
+ ## Play again and leave (step 5): after a KO both press Play again (one first: the other's card says so) and the next match starts on
+ ## both PCs with a new seed, and agrees; with one PC's "again" lost, the other PC's next-round hello starts it; a PC that leaves after
+-## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match hands its side to the
++## the match shows friend_left on the other, which can't start a rematch alone; a PC that leaves mid-match shows gone there and hands its side to the
+ ## computer at once. --negative-control: with hellos of another round not told apart (NetHandshake.roundBlind), the rematch whose
+ ## "again" was lost fails.
+ ## Play again with each PC's next match built over frames, as a planet loads: the joiner presses first and the host takes 1.5 s, then 19 s, longer to build, in one step with
+@@ -1164,7 +1164,7 @@ func _rematchRows() -> void:
+ 	ticks = keepT
+ 	var m0: Array = (m.lans[0].stateLog as Array).map(func(x): return String(x.state))
+ 	print("  leave in the match: the first PC %s, the computer from tick %d, frame %d" % [str(m0), m.lans[0].droppedAt, m.lans[0].net.session.frame])
+-	ok(m0.has("friend_left") and m.lans[0].droppedAt >= 0 and m.lans[0].net.session.frame > 500, "leave: a friend who leaves mid-match shows friend_left, the computer takes their side at once, and the match goes on")
++	ok(m0.has("gone") and not m0.has("friend_left") and m.lans[0].droppedAt >= 0 and m.lans[0].net.session.frame > 500, "leave: a friend who leaves mid-match shows gone, the computer takes their side at once, and the match goes on")
+ 	_close(m)
+ 
+ 
+diff --git a/net/tools/two_games_check.gd b/net/tools/two_games_check.gd
+index d34260f..e2b4279 100644
+--- a/net/tools/two_games_check.gd
++++ b/net/tools/two_games_check.gd
+@@ -571,7 +571,7 @@ func _drop() -> void:
+ 		await frames(300)
+ 		var f1: int = sess(left).frame if sess(left) != null else -1
+ 		var hasAi: bool = sess(left) != null and not sess(left).aiFrom.is_empty()
+-		var told: bool = seenLines.has("silent") and seenLines.has("gone") if how == "silent" else left.states.slice(at).has("friend_left")
++		var told: bool = seenLines.has("silent") and seenLines.has("gone") if how == "silent" else seenLines.has("gone") and left.states.slice(at).has("gone")
+ 		ok(told, "%s: the other PC is told (lines %s; states %s; after %d frames)" % [label, str(seenLines), str(left.states.slice(at)), frameNo - t0])
+ 		ok(f0 > 0 and f1 - f0 > 250 and hasAi, "%s: its match goes on, the computer in the empty seat (%d ticks in 300 frames)" % [label, f1 - f0])
+ 		ctl.keep = false
