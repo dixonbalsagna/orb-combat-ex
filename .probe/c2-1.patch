@@ -1,0 +1,603 @@
+diff --git a/data/fight/horde.json b/data/fight/horde.json
+index 362d384..0a00171 100644
+--- a/data/fight/horde.json
++++ b/data/fight/horde.json
+@@ -33,6 +33,8 @@
+     "entryEaseTicks": 0,
+     "leashBh": 30.0,
+     "crowdBh": [2.0, 4.0],
++    "clearCircle": false,
++    "_clearCircle": "Game Design, rulings-2026-12-20.md section 2a (28 December): on, no place an enemy circles to is nearer the player than crowdBh's first number, at any height, over a town or not. The heights stay. Where the circle's top or bottom would come nearer than that, the enemy turns back on the side it came from instead of passing through. Off: the circle as it was, whose top is the player's own place from 6 body heights up and over a town.",
+     "dodgeAgainTicks": 30,
+     "perfectReelTicks": 20,
+     "hostWaves": false,
+diff --git a/docs/director/tools/trial-rule-outs.mjs b/docs/director/tools/trial-rule-outs.mjs
+index 759aee2..f198219 100644
+--- a/docs/director/tools/trial-rule-outs.mjs
++++ b/docs/director/tools/trial-rule-outs.mjs
+@@ -20,7 +20,10 @@ const RULES = {
+   reach: [W, 'minf(float(c.get("lookBh", 0.0)) * DirInterrupt.BH, reach)', 'float(c.get("lookBh", 0.0)) * DirInterrupt.BH', 'walls_check.gd', 'the step in stays level'],
+   under: [H, 'maxf(y, WorldTerrain.groundY(S, x, z))', 'y', 'walls_check.gd', 'in or under it'],
+   own: [H, 'float(_c().play.crowdBh[0]) * DirBands.BH - 1.0 and _placeOpen(S, x, y, z)', '0.0 and _placeOpen(S, x, y, z)', 'walls_check.gd', 'W17 the places:'],
+-  side: [H, '[fs, -fs] if fs != 0.0', '[fs] if fs != 0.0', 'walls_check.gd', 'it goes round to the other side'],
++  side: [H, '[own, -own] if own != 0.0', '[own] if own != 0.0', 'walls_check.gd', 'it goes round to the other side'],
++  clear: [H, '\tif up < r:', '\tif false:', 'walls_check.gd', 'W18 the places: open country'],
++  turnback: [H, ' != n and _endOpen(S, P, n, f.z):', ' != n:', 'walls_check.gd', 'W18 no jump'],
++  past: [H, 'if sd * SimWrap.sdx(P.x, f.x) < -DirBands.BH:', 'if false:', 'walls_check.gd', 'W18 dashed past'],
+ };
+ 
+ const count = (s, x) => s.split(x).length - 1;
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 4b9dd76..a56549f 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -48,7 +48,7 @@ const NOT_SIM: Array = ["launch_room", "slide_feet_earth", "line_water", "pad_pa
+                          # Animation's two slide rows (data/anim/slide.json enabled, tumbleBrace): what a sliding or rolling body is drawn as, read by render/anim alone.
+                          # UI's pad help (ui/data/features.json pad_help): which words How to play shows, read by ui/ alone. Controls' one seat (data/input/timing.json switches.netSeat):
+                          # which of this PC's devices drives its own fighter and whose settings it plays with, before the link, as fast settle: the intent is what both PCs send and step.
+-const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
++const PILE_ON_ONLY: Array = ["pile_circle_clear", "kept_target", "roof_send", "pack_landing", "fall_flight", "far_flat_out", "entry_ease", "rest_swing", "rear_third", "pile_on_tips", "rest_lens", "down_grace", "pile_tough", "pile_juggle", "pile_knock", "pile_charge", "pile_charge_lands", "pile_charge_shrug", "pile_beams", "pile_energy", "pile_host_waves", "pile_attack_speed", "pile_aimed_finish", "pile_finish_back", "pile_break_aim", "pile_own_last", "pile_held_x", "pile_body_hits", "turn_under", "pile_stick_height"]   # sim switches that act only in a Pile-On (horde) match. The kept target (data/director/interrupts.json target.enabled) is read in
+                          # the sim only by DirHorde, behind S.hordeOn (its blocks of the hashed per-fighter integers are sized only in a horde match), so it changes nothing in a
+                          # one-on-one match, and these are one-on-one: the checks that play SETUP name "horde": false. Its other keys are no match's: the pad's tap
+                          # (data/input/timing.json switches.hapticTarget: this PC's rumble from the horde_target cue), the camera's target frame (data/camera/swing.json
+@@ -62,7 +62,7 @@ const PILE_ON_ONLY: Array = ["kept_target", "roof_send", "pack_landing", "fall_f
+                          # hash holds it. The eased entrance (play.entryEaseTicks, a number of ticks: Tools' row says how many): only an arriving pack body reads it
+                          # (DirHorde._easeIn), and the same hash holds it. If these matches play Pile-On, apply() fails each of them: it must then be turned on and tried
+ # The Pile-On switches of rulings-2026-12-20 (docs/director/np-trial-rows-2026-12-20.md): each a true in data/fight/horde.json, read only in a horde match. pileKey below.
+-const PILE_KEYS: Dictionary = {"pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"]}
++const PILE_KEYS: Dictionary = {"pile_circle_clear": ["play", "clearCircle"], "pile_finish_back": ["juggle", "finish", "sendBack"], "pile_break_aim": ["juggle", "finish", "breakAim"], "pile_own_last": ["juggle", "finish", "ownLast"], "pile_tough": ["toughByWave", "enabled"], "pile_juggle": ["juggle", "enabled"], "pile_knock": ["knock", "enabled"], "pile_charge": ["charge", "enabled"], "pile_charge_lands": ["charge", "landsOnRelease"], "pile_charge_shrug": ["charge", "shrugsLight"], "pile_held_x": ["blow", "held", "enabled"], "pile_beams": ["beams", "enabled"], "pile_energy": ["energyOnFall", "enabled"], "pile_host_waves": ["play", "hostWaves"], "pile_attack_speed": ["pace", "offered"], "pile_aimed_finish": ["juggle", "finish", "enabled"], "turn_under": ["turnUnder", "enabled"], "pile_stick_height": ["juggle", "finish", "line", "stick", "enabled"]}
+ const NEEDS: Array = ["streams", "grabs", "ballistic"]   # what a trial run must have, or it tested nothing of the trial
+ const NEEDS_PILE_ON: Array = ["targets", "ballistic", "roofs", "roofHits", "landed", "carried", "eased"]   # ... in a Pile-On: kept-target changes, ballistic shots, sends down into a roof, the houses
+                          # they went into, felled bodies that landed (the pack landing's), felled bodies that flew on in a flight slot (the fall flight's), and ticks of an arriving
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index 422cfbf..e82ece7 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -1753,6 +1753,7 @@ const T_JL: int = 59     # ... its landings seen so far (SimJuggle's lands), so
+ const T_JSP: int = 60    # ... a set piece in flight (rulings-2026-12-21 section 2): its launch's flightHits at the plan, plus 1; 0 none
+ const T_JSR: int = 61    # ... the building a ROOF SMASH was planned at, plus 1 (0: not a roof smash)
+ const T_YN: int = 62
++const T_SIDE: int = 155  # on a pack body (play.clearCircle): the side of its player it circles on, (the next live tick) x 4 + 2 on the circle's way up + 1 on the side ahead in x; sized only once written
+ const T_TW: int = 80     # (a fight's, not the pack's: DirStick's throw) the tick a throw sent this fighter, plus 1, until the first tick up and in control again; 0 none. Sized only with the throw on
+ const T_UX: int = 81     # ... where that fighter stood as the stick was last let go: its strip x in whole units, plus 1; 0 none waiting to land. A full hold toward only (DirStick._throwLetGo)
+ const T_US: int = 82     # ... 1 when the rival was on the ground at that moment (DirStick._grounded)
+@@ -2887,18 +2888,21 @@ static func circlePush(f, P, sm: float) -> float:
+ ## walls.placeStepDeg steps either way, up to walls.placeSteps each way, the nearer first and then the way the circle runs; with the fold's side closed
+ ## all the way round, the same on its other side; then straight above or below P. None is nearer P than the circle's inner edge (_placeFree). [x, y], or
+ ## [] when every one is inside a building (it then keeps its place, and the contact holds it at the face).
+-static func _openPlace(S: SimState, P, fs: float, ph: float, z: float) -> Array:
++## With the circle kept clear (sd, the side it's on; clearOn) both sides are tried whether folded or not, its own first, each place pushed out as its own is.
++static func _openPlace(S: SimState, P, fs: float, ph: float, z: float, sd: float = 0.0) -> Array:
++	var own: float = sd if sd != 0.0 else fs
+ 	var wc: Dictionary = DirWalls.cfg()
+ 	var step: float = float(wc.get("placeStepDeg", 10.0)) * SimMathx.PI / 180.0
+-	for side in ([fs, -fs] if fs != 0.0 else [0.0]):
++	for side in ([own, -own] if own != 0.0 else [0.0]):
++		var ground: PackedFloat64Array = _sideGround(S, P, float(side), z) if sd != 0.0 else PackedFloat64Array()   # (once a side: a player between tall houses has every step looked at)
+ 		for n in range(1, int(wc.get("placeSteps", 0)) + 1):
+ 			for way in [1.0, -1.0]:
+ 				var q: float = ph + way * float(n) * step
+ 				var sx: float = SimDetMath.sin(q)
+ 				if fs != 0.0:
+ 					sx = float(side) * absf(sx)
+-				var x: float = SimWrap.wrap(P.x + _crowdR() * sx)
+ 				var y: float = _circleY(S, P, fs != 0.0, q)
++				var x: float = SimWrap.wrap(P.x + _crowdR() * sx if sd == 0.0 else _sideX(P, float(side), y, q, ground))
+ 				if _placeFree(S, P, x, y, z):
+ 					return [x, y]
+ 	for q in [0.0, SimMathx.PI]:   # a gap the steps pass over: straight above P, or straight below, on P's own line down
+@@ -2915,6 +2919,78 @@ static func _placeFree(S: SimState, P, x: float, y: float, z: float) -> bool:
+ 	return SimDetMath.hypot(SimWrap.sdx(P.x, x), up) >= float(_c().play.crowdBh[0]) * DirBands.BH - 1.0 and _placeOpen(S, x, y, z)
+ 
+ 
++## The circle kept clear (Game Design, rulings-2026-12-20.md section 2a, "However low they circle", 28 December; play.clearCircle, off on main): no place
++## a body circles to is nearer its player than play.crowdBh's first, 2 bh, at any height, folded or not. Its height stays (_circleY); across, it's
++## pushed out to that distance. An end of the circle nearer than that is never crossed: the body turns back there on the side it came up. So a
++## lowered circle hangs under the player from one side to the other, and one round a player on the ground goes over the top.
++static func clearOn() -> bool:
++	return _c().play.get("clearCircle", false) == true
++
++
++## The nearest a cleared circle's place comes: play.crowdBh's first, less half a unit, so that the top of a plain circle, exactly that far up, counts as clear of P.
++static func _clearR() -> float:
++	return float(_c().play.crowdBh[0]) * DirBands.BH - 0.5
++
++
++## The ground at nine fixed points on side sd of P, from P's own line out to the inner edge.
++static func _sideGround(S: SimState, P, sd: float, z: float) -> PackedFloat64Array:
++	var step: float = float(_c().play.crowdBh[0]) * DirBands.BH / 8.0
++	var a := PackedFloat64Array()
++	for i in range(9):
++		a.append(WorldTerrain.groundY(S, SimWrap.wrap(P.x + sd * step * float(i)), z))
++	return a
++
++
++## The least height between P and the places at circle height y over that ground, a body held at the ground there; 0 where they go from over P to under it.
++## Points that stand still, so it changes evenly as the circle turns, the player climbs or the ground rises.
++static func _sideUp(P, ground: PackedFloat64Array, y: float) -> float:
++	var lo: float = INF
++	var hi: float = -INF
++	for g in ground:
++		var up: float = maxf(g, y) - P.y
++		lo = minf(lo, up)
++		hi = maxf(hi, up)
++	return 0.0 if lo < 0.0 and hi > 0.0 else minf(absf(lo), absf(hi))
++
++
++## Whether the circle of P's pack may be crossed at its top (up_ 0) or its bottom (1): the places there are far enough over or under P on both sides.
++static func _endOpen(S: SimState, P, up_: int, z: float) -> bool:
++	var y: float = _circleY(S, P, false, float(up_) * SimMathx.PI)
++	return minf(_sideUp(P, _sideGround(S, P, 1.0, z), y), _sideUp(P, _sideGround(S, P, -1.0, z), y)) >= _clearR()
++
++
++## The side of P (+1 or -1) body f circles on at this tick, its phase ph, kept on the body from tick to tick: a folded body's is the houses'. One that
++## joins the circle (arriving, back from a blow or a hit, or after a stop in which the pack didn't think) takes the side it's on. Past an open end it crosses; with both
++## ends open it falls in with the circle's own turn there, where that is no jump. A body that finds itself over a body height past P (P went by it, or it turned to the other
++## player) takes the side it's on: its place never calls it back through P.
++static func _circleSide(S: SimState, P, f, fs: float, ph: float) -> float:
++	var n: int = int(floor(ph / SimMathx.PI)) & 1   # 0 on the way down from the top, 1 on the way up
++	var turn: float = 1.0 if n == 0 else -1.0       # the side a plain circle is on
++	var was: int = _tg(f, T_SIDE)
++	var sd: float = fs
++	if fs == 0.0 and (was >> 2) != S.tick:
++		sd = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(P.x, f.x)), turn)
++	elif fs == 0.0:
++		sd = 1.0 if (was & 1) != 0 else -1.0
++		if ((was >> 1) & 1) != n and _endOpen(S, P, n, f.z):
++			sd = turn if _endOpen(S, P, 1 - n, f.z) else -sd
++		if sd * SimWrap.sdx(P.x, f.x) < -DirBands.BH:
++			sd = -sd
++	_ts(f, T_SIDE, (S.tick + 1) * 4 + n * 2 + (1 if sd > 0.0 else 0))
++	return sd
++
++
++## Where across a circling place sits on side sd of P at height y and phase ph (unwrapped, as aiInput has it): the circle's own width there, or as far
++## out as keeps it crowdBh's first from P, the body held at the ground (ground: that side's, _sideGround).
++static func _sideX(P, sd: float, y: float, ph: float, ground: PackedFloat64Array) -> float:
++	var m: float = _crowdR() * absf(SimDetMath.sin(ph))
++	var r: float = _clearR()
++	var up: float = _sideUp(P, ground, y)
++	if up < r:
++		m = maxf(m, sqrt(r * r - up * up))
++	return P.x + sd * m
++
++
+ ## The walls: whether a circling body could be at strip (x, y), depth z. A place under the ground is judged at the ground, where the body would be held: the
+ ## ground under a house is no open place (it would climb that house to get there).
+ static func _placeOpen(S: SimState, x: float, y: float, z: float) -> bool:
+@@ -3154,8 +3230,11 @@ static func aiInput(S: SimState, f, i) -> bool:
+ 		sx = fs * absf(sx)   # the fold: this place's circle on the side of the player facing the nearest houses (never the player moved)
+ 	var tx: float = P.x + _crowdR() * sx   # (unwrapped, as it always was: sdx takes it so, and the walls off keep every bit)
+ 	var ty: float = _circleY(S, P, fs != 0.0, ph)   # the lean down: a folded place over the town sits level with the player down to 2 bh below
++	var sd: float = _circleSide(S, P, f, fs, ph) if clearOn() else 0.0
++	if sd != 0.0:
++		tx = _sideX(P, sd, ty, ph, _sideGround(S, P, sd, f.z))   # the circle kept clear: never nearer the player than 2 bh, and never through
+ 	if S.wallsOn and not _placeOpen(S, SimWrap.wrap(tx), ty, f.z):   # the walls (ADR 0015; rulings-2026-12-19.md section 4): a place inside a standing building takes the nearest open place on its circle
+-		var op: Array = _openPlace(S, P, fs, ph, f.z)
++		var op: Array = _openPlace(S, P, fs, ph, f.z, sd)
+ 		if not op.is_empty():
+ 			tx = float(op[0])
+ 			ty = float(op[1])
+diff --git a/sim/director/tools/finish_count.gd b/sim/director/tools/finish_count.gd
+index 13f4f2a..20eda79 100644
+--- a/sim/director/tools/finish_count.gd
++++ b/sim/director/tools/finish_count.gd
+@@ -10,11 +10,15 @@ extends SceneTree
+ ## whole body (rulings-2026-12-20.md section 2a, "Harder for two": 25 to 40 for two), and each wave's length. The body is filled again every tick, so
+ ## nobody goes down and the pack plays for two throughout. Needs play.hostWaves and toughByWave (Orb's state). --before: with the numbers of before
+ ## 27 December.
++## --circle: whole runs with the pack's circle kept clear of the player off, then on (play.clearCircle; section 2a, "However low they circle"), beside
++## Game Design's two rows: the body lost, and the last hits and breaks that go through a roof, of those with one in reach. From the place the game starts a
++## Pile-On, on --planets=4,5,7,9 at --size=big, --waves=3. A pad with nobody marked presses X there, as a player would.
+ ##   godot --headless --path . --script res://sim/director/tools/finish_count.gd [-- --seeds=1,2 --ticks=5400 --only=on --quick=off --stop=off --high=off --alone]
+ 
+ const BH: float = 75.0
+ const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
+ var _alone: bool = false
++var _circle: bool = false
+ var _run: int = 0   # --waves: how many waves this run has (0: the data's own, for --ticks)
+ const HABITS: Array = ["rest", "toward", "aims"]
+ 
+@@ -24,6 +28,8 @@ func _init() -> void:
+ 	var ticks: int = 5400
+ 	var which: Array = [1, 0]
+ 	var runs: Array = []
++	var planets: Array = [4, 5, 7, 9]
++	var size: String = "big"
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--seeds="):
+ 			seeds = Array(a.substr(8).split(",")).map(func(q): return int(q))
+@@ -33,6 +39,12 @@ func _init() -> void:
+ 			which = [1] if a.substr(7) == "on" else [0]
+ 		elif a == "--alone":
+ 			_alone = true
++		elif a == "--circle":
++			_circle = true
++		elif a.begins_with("--planets="):
++			planets = Array(a.substr(10).split(",")).map(func(q): return int(q))
++		elif a.begins_with("--size="):
++			size = a.substr(7)
+ 		elif a.begins_with("--waves="):
+ 			runs = Array(a.substr(8).split(",")).map(func(q): return int(q))
+ 		elif a == "--before":
+@@ -49,6 +61,9 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true
++	if _circle:
++		quit(_circles(seeds, planets, size, 3 if runs.is_empty() else int(runs[0])))
++		return
+ 	if not runs.is_empty():
+ 		quit(_runs(seeds, runs))
+ 		return
+@@ -150,9 +165,67 @@ func _runs(seeds: Array, runs: Array) -> int:
+ 	return 0
+ 
+ 
+-func _match(sd: int, ticks: int, T: Dictionary) -> void:
++## --circle: every seed on every planet, the switch off and then on.
++func _circles(seeds: Array, planets: Array, size: String, waves: int) -> int:
++	var play: Dictionary = SimHorde.data().play
++	if not bool(play.hostWaves) or not bool(SimHorde.data().toughByWave.enabled) or not WorldBrunt.roofOn():
++		print("CIRCLE COUNT: the data isn't Orb's state, so nothing is counted")
++		return 1
++	DirFinish.force = 1
++	_run = waves
++	var was: bool = play.get("clearCircle", false) == true
++	var sums: Dictionary = {}
++	var bad: int = 0
++	for on in [false, true]:
++		play["clearCircle"] = on
++		var lost: Array = []
++		var n: Array = [0, 0, 0, 0, 0]   # last hits and breaks sent, with a roof in reach, through a roof; waiting body-ticks, within 1 bh of a player
++		for p in planets:
++			var base: Dictionary = {"planet": int(p), "planetGen": 3, "planetSize": size}
++			var b: Dictionary = WorldStarts.baked(base)   # ({} for a planet World's list has no start for: the game starts it with no arena named, and so does this)
++			print("C| planet %d, %s: %s" % [int(p), size, "the start World's list names" if b.has("arena") else "no start in World's list, so three of its own by the match, as the game does"])
++			for i_ in range(seeds.size()):
++				var sd: int = int(seeds[i_])
++				var T: Dictionary = _tally()
++				T["by"] = [0.0, 0.0]
++				T["roof"] = [0, 0, 0]
++				T["wait"] = [0, 0]
++				_match(int(sd), 60000, T, base.merged({"arena": b.arena} if b.has("arena") else {"touch": 1 + i_ % 3}))
++				var mine: Array = []
++				for s in range(1 if _alone else 2):
++					mine.append(100.0 * float(T.by[s]))
++				lost.append_array(mine)
++				for i in range(3):
++					n[i] += int(T.roof[i])
++				n[3] += int(T.wait[0])
++				n[4] += int(T.wait[1])
++				bad += 0 if int(T.over) == 1 else 1
++				print("%s C| circle %s, planet %d, seed %d: body lost %s in 100; %d waves, ticks %s; last hits and breaks %d, a roof in reach %d, through one %d; waiting %d body-ticks, %d within 1 bh" % ["  ok  " if int(T.over) == 1 else "  FAIL", "clear" if on else "as it was",
++					int(p), int(sd), " and ".join(PackedStringArray(mine.map(func(q): return "%.1f" % q))), T.waves.size(), str(T.waves), T.roof[0], T.roof[1], T.roof[2], T.wait[0], T.wait[1]])
++		var m: float = lost.reduce(func(x, y): return x + y, 0.0) / maxf(1.0, float(lost.size()))
++		var v: float = lost.reduce(func(x, y): return x + (y - m) * (y - m), 0.0) / maxf(1.0, float(lost.size() - 1))
++		var share: float = 100.0 * float(n[2]) / maxf(1.0, float(n[1]))
++		sums[on] = [m, v / maxf(1.0, float(lost.size())), share, n]
++		print("C| == circle %s, %d bodies counted: lost %.1f in 100, spread %.1f; through a roof %.1f of 100 last hits and breaks with one in reach (%d of %d; %d in all); waiting within 1 bh %.2f in 100 body-ticks" % ["clear" if on else "as it was", lost.size(), m, sqrt(v), share, n[2], n[1], n[0],
++			100.0 * float(n[4]) / maxf(1.0, float(n[3]))])
++	play["clearCircle"] = was
++	var dl: float = float(sums[true][0]) - float(sums[false][0])
++	var dr: float = float(sums[true][2]) - float(sums[false][2])
++	var var_: float = 0.0   # the roofs' share by chance alone
++	for on in [false, true]:
++		var q: float = float(sums[on][2]) / 100.0
++		var_ += maxf(0.05, q * (1.0 - q)) / maxf(1.0, float(sums[on][3][1]))
++	var by: float = 100.0 * sqrt(var_)
++	var whole: bool = planets.size() >= 4 and seeds.size() >= 8   # a part of it is read, not judged: the parts are added up
++	print("%s C| RESULT body lost, clear against as it was: %+.1f in 100 (within 3); by chance alone it would be off by %.1f" % ["  read" if not whole else "  ok  " if absf(dl) <= 3.0 else "  FAIL", dl, sqrt(float(sums[true][1]) + float(sums[false][1]))])
++	print("%s C| RESULT last hits and breaks that go through a roof: %+.1f in 100 (within 5); by chance alone it would be off by %.1f%s" % ["  read" if not whole else "  ok  " if absf(dr) <= 5.0 and by <= 3.0 else "  FAIL", dr, by, "" if by <= 3.0 else ": too few with a roof in reach to say"])
++	print("CIRCLE COUNT: %d matches didn't start or end as they should" % bad)
++	return 0 if bad == 0 else 1
++
++
++func _match(sd: int, ticks: int, T: Dictionary, extra: Dictionary = {}) -> void:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}.merged({"waves": _run, "aiLevel": "medium"} if _run > 0 else {}))
++	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}.merged({"waves": _run, "aiLevel": "medium"} if _run > 0 else {}).merged(extra))
+ 	var houses: int = 0
+ 	for b in S.buildings:
+ 		houses += 1 if b.alive else 0
+@@ -184,6 +257,8 @@ func _match(sd: int, ticks: int, T: Dictionary) -> void:
+ 			P.ki = maxf(P.ki, 60.0)
+ 		var plan: Array = [DirHorde._tg(S.fighters[0], DirFinish.F_B), DirHorde._tg(S.fighters[1], DirFinish.F_B)]
+ 		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		if T.has("roof"):
++			_readCircle(S, T)
+ 		for s in range(2):
+ 			if DirFinish.holding(S.fighters[s]) and stopOf[s] == 0:
+ 				stopOf[s] = DirHorde._tg(S.fighters[DirHorde._tg(S.fighters[s], DirFinish.F_HB) - 1], DirFinish.F_HE) - 1
+@@ -318,6 +393,7 @@ func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
+ 	var k: int = S.horde.mark[s]
+ 	var M = S.fighters[k]
+ 	if M.out or M.hd.kind == 0:
++		i.light = _circle and S.horde.rest <= 0 and A.hd.at == 0 and t % 7 == s   # nobody marked while a wave is on: X, which looks on every side (the game marks somebody by itself only in front)
+ 		return i
+ 	var dx: float = SimWrap.sdx(A.x, M.x)
+ 	var dy: float = M.y - A.y
+@@ -369,3 +445,23 @@ func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
+ 	i.mx = p.stick.x
+ 	i.my = p.stick.y
+ 	return i
++
++
++## --circle, once a tick: the last hits and breaks sent on it, those with a roof in reach and those sent through one, and the enemies waiting their turn.
++func _readCircle(S: SimState, T: Dictionary) -> void:
++	for e in S.out.fx:
++		if e.type != "launch_plan" or int(e.actor) >= SimHorde.seats or int(e.target) < SimHorde.seats:
++			continue   # (its line in the debug feed: every last hit and every break has one, a spike has none)
++		var took: bool = String(e.chosen) == "ROOF SMASH"
++		T.roof[0] += 1
++		T.roof[1] += 1 if took or not WorldBrunt.roofCandidates(S, S.fighters[int(e.target)], S.fighters[int(e.actor)]).is_empty() else 0
++		T.roof[2] += 1 if took else 0
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		var f = S.fighters[k]
++		if f.out or f.state != "free" or int(f.hd.phase) != 2:
++			continue
++		T.wait[0] += 1
++		for s in range(SimHorde.seats):
++			if not S.fighters[s].out and DirBands.dist(S.fighters[s], f) < BH:
++				T.wait[1] += 1
++				break
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index a309992..9280385 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -33,8 +33,9 @@ extends SceneTree
+ ## W16: a player in a gap between two houses, or with a house at the back, is come down to and hit; no circling place is under a house.
+ ## W17: a player high up against a tall house, every circling place on that side inside it: none is sent to the player's own place or hangs there,
+ ##      it goes round to the other side, and a body that is at the player's own place is hit by X, Y and B.
++## W18: with play.clearCircle, no circling place is nearer the player than 2 bh, at any height, over a town or not, and no waiting body passes through.
+ 
+-const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15", "w16", "w17"]
++const SECTIONS: Array = ["w1", "w2", "w3", "w4", "w5", "w6", "w7", "w8", "w9", "w10", "w11", "w12", "w13", "w14", "w15", "w16", "w17", "w18"]
+ var fails: int = 0
+ var checks: int = 0
+ 
+@@ -1496,3 +1497,212 @@ func _airAt(S: SimState, x: float, y: float, side: float, R: float) -> bool:
+ 			if DirHorde._placeOpen(S, SimWrap.wrap(x + side * R * part), y + up, 0.0):
+ 				return false
+ 	return true
++
++
++## W18 (Game Design, rulings-2026-12-20.md section 2a, "However low they circle"; play.clearCircle): the places a pack circles to, at every height in open
++## country and folded and leaning in a town, and then the bodies themselves round a player who hangs still.
++func _w18() -> void:
++	print("-- W18: no enemy waiting its turn comes nearer the player than the circle's inner edge, or passes through")
++	var wasRoof: bool = WorldBrunt.roofOn()
++	var wasFin: int = DirFinish.force
++	var play: Dictionary = SimHorde.data().play
++	var wasClear: bool = play.get("clearCircle", false) == true
++	DirFinish.force = 1   # the circle sinks from 4 bh up with the aimed finish on (section 2a, "How high the fight sits")
++	WorldBrunt.setRoof(false)
++	var edge: float = float(play.crowdBh[0]) * DirBands.BH - 3.0   # (a crest between two of the points the rule reads can take 2 units of it)
++	var S: SimState = _pack(7)
++	var x0: float = _openX(S)
++	if is_nan(x0):
++		ok(false, "W18: open country on field planet 7, no house within 20 bh")
++	else:
++		var least: Dictionary = {true: INF, false: INF}
++		var jump: Dictionary = {true: 0.0, false: 0.0}
++		for up in [0.0, 1.0, 1.9, 2.0, 3.0, 4.0, 4.5, 5.0, 6.0, 8.0, 20.0]:
++			for on in [false, true]:
++				play["clearCircle"] = on
++				_w18turn(S, x0, up, 0.0, least, jump, on)
++		ok(least[true] >= edge and least[false] < 0.1 * DirBands.BH, "W18 the places: open country, 11 heights from the ground to 20 bh, 20 seconds each: the nearest %.2f bh from the player (2 or more); the circle as it was: %.2f" % [least[true] / DirBands.BH, least[false] / DirBands.BH])
++		ok(jump[true] < 0.3 * DirBands.BH, "W18 no jump: a place never moves more than %.2f bh in a tick (under 0.3), so it turns back and never skips across the player" % [jump[true] / DirBands.BH])
++		_w18climb(S, x0, edge)
++		_w18past(S, x0)
++	SimCore.dispose(S)
++	var kept: int = 0
++	for up in [8.0, 6.0, 5.5, 0.0]:
++		if is_nan(x0):
++			break
++		var got: Dictionary = {}
++		for on in [false, true]:
++			play["clearCircle"] = on
++			var M: SimState = _pack(7)
++			got[on] = _w18still(M, x0, WorldTerrain.groundY(M, x0, 0.0) + up * DirBands.BH)
++			SimCore.dispose(M)
++		_w18said("%.1f bh over open country" % up, got, true)
++		kept += int(got[false].side)
++	ok(kept == 0, "W18 off: no body keeps a side (%d)" % kept)
++	WorldBrunt.setRoof(true)
++	var at: Array = _wallSpot()
++	if at.is_empty():
++		ok(false, "W18: a town where the fold leans, on planets 7, 4, 5 or 9")
++	else:
++		var T: SimState = at[0]
++		var least2: Dictionary = {true: INF, false: INF}
++		var jump2: Dictionary = {true: 0.0, false: 0.0}
++		for on in [false, true]:
++			play["clearCircle"] = on
++			_w18turn(T, float(at[2]), NAN, float(at[3]), least2, jump2, on)
++		ok(least2[true] >= edge and least2[false] < 0.1 * DirBands.BH and jump2[true] < 0.3 * DirBands.BH, "W18 the places: over a town, two of three leaning to the houses: the nearest %.2f bh (2 or more), no jump over %.2f bh a tick; the circle as it was: %.2f" % [
++			least2[true] / DirBands.BH, jump2[true] / DirBands.BH, least2[false] / DirBands.BH])
++		SimCore.dispose(T)
++		var got2: Dictionary = {}
++		for on in [false, true]:
++			play["clearCircle"] = on
++			var M: SimState = _pack(int(at[4]))
++			got2[on] = _w18still(M, float(at[2]), float(at[3]))
++			SimCore.dispose(M)
++		_w18said("against a tall house in a town", got2, false)   # (the mend of W17 already keeps them off there)
++	play["clearCircle"] = wasClear
++	DirFinish.force = wasFin
++	WorldBrunt.setRoof(wasRoof)
++
++
++func _pack(planet: int) -> SimState:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "juggle": true, "planet": planet, "planetGen": 3, "walls": true})
++	return S
++
++
++## Twenty seconds of the circle's places round seat 0 held still, `up` bh over the ground at x (or at height y with up NAN), as DirHorde.aiInput sets them.
++func _w18turn(S: SimState, x: float, up: float, y: float, least: Dictionary, jump: Dictionary, on: bool) -> void:
++	var P = S.fighters[0]
++	_hang(P, x, y if is_nan(up) else WorldTerrain.groundY(S, x, 0.0) + up * DirBands.BH)
++	var last: Dictionary = {}
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		S.fighters[k].x = SimWrap.wrap(P.x + (1.0 if k % 2 == 0 else -1.0) * DirHorde._crowdR())
++	for t in range(1200):
++		S.tick += 1
++		S.T += SimConst.DT
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var p: Array = _setPlace(S, P, k)
++			var d: float = _awayFrom(S, P, p)
++			least[on] = minf(float(least[on]), d)
++			if last.has(k):
++				jump[on] = maxf(float(jump[on]), SimDetMath.hypot(SimWrap.sdx(float(last[k][0]), float(p[0])), float(p[1]) - float(last[k][1])))
++			last[k] = p
++			S.fighters[k].x = SimWrap.wrap(P.x + clampf(SimWrap.sdx(P.x, float(p[0])), -0.9 * DirBands.BH, 0.9 * DirBands.BH))   # (on its side, and near enough that only the ends of the circle decide where it crosses)
++
++
++## The place pack body k is set at this tick, before any wall: [x, y].
++func _setPlace(S: SimState, P, k: int) -> Array:
++	var ph: float = S.T * DirHorde.CIRCLE_RATE + 2.0 * SimMathx.PI * float(k - SimHorde.seats) / float(SimHorde.places)
++	var fs: float = DirHorde._foldSide(S, P, k)
++	var p: Array = _circlePlace(S, P, fs, ph)
++	if DirHorde.clearOn():
++		var sd: float = DirHorde._circleSide(S, P, S.fighters[k], fs, ph)
++		p[0] = SimWrap.wrap(DirHorde._sideX(P, sd, float(p[1]), ph, DirHorde._sideGround(S, P, sd, 0.0)))
++	return p
++
++
++## The same while the player rises and sinks through every height the rule changes at: still never nearer than the edge, and never across the player.
++func _w18climb(S: SimState, x: float, edge: float) -> void:
++	SimHorde.data().play["clearCircle"] = true
++	var P = S.fighters[0]
++	var ground: float = WorldTerrain.groundY(S, x, 0.0)
++	var least: float = INF
++	var across: int = 0
++	var last: Dictionary = {}
++	for t in range(3600):
++		S.tick += 1
++		S.T += SimConst.DT
++		_hang(P, x, ground + (4.0 - 4.0 * SimDetMath.cos(float(t) / 57.0)) * DirBands.BH)
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var p: Array = _setPlace(S, P, k)
++			least = minf(least, _awayFrom(S, P, p))
++			var dx: float = SimWrap.sdx(P.x, float(p[0]))
++			if last.has(k) and float(last[k]) * dx < 0.0 and absf(dx - float(last[k])) > DirBands.BH:
++				across += 1
++			last[k] = dx
++			S.fighters[k].x = p[0]
++	ok(least >= edge and across == 0, "W18 a player rising and sinking between the ground and 8 bh for a minute: the nearest place %.2f bh, %d skips across the player" % [least / DirBands.BH, across])
++
++
++## The player on the ground dashes past the enemies on one side, 9 bh in 12 ticks, both ways, at eight moments of the circle's turn: an enemy that's now more than a body
++## height behind is never given a place on the other side of the player, back through them.
++func _w18past(S: SimState, x: float) -> void:
++	SimHorde.data().play["clearCircle"] = true
++	var P = S.fighters[0]
++	var ground: float = WorldTerrain.groundY(S, x, 0.0)
++	var passed: int = 0   # enemies the player went by: ahead as the dash starts, behind at its end
++	var ahead: Dictionary = {}
++	var back: Array = []
++	for m in range(8):
++		for way in [1.0, -1.0]:
++			_hang(P, x, ground)
++			for k in range(SimHorde.seats, SimHorde.placeEnd()):
++				S.fighters[k].x = SimWrap.wrap(x + (1.0 if k % 2 == 0 else -1.0) * DirHorde._crowdR())
++			for t in range(150 + 31 * m):
++				S.tick += 1
++				S.T += SimConst.DT
++				var run: int = t - 90 - 31 * m
++				if run >= 0 and run < 12:
++					_hang(P, SimWrap.wrap(P.x + way * 0.75 * DirBands.BH), ground)
++				for k in range(SimHorde.seats, SimHorde.placeEnd()):
++					var dx: float = SimWrap.sdx(P.x, S.fighters[k].x)
++					if DirHorde._foldSide(S, P, k) != 0.0:
++						continue   # (a folded one keeps to the houses' side, wherever it is)
++					var p: Array = _setPlace(S, P, k)
++					if run < 0:
++						S.fighters[k].x = p[0]
++						continue
++					if run == 0:
++						ahead[k] = dx * way > 0.0
++					passed += 1 if run == 11 and bool(ahead.get(k, false)) and dx * way < -DirBands.BH else 0
++					if absf(dx) > DirBands.BH and dx * SimWrap.sdx(P.x, float(p[0])) < 0.0:
++						back.append([m, way, run, k, snappedf(dx / DirBands.BH, 0.1)])
++	ok(back.is_empty() and passed >= 16, "W18 dashed past: %d enemies left behind in 16 dashes (16 or more), and on %d ticks one of them had a place on the player's other side (0) %s" % [passed, back.size(), str(back.slice(0, 3))])
++
++
++## The bodies themselves round a player who hangs still at (x, y), nobody winding up: body-ticks within 1 bh after each one's first full turn on the
++## circle, and how many body-ticks were counted.
++func _w18still(S: SimState, x: float, y: float) -> Dictionary:
++	var P = S.fighters[0]
++	var turn: int = int(ceil(2.0 * SimMathx.PI / DirHorde.CIRCLE_RATE / SimConst.DT))
++	var on: Dictionary = {}
++	var r := {"near": 0, "seen": 0, "least": INF, "side": 0}
++	for t in range(1500):
++		_calm(S)
++		_hang(P, x, y)
++		SimCore.step(S, [SimIntent.new(), null, null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++		for k in range(SimHorde.seats, SimHorde.placeEnd()):
++			var f = S.fighters[k]
++			on[k] = int(on.get(k, 0)) + 1 if not f.out and f.state == "free" and int(f.hd.phase) == 2 else 0
++			if int(on[k]) > turn:
++				var d: float = DirBands.dist(P, f)
++				r.seen += 1
++				r.near += 1 if d < DirBands.BH else 0
++				r.least = minf(float(r.least), d)
++	for k in range(SimHorde.seats, SimHorde.placeEnd()):
++		r.side += 1 if DirHorde._tg(S.fighters[k], DirHorde.T_SIDE) != 0 else 0
++	return r
++
++
++## before: whether the circle as it was must have come within 1 bh there, or the row proves nothing.
++func _w18said(where: String, got: Dictionary, before: bool) -> void:
++	ok(int(got[true].seen) >= 1000 and int(got[true].near) == 0 and (not before or int(got[false].near) > 0), "W18 the enemies themselves, %s, the player still: %d of %d body-ticks within 1 bh (0), the nearest %.2f bh; the circle as it was: %d of %d, the nearest %.2f" % [
++		where, got[true].near, got[true].seen, float(got[true].least) / DirBands.BH, got[false].near, got[false].seen, float(got[false].least) / DirBands.BH])
++
++
++## A strip x in open country: land, no building within 20 bh, the ground within 1 bh of level for 4 bh either way; NAN for none.
++func _openX(S: SimState) -> float:
++	for c in range(0, int(SimConst.W / SimConst.COL), 8):
++		var x: float = float(c) * SimConst.COL
++		var g: float = WorldTerrain.groundY(S, x, 0.0)
++		if WorldWater.surfaceAt(S, x) > g - 1.0 or not WorldStructures.near(S, x, 20.0 * DirBands.BH).is_empty():
++			continue
++		var level: bool = true
++		for i in range(-4, 5):
++			level = level and absf(WorldTerrain.groundY(S, SimWrap.wrap(x + float(i) * DirBands.BH), 0.0) - g) < DirBands.BH
++		if level:
++			return x
++	return NAN
+diff --git a/tools/schemas/fight-horde.schema.json b/tools/schemas/fight-horde.schema.json
+index 65df177..f19a8cc 100644
+--- a/tools/schemas/fight-horde.schema.json
++++ b/tools/schemas/fight-horde.schema.json
+@@ -62,6 +62,7 @@
+         "entryEaseTicks": { "type": "integer", "minimum": 0, "maximum": 60 },
+         "leashBh": { "type": "number", "exclusiveMinimum": 0, "maximum": 1000 },
+         "crowdBh": { "type": "array", "items": { "type": "number", "exclusiveMinimum": 0, "maximum": 100 }, "minItems": 2, "maxItems": 2 },
++        "clearCircle": { "type": "boolean" },
+         "dodgeAgainTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+         "perfectReelTicks": { "type": "integer", "minimum": 0, "maximum": 600 },
+         "hostWaves": { "type": "boolean" },
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 27f55ad..22fa3d2 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1085,6 +1085,15 @@
+       "path": ["enabled"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "pile_circle_clear",
++      "what": "In Pile-On the enemies waiting their turn never pass through you: they circle beside you and under you, two body heights away or more.",
++      "owner": "Game Design (rulings 2026-12-20 section 2a, 28 December); Encounter (docs/director/pending/clear-circle)",
++      "file": "data/fight/horde.json",
++      "path": ["play", "clearCircle"],
++      "from": false,
++      "to": true
+     }
+   ]
+ }
