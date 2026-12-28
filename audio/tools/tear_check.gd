@@ -11,6 +11,10 @@ extends SceneTree
 ## AudioTear with the ground's look chosen by the check ("" reads the world's own).
 class Forced extends AudioTear:
 	var force: String = ""
+	var slabs: int = -1      # -1: the picture's own count
+
+	func drawn_slots(S: SimState) -> int:
+		return slabs if slabs >= 0 else super(S)
 
 	func _look(S: SimState, x: float) -> String:
 		return force if force != "" else super(S, x)
@@ -380,6 +384,14 @@ func feet_rows(S: SimState, cm: AudioCues) -> void:
 	var road: Array = slide(S, cm, 1450.0, true).got
 	cm.tear.reset()
 	ok(_sounds(road, "tear.bed.feet.hard").size() > 0 and _sounds(road, "tear.bed.feet.soft").is_empty(), "a road scrapes hard")
+	cm.tear.force = "ice"
+	var ice: Array = slide(S, cm, 1450.0, true).got
+	cm.tear.reset()
+	cm.tear.force = "water"
+	var wet: Array = slide(S, cm, 1450.0, true).got
+	cm.tear.reset()
+	ok(_sounds(ice, "tear.piece.ice").size() >= 2 and _sounds(wet, "tear.piece.").size() == 1, "ice throws pieces along the way, water only the bite (%d, %d)" % [_sounds(ice, "tear.piece.ice").size(), _sounds(wet, "tear.piece.").size()])
+	cm.tear.force = "paving"
 	var crawl: Array = slide(S, cm, 450.0, true).got
 	cm.tear.reset()
 	ok(_feet_sounds(crawl).is_empty(), "under the least speed, nothing")
@@ -526,6 +538,38 @@ func crowd_rows(cm: AudioCues) -> void:
 	on.call(2, 9000.0)
 	run.call([0, 1, 2], 5)
 	ok(cm.tear._tracks.has(0) and cm.tear._tracks.has(1) and not cm.tear._tracks.has(2), "the pack never takes a player's place")
+
+	# one place left to the pack: the body nearest a player has it, whatever its slot
+	var held: int = int(cm.tear.cfg.max_tears)
+	cm.tear.cfg["max_tears"] = 1
+	cm.tear.reset()
+	for i in range(S.fighters.size()):
+		var f = S.fighters[i]
+		f.slide = 0.0
+		f.state = "free"
+		if i < 2:
+			f.out = false      # both seats played
+			f.x = SimWrap.wrap(1000.0 + 100.0 * i)
+	on.call(2, 3000.0)
+	on.call(3, 1500.0)
+	run.call([2, 3], 1)
+	ok(cm.tear._tracks.keys() == [3], "the nearer pack body is heard first (tears on %s)" % str(cm.tear._tracks.keys()))
+	cm.tear.cfg["max_tears"] = held
+
+	# no crack where the picture stands no slab
+	var cracks: Array = []
+	for drawn in [2, 3]:
+		cm.tear.slabs = drawn
+		cm.tear.reset()
+		for i in range(S.fighters.size()):
+			S.fighters[i].slide = 0.0
+			S.fighters[i].state = "free"
+		on.call(2, 3000.0)
+		var got: Array = run.call([2], 20)
+		cracks.append(got.filter(func(c): return String(c.sound).begins_with("tear.piece.")).size())
+		ok(got.any(func(c): return c.loop), "a pack body's skid scrapes, slabs or none")
+	cm.tear.slabs = -1
+	ok(cracks[0] == 0 and cracks[1] >= 2, "a slot the picture gives no slabs cracks none (%d), one it does cracks (%d)" % [cracks[0], cracks[1]])
 	cm.tear.cfg["enabled"] = false
 	cm.tear.reset()
 	SimCore.dispose(S)

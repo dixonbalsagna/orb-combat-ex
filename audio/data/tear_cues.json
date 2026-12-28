@@ -117,7 +117,7 @@
   "ground": {
    "rock": {"bed": "tear.bed.feet.hard", "bed_db": -9, "bite": "tear.piece.flat", "bite_db": -5, "piece": "tear.piece.flat", "piece_db": -10, "heap": "tear.heap.rock", "heap_db": -13},
    "paving": {"bed": "tear.bed.feet.hard", "bed_db": -9, "bite": "tear.piece.flat", "bite_db": -5, "piece": "tear.piece.flat", "piece_db": -10, "heap": "tear.heap.rock", "heap_db": -13},
-   "ice": {"bed": "tear.bed.feet.hard", "bed_db": -14, "bite": "tear.piece.ice", "bite_db": -9, "piece": "", "piece_db": 0, "heap": "", "heap_db": 0},
+   "ice": {"bed": "tear.bed.feet.hard", "bed_db": -14, "bite": "tear.piece.ice", "bite_db": -9, "piece": "tear.piece.ice", "piece_db": -13, "heap": "", "heap_db": 0},
    "soil": {"bed": "tear.bed.feet.soft", "bed_db": -8, "bite": "tear.piece.clod", "bite_db": -2, "piece": "tear.piece.clod", "piece_db": -7, "heap": "tear.heap.soft", "heap_db": -13},
    "mud": {"bed": "tear.bed.feet.soft", "bed_db": -7, "bite": "tear.piece.clod", "bite_db": -1, "piece": "tear.piece.clod", "piece_db": -6, "heap": "tear.heap.soft", "heap_db": -13},
    "sand": {"bed": "tear.bed.feet.soft", "bed_db": -8, "bite": "tear.piece.clod", "bite_db": -5, "piece": "", "piece_db": 0, "heap": "tear.heap.soft", "heap_db": -15}

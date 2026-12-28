@@ -218,12 +218,12 @@ A knock back that leaves the body standing made no sound of its own: the long sk
 |---|---|
 | The heels bite | one low piece: a slab's on stone and road, a clod on soil, mud and sand, a tick on ice |
 | While moving | a heel scrape, gritty and low: one loop for hard ground, one for soft |
-| Every 1.6 body heights | a clod or a torn piece (nothing on sand or ice) |
+| Every 1.6 body heights | a clod or a torn piece, as VFX's pairs (nothing on sand, snow or water) |
 | The stop of a fast one | one low thud |
 
 Sized by speed: louder and a little higher when fast, thinner as the body slows. Under 500 units a second nothing starts. At most two at once, and a player's own slide takes the place of a pack body's. Friction wear makes no punch while it is heard. Levels are first values; nobody has listened.
 
-The lying slide is the long tear above: it covers any body, two at a time. A player's own slide always gets one of the two: it takes a pack body's, which fades with no thud. A pack body with no place makes no punches from its friction wear, and one that gets a place late starts from where it is.
+The lying slide is the long tear above: it covers any body, two at a time. A player's own slide always gets one of the two: it takes a pack body's, which fades with no thud. A pack body with no place makes no punches from its friction wear, and one that gets a place late starts from where it is. The pack's free places go to the bodies nearest a player, and a slot the picture stands no slabs for has no cracks (VFX's `VfxPlough.slots`; the first four until that lands).
 
 ### Needed to build it
 

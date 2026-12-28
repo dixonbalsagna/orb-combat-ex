@@ -16,11 +16,14 @@ extends RefCounted
 
 const PATH := "res://audio/data/tear_cues.json"
 const STEPS := "res://render/vfx/skid_steps.gd"
+const PLOUGH := "res://render/vfx/plough.gd"
+const DRAWN_WITHOUT := 4         # the slots VFX stands slabs for without its every-slot count (skid.gd's tracks)
 const TOUCHES := ["land", "bounce", "shake", "crater", "building_hit", "interior_contact"]      # the events a real contact comes with
 
 var cues
 var cfg: Dictionary = {}
 var _steps = null
+var _plough = null              # VFX's plough script where it says which slots it serves (VfxPlough.slots)
 var _tracks: Dictionary = {}     # fighter slot -> the skid being heard
 var _missed: Dictionary = {}     # fighter slot -> true: a skid with no place among them (refused, or given up to a player's)
 var _feet: Dictionary = {}       # fighter slot -> the slide on the feet being heard
@@ -34,6 +37,10 @@ func _init(p_cues) -> void:
 	cfg = AudioBank.load_json(PATH)
 	if ResourceLoader.exists(STEPS):
 		_steps = load(STEPS)
+	if ResourceLoader.exists(PLOUGH):
+		var P: Script = load(PLOUGH)
+		if P.get_script_method_list().any(func(m): return String(m.name) == "slots"):
+			_plough = P
 
 
 func enabled() -> bool:
@@ -91,7 +98,7 @@ func consume(S: SimState, events: Array, out: Array) -> void:
 		return
 	var hit: bool = events.any(func(e): return String(e.type) == "damage" and not wear(S, e)) or out.any(func(c): return c.kind == "voice")
 	var frozen: bool = events.any(func(e): return String(e.type) == "tick" and bool(e.frozen))
-	for i in range(S.fighters.size()):
+	for i in _order(S):
 		var f = S.fighters[i]
 		var sliding: bool = f.slide > 0.0 and not f.slideFeet
 		if _tracks.has(i):
@@ -165,7 +172,7 @@ func _follow(S: SimState, slot: int, f, hit: bool, out: Array) -> void:
 	for st in steps:
 		T.made = int(T.made) + 1
 		T.stood = String(st.stands)
-		if not cfg.stands.has(st.stands):
+		if slot >= drawn_slots(S) or not cfg.stands.has(st.stands):
 			continue      # nothing stands here, so nothing is heard: the bed carries the scrape
 		var K: Dictionary = cfg.stands[st.stands]
 		var P: Dictionary = cfg.piece
@@ -235,7 +242,7 @@ func _stop(S: SimState, slot: int, f, out: Array) -> void:
 		out.append(_cue(S, String(F.heap), f.x, float(F.heap_db), 1.0, cfg.heap))
 	out.append(_cue(S, String(F.after), f.x, float(F.after_db), 1.0, cfg.after))
 	var K: Dictionary = cfg.stands.get(String(T.stood), {})
-	if String(F.heap) != "" and bool(K.get("last", false)):
+	if String(F.heap) != "" and bool(K.get("last", false)) and slot < drawn_slots(S):
 		for L in cfg.last:      # the last pieces, further apart and quieter: only where slabs stood
 			_due.append({"tick": S.tick + int(round(float(L[0]) * 60.0)), "cue": _piece_cue(S, _piece(K, F), f.x, float(F.piece_db) + float(K.db) + float(L[1]), float(L[2]))})
 
@@ -246,11 +253,11 @@ func _room(S: SimState, f, out: Array) -> bool:
 		return true
 	if not _is_fighter(f):
 		return false
-	for k in _tracks:
-		if not _is_fighter(S.fighters[k]):
-			_give_up(int(k), out)
-			return true
-	return false
+	var far: int = _farthest(S, _tracks)
+	if far < 0:
+		return false
+	_give_up(far, out)
+	return true
 
 
 # its bed fades; no heap and no settling, as the body has not stopped
@@ -296,7 +303,7 @@ func _feet_consume(S: SimState, events: Array, out: Array) -> void:
 			continue
 		_knocks[i] = {"until": int(e.n), "rush": float(S.fighters[i].rush.end), "x": float(e.x)}
 	var hit: bool = events.any(func(e): return String(e.type) == "damage" and not wear(S, e)) or out.any(func(c): return c.kind == "voice")
-	for i in range(S.fighters.size()):
+	for i in _order(S):
 		var f = S.fighters[i]
 		var skid: bool = f.slide > 0.0 and f.slideFeet
 		var carry: bool = false
@@ -329,11 +336,11 @@ func _feet_room(S: SimState, f, out: Array) -> bool:
 		return true
 	if not _is_fighter(f):
 		return false
-	for k in _feet:
-		if not _is_fighter(S.fighters[k]):
-			_feet_drop(int(k), out)
-			return true
-	return false
+	var far: int = _farthest(S, _feet)
+	if far < 0:
+		return false
+	_feet_drop(far, out)
+	return true
 
 
 static func _is_fighter(f) -> bool:
@@ -349,7 +356,8 @@ func _feet_follow(S: SimState, slot: int, f, speed: float, first: bool, hit: boo
 	if hit:
 		T.duck_to = S.tick + int(F.duck_ticks)
 	var u: float = clampf(speed / float(F.full_speed), float(F.u_min), float(F.u_max))
-	var fam: String = _family(_look(S, f.x))
+	var look: String = _look(S, f.x)
+	var fam: String = _family(look)
 	T.fam = fam
 	var G: Dictionary = F.ground[fam]
 	var by_speed: float = log(u) / log(10.0)
@@ -358,7 +366,7 @@ func _feet_follow(S: SimState, slot: int, f, speed: float, first: bool, hit: boo
 		out.append(_feet_cue(S, String(G.bite), f.x, float(G.bite_db) + float(F.piece_db_per_log) * by_speed, pitch, F.piece))
 	elif float(T.run) >= float(F.piece_every):
 		T.run = 0.0
-		if String(G.piece) != "":      # sand and ice throw nothing up but the scrape
+		if String(G.piece) != "" and look != "water":      # sand, snow and water tear nothing up
 			out.append(_feet_cue(S, String(G.piece), f.x, float(G.piece_db) + float(F.piece_db_per_log) * by_speed, pitch, F.piece))
 	var id: String = String(G.bed)
 	var db: float = float(G.bed_db) + float(F.bed_db_per_log) * by_speed
@@ -410,6 +418,46 @@ func _feet_stop(S: SimState, slot: int, f, out: Array) -> void:
 
 func _feet_cue(S: SimState, sound: String, x: float, gain_db: float, pitch: float, meta: Dictionary):
 	return _cue(S, sound, x, gain_db, pitch, meta)
+
+
+# The picture stands slabs, sods and plates for slots 0 to this less one; a body past it has a scrape and a thud, and no crack.
+func drawn_slots(S: SimState) -> int:
+	return int(_plough.slots(S)) if _plough != null else DRAWN_WITHOUT
+
+
+# how far down the line for a place: a player's own body first, then a pack body by its distance to the nearest player
+func _rank(S: SimState, i: int) -> float:
+	var f = S.fighters[i]
+	if _is_fighter(f):
+		return -1.0
+	var d: float = INF
+	for p in S.fighters:
+		if _is_fighter(p) and not p.out:      # (an empty seat is parked)
+			d = minf(d, absf(SimWrap.sdx(p.x, f.x)))
+	return d
+
+
+# every slot in that order, so a free place goes to the first of them that wants it
+func _order(S: SimState) -> Array:
+	var rank: Array = []
+	var order: Array = []
+	for i in range(S.fighters.size()):
+		rank.append(_rank(S, i))
+		order.append(i)
+	order.sort_custom(func(a, b): return rank[a] < rank[b] if rank[a] != rank[b] else a < b)
+	return order
+
+
+# the held pack body to give up to a player: the farthest (-1: players hold them all)
+func _farthest(S: SimState, held: Dictionary) -> int:
+	var out: int = -1
+	var far: float = -1.0
+	for k in held:
+		var r: float = _rank(S, int(k))
+		if r > far:
+			far = r
+			out = int(k)
+	return out
 
 
 # the kind that stands names its own sound; a slab's ("") is the ground's
