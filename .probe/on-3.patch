@@ -1,0 +1,20 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index 0d2eec9..f8fed79 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -209,6 +209,15 @@ func _run() -> void:
+ 		sv.set_merge_zoom_limit(true)
+ 	main.host.vfx.auto_quality = false
+ 	main.host.vfx.destruction_enabled = true
++	for q in only:   # the slide's film shows where the enemy stops: without Camera's move no picture is worth taking (28 December: a whole proof ran without it)
++		if str(q).begins_with("slide-"):
++			var holds = main.split_rig.get("slide_hold") if main.split_rig != null else null
++			if holds != true or not CamPlaces.piece("slideHold"):
++				print("FAIL  the slide's film: no film without data/camera/swing.json pieces.slideHold (in the data: %s, in the camera: %s)" % [CamPlaces.piece("slideHold"), "no such switch, the slide-hold patch isn't in" if holds == null else holds])
++				quit(1)
++				return
++			print("  the slide's film: pieces.slideHold is on, in the data and in the camera")
++			break
+ 	if not DirAccess.dir_exists_absolute(_abs(out_dir)):
+ 		DirAccess.make_dir_recursive_absolute(_abs(out_dir))
+ 	var written: int = 0
