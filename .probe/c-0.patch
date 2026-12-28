@@ -1,0 +1,482 @@
+diff --git a/zz/finer.patch b/zz/finer.patch
+new file mode 100644
+index 0000000..9a4a2e7
+--- /dev/null
++++ b/zz/finer.patch
+@@ -0,0 +1,438 @@
++diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
++index 5539c92b3f44f9bb722b0250c0c364416982d4bd..d1aa543976a26f99b46ee7bb0b9dbed1e8ec9266 100644
++--- a/render/core/tile_field.gd
+++++ b/render/core/tile_field.gd
++@@ -35,6 +35,9 @@ const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' s
++ const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
++ const STAND_LEFT: float = -6.0 * RenderLook.WS   # dug deeper than this, the ground takes what stood on it
++ const DUG_STEP: float = 4.0          # ... or how far the marks dug it, in these units, down from 128 to 0 (docs/rendering/pending/crater-bands): one or the other
+++const DUG_FINE: float = 0.5625       # ... and what those steps leave over, up to three of these either way, in the three bits the kind of ground beside it leaves free (_fine_note): 0.32 units off at most, not 2
+++const DUG_SMALL: float = 0.28125     # ... or, under half a DUG_STEP, where that byte has the rubble, all the marks dug, in these
+++const KIND_BITS: int = 31            # the kind of ground itself (RenderBiomeLook.FINE, a city, a village)
++ const OFF_N: int = 1024
++ const OFF_REACH: int = 384          # columns kept, either side together: the width of the widest view of a pair
++ 
++@@ -1068,6 +1071,7 @@ func _fill_job(t0: int, budget_us: int) -> bool:
++ 		_job_c[o + 1] = wq & 255
++ 		_job_c[o + 2] = wq >> 8   # the depth's high byte (WET_DEEP): 0 under 1,020
++ 		_job_c[o + 3] = _mark_byte(float(r[3]), float(r[4])) if r.size() > 4 else 255   # the rubble's height (RUB_STEP) or what the marks dug (DUG_STEP); 255 none
+++		_fine_note(_job_c, q, float(r[4]) if r.size() > 4 else 0.0)
++ 		if _job_part:
++ 			_job_read[q] = 1
++ 			rebake_nodes += 1
++@@ -1131,6 +1135,34 @@ static func _mark_byte(rub: float, dug: float) -> int:
++ 	return 255 - clampi(int(rub / RUB_STEP + 0.5), 0, 127)
++ 
++ 
+++## How deep a point's marks dug it, as its bytes c have it (tile_dug in tile_read.gdshaderinc is the twin). A new crater's level floor goes by it until the tile has the crater: it takes the place of what the older marks
+++## dug, so what the note is off the ground is off by, till then. In whole DUG_STEPs that was up to 2 units: a step of 2.6 pixels when the tile came (docs/rendering/pending/finer-note).
+++static func dug_of(c: PackedByteArray, q: int) -> float:
+++	var s: int = c[q * 4 + 3]
+++	var f: int = c[q * 4] >> 5
+++	return DUG_STEP * float(128 - s) + DUG_FINE * float(f - 8 if f > 3 else f) if s < 128 else DUG_SMALL * float(f)
+++
+++
+++static var fine_note: bool = true   # tests only: false leaves the bits empty, and a depth is noted in whole DUG_STEPs, as until 2026-12-28 (rebake_reach_check --coarse-note)
+++
+++## ... and the note's finer half, dug deep by the marks, beside the fourth byte the point has by now.
+++static func _fine_note(c: PackedByteArray, q: int, dug: float) -> void:
+++	var f: int = 0
+++	if fine_note and dug > 0.0:
+++		var s: int = c[q * 4 + 3]
+++		f = clampi(roundi((dug - DUG_STEP * float(128 - s)) / DUG_FINE), -3, 3) & 7 if s < 128 else mini(roundi(dug / DUG_SMALL), 7)
+++	c[q * 4] = (c[q * 4] & KIND_BITS) | (f << 5)
+++
+++
+++## A groove that digs a point dug deep goes into its note, if that's deeper than what is noted there.
+++static func _dug_deeper(c: PackedByteArray, q: int, dug: float) -> void:
+++	if dug <= dug_of(c, q):
+++		return
+++	if dug > 0.5 * DUG_STEP:
+++		c[q * 4 + 3] = _mark_byte(0.0, dug)
+++	_fine_note(c, q, dug)
+++
+++
++ ## The heaps' height at a planet direction (WorldStore.rubbleAt: the tallest there, less what a later crater dug); with RenderSlideHeap on, below 0 where a stopped body's gives it, drawn across his trench.
++ func _heap_here(x: float, y: float, z: float, earth: Array) -> float:
++ 	var rub: float = _cone_here(x, y, z)
++@@ -1695,6 +1727,7 @@ func _close_nodes(k: int, rc: PackedInt32Array, near: PackedInt32Array, h: Packe
++ 				g[q] = 0.0
++ 				if c[q * 4 + 3] <= 128:
++ 					c[q * 4 + 3] = 255
+++				_fine_note(c, q, 0.0)
++ 				any = true
++ 	if any:
++ 		_grooves_into(k, rc, near, h, g, c, bare)
++@@ -1745,8 +1778,7 @@ func _grooves_into(k: int, rc: PackedInt32Array, near: PackedInt32Array, h: Pack
++ 					if v < g[q]:
++ 						h[q] += v - g[q]
++ 						g[q] = v
++-						if v < -0.5 * DUG_STEP:
++-							c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
+++						_dug_deeper(c, q, -v)
++ 			continue
++ 		if int(st[o]) != WorldStore.KIND_CRATER:
++ 			var at: PackedInt32Array = _reach_rect(k, _reach_ring(a0.normalized(), Vector3(st[o + 4], st[o + 5], st[o + 6]).normalized(), float(st[o + 8])))
++@@ -1953,8 +1985,7 @@ func _cut_nodes(k: int, o: int, rc: PackedInt32Array, h: PackedFloat32Array, g:
++ 			if v < g[q]:
++ 				h[q] += v - g[q]
++ 				g[q] = v
++-				if v < -0.5 * DUG_STEP:
++-					c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
+++				_dug_deeper(c, q, -v)
++ 				any = true
++ 	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
++ 	if kept:
++@@ -1996,8 +2027,7 @@ func _cut_lay(cut: Array, h: PackedFloat32Array, g: PackedFloat32Array, c: Packe
++ 		if v < g[q]:
++ 			h[q] += v - g[q]
++ 			g[q] = v
++-			if v < -0.5 * DUG_STEP:
++-				c[q * 4 + 3] = mini(c[q * 4 + 3], _mark_byte(0.0, -v))
+++			_dug_deeper(c, q, -v)
++ 			any = true
++ 	spend(at.size() * RenderLook.TILE_STEADY_LAY_US)
++ 	return any
++@@ -2286,8 +2316,7 @@ func _plough_tile(key: int, rc: PackedInt32Array, c: RenderPlough.Slide, s: floa
++ 			if y < g[q]:
++ 				h[q] += y - g[q]
++ 				g[q] = y
++-				if y < -0.5 * DUG_STEP:
++-					cc[q * 4 + 3] = mini(cc[q * 4 + 3], _mark_byte(0.0, -y))
+++				_dug_deeper(cc, q, -y)
++ 				any = true
++ 	spend((rc[2] - rc[0] + 1) * (rc[3] - rc[1] + 1) * RenderLook.TILE_STEADY_CUT_US)
++ 	if any:
++@@ -2443,9 +2472,9 @@ func _draft(k: int, later: bool = false) -> bool:
++ 				_hide_use(hid[0], hid[1])
++ 				return false
++ 			h[p] = y
++-			c.encode_u32(p * 4, cs.decode_u32(by * 4) | (0xFF000000 if cs[by * 4 + 3] <= 128 else 0))   # its country and its rubble, not its grooves' depth
++-			if g[p] < -0.5 * DUG_STEP:
++-				c[p * 4 + 3] = _mark_byte(0.0, -g[p])
+++			c.encode_u32(p * 4, (cs.decode_u32(by * 4) & 0xFFFFFF1F) | (0xFF000000 if cs[by * 4 + 3] <= 128 else 0))   # its country and its rubble, not its grooves' depth
+++			if g[p] < 0.0:
+++				_dug_deeper(c, p, -g[p])
++ 			if not laid.is_empty():
++ 				if not heap.is_empty():
++ 					h[p] -= heap[q] + fa * (heap[q + 1] - heap[q]) + fb * (heap[q + TEX] - heap[q]) if fa + fb <= 1.0 else heap[q + TEX + 1] + (1.0 - fa) * (heap[q + TEX] - heap[q + TEX + 1]) + (1.0 - fb) * (heap[q + 1] - heap[q + TEX + 1])
++@@ -2454,6 +2483,7 @@ func _draft(k: int, later: bool = false) -> bool:
++ 				top[p] = maxf(0.0, -rub)
++ 				if rub < 0.0 or (c[p * 4 + 3] >= 128 and c[p * 4 + 3] < 192):
++ 					c[p * 4 + 3] = _mark_byte(minf(rub, 0.0), -g[p])
+++					_fine_note(c, p, -g[p])
++ 			p += 1
++ 	spend(TEX * TEX * RenderLook.TILE_STEADY_DRAFT_US)
++ 	_hide_use(hid[0], hid[1])
++@@ -2572,7 +2602,7 @@ func _draft_node(d: Vector3, q: int) -> Array:
++ 	var own: float = all - WorldStore.combine(pp[0], 0.0, 0.0, pp[4])
++ 	reads += 1
++ 	var rub: float = _heap_here(d.x, d.y, d.z, _job_earth) if _job_heaps else 0.0
++-	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub), _job_c[q * 4], 0.0, rub, maxf(0.0, pp[3] - all), own]
+++	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub), _job_c[q * 4] & KIND_BITS, 0.0, rub, maxf(0.0, pp[3] - all), own]
++ 
++ 
++ ## Tile k came, or its ground changed: the drafts copied from it, or from one wider, are copied again in the frames to come, as the ground there would have changed without them.
++@@ -3155,10 +3185,15 @@ func _water_back(rc: PackedInt32Array, g0: PackedFloat32Array, g: PackedFloat32A
++ 	return dry
++ 
++ 
++-## A point's own byte (_mark_byte) with `up` less dug by its marks.
+++## A point's own note (dug_of) with `up` less dug by its marks.
++ static func _less_dug(c: PackedByteArray, q: int, up: float) -> void:
+++	var dug: float = dug_of(c, q)
+++	if dug <= 0.0:
+++		return
+++	dug = maxf(0.0, dug - up)
++ 	if c[q * 4 + 3] < 128:
++-		c[q * 4 + 3] = _mark_byte(0.0, maxf(0.0, DUG_STEP * float(128 - c[q * 4 + 3]) - up))
+++		c[q * 4 + 3] = _mark_byte(0.0, dug)
+++	_fine_note(c, q, dug)
++ 
++ 
++ ## Is the record at place o one that's cut straight into the tiles?
++@@ -3407,13 +3442,13 @@ func floor_lift(d: Vector3, h: float, dug: float, whole: bool) -> float:
++ ## How deep a layer's marks dug it at point q and the place past it, by the mesh's own triangles (its ids' fourth channel, as the vertex stage reads it: tile_dug).
++ func _marks_at(lay: int, q: int, fa: float, fb: float) -> float:
++ 	var c: PackedByteArray = _cs[lay]
++-	var g10: float = float(maxi(128 - c[(q + 1) * 4 + 3], 0))
++-	var g01: float = float(maxi(128 - c[(q + TEX) * 4 + 3], 0))
+++	var g10: float = dug_of(c, q + 1)
+++	var g01: float = dug_of(c, q + TEX)
++ 	if fa + fb <= 1.0:
++-		var g00: float = float(maxi(128 - c[q * 4 + 3], 0))
++-		return DUG_STEP * (g00 + fa * (g10 - g00) + fb * (g01 - g00))
++-	var g11: float = float(maxi(128 - c[(q + TEX + 1) * 4 + 3], 0))
++-	return DUG_STEP * (g11 + (1.0 - fa) * (g01 - g11) + (1.0 - fb) * (g10 - g11))
+++		var g00: float = dug_of(c, q)
+++		return g00 + fa * (g10 - g00) + fb * (g01 - g00)
+++	var g11: float = dug_of(c, q + TEX + 1)
+++	return g11 + (1.0 - fa) * (g01 - g11) + (1.0 - fb) * (g10 - g11)
++ 
++ 
++ ## The records that one of these stands for, and that aren't among them: with it left out, they count.
++@@ -4118,6 +4153,7 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
++ 			_job_c[o + 1] = wq & 255
++ 			_job_c[o + 2] = wq >> 8
++ 			_job_c[o + 3] = _mark_byte(0.0, maxf(0.0, -mk))
+++			_fine_note(_job_c, q, maxf(0.0, -mk))
++ 			_job_read[q] = 1
++ 		quick_nodes += did
++ 		rebake_nodes += did
++diff --git a/render/shaders/ground_borders.gdshaderinc b/render/shaders/ground_borders.gdshaderinc
++index b4f659b3f67f78437fb5eba2729dbbc45fe6198b..e9e3326bc52dd29a528cbdbd1fee2d15fcc217e5 100644
++--- a/render/shaders/ground_borders.gdshaderinc
+++++ b/render/shaders/ground_borders.gdshaderinc
++@@ -7,7 +7,7 @@ const int KIND_SEA = 0;       // RenderBiomeLook.FINE: ocean,
++ const int KIND_SAND = 12;     // ... and beach
++ 
++ int kb_kind(ivec2 a, int la) {
++-	return int(tile_id(a, la).r * 255.0 + 0.5);   // (tile_read.gdshaderinc: a kept tile's points lie in a block)
+++	return tile_kind(a, la);   // (tile_read.gdshaderinc: a kept tile's points lie in a block)
++ }
++ 
++ // Which of the four corners are of kind id: 1 for each that is.
++diff --git a/render/shaders/terrain.gdshaderinc b/render/shaders/terrain.gdshaderinc
++index 9e2cc971261f98b3de6922de45a109e965935fbe..be25733428231fa9dd52d654b85a1082f37835eb 100644
++--- a/render/shaders/terrain.gdshaderinc
+++++ b/render/shaders/terrain.gdshaderinc
++@@ -228,8 +228,8 @@ void fragment() {
++ 	} else {
++ 		ivec2 u_a = clamp(ivec2(floor(u_w + 0.5)), ivec2(0), ivec2(27));
++ 		ivec2 u_b = clamp(ivec2(floor(u_w + u_o)), ivec2(0), ivec2(27));
++-		v_ba = int(tile_id(u_a, v_la).r * 255.0 + 0.5);
++-		v_bb = int(tile_id(u_b, v_la).r * 255.0 + 0.5);
+++		v_ba = tile_kind(u_a, v_la);
+++		v_bb = tile_kind(u_b, v_la);
++ 		zf = v_ba == v_bb ? 0.0 : 0.5;
++ 	}
++ 	if (shore > 0.0 && v_h0 > -shore) {
++diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
++index bdd680baf8fbaa545a4f735452477a957d8687da..daa1b15a1bb70f13f8d5c6685896c938ab3fd3db 100644
++--- a/render/shaders/tile_read.gdshaderinc
+++++ b/render/shaders/tile_read.gdshaderinc
++@@ -102,10 +102,16 @@ vec3 tile_dir(vec3 n, vec3 u, vec3 w, vec2 st) {
++ 	return normalize(n + u * tan(st.x * 0.7853982) + w * tan(st.y * 0.7853982));
++ }
++ 
++-// How deep the marks a tile has dug its node (the ids' fourth channel: RenderTileField._mark_byte).
+++// ... the kind alone: the byte's upper three bits are tile_dug's.
+++int tile_kind(ivec2 a, int layer) {
+++	return int(tile_id(a, layer).r * 255.0 + 0.5) & 31;
+++}
+++
+++// How deep the marks a tile has dug its node (the ids' fourth channel, and the finer rest in the first one's upper bits: RenderTileField.dug_of is its twin).
++ float tile_dug(ivec2 a, int layer) {
++-	float v = floor(tile_id(a, layer).a * 255.0 + 0.5);
++-	return v < 128.0 ? (128.0 - v) * 4.0 : 0.0;
+++	vec4 v = floor(tile_id(a, layer) * 255.0 + 0.5);
+++	float f = floor(v.r / 32.0);
+++	return v.a < 128.0 ? (128.0 - v.a) * 4.0 + (f > 3.0 ? f - 8.0 : f) * 0.5625 : f * 0.28125;
++ }
++ 
++ // The most new crater k's level floor may move the ground at v from its middle, u of its radii out (RenderTileField.floor_most is its twin).
++diff --git a/render/shaders/tile_vertex.gdshaderinc b/render/shaders/tile_vertex.gdshaderinc
++index 3f5ced3eb9360bdc54dc46d90ef4e55eeddf6040..b197f2b12342313c17d98fb39accac3298535ad6 100644
++--- a/render/shaders/tile_vertex.gdshaderinc
+++++ b/render/shaders/tile_vertex.gdshaderinc
++@@ -90,7 +90,7 @@ void vertex() {
++ 		v_grad += bg;
++ 	}
++ 	float sl = far_weight(dist);
++-	int pid = int(tile_id(ic, layer).r * 255.0 + 0.5);
+++	int pid = tile_kind(ic, layer);
++ 	if (shore > 0.0 && pid == KIND_SEA) {
++ 		pid = KIND_SAND;   // the far land mixes its corners' colours over a triangle: a corner of sea floor hands over the sand's, or its own ran up the beach. Where it lies deep the fragment takes its own back
++ 	}
++diff --git a/render/tools/drawn_ground.gd b/render/tools/drawn_ground.gd
++index c5ffec30c02372ba3fd776c946074af61516dd80..36306e7802ba198427ee2cfdb37e768946c16ce8 100644
++--- a/render/tools/drawn_ground.gd
+++++ b/render/tools/drawn_ground.gd
++@@ -110,6 +110,13 @@ static func stored(tf, lay: int, x: int, y: int) -> Array:
++ 	return [tf._hs[lay][y * 28 + x], tf._cs[lay].decode_u32((y * 28 + x) * 4)]
++ 
++ 
+++## How deep the marks had dug a point, by its four bytes (tile_read.gdshaderinc tile_dug, line for line: RenderTileField.dug_of).
+++static func dug(word: int) -> float:
+++	var f: int = word >> 5 & 7
+++	var s: int = word >> 24 & 255
+++	return 4.0 * float(128 - s) + 0.5625 * float(f - 8 if f > 3 else f) if s < 128 else 0.28125 * float(f)
+++
+++
++ ## One corner of the drawn mesh: [its place on the tile in cells, its height as drawn, that with no foreground rule]. own: the tile's own height, with the new craters' level floors (they're laid on what the tile
++ ## has, so on two tiles they may differ), without what the vertex stage lays on every tile alike (laid): where only the step between two tiles is asked.
++ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool = false) -> Array:
++@@ -119,7 +126,7 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
++ 		var at: Array = stored(tf, q[1], int(q[2]), int(q[3]))
++ 		var hq: float = at[0]
++ 		if int(q[6]) > RenderTileField.LEVEL0:   # (level 0's tiles take no marks)
++-			hq += floors(tg, q[4], hq, 4.0 * float(maxi(128 - (int(at[1]) >> 24 & 255), 0)))
+++			hq += floors(tg, q[4], hq, dug(int(at[1])))
++ 		if own:
++ 			return [q[0], hq, hq]
++ 		var yq: float = hq + laid(S, pw, tg, q[4])
++@@ -157,7 +164,7 @@ static func _corner(S: SimState, pw, tg, tf, o: int, a: int, b: int, own: bool =
++ 	var d: Vector3 = _dir(n, u, v, sx, sy)
++ 	if dl > 0.5:   # (level 0's tiles take no marks)
++ 		var cs: PackedByteArray = tf._cs[lay]
++-		var dug := func(i: int, j: int) -> float: return 4.0 * float(maxi(128 - cs[(clampi(j, 0, 27) * 28 + clampi(i, 0, 27)) * 4 + 3], 0))
+++		var dug := func(i: int, j: int) -> float: return RenderTileField.dug_of(cs, clampi(j, 0, 27) * 28 + clampi(i, 0, 27))
++ 		var e00: float = dug.call(i0, j0)
++ 		var e10: float = dug.call(i0 + 1, j0)
++ 		var e01: float = dug.call(i0, j0 + 1)
++diff --git a/render/tools/rebake_reach_check.gd b/render/tools/rebake_reach_check.gd
++index 789eda0658a74b3fa4d274f8d8934d5466609bc9..8ed5c7c25f6f304f9332698ca3cda3758f7f37ac 100644
++--- a/render/tools/rebake_reach_check.gd
+++++ b/render/tools/rebake_reach_check.gd
++@@ -19,6 +19,8 @@ extends SceneTree
++ ##    is back in the first frame, and after the re-bake. On the two sizes of tile that hold a groove, at two places it finds from the camera's ground.
++ ## 11. a crater on a slanting trench, taken back before its tiles are made, beside an older burn with an older bowl on it that both reach only a corner of its box: what the bowl had left of the burn is as it was, in the
++ ##    first frame and after the re-bake. (--short-give: the older grooves are looked for only as far as the crater reaches, and the bowl takes its share of the burn twice: it must fail.)
+++## 12. how deep the marks dug a point, as its tile notes it (RenderTileField.dug_of), is less than a third of a unit off, whatever it is, and leaves the kind of ground and the rubble as they are; the shader has the same
+++##    sum. A new crater's floor goes by it till its tiles are in. (--coarse-note: in whole steps of 4 units, as until 2026-12-28: it must fail, and with --hills so must the ground's move from the first frame to the tiles)
++ ##   (--own-reach: the new mark's own reach alone is read: row 9's first must fail)
++ ##   (--short-close: the older grooves are looked for only as far as the trench reaches: every line of row 10 must fail)
++ ## With --hills, instead of all these: craters of three sizes along the line where the game starts a match (--planet=, --size=), each on fresh ground. How many, and by how much, have ground in the picture that isn't the
++@@ -33,6 +35,7 @@ const KINDS: Array = ["crater", "flooded crater", "crater superseded by a smalle
++ const LIPS: Array = ["merged mark", "trench with a lip", "scar with a lip"]   # last of all: with one of them near, a tile's points are read whole (RenderTileField._quick_start), and nothing in the game makes them yet
++ const ROUND: float = 0.01
++ const ROUND_WET: float = 0.05     # ... and the water's depth, whose level is a planet direction's own
+++const NOTE_OFF: float = 0.32      # units: what the note of how deep the marks dug a point may be off (half a DUG_FINE, or what lies past the last of them)
++ const READ_SHARE: float = 0.7     # of the marks' boxes, the share of nodes read (36 in 100 in the brawl it was made for)
++ 
++ var main: Node
++@@ -54,6 +57,8 @@ func _initialize() -> void:
++ 		RenderTileField.short_close = true
++ 	if "--short-give" in OS.get_cmdline_user_args():
++ 		RenderTileField.short_give = true
+++	if "--coarse-note" in OS.get_cmdline_user_args():
+++		RenderTileField.fine_note = false
++ 	if "--loose-floor" in OS.get_cmdline_user_args():
++ 		RenderTileField.floor_held = false
++ 	var vpn := SubViewport.new()
++@@ -88,7 +93,7 @@ func _country() -> void:
++ 			var own := PackedByteArray()
++ 			own.resize(RenderTileField.TEX * RenderTileField.TEX)
++ 			for q in range(own.size()):
++-				own[q] = cs[q * 4]
+++				own[q] = cs[q * 4] & RenderTileField.KIND_BITS
++ 			country[k] = own
++ 
++ 
++@@ -197,7 +202,7 @@ func _whole(spots: Array, sum: Dictionary) -> void:
++ 			var near_it: bool = RenderTileField.together and RenderTileField.quick   # (worked out, not read)
++ 			var wet_was: float = ws[q] if not ws.is_empty() else 0.0
++ 			var wet_off: bool = absf(wet - wet_was) > ROUND_WET or absi(cs[q * 4 + 1] + 256 * cs[q * 4 + 2] - wq) > 1 if near_it else (wet != wet_was or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8))
++-			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] != own[q]:
+++			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] & RenderTileField.KIND_BITS != own[q]:
++ 				bad += 1
++ 				if sum.where == "" or absf(h - was) > sum.worst:
++ 					sum.where = "%s: stored %.3f, baked whole %.3f; deepest there: %s" % [_place(int(k), q), was, h, _digs(_point(int(k), q))]
++@@ -449,7 +454,7 @@ func _hills() -> void:
++ 					else:
++ 						moved = maxf(moved, by)
++ 						if by > 0.25:
++-							named.append([by, "%s, crater %d: from %.3f to %.3f; the tile had %.3f, its older marks dug %.1f there; the match gives %.3f, its marks dug %.3f; %s" % [_place(int(k), q), c, first[k][q][0], hs[q], first[k][q][2],
+++							named.append([by, "%s, crater %d: from %.3f to %.3f; the tile had %.3f, its older marks dug %.3f there by its note; the match gives %.3f, its marks dug %.3f; %s" % [_place(int(k), q), c, first[k][q][0], hs[q], first[k][q][2],
++ 									first[k][q][3], h, float(r[4]) if r.size() > 4 else NAN, _floor_said(floors, _point(int(k), q), first[k][q][2], first[k][q][3])]])
++ 					lens = maxf(lens, absf(first[k][q][1]))
++ 			steps.append(off)
++@@ -506,15 +511,62 @@ func _round_it(d: Vector3, rad: float) -> Dictionary:
++ 			if (p - d).length() * fd.R > reach:
++ 				continue
++ 			var h: float = (fd._hs[lay] as PackedFloat32Array)[q]
++-			var dug: float = RenderTileField.DUG_STEP * float(maxi(128 - (fd._cs[lay] as PackedByteArray)[q * 4 + 3], 0))
+++			var dug: float = RenderTileField.dug_of(fd._cs[lay], q)
++ 			got[q] = [h + fd.floor_lift(p, h, dug, true), fd.floor_lift(p, h, dug, false) - Drawn.floors(tg, p, h, dug), h, dug]
++ 		if not got.is_empty():
++ 			out[k] = got
++ 	return out
++ 
++ 
+++## Row 12: every depth to the note's end, a hundredth of a unit apart, by itself and over one that was there.
+++func _note() -> void:
+++	var most: float = 0.0
+++	var at: float = 0.0
+++	var kinds: int = 0
+++	var fourth: int = 0
+++	var c := PackedByteArray([0, 7, 9, 255])
+++	var fresh := PackedByteArray([0, 7, 9, 255])
+++	var last: float = 0.0
+++	var deeper: float = 0.0   # the same, dug a little deeper each time (as a groove cut over the tile's own)
+++	var less: float = 0.0     # ... and filled a little each time, from the deepest up
+++	for e in range(51201):
+++		var dug: float = 0.01 * float(e)
+++		var kind: int = e % 17
+++		fresh[0] = kind | (e % 8) << 5   # (whatever was noted there before)
+++		fresh[3] = RenderTileField._mark_byte(0.0, dug)
+++		RenderTileField._fine_note(fresh, 0, dug)
+++		if absf(RenderTileField.dug_of(fresh, 0) - dug) > most:
+++			most = absf(RenderTileField.dug_of(fresh, 0) - dug)
+++			at = dug
+++		kinds += 1 if fresh[0] & RenderTileField.KIND_BITS != kind or fresh[1] != 7 or fresh[2] != 9 else 0
+++		fourth += 1 if fresh[3] != (128 - clampi(int(dug / 4.0 + 0.5), 1, 128) if dug > 2.0 else 255) or RenderTileField.dug_of(fresh, 0) != Drawn.dug(fresh.decode_u32(0)) else 0
+++		RenderTileField._dug_deeper(c, 0, dug)
+++		deeper = maxf(deeper, absf(RenderTileField.dug_of(c, 0) - dug))
+++		last = dug
+++	kinds += 1 if c[0] & RenderTileField.KIND_BITS != 0 or c[1] != 7 or c[2] != 9 else 0
+++	RenderTileField._dug_deeper(c, 0, 0.5 * last)
+++	deeper = maxf(deeper, absf(RenderTileField.dug_of(c, 0) - last))   # (one less deep changes nothing)
+++	for e in range(1, 5000):   # (once each: what one filling is off is kept, so they aren't chained)
+++		var from: float = 0.1 * float(e)
+++		fresh[3] = RenderTileField._mark_byte(0.0, from)
+++		RenderTileField._fine_note(fresh, 0, from)
+++		RenderTileField._less_dug(fresh, 0, 0.4 * from)
+++		less = maxf(less, absf(RenderTileField.dug_of(fresh, 0) - 0.6 * from))
+++	var rubble := PackedByteArray([12, 0, 0, RenderTileField._mark_byte(30.0, 1.5)])
+++	var had: int = rubble[3]
+++	RenderTileField._fine_note(rubble, 0, 1.5)
+++	RenderTileField._dug_deeper(rubble, 0, 1.9)
+++	_ok(most < NOTE_OFF and deeper < NOTE_OFF and less < 2.0 * NOTE_OFF, "a tile's note of how deep its marks dug a point is %.3f units off at most (at %.2f deep), %.3f when it's dug deeper bit by bit, %.3f when some of it is filled" % [most, at, deeper, less])
+++	_ok(kinds == 0 and fourth == 0 and rubble[3] == had and rubble[0] & RenderTileField.KIND_BITS == 12 and RenderTileField.dug_of(PackedByteArray([16, 3, 4, 255]), 0) == 0.0,
+++			"... it leaves the kind of ground, the water and the fourth byte as they are (%d and %d of 51,201 not), and the rubble over a shallow one (%d, %d before)" % [kinds, fourth, rubble[3], had])
+++	var body: String = FileAccess.get_file_as_string("res://render/shaders/tile_read.gdshaderinc")
+++	_ok(body.contains("return v.a < 128.0 ? (128.0 - v.a) * 4.0 + (f > 3.0 ? f - 8.0 : f) * 0.5625 : f * 0.28125;") and body.contains("* 255.0 + 0.5) & 31;") and RenderTileField.DUG_STEP == 4.0
+++			and RenderTileField.DUG_FINE == 0.5625 and RenderTileField.DUG_SMALL == 0.28125 and RenderTileField.KIND_BITS == 31, "... and the shader reads it by the same numbers")
+++
+++
++ func _run() -> void:
++ 	await process_frame
+++	_note()
++ 	RenderTileField.steady_fill = true   # the fill on its work clock: the same bakes whatever else the machine is doing
++ 	if "--hills" in OS.get_cmdline_user_args():
++ 		_hills()
++diff --git a/render/tools/shore_check.gd b/render/tools/shore_check.gd
++index ff846c1358f37fcd810b7d39f1625b82e65720a3..b4ed26c43b9821c405278ed43d9dce357294f717 100644
++--- a/render/tools/shore_check.gd
+++++ b/render/tools/shore_check.gd
++@@ -183,7 +183,7 @@ func _take(k: int) -> void:
++ 	for b in range(TEX):
++ 		for a in range(TEX):
++ 			var q: int = b * TEX + a
++-			_ks[q] = cs[q * 4]
+++			_ks[q] = cs[q * 4] & RenderTileField.KIND_BITS
++ 			var dug: int = cs[q * 4 + 3]
++ 			if dug < 128:
++ 				_hs[q] += float(128 - dug) * RenderTileField.DUG_STEP
++@@ -306,7 +306,7 @@ func _mask(k: int) -> int:
++ 	var cs: PackedByteArray = fd._cs[int(fd._layer[k])]
++ 	var m: int = 0
++ 	for q in range(TEX * TEX):
++-		m |= 1 << cs[q * 4]
+++		m |= 1 << (cs[q * 4] & RenderTileField.KIND_BITS)
++ 	return m
++ 
++ 
++@@ -331,9 +331,9 @@ func _border_in(k: int, sea: bool) -> Vector3:
++ 	for b in range(2, TEX - 3):
++ 		for a in range(2, TEX - 3):
++ 			var q: int = b * TEX + a
++-			var here: int = cs[q * 4]
++-			var right: int = cs[(q + 1) * 4]
++-			var on: int = cs[(q + TEX) * 4]
+++			var here: int = cs[q * 4] & RenderTileField.KIND_BITS
+++			var right: int = cs[(q + 1) * 4] & RenderTileField.KIND_BITS
+++			var on: int = cs[(q + TEX) * 4] & RenderTileField.KIND_BITS
++ 			var off: int = (2 * a - TEX) * (2 * a - TEX) + (2 * b - TEX) * (2 * b - TEX)
++ 			if off >= least:
++ 				continue
+diff --git a/zz/same_pictures.py b/zz/same_pictures.py
+new file mode 100644
+index 0000000..16bc349
+--- /dev/null
++++ b/zz/same_pictures.py
+@@ -0,0 +1,32 @@
++"""Do two runs of one clip show the same pictures? python same_pictures.py <folder before> <folder after> [least]
++Counts, picture by picture, the pixels where red, green or blue is more than `least` (2) levels of 255 apart, and names the ten pictures with the most. It only reads. Needs Pillow."""
++import os
++import sys
++from PIL import Image, ImageChops
++
++
++def names(d):
++    return {os.path.relpath(os.path.join(r, f), d) for r, _, fs in os.walk(d) for f in fs if f.lower().endswith('.png')}
++
++
++a, b = sys.argv[1:3]
++least = int(sys.argv[3]) if len(sys.argv) > 3 else 2
++na, nb = names(a), names(b)
++both = sorted(na & nb)
++if not both or na != nb:
++    print('SAME PICTURES: %d in both, %d only before, %d only after' % (len(both), len(na - nb), len(nb - na)))
++rows = []
++for n in both:
++    x = Image.open(os.path.join(a, n)).convert('RGB')
++    y = Image.open(os.path.join(b, n)).convert('RGB')
++    if x.size != y.size:
++        sys.exit('SAME PICTURES: %s has two sizes' % n)
++    r, g, bl = ImageChops.difference(x, y).split()
++    most = ImageChops.lighter(ImageChops.lighter(r, g), bl)
++    h = most.histogram()
++    rows.append((sum(h[least + 1:]), max((k for k in range(256) if h[k]), default=0), n))
++rows.sort(reverse=True)
++for off, top, n in rows[:10]:
++    print('  %8d pixels more than %d levels apart, %3d at most: %s' % (off, least, top, n))
++print('SAME PICTURES: %d pictures, %d with a pixel that differs, %d pixels in all' % (len(rows), sum(1 for r in rows if r[0]), sum(r[0] for r in rows)))
++sys.exit(0 if both and na == nb else 1)
