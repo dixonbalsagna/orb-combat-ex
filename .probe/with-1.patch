@@ -1,0 +1,48 @@
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 214b3f2..77c1389 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -116,8 +116,7 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 			"hands_off":
+ 				DirHands.setForce(v)   # hands off a skidding body that holds LT (data/director/interrupts.json handsOff; Encounter's DirHands): duels, co-op's fights and the computer; Pile-On is left out of it (DirHands.on)
+ 			"charge_last_step":
+-				var cc: Dictionary = DirBrawl.cfg().chargeClose
+-				cc["lastStep"] = _held(id, on, bool(cc.get("lastStep", false)))   # a charge let go whose last step falls short takes one more tick (data/director/interrupts.json brawl.chargeClose.lastStep; Encounter's DirBrawl): duels and Pile-On alike
++				_interruptKey(id, ["brawl", "chargeClose"], "lastStep", on)   # a charge let go whose last step falls short takes one more tick (data/director/interrupts.json brawl.chargeClose.lastStep; Encounter's DirBrawl): duels and Pile-On alike
+ 			"plain_fight":
+ 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
+ 			"crater_cut_only":
+@@ -160,8 +159,7 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ ## (data/fight/horde.json rest.swing.enabled; read only by DirSwing.atRest, from DirHorde.tick's rest) has the swing's own tool force, as landmark_swing. The rear third is rearThird.
+ static func pileOnSwitch(id: String, on: bool, to = true) -> bool:
+ 	if id == "kept_target":
+-		var tc: Dictionary = DirInterrupt.data().get("target", {})
+-		tc["enabled"] = _held(id, on, bool(tc.get("enabled", false)))
++		_interruptKey(id, ["target"], "enabled", on)
+ 	elif id == "roof_send":
+ 		WorldBrunt.setRoof(_held(id, on, WorldBrunt.roofOn()))
+ 	elif id == "pack_landing":
+@@ -429,6 +427,23 @@ static func _held(id: String, on: bool, now: bool) -> bool:
+ 	return v
+ 
+ 
++## A key of data/director/interrupts.json (`at` names its block) on, or back to the file's. DirInterrupt.data() is the file, or while grab and charge
++## is on a copy of it with grabCharge.set merged in, made once: a key written to whichever was in play stays in the other, and a second on would take it
++## for the file's. So the file's data is read and written, and the copy too.
++static func _interruptKey(id: String, at: Array, key: String, on: bool) -> void:
++	DirInterrupt.data()
++	var file: Dictionary = DirInterrupt._data
++	for k in at:
++		file = file[k]
++	var v: bool = _held(id, on, bool(file.get(key, false)))
++	file[key] = v
++	if DirInterrupt._dataOn != null:
++		var copy: Dictionary = DirInterrupt._dataOn
++		for k in at:
++			copy = copy[k]
++		copy[key] = v
++
++
+ ## What is on, for the check's log.
+ static func line(pileOn: bool = false) -> String:
+ 	return "trial: beam in space %s, grab and charges %s, landmark swing %s, ballistic shots %s, plain fight %s, craters only cut %s, heaps as records %s, flee and stream by the setup %s; right stick %s (data/input/timing.json); %s" % [

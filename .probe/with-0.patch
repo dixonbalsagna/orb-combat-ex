@@ -1,0 +1,31 @@
+diff --git b/net/tools/zz_trial_keys.gd b/net/tools/zz_trial_keys.gd
+new file mode 100644
+index 0000000..b131bdb
+--- /dev/null
++++ b/net/tools/zz_trial_keys.gd
+@@ -0,0 +1,25 @@
++extends SceneTree
++## A probe, never to land: the trial setup on and off twice leaves data/director/interrupts.json's two switches as the file has them.
++
++
++func _init() -> void:
++	var want: Array = _keys()
++	var bad: int = 0
++	for n in range(2):
++		for on in [true, false]:
++			var e: String = NetTrial.apply(on, true)
++			if e != "":
++				print("FAIL  ", e)
++				bad += 1
++		var got: Array = _keys()
++		print("after cycle %d: kept target %s, charge last step %s (at the start %s, %s)" % [n + 1, got[0], got[1], want[0], want[1]])
++		if got != want:
++			bad += 1
++	print("TRIAL KEYS: %d check(s) failed" % bad)
++	quit(1 if bad > 0 else 0)
++
++
++func _keys() -> Array:
++	DirInterrupt.data()
++	var d: Dictionary = DirInterrupt._data
++	return [bool(d.target.get("enabled", false)), bool(d.brawl.chargeClose.get("lastStep", false))]
