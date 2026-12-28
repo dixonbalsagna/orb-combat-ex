@@ -101,6 +101,8 @@ var _shot_pitch: float = 0.0
 var lens_floor: bool = CamPlaces.piece("lensFloor")   # lens-floor (CamParams.LF_*; data/camera/swing.json pieces, off on main): the lens never lower over the fighters' ground than LF_SLOPE of its distance and LF_OVER
 var lens_floor_low: bool = CamPlaces.piece("lensFloorLow")   # ... in the shots from below too
 var lf_dug: bool = false          # tests only: measured from the ground as the hits left it, as the first cut did
+var lf_step: float = CamParams.LF_STEP   # (a check takes the limit out with this one)
+var lf_none: int = 0                     # ... and counts by this the ticks the rule left alone for want of a planet
 var _lf_low: bool = false         # a shot from below is on, by the shot's own angle
 var _lf_new: bool = true          # the next picture starts where it should be (a cut)
 var _lf_m: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])    # how much higher each half's picture is for it, units, and its pace
@@ -8350,6 +8352,7 @@ func _lf_lift(S: SimState, f: SplitFrame) -> void:
 	var pl: PackedFloat64Array = CamPlaces.frame_of(S)
 	if pl.is_empty():   # (the strip's ground has nothing beside the line to read)
 		_lf_new = true
+		lf_none += 1
 		return
 	var fresh: bool = _lf_new or _cut_now   # (a cut lands where it should be, whoever made it)
 	var bh: float = CamParams.BODY_H
@@ -8368,6 +8371,8 @@ func _lf_lift(S: SimState, f: SplitFrame) -> void:
 	var goal := PackedFloat64Array([0.0, 0.0])
 	var now := PackedFloat64Array([0.0, 0.0])
 	var room := PackedFloat64Array([1.0e9, 1.0e9])
+	var alone := PackedFloat64Array([1.0e9, 1.0e9])   # (the same for the half's own fighter alone)
+	var must := PackedFloat64Array([1.0e9, 1.0e9])   # (the same for the players alone: it holds at once, whatever the limit on a tick says)
 	if not rest:
 		var own := PackedFloat64Array([_lf_ground(S, pl, _F[0].x), _lf_ground(S, pl, _F[1].x) if _F[1] != _F[0] else -1.0e9])
 		if own[1] < -1.0e8:
@@ -8377,6 +8382,8 @@ func _lf_lift(S: SimState, f: SplitFrame) -> void:
 				goal[1] = goal[0]
 				now[1] = now[0]
 				room[1] = room[0]
+				must[1] = must[0]
+				alone[1] = alone[0]
 				break
 			var z: float = maxf(f.cam_z[i], 0.001)
 			var dist: float = vh / (2.0 * z * CamParams.TAN_HALF_FOV)
@@ -8391,7 +8398,12 @@ func _lf_lift(S: SimState, f: SplitFrame) -> void:
 					both = maxf(both, own[b])
 				# how much higher the picture may go before the feet are at the lower edge. A fighter under the picture leaves no room (it doesn't come back as they sink);
 				# one beside it, or the other half's own, gives way evenly, not at once
-				room[i] = minf(room[i], maxf(((1.0 - CamParams.WB_EDGE) * vh - feet.y) / z, 0.0) + CamParams.LF_ASIDE * (aside + (k if b != i else 0.0)) * vw / z)
+				var gives: float = maxf(((1.0 - CamParams.WB_EDGE) * vh - feet.y) / z, 0.0) + CamParams.LF_ASIDE * aside * vw / z
+				room[i] = minf(room[i], gives)
+				if b == i:
+					alone[i] = gives
+				if (b == i or one) and _lf_player(b):
+					must[i] = minf(must[i], gives)
 			if both < -1.0e8:
 				both = own[i]
 			var mine: float = own[i]
@@ -8406,7 +8418,7 @@ func _lf_lift(S: SimState, f: SplitFrame) -> void:
 						if s == i:
 							mine = maxf(mine, under_foe)
 			var line: float = lerpf(both, mine, k)
-			goal[i] = minf(maxf(line + CamParams.LF_SLOPE * dist + CamParams.LF_OVER * bh - lens, 0.0), room[i])
+			goal[i] = _lf_within(maxf(line + CamParams.LF_SLOPE * dist + CamParams.LF_OVER * bh - lens, 0.0), room[i], alone[i], k)
 			var under: float = minf(CamPlaces.land_top(S, pl, SimWrap.wrap(f.cam_x[i]), far), _lf_ground(S, pl, f.cam_x[i]) + CamParams.LF_CEIL * bh)
 			now[i] = under + CamParams.LF_HARD * bh - lens
 	for i in range(2):
@@ -8430,9 +8442,9 @@ func _lf_lift(S: SimState, f: SplitFrame) -> void:
 		_lf_e.fill(0.5 * (_lf_e[0] + _lf_e[1]))
 	var mean: float = 0.5 * (_lf_m[0] + _lf_m[1] + _lf_e[0] + _lf_e[1])
 	for i in range(2):
-		var to: float = minf(lerpf(mean, _lf_m[i] + _lf_e[i], k), room[i])
-		var step: float = CamParams.LF_STEP * vw / maxf(f.cam_z[i], 0.001)
-		_lf_up[i] = to if fresh else was[i] + clampf(to - was[i], -step, step)   # (whatever asks: never a jump)
+		var to: float = _lf_within(lerpf(mean, _lf_m[i] + _lf_e[i], k), room[i], alone[i], k)
+		var step: float = lf_step * vw / maxf(f.cam_z[i], 0.001)
+		_lf_up[i] = to if fresh else minf(was[i] + clampf(to - was[i], -step, step), must[i])   # (never a jump, but a player thrown down keeps their feet in: there the picture goes with them)
 		f.cam_y[i] += _lf_up[i]
 	_lf_new = false
 
@@ -8451,6 +8463,16 @@ func _lf_ground(S: SimState, pl: PackedFloat64Array, x: float) -> float:
 			y = maxf(y, before)
 		low = minf(low, y)
 	return low
+
+
+## A lift within its room: every fighter's in the one view, the half's own once the halves are apart, and evenly from the one to the other as they part and join.
+func _lf_within(want: float, all: float, own: float, k: float) -> float:
+	return lerpf(minf(want, all), minf(want, own), k)
+
+
+## Whether slot b is a player's own body: in a Pile-On a seat that isn't away, one on one the person's, or both when both are people or neither is.
+func _lf_player(b: int) -> bool:
+	return b < SimHorde.seats and not bool(_F_out[b]) if _horde else _sh_slot < 0 or b == _sh_slot
 
 
 ## The enemy nearest player s who is in half i's picture, -1 for none.
