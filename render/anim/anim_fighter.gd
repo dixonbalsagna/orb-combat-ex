@@ -2778,8 +2778,8 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	var m: float = -1.0 if vface < 0.0 else 1.0
 	# every body (slide_all): a beaten pack body, or a downed seat, is limp, and still slides as one: over the limp pose, with no try to stand and no brace
 	var beaten: bool = RenderAnim.slide_all and f.hd != null and int(f.hd.phase) in [6, 7]
-	var limp: float = 0.0 if beaten else _hd_limp
-	var sliding: bool = f.state == "launched" and f.slide > 0.0 and not f.slideFeet and f.embedT <= 0 and limp <= 0.001 and S.game.ko == null
+	var limp_w: float = 0.0 if beaten else _hd_limp
+	var sliding: bool = f.state == "launched" and f.slide > 0.0 and not f.slideFeet and f.embedT <= 0 and limp_w <= 0.001 and S.game.ko == null
 	var sk: Variant = skd_stage if not skd_stage.is_empty() else f.get("skd")   # the skid's ways out (Simulation's state, never written here)
 	var lad: bool = RenderAnim.slide_ladder and sk != null and not bool(sk.get("no"))
 	var open: bool = lad and bool(sk.get("open"))   # a let-go would get him up
@@ -2840,8 +2840,8 @@ func _slide_layer(S: SimState, f, dt: float) -> void:
 	_sp_gap = 0.0 if sliding else _sp_gap + dt * 60.0
 	if f.state != "launched":
 		_sp_touch = 0.0
-	var air: bool = not sliding and f.state == "launched" and _sp_gap <= float(C.air_beat_ticks if un else C.gap_ticks) and f.embedT <= 0 and limp <= 0.001 and S.game.ko == null
-	var lying: bool = f.state == "down" and f.embedT <= 0 and limp <= 0.001 and S.game.ko == null and not beaten   # (stopped, a beaten body goes back to lying limp)
+	var air: bool = not sliding and f.state == "launched" and _sp_gap <= float(C.air_beat_ticks if un else C.gap_ticks) and f.embedT <= 0 and limp_w <= 0.001 and S.game.ko == null
+	var lying: bool = f.state == "down" and f.embedT <= 0 and limp_w <= 0.001 and S.game.ko == null and not beaten   # (stopped, a beaten body goes back to lying limp)
 	_sp_was = sliding or (_sp_was and (air or lying))
 	var hold: bool = _sp_beat != "" and (sliding or air or lying)
 	var high: float = float(f.y) - WorldWater.floorAt(S, f.x, f.z)
