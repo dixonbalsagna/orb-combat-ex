@@ -1,0 +1,64 @@
+diff --git a/render/camera/tests/more_horizon_check.gd b/render/camera/tests/more_horizon_check.gd
+index 51aa2f9..43e027f 100644
+--- a/render/camera/tests/more_horizon_check.gd
++++ b/render/camera/tests/more_horizon_check.gd
+@@ -119,7 +119,7 @@ func _own(planet: int) -> void:
+ 	print("OWN FLIGHT planet %d big: %.0f round, height tilt %s, curve %s; keeps up with a climb: %s" % [planet, SimConst.W, rs[0].height_tilt, rs[0].curve, rs[0].mh_own])
+ 	var top: Array = _fly(S, A, x0, g0, rs, _hop(300.0, 420), true)
+ 	ok(top[0] > 400 and top[1] <= GAP, "planet %d big, flat out from 15 to 300 bh and there: at most %d ticks in a row with under %.0f in 100 of the picture under the horizon (at most %d; as more-horizon-4 %d, today %d), the least %.1f in 100, read on %d ticks" % [planet, top[1], 100.0 * KEEP, GAP, top[6], top[7], 100.0 * top[2], top[0]])
+-	ok(top[3] <= OWN_RATE + 0.001 and top[4] <= CamParams.HT_RATE_BACK + 0.001 and top[3] > CamParams.HT_RATE, "... the tilt goes at most %.2f degrees a second forward (over %.0f, at most %.0f) and %.2f back (at most %.0f)" % [top[3], CamParams.HT_RATE, OWN_RATE, top[4], CamParams.HT_RATE_BACK])
++	ok(top[3] <= OWN_RATE + 0.001 and top[4] <= CamParams.HT_RATE_BACK + 0.001 and top[3] > CamParams.HT_RATE + 0.1, "... the tilt goes at most %.2f degrees a second forward (over %.0f, at most %.0f) and %.2f back (at most %.0f)" % [top[3], CamParams.HT_RATE, OWN_RATE, top[4], CamParams.HT_RATE_BACK])
+ 	ok(top[8] == 0 and top[9] >= WIDE, "... the player is whole on every tick (cut on %d), and the picture is at least %.1f in 100 as wide as today's (at least %.0f)" % [top[8], 100.0 * top[9], 100.0 * WIDE])
+ 	for h in HOPS:
+ 		var o: Array = _fly(S, A, x0, g0, rs, _hop(h, 0), true)
+@@ -156,13 +156,21 @@ func _hop(h: float, wait: int) -> Array:
+ 	for _t in range(120):
+ 		out.append(0.0)
+ 	var y := 0.0
++	var v := 0.0
++	var k: float = 1.0 - pow(0.0008, 1.0 / 60.0)   # (the match's own way to gather speed, fighter.gd's step; at full speed in one tick, as this did until horizon8, nobody flies)
+ 	while y < h:
+-		y = minf(y + FAST / 60.0, h)
++		v += (FAST - v) * k
++		y += v / 60.0
++		if wait > 0:
++			y = minf(y, h)   # (the ceiling)
+ 		out.append(y)
++	if wait > 0:
++		v = 0.0
+ 	for _t in range(wait):
+ 		out.append(h)
+-	while y > 0.0:
+-		y = maxf(y - FAST / 60.0, 0.0)
++	while y > 0.0:   # (turning round they still rise a little, as by the pad)
++		v += (-FAST - v) * k
++		y = maxf(y + v / 60.0, 0.0)
+ 		out.append(y)
+ 	for _t in range(300):
+ 		out.append(0.0)
+@@ -245,6 +253,7 @@ func _fly(S: SimState, A, x0: float, g0: float, rs: Array, way: Array, own: bool
+ 	var fore := false
+ 	var falls := false
+ 	var last := 0.0
++	var low: Array = [0, 0.0, 0.0]   # the longest run under KEEP, the height it ends at, the picture's width there
+ 	for t in range(way.size()):
+ 		var h: float = way[t]
+ 		falls = falls or h < last
+@@ -276,6 +285,8 @@ func _fly(S: SimState, A, x0: float, g0: float, rs: Array, way: Array, own: bool
+ 			if h >= 15.0 and not falls:
+ 				var b: float = maxf(1.0 - PC._tilt_horizon(S, fr[i]), 0.0)
+ 				gap[i] = gap[i] + 1 if b < KEEP else 0
++				if i == 0 and gap[0] > int(low[0]):
++					low = [gap[0], h, VW / (float(fr[0].cam_z[0]) * BH)]
+ 				if i == 0:
+ 					o[0] += 1
+ 					o[2] = minf(o[2], b)
+@@ -292,6 +303,8 @@ func _fly(S: SimState, A, x0: float, g0: float, rs: Array, way: Array, own: bool
+ 				peaks.append(0.0)
+ 			peaks[-1] = maxf(peaks[-1], ht)
+ 	o[11] = was
++	if own and low[0] > 0:
++		print("  LOW: %d ticks in a row under %.0f in 100, up to %.1f bh, the picture %.1f bh wide there" % [low[0], 100.0 * KEEP, low[1], low[2]])
+ 	return o
+ 
+ 

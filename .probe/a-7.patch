@@ -1,0 +1,26 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 5d69aa639..fe64cd055 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -4792,7 +4792,7 @@ func _mh_stops(S: SimState, f) -> String:
+ 		return "the stick isn't up"
+ 	if float(f.vy) <= 0.0:
+ 		return "not rising"
+-	if S.ex != null and (S.ex.A == f or S.ex.D == f):
++	if S.dirS.ex != null and (S.dirS.ex.A == f or S.dirS.ex.D == f):
+ 		return "in an exchange"
+ 	if f.hd != null and DirHorde._tg(f, DirHorde.T_HR) != 0:
+ 		return "in a chase"
+diff --git a/render/camera/tests/more_horizon_check.gd b/render/camera/tests/more_horizon_check.gd
+index 9f969b721..51aa2f97f 100644
+--- a/render/camera/tests/more_horizon_check.gd
++++ b/render/camera/tests/more_horizon_check.gd
+@@ -112,7 +112,7 @@ func _own(planet: int) -> void:
+ 	var g0: float = maxf(WorldTerrain.groundY(S, x0), WorldWater.SEA_LEVEL)
+ 	A.rush = null
+ 	A.stunTicks = 0
+-	S.ex = null
++	S.dirS.ex = null
+ 	var rs: Array = [_rig(S, not today), _rig(S, not today), _rig(S, false)]
+ 	rs[0].mh_own = not slow
+ 	rs[1].mh_own = false

@@ -1,0 +1,313 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index b85fb77..2d95689 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -820,6 +820,11 @@ const MH_CAP_TO: float = 0.49         # ... by all of MH_CAP_MORE here (big plan
+ const MH_CAP_MORE: float = 20.0       # degrees
+ const MH_NEAR: float = 0.3333         # past the old cap the picture goes in for the tilt by this share (as a power) of what it would take to draw them as tall as level: 1 took two fighters
+ #   at 300 body heights from 13.7 to 11.1 body heights wide, against what flying up is for; with a third it is about 12.8, and they are about 84 in 100 as tall as today
++const MH_OWN_FROM: float = 8.0        # one player who flies up by their own hand (SplitRig._mh_flies) climbs 40 body heights a second and outran the tilt's 4 degrees: from this many body heights up ...
++const MH_OWN_KEEP: float = 0.14       # ... the tilt keeps this share of the height under the horizon where the climb will be ...
++const MH_OWN_LEAD: float = 0.3        # ... this far ahead, s, ...
++const MH_OWN_RATE: float = 10.0       # ... at most this fast, degrees a second (the EP, 29 December), ...
++const MH_OWN_ACC: float = 48.0        # ... gathering speed at most this, degrees a second squared. Jumps, blows, throws, exchanges and chases: the 4 degrees, as before
+ const HT_TAU: float = 0.8             # the tilt it aims at is smoothed over this as it grows, s (bobbing up and down does not nod the picture) ...
+ const HT_TAU_BACK: float = 0.25       # ... and over this as it falls
+ const HT_LEAD: float = 0.5            # going down, it reads the height this far ahead, s (a dive lands sooner than a climb tops out)
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 583bfac..8bad302 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -132,6 +132,8 @@ var height_tilt: bool = CamPlaces.piece("heightTilt")   # the height tilt (CamPa
+ var more_horizon: bool = CamPlaces.piece("moreHorizon")   # more-horizon (CamParams.MH_*; data/camera/swing.json pieces, off), with the height tilt only: the higher, the more planet it keeps in the picture
+ var mh_near: float = CamParams.MH_NEAR   # ... (a check asks for 1: as it was until 29 December)
+ var mh_wide: bool = true   # ... (a check asks for false: pile-wider's size floor as it was until then)
++var mh_own: bool = true                      # ... and it keeps up with a player's own climb (CamParams.MH_OWN_*; a check asks for false: as it was until then)
++var _mh_goal: float = 0.0                    # ... the tilt that climb needs, degrees
+ var ht_horizon: float = CamParams.HT_HORIZON   # ... Orb's dials (render/core/dev_dials.gd): where the horizon is held ...
+ var ht_cap: float = CamParams.HT_CAP           # ... and the most it tips, degrees (0: off)
+ var ht: float = 0.0                      # ... the tilt now, degrees (read by the checks)
+@@ -833,6 +835,7 @@ func _target_any(S: SimState, k: int) -> float:
+ # ---------------------------------------------------------------------------------------------------- public
+ 
+ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
++	_mh_goal = 0.0
+ 	_above = {}
+ 	_fr = 0.0
+ 	_lr = 0.0
+@@ -4532,30 +4535,44 @@ func _two_strained() -> bool:
+ ## (flat: no horizon to hold) and with the switch or the cap at 0.
+ func _ht_tick(S: SimState) -> void:
+ 	var want: float = 0.0
++	var own: float = 0.0   # (more-horizon: what a player's own climb needs)
+ 	if height_tilt and ht_cap > 0.0 and curve and sep <= 0.001 and solo_kind == "" and not intro_active and _cur != null and _cur.cam_z.size() > 0:
+ 		var z: float = float(_cur.cam_z[0])
+ 		var cx: float = float(_cur.cam_x[0])
+ 		var eye: float = float(_cur.cam_y[0]) + 0.2 * vh / z - maxf(WorldTerrain.groundY(S, cx), WorldWater.SEA_LEVEL)
+ 		var fall: float = 0.0
+ 		var lo: float = 1.0e18
++		var me = null
++		var here: int = 0
+ 		for k in range(mini(SimHorde.seats if _horde else 2, _F.size())):
+ 			var f = _F[k]
+ 			if f == null or f.out:
+ 				continue
++			me = f
++			here += 1
+ 			if float(f.y) < lo:
+ 				lo = float(f.y)
+ 				fall = minf(float(f.vy), 0.0)
+ 		if lo < 1.0e17:
+ 			want = _ht_want(eye + fall * CamParams.HT_LEAD, z)
++			if more_horizon and mh_own and here == 1:
++				own = _mh_climb(S, me, eye, fall, z)
++	_mh_goal = own
+ 	_ht_goal += (want - _ht_goal) * (1.0 - exp(-DT / (CamParams.HT_TAU if want > _ht_goal else CamParams.HT_TAU_BACK)))
+-	var err: float = _ht_goal - ht
++	var err: float = maxf(_ht_goal, _mh_goal) - ht
+ 	var acc: float = CamParams.HT_ACC if err > 0.0 else CamParams.HT_ACC_BACK
+ 	var vw_: float = signf(err) * minf(CamParams.HT_RATE if err > 0.0 else CamParams.HT_RATE_BACK, sqrt(2.0 * acc * absf(err)))   # (braked in time)
+ 	if vw_ < 0.0:   # ... and braked for level itself, on the curve for steps of a tick (the speed it can still stop from in `ht`, its change capped at
+ 		# HT_ACC_BACK a second): with the smooth curve a goal still falling let it reach 0 at 2 degrees a second and stop in one tick
+ 		var lb: float = CamParams.HT_ACC_BACK * DT * 0.5
+ 		vw_ = maxf(vw_, -(sqrt(lb * lb + 2.0 * CamParams.HT_ACC_BACK * ht) - lb))
+-	var dv: float = (CamParams.HT_ACC if vw_ > _ht_v and _ht_v >= 0.0 else CamParams.HT_ACC_BACK) * DT
++	var gather: float = CamParams.HT_ACC
++	if _mh_goal > ht:
++		var climb: float = minf(CamParams.MH_OWN_RATE, sqrt(2.0 * CamParams.HT_ACC_BACK * (_mh_goal - ht)))   # (braked in time)
++		if climb > vw_:
++			vw_ = climb
++			gather = CamParams.MH_OWN_ACC
++	var dv: float = (gather if vw_ > _ht_v and _ht_v >= 0.0 else CamParams.HT_ACC_BACK) * DT
+ 	_ht_v += clampf(vw_ - _ht_v, -dv, dv)
+ 	ht = maxf(ht + _ht_v * DT, 0.0)
+ 	if ht == 0.0 and want == 0.0 and _ht_goal < 0.01:
+@@ -4743,9 +4760,29 @@ func _ng_low(deg: float, i: int = 0) -> float:
+ 	return minf(0.0, maxf(deg, maxf(_ng_want(i, CamParams.NG_CLEAR.y), look) - pitch_deg - ht))
+ 
+ 
++## more-horizon: the tilt a player's own climb needs, so that MH_OWN_KEEP of the height stays under the horizon where they will be in MH_OWN_LEAD. Only their own flight raises
++## it; whatever happens to them after that, it only falls, with the height, until the slower aim has caught up with it: one tip forward and one back.
++func _mh_climb(S: SimState, me, eye: float, fall: float, z: float) -> float:
++	var up: float = eye - 0.2 * vh / z
++	if _mh_flies(S, me) and up >= CamParams.MH_OWN_FROM * CamParams.BODY_H:
++		return maxf(_mh_goal, _ht_want(eye + float(me.vy) * CamParams.MH_OWN_LEAD, z, 1.0 - CamParams.MH_OWN_KEEP))
++	if _mh_goal <= 0.0:
++		return 0.0
++	return minf(_mh_goal, _ht_want(eye + fall * CamParams.HT_LEAD, z, 1.0 - CamParams.MH_OWN_KEEP))
++
++
++## more-horizon: do they fly up by their own hand: free, the stick held up, and rising; not in an exchange, a lunge or a hold, not sent or stunned, not in the chase after a launch.
++func _mh_flies(S: SimState, f) -> bool:
++	if f.state != "free" or f.rush != null or f.pr != null or f.stunTicks > 0 or float(f.heldMy) < 0.3 or float(f.vy) <= 0.0:
++		return false
++	if S.ex != null and (S.ex.A == f or S.ex.D == f):
++		return false
++	return f.hd == null or DirHorde._tg(f, DirHorde.T_HR) == 0
++
++
+ ## The height tilt for a level eye e units over the ground at zoom z: the least tilt that holds the horizon at ht_horizon of the height (0 when it is
+ ## already higher), at most ht_cap. A few fixed-point steps: the tilt raises the camera, which lowers the horizon a little.
+-func _ht_want(e: float, z: float) -> float:
++func _ht_want(e: float, z: float, hold_at: float = -1.0) -> float:   # (hold_at: hold it there instead, a share of the height from the top)
+ 	var t: float = CamParams.TAN_HALF_FOV
+ 	var dist: float = vh / (2.0 * z * t)
+ 	var h0: float = maxf(e, 0.0)
+@@ -4757,6 +4794,8 @@ func _ht_want(e: float, z: float) -> float:
+ 		line -= CamParams.MH_RISE * _smootherstep(clampf((up / CamParams.BODY_H - CamParams.MH_FROM) / (CamParams.MH_TO - CamParams.MH_FROM), 0.0, 1.0))
+ 		line -= CamParams.MH_TOP * _smootherstep(clampf((up / CamParams.BODY_H - CamParams.MH_TO) / (SimConst.CEILING / CamParams.BODY_H - CamParams.MH_TO), 0.0, 1.0))
+ 		most += CamParams.MH_CAP_MORE * sin(0.5 * PI * clampf((up / r - CamParams.MH_CAP_FROM) / (CamParams.MH_CAP_TO - CamParams.MH_CAP_FROM), 0.0, 1.0))
++	if hold_at >= 0.0:
++		line = hold_at
+ 	var a: float = atan((2.0 * line - 1.0) * t)
+ 	var p: float = 0.0
+ 	for _k in range(4):
+diff --git a/render/camera/tests/more_horizon_check.gd b/render/camera/tests/more_horizon_check.gd
+index daa4ddf..8b19c19 100644
+--- a/render/camera/tests/more_horizon_check.gd
++++ b/render/camera/tests/more_horizon_check.gd
+@@ -1,9 +1,10 @@
+ extends SceneTree
+ ## more-horizon (docs/camera/pending/more-horizon; pieces.moreHorizon in data/camera/swing.json, off): the higher a player flies, the more planet is in the picture under the horizon.
+ ## The bars are the EP's of 29 December. Orb's words of 27 December: "find a way to include more visible horizon when flying at greater altitude".
+-##   tools/godot-run.sh --headless --path . --script res://render/camera/tests/more_horizon_check.gd [-- --planets=7,4 --today --close]
++##   tools/godot-run.sh --headless --path . --script res://render/camera/tests/more_horizon_check.gd [-- --planets=7,4 --today --close --slow]
+ ## The camera is built with every setting main.gd gives its own (tools/flash/flash_worst.gd --fight holds that list against the game's, to the pixel); the switch is set here, whatever the data says.
+ ## The heights are staged: the bodies are put there, the match stands still. --today: the switch off in both cameras: the first row must fail.
++## --slow: the tilt doesn't keep up with a player's own climb, as in more-horizon-4: the climb's first two rows must fail, on each planet.
+ ## --close: the picture goes in for all of the tilt, as before 29 December: the width row must fail with two fighters.
+ 
+ const PC := preload("res://render/camera/tests/pile_calm_check.gd")
+@@ -17,12 +18,19 @@ const TALL := 0.80                      # a fighter at the top one is drawn at l
+ const WIDE := 0.90                     # the picture is at least this wide against today's, on every tick of the flight
+ const CLIMB := 20.0                     # body heights a second up ...
+ const DIVE := 66.0                      # ... and down (pile_calm_check's dive)
++const FAST := 39.7                      # body heights a second, a player's own climb flat out (the film of 29 December)
++const KEEP := 0.10                      # ... all the way from 15 body heights to the top at least this share of the picture is under the horizon ...
++const GAP := 30                         # ... but for this many ticks in a row
++const OWN_RATE := 10.0                  # ... and the tilt goes at most this fast, degrees a second
++const HOP := 9.0                        # a flown hop within two seconds tips it at most this many degrees, once forward and once back
++const HOPS: Array = [14.0, 20.0, 37.0]  # body heights
+ const HOLD := 900                       # ticks at each height before it is read: the tilt goes 4 degrees a second
+ 
+ var failed := 0
+ var rows := 0
+ var today := false
+ var close := false
++var slow := false   # --slow: the tilt doesn't keep up with a player's own climb (more-horizon-4): the climb's first row must fail
+ 
+ 
+ func _init() -> void:
+@@ -30,11 +38,13 @@ func _init() -> void:
+ 	for a in OS.get_cmdline_user_args():
+ 		today = today or a == "--today"
+ 		close = close or a == "--close"
++		slow = slow or a == "--slow"
+ 		if a.begins_with("--planets="):
+ 			planets = a.substr(10).split(",", false)
+ 	for p in planets:
+ 		for two in [false, true]:
+ 			_flight(int(p), two)
++		_own(int(p))
+ 	print("more_horizon_check: %s" % ("%d checks passed" % rows if failed == 0 else "%d of %d FAILED" % [failed, rows]))
+ 	quit(1 if failed > 0 else 0)
+ 
+@@ -88,6 +98,138 @@ func _way() -> Array:
+ 	return out
+ 
+ 
++## A player's own flight, flat out, and the same ways thrown: three cameras side by side: with it, as more-horizon-4 had it, today's.
++func _own(planet: int) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 900 + planet, {"p1": false, "p2": false}, {"horde": true, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"})
++	for _t in range(240):
++		SimCore.step(S, [null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++	var A = S.fighters[0]
++	var x0: float = PC._tilt_flat(S, float(A.x))
++	var g0: float = maxf(WorldTerrain.groundY(S, x0), WorldWater.SEA_LEVEL)
++	A.rush = null
++	A.stunTicks = 0
++	S.ex = null
++	var rs: Array = [_rig(S, not today), _rig(S, not today), _rig(S, false)]
++	rs[0].mh_own = not slow
++	rs[1].mh_own = false
++	print("OWN FLIGHT planet %d big: %.0f round, height tilt %s, curve %s; keeps up with a climb: %s" % [planet, SimConst.W, rs[0].height_tilt, rs[0].curve, rs[0].mh_own])
++	var top: Array = _fly(S, A, x0, g0, rs, _hop(300.0, 420), true)
++	ok(top[0] > 400 and top[1] <= GAP, "planet %d big, flat out from 15 to 300 bh and there: at most %d ticks in a row with under %.0f in 100 of the picture under the horizon (at most %d; as more-horizon-4 %d, today %d), the least %.1f in 100, read on %d ticks" % [planet, top[1], 100.0 * KEEP, GAP, top[6], top[7], 100.0 * top[2], top[0]])
++	ok(top[3] <= OWN_RATE + 0.001 and top[4] <= CamParams.HT_RATE_BACK + 0.001 and top[3] > CamParams.HT_RATE, "... the tilt goes at most %.2f degrees a second forward (over %.0f, at most %.0f) and %.2f back (at most %.0f)" % [top[3], CamParams.HT_RATE, OWN_RATE, top[4], CamParams.HT_RATE_BACK])
++	ok(top[8] == 0 and top[9] >= WIDE, "... the player is whole on every tick (cut on %d), and the picture is at least %.1f in 100 as wide as today's (at least %.0f)" % [top[8], 100.0 * top[9], 100.0 * WIDE])
++	for h in HOPS:
++		var o: Array = _fly(S, A, x0, g0, rs, _hop(h, 0), true)
++		ok(o[5] <= HOP and o[10] <= 1 and o[3] <= OWN_RATE + 0.001 and o[4] <= CamParams.HT_RATE_BACK + 0.001 and o[11] < 0.1, "... a flown hop to %.0f bh and down again tips it %.2f degrees at most (at most %.0f; as more-horizon-4 %.2f), forward %d time(s), %.2f a second forward, %.2f back, %.2f degrees left at the end" % [h, o[5], HOP, o[12], o[10], o[3], o[4], o[11]])
++	var same := 0.0
++	var up_ := 0.0
++	for h in [15.0, 37.0, 120.0]:
++		var o: Array = _fly(S, A, x0, g0, rs, _hop(h, 0), false)
++		same = maxf(same, o[13])
++		up_ = maxf(up_, o[5])
++	ok(same == 0.0 and up_ > 1.0, "... thrown up to 15, 37 and 120 bh the picture is more-horizon-4's to the last digit (at most %.6f off; it tips up to %.1f degrees)" % [same, up_])
++	var way: Array = []
++	for _t in range(120):
++		way.append(0.0)
++	var n: int = 0
++	for _i in range(10):
++		var one: Array = _hop(20.0, 0).slice(120, -300)
++		n = one.size()
++		way += one
++	for _t in range(300):
++		way.append(0.0)
++	var peaks: Array = []
++	var ten: Array = _fly(S, A, x0, g0, rs, way, true, peaks, n)
++	var most := 0.0
++	for p in peaks.slice(1):
++		most = maxf(most, p)
++	ok(peaks.size() == 10 and peaks[0] > 0.0 and most <= maxf(peaks[0] * 1.1, peaks[0] + 0.2) and ten[4] <= CamParams.HT_RATE_BACK + 0.001, "... ten flown hops of 20 bh, %d ticks each: the first tips it %.2f degrees, none after it more than %.2f (they don't add up), at most %.2f a second back" % [n, peaks[0] if peaks.size() > 0 else -1.0, most, ten[4]])
++	SimCore.dispose(S)
++
++
++## Rest, up to h body heights flat out, wait there, down as fast, rest: a height a tick.
++func _hop(h: float, wait: int) -> Array:
++	var out: Array = []
++	for _t in range(120):
++		out.append(0.0)
++	var y := 0.0
++	while y < h:
++		y = minf(y + FAST / 60.0, h)
++		out.append(y)
++	for _t in range(wait):
++		out.append(h)
++	while y > 0.0:
++		y = maxf(y - FAST / 60.0, 0.0)
++		out.append(y)
++	for _t in range(300):
++		out.append(0.0)
++	return out
++
++
++## [ticks read from 15 bh up to the way down, the longest run under KEEP, the least share, degrees a second forward, back, the most tilt, that run as more-horizon-4, today's,
++##  ticks the player is cut, the least width against today's, times it goes forward, the tilt left, the most tilt as more-horizon-4, the most any number is off more-horizon-4's]
++func _fly(S: SimState, A, x0: float, g0: float, rs: Array, way: Array, own: bool, peaks: Array = [], n: int = 0) -> Array:
++	var o: Array = [0, 0, INF, 0.0, 0.0, 0.0, 0, 0, 0, INF, 0, 0.0, 0.0, 0.0]
++	var gap: Array = [0, 0, 0]
++	for r in rs:
++		r.reset(S, VW, VH)
++	var was: float = float(rs[0].ht)
++	var from: float = was   # (the tilt where it last turned round)
++	var fore := false
++	var falls := false
++	var last := 0.0
++	for t in range(way.size()):
++		var h: float = way[t]
++		falls = falls or h < last
++		A.x = x0
++		A.vx = 0.0
++		A.vy = (h - last) * BH * 60.0
++		A.y = g0 + h * BH
++		A.face = 1.0
++		A.state = "free" if own else "launched"
++		A.heldMy = (1.0 if h > last else (-1.0 if h < last else 0.0)) if own else 0.0
++		last = h
++		for r in rs:
++			r.step(S, VW, VH, [])
++		var fr: Array = [rs[0].current(), rs[1].current(), rs[2].current()]
++		var ht: float = float(rs[0].ht)
++		o[3] = maxf(o[3], (ht - was) * 60.0)
++		o[4] = maxf(o[4], (was - ht) * 60.0)
++		o[5] = maxf(o[5], ht)
++		o[12] = maxf(o[12], float(rs[1].ht))
++		o[13] = maxf(o[13], maxf(maxf(absf(ht - float(rs[1].ht)), absf(fr[0].cam_z[0] - fr[1].cam_z[0])), maxf(absf(fr[0].cam_y[0] - fr[1].cam_y[0]), absf(SimWrap.sdx(fr[0].cam_x[0], fr[1].cam_x[0])))))
++		if not fore and ht > from + 0.1:   # (a tenth of a degree: less is no tip)
++			fore = true
++			o[10] += 1
++		elif fore and ht < from - 0.1:
++			fore = false
++		from = maxf(from, ht) if fore else minf(from, ht)
++		was = ht
++		for i in range(3):
++			if h >= 15.0 and not falls:
++				var b: float = maxf(1.0 - PC._tilt_horizon(S, fr[i]), 0.0)
++				gap[i] = gap[i] + 1 if b < KEEP else 0
++				if i == 0:
++					o[0] += 1
++					o[2] = minf(o[2], b)
++				o[1 if i == 0 else 5 + i] = maxi(o[1 if i == 0 else 5 + i], gap[i])
++		for q in [[0.0, 2.0], [0.0, 73.0]]:
++			var at: Vector2 = DrawnPlace.at(fr[0], 0, A.x + float(q[0]), A.y, A.z, float(q[1]))
++			if at.x < 0.0 or at.x > VW or at.y < 0.0 or at.y > VH:
++				o[8] += 1
++				break
++		if rs[0].sep <= 0.0 and rs[2].sep <= 0.0:
++			o[9] = minf(o[9], float(fr[2].cam_z[0]) / float(fr[0].cam_z[0]))
++		if n > 0 and t >= 120 and t < 120 + 10 * n:
++			if (t - 120) % n == 0:
++				peaks.append(0.0)
++			peaks[-1] = maxf(peaks[-1], ht)
++	o[11] = was
++	return o
++
++
+ func _flight(planet: int, two: bool) -> void:
+ 	var su: Dictionary = {"horde": not two, "intro": false, "aiLevel": "medium", "v2": [true, true], "assists": [[], []], "planet": planet, "touch": 3, "planetGen": 3, "planetSize": "big"}
+ 	var S := SimCore.createSim()
