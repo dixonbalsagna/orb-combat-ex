@@ -92,11 +92,18 @@ var waits: Array = []         # ticks between the first asking whether it fits a
 var lets: Array = []          # each time the player goes for somebody else with the picture over: [ticks until it's on its way back, ticks until it's back; -1 never]
 
 
+var no_at := false      # --no-at: the control for slide_at: as if the frame said nothing of the move
+var at_n := [0, 0.0, 0.0, 0, 0.0]   # slide_at: pictures with the picture over, the most px it is out across and up, pictures of the other camera with any, the most px over
+var at_film := {}       # ... planet 4, seed 1440 (--planets=4 --seeds=500): tick: px over; the body the films show left at 2504?
+const AT_FILM := {2556: 336.0, 2592: 317.0}   # the films of 29 December, today against new, whole pixels
+
+
 func _init() -> void:
 	var planets := PackedStringArray(["7", "4", "5", "9"])
 	var size := "big"
 	for a in OS.get_cmdline_user_args():
 		old = old or a == "--old"
+		no_at = no_at or a == "--no-at"
 		jump = jump or a == "--jump"
 		keep = keep or a == "--keep"
 		blind = blind or a == "--blind"
@@ -186,6 +193,16 @@ func _init() -> void:
 	else:   # (the bar is the slide's that ships: the EP, 28 December)
 		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
 	ok(own[0] > 5000 and own[1] == 0, "the player is whole in it on every one of %d ticks (%d not)" % [own[0], own[1]])
+	if not old:
+		ok(at_n[0] >= 1000 and at_n[1] <= 2.0 and at_n[2] <= 2.0, "slide_at is what the picture is over by against the camera without the move, also between two ticks: at most %.2f px out across and %.2f up on %d pictures (line 2, at least 1000; over by %.0f px at most)" % [at_n[1], at_n[2], at_n[0], at_n[4]])
+	ok(own[0] > 5000 and at_n[3] == 0, "... and nothing with the slide camera off (%d pictures say otherwise)" % at_n[3])
+	if at_film.has("seen"):
+		if at_film.has("left"):
+			for k in AT_FILM:
+				ok(at_film.has(k) and absf(absf(float(at_film[k])) - float(AT_FILM[k])) <= 2.0, "the filmed fight, tick %d: over by %.0f px; the film says %.0f" % [k, at_film.get(k, 0.0), AT_FILM[k]])
+			print("  the filmed fight, tick 2519 to 2521: %s px; the film says 184 at 2520, 20 a tick" % str([at_film.get(2519), at_film.get(2520), at_film.get(2521)]))
+		else:
+			print("  THE FILMED FIGHT PLAYS DIFFERENTLY HERE (no body leaves at 2504): its figures aren't asked for")
 	print("TOLD AND FOUND: in the last %d ticks before a stop the body lies at most %.2f body heights under the place the picture was told; more than %.2f on %d of %d finishes" % [EDGE, dips.max() if not dips.is_empty() else NAN, DIP, deep[0], dips.size()])
 	ok(dips.size() >= 20 and deep[1] == 0, "of the %d finishes that end more than %.2f body heights under the place told, the bottom edge cuts %d in their last %d ticks (none; %d finishes looked at, at least 20)" % [deep[0], DIP, deep[1], EDGE, dips.size()])
 	ok(dips.size() >= 20 and deep[2] <= DIP_JOLT, "... and the picture's pace up or down changes by %.4f widths a tick at most there (line %.2f)" % [deep[2], DIP_JOLT])
@@ -218,6 +235,26 @@ func _init() -> void:
 
 var S_jug := false
 var _probe: SplitRig   # the last camera built, for its switches
+
+
+## The offset the frame tells Rendering, beside the one between the two cameras, on the tick and a third of the way to it.
+func _slide_at(rs: Array, S: SimState, planet: int, seed_: int) -> void:
+	for al in [0.33, 1.0]:
+		var g: SplitFrame = rs[0].frame(al)
+		var h: SplitFrame = rs[1].frame(al)
+		var says: Vector3 = Vector3.ZERO if no_at else g.slide_at(0)
+		at_n[3] += int(h.slide_at(0) != Vector3.ZERO or g.slide_at(1) != Vector3.ZERO)
+		var is_: float = SimWrap.sdx(h.cam_x[0], g.cam_x[0])
+		if absf(is_) * float(g.cam_z[0]) >= 1.0 or says != Vector3.ZERO:
+			at_n[0] += 1
+			at_n[1] = maxf(at_n[1], absf(is_ - says.x) * float(g.cam_z[0]))
+			at_n[2] = maxf(at_n[2], absf(float(g.cam_y[0]) - float(h.cam_y[0]) - g.slide.y * (0.0 if no_at else 1.0)) * float(g.cam_z[0]))
+			at_n[4] = maxf(at_n[4], absf(says.x) * float(g.cam_z[0]))
+		if al == 1.0 and planet == 4 and seed_ == 1440:
+			at_film["seen"] = true
+			if S.tick == 2510 and rs[0]._sld.any(func(e): return e.k == 6):
+				at_film["left"] = true
+			at_film[S.tick] = says.x * float(g.cam_z[0])
 
 
 func ok(c: bool, what: String) -> void:
@@ -524,6 +561,7 @@ func _fight(planet: int, size: String, n: int) -> void:
 			by_was = rs[0]._sld_by
 			continue
 		var fr: SplitFrame = rs[0].current()
+		_slide_at(rs, S, planet, 900 + shift + planet * 10 + n)
 		var tall: Array = rs.map(func(r): return float(r.current().cam_z[0]) * BH / VH)
 		if not rs[0]._sld.is_empty():
 			for k in range(SimHorde.seats, S.fighters.size()):

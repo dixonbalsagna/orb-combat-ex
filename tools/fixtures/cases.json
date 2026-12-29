@@ -322753,6 +322753,54 @@
       }
     },
     {
+      "id": "render-still-ground-wet-copies-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/wetCopies"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-wet-copies-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/wetCopies": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/wetCopies"
+      }
+    },
+    {
+      "id": "render-still-ground-wet-copies-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/wetCopies": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/wetCopies"
+      }
+    },
+    {
       "id": "render-still-ground-grooves-keep-required",
       "schema": "render-still-ground.schema.json",
       "mutate": [

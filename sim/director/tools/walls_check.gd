@@ -64,7 +64,7 @@ func _initialize() -> void:
 		if not SECTIONS.has(String(nm)):
 			ok(false, "--only: no section %s" % String(nm))
 			continue
-		call("_" + String(nm))
+		call("_w1stage" if String(nm) == "w1" else "_" + String(nm))
 	print("walls_check: %d row(s) run" % checks)
 	print("WALLS: %d check(s) failed" % fails)   # the verdict line (tools/gate.mjs)
 	quit(1 if fails > 0 else 0)
@@ -89,6 +89,12 @@ func _findStage() -> void:
 				"tower": not _pick(S, line.filter(func(w): return WorldBrunt.strengthClass(S.buildings[int(w[0])]) >= 1 and float(w[3]) - WorldTerrain.groundY(S, float(w[1]), 0.0) > 400.0), [[-100.0, 150.0], [-60.0, 150.0]]).is_empty(),
 				"house": not _pick(S, line.filter(func(w): return WorldBrunt.isHouse(S.buildings[int(w[0])])), [[-100.0, 60.0], [-60.0, 60.0]]).is_empty()}
 			var n: int = has.values().count(true)
+			var asides: Array = []
+			for b in S.buildings:
+				if b.alive and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+					var h: float = WorldStructures.curH(b)
+					asides.append("%d (%.1f bh high) %.2f" % [b.idx, h / DirBands.BH, _aside(b) / DirBands.BH])
+			print("  stage: solid for the walls (%.2f bh), and how far each one's side stands from the line, bh (a sent body meets it up to %.2f): %s" % [SimDepth.rz / DirBands.BH, float(WorldLanes.body()[2]) / DirBands.BH, str(asides.slice(0, 24))])
 			print("  stage: planet %d, touch-down %d, %d columns, generation %d: %d buildings standing, %d on the line; %s" % [planet, touch, S.planetNC, S.planetGen, S.buildings.size(), line.size(), str(has)])
 			SimCore.dispose(S)
 			if n > best:
@@ -151,8 +157,8 @@ func _across(S: SimState, minH: float, maxH: float, maxW: float) -> Array:
 	var out: Array = []
 	for bi in range(S.buildings.size()):
 		var b = S.buildings[bi]
-		if not b.alive or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
-			continue
+		if not b.alive or _aside(b) > float(WorldLanes.body()[2]) or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+			continue   # (a building only the walls' wider body touches is none of the rows': a sent body passes beside it, _aside)
 		var lo: float = b.x + SimBox.lo
 		var hi: float = b.x + SimBox.hi
 		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
@@ -162,6 +168,24 @@ func _across(S: SimState, minH: float, maxH: float, maxW: float) -> Array:
 		out.append([bi, SimWrap.wrap(lo), SimWrap.wrap(hi), top])
 	out.sort_custom(func(a, b): return float(a[3]) < float(b[3]))
 	return out
+
+
+## How far building b's side stands from the fight's line in depth, units: 0 across it, INF past the walls' reach. The walls keep a body's centre SimDepth.rz off a face; a sent body is met with its own half depth (WorldLanes.body), so between the two a building is solid for the one and not there for the other.
+func _aside(b) -> float:
+	var rx: float = float(WorldLanes.body()[0])
+	if not SimBox.span(b, 0.0, rx, SimDepth.rz):
+		return INF
+	var lo: float = 0.0
+	var hi: float = SimDepth.rz
+	if SimBox.span(b, 0.0, rx, 0.0):
+		return 0.0
+	for _k in range(12):
+		var m: float = 0.5 * (lo + hi)
+		if SimBox.span(b, 0.0, rx, m):
+			hi = m
+		else:
+			lo = m
+	return hi
 
 
 ## The first of list whose staging spots (each [x from its near face, height over the ground]) are clear of every building; [] for none.
@@ -197,52 +221,218 @@ func _ground(S: SimState, f, x: float) -> void:
 	f.vy = 0.0
 
 
-## W1: seat 0 lunges from the middle band (DirBands.begin, as a press there starts it) at a rival standing past a building; both still otherwise.
 func _w1() -> void:
 	print("-- W1: a lunge at a rival behind a building arcs over it and lands its blow")
 	var got: Array = []
-	for walls in [true, false]:
-		got.append(_w1run(walls))
+	for how in [[true, "on"], [false, "off"], [true, "off"], [true, "none"]]:
+		got.append(_w1run(how[0], how[1]))
 	var on: Dictionary = got[0]
 	var off: Dictionary = got[1]
+	var hop: Dictionary = got[2]
 	if not on.found or not off.found:
 		ok(false, "W1: saw nothing: no building across the line")
 		return
 	var cb: float = float(DirWalls.cfg().clearBh) * DirInterrupt.BH
-	ok(bool(on.found) and int(on.inside) == 0 and float(on.over) >= float(on.roof) + 0.9 * cb and bool(on.landed),
-		"W1 walls on: the lunge never inside the building (%d ticks), over its roof by %.0f at the least (clearBh %.0f; the roof %.0f), and it closed: in reach of the rival, out of the building, at tick %d (%s)" % [int(on.inside), float(on.over) - float(on.roof), cb, float(on.roof), int(on.at), String(on.how)])
+	ok(bool(on.found) and int(on.inside) == 0 and float(on.over) < INF and float(on.over) >= float(on.roof) + 0.9 * cb and bool(on.landed),
+		"W1 walls on, walls.overPace on (turned on by this row): the lunge never inside the building (%d ticks), over its roof by %.0f at the least (clearBh %.0f; the roof %.0f), and it closed: in reach of the rival, out of the building, at tick %d (%s)" % [int(on.inside), float(on.over) - float(on.roof), cb, float(on.roof), int(on.at), String(on.how)])
+	var cap: float = float(on.cap)   # stepBh, or the flat-out flight where that's more
+	ok(float(on.hop) <= cap + 0.5, "W1 overPace on: no step of it is longer than %.0f units (the longest %.1f)" % [cap, float(on.hop)])
+	ok(int(on.told) > 0 and int(on.real) > 0 and absi(int(on.real) - int(on.told)) <= 2, "W1 overPace on: the camera and the sound are told its arrival at tick %d, and it comes at %d (2 apart at most)" % [int(on.told), int(on.real)])
+	ok(float(hop.over) == INF and float(hop.hop) > cap and bool(hop.landed), "W1 overPace off (the control): the same lunge crosses the whole building in one tick (%.0f units, never seen over its roof; told %d, came %d)" % [float(hop.hop), int(hop.told), int(hop.real)])
+	ok(int(off.told) > 0 and int(on.told) - int(off.told) <= 6, "W1 overPace on, a rival who stands: told %d ticks later than the same lunge with no walls (6 at most)" % (int(on.told) - int(off.told)))
+	var drift: Dictionary = _w1run(true, "on", "drift")
+	ok(bool(drift.found) and bool(drift.landed) and String(drift.miss) == "" and float(drift.hop) <= float(drift.cap) + 0.5, "W1 overPace on, a rival who drifts off (half a stick): met at %d, told %d; no step longer than %.0f (%.1f)" % [int(drift.real), int(drift.told), float(drift.cap), float(drift.hop)])
+	var flee: Dictionary = _w1run(true, "on", "flee")
+	var after: Array = flee.after
+	var eased: bool = after.size() >= 31 and float(after[1]) > 60.0 and float(after[30]) < 0.1 * float(after[1])
+	for k in range(2, mini(31, after.size())):
+		eased = eased and float(after[k]) <= float(after[k - 1]) + 1.0
+	ok(bool(flee.found) and int(flee.inside) == 0 and float(flee.hop) <= float(flee.cap) + 0.5 and (bool(flee.landed) if String(flee.miss) == "" else eased),
+		"W1 overPace on, a rival who flies off flat out from 12 bh: %s; its rush %d ticks; the speed after, every 5 ticks: %s" % ["met" if String(flee.miss) == "" else "got away, the blow thrown ('%s'), then eased off over 30 ticks" % String(flee.miss), int(flee.flew), str(range(0, after.size(), 5).map(func(k): return snappedf(after[k], 1.0)))])
+	ok(int(on.flew) <= 20 and int(drift.flew) <= 20 and int(flee.flew) <= 20, "W1 overPace on: 20 ticks in the rush at most (%d standing, %d drifting, %d flying off)" % [int(on.flew), int(drift.flew), int(flee.flew)])
+	ok(not (hop.path as Array).is_empty() and hop.path == got[3].path, "W1 overPace off is as without its block in the data, place by place (%d ticks)" % (hop.path as Array).size())
 	ok(bool(off.found) and int(off.inside) > 0,
 		"W1 walls off (the control): the same lunge goes through the building (%d ticks inside)" % int(off.inside))
 
 
-func _w1run(walls: bool) -> Dictionary:
+## Every building the walls hold a body off between the lunge's start and the rival's place by building q: what could hold it on its way.
+func _w1names(S: SimState, q: Array) -> void:
+	var said: Array = []
+	for b in S.buildings:
+		if b.alive and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+			var lo: float = SimWrap.sdx(float(q[1]), b.x + SimBox.lo)
+			var hi: float = SimWrap.sdx(float(q[1]), b.x + SimBox.hi)
+			if hi >= -240.0 and lo <= SimWrap.sdx(float(q[1]), float(q[2])) + 240.0:
+				said.append("%d (%s) from %.2f to %.2f, %.1f bh high, its side %.2f off the line" % [b.idx, String(b.kind), lo / DirInterrupt.BH, hi / DirInterrupt.BH, WorldStructures.curH(b) / DirInterrupt.BH, _aside(b) / DirInterrupt.BH])
+	print("  W1 stage: by building %d, all the walls hold a body off on the way, bh from its near face: %s" % [int(q[0]), str(said)])
+
+
+## W1's own place, by _w1rows: the stage's, or the first of six touch-downs on each of the four planets that has one. The other rows keep theirs.
+func _w1stage() -> void:
+	var places: Array = [[int(stageAt.planet), int(stageAt.get("touch", 0))]]
+	for k in range(24):
+		places.append([[7, 4, 5, 9][k % 4], k / 4])
+	var was: Dictionary = stageAt
+	for at in places:
+		var T: SimState = _w1new(at[0], at[1], true)
+		var rows: Array = [] if _across(T, 120.0, 900.0, 380.0).is_empty() else _w1rows(T)
+		SimCore.dispose(T)
+		if not rows.is_empty():
+			print("  W1 stage: planet %d, touch-down %d: %d place(s) to lunge over; the first is %d house(s) taken as one, %.1f bh from face to face" % [at[0], at[1], rows.size(), int(rows[0][4]), SimWrap.sdx(float(rows[0][1]), float(rows[0][2])) / DirInterrupt.BH])
+			stageAt = was.duplicate()
+			stageAt["planet"] = at[0]
+			stageAt["touch"] = at[1]
+			break
+	_w1()
+	stageAt = was
+
+
+func _w1new(planet: int, touch: int, walls: bool) -> SimState:
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "walls": walls, "v2": [true, true], "horde": false})
+	return S
+
+
+## What W1 lunges over, the lowest first: one house, or a row standing too close for a body between them, as [its highest building, near face x, far face x, its highest roof, how
+## many]. 240 units clear before the first and behind the last, and the place a rival flies off from; 12 bh from start to rival at most (the middle band), 6 bh high at most.
+func _w1rows(S: SimState) -> Array:
+	var solid: Array = []
+	for bi in range(S.buildings.size()):
+		var b = S.buildings[bi]
+		if b.alive and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+			solid.append([bi, SimWrap.wrap(b.x + SimBox.lo), SimWrap.wrap(b.x + SimBox.hi), WorldStructures.baseY(S, b) + WorldStructures.curH(b)])
+	var out: Array = []
+	for first in solid:
+		var near_: float = float(first[1])
+		var row: Array = [first]
+		var far: float = SimWrap.sdx(near_, float(first[2]))
+		var grew: bool = true
+		while grew:   # every building that reaches within 240 behind it is of the row
+			grew = false
+			for q in solid:
+				if not row.has(q) and SimWrap.sdx(near_, float(q[1])) >= 0.0 and SimWrap.sdx(near_, float(q[1])) <= far + 240.0:
+					row.append(q)
+					far = maxf(far, SimWrap.sdx(near_, float(q[2])))
+					grew = true
+			if far > 420.0:
+				break
+		if far > 420.0 or solid.any(func(q): return not row.has(q) and SimWrap.sdx(near_, float(q[2])) >= -240.0 and SimWrap.sdx(near_, float(q[1])) < 0.0):
+			continue
+		var tall: Array = row.reduce(func(a, q): return q if float(q[3]) > float(a[3]) else a)
+		var high: float = float(tall[3]) - WorldTerrain.groundY(S, SimWrap.wrap(near_ - 240.0), 0.0)
+		var away: float = SimWrap.wrap(near_ + maxf(far + 240.0, 12.0 * DirInterrupt.BH - 240.0))
+		if high < 120.0 or high > 6.0 * DirInterrupt.BH or DirWalls.inside(S, away, WorldTerrain.groundY(S, away, 0.0), 0.0) != null:
+			continue
+		out.append([int(tall[0]), near_, SimWrap.wrap(near_ + far), float(tall[3]), row.size()])
+	out.sort_custom(func(a, b): return float(a[3]) < float(b[3]) or (float(a[3]) == float(b[3]) and int(a[0]) < int(b[0])))
+	return out
+
+
+## The highest roof the walls hold a body off at x on the line, -INF for none.
+func _w1top(S: SimState, x: float) -> float:
+	var top: float = -INF
+	for b in S.buildings:
+		if b.alive and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz) and SimWrap.sdx(b.x + SimBox.lo, x) >= 0.0 and SimWrap.sdx(x, b.x + SimBox.hi) >= 0.0:
+			top = maxf(top, WorldStructures.baseY(S, b) + WorldStructures.curH(b))
+	return top
+
+
+## The index of the building f stands inside by the walls' own test, -1 for none.
+func _inIdx(S: SimState, f) -> int:
+	var b = DirWalls.inside(S, f.x, f.y, f.z)
+	return b.idx if b != null else -1
+
+
+## W1: seat 0 lunges from the middle band (DirBands.begin, as a press there starts it) at a rival standing past a building; both still otherwise.
+## Where the rival stands by building q: 240 past its far face; for one who flies off, 12 bh from the lunge's start (or 240 past, if that's further).
+func _w1at(q: Array, rival: String) -> float:
+	var far: float = SimWrap.sdx(float(q[1]), float(q[2])) + 240.0
+	return SimWrap.wrap(float(q[1]) + (maxf(far, 12.0 * DirInterrupt.BH - 240.0) if rival == "flee" else far))
+
+
+func _w1run(walls: bool, pace: String, rival: String = "stand") -> Dictionary:
+	var had: Dictionary = DirWalls.cfg().overPace
+	if pace == "none":
+		DirWalls.cfg().erase("overPace")
+	else:
+		DirWalls.cfg()["overPace"] = had.duplicate()
+		DirWalls.cfg().overPace["enabled"] = pace == "on"
+	print("  W1 run: walls %s, overPace %s, the rival: %s" % [str(walls), pace, rival])
+	var r: Dictionary = _w1lunge(walls, rival)
+	DirWalls.cfg()["overPace"] = had
+	return r
+
+
+func _w1lunge(walls: bool, rival: String) -> Dictionary:
 	var S: SimState = _duel(5, walls)
-	var r := {"found": false, "inside": 0, "over": INF, "roof": 0.0, "landed": false, "at": -1, "how": ""}
+	var r := {"found": false, "inside": 0, "over": INF, "roof": 0.0, "landed": false, "at": -1, "how": "", "told": -1, "real": -1, "hop": 0.0, "path": [], "miss": "", "after": [], "flew": 0, "cap": 0.0}
 	var list: Array = _across(S, 120.0, 900.0, 380.0)
 	if list.is_empty():
 		SimCore.dispose(S)
 		return r
-	var w: Array = list[0]
+	list = _w1rows(S)   # a house, or a row taken as one, with clear places on both sides (_w1stage)
+	var w: Array = []
+	for q in list:   # both places clear: of every building, the walls' own test
+		if walls and w.is_empty():
+			_w1names(S, q)
+		var xa: float = SimWrap.wrap(float(q[1]) - 240.0)
+		var xd: float = _w1at(q, rival)
+		if w.is_empty() and DirWalls.inside(S, xa, WorldTerrain.groundY(S, xa, 0.0), 0.0) == null and DirWalls.inside(S, xd, WorldTerrain.groundY(S, xd, 0.0), 0.0) == null:
+			w = q
+	if w.is_empty():
+		SimCore.dispose(S)
+		return r
 	var b = S.buildings[int(w[0])]
 	r.found = true
 	r.roof = float(w[3])
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	_ground(S, A, float(w[1]) - 240.0)
-	_ground(S, D, float(w[2]) + 240.0)
+	_ground(S, D, _w1at(w, rival))
+	r.cap = DirWalls.overCap(S, A) if DirWalls.pacesOver(S) else 0.0
 	A.face = 1.0
 	D.face = -1.0
+	if walls:
+		print("  W1 where: building %d, %.1f bh from face to face, its roof %.1f bh over the ground at the lunge's start and %.1f over the rival's; the start inside building %d, the rival's place inside %d (-1 none)" % [int(w[0]), SimWrap.sdx(float(w[1]), float(w[2])) / DirInterrupt.BH, (float(w[3]) - A.y) / DirInterrupt.BH, (float(w[3]) - D.y) / DirInterrupt.BH, _inIdx(S, A), _inIdx(S, D)])
 	for t in range(150):
 		if t == 2:
 			DirBands.begin(S, A, D, SimAct.LIGHT, 0, S.tick)   # the lunge a middle-band press starts (the director's own, whatever the pad's layout)
 		var i := SimIntent.new()
 		i.mode = 0
-		SimCore.step(S, [i, SimIntent.new()])
+		var wasX: float = A.x
+		var wasY: float = A.y
+		var due: bool = DirInterrupt.gi(A, DirInterrupt.APPR_LEFT) > 0
+		var j := SimIntent.new()
+		j.mode = 0
+		if t >= 2 and rival != "stand":
+			j.mx = 0.5 if rival == "drift" else 1.0
+			j.dash = rival == "flee"
+		SimCore.step(S, [i, j])
+		if A.rush != null:
+			r.flew = int(r.flew) + 1
+		for e in S.out.fx:
+			if e.type == "cue" and String(e.kind) == "miss" and int(e.actor) == 0 and String(r.miss) == "":
+				r.miss = String(e.text)
+		if String(r.miss) != "":
+			r.after.append(SimDetMath.hypot(A.vx, A.vy))
+		if walls and t >= 1 and t <= 28:
+			var ease: int = DirInterrupt.gi(A, DirInterrupt.APPR_LEFT)
+			print("  W1 tick %d: %.2f bh past the near face (moved %.2f), %.2f over the start's ground, %s, %s, %d ticks of the approach left; the rival %.2f bh away (%.2f along the line), %.2f over its ground; inside building %d and %d" % [t, SimWrap.sdx(float(w[1]), A.x) / DirInterrupt.BH, SimWrap.sdx(wasX, A.x) / DirInterrupt.BH, (A.y - WorldTerrain.groundY(S, SimWrap.wrap(float(w[1]) - 240.0), 0.0)) / DirInterrupt.BH, String(A.state), "in a rush" if A.rush != null else "no rush", ease, DirBands.dist(A, D) / DirInterrupt.BH, SimWrap.sdx(A.x, D.x) / DirInterrupt.BH, (D.y - WorldTerrain.groundY(S, D.x, 0.0)) / DirInterrupt.BH, _inIdx(S, A), _inIdx(S, D)])
+		r.path.append([A.x, A.y])
+		if due and int(r.real) < 0:
+			r.hop = maxf(float(r.hop), SimDetMath.hypot(SimWrap.sdx(wasX, A.x), A.y - wasY))
+			if DirInterrupt.gi(A, DirInterrupt.APPR_LEFT) == 0:
+				r.real = S.tick
+		for e in S.out.fx:
+			if e.type == "rush" and int(e.actor) == 0 and int(r.told) < 0:
+				r.told = int(e.n)
 		if _in(S, b, A.x, A.y):
 			r.inside = int(r.inside) + 1
 		var s: float = SimWrap.sdx(float(w[1]), A.x)
 		if s >= 0.0 and SimWrap.sdx(A.x, float(w[2])) >= 0.0:
-			r.over = minf(float(r.over), A.y)
+			var under: float = _w1top(S, A.x)   # the roof under the lunge at this tick: the houses of a row stand unlike high, and between two there is none
+			if under > -INF:
+				r.over = minf(float(r.over), A.y - under + float(r.roof))
 		for e in S.out.fx:
 			if not bool(r.landed) and e.type == "damage" and int(e.victim) == 1 and int(e.attacker) == 0:
 				r.landed = true
@@ -254,7 +444,7 @@ func _w1run(walls: bool) -> Dictionary:
 			r.how = "the lunge arrived %.0f from the rival" % DirBands.dist(A, D)
 		S.out.fx.clear()
 		S.out.feed.clear()
-		if bool(r.landed):
+		if (r.after as Array).size() > 32 or (bool(r.landed) and int(r.real) >= 0):
 			break
 	SimCore.dispose(S)
 	return r
@@ -441,6 +631,8 @@ func _w5run(S: SimState, ticks: int) -> Dictionary:
 			continue
 		_ground(S, f, (float(w[1]) - 150.0 - 40.0 * float(k)) if k % 2 == 0 else (float(w[2]) + 150.0 + 40.0 * float(k)))
 	var still: Dictionary = {}
+	var past: Dictionary = {}   # slot -> the last 14 ticks, a line each: printed when one is first found inside (print only)
+	var told: int = 0
 	var seen: Dictionary = {}
 	for t in range(ticks):
 		var ins: Array = []
@@ -461,6 +653,13 @@ func _w5run(S: SimState, ticks: int) -> Dictionary:
 		if S.hordeOn and S.horde.over != 0:
 			break
 		for k in range(S.fighters.size()):
+			var g = S.fighters[k]
+			if S.hordeOn and g.out:
+				continue
+			var line: Array = past.get(k, [])
+			line.append("%d %s%s wallIn %d, in %d, %.2f and %.2f bh, stun %d, tier %d%s" % [S.tick, String(g.state), " rush" if g.rush != null else "", g.wallIn, _inIdx(S, g), SimWrap.sdx(float(w[1]), g.x) / DirInterrupt.BH, (g.y - WorldTerrain.groundY(S, g.x, 0.0)) / DirInterrupt.BH, g.stunTicks, g.tier, " dash" if S.dashThroughOn and SimFighter.dashThrough(S, g) else ""])
+			past[k] = line.slice(-14)
+		for k in range(S.fighters.size()):
 			var f = S.fighters[k]
 			if (S.hordeOn and f.out) or f.state == "launched" or f.state == "down" or f.rush != null:
 				still.erase(k)
@@ -468,8 +667,16 @@ func _w5run(S: SimState, ticks: int) -> Dictionary:
 			if S.hordeOn and f.hd != null and f.hd.kind != 0 and S.swing != null and S.swing.active:
 				continue
 			if DirWalls.inside(S, f.x, f.y, f.z) != null:
-				r.inside = int(r.inside) + 1
-				if String(r.first) == "":
+				if f.wallIn != 0:
+					r["marked"] = int(r.get("marked", 0)) + 1   # knocked, thrown or dashed in: it walks or flies out with no jump (the EP's rule of 25 December), and is walked out after wayOut.afterTicks; no fault of the walls'
+				else:
+					r.inside = int(r.inside) + 1
+				if told < 8:
+					told += 1
+					print("  W5 inside: slot %d, the ticks up to it (state, wallIn: 0 none, -1 knocked, thrown or a passing dash, above 0 the ticks inside since; the building it's in; bh past the stage building's near face, and over the ground):" % k)
+					for q in (past[k] if told == 1 else past[k].slice(-1)):
+						print("    " + String(q))
+				if f.wallIn == 0 and String(r.first) == "":
 					r.first = "(first: slot %d at tick %d, %s)" % [k, S.tick, String(f.state)]
 			var steered: bool = f.ai != null or (S.hordeOn and f.hd != null and f.hd.kind != 0)
 			var dir: float = signf(f.input.mx) if f.input != null else 0.0
@@ -485,6 +692,7 @@ func _w5run(S: SimState, ticks: int) -> Dictionary:
 					r.stuck = int(r.stuck) + 1
 			else:
 				still.erase(k)
+	print("  W5 marked: %d body-ticks inside a building, knocked, thrown or dashed in (left to walk out by rule, not counted); %d with no mark (counted)" % [int(r.get("marked", 0)), int(r.inside)])
 	return r
 
 
@@ -589,6 +797,7 @@ func _w8run(walls: bool) -> Dictionary:
 	var S: SimState = _duel(5, walls)
 	var r := {"found": false, "shoved": false, "inside": 0, "reach": INF, "slammed": false, "why": "none"}
 	var list: Array = _across(S, 120.0, 900.0, 900.0)
+	list = [_pick(S, list, [[-90.0, 0.0], [-210.0, 0.0]])].filter(func(q): return not q.is_empty())   # its two spots clear of every other building
 	if list.is_empty():
 		SimCore.dispose(S)
 		return r
@@ -717,6 +926,10 @@ func _w10() -> void:
 	print("-- W10: a send stops a skin short of the first face: straight, bowed, and a spike onto a roof")
 	var S: SimState = _duel(5, true, false, 0)
 	var list: Array = _across(S, 150.0, 900.0, 900.0)
+	list = list.filter(func(q):   # met at a third of its roof's height (a building on a bank stands over a line that low), with open air before it
+		var g: float = WorldTerrain.groundY(S, float(q[1]), 0.0)
+		var y: float = g + (float(q[3]) - g) / 3.0
+		return DirWalls.inside(S, float(q[1]) - 200.0, y, 0.0) == null and DirWalls.inside(S, float(q[1]) - 100.0, y, 0.0) == null and _in(S, S.buildings[int(q[0])], SimWrap.wrap(float(q[1]) + SimWrap.sdx(float(q[1]), float(q[2])) * 0.5), y))
 	if list.is_empty():
 		ok(false, "W10: no building across the line")
 		SimCore.dispose(S)
@@ -1318,7 +1531,7 @@ func _w17() -> void:
 	var x0: float = at[2]
 	var y0: float = at[3]
 	var P = S.fighters[0]
-	print("W17 where: planet %d, %.1f bh over the ground, the wall on side %.0f, the nearest house's roof %.1f bh down" % [int(at[4]), (y0 - WorldTerrain.groundY(S, x0, 0.0)) / DirBands.BH, side, (y0 - DirHorde._roofTop(S, P)) / DirBands.BH])
+	print("W17 where: planet %d, touch-down %d, %.1f bh over the ground, the wall on side %.0f, the nearest house's roof %.1f bh down" % [int(at[4]), int(at[5]), (y0 - WorldTerrain.groundY(S, x0, 0.0)) / DirBands.BH, side, (y0 - DirHorde._roofTop(S, P)) / DirBands.BH])
 	_w17places(S, P, side)
 	var play: Dictionary = SimHorde.data().play
 	var wasOn: bool = play.get("standClear", false) == true
@@ -1334,7 +1547,7 @@ func _w17() -> void:
 	var snap = NetSnapshot.take(S)
 	_w17coast(S, side, x0, y0)
 	NetSnapshot.restore(S, snap)
-	_w17over(int(at[4]), x0, y0)
+	_w17over(int(at[4]), x0, y0, int(at[5]))
 	_w17bank()
 	_w17found()
 	_w17floor()
@@ -1597,8 +1810,8 @@ func _w17coast(S: SimState, side: float, x0: float, y0: float) -> void:
 ## A blow at a body behind a tall house, its own place open: the run goes up the face, a body height a tick at most (DirWalls._over), so for a while it gets no nearer. It still goes over, down
 ## the other side, and arrives. Three times from one saved moment: as it is; with the climb as it was (DirHorde.climbedTo), and with the way down as it was (DirHorde.ownHeight): neither of those lands.
 ## The house has to stand until the blow lands, or nothing is shown: one that comes down is named, with what brought it down, and the next house is taken.
-func _w17over(planet: int, x0: float, y0: float) -> void:
-	var S: SimState = _pack(planet)   # a match of its own: a body still flying from an earlier part's blow took the house with it in Orb's state
+func _w17over(planet: int, x0: float, y0: float, touch: int = 0) -> void:
+	var S: SimState = _pack(planet, touch)   # a match of its own: a body still flying from an earlier part's blow took the house with it in Orb's state
 	_w17body(S, x0, y0)
 	print("W17 over a tall house: %d ticks until nobody was in the air" % _w17still(S, x0, y0))
 	_w17overIn(S, x0, y0)
@@ -2099,9 +2312,11 @@ func _awayFrom(S: SimState, P, p: Array) -> float:
 ## for none.
 func _wallSpot() -> Array:
 	var R: float = DirHorde._crowdR()
-	for planet in [7, 4, 5, 9]:
+	for place in range(24):   # each planet's own touch-down first, then the next five
+		var planet: int = [7, 4, 5, 9][place % 4]
+		var touch: int = place / 4
 		var S := SimCore.createSim()
-		SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": planet, "planetGen": 3, "walls": true})
+		SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": planet, "touch": touch, "planetGen": 3, "walls": true})
 		var P = S.fighters[0]
 		for w in _across(S, 10.0 * DirBands.BH, INF, INF):
 			if SimWrap.sdx(float(w[1]), float(w[2])) < R + 2.0:
@@ -2118,7 +2333,7 @@ func _wallSpot() -> Array:
 						continue
 					DirHorde._ts(P, DirHorde.T_RNEAR, (int(c[0]) + 1) * int(side))   # as DirHorde._roofRead marks it
 					if DirHorde._foldSide(S, P, SimHorde.seats) == side and not is_nan(DirHorde._leanRoof(S, P)):
-						return [S, side, x, y, planet]
+						return [S, side, x, y, planet, touch]
 		SimCore.dispose(S)
 	return []
 
@@ -2205,7 +2420,7 @@ func _w18() -> void:
 		var got2: Dictionary = {}
 		for on in [false, true]:
 			play["clearCircle"] = on
-			var M: SimState = _pack(int(at[4]))
+			var M: SimState = _pack(int(at[4]), int(at[5]))
 			got2[on] = _w18still(M, float(at[2]), float(at[3]))
 			SimCore.dispose(M)
 		_w18said("against a tall house in a town", got2, false)   # (the mend of W17 already keeps them off there)
@@ -2214,9 +2429,9 @@ func _w18() -> void:
 	WorldBrunt.setRoof(wasRoof)
 
 
-func _pack(planet: int) -> SimState:
+func _pack(planet: int, touch: int = 0) -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "juggle": true, "planet": planet, "planetGen": 3, "walls": true})
+	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "juggle": true, "planet": planet, "touch": touch, "planetGen": 3, "walls": true})
 	return S
 
 

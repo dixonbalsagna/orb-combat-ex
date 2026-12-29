@@ -336,6 +336,8 @@ func _ready() -> void:
 	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
+	RenderTileField.wet_step = RenderTileField.WET_STEP_FINE if RenderTileField.copies_wet and RenderTileField.wet_deep else RenderTileField.WET_STEP
 	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
 	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
 	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
@@ -1245,6 +1247,8 @@ func render_view(a: float) -> void:
 					var sq: float = clampf(float(split_frame.sep), 0.0, 1.0)
 					panes[i].sky_lead = panes[0]
 					panes[i].sky_own = sq * sq * sq * (sq * (sq * 6.0 - 15.0) + 10.0)   # smootherstep, the panes' own blend (SplitFrame.sep)
+				if "slide_at" in panes[i]:   # Camera's: how far the slide camera has this pane's camera over, for the calm of a fast view to leave out
+					panes[i].slide_at = split_frame.slide_at(i) if split_frame.has_method("slide_at") else Vector3.ZERO
 				panes[i].render(host, a, split_frame.cam_x[i], Vector3(0.0, split_frame.cam_y[i], split_frame.cam_z[i]), j, split_frame.pitch_of(i) if fp != null else pitch, _roll(a))
 				if float(split_frame.cam_z[i]) > zmax:
 					zmax = float(split_frame.cam_z[i])

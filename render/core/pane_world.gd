@@ -116,6 +116,8 @@ var _earth_own: bool = false                # a throw began it, and he hasn't sl
 var _earth_thrown: float = 0.0              # how much of a throw there was at the last frame
 var _earth_mid: float = 0.2                 # that throw's tone
 var own: int = -1                          # in a split, the fighter this pane goes with (main.gd); -1: one view
+var slide_at := Vector3.ZERO              # how far the slide camera has moved this pane's camera from where it would stand without it, in the picture being drawn: x along the planet, y up, z out toward the viewer, in units (Camera sets it before render; zero: off or at rest). The fast-view calm leaves it out
+var _town_at := Vector3.ZERO              # ... in the last picture _town_run read
 var town_run := Vector2.ZERO               # 0 to 1, this frame: this pane's view moves fast past a town, behind the line and in front of it (_town_run)
 var _town_t: float = NAN                    # the match's time at the last frame seen, the places it noted and where they were in the picture
 var _town_pts: Array = []
@@ -545,12 +547,15 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 	var t: float = (float(host.ticks) + a) * SimConst.DT
 	var dt: float = t - _town_t
 	var lead: PaneWorld = sky_lead if sky_lead != self else null
+	var by: Vector3 = slide_at - _town_at if not is_nan(_town_t) else Vector3.ZERO   # the slide camera's own move since the last picture: a place moved by as much stands where the view without it would have it
+	var x_own: float = cam_x if slide_at.x == 0.0 else SimWrap.wrap(cam_x - slide_at.x)
+	_town_at = slide_at
 	var gone: int = host.ticks - int(_town_x[0])
 	if gone < 0 or gone > 6:
-		_town_x = [host.ticks, cam_x, 0.0, 0.0]
+		_town_x = [host.ticks, x_own, 0.0, 0.0]
 	elif gone > 0:
-		var far: float = absf(SimWrap.sdx(_town_x[1], cam_x)) / float(gone)
-		_town_x = [host.ticks, cam_x, far, maxf(far - float(_town_x[2]), 0.0)]
+		var far: float = absf(SimWrap.sdx(_town_x[1], x_own)) / float(gone)
+		_town_x = [host.ticks, x_own, far, maxf(far - float(_town_x[2]), 0.0)]
 	if is_nan(_town_t) or dt < 0.0 or dt > 0.1:
 		town_run = Vector2.ZERO   # a new match, a seek, or a pane that comes on
 		_town_rest = Vector2.ZERO
@@ -568,9 +573,9 @@ func _town_run(host: SimHost, a: float, cam_x: float) -> Vector2:
 		var px := Vector2.ZERO
 		for i in range(_town_pts.size()):
 			var p: Vector3 = _town_pts[i]
-			px[i >> 1] = maxf(px[i >> 1], _pic(Vector3(SimWrap.sdx(cam_x, p.x), p.y, p.z)).distance_to(_town_pic[i]) / maxf(dt / SimConst.DT, 0.25))
+			px[i >> 1] = maxf(px[i >> 1], _pic(Vector3(SimWrap.sdx(cam_x, p.x) + by.x, p.y + by.y, p.z + by.z)).distance_to(_town_pic[i]) / maxf(dt / SimConst.DT, 0.25))
 		if px.x < RenderLook.CALM_FAST_CUT:
-			var way: float = SimWrap.sdx(_town_pts[0].x, cam_x)
+			var way: float = SimWrap.sdx(_town_pts[0].x, cam_x) - by.x
 			var f = host.S.fighters[own] if calm_ahead and own >= 0 else null
 			if f != null and f.state != "launched" and apart < 1.0:
 				f = host.S.fighters[1 - own]   # as the split opens the other half's view leaves too

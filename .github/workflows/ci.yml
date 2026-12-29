@@ -1941,11 +1941,11 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
-      - name: "... negative control (every skirt as short as it was: must fail)"
+      - name: "... negative control (no skirt hangs from any tile: must fail)"
         if: ${{ !cancelled() }}
         run: |
           out="${RUNNER_TEMP}/gap-shallow.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --shallow --only=10 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --no-skirts --only=10 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
