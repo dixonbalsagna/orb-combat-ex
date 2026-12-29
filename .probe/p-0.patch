@@ -1,0 +1,106 @@
+diff --git a/sim/core/replay.gd b/sim/core/replay.gd
+index dbdce46..902212d 100644
+--- a/sim/core/replay.gd
++++ b/sim/core/replay.gd
+@@ -248,6 +248,7 @@ static func dataHash(setup: Dictionary = {}) -> String:
+ 	h.text(WorldContact.dataHash())   # World's ground contact: data/biomes/contact.json
+ 	h.text(WorldSettle.dataHash())    # World's settlements and lanes: data/biomes/settlements.json, lanes.json
+ 	h.text(WorldBlast.dataHash())     # World's shot blast: data/biomes/blast.json
++	h.text(WorldCollateral.dataHash())   # World's bystanders and collateral: data/biomes/collateral.json, in every match
+ 	h.text(WorldStructures.stagesHash())   # World's building stages: data/biomes/stages.json
+ 	h.text("biomes.craters")   # World's craters: data/biomes/craters.json, whole, its module on or off: the globe block, the meteor's crater, the impact tiers and the struggle's meeting are read either way (WorldContact folds it again while the module is on)
+ 	FighterData._canon(h, WorldCraters.parsed())
+diff --git a/sim/core/tools/parity.gd b/sim/core/tools/parity.gd
+index 6f2b99a..ed152ae 100644
+--- a/sim/core/tools/parity.gd
++++ b/sim/core/tools/parity.gd
+@@ -120,6 +120,7 @@ func _init() -> void:
+ 	check("a replay of the default world names its planet", _replayWorld())
+ 	check("World's landmarks are in the header of a match that reads them, and of no other", _replayLandmarks())
+ 	check("World's crater file is in every header, its module on or off", _replayCraters())
++	check("World's collateral file is in every header, and the warning switch moves it", _replayCollateral())
+ 	var tm: int = Time.get_ticks_usec()
+ 	check("matches", _matches(g))
+ 	check("human-input replays", _replays(g))
+@@ -133,6 +134,35 @@ func _init() -> void:
+ 	quit(1 if failures else 0)
+ 
+ 
++## data/biomes/collateral.json (the bystanders, how far people run from a fight) plays in every match, so two builds that differ in it must
++## not agree to play: a changed value moves every header, a note (a "_" key) doesn't, and the trial's switch (setWarn) moves it too.
++func _replayCollateral() -> String:
++	var bys: Dictionary = WorldCollateral.parsed().get("bystanders", {})
++	if not bys.has("warnBh"):
++		return "collateral.json has no bystanders.warnBh to change"
++	for s in [["an arena match", {"world": "arena"}], ["a planet's match", {"planet": 7}]]:   # planet-gen: header rules only; no ground is read
++		var h0: String = SimReplay.dataHash(s[1])
++		var was = bys["warnBh"]
++		bys["warnBh"] = float(was) + 1.0
++		var moved: bool = SimReplay.dataHash(s[1]) != h0
++		bys["warnBh"] = was
++		if not moved:
++			return "%s: a changed collateral.json bystanders.warnBh leaves the header as it was" % s[0]
++		bys["_parity"] = "a note"
++		var noted: bool = SimReplay.dataHash(s[1]) != h0
++		bys.erase("_parity")
++		if noted:
++			return "%s: a note added to collateral.json moves the header" % s[0]
++		WorldCollateral.setWarn(true, float(was) + 8.0)
++		var switched: bool = SimReplay.dataHash(s[1]) != h0
++		WorldCollateral.setWarn(false, 0.0)
++		if not switched:
++			return "%s: setWarn leaves the header as it was" % s[0]
++		if SimReplay.dataHash(s[1]) != h0:
++			return "%s: the header didn't come back" % s[0]
++	return ""
++
++
+ ## World's data/biomes/craters.json is read whether or not its module is on (the globe block's ground, the meteor's crater, the impact tiers, the struggle's
+ ## meeting), so every header folds it whole: a changed value moves the header of an arena match and of a planet's, a note (a "_" key) doesn't, and a replay
+ ## written before the change is refused as other data. The loaded data is changed and put back.
+diff --git a/sim/world/collateral.gd b/sim/world/collateral.gd
+index d0d04a8..fe07c08 100644
+--- a/sim/world/collateral.gd
++++ b/sim/world/collateral.gd
+@@ -20,7 +20,7 @@ static var CEILING: Array = []
+ static var EVENT_ALLOW: Dictionary = {}
+ static var METER_NORM: String = "pop0"
+ static var loadErrors: Array = []
+-static var dataHash: String = ""
++static var _parsed: Dictionary = {}   # the file, for dataHash (and setWarn)
+ 
+ 
+ static func _static_init() -> void:
+@@ -57,7 +57,7 @@ static func _static_init() -> void:
+ 		UP_WITHIN_S = float(bys.upWithinSec)
+ 		WARN_R = float(bys.get("warnBh", 0.0)) * BODY_H
+ 		_warnData = WARN_R
+-	dataHash = str(text.hash())
++	_parsed = j
+ 
+ 
+ ## What an allowance reads at a tier: the table's entry, or its last when the table is shorter than the tier.
+@@ -512,8 +512,23 @@ static func _trauma(S: SimState) -> void:
+ ## Bystanders run before the fight reaches them (Orb: people are never hurt, they scatter; the EP, 2026-12-25). A fighter within WARN_R of a lived-in building, and no higher over its ground, empties it at once;
+ ## one travelling fast looks as far ahead as they will get. They run from them and are gone indoors elsewhere: no shelter is chosen (it could be filled and emptied again as the fight moves on). No heavy event, no
+ ## meter, no count of anyone hurt, no draw from S.rng.
++## The file for a replay's and a hello's data hash (SimReplay.dataHash): the parsed values, so a "_" note or a line ending moves nothing.
++static func dataHash() -> String:
++	var h := SimHash.Hasher.new()
++	h.text("biomes.collateral")
++	FighterData._canon(h, _parsed)
++	return h.hex()
++
++
++static func parsed() -> Dictionary:
++	return _parsed
++
++
+ static func setWarn(on: bool, bh: float) -> void:   # the netcode's trial setup: the warning distance on in this process, or back to the data's
+ 	WARN_R = bh * BODY_H if on else _warnData
++	var bys = _parsed.get("bystanders")
++	if bys is Dictionary and bys.has("warnBh"):   # the hash follows the switch, as with a build whose file says so
++		bys["warnBh"] = bh if on else _warnData / BODY_H
+ 
+ 
+ static func warn(S: SimState) -> void:
