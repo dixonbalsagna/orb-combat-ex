@@ -1,0 +1,74 @@
+diff --git a/sim/director/tools/finish_count.gd b/sim/director/tools/finish_count.gd
+index 324381e..6d99b9b 100644
+--- a/sim/director/tools/finish_count.gd
++++ b/sim/director/tools/finish_count.gd
+@@ -30,6 +30,34 @@ var _head: String = ""   # printed under the SETUP line, at the first match's st
+ 
+ 
+ ## What the running match has, read from it and from the data, never from the words asked.
++var _stuck: bool = false   # --stuck: where a run stops beating enemies for a minute, say where everyone is and end it
++var _last: int = 0
++var _just: int = 0
++var _felled: float = -1.0
++
++
++func _dump(S: SimState, ins: Array, t: int, T: Dictionary) -> void:
++	print("STUCK| tick %d of this match, no enemy beaten since %d; beaten %d, hits %d, waves cleared %d" % [t, _last, int(T.felled), int(T.hits), T.waves.size()])
++	for s in range(2):
++		var said: PackedStringArray = []
++		for q in ins[s].get_property_list():
++			var v = ins[s].get(q.name)
++			if (int(q.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE) != 0 and v:
++				said.append("%s=%s" % [q.name, str(v)])
++		print("STUCK| pad %d presses: %s" % [s, ", ".join(said)])
++	var gone: int = 0
++	for k in range(S.fighters.size()):
++		var f = S.fighters[k]
++		if f.out:
++			gone += 1
++			continue
++		var g: float = WorldTerrain.groundY(S, f.x, f.z)
++		var w: float = WorldWater.surfaceAt(S, f.x)
++		var dx: float = SimWrap.sdx(S.fighters[0].x, f.x)
++		print("STUCK| body %d %s: from P1 %.0f across, %.0f up; x %.0f y %.0f ground %.0f water %s v %.0f %.0f; state %s phase %s at %s t %s ready %s; rush %s; in a house %s" % [k, "seat" if f.hd == null or f.hd.kind == 0 else "enemy kind %d" % f.hd.kind, dx, f.y - S.fighters[0].y, f.x, f.y, g, "none" if w == WorldWater.DRY else "%.0f" % w, f.vx, f.vy, str(f.state), str(f.hd.phase) if f.hd != null else "-", str(f.hd.at) if f.hd != null else "-", str(f.hd.t) if f.hd != null else "-", str(f.hd.ready) if f.hd != null else "-", "yes" if f.rush != null else "no", "yes" if DirWalls.inside(S, f.x, f.y, f.z) != null else "no"])
++	print("STUCK| %d bodies out; sim tick %d" % [gone, S.tick])
++
++
+ func _setup(S: SimState) -> String:
+ 	var harder: Array = SimHorde.data().pack.twoPlayers.damageByWaves
+ 	var planet: String = str(S.planetRing.seed) if S.planetRing is Dictionary and S.planetRing.has("seed") else "not on the state"
+@@ -61,6 +89,10 @@ func _init() -> void:
+ 			which = [1] if a.substr(7) == "on" else [0]
+ 		elif a == "--alone":
+ 			_alone = true
++		elif a.begins_with("--just="):
++			_just = int(a.substr(7))
++		elif a == "--stuck":
++			_stuck = true
+ 		elif a == "--circle":
+ 			_circle = true
+ 		elif a.begins_with("--planets="):
+@@ -172,6 +204,8 @@ func _runs(seeds: Array, runs: Array) -> int:
+ 		for w in range(_run):
+ 			by.append([])
+ 		for sd in seeds:
++			if _just != 0 and int(sd) != _just:
++				continue   # (the whole list still named, so this seed keeps its own start)
+ 			var T: Dictionary = _tally()
+ 			T["by"] = [0.0, 0.0]
+ 			_match(int(sd), 60000, T, _extra(seeds.find(sd)))
+@@ -291,6 +325,14 @@ func _match(sd: int, ticks: int, T: Dictionary, extra: Dictionary = {}) -> void:
+ 			P.ki = maxf(P.ki, 60.0)
+ 		var plan: Array = [DirHorde._tg(S.fighters[0], DirFinish.F_B), DirHorde._tg(S.fighters[1], DirFinish.F_B)]
+ 		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		if _stuck:
++			if t == 0 or float(T.felled) != _felled:
++				_felled = float(T.felled)
++				_last = t
++			elif t - _last == 3600 or t - _last == 3900:
++				_dump(S, ins, t, T)
++				if t - _last == 3900:
++					break
+ 		if T.has("roof"):
+ 			_readCircle(S, T)
+ 		for s in range(2):
