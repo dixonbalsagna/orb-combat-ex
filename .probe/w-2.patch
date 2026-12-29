@@ -1,0 +1,27 @@
+World, 29 December (EP): prints only, for wall_hold (which slams are far) and trench (why no send skips). NOT PARSED, NOT RUN. After 2-wall-hold-stage and 5-trench.
+
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index b16bb8b..d8e1e2c 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -291,6 +291,7 @@ func _skip() -> void:
+ 				var S: SimState = SimCore.createSim()
+ 				SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": pl, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+ 				var r: Dictionary = _send(S, s[0], s[1], t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
++				print("      send pl%d x%.0f way %+.0f tier %.0f: wet first %s, slid %.1f bh" % [pl, s[0], s[1], t, str(r.wetFirst), r.len])
+ 				if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+ 					var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
+ 					for i in r.path.size():
+diff --git a/sim/world/tools/wall_hold_check.gd b/sim/world/tools/wall_hold_check.gd
+index 4ac583b..6567d19 100644
+--- a/sim/world/tools/wall_hold_check.gd
++++ b/sim/world/tools/wall_hold_check.gd
+@@ -357,6 +357,8 @@ func _run(model: bool) -> void:
+ 				offFar += 1
+ 			if b[1] > 150.0:
+ 				onFar += 1
++			if a[1] > 150.0 or b[1] > 150.0:
++				print("      far: seed %d tier %.0f, off the face %.0f set off, %.0f set on, depth home in %s / %s ticks" % [sd, tier, a[1], b[1], str(a[2]), str(b[2])])
+ 	_setv(false)
+ 	# control, printed and not judged: the same slams as main staged them (the old planet, its first tower): shows whether a red is the stage or the game
+ 	var back: int = _on
