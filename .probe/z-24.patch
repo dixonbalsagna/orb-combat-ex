@@ -1,0 +1,30 @@
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 4243a0d..32cfb3c 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -36,6 +36,7 @@ const CASES: Array = [
+ ]
+ 
+ ## The fields a new match keeps on purpose: SETTINGS (main.gd, SplitView and the options set them; nothing in split_rig.gd does) and COUNTS (for the checks, never read by the picture).
++## launch_hold, slam_off and launch_hold_eager are settings too, though step() writes them: from the flash options (flash_bundle), whenever those are set, so a match hands nothing on in them.
+ ## Every other field must be as a new camera's after reset(). A new field is either cleared there or named here.
+ const SETTINGS: Array = [
+ 	"net_launch_ease", "net_seat", "solo_split", "reduced_motion", "pitch_deg", "keep_opponent_in_view", "test_human_slot", "launch_follow", "zoom_pref", "pane_request_fn",
+@@ -50,7 +51,7 @@ const SETTINGS: Array = [
+ 	"sld_lets", "sld_foes", "sld_open", "sld_open_all", "sld_low", "sld_leads", "sld_soon", "sld_snap", "sld_drawn", "sld_paced", "launch_room", "launch_room_ticks",
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+-	"door_ease", "clean_zoom"
++	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager"
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+@@ -350,7 +351,7 @@ func _other(v):
+ 		TYPE_BOOL:
+ 			return not v
+ 		TYPE_INT:
+-			return v + 3
++			return 1 if v == 0 else 0   # (0 or 1: many are a half's or a player's number, and an index out of its array would stop the tick instead of showing in it)
+ 		TYPE_FLOAT:
+ 			return v + 7.25 if is_finite(v) and absf(v) < 1.0e6 else 7.25
+ 		TYPE_STRING:

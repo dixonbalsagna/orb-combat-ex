@@ -1,0 +1,76 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index c1cc68e..c80c408 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -85,6 +85,11 @@ var _fight_most: Array = [0.0, 0.0]   # how far the picture went over (body heig
+ 
+ var main: Node
+ var hide: Array = []
++## --after=<seed>: before the scene's match, a duel of two computers with that seed is played and left while the picture is close in, as with the pause card's New match: what of the camera is carried on? Not
++## in the pictures. --cleanzoom: a match opens at its own size (Camera's second-match/3-zoom). Both print an AFTER line.
++var after_seed: int = -1
++var clean_zoom: bool = false
++const AFTER_CLOSE: float = 1.4   # the duel is left at the first size from here on, after five seconds
+ var entrance: bool = false          # --entrance: a named scene opens as a player's match does (the brawls otherwise start with no entrance and no start of the game's own)
+ var motion_reduced: bool = false   # --motion=reduced: the player's Reduced motion option on. Off otherwise, as the game ships: a run's mode (--modes) is Reduce flashing alone (Legal RL-541)
+ var planet_size: String = ""       # --planet-size=big: the planet's size (World's sizes.json), as a player picks it on the setup page. The planet itself is the seed's, as it was. "" the game's own
+@@ -197,6 +202,10 @@ func _initialize() -> void:
+ 			cap_modes = [a.substr(8) == "reduced"] if a.substr(8) in ["normal", "reduced"] else [false, true]
+ 		elif a.begins_with("--slots="):
+ 			slots_override = Array(a.substr(8).split(","))
++		elif a == "--cleanzoom":
++			clean_zoom = true
++		elif a.begins_with("--after="):
++			after_seed = int(a.substr(8))
+ 		elif a == "--entrance":
+ 			entrance = true
+ 		elif a.begins_with("--motion="):
+@@ -321,6 +330,30 @@ static func _abs(p: String) -> String:
+ 	return p if p.is_absolute_path() else ProjectSettings.globalize_path("res://").path_join(p)
+ 
+ 
++func _after() -> bool:
++	var r: SplitRig = main.split_rig
++	r.set("clean_zoom", clean_zoom)
++	if r.get("clean_zoom") != clean_zoom:
++		push_error("--after: this tree has no clean_zoom (second-match/3-zoom.patch)")
++		return false
++	main.start_match(after_seed, {"p1": true, "p2": true}, {"horde": false, "intro": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "big"})
++	main.host.film_in = [null, null]
++	for g in range(20000):
++		var was: int = main.host.ticks
++		if main.ui_hud._pm_open:
++			main.ui_hud._pm_close("resume")   # (as in _play)
++		main.frame(DT)
++		if main.host.ticks == was and capture_dir != "":
++			await process_frame
++		if was >= 3600:
++			break
++		if was > 300 and r._ozs[0] >= AFTER_CLOSE:
++			print("AFTER: the duel (seed %d) was left at tick %d with the picture at a size of %.4f" % [after_seed, main.host.ticks, r._ozs[0]])
++			return true
++	push_error("--after: that duel never came close in 3,600 ticks")
++	return false
++
++
+ static func _top(ev: Dictionary) -> String:
+ 	var keys: Array = ["damage", "beam_outcome", "transform", "building_fall", "tier_up", "shot_hit", "shot_clash"]
+ 	var parts: Array = []
+@@ -374,6 +407,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 		setup["planetSize"] = planet_size
+ 	if no_hints:
+ 		main.ui_hud.opts["control_hints"] = "off"
++	if after_seed >= 0 and not await _after():
++		failed = true
+ 	main.start_match(seed, ai_set, setup)
+ 	if planet_size != "":   # say what is played, and end red when it isn't what was asked: a film of the wrong planet looks like the right one
+ 		var plays: String = WorldPlanetSize.nameOf(main.host.setup_used)
+@@ -384,6 +419,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	var host: SimHost = main.host
+ 	# the clip's mode is UI's Reduce flashing as well: main.frame copies the option into the register and the look (the calm ground), and the option defaults to ON, so without this a "normal" clip was the calm look too
+ 	main.ui_hud.opts["reduce_flashing"] = reduced
++	if after_seed >= 0:
++		print("AFTER %s: seed %d, planet %d, begins with the picture's size eased from %.4f (0: from nothing); opens at its own size: %s" % [sc, seed, int(host.setup_used.get("planet", -1)), main.split_rig._ozs[0], str(main.split_rig.get("clean_zoom"))])
+ 	print("  %s: the hints are %s" % [sc, str(main.ui_hud.opts["control_hints"])])
+ 	_release_all()
+ 	_claim_pads(ai)

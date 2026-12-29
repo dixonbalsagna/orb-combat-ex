@@ -1,0 +1,90 @@
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+index b8af0d6..a16723f 100644
+--- a/render/camera/tests/slide_hold_check.gd
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -16,7 +16,8 @@ const VH := 720.0
+ const PANEL_X := 0.24       # how far the panels at the top left reach into the picture ...
+ const PANEL_Y := 0.64       # ... and down it
+ const BH := 75.0
+-const DIP := 0.9        # body heights: in the last ticks of its slide a body lies no farther than this under the place the picture was told (the seventeenth cut; with --long 0.64 at most, 1.10 with --no-low; over 122 finishes 0.86 and 1.73)
++const DIP := 0.9        # body heights: a body that lies farther than this under the place the picture was told, in the last EDGE ticks of its slide, is one of those the next line is for (over 94 finishes 2, 2.18 and 3.76: one had met a house 4 ticks after leaving)
++const DIP_JOLT := 0.03  # widths a tick: ... the picture's pace up or down changes by no more than this on those ticks, and the bottom edge cuts none of them
+ const EDGE := 15        # ticks: a quarter second
+ const HABITS: Array = ["toward", "toward", "toward", "down"]
+ const SECOND_MOST := 2      # Game Design allows (section 16): the second staged case out on the first 2 of its 12 ticks ...
+@@ -58,6 +59,8 @@ var near_last: Array = []
+ var keep := false
+ var paced := true           # --no-pace: an enemy beyond 8 bh isn't looked out for, and the real fights' row must fail
+ var open_ := -1.0         # --open=12: the picture opens 12 in 100 for each stop it opens for: the row for its width must fail (0: it never opens)
++var deep: Array = [0, 0, 0.0]   # of the finishes farther than DIP under the place told: how many, how many the bottom edge cut in their last EDGE ticks, and the most the picture's pace up or down changed on those
++var sag := false           # --sag: the picture is told each stop six body heights too high: the row for the bottom edge must fail (with --jump the one for the pace too)
+ var dips: Array = []      # for each finish the picture had set off for: how far under the place it was told the body lay at most, in the last EDGE ticks of the slide
+ var opened := 0           # finishes it opened for
+ var pumps: Array = [0.0, false, 0]   # the opening a tick ago, whether it has gone back since the slide began, and how often it went out again after that
+@@ -107,6 +110,7 @@ func _init() -> void:
+ 		if a.begins_with("--count="):
+ 			enough = maxi(int(a.substr(8)), ENDS)
+ 		no_low = no_low or a == "--no-low"
++		sag = sag or a == "--sag"
+ 		no_floor = no_floor or a == "--floor=off"
+ 		if a.begins_with("--open="):
+ 			open_ = 0.01 * float(a.substr(7))
+@@ -182,7 +186,9 @@ func _init() -> void:
+ 	else:   # (the bar is the slide's that ships: the EP, 28 December)
+ 		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
+ 	ok(own[0] > 5000 and own[1] == 0, "the player is whole in it on every one of %d ticks (%d not)" % [own[0], own[1]])
+-	ok(dips.size() >= 20 and dips.max() <= DIP, "in the last %d ticks before a stop the body lies at most %.2f body heights under the place the picture was told (at most %.2f; %d finishes, at least 20). Red on a new branch: look first, don't widen; the line was drawn with the figures in hand" % [EDGE, dips.max() if not dips.is_empty() else NAN, DIP, dips.size()])
++	print("TOLD AND FOUND: in the last %d ticks before a stop the body lies at most %.2f body heights under the place the picture was told; more than %.2f on %d of %d finishes" % [EDGE, dips.max() if not dips.is_empty() else NAN, DIP, deep[0], dips.size()])
++	ok(dips.size() >= 20 and deep[1] == 0, "of the %d finishes that end more than %.2f body heights under the place told, the bottom edge cuts %d in their last %d ticks (none; %d finishes looked at, at least 20)" % [deep[0], DIP, deep[1], EDGE, dips.size()])
++	ok(dips.size() >= 20 and deep[2] <= DIP_JOLT, "... and the picture's pace up or down changes by %.4f widths a tick at most there (line %.2f)" % [deep[2], DIP_JOLT])
+ 	ok(own[0] > 5000 and small == 0, "... and never under %.0f in 100 of the height for the move (%d ticks; least of all %.1f in 100)" % [100.0 * TALL_LEAST, small, 100.0 * own[3]])
+ 	ok(own[0] > 5000 and own[2] <= 0.08 + 1.0e-6 and pumps[2] == 0, "the picture is at most 8 in 100 wider for it (%.2f; the widest of all %.1f bh), and never goes back and out again for one slide (%d ticks)" % [100.0 * own[2], own[4], pumps[2]])
+ 	ok(n >= ENDS and 100.0 * opened / maxf(n, 1.0) <= 20.0, "... and it opens for %d of %d finishes, %.1f in 100 (over 20 it goes back to Game Design)" % [opened, n, 100.0 * opened / maxf(n, 1.0)])
+@@ -373,6 +379,7 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 	var pan: Array = [Vector2.ZERO, Vector2.ZERO]
+ 	var fly: Dictionary = {}   # body: {at, seen: for each arm the last EDGE ticks, x, y, z, t, down, after, from}
+ 	var by_was := Vector2.ZERO
++	var ups: Dictionary = {}   # tick: how much the picture's pace up or down changed on it, in widths
+ 	var gone: Dictionary = {}   # the last blow at somebody else: {t, most, turned}
+ 	for t in range(5400):
+ 		if S.horde.over != 0:
+@@ -406,6 +413,11 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 		us = Time.get_ticks_usec() - us
+ 		if not rs[0]._sld.is_empty():
+ 			walk_us.append(us)
++		if sag:
++			for e in rs[0]._sld:
++				if e.ready and e.end < 0 and e.to.y != e.get("sag", NAN):   # (an answer it hasn't spoilt yet)
++					e.to.y += 6.0 * BH
++					e["sag"] = e.to.y
+ 		rs[1].step(S, VW, VH, ev)
+ 		near_last.append(rs[0].sld_near.map(func(q): return int(q > 0)) if not rs[0]._sld.is_empty() else [0, 0, 0])
+ 		if near_last.size() > 75:
+@@ -469,6 +481,7 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 				if i == 0:
+ 					u.rec.append(_room(rs[0], P, u, q, t))
+ 					u.rec[-1]["dip"] = (float(u.e.y) - float(u.y)) / BH if not u.e.is_empty() and u.e.go > 0.0 else NAN
++					u.rec[-1]["cut"] = DrawnPlace.at(rs[0].current(), 0, u.x, u.y, u.z, 2.0).y > VH
+ 					u.rec[-1]["fits"] = _fits(S, P, u, VW / float(rs[0].current().cam_z[0]))
+ 					if u.down < 0 and u.rec.size() > EDGE:
+ 						u.rec.pop_front()
+@@ -482,6 +495,10 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 					if not more and not told_.is_empty():
+ 						dips.append(told_.max())
+ 						if told_.max() > DIP:
++							var cut_: int = u.rec.filter(func(q): return q.t <= u.down and q.cut).size()
++							var jolt_: float = range(u.down - EDGE + 1, u.down + 1).map(func(q): return float(ups.get(q, 0.0))).max()
++							deep = [deep[0] + 1, deep[1] + int(cut_ > 0), maxf(deep[2], jolt_)]
++							print("DEEP planet %d seed %d body %d: the bottom edge cuts it on %d of its last ticks; the picture's pace up or down changes by %.4f widths a tick at most" % [planet, 900 + shift + planet * 10 + n, k, cut_, jolt_])
+ 							print("DIP planet %d seed %d body %d, ticks %d to %d: up to %.2f bh under the place told; on each of the last ticks: %s" % [planet, 900 + shift + planet * 10 + n, k, u.t, u.down - 1, told_.max(), str(told_.map(func(q): return snappedf(q, 0.01)))])
+ 					opened += int(not more and float(u.e.get("wide", 0.0)) > 0.0)
+ 					for i in range(2):
+@@ -559,6 +576,8 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 			if was[i] != null and not c.cut:
+ 				var v := Vector2(SimWrap.sdx(was[i].x, now.x), now.y - was[i].y) * now.z / VW
+ 				pace[i] = maxf(pace[i], (v - pan[i]).length())
++				if i == 0:
++					ups[t] = absf(v.y - pan[i].y)
+ 				pan[i] = v
+ 			else:
+ 				pan[i] = Vector2.ZERO

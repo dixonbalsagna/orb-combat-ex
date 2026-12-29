@@ -1,0 +1,12 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 74a07f8..7662b98 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -835,6 +835,7 @@ func _as_new() -> void:
+ 	if clean_zoom:
+ 		_ozs = PackedFloat64Array([0.0, 0.0])   # (0: the first picture takes its own zoom, nothing to ease from)
+ 		_ozv = PackedFloat64Array([0.0, 0.0])
++		_cl_pc = [Vector2.ZERO, Vector2.ZERO]   # (the second half's is only written when somebody sits there)
+ 	_swing_th0 = 0.0
+ 	_swing_th1 = 0.0
+ 	_swing_dur = CamParams.T_SWING

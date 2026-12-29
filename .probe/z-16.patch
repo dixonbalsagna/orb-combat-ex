@@ -1,0 +1,77 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index db499a3..c1cc68e 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -67,8 +67,10 @@ var _fight_pad: Dictionary = {}
+ ## game draws the houses and as see-through as they are then? A HOUSE line for each; HOUSES counts them. A fight's seed 1471 or 1470 on planet 7 has a stop known from the film of 29 December.
+ const HOUSE_AT: int = 15
+ var houses: bool = false
+-## --slidehouse (with --houses; Rendering's word, docs/rendering/pending/slide-house): houses open for the body the picture is over for as well.
++## --slidehouse (with --houses or in a film; Rendering's word, docs/rendering/pending/slide-house): houses open for the body the picture is over for as well.
+ var slidehouse: bool = false
++var _fight_open: int = 0          # drawn ticks on which a house may open for the body the picture is over for: what shows that --slidehouse ran
++var no_hints: bool = false      # --nohints: no hint list and no line about reporting a problem, for a film somebody is to look at
+ ## With --slidecam=off, a camera beside the game's that has the slide camera on: it says which finishes the picture would have gone to, so that every arm counts the same ones.
+ var _house_cam: SplitRig = null
+ var _house_on: Dictionary = {}    # body: {at, left, down, seen: tick: [share behind a solid house, behind any, in the picture]}
+@@ -131,6 +133,8 @@ func _initialize() -> void:
+ 			out_dir = a.substr(6)
+ 		elif a.begins_with("--only="):
+ 			only = Array(a.substr(7).split(","))
++		elif a == "--nohints":
++			no_hints = true
+ 		elif a == "--slidehouse":
+ 			slidehouse = true
+ 		elif a == "--houses":
+@@ -368,6 +372,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	RenderAnim.reduced_motion = bool(main.ui_hud.opts.get("reduced_motion", false))
+ 	if planet_size != "" and setup != null:
+ 		setup["planetSize"] = planet_size
++	if no_hints:
++		main.ui_hud.opts["control_hints"] = "off"
+ 	main.start_match(seed, ai_set, setup)
+ 	if planet_size != "":   # say what is played, and end red when it isn't what was asked: a film of the wrong planet looks like the right one
+ 		var plays: String = WorldPlanetSize.nameOf(main.host.setup_used)
+@@ -378,6 +384,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	var host: SimHost = main.host
+ 	# the clip's mode is UI's Reduce flashing as well: main.frame copies the option into the register and the look (the calm ground), and the option defaults to ON, so without this a "normal" clip was the calm look too
+ 	main.ui_hud.opts["reduce_flashing"] = reduced
++	print("  %s: the hints are %s" % [sc, str(main.ui_hud.opts["control_hints"])])
+ 	_release_all()
+ 	_claim_pads(ai)
+ 	_hidden.clear()
+@@ -438,8 +445,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			guard_t = host.ticks
+ 			host.film_in = [_fight_press(host.S, host.ticks), null]
+ 			main.split_rig.slide_hold = slidecam
+-			if houses:
+-				RenderSeeThrough.slide = slidehouse
++			RenderSeeThrough.slide = slidehouse   # (said either way, whatever the data says)
+ 		if negative and [100, 110, 120, 130].has(host.ticks):
+ 			host.vfx.flashes.note("explosion", host.S.tick)   # four flashes the register cannot refuse in 30 ticks: the count must fail
+ 		var before: int = host.ticks
+@@ -460,6 +466,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 				if host.S.horde.over != 0:
+ 					break   # (the match is won or lost: no more slides)
+ 			if host.ticks > cap_skip:
++				_fight_open += int(RenderSeeThrough.slide and RenderSeeThrough.own and RenderSeeThrough.followed(main.split_rig, host.S) >= 0)
+ 				_fight_most = [maxf(_fight_most[0], main.split_rig._sld_by.length() / 75.0), maxf(_fight_most[1], 100.0 * (exp(main.split_rig._sld_w) - 1.0))]
+ 			var fb = host.S.fighters[int(fights[sc][2])]
+ 			if _fight_off < 0 and before < _fight_way.size() and (fb.x != _fight_way[before][0] or fb.y != _fight_way[before][1]):
+@@ -495,7 +502,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 		_beside = null
+ 		if houses:
+ 			_house_say(sc)
+-		print("SLIDE %s: slide camera %s; from tick %d to %d the picture went over by %.1f body heights at most and opened by %.1f in 100" % [sc, "on" if main.split_rig.slide_hold else "off", cap_skip, host.ticks - 1, _fight_most[0], _fight_most[1]])
++		print("SLIDE %s: slide camera %s; from tick %d to %d the picture went over by %.1f body heights at most and opened by %.1f in 100; opening houses %s, houses may open for the finished one on %d ticks" % [sc, "on" if main.split_rig.slide_hold else "off", cap_skip, host.ticks - 1, _fight_most[0], _fight_most[1], "on" if RenderSeeThrough.slide else "off", _fight_open])
+ 	if heldcam >= 0:
+ 		_say_held()
+ 	_release_all()
+@@ -535,6 +542,7 @@ func _fight_new() -> void:
+ 	_fight_fly = {}
+ 	_fight_got = []
+ 	_fight_most = [0.0, 0.0]
++	_fight_open = 0
+ 
+ 
+ ## Player one's press for tick t, before the step: the check's own scripted player, with the health and the energy the check gives them.

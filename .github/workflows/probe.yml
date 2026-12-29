@@ -1,0 +1,94 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  z:
+    name: "A New match after a duel, today and at its own size"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/z-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-15.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-16.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-17.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-18.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-19.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-20.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-21.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-22.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-23.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-24.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-25.patch
+          git apply --index --exclude='.github/workflows/*' .probe/z-26.patch
+          node tools/orb-state.mjs .
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --check-only --script res://tools/flash/flash_worst.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --only=pilebrawl --entrance --planet-size=big --seeds=417383 --after=1471 --ticks=60 --nohints --modes=reduced  --out="$RUNNER_TEMP/s" 2>&1 | grep -av BENCHFRAMES | cut -c1-600 | tail -60
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --only=pilebrawl --entrance --planet-size=big --seeds=417383 --after=1471 --ticks=60 --nohints --modes=reduced --cleanzoom --out="$RUNNER_TEMP/s" 2>&1 | grep -av BENCHFRAMES | cut -c1-600 | tail -60
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
