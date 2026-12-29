@@ -1,0 +1,97 @@
+diff --git a/render/tools/house_seen_check.gd b/render/tools/house_seen_check.gd
+index d3099d77944246d67a53f00704bdc33379812259..5cb0c49b4af662d833fbc048813a9f35ff49b7f2 100644
+--- a/render/tools/house_seen_check.gd
++++ b/render/tools/house_seen_check.gd
+@@ -30,6 +30,9 @@ const JUMP: float = 60.0   # a player drawn this much further from where they we
+ const ARMS: float = 0.45 * FighterView.HEIGHT   # a wall between the lens and this far from a player's middle to either side is in their way: the arms they fight with. So is one it passes within OWN_NEAR of, the rule's own margin
+ 
+ var s_tick: int = -1
++var s_ask: Array = [{}, {}]  # the rule's own question (PlanetView.covers with PaneWorld._body_points), within OWN_NEAR and within OWN_KEEP units: pane and building -> [the last tick it said yes, for which player]
++var s_other: Array = [0, 0]  # ... and what stands open in nobody's way if that is what "in the way" means
++var s_stood_in: Dictionary = {}   # pane and building -> the last tick this check had a frame of the standing house, or it saw nothing of it
+ var s_runs := {}             # pane and key -> what stood open in nobody's way: [first tick, last tick, looks, the words at the first]
+ var s_from: int = 0          # when this scene began: what stood open in the last one is closing
+ var s_looks: int = 0
+@@ -128,6 +131,20 @@ func _count(what: String) -> void:
+ 				var e: Array = s_hid_at.get(what, [0, "tick %d, player %d by %s in pane %d" % [tk, i + 1, "building %d" % worst[1] if worst[1] is int else "a falling tier of building %d" % worst[1].x, q]])
+ 				e[0] += 1
+ 				s_hid_at[what] = e
++		for bi in frames:
++			if bi is int:
++				s_stood_in[Vector2i(q, bi)] = tk
++		var ask: Dictionary = {}
++		for bi in frames:
++			ask[HouseSeen.house(bi)] = true
++		for bi in pw.planet._own:
++			ask[bi] = true
++		for i in range(2):
++			var its: Array = pw._body_points(S, i, pw.fighter_views[i].position + Vector3(0.0, 0.5 * FighterView.HEIGHT, 0.0))
++			for bi in ask:
++				for m in range(2):
++					if pw.planet.covers(S, pw._tiles, pw.cam_rig.position, pw.view_cam_x, bi, its, [RenderLook.OWN_NEAR, RenderLook.OWN_KEEP][m]):
++						s_ask[m][Vector2i(q, bi)] = [tk, i]
+ 		if seen.is_empty():
+ 			continue
+ 		if tk % LIST == 0:
+@@ -151,12 +168,14 @@ func _count(what: String) -> void:
+ 				var e: Array = s_open_at.get(what, [0, "tick %d, building %s in pane %d, %s" % [tk, bi, q, "behind both" if behind else "in nobody's way"]])
+ 				e[0] += 1
+ 				s_open_at[what] = e
+-				_told(S, pw, q, bi, tk, what)
++				_told(S, pw, q, bi, tk, what, frames[bi])
++				for m in range(2):
++					s_other[m] += int(not behind and tk - int(s_ask[m].get(Vector2i(q, HouseSeen.house(bi)), [-1000])[0]) > LATE)
+ 
+ 
+ ## Both held where they are: the first at x on the line, the second at x2. go: how fast the first is moving along it, as the match has it (the opening looks ahead of a moving body).
+ ## What stands open in nobody's way, for the print: how long at a stretch, by the hole or as a film, what the house itself has, and whether the rule's own points of a player still ask for it.
+-func _told(S: SimState, pw, q: int, key, tk: int, what: String) -> void:
++func _told(S: SimState, pw, q: int, key, tk: int, what: String, fr: Array) -> void:
+ 	var id: String = "%d/%s" % [q, key]
+ 	if s_runs.has(id) and tk - int(s_runs[id][-1][1]) <= 1:
+ 		s_runs[id][-1][1] = tk
+@@ -175,6 +194,36 @@ func _told(S: SimState, pw, q: int, key, tk: int, what: String) -> void:
+ 		what, "a tier of building" if key is Vector2i else "building", key, its, int(its.a + 0.5) % 256, int(its.a + 0.5) / 256, pl._own.get(bi, []), pl._stub[bi], S.buildings[bi].alive, pl._air.get(bi, "none"),
+ 		RenderLook.OWN_NEAR, RenderLook.OWN_KEEP, asks, tk - int(s_last.get(Vector2i(q, bi), -1000)), tk - s_from]])
+ 	s_runs[id] = row
++	var h: Vector3 = (fr[2] as Vector3) * float(fr[4][0][1].y)
++	row[-1][3] += "\n          the rule itself was last told yes [tick, player] within %.0f units %s and within %.0f units %s; this check last had the standing house at tick %s; its top %s, brought down %s, too near the lens %s; lower edge at %s, upper at %s, the lens at %s" % [
++		RenderLook.OWN_NEAR, s_ask[0].get(Vector2i(q, bi), "never"), RenderLook.OWN_KEEP, s_ask[1].get(Vector2i(q, bi), "never"), s_stood_in.get(Vector2i(q, bi), "never"), pl._top[bi], pl.fore_down.get(bi, "not"), HouseSeen.too_near(S, pw, bi), fr[0], (fr[0] as Vector3) + h, pw.cam_rig.position]
++	for i in range(2):
++		var v = pw.fighter_views[i]
++		var c: Vector3 = v.position + Vector3(0.0, 0.5 * FighterView.HEIGHT, 0.0)
++		var f = S.fighters[i]
++		var pts: Array = pw._body_points(S, i, c)
++		var said: Array = []
++		for k in range(pts.size()):
++			said.append("%d %s at %s %s" % [k, ["middle", "head", "feet", "right", "left", "ahead"][k] if k < 6 else "?", pts[k], _miss(S, pw, bi, pts[k])])
++		row[-1][3] += "\n          player %d: middle %s, state %s, slide %.2f, its up %s: %s" % [i + 1, c, f.state, f.slide, v.global_transform.basis.y.normalized(), "; ".join(said)]
++
++
++## How near the line from point p to the lens passes to house bi, as the rule reckons it: the least margin with which it says yes, in units.
++func _miss(S: SimState, pw, bi: int, p: Vector3) -> String:
++	var ask := func(m: float) -> bool: return pw.planet.covers(S, pw._tiles, pw.cam_rig.position, pw.view_cam_x, bi, [p], m)
++	if ask.call(0.0):
++		return "(behind it)"
++	if not ask.call(1000.0):
++		return "(over 1000 off)"
++	var a: float = 0.0
++	var b: float = 1000.0
++	for _k in range(16):
++		var m: float = 0.5 * (a + b)
++		if ask.call(m):
++			b = m
++		else:
++			a = m
++	return "(%.1f off)" % b
+ 
+ 
+ func _hold(x: float, x2: float, go: float = 0.0) -> void:
+@@ -452,6 +501,7 @@ func _run() -> void:
+ 		print("     hidden %d times: %s, first at %s" % [s_hid_at[w][0], w, s_hid_at[w][1]])
+ 	for w in s_open_at:
+ 		print("     open %d times: %s, first at %s" % [s_open_at[w][0], w, s_open_at[w][1]])
++	print("     told, not judged: %d looks open in nobody's way by this check; %d if the rule's own question decides within %.0f units, %d within %.0f units (over %d ticks after its last yes)" % [s_beside, s_other[0], RenderLook.OWN_NEAR, s_other[1], RenderLook.OWN_KEEP, LATE])
+ 	for id in s_runs:
+ 		for e in s_runs[id]:
+ 			print("     open in pane %s, ticks %d to %d, %d looks: %s" % [id, e[0], e[1], e[2], e[3]])
