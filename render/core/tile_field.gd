@@ -193,6 +193,11 @@ var own_over: int = 0
 var _first_n: int = 0                # how many of _cuts, from the front, lie on such a line
 var _drafts: Dictionary = {}         # tiles standing as a draft: a wider tile's ground copied to finer points, and the grooves cut into it (_draft). Key -> that copied ground, without them
 var _draft_of: Dictionary = {}       # ... key -> the level its ground was copied from
+var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level floors dug it at its own points since it was copied (copies_keep), or not there
+static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
+static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
+var copies_kept: int = 0             # ... how often one did,
+var copies_again: int = 0            # ... and how often it was copied again all the same: it didn't agree with the wider tile
 var _unburnt: Dictionary = {}        # ... key -> the beam burns it doesn't show, {record: true}: older ones, on ground no finer tile had been made for, so they weren't on screen before it either
 var _near_memo: Array = [-1, 0, 0, PackedInt32Array(), 0]   # _groove_here's records: the tile, the store's count and hash they were read at, and they
 var _again: Array = []               # drafts to copy again: the wider tile they're a copy of has changed
@@ -1640,6 +1645,7 @@ func _store() -> void:
 			return
 		_drafts.erase(_job_key)
 		_draft_of.erase(_job_key)
+		_draft_dug.erase(_job_key)
 		_unburnt.erase(_job_key)
 		_ready.erase(_job_key)
 		_unready(_job_key)
@@ -1794,6 +1800,7 @@ func _put(slot: int) -> void:
 			_off_tile(_keys[slot], _whole())
 			_drafts.erase(_keys[slot])
 			_draft_of.erase(_keys[slot])
+			_draft_dug.erase(_keys[slot])
 			_unburnt.erase(_keys[slot])
 			_ready.erase(_keys[slot])
 			_unready(_keys[slot])
@@ -2846,7 +2853,20 @@ func _draft(k: int, later: bool = false) -> bool:
 		var cut := PackedFloat32Array()
 		if not burn.is_empty():
 			cut.resize(TEX * TEX)
-		_half = [k, [ground, L - up, bare, h, c, g], top, near.duplicate(), 0, cut]
+		var keep: Array = []
+		if copies_keep and _set_gone.is_empty() and int(_draft_of.get(k, -1)) == L - up and WorldCraters.globeCutOnly():
+			var room := PackedFloat32Array()   # at the points it shares with the wider tile, how far the two may be apart (0: no such point). A heap was taken off by its note, in whole steps
+			room.resize(TEX * TEX)
+			for b in range(TEX):
+				var gb: float = b_at + float(b - 1) * part
+				for a in range(TEX):
+					var ga: float = a_at + float(a - 1) * part
+					if ga == floorf(ga) and gb == floorf(gb):
+						room[b * TEX + a] = NOTE_ROOM + (RUB_STEP if not heap.is_empty() and heap[int(gb) * TEX + int(ga)] > 0.0 else 0.0)
+			var deep: PackedFloat32Array = (_draft_dug.get(k, PackedFloat32Array()) as PackedFloat32Array).duplicate()
+			deep.resize(TEX * TEX)
+			keep = [0, ground.duplicate(), deep, room]
+		_half = [k, [ground, L - up, bare, h, c, g, PackedFloat32Array()], top, near.duplicate(), 0, cut, keep]
 		return true
 	if _job_key == k:   # it was being made whole
 		_job_key = -1
@@ -2861,6 +2881,7 @@ func _draft(k: int, later: bool = false) -> bool:
 		_unburnt[k] = bare
 	_drafts[k] = h
 	_draft_of[k] = L - up
+	_draft_dug.erase(k)
 	drafts_made += 1
 	var y: PackedFloat32Array = h.duplicate()
 	_draft_cut(k, y, top, burn, near, g, c, bare)
@@ -2890,6 +2911,8 @@ func _draft_cut(k: int, y: PackedFloat32Array, top: PackedFloat32Array, burn: Pa
 
 ## The set's draft in hand, cut as _draft_cut does, a groove at a time while the frame's time lasts: sixteen of a beam's line took 2 ms at once.
 func _draft_on(t0: int, budget_us: int) -> void:
+	if not (_half[6] as Array).is_empty() and not _draft_keep(t0, budget_us):
+		return
 	var k: int = _half[0]
 	var e: Array = _half[1]
 	var top: PackedFloat32Array = _half[2]
@@ -2916,6 +2939,65 @@ func _draft_on(t0: int, budget_us: int) -> void:
 	e[5] = g
 	_ready_d[k] = e
 	_unpacked[k] = true
+
+
+## (copies_keep) The set's draft in hand keeps the ground it has, and the set's new craters' level floors dig it at its own points, by the sum the card has drawn there since the blow (floor_lift): then nothing moves
+## when the tiles take them over. Copied again from the wider tile, whose points lie twice as far apart, it ran straight where the floor bends, up to 33 units off (docs/rendering/pending/blow-rims/README.md).
+## Some rows a frame. False: not done yet. Where the two share a point they must agree, or it's copied again as ever: a mark taken back, a crater without a place among the floors, whatever else changed there.
+## Its outermost points stay on the wider tile's lines, as copied: the tile beside it may be that wide, and nothing may open between them.
+func _draft_keep(t0: int, budget_us: int) -> bool:
+	var k: int = _half[0]
+	var e: Array = _half[1]
+	var at: Array = _half[6]
+	if not _drafts.has(k):   # (let go meanwhile)
+		_half[6] = []
+		return true
+	var was: PackedFloat32Array = _drafts[k]
+	var copied: PackedFloat32Array = e[0]
+	var h: PackedFloat32Array = at[1]
+	var deep: PackedFloat32Array = at[2]
+	var room: PackedFloat32Array = at[3]
+	var all: Array = floors
+	floors = floors.filter(func(f: Array) -> bool: return _set_recs.has(f[0]))
+	var agree: bool = true
+	var b: int = at[0]
+	while agree and b < TEX:
+		for a in range(TEX):
+			var p: int = b * TEX + a
+			var y: float = was[p]
+			if not floors.is_empty():
+				y += floor_lift(_point_dir(k, a - 1, b - 1), y, deep[p], true)
+			if room[p] > 0.0 and absf(y - copied[p]) > room[p]:
+				agree = false
+				break
+			if (a == 1 or a == CELLS + 1 or b == 1 or b == CELLS + 1) and not copies_loose:
+				y = copied[p]
+			deep[p] = maxf(0.0, deep[p] + was[p] - y)
+			h[p] = y
+		b += 1
+		spend(TEX * (RenderLook.TILE_STEADY_QUICK_US if not floors.is_empty() else RenderLook.TILE_STEADY_DRAFT_US))
+		if clock_us() - t0 > budget_us:
+			break
+	floors = all
+	if agree and b < TEX:
+		_half[6] = [b, h, deep, room]
+		return false
+	_half[6] = []
+	if not agree:
+		copies_again += 1
+		return true
+	copies_kept += 1
+	var top: PackedFloat32Array = _half[2]
+	var c: PackedByteArray = e[4]
+	e[0] = h
+	e[3] = h.duplicate()
+	for p in range(TEX * TEX):
+		if not top.is_empty():
+			e[3][p] += top[p]
+		_dug_deeper(c, p, deep[p])
+	e[4] = c
+	e[6] = deep
+	return true
 
 
 ## Tile k's draft was let go or made anew: what the set in hand had made of it isn't it.
@@ -4255,6 +4337,10 @@ func _set_show() -> void:
 		var p: Array = _packed[k]
 		_drafts[k] = e[0]
 		_draft_of[k] = e[1]
+		if (e[6] as PackedFloat32Array).is_empty():
+			_draft_dug.erase(k)
+		else:
+			_draft_dug[k] = e[6]
 		if (e[2] as Dictionary).is_empty():
 			_unburnt.erase(k)
 		else:
@@ -4297,6 +4383,7 @@ func _let_go(k: int) -> void:
 	_keys[lay] = -1
 	_drafts.erase(k)
 	_draft_of.erase(k)
+	_draft_dug.erase(k)
 	_unburnt.erase(k)
 	version += 1
 	_stored.append([version, k, k])

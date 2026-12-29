@@ -1757,6 +1757,25 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 13\.' "$out"
+      - name: "A copied tile of ground takes a new crater at its own points, and nothing opens at its edges (copies_keep_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/copies_keep_check.gd'
+      - name: "... negative control (copied again from the wider tile, as before: must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/copies-again.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/copies_keep_check.gd -- --copiedagain > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 1\.' "$out"
+      - name: "... negative control (its outermost points at their own ground too: must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/copies-edge.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/copies_keep_check.gd -- --looseedge > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 2\.' "$out"
       - name: "A new crater over an old trench stands at its last depth from its first frame (floor_adds_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd'
