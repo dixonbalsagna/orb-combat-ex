@@ -1,0 +1,47 @@
+diff --git a/tools/input/pad_modes.gd b/tools/input/pad_modes.gd
+index 935f951..9907334 100644
+--- a/tools/input/pad_modes.gd
++++ b/tools/input/pad_modes.gd
+@@ -12,6 +12,7 @@ const P2: int = 4
+ const DATA: String = "res://tools/pad-modes.json"
+ const HOST: String = "res://render/core/main.gd"
+ 
++var _hits: int = 0
+ var _spec: Dictionary = {}
+ var _swallow: String = ""
+ var _answers: Array = []   # the cues the host tells the hub a press was answered by, read from the host
+@@ -120,8 +121,14 @@ func _group(mode: String, sit: String) -> Dictionary:
+ 		if o == null:
+ 			SimCore.dispose(S)
+ 			return {}
++		if sit == "near":   # both on ground the finder gives, the same for either seat
++			var at: Dictionary = load("res://sim/world/tools/find_ground.gd").run(S, o.x, 1.0)
++			print("pad_modes: ", mode, " stage ", at)
++			if at.ok:
++				o.x = SimWrap.wrap(at.x + DirBands.BH * float(_spec.pile.near))
++				o.y = WorldTerrain.groundY(S, o.x)
+ 		a.x = SimWrap.wrap(o.x - (DirBands.BH * float(_spec.pile.near) if sit == "near" else 0.0))
+-		a.y = o.y + (DirBands.BH * float(_spec.pile.far) if sit == "far" else 0.0)
++		a.y = WorldTerrain.groundY(S, a.x) if sit == "near" else o.y + DirBands.BH * float(_spec.pile.far)
+ 	for i in range(int(_spec.settle)):
+ 		_step(hub, S)
+ 	var warmed: int = Time.get_ticks_msec() - t0
+@@ -132,6 +139,7 @@ func _group(mode: String, sit: String) -> Dictionary:
+ 	var idle: Dictionary = _run(S, snap, two, seat, [], int(_spec.after))
+ 	var words: Dictionary = {}
+ 	for row in _spec.rows:
++		_hits = 0
+ 		var got: Dictionary = _run(S, snap, two, seat, row["keys"], int(row.get("after", _spec.after)))
+ 		var w: Array = []
+ 		var under: Dictionary = words.get(String(row.get("over", "")), {})
+@@ -251,6 +259,10 @@ func _word(ev, seat: int, S: SimState) -> String:
+ 		return "refused:%s" % str(ev.get("source") if ev.get("source") != null else "")
+ 	if type != "cue":
+ 		return ""
++	if kind == "horde_charge" and (text == "shrug" or text == "spoiled"):
++		_hits += 1
++		if text == "spoiled":
++			return "spoiled by %d hits" % _hits
+ 	match kind:
+ 		"blow":
+ 			return str(weights.get(text, ""))
