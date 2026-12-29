@@ -1,0 +1,70 @@
+World, 28 December (EP): the wetter-planets river row waits for rivers to be on; the water-skip row says "no stage" with its counts. On perf/joined-next. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/major_rivers_check.gd b/sim/world/tools/major_rivers_check.gd
+index 71ec7cc..63df329 100644
+--- a/sim/world/tools/major_rivers_check.gd
++++ b/sim/world/tools/major_rivers_check.gd
+@@ -252,7 +252,7 @@ func _rows(tag: String, seeds: Array, setup: Dictionary) -> Dictionary:
+ 
+ 
+ func _say(tag: String, s: Dictionary, everyOne: bool = true) -> void:   # a wetter planet may have little ground over the bar, and then few rivers or none
+-	ok(s.none == 0 if everyOne else s.rivers >= 6, "%s: every planet has a river (%d have none; %d have under 3); %d rivers, %d from glaciers, %d from lakes, %.0f bh long in the middle" % [tag, s.none, s.few, s.rivers, s.cold, s.lake, s.lengths[s.lengths.size() / 2] if not s.lengths.is_empty() else 0.0])
++	ok(s.none == 0 if everyOne else s.rivers >= 6, "%s: " + ("every planet has a river" if everyOne else "six rivers or more in all") + " (%d have none; %d have under 3); %d rivers, %d from glaciers, %d from lakes, %.0f bh long in the middle" % [tag, s.none, s.few, s.rivers, s.cold, s.lake, s.lengths[s.lengths.size() / 2] if not s.lengths.is_empty() else 0.0])
+ 	ok(s.rivers > 0 and s.bar == 0, "%s: every source is at the bar or over and its river's highest point (%d faults)" % [tag, s.bar])
+ 	ok(s.rivers > 0 and s.falls == 0, "%s: the water only falls, and ends at the sea's level (%d faults; the biggest drop in one section %.1f bh)" % [tag, s.falls, s.drop / BH])
+ 	var most: float = float(WorldRivers.data().major.get("dropMost", 0.0))
+@@ -414,6 +414,7 @@ func _init() -> void:
+ 
+ 	# off, on, off: the same match before and after
+ 	var before: int = _short()
++	var live: bool = WorldRivers.enabled()   # the game's own switch, before this check turns rivers on for itself
+ 	WorldRivers.setOn(true)
+ 	var withRivers: SimState = _mk(SEEDS[0], 1)
+ 	SimCore.dispose(withRivers)
+@@ -431,7 +432,11 @@ func _init() -> void:
+ 	WorldDials.data()["enabled"] = true   # this process only: the dials the wet, cold and hot planets are named by
+ 	_say("12 planets", _rows("planet", SEEDS.slice(0, 2) if quick else SEEDS, {}))
+ 	if not quick:
+-		_say("wetter planets", _rows("water +2, planet", WET, {"dialWater": 2}), false)
++		var wetter: Dictionary = _rows("water +2, planet", WET, {"dialWater": 2})
++		if live:
++			_say("wetter planets", wetter, false)
++		else:
++			print("  not counted: wetter planets (%d have no river, %d rivers in all; six wanted). Rivers are off in the game: this row belongs to the rivers' step and counts from the day they are on." % [wetter.none, wetter.rivers])
+ 		_say("cold and hot", _rows("climate, planet", CLIMATES, {}))
+ 	_controls()
+ 
+diff --git a/sim/world/tools/trench_check.gd b/sim/world/tools/trench_check.gd
+index 2ad9185..b5adeb1 100644
+--- a/sim/world/tools/trench_check.gd
++++ b/sim/world/tools/trench_check.gd
+@@ -271,6 +271,8 @@ func _skip() -> void:
+ 	var skipped: int = 0
+ 	var marked: int = 0
+ 	var rows: String = ""
++	var sends: int = 0
++	var wet: int = 0
+ 	var S0: SimState = SimCore.createSim()
+ 	SimCore.newMatch(S0, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+ 	var shores: Array = []   # [x, way]: water with dry ground a little way on, found on whatever planet 4 is, so the row does not hang on where one sea lies
+@@ -287,6 +289,8 @@ func _skip() -> void:
+ 			var S: SimState = SimCore.createSim()
+ 			SimCore.newMatch(S, 7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
+ 			var r: Dictionary = _send(S, s[0], s[1], t, not control)   # (the control: not marked as thrown, so it is as every other knockback)
++			sends += 1
++			wet += 1 if r.wetFirst else 0
+ 			if r.wetFirst and r.len >= 2.0:   # it skipped, then came down and slid at least two body lengths
+ 				var share: float = 0.0   # the best groove under its way against the full trench of the ground it is on (ice takes a quarter of soil's)
+ 				for i in r.path.size():
+@@ -300,7 +304,10 @@ func _skip() -> void:
+ 	T["enabled"] = was[0]
+ 	P["enabled"] = was[1]
+ 	print("  note: skipped off water, then slid (spot, way, tier: bh slid / deepest groove under its way, of that ground's full trench):%s" % rows)
+-	ok(skipped >= 3 and marked == skipped, "a throw that skips off water and then lands takes its landing force there: it leaves a trench (%d of %d)" % [marked, skipped])
++	if skipped < 3:
++		ok(false, "no stage: a throw that skips off water and then slides was not found (%d shores, %d sends, %d skipped, %d of them then slid two body lengths; three wanted)" % [shores.size(), sends, wet, skipped])
++	else:
++		ok(marked == skipped, "a throw that skips off water and then lands takes its landing force there: it leaves a trench (%d of %d)" % [marked, skipped])
+ 
+ 
+ ## The highest ground of the hole at `at` as it was dug (its lip), and how far over that a run's path went while near it, bh.
