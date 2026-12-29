@@ -1,0 +1,118 @@
+diff --git a/render/tools/rebake_reach_check.gd b/render/tools/rebake_reach_check.gd
+index 4d88eabd87c5348190452f436fc7e61f642a10df..bc22c70805d8ac556e739db62f5e4e4a1a356826 100644
+--- a/render/tools/rebake_reach_check.gd
++++ b/render/tools/rebake_reach_check.gd
+@@ -207,8 +207,11 @@ func _whole(spots: Array, sum: Dictionary) -> void:
+ 			var wet_off: bool = absf(wet - wet_was) > ROUND_WET or absi(cs[q * 4 + 1] + 256 * cs[q * 4 + 2] - wq) > 1 if near_it else (wet != wet_was or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8))
+ 			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] & RenderTileField.KIND_BITS != own[q]:
+ 				bad += 1
++				sum.water += 1 if wet_off else 0
++				sum.kind += 1 if cs[q * 4] & RenderTileField.KIND_BITS != own[q] else 0
+ 				if sum.where == "" or absf(h - was) > sum.worst:
+-					sum.where = "%s: stored %.3f, baked whole %.3f; deepest there: %s" % [_place(int(k), q), was, h, _digs(_point(int(k), q))]
++					var p: Vector3 = _point(int(k), q)
++					sum.where = "%s: stored %.3f, baked whole %.3f; its water %.3f, whole %.3f (a hole's level there %.1f, a lake's or river's depth %.1f); its kind of ground %d, first stored %d; deepest there: %s" % [_place(int(k), q), was, h, wet_was, wet, WorldStore.waterLevelAt(S, p.x, p.y, p.z), WorldField.recordWater(S, p.x, p.y, p.z, h, null, false), cs[q * 4] & RenderTileField.KIND_BITS, own[q], _digs(p)]
+ 				sum.worst = maxf(sum.worst, absf(h - was))
+ 		fd._job_key = -1
+ 		sum.tiles += 1
+@@ -229,11 +232,11 @@ func _repair() -> void:
+ 
+ 
+ func _sum() -> Dictionary:
+-	return {"tiles": 0, "nodes": 0, "bad": 0, "worst": 0.0, "wet": 0, "where": ""}
++	return {"tiles": 0, "nodes": 0, "bad": 0, "worst": 0.0, "wet": 0, "where": "", "water": 0, "kind": 0}
+ 
+ 
+ func _say(s: Dictionary) -> String:
+-	return "%d nodes of %d tiles baked whole, %d differ (worst %.3f units%s)" % [s.nodes, s.tiles, s.bad, s.worst, "" if s.where == "" else ", at " + s.where]
++	return "%d nodes of %d tiles baked whole, %d differ (%d in their water, %d in their kind of ground; worst %.3f units%s)" % [s.nodes, s.tiles, s.bad, s.water, s.kind, s.worst, "" if s.where == "" else ", at " + s.where]
+ 
+ 
+ ## Point q of tile k's layer: its direction, and its name (the node as the tile counts them, -1 to CELLS + 1).
+@@ -840,6 +843,7 @@ func _run() -> void:
+ 	_older_water(_near(here, 1500.0, -700.0))
+ 	var tb7: int = _each_kind(LIPS, [here, corner, face])
+ 	_ok(tb7 == 0, "the table after those (%d columns wrong)" % tb7)
++	_in_a_lake(_near(here, 1500.0, -700.0))   # (last: what it leaves would be in every row after it)
+ 	print("REBAKE REACH: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
+ 
+@@ -849,8 +853,66 @@ func _stands(d: Vector3) -> float:
+ 	return fd.height_at(d) + WorldStore.bowlsAt(S, d.x, d.y, d.z)
+ 
+ 
++## Ground for a hole filled by hand: no lake, river or sea within its reach, even, high enough that the hole stays over the sea, and no mark near. ZERO if there's none round about.
++## (Until 29 December 2026 the places were fixed, from the older worlds: on the new planets one lay in a lake and two on a hillside, where the match lets the water run down to the next hole.)
++func _dry(about: Vector3) -> Vector3:
++	for q in range(625):
++		var d: Vector3 = _near(about, 300.0 * float(q % 25 - 12), 300.0 * float(q / 25 - 12))
++		var mid: float = fd._sim_ground(d)
++		if mid < 250.0:
++			continue
++		var good: bool = true
++		for r in range(int(S.storeN)):
++			var o: int = r * WorldStore.STRIDE
++			good = good and (d - Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])).length() * fd.R > 1100.0
++		for a in range(24):
++			if not good:
++				break
++			var e: Vector3 = _near(d, (150.0 + 130.0 * float(a / 8)) * cos(float(a) * PI / 4.0), (150.0 + 130.0 * float(a / 8)) * sin(float(a) * PI / 4.0))
++			var h: float = fd._sim_ground(e)
++			good = absf(h - mid) < 60.0 and WorldField.recordWater(S, e.x, e.y, e.z, h, null, false) <= 0.0
++		if good and WorldField.recordWater(S, d.x, d.y, d.z, mid, null, false) <= 0.0:
++			return d
++	return Vector3.ZERO
++
++
++## A crater in a lake's bed, with the level the match gives such a hole (WorldFill.floodLevelFor): the picture's water stays at the lake's level, and what's stored is what's baked whole.
++func _in_a_lake(about: Vector3) -> void:
++	var at := Vector3.ZERO
++	var deep: float = 0.0
++	for q in range(1681):
++		var d: Vector3 = _near(about, 200.0 * float(q % 41 - 20), 200.0 * float(q / 41 - 20))
++		var h: float = fd._sim_ground(d)
++		var w: float = WorldField.recordWater(S, d.x, d.y, d.z, h, null, false)
++		if h > 0.0 and w > 15.0 and w < 80.0:
++			at = d
++			deep = h + w
++			break
++	if at == Vector3.ZERO:
++		print("     told: no lake within 4,000 units, so no crater in one was tried")
++		return
++	_ground(at)
++	_settle()
++	var n0: int = S.storeN
++	var was: float = fd.water_top(at)
++	var lv: float = WorldFill.floodLevelFor(S, _arr(at), 170.0, 120.0)
++	WorldStore.add(S, at.x, at.y, at.z, 170.0, 120.0, 0.0, 1.0, 0, 0, S.T, 0, -1, 0, lv)
++	_settle()
++	S.T += 1000.0
++	var top: float = fd.water_top(at)
++	var sum: Dictionary = _sum()
++	_whole(_spots(S.store, n0, S.storeN), sum)
++	S.T -= 1000.0
++	_ok(absf(was - deep) < 1.0 and absf(top - deep) < 1.0 and sum.tiles > 5 and sum.bad == 0, "a crater in a lake whose water stands at %.1f: the picture has it at %.1f before and %.1f after; the match gives the hole the level %.1f; %s" % [deep, was, top, lv, _say(sum)])
++
++
+ ## 9. (at the top)
+ func _older_water(at: Vector3) -> void:
++	var round_it: Vector3 = at
++	at = _dry(round_it)
++	_ok(at != Vector3.ZERO, "even, dry ground for a hole filled by hand")
++	if at == Vector3.ZERO:
++		return
+ 	_ground(at)
+ 	_settle()
+ 	var n0: int = S.storeN
+@@ -883,7 +945,10 @@ func _older_water(at: Vector3) -> void:
+ 	for trench in [false, true]:
+ 		for part in [0.02, 0.5]:
+ 			var t0: float = S.T
+-			var c: Vector3 = _near(at, (900.0 if trench else -900.0) + (900.0 if trench else 400.0) * part, 900.0)   # (the second trench clear of the first, which is 200 long: on it nothing new was dug, and the water stood under the point asked)
++			var c: Vector3 = _dry(round_it)   # (clear of every mark before it, and on even ground: on a hillside a pool drains into the next one down, and one dug in a lake by hand has two levels)
++			if c == Vector3.ZERO:
++				_ok(false, "even, dry ground for a %s filled by hand" % ("trench" if trench else "crater"))
++				continue
+ 			_ground(c)
+ 			_settle()
+ 			n0 = S.storeN
