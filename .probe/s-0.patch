@@ -1,0 +1,91 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index f00b262..d7f0809 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -1086,6 +1086,7 @@ func _as_new() -> void:
+ 	sld_near = [0, 0, 0]
+ 	_sld_foe = Vector4.ZERO
+ 	_sld_foe_v = Vector4.ZERO
++	_sld_me = []
+ 	_sld_was = {}
+ 	_sld_ev = []
+ 	_wb_now = Vector2.ZERO
+@@ -6209,17 +6210,19 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 			_sld.append({"k": k, "at": at, "b": null, "n": 0, "rest": 0, "since": 0, "ready": false, "no": false, "x": 0.0, "y": 0.0, "z": f.z, "to": Vector2.ZERO, "v": Vector2.ZERO, "go": 0.0, "dur": 1.0, "end": -1, "back": 0.0, "by": by % 8 - 1, "let": false, "stop": 0, "asked": Vector2.ZERO, "wide": 0.0, "low": PackedFloat64Array()})
+ 	if _sld.is_empty():
+ 		_sld_was.clear()
++		_sld_me = []
+ 		_sld_by = Vector2.ZERO
+ 		return
+ 	var side := Vector2.ZERO    # the room wanted to the right and to the left, and up and down: the fourth powers' sum, so that a second slide joins in softly
+ 	var up := Vector2.ZERO
+-	var most := Vector4(1.0e9, 1.0e9, 1.0e9, 1.0e9)   # ... and how much of it the players leave: right, left, up, down
+ 	var e0: float = _wb_edge0(z)
+ 	var e1: float = _wb_edge1(z)
+-	for b in me:
+-		var dx: float = SimWrap.sdx(_mx, b.x) * _gk(b)
+-		var fy: float = CamParams.PLANE_Y + (_my - _gy(b, SimWrap.sdx(_mx, b.x))) / H
+-		most = Vector4(minf(most.x, dx + (0.5 - CamParams.SLD_ME) * W), minf(most.y, (0.5 - CamParams.SLD_ME) * W - dx), minf(most.z, (e1 - fy) * H), minf(most.w, (fy - e0) * H))
++	var most: Vector4 = _sld_room(me, W, H, e0, e1)   # ... and how much of it the players leave: right, left, up, down
++	var ran := Vector4.ZERO   # (how much of that the players' own way made on this tick, the picture's apart)
++	if sld_back:
++		if _sld_me.size() == me.size():
++			ran = most - _sld_room(_sld_me, W, H, e0, e1)
++		_sld_me = me.map(func(b): return {"x": b.x, "y": b.y, "z": b.z})
+ 	var foes: Array = _sld_threats(S, W0, H0) if sld_foes else []
+ 	var take := Vector4.ZERO
+ 	for q in foes:   # (the side edge keeps SLD_AIR free beside half a body)
+@@ -6242,8 +6245,14 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 		_sld_foe = take
+ 		_sld_foe_v = Vector4.ZERO
+ 	else:
++		for c in range(4):   # (room-back: what an enemy leaves of the picture isn't less because a player leapt; the old deduction came off a room that had just shrunk by the whole leap)
++			if ran[c] < 0.0 or take[c] > 0.0:
++				_sld_foe[c] = maxf(_sld_foe[c] + ran[c], 0.0)
+ 		_sld_foe_v += (CamParams.SLD_FOE * CamParams.SLD_FOE * (take - _sld_foe) - 2.0 * CamParams.SLD_FOE * _sld_foe_v) * DT
+ 		_sld_foe += _sld_foe_v * DT
++		if sld_back:
++			for c in range(4):
++				_sld_foe[c] = clampf(_sld_foe[c], 0.0, maxf(most[c], 0.0))
+ 	most -= _sld_foe
+ 	var stays: Array = []
+ 	for e in _sld:
+@@ -6292,6 +6301,16 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 	_my += _sld_by.y
+ 
+ 
++## The room the players `me` leave the picture W by H to go over (right, left, up, down), each a body or where one was.
++func _sld_room(me: Array, W: float, H: float, e0: float, e1: float) -> Vector4:
++	var most := Vector4(1.0e9, 1.0e9, 1.0e9, 1.0e9)
++	for b in me:
++		var dx: float = SimWrap.sdx(_mx, b.x) * _gk(b)
++		var fy: float = CamParams.PLANE_Y + (_my - _gy(b, SimWrap.sdx(_mx, b.x))) / H
++		most = Vector4(minf(most.x, dx + (0.5 - CamParams.SLD_ME) * W), minf(most.y, (0.5 - CamParams.SLD_ME) * W - dx), minf(most.z, (e1 - fy) * H), minf(most.w, (fy - e0) * H))
++	return most
++
++
+ ## The enemies about to hit a player whose whole body the picture shows without the move: winding up at one, or free to within sld_soon ticks (DirHorde._mayWind's own terms: the tick they're
+ ## ready, a lane free at that player, and the 8 bh: there now, or by then at the pace of its last tick; no more than 60 units of it a tick). One that is only near gets no room.
+ func _sld_threats(S: SimState, W: float, H: float) -> Array:
+@@ -7337,6 +7356,8 @@ var _sld: Array = []                      # ... the slides it knows, one a finis
+ var sld_lets: bool = true                 # ... and lets go when the player goes for somebody else (a check turns it off)
+ var sld_foes: bool = true                 # ... and leaves the enemies about to hit a player in the picture (a check turns it off)
+ var sld_near: Array = [0, 0, 0]           # ... whom it saw this tick: winding up at a player, about to, only near them (these get no room; for the checks)
++var sld_back: bool = true                 # ... and gives the slide's room back no faster than they come to need it, when a player leaps (off: by the whole leap at once: slide_hold_check --no-back)
++var _sld_me: Array = []                   # ... where the players were a tick ago, for that
+ var _sld_foe := Vector4.ZERO              # ... the room it leaves them, of the players' (right, left, up, down), and its pace
+ var _sld_foe_v := Vector4.ZERO
+ var sld_open: float = CamParams.SLD_OPEN  # ... and how far the picture may open for a stop only that holds (0: not at all, as until the seventeenth cut; the check's control asks for 0.12)
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 988e8d3..8eb91fd 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -52,7 +52,7 @@ const SETTINGS: Array = [
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+ 	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager",
+-	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole"
++	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "sld_back", "launch_room_top", "lrt_ease", "lrt_tell", "throw_whole"
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
