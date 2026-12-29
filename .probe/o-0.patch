@@ -1,0 +1,459 @@
+diff --git a/data/combat/depth.json b/data/combat/depth.json
+index 009b3fb..a9ec0d1 100644
+--- a/data/combat/depth.json
++++ b/data/combat/depth.json
+@@ -15,6 +15,7 @@
+   "director": {"lineSinMin": 0.1736, "lineSinMax": 0.5, "arriveSin": 0.342, "homeAfterTicks": 30, "homeBhPerSec": 0.5},
+   "_director": "the director's own (sim/director/brawl.gd; docs/director/depth-d1.md). lineSinMin and lineSinMax: the sines of the least and the most angle a brawl's line makes with the street, 10 and 30 degrees. arriveSin: an approach ends this share of its street offset to one side in depth, about 20 degrees. homeAfterTicks and homeBhPerSec: with no stick held for this many live ticks the pair eases to the middle of its street or crossing, at this speed",
+   "_capExempt": "the causes of depth the cap does not hold: SimFighter.addDepth puts them in the exempt velocity (Fighter.vzX). The causes are push, carry, home, magnet, shove, sidestep and giveGround. A knock-back is one motion along the line (Game Design's ruling). The sidestep is assumed exempt and a give-ground step capped until Game Design rules on them",
++  "dashThrough": {"enabled": false, "fromTier": 4, "minShare": 0.6, "damageShare": 1.0},
+   "wayOver": {"enabled": false, "keep": 0.85, "leadTicks": 6, "ease": 0.5, "leastBhPerSec": 6, "startBhPerSec": 1, "touchBh": 0.25},
+   "_wayOver": "the turn up a wall, only with walls on (the EP's rule, 2026-12-25; sim/core/fighter.gd wallTurn). A flight or a dash that comes to a building's side is not stopped at it: it turns up, over the edge, and goes on level. The stick steeper than 45 degrees below level runs it down instead; the stick away, a charge, a hit, a grab, a beam's hold or the building falling ends the turn where the body is. A walk still stops. keep: the share of the speed kept through the turn. leadTicks: the turn starts this many ticks' travel before the face. ease: the share a tick the velocity comes round to where the turn wants it. leastBhPerSec: the slowest climb, and the slowest pace over the edge. startBhPerSec: slower than this toward the wall, with no stick toward it, nothing turns. touchBh: how near the face the wall_meet event is told. enabled off is today's walls; a setup's \"wayOver\" may set it for one match",
+   "wayOut": {"afterTicks": 60, "bhPerSec": 2, "turns": 1, "stickDead": 0.05, "dropBh": 1},
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 08ca2cf..75ae104 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -13,8 +13,8 @@ extends RefCounted
+ ## the landings of the bodies sent and the bodies that flew on outside their places). Flights counts the rollbacks a flying body crossed.
+ 
+ const LIST: String = "res://tools/trial-switches.json"
+-const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
+-const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
++const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
++const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet", "dash_through": "dashThrough"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
+                          # data/combat/depth.json "walls"): SimCore.newMatch copies setup.get("walls", the data's) into S.wallsOn, and SimReplay.dataHash folds depth.json in
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+diff --git a/sim/core/depth.gd b/sim/core/depth.gd
+index 9c53c70..00d0fdb 100644
+--- a/sim/core/depth.gd
++++ b/sim/core/depth.gd
+@@ -16,6 +16,10 @@ static var _loaded: bool = false
+ static var _hash: String = ""
+ static var _errors: Array = []
+ static var _on: bool = false
++static var _dash: bool = false      # "dashThrough".enabled: a high form's dash goes through houses (SimFighter.dashThrough)
++static var dashFromTier: float = 4.0
++static var dashMinShare: float = 0.6
++static var dashDamageShare: float = 1.0
+ static var _walls: bool = false     # ADR 0015's switch: the contact for every body, depth on or off (data "walls")
+ static var cap: float = 0.0          # the most a drift in depth moves a fighter, units a second
+ static var margin: float = 0.0       # his centre keeps this far from a standing building's face, units
+@@ -63,6 +67,14 @@ static func _ensure() -> void:
+ 	if not (wl is bool):
+ 		_err("walls: must be true or false, got " + str(wl))
+ 	_walls = wl is bool and wl
++	var dt = j.get("dashThrough", {})
++	if not (dt is Dictionary):
++		_err("dashThrough: must be a block")
++		dt = {}
++	_dash = dt.get("enabled", false) == true
++	dashFromTier = float(dt.get("fromTier", 4))
++	dashMinShare = float(dt.get("minShare", 0.6))
++	dashDamageShare = float(dt.get("damageShare", 1.0))
+ 	cap = _num("maxBhPerSec", j.get("maxBhPerSec"), false) * BH
+ 	margin = _num("faceMarginBh", j.get("faceMarginBh"), true) * BH
+ 	var wo = j.get("wayOut", {})
+@@ -119,6 +131,11 @@ static func enabled() -> bool:
+ 
+ ## ADR 0015's switch ("walls"): buildings collide for every body, depth on or off. A match's setup may set its own
+ ## ("walls": true or false). Off when the data names none.
++static func dashThrough() -> bool:
++	_ensure()
++	return _dash
++
++
+ static func walls() -> bool:
+ 	_ensure()
+ 	return _walls
+diff --git a/sim/core/fighter.gd b/sim/core/fighter.gd
+index 1c261c3..477c69a 100644
+--- a/sim/core/fighter.gd
++++ b/sim/core/fighter.gd
+@@ -442,6 +442,9 @@ static func contact(S: SimState, f, x0: float, y0: float, z0: float) -> void:
+ 	var ry: float = SimDepth.ry
+ 	var rz: float = SimDepth.rz
+ 	var list: Array = WorldStructures.along(S, x0, f.x, rx)
++	if list.is_empty():
++		return
++	list = _dashPass(S, f, list, x0, y0, z0, false)
+ 	if list.is_empty():
+ 		return
+ 	var px: float = x0
+@@ -544,6 +547,9 @@ static func contactLine(S: SimState, f, x0: float, y0: float) -> bool:
+ 	if list.is_empty():
+ 		wallsForget(f)
+ 		return false
++	list = _dashPass(S, f, list, x0, y0, f.z, true)
++	if list.is_empty():
++		return false
+ 	var z: float = f.z
+ 	var px: float = x0
+ 	var py: float = y0
+@@ -594,6 +600,8 @@ static func contactLine(S: SimState, f, x0: float, y0: float) -> bool:
+ ## walk-out never takes a body through a second one or off an edge. Clear of every building, the count is forgotten.
+ ## x0, y0: where the tick found him. True when it moved him.
+ static func wayOut(S: SimState, f, x0: float, y0: float) -> bool:
++	if dashThrough(S, f):
++		return false   # a passing dash is never walked out
+ 	var z: float = f.z
+ 	var near: Array = WorldStructures.near(S, f.x, SimDepth.rx + 400.0)
+ 	if _lineIn(S, near, f.x, f.y, z) == null:
+@@ -696,7 +704,7 @@ static func wallTurn(S: SimState, f, i: SimIntent, held: float, pvx: float, pvy:
+ 		wallTurnDrop(f)
+ 		return
+ 	var lead: float = maxf(f.turnV * float(SimDepth.overLead) * dt, SimDepth.rx)
+-	var face: Dictionary = _turnFace(S, f, dir, maxf(lead, 2.0 * SimDepth.BH), 0.0)
++	var face: Dictionary = _dashFace(S, f, dir, maxf(lead, 2.0 * SimDepth.BH), 0.0)
+ 	if face.is_empty():   # no longer before him
+ 		wallTurnForget(f)
+ 		return
+@@ -756,7 +764,7 @@ static func _turnLevel(S: SimState, f, i: SimIntent, dir: float, pvx: float, pvy
+ 	var up: bool = i.my > SimDepth.outDead
+ 	if not up:
+ 		f.vy = pvy * (1.0 - SimDepth.overEase)
+-	var further: Dictionary = _turnFace(S, f, dir, maxf(f.turnV * float(SimDepth.overLead) * dt, SimDepth.rx), 0.0)
++	var further: Dictionary = _dashFace(S, f, dir, maxf(f.turnV * float(SimDepth.overLead) * dt, SimDepth.rx), 0.0)
+ 	if not further.is_empty():
+ 		f.turnB = int(further.b)
+ 	elif (up or absf(f.vy) < 0.25 * SimDepth.overLeast) and f.vx * dir >= 0.9 * vt:
+@@ -782,7 +790,7 @@ static func _turnStart(S: SimState, f, i: SimIntent, down: bool, dt: float) -> b
+ 		var od: float = SimWrap.sdx(f.x, o.x) * way
+ 		if od > 0.0 and od < look and absf(o.y - f.y) < 2.0 * SimDepth.BH:
+ 			look = maxf(od, SimDepth.rx)
+-	var face: Dictionary = _turnFace(S, f, way, look, f.vy * float(SimDepth.overLead) * dt)
++	var face: Dictionary = _dashFace(S, f, way, look, f.vy * float(SimDepth.overLead) * dt)
+ 	if face.is_empty():
+ 		return false
+ 	f.turnDir = int(way)
+@@ -827,6 +835,104 @@ static func wallTurnDrop(f) -> void:
+ 		f.vy = 0.0
+ 
+ 
++## Dash through a house (Orb, 28 December; data/combat/depth.json "dashThrough", off; only with the walls on). A dash by a body at
++## fromTier or higher goes on through a standing building at its own speed and way, and the house breaks as a sent body breaks it
++## (WorldBrunt.through). A barred landmark still stops it. Nothing of the dasher changes.
++static func dashThrough(S: SimState, f) -> bool:
++	if not S.dashThroughOn or not f.input.dash or f.tier < SimDepth.dashFromTier:
++		return false
++	if f.state != "free" and f.state != "charging":
++		return false
++	return SimDetMath.hypot(f.vx, f.vy) >= SimDepth.dashMinShare * flightSpeed(S, f, true, 1.0)
++
++
++static func _in(S: SimState, b, x: float, y: float, z: float) -> bool:
++	if not b.alive or not SimBox.meets(b, x, z, SimDepth.rx, SimDepth.rz):
++		return false
++	var gy: float = WorldStructures.baseY(S, b)
++	return y >= gy - 2.0 * SimDepth.ry and y <= gy + WorldStructures.curH(b)
++
++
++## Before the line contact's own sweeps: each house a passing dash comes to from outside is broken and taken out of the list, so nothing
++## stops or turns it. Barred landmarks stay in the list, and nothing past one is met. A top-form body that lets go inside a house
++## (wallIn below 0) finishes coming out. wallIn is -1 while the step ends inside one, so the director leaves him there.
++static func _dashPass(S: SimState, f, list: Array, x0: float, y0: float, z0: float, line: bool) -> Array:
++	if not S.dashThroughOn:
++		return list
++	var dash: bool = dashThrough(S, f)
++	if not dash and not (f.wallIn < 0 and f.tier >= SimDepth.dashFromTier):
++		return list
++	var kept: Array = []
++	var barred: Array = []
++	var rest: Array = []
++	for bi in list:
++		if WorldSettle.noTarget(S.buildings[bi].landmark):
++			barred.append(bi)
++			kept.append(bi)
++		else:
++			rest.append(bi)
++	var ex: float = f.x
++	var ey: float = f.y
++	var ez: float = f.z
++	if not barred.is_empty():
++		var hb: Dictionary = WorldStructures.sweep(S, barred, x0, y0, z0, ex, ey, ez, SimDepth.rx, SimDepth.ry, SimDepth.rz, line)
++		if hb.hit:
++			ex = hb.x
++			ey = hb.y
++			ez = hb.z
++	for bi in rest:
++		var b = S.buildings[bi]
++		if _in(S, b, x0, y0, z0):
++			continue   # inside already: it was broken as he came to it
++		if dash:
++			var h: Dictionary = WorldStructures.sweep(S, [bi], x0, y0, z0, ex, ey, ez, SimDepth.rx, SimDepth.ry, SimDepth.rz, line)
++			if h.hit:
++				var touching: bool = f.wallIn < 0 and absf(SimWrap.sdx(x0, h.x)) < 0.001 and absf(float(h.y) - y0) < 0.001
++				if not touching:   # the face he ended the last step on is the same entry
++					_dashBreak(S, f, b, float(h.y), x0)
++				f.wallIn = -1
++				continue
++		kept.append(bi)
++	var within: bool = false
++	for bi in rest:
++		if _in(S, S.buildings[bi], f.x, f.y, f.z):
++			within = true
++	f.wallIn = -1 if within else 0
++	return kept
++
++
++## The house through the sent body's own path (WorldBrunt.through: the ladder, floors, neighbours, debris, the event). The dasher's
++## launch fields and every fighter's menace and anguish are put back: a dash is no launch, and nobody gains by the city.
++static func _dashBreak(S: SimState, f, b, y: float, x0: float) -> void:
++	var dir: float = 1.0 if SimWrap.sdx(x0, f.x) >= 0.0 else -1.0
++	var keep: Array = [f.launchBy, f.launchT, f.launchSpecial, f.chainEvt, f.flightHits, f.splashed.duplicate()]
++	var meters: Array = S.fighters.map(func(o): return [o.menace, o.anguish])
++	f.launchBy = f
++	f.launchT = 1.0
++	f.launchSpecial = false
++	f.chainEvt = 0.0
++	f.flightHits = 0
++	f.splashed = PackedInt32Array()
++	WorldBrunt.through(S, f, b, y, SimWrap.wrap(b.x - dir * b.w * 0.5), dir, SimDepth.dashDamageShare)
++	f.launchBy = keep[0]
++	f.launchT = keep[1]
++	f.launchSpecial = keep[2]
++	f.chainEvt = keep[3]
++	f.flightHits = keep[4]
++	f.splashed = keep[5]
++	for n in S.fighters.size():
++		S.fighters[n].menace = meters[n][0]
++		S.fighters[n].anguish = meters[n][1]
++
++
++## The wall ahead for the turn up it (wallTurn): a passing dash sees only barred landmarks.
++static func _dashFace(S: SimState, f, dir: float, lead: float, rise: float) -> Dictionary:
++	var face: Dictionary = _turnFace(S, f, dir, lead, rise)
++	if face.is_empty() or not dashThrough(S, f) or WorldSettle.noTarget(S.buildings[int(face.b)].landmark):
++		return face
++	return {}
++
++
+ static func wallTurnForget(f) -> void:
+ 	f.turnDir = 0
+ 	f.turnB = -1
+diff --git a/sim/core/sim.gd b/sim/core/sim.gd
+index eab4b6f..f6cf4ba 100644
+--- a/sim/core/sim.gd
++++ b/sim/core/sim.gd
+@@ -193,6 +193,7 @@ static func _mHead(J: MatchJob) -> void:
+ 	# made, since with it on the buildings' index takes those across the fighters' line (WorldStructures.inBand)
+ 	S.wallsOn = setup.get("walls", SimDepth.walls()) == true   # ADR 0015, buildings collide: depth.json's "walls", or the setup's own for this match; before the world is made, since the buildings' index reads it (WorldStructures.inBand)
+ 	S.wayOverOn = S.wallsOn and setup.get("wayOver", SimDepth.wayOver()) == true   # the turn up a wall (SimFighter.wallTurn), only with the walls: depth.json's "wayOver", or the setup's
++	S.dashThroughOn = S.wallsOn and setup.get("dashThrough", SimDepth.dashThrough()) == true   # a high form's dash through houses (depth.json dashThrough)
+ 	S.frame = null   # a field world's line and swing (sim/core/field.gd): a gen 3 setup sets them
+ 	S.frame0 = null
+ 	S.swing = null
+diff --git a/sim/core/state.gd b/sim/core/state.gd
+index 48a34a3..aa2b8b9 100644
+--- a/sim/core/state.gd
++++ b/sim/core/state.gd
+@@ -89,6 +89,7 @@ var depthOn: bool = false             # fight lanes: depth is physical (the dire
+ var ringsOn: bool = false             # two rings (sim/core/rings.gd): data/fight/rings.json's switch, or the setup's "rings", in a match of two fights on a field world
+ var wallsOn: bool = false             # ADR 0015, buildings collide: depth.json's "walls", or the setup's; the contact runs for every body, depth on or off
+ var wayOverOn: bool = false           # ... and a flight or a dash turns up a wall (SimFighter.wallTurn): depth.json's "wayOver", or the setup's
++var dashThroughOn: bool = false      # a high form's dash goes through houses (depth.json dashThrough, or the setup's "dashThrough")
+ var powerOn: bool = false             # one energy model (sim/core/power.gd): data/fight/power.json's switch or the setup's
+ var powerFlat: float = 5000.0         # ... flat-out flight's base for this match
+ var powerTravel: float = 2.0          # ... a send's factor along the line for this match: launchTravel, or the setup's "travel" (the page's slider)
+diff --git a/sim/core/tools/dash_through_check.gd b/sim/core/tools/dash_through_check.gd
+new file mode 100644
+index 0000000..5509b0a
+--- /dev/null
++++ b/sim/core/tools/dash_through_check.gd
+@@ -0,0 +1,152 @@
++extends SceneTree
++## Dash through houses (data/combat/depth.json dashThrough; SimFighter.dashThrough). Each row with its control. A player's dash is driven by
++## hand: the fighter's step alone, on the hand-made arena with the walls on.
++##   godot --headless --path . --script res://sim/core/tools/dash_through_check.gd
++
++var fails: int = 0
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok    " if cond else "FAIL  ") + what)
++	if not cond:
++		fails += 1
++
++
++func _new(on) -> SimState:
++	var S := SimCore.createSim()
++	var setup: Dictionary = {"world": "arena", "walls": true}
++	if on != null:
++		setup["dashThrough"] = on
++	SimCore.newMatch(S, 4, {"p1": false, "p2": false}, setup)
++	return S
++
++
++## P1 just before house bi, dashing along x at the dash's full speed; P2 far away.
++func _aim(S: SimState, bi: int, tier: float) -> void:
++	var b = S.buildings[bi]
++	var f = S.fighters[0]
++	S.fighters[1].x = SimWrap.wrap(b.x + 4000.0)
++	f.state = "free"
++	f.tier = tier
++	f.ki = 100.0
++	f.z = b.z
++	f.y = WorldStructures.baseY(S, b) + minf(20.0, WorldStructures.curH(b) * 0.5)
++	f.x = SimWrap.wrap(b.x - b.w * 0.5 - SimDepth.rx - 30.0)
++	f.input.mx = 1.0
++	f.input.my = 0.0
++	f.input.dash = true
++	f.vx = SimFighter.flightSpeed(S, f, true, 1.0)
++	f.vy = 0.0
++
++
++func _meters(S: SimState) -> String:
++	return str(S.fighters.map(func(o): return [o.menace, o.anguish]))
++
++
++## Steps until P1 has had time to clear `far` units past house bi's middle.
++func _run(S: SimState, bi: int, far: float = 0.0) -> Dictionary:
++	var b = S.buildings[bi]
++	var f = S.fighters[0]
++	var hp0: float = b.hp
++	var m0: String = _meters(S)
++	var prev: float = f.vx
++	var low: float = 1.0
++	var ticks: int = int((b.w + 2.0 * SimDepth.rx + 60.0 + far) / maxf(f.vx * SimConst.DT, 1.0)) + 4
++	for t in ticks:
++		SimFighter.stepFighter(S, f, SimConst.DT)
++		if prev > 1.0:
++			low = minf(low, f.vx / prev)
++		prev = f.vx
++	return {"past": SimWrap.sdx(b.x, f.x) > b.w * 0.5, "broke": b.hp < hp0 or not b.alive, "low": low, "meters": _meters(S) == m0}
++
++
++func _one(on, bi: int, tier: float, far: float = 0.0) -> Array:
++	var S := _new(on)
++	_aim(S, bi, tier)
++	var r: Dictionary = _run(S, bi, far)
++	return [S, r]
++
++
++func _hash(S: SimState) -> String:
++	return str(SimHash.collect(S, "gameplay"))
++
++
++func _open(b) -> bool:
++	return b.alive and not WorldSettle.noTarget(b.landmark)
++
++
++func _init() -> void:
++	var probe := _new(false)
++	# The house is chosen by the control alone: one that stops the dash with the switch off.
++	var bi: int = -1
++	for i in probe.buildings.size():
++		if _open(probe.buildings[i]) and not _one(false, i, 4.0)[1].past:
++			bi = i
++			break
++	if bi < 0:
++		_ok(false, "a house on the arena stops a dash with the switch off")
++		quit(1)
++		return
++
++	var on4: Array = _one(true, bi, 4.0)
++	var off4: Array = _one(false, bi, 4.0)
++	_ok(on4[1].past and on4[1].broke and on4[1].low > 0.99, "the highest form goes through house %d, which breaks, at the same speed the tick after (%s)" % [bi, on4[1]])
++	_ok(not off4[1].past and not off4[1].broke, "control, switch off: the same dash stops and breaks nothing")
++	_ok(on4[1].meters, "no menace or anguish for anybody from it")
++
++	var on3: Array = _one(true, bi, 3.0)
++	_ok(not on3[1].past and not on3[1].broke, "the form below stops")
++	SimDepth.dashFromTier = 3.0
++	_ok(_one(true, bi, 3.0)[1].past, "control, fromTier 3: that form goes through")
++	SimDepth.dashFromTier = 4.0
++
++	var barred: int = 0
++	for i in range(1, 40):
++		if WorldSettle.noTarget(i):
++			barred = i
++			break
++	_ok(barred > 0, "the landmarks' data has a barred one")
++	for tier in [4.0, 3.0]:
++		var S := _new(true)
++		_aim(S, bi, tier)
++		S.buildings[bi].landmark = barred
++		var r: Dictionary = _run(S, bi)
++		_ok(not r.past and not r.broke, "a barred landmark stops form %d (control: the row above, the same house unbarred)" % int(tier))
++
++	var a: int = -1
++	var c: int = -1
++	var gap: float = 0.0
++	for i in probe.buildings.size():
++		for j in probe.buildings.size():
++			var p = probe.buildings[i]
++			var q = probe.buildings[j]
++			var d: float = SimWrap.sdx(p.x, q.x)
++			if a < 0 and i != j and _open(p) and _open(q) and absf(p.z - q.z) < 10.0 and d > (p.w + q.w) * 0.5 and d < (p.w + q.w) * 0.5 + 300.0 and not _one(false, i, 4.0)[1].past:
++				a = i
++				c = j
++				gap = d
++	if a < 0:
++		_ok(false, "the arena has two houses in a row")
++	else:
++		var two: Array = _one(true, a, 4.0, gap)
++		var hp: float = probe.buildings[c].hp
++		_ok(two[1].broke and (two[0].buildings[c].hp < hp or not two[0].buildings[c].alive), "houses %d and %d in a row both break in one dash" % [a, c])
++		var none: Array = _one(false, a, 4.0, gap)
++		_ok(none[0].buildings[c].hp == hp, "control, switch off: the second is untouched")
++
++	var R := _new(true)
++	_aim(R, bi, 4.0)
++	var snap = NetSnapshot.take(R)
++	_run(R, bi)
++	var h1: String = _hash(R)
++	NetSnapshot.restore(R, snap)
++	_run(R, bi)
++	_ok(_hash(R) == h1, "after a rewind the same dash gives the same hash")
++	_ok(_hash(on4[0]) == h1, "and so does a fresh match (two PCs)")
++	_ok(_hash(off4[0]) != h1, "control: the hash sees it, the switch off differs")
++
++	_ok(_hash(_one(null, bi, 4.0)[0]) == _hash(off4[0]), "switch off is today's hash: a setup that says nothing matches one that says off")
++	_ok(_hash(_one(false, bi, 3.0)[0]) == _hash(on3[0]), "the switch itself adds nothing to the state hash (the form below, on against off)")
++
++	print("%d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/schemas/combat-depth.schema.json b/tools/schemas/combat-depth.schema.json
+index 18e2b2a..f72a382 100644
+--- a/tools/schemas/combat-depth.schema.json
++++ b/tools/schemas/combat-depth.schema.json
+@@ -22,6 +22,17 @@
+       "type": "boolean",
+       "description": "ADR 0015, buildings collide: the contact rule for every body, depth on or off; with depth off at the line's own depth (Simulation, sim/core/fighter.gd contactLine; sim/core/swing.gd's stop-short). A setup may set its own \"walls\". Optional: absent is off."
+     },
++    "dashThrough": {
++      "type": "object",
++      "additionalProperties": false,
++      "required": ["enabled", "fromTier", "minShare", "damageShare"],
++      "properties": {
++        "enabled": {"type": "boolean"},
++        "fromTier": {"type": "integer", "minimum": 1, "maximum": 4},
++        "minShare": {"type": "number", "minimum": 0, "maximum": 1},
++        "damageShare": {"type": "number", "minimum": 0, "maximum": 1}
++      }
++    },
+     "wayOver": {
+       "type": "object",
+       "required": [
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index a4574b9..95cd88e 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1250,6 +1250,16 @@
+       "path": ["play", "standClear"],
+       "from": false,
+       "to": true
++    },
++    {
++      "id": "dash_through",
++      "what": "At the highest power, a dash goes straight through a house and breaks it.",
++      "owner": "Simulation (Orb, 28 December; docs/ep/vision.md)",
++      "file": "data/combat/depth.json",
++      "path": ["dashThrough", "enabled"],
++      "from": false,
++      "to": true,
++      "needs": ["walls"]
+     }
+   ]
+ }
