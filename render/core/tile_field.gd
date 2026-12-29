@@ -2804,6 +2804,7 @@ func height_at(d: Vector3, finest: int = LEVELS - 1) -> float:
 			var hs: PackedFloat32Array = _hs[lay]
 			var q: int = b0 * TEX + a0
 			_at_lay = lay if L >= RenderLook.TILE_GROOVE_LEVEL else -1
+			_at_any = lay
 			_at_q = q
 			_at_a = fa
 			_at_b = fb
@@ -2816,6 +2817,32 @@ func height_at(d: Vector3, finest: int = LEVELS - 1) -> float:
 				y += floor_lift(d, y, _marks_at(lay, q, fa, fb), true)
 			return y
 	return 0.0
+
+
+var _at_any: int = -1   # the layer height_at read last, whatever its level
+var bare_pal: int = 0   # the palette column at the place bare_at read last (RenderBiomeLook)
+
+
+## The drawn ground at a planet direction as it was before anything dug it: height_at's own triangles, from the heights each tile keeps without its marks (_bs; a draft's, the wider tile's it was copied from;
+## a tile no mark reached, its own). For a building's footing, which goes by the lot it was built on (RenderCollapse.footing).
+func bare_at(d: Vector3) -> float:
+	_at_any = -1
+	height_at(d)
+	if _at_any < 0:
+		return 0.0
+	var q: int = _at_q
+	bare_pal = int((_cs[_at_any] as PackedByteArray)[q * 4])
+	var hs: PackedFloat32Array = _bs[_at_any]
+	if hs.is_empty():
+		hs = _drafts.get(_keys[_at_any], _hs[_at_any])
+	if _at_a + _at_b <= 1.0:
+		return hs[q] + _at_a * (hs[q + 1] - hs[q]) + _at_b * (hs[q + TEX] - hs[q])
+	return hs[q + TEX + 1] + (1.0 - _at_a) * (hs[q + TEX] - hs[q + TEX + 1]) + (1.0 - _at_b) * (hs[q + 1] - hs[q + TEX + 1])
+
+
+## A planet direction's place on the match's first line, x along it and z in depth: dir_at the other way round.
+func line_place(d: Vector3) -> Vector2:
+	return Vector2(fposmod(float(_S.frame0.x0) + atan2(d.dot(_t0), d.dot(_p0)) * R, SimConst.W), asin(clampf(d.dot(_s0), -1.0, 1.0)) * R)
 
 
 ## How far the grooves dug the ground at the place height_at read last, 0 where its tile is too coarse to hold one: from the tile's own points, so it's the trench as it's drawn.

@@ -111,6 +111,8 @@ const Z_BUILDING_FRONT: float = -140.0   # a building with no depth from the sim
 const IMPLODE_S: float = 0.5
 const COLLAPSE_POOL: int = 48   # the collapse (data/render/collapse.json): building instances kept for tiers in the air, behind the fighter plane (eight towers of six)
 const COLLAPSE_POOL0: int = 12  # ... and in row 0, in front of it
+const COLLAPSE_POOL_HOLE: int = 96    # ... with VFX's house_into_hole on: a beam through a village brings its houses down together, two or three tiers each
+const COLLAPSE_POOL0_HOLE: int = 24
 ## The roof break (Game Design's roof send, World's data/biomes/roof.json; docs/rendering/pending/roof-break/). A house a felled body is
 ## sent down into breaks where he went in: a ragged hole of ROOF_HOLE_R units (at most ROOF_HOLE_W of the house's width) round his
 ## entry, in its roof's top, reaching ROOF_HOLE_DEEP times that down through the lid and the floors under it, opening over ROOF_HOLE_TICKS
@@ -869,6 +871,16 @@ const NEAR_FLOOR_K: float = 0.7
 const NEAR_FLOOR_BAND: float = 400.0
 ## A building's foot on the tile ground. TILE_FOOT_CAP: the deepest its body goes under its base (World: docs/world/lot-gap.md). TILE_FOOT_READS: footings read a frame; TILE_FOOT_SCAN: buildings looked at a frame; TILE_FOOT_NEAR: after the first pass, only those this near the camera on the planet (the cosine of the angle).
 const TILE_FOOT_CAP: float = 320.0
+## The plain footing (data/render/collapse.json footing; docs/rendering/village-houses.md). EARTH_SPARE: the earth under a house over a hole goes this much deeper than World can ever dig (craters.json
+## globe.floor), so no hole shows its underside. DUG_BACK: the marks looked at again when a rollback has laid the last ones anew.
+## FOOT_SHORT: all of its footing a house that falls over a hole still shows.
+const EARTH_SPARE: float = 120.0
+const FOOT_SHORT: float = 40.0
+## FOOT_UNDER: a standing house nothing has dug under has this much earth under its footing: a finer tile can lie that much lower than the one its footing was read on (17 units measured), and no gap shows till it's read again.
+## TILE_FOOT_NOW: footings read in the frame a tile comes under them, at most, the nearest to the camera first; the rest in the next frames.
+const FOOT_UNDER: float = 48.0
+const TILE_FOOT_NOW: int = 8
+const DUG_BACK: int = 64
 const TILE_FOOT_READS: int = 6
 const TILE_FOOT_SCAN: int = 64
 const TILE_FOOT_NEAR: float = 0.985

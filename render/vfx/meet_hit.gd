@@ -158,6 +158,7 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
 	var debris: VfxDebris = hub.debris
 	var cap: float = z_cap(S)
 	debris.z_cap = cap
+	debris.wall = hub.piece_tone(S, bi)      # its chips and chunks come off this wall (wall_pieces)
 	# A body sliding down a face sends a hit nearly every tick (27 glances in half a second in a played Pile-On): one burst, then only a little dust, until it has been off that building for `let_go_s`.
 	var key: int = actor * 1000003 + bi
 	if _held.has(key):
@@ -169,6 +170,7 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
 				h["dust"] = _t
 				debris.meet_puffs(S, xi, yi, minf(fz, cap), 1, 40.0 * size_mult(tier), 90.0 * size_mult(tier))
 			debris.z_cap = INF
+			debris.wall = Color(0.0, 0.0, 0.0, 0.0)
 			return
 	_held[key] = {"t": _t, "o": outcome, "dust": _t}
 	# Several buildings bursting inside a second is what flashes: one burst is bright, and those that follow before the gap is over are dust and falling pieces (the EP, 21 December).
@@ -218,6 +220,7 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
 			_chain.erase(actor)
 	debris.dull = false
 	debris.z_cap = INF
+	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
 
 
 ## The big pieces of a crash through: each solved to land at its own slot, on the heap where the building fell, else at the foot of the far face.

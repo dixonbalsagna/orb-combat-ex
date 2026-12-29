@@ -2009,6 +2009,15 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^house foot check FAILED' "$out"
+      - name: "A house whose ground is dug away never looks like a taller house: a beam's digs through a village, every wall on every frame; under its footing there is earth or nothing, and none hangs (village_houses_check)"
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/village_houses_check.gd'
+      - name: "... negative control (walls drawn down to the ground there is now, as until 2026-12-27: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/village-neg.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/village_houses_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^village houses check FAILED' "$out"
       - name: "No solid wall hides any part of a player, and no house that hides nobody stands open: behind houses, in them, beside them, as they fall, after a turn, down a street (house_seen_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd'

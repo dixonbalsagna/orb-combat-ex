@@ -7,6 +7,8 @@
 //     (so the quad's height is 0.866 of its width), a flat fill and a rim line (the mines' plates)
 //   5 diamond: x = rim share, y = fill alpha; a square turned on its corner, its points at the four edges of the quad (the timed blow's contact mark)
 //   6 wedge: x = half-width at the head (UV.x = 1), y = at the tail, hard-edged and even along its length (dash_view.gd: the copies' limbs and the tracers)
+//   7 wall slab (collapse_view.gd): a flat face, and along one end and one side a darker band, its thickness. x, y = the band's share of the length and of the height, signed by
+//     which end and side it is on; w = what the band keeps of the colour
 //   3 aura: x = lobes (0 none, 1 shoulders, 2 shoulders and a low round crest, 3 shoulders, crest and hips), y = fill alpha; a cel body: a flat fill and a
 //     rim line, every tip round (nothing pointed, nothing flame-shaped)
 // COLOR is the colour, alpha the step. Cel style: hard edges with a one-pixel anti-aliased edge, except the soft discs.
@@ -30,6 +32,7 @@ void vertex() {
 
 void fragment() {
 	float a = 0.0;
+	float k = 1.0;
 	vec2 p = UV * 2.0 - 1.0;
 	if (v_custom.z < 0.5) {
 		float v = UV.y * 2.0 - 1.0;
@@ -45,6 +48,11 @@ void fragment() {
 	} else if (v_custom.z < 2.5) {
 		float r = length(p);
 		a = pow(max(1.0 - r, 0.0), max(v_custom.x, 0.1));
+	} else if (v_custom.z > 6.5) {
+		a = 1.0;
+		if (p.x * sign(v_custom.x) > 1.0 - 2.0 * abs(v_custom.x) || p.y * sign(v_custom.y) > 1.0 - 2.0 * abs(v_custom.y)) {
+			k = v_custom.w;
+		}
 	} else if (v_custom.z > 5.5) {
 		float v = UV.y * 2.0 - 1.0;
 		float hw = mix(v_custom.y, v_custom.x, UV.x);
@@ -89,6 +97,6 @@ void fragment() {
 		float edge = smoothstep(-0.35, 0.0, d);
 		a = max(inside * v_custom.y * (0.55 + 0.45 * edge), rim);
 	}
-	ALBEDO = COLOR.rgb;
+	ALBEDO = COLOR.rgb * k;
 	ALPHA = COLOR.a * a;
 }

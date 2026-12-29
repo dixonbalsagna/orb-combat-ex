@@ -262,6 +262,7 @@ func _run() -> void:
 	_dash_full()
 	_soft_blows()
 	_collapse()
+	_into_hole()
 	_meet_hits()
 	_meteor()
 	_flight_lines()
@@ -291,6 +292,7 @@ func _run() -> void:
 	_ghosts()
 	_vision()
 	_wall_outcome()
+	_wall_pieces()
 	_flash_reserve()
 	_cat_class()
 	_tremor()
@@ -6563,6 +6565,146 @@ func _depth() -> void:
 		_check(false, "a tower to throw glass from")
 
 
+## Pieces off a house in its wall's tone (data/vfx/collapse.json wall_pieces): only their colour changes.
+func _wall_pieces() -> void:
+	print("pieces off a house: the wall's tone, the same number, size and flight")
+	VfxCollapse.warm()
+	var cfg: Dictionary = VfxCollapse._data["wall_pieces"]
+	var shipped: bool = bool(cfg["on"])
+	var runs: Array = []
+	for on in [false, true]:
+		cfg["on"] = on
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 12345)
+		var bi: int = -1
+		for i in range(S.buildings.size()):
+			if int(S.buildings[i].floors) < 5:
+				bi = i
+				break
+		var b = S.buildings[bi]
+		var h := VfxHub.new()
+		h.destruction_enabled = true
+		h.reset(S, 4)
+		_tick(S, h, [VfxMock.ev("building_hit", {"b": bi, "outcome": "punch", "link": 1, "n": 1, "x": b.x, "y": 100.0, "z": b.z, "spd": 1500.0, "ux": 1.0, "uy": 0.0, "kind": "house", "w": b.w, "h": b.h})])
+		var shapes: Array = []
+		var chunks: int = 0
+		var toned: int = 0
+		var tone: Color = h.piece_tone(S, bi)
+		for q in h.debris.bits:
+			shapes.append([q.kind, q.x, q.y, q.vx, q.vy, q.sx, q.sy, q.rot, q.spin, q.life])
+			if q.kind == VfxDebris.CHUNK:
+				chunks += 1
+				toned += 1 if q.walled and q.col == tone else 0
+		runs.append({"shapes": shapes, "chunks": chunks, "toned": toned, "tone": tone, "walls": h.wall_tones(S, bi), "left": h.debris.wall.a})
+	var off: Dictionary = runs[0]
+	var on_run: Dictionary = runs[1]
+	_check(off["chunks"] > 0 and off["toned"] == 0 and (off["tone"] as Color).a == 0.0, "off, the chunks are as they were (%d)" % off["chunks"])
+	_check(on_run["toned"] == on_run["chunks"] and on_run["chunks"] == off["chunks"], "on, every chunk off the house is its wall's tone (%d of %d)" % [on_run["toned"], on_run["chunks"]])
+	_check(off["shapes"] == on_run["shapes"], "the same pieces, sizes and flight with it off and on (%d)" % (off["shapes"] as Array).size())
+	var face: float = VfxCollapse.p("wall_pieces", "face_k")
+	_check(is_equal_approx((on_run["walls"][0] as Color).r, (off["walls"][0] as Color).r * face), "a fallen house's slabs are a step under its lit front (%.3f of %.3f)" % [(on_run["walls"][0] as Color).r, (off["walls"][0] as Color).r])
+	_check(on_run["left"] == 0.0, "the tone is cleared once the house's pieces are made")
+	# The same through a sent body meeting buildings (meet_hit.gd), which makes its own bursts.
+	var meet: Array = []
+	for on in [false, true]:
+		cfg["on"] = on
+		var S := _meet_match("chain")
+		var h := VfxHub.new()
+		h.destruction_enabled = true
+		h.reset(S, 12345)
+		h.meet.on = true
+		var shapes: Array = []
+		var pale: int = 0
+		var toned: int = 0
+		for t in range(240):
+			SimCore.step(S, [null, null])
+			var evs: Array = S.out.fx.duplicate()
+			S.out.fx.clear()
+			S.out.feed.clear()
+			h.consume(S, evs)
+			for q in h.debris.bits:
+				if q.age > SimConst.DT * 1.5:
+					continue
+				shapes.append([q.kind, q.x, q.y, q.vx, q.vy, q.sx, q.sy])
+				if q.kind == VfxDebris.CHUNK:      # a house's chunk left alone is the pale concrete; the ground's flecks and clods are their own colour
+					pale += 1 if not q.walled and q.mode == 0 and q.col == VfxPalette.steel("light") else 0
+					toned += 1 if q.walled else 0
+		meet.append({"shapes": shapes, "pale": pale, "toned": toned, "left": h.debris.wall.a})
+	_check(meet[0]["pale"] > 0 and meet[0]["toned"] == 0, "crashing through, off: the chunks are as they were (%d)" % meet[0]["pale"])
+	_check(meet[1]["toned"] > 0 and meet[1]["pale"] == 0 and meet[1]["left"] == 0.0, "crashing through, on: every chunk off a house is its wall's tone (%d, %d left pale)" % [meet[1]["toned"], meet[1]["pale"]])
+	_check(meet[0]["shapes"] == meet[1]["shapes"], "and the same pieces, sizes and flight (%d)" % (meet[0]["shapes"] as Array).size())
+	cfg["on"] = true
+	var lum := func(c: Color) -> float:
+		var l: Color = c.srgb_to_linear()
+		return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
+	var SD := SimCore.createSim()
+	SimCore.newMatch(SD, 12345)
+	var hd := VfxHub.new()
+	hd.reset(SD, 4)
+	var least: float = 1.0
+	for i in range(SD.buildings.size()):
+		least = minf(least, minf(lum.call(hd.wall_tones(SD, i)[0]), lum.call(hd.piece_tone(SD, i))))
+	_check(least >= VfxCollapse.p("wall_pieces", "min_lum") - 0.004, "no building's pieces are too dark to see (the darkest %.3f)" % least)
+	_check(lum.call(VfxHub._no_darker(Color(0.6, 0.55, 0.45))) == lum.call(Color(0.6, 0.55, 0.45)), "and a light house's tone is left as it is")
+	cfg["on"] = shipped
+
+
+	_wall_slabs()
+
+
+## A falling building's slabs (collapse_view.gd): with wall_pieces on, a face a little lighter than the wall and two darker sides, always turned from the light.
+func _wall_slabs() -> void:
+	var cfg: Dictionary = VfxCollapse._data["wall_pieces"]
+	var shipped: bool = bool(cfg["on"])
+	var runs: Array = []
+	for on in [false, true]:
+		cfg["on"] = on
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 12345)
+		var bi: int = -1
+		for i in range(S.buildings.size()):
+			if int(S.buildings[i].floors) < 5:
+				bi = i
+				break
+		var b = S.buildings[bi]
+		var h := VfxHub.new()
+		h.destruction_enabled = true
+		h.reset(S, 4)
+		h.collapse.add(S, bi, b.x, b.z, 0.0, b.w, b.h, 0.0, b.x, h.wall_tones(S, bi))
+		var f = h.collapse.falls[0]
+		h.collapse._break(f, f.plan["tiers"][0], 1.0)
+		var v := VfxCollapseView.new()
+		v.update(h, b.x, 4000.0)
+		var slabs: Array = []
+		for i in range(0, v.count, 2):      # each chunk is its slab, then its row of windows
+			var o: int = i * VfxCollapseView.STRIDE
+			slabs.append({"place": [v._buf[o], v._buf[o + 1], v._buf[o + 3], v._buf[o + 4], v._buf[o + 5], v._buf[o + 7]], "col": Color(v._buf[o + 12], v._buf[o + 13], v._buf[o + 14]),
+				"x": v._buf[o + 16], "y": v._buf[o + 17], "shape": v._buf[o + 18], "w": v._buf[o + 19], "dir": Vector2(v._buf[o], v._buf[o + 4]).normalized()})
+		runs.append({"slabs": slabs, "tones": h.wall_tones(S, bi)})
+		v.free()
+	cfg["on"] = shipped
+	var off: Array = runs[0]["slabs"]
+	var lit: Array = runs[1]["slabs"]
+	_check(off.size() > 0 and off.all(func(s): return s.shape == VfxCollapseView.SHAPE_SLAB and s.w == 0.0 and s.x == 1.0), "off, a fallen house's slabs are drawn as they were (%d)" % off.size())
+	_check(lit.size() == off.size() and lit.all(func(s): return s.shape == VfxCollapseView.SHAPE_SIDED), "on, each of them has its two sides (%d)" % lit.size())
+	_check(range(off.size()).all(func(i): return off[i].place == lit[i].place), "the same slabs, sizes and places")
+	var turned: bool = lit.all(func(s):
+		var row := Vector2(-s.dir.y, s.dir.x)
+		var end_n: Vector2 = s.dir * signf(s.x)
+		var side_n: Vector2 = -row * signf(s.y)      # the shader's +y is the quad's lower edge
+		return end_n.dot(VfxCollapseView.LIGHT) <= 0.001 and side_n.dot(VfxCollapseView.LIGHT) <= 0.001)
+	_check(turned, "both darker sides are the ones turned from the light, however the slab lies")
+	var front: float = 0.825      # what the building shader makes of a front wall's tone
+	var tone: float = (runs[0]["tones"][0] as Color).r
+	var dark_tone: float = (runs[0]["tones"][1] as Color).r
+	var ok: bool = true
+	for s in lit:
+		var face: float = s.col.r
+		var of: float = face / (VfxCollapse.p("wall_pieces", "slab_lit"))
+		ok = ok and (absf(of - tone) < 0.02 or absf(of - dark_tone) < 0.02) and face / (of * front) > 1.05 and face * s.w / (of * front) < 0.6
+	_check(ok, "a slab's face is a little lighter than its wall and its sides clearly darker")
+
+
 ## building_hit.outcome "wall" (a held hit, the wall slam): in on the near face and no burst or ring on the far one, as a crack.
 func _wall_outcome() -> void:
 	print("the wall outcome")
@@ -12103,9 +12245,11 @@ func _collapse() -> void:
 	var off: Array = []
 	for g in VfxCollapse.DEFAULTS:
 		for k in VfxCollapse.DEFAULTS[g]:
-			if k != "hit_first" and not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
+			if k != "hit_first" and not (g == "into_hole" and k == "on") and not (g == "wall_pieces" and k == "on") and not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
 				off.append("%s.%s" % [g, k])
 	_check(off.is_empty(), "the compiled numbers equal data/vfx/collapse.json (differs: %s)" % ", ".join(PackedStringArray(off)))
+	var hole_was: bool = VfxCollapse.into_hole_on()
+	VfxCollapse._data["into_hole"]["on"] = false      # the rows here are the fall without into_hole, which has its own (_into_hole)
 	var house: Dictionary = VfxCollapse.plan(400.0, 300.0, 0.0, 1.0)
 	var tower: Dictionary = VfxCollapse.plan(4000.0, 700.0, 0.2, -1.0)
 	_check(is_equal_approx(float(house.dur), 1.5) and is_equal_approx(float(tower.dur), 2.0) and (house.tiers as Array).size() == 2 and (tower.tiers as Array).size() == 6, "a house falls in 1.5 s in two tiers, a tall tower in 2.0 s in six (%.2f/%d, %.2f/%d)" % [house.dur, house.tiers.size(), tower.dur, tower.tiers.size()])
@@ -12219,9 +12363,104 @@ func _collapse() -> void:
 	h0.consume(S, [VfxMock.building_fall(S, 0, "implode", 0.0, S.buildings[0].x)])
 	_check(h0.collapse.falls.is_empty() and h0.collapse.chunks.is_empty(), "switched off, a fall makes no collapse and keeps today's dust (%d jobs)" % h0.debris.jobs.size())
 	view.queue_free()
+	VfxCollapse._data["into_hole"]["on"] = hole_was
 
 
 ## One unfrozen tick for a hub, with the sim's clock moved on by hand (the collapse reads S.T): no match, so a hit-stop cannot hold the test still.
+## A fall that knows the ground under it (collapse.json into_hole; docs/vfx/fall-into-hole.md): every house of a big blast throws pieces, from its own floor line, onto the ground under each piece.
+func _into_hole() -> void:
+	print("a house falls into the hole under it: its floor line, the ground, the whole village")
+	VfxCollapse.warm()
+	var was_on: bool = VfxCollapse.into_hole_on()
+	var S := SimCore.createSim()
+	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"horde": false})
+	var standing: Array = []
+	for k in range(S.buildings.size()):
+		if S.buildings[k].alive:
+			standing.append(k)
+	_check(standing.size() >= 40, "enough buildings to drop a village (%d)" % standing.size())
+	VfxCollapse._data["into_hole"]["on"] = false
+	var plain: Dictionary = VfxCollapse.plan(340.0, 300.0, 0.3, 1.0)
+	var deep: Dictionary = VfxCollapse.plan(340.0, 300.0, 0.3, 1.0, 320.0, -1.0)
+	_check(plain == VfxCollapse.plan(340.0, 300.0, 0.3, 1.0, 0.0, 0.0) and float(plain.drop) == 0.0, "no hole under it: the plan it had")
+	_check(float(deep.lean_dir) == -1.0 and float(deep.tiers[1].brk) <= 0.151 and float(deep.tiers[0].land) > float(plain.tiers[0].land) and float(deep.dur) >= float(deep.tiers[1].land) + 0.09, "over a hole 320 deep the walls go 0.15 s after the top, both reach the bottom (%.2f, %.2f s) and it leans in" % [deep.tiers[0].land, deep.tiers[1].land])
+	_check(VfxCollapse.wait_of(0.8, 320.0) == 0.0 and VfxCollapse.wait_of(0.8, 10.0) == 0.8, "over a hole it does not wait for the ripple")
+	VfxCollapse._data["into_hole"]["on"] = true
+	var n: int = 32
+	var h := VfxHub.new()
+	h.reset(S, 12345)
+	h.collapse_on = true
+	var floors: Dictionary = {}
+	for k in range(n):
+		var bi: int = standing[k]
+		var b = S.buildings[bi]
+		floors[bi] = WorldTerrain.groundY(S, b.x, b.z) + 400.0      # the floor line it stood on, with 400 dug from under it since
+		h._on_collapse(S, {"b": bi, "x": b.x, "w": b.w, "depth": b.h, "delay": 0.5, "cx": b.x - 400.0, "floorY": floors[bi]})
+	_check(h.collapse.falls.size() == n, "%d houses down at once all fall (%d)" % [n, h.collapse.falls.size()])
+	var view := VfxCollapseView.new()
+	root.add_child(view)
+	var seen: Dictionary = {}
+	var low_start: int = 0
+	var off_ground: int = 0
+	var lain: int = 0
+	var most_quads: int = 0
+	for i in range(int(6.0 * 60.0)):
+		_collapse_tick(h, S)
+		for c: VfxCollapse.Chunk in h.collapse.chunks:
+			if not seen.has(c.get_instance_id()):
+				seen[c.get_instance_id()] = c.bi
+				if c.y < float(floors[c.bi]) - 12.0:      # (a tick's fall of a piece thrown downward)
+					low_start += 1
+			if c.lying:
+				lain += 1
+				if absf(c.y - VfxCollapse.rest_y(S, c)) > 0.5:
+					off_ground += 1
+		view.update(h, S.buildings[standing[0]].x, 1.0e7)
+		most_quads = maxi(most_quads, view.count)
+	var threw: Dictionary = {}
+	for id in seen:
+		threw[seen[id]] = true
+	_check(threw.size() == n, "every one of them has thrown pieces (%d of %d)" % [threw.size(), n])
+	_check(low_start == 0, "no piece starts below its house's floor line from before the dig (%d did)" % low_start)
+	_check(lain > 0 and off_ground == 0, "every lying piece is on the ground at its own spot (%d of %d off it)" % [off_ground, lain])
+	_check(most_quads > 0 and most_quads <= int(VfxCollapse.p("into_hole", "ceiling")), "%d houses put %d quads up at the most, under the ceiling of %d" % [n, most_quads, int(VfxCollapse.p("into_hole", "ceiling"))])
+	_check(int(h.collapse.made.get("shed_chunks", 0)) > 0, "past the ceiling the smallest pieces are not thrown (%d)" % int(h.collapse.made.get("shed_chunks", 0)))
+	# Eight houses are under the ceiling: nothing of theirs is shed for the pieces.
+	var h8 := VfxHub.new()
+	h8.reset(S, 12345)
+	h8.collapse_on = true
+	for k in range(8):
+		var b8 = S.buildings[standing[k]]
+		h8._on_collapse(S, {"b": standing[k], "x": b8.x, "w": b8.w, "depth": 340.0, "delay": 0.0, "cx": b8.x - 400.0})
+	for i in range(180):
+		_collapse_tick(h8, S)
+	_check(int(h8.collapse.made.get("shed_chunks", 0)) == 0, "eight houses throw every piece")
+	# Past the sim's cap the rest come as one summary: they are found and fall like the others.
+	var hm := VfxHub.new()
+	hm.reset(S, 12345)
+	hm.collapse_on = true
+	var cx: float = S.buildings[standing[0]].x
+	var near: Array = []
+	for k in standing:
+		if absf(SimWrap.sdx(cx, S.buildings[k].x)) <= VfxCollapse.p("into_hole", "reach") and near.size() < 10:
+			near.append(k)
+	for k in near:
+		S.buildings[k].alive = false
+	var sum := SimState.FxEvent.new()
+	sum.type = "building_fall"
+	sum.mode = "implode"
+	sum.b = -1.0
+	sum.cx = cx
+	sum.x = cx
+	sum.n = near.size()
+	hm.consume(S, [sum])
+	_check(near.size() > 0 and hm.collapse.falls.size() == near.size(), "the houses folded into one event fall one by one (%d of %d)" % [hm.collapse.falls.size(), near.size()])
+	for k in near:
+		S.buildings[k].alive = true
+	view.queue_free()
+	VfxCollapse._data["into_hole"]["on"] = was_on
+
+
 func _collapse_tick(h: VfxHub, S: SimState) -> void:
 	S.T += SimConst.DT
 	var t := SimState.FxEvent.new()

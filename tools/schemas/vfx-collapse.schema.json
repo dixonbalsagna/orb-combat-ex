@@ -8,6 +8,7 @@
     "version",
     "plan",
     "cap",
+    "wall_pieces",
     "chunk",
     "dust"
   ],
@@ -18,6 +19,23 @@
   "properties": {
     "version": {
       "const": 1
+    },
+    "wall_pieces": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": ["on", "face_k", "piece_k", "min_lum", "slab_lit", "slab_shade", "slab_edge"],
+      "properties": {
+        "on": {"type": "boolean"},
+        "face_k": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "piece_k": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "min_lum": {"type": "number", "minimum": 0, "maximum": 0.3},
+        "slab_lit": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "slab_shade": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "slab_edge": {"type": "number", "minimum": 0, "maximum": 0.4}
+      }
     },
     "plan": {
       "type": "object",
@@ -239,6 +257,23 @@
           "exclusiveMinimum": 0,
           "maximum": 1
         }
+      }
+    },
+    "into_hole": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {
+        "^_": true
+      },
+      "required": ["on", "falls", "ceiling", "dust_min", "hole_min", "break_s", "reach"],
+      "properties": {
+        "on": {"type": "boolean"},
+        "falls": {"type": "integer", "minimum": 1, "maximum": 32},
+        "ceiling": {"type": "integer", "minimum": 100, "maximum": 1024},
+        "dust_min": {"type": "integer", "minimum": 0, "maximum": 100},
+        "hole_min": {"type": "number", "exclusiveMinimum": 0},
+        "break_s": {"type": "number", "minimum": 0, "maximum": 1},
+        "reach": {"type": "number", "exclusiveMinimum": 0}
       }
     },
     "meet": {

@@ -319875,6 +319875,38 @@
       }
     },
     {
+      "id": "render-collapse-footing-required",
+      "schema": "render-collapse.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/footing"
+          ],
+          "file": "data/render/collapse.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-collapse-footing-type",
+      "schema": "render-collapse.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/footing": 1
+          },
+          "file": "data/render/collapse.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/footing"
+      }
+    },
+    {
       "id": "render-see-through-required",
       "schema": "render-see-through.schema.json",
       "mutate": [

@@ -25,6 +25,7 @@
     "overlap_check",
     "town_cache_key_check",
     "crater_flatten_check",
+    "undermine_check",
     "slide_out_check",
     "store_near_check",
     "store_near_rows_check",
@@ -178,6 +179,7 @@
     "overlap_check": 245,
     "town_cache_key_check": 133,
     "crater_flatten_check": 33,
+    "undermine_check": 40,
     "store_near_check": 13,
     "store_near_rows_check": 39,
     "store_batch_check": 40,
@@ -267,6 +269,7 @@
     "touch_prof": "profile (timing), no verdict",
     "try_prof": "profile (timing), no verdict",
     "turn_ticks": "profile: the cost of each tick of a calm turn's warm-up, no verdict",
-    "warm_ring_prof": "profile (timing), no verdict"
+    "warm_ring_prof": "profile (timing), no verdict",
+    "beam_house_check": "the staged shot of the small-houses report: parked with undermined-houses, not yet run; it goes to \"run\" once it has passed"
   }
 }

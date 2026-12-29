@@ -182,6 +182,8 @@ static func dig(S: SimState, x: float, energy: float, cause, kind: String, dirx:
 	SimField.far()
 	var r = _digRead(S, x, energy, cause, kind, dirx, vert, special, z, shape, meteor)
 	SimField.near()
+	if r != null:
+		WorldStructures.undermined(S, r.x, r.r * 2.0, cause)   # a level floor and a furrow reach past the bowl
 	return r
 
 
@@ -635,6 +637,8 @@ static func scorch(S: SimState, x: float, P: float, variant: String, cause, z: f
 	SimField.far()
 	_scorchRead(S, x, P, variant, cause, z, vk)
 	SimField.near()
+	if WorldStructures.underminedOn():
+		WorldStructures.undermined(S, x, (SCORCH_HW0 + SCORCH_HW_P * P) * float(vk[1]), cause)
 
 
 static func _scorchRead(S: SimState, x: float, P: float, variant: String, cause, z: float = NAN, vk: Array = [1.0, 1.0]) -> void:
@@ -782,6 +786,9 @@ static func carveSegment(S: SimState, xa: float, xb: float, depth: float, paved:
 	SimField.far()
 	_carveSegmentRead(S, xa, xb, depth, paved, crack, z, halfW, from)
 	SimField.near()
+	if depth > 0.0 and WorldStructures.underminedOn():
+		var half: float = 0.5 * SimWrap.sdx(xa, xb)
+		WorldStructures.undermined(S, SimWrap.wrap(xa + half), absf(half) + 2.0 * maxf(halfW, float(WorldGlobe.settleGroove(depth, halfW)[1])), null)
 
 
 static func _carveSegmentRead(S: SimState, xa: float, xb: float, depth: float, paved: bool, crack: float, z: float = 0.0, halfW: float = SimConst.COL, from: float = NAN) -> void:

@@ -20,6 +20,7 @@ const DEFAULTS: Dictionary = {
 		"slab_base": 0.75, "slab_per_width": 0.12, "stagger_ticks": 12.0, "budget": 160.0, "plume_every": 30.0, "plume_cap": 12.0, "plume_window": 150.0, "plume_shells": 4.0, "plume_reach": 3500.0, "scan_every": 10.0},
 }
 
+var piece_tone: Callable                  # (S, building index) -> the tone of its wall for the panels shed (VfxHub.piece_tone); unset: none
 var made: Dictionary = {}               # counters, for the tests: glass, shed, skirt, belch, plume, skipped, events
 var _found: Array = []                  # the shells seen since the last scan tick: a share of the buildings is looked at each tick
 var plume_ticks: Array = []             # the ticks of the plume puffs still alive
@@ -164,7 +165,9 @@ func _draw(S: SimState, plan: Dictionary, debris: VfxDebris, front: Callable, q:
 		var n3: int = maxi(1, int(round(p("shed_big") * width_k * k)))
 		if bi >= 0 and bi < S.buildings.size():
 			debris.pane = VfxPanes.grid(S, S.buildings[bi])
+		debris.wall = piece_tone.call(S, bi) if piece_tone.is_valid() else Color(0.0, 0.0, 0.0, 0.0)
 		debris.stage_shed(bx, w, g + h * 0.1, g + h, fz, dirx, n3, slab)
+		debris.wall = Color(0.0, 0.0, 0.0, 0.0)
 		debris.pane = {}
 		debris.stage_skirt(S, bx, w, h, fz, maxi(1, int(round(p("skirt_big") * k))))
 		debris.stage_smoke(bx, g + h, fz, maxi(1, int(round(p("belch") * k))), 0.0)
@@ -178,7 +181,9 @@ func _draw(S: SimState, plan: Dictionary, debris: VfxDebris, front: Callable, q:
 			var n2: int = maxi(1, int(round(p("shed_small") * width_k * k)))
 			if bi >= 0 and bi < S.buildings.size():
 				debris.pane = VfxPanes.grid(S, S.buildings[bi])
+			debris.wall = piece_tone.call(S, bi) if piece_tone.is_valid() else Color(0.0, 0.0, 0.0, 0.0)
 			debris.stage_shed(bx, w, g + h * 0.4, g + h, fz, dirx, n2, 0.85 * slab)
+			debris.wall = Color(0.0, 0.0, 0.0, 0.0)
 			debris.pane = {}
 			debris.stage_skirt(S, bx, w, h, fz, maxi(1, int(round(p("skirt_small") * k))))
 			made["shed"] = int(made.get("shed", 0)) + 1

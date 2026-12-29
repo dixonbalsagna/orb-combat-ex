@@ -379,6 +379,7 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		lap = RenderFrameParts.lap("- before the ground's work", lap)
 		field.hold_cards = rims and RenderTileRims.lean
 		field.fill(_fill_slice())
+		pane.planet.feet_now(S, _pv)
 		lap = RenderFrameParts.lap("- the ground's work, grooves and all", lap)
 		if rims:
 			field.sealed_at = RenderTileRims.seal(field, field.sealed_at)
