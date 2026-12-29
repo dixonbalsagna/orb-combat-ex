@@ -1,0 +1,23 @@
+World, 29 December (EP): crater_flatten_check searches a spot for its lift-past-the-ceiling row. No limit moves. NOT PARSED, NOT RUN. Base 9b143308f.
+
+diff --git a/sim/world/tools/crater_flatten_check.gd b/sim/world/tools/crater_flatten_check.gd
+index e15bd9f..8c642b3 100644
+--- a/sim/world/tools/crater_flatten_check.gd
++++ b/sim/world/tools/crater_flatten_check.gd
+@@ -371,6 +371,16 @@ func _picture(x: float) -> void:
+ 	var hill: Dictionary = _reads(x, true, false)
+ 	var cut: Dictionary = _reads(x, true, true)
+ 	var high: Dictionary = _reads(steepX, true, false)
++	if high.carried <= 10:   # the stage: a spot where the lift alone carries points past the ceiling, searched over the hillsides; none leaves the row below red
++		var Sh := _mk()
++		var spots: Array = _hilly(Sh, 96)
++		SimCore.dispose(Sh)
++		for xc in spots:
++			var r: Dictionary = _reads(xc, true, false)
++			if r.carried > 10:
++				high = r
++				print("      stage: the lift alone past the ceiling at x %.0f, planet %d (%d points)" % [xc, int(FIELD.planet), r.carried])
++				break
+ 	var off: Dictionary = _reads(x, false, true)
+ 	WorldCraters.setGlobe(-2080.0, 20.0, 1.25, 0, true)
+ 	var low: Dictionary = _reads(x, true, false)
