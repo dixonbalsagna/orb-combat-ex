@@ -322219,6 +322219,102 @@
       }
     },
     {
+      "id": "render-still-ground-queue-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/queue"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-queue-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/queue": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/queue"
+      }
+    },
+    {
+      "id": "render-still-ground-queue-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/queue": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/queue"
+      }
+    },
+    {
+      "id": "render-still-ground-door-required",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "del": [
+            "/door"
+          ],
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "required",
+        "pointer": ""
+      }
+    },
+    {
+      "id": "render-still-ground-door-type",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/door": 1
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/door"
+      }
+    },
+    {
+      "id": "render-still-ground-door-no-word",
+      "schema": "render-still-ground.schema.json",
+      "mutate": [
+        {
+          "set": {
+            "/door": "on"
+          },
+          "file": "data/render/still-ground.json"
+        }
+      ],
+      "expect": {
+        "rule": "type",
+        "pointer": "/door"
+      }
+    },
+    {
       "id": "render-still-ground-burns-required",
       "schema": "render-still-ground.schema.json",
       "mutate": [

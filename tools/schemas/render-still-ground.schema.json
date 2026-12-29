@@ -6,11 +6,13 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "rims", "kept", "burns"],
+  "required": ["schema", "rims", "kept", "burns", "queue", "door"],
   "properties": {
     "schema": { "const": "render.still-ground/1" },
     "rims": { "type": "boolean" },
     "kept": { "type": "boolean" },
-    "burns": { "type": "boolean" }
+    "burns": { "type": "boolean" },
+    "queue": { "type": "boolean" },
+    "door": { "type": "boolean" }
   }
 }

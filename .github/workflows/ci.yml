@@ -1735,6 +1735,17 @@ jobs:
       - name: "A new tile of ground takes the points it shares with the finished tiles beside it from them, the same to the byte as worked out (tile_beside_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/tile_beside_check.gd'
+      - name: "Ground nobody touched keeps its shape while it's seen, whatever is made of it meanwhile (late_ground_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/late_ground_check.gd'
+      - name: "... negative control (a finished tile goes in at once, as today: must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/late-ground.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/late_ground_check.gd -- --nogrounddoor > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 1\. the camera still' "$out"
       - name: "A beam's burn is in the ground the frame it comes, in one step, with trenches on (burn_ground_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/burn_ground_check.gd'

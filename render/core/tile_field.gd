@@ -108,6 +108,19 @@ var _off_c0: int = -1                # ... the first column in reach when none d
 var _off_late: Array = []            # [frame, first, last] the columns each new mark reaches: for those no re-bake covers
 var _live: Dictionary = {}           # pane -> the tile keys its current selection uses: these aren't evicted
 var _live_now: Dictionary = {}
+static var queue_on: bool = false    # what's missing is made by how much its lateness would show, and asked for before it's in the picture (data/render/still-ground.json queue; --groundqueue)
+static var door_on: bool = false     # a finished tile waits while a picture has it, or it would move the ground there by half a pixel or more (door; --grounddoor)
+static var pixels: float = 2239.0    # units off at which one unit is one pixel, in a picture 1200 high
+const HALF_PIXEL: float = 0.5        # (Legal's, RL-571: fixed)
+const DOOR_MOST: int = 96            # tiles that wait at most; the one that has waited longest goes, and is made again if it's wanted
+var eyes: Dictionary = {}            # view -> a call: how near the nearest of tile k is to its camera, INF when it was out of its last picture and is out of this one
+var _door: Dictionary = {}           # a finished tile that waits -> [its job as _hold keeps one, how many marks there were]
+var touch: Dictionary = {}           # the tiles a fighter touches now or will in the next tenth of a second (RenderTileGround._touching): the only ones let in while they're seen
+var _through: bool = false
+var door_in: int = 0                 # let in after a wait; let in where it could be seen, for a fighter touches it; and dropped, for a hit reached it while it waited
+var door_forced: int = 0
+var door_lost: int = 0
+var _show: Dictionary = {}           # a wanted tile -> how much its lateness shows (queue)
 var _frame: int = 0
 var _job_key: int = -1
 var _job_h := PackedFloat32Array()
@@ -788,8 +801,12 @@ func _free_slot(k: int) -> int:
 
 
 ## A pane wants this tile drawn at this distance from its pivot. The tile's kept fresh; a missing one joins the queue.
-func want(k: int, dist: float) -> void:
+func want(k: int, dist: float, show: float = 0.0) -> void:
 	_live_now[k] = true
+	if _door.has(k):
+		return
+	if show > 0.0:
+		_show[k] = maxf(show, float(_show.get(k, 0.0)))
 	if _layer.has(k):
 		_stamp[int(_layer[k])] = _frame
 	elif _dug.has(k):
@@ -826,6 +843,8 @@ func asked_left() -> int:
 func fill(budget_us: int) -> void:
 	_frame += 1
 	var t0: int = clock_us()
+	if door_on and not _door.is_empty():
+		_door_let()
 	for k in _wanted:
 		if float(_wanted[k]) < RenderLook.TILE_URGENT_NEAR:
 			_urgent_until = _frame + 30
@@ -888,11 +907,18 @@ func fill(budget_us: int) -> void:
 			var bl: int = LEVELS
 			for part in range(3):   # the wide tiles under the bodies, then those a groove waits for, then the bodies' fine ones
 				for k in (first if part != 1 else _whole_next):
-					if (part == 1 or (((int(k) >> 3) & 7) < RenderLook.TILE_GROOVE_LEVEL) == (part == 0)) and not _layer.has(k) and _free_slot(int(k)) >= 0 and not _on_draft(k):
+					if (part == 1 or (((int(k) >> 3) & 7) < RenderLook.TILE_GROOVE_LEVEL) == (part == 0)) and not _layer.has(k) and not _door.has(k) and _free_slot(int(k)) >= 0 and not _on_draft(k):
 						best = k
 						break
 				if best >= 0:
 					break
+			if best < 0 and queue_on and not _show.is_empty():
+				var most: float = -1.0
+				for k in _wanted:
+					var sh: float = float(_show.get(k, 0.0))
+					if sh > most or (sh == most and int(k) < best):
+						most = sh
+						best = int(k)
 			for k in (_wanted if best < 0 else {}):
 				var kl: int = (int(k) >> 3) & 7
 				if kl < bl or (kl == bl and float(_wanted[k]) < bd):
@@ -903,7 +929,7 @@ func fill(budget_us: int) -> void:
 				while best < 0 and not _ask_list.is_empty():
 					var ak: int = _ask_list.pop_front()
 					_asked.erase(ak)
-					if not _layer.has(ak) and not _on_draft(ak):
+					if not _layer.has(ak) and not _door.has(ak) and not _on_draft(ak):
 						best = ak
 			for k in (_drafts if best < 0 else {}):   # last, the drafts no view looks at: whole. One in view stands as it is, or the ground beside a trench would change shape while he looks at it
 				if not _looked_at(k):
@@ -935,6 +961,7 @@ func fill(budget_us: int) -> void:
 	fill_us = clock_us() - t0
 	_owed = (_owed or not _wanted.is_empty()) and not full
 	_wanted.clear()
+	_show.clear()
 	if (_kept and _frame - _walk_at >= RenderLook.TILE_WALK_FRAMES) or (_owed and _job_key < 0 and _held.is_empty() and _rebake.is_empty()):
 		walks += 1
 		_walk_at = _frame
@@ -1530,6 +1557,16 @@ func _store() -> void:
 			_job_dirty = PackedInt32Array()
 			_job_dirty_by = []
 			return
+		if door_on and not _through and slot < 0 and not _may_in(_job_key):
+			var mine: Dictionary = _held
+			var w: int = _job_key
+			_hold()
+			_door[w] = [_held, int(_S.storeN)]
+			_held = mine
+			_job_due = false
+			if _door.size() > DOOR_MOST:
+				_door.erase(_door.keys()[0])
+			return
 		_drafts.erase(_job_key)
 		_draft_of.erase(_job_key)
 		_unburnt.erase(_job_key)
@@ -1564,6 +1601,115 @@ func _store() -> void:
 	_job_due = false
 	if not _drafts.is_empty():
 		_draft_again(made)
+
+
+## THE DOOR. May the finished tile in hand go into the ground now? Yes or no for the whole tile (Legal's RL-571): where no picture had it or has it, or where no point of it moves by half a pixel at the nearest it
+## could be. And, seen or not, where a fighter touches it or is about to (touch; Legal's RL-594: from where he is and where he's going only, one frame, no blend): he stands on what's there. Those are counted.
+## What's only made first (first) waits like any other.
+func _may_in(k: int) -> bool:
+	var near: float = _seen_at(k)
+	if near == INF:
+		return true
+	if _step_in_hand(k, HALF_PIXEL * near / pixels):
+		return true
+	if touch.has(k):
+		door_forced += 1
+		return true
+	return false
+
+
+func _seen_at(k: int) -> float:
+	var near: float = INF
+	for e in eyes.values():
+		near = minf(near, float((e as Callable).call(k)))
+	return near
+
+
+## Does no point of the tile in hand lie `least` units or more off the ground that's drawn there, from the finest wider tile there is?
+func _step_in_hand(k: int, least: float) -> bool:
+	var f: int = k & 7
+	var L: int = (k >> 3) & 7
+	var i: int = (k >> 6) & 511
+	var j: int = k >> 15
+	for up in range(1, L + 1):
+		var lay: int = int(_layer.get(key_of(f, L - up, i >> up, j >> up), -1))
+		if lay < 0:
+			continue
+		var hs: PackedFloat32Array = _hs[lay]
+		var per: float = 1.0 / float(1 << up)
+		var a0: float = float(i & ((1 << up) - 1)) * float(CELLS) * per + 1.0
+		var b0: float = float(j & ((1 << up) - 1)) * float(CELLS) * per + 1.0
+		for b in range(CELLS + 1):
+			var gb: float = b0 + float(b) * per
+			var qb: int = mini(int(gb), TEX - 2)
+			var fb: float = gb - float(qb)
+			for a in range(CELLS + 1):
+				var ga: float = a0 + float(a) * per
+				var qa: int = mini(int(ga), TEX - 2)
+				var fa: float = ga - float(qa)
+				var q: int = qb * TEX + qa
+				var was: float = lerpf(lerpf(hs[q], hs[q + 1], fa), lerpf(hs[q + TEX], hs[q + TEX + 1], fa), fb)
+				if absf(_job_h[(b + 1) * TEX + a + 1] - was) >= least:
+					return false
+		return true
+	return false
+
+
+## Each frame, before anything is made: the tiles that wait and may go in now.
+func _door_let() -> void:
+	for k in _door.keys():
+		if _layer.has(k):
+			_door.erase(k)
+			continue
+		var under: bool = touch.has(k)
+		if not under and _seen_at(k) < INF:
+			continue
+		var w: Array = _door[k]
+		_door.erase(k)
+		if _hit_since(k, int(w[1])):
+			door_lost += 1
+			continue
+		_whole_next.erase(k)
+		door_in += 1
+		door_forced += 1 if under and _seen_at(k) < INF else 0
+		var aside: Dictionary = _held
+		var due: bool = _job_due
+		var last: bool = _set_last
+		var mine: Dictionary = {}
+		if _job_key >= 0:
+			_hold()
+			mine = _held
+		_held = w[0]
+		_resume()
+		_through = true
+		_store()
+		_through = false
+		if not mine.is_empty():
+			_held = mine
+			_resume()
+			_job_due = due
+		_held = aside
+		_set_last = last
+
+
+## Has a mark from the n0-th on come within tile k's reach? Generously: it's only made again.
+func _hit_since(k: int, n0: int) -> bool:
+	var L: int = (k >> 3) & 7
+	var n: int = level_n(L)
+	var mid: Vector3 = RenderTileGround._center(k & 7, n, (k >> 6) & 511, k >> 15)
+	for m in range(n0, int(_S.storeN)):
+		var o: int = m * WorldStore.STRIDE
+		var kd: int = int(_S.store[o])
+		var a := Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])
+		var far: float = mid.angle_to(a) * R
+		var reach: float = 4.0 * float(_S.store[o + 4])
+		if kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
+			var z := Vector3(_S.store[o + 4], _S.store[o + 5], _S.store[o + 6])
+			far = minf(far, mid.angle_to(z) * R)
+			reach = 4.0 * float(_S.store[o + 8]) + a.angle_to(z) * R
+		if far < reach + edge() / float(n):
+			return true
+	return false
 
 
 ## The nodes in hand go into a layer as tile _job_key.
@@ -2995,6 +3141,10 @@ func _marks_ask() -> void:
 			_set_begin()
 		return
 	var c: int = RenderLineMarks.same(_S.store, _marks_was, mini(n, _marks_n))
+	if c < _marks_n:   # (a tile that waits with a mark in it that never was goes)
+		for k in _door.keys():
+			if int(_door[k][1]) > c:
+				_door.erase(k)
 	if c < _marks_n:   # (taken back by a rollback: what waits to be cut asks again below, by its new place)
 		_first_n = _cuts.slice(0, _first_n).filter(func(q: int) -> bool: return q < c).size()
 		_cuts = _cuts.filter(func(q: int) -> bool: return q < c)

@@ -368,10 +368,17 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 	if _copy_t % 30 == 1:
 		_copy_ground(pane.planet._terrain_mat)
 		_copy_to(water_mat, pane.planet._water_mat)
+	if RenderTileField.door_on:
+		if host.ticks > 0:   # (nobody has seen the ground before the first tick)
+			_look_out(cam_d, cam_h, reff, vp)
+		else:
+			_eye_now = []
+			_eye_was = []
 	if pane.planet.source == null and not held:
 		# This frame's tiles first, then what's drawn of them, then the bodies' lift from it: filled last, a tile was in the lift a frame before it was in the picture.
 		_look_ahead(S, tk)
 		field.first = _under_bodies(host, a)
+		field.touch = _touching(host, a) if RenderTileField.door_on else {}
 		field.new_from = host.marks_before()
 		field.own_lines = host.plough.lines(field, S) if RenderPlough.on and RenderPlough.cut_first else []
 		field.still = host.paused
@@ -818,12 +825,47 @@ func _under_bodies(host: SimHost, a: float) -> Array:
 			var k: int = RenderTileField.key_at(d, L)
 			if not field.has(k) and not out.has(k):
 				out.append(k)
+	if RenderTileField.queue_on:   # ... and round every fighter, however high he flies, and where he'll be: he may come down there
+		for L in range(1, RenderTileField.LEVELS - 1):
+			for i in range(S.fighters.size()):
+				if host.away(i):
+					continue
+				for ahead in [0.0, 0.5, 1.0]:
+					for side in [0.0, -300.0, 300.0]:
+						var k: int = RenderTileField.key_at(field.dir_at(SimWrap.wrap(host.fighter_x(i, a) + float(S.fighters[i].vx) * ahead + side), host.fighter_z(i, a), S.frame), L)
+						if not field.has(k) and not out.has(k):
+							out.append(k)
+	return out
+
+
+## The tiles the door lets in while they're seen (RenderTileField.touch): those a fighter touches now, his feet under TOUCH_NEAR units over the match's ground, or will within a tenth of a second as he goes. Never by the
+## camera or by how much of the picture is new, and nothing wider without Legal (RL-594). What's under him higher up, or further ahead, is made first (_under_bodies) and waits outside.
+const TOUCH_NEAR: float = 40.0
+const TOUCH_SOON: Array = [0.0, 0.05, 0.1]
+func _touching(host: SimHost, a: float) -> Dictionary:
+	var out: Dictionary = {}
+	var S: SimState = host.S
+	if not field.field_world:
+		return out
+	for i in range(S.fighters.size()):
+		if host.away(i):
+			continue
+		var y: float = host.fighter_pose(i, a).y
+		var z: float = host.fighter_z(i, a)
+		for s in TOUCH_SOON:
+			var x: float = SimWrap.wrap(host.fighter_x(i, a) + float(S.fighters[i].vx) * float(s))
+			if y + float(S.fighters[i].vy) * float(s) - WorldTerrain.groundY(S, x, z) > TOUCH_NEAR:
+				continue
+			var d: Vector3 = field.dir_at(x, z, S.frame)
+			for L in range(1, RenderTileField.LEVELS):
+				out[RenderTileField.key_at(d, L)] = true
 	return out
 
 
 ## The planet is being built again, so its copies are going: this drive ends with them.
 func drop() -> void:
 	field.forget_wants(get_instance_id())
+	field.eyes.erase(get_instance_id())
 	for m in [mat, water_mat]:   # the next match's ground tracks its own: these kept the old field's textures in the pane's RenderMats (QA's hour run)
 		if m != null:
 			pane.mats.untrack(m)
@@ -1186,6 +1228,11 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
 	field.begin_wants(get_instance_id())
 	_reach = cam_d + reff * (acos(reff / (reff + cam_h)) + acos(reff / (reff + RenderLook.TILE_TALLEST)))
 	_tan = tan(deg_to_rad(pane.cam_rig.fov * 0.5)) * vp.x / maxf(vp.y, 1.0)
+	if RenderTileField.queue_on:
+		for f in range(6):
+			for j in range(RenderTileField.LEVEL0):
+				for i in range(RenderTileField.LEVEL0):
+					_ask_for(f, 0, i, j, cam_d, cam_h, 0)
 	_drawn = 0
 	_drawn_w = 0
 	_stand = 0.0
@@ -1254,6 +1301,66 @@ static func _center(f: int, n: int, i: int, j: int) -> Vector3:
 	return ((fc[0] as Vector3) + (fc[1] as Vector3) * tan(s * PI / 4.0) + (fc[2] as Vector3) * tan(t * PI / 4.0)).normalized()
 
 
+## THE QUEUE (RenderTileField.queue_on). The tiles this view needs or will soon, each with how much it shows that it's late: the ground's points drawn there now against its own, by how large it is in the picture. As
+## _walk splits, but QUEUE_ROUND units outside the picture too and a little sooner: a tile asked for only once it's in the picture can't be there before it.
+const QUEUE_ROUND: float = 3000.0
+const QUEUE_SOON: float = 1.3
+func _ask_for(f: int, L: int, i: int, j: int, cam_d: float, cam_h: float, has_l: int) -> void:
+	var n: int = RenderTileField.level_n(L)
+	var w: float = RenderTileField.edge() / float(n)
+	var c: Vector3 = _centre_of(f, L, n, i, j)
+	var a: float = atan2(c.cross(_pv).length(), c.dot(_pv))
+	var d: float = a * field.R
+	var s: float = a / maxf(sin(a), 1.0e-5) * field.R
+	var x: float = c.dot(_hd) * s
+	var depth: float = cam_d - c.dot(_sd) * s
+	var reach: float = w * 0.8
+	var off: float = maxf(absf(x) - reach - (maxf(depth, 0.0) + reach) * _tan, maxf(-reach - depth, d - reach - _reach))
+	if off > QUEUE_ROUND:
+		return
+	var k: int = RenderTileField.key_of(f, L, i, j)
+	var now: int = L if field.has(k) else has_l
+	if L > 0:
+		var near: float = maxf(Vector3(x, cam_h, depth).length() - reach, 200.0)
+		var show: float = (float(1 << (L - now)) - 1.0) * w / near * minf(1.0, w * w / (near * near))
+		if RenderTileField.door_on and off <= 0.0:
+			show *= 0.25   # (it would wait at the door: what isn't in the picture yet goes first)
+		field.want(k, d, maxf(show, 1.0e-9))
+	if L + 1 < RenderTileField.LEVELS and maxf(d - w * 0.75, 0.0) < RenderLook.TILE_K * w * QUEUE_SOON:
+		for q in range(4):
+			_ask_for(f, L + 1, i * 2 + (q & 1), j * 2 + (q >> 1), cam_d, cam_h, now)
+
+
+## How near the nearest of tile k is to this view's camera; INF when it was out of the last picture and is out of this one (RenderTileField.eyes, the door). By its circle and a little more, up and down left out: it says
+## "seen" too often, never too seldom.
+const EYE_ROOM: float = 400.0
+var _eye_now: Array = []   # [_pv, _hd, _sd, how far off and high the camera is, the picture's half width at one unit, how far the ground is seen]
+var _eye_was: Array = []
+func _eye_on(k: int) -> float:
+	var n: int = RenderTileField.level_n((k >> 3) & 7)
+	var c: Vector3 = _center(k & 7, n, (k >> 6) & 511, k >> 15)
+	var reach: float = RenderTileField.edge() / float(n) * 0.8 + EYE_ROOM
+	var near: float = INF
+	for e in [_eye_now, _eye_was]:
+		if e.is_empty():
+			continue
+		var a: float = c.angle_to(e[0])
+		var s: float = a / maxf(sin(a), 1.0e-5) * field.R
+		var x: float = c.dot(e[1]) * s
+		var depth: float = float(e[3]) - c.dot(e[2]) * s
+		if depth < -reach or absf(x) - reach > (maxf(depth, 0.0) + reach) * float(e[5]) * 1.1 or a * field.R - reach > float(e[6]):
+			continue
+		near = minf(near, maxf(Vector3(x, e[4], depth).length() - reach, 200.0))
+	return near
+
+
+func _look_out(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
+	RenderTileField.pixels = 2239.0 * maxf(vp.y, 1200.0) / 1200.0
+	_eye_was = _eye_now
+	_eye_now = [_pv, _hd, _sd, cam_d, cam_h, tan(deg_to_rad(pane.cam_rig.fov * 0.5)) * vp.x / maxf(vp.y, 1.0), cam_d + reff * (acos(reff / (reff + cam_h)) + acos(reff / (reff + RenderLook.TILE_TALLEST)))]
+	field.eyes[get_instance_id()] = _eye_on
+
+
 func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
 	var n: int = RenderTileField.level_n(L)
 	var w: float = RenderTileField.edge() / float(RenderTileField.level_n(L))   # a tile's width at level L, at the planet's size (12,800 / 2^L at medium)
@@ -1270,7 +1377,7 @@ func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
 	if d - reach > _reach:
 		return
 	var split: bool = L < TILE_MAX_LEVEL and maxf(d - w * 0.75, 0.0) < RenderLook.TILE_K * w
-	if split and L + 1 < RenderTileField.LEVELS:
+	if split and L + 1 < RenderTileField.LEVELS and not RenderTileField.queue_on:
 		# The mesh goes on whether or not the finer data are there, for what lies on the ground, and each part reads the finest it has (_emit). It waited for
 		# all four of a finer level under 128: with one of them on its way, the ground under a fighter was drawn from points 256 units apart while his
 		# lift was read from the finer tile already there (RenderTileField.height_at), and a thrown body slid up to 47 units over the ground.
