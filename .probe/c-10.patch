@@ -1,0 +1,124 @@
+diff --git a/data/vfx/burst.json b/data/vfx/burst.json
+index d8be5832f..2b9769f3d 100644
+--- a/data/vfx/burst.json
++++ b/data/vfx/burst.json
+@@ -29,6 +29,7 @@
+   "drift": [0.3, 0.5],
+   "drift_max": 1.5,
+   "win_k": 0.75,
++	"through_k": 1.0,
+   "shed_r": 0.07,
+   "clear_bh": 0.5,
+   "ring_k": 1.6,
+diff --git a/render/vfx/beam_width.gd b/render/vfx/beam_width.gd
+index b91025426..8c75db2d1 100644
+--- a/render/vfx/beam_width.gd
++++ b/render/vfx/beam_width.gd
+@@ -22,7 +22,7 @@ static func stage_edge(stage: int) -> float:
+ 
+ ## Whether b is a beam of the trial: one that is a thing in space, with a hit of its own.
+ static func on(b) -> bool:
+-	return b != null and float(b.sv) > 0.0 and float(b.hw) > 0.0
++	return b != null and float(b.hw) > 0.0      # a beam running on through its loser has no speed of its own (sv 0)
+ 
+ 
+ ## The half-width beam b is drawn at now (t: the sim's clock of its fight), or -1. A change while it is lit is reached within `edge.ease_ticks` ticks.
+diff --git a/render/vfx/burst.gd b/render/vfx/burst.gd
+index e95112b3c..1181b25fe 100644
+--- a/render/vfx/burst.gd
++++ b/render/vfx/burst.gd
+@@ -9,7 +9,7 @@ const DEFAULTS: Dictionary = {
+ 	"min_bh": 4.0, "tier_k": [1.0, 1.25, 1.6, 2.0], "max_bh": 24.0, "screen_h": 0.7, "start_k": 0.45,
+ 	"grow_ticks": 8, "break_tick": 10, "gone_tick": 26, "mid_gone_tick": 14, "first_gone_tick": 18, "chip_gone_tick": 15, "lobes": 10, "chips": 10, "z_back": 4.0,
+ 	"calm_body": 0.10, "calm_heart": 0.22, "heart": 0.5,
+-	"lose_cos": 0.8, "throw_tick": 4, "chunks": 18, "dust": 10, "spray": 28, "smoke_tick": 10, "smoke": 9, "air_k": 1.3, "drift": [0.3, 0.5], "drift_max": 1.5, "win_k": 0.75, "shed_r": 0.07, "clear_bh": 0.5, "ring_k": 1.6, "ring_s": 0.9, "ring_alpha": 0.55,
++	"lose_cos": 0.8, "throw_tick": 4, "chunks": 18, "dust": 10, "spray": 28, "smoke_tick": 10, "smoke": 9, "air_k": 1.3, "drift": [0.3, 0.5], "drift_max": 1.5, "win_k": 0.75, "through_k": 1.0, "shed_r": 0.07, "clear_bh": 0.5, "ring_k": 1.6, "ring_s": 0.9, "ring_alpha": 0.55,
+ }
+ 
+ class Boom:
+@@ -103,7 +103,7 @@ func _begin(S: SimState, e, calm: bool, ppu: float, flashes: VfxFlashRegistry) -
+ 	var b := Boom.new()
+ 	b.x = SimWrap.wrap(A.x + dx * mid)
+ 	b.y = A.y + 38.0 + (D.y - A.y) * mid
+-	b.z = A.z + (D.z - A.z) * mid
++	b.z = minf(A.z, D.z)      # the deeper fighter's depth: no disc of the blast in front of either
+ 	# as wide as the shorter beam was long, never under `min_bh` body heights (more at a higher tier), never over `max_bh` or `screen_h` of the screen's height
+ 	var short: float = Vector2(dx, D.y - A.y).length() * minf(held, 1.0 - held)
+ 	var tiers: Array = p("tier_k")
+@@ -112,7 +112,7 @@ func _begin(S: SimState, e, calm: bool, ppu: float, flashes: VfxFlashRegistry) -
+ 	if win:
+ 		b.loser = 1 if int(e.target) == id else 0
+ 		# the point stands near the loser, so the shorter beam is short: a win is still at least `win_k` of the tie on this line
+-		short = maxf(short, pf("win_k") * 0.5 * Vector2(dx, D.y - A.y).length())
++		short = maxf(short, pf("through_k" if String(e.text) == "overwhelmed" else "win_k") * 0.5 * Vector2(dx, D.y - A.y).length())
+ 	b.ends = Vector2i(ia, id)
+ 	for s in range(2):
+ 		b.from[s] = _body(b, A if s == 0 else D)
+@@ -221,7 +221,7 @@ func _throw(S: SimState, b: Boom, debris: VfxDebris, q: float) -> void:
+ func _smoke(b: Boom, debris: VfxDebris, q: float) -> void:
+ 	var rd: SimRng = debris._rd
+ 	for k in range(maxi(int(round(pf("smoke") * q)), 3)):
+-		debris.smoke(b.x + rd.range_(-0.6, 0.6) * b.R, b.y + rd.range_(-0.35, 0.45) * b.R, b.z - pf("z_back") - 2.0, rd.range_(0.16, 0.30) * b.R, rd.range_(0.8, 1.6))
++		debris.smoke(b.x + rd.range_(-0.6, 0.6) * b.R, b.y + rd.range_(-0.35, 0.45) * b.R, b.z - pf("z_back") - 2.0, rd.range_(0.16, 0.30) * b.R, rd.range_(0.18, 0.26))      # gone by tick 26 after the blast
+ 	made["smoke"] = int(made.get("smoke", 0)) + 1
+ 
+ 
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index d4c5b87d5..ad4fc0504 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -281,6 +281,7 @@ func _run() -> void:
+ 	_spark_reach()
+ 	_beam_trial()
+ 	_ghost_from_parts()
++	_struggle_burst_depth()
+ 	_clash_wave()
+ 	_struggle_burst()
+ 	_struggle_burst_long()
+@@ -8811,6 +8812,10 @@ func _struggle_burst_long() -> void:
+ 	var even: VfxHub = wide.call("detonate", 0.5)
+ 	var wb = lost.burst.booms[0]
+ 	_check(wb.loser == 1 and even.burst.booms[0].loser == -1 and wb.R >= 0.75 * even.burst.booms[0].R - 0.5, "a win is at least three quarters of the tie on the same line (%.0f units radius against %.0f)" % [wb.R, even.burst.booms[0].R])
++	var full: VfxHub = wide.call("overwhelmed", 0.95)      # the full push: counted as won, and no smaller than a win or a tie
++	var fb = full.burst.booms[0]
++	var cap: float = maxf(0.7 * 768.0 / 0.1, 4.0 * VfxLook.BH)
++	_check(fb.loser == 1 and fb.R > wb.R and fb.R >= even.burst.booms[0].R - 0.5 and 2.0 * fb.R <= cap + 0.5, "three endings, three sizes in order: full push %.0f, tie %.0f, win %.0f units radius, the full push no wider than 0.7 of the picture" % [fb.R, even.burst.booms[0].R, wb.R])
+ 	var w_move: Array = shift.call(wb, Vector2(-600.0, 0.0), Vector2(600.0, 0.0))
+ 	_check(w_move[0] > 5.0 and w_move[1] > w_move[0], "on a win both lean after the loser, the winner's less (%.0f and %.0f units)" % [w_move[0], w_move[1]])
+ 	var soft: VfxHub = end.call(land, 0.0, 1.0, true)
+@@ -8824,6 +8829,23 @@ func _struggle_burst_long() -> void:
+ ## The clash's shockwave (docs/vfx/clash-shockwave.md; docs/world/struggle-meet.md; Legal RL-246): the growth rings come from World's cue `struggle_ring`, at most one in 2 s whatever arrives, rising over at least 6 ticks, behind the fighters,
+ ## and none for a pulse; ONE release at the end (`beam_clash_end` with r, rGlass, dug and `shape`): one rise of at least 0.3 s and one fall of at least 1 s, a ring out to the bowl, or a thin ring at the glass radius with the burn
+ ## in the air for scorch and air, a dust dome at most 6 body heights across, on the cue's own tick (release_delay 0), never two in one tick; a cue without the fields reads the crater by tier; off with the switch.
++## A blast lies behind both fighters whichever stands deeper, and a beam with no speed of its own still has a width.
++func _struggle_burst_depth() -> void:
++	for za: float in [-300.0, 300.0]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 6)
++		S.fighters[0].z = za
++		S.fighters[1].z = -za
++		var w := VfxHub.new()
++		w.reset(S, 6)
++		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
++		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5})])
++		var front: float = w.burst.booms[0].z - VfxBurst.pf("z_back")
++		_check(front < minf(S.fighters[0].z, S.fighters[1].z), "no disc of the blast is in front of either fighter (discs at %.0f, deeper fighter %.0f)" % [front, minf(S.fighters[0].z, S.fighters[1].z)])
++		SimCore.dispose(S)
++	_check(VfxBeamWidth.on({"sv": 0.0, "hw": 40.0}), "a beam running on with no speed of its own still counts")
++
++
+ func _clash_wave() -> void:
+ 	print("the clash's shockwave")
+ 	var S := SimCore.createSim()
+diff --git a/tools/schemas/vfx-burst.schema.json b/tools/schemas/vfx-burst.schema.json
+index 404defa92..748e28e27 100644
+--- a/tools/schemas/vfx-burst.schema.json
++++ b/tools/schemas/vfx-burst.schema.json
+@@ -35,6 +35,7 @@
+     "drift": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 2, "maxItems": 2 },
+     "drift_max": { "type": "number", "minimum": 0 },
+     "win_k": { "type": "number", "minimum": 0, "maximum": 1 },
++		"through_k": {"type": "number", "minimum": 0},
+     "shed_r": { "type": "number", "minimum": 0, "maximum": 0.2 },
+     "clear_bh": { "type": "number", "minimum": 0 },
+     "ring_k": { "type": "number", "exclusiveMinimum": 0 },

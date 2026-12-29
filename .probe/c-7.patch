@@ -1,0 +1,105 @@
+diff --git a/sim/director/tools/struggle_burst_check.gd b/sim/director/tools/struggle_burst_check.gd
+--- a/sim/director/tools/struggle_burst_check.gd
++++ b/sim/director/tools/struggle_burst_check.gd
+@@ -123,6 +123,11 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
+ 			r.cool = S.dirS.cool
+ 			r.fin = S.dirS.ex != null and DirExchange.finisherPlanned(S.dirS.ex)
+ 		if int(r.tick) >= 0:
++			for o in S.beams:
++				if o.A == W and o.life < 50.0:   # the one that goes on (_through's stand-in for the struggle's lives longer)
++					r["last"] = 1 + int(r.get("own", 0)) + ran   # the picture, 1 the first after the struggle
++					if o.t > 0.4 and not r.has("tail"):   # BeamView.tail_at: from here its tail leaves the hand
++						r["tail"] = int(r.last)
+ 			if int(r.free) < 0 and W.state == "free":
+ 				r.free = S.tick
+ 			if press and int(r.acts) < 0 and S.out.fx.any(func(e): return e.type == "cue" and String(e.kind) == "chase" and String(e.text) == "start" and int(e.actor) == S.fighters.find(W)):
+@@ -346,7 +351,7 @@ func _through() -> void:
+ 	var beam: Array = [[], []]
+ 	var word: Array = [[], []]
+ 	var holes: Array = [[], []]
+-	var left: Array = [[], []]
++	var shut: Array = []
+ 	var still: Array = []
+ 	var after: Array = []
+ 	_wide = DirBeamSpace.half(3)
+@@ -356,12 +361,19 @@ func _through() -> void:
+ 			var r: Dictionary = _end(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
+ 			var b: Array = r.get("beam", [])
+ 			(beam[on] as Array).append(b.map(func(v): return snappedf(float(v), 0.01)))
+-			(left[on] as Array).append(float(b[3]) if b.size() == 5 else -1.0)
++			shut.append([int(r.get("tail", -9)), int(r.get("last", -1))])
+ 			(word[on] as Array).append("%s %s" % [r.how, r.source])
+ 			(holes[on] as Array).append(int(r.get("holes", -1)))
+ 			still.append(int(r.get("own", 0)))
+ 			after.append("%s %s" % [str(r.get("later", [])), str(r.hits)])
++	var th: Dictionary = DirBeam._bs().burst.through
++	DirBeam._bs().burst["through"] = {"life": 0.42, "ticks": 0}
++	var c0: Dictionary = _end(1.0, 11.0, 0.0, 3.0)
++	var cut: Array = [int(c0.get("tail", -9)), int(c0.get("last", -1))]
++	DirBeam._bs().burst["through"] = th
+ 	WorldStruggleMeet.block()["enabled"] = was
++	var look: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/vfx/burst.json"))
++	var cloud: int = int(look.get("gone_tick", 26))   # VFX's: the picture the last of the cloud is seen in
+ 	var full: float = _wide
+ 	_wide = 0.0
+ 	var good: Callable = func(b: Array) -> bool: return b.size() == 5 and float(b[0]) < 3.0 and float(b[1]) > 1.0
+@@ -369,7 +381,9 @@ func _through() -> void:
+ 	_ok((beam[1] as Array).all(good) and (beam[1] as Array).all(func(b): return float(b[2]) < 1.0), "through, the beam: with World's crater it does the same, its front already at the loser, so nothing on the way is dug twice (%s)" % str(beam[1]))
+ 	_ok((word[0] + word[1]).all(func(t): return t == "overwhelmed burst"), "through, the word: the ending says it goes off, which is what opens the blast and ends the clash's air (off %s, on %s)" % [str(word[0]), str(word[1])])
+ 	_ok((beam[0] + beam[1]).all(func(b): return (b as Array).size() == 5 and float(b[4]) >= 0.8 * full), "through, the width: it goes on at least 0.8 as wide as the winner's beam in the struggle (%.0f; %s)" % [full, str((beam[0] + beam[1]).map(func(b): return b[4] if (b as Array).size() == 5 else -1.0))])
+-	_ok((left[0] + left[1]).all(func(v): return float(v) > 0.2 and float(v) < 0.5), "through, the end: it is gone within half a second of the match's time, about as the cloud is (seconds left: %s)" % str((left[0] + left[1]).map(func(v): return snappedf(float(v), 0.01))))
++	var ends: Callable = func(c: Array) -> bool: return int(c[1]) - int(c[0]) in [2, 3, 4] and absi(int(c[1]) - cloud) <= 2
++	_ok(shut.all(ends), "through, the end: its tail leaves the hand and it is gone 3 to 5 pictures later, within 2 of the last of the cloud (%d), at any distance (first and last picture of the closing, a later stop's own ticks left out: %s)" % [cloud, str(shut)])
++	_ok(not ends.call(cut), "through, the end's control: a life of 0.42 alone, no older for his being near, is told apart (%s)" % str(cut))
+ 	var stop: int = int(DirBeam._bs().burst.run.freezeTicks)
+ 	_ok(still.all(func(n): return absi(int(n) - stop) <= 1), "through, the stop: the match stands still about as long as at a win with a break-through, and the loser leaves (%d ticks; %s; other stops in the 45 ticks after, by the ticks the match had run, and what he met: %s)" % [stop, str(still), str(after)])
+ 	print("  through, holes dug on that tick (a figure, no row): without World's crater %s, with it %s" % [str(holes[0]), str(holes[1])])
+diff --git a/sim/director/beam.gd b/sim/director/beam.gd
+--- a/sim/director/beam.gd
++++ b/sim/director/beam.gd
+@@ -685,6 +685,10 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
+ 			var on_him = S.beams[S.beams.size() - 1]
+ 			on_him.hw = wide     # it has no speed of its own (sv 0), so this is its look alone
+ 			on_him.life = float(bs.burst.through.life)
++			if int(bs.burst.through.get("ticks", 0)) > 0:   # it starts as old as leaves it these ticks, however far he was: it closes at its own pace and ends on the same tick
++				var lit: float = (float(int(bs.burst.through.ticks)) + 0.5) * SimConst.DT
++				on_him.t = SimMathx.jmax(on_him.t, on_him.life - lit)   # never younger than its front, which would run back
++				on_him.life = on_him.t + lit
+ 		if slip:
+ 			SimFx.afterimage(S, Ls)
+ 			SimDamage.hit(S, ex, Wn, Ls, beam * float(bs.timeLoss.share), {"ignoreStance": true, "stop": 0.12, "shake": 12.0, "big": true})
+diff --git a/data/director/interrupts.json b/data/director/interrupts.json
+--- a/data/director/interrupts.json
++++ b/data/director/interrupts.json
+@@ -291,7 +291,7 @@
+     },
+     "_note": "The stances on a blow (docs/design/pad-first-press.md; sim/director/stance.gd). LB + X, the check: the guard stays up through it. LB + Y, the push: he's shoved back pushBh. LT + X, the step strike: the attacker comes out stepPastBh beyond him. First values."
+   },
+-  "beamStruggle": {"enabled": true, "endEvent": false, "pulseTicks": 20, "pulses": 15, "surgeTicks": 4, "sharpTicks": 2, "surge": 0.10, "sharp": 0.15, "comebackZone": 0.25, "comebackMul": 1.5, "headPerPoint": 0.005, "headMax": 0.15, "drawBand": 0.10, "aiHit": {"easy": 0.40, "medium": 0.65, "hard": 0.85}, "aiOffsets": [-4, -3, 3, 4], "overwhelm": {"winnerBeam": 1.0, "ownBeam": 0.5, "stickUy": 0.25}, "detonate": {"otherBeam": 0.25}, "timeLoss": {"share": 0.5}, "burst": {"enabled": false, "curve": 0.5, "throw": {"tie": 0.27, "near": 0.8}, "slide": {"tie": 400, "near": 0}, "way": {"up": 0.5, "down": 0.1, "lowBh": 2.0, "lowUp": 0.2}, "run": {"ticks": 8, "shortBh": 1.0, "ease": 1.5, "freezeTicks": 4}, "through": {"life": 0.47}, "_note": "A struggle that ends on time goes off where the point stands and throws them (Combat, docs/combat/pending/struggle-end, 2026-12-27; sim/director/beam.gd _fling and _slideBack). lead: 0 at the edge of drawBand, 1 with the point on the loser, to the power of curve. throw: the loser's launch, a share of an overwhelm's force, from tie to near; a tie launches both with tie. slide: the winner's speed back on his feet, units a second, from tie to near. way: the most a throw climbs or falls for a unit of travel, and under lowBh body heights from the ground it climbs at least lowUp. run (2026-12-28): when the last window closes nothing pressed counts any more, and for ticks ticks the point breaks through to shortBh body heights from the loser (ease above 1 gathers speed), or stands when even; then it goes off there, and the blow holds the fight freezeTicks. Who won, the price and the throw are by the point as pushing closed. ticks 0: it goes off where it stands, with the old freeze. enabled false: on time the loser only takes timeLoss.share, and a detonation is a small shove."}, "pushMode": {"enabled": true, "default": "stick", "values": ["stick", "face"], "reserved": ["third"], "perPlayer": true, "_note": "What a player presses to push (playable-build.md section 3), his own option, carried in the match setup per slot (setup.pushMode: a list by slot, or one word for all). stick: a flick of the right stick toward the rival on the beat pushes, away lets go, and the face buttons do nothing. face: X, Y or B, and A lets go, as below. The same window and push for both. third is reserved. enabled false: face for everyone, as before."}, "_note": "The beam struggle as a tug of war on the pulse (rule-of-cool.md section 2, 2026-10-16; energy-overhaul.md section 9; sim/director/beam.gd). The meeting point starts in the middle, moved toward the weaker side by state: headPerPoint of the line for each point of power (tier x 10, ki x 0.35, menace, flow), headMax at most. Every pulseTicks a pulse, pulses of them. X, Y or B within surgeTicks of a pulse is a surge, the point moving surge of the line toward the rival (sharp within sharpTicks). A press off the pulse, or a second press in a window, is a stray: it moves nothing and voids his next surge. Within comebackZone of his own hands a surge is times comebackMul. A on the pulse lets go: the rival's beam carries on past him, and he takes timeLoss.share of it with no launch; A off the pulse: he is caught and overwhelmed. The AI hits aiHit of the pulses by level, pressing aiOffsets ticks off it (never within sharpTicks), and never lets go. The point at a fighter: he is overwhelmed (overwhelm: shares of the winner's beam and his own; launched, the winner's stick moving the launch's rise by stickUy). On time within drawBand of the middle: the beams detonate (detonate.otherBeam each). On time further over: the side it is on takes timeLoss.share, no launch. enabled false: the clash as before."},
++  "beamStruggle": {"enabled": true, "endEvent": false, "pulseTicks": 20, "pulses": 15, "surgeTicks": 4, "sharpTicks": 2, "surge": 0.10, "sharp": 0.15, "comebackZone": 0.25, "comebackMul": 1.5, "headPerPoint": 0.005, "headMax": 0.15, "drawBand": 0.10, "aiHit": {"easy": 0.40, "medium": 0.65, "hard": 0.85}, "aiOffsets": [-4, -3, 3, 4], "overwhelm": {"winnerBeam": 1.0, "ownBeam": 0.5, "stickUy": 0.25}, "detonate": {"otherBeam": 0.25}, "timeLoss": {"share": 0.5}, "burst": {"enabled": false, "curve": 0.5, "throw": {"tie": 0.27, "near": 0.8}, "slide": {"tie": 400, "near": 0}, "way": {"up": 0.5, "down": 0.1, "lowBh": 2.0, "lowUp": 0.2}, "run": {"ticks": 8, "shortBh": 1.0, "ease": 1.5, "freezeTicks": 4}, "through": {"life": 0.47, "ticks": 23}, "_note": "A struggle that ends on time goes off where the point stands and throws them (Combat, docs/combat/pending/struggle-end, 2026-12-27; sim/director/beam.gd _fling and _slideBack). lead: 0 at the edge of drawBand, 1 with the point on the loser, to the power of curve. throw: the loser's launch, a share of an overwhelm's force, from tie to near; a tie launches both with tie. slide: the winner's speed back on his feet, units a second, from tie to near. way: the most a throw climbs or falls for a unit of travel, and under lowBh body heights from the ground it climbs at least lowUp. run (2026-12-28): when the last window closes nothing pressed counts any more, and for ticks ticks the point breaks through to shortBh body heights from the loser (ease above 1 gathers speed), or stands when even; then it goes off there, and the blow holds the fight freezeTicks. Who won, the price and the throw are by the point as pushing closed. ticks 0: it goes off where it stands, with the old freeze. enabled false: on time the loser only takes timeLoss.share, and a detonation is a small shove."}, "pushMode": {"enabled": true, "default": "stick", "values": ["stick", "face"], "reserved": ["third"], "perPlayer": true, "_note": "What a player presses to push (playable-build.md section 3), his own option, carried in the match setup per slot (setup.pushMode: a list by slot, or one word for all). stick: a flick of the right stick toward the rival on the beat pushes, away lets go, and the face buttons do nothing. face: X, Y or B, and A lets go, as below. The same window and push for both. third is reserved. enabled false: face for everyone, as before."}, "_note": "The beam struggle as a tug of war on the pulse (rule-of-cool.md section 2, 2026-10-16; energy-overhaul.md section 9; sim/director/beam.gd). The meeting point starts in the middle, moved toward the weaker side by state: headPerPoint of the line for each point of power (tier x 10, ki x 0.35, menace, flow), headMax at most. Every pulseTicks a pulse, pulses of them. X, Y or B within surgeTicks of a pulse is a surge, the point moving surge of the line toward the rival (sharp within sharpTicks). A press off the pulse, or a second press in a window, is a stray: it moves nothing and voids his next surge. Within comebackZone of his own hands a surge is times comebackMul. A on the pulse lets go: the rival's beam carries on past him, and he takes timeLoss.share of it with no launch; A off the pulse: he is caught and overwhelmed. The AI hits aiHit of the pulses by level, pressing aiOffsets ticks off it (never within sharpTicks), and never lets go. The point at a fighter: he is overwhelmed (overwhelm: shares of the winner's beam and his own; launched, the winner's stick moving the launch's rise by stickUy). On time within drawBand of the middle: the beams detonate (detonate.otherBeam each). On time further over: the side it is on takes timeLoss.share, no launch. enabled false: the clash as before."},
+   "beamPlays": {
+     "enabled": true,
+     "space": {"enabled": false, "frontSpeed": {"base": 6000, "perStage": 2400}, "hitHalfWidth": {"base": 45, "perStage": 25}, "length": {"base": 4200, "perStage": 1200}, "bodyR": 40, "assistDeg": 15, "perfectTicks": 12,
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -4756,12 +4756,18 @@
+               "description": "A push all the way: the winner's beam that goes on through the loser. life: the seconds it is lit, as a beam's own (its tail closes from 0.4 on).",
+               "additionalProperties": false,
+               "required": [
+-                "life"
++                "life",
++                "ticks"
+               ],
+               "properties": {
+                 "life": {
+                   "type": "number",
+                   "exclusiveMinimum": 0.4
++                },
++                "ticks": {
++                  "type": "integer",
++                  "minimum": 0,
++                  "description": "The ticks of the match it is lit after the ending's own, at any distance: it starts that much older, and a far one lives longer. 0: as old as its front is far, and life alone ends it."
+                 }
+               }
+             },
