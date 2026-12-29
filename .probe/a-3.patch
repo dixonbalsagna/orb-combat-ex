@@ -1,0 +1,90 @@
+diff --git a/sim/director/tools/finish_count.gd b/sim/director/tools/finish_count.gd
+index 51573c9..056e64e 100644
+--- a/sim/director/tools/finish_count.gd
++++ b/sim/director/tools/finish_count.gd
+@@ -59,6 +59,57 @@ func _dump(S: SimState, ins: Array, t: int, T: Dictionary) -> void:
+ 	print("STUCK| %d bodies out; sim tick %d" % [gone, S.tick])
+ 
+ 
++var _four: bool = false   # --four: from tick 477 on, every 30 ticks, why enemy 4 doesn't swing. It only reads: the match stays the one it was
++var _looks: Array = [0, 0, 0, 0]   # looks, ... with it ready and near enough, ... of those in its mark's rear third, ... refused by the gap from behind
++
++
++## Enemy 4 as DirHorde.aiInput sees it, by the same calls in the same order. Its side is read from the note _circleSide keeps, never asked again.
++func _why4(S: SimState, t: int) -> void:
++	var f = S.fighters[4]
++	var p: int = S.horde.mark[4]
++	var P = S.fighters[p]
++	if f.out or P.out:
++		print("FOUR| %d enemy 4 %s, its player %d %s" % [t, "away" if f.out else "in", p, "away" if P.out else "in"])
++		return
++	var ph: float = S.T * DirHorde.CIRCLE_RATE + 2.0 * SimMathx.PI * float(4 - SimHorde.seats) / float(SimHorde.places)
++	var fs: float = DirHorde._foldSide(S, P, 4)
++	var was: int = DirHorde._tg(f, DirHorde.T_SIDE)
++	var sd: float = 0.0
++	if DirHorde.clearOn():
++		sd = fs if fs != 0.0 else (1.0 if (was & 1) != 0 else -1.0)
++	var ty: float = DirHorde._circleY(S, P, fs != 0.0, ph)
++	var sx: float = SimDetMath.sin(ph)
++	var tx: float = P.x + DirHorde._crowdR() * (fs * absf(sx) if fs != 0.0 else sx)
++	if sd != 0.0:
++		tx = DirHorde._sideX(P, sd, ty, ph, DirHorde._sideGround(S, P, sd, f.z))
++	var plain: String = "%.0f %.0f" % [SimWrap.sdx(P.x, tx), ty - P.y]
++	var how: String = "open"
++	if S.wallsOn and not DirHorde._placeOpen(S, SimWrap.wrap(tx), ty, f.z):
++		var op: Array = DirHorde._openPlace(S, P, fs, ph, f.z, sd)
++		how = "built on, none open"
++		if not op.is_empty():
++			tx = float(op[0])
++			ty = float(op[1])
++			how = "built on, moved to %.0f %.0f" % [SimWrap.sdx(P.x, tx), ty - P.y]
++	var by: Array = DirHorde._wayRound(P, f, tx, ty) if sd != 0.0 else [tx, ty]
++	var cx: float = SimWrap.sdx(f.x, float(by[0]))
++	var wc: Dictionary = DirWalls.cfg()
++	var clear: float = float(wc.get("clearBh", 0.0)) * BH
++	var roof: String = "none"
++	if S.wallsOn and absf(cx) > 20.0:
++		var top: float = DirWalls.ahead(S, f.x, f.y - clear, f.z, 1.0 if cx > 0.0 else -1.0, minf(float(wc.get("lookBh", 0.0)) * BH, absf(cx)), true)
++		if top > -INF:
++			roof = "%.0f from its feet, %.0f off" % [top - f.y, DirWalls.aheadNear]
++	var ready: bool = f.hd.phase == 2 and DirHorde._mayWind(S, f, P, DirBands.dist(f, P))
++	var rear: bool = DirHorde.rearOn() and DirHorde.inRear(f, P)
++	_looks[0] += 1
++	_looks[1] += 1 if ready else 0
++	_looks[2] += 1 if ready and rear else 0
++	_looks[3] += 1 if DirHorde.rearHeld(S, f) else 0
++	print("FOUR| %d player %d faces %s; enemy 4 at %.0f %.0f, v %.0f %.0f, presses %.1f %.1f, %s, %.0f over the ground, phase %d; side %.0f, fold %.0f, ends open: over %s, under %s" % [t, p, str(P.face), SimWrap.sdx(P.x, f.x), f.y - P.y, f.vx, f.vy, f.input.mx, f.input.my, str(f.state), f.y - WorldTerrain.groundY(S, f.x, f.z), f.hd.phase, sd, fs, str(DirHorde._endOpen(S, P, 0, f.z)), str(DirHorde._endOpen(S, P, 1, f.z))])
++	print("FOUR|    circle %.0f deg, its place %s, %s; goes for %.0f %.0f; roof ahead %s; ready %s, rear third %s, player's gap over in %d, lane %d; enemy 2 phase %d ready %d, enemy 3 phase %d ready %d" % [rad_to_deg(fposmod(ph, 2.0 * SimMathx.PI)), plain, how, SimWrap.sdx(P.x, float(by[0])), float(by[1]) - P.y, roof, str(ready), str(rear), maxi(0, P.hd.ready - S.tick), DirHorde._lane(S, P), S.fighters[2].hd.phase, S.fighters[2].hd.ready, S.fighters[3].hd.phase, S.fighters[3].hd.ready])
++
++
+ func _setup(S: SimState) -> String:
+ 	var harder: Array = SimHorde.data().pack.twoPlayers.damageByWaves
+ 	var planet: String = str(S.planetRing.seed) if S.planetRing is Dictionary and S.planetRing.has("seed") else "not on the state"
+@@ -94,6 +145,8 @@ func _init() -> void:
+ 			_just = int(a.substr(7))
+ 		elif a == "--stuck":
+ 			_stuck = true
++		elif a == "--four":
++			_four = true
+ 		elif a == "--circle":
+ 			_circle = true
+ 		elif a.begins_with("--planets="):
+@@ -216,6 +269,9 @@ func _runs(seeds: Array, runs: Array) -> int:
+ 				part.append("%.1f" % each[-1])
+ 			for w in range(mini(T.waves.size(), _run)):
+ 				by[w].append(int(T.waves[w]))
++			if _four:
++				print("%sFOUR: %d looks; ready and near enough %d, of those in the rear third %d, refused by the gap from behind %d" % (["" if _looks[1] > 0 else "FAIL  "] + _looks))
++				_looks = [0, 0, 0, 0]
+ 			print("  %d waves, seed %d: body lost %s in 100; waves cleared %d%s, ticks %s; hits %d, enemies beaten %d" % [_run, int(sd), " and ".join(part), T.waves.size(), "" if int(T.over) == 1 else " (NOT TO ITS END: over %d)" % int(T.over), str(T.waves), int(T.hits), int(T.felled)])
+ 		each.sort()
+ 		var sum: float = 0.0
+@@ -326,6 +382,8 @@ func _match(sd: int, ticks: int, T: Dictionary, extra: Dictionary = {}) -> void:
+ 			P.ki = maxf(P.ki, 60.0)
+ 		var plan: Array = [DirHorde._tg(S.fighters[0], DirFinish.F_B), DirHorde._tg(S.fighters[1], DirFinish.F_B)]
+ 		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		if _four and t >= 477 and (t - 477) % 30 == 0:
++			_why4(S, t)
+ 		if _stuck:
+ 			if t == 0 or float(S.horde.felled) != _felled:
+ 				_felled = float(S.horde.felled)

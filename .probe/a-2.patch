@@ -1,0 +1,25 @@
+diff --git a/sim/director/tools/finish_count.gd b/sim/director/tools/finish_count.gd
+index 6d99b9b..51573c9 100644
+--- a/sim/director/tools/finish_count.gd
++++ b/sim/director/tools/finish_count.gd
+@@ -37,7 +37,8 @@ var _felled: float = -1.0
+ 
+ 
+ func _dump(S: SimState, ins: Array, t: int, T: Dictionary) -> void:
+-	print("STUCK| tick %d of this match, no enemy beaten since %d; beaten %d, hits %d, waves cleared %d" % [t, _last, int(T.felled), int(T.hits), T.waves.size()])
++	print("STUCK| tick %d of this match, no enemy beaten since %d; beaten %d, hits %d, waves cleared %d" % [t, _last, int(S.horde.felled), int(T.hits), T.waves.size()])
++	print("STUCK| wave rest %s, marks %d %d" % [str(S.horde.rest), S.horde.mark[0], S.horde.mark[1]])
+ 	for s in range(2):
+ 		var said: PackedStringArray = []
+ 		for q in ins[s].get_property_list():
+@@ -326,8 +327,8 @@ func _match(sd: int, ticks: int, T: Dictionary, extra: Dictionary = {}) -> void:
+ 		var plan: Array = [DirHorde._tg(S.fighters[0], DirFinish.F_B), DirHorde._tg(S.fighters[1], DirFinish.F_B)]
+ 		SimCore.step(S, [ins[0], ins[1], null, null, null])
+ 		if _stuck:
+-			if t == 0 or float(T.felled) != _felled:
+-				_felled = float(T.felled)
++			if t == 0 or float(S.horde.felled) != _felled:
++				_felled = float(S.horde.felled)
+ 				_last = t
+ 			elif t - _last == 3600 or t - _last == 3900:
+ 				_dump(S, ins, t, T)
