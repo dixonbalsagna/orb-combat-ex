@@ -288,6 +288,8 @@
       "steepStand": "counter",
       "steepGone": "counter",
       "bankOverride": "override",
+      "twinsNamed": "counter",
+      "twinsBlank": "counter",
       "twinsUnfilled": "override",
       "_twinMemo": "memo",
       "_twinFor": "memo",

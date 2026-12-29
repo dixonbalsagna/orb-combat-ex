@@ -243,12 +243,19 @@ static func _twins(F: WorldField.Field, idx: int) -> Array:
 		if dx * dx + dy * dy + dz * dz > 0.25:
 			continue
 		# the twin is filled where it is found: the flood and the dig read its height by number (F.h), and a node nothing had read yet is blank (the first match a process laid had other lakes than every later one)
-		var tw: int = g * s2 + j2 * F.side + i2 if twinsUnfilled else WorldField.ensure(F, g, i2, j2)
+		var tw: int = g * s2 + j2 * F.side + i2
+		if not twinsUnfilled:
+			WorldField.ensure(F, g, i2, j2)
+		twinsNamed += 1
+		if F.b[tw] == WorldField.UNKNOWN:
+			twinsBlank += 1
 		if not out.has(tw):
 			out.append(tw)
 	return out
 
 
+static var twinsNamed: int = 0   # tests only: twins found, and how many of them were handed on still blank (lake_first_build_check)
+static var twinsBlank: int = 0
 static var twinsUnfilled: bool = false   # tests only: a twin node is named but not read from the field, as before (lake_first_build_check --negative-control)
 static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube). Finding a twin also reads it into the field, so the memo must never outlive that field: cleared as each lake begins and when the field is another one
 static var _twinFor: int = 0            # the field the memo was filled from (its instance id)
