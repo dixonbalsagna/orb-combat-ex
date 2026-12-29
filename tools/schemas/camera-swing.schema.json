@@ -23,6 +23,7 @@
         "finishRoom": { "type": "boolean" },
         "swingStill": { "type": "boolean" },
         "throwWide": { "type": "boolean" },
+        "throwWhole": { "type": "boolean" },
         "calmBrawl": { "type": "boolean" },
         "launchRoom": { "type": "boolean" },
         "launchRoomTop": { "type": "boolean" },

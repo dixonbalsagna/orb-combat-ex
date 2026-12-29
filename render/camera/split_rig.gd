@@ -1074,6 +1074,8 @@ func _as_new() -> void:
 	_tw_rise = 0.0
 	_tw_h = 0.0
 	_tw_by = [0.0, 0.0]
+	_tw_last = [null, null]
+	_tw_v = [Vector2.ZERO, Vector2.ZERO]
 	_tw_open = Vector3.ZERO
 	_tw_was = [Vector2.ZERO, Vector2.ZERO]
 	_tw_sep = 0.0
@@ -4489,9 +4491,11 @@ func _tw_keep(S: SimState) -> void:
 		_tw_one = Vector2.ZERO
 		_tw_open = Vector3.ZERO
 		_tw_was = [Vector2.ZERO, Vector2.ZERO]
+		_tw_last = [null, null]
 		_tw_sep = sep
 		return
 	var two: bool = sep > 0.001 and _pane_shown(0) and _pane_shown(1)
+	var opens: bool = throw_whole > 0.0 and two and split_wanted and sep < 0.999
 	var alone: bool = not two and (sep > 0.001 or e > 0.001)   # (a network match: this PC's player has the picture to himself)
 	if sep >= 0.999:
 		_tw_one = Vector2.ZERO
@@ -4541,7 +4545,10 @@ func _tw_keep(S: SimState) -> void:
 			if d.length() < 0.25:
 				break
 			c = Vector3(SimWrap.wrap(c.x - d.x / c.z), c.y + d.y / c.z, c.z)
-		var by := Vector2(SimWrap.sdx(o.x, c.x), c.y - o.y).limit_length((float(_tw_by[i]) + CamParams.TW_KEEP) * vw / maxf(c.z, 0.001))
+		var by := Vector2(SimWrap.sdx(o.x, c.x), c.y - o.y).limit_length((float(_tw_by[i]) + (throw_whole if opens else CamParams.TW_KEEP)) * vw / maxf(c.z, 0.001))
+		if opens and i != _tw_slot and _tw_last[i] != null:   # (the one view was going after the thrown one; this half stays with the other: from the one pace to the other over a few ticks)
+			var turn: Vector2 = Vector2(SimWrap.sdx(_tw_last[i].x, o.x + by.x), o.y + by.y - _tw_last[i].y) * c.z / vw - _tw_v[i]
+			by += (turn.limit_length(CamParams.TW_PACE) - turn) * vw / maxf(c.z, 0.001)
 		if there and _tw_open == Vector3.ZERO and _tw_one == Vector2.ZERO:
 			# (what pushed him goes a little a tick, and is gone as the two halves are one)
 			var left: Vector2 = Vector2(_tw_was[i]).move_toward(by, CamParams.TW_KEEP * vw / maxf(c.z, 0.001))
@@ -4554,6 +4561,12 @@ func _tw_keep(S: SimState) -> void:
 			_od[i] = Vector3(SimWrap.wrap(o.x + by.x), clampf(o.y + by.y, CamParams.CAM_Y_MIN, SimConst.CEILING), c.z)
 			_outs[i] = Vector3(_od[i].x, _od[i].y, _outs[i].z * c.z / o.z)
 			tw_keeps += 1
+		var now := Vector2(_od[i].x, _od[i].y)
+		_tw_v[i] = Vector2(SimWrap.sdx(_tw_last[i].x, now.x), now.y - _tw_last[i].y) * _od[i].z / vw if _tw_last[i] != null else Vector2.ZERO
+		_tw_last[i] = now
+		if not two and not alone:
+			_tw_v[1 - i] = _tw_v[i]
+			_tw_last[1 - i] = now
 		if not two and not alone and i == 0:
 			# (the half that isn't drawn yet stands where the one view does, so the picture between two ticks goes on from there as the split opens)
 			var h: Vector3 = _outs[1]
@@ -7287,6 +7300,9 @@ var _tb_lost: Array = [0.0, 0.0]                       # seconds the pane has ha
 var whole_body: bool = CamPlaces.piece("wholeBody")   # whole-body (CamParams.WB_*; data/camera/swing.json pieces, off on main; docs/camera/pending/whole-body)
 var many_above: bool = CamPlaces.piece("manyAbove")   # many-above (data/camera/swing.json pieces, off on main; docs/camera/pending/many-above): _above_marks
 var finish_room: bool = CamPlaces.piece("finishRoom")   # finish-room (CamParams.FR_*; data/camera/swing.json pieces, off on main; docs/camera/pending/finish-room): _fr_tick
+var throw_whole: float = CamParams.TW_KEEP_OPEN if CamPlaces.piece("throwWhole") else 0.0   # throw-whole (swing.json pieces, off; docs/camera/pending/throw-whole): as the split opens on a long throw, the thrown one's half keeps up with them and the other half doesn't brake hard; 0: off
+var _tw_last: Array = [null, null]             # ... where each half's camera was last tick, and how it was going, widths a tick
+var _tw_v: Array = [Vector2.ZERO, Vector2.ZERO]
 var throw_wide: bool = CamPlaces.piece("throwWide")   # throw-wide (CamParams.TW_*; data/camera/swing.json pieces, off on main; docs/camera/pending/throw-wide): _tw_tick
 var _tw_t: float = -1.0         # ... when it began (-1: not on), and from where
 var _tw_from := Vector3.ZERO

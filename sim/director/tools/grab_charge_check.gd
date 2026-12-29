@@ -32,6 +32,8 @@ extends SceneTree
 ##   godot --headless --path . --script res://sim/director/tools/grab_charge_check.gd [-- --matches=6 --ticks=3600] [-- --ci] [-- --trial]
 ## --ci is CI's size: the computer's three holds 100 tries on Easy (G7's own row) and 20 on Medium, the switch-off comparison not run,
 ## the computer matches as at full size; every row as at full size, its counts scaled.
+## The stages stand on open ground (_open): the first place from where a match starts with level, dry ground and no house near its line; --old-place leaves
+## them where the match starts, as before. Both places are printed first, with what the first A outside a brawl was answered there.
 ## Ends on the verdict line.
 
 var fails: int = 0
@@ -40,6 +42,8 @@ var mticks: int = 3600
 var trial: bool = false   # --trial: the data is in Orb's full state (tools/orb-state.mjs), so the switch is on in it; every row still sets the switch it is about
 var quick: bool = false   # --quick: skip the computer's rows and the matches
 var g7Tries: int = 100   # the computer's three holds on Medium (--ci: 20); Easy keeps 100, its G7 row being "fewer than 15 in 100"
+var oldPlace: bool = false   # --old-place: the stages where the match starts, whatever stands there
+var opens: Dictionary = {}   # a seed -> _open's place
 var g7Off: bool = true   # the switch-off comparison, printed beside it (--ci: not run)
 
 
@@ -62,6 +66,10 @@ func _stage(seed: int, gapBh: float, cpu: bool, level: String = "medium") -> Sim
 	for f in S.fighters:
 		f.hp = 100000.0
 		f.ki = 100.0
+	var at: Dictionary = {} if oldPlace else _open(S, seed)
+	if at.get("moved", false):
+		P.x = at.x
+		P.y = SimFighter.floorFor(S, P, P.x, P.z)
 	C.x = SimWrap.wrap(P.x + float(DirData.contact().offset) + gapBh * DirInterrupt.BH)
 	C.y = P.y
 	for _t in range(5):
@@ -71,6 +79,98 @@ func _stage(seed: int, gapBh: float, cpu: bool, level: String = "medium") -> Sim
 	if cpu:
 		C.ai = brain
 	return S
+
+
+## The houses standing on the fighters' line, as [from, to, top] from x: in units to the side, and the roof's height.
+func _onLine(S: SimState, x: float) -> Array:
+	var out: Array = []
+	for b in S.buildings:
+		if b.alive and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+			var d: float = SimWrap.sdx(x, b.x)
+			out.append([d + SimBox.lo, d + SimBox.hi, WorldStructures.baseY(S, b) + WorldStructures.curH(b)])
+	return out
+
+
+## Open ground for a stage: from where the match starts, a column at a time to the right, the first place with no house on the line from 5 body heights behind the player to 40 ahead, dry all the way,
+## level within 0.3 body heights as far as 12 ahead and within 3 to the end. {"x", "moved", "tried"}; x stays the start's where there's none ("none").
+func _open(S: SimState, seed: int) -> Dictionary:
+	if opens.has(seed):
+		return opens[seed]
+	var bh: float = DirInterrupt.BH
+	var x0: float = S.fighters[0].x
+	var hs: Array = _onLine(S, x0)
+	var out: Dictionary = {"x": x0, "moved": false, "tried": 0, "none": true}
+	for k in range(SimConst.NC):
+		var dx: float = float(k) * SimConst.COL
+		var x: float = SimWrap.wrap(x0 + dx)
+		var g: float = WorldTerrain.groundY(S, x)
+		var good: bool = true
+		for h in hs:
+			for lap in [0.0, SimConst.W]:
+				if float(h[0]) + lap - dx < 40.0 * bh and float(h[1]) + lap - dx > -5.0 * bh:
+					good = false
+		var q: int = -5
+		while good and q <= 40:
+			var xq: float = SimWrap.wrap(x + float(q) * bh)
+			var gq: float = WorldTerrain.groundY(S, xq)
+			good = absf(gq - g) <= (0.3 if q <= 12 else 3.0) * bh and not WorldTerrain.seaAt(S, xq) and WorldWater.surfaceAt(S, xq) <= gq + 1.0
+			q += 1
+		if good:
+			out = {"x": x, "moved": k > 0, "tried": k + 1, "none": false}
+			break
+	opens[seed] = out
+	return out
+
+
+## Read only: a place's ground and houses, and what the first A outside a brawl (tick 2, side by side, as in _moment) was answered there, by the cues and the feed; then R7's heavy from 8 body heights. True when the A began a catch.
+func _place(what: String, old: bool) -> bool:
+	var was: bool = oldPlace
+	oldPlace = old
+	DirInterrupt.setGrabChargeForce(1)
+	var bh: float = DirInterrupt.BH
+	var S: SimState = _stage(11, 0.0, false)
+	var P = S.fighters[0]
+	var C = S.fighters[1]
+	var gs: Array = []
+	for q in range(-2, 13, 2):
+		gs.append(snappedf((WorldTerrain.groundY(S, SimWrap.wrap(P.x + float(q) * bh)) - P.y) / bh, 0.01))
+	var hs: Array = []
+	for h in _onLine(S, P.x):
+		if float(h[0]) < 20.0 * bh and float(h[1]) > -10.0 * bh:
+			hs.append([snappedf(float(h[0]) / bh, 0.1), snappedf(float(h[1]) / bh, 0.1), snappedf((float(h[2]) - P.y) / bh, 0.1)])
+	print("  place, %s: planet generation %d, %d columns, x %.0f; in body heights: the rival %.2f to the side and %.2f up, striking distance %.2f, past it %.2f (a grab reaches %.2f), in reach %s, band %d; states %s and %s, z %.0f and %.0f; the ground from 2 behind to 12 ahead, every 2, over the player's feet %s, water over them %.2f; houses on the line [from, to, roof] %s; walls %s, dash through %s" % [
+		what, S.planetGen, S.planetNC, P.x, SimWrap.sdx(P.x, C.x) / bh, (C.y - P.y) / bh, float(DirData.contact().offset) / bh, _gapBh(S), float(DirBrawl.cfg().give.get("lightReachBh", 0.6)), str(DirGrapple.inReach(P, C)), DirBands.band(P, C),
+		String(P.state), String(C.state), P.z, C.z, str(gs), (WorldWater.surfaceAt(S, P.x) - P.y) / bh, str(hs), str(S.wallsOn), str(S.dashThroughOn)])
+	var r := {}
+	_play(S, 30, func(t, _S2, _r2):
+		var i := SimIntent.new()
+		i.context = t == 2
+		return [i, SimIntent.new()], r)
+	SimCore.dispose(S)
+	var told: Array = []
+	for e in r.ev:
+		if String(e[1]) == "cue" and int(e[0]) >= 2 and told.size() < 8:
+			told.append("%d %s %s by %d" % [int(e[0]), String(e[2]), String(e[3]), int(e[4])])
+	var caught: bool = _has(r, "grapple_catch", "tell", 0)
+	print("  place, %s: the first A at tick 2 %s; cues %s; feed %s" % [what, "begins a catch" if caught else "begins no catch", str(told), str(r.feed.slice(0, 4))])
+	var h8: Dictionary = _range(8.0, 1, -1, 0)
+	print("  place, %s: the rival's heavy from 8 body heights: a brawl at %d, lands at %d; feed %s" % [what, int(h8.cBrawl), int(h8.cLand), String(h8.fs).substr(0, 420)])
+	DirInterrupt.setGrabChargeForce(-1)
+	oldPlace = was
+	return caught
+
+
+## Read only: rows of tools/trial-switches.json as the data files hold them.
+func _rowsNow(ids: Array) -> String:
+	var out: Array = []
+	var list = JSON.parse_string(FileAccess.get_file_as_string("res://tools/trial-switches.json"))
+	for row in list.rows:
+		if ids.has(row.id):
+			var v = JSON.parse_string(FileAccess.get_file_as_string("res://" + String(row.file)))
+			for k in row.path:
+				v = v.get(k) if v is Dictionary else null
+			out.append("%s %s" % [row.id, str(v)])
+	return ", ".join(out)
 
 
 func _gapBh(S: SimState) -> float:
@@ -1717,6 +1817,8 @@ func _init() -> void:
 			trial = true
 		elif a == "--quick":
 			quick = true
+		elif a == "--old-place":
+			oldPlace = true
 		elif a == "--ci":
 			g7Tries = 20
 			g7Off = false
@@ -1732,6 +1834,11 @@ func _init() -> void:
 	ok(bool(gc.get("enabled", true)) == trial, "the switch is %s (interrupts.json grabCharge.enabled)" % ("on in Orb's state" if trial else "off on main"))
 	ok(miss1.is_empty() and miss2.is_empty() and gc.get("set", {}).size() > 0 and aigc.get("set", {}).size() > 0, "every dotted path of both set blocks names a value that exists (missed: %s %s)" % [str(miss1), str(miss2)])
 	ok(int(on1[0]) == int(gc.set["grapple.clinch.max"]) and int(on1[1]) == int(gc.set["grapple.lockout"]) and int(on1[2]) == int(gc.set["grapple.noRegrab"]) and float(on1[3]) == float(gc.set["bands.lunge.speed"]) and bool(on1[4]) and int(off0[0]) != int(on1[0]), "on, the merge replaces them (clinch %s, lockout %s, noRegrab %s, lunge %s, hold-break bonus gone %s); off, the file's (%s)" % [str(on1[0]), str(on1[1]), str(on1[2]), str(on1[3]), str(on1[4]), str(off0)])
+	print("  switches that may answer an A: " + _rowsNow(["pad_answers", "lone_pad", "dash_through", "walls"]))
+	var caughtOld: bool = _place("where the match starts", true)
+	var caughtOpen: bool = _place("open ground", false)
+	print("  the first A outside a brawl begins a catch: where the match starts %s, on open ground %s (moved %s, after %d columns); the rows below stand %s" % [str(caughtOld), str(caughtOpen), str(opens[11].moved), int(opens[11].tried), "where the match starts" if oldPlace else "on open ground"])
+	ok(not bool(opens[11].none), "the stage: open ground was found (else these rows saw nothing they were made for)")
 	# --- G1
 	var bOut: Dictionary = _reach(1.5, true, 1)
 	var bOutOff: Dictionary = _reach(1.5, true, 0)

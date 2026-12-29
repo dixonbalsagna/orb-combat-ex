@@ -119,7 +119,8 @@ func _init() -> void:
 		_ok(any_seen == fine and fine > 0, "%scontrol: points taken whatever has changed show (%d of %d tiles that hold a trench)" % [p, any_seen, fine])
 		_ok(high_seen == n_tiles, "%scontrol: a tile beside it a unit too high shows (%d of %d)" % [p, high_seen, n_tiles])
 		SimCore.dispose(S)
-	print("TILE BESIDE: %d check(s) failed, %.0f s" % [fails, float(Time.get_ticks_msec() - t_all) / 1000.0])
+	print("(%.0f s)" % (float(Time.get_ticks_msec() - t_all) / 1000.0))
+	print("TILE BESIDE: %d check(s) failed" % fails)   # the gate reads this line whole (tools/gate.mjs --verdict)
 	quit(1 if fails > 0 else 0)
 
 

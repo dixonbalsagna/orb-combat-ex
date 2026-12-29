@@ -1603,9 +1603,6 @@ jobs:
       - name: "Camera near ground check, in Orb's state (the view is never from under the land close in front of it, and doesn't nod over hills)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/near_ground_check.gd'
-      - name: "Camera slide hold check, in Orb's state (a finished enemy's slide is seen to its stop on 9 in 10 finishes and the player stays whole in the picture; the check turns the move on itself; 5 min)"
-        if: ${{ !cancelled() }}
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/slide_hold_check.gd'
       - name: "Camera lens floor check, in Orb's state (the camera is never low over the ground the fighters fight on, nor inside land held in front of a hole; the check turns the rule on itself; 3 min)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/lens_floor_check.gd'
@@ -1621,6 +1618,26 @@ jobs:
       - name: "Camera crater tip check, in Orb's state (the camera tips once, slowly, when a deep hole hides the player; the check turns it on itself; under 2 min)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/crater_tip_check.gd'
+
+  orb-state-i-slide:
+    name: "Orb's full state 9 (launch room, level picture, near ground, slide hold, lens floor), slide hold"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60   # budget 40 min
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      # Orb's full state, as in the jobs above: the first step after the checkout, and the last thing here that touches a file.
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "Camera slide hold check, in Orb's state (a finished enemy's slide is seen to its stop on 9 in 10 finishes and the player stays whole in the picture; the check turns the move on itself; 5 min)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/slide_hold_check.gd -- --planets=7'
 
   orb-state-g:
     name: Orb's full state 7 (Controls' input tests, VFX effects, roof send)
@@ -1686,7 +1703,7 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/plough_check.gd -- --tiers=2,4 --spots=1 --slow'
 
   render-checks-orb:
-    name: Rendering checks in Orb's full state 1 (openings, flashes, panes, craters)
+    name: "Rendering checks in Orb's full state 1 (openings, flashes, panes, craters), part 1"
     runs-on: ubuntu-24.04
     timeout-minutes: 45   # budget 30 min; about 19 (13.7 from the step times of run 51332395547 and about 5 for the crater still pair, timed only on the development machine); the sliding body is in state 3
     steps:
@@ -1753,6 +1770,22 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 1\. the camera still' "$out"
+
+  render-checks-orb-part2:
+    name: "Rendering checks in Orb's full state 1 (openings, flashes, panes, craters), part 2"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; about 19 (13.7 from the step times of run 51332395547 and about 5 for the crater still pair, timed only on the development machine); the sliding body is in state 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: "A heap's points made again from the bare ground their tile keeps are the whole read's (rebake_reach_check --heapsonly)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd -- --heapsonly'
@@ -1856,6 +1889,22 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 1\. when the tiles' "$out"
+
+  render-checks-orb-part3:
+    name: "Rendering checks in Orb's full state 1 (openings, flashes, panes, craters), part 3"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # budget 30 min; about 19 (13.7 from the step times of run 51332395547 and about 5 for the crater still pair, timed only on the development machine); the sliding body is in state 3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
       - name: "A beam's burn is in the ground the frame it comes, in one step, with trenches on (burn_ground_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/burn_ground_check.gd'
@@ -2168,17 +2217,6 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^village houses check FAILED' "$out"
-      - name: "No solid wall hides any part of a player, and no house that hides nobody stands open: behind houses, in them, beside them, as they fall, after a turn, down a street (house_seen_check)"
-        if: ${{ !cancelled() }}
-        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd'
-      - name: "... negative control (the old rule: must fail)"
-        if: ${{ !cancelled() }}
-        run: |
-          out="${RUNNER_TEMP}/house-seen-before.txt"
-          if "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd -- --as-before --places=2 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
-          sed 's/^/control: /' "$out"
-          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
-          grep -qE '^FAIL .*looks at a house in nobody' "$out"
       - name: "With Reduce flashing on, what a fast view passes is calmed before it moves, gently, not at all in a still view, and never changes its tone in one tick when somebody is sent (docs/rendering/fast-view-calm.md)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/town_calm_check.gd'
@@ -2218,6 +2256,33 @@ jobs:
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^FAIL the waterline is the soft one' "$out"
           grep -qE '^FAIL the trees are sent it' "$out"
+
+  render-checks-orb-d-seen:
+    name: "Rendering checks in Orb's full state 4 (houses in the way, the calm ground), house seen"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60   # budget 40 min
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup-godot
+      - name: Put the checkout in Orb's full state (every trial row and the three --lan adds; each key is read back)
+        run: node tools/orb-state.mjs .
+      - name: Orb's state is fully on (a second read, no key off)
+        run: node tools/orb-state.mjs . --check
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "No solid wall hides any part of a player, and no house that hides nobody stands open: behind houses, in them, beside them, as they fall, after a turn, down a street (house_seen_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd -- --places=3'
+      - name: "... negative control (the old rule: must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/house-seen-before.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/house_seen_check.gd -- --as-before --places=2 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^FAIL .*looks at a house in nobody' "$out"
 
   # The network checks (docs/net/rollback.md sections 7 to 11), in a job of their own: together they take about 7 minutes (the two-process ENet proof about 1 minute each way), so they run beside the other jobs instead of lengthening godot-parity.
   # enet_check starts two more Godot processes (a host and a joiner) on 127.0.0.1, UDP ports 47100 and 47102, with no outside service. It is run here and never on Orb's PC (a socket there could raise a Windows Firewall prompt).
@@ -2724,7 +2789,7 @@ jobs:
 
   deploy:
     name: Deploy to GitHub Pages
-    needs: [qa, sim, data, new-planets, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-sim-walk, godot-sim-ground, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, orb-state-h, orb-state-i, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site]
+    needs: [qa, sim, data, new-planets, flash-selftests, flash, godot-parity, godot-parity-b, godot-parity-c, godot-parity-d, godot-parity-e, godot-grab, godot-sim, godot-sim-b, godot-sim-walk, godot-sim-ground, godot-horde, godot-horde-b, godot-states, godot-director, godot-roll-render, godot-roll-render-b, godot-roll-render-c, godot-audio-vfx, godot-vfx, godot-vfx-hash, orb-state, orb-state-horde-b, orb-state-horde-c, orb-state-b, orb-state-c, orb-state-anim, orb-state-d, orb-state-e, orb-state-f, orb-state-g, orb-state-h, orb-state-i, render-checks, render-checks-orb, render-checks-orb-b, render-checks-orb-c, render-checks-orb-d, net, net-b, net-2, net-3, net-4, net-5, net-7, net-8, webrtc, world, site, render-checks-orb-part2, render-checks-orb-part3, render-checks-orb-d-seen, orb-state-i-slide]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 10

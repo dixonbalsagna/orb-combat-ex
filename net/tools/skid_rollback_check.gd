@@ -5,14 +5,18 @@ extends SceneTree
 ## the tick. A row's inputs come from one PC playing it alone (a policy that reads the match), then are replayed into the two. Both must then have,
 ## tick for tick, that PC's digest and skid events, and its whole state's hash at the end. A row counts the skids, the digs, the tries and the ticks
 ## run again that it really saw, and fails at zero.
+## Every row runs on big planets 7 and 4 and on medium planet 4, on the planets as the data and --trial have them. Its ground is searched: open flat
+## ground as it lies, else the least uneven stretch with no house and no water (either is made level under the skid, as before). The row prints the
+## place and how far the ground is open there; with none it "saw nothing" and is red.
 ##
-## Run: godot --headless --path . --script res://net/tools/skid_rollback_check.gd -- [--trial] [--negative-control] [--cost]
+## Run: godot --headless --path . --script res://net/tools/skid_rollback_check.gd -- [--trial] [--negative-control] [--cost] [--ground=7:big,4:big,4:medium]
 ## Every new skid switch is on in every row, whatever the data says: the skid (the setup's "skid"), hands off, shots in a skid and the throw along
 ## the ground (their owners' tool forces). No row fires a shot, so the shots' switch is on and not exercised. --trial: Orb's trial switches too
 ## (net/tools/trial.gd), as a build that is played has them.
 ## A throw row's tier is the one at which its try can happen with the data as it is: at tier 3 the slide can end before it is slow enough to get up.
-## --negative-control: from the arrival of the input a row is about, the PC that hears it late runs no tick again (NetSession.rollbackOn off).
-## Every row must then differ. --cost: the saved state's size and the time of one re-run, with the skid's switches off and on.
+## --negative-control: one tick's input is left out of the replay: the PC that hears it late keeps what it had guessed for that tick (the try's; the
+## release's where the throw starts in a re-run, and on the let-go after the skid, which by design does nothing). The hash row must then fail in every
+## row. --cost: the saved state's size and the time of one re-run, with the skid's switches off and on.
 
 const BH: float = 75.0
 const DELAY: int = 2        # the LAN game's input delay
@@ -26,6 +30,9 @@ const UP_TRY: float = 1000.0   # in time: let go under this (the core gets them 
 const AFTER: int = 40       # ticks compared past the last skid's end
 const MOST: int = 1500      # the most ticks a row may take
 const SEED: int = 11
+const WANT: float = 3500.0   # the open ground a skid needs ahead of it
+const GROUNDS: Array = [[7, "big"], [4, "big"], [4, "medium"]]   # the planets and sizes every row runs on (--ground= picks others)
+const SHOW: int = 250         # the most columns of open ground a row counts (8,000 units)
 const LONG: int = 150         # the ground under each skid is made level over this many columns (64 body heights), so no crest throws the body off it
 const SETUP: Dictionary = {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3, "planetSize": "medium", "v2": [true, true], "slots": ["PROTAGONIST", "RIVAL"], "skid": true}
 ## seat: who throws. kind: what the thrown player does with LT (two kinds: both are put into a skid at once, no throw).
@@ -61,6 +68,15 @@ func _init() -> void:
 		su.merge(NetTrial.SETUP, true)
 		su["horde"] = false
 		print("      %s" % NetTrial.line())
+	var grounds: Array = GROUNDS
+	for a in args:
+		if a.begins_with("--ground="):
+			grounds = []
+			for g in a.substr(9).split(",", false):
+				var p: PackedStringArray = g.split(":")
+				grounds.append([int(p[0]), p[1] if p.size() > 1 else "medium"])
+	su["planet"] = int(grounds[0][0])   # planet-gen: SETUP names 3
+	su["planetSize"] = String(grounds[0][1])
 	_switches(true)
 	print("      on: the skid (setup), hands off, shots in a skid, the throw along the ground; the data's own: skid.json %s, hands off %s, the trench %s" % [
 		"on" if SimSkid.enabled() else "off", "on" if bool(DirHands.cfg().get("enabled", false)) else "off", "on" if WorldTrench.on() else "off"])
@@ -70,12 +86,21 @@ func _init() -> void:
 		quit(0 if fails == 0 else 1)
 		return
 	var differed: int = 0
-	for c in CASES:
-		differed += 1 if _case(c, negative) else 0
+	var rows: int = 0
+	for g in grounds:
+		su["planet"] = int(g[0])   # planet-gen: SETUP names 3
+		su["planetSize"] = String(g[1])
+		ok(WorldPlanetSize.nameOf(su) == String(g[1]), "planet %d plays at the size asked for, %s (%d columns)" % [g[0], g[1], WorldPlanetSize.colsOf(su)])
+		print("  planet %d, %s, generation %d, seed %d, %s" % [g[0], g[1], int(su.planetGen), SEED, "the new planets" if WorldStarts.setName() == "new-planet" else "today's planets"])
+		for c in CASES:
+			var d: Dictionary = c.duplicate()
+			d["what"] = "%d %s, %s" % [g[0], g[1], c.what]
+			rows += 1
+			differed += 1 if _case(d, negative) else 0
 	_switches(false)
 	if negative:
-		var good: bool = differed == CASES.size() and fails == 0
-		print("%s  negative control: with the late input heard and not run again, the PCs differed in %d of %d rows" % ["PASS" if good else "FAIL", differed, CASES.size()])
+		var good: bool = rows > 0 and differed == rows and fails == 0
+		print("%s  negative control: with one tick's input left out of the replay, the hash row failed in %d of %d rows" % ["PASS" if good else "FAIL", differed, rows])
 		quit(0 if good else 1)
 		return
 	print("SKID ROLLBACK: %d check(s) failed" % fails)
@@ -91,12 +116,19 @@ func _switches(on: bool) -> void:
 
 # ------------------------------------------------------------------ one row
 
-## One row. True when a PC that heard late ended up with a match that is not the one PC's (what the control must see).
+## One row. True when the hash row failed, which is what the control must see.
 func _case(c: Dictionary, negative: bool) -> bool:
 	var spec: Dictionary = c.duplicate()
 	var one: Dictionary = _alone(spec)
 	if one.is_empty():
 		return false
+	print("      %s: %s" % [c.what, spec.place])
+	for k in range(2):
+		var m: Dictionary = one.st[k]
+		var why: String = ""
+		if m.tried < 0 and (c.has("other") or k != int(c.seat)):
+			why = ", NO TRY: " + ("no skid" if m.touch < 0 else ("no dig" if m.dig < 0 else "the dig was over before the try's moment"))
+		print("      %s: p%d (PC %d): touch %d, LT down %d, dig %d to %d, slowest %d in it, try %d%s" % [c.what, k + 1, k + 1, m.touch, m.down, m.dig, m.last, int(m.low) if m.last >= 0 else -1, m.tried, why])
 	var F: int = one.F
 	var seat: int = int(c.seat)   # the thrower's slot; the thrown player's is the other
 	var vic: int = 1 - seat
@@ -129,7 +161,7 @@ func _case(c: Dictionary, negative: bool) -> bool:
 	var cuts: Array = []
 	if two:
 		cuts = [[0, int(one.tried[1])], [1, int(one.tried[0])]]
-	elif c.get("during", false):
+	elif c.get("during", false) or c.id == "after":   # (a let-go after the skid does nothing, so the control leaves out the release itself)
 		cuts = [[vic, int(spec.R)]]
 	else:
 		cuts = [[seat, int(one.tried[vic])]]
@@ -139,9 +171,10 @@ func _case(c: Dictionary, negative: bool) -> bool:
 			for k in range(2):
 				var other: NetSession = s[1 - k]
 				if other.hasInput(1 - k, heard):
-					if negative and cuts.has([k, heard]):
-						s[k].rollbackOn = false
-					s[k].addInput(1 - k, heard, other.inputFor(1 - k, heard), other.wordFor(1 - k, heard))
+					if negative and cuts.has([k, heard]):   # the control: this one tick's input is left out of the replay, and this PC keeps what it guessed
+						s[k].addInput(1 - k, heard, int(s[k].used[1 - k].get(heard, NetSession.NEUTRAL)), int(s[k].usedW[1 - k].get(heard, 0)))
+					else:
+						s[k].addInput(1 - k, heard, other.inputFor(1 - k, heard), other.wordFor(1 - k, heard))
 		for k in range(2):
 			var me: NetSession = s[k]
 			if me.frame <= F:
@@ -157,9 +190,11 @@ func _case(c: Dictionary, negative: bool) -> bool:
 				apart[k] = t
 				break
 	var hashes: Array = [str(SimHash.stateHash(S[0]).gameplay), str(SimHash.stateHash(S[1]).gameplay)]
-	var differs: bool = apart[0] >= 0 or apart[1] >= 0 or hashes[0] != one.hash or hashes[1] != one.hash
+	var hashGood: bool = hashes[0] == one.hash and hashes[1] == one.hash
+	var hashRow: String = "%s: the whole state's hash at tick %d is the one PC's on both (%s)" % [c.what, F, one.hash.left(12)]
 	if negative:
-		print("  %s: the PCs first differ from the one that knew at once at tick %d and %d; hashes %s" % [c.what, apart[0], apart[1], "differ" if hashes[0] != one.hash or hashes[1] != one.hash else "the same"])
+		print("%s  %s [the control: this row has to fail]" % ["  ok" if hashGood else "FAIL", hashRow])   # not counted: the verdict asks for it
+		print("      %s: the PCs first differ from the one that knew at once at tick %d and %d; hashes %s" % [c.what, apart[0], apart[1], "the same" if hashGood else "differ"])
 	else:
 		var late: Array = [vic] if not two else [0, 1]   # whose skid is heard late, by the other PC
 		var runAgain: Array = []
@@ -201,14 +236,14 @@ func _case(c: Dictionary, negative: bool) -> bool:
 				"%s: let go at tick %d, sent at tick %d; the thrown player's PC first ran tick %d with nobody sent, and each PC ran the send's tick again" % [c.what, R, L, L])
 		ok(apart[0] < 0 and apart[1] < 0, "%s: every tick's digest up to %d is the one PC's on both (first difference %d and %d)" % [c.what, F, apart[0], apart[1]])
 		ok(_events(rec[0], F) == _events(one.rec, F) and _events(rec[1], F) == _events(one.rec, F), "%s: the same skid events at the same ticks on both (%d of them)" % [c.what, _events(one.rec, F).size()])
-		ok(hashes[0] == one.hash and hashes[1] == one.hash, "%s: the whole state's hash at tick %d is the one PC's on both (%s)" % [c.what, F, one.hash.left(12)])
+		ok(hashGood, hashRow)
 		for k in range(2):
 			var n: Dictionary = _counts(rec[k], F)
 			ok(n.skids >= (2 if two else 1) and n.digs >= (2 if two else 1), "%s: PC %d saw %d skid(s), %d dig(s), %d let-go event(s), %d get-up(s), %d fall(s)" % [c.what, k + 1, n.skids, n.digs, n.tries, n.ups, n.falls])
 	for k in range(2):
 		s[k].close()
 		SimCore.dispose(S[k])
-	return differs
+	return not hashGood
 
 
 ## The rows the one PC's run has to have before the comparison means anything.
@@ -257,10 +292,18 @@ func _alone(spec: Dictionary) -> Dictionary:
 	var S0 := SimCore.createSim()
 	SimCore.newMatch(S0, SEED, {"p1": false, "p2": false}, su)
 	spec["spots"] = [_spot(S0, 0), _spot(S0, 1)]
-	SimCore.dispose(S0)
 	if spec.spots[0].is_empty() or spec.spots[1].is_empty():
-		ok(false, "%s: no open flat ground on this planet for it" % spec.what)
+		SimCore.dispose(S0)
+		ok(false, "%s: saw nothing: no place on this planet for it" % spec.what)
 		return {}
+	var said: PackedStringArray = []
+	for i in range(2 if spec.has("other") else 1):
+		var x: float = float(spec.spots[i][0])
+		_level(S0, x)   # as the match will have it
+		var open: float = _openRun(S0, x)
+		said.append("x %.0f going right, %s, %d units (%.0f bh) of open ground ahead, %d wanted" % [x, "the ground made level" if spec.spots[i][3] else "as it lies", int(open), open / BH, int(WANT)])
+	spec["place"] = "place: planet %d, %s, generation %d, seed %d: %s" % [int(su.planet), su.planetSize, int(su.planetGen), SEED, "; and ".join(said)]
+	SimCore.dispose(S0)
 	if not spec.has("other"):
 		_play(spec, true)
 		if spec.L < 0:
@@ -307,6 +350,11 @@ func _play(spec: Dictionary, probe: bool) -> Dictionary:
 				st[k].pending = false   # a frozen tick reads no input: the edge goes again on the next, as the input layer keeps it
 			if st[k].touch < 0 and S.fighters[k].state == "launched" and S.fighters[k].jContacts > 0:
 				st[k].touch = t
+		for k in range(2):
+			var f = S.fighters[k]
+			if f.skd != null and f.skd.dig:
+				st[k].last = t
+				st[k].low = minf(st[k].low, f.slide)
 		for e in S.out.fx:
 			if String(e.type) == "skid" and String(e.text) == "dig_on" and st[int(e.actor)].dig < 0:
 				st[int(e.actor)].dig = t
@@ -324,7 +372,7 @@ func _play(spec: Dictionary, probe: bool) -> Dictionary:
 			break
 	var out: Dictionary = {}
 	if F >= 0:
-		out = {"ins": ins, "rec": rec, "hash": str(SimHash.stateHash(S).gameplay), "F": F, "tried": [st[0].tried, st[1].tried], "touch": [st[0].touch, st[1].touch], "over": [st[0].over, st[1].over]}
+		out = {"st": st, "ins": ins, "rec": rec, "hash": str(SimHash.stateHash(S).gameplay), "F": F, "tried": [st[0].tried, st[1].tried], "touch": [st[0].touch, st[1].touch], "over": [st[0].over, st[1].over]}
 	elif not probe:
 		ok(false, "%s: the skid had not ended by tick %d" % [spec.what, MOST])
 	SimCore.dispose(S)
@@ -332,7 +380,7 @@ func _play(spec: Dictionary, probe: bool) -> Dictionary:
 
 
 func _state() -> Dictionary:
-	return {"touch": -1, "dig": -1, "tried": -1, "over": -1, "pending": false}
+	return {"touch": -1, "dig": -1, "tried": -1, "over": -1, "pending": false, "down": -1, "last": -1, "low": 1.0e9}
 
 
 ## What a player does with LT on tick t: [first word, second word]. Reads the match as it stands after tick t - 1.
@@ -364,6 +412,8 @@ func _lt(kind: String, t: int, S: SimState, k: int, st: Dictionary, spec: Dictio
 	if st.pending:
 		held = false
 		i.brakeLetGo = true
+	if held and st.down < 0:
+		st.down = t
 	i.brakeHeld = held
 	i.stanceMask = 8 if held else 0
 	return [SimIntent.pack(i), SimIntent.pack2(i)]
@@ -474,11 +524,14 @@ func _level(S: SimState, x: float) -> void:
 		S.deform[i] += h - WorldTerrain.groundY(S, float(i) * SimConst.COL)
 
 
-## [x, the way, the ground's height]: open flat ground with no building on the line (Encounter's test); `skip` takes the next place along.
+## [x, the way, the ground's height, made level]: open flat ground with no building on the line (Encounter's test) as it lies; where this ground has no
+## stretch flat enough, the least uneven stretch with no building and no water as far as the flat test reaches, those clear all the way _level goes
+## first (it flattens them, as it does the others). `skip` takes the next place along. [] when the planet has none.
 func _spot(S: SimState, skip: int) -> Array:
 	var steep: float = tan(deg_to_rad(16.0)) * 256.0
 	var last: float = -1.0e9
 	var found: int = 0
+	var flat: Array = []   # the places found as the ground lies
 	for i in range(int(SimConst.W / 80.0)):
 		var x: float = SimWrap.wrap(float(i) * 80.0)
 		if absf(SimWrap.sdx(last, x)) <= 6000.0:
@@ -492,13 +545,74 @@ func _spot(S: SimState, skip: int) -> Array:
 			if WorldTerrain.seaAt(S, xk) or WorldWater.surfaceAt(S, xk) > g + 1.0 or absf(g - WorldTerrain.groundY(S, SimWrap.wrap(xk - 256.0))) > steep:
 				good = false
 				break
-		if not good:
+		if not good or _opens(S, x) < WANT:
 			continue
 		last = x
 		found += 1
+		flat.append(x)
 		if found > skip:
-			return [x, 1.0, WorldTerrain.groundY(S, x)]
+			return [x, 1.0, WorldTerrain.groundY(S, x), false]
+	var n: int = SimConst.NC
+	var hs := PackedFloat64Array()
+	var blocked := PackedByteArray()
+	hs.resize(n)
+	blocked.resize(n)
+	blocked.fill(0)
+	for i in range(n):
+		var x: float = float(i) * SimConst.COL
+		var y: float = WorldTerrain.groundY(S, x)
+		hs[i] = y
+		blocked[i] = 1 if WorldTerrain.seaAt(S, x) or WorldWater.surfaceAt(S, x) > y + 1.0 else 0
+	for b in S.buildings:
+		if b.alive:
+			var half: float = SimBox.halfX(b) + 40.0
+			for i in range(int(floor((b.x - half) / SimConst.COL)), int(ceil((b.x + half) / SimConst.COL)) + 1):
+				blocked[posmod(i, n)] = 1
+	var list: Array = []
+	for c in range(0, n, 4):
+		var lo: float = 1.0e9
+		var hi: float = -1.0e9
+		var end: int = -13   # the last column that is clear
+		for k in range(-12, LONG + 3):
+			var i: int = posmod(c + k, n)
+			if blocked[i] != 0:
+				break
+			lo = minf(lo, hs[i])
+			hi = maxf(hi, hs[i])
+			end = k
+		if end >= 112:   # 3,584 units: what the flat test asks to be clear
+			list.append([hi - lo + (0.0 if end >= LONG + 2 else 1.0e9), c])
+	list.sort_custom(func(a, b): return a[0] < b[0] or (a[0] == b[0] and a[1] < b[1]))
+	var taken: Array = flat.duplicate()   # a levelled place keeps off the ones found as they lie, too
+	var want: int = skip - found
+	for p in list:
+		var x: float = float(p[1]) * SimConst.COL
+		if taken.any(func(t): return absf(SimWrap.sdx(t, x)) <= 6000.0) or _opens(S, x) < WANT:
+			continue
+		taken.append(x)
+		if taken.size() - flat.size() > want:
+			return [x, 1.0, WorldTerrain.groundY(S, x), true]
 	return []
+
+
+## How far the ground will be open once levelled, the world left as it was.
+func _opens(S: SimState, x: float) -> float:
+	var was: PackedFloat32Array = S.deform.duplicate()
+	_level(S, x)
+	var r: float = _openRun(S, x)
+	S.deform = was
+	return r
+
+
+## How far the ground stays open ahead of x, in units: no house, no water and no 256 units steeper than 16 degrees. Counted to SHOW steps of 32.
+func _openRun(S: SimState, x: float) -> float:
+	var steep: float = tan(deg_to_rad(16.0)) * 256.0
+	for k in range(SHOW):
+		var xk: float = SimWrap.wrap(x + 32.0 * float(k))
+		var g: float = WorldTerrain.groundY(S, xk)
+		if WorldTerrain.seaAt(S, xk) or WorldWater.surfaceAt(S, xk) > g + 1.0 or not WorldStructures.along(S, xk, xk, 10.0).is_empty() or absf(g - WorldTerrain.groundY(S, SimWrap.wrap(xk - 256.0))) > steep:
+			return 32.0 * float(k)
+	return 32.0 * float(SHOW)
 
 
 # ------------------------------------------------------------------ what a tick left
