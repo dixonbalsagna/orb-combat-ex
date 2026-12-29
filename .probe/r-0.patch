@@ -1,0 +1,70 @@
+diff --git a/record_duel-2.gd b/record_duel-2.gd
+new file mode 100644
+index 000000000..1551ce7a4
+--- /dev/null
++++ b/record_duel-2.gd
+@@ -0,0 +1,64 @@
++extends SceneTree
++## Records a match between two computer players on the big planet 9 and says whether it holds enough to time: at least 41 beams, scorched ground, craters near the pair.
++## Seeds 1 to 12; stops at the first that passes and writes it to res://rec-duel.json. Copy to the project root and run with --headless --script res://record_duel.gd
++## A seed to record again (on a second machine, to compare the hash): add -- --seed=N
++
++const MAX := 21600   # 6 minutes of ticks
++const NEAR := 3000.0   # units either side of the pair's midpoint
++
++
++func _init() -> void:
++	var seeds: Array = range(1, 13)
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--seed="):
++			seeds = [int(a.substr(7))]
++	for sd in seeds:
++		var su := {"aiLevel": "", "assists": [[], []], "horde": false, "intro": false, "planet": 9, "planetGen": 3, "planetSize": "big",
++			"slots": ["PROTAGONIST", "RIVAL"], "startKind": "beds", "startPicked": true, "touch": 2, "v2": [true, true]}
++		var st: Dictionary = WorldStarts.baked(su)
++		if not st.is_empty():
++			su["arena"] = st.arena
++		var S := SimCore.createSim()
++		var rec: SimReplay = SimReplay.recorder(S, sd, {"p1": true, "p2": true}, su)
++		var beams := 0
++		var firing := {}   # actor -> the tick of its last beam_fire cue
++		var final_beam := -1
++		var near := 0
++		var last = null
++		var early := ""
++		for t in range(MAX):
++			rec.step()
++			for e in S.out.fx:
++				if e.type == "cue" and e.kind == "beam_fire":   # beams only, not energy shots
++					if t - int(firing.get(e.actor, -9)) > 1:   # once a beam, on its first tick
++						beams += 1
++						final_beam = t
++					firing[e.actor] = t
++			S.out.fx.clear()   # as the game's host does after each tick; without it every tick counted all the cues so far
++			if not S.craters.is_empty() and not is_same(S.craters.back(), last):
++				last = S.craters.back()
++				var a = S.fighters[0]
++				var mid: float = a.x + SimWrap.sdx(a.x, S.fighters[1].x) * 0.5
++				if absf(SimWrap.sdx(mid, last.x)) < NEAR:
++					near += 1
++			if t == 3599:
++				early = "by tick 3600: later beams %d, scorched columns %d, craters near %d" % [maxi(0, beams - 1), _burnt(S), near]
++		var rp: Dictionary = rec.finish()
++		var burnt := _burnt(S)
++		var good: bool = beams - 1 >= 40 and burnt >= 100 and near >= 10
++		print("REC seed %d ticks %d hash %s data %s | beams %d later %d last at tick %d scorched %d craters near %d | %s | %s" % [sd, MAX, rp.final, rp.data, beams, maxi(0, beams - 1), final_beam, burnt, near, early, "PASS" if good else "no"])
++		if good or seeds.size() == 1:
++			rp["ticks"] = MAX
++			FileAccess.open("res://rec-duel.json", FileAccess.WRITE).store_string(JSON.stringify({"replay": rp}))
++			quit(0 if good else 1)
++			return
++		SimCore.dispose(S)
++	quit(1)
++
++
++func _burnt(S) -> int:
++	var n := 0
++	for v in S.scorch:
++		if v > 0.0:
++			n += 1
++	return n
