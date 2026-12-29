@@ -1,0 +1,58 @@
+World, 28 December (EP): the giants measured against the highest ground there would be without them, their own place included. After giants-rule-2. NOT PARSED, NOT RUN.
+
+diff --git a/data/biomes/giants.json b/data/biomes/giants.json
+index f458e4c..ef2f3a9 100644
+--- a/data/biomes/giants.json
++++ b/data/biomes/giants.json
+@@ -1,9 +1,9 @@
+ {
+   "schema": "biomes.giants/1",
+-  "_about": "The giants' rule (sim/world/ranges.gd): each planet's one giant peak stands `over` times as high as the highest ground round it, read from `inner` to `outer` times ranges.json's giantW away, never over `top`. Its height is a share of giantH, `least` wanted of a peak that is picked, `most` at most. Off, nothing here is read and no planet changes; ranges.json's ranges must be on for it to act. `over` is planet 3's giant as Orb saw it, as sim/world/tools/giants_sheet.gd measured it (2.0, big planet).",
++  "_about": "The giants' rule (sim/world/ranges.gd): each planet's one giant peak stands `over` times as high as the highest ground there would be without it, read out to `outer` times ranges.json's giantW; its own height is added inside `inner`, never over `top`. Its height is a share of giantH, `least` wanted of a peak that is picked, `most` at most. Off, nothing here is read and no planet changes; ranges.json's ranges must be on for it to act. `over` is planet 3's giant as Orb saw it, to be set to the figure sim/world/tools/giants_sheet.gd measures (1.3 is a stand-in).",
+   "enabled": false,
+   "count": 1,
+-  "over": 2.0,
++  "over": 1.3,
+   "inner": 1.1,
+   "outer": 2.2,
+   "top": 20000,
+diff --git a/sim/world/ranges.gd b/sim/world/ranges.gd
+index 7beef98..f360ae4 100644
+--- a/sim/world/ranges.gd
++++ b/sim/world/ranges.gd
+@@ -375,8 +375,8 @@ static func _standing(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z:
+ 	return h0 + belt(P, x, y, z) * (WorldLand.K_R_SEA + (1.0 - WorldLand.K_R_SEA) * WorldPlanet._ss((h0 + 600.0) / 900.0))
+ 
+ 
+-## One giant (its pair, place along and off, at share 1 of giantH) read against its surroundings, around the peak at x, y, z: `ring`, the highest ground without it from `inner` to `outer`
+-## times giantW away; `summit`, the highest with it inside `inner`; and, under the rule, `share`: the share of giantH at which the summit is `over` times the ring (top at most). Also for tools.
++## One giant (its pair, place along and off, at share 1 of giantH) read against its surroundings, around the peak at x, y, z: `ring`, the highest ground without it anywhere out to `outer`
++## times giantW; `summit`, the highest with it inside `inner`; and, under the rule, `share`: the share of giantH at which the summit is `over` times the ring (top at most). Also for tools.
+ static func giantRead(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, one: PackedFloat64Array, x: float, y: float, z: float) -> Dictionary:
+ 	var held: PackedFloat64Array = pl.giants
+ 	var numbers: Dictionary = rule if not rule.is_empty() else _rule
+@@ -413,9 +413,8 @@ static func giantRead(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, o
+ 			py /= l
+ 			pz /= l
+ 			var h: float = _standing(q, P, px, py, pz)
+-			if d >= near:
+-				ring = maxf(ring, h)
+-			else:
++			ring = maxf(ring, h)
++			if d < near:
+ 				inside.append_array(PackedFloat64Array([px, py, pz, h]))
+ 	var target: float = minf(numbers.over * ring, numbers.top)
+ 	pl.giants = one
+diff --git a/sim/world/tools/giants_sheet.gd b/sim/world/tools/giants_sheet.gd
+index 5c3681a..040ab25 100644
+--- a/sim/world/tools/giants_sheet.gd
++++ b/sim/world/tools/giants_sheet.gd
+@@ -205,6 +205,8 @@ func _init() -> void:
+ 				sea += 1
+ 		var raised: int = _raised(offAgain, on, at)   # (each planet keeps the giants it was made with)
+ 		shares.append(one[3])
++		if seed == 3 and _arg("over", "") == "":
++			ok(absf(one[3] - 1.0) < 0.02, "planet 3 under the rule keeps the giant Orb saw: share %.3f of giantH" % one[3])
+ 		print("GS G %d %s" % [seed, JSON.stringify({"lat": snappedf(rad_to_deg(asin(clampf(at.y, -1.0, 1.0))), 0.1), "lon": snappedf(rad_to_deg(atan2(at.x, at.z)), 0.1),
+ 				"share": snappedf(one[3], 0.001), "ring": roundi(read.ring), "ruleSummit": roundi(read.summit), "over": snappedf(read.summit / maxf(read.ring, 1.0), 0.001),
+ 				"summit": roundi(top[1]), "summitOff": roundi(_summit(offAgain, c)[1]), "steep": gOn.steep, "steepOff": gOff.steep, "over45": gOn.over45, "over45Off": gOff.over45,

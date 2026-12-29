@@ -1,0 +1,27 @@
+World, 28 December (EP): the giants ask for a mass (least 0.5), and baked places know the giants when they are on. After giants-rule-4, on perf/bake-next. NOT PARSED, NOT RUN.
+
+diff --git a/data/biomes/giants.json b/data/biomes/giants.json
+index ef2f3a9..5abba38 100644
+--- a/data/biomes/giants.json
++++ b/data/biomes/giants.json
+@@ -7,6 +7,6 @@
+   "inner": 1.1,
+   "outer": 2.2,
+   "top": 20000,
+-  "least": 0.25,
++  "least": 0.5,
+   "most": 1.6
+ }
+diff --git a/sim/world/places_table.gd b/sim/world/places_table.gd
+index 121bebd..de4f50c 100644
+--- a/sim/world/places_table.gd
++++ b/sim/world/places_table.gd
+@@ -48,6 +48,8 @@ static func made() -> Dictionary:
+ 	var out: Dictionary = _marks.duplicate()
+ 	if not WorldRivers.enabled():
+ 		out.erase("rivers.json")
++	if WorldRanges.isOn() and not WorldRanges.rule.is_empty():   # the giants move the ground the places were laid on; off, the file is not listed and nothing is stale
++		out["giants.json"] = _mark(str(WorldRanges.rule))
+ 	return out
+ 
+ 

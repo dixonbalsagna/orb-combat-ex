@@ -1,0 +1,45 @@
+World, 29 December (EP): the strongest pair among the places within 5 in 100 of the highest natural summit; trial.gd knows giant_peaks. NOT PARSED, NOT RUN. After giants-highest.
+
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index f40a0ba..8db8969 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -127,6 +127,9 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				DirPlainFight.setForce(v)   # the plain fight (data/director/plain_fight.json; Encounter's DirPlainFight): duels and Pile-On alike
+ 			"planet_change":
+ 				planetChange(_held(id, on, WorldDeep.on()))   # the changed ground (World: deep ocean, rivers, holes that fill, rounded ranges, its own first fights): every match
++			"giant_peaks":
++				WorldRanges.isOn()   # the data first, so a later load can't put the switch back
++				WorldRanges.setGiantRule(_held(id, on, not WorldRanges.rule.is_empty()))   # one giant mountain a new planet (World's data/biomes/giants.json): every match's ground
+ 			"crater_cut_only":
+ 				craterCutOnly(_held(id, on, WorldCraters.globeCutOnly()))   # craters only ever cut (World's data/biomes/craters.json globe.cutOnly): every match's ground, duels and Pile-On alike
+ 			"heap_records":
+diff --git a/sim/world/ranges.gd b/sim/world/ranges.gd
+index f800731..af7b971 100644
+--- a/sim/world/ranges.gd
++++ b/sim/world/ranges.gd
+@@ -16,6 +16,7 @@ const RULE_PATH := "res://data/biomes/giants.json"   # the giants' rule: each pl
+ const RULE_SCHEMA := "biomes.giants/1"
+ const RULE_KEYS := ["count", "rise", "wide", "per"]
+ const RULE_STEPS := 20   # the ground is read on a square grid this many steps each way
++const RULE_NEAR := 0.05   # peaks this near the highest natural summit (a share of it) count as its equals: the strongest of them holds the giant
+ const RULE_FOOT := 3000.0   # units round a peak: the natural summit a giant rises over
+ const DOME := 5   # a giant's mountain in Plates.domes: its centre (3), its height there, its radius in units
+ const WAVE := 2.9   # segments between the turns of the noise that spaces the peaks unevenly
+@@ -366,9 +367,14 @@ static func _ruled(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, foun
+ 	var rho: float = rule.wide + rule.per * rule.rise
+ 	for g in range(mini(want, found.size())):
+ 		var pick: int = -1
+-		for m in order:   # the highest natural summit of the places; of equals, the strongest
+-			if found[m][0] > 0.0 and (pick < 0 or (natural[m] > natural[pick] and not strongestFirst)):
++		var tallest: float = -1.0e9
++		for m in order:
++			if found[m][0] > 0.0:
++				tallest = maxf(tallest, natural[m])
++		for m in order:   # the strongest of the places within RULE_NEAR of the highest natural summit
++			if found[m][0] > 0.0 and (strongestFirst or natural[m] >= tallest - RULE_NEAR * absf(tallest)):
+ 				pick = m
++				break
+ 		if pick < 0:
+ 			break
+ 		var f: Array = found[pick]
