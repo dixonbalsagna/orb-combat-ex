@@ -1,0 +1,42 @@
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+index 66ede97..b8af0d6 100644
+--- a/render/camera/tests/slide_hold_check.gd
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -67,7 +67,7 @@ var inner := false         # --inner: the move reckons with the camera's own pic
+ var snap := false          # --snap: the room for enemies is given in one tick, and the two rows on the way back must fail
+ var lates: Array = []      # real fights: each wind-up begun outside the picture without the move, that the move kept out longer: {planet, seats, pace, k, from, far, n, first}
+ var far_side: Array = [[0, 0, {}], [0, 0, {}]]   # real fights with one player, with two: ticks an enemy on the far side winds up at a player with the picture over by 2 bh or more, how many the picture without the move shows, and the wind-ups
+-var twos: Array = []       # with two players on one picture, each finish: [whole about the stop, the same without the move, who sent it, body heights from them]
++var twos: Array = []       # with two players on one picture, each finish: [whole about the stop, the same without the move, who sent it, body heights from them, the picture set off for it, the stop within reach of both players as the body stopped]
+ var gone_: Dictionary = {} # ... and those not counted, by reason
+ var enough := ENDS         # --count=N: fights are added until so many finishes are counted (for a share, not a row)
+ var no_floor := false      # --floor=off: without lens-floor, whatever swing.json says (how much of the count that rule takes)
+@@ -716,6 +716,7 @@ func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int, planet: int) ->
+ 			u.down = true
+ 			u.gap = absf(SimWrap.sdx(S.fighters[u.seat].x, u.x)) / BH
+ 			u.end = t - 1
++			u["near"] = [0, 1].all(func(i): return absf(SimWrap.sdx(S.fighters[i].x, u.x)) <= CamParams.SLD_ASIDE * BH and S.fighters[i].y - u.y <= CamParams.SLD_DEEP * BH)
+ 			u.under = (S.fighters[u.seat].y - u.y) / BH
+ 			if not u.slid:
+ 				_not_two("didn't stop on the ground")
+@@ -735,7 +736,7 @@ func _two_stops(S: SimState, rs: Array, fly: Dictionary, t: int, planet: int) ->
+ 				if u.let:
+ 					_not_two("the player went for somebody else")
+ 				else:
+-					twos.append([u.seen[0].all(func(v): return v), u.seen[1].all(func(v): return v), u.seat, u.gap, u.set])
++					twos.append([u.seen[0].all(func(v): return v), u.seen[1].all(func(v): return v), u.seat, u.gap, u.set, u.near])
+ 					print("END2 planet %d, body %d sent by player %d, ticks %d to %d: %.1f bh off, %.1f under them, the two players %.1f bh apart; %s; whole %s, without the move %s" % [planet, k, u.seat + 1, u.t, u.end, u.gap, u.under, absf(SimWrap.sdx(S.fighters[0].x, S.fighters[1].x)) / BH, "the picture set off for it" if u.set else "left alone", u.seen[0].all(func(v): return v), u.seen[1].all(func(v): return v)])
+ 					if not u.set:
+ 						print("LEFT2 planet %d, body %d, ticks %d to %d: %s" % [planet, k, u.t, u.end, u.get("why", "never told a stop, or let go before it")])
+@@ -761,7 +762,10 @@ func _two_told() -> void:
+ 		var went: Array = twos.filter(func(q): return q[4])
+ 		var went_w: int = went.filter(func(q): return q[0]).size()
+ 		ok(twos.size() >= 40 and 100.0 * went_w / maxf(went.size(), 1.0) >= SET_TWO, "two players: of the %d finishes the picture set off for the body is whole about the stop on %d, %.1f in 100 (at least %.0f)" % [went.size(), went_w, 100.0 * went_w / maxf(went.size(), 1.0), SET_TWO])
+-		ok(twos.size() >= 40 and 100.0 * went.size() / maxf(twos.size(), 1.0) >= SET_ALL, "... and it set off for %d of all %d, %.1f in 100 (at least %.0f)" % [went.size(), twos.size(), 100.0 * went.size() / maxf(twos.size(), 1.0), SET_ALL])
++		var near: Array = twos.filter(func(q): return q[5])   # (the EP's bar of 29 December: of the stops within reach of both, not of all)
++		var near_set: int = near.filter(func(q): return q[4]).size()
++		ok(near.size() >= 20 and 100.0 * near_set / maxf(near.size(), 1.0) >= SET_ALL, "... and it set off for %d of the %d within reach of both players, %.1f in 100 (at least %.0f; at least 20 such stops)" % [near_set, near.size(), 100.0 * near_set / maxf(near.size(), 1.0), SET_ALL])
++		print("OF ALL, two players (no row any more): it set off for %d of all %d, %.1f in 100; %d of them for a stop beyond the reach of one as the body stopped" % [went.size(), twos.size(), 100.0 * went.size() / maxf(twos.size(), 1.0), went.size() - near_set])
+ 	else:
+ 		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
+ 

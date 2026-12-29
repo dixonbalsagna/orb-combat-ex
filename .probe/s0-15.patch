@@ -1,0 +1,78 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index c052064..db499a3 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -67,6 +67,10 @@ var _fight_pad: Dictionary = {}
+ ## game draws the houses and as see-through as they are then? A HOUSE line for each; HOUSES counts them. A fight's seed 1471 or 1470 on planet 7 has a stop known from the film of 29 December.
+ const HOUSE_AT: int = 15
+ var houses: bool = false
++## --slidehouse (with --houses; Rendering's word, docs/rendering/pending/slide-house): houses open for the body the picture is over for as well.
++var slidehouse: bool = false
++## With --slidecam=off, a camera beside the game's that has the slide camera on: it says which finishes the picture would have gone to, so that every arm counts the same ones.
++var _house_cam: SplitRig = null
+ var _house_on: Dictionary = {}    # body: {at, left, down, seen: tick: [share behind a solid house, behind any, in the picture]}
+ var _house_all: Array = []        # [fight, body, tick of the stop, the three moments, the picture set off for it]
+ var _fight_keys: Array = []      # the presses, a line a tick: [tick, stick x, stick y, X, Y, B, B held]; they go into inputs.json beside the pictures
+@@ -127,6 +131,8 @@ func _initialize() -> void:
+ 			out_dir = a.substr(6)
+ 		elif a.begins_with("--only="):
+ 			only = Array(a.substr(7).split(","))
++		elif a == "--slidehouse":
++			slidehouse = true
+ 		elif a == "--houses":
+ 			houses = true
+ 		elif a == "--dry":
+@@ -420,6 +426,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	var guard_t: int = -1
+ 	if fights.has(sc):
+ 		_beside = null
++		_house_cam = null
+ 		_beside_got = [0, 0.0, -1, 0]
+ 		if not host.drained.is_connected(_beside_tick):
+ 			host.drained.connect(_beside_tick)
+@@ -431,6 +438,8 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 			guard_t = host.ticks
+ 			host.film_in = [_fight_press(host.S, host.ticks), null]
+ 			main.split_rig.slide_hold = slidecam
++			if houses:
++				RenderSeeThrough.slide = slidehouse
+ 		if negative and [100, 110, 120, 130].has(host.ticks):
+ 			host.vfx.flashes.note("explosion", host.S.tick)   # four flashes the register cannot refuse in 30 ticks: the count must fail
+ 		var before: int = host.ticks
+@@ -554,7 +563,7 @@ func _house_see(sc: String, S: SimState, t: int) -> void:
+ 			if not u.ground:   # (it didn't stop on the ground: no slide's stop)
+ 				_house_on.erase(k)
+ 				continue
+-		for e in main.split_rig._sld:
++		for e in (_house_cam if _house_cam != null else main.split_rig)._sld:
+ 			u.off = u.off or e.k == k and e.at == at and e.go > 0.0
+ 		u.seen[t] = _house_read(S, k, u)
+ 		if u.down >= 0 and t >= u.down + HOUSE_AT:
+@@ -657,8 +666,13 @@ func _house_say(sc: String) -> void:
+ 		var both: int = mine.filter(func(q): return q[3][i][4] and q[3][i][2] and q[3][i][0] <= 0.5).size()
+ 		var none: int = mine.filter(func(q): return not q[3][i][4]).size()
+ 		print("HOUSES %s, slide camera %s, %s: %d stops; whole in the picture %d; a solid house over at most half of the body %d, over none of it %d; IN THE PICTURE AND NOT COVERED %d; no body drawn %d" % [sc, "on" if slidecam else "off", ["a quarter second before", "at the stop", "a quarter second after"][i], n, in_, free, clear, both, none])
++	var went: Array = mine.filter(func(q): return q[4])   # (the finishes the slide camera goes to: the bar is on these)
++	for i in [1, 2]:
++		var seen_: int = went.filter(func(q): return q[3][i][4] and q[3][i][2] and q[3][i][0] <= 0.5).size()
++		print("FINISHES %s planet %d seed %d, slide camera %s, opening houses %s, %s: the picture %s: %d; of them in the picture and not covered: %d; whole in the picture %d, no body drawn %d; stops at ticks %s" % [sc, int(fights[sc][0]), int(fights[sc][1]), "on" if slidecam else "off", "on" if slidehouse else "off",
++			"at the stop" if i == 1 else "a quarter second after", "went to it" if slidecam else "would have gone to it", went.size(), seen_, went.filter(func(q): return q[3][i][2]).size(), went.filter(func(q): return not q[3][i][4]).size(), str(went.map(func(q): return q[2]))])
+ 	for known in [[1471, 4178, true], [1470, 2171, false]]:   # (the film of 29 December, slide camera on: the far one's stop is behind a house, the near one's isn't)
+-		if slidecam and int(fights[sc][0]) == 7 and int(fights[sc][1]) == known[0]:
++		if slidecam and not (slidehouse and known[2]) and int(fights[sc][0]) == 7 and int(fights[sc][1]) == known[0]:   # (with opening houses the covered one is Rendering's to free)
+ 			var got: Array = mine.filter(func(q): return q[1] == 5 and absi(q[2] - known[1]) <= 1)
+ 			var right: bool = got.size() == 1 and got[0][3][1][4] and (got[0][3][1][0] > 0.5) == known[2]
+ 			print("%s HOUSES %s: the stop at tick %d, known from the film, has to be %s: %s" % ["ok  " if right else "FAIL", sc, known[1], "covered" if known[2] else "free", "not found" if got.is_empty() else "%.0f in 100 covered" % (100.0 * got[0][3][1][0])])
+@@ -736,7 +750,12 @@ func _beside_tick(events: Array, _lines: Array) -> void:
+ 		if _beside_broken:
+ 			_beside.flash_reduced = false
+ 		_beside.reset(S, 1280.0, 720.0)
++		if houses and not slidecam:
++			_house_cam = fight_check.like_game(true)
++			_house_cam.reset(S, 1280.0, 720.0)
+ 		return
++	if _house_cam != null:
++		_house_cam.step(S, 1280.0, 720.0, events)
+ 	_beside.step(S, 1280.0, 720.0, events)
+ 	if main.host.ticks < 60 or main.host.ticks <= cap_skip:
+ 		return

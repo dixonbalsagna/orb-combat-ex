@@ -1,0 +1,30 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index f52ffd7..0ae1d11 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -588,6 +588,7 @@ func _house_read(S: SimState, k: int, u: Dictionary) -> Array:
+ 		for y in [8.0, 24.0]:
+ 			pts.append(o + Vector3(x, y, 0.0))
+ 	var hid: Array = [0, 0]
++	var by: Dictionary = {}   # (which house, over how many of the ten points)
+ 	var near_: Array = p.planet.in_way(S, p._tiles, eye, p.view_cam_x, pts)
+ 	for q in pts:
+ 		var any := false
+@@ -595,9 +596,17 @@ func _house_read(S: SimState, k: int, u: Dictionary) -> Array:
+ 		for bi in near_:
+ 			if p.planet.covers(S, p._tiles, eye, p.view_cam_x, bi, [q], 0.0):
+ 				any = true
++				by[bi] = int(by.get(bi, 0)) + 1
+ 				solid = solid or bi >= p.planet._stub.size() or p.planet._stub[bi] < 0.5
+ 		hid[0] += int(solid)
+ 		hid[1] += int(any)
++	if u.down >= 0 and S.tick <= u.down + 1:   # (at the stop: every house counted over the body, and what's left of it)
++		for bi in by:
++			var b = S.buildings[bi]
++			var stands: int = 0
++			for fl in range(int(b.floors)):
++				stands += int(b.fmask >> fl & 1)
++			print("  OVER body %d at tick %d: house %d over %d of 10 points: %s, %.0f of %.0f strength, %d of %d floors stand, %.0f wide, its middle %.0f to the side of the body and %.0f nearer the viewer; half gone %.2f; its top counted as %.0f over its foot" % [k, S.tick, bi, by[bi], "alive" if b.alive else "DOWN", b.hp, b.maxhp, stands, int(b.floors), b.w, SimWrap.sdx(u.x, b.x), float(b.z) - u.z, p.planet._stub[bi] if bi < p.planet._stub.size() else -1.0, p.planet._reach_top(bi) - WorldStructures.baseY(S, b)])
+ 	return [hid[0] / 10.0, hid[1] / 10.0, at_[0], "%s %.0f px" % [at_[1], at_[2]], true]
+ 
+ 

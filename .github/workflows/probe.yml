@@ -1,0 +1,499 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  t0:
+    name: "Finishes along the ground, planet 7, today, 0"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t0-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t0-15.patch
+          node tools/orb-state.mjs .
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --check-only --script res://tools/flash/flash_worst.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM today seed 1471; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidecam=off --modes=reduced --fight=f1471:7:1471:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM today seed 1570; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidecam=off --modes=reduced --fight=f1570:7:1570:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 4
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM today seed 1574; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidecam=off --modes=reduced --fight=f1574:7:1574:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 5
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM today seed 1578; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidecam=off --modes=reduced --fight=f1578:7:1578:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t1:
+    name: "Finishes along the ground, planet 7, today, 1"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t1-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t1-15.patch
+          node tools/orb-state.mjs .
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --check-only --script res://tools/flash/flash_worst.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM today seed 1582; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidecam=off --modes=reduced --fight=f1582:7:1582:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM today seed 1586; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidecam=off --modes=reduced --fight=f1586:7:1586:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  s0:
+    name: "Finishes along the ground, planet 7, slide, 0"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/s0-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s0-15.patch
+          node tools/orb-state.mjs .
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --check-only --script res://tools/flash/flash_worst.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM slide seed 1471; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses  --modes=reduced --fight=f1471:7:1471:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM slide seed 1570; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses  --modes=reduced --fight=f1570:7:1570:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 4
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM slide seed 1574; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses  --modes=reduced --fight=f1574:7:1574:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 5
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM slide seed 1578; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses  --modes=reduced --fight=f1578:7:1578:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  s1:
+    name: "Finishes along the ground, planet 7, slide, 1"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/s1-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/s1-15.patch
+          node tools/orb-state.mjs .
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --check-only --script res://tools/flash/flash_worst.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM slide seed 1582; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses  --modes=reduced --fight=f1582:7:1582:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM slide seed 1586; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses  --modes=reduced --fight=f1586:7:1586:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  h0:
+    name: "Finishes along the ground, planet 7, houses, 0"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/h0-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h0-15.patch
+          node tools/orb-state.mjs .
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --check-only --script res://tools/flash/flash_worst.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM houses seed 1471; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidehouse --modes=reduced --fight=f1471:7:1471:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM houses seed 1570; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidehouse --modes=reduced --fight=f1570:7:1570:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 4
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM houses seed 1574; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidehouse --modes=reduced --fight=f1574:7:1574:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 5
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM houses seed 1578; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidehouse --modes=reduced --fight=f1578:7:1578:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  h1:
+    name: "Finishes along the ground, planet 7, houses, 1"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 170
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/h1-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-4.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-5.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-6.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-7.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-8.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-9.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-10.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-11.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-12.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-13.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-14.patch
+          git apply --index --exclude='.github/workflows/*' .probe/h1-15.patch
+          node tools/orb-state.mjs .
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -a -A2 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --check-only --script res://tools/flash/flash_worst.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM houses seed 1582; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidehouse --modes=reduced --fight=f1582:7:1582:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 3
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { echo ARM houses seed 1586; rc=0; "$GODOT" --headless --fixed-fps 60 --path . --script res://tools/flash/flash_worst.gd -- --houses --slidehouse --modes=reduced --fight=f1586:7:1586:5:0:0:0:5400 --out="$RUNNER_TEMP/s" > $RUNNER_TEMP/h.txt 2>&1 || rc=$?; grep -aE "^(ok|FAIL|FINISHES|HOUSES)|SCRIPT ERROR|Parse Error|slide camera|_sld|slideHold" $RUNNER_TEMP/h.txt | cut -c1-600 | tail -40; echo "exit $rc"; ! grep -aqE "SCRIPT ERROR|Parse Error" $RUNNER_TEMP/h.txt
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
