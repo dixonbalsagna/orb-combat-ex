@@ -1,0 +1,317 @@
+World, 28 December (EP): the search turned round. With the giants rule on, the start job looks from the giant for a first fight with it on the line: every bar a kept start has, none softer; the first that passes joins the spots. The listing gives per planet the places looked at, passed, the bar failed most, the winner. After giants-wish-from. NOT PARSED, NOT RUN.
+
+diff --git a/data/biomes/starts.json b/data/biomes/starts.json
+index 53981e5..6fc8c10 100644
+--- a/data/biomes/starts.json
++++ b/data/biomes/starts.json
+@@ -1,7 +1,7 @@
+ {
+  "schema": "biomes.starts/1",
+  "_about": "Where a fight could start, by kind of ground (WorldStarts, sim/world/starts.gd; docs/world/pick-a-kind.md; Game Design, where-a-fight-starts.md and rulings-2026-12-22.md section 5). Read only: the match reads the arena the call gives, never this file. Distances in body heights (75 units), slopes in degrees. enabled false: no menu asks. first: the first fight's line (Game Design, rulings-2026-12-22.md sections 5 and 8): over aheadBH nothing lifts a tier 3 throw off the ground (with trench.json stayDown on: no hop higher than the trench is deep there), nowhere steeper uphill than upDeg; throwSpeed until halfFromBH, half after; if no spot passes the whole way there is none, start() gives {} and the match starts as today. Only the folded range has spots for a first fight. The call reads the planet's surface first, then checks what it kept (keep spots a kind, until enough pass) on the ground the match reads, away from places and lakes. seen: a start counts only where its kind's rock can be seen (the EP, 22 December 2026): none of the line between the two, and at most share of the ground nearBH and wideBH each way (on the line and depthBH to each side), is under water, ice or snow (snowAbove: the height the ground is drawn snowed from, RenderLook.SNOW_FROM).",
+- "giant": {"from": 15000, "to": 35000, "near": 3400},
++ "giant": {"from": 8000, "to": 35000, "near": 3400},
+  "enabled": false,
+  "points": 1500,
+  "bearings": 8,
+diff --git a/sim/world/starts.gd b/sim/world/starts.gd
+index 33f8636..5997eb1 100644
+--- a/sim/world/starts.gd
++++ b/sim/world/starts.gd
+@@ -213,6 +213,12 @@ class Job extends RefCounted:
+ 	var _recs = null               # the big rivers' records, when the planet has them
+ 	var _wet = null                # points beside the big rivers, tried after the drawn ones: [{q, phi}], the line across the water
+ 	var _w: int = 0
++	var _why: String = ""       # the bar the last refused place failed (for the giants' listing)
++	var giantAll: bool = false   # a listing looks at every place; the match stops at the first that passes
++	var giantStats: Dictionary = {}
++	var _gready: bool = false
++	var _gq: Array = []
++	var _gi: int = 0
+ 
+ 	func _init(s: Dictionary) -> void:
+ 		setup = s.duplicate(true)
+@@ -263,7 +269,7 @@ class Job extends RefCounted:
+ 				_queue()
+ 			while _v < _todo.size() and reads - start < units:
+ 				_check()
+-			if _v >= _todo.size():
++			if _v >= _todo.size() and _giantLook(start, units):
+ 				found = _got
+ 				_throwOut()
+ 				done = true
+@@ -561,6 +567,7 @@ class Job extends RefCounted:
+ 		var ring: Dictionary = WorldRingPick.ringFrom(spec.c, _cols, spec.t)
+ 		if not _stands(ring, _h(spot.t), half) or not _seen(ring, half):
+ 			refused += 1
++			_why = "can't stand or be seen on the exact ground"
+ 			return
+ 		var clean: float = float(D.first.aheadBH) * BH
+ 		var least: float = float(D["any"].aheadBH) * BH
+@@ -574,10 +581,12 @@ class Job extends RefCounted:
+ 		var cb: Array = _built(ring, half, clean if rA >= clean else least)
+ 		if cl.is_empty() or cb.is_empty():
+ 			refused += 1
++			_why = "a lake or a building on the line"
+ 			return
+ 		cl = [minf(cl[0], cb[0]), minf(cl[1], cb[1])]
+ 		if cl[0] < least or cl[1] < least:
+ 			refused += 1
++			_why = "a lake or a building on the line"
+ 			return
+ 		spot.reach = minf(rA, cl[0]) if rA >= clean else rA
+ 		spot.one = spot.reach >= clean
+@@ -664,6 +673,7 @@ class Job extends RefCounted:
+ 				done_ = done_ or (((one if each else two) or not first_) and (not _pt.wet or best.has("river")))   # (with twoEach the long run is still looked for: a bonus, not a bar)
+ 		else:
+ 			refused += 1
++			_why = "the two can't stand there, or the rock changes beside them"
+ 		if done_:
+ 			_keep(k, _pt.list, _pt.best)
+ 			_pt = {}
+@@ -683,6 +693,7 @@ class Job extends RefCounted:
+ 			wet += 1 if _h(_on(ring2, reach * float(n) / 12.0)) < 0.0 else 0
+ 			wet += 1 if _h(_on(ring2, -reach * float(n) / 12.0)) < 0.0 else 0
+ 		if float(wet) / 24.0 > float(D.sea.share):
++			_why = "too much sea on the line"
+ 			return
+ 		var round_: int = 0
+ 		for dir in range(8):
+@@ -935,6 +946,112 @@ class Job extends RefCounted:
+ 		return hand[m]
+ 
+ 	## The spot of kind `k` for match `m`: of the next three that fit the options and are far enough from the last starts, the one with the least sea round it.
++	## With the giants' rule on only: look from the giant outward for a first fight with it on the line. Every bar a kept start has, none softer; the first that passes is added
++	## to the folded range's spots. True when the look is over. The turns are not read here: the start count reads them for every listed spot.
++	func _giantLook(start: int, units: int) -> bool:
++		var G: Dictionary = WorldStarts.data().get("giant", {})
++		if G.is_empty() or WorldRanges.rule.is_empty():
++			return true
++		if not _gready:
++			_gready = true
++			_gq = _giantPlaces(G)
++			giantStats = {"looked": 0, "passed": 0, "failed": {}, "winner": {}}
++		while _gi < _gq.size() and reads - start < units:
++			var c: Array = _gq[_gi]
++			_gi += 1
++			giantStats.looked += 1
++			var s: Dictionary = _giantTry(c[0], c[1])
++			if s.is_empty():
++				giantStats.failed[_why] = int(giantStats.failed.get(_why, 0)) + 1
++				continue
++			giantStats.passed += 1
++			if giantStats.winner.is_empty():
++				s["giant"] = true
++				giantStats.winner = s
++				var list: Array = _got.get(WorldStarts.FOLDED, [])
++				list.append(s)
++				_got[WorldStarts.FOLDED] = list
++				if not giantAll:
++					_gi = _gq.size()
++		return _gi >= _gq.size()
++
++	## Places before the giant: `from` to `to` units along a line that passes it within its foot + `near`, either way round. Nearest first; the same rule for any seed.
++	func _giantPlaces(G: Dictionary) -> Array:
++		var m: PackedFloat64Array = WorldRanges.domesOf(P)
++		var out: Array = []
++		if m.is_empty():
++			return out
++		var C: Array = [m[0], m[1], m[2]]
++		var f: Array = WorldRingPick._perp(C, [0.0, 1.0, 0.0] if absf(C[1]) < 0.9 else [1.0, 0.0, 0.0])
++		var g: Array = WorldPlanet._cross(C, f)
++		var side: float = 0.6 * (m[4] + float(G.near))
++		var along: float = float(G.from)
++		while along <= float(G.to):
++			for b in range(16):
++				var th: float = SimMathx.TAU * float(b) / 16.0
++				var ct: float = SimDetMath.cos(th)
++				var st: float = SimDetMath.sin(th)
++				for off in [0.0, side, -side]:
++					var a: float = sqrt(along * along + off * off) / P.R
++					var ca: float = SimDetMath.cos(a)
++					var sa: float = SimDetMath.sin(a)
++					var q: Array = WorldPlanet._unit([C[0] * ca + (f[0] * ct + g[0] * st) * sa, C[1] * ca + (f[1] * ct + g[1] * st) * sa, C[2] * ca + (f[2] * ct + g[2] * st) * sa])
++					var d: float = q[0] * C[0] + q[1] * C[1] + q[2] * C[2]
++					var toward: Array = WorldPlanet._unit([C[0] - q[0] * d, C[1] - q[1] * d, C[2] - q[2] * d])
++					var fq: Array = WorldRingPick._perp(q, [0.0, 1.0, 0.0] if absf(q[1]) < 0.9 else [1.0, 0.0, 0.0])
++					var gq: Array = WorldPlanet._cross(q, fq)
++					var phi: float = WorldPlanet.atan2f(toward[0] * gq[0] + toward[1] * gq[1] + toward[2] * gq[2], toward[0] * fq[0] + toward[1] * fq[1] + toward[2] * fq[2]) + off / along
++					out.append([q, phi])
++					out.append([q, phi + SimMathx.PI])
++			along += 3000.0
++		return out
++
++	## One place and line through every bar a kept start has, first as drawn and then on the exact ground: the spot, or {} with _why.
++	func _giantTry(q: Array, phi: float) -> Dictionary:
++		var D: Dictionary = WorldStarts.data()
++		_exact = false
++		var s: Dictionary = {}
++		if _hidden(q):
++			_why = "sea, ice or snow underfoot"
++		elif _kind(q) != WorldStarts.FOLDED:
++			_why = "not the folded range's rock"
++		else:
++			var held: Dictionary = found
++			found = {}
++			_why = "no clear room along the line"   # (what _bearing refuses without a word)
++			_pt = {"q": q, "turn": 0.0, "k": WorldStarts.FOLDED, "list": [], "b": 0, "best": {}, "wet": false, "phi": phi}
++			_bearing()
++			var got: Array = found.get(WorldStarts.FOLDED, [])
++			found = held
++			_pt = {}
++			if not got.is_empty():
++				s = got[0]
++		_exact = true
++		if s.is_empty():
++			return {}
++		if not s.one:
++			_why = "no long clean run ahead"
++			return {}
++		if s.town < float(D.town.nearBH) * BH or s.town > float(D.town.farBH) * BH:
++			_why = "no town in reach"
++			return {}
++		var kept: Array = [_got, _todo, _v]
++		_got = {}
++		_todo = [[WorldStarts.FOLDED, s]]
++		_v = 0
++		_check()
++		var passed: bool = not _got.get(WorldStarts.FOLDED, []).is_empty()
++		_got = kept[0]
++		_todo = kept[1]
++		_v = kept[2]
++		if not passed:
++			return {}
++		if not s.one:
++			_why = "no long clean run ahead"
++			return {}
++		return s
++
++
+ 	## How the planet's giant lies from a spot's fight line: {along, off, foot} in units, or {} (no giant).
+ 	func giantFrom(s: Dictionary) -> Dictionary:
+ 		var m: PackedFloat64Array = WorldRanges.domesOf(WorldPlanet.make(int(setup.planet)))
+@@ -943,7 +1060,7 @@ class Job extends RefCounted:
+ 		var ring: Dictionary = WorldRingPick.ringOfArena(s.arena if s.has("arena") else WorldRingPick.arenaOf(WorldRingPick.throughSpec(s.t, _cols, s.phi)))
+ 		if ring.is_empty():
+ 			return {}
+-		var off: float = _r * absf(float(ring.c[0]) * m[0] + float(ring.c[1]) * m[1] + float(ring.c[2]) * m[2])
++		var off: float = _r * absf(WorldPlanet.acosf(clampf(float(ring.c[0]) * m[0] + float(ring.c[1]) * m[1] + float(ring.c[2]) * m[2], -1.0, 1.0)) - WorldPlanet.acosf(float(ring.ct)))   # (a great circle or a window's small one)
+ 		var dx: float = m[0] - float(s.t[0])
+ 		var dy: float = m[1] - float(s.t[1])
+ 		var dz: float = m[2] - float(s.t[2])
+@@ -960,7 +1077,7 @@ class Job extends RefCounted:
+ 		var was: Array = _bind()   # (a filled job's planet is not bound yet)
+ 		for s in list:
+ 			var g: Dictionary = giantFrom(s)
+-			if not g.is_empty() and g.along >= float(G.from) and g.along <= float(G.to) and g.off - g.foot <= float(G.near):
++			if not g.is_empty() and g.along >= 0.97 * float(G.from) and g.along <= 1.03 * float(G.to) and g.off - g.foot <= float(G.near):
+ 				out.append(s)
+ 		_unbind(was)
+ 		return out
+diff --git a/sim/world/tools/giant_starts.gd b/sim/world/tools/giant_starts.gd
+index 470fd00..c643de9 100644
+--- a/sim/world/tools/giant_starts.gd
++++ b/sim/world/tools/giant_starts.gd
+@@ -1,8 +1,7 @@
+ extends SceneTree
+-## A listing: each planet's first-fight spot with the giants' wish and without it, what it gave up, and whether the giant is in the opening picture. Run node tools/orb-state.mjs . first.
+-##   godot --headless --path . --script res://sim/world/tools/giant_starts.gd -- [--planets=1,2,3 --size=big --from=8000,15000]
+-
+-const FRAME := 3000.0   # units each way along the line taken to be in the opening picture: World's figure, not the camera's
++## A listing: the look from each planet's giant for a first fight with it on the line (how many places, how many passed every bar, which bar failed most, the winner),
++## and what the usual first start gives up to take it. Run node tools/orb-state.mjs . first. It switches the giants' rule on itself.
++##   godot --headless --path . --script res://sim/world/tools/giant_starts.gd -- [--planets=1,2,3 --size=big]
+ 
+ 
+ func _arg(name: String, fallback: String) -> String:
+@@ -18,45 +17,54 @@ func _init() -> void:
+ 	WorldDeep.setOn(true)
+ 	WorldRanges.setOn(true)
+ 	WorldRanges.setGiantRule(true)
+-	var listed := 0
+-	var met := 0
+-	var froms: PackedStringArray = _arg("from", "").split(",", false)
+-	if froms.is_empty():
+-		froms = PackedStringArray([str(int(WorldStarts.data().giant.from))])   # starts.json
+-	var met_by: Dictionary = {}
++	var wins := 0
++	var bad := 0
+ 	var planets: PackedStringArray = _arg("planets", "1,2,3,4,5,6,7,8,9,10,11,12").split(",", false)
+ 	for p in planets:
+ 		var su: Dictionary = {"planet": int(p), "planetGen": 3, "planetSize": size, "touch": 3}
+-		var J = WorldStarts.job(su)
+-		while J != null and not J.step(1000000):
+-			pass
++		var J = WorldStarts.job(su, true)
++		if J != null:
++			J.giantAll = true
++			while not J.step(1000000):
++				pass
+ 		if J == null or not J.found.has(WorldStarts.FOLDED):
+-			print("GIANT START planet %s: no first-fight spot at all" % p)
++			print("GIANT SEARCH planet %s: no first-fight spot at all" % p)
++			bad += 1
+ 			continue
+-		for from in froms:
+-			var wish: Dictionary = WorldStarts.data().giant.duplicate()
+-			wish.from = float(from)
+-			WorldStarts.data()["giant"] = wish
+-			for mode in ["duel", "pile-on"]:
+-				var held: Dictionary = WorldStarts.data().get("giant", {})
+-				WorldStarts.data().erase("giant")
+-				var was: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
+-				WorldStarts.data()["giant"] = held
+-				var now: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
+-				if was.is_empty() or now.is_empty():
+-					print("GIANT START planet %s %s: no spot" % [p, mode])
+-					continue
+-				var held_size: Array = J._bind()
+-				var g: Dictionary = J.giantFrom(now)
+-				J._unbind(held_size)
+-				listed += 1
+-				var wished: bool = not J._giantAhead([now]).is_empty()
+-				met += 1 if wished else 0
+-				met_by[from] = int(met_by.get(from, 0)) + (1 if wished else 0)
+-				var shown: bool = not g.is_empty() and g.along <= FRAME and g.off - g.foot <= float(held.near)
+-				print("GIANT START from %s planet %s %s: in the opening picture %s; ahead on the line %s (%.0f along, %.0f off); gave up: town %.0f to %.0f units, sea %.0f to %.0f, river %s to %s" % [from, p, mode, "yes" if shown else "no", "yes" if wished else "no", g.get("along", -1.0), g.get("off", -1.0), was.town, now.town, was.sea, now.sea, str(was.has("river")), str(now.has("river"))])
+-	for from in froms:
+-		print("GIANT STARTS from %s: %d of %d spots have it ahead" % [from, int(met_by.get(from, 0)), 2 * planets.size()])
+-	var good: bool = listed == 2 * planets.size() * froms.size() and met > 0
+-	print("GIANT STARTS: %s" % ("done" if good else "1 check(s) failed: a planet with no spot, or the wish met nowhere"))
+-	quit(0 if good else 1)
++		var st: Dictionary = J.giantStats
++		var worst := "-"
++		var most := 0
++		for why in st.get("failed", {}):
++			if int(st.failed[why]) > most:
++				most = int(st.failed[why])
++				worst = why
++		print("GIANT SEARCH planet %s: %d places looked at, %d passed every bar; failed most often: %s (%d) | all %s" % [p, st.get("looked", 0), st.get("passed", 0), worst, most, str(st.get("failed", {}))])
++		var win: Dictionary = st.get("winner", {})
++		if win.is_empty():
++			print("GIANT SEARCH planet %s: no winner, today's start stays" % p)
++		else:
++			wins += 1
++			var was_size: Array = J._bind()
++			var g: Dictionary = J.giantFrom(win)
++			J._unbind(was_size)
++			print("GIANT SEARCH planet %s winner: giant %.0f along, %.0f off the line; town %.0f, sea %.2f, two players %s" % [p, g.get("along", -1.0), g.get("off", -1.0), win.town, win.sea, str(win.two)])
++		for mode in ["duel", "pile-on"]:
++			var now: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
++			var held: Dictionary = WorldStarts.data().get("giant", {})
++			var all: Array = J.found[WorldStarts.FOLDED]
++			J.found[WorldStarts.FOLDED] = all.filter(_usual)
++			WorldStarts.data().erase("giant")
++			var was: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
++			WorldStarts.data()["giant"] = held
++			J.found[WorldStarts.FOLDED] = all
++			if was.is_empty() or now.is_empty():
++				print("GIANT START planet %s %s: no spot" % [p, mode])
++				continue
++			print("GIANT START planet %s %s: %s; town %.0f to %.0f, sea %.2f to %.2f, river %s to %s" % [p, mode, "the winner is taken" if now.has("giant") else "another start is taken", was.town, now.town, was.sea, now.sea, str(was.has("river")), str(now.has("river"))])
++	print("GIANT STARTS: a winner on %d of %d planets" % [wins, planets.size()])
++	print("GIANT STARTS: %s" % ("done" if bad == 0 else "1 check(s) failed: %d planets with no first-fight spot" % bad))
++	quit(0 if bad == 0 else 1)
++
++
++func _usual(s: Dictionary) -> bool:
++	return not s.has("giant")

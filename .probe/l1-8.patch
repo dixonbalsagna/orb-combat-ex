@@ -1,0 +1,75 @@
+World, 28 December (EP): giant_starts.gd takes --from=8000,15000 and lists each. After giants-wish (tool only). NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/giant_starts.gd b/sim/world/tools/giant_starts.gd
+index 94a7ea9..470fd00 100644
+--- a/sim/world/tools/giant_starts.gd
++++ b/sim/world/tools/giant_starts.gd
+@@ -1,6 +1,6 @@
+ extends SceneTree
+ ## A listing: each planet's first-fight spot with the giants' wish and without it, what it gave up, and whether the giant is in the opening picture. Run node tools/orb-state.mjs . first.
+-##   godot --headless --path . --script res://sim/world/tools/giant_starts.gd -- [--planets=1,2,3 --size=big]
++##   godot --headless --path . --script res://sim/world/tools/giant_starts.gd -- [--planets=1,2,3 --size=big --from=8000,15000]
+ 
+ const FRAME := 3000.0   # units each way along the line taken to be in the opening picture: World's figure, not the camera's
+ 
+@@ -20,6 +20,10 @@ func _init() -> void:
+ 	WorldRanges.setGiantRule(true)
+ 	var listed := 0
+ 	var met := 0
++	var froms: PackedStringArray = _arg("from", "").split(",", false)
++	if froms.is_empty():
++		froms = PackedStringArray([str(int(WorldStarts.data().giant.from))])   # starts.json
++	var met_by: Dictionary = {}
+ 	var planets: PackedStringArray = _arg("planets", "1,2,3,4,5,6,7,8,9,10,11,12").split(",", false)
+ 	for p in planets:
+ 		var su: Dictionary = {"planet": int(p), "planetGen": 3, "planetSize": size, "touch": 3}
+@@ -29,24 +33,30 @@ func _init() -> void:
+ 		if J == null or not J.found.has(WorldStarts.FOLDED):
+ 			print("GIANT START planet %s: no first-fight spot at all" % p)
+ 			continue
+-		for mode in ["duel", "pile-on"]:
+-			var held: Dictionary = WorldStarts.data().get("giant", {})
+-			WorldStarts.data().erase("giant")
+-			var was: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
+-			WorldStarts.data()["giant"] = held
+-			var now: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
+-			if was.is_empty() or now.is_empty():
+-				print("GIANT START planet %s %s: no spot" % [p, mode])
+-				continue
+-			var held_size: Array = J._bind()
+-			var g: Dictionary = J.giantFrom(now)
+-			J._unbind(held_size)
+-			listed += 1
+-			var wished: bool = not J._giantAhead([now]).is_empty()
+-			met += 1 if wished else 0
+-			var shown: bool = not g.is_empty() and g.along <= FRAME and g.off - g.foot <= float(held.near)
+-			print("GIANT START planet %s %s: in the opening picture %s; ahead on the line %s (%.0f along, %.0f off); gave up: town %.0f to %.0f units, sea %.0f to %.0f, river %s to %s" % [p, mode, "yes" if shown else "no", "yes" if wished else "no", g.get("along", -1.0), g.get("off", -1.0), was.town, now.town, was.sea, now.sea, str(was.has("river")), str(now.has("river"))])
+-	print("GIANT STARTS: %d of %d spots have it ahead" % [met, listed])
+-	var good: bool = listed == 2 * planets.size() and met > 0
++		for from in froms:
++			var wish: Dictionary = WorldStarts.data().giant.duplicate()
++			wish.from = float(from)
++			WorldStarts.data()["giant"] = wish
++			for mode in ["duel", "pile-on"]:
++				var held: Dictionary = WorldStarts.data().get("giant", {})
++				WorldStarts.data().erase("giant")
++				var was: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
++				WorldStarts.data()["giant"] = held
++				var now: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
++				if was.is_empty() or now.is_empty():
++					print("GIANT START planet %s %s: no spot" % [p, mode])
++					continue
++				var held_size: Array = J._bind()
++				var g: Dictionary = J.giantFrom(now)
++				J._unbind(held_size)
++				listed += 1
++				var wished: bool = not J._giantAhead([now]).is_empty()
++				met += 1 if wished else 0
++				met_by[from] = int(met_by.get(from, 0)) + (1 if wished else 0)
++				var shown: bool = not g.is_empty() and g.along <= FRAME and g.off - g.foot <= float(held.near)
++				print("GIANT START from %s planet %s %s: in the opening picture %s; ahead on the line %s (%.0f along, %.0f off); gave up: town %.0f to %.0f units, sea %.0f to %.0f, river %s to %s" % [from, p, mode, "yes" if shown else "no", "yes" if wished else "no", g.get("along", -1.0), g.get("off", -1.0), was.town, now.town, was.sea, now.sea, str(was.has("river")), str(now.has("river"))])
++	for from in froms:
++		print("GIANT STARTS from %s: %d of %d spots have it ahead" % [from, int(met_by.get(from, 0)), 2 * planets.size()])
++	var good: bool = listed == 2 * planets.size() * froms.size() and met > 0
+ 	print("GIANT STARTS: %s" % ("done" if good else "1 check(s) failed: a planet with no spot, or the wish met nowhere"))
+ 	quit(0 if good else 1)

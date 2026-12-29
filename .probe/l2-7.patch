@@ -1,0 +1,176 @@
+World, 28 December (EP): the start chooser wishes for the giant ahead (only with the rule on), and its listing. After giants-rise-rule. NOT PARSED, NOT RUN.
+
+diff --git a/data/biomes/starts.json b/data/biomes/starts.json
+index 3d67f6b..53981e5 100644
+--- a/data/biomes/starts.json
++++ b/data/biomes/starts.json
+@@ -1,6 +1,7 @@
+ {
+  "schema": "biomes.starts/1",
+  "_about": "Where a fight could start, by kind of ground (WorldStarts, sim/world/starts.gd; docs/world/pick-a-kind.md; Game Design, where-a-fight-starts.md and rulings-2026-12-22.md section 5). Read only: the match reads the arena the call gives, never this file. Distances in body heights (75 units), slopes in degrees. enabled false: no menu asks. first: the first fight's line (Game Design, rulings-2026-12-22.md sections 5 and 8): over aheadBH nothing lifts a tier 3 throw off the ground (with trench.json stayDown on: no hop higher than the trench is deep there), nowhere steeper uphill than upDeg; throwSpeed until halfFromBH, half after; if no spot passes the whole way there is none, start() gives {} and the match starts as today. Only the folded range has spots for a first fight. The call reads the planet's surface first, then checks what it kept (keep spots a kind, until enough pass) on the ground the match reads, away from places and lakes. seen: a start counts only where its kind's rock can be seen (the EP, 22 December 2026): none of the line between the two, and at most share of the ground nearBH and wideBH each way (on the line and depthBH to each side), is under water, ice or snow (snowAbove: the height the ground is drawn snowed from, RenderLook.SNOW_FROM).",
++ "giant": {"from": 15000, "to": 35000, "near": 3400},
+  "enabled": false,
+  "points": 1500,
+  "bearings": 8,
+diff --git a/sim/world/starts.gd b/sim/world/starts.gd
+index 5fe7fa1..33f8636 100644
+--- a/sim/world/starts.gd
++++ b/sim/world/starts.gd
+@@ -935,6 +935,36 @@ class Job extends RefCounted:
+ 		return hand[m]
+ 
+ 	## The spot of kind `k` for match `m`: of the next three that fit the options and are far enough from the last starts, the one with the least sea round it.
++	## How the planet's giant lies from a spot's fight line: {along, off, foot} in units, or {} (no giant).
++	func giantFrom(s: Dictionary) -> Dictionary:
++		var m: PackedFloat64Array = WorldRanges.domesOf(WorldPlanet.make(int(setup.planet)))
++		if m.is_empty():
++			return {}
++		var ring: Dictionary = WorldRingPick.ringOfArena(s.arena if s.has("arena") else WorldRingPick.arenaOf(WorldRingPick.throughSpec(s.t, _cols, s.phi)))
++		if ring.is_empty():
++			return {}
++		var off: float = _r * absf(float(ring.c[0]) * m[0] + float(ring.c[1]) * m[1] + float(ring.c[2]) * m[2])
++		var dx: float = m[0] - float(s.t[0])
++		var dy: float = m[1] - float(s.t[1])
++		var dz: float = m[2] - float(s.t[2])
++		var d2: float = dx * dx + dy * dy + dz * dz
++		var arc: float = _r * sqrt(d2) * (1.0 + d2 / 24.0)
++		return {"along": sqrt(maxf(arc * arc - off * off, 0.0)), "off": off, "foot": m[4]}
++
++	## A wish, never a bar (starts.json "giant", only with the giants' rule on): the spots whose fight line has the giant ahead.
++	func _giantAhead(list: Array) -> Array:
++		var G: Dictionary = WorldStarts.data().get("giant", {})
++		if G.is_empty() or WorldRanges.rule.is_empty():
++			return []
++		var out: Array = []
++		var was: Array = _bind()   # (a filled job's planet is not bound yet)
++		for s in list:
++			var g: Dictionary = giantFrom(s)
++			if not g.is_empty() and g.along >= float(G.from) and g.along <= float(G.to) and g.off - g.foot <= float(G.near):
++				out.append(s)
++		_unbind(was)
++		return out
++
+ 	func _spot(k: String, m: int, used: Array, opts: Dictionary) -> Dictionary:
+ 		var D: Dictionary = WorldStarts.data()
+ 		var fit: Array = []
+@@ -951,6 +981,9 @@ class Job extends RefCounted:
+ 		if String(opts.get("mode", "duel")) == "pile-on":   # a town in reach: the nearest one still clear of it
+ 			var clear: Array = fit.filter(func(s): return s.town >= float(D.town.nearBH) * BH)
+ 			if not clear.is_empty():
++				var seen: Array = _giantAhead(clear).filter(func(s): return s.town <= float(D.town.farBH) * BH)   # only with a town still in reach
++				if not seen.is_empty():
++					clear = seen
+ 				var near: Dictionary = clear[0]
+ 				for s in clear:
+ 					if s.town < near.town:
+@@ -963,17 +996,21 @@ class Job extends RefCounted:
+ 		var apart: float = float(D.repeat.bh) * BH
+ 		var from: int = maxi(0, used.size() - int(D.repeat.n))
+ 		var cand: Array = []
+-		for i in range(fit.size()):
+-			var s: Dictionary = fit[(m + i) % fit.size()]
+-			var far: bool = true
+-			for u in range(from, used.size()):
+-				var dt: float = s.t[0] * used[u][0] + s.t[1] * used[u][1] + s.t[2] * used[u][2]
+-				if WorldPlanet.acosf(clampf(dt, -1.0, 1.0)) * _r < apart:
+-					far = false
+-			if far:
+-				cand.append(s)
+-				if cand.size() == 3:
+-					break
++		var ahead: Array = _giantAhead(fit)
++		for pool in ([ahead, fit] if not ahead.is_empty() else [fit]):
++			for i in range(pool.size()):
++				var s: Dictionary = pool[(m + i) % pool.size()]
++				var far: bool = true
++				for u in range(from, used.size()):
++					var dt: float = s.t[0] * used[u][0] + s.t[1] * used[u][1] + s.t[2] * used[u][2]
++					if WorldPlanet.acosf(clampf(dt, -1.0, 1.0)) * _r < apart:
++						far = false
++				if far:
++					cand.append(s)
++					if cand.size() == 3:
++						break
++			if not cand.is_empty():
++				break
+ 		if cand.is_empty():
+ 			cand = [fit[m % fit.size()]]
+ 		var best: Dictionary = cand[0]
+diff --git a/sim/world/tools/giant_starts.gd b/sim/world/tools/giant_starts.gd
+new file mode 100644
+index 0000000..94a7ea9
+--- /dev/null
++++ b/sim/world/tools/giant_starts.gd
+@@ -0,0 +1,52 @@
++extends SceneTree
++## A listing: each planet's first-fight spot with the giants' wish and without it, what it gave up, and whether the giant is in the opening picture. Run node tools/orb-state.mjs . first.
++##   godot --headless --path . --script res://sim/world/tools/giant_starts.gd -- [--planets=1,2,3 --size=big]
++
++const FRAME := 3000.0   # units each way along the line taken to be in the opening picture: World's figure, not the camera's
++
++
++func _arg(name: String, fallback: String) -> String:
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--%s=" % name):
++			return a.substr(name.length() + 3)
++	return fallback
++
++
++func _init() -> void:
++	var size: String = _arg("size", "big")
++	SimConst.setPlanet(WorldPlanetSize.colsOf({"planetGen": 3, "planetSize": size}))
++	WorldDeep.setOn(true)
++	WorldRanges.setOn(true)
++	WorldRanges.setGiantRule(true)
++	var listed := 0
++	var met := 0
++	var planets: PackedStringArray = _arg("planets", "1,2,3,4,5,6,7,8,9,10,11,12").split(",", false)
++	for p in planets:
++		var su: Dictionary = {"planet": int(p), "planetGen": 3, "planetSize": size, "touch": 3}
++		var J = WorldStarts.job(su)
++		while J != null and not J.step(1000000):
++			pass
++		if J == null or not J.found.has(WorldStarts.FOLDED):
++			print("GIANT START planet %s: no first-fight spot at all" % p)
++			continue
++		for mode in ["duel", "pile-on"]:
++			var held: Dictionary = WorldStarts.data().get("giant", {})
++			WorldStarts.data().erase("giant")
++			var was: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
++			WorldStarts.data()["giant"] = held
++			var now: Dictionary = J._spot(WorldStarts.FOLDED, 0, [], {"first": true, "mode": mode})
++			if was.is_empty() or now.is_empty():
++				print("GIANT START planet %s %s: no spot" % [p, mode])
++				continue
++			var held_size: Array = J._bind()
++			var g: Dictionary = J.giantFrom(now)
++			J._unbind(held_size)
++			listed += 1
++			var wished: bool = not J._giantAhead([now]).is_empty()
++			met += 1 if wished else 0
++			var shown: bool = not g.is_empty() and g.along <= FRAME and g.off - g.foot <= float(held.near)
++			print("GIANT START planet %s %s: in the opening picture %s; ahead on the line %s (%.0f along, %.0f off); gave up: town %.0f to %.0f units, sea %.0f to %.0f, river %s to %s" % [p, mode, "yes" if shown else "no", "yes" if wished else "no", g.get("along", -1.0), g.get("off", -1.0), was.town, now.town, was.sea, now.sea, str(was.has("river")), str(now.has("river"))])
++	print("GIANT STARTS: %d of %d spots have it ahead" % [met, listed])
++	var good: bool = listed == 2 * planets.size() and met > 0
++	print("GIANT STARTS: %s" % ("done" if good else "1 check(s) failed: a planet with no spot, or the wish met nowhere"))
++	quit(0 if good else 1)
+diff --git a/tools/schemas/biomes-starts.schema.json b/tools/schemas/biomes-starts.schema.json
+index 54bf5cb..df070af 100644
+--- a/tools/schemas/biomes-starts.schema.json
++++ b/tools/schemas/biomes-starts.schema.json
+@@ -106,7 +106,14 @@
+   "_about": {
+    "type": "string"
+   },
+-  "enabled": {
++  "giant": {
++      "type": "object",
++      "description": "With the giants' rule on only: a wish, never a bar. Among the spots that meet every bar, one whose fight line has the giant from `from` to `to` units along it, its foot within `near` units of the line (the near drawing's depth: World's figure, to be confirmed by Rendering).",
++      "additionalProperties": false,
++      "required": ["from", "to", "near"],
++      "properties": {"from": {"type": "number", "minimum": 0}, "to": {"type": "number", "minimum": 0}, "near": {"type": "number", "minimum": 0}}
++    },
++    "enabled": {
+    "type": "boolean"
+   },
+   "points": {
