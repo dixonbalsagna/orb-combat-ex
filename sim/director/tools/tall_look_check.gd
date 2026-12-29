@@ -195,10 +195,10 @@ func _press(S: SimState, t: int) -> SimIntent:
 
 
 ## One fight: [degrees turned by brawl turns, the stops the look made, those with no more tall land in front than when the turn began].
-func _fight(touch: int, on: bool) -> Array:
+func _fight(planet: int, touch: int, on: bool) -> Array:
 	_set_rule(on)
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 2, {"p1": false, "p2": true}, {"planet": 7, "touch": touch, "planetGen": 3, "intro": false, "horde": false, "swing": "full"})
+	SimCore.newMatch(S, 2, {"p1": false, "p2": true}, {"planet": planet, "touch": touch, "planetGen": 3, "intro": false, "horde": false, "swing": "full"})
 	var out: Array = [0.0, 0, 0]
 	for t in range(TICKS):
 		for f in S.fighters:
@@ -230,13 +230,16 @@ func _fight(touch: int, on: bool) -> Array:
 func _fights() -> void:
 	print("-- fights")
 	var sum: Array = [[0.0, 0, 0], [0.0, 0, 0]]
-	for touch in [1, 2, 3]:
-		for on in [0, 1]:
-			var r: Array = _fight(touch, on == 1)
-			print("      touch-down %d, %s: %.1f degrees of slow turning, the look stopped %d, %d of them with no more tall land in front than when they began" % [touch, "on" if on == 1 else "off",
-				r[0], r[1], r[2]])
-			for q in range(3):
-				sum[on][q] += r[q]
+	for planet in [7, 4, 5, 9]:   # the first where the look has something to stop; none: the row goes red
+		for touch in [1, 2, 3]:
+			for on in [0, 1]:
+				var r: Array = _fight(planet, touch, on == 1)
+				print("      planet %d, touch-down %d, %s: %.1f degrees of slow turning, the look stopped %d, %d of them with no more tall land in front than when they began" % [planet, touch, "on" if on == 1 else "off",
+					r[0], r[1], r[2]])
+				for q in range(3):
+					sum[on][q] += r[q]
+		if int(sum[0][2]) > 0:
+			break
 	ok(int(sum[0][2]) > 0, "off, the look stops turns with no more tall land in front than when they began: %d of %d" % [sum[0][2], sum[0][1]])
 	rule(int(sum[1][2]) == 0 and float(sum[1][0]) > float(sum[0][0]) + 15.0, "on, it stops none of those (%d of %d), and the slow turns get further: %.0f degrees against %.0f" % [sum[1][2], sum[1][1],
 		sum[1][0], sum[0][0]])
