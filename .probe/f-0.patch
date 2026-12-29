@@ -1,0 +1,394 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 30e7764d31310f94262bb8a5bdb22e9be93a0c20..2e01a57d08b8d5960905de604f8412c9e560f5ab 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1787,6 +1787,18 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FAIL 1\.' "$out"
++      - name: "A body that comes down beside the line lands on the ground that's drawn, and never rises as he falls (body_fall_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/body_fall_check.gd'
++      - name: "... negative control (the lift as it was: both rows must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/body-fall.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/body_fall_check.gd -- --asbefore > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 1\.' "$out"
++          grep -qE '^ *FAIL 2\.' "$out"
+       - name: "A new crater over an old trench stands at its last depth from its first frame (floor_adds_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd'
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 2cf07ec0404805226ffb95245a5b3d8384bf4a49..9811d67606ed8e4e5a54c755c7012d32f11294ed 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "render.still-ground/1",
+-  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep.",
++  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep. bodiesStand (docs/rendering/pending/off-the-line/README.md): a body stands on the ground drawn under him also when he lands beside the line, and never rises as he falls. The match is as it was. Page words: bodiesstand, nobodiesstand.",
+   "rims": false,
+   "kept": false,
+   "burns": false,
+@@ -9,5 +9,6 @@
+   "floorAdds": false,
+   "heapsQuick": false,
+   "copiesKeep": false,
+-  "groovesKeep": false
++  "groovesKeep": false,
++  "bodiesStand": false
+ }
+diff --git a/render/core/look.gd b/render/core/look.gd
+index acd315c09ed40431181baaa3f2284620bf5fb4f7..2b591267ef2c851f2eaccde662f2f01d026d5067 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -710,6 +710,10 @@ const TILE_LIFT_FROM: float = 75.0         # the lift fades with height over the
+ const TILE_LIFT_TO: float = 150.0
+ const TILE_LIFT_Z0: float = 300.0
+ const TILE_LIFT_Z1: float = 600.0
++## A falling body's own lift (RenderTileGround.stands; docs/rendering/pending/off-the-line): it comes in over this many times its own size of height, so he falls at half his speed or faster all the way down. At 1.5
++## times he'd stand still in the air for a moment, and under it he'd rise. BODY_LIFT_TOP: it has begun nowhere above this height over the match's ground.
++const BODY_LIFT_SLOW: float = 3.0
++const BODY_LIFT_TOP: float = 900.0
+ const TILE_RING_NEAR: float = 40.0         # water's A1: a body this near the surface, moving
+ const TILE_RING_MOVE: float = 2.0          # ... this much a tick across it, leaves a ring,
+ const TILE_RING_TICKS: int = 30            # ... no faster than this,
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 1f9aa76a69f21c2edce06731a7da58cc287a0bbb..e2527991e5efa669d602bd5c996671243bfc48e1 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -334,6 +334,7 @@ func _ready() -> void:
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+ 	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
+ 	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
++	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
+ 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 83a7730c894e4cdb212bc57272a51d27753b4297..7a7900cf3943942a1407a8c2ef8724c16ace97f7 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -49,6 +49,7 @@ static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint und
+ static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
+ static var deep_skirts: bool = true   # RenderLook.TILE_SKIRT_STAND. false: as it was, a hole wherever a stand-in's edge lies over its neighbour's by more than the skirt
+ static var pause_still: bool = true    # a paused match's ground stands as it was in the pause's first frame (the one that cuts in the end of a trench): no tile is made or put in, and no house or tree is set on one. Before a match's first tick the picture behind a menu still fills in. false: it goes on being made (tools)
++static var stands: bool = false        # a body stands on the ground drawn under him however far off the line he is, and never rises as he falls (body_lift; data/render/still-ground.json bodiesStand)
+ static var above: bool = true          # no body is drawn under the ground on screen (body_lift). slide_feet_check --bury to compare
+ static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
+ static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
+@@ -2002,8 +2003,10 @@ func under(x: float, z: float) -> Vector3:
+ ## foreground rule, which each pane works out from its own lens. Off the ground (the table's fade), over water, or where nothing is drawn, it's the table's.
+ ## A throw's line runs UNDER the match's own ground while it plows through a hole's side (trench.json plow), and the trench is cut behind him: at that height he was drawn inside the bank, up to 0.9 of a
+ ## body height deep for 8 to 11 frames, five of them the hit's freeze. So his height counts as no lower than the ground: he slides up the side in full view, and the trench opens behind him as on flat ground.
++## `stands`: the table's two fades are the table's, which knows the ground by column of the line and not in depth. This view knows the ground under him, so there's no fade by depth; and the fade by height is as long as the
++## lift asks: over a fixed 75 units, a lift of 84 made a falling body hang for five ticks and rise before he hit (29 December).
+ func body_lift(S: SimState, x: float, y: float, z: float, g: float) -> float:
+-	if is_nan(g) or y - g >= RenderLook.TILE_LIFT_TO or absf(z) >= RenderLook.TILE_LIFT_Z1 or not field.field_world:
++	if is_nan(g) or y - g >= (RenderLook.BODY_LIFT_TOP if stands else RenderLook.TILE_LIFT_TO) or (absf(z) >= RenderLook.TILE_LIFT_Z1 and not stands) or not field.field_world:
+ 		return field.lift(x, y, z)
+ 	var h: float = surface_here(S, x, z)
+ 	if is_nan(h):
+@@ -2019,6 +2022,10 @@ func body_lift(S: SimState, x: float, y: float, z: float, g: float) -> float:
+ 				return sea
+ 			# On the bed itself (a body that slides out through the shallows) he stands on the bed that's drawn, as on land; the higher in the water, the less it counts.
+ 			return lerpf((h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z))), sea, up)
++	if stands:
++		var up_by: float = h - (minf(g, y) if above else g)
++		var over: float = clampf(RenderLook.BODY_LIFT_SLOW * absf(up_by), RenderLook.TILE_LIFT_TO - RenderLook.TILE_LIFT_FROM, RenderLook.BODY_LIFT_TOP - RenderLook.TILE_LIFT_FROM)
++		return up_by * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_FROM + over, y - g))
+ 	return (h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_TO, y - g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z)))
+ 
+ 
+diff --git a/render/tools/body_fall_check.gd b/render/tools/body_fall_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..0684c84107be818bae7e37a4fa685f05162de610
+--- /dev/null
++++ b/render/tools/body_fall_check.gd
+@@ -0,0 +1,202 @@
++extends SceneTree
++## A body that comes down beside the fight's line lands on the ground that's drawn there, and never rises as he falls (RenderTileGround.stands; docs/rendering/pending/off-the-line). The match reads his ground on the
++## line; the picture draws him where he is, on a hillside maybe 80 units higher. Real falls through the game's own main, on the new planets, beside the line by what falls on planet 4 had:
++##   0. the stage: places where the drawn ground differs from the match's by enough to ask something;
++##   1. on the frame he meets the ground, and the next few, his feet are at most BAR units off the ground drawn under him;
++##   2. in no frame of a steep fall is he drawn higher than in the one before.
++##
++##   godot --headless --path . --script res://render/tools/body_fall_check.gd [-- --planet=4 --size=big --asbefore --all]   (--asbefore: the lift as it was; rows 1 and 2 must fail. --all: a line a frame)
++
++const DrawnGround = preload("res://render/tools/drawn_ground.gd")
++const BAR: float = 5.0        # units (the EP, 29 December)
++const RISE: float = 0.05      # ... and what counts as rising: over the last figure of the sums
++const DEPTHS: Array = [-418.0, -185.0, 260.0, 560.0]   # units beside the line: two of the falls seen on planet 4, and the same on the lens's side
++const LIFTS: Array = [45.0, 85.0, 130.0, -60.0]        # ... and how much higher the ground there is than on the line, as near as there's a place
++const FROM: float = 330.0     # ... and how high over the match's ground he starts
++
++var main: Node
++var opt := {"planet": "4", "size": "big"}
++var has := {}
++
++
++func _initialize() -> void:
++	for a in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = a.trim_prefix("--").split("=", true, 1)
++		if kv.size() > 1:
++			opt[kv[0]] = kv[1]
++		else:
++			has[kv[0]] = true
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _run() -> void:
++	await process_frame
++	main.started = true
++	RenderTileField.steady_fill = true
++	RenderTileGround.stands = not has.has("asbefore")
++	main.start_match(7, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": int(opt.planet), "touch": 3, "planetGen": 3, "planetSize": str(opt.size)})
++	while main.host.loading():
++		main.frame(1.0 / 60.0)
++	var S: SimState = main.host.S
++	print("planet %s %s: %d columns, bodies stand on the drawn ground: %s, bodies met in flight: %s" % [opt.planet, opt.size, SimConst.NC, RenderTileGround.stands, S.meetOn])
++	var falls: Array = _places(S)
++	var bad_hit: int = 0
++	var bad_rise: int = 0
++	var judged: int = 0
++	var asks: int = 0
++	var worst: float = 0.0
++	var up_most: float = 0.0
++	for e in falls:
++		var got: Dictionary = _fall(float(e[0]), float(e[1]))
++		if got.void != "":
++			print("     told: a fall at x %.0f, %.0f beside the line, says nothing: %s" % [e[0], e[1], got.void])
++			continue
++		judged += 1
++		asks += 1 if absf(got.lift) > 50.0 else 0
++		bad_hit += 1 if got.off > BAR else 0
++		bad_rise += 1 if got.rise > RISE else 0
++		worst = maxf(worst, got.off)
++		up_most = maxf(up_most, got.rise)
++		print("     told: x %.0f, %.0f beside the line, the ground drawn there %+.0f from the match's: at the hit his feet are %.1f off it; most he rose in a frame %.1f; slowest frame of the fall %.1f units down, the match's %.1f" % [e[0], e[1], got.lift, got.off, got.rise, got.slow, got.own])
++	var bad: int = 0
++	bad += _row(judged >= 8 and asks >= 3, "0. the stage: %d falls judged of %d places (8 at least), %d of them where the ground differs by over 50 units (3 at least)" % [judged, falls.size(), asks])
++	bad += _row(judged > 0 and bad_hit == 0, "1. his feet on the drawn ground as he hits: %d of %d falls over %.0f units off, the worst %.1f" % [bad_hit, judged, BAR, worst])
++	bad += _row(judged > 0 and bad_rise == 0, "2. he never rises as he falls: he does in %d of %d falls, by %.1f units in a frame at most" % [bad_rise, judged, up_most])
++	print("BODY FALL: %d check(s) failed" % bad)
++	quit(1 if bad > 0 else 0)
++
++
++func _row(good: bool, what: String) -> int:
++	print("%s %s" % ["ok  " if good else "FAIL", what])
++	return 0 if good else 1
++
++
++## A place for every depth and lift: dry land on the line and beside it, no building near, even enough round it that the few units he drifts change nothing.
++func _places(S: SimState) -> Array:
++	var tf = main.pane.planet.tile_field
++	var out: Array = []
++	for z in DEPTHS:
++		var best: Array = []
++		for _l in LIFTS:
++			best.append([1.0e9, 0.0])
++		var x: float = 2000.0
++		while x < SimConst.W - 2000.0:
++			x += 260.0
++			var g: float = WorldTerrain.groundY(S, x)
++			if g < 80.0:
++				continue
++			var d: Vector3 = tf.dir_at(x, z, S.frame)
++			var h: float = tf._sim_ground(d)
++			if h < 80.0 or absf(h - g) > 260.0:
++				continue
++			for l in range(LIFTS.size()):
++				var miss: float = absf(h - g - float(LIFTS[l]))
++				if miss < 12.0 and miss < float(best[l][0]) and _free(S, tf, x, z, h):
++					best[l] = [miss, x]
++		for b in best:
++			if float(b[0]) < 1.0e8:
++				out.append([float(b[1]), z])
++	return out
++
++
++func _free(S: SimState, tf, x: float, z: float, h: float) -> bool:
++	for b in S.buildings:
++		if absf(SimWrap.sdx(x, b.x)) < 700.0:
++			return false
++	for q in [[-60.0, 0.0], [60.0, 0.0], [0.0, -60.0], [0.0, 60.0]]:
++		var d: Vector3 = tf.dir_at(SimWrap.wrap(x + float(q[0])), z + float(q[1]), S.frame)
++		if absf(tf._sim_ground(d) - h) > 25.0 or WorldField.recordWater(S, d.x, d.y, d.z, h, null, false) > 0.0:
++			return false
++	return absf(WorldTerrain.groundY(S, SimWrap.wrap(x - 90.0)) - WorldTerrain.groundY(S, x)) < 25.0
++
++
++## One fall: they stand there till the tiles have come, then he comes down from FROM at what the falls on planet 4 had, 126 across and 940 down a second.
++func _fall(x: float, z: float) -> Dictionary:
++	var S: SimState = main.host.S
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	for _k in range(150):
++		for f in S.fighters:
++			f.ai = null
++			f.hp = 100000.0
++			f.vx = 0.0
++			f.vy = 0.0
++			f.state = "free"
++		A.x = SimWrap.wrap(x - 260.0)
++		A.y = WorldTerrain.groundY(S, A.x)
++		D.x = x
++		D.z = z
++		D.y = WorldTerrain.groundY(S, x)
++		_frame()
++	D.state = "launched"
++	D.launchBy = A
++	D.launchT = 1.0
++	D.launchTier = 1.0
++	D.launchN += 1
++	D.launchSpecial = false
++	D.slide = 0.0
++	D.tumbleT = -1
++	D.bounces = 0.0
++	D.hopped = false
++	D.stateT = 0.0
++	D.aimB = -1
++	D.jContacts = 0
++	D.flightHits = 1   # as one who has met a building on the way: World lets him keep his depth (WorldBrunt.stepZ)
++	D.x = x
++	D.z = z
++	D.y = WorldTerrain.groundY(S, x) + FROM
++	D.vx = -126.0
++	D.vy = -940.0
++	var got := {"void": "", "lift": 0.0, "off": 0.0, "rise": 0.0, "slow": 1.0e9, "own": 0.0}
++	var was: float = NAN
++	var was_own: float = NAN
++	var on: int = 0
++	for k in range(60):
++		_frame()
++		var a: float = main.host.alpha()
++		var wx: float = main.host.fighter_x(1, a)
++		var at: float = main.host.fighter_z(1, a)
++		var pose: Vector3 = main.host.fighter_pose(1, a)
++		var g: float = main.host.ground_under(1, a)
++		var pw = main.pane
++		var tf = pw.planet.tile_field
++		var mesh: Array = DrawnGround.at(S, pw, pw._tiles, tf, DrawnGround.under(pw, pw._tiles, wx, at))
++		if mesh.is_empty():
++			got.void = "no tile is drawn under him"
++			return got
++		if absf(at - z) > 2.0 and on == 0:
++			got.void = "he drifted back towards the line, to %.0f" % at
++			return got
++		var feet: float = DrawnGround.feet(pw, 1, wx, at)
++		if has.has("all"):
++			print("     tick %d: %.1f over the match's ground, his feet %.1f over the drawn ground, %s" % [S.tick, pose.y - g, feet - float(mesh[0]), D.state])
++		if on == 0 and pose.y - g > 1.0:
++			if k >= 2 and not is_nan(was) and pose.y < was_own:   # (from the second frame on: the first is drawn between where he stood and where he starts)
++				got.rise = maxf(got.rise, feet - was)
++				if was - feet < got.slow:
++					got.slow = was - feet
++					got.own = was_own - pose.y
++			was = feet
++			was_own = pose.y
++			continue
++		if k < 3:
++			continue
++		if on == 0:
++			got.lift = float(mesh[0]) - g
++		on += 1
++		got.off = maxf(got.off, absf(feet - float(mesh[0]) - maxf(pose.y - g, 0.0)))
++		if on >= 4:
++			return got
++	got.void = "he never met the ground"
++	return got
++
++
++func _frame() -> void:
++	main.host.film_in = [SimIntent.new(), SimIntent.new()]
++	main.frame(1.0 / 60.0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index bd0f91be360bd58c8b5f0ed58e22a571cd9bd6ca..e4131e9066be84865cec326452c7d9afe54377af 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322506,6 +322506,54 @@
+         "pointer": "/groovesKeep"
+       }
+     },
++    {
++      "id": "render-still-ground-bodies-stand-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/bodiesStand"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-bodies-stand-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/bodiesStand": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/bodiesStand"
++      }
++    },
++    {
++      "id": "render-still-ground-bodies-stand-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/bodiesStand": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/bodiesStand"
++      }
++    },
+     {
+       "id": "render-still-ground-burns-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index f8dd825a00b4531541c7b258d98cd5f069e96d75..9eed638b59767824ed3d847853a5c3ccf7c81aa3 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "groovesKeep"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+@@ -17,6 +17,7 @@
+     "floorAdds": { "type": "boolean" },
+     "heapsQuick": { "type": "boolean" },
+     "copiesKeep": { "type": "boolean" },
+-    "groovesKeep": { "type": "boolean" }
++    "groovesKeep": { "type": "boolean" },
++    "bodiesStand": { "type": "boolean" }
+   }
+ }
