@@ -39,6 +39,7 @@ static var rd_oop: bool = true             # RG3: six more degrees of freedom ou
 static var air_brake: bool = true            # RG2: the sim's air brake braces a launched fighter against his velocity (an `air_brake` event; inert without one); --no-air-brake is the before
 static var chain_poses: bool = true          # RG4: World's interior contacts and its lodge play the ceiling's slam and rebound and the climb out (data/anim/chain.json); inert without those events; --no-chain-poses is the before
 static var wall_body: bool = true            # the body at a building: the curl, the slap, held in the wall and prying loose, the fold going through (data/anim/wall_body.json); inert without the projectile meeting (S.meetOn); --no-wall-body is the before
+static var wall_limp: bool = true   # a limp body takes no brace and no roof balance from the wall layer (off: as it was, for the check's control)
 static var tumble_brace: bool = false       # OFF: a skid that slows into a tumble braces too (no `land` event is sent there; the body reads f.tumbleT); --tumble-brace turns it on
 static var slide_proud: bool = false        # OFF: the proud fighter performs his slide, beat by beat by the speed he has left (data/anim/slide.json); --slide-proud turns it on
 static var roll_over: bool = false          # OFF: a felled body that rolls in the match is seen to roll over once (--roll-over; data/anim/slide.json roll)

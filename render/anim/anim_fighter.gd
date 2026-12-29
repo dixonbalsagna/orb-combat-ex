@@ -3801,8 +3801,9 @@ func _wb_brace_layer(S: SimState, f, W: Dictionary, adv: float) -> void:
 				if hr.hit and String(hr.face) != "top" and String(hr.face) != "bottom":
 					want = clampf((1.0 - float(hr.t)) * 1.6, 0.0, 1.0)
 	_wb_brace = move_toward(_wb_brace, want, adv / 3.0) if free else 0.0   # a fresh meeting takes over from the curl at once; after one he went through, it eases like any other
-	if _wb_brace > 0.001:
-		var w: float = _wb_brace * float(B.get("weight", 0.85)) * (0.6 if RenderAnim.reduced_motion else 1.0)
+	var awake: float = 1.0 - _hd_limp if RenderAnim.wall_limp else 1.0   # a limp body neither braces for the house ahead nor keeps its balance off a roof
+	if _wb_brace * awake > 0.001:
+		var w: float = _wb_brace * awake * float(B.get("weight", 0.85)) * (0.6 if RenderAnim.reduced_motion else 1.0)
 		var id: String = String(W.get("poses", {}).get("brace", ""))
 		if AnimData.pose_exists(id):
 			var p: AnimPose = AnimData.pose(id)
@@ -3827,6 +3828,8 @@ func _wb_roof_layer(S: SimState, f, W: Dictionary, adv: float) -> void:
 	_wb_off_t += adv
 	var n: float = maxf(float(W.get("roof_off_ticks", 22)), 4.0)
 	var w: float = (1.0 - smoothstep(n * 0.55, n, _wb_off_t)) * smoothstep(0.0, 8.0, _wb_off_t + 1.0) * (0.6 if RenderAnim.reduced_motion else 1.0)
+	if RenderAnim.wall_limp:
+		w *= 1.0 - _hd_limp
 	debug["wall_roof"] = w
 	var id: String = String(W.get("poses", {}).get("roof_off", ""))
 	if AnimData.pose_exists(id) and f.state != "down":
