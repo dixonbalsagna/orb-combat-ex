@@ -1,0 +1,21 @@
+diff --git a/render/camera/tests/hard_hold_check.gd b/render/camera/tests/hard_hold_check.gd
+index ecdad22..0f17fbf 100644
+--- a/render/camera/tests/hard_hold_check.gd
++++ b/render/camera/tests/hard_hold_check.gd
+@@ -46,6 +46,7 @@ func _rig(S: SimState, on: bool, reduced: bool = true, room: bool = true) -> Spl
+ 	r.finish_room = room
+ 	r.calm_brawl = on
+ 	if game:
++		RenderTileGround.on = true   # (as main.gd sets it before it builds its camera; without it the camera knows no curve, no height tilt, no swing: the runs of 29 December)
+ 		r.swing_view = CamPlaces.piece("swingView") and RenderTileGround.on
+ 		r.peak_launch = CamPlaces.piece("peakLaunch") and RenderTileGround.on
+ 		r.curve = r.curve and RenderTileGround.on
+@@ -211,7 +212,7 @@ func _fight(sd: int) -> void:
+ 		rs.append(r)
+ 		last.append(null)
+ 		pan.append(Vector2.ZERO)
+-	print("CAMERA whole-body %s, height tilt %s, lens-floor %s, near-ground %s, pile-wider %.2f, hold %s, %s" % [str(rs[0].whole_body), str(rs[0].height_tilt), str(rs[0].lens_floor), str(rs[0].near_ground), rs[0].pile_wider, str(rs[0].hard_hold), "as the game sets it" if game else "as launch_room_check sets it"])
++	print("CAMERA curve %s, whole-body %s, height tilt %s, lens-floor %s, near-ground %s, pile-wider %.2f, hold %s, %s" % [str(rs[0].curve), str(rs[0].whole_body), str(rs[0].height_tilt), str(rs[0].lens_floor), str(rs[0].near_ground), rs[0].pile_wider, str(rs[0].hard_hold), "as the game sets it" if game else "as launch_room_check sets it"])
+ 	var fly: Dictionary = {}   # body: [the tick it left, way, kind, the tick its count to the top ends, for each camera [whole so far, the same to the end]]
+ 	var near: int = 0
+ 	var up: Dictionary = {}   # body: for each arm [ticks seen, gone from the picture, by which edge]
