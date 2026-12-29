@@ -1,0 +1,41 @@
+diff --git a/render/anim/tools/anim_check.gd b/render/anim/tools/anim_check.gd
+index 90d0c79..1e33e1a 100644
+--- a/render/anim/tools/anim_check.gd
++++ b/render/anim/tools/anim_check.gd
+@@ -10434,19 +10434,32 @@ func _test_horde_poses() -> void:
+ 		var fr: Dictionary = {}
+ 		var tries: int = 0
+ 		var used_rs: int = 7
+-		for rs in [7, 11, 21, 39, 5, 9, 13, 17]:
++		var got: Dictionary = {}   # the last roof send: searched on until the old wall layer also does harm on it
++		for rs in [7, 11, 21, 39, 5, 9, 13, 17, 19, 23, 29, 31, 37, 41, 43, 47]:
+ 			tries += 1
+ 			# 120 ticks: the flight and the house taking him
+-			used_rs = rs
+ 			fr = _hz_fall(fl, 3, 120, true, rs)
+-			if fr.staged and fr.pick == "ROOF SMASH":
++			if not (fr.staged and fr.pick == "ROOF SMASH"):
++				continue
++			got = fr
++			used_rs = rs
++			var house: int = -1
++			for q in main.host.S.fighters:
++				house = maxi(house, int(q.aimB))
++			RenderAnim.wall_limp = false
++			var old: Dictionary = _hz_fall(fl, 3, 120, true, rs)
++			RenderAnim.wall_limp = true
++			print("horde poses: roof send, seed %d, house %d: head up to %.1f mended, %.1f with the wall layer as it was (%s)" % [rs, house, got.down, old.down, "the layer moved him" if absf(float(old.down) - float(got.down)) > 0.05 else "the layer never touched him"])
++			if old.down_n > 0 and old.down > 16.0:
+ 				break
++		if not got.is_empty():
++			fr = got
+ 		var roof: bool = fr.staged and fr.pick == "ROOF SMASH" and fr.gone
+ 		_expect(roof and fr.down_n > 0 and fr.down <= 16.0 and fr.held >= 28 and fr.peak_head > 30.0 and fr.moved == fl, "horde poses: a pack body sent over a roof stays limp until the house takes it, head and hips%s: staged %s, send %s, house %s, up to %.1f (16 or lower; head before the turn comes off %.1f) over %d fully limp ticks (1 or more) from tick %d, held %d (28 or more), drawn head %.1f (over 30), flight slot %s (fall flight %s)" % ["" if roof else " (NO STAGE)", str(fr.staged), fr.pick, str(fr.gone), fr.down, fr.raw, fr.down_n, fr.down_k, fr.held, fr.peak_head, str(fr.moved), str(fl)])
+ 		RenderAnim.wall_limp = false   # the control: the wall layer as it was
+ 		var ctl: Dictionary = _hz_fall(fl, 3, 120, true, used_rs)
+ 		RenderAnim.wall_limp = true
+-		_expect(ctl.down_n > 0 and ctl.down > 16.0, "horde poses: control, with the wall layer as it was the same send fails that row (up to %.1f over %d fully limp ticks)" % [ctl.down, ctl.down_n])
++		_expect(ctl.down_n > 0 and ctl.down > 16.0, "horde poses: control, with the wall layer as it was the same send fails that row; no seed that does means the row saw nothing (up to %.1f over %d fully limp ticks)" % [ctl.down, ctl.down_n])
+ 		var fs: Dictionary = _hz_fall(fl, 2, 10)
+ 		_expect(fs.staged and fs.held >= 4 and fs.last_head <= 40.0 and fs.moved == fl, "horde poses: a sent pack body (%d ticks in the fallen phase) is down to a head height of %.1f by its last tick (40 or lower), fall flight %s (carried to a flight slot: %s)" % [fs.held, fs.last_head, "on" if fl else "off", str(fs.moved)])
+ 	# a downed seat: limp and still down for as long as the phase holds, up again when the wave ends
