@@ -1,0 +1,111 @@
+diff --git a/sim/core/tools/parity.gd b/sim/core/tools/parity.gd
+index 9967dab..6f2b99a 100644
+--- a/sim/core/tools/parity.gd
++++ b/sim/core/tools/parity.gd
+@@ -138,7 +138,7 @@ func _init() -> void:
+ ## written before the change is refused as other data. The loaded data is changed and put back.
+ func _replayCraters() -> String:
+ 	var d: Dictionary = WorldCraters.parsed()
+-	var setups: Array = [["an arena match", {"world": "arena"}], ["a planet's match", {"planet": 7}]]
++	var setups: Array = [["an arena match", {"world": "arena"}], ["a planet's match", {"planet": 7}]]   # planet-gen: header and load rules; no ground is read
+ 	var changes: Array = [["globe", "settle", not bool(d.globe.settle)], ["globe", "floor", float(d.globe.floor) + 1.0],
+ 		["meteor", "rMax", float(d.meteor.rMax) + 1.0], ["tier", "on", not bool(d.tier.on)], ["struggleMeet", "enabled", not bool(d.struggleMeet.enabled)]]
+ 	for s in setups:
+@@ -6479,7 +6479,7 @@ func _planetHeader() -> String:
+ 		if err == "" and (SimReplay.dataHash(g1) != h1 or SimReplay.dataHash(g2) != h2 or SimReplay.dataHash() != none):
+ 			err = "the header moves with the generation in force (%d)" % g
+ 	WorldClimate.curGen = cur
+-	if err == "" and SimReplay.dataHash({"planet": 7, "touch": 3}) != (h2 if int(WorldClimate.data().gen) >= 2 else h1):
++	if err == "" and SimReplay.dataHash({"planet": 7, "touch": 3}) != (h2 if int(WorldClimate.data().gen) >= 2 else h1):   # planet-gen: header and load rules; no ground is read
+ 		err = "a setup with no planetGen is not at the data's generation"
+ 	var moved := func() -> Array:
+ 		return [SimReplay.dataHash() != none, SimReplay.dataHash(g1) != h1, SimReplay.dataHash(g2) != h2]
+@@ -7165,10 +7165,10 @@ func _matchStart() -> String:
+ 	var quiet: bool = FighterData.quiet
+ 	FighterData.quiet = true
+ 	var other := SimCore.createSim()
+-	SimCore.newMatch(other, 5, {}, {"planet": 13, "touch": 2, "arena": {"cols": 1200}, "intro": false})   # another arena's statics between the pieces
++	SimCore.newMatch(other, 5, {}, {"planet": 13, "touch": 2, "arena": {"cols": 1200}, "intro": false})   # another arena's statics between the pieces   # planet-gen: header and load rules; no ground is read
+ 	var lines: PackedStringArray = []
+ 	var bad: bool = false
+-	for su in [{"intro": false}, {"intro": "skip"}, {"planet": 7, "touch": 3, "intro": false}]:
++	for su in [{"intro": false}, {"intro": "skip"}, {"planet": 7, "touch": 3, "intro": false}]:   # planet-gen: header and load rules; no ground is read
+ 		var A := SimCore.createSim()
+ 		SimCore.newMatch(A, 21, {}, su)
+ 		var B := SimCore.createSim()
+diff --git a/sim/director/tools/full_send_check.gd b/sim/director/tools/full_send_check.gd
+index 10d953f..58e26c6 100644
+--- a/sim/director/tools/full_send_check.gd
++++ b/sim/director/tools/full_send_check.gd
+@@ -16,7 +16,7 @@ extends SceneTree
+ ## the planet's ground answers a send at speed, so the arena's 'no crater' doesn't carry).
+ 
+ var failed: int = 0
+-const PLANET: Dictionary = {"planet": 7}   # the default world's planet, named (the rows above pin the arena)
++const PLANET: Dictionary = {"planet": 7, "touch": 3, "planetGen": 3}   # the default world's planet, named (the rows above pin the arena)
+ 
+ 
+ ## World's clear opening (planet.json touchClear, on from window 8) moves where a planet's fight starts, so the planet row's place moves with it
+diff --git a/sim/world/tools/arena_check.gd b/sim/world/tools/arena_check.gd
+index 2352044..7cf540b 100644
+--- a/sim/world/tools/arena_check.gd
++++ b/sim/world/tools/arena_check.gd
+@@ -49,7 +49,7 @@ func _init() -> void:
+ 	var T: Array = pr.T
+ 	var geom: bool = true
+ 	var tang: bool = true
+-	for cols in [2400, 1600, 1200, 600]:
++	for cols in [2400, 1600, 1200, 600]:   # planet-gen: 600 stays on the old kind: a generation 3 ring that short has no building, and no player plays one
+ 		SimConst.setArena(cols)
+ 		var ring: Dictionary = WorldPlanet.ringThrough(circ, cols, 1)
+ 		var mid: int = WorldPlanet.touchCol()
+@@ -92,7 +92,7 @@ func _init() -> void:
+ 	ok(s0 != null and "%08x" % WorldPlanet.sliceHash(s0) == "d0f86ade" and s0.heights.size() == 4800, "the Planet slice (planet 7, touch 3) is today's: hash d0f86ade, 4,800 columns")
+ 	# --- the slices of the rings
+ 	var hs: Dictionary = {}
+-	for cols in [2400, 1600, 1200, 600]:
++	for cols in [2400, 1600, 1200, 600]:   # planet-gen: 600 stays on the old kind: a generation 3 ring that short has no building, and no player plays one
+ 		SimConst.setArena(cols)
+ 		var sl = WorldPlanet.sliceFor(7, 3)
+ 		var sl2 = WorldPlanet.sliceFor(7, 3)
+@@ -124,8 +124,8 @@ func _init() -> void:
+ 	ok(latN >= 3 and latOk == latN, "a place's lateral offset from the ring is its distance to the ring (%d of %d places within 6,000 units)" % [latOk, latN])
+ 	SimConst.setArena(SimConst.PLANET_NC)
+ 	# --- a match on each size
+-	var base: Dictionary = play({"planet": 7, "touch": 3, "horde": false}, 1, 600)   # planet-gen: the pinned generation 1: short rings and the hand-made arena; the game names a whole ring or none
+-	var whole: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": 4800}, "horde": false}, 1, 600)   # planet-gen: the pinned generation 1: short rings and the hand-made arena; the game names a whole ring or none
++	var base: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3, "horde": false}, 1, 600)
++	var whole: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3, "arena": {"cols": 4800}, "horde": false}, 1, 600)
+ 	ok(base.hash == whole.hash and whole.cols == 4800, "an arena of 4,800 columns plays the same as none (hash %s)" % base.hash.substr(0, 8))
+ 	for cols in [2400, 1600, 1200, 600]:
+ 		var r1: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}, "horde": false}, 1, ticks)   # planet-gen: the pinned generation 1: short rings and the hand-made arena; the game names a whole ring or none
+@@ -140,7 +140,7 @@ func _init() -> void:
+ 	var guard_ok: bool = true
+ 	for bad in [{"cols": 599}, {"cols": 4802}, {"cols": 1201}, {"cols": 1204}, {"cols": 2402}, {"cols": "2400"}, {"cols": 2400.5}, {}, 7]:
+ 		var Sg := SimCore.createSim()
+-		SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": bad, "horde": false})   # planet-gen: the pinned generation 1: short rings and the hand-made arena; the game names a whole ring or none
++		SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "arena": bad, "horde": false})
+ 		if Sg.arenaCols != 4800 or SimConst.NC != 4800:
+ 			guard_ok = false
+ 	var Sn := SimCore.createSim()
+diff --git a/sim/world/tools/ringpick_check.gd b/sim/world/tools/ringpick_check.gd
+index 3eebb90..e7898fe 100644
+--- a/sim/world/tools/ringpick_check.gd
++++ b/sim/world/tools/ringpick_check.gd
+@@ -263,5 +263,16 @@ func _init() -> void:
+ 	for t in range(120):
+ 		SimCore.step(S3)
+ 	ok(S3.arenaCols == 1200 and S3.fighters.size() == 2, "the turned first ring plays: a match on its arena, 120 ticks")
++	# --- a pick on players' generation (3): picked from that planet, played twice on it. Last, so that no row above reads a generation 3 planet
++	WorldClimate.useGen(3)
++	var p3: Dictionary = WorldRingPick.pick(WorldPlanet.make(7), claims.RIVAL, "close", 5, {"home": -1})
++	var said: Array = []
++	for r in range(2):
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "arena": WorldRingPick.arenaOf(p3.spec), "intro": false, "horde": false})
++		for t in range(600):
++			SimCore.step(S)
++		said.append("%d/%d/%s" % [S.arenaCols, S.buildings.size(), str(SimHash.stateHash(S).gameplay)])
++	ok(int(p3.spec.cols) == 1200 and said[0] == said[1] and said[0].begins_with("1200/"), "a ring picked on a generation 3 planet (%d columns) builds a match and plays the same twice (%s)" % [int(p3.spec.cols), said[0]])
+ 	print("RINGPICK: %d check(s) failed" % fails)
+ 	end_check()
