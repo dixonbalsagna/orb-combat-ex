@@ -1,0 +1,57 @@
+diff --git a/render/core/pane_world.gd b/render/core/pane_world.gd
+index ea38587..ff90292 100644
+--- a/render/core/pane_world.gd
++++ b/render/core/pane_world.gd
+@@ -1894,8 +1894,15 @@ var ground_asks: int = 0      # how often ground_drawn was asked (body_height_ch
+ ## The height of the ground this pane draws at strip x and depth z: the triangle that's on the screen (RenderTileGround.surface_at), the near ground held down as it is drawn. For what must stand on the
+ ## picture's ground beside the line: WorldTerrain.groundY(S, x, z) gives the line's own there, a trench's floor while a body digs one. Nothing drawn there: the match's. Read only. It works out three
+ ## corners of the mesh, so ask when a piece lands or now and then, not for every piece every frame; and what the bend shader draws gets the shared table's lift too (_shadow_at takes it off).
++static var who: Dictionary = {}
++
++
+ func ground_drawn(S: SimState, x: float, z: float) -> float:
+ 	ground_asks += 1
++	var st: Array = get_stack()      # print only: who asked (empty unless run with -d)
++	var site: String = "%s:%d" % [str(st[1]["source"]).get_file(), int(st[1]["line"])] if st.size() > 1 else "no stack"
++	var mine: Dictionary = who.get_or_add(get_instance_id(), {})
++	mine[site] = int(mine.get(site, 0)) + 1
+ 	var h: float = _tiles.surface_at(S, _tiles.under(x, z)) if _tiles != null and RenderTileGround.on and S.frame != null else NAN
+ 	return h if not is_nan(h) else WorldTerrain.groundY(S, x, z)
+ 
+diff --git a/render/tools/body_height_check.gd b/render/tools/body_height_check.gd
+index d6d2d42..ab38e19 100644
+--- a/render/tools/body_height_check.gd
++++ b/render/tools/body_height_check.gd
+@@ -96,6 +96,8 @@ func _run() -> void:
+ 	var several: int = 0
+ 	var most: int = 0            # heights worked out in a view in a frame, over the bodies that may ask
+ 	var over: int = 0
++	var tally: Dictionary = {}
++	var top_picture: String = "none over 12"
+ 	var loose_most: int = 0      # ... and heights the effects asked for in a view in a frame
+ 	var loose_all: int = 0
+ 	var frames: int = 0
+@@ -132,6 +134,14 @@ func _run() -> void:
+ 				var loose: int = pw.ground_asks - int(before[pw][1])      # what the effects asked for: pieces of a blow, debris (PaneWorld.ground_drawn)
+ 				loose_most = maxi(loose_most, loose)
+ 				loose_all += loose
++				var now: Dictionary = pw.who.get(pw.get_instance_id(), {})
++				for site: String in now:
++					var tall: Array = tally.get_or_add(site, [0, 0])
++					tall[0] += now[site]
++					tall[1] = maxi(tall[1], now[site])
++				if loose >= 13 and loose >= loose_most:
++					top_picture = "picture %d, tick %d: %s" % [frames, Engine.get_process_frames(), str(now)]
++				pw.who.erase(pw.get_instance_id())
+ 				var n: int = tg.surface_reads - int(before[pw][0]) - loose
+ 				most = maxi(most, n - asks)
+ 				over += int(n > asks)
+@@ -168,6 +178,8 @@ func _run() -> void:
+ 	_ok(looked > 2000 and twos > 500 and differ == 0, "same: %d places looked at in two views (%d frames; %d more have no ground drawn), %d of them another height%s" % [looked, twos, bare, differ, ", worst by %s: %s" % [worst, first] if differ > 0 else ""])
+ 	_ok(touched > looked / 10 and several > 50, "near craters: a crater reaches the ground at %d of them, more than one at %d (%d dug)" % [touched, several, dug])
+ 	_ok(frames > 500 and over == 0, "once: over %d views drawn, %d worked out more heights than they had bodies (at most %d too many)" % [frames, over, maxi(most, 0)])
++	print("  asked by [total, most in one picture]: %s" % str(tally))
++	print("  the worst: %s" % top_picture)
+ 	_ok(loose_all <= frames and loose_most <= 12, "the effects ask for few: %d heights over %d views, at most %d in one (no more than one a view on the whole, 12 in one)" % [loose_all, frames, loose_most])
+ 	_ok(wrong_skip == 0, "unseen: %d bodies passed over as off the screen, %d of their points on it" % [skipped, wrong_skip])
+ 	print("BODY HEIGHT: %d check(s) failed" % failed)
