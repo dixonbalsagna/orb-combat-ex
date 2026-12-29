@@ -1,0 +1,21 @@
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index e82d3098b1ec839b2d114a45c4be838c9ed7a3fb..2736d4e510278b598a0791d096fef6bc1c85c624 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -1688,6 +1688,16 @@ func _tell_rough(host: SimHost) -> void:
+ 				var L: int = (int(field._keys[lay]) >> 3) & 7 if lay >= 0 else -1
+ 				print("FEET tick %d, fighter %d: %.1f off; drawn from points %.0f apart, %s; its tile %.1f, bowls %.1f, the match's ground %.1f, of it marks %.1f; %.0f over the ground, going %.0f across and %.0f up; %d marks" % [S.tick, i, off, RenderTileField.edge() / float(RenderTileField.level_n(L)) / float(RenderTileField.CELLS) if L >= 0 else -1.0,
+ 					"a copy" if lay >= 0 and field._drafts.has(int(field._keys[lay])) else "made whole", drawn, WorldStore.bowlsAt(S, d.x, d.y, d.z), ground, WorldStore.heightDelta(S, d.x, d.y, d.z), float(b.y) - ground, float(b.vx), float(b.vy), int(S.storeN)])
++				var at: Array = []   # the three points of the tile's triangle he's over: what the tile has, and the match's own ground at that very point
++				if lay >= 0:
++					var key: int = int(field._keys[lay])
++					var three: Array = [0, 1, RenderTileField.TEX] if field._at_a + field._at_b <= 1.0 else [1, RenderTileField.TEX, RenderTileField.TEX + 1]
++					for s in three:
++						var q: int = field._at_q + int(s)
++						var p: Vector3 = field._point_dir(key, q % RenderTileField.TEX - 1, q / RenderTileField.TEX - 1)
++						at.append("%.1f / %.1f" % [float(field._hs[lay][q]), field._sim_ground(p) + WorldStore.heightDelta(S, p.x, p.y, p.z) - WorldStore.bowlsAt(S, p.x, p.y, p.z)])
++				print("FEET   where: x %.1f, depth %.1f, the match has depth: %s; the match's own ground read at the picture's place %.1f, on the line (depth 0) %.1f; the triangle's points, the tile's / the match's: %s; records round here: %d" % [b.x, b.z, S.depthOn, field._sim_ground(d) + WorldStore.heightDelta(S, d.x, d.y, d.z),
++					WorldTerrain.groundY(S, b.x), ", ".join(at), S.fieldRecs.size()])
+ 			var e: Array = _off_all.get(i, [0.0, -1, 0.0, -1, 0])
+ 			if off > float(e[0]):
+ 				e[0] = off
