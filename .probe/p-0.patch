@@ -1,0 +1,129 @@
+diff --git a/data/render/plough.json b/data/render/plough.json
+index b37a48a3914cb81cf9a92146d40bf826ccc281c4..f5b75acd761b409e1be8a4a0543eabce38b8f4db 100644
+--- a/data/render/plough.json
++++ b/data/render/plough.json
+@@ -17,6 +17,7 @@
+   "ease": 6,
+   "redraw": 0,
+   "cutFirst": false,
++  "downAgain": false,
+   "level": 3,
+   "_shape": "front, back: how far ahead of the body's middle and behind it the body itself reaches. lead: how far past its front the ground breaks open, the trench's whole width at once; it closes evenly to nothing over the last leadOver before he stops, or before a hop longer than World's hopBH (data/biomes/trench.json), so nothing is open past a stopped body. lip: over how much it drops there to lie, the depth the body lies in (never deeper than the trench is there), which is held back to the body's back edge. uneven: by how much the break lags from place to place, so its edge is ragged. corner: how much later it breaks out at the trench's sides, so the near one doesn't run out in a spike towards the camera. fall: the length after the back edge in which it falls to the depth the trench will have; fallFast the same for a fast body: the second speed of fast and over, and between the two in between (units a second). behind: how far behind the place he came down on it opens; the rest of the scoop there is the match's own, which grows as he leaves it (the thrower may be standing on that ground). ease: ticks in which the ground goes from this shape to the match's own where he leaves the ground unforeseen or is taken out of the slide (at a stop they are the same). redraw and level save time, at a price: redraw is how many units a body may slide before its opening is worked out again (0: every frame; 12 is every other frame for a slow one, and its edge then moves in steps); level is the coarsest of the ground's tiles it is drawn in (3 or 4; at 4 a view from far off shows the ground whole till the match's trench is there)."
+ }
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 1f9aa76a69f21c2edce06731a7da58cc287a0bbb..84e10d9e1a518f935ea714cf64ede0b50c4c9083 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -351,6 +351,7 @@ func _ready() -> void:
+ 	RenderSlideHeap.on = (RenderSlideHeap.data().get("enabled", false) == true or args.has("slideheap")) and not args.has("noslideheap")   # the heap a stopped body lies against (data/render/slide-heap.json enabled: the slide_heap trial row)
+ 	RenderPlough.on = (RenderPlough.data().get("enabled", false) == true or args.has("plough")) and not args.has("noplough")   # the body ploughs (data/render/plough.json enabled: the plough trial row)
+ 	RenderPlough.cut_first = (RenderPlough.data().get("cutFirst", false) == true or args.has("slidefirst")) and not args.has("slidewaits")   # the trench along a slide goes into the ground before any other groove that waits (data/render/plough.json cutFirst)
++	RenderPlough.down_again = (RenderPlough.data().get("downAgain", false) == true or args.has("downagain")) and not args.has("nodownagain")   # after a hop a body opens the ground from where he came down (data/render/plough.json downAgain)
+ 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
+ 	RenderCollapse.footing = (RenderCollapse.data().get("footing", false) == true or args.has("footing")) and not args.has("nofooting")   # the plain footing (data/render/collapse.json footing: the house_footing trial row)
+ 	if host != null:
+diff --git a/render/core/plough.gd b/render/core/plough.gd
+index f7973385c6ea854b9e65527c3b89eadd3fe28227..0f293ceeb028c0d35ea96275869f9bb99ea0c716 100644
+--- a/render/core/plough.gd
++++ b/render/core/plough.gd
+@@ -128,6 +128,7 @@ static func shape() -> Shape:
+ var closing: Array = []  # slides that ended off the ground's own end (a hop, a catch): [the Slide as it was, what World ended it with or null, the tick, the body while he may still come down within hopBH, else -1]; the ground eases from the one to the other
+ var cuts: Array = []     # by body (SimHost: the fighters, then the other fights' bodies): the Slide the frames up to the next tick draw, or null
+ const LATELY: int = 20   # ticks a slide's line is still a body's own after its last one: the end's pieces, and a frame that ran several ticks
++static var down_again: bool = false  # a body that comes down again after a hop opens the ground from there on (data downAgain; main.gd)
+ static var cut_first: bool = false   # the match's own trench along a slide goes into the ground before every other groove that waits (data cutFirst; main.gd)
+ var _lately: Dictionary = {}   # by body: [the tick, evt, x0, dir, z, from, to], units along the slide
+ var _now: Array = []     # by body: where each is at this tick, null when it isn't sliding
+@@ -263,8 +264,10 @@ func _read(S: SimState, f, was: Slide) -> Slide:
+ 	b.tumble = f.tumbleT >= 0
+ 	if b.tumble and not b.thrown:
+ 		return null   # (only a thin furrow is left there)
+-	b.start = WorldContact._downAt(f) if b.thrown else 0.0
++	b.start = WorldContact._downAt(f) if b.thrown else (was.start if was != null and was.evt == b.evt else 0.0)
+ 	b.s = SimWrap.sdx(b.x0, f.x) * b.dir
++	if down_again and not b.thrown and was == null and b.s > 2.0 * absf(f.vx) * SimConst.DT + SimConst.COL:
++		b.start = b.s   # down again further on (a hop): what he flew over, and what he cut before, isn't his to open. From his first touch on, 281 units of ground opened at once, for one frame (29 December)
+ 	b.tier = WorldBrunt._sender(S, f).tier
+ 	b.force = f.slideE
+ 	b.v = f.slide
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index bd0f91be360bd58c8b5f0ed58e22a571cd9bd6ca..eb11d3f2223dfa8c453fb1ac4f887f10a42c1d0b 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -320290,6 +320290,54 @@
+         "pointer": ""
+       }
+     },
++    {
++      "id": "render-plough-down-again-not-bool",
++      "schema": "render-plough.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/downAgain": 1
++          },
++          "file": "data/render/plough.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/downAgain"
++      }
++    },
++    {
++      "id": "render-plough-down-again-a-word",
++      "schema": "render-plough.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/downAgain": "on"
++          },
++          "file": "data/render/plough.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/downAgain"
++      }
++    },
++    {
++      "id": "render-plough-down-again-required",
++      "schema": "render-plough.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/downAgain"
++          ],
++          "file": "data/render/plough.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
+     {
+       "id": "render-plough-corner-below-zero",
+       "schema": "render-plough.schema.json",
+diff --git a/tools/schemas/render-plough.schema.json b/tools/schemas/render-plough.schema.json
+index 633c90453f9a59b199db34a0f7e3c7c9e22ac781..c95208ca78b751553532520a958004d33a2e3865 100644
+--- a/tools/schemas/render-plough.schema.json
++++ b/tools/schemas/render-plough.schema.json
+@@ -26,6 +26,7 @@
+     "ease",
+     "redraw",
+     "cutFirst",
++    "downAgain",
+     "level"
+   ],
+   "properties": {
+@@ -117,6 +118,9 @@
+       "maximum": 12,
+       "description": "ticks in which the ground goes back to the match's own where he leaves it or is taken out of the slide"
+     },
++    "downAgain": {
++      "type": "boolean"
++    },
+     "cutFirst": {
+       "type": "boolean",
+       "description": "the match's own trench along a slide goes into the ground before every other groove that waits, in the frame it comes: the furrow drawn over that ground is gone in the next"
