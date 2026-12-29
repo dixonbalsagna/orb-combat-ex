@@ -1,0 +1,16 @@
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 39ae85c60893dfc3ce8261f851ef5a73e1ccdaa4..d7545325504b9a253cba27d71b4ab01bebd40703 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -8554,9 +8554,9 @@ func _struggle_burst() -> void:
+ 		_tick(S, hw, [VfxMock.ev("cue", {"actor": who, "kind": "beam_end", "text": "time" if who >= 0 else "detonate", "source": "burst", "target": 1 - who if who >= 0 else -1, "x": x, "amount": amount})])
+ 		return hw.burst.booms[0].R if hw.burst.booms.size() == 1 else 0.0
+ 	var r_even: float = wide.call(-1, 0.5, 0.5)
+-	var r_won: Array = [wide.call(0, 0.95, 0.6), wide.call(1, 0.05, 0.4)]
++	var r_won: Array = [wide.call(0, 0.95, 0.55), wide.call(1, 0.05, 0.45)]
+ 	var r_ran: float = wide.call(0, 0.95, 0.95)
+-	_check(r_won[0] >= 0.75 * r_even and is_equal_approx(r_won[0], r_won[1]) and r_ran < 0.7 * r_won[0], "a win's blast is at least three quarters of an even one's (%.0f and %.0f units radius against %.0f); the control, sized by where the point ran to, is %.0f" % [r_won[0], r_won[1], r_even, r_ran])
++	_check(r_won[0] >= 0.85 * r_even and is_equal_approx(r_won[0], r_won[1]) and is_equal_approx(r_ran, VfxBurst.pf("win_k") * r_even), "a win's blast takes its size from where the point stood as pushing closed (%.0f and %.0f units radius against %.0f for an even one); the control, sized by where the point ran to, is left only the floor (%.0f)" % [r_won[0], r_won[1], r_even, r_ran])
+ 	var cl := SimState.Clash.new()
+ 	var forced: int = DirBeam.burstForce
+ 	var ask: Array = []
