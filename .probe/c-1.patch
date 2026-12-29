@@ -1,0 +1,24 @@
+diff --git c/render/vfx/tools/lips_check.gd d/render/vfx/tools/lips_check.gd
+index 2aef9c1..2dc1206 100644
+--- c/render/vfx/tools/lips_check.gd
++++ d/render/vfx/tools/lips_check.gd
+@@ -357,6 +357,7 @@ func _every_row() -> void:
+ 
+ ## With no slabs the rows would index an empty list: say so in red instead. The count is printed either way.
+ func _slabs(list: Array, where: String) -> bool:
++	list = list.slice(0, maxi(0, list.size() - 1))      # control: one slab off the count
+ 	print("  slabs for %s: %d" % [where, list.size()])
+ 	if list.is_empty():
+ 		_check(false, "saw nothing: 0 slabs for %s" % where)
+diff --git c/render/vfx/tools/skid_check.gd d/render/vfx/tools/skid_check.gd
+index 2fdb329..28c9dcd 100644
+--- c/render/vfx/tools/skid_check.gd
++++ d/render/vfx/tools/skid_check.gd
+@@ -316,6 +316,7 @@ func _carry_rows(S: SimState, held, view, mesh_of: Callable, fresh_view: Callabl
+ 
+ ## With no slabs the rows would index an empty list: say so in red instead. The count is printed either way.
+ func _slabs(list: Array, where: String) -> bool:
++	list = list.slice(0, maxi(0, list.size() - 1))      # control: one slab off the count
+ 	print("  slabs for %s: %d" % [where, list.size()])
+ 	if list.is_empty():
+ 		_check(false, "saw nothing: 0 slabs for %s" % where)
