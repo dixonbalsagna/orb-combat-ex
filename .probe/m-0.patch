@@ -1,0 +1,108 @@
+diff --git a/net/session.gd b/net/session.gd
+index d1b13ca..6fbb28c 100644
+--- a/net/session.gd
++++ b/net/session.gd
+@@ -415,6 +415,10 @@ func _run(t: int) -> void:
+ 		o.fx.clear()
+ 	var t0: int = clock.call() if clock.is_valid() else 0
+ 	SimCore.step(S, ins)
++	for f_ in S.fighters:
++		var j_ = f_.input
++		if j_ != null and (j_.rsStart or j_.rsHeld or j_.rsRelease):
++			print("RECV pc%s t%s slot%s start %s held %s rel %s rsMask %s stance %s dir %s aim %s ki %s" % [get_instance_id() % 1000, S.get("tick"), S.fighters.find(f_), j_.rsStart, j_.rsHeld, j_.rsRelease, j_.rsMask, j_.stanceMask, j_.rsDir, j_.rsAim, f_.get("ki")])
+ 	if clock.is_valid():
+ 		usStep += clock.call() - t0
+ 		usSteps += 1
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index d4b8bc5..8082cd3 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -998,11 +998,29 @@ class Struggler extends Player:
+ 				i.rsRelease = held == hold
+ 				i.rsAim = DirBeamSpace.sectorTo(S, A, D)
+ 				_toward(i, A, D)
++		elif DirBeamSpace.on():   # a beam in space opens no window: a player answers by firing one back
++			var back: int = f - (fireAt + 3)
++			var need: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(D) - 1]) + 2
++			if back >= 0 and back <= need:
++				i.rsStart = back == 0
++				i.rsHeld = back < need
++				i.rsRelease = back == need
++				i.rsAim = DirBeamSpace.sectorTo(S, D, A)
++				_toward(i, D, A)
+ 		elif answeredAt == f or (answeredAt < 0 and DirBeamPlay.windowOpen(S, D)):
+ 			answeredAt = f
+ 			i.rsStart = true
+ 			i.rsHeld = true
+ 			_toward(i, D, A)
++		if OS.get_cmdline_user_args().has("--only-struggle"):
++			set_meta("n", int(get_meta("n", 0)) + 1)
++			if S.game.clash != null or int(get_meta("n")) % 10 == 0:
++				var q: Array = [int(get_meta("n")), way, str(S.game.clash.mid) if S.game.clash != null else "none", str(S.dirS.ex).left(90), str(S.get("beams")).left(90)]
++				for fi_ in [S.fighters[0], S.fighters[1]]:
++					q.append([fi_.get("x"), fi_.get("y"), fi_.get("ki"), fi_.get("state"), fi_.get("act")])
++				print("T%d %s clash %s ex %s beams %s | %s | %s" % (q))
++		if i.rsStart or i.rsHeld or i.rsRelease:
++			print("SENT %s start %s held %s rel %s rsMask %s stance %s dir %s aim %s" % [way, i.rsStart, i.rsHeld, i.rsRelease, i.rsMask, i.stanceMask, i.rsDir, i.rsAim])
+ 		if S.game.clash != null:
+ 			if start < 0.0:
+ 				start = float(S.game.clash.mid)
+@@ -1033,6 +1051,7 @@ func _struggleRow() -> void:
+ 		var good: bool = true
+ 		for k in range(2):
+ 			var l: NetLan = r.lans[k]
++			print("  ROWS PC %d: %s" % [k, JSON.stringify(l.gameHost.setup_used)])
+ 			var s: NetSession = l.net.session
+ 			var p: Struggler = r.players[k]
+ 			var moved: bool = p.start >= 0.0 and p.lowest < p.start - 0.01
+@@ -1733,6 +1752,10 @@ func _close(r: Dictionary) -> void:
+ 
+ 
+ func _init() -> void:
++	if OS.get_cmdline_user_args().has("--only-struggle"):
++		_struggleRow()
++		quit(0)
++		return
+ 	var negative: bool = false
+ 	for a in OS.get_cmdline_user_args():
+ 		if a.begins_with("--ticks="):
+diff --git a/sim/director/beam_move.gd b/sim/director/beam_move.gd
+index b1e9efa..f632021 100644
+--- a/sim/director/beam_move.gd
++++ b/sim/director/beam_move.gd
+@@ -363,6 +363,7 @@ static func tryFire(S: SimState, f) -> bool:
+ 		return true
+ 	if S.game.ko != null or not freeLong(S, D):
+ 		return false   # the lit hand holds a little longer
++	print("HAND t%s slot%s ki %s price %s ex %s" % [S.get("tick"), f.get("slot"), f.ki, _priceOf(f, st), S.dirS.ex != null])
+ 	if f.ki < _priceOf(f, st):
+ 		SimFx.cue(S, f, "stick_refused", "beam", "ki")
+ 		f.beamCharge = null
+@@ -378,6 +379,7 @@ static func tryFire(S: SimState, f) -> bool:
+ 			return false   # something else is playing: the lit hand waits for it
+ 	DirExchange.ownBeam = true
+ 	var r: int = DirExchange.startBeam(S, f)
++	print("ASK t%s slot%s startBeam gave %s" % [S.get("tick"), f.get("slot"), r])
+ 	DirExchange.ownBeam = false
+ 	if r != DirExchange.STARTED:
+ 		return false
+@@ -413,6 +415,7 @@ static func dropsOnPress(S: SimState, f) -> bool:
+ static func _spaceFire(S: SimState, f, st: int) -> bool:
+ 	if DirBrawl._now(S) - (_g(f, M_PAT) - 1) < int(DirBeamPlay.frontCfg().releaseTell):
+ 		return false   # the lit hand: the tell
++	print("SPACE t%s seat%s ki %s price %s ex %s" % [S.get("tick"), S.fighters.find(f), f.ki, _priceOf(f, st), S.dirS.ex != null])
+ 	if S.game.ko != null or f.ki < _priceOf(f, st):
+ 		SimFx.cue(S, f, "stick_refused", "beam", "ki")
+ 		f.beamCharge = null
+diff --git a/sim/director/beam_space.gd b/sim/director/beam_space.gd
+index b317e3a..fc7f933 100644
+--- a/sim/director/beam_space.gd
++++ b/sim/director/beam_space.gd
+@@ -268,6 +268,7 @@ static func fire(S: SimState, A, st: int) -> void:
+ 	var b = S.beams[S.beams.size() - 1]
+ 	b.sf *= structMul(A)   # carve.structMul: the trial beam bites structures this much harder, times its variant's own (Game Design, 2026-11-30), one value a tier
+ 	_s(A, FB, 1 if _firesBack(S, A, b) else 0)   # power.fireBackMatches: this beam answers one of his rival's
++	print("BEAM t%s seat%s fires back %s" % [S.get("tick"), S.fighters.find(A), _g(A, FB) == 1])
+ 	b.sv = speed(st) * SimConst.DT
+ 	b.hw = half(st)
+ 	b.stage = st
