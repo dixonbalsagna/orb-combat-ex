@@ -74,5 +74,10 @@ func _init() -> void:
 	ok(nodes_on > 0, "and some water stays: %d nodes of the %d the plan's levels held (only the real basins: the rest was water over slopes)" % [nodes_on, nodes_off])
 	WorldWaterRec.spillOverride = -1
 	WorldFieldCache.enabledOverride = -1
+	# The bank rule reaches the new planets alone: main's data and today's planets leave the lakes as they were (parity.gd holds them to the bit).
+	WorldPin.oldPlanet()
+	ok(WorldWaterRec.bankCfg().is_empty(), "today's planets: no bank rule, their lakes stand as before it")
+	WorldPin.newPlanet()
+	ok(not WorldWaterRec.bankCfg().is_empty(), "new planets: the planet change turns the bank rule on")
 	print("LAKESHORE: %d check(s) failed" % fails)
 	end_check(0 if fails == 0 else 1)

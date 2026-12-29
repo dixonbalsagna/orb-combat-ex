@@ -1113,6 +1113,15 @@
       "to": true,
       "more": [
         {
+          "file": "data/biomes/lakes.json",
+          "path": [
+            "bank",
+            "on"
+          ],
+          "from": false,
+          "to": true
+        },
+        {
           "file": "data/biomes/water.json",
           "path": [
             "flood",

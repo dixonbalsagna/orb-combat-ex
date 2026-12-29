@@ -7,7 +7,7 @@
   "maxLevel": 3500.0,
   "margin": 10,
   "maxSpan": 480,
-  "bank": {"on": true, "bandBh": 12, "underBh": 0.1, "shoreSlope": 0.25, "wallRise": 1, "wallShare": 0.1},
+  "bank": {"on": false, "bandBh": 12, "underBh": 0.1, "shoreSlope": 0.25, "wallRise": 1, "wallShare": 0.1},
   "refuse": [
     "desert",
     "volcanic",

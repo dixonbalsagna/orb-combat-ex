@@ -280,6 +280,9 @@ static func planetChange(on: bool) -> void:
 	WorldDeep.setOn(on)
 	WorldRanges.setOn(on)
 	WorldFill.setFlood(on)
+	var bank = WorldLakes.data().get("bank")   # the lakes' bank rule is the new planets' (lakes.json bank.on is false until the re-recording)
+	if bank is Dictionary:
+		bank["on"] = on
 	WorldStartData.data()["set"] = "new-planet" if on else ""
 	WorldStarts._bakedLoaded = false   # that set has a baked file of its own
 
