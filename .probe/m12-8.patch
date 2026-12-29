@@ -1,0 +1,24 @@
+World, 28 December (EP): giants-row with the rise rule's words (use this, not giants-row.patch): the switch row for the giants. FOR THE BAKE JOB; land it only together with the files that bake makes.
+
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 9a45fd8..7db29c6 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1100,6 +1100,17 @@
+         "crater_cut_only"
+       ]
+     },
++    {
++      "id": "giant_peaks",
++      "what": "Each new planet has one giant mountain, rising over the planet's highest ground nearby. Needs planet_change. The baked towns and starts made with it go in the same commit.",
++      "owner": "World (docs/world/pending/giants/)",
++      "file": "data/biomes/giants.json",
++      "path": [
++        "enabled"
++      ],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "pad_answers",
+       "what": "LB with A on a guard, with nothing to turn back or knock aside, is an ordinary A. RB with A lays a mine at any distance. With the push-twice stick setting, a quick flick is still a plain strike.",

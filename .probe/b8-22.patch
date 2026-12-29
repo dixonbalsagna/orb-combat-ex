@@ -1,0 +1,162 @@
+World, 29 December (EP): the lake band floods from all the water's nodes at once. The old way stays behind WorldWaterRec.floodOneByOne; lake_front_check compares them, with a control. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/lake_front_check.gd b/sim/world/tools/lake_front_check.gd
+new file mode 100644
+index 0000000..4fbdb48
+--- /dev/null
++++ b/sim/world/tools/lake_front_check.gd
+@@ -0,0 +1,78 @@
++extends SceneTree
++## The one-front band flood against the old one-source-at-a-time flood (World, 29 December): every field record of a new big planet's match, the lakes' nodes and digs
++## among them, compared without regard to insertion order. The control stops the front one node early and must differ on some planet.
++##   godot --headless --path . --script res://sim/world/tools/lake_front_check.gd -- [--planets=1,2,3] [--size=big]
++
++var fails: int = 0
++
++
++func _init() -> void:
++	var size: String = "big"
++	var planets: PackedStringArray = "1,2,3,4,5,6,7,8,9,10,11,12".split(",")
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = a.trim_prefix("--planets=").split(",", false)
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++	WorldPin.newPlanet()
++	WorldFieldCache.enabledOverride = 0
++	var caught: bool = false
++	for s in planets:
++		var p: int = int(s)
++		var old: Dictionary = _lay(p, size, true, false)
++		var one: Dictionary = _lay(p, size, false, false)
++		var d: Array = _differ(old.recs, one.recs)
++		print("  %s planet %d %s: %d records, %d lakes; differ %d, largest height difference %f; match laid in %d ms old, %d ms one front" % ["ok  " if d[0] == 0 else "FAIL", p, size, old.recs.size(), old.lakes, d[0], d[1], old.ms, one.ms])
++		fails += 0 if d[0] == 0 and old.lakes > 0 else 1
++		if not caught and _differ(old.recs, _lay(p, size, false, true).recs)[0] > 0:
++			caught = true
++			print("  ok   control: a front that stops one node early differs on planet %d" % p)
++	if not caught:
++		print("  FAIL control: a front that stops one node early differs on no planet")
++		fails += 1
++	print("LAKEFRONT: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _lay(planet: int, size: String, oneByOne: bool, short: bool) -> Dictionary:
++	WorldPlanet.forget()
++	WorldWaterRec.floodOneByOne = oneByOne
++	WorldWaterRec.floodShort = short
++	var S := SimCore.createSim()
++	var from: int = Time.get_ticks_msec()
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"planet": planet, "planetGen": 3, "planetSize": size, "horde": false, "intro": false})
++	var out: Dictionary = {"recs": [], "lakes": 0, "ms": Time.get_ticks_msec() - from}
++	for r in S.fieldRecs:
++		out.recs.append(r.duplicate(true))
++		out.lakes += 1 if str(r.get("k", "")) == "lake" else 0
++	SimCore.dispose(S)
++	WorldWaterRec.floodOneByOne = false
++	WorldWaterRec.floodShort = false
++	return out
++
++
++## [how many records differ, the largest difference between two numbers under the same key]
++func _differ(a: Array, b: Array) -> Array:
++	var n: int = absi(a.size() - b.size())
++	var big: Array = [0.0]
++	for i in range(mini(a.size(), b.size())):
++		n += 0 if var_to_bytes(_sorted(a[i])) == var_to_bytes(_sorted(b[i])) else 1
++		_far(a[i], b[i], big)
++	return [n, big[0]]
++
++
++func _sorted(v):
++	if v is Dictionary:
++		var keys: Array = v.keys()
++		keys.sort()
++		return keys.map(func(k): return [k, _sorted(v[k])])
++	return v
++
++
++func _far(a, b, big: Array) -> void:
++	if a is Dictionary and b is Dictionary:
++		for k in a:
++			if b.has(k):
++				_far(a[k], b[k], big)
++	elif a is float and b is float:
++		big[0] = maxf(big[0], absf(a - b))
+diff --git a/sim/world/waterrec.gd b/sim/world/waterrec.gd
+index cc51454..6b118fa 100644
+--- a/sim/world/waterrec.gd
++++ b/sim/world/waterrec.gd
+@@ -155,6 +155,7 @@ class BandJob extends RefCounted:
+ 	var at: Array = []
+ 	var lvl: float = 0.0
+ 	var R: float = 0.0
++	var from: Dictionary = {}   # one front: node -> the direction of the source it was reached from
+ 
+ 	func _init(F_: WorldField.Field, sources_: Array, reach_: float) -> void:
+ 		F = F_
+@@ -169,8 +170,48 @@ class BandJob extends RefCounted:
+ 		var j: int = rem / F.side
+ 		return WorldField.dirOf(f, rem - j * F.side, j, F.N)
+ 
++	## All the sources at once: one front, each node keeping the nearest source it was reached from. The old way (floodOneByOne) flooded out again from every node of the
++	## water, most of the disc each time.
++	func _front() -> bool:
++		while k < sources.size():
++			var s0: int = WorldWaterRec._canon(F, int(sources[k][0]))
++			if not out.has(s0):
++				out[s0] = [float(sources[k][1]), 0.0]
++				from[s0] = _dir(s0)
++				queue.append(s0)
++			k += 1
++		var far: float = reach - (WorldWaterRec.shortBy(F) if WorldWaterRec.floodShort else 0.0)   # (tests only: the control)
++		var n: int = 0
++		while n < CH:
++			if head >= queue.size():
++				return true
++			var cur: int = queue[head]
++			head += 1
++			n += 1
++			var src: Array = from[cur]
++			var level_: float = float(out[cur][0])
++			for ni in WorldWaterRec._nb4(F, cur):
++				var p: Array = _dir(ni)
++				var dx: float = p[0] - src[0]
++				var dy: float = p[1] - src[1]
++				var dz: float = p[2] - src[2]
++				var dist: float = sqrt(dx * dx + dy * dy + dz * dz) * R
++				if dist > far:
++					continue
++				if out.has(ni):
++					if float(out[ni][1]) <= dist + 0.5:
++						continue
++					out[ni] = [level_, dist]
++				else:
++					out[ni] = [level_, dist]
++				from[ni] = src
++				queue.append(ni)
++		return false
++
+ 	func step() -> bool:
+ 		var n: int = 0
++		if not WorldWaterRec.floodOneByOne:
++			return _front()
+ 		while n < CH:
+ 			if head >= queue.size():
+ 				if k >= sources.size():
+@@ -256,6 +297,14 @@ static func _twins(F: WorldField.Field, idx: int) -> Array:
+ 
+ static var twinsNamed: int = 0   # tests only: twins found, and how many of them were handed on still blank (lake_first_build_check)
+ static var twinsBlank: int = 0
++static var floodOneByOne: bool = false   # tests only: the band flood as it was, one source at a time (lake_front_check)
++static var floodShort: bool = false      # tests only: the one front stops a node early (lake_front_check's control)
++
++
++static func shortBy(F: WorldField.Field) -> float:
++	return float(SimConst.PLANET_NC) * SimConst.COL / 4.0 / float(F.N)
++
++
+ static var twinsUnfilled: bool = false   # tests only: a twin node is named but not read from the field, as before (lake_first_build_check --negative-control)
+ static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube). Finding a twin also reads it into the field, so the memo must never outlive that field: cleared as each lake begins and when the field is another one
+ static var _twinFor: int = 0            # the field the memo was filled from (its instance id)

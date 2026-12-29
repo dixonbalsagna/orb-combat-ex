@@ -1,0 +1,118 @@
+World, 29 December (EP): TEST PRINTS after one-front: lake_front_check --why. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/lake_front_check.gd b/sim/world/tools/lake_front_check.gd
+index 4fbdb48..f2b7699 100644
+--- a/sim/world/tools/lake_front_check.gd
++++ b/sim/world/tools/lake_front_check.gd
+@@ -17,6 +17,11 @@ func _init() -> void:
+ 	WorldPin.newPlanet()
+ 	WorldFieldCache.enabledOverride = 0
+ 	var caught: bool = false
++	if "--why" in OS.get_cmdline_user_args():
++		for s in planets:
++			_why(int(s), size)
++		quit(0)
++		return
+ 	for s in planets:
+ 		var p: int = int(s)
+ 		var old: Dictionary = _lay(p, size, true, false)
+@@ -34,6 +39,49 @@ func _init() -> void:
+ 	quit(1 if fails > 0 else 0)
+ 
+ 
++## Where the two differ, lake by lake, and each flood's distances against the true ones.
++func _why(p: int, size: String) -> void:
++	var runs: Array = []
++	for way in [true, false]:
++		for audit in [false, true]:   # timed without the audit, then audited
++			WorldWaterRec.bandUs = 0
++			WorldWaterRec.bandOver = 0.0
++			WorldWaterRec.bandMissing = 0
++			WorldWaterRec.bandAudit = audit
++			var got: Dictionary = _lay(p, size, way, false)
++			if not audit:
++				runs.append(got)
++				print("WHY| planet %d %s: match laid in %d ms, of it in the band floods %d ms" % [p, "old" if way else "one front", got.ms, WorldWaterRec.bandUs / 1000])
++			else:
++				print("WHY| planet %d %s: farthest over the true distance %.1f units; %d nodes within reach never taken" % [p, "old" if way else "one front", WorldWaterRec.bandOver, WorldWaterRec.bandMissing])
++	WorldWaterRec.bandAudit = false
++	var a: Array = runs[0].recs
++	var b: Array = runs[1].recs
++	for i in range(mini(a.size(), b.size())):
++		if str(a[i].get("k", "")) != "lake" or var_to_bytes(_sorted(a[i])) == var_to_bytes(_sorted(b[i])):
++			continue
++		var line: String = "level %.3f / %.3f, %s / %s" % [float(a[i].level), float(b[i].level), str(a[i].get("bank", "-")), str(b[i].get("bank", "-"))]
++		for part in ["nodes", "dug"]:
++			var x: Dictionary = a[i].get(part, {})
++			var y: Dictionary = b[i].get(part, {})
++			var onlyA: int = 0
++			var moved: int = 0
++			var up: float = 0.0
++			var down: float = 0.0
++			for n in x:
++				if not y.has(n):
++					onlyA += 1
++				elif x[n] is float and x[n] != y[n]:
++					moved += 1
++					up = maxf(up, y[n] - x[n])
++					down = maxf(down, x[n] - y[n])
++			var onlyB: int = 0
++			for n in y:
++				onlyB += 0 if x.has(n) else 1
++			line += "; %s only old %d, only new %d, moved %d (new higher by up to %.1f, lower by %.1f)" % [part, onlyA, onlyB, moved, up, down]
++		print("WHY| planet %d lake record %d: %s" % [p, i, line])
++
++
+ func _lay(planet: int, size: String, oneByOne: bool, short: bool) -> Dictionary:
+ 	WorldPlanet.forget()
+ 	WorldWaterRec.floodOneByOne = oneByOne
+diff --git a/sim/world/waterrec.gd b/sim/world/waterrec.gd
+index 6b118fa..9342134 100644
+--- a/sim/world/waterrec.gd
++++ b/sim/world/waterrec.gd
+@@ -209,6 +209,34 @@ class BandJob extends RefCounted:
+ 		return false
+ 
+ 	func step() -> bool:
++		var from_: int = Time.get_ticks_usec()
++		var done: bool = _flood()
++		WorldWaterRec.bandUs += Time.get_ticks_usec() - from_
++		if done and WorldWaterRec.bandAudit:
++			_audit()
++		return done
++
++	## Tests only: every node's distance against the true nearest source, and nodes inside the reach that the flood never took.
++	func _audit() -> void:
++		var at_: Array = sources.map(func(e): return _dir(WorldWaterRec._canon(F, int(e[0]))))
++		var near := func(idx: int) -> float:
++			var p: Array = _dir(idx)
++			var best: float = 1.0e18
++			for a in at_:
++				var dx: float = p[0] - a[0]
++				var dy: float = p[1] - a[1]
++				var dz: float = p[2] - a[2]
++				best = minf(best, dx * dx + dy * dy + dz * dz)
++			return sqrt(best) * R
++		var missed: Dictionary = {}
++		for idx in out.keys():
++			WorldWaterRec.bandOver = maxf(WorldWaterRec.bandOver, float(out[idx][1]) - near.call(idx))
++			for ni in WorldWaterRec._nb4(F, idx):
++				if not out.has(ni) and not missed.has(ni) and near.call(ni) <= reach:
++					missed[ni] = true
++		WorldWaterRec.bandMissing += missed.size()
++
++	func _flood() -> bool:
+ 		var n: int = 0
+ 		if not WorldWaterRec.floodOneByOne:
+ 			return _front()
+@@ -298,6 +326,10 @@ static func _twins(F: WorldField.Field, idx: int) -> Array:
+ static var twinsNamed: int = 0   # tests only: twins found, and how many of them were handed on still blank (lake_first_build_check)
+ static var twinsBlank: int = 0
+ static var floodOneByOne: bool = false   # tests only: the band flood as it was, one source at a time (lake_front_check)
++static var bandUs: int = 0           # tests only: time in the band floods, and what their audit found
++static var bandAudit: bool = false
++static var bandOver: float = 0.0
++static var bandMissing: int = 0
+ static var floodShort: bool = false      # tests only: the one front stops a node early (lake_front_check's control)
+ 
+ 
