@@ -1,0 +1,78 @@
+World, 29 December (EP): the bank rule reaches the new planets alone until the re-recording. net/tools/trial.gd and tools/trial-switches.json are not World's. NOT PARSED, NOT RUN.
+
+diff --git a/data/biomes/lakes.json b/data/biomes/lakes.json
+index a62715b..e530a4e 100644
+--- a/data/biomes/lakes.json
++++ b/data/biomes/lakes.json
+@@ -7,7 +7,7 @@
+   "maxLevel": 3500.0,
+   "margin": 10,
+   "maxSpan": 480,
+-  "bank": {"on": true, "bandBh": 12, "underBh": 0.1, "shoreSlope": 0.25, "wallRise": 1, "wallShare": 0.1},
++  "bank": {"on": false, "bandBh": 12, "underBh": 0.1, "shoreSlope": 0.25, "wallRise": 1, "wallShare": 0.1},
+   "refuse": [
+     "desert",
+     "volcanic",
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 30b1559..bf942d6 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -280,6 +280,9 @@ static func planetChange(on: bool) -> void:
+ 	WorldDeep.setOn(on)
+ 	WorldRanges.setOn(on)
+ 	WorldFill.setFlood(on)
++	var bank = WorldLakes.data().get("bank")   # the lakes' bank rule is the new planets' (lakes.json bank.on is false until the re-recording)
++	if bank is Dictionary:
++		bank["on"] = on
+ 	WorldStartData.data()["set"] = "new-planet" if on else ""
+ 	WorldStarts._bakedLoaded = false   # that set has a baked file of its own
+ 
+diff --git a/sim/world/tools/lake_shore_check.gd b/sim/world/tools/lake_shore_check.gd
+index 7e7a5be..74a5688 100644
+--- a/sim/world/tools/lake_shore_check.gd
++++ b/sim/world/tools/lake_shore_check.gd
+@@ -74,5 +74,10 @@ func _init() -> void:
+ 	ok(nodes_on > 0, "and some water stays: %d nodes of the %d the plan's levels held (only the real basins: the rest was water over slopes)" % [nodes_on, nodes_off])
+ 	WorldWaterRec.spillOverride = -1
+ 	WorldFieldCache.enabledOverride = -1
++	# The bank rule reaches the new planets alone: main's data and today's planets leave the lakes as they were (parity.gd holds them to the bit).
++	WorldPin.oldPlanet()
++	ok(WorldWaterRec.bankCfg().is_empty(), "today's planets: no bank rule, their lakes stand as before it")
++	WorldPin.newPlanet()
++	ok(not WorldWaterRec.bankCfg().is_empty(), "new planets: the planet change turns the bank rule on")
+ 	print("LAKESHORE: %d check(s) failed" % fails)
+ 	end_check(0 if fails == 0 else 1)
+diff --git a/sim/world/tools/pin.gd b/sim/world/tools/pin.gd
+index cc9aec6..babaac5 100644
+--- a/sim/world/tools/pin.gd
++++ b/sim/world/tools/pin.gd
+@@ -93,6 +93,9 @@ static func _planetChange(on: bool) -> void:
+ 	WorldDeep.setOn(on)
+ 	WorldRanges.setOn(on)
+ 	WorldFill.setFlood(on)
++	var bank = WorldLakes.data().get("bank")   # the lakes' bank rule is the new planets' (lakes.json bank.on is false until the re-recording)
++	if bank is Dictionary:
++		bank["on"] = on
+ 	WorldStarts.data()["set"] = "new-planet" if on else ""
+ 	WorldStarts._bakedLoaded = false
+ 	WorldPlanet.forget()
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 7281c75..e6cb501 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1112,6 +1112,15 @@
+       "from": false,
+       "to": true,
+       "more": [
++        {
++          "file": "data/biomes/lakes.json",
++          "path": [
++            "bank",
++            "on"
++          ],
++          "from": false,
++          "to": true
++        },
+         {
+           "file": "data/biomes/water.json",
+           "path": [

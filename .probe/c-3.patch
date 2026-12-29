@@ -1,0 +1,27 @@
+World, 29 December (EP): the place is one where the hole reaches a house the blast itself leaves standing. NOT PARSED, NOT RUN. After check-homes-2.
+
+diff --git a/sim/world/tools/beam_house_check.gd b/sim/world/tools/beam_house_check.gd
+index 2540245..26dc708 100644
+--- a/sim/world/tools/beam_house_check.gd
++++ b/sim/world/tools/beam_house_check.gd
+@@ -87,7 +87,7 @@ func _groups(S: SimState, planet: int) -> Array:
+ 	return out
+ 
+ 
+-## The first planet, touch and group that the shot's hole reaches at the must tier: [planet, touch, members, middle x]. With no must tier asked for, the first group.
++## The first planet, touch and group where the shot's hole reaches a house the blast leaves standing on the dig's tick (switch off), at the must tier: [planet, touch, members, middle x]. With no must tier asked for, the first group.
+ ## When the tries run out or none is reached: the first group, so the rows say so; [] when no line has one.
+ func _find() -> Array:
+ 	var first: Array = []
+@@ -107,9 +107,9 @@ func _find() -> Array:
+ 					return first
+ 				tried += 1
+ 				var off: Dictionary = _shot(found, MUST_TIER, false)
+-				if str(off["bad"]) == "" and not (off["holeAt"] as Dictionary).is_empty():
++				if str(off["bad"]) == "" and (off["upThen"] as Dictionary).values().has(true):
+ 					return found
+-				print("    passed over: planet %d touch %d, a group of %d at x %.0f: the hole reaches none of its houses" % [int(p), int(t), (g[0] as Array).size(), float(g[1])])
++				print("    passed over: planet %d touch %d, a group of %d at x %.0f: the hole reaches no house the shot itself leaves up" % [int(p), int(t), (g[0] as Array).size(), float(g[1])])
+ 	return first
+ 
+ 

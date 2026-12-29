@@ -1,0 +1,131 @@
+World, 29 December (EP): checks that speak of new planets turn the change on by WorldPin.newPlanet(), every rule at once; lake_first_build_check gets a real small planet; starts_bake and good_start_count refuse new planets with the change off. NOT PARSED, NOT RUN. After bank-gate.
+
+diff --git a/sim/world/tools/good_start_count.gd b/sim/world/tools/good_start_count.gd
+index fc3c570..913cadd 100644
+--- a/sim/world/tools/good_start_count.gd
++++ b/sim/world/tools/good_start_count.gd
+@@ -164,8 +164,8 @@ func _init() -> void:
+ 	if not WorldBrunt.roofOn():
+ 		print("  FAIL the Pile-On's move to a town is off (roof.json): run node tools/orb-state.mjs . first")
+ 		bad = true
+-	if not WorldStarts.enabled() or WorldStarts.setName() != "new-planet":
+-		print("  FAIL the starts are off or the set is '%s', not new-planet: run node tools/orb-state.mjs . first" % WorldStarts.setName())
++	if not WorldStarts.enabled() or WorldStarts.setName() != "new-planet" or not (WorldDeep.on() and WorldRanges.isOn() and WorldFill.floodOn()):
++		print("  FAIL the starts or the planet change are off (set '%s'): run node tools/orb-state.mjs . first" % WorldStarts.setName())
+ 		bad = true
+ 	if int(SC._madeUp(80.0)) < 1 or int(SC._madeUp(20.0)) != 0:
+ 		print("  FAIL the wall reader's own control: a made-up 80 degree step counts %d, a 20 degree one %d" % [SC._madeUp(80.0), SC._madeUp(20.0)])
+diff --git a/sim/world/tools/lake_edge_check.gd b/sim/world/tools/lake_edge_check.gd
+index 3d6e1a5..064e5ae 100644
+--- a/sim/world/tools/lake_edge_check.gd
++++ b/sim/world/tools/lake_edge_check.gd
+@@ -378,13 +378,9 @@ func _init() -> void:
+ 	for a in OS.get_cmdline_user_args():
+ 		if str(a).begins_with("--planets="):
+ 			planets = Array(str(a).get_slice("=", 1).split(",")).map(func(s): return int(s))
+-	WorldFill.setFlood(true)
+ 	print("the files say: holes fill %s, deep sea %s, ranges %s, craters only cut %s, big rivers %s; all but the rivers are switched on here" % [
+ 		str(WorldFill.floodOn()), str(WorldDeep.on()), str(WorldRanges.isOn()), str(WorldCraters.globeCutOnly()), str(WorldRivers.enabled())])
+-	WorldDeep.setOn(true)
+-	WorldRanges.setOn(true)
+-	WorldCraters.setCutOnly(true)
+-	WorldCraters.setFlattenHeld(true)
++	WorldPin.newPlanet()
+ 	ok(WorldDeep.on() and WorldRanges.isOn() and WorldCraters.globeCutOnly() and not planets.is_empty(), "the new planets are on: deep sea, ranges, craters that only cut")
+ 	var all_on: Dictionary = _tally()
+ 	var all_off: Dictionary = _tally()
+diff --git a/sim/world/tools/lake_first_build_check.gd b/sim/world/tools/lake_first_build_check.gd
+index 9c841e7..f9f06f5 100644
+--- a/sim/world/tools/lake_first_build_check.gd
++++ b/sim/world/tools/lake_first_build_check.gd
+@@ -16,7 +16,7 @@ func ok(c: bool, what: String) -> void:
+ 
+ func _recs(seed_: int, size: String) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planetSize": size})
++	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planet": seed_, "planetSize": size})
+ 	var out: Array = []
+ 	for r in S.fieldRecs:
+ 		out.append(var_to_bytes(r))
+diff --git a/sim/world/tools/lake_lower_check.gd b/sim/world/tools/lake_lower_check.gd
+index 348ddf3..81e03d2 100644
+--- a/sim/world/tools/lake_lower_check.gd
++++ b/sim/world/tools/lake_lower_check.gd
+@@ -82,10 +82,7 @@ func _match(planet: int, touch: int, size: String, bank: int) -> Dictionary:
+ 
+ 
+ func _init() -> void:
+-	WorldDeep.setOn(true)
+-	WorldRanges.setOn(true)
+-	WorldCraters.setCutOnly(true)
+-	WorldCraters.setFlattenHeld(true)
++	WorldPin.newPlanet()
+ 	var size: String = _arg("size", "big")
+ 	for p in _arg("planets", "7").split(",", false):
+ 		var all: Dictionary = {}
+diff --git a/sim/world/tools/lake_twice_check.gd b/sim/world/tools/lake_twice_check.gd
+index d1f0278..3b62379 100644
+--- a/sim/world/tools/lake_twice_check.gd
++++ b/sim/world/tools/lake_twice_check.gd
+@@ -62,10 +62,7 @@ func _init() -> void:
+ 			WorldWaterRec.twinMemoKept = true
+ 		if str(arg) == "--stale-plan":
+ 			WorldWaterRec.planStale = true
+-	WorldDeep.setOn(true)
+-	WorldRanges.setOn(true)
+-	WorldCraters.setCutOnly(true)
+-	WorldCraters.setFlattenHeld(true)
++	WorldPin.newPlanet()
+ 	var a: Dictionary = _lakes(FIRST)
+ 	var between: Dictionary = _lakes(OTHER)
+ 	var again: Dictionary = _lakes(FIRST)
+diff --git a/sim/world/tools/rim_check.gd b/sim/world/tools/rim_check.gd
+index 9b3d6c2..db43d94 100644
+--- a/sim/world/tools/rim_check.gd
++++ b/sim/world/tools/rim_check.gd
+@@ -79,11 +79,7 @@ func _init() -> void:
+ 			WorldFill.bedUncapped = true
+ 	WorldCraters.deepOverride = deepOn
+ 	var inWater: int = 0   # holes over the bar (the data's setting) whose middle is under the planet's water
+-	WorldFill.setFlood(true)
+-	WorldDeep.setOn(true)
+-	WorldRanges.setOn(true)
+-	WorldCraters.setCutOnly(true)
+-	WorldCraters.setFlattenHeld(true)
++	WorldPin.newPlanet()
+ 	var mine: Array = [WorldFill.K_LIP_BEARINGS, WorldFill.K_LIP_FINE, WorldFill.K_LIP_SPACING]
+ 	var plain: Dictionary = {}   # hole -> floodLevelFor's time with 16 and 3
+ 	var extra: Array = [[0.0, 0, 0.0], [0.0, 0, 0.0]]   # small, big: the data's setting over that: sum, holes, most
+diff --git a/sim/world/tools/starts_bake.gd b/sim/world/tools/starts_bake.gd
+index 6d6e59e..a852cf6 100644
+--- a/sim/world/tools/starts_bake.gd
++++ b/sim/world/tools/starts_bake.gd
+@@ -14,6 +14,11 @@ func _init() -> void:
+ 	var sizesOnly: bool = "--sizes-only" in args
+ 	WorldContact.errors()
+ 	WorldTrench.setOn(trench)
++	var newSet: bool = WorldStarts.setName() == "new-planet"
++	if ("--new" in args and not newSet) or (newSet and not (WorldDeep.on() and WorldRanges.isOn() and WorldFill.floodOn())):   # new planets asked for on a tree where the planet change is off
++		push_error("starts_bake: asked for new planets, but the planet change is off here: run node tools/orb-state.mjs . first")
++		quit(1)
++		return
+ 	var head: String = ""
+ 	if sizesOnly:
+ 		var B: Dictionary = WorldStarts.bakedData()
+diff --git a/sim/world/tools/tile_ground_check.gd b/sim/world/tools/tile_ground_check.gd
+index 1ac392e..cb88475 100644
+--- a/sim/world/tools/tile_ground_check.gd
++++ b/sim/world/tools/tile_ground_check.gd
+@@ -94,11 +94,7 @@ func _init() -> void:
+ 	RenderTileField.read_all = true   # no tile takes points from another here: one made 500 too high would hand them on
+ 	var t_all: int = Time.get_ticks_msec()
+ 	for planet in [7, 4]:
+-		WorldFill.setFlood(true)
+-		WorldDeep.setOn(true)
+-		WorldRanges.setOn(true)
+-		WorldCraters.setCutOnly(true)
+-		WorldCraters.setFlattenHeld(true)
++		WorldPin.newPlanet()
+ 		S = SimCore.createSim()
+ 		SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"horde": false, "planet": planet, "touch": 1, "planetGen": 3, "planetSize": "big", "intro": false})
+ 		fd = RenderTileField.new()

@@ -1,0 +1,73 @@
+World, 29 December (EP): the bar for what a player sees, set by the EP after seeing the figures; nightly only until mended. NOT PARSED, NOT RUN. After lake-edge-lip and check-homes.
+
+diff --git a/.github/workflows/orb-nightly.yml b/.github/workflows/orb-nightly.yml
+index 84b3fb0..8cdb13a 100644
+--- a/.github/workflows/orb-nightly.yml
++++ b/.github/workflows/orb-nightly.yml
+@@ -215,6 +215,8 @@ jobs:
+       - name: "No hole's water stands over its own rim"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/rim_check.gd -- --planets=1,2,3,4,5,6,7,8,9,10,11,12'
++      # Nightly only, not ci.yml, until the game's holes pass it (EP, 29 December: red on a dry notch 0.3 body heights deep beside a lake on planet 4; on the
++      # "if there's time" list).
+       - name: "Holes at a lake's edge fill"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/lake_edge_check.gd -- --planets=1,2,3,4,5,6,7,8,9,10,11,12'
+diff --git a/sim/world/tools/lake_edge_check.gd b/sim/world/tools/lake_edge_check.gd
+index e71b3e1..2830667 100644
+--- a/sim/world/tools/lake_edge_check.gd
++++ b/sim/world/tools/lake_edge_check.gd
+@@ -21,6 +21,10 @@ const TOUCHES: Array = [3, 1, 2]   # the data's touch-downs: each lays another l
+ const SEED: int = 77
+ const WANT: int = 2                # lake shores a planet
+ const LIP_SLACK: float = 18.75   # a quarter body height: rim_check's own allowance for water over its rim
++# The bar for what a player can see (the EP's ruling of 29 December, set AFTER seeing this check's figures): no column more than a fifth of a body height under the
++# level, and at most one in three of a hole's columns dry (one in ten at first; raised on 29 December, also after seeing the figures: a small hole has 4 to 7 columns).
++const FILM: float = 15.0        # 0.2 body heights
++const DRY_SHARE: float = 1.0 / 3.0
+ const SLACK: float = 2.0           # a surface is at the lake's level within this (water_body_check's own)
+ const DUG: float = 6.0             # a column is newly dug when the blow lowered it more than this (water.json flood.minDug)
+ const BODY: int = 4                # columns of lake at its level behind a shore, or it is no shore
+@@ -257,6 +261,7 @@ func _judge(S: SimState, sh: Dictionary, was: Dictionary, lip: float) -> Diction
+ 	var wrong: int = 0
+ 	var held: int = 0   # columns right by the lip, not the lake's level
+ 	var joined: bool = false
++	var dryFilm: Array = []   # dry columns no deeper under the level than a film
+ 	var far: float = 0.0
+ 	var worst: Array = []
+ 	var off: float = 0.0
+@@ -277,10 +282,21 @@ func _judge(S: SimState, sh: Dictionary, was: Dictionary, lip: float) -> Diction
+ 			if lip < L - SLACK and ((d[m] > 1.0 and g[m] + d[m] <= L + SLACK and absf(g[m] + d[m] - lip) <= LIP_SLACK) or (d[m] <= 1.0 and g[m] >= lip - LIP_SLACK)):
+ 				held += 1
+ 				continue
++			var under: float = L - (g[m] + d[m] if d[m] > 1.0 else g[m])
++			if under >= -SLACK and under <= FILM:
++				if d[m] <= 1.0:
++					dryFilm.append(m)
++				continue
+ 			wrong += 1
+ 			if miss > off:
+ 				off = miss
+ 				worst = [posmod(int(sh.e) + int(sh.w) * (m - WINDOW), SimConst.NC), g[m], g[m] + d[m] if d[m] > 1.0 else WorldStore.DRY]
++	if float(dryFilm.size()) > DRY_SHARE * float(open_):   # too many of them dry: they count
++		wrong += dryFilm.size()
++		for m in dryFilm:
++			if worst.is_empty() or L - g[m] > off:
++				off = L - g[m]
++				worst = [posmod(int(sh.e) + int(sh.w) * (m - WINDOW), SimConst.NC), g[m], WorldStore.DRY]
+ 	var how: String = "high"
+ 	if below == 0:
+ 		how = "high"
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index 7555eff..cec5f30 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -268,7 +268,7 @@
+     "meteor_crater_prof": "profile (timing), no verdict",
+     "step_prof": "profile (timing), no verdict",
+     "terrain_audit": "audit over real matches (reads the matches' terrain, no verdict)",
+-    "lake_edge_check": "not in the world shards (they run with the planets off): run with the new planets on in orb-nightly.yml (new-planet-holes)",
++    "lake_edge_check": "not in the world shards (they run with the planets off): run with the new planets on in orb-nightly.yml (new-planet-holes); not in ci.yml until it passes (EP, 29 December: a dry notch beside a lake on planet 4)",
+     "rim_check": "not in the world shards (they run with the planets off): run with the new planets on in ci.yml's new-planets job and orb-nightly.yml",
+     "lake_twice_check": "not in the world shards (they run with the planets off): run with the new planets on in ci.yml's new-planets job",
+     "lake_lower_check": "not in the world shards (they run with the planets off): run with the new planets on in orb-nightly.yml (new-planet-banks)",

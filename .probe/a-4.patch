@@ -1,0 +1,15 @@
+World, 29 December (EP): "ground that has gone" means the shot took more than a body height, not 1 unit under a house already high on its slope. NOT PARSED, NOT RUN. After check-homes-3.
+
+diff --git a/sim/world/tools/beam_house_check.gd b/sim/world/tools/beam_house_check.gd
+index 26dc708..c030c77 100644
+--- a/sim/world/tools/beam_house_check.gd
++++ b/sim/world/tools/beam_house_check.gd
+@@ -231,7 +231,7 @@ func _shot(found: Array, tier: int, on: bool) -> Dictionary:
+ 			var gap: float = 0.0
+ 			for g in _ground5(S, b):
+ 				gap = maxf(gap, floor_ - float(g))
+-			if gap > DROP and sunk > 1.0:   # its floor line over ground that has gone
++			if gap > DROP and sunk > DROP:   # its floor line over ground that has gone: more than a body height of it in this shot (a house on a slope may stand that far over its low side before any)
+ 				leftGround += 1
+ 				worst = maxf(worst, gap)
+ 				if leftGround <= 8:

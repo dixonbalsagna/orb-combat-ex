@@ -1,0 +1,162 @@
+World, 28 December (EP): the five lake and house checks get a home with the new planets on. On perf/joined-next (2eadf8d93). The checks themselves are unchanged. NOT RUN; the workflows were not parsed by a YAML reader (none here).
+
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 78ffa15..d6f5983 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -2503,6 +2503,52 @@ jobs:
+   # ADR 0016 (Orb, 2026-12-21): no browser version for players. The public page is the plain notice only: no Web export, no pinned build, no interim and no band prototype are
+   # built here any more. Guard: tools/site.json must say offline (site-offline.mjs --check fails otherwise), and the page's files are checked to hold no game. The page's words are
+   # tools/site-notice-offline.json. The same notice is takedown.yml's page.
++  new-planets:
++    name: "World: lakes, holes and small houses on the new planets (7 and 4)"
++    runs-on: ubuntu-24.04
++    timeout-minutes: 14   # about 9 expected from GitHub step times of 28 December: twice 69 s and 45 s a control, rim 108 s for four planets, the house shot under 190 s
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        with:
++          node-version: '24.19.0'
++      - uses: ./.github/actions/setup-godot
++      - name: Put the checkout in Orb's full state (the new planets on)
++        run: node tools/orb-state.mjs .
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: "The same lakes whatever was played before"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/lake_twice_check.gd'
++      - name: "Control: the memo outlives its field (must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out=$("$GODOT" --headless --path . --script res://sim/world/tools/lake_twice_check.gd -- --keep-memo 2>&1) || true
++          printf '%s\n' "$out"
++          grep -qE '^ *LAKE TWICE: [1-9]' <<<"$out"
++      - name: "Control: the ring list not told (must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out=$("$GODOT" --headless --path . --script res://sim/world/tools/lake_twice_check.gd -- --stale-plan 2>&1) || true
++          printf '%s\n' "$out"
++          grep -qE '^ *LAKE TWICE: [1-9]' <<<"$out"
++      - name: "No hole's water stands over its own rim"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/rim_check.gd -- --planets=7,4'
++      - name: "Control: the lake's level taken with no rim read (must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out=$("$GODOT" --headless --path . --script res://sim/world/tools/rim_check.gd -- --old-bed --deep=0 --planets=7,4 2>&1) || true
++          printf '%s\n' "$out"
++          grep -qE '^ *RIMCHECK: [1-9]' <<<"$out"
++      - name: "Small houses break with their ground (no control switch: see docs/world/pending/check-homes)"
++        if: ${{ !cancelled() }}
++        run: |
++          "$GODOT" --headless --path . --script res://sim/world/tools/beam_house_check.gd 2>&1 | tee "$RUNNER_TEMP/house.log"
++          grep -qx 'beam_house_check: ok' "$RUNNER_TEMP/house.log"
++
+   site:
+     name: Build the public page (the desktop-download notice, no game)
+     runs-on: ubuntu-24.04
+diff --git a/.github/workflows/orb-nightly.yml b/.github/workflows/orb-nightly.yml
+index 65d5ec0..84b3fb0 100644
+--- a/.github/workflows/orb-nightly.yml
++++ b/.github/workflows/orb-nightly.yml
+@@ -171,3 +171,56 @@ jobs:
+       # Netcode's: the game's own menus, loads and cards on two "PCs" joined by the in-memory link. No socket is opened and no address looked up.
+       - name: "Memory: ${{ matrix.case }}"
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/memory_check.gd -- ${{ matrix.args }}'
++
++  new-planet-banks:
++    name: "Lakes lowered to their banks, new planet ${{ matrix.planet }}"
++    runs-on: ubuntu-24.04
++    timeout-minutes: 30   # 11 to 16 minutes a planet (GitHub step times of 28 December)
++    strategy:
++      fail-fast: false
++      matrix:
++        planet: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        with:
++          node-version: '24.19.0'
++      - uses: ./.github/actions/setup-godot
++      - name: Put the checkout in Orb's full state (the new planets on)
++        run: node tools/orb-state.mjs .
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: "The bank rule, with its own control inside the check"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/lake_lower_check.gd -- --planets=${{ matrix.planet }} --size=big'
++
++  new-planet-holes:
++    name: "Holes at lakes and their rims, the new planets"
++    runs-on: ubuntu-24.04
++    timeout-minutes: 45   # four planets: rim 108 s, lake edge 137 s; twelve not known
++    steps:
++      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
++        with:
++          persist-credentials: false
++      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
++        with:
++          node-version: '24.19.0'
++      - uses: ./.github/actions/setup-godot
++      - name: Put the checkout in Orb's full state (the new planets on)
++        run: node tools/orb-state.mjs .
++      - name: Import project
++        run: '"$GODOT" --headless --path . --import'
++      - name: "No hole's water stands over its own rim"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/rim_check.gd -- --planets=1,2,3,4,5,6,7,8,9,10,11,12'
++      - name: "Holes at a lake's edge fill"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/lake_edge_check.gd -- --planets=1,2,3,4,5,6,7,8,9,10,11,12'
++      - name: "Control: fill off (must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out=$("$GODOT" --headless --path . --script res://sim/world/tools/lake_edge_check.gd -- --negative-control --planets=7,4 2>&1) || true
++          printf '%s\n' "$out"
++          grep -qE '^ *LAKEEDGECHECK: [1-9]' <<<"$out"
+diff --git a/tools/check-scripts.json b/tools/check-scripts.json
+index 42c8f1b..64612fe 100644
+--- a/tools/check-scripts.json
++++ b/tools/check-scripts.json
+@@ -2,12 +2,7 @@
+   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
+   "unreviewedMax": 0,
+   "reasons": {
+-    "sim/world/tools/beam_house_check.gd": "World's staged shot of the 27 December report (small houses break with their ground); run by hand, not wired yet",
+     "sim/world/tools/ground_read_check.gd": "Performance's before-and-after read of the ground short cut (WorldRanges.belt), with its control; run by hand",
+-    "sim/world/tools/lake_edge_check.gd": "World's holes at a lake's edge on the new planets at big, fill on and off; run by hand, not wired yet",
+-    "sim/world/tools/lake_lower_check.gd": "World's bank rule on the new planets at big, with its control; run by hand, not wired yet",
+-    "sim/world/tools/lake_twice_check.gd": "World's two checks of the new planets' lake records (cold read); run by hand, not wired yet",
+-    "sim/world/tools/rim_check.gd": "World's hole water against its rim on the new planets at big; run by hand, not wired yet",
+     "render/tools/near_ramp_check.gd": "Rendering's, for a switch that is off (data/render/sight-line.json ramp). Its row same is still red in a turn of the planet; it goes into CI once that is settled. Until then it is run alone (docs/rendering/pending/near-ramp/README.md).",
+     "sim/director/tools/city_push_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+     "sim/director/tools/knock_wall_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
+diff --git a/tools/world-checks.json b/tools/world-checks.json
+index d1c50d2..7555eff 100644
+--- a/tools/world-checks.json
++++ b/tools/world-checks.json
+@@ -268,15 +268,15 @@
+     "meteor_crater_prof": "profile (timing), no verdict",
+     "step_prof": "profile (timing), no verdict",
+     "terrain_audit": "audit over real matches (reads the matches' terrain, no verdict)",
+-    "lake_edge_check": "a check, not passed yet (holes at a lake's edge fill; docs/world/pending/lake-edge): move it to run, with its seconds, once it has passed on GitHub",
+-    "rim_check": "a check, not run yet (no hole's water stands over its own rim): move it to run, with its seconds, once it has passed on GitHub",
+-    "lake_twice_check": "a check, not run yet (the same lakes whatever was played before, and the ring list of lakes follows the bank rule; three matches, several minutes): move it to run, with its seconds, once it has passed on GitHub",
+-    "lake_lower_check": "a check, not run yet (the bank rule lowers a lake with its bed: a quarter lost at most, no town or start moved; several minutes a planet): move it to run once it has passed on GitHub",
++    "lake_edge_check": "not in the world shards (they run with the planets off): run with the new planets on in orb-nightly.yml (new-planet-holes)",
++    "rim_check": "not in the world shards (they run with the planets off): run with the new planets on in ci.yml's new-planets job and orb-nightly.yml",
++    "lake_twice_check": "not in the world shards (they run with the planets off): run with the new planets on in ci.yml's new-planets job",
++    "lake_lower_check": "not in the world shards (they run with the planets off): run with the new planets on in orb-nightly.yml (new-planet-banks)",
+     "lake_bank_count": "probe: how often the undug ground beside a lake falls under its level; prints, passes nothing",
+     "touch_prof": "profile (timing), no verdict",
+     "try_prof": "profile (timing), no verdict",
+     "turn_ticks": "profile: the cost of each tick of a calm turn's warm-up, no verdict",
+     "warm_ring_prof": "profile (timing), no verdict",
+-    "beam_house_check": "the staged shot of the small-houses report: parked with undermined-houses, not yet run; it goes to \"run\" once it has passed"
++    "beam_house_check": "not in the world shards (they run with the planets off): run with the new planets on in ci.yml's new-planets job"
+   }
+ }
