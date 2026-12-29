@@ -1885,7 +1885,12 @@ func body_lift(S: SimState, x: float, y: float, z: float, g: float) -> float:
 		# stood on the sea's level over it, up to 37 units off its floor (28 December, slide_feet_check on a new planet's shore).
 		var bed: float = field.height_at(under(x, z))
 		if bed + field.dug_there() < WorldWater.SHORE_WET:
-			return field.lift(x, y, z)
+			var sea: float = field.lift(x, y, z)
+			var up: float = smoothstep(0.0, -g, y - g) if g < WorldWater.SHORE_WET else 1.0   # 0 on the match's sea bed, 1 at the water's top and over it
+			if up >= 1.0:
+				return sea
+			# On the bed itself (a body that slides out through the shallows) he stands on the bed that's drawn, as on land; the higher in the water, the less it counts.
+			return lerpf((h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z))), sea, up)
 	return (h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_TO, y - g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z)))
 
 
