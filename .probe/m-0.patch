@@ -1,0 +1,147 @@
+diff --git a/render/camera/split_frame.gd b/render/camera/split_frame.gd
+index 355336b..3ab90eb 100644
+--- a/render/camera/split_frame.gd
++++ b/render/camera/split_frame.gd
+@@ -36,6 +36,7 @@ var shake: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # each pane's s
+ var fade: float = 0.0                # 0..1: a safety cut's brightness dip, fading in (the compositor darkens by CUT_DIM x this)
+ var pitch: float = 0.0               # the cameras' pitch in degrees (0: straight on); Rendering's CameraRig takes it
+ var tip: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # ... and how much more each half's own camera is tipped down (near land in front of it; a planet-scale launch's half, high up); pitch_of has the sum
++var slide := Vector3.ZERO            # slide-hold: how far the first pane's picture is over for a slide, units across and up, and how much wider it is for it (ln); slide_at
+ var focus_z: PackedFloat64Array = PackedFloat64Array([0.0, 0.0])   # per pane: the depth the zoom is defined at, the pivot of the camera's orbit (units, positive toward the camera). 0 with depth off or the dolly off: the fighter plane
+ var scroll: Array = [0.0, 0.0]          # per pane: how fast the scenery crosses it, in px a tick at 1024 wide (eased; in one view both are the shared camera's). Rendering fades the windows' and facades' contrast with it
+ var incoming: Array = [{}, {}]       # per fighter: the other fighter coming at him: {active, aimed, eta, dist_u, dist_bh, closing, side, shown, lost (he is in neither pane: active whether or not he is closing), screen_dir} (the HUD's edge marker reads it)
+@@ -89,6 +90,7 @@ func duplicate() -> SplitFrame:
+ 	f.many_off = many_off.duplicate(true)
+ 	f.pitch = pitch
+ 	f.tip = tip.duplicate()
++	f.slide = slide
+ 	f.cutaway = cutaway.duplicate(true)
+ 	f.clear = clear.duplicate(true)
+ 	f.fade = fade
+@@ -125,6 +127,17 @@ func weight1(p: Vector2) -> float:
+ 	return smoothstep(-feather, feather, s)
+ 
+ 
++## How far the slide camera has moved pane i's camera from where it would stand without it, units: x along the planet, y up, z out toward the viewer (CameraRig's own place for it).
++## Nothing at rest, with slide_hold off and for the second pane. For Rendering's calm of a fast view (PaneWorld.slide_at; docs/camera/pending/slide-calm).
++func slide_at(i: int) -> Vector3:
++	if i != 0 or slide == Vector3.ZERO:
++		return Vector3.ZERO
++	var bare: float = float(cam_z[0]) * exp(slide.z)   # (its size without it)
++	var out: float = CameraRig.distance_for(float(cam_z[0]), vh) - CameraRig.distance_for(bare, vh)
++	var p: float = deg_to_rad(pitch_of(0))
++	return Vector3(slide.x, slide.y + 0.2 * vh * (1.0 / float(cam_z[0]) - 1.0 / bare) + out * sin(p), out * cos(p))
++
++
+ ## How far pane i's camera is tipped down, degrees.
+ func pitch_of(i: int) -> float:
+ 	return pitch + tip[i]
+@@ -327,6 +340,7 @@ static func lerp_frames(a: SplitFrame, b: SplitFrame, t: float) -> SplitFrame:
+ 	f.pitch = lerpf(a.pitch, b.pitch, t)
+ 	for i in range(2):
+ 		f.tip[i] = lerpf(a.tip[i], b.tip[i], t)
++	f.slide = a.slide.lerp(b.slide, t)
+ 	f.held_u = lerpf(a.held_u, b.held_u, t)
+ 	if a.place.size() == 7 and b.place.size() == 7:
+ 		f.place = _lerp_place(a.place, b.place, t)
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index f00b262..432bb1d 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -9390,6 +9390,8 @@ func _make_frame(S: SimState) -> SplitFrame:
+ 	f.shake = _shk.duplicate()
+ 	f.pitch = _pitch_now
+ 	f.tip = _ng_tip.duplicate()
++	if slide_hold and _poc_ok and sep <= 0.001:
++		f.slide = Vector3(_sld_by.x, _sld_by.y, _sld_w)
+ 	f.focus_z = PackedFloat64Array([float(_fzo[0]), float(_fzo[1])])
+ 	if solo_kind == "intro" and _in_phase == "fall" and solo_slot >= 0 and solo_slot <= 1 and not reduced_motion and f.pitch == 0.0:
+ 		# An intro fall's subject is never over the top edge: an air arrival's fall starts at its fastest, and on the cut's frame
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+index a16723f..2e9c8b4 100644
+--- a/render/camera/tests/slide_hold_check.gd
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -92,11 +92,18 @@ var waits: Array = []         # ticks between the first asking whether it fits a
+ var lets: Array = []          # each time the player goes for somebody else with the picture over: [ticks until it's on its way back, ticks until it's back; -1 never]
+ 
+ 
++var no_at := false      # --no-at: the control for slide_at: as if the frame said nothing of the move
++var at_n := [0, 0.0, 0.0, 0, 0.0]   # slide_at: pictures with the picture over, the most px it is out across and up, pictures of the other camera with any, the most px over
++var at_film := {}       # ... planet 4, seed 1440 (--planets=4 --seeds=500): tick: px over; the body the films show left at 2504?
++const AT_FILM := {2556: 336.0, 2592: 317.0}   # the films of 29 December, today against new, whole pixels
++
++
+ func _init() -> void:
+ 	var planets := PackedStringArray(["7", "4", "5", "9"])
+ 	var size := "big"
+ 	for a in OS.get_cmdline_user_args():
+ 		old = old or a == "--old"
++		no_at = no_at or a == "--no-at"
+ 		jump = jump or a == "--jump"
+ 		keep = keep or a == "--keep"
+ 		blind = blind or a == "--blind"
+@@ -186,6 +193,16 @@ func _init() -> void:
+ 	else:   # (the bar is the slide's that ships: the EP, 28 December)
+ 		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
+ 	ok(own[0] > 5000 and own[1] == 0, "the player is whole in it on every one of %d ticks (%d not)" % [own[0], own[1]])
++	if not old:
++		ok(at_n[0] >= 1000 and at_n[1] <= 2.0 and at_n[2] <= 2.0, "slide_at is what the picture is over by against the camera without the move, also between two ticks: at most %.2f px out across and %.2f up on %d pictures (line 2, at least 1000; over by %.0f px at most)" % [at_n[1], at_n[2], at_n[0], at_n[4]])
++	ok(own[0] > 5000 and at_n[3] == 0, "... and nothing with the slide camera off (%d pictures say otherwise)" % at_n[3])
++	if at_film.has("seen"):
++		if at_film.has("left"):
++			for k in AT_FILM:
++				ok(at_film.has(k) and absf(absf(float(at_film[k])) - float(AT_FILM[k])) <= 2.0, "the filmed fight, tick %d: over by %.0f px; the film says %.0f" % [k, at_film.get(k, 0.0), AT_FILM[k]])
++			print("  the filmed fight, tick 2519 to 2521: %s px; the film says 184 at 2520, 20 a tick" % str([at_film.get(2519), at_film.get(2520), at_film.get(2521)]))
++		else:
++			print("  THE FILMED FIGHT PLAYS DIFFERENTLY HERE (no body leaves at 2504): its figures aren't asked for")
+ 	print("TOLD AND FOUND: in the last %d ticks before a stop the body lies at most %.2f body heights under the place the picture was told; more than %.2f on %d of %d finishes" % [EDGE, dips.max() if not dips.is_empty() else NAN, DIP, deep[0], dips.size()])
+ 	ok(dips.size() >= 20 and deep[1] == 0, "of the %d finishes that end more than %.2f body heights under the place told, the bottom edge cuts %d in their last %d ticks (none; %d finishes looked at, at least 20)" % [deep[0], DIP, deep[1], EDGE, dips.size()])
+ 	ok(dips.size() >= 20 and deep[2] <= DIP_JOLT, "... and the picture's pace up or down changes by %.4f widths a tick at most there (line %.2f)" % [deep[2], DIP_JOLT])
+@@ -220,6 +237,26 @@ var S_jug := false
+ var _probe: SplitRig   # the last camera built, for its switches
+ 
+ 
++## The offset the frame tells Rendering, beside the one between the two cameras, on the tick and a third of the way to it.
++func _slide_at(rs: Array, S: SimState, planet: int, seed_: int) -> void:
++	for al in [0.33, 1.0]:
++		var g: SplitFrame = rs[0].frame(al)
++		var h: SplitFrame = rs[1].frame(al)
++		var says: Vector3 = Vector3.ZERO if no_at else g.slide_at(0)
++		at_n[3] += int(h.slide_at(0) != Vector3.ZERO or g.slide_at(1) != Vector3.ZERO)
++		var is_: float = SimWrap.sdx(h.cam_x[0], g.cam_x[0])
++		if absf(is_) * float(g.cam_z[0]) >= 1.0 or says != Vector3.ZERO:
++			at_n[0] += 1
++			at_n[1] = maxf(at_n[1], absf(is_ - says.x) * float(g.cam_z[0]))
++			at_n[2] = maxf(at_n[2], absf(float(g.cam_y[0]) - float(h.cam_y[0]) - g.slide.y * (0.0 if no_at else 1.0)) * float(g.cam_z[0]))
++			at_n[4] = maxf(at_n[4], absf(says.x) * float(g.cam_z[0]))
++		if al == 1.0 and planet == 4 and seed_ == 1440:
++			at_film["seen"] = true
++			if S.tick == 2510 and rs[0]._sld.any(func(e): return e.k == 6):
++				at_film["left"] = true
++			at_film[S.tick] = says.x * float(g.cam_z[0])
++
++
+ func ok(c: bool, what: String) -> void:
+ 	rows += 1
+ 	failed += int(not c)
+@@ -524,6 +561,7 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 			by_was = rs[0]._sld_by
+ 			continue
+ 		var fr: SplitFrame = rs[0].current()
++		_slide_at(rs, S, planet, 900 + shift + planet * 10 + n)
+ 		var tall: Array = rs.map(func(r): return float(r.current().cam_z[0]) * BH / VH)
+ 		if not rs[0]._sld.is_empty():
+ 			for k in range(SimHorde.seats, S.fighters.size()):
+diff --git a/render/core/main.gd b/render/core/main.gd
+index c023e54..50787c5 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -1245,6 +1245,8 @@ func render_view(a: float) -> void:
+ 					var sq: float = clampf(float(split_frame.sep), 0.0, 1.0)
+ 					panes[i].sky_lead = panes[0]
+ 					panes[i].sky_own = sq * sq * sq * (sq * (sq * 6.0 - 15.0) + 10.0)   # smootherstep, the panes' own blend (SplitFrame.sep)
++				if "slide_at" in panes[i]:   # Camera's: how far the slide camera has this pane's camera over, for the calm of a fast view to leave out
++					panes[i].slide_at = split_frame.slide_at(i) if split_frame.has_method("slide_at") else Vector3.ZERO
+ 				panes[i].render(host, a, split_frame.cam_x[i], Vector3(0.0, split_frame.cam_y[i], split_frame.cam_z[i]), j, split_frame.pitch_of(i) if fp != null else pitch, _roll(a))
+ 				if float(split_frame.cam_z[i]) > zmax:
+ 					zmax = float(split_frame.cam_z[i])
