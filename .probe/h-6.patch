@@ -1,0 +1,369 @@
+diff --git a/data/vfx/burst.json b/data/vfx/burst.json
+index 9dd3a6ffbae7b41d2c0da8454669a7059e00434c..d8be5832f2345ed64c3aa91480b648ed3e7c7abf 100644
+--- a/data/vfx/burst.json
++++ b/data/vfx/burst.json
+@@ -1,14 +1,17 @@
+ {
+   "version": 1,
+-  "_note": "VFX's burst where a beam struggle's point goes off (docs/vfx/struggle-burst.md): read by render/vfx/burst.gd, never by the sim; drawn only on the cue `beam_end` with source `burst`. The core is as wide as the shorter beam was long, never under `min_bh` body heights times `tier_k` for the higher tier of the two, never over `max_bh` or `screen_h` of the screen's height (four body heights are kept whatever the view). It opens at `start_k` of that on the tick the beams end, is full at `grow_ticks`, breaks from `break_tick` and is gone at `gone_tick` (60 ticks a second, the hit's frozen ticks counted). Earth or water is thrown at `throw_tick` (none when the ground is further than `air_k` radii below), smoke at `smoke_tick`. With the clash's wave off, one flat ring at `throw_tick` runs out to `ring_k` radii over `ring_s` seconds (none high in the air). `calm_body` and `calm_heart` are the darkening of the beam colours and the lift of the centre under Reduce flashing or reduced motion; `heart` the lift otherwise. Won, the core is the winner's colour but for the lobes whose side is past `lose_cos` (a cosine) toward the loser; even, half and half. Its size is taken from where the point stood as pushing closed (the cue's `amount`), its place from where it went off (`x`). Counts are at quality high.",
++  "_note": "VFX's burst where a beam struggle's point goes off (docs/vfx/struggle-burst.md): read by render/vfx/burst.gd, never by the sim; drawn only on the cue `beam_end` with source `burst`. The core is as wide as the shorter beam was long, never under `min_bh` body heights times `tier_k` for the higher tier of the two, never over `max_bh` or `screen_h` of the screen's height (four body heights are kept whatever the view). It opens at `start_k` of that on the tick the beams end, is full at `grow_ticks`, stands whole until `break_tick` (60 ticks a second, the hit's frozen ticks counted); its middle is gone by `mid_gone_tick`, its chips by `chip_gone_tick`, its puffs between `first_gone_tick` and `gone_tick`. A puff trails a thrown body by `drift` (a share of the body's travel, `drift_max` radii at most; half under Reduce flashing or reduced motion, when the `shed_r` pieces are not made) and never stays within `clear_bh` body heights of a body's middle. Won, the core is the winner's colour but for the lobes whose side is past `lose_cos` (a cosine) toward the loser; even, half and half. Its size is taken from where the point stood as pushing closed (the cue's `amount`), its place from where it went off (`x`), and a win is at least `win_k` of the tie on the same line. Earth or water is thrown at `throw_tick` (none when the ground is further than `air_k` radii below), smoke at `smoke_tick`. With the clash's wave off, one flat ring at `throw_tick` runs out to `ring_k` radii over `ring_s` seconds (none high in the air). `calm_body` and `calm_heart` are the darkening of the beam colours and the lift of the centre under Reduce flashing or reduced motion; `heart` the lift otherwise. Counts are at quality high.",
+   "min_bh": 4.0,
+   "tier_k": [1.0, 1.25, 1.6, 2.0],
+   "max_bh": 24.0,
+   "screen_h": 0.7,
+   "start_k": 0.45,
+   "grow_ticks": 8,
+-  "break_tick": 8,
+-  "gone_tick": 15,
++  "break_tick": 10,
++  "gone_tick": 26,
++  "mid_gone_tick": 14,
++  "first_gone_tick": 18,
++  "chip_gone_tick": 15,
+   "lobes": 10,
+   "chips": 10,
+   "z_back": 4.0,
+@@ -23,6 +26,11 @@
+   "smoke_tick": 10,
+   "smoke": 9,
+   "air_k": 1.3,
++  "drift": [0.3, 0.5],
++  "drift_max": 1.5,
++  "win_k": 0.75,
++  "shed_r": 0.07,
++  "clear_bh": 0.5,
+   "ring_k": 1.6,
+   "ring_s": 0.9,
+   "ring_alpha": 0.55
+diff --git a/render/vfx/burst.gd b/render/vfx/burst.gd
+index f666a3b9c3ba99455810b0fa6563deca87331ce7..744bb3c619c1a8d3cd2080248db6106d58778d1a 100644
+--- a/render/vfx/burst.gd
++++ b/render/vfx/burst.gd
+@@ -1,15 +1,15 @@
+ class_name VfxBurst
+ extends RefCounted
+ ## The burst where a beam struggle's point goes off (the cue `beam_end` with source `burst`; docs/vfx/struggle-burst.md). Three things in turn: a core in both
+-## beams' colours that grows from the knot and breaks into pieces (gone in a quarter of a second), then thrown earth or water by what is under it, then smoke
+-## that clears. It is behind the fighters in depth, has no ring of its own and lights nothing. Numbers: data/vfx/burst.json.
++## beams' colours that grows from the knot, stands whole through the hit's freeze and then breaks: its puffs trail after the thrown bodies and are gone under half a
++## second in; thrown earth or water by what is under it, then smoke that clears. It is behind the fighters in depth, has no ring of its own and lights nothing. Numbers: data/vfx/burst.json.
+ ## Presentation only: it reads the fighters, the ground and the cues, draws no number but the pool's own cosmetic ones, and writes nothing of the sim.
+ 
+ const DEFAULTS: Dictionary = {
+ 	"min_bh": 4.0, "tier_k": [1.0, 1.25, 1.6, 2.0], "max_bh": 24.0, "screen_h": 0.7, "start_k": 0.45,
+-	"grow_ticks": 8, "break_tick": 8, "gone_tick": 15, "lobes": 10, "chips": 10, "z_back": 4.0,
++	"grow_ticks": 8, "break_tick": 10, "gone_tick": 26, "mid_gone_tick": 14, "first_gone_tick": 18, "chip_gone_tick": 15, "lobes": 10, "chips": 10, "z_back": 4.0,
+ 	"calm_body": 0.10, "calm_heart": 0.22, "heart": 0.5,
+-	"lose_cos": 0.8, "throw_tick": 4, "chunks": 18, "dust": 10, "spray": 28, "smoke_tick": 10, "smoke": 9, "air_k": 1.3, "ring_k": 1.6, "ring_s": 0.9, "ring_alpha": 0.55,
++	"lose_cos": 0.8, "throw_tick": 4, "chunks": 18, "dust": 10, "spray": 28, "smoke_tick": 10, "smoke": 9, "air_k": 1.3, "drift": [0.3, 0.5], "drift_max": 1.5, "win_k": 0.75, "shed_r": 0.07, "clear_bh": 0.5, "ring_k": 1.6, "ring_s": 0.9, "ring_alpha": 0.55,
+ }
+ 
+ class Boom:
+@@ -24,6 +24,11 @@ class Boom:
+ 	var age: int = 0              # ticks, the frozen ones of the hit counted too: the blast opens on the tick the beams end
+ 	var salt: float = 0.0       # the pieces' own places, from the tick
+ 	var calm: bool = false
++	var ends := Vector2i(0, 1)    # the slots of the two (A, D)
++	var loser: int = -1           # on a win: 0 when A lost, 1 when D did; -1 for a tie
++	var from := [Vector2.ZERO, Vector2.ZERO]      # where each stood at the blast, from the point
++	var at := [Vector2.ZERO, Vector2.ZERO]        # the middle of each body now, from the point
++	var was := [Vector2.ZERO, Vector2.ZERO]       # and a tick ago
+ 
+ var booms: Array = []
+ var made: Dictionary = {}         # counters, for the tests
+@@ -103,6 +108,16 @@ func _begin(S: SimState, e, calm: bool, ppu: float, flashes: VfxFlashRegistry) -
+ 	var short: float = Vector2(dx, D.y - A.y).length() * minf(held, 1.0 - held)
+ 	var tiers: Array = p("tier_k")
+ 	var tier: int = maxi(VfxReact.tier_of(A), VfxReact.tier_of(D))
++	var win: bool = String(VfxHub._g(e, "text", "")) != "detonate" and int(VfxHub._g(e, "actor", -1)) >= 0 and int(VfxHub._g(e, "target", -1)) >= 0
++	if win:
++		b.loser = 1 if int(e.target) == id else 0
++		# the point stands near the loser, so the shorter beam is short: a win is still at least `win_k` of the tie on this line
++		short = maxf(short, pf("win_k") * 0.5 * Vector2(dx, D.y - A.y).length())
++	b.ends = Vector2i(ia, id)
++	for s in range(2):
++		b.from[s] = _body(b, A if s == 0 else D)
++		b.at[s] = b.from[s]
++		b.was[s] = b.from[s]
+ 	var floor_w: float = pf("min_bh") * float(tiers[clampi(tier - 1, 0, tiers.size() - 1)]) * VfxLook.BH
+ 	var w: float = minf(maxf(short, floor_w), pf("max_bh") * VfxLook.BH)
+ 	if ppu > 0.0:
+@@ -126,12 +141,22 @@ func _begin(S: SimState, e, calm: bool, ppu: float, flashes: VfxFlashRegistry) -
+ 	made["boom"] = int(made.get("boom", 0)) + 1
+ 
+ 
++## The middle of a body, from the blast's point.
++static func _body(b: Boom, f) -> Vector2:
++	return Vector2(SimWrap.sdx(b.x, f.x), f.y + 0.5 * VfxLook.BH - b.y)
++
++
+ ## Once a tick, frozen or not.
+ func step(S: SimState, debris: VfxDebris, quality: int, reduced: bool) -> void:
+ 	var i: int = 0
+ 	while i < booms.size():
+ 		var b: Boom = booms[i]
+ 		b.age += 1
++		for s in range(2):
++			var slot: int = b.ends.x if s == 0 else b.ends.y
++			b.was[s] = b.at[s]
++			if slot < S.fighters.size():
++				b.at[s] = _body(b, S.fighters[slot])
+ 		var q: float = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced else 1.0)
+ 		if debris != null and b.age == int(p("throw_tick")):
+ 			_throw(S, b, debris, q)
+@@ -209,23 +234,31 @@ static func _side_col(b: Boom, t: float, ca: Color, cb: Color) -> Color:
+ 	return ca if t < -pf("lose_cos") else cb
+ 
+ 
+-## The core as discs at this age, back to front: [x from the centre, y from the centre, radius, colour]. A closed form of age and salt, so every view draws the
+-## same and a seek is right. It grows from `start_k` of its size, then breaks: each lobe drifts out and shrinks to nothing on its own tick, the middle first.
++## The core as discs at this age, back to front: [x from the centre, y from the centre, radius, colour]. A function of age, salt and where the two bodies are, so
++## every view draws the same. It grows from `start_k` of its size and stands whole until `break_tick`; then the middle goes (by `mid_gone_tick`) and each lobe
++## shrinks to nothing on its own tick (`first_gone_tick` to `gone_tick`), sheds one small piece as it breaks, and trails after a body: on a tie each colour after
++## its own fighter, on a win both after the loser, the winner's half as far. No disc stays behind a body's outline once it has broken. Calm (Reduce flashing or
++## reduced motion): no shed pieces and half the drift.
+ static func discs(b: Boom, age: float) -> Array:
+ 	var out: Array = []
+ 	var gone: float = pf("gone_tick")
+ 	if age >= gone:
+ 		return out
+ 	var brk: float = pf("break_tick")
++	var first: float = pf("first_gone_tick")
+ 	var g: float = clampf(age / maxf(pf("grow_ticks"), 1.0), 0.0, 1.0)
+ 	var k: float = lerpf(pf("start_k"), 1.0, 1.0 - (1.0 - g) * (1.0 - g))
+ 	var R: float = b.R * k
+-	var drift: float = smoothstep(brk, gone, age)
++	var spread: float = smoothstep(brk, gone, age)
+ 	var ca: Color = b.ca.darkened(pf("calm_body")) if b.calm else b.ca
+ 	var cb: Color = b.cb.darkened(pf("calm_body")) if b.calm else b.cb
+ 	var lift: float = pf("calm_heart") if b.calm else pf("heart")
+ 	ca.a = 1.0
+ 	cb.a = 1.0
++	var t: float = clampf(age - float(b.age), 0.0, 1.0)
++	var now := [(b.was[0] as Vector2).lerp(b.at[0], t), (b.was[1] as Vector2).lerp(b.at[1], t)]
++	var went := [now[0] - (b.from[0] as Vector2), now[1] - (b.from[1] as Vector2)]
++	var drift: Array = p("drift")
+ 	var n: int = maxi(int(p("lobes")), 4)
+ 	var lights: Array = []
+ 	# the lobes: a ring of overlapping discs, each in the colour of the beam that came from its side
+@@ -234,31 +267,58 @@ static func discs(b: Boom, age: float) -> Array:
+ 		var h2: float = fposmod(b.salt * 7.0 + float(i) * 0.4142135, 1.0)
+ 		var ang: float = TAU * (float(i) + 0.5 * h) / float(n)
+ 		var u := Vector2(cos(ang), sin(ang))
++		var side: int = 1 if u.x * b.dir > 0.0 else 0
+ 		var col: Color = _side_col(b, u.x * b.dir, ca, cb)
+-		var left: float = 1.0 - smoothstep(brk + 3.0 * h2, gone - 2.0 * h, age)
+-		if left <= 0.0:
+-			continue
+-		var c: Vector2 = u * R * (0.62 + 0.10 * h) * (1.0 + 0.45 * drift)
+-		var r: float = R * (0.30 + 0.10 * h2) * left
+-		out.append([c.x, c.y, r, col])
+-		lights.append([c.x * 0.86, c.y * 0.86, r * 0.55, col.lightened(lift * 0.6)])
++		var breaks: float = brk + 3.0 * h2
++		var ends: float = lerpf(first, gone, h)
++		var trail: Vector2 = _trail(b, went, side, lerpf(float(drift[0]), float(drift[1]), h2))
++		var c: Vector2 = u * R * (0.62 + 0.10 * h) * (1.0 + 0.45 * spread) + trail
++		var left: float = 1.0 - smoothstep(breaks, ends, age)
++		if left > 0.0:
++			var r: float = R * (0.30 + 0.10 * h2) * left
++			out.append([c.x, c.y, r, col])
++			lights.append([c.x - u.x * R * 0.09, c.y - u.y * R * 0.09, r * 0.55, col.lightened(lift * 0.6)])
++		# the small piece it sheds as it breaks
++		if not b.calm and age > breaks:
++			var rs: float = R * pf("shed_r") * (1.0 - smoothstep(breaks, gone, age))
++			if rs > 0.5:
++				var off: Vector2 = c + u.orthogonal() * R * 0.35 * smoothstep(breaks, gone, age) + u * R * 0.2 * spread
++				out.append([off.x, off.y, rs, col])
+ 	# chips thrown out past the edge
++	var cg: float = pf("chip_gone_tick")
+ 	for i in range(int(p("chips"))):
+ 		var h3: float = fposmod(b.salt * 3.0 + float(i) * 0.7548776, 1.0)
+ 		var ang2: float = TAU * h3
+ 		var u2 := Vector2(cos(ang2), sin(ang2))
+-		var r2: float = R * (0.05 + 0.04 * fposmod(h3 * 5.0, 1.0)) * (1.0 - smoothstep(brk, gone, age))
++		var r2: float = R * (0.05 + 0.04 * fposmod(h3 * 5.0, 1.0)) * (1.0 - smoothstep(cg - 6.0, cg, age))
+ 		if r2 > 0.5:
+-			var far: float = R * (0.9 + 0.7 * fposmod(h3 * 11.0, 1.0)) * (1.0 - (1.0 - age / gone) * (1.0 - age / gone))
++			var far: float = R * (0.9 + 0.7 * fposmod(h3 * 11.0, 1.0)) * (1.0 - pow(1.0 - clampf(age / cg, 0.0, 1.0), 2.0))
+ 			out.append([u2.x * far, u2.y * far, r2, _side_col(b, u2.x * b.dir, ca, cb)])
+ 	# the middle: half in each colour, a lighter heart over both; it is the first thing gone
+-	var mid: float = 1.0 - smoothstep(brk - 2.0, gone - 4.0, age)
++	var mid: float = 1.0 - smoothstep(brk, pf("mid_gone_tick"), age)
+ 	if mid > 0.0:
+-		out.append([-b.dir * R * 0.18, 0.0, R * 0.56 * mid, cb if b.won < 0 else ca])
+-		out.append([b.dir * R * 0.18, 0.0, R * 0.56 * mid, ca if b.won > 0 else cb])
++		var ta: Vector2 = _trail(b, went, 0, float(drift[0]))
++		var tb: Vector2 = _trail(b, went, 1, float(drift[0]))
++		out.append([-b.dir * R * 0.18 + ta.x, ta.y, R * 0.56 * mid, cb if b.won < 0 else ca])
++		out.append([b.dir * R * 0.18 + tb.x, tb.y, R * 0.56 * mid, ca if b.won > 0 else cb])
+ 	out.append_array(lights)
+ 	if mid > 0.0:
+ 		var hc: Color = (VfxClashLook.mix_tint(b.ca, b.cb) if b.won == 0 else (b.ca if b.won > 0 else b.cb)).lightened(lift)
+ 		hc.a = 1.0
+ 		out.append([0.0, 0.0, R * 0.34 * mid, hc])
++	# once broken, nothing stays behind a body's outline: a disc that reaches one shrinks to its edge
++	var clear: float = smoothstep(brk, brk + 2.0, age)
++	if clear > 0.0:
++		var keep: float = pf("clear_bh") * VfxLook.BH
++		for d in out:
++			for q: Vector2 in now:
++				var room: float = maxf(Vector2(d[0], d[1]).distance_to(q) - keep, 0.0)
++				d[2] = lerpf(float(d[2]), minf(float(d[2]), room), clear)
++		out = out.filter(func(d): return float(d[2]) > 0.5)
+ 	return out
++
++
++## How far a half of the blast has gone after a body: `share` of what that body has travelled, `drift_max` radii at most.
++static func _trail(b: Boom, went: Array, side: int, share: float) -> Vector2:
++	var v: Vector2 = went[side] if b.loser < 0 else went[b.loser] * (1.0 if side == b.loser else 0.5)
++	return (v * share * (0.5 if b.calm else 1.0)).limit_length(b.R * pf("drift_max"))
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index af822d00a397b888ee10e5495b11af999524bee4..b8abc57abeadef573bf3ffb893a88de8ea4ce19e 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -281,6 +281,7 @@ func _run() -> void:
+ 	_ghost_from_parts()
+ 	_clash_wave()
+ 	_struggle_burst()
++	_struggle_burst_long()
+ 	_shot_from_outside()
+ 	_crack_heights()
+ 	_beam_pattern()
+@@ -8479,7 +8480,6 @@ func _struggle_burst() -> void:
+ 	_check(b != null and b.age == 1 and b.calm and first.size() >= 12 and cols[0] and cols[1] and b.R * 2.0 >= 4.0 * VfxLook.BH - 0.01, "it is there on the end cue's own tick, calm under Reduce flashing, in both lane colours, %.1f body heights across at tier 1 (%d discs)" % [(b.R * 2.0 / VfxLook.BH) if b != null else -1.0, first.size()])
+ 	var high: VfxHub = end.call(land, 0.0, 4.0, true)
+ 	_check(b != null and high.burst.booms.size() == 1 and high.burst.booms[0].R > b.R * 1.5, "wider by tier (%.0f units radius at tier 4 against %.0f)" % [high.burst.booms[0].R if high.burst.booms.size() == 1 else -1.0, b.R if b != null else -1.0])
+-	_check(b != null and VfxBurst.discs(b, VfxBurst.pf("gone_tick")).is_empty() and VfxBurst.pf("gone_tick") <= 16.0, "the core is gone by tick %d, about a quarter of a second" % int(VfxBurst.pf("gone_tick")))
+ 	var ring := SimState.FxEvent.new()      # a real event: the small-rings pass copies it
+ 	ring.type = "ring"
+ 	ring.x = land
+@@ -8569,6 +8569,110 @@ func _struggle_burst() -> void:
+ 	S.game.clash = null
+ 
+ 
++## The same burst's longer life (break at tick 10, gone at 26): whole through the hit's freeze, never behind a body, trailing the thrown two, and a win no smaller than
++## `win_k` of the tie. Its own sim, so the rows above keep the ticks, and with them the pieces' places, that they had.
++func _struggle_burst_long() -> void:
++	print("the struggle's burst, longer")
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 6)
++	var f0 = S.fighters[0]
++	var f1 = S.fighters[1]
++	var land: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	var end := func(x: float, up: float, tier: float, reduced: bool) -> VfxHub:
++		var at: float = WorldWater.surfaceAt(S, x)
++		var base: float = WorldTerrain.groundY(S, x) if at == WorldWater.DRY else at
++		f0.x = SimWrap.wrap(x - 300.0)
++		f1.x = SimWrap.wrap(x + 300.0)
++		for f in [f0, f1]:
++			f.y = base + up
++			f.tier = tier
++		var h := VfxHub.new()
++		h.reset(S, 6)
++		h.reduced_flashing = reduced
++		h.px_per_unit = 0.6
++		_tick(S, h, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
++		_tick(S, h, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5})])
++		return h
++	var h: VfxHub = end.call(land, 0.0, 1.0, true)
++	var b = h.burst.booms[0] if h.burst.booms.size() == 1 else null
++	var first: Array = VfxBurst.discs(b, float(b.age)) if b != null else []
++	var brk: int = int(VfxBurst.pf("break_tick"))
++	var gone: int = int(VfxBurst.pf("gone_tick"))
++	_check(b != null and brk >= 10 and VfxBurst.discs(b, float(brk)).size() >= first.size() and VfxBurst.discs(b, float(gone)).is_empty() and gone <= 26, "whole through the hit's freeze (%d discs at tick %d against %d on the first), gone by tick %d" % [VfxBurst.discs(b, float(brk)).size() if b != null else -1, brk, first.size(), gone])
++	# no puff stays behind a body's outline once broken. The worst case: the two close in from the start and standing still, so nothing trails a puff away from them
++	var near := VfxHub.new()
++	near.reset(S, 6)
++	near.reduced_flashing = false
++	near.px_per_unit = 0.6
++	S.fighters[0].x = SimWrap.wrap(land - 130.0)
++	S.fighters[1].x = SimWrap.wrap(land + 130.0)
++	_tick(S, near, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
++	_tick(S, near, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5})])
++	var nb = near.burst.booms[0]
++	var behind: int = 0
++	var most: int = 0
++	var drawn: int = 999
++	for k in range(gone):
++		_tick(S, near, [])
++		var age: float = float(nb.age) + 0.999
++		var ds: Array = VfxBurst.discs(nb, age)
++		most = maxi(most, ds.size())
++		if age < float(brk + 2):
++			continue
++		if age < float(brk + 4):
++			drawn = mini(drawn, ds.size())
++		for d in ds:
++			for f in [S.fighters[0], S.fighters[1]]:
++				if Vector2(d[0], d[1]).distance_to(Vector2(SimWrap.sdx(nb.x, f.x), f.y + 0.5 * VfxLook.BH - nb.y)) < float(d[2]) + 0.5 * VfxLook.BH - 0.5:
++					behind += 1
++	_check(behind == 0 and drawn >= 12 and drawn < 999, "from tick %d no disc is behind a body's outline, the two close in and still (%d found), and the blast is still drawn there (%d discs)" % [brk + 2, behind, drawn])
++	_check(most <= 43, "at most 43 discs at any tick (%d at the worst)" % most)
++	# the trail: the same blast with the bodies gone 600 units each way, against them where they stood
++	var shift := func(boom, a: Vector2, d: Vector2) -> Array:
++		var ca_x: Array = [0.0, 0.0]
++		var age: float = float(brk + 4)
++		for moved in range(2):
++			boom.age = brk + 4
++			boom.at = [boom.from[0] + a * float(moved), boom.from[1] + d * float(moved)]
++			boom.was = boom.at.duplicate()
++			var sum: Array = [0.0, 0.0]
++			var cnt: Array = [0, 0]
++			for q in VfxBurst.discs(boom, age):
++				var c: Color = q[3]
++				var which: int = 0 if absf(c.h - boom.ca.h) < 0.03 else (1 if absf(c.h - boom.cb.h) < 0.03 else -1)
++				if which >= 0:
++					sum[which] += float(q[0])
++					cnt[which] += 1
++			for w in range(2):
++				ca_x[w] += (sum[w] / maxf(float(cnt[w]), 1.0)) * (1.0 if moved == 1 else -1.0)
++		return ca_x
++	var tie: VfxHub = end.call(land, 0.0, 1.0, false)
++	var tb = tie.burst.booms[0]
++	var t_move: Array = shift.call(tb, Vector2(-600.0, 0.0), Vector2(600.0, 0.0))
++	_check(t_move[0] < -10.0 and t_move[1] > 10.0, "on a tie each colour trails its own fighter (%.0f and %.0f units)" % [t_move[0], t_move[1]])
++	var wide := func(text: String, mid: float) -> VfxHub:
++		var w := VfxHub.new()
++		w.reset(S, 6)
++		w.px_per_unit = 0.1
++		S.fighters[0].x = SimWrap.wrap(land - 600.0)
++		S.fighters[1].x = SimWrap.wrap(land + 600.0)
++		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
++		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": text, "source": "burst", "target": 1, "x": mid, "amount": mid})])
++		return w
++	var lost: VfxHub = wide.call("time", 0.95)
++	var even: VfxHub = wide.call("detonate", 0.5)
++	var wb = lost.burst.booms[0]
++	_check(wb.loser == 1 and even.burst.booms[0].loser == -1 and wb.R >= 0.75 * even.burst.booms[0].R - 0.5, "a win is at least three quarters of the tie on the same line (%.0f units radius against %.0f)" % [wb.R, even.burst.booms[0].R])
++	var w_move: Array = shift.call(wb, Vector2(-600.0, 0.0), Vector2(600.0, 0.0))
++	_check(w_move[0] > 5.0 and w_move[1] > w_move[0], "on a win both lean after the loser, the winner's less (%.0f and %.0f units)" % [w_move[0], w_move[1]])
++	var soft: VfxHub = end.call(land, 0.0, 1.0, true)
++	var hard: VfxHub = end.call(land, 0.0, 1.0, false)
++	var at_tick: float = float(brk + 4)
++	var n_soft: int = VfxBurst.discs(soft.burst.booms[0], at_tick).size()
++	var n_hard: int = VfxBurst.discs(hard.burst.booms[0], at_tick).size()
++	_check(n_hard > n_soft, "Reduce flashing sheds no small pieces (%d discs at tick %d against %d)" % [n_soft, int(at_tick), n_hard])
++
++
+ ## The clash's shockwave (docs/vfx/clash-shockwave.md; docs/world/struggle-meet.md; Legal RL-246): the growth rings come from World's cue `struggle_ring`, at most one in 2 s whatever arrives, rising over at least 6 ticks, behind the fighters,
+ ## and none for a pulse; ONE release at the end (`beam_clash_end` with r, rGlass, dug and `shape`): one rise of at least 0.3 s and one fall of at least 1 s, a ring out to the bowl, or a thin ring at the glass radius with the burn
+ ## in the air for scorch and air, a dust dome at most 6 body heights across, on the cue's own tick (release_delay 0), never two in one tick; a cue without the fields reads the crater by tier; off with the switch.
+diff --git a/tools/schemas/vfx-burst.schema.json b/tools/schemas/vfx-burst.schema.json
+index 28606a916b8b693fa9ae0f5538d5d1df862b058d..404defa92f8f9f7811b6146688faef207e1a7e6b 100644
+--- a/tools/schemas/vfx-burst.schema.json
++++ b/tools/schemas/vfx-burst.schema.json
+@@ -29,6 +29,14 @@
+     "smoke_tick": { "type": "integer", "minimum": 1 },
+     "smoke": { "type": "integer", "minimum": 0, "maximum": 30 },
+     "air_k": { "type": "number", "minimum": 0 },
++    "mid_gone_tick": { "type": "integer", "minimum": 2 },
++    "first_gone_tick": { "type": "integer", "minimum": 2 },
++    "chip_gone_tick": { "type": "integer", "minimum": 7 },
++    "drift": { "type": "array", "items": { "type": "number", "minimum": 0, "maximum": 1 }, "minItems": 2, "maxItems": 2 },
++    "drift_max": { "type": "number", "minimum": 0 },
++    "win_k": { "type": "number", "minimum": 0, "maximum": 1 },
++    "shed_r": { "type": "number", "minimum": 0, "maximum": 0.2 },
++    "clear_bh": { "type": "number", "minimum": 0 },
+     "ring_k": { "type": "number", "exclusiveMinimum": 0 },
+     "ring_s": { "type": "number", "exclusiveMinimum": 0 },
+     "ring_alpha": { "type": "number", "minimum": 0, "maximum": 1 }

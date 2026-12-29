@@ -1,0 +1,24 @@
+diff --git a/render/vfx/burst.gd b/render/vfx/burst.gd
+--- a/render/vfx/burst.gd
++++ b/render/vfx/burst.gd
+@@ -111,7 +111,7 @@ func _begin(S: SimState, e, calm: bool, ppu: float, flashes: VfxFlashRegistry) -
+ 	b.ca = VfxPress.lane_of(S, ia)
+ 	b.cb = VfxPress.lane_of(S, id)
+ 	b.dir = 1.0 if dx >= 0.0 else -1.0
+-	if String(e.text) == "time":
++	if String(e.text) == "time" or String(e.text) == "overwhelmed":
+ 		b.won = 1 if int(e.actor) == ia else (-1 if int(e.actor) == id else 0)
+ 	at_tick = S.tick
+ 	b.salt = fposmod(float(S.tick) * 0.6180339 + 0.31, 1.0)
+diff --git a/render/anim/render_anim.gd b/render/anim/render_anim.gd
+--- a/render/anim/render_anim.gd
++++ b/render/anim/render_anim.gd
+@@ -771,7 +771,7 @@ static func consume(S: SimState, events: Array) -> void:
+ 						fighter(S, S.fighters[who]).on_snap_miss(String(e.text), t_cue)
+ 					elif kd == "charge_in_place":
+ 						fighter(S, S.fighters[who]).on_charge_place(t_cue)
+-					elif kd == "beam_end" and String(_ev(e, "source", "")) == "burst" and String(e.text) == "time":
++					elif kd == "beam_end" and String(_ev(e, "source", "")) == "burst" and (String(e.text) == "time" or String(e.text) == "overwhelmed"):
+ 						fighter(S, S.fighters[who]).on_beam_won(S)   # the struggle went off on the other: the winner's hand stays out
+ 					elif kd == "beam_shove":
+ 						# a beam fired from up close throws the other fighter back to the stand-off over the rush's own time (no damage, no stun): the body digs in for as long as the slide lasts
