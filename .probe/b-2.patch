@@ -1,0 +1,159 @@
+diff --git a/render/core/main.gd b/render/core/main.gd
+index c3e119fb3d891723b18b32758dcbbe1b9ef636c9..1dc7033a176fc7bf537222fd0af899da40d69fb8 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -337,6 +337,7 @@ func _ready() -> void:
+ 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+ 	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
++	RenderTileField.wet_step = RenderTileField.WET_STEP_FINE if RenderTileField.copies_wet and RenderTileField.wet_deep else RenderTileField.WET_STEP
+ 	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
+ 	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
+ 	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index d1a6e36a9cf20f42affbad6efe45746efd56a20a..414027fb71571d5f357554981b4642823768bf8c 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -35,6 +35,8 @@ var ids: Texture2DArray
+ var kept: RenderTileStore = null   # the second and third size of tile, all of the planet's, in places of their own (data/render/still-ground.json kept; null while it's off)
+ var off_tex: ImageTexture         # per column (mod OFF_N): drawn ground less the sim's, and the sim's: RenderTileGround.lift
+ const WET_STEP: float = 4.0          # a lake's or a river's depth in the ids' second channel, in these units
++const WET_STEP_FINE: float = 0.5     # ... with copies_wet, up to 16,383: a copy's water top is told from the wider tile's, and a whole step of 4 between them shows
++static var wet_step: float = WET_STEP   # the one in force: the shaders read it too (tile_read.gdshaderinc wet_step), so it's set before the first tile
+ const RUB_STEP: float = 3.0          # rubble's height in the ids' fourth channel, in these units, down from 255 to 128 (255: none; docs/rendering/pending/rubble-colour)
+ const STAND_LEFT: float = -6.0 * RenderLook.WS   # dug deeper than this, the ground takes what stood on it
+ const DUG_STEP: float = 4.0          # ... or how far the marks dug it, in these units, down from 128 to 0 (docs/rendering/pending/crater-bands): one or the other
+@@ -1355,7 +1357,7 @@ func _heaps_now() -> bool:
+ static func wet_code(wet: float) -> int:
+ 	if not wet_deep:
+ 		return clampi(int(wet / WET_STEP + 0.5), 0, 255)
+-	return clampi(int(wet / WET_STEP + 0.5), 0, 32767) if wet >= 0.0 else 32768 + clampi(int(-wet / WET_STEP + 0.5), 0, 32767)
++	return clampi(int(wet / wet_step + 0.5), 0, 32767) if wet >= 0.0 else 32768 + clampi(int(-wet / wet_step + 0.5), 0, 32767)
+ 
+ 
+ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
+@@ -3166,7 +3168,7 @@ static func _wet_under(tops: PackedFloat32Array, q: int, y: float) -> float:
+ 	if is_nan(tops[q]):
+ 		return 0.0
+ 	var w: float = tops[q] - y
+-	return w if absf(w) >= 0.5 * WET_STEP else (0.5 * WET_STEP if w >= 0.0 else -0.5 * WET_STEP)
++	return w if absf(w) >= 0.5 * wet_step else (0.5 * wet_step if w >= 0.0 else -0.5 * wet_step)
+ 
+ 
+ ## ... into the points' two bytes, for the ground h as it is now.
+@@ -3180,7 +3182,7 @@ static func _wet_codes(tops: PackedFloat32Array, h: PackedFloat32Array, c: Packe
+ ## ... and out of them (wet_code back).
+ static func _wet_in(c: PackedByteArray, q: int) -> float:
+ 	var v: int = c[q * 4 + 1] | (c[q * 4 + 2] << 8)
+-	return float(v if v < 32768 else 32768 - v) * WET_STEP
++	return float(v if v < 32768 else 32768 - v) * wet_step
+ 
+ 
+ static func _wets_in(c: PackedByteArray) -> PackedFloat32Array:
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index c88e0b63996b2dd963dc659ae2d89a8049efd6b4..c6322eaa0e0f27d5f5c93abee74a77f017046eae 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -996,6 +996,8 @@ func _make_tiles() -> void:
+ 	for k in eu:
+ 		mat.set_shader_parameter(k, eu[k])
+ 	water_mat = ShaderMaterial.new()
++	mat.set_shader_parameter("wet_step", RenderTileField.wet_step)   # (set in main.gd, before any pane)
++	water_mat.set_shader_parameter("wet_step", RenderTileField.wet_step)
+ 	water_mat.shader = load("res://render/shaders/water_tile.gdshader")
+ 	water_mat.render_priority = RenderMats.WATER_PRIORITY
+ 	_copy_to(water_mat, pane.planet._water_mat)
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index b25340cfe5275488b061ca966548b10ed6dfacf1..bc9cc0e361b9cd87577cd8f645b68cebe69453b5 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -168,6 +168,8 @@ float tile_floor(vec3 d, float h, float dug, float groove) {
+ 	return all > 0.0 ? clamp(most * (lev / all - h), -held, held) : 0.0;
+ }
+ 
++uniform float wet_step = 4.0;   // the water depth's step (RenderTileField.wet_step)
++
+ // A tile vertex: its direction on the planet, whether it's the skirt, the ground's height, a lake's or a river's depth at its node, and where
+ // it reads from. m: the instance's matrix (the face's axes, its place on the face); c: its custom data (layer and data level, morph, width).
+ // fl_l: what of the height is new craters' level floors (tile_floor), fl_d: how deep the tile's own marks are there (read only while there is such a floor).
+@@ -203,8 +205,8 @@ void tile_node(mat4 m, vec4 c, vec2 uv, out vec3 dir, out float skirt, out float
+ 	h = f.x + f.y <= 1.0 ? h00 + f.x * (h10 - h00) + f.y * (h01 - h00) : h11 + (1.0 - f.x) * (h01 - h11) + (1.0 - f.y) * (h10 - h11);
+ 	ic = ivec2(floor(dg + 0.5));
+ 	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
+-	wet = (wq.x + 256.0 * wq.y) * 4.0;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
+-	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
++	wet = wq.x + 256.0 * wq.y;   // two bytes, RenderTileField.WET_STEP steps (the high byte is 0 under 1,020, and with --nowetdeep)
++	wet = (wet < 32768.0 ? wet : 32768.0 - wet) * wet_step;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+ 	fl_l = 0.0;
+ 	fl_d = 0.0;
+ 	if (fl_n > 0 && dl > 0.5) {   // (level 0's tiles take no marks)
+@@ -303,8 +305,8 @@ void tile_point(mat4 m, vec4 c, vec2 uv, out vec3 n, out vec3 u, out vec3 w, out
+ 	ic = ivec2(g + vec2(1.5));                                    // on the layer: the ring outside the tile is its first row
+ 	h = tile_h(ic, layer);
+ 	vec2 wq = floor(tile_id(ic, layer).gb * 255.0 + 0.5);
+-	wet = (wq.x + 256.0 * wq.y) * 4.0;
+-	wet = wet < 131072.0 ? wet : 131072.0 - wet;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
++	wet = wq.x + 256.0 * wq.y;
++	wet = (wet < 32768.0 ? wet : 32768.0 - wet) * wet_step;   // (from 32768 steps up: below the node's ground, RenderTileField.wet_code)
+ 	fl_l = 0.0;
+ 	fl_d = 0.0;
+ 	if (fl_n > 0 && across > tile_l0 + 0.5) {                     // (level 0's tiles take no marks)
+diff --git a/render/shaders/water.gdshaderinc b/render/shaders/water.gdshaderinc
+index e45927d33a8d0d4ab06a6ff87156566e001d0c49..124a985038783caade8d1007b7b7226d6fabec36 100644
+--- a/render/shaders/water.gdshaderinc
++++ b/render/shaders/water.gdshaderinc
+@@ -150,7 +150,7 @@ void vertex() {
+ 	}
+ 	// The water's top: a lake's or a river's level at its node, else the sea's. Over dry land it lies under the ground, so the shoreline is
+ 	// where the land rises through it.
+-	float surf = abs(wet_n) > 0.5 ? h + wet_n : 0.0;
++	float surf = abs(wet_n) > min(0.5, 0.5 * wet_step) ? h + wet_n : 0.0;
+ 	float z0 = asin(clamp(dot(dir, sd0), -1.0, 1.0)) * globe_r;
+ 	float xw = strip_x + atan(dot(dir, hd0), dot(dir, pv0)) * globe_r;
+ 	xw -= world_w * floor(xw / world_w);
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index 33fba3f769462f1e041384f7fa6fdbdafe47a79c..7e4eee808e2fe69831b5eca3e8c9b36005d3a9db 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -96,7 +96,7 @@ func _wet_after(was: Dictionary) -> void:
+ 	hand[0] = maxi(hand[0], was.size())
+ 	for k in was:
+ 		var tf: RenderTileField = main.pane._tiles.field
+-		if tf._drafts.has(k) or not tf._layer.has(k):
++		if tf._drafts.has(k) or not tf._layer.has(k) or not tf._looked_at(k):   # (one no view looks at is made whole: nobody sees it)
+ 			continue
+ 		hand[1] += 1
+ 		var now: Array = _stands(tf, int(tf._layer[k]))
+@@ -110,16 +110,16 @@ func _wet_after(was: Dictionary) -> void:
+ 					hand[3] = maxf(hand[3], absf(now[1][q] - was[k][1][q]))
+ 
+ 
+-## 10: what moves in the frame a whole tile takes a wet copy's place, waited for here (600 frames at most).
++## 11: a copy stands as long as a view looks at it (RenderTileField.fill), so nothing moves there. Watched for 120 frames more; if one is replaced in view all the same, by how much it jumps.
+ func _hand_over(what: String) -> void:
+-	for _k in range(600):
++	for _k in range(120):
+ 		if _wet_now().is_empty():
+ 			break
+ 		_frame(SimIntent.new())
+ 	if hand[0] == 0:
+-		print("     %s: 10. no copy with water in it, so none was replaced" % what)
++		print("     %s: 11. no copy with water in it, so none to replace" % what)
+ 	else:
+-		_row(hand[1] > 0 and ppu > 0.0 and maxf(hand[2], hand[3]) * ppu <= 1.0, "%s: 10. %d whole tiles took a wet copy's place: the ground jumps %.2f units, %.2f px; the water's top %.2f units, %.2f px (1 each; %.3f px to a unit); water on one side only at %d points" % [what, hand[1], hand[2], hand[2] * ppu, hand[3], hand[3] * ppu, ppu, hand[4]])
++		_row(hand[1] == 0 or (ppu > 0.0 and maxf(hand[2], hand[3]) * ppu <= 1.0), "%s: 11. of %d wet copies %d were replaced by whole tiles in view%s" % [what, hand[0], hand[1], ": they stand while they're looked at" if hand[1] == 0 else ", the ground jumps %.2f px, the water's top %.2f px (1 each), water on one side only at %d points" % [hand[2] * ppu, hand[3] * ppu, hand[4]]])
+ 	hand = [0, 0, 0.0, 0.0, 0]
+ 	ppu = 0.0
+ 
+@@ -271,9 +271,9 @@ func _wet_copies(what: String) -> void:
+ 					pts += 1
+ 					off[1] = maxf(off[1], absf(float(tf._hs[slot][b * T + a]) + RenderTileField._wet_in(tf._cs[slot], b * T + a) - RenderTileField._on_lines(tops, ga, gb)))
+ 	if many == 0:
+-		print("     %s: 9. no copy with water in it here" % what)
++		print("     %s: 10. no copy with water in it here" % what)
+ 	else:
+-		_row(off[0] <= 0.01 and off[1] <= RenderTileField.WET_STEP, "%s: 9. %d copies with water in them, %d points of it: the ground %.3f units off the wider tile's (0.01), the water's top %.2f (%.0f, the step it's kept in)" % [what, many, pts, off[0], off[1], RenderTileField.WET_STEP])
++		_row(off[0] <= 0.01 and ppu > 0.0 and off[1] * ppu <= 1.0, "%s: 10. %d copies with water in them came, %d points of it: the ground %.3f units off the wider tile's (0.01), the water's top %.2f units, %.2f px (1; %.3f px to a unit, a step is %.1f)" % [what, many, pts, off[0], off[1], off[1] * ppu, ppu, RenderTileField.wet_step])
+ 
+ 
+ func _word(dir: int, start: bool, release: bool, held: bool, lvl: int) -> SimIntent:

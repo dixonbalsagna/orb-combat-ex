@@ -1,0 +1,63 @@
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index c5935ace5e1170c8fa152dbdaeb87500b086fcab..83c1f1eeb0a3f0ca65462579f718366cc2b9ab8a 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -143,6 +143,31 @@ func _match_open(S: SimState, d: Vector3) -> float:
+ 	return -float(WorldStore.parts(S, d.x, d.y, d.z)[1])
+ 
+ 
++## --why, for a place d along the slide: the hole there and whether the match goes through it (WorldContact._holeKind: 1 through, 2 too deep), the depth the plough asks and the match has, and how the tile stands that should be open there.
++func _why(S: SimState, c, d: float, at: Vector3) -> String:
++	if not has.has("why"):
++		return ""
++	var x: float = SimWrap.wrap(c.x0 + c.dir * d)
++	var b: WorldContact.Body = WorldContact.toBody(S, S.fighters[1])
++	return "hole %.0f, kind %d; asked %.1f of a floor of %.1f, the match has %.1f; came down at %.0f, scoop %s; %s" % [WorldContact._holeAt(S, x), WorldContact._holeKind(S, b, b.vN, x, x), c.depth_at(d, 0.0), main.host.plough._floor_at(S, c, d)[1],
++			_match_open(S, at), c.start, str(Array(c.scoop).map(func(v): return roundi(v))), _tile_why(at)]
++
++
++## ... whether that tile is there, whole or a copy of a wider one, whether a view wants it, whether it waits to be made whole, and how many points of the wider tile under it are water (one of its own there and no copy can be made).
++func _tile_why(at: Vector3) -> String:
++	var tf: RenderTileField = main.pane._tiles.field
++	var L: int = RenderPlough.shape().level
++	var k: int = tf.key_at(at, L)
++	var wk: int = -1
++	for up in range(1, L + 1):
++		wk = tf.key_of(k & 7, L - up, ((k >> 6) & 511) >> up, ((k >> 15) & 511) >> up)
++		if tf._layer.has(wk):
++			break
++	var wet: int = Array(tf._wets[int(tf._layer[wk])]).filter(func(v): return v > 0.0).size() if tf._layer.has(wk) else -1
++	return "tile %d: %s, %s, %s%s; the wider one, level %d, has %d points of water" % [k, ("a copy" if tf._drafts.has(k) else "whole") if tf._layer.has(k) else "NOT THERE", "wanted by a view" if tf._looked_at(k) else "wanted by no view",
++			"waits to be made whole" if tf._whole_next.has(k) else "not in line", ", in the making" if tf._job_key == k else "", (wk >> 3) & 7, wet]
++
++
+ func _word(dir: int, start: bool, release: bool, held: bool, lvl: int) -> SimIntent:
+ 	var i := SimIntent.new()
+ 	i.rsStart = start
+@@ -332,7 +357,7 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 			var bk: float = -sh.back - WorldTrench.BH
+ 			if s + bk > c.start and D.slide > 0.0:   # (the tick he takes off or stops, World's own even slope is there)
+ 				var bd: Vector3 = line.call(bk)
+-				places.append([bd, _open(S, bd), S.tick])
++				places.append([bd, _open(S, bd), S.tick, _why(S, c, s + bk, bd)])
+ 				if s + bk - POINT > c.start:
+ 					track.append([line.call(bk - POINT), NAN, 0.0, 0.0])
+ 			var ax: float = main.host.fighter_x(0, a)   # the one who threw him
+@@ -349,6 +374,8 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 					var by: float = here - float(sink0[1])
+ 					by = signf(by) * maxf(0.0, absf(by) - absf(_match_open(S, line.call(0.0)) - float(sink0[2])))   # (beyond the match's own: he may go through an older trench)
+ 					fault.call(5, by, absf(by) > SINK, "tick %d: he sank %.1f in a tick" % [S.tick, by])
++				if has.has("why") and not sink0.is_empty() and here - float(sink0[1]) < -SINK:
++					print("      tick %d: he sank %.1f; under him: %s" % [S.tick, here - float(sink0[1]), _why(S, c, s, line.call(0.0))])
+ 				if sink0.is_empty() or int(sink0[0]) != main.host.ticks:
+ 					sink0 = [main.host.ticks, here, _match_open(S, line.call(0.0))]
+ 				level = here - _match_open(S, line.call(0.0))
+@@ -391,6 +418,8 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 		print("      line at the end %s" % str(line_dirs.map(func(q): return roundi(_match_open(S, q)))))
+ 	for p in places:
+ 		var fin: float = _match_open(S, p[0])
++		if has.has("why") and not is_nan(p[1]) and absf(float(p[1]) - fin) > DEEP + loose:
++			print("      tick %d: %.1f open, %.1f in the end; %s" % [p[2], p[1], fin, p[3]])
+ 		if not is_nan(p[1]) and not gone:
+ 			fault.call(3, float(p[1]) - fin, absf(float(p[1]) - fin) > DEEP + loose, "tick %d: %.1f open a body height behind him, %.1f in the end" % [p[2], p[1], fin])
+ 	for h in hops:
