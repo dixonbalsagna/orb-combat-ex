@@ -1,0 +1,92 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 98e339d6b25205c2381dec7042f9938365f56fa9..0ee328f273ef14509157d5de5df6c7ecb6b9e10c 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -1264,6 +1264,10 @@ const KINDS: Dictionary = {0: "crater", 1: "crack", 2: "burn", 3: "trench", 5: "
+ var still_wanted: int = 0            # --tilegives: how many tiles were wanted and not begun at the frame's end, before the list is emptied
+ var _came: Dictionary = {}           # ... a mark that waits for a set -> the frame it was first seen
+ var _bar_sets: Array = [0, 0, 0]     # ... craters' sets shown, those over 6 frames, the longest
++var _set_reads: PackedInt32Array = PackedInt32Array([0, 0, 0, 0, 0, 0])   # ... since the last set was shown, in tiles made again: points worked out from their bare ground, read whole, in a heap, looked at; tiles begun the first way, and the second
++var _set_slices: PackedInt32Array = PackedInt32Array()   # ... what the ground was given in each frame it was in hand
++var _set_worked: int = 0             # ... and what it took of the clock in them
++var _set_clock: int = -1
+ var _set_why: Dictionary = {}        # ... what the set in hand still waited for at the end of each frame -> how many frames
+ var _cut_came: Dictionary = {}       # ... a groove still to be cut -> the frame it was first seen
+ var cut_late: Dictionary = {}        # ... by kind: [how many were cut, those later than the frame they came, over 6 frames, the most, the ticks of the last few over 6]
+@@ -1272,6 +1276,9 @@ var cut_late: Dictionary = {}        # ... by kind: [how many were cut, those la
+ ## --tilegives: at a frame's end, what the set in hand waits for.
+ func _why_wait() -> void:
+ 	still_wanted = _wanted.size()
++	if _set_clock >= 0 and (_set_open or not _ready.is_empty()):
++		_set_worked += clock_us() - _set_clock
++	_set_clock = clock_us()
+ 	for k in _pending:
+ 		if not _came.has(k):
+ 			_came[k] = _frame
+@@ -1289,6 +1296,7 @@ func _why_wait() -> void:
+ 	elif not _set_opened():
+ 		why = "a crater is still opening"
+ 	_set_why[why] = int(_set_why.get(why, 0)) + 1
++	_set_slices.append(given_us)
+ 
+ 
+ ## ... and when it's shown: a line for each set with a heap in it, or that took over 6 frames.
+@@ -1305,6 +1313,16 @@ func _tell_set() -> void:
+ 	if kinds.has("crater"):   # (the bar: a blow's crater is seen within 6 frames)
+ 		_bar_sets = [_bar_sets[0] + 1, _bar_sets[1] + (1 if before + took > 6 else 0), maxi(_bar_sets[2], before + took)]
+ 		print("SET BAR %s: craters' sets shown so far %d, over 6 frames %d, the longest %d" % ["RED" if _bar_sets[1] > 0 else "ok", _bar_sets[0], _bar_sets[1], _bar_sets[2]])
++	if kinds.has("crater"):
++		var of: PackedInt32Array = _set_slices.duplicate()
++		of.sort()
++		print("SET READS tick %d, %s, %d frames, %d tiles and %d copies: made again %d tiles from their bare ground, %d read whole; points %d cheap (%d us each), %d dear (%d), %d in a heap, %d looked at (%d); these points %d us, all the ground's work in its frames %d; a frame was given %d to %d us, %d in the middle" % [int(_S.tick), str(kinds), before + took, _ready.size(), _ready_d.size(),
++			_set_reads[4], _set_reads[5], _set_reads[0], RenderLook.TILE_STEADY_QUICK_US, _set_reads[1], RenderLook.TILE_STEADY_NODE_US, _set_reads[2], _set_reads[3], RenderLook.TILE_STEADY_SKIP_US,
++			_set_reads[0] * RenderLook.TILE_STEADY_QUICK_US + _set_reads[1] * RenderLook.TILE_STEADY_NODE_US + _set_reads[2] * (RenderLook.TILE_STEADY_HEAP_US if heaps_quick else RenderLook.TILE_STEADY_NODE_US) + _set_reads[3] * RenderLook.TILE_STEADY_SKIP_US,
++			_set_worked, of[0] if of.size() > 0 else 0, of[of.size() - 1] if of.size() > 0 else 0, of[of.size() / 2] if of.size() > 0 else 0])
++	_set_reads.fill(0)
++	_set_slices.clear()
++	_set_worked = 0
+ 	if kinds.has("heap") or before + took > 6:
+ 		print("SET shown tick %d: %s; its oldest mark waited %d frames till it began, then %d till it was shown; at the end of those: %s; %d tiles, %d copies" % [int(_S.tick), str(kinds), before, took, str(_set_why), _ready.size(), _ready_d.size()])
+ 	_set_why = {}
+@@ -1481,6 +1499,7 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 			_job_at += 1
+ 			_job_skips += 1
+ 			spend(RenderLook.TILE_STEADY_SKIP_US)
++			_set_reads[3] += 1 if _job_part else 0
+ 			if _job_skips % 8 == 0 and clock_us() - t0 > budget_us:
+ 				return false
+ 			continue
+@@ -1488,6 +1507,7 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 			_job_at += 1
+ 			_job_skips += 1
+ 			spend(RenderLook.TILE_STEADY_SKIP_US)
++			_set_reads[3] += 1 if _job_part else 0
+ 			if _job_skips % 8 == 0 and clock_us() - t0 > budget_us:
+ 				return false
+ 			continue
+@@ -1522,6 +1542,8 @@ func _fill_job(t0: int, budget_us: int) -> bool:
+ 		_job_at += 1
+ 		_job_reads += 1
+ 		spend(RenderLook.TILE_STEADY_HEAP_US if heaps_quick and _job_left else RenderLook.TILE_STEADY_NODE_US)
++		if _job_part:
++			_set_reads[2 if _job_left else 1] += 1
+ 		if (_job_reads % 4 == 0 or (share and copies)) and clock_us() - t0 > budget_us:
+ 			return false
+ 	if together and not _job_part and not _job_dirty.is_empty():   # marks were shown that reach it while it baked: its nodes there again, before anyone sees it
+@@ -4928,6 +4950,7 @@ func _changed(k: int, lay: int, done: Array = []) -> void:
+ ## Can the job's nodes be worked out from their bare ground, which the tile keeps (_quick_rows)? Not where a groove has a raised lip, nor where the ground's own height is the strip's.
+ func _quick_start(k: int) -> void:
+ 	_job_quick = quick and reach_scale == 1.0 and not _lipped and not (_job_band and not _has_pads) and not WorldStore.flatClipped and not WorldStore.flatArgmax
++	_set_reads[4 if _job_quick else 5] += 1
+ 	if not _job_quick:
+ 		return
+ 	_q_at = -1
+@@ -5205,6 +5228,8 @@ func _quick_rows(t0: int, budget_us: int) -> bool:
+ 		_job_reads += did
+ 		_job_at += rw
+ 		spend(rw * RenderLook.TILE_STEADY_SKIP_US + did * RenderLook.TILE_STEADY_QUICK_US)
++		_set_reads[0] += did
++		_set_reads[3] += rw
+ 		if _job_at < _job_n and clock_us() - t0 > budget_us:
+ 			return false
+ 	_job_quick = false
