@@ -1,0 +1,12 @@
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -8841,7 +8841,7 @@
+ 		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_struggle", "text": "start", "source": "", "target": 1, "n": float(S.tick + 300), "x": 0.5})])
+ 		_tick(S, w, [VfxMock.ev("cue", {"actor": 0, "kind": "beam_end", "text": "detonate", "source": "burst", "target": 1, "x": 0.5, "amount": 0.5})])
+ 		var front: float = w.burst.booms[0].z - VfxBurst.pf("z_back")
+-		_check(front < minf(S.fighters[0].z, S.fighters[1].z), "no disc of the blast is in front of either fighter (discs at %.0f, deeper fighter %.0f)" % [front, minf(S.fighters[0].z, S.fighters[1].z)])
++		_check(front <= minf(S.fighters[0].z, S.fighters[1].z) - 40.0, "every disc of the blast is at least 40 units behind the deeper fighter, so no limb is cut by one (discs at %.0f, deeper fighter %.0f)" % [front, minf(S.fighters[0].z, S.fighters[1].z)])
+ 		SimCore.dispose(S)
+ 	_check(VfxBeamWidth.on({"sv": 0.0, "hw": 40.0}), "a beam running on with no speed of its own still counts")
+ 
