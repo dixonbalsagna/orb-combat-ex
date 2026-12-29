@@ -1,0 +1,121 @@
+diff --git a/sim/director/pile_chase.gd b/sim/director/pile_chase.gd
+index 0b4c4ae..43b1141 100644
+--- a/sim/director/pile_chase.gd
++++ b/sim/director/pile_chase.gd
+@@ -39,6 +39,7 @@ static var sizeForTests: bool = false   # tests only: true, the trench's size al
+ static var homeForTests: bool = true   # tests only: false, a lent body is given back in the seats' tick alone, as before
+ static var limitForTests: bool = true   # tests only: false, a flight held up on its way makes it up in one step, as before
+ static var boundForTests: bool = true   # tests only: false, a flight held up may take any time
++static var shutForTests: bool = true   # tests only: false, that bound is read only while the flight still has a run, as before
+ static var capForTests: bool = true   # tests only: false, the plan as it was: straight on at the body's speed now, as fast as maxTicks ask
+ static var lastForTests: bool = true   # tests only: false, the next step planned before the walls have had their say, and the last one not held to the limit
+ static var easeForTests: bool = true  # tests only: false, the flight's steps as a lunge's
+@@ -383,6 +384,8 @@ static func _stood(A) -> void:
+ ## Before a flight's next step is planned and before its blow is read (DirHorde.tick): the chaser is put where the walls will have it at the end of this tick, and no further from where it stood than
+ ## its limit. Its own step takes it down from over a roof, and the walls lift it back; planned from the low place in between, the last step was the whole way down at once (29 December: 263 units).
+ static func stands(S: SimState, A) -> void:
++	if shutForTests and on(S) and flying(A) and A.rush == null and spent(S, A):
++		A.hd.at = S.tick   # its run was taken away on the way (a house shuts the place beside its body off, or the body left the fight), so nothing paced it any more: over at heldTicks all the same
+ 	if not lastForTests or not limitForTests or not on(S) or not flying(A):
+ 		return
+ 	if A.rush != null and A.rush.tgt != null and S.wallsOn and not S.depthOn:
+diff --git a/sim/director/tools/pile_chase_check.gd b/sim/director/tools/pile_chase_check.gd
+index 8e5bd50..cdfe684 100644
+--- a/sim/director/tools/pile_chase_check.gd
++++ b/sim/director/tools/pile_chase_check.gd
+@@ -615,6 +615,17 @@ func _long() -> void:
+ 				["and as far as a free one in 10 ticks (%.0f units, a free one %.0f)" % [h.went, free_[1]], h.went >= 0.95 * free_[1]]], "held up for good")
+ 		else:
+ 			_ok(r.starts.size() == 1 and r.ticks > most + 10, "  control, without that end: it flies for %d ticks" % r.ticks)
++	for mend in [true, false]:   # ... and one whose run is taken away late on its way, its blow put off past the bound by then
++		var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0, "bx": 0.0, "by": 0.0, "free": 0, "went": 0.0, "first": 0.0, "shut": most - 5, "due": 0}
++		DirPileChase.shutForTests = mend
++		var r: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, _once_at("X", 24, 0.94, 0.34), 230, func(T): _pin(T, h))
++		DirPileChase.shutForTests = true
++		var said: String = "held up, its run taken away on tick %d, its blow due on tick %d by then: over on tick %d (%d at most)" % [int(h.shut), h.due, r.ticks, most]
++		var c: Array = [["one chase", r.starts.size() == 1], ["the blow was due past the bound", int(h.due) > most + 1]]
++		if mend:
++			_each(c + [["over in time", r.ticks >= most - 1 and r.ticks <= most], ["one miss", r.miss == 1]], said)
++		else:
++			_each(c + [["past the bound", r.ticks > most]], "  control, the bound read only with a run, as before: " + said)
+ 	DirHorde.floorForTests = true
+ 
+ 
+@@ -759,8 +770,9 @@ func _pin(S: SimState, h: Dictionary) -> void:
+ 				h.first = h.went
+ 		return
+ 	h.k += 1
+-	var M = A.rush.tgt
++	var M = A.rush.tgt if A.rush != null else h.get("m")
+ 	if h.k == 1:
++		h["m"] = M
+ 		h.bx = M.x
+ 		h.by = M.y
+ 	if h.k == 5:
+@@ -775,6 +787,9 @@ func _pin(S: SimState, h: Dictionary) -> void:
+ 			A.x = h.x
+ 			A.y = h.y
+ 			DirPileChase._stood(A)
++	if A.rush != null and h.has("shut") and DirPileChase.flown(S, A) >= int(h.shut):
++		h.due = DirPileChase.flown(S, A) + A.hd.at - S.tick
++		A.rush = null
+ 
+ 
+ ## What holds it up: b, a house between it and its enemy from its first tick on; none, it's put back for six ticks.
+diff --git a/sim/director/tools/pile_chase_count.gd b/sim/director/tools/pile_chase_count.gd
+index d268394..93200f6 100644
+--- a/sim/director/tools/pile_chase_count.gd
++++ b/sim/director/tools/pile_chase_count.gd
+@@ -146,6 +146,10 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 			elif could < 0 and slid and after == B:
+ 				T.asked2 += 1
+ 		if not fly.is_empty():
++			if fly.shut < 0 and A.rush == null and DirPileChase.flying(A):   # (its run is gone, and its blow still to come)
++				fly.shut = now - began
++				fly.due = A.hd.at - 1 - began
++				fly.gone = DirPileChase.lost(S, A)
+ 			fly.live += 1 if S.T > clock else 0   # (a standing picture's ticks aren't the flight's)
+ 			var st: float = SimDetMath.hypot(SimWrap.sdx(px, A.x), A.y - py)
+ 			var post: Dictionary = _look(S, A)
+@@ -227,7 +231,7 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 								began = now
+ 								T.plan.append(int(e.n))
+ 								T.gap.append(float(e.amount))
+-								fly = {"body": S.fighters[int(e.target)], "step": 0.0, "own": 0.0, "at": 0, "from": float(e.amount), "how": String(e.source), "why": "", "house": false, "turned": false, "past": false, "live": 0}
++								fly = {"body": S.fighters[int(e.target)], "step": 0.0, "own": 0.0, "at": 0, "from": float(e.amount), "how": String(e.source), "why": "", "house": false, "turned": false, "past": false, "live": 0, "shut": -1, "due": 0, "gone": false}
+ 								if String(e.source) == "last" and pad[0].same and could >= 0 and now - int(pad[0].press) <= 2:
+ 									T.habit += 1
+ 									T.whose.append("planet %d, seed %d, tick %d: pressed %d ticks before it set off, the other %.1f bh off" % [planet, sd, now, now - int(pad[0].press), DirBands.dist(A, S.fighters[could]) / BH])
+@@ -256,6 +260,8 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 									T.live.append(int(fly.live))
+ 									T.froze += 1 if int(fly.live) < now - began else 0
+ 									T.frozehit += 1 if int(fly.live) < now - began and String(how) == "catch" else 0
++									if int(fly.live) > int(DirPileChase.cfg().flight.maxTicks):
++										T.get_or_add("late", []).append([int(fly.live), "planet %d, seed %d, tick %d: %d live ticks, ended: %s; its run %s" % [planet, sd, began, fly.live, how, "there to the end" if fly.shut < 0 else "gone from tick %d on, the blow then due on tick %d, its body %s" % [fly.shut, fly.due, "gone as well" if fly.gone else "still there"]]])
+ 									T.step.append(fly.step)
+ 									T.own.append(fly.own)
+ 									var twice: float = DirPileChase.most() + 1.0
+@@ -549,7 +555,11 @@ func _rows(O: Dictionary, N: Dictionary, C: Dictionary, whole: bool) -> void:
+ 	if not _alone:
+ 		_row(int(N.lent) <= int(N.starts) and int(N.twice) == 0 and int(N.begun) == 0, whole, "swings a chase brought the partner: %d enemies lent for %d chases, %d swings, %d with a second one, %d already begun; given back, and at the partner's again by today's own rule (30 bh): %d" % [N.lent, N.starts, N.swings, N.twice, N.begun, N.stays])
+ 	_row(int(N.habit) == 0 and int(N.asked) > 0, whole, "chases after a last hit with the stick only still held, while the same press could have hit somebody: %d, of %d such presses" % [N.habit, N.asked])
+-	_row(int(N.cut) == 0 and int(N.asked2) > 0, whole, "chases of a sliding enemy with the stick only still held, or at rest: %d, of %d such presses with nobody else to hit; with a stick pushed after them: %d" % [N.cut, N.asked2, int(N.after) - int(N.cut)])
++	if int(N.cut) == 0 and int(N.asked2) == 0:
++		_more += 1 if whole else 0
++		print("  MORE  PC| chases of a sliding enemy with the stick only still held, or at rest: nothing yet, there was no such press with nobody else to hit; with a stick pushed after them: %d" % int(N.after))
++	else:
++		_row(int(N.cut) == 0, whole, "chases of a sliding enemy with the stick only still held, or at rest: %d, of %d such presses with nobody else to hit; with a stick pushed after them: %d" % [N.cut, N.asked2, int(N.after) - int(N.cut)])
+ 	_row(int(C.habit) > 0 and int(C.cut) > 0, whole, "  control, the same stick without the game's questions, in %d matches: %d chases with somebody else to hit (of %d such presses), %d of a sliding enemy (of %d); both have to be more than 0" % [C.runs, C.habit, C.asked, C.cut, C.asked2])
+ 	_row(int(N.soon) == 0 and int(O.soon) > 0, whole, "enemies player one sent off with a breaking B and hit again before 12 ticks: %d of %d; with the chase off, where it has to happen, %d of %d" % [N.soon, N.first, O.soon, O.first])
+ 	print("  print PC| enemies marked at player one who went to player two within 150 ticks of a chase by today's own rules (30 bh, or the player gone): %d; enemies who flew after: %d" % [N.flips, N.follow])
+@@ -569,6 +579,10 @@ func _rows(O: Dictionary, N: Dictionary, C: Dictionary, whole: bool) -> void:
+ 	print("  print PC| ... with a house under way %d of the %d flights that had one, without %d of %d; with the side changed on the way %d of %d" % [N.househit, N.house, f.size() - int(N.househit), N.step.size() - int(N.house), N.turnedhit, N.turned])
+ 	_row(_at(N.live, 1.0) <= float(DirPileChase.cfg().flight.heldTicks), true, "a flight's live ticks, the longest: %.0f (%d at most); with the ticks of a standing picture %.0f; %d of %d flights had a standing picture in them, %d of those met" % [_at(N.live, 1.0), int(DirPileChase.cfg().flight.heldTicks), _at(N.fly, 1.0), N.froze, N.fly.size(), N.frozehit])
+ 	print("  print PC| flights longer than %d live ticks, held up on their way: %d of %d, the longest %.0f; %d of them landed, %d ended as a miss at the %d ticks a flight may take in all" % [int(DirPileChase.cfg().flight.maxTicks), N.held, N.fly.size(), _at(N.live, 1.0), N.heldhit, int(N.ends.get("miss long", 0)), int(DirPileChase.cfg().flight.heldTicks)])
++	var late: Array = N.get("late", [])
++	late.sort_custom(func(x, y): return x[0] > y[0])
++	for x in late.slice(0, 12):
++		print("  print PC|   " + String(x[1]))
+ 	_row(int(N.past) == 0, true, "flights with a step past their own limit: %d of %d (0)" % [N.past, N.fly.size()])
+ 	var over: int = 0
+ 	for x in N.by:

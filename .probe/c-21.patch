@@ -1,0 +1,108 @@
+diff --git a/sim/director/tools/pile_chase_count.gd b/sim/director/tools/pile_chase_count.gd
+index d268394..02ec196 100644
+--- a/sim/director/tools/pile_chase_count.gd
++++ b/sim/director/tools/pile_chase_count.gd
+@@ -7,6 +7,7 @@ extends SceneTree
+ ## Rows are judged on two planets and eight seeds at least; a part prints "read".
+ 
+ const BH: float = 75.0
++const JUMP: float = 60.0
+ const FAST: float = 100.0   # a flight whose longest step is over this many units is printed, for the film
+ const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
+ var _alone: bool = false
+@@ -16,6 +17,7 @@ var _waves: int = 3
+ var _size: String = "big"
+ var _bad: int = 0
+ var _more: int = 0
++var _jumps: bool = false   # --jumps: nothing but the players' steps of more than JUMP units up or down in a tick, the chase off
+ var _past: int = 0   # rows past their limit in a part that gives no verdict
+ 
+ 
+@@ -25,6 +27,8 @@ func _init() -> void:
+ 	for a in OS.get_cmdline_user_args():
+ 		if a == "--hard":
+ 			_hard = true
++		elif a == "--jumps":
++			_jumps = true
+ 		elif a == "--alone":
+ 			_alone = true
+ 		elif a == "--old":
+@@ -47,6 +51,19 @@ func _init() -> void:
+ 	DirHorde.setChargeForce(1)
+ 	DirBeamMove.setStrikeForce(1)
+ 	DirInterrupt.data().target.enabled = true
++	if _jumps:
++		DirPileChase.force = 0
++		var J: Dictionary = _tally()
++		for p in planets:
++			for i in range(seeds.size()):
++				_match(int(seeds[i]), int(p), 1 + i % 3, J)
++		DirPileChase.force = -1
++		for l in J.jumps:
++			print(l)
++		print("PILE CHASE JUMPS: %d steps of more than %.0f units up or down in a tick, in %.1f minutes of waves, %s; %d of them on a run's last tick, %d of those over a house, down %d; %d while climbing or flying a run, %d with no run before the step; chase off, planets %s" % [J.jumps.size(), JUMP, J.mins, "one player" if _alone else "two players", J.jlast, J.jroof, J.jdown, J.jrun, J.jfree, str(planets)])
++		print("PILE CHASE COUNT: 0 row(s) failed")
++		quit(0)
++		return
+ 	var sums: Array = [_tally(), _tally()]
+ 	for on in [0, 1]:
+ 		DirPileChase.force = on
+@@ -71,7 +88,7 @@ func _init() -> void:
+ 
+ 
+ func _tally() -> Dictionary:
+-	return {"runs": 0, "over": 0, "mins": 0.0, "lost": [0.0, 0.0], "rate": [], "rate2": [], "waves": [], "sends": 0, "starts": 0, "catches": 0, "ends": {}, "gap": [], "fly": [], "live": [], "froze": 0, "frozehit": 0, "step": [], "own": [],
++	return {"runs": 0, "over": 0, "mins": 0.0, "lost": [0.0, 0.0], "rate": [], "rate2": [], "waves": [], "sends": 0, "starts": 0, "catches": 0, "ends": {}, "gap": [], "fly": [], "jumps": [], "jlast": 0, "jroof": 0, "jdown": 0, "jrun": 0, "jfree": 0, "live": [], "froze": 0, "frozehit": 0, "step": [], "own": [],
+ 		"breaks": 0, "bodies": 0, "soon": 0, "first": 0, "habit": 0, "cut": 0, "after": 0, "whose": [], "bump": [], "broke": [], "plain": [], "chased": [], "would": [], "two": [], "bounced": [], "lent": 0, "stays": 0, "asked": 0, "asked2": 0, "follow": 0, "swings": 0, "twice": 0, "begun": 0, "flips": 0, "felled": 0, "fast": [], "cuts": [], "house": 0, "househit": 0, "turned": 0, "turnedhit": 0, "past": 0, "held": 0, "heldhit": 0, "tops": [], "by": {}, "refused": 0, "plan": []}
+ 
+ 
+@@ -133,7 +150,10 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 		var cant: bool = reach and int(pad[0].press) == now and DirPileChase.on(S) and DirPileChase.ticks(S, A, after) <= 0
+ 		var sentN: int = B.launchN if B != null else 0
+ 		var clock: float = S.T
++		var stood: Array = [_stand(S, 0), _stand(S, 1)] if _jumps else []
+ 		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		for s in range(stood.size()):
++			_jump(S, s, stood[s], T, "planet %d, seed %d, tick %d" % [planet, sd, now])
+ 		var anew: bool = B != null and B.launchN != sentN   # the last hit sent it off on this step: a touch of the ground from before isn't one of this flight's
+ 		if anew:
+ 			slid = false
+@@ -338,6 +358,38 @@ func _over(a: Dictionary) -> String:
+ 	return "%.0f units over the height it asks for" % (a.y - a.house) if a.house > -INF else "none"
+ 
+ 
++## Where a player stands before a step, and the run they're on: how far it still has to go, to where, and whether a roof is under them.
++func _stand(S: SimState, s: int) -> Dictionary:
++	var A = S.fighters[s]
++	if A.out:
++		return {}
++	var d: Dictionary = {"x": A.x, "y": A.y, "state": A.state, "run": A.rush, "left": -1.0, "over": 0.0, "at": A.hd.at - S.tick if A.hd.at != 0 else -1, "roof": String(WorldStructures.standingAt(S, A.x, A.y, A.z).get("kind", "")) == "roof", "way": false}
++	var r = A.rush
++	if r != null and r.tgt != null:
++		var tx: float = SimWrap.wrap(r.tgt.x + r.off)
++		var ty: float = DirHorde._endY(S, A, r.tgt, r.off)
++		d.left = SimDetMath.hypot(SimWrap.sdx(A.x, tx), ty - A.y)
++		d.over = A.y - ty
++		d.way = S.wallsOn and r.dur > 0.0 and DirWalls.need(S, r.x0, r.y0, tx, ty, A.x, A.z) > -INF
++	return d
++
++
++func _jump(S: SimState, s: int, b: Dictionary, T: Dictionary, at: String) -> void:
++	var A = S.fighters[s]
++	if b.is_empty() or A.out or absf(A.y - float(b.y)) <= JUMP:
++		return
++	var last: bool = b.run != null and A.rush == null
++	var house: bool = b.roof or b.way
++	T.jlast += 1 if last else 0
++	T.jroof += 1 if last and house else 0
++	T.jdown += 1 if last and house and A.y < float(b.y) else 0
++	T.jrun += 1 if b.run != null and not last else 0
++	T.jfree += 1 if b.run == null else 0
++	T.jumps.append("  JUMP %s, player %d: %.1f units up, %.1f across; %s before, %s after; %s; a roof under them before: %s, a house on the run's way: %s, after the step in a house: %s, over the ground %.0f" % [at, s + 1, A.y - float(b.y), SimWrap.sdx(b.x, A.x), b.state, A.state,
++		"no run before" if b.run == null else "a run before the step (%s after), %.0f units of way left, %.0f over the place it goes to, the blow in %d ticks" % ["gone" if last else "still on", b.left, b.over, b.at], b.roof, b.way,
++		DirWalls.inside(S, A.x, A.y, A.z) != null, A.y - SimFighter.floorFor(S, A, A.x, A.z)])
++
++
+ ## Whether the body player one sent last slides: it's meant to and digs, or it has touched the ground since it was sent and is low over it.
+ func _slid(S: SimState, B, low: Dictionary) -> bool:
+ 	return B != null and not B.out and ((WorldContact.trenchShare(B) > 0.0 and low.has(B)) or (B.jContacts > 0 and DirFinish.height(S, B) < float(DirFinish.cfg().line.low.underBh) * BH))

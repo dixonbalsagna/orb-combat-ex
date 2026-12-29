@@ -1,0 +1,138 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 79c632a..ba9ea46 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -672,6 +672,8 @@ const LR_IN: float = 7.0              # ... opening and shutting as a spring tha
+ const LR_BACK: float = 2.5
+ const LRT_PAST: int = 10              # launch-room-top: ... with it the picture stays out for a body until this many ticks past the top of its flight, and after launch-room's first ticks ...
+ const LRT_FLOOR: float = 0.0615       # ... pile-wider's size floor for one player then, instead of READ_FAST (44.3 px at 720p against 43.2): it stays out longer, so it may not go quite as far
++const LRT_JUMP: float = 0.03         # ... a tick that would change the picture's pace up or down by more than this share of the width is a jump: it is taken out of the picture ...
++const LRT_CALM: float = 6.0          # ... and given back as a spring that never swings past, 1 / s (nine tenths of it in two thirds of a second)
+ const LRT_LEAD: int = 24              # ... it goes on opening for where the body will be this many ticks on, so it opens no faster than launch-room does (the spring is about 17 behind)
+ const SLD_STEPS: int = 24              # slide-hold: a finished body's way is walked ahead by the game's own step, this many of its ticks in each of ours ...
+ const SLD_FAR: int = 300               # ... and no more than this in all
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index fd97065..5520a7c 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -840,6 +840,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	sld_told.clear()
+ 	_lr_goal = 0.0
+ 	_lrt.clear()
++	_ljt = {}
+ 	_lrt_on = Vector2.ZERO
+ 	_fr_t = -100.0
+ 	_tw_t = -1.0
+@@ -5695,6 +5696,8 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		room = down * maxf(minf(CamParams.FR_Y, _wb_edge1(exp(zo))) - at_y, 0.0) * Hn
+ 	_mx = _poc_pos.x
+ 	_my = _poc_pos.y + room
++	if launch_room_top and not two:
++		_ljt_tick(S, exp(zo), room, fr_b != null)
+ 	if slide_hold:   # (drawn only, as the room above: the follower doesn't know)
+ 		_sld_tick(S, keep, zo)
+ 	_my = clampf(_my, CamParams.CAM_Y_MIN, SimConst.CEILING - CamParams.CAM_Y_TOP)
+@@ -6002,6 +6005,39 @@ func _lr_tick(S: SimState, seat: int, zo: float) -> void:
+ 		_lr_v = maxf(_lr_v, 0.0)
+ 
+ 
++## launch-room-top: no jump up or down. The room that lets the player down holds them at one height of the picture, so whatever moves them in one tick, or takes the
++## room away in one, moves the whole picture. What a tick would add to the pace beyond LRT_JUMP is kept out (_ljt.off) and given back over LRT_CALM. The player's head
++## and feet come first: never out of the picture for it.
++func _ljt_tick(S: SimState, z: float, room: float, has: bool) -> void:
++	var me = null
++	for s in range(mini(SimHorde.seats, _F.size())):
++		if me == null and _F[s] != null and not _F[s].out:
++			me = _F[s]
++	var raw: float = _my
++	var py: float = float(me.y) if me != null else 0.0
++	if _ljt.is_empty() or int(_ljt.tick) != S.tick - 1 or absf(raw - float(_ljt.raw)) * z > 0.5 * vw:   # (the first tick, back from another picture, or a cut)
++		_ljt = {"tick": S.tick, "raw": raw, "step": 0.0, "off": 0.0, "v": 0.0, "py": py, "room": room, "poc": _poc_pos.y, "has": has, "new": true}
++		return
++	var step: float = raw - float(_ljt.raw)
++	var more: float = step - float(_ljt.step)
++	if absf(more) * z / vw > CamParams.LRT_JUMP and not bool(_ljt.new):
++		if lrt_tell:
++			lrt_jumps.append([S.tick, more * z / vw, py - float(_ljt.py), room - float(_ljt.room), _poc_pos.y - float(_ljt.poc), bool(_ljt.has), has, me.state if me != null else "nobody", me != null and me.rush != null])
++		if lrt_ease:
++			var takes: float = signf(more) * CamParams.LRT_JUMP * vw / z   # (a pace that stays is reached in a few ticks)
++			_ljt.off = float(_ljt.off) - (more - takes)
++			step = float(_ljt.step) + takes
++	_ljt.v = float(_ljt.v) + (-CamParams.LRT_CALM * CamParams.LRT_CALM * float(_ljt.off) - 2.0 * CamParams.LRT_CALM * float(_ljt.v)) * DT
++	_ljt.off = float(_ljt.off) + float(_ljt.v) * DT
++	_my = raw + float(_ljt.off)
++	if me != null and _ljt.off != 0.0:
++		var chest: float = _gy(me, SimWrap.sdx(_mx, me.x))
++		var H: float = vh / z
++		_my = clampf(_my, minf(raw, chest + (_wb_edge0(z) - CamParams.PLANE_Y) * H), maxf(raw, chest + (_wb_edge1(z) - CamParams.PLANE_Y) * H))
++		_ljt.off = _my - raw
++	_ljt.merge({"tick": S.tick, "raw": raw, "step": step, "py": py, "room": room, "poc": _poc_pos.y, "has": has, "new": false}, true)
++
++
+ ## launch-room-top: how many ticks more the picture stays out for body k: until LRT_PAST after the top its speed gave it as it left. None once it is down or caught,
+ ## and none for any of them once the player is hit (launch-room's own ticks go on).
+ func _lrt_left(S: SimState, k: int, f, hit: bool) -> int:
+@@ -6848,6 +6884,10 @@ var _lr_v: float = 0.0
+ var _lr_goal: float = 0.0
+ var launch_room_top: bool = CamPlaces.piece("launchRoomTop")   # launch-room-top (CamParams.LRT_*; data/camera/swing.json pieces, off), with launch_room only: out until past the top, not for launch_room_ticks
+ var _lrt: Dictionary = {}       # ... body: [the tick it left, the tick it's let go]
++var lrt_ease: bool = true       # ... jumps up and down are taken out (a check asks for false: as it was until then)
++var lrt_tell: bool = false      # ... (a check) and written down: [tick, widths, the player's own step, the room's, the follower's, a player for the room before and now, state, in a lunge]
++var lrt_jumps: Array = []
++var _ljt: Dictionary = {}
+ var _lrt_one: bool = false      # ... the picture is one player's, with launch-room in it
+ var _lrt_on := Vector2.ZERO     # ... whether one is kept, eased (value, pace)
+ var _lrt_hurt: float = -99.0    # ... the player's last hurt, a tick ago
+diff --git a/render/camera/tests/launch_room_top_check.gd b/render/camera/tests/launch_room_top_check.gd
+index 383c007..21de964 100644
+--- a/render/camera/tests/launch_room_top_check.gd
++++ b/render/camera/tests/launch_room_top_check.gd
+@@ -21,6 +21,7 @@ const HALF := 30        # ticks: half a second
+ const ARMS: Array = [["to the top", true, true], ["32 ticks", true, false], ["neither", false, false]]
+ const WHOLE := 78.0        # B's and level 2's sends, straight up and up and away together: whole to 10 ticks past the top, of a hundred (the EP, 29 December)
+ const UNDER := 10.0        # a standing body under 48 px: at most this many points of a hundred ticks more than today
++const VERT := 0.05         # ... its pace up or down changes by no more than this share of the width in a tick (--jump: as before, must fail on big 7)
+ const TRIPS := 1.05        # the picture goes out at most this many times as often
+ const KINDS: Array = ["X or Y", "B", "level 2", "level 3"]
+ const RISES: Array = [[5.0, 8.6, 12.0], [3.2, 5.4, 7.5]]   # body heights they rise at least: straight up, up and away (between Combat's figures: docs/combat/pending/launch-reach)
+@@ -86,7 +87,7 @@ func _init() -> void:
+ 	DirInterrupt.data().target.enabled = true
+ 	DirFinish.force = 1
+ 	for a in ARMS:
+-		arms.append({"way": 0.0, "ticks": 0, "still": 0, "cut": 0, "near": 0, "low": 0, "jolt": 0.0, "zoom": 0.0, "seen": [], "left": {}, "least": 1.0e9, "swept": 0, "least_swept": 1.0e9, "tall": 0.0, "small": 0, "tiny": 0, "out": [0.0, false, 0]})
++		arms.append({"vert": 0.0, "way": 0.0, "ticks": 0, "still": 0, "cut": 0, "near": 0, "low": 0, "jolt": 0.0, "zoom": 0.0, "seen": [], "left": {}, "least": 1.0e9, "swept": 0, "least_swept": 1.0e9, "tall": 0.0, "small": 0, "tiny": 0, "out": [0.0, false, 0]})
+ 	for sd in [1017191, 2210477, 4400003, 5550123, 6600007, 8800011]:
+ 		_fight(sd)
+ 	var few: Array = [0.0, 0.0, 0.0]
+@@ -112,6 +113,7 @@ func _init() -> void:
+ 	for x in arms:
+ 		trips.append(x.out[2] * 3600.0 / maxf(x.ticks, 1.0))
+ 		pace.append(x.way * 60.0 / maxf(x.ticks, 1.0))
++	ok(a.vert <= VERT, "its pace up or down changes by %.4f widths a tick at most (at most %.2f; at 32 ticks %.4f)" % [a.vert, VERT, arms[1].vert])
+ 	ok(trips[0] <= trips[1] * TRIPS, "the picture goes out %.1f times a minute (at most 5 in 100 more than at 32 ticks: %.1f; with neither %.1f)" % trips)
+ 	ok(pace[0] <= pace[1] * 1.005, "it moves %.4f widths a second (no more than at 32 ticks: %.4f; with neither %.4f)" % pace)
+ 	ok(a.zoom <= maxf(arms[1].zoom, arms[2].zoom) + 1.0e-6, "its size changes by %.4f a tick at most (at 32 ticks %.4f, with neither %.4f)" % [a.zoom, arms[1].zoom, arms[2].zoom])
+@@ -207,6 +209,8 @@ func _fight(sd: int) -> void:
+ 	for a in ARMS:
+ 		var r: SplitRig = _rig(S, true)   # (calm-brawl on, as Orb's state has it)
+ 		r.launch_room = a[1]
++		r.lrt_tell = true
++		r.lrt_ease = not OS.get_cmdline_user_args().has("--jump")
+ 		r.launch_room_top = a[2] and not OS.get_cmdline_user_args().has("--old")
+ 		rs.append(r)
+ 		last.append(null)
+@@ -309,11 +313,14 @@ func _fight(sd: int) -> void:
+ 				if i == 0 and (v - pan[i]).length() > 0.05:
+ 					print("JOLT seed %d tick %d: %.4f widths; sideways %.4f, up and down %.4f; size by %.4f" % [sd_now, S.tick, (v - pan[i]).length(), v.x - pan[i].x, v.y - pan[i].y, log(now.z / last[i].z)])
+ 				a.jolt = maxf(a.jolt, (v - pan[i]).length())
++				a.vert = maxf(a.vert, absf(v.y - pan[i].y))
+ 				a.zoom = maxf(a.zoom, absf(log(now.z / last[i].z)))
+ 				pan[i] = v
+ 				a.way += v.length()
+ 				a.still += int(v.length() < 1.0e-5 and absf(now.z / last[i].z - 1.0) < 1.0e-6)
+ 			last[i] = now
++	for q in rs[0].lrt_jumps:
++		print("JUMP seed %d tick %d: %+.4f widths up or down in a tick; the player's own step %+.1f units, the room's %+.1f, the follower's %+.1f; a player for the room before %s, now %s; %s%s" % [sd, q[0], q[1], q[2], q[3], q[4], str(q[5]), str(q[6]), q[7], ", in a lunge" if q[8] else ""])
+ 	SimCore.dispose(S)
+ 
+ 

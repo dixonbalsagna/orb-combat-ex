@@ -1,0 +1,98 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 04870c8..79c632a 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -671,6 +671,7 @@ const LR_LOWER: float = 0.1           # ... he is let down to FR_Y, and no lower
+ const LR_IN: float = 7.0              # ... opening and shutting as a spring that never swings past, 1 / s
+ const LR_BACK: float = 2.5
+ const LRT_PAST: int = 10              # launch-room-top: ... with it the picture stays out for a body until this many ticks past the top of its flight, and after launch-room's first ticks ...
++const LRT_FLOOR: float = 0.0615       # ... pile-wider's size floor for one player then, instead of READ_FAST (44.3 px at 720p against 43.2): it stays out longer, so it may not go quite as far
+ const LRT_LEAD: int = 24              # ... it goes on opening for where the body will be this many ticks on, so it opens no faster than launch-room does (the spring is about 17 behind)
+ const SLD_STEPS: int = 24              # slide-hold: a finished body's way is walked ahead by the game's own step, this many of its ticks in each of ours ...
+ const SLD_FAR: int = 300               # ... and no more than this in all
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index f5aec72..fd97065 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -5663,6 +5663,7 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 			poc_snap_t = time
+ 			_poc_vel.y = maxf(_poc_vel.y, 0.0) if hy > 0.0 else minf(_poc_vel.y, 0.0)
+ 	var fr_b = null
++	_lrt_one = false
+ 	if finish_room and whole_body and not two and not reduced_motion:
+ 		for kb in keep:
+ 			if fr_b == null and bool(kb[1]) and not kb[0] is Dictionary:
+@@ -5670,7 +5671,12 @@ func _poc_stage(S: SimState, mt: Vector3) -> void:
+ 		_fr_tick(S, S.fighters.find(fr_b) if fr_b != null else -1)
+ 		if launch_room:
+ 			_lr_tick(S, S.fighters.find(fr_b) if fr_b != null else -1, zo)
+-			zo -= _lr + (log(1.0 + CamParams.FR_WIDE) * _fr if launch_room_wide else 0.0)
++			var fr_w: float = log(1.0 + CamParams.FR_WIDE) * _fr if launch_room_wide else 0.0
++			if launch_room_top:   # (never under launch-room's own size for it, also when calm-sweep takes the picture out while it's still on its way back)
++				_lrt_one = true
++				zo -= minf(_lr, maxf(zo - fr_w - log(CamParams.LR_SMALLEST * vh / CamParams.BODY_H), 0.0)) + fr_w
++			else:
++				zo -= _lr + fr_w
+ 		else:
+ 			zo -= log(1.0 + CamParams.FR_WIDE) * _fr
+ 		Hn = vh / exp(zo)
+@@ -5705,7 +5711,7 @@ func _sld_tick(S: SimState, keep: Array, zo: float) -> void:
+ 	var z: float = exp(zo)
+ 	if sld_drawn and _pw_w > 0.0:   # (the size _pw_widen will draw it at: further out by the share, but not past the size floor)
+ 		var out: float = z * exp(-_pw_w)
+-		z = clampf(CamParams.READ_FAST * vh_s / CamParams.BODY_H, out, z)
++		z = clampf(_pw_floor() * vh_s / CamParams.BODY_H, out, z)
+ 	var bh: float = CamParams.BODY_H
+ 	var W0: float = vw / z   # (the picture without the opening)
+ 	var H0: float = vh / z
+@@ -6842,6 +6848,7 @@ var _lr_v: float = 0.0
+ var _lr_goal: float = 0.0
+ var launch_room_top: bool = CamPlaces.piece("launchRoomTop")   # launch-room-top (CamParams.LRT_*; data/camera/swing.json pieces, off), with launch_room only: out until past the top, not for launch_room_ticks
+ var _lrt: Dictionary = {}       # ... body: [the tick it left, the tick it's let go]
++var _lrt_one: bool = false      # ... the picture is one player's, with launch-room in it
+ var _lrt_on := Vector2.ZERO     # ... whether one is kept, eased (value, pace)
+ var _lrt_hurt: float = -99.0    # ... the player's last hurt, a tick ago
+ var _fr: float = 0.0            # ... how far it is open, and when it last opened
+@@ -8448,7 +8455,7 @@ func _pw_widen(f: SplitFrame) -> void:
+ 	_pw_cam = []
+ 	if _pw_w <= 0.0:
+ 		return
+-	var least: float = CamParams.READ_FAST * vh_s / CamParams.BODY_H
++	var least: float = _pw_floor() * vh_s / CamParams.BODY_H
+ 	var k: float = _smootherstep(sep)
+ 	for i in range(2):
+ 		var z: float = f.cam_z[i]
+@@ -8471,6 +8478,11 @@ func _pw_widen(f: SplitFrame) -> void:
+ 			f.cam_y[i] = lerpf(o.y, to.y, k)
+ 
+ 
++## The size floor, a share of the height.
++func _pw_floor() -> float:
++	return CamParams.LRT_FLOOR if _lrt_one else CamParams.READ_FAST
++
++
+ ## The size of the player the floor counts, of those below: the smaller of the two in the one view (one who is out isn't counted), a half's own in a split.
+ func _pw_least(f: SplitFrame, i: int, k: float, z: float) -> float:
+ 	var a: float = _pw_small(f, i, 0, z)
+diff --git a/render/camera/tests/launch_room_top_check.gd b/render/camera/tests/launch_room_top_check.gd
+index 5c0787f..383c007 100644
+--- a/render/camera/tests/launch_room_top_check.gd
++++ b/render/camera/tests/launch_room_top_check.gd
+@@ -115,7 +115,7 @@ func _init() -> void:
+ 	ok(trips[0] <= trips[1] * TRIPS, "the picture goes out %.1f times a minute (at most 5 in 100 more than at 32 ticks: %.1f; with neither %.1f)" % trips)
+ 	ok(pace[0] <= pace[1] * 1.005, "it moves %.4f widths a second (no more than at 32 ticks: %.4f; with neither %.4f)" % pace)
+ 	ok(a.zoom <= maxf(arms[1].zoom, arms[2].zoom) + 1.0e-6, "its size changes by %.4f a tick at most (at 32 ticks %.4f, with neither %.4f)" % [a.zoom, arms[1].zoom, arms[2].zoom])
+-	ok(a.least >= arms[1].least - 0.1, "a standing body is never drawn smaller than today's least (%.1f px of 720; at 32 ticks %.1f), but for calm-sweep" % [a.least, arms[1].least])
++	ok(a.least >= arms[1].least, "a standing body is never drawn smaller than today's least (%.1f px of 720; at 32 ticks %.1f), but for calm-sweep" % [a.least, arms[1].least])
+ 	var under: Array = [100.0 * a.tiny / n, 100.0 * arms[1].tiny / maxf(arms[1].ticks, 1.0)]
+ 	ok(under[0] <= under[1] + UNDER, "a standing body is under 48 px on %.1f of a hundred ticks (at most %.0f points over today's %.1f)" % [under[0], UNDER, under[1]])
+ 	_same(2, "two players")
+@@ -306,6 +306,8 @@ func _fight(sd: int) -> void:
+ 			var now := Vector3(fr.cam_x[0], fr.cam_y[0], fr.cam_z[0])
+ 			if last[i] != null and not fr.cut:
+ 				var v := Vector2(SimWrap.sdx(last[i].x, now.x), now.y - last[i].y) * now.z / VW
++				if i == 0 and (v - pan[i]).length() > 0.05:
++					print("JOLT seed %d tick %d: %.4f widths; sideways %.4f, up and down %.4f; size by %.4f" % [sd_now, S.tick, (v - pan[i]).length(), v.x - pan[i].x, v.y - pan[i].y, log(now.z / last[i].z)])
+ 				a.jolt = maxf(a.jolt, (v - pan[i]).length())
+ 				a.zoom = maxf(a.zoom, absf(log(now.z / last[i].z)))
+ 				pan[i] = v
