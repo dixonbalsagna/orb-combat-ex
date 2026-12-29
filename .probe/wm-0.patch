@@ -1,0 +1,145 @@
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index 1e74b64..eb6ced4 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -89,6 +89,12 @@ func _findStage() -> void:
+ 				"tower": not _pick(S, line.filter(func(w): return WorldBrunt.strengthClass(S.buildings[int(w[0])]) >= 1 and float(w[3]) - WorldTerrain.groundY(S, float(w[1]), 0.0) > 400.0), [[-100.0, 150.0], [-60.0, 150.0]]).is_empty(),
+ 				"house": not _pick(S, line.filter(func(w): return WorldBrunt.isHouse(S.buildings[int(w[0])])), [[-100.0, 60.0], [-60.0, 60.0]]).is_empty()}
+ 			var n: int = has.values().count(true)
++			var asides: Array = []
++			for b in S.buildings:
++				if b.alive and SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
++					var h: float = WorldStructures.curH(b)
++					asides.append("%d (%.1f bh high) %.2f" % [b.idx, h / DirBands.BH, _aside(b) / DirBands.BH])
++			print("  stage: solid for the walls (%.2f bh), and how far each one's side stands from the line, bh (a sent body meets it up to %.2f): %s" % [SimDepth.rz / DirBands.BH, float(WorldLanes.body()[2]) / DirBands.BH, str(asides.slice(0, 24))])
+ 			print("  stage: planet %d, touch-down %d, %d columns, generation %d: %d buildings standing, %d on the line; %s" % [planet, touch, S.planetNC, S.planetGen, S.buildings.size(), line.size(), str(has)])
+ 			SimCore.dispose(S)
+ 			if n > best:
+@@ -151,8 +157,8 @@ func _across(S: SimState, minH: float, maxH: float, maxW: float) -> Array:
+ 	var out: Array = []
+ 	for bi in range(S.buildings.size()):
+ 		var b = S.buildings[bi]
+-		if not b.alive or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+-			continue
++		if not b.alive or _aside(b) > float(WorldLanes.body()[2]) or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
++			continue   # (a building only the walls' wider body touches is none of the rows': a sent body passes beside it, _aside)
+ 		var lo: float = b.x + SimBox.lo
+ 		var hi: float = b.x + SimBox.hi
+ 		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
+@@ -164,6 +170,24 @@ func _across(S: SimState, minH: float, maxH: float, maxW: float) -> Array:
+ 	return out
+ 
+ 
++## How far building b's side stands from the fight's line in depth, units: 0 across it, INF past the walls' reach. The walls keep a body's centre SimDepth.rz off a face; a sent body is met with its own half depth (WorldLanes.body), so between the two a building is solid for the one and not there for the other.
++func _aside(b) -> float:
++	var rx: float = float(WorldLanes.body()[0])
++	if not SimBox.span(b, 0.0, rx, SimDepth.rz):
++		return INF
++	var lo: float = 0.0
++	var hi: float = SimDepth.rz
++	if SimBox.span(b, 0.0, rx, 0.0):
++		return 0.0
++	for _k in range(12):
++		var m: float = 0.5 * (lo + hi)
++		if SimBox.span(b, 0.0, rx, m):
++			hi = m
++		else:
++			lo = m
++	return hi
++
++
+ ## The first of list whose staging spots (each [x from its near face, height over the ground]) are clear of every building; [] for none.
+ func _pick(S: SimState, list: Array, spots: Array) -> Array:
+ 	for w in list:
+@@ -589,6 +613,7 @@ func _w8run(walls: bool) -> Dictionary:
+ 	var S: SimState = _duel(5, walls)
+ 	var r := {"found": false, "shoved": false, "inside": 0, "reach": INF, "slammed": false, "why": "none"}
+ 	var list: Array = _across(S, 120.0, 900.0, 900.0)
++	list = [_pick(S, list, [[-90.0, 0.0], [-210.0, 0.0]])].filter(func(q): return not q.is_empty())   # its two spots clear of every other building
+ 	if list.is_empty():
+ 		SimCore.dispose(S)
+ 		return r
+@@ -717,6 +742,10 @@ func _w10() -> void:
+ 	print("-- W10: a send stops a skin short of the first face: straight, bowed, and a spike onto a roof")
+ 	var S: SimState = _duel(5, true, false, 0)
+ 	var list: Array = _across(S, 150.0, 900.0, 900.0)
++	list = list.filter(func(q):   # met at a third of its roof's height (a building on a bank stands over a line that low), with open air before it
++		var g: float = WorldTerrain.groundY(S, float(q[1]), 0.0)
++		var y: float = g + (float(q[3]) - g) / 3.0
++		return DirWalls.inside(S, float(q[1]) - 200.0, y, 0.0) == null and DirWalls.inside(S, float(q[1]) - 100.0, y, 0.0) == null and _in(S, S.buildings[int(q[0])], SimWrap.wrap(float(q[1]) + SimWrap.sdx(float(q[1]), float(q[2])) * 0.5), y))
+ 	if list.is_empty():
+ 		ok(false, "W10: no building across the line")
+ 		SimCore.dispose(S)
+@@ -1318,7 +1347,7 @@ func _w17() -> void:
+ 	var x0: float = at[2]
+ 	var y0: float = at[3]
+ 	var P = S.fighters[0]
+-	print("W17 where: planet %d, %.1f bh over the ground, the wall on side %.0f, the nearest house's roof %.1f bh down" % [int(at[4]), (y0 - WorldTerrain.groundY(S, x0, 0.0)) / DirBands.BH, side, (y0 - DirHorde._roofTop(S, P)) / DirBands.BH])
++	print("W17 where: planet %d, touch-down %d, %.1f bh over the ground, the wall on side %.0f, the nearest house's roof %.1f bh down" % [int(at[4]), int(at[5]), (y0 - WorldTerrain.groundY(S, x0, 0.0)) / DirBands.BH, side, (y0 - DirHorde._roofTop(S, P)) / DirBands.BH])
+ 	_w17places(S, P, side)
+ 	var play: Dictionary = SimHorde.data().play
+ 	var wasOn: bool = play.get("standClear", false) == true
+@@ -1334,7 +1363,7 @@ func _w17() -> void:
+ 	var snap = NetSnapshot.take(S)
+ 	_w17coast(S, side, x0, y0)
+ 	NetSnapshot.restore(S, snap)
+-	_w17over(int(at[4]), x0, y0)
++	_w17over(int(at[4]), x0, y0, int(at[5]))
+ 	_w17bank()
+ 	_w17found()
+ 	_w17floor()
+@@ -1597,8 +1626,8 @@ func _w17coast(S: SimState, side: float, x0: float, y0: float) -> void:
+ ## A blow at a body behind a tall house, its own place open: the run goes up the face, a body height a tick at most (DirWalls._over), so for a while it gets no nearer. It still goes over, down
+ ## the other side, and arrives. Three times from one saved moment: as it is; with the climb as it was (DirHorde.climbedTo), and with the way down as it was (DirHorde.ownHeight): neither of those lands.
+ ## The house has to stand until the blow lands, or nothing is shown: one that comes down is named, with what brought it down, and the next house is taken.
+-func _w17over(planet: int, x0: float, y0: float) -> void:
+-	var S: SimState = _pack(planet)   # a match of its own: a body still flying from an earlier part's blow took the house with it in Orb's state
++func _w17over(planet: int, x0: float, y0: float, touch: int = 0) -> void:
++	var S: SimState = _pack(planet, touch)   # a match of its own: a body still flying from an earlier part's blow took the house with it in Orb's state
+ 	_w17body(S, x0, y0)
+ 	print("W17 over a tall house: %d ticks until nobody was in the air" % _w17still(S, x0, y0))
+ 	_w17overIn(S, x0, y0)
+@@ -2099,9 +2128,11 @@ func _awayFrom(S: SimState, P, p: Array) -> float:
+ ## for none.
+ func _wallSpot() -> Array:
+ 	var R: float = DirHorde._crowdR()
+-	for planet in [7, 4, 5, 9]:
++	for place in range(24):   # each planet's own touch-down first, then the next five
++		var planet: int = [7, 4, 5, 9][place % 4]
++		var touch: int = place / 4
+ 		var S := SimCore.createSim()
+-		SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": planet, "planetGen": 3, "walls": true})
++		SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "planet": planet, "touch": touch, "planetGen": 3, "walls": true})
+ 		var P = S.fighters[0]
+ 		for w in _across(S, 10.0 * DirBands.BH, INF, INF):
+ 			if SimWrap.sdx(float(w[1]), float(w[2])) < R + 2.0:
+@@ -2118,7 +2149,7 @@ func _wallSpot() -> Array:
+ 						continue
+ 					DirHorde._ts(P, DirHorde.T_RNEAR, (int(c[0]) + 1) * int(side))   # as DirHorde._roofRead marks it
+ 					if DirHorde._foldSide(S, P, SimHorde.seats) == side and not is_nan(DirHorde._leanRoof(S, P)):
+-						return [S, side, x, y, planet]
++						return [S, side, x, y, planet, touch]
+ 		SimCore.dispose(S)
+ 	return []
+ 
+@@ -2205,7 +2236,7 @@ func _w18() -> void:
+ 		var got2: Dictionary = {}
+ 		for on in [false, true]:
+ 			play["clearCircle"] = on
+-			var M: SimState = _pack(int(at[4]))
++			var M: SimState = _pack(int(at[4]), int(at[5]))
+ 			got2[on] = _w18still(M, float(at[2]), float(at[3]))
+ 			SimCore.dispose(M)
+ 		_w18said("against a tall house in a town", got2, false)   # (the mend of W17 already keeps them off there)
+@@ -2214,9 +2245,9 @@ func _w18() -> void:
+ 	WorldBrunt.setRoof(wasRoof)
+ 
+ 
+-func _pack(planet: int) -> SimState:
++func _pack(planet: int, touch: int = 0) -> SimState:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "juggle": true, "planet": planet, "planetGen": 3, "walls": true})
++	SimCore.newMatch(S, 5, {"p1": false, "p2": true}, {"horde": true, "intro": false, "juggle": true, "planet": planet, "touch": touch, "planetGen": 3, "walls": true})
+ 	return S
+ 
+ 

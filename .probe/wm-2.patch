@@ -1,0 +1,420 @@
+diff --git a/data/director/interrupts.json b/data/director/interrupts.json
+index 14abf71..6c920a4 100644
+--- a/data/director/interrupts.json
++++ b/data/director/interrupts.json
+@@ -998,6 +998,13 @@
+     "placeSteps": 18,
+     "restEveryTicks": 15,
+     "sendLine": 1500.0,
+-    "riseBh": 1.0
++    "riseBh": 1.0,
++    "overPace": {
++      "enabled": false,
++      "stepBh": 1.56,
++      "lateTicks": 2,
++      "pack": false,
++      "_note": "A lunge over a building between two fighters (sim/director/walls.gd, overTicks): each step along its way over the roof is stepBh body heights at most (117 units), and the ticks that takes are counted as it starts, so the arrival told to the camera and the sound is the true one. A rival who moves on the way can make it lateTicks later, no more: then it ends where it is. Off: its last tick takes the whole way that's left. pack, a switch of its own: a pack body streaking in ends outside a building, on its own side of it, and crosses one no faster than stepBh or its own flat out, whichever is more, in the ticks that takes (DirWalls.packPaced)."
++    }
+   }
+ }
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index e66b75e..ed61dd8 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -120,6 +120,10 @@ static func apply(on: bool, pileOn: bool = false) -> String:
+ 				DirBlast.skidForce = v   # shots in a skid don't count toward a barrage (data/director/interrupts.json blast.barrage.notInSkid; Encounter's DirBlast): duels and co-op's fights; Pile-On is left out
+ 			"hands_off":
+ 				DirHands.setForce(v)   # hands off a skidding body that holds LT (data/director/interrupts.json handsOff; Encounter's DirHands): duels, co-op's fights and the computer; Pile-On is left out of it (DirHands.on)
++			"pack_over_pace":
++				_interruptKey(id, ["walls", "overPace"], "pack", on)   # an enemy streaking in ends outside a building and never crosses one in a tick (data/director/interrupts.json walls.overPace; Encounter's DirWalls)
++			"over_pace":
++				_interruptKey(id, ["walls", "overPace"], "enabled", on)   # a lunge over a building keeps to a step a tick (data/director/interrupts.json walls.overPace; Encounter's DirWalls)
+ 			"charge_last_step":
+ 				_interruptKey(id, ["brawl", "chargeClose"], "lastStep", on)   # a charge let go whose last step falls short takes one more tick (data/director/interrupts.json brawl.chargeClose.lastStep; Encounter's DirBrawl): duels and Pile-On alike
+ 			"walk_climb":
+diff --git a/sim/director/bands.gd b/sim/director/bands.gd
+index 8c53c73..dfe0124 100644
+--- a/sim/director/bands.gd
++++ b/sim/director/bands.gd
+@@ -38,6 +38,7 @@ const HOLD: int = 1 << 12     # APPR_REQ: no approach: a press beside his rival,
+ const HOLD_MEET: int = 1 << 14   # APPR_REQ, with HOLD: the answer to the rival's taunt, still held (answerHold)
+ const HOLD_RET: int = 1 << 16    # APPR_REQ, with HOLD: a press meeting the rival on his way back from a send, still held (returnHold)
+ const HOLD_AT: int = 1 << 15     # APPR_REQ, with HOLD: its line is the tick in APPR_WIND, counted from his arrival (DirBrawl.holdAtArrival), not from the push
++const LATE: int = 1 << 20     # APPR_REQ: a lunge over a building, each tick later than it was told (DirWalls._overPaced; two bits, only with walls.overPace on)
+ const HOLD_FU: int = 1 << 13  # APPR_REQ: ... and it's the free blow at a buried rival
+ 
+ 
+@@ -580,6 +581,8 @@ static func begin(S: SimState, A, D, weight: int, entry: int, pressTick: int, op
+ 		var rc: Dictionary = c.get("return", {})
+ 		n = maxi(n, int(rc.get("minTicks", 40)))
+ 		wind = maxi(wind, int(rc.get("windTicks", 10)))
++	if DirWalls.pacesOver(S):   # a building on the way: the ticks its crossing takes, counted now, so what is told below is the true arrival
++		n = maxi(n, DirWalls.overTicks(S, A, A.x, A.y, SimWrap.wrap(D.x + _endOff(S, D, SimMathx.jsign(DirMelee.sideOff(A, D, eng, "own")))), D.y, A.x, A.y) + 1)
+ 	A.state = "free"
+ 	A.hideT = 0.0
+ 	A.face = SimDamage.jor(SimMathx.jsign(SimWrap.sdx(A.x, D.x)), A.face)
+diff --git a/sim/director/horde.gd b/sim/director/horde.gd
+index a0efc60..82326bc 100644
+--- a/sim/director/horde.gd
++++ b/sim/director/horde.gd
+@@ -188,7 +188,9 @@ static func tick(S: SimState, dt: float) -> void:
+ 			f.power = 0.0   # a pack body's power stays at nothing: no tier, no form, no stronger blow
+ 			if knockOn() and _tg(f, T_GROUND) != 0:
+ 				_alongGround(S, f)   # a standing body knocked along the ground: its next step
+-			if h.phase == 1 and f.rush != null and entryEase() > 0:
++			if h.phase == 1 and f.rush != null and DirWalls.packPaced(S, f):
++				h.t = 0   # (a building on its way: the ease is planned once it's past)
++			elif h.phase == 1 and f.rush != null and entryEase() > 0:
+ 				_easeIn(S, f)   # the entrance's eased end
+ 			if h.phase == 1 and f.rush == null:
+ 				if entryEase() > 0:
+@@ -3298,6 +3300,15 @@ static func _mayWind(S: SimState, f, P, d: float) -> bool:
+ 	return not P.out and P.hd.phase == 2 and S.tick >= f.hd.ready and d <= float(_c().play.seenBh) * DirBands.BH
+ 
+ 
++## The streak in: its speed, units a second, and how far from its mark it ends.
++static func entrySpeed(S: SimState, f) -> float:
++	return float(_c().respawn.speedMul) * SimFighter.flightSpeed(S, f, true)
++
++
++static func entryOut() -> float:
++	return float(_c().play.crowdBh[1]) * DirBands.BH
++
++
+ ## The entrance: a rush straight at its mark at respawn.speedMul of flat-out flight, ending 4 bh out on its own side (16 ticks from 40 bh at 3,500).
+ static func _enter(S: SimState, f, P) -> void:
+ 	var outer: float = float(_c().play.crowdBh[1]) * DirBands.BH
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index 3132192..73427a0 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -224,16 +224,22 @@ func _ground(S: SimState, f, x: float) -> void:
+ func _w1() -> void:
+ 	print("-- W1: a lunge at a rival behind a building arcs over it and lands its blow")
+ 	var got: Array = []
+-	for walls in [true, false]:
+-		got.append(_w1run(walls))
++	for how in [[true, "on"], [false, "off"], [true, "off"], [true, "none"]]:
++		got.append(_w1run(how[0], how[1]))
+ 	var on: Dictionary = got[0]
+ 	var off: Dictionary = got[1]
++	var hop: Dictionary = got[2]
+ 	if not on.found or not off.found:
+ 		ok(false, "W1: saw nothing: no building across the line")
+ 		return
+ 	var cb: float = float(DirWalls.cfg().clearBh) * DirInterrupt.BH
+-	ok(bool(on.found) and int(on.inside) == 0 and float(on.over) >= float(on.roof) + 0.9 * cb and bool(on.landed),
+-		"W1 walls on: the lunge never inside the building (%d ticks), over its roof by %.0f at the least (clearBh %.0f; the roof %.0f), and it closed: in reach of the rival, out of the building, at tick %d (%s)" % [int(on.inside), float(on.over) - float(on.roof), cb, float(on.roof), int(on.at), String(on.how)])
++	ok(bool(on.found) and int(on.inside) == 0 and float(on.over) < INF and float(on.over) >= float(on.roof) + 0.9 * cb and bool(on.landed),
++		"W1 walls on, walls.overPace on (turned on by this row): the lunge never inside the building (%d ticks), over its roof by %.0f at the least (clearBh %.0f; the roof %.0f), and it closed: in reach of the rival, out of the building, at tick %d (%s)" % [int(on.inside), float(on.over) - float(on.roof), cb, float(on.roof), int(on.at), String(on.how)])
++	var cap: float = float(DirWalls.cfg().overPace.stepBh) * DirInterrupt.BH
++	ok(float(on.hop) <= cap + 0.5, "W1 overPace on: no step of it is longer than %.0f units (the longest %.1f)" % [cap, float(on.hop)])
++	ok(int(on.told) > 0 and int(on.real) > 0 and absi(int(on.real) - int(on.told)) <= 2, "W1 overPace on: the camera and the sound are told its arrival at tick %d, and it comes at %d (2 apart at most)" % [int(on.told), int(on.real)])
++	ok(float(hop.over) == INF and float(hop.hop) > cap and bool(hop.landed), "W1 overPace off (the control): the same lunge crosses the whole building in one tick (%.0f units, never seen over its roof; told %d, came %d)" % [float(hop.hop), int(hop.told), int(hop.real)])
++	ok(not (hop.path as Array).is_empty() and hop.path == got[3].path, "W1 overPace off is as without its block in the data, place by place (%d ticks)" % (hop.path as Array).size())
+ 	ok(bool(off.found) and int(off.inside) > 0,
+ 		"W1 walls off (the control): the same lunge goes through the building (%d ticks inside)" % int(off.inside))
+ 
+@@ -257,9 +263,22 @@ func _inIdx(S: SimState, f) -> int:
+ 
+ 
+ ## W1: seat 0 lunges from the middle band (DirBands.begin, as a press there starts it) at a rival standing past a building; both still otherwise.
+-func _w1run(walls: bool) -> Dictionary:
++func _w1run(walls: bool, pace: String) -> Dictionary:
++	var had: Dictionary = DirWalls.cfg().overPace
++	if pace == "none":
++		DirWalls.cfg().erase("overPace")
++	else:
++		DirWalls.cfg()["overPace"] = had.duplicate()
++		DirWalls.cfg().overPace["enabled"] = pace == "on"
++	print("  W1 run: walls %s, overPace %s" % [str(walls), pace])
++	var r: Dictionary = _w1lunge(walls)
++	DirWalls.cfg()["overPace"] = had
++	return r
++
++
++func _w1lunge(walls: bool) -> Dictionary:
+ 	var S: SimState = _duel(5, walls)
+-	var r := {"found": false, "inside": 0, "over": INF, "roof": 0.0, "landed": false, "at": -1, "how": ""}
++	var r := {"found": false, "inside": 0, "over": INF, "roof": 0.0, "landed": false, "at": -1, "how": "", "told": -1, "real": -1, "hop": 0.0, "path": []}
+ 	var list: Array = _across(S, 120.0, 900.0, 380.0)
+ 	if list.is_empty():
+ 		SimCore.dispose(S)
+@@ -292,10 +311,20 @@ func _w1run(walls: bool) -> Dictionary:
+ 		var i := SimIntent.new()
+ 		i.mode = 0
+ 		var wasX: float = A.x
++		var wasY: float = A.y
++		var due: bool = DirInterrupt.gi(A, DirInterrupt.APPR_LEFT) > 0
+ 		SimCore.step(S, [i, SimIntent.new()])
+ 		if walls and t >= 1 and t <= 28:
+ 			var ease: int = DirInterrupt.gi(A, DirInterrupt.APPR_LEFT)
+ 			print("  W1 tick %d: %.2f bh past the near face (moved %.2f), %.2f over the start's ground, %s, %s, %d ticks of the approach left; the rival %.2f bh away (%.2f along the line), %.2f over its ground; inside building %d and %d" % [t, SimWrap.sdx(float(w[1]), A.x) / DirInterrupt.BH, SimWrap.sdx(wasX, A.x) / DirInterrupt.BH, (A.y - WorldTerrain.groundY(S, SimWrap.wrap(float(w[1]) - 240.0), 0.0)) / DirInterrupt.BH, String(A.state), "in a rush" if A.rush != null else "no rush", ease, DirBands.dist(A, D) / DirInterrupt.BH, SimWrap.sdx(A.x, D.x) / DirInterrupt.BH, (D.y - WorldTerrain.groundY(S, D.x, 0.0)) / DirInterrupt.BH, _inIdx(S, A), _inIdx(S, D)])
++		r.path.append([A.x, A.y])
++		if due and int(r.real) < 0:
++			r.hop = maxf(float(r.hop), SimDetMath.hypot(SimWrap.sdx(wasX, A.x), A.y - wasY))
++			if DirInterrupt.gi(A, DirInterrupt.APPR_LEFT) == 0:
++				r.real = S.tick
++		for e in S.out.fx:
++			if e.type == "rush" and int(e.actor) == 0 and int(r.told) < 0:
++				r.told = int(e.n)
+ 		if _in(S, b, A.x, A.y):
+ 			r.inside = int(r.inside) + 1
+ 		var s: float = SimWrap.sdx(float(w[1]), A.x)
+@@ -312,7 +341,7 @@ func _w1run(walls: bool) -> Dictionary:
+ 			r.how = "the lunge arrived %.0f from the rival" % DirBands.dist(A, D)
+ 		S.out.fx.clear()
+ 		S.out.feed.clear()
+-		if bool(r.landed):
++		if bool(r.landed) and int(r.real) >= 0:
+ 			break
+ 	SimCore.dispose(S)
+ 	return r
+diff --git a/sim/director/walls.gd b/sim/director/walls.gd
+index cfe3472..769162c 100644
+--- a/sim/director/walls.gd
++++ b/sim/director/walls.gd
+@@ -283,6 +283,11 @@ static func _over(S: SimState, f) -> void:
+ 	var r = f.rush
+ 	if r.dur <= 0.0:
+ 		return
++	if f.hd != null and f.hd.kind != 0 and f.hd.phase == 1 and packOn(S):
++		return   # a pack body streaking in: packPaced has placed it
++	if pacesOver(S) and r.tgt != null and r.loop == 0 and r.arc == 0.0 and DirBands.pending(f) and not DirPileChase.flying(f):
++		if _overPaced(S, f):
++			return
+ 	var tx: float
+ 	var ty: float
+ 	if r.loop != 0:
+@@ -309,6 +314,145 @@ static func _over(S: SimState, f) -> void:
+ 		f.vy = 0.0
+ 
+ 
++## walls.overPace: a lunge over a building keeps to a step a tick (the EP's rule of 29 December: nobody crosses a house faster than a chase may go, 117 units a tick).
++static func pacesOver(S: SimState) -> bool:
++	return S.wallsOn and not S.depthOn and bool(cfg().get("overPace", {}).get("enabled", false))
++
++
++## One tick of the way over from (x, y), at most `go` units long: on along the line and up to the arc's height there (need), or down toward the end (tx, ty) as straight as
++## the roofs let it. It climbs walls.riseBh at most; where that isn't enough it goes less far, and at a face straight up. Reads only.
++static func _overStep(S: SimState, f, x0: float, y0: float, x: float, y: float, tx: float, ty: float, go: float) -> PackedFloat64Array:
++	var way: float = 1.0 if SimWrap.sdx(x0, tx) >= 0.0 else -1.0
++	var rem: float = maxf(0.0, SimWrap.sdx(x, tx) * way)
++	var rise: float = float(cfg().get("riseBh", 0.0)) * DirInterrupt.BH
++	rise = minf(rise, go) if rise > 0.0 else go
++	var sx: float = minf(go, rem)
++	var up: float = y
++	for k in range(16):
++		var nx: float = SimWrap.wrap(x + way * sx)
++		var ny: float = maxf(maxf(y + (ty - y) * (sx / rem if rem > 0.0 else 1.0), need(S, x0, y0, tx, ty, nx, f.z)), SimFighter.floorFor(S, f, nx, f.z))
++		if k == 0:
++			up = ny
++		if ny - y <= rise and SimDetMath.hypot(sx, ny - y) <= go:
++			return PackedFloat64Array([nx, ny])
++		up = maxf(up, ny)
++		sx *= 0.8
++	return PackedFloat64Array([x, y + clampf(up - y, -go, rise)])
++
++
++## The ticks a lunge from (x, y) to (tx, ty), begun at (x0, y0), needs at walls.overPace.stepBh a tick, its last step to the end included; 0 when no building stands on the way.
++static func overTicks(S: SimState, f, x: float, y: float, tx: float, ty: float, x0: float, y0: float) -> int:
++	if need(S, x0, y0, tx, ty, x, f.z) == -INF:
++		return 0
++	var cap: float = float(cfg().overPace.stepBh) * DirInterrupt.BH
++	var way: float = 1.0 if SimWrap.sdx(x0, tx) >= 0.0 else -1.0
++	var n: int = 1
++	while n < 120:
++		need(S, x0, y0, tx, ty, x, f.z)   # (for needFar)
++		if SimWrap.sdx(x, tx) * way <= 0.001:
++			break   # over its end already: one inside a building has the roof under it, and the last step goes down (the end's own matter)
++		if SimWrap.sdx(x0, x) * way >= needFar - 0.001 and SimDetMath.hypot(SimWrap.sdx(x, tx), ty - y) <= cap:
++			break
++		var p: PackedFloat64Array = _overStep(S, f, x0, y0, x, y, tx, ty, cap)
++		x = p[0]
++		y = p[1]
++		n += 1
++	return n
++
++
++## The tick of such a lunge, after the core's own step: from where that step found the body (it went one part of those left, so it's read back), one step of the way over,
++## as long as the ticks left ask for and overPace.stepBh at most. A rival who moved can put the arrival off, by overPace.lateTicks in all; past that the lunge ends here, so the
++## added ticks never carry it to one it wouldn't have reached. False when no building stands on its way.
++static func _overPaced(S: SimState, f) -> bool:
++	var r = f.rush
++	var tx: float = SimWrap.wrap(r.tgt.x + r.off)
++	var ty: float = r.tgt.y
++	if need(S, r.x0, r.y0, tx, ty, f.x, f.z) == -INF:
++		return false
++	var cap: float = float(cfg().overPace.stepBh) * DirInterrupt.BH
++	var left: int = maxi(1, roundi((r.end - S.T) / SimConst.DT) - 1)   # the core's steps still to come, the last one to the end
++	var x: float = SimWrap.wrap(f.x - SimWrap.sdx(f.x, tx) / float(left))
++	var y: float = f.y - (ty - f.y) / float(left)
++	var n: int = overTicks(S, f, x, y, tx, ty, r.x0, r.y0)
++	var p: PackedFloat64Array = _overStep(S, f, r.x0, r.y0, x, y, tx, ty, cap * minf(1.0, float(n) / float(left + 1)))
++	f.x = p[0]
++	f.y = p[1]
++	r.ly = f.y
++	f.vy = maxf(f.vy, 0.0)
++	var late: int = overTicks(S, f, f.x, f.y, tx, ty, r.x0, r.y0) - left
++	if late <= 0:
++		return true
++	var q: int = DirInterrupt.gi(f, DirInterrupt.APPR_REQ)
++	var add: int = mini(late, int(cfg().overPace.lateTicks) - ((q / DirBands.LATE) & 3))
++	if add > 0:
++		DirInterrupt.si(f, DirInterrupt.APPR_REQ, q + add * DirBands.LATE)
++		DirInterrupt.si(f, DirInterrupt.APPR_LEFT, DirInterrupt.gi(f, DirInterrupt.APPR_LEFT) + add)
++		r.end += float(add) * SimConst.DT
++	elif left <= 1:
++		DirBands.drop(S, f, "the way over the house was longer than its ticks")
++	return true
++
++
++## walls.overPace.pack: the pack's streak in beside buildings.
++static func packOn(S: SimState) -> bool:
++	return S.hordeOn and S.wallsOn and not S.depthOn and bool(cfg().get("overPace", {}).get("pack", false))
++
++
++const PARK: float = 64.0   # while a building is on its way: the core's own step goes one part in this many of what's left, and is taken back before the real one
++
++
++## A pack body streaking in (DirHorde, once a tick while it arrives, before its ease). Its place beside its mark, 4 bh out on its own side, is moved out past any building that
++## stands there, by the mark's own next move. With a building between: over the roofs a step a tick (_overStep), at its streak's speed in the open and at overPace.stepBh or its own flat
++## out, whichever is more, at a building; it arrives when it's past. True while that places it. One look for a building at its place a tick, and one along its way (the one _over took).
++static func packPaced(S: SimState, f) -> bool:
++	var r = f.rush
++	if not packOn(S) or r.tgt == null or r.dur <= 0.0:
++		return false
++	var q: float = (r.end - S.T) / SimConst.DT   # this tick's step went 1 part in q of what was left: read back below
++	var x: float = f.x
++	var y: float = f.y
++	if q > 1.01:
++		x = SimWrap.wrap(f.x - SimWrap.sdx(f.x, SimWrap.wrap(r.tgt.x + r.off)) / (q - 1.0))
++		y = f.y - (r.tgt.y - f.y) / (q - 1.0)
++	var off: float = _clearOff(S, f, r.tgt, SimMathx.jsign(r.off))
++	if absf(off - r.off) > float(cfg().overPace.stepBh) * DirInterrupt.BH:
++		f.hd.t = 0   # another place: the ease is planned afresh
++	r.off = off
++	var tx: float = SimWrap.wrap(r.tgt.x + off)
++	var ty: float = r.tgt.y
++	var fast: float = DirHorde.entrySpeed(S, f) * SimConst.DT
++	var way: float = 1.0 if SimWrap.sdx(r.x0, tx) >= 0.0 else -1.0
++	var s: float = SimWrap.sdx(r.x0, x) * way
++	if need(S, r.x0, r.y0, tx, ty, x, f.z) == -INF or s >= needFar - 0.001:
++		if q > 0.6 * PARK:   # (what stood on its way is gone: on at its own speed)
++			r.end = S.T + SimConst.DT * (1.0 + maxf(1.5, SimDetMath.hypot(SimWrap.sdx(x, tx), ty - y) / maxf(fast, 1.0)))
++		return false
++	var own: float = maxf(float(cfg().overPace.stepBh) * DirInterrupt.BH, SimFighter.flightSpeed(S, f, true) * SimConst.DT)
++	var p: PackedFloat64Array = _overStep(S, f, r.x0, r.y0, x, y, tx, ty, fast if s + fast < needNear else minf(fast, own))
++	f.x = p[0]
++	f.y = p[1]
++	r.ly = f.y
++	if SimWrap.sdx(r.x0, f.x) * way >= needFar - 0.001:   # past the last one: on to its place at the streak's own speed, and its ease
++		r.end = S.T + SimConst.DT * (1.0 + maxf(1.5, SimDetMath.hypot(SimWrap.sdx(f.x, tx), ty - f.y) / maxf(fast, 1.0)))
++	else:
++		r.end = S.T + SimConst.DT * (1.0 + PARK)
++	return true
++
++
++## How far from its mark P a body streaking in on `side` ends: the pack's outer ring, or past the building that stands there (four in a row at most).
++static func _clearOff(S: SimState, f, P, side: float) -> float:
++	var off: float = side * DirHorde.entryOut()
++	var lead: float = P.vx * SimConst.DT
++	for _k in range(4):
++		var x: float = SimWrap.wrap(P.x + lead + off)
++		var b = inside(S, x, maxf(P.y, SimFighter.floorFor(S, f, x, f.z)), f.z)
++		if b == null:
++			break
++		SimBox.span(b, f.z, SimDepth.rx, SimDepth.rz)
++		off = SimWrap.sdx(P.x, b.x + (SimBox.hi if side > 0.0 else SimBox.lo)) + side * (SimDepth.SKIN + absf(lead))
++	return off
++
++
+ ## A body still climbing toward a roof is kept short of its face: back along its rush from x0 toward x1, never behind where the rush began.
+ ## More than once for a row of houses, where the one behind may stand too tall for him too.
+ static func _shortOf(S: SimState, f, x0: float, x1: float) -> void:
+@@ -326,6 +470,10 @@ static func _shortOf(S: SimState, f, x0: float, x1: float) -> void:
+ 		f.x = SimWrap.wrap(x0 + s * way)
+ 
+ 
++static var needFar: float = 0.0   # need's: how far along the rush the last building it gave a height for ends
++static var needNear: float = INF   # ... and where the first one not yet past begins
++
++
+ ## The arc's height at x for a rush from (x0, y0) to (x1, y1) at depth z: over every standing building the line meets between them, a line
+ ## up from the start to its near roof corner, its roof (walls.clearBh over it), and a line down from its far corner to the end; the highest of
+ ## these. -INF where none rises. A building the rush starts inside is no wall to him (SimFighter.contactLine) and gives no height. A building
+@@ -338,6 +486,8 @@ static func need(S: SimState, x0: float, y0: float, x1: float, y1: float, x: flo
+ 	var s: float = SimWrap.sdx(x0, x) * dir   # how far along the rush he is
+ 	var clear: float = maxf(SimDepth.SKIN, float(cfg().get("clearBh", 0.0)) * DirInterrupt.BH)   # over the roof by walls.clearBh, as the climb
+ 	var best: float = -INF
++	needFar = 0.0
++	needNear = INF
+ 	for bi in WorldStructures.along(S, x0, x1, SimDepth.rx):
+ 		var b = S.buildings[bi]
+ 		if not b.alive or not SimBox.span(b, z, SimDepth.rx, SimDepth.rz):
+@@ -352,6 +502,9 @@ static func need(S: SimState, x0: float, y0: float, x1: float, y1: float, x: flo
+ 		if near_ <= 0.0 and y0 >= gy - 2.0 * SimDepth.ry and y0 <= gy + WorldStructures.curH(b) and SimBox.meets(b, x0, z, SimDepth.rx, SimDepth.rz):
+ 			continue   # it began inside this one: no wall to him until he is clear, so nothing to arc over
+ 		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b) + clear
++		needFar = maxf(needFar, minf(far_, len_))
++		if far_ > s:
++			needNear = minf(needNear, near_)
+ 		var h: float
+ 		if s < near_:
+ 			h = y0 + (top - y0) * (s / near_) if near_ > 0.0 else top
+diff --git a/tools/schemas/director-interrupts.schema.json b/tools/schemas/director-interrupts.schema.json
+index db76233..b162839 100644
+--- a/tools/schemas/director-interrupts.schema.json
++++ b/tools/schemas/director-interrupts.schema.json
+@@ -6144,7 +6144,19 @@
+         "placeSteps": {"type": "integer", "minimum": 0, "maximum": 180},
+         "restEveryTicks": {"type": "integer", "minimum": 1},
+         "sendLine": {"type": "number", "minimum": 0},
+-        "riseBh": {"type": "number", "minimum": 0}
++        "riseBh": {"type": "number", "minimum": 0},
++        "overPace": {
++          "type": "object",
++          "additionalProperties": false,
++          "patternProperties": {"^_": {"type": "string"}},
++          "properties": {
++            "enabled": {"type": "boolean"},
++            "stepBh": {"type": "number", "exclusiveMinimum": 0},
++            "lateTicks": {"type": "integer", "minimum": 0, "maximum": 3},
++            "pack": {"type": "boolean"}
++          },
++          "required": ["enabled", "stepBh", "lateTicks", "pack"]
++        }
+       },
+       "required": ["lookBh", "clearBh", "placeStepDeg", "placeSteps", "restEveryTicks", "sendLine"]
+     }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 9dd9f36..1f71426 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1301,6 +1301,26 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "pack_over_pace",
++      "what": "an enemy streaking in beside a house stops outside it, and flies over a house in its way where you can see it; before, it landed inside and was out at the side in the same moment",
++      "owner": "Encounter (docs/director/pending/orb-state-rows/)",
++      "file": "data/director/interrupts.json",
++      "path": ["walls", "overPace", "pack"],
++      "from": false,
++      "to": true,
++      "needs": ["walls"]
++    },
++    {
++      "id": "over_pace",
++      "what": "a lunge at someone behind a house flies over its roof where you can see it, and lands a few ticks later; before, it crossed the whole house in one tick",
++      "owner": "Encounter (docs/director/pending/orb-state-rows/)",
++      "file": "data/director/interrupts.json",
++      "path": ["walls", "overPace", "enabled"],
++      "from": false,
++      "to": true,
++      "needs": ["walls"]
++    },
+     {
+       "id": "dash_through",
+       "what": "At the highest power, a dash goes straight through a house and breaks it.",
