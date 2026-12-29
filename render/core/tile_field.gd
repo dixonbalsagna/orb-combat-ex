@@ -282,6 +282,12 @@ var _near_made: bool = false
 var _boot_f: int = 0
 var _boot_i: int = 0
 var _foots: Array = []               # [multimesh, next instance] still to be set on the ground
+var _feet_own: Dictionary = {}       # the multimeshes that are set on new ground by whoever placed them (the crowd: PlanetView)
+var _feet_due: Dictionary = {}       # tiles (TILE_GROOVE_LEVEL) with new ground: what stands on them is set down again
+static var feet_follow: bool = true  # off (tools only): it stays where the load put it, on the widest tiles' ground
+static var feet_record: bool = false # tools only: feet_set keeps what's set down again (a headless run keeps no MultiMesh data)
+var feet_set: Dictionary = {}        # ... [multimesh, instance] -> height
+var feet_wet: Dictionary = {}        # [multimesh, instance] -> its shape: what the ground drawn now has water under. It comes back if finer ground there is dry
 var _off := PackedFloat32Array()
 var _off_col := PackedInt32Array()
 var _off_img: Image
@@ -392,6 +398,9 @@ func begin(S: SimState) -> void:
 	_off_img = Image.create_from_data(OFF_N, 1, false, Image.FORMAT_RGF, _off.to_byte_array())
 	off_tex = ImageTexture.create_from_image(_off_img)
 	_foots.clear()
+	_feet_own.clear()
+	_feet_due.clear()
+	feet_wet.clear()
 
 
 ## Per column, how far inside a place's band: the buildings stand on the strip's ground, so its heights hold there.
@@ -909,6 +918,7 @@ func fill(budget_us: int) -> void:
 	if not _card_late.is_empty():
 		for lay in _card_late.keys().slice(0, RenderLook.TILE_CARD_LATE):
 			_to_card(lay)
+	_feet_slice(t0, budget_us)
 	_foot_slice(t0, budget_us)
 	_crater_slice()
 	fill_us = clock_us() - t0
@@ -1496,6 +1506,7 @@ func _put(slot: int) -> void:
 	_walk_at = _frame
 	_owed = false
 	_kept = false
+	_feet_ask(_job_key)
 	_pl_up.erase(_job_key)
 	_card_late.erase(slot)
 	_hs[slot] = _job_h.duplicate()
@@ -4650,9 +4661,12 @@ func lift(x: float, y: float, z: float) -> float:
 
 
 ## The cover's, the trees' and the props' feet: on the planet's ground, a slice a frame. Nothing stands in the sea.
-func add_feet(mm: MultiMesh) -> void:
+## own: whoever placed them sets them on new ground too.
+func add_feet(mm: MultiMesh, own: bool = false) -> void:
 	if mm != null and mm.instance_count > 0:
 		_foots.append([mm, 0])
+		if own:
+			_feet_own[mm] = true
 
 
 func feet_left() -> int:
@@ -4709,6 +4723,60 @@ func _crater_slice() -> void:
 			_standing.pop_back()
 			n = mini(n, _standing.size())
 			_crater_k -= 1
+
+
+## Tile k has new ground: what stands on it is set down again. The load sets every foot on the finest tile there is by then, and that's points 512 units apart but near the start: one tree in five stood
+## 15 units and more over its ground, or in it, once the fine tiles had come (docs/rendering/feet-follow.md).
+func _feet_ask(k: int) -> void:
+	if not feet_follow or _stand_by.is_empty():
+		return
+	const G: int = RenderLook.TILE_GROOVE_LEVEL
+	var f: int = k & 7
+	var L: int = (k >> 3) & 7
+	var i: int = (k >> 6) & 511
+	var j: int = (k >> 15) & 511
+	if L >= G:
+		var on: int = key_of(f, G, i >> (L - G), j >> (L - G))
+		if _stand_by.has(on):
+			_feet_due[on] = true
+		return
+	var n: int = 1 << (G - L)
+	for b in range(n):
+		for a in range(n):
+			var on: int = key_of(f, G, i * n + a, j * n + b)
+			if _stand_by.has(on):
+				_feet_due[on] = true
+
+
+## ... in the frame the ground is drawn, one tile's at least; the rest as the fill's time allows.
+func _feet_slice(t0: int, budget_us: int) -> void:
+	if _feet_due.is_empty() or not _foots.is_empty():   # (while the load still sets them, those set already wait for it)
+		return
+	for on in _feet_due.keys():
+		_feet_due.erase(on)
+		for e in _stand_by.get(on, []):
+			if int(e[1]) < 0 or _feet_own.has(e[0]):
+				continue
+			var fh: float = height_at(e[4])
+			var mm: MultiMesh = e[0]
+			var t: Transform3D = mm.get_instance_transform(int(e[1]))
+			if t.origin.y == fh:
+				continue
+			if feet_record:
+				feet_set[[mm, int(e[1])]] = fh
+			t.origin.y = fh
+			var id: Array = [mm, int(e[1])]
+			if fh < WorldWater.SHORE_WET or (field_world and WorldField.recordWater(_S, e[4].x, e[4].y, e[4].z, fh) > 0.0):   # this ground has water there; a finer tile's may not
+				if not feet_wet.has(id):
+					feet_wet[id] = t.basis
+					t.basis = t.basis.scaled(Vector3.ZERO)
+			elif feet_wet.has(id):
+				t.basis = feet_wet[id]
+				feet_wet.erase(id)
+			mm.set_instance_transform(int(e[1]), t)
+			spend(RenderLook.TILE_STEADY_FOOT_US)
+		if clock_us() - t0 > budget_us:
+			break
 
 
 func _foot_slice(t0: int, budget_us: int) -> void:

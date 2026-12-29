@@ -1063,6 +1063,15 @@ jobs:
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/outline_check.gd'
       - name: 'Where a body is drawn (the planet''s curve against captured pictures, the engine''s own lens and the shader''s text; a second)'
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/drawn_place_check.gd'
+      - name: "What stands on the ground stands on the ground as drawn: a finer tile sets the feet of its trees, grass and rocks again (feet_follow_check)"
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/feet_follow_check.gd'
+      - name: "... negative control (each foot set once at the load, as before: must fail)"
+        run: |
+          out="${RUNNER_TEMP}/feet-follow.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/feet_follow_check.gd -- --as-before > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FEET FOLLOW: [1-9][0-9]* check\(s\) failed' "$out"
       - name: Animation capsules (the ten capsules round the posed body hold the body, read only)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)

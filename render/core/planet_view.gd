@@ -289,7 +289,7 @@ func _bs_tiles(S: SimState) -> bool:
 			tile_field.add_feet(cv[2])
 		if _crowd != null:
 			for cm in _crowd.chunks:
-				tile_field.add_feet(cm)
+				tile_field.add_feet(cm, true)   # (_tile_foot_slice and _crowd_still see to them)
 	if not tile_field.boot(RenderLook.TILE_BOOT_US):
 		return false
 	if not tile_field.boot_near(RenderLook.TILE_BOOT_US):
