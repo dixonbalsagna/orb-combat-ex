@@ -1,0 +1,55 @@
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+index e0ba9a9..c662a98 100644
+--- a/render/camera/tests/slide_hold_check.gd
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -14,6 +14,7 @@ extends SceneTree
+ const VW := 1280.0
+ const VH := 720.0
+ const BH := 75.0
++const DIP := 0.9        # body heights: in the last ticks of its slide a body lies no farther than this under the place the picture was told (the seventeenth cut; with --long 0.64 at most, 1.10 with --no-low; over 122 finishes 0.86 and 1.73)
+ const EDGE := 15        # ticks: a quarter second
+ const HABITS: Array = ["toward", "toward", "toward", "down"]
+ const SECOND_MOST := 2      # Game Design allows (section 16): the second staged case out on the first 2 of its 12 ticks ...
+@@ -52,6 +53,7 @@ var near_last: Array = []
+ var keep := false
+ var paced := true           # --no-pace: an enemy beyond 8 bh isn't looked out for, and the real fights' row must fail
+ var open_ := -1.0         # --open=12: the picture opens 12 in 100 for each stop it opens for: the row for its width must fail (0: it never opens)
++var dips: Array = []      # for each finish the picture had set off for: how far under the place it was told the body lay at most, in the last EDGE ticks of the slide
+ var opened := 0           # finishes it opened for
+ var pumps: Array = [0.0, false, 0]   # the opening a tick ago, whether it has gone back since the slide began, and how often it went out again after that
+ var no_low := false        # --no-low: the picture goes down for the stop alone, not for a dip the body rolls through just before it
+@@ -150,6 +152,7 @@ func _init() -> void:
+ 	else:   # (the bar is the slide's that ships: the EP, 28 December)
+ 		print("TODAY'S SLIDE (no row, the bar is the long one's): %s" % said)
+ 	ok(own[0] > 5000 and own[1] == 0, "the player is whole in it on every one of %d ticks (%d not)" % [own[0], own[1]])
++	ok(dips.size() >= 20 and dips.max() <= DIP, "in the last %d ticks before a stop the body lies at most %.2f body heights under the place the picture was told (at most %.2f; %d finishes, at least 20)" % [EDGE, dips.max() if not dips.is_empty() else NAN, DIP, dips.size()])
+ 	ok(own[0] > 5000 and small == 0, "... and never under %.0f in 100 of the height for the move (%d ticks; least of all %.1f in 100)" % [100.0 * TALL_LEAST, small, 100.0 * own[3]])
+ 	ok(own[0] > 5000 and own[2] <= 0.08 + 1.0e-6 and pumps[2] == 0, "the picture is at most 8 in 100 wider for it (%.2f; the widest of all %.1f bh), and never goes back and out again for one slide (%d ticks)" % [100.0 * own[2], own[4], pumps[2]])
+ 	ok(n >= ENDS and 100.0 * opened / maxf(n, 1.0) <= 20.0, "... and it opens for %d of %d finishes, %.1f in 100 (over 20 it goes back to Game Design)" % [opened, n, 100.0 * opened / maxf(n, 1.0)])
+@@ -358,7 +361,7 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 			for e in rs[0]._sld:
+ 				if e.k == k and e.at == u.at:
+ 					u.let = u.let or e.let
+-					u.e = {"no": e.go == 0.0, "go": e.go, "x": e.x, "dur": e.dur, "wide": e.wide}
++					u.e = {"no": e.go == 0.0, "go": e.go, "x": e.x, "y": e.y, "dur": e.dur, "wide": e.wide}
+ 					if e.ready and u.asks.is_empty():
+ 						u.asks = [t, e.asked, SimWrap.sdx(P.x, e.x), P.x]
+ 					if u.set < 0 and e.go > 0.0:
+@@ -394,6 +397,7 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 					u.edge[i] = q[1]
+ 				if i == 0:
+ 					u.rec.append(_room(rs[0], P, u, q, t))
++					u.rec[-1]["dip"] = (float(u.e.y) - float(u.y)) / BH if not u.e.is_empty() and u.e.go > 0.0 else NAN
+ 					u.rec[-1]["fits"] = _fits(S, P, u, VW / float(rs[0].current().cam_z[0]))
+ 					if u.down < 0 and u.rec.size() > EDGE:
+ 						u.rec.pop_front()
+@@ -403,6 +407,9 @@ func _fight(planet: int, size: String, n: int) -> void:
+ 					_count(u, "the player went for somebody else")
+ 					fly.erase(k)
+ 				elif u.after >= EDGE:
++					var told_: Array = u.rec.filter(func(q): return q.t <= u.down and not is_nan(q.dip)).map(func(q): return float(q.dip))
++					if not more and not told_.is_empty():
++						dips.append(told_.max())
+ 					opened += int(not more and float(u.e.get("wide", 0.0)) > 0.0)
+ 					for i in range(2):
+ 						ends[i].append([u.seen[i].all(func(v): return v), u.gap, u.wide[i], u.down - u.t, u.edge[i], u.roll, planet, u.rec.all(func(q): return q.fits)])
