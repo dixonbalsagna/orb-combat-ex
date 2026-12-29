@@ -119,6 +119,8 @@ var _job_c := PackedByteArray()
 var _job_at: int = 0
 var _job_recs: bool = false
 var _job_wet: bool = false
+var _job_lakes: bool = true         # ... and a lake's or a river's record reaches it: its nodes ask the records for water (_quick_rows asks the same way)
+static var all_water: bool = false  # tests only: every tile a record reaches asks for water, as until 2026-12-28 (tile_ground_check: the same bytes)
 var _job_band: bool = false
 var _job_marks: bool = false        # the job's nodes take the store's grooves (a field world, level 1 and finer, a store with marks)
 var _job_earth: Array = []           # ... and those of them a stopped body left (RenderSlideHeap.of); none with its switch off
@@ -986,6 +988,7 @@ func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> v
 	_job_earth = RenderSlideHeap.of(_S, R) if _job_heaps and RenderSlideHeap.active() else []
 	if field_world:
 		_job_recs = _records_reach(k)
+		_job_lakes = _lakes_reach(k)
 		var nc: int = level_n((k >> 3) & 7) * CELLS
 		var nw: int = WorldField.cells()
 		_job_free = (nc <= nw and nw % nc != 0) or (nc > nw and (nw * 4) % nc != 0)   # (_field_node's own test)
@@ -1002,6 +1005,11 @@ func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> v
 ## Does any place's or water's record reach this tile? Most don't, and then its nodes read none. Looked at once a tile: the records are the planet's, and stay for the match.
 func _records_reach(k: int) -> bool:
 	return _recs_reach(k)[0]
+
+
+## May its nodes have water from the records? With the holes' water apart (WorldFill.floodOn) only a lake or a river gives any; without, a hole's flood is read with them.
+func _lakes_reach(k: int) -> bool:
+	return all_water or not WorldFill.floodOn() or _recs_reach(k)[1]
 
 
 ## ... [any, any of water].
@@ -1290,7 +1298,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 				var add: float = -rub - _cone_here(dp[0], dp[1], dp[2])
 				h += add
 				dug = maxf(0.0, dug - add)
-	if _job_recs and _job_wet and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
+	if _job_recs and _job_wet and _job_lakes and (place_w < 0.5 or _has_pads):   # with World's lots a place's ground is in the records and recordWater reads it: no band to keep the water out of (it hid every lake near a town)
 		wet = WorldField.recordWater(_S, dp[0], dp[1], dp[2], h, null, not WorldFill.floodOn())
 	# The planet's own water (World's WorldFill.floodOn; docs/world/planet-water.md). A pool is its hole's record, wherever the tile is, and its level goes as a SIGNED depth over the node's ground: that ground is without the
 	# bowls the vertex stage draws, so a pool on dry land is a negative one. A hole dug from dry land below the sea's level with no water to reach it gets a level just under its floor: no sheet is drawn over it.
@@ -4380,6 +4388,7 @@ func _resume() -> void:
 	_job_was_wet = bool(_held["was"])
 	_job_recs = bool(_held["recs"])
 	_job_wet = bool(_held["jw"])
+	_job_lakes = _lakes_reach(_job_key)
 	_job_band = bool(_held["band"])
 	_job_marks = bool(_held["marks"])
 	_job_heaps = _job_marks and _heaps_now()
