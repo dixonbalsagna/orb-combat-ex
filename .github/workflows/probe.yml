@@ -1,0 +1,135 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  a:
+    name: "Near ramp's own check, planets 7 and 4"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/a-0.patch
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { "$GODOT" --headless --path . --script res://render/tools/near_ramp_check.gd
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  s:
+    name: "The ground's shaders build, ramp off"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/s-0.patch
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 >/dev/null
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (Xvfb :99 -screen 0 1280x720x24 > "$RUNNER_TEMP/xvfb.txt" 2>&1 &) ; sleep 3; export DISPLAY=:99; timeout 2400 "$GODOT" --path . --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --script res://tools/flash/flash_worst.gd -- --only=struggle2 --modes=reduced --ticks=60 --skip=40 --size=960x540 --capture="$RUNNER_TEMP/with" --out="$RUNNER_TEMP/out-with" > "$RUNNER_TEMP/play.txt" 2>&1 || { tail -n 30 "$RUNNER_TEMP/play.txt"; exit 1; }; grep -cE "." "$RUNNER_TEMP/play.txt"; ls "$RUNNER_TEMP/with" | head -3; if grep -nE "SHADER ERROR|SCRIPT ERROR" "$RUNNER_TEMP/play.txt"; then exit 1; fi
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t:
+    name: "The ground's shaders build, ramp on"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t-0.patch
+          node --input-type=module -e "import * as m from './tools/trial-switches.mjs'; const l = m.readList('.'); const r = l.rows || l; for (const s of m.applyRows('.', r.filter((x) => x.id === 'crater_cut_only' || x.id === 'planet_change'))) console.log(JSON.stringify(s));"
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/render/sight-line.json ramp.on 'true'
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/render/sight-line.json endsOnWater 'true'
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/render/sight-line.json swingLine 'true'
+          node -e 'const fs=require("fs"),f=process.argv[1],k=process.argv[2].split("."),v=JSON.parse(process.argv[3]);const j=JSON.parse(fs.readFileSync(f,"utf8"));let o=j;for(const x of k.slice(0,-1)){if(!(x in o))throw new Error("no key "+x);o=o[x]}if(!(k.at(-1) in o))throw new Error("no key "+k.at(-1));o[k.at(-1)]=v;fs.writeFileSync(f,JSON.stringify(j,null,2)+"\n");console.log(f,k.join("."),"=",v)' data/camera/swing.json pieces.lensFloor 'true'
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { sudo apt-get update -qq && sudo apt-get install -y -qq xvfb libgl1-mesa-dri libglx-mesa0 libxcursor1 libxi6 libxrandr2 libxinerama1 libxkbcommon0 >/dev/null
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+      - name: Run 2
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { (Xvfb :99 -screen 0 1280x720x24 > "$RUNNER_TEMP/xvfb.txt" 2>&1 &) ; sleep 3; export DISPLAY=:99; timeout 2400 "$GODOT" --path . --rendering-method gl_compatibility --rendering-driver opengl3 --audio-driver Dummy --script res://tools/flash/flash_worst.gd -- --only=struggle2 --modes=reduced --ticks=60 --skip=40 --size=960x540 --capture="$RUNNER_TEMP/with" --out="$RUNNER_TEMP/out-with" > "$RUNNER_TEMP/play.txt" 2>&1 || { tail -n 30 "$RUNNER_TEMP/play.txt"; exit 1; }; grep -cE "." "$RUNNER_TEMP/play.txt"; ls "$RUNNER_TEMP/with" | head -3; if grep -nE "SHADER ERROR|SCRIPT ERROR" "$RUNNER_TEMP/play.txt"; then exit 1; fi
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
