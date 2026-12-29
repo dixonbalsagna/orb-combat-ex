@@ -1,0 +1,35 @@
+diff --git a/docs/director/pending/orb-state-rows/without.mjs b/docs/director/pending/orb-state-rows/without.mjs
+new file mode 100644
+index 000000000..44be99d77
+--- /dev/null
++++ b/docs/director/pending/orb-state-rows/without.mjs
+@@ -0,0 +1,29 @@
++// Turns named rows of tools/trial-switches.json back to main's value in a tree that tools/orb-state.mjs has set, so a check can run in Orb's state less a few switches.
++//   node docs/director/pending/orb-state-rows/without.mjs <tree> <row id>[,<row id>…]
++// Writes through Tools' own applyRows, which refuses a key that doesn't hold the trial's value; reads every key back. Never on a PC's own checkout.
++import { readFileSync } from 'node:fs';
++import { dirname, join, resolve } from 'node:path';
++import { fileURLToPath } from 'node:url';
++import { applyRows, LIST_FILE, loadList } from '../../../../tools/trial-switches.mjs';
++
++const REPO = resolve(dirname(fileURLToPath(import.meta.url)), '..', '..', '..', '..');
++const [tree, list] = process.argv.slice(2);
++if (!tree || !list) { console.error('usage: without.mjs <tree> <row id>[,<row id>...]'); process.exit(2); }
++const root = resolve(tree);
++if (root === REPO && !(process.env.GITHUB_ACTIONS || process.env.CI)) { console.error('without: refusing to edit this repo\'s own data on a PC'); process.exit(2); }
++const { rows, problems } = loadList(readFileSync(join(root, LIST_FILE), 'utf8'));
++if (problems.length) { console.error(problems.join('; ')); process.exit(1); }
++const ids = list.split(',').map((s) => s.trim()).filter(Boolean);
++const unknown = ids.filter((id) => !rows.some((r) => r.id === id));
++if (!ids.length || unknown.length) { console.error(`without: no such row: ${unknown.join(', ')}`); process.exit(1); }
++const back = (k) => ({ ...k, from: k.to, to: k.from });
++const chosen = rows.filter((r) => ids.includes(r.id)).map((r) => ({ ...back(r), ...(r.more ? { more: r.more.map(back) } : {}) }));
++for (const r of rows) for (const n of r.needs || []) if (ids.includes(n) && !ids.includes(r.id)) console.log(`without: ${r.id} stays on but needs ${n}`);
++for (const l of applyRows(root, chosen)) console.log(`left off: ${l}`);
++let wrong = 0;
++for (const r of chosen) for (const k of [r, ...(r.more || [])]) {
++  const v = k.path.reduce((o, key) => (o == null ? undefined : o[key]), JSON.parse(readFileSync(join(root, k.file || r.file), 'utf8')));
++  if (JSON.stringify(v) !== JSON.stringify(k.to)) { wrong++; console.log(`WRONG ${r.id}: ${k.path.join('.')} is ${JSON.stringify(v)}`); }
++}
++console.log(`without: ${ids.length} row(s) back at main's value, ${wrong} wrong`);
++process.exit(wrong ? 1 : 0);
