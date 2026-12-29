@@ -1,0 +1,100 @@
+diff --git a/ui/hud/ui_hud.gd b/ui/hud/ui_hud.gd
+index 2af7f4a..785c097 100644
+--- a/ui/hud/ui_hud.gd
++++ b/ui/hud/ui_hud.gd
+@@ -7326,6 +7326,10 @@ func _update_teach() -> void:
+ 			return
+ 
+ 
++var _form_at: Array = [-1, -1]
++var _form_since: Array = [9.0, 9.0]
++
++
+ func _update_form(reduced: bool) -> void:
+ 	var o: Dictionary = {} if UiFast.on else _o()   # built (below) only for a chip that is wanted: it is 5 us a frame for nothing otherwise
+ 	for i in range(2):
+@@ -7344,7 +7348,21 @@ func _update_form(reduced: bool) -> void:
+ 		var want: bool = full or (UiFormPrompt.wanted(m) and not hub.sim_paused and _lb < 0.5)
+ 		if want and o.is_empty():
+ 			o = _o()
+-		var plan: Dictionary = UiFormPrompt.plan(m, layout.form[i], layout.s, o) if want else {}
++		var at: int = -1
++		var box: Rect2 = layout.form[i]
++		if want:
++			var up_box := Rect2(Vector2(box.position.x, size.y * 0.16), box.size)
++			var bodies: Array = []
++			for k in range(hub.models.size()):
++				var an: Dictionary = anchor_fn.call(k) if anchor_fn.is_valid() else {}
++				if bool(an.get("visible", false)):
++					bodies.append(UiHints.body_box(an, size))
++			at = UiFormPrompt.place([box, up_box], bodies, _form_at[i], _form_since[i])
++			if at == 1:
++				box = up_box
++		_form_since[i] = 0.0 if at != _form_at[i] and want else float(_form_since[i]) + _dt
++		_form_at[i] = at
++		var plan: Dictionary = UiFormPrompt.plan(m, box, layout.s, o) if want and at >= 0 else {}
+ 		_form_plan[i] = plan
+ 		var was_shown: bool = m.form_shown
+ 		m.form_shown = not plan.is_empty()
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index a527716..5559432 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -10743,6 +10743,28 @@ func _full_sign_rules() -> void:
+ 	_ok(seen[0][0], "the stage: the sign is up before the struggle (%s)" % stage)
+ 	_ok(seen.slice(0, 3) == [[true, false, false], [true, false, false], true], "full sign: through the HUD, none in a struggle or after a beam leaves until the stick is let go, and the hint list goes once decided (struggle before/during/after %s; beam left before/during/after %s; list gone once decided %s)" % [seen[0], seen[1], seen[2]])
+ 	_ok(seen.slice(3, 6) == [[true, true, true], [true, true, true], false], "full sign, control: with the mend off the sign stays and so does the list (struggle before/during/after %s; beam left before/during/after %s; list gone once decided %s)" % [seen[3], seen[4], seen[5]])
++	var anchor_was: Callable = hud.anchor_fn
++	var got: Array = []
++	for clear in [true, false]:
++		UiFormPrompt.keep_clear = clear
++		var on_first: Rect2 = hud.layout.form[0]
++		hud.anchor_fn = func(_k): return {"pos": Vector2(on_first.get_center().x, on_first.end.y + 20.0), "h": 110.0, "visible": true}
++		hud.hub.patch(0, {"rs_held": false})
++		hud._form_since[0] = 9.0
++		hud._form_at[0] = -1
++		await _frames(hud, 3)
++		charge.call()
++		await _frames(hud, 3)
++		got.append([hud._form_at[0], full_up.call()])
++	UiFormPrompt.keep_clear = true
++	hud.anchor_fn = anchor_was
++	hud.hub.patch(0, {"rs_held": false, "form_free": true})
++	await _frames(hud, 3)
++	_ok(got[0] == [1, true], "signs clear: with a body on the first place the full-charge sign takes the second (place, up: %s)" % str(got[0]))
++	_ok(got[1] == [0, true], "signs clear, control: the one fixed place puts it on the body (%s)" % str(got[1]))
++	var two: Array = [Rect2(0, 200, 200, 40), Rect2(0, 100, 200, 40)]
++	var both: Array = [Rect2(0, 90, 50, 200)]
++	_ok(UiFormPrompt.place(two, both, 0, 9.0) == -1 and UiFormPrompt.place(two, [], -1, 0.5) == -1 and UiFormPrompt.place(two, [], 1, 0.0) == 1, "signs clear: both taken shows none, a return waits a second, a free place is kept")
+ 	_ok(up and not ends.has(false), "full sign: up inside an exchange, and gone when the stick is let go or the charge is lost, spoiled or thrown (%s)" % str(ends))
+ 	hud.hub.patch(0, {"avail_transform": true, "form_free": true, "rs_held": false})
+ 	await _frames(hud, 3)
+diff --git a/ui/widgets/ui_form_prompt.gd b/ui/widgets/ui_form_prompt.gd
+index 69515a7..1a2af9c 100644
+--- a/ui/widgets/ui_form_prompt.gd
++++ b/ui/widgets/ui_form_prompt.gd
+@@ -35,6 +35,24 @@ static func full_spent(spent: bool, struggle: bool, held: bool) -> bool:
+ 	return spend_on and (struggle or (spent and held))
+ 
+ 
++static var keep_clear := true   # hud_check's control: off is the one fixed place
++
++
++## Which place a sign takes: 0 the first, 1 the second (just under your own bars, on your side: by your own things, above where fighters fly), -1 neither.
++## It never stands on a body. A place is kept while it is free; a move or a return waits a second after the last change (going away never waits).
++static func place(places: Array, bodies: Array, at: int, since: float) -> int:
++	if not keep_clear:
++		return 0
++	var free := func(k: int) -> bool: return not bodies.any(func(b): return (places[k] as Rect2).intersects(b))
++	if at >= 0 and free.call(at):
++		return at
++	if since >= 1.0:
++		for k in 2:
++			if free.call(k):
++				return k
++	return -1
++
++
+ static func full_wanted(m: UiFighterModel) -> bool:
+ 	return UiData.feature("full_sign") and not m.ai and m.rs_held and m.cstage_of > 0 and m.cstage >= m.cstage_of and not m.ko and m.cinematic == ""
+ 
