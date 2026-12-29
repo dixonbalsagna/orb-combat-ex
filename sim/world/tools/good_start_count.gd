@@ -438,7 +438,7 @@ func _musts(r: Dictionary) -> bool:
 
 
 func _sum(p: int, size: String, rows: Array, secs: int) -> Dictionary:
-	var out: Dictionary = {"planet": p, "size": size}
+	var out: Dictionary = {"planet": p, "size": size, "gen": 3}
 	var none: Array = []   # kinds with no turning place, at either
 	var listedKinds: Dictionary = {}
 	for r in rows:
