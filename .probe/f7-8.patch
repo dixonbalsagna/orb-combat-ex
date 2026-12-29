@@ -1,0 +1,266 @@
+diff --git a/qa/still-ground-game.txt b/qa/still-ground-game.txt
+new file mode 100644
+index 0000000..ce7436e
+--- /dev/null
++++ b/qa/still-ground-game.txt
+@@ -0,0 +1,92 @@
++reduced_pan_cap
++brawl_hits
++reduced_layout_calm
++music
++landmark_swing
++aura_pick
++meet
++look_profiles
++beam_trial
++grab_charge
++ballistic_shots
++flee_rules
++beam_segments
++well
++fast_settle
++kept_target
++pile_on_calm
++walls
++height_tilt
++many_above
++whole_body
++finish_room
++calm_brawl
++pile_wider
++swing_still
++throw_wide
++swing_line
++ground_depth
++ground_cracks
++streets_laid
++ground_scars
++place_mask
++see_through
++near_houses
++soft_blows
++calm_town
++run_calm
++own_opening
++trees_whole
++struck_fall
++building_collapse
++crater_bands
++pile_on_teaching
++planet_map
++planet_map_over
++roof_send
++pack_landing
++fall_flight
++far_flat_out
++entry_ease
++rest_swing
++calm_sweep
++rear_third
++layout_calm_normal
++pile_on_tips
++rest_lens
++plain_fight
++down_grace
++crater_cut_only
++heap_records
++pile_tough
++pile_juggle
++pile_aimed_finish
++pile_knock
++pile_charge
++pile_charge_lands
++pile_beams
++pile_energy
++pile_host_waves
++pile_attack_speed
++slide_out
++pile_charge_shrug
++ground_throw
++starts
++trench
++trench_sized
++plough
++slide_heap
++throw_hold
++throw_open
++slide_proud
++tumble_brace
++random_planet
++skid_slabs
++skid_tear
++plough_debris
++trench_clods
++rubble_calm
++people_run
++line_water
++lens_floor
++near_ramp
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index 15262f0..59fe392 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -131,6 +131,59 @@ func _frame(run: bool = true) -> void:
+ 	await ticked
+ 
+ 
++var _pad_seats: int = 0   # seats a scripted pad plays (the match case)
++var _hp: Dictionary = {}
++var _lost: Array = [0.0, 0.0, 0.0]
++var _wounds: int = 0
++var _turns: int = 0
++var _was_turning: bool = false
++
++
++## The scripted pads of qa/nightly/pileon_big.gd: at the nearest enemy, a light press every seventh tick.
++func _pads() -> void:
++	if _pad_seats == 0:
++		return
++	_in = [SimIntent.new(), SimIntent.new() if _pad_seats > 1 else null]
++	for q in range(_pad_seats):
++		var P = S.fighters[q]
++		if P.out:
++			continue
++		var best = null
++		var near: float = 1e18
++		for k in range(2, S.fighters.size()):
++			var f = S.fighters[k]
++			if f.out or f.hd == null or f.hd.kind == 0:
++				continue
++			var d: float = absf(SimWrap.sdx(P.x, f.x)) + absf(f.y - P.y)
++			if d < near:
++				near = d
++				best = f
++		if best != null:
++			_in[q].mx = signf(SimWrap.sdx(P.x, best.x))
++			_in[q].my = signf(best.y - P.y) if absf(best.y - P.y) > 30.0 else 0.0
++		_in[q].light = S.horde.rest <= 0 and S.tick % 7 == q
++
++
++func _tally() -> void:
++	for k in range(S.fighters.size()):
++		var h: float = S.fighters[k].hp
++		if _hp.has(k) and h < float(_hp[k]) - 0.001:
++			_lost[mini(k, 2)] += float(_hp[k]) - h
++			_wounds += 1
++		_hp[k] = h
++	if S.swing.active and not _was_turning:
++		_turns += 1
++	_was_turning = S.swing.active
++
++
++func _play_words() -> String:
++	var out: PackedStringArray = ["a Pile-On" if S.hordeOn else "a duel"]
++	for q in range(2):
++		var P = S.fighters[q]
++		out.append("seat %d %s" % [q + 1, "PARKED (nobody plays it)" if P.out else ("computer" if P.ai != null else "scripted pad")])
++	return ", ".join(out)
++
++
+ func _idle() -> void:
+ 	_in = [SimIntent.new(), SimIntent.new()]
+ 
+@@ -635,6 +688,7 @@ func _count(name: String, n: int, drive: Callable) -> Dictionary:
+ 			_out("SG MOVES   %s: %d places in %d frames of %d" % [["the picture stood", "the lens came closer", "the body moved on", "both at once"][q], by_view[q], frames_by[q], n])
+ 	var alone: int = 0
+ 	_bowl_say(name, blows, owed.size(), lone, on_purpose)
++	res["blows"] = blows.size()
+ 	var in_turn: Array = [0, 0, 0.0]
+ 	var by_dig: Array = [0, 0]
+ 	for e in told:
+@@ -1397,7 +1451,14 @@ func _case(name: String) -> void:
+ 			if opts.has("sg-two"):   # the picture as with two players at one PC: it splits (Camera's own rule for a match with no person in it)
+ 				_main.split_rig.net_seat = -1
+ 				_main.split_rig.test_human_slot = -1
+-			_main.start_match(int(opts.get("sg-seed", "4")), {"p1": true, "p2": true}, _main._planet_setup() if opts.has("sg-game") else _setup())   # (sg-game: the match --bench plays with the same planet words)
++			var play: String = str(opts.get("sg-play", "pile1"))   # pile1 (the default: what Orb plays most), pile2, duel
++			if not (play in ["pile1", "pile2", "duel"]):
++				_out("SG REFUSED " + name + ": --sg-play is pile1, pile2 or duel, not " + play)
++				return
++			_pad_seats = 0 if play == "duel" else (1 if play == "pile1" else 2)
++			var su: Dictionary = _main._planet_setup() if opts.has("sg-game") else _setup()
++			su.merge({"horde": play != "duel"}, true)   # (always named: a setup that names no "horde" plays a Pile-On wherever its switch is on)
++			_main.start_match(int(opts.get("sg-seed", "4")), {"p1": _pad_seats < 1, "p2": play != "pile2"}, su)   # (a computer seat in a Pile-On is parked, so a pad plays it)   # (sg-game: the match --bench plays with the same planet words)
+ 			while _main.host.loading() or not _main._build_queue.is_empty():
+ 				await get_tree().process_frame
+ 			_bind()
+@@ -1406,14 +1467,33 @@ func _case(name: String) -> void:
+ 				_out("SG REFUSED " + name + ": " + other + ": nothing was counted")
+ 				return
+ 			for k in range(300):
++				_pads()
+ 				await _frame(true)
++			_out("SG play at the start: " + _play_words())
+ 			_out("SG switches in the match as the game has them: %s; %s; hash %s" % [_arm(), "a Pile-On" if S.hordeOn else "not a Pile-On", SimHash.stateHash(S).gameplay])
+ 			var from: int = int(opts.get("sg-from", "0"))   # --sg-from=<tick>: play up to that tick without looking, the ground kept up as in the game
+ 			while S.tick < from and S.game.ko == null and (not S.hordeOn or S.horde.over == 0):
++				_pads()
+ 				await _frame(true)
+ 			var recs: Array = _recs_under()
+ 			_out("SG from tick %d (asked %d): height records in the store's cell under each fighter at the start of the count %s" % [S.tick, from, str(recs)])
+-			var res: Dictionary = await _count(name, int(opts.get("sg-frames", "900")), func(_k): pass)
++			_hp = {}
++			_lost = [0.0, 0.0, 0.0]   # seat 1, seat 2, everyone else
++			_wounds = 0
++			_turns = 0
++			_was_turning = false
++			var recs0: int = int(S.storeN)
++			_tally()
++			var res: Dictionary = await _count(name, int(opts.get("sg-frames", "900")), func(_k):
++				_tally()
++				_pads())
++			_tally()
++			var dug: int = int(res.get("blows", 0))
++			_out("SG play at the end: %s; in the count: body lost, seat 1 %.0f, seat 2 %.0f, others %.0f; wounds %d; new height records %d; blows at the ground seen %d; turns %d" % [_play_words(), _lost[0], _lost[1], _lost[2], _wounds, int(S.storeN) - recs0, dug, _turns])
++			if _lost[0] + _lost[1] + _lost[2] <= 0.0:
++				_out("SG REFUSED match: no body was lost, so there was no fight in the count")
++			if dug == 0:
++				_out("SG BOWL match verdict on blows: REFUSED, no blow at the ground was counted; the count of moving land stands")
+ 			var last: Array = _recs_under()
+ 			var all: Array = recs + last
+ 			all.sort()
+@@ -1577,6 +1657,8 @@ func _run() -> void:
+ 	_bind()
+ 	var vp: Vector2 = pane.cam_rig.get_viewport().get_visible_rect().size
+ 	var other: String = _world_is()   # the run's first line
++	var rows_on: PackedStringArray = str(opts.get("sg-rows", "")).split(",", false)
++	_out(("SG rows on %s" % rows_on[0]) + ("" if rows_on[1] == "1" else ": WARNING, TRENCHES ARE OFF (no `trench` row), so no trenches and this is not the game as played") if rows_on.size() == 2 else "SG rows on: NOT KNOWN (not run through still-ground.sh, or main's data): do not take this for the game as played")
+ 	_out("SG planet=%d size=%s cols=%d screen %s (counted at 1920x1200%s) fill=%s tiles=%d" % [planet, size, S.arenaCols, vp, "" if vp.is_equal_approx(Vector2(WIDE, HIGH)) else ": THE SCREEN IS ANOTHER SIZE, so the framing is not the player's", str(opts.get("sg-fill", "steady")), tg._drawn])
+ 	if other != "":
+ 		_out("SG REFUSED world: " + other + ": nothing was counted")
+diff --git a/qa/still-ground.sh b/qa/still-ground.sh
+index 906aff9..9db4dca 100644
+--- a/qa/still-ground.sh
++++ b/qa/still-ground.sh
+@@ -37,10 +37,12 @@ if [ "$P" = project ]; then
+     # the checkout as it stands, not the last commit: a runner applies its patches and commits nothing
+     git ls-files -z -co --exclude-standard | tar --null -T - -cf - | tar -x -C "$T" || die "the copy of the checkout"
+     echo "SG note: the run tree is the checkout at $(git rev-parse --short HEAD) with $(git status --porcelain | wc -l) changed or new files"
+-    TRIAL=${SG_TRIAL-qa/still-ground-trial.txt}
++    # the match case runs on the game's list (the preview switches and the near ramp's rows), every other case on the preview list
++    case " $* " in "  "|*match*) def=qa/still-ground-game.txt ;; *) def=qa/still-ground-trial.txt ;; esac
++    TRIAL=${SG_TRIAL-$def}
+     if [ -n "$TRIAL" ]; then
+       node --input-type=module -e "
+-        import { readFileSync } from 'node:fs';
++        import { readFileSync, writeFileSync } from 'node:fs';
+         import { applyRows, loadList } from './tools/trial-switches.mjs';
+         const [tree, list] = process.argv.slice(1);
+         const want = new Set(readFileSync(list, 'utf8').split(/[\s,]+/).filter(Boolean));
+@@ -49,6 +51,7 @@ if [ "$P" = project ]; then
+         const chosen = rows.filter((r) => want.has(r.id));
+         const gone = [...want].filter((id) => !rows.some((r) => r.id === id));
+         if (gone.length) console.log('SG note: switches not in this commit: ' + gone.join(' '));
++        writeFileSync(tree + '/../rows.txt', chosen.length + ',' + (chosen.some((r) => r.id === 'trench') ? 1 : 0));
+         console.log('SG note: ' + chosen.length + ' rows on, ' + applyRows(tree, chosen).length + ' values flipped');
+       " "$(win "$T")" "$TRIAL" || die "the switches"
+     fi
+@@ -72,7 +75,7 @@ for c in "${cases[@]}"; do
+   [ -e "$data" ] && die "$data exists: every run starts on a fresh data folder"
+   mkdir -p "$data" || die data
+   rm -f -- "${W:?}/logs/${run:?}.sg" "${W:?}/logs/${run:?}.lines"   # a run that never writes must not show the last one's figures
+-  ORB_RUN_DATA="$(win "$data")" nice -n 10 bash tools/godot-run.sh --time-limit "${SG_LIMIT:-900}" "${target[@]}" --fixed-fps 60 -- "--sg-token=$run" "--sg-case=$c" "--sg-planet=$PLANET" "--sg-size=$SIZE" "--sg-out=$(win "$W/logs/$run.sg")" ${SG_CHECK:+"--sg-check=$SG_CHECK"} ${SG_KIND:+"--sg-kind=$SG_KIND"} ${SG_WORDS:-} > "$W/logs/$run.log" 2>&1
++  ORB_RUN_DATA="$(win "$data")" nice -n 10 bash tools/godot-run.sh --time-limit "${SG_LIMIT:-900}" "${target[@]}" --fixed-fps 60 -- "--sg-token=$run" "--sg-rows=$(cat "$W/rows.txt" 2> /dev/null)" "--sg-case=$c" "--sg-planet=$PLANET" "--sg-size=$SIZE" "--sg-out=$(win "$W/logs/$run.sg")" ${SG_CHECK:+"--sg-check=$SG_CHECK"} ${SG_KIND:+"--sg-kind=$SG_KIND"} ${SG_WORDS:-} > "$W/logs/$run.log" 2>&1
+   code=$?
+   { cat "$W/logs/$run.sg" 2>/dev/null; grep -E "SCRIPT ERROR|Parse Error|SHADER ERROR" "$W/logs/$run.log"; } > "$W/logs/$run.lines"
+   # ground code that did not load can still print figures: say in the lines themselves that they do not stand
