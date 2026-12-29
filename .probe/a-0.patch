@@ -1,0 +1,90 @@
+diff --git a/net/lan.gd b/net/lan.gd
+index c525ab1..314646b 100644
+--- a/net/lan.gd
++++ b/net/lan.gd
+@@ -28,7 +28,7 @@ const SEED: int = 77            # the kit's own match; a host offers its match (
+ ## The energy model on for the LAN as the page has it (its setup word, sim/core/power.gd: the data stays off), with the page's launch travel of 1.5 (the stand-in's
+ ## pre-play review, 2026-11-08: launches at top power outrun the camera at the data's 2.0), and the dash at any range ("dash": Simulation's power-dash, Game
+ ## Design's overnight ruling (c); a sim without it ignores the word). Both PCs read the same setup, and the match key holds it.
+-const SETUP: Dictionary = {"v2": [true, true], "assists": [[], []], "planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.5, "dash": true, "slip": true}   # every key the hub's own setup has, so a saved layout can't make two PCs differ
++const SETUP: Dictionary = {"v2": [true, true], "assists": [[], []], "planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.5, "dash": true, "slip": true, "horde": false}   # every key the hub's own setup has, so a saved layout can't make two PCs differ
+ const AI: Dictionary = {"p1": false, "p2": false}
+ const SETUP2X: Dictionary = {"v2": [true, true, true, true], "assists": [[], [], [], []], "planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.5, "dash": true, "slip": true, "fights": 2, "cross": true, "outside": true, "horde": false}   # --lan-2v2-together: hits across the two fights (sim/core/cross.gd) and Encounter's blows from outside (Simulation's per-setup key, S.stage.outside), a team against a team
+ const SETUP2: Dictionary = {"v2": [true, true, true, true], "assists": [[], [], [], []], "planet": 7, "touch": 3, "planetGen": 3, "intro": false, "power": true, "travel": 1.5, "dash": true, "slip": true, "fights": 2, "horde": false}   # --lan-2v2. Both two-fight setups name "horde": false: the horde has no two-fight form, and SimCore.newMatch reads a setup with no "horde" as the horde switch (data/fight/horde.json), so in a build with it on they would ask for one
+diff --git a/net/tools/lan_cards_check.gd b/net/tools/lan_cards_check.gd
+index 04cdd1e..e8f94da 100644
+--- a/net/tools/lan_cards_check.gd
++++ b/net/tools/lan_cards_check.gd
+@@ -60,7 +60,7 @@ extends SceneTree
+ ## joiner's wait as it was (NetLan.onlineWaitOld) the slow host's row must.
+ ## It passes only if each does.
+ 
+-const ARENA: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "world": "arena"}   # quick to build; the menu's planet is the game's business
++const ARENA: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "world": "arena"}   # quick to build; the menu's planet is the game's business
+ const HOST_AT: String = "192.168.1.20"
+ const JOIN_AT: String = "192.168.1.7"
+ const NOBODY_AT: String = "192.168.1.99"
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index d4b8bc5..27ebe0e 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -574,7 +574,7 @@ func _outOfStep() -> Array:
+ 		saw.append((r.lans[k].stateLog as Array).any(func(x): return String(x.state) == "out_of_step" and bool(x.get("saved", false))))
+ 	_close(r)
+ 	return [found[0], found[1], String(files[0]), String(files[1]), marked, saw[0] and saw[1]]
+-const OFFER: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "touch": 1}}   # the host's own match for the offer rows: another seed and touch-down (another ring, so another world) than the joiner's. Not a Small planet yet: on it a first build and a later one in a process lay lake record 18 apart (World's, reported 2026-12-02), and the worlds would rightly be refused
++const OFFER: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "touch": 1}}   # the host's own match for the offer rows: another seed and touch-down (another ring, so another world) than the joiner's. Not a Small planet yet: on it a first build and a later one in a process lay lake record 18 apart (World's, reported 2026-12-02), and the worlds would rightly be refused
+ 
+ 
+ ## PROTO 10: the joiner adopts the host's match (OFFER) and the match plays and agrees; then hostile offers are refused, each before
+@@ -951,7 +951,7 @@ func _next(r: Dictionary, firstSeed: int = NetLan.SEED) -> Dictionary:
+ ## Each PC's player's automatic helps (a Simple layout's auto burst and auto special), from their own PC whatever the host's set-up said for the two seats.
+ func _helpRows() -> void:
+ 	var simple: Array = ["autoBurst", "specialAuto"]
+-	var held: Dictionary = {"v2": [true, true], "assists": [["autoBurst"], []], "intro": false}   # the host PC's idea of both seats
++	var held: Dictionary = {"v2": [true, true], "assists": [["autoBurst"], []], "intro": false, "horde": false}   # the host PC's idea of both seats
+ 	var offered: Dictionary = {"seed": 4242, "setup": held}
+ 	var keepT: int = ticks
+ 	ticks = 600
+@@ -1182,7 +1182,7 @@ func _againRun(build: Array, first: int, lose: int = -1, oneStep: bool = false,
+ 	var prof: Dictionary = NetLoopback.PROFILES["lan"]
+ 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
+ 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
+-	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false}
++	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false}
+ 	var clockMs: Array = [0.0]
+ 	var at: Array = [0]           # the frame now
+ 	var lans: Array = []
+@@ -1673,7 +1673,7 @@ func _worldPair(change: String, commits: Array = []) -> Array:
+ 	var prof: Dictionary = NetLoopback.PROFILES["lan"]
+ 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
+ 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
+-	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false}
++	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false}
+ 	var hosts: Array = []
+ 	for k in range(2):
+ 		var S: SimState = _w0
+@@ -1792,6 +1792,11 @@ func _init() -> void:
+ 		ok(r.lans[0].net.session.frame < 600 + 2 * NetLan.LAN_AHEAD + 10, "with the hand-over off, a gone PC must freeze the match")
+ 		_close(r)
+ 		ticks = savedN
++		# Every shared setup names its match, so none turns into a Pile-On the day the switch goes on (data/fight/horde.json).
++		# NetTrial.SETUP leaves it out on purpose: its switches are laid over a match, and that setup names it (trial.gd).
++		for named in [["NetLan.SETUP", NetLan.SETUP], ["NetLan.SETUP2", NetLan.SETUP2], ["NetLan.SETUP2X", NetLan.SETUP2X], ["NetTrial.SETUP", NetTrial.SETUP]]:
++			if named[0] != "NetTrial.SETUP":
++				ok((named[1] as Dictionary).has("horde"), "%s names no \"horde\"" % named[0])
+ 		var bare: Dictionary = NetLan.SETUP.duplicate(true)
+ 		bare["power"] = false   # the word off, not left out: with the model on in the data (GW1a), a setup without the word plays it anyway
+ 		var bp: Array = _setupPower(bare)
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 5432c21..ca6f46f 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -13,6 +13,7 @@ extends RefCounted
+ ## the landings of the bodies sent and the bodies that flew on outside their places). Flights counts the rollbacks a flying body crossed.
+ 
+ const LIST: String = "res://tools/trial-switches.json"
++## No "horde" here, on purpose: these switches are laid over a match's setup, Pile-On or not, and that setup names the mode.
+ const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
+ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
+                          # data/combat/depth.json "walls"): SimCore.newMatch copies setup.get("walls", the data's) into S.wallsOn, and SimReplay.dataHash folds depth.json in
