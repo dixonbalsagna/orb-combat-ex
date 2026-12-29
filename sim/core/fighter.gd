@@ -444,6 +444,9 @@ static func contact(S: SimState, f, x0: float, y0: float, z0: float) -> void:
 	var list: Array = WorldStructures.along(S, x0, f.x, rx)
 	if list.is_empty():
 		return
+	list = _dashPass(S, f, list, x0, y0, z0, false)
+	if list.is_empty():
+		return
 	var px: float = x0
 	var py: float = y0
 	var pz: float = z0
@@ -544,6 +547,9 @@ static func contactLine(S: SimState, f, x0: float, y0: float) -> bool:
 	if list.is_empty():
 		wallsForget(f)
 		return false
+	list = _dashPass(S, f, list, x0, y0, f.z, true)
+	if list.is_empty():
+		return false
 	var z: float = f.z
 	var px: float = x0
 	var py: float = y0
@@ -594,6 +600,8 @@ static func contactLine(S: SimState, f, x0: float, y0: float) -> bool:
 ## walk-out never takes a body through a second one or off an edge. Clear of every building, the count is forgotten.
 ## x0, y0: where the tick found him. True when it moved him.
 static func wayOut(S: SimState, f, x0: float, y0: float) -> bool:
+	if dashThrough(S, f):
+		return false   # a passing dash is never walked out
 	var z: float = f.z
 	var near: Array = WorldStructures.near(S, f.x, SimDepth.rx + 400.0)
 	if _lineIn(S, near, f.x, f.y, z) == null:
@@ -696,7 +704,7 @@ static func wallTurn(S: SimState, f, i: SimIntent, held: float, pvx: float, pvy:
 		wallTurnDrop(f)
 		return
 	var lead: float = maxf(f.turnV * float(SimDepth.overLead) * dt, SimDepth.rx)
-	var face: Dictionary = _turnFace(S, f, dir, maxf(lead, 2.0 * SimDepth.BH), 0.0)
+	var face: Dictionary = _dashFace(S, f, dir, maxf(lead, 2.0 * SimDepth.BH), 0.0)
 	if face.is_empty():   # no longer before him
 		wallTurnForget(f)
 		return
@@ -756,7 +764,7 @@ static func _turnLevel(S: SimState, f, i: SimIntent, dir: float, pvx: float, pvy
 	var up: bool = i.my > SimDepth.outDead
 	if not up:
 		f.vy = pvy * (1.0 - SimDepth.overEase)
-	var further: Dictionary = _turnFace(S, f, dir, maxf(f.turnV * float(SimDepth.overLead) * dt, SimDepth.rx), 0.0)
+	var further: Dictionary = _dashFace(S, f, dir, maxf(f.turnV * float(SimDepth.overLead) * dt, SimDepth.rx), 0.0)
 	if not further.is_empty():
 		f.turnB = int(further.b)
 	elif (up or absf(f.vy) < 0.25 * SimDepth.overLeast) and f.vx * dir >= 0.9 * vt:
@@ -782,7 +790,7 @@ static func _turnStart(S: SimState, f, i: SimIntent, down: bool, dt: float) -> b
 		var od: float = SimWrap.sdx(f.x, o.x) * way
 		if od > 0.0 and od < look and absf(o.y - f.y) < 2.0 * SimDepth.BH:
 			look = maxf(od, SimDepth.rx)
-	var face: Dictionary = _turnFace(S, f, way, look, f.vy * float(SimDepth.overLead) * dt)
+	var face: Dictionary = _dashFace(S, f, way, look, f.vy * float(SimDepth.overLead) * dt)
 	if face.is_empty():
 		return false
 	f.turnDir = int(way)
@@ -825,6 +833,104 @@ static func wallTurnDrop(f) -> void:
 	if f.rush == null and f.state != "launched" and f.state != "juggled":
 		f.vx = 0.0
 		f.vy = 0.0
+
+
+## Dash through a house (Orb, 28 December; data/combat/depth.json "dashThrough", off; only with the walls on). A dash by a body at
+## fromTier or higher goes on through a standing building at its own speed and way, and the house breaks as a sent body breaks it
+## (WorldBrunt.through). A barred landmark still stops it. Nothing of the dasher changes.
+static func dashThrough(S: SimState, f) -> bool:
+	if not S.dashThroughOn or not f.input.dash or f.tier < SimDepth.dashFromTier:
+		return false
+	if f.state != "free" and f.state != "charging":
+		return false
+	return SimDetMath.hypot(f.vx, f.vy) >= SimDepth.dashMinShare * flightSpeed(S, f, true, 1.0)
+
+
+static func _in(S: SimState, b, x: float, y: float, z: float) -> bool:
+	if not b.alive or not SimBox.meets(b, x, z, SimDepth.rx, SimDepth.rz):
+		return false
+	var gy: float = WorldStructures.baseY(S, b)
+	return y >= gy - 2.0 * SimDepth.ry and y <= gy + WorldStructures.curH(b)
+
+
+## Before the line contact's own sweeps: each house a passing dash comes to from outside is broken and taken out of the list, so nothing
+## stops or turns it. Barred landmarks stay in the list, and nothing past one is met. A top-form body that lets go inside a house
+## (wallIn below 0) finishes coming out. wallIn is -1 while the step ends inside one, so the director leaves him there.
+static func _dashPass(S: SimState, f, list: Array, x0: float, y0: float, z0: float, line: bool) -> Array:
+	if not S.dashThroughOn:
+		return list
+	var dash: bool = dashThrough(S, f)
+	if not dash and not (f.wallIn < 0 and f.tier >= SimDepth.dashFromTier):
+		return list
+	var kept: Array = []
+	var barred: Array = []
+	var rest: Array = []
+	for bi in list:
+		if WorldSettle.noTarget(S.buildings[bi].landmark):
+			barred.append(bi)
+			kept.append(bi)
+		else:
+			rest.append(bi)
+	var ex: float = f.x
+	var ey: float = f.y
+	var ez: float = f.z
+	if not barred.is_empty():
+		var hb: Dictionary = WorldStructures.sweep(S, barred, x0, y0, z0, ex, ey, ez, SimDepth.rx, SimDepth.ry, SimDepth.rz, line)
+		if hb.hit:
+			ex = hb.x
+			ey = hb.y
+			ez = hb.z
+	for bi in rest:
+		var b = S.buildings[bi]
+		if _in(S, b, x0, y0, z0):
+			continue   # inside already: it was broken as he came to it
+		if dash:
+			var h: Dictionary = WorldStructures.sweep(S, [bi], x0, y0, z0, ex, ey, ez, SimDepth.rx, SimDepth.ry, SimDepth.rz, line)
+			if h.hit:
+				var touching: bool = f.wallIn < 0 and absf(SimWrap.sdx(x0, h.x)) < 0.001 and absf(float(h.y) - y0) < 0.001
+				if not touching:   # the face he ended the last step on is the same entry
+					_dashBreak(S, f, b, float(h.y), x0)
+				f.wallIn = -1
+				continue
+		kept.append(bi)
+	var within: bool = false
+	for bi in rest:
+		if _in(S, S.buildings[bi], f.x, f.y, f.z):
+			within = true
+	f.wallIn = -1 if within else 0
+	return kept
+
+
+## The house through the sent body's own path (WorldBrunt.through: the ladder, floors, neighbours, debris, the event). The dasher's
+## launch fields and every fighter's menace and anguish are put back: a dash is no launch, and nobody gains by the city.
+static func _dashBreak(S: SimState, f, b, y: float, x0: float) -> void:
+	var dir: float = 1.0 if SimWrap.sdx(x0, f.x) >= 0.0 else -1.0
+	var keep: Array = [f.launchBy, f.launchT, f.launchSpecial, f.chainEvt, f.flightHits, f.splashed.duplicate()]
+	var meters: Array = S.fighters.map(func(o): return [o.menace, o.anguish])
+	f.launchBy = f
+	f.launchT = 1.0
+	f.launchSpecial = false
+	f.chainEvt = 0.0
+	f.flightHits = 0
+	f.splashed = PackedInt32Array()
+	WorldBrunt.through(S, f, b, y, SimWrap.wrap(b.x - dir * b.w * 0.5), dir, SimDepth.dashDamageShare)
+	f.launchBy = keep[0]
+	f.launchT = keep[1]
+	f.launchSpecial = keep[2]
+	f.chainEvt = keep[3]
+	f.flightHits = keep[4]
+	f.splashed = keep[5]
+	for n in S.fighters.size():
+		S.fighters[n].menace = meters[n][0]
+		S.fighters[n].anguish = meters[n][1]
+
+
+## The wall ahead for the turn up it (wallTurn): a passing dash sees only barred landmarks.
+static func _dashFace(S: SimState, f, dir: float, lead: float, rise: float) -> Dictionary:
+	var face: Dictionary = _turnFace(S, f, dir, lead, rise)
+	if face.is_empty() or not dashThrough(S, f) or WorldSettle.noTarget(S.buildings[int(face.b)].landmark):
+		return face
+	return {}
 
 
 static func wallTurnForget(f) -> void:

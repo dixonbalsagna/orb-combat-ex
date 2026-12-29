@@ -1268,6 +1268,16 @@
       "path": ["chips", "enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "dash_through",
+      "what": "At the highest power, a dash goes straight through a house and breaks it.",
+      "owner": "Simulation (Orb, 28 December; docs/ep/vision.md)",
+      "file": "data/combat/depth.json",
+      "path": ["dashThrough", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["walls"]
     }
   ]
 }
