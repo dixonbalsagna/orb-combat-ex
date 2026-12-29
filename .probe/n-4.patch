@@ -1,0 +1,24 @@
+diff --git a/render/vfx/tools/skid_check.gd b/render/vfx/tools/skid_check.gd
+index 540df0e..be44f25 100644
+--- a/render/vfx/tools/skid_check.gd
++++ b/render/vfx/tools/skid_check.gd
+@@ -232,6 +232,10 @@ func _turn_rows() -> void:
+ 	var sk := VfxSkid.new()
+ 	sk.reset(3)
+ 	var seen: Dictionary = {"ticks": 0, "sliding": 0, "not on feet": 0, "not rolling": 0, "all three": 0, "ground": {}, "fastest": 0.0}
++	var P := SimCore.createSim()
++	SimCore.newMatch(P, 6)
++	var soil: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(P, SimWrap.wrap(2250.0 * SimConst.PS))
++	SimCore.dispose(P)
+ 	var S: SimState = RealThrow.run(3.0, func(at):
+ 		sk.step(at)
+ 		var body = at.fighters[1]      # what a slab asks of the thrown body, tick by tick
+@@ -242,7 +246,7 @@ func _turn_rows() -> void:
+ 			seen["not rolling"] += 0 if body.tumbleT >= 0 else 1
+ 			seen["all three"] += 0 if (body.slideFeet or body.tumbleT >= 0) else 1
+ 			seen["fastest"] = maxf(seen["fastest"], float(body.slide))
+-			seen["ground"][String(WorldContact.lookAt(at, body.x))] = true)
++			seen["ground"][String(WorldContact.lookAt(at, body.x))] = true, float(soil.get("x", -1.0)))
+ 	print("  a slab's conditions over that throw: %s" % str(seen))
+ 	var met: float = S.fighters[1].x
+ 	print("  that throw met: surface %s, biome %s, at x %.0f, ground %.0f" % [str(WorldContact.surfaceAt(S, met)), WorldBiomes.biomeAt(met), met, WorldTerrain.groundY(S, met, 0.0)])
