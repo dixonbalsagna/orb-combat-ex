@@ -1780,6 +1780,14 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+      - name: "... negative control (each run lays the slide's trench a hundredth of a unit further along: row 23 must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/gap-trench.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --laid-aside --only=23 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
       - name: "The ground's tiles close at every edge, whatever sizes lie side by side, with tiles missing and a trench across them (ground_rim_check)"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_rim_check.gd'
       - name: "... negative control (no tile is told of a wider one beside it: must fail)"
