@@ -50,6 +50,46 @@ func _match_read(at: Array) -> Array:   # what the match reads at these points
 	return out
 
 
+## Every level draws the sea's floor where the match has it: tiles over deep water, their nodes against the match's own ground. Levels 1 and 2 read a lattice node as it
+## stands, without the deep seas, so their floor stood up to some hundreds of units over the finer levels'.
+func _sea_floor(planet: int) -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 77 + planet
+	var seed_: int = int(S.frame.seed)
+	var gen: int = int(S.frame.gen)
+	for L in [0, 1, 2, 3]:
+		var keys: Array = []
+		for t in range(4000):
+			if keys.size() >= 4:
+				break
+			var dir: Vector3 = Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
+			if SimField.heightOf(seed_, gen, 1, dir.x, dir.y, dir.z) < -450.0:
+				var k: int = RenderTileField.key_at(dir, L)
+				if not keys.has(k):
+					keys.append(k)
+		var nodes: int = 0
+		var bad: int = 0
+		var worst: float = 0.0
+		for k in keys:
+			var n: int = RenderTileField.level_n(L)
+			var f: int = int(k) & 7
+			var i: int = (int(k) >> 6) & 511
+			var j: int = (int(k) >> 15) & 511
+			fd._start(int(k))
+			for a in range(0, RenderTileField.CELLS + 1, 5):
+				for b in range(0, RenderTileField.CELLS + 1, 5):
+					var d: Vector3 = RenderTileField.node_dir(f, n, i, j, a, b)
+					var want: float = WorldField.applyRecords(S, d.x, d.y, d.z, SimField.heightOf(seed_, gen, 1, d.x, d.y, d.z))
+					if want > -450.0 or fd._job_band:
+						continue
+					var off: float = absf(float(fd._field_node(f, n, i, j, a, b)[0]) - want)
+					nodes += 1
+					bad += 1 if off > 4.0 else 0
+					worst = maxf(worst, off)
+			fd._job_key = -1
+		_ok(nodes > 0 and bad == 0, "planet %d, level %d: the drawn floor of the deep sea is the match's: %d of %d nodes off (worst %.0f units)" % [planet, L, bad, nodes, worst])
+
+
 func _init() -> void:
 	RenderTileField.read_all = true   # no tile takes points from another here: one made 500 too high would hand them on
 	var t_all: int = Time.get_ticks_msec()
@@ -64,6 +104,7 @@ func _init() -> void:
 		fd = RenderTileField.new()
 		_field_ready()
 		var span: float = float(SimConst.NC) * SimConst.COL
+		_sea_floor(planet)
 		var spots: Array = [S.fighters[0].x, S.buildings[0].x, S.buildings[S.buildings.size() / 2].x, span * 0.3]
 		for i in range(SimConst.NC):
 			if absf(WorldTerrain.groundY(S, float(i) * SimConst.COL) - WorldWater.SEA_LEVEL) < 40.0:

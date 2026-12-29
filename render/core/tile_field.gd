@@ -1323,6 +1323,8 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 		idx = WorldField.ensure(_F, f, ni, nj)
 		h = _F.h[idx]
 		dp = WorldField.dirOf(f, ni, nj, nN)
+		if h < 0.0 and _F.P.deepSea:   # a node holds the natural ground: the deep seas are laid on at the read, as WorldField.sample and block lay them
+			h = WorldDeep.bedOnField(_F, dp[0], dp[1], dp[2], h)
 	reads += 1
 	var wet: float = 0.0
 	if _job_recs:
