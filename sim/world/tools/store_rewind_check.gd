@@ -298,38 +298,55 @@ func _rows() -> void:
 	_sum(total, _fresh(S, at))
 	ok(total == [0, 0, 0] and a == 0 and b == m3, "swapped blocks, saved and restored (%d listed), then back to before the swap (%d listed of %d): as a fresh index (%d, %d, %d)" % [a, b, m3, total[0], total[1], total[2]])
 	# water written on older records, then a restore: built again where the entry carries a later level (eff) or a dropped record held water (moved), cut where only kept records did
-	var listedW: Array = []
-	var wantW: Array = []
-	var levels: int = 0
-	var rises: int = 0
-	for how in ["older", "dropped", "kept"]:
-		var save4: NetSnapshot = NetSnapshot.take(S, pool)
-		var m4: int = S.storeN
-		_marks(S, q, 5)
-		var ent: Dictionary = WorldStore._index(S)
-		ent["eff"] = {m4 - 1: [1234.5, 0.0, WorldStore.DRY]} if how == "older" else {}
-		ent["moved"] = {(m4 if how == "dropped" else m4 - 1): true}
-		ent["rise"] = {m4 - 1: [0.0, 0.0, 0.0, 1.0]}
-		NetSnapshot.restore(S, save4, pool)
-		listedW.append(_listed(S))
-		wantW.append(0 if how == "kept" else m4)
-		levels += _levels(S)
-		rises += WorldStore._index(S).get("rise", {}).size()
-		WorldStore._ix.erase(S.get_instance_id())
-		WorldStore._index(S)
-	ok(levels == 0 and rises == 0 and listedW == wantW, "water on an older record, on a dropped one, on a kept one: levels as a fresh index's (%d differ), %d rise entries left over, records listed %s, wanted %s" % [levels, rises, str(listedW), str(wantW)])
-
-	# real joined water among the dropped records: _rewind refuses (no cheap exact cut), the index is built anew and reads as a fresh one
+	# real water among the dropped records: the water's tables are taken back with them. Same as a fresh index, bit for bit
 	soak = true
-	var saveW: NetSnapshot = NetSnapshot.take(S, pool)
-	var mW: int = S.storeN
-	_marks(S, q, 40)
+	var fell0: int = WorldStore.rebuilt
+	var held: int = 0
+	var listedW: int = 0
+	var off: int = 0
+	var tables: int = 0
+	for drop in [1, 8, 48]:
+		var saveW: NetSnapshot = NetSnapshot.take(S, pool)
+		var mW: int = S.storeN
+		var wet: int = 0
+		while wet < drop:
+			_mark(S, q, 1400.0)
+			if S.store[(S.storeN - 1) * WorldStore.STRIDE + WorldStore.O_WATER] > WorldStore.DRY * 0.5:
+				wet += 1
+		_reads(S, at)
+		held = WorldStore._index(S).get("eff", {}).size()
+		var ew: Dictionary = WorldStore._index(S)
+		print("  note: %d wet dropped: %d writes in the log, it reaches back to record %d, the rollback goes to %d" % [drop, ew.undo.size(), ew.floor, mW])
+		NetSnapshot.restore(S, saveW, pool)
+		listedW += _listed(S)
+		off += _levels(S)
+		var id: int = S.get_instance_id()
+		var kept: Dictionary = WorldStore._index(S)
+		WorldStore._ix.erase(id)
+		var built: Dictionary = WorldStore._index(S)
+		for key in ["eff", "moved", "noted", "moves", "until"]:
+			if kept[key] != built[key]:
+				tables += 1
+		WorldStore._ix[id] = kept
+	var fell: int = WorldStore.rebuilt - fell0
+	ok(held > 0 and listedW == 0 and off == 0 and tables == 0 and fell == 0, "water on real dropped records (1, 8 and 48 wet; %d levels held): taken back (%d listed again), levels as a fresh index's (%d differ), %d tables differ, built from nothing %d times" % [held, listedW, off, tables, fell])
+	var cap: int = WorldStore.undoCap
+	WorldStore.undoCap = 64
+	var saveC: NetSnapshot = NetSnapshot.take(S, pool)
+	var mC: int = S.storeN
+	var wetC: int = 0
+	while wetC < 48:
+		_mark(S, q, 1400.0)
+		if S.store[(S.storeN - 1) * WorldStore.STRIDE + WorldStore.O_WATER] > WorldStore.DRY * 0.5:
+			wetC += 1
 	_reads(S, at)
-	var wet: int = WorldStore._index(S).get("eff", {}).size()
-	NetSnapshot.restore(S, saveW, pool)
-	var listedReal: int = _listed(S)
-	var off: int = _levels(S)
-	ok(wet > 0 and listedReal == mW and off == 0, "water on real dropped records (%d levels held): built anew (%d listed of %d), levels as a fresh index's (%d differ)" % [wet, listedReal, mW, off])
+	var long: int = WorldStore._index(S).undo.size()
+	NetSnapshot.restore(S, saveC, pool)
+	var before: int = WorldStore.rebuilt
+	var listedC: int = _listed(S)
+	ok(long <= 64 and WorldStore.rebuilt == before + 1 and listedC == mC and _levels(S) == 0 and S.storeN == mC, "a log held to 64 writes (%d in it): a rollback further back than it reaches is built from nothing (%d times), same levels" % [long, WorldStore.rebuilt - before])
+	WorldStore.undoCap = cap
+	print("  note: the whole check took an index back %d times and built one over another %d times" % [WorldStore.rewound, WorldStore.rebuilt])
 	soak = false
 	# another planet size: a record's boxes follow it, so the entry is built again, both a current one and one a restore would have cut
 	var nc: int = SimConst.PLANET_NC

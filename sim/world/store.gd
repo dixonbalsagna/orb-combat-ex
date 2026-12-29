@@ -41,6 +41,9 @@ const CRACK_WIDTH: float = 24.0      # a crack's half width in units: full inten
 static var _ix: Dictionary = {}      # state instance id -> {n, hash, R, grid, sup, cull}: the derived index (sup: the records another supersedes, a pure function of the store; R: the planet's radius the boxes were listed at; cull: by box, the records' places and reaches packed, _cull; with rewindCut also runs: the store's hash at each count, journal: the box keys in the order records joined them, ends: the journal's length after each record)
 static var rewindCut: bool = true    # THE SWITCH: a store put back to fewer records (a network rollback) has those taken off the index's lists (_rewind) instead of every record listed again
 static var listed: int = 0           # records listed into an index since the program began: a count for checks, never state
+static var undoCap: int = 16384  # writes the water's log keeps (only wet records write it); a rollback further back than it reaches is built from nothing
+static var rewound: int = 0    # counts, for checks and probes: indexes taken back after a rollback,
+static var rebuilt: int = 0    # and ones built from nothing over an index that was there
 static var rewindNoCut: bool = false # tests only: a rewind leaves the dropped records on the lists (store_rewind_check --negative-control)
 static var rewindBlindWater: bool = false # tests only: a rewind cuts an entry that carries water written on older records (store_rewind_check --negative-control)
 
@@ -131,12 +134,17 @@ static func _index(S) -> Dictionary:
 	var ent = _ix.get(id)   # (no default: a read with the index current allocates nothing)
 	if ent == null or int(ent.n) != int(S.storeN) or int(ent.hash) != int(S.storeHash) or float(ent.R) != _R():
 		if rewindCut and ent != null and _rewind(S, ent):
+			rewound += 1
 			return ent
+		if ent != null:
+			rebuilt += 1   # a current index was there and could not be taken back: built from nothing
 		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "R": _R(), "grid": {}, "sup": {}, "cull": {}, "eff": {}, "rise": {}, "moved": {}, "moves": [], "noted": {}, "until": 0.0}
 		if rewindCut:
 			ent["runs"] = [0]
 			ent["journal"] = []
 			ent["ends"] = []
+			ent["undo"] = []
+			ent["floor"] = 0   # the fewest records the log can still take the tables back to
 		var h: int = 0
 		for k in range(int(S.storeN)):   # in order, as they were added: what the water did after each is what it did then
 			_take(ent, S, k)
@@ -159,12 +167,10 @@ static func _rewind(S, ent: Dictionary) -> bool:
 	var m: int = int(S.storeN)
 	if not ent.has("runs") or m >= int(ent.n) or int(ent.runs[m]) != int(S.storeHash) or float(ent.R) != _R():
 		return false
+	if not ent.has("undo") or m < int(ent.floor):
+		return false
 	if not rewindBlindWater:
-		if not ent.get("eff", {}).is_empty():
-			return false
-		for k in ent.get("moved", {}):   # a dropped record held water: moved, rise and until would keep it
-			if k >= m:
-				return false
+		_unwater(ent, m)
 	var grid: Dictionary = ent.grid
 	var journal: Array = ent.journal
 	var ends: Array = ent.ends
@@ -1268,6 +1274,7 @@ static func _shape(S, k: int) -> Array:
 ## (24 December): water that n's touches and that stands higher drains to n's, and n itself settles at the lowest water it breaks into, so a cut from the sea leaves no piece standing at the old level. Only water
 ## the planet itself holds up (a lake's bed, a river's channel) keeps its own. A pure function of the records in their order, so it is the same after a rollback.
 static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
+	_keep(ent, n, "moved", n)
 	ent.moved[n] = true
 	var t0: float = _born(S, n)
 	var until: float = t0 + _riseBound(S, n)
@@ -1281,6 +1288,7 @@ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
 			if h > DRY * 0.5 and h < low - 1.0:
 				low = h
 		if low < at:
+			_keep(ent, n, "eff", n)
 			ent.eff[n] = [low, t0, at]
 			ent.rise.erase(n)
 			at = low
@@ -1299,6 +1307,7 @@ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
 					drains = held <= WorldFill.tableWater(S, s[0], s[1]) + 1.0   # (as it was: only a pool of its own ground water)
 				if drains:
 					_note(ent, changed, k, held, n)
+					_keep(ent, n, "eff", k)
 					ent.eff[k] = [float(cur[1]), t0, held]
 					ent.rise.erase(k)
 					until = maxf(until, t0 + _riseBound(S, k))
@@ -1314,17 +1323,52 @@ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
 			if had != null and lv <= float(had[0]) + 1.0:
 				continue
 			_note(ent, changed, k, DRY if had == null else float(had[0]), n)
+			_keep(ent, n, "eff", k)
 			ent.eff[k] = [lv, t0, DRY if had == null else float(had[0])]
 			ent.rise.erase(k)
 			until = maxf(until, t0 + _riseBound(S, k))
 			stack.append([k, lv, bool(cur[2]) and lv >= float(cur[1]) - 1.0])
+	if until > float(ent.until):
+		_keep(ent, n, "until", 0)
 	ent.until = maxf(float(ent.until), until)
 
 
 ## An older record whose water this spread changes: kept for the moving list, and (once a spread, the surface it had before it) for the cue.
+## Before record `by` writes one of the water's tables: what stood there, so a rewind past `by` can put it back.
+static func _keep(ent: Dictionary, by: int, what: String, k: int) -> void:
+	if not ent.has("undo") or (what == "moved" and ent.moved.has(k)):   # (a mark that stands already changes nothing)
+		return
+	var was = ent.until if what == "until" else ent[what].get(k)
+	ent.undo.append([by, what, k, was])
+	if ent.undo.size() > undoCap:   # the older half goes
+		var half: int = ent.undo.size() / 2
+		ent.floor = int(ent.undo[half - 1][0]) + 1
+		ent.undo = ent.undo.slice(half)
+
+
+## Takes back what records m and on did to the water's tables, newest first.
+static func _unwater(ent: Dictionary, m: int) -> void:
+	var kept: int = ent.moves.size()   # (written in record order: no log needed)
+	while kept > 0 and int(ent.moves[kept - 1][0]) >= m:
+		kept -= 1
+	if kept < ent.moves.size():
+		ent.moves = ent.moves.slice(0, kept)   # another Array: a reader of waterMoves may go by the Array itself
+	var log: Array = ent.undo
+	while not log.is_empty() and int(log.back()[0]) >= m:
+		var e: Array = log.pop_back()
+		if e[1] == "until":
+			ent.until = e[3]
+		elif e[3] == null:
+			ent[e[1]].erase(e[2])
+		else:
+			ent[e[1]][e[2]] = e[3]
+
+
 static func _note(ent: Dictionary, changed, k: int, was: float, by: int) -> void:
+	_keep(ent, by, "moved", k)
 	ent.moved[k] = true
 	if ent.noted.get(k, -1) != by:   # (waterMoves: once for each newer record and older one, one look however many a record changes)
+		_keep(ent, by, "noted", k)
 		ent.noted[k] = by
 		ent.moves.append([by, k])
 	if changed != null and not changed.any(func(c): return c[0] == k):
