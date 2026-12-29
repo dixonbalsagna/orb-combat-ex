@@ -1,0 +1,40 @@
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index 26f48e9..1c5f633 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -1253,11 +1253,35 @@ func _case(name: String) -> void:
+ 			for k in range(300):
+ 				await _frame(true)
+ 			_out("SG switches in the match as the game has them: %s; %s; hash %s" % [_arm(), "a Pile-On" if S.hordeOn else "not a Pile-On", SimHash.stateHash(S).gameplay])
++			var from: int = int(opts.get("sg-from", "0"))   # --sg-from=<tick>: play up to that tick without looking, the ground kept up as in the game
++			while S.tick < from and S.game.ko == null and (not S.hordeOn or S.horde.over == 0):
++				await _frame(true)
++			var recs: Array = _recs_under()
++			_out("SG from tick %d (asked %d): height records in the store's cell under each fighter at the start of the count %s" % [S.tick, from, str(recs)])
+ 			var res: Dictionary = await _count(name, int(opts.get("sg-frames", "900")), func(_k): pass)
++			var last: Array = _recs_under()
++			var all: Array = recs + last
++			all.sort()
++			var middle: float = 0.5 * float(all[1] + all[2])
++			_out("SG records at the end of the count %s; the middle of the four %.1f%s" % [str(last), middle, "; no stage: under 10, so this count says nothing about late ground" if middle < 10.0 else ""])
+ 			_out("SG match ended with hash %s" % SimHash.stateHash(S).gameplay)
+ 			_say(name, res)
+ 
+ 
++## Height records in the store's grid cell under each of the two fighters (the cell the game's own height read looks in, not exactly one tile).
++func _recs_under() -> Array:
++	var out: Array = [0, 0]
++	if int(S.storeN) == 0:
++		return out
++	var R: float = WorldStore._R()
++	var ent: Dictionary = WorldStore._index(S)
++	for s in range(2):
++		SimField.pointAt(S, S.fighters[s].x)
++		var key: int = WorldStore._key(WorldStore._box(SimField.ox * R), WorldStore._box(SimField.oy * R), WorldStore._box(SimField.oz * R))
++		out[s] = ent.grid[key].size() if ent.grid.has(key) else 0
++	return out
++
++
+ ## The ground's switches, read from the running game and not from the words it was given.
+ func _arm() -> String:
+ 	var kept = fd.get("kept")

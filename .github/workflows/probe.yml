@@ -1,0 +1,153 @@
+name: Probe
+on:
+  push:
+    branches: ['proof/probe-**']
+permissions:
+  contents: read
+concurrency:
+  group: probe-${{ github.ref }}
+  cancel-in-progress: true
+defaults:
+  run:
+    shell: bash
+jobs:
+  t7ons:
+    name: "A real 45 degree turn, planet 7 beds, ramp on (as before)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t7ons-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7ons-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7ons-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7ons-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7ons-4.patch
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { SG_KIND=new SG_LIMIT=3000 SG_TRIAL=qa/still-ground-ramp.txt SG_WORDS="--sg-game --ramptell --rampliftold --planet=7 --planetsize=big --planetgen=3 --sg-real=750 --sg-opens=0 --sg-start=beds,1 --sg-turn=45" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 7 big turnstart
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t7onm:
+    name: "A real 45 degree turn, planet 7 beds, ramp on (mended)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t7onm-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7onm-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7onm-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7onm-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t7onm-4.patch
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { SG_KIND=new SG_LIMIT=3000 SG_TRIAL=qa/still-ground-ramp.txt SG_WORDS="--sg-game --ramptell --planet=7 --planetsize=big --planetgen=3 --sg-real=750 --sg-opens=0 --sg-start=beds,1 --sg-turn=45" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 7 big turnstart
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t9ons:
+    name: "A real 45 degree turn, planet 9 rift, ramp on (as before)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t9ons-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9ons-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9ons-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9ons-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9ons-4.patch
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { SG_KIND=new SG_LIMIT=3000 SG_TRIAL=qa/still-ground-ramp.txt SG_WORDS="--sg-game --ramptell --rampliftold --planet=9 --planetsize=big --planetgen=3 --sg-real=750 --sg-opens=0 --sg-start=rift,1 --sg-turn=45" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 9 big turnstart
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
+  t9onm:
+    name: "A real 45 degree turn, planet 9 rift, ramp on (mended)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Set the tree up
+        run: |
+          git apply --index --exclude='.github/workflows/*' .probe/t9onm-0.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9onm-1.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9onm-2.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9onm-3.patch
+          git apply --index --exclude='.github/workflows/*' .probe/t9onm-4.patch
+      - name: Import project
+        id: imp
+        run: |
+          "$GODOT" --headless --path . --import 2>&1 | tee "$RUNNER_TEMP/import.log"
+          if grep -A1 "SCRIPT ERROR: Parse Error" "$RUNNER_TEMP/import.log"; then echo "FAIL a script does not load"; exit 1; fi
+      - name: Run 1
+        if: ${{ !cancelled() && steps.imp.outcome == 'success' }}
+        run: |
+          set -o pipefail
+          set +e
+          { SG_KIND=new SG_LIMIT=3000 SG_TRIAL=qa/still-ground-ramp.txt SG_WORDS="--sg-game --ramptell --planet=9 --planetsize=big --planetgen=3 --sg-real=750 --sg-opens=0 --sg-start=rift,1 --sg-turn=45" bash qa/still-ground.sh "$RUNNER_TEMP/sg" project 9 big turnstart
+          } 2>&1 | tee run.log; code=$?
+          set -e
+          if grep -nE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log | head -5; then :; fi
+          if grep -qE '^ *FAIL|SCRIPT ERROR:|Failed to load script|[: ][1-9][0-9]* (check\(s\)|rows|check) failed|(FAILED|failed) \([1-9]' run.log; then echo "RED BY ITS OWN WORDS (exit $code)"; exit 1; fi
+          exit $code
