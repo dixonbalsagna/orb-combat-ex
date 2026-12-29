@@ -1,0 +1,13 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+index 14f742d..5f46782 100644
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -719,7 +719,7 @@ func _climb(t: int, S: SimState) -> void:
+ 	main.host.hub.pad_stick(0, 0.0, way)   # (up is +1: the hub's word, not the engine's)
+ 	main.host.hub.pad_trigger(0, "lt", 1.0 if way != 0.0 else 0.0)   # (flat out, as a player flies there; without it the climb alone is a minute)
+ 	if t % 60 == 0 or _down >= 0 and t <= _down + 120 and t % 10 == 0:
+-		print("CLIMB tick %d: %.1f body heights up, x %.1f, tilt %.2f degrees, the horizon held at %.2f, the most it tips %.1f, height tilt %s, more horizon %s, wider by %.2f, halves %.2f" % [t, up, A.x, rig.ht, rig.ht_horizon, rig.ht_cap, str(rig.height_tilt), str(rig.more_horizon), rig.pile_wider, rig.sep])
++		print("CLIMB tick %d: %.1f body heights up, x %.1f, tilt %.2f degrees, the horizon held at %.2f, the most it tips %.1f, height tilt %s, more horizon %s, their own climb %s (players %d, stick %.2f, asks for %.1f degrees), wider by %.2f, halves %.2f" % [t, up, A.x, rig.ht, rig.ht_horizon, rig.ht_cap, str(rig.height_tilt), str(rig.more_horizon), "yes" if rig._mh_goal > 0.0 and rig._mh_stops(S, A) == "" else "no: " + (rig._mh_stops(S, A) if rig._mh_stops(S, A) != "" else "the camera asks for nothing"), rig._mh_here, A.heldMy, rig._mh_goal, rig.pile_wider, rig.sep])
+ 
+ 
+ ## --hops: the stick for this tick, up or down.

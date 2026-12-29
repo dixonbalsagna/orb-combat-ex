@@ -1,0 +1,132 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 30e7764d31310f94262bb8a5bdb22e9be93a0c20..0b0e9758a20691d7ae24dbe018a913b1210ca575 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1072,6 +1072,13 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FEET FOLLOW: [1-9][0-9]* check\(s\) failed' "$out"
++      - name: "... negative control (one tile's things a frame, the rest as the fill's time allows: row 3 must fail)"
++        run: |
++          out="${RUNNER_TEMP}/feet-slices.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/feet_follow_check.gd -- --inslices > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL late' "$out"
+       - name: Animation capsules (the ten capsules round the posed body hold the body, read only)
+         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
+       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 12b374f5f133f54dc33cd5097162085eefe2a8b1..b59c4f055061a41cf61d35f0ac633667a8331695 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -319,6 +319,10 @@ var _foots: Array = []               # [multimesh, next instance] still to be se
+ var _feet_own: Dictionary = {}       # the multimeshes that are set on new ground by whoever placed them (the crowd: PlanetView)
+ var _feet_due: Dictionary = {}       # tiles (TILE_GROOVE_LEVEL) with new ground: what stands on them is set down again
+ static var feet_follow: bool = true  # off (tools only): it stays where the load put it, on the widest tiles' ground
++const FEET_A_FRAME: int = 80         # so many things a frame (about 11 us each on GitHub's machine), but none waits for more than FEET_LATE frames
++const FEET_LATE: int = 2
++static var feet_soon: bool = true    # off (a check's control): one tile's things a frame at least, the rest as the fill's time allows
++var feet_cost: Array = [0, 0, 0, 0]  # the frame that took longest over them: tiles, things read, things set, us by the clock on the wall
+ static var feet_record: bool = false # tools only: feet_set keeps what's set down again (a headless run keeps no MultiMesh data)
+ var feet_set: Dictionary = {}        # ... [multimesh, instance] -> height
+ var feet_wet: Dictionary = {}        # [multimesh, instance] -> its shape: what the ground drawn now has water under. It comes back if finer ground there is dry
+@@ -5279,26 +5283,37 @@ func _feet_ask(k: int) -> void:
+ 	var j: int = (k >> 15) & 511
+ 	if L >= G:
+ 		var on: int = key_of(f, G, i >> (L - G), j >> (L - G))
+-		if _stand_by.has(on):
+-			_feet_due[on] = true
++		if _stand_by.has(on) and not _feet_due.has(on):
++			_feet_due[on] = _frame
+ 		return
+ 	var n: int = 1 << (G - L)
+ 	for b in range(n):
+ 		for a in range(n):
+ 			var on: int = key_of(f, G, i * n + a, j * n + b)
+-			if _stand_by.has(on):
+-				_feet_due[on] = true
++			if not _stand_by.has(on):
++				continue
++			var finer: bool = false   # finer ground lies there already: what stands on it stays as it is
++			for up in range(G - L):
++				finer = finer or _layer.has(key_of(f, G - up, (i * n + a) >> up, (j * n + b) >> up))
++			if not finer and not _feet_due.has(on):
++				_feet_due[on] = _frame
+ 
+ 
+-## ... in the frame the ground is drawn, one tile's at least; the rest as the fill's time allows.
++## ... in the frame the ground is drawn, up to FEET_A_FRAME things; the rest FEET_LATE frames later at most, whatever it costs (until 29 December 2026 one tile's at least and the rest as the fill's time allowed: up to 5 frames late).
+ func _feet_slice(t0: int, budget_us: int) -> void:
+ 	if _feet_due.is_empty() or not _foots.is_empty():   # (while the load still sets them, those set already wait for it)
+ 		return
++	var wall: int = Time.get_ticks_usec()
++	var did: Array = [0, 0, 0]
+ 	for on in _feet_due.keys():
++		if feet_soon and int(did[1]) > 0 and int(did[1]) + _stand_by.get(on, []).size() > FEET_A_FRAME and _frame - int(_feet_due[on]) < FEET_LATE:
++			continue
+ 		_feet_due.erase(on)
++		did[0] += 1
+ 		for e in _stand_by.get(on, []):
+ 			if int(e[1]) < 0 or _feet_own.has(e[0]):
+ 				continue
++			did[1] += 1
+ 			var fh: float = height_at(e[4])
+ 			var mm: MultiMesh = e[0]
+ 			var t: Transform3D = mm.get_instance_transform(int(e[1]))
+@@ -5316,9 +5331,13 @@ func _feet_slice(t0: int, budget_us: int) -> void:
+ 				t.basis = feet_wet[id]
+ 				feet_wet.erase(id)
+ 			mm.set_instance_transform(int(e[1]), t)
++			did[2] += 1
+ 			spend(RenderLook.TILE_STEADY_FOOT_US)
+-		if clock_us() - t0 > budget_us:
++		if not feet_soon and clock_us() - t0 > budget_us:
+ 			break
++	wall = Time.get_ticks_usec() - wall
++	if wall > int(feet_cost[3]):
++		feet_cost = [did[0], did[1], did[2], wall]
+ 
+ 
+ func _foot_slice(t0: int, budget_us: int) -> void:
+diff --git a/render/tools/feet_follow_check.gd b/render/tools/feet_follow_check.gd
+index 6d7364fc5b3c8683a43192f1b9b3bda6aebdbcb7..04c77fce0834ad9038e0e9eadd2dc9a099006f54 100644
+--- a/render/tools/feet_follow_check.gd
++++ b/render/tools/feet_follow_check.gd
+@@ -3,15 +3,16 @@ extends SceneTree
+ ## data, so the check stands its own things: PER of them behind the line some way from the start, set as the load sets the others. Then the fighters go there, the fine tiles come, and every one has to be on the new ground.
+ ##   1. found: the ground under at least LEAST of them changed by MOVED or more, or there's nothing to follow;
+ ##   2. feet: each stands on the drawn ground, or is gone where the fine ground has water;
+-##   3. late: none is behind its ground for more than LATE frames.
++##   3. late: none is behind its ground at the end of more than LATE frames in a row.
+ ##   godot --headless --path . --script res://render/tools/feet_follow_check.gd [-- --as-before]
+-## --as-before: they stay as the load set them, as before: rows 2 and 3 must fail. The last line is "FEET FOLLOW: N check(s) failed".
++## --as-before: they stay as the load set them, as before: rows 2 and 3 must fail. --inslices: one tile's things a frame at least, the rest as the fill's time allows: row 3 must fail.
++## It tells what the dearest frame cost. Headless that's this check's own things; on a screen the match's own stand there too. The last line is "FEET FOLLOW: N check(s) failed".
+ 
+ const PER: int = 240
+ const LEAST: int = 24
+ const MOVED: float = 5.0     # units
+ const TOL: float = 0.01
+-const LATE: int = 3          # frames
++const LATE: int = 2          # frames
+ const WAIT: int = 900        # frames for the fine tiles at each place
+ 
+ var main: Node
+@@ -20,7 +21,9 @@ var fails: int = 0
+ 
+ func _initialize() -> void:
+ 	RenderTileField.feet_follow = not OS.get_cmdline_user_args().has("--as-before")
++	RenderTileField.feet_soon = not OS.get_cmdline_user_args().has("--inslices")
+ 	RenderTileField.feet_record = true
++	UiHud.notice_auto = false   # on a screen the notice would hold the match
+ 	var vpn := SubViewport.new()
+ 	vpn.size = Vector2i(1280, 720)
+ 	root.add_child(vpn)
+@@ -127,5 +130,6 @@ func _run() -> void:
+ 	_ok(off == 0, "feet: %d of them stand off the ground that's drawn, by %.1f units at most; %d are gone where the fine ground has water" % [off, worst, gone])
+ 	_ok(late <= LATE, "late: %d frames at most between the ground and what stands on it (%d allowed)" % [late, LATE])
+ 	print("     the longest fill: %.1f ms on its work clock" % (us / 1000.0))
++	print("     told: the frame that took longest over what stands there: %d tiles, %d things read, %d set, %d us by the clock on the wall; %d things stand on the ground in all" % (tf.feet_cost + [tf._standing.size()]))
+ 	print("FEET FOLLOW: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
