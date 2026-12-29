@@ -1,0 +1,145 @@
+World, 29 December (EP): the crown measure reads at half the crest spacing, not the fine grain; the sheet draws the outline seen from the side, the cut thin inside it, and prints the crown figure; "planet" in its size line. NOT PARSED (the .mjs passes node --check), NOT RUN. After giants-crown.
+
+diff --git a/sim/world/ranges.gd b/sim/world/ranges.gd
+index 38c6709..edae8d2 100644
+--- a/sim/world/ranges.gd
++++ b/sim/world/ranges.gd
+@@ -388,8 +388,10 @@ static func _ruled(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, foun
+ 		var target: float = natural[pick] + rule.rise
+ 		var add: float = INF
+ 		var crown: float = 0.0
++		var read: Array = [0.0, 0.0]
+ 		if SimConst.PLANET_NC > SimConst.PLANET_NC_MEDIUM:
+-			crown = _crownLack(q, P, f[4], f[5], f[6], rho / P.R, rule.rise)
++			read = _crownLack(q, P, f[4], f[5], f[6], rho / P.R, rule.rise)
++			crown = clampf(1.0 - read[0] / maxf(read[1], 1.0e-9), 0.0, 1.0)
+ 		var one := PackedFloat64Array([f[4], f[5], f[6], 1.0, rho, crown])
+ 		var under: PackedFloat64Array = _around(P, f[4], f[5], f[6], rho, RULE_STEPS * (2 if SimConst.PLANET_NC > SimConst.PLANET_NC_MEDIUM else 1))   # (crest lines need the finer grid)
+ 		for i in range(0, under.size(), 3):
+@@ -399,7 +401,7 @@ static func _ruled(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates, foun
+ 		add = 0.0 if add == INF else maxf(add, 0.0)
+ 		domes.append_array(PackedFloat64Array([f[4], f[5], f[6], add, rho, crown]))
+ 		out.append_array(PackedFloat64Array([float(f[1]), f[2], f[3], 0.0]))
+-		pl.told = {"natural": natural[pick], "highest": highest, "add": add, "places": order.size(), "crown": crown}
++		pl.told = {"natural": natural[pick], "highest": highest, "add": add, "places": order.size(), "crown": crown, "under": read[0], "lines": read[1]}
+ 		found[pick][0] = 0.0
+ 	pl.domes = domes   # (only now: the natural ground above is read without them)
+ 	return out
+@@ -478,19 +480,23 @@ static func _crest(q: Numbers, P: WorldPlanet.Planet, rho: float, px: float, py:
+ 
+ 
+ ## How much of the crown a mountain at this place should take, 0 to 1: the share of the lines' own brokenness that the ground underneath lacks. Both are read the same
+-## way on two rings round the summit: how far each of 24 points stands off the line between its neighbours. Ground already as broken as the lines takes none.
+-static func _crownLack(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z: float, r: float, rise: float) -> float:
++## way on two rings round the summit: how far each point stands off the line between its neighbours, the points half a crest spacing apart (closer, the ground's fine
++## grain outweighs any line). Returns [the ground's, the lines']. Ground already as broken as the lines takes none.
++static func _crownLack(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z: float, r: float, rise: float) -> Array:
+ 	var ul: float = maxf(sqrt(x * x + z * z), 1.0e-9)
+ 	var ax: float = z / ul
+ 	var az: float = -x / ul
+ 	var under: float = 0.0
+ 	var lines: float = 0.0
+-	for k in [0.15, 0.3]:
++	for ring in [[0.15, 2], [0.3, 3]]:   # [radius in radii, points a side of the square]: 8 and 12 points
++		var k: float = ring[0]
++		var m: int = ring[1]
++		var count: int = 4 * m
+ 		var g := PackedFloat64Array()
+ 		var c := PackedFloat64Array()
+-		for i in range(24):
+-			var s: float = -1.0 + float(i % 6) / 3.0   # round a square, then out to the circle (no sine or cosine)
+-			var side: int = i / 6
++		for i in range(count):
++			var s: float = -1.0 + 2.0 * float(i % m) / float(m)   # round a square, then out to the circle (no sine or cosine)
++			var side: int = i / m
+ 			var du: float = s if side == 0 else (1.0 if side == 1 else (-s if side == 2 else -1.0))
+ 			var dv: float = -1.0 if side == 0 else (s if side == 1 else (1.0 if side == 2 else -s))
+ 			var at: float = k * r / sqrt(du * du + dv * dv)
+@@ -500,10 +506,10 @@ static func _crownLack(q: Numbers, P: WorldPlanet.Planet, x: float, y: float, z:
+ 			var l: float = sqrt(px * px + py * py + pz * pz)
+ 			g.append(_standing(q, P, px / l, py / l, pz / l))
+ 			c.append(rise * _flank(FLANK * k) * _crest(q, P, r * P.R, px / l, py / l, pz / l, k))
+-		for i in range(24):
+-			under += absf(g[i] - 0.5 * (g[(i + 23) % 24] + g[(i + 1) % 24]))
+-			lines += absf(c[i] - 0.5 * (c[(i + 23) % 24] + c[(i + 1) % 24]))
+-	return clampf(1.0 - under / maxf(lines, 1.0e-9), 0.0, 1.0)
++		for i in range(count):
++			under += absf(g[i] - 0.5 * (g[(i + count - 1) % count] + g[(i + 1) % count]))
++			lines += absf(c[i] - 0.5 * (c[(i + count - 1) % count] + c[(i + 1) % count]))
++	return [under, lines]
+ 
+ 
+ ## The ground at a place as the giants are judged by it: the continent's height and the ranges on it.
+diff --git a/sim/world/tools/giants_sheet.gd b/sim/world/tools/giants_sheet.gd
+index 20e73b9..0e1d5da 100644
+--- a/sim/world/tools/giants_sheet.gd
++++ b/sim/world/tools/giants_sheet.gd
+@@ -89,11 +89,22 @@ func _map(P: WorldPlanet.Planet, seed: int, state: String) -> void:
+ ## Heights along the east-west great circle through c: the drawn stretch (0.6 rad each way), and the share of the whole circle over each height.
+ func _line(P: WorldPlanet.Planet, c: Vector3, seed: int, state: String) -> Array:
+ 	var e: Vector3 = _east(c)
++	# P: the outline a player sees from the side, each column's highest point over the giant's whole depth. C: the one cut through its middle.
++	var n: Vector3 = c.cross(e).normalized()
++	var deep: float = 6800.0 / P.R   # a giant's radius
+ 	var out := PackedInt32Array()
++	var cut := PackedInt32Array()
+ 	for i in range(PN):
+ 		var t: float = 1.2 * i / (PN - 1) - 0.6
+-		out.append(roundi(_h(P, c * cos(t) + e * sin(t))))
++		var v: Vector3 = c * cos(t) + e * sin(t)
++		cut.append(roundi(_h(P, v)))
++		var top: int = cut[i]
++		for j in range(-34, 35):
++			var s: float = deep * float(j) / 34.0
++			top = maxi(top, roundi(_h(P, v * cos(s) + n * sin(s))))
++		out.append(top)
+ 	print("GS P %d %s %s" % [seed, state, Marshalls.raw_to_base64(out.to_byte_array())])
++	print("GS C %d %s %s" % [seed, state, Marshalls.raw_to_base64(cut.to_byte_array())])
+ 	var over := [0, 0, 0, 0]
+ 	for i in range(1440):
+ 		var t: float = TAU * i / 1440.0
+@@ -151,7 +162,7 @@ func _raised(off: WorldPlanet.Planet, on: WorldPlanet.Planet, c: Vector3) -> int
+ 
+ func _init() -> void:
+ 	var size: String = _arg("size", "big")
+-	SimConst.setPlanet(WorldPlanetSize.colsOf({"planetGen": 3, "planetSize": size}))
++	SimConst.setPlanet(WorldPlanetSize.colsOf({"planet": 1, "planetGen": 3, "planetSize": size}))
+ 	WorldRanges.isOn()
+ 	ok(WorldRanges.dataErrors().is_empty(), "ranges.json and giants.json load: %s" % str(WorldRanges.dataErrors()))
+ 	var over: float = float(_arg("rise", "-1"))   # (the rise asked for; -1: the file's)
+@@ -192,7 +203,7 @@ func _init() -> void:
+ 		var raised: int = _raised(offAgain, on, at)   # (each planet keeps the giants it was made with)
+ 		chosen += 1
+ 		print("PLACE planet %d: natural summit %.0f, the highest of %d places %.0f" % [seed, told.natural, told.places, told.highest])
+-		print("GS G %d %s" % [seed, JSON.stringify({"lat": snappedf(rad_to_deg(asin(clampf(at.y, -1.0, 1.0))), 0.1), "lon": snappedf(rad_to_deg(atan2(at.x, at.z)), 0.1),
++		print("GS G %d %s" % [seed, JSON.stringify({"crown": snappedf(on.plates.told.get("crown", -1.0), 0.01), "under": roundi(on.plates.told.get("under", -1.0)), "lines": roundi(on.plates.told.get("lines", -1.0)), "lat": snappedf(rad_to_deg(asin(clampf(at.y, -1.0, 1.0))), 0.1), "lon": snappedf(rad_to_deg(atan2(at.x, at.z)), 0.1),
+ 				"natural": roundi(told.natural), "highest": roundi(told.highest), "rise": roundi(rise),
+ 				"summit": roundi(top[1]), "summitOff": roundi(_summit(offAgain, c)[1]), "steep": gOn.steep, "steepOff": gOff.steep, "over45": gOn.over45, "over45Off": gOff.over45,
+ 				"places": pOn.within, "nearest": pOn.nearest, "placesRaised": raised, "seaFilled": snappedf(100.0 * sea / 3721.0, 0.1), "circleOver": lineOn, "circleOverOff": lineOff})])
+diff --git a/sim/world/tools/giants_sheet.mjs b/sim/world/tools/giants_sheet.mjs
+index 74c96ae..2680ee5 100644
+--- a/sim/world/tools/giants_sheet.mjs
++++ b/sim/world/tools/giants_sheet.mjs
+@@ -7,7 +7,7 @@ const [log, out] = process.argv.slice(2);
+ if (!log || !out) throw new Error("usage: giants_sheet.mjs <log> <out.png>");
+ const rows = new Map();
+ for (const line of fs.readFileSync(log, "utf8").split(/\r?\n/)) {
+-  const m = line.match(/GS (M|P) (\d+) (on|off) ([A-Za-z0-9+/=]+)/);
++  const m = line.match(/GS (M|P|C) (\d+) (on|off) ([A-Za-z0-9+/=]+)/);
+   const g = line.match(/GS G (\d+) (\{.*\})/);
+   if (!m && !g) continue;
+   const seed = Number(m ? m[2] : g[1]);
+@@ -70,6 +70,7 @@ function profile(x0, y0, row) {
+       px(x0 + x, Y(y0, h) + 1, edge);
+     }
+   }
++  if (row.Con) for (let x = 0; x < PW; x++) px(x0 + x, Y(y0, row.Con.readInt32LE(x * 4)), [205, 185, 165]); // the cut through the middle, thin, inside the outline
+ }
+ const FONT = ["111101101101111", "010110010010111", "111001111100111", "111001111001111", "101101111001001", "111100111001111", "111100111101111", "111001001001001", "111101111101111", "111101111001111"];
+ function label(x0, y0, n) {
+@@ -98,4 +99,4 @@ const raw = Buffer.alloc((W * 3 + 1) * H);
+ for (let y = 0; y < H; y++) img.copy(raw, y * (W * 3 + 1) + 1, y * W * 3, (y + 1) * W * 3);
+ fs.writeFileSync(out, Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk("IHDR", head), chunk("IDAT", zlib.deflateSync(raw, { level: 9 })), chunk("IEND", Buffer.alloc(0))]));
+ console.log(`${out}: ${seeds.length} planets, ${W}x${H}`);
+-for (const s of seeds) { const g = rows.get(s).g; console.log(s, `over ${g.over} share ${g.share} summit ${g.summitOff}->${g.summit} steep ${g.steepOff}->${g.steep} places ${g.places} (${g.placesRaised} raised) nearest ${g.nearest} sea ${g.seaFilled}% circle>16000 ${g.circleOverOff[2]}->${g.circleOver[2]}%`); }
++for (const s of seeds) { const g = rows.get(s).g; console.log(s, `crown ${g.crown} (ground ${g.under}, lines ${g.lines}) over ${g.over} share ${g.share} summit ${g.summitOff}->${g.summit} steep ${g.steepOff}->${g.steep} places ${g.places} (${g.placesRaised} raised) nearest ${g.nearest} sea ${g.seaFilled}% circle>16000 ${g.circleOverOff[2]}->${g.circleOver[2]}%`); }
