@@ -1,0 +1,49 @@
+World, 28 December (EP): tile_ground_check also proves Rendering's lake-ask.patch. Apply after it. On perf/joined-next. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/tools/tile_ground_check.gd b/sim/world/tools/tile_ground_check.gd
+index f2024f7..2c69dd7 100644
+--- a/sim/world/tools/tile_ground_check.gd
++++ b/sim/world/tools/tile_ground_check.gd
+@@ -16,10 +16,12 @@ func _ok(c: bool, what: String) -> void:
+ 
+ func _make(k: Array, given: bool) -> Array:
+ 	WorldStore.noGiven = not given
++	RenderTileField.all_water = not given
+ 	fd._start(k[0])
+ 	while fd._fill_job(fd.clock_us(), 1000000000) == false:
+ 		pass
+ 	WorldStore.noGiven = false
++	RenderTileField.all_water = false
+ 	var out: Array = []
+ 	for p in fd.get_property_list():
+ 		var n: String = p.name
+@@ -75,6 +77,29 @@ func _init() -> void:
+ 					var k: Array = _key(dir, L)
+ 					if not keys.has(k):
+ 						keys.append(k)
++		var lakes: int = 0
++		var wet_lakes: int = 0
++		for rec in S.fieldRecs:   # lakes' own tiles: with a lake the water is still asked
++			if str(rec.k) == "lake" and lakes < 4:
++				lakes += 1
++				var lk: Array = _key(Vector3(rec.c[0], rec.c[1], rec.c[2]).normalized(), RenderTileField.LEVELS - 1)
++				if not keys.has(lk):
++					keys.append(lk)
++				_make(lk, true)
++				for v in fd._job_t:
++					if v > 0.0:
++						wet_lakes += 1
++						break
++		_ok(wet_lakes > 0, "planet %d: control: a lake's tile still has its water (%d of %d)" % [planet, wet_lakes, lakes])
++		var rng := RandomNumberGenerator.new()
++		rng.seed = planet
++		var dry: int = 0
++		for t in range(5000):   # and some with records but no lake or river, where the asking is left out
++			var dk: Array = _key(Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized(), RenderTileField.LEVELS - 1 - t % 3)
++			if dry < 20 and fd._recs_reach(dk[0]) == [true, false] and not keys.has(dk):
++				keys.append(dk)
++				dry += 1
++		_ok(dry > 0, "planet %d: tiles where the water is left out are among them (%d)" % [planet, dry])
+ 		var before: Array = []
+ 		for state in [0, 10, 30]:
+ 			WorldCraters.deepOverride = 1 if state == 30 else -1   # the last twenty of each place with deeper holes on
