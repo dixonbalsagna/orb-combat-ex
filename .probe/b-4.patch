@@ -1,0 +1,67 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index c54b29e..583bfac 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -131,6 +131,7 @@ var _pitch_shot: float = 0.0             # the pitch in use less the height tilt
+ var height_tilt: bool = CamPlaces.piece("heightTilt")   # the height tilt (CamParams.HT_*; data/camera/swing.json pieces, off on main)
+ var more_horizon: bool = CamPlaces.piece("moreHorizon")   # more-horizon (CamParams.MH_*; data/camera/swing.json pieces, off), with the height tilt only: the higher, the more planet it keeps in the picture
+ var mh_near: float = CamParams.MH_NEAR   # ... (a check asks for 1: as it was until 29 December)
++var mh_wide: bool = true   # ... (a check asks for false: pile-wider's size floor as it was until then)
+ var ht_horizon: float = CamParams.HT_HORIZON   # ... Orb's dials (render/core/dev_dials.gd): where the horizon is held ...
+ var ht_cap: float = CamParams.HT_CAP           # ... and the most it tips, degrees (0: off)
+ var ht: float = 0.0                      # ... the tilt now, degrees (read by the checks)
+@@ -8466,8 +8467,11 @@ func _pw_small(f: SplitFrame, i: int, b: int, z: float) -> float:
+ 	if g.out:
+ 		return 1.0
+ 	var deep: float = float(g.z) - f.focus_z[i]
+-	var foot: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y, deep)
+-	var head: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, f.pitch_of(i), vw, vh, g.x, g.y + CamParams.BODY_H, deep)
++	var tipped: float = f.pitch_of(i)
++	if more_horizon and mh_wide:   # (as tall as they'd be drawn at the old cap: with all of more-horizon's tilt, one at the bottom edge took the whole share away)
++		tipped = minf(tipped, ht_cap)
++	var foot: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, tipped, vw, vh, g.x, g.y, deep)
++	var head: Vector2 = _proj(f.cam_x[i], f.cam_y[i], z, tipped, vw, vh, g.x, g.y + CamParams.BODY_H, deep)
+ 	return clampf((head - foot).length() / (CamParams.BODY_H * z), 0.1, 2.0 if pw_drawn else 1.0)   # (more than 1: they stand nearer, or low in a tilted picture)
+ 
+ 
+diff --git a/render/camera/tests/more_horizon_check.gd b/render/camera/tests/more_horizon_check.gd
+index 89199c1..daa4ddf 100644
+--- a/render/camera/tests/more_horizon_check.gd
++++ b/render/camera/tests/more_horizon_check.gd
+@@ -63,6 +63,7 @@ func _rig(S: SimState, on: bool) -> SplitRig:
+ 	r.more_horizon = on
+ 	if close:
+ 		r.mh_near = 1.0
++		r.mh_wide = false
+ 	r.reset(S, VW, VH)
+ 	return r
+ 
+@@ -118,6 +119,8 @@ func _flight(planet: int, two: bool) -> void:
+ 	var split: Array = [0, 0]          # ticks the picture is split with it where today's isn't, and today's own ...
+ 	var split_at: Array = []           # ... and the heights and ticks of those
+ 	var n_ := 0
++	var tiny: Array = [0, 0]   # print only: ticks a fighter is drawn under 35 px: today, with it
++	var shortest: Array = [[INF, 0.0], [INF, 0.0]]   # print only: the shortest a fighter is drawn on the whole flight, px, and where: today's, with it
+ 	var thin: Array = [INF, 0.0, 0.0, 0.0]   # the least width against today's: [share, at what height, its width, today's]
+ 	var down: Array = [0.0, 0.0]       # the most the tilt goes back in a tick, degrees, and forward ...
+ 	var down0: Array = [0.0, 0.0]      # ... and today's
+@@ -140,6 +143,11 @@ func _flight(planet: int, two: bool) -> void:
+ 			low[0] += 1
+ 			low[1] = maxf(low[1], maxf(maxf(absf(SimWrap.sdx(fr[0].cam_x[0], fr[1].cam_x[0])), absf(fr[0].cam_y[0] - fr[1].cam_y[0])), maxf(absf(fr[0].cam_z[0] - fr[1].cam_z[0]), absf(fr[0].pitch - fr[1].pitch))))
+ 		n_ += 1
++		for i in range(2):
++			var px: float = (DrawnPlace.at(fr[i], 0, A.x, A.y, A.z, 2.0) - DrawnPlace.at(fr[i], 0, A.x, A.y, A.z, 73.0)).length()
++			tiny[i] += int(px < 35.0)
++			if px < shortest[i][0]:
++				shortest[i] = [px, w[0]]
+ 		if rs[0].sep <= 0.0 and rs[1].sep <= 0.0 and float(fr[0].cam_z[0]) / float(fr[1].cam_z[0]) < thin[0]:
+ 			thin = [float(fr[0].cam_z[0]) / float(fr[1].cam_z[0]), w[0], VW / (float(fr[1].cam_z[0]) * BH), VW / (float(fr[0].cam_z[0]) * BH)]
+ 		split[0] += int(rs[1].sep > 0.0 and rs[0].sep <= 0.0)
+@@ -173,6 +181,7 @@ func _flight(planet: int, two: bool) -> void:
+ 	ok(low[0] > 1000 and low[1] == 0.0, "... up to %.0f bh the picture is today's to the last digit on %d ticks (at most %.6f off)" % [LOW, low[0], low[1]])
+ 	ok(whole[0] > 3000 and whole[1] <= whole[2] and split[0] == 0, "... everybody is whole, not on %d of %d ticks (today %d), and it splits no picture today's leaves whole: on %d ticks (today's own split: %d ticks%s)" % [whole[1], whole[0], whole[2], split[0], split[1], "" if split_at.is_empty() else ", from tick %d at %.0f bh to tick %d at %.0f bh" % split_at])
+ 	ok(thin[0] >= WIDE and thin[0] < INF, "... the picture is never under %.0f in 100 as wide as today's: at least %.1f, at %.0f bh (%.1f bh wide against %.1f)" % [100.0 * WIDE, 100.0 * thin[0], thin[1], thin[2], thin[3]])
++	print("  %s: the shortest a fighter is drawn on the whole flight: %.1f px at %.0f bh with it, %.1f px at %.0f bh today; under 35 px on %d ticks with it, %d today" % [name_, shortest[1][0], shortest[1][1], shortest[0][0], shortest[0][1], tiny[1], tiny[0]])
+ 	ok(tall[1][2] >= TALL * tall[0][2], "... at 300 bh a fighter is drawn %.1f px tall, %.0f in 100 of today's %.1f (at least %.0f)" % [tall[1][2], 100.0 * tall[1][2] / tall[0][2], tall[0][2], 100.0 * TALL])
+ 	ok(down[0] > 0.0 and down[0] <= CamParams.HT_RATE_BACK / 60.0 + 1.0e-6 and down[1] <= CamParams.HT_RATE / 60.0 + 1.0e-6, "... climbing and in a dive of %.0f bh a second from 300 bh the tilt goes at most %.2f degrees a second forward and %.2f back (today's limits %.0f and %.0f; today %.2f and %.2f); as they land %.1f degrees are left (today %.1f)" % [DIVE, 60.0 * down[1], 60.0 * down[0], CamParams.HT_RATE, CamParams.HT_RATE_BACK, 60.0 * down0[1], 60.0 * down0[0], landed[1], landed[0]])
+ 	SimCore.dispose(S)
