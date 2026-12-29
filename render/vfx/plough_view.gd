@@ -130,6 +130,17 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 				front = e.x
 				line = e.z
 				high = plough.height(i, S, float(e.run) / maxf(float(e.run) + float(e.left), 1.0))
+		# the pile asks the ground at three places and its lumps stand on the plane through them (exact on an even slope)
+		var lo := Vector2(INF, INF)
+		var hi := Vector2(-INF, -INF)
+		for h: VfxPlough.Heap in run.pile:
+			lo = lo.min(Vector2(h.ahead, h.z))
+			hi = hi.max(Vector2(h.ahead, h.z))
+		var g := Vector3.ZERO
+		if not run.pile.is_empty() and absf(SimWrap.sdx(cam_x, front)) <= half_w + 200.0 + absf(lo.x) + absf(hi.x):
+			g.x = _ground(S, SimWrap.wrap(front + run.dir * lo.x), line + lo.y)
+			g.y = _ground(S, SimWrap.wrap(front + run.dir * hi.x), line + lo.y)
+			g.z = _ground(S, SimWrap.wrap(front + run.dir * (lo.x + hi.x) * 0.5), line + hi.y)
 		var k: int = 0
 		for h: VfxPlough.Heap in run.pile:
 			k += 1
@@ -140,7 +151,9 @@ func update(plough: VfxPlough, S: SimState, cam_x: float, half_w: float, pane = 
 			var jig: float = sin(float(plough.tick) * 0.45 + float(k) * 2.1)
 			var turn := Basis(Vector3(1.0, 0.0, 0.0), h.tip) * Basis(Vector3(0.0, 0.0, 1.0), -run.dir * (0.25 + 0.3 * h.up) + 0.12 * jig) * Basis(Vector3(0.0, 1.0, 0.0), h.rot)
 			var rise: float = clampf(float(plough.tick - run.born + 1) / maxf(float(VfxPlough.cfg()["rise_ticks"]), 1.0), 0.0, 1.0)      # it comes up out of the ground
-			list.append([x, _ground(S, x, z) + high * h.up * rise * h.flat + h.size * (0.08 - 0.45 * (1.0 - rise) - 0.55 * (1.0 - h.flat)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top, h.flat, h])
+			var u: float = (h.ahead - lo.x) / maxf(hi.x - lo.x, 0.001)
+			var v: float = (h.z - lo.y) / maxf(hi.y - lo.y, 0.001)
+			list.append([x, g.x + (g.y - g.x) * u + (g.z - (g.x + g.y) * 0.5) * v + high * h.up * rise * h.flat + h.size * (0.08 - 0.45 * (1.0 - rise) - 0.55 * (1.0 - h.flat)) + jig * bh * 0.03, z, h.size, h.turf, turn, h.side, h.top, h.flat, h])
 	_keep_readable(plough, S, list, cam_x)
 	var c: Dictionary = VfxPlough.cfg()["calm"]
 	var soften: bool = calm and bool(c["enabled"])

@@ -1271,6 +1271,15 @@
       "needs": ["struggle_burst"]
     },
     {
+      "id": "wet_copies",
+      "what": "A body that slides near water opens its trench right under it. Before, close to water it could slide on over unbroken ground, and the trench came only after it had stopped.",
+      "owner": "Rendering (docs/rendering/pending/orb-state-reds)",
+      "file": "data/render/still-ground.json",
+      "path": ["wetCopies"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "struggle_crater",
       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
       "owner": "World (docs/world/struggle-meet.md); Encounter's call in sim/director/beam.gd; Combat (docs/combat/pending/struggle-crater-row)",
@@ -1300,6 +1309,26 @@
       "path": ["chips", "enabled"],
       "from": false,
       "to": true
+    },
+    {
+      "id": "pack_over_pace",
+      "what": "an enemy streaking in beside a house stops outside it, and flies over a house in its way where you can see it; before, it landed inside and was out at the side in the same moment",
+      "owner": "Encounter (docs/director/pending/orb-state-rows/)",
+      "file": "data/director/interrupts.json",
+      "path": ["walls", "overPace", "pack"],
+      "from": false,
+      "to": true,
+      "needs": ["walls"]
+    },
+    {
+      "id": "over_pace",
+      "what": "a lunge at someone behind a house flies over its roof where you can see it, and lands a few ticks later; before, it crossed the whole house in one tick",
+      "owner": "Encounter (docs/director/pending/orb-state-rows/)",
+      "file": "data/director/interrupts.json",
+      "path": ["walls", "overPace", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["walls"]
     },
     {
       "id": "dash_through",

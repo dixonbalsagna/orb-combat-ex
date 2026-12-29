@@ -9390,6 +9390,8 @@ func _make_frame(S: SimState) -> SplitFrame:
 	f.shake = _shk.duplicate()
 	f.pitch = _pitch_now
 	f.tip = _ng_tip.duplicate()
+	if slide_hold and _poc_ok and sep <= 0.001:
+		f.slide = Vector3(_sld_by.x, _sld_by.y, _sld_w)
 	f.focus_z = PackedFloat64Array([float(_fzo[0]), float(_fzo[1])])
 	if solo_kind == "intro" and _in_phase == "fall" and solo_slot >= 0 and solo_slot <= 1 and not reduced_motion and f.pitch == 0.0:
 		# An intro fall's subject is never over the top edge: an air arrival's fall starts at its fastest, and on the cut's frame
