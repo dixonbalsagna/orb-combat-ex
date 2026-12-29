@@ -4751,6 +4751,20 @@
                 }
               }
             },
+            "through": {
+              "type": "object",
+              "description": "A push all the way: the winner's beam that goes on through the loser. life: the seconds it is lit, as a beam's own (its tail closes from 0.4 on).",
+              "additionalProperties": false,
+              "required": [
+                "life"
+              ],
+              "properties": {
+                "life": {
+                  "type": "number",
+                  "exclusiveMinimum": 0.4
+                }
+              }
+            },
             "run": {
               "type": "object",
               "description": "From the last window's close to the blast: nothing pressed counts, and the point breaks through to the loser, or stands when even.",

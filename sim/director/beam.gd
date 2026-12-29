@@ -667,16 +667,24 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
 		var ux: float = dxs / L
 		var uy: float = dyy / L
 		var len: float = SimMathx.jmin(4200.0 * SimConst.WS, L + float(Wn.ld.beamOvershoot[_tierIx(Wn)]) * SimConst.WS)
+		var wide: float = 0.0   # the winner's own beam in the struggle: how wide it hits, and is drawn
+		for o in S.beams:
+			if o.A == Wn and o.clashing:
+				wide = o.hw
 		if bool(res.on) and not slip:
-			# overwhelmed: the winner's beam carves from the meeting point on through the loser (the stretch from his hand to the point had its carve; it is not made again)
-			var fx0: float = float(ev.x)
-			var fy0: float = float(ev.y)
-			var pdx: float = SimWrap.sdx(fx0, Ls.x)
-			var pdy: float = (Ls.y + 36.0) - fy0
-			var pl: float = SimDamage.jor(SimDetMath.hypot(pdx, pdy), 1.0)
-			fireBeam(S, Wn, fx0, fy0, pdx / pl, pdy / pl, SimMathx.jmin(4200.0 * SimConst.WS, pl + float(Wn.ld.beamOvershoot[_tierIx(Wn)]) * SimConst.WS), String(args.variant))
+			# overwhelmed: the winner's beam goes on from his hand through the loser, as without World's point, with its front already at the point: the stretch up to it had its
+			# carve, which is not made again. (Aimed anew from the point it went straight down: the point is on him by now, two units over the spot aimed at.)
+			fireBeam(S, Wn, Wn.x, Wn.y + 38.0, ux, uy, len, String(args.variant))
+			var rest = S.beams[S.beams.size() - 1]
+			rest.p = SimMathx.jmin(1.0, L / len)
+			rest.t = 0.22 * rest.p   # beamStep's own time for a front this far out
+			rest.life += rest.t      # and it lasts as long as one fired whole
 		else:
 			fireBeam(S, Wn, Wn.x, Wn.y + 38.0, ux, uy, len, String(args.variant))
+		if burst and not slip:   # pushed all the way: it goes on as wide as it was, and closes as the blast's cloud is gone
+			var on_him = S.beams[S.beams.size() - 1]
+			on_him.hw = wide     # it has no speed of its own (sv 0), so this is its look alone
+			on_him.life = float(bs.burst.through.life)
 		if slip:
 			SimFx.afterimage(S, Ls)
 			SimDamage.hit(S, ex, Wn, Ls, beam * float(bs.timeLoss.share), {"ignoreStance": true, "stop": 0.12, "shake": 12.0, "big": true})
@@ -688,9 +696,9 @@ static func _resolveStruggle(S: SimState, ex, args) -> void:
 		else:
 			var ov: Dictionary = bs.overwhelm
 			Ls.state = "locked"
-			SimDamage.hit(S, ex, Wn, Ls, beam * (float(ov.winnerBeam) + float(ov.ownBeam)), {"ignoreStance": true, "stop": 0.16, "shake": 18.0, "big": true})
+			SimDamage.hit(S, ex, Wn, Ls, beam * (float(ov.winnerBeam) + float(ov.ownBeam)), {"ignoreStance": true, "stop": float(bs.burst.run.freezeTicks) / DirData.TICKS_PER_SEC if burst else 0.16, "shake": 18.0, "big": true})
 			_blast(S, Wn, Ls.x, Ls.y + 30.0, (70.0 + Wn.tier * 32.0) * SimConst.WS)
-			_cue(S, Wn, Ls, "beam_end", "overwhelmed", mid)
+			_cue(S, Wn, Ls, "beam_end", "overwhelmed", mid, "burst" if burst else "")
 			_clashEnd(S, A, D, Wn, Ls, "win", "overwhelmed", mid, st, res)
 			SimEvents.feed(S, Ls.name + " OVERWHELMED", "the meeting point reached him")
 			if S.game.ko == null:

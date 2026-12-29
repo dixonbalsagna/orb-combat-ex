@@ -155,6 +155,12 @@ class BandJob extends RefCounted:
 	var at: Array = []
 	var lvl: float = 0.0
 	var R: float = 0.0
+	var from: Dictionary = {}   # one front: node -> the direction of the source it was reached from
+	const BOX := 800.0          # units: the boxes the water's shore nodes are sorted into for the settling
+	var boxes: Dictionary = {}
+	var order: Array = []       # the nodes to settle, then the ones taken in after
+	var at_k: int = -1          # -1: the front still runs
+	var turned: Dictionary = {}   # tried and out of reach
 
 	func _init(F_: WorldField.Field, sources_: Array, reach_: float) -> void:
 		F = F_
@@ -169,8 +175,138 @@ class BandJob extends RefCounted:
 		var j: int = rem / F.side
 		return WorldField.dirOf(f, rem - j * F.side, j, F.N)
 
-	func step() -> bool:
+	## All the sources at once: one front, each node keeping the nearest source it was reached from. The old way (floodOneByOne) flooded out again from every node of the
+	## water, most of the disc each time.
+	func _front() -> bool:
+		while k < sources.size():
+			var s0: int = WorldWaterRec._canon(F, int(sources[k][0]))
+			if not out.has(s0):
+				out[s0] = [float(sources[k][1]), 0.0]
+				from[s0] = _dir(s0)
+				queue.append(s0)
+			k += 1
+		var far: float = reach - (WorldWaterRec.shortBy(F) if WorldWaterRec.floodShort else 0.0)   # (tests only: the control)
 		var n: int = 0
+		while n < CH:
+			if head >= queue.size():
+				return _settleStep()
+			var cur: int = queue[head]
+			head += 1
+			n += 1
+			var src: Array = from[cur]
+			var level_: float = float(out[cur][0])
+			for ni in WorldWaterRec._nb4(F, cur):
+				var p: Array = _dir(ni)
+				var dx: float = p[0] - src[0]
+				var dy: float = p[1] - src[1]
+				var dz: float = p[2] - src[2]
+				var dist: float = sqrt(dx * dx + dy * dy + dz * dz) * R
+				if dist > far:
+					continue
+				if out.has(ni):
+					if float(out[ni][1]) <= dist + 0.5:
+						continue
+					out[ni] = [level_, dist]
+				else:
+					out[ni] = [level_, dist]
+				from[ni] = src
+				queue.append(ni)
+		return false
+
+	func step() -> bool:
+		var from_: int = Time.get_ticks_usec()
+		var done: bool = _flood()
+		WorldWaterRec.bandUs += Time.get_ticks_usec() - from_
+		if done and WorldWaterRec.bandAudit:
+			_audit()
+		return done
+
+	## Tests only: every node's distance against the true nearest source, and nodes inside the reach that the flood never took.
+	func _audit() -> void:
+		var at_: Array = sources.map(func(e): return _dir(WorldWaterRec._canon(F, int(e[0]))))
+		var near := func(idx: int) -> float:
+			var p: Array = _dir(idx)
+			var best: float = 1.0e18
+			for a in at_:
+				var dx: float = p[0] - a[0]
+				var dy: float = p[1] - a[1]
+				var dz: float = p[2] - a[2]
+				best = minf(best, dx * dx + dy * dy + dz * dz)
+			return sqrt(best) * R
+		var missed: Dictionary = {}
+		for idx in out.keys():
+			WorldWaterRec.bandOver = maxf(WorldWaterRec.bandOver, float(out[idx][1]) - near.call(idx))
+			for ni in WorldWaterRec._nb4(F, idx):
+				if not out.has(ni) and not missed.has(ni) and near.call(ni) <= reach:
+					missed[ni] = true
+		WorldWaterRec.bandMissing += missed.size()
+
+	## After the front: every node's distance to the nearest of the water's shore nodes, looked for in the boxes within the distance it already has, then any node
+	## within reach the front never took. Exact, and the same whatever order the front ran in.
+	func _settleStep() -> bool:
+		if at_k < 0:
+			var wet: Dictionary = {}
+			for e in sources:
+				wet[WorldWaterRec._canon(F, int(e[0]))] = true
+			for w in wet:
+				for ni in WorldWaterRec._nb4(F, w):
+					if not wet.has(ni):
+						var a: Array = _dir(w)
+						var b := _box(a)
+						if not boxes.has(b):
+							boxes[b] = []
+						boxes[b].append(a)
+						break
+			order = out.keys()
+			at_k = 0
+			return false
+		var n: int = 0
+		while n < CH:
+			if at_k >= order.size():
+				return true
+			var cur: int = order[at_k]
+			at_k += 1
+			n += 1
+			var d: float = float(out[cur][1])
+			if d > 0.0:
+				out[cur] = [out[cur][0], _nearest(_dir(cur), d)]
+			for ni in WorldWaterRec._nb4(F, cur):
+				if out.has(ni) or turned.has(ni):
+					continue
+				var dn: float = _nearest(_dir(ni), reach + 1.0)
+				if dn <= reach - (WorldWaterRec.shortBy(F) if WorldWaterRec.floodShort else 0.0):
+					out[ni] = [out[cur][0], dn]
+					order.append(ni)
+				else:
+					turned[ni] = true
+		return false
+
+	func _box(a: Array) -> Vector3i:
+		return Vector3i(floori(a[0] * R / BOX), floori(a[1] * R / BOX), floori(a[2] * R / BOX))
+
+	## The distance to the nearest shore node, or `within` when none is nearer.
+	func _nearest(p: Array, within: float) -> float:
+		var w: float = within / R
+		var best: float = w * w
+		var lo := _box([p[0] - w, p[1] - w, p[2] - w])
+		var hi := _box([p[0] + w, p[1] + w, p[2] + w])
+		for i in range(lo.x, hi.x + 1):
+			for j in range(lo.y, hi.y + 1):
+				for l in range(lo.z, hi.z + 1):
+					var near_ = boxes.get(Vector3i(i, j, l))
+					if near_ == null:
+						continue
+					for a in near_:
+						var dx: float = p[0] - a[0]
+						var dy: float = p[1] - a[1]
+						var dz: float = p[2] - a[2]
+						best = minf(best, dx * dx + dy * dy + dz * dz)
+		return sqrt(best) * R
+
+	func _flood() -> bool:
+		var n: int = 0
+		if not WorldWaterRec.floodOneByOne:
+			return _front()
 		while n < CH:
 			if head >= queue.size():
 				if k >= sources.size():
@@ -256,6 +392,18 @@ static func _twins(F: WorldField.Field, idx: int) -> Array:
 
 static var twinsNamed: int = 0   # tests only: twins found, and how many of them were handed on still blank (lake_first_build_check)
 static var twinsBlank: int = 0
+static var floodOneByOne: bool = false   # tests only: the band flood as it was, one source at a time (lake_front_check)
+static var bandUs: int = 0           # tests only: time in the band floods, and what their audit found
+static var bandAudit: bool = false
+static var bandOver: float = 0.0
+static var bandMissing: int = 0
+static var floodShort: bool = false      # tests only: the one front stops a node early (lake_front_check's control)
+
+
+static func shortBy(F: WorldField.Field) -> float:
+	return float(SimConst.PLANET_NC) * SimConst.COL / 4.0 / float(F.N)
+
+
 static var twinsUnfilled: bool = false   # tests only: a twin node is named but not read from the field, as before (lake_first_build_check --negative-control)
 static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube). Finding a twin also reads it into the field, so the memo must never outlive that field: cleared as each lake begins and when the field is another one
 static var _twinFor: int = 0            # the field the memo was filled from (its instance id)

@@ -25,6 +25,7 @@ extends SceneTree
 ##   (--short-close: the older grooves are looked for only as far as the trench reaches: every line of row 10 must fail)
 ## With --heapsonly, instead of all these: 13. a heap's points worked out from the bare ground their tile keeps (RenderTileField._heap_node) are the whole read's, in heaps by themselves, over older marks, and with newer ones
 ##    on them; and how long each way takes. (--wrongbare, with it: that ground a unit too high: it must fail)
+##    14. a heap that's the match's first mark and lands while a tile is being made for the first time is in that tile. (--marksonce, with it: what the tile notes of the marks when it's begun is all it goes by: it must fail)
 ## With --hills, instead of all these: craters of three sizes along the line where the game starts a match (--planet=, --size=), each on fresh ground. How many, and by how much, have ground in the picture that isn't the
 ##    match's: in the tiles once they're in, and between the crater's first frame and then.
 ##   (--loose-floor, with it or without: a crater's level floor cuts as deep as it likes beside it, as in the picture until 2026-12-28; on the new planets the match holds it to the hill's slope: they must fail)
@@ -62,6 +63,8 @@ func _initialize() -> void:
 		RenderTileField.short_give = true
 	if "--coarse-note" in OS.get_cmdline_user_args():
 		RenderTileField.fine_note = false
+	if "--marksonce" in OS.get_cmdline_user_args():
+		RenderTileField.marks_once = true
 	if "--loose-floor" in OS.get_cmdline_user_args():
 		RenderTileField.floor_held = false
 	var vpn := SubViewport.new()
@@ -207,8 +210,11 @@ func _whole(spots: Array, sum: Dictionary) -> void:
 			var wet_off: bool = absf(wet - wet_was) > ROUND_WET or absi(cs[q * 4 + 1] + 256 * cs[q * 4 + 2] - wq) > 1 if near_it else (wet != wet_was or cs[q * 4 + 1] != (wq & 255) or cs[q * 4 + 2] != (wq >> 8))
 			if (h != was and not ((near_it or (cut and WorldTrench.cutsFromFloor())) and absf(h - was) < ROUND)) or wet_off or cs[q * 4] & RenderTileField.KIND_BITS != own[q]:
 				bad += 1
+				sum.water += 1 if wet_off else 0
+				sum.kind += 1 if cs[q * 4] & RenderTileField.KIND_BITS != own[q] else 0
 				if sum.where == "" or absf(h - was) > sum.worst:
-					sum.where = "%s: stored %.3f, baked whole %.3f; deepest there: %s" % [_place(int(k), q), was, h, _digs(_point(int(k), q))]
+					var p: Vector3 = _point(int(k), q)
+					sum.where = "%s: stored %.3f, baked whole %.3f; its water %.3f, whole %.3f (a hole's level there %.1f, a lake's or river's depth %.1f); its kind of ground %d, first stored %d; deepest there: %s" % [_place(int(k), q), was, h, wet_was, wet, WorldStore.waterLevelAt(S, p.x, p.y, p.z), WorldField.recordWater(S, p.x, p.y, p.z, h, null, false), cs[q * 4] & RenderTileField.KIND_BITS, own[q], _digs(p)]
 				sum.worst = maxf(sum.worst, absf(h - was))
 		fd._job_key = -1
 		sum.tiles += 1
@@ -229,11 +235,11 @@ func _repair() -> void:
 
 
 func _sum() -> Dictionary:
-	return {"tiles": 0, "nodes": 0, "bad": 0, "worst": 0.0, "wet": 0, "where": ""}
+	return {"tiles": 0, "nodes": 0, "bad": 0, "worst": 0.0, "wet": 0, "where": "", "water": 0, "kind": 0}
 
 
 func _say(s: Dictionary) -> String:
-	return "%d nodes of %d tiles baked whole, %d differ (worst %.3f units%s)" % [s.nodes, s.tiles, s.bad, s.worst, "" if s.where == "" else ", at " + s.where]
+	return "%d nodes of %d tiles baked whole, %d differ (%d in their water, %d in their kind of ground; worst %.3f units%s)" % [s.nodes, s.tiles, s.bad, s.water, s.kind, s.worst, "" if s.where == "" else ", at " + s.where]
 
 
 ## Point q of tile k's layer: its direction, and its name (the node as the tile counts them, -1 to CELLS + 1).
@@ -375,6 +381,36 @@ func _heaps(places: Array) -> void:
 	var e: Array = fd.heap_said
 	_ok(int(e[0]) > 500 and float(e[1]) <= ROUND and float(e[2]) <= ROUND_WET and float(e[3]) <= ROUND, "13. %d points in heaps (over 500) from the bare ground their tile keeps, against the same points read whole: %.4f units apart at most in height (%.4f may be), %.4f in water (%.4f), %.4f in what's noted" % [e[0], e[1], ROUND, e[2], ROUND_WET, e[3]])
 	print("     told, not judged: %.1f us a point from the bare ground, %.1f read whole, on this machine" % [float(e[4]) / maxf(float(e[0]), 1.0), float(e[5]) / maxf(float(e[0]), 1.0)])
+
+
+## Row 14: the match without a mark, a tile no one has seen begun, and then the first one.
+func _first_heap(here: Vector3) -> void:
+	S.store = PackedFloat64Array()
+	S.storeN = 0
+	S.storeHash = 0
+	_settle()
+	var slice: int = RenderTileField.steady_slice
+	RenderTileField.steady_slice = 400
+	RenderTileField.steady_room = false
+	var at: Vector3 = _near(here, 0.0, 9000.0)
+	var k: int = RenderTileField.key_at(at, 4)
+	while fd.has(k):
+		at = _near(at, 0.0, 900.0)
+		k = RenderTileField.key_at(at, 4)
+	fd._ask_list.append(k)
+	var mid: bool = false
+	for t in range(4000):
+		_frame()
+		if fd._job_key == k and fd._job_at > 300:
+			mid = int(S.storeN) == 0
+			at = RenderTileField.node_dir(k & 7, RenderTileField.level_n(4), (k >> 6) & 511, (k >> 15) & 511, 12, 5)   # among the points it has read
+			_mark("heap", at)
+			break
+	_settle()
+	RenderTileField.steady_slice = slice
+	var s14: Dictionary = _sum()
+	_whole(_spots(S.store, 0, S.storeN), s14)
+	_ok(mid and int(S.storeN) == 1 and fd.has(k) and s14.tiles > 0 and s14.bad == 0, "14. the match's first mark, a heap, on a tile being made: %s" % _say(s14))
 
 
 ## --hills (at the top).
@@ -612,6 +648,7 @@ func _run() -> void:
 	var reads: int = fd.rebake_nodes
 	if "--heapsonly" in OS.get_cmdline_user_args():
 		_heaps([here, corner, face])
+		_first_heap(here)
 		print("REBAKE REACH: %d check(s) failed" % fails)
 		quit(1 if fails > 0 else 0)
 		return
@@ -840,6 +877,7 @@ func _run() -> void:
 	_older_water(_near(here, 1500.0, -700.0))
 	var tb7: int = _each_kind(LIPS, [here, corner, face])
 	_ok(tb7 == 0, "the table after those (%d columns wrong)" % tb7)
+	_in_a_lake(_near(here, 1500.0, -700.0))   # (last: what it leaves would be in every row after it)
 	print("REBAKE REACH: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -849,8 +887,71 @@ func _stands(d: Vector3) -> float:
 	return fd.height_at(d) + WorldStore.bowlsAt(S, d.x, d.y, d.z)
 
 
+## Ground for a hole filled by hand: no lake, river or sea within its reach, even, high enough that the hole stays over the sea, and no mark near. ZERO if there's none round about.
+## (Until 29 December 2026 the places were fixed, from the older worlds: on the new planets one lay in a lake and two on a hillside, where the match lets the water run down to the next hole.)
+## It looks near first and then further, for ground that differs by 60 units at most within 410 of it, and allows more only where there's none; it says what it took.
+func _dry(about: Vector3) -> Vector3:
+	for e in [[60.0, 300.0], [60.0, 600.0], [100.0, 300.0], [100.0, 600.0], [160.0, 300.0], [160.0, 600.0]]:
+		for q in range(625):
+			var d: Vector3 = _near(about, float(e[1]) * float(q % 25 - 12), float(e[1]) * float(q / 25 - 12))
+			var mid: float = fd._sim_ground(d)
+			if mid < 200.0:   # (the deepest of the holes is 180)
+				continue
+			var good: bool = true
+			for r in range(int(S.storeN)):
+				var o: int = r * WorldStore.STRIDE
+				good = good and (d - Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])).length() * fd.R > 1100.0
+			var most: float = 0.0
+			for a in range(24):
+				if not good:
+					break
+				var c: Vector3 = _near(d, (150.0 + 130.0 * float(a / 8)) * cos(float(a) * PI / 4.0), (150.0 + 130.0 * float(a / 8)) * sin(float(a) * PI / 4.0))
+				var h: float = fd._sim_ground(c)
+				most = maxf(most, absf(h - mid))
+				good = most < float(e[0]) and WorldField.recordWater(S, c.x, c.y, c.z, h, null, false) <= 0.0
+			if good and WorldField.recordWater(S, d.x, d.y, d.z, mid, null, false) <= 0.0:
+				print("     told: dry ground %.0f units off, %.0f high; within 410 of it the ground differs by up to %.0f (allowed here: %.0f)" % [(d - about).length() * fd.R, mid, most, e[0]])
+				return d
+	return Vector3.ZERO
+
+
+## A crater in a lake's bed, with the level the match gives such a hole (WorldFill.floodLevelFor): the picture's water stays at the lake's level, and what's stored is what's baked whole.
+func _in_a_lake(about: Vector3) -> void:
+	var at := Vector3.ZERO
+	var deep: float = 0.0
+	for q in range(1681):
+		var d: Vector3 = _near(about, 200.0 * float(q % 41 - 20), 200.0 * float(q / 41 - 20))
+		var h: float = fd._sim_ground(d)
+		var w: float = WorldField.recordWater(S, d.x, d.y, d.z, h, null, false)
+		if h > 0.0 and w > 15.0 and w < 80.0:
+			at = d
+			deep = h + w
+			break
+	if at == Vector3.ZERO:
+		print("     told: no lake within 4,000 units, so no crater in one was tried")
+		return
+	_ground(at)
+	_settle()
+	var n0: int = S.storeN
+	var was: float = fd.water_top(at)
+	var lv: float = WorldFill.floodLevelFor(S, _arr(at), 170.0, 120.0)
+	WorldStore.add(S, at.x, at.y, at.z, 170.0, 120.0, 0.0, 1.0, 0, 0, S.T, 0, -1, 0, lv)
+	_settle()
+	S.T += 1000.0
+	var top: float = fd.water_top(at)
+	var sum: Dictionary = _sum()
+	_whole(_spots(S.store, n0, S.storeN), sum)
+	S.T -= 1000.0
+	_ok(absf(was - deep) < 1.0 and absf(top - deep) < 1.0 and sum.tiles > 5 and sum.bad == 0, "a crater in a lake whose water stands at %.1f: the picture has it at %.1f before and %.1f after; the match gives the hole the level %.1f; %s" % [deep, was, top, lv, _say(sum)])
+
+
 ## 9. (at the top)
 func _older_water(at: Vector3) -> void:
+	var round_it: Vector3 = at
+	at = _dry(round_it)
+	_ok(at != Vector3.ZERO, "even, dry ground for a hole filled by hand")
+	if at == Vector3.ZERO:
+		return
 	_ground(at)
 	_settle()
 	var n0: int = S.storeN
@@ -883,7 +984,10 @@ func _older_water(at: Vector3) -> void:
 	for trench in [false, true]:
 		for part in [0.02, 0.5]:
 			var t0: float = S.T
-			var c: Vector3 = _near(at, (900.0 if trench else -900.0) + (900.0 if trench else 400.0) * part, 900.0)   # (the second trench clear of the first, which is 200 long: on it nothing new was dug, and the water stood under the point asked)
+			var c: Vector3 = _dry(round_it)   # (clear of every mark before it, and on even ground: on a hillside a pool drains into the next one down, and one dug in a lake by hand has two levels)
+			if c == Vector3.ZERO:
+				_ok(false, "even, dry ground for a %s filled by hand" % ("trench" if trench else "crater"))
+				continue
 			_ground(c)
 			_settle()
 			n0 = S.storeN

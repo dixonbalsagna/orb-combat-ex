@@ -574,7 +574,7 @@ func _outOfStep() -> Array:
 		saw.append((r.lans[k].stateLog as Array).any(func(x): return String(x.state) == "out_of_step" and bool(x.get("saved", false))))
 	_close(r)
 	return [found[0], found[1], String(files[0]), String(files[1]), marked, saw[0] and saw[1]]
-const OFFER: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "touch": 1}}   # the host's own match for the offer rows: another seed and touch-down (another ring, so another world) than the joiner's. Not a Small planet yet: on it a first build and a later one in a process lay lake record 18 apart (World's, reported 2026-12-02), and the worlds would rightly be refused
+const OFFER: Dictionary = {"seed": 4242, "setup": {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "touch": 1}}   # the host's own match for the offer rows: another seed and touch-down (another ring, so another world) than the joiner's. Not a Small planet yet: on it a first build and a later one in a process lay lake record 18 apart (World's, reported 2026-12-02), and the worlds would rightly be refused
 
 
 ## PROTO 10: the joiner adopts the host's match (OFFER) and the match plays and agrees; then hostile offers are refused, each before
@@ -951,7 +951,7 @@ func _next(r: Dictionary, firstSeed: int = NetLan.SEED) -> Dictionary:
 ## Each PC's player's automatic helps (a Simple layout's auto burst and auto special), from their own PC whatever the host's set-up said for the two seats.
 func _helpRows() -> void:
 	var simple: Array = ["autoBurst", "specialAuto"]
-	var held: Dictionary = {"v2": [true, true], "assists": [["autoBurst"], []], "intro": false}   # the host PC's idea of both seats
+	var held: Dictionary = {"v2": [true, true], "assists": [["autoBurst"], []], "intro": false, "horde": false}   # the host PC's idea of both seats
 	var offered: Dictionary = {"seed": 4242, "setup": held}
 	var keepT: int = ticks
 	ticks = 600
@@ -998,6 +998,15 @@ class Struggler extends Player:
 				i.rsRelease = held == hold
 				i.rsAim = DirBeamSpace.sectorTo(S, A, D)
 				_toward(i, A, D)
+		elif DirBeamSpace.on():   # a beam in space opens no window: a player answers by firing one back
+			var back: int = f - (fireAt + 3)
+			var need: int = int((DirBeamMove.cfg().stageTicks as Array)[DirBeamMove.stageCount(D) - 1]) + 2
+			if back >= 0 and back <= need:
+				i.rsStart = back == 0
+				i.rsHeld = back < need
+				i.rsRelease = back == need
+				i.rsAim = DirBeamSpace.sectorTo(S, D, A)
+				_toward(i, D, A)
 		elif answeredAt == f or (answeredAt < 0 and DirBeamPlay.windowOpen(S, D)):
 			answeredAt = f
 			i.rsStart = true
@@ -1039,7 +1048,7 @@ func _struggleRow() -> void:
 			good = good and s != null and s.desync.is_empty() and s.checksMatched > 0 and p.start >= 0.0 and p.way == ("face" if with else "stick") and moved == with
 			good = good and JSON.stringify(l.gameHost.setup_used.get("pushMode")) == (JSON.stringify(said) if with else "null")
 			print("  struggle, %s, PC %d: read as %s, the point from %.3f to %.3f at its lowest, set-up %s, checks %d" % ["buttons said" if with else "control", k, p.way, p.start, p.lowest, str(l.gameHost.setup_used.get("pushMode")), s.checksMatched if s != null else -1])
-		ok(good, "struggle: a joiner who pushes with the buttons can push, on both PCs" if with else "struggle, the control: with nothing said, the buttons move nothing")
+		ok(good, "struggle: no stage: no struggle began" if r.players[0].start < 0.0 and r.players[1].start < 0.0 else ("struggle: a joiner who pushes with the buttons can push, on both PCs" if with else "struggle, the control: with nothing said, the buttons move nothing"))
 		_close(r)
 	ticks = keepT
 
@@ -1182,7 +1191,7 @@ func _againRun(build: Array, first: int, lose: int = -1, oneStep: bool = false, 
 	var prof: Dictionary = NetLoopback.PROFILES["lan"]
 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
-	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false}
+	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false}
 	var clockMs: Array = [0.0]
 	var at: Array = [0]           # the frame now
 	var lans: Array = []
@@ -1673,7 +1682,7 @@ func _worldPair(change: String, commits: Array = []) -> Array:
 	var prof: Dictionary = NetLoopback.PROFILES["lan"]
 	var ab := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 21)
 	var ba := NetLoopback.Link.new(float(prof.ping) * 0.5, float(prof.jitter), float(prof.loss), 23)
-	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false}
+	var setup: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false}
 	var hosts: Array = []
 	for k in range(2):
 		var S: SimState = _w0
@@ -1733,6 +1742,10 @@ func _close(r: Dictionary) -> void:
 
 
 func _init() -> void:
+	if OS.get_cmdline_user_args().has("--only-struggle"):   # that row alone; red when it is
+		_struggleRow()
+		quit(0 if fails == 0 else 1)
+		return
 	var negative: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--ticks="):
@@ -1792,6 +1805,11 @@ func _init() -> void:
 		ok(r.lans[0].net.session.frame < 600 + 2 * NetLan.LAN_AHEAD + 10, "with the hand-over off, a gone PC must freeze the match")
 		_close(r)
 		ticks = savedN
+		# Every shared setup names its match, so none turns into a Pile-On the day the switch goes on (data/fight/horde.json).
+		# NetTrial.SETUP leaves it out on purpose: its switches are laid over a match, and that setup names it (trial.gd).
+		for named in [["NetLan.SETUP", NetLan.SETUP], ["NetLan.SETUP2", NetLan.SETUP2], ["NetLan.SETUP2X", NetLan.SETUP2X], ["NetTrial.SETUP", NetTrial.SETUP]]:
+			if named[0] != "NetTrial.SETUP":
+				ok((named[1] as Dictionary).has("horde"), "%s names no \"horde\"" % named[0])
 		var bare: Dictionary = NetLan.SETUP.duplicate(true)
 		bare["power"] = false   # the word off, not left out: with the model on in the data (GW1a), a setup without the word plays it anyway
 		var bp: Array = _setupPower(bare)
@@ -2104,7 +2122,7 @@ func _init() -> void:
 		_close(hr)
 	ticks = 1500
 	for two in [false, true]:
-		var gr := _run("lan", true, true, 0, two, true, true, -1, true, [], true, two, -1, 0, {"goneAt": 600, "dropAfter": 1000.0})
+		var gr := _run("lan", true, true, 0, two, true, true, -1, true, [], true, two, -1, 0, {"goneAt": 600, "dropAfter": 1000.0}.merged({} if two else {"offer": {"seed": NetLan.SEED, "setup": NetLan.SETUP.merged({"horde": false}, true)}}))   # 1v1: a one-on-one by name, so the computer takes the seat
 		var g0: NetLan = gr.lans[0]
 		var gs: NetSession = g0.net.session
 		var gS: SimState = g0.gameHost.S

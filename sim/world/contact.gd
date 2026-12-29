@@ -240,6 +240,26 @@ static func _load() -> void:
 
 
 static var _slideWas: float = -1.0   # tumble.endBelow as the data had it before setSlideOut turned it on; -1: not turned on by it
+static var _bedWas: int = -1   # water.bed.enabled as the data had it before setBed turned it on (0 or 1); -1: not turned on by it
+
+
+## The sea bed's drag (water.bed.enabled) on or off in this process as in a build whose file says so (net/tools/trial.gd's
+## bed_slide): the parsed data, and so the header's hash, and the switch the slide reads. Off gives the file's own value back.
+static func setBed(on: bool) -> void:
+	if not _loaded:
+		_load()
+	if not _errors.is_empty() or not _d.water.has("bed"):
+		return
+	var now: bool = bool(_d.water.bed.get("enabled", false))
+	var v: bool = on
+	if on:
+		if _bedWas < 0:
+			_bedWas = int(now)
+	else:
+		v = _bedWas == 1 if _bedWas >= 0 else now
+		_bedWas = -1
+	_d.water.bed.enabled = v
+	BED_ON = v
 
 
 ## The slide-out switch (tumble.endBelow) on at `under` u/s in this process, as in a build whose file says so, or back to what the data had (the network checks'

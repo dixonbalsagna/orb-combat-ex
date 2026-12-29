@@ -1072,6 +1072,13 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FEET FOLLOW: [1-9][0-9]* check\(s\) failed' "$out"
+      - name: "... negative control (one tile's things a frame, the rest as the fill's time allows: row 3 must fail)"
+        run: |
+          out="${RUNNER_TEMP}/feet-slices.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/feet_follow_check.gd -- --inslices > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL late' "$out"
       - name: Animation capsules (the ten capsules round the posed body hold the body, read only)
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/capsule_check.gd'
       - name: Match events (the moments a counted reading must show are read back from a saved match; about a minute)
@@ -1757,6 +1764,25 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 13\.' "$out"
+      - name: "... negative control (a tile goes by the marks there were when it was begun: row 14 must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/heaps-first.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/rebake_reach_check.gd -- --heapsonly --marksonce > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 14\.' "$out"
+      - name: "The second at the start: ground made before the first tick, the match the same, never a longer wait (start_second_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/start_second_check.gd'
+      - name: "... negative control (without it: must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/start-second.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/start_second_check.gd -- --off > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 1\.' "$out"
       - name: "A copied tile of ground takes a new crater at its own points, and nothing opens at its edges (copies_keep_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/copies_keep_check.gd'
@@ -1776,6 +1802,25 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 2\.' "$out"
+      - name: "A crater leaves the trenches in a copied tile of ground as they are, and a heap on one is no reason to copy it again (copies_set_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/copies_set_check.gd'
+      - name: "... negative control (as before: rows 1 and 3 must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/copies-set.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/copies_set_check.gd -- --asbefore > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 1\.' "$out" && grep -qE '^ *FAIL 3\.' "$out"
+      - name: "... negative control (the crater's floor with one point it reaches left out: row 4 must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/copies-set-point.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/copies_set_check.gd -- --onemissing > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 4\.' "$out"
       - name: "A heap leaves the trenches in a copied tile of ground as they are, and the ground is the same (heap_copies_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/heap_copies_check.gd'
@@ -1787,6 +1832,19 @@ jobs:
           sed 's/^/control: /' "$out"
           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
           grep -qE '^ *FAIL 1\.' "$out"
+      - name: "A body that comes down beside the line lands on the ground that's drawn, and never rises as he falls (body_fall_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/body_fall_check.gd'
+      - name: "... negative control (the lift as it was: rows 1, 2 and 3 must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/body-fall.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/body_fall_check.gd -- --asbefore > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 1\.' "$out"
+          grep -qE '^ *FAIL 2\.' "$out"
+          grep -qE '^ *FAIL 3\.' "$out"
       - name: "A new crater over an old trench stands at its last depth from its first frame (floor_adds_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd'
@@ -1957,6 +2015,17 @@ jobs:
       - name: "What the sky shader is handed (sky_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/sky_check.gd'
+      - name: "The band of air from high up begins at the globe's edge, and low down the sky is handed what it was (air_above_check)"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/air_above_check.gd'
+      - name: "... negative control (the edge by the lens's height alone, as before: row 2 must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out="${RUNNER_TEMP}/air-above.txt"
+          if "$GODOT" --headless --path . --script res://render/tools/air_above_check.gd -- --asbefore > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
+          sed 's/^/control: /' "$out"
+          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+          grep -qE '^ *FAIL 2\.' "$out"
       - name: "Lane colours, colour-blind presets and safe-area insets (lane_check)"
         if: ${{ !cancelled() }}
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/tools/lane_check.gd'

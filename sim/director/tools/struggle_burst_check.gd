@@ -9,6 +9,7 @@ extends SceneTree
 ##     finds for itself: thrown into a steep hillside he lands on it, a few body heights off, with World's small crater (the old blast took the hill away first). How low he is counts from the ground as it was, not from the bottom of the blast's own hole;
 ##   finisher: won against a fighter who is open on the brink, it still starts the winner's finisher, and the finisher plays to its end;
 ##   crater: with World's meeting crater on as well, one blast and never two;
+##   through: pushed all the way into the loser, the winner's beam runs on through him, and the point goes off on him (--through runs only this);
 ##   same: with it on or off, the same struggles have the same winners at the same price, and off nobody is thrown;
 ##   again: a match between computers with it on, twice, is one hash;
 ##   run: when the last window closes the point breaks through to a body height from the loser over run.ticks ticks and goes off there (even, it stands); a press on
@@ -63,6 +64,10 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
 	rb.args.bs.t0 = ex.t - float(int(DirBeam._bs().pulses) * int(DirBeam._bs().pulseTicks) + int(DirBeam._bs().surgeTicks) - 1) / 60.0   # the last tick of the last window is next
 	var W = A if mid > 0.5 else D
 	var L = D if mid > 0.5 else A
+	if _wide > 0.0:
+		var h := SimState.Beam.new()
+		h.A = W; h.ox = W.x; h.oy = W.y + 38.0; h.ux = 1.0; h.uy = 0.0; h.len = 1.0; h.p = 1.0; h.stopAt = 0.0; h.life = 99.0; h.hw = _wide; h.clashing = true
+		S.beams.append(h)
 	if brink:
 		L.wear[SimWounds.CORE] = int(L.wd.stageAt[2])   # the core broken, as a match breaks it
 		SimWounds.updateStages(S, L)
@@ -79,6 +84,7 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
 			i.light = true
 			i.lightHeld = true
 		p0 = [[A.x, A.y], [D.x, D.y]] if int(r.tick) < 0 else p0
+		var holes: int = S.craters.size()
 		var bed: float = WorldTerrain.groundY(S, L.x)
 		var met: int = L.flightHits
 		var live: bool = SimCore.step(S, [i, SimIntent.new()] if W == A else [SimIntent.new(), i])
@@ -88,6 +94,10 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
 			(r.path as Array).append(_at(S, p0))
 		elif int(r.tick) >= 0:
 			r.frozen = int(r.frozen) + 1
+			if ran == 0:
+				r["own"] = int(r.get("own", 0)) + 1   # the ending's own stop: until the match first runs again
+			else:
+				(r.get_or_add("later", []) as Array).append(ran)   # another stop, after so many ticks the match ran
 		var boom: bool = false
 		for e in S.out.fx:
 			if e.type == "fire":
@@ -104,6 +114,8 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
 		if boom and int(r.blast) < 0:
 			r.blast = S.tick
 		if int(r.tick) == S.tick:
+			r["beam"] = _beam_out(S, W, p0)
+			r["holes"] = S.craters.size() - holes
 			r.leave = [A.vx, A.vy, D.vx, D.vy]
 			r.sank = (bed - WorldTerrain.groundY(S, L.x)) / BH   # the hole under the loser, before he has moved
 			r.launched = [A.state == "launched", D.state == "launched"]
@@ -137,6 +149,12 @@ func _end(mid: float, dx: float, dy: float, up: float, tier: float = 1.0, press:
 
 func _init() -> void:
 	SimInputData.load_and_apply()
+	if OS.get_cmdline_user_args().has("--through"):
+		DirBeam.burstForce = 1
+		_through()
+		print("STRUGGLE BURST, through: %d check(s) failed" % _bad)
+		quit(1 if _bad > 0 else 0)
+		return
 	if OS.get_cmdline_user_args().has("--table"):
 		_table()
 		quit(0)
@@ -156,6 +174,7 @@ func _init() -> void:
 		_low(nm)
 	_finisher()
 	_crater()
+	_through()
 	_same()
 	_again()
 	_run()
@@ -297,6 +316,63 @@ func _finisher() -> void:
 	var h: Dictionary = _end(0.7, 16.0, 0.0, 12.0, 1.0, false, true)
 	c.floor = was
 	_ok(bool(h.ended) and bool(h.get("held", false)) and float(h.get("pause", 0.0)) > 0.0, "finisher: the loser holds on, and the winner has the pause every finisher has after it (held on %s, %.2f s; %.2f s in the match above)" % [str(h.get("held", false)), float(h.get("pause", 0.0)), float(r.get("pause", 0.0))])
+
+
+## Above 0: the winner's beam in the struggle is this wide (_through; _end starts a struggle without the beams that met).
+var _wide: float = 0.0
+
+
+## The winner's own beam on the tick the struggle ends: [degrees between its line and the struggle's, how far past the loser it reaches and how far short of
+## him its front stands (body heights), the seconds it has left]; empty without one.
+func _beam_out(S: SimState, W, p0: Array) -> Array:
+	var b = null
+	for o in S.beams:
+		if o.A == W:
+			b = o
+	if b == null:
+		return []
+	var w: int = S.fighters.find(W)
+	var dx: float = SimWrap.sdx(float(p0[w][0]), float(p0[1 - w][0]))
+	var dy: float = float(p0[1 - w][1]) - float(p0[w][1])
+	var far: float = maxf(SimDetMath.hypot(dx, dy), 1.0)
+	var along: Callable = func(s: float) -> float: return ((SimWrap.sdx(float(p0[w][0]), b.ox) + b.ux * s) * dx + (b.oy - 38.0 - float(p0[w][1]) + b.uy * s) * dy) / far
+	return [rad_to_deg(acos(clampf((b.ux * dx + b.uy * dy) / far, -1.0, 1.0))), (float(along.call(b.len)) - far) / BH, (far - float(along.call(b.p * b.len))) / BH, b.life - b.t, b.hw]
+
+
+## Pushed all the way (the point on the loser, 1 or 0): with World's meeting crater off, as the game is, and on. The beam and the word for the blast are two faults, so they are two rows.
+func _through() -> void:
+	DirBeamSpace.setForce(1)
+	var was = WorldStruggleMeet.block().get("enabled", false)
+	var beam: Array = [[], []]
+	var word: Array = [[], []]
+	var holes: Array = [[], []]
+	var left: Array = [[], []]
+	var still: Array = []
+	var after: Array = []
+	_wide = DirBeamSpace.half(3)
+	for on in 2:
+		WorldStruggleMeet.block()["enabled"] = on == 1
+		for c in [[1.0, 11.0, 0.0, 3.0], [0.0, 11.0, 0.0, 3.0], [1.0, 18.0, 2.0, 6.0]]:
+			var r: Dictionary = _end(float(c[0]), float(c[1]), float(c[2]), float(c[3]))
+			var b: Array = r.get("beam", [])
+			(beam[on] as Array).append(b.map(func(v): return snappedf(float(v), 0.01)))
+			(left[on] as Array).append(float(b[3]) if b.size() == 5 else -1.0)
+			(word[on] as Array).append("%s %s" % [r.how, r.source])
+			(holes[on] as Array).append(int(r.get("holes", -1)))
+			still.append(int(r.get("own", 0)))
+			after.append("%s %s" % [str(r.get("later", [])), str(r.hits)])
+	WorldStruggleMeet.block()["enabled"] = was
+	var full: float = _wide
+	_wide = 0.0
+	var good: Callable = func(b: Array) -> bool: return b.size() == 5 and float(b[0]) < 3.0 and float(b[1]) > 1.0
+	_ok((beam[0] as Array).all(good), "through, the control: without World's crater the winner's beam runs along the struggle's line and on past the loser (degrees off it, body heights past him, front short of him, seconds left: %s)" % str(beam[0]))
+	_ok((beam[1] as Array).all(good) and (beam[1] as Array).all(func(b): return float(b[2]) < 1.0), "through, the beam: with World's crater it does the same, its front already at the loser, so nothing on the way is dug twice (%s)" % str(beam[1]))
+	_ok((word[0] + word[1]).all(func(t): return t == "overwhelmed burst"), "through, the word: the ending says it goes off, which is what opens the blast and ends the clash's air (off %s, on %s)" % [str(word[0]), str(word[1])])
+	_ok((beam[0] + beam[1]).all(func(b): return (b as Array).size() == 5 and float(b[4]) >= 0.8 * full), "through, the width: it goes on at least 0.8 as wide as the winner's beam in the struggle (%.0f; %s)" % [full, str((beam[0] + beam[1]).map(func(b): return b[4] if (b as Array).size() == 5 else -1.0))])
+	_ok((left[0] + left[1]).all(func(v): return float(v) > 0.2 and float(v) < 0.5), "through, the end: it is gone within half a second of the match's time, about as the cloud is (seconds left: %s)" % str((left[0] + left[1]).map(func(v): return snappedf(float(v), 0.01))))
+	var stop: int = int(DirBeam._bs().burst.run.freezeTicks)
+	_ok(still.all(func(n): return absi(int(n) - stop) <= 1), "through, the stop: the match stands still about as long as at a win with a break-through, and the loser leaves (%d ticks; %s; other stops in the 45 ticks after, by the ticks the match had run, and what he met: %s)" % [stop, str(still), str(after)])
+	print("  through, holes dug on that tick (a figure, no row): without World's crater %s, with it %s" % [str(holes[0]), str(holes[1])])
 
 
 ## With World's meeting crater on (data/biomes/craters.json struggleMeet), it is the blast's damage and this is its look: still one blast, and the same throw.

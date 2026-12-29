@@ -424,6 +424,9 @@ func _awayRow() -> void:
 	var tab: Array = _seenThrows("upAway", asks, [33.75, 45.0, 56.25])
 	var mine: Dictionary = tab[0]
 	var old: Dictionary = tab[asks.find(45.0)]
+	if int(mine.baked) < AWAY.size():
+		_ok(false, "up and away: nothing is judged, only %d of %d planets start from the place the game bakes. The others were refused: data/biomes/starts-baked.json is older than the ground's data (World's). As read from other places: %.1f to %.1f" % [mine.baked, AWAY.size(), mine.lo, mine.hi])
+		return
 	_ok(mine.fair and mine.bad.is_empty() and mine.lo >= 42.0 and mine.hi <= 48.0,
 		"up and away is seen to leave at 45 degrees, within 3: %d of %d throws read, %d met something first, %.1f to %.1f; gone another way or not read: %s" % [mine.seen.size(), mine.n, mine.met, mine.lo, mine.hi, str(mine.bad.slice(0, 4))])
 	_ok(old.fair and old.hi < 42.0, "negative control: asked for 45, not one of %d is seen within 3 degrees of it (the nearest %.1f)" % [old.seen.size(), old.hi])
@@ -435,6 +438,9 @@ func _upRow() -> void:
 	var tab: Array = _seenThrows("up", asks, [90.0, 80.0, 70.0])
 	var mine: Dictionary = tab[0]
 	var old: Dictionary = tab[1]
+	if int(mine.baked) < AWAY.size():
+		_ok(false, "straight up: nothing is judged, only %d of %d planets start from the place the game bakes. The others were refused: data/biomes/starts-baked.json is older than the ground's data (World's). As read from other places: %.1f to %.1f" % [mine.baked, AWAY.size(), mine.lo, mine.hi])
+		return
 	_ok(mine.fair and mine.bad.is_empty() and mine.lo >= 75.0 and mine.hi <= 84.5,
 		"straight up is seen to leave at 75 to 84 degrees, always a little away: %d of %d throws read, %d met something first, %.1f to %.1f; gone another way or not read: %s" % [mine.seen.size(), mine.n, mine.met, mine.lo, mine.hi, str(mine.bad.slice(0, 4))])
 	_ok(old.fair and old.lo < 72.0, "negative control: asked for 70 to 80, the furthest over is seen at %.1f" % old.lo)
@@ -459,7 +465,7 @@ func _seenThrows(way: String, asks: Array, sticks: Array) -> Array:
 	var baked: int = 0
 	var tab: Array = []
 	for a in asks:
-		tab.append({"seen": [], "off": [], "speed": [], "bad": [], "met": 0, "weak": 0, "strong": 0, "fair": false, "n": 12 * AWAY.size(), "lo": INF, "hi": -INF})
+		tab.append({"seen": [], "off": [], "speed": [], "bad": [], "met": 0, "weak": 0, "strong": 0, "fair": false, "baked": 0, "n": 12 * AWAY.size(), "lo": INF, "hi": -INF})
 	for q in range(AWAY.size()):
 		var su: Dictionary = {"planet": int(AWAY[q]), "planetGen": 3, "planetSize": "medium"}
 		var st: Dictionary = WorldStarts.baked(su)
@@ -513,6 +519,7 @@ func _seenThrows(way: String, asks: Array, sticks: Array) -> Array:
 	print("      %s on planets %s, %d of them from the start the game bakes" % [way, str(AWAY), baked])
 	for i in range(asks.size()):
 		var t: Dictionary = tab[i]
+		t.baked = baked
 		t.fair = baked == AWAY.size() and t.seen.size() >= t.n - 8 and t.weak > 0 and t.strong > 0   # every planet from the start the game bakes, five of six throws read, the weakest and the strongest among them
 		if t.seen.is_empty():
 			continue

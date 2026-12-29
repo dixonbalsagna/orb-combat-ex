@@ -4,7 +4,7 @@
  "size": "medium",
  "gen": 3,
  "trench": true,
- "ground": "2019db2995d69ee841b8517ee8684fc66a5a41c86a576cf78fd28e264937cff1",
+ "ground": "f5e82c2f84cd5c78cb1da94c057a1e8d9dc6544306cfff2ce4e2e23305871511",
  "starts": [
   {"planet": 1, "two": false, "arena": {"c":["3feb10e26f354ee6","3fdcb768e0eaa7bf","3fd2780d24ddc8be"],"cols":4800,"t":["bfdd33b16f16f40b","3fec706bfb800000","bfa6c73ca8430589"]}, "r": 24446.1992589151, "kinds": {
     "folded range": [

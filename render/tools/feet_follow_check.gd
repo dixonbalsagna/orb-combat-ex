@@ -3,15 +3,16 @@ extends SceneTree
 ## data, so the check stands its own things: PER of them behind the line some way from the start, set as the load sets the others. Then the fighters go there, the fine tiles come, and every one has to be on the new ground.
 ##   1. found: the ground under at least LEAST of them changed by MOVED or more, or there's nothing to follow;
 ##   2. feet: each stands on the drawn ground, or is gone where the fine ground has water;
-##   3. late: none is behind its ground for more than LATE frames.
+##   3. late: none is behind its ground at the end of more than LATE frames in a row.
 ##   godot --headless --path . --script res://render/tools/feet_follow_check.gd [-- --as-before]
-## --as-before: they stay as the load set them, as before: rows 2 and 3 must fail. The last line is "FEET FOLLOW: N check(s) failed".
+## --as-before: they stay as the load set them, as before: rows 2 and 3 must fail. --inslices: one tile's things a frame at least, the rest as the fill's time allows: row 3 must fail.
+## It tells what the dearest frame cost. Headless that's this check's own things; on a screen the match's own stand there too. The last line is "FEET FOLLOW: N check(s) failed".
 
 const PER: int = 240
 const LEAST: int = 24
 const MOVED: float = 5.0     # units
 const TOL: float = 0.01
-const LATE: int = 3          # frames
+const LATE: int = 2          # frames
 const WAIT: int = 900        # frames for the fine tiles at each place
 
 var main: Node
@@ -20,7 +21,9 @@ var fails: int = 0
 
 func _initialize() -> void:
 	RenderTileField.feet_follow = not OS.get_cmdline_user_args().has("--as-before")
+	RenderTileField.feet_soon = not OS.get_cmdline_user_args().has("--inslices")
 	RenderTileField.feet_record = true
+	UiHud.notice_auto = false   # on a screen the notice would hold the match
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -127,5 +130,6 @@ func _run() -> void:
 	_ok(off == 0, "feet: %d of them stand off the ground that's drawn, by %.1f units at most; %d are gone where the fine ground has water" % [off, worst, gone])
 	_ok(late <= LATE, "late: %d frames at most between the ground and what stands on it (%d allowed)" % [late, LATE])
 	print("     the longest fill: %.1f ms on its work clock" % (us / 1000.0))
+	print("     told: the frame that took longest over what stands there: %d tiles, %d things read, %d set, %d us by the clock on the wall; %d things stand on the ground in all" % (tf.feet_cost + [tf._standing.size()]))
 	print("FEET FOLLOW: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)

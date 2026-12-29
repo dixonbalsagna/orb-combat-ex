@@ -8952,9 +8952,12 @@ func _beam_layer(S: SimState, f, T: float) -> void:
 		return
 	for b in S.beams:
 		if b.A == f and b.t < b.life:
+			var on_after: bool = RenderAnim.won_follow and not _won.is_empty() and not b.clashing   # (the beam that runs on after the blast)
+			if on_after:
+				_won_beam(S)
 			if b.clashing and S.game.clash == null and not _won.is_empty():
 				continue   # the struggle he won has gone off: its beam lies in the list through the freeze, a hair under its life, and the hand is _won_layer's now
-			var held: bool = RenderAnim.beam_hand and b.clashing and S.game.clash != null and DirBeam.burstOn()   # in a struggle that ends in a blast the hand stays out as long as the beam pours from it
+			var held: bool = RenderAnim.beam_hand and b.clashing and S.game.clash != null and DirBeam.burstOn() or on_after   # in a struggle that ends in a blast the hand stays out as long as the beam pours from it
 			var bwt: float = 1.0 if held else 1.0 - smoothstep(0.55, 0.95, b.t)
 			var fid: String = _cast_id("fire")
 			# the right stick's beam (docs/animation/stick-class.md): the snap-beam is a short beam (its own pose, which goes with the beam's short life), and the others are cast along the aim they were latched at:
@@ -9013,6 +9016,9 @@ func _won_layer(S: SimState, f) -> void:
 	var n: float = (S.T - float(_won.t0)) / SimConst.DT   # live ticks: the freeze doesn't count
 	var stay: float = float(AnimData.struggle.get("won_ticks", 0.0))
 	var out: float = maxf(float(AnimData.struggle.get("won_out_ticks", 0.0)), 1.0)
+	if RenderAnim.won_follow:   # (down 2 ticks after the last tick his beam ran; none after the blast: at once)
+		stay = float(_won.get("end", 0.0)) + 2.0
+		out = maxf(out, 12.0)
 	if n < -0.5 or n >= stay + out or f.state != "free" or f.rush != null or (S.dirS.ex != null and S.tick > int(_won.tick) and (S.dirS.ex.A == f or S.dirS.ex.D == f)):
 		_won = {}
 		return
@@ -9034,6 +9040,15 @@ func _won_layer(S: SimState, f) -> void:
 		if float(m[1]) > 0.001:
 			_mix_pose(AnimData.pose(String(m[0])), w * float(m[1]))
 	_aim_arms(float(_won.alpha), w)
+	debug["won_w"] = w
+	var kick: float = sin(PI * clampf((n - stay) / 8.0, 0.0, 1.0)) if RenderAnim.won_follow else 0.0
+	if kick > 0.001:   # the recoil: the hand is thrown back toward the shoulder as it starts down
+		_mix_pose(AnimData.pose(_cast_id("charge")), 0.4 * kick)
+
+
+## A beam of his is still running after the struggle he won.
+func _won_beam(S: SimState) -> void:
+	_won["end"] = (S.T - float(_won.t0)) / SimConst.DT
 
 
 ## The fighter's own casting pose for a beam (data/anim/pair_live.json `roles.<fighter>.beam`: `charge` and `fire` pose ids, `bone` the firing hand): the generic closed-fist pair (beam.charge, beam.fire) when

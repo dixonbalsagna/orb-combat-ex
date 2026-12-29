@@ -284,6 +284,11 @@ func _init() -> void:
 	if not setup.has("horde"):   # a one-on-one: a setup that names no "horde" is a Pile-On in Orb's state (sim/core/sim.gd reads data/fight/horde.json), and these test the duel (the Pile-On is --setup=pileon)
 		setup = setup.duplicate(true)
 		setup["horde"] = false
+	if pileOn:   # where the game itself starts on this planet (a planet and a touch alone are not it), for houses and roofs
+		var start: Dictionary = WorldStarts.baked(setup)
+		if start.has("arena"):
+			setup["arena"] = start.arena
+		print("Pile-On start: %s" % start.get("kind", "no baked place, planet and touch only"))
 	if setupName == "trial" or setupName == "walls" or pileOn:   # Orb's trial switches (net/tools/trial.gd): the per-match ones are in the setup, the rest forced here
 		var why: String = NetTrial.apply(true, pileOn)
 		if why != "":

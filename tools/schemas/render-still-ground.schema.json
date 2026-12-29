@@ -6,17 +6,19 @@
   "type": "object",
   "patternProperties": { "^_": {} },
   "additionalProperties": false,
-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "groovesKeep"],
+  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand"],
   "properties": {
     "schema": { "const": "render.still-ground/1" },
     "rims": { "type": "boolean" },
     "kept": { "type": "boolean" },
     "burns": { "type": "boolean" },
     "queue": { "type": "boolean" },
+    "startSecond": { "type": "boolean", "description": "Up to a second more of the load for the ground of the opening's picture (render/core/ground_second.gd; docs/rendering/ground-at-the-start.md). Page words: startsecond, nostartsecond." },
     "door": { "type": "boolean" },
     "floorAdds": { "type": "boolean" },
     "heapsQuick": { "type": "boolean" },
     "copiesKeep": { "type": "boolean" },
-    "groovesKeep": { "type": "boolean" }
+    "groovesKeep": { "type": "boolean" },
+    "bodiesStand": { "type": "boolean" }
   }
 }

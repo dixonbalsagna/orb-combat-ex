@@ -13,6 +13,7 @@ extends RefCounted
 ## the landings of the bodies sent and the bodies that flew on outside their places). Flights counts the rollbacks a flying body crossed.
 
 const LIST: String = "res://tools/trial-switches.json"
+## No "horde" here, on purpose: these switches are laid over a match's setup, Pile-On or not, and that setup names the mode.
 const SETUP: Dictionary = {"flee": true, "beamSeg": true, "well": true, "walls": true, "meet": true, "dashThrough": true, "intro": false}   # flee_rules, beam_segments, the well, the walls and the meet by their setup keys; no intro, so the ticks go to the fight
 const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg", "well": "well", "walls": "walls", "meet": "meet", "dash_through": "dashThrough"}   # switch id -> its setup key (SimCore.newMatch reads it). The walls (ADR 0015;
                          # data/combat/depth.json "walls"): SimCore.newMatch copies setup.get("walls", the data's) into S.wallsOn, and SimReplay.dataHash folds depth.json in
@@ -137,6 +138,8 @@ static func apply(on: bool, pileOn: bool = false) -> String:
 				WorldTrench.setSized(on)   # a send may carry its own trench size (World's data/biomes/trench.json sized): every match, though only Pile-On's finisher asks for it
 			"slide_out":
 				WorldContact.setSlideOut(on, float(r.get("to", 900.0)))   # a fast body slides out past the journey's caps (World's data/biomes/contact.json tumble.endBelow): every match
+			"bed_slide":
+				WorldContact.setBed(on)   # a body sliding on the sea bed is slowed by the water (data/biomes/contact.json water.bed; World's WorldContact): every match, duels and Pile-On alike
 			"people_run":
 				WorldCollateral.setWarn(on, float(r.get("to", 8.0)))   # people run before a fight reaches them (World's data/biomes/collateral.json bystanders.warnBh): every match
 			"ballistic_shots":

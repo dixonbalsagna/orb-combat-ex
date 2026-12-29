@@ -370,6 +370,9 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	if _tiles != null and _tiles.field != planet.tile_field:
 		_tiles.drop()
 		_tiles = null
+		_sky_mat.set_shader_parameter("sky_lean", Vector2(0.0, 1.0))   # (air_above is the globe's: RenderTileGround.air_edge)
+		mats.set_sky("sky_lean", Vector2(0.0, 1.0))
+		mats.set_sky("air_thin", 0.0)
 	if RenderTileGround.on and planet.tile_field != null:
 		if _tiles == null:
 			_tiles = RenderTileGround.new(self, planet.tile_field)
@@ -1767,7 +1770,16 @@ func _roof_lift(S: SimState, i: int, y: float) -> float:
 	if at.is_empty() or float(at[1]) != float(f.launchN):
 		return 1.0
 	var g: float = WorldTerrain.groundY(S, float(f.x))
+	if RenderTileGround.stands:
+		return roof_share(float(at[0]) - g, y - g)
 	return clampf((float(at[0]) - y) / maxf(float(at[0]) - g, 1.0), 0.0, 1.0)
+
+
+## ... `over` units over the match's ground, of one who went into a roof `roof` units over it. With RenderTileGround.stands it's whole a while before the ground, as every body's lift is (TILE_LIFT_FROM): the match takes
+## some bodies away in the tick they hit, and the last pictures of them were up to 5.9 units short of it (29 December, two falls on planet 4). As before: whole at the ground itself.
+static func roof_share(roof: float, over: float) -> float:
+	var whole: float = minf(RenderLook.TILE_LIFT_FROM, maxf(0.25 * roof, minf(20.0, 0.5 * roof))) if RenderTileGround.stands else 0.0
+	return clampf((roof - over) / maxf(roof - whole, 1.0), 0.0, 1.0)
 
 
 ## Whether any of a lying body is on this pane's screen: its middle or either end, inside near (the screen, padded).

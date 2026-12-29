@@ -1287,6 +1287,16 @@
       "from": false,
       "to": true,
       "needs": ["walls"]
+    },
+    {
+      "id": "bed_slide",
+      "what": "A body sliding along the bed of the sea is slowed by the water, so it stops sooner.",
+      "owner": "Simulation (commit 4612f6514; sim/world/contact.gd, data/biomes/contact.json water.bed). The new planets' group: it comes on with planet_change",
+      "file": "data/biomes/contact.json",
+      "path": ["water", "bed", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["planet_change"]
     }
   ]
 }

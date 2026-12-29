@@ -11,6 +11,11 @@ extends RefCounted
 enum { GLASS, TRI, STEEL, CHUNK, PUFF, RING, EMBER, SPRAY, FLAME, LEAF, SNOW, ASH, SPLINTER, STAR }   # the shard shader's shape numbers; the last five are the biome's (biome.gd)
 
 class Bit:
+	var gy: float = 0.0               # the last ground height read under it, where (gx) and its slope along x
+	var gx: float = 0.0
+	var gs: float = 0.0
+	var seen: bool = false
+	var rest: bool = false
 	var walled: bool = false   # a chunk in its wall's tone (wall_pieces)
 	var floor: float = NAN   # a flame standing on the ground: that ground, as drawn
 	var kind: int = 0
@@ -147,7 +152,16 @@ func reset(seed: int) -> void:
 # ---------------------------------------------------------------------------------------------------------- stepping
 
 ## dt: seconds of sim time this tick (a tenth in hit-stop). S: for the ground under a bouncing bit and the clock T.
+## A flying bit keeps its ground and slope and reads again every `every` frames, or at once when it could get there
+## first. 1 is every frame, as before (the switch, off). `fall_rule` off is for the check's control only.
+static var every: int = 1
+static var fall_rule: bool = true
+var reads: int = 0
+var _gf: int = 0
+
+
 func step(S: SimState, dt: float) -> void:
+	_gf += 1
 	_spawned_tick = 0
 	_ember_tick = 0
 	if perf:
@@ -222,7 +236,26 @@ func step(S: SimState, dt: float) -> void:
 		if b.kind == SPRAY and b.vy < 0.0 and b.y < b.ky:
 			b.age = b.life
 		elif b.kind != PUFF and b.kind != RING and b.kind != FLAME and b.z > -200.0:
-			var g: float = WorldTerrain.groundY(S, b.x, b.z)      # the ground at the bit's own depth (the plane's with depth off)
+			var est: float = b.gy + b.gs * SimWrap.sdx(b.gx, b.x)
+			var read: bool = every <= 1 or not b.seen or (_gf + i) % every == 0
+			if not read and fall_rule and not b.rest:
+				# could it be at the ground before the next read? its fall, its travel (a slope up to 1 in 1) and a margin
+				read = b.y - est <= (maxf(-b.vy, 0.0) + absf(b.vx)) * dt * float(every) + 30.0
+			if not read:
+				if b.y < est:      # resting on the kept slope
+					b.y = est
+					b.vy = 0.0
+					b.vx *= 0.85
+				continue
+			var g: float = WorldTerrain.groundY(S, b.x, b.z)      # the ground at the bit's own depth (the plane's with
+			reads += 1
+			var dx: float = SimWrap.sdx(b.gx, b.x)
+			if b.seen and absf(dx) > 1.0:
+				b.gs = clampf((g - b.gy) / dx, -2.0, 2.0)
+			b.gy = g
+			b.gx = b.x
+			b.seen = true
+			b.rest = false
 			if b.y < g:
 				b.y = g
 				if b.kind == LEAF or b.kind == SNOW or b.kind == ASH:
@@ -236,6 +269,7 @@ func step(S: SimState, dt: float) -> void:
 					b.spin *= 0.5
 					b.bounces += 1
 				else:
+					b.rest = true
 					b.vy = 0.0
 					b.vx *= 0.85
 					b.spin = 0.0

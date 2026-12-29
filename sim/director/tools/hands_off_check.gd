@@ -213,8 +213,25 @@ func _init() -> void:
 	quit(1 if fails > 0 else 0)
 
 
+## The practice range's set-up on planet k, without its computer thrower; no "arena" in it: this build has none there.
+func _range(k: int) -> Dictionary:
+	if not range_.has(k):
+		var stood: bool = bool(WorldStarts.data().get("enabled", false))
+		WorldStarts.data()["enabled"] = true   # (what the range stands on, whatever the data says)
+		range_[k] = DirThrower.setupFor(k)
+		WorldStarts.data()["enabled"] = stood
+		range_[k].erase("thrower")
+		range_[k]["takeOff"] = true
+	return range_[k]
+
+
 ## Real take-offs: the real throw on the practice range's ground, LT held until the skid says a take-off is open, and let go with the stick pushed up.
 func _takeOffs(wait: int, ci: bool) -> void:
+	var planets: Array = RANGE.slice(0, 3 if ci else 7)
+	var none: Array = planets.filter(func(k): return not _range(k).has("arena"))
+	if not none.is_empty():   # (its ground is World's prepared start: refused, there's no range, no skid's ways out and nothing to read)
+		ok(false, "real take-offs: no practice ground on planets %s, so nothing here was read. Its prepared starts are missing or refused: data/biomes/starts-baked.json is older than the ground's data (World's), or the throw is off" % str(none))
+		return
 	for h in [0, 1]:
 		DirHands.setForce(h)
 		var on: int = 0     # a chase was on as they let go
@@ -270,14 +287,7 @@ func _takeOffs(wait: int, ci: bool) -> void:
 ## One of them. who: "early" X at once after the throw, till it takes; "before" X once, as a take-off opens, 2 ticks before the let-go; "during" X on each tick from the let-go until they leave; "mash" X every 4 ticks from then on.
 func _off(k: int, tier: int, who: String) -> Dictionary:
 	var S := SimCore.createSim()
-	if not range_.has(k):
-		var stood: bool = bool(WorldStarts.data().get("enabled", false))
-		WorldStarts.data()["enabled"] = true   # (what the range stands on, whatever the data says)
-		range_[k] = DirThrower.setupFor(k)
-		WorldStarts.data()["enabled"] = stood
-		range_[k].erase("thrower")
-		range_[k]["takeOff"] = true
-	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, range_[k].duplicate(true))
+	SimCore.newMatch(S, 11, {"p1": false, "p2": false}, _range(k).duplicate(true))
 	var A = S.fighters[0]
 	var D = S.fighters[1]
 	for f in S.fighters:

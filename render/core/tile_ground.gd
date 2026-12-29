@@ -49,6 +49,7 @@ static var street_dry: bool = RenderLook.TILE_STREET_DRY   # no street paint und
 static var crater_look: bool = false   # Art's crater (docs/art/crater-look.md). --craterlook
 static var deep_skirts: bool = true   # RenderLook.TILE_SKIRT_STAND. false: as it was, a hole wherever a stand-in's edge lies over its neighbour's by more than the skirt
 static var pause_still: bool = true    # a paused match's ground stands as it was in the pause's first frame (the one that cuts in the end of a trench): no tile is made or put in, and no house or tree is set on one. Before a match's first tick the picture behind a menu still fills in. false: it goes on being made (tools)
+static var stands: bool = false        # a body stands on the ground drawn under him however far off the line he is, and never rises as he falls (body_lift; data/render/still-ground.json bodiesStand)
 static var above: bool = true          # no body is drawn under the ground on screen (body_lift). slide_feet_check --bury to compare
 static var fore_tone: bool = true      # one tone in front of the plane: the facets there are a swing's flash. --nofore to compare
 static var steady_lens: bool = RenderLook.STEADY_LENS   # F1: the sight line from the lens without the shake (RenderLook.STEADY_LENS). --steadylens
@@ -251,6 +252,7 @@ func carry_marks(p: int, q: int) -> void:
 ## would put the strip's ground back).
 func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 	_got_x = NAN   # (surface_here)
+	_picture = [cam_x, vp, a]
 	var S: SimState = host.S
 	if S == null or not (S.planetRing is Dictionary) or S.planetRing.is_empty():
 		return
@@ -387,7 +389,9 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 		field.plough_off()
 		lap = RenderFrameParts.lap("- before the ground's work", lap)
 		field.hold_cards = rims and RenderTileRims.lean
-		field.fill(_fill_slice())
+		var fill0: int = RenderTileField.clock_us()
+		field.fill(_fill_slice() if _load_us == 0 else _load_us)
+		_fill_used = RenderTileField.clock_us() - fill0
 		pane.planet.feet_now(S, _pv)
 		lap = RenderFrameParts.lap("- the ground's work, grooves and all", lap)
 		if rims:
@@ -487,14 +491,50 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
 			rm.set_shader_parameter("plane_tex", _prof_tex)
 	_cull_chunks(cam_x, cam_h, reff)
 	# The sky's horizon is the globe's, from the camera's height over the ground below it.
-	var hz: float = -tan(acos(reff / (reff + cam_h)))
+	var edge_at: Array = air_edge(Vector3(0.0, cam_h, cam_d), reff)
 	if pane._sky_mat != null:
-		pane._sky_mat.set_shader_parameter("horizon", hz)
-	pane.mats.set_sky("horizon", hz)
+		pane._sky_mat.set_shader_parameter("horizon", edge_at[1])
+		pane._sky_mat.set_shader_parameter("sky_lean", edge_at[0])
+	pane.mats.set_sky("horizon", edge_at[1])
+	pane.mats.set_sky("sky_lean", edge_at[0])
+	pane.mats.set_sky("air_thin", 1.0 if air_above else 0.0)
 	if pane.planet.source == null:
 		field.bodies = host.bodies_drawn(a)
 		field.keep_off(cam_x, RenderLook.TILE_OFF_COLS / 2 if S.swing != null and S.swing.active else RenderLook.TILE_OFF_COLS)
 	RenderFrameParts.lap("- the rest of the ground", lap)
+
+
+static var air_above: bool = false                  # data/render/sight-line.json air.on; --airabove
+static var air_span := Vector2(4500.0, 9000.0)      # ... air.from and air.to, in units: under the first nothing changes, from the second on the edge is the globe's own
+
+## Where the sky begins from `lens` over a globe of radius reff, its top at 0, 0, 0: [how far "up" leans toward the lens, as sine and cosine; the tan of the edge's elevation from there]. Straight up and the lens's height
+## alone, as ever, put the edge too low, since the lens stands before the globe's top and not over it: from 305 body heights by 38 to 96 pixels, and the thin band of air was behind the land (docs/rendering/from-high-up.md).
+static func air_edge(lens: Vector3, reff: float) -> Array:
+	var hz: float = -tan(acos(reff / (reff + lens.y)))
+	var part: float = smoothstep(air_span.x, air_span.y, lens.y) if air_above else 0.0
+	if part <= 0.0:
+		return [Vector2(0.0, 1.0), hz]
+	var lean: float = part * atan2(lens.z, reff + lens.y)
+	var down: float = lerpf(acos(reff / (reff + lens.y)), acos(reff / Vector2(reff + lens.y, lens.z).length()), part)
+	return [Vector2(sin(lean), cos(lean)), -tan(down)]
+
+
+var _picture: Array = []     # the last picture's camera, window and share of a tick
+var _load_us: int = 0        # the load's slice for the fill (at_load), 0: play's own
+var _fill_used: int = 0      # what the last fill took
+
+
+## The load's: the last picture looked at once more, with so much time for the tiles it wants (render/core/ground_second.gd). What the fill took of it; 0 before a first picture.
+func at_load(host: SimHost, us: int) -> int:
+	if _picture.is_empty():
+		return 0
+	field.frame_room = false
+	_fill_used = 0
+	_load_us = us
+	apply(host, _picture[0], _picture[1], _picture[2])
+	_load_us = 0
+	_fill_at = 0   # (the first frame of play isn't measured from the load)
+	return _fill_used
 
 
 ## The fill's slice: its least, and a share of the room this machine has under the frame's target, by the frame time smoothed over a few frames.
@@ -2002,8 +2042,10 @@ func under(x: float, z: float) -> Vector3:
 ## foreground rule, which each pane works out from its own lens. Off the ground (the table's fade), over water, or where nothing is drawn, it's the table's.
 ## A throw's line runs UNDER the match's own ground while it plows through a hole's side (trench.json plow), and the trench is cut behind him: at that height he was drawn inside the bank, up to 0.9 of a
 ## body height deep for 8 to 11 frames, five of them the hit's freeze. So his height counts as no lower than the ground: he slides up the side in full view, and the trench opens behind him as on flat ground.
+## `stands`: the table's two fades are the table's, which knows the ground by column of the line and not in depth. This view knows the ground under him, so there's no fade by depth; and the fade by height is as long as the
+## lift asks: over a fixed 75 units, a lift of 84 made a falling body hang for five ticks and rise before he hit (29 December).
 func body_lift(S: SimState, x: float, y: float, z: float, g: float) -> float:
-	if is_nan(g) or y - g >= RenderLook.TILE_LIFT_TO or absf(z) >= RenderLook.TILE_LIFT_Z1 or not field.field_world:
+	if is_nan(g) or y - g >= (RenderLook.BODY_LIFT_TOP if stands else RenderLook.TILE_LIFT_TO) or (absf(z) >= RenderLook.TILE_LIFT_Z1 and not stands) or not field.field_world:
 		return field.lift(x, y, z)
 	var h: float = surface_here(S, x, z)
 	if is_nan(h):
@@ -2019,7 +2061,15 @@ func body_lift(S: SimState, x: float, y: float, z: float, g: float) -> float:
 				return sea
 			# On the bed itself (a body that slides out through the shallows) he stands on the bed that's drawn, as on land; the higher in the water, the less it counts.
 			return lerpf((h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z))), sea, up)
-	return (h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_TO, y - g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z)))
+	return lifted(h - (minf(g, y) if above else g), y - g, z)
+
+
+## What of a lift `up_by` a body takes `over` units over the match's ground and z beside the line (body_lift's own sum; body_fall_check asks it for every lift there is).
+static func lifted(up_by: float, over: float, z: float) -> float:
+	if stands:
+		var ease_over: float = clampf(RenderLook.BODY_LIFT_SLOW * absf(up_by), RenderLook.TILE_LIFT_TO - RenderLook.TILE_LIFT_FROM, RenderLook.BODY_LIFT_TOP - RenderLook.TILE_LIFT_FROM)
+		return up_by * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_FROM + ease_over, over))
+	return up_by * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_TO, over)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z)))
 
 
 ## For the camera's lens (Camera's near-ground): the land, or the water over it, at a planet direction, as the near ramp leaves it, a hit's bowl taken off. It never depends on the lens, so a lens that reads it can't
