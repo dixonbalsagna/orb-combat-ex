@@ -34,7 +34,7 @@ func _expect(ok: bool, what: String) -> void:
 ## A match with no AI and nobody near, the exchange empty.
 func _sim() -> SimState:
 	var S := SimCore.createSim()
-	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false})
+	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"intro": false, "horde": false})   # (the horde off by name: a match that doesn't say takes the data's, and in Orb's state that's a Pile-On)
 	for f in S.fighters:
 		f.ai = null
 		f.rush = null
