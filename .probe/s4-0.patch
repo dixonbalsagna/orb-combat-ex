@@ -1,0 +1,1438 @@
+diff --git a/sim/director/swing.gd b/sim/director/swing.gd
+index bf87a27..6d34f13 100644
+--- a/sim/director/swing.gd
++++ b/sim/director/swing.gd
+@@ -1210,6 +1210,8 @@ static func atLaunch(S: SimState, A, D, force: float, tilt: int = 0) -> void:
+ 		if restRule(S) == "" and _flyingByChoice(S) == null and tilt != 4 and tilt != 5 and tilt != 6:   # (no force floor: the planned flight decides what fits)
+ 			_lm = _landmarks(S, A, D)
+ 			_lmPv = float(A.x)
++			if cleanHook.is_valid() and not _lm.is_empty():
++				_lm = cleanHook.call(S, "launch", A, _lmPv, null, _lm, false, 0.0, 0.0)
+ 		if S.swing.active:
+ 			_planOn(S, SimSwing.frameAt(S, int(ceil(float(S.swing.ticks) - float(S.swing.tau)))), float(D.x))
+ 		return
+@@ -1741,6 +1743,12 @@ static func restMost(left: int) -> float:
+ 	return minf(float(c.maxDeg), SimSwing.mostFor(float(left - settle) / DirData.TICKS_PER_SEC, String(c.cause)))
+ 
+ 
++static var capHook: Callable = Callable()   # scratch count only: (S, ex) as the brawl's share holds an ask back -> true to ask all the same (Game Design's 45 seconds)
++static var longHook: Callable = Callable()   # scratch count only: (S, cause, A, D, pv, side, cap, reach, all, took, held) -> an end off the longer list, or null
++static var held: bool = false                # scratch count only: this ask is one the share would have held back
++static var cleanHook: Callable = Callable()   # scratch count only: (S, cause, A, pv, best, all, lens, lo, cap) -> the end to take, or null for none
++
++
+ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 	if not restOn() or not on(S) or restRule(S) != "" or S.swing.active or S.swing.motion == "off" or S.beams.size() > 0:
+ 		return   # (the core refuses it with swing motion off or a beam out: it isn't asked, so the feed says nothing each tick)
+@@ -1789,6 +1797,9 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 			all.append(e)
+ 			if best == null or float(e.s) > float(best.s):
+ 				best = e
++		if best != null and cleanHook.is_valid():
++			all.sort_custom(func(a, b): return float(a.s) > float(b.s))
++			best = cleanHook.call(S, "rest", A, pv, best, all, true, float(c.minDeg), cap)
+ 		if best != null:
+ 			all.sort_custom(func(a, b): return float(a.s) > float(b.s))
+ 			_explain(S, "rest", all, true, "fighter" if one else "pair", 0)
+@@ -1818,6 +1829,10 @@ static func atRest(S: SimState, left: int, ticks: int) -> void:
+ 	if best == null:
+ 		return   # nothing to turn to in reach this tick
+ 	all.sort_custom(func(a, b): return float(a.s) > float(b.s))
++	if cleanHook.is_valid():
++		best = cleanHook.call(S, "rest", A, pv, best, all, false, float(c.minDeg), cap)
++		if best == null:
++			return
+ 	_explain(S, "rest", all, true, "fighter" if one else "pair", 0)
+ 	var spec: Dictionary = {"deg": float(best.turn), "cause": String(c.cause)}
+ 	if one:
+@@ -1842,8 +1857,23 @@ static func _offer(S: SimState, cause: String, A, D, t: float, reach: float, fix
+ 	var list: Array = scored(S, cause, A, D, pv, side, cap, reach, cap)
+ 	var took: bool = not list.is_empty() and float(list[0].s) > 0.0 and _beats(S, float(list[0].s), float(list[0].turn))
+ 	_explain(S, cause, list, took, "fighter" if fixed else "pair", 0)
++	if longHook.is_valid():
++		var far = longHook.call(S, cause, A, D, pv, side, cap, reach, list, took, held)
++		if far != null:
++			if not _take(S, cause, A, far, {"deg": float(far.turn), "cause": core}, "pair"):
++				return false
++			if _shareOn():
++				_s(S, W_CAUSE, _g(S, W_CAUSE) - 16 - 65536)   # (it doesn't count toward the share)
++			return true
++		if held:
++			return false
+ 	if not took:
+ 		return false
++	if cleanHook.is_valid():
++		var got = cleanHook.call(S, cause, A, pv, list[0], list, false, _minDeg(), cap)
++		if got == null:
++			return false
++		list[0] = got
+ 	var spec: Dictionary = {"deg": float(list[0].turn), "cause": core}
+ 	if fixed:
+ 		spec["pivotX"] = pv
+@@ -1966,6 +1996,10 @@ static func _brawlTick(S: SimState) -> void:
+ 		var bigN: int = (cw >> 4) & 4095
+ 		var brN: int = (cw >> 16) & 4095
+ 		if bigN >= int(c.shareCap.after) and float(brN + 1) / float(bigN + 1) > float(c.shareCap.max):
++			if capHook.is_valid() and capHook.call(S, ex):
++				held = true
++				_offer(S, "brawl", ex.A, ex.D, float(c.sec), float(c.reach), false)
++				held = false
+ 			return   # brawl swings at their share of the match's big ones: Game Design's cap for any cause but a launch
+ 	_offer(S, "brawl", ex.A, ex.D, float(c.sec), float(c.reach), false)
+ 
+diff --git a/sim/director/tools/dbg_clean.gd b/sim/director/tools/dbg_clean.gd
+new file mode 100644
+index 0000000..a6dd90b
+--- /dev/null
++++ b/sim/director/tools/dbg_clean.gd
+@@ -0,0 +1,1350 @@
++extends SceneTree
++# scratch, never in a park: which turns of the planet make near land in the picture change its drawn shape, today and with Game Design's rule
++# (docs/design/rulings-2026-12-22.md section 15). Worked out from the ground and the lines only, nothing drawn.
++#   -- --plays=control,rest,pile,duel --planets=4,5,7,9 --sizes=big,medium --lands=old,new --touch=1,2,3 --px=0,2 --ticks=7200 --wide=22 [--alone]
++#   -- --plays=starts: no fight. Every start on World's list for a planet (each kind's spots, and the town a Pile-On on Surprise me begins by) is set up as a match, and the clean turns
++#      are counted there and 10, 20 and 40 bh to either side: of the 20 a breather may take (45 to 135 degrees) and of the 10 a brawl may take (20 to 57.5).
++#   -- --starts=game: the matches start where the game starts them, from World's list (starts-baked.json), not at a planet's touch-down places. In Pile-On that's
++#      "town" (Surprise me: the planet's first-fight line, then the seats by the nearest good town) and one start for each kind of ground a player can pick; one on
++#      one it's what Surprise me deals for the first --deals matches (6). touch= is then the start's number in that list, and start= its name.
++#   -- --plays=duel --lands=new --sizes=big --only=7/2,7/3,9/1 --longer            Game Design's cheap test (planet/start), section 15 "After the first count"
++#   -- --plays=duel --lands=new --sizes=big --planets=7 --ways=off,rule,long --seeds=2,3 --ticks=18000    ... and its count
++#   -- --plays=pile --lands=new --sizes=big --planets=7 --ways=off,rule --steps --seeds=2,3 --ticks=11000    ... real breathers, and how far from the spot a clean end is
++# --steps: at a breather's first no, turns of 45 to 135 degrees, 10 apart and both ways, judged from the turning point and from 2, 5, 10 and 20 body heights to either side of it.
++# ways: off (today), rule (at 2 px, as it was), long (after 45 s without a big turn a brawl's takes the best clean end of the longer list, and the share neither holds it nor counts it).
++# plays: control (QA's turnhill), rest (ten staged breathers), pile (whole waves played by two scripted pads, real breathers), duel (two computers).
++# px 0: today's turns, and beside each ("would") the end the rule would take at the same moment, at 2, 10 and 40 px. Any other: the rule, clean meaning no place in the picture changes by more than that.
++# Three ways to judge: all (the true ground, a place every body height and 5 degrees, a step of 5), few (the true ground, a quarter of the places, steps of 15:
++# what a match could afford), wide (as all, on the planet's points 512 apart).
++const BH := 75.0
++const RAYS := 72          # one every 5 degrees round the turning point
++const RINGS := 24         # one every body height outward
++# The ramp: land in front of the line is drawn no higher than this over it. "old": as counted up to the eighth, 0.22 over the line's own ground at the place's
++# foot. "new": the near ramp as built (docs/rendering/near-ramp.md): 0.10 and never more than 67.5 units, over the LOWEST the line's ground lies within 0.43 of
++# the depth to either side; past 3,000 units it climbs away. "point": the new numbers over the ground at the foot, to tell the two changes apart.
++const RAMP := 0.22
++const NEAR := 0.10
++const NEAR_CAP := 67.5
++const NEAR_SIDE := 0.43
++const NEAR_REACH := 3000.0
++var sight: float = 0.27   # --sight=: the lens at its highest sees over this much, for "old" only (Camera: 0.08 by today's lens rule, for land as the match has it; with the ramp on the ramp decides)
++var ramp: String = "old"
++var ramps: Array = ["old"]   # --ramps=old,new: every match with the rule is played once for each; what it reads at a start or of a turn is printed for all
++var ends9: Dictionary = {}   # by play, arm and ramp: [matches, never a big turn, those from a start with 10 of 20, of them never, clean ends at the starts, ends]
++var most: Dictionary = {}   # by play and arm: [big turns taken, the most land in front at the end, on the way, the most px], the turns under 2 px apart from the others
++var atStart: Dictionary = {}   # this match's start: by ramp, its clean ends of 20
++const TIP := 0.2126       # the lens at its highest looks down 12 degrees ...
++const FOOT := 0.5095      # ... and the picture's lower edge 27
++const BARS := [2.0, 10.0, 40.0]
++const A_TICK := 8         # places read a tick, on the planet's own points
++const NODE := 128.0
++const DEPTHS := [2.0, 5.0, 9.0, 14.0, 20.0]     # the count of 28 December
++const ACROSS := [-12.0, -6.0, 0.0, 6.0, 12.0]
++
++var where: String = ""
++var px: float = 0.0       # the rule's bar, 0 for today
++var half: float = 0.0     # half the picture at the line, in units
++var eye: float = 0.0      # the lens's distance from the line, in units
++var perUnit: float = 0.0  # pixels for a unit of height at the line, a picture 1200 high
++var C := PackedFloat64Array()   # by ring and ray from the line: along it, and toward the camera
++var D := PackedFloat64Array()
++var seen := PackedByteArray()   # ... whether the picture reaches so far to the side there
++var li := PackedInt32Array()    # ... the ring its foot on the line falls in, the way, and how far toward the next
++var lw := PackedInt32Array()
++var lf := PackedFloat64Array()
++const HABITS: Array = ["rest", "toward", "aims"]
++var alone: bool = false
++var bad: bool = false
++const LONG_AT := 2700     # 45 s without a big turn
++var arm: String = ""
++var longer: bool = false  # the cheap test: at each no, the longer list is judged and nothing is taken off it
++var only: Array = []
++var game: bool = false    # --starts=game
++var deals: int = 6
++var startName: String = ""
++var startMore: Dictionary = {}
++var startX: float = 0.0   # where the first player stood as the match began
++var steps: bool = false
++var stepped: int = -1     # the breather (its first tick) that has been judged from both sides
++var stepped_: Array = []  # by such a breather: the least distance at which a clean turn stands, -1 for none within 20
++var restWave: int = 0     # the wave before this breather: 0 is the wait before the first
++var lastBig: int = 0
++var nos: Dictionary = {}
++var tests: Array = []     # by match: [seconds from the first no to the first clean end off the longer list, or -1]
++var shut: Dictionary = {} # what the brawl's 40% share alone held back
++var needed: Dictionary = {}
++var run: Dictionary = {}  # the turn that's running
++var ran: Array = []       # big turns as they ran: [how it ended, planned, turned, the rate it ended from, px]
++var askedNone: int = -999
++var got: Array = []
++var cnt: Dictionary = {}
++var usec: int = 0
++var nEnds: int = 0
++var fewUsec: int = 0
++var vs: Dictionary = {}   # by kind of turn and way of judging, by bar: [ends clean, called unclean; ends not clean, called clean]
++var have: Dictionary = {}   # the breather's reading: the points read so far
++var rest0: int = -1         # the tick it began, when all the ground was in, the last a turn of 45 degrees fits, the turn's own
++var ready: int = -1
++var fits: int = -1
++var turned: int = -1
++var wasRest: int = 0
++var from: float = 0.0
++var moved: float = 0.0
++var rests: Array = []
++
++
++func _init() -> void:
++	var planets: Array = [4, 5, 7, 9]
++	var lands: Array = ["old"]
++	var plays: Array = ["rest"]
++	var sizes: Array = ["big"]
++	var touches: Array = [1, 2, 3]
++	var bars: Array = [0.0, 2.0]
++	var ticks: int = 7200
++	var wide: float = 22.0
++	var ways: Array = []
++	var seeds: Array = [2]
++	var ints := func(t: String) -> Array: return Array(t.split(",")).map(func(v): return int(v))
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planets="):
++			planets = ints.call(a.trim_prefix("--planets="))
++		elif a.begins_with("--lands="):
++			lands = Array(a.trim_prefix("--lands=").split(","))
++		elif a.begins_with("--plays="):
++			plays = Array(a.trim_prefix("--plays=").split(","))
++		elif a.begins_with("--sizes="):
++			sizes = Array(a.trim_prefix("--sizes=").split(","))
++		elif a.begins_with("--touch="):
++			touches = ints.call(a.trim_prefix("--touch="))
++		elif a.begins_with("--px="):
++			bars = Array(a.trim_prefix("--px=").split(",")).map(func(v): return float(v))
++		elif a.begins_with("--ticks="):
++			ticks = int(a.trim_prefix("--ticks="))
++		elif a.begins_with("--wide="):
++			wide = float(a.trim_prefix("--wide="))
++		elif a == "--alone":
++			alone = true
++		elif a == "--longer":
++			longer = true
++			ways = ["rule"]
++		elif a.begins_with("--sight="):
++			sight = float(a.trim_prefix("--sight="))
++		elif a.begins_with("--ramps="):
++			ramps = Array(a.trim_prefix("--ramps=").split(","))
++		elif a == "--steps":
++			steps = true
++		elif a.begins_with("--ways="):
++			ways = Array(a.trim_prefix("--ways=").split(","))
++		elif a.begins_with("--seeds="):
++			seeds = ints.call(a.trim_prefix("--seeds="))
++		elif a == "--starts=game":
++			game = true
++		elif a.begins_with("--deals="):
++			deals = int(a.trim_prefix("--deals="))
++		elif a.begins_with("--only="):
++			only = Array(a.trim_prefix("--only=").split(","))
++	if not ways.is_empty():
++		bars = ways
++	if not only.is_empty():
++		planets = []
++		touches = []
++		for o in only:
++			for q in [[planets, int(String(o).get_slice("/", 0))], [touches, int(String(o).get_slice("/", 1))]]:
++				if not q[0].has(q[1]):
++					q[0].append(q[1])
++	for q in ramps:
++		if q not in ["old", "new", "point", "kept"]:
++			print("  FAIL C| no ramp is called %s" % q)
++			bad = true
++	ramp = ramps[-1]
++	_tables(wide)
++	_rampSays()
++	DirSwing.cleanHook = _pick
++	DirSwing.capHook = _shut
++	DirSwing.longHook = _long
++	print("C| state landmark=%d rest=%d lens=%d tip=%d wide=%.1f bh lens at %.1f bh, %.3f px a unit" % [int(DirSwing.lmOn()), int(DirSwing.restOn()), int(DirSwing.lensOn()), int(DirSwing.tipOn()), wide, eye / BH, perUnit])
++	if plays.has("control"):
++		_control()
++	if plays.has("against"):
++		if _ground(true):
++			_against()
++		else:
++			print("  FAIL C| against: this tree doesn't have World's new planets")
++			bad = true
++		_tables(wide)
++		ramp = ramps[-1]
++	for land in (lands if plays not in [["control"], ["against"]] else []):
++		if not _ground(land == "new"):
++			print("  FAIL C| land %s: this tree doesn't have World's new planets, nothing counted on it" % land)
++			continue
++		for p in planets:
++			for size in sizes:
++				if plays.has("starts"):
++					_startList(land, p, size)
++				for play in ["rest", "pile", "duel"]:
++					if not plays.has(play):
++						continue
++					var starts: Array = _startsOf(p, size, play == "duel") if game else touches.map(func(q): return [q, "", {}])
++					for st in starts:
++						if not only.is_empty() and not only.has("%d/%d" % [p, st[0]]):
++							continue
++						for bar in bars:
++							arm = "" if ways.is_empty() else String(bar)
++							px = float(bar) if ways.is_empty() else (0.0 if arm == "off" else 2.0)
++							startName = st[1]
++							startMore = st[2]
++							if play == "rest":
++								_breathers(land, p, st[0], size)
++								continue
++							for sd in seeds:
++								for q in (ramps if px > 0.0 else ramps.slice(-1)):   # (without the rule the match is the same by any ramp)
++									ramp = q
++									if play == "pile":
++										_pile(land, p, st[0], size, ticks, sd)
++									else:
++										_duel(land, p, st[0], size, ticks, sd)
++							ramp = ramps[-1]
++	for k in ends9:
++		var v: Array = ends9[k]
++		if String(k).begins_with("the list"):
++			print("C| RESULT of %s: %d starts, 10 clean ends of 20 or more at %d, none at %d; clean ends in all %d of %d" % [k, v[0], v[2], v[1], v[4], v[5]])
++			continue
++		print("C| RESULT of the matches, %s: %d matches, never a big turn %d; from a start with 10 clean ends of 20 or more %d, of them never %d; clean ends at all the starts %d of %d" % [k, v[0], v[1], v[2], v[3], v[4], v[5]])
++	for k in most:
++		print("C| RESULT of the big turns taken, %s: %d; land in front stands at most %.0f units over the new line's ground at the end, %.0f on the way; at most %.1f px" % ([k] + most[k]))
++	print("C| cost: %d ends judged with all the places, %.1f ms each; with few %.2f ms each" % [nEnds, usec / 1000.0 / maxi(1, nEnds), fewUsec / 1000.0 / maxi(1, nEnds)])
++	for k in vs:
++		print("C| against all: %s" % k + " " + " ".join(range(3).map(func(q): return "at %.0f px: %d of %d not clean called clean, %d of %d clean called not;" % [BARS[q], vs[k][q][3], vs[k][q][2], vs[k][q][1], vs[k][q][0]])))
++	DirSwing.cleanHook = Callable()
++	DirSwing.capHook = Callable()
++	DirSwing.longHook = Callable()
++	if steps:
++		print("C| RESULT of the steps: %d breathers with no clean end where the player stands; the least way to the side for one, body heights (-1: none within 20): %s" % [stepped_.size(), str(stepped_)])
++	if longer:
++		var good: int = tests.filter(func(q): return q[1] >= 0.0 and q[1] <= 60.0).size()
++		print("C| RESULT of the cheap test: %d of %d matches find a clean end on the longer list within 60 s of the first no (the line: 2 in 3) %s" % [good, tests.size(), str(tests)])
++		if tests.is_empty() or tests.any(func(q): return int(q[2]) == 0):
++			print("  FAIL C| the cheap test: a match with no moment without a clean end, so it says nothing")
++			bad = true
++	print("%s C| every match was on the planets Orb plays, and every Pile-On got through a wave" % ("  FAIL" if bad else "  ok  "))
++	quit(1 if bad else 0)
++
++
++# where the game starts a match on this planet: [number, name, what it adds to the setup]. The start menu's own calls (ui/core/ui_starts.gd, render/core/main.gd _start_part)
++func _startsOf(p: int, size: String, duel: bool) -> Array:
++	var base: Dictionary = {"planet": p, "planetGen": 3, "planetSize": size}
++	var out: Array = []
++	if not WorldStarts.enabled() or str(WorldStarts.bakedData().get("ground", "none")) != WorldStarts.groundKey():
++		print("  FAIL C| planet %d, %s: the starts are off, or the list was made on other ground (%s, the ground's %s): no match is played" % [p, size, str(WorldStarts.bakedData().get("ground", "none")).left(12), WorldStarts.groundKey().left(12)])
++		bad = true
++		return out
++	var job = WorldStarts.job(base)
++	if job == null or not job.done:
++		print("  FAIL C| planet %d, %s: World's list doesn't have it: no match is played" % [p, size])
++		bad = true
++		return out
++	if duel:
++		for n in range(deals):
++			var got_: Dictionary = job.start("surprise", n, {"first": false, "two": false, "mode": "duel"})
++			if not got_.is_empty():
++				out.append([n + 1, "deal:" + String(got_.kind).replace(" ", "_"), {"arena": got_.arena}])
++	else:
++		var b: Dictionary = WorldStarts.baked(base)
++		out.append([1, "town", {"arena": b.arena} if not b.is_empty() else {}])
++		for k in job.kinds():
++			var got_: Dictionary = job.start(k, 0, {"first": false, "two": not alone, "mode": "pile-on"})
++			if not got_.is_empty():
++				out.append([out.size() + 1, String(k).replace(" ", "_"), {"arena": got_.arena, "startPicked": true}])
++	print("C| planet %d, %s, %s: the game's own starts: %s" % [p, size, "one on one" if duel else "Pile-On", str(out.map(func(q): return "%d %s%s" % [q[0], q[1], "" if q[2].has("arena") else " (no line in the list, so its touch-down)"]))])
++	return out
++
++
++# --plays=starts: the clean turns at every start on World's list for this planet, and beside it
++func _startList(land: String, p: int, size: String) -> void:
++	var base: Dictionary = {"planet": p, "planetGen": 3, "planetSize": size}
++	var job = WorldStarts.job(base)
++	if not WorldStarts.enabled() or job == null or not job.done:
++		print("  FAIL C| planet %d, %s, %s ground: World's list doesn't serve it, or the starts are off: nothing counted" % [p, size, land])
++		bad = true
++		return
++	var list: Array = []   # [kind, its number in the list, what the setup gets, a horde match]
++	var b: Dictionary = WorldStarts.baked(base)
++	if not b.is_empty():
++		list.append(["town", 1, {"arena": b.arena}, true])
++	for k in job.kinds():
++		for i in range(job.found[k].size()):
++			list.append([String(k).replace(" ", "_"), i + 1, {"arena": job.found[k][i].arena}, false])
++	var calms: Array = []   # by start: [the calmest turn, px; how far the next clean one stands, -1 none; its kind]
++	# a kind -> [spots, 10 of 20 or more for a breather, half or more for a brawl, both, both there and 10 and 20 bh to either side, none for a breather]
++	for q in list:
++		var S: SimState = SimCore.createSim()
++		SimCore.newMatch(S, 2, {"p1": not q[3], "p2": true}, {"horde": q[3], "intro": false}.merged({"touch": 1} if q[3] else {}).merged(base).merged(q[2]))   # (the town's row is a Pile-On with a player in the first seat, as the game starts it: with both the computer's nobody is moved to the town)
++		if S.frame == null or S.planetGen != 3 or S.planetRing.get("named", false) != true:
++			print("  FAIL C| planet %d, %s: start %s %d didn't reach the match" % [p, size, q[0], q[1]])
++			bad = true
++			SimCore.dispose(S)
++			continue
++		var x: float = S.fighters[0].x
++		var line: PackedStringArray = []
++		for other in ramps:   # each ramp at the start itself, and a turn it calls clean that holds the most land down in the picture
++			ramp = other
++			var one: Array = _cleanAt(S, x)
++			var tot: Array = ends9.get("the list, planet %d, ramp %s" % [p, other], [0, 0, 0, 0, 0, 0])
++			tot[0] += 1
++			tot[1] += 1 if one[0] == 0 else 0
++			tot[2] += 1 if one[0] >= 10 else 0
++			tot[4] += one[0]
++			tot[5] += 20
++			ends9["the list, planet %d, ramp %s" % [p, other]] = tot
++			print("C| ramp %s planet=%d size=%s kind=%s n=%d x=%.0f clean=%d of=20 least=%.1f; a clean turn: %s" % [other, p, size, q[0], q[1], x, one[0], one[1], "none" if one[2].is_empty() else "%+.0f degrees, %.2f px, %.0f%% of the places seen are held down, land in front stands %.0f units over the new line's ground at the end, %.0f at most on the way" % [one[2][0], one[2][1], 100.0 * one[2][2], one[2][3], one[2][4]]])
++		ramp = ramps[-1]
++		var here: Array = _cleanAt(S, x)
++		var way: float = 0.0 if here[0] > 0 else -1.0
++		var there: Array = here
++		if here[0] == 0:
++			for off in SIDE:
++				for sg in [1.0, -1.0]:
++					var c: Array = _cleanAt(S, SimWrap.wrap(x + sg * off * BH))
++					if c[0] > 0 and way < 0.0:
++						way = off
++						there = c
++						line.append("%+.0f" % (sg * off))
++				if way >= 0.0:
++					break
++		print("C| calm planet=%d kind=%s n=%d ramp %s: clean %d of 20; the calmest %+.0f degrees, %.1f px; %s" % [p, q[0], q[1], ramp, here[0], here[3], here[1],
++			"no clean turn within %.0f body heights to either side" % SIDE[-1] if way < 0.0 else ("a clean one here" if way == 0.0 else "the next clean one %s body heights along the line, %+.0f degrees" % [line[0], there[3]])])
++		calms.append([float(here[1]), way, String(q[0])])
++		SimCore.dispose(S)
++	if calms.is_empty():
++		print("  FAIL C| planet %d, %s: no start on the list, nothing counted" % [p, size])
++		bad = true
++		return
++	for kinds in [["every start", calms], ["the town", calms.filter(func(u): return u[2] == "town")]]:
++		var v: Array = kinds[1]
++		print("C| RESULT calm, planet %d, %s, ramp %s: %d; the calmest of 20 at most 2 px at %d, 10 px at %d, 20 px at %d, 40 px at %d, more at %d; a clean one here or within 10 body heights %d, 20: %d, 40: %d, none %d" % [
++			p, kinds[0], ramp, v.size(), v.filter(func(q): return q[0] <= 2.0).size(), v.filter(func(q): return q[0] <= 10.0).size(), v.filter(func(q): return q[0] <= 20.0).size(), v.filter(func(q): return q[0] <= 40.0).size(),
++			v.filter(func(q): return q[0] > 40.0).size(), v.filter(func(q): return q[1] >= 0.0 and q[1] <= 10.0).size(), v.filter(func(q): return q[1] >= 0.0 and q[1] <= 20.0).size(), v.filter(func(q): return q[1] >= 0.0).size(), v.filter(func(q): return q[1] < 0.0).size()])
++
++
++const SIDE: Array = [2.0, 4.0, 6.0, 8.0, 10.0, 15.0, 20.0, 30.0, 40.0]   # how far to either side a clean turn is looked for, body heights
++# QA's two turns with the ramp on (still-ground's turnhill, 28 December): planet, strip x, the land over the new line as QA reads it, the zoom, the most one place moved in all, px
++const SEEN: Array = [[7, 288768.0, 1148.0, 1.44, 465.3], [4, 169984.0, 968.0, 1.51, 481.3]]
++
++
++# --plays=against: the sum held against the picture. It has to come within a quarter of QA's figure on both turns, else it isn't worth counting with
++func _against() -> void:
++	where = "against"
++	ramp = "new"
++	for q in SEEN:
++		var S: SimState = SimCore.createSim()
++		SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"planet": q[0], "planetSize": "big", "planetGen": 3, "intro": "skip", "horde": false})
++		if S.frame == null or S.planetGen != 3:
++			print("  FAIL C| against: planet %d didn't come up as Orb plays it" % q[0])
++			bad = true
++			SimCore.dispose(S)
++			continue
++		var x: float = q[1]
++		var fr: Dictionary = DirSwing._frame(S, x)
++		var m := Vector3(fr.M[0], fr.M[1], fr.M[2])
++		var h := Vector3(fr.T[0], fr.T[1], fr.T[2])
++		var t: Vector3 = h * cos(deg_to_rad(70.0)) + h.cross(m) * sin(deg_to_rad(70.0))
++		var over: float = 0.0
++		for i in range(-4, 5):
++			var a: float = 128.0 * i / SimField.R
++			var p: Vector3 = (m * cos(a) + t * sin(a)).normalized()
++			var side: Vector3 = (t * cos(a) - m * sin(a)).cross(p).normalized()
++			var base: float = _qaLand(S, p)
++			for z in [300.0, 700.0, 1100.0]:
++				over = maxf(over, _qaLand(S, (p * cos(z / SimField.R) + side * sin(z / SimField.R)).normalized()) - base)
++		var same: bool = absf(over - float(q[2])) <= 3.0
++		print("%s C| against, planet %d: the match is QA's: about x=%.0f, +70 degrees, land stands %.0f over the new line (QA read %.0f)" % ["  ok  " if same else "  FAIL", q[0], x, over, q[2]])
++		bad = bad or not same
++		_tables(1280.0 / float(q[3]) / BH)   # QA's lens: the zoom is px a unit on a picture 1280 wide
++		var said: Array = []
++		for b in [true, false]:
++			bare = b
++			for near in [false, true]:
++				asSeen = near
++				var c: Array = _change(_grid(S, x, false), 70.0)
++				said.append(float(c[0]))
++				print("C| against, planet %d, %s, %s: the place that changes most moves %.1f px in all (up %.1f, down %.1f), %d bh from the turning point, %d degrees round; %.0f%% of the places over 2 px; QA saw %.1f" % [
++					q[0], "the planet alone, as the tenth cut read it" if b else "with its records", "as the picture shows it" if near else "at the line's distance", c[0], c[1], c[2],
++					int(worstAt[0]) if worstAt.size() == 2 else -1, int(worstAt[1]) * 360 / RAYS if worstAt.size() == 2 else -1, 100.0 * float(c[3]), q[4]])
++		if worstAt.size() == 2:
++			var at: Array = worstAt.duplicate()
++			_change(_grid(S, x, false), 70.0, 1, 1, at)
++		asSeen = false
++		var ok: bool = same and absf(said[3] - float(q[4])) <= 0.25 * float(q[4])
++		print("%s C| against, planet %d: the sum says %.0f px, the picture %.0f: %s" % ["  ok  " if ok else "  FAIL", q[0], said[3], q[4], "within a quarter" if ok else "not within a quarter"])
++		bad = bad or not ok
++		SimCore.dispose(S)
++
++
++func _tables(wide: float) -> void:
++	C.clear()
++	D.clear()
++	seen.clear()
++	li.clear()
++	lw.clear()
++	lf.clear()
++	half = wide * BH * 0.5
++	eye = half / (tan(deg_to_rad(15.0)) * 16.0 / 9.0)
++	perUnit = 1200.0 / (2.0 * eye * tan(deg_to_rad(15.0)))
++	for r in range(RINGS + 1):
++		for m in range(RAYS):
++			var a: float = deg_to_rad(360.0 / RAYS * m)
++			var c: float = 0.0 if m % (RAYS / 2) == RAYS / 4 else r * BH * cos(a)
++			var d: float = 0.0 if m % (RAYS / 2) == 0 else r * BH * sin(a)   # (exactly on the line, and exactly across from it)
++			C.append(c)
++			D.append(d)
++			seen.append(1 if d < eye * 0.95 and absf(c) <= half * (eye - d) / eye else 0)
++			var q: float = absf(c) / BH
++			li.append(mini(int(q), RINGS - 1))
++			lw.append(0 if c >= 0.0 else RAYS / 2)
++			lf.append(q - float(li[li.size() - 1]))
++
++
++# the ground round the turning point, by ring and ray: the true ground, and the planet's widest points
++func _grid(S: SimState, pv: float, coarse: bool) -> PackedFloat64Array:
++	var P = DirSwing._planet(S)
++	var fr: Dictionary = DirSwing._frame(S, pv)
++	var g := PackedFloat64Array()
++	for r in range(RINGS + 1):
++		for m in range(RAYS):
++			var q: Array = DirSwing._along(fr, 360.0 / RAYS * m, r * BH)
++			var h: float = WorldField.heightBake(P, q[0], q[1], q[2]) if coarse else WorldField.height(P, q[0], q[1], q[2])
++			if not bare:   # what World's records make of it (town pads, lots, lakes, rivers), and the water's top where it's wet: what the picture draws, and the ramp's foot
++				h = WorldField.applyRecords(S, q[0], q[1], q[2], h, P)
++				h += maxf(0.0, WorldField.recordWater(S, q[0], q[1], q[2], h, P, false))
++			g.append(maxf(0.0, h))
++	return g
++
++
++var bare: bool = false      # the planet alone, as the tenth cut read it
++var asSeen: bool = false    # px as the picture shows them: land nearer the lens moves more of them
++
++
++# What a turn of `deg` makes land in the picture do: [the most one place changes, px; of it up; of it down; places over 2 px of those seen, a share].
++# The hold is the Stand-in's road D: land out of the picture takes the end's shape at once, land in it waits, and only what's forced changes: up where the
++# line passes over it, down to the lens's sight line where it comes to stand in front.
++func _change(g: PackedFloat64Array, deg: float, skip: int = 1, step: int = 1, tell: Array = []) -> Array:
++	lows = {}
++	if tell.is_empty():
++		worstAt = []
++	var n: int = maxi(1, roundi(absf(deg) / (360.0 / RAYS)))
++	var way: int = 1 if deg >= 0.0 else -1
++	var worst: Array = [0.0, 0.0, 0.0]
++	var over: int = 0
++	var places: int = 0
++	var stands: float = 0.0   # the highest a place in the picture in front of the line stands over the line's own ground at its foot, units: as the turn ends
++	var swept: float = 0.0    # ... and at any moment of the turn
++	var held: int = 0   # places the ramp holds down in the picture, as the turn begins or as it ends
++	var foot: float = g[0]
++	var ks: Array = range(0, n, step) + [n]
++	for r in range(skip, RINGS + 1, skip):
++		for j in range(0, RAYS, skip):
++			var i0: int = r * RAYS
++			var own: float = g[i0 + j]
++			var telling: bool = tell.size() == 2 and int(tell[0]) == r and int(tell[1]) == j
++			var h: float = own
++			var up: float = 0.0
++			var down: float = 0.0
++			var was: bool = false
++			var d0: float = 0.0
++			var any: bool = false
++			var e: int = i0 + posmod(j - way * n, RAYS)   # where it stands at the end
++			var last: float = own
++			var pressed: bool = false
++			if ramp == "kept":   # one lowest ground for the whole turn: the lower of those where it stands at the start and at the end (NAN: in front at neither, then as "new")
++				var s0: int = i0 + posmod(j, RAYS)
++				var k0: float = _low(g, s0, 0) if D[s0] > 0.0 else INF
++				var k1: float = _low(g, e, way * n) if D[e] > 0.0 else INF
++				keepLow = minf(k0, k1) if minf(k0, k1) < INF else NAN
++			if D[e] > 0.0:
++				last = minf(own, _held(g, e, way * n))
++			for k in ks:
++				var t: int = i0 + posmod(j - way * k, RAYS)
++				var d: float = D[t]
++				var line: float = _line(g, t, way * k) if d > 0.0 else 0.0
++				var h0: float = h
++				var upped: float = up
++				var downed: float = down
++				if k == 0:
++					if d > 0.0:
++						h = minf(own, _held(g, t, 0))
++				elif (d0 > 0.0 and d <= 0.0) or (d0 < 0.0 and d >= 0.0):   # the line passes over it: feet, craters and falls are on the match's own ground
++					if was and r * BH <= half:
++						up += own - h
++					h = own
++				if k == 0 or k == n:
++					pressed = pressed or (seen[t] == 1 and d > 0.0 and (h if k == 0 else last) < own - 1.0)
++				var sees: bool = seen[t] == 1 and (d <= 0.0 or (TIP * eye - (h - foot)) <= FOOT * (eye - d))
++				if seen[t] == 1 and d > 0.0:
++					swept = maxf(swept, own - line)
++					if k == n:
++						stands = maxf(stands, own - line)
++				if not sees:   # land out of the picture sinks with the line as land in it does, and comes in as low as the ramp stands then ("old" is the first cuts' rule: the end's shape at once)
++					if ramp == "old":
++						h = last
++					elif d > 0.0:
++						h = minf(h, _held(g, t, way * k))
++				elif d > 0.0:
++					var most_: float = line + sight * d if ramp == "old" else _held(g, t, way * k)   # the old pair: the lens's line of sight; the new: the ramp over the line as it stands now
++					if h > most_:
++						if was:
++							down += (h - most_) * (eye / maxf(eye - d, 0.05 * eye) if asSeen else 1.0)
++						h = most_
++				if telling:
++					var said: String = "out of the picture" if seen[t] != 1 else ("behind the line" if d <= 0.0 else "in front")
++					var foot9: float = line + minf(NEAR * d, NEAR_CAP) + maxf(0.0, d - NEAR_REACH)
++					print("C| why   %+d degrees: %.1f bh along, %.1f bh toward the lens, %s; the land there %.0f, the line's ground at its foot %.0f, the lowest beside it %.0f; the ramp lets it stand %.0f; it's drawn %.0f, before %.0f%s" % [
++						int(way * k * 360.0 / RAYS), C[t] / BH, d / BH, said, own, line, _low(g, t, way * k) if d > 0.0 else line, _held(g, t, way * k) if d > 0.0 else own, h, h0,
++						"; PRESSED DOWN %.1f px, %.1f of it by the lowest ground beside" % [(down - downed) * perUnit, minf(down - downed, maxf(0.0, foot9 - h)) * perUnit] if down > downed else ("; COMES BACK UP %.1f px" % ((up - upped) * perUnit) if up > upped else "")])
++				any = any or sees
++				was = sees
++				d0 = d
++			if any:
++				places += 1
++				held += 1 if pressed else 0
++				var all: float = (up + down) * perUnit
++				if all > 2.0:
++					over += 1
++				if all > float(worst[0]):
++					worst = [all, up * perUnit, down * perUnit]
++					if tell.is_empty():
++						worstAt = [r, j]
++	return worst + [float(over) / maxi(1, places), float(held) / maxi(1, places), stands, swept]
++
++
++# the lowest the line's ground lies within `side` body heights of the point c along it, the line turned k rays round: a point every body height, past the last
++# ring there's none. The lowest of 1, 2, 4, 8 and 16 points from each on is kept for the turn that's being judged, so a place needs two looks.
++var lows: Dictionary = {}
++
++
++func _lowest(g: PackedFloat64Array, k: int, c: float, side: float) -> float:
++	var a: int = maxi(-RINGS, ceili(c - side)) + RINGS
++	var b: int = mini(RINGS, floori(c + side)) + RINGS
++	if b < a:
++		return INF
++	var ray: int = posmod(k, RAYS)
++	if not lows.has(ray):
++		var one := PackedFloat64Array()
++		for m in range(-RINGS, RINGS + 1):
++			one.append(g[absi(m) * RAYS + posmod(ray + (0 if m >= 0 else RAYS / 2), RAYS)])
++		var rows: Array = [one]
++		for r in range(4):
++			var was: PackedFloat64Array = rows[r]
++			var now := PackedFloat64Array()
++			for m in range(was.size()):
++				now.append(minf(was[m], was[mini(m + (1 << r), was.size() - 1)]))
++			rows.append(now)
++		lows[ray] = rows
++	var e: int = 0
++	while e < 4 and (2 << e) <= b - a + 1:
++		e += 1
++	var row: PackedFloat64Array = lows[ray][e]
++	return minf(row[a], row[b - (1 << e) + 1])
++
++
++# how high the ramp lets land stand at a place in front of the line, the line turned k rays round
++func _held(g: PackedFloat64Array, t: int, k: int) -> float:
++	var d: float = D[t]
++	if ramp == "old":
++		return _line(g, t, k) + RAMP * d
++	var low: float = _line(g, t, k)
++	if ramp == "new" or (ramp == "kept" and is_nan(keepLow)):
++		low = _low(g, t, k)
++	elif ramp == "kept":
++		low = keepLow
++	return low + minf(NEAR * d, NEAR_CAP) + maxf(0.0, d - NEAR_REACH)
++
++
++var worstAt: Array = []      # the place that changed most in the turn judged last: its ring and its ray at the start
++var keepLow: float = NAN
++
++
++# the lowest ground of the line the ramp starts from at a place, the line turned k rays round
++func _low(g: PackedFloat64Array, t: int, k: int) -> float:
++	return minf(_line(g, t, k), _lowest(g, k, C[t] / BH, NEAR_SIDE * D[t] / BH))
++
++
++# the line's own ground at a place's foot, the line turned k rays round
++func _line(g: PackedFloat64Array, t: int, k: int) -> float:
++	var ray: int = posmod(k + lw[t], RAYS)
++	var a: float = g[li[t] * RAYS + ray]
++	return a + (g[(li[t] + 1) * RAYS + ray] - a) * lf[t]
++
++
++func _judge(g: PackedFloat64Array, deg: float) -> Array:
++	var t0: int = Time.get_ticks_usec()
++	var c: Array = _change(g, deg)
++	usec += Time.get_ticks_usec() - t0
++	nEnds += 1
++	return c
++
++
++# an end judged all three ways, and the two cheap ones held against the first
++func _three(g: PackedFloat64Array, wide: PackedFloat64Array, deg: float, kind: String) -> Array:
++	var c: Array = _judge(g, deg)
++	var t0: int = Time.get_ticks_usec()
++	var few: Array = _change(g, deg, 2, 3)
++	fewUsec += Time.get_ticks_usec() - t0
++	var rough: Array = _change(wide, deg)
++	for w in [["few", few], ["wide", rough]]:
++		var k: String = "%s, %s" % [w[0], kind]
++		if not vs.has(k):
++			vs[k] = [[0, 0, 0, 0], [0, 0, 0, 0], [0, 0, 0, 0]]
++		for q in range(3):
++			var ok: bool = float(c[0]) <= BARS[q]
++			var says: bool = float(w[1][0]) <= BARS[q]
++			vs[k][q][0 if ok else 2] += 1
++			vs[k][q][1 if ok else 3] += 1 if says != ok else 0
++	return [c, few, rough]
++
++
++# the hook. Today: says what the turn does and which other ends were clean, and changes nothing. With the rule: the best clean end, or none.
++func _pick(S: SimState, cause: String, A, pv: float, best, all: Array, lens: bool, lo: float, cap: float):
++	if px > 0.0 and cause == "rest" and S.tick - askedNone < 60:
++		return null
++	if cause == "launch" and arm == "off":
++		return all
++	var g: PackedFloat64Array = _grid(S, pv, false)
++	if cause == "launch":
++		var keep: Array = all.filter(func(L): return px <= 0.0 or float(_judge(g, float(L.turn))[0]) <= px)
++		if px > 0.0 and keep.size() < all.size():
++			cnt["launch landmark not clean"] = int(cnt.get("launch landmark not clean", 0)) + 1
++		return keep
++	if arm == "off":
++		return best
++	var ends: Array = _ends(S, cause, A, pv, all, lens, lo, cap)
++	if px <= 0.0:
++		var wide_: PackedFloat64Array = _grid(S, pv, true)
++		var kind: String = "breathers" if cause == "rest" else "other turns"
++		var three: Array = _three(g, wide_, float(best.turn), kind)
++		var now: Array = three[0]
++		var least: float = now[0]
++		var free: Array = [false, false, false]
++		var would: Array = ["none", "none", "none"]
++		var more: Array = _scoredRest(S, A, pv, lo, cap) if cause == "rest" and lens else []   # (with no landmark clean the rule goes on to the rest of the list)
++		for e in ends + more:
++			var v: float = _three(g, wide_, float(e.turn), kind)[0][0]
++			least = minf(least, v)
++			for q in range(3):
++				if not free[q] and v <= BARS[q]:   # (the ends stand best first: the first clean one is the rule's)
++					would[q] = "%s/%.0f" % [String(e.kind), float(e.turn)]
++				free[q] = free[q] or v <= BARS[q]
++		_old(S, cause, A, pv, best, all, lens, lo, cap)
++		print("C| pick %s cause=%s lens=%d t=%d deg=%.1f kind=%s px=%.1f up=%.1f down=%.1f share=%.3f rough=%.1f few=%.1f ends=%d least=%.1f free=%d%d%d" % [where, cause, int(lens), S.tick, float(best.turn), String(best.kind), now[0], now[1], now[2], now[3], three[2][0], three[1][0], ends.size() + more.size(), least, int(free[0]), int(free[1]), int(free[2])])
++		print("C| would %s cause=%s t=%d today=%s/%.0f at2=%s at10=%s at40=%s" % [where, cause, S.tick, String(best.kind), float(best.turn), would[0], would[1], would[2]])
++		return best
++	for e in ends:
++		if float(_judge(g, float(e.turn))[0]) <= px:
++			return e
++	if not (cause == "rest" and lens):
++		cnt["none clean: " + cause] = int(cnt.get("none clean: " + cause, 0)) + 1
++		if cause == "rest":
++			askedNone = S.tick
++			if steps and stepped != rest0:
++				stepped = rest0
++				_steps(S, pv)
++	return null
++
++
++# a breather's first no, judged from both sides of the turning point: how far a player has to go for a clean turn
++func _steps(S: SimState, pv: float) -> void:
++	var line: PackedStringArray = []
++	var near: float = -1.0
++	for off in [0.0, 2.0, -2.0, 5.0, -5.0, 10.0, -10.0, 20.0, -20.0]:
++		var c: Array = _cleanAt(S, SimWrap.wrap(pv + off * BH))
++		if int(c[0]) > 0 and (near < 0.0 or absf(off) < near):
++			near = absf(off)
++		line.append("%.0f: %d of 20, least %.0f px" % [off, c[0], c[1]])
++	stepped_.append(near)
++	print("C| steps %s t=%d wave=%d pivot=%.0f %s" % [where, S.tick, S.horde.wave, pv, "; ".join(line)])
++
++
++# turns of 45 to 135 degrees about a place, 10 apart and both ways: [how many of the 20 are clean, the least change any makes]
++func _cleanAt(S: SimState, pv: float, degs: Array = range(45, 136, 10)) -> Array:
++	var g: PackedFloat64Array = _grid(S, pv, false)
++	var clean: int = 0
++	var least: float = INF
++	var best: Array = []   # the clean one that holds the most land down: [degrees, px, share]
++	var calm: float = 0.0  # the calmest of them all, degrees
++	for d in degs:
++		for way in [1.0, -1.0]:
++			var c: Array = _judge(g, way * float(d))
++			var v: float = float(c[0])
++			if v < least:
++				calm = way * float(d)
++			least = minf(least, v)
++			clean += 1 if v <= 2.0 else 0
++			if v <= 2.0 and (best.is_empty() or float(c[4]) > float(best[2])):
++				best = [way * float(d), v, float(c[4]), float(c[5]), float(c[6])]
++	return [clean, least, best, calm]
++
++
++# The ramp shown at work on ground made for it, before anything is counted: level land 200 units up in front of a level line at 0, and the same with a dip of 50 in the line.
++func _rampSays() -> void:
++	var keep: String = ramp
++	var g := PackedFloat64Array()
++	for r in range(RINGS + 1):
++		for m in range(RAYS):
++			g.append(0.0 if m % (RAYS / 2) == 0 or r == 0 else 200.0)
++	var t: int = 10 * RAYS + RAYS / 4   # 10 body heights straight in front
++	var got9: Array = []
++	for dip in [0.0, -50.0]:
++		g[2 * RAYS] = dip   # 2 body heights along the line, so inside the 4.3 the new one looks over
++		for q in ["old", "point", "new"]:
++			ramp = q
++			lows = {}
++			got9.append(snappedf(_held(g, t, 0), 0.1))
++	ramp = keep
++	var right: bool = got9 == [165.0, 67.5, 67.5, 165.0, 67.5, 17.5]
++	bad = bad or not right
++	print("%s C| the ramps 750 units in front, a level line and then a dip of 50 beside it: old, point, new %s (165, 67.5, 67.5, then 165, 67.5, 17.5); the old one's line of sight %.3f, the new ones go by the ramp alone; this run counts %s" % ["  ok  " if right else "  FAIL", str(got9), sight, str(ramps)])
++
++
++# where the core would really stop this turn: cut at its last angle clear of a building, 0 where it wouldn't be taken at all
++func _real(S: SimState, cause: String, pv: float, deg: float) -> float:
++	if not S.wallsOn:
++		return deg
++	var clear: float = SimSwing.clearAngle(S, pv, absf(deg), signf(deg))
++	if clear >= absf(deg):
++		return deg
++	return 0.0 if clear < DirSwing.wallMin(cause) else signf(deg) * clear
++
++
++# open ground every 10 degrees from 20 to 60 both ways (a brawl's turn has time for 57.5 at most), scored as DirSwing.candidates and scored do its own three bearings
++func _open(S: SimState, cause: String, A, D, pv: float, side: int, cap: float, reach: float) -> Array:
++	var c: Dictionary = DirSwing.cfg()
++	var P = DirSwing._planet(S)
++	var fr: Dictionary = DirSwing._frame(S, pv)
++	var tm: Dictionary = DirSwing._timing(S, cause, A, D)
++	var bc: Dictionary = c.buildings
++	var keep: Array = []
++	var near: int = 0
++	for e in DirSwing._standing(S, fr, reach * float(c.fit.window)):
++		near += 1 if float(e[0]) <= float(bc.townNear) else 0
++		if float(e[0]) <= float(bc.keepNear):
++			keep.append(e)
++	var base: int = DirSwing._onLine(keep, 0.0, float(bc.band)) if near >= int(bc.townCount) else 0
++	var out: Array = []
++	for q in range(5):
++		for w in [1.0, -1.0]:
++			var t: float = w * minf(20.0 + 10.0 * q, cap)
++			var cls: String = DirSwing._terrain(P, DirSwing._along(fr, t if side > 0 else t - 180.0, reach), c.terrain)
++			var cn: Dictionary = {"turn": t, "id": -1, "kind": cls, "d": reach, "far": (t < 0.0) == (side > 0), "b": 0.0, "k": float(c.kindScore.get(cls, 0.0)), "opened": true}
++			if base > 0 and DirSwing._g(S, DirSwing.W_SENDS) < int(bc.sends):
++				cn["lost"] = 1.0 - minf(1.0, float(DirSwing._onLine(keep, t, float(bc.band))) / float(base))
++			var dr: Dictionary = DirSwing._direction(S, cn, A, side, reach, cap, P, fr)
++			cn["s"] = float(tm.s) + float(dr.s)
++			cn["dir"] = float(dr.s)
++			cn["parts"] = (dr.parts as Array) + (tm.parts as Array)
++			cn["tn"] = tm.tn
++			out.append(cn)
++	return out
++
++
++# every ask of a brawl's or a form's turn, before today's yes or no. The cheap test: where the rule has no clean end, the longer list judged and said, nothing taken.
++# With "long": after 45 s without a big turn, the best clean end of the longer list, judged where the core would really stop it.
++func _long(S: SimState, cause: String, A, D, pv: float, side: int, cap: float, reach: float, all: Array, took: bool, capped: bool):
++	if px <= 0.0 or cause not in ["brawl", "form"] or not (longer or (arm == "long" and cause == "brawl" and S.tick - lastBig >= LONG_AT)):
++		return null
++	var g: PackedFloat64Array = _grid(S, pv, false)
++	var yes: int = 0
++	if took:
++		for e in _ends(S, cause, A, pv, all, false, DirSwing._minDeg(), cap):
++			yes += 1
++			if float(_judge(g, float(e.turn))[0]) <= px and not capped:
++				return null   # (the rule has its own end here)
++	var list: Array = all + _open(S, cause, A, D, pv, side, cap, reach)
++	list.sort_custom(func(a, b): return float(a.s) > float(b.s) or (float(a.s) == float(b.s) and absf(float(a.turn)) < absf(float(b.turn))))
++	var first = null
++	var clean: Array = []
++	var shutBy: int = 0
++	var least: float = INF
++	for e in list:
++		var r: float = _real(S, cause, pv, float(e.turn))
++		if r == 0.0:
++			shutBy += 1
++			continue
++		var v: float = float(_judge(g, r)[0])
++		least = minf(least, v)
++		if v <= px:
++			clean.append("%s%.0f%s" % [String(e.kind).left(4), r, "" if e.has("opened") else "*"])   # (*: on today's list)
++			if first == null:
++				first = e
++				if not longer:
++					break
++	if longer:
++		if nos.is_empty():
++			if yes == 0:
++				return null   # (today's own no: the clock starts where the rule says one)
++			nos = {"t": S.tick, "at": pv, "n": 0, "found": -1, "far": 0.0}
++		nos.n += 1
++		var off: float = SimWrap.sdx(float(nos.at), pv) / BH
++		nos.far = maxf(float(nos.far), absf(off))
++		if first != null and int(nos.found) < 0:
++			nos.found = S.tick
++		print("C| no %s t=%d cause=%s after=%.0fs pivot=%.0f moved=%.1f height=%.1f yes=%d list=%d open=10 walls=%d clean=%d least=%.1f best=%s of: %s" % [where, S.tick, cause, (S.tick - int(nos.t)) / 60.0, pv, off, (A.y - SimFighter.floorFor(S, A, A.x, A.z)) / BH, yes, all.size(), shutBy, clean.size(), least, "none" if first == null else "%s/%.0f/%.1f" % [first.kind, first.turn, first.s], ",".join(clean)])
++		return null
++	if first != null:
++		var why: String = "the share" if capped else ("no yes" if yes == 0 else "none of them clean")
++		needed[why] = int(needed.get(why, 0)) + 1
++	return first
++
++
++# the brawl's share holds an ask back: was there a turn to take? (Game Design meant the share for a batch of matches; it runs inside each one.)
++func _shut(S: SimState, ex) -> bool:
++	if not DirSwing.on(S) or DirSwing.restRule(S) != "" or DirSwing._flyingByChoice(S) != null:
++		return false
++	shut["asks"] = int(shut.get("asks", 0)) + 1
++	var c: Dictionary = DirSwing.cfg().brawl
++	var cap: float = minf(float(DirSwing.cfg().causeMax.get("brawl", DirSwing.cfg().maxDeg)), SimSwing.mostFor(float(c.sec), "brawl"))
++	var h: int = DirSwing._pointPick(S, null)
++	var pv: float = float(S.fighters[h].x) if h >= 0 else SimSwing._pivot(S)
++	var list: Array = DirSwing.scored(S, "brawl", ex.A, ex.D, pv, 1 if float(ex.A.face) >= 0.0 else -1, cap, float(c.reach), cap)
++	if not list.is_empty() and float(list[0].s) > 0.0:
++		var free: bool = px <= 0.0
++		if not free:
++			var g: PackedFloat64Array = _grid(S, pv, false)
++			free = _ends(S, "brawl", ex.A, pv, list, false, DirSwing._minDeg(), cap).any(func(e): return float(_judge(g, float(e.turn))[0]) <= px)
++		if free:
++			shut["ready"] = int(shut.get("ready", 0)) + 1
++			if int(shut.get("since", -1)) < 0:
++				shut["since"] = S.tick
++				shut["turns"] = int(shut.get("turns", 0)) + 1
++	return arm == "long" and S.tick - lastBig >= LONG_AT
++
++
++func _waited(t: int) -> void:
++	if int(shut.get("since", -1)) >= 0:
++		var w: float = (t - int(shut.since)) / 60.0
++		shut["wait"] = float(shut.get("wait", 0.0)) + w
++		shut["most"] = maxf(float(shut.get("most", 0.0)), w)
++		shut["since"] = -1
++
++
++# one tick, and what became of the turn that was running: the degrees it really turned, added up tick by tick (the core sets what's left to 0 whenever a turn stops), and what ended it.
++# A building's stop is asked for just before the tick, with the core's own test.
++func _go(S: SimState, ins: Array) -> void:
++	var sw = S.swing
++	var was: bool = sw.active
++	var n0: int = sw.n
++	var k0: int = SimSwing.ticks
++	var next: float = 0.0
++	var house: bool = false
++	var left: float = 0.0
++	var rate: float = 0.0
++	if was:
++		next = SimSwing.at(sw, sw.tau + 1.0) - SimSwing.at(sw, sw.tau)
++		house = S.wallsOn and SimSwing._wouldTrap(S, SimSwing._pivot(S), next * sw.way)
++		left = absf(sw.left)
++		rate = sw.rate
++	SimCore.step(S, ins)
++	if was and not run.is_empty():
++		var over: bool = not sw.active or sw.n != n0
++		if over:
++			var how: String = "taken over" if sw.active and sw.rate > 0.0 else ("a building" if house else ("its own end" if left <= next + 0.01 else "stopped"))
++			if how == "its own end":
++				run.turned += left
++				how = "eased out" if run.eased else how
++			_ended(S, how, rate)
++		elif SimSwing.ticks != k0:
++			run.turned += sw.rate / 60.0
++			run.eased = run.eased or DirSwing._resting(sw)
++	if sw.active and sw.n != n0:
++		run = {"t": S.tick, "cause": sw.cause, "way": sw.way, "deg": sw.deg, "turned": 0.0, "eased": false, "g": _grid(S, SimSwing._pivot(S), false)}
++
++
++func _ended(S: SimState, how: String, rate: float) -> void:
++	if float(run.deg) >= 20.0:
++		var c: Array = _judge(run.g, float(run.turned) * float(run.way))
++		ran.append([how, run.deg, run.turned, rate, c[0]])
++		print("C| ran %s t=%d to %d cause=%s planned=%.1f turned=%.1f px=%.1f rate=%.0f ended: %s" % [where, run.t, S.tick, run.cause, float(run.deg) * float(run.way), float(run.turned) * float(run.way), c[0], rate, how])
++	run = {}
++
++
++# the ends the rule may take, best first: all with a yes; round a landmark five, up to 15 degrees either side
++func _ends(S: SimState, cause: String, A, pv: float, all: Array, lens: bool, lo: float, cap: float) -> Array:
++	var out: Array = []
++	if not lens:
++		for e in all:
++			if cause == "rest" or (float(e.s) > 0.0 and DirSwing._beats(S, float(e.s), float(e.turn))):
++				out.append(e)
++		return out
++	var fr: Dictionary = DirSwing._frame(S, pv)
++	var high: float = maxf(0.0, float(A.y))
++	var by: Dictionary = {}
++	for L in DirSwing.reach(S, fr, high):
++		by[int(L.id)] = L
++	for e in all:
++		out.append(e)
++		if not by.has(int(e.id)):
++			continue
++		var L = by[int(e.id)]
++		var mid: float = float(e.turn) + DirSwing._wrap180(DirSwing._phi(L.q, fr) + 90.0 - float(e.turn))
++		for off in [-15.0, -7.5, 0.0, 7.5, 15.0]:
++			var x: float = mid + off
++			if absf(x) < lo or absf(x) > cap or absf(x - float(e.turn)) < 1.0 or not DirSwing.showsAfter(S, fr, high, L, x):
++				continue
++			var f: Dictionary = e.duplicate()
++			f.turn = x
++			f.s = float(e.s) - 0.02 * absf(off)
++			out.append(f)
++	out.sort_custom(func(a, b): return float(a.s) > float(b.s))
++	return out
++
++
++# the count of 28 December again, on its own ground (512) and on the true one (128): how much land stands in front at the end, against the best end nearly as good
++func _old(S: SimState, cause: String, A, pv: float, best, all: Array, lens: bool, lo: float, cap: float) -> void:
++	var P = DirSwing._planet(S)
++	var fr: Dictionary = DirSwing._frame(S, pv)
++	var near: Array = []
++	for e in _ends(S, cause, A, pv, all, lens, lo, cap):
++		if float(e.s) >= float(best.s) - (0.9 if lens else 1.5) and (not lens or String(e.kind) == String(best.kind)):
++			near.append(float(e.turn))
++	for real in [false, true]:
++		var now: Array = _land(P, fr, float(best.turn), real)
++		var low: Array = now
++		for x in near:
++			var l: Array = _land(P, fr, x, real)
++			if float(l[0]) < float(low[0]):
++				low = l
++		print("C| old %s cause=%s ground=%d mean=%.2f top=%.2f lowmean=%.2f lowtop=%.2f ends=%d" % [where, cause, 128 if real else 512, now[0], now[1], low[0], low[1], near.size()])
++
++
++func _land(P, fr: Dictionary, turn: float, real: bool) -> Array:
++	var sum: float = 0.0
++	var top: float = 0.0
++	for c in ACROSS:
++		var line: float = _at(P, DirSwing._along(fr, turn + (0.0 if c >= 0.0 else 180.0), absf(c) * BH), real)
++		for d in DEPTHS:
++			var over: float = clampf((_at(P, DirSwing._along(fr, turn + rad_to_deg(atan2(d, c)), sqrt(c * c + d * d) * BH), real) - line) / BH - RAMP * d, 0.0, 6.0)   # (the first count of 28 December, always by the old slope)
++			sum += over
++			top = maxf(top, over)
++	return [sum / 25.0, top]
++
++
++func _at(P, q: Array, real: bool) -> float:
++	return maxf(0.0, WorldField.height(P, q[0], q[1], q[2]) if real else WorldField.heightBake(P, q[0], q[1], q[2]))
++
++
++# QA's turnhill (qa/still-ground.gd): big planet 7, a turn of -70 degrees about x=208896, 2,238 units of land over the new line in front of it by QA's search
++# (1,726 of it in the picture once turned). Found again by that search, so it's the same spot; then judged, and every end a breather's turn could take there.
++# World's planet change on or off, as World's own pin does it (docs/world/pending/planet-checks-2); its files are looked up as the probe runs, so it
++# parses on a tree without them: there only the old ground can be had
++func _ground(on: bool) -> bool:
++	var have_: Dictionary = {}
++	for c in ProjectSettings.get_global_class_list():
++		have_[String(c["class"])] = String(c.path)
++	if not (have_.has("WorldDeep") and have_.has("WorldRanges")):
++		return not on
++	for k in ["WorldDeep", "WorldRanges"]:
++		load(have_[k]).call("setOn", on)
++	WorldFill.setFlood(on)
++	WorldStarts.data()["set"] = "new-planet" if on else ""
++	WorldStarts._bakedLoaded = false
++	WorldPlanet.forget()
++	WorldField.forget()
++	return true
++
++
++func _control() -> void:
++	where = "control"
++	var found: bool = false
++	for ground in ["as the tree has it", "today's", "the new planets'"]:
++		if ground != "as the tree has it" and not _ground(ground == "the new planets'"):
++			print("C| control, %s ground: this tree doesn't have it" % ground)
++			continue
++		found = _controlOn(ground) or found
++	print("%s C| the control: QA's spot read as QA reads it (2,238), and its turn is not clean there" % ("  ok  " if found else "  FAIL"))
++
++
++# QA's match (its _setup, and the generation the start of a match adds: RenderTileGround.setup_of), its search to the letter, and its turn judged
++func _controlOn(ground: String) -> bool:
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 4, {"p1": true, "p2": true}, {"planet": 7, "planetSize": "big", "planetGen": 3, "intro": "skip", "horde": false})
++	if S.frame == null:
++		print("  FAIL C| control, %s ground: the match has no planet" % ground)
++		SimCore.dispose(S)
++		return false
++	var best: Array = [0.0, 70.0, -1.0]
++	var said: float = 0.0
++	var x: float = 0.0
++	while x < float(S.arenaCols) * SimConst.COL:
++		var fr: Dictionary = DirSwing._frame(S, x)
++		var m := Vector3(fr.M[0], fr.M[1], fr.M[2])
++		var h := Vector3(fr.T[0], fr.T[1], fr.T[2])
++		if _qaLand(S, m) > 20.0:
++			for deg in [70.0, -70.0]:
++				var t: Vector3 = h * cos(deg_to_rad(deg)) + h.cross(m) * sin(deg_to_rad(deg))
++				var over: float = 0.0
++				for q in range(-20, 21):
++					var a: float = 128.0 * q / SimField.R
++					var p: Vector3 = (m * cos(a) + t * sin(a)).normalized()
++					var side: Vector3 = (t * cos(a) - m * sin(a)).cross(p).normalized()
++					var base: float = _qaLand(S, p)
++					for z in [300.0, 900.0, 1700.0, 2600.0]:
++						over = maxf(over, _qaLand(S, (p * cos(z / SimField.R) + side * sin(z / SimField.R)).normalized()) - base)
++				if over > float(best[2]):
++					best = [x, deg, over]
++				if absf(x - 208896.0) < 1.0 and deg < 0.0:
++					said = over
++		x += 2048.0
++	var same: bool = absf(said - 2238.0) < 30.0
++	print("C| control, %s ground: the search finds %+.0f degrees about x=%.0f, land %.0f over the new line; at x=208896, -70: %.0f (QA: 2238, %s); a line of %.0f units" % [ground, best[1], best[0], best[2], said, "the same" if same else "NOT the same", float(S.arenaCols) * SimConst.COL])
++	var A = S.fighters[0]
++	var pv: float = SimWrap.wrap(208896.0)
++	A.x = pv
++	A.y = SimFighter.floorFor(S, A, A.x, A.z)
++	var g: PackedFloat64Array = _grid(S, pv, false)
++	var wide: PackedFloat64Array = _grid(S, pv, true)
++	var line := func(what: String, deg: float) -> float:
++		var c: Array = _three(g, wide, deg, "control")
++		print("C| control, %s ground, %s %+.0f: all %.0f px (up %.0f, down %.0f, %.0f%% of places), few %.0f, wide %.0f" % [ground, what, deg, c[0][0], c[0][1], c[0][2], 100.0 * c[0][3], c[1][0], c[2][0]])
++		return c[0][0]
++	var v: float = line.call("QA's turn", -70.0)
++	if not same:
++		SimCore.dispose(S)
++		return false
++	for deg in [45.0, 70.0, 90.0, 135.0, -45.0, -90.0, -135.0]:
++		line.call("any end", deg)
++	var took: String = "none"
++	var list: Array = DirSwing._lensPicks(S, A, pv, 45.0, 135.0) + _scoredRest(S, A, pv, 45.0, 135.0)
++	for e in list:
++		if float(line.call("a breather's end, %s, score %.1f," % [e.kind, e.s], float(e.turn))) <= 2.0 and took == "none":
++			took = "%+.0f degrees, %s, score %.1f" % [e.turn, e.kind, e.s]
++	print("C| control, %s ground: %d ends a breather's turn could take there; the rule takes: %s" % [ground, list.size(), took])
++	SimCore.dispose(S)
++	return v > 2.0
++
++
++# the land at a point as QA's still-ground reads it
++func _qaLand(S: SimState, d: Vector3) -> float:
++	var h: float = WorldStore._fieldH(S, d.x, d.y, d.z)
++	if int(S.storeN) > 0:
++		h += WorldStore.heightDelta(S, d.x, d.y, d.z)
++	return maxf(h, 0.0)
++
++
++# one tick of a breather's reading: 8 of the planet's points a tick, nearest first, from the breather's first tick, round where the player is now
++func _reads(S: SimState) -> void:
++	var left: int = S.horde.rest
++	var A = S.fighters[0]
++	if left > 0 and (wasRest <= 0 or left > wasRest):
++		_restEnds()
++		have = {}
++		rest0 = S.tick
++		restWave = S.horde.wave
++		ready = -1
++		fits = 0
++		turned = -1
++		from = A.x
++		moved = 0.0
++	wasRest = left
++	if left <= 0 or rest0 < 0:
++		return
++	var at: float = SimWrap.sdx(from, A.x)
++	moved = maxf(moved, absf(at))
++	if DirSwing.restMost(left) >= float(DirSwing._restCfg().minDeg):
++		fits = S.tick - rest0
++	for e in S.out.fx:
++		if turned < 0 and e.type == "cue" and String(e.kind) == "swing_place" and String(e.source) == "rest":
++			turned = S.tick - rest0
++	if ready >= 0:
++		return   # (once it's in, the turn is chosen)
++	var far: float = eye * 0.95
++	var miss: Array = []
++	for i in range(int(floor((at - far) / NODE)), int(ceil((at + far) / NODE)) + 1):
++		for j in range(-int(ceil(far / NODE)), int(ceil(far / NODE)) + 1):
++			var d2: float = (i * NODE - at) * (i * NODE - at) + j * j * NODE * NODE
++			if d2 <= far * far and not have.has(Vector2i(i, j)):
++				miss.append([d2, Vector2i(i, j)])
++	if miss.is_empty():
++		ready = S.tick - rest0
++		return
++	miss.sort_custom(func(p, q): return float(p[0]) < float(q[0]))
++	for k in range(mini(A_TICK, miss.size())):
++		have[miss[k][1]] = true
++
++
++func _restEnds() -> void:
++	if rest0 >= 0 and restWave == 0 and where.contains("play=pile"):
++		print("C| wait before the first wave %s lastfit=%d turned=%d, not a breather" % [where, fits, turned])
++	elif rest0 >= 0:
++		rests.append([ready, fits, turned])
++		print("C| rest %s ready=%d lastfit=%d turned=%d points=%d moved=%.1f off=%.1f" % [where, ready, fits, turned, have.size(), moved / BH, SimWrap.sdx(startX, from) / BH])   # (off: from where the match began)
++	rest0 = -1
++
++
++func _scoredRest(S: SimState, A, pv: float, lo: float, cap: float) -> Array:
++	var out: Array = []
++	for side in [1, -1]:
++		for e in DirSwing.scored(S, "rest", A, null, pv, side, cap, float(DirSwing._restCfg().reach), cap):
++			if absf(float(e.turn)) >= lo:
++				if DirSwing._g(S, DirSwing.W_LAST) > 0:   # the rest's own variety, as atRest marks it
++					if absf(absf(float(e.turn)) - float(DirSwing._g(S, DirSwing.W_SIZE))) < float(DirSwing._restCfg().sizeBand):
++						e["s"] = float(e.s) - float(DirSwing._restCfg().sameSize)
++					if signf(float(e.turn)) == float(DirSwing._g(S, DirSwing.W_SIDE)):
++						e["s"] = float(e.s) - float(DirSwing._restCfg().sameSide)
++				out.append(e)
++	out.sort_custom(func(a, b): return float(a.s) > float(b.s))
++	return out
++
++
++# every turn as it was sent (the cue all causes make), its change, and what it did to the row of the same way round
++func _turns(S: SimState) -> void:
++	for e in S.out.fx:
++		if e.type != "cue" or String(e.kind) != "swing_place":
++			continue
++		var ground: PackedFloat64Array = _grid(S, float(e.x), false)
++		var mine: String = ramp
++		var by: Array = []
++		for q in ramps:
++			ramp = q
++			by.append("%s %.1f" % [q, float(_judge(ground, float(e.amount))[0])])
++		ramp = mine
++		var c: Array = _judge(ground, float(e.amount))
++		got.append([S.tick, String(e.source), float(e.amount), float(c[0]), String(e.text)])
++		if absf(float(e.amount)) >= 20.0:
++			var mk: String = "%s, %s, ramp %s, turns %s" % [where.get_slice("play=", 1).get_slice(" ", 0), "the rule" if px > 0.0 else "today", ramp, "of 2 px and less" if float(c[0]) <= 2.0 else "over 2 px"]
++			var mv: Array = most.get(mk, [0, 0.0, 0.0, 0.0])
++			most[mk] = [int(mv[0]) + 1, maxf(float(mv[1]), float(c[5])), maxf(float(mv[2]), float(c[6])), maxf(float(mv[3]), float(c[0]))]
++			lastBig = S.tick
++			_waited(S.tick)
++		print("C| turn %s t=%d cause=%s deg=%.1f px=%.1f up=%.1f down=%.1f x=%.0f by the ramps: %s; land in front stands %.0f units over the new line's ground at the end, %.0f at most on the way; what=%s" % [where, S.tick, got[-1][1], got[-1][2], c[0], c[1], c[2], float(e.x), ", ".join(by), c[5], c[6], got[-1][4]])
++		if float(c[0]) > 2.0 and worstAt.size() == 2:   # the place that changes most, step by step
++			var at: Array = worstAt.duplicate()
++			print("C| why x=%.0f deg=%.1f ramp=%s: the place that changes most stands %d bh from the turning point, %d degrees round from the line at the start" % [float(e.x), float(e.amount), ramp, int(at[0]), int(at[1]) * 360 / RAYS])
++			_change(ground, float(e.amount), 1, 1, at)
++
++
++func _said(what: String, ticks: int, S: SimState) -> void:
++	var big: Array = got.filter(func(q): return absf(float(q[2])) >= 20.0)
++	var same: int = 0
++	var gap: int = 0
++	var last: int = 0
++	var size: float = 0.0
++	for k in range(big.size()):
++		size += absf(float(big[k][2]))
++		gap = maxi(gap, int(big[k][0]) - last)
++		last = int(big[k][0])
++		same += 1 if k > 0 and signf(float(big[k][2])) == signf(float(big[k - 1][2])) else 0
++	_waited(ticks)
++	for q in ([ramp] if px > 0.0 else ramps):   # a match without the rule is read by every ramp's starts
++		var key: String = "%s, %s, planet %s, ramp %s" % [where.get_slice("play=", 1).get_slice(" ", 0), "the rule" if px > 0.0 else "today", where.get_slice("planet=", 1).get_slice(" ", 0), q]
++		var tot: Array = ends9.get(key, [0, 0, 0, 0, 0, 0])
++		var good: bool = int(atStart.get(q, 0)) >= 10
++		tot[0] += 1
++		tot[1] += 1 if big.is_empty() else 0
++		tot[2] += 1 if good else 0
++		tot[3] += 1 if good and big.is_empty() else 0
++		tot[4] += int(atStart.get(q, 0))
++		tot[5] += 20
++		ends9[key] = tot
++	var dead: Array = ran.filter(func(q): return q[0] in ["a building", "stopped"] and float(q[3]) >= 1.0)
++	print("C| ends %s big turns that ran=%d stopped dead=%d (by a building %d, from %s degrees a second); over 2 px where they really ended=%d" % [where, ran.size(), dead.size(), dead.filter(func(q): return q[0] == "a building").size(), str(dead.map(func(q): return roundi(float(q[3])))), ran.filter(func(q): return float(q[4]) > 2.0).size()])
++	print("C| share %s asks held back=%d, with a turn to take=%d: %d turns kept waiting, %.0f s in all, %.0f s the longest" % [where, int(shut.get("asks", 0)), int(shut.get("ready", 0)), int(shut.get("turns", 0)), float(shut.get("wait", 0.0)), float(shut.get("most", 0.0))])
++	if arm == "long":
++		print("C| needed %s %s" % [where, str(needed)])
++	if longer:
++		tests.append([where.get_slice("land=", 1), (int(nos.found) - int(nos.t)) / 60.0 if int(nos.get("found", -1)) >= 0 else -1.0, int(nos.get("n", 0)), "moved %.1f bh" % float(nos.get("far", 0.0))])
++	print("C| end %s %s ticks=%d turns=%d big=%d mean=%.1f same=%d longest=%.0fs %s hash=%d" % [where, what, ticks, got.size(), big.size(), size / maxi(1, big.size()), same, maxi(gap, ticks - last) / 60.0, str(cnt), hash(String(SimHash.stateHash(S).gameplay))])
++
++
++func _fresh(land: String, planet: int, touch: int, size: String, play: String) -> void:
++	where = "bar=%.0f land=%s planet=%d size=%s touch=%d play=%s" % [px, land, planet, size, touch, play] + (" ramp=" + ramp) + ("" if arm == "" else " way=" + arm) + ("" if startName == "" else " start=" + startName)
++	lastBig = 0
++	nos = {}
++	shut = {}
++	needed = {}
++	run = {}
++	ran = []
++	got = []
++	cnt = {}
++	askedNone = -999
++	rest0 = -1
++	stepped = -1
++	wasRest = 0
++
++
++func _match(seed: int, ctrl: Dictionary, planet: int, touch: int, size: String, horde: bool, more: Dictionary = {}) -> SimState:
++	var S: SimState = SimCore.createSim()
++	var o: Dictionary = {"horde": horde, "planet": planet, "touch": touch, "planetGen": 3, "intro": false}
++	if size != "medium":
++		o["planetSize"] = size
++	SimCore.newMatch(S, seed, ctrl, o.merged(more).merged(startMore))
++	print("C| the sim plays planet %d, generation %d, %s (%d columns round), walls %s, %s" % [int(S.frame.seed) if S.frame != null else -1, S.planetGen, WorldPlanetSize.nameOfCols(S.planetNC), S.planetNC, S.wallsOn, where])
++	if game:
++		var named: bool = S.planetRing.get("named", false) == true
++		var A = S.fighters[0]
++		print("C| start %s: line named %s, picked by hand %s; the first player stands %.0f bh from the line's own start, %.1f bh over the sea" % [where, named, startMore.get("startPicked", false), SimWrap.sdx(float(WorldPlanet.touchCol()) * SimConst.COL - SimConst.START_GAP * 0.5, A.x) / BH, A.y / BH])
++		if named != startMore.has("arena"):
++			print("  FAIL C| %s: the line from World's list didn't reach the match" % where)
++			bad = true
++	startX = S.fighters[0].x
++	if game and S.frame != null and S.planetGen == 3:   # what a search for starts could know: the clean ends at the start itself, before anybody has moved
++		var mine: String = ramp
++		atStart = {}
++		for q in ramps:
++			ramp = q
++			var c: Array = _cleanAt(S, startX)
++			atStart[q] = int(c[0])
++			print("C| atstart %s ramp=%s clean=%d least=%.1f of=20" % [where, q, c[0], c[1]])
++		ramp = mine
++	if S.planetGen != 3 or S.frame == null:
++		print("  FAIL C| planet %d plays generation %d, and Orb plays 3" % [planet, S.planetGen])
++		bad = true
++	return S
++
++
++# ten breathers in a row, 2,500 units apart, nobody fighting: as in the count of 28 December
++func _breathers(land: String, planet: int, touch: int, size: String) -> void:
++	_fresh(land, planet, touch, size, "rest")
++	var S: SimState = _match(2, {"p1": false, "p2": true}, planet, touch, size, true)
++	var idle := SimIntent.new()
++	for t in range(40):
++		SimCore.step(S, [idle, null, null, null, null])
++		S.out.fx.clear()
++		S.out.feed.clear()
++	var A = S.fighters[0]
++	var with_: int = 0
++	for b in range(10):
++		A.x = SimWrap.wrap(A.x + 2500.0)
++		A.y = SimFighter.floorFor(S, A, A.x, A.z) + [0.0, 2.0, 6.0][b % 3] * BH
++		A.vx = 0.0
++		A.vy = 0.0
++		var had: int = got.size()
++		for i in range(580):
++			S.horde.rest = 600 - i   # a breather that never ends: no wave comes
++			A.hp = A.maxhp
++			_go(S, [idle, null, null, null, null])
++			_turns(S)
++			_reads(S)
++			S.out.fx.clear()
++			S.out.feed.clear()
++		with_ += 1 if got.size() > had else 0
++	_restEnds()
++	_said("rests=10 with=%d" % with_, 5800, S)
++	SimCore.dispose(S)
++
++
++# Whole waves played by scripted pads, kept alive (a seat given to the computer stands still in Pile-On): real breathers, and the turns of a fight between them.
++func _pile(land: String, planet: int, touch: int, size: String, ticks: int, sd: int = 2) -> void:
++	_fresh(land, planet, touch, size, "pile")
++	where += " seed=%d" % sd
++	DirHorde.setChargeForce(1)
++	DirBeamMove.setStrikeForce(1)
++	DirInterrupt.data().target.enabled = true
++	var S: SimState = _match(sd + touch, {"p1": false, "p2": alone}, planet, touch, size, true, {"juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "aiLevel": "medium"})
++	var n0: int = rests.size()
++	var pad: Array = []
++	for s in range(2):
++		pad.append({"n": 0, "want": 0, "hold": 0, "stick": Vector2.ZERO, "habit": "rest", "said": "rest", "last": 0, "fin": []})
++	var t: int = 0
++	while t < ticks and S.horde.over == 0:
++		var ins: Array = []
++		for s in range(2):
++			var P = S.fighters[s]
++			if P.out:
++				ins.append(null)
++				continue
++			P.hp = P.maxhp
++			P.ki = maxf(P.ki, 60.0)
++			ins.append(_pad(S, s, pad[s], t))
++		_go(S, [ins[0], ins[1], null, null, null])
++		_turns(S)
++		_reads(S)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		t += 1
++	if rest0 >= 0 and restWave > 0 and fits < S.tick - rest0:
++		_restEnds()   # cut off by the end, but no turn fits in it any more
++	rest0 = -1
++	_said("waves=%d felled=%d pads=%d rests=%d with=%d" % [S.horde.wave, S.horde.felled, 1 if alone else 2, rests.size() - n0, rests.slice(n0).filter(func(q): return int(q[2]) >= 0).size()], t, S)
++	if rests.size() == n0:
++		print("  FAIL C| %s: no wave was cleared in %d ticks, so there's no breather to count" % [where, t])
++		bad = true
++	SimCore.dispose(S)
++
++
++# two computers, kept alive
++func _duel(land: String, planet: int, touch: int, size: String, ticks: int, seed: int = 2) -> void:
++	_fresh(land, planet, touch, size, "duel")
++	where += " seed=%d" % seed
++	var S: SimState = _match(seed, {"p1": true, "p2": true}, planet, touch, size, false)
++	for t in range(ticks):
++		for f in S.fighters:
++			f.hp = f.maxhp
++			f.ki = maxf(f.ki, 60.0)
++		_go(S, [null, null])
++		_turns(S)
++		S.out.fx.clear()
++		S.out.feed.clear()
++	_said("kept-alive", ticks, S)
++	SimCore.dispose(S)
++
++
++## A pad: it flies at its target, taps X and Y until the body breaks, carries it `want` blows, then B with its habit's stick (held for a level
++## now and then). The habit changes with each body.
++func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
++	var i := SimIntent.new()
++	var A = S.fighters[s]
++	if A.out or A.hd.phase == 7:
++		return i
++	var k: int = S.horde.mark[s]
++	var M = S.fighters[k]
++	if M.out or M.hd.kind == 0:
++		i.light = S.horde.rest <= 0 and A.hd.at == 0 and t % 7 == s   # nobody marked while a wave is on: X, as a player would (dbg_rule's mend, 28 December)
++		return i
++	var dx: float = SimWrap.sdx(A.x, M.x)
++	var dy: float = M.y - A.y
++	var d: float = SimDetMath.hypot(dx, dy)
++	if p.hold > 0:   # a held B
++		p.hold -= 1
++		i.sigHeld = p.hold > 0
++		if p.said == "toward":
++			p.stick.x = 1.0 if dx >= 0.0 else -1.0   # it stays toward the enemy, whichever side they're on by now
++		i.mx = p.stick.x
++		i.my = p.stick.y
++		return i
++	if d > 2.0 * BH:
++		i.mx = clampf(dx / maxf(d, 1.0), -1.0, 1.0)
++		i.my = clampf(dy / maxf(d, 1.0), -1.0, 1.0)
++	if A.hd.at != 0 or t % 7 != s:
++		return i
++	if not DirHorde.broken(M):
++		p.n = 0
++		if d < 4.0 * BH:
++			i.light = (t / 7) % 3 != 0
++			i.heavy = not i.light
++		return i
++	if p.last != k * 100000 + S.horde.felled:
++		p.last = k * 100000 + S.horde.felled
++		p.n = 0
++		var q: float = SimRng.keyed(int(S.game.seed), "pad", t * 2 + s)
++		p.want = int(q * 4.0)
++		p.habit = HABITS[int(q * 977.0) % 3]
++	if not DirHorde.jugOk(M) or d > 4.0 * BH:
++		return i
++	if p.n < p.want and not DirHorde._onGround(M):
++		p.n += 1
++		i.light = true
++		return i
++	var fw: float = 1.0 if dx >= 0.0 else -1.0
++	match String(p.habit):
++		"toward":
++			p.stick = Vector2(fw, 0.0)
++		"aims":
++			p.stick = [Vector2(0.0, 1.0), Vector2(fw, 1.0), Vector2(fw, -1.0), Vector2(0.0, -1.0), Vector2(fw, 0.0)][(t / 7) % 5]
++		_:
++			p.stick = Vector2.ZERO
++	p.said = p.habit   # (the habit at the press: the partner's kill can change the next one while this blow still flies)
++	i.sig = true
++	i.sigHeld = true
++	p.hold = [2, 2, 14, 32][(t / 35) % 4]
++	p.fin = [S.tick + 1, d, p.hold]   # (the step that reads it moves the tick on first)
++	i.mx = p.stick.x
++	i.my = p.stick.y
++	return i
