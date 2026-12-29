@@ -1,0 +1,33 @@
+World, 29 December: ring_alike finds its planet in the list of starts, and takes a turned place where the picked start names no ring. NOT RUN. After start-count.
+
+diff --git a/sim/world/tools/ring_alike.gd b/sim/world/tools/ring_alike.gd
+index a9201e2..d42faa2 100644
+--- a/sim/world/tools/ring_alike.gd
++++ b/sim/world/tools/ring_alike.gd
+@@ -14,12 +14,23 @@ func _init() -> void:
+ 	WorldPin.newPlanet()
+ 	WorldFieldCache.enabledOverride = 0
+ 	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/starts-baked.json"))
+-	var entry: Dictionary = (data.starts if size == "medium" else data.sizes[size].starts)[str(planet - 1)]
+-	var first: Dictionary = entry.arena
++	var entry: Dictionary = {}
++	for e in (data.starts if size == "medium" else data.sizes[size].starts):   # (a list, each row naming its planet)
++		if int(e.planet) == planet:
++			entry = e
++	if entry.is_empty():
++		print("ALIKE| planet %d has no baked starts at %s" % [planet, size])
++		quit(1)
++		return
++	var first: Dictionary = entry.get("arena", {})   # (none where the picked start is the plain touch-down)
+ 	var other: Dictionary = {}
+ 	for k in entry.kinds:
+ 		for e in entry.kinds[k]:
+-			if other.is_empty() and e.arena.c != first.c:
++			if not e.has("arena"):
++				continue
++			if first.is_empty():
++				first = e.arena
++			elif other.is_empty() and e.arena.c != first.c:
+ 				other = e.arena
+ 	var one: Dictionary = _plan(planet, size, first)
+ 	for pair in [["control, the same ring again", _plan(planet, size, first)], ["another ring", _plan(planet, size, other)]]:

@@ -1,0 +1,223 @@
+World, 29 December (EP): TEST ONLY, not to land, after start-laps. (a) start_laps prints the points the plan made and which later step asks for them again; (b) ring_alike.gd compares two rings047 plans; (c) start_laps --filled fills the coarse points first. NOT PARSED, NOT RUN.
+
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 88722c9..bf10379 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -717,13 +717,33 @@ static func key_at(d: Vector3, L: int) -> int:
+ 
+ ## The load's step: level 0's tiles, a slice a call. True when they are all there.
+ func boot(budget_us: int) -> bool:   # TEST ONLY: timed (gen_laps.gd)
++	if WorldGenLaps.on and WorldGenLaps.fill and not WorldGenLaps.filled and _F != null:
++		_fillCoarse()
+ 	var from: int = Time.get_ticks_usec()
++	WorldGenLaps.stage = "tiles"
+ 	var r: bool = _bootTimed(budget_us)
++	WorldGenLaps.stage = "outside"
+ 	if WorldGenLaps.on:
+ 		WorldGenLaps.add("tiles", from)
+ 	return r
+ 
+ 
++## TEST ONLY: the raw points under the whole planet's coarsest tiles, made before the tiles are timed, as a file would hand them over.
++func _fillCoarse() -> void:
++	WorldGenLaps.filled = true
++	WorldGenLaps.stage = "fill"
++	var points: int = int(WorldGenLaps.laps.get("points", 0))
++	var from: int = Time.get_ticks_usec()
++	var n: int = LEVEL0 * CELLS
++	var stride: int = _F.N / n
++	for f in range(6):
++		for j in range(n + 1):
++			for i in range(n + 1):
++				WorldField.ensure(_F, f, i * stride, j * stride)
++	WorldGenLaps.add("fill", from)
++	WorldGenLaps.laps["points"] = points
++
++
+ func _bootTimed(budget_us: int) -> bool:
+ 	var t0: int = clock_us()
+ 	var n: int = LEVEL0
+diff --git a/sim/world/field.gd b/sim/world/field.gd
+index ce4362b..7d57f2b 100644
+--- a/sim/world/field.gd
++++ b/sim/world/field.gd
+@@ -272,7 +272,11 @@ static func _read(F: Field, d: Array) -> void:
+ static func ensure(F: Field, face: int, i: int, j: int) -> int:
+ 	var idx: int = face * F.side * F.side + j * F.side + i
+ 	if F.b[idx] != UNKNOWN:
++		if WorldGenLaps.on and OS.get_thread_caller_id() == OS.get_main_thread_id():
++			WorldGenLaps.hit(idx)
+ 		return idx
++	if WorldGenLaps.on and OS.get_thread_caller_id() == OS.get_main_thread_id():
++		WorldGenLaps.made[idx] = WorldGenLaps.stage
+ 	if WorldGenLaps.on and OS.get_thread_caller_id() == OS.get_main_thread_id() and WorldGenLaps.deep == 0:   # TEST ONLY
+ 		var from: int = Time.get_ticks_usec()
+ 		_read(F, dirOf(face, i, j, F.N))
+diff --git a/sim/world/planet_world.gd b/sim/world/planet_world.gd
+index d78d9eb..ec1b865 100644
+--- a/sim/world/planet_world.gd
++++ b/sim/world/planet_world.gd
+@@ -529,7 +529,9 @@ class GenJob extends RefCounted:
+ 	func step() -> bool:   # TEST ONLY: timed by stage (gen_laps.gd)
+ 		var st: int = stage
+ 		var from: int = Time.get_ticks_usec()
++		WorldGenLaps.stage = st
+ 		var r: bool = _timed()
++		WorldGenLaps.stage = "outside"
+ 		if WorldGenLaps.on:
+ 			WorldGenLaps.add(st, from)
+ 		return r
+diff --git a/sim/world/tools/gen_laps.gd b/sim/world/tools/gen_laps.gd
+index 310eb68..64767dc 100644
+--- a/sim/world/tools/gen_laps.gd
++++ b/sim/world/tools/gen_laps.gd
+@@ -3,12 +3,37 @@ class_name WorldGenLaps
+ 
+ static var on: bool = false
+ static var laps: Dictionary = {}
++## Which step made each point, and how many of the plan's a later step asks for again (counted once each, through WorldField.ensure, main thread).
++const PLAN := [0, 1, 2, 3, 4, 11, 5]
++static var stage = "outside"
++static var made: Dictionary = {}
++static var seen: Dictionary = {}
++static var reused: Dictionary = {}
++static var fill: bool = false   # fill the coarse points before the tiles are timed (--filled)
++static var filled: bool = false
++
++
++static func planned(s) -> bool:
++	return s is int and PLAN.has(s)
++
++
++static func hit(idx: int) -> void:
++	if made.has(idx) and planned(made[idx]) and not planned(stage) and not seen.has(idx):
++		seen[idx] = true
++		reused[stage] = int(reused.get(stage, 0)) + 1
++
++
+ static var deep: int = 0   # inside a timed point read already (the bake reads nodes)
+ 
+ 
+ static func reset() -> void:
+ 	on = true
+ 	laps = {}
++	made = {}
++	seen = {}
++	reused = {}
++	stage = "outside"
++	filled = false
+ 	deep = 0
+ 
+ 
+diff --git a/sim/world/tools/ring_alike.gd b/sim/world/tools/ring_alike.gd
+new file mode 100644
+index 0000000..a9201e2
+--- /dev/null
++++ b/sim/world/tools/ring_alike.gd
+@@ -0,0 +1,66 @@
++extends SceneTree
++## TEST ONLY, not to land (World, 29 December): how alike the plans of two rings of one planet are, in numbers per kind.
++##   godot --headless --path . --script res://sim/world/tools/ring_alike.gd -- --planet=7 --size=big
++
++
++func _init() -> void:
++	var planet: int = 7
++	var size: String = "big"
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--planet="):
++			planet = int(a.trim_prefix("--planet="))
++		elif a.begins_with("--size="):
++			size = a.trim_prefix("--size=")
++	WorldPin.newPlanet()
++	WorldFieldCache.enabledOverride = 0
++	var data: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://data/biomes/starts-baked.json"))
++	var entry: Dictionary = (data.starts if size == "medium" else data.sizes[size].starts)[str(planet - 1)]
++	var first: Dictionary = entry.arena
++	var other: Dictionary = {}
++	for k in entry.kinds:
++		for e in entry.kinds[k]:
++			if other.is_empty() and e.arena.c != first.c:
++				other = e.arena
++	var one: Dictionary = _plan(planet, size, first)
++	for pair in [["control, the same ring again", _plan(planet, size, first)], ["another ring", _plan(planet, size, other)]]:
++		var two: Dictionary = pair[1]
++		for kind in one:
++			var a: Dictionary = one[kind]
++			var b: Dictionary = two.get(kind, {})
++			var same: int = 0
++			var na: int = 0
++			var nb: int = 0
++			for key in a:
++				na += a[key]
++				same += mini(a[key], int(b.get(key, 0)))
++			for key in b:
++				nb += b[key]
++			print("ALIKE| planet %d %s | %s | %s: %d and %d, the same %d (%.1f%% of the first)" % [planet, size, pair[0], kind, na, nb, same, 100.0 * same / maxi(1, na)])
++	quit(0)
++
++
++## {kind: {the thing's bytes: how many}}. A record's index fields are left out (they shift when anything before it changes).
++func _plan(planet: int, size: String, arena: Dictionary) -> Dictionary:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"planet": planet, "planetGen": 3, "planetSize": size, "horde": false, "intro": false, "arena": arena})
++	var out: Dictionary = {}
++	for r in S.fieldRecs:
++		var d: Dictionary = r.duplicate()
++		d.erase("id")
++		d.erase("n")
++		_count(out, "records " + str(d.get("k", "lake or other")), var_to_bytes(d).hex_encode())
++	for i in range(S.buildings.size()):
++		var at: PackedFloat64Array = S.bDir.slice(3 * i, 3 * i + 3)
++		var b = S.buildings[i]
++		_count(out, "buildings, to the bit", "%s %s %s" % [at.to_byte_array().hex_encode(), var_to_str(b.w), var_to_str(b.h)])
++		if at.size() == 3:
++			_count(out, "buildings, within a few units", "%.5f %.5f %.5f" % [at[0], at[1], at[2]])
++	_count(out, "trees (number only)", str(S.trees.size()))
++	SimCore.dispose(S)
++	return out
++
++
++func _count(out: Dictionary, kind: String, key: String) -> void:
++	if not out.has(kind):
++		out[kind] = {}
++	out[kind][key] = int(out[kind].get(key, 0)) + 1
+diff --git a/sim/world/tools/start_laps.gd b/sim/world/tools/start_laps.gd
+index 59bf9ce..02810ec 100644
+--- a/sim/world/tools/start_laps.gd
++++ b/sim/world/tools/start_laps.gd
+@@ -40,6 +40,7 @@ func _run() -> void:
+ 	WorldField.forget()
+ 	WorldPlanet.forget()
+ 	WorldGenLaps.reset()
++	WorldGenLaps.fill = "--filled" in OS.get_cmdline_user_args()
+ 	var t0: int = Time.get_ticks_usec()
+ 	main.start_match(4, {"p1": false, "p2": false}, setup)
+ 	while main.host.loading():
+@@ -57,6 +58,16 @@ func _run() -> void:
+ 	var inGen: int = 0
+ 	var tileUs: int = int(WorldGenLaps.laps.get("tiles", 0))
+ 	WorldGenLaps.laps.erase("tiles")
++	var fillUs: int = int(WorldGenLaps.laps.get("fill", 0))
++	WorldGenLaps.laps.erase("fill")
++	if fillUs > 0:
++		tag = tag.trim_suffix(" |") + " filled |"
++		print("%s coarse points filled first (a file would read them): %d ms, left out of the rest and of WHOLE" % [tag, fillUs / 1000])
++	var planMade: int = 0
++	for idx in WorldGenLaps.made:
++		if WorldGenLaps.planned(WorldGenLaps.made[idx]):
++			planMade += 1
++	print("%s points the plan made: %d; asked for again by: %s" % [tag, planMade, str(WorldGenLaps.reused)])
+ 	var keys: Array = WorldGenLaps.laps.keys()
+ 	for k in keys:
+ 		var us: int = WorldGenLaps.laps[k]
+@@ -64,7 +75,7 @@ func _run() -> void:
+ 			inGen += us
+ 		print("%s %s: %d ms" % [tag, "points (inside the stages)" if str(k) == "points" else names.get(k, "stage %s" % str(k)), us / 1000])
+ 	print("%s first tiles: %d ms" % [tag, tileUs / 1000])
+-	print("%s the rest (loading outside the plan and the tiles, scenery): %d ms" % [tag, (built - t0 - inGen - tileUs) / 1000])
++	print("%s the rest (loading outside the plan and the tiles, scenery): %d ms" % [tag, (built - t0 - inGen - tileUs - fillUs) / 1000])
+ 	print("%s the first 40 frames: %d ms" % [tag, (done - built) / 1000])
+-	print("%s WHOLE: %d ms" % [tag, (done - t0) / 1000])
++	print("%s WHOLE: %d ms" % [tag, (done - t0 - fillUs) / 1000])
+ 	quit(0)
