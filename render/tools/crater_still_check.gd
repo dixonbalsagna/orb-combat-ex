@@ -38,13 +38,15 @@ extends SceneTree
 ##    the frame it does. The meter is tried with the rule until 2026-12-28 (RenderTileGround.soon_first), where the big one takes a small one's place while it is still outside (row 10 in Orb's state: two of them, 31 px).
 ## 9. feet: in the same turns, the eased line (RenderLook.LINE_TURN_SHARE) covers nobody that the line taken at once would show: for each fighter near the ground and each beaten one lying in the picture, the near
 ##    ground is asked along the sight line from the lens to his feet, his hips and his chest, with both lines: as it lies, and as if a hill stood right in front of him, where the line alone decides. The meter is tried
-##    on every look with the line 60 units up and the hill, where it must find some covered.
+##    on every look with the line 60 units up and the hill, where it must find some covered. With the near ground's ramp on there's no second line to set beside it: it may cover nobody.
+## 12. read: whenever a crater's points were read, not all of them gave 0. Until 2026-12-28 this check read nothing with the ramp on, and rows 1 to 4, 6 and 7 passed on zeros.
 ##   godot --headless --path . --script res://render/tools/crater_still_check.gd [-- --ticks=1500] [-- --negative-control]
 ## --as-before (with --swing-only --seeds=4): the turning line's points take the ground they're over at once (RenderTileGround.turn_share 1), as until 2026-12-25: row 6 jumped 18.6 px at seed 4, tick 3195, in
 ## Orb's state, where the line swept over a steep notch in torn ground.
 ## --by-nearness: with more craters than can be drawn, the nearest to the camera are chosen, in the picture or not, as until 2026-12-27: row 10 must fail (row 8 may, where the match has dug enough itself).
 ## --soon-first: ... or those about to come in before smaller ones in the picture, and the choice kept while one in it has no place, as until 2026-12-28: row 10 must fail in the state it was seen in (Orb's, 2026-12-28).
 ## --few: only the 16 nearest bowls drawn: row 8 must fail (and row 3 where the match has dug more than that).
+## --ramp: the near ground's ramp on, whatever the data says. --blind: every height read as 0, as with the ramp until 2026-12-28: row 12 must fail.
 ## --negative-control: F1 and F2 off: rows 2, 3 and 4 must fail (exactly 3). --negative-swing: swing-line off (and its ease): rows 6 and 7 alone must
 ## fail (exactly 2).
 
@@ -75,6 +77,11 @@ var fails: int = 0
 var seeds: Array = []      # --seeds=4,5: rows 6 and 7 play these instead
 var picks_only: bool = false   # --picks-only, --by-nearness: no swing matches after rows 8 and 10
 var swing_only: bool = false   # --swing-only: rows 6 and 7 alone
+var ramped: bool = false       # --ramp: the near ground's ramp on, whatever the data says
+var blind: bool = false        # --blind: every height read as 0
+var _up: float = 0.0           # row 9's meter with the ramp on: how much higher it's taken to stand
+var _looks: int = 0            # how often a crater's points were read, and how often every one of them read exactly 0
+var _blank: int = 0
 
 
 func _initialize() -> void:
@@ -101,6 +108,10 @@ func _initialize() -> void:
 			RenderTileGround.turn_share = 1.0
 		elif a == "--swing-only":
 			swing_only = true
+		elif a == "--ramp":
+			ramped = true
+		elif a == "--blind":
+			blind = true
 	var vpn := SubViewport.new()
 	vpn.size = Vector2i(1280, 720)
 	root.add_child(vpn)
@@ -163,8 +174,12 @@ func _bowls(tg: RenderTileGround, d: Vector3) -> float:
 
 ## tile_fore's twin with fore_relief on (tile_read.gdshaderinc).
 func _fore(tg: RenderTileGround, y: float, p: Vector2) -> float:
+	if blind:
+		return 0.0
 	if p.y <= 0.0:
 		return y
+	if tg.ramp != null:   # the near ground's ramp (RenderNearRamp) holds it: the pane's own line isn't sent then, and what follows would read nothing (every height 0, and every row about them green: 2026-12-28)
+		return minf(y, tg.ramp.hold(1.0e9, tg._dir_of(p), tg._pv, tg._hd, tg._sd, tg.field.R) + _up)
 	var fc: Vector3 = tg.mat.get_shader_parameter("fore_cam")
 	var fdv = tg.mat.get_shader_parameter("fore_drop")
 	var drop: float = float(fdv) if fdv != null else RenderLook.FORE_DROP
@@ -230,6 +245,9 @@ func _drawn(tg: RenderTileGround, pts: Array) -> Array:
 		var p: Vector2 = tg.chart(d)
 		h.append(_fore(tg, tg.field.height_at(d) + _bowls(tg, d), p))
 		px.append(rig.zoom * rig.dist / maxf(rig.dist - p.y, 1.0) if p.y > 0.0 else 0.0)
+	_looks += 1
+	if h.count(0.0) == h.size():
+		_blank += 1
 	return [h, px]
 
 
@@ -248,11 +266,14 @@ func _cb_key(tg: RenderTileGround) -> String:
 
 func _run() -> void:
 	await process_frame
+	if ramped:
+		RenderNearRamp.on = true
 	if few:
 		RenderTileGround.most_bowls = 16
 	RenderTileField.steady_fill = true
 	if swing_only:
 		_swing_rows()
+		_ok(_looks > 0 and _blank == 0, "read: a crater's points were read %d times, and %d of those gave nothing but zeros (ground that isn't read can't be seen to move)" % [_looks, _blank])
 		print("CRATER STILL: %d check(s) failed" % fails)
 		quit(1 if fails > 0 else 0)
 		return
@@ -360,6 +381,7 @@ func _run() -> void:
 		_small_stay_row(S, tg, x0)
 	if not picks_only:
 		_swing_rows()
+	_ok(_looks > 0 and _blank == 0, "read: a crater's points were read %d times, and %d of those gave nothing but zeros (ground that isn't read can't be seen to move)" % [_looks, _blank])
 	print("CRATER STILL: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
 
@@ -433,6 +455,44 @@ func _record(S: SimState, tg: RenderTileGround, e: Array, seen: Array) -> String
 	return "record %d of %d: radius %.0f, depth %.0f, dug at %.1f s; it lies %.0f across and %.0f in front, its apron's edge %.0f units outside the picture; the choice is %.0f units old, %d frames, with %d in the picture then and %d about to come in for %d places, made with the view coming from %.0f (-1 left, 1 right, 0 at rest); the smallest drawn is %.0f px half wide" % [
 		at, int(S.storeN), float(e[3]), float(e[4]), float(S.store[at * WorldStore.STRIDE + 8]) if at >= 0 else NAN, p.x, p.y,
 		(absf(p.x) - float(e[3]) * (1.0 + WorldCrater.RIM_OUT)) * s - rig.half_width(1280.0), tg._pv.distance_to(tg._cb_pv) * tg._reff, RenderLook.TILE_BOWL_FRAMES - tg._cb_due, tg._cb_was.x, tg._cb_was.y, tg._cb_was.z, tg._cb_back, small]
+
+
+## Who holds the places, for the log: those in the picture; those outside it, by the side the view goes to and the size they'd have (what the choice ranks them by); and which in the picture have none.
+func _places(S: SimState, tg: RenderTileGround, seen: Array) -> String:
+	var rig = main.pane.cam_rig
+	var half: float = rig.half_width(1280.0)
+	var inside: Dictionary = {}
+	var has: PackedStringArray = []
+	var lost: PackedStringArray = []
+	for m in seen:
+		var e: Array = m[3]
+		inside[Vector3(e[0], e[1], e[2])] = true
+		if m[1]:
+			has.append("%.0f" % m[0])
+		else:
+			lost.append("%.0f" % m[0])
+	var n: int = int(tg.mat.get_shader_parameter("cb_n"))
+	var ahead: PackedStringArray = []
+	var behind: PackedStringArray = []
+	var rest: PackedStringArray = []
+	for k in range(n):
+		var a: Vector4 = tg._cb_a[k]
+		var v := Vector3(a.x, a.y, a.z)
+		if inside.has(v):
+			continue
+		var p: Vector2 = tg.chart(v)
+		var away: float = rig.dist - p.y
+		var s: float = rig.dist / maxf(away, 0.1 * rig.dist)
+		var r: float = a.w * (1.0 + WorldCrater.RIM_OUT)
+		var say: String = "%.0f px, %.0f units out" % [a.w * s * rig.zoom, (absf(p.x) - r) * s - half]
+		if away < -r:
+			rest.append(say + " (behind the lens)")
+		elif p.x * tg._cb_back <= 0.0:
+			ahead.append(say)
+		else:
+			behind.append(say)
+	return "%d places held: %d by craters in the picture (half widths in px: %s); outside it %d on the side the view goes to (%s), %d on the side it comes from (%s), %d others (%s). In the picture without a place: %d (%s)" % [n,
+			has.size(), " ".join(has), ahead.size(), "; ".join(ahead), behind.size(), "; ".join(behind), rest.size(), "; ".join(rest), lost.size(), " ".join(lost)]
 
 
 ## 11. The view sets off, and turns round, with no place left over: the crater it goes to is drawn from the frame it comes in.
@@ -552,6 +612,7 @@ func _full_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
 	var took: Array = []     # a choice's time, us, for reading only
 	var idle: Array = []
 	var who: Array = []      # the first few left out wrongly
+	var told: int = 0        # frames whose 48 places were written out
 	for _k in range(RenderLook.TILE_BOWL_FRAMES + 1):
 		tg.apply(main.host, x, Vector2(1280, 720))
 	for s in range(161):
@@ -574,6 +635,9 @@ func _full_row(S: SimState, tg: RenderTileGround, x0: float) -> void:
 						who.append("step %d: number %d by size of %d in the picture, %.0f px half wide at x %.0f px, %d frames with room; %s" % [s, k + 1, seen.size(), seen[k][0], seen[k][2], room, _record(S, tg, seen[k][3], seen)])
 		worst = maxi(worst, late)
 		left = maxi(left, out)
+		if late > 0 and told < 2:
+			told += 1
+			who.append("step %d: %s" % [s, _places(S, tg, seen)])
 	_ok(tg._cb.size() > RenderLook.TILE_BOWLS and most >= 10 and worst == 0, "full: with %d craters about, more than the %d that can be drawn, and up to %d of them in the picture, at most %d of those wrongly left out while the camera panned 3,200 units (the biggest %.0f px half wide), and %d with those there was no room for" % [tg._cb.size(), RenderLook.TILE_BOWLS, most, worst, big, left])
 	for w in who:
 		print("left out, " + w)
@@ -736,7 +800,19 @@ func _swing_run(seed: int) -> Dictionary:
 			prev = now
 		if tg._turn:
 			var who: Array = _body_points(tg, S)
-			if not who.is_empty():
+			if not who.is_empty() and tg.ramp != null:   # the ramp has no line to set beside its own: it may cover nobody at all
+				for w in who:
+					for hill in [false, true]:
+						if _over(tg, [w], hill) > 0:
+							feet[2] += 1
+							feet[3] += 1
+							if feet[6] < 0:
+								feet[6] = t
+				_up = 60.0
+				feet[5] += _over(tg, who, true)
+				_up = 0.0
+				feet[0] += who.size()
+			elif not who.is_empty():
 				var eased: PackedFloat32Array = tg._prof_rows.duplicate()
 				var once: PackedFloat32Array = _at_once(tg, S)
 				for q in range(eased.size()):
@@ -856,4 +932,7 @@ func _swing_rows() -> void:
 	_ok(swing_ok and sw[0] <= JUMP_MAX, "swing: over %d frames of rest swings and tips in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f)" % [sw[3], run.size(), line, sw[0], sw[1], sw[2], JUMP_MAX])
 	_ok(edges_ok and ed[0] <= JUMP_MAX, "edges: over %d frames round the swings' starts and stops in %d matches (swing-line %s) the worst jump of the still crater's front was %.2f px (seed %d, tick %d; at most %.1f)" % [ed[3], run.size(), line, ed[0], ed[1], ed[2], JUMP_MAX])
 	if not negative_swing:   # (no turning line there, so nothing eases)
+		if main.pane._tiles.ramp != null:
+			_ok(ft[0] >= 40 and ft[3] == 0 and ft[4] >= 40, "feet: %d points of bodies in a turning picture, each as the ground lies and with a hill in front: the ramp covers %d%s (60 up and with the hill: %d)" % [ft[0], ft[3], ft_at, ft[4]])
+			return
 		_ok(ft[0] >= 40 and ft[3] == 0 and ft[4] > 2 * ft[2] and ft[4] >= 40 and ft[5] < 0.05, "feet: %d points of bodies in a turning picture, each as the ground lies and with a hill in front: the near ground covers %d with the eased line, %d with the line at once, by the easing alone %d%s (the line 60 up and the hill: %d; the meter left the line within %.4f)" % [ft[0], ft[2], ft[1], ft[3], ft_at, ft[4], ft[5]])

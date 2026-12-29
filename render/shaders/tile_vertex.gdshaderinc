@@ -173,7 +173,7 @@ void vertex() {
 	vec2 p = tile_chart(dir, hd, sd, pv);
 	v_pv = vec2(strip_x + p.x, p.y);
 	v_back = clamp((z_front - p.y) / (z_front - z_band_back), 0.0, 1.0);
-	float y = tile_fore(h, p);   // the real bed under the sea and a lake: the water sheet lies over it (water_tile.gdshader)
+	float y = tile_held(h, p, dir);   // the real bed under the sea and a lake: the water sheet lies over it (water_tile.gdshader)
 	if (fore_relief > 0.5) {
 		v_grad *= 1.0 - clamp((h - y) / fore_flat_span, 0.0, 1.0);   // held under the sight line: lit flatter the more it is held, so no lit corner beside a flat one
 	} else if (y < h - 0.5) {

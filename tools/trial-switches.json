@@ -281,6 +281,26 @@
       "to": true
     },
     {
+      "id": "near_ramp",
+      "what": "The ground between you and the camera keeps its shape while the camera moves. Before, any land high enough to stand in the way was pressed down and shifted under you with every zoom and every step.",
+      "owner": "Rendering (docs/rendering/near-ramp.md)",
+      "file": "data/render/sight-line.json",
+      "path": ["ramp", "on"],
+      "from": false,
+      "to": true,
+      "needs": ["lens_floor", "line_water", "swing_line"]
+    },
+    {
+      "id": "lens_floor",
+      "what": "The camera never sinks low over the ground the fight is on, so land in front can't hide you. In a fresh crater it stays as high as it was before the hit. The picture moves up for it, gently, and never tips.",
+      "owner": "Camera (docs/camera/pending/lens-floor); together with near_ramp only",
+      "file": "data/camera/swing.json",
+      "path": ["pieces", "lensFloor"],
+      "from": false,
+      "to": true,
+      "needs": ["near_ramp"]
+    },
+    {
       "id": "ground_depth",
       "what": "The ground stops looking flat and grey: each kind of land has a pattern of a fixed real size (patches, stones, joints) that shrinks and squashes with distance, and slopes take a lit or a shaded tone, so you can tell the ground's angle and how far away it is.",
       "owner": "Rendering (docs/rendering/runs/798254b7/ground-depth; Art's targets docs/art/ground-depth.md)",

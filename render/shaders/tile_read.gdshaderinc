@@ -426,3 +426,77 @@ vec4 rim_pixel(vec3 at, vec2 what, int tile, float way, out vec3 bits) {
 	return vec4((col + 0.5) / rim_sheet.x * 2.0 - 1.0, over * (1.0 - (row + 0.5) / rim_sheet.y * 2.0), 0.5, 1.0);
 }
 #endif
+
+// The near ground held by place (RenderNearRamp; its twin is RenderNearRamp.hold): in front of the fight's line nothing stands over a ramp from the line's own ground, at one fixed slope. Nothing about the lens is in it.
+uniform int ramp_n = 0;                  // 0: the sight line (tile_fore), as before; else 1 and the lines a turn left that are still held
+uniform float ramp_r = 1.0;              // the planet's radius, units
+uniform vec4 ramp_k = vec4(0.10, 3000.0, 1.0, 0.43);    // slope, reach, beyond, side
+uniform vec4 ramp_dig = vec4(0.10, 0.5, 1.0, 67.5);     // dig, digBack, letGo; how high over the line the slope climbs at most
+uniform vec2 ramp_lift = vec2(8.0, 200.0);                // how far a hit's lift of the line reaches out in front of it: this many times its height, so many units at most
+uniform float ramp_u = 0.0;              // the camera's place along the line, folded to the texture's length
+// plane_tex holds the ramp's lines while it's on: 512 points 32 units apart; for the line now and each held one 8 rows of its ground, then 8 of the same ground as it's dug
+uniform vec3 ramp_p1 = vec3(0.0, 1.0, 0.0);
+uniform vec3 ramp_h1 = vec3(1.0, 0.0, 0.0);
+uniform vec3 ramp_s1 = vec3(0.0, 0.0, 1.0);
+uniform float ramp_u1 = 0.0;
+uniform vec3 ramp_p2 = vec3(0.0, 1.0, 0.0);
+uniform vec3 ramp_h2 = vec3(1.0, 0.0, 0.0);
+uniform vec3 ramp_s2 = vec3(0.0, 0.0, 1.0);
+uniform float ramp_u2 = 0.0;
+const float RAMP_STEP = 32.0;
+const vec2 RAMP_FADE = vec2(4800.0, 5300.0);
+
+float ramp_row(int r, float x) {
+	float q = x / RAMP_STEP;
+	float a = floor(q);
+	int k = int(a);
+	return mix(texelFetch(plane_tex, ivec2(k & 511, r), 0).r, texelFetch(plane_tex, ivec2((k + 1) & 511, r), 0).r, q - a);
+}
+
+float ramp_limit(int o, float x, float du, float z) {
+	if (abs(du) >= RAMP_FADE.y) {
+		return 1.0e6;
+	}
+	float lv = clamp(log2(max(ramp_k.w * z / RAMP_STEP, 0.5)) + 1.0, 0.0, 7.0);
+	int r0 = int(lv);
+	int r1 = min(r0 + 1, 7);
+	float f = lv - float(r0);
+	float e = mix(ramp_row(o + r0, x), ramp_row(o + r1, x), f);
+	float dg = e - mix(ramp_row(o + 8 + r0, x), ramp_row(o + 8 + r1, x), f);   // under 0: a hit lifted the line
+	float far = dg / ramp_dig.x;
+	float open = dg > 0.0 ? max(dg + (ramp_k.x - ramp_dig.x) * min(z, far) - ramp_dig.y * max(z - far, 0.0), 0.0) : 0.0;
+	return e + min(ramp_k.x * min(z, ramp_k.y), ramp_dig.w) + ramp_k.z * (max(z - ramp_k.y, 0.0) + max(abs(du) - RAMP_FADE.x, 0.0)) - open + (dg < 0.0 ? max(-dg + z * dg / max(-dg, min(-dg * ramp_lift.x, ramp_lift.y)), 0.0) : 0.0);   // (RenderNearRamp._raised)
+}
+
+// A line a turn left: what it held stays held, but for the land within letGo's slope of the line now.
+float ramp_held(int o, float lim, float own, float z, vec3 d, vec3 p, vec3 h, vec3 s, float u) {
+	float za = asin(clamp(dot(d, s), -1.0, 1.0)) * ramp_r;
+	if (za <= 0.0) {
+		return lim;
+	}
+	float du = atan(dot(d, h), dot(d, p)) * ramp_r;
+	return min(lim, max(ramp_limit(o, u + du, du, za), own - ramp_dig.z * z));
+}
+
+float tile_ramp(float y, vec3 d) {
+	float z = asin(clamp(dot(d, sd), -1.0, 1.0)) * ramp_r;
+	if (z <= 0.0) {
+		return y;
+	}
+	float du = atan(dot(d, hd), dot(d, pv)) * ramp_r;
+	float x = ramp_u + du;
+	float lim = ramp_limit(0, x, du, z);
+	if (ramp_n > 1) {
+		float own = ramp_row(8, x);
+		lim = ramp_held(16, lim, own, z, d, ramp_p1, ramp_h1, ramp_s1, ramp_u1);
+		if (ramp_n > 2) {
+			lim = ramp_held(32, lim, own, z, d, ramp_p2, ramp_h2, ramp_s2, ramp_u2);
+		}
+	}
+	return min(y, lim);
+}
+
+// Near ground at height y, held down: by place (the ramp), or under this frame's sight line. p its place in the chart, d its direction.
+float tile_held(float y, vec2 p, vec3 d) {
+	return ramp_n > 0 ? tile_ramp(y, d) : tile_fore(y, p);
+}
