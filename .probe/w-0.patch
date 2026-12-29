@@ -1,0 +1,215 @@
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index eed055fc1..53426febb 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -41,6 +41,9 @@ const CRACK_WIDTH: float = 24.0      # a crack's half width in units: full inten
+ static var _ix: Dictionary = {}      # state instance id -> {n, hash, R, grid, sup, cull}: the derived index (sup: the records another supersedes, a pure function of the store; R: the planet's radius the boxes were listed at; cull: by box, the records' places and reaches packed, _cull; with rewindCut also runs: the store's hash at each count, journal: the box keys in the order records joined them, ends: the journal's length after each record)
+ static var rewindCut: bool = true    # THE SWITCH: a store put back to fewer records (a network rollback) has those taken off the index's lists (_rewind) instead of every record listed again
+ static var listed: int = 0           # records listed into an index since the program began: a count for checks, never state
++static var undoCap: int = 16384  # writes the water's log keeps (only wet records write it); a rollback further back than it reaches is built from nothing
++static var rewound: int = 0    # counts, for checks and probes: indexes taken back after a rollback,
++static var rebuilt: int = 0    # and ones built from nothing over an index that was there
+ static var rewindNoCut: bool = false # tests only: a rewind leaves the dropped records on the lists (store_rewind_check --negative-control)
+ static var rewindBlindWater: bool = false # tests only: a rewind cuts an entry that carries water written on older records (store_rewind_check --negative-control)
+ 
+@@ -131,12 +134,17 @@ static func _index(S) -> Dictionary:
+ 	var ent = _ix.get(id)   # (no default: a read with the index current allocates nothing)
+ 	if ent == null or int(ent.n) != int(S.storeN) or int(ent.hash) != int(S.storeHash) or float(ent.R) != _R():
+ 		if rewindCut and ent != null and _rewind(S, ent):
++			rewound += 1
+ 			return ent
++		if ent != null:
++			rebuilt += 1   # a current index was there and could not be taken back: built from nothing
+ 		ent = {"n": int(S.storeN), "hash": int(S.storeHash), "R": _R(), "grid": {}, "sup": {}, "cull": {}, "eff": {}, "rise": {}, "moved": {}, "moves": [], "noted": {}, "until": 0.0}
+ 		if rewindCut:
+ 			ent["runs"] = [0]
+ 			ent["journal"] = []
+ 			ent["ends"] = []
++			ent["undo"] = []
++			ent["floor"] = 0   # the fewest records the log can still take the tables back to
+ 		var h: int = 0
+ 		for k in range(int(S.storeN)):   # in order, as they were added: what the water did after each is what it did then
+ 			_take(ent, S, k)
+@@ -159,12 +167,10 @@ static func _rewind(S, ent: Dictionary) -> bool:
+ 	var m: int = int(S.storeN)
+ 	if not ent.has("runs") or m >= int(ent.n) or int(ent.runs[m]) != int(S.storeHash) or float(ent.R) != _R():
+ 		return false
++	if not ent.has("undo") or m < int(ent.floor):
++		return false
+ 	if not rewindBlindWater:
+-		if not ent.get("eff", {}).is_empty():
+-			return false
+-		for k in ent.get("moved", {}):   # a dropped record held water: moved, rise and until would keep it
+-			if k >= m:
+-				return false
++		_unwater(ent, m)
+ 	var grid: Dictionary = ent.grid
+ 	var journal: Array = ent.journal
+ 	var ends: Array = ent.ends
+@@ -1268,6 +1274,7 @@ static func _shape(S, k: int) -> Array:
+ ## (24 December): water that n's touches and that stands higher drains to n's, and n itself settles at the lowest water it breaks into, so a cut from the sea leaves no piece standing at the old level. Only water
+ ## the planet itself holds up (a lake's bed, a river's channel) keeps its own. A pure function of the records in their order, so it is the same after a rollback.
+ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
++	_keep(ent, n, "moved", n)
+ 	ent.moved[n] = true
+ 	var t0: float = _born(S, n)
+ 	var until: float = t0 + _riseBound(S, n)
+@@ -1281,6 +1288,7 @@ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
+ 			if h > DRY * 0.5 and h < low - 1.0:
+ 				low = h
+ 		if low < at:
++			_keep(ent, n, "eff", n)
+ 			ent.eff[n] = [low, t0, at]
+ 			ent.rise.erase(n)
+ 			at = low
+@@ -1299,6 +1307,7 @@ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
+ 					drains = held <= WorldFill.tableWater(S, s[0], s[1]) + 1.0   # (as it was: only a pool of its own ground water)
+ 				if drains:
+ 					_note(ent, changed, k, held, n)
++					_keep(ent, n, "eff", k)
+ 					ent.eff[k] = [float(cur[1]), t0, held]
+ 					ent.rise.erase(k)
+ 					until = maxf(until, t0 + _riseBound(S, k))
+@@ -1314,17 +1323,52 @@ static func _spread(S, ent: Dictionary, n: int, changed = null) -> void:
+ 			if had != null and lv <= float(had[0]) + 1.0:
+ 				continue
+ 			_note(ent, changed, k, DRY if had == null else float(had[0]), n)
++			_keep(ent, n, "eff", k)
+ 			ent.eff[k] = [lv, t0, DRY if had == null else float(had[0])]
+ 			ent.rise.erase(k)
+ 			until = maxf(until, t0 + _riseBound(S, k))
+ 			stack.append([k, lv, bool(cur[2]) and lv >= float(cur[1]) - 1.0])
++	if until > float(ent.until):
++		_keep(ent, n, "until", 0)
+ 	ent.until = maxf(float(ent.until), until)
+ 
+ 
+ ## An older record whose water this spread changes: kept for the moving list, and (once a spread, the surface it had before it) for the cue.
++## Before record `by` writes one of the water's tables: what stood there, so a rewind past `by` can put it back.
++static func _keep(ent: Dictionary, by: int, what: String, k: int) -> void:
++	if not ent.has("undo") or (what == "moved" and ent.moved.has(k)):   # (a mark that stands already changes nothing)
++		return
++	var was = ent.until if what == "until" else ent[what].get(k)
++	ent.undo.append([by, what, k, was])
++	if ent.undo.size() > undoCap:   # the older half goes
++		var half: int = ent.undo.size() / 2
++		ent.floor = int(ent.undo[half - 1][0]) + 1
++		ent.undo = ent.undo.slice(half)
++
++
++## Takes back what records m and on did to the water's tables, newest first.
++static func _unwater(ent: Dictionary, m: int) -> void:
++	var kept: int = ent.moves.size()   # (written in record order: no log needed)
++	while kept > 0 and int(ent.moves[kept - 1][0]) >= m:
++		kept -= 1
++	if kept < ent.moves.size():
++		ent.moves = ent.moves.slice(0, kept)   # another Array: a reader of waterMoves may go by the Array itself
++	var log: Array = ent.undo
++	while not log.is_empty() and int(log.back()[0]) >= m:
++		var e: Array = log.pop_back()
++		if e[1] == "until":
++			ent.until = e[3]
++		elif e[3] == null:
++			ent[e[1]].erase(e[2])
++		else:
++			ent[e[1]][e[2]] = e[3]
++
++
+ static func _note(ent: Dictionary, changed, k: int, was: float, by: int) -> void:
++	_keep(ent, by, "moved", k)
+ 	ent.moved[k] = true
+ 	if ent.noted.get(k, -1) != by:   # (waterMoves: once for each newer record and older one, one look however many a record changes)
++		_keep(ent, by, "noted", k)
+ 		ent.noted[k] = by
+ 		ent.moves.append([by, k])
+ 	if changed != null and not changed.any(func(c): return c[0] == k):
+diff --git a/sim/world/tools/store_rewind_check.gd b/sim/world/tools/store_rewind_check.gd
+index d57a360e1..3c08c4a02 100644
+--- a/sim/world/tools/store_rewind_check.gd
++++ b/sim/world/tools/store_rewind_check.gd
+@@ -298,38 +298,55 @@ func _rows() -> void:
+ 	_sum(total, _fresh(S, at))
+ 	ok(total == [0, 0, 0] and a == 0 and b == m3, "swapped blocks, saved and restored (%d listed), then back to before the swap (%d listed of %d): as a fresh index (%d, %d, %d)" % [a, b, m3, total[0], total[1], total[2]])
+ 	# water written on older records, then a restore: built again where the entry carries a later level (eff) or a dropped record held water (moved), cut where only kept records did
+-	var listedW: Array = []
+-	var wantW: Array = []
+-	var levels: int = 0
+-	var rises: int = 0
+-	for how in ["older", "dropped", "kept"]:
+-		var save4: NetSnapshot = NetSnapshot.take(S, pool)
+-		var m4: int = S.storeN
+-		_marks(S, q, 5)
+-		var ent: Dictionary = WorldStore._index(S)
+-		ent["eff"] = {m4 - 1: [1234.5, 0.0, WorldStore.DRY]} if how == "older" else {}
+-		ent["moved"] = {(m4 if how == "dropped" else m4 - 1): true}
+-		ent["rise"] = {m4 - 1: [0.0, 0.0, 0.0, 1.0]}
+-		NetSnapshot.restore(S, save4, pool)
+-		listedW.append(_listed(S))
+-		wantW.append(0 if how == "kept" else m4)
+-		levels += _levels(S)
+-		rises += WorldStore._index(S).get("rise", {}).size()
+-		WorldStore._ix.erase(S.get_instance_id())
+-		WorldStore._index(S)
+-	ok(levels == 0 and rises == 0 and listedW == wantW, "water on an older record, on a dropped one, on a kept one: levels as a fresh index's (%d differ), %d rise entries left over, records listed %s, wanted %s" % [levels, rises, str(listedW), str(wantW)])
+-
+-	# real joined water among the dropped records: _rewind refuses (no cheap exact cut), the index is built anew and reads as a fresh one
++	# real water among the dropped records: the water's tables are taken back with them. Same as a fresh index, bit for bit
+ 	soak = true
+-	var saveW: NetSnapshot = NetSnapshot.take(S, pool)
+-	var mW: int = S.storeN
+-	_marks(S, q, 40)
++	var fell0: int = WorldStore.rebuilt
++	var held: int = 0
++	var listedW: int = 0
++	var off: int = 0
++	var tables: int = 0
++	for drop in [1, 8, 48]:
++		var saveW: NetSnapshot = NetSnapshot.take(S, pool)
++		var mW: int = S.storeN
++		var wet: int = 0
++		while wet < drop:
++			_mark(S, q, 1400.0)
++			if S.store[(S.storeN - 1) * WorldStore.STRIDE + WorldStore.O_WATER] > WorldStore.DRY * 0.5:
++				wet += 1
++		_reads(S, at)
++		held = WorldStore._index(S).get("eff", {}).size()
++		var ew: Dictionary = WorldStore._index(S)
++		print("  note: %d wet dropped: %d writes in the log, it reaches back to record %d, the rollback goes to %d" % [drop, ew.undo.size(), ew.floor, mW])
++		NetSnapshot.restore(S, saveW, pool)
++		listedW += _listed(S)
++		off += _levels(S)
++		var id: int = S.get_instance_id()
++		var kept: Dictionary = WorldStore._index(S)
++		WorldStore._ix.erase(id)
++		var built: Dictionary = WorldStore._index(S)
++		for key in ["eff", "moved", "noted", "moves", "until"]:
++			if kept[key] != built[key]:
++				tables += 1
++		WorldStore._ix[id] = kept
++	var fell: int = WorldStore.rebuilt - fell0
++	ok(held > 0 and listedW == 0 and off == 0 and tables == 0 and fell == 0, "water on real dropped records (1, 8 and 48 wet; %d levels held): taken back (%d listed again), levels as a fresh index's (%d differ), %d tables differ, built from nothing %d times" % [held, listedW, off, tables, fell])
++	var cap: int = WorldStore.undoCap
++	WorldStore.undoCap = 64
++	var saveC: NetSnapshot = NetSnapshot.take(S, pool)
++	var mC: int = S.storeN
++	var wetC: int = 0
++	while wetC < 48:
++		_mark(S, q, 1400.0)
++		if S.store[(S.storeN - 1) * WorldStore.STRIDE + WorldStore.O_WATER] > WorldStore.DRY * 0.5:
++			wetC += 1
+ 	_reads(S, at)
+-	var wet: int = WorldStore._index(S).get("eff", {}).size()
+-	NetSnapshot.restore(S, saveW, pool)
+-	var listedReal: int = _listed(S)
+-	var off: int = _levels(S)
+-	ok(wet > 0 and listedReal == mW and off == 0, "water on real dropped records (%d levels held): built anew (%d listed of %d), levels as a fresh index's (%d differ)" % [wet, listedReal, mW, off])
++	var long: int = WorldStore._index(S).undo.size()
++	NetSnapshot.restore(S, saveC, pool)
++	var before: int = WorldStore.rebuilt
++	var listedC: int = _listed(S)
++	ok(long <= 64 and WorldStore.rebuilt == before + 1 and listedC == mC and _levels(S) == 0 and S.storeN == mC, "a log held to 64 writes (%d in it): a rollback further back than it reaches is built from nothing (%d times), same levels" % [long, WorldStore.rebuilt - before])
++	WorldStore.undoCap = cap
++	print("  note: the whole check took an index back %d times and built one over another %d times" % [WorldStore.rewound, WorldStore.rebuilt])
+ 	soak = false
+ 	# another planet size: a record's boxes follow it, so the entry is built again, both a current one and one a restore would have cut
+ 	var nc: int = SimConst.PLANET_NC
