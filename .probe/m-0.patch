@@ -1,0 +1,111 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 85d70b868..f91e6f926 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1780,6 +1780,14 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
++      - name: "... negative control (each run lays the slide's trench a hundredth of a unit further along: row 23 must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/gap-trench.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/ground_gap_check.gd -- --laid-aside --only=23 > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *GROUND GAP: [1-9][0-9]* check\(s\) failed' "$out"
+       - name: "The ground's tiles close at every edge, whatever sizes lie side by side, with tiles missing and a trench across them (ground_rim_check)"
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/ground_rim_check.gd'
+       - name: "... negative control (no tile is told of a wider one beside it: must fail)"
+diff --git a/render/tools/ground_gap_check.gd b/render/tools/ground_gap_check.gd
+index 7de8439d7..c348bdb34 100644
+--- a/render/tools/ground_gap_check.gd
++++ b/render/tools/ground_gap_check.gd
+@@ -23,9 +23,11 @@ extends SceneTree
+ ## 17. what a slide's new trench costs in the frame it's dug, by the machine's own clock: the same frames as today and with closed edges, turn about in one run, the least of REAL_RUNS each. No frame with a new
+ ##     piece of trench may be more than REAL_MORE_US dearer (the EP's bar, 2026-12-28). Only with --only=17, on a machine that does nothing else. (--cut-each: a groove worked out again for every copy of its tile.)
+ ##     It's read against today's own frames run a second time, and prints where a frame's time goes, part by part.
+-##     (Row 18 turns the closed edges on itself, whatever the command says. --count-stays: the check doesn't tell the game's count of marks after it takes a run's marks back; the row's first half must fail.)
+ ## 18. the short way with the edges (RenderTileRims.lean: only those a groove reaches, and what touches a tile worked out when the tile is made) leaves every tile the same, to the bit. (--whole-edges: the other rows by the long way.
+ ##     --one-bit: one point of one tile a hundredth of a unit off in one frame of the last run: its second line must fail.)
++##     (It turns the closed edges on itself, whatever the command says.)
++## 23. the same slide twice with the closed edges OFF, the ground as players get it: the same to the bit in every tile, after every frame. (--laid-aside: each run lays the trench's pieces
++##     a hundredth of a unit further along than the one before: rows 18 and 23 must fail.)
+ ## 19. a crater dug under a fighter who stands there, and under one who's coming down on the place: in no frame are his feet, as drawn, under the ground as drawn. A bowl is whole at once under a body that stands in it, and
+ ##     opens over a quarter of a second under one in the air; this is what says whether that's soon enough. (--bury: a body may be drawn under the ground, as before RenderTileGround.above.)
+ ## 16. row 12 while the planet turns. Only with --only=16. In the rows above the planet doesn't turn by itself (--turning: it may, as in play).
+@@ -666,12 +668,14 @@ func _two_runs(a: Array, b: Array, a_ends: Array, b_ends: Array) -> Array:
+ 
+ 
+ ## 18. The short way with the edges (RenderTileRims.lean) leaves the same ground as the long one, to the bit, in every tile after every frame of a slide that a great crater falls into; and what working out ahead costs and holds.
+-func _lean(hill: Vector3, spare: Array) -> void:
++## edges false: row 23, the long way twice with the closed edges off, and nothing more.
++func _lean(hill: Vector3, spare: Array, edges: bool = true) -> void:
+ 	var near: Vector3 = _close_by()
+ 	var had: bool = WorldTrench.on()
+ 	var lean: bool = RenderTileRims.lean
+ 	WorldTrench.setOn(true)
+-	RenderTileGround.rims = true
++	RenderTileGround.rims = edges
++	var aside: float = 0.01 if "--laid-aside" in OS.get_cmdline_user_args() else 0.0
+ 	var runs: Array = []
+ 	var ends: Array = []   # the ground itself, in each run's first frame and its last
+ 	var bits: int = 0
+@@ -679,7 +683,7 @@ func _lean(hill: Vector3, spare: Array) -> void:
+ 	for q in range(181 if near != Vector3.ZERO else 0):
+ 		var e: Vector3 = _near(near, -900.0 + 20.0 * float(q), 0.4 * float(q))
+ 		laid.append([e.x, e.y, e.z])
+-	for w in range(4):   # one that isn't counted (the tiles of the first run come afresh); the long way, the long way again (the row's own steadiness), the short one
++	for w in range(4 if edges else 3):   # one that isn't counted (the tiles of the first run come afresh); the long way, the long way again (the row's own steadiness), the short one
+ 		RenderTileRims.lean = w == 3
+ 		_back(spare)
+ 		var got: Array = []
+@@ -690,6 +694,10 @@ func _lean(hill: Vector3, spare: Array) -> void:
+ 			if k == 60:
+ 				_crater(near, RAD, DEEP)
+ 			for q in range(2 * k, 2 * k + (2 if near != Vector3.ZERO and k < 90 else 0)):
++				if aside > 0.0:
++					for e in [q, q + 1]:
++						var at: Vector3 = _near(near, -900.0 + 20.0 * float(e) + aside * float(w), 0.4 * float(e))
++						laid[e] = [at.x, at.y, at.z]
+ 				WorldStore.addTrench(S, laid[q], laid[q + 1], 80.0, 150.0, S.T, 0)
+ 			_frame(true)
+ 			if w == 3 and k == 50 and "--one-bit" in OS.get_cmdline_user_args():
+@@ -711,6 +719,16 @@ func _lean(hill: Vector3, spare: Array) -> void:
+ 		runs.append(got)
+ 		ends.append(whole)
+ 	var steady: Array = _two_runs(runs[1], runs[2], ends[1], ends[2])
++	if not edges:
++		var dug: int = 0   # tiles the slide and its craters changed: with none, "the same" would say nothing
++		for key in runs[1][0]:
++			dug += 1 if runs[1][109].has(key) and runs[1][109][key][0] != runs[1][0][key][0] else 0
++		_ok(near != Vector3.ZERO and dug >= 3 and not RenderTileGround.rims and steady[0] == 0, "23. the same slide twice with the closed edges off: %d of %d frames have other ground, by every bit of every tile (%d tiles dug by the end, 3 at least); %s" % [steady[0], runs[1].size(), dug, steady[1]])
++		RenderTileRims.lean = lean
++		RenderTileGround.rims = "--rims" in OS.get_cmdline_user_args()
++		WorldTrench.setOn(had)
++		_back(spare)
++		return
+ 	var off: Array = _two_runs(runs[2], runs[3], ends[2], ends[3])
+ 	_ok(near != Vector3.ZERO and steady[0] == 0, "18. with closed edges on, a slide of 90 frames over the tiles' edges, a great crater and another in the middle of it, twice the same way: %d of %d frames have other ground; %s" % [steady[0], runs[0].size(), steady[1]])
+ 	_ok(off[0] == 0 and bits > 1000, "... and with only the edges a groove reaches gone over: %d of %d frames have other ground, by every bit of every tile (%d looked at); %s" % [off[0], runs[0].size(), bits, off[1]])
+@@ -898,6 +916,8 @@ func _run() -> void:
+ 		_real(hill, spare)
+ 	if _only(18):
+ 		_lean(hill, spare)
++	if _only(23):
++		_lean(hill, spare, false)
+ 	if _only(13) or _only(14):
+ 		var had: bool = WorldTrench.on()
+ 		WorldTrench.setOn(true)   # (so the rows run whatever the data has)
+@@ -1380,8 +1400,7 @@ func _back(spare: Array) -> void:
+ 	S.store = (spare[0] as PackedFloat64Array).duplicate()
+ 	S.storeN = spare[1]
+ 	S.storeHash = spare[2]
+-	if "--count-stays" not in OS.get_cmdline_user_args():
+-		# no tick has run since: the host's count of the marks the last tick began with is still the run's before, and the next run's first piece of trench would pass for an old one and be cut a tick early (RenderTileField.new_from)
+-		main.host._marks0 = int(S.storeN)
+-		main.host._marks1 = int(S.storeN)
++	# no tick has run since: the host's count of the marks the last tick began with is still the run's before, and the next run's first piece of trench would pass for an old one and be cut a tick early (RenderTileField.new_from)
++	main.host._marks0 = int(S.storeN)
++	main.host._marks1 = int(S.storeN)
+ 	_settle()
