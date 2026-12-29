@@ -1,0 +1,55 @@
+diff --git a/render/tools/house_seen_check.gd b/render/tools/house_seen_check.gd
+index 1509748498a7b1add71f7501faf9098bad5ad2cb..d3099d77944246d67a53f00704bdc33379812259 100644
+--- a/render/tools/house_seen_check.gd
++++ b/render/tools/house_seen_check.gd
+@@ -30,6 +30,7 @@ const JUMP: float = 60.0   # a player drawn this much further from where they we
+ const ARMS: float = 0.45 * FighterView.HEIGHT   # a wall between the lens and this far from a player's middle to either side is in their way: the arms they fight with. So is one it passes within OWN_NEAR of, the rule's own margin
+ 
+ var s_tick: int = -1
++var s_runs := {}             # pane and key -> what stood open in nobody's way: [first tick, last tick, looks, the words at the first]
+ var s_from: int = 0          # when this scene began: what stood open in the last one is closing
+ var s_looks: int = 0
+ var s_way: int = 0
+@@ -150,9 +151,32 @@ func _count(what: String) -> void:
+ 				var e: Array = s_open_at.get(what, [0, "tick %d, building %s in pane %d, %s" % [tk, bi, q, "behind both" if behind else "in nobody's way"]])
+ 				e[0] += 1
+ 				s_open_at[what] = e
++				_told(S, pw, q, bi, tk, what)
+ 
+ 
+ ## Both held where they are: the first at x on the line, the second at x2. go: how fast the first is moving along it, as the match has it (the opening looks ahead of a moving body).
++## What stands open in nobody's way, for the print: how long at a stretch, by the hole or as a film, what the house itself has, and whether the rule's own points of a player still ask for it.
++func _told(S: SimState, pw, q: int, key, tk: int, what: String) -> void:
++	var id: String = "%d/%s" % [q, key]
++	if s_runs.has(id) and tk - int(s_runs[id][-1][1]) <= 1:
++		s_runs[id][-1][1] = tk
++		s_runs[id][-1][2] += 1
++		return
++	var bi: int = HouseSeen.house(key)
++	var pl = pw.planet
++	var img: Image = (pl._stub_tex0 if pl._row0[bi] >= 0 else pl._stub_tex)[0]
++	var its: Color = img.get_pixelv(PlanetView.inst_xy((key as Vector2i).y if key is Vector2i else pl._inst[bi][0], 0, 1))
++	var asks: Array = []
++	for i in range(2):
++		var pts: Array = pw._body_points(S, i, pw.fighter_views[i].position + Vector3(0.0, 0.5 * FighterView.HEIGHT, 0.0))
++		asks.append([RenderLook.OWN_NEAR, RenderLook.OWN_KEEP].map(func(m) -> bool: return pl.covers(S, pw._tiles, pw.cam_rig.position, pw.view_cam_x, bi, pts, m)))
++	var row: Array = s_runs.get(id, [])
++	row.append([tk, tk, 1, "%s: %s %s, its texel %s (a: the hole's shares: %d and %d of 255), the house's own opening %s, its stub %.2f, standing %s, tiers in the air %s; a player's points ask at %.0f and %.0f: %s; last in a player's way %d ticks ago, %d since the scene began" % [
++		what, "a tier of building" if key is Vector2i else "building", key, its, int(its.a + 0.5) % 256, int(its.a + 0.5) / 256, pl._own.get(bi, []), pl._stub[bi], S.buildings[bi].alive, pl._air.get(bi, "none"),
++		RenderLook.OWN_NEAR, RenderLook.OWN_KEEP, asks, tk - int(s_last.get(Vector2i(q, bi), -1000)), tk - s_from]])
++	s_runs[id] = row
++
++
+ func _hold(x: float, x2: float, go: float = 0.0) -> void:
+ 	var S: SimState = main.host.S
+ 	for i in range(2):
+@@ -428,6 +452,9 @@ func _run() -> void:
+ 		print("     hidden %d times: %s, first at %s" % [s_hid_at[w][0], w, s_hid_at[w][1]])
+ 	for w in s_open_at:
+ 		print("     open %d times: %s, first at %s" % [s_open_at[w][0], w, s_open_at[w][1]])
++	for id in s_runs:
++		for e in s_runs[id]:
++			print("     open in pane %s, ticks %d to %d, %d looks: %s" % [id, e[0], e[1], e[2], e[3]])
+ 	var ok: bool = _say(n > 0 and s_way > 200 and (s_way2 > 100 or has.has("one")) and s_tiers > 20 and s_stood == 0 and s_hid == 0, "%d looks at a player, %d with a wall in the way (%d in the split's second half, %d a falling tier's): cut away %d, see-through %d, hidden in some part %d (and %d while a house opened for one this check had just put behind it)" % [s_looks, s_way, s_way2, s_tiers, s_how[1], s_how[2], s_hid, s_put])
+ 	ok = _say(s_free > 200 and s_behind + s_beside == 0, "%d looks at a house in nobody's way: %d behind both players open, %d others open" % [s_free, s_behind, s_beside]) and ok
+ 	ok = _say(s_turns == 2 and s_far >= 2, "the line turned %d times of 2, and %d houses it brought to the fight were tried" % [s_turns, s_far]) and ok

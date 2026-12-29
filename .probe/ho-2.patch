@@ -1,0 +1,13 @@
+diff --git a/render/tools/house_seen_check.gd b/render/tools/house_seen_check.gd
+index d3099d77944246d67a53f00704bdc33379812259..ca45c11def0fa71ea1a248de206cd46144fe0bf8 100644
+--- a/render/tools/house_seen_check.gd
++++ b/render/tools/house_seen_check.gd
+@@ -97,7 +97,7 @@ func _count(what: String) -> void:
+ 						if d > int(worst[0]):
+ 							worst = [d, bi]
+ 			var go: Vector3 = (Vector3(S.fighters[i].vx, S.fighters[i].vy, 0.0) * RenderLook.OWN_AHEAD_S).limit_length(RenderLook.OWN_AHEAD_MOST)   # (it opens before he's there)
+-			var round_him: Array = HouseSeen.body(c) + [c + Vector3(ARMS, 0.0, 0.0), c - Vector3(ARMS, 0.0, 0.0), c + Vector3(0.0, -ARMS, 0.0), c + go + go.normalized() * ARMS]
++			var round_him: Array = HouseSeen.body(c) + [c + Vector3(ARMS, 0.0, 0.0), c - Vector3(ARMS, 0.0, 0.0), c + Vector3(0.0, -ARMS, 0.0), c + Vector3(0.0, ARMS, 0.0), c + go + go.normalized() * ARMS]
+ 			for bi in frames:
+ 				if bi is Vector2i and pw.planet.covers(S, pw._tiles, pw.cam_rig.position, pw.view_cam_x, HouseSeen.house(bi), round_him, RenderLook.OWN_NEAR):
+ 					s_last[Vector2i(q, HouseSeen.house(bi))] = tk   # a falling house's tiers open together: he is behind the space they span
