@@ -1,0 +1,372 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 39dfa0c75b65479845930c6eba3e84a9d9e0aaa0..30e7764d31310f94262bb8a5bdb22e9be93a0c20 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1776,6 +1776,17 @@ jobs:
+           sed 's/^/control: /' "$out"
+           if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
+           grep -qE '^ *FAIL 2\.' "$out"
++      - name: "A heap leaves the trenches in a copied tile of ground as they are, and the ground is the same (heap_copies_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/heap_copies_check.gd'
++      - name: "... negative control (every trench cut again, as before: must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/heap-copies.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/heap_copies_check.gd -- --cutagain > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 1\.' "$out"
+       - name: "A new crater over an old trench stands at its last depth from its first frame (floor_adds_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/floor_adds_check.gd'
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 87ab11a78b763829d21b99a4913e1cedf17fe7e8..2cf07ec0404805226ffb95245a5b3d8384bf4a49 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -1,6 +1,6 @@
+ {
+   "schema": "render.still-ground/1",
+-  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep.",
++  "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed. queue and door (docs/rendering/pending/late-ground/README.md): what is missing is made before it is in the picture, and a finished tile waits while a picture has it. Page words: groundqueue, grounddoor, and with no before them. floorAdds (docs/rendering/pending/floor-adds/README.md): a new crater's level floor adds to an old trench or burn under it from its first frame, as in the match. Page words: flooradds, noflooradds. heapsQuick (docs/rendering/pending/heaps-late/README.md): after a heap falls, the ground's points in it are worked out from the bare ground their tile keeps, not by reading the planet again. Page words: heapsquick, noheapsquick. copiesKeep (docs/rendering/pending/copies-keep/README.md): when a new crater comes, a tile that is a copy of a wider one keeps its ground and takes the crater's level floor at its own points, and isn't copied again. Page words: copieskeep, nocopieskeep. groovesKeep (the same page): when only heaps came, a copied tile's trenches and burns stay as they are, and aren't cut into it again, so the heap shows sooner. Page words: grooveskeep, nogrooveskeep.",
+   "rims": false,
+   "kept": false,
+   "burns": false,
+@@ -8,5 +8,6 @@
+   "door": false,
+   "floorAdds": false,
+   "heapsQuick": false,
+-  "copiesKeep": false
++  "copiesKeep": false,
++  "groovesKeep": false
+ }
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 96e9c9b8527061ded164c9aa962522f8c3f4c41d..1f9aa76a69f21c2edce06731a7da58cc287a0bbb 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -333,6 +333,7 @@ func _ready() -> void:
+ 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
+ 	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
++	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
+ 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 292e255141c4c30cf431b79e64245ddbbd9f4402..12b374f5f133f54dc33cd5097162085eefe2a8b1 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -196,6 +196,8 @@ var _draft_of: Dictionary = {}       # ... key -> the level its ground was copie
+ var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level floors dug it at its own points since it was copied (copies_keep), or not there
+ static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
+ static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
++static var grooves_keep: bool = false # a set with only heaps in it: a draft's grooves stay as they are (data/render/still-ground.json groovesKeep)
++var heap_cuts: int = 0               # ... how many grooves were cut again in drafts for such sets
+ var copies_kept: int = 0             # ... how often one did,
+ var copies_again: int = 0            # ... and how often it was copied again all the same: it didn't agree with the wider tile
+ var _unburnt: Dictionary = {}        # ... key -> the beam burns it doesn't show, {record: true}: older ones, on ground no finer tile had been made for, so they weren't on screen before it either
+@@ -2853,6 +2855,19 @@ func _draft(k: int, later: bool = false) -> bool:
+ 		var cut := PackedFloat32Array()
+ 		if not burn.is_empty():
+ 			cut.resize(TEX * TEX)
++		var still: bool = false
++		if _only_heaps():
++			still = grooves_keep and _set_gone.is_empty() and int(_draft_of.get(k, -1)) == L - up
++			heap_cuts += 0 if still else near.size()
++		if still:   # a heap changes no groove: they're taken as the draft has them, and none is cut again (a beam's line and three trenches took up to 17 frames)
++			var had: PackedFloat32Array = _gs[slot]
++			for q in range(TEX * TEX):
++				g[q] = had[q] if had.size() == TEX * TEX else 0.0
++				h[q] += g[q]
++				if g[q] < 0.0:
++					_dug_deeper(c, q, -g[q])
++			near = PackedInt32Array()
++			cut = PackedFloat32Array()
+ 		var keep: Array = []
+ 		if copies_keep and _set_gone.is_empty() and int(_draft_of.get(k, -1)) == L - up and WorldCraters.globeCutOnly():
+ 			var room := PackedFloat32Array()   # at the points it shares with the wider tile, how far the two may be apart (0: no such point). A heap was taken off by its note, in whole steps
+@@ -2866,7 +2881,7 @@ func _draft(k: int, later: bool = false) -> bool:
+ 			var deep: PackedFloat32Array = (_draft_dug.get(k, PackedFloat32Array()) as PackedFloat32Array).duplicate()
+ 			deep.resize(TEX * TEX)
+ 			keep = [0, ground.duplicate(), deep, room]
+-		_half = [k, [ground, L - up, bare, h, c, g, PackedFloat32Array()], top, near.duplicate(), 0, cut, keep]
++		_half = [k, [ground, L - up, bare, h, c, g, PackedFloat32Array()], top, near.duplicate(), 0, cut, keep, still]
+ 		return true
+ 	if _job_key == k:   # it was being made whole
+ 		_job_key = -1
+@@ -2909,6 +2924,14 @@ func _draft_cut(k: int, y: PackedFloat32Array, top: PackedFloat32Array, burn: Pa
+ 			y[q] = h[q] + g[q] + (top[q] if not top.is_empty() else 0.0)
+ 
+ 
++## Is there nothing but heaps in the set in hand?
++func _only_heaps() -> bool:
++	for r in _set_recs:
++		if int(_S.store[int(r) * WorldStore.STRIDE]) != WorldStore.KIND_HEAP:
++			return false
++	return not _set_recs.is_empty()
++
++
+ ## The set's draft in hand, cut as _draft_cut does, a groove at a time while the frame's time lasts: sixteen of a beam's line took 2 ms at once.
+ func _draft_on(t0: int, budget_us: int) -> void:
+ 	if not (_half[6] as Array).is_empty() and not _draft_keep(t0, budget_us):
+@@ -2994,6 +3017,8 @@ func _draft_keep(t0: int, budget_us: int) -> bool:
+ 	for p in range(TEX * TEX):
+ 		if not top.is_empty():
+ 			e[3][p] += top[p]
++		if _half[7]:   # (its grooves as they were)
++			e[3][p] += e[5][p]
+ 		_dug_deeper(c, p, deep[p])
+ 	e[4] = c
+ 	e[6] = deep
+diff --git a/render/tools/heap_copies_check.gd b/render/tools/heap_copies_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..1c6e0e28c1ecbcb3855b018cb1a45981db4e9036
+--- /dev/null
++++ b/render/tools/heap_copies_check.gd
+@@ -0,0 +1,165 @@
++extends SceneTree
++## A heap over a tile of ground that's a copy of a wider one leaves the trenches in it as they are (RenderTileField.grooves_keep; docs/rendering/pending/copies-keep/README.md). Every one was cut into it again, some a
++## frame, and the heap waited for that: 61 of the 82 frames that late heaps took on planet 4.
++##   0. the stage: copies in the picture with trenches and a burn in them;
++##   1. a heap falls on them: no groove is cut again;
++##   2. the ground, how deep it says it was dug and its grooves are what cutting them all again gives.
++##
++##   godot --headless --path . --script res://render/tools/heap_copies_check.gd [-- --cutagain]   (as before: row 1 must fail)
++
++const WIDE: float = 240.0   # units: how far round the place copies are looked for, as in copies_keep_check
++const SAME: float = 0.05    # ... what two ways of adding up the same numbers may be apart
++
++var main: Node
++var tg: RenderTileGround
++var fd: RenderTileField
++var S: SimState
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	fails += 0 if cond else 1
++
++
++func _frame() -> void:
++	main.host._marks0 = int(S.storeN)
++	main.host.acc += SimConst.DT
++	tg.apply(main.host, main.pane.view_cam_x, Vector2(1280, 720))
++
++
++func _settle() -> void:
++	var slice: int = RenderTileField.steady_slice
++	RenderTileField.steady_slice = 200000
++	var quiet: int = 0
++	for k in range(30000):
++		_frame()
++		quiet = quiet + 1 if fd.at_rest() and fd._off_late.is_empty() and not fd._off_open and int(S.storeN) == fd._marks_n and int(S.storeHash) == fd._marks_hash else 0
++		if quiet >= 12:
++			break
++	RenderTileField.steady_slice = slice
++	if quiet < 12:
++		_ok(false, "the ground's work runs out")
++
++
++func _near(d: Vector3, dx: float, dz: float) -> Vector3:
++	var t1: Vector3 = (tg._hd - d * tg._hd.dot(d)).normalized()
++	return (d + (t1 * dx + d.cross(t1) * dz) / fd.R).normalized()
++
++
++func _own(d: Vector3) -> float:
++	return WorldStore._fieldH(S, d.x, d.y, d.z)
++
++
++func _copies(d: Vector3) -> Array:
++	var out: Array = []
++	for k in fd._drafts:
++		var L: int = (int(k) >> 3) & 7
++		var n: int = RenderTileField.level_n(L)
++		var c: Vector3 = RenderTileGround._center(int(k) & 7, n, (int(k) >> 6) & 511, int(k) >> 15)
++		if (c - d).length() * fd.R < WIDE + 0.5 * RenderTileField.edge() / float(n) and fd._looked_at(int(k)):
++			out.append(int(k))
++	return out
++
++
++func _arr(d: Vector3) -> Array:
++	return [d.x, d.y, d.z]
++
++
++## The heap falls. [grooves cut again for it, frames till the tiles have it, key -> [its heights, its bytes, its grooves]]
++func _heap(d: Vector3, keys: Array) -> Array:
++	var cuts: int = fd.heap_cuts
++	WorldStore.addHeap(S, _arr(d), 200.0, 60.0, S.T, 0)
++	var at: int = int(S.storeN) - 1
++	var frames: int = 0
++	while frames < 400:
++		_frame()
++		frames += 1
++		if frames > 1 and not fd._hide_all.has(at) and not fd._pending.has(at):
++			break
++	_settle()
++	var out: Dictionary = {}
++	for k in keys:
++		if fd._drafts.has(k):
++			var lay: int = fd._layer[k]
++			out[k] = [(fd._hs[lay] as PackedFloat32Array).duplicate(), (fd._cs[lay] as PackedByteArray).duplicate(), (fd._gs[lay] as PackedFloat32Array).duplicate()]
++	return [fd.heap_cuts - cuts, frames, out]
++
++
++func _run() -> void:
++	await process_frame
++	var again: bool = "--cutagain" in OS.get_cmdline_user_args()
++	RenderTileField.steady_fill = true
++	WorldTrench.setOn(true)
++	WorldCraters.setCutOnly(true)
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": true, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "medium"})
++	while main.host.loading():
++		main.frame(1.0 / 60.0)
++	S = main.host.S
++	for t in range(40):
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++	tg = main.pane._tiles
++	fd = tg.field
++	_settle()
++	var best: Vector3 = Vector3.ZERO
++	for q in range(400):
++		var d: Vector3 = _near(tg._pv, 90.0 * float(q % 20) - 900.0, 90.0 * float(q / 20) - 900.0)
++		var k: int = RenderTileField.key_at(d, RenderTileField.LEVELS - 1)
++		if fd._layer.has(k) and fd._looked_at(k) and range(8).all(func(a: int) -> bool: return _own(_near(d, 400.0 * cos(float(a) * PI / 4.0), 400.0 * sin(float(a) * PI / 4.0))) > 100.0):
++			best = d
++			break
++	_ok(best != Vector3.ZERO, "0. the stage: dry ground in the picture, on the finest tiles")
++	if best != Vector3.ZERO:
++		for k in fd._layer.keys():
++			if (int(k) >> 3) & 7 == RenderTileField.LEVELS - 1 and int(fd._layer[k]) < RenderTileField.POOL and fd._looked_at(int(k)) and (RenderTileGround._center(int(k) & 7, RenderTileField.level_n(RenderTileField.LEVELS - 1), (int(k) >> 6) & 511, int(k) >> 15) - best).length() * fd.R < 1500.0:
++				fd._draft(int(k))
++		_settle()
++		for t in range(6):   # trenches side by side, a burn across them
++			WorldStore.addTrench(S, _arr(_near(best, -300.0, 70.0 * float(t) - 175.0)), _arr(_near(best, 300.0, 70.0 * float(t) - 150.0)), 24.0, 40.0, S.T, 0)
++		WorldStore.addScar(S, _arr(_near(best, -80.0, -300.0)), _arr(_near(best, 60.0, 300.0)), 14.0, 40.0, S.T, 0, 0.0)
++		_settle()
++		var keys: Array = _copies(best)
++		var cut: int = 0
++		for k in keys:
++			var g: PackedFloat32Array = fd._gs[fd._layer[k]]
++			for q in range(g.size()):
++				cut += 1 if g[q] < -1.0 else 0
++		_ok(keys.size() > 0 and cut > 50, "0. the stage: %d copies in the picture, %d of their points in a trench or the burn (over 50)" % [keys.size(), cut])
++		var n0: int = S.storeN
++		var h0: int = S.storeHash
++		var store0: PackedFloat64Array = S.store.duplicate()
++		var got: Array = []
++		for on in [not again, false]:
++			RenderTileField.grooves_keep = on
++			got.append(_heap(best, keys))
++			S.store = store0.duplicate()
++			S.storeN = n0
++			S.storeHash = h0
++			_settle()
++		_ok(int(got[0][0]) == 0 and int(got[1][0]) > 0, "1. a heap falls: %d grooves cut again in the copies (0), %d the old way (more than 0). Told, not judged: the tiles have it after %d frames, %d the old way" % [got[0][0], got[1][0], got[0][1], got[1][1]])
++		var off: Array = [0.0, 0.0, 0.0]
++		var both: int = 0
++		for k in keys:
++			if not (got[0][2] as Dictionary).has(k) or not (got[1][2] as Dictionary).has(k):
++				continue
++			both += 1
++			var a: Array = got[0][2][k]
++			var b: Array = got[1][2][k]
++			for q in range(RenderTileField.TEX * RenderTileField.TEX):
++				off[0] = maxf(off[0], absf(a[0][q] - b[0][q]))
++				off[1] = maxf(off[1], absf(RenderTileField.dug_of(a[1], q) - RenderTileField.dug_of(b[1], q)))
++				off[2] = maxf(off[2], absf((a[2][q] if a[2].size() > q else 0.0) - (b[2][q] if b[2].size() > q else 0.0)))
++		_ok(both == keys.size() and off[0] <= SAME and off[1] <= RenderTileField.NOTE_ROOM and off[2] <= SAME, "2. the same ground both ways, in %d of %d copies: %.4f units apart at most in height, %.4f in its grooves (%.2f may be), %.2f in the note of how deep it was dug (%.1f)" % [both, keys.size(), off[0], off[2], SAME, off[1], RenderTileField.NOTE_ROOM])
++	print("HEAP COPIES: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 7d898917f7263e56df071029108760473b8a89ea..bd0f91be360bd58c8b5f0ed58e22a571cd9bd6ca 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322458,6 +322458,54 @@
+         "pointer": "/copiesKeep"
+       }
+     },
++    {
++      "id": "render-still-ground-grooves-keep-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/groovesKeep"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-grooves-keep-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/groovesKeep": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/groovesKeep"
++      }
++    },
++    {
++      "id": "render-still-ground-grooves-keep-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/groovesKeep": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/groovesKeep"
++      }
++    },
+     {
+       "id": "render-still-ground-burns-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index 02753fc50b74b1b49b016a9cb5c480deb57789fb..f8dd825a00b4531541c7b258d98cd5f069e96d75 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "groovesKeep"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+@@ -16,6 +16,7 @@
+     "door": { "type": "boolean" },
+     "floorAdds": { "type": "boolean" },
+     "heapsQuick": { "type": "boolean" },
+-    "copiesKeep": { "type": "boolean" }
++    "copiesKeep": { "type": "boolean" },
++    "groovesKeep": { "type": "boolean" }
+   }
+ }
