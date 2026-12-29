@@ -1,0 +1,131 @@
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 368eade..cbe36e7 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -10,11 +10,15 @@ const DT: float = 1.0 / 60.0
+ const VW: float = 1280.0
+ const VH: float = 720.0
+ const TILT: float = 3.0       # degrees: a shot's tilt counts as running from here on (the landscape shot's and the short transformation's are 4)
+-const LOOK_FOR: int = 5400    # ticks at most until the first match shows what it's stopped in
++const LOOK_FOR: int = 1500    # ticks at most of each match before, until it shows what it's to be stopped in
++const SEEDS: Array = [1471, 1473, 1475, 1477, 1479]   # ... tried in this order
+ const PAD := "res://render/camera/tests/slide_hold_check.gd"
+ 
+-## [name, the first match, stopped in, the way to the next one, the next one]. "-": no match before (the control: here the new camera and the game's must agree, or the check itself is wrong).
++## [name, the first match, stopped in, the way to the next one, the next one]. "-": no match before.
++## boot: the process's first match as the game starts it. The game's camera has had a reset already by then, on the sim it was attached with, so it isn't new (seen 29 December: its zoom was carried on).
++## first: the control. The game's own camera is made as new just before (_wipe), so its reset is its first: here both must agree, or the check itself is wrong.
+ const CASES: Array = [
++	["boot", "-", "-", "start", "pile"],
+ 	["first", "-", "-", "start", "pile"],
+ 	["pile-restart", "pile", "landscape", "start", "pile"],
+ 	["pile-new-match", "pile", "landscape", "new match", "pile"],
+@@ -104,7 +108,7 @@ func _go() -> void:
+ 	_listen()
+ 	main.host.drained.connect(_tick)   # (after main's own: the game's camera has read the tick)
+ 	for c in CASES:
+-		if c[0] == "first" or only.is_empty() or only.has(c[0]):   # (the first always: it is the control, and it has to be the process's first)
++		if c[0] in ["boot", "first"] or only.is_empty() or only.has(c[0]):   # (these two always: the process's own first match, and the control)
+ 			_case(c)
+ 	print("second_match_check: %d rows, %d FAILED" % [rows, fails])
+ 	quit(1 if fails > 0 or rows == 0 else 0)
+@@ -206,20 +210,28 @@ func _case(c: Array) -> void:
+ 	var kind: String = c[4]
+ 	twin = null
+ 	if c[1] != "-":
+-		_new_pad()
+-		main.start_match(1471, _ai(c[1]), _setup(c[1]))
+-		_load()
+ 		var at: int = -1
+-		for t in range(LOOK_FOR):
+-			if not _play(c[1]):
++		var before: int = 0
++		for sd in SEEDS:   # (each from a camera as new, so a case doesn't hang on the ones before it)
++			before = sd
++			_new_pad()
++			_wipe()
++			main.start_match(sd, _ai(c[1]), _setup(c[1]))
++			_load()
++			for t in range(LOOK_FOR):
++				if not _play(c[1]):
++					break
++				if _runs(c[2]):
++					at = main.host.ticks
++					break
++			if at > 0:
+ 				break
+-			if _runs(c[2]):
+-				at = main.host.ticks
+-				break
+-		_ok(at > 0, "%s: the match before (%s, seed 1471) was stopped in a %s: tick %d, the shot's tilt %.2f degrees, the slide's way %.1f bh, throw %d" % [name_, c[1], c[2], at, main.split_rig._shot_pitch, main.split_rig._sld_by.length() / 75.0, main.split_rig._to_n])
++		_ok(at > 0, "%s: the match before (%s, seed %d) was stopped in a %s: tick %d, the shot's tilt %.2f degrees, the slide's way %.1f bh, throw %d" % [name_, c[1], before, c[2], at, main.split_rig._shot_pitch, main.split_rig._sld_by.length() / 75.0, main.split_rig._to_n])
+ 		if at < 0:
+ 			return
+ 	_new_pad()
++	if name_ == "first":
++		_wipe()
+ 	var plain: bool = c[3] == "start"
+ 	match c[3]:
+ 		"start":
+@@ -244,9 +256,9 @@ func _case(c: Array) -> void:
+ 	for l in left:
+ 		print("  LEFT %s: %s: %s, in a new camera %s" % [name_, l[0], l[1], l[2]])
+ 	_ok(left.is_empty(), "%s: after the reset every field not on the list is as a new camera's: %d of %d aren't" % [name_, left.size(), _fields().size()])
+-	got = {"n": 0, "off": 0, "from": -1, "px": 0.0, "deg": 0.0, "digit": 0, "cuts": 0, "intro": 0}
++	got = {"n": 0, "off": 0, "from": -1, "px": 0.0, "deg": 0.0, "digit": 0, "cuts": 0, "intro": 0, "at": {}, "seen": -1}
+ 	strays = 0
+-	var hashing: bool = name_ == "first"
++	var hashing: bool = name_ == "boot"
+ 	if hashing:
+ 		first_print.start(HashingContext.HASH_MD5)
+ 	for t in range(ticks):
+@@ -259,6 +271,7 @@ func _case(c: Array) -> void:
+ 	if hashing:
+ 		print("FIRST MATCH of this process, %d ticks, the picture's print: %s" % [got.n, first_print.finish().hex_encode()])
+ 	_ok(got.n == ticks and got.off == 0, "%s: the next match draws as from a new camera on every tick: other on %d of %d, first on tick %d; at most %.3f px at the corners, %.3f degrees of tilt" % [name_, got.off, got.n, got.from, got.px, got.deg])
++	print("  %s: px apart at the corners by tick: %s; the last tick over 1 px: %d" % [name_, str(got.at), got.seen])
+ 	if strays > 0:
+ 		print("  %s: the new camera asked the flash register %d times what the game's didn't" % [name_, strays])
+ 	if kind.contains("entrance"):
+@@ -280,6 +293,16 @@ func _same_match(kind: String) -> bool:
+ 	return str(SimHash.stateHash(S).gameplay) == str(SimHash.stateHash(main.host.S).gameplay)
+ 
+ 
++## Makes the game's own camera as new, all but its settings: every field as a camera has it that never had a reset. (In place: the game's other parts hold this one.)
++func _wipe() -> void:
++	twin = null
++	var r: SplitRig = main.split_rig
++	var clean := SplitRig.new()
++	for p in r.get_property_list():
++		if int(p.usage) & PROPERTY_USAGE_SCRIPT_VARIABLE and not SETTINGS.has(p.name):
++			r.set(p.name, clean.get(p.name))
++
++
+ func _make_twin() -> void:
+ 	var r: SplitRig = main.split_rig
+ 	twin = SplitRig.new()
+@@ -313,16 +336,22 @@ func _tick(events: Array, _lines: Array) -> void:
+ 	got.off += 1
+ 	if got.from < 0:
+ 		got.from = main.host.ticks
++	var now: float = 0.0
+ 	for i in range(2):
+ 		if a.shows(i) != b.shows(i):
+-			got.px = maxf(got.px, VW)   # (one has a half the other hasn't)
++			now = VW   # (one has a half the other hasn't)
+ 		elif a.shows(i):
+ 			got.deg = maxf(got.deg, absf(a.pitch_of(i) - b.pitch_of(i)))
+ 			for x in [-0.5, 0.5]:
+ 				for y in [-0.7, 0.3]:
+ 					var at := Vector2(x * VW, y * VH) / float(a.cam_z[i])
+ 					var to: Vector2 = (at + Vector2(SimWrap.sdx(b.cam_x[i], a.cam_x[i]), float(b.cam_y[i]) - float(a.cam_y[i]))) * float(b.cam_z[i])
+-					got.px = maxf(got.px, to.distance_to(Vector2(x * VW, y * VH)))
++					now = maxf(now, to.distance_to(Vector2(x * VW, y * VH)))
++	got.px = maxf(got.px, now)
++	if got.n in [1, 10, 20, 30, 45, 60, 90, 120, 300]:
++		got.at[got.n] = snappedf(now, 0.1)
++	if now > 1.0:
++		got.seen = got.n
+ 
+ 
+ func _fields() -> Array:

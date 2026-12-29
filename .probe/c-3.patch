@@ -1,0 +1,65 @@
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 5ce3791..bccb0d6 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -830,6 +830,60 @@ func _target_any(S: SimState, k: int) -> float:
+ # ---------------------------------------------------------------------------------------------------- public
+ 
+ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
++	# Nothing a match left may turn up in the next: a shot cut off in the middle (the pause card's New match) kept its tilt until another shot came. Every field is as a new camera's
++	# here, but the settings and the zoom's own ease (_ozs, _ozv); second_match_check names one that isn't.
++	_last_pitch = 0.0
++	_pitch_now = 0.0
++	_shot_pitch = 0.0
++	_lf_low = false
++	_pitch_shot = 0.0
++	_zpre = [0.0, 0.0]
++	_pfy = [0.0, 0.0]
++	_pfx = [0.0, 0.0]
++	_mp = [null, null]
++	_scape_kind = ""
++	_scape_x = 0.0
++	_scape_side = 1.0
++	_scape_pitch = 0.0
++	_scape_wide = 1.0
++	_lm_list = []
++	_lm_src = []
++	_lm_n = -1
++	_lm_ends = [null, null]
++	_scape_mid = 0.0
++	_bp_amp = 0.0
++	_rd_p = [Vector2.ZERO, Vector2.ZERO]
++	_zo = PackedFloat64Array([0.5, 0.5])
++	_my = 0.0
++	_mz = 0.5
++	_pmy = 0.0
++	_tgf_tick = -1
++	_tgf_sid = 0
++	_tgf_hw = [0.0, 0.0, 0.0, 0.0, 0.0]
++	_lens_d = [0.0, 0.0]
++	_pair_near = false
++	_F_out = [false, false, false, false, false]
++	_many_w = [1.0, 1.0, 0.0, 0.0, 0.0]
++	_many_dbg = []
++	_many_pw = [[0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0]]
++	sld_near = [0, 0, 0]
++	_sld_foe = Vector4.ZERO
++	_sld_foe_v = Vector4.ZERO
++	_wb_now = Vector2.ZERO
++	_wb_low_t = -100.0
++	_wb_high_t = -100.0
++	_csw_out = false
++	_csw_vy = 0.0
++	_csw_py = 1.0e18
++	_poc_pos = Vector3.ZERO
++	_poc_vel = Vector3.ZERO
++	_poc_gv = Vector3.ZERO
++	_poc_goal = Vector3.ZERO
++	_poc_wind = [false, false, false, false, false]
++	_two_still = 0.0
++	_poc_pitched = false
++	_poc_my = 0.0
++	_poc_at = {}
+ 	_above = {}
+ 	_fr = 0.0
+ 	_lr = 0.0
