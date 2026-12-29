@@ -1,0 +1,34 @@
+diff --git a/render/vfx/tools/lips_check.gd b/render/vfx/tools/lips_check.gd
+index dc0fc1a..04f71fe 100644
+--- a/render/vfx/tools/lips_check.gd
++++ b/render/vfx/tools/lips_check.gd
+@@ -153,6 +153,16 @@ func _turn_rows() -> void:
+ 	var lips := VfxLips.new()
+ 	lips.reset(3)
+ 	var S: SimState = RealThrow.run(3.0, func(at): lips.step(at))
++	# the row needs more than 40 clods: more throws on soil World finds, into the same list, until there are
++	for more in 6:
++		if lips.pieces.size() > 40:
++			break
++		var soil: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(S, SimWrap.wrap(2250.0 * SimConst.PS + 4000.0 * float(more)))
++		if not bool(soil.get("ok", false)):
++			print("  no soil for another throw: %s" % str(soil.get("why", "")))
++			continue
++		S = RealThrow.run(3.0, func(at): lips.step(at), float(soil["x"]))
++		print("  another throw on soil at x %.0f: %d clods" % [float(soil["x"]), lips.pieces.size()])
+ 	for p in lips.pieces:
+ 		p.placed = true      # as the view leaves them, set on their lips (there is no view here)
+ 	var places := func() -> Array:      # each one's middle and a corner, as drawn: its shape turns about (x, z)
+diff --git a/render/vfx/tools/skid_check.gd b/render/vfx/tools/skid_check.gd
+index d6f7490..7608937 100644
+--- a/render/vfx/tools/skid_check.gd
++++ b/render/vfx/tools/skid_check.gd
+@@ -230,6 +230,8 @@ func _turn_rows() -> void:
+ 	var sk := VfxSkid.new()
+ 	sk.reset(3)
+ 	var S: SimState = RealThrow.run(3.0, func(at): sk.step(at))
++	var met: float = S.fighters[1].x
++	print("  that throw met: surface %s, biome %s, at x %.0f, ground %.0f" % [str(WorldContact.surfaceAt(S, met)), WorldBiomes.biomeAt(met), met, WorldTerrain.groundY(S, met, 0.0)])
+ 	var places := func() -> Array:      # each one's two ends, as drawn: its shape turns about (x, z)
+ 		var out: Array = []
+ 		for p in sk.pieces:
