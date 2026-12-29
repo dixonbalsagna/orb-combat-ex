@@ -1,0 +1,339 @@
+World, 28 December (EP): the batch probe with tile-cost's own tiles and digs; VOID under five records near. In place of tile-batch.patch (store.gd the same). NOT PARSED, NOT RUN. On a0a5e1654.
+After the two planet rows:  godot --headless --path . --script res://sim/world/tools/tile_batch2_probe.gd -- --planets=7,4
+
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index cb679b0..86bad4f 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -1582,3 +1582,81 @@ static func _centreGround(S, ent: Dictionary, k: int) -> float:
+ 	var h: float = _fieldH(S, S.store[o + 1], S.store[o + 2], S.store[o + 3])
+ 	fc[k] = h
+ 	return h
++
++
++## ===================================================================== a run of points at once (the tile job)
++## The same numbers as partsX and waterLevelAt give one point at a time: the box's list is looked up once for a run of points in the same box. Nothing the match reads calls these.
++static var batchNoSum: bool = false   # tools: the lookup and the cull alone, to time _sum apart
++
++
++## [sum, groove, lip, bowls, floor lift] for each point of `at` (x, y, z after each other), as partsX(S, x, y, z, skip).
++static func partsBatch(S, at: PackedFloat64Array, skip: int = -1) -> PackedFloat64Array:
++	var n: int = at.size() / 3
++	var out := PackedFloat64Array()
++	out.resize(n * 5)
++	if int(S.storeN) == 0:
++		return out
++	var R: float = _R()
++	var ent: Dictionary = _index(S)
++	var grid: Dictionary = ent.grid
++	var last: int = -1
++	var lst := PackedInt32Array()
++	for i in range(n):
++		var qx: float = at[i * 3]
++		var qy: float = at[i * 3 + 1]
++		var qz: float = at[i * 3 + 2]
++		var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
++		if key != last:
++			last = key
++			lst = grid.get(key, PackedInt32Array())
++		_zero()
++		if lst.is_empty():
++			continue
++		var on: PackedInt32Array = lst
++		if on.size() > CULL_MIN and not noCull:
++			on = _near(S, ent, on, qx * R, qy * R, qz * R) if not noNear else _pick(_cull(S, ent, key, on), qx, qy, qz)
++		if batchNoSum:
++			continue
++		out[i * 5] = _sum(S, ent, on, R, qx, qy, qz, skip, true, false, false)
++		out[i * 5 + 1] = _pg
++		out[i * 5 + 2] = _pl
++		out[i * 5 + 3] = _pb
++		out[i * 5 + 4] = _pf
++	return out
++
++
++## The level of the holes' water at each point, as waterLevelAt: a box none of whose records holds water is passed over after one look (the big river's level is still asked at every point).
++static func waterLevelBatch(S, at: PackedFloat64Array) -> PackedFloat64Array:
++	var n: int = at.size() / 3
++	var out := PackedFloat64Array()
++	out.resize(n)
++	out.fill(DRY)
++	if int(S.storeN) == 0:
++		return out
++	var R: float = _R()
++	var ent: Dictionary = _index(S)
++	var last: int = -1
++	var held := PackedInt32Array()   # the box's records that hold water
++	var any: bool = false
++	for i in range(n):
++		var qx: float = at[i * 3]
++		var qy: float = at[i * 3 + 1]
++		var qz: float = at[i * 3 + 2]
++		var key: int = _key(_box(qx * R), _box(qy * R), _box(qz * R))
++		if key != last:
++			last = key
++			any = ent.grid.has(key)
++			held = PackedInt32Array()
++			if any:
++				for k in ent.grid[key]:
++					if _level(S, ent, k) > DRY * 0.5 and not ent.sup.has(k):
++						held.append(k)
++		if not any:
++			continue
++		var best: float = DRY
++		for k in held:
++			var lv: float = _level(S, ent, k)
++			if lv > best and _inside(S, k, qx, qy, qz, R):
++				best = lv
++		out[i] = _riverLevel(S, best, qx, qy, qz)
++	return out
+diff --git a/sim/world/tools/tile_batch2_probe.gd b/sim/world/tools/tile_batch2_probe.gd
+new file mode 100644
+index 0000000..f667b35
+--- /dev/null
++++ b/sim/world/tools/tile_batch2_probe.gd
+@@ -0,0 +1,244 @@
++extends SceneTree
++## NOT TO LAND (World, 28 December; EP). The crater marks and the holes' water at a finest tile's own points, one point at a time (A) and as one run (B, WorldStore.partsBatch and
++## waterLevelBatch), A, B, A, B, on 7 and 4 big with 10 and then 30 craters near six places, one place at the sea. Rows: every point the same bits; with one record left out they differ (control).
++##   godot --headless --path . --script res://sim/world/tools/tile_batch2_probe.gd -- --planets=7,4
++
++const LINE: String = "var pp: PackedFloat64Array = _parts(dp[0], dp[1], dp[2])"
++const EXTRA: String = """
++
++var seen_at: PackedFloat64Array = PackedFloat64Array()
++"""
++
++var S: SimState
++
++
++func _copy() -> GDScript:
++	var src: String = FileAccess.get_file_as_string("res://render/core/tile_field.gd").replace("\r\n", "\n")
++	if src.count(LINE) != 1:
++		print("TILE BATCH: FAIL, the points' line is there %d times" % src.count(LINE))
++		return null
++	src = src.replace("class_name RenderTileField", "").replace(LINE, "seen_at.append(dp[0]); seen_at.append(dp[1]); seen_at.append(dp[2]); " + LINE)
++	var g := GDScript.new()
++	g.source_code = src + EXTRA
++	return g if g.reload() == OK else null
++
++
++func _ready_field(fd) -> void:
++	fd.begin(S)
++	while not fd.boot(100000):
++		pass
++
++
++## Forget what was read for tile k, so each timed build starts cold (the bake's own nodes stay).
++func _forget(k: int) -> void:
++	var F = WorldField.of(WorldPlanet.make(int(S.frame.seed)))
++	F.sh = {}
++	F.sb = {}
++	F.shOld = {}
++	F.sbOld = {}
++	for n in _nodes_of(F, k):
++		if (n[1] % F.stride != 0 or n[2] % F.stride != 0):
++			F.b[n[0]] = WorldField.UNKNOWN
++
++
++## The canonical nodes under and round tile k: [index, i, j].
++func _nodes_of(F, k: int) -> Array:
++	var t: Array = _parts(k)
++	var out: Array = []
++	var n: int = RenderTileField.level_n(t[1])
++	var per: float = float(F.N) / float(n)
++	for j in range(maxi(0, int(t[3] * per) - 3), mini(F.N, int((t[3] + 1) * per) + 3) + 1):
++		for i in range(maxi(0, int(t[2] * per) - 3), mini(F.N, int((t[2] + 1) * per) + 3) + 1):
++			out.append([t[0] * F.side * F.side + j * F.side + i, i, j])
++	return out
++
++
++## [face, level, i, j] of a tile key, found through key_of (no knowledge of its bits).
++var _made: Dictionary = {}
++func _parts(k: int) -> Array:
++	return _made[k]
++
++
++func _key(dir: Vector3) -> int:
++	var L: int = RenderTileField.LEVELS - 1
++	var k: int = RenderTileField.key_at(dir, L)
++	var n: int = RenderTileField.level_n(L)
++	WorldField._locate(dir.x, dir.y, dir.z, n)
++	_made[k] = [WorldField._lf, L, clampi(int(WorldField._la), 0, n - 1), clampi(int(WorldField._lb), 0, n - 1)]
++	return k
++
++
++func _build(fd, k: int) -> float:
++	_forget(k)
++	var t0: int = Time.get_ticks_usec()
++	fd._start(k)
++	var turns: int = 0
++	while not fd._fill_job(fd.clock_us(), 1000000000) and turns < 1000:
++		turns += 1
++	return float(Time.get_ticks_usec() - t0) / 1000.0
++
++
++func _say(what: String, v: Array) -> String:
++	if v.is_empty():
++		return "%s none" % what
++	var s: Array = v.duplicate()
++	s.sort()
++	return "%s %.2f / %.2f" % [what, s[s.size() / 2], s[mini(s.size() - 1, int(s.size() * 0.95))]]
++
++
++func _time(name: String, fb, keys: Array) -> void:
++	var tiles: Array = []
++	for k in keys:
++		fb.seen_at = PackedFloat64Array()
++		_build(fb, k)
++		tiles.append(fb.seen_at.duplicate())
++	var a: Array = []
++	var b: Array = []
++	var look: Array = []
++	var wa: Array = []
++	var wb: Array = []
++	var differ: int = 0
++	var points: int = 0
++	var wet: int = 0
++	var caught: int = 0
++	for pass_ in range(2):
++		for at in tiles:
++			var n: int = at.size() / 3
++			points += n
++			var one := PackedFloat64Array()
++			one.resize(n * 5)
++			var t0: int = Time.get_ticks_usec()
++			for i in range(n):
++				var p: PackedFloat64Array = WorldStore.partsX(S, at[i * 3], at[i * 3 + 1], at[i * 3 + 2], -1)
++				for j in range(5):
++					one[i * 5 + j] = p[j]
++			var t1: int = Time.get_ticks_usec()
++			var run: PackedFloat64Array = WorldStore.partsBatch(S, at)
++			var t2: int = Time.get_ticks_usec()
++			WorldStore.batchNoSum = true
++			WorldStore.partsBatch(S, at)
++			WorldStore.batchNoSum = false
++			var t3: int = Time.get_ticks_usec()
++			var la := PackedFloat64Array()
++			la.resize(n)
++			for i in range(n):
++				la[i] = WorldStore.waterLevelAt(S, at[i * 3], at[i * 3 + 1], at[i * 3 + 2])
++			var t4: int = Time.get_ticks_usec()
++			var lb: PackedFloat64Array = WorldStore.waterLevelBatch(S, at)
++			var t5: int = Time.get_ticks_usec()
++			a.append(float(t1 - t0) / 1000.0)
++			b.append(float(t2 - t1) / 1000.0)
++			look.append(float(t3 - t2) / 1000.0)
++			wa.append(float(t4 - t3) / 1000.0)
++			wb.append(float(t5 - t4) / 1000.0)
++			for i in range(n):
++				wet += 1 if la[i] > WorldStore.DRY * 0.5 else 0
++				differ += 1 if la[i] != lb[i] else 0
++			for q in range(n * 5):
++				differ += 1 if one[q] != run[q] else 0
++			var drop: int = -1
++			var R: float = WorldStore._R()
++			var key: int = WorldStore._key(WorldStore._box(at[(n / 2) * 3] * R), WorldStore._box(at[(n / 2) * 3 + 1] * R), WorldStore._box(at[(n / 2) * 3 + 2] * R))
++			var ent: Dictionary = WorldStore._index(S)
++			if ent.grid.has(key):
++				for k in ent.grid[key]:
++					if int(S.store[k * WorldStore.STRIDE]) == WorldStore.KIND_CRATER:
++						drop = k
++			if drop >= 0 and WorldStore.partsBatch(S, at, drop) != run:
++				caught += 1
++	print("BATCH %s: %d tiles, %d points each in the mean; ms, middle / 95th: marks %s; %s; %s; water %s; %s; points at a hole's water %d" % [name, tiles.size(), points / maxi(1, a.size()),
++		_say("one at a time", a), _say("as a run", b), _say("the run without _sum", look), _say("one at a time", wa), _say("as a run", wb), wet])
++	_ok(differ == 0, "%s: every point the same bits, one at a time and as a run (%d differ)" % [name, differ])
++	_ok(caught > 0, "%s: control: with one record left out the run differs (%d of %d)" % [name, caught, a.size()])
++
++
++var fails: int = 0
++
++
++func _ok(c: bool, what: String) -> void:
++	print("  %s  %s" % ["ok  " if c else "FAIL", what])
++	fails += 0 if c else 1
++
++
++func _random(planet: int) -> Dictionary:
++	var out: Dictionary = {"land": [], "coast": [], "mountain": []}
++	var F = WorldField.of(WorldPlanet.make(planet))
++	var rng := RandomNumberGenerator.new()
++	rng.seed = 1000 + planet
++	var n: int = RenderTileField.level_n(RenderTileField.LEVELS - 1)
++	for tries in range(60000):
++		if out.land.size() >= 60 and out.coast.size() >= 60 and out.mountain.size() >= 60:
++			break
++		var d := Vector3(rng.randfn(), rng.randfn(), rng.randfn()).normalized()
++		var k: int = _key(d)
++		var t: Array = _parts(k)
++		var wet: int = 0
++		for c in [[0.02, 0.02], [0.98, 0.02], [0.02, 0.98], [0.98, 0.98], [0.5, 0.5]]:
++			var q: Array = WorldField.dirOf(t[0], int((t[2] + c[0]) * 1000), int((t[3] + c[1]) * 1000), n * 1000)
++			wet += 1 if SimField.heightOf(planet, int(S.frame.gen), 1, q[0], q[1], q[2]) < WorldWater.SEA_LEVEL else 0
++		var idx: int = WorldField.ensure(F, t[0], clampi(int((t[2] + 0.5) * F.N / n), 0, F.N), clampi(int((t[3] + 0.5) * F.N / n), 0, F.N))
++		var kind: String = "coast" if wet > 0 and wet < 5 else ("" if wet == 5 else ("mountain" if int(F.b[idx]) == WorldPlanet.BIO_MOUNTAINS else "land"))
++		if kind != "" and out[kind].size() < 60:
++			out[kind].append(k)
++	return out
++
++
++func _init() -> void:
++	var planets: Array = [7, 4]
++	for arg in OS.get_cmdline_user_args():
++		if str(arg).begins_with("--planets="):
++			planets = Array(str(arg).get_slice("=", 1).split(",")).map(func(s): return int(s))
++	var copy: GDScript = _copy()
++	if copy == null:
++		quit(1)
++		return
++	WorldFill.setFlood(true)
++	WorldDeep.setOn(true)
++	WorldRanges.setOn(true)
++	WorldCraters.setCutOnly(true)
++	WorldCraters.setFlattenHeld(true)
++	for planet in planets:   # the tiles and the digs as tile_cost_probe had them
++		S = SimCore.createSim()
++		SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"horde": false, "planet": planet, "touch": 1, "planetGen": 3, "planetSize": "big", "intro": false})
++		var fa := RenderTileField.new()
++		_ready_field(fa)
++		var fb = copy.new()
++		_ready_field(fb)
++		_random(planet)
++		var line: Array = []
++		var spots: Array = []
++		for sp in range(6):
++			var x0: float = float(SimConst.NC) * SimConst.COL * (float(sp) + 0.5) / 6.0
++			spots.append(x0)
++			for m in range(10):
++				SimField.pointAt(S, SimWrap.wrap(x0 + float(m - 5) * 800.0))
++				line.append(_key(Vector3(SimField.ox, SimField.oy, SimField.oz).normalized()))
++		for k in line:
++			_build(fa, k)
++			_build(fb, k)
++		var dug: int = 0
++		for more in [10, 20]:
++			var had: int = int(S.storeN)
++			for x0 in spots:
++				for c in range(more):
++					WorldCrater.dig(S, SimWrap.wrap(x0 + float(c % 10 - 5) * 800.0), 30.0, S.fighters[0], "impact", 0.0, 1.0, false)
++			dug += more
++			print("planet %d: %d records dug" % [planet, int(S.storeN) - had])
++			for fd in [fa, fb]:
++				for turn in range(200):
++					fd.fill(100000)
++			var near: float = 0.0
++			for k in line:
++				var mid: Vector3 = RenderTileField.node_dir(_parts(k)[0], RenderTileField.level_n(_parts(k)[1]), _parts(k)[2], _parts(k)[3], 12, 12)
++				var ent: Dictionary = WorldStore._index(S)
++				var key: int = WorldStore._key(WorldStore._box(mid.x * WorldStore._R()), WorldStore._box(mid.y * WorldStore._R()), WorldStore._box(mid.z * WorldStore._R()))
++				near += float((ent.grid[key] as PackedInt32Array).size()) if ent.grid.has(key) else 0.0
++			near /= float(line.size())
++			print("planet %d, %d craters a place: store records in the middle point's box %.1f a tile" % [planet, dug, near])
++			if dug == 10 and near < 5.0:
++				print("VOID: under five records near the timed tiles; nothing below is a figure")
++				fails += 1
++			_time("planet %d, %d craters a place" % [planet, dug], fb, line)
++		SimCore.dispose(S)
++	print("TILE BATCH: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
