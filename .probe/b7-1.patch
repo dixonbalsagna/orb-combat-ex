@@ -1,0 +1,183 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index c5e62d9a804dc3d63c51a2a019d826754b1cc410..30177fac0c59a4a113eab723f9062b6d0f04e6a5 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -938,7 +938,11 @@ func fill(budget_us: int) -> void:
+ 
+ 
+ ## A job: tile k's nodes, all of them, or a rebake's rect of a stored tile (its other nodes stay as stored).
++var told: Array = []                 # --tilegives (a test's print): each tile begun for the first time, [the frame, its key], and how many re-bakes were begun
++var told_again: int = 0
+ func _start(k: int, rect: PackedInt32Array = PackedInt32Array(), by = null) -> void:
++	if RenderTileGround.tell_gives and rect.is_empty():
++		told.append([_frame, k])
+ 	_job_key = k
+ 	_job_at = 0
+ 	_job_any_wet = false
+@@ -4439,6 +4443,7 @@ func _rebake_pick() -> int:
+ 
+ 
+ func _begin_rebake(k: int, due: bool) -> void:
++	told_again += 1
+ 	var rc: PackedInt32Array = _rebake_rect[k]
+ 	var by = _rebake_by[k]
+ 	if not _held.is_empty() and int(_held["k"]) == k:
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index e425ee54790f62fe105909616fdab5bc989f5ca3..635bd2a1a242f387d2872f707a0b277b3be340ca 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -163,6 +163,17 @@ var _mix: float = 1.0                    # plane_mix as set: 1 the line alone
+ var _prof_tex: ImageTexture
+ var _q := PackedFloat32Array()
+ var _copy_t: int = 0
++static var tell_gives: bool = OS.get_cmdline_user_args().has("--tilegives")     # tests only: which tile's ground gave way to which in the picture, and what the queue made meanwhile
++static var as_file: bool = OS.get_cmdline_user_args().has("--groundasfile")     # tests only: the two sizes a planet's file will hold are there round the fight before anyone looks
++const FILE_REACH: float = 24000.0
++const FILE_AGAIN: float = 4000.0
++var _filed := Vector3.ZERO
++var _gave: Dictionary = {}      # a drawn tile -> [the size its ground came from, in which walk]
++var _missed: Dictionary = {}    # a tile a coarser one stood in for -> [the frame it was first missed, how many tiles and re-bakes had been begun]
++var _under: Dictionary = {}     # every tile, of any size, that something drawn lies on
++var _gives: Dictionary = {}     # this walk's: "from>to" -> [the two keys, drawn tiles, units, pixels, how far off, the frames it was missed, begun since, re-bakes since]
++var _walk_n: int = 0
++var _give_all := PackedInt32Array([0, 0, 0])
+ var _hd := Vector3.ZERO
+ var _sd := Vector3.ZERO
+ var _pv := Vector3.ZERO
+@@ -380,6 +391,12 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		lap = RenderFrameParts.lap("- before the ground's work", lap)
+ 		field.hold_cards = rims and RenderTileRims.lean
+ 		field.fill(_fill_slice())
++		if tell_gives:
++			for begun in field.told:
++				if begun.size() == 2:
++					begun.append(_under.has(begun[1]))
++		if as_file and (_filed == Vector3.ZERO or _filed.angle_to(_pv) * field.R > FILE_AGAIN):
++			_file_near()
+ 		pane.planet.feet_now(S, _pv)
+ 		lap = RenderFrameParts.lap("- the ground's work, grooves and all", lap)
+ 		if rims:
+@@ -401,7 +418,11 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 		_walk_x = cam_x
+ 		_walk_z = cam_d
+ 		_walk_y = cam_h
++		_walk_n += 1
++		_under.clear()
+ 		_select(cam_d, cam_h, reff, vp)
++		if tell_gives:
++			_tell_gives(S.tick)
+ 	lap = RenderFrameParts.lap("- which tiles are drawn", lap)
+ 	# The foreground rule's line (_profile). The shader reads it from where the camera is now, so out of a turn it is read again
+ 	# once the camera has moved FORE_PROFILE_STEP along the line or zoomed by FORE_PROFILE_ZOOM, or the ground or the heading
+@@ -1253,6 +1274,102 @@ static func _center(f: int, n: int, i: int, j: int) -> Vector3:
+ 	return ((fc[0] as Vector3) + (fc[1] as Vector3) * tan(s * PI / 4.0) + (fc[2] as Vector3) * tan(t * PI / 4.0)).normalized()
+ 
+ 
++## --groundasfile: both sizes within FILE_REACH of the camera's ground, all in one go.
++func _file_near() -> void:
++	_filed = _pv
++	var n: int = 0
++	for L in [1, 2]:
++		var step: float = 0.5 * RenderTileField.edge() / float(RenderTileField.level_n(L))
++		var m: int = int(ceil(FILE_REACH / step))
++		for a in range(-m, m + 1):
++			for b in range(-m, m + 1):
++				var k: int = RenderTileField.key_at((_pv + (_hd * float(a) + _sd * float(b)) * step / field.R).normalized(), L)
++				if not field.has(k) and not field._asked.has(k):
++					field._asked[k] = true
++					field._ask_list.append(k)
++					n += 1
++	var goes: int = 0
++	while field.asked_left() > 0 and goes < 400:
++		field.fill(1 << 40)
++		goes += 1
++	print("TILE GIVES as a file would have it: %d tiles made round the camera at the field's frame %d, %d left" % [n, field._frame, field.asked_left()])
++
++
++## --tilegives: drawn tile (f, L, i, j) reads its ground from the one of size dl. Was it another size in the walk before?
++func _give(f: int, L: int, i: int, j: int, dl: int) -> void:
++	for l in range(L + 1):
++		_under[RenderTileField.key_of(f, l, i >> (L - l), j >> (L - l))] = true
++	var me: int = RenderTileField.key_of(f, L, i, j)
++	if dl < mini(L, RenderTileField.LEVELS - 1):
++		for l in range(dl + 1, mini(L, RenderTileField.LEVELS - 1) + 1):
++			var lack: int = RenderTileField.key_of(f, l, i >> (L - l), j >> (L - l))
++			if not _missed.has(lack):
++				_missed[lack] = [field._frame, field.told.size(), field.told_again]
++	var was = _gave.get(me)
++	_gave[me] = [dl, _walk_n]
++	if was == null or int(was[1]) != _walk_n - 1 or int(was[0]) == dl:
++		return
++	var high: float = 0.0
++	var n: int = RenderTileField.level_n(L)
++	var c: Vector3 = _center(f, n, i, j)
++	var half: float = 0.5 * RenderTileField.edge() / float(n)
++	var up: Vector3 = c.cross(Vector3.UP if absf(c.y) < 0.9 else Vector3.RIGHT).normalized()
++	for a in range(-3, 4):
++		for b in range(-3, 4):
++			var d: Vector3 = (c + (up * float(a) + c.cross(up) * float(b)) * half * 0.3 / field.R).normalized()
++			high = maxf(high, absf(field.height_at(d, dl) - field.height_at(d, int(was[0]))))
++	var far: float = maxf(200.0, Vector2(c.dot(_hd) * field.R, _walk_z - c.dot(_sd) * field.R).length())
++	var from: int = RenderTileField.key_of(f, int(was[0]), i >> (L - int(was[0])), j >> (L - int(was[0])))
++	var to: int = RenderTileField.key_of(f, dl, i >> (L - dl), j >> (L - dl))
++	var g: Array = _gives.get("%d>%d" % [from, to], [from, to, 0, 0.0, 0.0, 0.0])
++	g[2] += 1
++	if high * 2239.0 / far > float(g[4]):
++		g[3] = high
++		g[4] = high * 2239.0 / far
++		g[5] = far
++	_gives["%d>%d" % [from, to]] = g
++
++
++func _wide(L: int) -> int:
++	return int(round(RenderTileField.edge() / float(RenderTileField.level_n(L))))
++
++
++func _name_of(k: int) -> String:
++	return "%d wide (f%d L%d %d,%d)" % [_wide((k >> 3) & 7), k & 7, (k >> 3) & 7, (k >> 6) & 511, k >> 15]
++
++
++func _tell_gives(tick: int) -> void:
++	for w in _gives:
++		var g: Array = _gives[w]
++		_give_all[0] += 1
++		if float(g[4]) < 1.0:
++			continue
++		_give_all[1] += 1
++		if _give_all[2] >= 80:
++			continue
++		_give_all[2] += 1
++		var line: String = "TILE GIVES tick %d, field's frame %d: %s -> %s under %d drawn tiles, up to %.1f units, %.1f px, %.0f from the camera" % [tick, field._frame, _name_of(g[0]), _name_of(g[1]), g[2], g[3], g[4], g[5]]
++		var miss = _missed.get(g[1])
++		if miss == null:
++			line += "; it was never missed (the wider one came back: the finer was let go)" if ((int(g[1]) >> 3) & 7) < ((int(g[0]) >> 3) & 7) else "; it was never missed"
++		else:
++			var made := PackedInt32Array()
++			var none := PackedInt32Array()
++			made.resize(RenderTileField.LEVELS)
++			none.resize(RenderTileField.LEVELS)
++			for m in field.told.slice(int(miss[1])):
++				made[(int(m[1]) >> 3) & 7] += 1
++				none[(int(m[1]) >> 3) & 7] += 0 if m.size() < 3 or m[2] else 1
++			line += "; missed for %d frames, begun meanwhile (of these under nothing drawn):" % (field._frame - int(miss[0]))
++			for l in range(RenderTileField.LEVELS):
++				line += " %d wide %d (%d)" % [_wide(l), made[l], none[l]]
++			line += ", re-bakes %d" % (field.told_again - int(miss[2]))
++		print(line)
++	_gives.clear()
++	if _walk_n % 100 == 0:
++		print("TILE GIVES so far, %d walks: %d gave way, %d of them a pixel or more" % [_walk_n, _give_all[0], _give_all[1]])
++
++
+ func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
+ 	var n: int = RenderTileField.level_n(L)
+ 	var w: float = RenderTileField.edge() / float(RenderTileField.level_n(L))   # a tile's width at level L, at the planet's size (12,800 / 2^L at medium)
+@@ -1421,6 +1538,8 @@ func _emit(f: int, L: int, i: int, j: int, w: float) -> void:
+ 		stand_ins += 1
+ 		_stand = maxf(_stand, RenderLook.TILE_SKIRT_STAND * RenderTileField.edge() / float(RenderTileField.level_n(dl) * RenderTileField.CELLS))
+ 	field.want(RenderTileField.key_of(f, dl, di, dj), 0.0)
++	if tell_gives:
++		_give(f, L, i, j, dl)
+ 	var fc: Array = RenderTileField.FACES[f]
+ 	var nn: Vector3 = fc[0]
+ 	var u: Vector3 = fc[1]
