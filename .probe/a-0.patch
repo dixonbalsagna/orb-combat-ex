@@ -1,0 +1,69 @@
+diff --git a/audio/audio_tug.gd b/audio/audio_tug.gd
+index 98c7a0e..70ac749 100644
+--- a/audio/audio_tug.gd
++++ b/audio/audio_tug.gd
+@@ -275,6 +275,9 @@ func _end(S: SimState, e, out: Array) -> void:
+ 		kind = "time"
+ 	_read_mid(S, e)
+ 	var R: Dictionary = E[kind]
++	if kind == "overwhelmed" and String(e.source) == "burst":
++		R = E.get("overwhelmed/burst", R)      # pushed all the way: the ending in a blast
++	var cap: int = int(R.get("cap", E.cap))
+ 	var p: Vector2 = _point(S) if _on else Vector2(float(e.x), float(e.y))
+ 	# the loser stands at the end the point reached; on time, the side the point is on
+ 	var side: int = _d if _mid >= 0.5 else _a
+@@ -283,8 +286,11 @@ func _end(S: SimState, e, out: Array) -> void:
+ 	if (kind == "overwhelmed" or kind == "time") and side >= 0 and side < S.fighters.size():
+ 		p = Vector2(S.fighters[side].x, S.fighters[side].y)
+ 	_stop_bed(out, int(R.fade_ms))
+-	out.append(_fixed(String(R.sound), p, float(R.gain_db), 1.0, int(E.priority), String(E.cls), int(E.cap)))
++	out.append(_fixed(String(R.sound), p, float(R.gain_db), 1.0, int(E.priority), String(E.cls), cap))
+ 	if R.has("with"):
+ 		var w: Dictionary = R["with"]
+-		out.append(_fixed(String(w.sound), p, float(w.gain_db), float(w.pitch), int(E.priority), String(E.cls), int(E.cap)))
++		out.append(_fixed(String(w.sound), p, float(w.gain_db), float(w.pitch), int(E.priority), String(E.cls), cap))
++	if R.has("under"):
++		var u: Dictionary = R["under"]
++		out.append(_fixed(String(u.sound), p, float(u.gain_db), float(u.pitch), int(E.priority), String(E.cls), cap))
+ 	_on = false
+diff --git a/audio/data/tug_cues.json b/audio/data/tug_cues.json
+index 28a88b9..df6570e 100644
+--- a/audio/data/tug_cues.json
++++ b/audio/data/tug_cues.json
+@@ -69,6 +69,7 @@
+   },
+   "end": {
+     "overwhelmed": {"fade_ms": 350, "sound": "tug.fall", "gain_db": -3.0, "with": {"sound": "energy.blast", "gain_db": -4.0, "pitch": 0.9}},
++    "overwhelmed/burst": {"fade_ms": 350, "sound": "tug.fall", "gain_db": -3.0, "cap": 3, "with": {"sound": "energy.blast", "gain_db": -1.5, "pitch": 0.75}, "under": {"sound": "horde.slam", "gain_db": -9.0, "pitch": 0.7}},
+     "detonate": {"fade_ms": 60, "sound": "impact.double", "gain_db": -3.0, "with": {"sound": "energy.blast", "gain_db": -5.0, "pitch": 1.0}},
+     "time": {"fade_ms": 300, "sound": "impact.medium", "gain_db": -2.0},
+     "priority": 82,
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index bd0f91b..55609f3 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -288311,6 +288311,12 @@
+         "pointer": "/wreck/throw"
+       }
+     },
++    {
++      "id": "audio-tug-cues-burst-cap-missing",
++      "schema": "audio-tug-cues.schema.json",
++      "mutate": [{"file": "audio/data/tug_cues.json", "del": ["/end/overwhelmed~1burst/cap"]}],
++      "expect": {"rule": "required", "pointer": "/end/overwhelmed~1burst"}
++    },
+     {
+       "id": "audio-tug-cues-valid",
+       "schema": "audio-tug-cues.schema.json",
+diff --git a/tools/schemas/audio-tug-cues.schema.json b/tools/schemas/audio-tug-cues.schema.json
+index aac0c71..2342ebc 100644
+--- a/tools/schemas/audio-tug-cues.schema.json
++++ b/tools/schemas/audio-tug-cues.schema.json
+@@ -422,6 +422,7 @@
+         "cap"
+       ],
+       "properties": {
++        "overwhelmed/burst": {"type": "object", "additionalProperties": false, "required": ["fade_ms", "sound", "gain_db", "cap", "with", "under"], "properties": {"fade_ms": {"type": "number", "minimum": 0}, "sound": {"type": "string"}, "gain_db": {"type": "number"}, "cap": {"type": "integer", "minimum": 1}, "with": {"type": "object", "additionalProperties": false, "required": ["sound", "gain_db", "pitch"], "properties": {"sound": {"type": "string"}, "gain_db": {"type": "number"}, "pitch": {"type": "number"}}}, "under": {"type": "object", "additionalProperties": false, "required": ["sound", "gain_db", "pitch"], "properties": {"sound": {"type": "string"}, "gain_db": {"type": "number"}, "pitch": {"type": "number"}}}}},
+         "overwhelmed": {
+           "type": "object",
+           "required": [

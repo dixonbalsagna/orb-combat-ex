@@ -1,0 +1,45 @@
+diff --git a/render/tools/feet_follow_check.gd b/render/tools/feet_follow_check.gd
+index 6d7364fc5b3c8683a43192f1b9b3bda6aebdbcb7..071e8bba909ef286f93ccc6532d7d27445574377 100644
+--- a/render/tools/feet_follow_check.gd
++++ b/render/tools/feet_follow_check.gd
+@@ -5,7 +5,7 @@ extends SceneTree
+ ##   2. feet: each stands on the drawn ground, or is gone where the fine ground has water;
+ ##   3. late: none is behind its ground for more than LATE frames.
+ ##   godot --headless --path . --script res://render/tools/feet_follow_check.gd [-- --as-before]
+-## --as-before: they stay as the load set them, as before: rows 2 and 3 must fail. The last line is "FEET FOLLOW: N check(s) failed".
++## --as-before: they stay as the load set them, as before: rows 2 and 3 must fail. --readall, to look for a cause: a new tile reads every point itself, as before it took those it shares from the tiles beside it. The last line is "FEET FOLLOW: N check(s) failed".
+ 
+ const PER: int = 240
+ const LEAST: int = 24
+@@ -21,6 +21,7 @@ var fails: int = 0
+ func _initialize() -> void:
+ 	RenderTileField.feet_follow = not OS.get_cmdline_user_args().has("--as-before")
+ 	RenderTileField.feet_record = true
++	RenderTileField.read_all = OS.get_cmdline_user_args().has("--readall")
+ 	var vpn := SubViewport.new()
+ 	vpn.size = Vector2i(1280, 720)
+ 	root.add_child(vpn)
+@@ -89,6 +90,7 @@ func _run() -> void:
+ 	var off: int = 0
+ 	var gone: int = 0
+ 	var us: int = 0
++	var wait: int = 0   # the most tiles whose things were still to be set at a frame's end
+ 	for p in range(1, 4):
+ 		var x: float = x0 + 16000.0 * p
+ 		var quiet: int = 0
+@@ -96,6 +98,7 @@ func _run() -> void:
+ 		for k in range(WAIT):
+ 			_frame(S, x)
+ 			us = maxi(us, tf.fill_us)
++			wait = maxi(wait, tf._feet_due.size())
+ 			for a in on:
+ 				var e: Array = a[0]
+ 				if tf.feet_set.has([mm, e[1]]):
+@@ -126,6 +129,6 @@ func _run() -> void:
+ 	_ok(moved >= LEAST, "found: %d things behind the line at 3 places; the ground under %d of them moved by %.0f units or more once its fine tiles came (%d wanted)" % [on.size(), moved, MOVED, LEAST])
+ 	_ok(off == 0, "feet: %d of them stand off the ground that's drawn, by %.1f units at most; %d are gone where the fine ground has water" % [off, worst, gone])
+ 	_ok(late <= LATE, "late: %d frames at most between the ground and what stands on it (%d allowed)" % [late, LATE])
+-	print("     the longest fill: %.1f ms on its work clock" % (us / 1000.0))
++	print("     the longest fill: %.1f ms on its work clock; at most %d tiles' things still to be set at the end of a frame" % [us / 1000.0, wait])
+ 	print("FEET FOLLOW: %d check(s) failed" % fails)
+ 	quit(1 if fails > 0 else 0)
