@@ -1,0 +1,593 @@
+diff --git a/data/vfx/collapse.json b/data/vfx/collapse.json
+index 8688825c7..3c03dd967 100644
+--- a/data/vfx/collapse.json
++++ b/data/vfx/collapse.json
+@@ -16,6 +16,15 @@
+   "hit_wait_s": 0.12,
+   "hit_push": 420
+  },
++ "wall_pieces": {
++  "on": false,
++  "face_k": 0.75,
++  "piece_k": 0.84,
++  "min_lum": 0.08,
++  "slab_lit": 0.91,
++  "slab_shade": 0.45,
++  "slab_edge": 0.22
++ },
+  "cap": {
+   "falls": 8,
+   "chunks": 360,
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 28069b760..7bad1a22e 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -19,7 +19,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/vfx/collapse.gd b/render/vfx/collapse.gd
+index a6131873b..222c7cf16 100644
+--- a/render/vfx/collapse.gd
++++ b/render/vfx/collapse.gd
+@@ -11,6 +11,7 @@ const G: float = 1000.0
+ const DEFAULTS: Dictionary = {
+ 	"plan": {"dur_min": 1.5, "dur_max": 2.0, "dur_h0": 600.0, "dur_h1": 3000.0, "tier_h": 700.0, "tiers_min": 2, "tiers_max": 6, "break_share": 0.55, "lean_top": 0.2, "lean_base": 0.06, "hit_first": false, "hit_wait_s": 0.12, "hit_push": 420.0},
+ 	"cap": {"falls": 8, "chunks": 360, "dust": 150},
++	"wall_pieces": {"on": false, "face_k": 0.75, "piece_k": 0.84, "min_lum": 0.08, "slab_lit": 0.91, "slab_shade": 0.45, "slab_edge": 0.22},
+ 	"chunk": {"per_tier": 7, "size_min": 26.0, "size_max": 74.0, "side_speed": 260.0, "up_speed": 180.0, "spin": 7.0, "rest_s": 1.4, "dark": 0.35},
+ 	"dust": {"per_tier": 9, "r_min": 22.0, "r_max": 66.0, "flat": 0.62, "grow_s": 0.45, "hold_s": 0.35, "shrink_s": 0.7, "speed": 520.0, "drag": 0.93, "front_r_max": 46.0, "front_z": -20.0},
+ 	"meet": {"enabled": true, "count_base": 0.4, "count_max": 1.2, "chain_k": 0.65, "chain_floor": 0.3, "embed_k": 2.0, "ratio_min": 0.7, "ratio_max": 2.4, "tier_step": 1.4, "size_step": 1.1, "plates_min": 3.0, "plates_max": 8.0, "house_k": 0.4, "low_k": 0.7, "tall_k": 1.0, "plate_len_min": 60.0, "plate_len_max": 105.0, "plate_thin": 0.14, "slab_thin": 0.4, "heap_r_w": 0.75, "z_clear": 60.0, "chain_s": 1.5, "gap_s": 0.17, "gap_reduced_s": 0.33, "let_go_s": 0.25, "slide_dust_s": 0.15, "crown_every": 0.2, "glance_k": 0.06, "hit_plate_k": 1.5, "hit_fly_k": 1.7, "graze_speed": 900.0},
+@@ -89,6 +90,11 @@ static func word() -> String:
+ 	return ""
+ 
+ 
++## Pieces off a house in its wall's tone (data/vfx/collapse.json wall_pieces; off in the data on main).
++static func wall_pieces_on() -> bool:
++	return p("wall_pieces", "on") > 0.5
++
++
+ static func p(group: String, key: String) -> float:
+ 	warm()
+ 	var g = _data.get(group)
+diff --git a/render/vfx/collapse_view.gd b/render/vfx/collapse_view.gd
+index b01579e79..ab78b416c 100644
+--- a/render/vfx/collapse_view.gd
++++ b/render/vfx/collapse_view.gd
+@@ -8,6 +8,8 @@ const CAP := 1024
+ const STRIDE := 20
+ const SHAPE_DISC := 1.0
+ const SHAPE_SLAB := 6.0
++const SHAPE_SIDED := 7.0                  # a slab with two sides turned from the light (wall_pieces)
++const LIGHT := Vector2(-0.5, 0.8660254)   # where the light falls from: up and to the left, as on the chunks and the dust
+ 
+ var count: int = 0
+ var chunks_drawn: int = 0
+@@ -45,14 +47,26 @@ func update(hub: VfxHub, cam_x: float, half_w: float) -> void:
+ 	var col: VfxCollapse = hub.collapse
+ 	var n: int = 0
+ 	var dark: float = VfxCollapse.p("chunk", "dark")
++	var sided: bool = VfxCollapse.wall_pieces_on()   # wall_pieces: a slab has a face the light falls on and two sides turned from it, so it reads against its own wall
++	var lift: float = VfxCollapse.p("wall_pieces", "slab_lit") / VfxCollapse.p("wall_pieces", "face_k")
++	var keep: float = VfxCollapse.p("wall_pieces", "slab_shade") / VfxCollapse.p("wall_pieces", "slab_lit")
++	var edge: float = VfxCollapse.p("wall_pieces", "slab_edge")
+ 	for c: VfxCollapse.Chunk in col.chunks:
+ 		var dx: float = SimWrap.sdx(cam_x, c.x)
+ 		if absf(dx) > half_w + 400.0 or n + 2 > CAP:
+ 			continue
+ 		var dir := Vector2(cos(c.rot), sin(c.rot))
+-		n = _put(n, Vector2(dx, c.y), dir, c.sx, c.sy, c.z, c.col, 1.0, 1.0, SHAPE_SLAB)
+ 		var row := Vector2(-dir.y, dir.x)
+-		n = _put(n, Vector2(dx, c.y) + row * (c.sy * 0.12), dir, c.sx * 0.72, c.sy * 0.26, c.z + 0.5, c.col.darkened(dark), 1.0, 1.0, SHAPE_SLAB)
++		var face: Color = c.col
++		if sided:
++			face = Color(c.col.r * lift, c.col.g * lift, c.col.b * lift)
++			# The band's share of the length and of the height (the same width in the world), signed by the end and the side that are turned from the light.
++			var end: float = edge * c.sy / maxf(c.sx, 1.0) * (1.0 if dir.dot(LIGHT) < 0.0 else -1.0)
++			var side: float = edge * (1.0 if row.dot(LIGHT) >= 0.0 else -1.0)
++			n = _put(n, Vector2(dx, c.y), dir, c.sx, c.sy, c.z, face, end, side, SHAPE_SIDED, keep)
++		else:
++			n = _put(n, Vector2(dx, c.y), dir, c.sx, c.sy, c.z, face, 1.0, 1.0, SHAPE_SLAB)
++		n = _put(n, Vector2(dx, c.y) + row * (c.sy * 0.12), dir, c.sx * 0.72, c.sy * 0.26, c.z + 0.5, face.darkened(dark), 1.0, 1.0, SHAPE_SLAB)
+ 		chunks_drawn += 1
+ 	for d: VfxCollapse.Puff in col.dust:
+ 		var dx2: float = SimWrap.sdx(cam_x, d.x)
+@@ -76,7 +90,7 @@ func update(hub: VfxHub, cam_x: float, half_w: float) -> void:
+ 		multimesh.buffer = _buf
+ 
+ 
+-func _put(n: int, c: Vector2, dir: Vector2, l: float, w: float, z: float, col: Color, cx: float, cy: float, shape: float) -> int:
++func _put(n: int, c: Vector2, dir: Vector2, l: float, w: float, z: float, col: Color, cx: float, cy: float, shape: float, cw: float = 0.0) -> int:
+ 	if n >= CAP:
+ 		return n
+ 	var o: int = n * STRIDE
+@@ -99,5 +113,5 @@ func _put(n: int, c: Vector2, dir: Vector2, l: float, w: float, z: float, col: C
+ 	_buf[o + 16] = cx
+ 	_buf[o + 17] = cy
+ 	_buf[o + 18] = shape
+-	_buf[o + 19] = 0.0
++	_buf[o + 19] = cw
+ 	return n + 1
+diff --git a/render/vfx/debris.gd b/render/vfx/debris.gd
+index 748d731b3..b27e4231f 100644
+--- a/render/vfx/debris.gd
++++ b/render/vfx/debris.gd
+@@ -11,6 +11,7 @@ extends RefCounted
+ enum { GLASS, TRI, STEEL, CHUNK, PUFF, RING, EMBER, SPRAY, FLAME, LEAF, SNOW, ASH, SPLINTER, STAR }   # the shard shader's shape numbers; the last five are the biome's (biome.gd)
+ 
+ class Bit:
++	var walled: bool = false   # a chunk in its wall's tone (wall_pieces)
+ 	var floor: float = NAN   # a flame standing on the ground: that ground, as drawn
+ 	var kind: int = 0
+ 	var x: float = 0.0
+@@ -97,6 +98,7 @@ var _rs: SimRng               # vfx.shard
+ var _rd: SimRng               # vfx.dust
+ var quality: int = VfxLook.Q_HIGH
+ var reduced: bool = false
++var wall: Color = Color(0.0, 0.0, 0.0, 0.0)   # the tone of the wall the pieces made now come off (VfxHub.piece_tone); alpha 0: none, a chunk keeps its own pale concrete
+ var dull: bool = false          # dust, chunks and big pieces only, no glass, steel or ring (meet_hit.gd: a burst that follows close on a bright one)
+ # The Performance level (perf.gd, data/vfx/perf.json): off unless the hub sets `perf`; nothing below is read or changed while it is off.
+ var perf: bool = false:
+@@ -376,7 +378,7 @@ func chain_tunnel(x0: float, y0: float, x1: float, y1: float, z: float, link: in
+ ## A building's fall. mode: "implode" (a skirt of dust and chips falling straight, staggered by delay, from the sim's
+ ## ripple) or "burst" (heavier, no ripple). bx, w, h: its footprint and height; front_z the depth of its facade.
+ func building_fall(S: SimState, bx: float, w: float, h: float, front_z: float, mode: String, delay: float, cx: float) -> void:
+-	var a: Dictionary = {"x": bx, "w": w, "h": h, "z": front_z, "mode": mode, "cx": cx}
++	var a: Dictionary = {"x": bx, "w": w, "h": h, "z": front_z, "mode": mode, "cx": cx, "wall": wall}
+ 	var j := Job.new()
+ 	j.at = now + delay
+ 	j.kind = "skirt"
+@@ -522,6 +524,7 @@ func embers(S: SimState, x: float, y: float, power: float, variant: String) -> v
+ 
+ func _chips(S: SimState, a: Dictionary) -> void:
+ 	_biome = VfxPalette.biome_key(a.x)
++	wall = a.get("wall", Color(0.0, 0.0, 0.0, 0.0))
+ 	var q: float = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced else 1.0)
+ 	var bx: float = a.x
+ 	var w: float = a.w
+@@ -537,6 +540,7 @@ func _chips(S: SimState, a: Dictionary) -> void:
+ 		var b: Bit = _bit(kind, px, py, a.z + VfxLook.Z_SHARD_OVER + _rs.range_(0.0, 30.0), _rs.range_(-160.0, 160.0), -_rs.range_(150.0, 700.0), kscale, _rs.range_(1.0, 2.2))
+ 		if keep:
+ 			_add(b)
++	wall = Color(0.0, 0.0, 0.0, 0.0)
+ 
+ 
+ # ------------------------------------------------------------------------------------------------------------ pieces
+@@ -591,6 +595,10 @@ func _bit(kind: int, x: float, y: float, z: float, vx: float, vy: float, kscale:
+ 			b.sy = b.sx * _rs.range_(0.6, 1.0)
+ 			b.col = VfxPalette.steel("light")
+ 			b.col2 = VfxPalette.steel("light")
++			if kind == CHUNK and wall.a > 0.0:
++				b.col = wall
++				b.col2 = wall
++				b.walled = true      # drawn with a lit and a shaded side of its own colour, not the pale concrete rim
+ 	return b
+ 
+ 
+diff --git a/render/vfx/meet_hit.gd b/render/vfx/meet_hit.gd
+index 05a50c047..70811b700 100644
+--- a/render/vfx/meet_hit.gd
++++ b/render/vfx/meet_hit.gd
+@@ -158,6 +158,7 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
+ 	var debris: VfxDebris = hub.debris
+ 	var cap: float = z_cap(S)
+ 	debris.z_cap = cap
++	debris.wall = hub.piece_tone(S, bi)      # its chips and chunks come off this wall (wall_pieces)
+ 	# A body sliding down a face sends a hit nearly every tick (27 glances in half a second in a played Pile-On): one burst, then only a little dust, until it has been off that building for `let_go_s`.
+ 	var key: int = actor * 1000003 + bi
+ 	if _held.has(key):
+@@ -169,6 +170,7 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
+ 				h["dust"] = _t
+ 				debris.meet_puffs(S, xi, yi, minf(fz, cap), 1, 40.0 * size_mult(tier), 90.0 * size_mult(tier))
+ 			debris.z_cap = INF
++			debris.wall = Color(0.0, 0.0, 0.0, 0.0)
+ 			return
+ 	_held[key] = {"t": _t, "o": outcome, "dust": _t}
+ 	# Several buildings bursting inside a second is what flashes: one burst is bright, and those that follow before the gap is over are dust and falling pieces (the EP, 21 December).
+@@ -218,6 +220,7 @@ func hit(hub: VfxHub, S: SimState, e, fall) -> void:
+ 			_chain.erase(actor)
+ 	debris.dull = false
+ 	debris.z_cap = INF
++	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
+ 
+ 
+ ## The big pieces of a crash through: each solved to land at its own slot, on the heap where the building fell, else at the foot of the far face.
+diff --git a/render/vfx/shaders/transform.gdshader b/render/vfx/shaders/transform.gdshader
+index 8a241475e..afaed3c90 100644
+--- a/render/vfx/shaders/transform.gdshader
++++ b/render/vfx/shaders/transform.gdshader
+@@ -7,6 +7,8 @@
+ //     (so the quad's height is 0.866 of its width), a flat fill and a rim line (the mines' plates)
+ //   5 diamond: x = rim share, y = fill alpha; a square turned on its corner, its points at the four edges of the quad (the timed blow's contact mark)
+ //   6 wedge: x = half-width at the head (UV.x = 1), y = at the tail, hard-edged and even along its length (dash_view.gd: the copies' limbs and the tracers)
++//   7 wall slab (collapse_view.gd): a flat face, and along one end and one side a darker band, its thickness. x, y = the band's share of the length and of the height, signed by
++//     which end and side it is on; w = what the band keeps of the colour
+ //   3 aura: x = lobes (0 none, 1 shoulders, 2 shoulders and a low round crest, 3 shoulders, crest and hips), y = fill alpha; a cel body: a flat fill and a
+ //     rim line, every tip round (nothing pointed, nothing flame-shaped)
+ // COLOR is the colour, alpha the step. Cel style: hard edges with a one-pixel anti-aliased edge, except the soft discs.
+@@ -30,6 +32,7 @@ void vertex() {
+ 
+ void fragment() {
+ 	float a = 0.0;
++	float k = 1.0;
+ 	vec2 p = UV * 2.0 - 1.0;
+ 	if (v_custom.z < 0.5) {
+ 		float v = UV.y * 2.0 - 1.0;
+@@ -45,6 +48,11 @@ void fragment() {
+ 	} else if (v_custom.z < 2.5) {
+ 		float r = length(p);
+ 		a = pow(max(1.0 - r, 0.0), max(v_custom.x, 0.1));
++	} else if (v_custom.z > 6.5) {
++		a = 1.0;
++		if (p.x * sign(v_custom.x) > 1.0 - 2.0 * abs(v_custom.x) || p.y * sign(v_custom.y) > 1.0 - 2.0 * abs(v_custom.y)) {
++			k = v_custom.w;
++		}
+ 	} else if (v_custom.z > 5.5) {
+ 		float v = UV.y * 2.0 - 1.0;
+ 		float hw = mix(v_custom.y, v_custom.x, UV.x);
+@@ -89,6 +97,6 @@ void fragment() {
+ 		float edge = smoothstep(-0.35, 0.0, d);
+ 		a = max(inside * v_custom.y * (0.55 + 0.45 * edge), rim);
+ 	}
+-	ALBEDO = COLOR.rgb;
++	ALBEDO = COLOR.rgb * k;
+ 	ALPHA = COLOR.a * a;
+ }
+diff --git a/render/vfx/shard_view.gd b/render/vfx/shard_view.gd
+index 6c79dffa7..8cf3ebb18 100644
+--- a/render/vfx/shard_view.gd
++++ b/render/vfx/shard_view.gd
+@@ -175,7 +175,7 @@ func update(hub: VfxHub, cam_x: float, zoom: float, half_w: float) -> void:
+ 			var rot_v: float = b.rot if not is_puff and not is_ring else 0.0
+ 			var cy_v: float = b.y
+ 			if b.kind == VfxDebris.CHUNK:
+-				mode = float(b.mode)
++				mode = 2.0 if b.walled else float(b.mode)
+ 			elif b.kind == VfxDebris.RING and b.mode == 3:
+ 				mode = 3.0
+ 			elif b.kind == VfxDebris.FLAME:
+diff --git a/render/vfx/stages.gd b/render/vfx/stages.gd
+index e8587466e..c782e21fe 100644
+--- a/render/vfx/stages.gd
++++ b/render/vfx/stages.gd
+@@ -20,6 +20,7 @@ const DEFAULTS: Dictionary = {
+ 		"slab_base": 0.75, "slab_per_width": 0.12, "stagger_ticks": 12.0, "budget": 160.0, "plume_every": 30.0, "plume_cap": 12.0, "plume_window": 150.0, "plume_shells": 4.0, "plume_reach": 3500.0, "scan_every": 10.0},
+ }
+ 
++var piece_tone: Callable                  # (S, building index) -> the tone of its wall for the panels shed (VfxHub.piece_tone); unset: none
+ var made: Dictionary = {}               # counters, for the tests: glass, shed, skirt, belch, plume, skipped, events
+ var _found: Array = []                  # the shells seen since the last scan tick: a share of the buildings is looked at each tick
+ var plume_ticks: Array = []             # the ticks of the plume puffs still alive
+@@ -164,7 +165,9 @@ func _draw(S: SimState, plan: Dictionary, debris: VfxDebris, front: Callable, q:
+ 		var n3: int = maxi(1, int(round(p("shed_big") * width_k * k)))
+ 		if bi >= 0 and bi < S.buildings.size():
+ 			debris.pane = VfxPanes.grid(S, S.buildings[bi])
++		debris.wall = piece_tone.call(S, bi) if piece_tone.is_valid() else Color(0.0, 0.0, 0.0, 0.0)
+ 		debris.stage_shed(bx, w, g + h * 0.1, g + h, fz, dirx, n3, slab)
++		debris.wall = Color(0.0, 0.0, 0.0, 0.0)
+ 		debris.pane = {}
+ 		debris.stage_skirt(S, bx, w, h, fz, maxi(1, int(round(p("skirt_big") * k))))
+ 		debris.stage_smoke(bx, g + h, fz, maxi(1, int(round(p("belch") * k))), 0.0)
+@@ -178,7 +181,9 @@ func _draw(S: SimState, plan: Dictionary, debris: VfxDebris, front: Callable, q:
+ 			var n2: int = maxi(1, int(round(p("shed_small") * width_k * k)))
+ 			if bi >= 0 and bi < S.buildings.size():
+ 				debris.pane = VfxPanes.grid(S, S.buildings[bi])
++			debris.wall = piece_tone.call(S, bi) if piece_tone.is_valid() else Color(0.0, 0.0, 0.0, 0.0)
+ 			debris.stage_shed(bx, w, g + h * 0.4, g + h, fz, dirx, n2, 0.85 * slab)
++			debris.wall = Color(0.0, 0.0, 0.0, 0.0)
+ 			debris.pane = {}
+ 			debris.stage_skirt(S, bx, w, h, fz, maxi(1, int(round(p("skirt_small") * k))))
+ 			made["shed"] = int(made.get("shed", 0)) + 1
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 3cce920ce..14f052f5c 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -291,6 +291,7 @@ func _run() -> void:
+ 	_ghosts()
+ 	_vision()
+ 	_wall_outcome()
++	_wall_pieces()
+ 	_flash_reserve()
+ 	_cat_class()
+ 	_tremor()
+@@ -6563,6 +6564,146 @@ func _depth() -> void:
+ 		_check(false, "a tower to throw glass from")
+ 
+ 
++## Pieces off a house in its wall's tone (data/vfx/collapse.json wall_pieces): only their colour changes.
++func _wall_pieces() -> void:
++	print("pieces off a house: the wall's tone, the same number, size and flight")
++	VfxCollapse.warm()
++	var cfg: Dictionary = VfxCollapse._data["wall_pieces"]
++	var shipped: bool = bool(cfg["on"])
++	var runs: Array = []
++	for on in [false, true]:
++		cfg["on"] = on
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 12345)
++		var bi: int = -1
++		for i in range(S.buildings.size()):
++			if int(S.buildings[i].floors) < 5:
++				bi = i
++				break
++		var b = S.buildings[bi]
++		var h := VfxHub.new()
++		h.destruction_enabled = true
++		h.reset(S, 4)
++		_tick(S, h, [VfxMock.ev("building_hit", {"b": bi, "outcome": "punch", "link": 1, "n": 1, "x": b.x, "y": 100.0, "z": b.z, "spd": 1500.0, "ux": 1.0, "uy": 0.0, "kind": "house", "w": b.w, "h": b.h})])
++		var shapes: Array = []
++		var chunks: int = 0
++		var toned: int = 0
++		var tone: Color = h.piece_tone(S, bi)
++		for q in h.debris.bits:
++			shapes.append([q.kind, q.x, q.y, q.vx, q.vy, q.sx, q.sy, q.rot, q.spin, q.life])
++			if q.kind == VfxDebris.CHUNK:
++				chunks += 1
++				toned += 1 if q.walled and q.col == tone else 0
++		runs.append({"shapes": shapes, "chunks": chunks, "toned": toned, "tone": tone, "walls": h.wall_tones(S, bi), "left": h.debris.wall.a})
++	var off: Dictionary = runs[0]
++	var on_run: Dictionary = runs[1]
++	_check(off["chunks"] > 0 and off["toned"] == 0 and (off["tone"] as Color).a == 0.0, "off, the chunks are as they were (%d)" % off["chunks"])
++	_check(on_run["toned"] == on_run["chunks"] and on_run["chunks"] == off["chunks"], "on, every chunk off the house is its wall's tone (%d of %d)" % [on_run["toned"], on_run["chunks"]])
++	_check(off["shapes"] == on_run["shapes"], "the same pieces, sizes and flight with it off and on (%d)" % (off["shapes"] as Array).size())
++	var face: float = VfxCollapse.p("wall_pieces", "face_k")
++	_check(is_equal_approx((on_run["walls"][0] as Color).r, (off["walls"][0] as Color).r * face), "a fallen house's slabs are a step under its lit front (%.3f of %.3f)" % [(on_run["walls"][0] as Color).r, (off["walls"][0] as Color).r])
++	_check(on_run["left"] == 0.0, "the tone is cleared once the house's pieces are made")
++	# The same through a sent body meeting buildings (meet_hit.gd), which makes its own bursts.
++	var meet: Array = []
++	for on in [false, true]:
++		cfg["on"] = on
++		var S := _meet_match("chain")
++		var h := VfxHub.new()
++		h.destruction_enabled = true
++		h.reset(S, 12345)
++		h.meet.on = true
++		var shapes: Array = []
++		var pale: int = 0
++		var toned: int = 0
++		for t in range(240):
++			SimCore.step(S, [null, null])
++			var evs: Array = S.out.fx.duplicate()
++			S.out.fx.clear()
++			S.out.feed.clear()
++			h.consume(S, evs)
++			for q in h.debris.bits:
++				if q.age > SimConst.DT * 1.5:
++					continue
++				shapes.append([q.kind, q.x, q.y, q.vx, q.vy, q.sx, q.sy])
++				if q.kind == VfxDebris.CHUNK:      # a house's chunk left alone is the pale concrete; the ground's flecks and clods are their own colour
++					pale += 1 if not q.walled and q.mode == 0 and q.col == VfxPalette.steel("light") else 0
++					toned += 1 if q.walled else 0
++		meet.append({"shapes": shapes, "pale": pale, "toned": toned, "left": h.debris.wall.a})
++	_check(meet[0]["pale"] > 0 and meet[0]["toned"] == 0, "crashing through, off: the chunks are as they were (%d)" % meet[0]["pale"])
++	_check(meet[1]["toned"] > 0 and meet[1]["pale"] == 0 and meet[1]["left"] == 0.0, "crashing through, on: every chunk off a house is its wall's tone (%d, %d left pale)" % [meet[1]["toned"], meet[1]["pale"]])
++	_check(meet[0]["shapes"] == meet[1]["shapes"], "and the same pieces, sizes and flight (%d)" % (meet[0]["shapes"] as Array).size())
++	cfg["on"] = true
++	var lum := func(c: Color) -> float:
++		var l: Color = c.srgb_to_linear()
++		return 0.2126 * l.r + 0.7152 * l.g + 0.0722 * l.b
++	var SD := SimCore.createSim()
++	SimCore.newMatch(SD, 12345)
++	var hd := VfxHub.new()
++	hd.reset(SD, 4)
++	var least: float = 1.0
++	for i in range(SD.buildings.size()):
++		least = minf(least, minf(lum.call(hd.wall_tones(SD, i)[0]), lum.call(hd.piece_tone(SD, i))))
++	_check(least >= VfxCollapse.p("wall_pieces", "min_lum") - 0.004, "no building's pieces are too dark to see (the darkest %.3f)" % least)
++	_check(lum.call(VfxHub._no_darker(Color(0.6, 0.55, 0.45))) == lum.call(Color(0.6, 0.55, 0.45)), "and a light house's tone is left as it is")
++	cfg["on"] = shipped
++
++
++	_wall_slabs()
++
++
++## A falling building's slabs (collapse_view.gd): with wall_pieces on, a face a little lighter than the wall and two darker sides, always turned from the light.
++func _wall_slabs() -> void:
++	var cfg: Dictionary = VfxCollapse._data["wall_pieces"]
++	var shipped: bool = bool(cfg["on"])
++	var runs: Array = []
++	for on in [false, true]:
++		cfg["on"] = on
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 12345)
++		var bi: int = -1
++		for i in range(S.buildings.size()):
++			if int(S.buildings[i].floors) < 5:
++				bi = i
++				break
++		var b = S.buildings[bi]
++		var h := VfxHub.new()
++		h.destruction_enabled = true
++		h.reset(S, 4)
++		h.collapse.add(S, bi, b.x, b.z, 0.0, b.w, b.h, 0.0, b.x, h.wall_tones(S, bi))
++		var f = h.collapse.falls[0]
++		h.collapse._break(f, f.plan["tiers"][0], 1.0)
++		var v := VfxCollapseView.new()
++		v.update(h, b.x, 4000.0)
++		var slabs: Array = []
++		for i in range(0, v.count, 2):      # each chunk is its slab, then its row of windows
++			var o: int = i * VfxCollapseView.STRIDE
++			slabs.append({"place": [v._buf[o], v._buf[o + 1], v._buf[o + 3], v._buf[o + 4], v._buf[o + 5], v._buf[o + 7]], "col": Color(v._buf[o + 12], v._buf[o + 13], v._buf[o + 14]),
++				"x": v._buf[o + 16], "y": v._buf[o + 17], "shape": v._buf[o + 18], "w": v._buf[o + 19], "dir": Vector2(v._buf[o], v._buf[o + 4]).normalized()})
++		runs.append({"slabs": slabs, "tones": h.wall_tones(S, bi)})
++		v.free()
++	cfg["on"] = shipped
++	var off: Array = runs[0]["slabs"]
++	var lit: Array = runs[1]["slabs"]
++	_check(off.size() > 0 and off.all(func(s): return s.shape == VfxCollapseView.SHAPE_SLAB and s.w == 0.0 and s.x == 1.0), "off, a fallen house's slabs are drawn as they were (%d)" % off.size())
++	_check(lit.size() == off.size() and lit.all(func(s): return s.shape == VfxCollapseView.SHAPE_SIDED), "on, each of them has its two sides (%d)" % lit.size())
++	_check(range(off.size()).all(func(i): return off[i].place == lit[i].place), "the same slabs, sizes and places")
++	var turned: bool = lit.all(func(s):
++		var row := Vector2(-s.dir.y, s.dir.x)
++		var end_n: Vector2 = s.dir * signf(s.x)
++		var side_n: Vector2 = -row * signf(s.y)      # the shader's +y is the quad's lower edge
++		return end_n.dot(VfxCollapseView.LIGHT) <= 0.001 and side_n.dot(VfxCollapseView.LIGHT) <= 0.001)
++	_check(turned, "both darker sides are the ones turned from the light, however the slab lies")
++	var front: float = 0.825      # what the building shader makes of a front wall's tone
++	var tone: float = (runs[0]["tones"][0] as Color).r
++	var dark_tone: float = (runs[0]["tones"][1] as Color).r
++	var ok: bool = true
++	for s in lit:
++		var face: float = s.col.r
++		var of: float = face / (VfxCollapse.p("wall_pieces", "slab_lit"))
++		ok = ok and (absf(of - tone) < 0.02 or absf(of - dark_tone) < 0.02) and face / (of * front) > 1.05 and face * s.w / (of * front) < 0.6
++	_check(ok, "a slab's face is a little lighter than its wall and its sides clearly darker")
++
++
+ ## building_hit.outcome "wall" (a held hit, the wall slam): in on the near face and no burst or ring on the far one, as a crack.
+ func _wall_outcome() -> void:
+ 	print("the wall outcome")
+@@ -12103,7 +12244,7 @@ func _collapse() -> void:
+ 	var off: Array = []
+ 	for g in VfxCollapse.DEFAULTS:
+ 		for k in VfxCollapse.DEFAULTS[g]:
+-			if k != "hit_first" and not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
++			if k != "hit_first" and not (g == "wall_pieces" and k == "on") and not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
+ 				off.append("%s.%s" % [g, k])
+ 	_check(off.is_empty(), "the compiled numbers equal data/vfx/collapse.json (differs: %s)" % ", ".join(PackedStringArray(off)))
+ 	var house: Dictionary = VfxCollapse.plan(400.0, 300.0, 0.0, 1.0)
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index ef946baf8..d1a328168 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -260,6 +260,7 @@ func reset(S: SimState, p_seed: int) -> void:
+ 	glare.reset()
+ 	press.reset()
+ 	stages.reset()
++	stages.piece_tone = piece_tone
+ 	zip.reset()
+ 	dash.reset()
+ 	_burst_at = []
+@@ -911,7 +912,9 @@ func _on_building_hit(S: SimState, e, floored: Dictionary) -> void:
+ 	var outcome: String = String(_g(e, "outcome", "collapse"))
+ 	var link: int = int(_g(e, "link", 1))
+ 	var fz: float = front_z(b)
++	debris.wall = piece_tone(S, bi)
+ 	debris.burst_through(S, b.x, b.w, b.h, fz, xi, yi, xo, yo, dir.x, dir.y, sp, outcome, link)
++	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
+ 	var size: float = clampf(90.0 + 0.02 * b.h, 110.0, 260.0)
+ 	if outcome != "collapse":
+ 		_add_hole(bi, xi, yi, fz, size * 0.85, size * 1.1)
+@@ -949,7 +952,9 @@ func _on_floor_hit(S: SimState, e) -> void:
+ 	var xo: float = b.x + sgn * b.w * 0.5
+ 	var ym: float = (y0 + y1) * 0.5
+ 	debris.pane = VfxPanes.grid(S, b)
++	debris.wall = piece_tone(S, bi)
+ 	debris.floor_hit(S, b.x, b.w, front_z(b), xi, xo, ym, (y1 - y0) * 0.5, dir.x, dir.y, sp, outcome)
++	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
+ 	debris.pane = {}
+ 
+ 
+@@ -968,7 +973,9 @@ func _on_chain_link(S: SimState, e) -> void:
+ 	var z: float = RenderLook.Z_BUILDING_FRONT
+ 	if bi >= 0 and bi < S.buildings.size():
+ 		z = front_z(S.buildings[bi])
++	debris.wall = piece_tone(S, bi)
+ 	debris.chain_tunnel(float(_g(e, "x", _g(e, "x0", 0.0))), float(_g(e, "y", _g(e, "y0", 0.0))), float(_g(e, "x1", 0.0)), float(_g(e, "y1", 0.0)), z, int(_g(e, "link", 1)), 1.0)
++	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
+ 
+ 
+ ## A building falls while Rendering draws it as a collapse (collapse.gd): its chunks and the dust at its base, on the schedule both share. Its holes go with it.
+@@ -1026,10 +1033,31 @@ func wall_tones(S: SimState, bi: int) -> Array:
+ 		var ps: Array = RenderShapes.parts(b, RenderShapes.city_look(b, RenderShapes.look_of(_lane_table, b)), -1.0)
+ 		if not ps.is_empty():
+ 			wall = (ps[0][RenderShapes.COL] as Color) * PlanetView.house_calm   # a piece comes off as dark as its wall stands (run_calm in a Pile-On)
++	if VfxCollapse.wall_pieces_on():
++		var k: float = VfxCollapse.p("wall_pieces", "face_k")      # the front as the building shader lights it: a loose piece is drawn unlit
++		wall = _no_darker(Color(wall.r * k, wall.g * k, wall.b * k))
+ 	wall.a = 1.0
+ 	return [wall, wall.darkened(0.3)]
+ 
+ 
++## The tone the chunks off building bi are made in (debris.wall): its wall's, a little under it; alpha 0 with wall_pieces off.
++func piece_tone(S: SimState, bi: int) -> Color:
++	if not VfxCollapse.wall_pieces_on() or bi < 0 or bi >= S.buildings.size():
++		return Color(0.0, 0.0, 0.0, 0.0)
++	var c: Color = wall_tones(S, bi)[0]
++	var k: float = VfxCollapse.p("wall_pieces", "piece_k")
++	return _no_darker(Color(c.r * k, c.g * k, c.b * k, 1.0))
++
++
++## A piece's tone is never under wall_pieces.min_lum: off a dark tower it reads lighter than the wall instead of vanishing into it.
++static func _no_darker(c: Color) -> Color:
++	var lin: Color = c.srgb_to_linear()
++	var least: float = VfxCollapse.p("wall_pieces", "min_lum")
++	if 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b >= least:
++		return c
++	return VfxBeamLook.at_lum(c, least)
++
++
+ ## A building fell (the sim's building_fall: b, x, y = its depth z, w, depth = its height, mode, delay, cx, rubble, n).
+ ## Its holes go with it. b -1 is a district of implodes folded into one event (n of them).
+ func _on_building_fall(S: SimState, e) -> void:
+@@ -1043,7 +1071,9 @@ func _on_building_fall(S: SimState, e) -> void:
+ 	var fz: float = front_z(null)
+ 	if bi < S.buildings.size():
+ 		fz = front_z(S.buildings[bi])
++	debris.wall = piece_tone(S, bi)
+ 	debris.building_fall(S, float(_g(e, "x", 0.0)), w, h, fz, String(_g(e, "mode", "implode")), float(_g(e, "delay", 0.0)), float(_g(e, "cx", 0.0)))
++	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
+ 
+ 
+ func _add_hole(bi: int, x: float, y: float, z: float, w: float, h: float) -> void:
+diff --git a/tools/schemas/vfx-collapse.schema.json b/tools/schemas/vfx-collapse.schema.json
+index 1fdecb393..a58a3cf47 100644
+--- a/tools/schemas/vfx-collapse.schema.json
++++ b/tools/schemas/vfx-collapse.schema.json
+@@ -8,6 +8,7 @@
+     "version",
+     "plan",
+     "cap",
++    "wall_pieces",
+     "chunk",
+     "dust"
+   ],
+@@ -19,6 +20,23 @@
+     "version": {
+       "const": 1
+     },
++    "wall_pieces": {
++      "type": "object",
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "required": ["on", "face_k", "piece_k", "min_lum", "slab_lit", "slab_shade", "slab_edge"],
++      "properties": {
++        "on": {"type": "boolean"},
++        "face_k": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
++        "piece_k": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
++        "min_lum": {"type": "number", "minimum": 0, "maximum": 0.3},
++        "slab_lit": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
++        "slab_shade": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
++        "slab_edge": {"type": "number", "minimum": 0, "maximum": 0.4}
++      }
++    },
+     "plan": {
+       "type": "object",
+       "additionalProperties": false,
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 9a45fd80e..baa58bb62 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -353,6 +353,15 @@
+       "from": false,
+       "to": true
+     },
++    {
++      "id": "wall_pieces",
++      "what": "Pieces that break off a house are the colour of its wall, lit as it is, not pale concrete. There are as many as before, the same size, flying the same way.",
++      "owner": "VFX (docs/vfx/pending/wall-pieces)",
++      "file": "data/vfx/collapse.json",
++      "path": ["wall_pieces", "on"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "calm_town",
+       "what": "With Reduce flashing on, what the view passes is calmer while it moves fast: lit windows are nearer their walls, and pale walls, trees and grass come down toward the ground around them. Nothing goes away, and in a still or slow view it all looks as before.",

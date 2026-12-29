@@ -1,0 +1,643 @@
+diff --git a/data/vfx/collapse.json b/data/vfx/collapse.json
+index 3c03dd967..890f5b69a 100644
+--- a/data/vfx/collapse.json
++++ b/data/vfx/collapse.json
+@@ -53,6 +53,16 @@
+   "front_r_max": 46,
+   "front_z": -20
+  },
++ "into_hole": {
++    "_note": "A fall that knows the ground under it (docs/vfx/fall-into-hole.md). Off until Rendering's fall reads the same plan. falls: buildings throwing pieces at once (cap.falls is the number while it is off). ceiling: quads a blast may put up, two a piece or puff: the dust is shed first, down to dust_min puffs, then the smallest pieces. hole_min: a drop under the building of this much or more is a hole (world units, a fighter is 75): it does not wait for the ripple, its tiers break break_s apart and fall to the bottom. reach: how far from the blast a folded building is looked for.",
++    "on": false,
++    "falls": 32,
++    "ceiling": 540,
++    "dust_min": 40,
++    "hole_min": 75,
++    "break_s": 0.15,
++    "reach": 6000
++ },
+  "meet": {
+   "enabled": true,
+   "count_base": 0.4,
+diff --git a/docs/vfx/fall-into-hole.md b/docs/vfx/fall-into-hole.md
+new file mode 100644
+index 000000000..9f2d66e77
+--- /dev/null
++++ b/docs/vfx/fall-into-hole.md
+@@ -0,0 +1,50 @@
++# A house falls into the hole under it (row `house_into_hole`)
++
++Orb, 27 December, after a full beam into a village: the houses looked like tall buildings buried in the dirt. Orb wants to see the building destruction.
++
++This is the effects' half: the pieces, the dust and the fall's plan. The house itself is drawn by Rendering's fall, and the floor height comes from World. Switch: `data/vfx/collapse.json` `into_hole.on`, off. Keep it off until Rendering's fall reads the same plan, or the pieces and the house will not keep time.
++
++## What it does, on
++
++| before | on |
++|---|---|
++| pieces start at the ground height on the fighters' line | from the house's own floor line |
++| each piece's landing height is fixed when it breaks off | it lands on the ground under itself, as that ground is when it gets there; lying pieces go down if it is dug again |
++| dust rises at the fighters' line's height | on the ground under each puff |
++| the plan knows nothing of a hole | a drop of 75 units (one fighter) or more: no ripple wait, the walls break 0.15 s after the top, both fall to the bottom, leaning toward the deeper side |
++| 8 buildings throw pieces; an older fall is removed before it has thrown any | 32 |
++| buildings past the sim's 24 events a tick throw nothing from here | each is found and falls like the rest |
++
++## Cost ceiling
++
++Counted from the code, not measured. A piece or a puff is two quads.
++
++| blast | pieces | puffs | quads at once |
++|---|---|---|---|
++| 8 houses today | 112 (7 a tier) | 150 (the cap) | 524 |
++| 32 houses, no ceiling | 360 (the cap) | 150 | 1,020 |
++| 32 houses, ceiling 540 | 192 (3 a tier) | 78 at most | 540 at most |
++
++`into_hole.ceiling` sheds the dust first, down to `dust_min` (40 puffs), then each tier throws fewer pieces, keeping the largest. Nothing already in the air is removed to make room for a piece; the oldest puffs, which are shrinking, are. Eight houses stay under it, so they look as they would without it.
++
++Other costs on: the ground is read once a tick under each piece and puff (at most 270 reads), and on the tick of a summary event every building is looked at once. Performance to time it.
++
++## World: the floor height, `floorY`
++
++- `floorY` on the `building_fall` event (`SimState.FxEvent`, default `NAN`): the height the building's floor stood at **before this blow dug anything**. On every event that names a building. Left out of `FX_FIELDS`, like `rubbleR`, so no reference match changes.
++- Buildings past the 24th have no event of their own. The same name on the building record covers them; the effects read `floorY` from the event, then from the building.
++- Without it, both halves use the floor line as it is now, which has already followed the dig. A house whose whole footprint is dug then starts down in the hole.
++
++## Rendering: the same numbers
++
++- `VfxCollapse.into_hole_on()`: the switch.
++- `VfxCollapse.floor_of(S, event, building)`: the floor line.
++- `VfxCollapse.hole_under(S, x, z, w, floor)`: `x` the drop under the building, `y` the side that is deeper.
++- `VfxCollapse.wait_of(delay, drop)`: the ripple's delay, none over a hole.
++- `VfxCollapse.plan(h, w, delay, away, drop, way)`: the tiers then break and land as the pieces do. `pose` scales the fall by `k`, so pass `drop / k` for a house drawn lower than its full height.
++- Rendering's footing is the other half of what Orb saw: nothing drawn below the floor line but a short footing.
++- The pool of 48 boxes (12 in front) holds 24 houses; past it a tier is not drawn.
++
++## Checks
++
++`render/vfx/tools/effects_check.gd` `_into_hole`: after a blast of 32 every house has thrown pieces; no piece starts below its floor line from before the dig; every lying piece is on the ground at its own spot; 32 houses stay under the ceiling; eight throw every piece; folded houses fall one by one; no hole, the plan is as it was. **Written, not run.**
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index 7bad1a22e..297873d5c 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -19,7 +19,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/vfx/collapse.gd b/render/vfx/collapse.gd
+index 222c7cf16..7adeb244d 100644
+--- a/render/vfx/collapse.gd
++++ b/render/vfx/collapse.gd
+@@ -15,6 +15,7 @@ const DEFAULTS: Dictionary = {
+ 	"chunk": {"per_tier": 7, "size_min": 26.0, "size_max": 74.0, "side_speed": 260.0, "up_speed": 180.0, "spin": 7.0, "rest_s": 1.4, "dark": 0.35},
+ 	"dust": {"per_tier": 9, "r_min": 22.0, "r_max": 66.0, "flat": 0.62, "grow_s": 0.45, "hold_s": 0.35, "shrink_s": 0.7, "speed": 520.0, "drag": 0.93, "front_r_max": 46.0, "front_z": -20.0},
+ 	"meet": {"enabled": true, "count_base": 0.4, "count_max": 1.2, "chain_k": 0.65, "chain_floor": 0.3, "embed_k": 2.0, "ratio_min": 0.7, "ratio_max": 2.4, "tier_step": 1.4, "size_step": 1.1, "plates_min": 3.0, "plates_max": 8.0, "house_k": 0.4, "low_k": 0.7, "tall_k": 1.0, "plate_len_min": 60.0, "plate_len_max": 105.0, "plate_thin": 0.14, "slab_thin": 0.4, "heap_r_w": 0.75, "z_clear": 60.0, "chain_s": 1.5, "gap_s": 0.17, "gap_reduced_s": 0.33, "let_go_s": 0.25, "slide_dust_s": 0.15, "crown_every": 0.2, "glance_k": 0.06, "hit_plate_k": 1.5, "hit_fly_k": 1.7, "graze_speed": 900.0},
++	"into_hole": {"on": false, "falls": 32, "ceiling": 540, "dust_min": 40, "hole_min": 75.0, "break_s": 0.15, "reach": 6000.0},
+ }
+ 
+ class Fall:
+@@ -31,6 +32,7 @@ class Fall:
+ 	var landed: int = 0
+ 	var cols: Array = []          # facade tones for the chunks: the wall, the dark
+ 	var biome: String = "plains"
++	var live: bool = false        # into_hole: its pieces and dust read the ground under them as they arrive
+ 
+ class Chunk:
+ 	var x: float = 0.0
+@@ -46,6 +48,8 @@ class Chunk:
+ 	var floor_y: float = 0.0      # where it comes to rest
+ 	var rest: float = 0.0         # seconds lain there
+ 	var lying: bool = false
++	var live: bool = false        # into_hole: rests on the ground under it, whatever that is when it gets there (floor_y is not read)
++	var bi: int = -1              # the building it broke off
+ 
+ class Puff:
+ 	var x: float = 0.0
+@@ -56,6 +60,7 @@ class Puff:
+ 	var r_max: float = 90.0
+ 	var lift: float = 0.0         # the bank's second tone stands a little higher
+ 	var biome: String = "plains"
++	var live: bool = false        # into_hole: follows the ground as it rolls
+ 
+ var falls: Array = []
+ var chunks: Array = []
+@@ -106,19 +111,63 @@ static func p(group: String, key: String) -> float:
+ ## The fall's schedule, a pure function of the building's height and width, its ripple delay and which side is away from the blast (+1 or -1). Times are seconds after the fall starts
+ ## (the tick's sim time plus the event's delay); heights are above the base. Tiers are listed top first: each breaks, drops under gravity onto the heap and lands, and tips toward `lean_dir`.
+ ## This is the one both the building's own fall and these effects read (docs/vfx/collapse.md).
+-static func plan(h: float, w: float, delay: float, away: float) -> Dictionary:
++## `drop`: how far the ground under the building now lies below the floor it stood on (hole_under), `way`: the side it lies deeper (+1, -1, 0). With a drop of into_hole.hole_min or more the tiers break
++## into_hole.break_s apart (never later than usual), fall on past the floor line to the bottom, the fall lasts until the last one gets there, and it leans toward the hole. Left out, the plan is as it was.
++static func plan(h: float, w: float, delay: float, away: float, drop: float = 0.0, way: float = 0.0) -> Dictionary:
+ 	var k: float = clampf((h - p("plan", "dur_h0")) / maxf(p("plan", "dur_h1") - p("plan", "dur_h0"), 1.0), 0.0, 1.0)
+ 	var dur: float = lerpf(p("plan", "dur_min"), p("plan", "dur_max"), k)
+ 	var n: int = clampi(int(round(h / p("plan", "tier_h"))) + 1, int(p("plan", "tiers_min")), int(p("plan", "tiers_max")))
+ 	var tiers: Array = []
+ 	var th: float = h / float(n)
++	var holed: bool = drop >= p("into_hole", "hole_min")
++	var last: float = 0.0
+ 	for i in range(n):
+ 		var y1: float = h - th * float(i)
+ 		var y0: float = y1 - th
+ 		var br: float = p("plan", "break_share") * dur * float(i) / float(n)
+ 		var land: float = minf(br + sqrt(2.0 * maxf(y0 + 0.5 * th, th * 0.5) / G), dur - 0.1)
+-		tiers.append({"y0": y0, "y1": y1, "brk": br, "land": maxf(land, br + 0.1), "lean": lerpf(p("plan", "lean_top"), p("plan", "lean_base"), float(i) / float(maxi(n - 1, 1)))})
+-	return {"dur": dur, "lean_dir": 1.0 if away >= 0.0 else -1.0, "delay": delay, "w": w, "h": h, "tiers": tiers}
++		if holed:
++			br = minf(br, p("into_hole", "break_s") * float(i))
++			land = br + sqrt(2.0 * maxf(y0 + 0.5 * th + drop, th * 0.5) / G)
++		land = maxf(land, br + 0.1)
++		last = maxf(last, land)
++		tiers.append({"y0": y0, "y1": y1, "brk": br, "land": land, "lean": lerpf(p("plan", "lean_top"), p("plan", "lean_base"), float(i) / float(maxi(n - 1, 1)))})
++	var lean: float = 1.0 if away >= 0.0 else -1.0
++	if holed:
++		dur = maxf(dur, last + 0.1)
++		if way != 0.0:
++			lean = way
++	return {"dur": dur, "lean_dir": lean, "delay": delay, "w": w, "h": h, "tiers": tiers, "drop": drop if holed else 0.0}
++
++
++## The data's switch for a fall that knows the ground under it (docs/vfx/fall-into-hole.md). Off, everything here is as it was.
++static func into_hole_on() -> bool:
++	return p("into_hole", "on") > 0.5
++
++
++## The floor line a falling building stood on: `floorY` from its fall event or from the building (World's: the height before the blow dug anything), else the floor line as it is now, which has followed the dig.
++static func floor_of(S: SimState, e, b) -> float:
++	for src in [e, b]:
++		var v = src.get("floorY") if src != null else null
++		if v != null and not is_nan(float(v)):
++			return float(v)
++	return WorldStructures.baseY(S, b)
++
++
++## x: how far the ground under a building at (bx, bz), w wide, lies below floor_y (the mean of its two sides and middle; never under 0). y: the side that is deeper (+1 or -1; 0: level).
++static func hole_under(S: SimState, bx: float, bz: float, w: float, floor_y: float) -> Vector2:
++	var left: float = WorldTerrain.groundY(S, SimWrap.wrap(bx - 0.5 * w), bz)
++	var mid: float = WorldTerrain.groundY(S, bx, bz)
++	var right: float = WorldTerrain.groundY(S, SimWrap.wrap(bx + 0.5 * w), bz)
++	var way: float = 0.0
++	if absf(left - right) > 1.0:
++		way = -1.0 if left < right else 1.0
++	return Vector2(maxf(0.0, floor_y - (left + mid + right) / 3.0), way)
++
++
++## The ripple's delay, none for a building whose ground is gone: it does not hang over the hole.
++static func wait_of(delay: float, drop: float) -> float:
++	return 0.0 if drop >= p("into_hole", "hole_min") else delay
+ 
+ 
+ func reset(seed: int) -> void:
+@@ -148,16 +197,21 @@ static func struck(plan_in: Dictionary, hit_h: float, way: float) -> Dictionary:
+ 	var th: float = h / float(n)
+ 	var hi: int = clampi(int(floor((h - clampf(hit_h, 0.0, maxf(h - 1.0, 0.0))) / th)), 0, n - 1)   # tiers run from the top: 0 is the top one
+ 	var out: Array = []
++	var drop: float = float(plan_in.get("drop", 0.0))
++	var last: float = 0.0
+ 	for i in range(n):
+ 		var t: Dictionary = (tiers[i] as Dictionary).duplicate()
+ 		var br: float = 0.0 if i <= hi else p("plan", "hit_wait_s") + p("plan", "break_share") * dur * float(i - hi - 1) / float(n)
+-		var fall: float = sqrt(2.0 * maxf(float(t["y0"]) + 0.5 * th, th * 0.5) / G)
++		var fall: float = sqrt(2.0 * maxf(float(t["y0"]) + 0.5 * th + drop, th * 0.5) / G)
+ 		t["brk"] = br
+-		t["land"] = maxf(minf(br + fall, dur - 0.1), br + 0.1)
++		t["land"] = maxf(br + fall if drop > 0.0 else minf(br + fall, dur - 0.1), br + 0.1)
++		last = maxf(last, float(t["land"]))
+ 		t["push"] = way * p("plan", "hit_push") * (0.5 + 0.5 * float(i + 1) / float(hi + 1)) if i <= hi else 0.0   # the tier struck goes hardest
+ 		out.append(t)
+ 	var q: Dictionary = plan_in.duplicate()
+ 	q["tiers"] = out
++	if drop > 0.0:
++		q["dur"] = maxf(dur, last + 0.1)
+ 	if way != 0.0:
+ 		q["lean_dir"] = way
+ 	return q
+@@ -170,9 +224,10 @@ static func way_of(hit, bx: float) -> float:
+ 	return 1.0 if SimWrap.sdx(float(hit.x), bx) >= 0.0 else -1.0
+ 
+ 
+-## A building_fall (implode). `z` is its front face, `ground` the ground under it, `cols` two tones of its wall.
+-func add(S: SimState, bi: int, x: float, z: float, ground: float, w: float, h: float, delay: float, cx: float, cols: Array) -> void:
+-	while falls.size() >= int(p("cap", "falls")):      # the oldest gives way
++## A building_fall (implode). `z` is its front face, `ground` the ground under it (with into_hole on: the floor line it stood on), `cols` two tones of its wall. `drop`, `way`: the hole under it (hole_under).
++func add(S: SimState, bi: int, x: float, z: float, ground: float, w: float, h: float, delay: float, cx: float, cols: Array, drop: float = 0.0, way: float = 0.0) -> void:
++	var live: bool = into_hole_on()
++	while falls.size() >= int(p("into_hole" if live else "cap", "falls")):      # the oldest gives way
+ 		falls.remove_at(0)
+ 		made["given_way"] = int(made.get("given_way", 0)) + 1
+ 	var f := Fall.new()
+@@ -182,8 +237,9 @@ func add(S: SimState, bi: int, x: float, z: float, ground: float, w: float, h: f
+ 	f.g = ground
+ 	f.w = w
+ 	f.h = h
+-	f.t0 = S.T + delay
+-	f.plan = plan(h, w, delay, SimWrap.sdx(cx, x))
++	f.live = live
++	f.t0 = S.T + (wait_of(delay, drop) if live else delay)
++	f.plan = plan(h, w, delay, SimWrap.sdx(cx, x), drop, way)
+ 	f.cols = cols
+ 	f.biome = VfxPalette.biome_key(x)
+ 	falls.append(f)
+@@ -207,8 +263,29 @@ func step(S: SimState, dt: float, q: float = 1.0) -> void:
+ 			falls.remove_at(i)
+ 		else:
+ 			i += 1
+-	_move_chunks(dt)
+-	_move_dust(dt)
++	_move_chunks(S, dt)
++	_move_dust(S, dt)
++
++
++## into_hole's ceiling on what a blast puts up, in pieces and puffs together (each is two quads).
++static func _room() -> int:
++	return int(p("into_hole", "ceiling")) / 2
++
++
++## Past the ceiling the dust goes first: the oldest puffs, which are the ones shrinking, down to what the pieces leave (never under into_hole.dust_min).
++func _shed_dust() -> void:
++	var most: int = maxi(_room() - chunks.size(), int(p("into_hole", "dust_min")))
++	while dust.size() > most:
++		dust.remove_at(0)
++		made["shed_dust"] = int(made.get("shed_dust", 0)) + 1
++
++
++## Pieces a tier throws when every fall standing now is to have its share of the ceiling.
++func _share() -> int:
++	var tiers_all: int = 0
++	for f: Fall in falls:
++		tiers_all += (f.plan["tiers"] as Array).size()
++	return maxi(1, (_room() - int(p("into_hole", "dust_min"))) / maxi(tiers_all, 1))
+ 
+ 
+ ## Chunks break off a tier: across its width, out to the sides and to the side it leans to, spinning.
+@@ -217,6 +294,7 @@ func _break(f: Fall, tier: Dictionary, q: float) -> void:
+ 	var dir: float = float(f.plan["lean_dir"])
+ 	var y0: float = float(tier["y0"])
+ 	var y1: float = float(tier["y1"])
++	var made_now: Array = []
+ 	for k in range(n):
+ 		var c := Chunk.new()
+ 		var u: float = _rng.range_(-0.5, 0.5)
+@@ -231,11 +309,26 @@ func _break(f: Fall, tier: Dictionary, q: float) -> void:
+ 		c.sy = c.sx * _rng.range_(0.45, 0.8)
+ 		var cols: Array = f.cols
+ 		c.col = cols[0] if _rng.next() < 0.7 else cols[1]
+-		c.floor_y = f.g + _rng.range_(0.0, minf(f.h * 0.08, 90.0))
+-		while chunks.size() >= int(p("cap", "chunks")):
++		c.bi = f.bi
++		c.live = f.live
++		if not f.live:
++			c.floor_y = f.g + _rng.range_(0.0, minf(f.h * 0.08, 90.0))
++		made_now.append(c)
++	var most: int = int(p("cap", "chunks"))
++	if f.live:
++		most = mini(most, _room() - int(p("into_hole", "dust_min")))
++		var share: int = _share()
++		if made_now.size() > share:      # the smallest pieces are the ones not thrown
++			made_now.sort_custom(func(a, b): return a.sx * a.sy > b.sx * b.sy)
++			made["shed_chunks"] = int(made.get("shed_chunks", 0)) + made_now.size() - share
++			made_now.resize(share)
++	for c: Chunk in made_now:
++		while chunks.size() >= most:
+ 			chunks.remove_at(0)
+ 		chunks.append(c)
+-	made["chunks"] = int(made.get("chunks", 0)) + n
++	if f.live:
++		_shed_dust()
++	made["chunks"] = int(made.get("chunks", 0)) + made_now.size()
+ 
+ 
+ ## Dust rolls out at the base as a tier lands: solid puffs both ways along the ground, more with a higher tier and more to the side it leans to.
+@@ -248,8 +341,9 @@ func _land(S: SimState, f: Fall, tier: Dictionary, index: int, q: float) -> void
+ 		var d := Puff.new()
+ 		var side: float = dir if k % 3 != 2 else -dir
+ 		d.x = SimWrap.wrap(f.x + side * _rng.range_(0.3, 0.6) * f.w)
+-		d.y = f.g
+ 		d.z = f.z + _rng.range_(2.0, 14.0)
++		d.live = f.live
++		d.y = WorldTerrain.groundY(S, d.x, d.z) if f.live else f.g      # up from where the pieces arrive
+ 		d.vx = side * _rng.range_(0.35, 1.0) * p("dust", "speed")
+ 		d.r_max = _rng.range_(p("dust", "r_min"), p("dust", "r_max")) * clampf(0.7 + f.h / 2400.0, 0.7, 1.6)
+ 		if front:
+@@ -259,10 +353,17 @@ func _land(S: SimState, f: Fall, tier: Dictionary, index: int, q: float) -> void
+ 		while dust.size() >= int(p("cap", "dust")):
+ 			dust.remove_at(0)
+ 		dust.append(d)
++	if f.live:
++		_shed_dust()
+ 	made["dust"] = int(made.get("dust", 0)) + n
+ 
+ 
+-func _move_chunks(dt: float) -> void:
++## Where a live piece rests: on the ground at its own spot, as that ground is now.
++static func rest_y(S: SimState, c: Chunk) -> float:
++	return WorldTerrain.groundY(S, c.x, c.z) + c.sy * 0.4
++
++
++func _move_chunks(S: SimState, dt: float) -> void:
+ 	var g: float = G
+ 	var rest_s: float = p("chunk", "rest_s")
+ 	var i: int = 0
+@@ -273,19 +374,28 @@ func _move_chunks(dt: float) -> void:
+ 			if c.rest >= rest_s:
+ 				chunks.remove_at(i)
+ 				continue
++			if c.live:
++				c.y = rest_y(S, c)      # dug again under it, it goes down with the ground
+ 		else:
+ 			c.vy -= g * dt
+ 			c.x = SimWrap.wrap(c.x + c.vx * dt)
+ 			c.y += c.vy * dt
+ 			c.rot += c.spin * dt
+-			if c.y <= c.floor_y and c.vy < 0.0:
+-				c.y = c.floor_y
++			var down: bool = false
++			var at: float = c.floor_y
++			if c.live:
++				at = rest_y(S, c)
++				down = c.y <= at and (c.vy < 0.0 or c.y < at - c.sy * 0.4)      # falling onto it, or flown into a crater's wall
++			else:
++				down = c.y <= at and c.vy < 0.0
++			if down:
++				c.y = at
+ 				c.lying = true
+ 				c.rot = 0.0 if absf(cos(c.rot)) > 0.5 else PI * 0.5 * 0.15    # lies flat, or nearly
+ 		i += 1
+ 
+ 
+-func _move_dust(dt: float) -> void:
++func _move_dust(S: SimState, dt: float) -> void:
+ 	var life: float = p("dust", "grow_s") + p("dust", "hold_s") + p("dust", "shrink_s")
+ 	var drag: float = pow(p("dust", "drag"), dt * 60.0)
+ 	var i: int = 0
+@@ -297,6 +407,8 @@ func _move_dust(dt: float) -> void:
+ 			continue
+ 		d.vx *= drag
+ 		d.x = SimWrap.wrap(d.x + d.vx * dt)
++		if d.live:
++			d.y = WorldTerrain.groundY(S, d.x, d.z)
+ 		i += 1
+ 
+ 
+diff --git a/render/vfx/tools/effects_check.gd b/render/vfx/tools/effects_check.gd
+index 14f052f5c..11afc6ed8 100644
+--- a/render/vfx/tools/effects_check.gd
++++ b/render/vfx/tools/effects_check.gd
+@@ -262,6 +262,7 @@ func _run() -> void:
+ 	_dash_full()
+ 	_soft_blows()
+ 	_collapse()
++	_into_hole()
+ 	_meet_hits()
+ 	_meteor()
+ 	_flight_lines()
+@@ -12244,9 +12245,11 @@ func _collapse() -> void:
+ 	var off: Array = []
+ 	for g in VfxCollapse.DEFAULTS:
+ 		for k in VfxCollapse.DEFAULTS[g]:
+-			if k != "hit_first" and not (g == "wall_pieces" and k == "on") and not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
++			if k != "hit_first" and not (g == "into_hole" and k == "on") and not (g == "wall_pieces" and k == "on") and not is_equal_approx(VfxCollapse.p(g, k), float(VfxCollapse.DEFAULTS[g][k])):
+ 				off.append("%s.%s" % [g, k])
+ 	_check(off.is_empty(), "the compiled numbers equal data/vfx/collapse.json (differs: %s)" % ", ".join(PackedStringArray(off)))
++	var hole_was: bool = VfxCollapse.into_hole_on()
++	VfxCollapse._data["into_hole"]["on"] = false      # the rows here are the fall without into_hole, which has its own (_into_hole)
+ 	var house: Dictionary = VfxCollapse.plan(400.0, 300.0, 0.0, 1.0)
+ 	var tower: Dictionary = VfxCollapse.plan(4000.0, 700.0, 0.2, -1.0)
+ 	_check(is_equal_approx(float(house.dur), 1.5) and is_equal_approx(float(tower.dur), 2.0) and (house.tiers as Array).size() == 2 and (tower.tiers as Array).size() == 6, "a house falls in 1.5 s in two tiers, a tall tower in 2.0 s in six (%.2f/%d, %.2f/%d)" % [house.dur, house.tiers.size(), tower.dur, tower.tiers.size()])
+@@ -12360,9 +12363,104 @@ func _collapse() -> void:
+ 	h0.consume(S, [VfxMock.building_fall(S, 0, "implode", 0.0, S.buildings[0].x)])
+ 	_check(h0.collapse.falls.is_empty() and h0.collapse.chunks.is_empty(), "switched off, a fall makes no collapse and keeps today's dust (%d jobs)" % h0.debris.jobs.size())
+ 	view.queue_free()
++	VfxCollapse._data["into_hole"]["on"] = hole_was
+ 
+ 
+ ## One unfrozen tick for a hub, with the sim's clock moved on by hand (the collapse reads S.T): no match, so a hit-stop cannot hold the test still.
++## A fall that knows the ground under it (collapse.json into_hole; docs/vfx/fall-into-hole.md): every house of a big blast throws pieces, from its own floor line, onto the ground under each piece.
++func _into_hole() -> void:
++	print("a house falls into the hole under it: its floor line, the ground, the whole village")
++	VfxCollapse.warm()
++	var was_on: bool = VfxCollapse.into_hole_on()
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 12345, {"p1": true, "p2": true}, {"horde": false})
++	var standing: Array = []
++	for k in range(S.buildings.size()):
++		if S.buildings[k].alive:
++			standing.append(k)
++	_check(standing.size() >= 40, "enough buildings to drop a village (%d)" % standing.size())
++	VfxCollapse._data["into_hole"]["on"] = false
++	var plain: Dictionary = VfxCollapse.plan(340.0, 300.0, 0.3, 1.0)
++	var deep: Dictionary = VfxCollapse.plan(340.0, 300.0, 0.3, 1.0, 320.0, -1.0)
++	_check(plain == VfxCollapse.plan(340.0, 300.0, 0.3, 1.0, 0.0, 0.0) and float(plain.drop) == 0.0, "no hole under it: the plan it had")
++	_check(float(deep.lean_dir) == -1.0 and float(deep.tiers[1].brk) <= 0.151 and float(deep.tiers[0].land) > float(plain.tiers[0].land) and float(deep.dur) >= float(deep.tiers[1].land) + 0.09, "over a hole 320 deep the walls go 0.15 s after the top, both reach the bottom (%.2f, %.2f s) and it leans in" % [deep.tiers[0].land, deep.tiers[1].land])
++	_check(VfxCollapse.wait_of(0.8, 320.0) == 0.0 and VfxCollapse.wait_of(0.8, 10.0) == 0.8, "over a hole it does not wait for the ripple")
++	VfxCollapse._data["into_hole"]["on"] = true
++	var n: int = 32
++	var h := VfxHub.new()
++	h.reset(S, 12345)
++	h.collapse_on = true
++	var floors: Dictionary = {}
++	for k in range(n):
++		var bi: int = standing[k]
++		var b = S.buildings[bi]
++		floors[bi] = WorldTerrain.groundY(S, b.x, b.z) + 400.0      # the floor line it stood on, with 400 dug from under it since
++		h._on_collapse(S, {"b": bi, "x": b.x, "w": b.w, "depth": b.h, "delay": 0.5, "cx": b.x - 400.0, "floorY": floors[bi]})
++	_check(h.collapse.falls.size() == n, "%d houses down at once all fall (%d)" % [n, h.collapse.falls.size()])
++	var view := VfxCollapseView.new()
++	root.add_child(view)
++	var seen: Dictionary = {}
++	var low_start: int = 0
++	var off_ground: int = 0
++	var lain: int = 0
++	var most_quads: int = 0
++	for i in range(int(6.0 * 60.0)):
++		_collapse_tick(h, S)
++		for c: VfxCollapse.Chunk in h.collapse.chunks:
++			if not seen.has(c.get_instance_id()):
++				seen[c.get_instance_id()] = c.bi
++				if c.y < float(floors[c.bi]) - 12.0:      # (a tick's fall of a piece thrown downward)
++					low_start += 1
++			if c.lying:
++				lain += 1
++				if absf(c.y - VfxCollapse.rest_y(S, c)) > 0.5:
++					off_ground += 1
++		view.update(h, S.buildings[standing[0]].x, 1.0e7)
++		most_quads = maxi(most_quads, view.count)
++	var threw: Dictionary = {}
++	for id in seen:
++		threw[seen[id]] = true
++	_check(threw.size() == n, "every one of them has thrown pieces (%d of %d)" % [threw.size(), n])
++	_check(low_start == 0, "no piece starts below its house's floor line from before the dig (%d did)" % low_start)
++	_check(lain > 0 and off_ground == 0, "every lying piece is on the ground at its own spot (%d of %d off it)" % [off_ground, lain])
++	_check(most_quads > 0 and most_quads <= int(VfxCollapse.p("into_hole", "ceiling")), "%d houses put %d quads up at the most, under the ceiling of %d" % [n, most_quads, int(VfxCollapse.p("into_hole", "ceiling"))])
++	_check(int(h.collapse.made.get("shed_chunks", 0)) > 0, "past the ceiling the smallest pieces are not thrown (%d)" % int(h.collapse.made.get("shed_chunks", 0)))
++	# Eight houses are under the ceiling: nothing of theirs is shed for the pieces.
++	var h8 := VfxHub.new()
++	h8.reset(S, 12345)
++	h8.collapse_on = true
++	for k in range(8):
++		var b8 = S.buildings[standing[k]]
++		h8._on_collapse(S, {"b": standing[k], "x": b8.x, "w": b8.w, "depth": 340.0, "delay": 0.0, "cx": b8.x - 400.0})
++	for i in range(180):
++		_collapse_tick(h8, S)
++	_check(int(h8.collapse.made.get("shed_chunks", 0)) == 0, "eight houses throw every piece")
++	# Past the sim's cap the rest come as one summary: they are found and fall like the others.
++	var hm := VfxHub.new()
++	hm.reset(S, 12345)
++	hm.collapse_on = true
++	var cx: float = S.buildings[standing[0]].x
++	var near: Array = []
++	for k in standing:
++		if absf(SimWrap.sdx(cx, S.buildings[k].x)) <= VfxCollapse.p("into_hole", "reach") and near.size() < 10:
++			near.append(k)
++	for k in near:
++		S.buildings[k].alive = false
++	var sum := SimState.FxEvent.new()
++	sum.type = "building_fall"
++	sum.mode = "implode"
++	sum.b = -1.0
++	sum.cx = cx
++	sum.x = cx
++	sum.n = near.size()
++	hm.consume(S, [sum])
++	_check(near.size() > 0 and hm.collapse.falls.size() == near.size(), "the houses folded into one event fall one by one (%d of %d)" % [hm.collapse.falls.size(), near.size()])
++	for k in near:
++		S.buildings[k].alive = true
++	view.queue_free()
++	VfxCollapse._data["into_hole"]["on"] = was_on
++
++
+ func _collapse_tick(h: VfxHub, S: SimState) -> void:
+ 	S.T += SimConst.DT
+ 	var t := SimState.FxEvent.new()
+diff --git a/render/vfx/vfx_hub.gd b/render/vfx/vfx_hub.gd
+index d1a328168..8b39bd277 100644
+--- a/render/vfx/vfx_hub.gd
++++ b/render/vfx/vfx_hub.gd
+@@ -154,6 +154,7 @@ var variant_debris_enabled: bool = VfxLook.VARIANT_DEBRIS_DEFAULT   # the ten ge
+ var debris := VfxDebris.new()
+ var collapse_on: bool = false                     # Rendering's collapse of a fallen building is on: it draws the fall, this hub its chunks and dust (collapse.gd; docs/vfx/collapse.md). Their code sets it beside their switch. Off: today's skirt of dust
+ var collapse := VfxCollapse.new()
++var _down: Dictionary = {}                         # into_hole: buildings already known to be down, so the ones a summary fall folds in can be found (_folded)
+ var _stood: Dictionary = {}                       # building -> the height it last stood at, kept round the fighters (_keep_heights): a struck fall needs it (_struck_fall)
+ var _stood_x := PackedFloat64Array()              # ... and each fighter's x last tick, to tell which bodies are moving
+ var meet := VfxMeet.new()                         # a sent body meeting a building (meet_hit.gd); off until data/vfx/collapse.json `meet.enabled`
+@@ -268,6 +269,11 @@ func reset(S: SimState, p_seed: int) -> void:
+ 	if not is_other:
+ 		ParticleView.calm_burst = []
+ 	collapse.reset(seed)
++	_down.clear()
++	if VfxCollapse.into_hole_on():
++		for i in range(S.buildings.size()):
++			if not S.buildings[i].alive:
++				_down[i] = true
+ 	_stood.clear()
+ 	_stood_x.resize(0)
+ 	meet.reset(seed)
+@@ -715,6 +721,11 @@ func _consume(S: SimState, events: Array) -> void:
+ 					if plough != null:
+ 						plough.knock(S, e)
+ 				"building_fall":
++					if VfxCollapse.into_hole_on():
++						if int(_g(e, "b", -1)) >= 0:
++							_down[int(_g(e, "b", -1))] = true
++						elif collapse_on:
++							_folded(S, e)
+ 					if collapse_on and int(_g(e, "b", -1)) >= 0 and (String(_g(e, "mode", "implode")) == "implode" or (VfxCollapse.hit_first() and met.has(int(_g(e, "b", -1))))):
+ 						_on_collapse(S, e)
+ 						_struck_fall(S, e, met.get(int(_g(e, "b", -1))))
+@@ -988,7 +999,32 @@ func _on_collapse(S: SimState, e) -> void:
+ 	var fz: float = front_z(null)
+ 	if bi < S.buildings.size():
+ 		fz = front_z(S.buildings[bi])
+-	collapse.add(S, bi, x, fz, WorldTerrain.groundY(S, x), w, h, float(_g(e, "delay", 0.0)), float(_g(e, "cx", x)), wall_tones(S, bi))
++	var ground: float = WorldTerrain.groundY(S, x)
++	var hole := Vector2.ZERO
++	if VfxCollapse.into_hole_on() and bi >= 0 and bi < S.buildings.size():
++		var b = S.buildings[bi]
++		ground = VfxCollapse.floor_of(S, e, b)      # its pieces start from its own floor line, not from the ground on the fighters' line
++		hole = VfxCollapse.hole_under(S, x, b.z, w, ground)
++	collapse.add(S, bi, x, fz, ground, w, h, float(_g(e, "delay", 0.0)), float(_g(e, "cx", x)), wall_tones(S, bi), hole.x, hole.y)
++
++
++## The buildings a blast brought down past the sim's cap of fall events come as one summary (b -1, n of them): each is found here (down, not yet known, nearest the blast first) and falls like the rest.
++func _folded(S: SimState, e) -> void:
++	var cx: float = float(_g(e, "cx", 0.0))
++	var reach: float = VfxCollapse.p("into_hole", "reach")
++	var found: Array = []
++	for i in range(S.buildings.size()):
++		var b = S.buildings[i]
++		if b.alive:
++			_down.erase(i)      # (a rollback can stand one up again)
++		elif not _down.has(i) and absf(SimWrap.sdx(cx, b.x)) <= reach:
++			found.append(Vector2(absf(SimWrap.sdx(cx, b.x)), i))
++	found.sort()      # by distance, then index
++	for k in range(mini(int(_g(e, "n", 0.0)), found.size())):
++		var i: int = int(found[k].y)
++		var b = S.buildings[i]
++		_down[i] = true
++		_on_collapse(S, {"b": i, "x": b.x, "w": b.w, "depth": b.h, "delay": clampf(found[k].x / WorldStructures.IMPLODE_SPEED, 0.0, WorldStructures.IMPLODE_MAX_DELAY), "cx": cx})
+ 
+ 
+ ## The fall just added, when a body met that building on this tick: it breaks at the hit first (VfxCollapse.struck; off unless plan.hit_first).
+@@ -999,7 +1035,7 @@ func _struck_fall(S: SimState, e, hit) -> void:
+ 	var f = collapse.falls[collapse.falls.size() - 1]
+ 	if f.bi == bi:
+ 		f.k = clampf(float(_stood.get(bi, f.h)) / maxf(f.h, 1.0), 0.05, 1.0)   # a house already damaged stands lower than the plan's full height (Rendering's fall does the same sum)
+-		f.plan = VfxCollapse.struck(f.plan, (float(hit.y) - WorldStructures.baseY(S, S.buildings[bi])) / f.k, VfxCollapse.way_of(hit, float(e.x)))
++		f.plan = VfxCollapse.struck(f.plan, (float(hit.y) - (f.g if f.live else WorldStructures.baseY(S, S.buildings[bi]))) / f.k, VfxCollapse.way_of(hit, float(e.x)))
+ 
+ 
+ ## The heights of the standing buildings a body could meet next (plan.hit_first): round the two seats, and round any other body that is moving. The building_fall event carries only the full height,
+diff --git a/tools/schemas/vfx-collapse.schema.json b/tools/schemas/vfx-collapse.schema.json
+index a58a3cf47..eefd4fb3c 100644
+--- a/tools/schemas/vfx-collapse.schema.json
++++ b/tools/schemas/vfx-collapse.schema.json
+@@ -259,6 +259,23 @@
+         }
+       }
+     },
++    "into_hole": {
++      "type": "object",
++      "additionalProperties": false,
++      "patternProperties": {
++        "^_": true
++      },
++      "required": ["on", "falls", "ceiling", "dust_min", "hole_min", "break_s", "reach"],
++      "properties": {
++        "on": {"type": "boolean"},
++        "falls": {"type": "integer", "minimum": 1, "maximum": 32},
++        "ceiling": {"type": "integer", "minimum": 100, "maximum": 1024},
++        "dust_min": {"type": "integer", "minimum": 0, "maximum": 100},
++        "hole_min": {"type": "number", "exclusiveMinimum": 0},
++        "break_s": {"type": "number", "minimum": 0, "maximum": 1},
++        "reach": {"type": "number", "exclusiveMinimum": 0}
++      }
++    },
+     "meet": {
+       "type": "object",
+       "additionalProperties": false,
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index baa58bb62..1cc21e40b 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -410,6 +410,16 @@
+       "to": true,
+       "needs": ["building_collapse", "own_opening"]
+     },
++    {
++      "id": "house_into_hole",
++      "what": "A house brought down where a blast has dug comes down into the hole: it does not wait, breaks top then walls, and its pieces fall to the bottom and lie there. Every house a blast brings down throws pieces.",
++      "owner": "VFX (docs/vfx/pending/fall-into-hole); Rendering's half draws the house",
++      "file": "data/vfx/collapse.json",
++      "path": ["into_hole", "on"],
++      "from": false,
++      "to": true,
++      "needs": ["building_collapse"]
++    },
+     {
+       "id": "building_collapse",
+       "what": "A building that is brought down no longer sinks into the ground in half a second: it comes down in pieces over one and a half to two seconds, the top first, each part breaking off, dropping and tipping away from the blast onto the rubble, with chunks and dust from it.",
