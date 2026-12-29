@@ -1,0 +1,129 @@
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 7a736b9..b85fb77 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -818,6 +818,8 @@ const MH_TOP: float = 0.04            # ... and by this much more from there to
+ const MH_CAP_FROM: float = 0.13       # the tilt may pass its cap from this height on, of the planet's radius (big planet: 85 body heights; at 115 the cap is used up, by 175 the horizon would be gone) ...
+ const MH_CAP_TO: float = 0.49         # ... by all of MH_CAP_MORE here (big planet: the ceiling), bending over like a quarter sine
+ const MH_CAP_MORE: float = 20.0       # degrees
++const MH_NEAR: float = 0.3333         # past the old cap the picture goes in for the tilt by this share (as a power) of what it would take to draw them as tall as level: 1 took two fighters
++#   at 300 body heights from 13.7 to 11.1 body heights wide, against what flying up is for; with a third it is about 12.8, and they are about 84 in 100 as tall as today
+ const HT_TAU: float = 0.8             # the tilt it aims at is smoothed over this as it grows, s (bobbing up and down does not nod the picture) ...
+ const HT_TAU_BACK: float = 0.25       # ... and over this as it falls
+ const HT_LEAD: float = 0.5            # going down, it reads the height this far ahead, s (a dive lands sooner than a climb tops out)
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 6af0a58..c54b29e 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -130,6 +130,7 @@ var _ng_size: PackedFloat64Array = PackedFloat64Array([1.0, 1.0])  # ... and how
+ var _pitch_shot: float = 0.0             # the pitch in use less the height tilt's: a shot's (and the player's), what makes "the height is the shot's"
+ var height_tilt: bool = CamPlaces.piece("heightTilt")   # the height tilt (CamParams.HT_*; data/camera/swing.json pieces, off on main)
+ var more_horizon: bool = CamPlaces.piece("moreHorizon")   # more-horizon (CamParams.MH_*; data/camera/swing.json pieces, off), with the height tilt only: the higher, the more planet it keeps in the picture
++var mh_near: float = CamParams.MH_NEAR   # ... (a check asks for 1: as it was until 29 December)
+ var ht_horizon: float = CamParams.HT_HORIZON   # ... Orb's dials (render/core/dev_dials.gd): where the horizon is held ...
+ var ht_cap: float = CamParams.HT_CAP           # ... and the most it tips, degrees (0: off)
+ var ht: float = 0.0                      # ... the tilt now, degrees (read by the checks)
+@@ -4354,7 +4355,7 @@ func _merged_target(S: SimState) -> Vector3:
+ 			brink_ticks += 1
+ 	if solo_kind == "ko":
+ 		pass
+-	var pz: float = _ng_size[0] / cos(deg_to_rad(_pitch_now))
++	var pz: float = _ng_size[0] / _pitch_short(_pitch_now)
+ 	var gov_m: float = 1.0
+ 	if A.state != "launched" and B.state != "launched":
+ 		gov_m = _scroll_gov(maxf(_vsm_m, _gov_armed()), z * pz)   # the picture's scale is the zoom times the pitch's: that is what the scenery crosses at
+@@ -6296,11 +6297,20 @@ func _snap_merged(S: SimState) -> void:
+ 	_tgf_dsh_p = 0.0
+ 
+ 
++## How much shorter a pitch draws a standing fighter, as the picture's size makes up for it: its cosine. With more-horizon only a part of it past the cap (MH_NEAR).
++func _pitch_short(deg: float) -> float:
++	var c: float = cos(deg_to_rad(deg))
++	if not more_horizon or deg <= ht_cap:
++		return c
++	var most: float = cos(deg_to_rad(ht_cap))
++	return most * pow(c / most, mh_near)
++
++
+ func _own_zoom_target(S: SimState, i: int) -> float:
+ 	var f = _F[i]
+ 	var m: float = _m()
+ 	var r: float = CamParams.R_PANE * m
+-	var pz: float = _ng_size[i] / cos(deg_to_rad(_pp(i)))   # a pitched camera foreshortens a standing fighter by cos(pitch)
++	var pz: float = _ng_size[i] / _pitch_short(_pp(i))   # a pitched camera foreshortens a standing fighter by cos(pitch)
+ 	if chase_slot == i:
+ 		r = CamParams.R_LAUNCH * m
+ 	var tier_f: float = 1.0 - CamParams.REF_TIER * (f.tier - 1.0)
+diff --git a/render/camera/tests/more_horizon_check.gd b/render/camera/tests/more_horizon_check.gd
+index 742f349..89199c1 100644
+--- a/render/camera/tests/more_horizon_check.gd
++++ b/render/camera/tests/more_horizon_check.gd
+@@ -1,9 +1,10 @@
+ extends SceneTree
+ ## more-horizon (docs/camera/pending/more-horizon; pieces.moreHorizon in data/camera/swing.json, off): the higher a player flies, the more planet is in the picture under the horizon.
+ ## The bars are the EP's of 29 December. Orb's words of 27 December: "find a way to include more visible horizon when flying at greater altitude".
+-##   tools/godot-run.sh --headless --path . --script res://render/camera/tests/more_horizon_check.gd [-- --planets=7,4 --today]
++##   tools/godot-run.sh --headless --path . --script res://render/camera/tests/more_horizon_check.gd [-- --planets=7,4 --today --close]
+ ## The camera is built with every setting main.gd gives its own (tools/flash/flash_worst.gd --fight holds that list against the game's, to the pixel); the switch is set here, whatever the data says.
+ ## The heights are staged: the bodies are put there, the match stands still. --today: the switch off in both cameras: the first row must fail.
++## --close: the picture goes in for all of the tilt, as before 29 December: the width row must fail with two fighters.
+ 
+ const PC := preload("res://render/camera/tests/pile_calm_check.gd")
+ const VW := 1280.0
+@@ -13,6 +14,7 @@ const AT: Array = [15.0, 60.0, 300.0]   # body heights over the ground where the
+ const GROWS := 0.03                     # ... and by how much of the height the planet's part grows from each to the next, at least
+ const LOW := 10.0                       # up to here not a number of the picture is another
+ const TALL := 0.80                      # a fighter at the top one is drawn at least this tall against today's picture there
++const WIDE := 0.90                     # the picture is at least this wide against today's, on every tick of the flight
+ const CLIMB := 20.0                     # body heights a second up ...
+ const DIVE := 66.0                      # ... and down (pile_calm_check's dive)
+ const HOLD := 900                       # ticks at each height before it is read: the tilt goes 4 degrees a second
+@@ -20,12 +22,14 @@ const HOLD := 900                       # ticks at each height before it is read
+ var failed := 0
+ var rows := 0
+ var today := false
++var close := false
+ 
+ 
+ func _init() -> void:
+ 	var planets := PackedStringArray(["7", "4"])
+ 	for a in OS.get_cmdline_user_args():
+ 		today = today or a == "--today"
++		close = close or a == "--close"
+ 		if a.begins_with("--planets="):
+ 			planets = a.substr(10).split(",", false)
+ 	for p in planets:
+@@ -57,6 +61,8 @@ func _rig(S: SimState, on: bool) -> SplitRig:
+ 	r.flat_mode = CamPlaces.flat_mode()
+ 	r.flash_reduced = true
+ 	r.more_horizon = on
++	if close:
++		r.mh_near = 1.0
+ 	r.reset(S, VW, VH)
+ 	return r
+ 
+@@ -112,6 +118,7 @@ func _flight(planet: int, two: bool) -> void:
+ 	var split: Array = [0, 0]          # ticks the picture is split with it where today's isn't, and today's own ...
+ 	var split_at: Array = []           # ... and the heights and ticks of those
+ 	var n_ := 0
++	var thin: Array = [INF, 0.0, 0.0, 0.0]   # the least width against today's: [share, at what height, its width, today's]
+ 	var down: Array = [0.0, 0.0]       # the most the tilt goes back in a tick, degrees, and forward ...
+ 	var down0: Array = [0.0, 0.0]      # ... and today's
+ 	var landed: Array = [-1.0, -1.0]   # the tilt as they touch the ground after the dive
+@@ -133,6 +140,8 @@ func _flight(planet: int, two: bool) -> void:
+ 			low[0] += 1
+ 			low[1] = maxf(low[1], maxf(maxf(absf(SimWrap.sdx(fr[0].cam_x[0], fr[1].cam_x[0])), absf(fr[0].cam_y[0] - fr[1].cam_y[0])), maxf(absf(fr[0].cam_z[0] - fr[1].cam_z[0]), absf(fr[0].pitch - fr[1].pitch))))
+ 		n_ += 1
++		if rs[0].sep <= 0.0 and rs[1].sep <= 0.0 and float(fr[0].cam_z[0]) / float(fr[1].cam_z[0]) < thin[0]:
++			thin = [float(fr[0].cam_z[0]) / float(fr[1].cam_z[0]), w[0], VW / (float(fr[1].cam_z[0]) * BH), VW / (float(fr[0].cam_z[0]) * BH)]
+ 		split[0] += int(rs[1].sep > 0.0 and rs[0].sep <= 0.0)
+ 		split[1] += int(rs[0].sep > 0.0)
+ 		if rs[0].sep > 0.0 or rs[1].sep > 0.0:
+@@ -163,6 +172,7 @@ func _flight(planet: int, two: bool) -> void:
+ 	ok(b.size() == 3 and b[1] - b[0] >= GROWS and b[2] - b[1] >= GROWS, "%s: more planet under the horizon the higher they fly: %.1f, %.1f and %.1f in 100 of the height at 15, 60 and 300 bh (each at least %.0f more than the one before; today %.1f, %.1f, %.1f)" % [name_, 100.0 * b[0], 100.0 * b[1], 100.0 * b[2], 100.0 * GROWS, 100.0 * below[0][0], 100.0 * below[0][1], 100.0 * below[0][2]])
+ 	ok(low[0] > 1000 and low[1] == 0.0, "... up to %.0f bh the picture is today's to the last digit on %d ticks (at most %.6f off)" % [LOW, low[0], low[1]])
+ 	ok(whole[0] > 3000 and whole[1] <= whole[2] and split[0] == 0, "... everybody is whole, not on %d of %d ticks (today %d), and it splits no picture today's leaves whole: on %d ticks (today's own split: %d ticks%s)" % [whole[1], whole[0], whole[2], split[0], split[1], "" if split_at.is_empty() else ", from tick %d at %.0f bh to tick %d at %.0f bh" % split_at])
++	ok(thin[0] >= WIDE and thin[0] < INF, "... the picture is never under %.0f in 100 as wide as today's: at least %.1f, at %.0f bh (%.1f bh wide against %.1f)" % [100.0 * WIDE, 100.0 * thin[0], thin[1], thin[2], thin[3]])
+ 	ok(tall[1][2] >= TALL * tall[0][2], "... at 300 bh a fighter is drawn %.1f px tall, %.0f in 100 of today's %.1f (at least %.0f)" % [tall[1][2], 100.0 * tall[1][2] / tall[0][2], tall[0][2], 100.0 * TALL])
+ 	ok(down[0] > 0.0 and down[0] <= CamParams.HT_RATE_BACK / 60.0 + 1.0e-6 and down[1] <= CamParams.HT_RATE / 60.0 + 1.0e-6, "... climbing and in a dive of %.0f bh a second from 300 bh the tilt goes at most %.2f degrees a second forward and %.2f back (today's limits %.0f and %.0f; today %.2f and %.2f); as they land %.1f degrees are left (today %.1f)" % [DIVE, 60.0 * down[1], 60.0 * down[0], CamParams.HT_RATE, CamParams.HT_RATE_BACK, 60.0 * down0[1], 60.0 * down0[0], landed[1], landed[0]])
+ 	SimCore.dispose(S)
