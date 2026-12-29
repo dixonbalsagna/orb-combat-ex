@@ -1,0 +1,23 @@
+diff --git a/render/tools/ground_gap_check.gd b/render/tools/ground_gap_check.gd
+index c348bdb34e14c07ca1664074f097948e45d0edfc..e9c2b12c190179e1918619962d02fb67aef2a77d 100644
+--- a/render/tools/ground_gap_check.gd
++++ b/render/tools/ground_gap_check.gd
+@@ -32,7 +32,7 @@ extends SceneTree
+ ##     opens over a quarter of a second under one in the air; this is what says whether that's soon enough. (--bury: a body may be drawn under the ground, as before RenderTileGround.above.)
+ ## 16. row 12 while the planet turns. Only with --only=16. In the rows above the planet doesn't turn by itself (--turning: it may, as in play).
+ ##   godot --headless --path . --script res://render/tools/ground_gap_check.gd [-- --as-before | --floor-late | --shallow | --at-once | --trench-stays] [--fighting] [--only=1,3]   (--as-before: each tile shown as soon as it's done, in a pause too, as it was:
+-##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --shallow: every skirt as short as it was: row 10 must fail; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
++##   rows 1, 3, 8 and 12 must fail; --floor-late: all of a crater's tiles in one frame, but nothing of its level floor drawn till then: row 9 must fail; --no-skirts: no skirt hangs from any tile: row 10 must fail (closed edges off); --shallow: every skirt as short as it was: row 10 fails only where two tiles stand further apart than that; --at-once: every waiting mark asks its tiles in one frame: row 11 must fail; --trench-stays: a trench under a new crater stays till the crater's tiles come: row 13 must fail)
+ ## --planet=<4> and --size=<medium or big>: another planet than 4, and its size (none named: the one a match has by itself). The first line says which it was.
+ ## Nobody plays (2026-12-28): the two hang in the air where they were put. Until then the computer fought with both of them all through the rows, and on 2026-12-28 one was sent along the ground through row 13's
+ ## place, dug a trench of his own there and stood in the crater as it came, which is then drawn open at once (RenderTileGround._under_feet). --fighting: the two fight on, as they did.
+@@ -1181,6 +1181,9 @@ func _stand_ins() -> void:
+ 	tg._walk_v = -1
+ 	RenderTileField.steady_slice = 0
+ 	_frame()
++	if "--no-skirts" in OS.get_cmdline_user_args():
++		for o in range(15, tg._drawn * 16, 16):   # (the level stays, the skirt goes: RenderTileGround's own words)
++			tg._buf[o] = floorf(tg._buf[o] / 16.0) * 16.0
+ 	var r: Array = _look(tg._pv, 6000.0)
+ 	RenderTileField.steady_slice = RenderLook.TILE_FILL_US
+ 	_ok(gone > 0 and (tg.stand_ins > 0 or RenderTileGround.rims) and r[0] == 0, "10. tiles still to come beside finished ones, nothing dug: %d holes (%d drawn from wider points; the largest step between two tiles %.0f, %.0f past the skirt)" % [r[0], tg.stand_ins, r[2], maxf(r[1], 0.0)])
