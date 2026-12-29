@@ -1,0 +1,248 @@
+diff --git a/tools/flash/flash_worst.gd b/tools/flash/flash_worst.gd
+--- a/tools/flash/flash_worst.gd
++++ b/tools/flash/flash_worst.gd
+@@ -224,7 +224,9 @@ func _run() -> void:
+ 			var label: String = "" if default_pair else "-" + "-".join(sl)
+ 			var seeds: Array = seed_override if not seed_override.is_empty() else r["seeds"]
+ 			for seed in seeds:
+-				for reduced in cap_modes:
++				for film in OS.get_environment("ORB_FILMS").split(",", false):
++					var reduced: bool = true
++					_film_set(film)
+ 					var run: Dictionary = await _play(sc, int(seed), reduced, int(sd["ticks"]), [] if default_pair else sl)
+ 					var name: String = "flash-%s-%s%s%s.json" % [sc, "reduced" if reduced else "normal", label, "" if r["seeds"].size() == 1 else "-%d" % int(seed)]
+ 					var f := FileAccess.open(_abs(out_dir).path_join(name), FileAccess.WRITE)
+@@ -289,6 +291,7 @@ func _play(sc: String, seed: int, reduced: bool, ticks: int, slots: Array = [])
+ 	RenderAnim.reduced_motion = bool(main.ui_hud.opts.get("reduced_motion", false))
+ 	if planet_size != "" and setup != null:
+ 		setup["planetSize"] = planet_size
++	RenderTileField.steady_fill = true
+ 	main.start_match(seed, ai_set, setup)
+ 	if planet_size != "":   # say what is played, and end red when it isn't what was asked: a film of the wrong planet looks like the right one
+ 		var plays: String = WorldPlanetSize.nameOf(main.host.setup_used)
+@@ -536,6 +539,8 @@ static func _tap(t: int, gap: int, phase: int) -> bool:
+ func _clash(t: int, S: SimState) -> void:
+ 	for f in S.fighters:
+ 		f.ki = 100.0
++	_film_place(t, S)
++	_film_push(S)
+ 	var c: int = maxi(0, t - 90) / 250
+ 	var u: int = (t - 90) % 250
+ 	var on: bool = t >= 90 and u < 180
+@@ -901,3 +906,216 @@ func _hide(node: Node) -> void:
+ 		_hidden[node.get_instance_id()] = true
+ 	for c in node.get_children():
+ 		_hide(c)
++
++
++## Scratch, for a film: the struggle's own push, on the beat, for the side the film is about. ORB_BURST: today, cheap or full.
++func _film_push(S: SimState) -> void:
++	var kind: String = OS.get_environment("ORB_BURST")
++	DirBeam.burstForce = 0 if kind == "today" else 1
++	RenderAnim.beam_hand = kind != "today"
++	if kind != "today":
++		DirBeam._bs().burst.run.ticks = 0 if kind == "cheap" else _film_ticks
++	if not main.host.drained.is_connected(_film_said):
++		main.host.drained.connect(_film_said)
++	if kind != "today" and not main.host.vfx.clash_wave_enabled:   # with World's crater, its cue and VFX's wave, on the ending's own tick
++		WorldStruggleMeet.block()["enabled"] = true
++		DirBeam._bs()["endEvent"] = true
++		main.host.vfx.clash_wave_enabled = true
++		VfxClashWave.warm()
++		VfxClashWave._data["release_delay"] = 0.0
++		_film_say("FILM crater on: %s" % str(WorldStruggleMeet.on()))
++	var how: String = OS.get_environment("ORB_FILM")
++	var ex = S.dirS.ex
++	if ex != null and S.game.clash != null:
++		held["film:mid"] = float(S.game.clash.mid)
++		held["film:stages"] = "stages %d and %d" % [DirBeamMove.fired(ex.A), DirBeamMove.fired(ex.D)]
++	_film_count(S)
++	if held.has("film:stop") and S.dirS.stop <= 0.0:
++		_film_say("FILM the fight moves again at %d" % main.host.ticks)
++		held.erase("film:stop")
++	if how == "" or ex == null or S.game.clash == null:
++		return
++	var rb = DirBeam._struggleBeat(ex)
++	if rb == null:
++		return
++	var bs: Dictionary = DirBeam._bs()
++	var rel: int = int(round((ex.t - float(rb.args.bs.t0)) * DirData.TICKS_PER_SEC))
++	if how in ["tie", "bare"] and main.host.ticks >= 330 and not rb.args.bs.has("run"):   # staged: the point held from here to the end, in the middle or just past the even band
++		rb.args.bs.mid = 0.5 if how == "tie" else 0.54
++		S.game.clash.mid = rb.args.bs.mid
++	var f = S.fighters[1] if how == "lose" else S.fighters[0]
++	if how == "through" and main.host.ticks >= 330 and rel < int(bs.pulses) * int(bs.pulseTicks):   # staged: nearly there, then one push right on the last beat takes it all the way
++		rb.args.bs.mid = 0.9 if ex.A == f else 0.1
++		S.game.clash.mid = rb.args.bs.mid
++	for k in ([2, 3, 4, 5, 6, 7] if how in ["win", "lose"] else ([int(bs.pulses)] if how == "through" else [2])):
++		if rel == k * int(bs.pulseTicks) + (0 if how == "through" else 4):
++			if how == "through":   # the scene's own stick taps may have used this beat up or voided it: the staged push counts whatever they did
++				var sd: String = "A" if ex.A == f else "D"
++				rb.args.bs["void" + sd] = false
++				(rb.args.bs["claim" + sd] as Array).erase(k)
++			DirBeam._press(S, ex, f, "A" if ex.A == f else "D", rel, rb.args.bs, bs)
++			_film_say("FILM push %s at %d: point %.2f" % [how, main.host.ticks, float(rb.args.bs.mid)])
++
++
++var _film_ticks: int = 8
++
++
++## Scratch: Game Design's bars (docs/design/struggle-endings.md) in numbers, a line a picture: picture 0 is the last with the ball between the beams.
++func _film_count(S: SimState) -> void:
++	if S.game.clash != null:
++		var both: Array = []
++		for side in 2:
++			both.append(VfxBeamWidth.clash_half(S, S.game.clash, side, S.T) * main.host.vfx.struggle.width_k(side) * 2.0 / 75.0)
++		held["film:wide"] = both
++		return
++	if not held.has("film:hit"):
++		return
++	var h: Array = held["film:hit"]
++	var pic: int = main.host.ticks - int(h[0])
++	if pic > 45:
++		held.erase("film:hit")
++		return
++	var W = S.fighters[int(h[1])]
++	var L = S.fighters[1 - int(h[1])]
++	var gone: float = Vector2(SimWrap.sdx(float(h[2]), L.x), L.y - float(h[3])).length() / 75.0
++	var back: float = Vector2(SimWrap.sdx(float(h[4]), W.x), W.y - float(h[5])).length() / 75.0
++	var beam: String = "no beam"
++	for b in S.beams:
++		if b.A == W:
++			var front: float = float(b.p) * float(b.len)
++			beam = "beam %.2f wide, lit from %.1f to %.1f bh, %.2f s left, starts %.2f bh from him" % [VfxBeamWidth.half(b, S.T) * 2.0 / 75.0, BeamView.tail_at(b) / 75.0, front / 75.0, float(b.life) - float(b.t),
++				Vector2(SimWrap.sdx(W.x, b.ox), b.oy - W.y - 38.0).length() / 75.0]
++	var cloud: String = "no cloud"
++	for o in main.host.vfx.burst.booms:
++		cloud = "cloud %.1f bh in radius at most, age %d, its middle %.2f bh from the loser" % [float(o.R) / 75.0, int(o.age), Vector2(SimWrap.sdx(L.x, o.x), o.y - L.y - 38.0).length() / 75.0]
++	_film_say("COUNT %d: loser %.2f bh from the hit, winner %.2f from his place, %s apart; %s; %s; the beams in the struggle %s wide; stop %.2f" % [pic, gone, back, "%.2f" % (absf(SimWrap.sdx(W.x, L.x)) / 75.0), beam, cloud, str(held.get("film:wide", [])), float(S.dirS.stop)])
++
++
++## Scratch: a line of the film's, printed and kept in ORB_FILM_LOG (the window guard keeps the last sixty lines only).
++func _film_say(line: String) -> void:
++	print(line)
++	var path: String = OS.get_environment("ORB_FILM_LOG")
++	if path == "":
++		return
++	var file := FileAccess.open(path, FileAccess.READ_WRITE if FileAccess.file_exists(path) else FileAccess.WRITE)
++	if file != null:
++		file.seek_end()
++		file.store_line(line)
++		file.close()
++
++
++## Scratch: the ending in its own words.
++func _film_said(events: Array, _lines: Array) -> void:
++	for e in events:
++		if String(e.type) != "cue":
++			continue
++		if String(e.kind) == "beam_close":
++			_film_say("FILM pushing closed at %d: %s, the point %.3f, the blast in %d ticks" % [main.host.ticks, String(e.text), float(e.amount), int(e.n) - int(main.host.S.tick)])
++		elif String(e.kind) == "beam_end":
++			_film_say("FILM the ending at %d: %s (%s), the point %.3f as pushing closed, went off at %.3f; %s; the fight stands still for %.0f ticks" % [main.host.ticks, String(e.text), String(e.source), float(e.amount), float(e.get("x")) if e.get("x") != null else -1.0,
++				str(held.get("film:stages", "")), roundf(float(main.host.S.dirS.stop) * 60.0)])
++			held["film:stop"] = true
++			if int(e.actor) >= 0:
++				var hit = main.host.S.fighters[1 - int(e.actor)]
++				var won = main.host.S.fighters[int(e.actor)]
++				held["film:hit"] = [main.host.ticks, int(e.actor), hit.x, hit.y, won.x, won.y]
++		elif String(e.kind) == "beam_clash_end":
++			_film_say("FILM the ground at %d: %s, energy dug %.0f, radius %.2f bh (the wave %.2f bh), the clash's energy %.0f" % [main.host.ticks, str(e.get("shape")), float(e.get("dug")) if e.get("dug") != null else 0.0, (float(e.get("r")) if e.get("r") != null else 0.0) / 75.0,
++				(float(e.get("rGlass")) if e.get("rGlass") != null else 0.0) / 75.0, float(e.get("energy")) if e.get("energy") != null else 0.0])
++
++
++var _film_base: String = ""
++var _film_was: Array = []
++
++
++func _film_set(film: String) -> void:
++	var w: PackedStringArray = film.split(":")
++	if _film_base == "":
++		_film_base = capture_dir if capture_dir != "" else "none"
++		_film_was = [WorldStruggleMeet.block().get("enabled", false), DirBeam._bs().get("endEvent", false), main.host.vfx.clash_wave_enabled]
++		_film_say("FILM as the tree has it: crater %s, end event %s, wave %s" % _film_was)
++	WorldStruggleMeet.block()["enabled"] = _film_was[0]
++	DirBeam._bs()["endEvent"] = _film_was[1]
++	main.host.vfx.clash_wave_enabled = _film_was[2]
++	_film_where = w[3] if w.size() > 3 else ""
++	_film_apart = float(w[4]) * 37.5 if w.size() > 4 else 450.0
++	OS.set_environment("ORB_FILM", w[1])
++	OS.set_environment("ORB_BURST", w[2])
++	if capture_dir != "":
++		capture_dir = _film_base.path_join(w[0])
++	held.clear()
++	_film_say("FILM === %s at %s" % [film, Time.get_time_string_from_system()])
++
++
++var _film_where: String = ""
++var _film_apart: float = 450.0
++var _film_x: float = 0.0
++var _film_y: float = 0.0
++var _film_n: int = 0
++
++
++## Scratch: the two of them over open ground, 2.5 bh over it or 16 up, before their beams start (tick 90); then what stands near, and what the ending did.
++func _film_place(t: int, S: SimState) -> void:
++	if _film_where == "":
++		return
++	if t <= 3:
++		_film_n = 0
++	if t == 3:
++		_film_x = -1.0
++		var x0: float = S.fighters[0].x
++		var best: float = 1.0e18
++		var said: String = ""
++		var none: int = 0
++		var dryn: int = 0
++		var n: int = int(SimConst.W / 300.0)
++		for i in range(n):
++			var x: float = SimWrap.wrap(x0 + (1.0 if i % 2 == 0 else -1.0) * float((i + 1) / 2) * 300.0)
++			var lo: float = 1.0e9
++			var hi: float = -1.0e9
++			var dry: bool = true
++			for k in range(-14, 15):
++				var at: float = SimWrap.wrap(x + float(k) * 75.0)
++				var g: float = WorldTerrain.groundY(S, at, 0.0)
++				lo = minf(lo, g)
++				hi = maxf(hi, g)
++				dry = dry and WorldWater.surfaceAt(S, at) < g
++			if not dry:
++				continue
++			dryn += 1
++			var near: int = _film_near(S, x, 1050.0)
++			none += int(near == 0)
++			var seen: int = _film_near(S, x, 1050.0, 3000.0)   # houses at any depth the picture shows
++			var shore: int = 0      # beach, sea floor or water within 50 bh either way: the throw and the lens go that far
++			for k in range(-20, 21):
++				var sx: float = SimWrap.wrap(x + float(k) * 187.5)
++				if WorldBiomes.biomeAt(sx) in ["beach", "ocean", "sea", "lake"] or WorldWater.surfaceAt(S, sx) >= WorldTerrain.groundY(S, sx, 0.0):
++					shore += 1
++			var score: float = float(shore) * 120.0 + float(near) * 150.0 + float(seen) * 60.0 + (hi - lo) + absf(SimWrap.sdx(x0, x)) * 0.0002   # (near: only houses in the fighters' own path, 4 bh of their line)
++			if score < best:
++				best = score
++				_film_x = x
++				_film_y = hi + (187.0 if _film_where == "ground" else 1200.0)
++				said = ("%s, shore within 50 bh %d of 41; houses at any depth %d; " % [WorldBiomes.biomeAt(x), shore, seen]) + "%.0f bh from the start, the ground rises %.0f units over 28 bh, buildings within 14 bh %d, within 30 bh %d, fighters at y %.0f" % [absf(SimWrap.sdx(x0, x)) / 75.0, hi - lo, near, _film_near(S, x, 2250.0), _film_y]
++		_film_say("FILM place %s: %s | of %d places %d dry, %d with no building within 14 bh; %d buildings in all" % [_film_where, said, n, dryn, none, S.buildings.size()])
++	if _film_x >= 0.0 and t >= 3 and t < 89:
++		for d in range(2):
++			var f = S.fighters[d]
++			if t == 3:
++				f.x = SimWrap.wrap(_film_x + (-_film_apart if d == 0 else _film_apart))
++				f.vx = 0.0
++			f.y = _film_y
++			f.vy = 0.0
++	if _film_x >= 0.0 and (t == 385 or t == 460) and _film_n != t:
++		_film_n = t
++		var f0 = S.fighters[0]
++		var f1 = S.fighters[1]
++		_film_say("FILM at %d: heights over the ground %.1f and %.1f bh, %.1f bh apart, buildings within 20 bh %d, craters %d, ground at the point %.0f, %s %s" % [t, (f0.y - WorldTerrain.groundY(S, f0.x, f0.z)) / 75.0, (f1.y - WorldTerrain.groundY(S, f1.x, f1.z)) / 75.0,
++			absf(SimWrap.sdx(f0.x, f1.x)) / 75.0, _film_near(S, _film_x, 1500.0), S.craters.size(), WorldTerrain.groundY(S, _film_x, 0.0), f0.state, f1.state])
++
++
++func _film_near(S: SimState, x: float, r: float, deep: float = 300.0) -> int:
++	var n: int = 0
++	for b in S.buildings:
++		if b.alive and absf(b.z) < deep and absf(SimWrap.sdx(x, b.x)) < r:
++			n += 1
++	return n
