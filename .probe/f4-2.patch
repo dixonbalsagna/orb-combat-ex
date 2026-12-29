@@ -1,0 +1,207 @@
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index aa768500dd2ec9004eea567bcbcb6e4ee83d0d8d..1a3a0d663c82159ac540e3c889660d5ebccc8268 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -1222,6 +1222,8 @@ func fill(budget_us: int) -> void:
+ 	_crater_slice()
+ 	RenderFrameParts.lap("-- what stands on it", lap)
+ 	fill_us = clock_us() - t0
++	if RenderTileGround.tell_gives:
++		_why_wait()
+ 	_owed = (_owed or not _wanted.is_empty()) and not full
+ 	_wanted.clear()
+ 	_show.clear()
+@@ -1242,6 +1244,70 @@ var show_sum: Array = [0.0, 0.0]     # ... how much those show, and the queue's
+ static var queue_fair: int = 2 if OS.get_cmdline_user_args().has("--queuefair=2") else (1 if OS.get_cmdline_user_args().has("--queuefair=1") else 0)
+ 
+ 
++const KINDS: Dictionary = {0: "crater", 1: "crack", 2: "burn", 3: "trench", 5: "beam's groove", 6: "heap", 7: "merged mark"}
++var still_wanted: int = 0            # --tilegives: how many tiles were wanted and not begun at the frame's end, before the list is emptied
++var _came: Dictionary = {}           # ... a mark that waits for a set -> the frame it was first seen
++var _set_why: Dictionary = {}        # ... what the set in hand still waited for at the end of each frame -> how many frames
++var _cut_came: Dictionary = {}       # ... a groove still to be cut -> the frame it was first seen
++var cut_late: Dictionary = {}        # ... by kind: [how many were cut, those later than the frame they came, over 6 frames, the most, the ticks of the last few over 6]
++
++
++## --tilegives: at a frame's end, what the set in hand waits for.
++func _why_wait() -> void:
++	still_wanted = _wanted.size()
++	for k in _pending:
++		if not _came.has(k):
++			_came[k] = _frame
++	if not _set_open and _ready.is_empty():
++		return
++	var why: String = "all there, the frame's time was up"
++	if not _set_todo.is_empty():
++		why = "its marks still ask their tiles"
++	elif not _rebake.is_empty() or (_job_key >= 0 and _job_part):
++		why = "a tile is being made again"
++	elif not _half.is_empty() or not _set_drafts.is_empty():
++		why = "a copy is being cut"
++	elif not _unpacked.is_empty():
++		why = "a tile is being packed"
++	elif not _set_opened():
++		why = "a crater is still opening"
++	_set_why[why] = int(_set_why.get(why, 0)) + 1
++
++
++## ... and when it's shown: a line for each set with a heap in it, or that took over 6 frames.
++func _tell_set() -> void:
++	var kinds: Dictionary = {}
++	var before: int = 0
++	for k in _set_recs:
++		if int(k) < int(_S.storeN):
++			var name: String = str(KINDS.get(int(_S.store[int(k) * WorldStore.STRIDE]), "other"))
++			kinds[name] = int(kinds.get(name, 0)) + 1
++		before = maxi(before, _set_at - int(_came.get(k, _set_at)))
++		_came.erase(k)
++	var took: int = _frame - _set_at
++	if kinds.has("heap") or before + took > 6:
++		print("SET shown tick %d: %s; its oldest mark waited %d frames till it began, then %d till it was shown; at the end of those: %s; %d tiles, %d copies" % [int(_S.tick), str(kinds), before, took, str(_set_why), _ready.size(), _ready_d.size()])
++	_set_why = {}
++
++
++func _tell_cut(k: int) -> void:
++	if k >= int(_S.storeN):
++		return
++	var late: int = _frame - int(_cut_came.get(k, _frame))
++	_cut_came.erase(k)
++	var name: String = str(KINDS.get(int(_S.store[k * WorldStore.STRIDE]), "other"))
++	var e: Array = cut_late.get(name, [0, 0, 0, 0, []])
++	e[0] += 1
++	e[1] += 1 if late > 0 else 0
++	e[2] += 1 if late > 6 else 0
++	e[3] = maxi(int(e[3]), late)
++	if late > 6:
++		(e[4] as Array).append(int(_S.tick))
++		if (e[4] as Array).size() > 5:
++			(e[4] as Array).pop_front()
++	cut_late[name] = e
++
++
+ ## --tilegives: tile k is begun, from the list `from`.
+ func _chosen(k: int, from: String) -> void:
+ 	var by: Array = chose.get(from, [0, 0, 0, 0, 0])
+@@ -2096,6 +2162,9 @@ func _cut_slice(t0: int, budget_us: int) -> void:
+ 	cut_parts = {}
+ 	own_cut = 0
+ 	own_over = 0
++	for k in (_cuts if RenderTileGround.tell_gives else []):
++		if not _cut_came.has(k):
++			_cut_came[k] = _frame
+ 	while not _cuts.is_empty():
+ 		if _first_n > 0:
+ 			_first_n -= 1
+@@ -2104,6 +2173,8 @@ func _cut_slice(t0: int, budget_us: int) -> void:
+ 		var k: int = _cuts.pop_front()
+ 		if k < int(_S.storeN):
+ 			_cut(k, touched)
++			if RenderTileGround.tell_gives:
++				_tell_cut(k)
+ 		n += 1 if k >= int(_S.storeN) or int(_S.store[k * WorldStore.STRIDE]) != WorldStore.KIND_SCORCH else RenderLook.TILE_CUT_LEAST   # (a burn has thousands of points: past the frame's time, one a frame)
+ 		if clock_us() - t0 > budget_us and n >= RenderLook.TILE_CUT_LEAST and not cut_all and _first_n <= 0:   # (a body's own pieces all come in their frame: the furrow drawn over that ground is gone in the next)
+ 			break
+@@ -4475,6 +4546,8 @@ func _set_off(p: Array, k: int, rc: PackedInt32Array, line: Array) -> void:
+ 
+ ## The set into the picture, every tile of it in this frame.
+ func _set_show() -> void:
++	if RenderTileGround.tell_gives:
++		_tell_set()
+ 	var line: Array = _line_now()
+ 	for k in _ready:
+ 		var lay: int = int(_layer.get(k, -1))
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index d2d7b68ce19c11195d602ab2c0bff3685dc4b1c2..e82d3098b1ec839b2d114a45c4be838c9ed7a3fb 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -1592,6 +1592,21 @@ func _give(f: int, L: int, i: int, j: int, dl: int) -> void:
+ 	var here: Vector3 = _center(f, RenderTileField.level_n(L), i, j)
+ 	var size: float = float(_wide(L)) / maxf(200.0, Vector2(here.dot(_hd) * field.R, _walk_z - here.dot(_sd) * field.R).length())
+ 	_rough[1] += size * size
++	if _coarse_walk != _walk_n:
++		_coarse_walk = _walk_n
++		_coarse.clear()
++		_area = 0.0
++	var side := Vector2(here.dot(_hd) * field.R, _walk_z - here.dot(_sd) * field.R).length()
++	var up_by: float = maxf(pane.cam_rig.position.y, 1.0)
++	var away: float = maxf(200.0, Vector2(side, up_by).length())
++	var area: float = float(_wide(L)) * float(_wide(L)) * up_by / (away * away * away)   # what flat ground of its size takes of the picture
++	_area += area
++	if dl < mini(L, RenderTileField.LEVELS - 1):
++		var due: int = mini(L, RenderTileField.LEVELS - 1)
++		var want_k: int = RenderTileField.key_of(f, due, i >> (L - due), j >> (L - due))
++		var e: Array = _coarse.get(want_k, [0.0, away, side / away, due - dl])
++		e[0] += area
++		_coarse[want_k] = e
+ 	if dl < mini(L, RenderTileField.LEVELS - 1):
+ 		_rough[0] += size * size
+ 		if not _rough_from.has(me) or int((_gave.get(me, [0, -9]) as Array)[1]) != _walk_n - 1:
+@@ -1627,6 +1642,28 @@ func _give(f: int, L: int, i: int, j: int, dl: int) -> void:
+ 	_gives["%d>%d" % [from, to]] = g
+ 
+ 
++var _coarse: Dictionary = {}       # --tilegives, the last walk's: a tile the picture should have and hasn't -> [the picture it takes, how far off, how flat it's seen, how many sizes too wide its ground is]
++var _coarse_walk: int = -1
++var _area: float = 0.0             # ... and what all the ground takes
++var _px_tick: int = -1
++var _px: Array = [0.0, [0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0], 0.0]   # since the last line: all the ground; what's one size too wide, by how far off it's drawn (half a pixel, 1, 2, 5, more); more sizes; the most
++
++
++## Once in 60 ticks: how far off, in pixels, the ground is drawn where it's too coarse: at five of the points the tile it should have would hold, against the match's ground there. A height seen from above shows less.
++func _pixels_off(S: SimState) -> void:
++	_px[0] += _area
++	for k in _coarse:
++		var e: Array = _coarse[k]
++		var most: float = 0.0
++		for q in [[6, 6], [18, 7], [12, 12], [7, 18], [19, 19]]:
++			var d: Vector3 = field._point_dir(int(k), q[0], q[1])
++			most = maxf(most, absf(field.height_at(d) + WorldStore.bowlsAt(S, d.x, d.y, d.z) - field._sim_ground(d) - WorldStore.heightDelta(S, d.x, d.y, d.z)))
++		var px: float = most * float(e[2]) * RenderTileField.pixels / float(e[1])
++		var at: int = 0 if px < 0.5 else (1 if px < 1.0 else (2 if px < 2.0 else (3 if px < 5.0 else 4)))
++		_px[1 if int(e[3]) == 1 else 2][at] += float(e[0])
++		_px[3] = maxf(float(_px[3]), px)
++
++
+ var _order_was: Array = [0, 0.0]   # --tilegives: the frames and the sum of shares at the last line
+ ## Once a frame: the picture's rough share, and under everybody near the ground how far the drawn ground lies off the match's. Every 300 ticks a line, with the match's own hash: two runs are one match only if those agree.
+ func _tell_rough(host: SimHost) -> void:
+@@ -1644,7 +1681,13 @@ func _tell_rough(host: SimHost) -> void:
+ 		var near: bool = float(b.y) - ground < 40.0
+ 		if near:
+ 			var d: Vector3 = field.dir_at(b.x, b.z, S.frame)
+-			var off: float = absf(field.height_at(d) + WorldStore.bowlsAt(S, d.x, d.y, d.z) - ground)
++			var drawn: float = field.height_at(d)
++			var lay: int = field._at_any
++			var off: float = absf(drawn + WorldStore.bowlsAt(S, d.x, d.y, d.z) - ground)
++			if off > 20.0 and i < S.fighters.size():
++				var L: int = (int(field._keys[lay]) >> 3) & 7 if lay >= 0 else -1
++				print("FEET tick %d, fighter %d: %.1f off; drawn from points %.0f apart, %s; its tile %.1f, bowls %.1f, the match's ground %.1f, of it marks %.1f; %.0f over the ground, going %.0f across and %.0f up; %d marks" % [S.tick, i, off, RenderTileField.edge() / float(RenderTileField.level_n(L)) / float(RenderTileField.CELLS) if L >= 0 else -1.0,
++					"a copy" if lay >= 0 and field._drafts.has(int(field._keys[lay])) else "made whole", drawn, WorldStore.bowlsAt(S, d.x, d.y, d.z), ground, WorldStore.heightDelta(S, d.x, d.y, d.z), float(b.y) - ground, float(b.vx), float(b.vy), int(S.storeN)])
+ 			var e: Array = _off_all.get(i, [0.0, -1, 0.0, -1, 0])
+ 			if off > float(e[0]):
+ 				e[0] = off
+@@ -1655,13 +1698,23 @@ func _tell_rough(host: SimHost) -> void:
+ 			e[4] += 1 if off > 20.0 else 0
+ 			_off_all[i] = e
+ 		_off_near[i] = near
++	if S.tick % 60 == 0 and S.tick != _px_tick and field.field_world:
++		_px_tick = S.tick
++		_pixels_off(S)
+ 	if S.tick % 300 != 0 or S.tick == _rough_tick:
+ 		return
++	for more in [1, 2]:
++		var all: float = maxf(float(_px[0]), 1.0e-9) / 100.0
++		var by: Array = _px[more]
++		print("PIXELS to tick %d: camera %.0f off, %.0f up; ground %s, in 100 of the picture's ground: drawn under half a pixel off %.1f, up to 1 %.1f, up to 2 %.1f, up to 5 %.1f, over 5 %.1f; the most of all %.1f px" % [S.tick, pane.cam_rig.position.z, pane.cam_rig.position.y, "one size too wide" if more == 1 else "two sizes too wide or more", by[0] / all, by[1] / all, by[2] / all, by[3] / all, by[4] / all, _px[3]])
++	_px = [0.0, [0.0, 0.0, 0.0, 0.0, 0.0], [0.0, 0.0, 0.0, 0.0, 0.0], 0.0]
+ 	_rough_tick = S.tick
+ 	print("MATCH HASH tick %d: %s" % [S.tick, str(SimHash.stateHash(S)).left(80)])
+ 	print("TILE ROUGH to tick %d: door %s, queue %s; drawn from wider points than it should be: %.0f in 100 of the picture on average, %.0f at most; longest %d frames (%s); at the door %d, let in %d, seen under a body %d, dropped %d" % [S.tick, "on" if RenderTileField.door_on else "off", "on" if RenderTileField.queue_on else "off", 100.0 * float(_rough_all[1]) / float(_rough_all[0]), 100.0 * float(_rough_all[2]), _rough_all[3], _rough_all[4], field._door.size(), field.door_in, field.door_forced, field.door_lost])
+-	print("TILE ORDER to tick %d: queuefair %d; rough in these ticks alone %.0f in 100; camera %.0f off, %.0f up; still wanted: %d in the queue, %d on the bodies' list" % [S.tick, RenderTileField.queue_fair, 100.0 * (_rough_all[1] - _order_was[1]) / maxf(float(_rough_all[0] - _order_was[0]), 1.0), pane.cam_rig.position.z, pane.cam_rig.position.y, field._wanted.size(), field.first.filter(func(k) -> bool: return not field.has(int(k))).size()])
++	print("TILE ORDER to tick %d: queuefair %d; rough in these ticks alone %.0f in 100; camera %.0f off, %.0f up; still wanted: %d in the queue, %d on the bodies' list" % [S.tick, RenderTileField.queue_fair, 100.0 * (_rough_all[1] - _order_was[1]) / maxf(float(_rough_all[0] - _order_was[0]), 1.0), pane.cam_rig.position.z, pane.cam_rig.position.y, field.still_wanted, field.first.filter(func(k) -> bool: return not field.has(int(k))).size()])
+ 	_order_was = [_rough_all[0], _rough_all[1]]
++	for name in field.cut_late:
++		print("GROOVES to tick %d: %s: %d cut, %d of them later than the frame they came, %d over 6 frames, %d at most; the last over 6 at ticks %s" % ([S.tick, name] + (field.cut_late[name] as Array)))
+ 	for from in field.chose:
+ 		print("TILE ORDER   from %s: 6400 %d, 3200 %d, 1600 %d, 800 %d" % ([from] + (field.chose[from] as Array).slice(1)))
+ 	print("TILE ORDER   begun from the bodies' list while the queue had any: %d, of them passing by one that shows over twice as much: %d (they show %.3f in all, the queue's best beside them %.3f)" % [field.passed_by[1], field.passed_by[0], field.show_sum[0], field.show_sum[1]])
