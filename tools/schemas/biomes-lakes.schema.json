@@ -13,10 +13,25 @@
     "maxLevel",
     "margin",
     "maxSpan",
+    "bank",
     "refuse"
   ],
   "additionalProperties": false,
   "properties": {
+    "bank": {
+      "type": "object",
+      "description": "Generation 3: a lake stands no higher than the ground round it (sim/world/waterrec.gd bankCfg).",
+      "required": ["on", "bandBh", "underBh", "shoreSlope", "wallRise", "wallShare"],
+      "additionalProperties": false,
+      "properties": {
+        "on": {"type": "boolean"},
+        "bandBh": {"type": "number", "exclusiveMinimum": 0, "maximum": 40},
+        "underBh": {"type": "number", "minimum": 0, "maximum": 1},
+        "shoreSlope": {"type": "number", "exclusiveMinimum": 0, "maximum": 1},
+        "wallRise": {"type": "number", "exclusiveMinimum": 0, "maximum": 10},
+        "wallShare": {"type": "number", "minimum": 0, "maximum": 1}
+      }
+    },
     "schema": {
       "const": "biomes.lakes/1"
     },

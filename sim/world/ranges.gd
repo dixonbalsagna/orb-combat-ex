@@ -25,6 +25,9 @@ static var _hash: String = ""
 static var _n: Numbers = null    # the file's numbers
 static var _asked: int = 0       # the file's giants
 static var on: Numbers = null    # in force; null: land.gd's own ranges
+static var plain: bool = false   # tools only (ground_read_check.gd): the waves drawn afresh and no pair left early
+static var cut: float = 0.0      # tools only: that check's control, a pair left from here on, which is too near
+const STREAMS := 5   # the streams tabled: the peaks' (stream) and the four waves' (stream + 1 to + 4)
 
 
 class Numbers extends RefCounted:
@@ -212,6 +215,34 @@ static func _pairs(q: Numbers, seed: int, pl: WorldLand.Plates) -> PackedFloat64
 	return out
 
 
+## The draws belt() takes along each pair's edge, made once with the planet's pairs: the same draw() calls, kept. A place along an edge is at most 1 / seg segments from its middle either way (the edge's direction
+## is at right angles to the line between the plates), so a row holds every whole number belt() can ask for.
+static func _waveHalf(q: Numbers) -> int:
+	return int(ceil(1.0 / q.seg)) + 3
+
+
+static func _waveTable(q: Numbers, seed: int, n: int) -> PackedFloat64Array:
+	var half: int = _waveHalf(q)
+	var row: int = 2 * half + 2
+	var out := PackedFloat64Array()
+	out.resize(n * n * STREAMS * row)
+	for i in range(n):
+		for k in range(i + 1, n):
+			var id: int = i * n + k
+			for w in range(STREAMS):
+				for j in range(-half, half + 2):
+					out[(id * STREAMS + w) * row + j + half] = WorldPlateB.draw(seed, q.stream + w, id * (64 if w == 0 else 256) + (j & (63 if w == 0 else 255)))
+	return out
+
+
+## _wave() from a row of the table: `zero` is the row's place for 0.
+static func _at(W: PackedFloat64Array, zero: int, t: float) -> float:
+	var f: float = floor(t)
+	var j: int = zero + int(f)
+	var a: float = W[j]
+	return a + (W[j + 1] - a) * WorldPlanet._ss(t - f)
+
+
 ## The planet's giants: its `giants` strongest peaks, one to a pair of plates at most, on the stored continents' land and nearer the equator than giantY. Worked out once, from the ranges without them.
 static func _giants(q: Numbers, P: WorldPlanet.Planet, pl: WorldLand.Plates) -> PackedFloat64Array:
 	var out := PackedFloat64Array()
@@ -315,6 +346,7 @@ static func belt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> floa
 	var n: int = pl.n
 	if pl.pairs.is_empty():
 		pl.dots.resize(n)
+		pl.waves = _waveTable(q, P.seed, n)   # before pairs: a reader that finds the pairs made finds this made too
 		pl.pairs = _pairs(q, P.seed, pl)
 		pl.giants = _giants(q, P, pl)   # (reads the ranges, with no giants yet)
 	var wf: float = WorldLand.K_F_WIDTH
@@ -355,15 +387,19 @@ static func belt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> floa
 	var big: float = 0.0
 	var gsum: float = 0.0
 	var rift: float = 0.0
-	for a in range(many):
-		var near: int = list[a]
+	var W: PackedFloat64Array = pl.waves
+	var half: int = _waveHalf(q)
+	var row: int = 2 * half + 2
+	var past: float = FLANK + 0.5 * q.stray + 1.0e-9   # from this far off the line, in shares of the width, a peak adds exactly 0 wherever its draws put it (_fall and _flank are 0 there)
+	if cut > 0.0:
+		past = cut
+	for near in list:
 		var dn: float = dk[near]
 		var lead: float = b1 - dn
 		if lead >= reach:
 			continue
 		var gate: float = WorldLand._bump(lead, wg)
-		for b in range(many):
-			var far: int = list[b]
+		for far in list:
 			var df: float = dk[far]
 			if far == near or df > dn or (df == dn and far < near):
 				continue
@@ -401,22 +437,33 @@ static func belt(P: WorldPlanet.Planet, px: float, py: float, pz: float) -> floa
 			# World's own: uneven spacing, high and low parts, breaks, spurs of different lengths, each a smooth run along this range
 			var high_: float = 1.0
 			var long_: float = 1.0
-			if q.uneven > 0.0:
-				s += q.uneven * (2.0 * _wave(P.seed, q.stream + 1, id, s / WAVE) - 1.0)
+			var zero: int = id * STREAMS * row + half   # this pair's place for 0 in its first row of the table
+			var side: float = xw if (xw > 0.0) == (T[o + 8] > 0.5) else xw / q.short
+			# A pair this far off its line raises nothing (a spur only takes it farther). It still counts where ranges cross, as far as 1.1 widths from the edge; past that too, it is left here.
+			var gone: bool = not plain and (side >= past or side <= -past)
+			if gone and (xw >= 1.1 or xw <= -1.1):
+				continue
 			if q.swellLo < 1.0 or q.swellHi > 1.0:
-				high_ = q.swellLo + (q.swellHi - q.swellLo) * _wave(P.seed, q.stream + 2, id, along / q.seg / SWELL)
+				high_ = q.swellLo + (q.swellHi - q.swellLo) * (_wave(P.seed, q.stream + 2, id, along / q.seg / SWELL) if plain else _at(W, zero + 2 * row, along / q.seg / SWELL))
 			if q.breaks > 0.0:
-				high_ *= WorldPlanet._ss((_wave(P.seed, q.stream + 3, id, along / q.seg / BREAK) - q.breaks) / SOFT)
-			if q.spur > 0.0:
-				long_ = 1.0 - q.spur * _wave(P.seed, q.stream + 4, id, along / q.seg / SPUR)
+				high_ *= WorldPlanet._ss(((_wave(P.seed, q.stream + 3, id, along / q.seg / BREAK) if plain else _at(W, zero + 3 * row, along / q.seg / BREAK)) - q.breaks) / SOFT)
+			var xs: float = side
+			if not gone:
+				if q.spur > 0.0:
+					long_ = 1.0 - q.spur * (_wave(P.seed, q.stream + 4, id, along / q.seg / SPUR) if plain else _at(W, zero + 4 * row, along / q.seg / SPUR))
+				xs /= long_
+				gone = not plain and (xs >= past or xs <= -past)
+			var kk: float = WorldPlanet._ss((conv - mc) / q.full) * gate
+			if gone:
+				gsum += gate * WorldPlanet._ss((conv - mc) / q.join) * _fall(xw / 1.1) * minf(1.0, high_)
+				continue
+			if q.uneven > 0.0:
+				s += q.uneven * (2.0 * (_wave(P.seed, q.stream + 1, id, s / WAVE) if plain else _at(W, zero + row, s / WAVE)) - 1.0)
 			var jf: float = floor(s)
-			var r: float = WorldPlateB.draw(P.seed, q.stream, id * 64 + (int(jf) & 63))
+			var r: float = WorldPlateB.draw(P.seed, q.stream, id * 64 + (int(jf) & 63)) if plain else W[zero + int(jf)]
 			var u0: float = s - jf
 			var u: float = u0 + (r - 0.5) * q.sway * u0 * (1.0 - u0)
 			var hump: float = _flank(FLANK * (2.0 * u - 1.0))
-			var kk: float = WorldPlanet._ss((conv - mc) / q.full) * gate
-			var xs: float = xw if (xw > 0.0) == (T[o + 8] > 0.5) else xw / q.short
-			xs /= long_
 			var top: float = q.low + (1.0 - q.low) * _frac(r * 64.0)
 			var off: float = (_frac(r * 4096.0) - 0.5) * q.stray
 			gsum += gate * WorldPlanet._ss((conv - mc) / q.join) * _fall(xw / 1.1) * minf(1.0, high_)   # an edge that only begins to close has no say yet where ranges cross, or the ground would step there

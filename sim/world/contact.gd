@@ -151,7 +151,7 @@ static func enabled() -> bool:
 
 
 ## water.json's flood keys that only holes which hold water read (the planet change): left out of the hash while nothing reads them.
-const HOLE_KEYS: Array = ["wayStep", "wayTol", "riverStep", "groundWater", "seep"]
+const HOLE_KEYS: Array = ["wayStep", "wayTol", "riverStep", "groundWater", "seep", "lipBearings", "lipFine", "lipSpacing", "seaStands"]
 
 
 ## A hash of the data file's text, for the replay header's data hash.

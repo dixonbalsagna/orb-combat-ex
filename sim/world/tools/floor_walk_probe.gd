@@ -1,7 +1,8 @@
 extends "res://sim/world/tools/check_base.gd"
 # (with the rise: a body under his floor rises at most wade.below / riseTicks a tick, rulings 2026-10-30 row 9)
 # The floor of a lake or the sea as a fighter meets it (docs/world/lake-floor.md; the grant lines in sim/core/fighter.gd): a free fighter holds the stick toward a lake, and down, and swims in; with the floor off he sinks to the bed.
-#   godot --headless --path . --script res://sim/world/tools/floor_walk_probe.gd
+#   godot --headless --path . --script res://sim/world/tools/floor_walk_probe.gd [-- --gen3 --planets=7,4,5,9 --sizes=big,medium]
+# Without --gen3 the walk is on generation 2 rings and the hand-made world: neither is what players get.
 var fails: int = 0
 
 
@@ -154,7 +155,113 @@ func rise(riseTicks: int) -> Dictionary:
 	return best
 
 
+## Generation 3, what players get: `-- --gen3 [--planets=7,4,5,9] [--sizes=big,medium]`. One match a planet and size. A fighter on the bed walks out of every water at
+## least 60 deep, up each of its two banks, the stick toward the bank and down. What is judged is the main walk's rule: he is never under his floor (but for a floor that
+## outruns the rise limit), and no tick moves him more than the rise limit past the ground's own slope. The steepest climb is said, with its place.
+func arg(name: String, def: String) -> String:
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--%s=" % name):
+			return a.substr(name.length() + 3)
+	return def
+
+
+## The waters of the line as the walker reads them: [first column, columns, deepest] for each run of columns with water at his feet.
+func waters(S: SimState) -> Array:
+	var nc: int = SimConst.NC
+	var d: PackedFloat64Array = PackedFloat64Array()
+	for c in range(nc):
+		d.append(WorldWater.floorDepth(S, (float(c) + 0.5) * SimConst.COL, 0.0))
+	var dry: int = -1
+	for c in range(nc):
+		if d[c] <= 0.0:
+			dry = c
+			break
+	var out: Array = []
+	if dry < 0:
+		return out
+	var first: int = -1
+	var deep: float = 0.0
+	for k in range(1, nc + 1):
+		var c: int = (dry + k) % nc
+		if d[c] > 0.0:
+			if first < 0:
+				first = k
+				deep = 0.0
+			deep = maxf(deep, d[c])
+		elif first >= 0:
+			out.append([(dry + first) % nc, k - first, deep])
+			first = -1
+	return out
+
+
+func gen3() -> void:
+	for size in arg("sizes", "big,medium").split(","):
+		for ps in arg("planets", "7,4,5,9").split(","):
+			var S := SimCore.createSim()
+			SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"planet": int(ps), "touch": 3, "planetGen": 3, "planetSize": size, "intro": false, "horde": false})
+			var who: String = "generation %d, %s (%d columns), planet %d" % [int(S.planetGen), size, SimConst.NC, int(S.planetRing.get("seed", -1))]
+			print("      %s, as the sim has them" % who)
+			water(true)
+			var banks: int = 0
+			var wet: int = 0
+			var under: int = 0
+			var over: float = 0.0   # the most one tick moved him past the ground's own slope
+			var climb: float = 0.0   # the steepest tick of walking up the ground, with its place
+			var where: String = "no tick climbed"
+			for w in waters(S):
+				if float(w[2]) < 60.0:
+					continue
+				for dir in [1, -1]:
+					var bank: int = (int(w[0]) + int(w[1])) % SimConst.NC if dir > 0 else (int(w[0]) - 1 + SimConst.NC) % SimConst.NC
+					var in_by: int = mini(24, int(w[1]))
+					var f = S.fighters[0]
+					f.x = SimWrap.wrap((float(bank - dir * in_by) + 0.5) * SimConst.COL)
+					f.y = WorldWater.floorAt(S, f.x, 0.0)
+					f.state = "free"
+					f.vx = 0.0
+					f.vy = 0.0
+					f.z = 0.0
+					f.input.mx = float(dir)
+					f.input.my = -1.0
+					banks += 1
+					var px: float = f.x
+					var py: float = f.y
+					var pg: float = WorldTerrain.groundY(S, f.x, 0.0)
+					for k in range(int(float(in_by + 24) * SimConst.COL / (430.0 / 60.0 * 0.8)) + 60):
+						SimFighter.stepFighter(S, f, SimConst.DT)
+						S.tick += 1
+						var g: float = WorldTerrain.groundY(S, f.x, f.z)
+						var fl: float = WorldWater.floorAt(S, f.x, f.z)
+						var dep: float = WorldWater.floorDepth(S, f.x, f.z)
+						if dep > 0.0:
+							wet += 1
+						if f.y < fl - 1.0e-6 and absf(f.y - py - WorldWater.riseMax(10)) > 1.0e-6:
+							under += 1
+						var moved: float = absf(f.y - py)
+						if absf(f.y - fl) < 1.0e-6 and absf(fl - g) < 1.0e-6:   # feet on a floor that is the ground: the ground's own change is its slope
+							if k > 0 and g - pg > climb:
+								climb = g - pg
+								where = "%.2f a tick against %.2f along (%.0f degrees), x %.0f, column %d, water %.0f, walking %s out of water %.0f deep" % [g - pg, absf(SimWrap.sdx(px, f.x)), rad_to_deg(atan2(g - pg, absf(SimWrap.sdx(px, f.x)))), f.x, int(floor(f.x / SimConst.COL)), dep, "right" if dir > 0 else "left", float(w[2])]
+							moved -= absf(g - pg)
+						if k > 0:
+							over = maxf(over, moved)
+						px = f.x
+						py = f.y
+						pg = g
+			water(false)
+			ok(banks > 0 and wet > 0, "%s: %d banks walked out of, %d ticks in water" % [who, banks, wet])
+			ok(under == 0, "%s: never under the floor (%d ticks)" % [who, under])
+			ok(over <= WorldWater.riseMax(10) + 1.0e-6, "%s: no tick moves him more than %.2f past the ground's own slope (rise limit %.1f)" % [who, over, WorldWater.riseMax(10)])
+			print("      %s: the steepest climb out: %s" % [who, where])
+			SimCore.dispose(S)
+
+
 func _init() -> void:
+	if OS.get_cmdline_user_args().has("--gen3"):
+		gen3()
+		print("FLOORWALK: %d check(s) failed" % fails)
+		end_check(1 if fails > 0 else 0)
+		return
 	WorldPin.oldOpening()   # the old opening: this check's rows stand on the old ring (planet.json touchClear 0 for this run)
 	WorldPin.arena()   # GW1b: this check tests the hand-made arena or the old default world (data/biomes/world.json mode is planet now); WorldPin sets it in memory
 	var pick: Array = find()
