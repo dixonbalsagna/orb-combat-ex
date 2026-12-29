@@ -1,0 +1,327 @@
+diff --git a/data/camera/swing.json b/data/camera/swing.json
+index 4112304..7e114d2 100644
+--- a/data/camera/swing.json
++++ b/data/camera/swing.json
+@@ -47,6 +47,8 @@
+     "_lensFloor": "off; lens-floor (docs/camera/pending/lens-floor): the camera is never lower over the ground the fighters fight on, as it was before any hit, than a tenth of its distance and half a body height; the picture moves up for it, eased, and never tilts. On only together with the near ramp",
+     "lensFloorLow": false,
+     "_lensFloorLow": "off; the same in the shots from below (the power-up, the transformation), which lensFloor alone leaves as they are",
++    "stripWaits": false,
++    "_stripWaits": "off; strip-waits (docs/camera/pending/strip-waits): when a beam struggle ends, the winner's strip waits until the thrown one is down, caught or in the next exchange, and doesn't come at all if that takes longer than a second and a half (a knockout's comes after three seconds at the latest). Nothing else about the strips changes",
+     "craterTip": false,
+     "_craterTip": "off; crater-tip (docs/camera/pending/crater-tip), with lensFloor and the hole's opening only: when the land in front of a hole hides a player from the waist up for a sixth of a second, the picture tips down once, eased, by the least that shows them, and lets go when they're out",
+     "nearGround": false,
+diff --git a/render/camera/camera_params.gd b/render/camera/camera_params.gd
+index 4ebf5d7..bcd1a31 100644
+--- a/render/camera/camera_params.gd
++++ b/render/camera/camera_params.gd
+@@ -921,6 +921,10 @@ const SIG_WINDOW: float = 4.0           # a signature asked for makes its panel
+ const PANEL_EARNED_GAP: float = 12.0   # earned hits share one panel in this many seconds; the peaks always play
+ const PANEL_RIPOSTE_WINDOW: float = 2.0  # a launch this soon after the launcher's parry is a riposte
+ # kind: {prio (a higher one replaces a lower one), dur (seconds), earned (shares the 12 s ration)}
++# strip-waits (docs/camera/pending/strip-waits): after a beam struggle the strip waits for the loser's flight to be over.
++const STW_MOST: int = 90        # ticks after the struggle's end: if it isn't over by then the strip doesn't come at all
++const STW_KO: int = 180         # ... but a knockout's is never lost: it comes by this many at the latest
++const STW_START: int = 30       # ... and if nobody has been thrown by this many, there is no flight to wait for
+ const PANEL_KINDS: Dictionary = {
+ 	"ko": {"prio": 5, "dur": 1.4, "earned": false},
+ 	"finisher": {"prio": 4, "dur": 1.1, "earned": false},
+diff --git a/render/camera/split_rig.gd b/render/camera/split_rig.gd
+index 5ce3791..32e81b7 100644
+--- a/render/camera/split_rig.gd
++++ b/render/camera/split_rig.gd
+@@ -258,6 +258,10 @@ var _pn_earned_t: float = -1.0e9
+ var _derived_beams_t: float = -1.0e9      # when a swat or split cue last came: the new beams of that tick are not signatures
+ var _sig_attack_t: Array = [-1.0e9, -1.0e9]   # when each fighter last asked for a signature
+ var _sig_done: Array = [true, true]            # ... and whether its panel has been made    # when each fighter's last signature fire beat asked for a panel
++var strip_waits: bool = CamPlaces.piece("stripWaits")   # strip-waits (CamParams.STW_*; data/camera/swing.json pieces, off): a struggle's strip after the flight, not over it
++var _stw: Dictionary = {}                 # ... from a struggle's end until the flight is over: ticks, who flies (-1: nobody yet), the strip asked for ([] none)
++var stw_tell: bool = false                # ... (checks: what became of every request, [tick, kind, slot, what])
++var stw_said: Array = []
+ var panel_floor: float = 0.0              # UI's lowest HUD edge at the top, px (UiHud.panel_floor_y()); the top band starts below it
+ var _beams_seen: Dictionary = {}         # instance ids of the beams already counted (a new one is a signature's fire beat)
+ var _parry_t: Array = [-1.0e9, -1.0e9]   # when each fighter last parried, for the riposte
+@@ -851,6 +855,7 @@ func reset(S: SimState, p_vw: float, p_vh: float) -> void:
+ 	_cb_go = 0.0
+ 	_cb_s = 0.0
+ 	ht = 0.0   # (the height tilt starts level)
++	_stw = {}
+ 	_ht_goal = 0.0
+ 	_ht_v = 0.0
+ 	_to_n = -1   # (throw-open: no throw under way, and the large share is the player's)
+@@ -2134,6 +2139,8 @@ func _rush_commit(S: SimState) -> void:
+ 
+ 
+ func _read_events(S: SimState, events: Array) -> void:
++	if strip_waits:
++		_stw_tick(S, events)
+ 	for ev in events:
+ 		var bt: String = String(_ef(ev, "type", ""))
+ 		if bt == "damage" and int(_ef(ev, "attacker", -1)) >= 0:
+@@ -2830,34 +2837,93 @@ func _ko_ends(S: SimState) -> bool:
+ ## one panel per PANEL_EARNED_GAP seconds. A stronger panel replaces a running weaker one; an equal or weaker one is
+ ## dropped. `slot` is whose close-up it is: the attacker for a signature, a finisher and an earned hit, the broken
+ ## fighter for a crippling blow, the winner for the KO (the main view is on the loser then).
+-func _panel_request(S: SimState, kind: String, slot: int) -> void:
++## strip-waits: the struggle has ended, so its strip waits. The flight is over when the thrown one is no longer launched: down, caught, or in the next exchange;
++## then the strip asked for meanwhile comes, once. Longer than STW_MOST, and it doesn't come; a knockout's comes all the same, by STW_KO.
++func _stw_tick(S: SimState, events: Array) -> void:
++	for ev in events:
++		if String(_ef(ev, "type", "")) == "cue" and String(_ef(ev, "kind", "")) == "beam_end":
++			_stw = {"n": 0, "who": -1, "want": []}
++			return
++	if _stw.is_empty():
++		return
++	_stw.n += 1
++	var over: bool = false
++	if int(_stw.who) < 0:
++		for i in range(2):
++			if S.fighters[i].state == "launched":
++				_stw.who = i
++				break
++		over = int(_stw.who) < 0 and int(_stw.n) >= CamParams.STW_START
++	else:
++		var f = S.fighters[_stw.who]
++		over = f.state != "launched"
++	var want: Array = _stw.want
++	if int(_stw.n) > CamParams.STW_MOST and not want.is_empty() and want[0] != "ko":
++		_stw_say(S, want[0], want[1], "the flight took too long: it doesn't come")
++		_stw.want = []
++		want = []
++	if over or int(_stw.n) >= CamParams.STW_KO:
++		_stw = {}
++		if not want.is_empty():
++			_panel_request(S, want[0], want[1], true)
++
++
++func _stw_say(S: SimState, kind: String, slot: int, what: String) -> void:
++	if stw_tell:
++		stw_said.append([S.tick, kind, slot, what])
++
++
++## late: asked for by a struggle and kept until now (strip-waits).
++func _panel_request(S: SimState, kind: String, slot: int, late: bool = false) -> void:
++	if stw_tell:
++		var why: String = "" if panel_mode != "off" else "strips are off"
++		why = why if _pk_phase == "" else "the peak shot is on"
++		why = why if slot >= 0 and slot <= 1 else "no fighter's own"
++		why = why if not fold_active else "the fold is on"
++		why = why if solo_kind != "transform" else "a transformation"
++		why = why if not intro_active else "the intro"
++		why = why if _sw_ticks < CamParams.SWING_SHOT_TICKS else "the swing's shot is on"
++		why = why if not (flash_reduced and panel_flash_off.has(kind)) else "not with Reduce flashing"
++		if why == "" and not late and kind == "signature" and slot >= 0 and slot <= 1 and (bool(_sig_done[slot]) or time - float(_sig_attack_t[slot]) > CamParams.SIG_WINDOW):
++			why = "that signature has had its strip" if bool(_sig_done[slot]) else "that signature was asked for too long ago"
++		if why != "":
++			_stw_say(S, kind, slot, why)
+ 	_pc_big_t = time   # a strip-worthy moment (a signature, a clash, a riposte) is a peak, whether or not its strip is drawn
+ 	if panel_mode == "off" or _pk_phase != "" or slot < 0 or slot > 1 or fold_active or solo_kind == "transform" or intro_active or _sw_ticks >= CamParams.SWING_SHOT_TICKS:
+ 		return
+ 	if flash_reduced and panel_flash_off.has(kind):
+ 		return
+ 	var k: Dictionary = CamParams.PANEL_KINDS[kind]
+-	if kind == "signature":
++	if kind == "signature" and not late:
+ 		# One panel for each signature asked for, from whichever of the fire beat's cue, the outcome event and the new
+ 		# beam comes first, within SIG_WINDOW of the request.
+ 		if bool(_sig_done[slot]) or time - float(_sig_attack_t[slot]) > CamParams.SIG_WINDOW:
+ 			return
+ 		_sig_done[slot] = true
++	if strip_waits and not _stw.is_empty() and (kind == "ko" or int(_stw.n) <= CamParams.STW_MOST):
++		if (_stw.want as Array).is_empty() or int(k["prio"]) > int(CamParams.PANEL_KINDS[_stw.want[0]]["prio"]):
++			_stw.want = [kind, slot]
++		_stw_say(S, kind, slot, "waits for the flight's end")
++		return
+ 	if bool(k["earned"]) and time - _pn_earned_t < CamParams.PANEL_EARNED_GAP:
++		_stw_say(S, kind, slot, "too soon after another earned one")
+ 		panels_dropped += 1
+ 		return
+ 	if not _pn.is_empty() and String(_pn["kind"]) == "partner":
+ 		_pn = {}   # (the partner inset: your own strip comes first; it shuts at once, as the strip's replace does)
+ 	var held: bool = _lc_on() and not bool(k["earned"]) and not _pn.is_empty() and float(_pn["t"]) >= float(CamParams.PANEL_KINDS[String(_pn["kind"])]["dur"])
+ 	if not _pn.is_empty() and int(k["prio"]) <= int(_pn["prio"]) and not held:   # (reduced-layout-calm: a peak replaces a strip only held open)
++		_stw_say(S, kind, slot, "a strip as strong is open")
+ 		panels_dropped += 1
+ 		return
+ 	if _lc_on() and bool(k["earned"]) and time - _lc_last_t < CamParams.LAYOUT_GAP_REDUCED:
++		_stw_say(S, kind, slot, "within a second of a layout change")
+ 		panels_dropped += 1   # reduced-layout-calm: an earned strip not within a second of the last layout change (the peaks always play)
+ 		layout_calm_holds += 1
+ 		return
+ 	var band: int = _panel_band(S)
+ 	if band < 0:
++		_stw_say(S, kind, slot, "no band free of the fighters")
+ 		panels_dropped += 1
+ 		return
+ 	_pn = {"kind": kind, "slot": slot, "prio": int(k["prio"]), "dur": float(k["dur"]), "t": 0.0, "band": band}
+@@ -2867,6 +2933,7 @@ func _panel_request(S: SimState, kind: String, slot: int) -> void:
+ 	if bool(k["earned"]):
+ 		_pn_earned_t = time
+ 	panels += 1
++	_stw_say(S, kind, slot, "OPENS")
+ 	panel_log.append([time, kind, slot])
+ 
+ 
+diff --git a/render/camera/tests/strip_waits_check.gd b/render/camera/tests/strip_waits_check.gd
+new file mode 100644
+index 0000000..43aa00f
+--- /dev/null
++++ b/render/camera/tests/strip_waits_check.gd
+@@ -0,0 +1,145 @@
++extends SceneTree
++## strip-waits (docs/camera/pending/strip-waits; pieces.stripWaits in data/camera/swing.json, off): after a beam struggle no strip is in the picture until the
++## thrown one's flight is over. Needs Orb's state (struggle_burst: the struggle that runs out of time throws its loser).
++##   tools/godot-run.sh --headless --path . --script res://render/camera/tests/strip_waits_check.gd [-- --today]
++## Two cameras on the same struggle: with it, and today's. --today: today's twice: the first row must fail. The struggle is staged as struggle_burst_check
++## stages it: the pair put in place, its clash begun by the game's own code, the point set near one of them for the last window.
++## Every strip asked for is printed with what became of it: that's how a plain win of today's keeps it away, or doesn't.
++
++const VW := 1280.0
++const VH := 720.0
++const BH := 75.0
++var failed := 0
++var today := false
++
++
++func _init() -> void:
++	today = OS.get_cmdline_user_args().has("--today")
++	var sum: Array = [0, 0, 0, 0, 0]   # flights, ticks of them, a strip in the picture with it, today's, strips after the flight with it
++	var kos: Array = [0, 0, 0, 0, 0]   # the same for the struggles whose blast is the knockout
++	for mid in [0.75, 0.25]:
++		for dx in [8.0, 16.0]:
++			_play(mid, dx, 3.0, kos, true)
++	for mid in [0.75, 0.25, 0.97, 0.03]:   # who wins, and by how much
++		for dx in [8.0, 16.0]:
++			for tier in [1.0, 3.0]:
++				_play(mid, dx, tier, sum)
++	ok(sum[0] >= 8 and sum[1] > 200 and sum[2] == 0, "from the blast until the thrown one is down no strip is in the picture: on %d of %d ticks of %d flights (at least 8 flights asked; today on %d)" % [sum[2], sum[1], sum[0], sum[3]])
++	ok(sum[3] > 0, "(control) today's strip is in the picture on %d of those ticks" % sum[3])
++	ok(kos[0] >= 2 and kos[2] == 0 and kos[4] == kos[0], "a blast that knocks out: a strip in the picture before the landing on %d of %d ticks of %d flights (at least 2 asked; today on %d), and it came after it in %d" % [kos[2], kos[1], kos[0], kos[3], kos[4]])
++	print("AFTER the flight, a second and a half long: the strip came up in %d of %d" % [sum[4], sum[0]])
++	print("strip_waits_check: %s" % ("3 checks passed" if failed == 0 else "%d of 3 FAILED" % failed))
++	quit(1 if failed > 0 else 0)
++
++
++func ok(c: bool, what: String) -> void:
++	failed += int(not c)
++	print("%s %s" % ["ok  " if c else "FAIL", what])
++
++
++func _rig(S: SimState, on: bool) -> SplitRig:
++	RenderTileGround.on = true   # (as main.gd sets it before it builds its camera)
++	var r := SplitRig.new()
++	r.swing_view = CamPlaces.piece("swingView") and RenderTileGround.on
++	r.peak_launch = CamPlaces.piece("peakLaunch") and RenderTileGround.on
++	r.curve = r.curve and RenderTileGround.on
++	r.launch_director = CamPlaces.piece("launchDirector")
++	r.close_brawl = CamPlaces.piece("closeBrawl")
++	r.readable = CamPlaces.piece("readable")
++	r.split_share = float(CamPlaces.data().get("splitShare", 0.0))
++	r.follow_through = CamPlaces.piece("followThrough")
++	r.flight_reveal = CamPlaces.piece("flightReveal")
++	r.flat_mode = CamPlaces.flat_mode()
++	r.flash_reduced = true
++	r.strip_waits = on
++	r.stw_tell = true
++	r.reset(S, VW, VH)
++	return r
++
++
++func _play(mid: float, dx: float, tier: float, sum: Array, ko: bool = false) -> void:
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, {"intro": false, "v2": [true, true], "horde": false})
++	var A = S.fighters[0]
++	var D = S.fighters[1]
++	for _k in range(5):
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++	D.x = SimWrap.wrap(A.x + dx * BH)
++	A.y = maxf(WorldTerrain.groundY(S, A.x, A.z), WorldTerrain.groundY(S, D.x, D.z)) + 4.0 * BH
++	D.y = A.y
++	for f in S.fighters:
++		f.ai = null
++		f.ki = 100.0
++		f.hp = 100000.0
++		f.tier = tier
++		f.vx = 0.0
++		f.vy = 0.0
++	if ko:   # (one blow from the end, as struggle_burst_check puts a loser there)
++		var L = D if mid > 0.5 else A
++		L.hp = 1.0
++		L.wear[SimWounds.CORE] = int(L.wd.stageAt[2])
++		SimWounds.updateStages(S, L)
++		L.brinkOpen = true
++		L.brinkEx = -5
++	var knocked := false
++	var rs: Array = [_rig(S, not today), _rig(S, false)]
++	var ex = DirExchange.newEx(A, D, "sig")
++	A.state = "locked"
++	D.state = "locked"
++	DirExchange.install(S, ex)
++	DirBeam.startClash(S, ex, "", 0.0)
++	var name_: String = "%s wins, point at %.2f, %.0f bh apart, tier %.0f" % ["one" if mid > 0.5 else "two", mid, dx, tier]
++	var ended := -1
++	var how := ""
++	var flying := -1
++	var down := -1
++	var seen: Array = [0, 0]
++	var after := 0
++	for t in range(420):
++		if t == 60:   # (sixty ticks for the cameras to come to the struggle's own picture; then the last tick of its last window is next)
++			var rb = DirBeam._struggleBeat(ex)
++			if rb == null or S.game.clash == null:
++				break
++			rb.args.bs.mid = mid
++			S.game.clash.mid = mid
++			rb.args.bs.t0 = ex.t - float(int(DirBeam._bs().pulses) * int(DirBeam._bs().pulseTicks) + int(DirBeam._bs().surgeTicks) - 1) / 60.0
++		S.out.fx.clear()
++		SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++		var ev: Array = S.out.fx.duplicate()
++		for r in rs:
++			r.step(S, VW, VH, ev)
++		for e in ev:
++			knocked = knocked or e.type == "ko"
++			if e.type == "cue" and String(e.kind) == "beam_end" and ended < 0:
++				ended = t
++				how = "%s %s" % [String(e.text), String(e.source)]
++		if ended < 0:
++			continue
++		if flying < 0:
++			for i in range(2):
++				if S.fighters[i].state == "launched":
++					flying = i
++		if flying >= 0 and down < 0 and S.fighters[flying].state != "launched":
++			down = t
++		var shows: Array = [not (rs[0].current().panel as Dictionary).is_empty(), not (rs[1].current().panel as Dictionary).is_empty()]
++		if down < 0 and (flying >= 0 or t < ended + CamParams.STW_START):
++			sum[1] += 1
++			for i in range(2):
++				seen[i] += int(shows[i])
++		elif down >= 0 and t <= maxi(ended + CamParams.STW_MOST, down) + 60:
++			after = maxi(after, int(shows[0]))
++		if down >= 0 and t > down + 60:
++			break
++	if ko and not knocked:
++		print("STRUGGLE %s: meant as a knockout, and none came: not counted" % name_)
++		SimCore.dispose(S)
++		return
++	sum[0] += int(flying >= 0)
++	sum[2] += seen[0]
++	sum[3] += seen[1]
++	sum[4] += int(flying >= 0 and after > 0)
++	print("STRUGGLE %s%s: ended at tick %d (%s), %s flew, over %d ticks after; a strip over it on %d ticks with it, %d today; one after it: %s" % ["KNOCKOUT, " if ko else "", name_, ended, how, ["nobody", "one", "two"][flying + 1], down - ended if down >= 0 else -1, seen[0], seen[1], "yes" if after > 0 else "no"])
++	for i in range(2):
++		for s in rs[i].stw_said:
++			print("    %s: tick %d, %s for fighter %d: %s" % ["with it" if i == 0 else "today", s[0], s[1], s[2] + 1, s[3]])
++	SimCore.dispose(S)
+diff --git a/tools/schemas/camera-swing.schema.json b/tools/schemas/camera-swing.schema.json
+index 1d78f7c..f4a338c 100644
+--- a/tools/schemas/camera-swing.schema.json
++++ b/tools/schemas/camera-swing.schema.json
+@@ -43,6 +43,7 @@
+         "lensFloorLow": { "type": "boolean" },
+         "craterTip": { "type": "boolean" },
+         "layoutCalmNormal": { "type": "boolean" },
++        "stripWaits": { "type": "boolean" },
+         "partnerInset": { "type": "boolean" },
+         "partnerView": { "type": "boolean" }
+       }
