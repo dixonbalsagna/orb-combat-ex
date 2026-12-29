@@ -9,6 +9,9 @@ extends SceneTree
 ## And the trench World cuts behind him: each piece is in the ground drawn, in every view that shows its place, within LATE ticks of the match's cutting it; and a tile that starts as a draft
 ## (RenderTileField._draft) neither moves the ground beside the trench as it comes nor turns whole while a view looks at it.
 ##   godot --headless --path . --script res://render/tools/slide_feet_check.gd [-- --tiers=1,2,3,4 --spots=3 --dirs=down,toward --hz=60 --split --slow --all --stand=150 --holes --undo --ko --freeze --no-lift --old-cut --bury]
+## What a late tile does is counted apart, neither passed nor failed, until the planets' ground comes from files (the EP, 2026-12-28): a jump with a tile wider than the finest under him before or after
+## it, or a stand-in for one (a draft), and a piece of trench missing where only such a tile is drawn. A jump from finest to finest and a piece missing in a tile that can hold it are faults, as ever. So
+## are feet off the ground, on any tile: he stands on what is drawn, however wide it is.
 ## --stand: how long both stand there first, in ticks (the tiles come round at the least fill in ten seconds or so; a throw right after a long flight finds the ground coarse).
 ## --hz: frames a second (60 draws a whole tick behind, a faster screen in between). --slow: play's least fill slice and no frame room. --all: a line a frame.
 ## --holes: thrown out of the hole the entrance left him in (World's baked start on planet 7), both ways, where the throw plows through the hole's side with its line under the ground: --spots, --from
@@ -103,6 +106,28 @@ var beside_most: float = 0.0
 var n_drafts: int = 0
 var n_border: int = 0           # steps onto a tile whose points are wider or finer apart than those of the tile he came off: a place he slides over, not ground that moved. Said, and each within BORDER
 var border_most: float = 0.0
+var late_hops: int = 0          # ground that jumped under him with a late tile on one side of it, and the most
+var late_hop: float = 0.0
+var late_pieces: int = 0        # ... and pieces of trench missing where no tile that can hold one is drawn
+var feet_said: int = 0
+
+
+const FINEST: String = "level 4, whole"
+var n_moved_whole: int = 0      # steps of the ground by the trench with the finest tile whole before and after
+
+
+## The finest tile there is at d, in words: its level, and whose ground it carries if it's a stand-in.
+static func _tile_there(tf, d: Vector3) -> String:
+	for L in range(RenderTileField.LEVELS - 1, -1, -1):
+		if tf._layer.has(RenderTileField.key_at(d, L)):
+			var from: int = _ground_from(tf, d, L)
+			return "level %d, whole" % L if from == L else "level %d, a stand-in with level %d's ground" % [L, from]
+	return "none"
+
+
+## Is the ground drawn at d the finest there is, made whole? (level: the tile's that's drawn there)
+static func _whole(tf, d: Vector3, level: int) -> bool:
+	return level >= RenderTileField.LEVELS - 1 and not tf._drafts.has(RenderTileField.key_at(d, level))
 var held_up: int = 0            # frames of a slide on which the match itself had him over its ground by more than BAR, and the most: said, not a fault of the picture's
 var held_most: float = 0.0
 
@@ -145,7 +170,7 @@ func _trench_frame() -> void:
 			open_.append([c, -1, deep])
 			n_pieces += 1
 			var away: Vector3 = c.cross(Vector3(S.store[o + 4], S.store[o + 5], S.store[o + 6]) - Vector3(S.store[o + 1], S.store[o + 2], S.store[o + 3])).normalized() * (1.2 * float(S.store[o + 8]) / float(tf.R))
-			dug_.append([[c, (c + away).normalized(), (c - away).normalized()], [NAN, NAN, NAN], main.host.ticks])
+			dug_.append([[c, (c + away).normalized(), (c - away).normalized()], [NAN, NAN, NAN], main.host.ticks, ["", "", ""]])
 	new_now = int(S.storeN) - had
 	new_most = maxi(new_most, new_now)
 	had = int(S.storeN)
@@ -153,6 +178,8 @@ func _trench_frame() -> void:
 	for e in open_:
 		var shows: bool = false
 		var there: bool = true
+		var wide: bool = true    # every view that misses it draws a tile too wide to hold it
+		var lvls: Array = []
 		for pw in _panes():
 			var tg = pw._tiles
 			if absf(atan2(e[0].dot(tg._hd), e[0].dot(tg._pv))) * float(tg._reff) > pw.cam_rig.half_width(1280.0):
@@ -162,7 +189,11 @@ func _trench_frame() -> void:
 				continue
 			shows = true
 			tf.height_at(e[0])
-			there = there and int(m[1]) >= RenderLook.TILE_GROOVE_LEVEL and tf.dug_there() >= 0.85 * float(e[2]) - 10.0   # (a shallow end between two of the tile's points shows as less)
+			var holds: bool = int(m[1]) >= RenderLook.TILE_GROOVE_LEVEL
+			var has_it: bool = holds and tf.dug_there() >= 0.85 * float(e[2]) - 10.0   # (a shallow end between two of the tile's points shows as less)
+			there = there and has_it
+			wide = wide and (has_it or not holds)
+			lvls.append(int(m[1]))
 		if not shows:
 			e[1] = -1
 			left.append(e)
@@ -175,8 +206,11 @@ func _trench_frame() -> void:
 		if there:
 			continue
 		if late > LATE:
-			n_late += 1   # said once
-			print("    a piece of trench not drawn %d ticks after it came" % late)
+			if wide:   # said once
+				late_pieces += 1
+			else:
+				n_late += 1
+			print("    a piece of trench not drawn %d ticks after it came: %s (level %s drawn there, %.0f deep, the ground %.0f high)" % [late, "the tile is late" if wide else "FAULT, the tile is there", lvls, float(e[2]), tf.height_at(e[0])])
 			continue
 		left.append(e)
 	open_ = left
@@ -185,8 +219,16 @@ func _trench_frame() -> void:
 		for q in range(3):
 			var h: float = tf.height_at(e[0][q]) + tf.dug_there() if seen else NAN   # with no trench in it: another cut beside this one, or over it, isn't the tile's doing
 			var by: float = absf(h - float(e[1][q]))
+			var tile: String = _tile_there(tf, e[0][q]) if seen else ""
 			if by > JUMP:   # (false of a NAN)
 				n_moved += 1
+				var fault: bool = tile == FINEST and String(e[3][q]) == FINEST
+				if fault:
+					n_moved_whole += 1
+				if n_moved <= 24:
+					print("    %sthe ground %s the trench moved by %.1f in a frame at tick %d, %d after its piece came: the tile there %s before, %s now; he is %.0f from it" % ["FAULT, finest to finest: " if fault else "a late tile: ", "under" if q == 0 else "beside", by, main.host.ticks, main.host.ticks - int(e[2]), e[3][q], tile,
+						(tf.dir_at(S.fighters[1].x, S.fighters[1].z, S.frame) - (e[0][q] as Vector3)).length() * float(tf.R)])
+			e[3][q] = tile
 			if by > moved_most:
 				moved_most = by
 				moved_at = "%s it, tick %d, %d after it came" % ["under" if q == 0 else "beside", main.host.ticks, main.host.ticks - int(e[2])]
@@ -400,9 +442,14 @@ func _throw(x: float, d: float, tier: int, what: String) -> void:
 					border_most = maxf(border_most, jh)
 					jh = 0.0
 				jumps.append(jh)
+				var late_tile: bool = not (_whole(tf, dd, int(mesh[1])) and bool(was[k][10]))
 				if jh > JUMP:
-					hops += 1
-					print("    jump at tick %d, pane %d, %.0f u/s: the drawn ground moved %+.1f, the match's %+.1f; less the match's %.1f to %.1f (no hold %.1f to %.1f), level %d to %d, bowls %.1f to %.1f, %.0f units across, marks %d to %d" % [main.host.ticks, k, D.slide, dd_y, dg,
+					if late_tile:
+						late_hops += 1
+						late_hop = maxf(late_hop, jh)
+					else:
+						hops += 1
+					print("    " + ("a late tile: " if late_tile else "FAULT, finest to finest: ") + "jump at tick %d, pane %d, %.0f u/s: the drawn ground moved %+.1f, the match's %+.1f; less the match's %.1f to %.1f (no hold %.1f to %.1f), level %d to %d, bowls %.1f to %.1f, %.0f units across, marks %d to %d" % [main.host.ticks, k, D.slide, dd_y, dg,
 						was[k][1], rel[0], was[k][2], rel[1], was[k][4], mesh[1], was[k][5], DrawnGround.laid(S, pw, tg, dd), D.z, was[k][6], S.storeN])
 				if absf(rel[1] - float(was[k][2])) > JUMP:
 					hops_bare += 1
@@ -412,10 +459,15 @@ func _throw(x: float, d: float, tier: int, what: String) -> void:
 					hop = jh
 					hop_at = main.host.ticks
 			if not was.has(k) or int(was[k][0]) != main.host.ticks:
-				was[k] = [main.host.ticks, rel[0], rel[1], rel[2], mesh[1], DrawnGround.laid(S, pw, tg, dd), S.storeN, g_drawn, dd, _ground_from(tf, dd, int(mesh[1]))]
+				was[k] = [main.host.ticks, rel[0], rel[1], rel[2], mesh[1], DrawnGround.laid(S, pw, tg, dd), S.storeN, g_drawn, dd, _ground_from(tf, dd, int(mesh[1])), _whole(tf, dd, int(mesh[1]))]
 			n += 1
 			if absf(gap) > BAR:
 				over += 1
+				if feet_said < 40:   # (what his lift was worked out from: RenderTileGround.body_lift)
+					feet_said += 1
+					var g_own: float = main.host.ground_under(1, a)
+					print("    FAULT, feet %+.1f off at tick %d, pane %d, %s ground: drawn %.1f, the match's %.1f, the one his lift is reckoned from %.1f, he at %.1f, water's top %.1f; lifted %+.1f, body_lift says %+.1f, the table %+.1f; roof %.2f" % [gap, main.host.ticks, k,
+						"finest" if _whole(tf, dd, int(mesh[1])) else "late (level %d)" % int(mesh[1]), float(mesh[0]), g_there, g_own, pose.y, tf.water_top(dd), lift, tg.body_lift(S, wx, pose.y, z, g_own), tf.lift(wx, pose.y, z), pw._roof_lift(S, 1, pose.y)])
 			if absf(gap) > absf(most[0]):
 				most[0] = gap
 				said = "tick %d, %.0f u/s, level %d: mesh %+.1f, lookup %+.1f, pose %+.1f" % [main.host.ticks, D.slide, mesh[1], gA, gB, gC]
@@ -588,13 +640,15 @@ func _run() -> void:
 					continue
 				for k in range(int(opt.from), mini(int(opt.from) + int(opt.spots), SPOTS.size())):
 					_throw(float(SPOTS[k][0]), float(SPOTS[k][1]), int(t), what)
-	n_over += n_late + n_beside + n_hang
+	n_over += n_late + n_beside + n_hang + n_moved_whole
 	if trench_on and not has.has("undo") and n_pieces > 100 and n_took == 0:
 		n_over += 1
 		print("FAIL the trench took nothing that stood in its way")
 	if trench_on:
 		print("the trench: %d pieces, the last of them drawn %d ticks after it came, %d later than %d; %d drafts, the ground beside moved by %.2f at most as one came, %d faults; it took %d things, %d left standing over it; under it or beside it the ground drawn, less the trench itself, moved by %.1f in a frame at most (%s), %d times more than %.0f" % [n_pieces, late_most, n_late, LATE, n_drafts, beside_most, n_beside, n_took, n_hang, moved_most, moved_at, n_moved, JUMP])
 	print("%s %d frames of sliding, %d faults (feet more than %.0f units off the drawn ground, the worst %.1f, the ground jumping under him, the trench late, or a thing left standing over it)" % ["ok  " if n_over == 0 and n_all > 0 else "FAIL", n_all, n_over, BAR, worst])
+	if late_hops + late_pieces > 0:
+		print("LATE TILES, neither passed nor failed until the planets' ground comes from files: the ground jumped under him %d times (%.1f at most), %d pieces of trench missing where only a tile too wide for one was drawn" % [late_hops, late_hop, late_pieces])
 	if n_in_bowl > 0:
 		print("note: %d pieces were gone in the match as well: a newer crater took them" % n_in_bowl)
 	if held_up > 0:

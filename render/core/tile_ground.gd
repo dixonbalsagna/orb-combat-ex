@@ -1878,8 +1878,14 @@ func body_lift(S: SimState, x: float, y: float, z: float, g: float) -> float:
 	if is_nan(g) or y - g >= RenderLook.TILE_LIFT_TO or absf(z) >= RenderLook.TILE_LIFT_Z1 or not field.field_world:
 		return field.lift(x, y, z)
 	var h: float = surface_here(S, x, z)
-	if is_nan(h) or (h < WorldWater.SHORE_WET and field.height_at(under(x, z)) < WorldWater.SHORE_WET):   # (over water: but a crater on low ground takes the tile's own height under the shore's where the ground drawn is dry)
+	if is_nan(h):
 		return field.lift(x, y, z)
+	if h < WorldWater.SHORE_WET:
+		# Over water, or in a hole on low ground, which is dry: the ground there before a trench was cut into its tile says which (a bowl isn't in the tile's height). With the trench taken for the sea he
+		# stood on the sea's level over it, up to 37 units off its floor (28 December, slide_feet_check on a new planet's shore).
+		var bed: float = field.height_at(under(x, z))
+		if bed + field.dug_there() < WorldWater.SHORE_WET:
+			return field.lift(x, y, z)
 	return (h - (minf(g, y) if above else g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_FROM, RenderLook.TILE_LIFT_TO, y - g)) * (1.0 - smoothstep(RenderLook.TILE_LIFT_Z0, RenderLook.TILE_LIFT_Z1, absf(z)))
 
 
