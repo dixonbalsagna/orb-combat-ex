@@ -1,0 +1,89 @@
+diff --git a/record_duel-3.gd b/record_duel-3.gd
+new file mode 100644
+index 000000000..1412dc525
+--- /dev/null
++++ b/record_duel-3.gd
+@@ -0,0 +1,83 @@
++extends SceneTree
++## Player one is this script (pad intents: fly, charge, the stick beam), player two the computer, big planet 9. A beam every 200 ticks, three heights, three aims.
++## --headless --script res://record_duel-3.gd [-- --seed=N]. Writes res://rec-duel.json. The game has no setup word for energy: the script holds charge when low.
++
++const MAX := 9600
++const PERIOD := 200
++
++
++func _init() -> void:
++	var sd := 1
++	for a in OS.get_cmdline_user_args():
++		if a.begins_with("--seed="):
++			sd = int(a.substr(7))
++	var su := {"aiLevel": "", "assists": [[], []], "horde": false, "intro": false, "planet": 9, "planetGen": 3, "planetSize": "big",
++		"slots": ["PROTAGONIST", "RIVAL"], "startKind": "beds", "startPicked": true, "touch": 2, "v2": [true, true]}
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	var S := SimCore.createSim()
++	var rec: SimReplay = SimReplay.recorder(S, sd, {"p1": false, "p2": true}, su)
++	var shots: Array = []   # per beam: {t, ground, hit}
++	var firing := {}
++	var crater = null
++	var scorch := 0.0
++	var hp := 0.0
++	for t in range(MAX):
++		var f = S.fighters[0]
++		var o = S.fighters[1]
++		var i := SimIntent.new()
++		var n := t / PERIOD
++		var p := t % PERIOD
++		var hold: int = [16, 34, 54][n % 3]   # stage 1, 2, 3
++		var side: float = 1.0 if SimWrap.sdx(f.x, o.x) >= 0.0 else -1.0
++		if p < 110:   # fly to the next place: high, level, low; toward the rival four times, away once
++			i.mx = side if (n % 5) != 4 else -side
++			i.my = [0.9, 0.0, -1.0][(n / 3) % 3]
++			i.charge = f.ki < 60.0
++		elif p <= 120 + hold:
++			var aim: int = DirBeamSpace.sectorTo(S, f, o)
++			if n % 3 == 1:
++				aim = 0 if side > 0.0 else 16   # level: along the ground when low
++			elif n % 3 == 2:
++				aim = 29 if side > 0.0 else 19   # down into it
++			i.rsMask = DirStick.RB
++			i.stanceMask |= DirStick.RB
++			i.rsAim = aim
++			i.rsDir = SimStrikeRead.RIGHT if side > 0.0 else SimStrikeRead.LEFT
++			if p == 120 + hold:
++				i.rsRelease = true
++			elif p >= 120:
++				i.rsHeld = true
++				i.rsStart = p == 120
++		elif f.ki < 60.0:
++			i.charge = true
++		rec.step([i, null])
++		for e in S.out.fx:
++			if e.type == "cue" and e.kind == "beam_fire":
++				if t - int(firing.get(e.actor, -9)) > 1 and int(e.actor) == 0:
++					shots.append({"t": t, "ground": false, "hit": false})
++				firing[e.actor] = t
++		S.out.fx.clear()
++		var sum := 0.0
++		for v in S.scorch:
++			sum += v
++		if not shots.is_empty() and t - int(shots.back().t) < 150:
++			if sum > scorch + 0.001 or (not S.craters.is_empty() and not is_same(S.craters.back(), crater)):
++				shots.back().ground = true
++			if float(o.get("hp")) < hp - 0.001:
++				shots.back().hit = true
++		scorch = sum
++		crater = null if S.craters.is_empty() else S.craters.back()
++		hp = float(o.get("hp"))
++	var rp: Dictionary = rec.finish()
++	rp["ticks"] = MAX
++	FileAccess.open("res://rec-duel.json", FileAccess.WRITE).store_string(JSON.stringify({"replay": rp}))
++	var later: int = maxi(0, shots.size() - 1)
++	var early: int = shots.filter(func(s): return s.t < 3600).size()
++	var ground: int = shots.filter(func(s): return s.ground).size()
++	var hit: int = shots.filter(func(s): return s.hit).size()
++	var burnt: int = Array(S.scorch).filter(func(v): return v > 0.0).size()
++	print("REC seed %d ticks %d hash %s data %s | beams %d later %d (not filtered for old scorches or debris in the way) last at tick %d, %d by tick 3600 | scorched or cratered ground after %d, other lost health after %d | scorched columns %d, health p2 %.0f | %s" % [sd, MAX, rp.final, rp.data,
++		shots.size(), later, -1 if shots.is_empty() else shots.back().t, early, ground, hit, burnt, hp, "PASS" if later >= 40 else "no"])
++	quit(0 if later >= 40 else 1)
