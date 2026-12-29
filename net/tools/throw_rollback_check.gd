@@ -132,7 +132,16 @@ func _case(c: Dictionary, negative: bool) -> bool:
 	spec["M"] = -1
 	var one: Dictionary = _alone(spec)   # one PC that knows at once: it finds where to stand and the tick the charge is full
 	if stack and not one.is_empty() and one.launched >= 0 and one.end >= 0:
-		spec.M = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+		var t0: int = one.launched + maxi(8, (one.end - one.launched) / 4)   # early in the slide, while the ground is being dug
+		while spec.M < 0 and t0 + MID <= one.end:
+			var down: bool = true
+			for t in range(t0, t0 + MID):
+				down = down and String(one.where.get(t, "9")).to_float() < 0.2   # "0.0 bh up, ..."
+			if down:
+				spec.M = t0
+			t0 += 1
+		if spec.M < 0 and not c.get("house", false):
+			ok(false, "%s: no %d ticks running with the thrown body on the ground, from a quarter into the slide" % [c.what, MID])
 		if c.get("house", false) and one.hit >= 0:
 			spec.M = one.hit - 2   # ... or the ticks the house is first hit in
 		one = _alone(spec)

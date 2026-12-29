@@ -20,6 +20,8 @@ extends "res://render/tools/house_foot_check.gd"
 
 const HouseSeen = preload("res://render/tools/house_seen.gd")
 const LATE: int = 90
+## Where the scenes may play, [planet, landing]: the first with houses enough in front of the line (--planet's own landings come before these). Towns move with the planets' data, so one fixed start may have none.
+const STARTS: Array = [[7, 3], [7, 0], [7, 1], [7, 2], [4, 3], [4, 0], [5, 3], [5, 0], [9, 3], [9, 0]]
 const LIST: int = 20
 const SPLIT_AT: float = 1600.0   # two players this far apart along the line have a picture each (from 1,200 on)
 const OFF_LINE: float = 1000.0   # a house this far off the line at the start is on it only because it turned
@@ -283,6 +285,36 @@ func _foot_dug(what: String, b) -> void:
 			_count(what)
 
 
+## A match at the start the scenes play at (house_foot_check's, whose landing is always 3).
+var at_start: Array = [7, 3]
+func _begin(seed: int) -> void:
+	main.start_match(seed, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": int(at_start[0]), "touch": int(at_start[1]), "planetGen": 3, "planetSize": "medium"})
+	while main.host.loading():
+		main.frame(1.0 / 60.0)
+	c_was.clear()
+	c_turn.clear()
+	c_hp.clear()
+	c_gone_last.clear()
+	c_last = -1
+
+
+## The houses in front of the line, the tallest first.
+func _in_front(S: SimState) -> Array:
+	var on: Array = []
+	for b in S.buildings:
+		if b.alive and float(b.g.z) - 0.5 * PlanetView._depth(b).y > 40.0 and float(b.g.z) < 700.0:
+			on.append(b)
+	on.sort_custom(func(p, q) -> bool: return p.h > q.h)
+	return on
+
+
+## Enough of them for the scenes: as many as are asked for, and for a split one far enough along the line from the tallest or the lowest.
+func _enough(on: Array) -> bool:
+	if on.is_empty() or on.size() < int(opt.places):
+		return false
+	return has.has("one") or on.any(func(b) -> bool: return maxf(absf(SimWrap.sdx(float(on[0].x), float(b.x))), absf(SimWrap.sdx(float(on[-1].x), float(b.x)))) > SPLIT_AT)
+
+
 func _run() -> void:
 	await process_frame
 	main.started = true
@@ -297,15 +329,25 @@ func _run() -> void:
 	PlanetView.base_stuck = has.has("bases-stuck")
 	RenderCollapse.on = true
 	PlanetView.record_writes = true
-	_begin(int(opt.seed))
-	var S: SimState = main.host.S
-	S.wallsOn = true
+	var starts: Array = STARTS.filter(func(p) -> bool: return p[0] == int(opt.planet)) + STARTS.filter(func(p) -> bool: return p[0] != int(opt.planet))
+	var S: SimState = null
 	var on: Array = []
-	for b in S.buildings:
-		if b.alive and float(b.g.z) - 0.5 * PlanetView._depth(b).y > 40.0 and float(b.g.z) < 700.0:
-			on.append(b)
-	on.sort_custom(func(p, q) -> bool: return p.h > q.h)
-	print("%d houses in front of the line, of %d" % [on.size(), S.buildings.size()])
+	for p in starts:
+		at_start = p
+		_begin(int(opt.seed))
+		S = main.host.S
+		on = _in_front(S)
+		var all: Array = S.buildings.filter(func(b) -> bool: return b.alive)
+		print("     planet %d, landing %d: %d houses in front of the line, of %d (%d of them within 700 behind it, %d further in front)" % [p[0], p[1], on.size(), S.buildings.size(), all.filter(func(b) -> bool: return float(b.g.z) <= 0.0 and float(b.g.z) > -700.0).size(), all.filter(func(b) -> bool: return float(b.g.z) >= 700.0).size()])
+		if _enough(on):
+			break
+	if not _enough(on):
+		_say(false, "0. no start of the %d has %s houses in front of the line: nothing was looked at" % [starts.size(), opt.places])
+		print("house seen check FAILED")
+		quit(1)
+		return
+	print("the scenes play on planet %d, landing %d, with %d houses in front of the line" % [at_start[0], at_start[1], on.size()])
+	S.wallsOn = true
 	var n: int = mini(int(opt.places), on.size())
 	for k in range(n):   # the tallest, the lowest and some between
 		var b = on[int(round(float(k) * float(on.size() - 1) / maxf(float(n - 1), 1.0)))]
