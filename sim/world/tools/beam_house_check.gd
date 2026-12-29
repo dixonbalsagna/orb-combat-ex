@@ -7,6 +7,8 @@ extends "res://sim/world/tools/check_base.gd"
 # Each shot is played twice. Switch off (stages.json undermine): which houses the hole reaches, and the tick each one's ground dropped; some must be left standing over it,
 # or the rows prove nothing. Switch on: each of those is down by that tick, and no small house is left standing over more than a body height of hole, read two ways (the
 # rule's own drop, and the ground at its middle and sides against what it was before the shot).
+# The group is one the hole does reach at the must tier, found by playing the shot with the switch off: where the houses stand too far back it is passed over, not
+# tested (planets 7, 4, 5, 9 first, then the rest).
 #   godot --headless --path . --script res://sim/world/tools/beam_house_check.gd -- [--planet=7] [--touch=3] [--tier=4]
 const DROP: float = 75.0        # one body height
 const GROUP_R: float = 600.0    # a group: small houses of one town within this of one of them, along the line
@@ -15,6 +17,8 @@ const WATCH_R: float = 6000.0   # the houses watched: within this of the group's
 const HIGH: float = 900.0       # the shooter's hand above the ground at the middle
 const SECTOR: int = 27          # the stick's aim: down and toward +x, 56 degrees below level (0 is right, counter-clockwise, 11.25 degrees each)
 const MUST_TIER: int = 4        # at this tier the shot must reach a house; at tier 1 reaching none is told, not failed
+const MORE: Array = [1, 2, 3, 6, 8, 10, 11, 12]   # looked at when none of the four first has a group the hole reaches
+const TRIES: int = 12           # shots spent looking, at most
 const PTS: Array = [[0.0, 0.0], [-1.0, 0.0], [1.0, 0.0], [0.0, -1.0], [0.0, 1.0]]
 var fails: int = 0
 var planets: Array = [7, 4, 5, 9]
@@ -56,8 +60,8 @@ func _small(b) -> bool:
 	return b.kind == "house" and b.landmark == 0 and WorldBrunt.isHouse(b)
 
 
-## The largest group of standing small houses of one town on this match's line: [its members' indices, its middle x], or [] when none has GROUP_MIN.
-func _group(S: SimState, planet: int) -> Array:
+## The groups of standing small houses on this match's line, the largest of each town, the largest first: [members' indices, middle x] each; none under GROUP_MIN.
+func _groups(S: SimState, planet: int) -> Array:
 	var P: WorldPlanet.Planet = WorldPlanet.make(planet)
 	var town: Array = []
 	for i in range(S.buildings.size()):
@@ -65,8 +69,7 @@ func _group(S: SimState, planet: int) -> Array:
 		var pl: int = int(b.place)
 		if b.alive and _small(b) and pl >= 0 and pl < P.kind.size() and int(P.kind[pl]) == WorldPlanet.KIND_TOWN:
 			town.append(i)
-	var best: Array = []
-	var bestX: float = 0.0
+	var best: Dictionary = {}   # place -> [members, middle x]
 	for i in town:
 		var c = S.buildings[i]
 		var members: Array = []
@@ -77,24 +80,37 @@ func _group(S: SimState, planet: int) -> Array:
 			if int(m.place) == int(c.place) and absf(d) <= GROUP_R:
 				members.append(j)
 				sum += d
-		if members.size() > best.size():
-			best = members
-			bestX = SimWrap.wrap(float(c.x) + sum / float(members.size()))
-	if best.size() < GROUP_MIN:
-		return []
-	return [best, bestX]
+		if members.size() >= GROUP_MIN and (not best.has(int(c.place)) or members.size() > (best[int(c.place)][0] as Array).size()):
+			best[int(c.place)] = [members, SimWrap.wrap(float(c.x) + sum / float(members.size()))]
+	var out: Array = best.values()
+	out.sort_custom(func(x, y): return (x[0] as Array).size() > (y[0] as Array).size() or ((x[0] as Array).size() == (y[0] as Array).size() and (x[0] as Array)[0] < (y[0] as Array)[0]))
+	return out
 
 
-## The first planet and touch that has a group: [planet, touch, members, middle x], or [] when none does.
+## The first planet, touch and group where the shot's hole reaches a house the blast leaves standing on the dig's tick (switch off), at the must tier: [planet, touch, members, middle x]. With no must tier asked for, the first group.
+## When the tries run out or none is reached: the first group, so the rows say so; [] when no line has one.
 func _find() -> Array:
+	var first: Array = []
+	var tried: int = 0
 	for p in planets:
 		for t in touches:
 			var S: SimState = _match(int(p), int(t))
-			var g: Array = _group(S, int(p))
+			var groups: Array = _groups(S, int(p))
 			SimCore.dispose(S)
-			if not g.is_empty():
-				return [int(p), int(t), g[0], g[1]]
-	return []
+			for g in groups.slice(0, 3):
+				var found: Array = [int(p), int(t), g[0], g[1]]
+				if not tiers.has(MUST_TIER):
+					return found
+				if first.is_empty():
+					first = found
+				if tried >= TRIES:
+					return first
+				tried += 1
+				var off: Dictionary = _shot(found, MUST_TIER, false)
+				if str(off["bad"]) == "" and (off["upThen"] as Dictionary).values().has(true):
+					return found
+				print("    passed over: planet %d touch %d, a group of %d at x %.0f: the hole reaches no house the shot itself leaves up" % [int(p), int(t), (g[0] as Array).size(), float(g[1])])
+	return first
 
 
 ## The ground at house b's middle and four sides, as the game reads it at each depth.
@@ -215,7 +231,7 @@ func _shot(found: Array, tier: int, on: bool) -> Dictionary:
 			var gap: float = 0.0
 			for g in _ground5(S, b):
 				gap = maxf(gap, floor_ - float(g))
-			if gap > DROP and sunk > 1.0:   # its floor line over ground that has gone
+			if gap > DROP and sunk > DROP:   # its floor line over ground that has gone: more than a body height of it in this shot (a house on a slope may stand that far over its low side before any)
 				leftGround += 1
 				worst = maxf(worst, gap)
 				if leftGround <= 8:
@@ -321,13 +337,17 @@ func _world(name: String) -> void:
 
 
 func _init() -> void:
+	var named: bool = false
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--planet="):
 			planets = [int(a.substr(9))]
+			named = true
 		elif a.begins_with("--touch="):
 			touches = [int(a.substr(8))]
 		elif a.begins_with("--tier="):
 			tiers = [int(a.substr(7))]
+	if not named:
+		planets = planets + MORE
 	DirBeamPlay.setFrontForce(1)
 	DirBeamMove.setForce(1)
 	DirBeamAim.setForce(1)

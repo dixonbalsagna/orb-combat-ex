@@ -62,10 +62,7 @@ func _init() -> void:
 			WorldWaterRec.twinMemoKept = true
 		if str(arg) == "--stale-plan":
 			WorldWaterRec.planStale = true
-	WorldDeep.setOn(true)
-	WorldRanges.setOn(true)
-	WorldCraters.setCutOnly(true)
-	WorldCraters.setFlattenHeld(true)
+	WorldPin.newPlanet()
 	var a: Dictionary = _lakes(FIRST)
 	var between: Dictionary = _lakes(OTHER)
 	var again: Dictionary = _lakes(FIRST)

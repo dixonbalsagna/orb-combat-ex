@@ -284,8 +284,15 @@
       "digCfgOverride": "override",
       "digNoTwins": "override",
       "digEdgeAliases": "override",
+      "goneLog": "counter",
+      "steepStand": "counter",
+      "steepGone": "counter",
+      "bankOverride": "override",
       "twinsUnfilled": "override",
       "_twinMemo": "memo",
+      "_twinFor": "memo",
+      "twinMemoKept": "override",
+      "planStale": "override",
       "drainOverride": "override"
     },
     "settlements": {

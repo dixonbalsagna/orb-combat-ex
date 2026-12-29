@@ -94,11 +94,7 @@ func _init() -> void:
 	RenderTileField.read_all = true   # no tile takes points from another here: one made 500 too high would hand them on
 	var t_all: int = Time.get_ticks_msec()
 	for planet in [7, 4]:
-		WorldFill.setFlood(true)
-		WorldDeep.setOn(true)
-		WorldRanges.setOn(true)
-		WorldCraters.setCutOnly(true)
-		WorldCraters.setFlattenHeld(true)
+		WorldPin.newPlanet()
 		S = SimCore.createSim()
 		SimCore.newMatch(S, 1, {"p1": true, "p2": true}, {"horde": false, "planet": planet, "touch": 1, "planetGen": 3, "planetSize": "big", "intro": false})
 		fd = RenderTileField.new()

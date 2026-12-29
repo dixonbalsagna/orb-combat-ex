@@ -2,12 +2,7 @@
   "_about": "The reasons and the ratchet of tools/check-scripts-table.mjs (A-CODE-04, 2026-11-14). `reasons`: a check or test script that is NOT run in CI or in the landing gate on purpose, with why (a soak, a measurement for one owner's park, a tool that needs a window): { 'path': 'reason' }. A script with no reason, not in CI and not in the gate is UNREVIEWED; `unreviewedMax` is the number of those allowed, and it only goes down as owners wire their scripts into a workflow or give a reason (the EP routes the question to each owner). A script that is run has no reason.",
   "unreviewedMax": 0,
   "reasons": {
-    "sim/world/tools/beam_house_check.gd": "World's staged shot of the 27 December report (small houses break with their ground); run by hand, not wired yet",
     "sim/world/tools/ground_read_check.gd": "Performance's before-and-after read of the ground short cut (WorldRanges.belt), with its control; run by hand",
-    "sim/world/tools/lake_edge_check.gd": "World's holes at a lake's edge on the new planets at big, fill on and off; run by hand, not wired yet",
-    "sim/world/tools/lake_lower_check.gd": "World's bank rule on the new planets at big, with its control; run by hand, not wired yet",
-    "sim/world/tools/lake_twice_check.gd": "World's two checks of the new planets' lake records (cold read); run by hand, not wired yet",
-    "sim/world/tools/rim_check.gd": "World's hole water against its rim on the new planets at big; run by hand, not wired yet",
     "render/tools/near_ramp_check.gd": "Rendering's, for a switch that is off (data/render/sight-line.json ramp). Its row same is still red in a turn of the planet; it goes into CI once that is settled. Until then it is run alone (docs/rendering/pending/near-ramp/README.md).",
     "sim/director/tools/city_push_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests the computer's lean (launch.json walk.ai) and the turn on impact (swing.json slam), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",
     "sim/director/tools/knock_wall_check.gd": "Encounter's answer (2026-12-12, docs/director/tools/README.md): tests a knock-back that aims at a wall (launch.json knockBack.wall) and the town visit (town.visit), whose switch is off on main and in Orb's full state; run it before the switch is turned on, and delete it with the feature if that is cut.",

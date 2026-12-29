@@ -82,10 +82,7 @@ func _match(planet: int, touch: int, size: String, bank: int) -> Dictionary:
 
 
 func _init() -> void:
-	WorldDeep.setOn(true)
-	WorldRanges.setOn(true)
-	WorldCraters.setCutOnly(true)
-	WorldCraters.setFlattenHeld(true)
+	WorldPin.newPlanet()
 	var size: String = _arg("size", "big")
 	for p in _arg("planets", "7").split(",", false):
 		var all: Dictionary = {}

@@ -171,3 +171,58 @@ jobs:
       # Netcode's: the game's own menus, loads and cards on two "PCs" joined by the in-memory link. No socket is opened and no address looked up.
       - name: "Memory: ${{ matrix.case }}"
         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://net/tools/memory_check.gd -- ${{ matrix.args }}'
+
+  new-planet-banks:
+    name: "Lakes lowered to their banks, new planet ${{ matrix.planet }}"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30   # 11 to 16 minutes a planet (GitHub step times of 28 December)
+    strategy:
+      fail-fast: false
+      matrix:
+        planet: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Put the checkout in Orb's full state (the new planets on)
+        run: node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "The bank rule, with its own control inside the check"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/lake_lower_check.gd -- --planets=${{ matrix.planet }} --size=big'
+
+  new-planet-holes:
+    name: "Holes at lakes and their rims, the new planets"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45   # four planets: rim 108 s, lake edge 137 s; twelve not known
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Put the checkout in Orb's full state (the new planets on)
+        run: node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "No hole's water stands over its own rim"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/rim_check.gd -- --planets=1,2,3,4,5,6,7,8,9,10,11,12'
+      # Nightly only, not ci.yml, until the game's holes pass it (EP, 29 December: red on a dry notch 0.3 body heights deep beside a lake on planet 4; on the
+      # "if there's time" list).
+      - name: "Holes at a lake's edge fill"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/lake_edge_check.gd -- --planets=1,2,3,4,5,6,7,8,9,10,11,12'
+      - name: "Control: fill off (must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out=$("$GODOT" --headless --path . --script res://sim/world/tools/lake_edge_check.gd -- --negative-control --planets=7,4 2>&1) || true
+          printf '%s\n' "$out"
+          grep -qE '^ *LAKEEDGECHECK: [1-9]' <<<"$out"

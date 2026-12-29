@@ -2543,6 +2543,52 @@ jobs:
   # ADR 0016 (Orb, 2026-12-21): no browser version for players. The public page is the plain notice only: no Web export, no pinned build, no interim and no band prototype are
   # built here any more. Guard: tools/site.json must say offline (site-offline.mjs --check fails otherwise), and the page's files are checked to hold no game. The page's words are
   # tools/site-notice-offline.json. The same notice is takedown.yml's page.
+  new-planets:
+    name: "World: lakes, holes and small houses on the new planets (7 and 4)"
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14   # about 9 expected from GitHub step times of 28 December: twice 69 s and 45 s a control, rim 108 s for four planets, the house shot under 190 s
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: '24.19.0'
+      - uses: ./.github/actions/setup-godot
+      - name: Put the checkout in Orb's full state (the new planets on)
+        run: node tools/orb-state.mjs .
+      - name: Import project
+        run: '"$GODOT" --headless --path . --import'
+      - name: "The same lakes whatever was played before"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/lake_twice_check.gd'
+      - name: "Control: the memo outlives its field (must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out=$("$GODOT" --headless --path . --script res://sim/world/tools/lake_twice_check.gd -- --keep-memo 2>&1) || true
+          printf '%s\n' "$out"
+          grep -qE '^ *LAKE TWICE: [1-9]' <<<"$out"
+      - name: "Control: the ring list not told (must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out=$("$GODOT" --headless --path . --script res://sim/world/tools/lake_twice_check.gd -- --stale-plan 2>&1) || true
+          printf '%s\n' "$out"
+          grep -qE '^ *LAKE TWICE: [1-9]' <<<"$out"
+      - name: "No hole's water stands over its own rim"
+        if: ${{ !cancelled() }}
+        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://sim/world/tools/rim_check.gd -- --planets=7,4'
+      - name: "Control: the lake's level taken with no rim read (must fail)"
+        if: ${{ !cancelled() }}
+        run: |
+          out=$("$GODOT" --headless --path . --script res://sim/world/tools/rim_check.gd -- --old-bed --deep=0 --planets=7,4 2>&1) || true
+          printf '%s\n' "$out"
+          grep -qE '^ *RIMCHECK: [1-9]' <<<"$out"
+      - name: "Small houses break with their ground (no control switch: see docs/world/pending/check-homes)"
+        if: ${{ !cancelled() }}
+        run: |
+          "$GODOT" --headless --path . --script res://sim/world/tools/beam_house_check.gd 2>&1 | tee "$RUNNER_TEMP/house.log"
+          grep -qx 'beam_house_check: ok' "$RUNNER_TEMP/house.log"
+
   site:
     name: Build the public page (the desktop-download notice, no game)
     runs-on: ubuntu-24.04

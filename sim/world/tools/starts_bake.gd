@@ -14,6 +14,11 @@ func _init() -> void:
 	var sizesOnly: bool = "--sizes-only" in args
 	WorldContact.errors()
 	WorldTrench.setOn(trench)
+	var newSet: bool = WorldStarts.setName() == "new-planet"
+	if ("--new" in args and not newSet) or (newSet and not (WorldDeep.on() and WorldRanges.isOn() and WorldFill.floodOn())):   # new planets asked for on a tree where the planet change is off
+		push_error("starts_bake: asked for new planets, but the planet change is off here: run node tools/orb-state.mjs . first")
+		quit(1)
+		return
 	var head: String = ""
 	if sizesOnly:
 		var B: Dictionary = WorldStarts.bakedData()

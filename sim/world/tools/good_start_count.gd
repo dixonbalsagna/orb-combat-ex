@@ -164,8 +164,8 @@ func _init() -> void:
 	if not WorldBrunt.roofOn():
 		print("  FAIL the Pile-On's move to a town is off (roof.json): run node tools/orb-state.mjs . first")
 		bad = true
-	if not WorldStarts.enabled() or WorldStarts.setName() != "new-planet":
-		print("  FAIL the starts are off or the set is '%s', not new-planet: run node tools/orb-state.mjs . first" % WorldStarts.setName())
+	if not WorldStarts.enabled() or WorldStarts.setName() != "new-planet" or not (WorldDeep.on() and WorldRanges.isOn() and WorldFill.floodOn()):
+		print("  FAIL the starts or the planet change are off (set '%s'): run node tools/orb-state.mjs . first" % WorldStarts.setName())
 		bad = true
 	if int(SC._madeUp(80.0)) < 1 or int(SC._madeUp(20.0)) != 0:
 		print("  FAIL the wall reader's own control: a made-up 80 degree step counts %d, a 20 degree one %d" % [SC._madeUp(80.0), SC._madeUp(20.0)])

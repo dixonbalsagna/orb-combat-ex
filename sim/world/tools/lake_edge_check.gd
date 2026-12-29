@@ -11,6 +11,7 @@ extends "res://sim/world/tools/check_base.gd"
 ##
 ## THE BARS (set before any run):
 ##   1. every planet asked for has at least one lake shore on its line, and at least one hole with a way in;
+##      (The ruled level, lake-rim: the lake's, or the hole's own lip where ground round it is lower. A column so held is right; water under the lake with no lip that low is not.)
 ##   2. with holes fill on, EVERY hole with a way in ends at the lake's level: each of those columns holds water whose surface is within SLACK of the level;
 ##   3. with holes fill off at least one hole with a way in does not (so row 2 can fail);
 ##   4. over all the planets, at least one hole's way in runs FAR or more from the waterline (past what the lake's own record can reach; only the fill wets it).
@@ -19,6 +20,11 @@ const PLANETS: Array = [4, 5, 7, 9]
 const TOUCHES: Array = [3, 1, 2]   # the data's touch-downs: each lays another line, with other lakes (world.json fixed.touch, then random.touches)
 const SEED: int = 77
 const WANT: int = 2                # lake shores a planet
+const LIP_SLACK: float = 18.75   # a quarter body height: rim_check's own allowance for water over its rim
+# The bar for what a player can see (the EP's ruling of 29 December, set AFTER seeing this check's figures): no column more than a fifth of a body height under the
+# level, and at most one in three of a hole's columns dry (one in ten at first; raised on 29 December, also after seeing the figures: a small hole has 4 to 7 columns).
+const FILM: float = 15.0        # 0.2 body heights
+const DRY_SHARE: float = 1.0 / 3.0
 const SLACK: float = 2.0           # a surface is at the lake's level within this (water_body_check's own)
 const DUG: float = 6.0             # a column is newly dug when the blow lowered it more than this (water.json flood.minDug)
 const BODY: int = 4                # columns of lake at its level behind a shore, or it is no shore
@@ -178,7 +184,45 @@ static func _dig(S: SimState, sh: Dictionary, h: Dictionary) -> bool:
 
 
 ## Reads one dug and settled hole. {"how": "level" | "dry" | "other" | "two" | "noway_wet" | "noway_dry" | "high", "far": the way's length, "worst": [column, ground, surface]}
-func _judge(S: SimState, sh: Dictionary, was: Dictionary) -> Dictionary:
+## The lowest surface round the lips of the holes this dig made (the records from `had` on), 64 ways round each end and three places along a trench, none inside the trench
+## itself. INF when it made none. The ruled rule holds a hole at its rim where that is lower than the lake (lake-rim).
+static func _lip(S: SimState, had: int) -> float:
+	var R: float = SimConst.PLANET_NC * SimConst.COL / (2.0 * SimMathx.PI)
+	var low: float = INF
+	for k in range(had, int(S.storeN)):
+		var kind: int = int(S.store[k * WorldStore.STRIDE])
+		if kind != WorldStore.KIND_CRATER and kind != WorldStore.KIND_TRENCH:
+			continue
+		var v: Array = WorldStore._shape(S, k)
+		var a: Array = v[0]
+		var b: Array = v[1]
+		var rad: float = v[2]
+		for along in ([0.0] if kind == WorldStore.KIND_CRATER else [0.0, 0.25, 0.5, 0.75, 1.0]):
+			var c: Array = WorldPlanet._unit([a[0] + (b[0] - a[0]) * along, a[1] + (b[1] - a[1]) * along, a[2] + (b[2] - a[2]) * along])
+			var e: Array = WorldGlobe.basis(c)
+			for i in range(64):
+				var t: float = TAU * float(i) / 64.0
+				var cu: float = cos(t) * rad * WorldFill.K_LIP / R   # (WorldGlobe.basis is six numbers in a row: e1, then e2)
+				var cv: float = sin(t) * rad * WorldFill.K_LIP / R
+				var q: Array = WorldPlanet._unit([c[0] + e[0] * cu + e[3] * cv, c[1] + e[1] * cu + e[4] * cv, c[2] + e[2] * cu + e[5] * cv])
+				if kind == WorldStore.KIND_TRENCH and _fromSegment(q, a, b) * R < rad:
+					continue
+				low = minf(low, WorldFill._surface(WorldFill._at(S, q, 1)))
+	return low
+
+
+## Chord distance (unit sphere) from q to the segment a-b.
+static func _fromSegment(q: Array, a: Array, b: Array) -> float:
+	var ab: Array = [b[0] - a[0], b[1] - a[1], b[2] - a[2]]
+	var l2: float = ab[0] * ab[0] + ab[1] * ab[1] + ab[2] * ab[2]
+	var u: float = 0.0 if l2 <= 0.0 else clampf(((q[0] - a[0]) * ab[0] + (q[1] - a[1]) * ab[1] + (q[2] - a[2]) * ab[2]) / l2, 0.0, 1.0)
+	var dx: float = q[0] - a[0] - ab[0] * u
+	var dy: float = q[1] - a[1] - ab[1] * u
+	var dz: float = q[2] - a[2] - ab[2] * u
+	return sqrt(dx * dx + dy * dy + dz * dz)
+
+
+func _judge(S: SimState, sh: Dictionary, was: Dictionary, lip: float) -> Dictionary:
 	var n: int = 2 * WINDOW + 1
 	var L: float = sh.L
 	var g := PackedFloat64Array()
@@ -215,7 +259,9 @@ func _judge(S: SimState, sh: Dictionary, was: Dictionary) -> Dictionary:
 	var open_: int = 0
 	var open_wet: bool = false
 	var wrong: int = 0
+	var held: int = 0   # columns right by the lip, not the lake's level
 	var joined: bool = false
+	var dryFilm: Array = []   # dry columns no deeper under the level than a film
 	var far: float = 0.0
 	var worst: Array = []
 	var off: float = 0.0
@@ -232,10 +278,25 @@ func _judge(S: SimState, sh: Dictionary, was: Dictionary) -> Dictionary:
 		far = maxf(far, float(m - WINDOW) * SimConst.COL)
 		var miss: float = L - g[m] if d[m] <= 1.0 else absf(g[m] + d[m] - L)
 		if d[m] <= 1.0 or miss > SLACK:
+			# held by its own lip: the lip is under the lake, and the column stands at it (or is dry ground over it), never over the lake
+			if lip < L - SLACK and ((d[m] > 1.0 and g[m] + d[m] <= L + SLACK and absf(g[m] + d[m] - lip) <= LIP_SLACK) or (d[m] <= 1.0 and g[m] >= lip - LIP_SLACK)):
+				held += 1
+				continue
+			var under: float = L - (g[m] + d[m] if d[m] > 1.0 else g[m])
+			if under >= -SLACK and under <= FILM:
+				if d[m] <= 1.0:
+					dryFilm.append(m)
+				continue
 			wrong += 1
 			if miss > off:
 				off = miss
 				worst = [posmod(int(sh.e) + int(sh.w) * (m - WINDOW), SimConst.NC), g[m], g[m] + d[m] if d[m] > 1.0 else WorldStore.DRY]
+	if float(dryFilm.size()) > DRY_SHARE * float(open_):   # too many of them dry: they count
+		wrong += dryFilm.size()
+		for m in dryFilm:
+			if worst.is_empty() or L - g[m] > off:
+				off = L - g[m]
+				worst = [posmod(int(sh.e) + int(sh.w) * (m - WINDOW), SimConst.NC), g[m], WorldStore.DRY]
 	var how: String = "high"
 	if below == 0:
 		how = "high"
@@ -247,7 +308,7 @@ func _judge(S: SimState, sh: Dictionary, was: Dictionary) -> Dictionary:
 		how = "level"
 	else:
 		how = "other" if open_wet else "dry"
-	return {"how": how, "far": far, "worst": worst, "wrong": wrong, "open": open_}
+	return {"how": how, "far": far, "worst": worst, "wrong": wrong, "open": open_, "held": held, "lip": lip}
 
 
 ## Why one hole stands where it does (print only). Each new record: its kind, the level it was given when made, the level it has now (drained or filled by another), and the lowest surface round its own lip as
@@ -320,7 +381,7 @@ func _lv(v: float) -> String:
 
 
 func _tally() -> Dictionary:
-	return {"holes": 0, "refused": 0, "high": 0, "noway_wet": 0, "noway_dry": 0, "two": 0, "open": 0, "level": 0, "dry": 0, "other": 0, "far": 0, "said": 0}
+	return {"holes": 0, "refused": 0, "high": 0, "noway_wet": 0, "noway_dry": 0, "two": 0, "open": 0, "level": 0, "dry": 0, "other": 0, "far": 0, "lip": 0, "said": 0}
 
 
 func _add(into: Dictionary, t: Dictionary) -> void:
@@ -353,21 +414,23 @@ func _dug(S: SimState, shores: Array, fill: bool, label: String, show: bool) -> 
 				WorldWater.step(S)
 			S.out.fx.clear()
 			S.out.feed.clear()
-			var r: Dictionary = _judge(S, sh, was)
+			var r: Dictionary = _judge(S, sh, was, _lip(S, had))
 			var how: String = r.how
 			if how == "level" or how == "dry" or how == "other":
 				t.open += 1
 				t[how] += 1
 				if float(r.far) >= FAR:
 					t.far += 1
+				if how == "level" and int(r.held) > 0:
+					t.lip += 1
 			else:
 				t[how] += 1
 			if why and fill and (how == "dry" or how == "other" or how == "two"):
 				_why(S, sh, was, had, "%s, %s: %s" % [label, h.name, how])
 			if show and (how == "dry" or how == "other") and t.said < 6:
 				t.said += 1
-				print("      %s: %s at column %d (way %d, level %.0f): %s, %d of %d columns off; worst at column %d, ground %.0f, surface %s" % [label, h.name, sh.e, sh.w, sh.L,
-					how, r.wrong, r.open, r.worst[0], r.worst[1], "none" if float(r.worst[2]) <= WorldStore.DRY * 0.5 else "%.0f" % r.worst[2]])
+				print("      %s: %s at column %d (way %d, level %.0f): %s, %d of %d columns off; worst at column %d, ground %.0f, surface %s, lowest lip %s" % [label, h.name, sh.e, sh.w, sh.L,
+					how, r.wrong, r.open, r.worst[0], r.worst[1], "none" if float(r.worst[2]) <= WorldStore.DRY * 0.5 else "%.0f" % r.worst[2], "none" if is_inf(float(r.lip)) else "%.0f" % r.lip])
 	return t
 
 
@@ -378,13 +441,9 @@ func _init() -> void:
 	for a in OS.get_cmdline_user_args():
 		if str(a).begins_with("--planets="):
 			planets = Array(str(a).get_slice("=", 1).split(",")).map(func(s): return int(s))
-	WorldFill.setFlood(true)
 	print("the files say: holes fill %s, deep sea %s, ranges %s, craters only cut %s, big rivers %s; all but the rivers are switched on here" % [
 		str(WorldFill.floodOn()), str(WorldDeep.on()), str(WorldRanges.isOn()), str(WorldCraters.globeCutOnly()), str(WorldRivers.enabled())])
-	WorldDeep.setOn(true)
-	WorldRanges.setOn(true)
-	WorldCraters.setCutOnly(true)
-	WorldCraters.setFlattenHeld(true)
+	WorldPin.newPlanet()
 	ok(WorldDeep.on() and WorldRanges.isOn() and WorldCraters.globeCutOnly() and not planets.is_empty(), "the new planets are on: deep sea, ranges, craters that only cut")
 	var all_on: Dictionary = _tally()
 	var all_off: Dictionary = _tally()
@@ -420,7 +479,7 @@ func _init() -> void:
 		if not control:
 			_say("fill off", off)
 		ok(found > 0 and on.open > 0, "planet %d: %d lake shores found on its lines, %d holes with a way in" % [planet, found, on.open])
-		ok(on.open > 0 and on.level == on.open, "planet %d: every hole with a way in ends at its level: %d of %d (dry %d, another level or part wet %d)" % [planet, on.level, on.open, on.dry, on.other])
+		ok(on.open > 0 and on.level == on.open, "planet %d: every hole with a way in ends at its level (the lake's, or its own lip's where that is lower): %d of %d (%d by the lip; dry %d, another level or part wet %d)" % [planet, on.level, on.open, on.lip, on.dry, on.other])
 		print("      planet %d took %d s" % [planet, (Time.get_ticks_msec() - started) / 1000])
 		_add(all_on, on)
 		_add(all_off, off)

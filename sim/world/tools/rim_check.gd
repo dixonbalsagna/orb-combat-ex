@@ -79,11 +79,7 @@ func _init() -> void:
 			WorldFill.bedUncapped = true
 	WorldCraters.deepOverride = deepOn
 	var inWater: int = 0   # holes over the bar (the data's setting) whose middle is under the planet's water
-	WorldFill.setFlood(true)
-	WorldDeep.setOn(true)
-	WorldRanges.setOn(true)
-	WorldCraters.setCutOnly(true)
-	WorldCraters.setFlattenHeld(true)
+	WorldPin.newPlanet()
 	var mine: Array = [WorldFill.K_LIP_BEARINGS, WorldFill.K_LIP_FINE, WorldFill.K_LIP_SPACING]
 	var plain: Dictionary = {}   # hole -> floodLevelFor's time with 16 and 3
 	var extra: Array = [[0.0, 0, 0.0], [0.0, 0, 0.0]]   # small, big: the data's setting over that: sum, holes, most
