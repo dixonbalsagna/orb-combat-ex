@@ -1,0 +1,501 @@
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index b1bf0c99c1664e45e0fe974d6b74b77175f62be3..5f7d4f7a4f8da40ae1279a97bb51f2a741f23dac 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -11,5 +11,6 @@
+   "heapsQuick": false,
+   "copiesKeep": false,
+   "groovesKeep": false,
+-  "bodiesStand": false
++  "bodiesStand": false,
++  "wetCopies": false
+ }
+diff --git a/net/tools/trial.gd b/net/tools/trial.gd
+index e66b75eec1e8b7da1123e7f3f5a3ff89e82e0c3c..b61c5dbe65867ebf6d876523a09280df292f5543 100644
+--- a/net/tools/trial.gd
++++ b/net/tools/trial.gd
+@@ -20,7 +20,7 @@ const PER_MATCH: Dictionary = {"flee_rules": "flee", "beam_segments": "beamSeg",
+                          # whenever they are on, so two PCs whose builds differ refuse each other's hello. In the Pile-On trial too (pileOnSetup merges SETUP)
+                          # The meet (ADR 0015 part 2; data/fight/meet.json "enabled"): SimMeet.onFor reads setup.get("meet", the data's) into S.meetOn, and
+                          # SimReplay.dataHash folds meet.json in whenever it is on. The row's second key (data/biomes/brunt.json repeatMarks) has no setup key: it is on in Orb's state only
+-const NOT_SIM: Array = ["beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
++const NOT_SIM: Array = ["wet_copies", "beam_runs_out", "slide_house", "near_ramp", "lone_pad", "lens_floor", "house_footing", "house_into_hole", "wall_pieces", "launch_room", "slide_feet_earth", "line_water", "pad_page", "rematch_card", "forms_live", "full_sign", "plough", "slide_heap", "plough_debris", "trench_clods", "dig_jets", "dust_trail", "hot_steam", "rubble_calm", "random_planet", "skid_slabs", "skid_tear", "look_profiles", "split_line_choice", "dev_keys", "music", "brawl_hits", "fast_settle", "reduced_pan_cap", "reduced_layout_calm", "pile_on_calm", "calm_sweep", "height_tilt", "whole_body", "many_above", "finish_room", "pile_wider", "swing_still", "soft_blows", "throw_wide", "calm_brawl", "swing_line", "ground_depth", "ground_cracks", "streets_laid", "ground_scars", "place_mask", "see_through", "near_houses", "calm_town", "run_calm", "trees_whole", "own_opening", "crater_bands", "building_collapse", "struck_fall", "pile_on_teaching", "layout_calm_normal", "planet_map", "planet_map_over", "aura_pick", "partner_inset", "starts", "slide_proud", "tumble_brace", "throw_open", "pad_help", "net_seat", "slide_feet_sound", "chip_patter"]   # an aura look, a Settings row,
+                          # the developer keys (ui/data/features.json), two audio rows (audio/data): nothing a match runs. Controls' fast settle (data/input/timing.json
+                          # switches.fastSettle): how this PC's own pad becomes its intent, in the layout, before the link. The intent is what both PCs send and step (the sim's
+                          # stick reads only the reader's dwell and levels), and the checks' bots send intents. Camera's two Reduce flashing pieces (data/camera/swing.json
+diff --git a/render/core/main.gd b/render/core/main.gd
+index c023e544d2eb0f96f77b656674189d8f899bcb0f..c3e119fb3d891723b18b32758dcbbe1b9ef636c9 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -336,6 +336,7 @@ func _ready() -> void:
+ 	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
+ 	RenderTileField.floor_adds = (RenderTileGround.still_data().get("floorAdds", false) == true or args.has("flooradds")) and not args.has("noflooradds") and not RenderTileGround.rims   # a new crater's level floor adds to a trench under it, as in the match (data/render/still-ground.json floorAdds)
+ 	RenderTileField.heaps_quick = (RenderTileGround.still_data().get("heapsQuick", false) == true or args.has("heapsquick")) and not args.has("noheapsquick")   # a heap's points are made again from the bare ground their tile keeps (data/render/still-ground.json heapsQuick)
++	RenderTileField.copies_wet = (RenderTileGround.still_data().get("wetCopies", false) == true or args.has("wetcopies")) and not args.has("nowetcopies")   # a ground tile with water in it is copied for a trench as a dry one is (data/render/still-ground.json wetCopies)
+ 	RenderTileField.copies_keep = (RenderTileGround.still_data().get("copiesKeep", false) == true or args.has("copieskeep")) and not args.has("nocopieskeep")   # a copied tile takes a new crater's floor at its own points (data/render/still-ground.json copiesKeep)
+ 	RenderTileField.grooves_keep = (RenderTileGround.still_data().get("groovesKeep", false) == true or args.has("grooveskeep")) and not args.has("nogrooveskeep")   # a heap leaves a copied tile's grooves as they are (data/render/still-ground.json groovesKeep)
+ 	RenderTileGround.stands = (RenderTileGround.still_data().get("bodiesStand", false) == true or args.has("bodiesstand")) and not args.has("nobodiesstand")   # a body lands on the ground that is drawn, on the line or beside it (data/render/still-ground.json bodiesStand)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index 5f32a4e10053cbbafccf216d1ff40e7e846c8808..d1a6e36a9cf20f42affbad6efe45746efd56a20a 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -194,6 +194,9 @@ var _first_n: int = 0                # how many of _cuts, from the front, lie on
+ var _drafts: Dictionary = {}         # tiles standing as a draft: a wider tile's ground copied to finer points, and the grooves cut into it (_draft). Key -> that copied ground, without them
+ var _draft_of: Dictionary = {}       # ... key -> the level its ground was copied from
+ var _draft_dug: Dictionary = {}      # ... key -> how deep new craters' level floors dug it at its own points since it was copied (copies_keep), or not there
++static var copies_wet: bool = false  # a tile with water in it can be a copy too (still-ground.json wetCopies): it had to be made whole, and a body slid on over unbroken ground till it was
++var _draft_tops: Dictionary = {}     # ... key -> the water's top at each of its points, on the wider tile's own triangles as they're drawn; NAN: no water there. Not there: a dry copy
++var _tops_next: Dictionary = {}      # ... and in the set in hand
+ static var copies_keep: bool = false # a new crater: a draft keeps its ground and takes the crater's floor at its own points (_draft_keep; data/render/still-ground.json copiesKeep)
+ static var copies_loose: bool = false # tests only: its outermost points at their own ground too (copies_keep_check --looseedge must fail)
+ static var keep_as_before: bool = false   # tests only: a crater's set cuts every groove of a copy again, and a heap the wider tile has no note of is a disagreement (copies_set_check's control)
+@@ -1670,6 +1673,7 @@ func _store() -> void:
+ 		_drafts.erase(_job_key)
+ 		_draft_of.erase(_job_key)
+ 		_draft_dug.erase(_job_key)
++		_draft_tops.erase(_job_key)
+ 		_unburnt.erase(_job_key)
+ 		_ready.erase(_job_key)
+ 		_unready(_job_key)
+@@ -1825,6 +1829,7 @@ func _put(slot: int) -> void:
+ 			_drafts.erase(_keys[slot])
+ 			_draft_of.erase(_keys[slot])
+ 			_draft_dug.erase(_keys[slot])
++			_draft_tops.erase(_keys[slot])
+ 			_unburnt.erase(_keys[slot])
+ 			_ready.erase(_keys[slot])
+ 			_unready(_keys[slot])
+@@ -2778,6 +2783,11 @@ func _draft(k: int, later: bool = false) -> bool:
+ 		as_ = _ready[wk]
+ 	elif not wd.is_empty():
+ 		as_ = [wd[3], PackedFloat32Array(), wd[4], wd[5]]
++	if not wd.is_empty() and _tops_next.has(wk):   # a copy of a copy with water
++		_wet_codes(_tops_next[wk], wd[3], wd[4])
++		as_ = [wd[3], _wets_in(wd[4]), wd[4], wd[5]]
++	var shown: PackedFloat32Array = as_[0]   # (as it's drawn, its grooves in it: the water's top is told from that)
++	var damp: bool = false
+ 	var wide_bare: Dictionary = wd[2] if not wd.is_empty() else _unburnt.get(wk, {})
+ 	_near_hide = _hide_job if later else _hide_all
+ 	_near_back = _back_job if later else _back_all
+@@ -2852,8 +2862,10 @@ func _draft(k: int, later: bool = false) -> bool:
+ 					g[p] = burn[q + TEX + 1] + (1.0 - fa) * (burn[q + TEX] - burn[q + TEX + 1]) + (1.0 - fb) * (burn[q + 1] - burn[q + TEX + 1])
+ 			var by: int = q + (1 if fa >= 0.5 else 0) + (TEX if fb >= 0.5 else 0)
+ 			if y < 0.0 or (not ws.is_empty() and (ws[by] > 0.0 or ws[q] > 0.0)):
+-				_hide_use(hid[0], hid[1])
+-				return false
++				if not (copies_wet and wet_deep):
++					_hide_use(hid[0], hid[1])
++					return false
++				damp = true
+ 			h[p] = y
+ 			c.encode_u32(p * 4, (cs.decode_u32(by * 4) & 0xFFFFFF1F) | (0xFF000000 if cs[by * 4 + 3] <= 128 else 0))   # its country and its rubble, not its grooves' depth
+ 			if g[p] < 0.0:
+@@ -2868,8 +2880,12 @@ func _draft(k: int, later: bool = false) -> bool:
+ 					c[p * 4 + 3] = _mark_byte(minf(rub, 0.0), -g[p])
+ 					_fine_note(c, p, -g[p])
+ 			p += 1
+-	spend(TEX * TEX * RenderLook.TILE_STEADY_DRAFT_US)
++	spend(TEX * TEX * RenderLook.TILE_STEADY_DRAFT_US * (2 if damp else 1))
+ 	_hide_use(hid[0], hid[1])
++	if damp:
++		(_tops_next if later else _draft_tops)[k] = _tops_on(shown, cs, a_at, b_at, part)
++	else:
++		(_tops_next if later else _draft_tops).erase(k)
+ 	if later:
+ 		var ground: PackedFloat32Array = h.duplicate()
+ 		if not top.is_empty():
+@@ -2932,6 +2948,8 @@ func _draft(k: int, later: bool = false) -> bool:
+ 	drafts_made += 1
+ 	var y: PackedFloat32Array = h.duplicate()
+ 	_draft_cut(k, y, top, burn, near, g, c, bare)
++	if damp:
++		_wet_codes(_draft_tops[k], y, c)
+ 	_draft_in(k, slot, y, c, g)
+ 	_unready(k)
+ 	if together:
+@@ -3109,10 +3127,10 @@ func _draft_in(k: int, slot: int, y: PackedFloat32Array, c: PackedByteArray, g:
+ 	var was: Array = [_job_key, _job_h, _job_t, _job_c, _job_g, _job_any_wet]
+ 	_job_key = k
+ 	_job_h = y
+-	_job_t = PackedFloat32Array()
++	_job_t = _wets_in(c) if _draft_tops.has(k) else PackedFloat32Array()
+ 	_job_c = c
+ 	_job_g = g
+-	_job_any_wet = false
++	_job_any_wet = _draft_tops.has(k)
+ 	_put(slot)
+ 	_off_tile(k, _whole())
+ 	_job_key = was[0]
+@@ -3123,6 +3141,56 @@ func _draft_in(k: int, slot: int, y: PackedFloat32Array, c: PackedByteArray, g:
+ 	_job_any_wet = was[5]
+ 
+ 
++## The water's top at a copy's points: the wider tile's sheet as the card draws it (water.gdshaderinc: h + wet at a corner with water, sea level at one without), on the same triangles. NAN where no corner has any.
++func _tops_on(hs: PackedFloat32Array, cs: PackedByteArray, a_at: float, b_at: float, part: float) -> PackedFloat32Array:
++	var ts := PackedFloat32Array()
++	var any := PackedFloat32Array()
++	ts.resize(TEX * TEX)
++	any.resize(TEX * TEX)
++	for q in range(TEX * TEX):
++		var w: float = _wet_in(cs, q)
++		ts[q] = hs[q] + w if w != 0.0 else 0.0
++		any[q] = 1.0 if w != 0.0 else 0.0
++	var out := PackedFloat32Array()
++	out.resize(TEX * TEX)
++	for b in range(TEX):
++		for a in range(TEX):
++			var ga: float = a_at + float(a - 1) * part
++			var gb: float = b_at + float(b - 1) * part
++			out[b * TEX + a] = _on_lines(ts, ga, gb) if _on_lines(any, ga, gb) > 0.0 else NAN
++	return out
++
++
++## The water over (or, below 0, under) the ground y at a copy's point q. Never so little that it reads as none: the top would drop to the sea's.
++static func _wet_under(tops: PackedFloat32Array, q: int, y: float) -> float:
++	if is_nan(tops[q]):
++		return 0.0
++	var w: float = tops[q] - y
++	return w if absf(w) >= 0.5 * WET_STEP else (0.5 * WET_STEP if w >= 0.0 else -0.5 * WET_STEP)
++
++
++## ... into the points' two bytes, for the ground h as it is now.
++static func _wet_codes(tops: PackedFloat32Array, h: PackedFloat32Array, c: PackedByteArray) -> void:
++	for q in range(TEX * TEX):
++		var v: int = wet_code(_wet_under(tops, q, h[q]))
++		c[q * 4 + 1] = v & 255
++		c[q * 4 + 2] = v >> 8
++
++
++## ... and out of them (wet_code back).
++static func _wet_in(c: PackedByteArray, q: int) -> float:
++	var v: int = c[q * 4 + 1] | (c[q * 4 + 2] << 8)
++	return float(v if v < 32768 else 32768 - v) * WET_STEP
++
++
++static func _wets_in(c: PackedByteArray) -> PackedFloat32Array:
++	var out := PackedFloat32Array()
++	out.resize(TEX * TEX)
++	for q in range(TEX * TEX):
++		out[q] = _wet_in(c, q)
++	return out
++
++
+ ## A draft's point read again (a crater or a burn came, or a rollback took a mark back): the ground copied, and what the grooves alone do to it now. The rest of the marks are the wider tile's.
+ func _draft_node(d: Vector3, q: int) -> Array:
+ 	var pp: PackedFloat64Array = _parts(d.x, d.y, d.z)
+@@ -3132,7 +3200,8 @@ func _draft_node(d: Vector3, q: int) -> Array:
+ 	var own: float = all - WorldStore.combine(pp[0], 0.0, 0.0, pp[4])
+ 	reads += 1
+ 	var rub: float = _heap_here(d.x, d.y, d.z, _job_earth) if _job_heaps else 0.0
+-	return [float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub), _job_c[q * 4] & KIND_BITS, 0.0, rub, maxf(0.0, pp[3] - all), own]
++	var y: float = float((_drafts[_job_key] as PackedFloat32Array)[q]) + own + maxf(0.0, -rub)
++	return [y, _job_c[q * 4] & KIND_BITS, _wet_under(_draft_tops[_job_key], q, y) if _draft_tops.has(_job_key) else 0.0, rub, maxf(0.0, pp[3] - all), own]
+ 
+ 
+ ## Tile k came, or its ground changed: the drafts copied from it, or from one wider, are copied again in the frames to come, as the ground there would have changed without them.
+@@ -4381,6 +4450,8 @@ func _set_pack(k: int) -> void:
+ 	if e.is_empty():
+ 		_packed.erase(k)
+ 		return
++	if draft and _tops_next.has(k):
++		_wet_codes(_tops_next[k], e[3], e[4])
+ 	var seen: bool = (draft or bool(e[6])) and _looked_at(k)
+ 	_packed[k] = [_any(e[5] if draft else e[3]), _off_of(k, _whole() if draft else e[5]), _line_now(), _pictures(e[3], e[4], e[5]) if seen and draft else (_pictures(e[0], e[2], e[3]) if seen else [])]
+ 	spend(RenderLook.TILE_STEADY_PACK_US)
+@@ -4445,6 +4516,13 @@ func _set_show() -> void:
+ 		_hs[lay] = e[3]
+ 		_cs[lay] = e[4]
+ 		_gs[lay] = e[5] if p[0] else PackedFloat32Array()
++		if _tops_next.has(k):
++			_draft_tops[k] = _tops_next[k]
++			_wets[lay] = _wets_in(e[4])
++		elif _draft_tops.has(k):
++			_draft_tops.erase(k)
++			_wets[lay] = PackedFloat32Array()
++		_wet_tile[lay] = 1 if _draft_tops.has(k) else 0
+ 		_set_off(p, k, _whole(), line)
+ 		_changed(k, lay, p[3])
+ 	# a tile being made: its nodes the set's marks reach are read again before it's shown (_fill_job)
+@@ -4481,6 +4559,7 @@ func _let_go(k: int) -> void:
+ 	_drafts.erase(k)
+ 	_draft_of.erase(k)
+ 	_draft_dug.erase(k)
++	_draft_tops.erase(k)
+ 	_unburnt.erase(k)
+ 	version += 1
+ 	_stored.append([version, k, k])
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index 83c1f1eeb0a3f0ca65462579f718366cc2b9ab8a..33fba3f769462f1e041384f7fa6fdbdafe47a79c 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -64,7 +64,73 @@ func _initialize() -> void:
+ 	_run.call_deferred()
+ 
+ 
++var hand: Array = [0, 0, 0.0, 0.0, 0]   # 10: wet copies seen, whole tiles that took one's place, the greatest jump of the ground and of the water's top, points where there's water on one side only
++var ppu: float = 0.0                    # ... and pixels to a unit at the fighters' plane, the picture 1200 high, with the camera at its nearest in the slide
++
++
++## The copies with water in them, as they stand: key -> [the ground less its grooves, the water's top (NAN: none)].
++func _wet_now() -> Dictionary:
++	var out: Dictionary = {}
++	if main.pane == null or main.pane._tiles == null:
++		return out
++	var tf: RenderTileField = main.pane._tiles.field
++	for k in tf._draft_tops:
++		if tf._layer.has(k) and tf._drafts.has(k):
++			out[k] = _stands(tf, int(tf._layer[k]))
++	return out
++
++
++func _stands(tf: RenderTileField, slot: int) -> Array:
++	var hs: PackedFloat32Array = tf._hs[slot]
++	var gs: PackedFloat32Array = tf._gs[slot]
++	var y := PackedFloat32Array()
++	var top := PackedFloat32Array()
++	for q in range(hs.size()):
++		var w: float = RenderTileField._wet_in(tf._cs[slot], q)
++		y.append(hs[q] - (gs[q] if not gs.is_empty() else 0.0))
++		top.append(hs[q] + w if w != 0.0 else (0.0 if hs[q] < 0.0 else NAN))
++	return [y, top]
++
++
++func _wet_after(was: Dictionary) -> void:
++	hand[0] = maxi(hand[0], was.size())
++	for k in was:
++		var tf: RenderTileField = main.pane._tiles.field
++		if tf._drafts.has(k) or not tf._layer.has(k):
++			continue
++		hand[1] += 1
++		var now: Array = _stands(tf, int(tf._layer[k]))
++		for b in range(1, RenderTileField.CELLS + 2):
++			for a in range(1, RenderTileField.CELLS + 2):
++				var q: int = b * RenderTileField.TEX + a
++				hand[2] = maxf(hand[2], absf(now[0][q] - was[k][0][q]))
++				if is_nan(now[1][q]) != is_nan(was[k][1][q]):
++					hand[4] += 1
++				elif not is_nan(now[1][q]):
++					hand[3] = maxf(hand[3], absf(now[1][q] - was[k][1][q]))
++
++
++## 10: what moves in the frame a whole tile takes a wet copy's place, waited for here (600 frames at most).
++func _hand_over(what: String) -> void:
++	for _k in range(600):
++		if _wet_now().is_empty():
++			break
++		_frame(SimIntent.new())
++	if hand[0] == 0:
++		print("     %s: 10. no copy with water in it, so none was replaced" % what)
++	else:
++		_row(hand[1] > 0 and ppu > 0.0 and maxf(hand[2], hand[3]) * ppu <= 1.0, "%s: 10. %d whole tiles took a wet copy's place: the ground jumps %.2f units, %.2f px; the water's top %.2f units, %.2f px (1 each; %.3f px to a unit); water on one side only at %d points" % [what, hand[1], hand[2], hand[2] * ppu, hand[3], hand[3] * ppu, ppu, hand[4]])
++	hand = [0, 0, 0.0, 0.0, 0]
++	ppu = 0.0
++
++
+ func _frame(w: SimIntent) -> void:
++	var was: Dictionary = _wet_now()
++	_frame_of(w)
++	_wet_after(was)
++
++
++func _frame_of(w: SimIntent) -> void:
+ 	main.host.film_in = [w, SimIntent.new()]
+ 	var t0: int = Time.get_ticks_usec()
+ 	main.frame(1.0 / float(opt.hz))
+@@ -168,6 +234,48 @@ func _tile_why(at: Vector3) -> String:
+ 			"waits to be made whole" if tf._whole_next.has(k) else "not in line", ", in the making" if tf._job_key == k else "", (wk >> 3) & 7, wet]
+ 
+ 
++## The copies with water in them against the wider tile each was made from: the ground without its marks, and the water's top as the card draws it. Told where there are none.
++func _wet_copies(what: String) -> void:
++	var tf: RenderTileField = main.pane._tiles.field
++	var many: int = 0
++	var pts: int = 0
++	var off: Array = [0.0, 0.0]
++	for k in tf._drafts:
++		var slot: int = int(tf._layer.get(k, -1))
++		if slot < 0 or tf._wet_tile[slot] == 0:
++			continue
++		var L: int = (int(k) >> 3) & 7
++		var up: int = L - int(tf._draft_of[k])
++		var i: int = (int(k) >> 6) & 511
++		var j: int = (int(k) >> 15) & 511
++		var wide: int = int(tf._layer.get(tf.key_of(int(k) & 7, L - up, i >> up, j >> up), -1))
++		if wide < 0 or tf._drafts.has(tf._keys[wide]):
++			continue
++		many += 1
++		var T: int = RenderTileField.TEX
++		var hs: PackedFloat32Array = tf._hs[wide]
++		var tops := PackedFloat32Array()
++		var wets := PackedFloat32Array()
++		for q in range(T * T):
++			var w: float = RenderTileField._wet_in(tf._cs[wide], q)
++			wets.append(absf(w))
++			tops.append(hs[q] + w if w != 0.0 else 0.0)
++		var part: float = 1.0 / float(1 << up)
++		for b in range(T):
++			for a in range(T):
++				var ga: float = float(i * RenderTileField.CELLS) * part - float((i >> up) * RenderTileField.CELLS) + 1.0 + float(a - 1) * part
++				var gb: float = float(j * RenderTileField.CELLS) * part - float((j >> up) * RenderTileField.CELLS) + 1.0 + float(b - 1) * part
++				if (tf._gs[wide] as PackedFloat32Array).is_empty() and tf._heaps_on(k).is_empty():
++					off[0] = maxf(off[0], absf(float(tf._drafts[k][b * T + a]) - RenderTileField._on_lines(hs, ga, gb)))
++				if RenderTileField._on_lines(wets, ga, gb) > 0.0:
++					pts += 1
++					off[1] = maxf(off[1], absf(float(tf._hs[slot][b * T + a]) + RenderTileField._wet_in(tf._cs[slot], b * T + a) - RenderTileField._on_lines(tops, ga, gb)))
++	if many == 0:
++		print("     %s: 9. no copy with water in it here" % what)
++	else:
++		_row(off[0] <= 0.01 and off[1] <= RenderTileField.WET_STEP, "%s: 9. %d copies with water in them, %d points of it: the ground %.3f units off the wider tile's (0.01), the water's top %.2f (%.0f, the step it's kept in)" % [what, many, pts, off[0], off[1], RenderTileField.WET_STEP])
++
++
+ func _word(dir: int, start: bool, release: bool, held: bool, lvl: int) -> SimIntent:
+ 	var i := SimIntent.new()
+ 	i.rsStart = start
+@@ -265,6 +373,7 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 	var deepest: float = 0.0
+ 	var off_x: float = 0.0
+ 	var line_dirs: Array = []    # --line=<tick>-<tick>: the depths along his line in those ticks, drawn, in the match and asked for, from 480 units behind him, every 32
++	var bare_of: Array = [0, 0]  # frames of his slide, and those where the fine tile under him wasn't there though a view wanted it
+ 	var coarse: int = 0          # frames on which the ground ahead of him had points 64 units apart
+ 	var seen_hops: Array = []    # each tick of a slide: [the match's number of it and where he came down, how far along he is, where the plough thinks he'll leave the ground]
+ 	var hops: Array = []         # each time he left it: [where, how far off the last three body heights' worth of those were, where he came down]
+@@ -293,6 +402,8 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 		if main.host.ticks != was_tick:
+ 			was_tick = main.host.ticks
+ 			slide_ticks += 1 if D.slide > 0.0 else 0
++		if D.slide > 0.0:
++			ppu = maxf(ppu, float(main.host.camera(1.0).z) * 1200.0 / 720.0)
+ 			if has.has("busy") and D.slide > 0.0:
+ 				_others(S, D.x, d, slide_ticks == 1)
+ 		if has.has("busy") and slide_ticks > 0:
+@@ -357,6 +468,9 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 			var bk: float = -sh.back - WorldTrench.BH
+ 			if s + bk > c.start and D.slide > 0.0:   # (the tick he takes off or stops, World's own even slope is there)
+ 				var bd: Vector3 = line.call(bk)
++				var own_key: int = tf.key_at(line.call(0.0), sh.level)
++				bare_of[0] += 1
++				bare_of[1] += int(not tf._layer.has(own_key) and tf._looked_at(own_key))
+ 				places.append([bd, _open(S, bd), S.tick, _why(S, c, s + bk, bd)])
+ 				if s + bk - POINT > c.start:
+ 					track.append([line.call(bk - POINT), NAN, 0.0, 0.0])
+@@ -449,6 +563,12 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 			_row(wait[0] + wait[1] > 0, "%s: 8. a crowd's work about him: at most %d pieces of trenches wait after a frame of his slide, %d in the %d frames from his stop on (none at all, and this proves nothing)" % [what, wait[0], wait[1], BUSY_AFTER])
+ 			_row((his[0] > 0) == RenderPlough.cut_first, "%s: 8. ... his own pieces first: %s; at most %d of them cut in a frame, %d of those past the frame's time" % [what, "on" if RenderPlough.cut_first else "off, so none is told apart", his[0], his[1]])
+ 			_row(float(up_by[0]) <= STEP, "%s: 8. ... and no place behind him comes up by more than %.0f in a frame: %.1f at most (%s)" % [what, STEP, up_by[0], up_by[1]])
++		var there: String = "%s: 9. the fine tile under him is there: missing on %d of %d frames (1)" % [what, bare_of[1], bare_of[0]]
++		if RenderTileField.copies_wet or OS.get_cmdline_user_args().has("--nowetcopies"):
++			_row(bare_of[1] <= 1, there)
++		else:
++			print("     told, wetCopies is off: %s" % there)
++		_wet_copies(what)
+ 		_row(n[5] > 0 and over[5] == 0 and (level < NEAR + 0.6 * short and short < 40.0 or has.has("split")), "%s: his feet on it and no jolt on %d, %d wrong, the worst %+.1f (%s); %.1f under level %.0f from the stop" % [what, n[5], over[5], most[5], said[5], level, short])
+ 	_row(n[6] > 0 and over[6] == 0 and tf._pl.is_empty() and tf._pl_up.is_empty() and tf._pl_out.is_empty(), "%s: with no body ploughing, nothing open but World's own trench on %d looks, %d wrong (%s)" % [what, n[6], over[6], said[6]])
+ 	if us[0] > 0:
+@@ -457,6 +577,7 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 		return
+ 	if not has.has("busy"):   # (the others' marks are this check's own: the match run again hasn't got them)
+ 		_same(S, snap, word, n0 + 1, what)
++	_hand_over(what)
+ 
+ 
+ ## 7: the throw's ticks again from the release, without it: the match ends in the same state (and had at least this many marks on the ground).
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index 192967c93965892a322f2807224974fe9fc441b0..f49a99f531548a28816ee4ae87a53ea498a20b00 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322752,6 +322752,54 @@
+         "pointer": "/copiesKeep"
+       }
+     },
++    {
++      "id": "render-still-ground-wet-copies-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/wetCopies"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-wet-copies-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/wetCopies": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/wetCopies"
++      }
++    },
++    {
++      "id": "render-still-ground-wet-copies-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/wetCopies": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/wetCopies"
++      }
++    },
+     {
+       "id": "render-still-ground-grooves-keep-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index ae87d3401928ad85144b16a35392225f1780accc..a8460e92d42c5b00f843f3448c3ba6d534b77c40 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,7 +6,7 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door", "floorAdds", "heapsQuick", "copiesKeep", "groovesKeep", "bodiesStand", "wetCopies"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+@@ -18,6 +18,7 @@
+     "floorAdds": { "type": "boolean" },
+     "heapsQuick": { "type": "boolean" },
+     "copiesKeep": { "type": "boolean" },
++    "wetCopies": { "type": "boolean" },
+     "groovesKeep": { "type": "boolean" },
+     "bodiesStand": { "type": "boolean" }
+   }
+diff --git a/tools/trial-switches.json b/tools/trial-switches.json
+index 9dd9f36e036e7b878c6401b15dd1d773d3d3dee3..b9622a3a0e67c64e27c66ec6902bacb45d4103a2 100644
+--- a/tools/trial-switches.json
++++ b/tools/trial-switches.json
+@@ -1270,6 +1270,15 @@
+       "to": true,
+       "needs": ["struggle_burst"]
+     },
++    {
++      "id": "wet_copies",
++      "what": "A body that slides near water opens its trench right under it. Before, close to water it could slide on over unbroken ground, and the trench came only after it had stopped.",
++      "owner": "Rendering (docs/rendering/pending/orb-state-reds)",
++      "file": "data/render/still-ground.json",
++      "path": ["wetCopies"],
++      "from": false,
++      "to": true
++    },
+     {
+       "id": "struggle_crater",
+       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
