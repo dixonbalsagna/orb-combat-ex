@@ -1,0 +1,20 @@
+diff --git a/render/vfx/tools/debris_ground_check.gd b/render/vfx/tools/debris_ground_check.gd
+index 7f1e79e..606a6ac 100644
+--- a/render/vfx/tools/debris_ground_check.gd
++++ b/render/vfx/tools/debris_ground_check.gd
+@@ -17,6 +17,15 @@ func _init() -> void:
+ 		_row(_off(today, kept) <= 6.0, "no bit more than 6 units off")
+ 		_row(kept[2] <= 1, "none under the ground for more than one frame")
+ 		_row(_off(today, loose) > 6.0, "control: every 12th without the fall rule misses")
++	# the rim of a beam's crater, dug as the sim digs one; the control here is every 5th frame without the fall rule
++	var cx: float = SimWrap.wrap(2250.0 * SimConst.PS)
++	WorldCrater.dig(S, cx, WorldCrater.beamStrikeEnergy(WorldCrater.beamPower(S.fighters[0])), S.fighters[0], "beam")
++	var now: Array = _run(S, cx, 1, true)
++	var keep: Array = _run(S, cx, 5, true)
++	var bare: Array = _run(S, cx, 5, false)
++	print("  crater rim at %.0f: ground %.0f; reads %d today, %d kept; off by %.1f, under %d; control off %.1f, under %d" % [cx, WorldTerrain.groundY(S, cx, 0.0), now[1], keep[1], _off(now, keep), keep[2], _off(now, bare), bare[2]])
++	_row(_off(now, keep) <= 15.0 and keep[2] <= 1, "on a crater's rim no bit is more than 15 units off, or under for more than a frame")
++	_row(_off(now, bare) > 15.0 or bare[2] > 1, "control: without the fall rule the rim is missed")
+ 	print("DEBRIS GROUND CHECK: %d failed" % bad)
+ 	quit(1 if bad > 0 else 0)
+ 
