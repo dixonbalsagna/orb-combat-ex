@@ -1,0 +1,24 @@
+diff --git a/render/camera/tests/second_match_check.gd b/render/camera/tests/second_match_check.gd
+index 32cfb3c..ded6b52 100644
+--- a/render/camera/tests/second_match_check.gd
++++ b/render/camera/tests/second_match_check.gd
+@@ -51,7 +51,8 @@ const SETTINGS: Array = [
+ 	"sld_lets", "sld_foes", "sld_open", "sld_open_all", "sld_low", "sld_leads", "sld_soon", "sld_snap", "sld_drawn", "sld_paced", "launch_room", "launch_room_ticks",
+ 	"launch_room_sides", "launch_room_wide", "calm_sweep", "pile_top_speed", "lunge_gentle", "pile_calm", "roof_look", "juggle_look", "jug_lead", "jug_lean_v", "wind_move",
+ 	"reveal_high", "pitch_ease", "focus_ease", "two_lead", "calm_panes", "pane_open_hold", "pane_up", "curve", "curve_one", "calm_two", "target_frame", "reduced_pan_cap",
+-	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager"
++	"door_ease", "clean_zoom", "launch_hold", "slam_off", "launch_hold_eager",
++	"more_horizon", "mh_near", "mh_wide", "mh_own", "strip_waits", "stw_tell", "sld_near_only", "launch_room_top", "lrt_ease", "lrt_tell"
+ ]
+ const COUNTS: Array = [
+ 	"bounce_pushes", "lf_none", "rush_cuts", "lunge_holds", "lunge_recues", "cut_asked", "cut_refused", "cut_unasked", "scroll_gov_ticks", "scroll_caps", "dips",
+@@ -59,7 +60,8 @@ const COUNTS: Array = [
+ 	"carries", "whips", "arrivals", "ant_starts", "angle_shots", "sells", "rally_links", "rally_turns", "peak_shots", "scape_shots", "keep_human_ticks", "keep_human_v_ticks",
+ 	"nocut_holds", "blows", "cut_ins", "reveal_shots", "overshoots", "lag_whips", "lag_cuts", "dolly_near_caps", "stage_moves", "slam_door_held", "lag_pane_holds",
+ 	"opening_keeps", "split_look_ticks", "brink_ticks", "launch_holds", "launch_hold_cuts", "tw_keeps", "pan_cap_ticks", "pan_cap_gave", "travel_limited", "travel_cuts",
+-	"anchor_eases"
++	"anchor_eases",
++	"stw_said", "lrt_jumps"   # (written only while a check has stw_tell or lrt_tell on)
+ ]
+ 
+ var main: Node
