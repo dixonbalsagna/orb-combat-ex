@@ -1,0 +1,15 @@
+World, 29 December (EP): scorch_once_check calls scorch() on its own class (WorldCrater). NOT PARSED, NOT RUN. After scorch-once.
+
+diff --git a/sim/world/tools/scorch_once_check.gd b/sim/world/tools/scorch_once_check.gd
+index e59d343..cb8daf2 100644
+--- a/sim/world/tools/scorch_once_check.gd
++++ b/sim/world/tools/scorch_once_check.gd
+@@ -43,7 +43,7 @@ func _run(planet: int, fresh: bool, once: bool, skip: bool) -> Array:
+ 		WorldWater.groundReads = 0
+ 		WorldWater.fullChecks = 0
+ 		for s in range(40):   # a beam's samples, 2.8 to a scorch's half width
+-			WorldCraters.scorch(S, (float(maxi(col, 0)) - 20.0 + float(s)) * SimConst.COL * 2.0, 1.0, "beam", null)
++			WorldCrater.scorch(S, (float(maxi(col, 0)) - 20.0 + float(s)) * SimConst.COL * 2.0, 1.0, "beam", null)
+ 		var reads: int = WorldWater.groundReads
+ 		var full: int = WorldWater.fullChecks
+ 		for i in range(30):

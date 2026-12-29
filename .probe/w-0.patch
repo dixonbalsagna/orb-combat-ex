@@ -1,0 +1,195 @@
+World, 29 December (EP): a scorch reads each column's ground once (column loop, settle, water check) and looks for water before reading the wide span; off (WorldWater.scorchOnce). NOT PARSED, NOT RUN. On 835f858d8.
+
+diff --git a/sim/world/crater.gd b/sim/world/crater.gd
+index c91456b..65b278f 100644
+--- a/sim/world/crater.gd
++++ b/sim/world/crater.gd
+@@ -674,6 +674,13 @@ static func _scorch(S: SimState, x: float, P: float, variant: String, cause, vk:
+ 	var dfm: PackedFloat32Array = S.deform   # local copies are written back below (packed arrays copy on write)
+ 	var scm: PackedFloat32Array = S.scorch
+ 	var inv: float = COL / hw
++	var cols: int = n + REPOSE_PAD
++	var known := PackedFloat64Array()
++	if WorldWater.scorchOnce and 2 * cols + 1 <= NC:
++		known.resize(2 * cols + 1)
++		for k in range(-cols, cols + 1):
++			known[k + cols] = WorldTerrain.baseAt(S, (c0 + k + NC) % NC)
++		WorldWater.groundReads += 2 * cols + 1
+ 	for k in range(-n, n + 1):
+ 		var u: float = absf(float(k)) * inv
+ 		if u >= 1.0:
+@@ -689,14 +696,18 @@ static func _scorch(S: SimState, x: float, P: float, variant: String, cause, vk:
+ 		var sc: float = inten * t
+ 		if sc > scm[i]:
+ 			scm[i] = sc
+-		minG = minf(minG, WorldTerrain.baseAt(S, i) + dfm[i])
++		if known.is_empty():
++			WorldWater.groundReads += 1
++			minG = minf(minG, WorldTerrain.baseAt(S, i) + dfm[i])
++		else:
++			minG = minf(minG, known[k + cols] + dfm[i])
+ 	S.deform = dfm
+ 	S.scorch = scm
+ 	SimFx.scorchEvent(S, x, y0, hw * 2.0, P, variant, _slot(S, cause))
+ 	if carved and not live:
+-		minG = minf(minG, relax(S, c0, n + REPOSE_PAD))
+-	WorldTerrain.lowRefresh(S, c0, n + REPOSE_PAD)
+-	WorldWater.touched(S, c0, n + REPOSE_PAD, minG)
++		minG = minf(minG, relax(S, c0, cols, 0, 0, known))
++	WorldTerrain.lowRefresh(S, c0, cols)
++	WorldWater.touched(S, c0, cols, minG, known)
+ 
+ 
+ ## Relax the ground around column c0 (half columns each side) to the angle of repose: forward and backward sweeps move half
+@@ -704,7 +715,7 @@ static func _scorch(S: SimState, x: float, P: float, variant: String, cause, vk:
+ ## until a sweep moves nothing or REPOSE_PASSES is reached. A step the original ground already had is allowed, and the columns
+ ## under a standing building's footing (WorldStructures.pinned) may be lowered but never raised. Returns the lowest
+ ## ground in the window. Deterministic (fixed order, no draws); the cost is one pass over the window per call.
+-static func relax(S: SimState, c0: int, half: int, freezeFrom: int = 0, freezeDir: int = 0) -> float:
++static func relax(S: SimState, c0: int, half: int, freezeFrom: int = 0, freezeDir: int = 0, known: PackedFloat64Array = PackedFloat64Array()) -> float:
+ 	var NC: int = SimConst.NC
+ 	var limit: float = REPOSE_SLOPE * SimConst.COL
+ 	var base: PackedFloat32Array = S.base
+@@ -720,7 +731,11 @@ static func relax(S: SimState, c0: int, half: int, freezeFrom: int = 0, freezeDi
+ 	bg.resize(cnt)
+ 	for k in range(cnt):
+ 		ix[k] = posmod(lo + k, NC)
+-		bg[k] = WorldTerrain.baseAt(S, ix[k])
++		if known.size() == cnt:
++			bg[k] = known[k]
++		else:
++			WorldWater.groundReads += 1
++			bg[k] = WorldTerrain.baseAt(S, ix[k])
+ 	var lp := PackedFloat64Array()
+ 	lp.resize(maxi(cnt - 1, 0))
+ 	for k in range(cnt - 1):
+diff --git a/sim/world/tools/scorch_once_check.gd b/sim/world/tools/scorch_once_check.gd
+new file mode 100644
+index 0000000..e59d343
+--- /dev/null
++++ b/sim/world/tools/scorch_once_check.gd
+@@ -0,0 +1,69 @@
++extends SceneTree
++## scorch-once against today's scorch (World, 29 December): lines of beam samples over land, a lake and the coast, then half a second of water; the state hash must be
++## the same, and ground reads counted. Control: the test word that skips the water windows altogether must change a hash.
++##   godot --headless --path . --script res://sim/world/tools/scorch_once_check.gd
++
++var fails: int = 0
++
++
++func _init() -> void:
++	var caught: bool = false
++	for arm in [["planet 7 new", 7, true], ["planet 4 new", 4, true], ["planet 7 today's", 7, false]]:
++		var was: Array = _run(arm[1], arm[2], false, false)
++		var now: Array = _run(arm[1], arm[2], true, false)
++		for i in range(was.size()):
++			var same: bool = was[i].hash == now[i].hash
++			fails += 0 if same else 1
++			print("  %s %s, %s: same state %s; ground reads %d -> %d; water checks past the dry test %d -> %d" % ["ok  " if same else "FAIL", arm[0], was[i].at, str(same), was[i].reads, now[i].reads, was[i].full, now[i].full])
++			if not caught and _run(arm[1], arm[2], true, true)[i].hash != was[i].hash:
++				caught = true
++				print("  ok   control: with the water windows skipped, %s, %s differs" % [arm[0], was[i].at])
++	if not caught:
++		print("  FAIL control: skipping the water windows changes no hash, so no case here reaches them")
++		fails += 1
++	print("SCORCHONCE: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
++
++
++func _run(planet: int, fresh: bool, once: bool, skip: bool) -> Array:
++	if fresh:
++		WorldPin.newPlanet()
++	else:
++		WorldPin.oldPlanet()
++	WorldPlanet.forget()
++	var out: Array = []
++	for at in ["land", "lake", "coast"]:
++		var S := SimCore.createSim()
++		SimCore.newMatch(S, 1, {"p1": false, "p2": false}, {"planet": planet, "planetGen": 3, "planetSize": "big", "horde": false, "intro": false})
++		var col: int = _find(S, at)
++		if col < 0:
++			print("  note  planet %d: no %s on the line" % [planet, at])
++		WorldWater.scorchOnce = once
++		WorldWater.skipWindows = skip
++		WorldWater.groundReads = 0
++		WorldWater.fullChecks = 0
++		for s in range(40):   # a beam's samples, 2.8 to a scorch's half width
++			WorldCraters.scorch(S, (float(maxi(col, 0)) - 20.0 + float(s)) * SimConst.COL * 2.0, 1.0, "beam", null)
++		var reads: int = WorldWater.groundReads
++		var full: int = WorldWater.fullChecks
++		for i in range(30):
++			SimCore.step(S, [SimIntent.new(), SimIntent.new()])
++		out.append({"at": at, "hash": str(SimHash.stateHash(S).gameplay), "reads": reads, "full": full})
++		WorldWater.scorchOnce = false
++		WorldWater.skipWindows = false
++		SimCore.dispose(S)
++	return out
++
++
++## A column of the match's line: dry high ground, standing water above the sea's bed, or the sea's edge.
++func _find(S: SimState, what: String) -> int:
++	var NC: int = SimConst.NC
++	for i in range(40, NC - 40):
++		var b: float = S.base[i]
++		if what == "land" and b > 200.0 and S.water[i] <= 0.0:
++			return i
++		if what == "lake" and b >= WorldWater.RESERVOIR_BASE and S.water[i] > 50.0:
++			return i
++		if what == "coast" and b >= 0.0 and S.base[i + 8] < WorldWater.RESERVOIR_BASE:
++			return i
++	return -1
+diff --git a/sim/world/water.gd b/sim/world/water.gd
+index c557283..3d01807 100644
+--- a/sim/world/water.gd
++++ b/sim/world/water.gd
+@@ -315,7 +315,14 @@ static func _fineBase(S: SimState, i: int) -> float:
+ 
+ ## Terrain changed around column c0 (half width cols) and the lowest ground there is minG: keep the reservoir
+ ## columns full, and open a flow window if any of it is below sea level.
+-static func touched(S: SimState, c0: int, cols: int, minG: float) -> void:
++static var scorchOnce: bool = false   # a scorch reads each column's ground once for itself, the settle and this check, and looks for water before reading the wide span
++static var skipWindows: bool = false  # tests only: no window is ever woken (scorch_once_check's control)
++static var groundReads: int = 0       # tests only: ground reads by a scorch, its settle and this check
++static var fullChecks: int = 0        # tests only: checks that went on to read the wide span
++
++
++## `known`: the base under columns c0 - cols to c0 + cols, where the caller has just read it.
++static func touched(S: SimState, c0: int, cols: int, minG: float, known: PackedFloat64Array = PackedFloat64Array()) -> void:
+ 	if WorldFill.planetWater(S):
+ 		return   # the planet's own water: the sea, the lakes and a hole's record are read where they stand; nothing is kept by column or flows
+ 	var NC: int = SimConst.NC
+@@ -327,8 +334,13 @@ static func touched(S: SimState, c0: int, cols: int, minG: float) -> void:
+ 	var wide: int = maxi(cols, hw)
+ 	var bs := PackedFloat64Array()
+ 	bs.resize(2 * wide + 1)
+-	for k in range(-cols, cols + 1):
+-		bs[k + wide] = WorldTerrain.baseAt(S, (c0 + k + NC) % NC)
++	if known.size() == 2 * cols + 1:
++		for k in range(-cols, cols + 1):
++			bs[k + wide] = known[k + cols]
++	else:
++		groundReads += 2 * cols + 1
++		for k in range(-cols, cols + 1):
++			bs[k + wide] = WorldTerrain.baseAt(S, (c0 + k + NC) % NC)
+ 	if S.depthOn:   # the lowest ground over all the rows, in the window
+ 		for k in range(-cols, cols + 1):
+ 			var ic: int = (c0 + k + NC) % NC
+@@ -353,6 +365,18 @@ static func touched(S: SimState, c0: int, cols: int, minG: float) -> void:
+ 		return
+ 	# Water can only spread from water, and only into a dynamic column that is low enough: worth a window only if the
+ 	# reach holds both some water and some such column.
++	if skipWindows:
++		return
++	if scorchOnce:   # no water within reach: nothing to wake, and no need to read the ground out there
++		var wet: bool = false
++		for k in range(-hw, hw + 1):
++			if S.water[(c0 + k + NC) % NC] >= MIN_DEPTH:
++				wet = true
++				break
++		if not wet:
++			return
++	fullChecks += 1
++	groundReads += 2 * (wide - cols)
+ 	for k in range(-wide, -cols):
+ 		bs[k + wide] = WorldTerrain.baseAt(S, (c0 + k + NC) % NC)
+ 	for k in range(cols + 1, wide + 1):
