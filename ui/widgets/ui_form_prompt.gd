@@ -35,6 +35,25 @@ static func full_spent(spent: bool, struggle: bool, held: bool) -> bool:
 	return spend_on and (struggle or (spent and held))
 
 
+static var keep_clear := true   # hud_check's control: off is the one fixed place
+
+
+## Which place a sign takes: 0 the first, 1 the second (just under your own bars, on your side: by your own things, above where fighters fly), -1 neither.
+## It never stands on a body. A sign the game turns on appears at once in the first free place, and keeps it while free. Only a change of place, or a return after a body
+## pushed it out (`pushed`), waits a second after the last such change. Going away never waits.
+static func place(places: Array, bodies: Array, at: int, since: float, pushed: bool = false) -> int:
+	if not keep_clear:
+		return 0
+	var free := func(k: int) -> bool: return not bodies.any(func(b): return (places[k] as Rect2).intersects(b))
+	if at >= 0 and free.call(at):
+		return at
+	if (at < 0 and not pushed) or since >= 1.0:
+		for k in 2:
+			if free.call(k):
+				return k
+	return -1
+
+
 static func full_wanted(m: UiFighterModel) -> bool:
 	return UiData.feature("full_sign") and not m.ai and m.rs_held and m.cstage_of > 0 and m.cstage >= m.cstage_of and not m.ko and m.cinematic == ""
 

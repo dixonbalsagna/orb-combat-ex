@@ -7326,6 +7326,11 @@ func _update_teach() -> void:
 			return
 
 
+var _form_at: Array = [-1, -1]
+var _form_since: Array = [9.0, 9.0]   # seconds since a body last moved or removed the sign
+var _form_pushed: Array = [false, false]
+
+
 func _update_form(reduced: bool) -> void:
 	var o: Dictionary = {} if UiFast.on else _o()   # built (below) only for a chip that is wanted: it is 5 us a frame for nothing otherwise
 	for i in range(2):
@@ -7344,7 +7349,23 @@ func _update_form(reduced: bool) -> void:
 		var want: bool = full or (UiFormPrompt.wanted(m) and not hub.sim_paused and _lb < 0.5)
 		if want and o.is_empty():
 			o = _o()
-		var plan: Dictionary = UiFormPrompt.plan(m, layout.form[i], layout.s, o) if want else {}
+		var at: int = -1
+		var box: Rect2 = layout.form[i]
+		if want:
+			var up_box := Rect2(Vector2(box.position.x, size.y * 0.16), box.size)
+			var bodies: Array = []
+			for k in range(hub.models.size()):
+				var an: Dictionary = anchor_fn.call(k) if anchor_fn.is_valid() else {}
+				if bool(an.get("visible", false)):
+					bodies.append(UiHints.body_box(an, layout.vp))
+			at = UiFormPrompt.place([box, up_box], bodies, _form_at[i], _form_since[i], _form_pushed[i])
+			if at == 1:
+				box = up_box
+		var moved: bool = want and at != _form_at[i] and (int(_form_at[i]) >= 0 or _form_pushed[i] or at < 0)   # not the game turning it on
+		_form_since[i] = 0.0 if moved else float(_form_since[i]) + _dt
+		_form_pushed[i] = want and at < 0
+		_form_at[i] = at
+		var plan: Dictionary = UiFormPrompt.plan(m, box, layout.s, o) if want and at >= 0 else {}
 		_form_plan[i] = plan
 		var was_shown: bool = m.form_shown
 		m.form_shown = not plan.is_empty()

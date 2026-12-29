@@ -248,6 +248,17 @@ func _turn_rows() -> void:
 			seen["fastest"] = maxf(seen["fastest"], float(body.slide))
 			seen["ground"][String(WorldContact.lookAt(at, body.x))] = true, float(soil.get("x", -1.0)))
 	print("  a slab's conditions over that throw: %s" % str(seen))
+	# the row needs 4 slabs to say anything: more throws on soil into the same list until there are (the bar stays)
+	for more in 6:
+		if sk.pieces.size() >= 4:
+			break
+		var P2 := SimCore.createSim()
+		SimCore.newMatch(P2, 6)
+		var at2: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(P2, SimWrap.wrap(2250.0 * SimConst.PS + 4000.0 * float(more + 1)))
+		SimCore.dispose(P2)
+		if bool(at2.get("ok", false)):
+			S = RealThrow.run(3.0, func(at): sk.step(at), float(at2["x"]))
+			print("  another throw on soil at x %.0f: %d slabs" % [float(at2["x"]), sk.pieces.size()])
 	var met: float = S.fighters[1].x
 	print("  that throw met: surface %s, biome %s, at x %.0f, ground %.0f" % [str(WorldContact.surfaceAt(S, met)), WorldBiomes.biomeAt(met), met, WorldTerrain.groundY(S, met, 0.0)])
 	var places := func() -> Array:      # each one's two ends, as drawn: its shape turns about (x, z)

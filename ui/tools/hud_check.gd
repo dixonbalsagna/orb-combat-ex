@@ -10743,6 +10743,29 @@ func _full_sign_rules() -> void:
 	_ok(seen[0][0], "the stage: the sign is up before the struggle (%s)" % stage)
 	_ok(seen.slice(0, 3) == [[true, false, false], [true, false, false], true], "full sign: through the HUD, none in a struggle or after a beam leaves until the stick is let go, and the hint list goes once decided (struggle before/during/after %s; beam left before/during/after %s; list gone once decided %s)" % [seen[0], seen[1], seen[2]])
 	_ok(seen.slice(3, 6) == [[true, true, true], [true, true, true], false], "full sign, control: with the mend off the sign stays and so does the list (struggle before/during/after %s; beam left before/during/after %s; list gone once decided %s)" % [seen[3], seen[4], seen[5]])
+	var anchor_was: Callable = hud.anchor_fn
+	var got: Array = []
+	for clear in [true, false]:
+		UiFormPrompt.keep_clear = clear
+		var on_first: Rect2 = hud.layout.form[0]
+		hud.anchor_fn = func(_k): return {"pos": Vector2(on_first.get_center().x, on_first.end.y + 20.0), "h": 110.0, "visible": true}
+		hud.hub.patch(0, {"rs_held": false})
+		hud._form_since[0] = 9.0
+		hud._form_at[0] = -1
+		await _frames(hud, 3)
+		charge.call()
+		await _frames(hud, 3)
+		got.append([hud._form_at[0], full_up.call()])
+		print("signs clear stage: first %s body %s layout %s hud %s" % [hud.layout.form[0], UiHints.body_box(hud.anchor_fn.call(0), hud.layout.vp), hud.layout.vp, hud.size])
+	UiFormPrompt.keep_clear = true
+	hud.anchor_fn = anchor_was
+	hud.hub.patch(0, {"rs_held": false, "form_free": true})
+	await _frames(hud, 3)
+	_ok(got[0] == [1, true], "signs clear: with a body on the first place the full-charge sign takes the second (place, up: %s)" % str(got[0]))
+	_ok(got[1] == [0, true], "signs clear, control: the one fixed place puts it on the body (%s)" % str(got[1]))
+	var two: Array = [Rect2(0, 200, 200, 40), Rect2(0, 100, 200, 40)]
+	var both: Array = [Rect2(0, 90, 50, 200)]
+	_ok(UiFormPrompt.place(two, both, 0, 9.0) == -1 and UiFormPrompt.place(two, [], -1, 0.5, true) == -1 and UiFormPrompt.place(two, [], -1, 0.0) == 0 and UiFormPrompt.place(two, [], 1, 0.0) == 1, "signs clear: both taken shows none, a sign turned on is up at once, a return after a body waits a second, a free place is kept")
 	_ok(up and not ends.has(false), "full sign: up inside an exchange, and gone when the stick is let go or the charge is lost, spoiled or thrown (%s)" % str(ends))
 	hud.hub.patch(0, {"avail_transform": true, "form_free": true, "rs_held": false})
 	await _frames(hud, 3)
@@ -22634,6 +22657,10 @@ func _horde_real_start_rules() -> void:
 	for c in [["horde", 2, "Pile-On, both from the start"], ["versus", 2, "Two players, one PC"], ["horde", 1, "Pile-On, the second joined on a controller"], ["solo", 1, "against the computer, the second joined on a controller"]]:
 		await menu_start.call(str(c[0]), int(c[1]))
 		if int(c[1]) == 1:
+			main.host.hub.key("KeyD", true)   # player one has pressed first: with lonePad on, a pad that wakes before that drives their fighter
+			for n in 10:
+				await process_frame
+			main.host.hub.key("KeyD", false)
 			await join_by_pad.call()
 		var before: bool = both_in.call()
 		var held: Array = [main.host.hub.slot_device[1], main.host.hub.slot_pad[1]]
@@ -22642,6 +22669,17 @@ func _horde_real_start_rules() -> void:
 		var now: Array = [main.host.hub.slot_device[1], main.host.hub.slot_pad[1]]
 		_ok(before and after and held == now and bool(main.host.S.hordeOn) == (str(c[0]) == "horde"), "play again: %s: both are still in, and player two keeps what they held (before %s, after %s, %s -> %s)" % [c[2], str(before), str(after), str(held), str(now)])
 	# The key the join words name does join, with player one on a controller.
+	var lone: bool = bool(SimInputData.t(["switches", "lonePad"], false))
+	await menu_start.call("horde", 1)
+	await join_by_pad.call()   # nobody has pressed: row 1 without player one's key, which must fail with lonePad on
+	for n in 10:
+		await process_frame
+	var first: Array = [str(main.host.hub.slot_device[0]) == "pad", both_in.call()]
+	again.call()
+	for n in 30:
+		await process_frame
+	var after_again: Array = [str(main.host.hub.slot_device[0]) == "pad", both_in.call()]
+	_ok(first == [lone, not lone] and after_again == [lone, not lone], "play again: a pad before anyone has pressed, lonePad %s: it drives player one's fighter when on and joins a second when off, and still does after Play again (%s %s)" % [lone, first, after_again])
 	await menu_start.call("horde", 1)
 	main.host.hub.slot_device[0] = "pad"   # player one on a controller, as a plugged-in pad's start leaves them
 	main.host.hub.slot_pad[0] = 0
