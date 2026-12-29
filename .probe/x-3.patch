@@ -1,0 +1,12 @@
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index 7e4eee808..b22a4a8cf 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -58,6 +58,7 @@ func _initialize() -> void:
+ 	var vpn := SubViewport.new()
+ 	vpn.size = Vector2i(1280, 720)
+ 	root.add_child(vpn)
++	UiHud.notice_auto = false   # on a screen the notice would hold the match
+ 	main = load("res://render/main.tscn").instantiate()
+ 	main.manual = true
+ 	vpn.add_child(main)
