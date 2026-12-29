@@ -589,7 +589,12 @@ func _ground_kind(S: SimState, f) -> Array:
 	var id: int = RenderBiomeLook.id_of(WorldBiomes.biomeAt(f.x))
 	if field != null and field.field_world:
 		id = int(field.palette_at(field.dir_at(f.x, f.z, S.frame)))
-	return [cls, id, kind_of(cls, id)]
+	var kind: String = kind_of(cls, id)
+	# above the biome's rock line the ground is drawn as bare rock, whatever its palette says: chips, not turf
+	var biome: String = WorldBiomes.biomeAt(f.x)
+	if kind == "clod" and RenderBiomeLook.ROCK_ABOVE.has(biome) and WorldTerrain.groundY(S, f.x) > float(RenderBiomeLook.ROCK_ABOVE[biome]):
+		kind = "chip"
+	return [cls, id, kind]
 
 
 ## What the ground gives: turf and clods off soil and grass, chips where the rock shows and off roads, plates off ice, lumps off snow.

@@ -227,6 +227,31 @@ static func level(S, from: float, back: float = 900.0, ahead: float = 9000.0, sp
 
 
 ## The places tried, from `from` outward: right and left by turns, once round the planet.
+## Why the stretch `half` to each side of x is no bare rock: "" if it is. Bare rock is high ground as the drawing has it (RenderBiomeLook.ROCK_ABOVE: mountains and highland), dry all along.
+static func rockFits(S, x: float, half: float = 10.0 * BH) -> String:
+	for j in range(-int(ceil(half / BH)), int(ceil(half / BH)) + 1):
+		var at: float = SimWrap.wrap(x + float(j) * BH)
+		var biome: String = WorldBiomes.biomeAt(at)
+		if not RenderBiomeLook.ROCK_ABOVE.has(biome):
+			return "%s, which has no bare rock" % biome
+		var g: float = WorldTerrain.groundY(S, at)
+		if g <= float(RenderBiomeLook.ROCK_ABOVE[biome]):
+			return "%.0f units high, rock is above %.0f" % [g, float(RenderBiomeLook.ROCK_ABOVE[biome])]
+		if WorldWater.surfaceAt(S, at) > g:
+			return "water"
+	return ""
+
+
+## The nearest bare rock to `from`. Prints the place it found.
+static func rock(S, from: float, half: float = 10.0 * BH) -> Dictionary:
+	for x in _round(from, 5.0 * BH):
+		if rockFits(S, x, half) == "":
+			var why: String = "bare rock at x %.0f (%s, %.0f units high, %.0f to each side)" % [x, WorldBiomes.biomeAt(x), WorldTerrain.groundY(S, x), half]
+			print("  stage: " + why)
+			return {"ok": true, "x": x, "why": why}
+	return {"ok": false, "x": from, "why": "no stage: no bare rock %.0f units to each side on this planet" % half}
+
+
 static func _round(from: float, hop: float = HOP) -> Array:
 	var a: Array = [SimWrap.wrap(from)]
 	for i in range(1, int(SimConst.HALF / hop) + 1):

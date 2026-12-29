@@ -203,13 +203,44 @@ func _plough_rows() -> void:
 	k["enabled"] = was
 	view.calm = false
 	_check(tones[0] == 0 and tones[1] == 0 and tones[2] > 0, "only with the switch and Reduce flashing both on are any tones softened (%d, %d, %d)" % tones)
-	# the rock row stands where it did (find_ground has no finder for rock); every other slide is on soil
-	place[0] = SimWrap.wrap(2250.0 * SimConst.PS)
-	print("  stage for the rock chips: planet of match seed 6, ground %s, x %.0f" % [WorldBiomes.biomeAt(float(place[0])), float(place[0])])
+	# the rock row stands on rock World finds, on the first planet that has it (every other slide is on soil).
+	# At tier 4 the pieces reach 2679 ahead of the start (measured); the middle is 1300 on, and half covers
+	# that with about 150 to spare at each end.
+	var half: float = 1450.0
+	var rock_stage: bool = false
+	var tried: Array = []
+	for pick: Array in [[7, "big"], [4, "big"], [5, "big"], [9, "big"], [6, ""], [1, ""], [2, ""]]:
+		var setup: Dictionary = {} if pick[1] == "" else {"planet": pick[0], "planetGen": 3, "planetSize": pick[1]}
+		SimConst.setPlanet(WorldPlanetSize.colsOf(setup))
+		SimCore.newMatch(S, 6 if pick[1] != "" else int(pick[0]), {}, setup.duplicate(true))
+		var rk: Dictionary = load("res://sim/world/tools/find_ground.gd").rock(S, SimWrap.wrap(2250.0 * SimConst.PS), half)
+		if bool(rk.get("ok", false)):
+			rock_stage = true
+			place[0] = SimWrap.wrap(float(rk["x"]) - 1300.0)
+			var at: float = float(rk["x"])
+			var bm: String = WorldBiomes.biomeAt(at)
+			print("  at x %.0f z 0: finder ground %.0f, rock above %s; effect surfaceAt %s, palette top %s, kind_of(rock) %s" % [at, WorldTerrain.groundY(S, at), str(RenderBiomeLook.ROCK_ABOVE.get(bm, "none")), str(WorldContact.surfaceAt(S, at)), str(VfxSkid.pal_of(RenderBiomeLook.id_of(bm))["top"]), VfxPlough.kind_of("rock", RenderBiomeLook.id_of(bm))])
+			print("  stage for the rock chips: %s %d, size %s, ground %s, x %.0f" % ["planet" if pick[1] != "" else "match seed", pick[0], pick[1] if pick[1] != "" else "default", WorldBiomes.biomeAt(float(rk["x"])), float(rk["x"])])
+			break
+		tried.append("%s%d: %s" % [pick[1], pick[0], str(rk.get("why", ""))])
+	if not rock_stage:
+		_check(false, "no stage for the rock chips: no bare rock %.0f units to each side on any planet asked (%s)" % [half, "; ".join(tried)])
 	var chips: VfxPlough = slide.call(4, "rock", false)
+	if rock_stage:
+		var lo: float = 0.0
+		var hi: float = 0.0
+		for p in chips.pieces:
+			var d_: float = SimWrap.sdx(float(place[0]), p.x1)
+			lo = minf(lo, d_)
+			hi = maxf(hi, d_)
+		print("  the rock slide's pieces reach %.0f behind its start and %.0f ahead of it" % [-lo, hi])
+	# back to the match the other rows use
 	place[0] = x0
+	SimConst.setPlanet(WorldPlanetSize.colsOf({}))
+	SimCore.newMatch(S, 6)
 	var stones: int = chips.pieces.filter(func(p): return p.stone).size()
-	_check(stones == chips.pieces.size() and stones > 0 and not run.pile.is_empty() and run.pile.all(func(h): return not h.stone) and float(k["keep_rock"]) <= float(k["keep"]), "rock chips are marked (%d of %d), earth on the plains is not, and rock goes at least as far" % [stones, chips.pieces.size()])
+	if rock_stage:
+		_check(stones == chips.pieces.size() and stones > 0 and not run.pile.is_empty() and run.pile.all(func(h): return not h.stone) and float(k["keep_rock"]) <= float(k["keep"]), "rock chips are marked (%d of %d), earth on the plains is not, and rock goes at least as far" % [stones, chips.pieces.size()])
 	view.clear()
 	_check(view.drawn == 0, "a new match leaves none")
 	view.queue_free()
