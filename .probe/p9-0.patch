@@ -1,0 +1,120 @@
+diff --git a/qa/nightly/pileon_big.gd b/qa/nightly/pileon_big.gd
+new file mode 100644
+index 000000000..b9ab4d7cb
+--- /dev/null
++++ b/qa/nightly/pileon_big.gd
+@@ -0,0 +1,82 @@
++extends SceneTree
++## Alpha nightly: a Pile-On on a big new planet, played by scripted pads. --planet=7 [--alone] [--ticks=10800] [--no-horde | --gen2 (controls)]
++## Exit 0 ok, 1 a row failed, 3 refused (not Orb's state). One line of figures: "PILEON| ...". Run after tools/orb-state.mjs has set the tree.
++
++func _init() -> void:
++	var a: Dictionary = {}
++	for s in OS.get_cmdline_user_args():
++		var kv: PackedStringArray = s.trim_prefix("--").split("=")
++		a[kv[0]] = kv[1] if kv.size() > 1 else ""
++	var planet: int = int(a.get("planet", "7"))
++	var alone: bool = a.has("alone")
++	var ticks: int = int(a.get("ticks", "10800"))
++	var setup: Dictionary = {"planet": planet, "planetGen": 2 if a.has("gen2") else 3, "planetSize": "big", "touch": 3}
++	var b: Dictionary = load("res://sim/world/starts.gd").baked(setup)
++	if b.has("arena"):
++		setup["arena"] = b.arena
++	setup.merge({"horde": not a.has("no-horde"), "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true], "waves": 3, "aiLevel": "medium"})
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 1300019, {"p1": false, "p2": alone}, setup)   # a computer seat is parked out of a Pile-On: that's the one-player match
++	var why: String = "" if S.hordeOn else "no Pile-On (horde is off)"
++	if why == "" and int(S.planetGen) != 3:
++		why = "the planets' kind is %d, not 3" % int(S.planetGen)
++	if why == "" and not b.has("arena"):
++		why = "the start is not in World's list"
++	if why != "":
++		print("PILEON| REFUSED, not Orb's state: " + why)
++		quit(3)
++		return
++	var seats: int = 1 if alone else 2
++	var hp: Dictionary = {}
++	var hits: Array = [[0, 0, 0], [0, 0, 0]]   # per seat, per third: enemy wounds, each given to the nearest player
++	var bad: Array = []
++	var last_felled: int = 0
++	var last_at: int = 0
++	var done: int = 0
++	for t in range(ticks):
++		if S.horde.over != 0:
++			break
++		var ins: Array = [SimIntent.new(), SimIntent.new()]
++		for s in range(seats):
++			var P = S.fighters[s]
++			var best = null
++			var near: float = 1e18
++			for k in range(2, S.fighters.size()):
++				var f = S.fighters[k]
++				if f.out or f.hd == null or f.hd.kind == 0:
++					continue
++				var d: float = absf(SimWrap.sdx(P.x, f.x)) + absf(f.y - P.y)
++				if d < near:
++					near = d
++					best = f
++			if best != null:
++				ins[s].mx = signf(SimWrap.sdx(P.x, best.x))
++				ins[s].my = signf(best.y - P.y) if absf(best.y - P.y) > 30.0 else 0.0
++			ins[s].light = S.horde.rest <= 0 and t % 7 == s
++		SimCore.step(S, [ins[0], ins[1], null, null, null])
++		done = t + 1
++		for k in range(S.fighters.size()):
++			var f = S.fighters[k]
++			if f.out:
++				continue
++			if not (is_finite(f.x) and is_finite(f.y)) or f.y > 100000.0 or f.y < WorldTerrain.groundY(S, f.x) - 600.0:
++				if bad.size() < 3:
++					bad.append("body %d left the world at tick %d (x %.0f y %.0f)" % [k, t, f.x, f.y])
++			if k >= 2 and hp.has(k) and f.hp < hp[k] - 0.001:
++				var s: int = 0
++				if not alone and absf(SimWrap.sdx(S.fighters[1].x, f.x)) + absf(S.fighters[1].y - f.y) < absf(SimWrap.sdx(S.fighters[0].x, f.x)) + absf(S.fighters[0].y - f.y):
++					s = 1
++				hits[s][mini(2, t * 3 / ticks)] += 1
++			hp[k] = f.hp
++		if int(S.horde.felled) != last_felled:
++			last_felled = int(S.horde.felled)
++			last_at = t
++	if S.horde.over == 0 and done - last_at > 3600:
++		bad.append("stalled: nobody beaten for the last %d ticks" % (done - last_at))
++	for s in range(seats):
++		for third in range(3):
++			if done > ticks * third / 3 and hits[s][third] == 0:
++				bad.append("player %d landed nothing in third %d" % [s + 1, third + 1])
++	print("PILEON| planet %d big, %d player(s), generation %d, %d of %d ticks, %s, enemies beaten %d, hits by thirds %s, %s" % [planet, seats, S.planetGen, done, ticks,
++		"ended (over %d)" % S.horde.over if S.horde.over != 0 else "stopped at the tick limit", last_felled, str(hits.slice(0, seats)), "ok" if bad.is_empty() else "FAIL: " + "; ".join(bad)])
++	quit(0 if bad.is_empty() else 1)
+diff --git a/qa/nightly/start_time.gd b/qa/nightly/start_time.gd
+new file mode 100644
+index 000000000..0fe11b61a
+--- /dev/null
++++ b/qa/nightly/start_time.gd
+@@ -0,0 +1,26 @@
++extends SceneTree
++## Alpha nightly: the sim's time to start a match on a big planet (the load's own work; the picture's build is not in it). --new for Orb's planets.
++## One line a planet: "START| <planet> <ms>", the middle of three after one unmeasured start.
++
++func _init() -> void:
++	var orbs: bool = OS.get_cmdline_user_args().has("--new")
++	for planet in [7, 7, 4, 5, 9]:
++		var times: Array = []
++		for n in range(3):
++			var setup: Dictionary = {"planet": planet, "planetSize": "big", "intro": "skip", "horde": false}
++			var t0: int = Time.get_ticks_usec()
++			if orbs:
++				setup.merge({"planetGen": 3, "touch": 3})
++				var b: Dictionary = load("res://sim/world/starts.gd").baked(setup)
++				if b.has("arena"):
++					setup["arena"] = b.arena
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, 4, {"p1": true, "p2": true}, setup)
++			times.append((Time.get_ticks_usec() - t0) / 1000)
++			if orbs and int(S.planetGen) != 3:
++				print("START| REFUSED: planet %d came as generation %d" % [planet, S.planetGen])
++				quit(3)
++				return
++		times.sort()
++		print("START| %d %d" % [planet, times[1]])   # (the first line for 7 is the warm-up: the reader keeps the last line a planet)
++	quit(0)
