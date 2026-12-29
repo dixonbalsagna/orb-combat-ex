@@ -575,6 +575,21 @@ class Cull:
 	var r2 := PackedFloat64Array()
 
 
+## The ground under the point being asked, handed in by a caller that has just worked it out (the tile job), so the flatten doesn't read it a second time (28 December: two thirds of a dug
+## tile's marks). NAN: read it, as the match always does. A record's own centre is never taken from this (_centreGround reads it).
+# ONE THREAD: this is one value for every reader. It is safe only because tiles are made on the thread the match runs on, and it is set and cleared round one call. The day tiles are made on a
+# second thread the match would read a tile's ground: hand it down as an argument of partsX instead.
+static var givenG: float = NAN
+static var noGiven: bool = false      # tests only: the handed ground is not taken
+static var givenOff: float = 0.0      # tests only: added to it
+
+
+static func _here(S, qx: float, qy: float, qz: float) -> float:
+	if not noGiven and not is_nan(givenG):
+		return givenG + givenOff
+	return _fieldH(S, qx, qy, qz)
+
+
 static var noCull: bool = false      # tests only: a scan reads every record of its box, as before
 static var cullShort: bool = false   # tests only: a cull loses its last record (store_batch_check --negative-control)
 
@@ -754,7 +769,7 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 			fellBack = fellBack or peek   # marksLessCarried: a groove's cut depends on whether the marks are above or below the ground, which the lift decides; marks past a limit are cut by it, and by how much depends on the lift too
 			if cutOnly:   # (the ground here and at the centres is read only where the lift is used: a peek that leaves it out reads neither)
 				var cut: float = 0.0     # the deepest cut to a centre's level that any crater here asks for; never a raise
-				var here: float = _fieldH(S, qx, qy, qz)
+				var here: float = _here(S, qx, qy, qz)
 				for i in range(0, fks.size(), 2):
 					var wc: float = fks[i + 1]
 					var one: float = wc * minf(0.0, _centreGround(S, ent, int(fks[i])) - here)
@@ -772,7 +787,7 @@ static func _sum(S, ent: Dictionary, lst: PackedInt32Array, R: float, qx: float,
 						var wg: float = fks[i + 1]
 						gsum += wg * _centreGround(S, ent, int(fks[i]))
 					floorG = gsum / wsum
-				lift = fw * (floorG - _fieldH(S, qx, qy, qz))
+				lift = fw * (floorG - _here(S, qx, qy, qz))
 				if held:
 					var most: float = 0.0
 					for i in range(0, fks.size(), 2):

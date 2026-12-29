@@ -1237,6 +1237,7 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	var wet: float = 0.0
 	if _job_recs:
 		h = WorldField.applyRecords(_S, dp[0], dp[1], dp[2], h)
+	var under: float = h   # the ground the marks' flatten reads at this point (WorldStore.givenG)
 	var place_w: float = 0.0
 	var pc: int = 0
 	var px: float = 0.0
@@ -1261,7 +1262,9 @@ func _field_node(f: int, n: int, i: int, j: int, a: int, b: int) -> Array:
 	if _job_marks:
 		# The store's marks less the bowls the vertex stage draws (A1 clipping; WorldStore.parts' fourth): grooves and lips, and with the crater
 		# flatten on the level floor's lift, through World's one formula, float64 throughout. (Nothing else is in the sum and not the bowls yet.)
+		WorldStore.givenG = under if nC > nN else NAN   # finer than World's lattice; a lattice node's own height isn't shown to be the same bits
 		var pp: PackedFloat64Array = _parts(dp[0], dp[1], dp[2])
+		WorldStore.givenG = NAN
 		var cut: bool = ((_job_key >> 3) & 7) >= RenderLook.TILE_GROOVE_LEVEL   # a coarser tile's points can't carry a groove: one of them in it is a pit, not a trench
 		var mk: float = WorldStore.combine(pp[0], pp[1] if cut else 0.0, pp[2] if cut else 0.0, pp[4]) - pp[3]
 		h += mk
