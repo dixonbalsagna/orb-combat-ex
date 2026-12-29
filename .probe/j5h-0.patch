@@ -1,0 +1,88 @@
+diff --git a/sim/director/tools/finish_count.gd b/sim/director/tools/finish_count.gd
+index 20eda79..324381e 100644
+--- a/sim/director/tools/finish_count.gd
++++ b/sim/director/tools/finish_count.gd
+@@ -23,6 +23,28 @@ var _run: int = 0   # --waves: how many waves this run has (0: the data's own, f
+ const HABITS: Array = ["rest", "toward", "aims"]
+ 
+ 
++var _base: Dictionary = {}   # --waves with --planets: the planet, generation 3 and size a run is played on
++var _named: bool = false
++var _start: String = "none named"
++var _head: String = ""   # printed under the SETUP line, at the first match's start
++
++
++## What the running match has, read from it and from the data, never from the words asked.
++func _setup(S: SimState) -> String:
++	var harder: Array = SimHorde.data().pack.twoPlayers.damageByWaves
++	var planet: String = str(S.planetRing.seed) if S.planetRing is Dictionary and S.planetRing.has("seed") else "not on the state"
++	return "SETUP| planet %s, %d columns round (arena %d), generation %d, field world %s, start %s, P1 at x %.0f; %d waves; %s; clear circle %s, stand clear %s" % [planet, S.planetNC, S.arenaCols, S.planetGen, "yes" if S.frame != null else "NO", _start, S.fighters[0].x, _run, "harder " + str(harder) if not harder.is_empty() else "as before", "ON" if DirHorde.clearOn() else "OFF", "ON" if DirHorde.standClear() else "OFF"]
++
++
++## The game's own first start on the planet (World's list), or one of three of its own by the match, as --circle takes it.
++func _extra(i: int) -> Dictionary:
++	if _base.is_empty():
++		return {}
++	var b: Dictionary = WorldStarts.baked(_base)
++	_start = "World's list's" if b.has("arena") else "not in World's list, touch %d" % (1 + i % 3)
++	return _base.merged({"arena": b.arena} if b.has("arena") else {"touch": 1 + i % 3})
++
++
+ func _init() -> void:
+ 	var seeds: Array = SEEDS
+ 	var ticks: int = 5400
+@@ -42,6 +64,7 @@ func _init() -> void:
+ 		elif a == "--circle":
+ 			_circle = true
+ 		elif a.begins_with("--planets="):
++			_named = true
+ 			planets = Array(a.substr(10).split(",")).map(func(q): return int(q))
+ 		elif a.begins_with("--size="):
+ 			size = a.substr(7)
+@@ -65,7 +88,14 @@ func _init() -> void:
+ 		quit(_circles(seeds, planets, size, 3 if runs.is_empty() else int(runs[0])))
+ 		return
+ 	if not runs.is_empty():
+-		quit(_runs(seeds, runs))
++		if not _named:
++			quit(_runs(seeds, runs))
++			return
++		var code: int = 0
++		for p in planets:
++			_base = {"planet": int(p), "planetGen": 3, "planetSize": size}
++			code = maxi(code, _runs(seeds, runs))
++		quit(code)
+ 		return
+ 	print("the finish's landing: %s" % str(DirFinish.cfg().landing))
+ 	var bad: int = 0
+@@ -129,8 +159,8 @@ func _tally() -> Dictionary:
+ ## --waves: each length's runs, one line a run and one for them all. The exit code is 1 when the data's switches aren't Orb's.
+ func _runs(seeds: Array, runs: Array) -> int:
+ 	var d: Dictionary = SimHorde.data()
+-	print("run by run, %s, Medium: x%.2f to break for two, the pack's blows by the run's waves %s, bruisers guard from wave %d; hostWaves %s, toughByWave %s" % ["one pad, alone" if _alone else "two pads",
+-		float(d.toughByWave.twoMul), str(d.pack.twoPlayers.damageByWaves), int(d.toughByWave.guard.fromWave), str(d.play.hostWaves), str(d.toughByWave.enabled)])
++	_head = "run by run, %s, Medium: x%.2f to break for two, the pack's blows by the run's waves %s, bruisers guard from wave %d; hostWaves %s, toughByWave %s" % ["one pad, alone" if _alone else "two pads",
++		float(d.toughByWave.twoMul), str(d.pack.twoPlayers.damageByWaves), int(d.toughByWave.guard.fromWave), str(d.play.hostWaves), str(d.toughByWave.enabled)]
+ 	if not bool(d.play.hostWaves) or not bool(d.toughByWave.enabled):
+ 		print("FINISH COUNT: the data isn't Orb's state, so nothing is counted")
+ 		return 1
+@@ -144,7 +174,7 @@ func _runs(seeds: Array, runs: Array) -> int:
+ 		for sd in seeds:
+ 			var T: Dictionary = _tally()
+ 			T["by"] = [0.0, 0.0]
+-			_match(int(sd), 60000, T)
++			_match(int(sd), 60000, T, _extra(seeds.find(sd)))
+ 			var part: PackedStringArray = []
+ 			for s in range(1 if _alone else 2):
+ 				each.append(100.0 * float(T.by[s]))
+@@ -226,6 +256,10 @@ func _circles(seeds: Array, planets: Array, size: String, waves: int) -> int:
+ func _match(sd: int, ticks: int, T: Dictionary, extra: Dictionary = {}) -> void:
+ 	var S := SimCore.createSim()
+ 	SimCore.newMatch(S, sd, {"p1": false, "p2": _alone}, {"horde": true, "intro": false, "juggle": true, "power": true, "dash": true, "slip": true, "kick": true, "flatOut": 3500.0, "v2": [true, true]}.merged({"waves": _run, "aiLevel": "medium"} if _run > 0 else {}).merged(extra))
++	if _head != "":
++		print(_setup(S))
++		print(_head)
++		_head = ""
+ 	var houses: int = 0
+ 	for b in S.buildings:
+ 		houses += 1 if b.alive else 0
