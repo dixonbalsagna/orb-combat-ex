@@ -7,7 +7,7 @@ extends RefCounted
 const SETUPS: Dictionary = {   # rollback_check.gd's
 	"default": {},
 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
-	"planet": {"planet": 7, "touch": 3},
+	"planet": {"planet": 7, "touch": 3, "planetGen": 3},
 	"trial": NetTrial.SETUP,   # Orb's trial switches: the per-match ones here, the rest forced by NetTrial.apply in each process (enet_check, enet_peer)
 }
 

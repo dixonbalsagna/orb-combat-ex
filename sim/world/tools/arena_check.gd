@@ -49,7 +49,7 @@ func _init() -> void:
 	var T: Array = pr.T
 	var geom: bool = true
 	var tang: bool = true
-	for cols in [2400, 1600, 1200, 600]:
+	for cols in [2400, 1600, 1200, 600]:   # planet-gen: 600 stays on the old kind: a generation 3 ring that short has no building, and no player plays one
 		SimConst.setArena(cols)
 		var ring: Dictionary = WorldPlanet.ringThrough(circ, cols, 1)
 		var mid: int = WorldPlanet.touchCol()
@@ -92,7 +92,7 @@ func _init() -> void:
 	ok(s0 != null and "%08x" % WorldPlanet.sliceHash(s0) == "d0f86ade" and s0.heights.size() == 4800, "the Planet slice (planet 7, touch 3) is today's: hash d0f86ade, 4,800 columns")
 	# --- the slices of the rings
 	var hs: Dictionary = {}
-	for cols in [2400, 1600, 1200, 600]:
+	for cols in [2400, 1600, 1200, 600]:   # planet-gen: 600 stays on the old kind: a generation 3 ring that short has no building, and no player plays one
 		SimConst.setArena(cols)
 		var sl = WorldPlanet.sliceFor(7, 3)
 		var sl2 = WorldPlanet.sliceFor(7, 3)
@@ -124,8 +124,8 @@ func _init() -> void:
 	ok(latN >= 3 and latOk == latN, "a place's lateral offset from the ring is its distance to the ring (%d of %d places within 6,000 units)" % [latOk, latN])
 	SimConst.setArena(SimConst.PLANET_NC)
 	# --- a match on each size
-	var base: Dictionary = play({"planet": 7, "touch": 3, "horde": false}, 1, 600)   # planet-gen: the pinned generation 1: short rings and the hand-made arena; the game names a whole ring or none
-	var whole: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": 4800}, "horde": false}, 1, 600)   # planet-gen: the pinned generation 1: short rings and the hand-made arena; the game names a whole ring or none
+	var base: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3, "horde": false}, 1, 600)
+	var whole: Dictionary = play({"planet": 7, "touch": 3, "planetGen": 3, "arena": {"cols": 4800}, "horde": false}, 1, 600)
 	ok(base.hash == whole.hash and whole.cols == 4800, "an arena of 4,800 columns plays the same as none (hash %s)" % base.hash.substr(0, 8))
 	for cols in [2400, 1600, 1200, 600]:
 		var r1: Dictionary = play({"planet": 7, "touch": 3, "arena": {"cols": cols}, "horde": false}, 1, ticks)   # planet-gen: the pinned generation 1: short rings and the hand-made arena; the game names a whole ring or none
@@ -140,7 +140,7 @@ func _init() -> void:
 	var guard_ok: bool = true
 	for bad in [{"cols": 599}, {"cols": 4802}, {"cols": 1201}, {"cols": 1204}, {"cols": 2402}, {"cols": "2400"}, {"cols": 2400.5}, {}, 7]:
 		var Sg := SimCore.createSim()
-		SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "arena": bad, "horde": false})   # planet-gen: the pinned generation 1: short rings and the hand-made arena; the game names a whole ring or none
+		SimCore.newMatch(Sg, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "arena": bad, "horde": false})
 		if Sg.arenaCols != 4800 or SimConst.NC != 4800:
 			guard_ok = false
 	var Sn := SimCore.createSim()

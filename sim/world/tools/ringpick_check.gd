@@ -263,5 +263,16 @@ func _init() -> void:
 	for t in range(120):
 		SimCore.step(S3)
 	ok(S3.arenaCols == 1200 and S3.fighters.size() == 2, "the turned first ring plays: a match on its arena, 120 ticks")
+	# --- a pick on players' generation (3): picked from that planet, played twice on it. Last, so that no row above reads a generation 3 planet
+	WorldClimate.useGen(3)
+	var p3: Dictionary = WorldRingPick.pick(WorldPlanet.make(7), claims.RIVAL, "close", 5, {"home": -1})
+	var said: Array = []
+	for r in range(2):
+		var S := SimCore.createSim()
+		SimCore.newMatch(S, 1, {}, {"planet": 7, "touch": 3, "planetGen": 3, "arena": WorldRingPick.arenaOf(p3.spec), "intro": false, "horde": false})
+		for t in range(600):
+			SimCore.step(S)
+		said.append("%d/%d/%s" % [S.arenaCols, S.buildings.size(), str(SimHash.stateHash(S).gameplay)])
+	ok(int(p3.spec.cols) == 1200 and said[0] == said[1] and said[0].begins_with("1200/"), "a ring picked on a generation 3 planet (%d columns) builds a match and plays the same twice (%s)" % [int(p3.spec.cols), said[0]])
 	print("RINGPICK: %d check(s) failed" % fails)
 	end_check()

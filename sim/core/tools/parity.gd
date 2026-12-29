@@ -138,7 +138,7 @@ func _init() -> void:
 ## written before the change is refused as other data. The loaded data is changed and put back.
 func _replayCraters() -> String:
 	var d: Dictionary = WorldCraters.parsed()
-	var setups: Array = [["an arena match", {"world": "arena"}], ["a planet's match", {"planet": 7}]]
+	var setups: Array = [["an arena match", {"world": "arena"}], ["a planet's match", {"planet": 7}]]   # planet-gen: header and load rules; no ground is read
 	var changes: Array = [["globe", "settle", not bool(d.globe.settle)], ["globe", "floor", float(d.globe.floor) + 1.0],
 		["meteor", "rMax", float(d.meteor.rMax) + 1.0], ["tier", "on", not bool(d.tier.on)], ["struggleMeet", "enabled", not bool(d.struggleMeet.enabled)]]
 	for s in setups:
@@ -6479,7 +6479,7 @@ func _planetHeader() -> String:
 		if err == "" and (SimReplay.dataHash(g1) != h1 or SimReplay.dataHash(g2) != h2 or SimReplay.dataHash() != none):
 			err = "the header moves with the generation in force (%d)" % g
 	WorldClimate.curGen = cur
-	if err == "" and SimReplay.dataHash({"planet": 7, "touch": 3}) != (h2 if int(WorldClimate.data().gen) >= 2 else h1):
+	if err == "" and SimReplay.dataHash({"planet": 7, "touch": 3}) != (h2 if int(WorldClimate.data().gen) >= 2 else h1):   # planet-gen: header and load rules; no ground is read
 		err = "a setup with no planetGen is not at the data's generation"
 	var moved := func() -> Array:
 		return [SimReplay.dataHash() != none, SimReplay.dataHash(g1) != h1, SimReplay.dataHash(g2) != h2]
@@ -7165,10 +7165,10 @@ func _matchStart() -> String:
 	var quiet: bool = FighterData.quiet
 	FighterData.quiet = true
 	var other := SimCore.createSim()
-	SimCore.newMatch(other, 5, {}, {"planet": 13, "touch": 2, "arena": {"cols": 1200}, "intro": false})   # another arena's statics between the pieces
+	SimCore.newMatch(other, 5, {}, {"planet": 13, "touch": 2, "arena": {"cols": 1200}, "intro": false})   # another arena's statics between the pieces   # planet-gen: header and load rules; no ground is read
 	var lines: PackedStringArray = []
 	var bad: bool = false
-	for su in [{"intro": false}, {"intro": "skip"}, {"planet": 7, "touch": 3, "intro": false}]:
+	for su in [{"intro": false}, {"intro": "skip"}, {"planet": 7, "touch": 3, "intro": false}]:   # planet-gen: header and load rules; no ground is read
 		var A := SimCore.createSim()
 		SimCore.newMatch(A, 21, {}, su)
 		var B := SimCore.createSim()

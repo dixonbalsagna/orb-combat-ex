@@ -29,7 +29,7 @@ func _init() -> void:
 
 func _row(gap: float, power: bool, lvl: String, flat: float) -> void:
 	var S := SimCore.createSim()
-	var su: Dictionary = {"intro": false, "power": power, "travel": 1.5, "planet": 7}   # the page's setup, with flight's data default (Game Design, flight-3500.md)
+	var su: Dictionary = {"intro": false, "power": power, "travel": 1.5, "planet": 7, "touch": 3, "planetGen": 3}   # the page's setup, with flight's data default (Game Design, flight-3500.md)
 	if flat > 0.0:
 		su["flatOut"] = flat
 	SimCore.newMatch(S, 5, {"p1": false, "p2": false}, su)

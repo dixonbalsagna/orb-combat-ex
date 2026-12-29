@@ -36,7 +36,7 @@ extends SceneTree
 const SETUPS: Dictionary = {
 	"default": {},
 	"features": {"v2": [true, true], "forms": true, "brake": true, "flight": true, "hitstop": true, "ricochet": true},
-	"planet": {"planet": 7, "touch": 3},
+	"planet": {"planet": 7, "touch": 3, "planetGen": 3},
 	"field": {"planet": 7, "touch": 1, "planetGen": 3, "intro": false},
 	"kick": {"kick": true},
 	"lan": NetLan.SETUP,   # the LAN 1v1 exactly as the folder plays it (the energy model on, travel 1.5)
