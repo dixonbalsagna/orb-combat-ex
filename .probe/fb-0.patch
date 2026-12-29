@@ -1,0 +1,67 @@
+diff --git a/render/camera/tests/slide_hold_check.gd b/render/camera/tests/slide_hold_check.gd
+index a16723f..77bb41f 100644
+--- a/render/camera/tests/slide_hold_check.gd
++++ b/render/camera/tests/slide_hold_check.gd
+@@ -110,6 +110,9 @@ func _init() -> void:
+ 		if a.begins_with("--count="):
+ 			enough = maxi(int(a.substr(8)), ENDS)
+ 		no_low = no_low or a == "--no-low"
++		stand = stand or a == "--stand"
++		stand_2 = stand_2 or a == "--stand=second"
++		foe_only = foe_only or a == "--foe-only"
+ 		sag = sag or a == "--sag"
+ 		no_floor = no_floor or a == "--floor=off"
+ 		if a.begins_with("--open="):
+@@ -128,6 +131,11 @@ func _init() -> void:
+ 		DirFinish.cfg().line.slide.set = "near"
+ 		WorldTrench.setOn(true)
+ 		WorldTrench.setSized(true)
++	if foe_only:
++		print("ONLY THE STAGED ENEMIES, %s" % ("standing where they were put" if stand else "the second standing where it was put" if stand_2 else "carried along with the player"))
++		_foe(size)
++		quit(1 if failed > 0 else 0)
++		return
+ 	for p in planets:
+ 		for n in range(2):
+ 			_fight(int(p), size, n)
+@@ -799,6 +807,11 @@ static func _plain(S: SimState, rs: Array) -> bool:
+ 	return not S.fighters[0].out and rs.all(func(r): return r.sep <= 0.0 and r.solo_kind == "" and not r.intro_active and r._poc_ok)
+ 
+ 
++var stand := false      # --stand: a staged enemy stays where it was put (it says it stands still, and does); as it ships it is carried along with the player
++var stand_2 := false    # --stand=second: only the second one, so that the fight is the same one up to its first tick
++var foe_only := false   # --foe-only: the staged enemies alone
++
++
+ ## Encounter's find (28 December, slide-rule probe 13) staged: once the picture is over by 2 bh and more, a pack body stands on the player's other side, 3.2 or 7 bh off, free to
+ ## wind up the look-ahead's ticks later, then winding up for LONGS ticks (horde.json's own at both speeds). Whole in the picture on each of the last 24 ticks before the blow, or
+ ## of a shorter wind-up, wherever the picture without the move shows it. The letting go is off, so that nothing else brings the picture back.
+@@ -823,6 +836,7 @@ func _foe(size: String) -> void:
+ 		var soon: int = rs[0].sld_soon
+ 		var at := -1
+ 		var who := -1
++		var put := 0.0
+ 		var way := 1.0
+ 		var far := 0.0
+ 		var lost := 0
+@@ -850,7 +864,9 @@ func _foe(size: String) -> void:
+ 			var long_: int = LONGS[maxi(times - 1, 0)]
+ 			if at >= 0:
+ 				var g = S.fighters[who]
+-				g.x = SimWrap.wrap(P.x + way * far)
++				if t == at:
++					put = SimWrap.wrap(P.x + way * far)
++				g.x = put if stand or stand_2 and times == 2 else SimWrap.wrap(P.x + way * far)
+ 				g.y = P.y
+ 				g.z = P.z
+ 				g.vx = 0.0
+@@ -885,6 +901,9 @@ func _foe(size: String) -> void:
+ 			var whole_: float = absf(SimWrap.sdx(drawn0, rs[0].current().cam_x[0])) * zoom
+ 			if beyond > FAST or whole_ > JOLT:
+ 				print("  staged %d, %d ticks in: the move went %.4f of the width in a tick, %.4f of it beyond the player's own movement; the picture in all %.4f; %.1f to %.1f bh over" % [times, t - at, absf(move) * zoom, beyond, whole_, by.x / BH, rs[0]._sld_by.x / BH])
++			if times == 2:   # (the case Game Design lets off, tick by tick)
++				var fr1: SplitFrame = rs[1].current()
++				print("  second, %d ticks in: player %s, blow %d, ran %.2f bh (pace %.2f bh a tick); enemy %.1f bh from them; over by %.2f bh; from the middle of the picture, widths: player %.3f, enemy %.3f; without the move: %.3f, %.3f" % [t - at, P.state, P.hd.at, went_p, P.vx / 60.0 / BH, SimWrap.sdx(P.x, S.fighters[who].x) / BH, rs[0]._sld_by.x / BH, SimWrap.sdx(rs[0].current().cam_x[0], P.x) * zoom, SimWrap.sdx(rs[0].current().cam_x[0], S.fighters[who].x) * zoom, SimWrap.sdx(fr1.cam_x[0], P.x) * zoom, SimWrap.sdx(fr1.cam_x[0], S.fighters[who].x) * zoom])
+ 			most = maxf(most, beyond)
+ 			drawn_most = maxf(drawn_most, whole_)
+ 			old_most = maxf(old_most, absf(move) * zoom)
