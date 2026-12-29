@@ -2,6 +2,7 @@
   "_about": "Validator fixture, not game data: the shape docs/world/ground-contact.md describes, with the numbers of World's draft.",
   "schema": "biomes.contact/1",
   "enabled": false,
+  "houseFallNoCrater": false,
   "bands": {
     "nothingBelow": 350,
     "tumbleBelow": 900,

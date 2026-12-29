@@ -4,7 +4,7 @@
   "title": "biomes.contact/1",
   "description": "data/biomes/contact.json: how a launched body meets and leaves the ground (docs/world/ground-contact.md; balance-targets.md section 20), read by sim/world/contact.gd. Speeds are the sim's normalised units. enabled false keeps the old slide model bit for bit. Version field: schema. Policy: every key required, objects closed except keys starting with an underscore. Orders and references (nothingBelow below tumbleBelow; skidSin2 below slamSin2; each bounce keeps less than the one before; per-tier arrays do not fall; every biomeSurface value is one of the surfaces; every paving biome has a biomeSurface) are checked by tools/lib/xref-fight.js (contact-order, contact-surface).",
   "type": "object",
-  "required": [
+  "required": ["houseFallNoCrater",
     "schema",
     "enabled",
     "bands",
@@ -28,6 +28,7 @@
     "schema": {
       "const": "biomes.contact/1"
     },
+    "houseFallNoCrater": {"type": "boolean"},
     "enabled": {
       "type": "boolean",
       "description": "false keeps the old slide model."

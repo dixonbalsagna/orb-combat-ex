@@ -10672,6 +10672,7 @@ func _full_sign_rules() -> void:
 	m.ai = true
 	var cpu: bool = UiFormPrompt.full_wanted(m)
 	m.ai = false
+	_ok(UiFormPrompt.full_spent(false, true, true) and UiFormPrompt.full_spent(true, false, true) and not UiFormPrompt.full_spent(true, false, false) and not UiFormPrompt.full_spent(false, false, true), "full sign: a struggle spends the hold, until the stick is let go")
 	_ok(on and not off and not early and not gone and not cpu, "full sign: only with its row on, at the top stage, while a person holds the stick")
 	var lay := UiLayout.new()
 	lay.compute(Vector2(1280, 720), false)
@@ -10713,6 +10714,35 @@ func _full_sign_rules() -> void:
 		say.call(how[0], how[1])
 		await _frames(hud, 3)
 		ends.append(was and not full_up.call() and fm.cstage == 0)
+	var seen: Array = []; var stage := ""; var was: Dictionary = UiData._feature_override.duplicate()
+	for mended in [true, false]:
+		UiFormPrompt.spend_on = mended
+		for cause in ["struggle", "beam"]:
+			hud.hub.patch(0, {"rs_held": false})
+			await _frames(hud, 3)
+			UiData.set_feature("full_sign", true); charge.call()   # as the rows above do: form_free off and the stick_stage cue
+			await _frames(hud, 3)
+			var before: bool = full_up.call(); stage = "wanted=%s row=%s held=%s stage=%s/%s ai=%s ko=%s cine='%s' form_free=%s paused=%s lb=%s plan=%s" % [UiFormPrompt.full_wanted(fm), UiData.feature("full_sign"), fm.rs_held, fm.cstage, fm.cstage_of, fm.ai, fm.ko, fm.cinematic, fm.form_free, hud.hub.sim_paused, hud._lb, hud._form_plan[0]] if stage == "" else stage
+			if cause == "struggle":
+				hud.hub.tug = {"a": 0, "d": 1, "end_n": 0, "k": 0, "pulse_t": 99.0, "age": 0.0, "mid": 0.5, "marks": [], "end_t": 0.0, "end": ""}
+			else:
+				fm.rs_spent = true
+			await _frames(hud, 3)
+			var during: bool = full_up.call()
+			hud.hub.tug = {}
+			await _frames(hud, 3)
+			seen.append([before, during, full_up.call()])
+		fm.teach = "x"
+		fm.teach_left = 5.0
+		hud.hub.tug = {"a": 0, "d": 1, "end_n": 0, "k": 0, "pulse_t": 99.0, "age": 0.0, "mid": 0.5, "marks": [], "end_t": 0.0, "end": "won"}
+		await _frames(hud, 3)
+		UiData.set_feature("legend_quiet", true); fm.skid = ""; fm.practice = false; hud._quiet_step(fm); seen.append(hud._quiet_on[0])
+		hud.hub.tug = {}
+		fm.teach = ""
+	UiFormPrompt.spend_on = true; print("full sign stage left: overrides before ", was, " after ", UiData._feature_override); UiData._feature_override = was.duplicate(); hud.hub.tug = {}; fm.teach = ""; fm.teach_left = 0.0; fm.rs_spent = false; hud.hub.patch(0, {"rs_held": false, "cstage": 0, "form_free": true}); hud._quiet_on = [false, false]; hud._quiet_t = [0.0, 0.0]
+	_ok(seen[0][0], "the stage: the sign is up before the struggle (%s)" % stage)
+	_ok(seen.slice(0, 3) == [[true, false, false], [true, false, false], true], "full sign: through the HUD, none in a struggle or after a beam leaves until the stick is let go, and the hint list goes once decided (struggle before/during/after %s; beam left before/during/after %s; list gone once decided %s)" % [seen[0], seen[1], seen[2]])
+	_ok(seen.slice(3, 6) == [[true, true, true], [true, true, true], false], "full sign, control: with the mend off the sign stays and so does the list (struggle before/during/after %s; beam left before/during/after %s; list gone once decided %s)" % [seen[3], seen[4], seen[5]])
 	_ok(up and not ends.has(false), "full sign: up inside an exchange, and gone when the stick is let go or the charge is lost, spoiled or thrown (%s)" % str(ends))
 	hud.hub.patch(0, {"avail_transform": true, "form_free": true, "rs_held": false})
 	await _frames(hud, 3)

@@ -10,10 +10,13 @@ import { acquire, release, takesTurn, plan, movieProblem, idleDecision, judge, k
 
 const here = import.meta.dirname, repo = resolve(here, '..', '..');
 let ran = 0, failed = 0;
-const check = (name, ok, extra) => { ran++; if (!ok) { failed++; console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
+const failedNames = [];
+const check = (name, ok, extra) => { ran++; if (!ok) { failed++; failedNames.push(name); console.log(`  FAIL ${name}${extra ? ': ' + extra : ''}`); } };
 
 export async function run() {
   const tmp = mkdtempSync(join(tmpdir(), 'orb-window-selftest-'));
+  // Every case uses a queue of its own: the PC's real queue (other sessions' engines, reservations, the memory floor) may not change an answer.
+  process.env.ORB_TURNSTILE_DIR = join(tmp, 'queue'); process.env.ORB_TURNSTILE_MIN_FREE_GB = '0'; process.env.ORB_TURNSTILE_LIMIT = '1';
   const allow = JSON.parse(readFileSync(join(here, 'window-allow.json'), 'utf8'));
   try {
     // the lock
@@ -168,7 +171,9 @@ export async function run() {
       // a reservation: another session's window job waits for its turn WITHOUT the one-window lock, so the named session's still gets in
       const q = join(tmp, 'q'), lk = join(tmp, 'lock3'), naming = join(q, 'first.json'); mkdirSync(q);
       writeFileSync(naming, JSON.stringify({ session: 's-named', only: true, until: Date.now() + 300000 }));
-      const envOf = (s) => ({ ...process.env, CI: '', GITHUB_ACTIONS: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE_DIR: q, ORB_GODOT_EXE: fake, ORB_WINDOW_LOCK_DIR: lk, ORB_SESSION: s, ORB_RUN_DATA: join(tmp, s) });
+      // two places: a third session's job (this process stands for it) holds one, the reservation keeps the other
+      writeFileSync(join(q, `${process.pid}.json`), JSON.stringify({ pid: process.pid, session: 's-filler', class: 'normal', arrived: 0, state: 'running', label: 'filler', started: Date.now() }));
+      const envOf = (s) => ({ ...process.env, CI: '', GITHUB_ACTIONS: '', ORB_TURNSTILE: '1', ORB_TURNSTILE_HELD: '', ORB_TURNSTILE_DIR: q, ORB_TURNSTILE_LIMIT: '2', ORB_GODOT_EXE: fake, ORB_WINDOW_LOCK_DIR: lk, ORB_SESSION: s, ORB_RUN_DATA: join(tmp, s) });
       const args = (s) => [join(here, 'window-guard.mjs'), '--limit', '40', '--proof', join(tmp, `${s}.json`), '--no-window-expected', '--tier', 'low', '--', '--path', '.', '--script', 'res://tools/flash/flash_worst.gd', '--', '--capture=x'];
       const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
       const other = spawn(process.execPath, args('s-other'), { cwd: repo, env: envOf('s-other'), stdio: 'ignore' });
@@ -188,5 +193,6 @@ export async function run() {
     }
   } finally { rmSync(tmp, { recursive: true, force: true }); }
   console.log(failed ? `window guard self-test FAILED: ${failed} of ${ran}` : `window guard self-test ok: ${ran} checks`);
+for (const n of failedNames) console.log(`  failed: ${n}`);
   return failed ? 1 : 0;
 }

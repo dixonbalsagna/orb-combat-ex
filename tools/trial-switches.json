@@ -412,6 +412,16 @@
       "to": true
     },
     {
+      "id": "slide_house",
+      "what": "When the picture goes over to an enemy you've finished and a house hides them, the house turns see-through until the picture is back with you.",
+      "owner": "Rendering (docs/rendering/pending/slide-house)",
+      "needs": ["own_opening"],
+      "file": "data/render/see-through.json",
+      "path": ["slideBody"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "trees_whole",
       "what": "When a hard throw turns the planet, a tall tree that comes round beside you stays a whole tree until it has gone by. Until now half of it went first and the rest was stretched into a dark green slab as tall as the screen.",
       "owner": "Rendering (docs/rendering/pending/trees-whole)",
@@ -1248,6 +1258,16 @@
       "to": true
     },
     {
+      "id": "beam_runs_out",
+      "what": "When you push a beam struggle all the way, your beam stays bright until it has left your hand. Before, it faded while you were still holding it.",
+      "owner": "Rendering (docs/rendering/pending/beam-runs-out)",
+      "file": "data/render/beam-end.json",
+      "path": ["throughRunsOut"],
+      "from": false,
+      "to": true,
+      "needs": ["struggle_burst"]
+    },
+    {
       "id": "struggle_crater",
       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
       "owner": "World (docs/world/struggle-meet.md); Encounter's call in sim/director/beam.gd; Combat (docs/combat/pending/struggle-crater-row)",
@@ -1287,6 +1307,16 @@
       "from": false,
       "to": true,
       "needs": ["walls"]
+    },
+    {
+      "id": "bed_slide",
+      "what": "A body sliding along the bed of the sea is slowed by the water, so it stops sooner.",
+      "owner": "Simulation (commit 4612f6514; sim/world/contact.gd, data/biomes/contact.json water.bed). The new planets' group: it comes on with planet_change",
+      "file": "data/biomes/contact.json",
+      "path": ["water", "bed", "enabled"],
+      "from": false,
+      "to": true,
+      "needs": ["planet_change"]
     }
   ]
 }

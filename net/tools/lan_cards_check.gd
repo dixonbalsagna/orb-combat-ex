@@ -60,7 +60,7 @@ extends SceneTree
 ## joiner's wait as it was (NetLan.onlineWaitOld) the slow host's row must.
 ## It passes only if each does.
 
-const ARENA: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "world": "arena"}   # quick to build; the menu's planet is the game's business
+const ARENA: Dictionary = {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "world": "arena"}   # quick to build; the menu's planet is the game's business
 const HOST_AT: String = "192.168.1.20"
 const JOIN_AT: String = "192.168.1.7"
 const NOBODY_AT: String = "192.168.1.99"
@@ -1161,7 +1161,7 @@ func _auraRow() -> void:
 ## The host's wave count (rulings-2026-12-20 section 4, the setup's "waves"): the joiner builds the host's count, its warning card says it,
 ## and the two match keys hold it; an offer whose count is past the most a host can set (99) is refused ("files", "the waves").
 func _wavesRow() -> void:
-	var p: Array = await _join({"mode": {"waves": 3}})
+	var p: Array = await _join({"mode": {"waves": 3, "horde": true}})
 	var h: PC = p[0]
 	var j: PC = p[1]
 	_row(j.hud, "game:" + String(p[2]))
@@ -1262,7 +1262,7 @@ func _groundRow() -> void:
 ## The host's attack speed (docs/combat/game-speed.md, the setup's "pace"): the joiner builds the host's, its warning card says it and the two
 ## match keys hold it; an offer that names a speed this game has no set for is refused ("files", "the attack speed").
 func _paceRow() -> void:
-	var p: Array = await _join({"mode": {"pace": "slower"}})
+	var p: Array = await _join({"mode": {"pace": "slower", "horde": true}})
 	var h: PC = p[0]
 	var j: PC = p[1]
 	_row(j.hud, "game:" + String(p[2]))

@@ -102,6 +102,7 @@ var cstage_capped: bool = false         # it stopped rising at what the energy p
 var cstage_t: float = 0.0
 var cstage_beam: bool = false          # the charge began with Energy held: a beam, not a blow (full_sign's words)
 var rs_held: bool = false              # the right stick is held, as the sim reads it this tick (full_sign: no chip once it is let go)
+var rs_spent := false   # a beam left on this hold of the stick
 var charge_on: bool = false
 var launcher_known: bool = false       # the director says whether this fighter's launcher is ready or resting (patch keys launcher_ready and launcher_rest_left): the plate's LAUNCH or RESTING mark
 var launcher_ready: bool = false

@@ -13,6 +13,7 @@ static var run: bool = false   # the data's runCalm, which needs calmTown: with 
 static var on: bool = false   # the data's enabled; --seethrough, ?seethrough=1 on a local page; --noseethrough
 static var own: bool = false   # the data's ownOpening: each player's hole opens only a building in front of them (RenderLook.OWN_NEAR)
 static var trees: bool = false   # the data's treesWhole, whether see-through acts or not: a tree or a small plant the planet's turn brings to the near line goes whole, by its foot
+static var slide: bool = false   # the data's slideBody, which needs ownOpening: a house opens for the finished enemy Camera's picture has gone over to as well (followed)
 static var _data: Dictionary = {}
 
 
@@ -28,6 +29,20 @@ static func data() -> Dictionary:
 ## Whether it acts in this match: the switch, or the walls (a wall a fighter touches must stand).
 static func acts(S: SimState) -> bool:
 	return on or ("wallsOn" in S and bool(S.get("wallsOn")))
+
+
+## The slot of the finished enemy the slide camera's picture is over for (Camera's SplitRig._sld: from the tick it sets off until it's back), the last of them if there are two; -1 for nobody.
+## One whose slot has been given to a new enemy meanwhile doesn't count (the match takes its mark F_AT back on the tick the body is down, so from the stop on it's asked whether the slot's body still lies there). Read only.
+static func followed(rig, S: SimState) -> int:
+	var k: int = -1
+	for e in rig._sld:
+		if float(e.go) <= 0.0 or float(e.back) >= 1.0 or e.no:
+			continue
+		var f = S.fighters[int(e.k)]
+		var at: int = DirHorde._tg(f, DirFinish.F_AT)
+		if at == int(e.at) or (at == 0 and int(e.end) >= 0 and DirHorde._gone(f)):
+			k = int(e.k)
+	return k
 
 
 ## Units: nearer the lens than this a building isn't drawn.

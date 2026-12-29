@@ -3,6 +3,7 @@
   "jobs": {
     "qa": { "limitMin": 15, "budgetMin": 10, "measuredMin": "1.1", "runs": "45069273235" },
     "sim": { "limitMin": 20, "budgetMin": 13, "measuredMin": "1 to 3", "runs": "43553420852, 43554356718, 43569719695" },
+    "new-planets": { "limitMin": 18, "budgetMin": 12, "measuredMin": "9.9", "runs": "52554407037" },
     "data": { "limitMin": 15, "budgetMin": 10, "measuredMin": "1", "runs": "43553420852, 43554356718, 43569719695" },
     "flash-selftests": { "limitMin": 30, "budgetMin": 20, "measuredMin": "7.8", "runs": "45069273235" },
     "flash-cases": { "limitMin": 30, "budgetMin": 20, "measuredMin": "9.7 to 13.6 a set (ai-1 13.6, ai-2 11.1, ai-3 9.7, scenes-1 10.3, scenes-2 10.6)", "runs": "45069273235" },

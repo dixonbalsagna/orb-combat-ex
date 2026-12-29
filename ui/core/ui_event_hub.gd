@@ -896,6 +896,7 @@ func _on_press_ack(m: UiFighterModel, d: Dictionary) -> void:
 			_sig_state(m, "expired")
 		"sig_fired":
 			_sig_state(m, "fired")
+			m.rs_spent = true   # the beam left, struggle or not
 		"chase_no_ki", "chase_late":
 			_refusal(m, str(d.get("kind", "")))   # Encounter's press-wait: a chase press with no energy, or one that ran out
 		"refused", "energy", "held", "lapsed", "empty", "stunned":   # stunned: a press made in a stun, cleared by Encounter's press-wait; it shows as a refused press does

@@ -27,7 +27,7 @@ func place(n: int, S: SimState, l, cam_x: float, zoom: float, calm: bool) -> int
 		return n
 	_grow(n)
 	var b = l.b
-	var k: float = BeamView.strength(b.t, b.life, VfxBeamLook.calm_rise() if calm else 0.0)
+	var k: float = BeamView.strength(b.t, b.life, VfxBeamLook.calm_rise() if calm else 0.0, BeamView.whole_s(b))
 	var u := Vector2(l.ux, l.uy)
 	var over: float = VfxBeamLook.edge("overhang")
 	# While it is joined, the prism begins where the beam's own prism ends (each reaches half the overhang past its ends).

@@ -4837,7 +4837,50 @@ func _hand_probe(who: String, off: bool, live: int, does: String, aim: float = 0
 	return res
 
 
+func _test_won_hand() -> void:
+	var follow_was: bool = RenderAnim.won_follow
+	var hand_was: bool = RenderAnim.beam_hand
+	RenderAnim.beam_hand = true
+	for follow in [true, false]:
+		for runs in [0, 30]:   # the blast (the beam ends there), and through (it runs on)
+			RenderAnim.won_follow = follow
+			_sm(7, {"p1": false, "p2": false})
+			var S: SimState = main.host.S
+			var f = S.fighters[0]
+			var af: AnimFighter = RenderAnim.fighter(S, f)
+			af._fired = {"pose": af._cast_id("fire"), "alpha": 0.0, "mixed": []}
+			af.on_beam_won(S)
+			f.state = "free"
+			f.rush = null
+			S.dirS.ex = null
+			f.input = null
+			var t0: float = S.T
+			var down: int = -1
+			var gone: int = -1
+			for n in range(80):
+				S.T = t0 + n * SimConst.DT
+				if n < runs:
+					af._won_beam(S)
+				af._won_layer(S, f)
+				if down < 0 and (af._won.is_empty() or float(af.debug.get("won_w", 1.0)) < 0.999):
+					down = n
+				if gone < 0 and (af._won.is_empty() or float(af.debug.get("won_w", 1.0)) < 0.01):
+					gone = n
+			var good: bool = down >= runs and down <= runs + 4 and gone >= 0 and gone <= runs + 8
+			if follow:
+				_expect(good, "a won struggle, beam running %d ticks on: the hand starts down at tick %d (within 4 of its end)" % [runs, down])
+			else:
+				_expect(not good, "control, the fixed count: beam running %d ticks on, the hand starts down at tick %d (outside)" % [runs, down])
+	var idle: AnimFighter = RenderAnim.fighter(main.host.S, main.host.S.fighters[0])
+	idle._won = {}
+	idle._won_beam(main.host.S)
+	_expect(idle._won.is_empty(), "a beam still running after the hand is down is let be")
+	RenderAnim.won_follow = follow_was
+	RenderAnim.beam_hand = hand_was
+
+
 func _test_beam_hand() -> void:
+	_test_won_hand()
 	AnimData.load_every_wave()
 	_sm(4, {"p1": false, "p2": false})
 	for i in range(10):
@@ -4846,6 +4889,10 @@ func _test_beam_hand() -> void:
 	var seen: Array = []
 	for who in ["PROTAGONIST", "RIVAL"]:
 		var held: Dictionary = _hand_probe(who, false, 26, "held")
+		var fw: bool = RenderAnim.won_follow
+		RenderAnim.won_follow = false
+		var old: Dictionary = _hand_probe(who, false, 26, "held")
+		RenderAnim.won_follow = fw
 		var off: Dictionary = _hand_probe(who, true, 26, "held")
 		var press: Dictionary = _hand_probe(who, false, 26, "press")
 		var again: Dictionary = _hand_probe(who, false, 26, "again")
@@ -4861,9 +4908,9 @@ func _test_beam_hand() -> void:
 		seen.append("%s: the hand %.1f units from where it fired at 3 s (without: %.1f), %.1f in the freeze (%.1f); up %d ticks held, %d pressed, %d let go and moved, %d without" % [who, held.fired, off.fired, held.freeze, off.freeze, up.call(held), up.call(press), up.call(again), up.call(off)])
 		if float(held.fired) > 6.0 or float(off.fired) < 12.0 or float(held.freeze) > 8.0 or float(off.freeze) < 12.0:
 			bad.append("%s: the hand isn't held out" % who)
-		if absi(int(up.call(held)) - 24) > 1 or int(up.call(press)) != 7 or int(up.call(blast)) != int(up.call(held)) or int(up.call(again)) != 10 or int(up.call(off)) != 0 or int(held.nan) + int(press.nan) + int(again.nan) > 0:
+		if absi(int(up.call(held)) - 12) > 1 or absi(int(up.call(old)) - 24) > 1 or int(up.call(press)) != 7 or int(up.call(blast)) != int(up.call(held)) or int(up.call(again)) != 10 or int(up.call(off)) != 0 or int(held.nan) + int(press.nan) + int(again.nan) > 0:
 			bad.append("%s: up for %d held, %d pressed, %d moved again, %d pressed on the blast's tick and %d with it off" % [who, up.call(held), up.call(press), up.call(again), up.call(blast), up.call(off)])
-	_expect(bad.is_empty(), "beam hand: out while the beam pours, the winner's through the freeze and 12 ticks after; a new press or a stick moved again ends it, a stick still held doesn't: %s (%s)" % [str(bad), " | ".join(seen)])
+	_expect(bad.is_empty(), "beam hand: out while the beam pours, the winner's through the freeze and 8 ticks after (control, the fixed count: 12 after); a new press or a stick moved again ends it, a stick still held doesn't: %s (%s)" % [str(bad), " | ".join(seen)])
 	print("beam hand: %s" % " | ".join(seen))
 
 

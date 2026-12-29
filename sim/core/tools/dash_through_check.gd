@@ -17,6 +17,7 @@ func _new(on) -> SimState:
 	var setup: Dictionary = {"world": "arena", "walls": true}
 	if on != null:
 		setup["dashThrough"] = on
+	# horde-default: the bodies are placed by the check, so it runs in the data's own mode
 	SimCore.newMatch(S, 4, {"p1": false, "p2": false}, setup)
 	return S
 

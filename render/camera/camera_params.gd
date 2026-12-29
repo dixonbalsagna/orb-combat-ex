@@ -670,6 +670,11 @@ const LR_SMALLEST: float = 0.0667     # ... but a standing body is never drawn s
 const LR_LOWER: float = 0.1           # ... he is let down to FR_Y, and no lower, by the time the picture is this much wider (log)
 const LR_IN: float = 7.0              # ... opening and shutting as a spring that never swings past, 1 / s
 const LR_BACK: float = 2.5
+const LRT_PAST: int = 10              # launch-room-top: ... with it the picture stays out for a body until this many ticks past the top of its flight, and after launch-room's first ticks ...
+const LRT_FLOOR: float = 0.0615       # ... pile-wider's size floor for one player then, instead of READ_FAST (44.3 px at 720p against 43.2): it stays out longer, so it may not go quite as far
+const LRT_JUMP: float = 0.03         # ... a tick that would change the picture's pace up or down by more than this share of the width is a jump: it is taken out of the picture ...
+const LRT_CALM: float = 6.0          # ... and given back as a spring that never swings past, 1 / s (nine tenths of it in two thirds of a second)
+const LRT_LEAD: int = 24              # ... it goes on opening for where the body will be this many ticks on, so it opens no faster than launch-room does (the spring is about 17 behind)
 const SLD_STEPS: int = 24              # slide-hold: a finished body's way is walked ahead by the game's own step, this many of its ticks in each of ours ...
 const SLD_FAR: int = 300               # ... and no more than this in all
 const SLD_AGAIN: int = 12              # ... again this many ticks after the last answer, for a house, a body or a hole that changed it
@@ -691,6 +696,9 @@ const SLD_GROWS: float = 1.2            # ... the picture may be this much wider
 const SLD_OPEN: float = 0.08            # ... for a stop it can't hold, and can with this much more of the width, the picture eases out that far as it goes over, and back with it (Game Design, section 16: never more) ...
 const SLD_TALL: float = 0.08            # ... but never so far that a player is drawn under this share of the height
 const SLD_SPARE: float = 0.25           # ... a stop counts as held with this many body heights to spare
+const SLD_ASIDE: float = 17.0          # ... a stop further than this many body heights to the side of a player, or SLD_DEEP under one, is left alone from the start: the picture stays with the players (the EP, 29 December)
+const SLD_DEEP: float = 7.0
+const SLD_CLOSE: float = 2.0           # ... an enemy this near a player keeps their room up and down before they wind up too: the shortest wind-up is 12 ticks, and the room comes slower than that
 const SLD_OVER: float = 1.0            # ... a stop this many body heights further than the picture can hold is still gone for; past that the picture stays as it is
 const CB_X0: float = 0.28             # calm-brawl: under Reduce flashing his still box across, this far from either side ...
 const CB_Y0: float = 0.28             # ... and up to here ...
@@ -810,6 +818,21 @@ const POC_SWEEP_OUT: float = 1.5      # ... it eases out at most this fast, e-fo
 # pieces.heightTilt (off on main); the horizon and the cap are Orb's dev-key dials (SplitRig.ht_horizon, ht_cap; 0 turns it off).
 const HT_HORIZON: float = 0.80        # where the horizon is held, of the height from the top (Orb's pick, playtest of 2026-12-19: the ground dial's step 1; 0.85 until then)
 const HT_CAP: float = 22.5            # the most it tips, degrees (Orb's pick, playtest of 2026-12-19: "the magic number"; 15 until then; the dial's steps 22.5, 30, 15)
+# more-horizon (docs/camera/pending/more-horizon; Orb, 27 December: more of the horizon when flying higher): the higher the picture stands, the more planet the tilt keeps in it.
+const MH_FROM: float = 15.0           # from this many body heights over the ground the horizon's line rises, eased ...
+const MH_TO: float = 60.0             # ... until here ...
+const MH_RISE: float = 0.08           # ... by this share of the height (0.80 to 0.72) ...
+const MH_TOP: float = 0.04            # ... and by this much more from there to the ceiling (0.68)
+const MH_CAP_FROM: float = 0.13       # the tilt may pass its cap from this height on, of the planet's radius (big planet: 85 body heights; at 115 the cap is used up, by 175 the horizon would be gone) ...
+const MH_CAP_TO: float = 0.49         # ... by all of MH_CAP_MORE here (big planet: the ceiling), bending over like a quarter sine
+const MH_CAP_MORE: float = 20.0       # degrees
+const MH_NEAR: float = 0.3333         # past the old cap the picture goes in for the tilt by this share (as a power) of what it would take to draw them as tall as level: 1 took two fighters
+#   at 300 body heights from 13.7 to 11.1 body heights wide, against what flying up is for; with a third it is about 12.8, and they are about 84 in 100 as tall as today
+const MH_OWN_FROM: float = 10.0       # one player who flies up by their own hand (SplitRig._mh_flies) climbs 40 body heights a second and outran the tilt's 4 degrees: from this many body heights up ...
+const MH_OWN_KEEP: float = 0.14       # ... the tilt keeps this share of the height under the horizon where the climb will be ...
+const MH_OWN_LEAD: float = 0.3        # ... this far ahead, s, ...
+const MH_OWN_RATE: float = 10.0       # ... at most this fast, degrees a second (the EP, 29 December), ...
+const MH_OWN_ACC: float = 48.0        # ... gathering speed at most this, degrees a second squared. Jumps, blows, throws, exchanges and chases: the 4 degrees, as before
 const HT_TAU: float = 0.8             # the tilt it aims at is smoothed over this as it grows, s (bobbing up and down does not nod the picture) ...
 const HT_TAU_BACK: float = 0.25       # ... and over this as it falls
 const HT_LEAD: float = 0.5            # going down, it reads the height this far ahead, s (a dive lands sooner than a climb tops out)
@@ -921,6 +944,10 @@ const SIG_WINDOW: float = 4.0           # a signature asked for makes its panel 
 const PANEL_EARNED_GAP: float = 12.0   # earned hits share one panel in this many seconds; the peaks always play
 const PANEL_RIPOSTE_WINDOW: float = 2.0  # a launch this soon after the launcher's parry is a riposte
 # kind: {prio (a higher one replaces a lower one), dur (seconds), earned (shares the 12 s ration)}
+# strip-waits (docs/camera/pending/strip-waits): after a beam struggle the strip waits for the loser's flight to be over.
+const STW_MOST: int = 90        # ticks after the struggle's end: if it isn't over by then the strip doesn't come at all
+const STW_KO: int = 180         # ... but a knockout's is never lost: it comes by this many at the latest
+const STW_START: int = 30       # ... and if nobody has been thrown by this many, there is no flight to wait for
 const PANEL_KINDS: Dictionary = {
 	"ko": {"prio": 5, "dur": 1.4, "earned": false},
 	"finisher": {"prio": 4, "dur": 1.1, "earned": false},

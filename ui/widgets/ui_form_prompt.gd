@@ -27,6 +27,14 @@ static func wanted(m: UiFighterModel) -> bool:
 
 
 ## full_sign: whether a held right stick at its top stage is to be told (the HUD adds the pause).
+## A struggle spends this hold of the stick: the sign stays away, in it and after, until the stick is let go.
+static var spend_on := true   # hud_check turns the mend off, to see its rows fail without it
+
+
+static func full_spent(spent: bool, struggle: bool, held: bool) -> bool:
+	return spend_on and (struggle or (spent and held))
+
+
 static func full_wanted(m: UiFighterModel) -> bool:
 	return UiData.feature("full_sign") and not m.ai and m.rs_held and m.cstage_of > 0 and m.cstage >= m.cstage_of and not m.ko and m.cinematic == ""
 

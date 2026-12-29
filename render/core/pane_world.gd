@@ -51,6 +51,13 @@ var occlusion: int = OCCL_HOLE     # main sets it (a debug toggle)
 ## request (false: no cut-away, for a shot that wants the wall whole), radius_px (the hole's radius; 0 or absent:
 ## RenderLook's rule), only (a fighter slot: only his; absent or -1: both fighters').
 var cutaway: Dictionary = {}
+var follows: int = -1   # the slot of one body more that no house may hide: the finished enemy the picture has gone over to (RenderSeeThrough.slide, followed); -1: nobody
+var _also: Dictionary = {}     # ... the houses that hide it (_look_also),
+var _also_near: Array = []     # ... those that can,
+var _also_of: int = -1         # ... whose they are,
+var _also_at: int = -1         # ... the tick of the last look, and how many there were
+var _also_turn: int = 0
+var also_us: int = 0           # ... and what the last one cost, us (for a check to read)
 var focus_z: float = 0.0            # the depth of this pane's focus plane this frame (Camera's dolly: SplitFrame.focus_z, which main hands over when the frame carries it). 0: the fighter plane, as ever
 var near_lobbies: bool = false       # Camera's depth follow is on (main sets it each frame): a tower near the lens in the middle of the view opens its lobby whether or not the fight is behind it (_open_floors)
 var occluded: Array = []           # per fighter: a building stands between this pane's camera and him (for Camera)
@@ -370,6 +377,9 @@ func render(host: SimHost, a: float, cam_x: float, cam: Vector3, jitter: Vector2
 	if _tiles != null and _tiles.field != planet.tile_field:
 		_tiles.drop()
 		_tiles = null
+		_sky_mat.set_shader_parameter("sky_lean", Vector2(0.0, 1.0))   # (air_above is the globe's: RenderTileGround.air_edge)
+		mats.set_sky("sky_lean", Vector2(0.0, 1.0))
+		mats.set_sky("air_thin", 0.0)
 	if RenderTileGround.on and planet.tile_field != null:
 		if _tiles == null:
 			_tiles = RenderTileGround.new(self, planet.tile_field)
@@ -776,6 +786,38 @@ static func _watched(S: SimState, n: int) -> Array:
 	return out
 
 
+## see-through: the houses that hide the body the picture has gone over to (follows). Looked at by itself, so the players' own houses are asked for and opened as they'd be without it, and in four turns, one a tick: first which
+## houses can be in the way, then a third of those each. So a house opens up to four ticks later than for a player, and one that no longer hides the body is let go of as late.
+func _look_also(S: SimState, c: Vector3, eye: Vector3, cam_x: float, aim: int) -> Dictionary:
+	if follows != _also_of:
+		_also = {}
+		_also_near = []
+		_also_turn = 0
+		_also_at = -1
+		_also_of = follows
+	if follows < 0 or S.tick == _also_at:
+		return _also
+	var us: int = Time.get_ticks_usec()
+	_also_at = S.tick
+	var turn: int = _also_turn % 4
+	_also_turn += 1
+	var pts: Array = _body_points(S, follows, c)
+	if turn == 0:
+		_also_near = planet.in_way(S, _tiles, eye, cam_x, pts)
+		for bi in _also.keys():
+			if not _also_near.has(bi):
+				_also.erase(bi)
+	else:
+		for q in range(turn - 1, _also_near.size(), 3):
+			var bi: int = _also_near[q]
+			if bi != aim and planet.covers(S, _tiles, eye, cam_x, bi, pts, RenderLook.OWN_NEAR):   # (the house it's thrown at stays whole)
+				_also[bi] = true
+			else:
+				_also.erase(bi)
+	also_us = Time.get_ticks_usec() - us
+	return _also
+
+
 ## Keep the fighters in view behind buildings, by this pane's method. Either way a building counts as in front of a
 ## fighter when it stands between this pane's camera and his chest, and the building a launched fighter is aimed at
 ## stays whole (its cut floors show him inside).
@@ -919,6 +961,10 @@ func _occlusion(S: SimState, cam_x: float, vp: Vector2) -> void:
 						los_b[bi] = true
 						break
 		planet.occluders_bent(S, _tiles, eye, cam_x, push, RenderLook.STUB_MARGIN, Array(aim), los_b, false, near_b)
+		if (follows >= 0 or _also_of >= 0) and not them.has(follows):
+			var hides: Dictionary = _look_also(S, chest[follows] if follows >= 0 else Vector3.ZERO, eye, cam_x, aim[follows] if follows >= 0 else -1)
+			for bi in (hides if follows >= 0 and seen[follows] else {}):
+				los_b[bi] = true
 		for bi in los_b:
 			soft[bi] = 1.0
 	elif on and not deep and _tiles != null and RenderSeeThrough.acts(S):
@@ -1767,7 +1813,16 @@ func _roof_lift(S: SimState, i: int, y: float) -> float:
 	if at.is_empty() or float(at[1]) != float(f.launchN):
 		return 1.0
 	var g: float = WorldTerrain.groundY(S, float(f.x))
+	if RenderTileGround.stands:
+		return roof_share(float(at[0]) - g, y - g)
 	return clampf((float(at[0]) - y) / maxf(float(at[0]) - g, 1.0), 0.0, 1.0)
+
+
+## ... `over` units over the match's ground, of one who went into a roof `roof` units over it. With RenderTileGround.stands it's whole a while before the ground, as every body's lift is (TILE_LIFT_FROM): the match takes
+## some bodies away in the tick they hit, and the last pictures of them were up to 5.9 units short of it (29 December, two falls on planet 4). As before: whole at the ground itself.
+static func roof_share(roof: float, over: float) -> float:
+	var whole: float = minf(RenderLook.TILE_LIFT_FROM, maxf(0.25 * roof, minf(20.0, 0.5 * roof))) if RenderTileGround.stands else 0.0
+	return clampf((roof - over) / maxf(roof - whole, 1.0), 0.0, 1.0)
 
 
 ## Whether any of a lying body is on this pane's screen: its middle or either end, inside near (the screen, padded).

@@ -191,7 +191,8 @@ func _init() -> void:
 				wet += 1 if WorldStore.waterLevelAt(S, SimField.ox, SimField.oy, SimField.oz) > WorldStore.DRY * 0.5 else 0
 		_ok(wet > 0, "planet %d: some of the holes hold water (%d crater middles)" % [planet, wet])
 		SimCore.dispose(S)
-	print("TILE GROUND: %d check(s) failed, %.0f s" % [fails, float(Time.get_ticks_msec() - t_all) / 1000.0])
+	print("tile ground took %.0f s" % (float(Time.get_ticks_msec() - t_all) / 1000.0))
+	print("TILE GROUND: %d check(s) failed" % fails)
 	quit(1 if fails > 0 else 0)
 
 

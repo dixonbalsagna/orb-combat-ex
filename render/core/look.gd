@@ -710,6 +710,10 @@ const TILE_LIFT_FROM: float = 75.0         # the lift fades with height over the
 const TILE_LIFT_TO: float = 150.0
 const TILE_LIFT_Z0: float = 300.0
 const TILE_LIFT_Z1: float = 600.0
+## A falling body's own lift (RenderTileGround.stands; docs/rendering/pending/off-the-line): it comes in over this many times its own size of height, so he falls at half his speed or faster all the way down. At 1.5
+## times he'd stand still in the air for a moment, and under it he'd rise. BODY_LIFT_TOP: it has begun nowhere above this height over the match's ground.
+const BODY_LIFT_SLOW: float = 3.0
+const BODY_LIFT_TOP: float = 900.0
 const TILE_RING_NEAR: float = 40.0         # water's A1: a body this near the surface, moving
 const TILE_RING_MOVE: float = 2.0          # ... this much a tick across it, leaves a ring,
 const TILE_RING_TICKS: int = 30            # ... no faster than this,

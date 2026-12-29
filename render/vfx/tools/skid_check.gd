@@ -157,6 +157,8 @@ func _skid_rows() -> void:
 		k3.tick = 600
 		var v3 := VfxSkidView.new()
 		get_root().add_child(v3)
+		if not _slabs(k3.pieces, "skid_rows"):
+			return
 		var z0: float = k3.pieces[0].line
 		v3.ground_over = func(_x, z): return minf(z - z0, 0.0) * fall      # level, or falling behind the line
 		v3.update(k3, S, k3.pieces[0].x, 8000.0)
@@ -229,7 +231,25 @@ func _skid_rows() -> void:
 func _turn_rows() -> void:
 	var sk := VfxSkid.new()
 	sk.reset(3)
-	var S: SimState = RealThrow.run(3.0, func(at): sk.step(at))
+	var seen: Dictionary = {"ticks": 0, "sliding": 0, "not on feet": 0, "not rolling": 0, "all three": 0, "ground": {}, "fastest": 0.0}
+	var P := SimCore.createSim()
+	SimCore.newMatch(P, 6)
+	var soil: Dictionary = load("res://sim/world/tools/find_ground.gd").soil(P, SimWrap.wrap(2250.0 * SimConst.PS))
+	SimCore.dispose(P)
+	var S: SimState = RealThrow.run(3.0, func(at):
+		sk.step(at)
+		var body = at.fighters[1]      # what a slab asks of the thrown body, tick by tick
+		seen["ticks"] += 1
+		if body.slide > 0.0:
+			seen["sliding"] += 1
+			seen["not on feet"] += 0 if body.slideFeet else 1
+			seen["not rolling"] += 0 if body.tumbleT >= 0 else 1
+			seen["all three"] += 0 if (body.slideFeet or body.tumbleT >= 0) else 1
+			seen["fastest"] = maxf(seen["fastest"], float(body.slide))
+			seen["ground"][String(WorldContact.lookAt(at, body.x))] = true, float(soil.get("x", -1.0)))
+	print("  a slab's conditions over that throw: %s" % str(seen))
+	var met: float = S.fighters[1].x
+	print("  that throw met: surface %s, biome %s, at x %.0f, ground %.0f" % [str(WorldContact.surfaceAt(S, met)), WorldBiomes.biomeAt(met), met, WorldTerrain.groundY(S, met, 0.0)])
 	var places := func() -> Array:      # each one's two ends, as drawn: its shape turns about (x, z)
 		var out: Array = []
 		for p in sk.pieces:
@@ -259,6 +279,8 @@ func _carry_rows(S: SimState, held, view, mesh_of: Callable, fresh_view: Callabl
 	view.ground_over = func(_x, _z):
 		reads.n += 1
 		return 0.0
+	if not _slabs(held.pieces, "carry_rows"):
+		return
 	var cam: float = held.pieces[0].x
 	view.update(held, S, cam, 100000.0)
 	var made: int = reads.n
@@ -308,3 +330,12 @@ func _carry_rows(S: SimState, held, view, mesh_of: Callable, fresh_view: Callabl
 	_check(most <= view.AGAIN_PER_FRAME and frames > 0 and frames <= 60, "once it stops the ground is read again for %d pieces at most in a frame, and all of the %d within %d frames" % [most, held.pieces.size(), frames])
 	view.queue_free()
 	fresh.queue_free()
+
+
+## With no slabs the rows would index an empty list: say so in red instead. The count is printed either way.
+func _slabs(list: Array, where: String) -> bool:
+	print("  slabs for %s: %d" % [where, list.size()])
+	if list.is_empty():
+		_check(false, "saw nothing: 0 slabs for %s" % where)
+		return false
+	return true

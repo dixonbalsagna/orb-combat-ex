@@ -275,6 +275,9 @@ func _end(S: SimState, e, out: Array) -> void:
 		kind = "time"
 	_read_mid(S, e)
 	var R: Dictionary = E[kind]
+	if kind == "overwhelmed" and String(e.source) == "burst":
+		R = E.get("overwhelmed/burst", R)      # pushed all the way: the ending in a blast
+	var cap: int = int(R.get("cap", E.cap))
 	var p: Vector2 = _point(S) if _on else Vector2(float(e.x), float(e.y))
 	# the loser stands at the end the point reached; on time, the side the point is on
 	var side: int = _d if _mid >= 0.5 else _a
@@ -283,8 +286,11 @@ func _end(S: SimState, e, out: Array) -> void:
 	if (kind == "overwhelmed" or kind == "time") and side >= 0 and side < S.fighters.size():
 		p = Vector2(S.fighters[side].x, S.fighters[side].y)
 	_stop_bed(out, int(R.fade_ms))
-	out.append(_fixed(String(R.sound), p, float(R.gain_db), 1.0, int(E.priority), String(E.cls), int(E.cap)))
+	out.append(_fixed(String(R.sound), p, float(R.gain_db), 1.0, int(E.priority), String(E.cls), cap))
 	if R.has("with"):
 		var w: Dictionary = R["with"]
-		out.append(_fixed(String(w.sound), p, float(w.gain_db), float(w.pitch), int(E.priority), String(E.cls), int(E.cap)))
+		out.append(_fixed(String(w.sound), p, float(w.gain_db), float(w.pitch), int(E.priority), String(E.cls), cap))
+	if R.has("under"):
+		var u: Dictionary = R["under"]
+		out.append(_fixed(String(u.sound), p, float(u.gain_db), float(u.pitch), int(E.priority), String(E.cls), cap))
 	_on = false

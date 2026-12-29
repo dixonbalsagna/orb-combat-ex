@@ -2,6 +2,8 @@
   "schema": "biomes.contact/1",
   "_about": "How a launched body meets and leaves the ground (docs/world/ground-contact.md, balance-targets.md section 20). Speeds are the sim's normalised units (a launch's horizontal traversal factor divided out). Read by sim/world/contact.gd. enabled=false keeps today's slide model bit for bit.",
   "enabled": true,
+  "houseFallNoCrater": false,
+  "_houseFallNoCrater": "true: a fall that ends inside a house (a last hit through a roof) opens no crater, since it would open on the line and not where he is; he is not buried there either. Off until the EP says (29 December).",
   "bands": {
     "nothingBelow": 350,
     "tumbleBelow": 900,
