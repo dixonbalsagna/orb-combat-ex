@@ -43,6 +43,21 @@ func _init() -> void:
 	WorldContact.moveAir(S, c, SimConst.DT, ev)
 	ok(_has(ev, "enter") and _has(ev, "skim") and c.vy > 0.0, "arriving from above, flat and fast: it splashes and skims as before (%.0f a second upward)" % c.vy)
 
+	# wading, thrown flat: the feet are under, but it is water a fighter stands in, so it splashes and skims. The control takes the mend out (no water counts as wading)
+	var wx: float = -1.0
+	for i in range(SimConst.NC):
+		var at2: float = (float(i) + 0.5) * SimConst.COL
+		var s2: float = WorldWater.surfaceAt(S, at2)
+		if s2 != WorldWater.DRY and WorldFill.wading(S, at2) and s2 - WorldTerrain.groundY(S, at2) >= 12.0:
+			wx = at2
+			break
+	ok(wx >= 0.0, "there is wading water to stage it in")
+	if OS.get_cmdline_user_args().has("--negative-control"):
+		WorldFill.K_WADE = 0.0
+	var w = WorldContact.launchBody(wx, WorldWater.surfaceAt(S, wx) - 8.0, 2000.0, -100.0, 1.0, 3.0, false)
+	ev = []
+	WorldContact.moveAir(S, w, SimConst.DT, ev)
+	ok(_has(ev, "enter") and _has(ev, "skim"), "wading and thrown flat: it splashes and skims (at %.0f)" % wx)
 	print("SKIM CHECK: %d check(s) failed" % bad)
 	quit(1 if bad > 0 else 0)
 

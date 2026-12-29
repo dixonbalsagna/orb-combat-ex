@@ -679,7 +679,7 @@ static func moveAir(S: SimState, b: Body, dt: float, ev: Array) -> void:
 	spinStep(b, dt)
 	var wsurf: float = WorldWater.surfaceAt(S, b.x)
 	var inW: bool = b.y < wsurf
-	if inW and not b.wet and y0 < WorldWater.surfaceAt(S, x0):
+	if inW and not b.wet and y0 < WorldWater.surfaceAt(S, x0) and WorldWater.surfaceAt(S, x0) - WorldTerrain.groundY(S, x0) >= WorldFill.K_WADE:   # (in water he could wade, a launch splashes and skims; by the depth, as wading() reads only the dug water)
 		b.wet = true   # already under before this move (it slid in along the bed, which marks nothing): no splash at the surface for it, and no skim from below
 	if inW and not b.wet:
 		b.wet = true
