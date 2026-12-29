@@ -1,0 +1,86 @@
+World, 28 December (EP): rewind-rings.patch with its row. In place of rewind-rings.patch: after docs/sim/pending/rewind-undo/rewind-undo.patch alone. On perf/joined-next. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/store.gd b/sim/world/store.gd
+index c2c9808..bdc8d42 100644
+--- a/sim/world/store.gd
++++ b/sim/world/store.gd
+@@ -224,6 +224,7 @@ static func _rewind(S, ent: Dictionary) -> bool:
+ 				e[0] = size
+ 				e[1] = got
+ 	ent.erase("fc")
++	ent.erase("hr")   # and the hill rings, by record index like the centres: a new record can take a dropped one's index
+ 	if ent.has("rise"):
+ 		ent["rise"] = {}   # (joined water) worked out from the ground as it was when first asked, dropped records maybe in it: worked out again on the next read
+ 	journal.resize(from)
+diff --git a/sim/world/tools/store_rewind_check.gd b/sim/world/tools/store_rewind_check.gd
+index 3c08c4a..f56d8c3 100644
+--- a/sim/world/tools/store_rewind_check.gd
++++ b/sim/world/tools/store_rewind_check.gd
+@@ -398,6 +398,59 @@ func _rows() -> void:
+ 	pool.clear()
+ 
+ 
++## A level floor held (globe.flattenHeld) asks each crater record's hill ring once and keeps it by the record's index. A rewind that drops the record must drop the ring: another hole takes the index.
++func _rings() -> void:
++	var held: bool = WorldCraters.globeFlattenHeld()
++	var cut: bool = WorldCraters.globeCutOnly()
++	WorldCraters.setCutOnly(true)
++	WorldCraters.setFlattenHeld(true)
++	WorldStore.rewindCut = true
++	var S: SimState = SimCore.createSim()
++	SimCore.newMatch(S, 77, {"p1": false, "p2": false}, {"intro": false, "horde": false, "planet": 7, "touch": 3, "planetGen": 3})
++	var hill: float = 0.0
++	var rise: float = 0.0
++	for i in range(int(SimConst.W / 320.0)):
++		var x: float = float(i) * 320.0
++		var r: float = WorldTerrain.groundY(S, x) - maxf(WorldTerrain.groundY(S, SimWrap.wrap(x + 700.0)), 0.0)
++		if r > rise and not WorldTerrain.seaAt(S, x):
++			rise = r
++			hill = x
++	var save: NetSnapshot = NetSnapshot.take(S, pool)
++	WorldCrater.dig(S, hill, 30.0, S.fighters[0], "impact", 0.0, 1.0, false)
++	_round_hole(S, hill)
++	var stale: Dictionary = (WorldStore._index(S).get("hr", {}) as Dictionary).duplicate()
++	NetSnapshot.restore(S, save, pool)
++	var other: float = SimWrap.wrap(hill + 700.0)
++	WorldCrater.dig(S, other, 30.0, S.fighters[0], "impact", 0.0, 1.0, false)
++	var after: PackedFloat64Array = _round_hole(S, other)
++	var ent: Dictionary = WorldStore._index(S)
++	ent.erase("hr")
++	ent.erase("fc")
++	var fresh: PackedFloat64Array = _round_hole(S, other)
++	ent["hr"] = stale.duplicate()
++	var left: PackedFloat64Array = _round_hole(S, other)
++	var apart: float = 0.0
++	for q in range(fresh.size()):
++		apart = maxf(apart, absf(left[q] - fresh[q]))
++	if stale.is_empty() or apart == 0.0:
++		ok(false, "no stage: a dropped record's hill ring changes nothing here (hill at x %.0f, %.0f units over the slope, %d rings held, %.3f apart)" % [hill, rise, stale.size(), apart])
++	else:
++		ok(after == fresh, "after a rewind, a new hole with a dropped one's index reads as with a fresh index (hill at x %.0f, %.0f units)" % [hill, rise])
++		ok(left != fresh, "control: with the dropped rings left standing the heights differ, by %.3f units at most" % apart)
++	ent.erase("hr")
++	SimCore.dispose(S)
++	WorldCraters.setFlattenHeld(held)
++	WorldCraters.setCutOnly(cut)
++
++
++func _round_hole(S: SimState, x: float) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
++	for j in range(-40, 41):
++		SimField.pointAt(S, SimWrap.wrap(x + float(j) * 20.0))
++		out.append_array(WorldStore.partsX(S, SimField.ox, SimField.oy, SimField.oz, -1))
++	return out
++
++
+ func _initialize() -> void:
+ 	rng.seed = 11
+ 	WorldStore.rewindNoCut = "--negative-control" in OS.get_cmdline_user_args()
+@@ -405,6 +458,7 @@ func _initialize() -> void:
+ 	WorldClimate.useGen(3)
+ 	var wasRewind: bool = WorldStore.rewindCut
+ 	_rows()
++	_rings()
+ 	WorldStore.rewindCut = wasRewind
+ 	print("STORE REWIND: %d check(s) failed" % fails)
+ 	end_check(1 if fails > 0 else 0)
