@@ -1,0 +1,47 @@
+World, 29 December (EP): houseFallNoCrater is left out of the data hash while off; the schema fixture has the key. NOT PARSED, NOT RUN. After house-fall.
+
+diff --git a/sim/world/contact.gd b/sim/world/contact.gd
+index 6052067..1137391 100644
+--- a/sim/world/contact.gd
++++ b/sim/world/contact.gd
+@@ -160,7 +160,11 @@ static func dataHash() -> String:
+ 		_load()
+ 	var h := SimHash.Hasher.new()
+ 	h.text("biomes.contact")
+-	FighterData._canon(h, _parsed)   # the parsed data without the "_" notes, like the other loaders: a changed note keeps old replays
++	var c: Dictionary = _parsed
++	if c.has("houseFallNoCrater") and not bool(c.houseFallNoCrater):   # off: left out, so a replay's header is as it was before the key
++		c = c.duplicate()
++		c.erase("houseFallNoCrater")
++	FighterData._canon(h, c)   # the parsed data without the "_" notes, like the other loaders: a changed note keeps old replays
+ 	if WorldFill.on():
+ 		h.text("biomes.water")
+ 		var w: Dictionary = WorldFill.parsed()
+diff --git a/sim/world/tools/house_fall_check.gd b/sim/world/tools/house_fall_check.gd
+index b7137fe..850ca69 100644
+--- a/sim/world/tools/house_fall_check.gd
++++ b/sim/world/tools/house_fall_check.gd
+@@ -49,6 +49,11 @@ func _fall(on: bool, marks: bool) -> Dictionary:
+ 
+ 
+ func _init() -> void:
++	var h0: String = WorldContact.dataHash()
++	WorldContact.data()["houseFallNoCrater"] = true
++	var h1: String = WorldContact.dataHash()
++	WorldContact.data().erase("houseFallNoCrater")
++	ok(h1 != h0 and WorldContact.dataHash() == h0, "the switch on is in a replay's data hash, and off it is as if the key were not there")
+ 	var inside: Dictionary = _fall(true, true)
+ 	var off: Dictionary = _fall(false, true)
+ 	ok(off.craters >= 1, "control: with the switch off the same fall digs on the line (%d crater(s), buried for %.0f ticks)" % [off.craters, off.embed])
+diff --git a/tools/fixtures/virtual/data/biomes/contact.json b/tools/fixtures/virtual/data/biomes/contact.json
+index 3650b49..3bdccd2 100644
+--- a/tools/fixtures/virtual/data/biomes/contact.json
++++ b/tools/fixtures/virtual/data/biomes/contact.json
+@@ -2,6 +2,7 @@
+   "_about": "Validator fixture, not game data: the shape docs/world/ground-contact.md describes, with the numbers of World's draft.",
+   "schema": "biomes.contact/1",
+   "enabled": false,
++  "houseFallNoCrater": false,
+   "bands": {
+     "nothingBelow": 350,
+     "tumbleBelow": 900,
