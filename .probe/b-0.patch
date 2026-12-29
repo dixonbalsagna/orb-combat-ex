@@ -1,0 +1,38 @@
+diff --git a/render/tools/plough_check.gd b/render/tools/plough_check.gd
+index c5935ace5e1170c8fa152dbdaeb87500b086fcab..f70704770f316ebb0f2a71f567054ffd50e718dc 100644
+--- a/render/tools/plough_check.gd
++++ b/render/tools/plough_check.gd
+@@ -143,6 +143,15 @@ func _match_open(S: SimState, d: Vector3) -> float:
+ 	return -float(WorldStore.parts(S, d.x, d.y, d.z)[1])
+ 
+ 
++## How deep a hole there is d along the slide, whether the match goes through it there (WorldContact._holeKind: 1 through, 2 too deep) and how deep the plough asks the trench there.
++func _hole_said(S: SimState, c, d: float) -> String:
++	if not opt.has("dip"):
++		return ""
++	var x: float = SimWrap.wrap(c.x0 + c.dir * d)
++	var b: WorldContact.Body = WorldContact.toBody(S, S.fighters[1])
++	return "hole %.0f, the match's kind %d, the plough asks %.1f" % [WorldContact._holeAt(S, x), WorldContact._holeKind(S, b, b.vN, x, x), main.host.plough._floor_at(S, c, d)[1]]
++
++
+ func _word(dir: int, start: bool, release: bool, held: bool, lvl: int) -> SimIntent:
+ 	var i := SimIntent.new()
+ 	i.rsStart = start
+@@ -332,7 +341,7 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 			var bk: float = -sh.back - WorldTrench.BH
+ 			if s + bk > c.start and D.slide > 0.0:   # (the tick he takes off or stops, World's own even slope is there)
+ 				var bd: Vector3 = line.call(bk)
+-				places.append([bd, _open(S, bd), S.tick])
++				places.append([bd, _open(S, bd), S.tick, _hole_said(S, c, s + bk)])
+ 				if s + bk - POINT > c.start:
+ 					track.append([line.call(bk - POINT), NAN, 0.0, 0.0])
+ 			var ax: float = main.host.fighter_x(0, a)   # the one who threw him
+@@ -391,6 +400,8 @@ func _throw(x: float, d: float, tier: int) -> void:
+ 		print("      line at the end %s" % str(line_dirs.map(func(q): return roundi(_match_open(S, q)))))
+ 	for p in places:
+ 		var fin: float = _match_open(S, p[0])
++		if opt.has("dip") and not is_nan(p[1]) and absf(float(p[1]) - fin) > DEEP + loose:
++			print("      tick %d: %.1f open, %.1f in the end; %s" % [p[2], p[1], fin, p[3]])
+ 		if not is_nan(p[1]) and not gone:
+ 			fault.call(3, float(p[1]) - fin, absf(float(p[1]) - fin) > DEEP + loose, "tick %d: %.1f open a body height behind him, %.1f in the end" % [p[2], p[1], fin])
+ 	for h in hops:
