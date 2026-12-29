@@ -1,0 +1,116 @@
+diff --git a/render/core/look.gd b/render/core/look.gd
+index 245ab9b1f..92e1c8340 100644
+--- a/render/core/look.gd
++++ b/render/core/look.gd
+@@ -877,9 +877,13 @@ const TILE_FOOT_CAP: float = 320.0
+ const EARTH_SPARE: float = 120.0
+ const FOOT_SHORT: float = 40.0
+ ## FOOT_UNDER: a standing house nothing has dug under has this much earth under its footing: a finer tile can lie that much lower than the one its footing was read on (17 units measured), and no gap shows till it's read again.
+-## TILE_FOOT_NOW: footings read in the frame a tile comes under them, at most, the nearest to the camera first; the rest in the next frames.
++## FOOT_US: the time a frame (microseconds) for the footings of the houses a tile has just come under, the nearest to the camera first; the rest in the next frames. FOOT_READ_US: what one takes (Performance, 28 December: about
++## 0.07 ms), so none is begun that would run past it. FOOT_BAND: the houses that wait stand in bands of the line this wide (units); FOOT_BANDS: those looked at outward from the camera, on either side, before the rest.
+ const FOOT_UNDER: float = 48.0
+-const TILE_FOOT_NOW: int = 8
++const FOOT_US: int = 250
++const FOOT_READ_US: int = 70
++const FOOT_BAND: float = 250.0
++const FOOT_BANDS: int = 8
+ const DUG_BACK: int = 64
+ const TILE_FOOT_READS: int = 6
+ const TILE_FOOT_SCAN: int = 64
+diff --git a/render/core/planet_view.gd b/render/core/planet_view.gd
+index f85acc0bc..34ff61058 100644
+--- a/render/core/planet_view.gd
++++ b/render/core/planet_view.gd
+@@ -216,7 +216,8 @@ var _dug_hash: int = 0
+ var _dug_last: Array = []             # ... and the last of them
+ var _plan_x := PackedFloat64Array()   # the buildings' places along the match's first line, in order, ...
+ var _plan_i := PackedInt32Array()     # ... and whose each is
+-var _feet_due: Dictionary = {}        # the houses under a tile that has just come: their footings are read first (_feet_now), ...
++var _feet_due: Dictionary = {}        # the houses under a tile that has just come, by their band of the line (RenderLook.FOOT_BAND wide) -> {house: true}: their footings are read first (feet_now), ...
++var _feet_reads: int = 0              # ... how many this frame
+ var _feet_ver: int = -1               # ... and the tiles' version that was looked at last
+ static var feet_walk: bool = false    # tests only: footings are read only as the walk round all houses gets to them (village_houses_check --walk-only must fail)
+ var _falls: Dictionary = {}          # building -> [sim time its sink starts, standing height]: implodes in progress
+@@ -2046,11 +2047,13 @@ func _tile_foot_slice(S: SimState, cam: Vector3) -> void:
+ 
+ 
+ ## The plain footing: the houses on ground that has just come in another size of tile have theirs read in that very frame. (The walk below had not got round to one 260 frames later: till then a wall ended as much
+-## as 17 units over the finer ground, or went that much too deep.) Those nearest the camera first.
++## as 17 units over the finer ground, or went that much too deep.) Those nearest the camera first, by bands of the line that stay where they are, so nothing is put in order in a frame; for RenderLook.FOOT_US a
++## frame, not a number of houses (Performance's docs/perf/house-feet-cost-2026-12-28.md).
+ ## Asked right after the fill (RenderTileGround): asked before it, a tile stood under its houses for a frame first.
+ func feet_now(S: SimState, cam: Vector3) -> void:
+ 	if source != null or S.buildings.is_empty() or not RenderCollapse.footing or not tile_field.field_world or feet_walk:
+ 		return
++	var t0: int = RenderTileField.clock_us()   # (finding the houses under the new tiles counts too)
+ 	var v: int = tile_field.version
+ 	if v != _feet_ver:
+ 		if v < _feet_ver:
+@@ -2062,29 +2065,39 @@ func feet_now(S: SimState, cam: Vector3) -> void:
+ 				if int(k) >= 0 and ((int(k) >> 3) & 7) > 0:   # (the widest are all there from the load)
+ 					_feet_under(S, int(k))
+ 		_feet_ver = v
+-	var n: int = 0
+-	var due: Array = _feet_due.keys()
+-	if due.size() > RenderLook.TILE_FOOT_NOW:
+-		var at: float = tile_field.line_place(cam).x
+-		var far := PackedVector2Array()
+-		for bi in due:
+-			far.append(Vector2(absf(SimWrap.sdx(at, float(S.buildings[bi].g.x))), float(bi)))
+-		far.sort()
+-		for i in range(due.size()):
+-			due[i] = int(far[i].y)
+-	for bi in due:
+-		if n >= RenderLook.TILE_FOOT_NOW:
+-			break
+-		_feet_due.erase(bi)
++	if _feet_due.is_empty():
++		return
++	_feet_reads = 0
++	var bands: int = ceili(SimConst.W / RenderLook.FOOT_BAND)
++	var mid: int = int(tile_field.line_place(cam).x / RenderLook.FOOT_BAND)
++	for i in range(2 * RenderLook.FOOT_BANDS + 1):   # outward from the camera's own
++		var at: int = posmod(mid + (i + 1) / 2 * (1 if i % 2 == 1 else -1), bands)
++		if _feet_due.has(at) and not _feet_band(S, at, v, t0):
++			return
++	for at in _feet_due.keys():   # those farther off, with what is left of the time
++		if not _feet_band(S, at, v, t0):
++			return
++
++
++## The houses due in one band of the line, until the frame's time for it is out (then false). One a frame is read whatever the time.
++func _feet_band(S: SimState, at: int, v: int, t0: int) -> bool:
++	var due: Dictionary = _feet_due[at]
++	for bi in due.keys():
++		if _feet_reads > 0 and RenderTileField.clock_us() - t0 > RenderLook.FOOT_US - RenderLook.FOOT_READ_US:
++			return false
++		due.erase(bi)
+ 		var b = S.buildings[bi]
+ 		if not b.alive or _over[bi] == 1 or _falls.has(bi) or _drops.has(bi) or _ft_ver[bi] == v:
+ 			continue
+-		n += 1
++		_feet_reads += 1
++		RenderTileField.spend(RenderLook.FOOT_READ_US)   # (a capture's clock is counted: tile_field.gd steady_fill)
+ 		var f: Vector2 = _footing(S, b, bi)
+ 		var moved: bool = absf(f.x - _foot[bi].x) > 1.0
+ 		_foot[bi] = f
+ 		if moved:
+ 			_bld_seen[bi][4] = _set_building(S, bi, b, WorldStructures.curH(b))
++	_feet_due.erase(at)
++	return true
+ 
+ 
+ ## The houses whose lots tile k reaches are due.
+@@ -2101,7 +2114,10 @@ func _feet_under(S: SimState, k: int) -> void:
+ 			i += 1
+ 			var b = S.buildings[bi]
+ 			if b.alive and _over[bi] == 0 and absf(p.y - float(b.g.z)) <= reach + 0.5 * _depth(b).y:
+-				_feet_due[bi] = true
++				var at: int = int(_plan_x[i - 1] / RenderLook.FOOT_BAND)
++				if not _feet_due.has(at):
++					_feet_due[at] = {}
++				_feet_due[at][bi] = true
+ 
+ 
+ ## The tile reads kept (footings, figures) are of one field: another one starts them again.
