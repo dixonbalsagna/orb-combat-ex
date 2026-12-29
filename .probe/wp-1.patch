@@ -1,0 +1,90 @@
+diff --git a/sim/director/tools/walls_check.gd b/sim/director/tools/walls_check.gd
+index eb6ced4..c90a51a 100644
+--- a/sim/director/tools/walls_check.gd
++++ b/sim/director/tools/walls_check.gd
+@@ -221,7 +221,6 @@ func _ground(S: SimState, f, x: float) -> void:
+ 	f.vy = 0.0
+ 
+ 
+-## W1: seat 0 lunges from the middle band (DirBands.begin, as a press there starts it) at a rival standing past a building; both still otherwise.
+ func _w1() -> void:
+ 	print("-- W1: a lunge at a rival behind a building arcs over it and lands its blow")
+ 	var got: Array = []
+@@ -239,6 +238,13 @@ func _w1() -> void:
+ 		"W1 walls off (the control): the same lunge goes through the building (%d ticks inside)" % int(off.inside))
+ 
+ 
++## The index of the building f stands inside by the walls' own test, -1 for none.
++func _inIdx(S: SimState, f) -> int:
++	var b = DirWalls.inside(S, f.x, f.y, f.z)
++	return b.idx if b != null else -1
++
++
++## W1: seat 0 lunges from the middle band (DirBands.begin, as a press there starts it) at a rival standing past a building; both still otherwise.
+ func _w1run(walls: bool) -> Dictionary:
+ 	var S: SimState = _duel(5, walls)
+ 	var r := {"found": false, "inside": 0, "over": INF, "roof": 0.0, "landed": false, "at": -1, "how": ""}
+@@ -256,12 +262,18 @@ func _w1run(walls: bool) -> Dictionary:
+ 	_ground(S, D, float(w[2]) + 240.0)
+ 	A.face = 1.0
+ 	D.face = -1.0
++	if walls:
++		print("  W1 where: building %d, %.1f bh from face to face, its roof %.1f bh over the ground at the lunge's start and %.1f over the rival's; the start inside building %d, the rival's place inside %d (-1 none)" % [int(w[0]), SimWrap.sdx(float(w[1]), float(w[2])) / DirInterrupt.BH, (float(w[3]) - A.y) / DirInterrupt.BH, (float(w[3]) - D.y) / DirInterrupt.BH, _inIdx(S, A), _inIdx(S, D)])
+ 	for t in range(150):
+ 		if t == 2:
+ 			DirBands.begin(S, A, D, SimAct.LIGHT, 0, S.tick)   # the lunge a middle-band press starts (the director's own, whatever the pad's layout)
+ 		var i := SimIntent.new()
+ 		i.mode = 0
++		var wasX: float = A.x
+ 		SimCore.step(S, [i, SimIntent.new()])
++		if walls and t >= 1 and t <= 28:
++			var ease: int = DirInterrupt.gi(A, DirInterrupt.APPR_LEFT)
++			print("  W1 tick %d: %.2f bh past the near face (moved %.2f), %.2f over the start's ground, %s, %s, %d ticks of the approach left; the rival %.2f bh away (%.2f along the line), %.2f over its ground; inside building %d and %d" % [t, SimWrap.sdx(float(w[1]), A.x) / DirInterrupt.BH, SimWrap.sdx(wasX, A.x) / DirInterrupt.BH, (A.y - WorldTerrain.groundY(S, SimWrap.wrap(float(w[1]) - 240.0), 0.0)) / DirInterrupt.BH, String(A.state), "in a rush" if A.rush != null else "no rush", ease, DirBands.dist(A, D) / DirInterrupt.BH, SimWrap.sdx(A.x, D.x) / DirInterrupt.BH, (D.y - WorldTerrain.groundY(S, D.x, 0.0)) / DirInterrupt.BH, _inIdx(S, A), _inIdx(S, D)])
+ 		if _in(S, b, A.x, A.y):
+ 			r.inside = int(r.inside) + 1
+ 		var s: float = SimWrap.sdx(float(w[1]), A.x)
+@@ -465,6 +477,8 @@ func _w5run(S: SimState, ticks: int) -> Dictionary:
+ 			continue
+ 		_ground(S, f, (float(w[1]) - 150.0 - 40.0 * float(k)) if k % 2 == 0 else (float(w[2]) + 150.0 + 40.0 * float(k)))
+ 	var still: Dictionary = {}
++	var past: Dictionary = {}   # slot -> the last 14 ticks, a line each: printed when one is first found inside (print only)
++	var told: int = 0
+ 	var seen: Dictionary = {}
+ 	for t in range(ticks):
+ 		var ins: Array = []
+@@ -484,6 +498,13 @@ func _w5run(S: SimState, ticks: int) -> Dictionary:
+ 		S.out.feed.clear()
+ 		if S.hordeOn and S.horde.over != 0:
+ 			break
++		for k in range(S.fighters.size()):
++			var g = S.fighters[k]
++			if S.hordeOn and g.out:
++				continue
++			var line: Array = past.get(k, [])
++			line.append("%d %s%s wallIn %d, in %d, %.2f and %.2f bh, stun %d, tier %d%s" % [S.tick, String(g.state), " rush" if g.rush != null else "", g.wallIn, _inIdx(S, g), SimWrap.sdx(float(w[1]), g.x) / DirInterrupt.BH, (g.y - WorldTerrain.groundY(S, g.x, 0.0)) / DirInterrupt.BH, g.stunTicks, g.tier, " dash" if S.dashThroughOn and SimFighter.dashThrough(S, g) else ""])
++			past[k] = line.slice(-14)
+ 		for k in range(S.fighters.size()):
+ 			var f = S.fighters[k]
+ 			if (S.hordeOn and f.out) or f.state == "launched" or f.state == "down" or f.rush != null:
+@@ -493,6 +514,13 @@ func _w5run(S: SimState, ticks: int) -> Dictionary:
+ 				continue
+ 			if DirWalls.inside(S, f.x, f.y, f.z) != null:
+ 				r.inside = int(r.inside) + 1
++				if f.wallIn != 0:
++					r["marked"] = int(r.get("marked", 0)) + 1
++				if told < 8:
++					told += 1
++					print("  W5 inside: slot %d, the ticks up to it (state, wallIn: 0 none, -1 knocked, thrown or a passing dash, above 0 the ticks inside since; the building it's in; bh past the stage building's near face, and over the ground):" % k)
++					for q in (past[k] if told == 1 else past[k].slice(-1)):
++						print("    " + String(q))
+ 				if String(r.first) == "":
+ 					r.first = "(first: slot %d at tick %d, %s)" % [k, S.tick, String(f.state)]
+ 			var steered: bool = f.ai != null or (S.hordeOn and f.hd != null and f.hd.kind != 0)
+@@ -509,6 +537,7 @@ func _w5run(S: SimState, ticks: int) -> Dictionary:
+ 					r.stuck = int(r.stuck) + 1
+ 			else:
+ 				still.erase(k)
++	print("  W5 inside: %d body-ticks, %d of them marked as knocked, thrown or dashed in (left to walk out by rule), %d with no mark" % [int(r.inside), int(r.get("marked", 0)), int(r.inside) - int(r.get("marked", 0))])
+ 	return r
+ 
+ 
