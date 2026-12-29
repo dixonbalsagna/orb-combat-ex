@@ -724,38 +724,56 @@ func _padsOff(silent: bool) -> void:
 	var listed: Array = [[], []]
 	for k in range(2):
 		pc[k].main.pad_list = func() -> Array: return listed[k]
-	var label: String = "the old seat rule, %s" % ("a silent pad listed first" if silent else "no pad listed at the start")
-	for q in pc:   # the menus, with the pad in hand, as in _pads
-		if silent:
-			listed[q.index].append_array([SILENT, MENU, LATE])
-		if q.hud.is_howto_open():
-			q.hud.howto_action("close")
-		if not q.hud.is_start_menu_open():
+	for nth in ["first", "second"]:
+		var label: String = "the old seat rule, the %s match, %s" % [nth, "a silent pad listed first" if silent else "no pad listed at the start"]
+		_newLink()
+		for q in pc:   # the menus, with the pad in hand, as in _pads
+			listed[q.index].clear()
+			q.bot = null
+			if silent:
+				listed[q.index].append_array([SILENT, MENU, LATE])
+			if q.hud.is_howto_open():
+				q.hud.howto_action("close")
+			if not q.hud.is_start_menu_open():
+				q.hud.show_start_menu(false)
+			if silent:
+				_press(q, MENU, JOY_BUTTON_DPAD_UP)
+		await frames(10)
+		if not await connect_up(label, "duel"):
+			return
+		if not silent:
+			for k in range(2):
+				listed[k].append_array([MENU, LATE])
+		await frames(300)
+		var p: PC = pc[1]
+		_press(p, MENU, JOY_BUTTON_A)
+		await frames(60)
+		var got: bool = await _arrives(p, MENU, -1.0)
+		ok(not got, "%s: the joiner's pad is dead after a press on it" % label)
+		var s: NetSession = sess(p)
+		var words: Array = []
+		for t in range(s.frame):
+			if s.hasInput(p.link.lan.hubSlot, t):
+				var w: int = s.confirmedInput(p.link.lan.hubSlot, t)
+				if words.is_empty() or words.back() != w:
+					words.append(w)
+		ok(words == ([32639] if silent else [32639, 98175]), "%s: the joiner's record holds %s" % [label, str(words)])
+		var paused: bool = await _pauses(p, MENU)
+		ok(paused, "%s: the joiner's Start pauses the match" % label)
+		# both leave by Main menu, as in _pads, so the second match starts in the same two games
+		for q in pc:
+			if q.link.lan != null:
+				q.hud.show_pause_menu(false)
+				q.hud.pause_menu_choose("menu")
+				changed()
+				await frames(120)
+		for q in pc:
+			if q.link.lan != null:
+				q.link.leave()
+		await frames(300)
+		for q in pc:
 			q.hud.show_start_menu(false)
-		if silent:
-			_press(q, MENU, JOY_BUTTON_DPAD_UP)
-	await frames(10)
-	if not await connect_up(label, "duel"):
-		return
-	if not silent:
-		for k in range(2):
-			listed[k].append_array([MENU, LATE])
-	await frames(300)
-	var p: PC = pc[1]
-	_press(p, MENU, JOY_BUTTON_A)
-	await frames(60)
-	var got: bool = await _arrives(p, MENU, -1.0)
-	ok(not got, "%s: the joiner's pad is dead after a press on it" % label)
-	var s: NetSession = sess(p)
-	var words: Array = []
-	for t in range(s.frame):
-		if s.hasInput(p.link.lan.hubSlot, t):
-			var w: int = s.confirmedInput(p.link.lan.hubSlot, t)
-			if words.is_empty() or words.back() != w:
-				words.append(w)
-	ok(words == ([32639] if silent else [32639, 98175]), "%s: the joiner's record holds %s" % [label, str(words)])
-	var paused: bool = await _pauses(p, MENU)
-	ok(paused, "%s: the joiner's Start pauses the match" % label)
+		await frames(30)
 	finished = true
 
 
