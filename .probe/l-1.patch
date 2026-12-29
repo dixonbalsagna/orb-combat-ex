@@ -1,0 +1,77 @@
+World, 29 December (EP): the control of lake_first_build_check can fail again: it looks for a planet where a twin is handed on blank, and the rows now require none. NOT PARSED, NOT RUN. After lake-first-new.
+
+diff --git a/sim/world/tools/lake_first_build_check.gd b/sim/world/tools/lake_first_build_check.gd
+index 71f3a3e..6a4d285 100644
+--- a/sim/world/tools/lake_first_build_check.gd
++++ b/sim/world/tools/lake_first_build_check.gd
+@@ -17,9 +17,12 @@ func ok(c: bool, what: String) -> void:
+ var kind: String = ""   # what the last match was laid on, read back from it
+ 
+ 
++var on: int = 7   # the planet the rows are laid on
++
++
+ func _recs(seed_: int, size: String) -> Array:
+ 	var S := SimCore.createSim()
+-	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planet": 7, "planetGen": 3, "planetSize": size})
++	SimCore.newMatch(S, seed_, {"p1": true, "p2": true}, {"v2": [true, true], "assists": [[], []], "intro": false, "horde": false, "planet": on, "planetGen": 3, "planetSize": size})
+ 	var out: Array = []
+ 	for r in S.fieldRecs:
+ 		out.append(var_to_bytes(r))
+@@ -41,12 +44,14 @@ func _differ(a: Array, b: Array) -> Array:
+ 
+ func _row(seed_: int, size: String) -> void:
+ 	WorldPlanet.forget()
++	WorldWaterRec.twinsNamed = 0
++	WorldWaterRec.twinsBlank = 0
+ 	var first: Array = _recs(seed_, size)
+ 	var second: Array = _recs(seed_, size)
+ 	var third: Array = _recs(seed_, size)
+ 	var d12: Array = _differ(first, second)
+ 	var d23: Array = _differ(second, third)
+-	ok(first.size() > 0 and d12.is_empty() and d23.is_empty(), "%s, seed %d (%s): the first build's %d records are the later builds' (records that differ, first against second %s; second against third %s)" % [size, seed_, kind, first.size(), str(d12), str(d23)])
++	ok(WorldWaterRec.twinsBlank == 0 and first.size() > 0 and d12.is_empty() and d23.is_empty(), "%s, seed %d (%s): the first build's %d records are the later builds' (records that differ, first against second %s; second against third %s; edge twins named %d, handed on blank %d)" % [size, seed_, kind, first.size(), str(d12), str(d23), WorldWaterRec.twinsNamed, WorldWaterRec.twinsBlank])
+ 
+ 
+ func _init() -> void:
+@@ -54,6 +59,15 @@ func _init() -> void:
+ 	WorldWaterRec.twinsUnfilled = negative
+ 	WorldFieldCache.enabledOverride = 0
+ 	WorldPin.newPlanet()   # the new planets, whatever the data says: today's kind lays no records here, and an empty case proves nothing
++	if negative:   # the control needs a place where the fault can show: the first planet whose lakes reach a cube edge with a node nothing else has read
++		for p in range(1, 13):
++			on = p
++			WorldPlanet.forget()
++			WorldWaterRec.twinsBlank = 0
++			_recs(4242, "small")
++			if WorldWaterRec.twinsBlank > 0:
++				break
++		print("  note  control on planet %d, %d blank twins found there" % [on, WorldWaterRec.twinsBlank])
+ 	for seed_ in [4242, 77, 999]:
+ 		_row(seed_, "small")
+ 	_row(4242, "medium")
+diff --git a/sim/world/waterrec.gd b/sim/world/waterrec.gd
+index 8b3e0e1..cc51454 100644
+--- a/sim/world/waterrec.gd
++++ b/sim/world/waterrec.gd
+@@ -243,12 +243,19 @@ static func _twins(F: WorldField.Field, idx: int) -> Array:
+ 		if dx * dx + dy * dy + dz * dz > 0.25:
+ 			continue
+ 		# the twin is filled where it is found: the flood and the dig read its height by number (F.h), and a node nothing had read yet is blank (the first match a process laid had other lakes than every later one)
+-		var tw: int = g * s2 + j2 * F.side + i2 if twinsUnfilled else WorldField.ensure(F, g, i2, j2)
++		var tw: int = g * s2 + j2 * F.side + i2
++		if not twinsUnfilled:
++			WorldField.ensure(F, g, i2, j2)
++		twinsNamed += 1
++		if F.b[tw] == WorldField.UNKNOWN:
++			twinsBlank += 1
+ 		if not out.has(tw):
+ 			out.append(tw)
+ 	return out
+ 
+ 
++static var twinsNamed: int = 0   # tests only: twins found, and how many of them were handed on still blank (lake_first_build_check)
++static var twinsBlank: int = 0
+ static var twinsUnfilled: bool = false   # tests only: a twin node is named but not read from the field, as before (lake_first_build_check --negative-control)
+ static var _twinMemo: Dictionary = {}   # node -> its twins (the nodes of the same point on the next face of the cube). Finding a twin also reads it into the field, so the memo must never outlive that field: cleared as each lake begins and when the field is another one
+ static var _twinFor: int = 0            # the field the memo was filled from (its instance id)
