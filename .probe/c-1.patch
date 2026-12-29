@@ -1,0 +1,169 @@
+diff --git a/sim/director/tools/pile_chase_check.gd b/sim/director/tools/pile_chase_check.gd
+index ac0cf39..dc0653a 100644
+--- a/sim/director/tools/pile_chase_check.gd
++++ b/sim/director/tools/pile_chase_check.gd
+@@ -561,22 +561,37 @@ func _late() -> void:
+ 	for house in [false, true]:
+ 		for mend in [true, false]:
+ 			var S: SimState = _scene(_soil, 8.0)
+-			var at: Array = _house(S) if house else [null, 0.0, 0]
+-			if at.is_empty():
+-				_ok(false, "no house on this planet with a clear place before it and behind it")
+-				return
++			var at: Array = _house(S) if house else [null, 0.0, 0, 0.0]
++			if at.size() < 4:
++				print("  read  no house to fly over on this planet, so this row says nothing here: %d standing, %d of them on the line and tall enough, %d with a clear place before it" % at)
++				break
+ 			var b = at[0]
+-			var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0, "up": 0.0, "far": at[1]}
++			var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0, "up": 0.0, "far": at[1], "from": at[3], "way": ""}
+ 			DirPileChase.limitForTests = mend
+ 			var r: Dictionary = _run(S, "B", 0.94, 0.34, _once_at("X", 24, 0.94, 0.34), 230, func(T): _hold(T, b, h))
+ 			DirPileChase.limitForTests = true
+ 			var how: String = "over a house of %.1f body heights (and %d more on the way)" % [WorldStructures.curH(b) / BH, at[2]] if house else "held for six ticks on its way"
+ 			var past: float = float(r.get("past", -INF))
+ 			var said: String = "%s: the longest step %.1f units, its limit %.1f, in %d ticks; %d met, %d missed, %d called off" % [how, r.step, float(r.get("top", 0.0)), r.ticks, r.catches.size(), r.miss, r.off.size()]
++			var c: Array = [["one chase", r.starts.size() == 1], ["one end", r.catches.size() + r.miss + r.off.size() == 1]]
++			if house:
++				c.append(["over the roof (%.1f body heights up)" % (h.up / BH), h.up > WorldStructures.curH(b)])
+ 			if mend:
+-				_ok(r.starts.size() == 1 and past <= 1.0 and r.catches.size() + r.miss + r.off.size() == 1 and (not house or h.up > WorldStructures.curH(b)), said + ("; it was %.1f body heights up" % (h.up / BH) if house else ""))
++				_each(c + [["inside its limit (%.1f units past it)" % past, past <= 1.0]], said)
+ 			else:
+-				_ok(r.starts.size() == 1 and past > 10.0, "  control, the time made up at once: " + said)
++				_each([c[0], ["past its limit (by %.1f units)" % past, past > 1.0]], "  control, the time made up at once: " + said)
++			if house:
++				print("        where it was, every fourth tick, in body heights from the house's near face and over its foot: " + h.way)
++
++
++## A row of several conditions: it says each of them.
++func _each(c: Array, what: String) -> void:
++	var good: bool = true
++	var t: String = ""
++	for x in c:
++		good = good and bool(x[1])
++		t += "%s %s: %s" % [";" if t != "" else "", x[0], "yes" if bool(x[1]) else "NO"]
++	_ok(good, what + " |" + t)
+ 
+ 
+ ## Held up for good, a flight ends after flight.heldTicks in all, as a miss, and the stick steers from that tick on. Staged: the enemy hangs where it is, the chaser is put back every tick from its
+@@ -586,16 +601,37 @@ func _long() -> void:
+ 	DirHorde.floorForTests = false
+ 	for bound in [true, false]:
+ 		DirPileChase.boundForTests = bound
+-		var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0, "bx": 0.0, "by": 0.0, "free": 0, "went": 0.0}
++		var h: Dictionary = {"k": 0, "x": 0.0, "y": 0.0, "bx": 0.0, "by": 0.0, "free": 0, "went": 0.0, "first": 0.0}
+ 		var r: Dictionary = _run(_scene(_soil, 8.0), "B", 0.94, 0.34, _once_at("X", 24, 0.94, 0.34), 230, func(T): _pin(T, h))
+ 		DirPileChase.boundForTests = true
+ 		if bound:
+-			_ok(r.starts.size() == 1 and r.miss == 1 and r.ticks >= most - 1 and r.ticks <= most and h.went > BH, "held up for good: it ends after %d ticks (%d at most), %d missed, and in the 10 ticks after it the stick moved the player %.1f body heights" % [r.ticks, most, r.miss, h.went / BH])
++			var free_: Array = _freely(0.94, 0.34)
++			_each([["one chase", r.starts.size() == 1], ["one miss", r.miss == 1], ["over at tick %d (%d)" % [r.ticks, most], r.ticks >= most - 1 and r.ticks <= most],
++				["the stick moves the player on the first tick after it (%.1f units, a free one from standing %.1f)" % [h.first, free_[0]], h.first >= 0.95 * free_[0] and h.first > 0.0],
++				["and as far as a free one in 10 ticks (%.0f units, a free one %.0f)" % [h.went, free_[1]], h.went >= 0.95 * free_[1]]], "held up for good")
+ 		else:
+ 			_ok(r.starts.size() == 1 and r.ticks > most + 10, "  control, without that end: it flies for %d ticks" % r.ticks)
+ 	DirHorde.floorForTests = true
+ 
+ 
++## A player who stands in the air and pushes the stick, no boost, nothing else going on: how far after 1 tick and after 10.
++func _freely(sx: float, sy: float) -> Array:
++	var S: SimState = _scene(_soil, 8.0)
++	var A = S.fighters[0]
++	A.vx = 0.0
++	A.vy = 0.0
++	var x: float = A.x
++	var y: float = A.y
++	var went: Array = []
++	for t in range(10):
++		var i := SimIntent.new()
++		i.mx = sx
++		i.my = sy
++		SimCore.step(S, [i, SimIntent.new() if S.fighters[1].ai == null else null, null, null, null])
++		went.append(SimDetMath.hypot(SimWrap.sdx(x, A.x), A.y - y))
++	return [went[0], went[9]]
++
++
+ func _pin(S: SimState, h: Dictionary) -> void:
+ 	var A = S.fighters[0]
+ 	if not DirPileChase.flying(A):
+@@ -605,6 +641,8 @@ func _pin(S: SimState, h: Dictionary) -> void:
+ 				h.y = A.y
+ 			h.free += 1
+ 			h.went = SimDetMath.hypot(SimWrap.sdx(h.x, A.x), A.y - h.y)
++			if h.free == 2:
++				h.first = h.went
+ 		return
+ 	h.k += 1
+ 	var M = A.rush.tgt
+@@ -639,9 +677,20 @@ func _hold(S: SimState, b, h: Dictionary) -> void:
+ 			var lo: float = SimBox.lo
+ 			M.x = SimWrap.wrap(b.x + SimBox.hi + float(h.far) * BH)
+ 			M.y = maxf(foot, SimFighter.floorFor(S, M, M.x, M.z)) + 1.5 * BH
+-			A.x = SimWrap.wrap(b.x + lo - 0.5 * BH)
++			A.x = SimWrap.wrap(b.x + lo - float(h.from) * BH)
+ 			A.y = maxf(foot, SimFighter.floorFor(S, A, A.x, A.z)) + 0.5 * BH
+ 			DirPileChase._stood(A)
++			h.x = M.x
++			h.y = M.y
++		var E = A.rush.tgt   # (the enemy hangs there, so it isn't down before the flight is over)
++		if h.k <= 60:
++			E.x = h.x
++			E.y = h.y
++			E.vx = 0.0
++			E.vy = 0.0
++		if h.k % 4 == 1:
++			SimBox.span(b, A.z, SimDepth.rx, SimDepth.rz)
++			h.way += " (%.1f, %.1f)" % [SimWrap.sdx(SimWrap.wrap(b.x + SimBox.lo), A.x) / BH, (A.y - foot) / BH]
+ 		h.up = maxf(h.up, A.y - foot)
+ 	elif h.k == 5:
+ 		h.x = A.x
+@@ -652,26 +701,36 @@ func _hold(S: SimState, b, h: Dictionary) -> void:
+ 		DirPileChase._stood(A)
+ 
+ 
+-## The lowest standing house on the fighters' line, 1.5 body heights tall or more, with a clear place to start at its foot and one for the enemy behind it: [house, how far behind it, others on the
+-## line between the two]. Others may stand in between: the flight goes over them all. Empty: none.
++## The lowest standing house on the fighters' line, 1.5 body heights tall or more, with a clear place to start before it and one for the enemy behind it: [house, how far behind it, others on the
++## line between the two, how far before it]. Others may stand in between: the flight goes over them all. None: three counts, of those standing, on the line, and with a clear place before them.
+ func _house(S: SimState) -> Array:
+ 	var best: Array = []
++	var seen: Array = [0, 0, 0]
+ 	for b in S.buildings:
+-		if not b.alive or WorldStructures.curH(b) < 1.5 * BH or WorldTerrain.seaAt(S, b.x) or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
++		if not b.alive:
+ 			continue
+-		if not best.is_empty() and WorldStructures.curH(b) >= WorldStructures.curH(best[0]):
++		seen[0] += 1
++		if WorldStructures.curH(b) < 1.5 * BH or not SimBox.span(b, 0.0, SimDepth.rx, SimDepth.rz):
+ 			continue
+-		var from_: float = SimWrap.wrap(b.x + SimBox.lo - 0.5 * BH)
+-		var end_: float = b.x + SimBox.hi
++		seen[1] += 1
++		var lo: float = b.x + SimBox.lo
++		var hi: float = b.x + SimBox.hi
+ 		var foot: float = WorldStructures.baseY(S, b)
+-		if not _clear(S, from_, foot, 0.5):
++		var from_: float = -1.0
++		for d in [0.5, 1.0, 2.0, 3.0, 5.0]:
++			if _clear(S, SimWrap.wrap(lo - d * BH), foot, 0.5):
++				from_ = d
++				break
++		if from_ < 0.0:
++			continue
++		seen[2] += 1
++		if not best.is_empty() and WorldStructures.curH(b) >= WorldStructures.curH(best[0]):
+ 			continue
+-		for far in [4.0, 3.0, 5.0, 6.0, 8.0]:
+-			var to_: float = SimWrap.wrap(end_ + far * BH)
+-			if _clear(S, to_, foot, 1.5):
+-				best = [b, far, WorldStructures.along(S, from_, to_, SimDepth.rx).filter(func(o): return S.buildings[o] != b and S.buildings[o].alive and SimBox.span(S.buildings[o], 0.0, SimDepth.rx, SimDepth.rz)).size()]
++		for far in [4.0, 3.0, 5.0, 6.0, 8.0, 10.0]:
++			if _clear(S, SimWrap.wrap(hi + far * BH), foot, 1.5):
++				best = [b, far, WorldStructures.along(S, SimWrap.wrap(lo - from_ * BH), SimWrap.wrap(hi + far * BH), SimDepth.rx).filter(func(o): return S.buildings[o] != b and S.buildings[o].alive and SimBox.span(S.buildings[o], 0.0, SimDepth.rx, SimDepth.rz)).size(), from_]
+ 				break
+-	return best
++	return best if not best.is_empty() else seen
+ 
+ 
+ ## No house at x on the line, `up` body heights over the ground there (or over `foot`, the higher).

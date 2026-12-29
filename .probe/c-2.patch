@@ -1,0 +1,93 @@
+diff --git a/sim/director/tools/pile_chase_count.gd b/sim/director/tools/pile_chase_count.gd
+index a0e0c28..e33188b 100644
+--- a/sim/director/tools/pile_chase_count.gd
++++ b/sim/director/tools/pile_chase_count.gd
+@@ -3,7 +3,7 @@ extends SceneTree
+ ## chase off and on. Player one follows about half of what they send (lets the stick go, looks, pushes after it, presses 18 to 23 ticks after it left), mashes on with the stick as it was
+ ## after a quarter, and turns to the next one after the rest; player two never follows anybody, so what two loses more is what the chases cost the partner. Both play the same way with the
+ ## chase off. The body is filled again every tick, so nobody goes down. Needs Orb's state (tools/orb-state.mjs).
+-##   godot --headless --path . --script res://sim/director/tools/pile_chase_count.gd [-- --alone --planets=7,9 --size=big --old --seeds=1,2 --waves=3]
++##   godot --headless --path . --script res://sim/director/tools/pile_chase_count.gd [-- --alone --hard --planets=7,9 --size=big --old --seeds=1,2 --waves=3]
+ ## Rows are judged on two planets and eight seeds at least; a part prints "read".
+ 
+ const BH: float = 75.0
+@@ -11,6 +11,7 @@ const FAST: float = 100.0   # a flight whose longest step is over this many unit
+ const SEEDS: Array = [1017191, 2210477, 4400003, 5550123, 4400005, 6600007, 7700009, 8800011]
+ var _alone: bool = false
+ var _old: bool = false
++var _hard: bool = false   # --hard: the player's B is a tap or held to level 1, 2 or 3; else never past level 1
+ var _waves: int = 3
+ var _size: String = "big"
+ var _bad: int = 0
+@@ -22,7 +23,9 @@ func _init() -> void:
+ 	var seeds: Array = SEEDS
+ 	var planets: Array = [7, 9]
+ 	for a in OS.get_cmdline_user_args():
+-		if a == "--alone":
++		if a == "--hard":
++			_hard = true
++		elif a == "--alone":
+ 			_alone = true
+ 		elif a == "--old":
+ 			_old = true
+@@ -69,7 +72,7 @@ func _init() -> void:
+ 
+ func _tally() -> Dictionary:
+ 	return {"runs": 0, "over": 0, "mins": 0.0, "lost": [0.0, 0.0], "rate": [], "rate2": [], "waves": [], "sends": 0, "starts": 0, "catches": 0, "ends": {}, "gap": [], "fly": [], "step": [], "own": [],
+-		"breaks": 0, "bodies": 0, "soon": 0, "first": 0, "habit": 0, "cut": 0, "after": 0, "whose": [], "bump": [], "broke": [], "plain": [], "chased": [], "would": [], "two": [], "bounced": [], "lent": 0, "stays": 0, "asked": 0, "asked2": 0, "follow": 0, "swings": 0, "twice": 0, "begun": 0, "flips": 0, "felled": 0, "fast": [], "cuts": [], "house": 0, "househit": 0, "turned": 0, "turnedhit": 0, "past": 0, "held": 0, "heldhit": 0, "tops": []}
++		"breaks": 0, "bodies": 0, "soon": 0, "first": 0, "habit": 0, "cut": 0, "after": 0, "whose": [], "bump": [], "broke": [], "plain": [], "chased": [], "would": [], "two": [], "bounced": [], "lent": 0, "stays": 0, "asked": 0, "asked2": 0, "follow": 0, "swings": 0, "twice": 0, "begun": 0, "flips": 0, "felled": 0, "fast": [], "cuts": [], "house": 0, "househit": 0, "turned": 0, "turnedhit": 0, "past": 0, "held": 0, "heldhit": 0, "tops": [], "by": {}}
+ 
+ 
+ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+@@ -90,6 +93,7 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 	var fly: Dictionary = {}    # the flight under way
+ 	var c0: int = T.catches
+ 	var low: Dictionary = {}    # an enemy whose finish said that it goes along the ground, or is meant to slide (its horde_finish event: cause, amount)
++	var by: Dictionary = {}   # a body player one sent -> the blow and its level
+ 	var road: Dictionary = {}   # an enemy finished and not down yet -> [whose, a chase has begun, would have been flown after, the others it bumped into]
+ 	var bump: int = 0
+ 	var broke: int = 0
+@@ -186,10 +190,12 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 					if int(e.attacker) == 0 and String(e.cause) == "blow" and String(e.text) == "heavy" and DirHorde._tg(f, DirHorde.T_JSP) == 0:   # (a set piece keeps its own rule)
+ 						sent[f] = now
+ 						_sends(S, pad[0], f, now, T)
++						by[f] = "a break, " + ("B tapped" if int(e.stage) <= 0 else "level %d" % int(e.stage))
+ 				"horde_finish":
+ 					sent.erase(f)
+ 					if int(e.attacker) == 0 and String(e.source) != "chase":
+ 						_sends(S, pad[0], f, now + int(e.n), T)
++						by[f] = "a last hit, " + ["light", "B tapped or level 1", "level 2", "level 3"][clampi(int(e.stage), 0, 3)]
+ 				"horde_wave":
+ 					wave0 = now
+ 				"horde_rest":
+@@ -236,6 +242,9 @@ func _match(sd: int, planet: int, touch: int, T: Dictionary) -> void:
+ 									T.fly.append(now - began)
+ 									T.step.append(fly.step)
+ 									T.own.append(fly.own)
++									var twice: float = 2.0 * (S.powerFlat if S.powerOn else 47.0 * BH) * SimConst.DT
++									var line: Array = T.by.get(by.get(fly.body, "unknown"), [0, 0, 0.0])
++									T.by[by.get(fly.body, "unknown")] = [int(line[0]) + 1, int(line[1]) + (1 if float(fly.step) > twice else 0), maxf(float(line[2]), float(fly.step))]
+ 									if float(fly.step) > FAST:
+ 										T.fast.append([fly.step, fly.from, "planet %d, seed %d, tick %d: %.0f units on tick %d of %d, from %.1f bh off, the enemy's own %.0f, after a %s, ended: %s; %s" % [planet, sd, began, fly.step, fly.at, now - began, fly.from, fly.own, "last hit" if fly.how == "last" else "break", how, fly.why]])
+ 									T.past += 1 if fly.past else 0
+@@ -435,7 +444,7 @@ func _pad(S: SimState, s: int, p: Dictionary, t: int) -> SimIntent:
+ 	p.sy = 0.7 if way == 2 else 0.0
+ 	i.sig = true
+ 	i.sigHeld = true
+-	p.hold = [2, 2, 14, 32][(t / 35) % 4]
++	p.hold = ([2, 32, 56, 88] if _hard else [2, 2, 14, 32])[(t / 35) % 4]
+ 	i.mx = p.sx
+ 	i.my = p.sy
+ 	return i
+@@ -539,6 +548,11 @@ func _rows(O: Dictionary, N: Dictionary, C: Dictionary, whole: bool) -> void:
+ 	print("  print PC| ... with a house under way %d of the %d flights that had one, without %d of %d; with the side changed on the way %d of %d" % [N.househit, N.house, f.size() - int(N.househit), N.step.size() - int(N.house), N.turnedhit, N.turned])
+ 	print("  print PC| flights longer than %d ticks, held up on their way: %d of %d, the longest %.0f; %d of them landed, %d ended as a miss at the %d ticks a flight may take in all" % [int(DirPileChase.cfg().flight.maxTicks), N.held, N.fly.size(), _at(N.fly, 1.0), N.heldhit, int(N.ends.get("miss long", 0)), int(DirPileChase.cfg().flight.heldTicks)])
+ 	_row(int(N.past) == 0, true, "flights with a step past their own limit: %d of %d (0)" % [N.past, N.fly.size()])
++	var over: int = 0
++	for x in N.by:
++		over += int(N.by[x][1])
++		print("  print PC| flights after %s: %d, %.2f a minute; faster than twice the player's own flat out %d, %.2f a minute; the longest step %.0f units" % [x, N.by[x][0], int(N.by[x][0]) / maxf(N.mins, 0.01), N.by[x][1], int(N.by[x][1]) / maxf(N.mins, 0.01), N.by[x][2]])
++	print("  print PC| flights faster than twice flat out in all: %d of %d, %.2f a minute; the player's B %s" % [over, N.fly.size(), over / maxf(N.mins, 0.01), "a tap or held to level 1, 2 or 3 (--hard)" if _hard else "never held past level 1"])
+ 	for x in N.tops.slice(0, 10):
+ 		print("  print PC|   " + String(x))
+ 	for x in N.cuts:
