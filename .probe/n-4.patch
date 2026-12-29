@@ -1,0 +1,64 @@
+World, 28 December (EP): a house's hole is read between columns and depth rows, as the ground is; the check names each house left standing. After undermined-houses, undermined-world and beam-house-check, on perf/joined-next. NOT PARSED, NOT RUN.
+
+diff --git a/sim/world/structures.gd b/sim/world/structures.gd
+index 02d9bcb..51bc943 100644
+--- a/sim/world/structures.gd
++++ b/sim/world/structures.gd
+@@ -87,6 +87,27 @@ static func setUndermine(on: bool) -> void:
+ 
+ 
+ ## The furthest the ground under building bi's middle or a side has been dug below what it was built on: the planet store's marks there and the strip's.
++## What the columns (or the depth rows) have taken at (x, z), read between columns and rows as WorldTerrain.groundY reads the ground: the nearest column and row alone miss a hole that lies
++## between two rows, 300 units apart, and a house stood over it.
++static func _digAt(S: SimState, x: float, z: float, rows: bool) -> float:
++	var c: float = SimWrap.wrap(x) / SimConst.COL
++	var f: float = c - floor(c)
++	var i: int = int(floor(c))
++	var j: int = (i + 1) % SimConst.NC
++	if not rows or z == 0.0:
++		return S.deform[i] + (S.deform[j] - S.deform[i]) * f
++	var t: float = clampf((z - WorldTerrain.ROW_Z0) / WorldTerrain.ROW_STEP, 0.0, float(WorldTerrain.ROWS - 1))
++	var k0: int = int(floor(t))
++	var fz: float = t - float(k0)
++	var k1: int = mini(k0 + 1, WorldTerrain.ROWS - 1)
++	var a0: PackedFloat32Array = WorldTerrain.rowArr(S, k0)
++	var d0: float = a0[i] + (a0[j] - a0[i]) * f
++	if fz != 0.0 and k1 != k0:
++		var a1: PackedFloat32Array = WorldTerrain.rowArr(S, k1)
++		d0 += (a1[i] + (a1[j] - a1[i]) * f - d0) * fz
++	return d0
++
++
+ static func holeDrop(S: SimState, bi: int, b) -> float:
+ 	var planet: bool = S.planetGen >= 3 and "store" in S and S.frame != null and S.bDir.size() == S.buildings.size() * 3
+ 	var rows: bool = S.depthOn and not S.deformZ.is_empty()
+@@ -101,11 +122,7 @@ static func holeDrop(S: SimState, bi: int, b) -> float:
+ 			else:
+ 				SimField.placeAt(S, px, pz)
+ 				d = WorldStore.heightDelta(S, SimField.ox, SimField.oy, SimField.oz)
+-		var col: int = posmod(int(floor(px / SimConst.COL)), SimConst.NC)
+-		if rows:
+-			d += WorldTerrain.rowArr(S, WorldTerrain.rowOfZ(pz))[col]
+-		else:
+-			d += S.deform[col]
++		d += _digAt(S, px, pz, rows)
+ 		low = minf(low, d)
+ 	return -low
+ 
+diff --git a/sim/world/tools/beam_house_check.gd b/sim/world/tools/beam_house_check.gd
+index 7020a50..df1b86f 100644
+--- a/sim/world/tools/beam_house_check.gd
++++ b/sim/world/tools/beam_house_check.gd
+@@ -209,6 +209,12 @@ func _shot(found: Array, tier: int, on: bool) -> Dictionary:
+ 			if sunk > DROP:
+ 				leftGround += 1
+ 				worst = maxf(worst, sunk)
++	for i in watch:   # each house still over a hole: is it a call that never came, or one that was refused? (read last: it changes the match)
++		var h = S.buildings[i]
++		if on and h.alive and WorldStructures.holeDrop(S, i, h) > DROP:
++			var said: float = WorldStructures.holeDrop(S, i, h)
++			WorldStructures.undermined(S, h.x, 900.0, null)
++			print("    left standing: house %d at x %.0f z %.0f, %.0f units of hole, its ground fell on tick %s; asked again now it %s" % [i, h.x, h.z, said, holeAt.get(i, "never"), "stays" if h.alive else "falls"])
+ 	var lines: Array = []
+ 	for i in holeAt:
+ 		var b = S.buildings[i]
