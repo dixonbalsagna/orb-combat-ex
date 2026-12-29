@@ -1,0 +1,41 @@
+diff --git a/net/tools/skid_rollback_check.gd b/net/tools/skid_rollback_check.gd
+index 4e3c82f09..ed60faadf 100644
+--- a/net/tools/skid_rollback_check.gd
++++ b/net/tools/skid_rollback_check.gd
+@@ -92,6 +92,10 @@ func _init() -> void:
+ 	_switches(true)
+ 	print("      on: the skid (setup), hands off, shots in a skid, the throw along the ground; the data's own: skid.json %s, hands off %s, the trench %s" % [
+ 		"on" if SimSkid.enabled() else "off", "on" if bool(DirHands.cfg().get("enabled", false)) else "off", "on" if WorldTrench.on() else "off"])
++	for a in args:
++		if String(a).begins_with("--fresh="):
++			SimField.freshEach = int(String(a).trim_prefix("--fresh="))
++			print("  every tick starts fresh: %d (1 the columns, 2 the store's index)" % SimField.freshEach)
+ 	if "--cost" in args:
+ 		_cost()
+ 		_switches(false)
+diff --git a/sim/core/field.gd b/sim/core/field.gd
+index b03e75d25..6dac859de 100644
+--- a/sim/core/field.gd
++++ b/sim/core/field.gd
+@@ -248,7 +248,21 @@ static func letGo() -> void:
+ 
+ 
+ ## The tick's start: a scope a tick left open is closed, and this match is the one reading.
++static var freshEach: int = 0   # tests only: what a tick starts without: 1 the columns' memos, 2 the store's index
++
++
+ static func bindStep(S: SimState) -> void:
++	if freshEach & 1:
++		_sh = -1
++		_other = {}
++		_stampTop += 1
++		_serial = _stampTop
++		_bKey = 0
++		_bHave = {}
++		_riseH = -1
++		_holesAt = -1
++	if freshEach & 2:
++		WorldStore._ix.clear()
+ 	_far = 0
+ 	_held = false
+ 	cur = S if S.frame != null else null
