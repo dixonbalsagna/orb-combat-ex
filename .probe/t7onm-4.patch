@@ -1,0 +1,167 @@
+diff --git a/data/render/sight-line.json b/data/render/sight-line.json
+index b052aec15028bacb691e43cce24a971095a7ac4c..911b660c897af5ae9cc6cb843ed1571ed3e54169 100644
+--- a/data/render/sight-line.json
++++ b/data/render/sight-line.json
+@@ -4,7 +4,7 @@
+   "swingLine": false,
+   "endsOnWater": false,
+   "ramp": {
+-    "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's lensFloor (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. top: how high over the line's lowest ground land may stand at most, units (67.5 is 0.9 of a body; 0: no such limit), out to reach; reach: how far in front of the line it runs like that, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. opens: how much of a dig on the line opens the ground in front of it, 0 to 1. 0: nothing, a hit moves only the ground it dug or lifted itself (docs/design/ground-that-breaks.md 3.4); 1: all of it, down to the floor; from 0 up dig and digBack count. dig: from the bottom of a dug place the opened ground climbs at this slope, so the view reaches its floor; it may be steeper than slope, and the steeper it is the less untouched land goes down; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. Page words: nearramp, nonearramp.",
++    "_about": "Off. On: near ground is held down by where it lies, not by where the camera stands this frame (render/core/near_ramp.gd; docs/rendering/near-ramp.md), so it keeps its shape while the camera moves. Only with Camera's lensFloor (data/camera/swing.json) on. slope: how steeply the ramp climbs from the fight's line toward the camera, a share of the way; the lens has to look down on the line more steeply than this wherever land stands to it. top: how high over the line's lowest ground land may stand at most, units (67.5 is 0.9 of a body; 0: no such limit), out to reach; reach: how far in front of the line it runs like that, units; beyond: how much more steeply it climbs past that. side: how far to either side the line's lowest ground counts, a share of the way in front. liftOut, liftMost: ground a hit raised on the line lets the ground in front stand up as well, out to liftOut times that height, liftMost units at most. opens: how much of a dig on the line opens the ground in front of it, 0 to 1. 0: nothing, a hit moves only the ground it dug or lifted itself (docs/design/ground-that-breaks.md 3.4); 1: all of it, down to the floor; from 0 up dig and digBack count. dig: from the bottom of a dug place the opened ground climbs at this slope, so the view reaches its floor; it may be steeper than slope, and the steeper it is the less untouched land goes down; digBack: how fast it closes again further out. letGo: after a turn of the planet, land the line left held stays held but where it's nearer the new line than this slope. Page words: nearramp, nonearramp.",
+     "on": false,
+     "slope": 0.1,
+     "top": 67.5,
+@@ -14,6 +14,8 @@
+     "dig": 0.14,
+     "digBack": 0.5,
+     "letGo": 1.0,
+-    "opens": 0
++    "opens": 0,
++    "liftOut": 8,
++    "liftMost": 200
+   }
+ }
+diff --git a/render/core/near_ramp.gd b/render/core/near_ramp.gd
+index c42773e5937b940934756952074afc4f1607455d..50f42b274b8571f858442fa63233136e3841fb6f 100644
+--- a/render/core/near_ramp.gd
++++ b/render/core/near_ramp.gd
+@@ -130,11 +130,16 @@ class Line extends RefCounted:
+ 		return p * cos(a) + h * sin(a)
+ 
+ 
++static var lift_old: bool = "--rampliftold" in OS.get_cmdline_user_args()   # tests: a hit's lift fades a unit for every unit out, as before liftOut
++static var tell: bool = "--ramptell" in OS.get_cmdline_user_args()          # tests: why says where the line's ground at a place comes from
++var _field: RenderTileField
++
++
+ ## data/render/sight-line.json's ramp: its numbers.
+ static func numbers() -> Dictionary:
+ 	if _data.is_empty():
+ 		var d = RenderTileGround.sight_data().get("ramp")
+-		_data = d if d is Dictionary else {"on": false, "slope": 0.10, "top": 67.5, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.14, "digBack": 0.5, "letGo": 1.0, "opens": 0.0}
++		_data = d if d is Dictionary else {"on": false, "slope": 0.10, "top": 67.5, "reach": 3000.0, "beyond": 1.0, "side": 0.43, "dig": 0.14, "digBack": 0.5, "letGo": 1.0, "opens": 0.0, "liftOut": 8.0, "liftMost": 200.0}
+ 	return _data
+ 
+ 
+@@ -162,6 +167,7 @@ static func wanted(args: Dictionary) -> bool:
+ func update(S: SimState, field: RenderTileField, pv: Vector3, hd: Vector3, sd: Vector3, half: float, turn: bool, lens: Vector3 = Vector3.ZERO) -> void:
+ 	var t0: int = Time.get_ticks_usec()
+ 	var r: float = field.R
++	_field = field
+ 	if line == null or _S != S:
+ 		_S = S
+ 		line = Line.new()
+@@ -889,7 +895,8 @@ static func _span(st: PackedFloat64Array, k: int) -> Array:
+ func uniforms(mats: Array, pv: Vector3, r: float) -> void:
+ 	var nd: Dictionary = numbers()
+ 	var u: Dictionary = {"ramp_n": 1 + held.size(), "ramp_r": r, "ramp_u": _fold(line.place(pv, r)), "plane_tex": tex,
+-		"ramp_k": Vector4(float(nd.slope), float(nd.reach), float(nd.beyond), float(nd.side)), "ramp_dig": Vector4(_dig(), float(nd.digBack), float(nd.letGo), float(nd.top) if float(nd.top) > 0.0 else NONE)}
++		"ramp_k": Vector4(float(nd.slope), float(nd.reach), float(nd.beyond), float(nd.side)), "ramp_dig": Vector4(_dig(), float(nd.digBack), float(nd.letGo), float(nd.top) if float(nd.top) > 0.0 else NONE),
++		"ramp_lift": Vector2(1.0, 0.0) if lift_old else Vector2(float(nd.liftOut), float(nd.liftMost))}
+ 	for i in range(held.size()):
+ 		var l: Line = held[i]
+ 		var x: float = 0.5 * float(l.lo + l.hi) * STEP
+@@ -970,6 +977,8 @@ func why(d: Vector3, pv: Vector3, hd: Vector3, sd: Vector3, r: float) -> PackedF
+ 			var xa: float = l.place(d, r)
+ 			out[2 + i] = maxf(_limit(l, xa, xa - 0.5 * float(l.lo + l.hi) * STEP, za, 1.0), out[4] - float(numbers().letGo) * z)
+ 	var lv: float = clampf(log(maxf(float(numbers().side) * z / STEP, 0.5)) / log(2.0) + 1.0, 0.0, float(ROWS - 1))
++	if tell:
++		_tell(d, x, z)
+ 	out[5] = lerpf(_row(line, int(lv), x), _row(line, mini(int(lv) + 1, ROWS - 1), x), lv - float(int(lv)))
+ 	return out
+ 
+@@ -983,7 +992,18 @@ static func _limit(l: Line, x: float, du: float, z: float, opened: float) -> flo
+ 	var r1: int = mini(r0 + 1, ROWS - 1)
+ 	var e: float = lerpf(_row(l, r0, x), _row(l, r1, x), lv - float(r0))
+ 	var dg: float = 0.0 if not l.dug else (e - lerpf(_row(l, ROWS + r0, x), _row(l, ROWS + r1, x), lv - float(r0))) * opened
+-	return e + _climb(z) + float(nd.beyond) * (maxf(z - float(nd.reach), 0.0) + maxf(absf(du) - FADE.x, 0.0)) - share(dg, z) + maxf(-dg - z, 0.0)
++	return e + _climb(z) + float(nd.beyond) * (maxf(z - float(nd.reach), 0.0) + maxf(absf(du) - FADE.x, 0.0)) - share(dg, z) + _raised(-dg, z)
++
++
++## How much of a hit's lift up on the line (a crater's rim, a trench's lip, a heap) the land z in front of it may stand up as well. The land there was raised by the same hit: a lift fades out over liftOut times its own
++## height, liftMost units at most, and never sooner than a unit for a unit. (A unit for every unit out, whatever its height, pressed a rim 11 high flat 11 units in front of the line, and that edge went along with a turn.)
++static func _raised(up: float, z: float) -> float:
++	return maxf(up - z * up / _lift_reach(up), 0.0) if up > 0.0 else 0.0
++
++
++static func _lift_reach(up: float) -> float:
++	var nd: Dictionary = numbers()
++	return up if lift_old else maxf(up, minf(float(nd.liftOut) * up, float(nd.liftMost)))
+ 
+ 
+ ## How far over the line's lowest ground land may stand z in front of it: up the slope as far as the top (0: there's none).
+@@ -1005,3 +1025,29 @@ static func share(dg: float, z: float) -> float:
+ 	var rise: float = float(nd.slope) - _dig()
+ 	var far: float = dg / _dig()
+ 	return maxf(dg + rise * minf(z, far) - float(nd.digBack) * maxf(z - far, 0.0), 0.0) if dg > 0.0 else 0.0
++
++
++## For a log: the line's two points beside place x, how each was read and what the match has there; and the match's marks that raise or dig the place d itself.
++func _tell(d: Vector3, x: float, z: float) -> void:
++	var s: String = ""
++	var k0: int = floori(x / STEP)
++	for k in [k0, k0 + 1]:
++		var at: Vector3 = line.at(float(k) * STEP, _field.R)
++		var q: int = k & (N - 1)
++		var mine: Vector2 = _field.line_ground(at)
++		var lvl: int = RenderTileField.LEVELS - 1   # the finest tile there
++		while lvl >= 0 and not _field._layer.has(RenderTileField.key_at(at, lvl)):
++			lvl -= 1
++		var g = _ahead.get(k)
++		var how: String = "standing line, from the match" if not _turning else ("the end line's own point, from the match" if g != null and (at - (g[0] as Vector3)).length() * _field.R < AT else ("between two others" if _kn[q] != k else "from a tile"))
++		s += " | point %d (%s; tile level %d): before a hit %.1f, with them %.1f; the match: %.1f, its water %.1f, its marks %+.1f, of those bowls and rims %+.1f" % [k, how, lvl, line.rows[q], line.rows[N * ROWS + q], mine.x, maxf(mine.y, -9999.0), WorldStore.heightDelta(_S, at.x, at.y, at.z), WorldStore.bowlsAt(_S, at.x, at.y, at.z)]
++	var all: float = WorldStore.heightDelta(_S, d.x, d.y, d.z)
++	s += " | the place: untouched %.1f, its marks %+.1f" % [_field.line_ground(d).x, all]
++	for i in range(int(_S.storeN)):
++		var less: float = all - WorldStore.heightDeltaX(_S, d.x, d.y, d.z, i)
++		if absf(less) > 0.5:
++			var rec: Array = []
++			for j in range(WorldStore.STRIDE):
++				rec.append(snappedf(float(_S.store[i * WorldStore.STRIDE + j]), 0.001))
++			s += " | mark %d of %d gives %+.1f: kind %d %s" % [i, int(_S.storeN), less, int(rec[0]), rec]
++	print("RAMP TELL %.1f in front%s" % [z, s])
+diff --git a/render/shaders/tile_read.gdshaderinc b/render/shaders/tile_read.gdshaderinc
+index cda9e43d858d0a6e310f018ae3754fcb54874063..1abc16f0c49b2596e5748e53c791c7a7965ee6a4 100644
+--- a/render/shaders/tile_read.gdshaderinc
++++ b/render/shaders/tile_read.gdshaderinc
+@@ -432,6 +432,7 @@ uniform int ramp_n = 0;                  // 0: the sight line (tile_fore), as be
+ uniform float ramp_r = 1.0;              // the planet's radius, units
+ uniform vec4 ramp_k = vec4(0.10, 3000.0, 1.0, 0.43);    // slope, reach, beyond, side
+ uniform vec4 ramp_dig = vec4(0.10, 0.5, 1.0, 67.5);     // dig, digBack, letGo; how high over the line the slope climbs at most
++uniform vec2 ramp_lift = vec2(8.0, 200.0);                // how far a hit's lift of the line reaches out in front of it: this many times its height, so many units at most
+ uniform float ramp_u = 0.0;              // the camera's place along the line, folded to the texture's length
+ // plane_tex holds the ramp's lines while it's on: 512 points 32 units apart; for the line now and each held one 8 rows of its ground, then 8 of the same ground as it's dug
+ uniform vec3 ramp_p1 = vec3(0.0, 1.0, 0.0);
+@@ -464,7 +465,7 @@ float ramp_limit(int o, float x, float du, float z) {
+ 	float dg = e - mix(ramp_row(o + 8 + r0, x), ramp_row(o + 8 + r1, x), f);   // under 0: a hit lifted the line
+ 	float far = dg / ramp_dig.x;
+ 	float open = dg > 0.0 ? max(dg + (ramp_k.x - ramp_dig.x) * min(z, far) - ramp_dig.y * max(z - far, 0.0), 0.0) : 0.0;
+-	return e + min(ramp_k.x * min(z, ramp_k.y), ramp_dig.w) + ramp_k.z * (max(z - ramp_k.y, 0.0) + max(abs(du) - RAMP_FADE.x, 0.0)) - open + max(-dg - z, 0.0);
++	return e + min(ramp_k.x * min(z, ramp_k.y), ramp_dig.w) + ramp_k.z * (max(z - ramp_k.y, 0.0) + max(abs(du) - RAMP_FADE.x, 0.0)) - open + (dg < 0.0 ? max(-dg + z * dg / max(-dg, min(-dg * ramp_lift.x, ramp_lift.y)), 0.0) : 0.0);   // (RenderNearRamp._raised)
+ }
+ 
+ // A line a turn left: what it held stays held, but for the land within letGo's slope of the line now.
+diff --git a/tools/schemas/render-sight-line.schema.json b/tools/schemas/render-sight-line.schema.json
+index 35e405571b30034e32ed16dd6c49bcfb3b163b0f..75cd396792cf0d77040320cbf952a744725bfb1c 100644
+--- a/tools/schemas/render-sight-line.schema.json
++++ b/tools/schemas/render-sight-line.schema.json
+@@ -15,7 +15,7 @@
+       "type": "object",
+       "patternProperties": { "^_": {} },
+       "additionalProperties": false,
+-      "required": ["on", "slope", "top", "reach", "beyond", "side", "dig", "digBack", "letGo", "opens"],
++      "required": ["on", "slope", "top", "reach", "beyond", "side", "dig", "digBack", "letGo", "opens", "liftOut", "liftMost"],
+       "properties": {
+         "on": { "type": "boolean" },
+         "slope": { "type": "number", "minimum": 0.05, "maximum": 0.6 },
+@@ -26,7 +26,9 @@
+         "dig": { "type": "number", "minimum": 0.05, "maximum": 0.6 },
+         "digBack": { "type": "number", "minimum": 0.05, "maximum": 10 },
+         "letGo": { "type": "number", "minimum": 0.1, "maximum": 10 },
+-        "opens": { "type": "number", "minimum": 0, "maximum": 1 }
++        "opens": { "type": "number", "minimum": 0, "maximum": 1 },
++        "liftOut": { "type": "number", "minimum": 1, "maximum": 20 },
++        "liftMost": { "type": "number", "minimum": 0, "maximum": 1000 }
+       }
+     }
+   }
