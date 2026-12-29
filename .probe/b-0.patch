@@ -1,0 +1,321 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index 9c5c3d7..291986b 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -706,9 +706,6 @@ func _t6() -> void:
+ 	var went: int = 0
+ 	var struck: int = 0
+ 	var away: int = 0
+-	var tipSends: int = 0   # with the tips on (section 2.1's note): building sends followed, the course tipped toward the building, and before its strike
+-	var tipTurned: int = 0
+-	var tipEarly: int = 0
+ 	var names: Dictionary = {}
+ 	var cas0: float = S.world.casualties
+ 	for k in range(40):
+@@ -745,16 +742,9 @@ func _t6() -> void:
+ 		var b = S.buildings[bi]
+ 		var hp0: float = b.hp
+ 		went += 1
+-		var tippedAt: int = -1
+-		var struckAt: int = -1
+ 		for _t in range(900):
+ 			A.hp = A.maxhp   # (the check's: the seat stays up while the flight is followed)
+ 			SimCore.step(S, [SimIntent.new(), null, null, null, null])
+-			for ev in S.out.fx:
+-				if tippedAt < 0 and ev.type == "cue" and String(ev.kind) == "swing_place" and String(ev.source) == "tip" and String(ev.text) == "building":
+-					tippedAt = S.tick
+-			if struckAt < 0 and (b.hp < hp0 or not b.alive):
+-				struckAt = S.tick
+ 			S.out.fx.clear()
+ 			S.out.feed.clear()
+ 			if M.out:
+@@ -763,20 +753,102 @@ func _t6() -> void:
+ 			struck += 1
+ 		if M.out:
+ 			away += 1
+-		if DirSwing.tipOn():
+-			tipSends += 1
+-			tipTurned += 1 if tippedAt >= 0 else 0
+-			tipEarly += 1 if tippedAt >= 0 and (struckAt < 0 or tippedAt < struckAt) else 0
+ 		M = _inFight(S, 900)
+ 	print("      T6: %d falls over the town, chosen: %s" % [tried, str(names)])
+ 	ok(tried == 40 and planned == tried and knock == 0, "T6: a heavy's fall is planned by the launch planner, never the knock-back (%d of %d planned, %d knock-backs)" % [planned, tried, knock])
+ 	ok(offered > 0 and chosen > 0, "T6: a building in the blow's cone is offered (%d of %d places over the town) and taken (%d)" % [offered, tried, chosen])
+ 	ok(went > 0 and struck == went and away == went, "T6: sent at a building, the body goes through it (%d of %d struck) and goes away once it has landed (%d)" % [struck, went, away])
+-	if DirSwing.tipOn():
+-		ok(tipTurned > 0 and tipEarly == 0, "T6 with the tips on (section 2.1's note): the course tipped toward the building after %d of %d sends, at the landing, never before the strike (%d early)" % [tipTurned, tipSends, tipEarly])
+ 	ok(S.world.casualties == cas0 and cas0 == 0.0, "T6: nobody dies (bystander deaths %.0f)" % S.world.casualties)
+ 	ok(drew == 0, "T6: a heavy's fall draws nothing from the match's stream (%d of %d drew)" % [drew, tried])
+ 	SimCore.dispose(S)
++	if DirSwing.tipOn():
++		_t6tips()
++
++
++## T6 with the tips on (Game Design, rulings-2026-12-15.md section 2.1's note): a send at a building that stands tip.minDeg or more off the course tips the course toward it once the body has landed, never before the strike.
++## Every fall begins from the same quiet moment (a snapshot), so no earlier fall's tip is still turning or resting (tip.minSec). A send at a building on course already isn't meant to tip and isn't counted. Each send says what became of its tip.
++func _t6tips() -> void:
++	var S: SimState = _horde(5)
++	var M = _inFight(S, 600)
++	for _t in range(600):
++		if not S.swing.active:
++			break
++		SimCore.step(S, [SimIntent.new(), null, null, null, null])
++	M = _inFight(S, 600)
++	if M == null or S.swing.active:
++		ok(false, "T6 with the tips on: saw nothing: no quiet moment with a pack body in the fight")
++		SimCore.dispose(S)
++		return
++	var k: int = S.fighters.find(M)
++	var snap = NetSnapshot.take(S)
++	var town: float = _town(S)
++	var least: float = float(SimHorde.data().tip.minDeg)
++	var falls: int = 0
++	var onCourse: int = 0
++	var meant: int = 0
++	var turned: int = 0
++	var early: int = 0
++	for at in range(320):
++		if meant >= 5:
++			break
++		NetSnapshot.restore(S, snap)
++		var A = S.fighters[0]
++		M = S.fighters[k]
++		var face: float = 1.0 if at % 2 == 0 else -1.0
++		var x: float = SimWrap.wrap(town + float((at / 4) - 40) * 41.0 * SimConst.WS)
++		_ready(S, A, M, x)
++		A.x = SimWrap.wrap(x - 60.0 * face)
++		A.face = face
++		if at % 4 >= 2:
++			M.y += 160.0
++			A.y = M.y
++		S.horde.up = 99   # (the check's: no fall here clears a wave)
++		S.horde.felled = at   # (the planner's draw is keyed on the run's falls)
++		S.out.fx.clear()
++		S.out.feed.clear()
++		DirHorde._fell(S, A, M, 3)
++		falls += 1
++		var bi: int = -1
++		for ev in S.out.fx:
++			if ev.type == "launch_plan" and String(ev.chosen) == "BUILDING SMASH":
++				bi = int(String(ev.text).split("|")[0].split(" ")[1].split("#")[1])
++		if bi < 0:
++			continue
++		var off: float = absf(DirSwing._buildingTurn(S, A, bi))
++		if off < least:
++			onCourse += 1
++			continue
++		meant += 1
++		var b = S.buildings[bi]
++		var hp0: float = b.hp
++		var said: Array = []
++		var tip: int = -1
++		var struck: int = -1
++		var landed: int = -1
++		for t in range(960):
++			for l in S.out.feed:
++				if String(l.tag) == "SWING tip":
++					said.append(String(l.sub))
++			S.out.fx.clear()
++			S.out.feed.clear()
++			if tip >= 0 or (landed >= 0 and t > landed + 60):
++				break
++			A.hp = A.maxhp
++			SimCore.step(S, [SimIntent.new(), null, null, null, null])
++			for ev in S.out.fx:
++				if tip < 0 and ev.type == "cue" and String(ev.kind) == "swing_place" and String(ev.source) == "tip" and String(ev.text) == "building":
++					tip = t
++			if struck < 0 and (b.hp < hp0 or not b.alive):
++				struck = t
++			if landed < 0 and M.out:
++				landed = t
++				if tip < 0:
++					said.append("(landed: rest rule '%s', turning %s, a tip waiting %s)" % [DirSwing.restRule(S), str(S.swing.active), str(DirHorde.tipWaiting(S))])
++		turned += 1 if tip >= 0 else 0
++		early += 1 if tip >= 0 and (struck < 0 or tip < struck) else 0
++		print("  T6 read: fall %d, building %d, %.1f degrees off: struck on tick %d, landed %d, tipped %d; said: %s" % [at, bi, off, struck, landed, tip, "; ".join(said)])
++	SimCore.dispose(S)
++	ok(meant >= 3 and turned == meant and early == 0, "T6 with the tips on (section 2.1's note): %sthe course tipped toward the building after %d of %d sends meant to (3 at least; %s degrees off or more), at the landing, never before the strike (%d early); %d more sends at a building on course already, %d falls in all" % ["saw nothing, or too little: " if meant < 3 else "", turned, meant, str(least), early, onCourse, falls])
+ 
+ 
+ ## The first pack body in the fight, stepping an idle pad up to `ticks` ticks for one; null if none comes.
+@@ -3562,6 +3634,7 @@ func _t18() -> void:
+ 	# the no-offer read: DirHorde.roofWhyForTests reads a closed ration's fall too, and changes nothing (the run's hash the same with it on and off)
+ 	var hs: Array = []
+ 	var log: Array = []
++	var drift: Array = [[], [], [], []]   # at each fall, in body heights: the player from the starting spot, from the nearest house to the side, over that house's roof, and over the ground
+ 	for on in [false, true]:
+ 		DirHorde.roofWhyForTests = on
+ 		DirHorde.roofWhyLog = []
+@@ -3570,9 +3643,16 @@ func _t18() -> void:
+ 		var S8 := SimCore.createSim()
+ 		SimCore.newMatch(S8, 33, {"p1": false, "p2": true}, su)
+ 		S8.horde.wave = 2
++		var x8: float = S8.fighters[0].x
+ 		for t in range(2400):
+ 			S8.fighters[0].hp = S8.fighters[0].maxhp
+ 			SimCore.step(S8, [_qmasher(S8, 0, t, 12, 1, "XXB"), null, null, null, null])
++			while on and drift[0].size() < DirHorde.roofWhyLog.size():
++				var h8: Array = _roofNear(S8, S8.fighters[0])
++				drift[0].append(int(round(absf(SimWrap.sdx(x8, S8.fighters[0].x)) / BHU)))
++				drift[1].append(h8[0])
++				drift[2].append(h8[1])
++				drift[3].append(int(round((S8.fighters[0].y - WorldTerrain.groundY(S8, S8.fighters[0].x)) / BHU)))
+ 			S8.out.fx.clear()
+ 			S8.out.feed.clear()
+ 		hs.append(str(SimHash.stateHash(S8).gameplay))
+@@ -3586,6 +3666,7 @@ func _t18() -> void:
+ 		why[String(e[3])] = int(why.get(String(e[3]), 0)) + 1
+ 	var known: bool = why.keys().all(func(k): return ["no house in reach", "no house ahead", "outside the cone", "no arc plan", "offered", "ration closed"].has(k))
+ 	ok(hs[0] == hs[1] and log.size() > 0 and known, "T18 no-offer read: on, the run's hash is the one it has off (%s, %s); %d felling sends read: %s" % [hs[0], hs[1], log.size(), str(why)])
++	print("  T18 read: at each of those falls, in body heights: the player from the starting spot %s; from the nearest house to the side %s (it counts within %s); over that house's roof %s (it counts within %s); over the ground %s" % [str(drift[0]), str(drift[1]), str(WorldBrunt.roofCfg().capAsideBh), str(drift[2]), str(WorldBrunt.roofCfg().capBelowBh), str(drift[3])])
+ 	# off: nothing of it (a pack fall's ask with the switch off offers no roof)
+ 	WorldBrunt.setRoof(false)
+ 	var S4 := _stage([[1.5, 0.0, 1]], 1.0)
+@@ -3949,8 +4030,20 @@ func _t21() -> void:
+ 	ok(not got.is_empty() and float(gl[0]) == 1.0 and float(gl[1]) <= float(rr.depthMax), "T21 staged: a felled fodder by the start town is sent into a row-%d house %.0f off the blow's line in depth, bent %.2f (tan; 20 degrees is %.2f, %s is %.2f): the allowance lets it in (%s)" % [int(gl[0]), float(gl[1]), float(gl[2]) / maxf(1.0, float(gl[3])), t20, str(rr.coneDeg), tMax, str(got.get("scene", []))])
+ 	ok(not got.is_empty() and offChosen != "" and (offChosen != "ROOF SMASH" or (offLast.size() == 4 and float(offLast[2]) <= t20 * float(offLast[3]) + 1e-6)), "T21 staged, the allowance off: the same fall takes no house past the 20 degree cone (chose %s; roofWhy %s; house %s)" % [offChosen, offWhy, str(offLast)])
+ 	# seeded, World's pack landing on: every roof send within the bounds; the cone's refusals by row; the allowance off: none past 20 degrees
++	_roofStarts()
++	# the place: along the towns from today's start, the first with three row-1 houses in the send's reach (_roofPlace), found before anything is played; the player stays by it (_byTown), the same in both arms
+ 	var runs: Array = []
++	var su0: Dictionary = PLAYS.duplicate(true)
++	su0.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
++	var S0 := SimCore.createSim()
++	SimCore.newMatch(S0, 33, {"p1": false, "p2": true}, su0)
++	var spot: Dictionary = _roofPlace(S0)
++	var where: String = "seed 33, planet 7, %s, generation %d, %s" % [WorldPlanetSize.nameOfCols(S0.planetNC), S0.planetGen, String(spot.said)]
++	print("  T21 read: " + where)
++	SimCore.dispose(S0)
+ 	for on in [true, false]:
++		if not spot.ok:
++			break
+ 		rr.enabled = on
+ 		WorldBrunt.setPackLand(true)
+ 		DirHorde.roofWhyForTests = true
+@@ -3960,16 +4053,26 @@ func _t21() -> void:
+ 		su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+ 		var S3 := SimCore.createSim()
+ 		SimCore.newMatch(S3, 33, {"p1": false, "p2": true}, su)
++		var dx3: float = SimWrap.sdx(S3.fighters[0].x, float(spot.x))
++		for q in range(SimHorde.seats):   # the seats to the place, as SimHorde.start moves them to World's
++			var P = S3.fighters[q]
++			if not P.out:
++				P.x = SimWrap.wrap(P.x + dx3)
++				P.y = maxf(float(spot.top) + 5.0 * BHU, WorldTerrain.groundY(S3, P.x))
++				P.vx = 0.0
++				P.vy = 0.0
+ 		for t in range(5400):
+ 			S3.fighters[0].hp = S3.fighters[0].maxhp
+-			SimCore.step(S3, [_qmasher(S3, 0, t, 12, 1, "XXB"), null, null, null, null])
++			SimCore.step(S3, [_byTown(S3, 0, t, float(spot.x), float(spot.top)), null, null, null, null])
+ 			S3.out.fx.clear()
+ 			S3.out.feed.clear()
+ 		SimCore.dispose(S3)
+ 		var sends: int = 0
+ 		var past: int = 0
+ 		var wide: int = 0
++		var whys: Dictionary = {}
+ 		for e in DirHorde.roofWhyLog:
++			whys[String(e[3])] = int(whys.get(String(e[3]), 0)) + 1
+ 			if String(e[4]) == "ROOF SMASH" and (e[5] as Array).size() == 4:
+ 				var h: Array = e[5]
+ 				sends += 1
+@@ -3990,7 +4093,7 @@ func _t21() -> void:
+ 					bounds[1] += 1 if inB else 0
+ 				elif not inB:
+ 					bounds[2] += 1
+-		runs.append([sends, past, wide, rows])
++		runs.append([sends, past, wide, rows, "%d falls asked %s" % [DirHorde.roofWhyLog.size(), str(whys)]])
+ 	rr.enabled = keepOn
+ 	WorldBrunt.setPackLand(false)
+ 	WorldBrunt.setRoof(false)
+@@ -3999,8 +4102,87 @@ func _t21() -> void:
+ 	DirLaunch.roofConeLogOn = false
+ 	DirLaunch.roofConeLog = []
+ 	ok(bounds[0] > 0 and bounds[1] == bounds[0] and bounds[2] > 0, "T21 bounds: every house the allowance let in was within %s in depth and %s degrees (%d of %d, staged and seeded); %d past a bound turned away" % [str(rr.depthMax), str(rr.coneDeg), bounds[1], bounds[0], bounds[2]])
+-	ok(runs[0][0] > 0 and runs[0][1] == 0, "T21 hard row: with pack landing on, %d roof sends, %d more than %s off in depth or bent more than %s degrees (0); %d of them bent past 20 degrees by the allowance; the cone's refusals by row %s" % [runs[0][0], runs[0][1], str(rr.depthMax), str(rr.coneDeg), runs[0][2], str(runs[0][3])])
+-	ok(runs[1][2] == 0, "T21 hard row, the allowance off: %d roof sends, none bent more than 20 degrees (%d); the cone's refusals by row %s" % [runs[1][0], runs[1][2], str(runs[1][3])])
++	if not spot.ok:
++		ok(false, "T21 hard row: saw nothing: no place with three row-1 houses in a roof send's reach (%s)" % where)
++		return
++	ok(runs[0][0] >= 3 and runs[0][1] == 0, "T21 hard row: with pack landing on, the player by the town (%s), %s: %d roof sends (3 at least), %d more than %s off in depth or bent more than %s degrees (0); %d of them bent past 20 degrees by the allowance; the cone's refusals by row %s" % [where, runs[0][4], runs[0][0], runs[0][1], str(rr.depthMax), str(rr.coneDeg), runs[0][2], str(runs[0][3])])
++	ok(runs[1][2] == 0, "T21 hard row, the allowance off, the same start and player: %s: %d roof sends, none bent more than 20 degrees (%d); the cone's refusals by row %s" % [runs[1][4], runs[1][0], runs[1][2], str(runs[1][3])])
++
++
++## T21's player, by the town at x and its roofs at height top: more than 6 body heights to the side, over 8 above the roofs (in the air) or under 2, the stick flies back and nothing is pressed; within that, the masher as ever.
++func _byTown(S: SimState, s: int, t: int, hx: float, top: float) -> SimIntent:
++	var a = S.fighters[s]
++	var side: float = SimWrap.sdx(a.x, hx) / BHU
++	var over: float = (a.y - top) / BHU
++	var stands: bool = a.y <= WorldTerrain.groundY(S, a.x) + 10.0
++	if absf(side) <= 6.0 and over >= 2.0 and (over <= 8.0 or stands):
++		return _qmasher(S, s, t, 12, 1, "XXB")
++	var i := SimIntent.new()
++	i.mode = 0
++	i.mx = clampf(side / 2.0, -1.0, 1.0)
++	i.my = clampf((5.0 - over) / 2.0, -1.0, 1.0)
++	return i
++
++
++## T21's place: along the towns from where the first seat stands, the first clear, dry spot by a row-1 house with three row-1 houses in the send's own reach (WorldBrunt.roofCandidates) of a body 5 body heights over that house's roof.
++## {"ok", "x", "top": that roof's height, "said"}. Moves the first seat about: for a match that's thrown away.
++func _roofPlace(S: SimState) -> Dictionary:
++	var A = S.fighters[0]
++	var x0: float = A.x
++	var hs: Array = []
++	for k in range(S.buildings.size()):
++		var b = S.buildings[k]
++		if WorldBrunt.roofTarget(b) and b.row == 1.0 and b.z <= WorldBrunt.BR_Z_FRONT and -b.z <= WorldBrunt.BR_Z_BACK:
++			var d: float = SimWrap.sdx(x0, b.x)
++			hs.append([d if d >= 0.0 else d + SimConst.W, k])
++	hs.sort_custom(func(p, q): return p[0] < q[0] or (p[0] == q[0] and p[1] < q[1]))
++	var tried: int = 0
++	for h in hs:
++		var b = S.buildings[int(h[1])]
++		var top: float = WorldStructures.baseY(S, b) + WorldStructures.curH(b)
++		for off in [0.0, 600.0, -600.0]:
++			var x: float = SimWrap.wrap(b.x + off)
++			var g: float = WorldTerrain.groundY(S, x)
++			tried += 1
++			if g > top + 3.0 * BHU or WorldTerrain.seaAt(S, x) or WorldWater.surfaceAt(S, x) > g + 1.0 or not WorldBrunt.startClearAt(S, x):
++				continue
++			A.x = x
++			A.y = top + 5.0 * BHU
++			var near: int = WorldBrunt.roofCandidates(S, A, A).filter(func(q): return S.buildings[int(q)].row == 1.0).size()
++			if near >= 3:
++				return {"ok": true, "x": x, "top": top, "said": "the place at %.0f, %.0f body heights along from today's start at %.0f: %d row-1 houses in the send's reach, the roof %.1f body heights over the ground there; %d spots tried" % [x, SimWrap.sdx(x0, x) / BHU, x0, near, (top - g) / BHU, tried]}
++	return {"ok": false, "x": x0, "top": 0.0, "said": "%d row-1 houses near the fight's plane, %d spots tried" % [hs.size(), tried]}
++
++
++## Read only, for Game Design (29 December): where World starts a Pile-On, the houses its own rule counts there and the houses a roof send could take, by planet and size.
++func _roofStarts() -> void:
++	for size in ["medium", "big"]:
++		for planet in [7, 4, 5, 9]:
++			var su: Dictionary = PLAYS.duplicate(true)
++			su.merge({"horde": true, "intro": false, "planet": planet, "planetSize": size, "touch": 2, "planetGen": 3}, true)
++			var S := SimCore.createSim()
++			SimCore.newMatch(S, 33, {"p1": false, "p2": true}, su)
++			var A = S.fighters[0]
++			var p: Dictionary = WorldBrunt.roofStart(S, A.x)
++			var g: float = WorldTerrain.groundY(S, A.x)
++			var stands: float = (A.y - g) / BHU
++			A.y = g + float(WorldBrunt.roofCfg().startUpBh) * BHU
++			print("  roof starts: planet %d, %s (%d columns), generation %d, start at %.0f (World's pick %.0f, ok %s), the seat %.1f body heights up: World's rule counts %d houses, %d it could send to; the send's reach has %d, from %s up; the nearest house [to the side, below]: %s" % [planet, WorldPlanetSize.nameOfCols(S.planetNC), S.planetNC, S.planetGen, A.x, float(p.x), str(p.ok), stands, int(p.houses), int(p.sends),
++				WorldBrunt.roofCandidates(S, A, A).size(), str(WorldBrunt.roofCfg().startUpBh), str(_roofNear(S, A))])
++			SimCore.dispose(S)
++
++
++## The house a roof send could take that is nearest to f along the strip, as WorldBrunt.roofCandidates measures it: [body heights to its near wall, f's over its roof], or [-1, 0] with none on the planet.
++func _roofNear(S: SimState, f) -> Array:
++	var best: Array = [INF, 0.0]
++	for b in S.buildings:
++		if not WorldBrunt.roofTarget(b) or b.z - f.z > WorldBrunt.BR_Z_FRONT or f.z - b.z > WorldBrunt.BR_Z_BACK:
++			continue
++		var d: float = maxf(0.0, absf(SimWrap.sdx(f.x, b.x)) - WorldBrunt.widthX(b) * 0.5)
++		if d < float(best[0]):
++			best = [d, f.y - WorldStructures.baseY(S, b) - WorldStructures.curH(b)]
++	return [int(round(float(best[0]) / BHU)), int(round(float(best[1]) / BHU))] if float(best[0]) < INF else [-1, 0]
++
+ 
+ ## T22: GB-023 (QA's re-read, 2026-12-11): a fall whose carry is refused because both of its seat's flight slots are busy is tried once more
+ ## after the tick's landings, so a slot a flier frees that tick is used. Staged: both slots busy, a third fall refused, a flier lands, the retry
