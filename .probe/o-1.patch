@@ -1,0 +1,33 @@
+diff --git a/ui/tools/hud_check.gd b/ui/tools/hud_check.gd
+index 5559432..d032763 100644
+--- a/ui/tools/hud_check.gd
++++ b/ui/tools/hud_check.gd
+@@ -22656,6 +22656,10 @@ func _horde_real_start_rules() -> void:
+ 	for c in [["horde", 2, "Pile-On, both from the start"], ["versus", 2, "Two players, one PC"], ["horde", 1, "Pile-On, the second joined on a controller"], ["solo", 1, "against the computer, the second joined on a controller"]]:
+ 		await menu_start.call(str(c[0]), int(c[1]))
+ 		if int(c[1]) == 1:
++			main.host.hub.key("KeyD", true)   # player one has pressed first: with lonePad on, a pad that wakes before that drives their fighter
++			for n in 10:
++				await process_frame
++			main.host.hub.key("KeyD", false)
+ 			await join_by_pad.call()
+ 		var before: bool = both_in.call()
+ 		var held: Array = [main.host.hub.slot_device[1], main.host.hub.slot_pad[1]]
+@@ -22664,6 +22668,17 @@ func _horde_real_start_rules() -> void:
+ 		var now: Array = [main.host.hub.slot_device[1], main.host.hub.slot_pad[1]]
+ 		_ok(before and after and held == now and bool(main.host.S.hordeOn) == (str(c[0]) == "horde"), "play again: %s: both are still in, and player two keeps what they held (before %s, after %s, %s -> %s)" % [c[2], str(before), str(after), str(held), str(now)])
+ 	# The key the join words name does join, with player one on a controller.
++	var lone: bool = bool(SimInputData.t(["switches", "lonePad"], false))
++	await menu_start.call("horde", 1)
++	await join_by_pad.call()   # nobody has pressed: row 1 without player one's key, which must fail with lonePad on
++	for n in 10:
++		await process_frame
++	var first: Array = [str(main.host.hub.slot_device[0]) == "pad", both_in.call()]
++	again.call()
++	for n in 30:
++		await process_frame
++	var after_again: Array = [str(main.host.hub.slot_device[0]) == "pad", both_in.call()]
++	_ok(first == [lone, not lone] and after_again == [lone, not lone], "play again: a pad before anyone has pressed, lonePad %s: it drives player one's fighter when on and joins a second when off, and still does after Play again (%s %s)" % [lone, first, after_again])
+ 	await menu_start.call("horde", 1)
+ 	main.host.hub.slot_device[0] = "pad"   # player one on a controller, as a plugged-in pad's start leaves them
+ 	main.host.hub.slot_pad[0] = 0
