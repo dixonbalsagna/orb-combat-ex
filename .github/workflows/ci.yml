@@ -942,7 +942,7 @@ jobs:
         run: '"$GODOT" --headless --path . --import'
       # Encounter's runner (docs/director/tools/README.md): every check of director-checks.json in the plans named, 3 at a time, on the checkout as imported. A red or broken one fails the step and is named in the log, with its failing rows.
       - name: "Encounter's director checks (28: every one in the plans keep, beam and 2v2; a red one is named at the end of this log; about 5 min)"
-        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
+        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3 --limit=600'
       # Animation's two that ran nowhere (docs/animation/runs/8a7a3b2f/loose-checks/park): the lazy bake against the eager one through a file (the hash differs between machines, so none is written down).
       - name: 'Lazy bake, part 1 (the eager bake writes its poses; about 10 s)'
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/anim/tools/bake_check.gd -- --eager-bake --out="$RUNNER_TEMP/bake-eager.json"'
@@ -1405,7 +1405,7 @@ jobs:
         run: 'node tools/gate.mjs -- "$GODOT" --headless --path . --script res://render/camera/tests/target_frame_check.gd'
       - name: "Encounter's director checks, in Orb's state (the same 28; a red one is named at the end of this log; about 5 min)"
         if: ${{ !cancelled() }}
-        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3'
+        run: 'node docs/director/tools/run-checks.mjs --tree=. --work="$RUNNER_TEMP/director" --plan=keep,beam,2v2 --jobs=3 --limit=600'
       # anim_check's short set is the job below, and the whole check runs nightly in parts (.github/workflows/orb-nightly.yml).
       - name: "Computer level, in Orb's state (about 2 min)"
         if: ${{ !cancelled() }}
