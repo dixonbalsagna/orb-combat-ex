@@ -1,0 +1,56 @@
+diff --git a/net/session.gd b/net/session.gd
+index d1b13cacf..fc283ef82 100644
+--- a/net/session.gd
++++ b/net/session.gd
+@@ -415,6 +415,10 @@ func _run(t: int) -> void:
+ 		o.fx.clear()
+ 	var t0: int = clock.call() if clock.is_valid() else 0
+ 	SimCore.step(S, ins)
++	for f_ in S.fighters:
++		var j_ = f_.input
++		if j_ != null and (j_.rsStart or j_.rsHeld or j_.rsRelease):
++			print("RECV pc%s t%s slot%s start %s held %s rel %s rsMask %s stance %s dir %s aim %s ki %s" % [get_instance_id() % 1000, S.get("tick"), f_.get("slot"), j_.rsStart, j_.rsHeld, j_.rsRelease, j_.rsMask, j_.stanceMask, j_.rsDir, j_.rsAim, f_.get("ki")])
+ 	if clock.is_valid():
+ 		usStep += clock.call() - t0
+ 		usSteps += 1
+diff --git a/net/tools/lan_check.gd b/net/tools/lan_check.gd
+index 65faba087..0fc16607e 100644
+--- a/net/tools/lan_check.gd
++++ b/net/tools/lan_check.gd
+@@ -1010,6 +1010,8 @@ class Struggler extends Player:
+ 				for fi_ in [S.fighters[0], S.fighters[1]]:
+ 					q.append([fi_.get("x"), fi_.get("y"), fi_.get("ki"), fi_.get("state"), fi_.get("act")])
+ 				print("T%d %s clash %s ex %s beams %s | %s | %s" % (q))
++		if i.rsStart or i.rsHeld or i.rsRelease:
++			print("SENT %s start %s held %s rel %s rsMask %s stance %s dir %s aim %s" % [way, i.rsStart, i.rsHeld, i.rsRelease, i.rsMask, i.stanceMask, i.rsDir, i.rsAim])
+ 		if S.game.clash != null:
+ 			if start < 0.0:
+ 				start = float(S.game.clash.mid)
+@@ -1040,6 +1042,7 @@ func _struggleRow() -> void:
+ 		var good: bool = true
+ 		for k in range(2):
+ 			var l: NetLan = r.lans[k]
++			print("  ROWS PC %d: %s" % [k, JSON.stringify(l.gameHost.setup_used)])
+ 			var s: NetSession = l.net.session
+ 			var p: Struggler = r.players[k]
+ 			var moved: bool = p.start >= 0.0 and p.lowest < p.start - 0.01
+diff --git a/sim/director/beam_move.gd b/sim/director/beam_move.gd
+index b1e9efa4f..547879668 100644
+--- a/sim/director/beam_move.gd
++++ b/sim/director/beam_move.gd
+@@ -363,6 +363,7 @@ static func tryFire(S: SimState, f) -> bool:
+ 		return true
+ 	if S.game.ko != null or not freeLong(S, D):
+ 		return false   # the lit hand holds a little longer
++	print("HAND t%s slot%s ki %s price %s ex %s" % [S.get("tick"), f.get("slot"), f.ki, _priceOf(f, st), S.dirS.ex != null])
+ 	if f.ki < _priceOf(f, st):
+ 		SimFx.cue(S, f, "stick_refused", "beam", "ki")
+ 		f.beamCharge = null
+@@ -378,6 +379,7 @@ static func tryFire(S: SimState, f) -> bool:
+ 			return false   # something else is playing: the lit hand waits for it
+ 	DirExchange.ownBeam = true
+ 	var r: int = DirExchange.startBeam(S, f)
++	print("ASK t%s slot%s startBeam gave %s" % [S.get("tick"), f.get("slot"), r])
+ 	DirExchange.ownBeam = false
+ 	if r != DirExchange.STARTED:
+ 		return false
