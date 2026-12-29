@@ -111,7 +111,7 @@ export function problems(t, cfg, reasons) {
   for (const p of Object.keys(reasons)) if (!set.has(p)) out.push(`tools/check-scripts.json gives a reason for ${p}, which is not a tracked check script`);
   for (const p of Object.keys(reasons)) { const r = t.rows.find((x) => x.path === p); if (r && (r.status === 'CI' || r.status === 'GATE')) out.push(`${p} has a reason for not being run but it IS run (${r.status}): delete the reason`); }
   if (typeof cfg.unreviewedMax !== 'number') out.push('tools/check-scripts.json has no unreviewedMax (the ratchet)');
-  else if (t.unreviewed > cfg.unreviewedMax) out.push(`${t.unreviewed} scripts are neither in CI, nor in the gate, nor given a reason; the ratchet allows ${cfg.unreviewedMax}: wire the new script in CI, or give it a reason in tools/check-scripts.json`);
+  else if (t.unreviewed > cfg.unreviewedMax) out.push(`${t.unreviewed} scripts are neither in CI, nor in the gate, nor given a reason; the ratchet allows ${cfg.unreviewedMax}: wire the new script in CI, or give it a reason in tools/check-scripts.json. Unreviewed: ${t.rows.filter((r) => r.status === 'UNREVIEWED').map((r) => r.path).join(', ')}`);
   else if (t.unreviewed < cfg.unreviewedMax) out.push(`${t.unreviewed} scripts are unreviewed and the ratchet says ${cfg.unreviewedMax}: lower unreviewedMax to ${t.unreviewed} (a ratchet only goes down)`);
   return out;
 }
