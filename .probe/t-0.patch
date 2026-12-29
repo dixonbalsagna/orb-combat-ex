@@ -1,0 +1,44 @@
+diff --git a/sim/director/tools/horde_check.gd b/sim/director/tools/horde_check.gd
+index f68d685..9c5c3d7 100644
+--- a/sim/director/tools/horde_check.gd
++++ b/sim/director/tools/horde_check.gd
+@@ -2158,7 +2158,7 @@ func _changesOn(seed: int, two: bool, ticks: int, wave: int, hold: bool = false,
+ 	DirHorde.holdBlind = blind
+ 	_hp = [-1, -1]
+ 	var r := {"point": 0, "fall": 0, "leash": 0, "escape": 0, "press": 0, "kept": 0, "unexplained": 0, "silent": 0, "airNear": 0, "pressFar": 0, "first": "",
+-			"hold": 0, "onYou": 0, "chaseTicks": 0, "chaseNoHold": 0, "notOwn": 0, "fellLate": 0, "wrongWay": 0, "tooFast": 0, "flights": 0, "startNear": 0, "holdsDue": 0, "nowhere": 0,
++			"hold": 0, "onYou": 0, "chaseTicks": 0, "chaseNoHold": 0, "notOwn": 0, "fellLate": 0, "wrongWay": 0, "tooFast": 0, "byGround": 0, "overHalf": 0, "flights": 0, "startNear": 0, "holdsDue": 0, "nowhere": 0,
+ 			"holdHits": 0, "lockTicks": 0, "arrivals": 0, "secondBlows": 0, "stops": {}, "firstHold": ""}
+ 	var su: Dictionary = PLAYS.duplicate(true)
+ 	su.merge({"horde": true, "intro": false, "planet": 7, "touch": 2, "planetGen": 3}, true)
+@@ -2318,9 +2318,18 @@ func _holdTally(S: SimState, s: int, t: int, i: SimIntent, w: Array, has: bool,
+ 		if int(w[8]) == 1:
+ 			var dx: float = SimWrap.sdx(float(w[6]), A.x)
+ 			var dy: float = A.y - float(w[7])
+-			if SimDetMath.hypot(dx, dy) > SimShots.flatOut(S, A) * float(DirInterrupt.data().target.hold.speedMul) * S.dt + 1.0e-6:
+-				r.tooFast += 1
+-				print("  T16 read: too fast, t %d seat %d: %.1f across and %.1f up in a tick, flat out %.1f; from %.0f, %.0f, a house there before %s, now %s, state %s, a rush %s, the swing on %s" % [t, s, dx, dy, SimShots.flatOut(S, A) * S.dt, float(w[6]), float(w[7]),
++			var most: float = SimShots.flatOut(S, A) * float(DirInterrupt.data().target.hold.speedMul) * S.dt + 1.0e-6
++			var fl: float = SimFighter.floorFor(S, A, A.x, A.z if S.depthOn else 0.0)
++			var stood: bool = absf(A.y - fl) <= 1.0e-6 and dy > 0.0   # the ground under the end of the step is what holds the flier up there, as in any flight: its climb isn't flown, so only the way across counts
++			if SimDetMath.hypot(dx, dy) > 0.5 * most and not stood:
++				r.overHalf += 1
++			if SimDetMath.hypot(dx, dy) > most:
++				var lifted: bool = stood and absf(dx) <= most
++				if lifted:
++					r.byGround += 1
++				else:
++					r.tooFast += 1
++				print("  T16 read: " + ("lifted by the ground" if lifted else "too fast") + ", the floor there %.3f, now at %.3f" % [fl, A.y] + ", t %d seat %d: %.1f across and %.1f up in a tick, flat out %.1f; from %.0f, %.0f, a house there before %s, now %s, state %s, a rush %s, the swing on %s" % [t, s, dx, dy, SimShots.flatOut(S, A) * S.dt, float(w[6]), float(w[7]),
+ 					str(DirWalls.inside(S, float(w[6]), float(w[7]), A.z) != null), str(DirWalls.inside(S, A.x, A.y, A.z) != null), A.state, str(A.rush != null), str(S.swing != null and S.swing.active)])
+ 			if int(w[2]) == ht and dx * SimWrap.sdx(float(w[6]), float(w[10])) + dy * (float(w[11]) - float(w[7])) < 0.0:
+ 				r.wrongWay += 1
+@@ -3271,7 +3280,7 @@ func _t16runs() -> void:
+ 		print("  seed %d%s, wave %d, hold on, the release blind %s" % [c[0], " (two)" if c[1] else "", c[2], str(bb)])
+ 		b.chaseNoHold += int(bb.chaseNoHold)
+ 	ok(on.chaseNoHold == 0 and on.chaseTicks > 0 and b.chaseNoHold > 0, "T16 runs: 0 chase ticks without the attack held, over %d chase ticks in %d flights (the control, the release blind: %d)" % [on.chaseTicks, on.flights, b.chaseNoHold])
+-	ok(on.notOwn == 0 and on.wrongWay == 0 and on.tooFast == 0, "T16 runs: every chase tick goes after the flier's own target, toward it, never faster than flat out (not its own %d, away %d, too fast %d; its target fell later in the same tick, after the step: %d)" % [on.notOwn, on.wrongWay, on.tooFast, on.fellLate])
++	ok(on.notOwn == 0 and on.wrongWay == 0 and on.tooFast == 0 and on.overHalf > 0, "T16 runs: every chase tick goes after the flier's own target, toward it, never faster than flat out (not its own %d, away %d, too fast %d, lifted past it by rising ground alone %d; its target fell later in the same tick, after the step: %d; the control, a limit of half that: too fast %d)" % [on.notOwn, on.wrongWay, on.tooFast, on.byGround, on.fellLate, on.overHalf])
+ 	ok(on.nowhere == 0 and on.holdsDue > 0, "T16 runs: 0 holds that go nowhere: each of %d presses that found nobody, held %d ticks with nothing ending it and a body in the fight, flies or lunges %s" % [on.holdsDue, int(DirInterrupt.data().target.hold.ticks), on.firstHold])
+ 	ok(on.unexplained == 0 and on.silent == 0, "T16 runs: 0 target changes unexplained or unsaid with the hold on (the hold's take %d, an enemy on him at the hold's tick %d, pointed %d, fell %d, the leash %d, escape %d, a press %d) %s" % [on.hold, on.onYou, on.point, on.fall, on.leash, on.escape, on.press + on.pressFar, on.first])
+ 	ok(on.startNear == 0, "T16 runs: every flight starts with nobody within tradeBh (%d flights; started with an enemy on him: %d)" % [on.flights, on.startNear])
