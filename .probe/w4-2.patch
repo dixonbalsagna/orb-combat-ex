@@ -1,0 +1,57 @@
+diff --git a/qa/still-ground.gd b/qa/still-ground.gd
+index e9d4ecf8dace89472876f44159a519dc7475fdf3..a6582f67b1b8b96246b94247b07acb9c3f9db34f 100644
+--- a/qa/still-ground.gd
++++ b/qa/still-ground.gd
+@@ -139,6 +139,41 @@ var _turns: int = 0
+ var _was_turning: bool = false
+ 
+ 
++## The match held at its first tick while the ground's own queue works off `ms` of the development machine's time, by the counted clock (as --sg-real counts it: a point is 77 us there). The files' ground comes first and isn't
++## counted: loading has it already. Says how many tiles that made, of which sizes, and how long it took here. False: none, so the run would say nothing.
++func _second(ms: float) -> bool:
++	var tick0: int = S.tick
++	for _k in range(16):   # (--groundasfile lays the files' tiles in the field's first dozen frames)
++		await _frame(false)
++	var had: Dictionary = {}
++	for k in fd._layer:
++		if not fd._drafts.has(k):
++			had[k] = true
++	var cam0: Vector3 = _main.pane.cam_rig.position
++	var c0: int = RenderTileField.clock_us()
++	var t0: int = Time.get_ticks_usec()
++	var most: int = int(ms * 1000.0 * float(RenderLook.TILE_STEADY_NODE_US) / 77.0)
++	var frames: int = 0
++	var idle: int = 0
++	RenderTileField.steady_slice = _slice * 8   # (the same work in fewer frames)
++	while RenderTileField.clock_us() - c0 < most and idle < 8 and frames < 4000:
++		var was: int = RenderTileField.clock_us()
++		await _frame(false)
++		frames += 1
++		idle = idle + 1 if RenderTileField.clock_us() == was else 0
++	RenderTileField.steady_slice = _slice
++	var by: Array = [0, 0, 0, 0, 0]
++	var n: int = 0
++	for k in fd._layer:
++		if not had.has(k) and not fd._drafts.has(k):
++			by[(int(k) >> 3) & 7] += 1
++			n += 1
++	var cam: Vector3 = _main.pane.cam_rig.position
++	_out("SG SECOND: %d tiles made before the first tick, by size 12800, 6400, 3200, 1600, 800 wide: %s; %.0f ms by the counted clock of %.0f asked, %.0f ms on this machine, %d frames%s; %d still wanted in the picture; camera %.0f off, %.0f up (%.0f, %.0f as it began); tick %d, %d when it began" % [
++		n, str(by), float(RenderTileField.clock_us() - c0) * 77.0 / float(RenderLook.TILE_STEADY_NODE_US) / 1000.0, ms, float(Time.get_ticks_usec() - t0) / 1000.0, frames, ", nothing more was wanted" if idle >= 8 else "", int(tg.field.still_wanted), cam.z, cam.y, cam0.z, cam0.y, S.tick, tick0])
++	return n > 0 and S.tick == tick0
++
++
+ ## The scripted pads of qa/nightly/pileon_big.gd: at the nearest enemy, a light press every seventh tick.
+ func _pads() -> void:
+ 	if _pad_seats == 0:
+@@ -1471,6 +1506,10 @@ func _case(name: String) -> void:
+ 			if other != "":
+ 				_out("SG REFUSED " + name + ": " + other + ": nothing was counted")
+ 				return
++			if opts.has("sg-second"):   # --sg-second=<ms>: ground made for that long before the match's first tick, as loading could go on doing (docs/rendering/ground-at-the-start.md)
++				if not await _second(float(opts["sg-second"])):
++					_out("SG REFUSED " + name + ": --sg-second=%s was given and no tile was made before the first tick: nothing was counted" % str(opts["sg-second"]))
++					return
+ 			for k in range(300):
+ 				_pads()
+ 				await _frame(true)
