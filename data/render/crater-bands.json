@@ -1,7 +1,7 @@
 {
   "schema": "render.crater-bands/1",
   "_doc": "Rendering's numbers for dug ground drawn as the ground's layers (docs/rendering/pending/crater-bands; Art's docs/art/crater-wall-bands.md, from Orb's playtest of 19 Dec, items 11 and 14). Read by render/core/crater_bands.gd and the tile ground's shader alone: nothing of the sim reads it.",
-  "enabled": false,
+  "enabled": true,
   "_enabled": "Off on main. On: any ground more than dugMin units below its old surface (a crater's bowl, a trench or a groove) is drawn as its layers and nothing else: no pattern, paving, lane dashes, cracks or rock lines; heaped more than dugMin above it, as flat loose earth. Page words cbands and nocbands; trial row crater_bands.",
   "dugMin": 8,
   "bands": [24, 90],

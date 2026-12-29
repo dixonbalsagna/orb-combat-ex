@@ -44,7 +44,7 @@
     "rightStick": true,
     "beamAim": true,
     "quickRead": true,
-    "fastSettle": false,
+    "fastSettle": true,
     "hapticLadder": true,
     "hapticIncoming": true,
     "hapticIncomingBeam": true,
