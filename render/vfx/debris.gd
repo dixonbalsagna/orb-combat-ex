@@ -11,6 +11,7 @@ extends RefCounted
 enum { GLASS, TRI, STEEL, CHUNK, PUFF, RING, EMBER, SPRAY, FLAME, LEAF, SNOW, ASH, SPLINTER, STAR }   # the shard shader's shape numbers; the last five are the biome's (biome.gd)
 
 class Bit:
+	var walled: bool = false   # a chunk in its wall's tone (wall_pieces)
 	var floor: float = NAN   # a flame standing on the ground: that ground, as drawn
 	var kind: int = 0
 	var x: float = 0.0
@@ -97,6 +98,7 @@ var _rs: SimRng               # vfx.shard
 var _rd: SimRng               # vfx.dust
 var quality: int = VfxLook.Q_HIGH
 var reduced: bool = false
+var wall: Color = Color(0.0, 0.0, 0.0, 0.0)   # the tone of the wall the pieces made now come off (VfxHub.piece_tone); alpha 0: none, a chunk keeps its own pale concrete
 var dull: bool = false          # dust, chunks and big pieces only, no glass, steel or ring (meet_hit.gd: a burst that follows close on a bright one)
 # The Performance level (perf.gd, data/vfx/perf.json): off unless the hub sets `perf`; nothing below is read or changed while it is off.
 var perf: bool = false:
@@ -376,7 +378,7 @@ func chain_tunnel(x0: float, y0: float, x1: float, y1: float, z: float, link: in
 ## A building's fall. mode: "implode" (a skirt of dust and chips falling straight, staggered by delay, from the sim's
 ## ripple) or "burst" (heavier, no ripple). bx, w, h: its footprint and height; front_z the depth of its facade.
 func building_fall(S: SimState, bx: float, w: float, h: float, front_z: float, mode: String, delay: float, cx: float) -> void:
-	var a: Dictionary = {"x": bx, "w": w, "h": h, "z": front_z, "mode": mode, "cx": cx}
+	var a: Dictionary = {"x": bx, "w": w, "h": h, "z": front_z, "mode": mode, "cx": cx, "wall": wall}
 	var j := Job.new()
 	j.at = now + delay
 	j.kind = "skirt"
@@ -522,6 +524,7 @@ func embers(S: SimState, x: float, y: float, power: float, variant: String) -> v
 
 func _chips(S: SimState, a: Dictionary) -> void:
 	_biome = VfxPalette.biome_key(a.x)
+	wall = a.get("wall", Color(0.0, 0.0, 0.0, 0.0))
 	var q: float = VfxLook.QUALITY_SHARDS[clampi(quality, 0, 2)] * (0.5 if reduced else 1.0)
 	var bx: float = a.x
 	var w: float = a.w
@@ -537,6 +540,7 @@ func _chips(S: SimState, a: Dictionary) -> void:
 		var b: Bit = _bit(kind, px, py, a.z + VfxLook.Z_SHARD_OVER + _rs.range_(0.0, 30.0), _rs.range_(-160.0, 160.0), -_rs.range_(150.0, 700.0), kscale, _rs.range_(1.0, 2.2))
 		if keep:
 			_add(b)
+	wall = Color(0.0, 0.0, 0.0, 0.0)
 
 
 # ------------------------------------------------------------------------------------------------------------ pieces
@@ -591,6 +595,10 @@ func _bit(kind: int, x: float, y: float, z: float, vx: float, vy: float, kscale:
 			b.sy = b.sx * _rs.range_(0.6, 1.0)
 			b.col = VfxPalette.steel("light")
 			b.col2 = VfxPalette.steel("light")
+			if kind == CHUNK and wall.a > 0.0:
+				b.col = wall
+				b.col2 = wall
+				b.walled = true      # drawn with a lit and a shaded side of its own colour, not the pale concrete rim
 	return b
 
 

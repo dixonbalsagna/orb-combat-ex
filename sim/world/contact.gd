@@ -1400,6 +1400,19 @@ static var CARRY: bool = true   # tools turn it off: the negative control of sim
 ## Called from SimFighter.stepLaunched when S.contactOn: one tick of a launched fighter's flight, skid or tumble, with every
 ## side effect (craters, trenches, damage, dust, events). Replaces the old slide step and impact.
 static func stepFighter(S: SimState, f, dt: float) -> void:
+	WorldStructures.holeKept = _keepsHouses(S, f)
+	_stepFighter(S, f, dt)
+	WorldStructures.holeKept = false
+
+
+## A felled pack body's landing or roof send at tiers 1 and 2 breaks no house by the hole it digs (rulings-2026-12-22.md section 11, condition 1).
+static func _keepsHouses(S: SimState, f) -> bool:
+	if not S.hordeOn or f.hd == null or f.hd.kind == 0 or (f.hd.phase != 6 and f.hd.phase != 8):
+		return false
+	return WorldBrunt.sendTier(S, f.launchBy if f.launchBy != null else SimRoster.opp(S, f)) <= 2
+
+
+static func _stepFighter(S: SimState, f, dt: float) -> void:
 	if f.interior != null:
 		WorldInterior.step(S, f, dt)   # the chain inside a tower (world/interior.gd): the ground's contact waits for it
 		return
@@ -1795,6 +1808,7 @@ static func _finish(S: SimState, f, by, b: Body) -> void:
 			left += _grooveAt(S, f.x)
 			SimField.pointAt(S, f.x)
 			WorldStore.addTrench(S, at, at, left, maxf(75.0, left * 1.6), S.T, -1)
+			WorldStructures.undermined(S, f.x, 2.0 * maxf(75.0, left * 1.6), by)
 			f.y = WorldTerrain.groundY(S, f.x, f.z)
 	if b.end == "control":   # ruling 12: control returns here, the body skates on (the journey ends as a stop)
 		f.skateV = b.vN

@@ -154,6 +154,7 @@ var variant_debris_enabled: bool = VfxLook.VARIANT_DEBRIS_DEFAULT   # the ten ge
 var debris := VfxDebris.new()
 var collapse_on: bool = false                     # Rendering's collapse of a fallen building is on: it draws the fall, this hub its chunks and dust (collapse.gd; docs/vfx/collapse.md). Their code sets it beside their switch. Off: today's skirt of dust
 var collapse := VfxCollapse.new()
+var _down: Dictionary = {}                         # into_hole: buildings already known to be down, so the ones a summary fall folds in can be found (_folded)
 var _stood: Dictionary = {}                       # building -> the height it last stood at, kept round the fighters (_keep_heights): a struck fall needs it (_struck_fall)
 var _stood_x := PackedFloat64Array()              # ... and each fighter's x last tick, to tell which bodies are moving
 var meet := VfxMeet.new()                         # a sent body meeting a building (meet_hit.gd); off until data/vfx/collapse.json `meet.enabled`
@@ -260,6 +261,7 @@ func reset(S: SimState, p_seed: int) -> void:
 	glare.reset()
 	press.reset()
 	stages.reset()
+	stages.piece_tone = piece_tone
 	zip.reset()
 	dash.reset()
 	_burst_at = []
@@ -267,6 +269,11 @@ func reset(S: SimState, p_seed: int) -> void:
 	if not is_other:
 		ParticleView.calm_burst = []
 	collapse.reset(seed)
+	_down.clear()
+	if VfxCollapse.into_hole_on():
+		for i in range(S.buildings.size()):
+			if not S.buildings[i].alive:
+				_down[i] = true
 	_stood.clear()
 	_stood_x.resize(0)
 	meet.reset(seed)
@@ -714,6 +721,11 @@ func _consume(S: SimState, events: Array) -> void:
 					if plough != null:
 						plough.knock(S, e)
 				"building_fall":
+					if VfxCollapse.into_hole_on():
+						if int(_g(e, "b", -1)) >= 0:
+							_down[int(_g(e, "b", -1))] = true
+						elif collapse_on:
+							_folded(S, e)
 					if collapse_on and int(_g(e, "b", -1)) >= 0 and (String(_g(e, "mode", "implode")) == "implode" or (VfxCollapse.hit_first() and met.has(int(_g(e, "b", -1))))):
 						_on_collapse(S, e)
 						_struck_fall(S, e, met.get(int(_g(e, "b", -1))))
@@ -911,7 +923,9 @@ func _on_building_hit(S: SimState, e, floored: Dictionary) -> void:
 	var outcome: String = String(_g(e, "outcome", "collapse"))
 	var link: int = int(_g(e, "link", 1))
 	var fz: float = front_z(b)
+	debris.wall = piece_tone(S, bi)
 	debris.burst_through(S, b.x, b.w, b.h, fz, xi, yi, xo, yo, dir.x, dir.y, sp, outcome, link)
+	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
 	var size: float = clampf(90.0 + 0.02 * b.h, 110.0, 260.0)
 	if outcome != "collapse":
 		_add_hole(bi, xi, yi, fz, size * 0.85, size * 1.1)
@@ -949,7 +963,9 @@ func _on_floor_hit(S: SimState, e) -> void:
 	var xo: float = b.x + sgn * b.w * 0.5
 	var ym: float = (y0 + y1) * 0.5
 	debris.pane = VfxPanes.grid(S, b)
+	debris.wall = piece_tone(S, bi)
 	debris.floor_hit(S, b.x, b.w, front_z(b), xi, xo, ym, (y1 - y0) * 0.5, dir.x, dir.y, sp, outcome)
+	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
 	debris.pane = {}
 
 
@@ -968,7 +984,9 @@ func _on_chain_link(S: SimState, e) -> void:
 	var z: float = RenderLook.Z_BUILDING_FRONT
 	if bi >= 0 and bi < S.buildings.size():
 		z = front_z(S.buildings[bi])
+	debris.wall = piece_tone(S, bi)
 	debris.chain_tunnel(float(_g(e, "x", _g(e, "x0", 0.0))), float(_g(e, "y", _g(e, "y0", 0.0))), float(_g(e, "x1", 0.0)), float(_g(e, "y1", 0.0)), z, int(_g(e, "link", 1)), 1.0)
+	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
 
 
 ## A building falls while Rendering draws it as a collapse (collapse.gd): its chunks and the dust at its base, on the schedule both share. Its holes go with it.
@@ -981,7 +999,32 @@ func _on_collapse(S: SimState, e) -> void:
 	var fz: float = front_z(null)
 	if bi < S.buildings.size():
 		fz = front_z(S.buildings[bi])
-	collapse.add(S, bi, x, fz, WorldTerrain.groundY(S, x), w, h, float(_g(e, "delay", 0.0)), float(_g(e, "cx", x)), wall_tones(S, bi))
+	var ground: float = WorldTerrain.groundY(S, x)
+	var hole := Vector2.ZERO
+	if VfxCollapse.into_hole_on() and bi >= 0 and bi < S.buildings.size():
+		var b = S.buildings[bi]
+		ground = VfxCollapse.floor_of(S, e, b)      # its pieces start from its own floor line, not from the ground on the fighters' line
+		hole = VfxCollapse.hole_under(S, x, b.z, w, ground)
+	collapse.add(S, bi, x, fz, ground, w, h, float(_g(e, "delay", 0.0)), float(_g(e, "cx", x)), wall_tones(S, bi), hole.x, hole.y)
+
+
+## The buildings a blast brought down past the sim's cap of fall events come as one summary (b -1, n of them): each is found here (down, not yet known, nearest the blast first) and falls like the rest.
+func _folded(S: SimState, e) -> void:
+	var cx: float = float(_g(e, "cx", 0.0))
+	var reach: float = VfxCollapse.p("into_hole", "reach")
+	var found: Array = []
+	for i in range(S.buildings.size()):
+		var b = S.buildings[i]
+		if b.alive:
+			_down.erase(i)      # (a rollback can stand one up again)
+		elif not _down.has(i) and absf(SimWrap.sdx(cx, b.x)) <= reach:
+			found.append(Vector2(absf(SimWrap.sdx(cx, b.x)), i))
+	found.sort()      # by distance, then index
+	for k in range(mini(int(_g(e, "n", 0.0)), found.size())):
+		var i: int = int(found[k].y)
+		var b = S.buildings[i]
+		_down[i] = true
+		_on_collapse(S, {"b": i, "x": b.x, "w": b.w, "depth": b.h, "delay": clampf(found[k].x / WorldStructures.IMPLODE_SPEED, 0.0, WorldStructures.IMPLODE_MAX_DELAY), "cx": cx})
 
 
 ## The fall just added, when a body met that building on this tick: it breaks at the hit first (VfxCollapse.struck; off unless plan.hit_first).
@@ -992,7 +1035,7 @@ func _struck_fall(S: SimState, e, hit) -> void:
 	var f = collapse.falls[collapse.falls.size() - 1]
 	if f.bi == bi:
 		f.k = clampf(float(_stood.get(bi, f.h)) / maxf(f.h, 1.0), 0.05, 1.0)   # a house already damaged stands lower than the plan's full height (Rendering's fall does the same sum)
-		f.plan = VfxCollapse.struck(f.plan, (float(hit.y) - WorldStructures.baseY(S, S.buildings[bi])) / f.k, VfxCollapse.way_of(hit, float(e.x)))
+		f.plan = VfxCollapse.struck(f.plan, (float(hit.y) - (f.g if f.live else WorldStructures.baseY(S, S.buildings[bi]))) / f.k, VfxCollapse.way_of(hit, float(e.x)))
 
 
 ## The heights of the standing buildings a body could meet next (plan.hit_first): round the two seats, and round any other body that is moving. The building_fall event carries only the full height,
@@ -1026,8 +1069,29 @@ func wall_tones(S: SimState, bi: int) -> Array:
 		var ps: Array = RenderShapes.parts(b, RenderShapes.city_look(b, RenderShapes.look_of(_lane_table, b)), -1.0)
 		if not ps.is_empty():
 			wall = (ps[0][RenderShapes.COL] as Color) * PlanetView.house_calm   # a piece comes off as dark as its wall stands (run_calm in a Pile-On)
+	if VfxCollapse.wall_pieces_on():
+		var k: float = VfxCollapse.p("wall_pieces", "face_k")      # the front as the building shader lights it: a loose piece is drawn unlit
+		wall = _no_darker(Color(wall.r * k, wall.g * k, wall.b * k))
 	wall.a = 1.0
 	return [wall, wall.darkened(0.3)]
+
+
+## The tone the chunks off building bi are made in (debris.wall): its wall's, a little under it; alpha 0 with wall_pieces off.
+func piece_tone(S: SimState, bi: int) -> Color:
+	if not VfxCollapse.wall_pieces_on() or bi < 0 or bi >= S.buildings.size():
+		return Color(0.0, 0.0, 0.0, 0.0)
+	var c: Color = wall_tones(S, bi)[0]
+	var k: float = VfxCollapse.p("wall_pieces", "piece_k")
+	return _no_darker(Color(c.r * k, c.g * k, c.b * k, 1.0))
+
+
+## A piece's tone is never under wall_pieces.min_lum: off a dark tower it reads lighter than the wall instead of vanishing into it.
+static func _no_darker(c: Color) -> Color:
+	var lin: Color = c.srgb_to_linear()
+	var least: float = VfxCollapse.p("wall_pieces", "min_lum")
+	if 0.2126 * lin.r + 0.7152 * lin.g + 0.0722 * lin.b >= least:
+		return c
+	return VfxBeamLook.at_lum(c, least)
 
 
 ## A building fell (the sim's building_fall: b, x, y = its depth z, w, depth = its height, mode, delay, cx, rubble, n).
@@ -1043,7 +1107,9 @@ func _on_building_fall(S: SimState, e) -> void:
 	var fz: float = front_z(null)
 	if bi < S.buildings.size():
 		fz = front_z(S.buildings[bi])
+	debris.wall = piece_tone(S, bi)
 	debris.building_fall(S, float(_g(e, "x", 0.0)), w, h, fz, String(_g(e, "mode", "implode")), float(_g(e, "delay", 0.0)), float(_g(e, "cx", 0.0)))
+	debris.wall = Color(0.0, 0.0, 0.0, 0.0)
 
 
 func _add_hole(bi: int, x: float, y: float, z: float, w: float, h: float) -> void:

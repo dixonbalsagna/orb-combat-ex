@@ -93,6 +93,8 @@ render_mode unshaded, cull_disabled;
 #include "res://render/shaders/bend.gdshaderinc"
 #include "res://render/shaders/skycol.gdshaderinc"
 #include "res://render/shaders/own_hash.gdshaderinc"
+#include "res://render/shaders/crater_bands.gdshaderinc"
+uniform int own_ground = 0;   // 1: the plain footing (RenderCollapse.footing; docs/rendering/village-houses.md): under its floor line a building is a plain footing, and under that earth
 
 uniform sampler2D stub_tex : filter_nearest, repeat_disable;
 uniform vec4 ghost_look = vec4(40.0, 0.25, 1.5, 0.55);   // see-through: the footing kept solid (RenderLook.STUB_H), the share of the wall's pixels drawn (GHOST_FILL), the edges' width in pixels (GHOST_LINE_PX) and tone (GHOST_EDGE_K)
@@ -287,7 +289,12 @@ void vertex() {
 		bool whole = INSTANCE_CUSTOM.w > 0.5 && !tier;
 		vec3 ba = whole ? MODEL_MATRIX[3].xyz + vec3(INSTANCE_CUSTOM.x, 0.0, INSTANCE_CUSTOM.y) : MODEL_MATRIX[3].xyz;
 		float bhd = whole ? INSTANCE_CUSTOM.z : 0.5 * length(MODEL_MATRIX[2].xyz);
-		w.y = globe_tower(ba, w.xyz, min(top - length(MODEL_MATRIX[1].xyz), win_at(id, 1).x), top, max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz)), bhd);
+		vec4 fw = win_at(id, 1);
+		float foot_y = top - length(MODEL_MATRIX[1].xyz);
+		if (own_ground > 0) {
+			foot_y = max(foot_y, fw.x - 4.0 * mod(floor(fw.w / 16.0), 128.0));   // its footing's foot, not the earth's under it
+		}
+		w.y = globe_tower(ba, w.xyz, min(foot_y, fw.x), top, max(length(MODEL_MATRIX[0].xyz), length(MODEL_MATRIX[2].xyz)), bhd);
 	}
 	float came_down = 0.0;
 	if (hf_at > 0) {
@@ -308,7 +315,7 @@ void vertex() {
 	v_face = vec4(zface ? v0.x * sx : v0.z * sz, zface ? sx : sz, COLOR.a < 0.5 ? -1.0 : (abs(n0.y) < 0.5 ? 1.0 : 0.0), v0.x * sx);
 	vi_dmg = vec4(wb.z, min(top_stood, stubbed), sx, MODEL_MATRIX[3].z);
 	vec4 fr4 = win_at(id, 4);
-	vi_look = vec4(sh.w, max(1.0, wb.w), row_haze.x * clamp((-(MODEL_MATRIX[3].z + 0.5 * sz - haze_focus) - row_haze.y) / max(row_haze.z - row_haze.y, 1.0), 0.0, 1.0), fr4.w);
+	vi_look = vec4(sh.w, max(1.0, mod(wb.w, 16.0)), row_haze.x * clamp((-(MODEL_MATRIX[3].z + 0.5 * sz - haze_focus) - row_haze.y) / max(row_haze.z - row_haze.y, 1.0), 0.0, 1.0), fr4.w);
 	vi_frame = vec2(fr4.x, fr4.y + 4.0 * fr4.z);   // the core's state, and four times what rows 5 to 12 hold (1 marks, 2 a stage spreading, 4 a second wave inside it, 8 a blow-out's wave)
 	vec4 shl = win_at(id, 3);
 	vi_shell = vec4(MODEL_MATRIX[3].x + shl.x, MODEL_MATRIX[3].z + shl.y, shl.z, shl.w);
@@ -475,7 +482,10 @@ void fragment() {
 	// see-through (docs/rendering/pending/see-through): over its solid footing, a building taken out of the way keeps its edges whole and
 	// GHOST_FILL of its walls' pixels, in a fixed 4 by 4 screen order (more of them go as it turns, none move); the rest shows what is behind.
 	float gh_z = v_view.z + INV_VIEW_MATRIX[3].z;   // this pixel's depth in the view, 0 on the fighters' line (the tile ground's rule: the strip's rows go whole)
-	bool gh_low = v_wy <= vi_winb.x + ghost_look.x;   // its footing
+	bool under = own_ground > 0 && globe_r > 0.0 && v_face.z > 0.5 && v_wy < vi_winb.x - 0.5;   // the plain footing: under the floor line
+	float under_code = under ? floor(win_at(int(vi_inst + 0.5), 1).w / 16.0) : 0.0;
+	bool earth = under && vi_winb.x - v_wy > 4.0 * mod(under_code, 128.0) + 0.5;   // ... and under the footing
+	bool gh_low = v_wy <= vi_winb.x + ghost_look.x && !earth;   // its footing (the earth under one goes with its walls: he may be down in the hole)
 	float gh_k = gh_low ? vi_foot : vi_ghost;
 	bool gh_on = gh_k > 0.001 && (gh_z > ghost_cut || globe_r <= 0.0);
 	float gh_edge = 1.0e9;   // pixels to the nearest edge of a wall: its corners, its top, the footing's line
@@ -920,6 +930,17 @@ void fragment() {
 			}
 		}
 	}
+	// The plain footing: under the floor line there is no story, whatever the damage (the bare frame's posts, slabs and rooms went on down with the wall). A plain footing as deep as the lot
+	// sloped before anything dug it, and under that earth, in the layers a crater's own wall has there (PlanetView._under_code, _dug_under).
+	vec3 earth_c = vec3(0.0);
+	if (under) {
+		if (earth) {
+			float sun = dot(normalize(NORMAL), normalize(FLAT_LIGHT)) * (FRONT_FACING ? 1.0 : -1.0);
+			earth_c = cb_layers(int(mod(floor(under_code / 128.0), 32.0) + 0.5), v_winb.x - v_wy + 8.0 * floor(under_code / 4096.0), v_wy, vec3(v_face.x / 128.0, 0.0, v_winb.z), sun > 0.35 ? 0 : (sun < 0.05 ? 2 : 1), false);
+		}
+		col = earth ? earth_c : (FRONT_FACING ? flat_shade(wallc, NORMAL, 0.35) : inside_c());
+		lit_w = 0.0;
+	}
 	float edge_x = fwidth(v_face.x);   // worked out for every pixel, so it is defined wherever a branch below uses it
 	bool core_x = false;
 	float core_t = -1.0;   // where the eye's ray enters the core (this pixel at 1); under 0: it misses. Worked out only in an opening
@@ -985,7 +1006,7 @@ void fragment() {
 				ceiling = true;
 			}
 		}
-		if (!ceiling && v_wy < ltop + (inner ? 0.5 : 0.0) && dith < open_k) {
+		if (!ceiling && !earth && v_wy < ltop + (inner ? 0.5 : 0.0) && dith < open_k) {
 			// Under the lobby's top, on the share of its pixels that is through: nothing of a part inside the shell,
 			// no lid; of the shell's walls the beam and the columns; and through them the core.
 			if (inner || !wall) {
@@ -1041,7 +1062,7 @@ void fragment() {
 	if (gh_on) {
 		// see-through: plain, no windows or marks; the edges darker; and all of it as far as the wall has gone. (Its windows went in the first frame of an opening
 		// and came back in the one after the last of a closing, so for two or three frames a wall that was all but solid stood there blank.)
-		gplain = flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35) * calm_house;
+		gplain = (earth ? earth_c : flat_shade(COLOR.rgb, FRONT_FACING ? NORMAL : -NORMAL, 0.35)) * calm_house;
 		if (gh_line) {
 			gplain *= ghost_look.w;   // (put on last, below: the calm isn't for a line, and one that was half calm stood out pale)
 		} else {
@@ -1073,7 +1094,7 @@ void fragment() {
 	if (ph > 0.001) {
 		// A fast pan: the plain wall in place of its panes, soot and cracks, then toward what is behind it: the sky's
 		// colour in this direction above the horizon line, the ground's below it.
-		vec3 plain = (FRONT_FACING ? flat_shade(COLOR.rgb, NORMAL, 0.35) : room_at(v_wy, v_winb.x, v_win.w)) * calm_house;
+		vec3 plain = (earth ? earth_c : (FRONT_FACING ? flat_shade(COLOR.rgb, NORMAL, 0.35) : room_at(v_wy, v_winb.x, v_win.w))) * calm_house;
 		float q = elevation(v_view);
 		vec3 behind = mix(pan_ground.rgb, sky_color(q), smoothstep(-0.03, 0.03, (q - horizon) / sky_tan));
 		col = mix(mix(col, plain, ph), behind, max(pan_haze * pan_mix, pan_whip * pan_whip_mix));

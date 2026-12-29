@@ -343,6 +343,7 @@ func _ready() -> void:
 	RenderSlideHeap.on = (RenderSlideHeap.data().get("enabled", false) == true or args.has("slideheap")) and not args.has("noslideheap")   # the heap a stopped body lies against (data/render/slide-heap.json enabled: the slide_heap trial row)
 	RenderPlough.on = (RenderPlough.data().get("enabled", false) == true or args.has("plough")) and not args.has("noplough")   # the body ploughs (data/render/plough.json enabled: the plough trial row)
 	RenderCollapse.on = (RenderCollapse.data().get("enabled", false) == true or cw == "1") and cw != "0"   # the collapse (data/render/collapse.json enabled: the building_collapse trial row; VFX's word ?collapse=1 / --collapse=1, =0 off)
+	RenderCollapse.footing = (RenderCollapse.data().get("footing", false) == true or args.has("footing")) and not args.has("nofooting")   # the plain footing (data/render/collapse.json footing: the house_footing trial row)
 	if host != null:
 		host.vfx.collapse_on = RenderCollapse.on   # VFX's chunks and dust on the same schedule (render/vfx/collapse.gd)
 	RenderSeeThrough.near = RenderSeeThrough.data().get("nearHouses", false) == true   # ... its near_houses trial row
@@ -1264,7 +1265,7 @@ func _on_drained(events: Array, lines: Array) -> void:
 	for e in events:
 		if String(e.type) == "arena_turn":
 			_arena_turn(e)
-	planet.consume(events, host.S.T)
+	planet.consume(events, host.S.T, host.S)
 	if roll_on:
 		camera_roll.consume(host.S, events, split_rig if compositor != null else null)   # the rig's story, once it has read the tick
 	RenderAnim.consume(host.S, events)

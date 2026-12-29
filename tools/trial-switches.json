@@ -354,6 +354,15 @@
       "to": true
     },
     {
+      "id": "wall_pieces",
+      "what": "Pieces that break off a house are the colour of its wall, lit as it is, not pale concrete. There are as many as before, the same size, flying the same way.",
+      "owner": "VFX (docs/vfx/pending/wall-pieces)",
+      "file": "data/vfx/collapse.json",
+      "path": ["wall_pieces", "on"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "calm_town",
       "what": "With Reduce flashing on, what the view passes is calmer while it moves fast: lit windows are nearer their walls, and pale walls, trees and grass come down toward the ground around them. Nothing goes away, and in a still or slow view it all looks as before.",
       "owner": "Rendering (docs/rendering/pending/fast-view-calm)",
@@ -402,11 +411,30 @@
       "needs": ["building_collapse", "own_opening"]
     },
     {
+      "id": "house_into_hole",
+      "what": "A house brought down where a blast has dug comes down into the hole: it does not wait, breaks top then walls, and its pieces fall to the bottom and lie there. Every house a blast brings down throws pieces.",
+      "owner": "VFX (docs/vfx/pending/fall-into-hole); Rendering's half draws the house",
+      "file": "data/vfx/collapse.json",
+      "path": ["into_hole", "on"],
+      "from": false,
+      "to": true,
+      "needs": ["building_collapse"]
+    },
+    {
       "id": "building_collapse",
       "what": "A building that is brought down no longer sinks into the ground in half a second: it comes down in pieces over one and a half to two seconds, the top first, each part breaking off, dropping and tipping away from the blast onto the rubble, with chunks and dust from it.",
       "owner": "Rendering (docs/rendering/pending/collapse)",
       "file": "data/render/collapse.json",
       "path": ["enabled"],
+      "from": false,
+      "to": true
+    },
+    {
+      "id": "house_footing",
+      "what": "When the ground is dug away beside a house, its wall no longer grows down into the hole like more stories: under the floor there is a short plain footing, then earth, until the house falls.",
+      "owner": "Rendering (docs/rendering/pending/village-houses)",
+      "file": "data/render/collapse.json",
+      "path": ["footing"],
       "from": false,
       "to": true
     },

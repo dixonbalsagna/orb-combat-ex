@@ -38,6 +38,17 @@
       "maximum": 0.9,
       "description": "One blast (damageArea, not a beam or a brunt) cannot take a standing building below this share of its hit points, so a second blast finishes it. 0 is off."
     },
+    "undermine": {
+      "type": "object",
+      "additionalProperties": false,
+      "patternProperties": {"^_": true},
+      "required": ["enabled", "dropBh"],
+      "properties": {
+        "enabled": {"type": "boolean"},
+        "dropBh": {"type": "number", "exclusiveMinimum": 0, "maximum": 8}
+      },
+      "description": "A house under five floors breaks when the ground under its middle or a side has dropped more than dropBh body heights."
+    },
     "coreCapShare": {
       "type": "number",
       "minimum": 0.05,

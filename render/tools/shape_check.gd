@@ -253,6 +253,7 @@ func _run() -> void:
 	_expect(float(sb_rows[0][1]) <= 37.5 and float(sb_rows[1][1]) <= 37.5, "the walls' margin: the ledger hall's top tier and the crown tower's chamfer reach within 37.5 units of their box, as World's shape-boxes.md asks (short by %s)" % str(sb_rows))
 	_collapse()
 	_collapse_rollback()
+	_collapse_hole()
 	print("shape check %s" % ("passed" if fails == 0 else "FAILED (%d)" % fails))
 	quit(0 if fails == 0 else 1)
 
@@ -323,12 +324,29 @@ func _collapse() -> void:
 				lower = lower and float(tops[i]) <= float(tops[i - 1]) + 0.01
 			var what: String = "tower" if bi == tall else "house"
 			if on:
-				_expect(float(tops[0]) < top0 - 1.0 and lower and drawn_half and tipped and dropped and drawn_end and not P._coll.has(bi) and not P._falls.has(bi) and P._pool_free.size() == RenderLook.COLLAPSE_POOL,
+				_expect(float(tops[0]) < top0 - 1.0 and lower and drawn_half and tipped and dropped and drawn_end and not P._coll.has(bi) and not P._falls.has(bi) and P._pool_free.size() == RenderCollapse.pool(false),
 					"collapse on, the %s (%.0f high, %d tiers over %.2f s): its top breaks at once (drawn top %.0f, was %.0f), the standing part only comes lower (%s), still drawn at 0.55 s (%s), a tier in the air tips away from the blast (%s) and drops (%s), nothing drawn after %.2f s and the pool whole again (%s, %d of %d free)" % [what, b.h, (plan["tiers"] as Array).size(), dur, float(tops[0]), top0, lower, drawn_half, tipped, dropped, dur + 0.2, drawn_end, P._pool_free.size(), RenderLook.COLLAPSE_POOL])
 			else:
 				_expect(not drawn_half and P._pool_free.is_empty(), "collapse off (the control), the %s: the half-second sink as before, nothing drawn at 0.55 s (%s), no pool (%d)" % [what, drawn_half, P._pool_free.size()])
 		PlanetView.record_writes = false
 	RenderCollapse.on = false
+
+
+## A house that falls over a hole (VFX's house_into_hole; RenderCollapse.pose's hole): each tier's middle is at the bottom of the hole at its own landing time, which is its pieces' and its dust's, whatever the hole's
+## depth and however low the house had been beaten; and nothing of it is left once the plan is out.
+func _collapse_hole() -> void:
+	for drop in [0.0, 200.0, 900.0]:
+		for k in [1.0, 0.4]:
+			var plan: Dictionary = VfxCollapse.plan(340.0, 200.0, 0.0, 1.0, drop, 1.0)
+			var off: float = 0.0
+			var seen: int = 0
+			for i in range((plan["tiers"] as Array).size()):
+				for f in RenderCollapse.pose(plan, float(plan["tiers"][i]["land"]) - 1.0e-4, k, drop)["fall"]:
+					if int(f[0]) == i:
+						seen += 1
+						off = maxf(off, absf(0.5 * (float(f[1]) + float(f[2])) - float(f[3]) + drop))
+			_expect(seen == (plan["tiers"] as Array).size() and off < 2.0 and RenderCollapse.pose(plan, float(plan["dur"]) + 0.01, k, drop)["done"] == true,
+				"a house at %.1f of its height falls %.0f under its floor: %d tiers reach the bottom as their pieces do, %.2f off at most" % [k, drop, seen, off])
 
 
 ## A rollback that undoes a fall (online: the restored state has the building standing; a re-run's events never reach the picture): the tallest
@@ -363,7 +381,7 @@ func _collapse_rollback() -> void:
 			b.alive = true
 			S.T = t0 + float(back + 1) / 60.0
 			P.refresh(S, false)
-			var clean: bool = not P._coll.has(tall) and not P._falls.has(tall) and (P._pool_free.size() == RenderLook.COLLAPSE_POOL if on else P._pool_free.is_empty())
+			var clean: bool = not P._coll.has(tall) and not P._falls.has(tall) and (P._pool_free.size() == RenderCollapse.pool(false) if on else P._pool_free.is_empty())
 			_expect(mid < top0 - 1.0 and absf(P._top[tall] - top0) < 0.5 and clean,
 				"collapse %s, a fall rolled back %d ticks in: drawn top %.0f mid-fall (was %.0f), then %.0f the frame the sim stands it again, nothing of the fall left (%s)" % ["on" if on else "off", back, mid, top0, P._top[tall], clean])
 	RenderCollapse.on = false
