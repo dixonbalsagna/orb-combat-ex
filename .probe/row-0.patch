@@ -1,0 +1,677 @@
+diff --git a/.github/workflows/ci.yml b/.github/workflows/ci.yml
+index 6b915fd18c53b2dd4e82d59afb5e901859c3c3b8..db3116e6bc76d1799cffa4bfb843c3aa32a5f872 100644
+--- a/.github/workflows/ci.yml
++++ b/.github/workflows/ci.yml
+@@ -1735,6 +1735,17 @@ jobs:
+       - name: "A new tile of ground takes the points it shares with the finished tiles beside it from them, the same to the byte as worked out (tile_beside_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/tile_beside_check.gd'
++      - name: "Ground nobody touched keeps its shape while it's seen, whatever is made of it meanwhile (late_ground_check)"
++        if: ${{ !cancelled() }}
++        run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/late_ground_check.gd'
++      - name: "... negative control (a finished tile goes in at once, as today: must fail)"
++        if: ${{ !cancelled() }}
++        run: |
++          out="${RUNNER_TEMP}/late-ground.txt"
++          if "$GODOT" --headless --path . --script res://render/tools/late_ground_check.gd -- --nogrounddoor > "$out" 2>&1; then sed 's/^/control: /' "$out"; echo "the negative control passed: the check cannot fail"; exit 1; fi
++          sed 's/^/control: /' "$out"
++          if grep -qE "SCRIPT ERROR|Parse Error" "$out"; then exit 1; fi
++          grep -qE '^ *FAIL 1\. the camera still' "$out"
+       - name: "A beam's burn is in the ground the frame it comes, in one step, with trenches on (burn_ground_check)"
+         if: ${{ !cancelled() }}
+         run: 'node tools/gate.mjs --verdict -- "$GODOT" --headless --path . --script res://render/tools/burn_ground_check.gd'
+diff --git a/data/render/still-ground.json b/data/render/still-ground.json
+index 8bc3131d8603ed8f89dc331bac8c7a4b57e31c27..5ab2c9efe1613189801cc4073bfa615eed12b330 100644
+--- a/data/render/still-ground.json
++++ b/data/render/still-ground.json
+@@ -3,5 +3,7 @@
+   "_about": "Rendering's switches for still ground (docs/rendering/still-ground.md, built in the order of docs/rendering/still-ground-build.md): on the players' screen, ground changes shape only where something in the match acts on it. rims (part 1; render/core/tile_rims.gd; docs/rendering/closed-rims.md): where two tiles of the ground meet, both draw the same edge, whatever their sizes. A tile then changes size in one step, where you can see it, until part 3 is in, so this goes on with parts 2 and 3 and not by itself. Page words: groundrims, nogroundrims. kept (part 2; render/core/tile_store.gd; docs/rendering/kept-points.md): the second and third size of tile have places of their own for the whole planet, so ground made once isn't made again in the match. It needs rims. Page words: groundkept, nogroundkept. burns (render/core/tile_field.gd; docs/rendering/pending/burns-now/README.md): the groove a beam burns into the ground is there in the frame it comes, as a trench is, only with World's trenches on (data/biomes/trench.json). Off till its cost is timed.",
+   "rims": false,
+   "kept": false,
+-  "burns": false
++  "burns": false,
++  "queue": false,
++  "door": false
+ }
+diff --git a/render/core/main.gd b/render/core/main.gd
+index 256caa5ca2257625065cd6f27172b3addd8a468d..ea1ddfcb3353a1b2bb08c01a09908d23f300ddcb 100644
+--- a/render/core/main.gd
++++ b/render/core/main.gd
+@@ -328,6 +328,8 @@ func _ready() -> void:
+ 	RenderTileGround.rims = (RenderTileGround.still_data().get("rims", false) == true or args.has("groundrims") or args.has("groundread")) and not args.has("nogroundrims")   # closed edges between the ground's tiles (data/render/still-ground.json)
+ 	RenderTileStore.on = RenderTileGround.rims and (RenderTileGround.still_data().get("kept", false) == true or args.has("groundkept")) and not args.has("nogroundkept")   # the planet's own points kept, with closed edges only (RenderTileStore)
+ 	RenderTileField.burn_now = (RenderTileGround.still_data().get("burns", false) == true or args.has("burnsnow")) and not args.has("burnwaits")   # a beam's burn in the ground in its own frame (data/render/still-ground.json)
++	RenderTileField.queue_on = (RenderTileGround.still_data().get("queue", false) == true or args.has("groundqueue")) and not args.has("nogroundqueue") and not RenderTileGround.rims   # what's missing of the ground is made by how much it shows, and before it's in the picture (data/render/still-ground.json queue)
++	RenderTileField.door_on = (RenderTileGround.still_data().get("door", false) == true or args.has("grounddoor")) and not args.has("nogrounddoor") and not RenderTileGround.rims   # a finished tile waits while a picture has it (door)
+ 	RenderTileGround.swing_line = (RenderTileGround.sight_data().get("swingLine", false) == true or args.has("swingline")) and not args.has("noswingline")   # swing-line (data/render/sight-line.json)
+ 	RenderNearRamp.on = RenderNearRamp.wanted(args)   # near ground held down by place, not by this frame's lens (data/render/sight-line.json ramp); off unless the camera's lens rule is on
+ 	RenderTileGround.line_water = (RenderTileGround.sight_data().get("endsOnWater", false) == true or args.has("linewater")) and not args.has("nolinewater")   # the sight line ends on a lake's water, not its bed (data/render/sight-line.json)
+diff --git a/render/core/tile_field.gd b/render/core/tile_field.gd
+index f020f1e2763976576da15761ce5433004f24b61e..21b29be993567017e7a5c65c4c87f1c33bfe2e7f 100644
+--- a/render/core/tile_field.gd
++++ b/render/core/tile_field.gd
+@@ -108,6 +108,18 @@ var _off_c0: int = -1                # ... the first column in reach when none d
+ var _off_late: Array = []            # [frame, first, last] the columns each new mark reaches: for those no re-bake covers
+ var _live: Dictionary = {}           # pane -> the tile keys its current selection uses: these aren't evicted
+ var _live_now: Dictionary = {}
++static var queue_on: bool = false    # what's missing is made by how much its lateness would show, and asked for before it's in the picture (data/render/still-ground.json queue; --groundqueue)
++static var door_on: bool = false     # a finished tile waits while a picture has it, or it would move the ground there by half a pixel or more (door; --grounddoor)
++static var pixels: float = 2239.0    # units off at which one unit is one pixel, in a picture 1200 high
++const HALF_PIXEL: float = 0.5        # (Legal's, RL-571: fixed)
++const DOOR_MOST: int = 96            # tiles that wait at most; the one that has waited longest goes, and is made again if it's wanted
++var eyes: Dictionary = {}            # view -> a call: how near the nearest of tile k is to its camera, INF when it was out of its last picture and is out of this one
++var _door: Dictionary = {}           # a finished tile that waits -> [its job as _hold keeps one, how many marks there were]
++var _through: bool = false
++var door_in: int = 0                 # let in after a wait; let in where it could be seen, for it lay under a body; and dropped, for a hit reached it while it waited
++var door_forced: int = 0
++var door_lost: int = 0
++var _show: Dictionary = {}           # a wanted tile -> how much its lateness shows (queue)
+ var _frame: int = 0
+ var _job_key: int = -1
+ var _job_h := PackedFloat32Array()
+@@ -788,8 +800,12 @@ func _free_slot(k: int) -> int:
+ 
+ 
+ ## A pane wants this tile drawn at this distance from its pivot. The tile's kept fresh; a missing one joins the queue.
+-func want(k: int, dist: float) -> void:
++func want(k: int, dist: float, show: float = 0.0) -> void:
+ 	_live_now[k] = true
++	if _door.has(k):
++		return
++	if show > 0.0:
++		_show[k] = maxf(show, float(_show.get(k, 0.0)))
+ 	if _layer.has(k):
+ 		_stamp[int(_layer[k])] = _frame
+ 	elif _dug.has(k):
+@@ -826,6 +842,8 @@ func asked_left() -> int:
+ func fill(budget_us: int) -> void:
+ 	_frame += 1
+ 	var t0: int = clock_us()
++	if door_on and not _door.is_empty():
++		_door_let()
+ 	for k in _wanted:
+ 		if float(_wanted[k]) < RenderLook.TILE_URGENT_NEAR:
+ 			_urgent_until = _frame + 30
+@@ -893,6 +911,13 @@ func fill(budget_us: int) -> void:
+ 						break
+ 				if best >= 0:
+ 					break
++			if best < 0 and queue_on and not _show.is_empty():
++				var most: float = -1.0
++				for k in _wanted:
++					var sh: float = float(_show.get(k, 0.0))
++					if sh > most or (sh == most and int(k) < best):
++						most = sh
++						best = int(k)
+ 			for k in (_wanted if best < 0 else {}):
+ 				var kl: int = (int(k) >> 3) & 7
+ 				if kl < bl or (kl == bl and float(_wanted[k]) < bd):
+@@ -935,6 +960,7 @@ func fill(budget_us: int) -> void:
+ 	fill_us = clock_us() - t0
+ 	_owed = (_owed or not _wanted.is_empty()) and not full
+ 	_wanted.clear()
++	_show.clear()
+ 	if (_kept and _frame - _walk_at >= RenderLook.TILE_WALK_FRAMES) or (_owed and _job_key < 0 and _held.is_empty() and _rebake.is_empty()):
+ 		walks += 1
+ 		_walk_at = _frame
+@@ -1530,6 +1556,16 @@ func _store() -> void:
+ 			_job_dirty = PackedInt32Array()
+ 			_job_dirty_by = []
+ 			return
++		if door_on and not _through and slot < 0 and not _may_in(_job_key):
++			var mine: Dictionary = _held
++			var w: int = _job_key
++			_hold()
++			_door[w] = [_held, int(_S.storeN)]
++			_held = mine
++			_job_due = false
++			if _door.size() > DOOR_MOST:
++				_door.erase(_door.keys()[0])
++			return
+ 		_drafts.erase(_job_key)
+ 		_draft_of.erase(_job_key)
+ 		_unburnt.erase(_job_key)
+@@ -1566,6 +1602,111 @@ func _store() -> void:
+ 		_draft_again(made)
+ 
+ 
++## THE DOOR. May the finished tile in hand go into the ground now? Yes or no for the whole tile (Legal's RL-571): where no picture had it or has it, or where no point of it moves by half a pixel at the nearest it
++## could be. And under a body, seen or not: he stands on what's there (first: RenderTileGround._under_bodies); those are counted.
++func _may_in(k: int) -> bool:
++	var near: float = _seen_at(k)
++	if near == INF:
++		return true
++	if first.has(k):
++		door_forced += 1
++		return true
++	return _step_in_hand(k, HALF_PIXEL * near / pixels)
++
++
++func _seen_at(k: int) -> float:
++	var near: float = INF
++	for e in eyes.values():
++		near = minf(near, float((e as Callable).call(k)))
++	return near
++
++
++## Does no point of the tile in hand lie `least` units or more off the ground that's drawn there, from the finest wider tile there is?
++func _step_in_hand(k: int, least: float) -> bool:
++	var f: int = k & 7
++	var L: int = (k >> 3) & 7
++	var i: int = (k >> 6) & 511
++	var j: int = k >> 15
++	for up in range(1, L + 1):
++		var lay: int = int(_layer.get(key_of(f, L - up, i >> up, j >> up), -1))
++		if lay < 0:
++			continue
++		var hs: PackedFloat32Array = _hs[lay]
++		var per: float = 1.0 / float(1 << up)
++		var a0: float = float(i & ((1 << up) - 1)) * float(CELLS) * per + 1.0
++		var b0: float = float(j & ((1 << up) - 1)) * float(CELLS) * per + 1.0
++		for b in range(CELLS + 1):
++			var gb: float = b0 + float(b) * per
++			var qb: int = mini(int(gb), TEX - 2)
++			var fb: float = gb - float(qb)
++			for a in range(CELLS + 1):
++				var ga: float = a0 + float(a) * per
++				var qa: int = mini(int(ga), TEX - 2)
++				var fa: float = ga - float(qa)
++				var q: int = qb * TEX + qa
++				var was: float = lerpf(lerpf(hs[q], hs[q + 1], fa), lerpf(hs[q + TEX], hs[q + TEX + 1], fa), fb)
++				if absf(_job_h[(b + 1) * TEX + a + 1] - was) >= least:
++					return false
++		return true
++	return false
++
++
++## Each frame, before anything is made: the tiles that wait and may go in now.
++func _door_let() -> void:
++	for k in _door.keys():
++		if _layer.has(k):
++			_door.erase(k)
++			continue
++		var under: bool = first.has(k)
++		if not under and _seen_at(k) < INF:
++			continue
++		var w: Array = _door[k]
++		_door.erase(k)
++		if _hit_since(k, int(w[1])):
++			door_lost += 1
++			continue
++		door_in += 1
++		door_forced += 1 if under and _seen_at(k) < INF else 0
++		var aside: Dictionary = _held
++		var due: bool = _job_due
++		var last: bool = _set_last
++		var mine: Dictionary = {}
++		if _job_key >= 0:
++			_hold()
++			mine = _held
++		_held = w[0]
++		_resume()
++		_through = true
++		_store()
++		_through = false
++		if not mine.is_empty():
++			_held = mine
++			_resume()
++			_job_due = due
++		_held = aside
++		_set_last = last
++
++
++## Has a mark from the n0-th on come within tile k's reach? Generously: it's only made again.
++func _hit_since(k: int, n0: int) -> bool:
++	var L: int = (k >> 3) & 7
++	var n: int = level_n(L)
++	var mid: Vector3 = RenderTileGround._center(k & 7, n, (k >> 6) & 511, k >> 15)
++	for m in range(n0, int(_S.storeN)):
++		var o: int = m * WorldStore.STRIDE
++		var kd: int = int(_S.store[o])
++		var a := Vector3(_S.store[o + 1], _S.store[o + 2], _S.store[o + 3])
++		var far: float = mid.angle_to(a) * R
++		var reach: float = 4.0 * float(_S.store[o + 4])
++		if kd == WorldStore.KIND_TRENCH or kd == WorldStore.KIND_SCAR:
++			var z := Vector3(_S.store[o + 4], _S.store[o + 5], _S.store[o + 6])
++			far = minf(far, mid.angle_to(z) * R)
++			reach = 4.0 * float(_S.store[o + 8]) + a.angle_to(z) * R
++		if far < reach + edge() / float(n):
++			return true
++	return false
++
++
+ ## The nodes in hand go into a layer as tile _job_key.
+ func _put(slot: int) -> void:
+ 	_stored.append([version + 1, _job_key, _keys[slot]])
+@@ -2995,6 +3136,10 @@ func _marks_ask() -> void:
+ 			_set_begin()
+ 		return
+ 	var c: int = RenderLineMarks.same(_S.store, _marks_was, mini(n, _marks_n))
++	if c < _marks_n:   # (a tile that waits with a mark in it that never was goes)
++		for k in _door.keys():
++			if int(_door[k][1]) > c:
++				_door.erase(k)
+ 	if c < _marks_n:   # (taken back by a rollback: what waits to be cut asks again below, by its new place)
+ 		_first_n = _cuts.slice(0, _first_n).filter(func(q: int) -> bool: return q < c).size()
+ 		_cuts = _cuts.filter(func(q: int) -> bool: return q < c)
+diff --git a/render/core/tile_ground.gd b/render/core/tile_ground.gd
+index 507b3bc8debef24ff85d205be07cb560b9a6a1e4..b688a4973ab4f4b316bbb6c62735b20fe29d94f1 100644
+--- a/render/core/tile_ground.gd
++++ b/render/core/tile_ground.gd
+@@ -368,6 +368,12 @@ func apply(host: SimHost, cam_x: float, vp: Vector2, a: float = 1.0) -> void:
+ 	if _copy_t % 30 == 1:
+ 		_copy_ground(pane.planet._terrain_mat)
+ 		_copy_to(water_mat, pane.planet._water_mat)
++	if RenderTileField.door_on:
++		if host.ticks > 0:   # (nobody has seen the ground before the first tick)
++			_look_out(cam_d, cam_h, reff, vp)
++		else:
++			_eye_now = []
++			_eye_was = []
+ 	if pane.planet.source == null and not held:
+ 		# This frame's tiles first, then what's drawn of them, then the bodies' lift from it: filled last, a tile was in the lift a frame before it was in the picture.
+ 		_look_ahead(S, tk)
+@@ -818,12 +824,23 @@ func _under_bodies(host: SimHost, a: float) -> Array:
+ 			var k: int = RenderTileField.key_at(d, L)
+ 			if not field.has(k) and not out.has(k):
+ 				out.append(k)
++	if RenderTileField.queue_on:   # ... and round every fighter, however high he flies, and where he'll be: he may come down there
++		for L in range(1, RenderTileField.LEVELS - 1):
++			for i in range(S.fighters.size()):
++				if host.away(i):
++					continue
++				for ahead in [0.0, 0.5, 1.0]:
++					for side in [0.0, -300.0, 300.0]:
++						var k: int = RenderTileField.key_at(field.dir_at(SimWrap.wrap(host.fighter_x(i, a) + float(S.fighters[i].vx) * ahead + side), host.fighter_z(i, a), S.frame), L)
++						if not field.has(k) and not out.has(k):
++							out.append(k)
+ 	return out
+ 
+ 
+ ## The planet is being built again, so its copies are going: this drive ends with them.
+ func drop() -> void:
+ 	field.forget_wants(get_instance_id())
++	field.eyes.erase(get_instance_id())
+ 	for m in [mat, water_mat]:   # the next match's ground tracks its own: these kept the old field's textures in the pane's RenderMats (QA's hour run)
+ 		if m != null:
+ 			pane.mats.untrack(m)
+@@ -1186,6 +1203,11 @@ func _select(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
+ 	field.begin_wants(get_instance_id())
+ 	_reach = cam_d + reff * (acos(reff / (reff + cam_h)) + acos(reff / (reff + RenderLook.TILE_TALLEST)))
+ 	_tan = tan(deg_to_rad(pane.cam_rig.fov * 0.5)) * vp.x / maxf(vp.y, 1.0)
++	if RenderTileField.queue_on:
++		for f in range(6):
++			for j in range(RenderTileField.LEVEL0):
++				for i in range(RenderTileField.LEVEL0):
++					_ask_for(f, 0, i, j, cam_d, cam_h, 0)
+ 	_drawn = 0
+ 	_drawn_w = 0
+ 	_stand = 0.0
+@@ -1254,6 +1276,66 @@ static func _center(f: int, n: int, i: int, j: int) -> Vector3:
+ 	return ((fc[0] as Vector3) + (fc[1] as Vector3) * tan(s * PI / 4.0) + (fc[2] as Vector3) * tan(t * PI / 4.0)).normalized()
+ 
+ 
++## THE QUEUE (RenderTileField.queue_on). The tiles this view needs or will soon, each with how much it shows that it's late: the ground's points drawn there now against its own, by how large it is in the picture. As
++## _walk splits, but QUEUE_ROUND units outside the picture too and a little sooner: a tile asked for only once it's in the picture can't be there before it.
++const QUEUE_ROUND: float = 3000.0
++const QUEUE_SOON: float = 1.3
++func _ask_for(f: int, L: int, i: int, j: int, cam_d: float, cam_h: float, has_l: int) -> void:
++	var n: int = RenderTileField.level_n(L)
++	var w: float = RenderTileField.edge() / float(n)
++	var c: Vector3 = _centre_of(f, L, n, i, j)
++	var a: float = atan2(c.cross(_pv).length(), c.dot(_pv))
++	var d: float = a * field.R
++	var s: float = a / maxf(sin(a), 1.0e-5) * field.R
++	var x: float = c.dot(_hd) * s
++	var depth: float = cam_d - c.dot(_sd) * s
++	var reach: float = w * 0.8
++	var off: float = maxf(absf(x) - reach - (maxf(depth, 0.0) + reach) * _tan, maxf(-reach - depth, d - reach - _reach))
++	if off > QUEUE_ROUND:
++		return
++	var k: int = RenderTileField.key_of(f, L, i, j)
++	var now: int = L if field.has(k) else has_l
++	if L > 0:
++		var near: float = maxf(Vector3(x, cam_h, depth).length() - reach, 200.0)
++		var show: float = (float(1 << (L - now)) - 1.0) * w / near * minf(1.0, w * w / (near * near))
++		if RenderTileField.door_on and off <= 0.0:
++			show *= 0.25   # (it would wait at the door: what isn't in the picture yet goes first)
++		field.want(k, d, maxf(show, 1.0e-9))
++	if L + 1 < RenderTileField.LEVELS and maxf(d - w * 0.75, 0.0) < RenderLook.TILE_K * w * QUEUE_SOON:
++		for q in range(4):
++			_ask_for(f, L + 1, i * 2 + (q & 1), j * 2 + (q >> 1), cam_d, cam_h, now)
++
++
++## How near the nearest of tile k is to this view's camera; INF when it was out of the last picture and is out of this one (RenderTileField.eyes, the door). By its circle and a little more, up and down left out: it says
++## "seen" too often, never too seldom.
++const EYE_ROOM: float = 400.0
++var _eye_now: Array = []   # [_pv, _hd, _sd, how far off and high the camera is, the picture's half width at one unit, how far the ground is seen]
++var _eye_was: Array = []
++func _eye_on(k: int) -> float:
++	var n: int = RenderTileField.level_n((k >> 3) & 7)
++	var c: Vector3 = _center(k & 7, n, (k >> 6) & 511, k >> 15)
++	var reach: float = RenderTileField.edge() / float(n) * 0.8 + EYE_ROOM
++	var near: float = INF
++	for e in [_eye_now, _eye_was]:
++		if e.is_empty():
++			continue
++		var a: float = c.angle_to(e[0])
++		var s: float = a / maxf(sin(a), 1.0e-5) * field.R
++		var x: float = c.dot(e[1]) * s
++		var depth: float = float(e[3]) - c.dot(e[2]) * s
++		if depth < -reach or absf(x) - reach > (maxf(depth, 0.0) + reach) * float(e[5]) * 1.1 or a * field.R - reach > float(e[6]):
++			continue
++		near = minf(near, maxf(Vector3(x, e[4], depth).length() - reach, 200.0))
++	return near
++
++
++func _look_out(cam_d: float, cam_h: float, reff: float, vp: Vector2) -> void:
++	RenderTileField.pixels = 2239.0 * maxf(vp.y, 1200.0) / 1200.0
++	_eye_was = _eye_now
++	_eye_now = [_pv, _hd, _sd, cam_d, cam_h, tan(deg_to_rad(pane.cam_rig.fov * 0.5)) * vp.x / maxf(vp.y, 1.0), cam_d + reff * (acos(reff / (reff + cam_h)) + acos(reff / (reff + RenderLook.TILE_TALLEST)))]
++	field.eyes[get_instance_id()] = _eye_on
++
++
+ func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
+ 	var n: int = RenderTileField.level_n(L)
+ 	var w: float = RenderTileField.edge() / float(RenderTileField.level_n(L))   # a tile's width at level L, at the planet's size (12,800 / 2^L at medium)
+@@ -1270,7 +1352,7 @@ func _walk(f: int, L: int, i: int, j: int, cam_d: float) -> void:
+ 	if d - reach > _reach:
+ 		return
+ 	var split: bool = L < TILE_MAX_LEVEL and maxf(d - w * 0.75, 0.0) < RenderLook.TILE_K * w
+-	if split and L + 1 < RenderTileField.LEVELS:
++	if split and L + 1 < RenderTileField.LEVELS and not RenderTileField.queue_on:
+ 		# The mesh goes on whether or not the finer data are there, for what lies on the ground, and each part reads the finest it has (_emit). It waited for
+ 		# all four of a finer level under 128: with one of them on its way, the ground under a fighter was drawn from points 256 units apart while his
+ 		# lift was read from the finer tile already there (RenderTileField.height_at), and a thrown body slid up to 47 units over the ground.
+diff --git a/render/tools/late_ground_check.gd b/render/tools/late_ground_check.gd
+new file mode 100644
+index 0000000000000000000000000000000000000000..27409da02932bec6fc024431df163eb4469a29f0
+--- /dev/null
++++ b/render/tools/late_ground_check.gd
+@@ -0,0 +1,159 @@
++extends SceneTree
++## Ground nobody touched doesn't change shape in the picture because a finer tile is done (RenderTileField.door_on and queue_on; docs/rendering/pending/late-ground/README.md). Big planet 4, played by nobody.
++##   0. the stage: the finer tiles the picture has are taken away, so wider ones stand in;
++##   1. the camera still, the ground made on: no point in the picture moves by half a pixel or more in a frame;
++##   2. ... and tiles that would have moved it wait;
++##   3. the camera gone and back: they're in the ground, and nobody saw it;
++##   4. in a dash some tiles are there before the picture has them;
++##   5. a fighter's own ground is made and let in though he's seen on it.
++##
++##   godot --headless --path . --script res://render/tools/late_ground_check.gd [-- --nogrounddoor]   (the door off, as today: row 1 must fail)
++
++const PX_AT: float = 2239.0
++const LONG: int = 900
++
++var main: Node
++var tg: RenderTileGround
++var fd: RenderTileField
++var S: SimState
++var fails: int = 0
++
++
++func _initialize() -> void:
++	var vpn := SubViewport.new()
++	vpn.size = Vector2i(1280, 720)
++	root.add_child(vpn)
++	main = load("res://render/main.tscn").instantiate()
++	main.manual = true
++	vpn.add_child(main)
++	_run.call_deferred()
++
++
++func _ok(cond: bool, what: String) -> void:
++	print(("ok   " if cond else "FAIL ") + what)
++	fails += 0 if cond else 1
++
++
++func _frame(x: float) -> void:
++	main.host._marks0 = int(S.storeN)
++	main.host.acc += SimConst.DT
++	tg.apply(main.host, x, Vector2(1920, 1200))
++
++
++## Points on the ground in the picture: [direction, how far from the camera].
++func _points() -> Array:
++	var out: Array = []
++	var cam_d: float = main.pane.cam_rig.position.z
++	var high: float = maxf(main.pane.cam_rig.position.y, 1.0)
++	for z in range(-2000, int(cam_d) - 300, 150):
++		var half: float = (cam_d - float(z)) * tg._tan * 0.95
++		for a in range(-12, 13):
++			var x: float = half * float(a) / 12.0
++			out.append([(tg._pv + (tg._hd * x + tg._sd * float(z)) / fd.R).normalized(), maxf(200.0, Vector3(x, high, cam_d - float(z)).length())])
++	return out
++
++
++func _heights(pts: Array) -> PackedFloat64Array:
++	var out := PackedFloat64Array()
++	for p in pts:
++		out.append(fd.height_at(p[0]))
++	return out
++
++
++## The finer tiles over these points, out of the ground: how many.
++func _take(pts: Array, from: int) -> int:
++	var n: int = 0
++	for p in pts:
++		for L in range(from, RenderTileField.LEVELS):
++			var k: int = RenderTileField.key_at(p[0], L)
++			var lay: int = fd.layer_of(k)
++			if lay >= 0:
++				fd._layer.erase(k)
++				fd._keys[lay] = -1
++				n += 1
++	fd.version += 1
++	tg._walk_v = -1
++	return n
++
++
++func _run() -> void:
++	await process_frame
++	var args: PackedStringArray = OS.get_cmdline_user_args()
++	RenderTileField.steady_fill = true
++	main.start_match(4, {"p1": false, "p2": false}, {"horde": false, "intro": false, "planet": 4, "touch": 3, "planetGen": 3, "planetSize": "big"})
++	while main.host.loading():
++		main.frame(1.0 / 60.0)
++	RenderTileField.door_on = "--nogrounddoor" not in args   # (whatever the data says: render/core/main.gd has read that by now)
++	RenderTileField.queue_on = "--nogroundqueue" not in args
++	S = main.host.S
++	for t in range(60):
++		main.host.film_in = [SimIntent.new(), SimIntent.new()]
++		main.frame(1.0 / 60.0)
++	tg = main.pane._tiles
++	fd = tg.field
++	print("LATE GROUND: door %s, queue %s, planet %d big, the match at tick %d: %s" % ["on" if RenderTileField.door_on else "OFF", "on" if RenderTileField.queue_on else "OFF", 4, S.tick, str(SimHash.stateHash(S)).left(60)])
++	var x0: float = main.pane.view_cam_x
++	for t in range(300):
++		_frame(x0)
++	var pts: Array = _points()
++	var whole: PackedFloat64Array = _heights(pts)
++	var taken: int = _take(pts, 2)
++	_frame(x0)
++	var was: PackedFloat64Array = _heights(pts)
++	var would: float = 0.0
++	for i in range(pts.size()):
++		would = maxf(would, absf(was[i] - whole[i]) * PX_AT / float(pts[i][1]))
++	_ok(taken > 0 and would >= 2.0, "0. the stage: %d finer tiles taken from under the picture, the ground stands up to %.1f px off what it was (2 at least, or this proves nothing)" % [taken, would])
++	var worst: float = 0.0
++	var at: int = -1
++	var moved: int = 0
++	for t in range(LONG):
++		_frame(x0)
++		var now: PackedFloat64Array = _heights(pts)
++		var here: float = 0.0
++		for i in range(pts.size()):
++			here = maxf(here, absf(now[i] - was[i]) * PX_AT / float(pts[i][1]))
++		moved += 1 if here >= RenderTileField.HALF_PIXEL else 0
++		if here > worst:
++			worst = here
++			at = t
++		was = now
++	_ok(worst < RenderTileField.HALF_PIXEL, "1. the camera still for %d frames: untouched ground moves by %.2f px at most in one (frame %d), %d frames of half a pixel or more; %d let in under a body" % [LONG, worst, at, moved, fd.door_forced])
++	var wait: int = fd._door.size()
++	_ok(wait > 0 or not RenderTileField.door_on, "2. ... %d finished tiles wait at the door" % wait)
++	for t in range(30):
++		_frame(SimWrap.wrap(x0 + 30000.0))
++	var in_now: int = fd.door_in
++	_ok((in_now > 0 and fd._door.size() < wait) or not RenderTileField.door_on, "3. the camera gone: %d of them are in the ground now, %d still wait, %d were dropped for a hit" % [in_now, fd._door.size(), fd.door_lost])
++	for t in range(30):
++		_frame(x0)
++	# 4: along the line at 2,400 units a second
++	var had: Dictionary = fd._layer.duplicate()
++	var before: int = 0
++	var after: int = 0
++	for t in range(600):
++		_frame(SimWrap.wrap(x0 + 40.0 * float(t)))
++		for k in fd._layer:
++			if not had.has(k):
++				had[k] = true
++				if tg._eye_on(k) == INF:
++					before += 1
++				else:
++					after += 1
++	_ok(before > 0 or not RenderTileField.queue_on or not RenderTileField.door_on, "4. a dash of 600 frames: %d tiles were there before the picture had them, %d came into it" % [before, after])
++	# 5: the fighter's own ground
++	for t in range(60):
++		_frame(x0)
++	var f0 = S.fighters[0]
++	var d0: Vector3 = fd.dir_at(f0.x, f0.z, S.frame)
++	_take([[d0, 1.0]], 2)
++	var k0: int = RenderTileField.key_at(d0, 3)
++	var came: int = -1
++	for t in range(600):
++		_frame(x0)
++		if fd.has(k0):
++			came = t
++			break
++	_ok(came >= 0, "5. the ground under a fighter: his own tile is there after %d frames, though he's in the picture (-1: never); the drawn ground lies %.1f units off the match's" % [came, absf(fd.height_at(d0) - (WorldTerrain.groundY(S, f0.x, f0.z)))])
++	print("LATE GROUND: %d check(s) failed" % fails)
++	quit(1 if fails > 0 else 0)
+diff --git a/tools/fixtures/cases.json b/tools/fixtures/cases.json
+index be02a4f8630b7435fcdb16c7fb752749fb7c7418..11930bfb5d8f6f23e9e2d79c65789c27ad68eb51 100644
+--- a/tools/fixtures/cases.json
++++ b/tools/fixtures/cases.json
+@@ -322218,6 +322218,102 @@
+         "pointer": "/kept"
+       }
+     },
++    {
++      "id": "render-still-ground-queue-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/queue"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-queue-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/queue": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/queue"
++      }
++    },
++    {
++      "id": "render-still-ground-queue-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/queue": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/queue"
++      }
++    },
++    {
++      "id": "render-still-ground-door-required",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "del": [
++            "/door"
++          ],
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "required",
++        "pointer": ""
++      }
++    },
++    {
++      "id": "render-still-ground-door-type",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/door": 1
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/door"
++      }
++    },
++    {
++      "id": "render-still-ground-door-no-word",
++      "schema": "render-still-ground.schema.json",
++      "mutate": [
++        {
++          "set": {
++            "/door": "on"
++          },
++          "file": "data/render/still-ground.json"
++        }
++      ],
++      "expect": {
++        "rule": "type",
++        "pointer": "/door"
++      }
++    },
+     {
+       "id": "render-still-ground-burns-required",
+       "schema": "render-still-ground.schema.json",
+diff --git a/tools/schemas/render-still-ground.schema.json b/tools/schemas/render-still-ground.schema.json
+index ede7b003e7ce76e926622dc3c7c5aa15fce7cb12..1d604dd000dc5658cbbaf1fe0d6e22a9c89467cd 100644
+--- a/tools/schemas/render-still-ground.schema.json
++++ b/tools/schemas/render-still-ground.schema.json
+@@ -6,11 +6,13 @@
+   "type": "object",
+   "patternProperties": { "^_": {} },
+   "additionalProperties": false,
+-  "required": ["schema", "rims", "kept", "burns"],
++  "required": ["schema", "rims", "kept", "burns", "queue", "door"],
+   "properties": {
+     "schema": { "const": "render.still-ground/1" },
+     "rims": { "type": "boolean" },
+     "kept": { "type": "boolean" },
+-    "burns": { "type": "boolean" }
++    "burns": { "type": "boolean" },
++    "queue": { "type": "boolean" },
++    "door": { "type": "boolean" }
+   }
+ }
