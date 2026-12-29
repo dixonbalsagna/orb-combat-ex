@@ -723,6 +723,36 @@
       "needs": ["pile_aimed_finish"]
     },
     {
+      "id": "pile_low_lands",
+      "what": "In Pile-On, an enemy who was near the ground when you pressed, but is up in the air as your last hit lands, flies off instead of being driven along the ground.",
+      "owner": "Game Design (docs/design/rulings-2026-12-20.md section 2a, Low at the press, up as the blow lands); Encounter (docs/director/pending/aim-even)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "finish", "line", "low", "pressBh"],
+      "from": 0,
+      "to": 1.5,
+      "needs": ["pile_aimed_finish"]
+    },
+    {
+      "id": "pile_up_again",
+      "what": "In Pile-On, pointing straight up on the last hit sends the enemy straight up even when your blow before that one already lifted them.",
+      "owner": "Game Design (docs/design/rulings-2026-12-20.md section 2a, Straight up after a rising blow); Combat (the strike); Encounter (docs/director/pending/aim-even)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "finish", "upAgain"],
+      "from": false,
+      "to": true,
+      "needs": ["pile_own_last"]
+    },
+    {
+      "id": "pile_stick_even",
+      "what": "In Pile-On, the line you send an enemy on, ahead or back past you, changes a little at a time the higher they are, instead of jumping from steep to level at one height.",
+      "owner": "Game Design (docs/design/rulings-2026-12-22.md section 16, part 3, rule 4); Encounter (docs/director/pending/aim-even)",
+      "file": "data/fight/horde.json",
+      "path": ["juggle", "finish", "line", "stick", "blendBh"],
+      "from": 0,
+      "to": 2,
+      "needs": ["pile_stick_height"]
+    },
+    {
       "id": "pile_body_hits",
       "what": "In Pile-On an enemy you send flying hits the others it meets. A fast one breaks them open and sends them flying too; a slower one knocks them back. It never hits your partner.",
       "owner": "Game Design (rulings 2026-12-19 section 9.7); Simulation (docs/architecture/body-hit-contact.md); Encounter (docs/director/pending/body-hits)",
@@ -1143,6 +1173,15 @@
       "to": true
     },
     {
+      "id": "pile_circle_clear",
+      "what": "In Pile-On the enemies waiting their turn never pass through you: they circle beside you and under you, two body heights away or more.",
+      "owner": "Game Design (rulings 2026-12-20 section 2a, 28 December); Encounter (docs/director/pending/clear-circle)",
+      "file": "data/fight/horde.json",
+      "path": ["play", "clearCircle"],
+      "from": false,
+      "to": true
+    },
+    {
       "id": "struggle_crater",
       "what": "In a beam struggle, buildings right where the beams meet take damage while it lasts. When it ends it digs a crater there: bigger for stronger beams, only a scorch for weak ones, and nothing on the ground if they met high up. Buildings in the crater are damaged or fall, and towers nearby lose their windows. A beam pushed all the way through still blasts the fighter it hits, and near the ground that blast digs there too, even with weak beams.",
       "owner": "World (docs/world/struggle-meet.md); Encounter's call in sim/director/beam.gd; Combat (docs/combat/pending/struggle-crater-row)",
@@ -1154,6 +1193,15 @@
         { "file": "data/director/interrupts.json", "path": ["beamStruggle", "endEvent"], "from": false, "to": true }
       ],
       "needs": ["struggle_burst"]
+    },
+    {
+      "id": "pile_stand_clear",
+      "what": "In Pile-On an enemy that swings at you stops beside you and never stays standing in you.",
+      "owner": "Executive Producer (28 December); Encounter (docs/director/pending/inside-player)",
+      "file": "data/fight/horde.json",
+      "path": ["play", "standClear"],
+      "from": false,
+      "to": true
     }
   ]
 }

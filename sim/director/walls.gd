@@ -295,11 +295,13 @@ static func _over(S: SimState, f) -> void:
 	if f.y >= n:
 		return
 	var cap: float = float(cfg().get("riseBh", 0.0)) * DirInterrupt.BH   # 0 or none: the height at once
-	if cap <= 0.0 or n - f.y <= cap or r.loop != 0 or r.arc != 0.0:
+	var had: float = DirHorde.climbedTo(S, f, r)   # (a Pile-On seat's run: the height it had before its own step took it down again; any other rush: where it is)
+	if cap <= 0.0 or n - had <= cap or r.loop != 0 or r.arc != 0.0:
 		f.y = n
 	else:
-		f.y += cap
+		f.y = had + cap
 		_shortOf(S, f, r.x0, tx)
+	DirHorde.ownHeight(S, f, r)
 	if f.vy < 0.0:
 		f.vy = 0.0
 

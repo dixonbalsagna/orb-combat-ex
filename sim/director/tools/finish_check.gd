@@ -36,7 +36,7 @@ func _init() -> void:
 		quit(1)
 		return
 	_soil = float(flat.x)
-	for r in [["waits", _waits], ["ways", _ways], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
+	for r in [["waits", _waits], ["ways", _ways], ["away", _awayRow], ["up", _upRow], ["edges", _edges], ["target", _target], ["goes", _goes], ["pick", _pickRow], ["low", _lowRow], ["past", _pastRow], ["point", _pointRow], ["stick", _stickRow], ["even", _evenRow], ["lands", _landsRow], ["upagain", _upAgainRow], ["own", _ownRow], ["slide", _slideRow], ["paid", _paid], ["again", _again], ["holes", _holes], ["break", _breakRow], ["shot", _shotRow], ["twice", _twice], ["leaves", _leaves], ["quick", _quick], ["hold", _holdRow], ["kept", _keptRow], ["cut", _cutRow], ["nobody", _nobody], ["rewind", _rewind], ["high", _high], ["piece", _pieceRow], ["waited", _waitedRow], ["fresh", _fresh], ["house", _house], ["into", _intoRow]]:
 		if only.is_empty() or only.has(r[0]):
 			print("-- " + r[0])
 			(r[1] as Callable).call()
@@ -401,7 +401,8 @@ func _ways() -> void:
 	var S2 := _scene(soil, 3.0)
 	DirHorde._ts(S2.fighters[_body(S2)], DirHorde.T_JR, 1)
 	var r2: Dictionary = _blow(S2, soil, 3.0, "B", 0, 0.0, 1.0, 0)
-	_ok(r2.way == "upAway", "straight up after a rising blow goes up and away (%s)" % r2.way)
+	var again: String = "up" if DirFinish.upAgain(S2, S2.fighters[0]) else "upAway"
+	_ok(r2.way == again, "straight up after a rising blow goes %s (%s)" % ["straight up, with finish.upAgain" if again == "up" else "up and away", r2.way])
 	# with the switch off the same five are one spike
 	DirFinish.force = 0
 	var ways: Dictionary = {}
@@ -411,6 +412,140 @@ func _ways() -> void:
 		ways[r3.way] = int(ways.get(r3.way, 0)) + 1
 	DirFinish.force = 1
 	_ok(ways.size() == 1 and ways.has("spike"), "negative control: with the switch off the same five sticks give %s" % str(ways))
+
+
+## Up and away is SEEN to leave at 45 degrees, which is what section 2a rules. The data asks for more: every launch stretches the way along the ground (WorldSlide.launchTravel), and the fall takes a little more.
+## Which number that is was settled before any run (Game Design, 28 December): of 52, 53 and 54, those that keep every throw within 3 degrees of 45, then the one whose middle is nearest 45, the lower if two tie.
+func _awayRow() -> void:
+	var asks: Array = [float(DirFinish.cfg().riseDeg.upAway)]   # what the data asks for, then the numbers it was picked from; 45 is the control
+	for a in [45.0, 52.0, 53.0, 54.0]:
+		if not asks.has(a):
+			asks.append(a)
+	var tab: Array = _seenThrows("upAway", asks, [33.75, 45.0, 56.25])
+	var mine: Dictionary = tab[0]
+	var old: Dictionary = tab[asks.find(45.0)]
+	_ok(mine.fair and mine.bad.is_empty() and mine.lo >= 42.0 and mine.hi <= 48.0,
+		"up and away is seen to leave at 45 degrees, within 3: %d of %d throws read, %d met something first, %.1f to %.1f; gone another way or not read: %s" % [mine.seen.size(), mine.n, mine.met, mine.lo, mine.hi, str(mine.bad.slice(0, 4))])
+	_ok(old.fair and old.hi < 42.0, "negative control: asked for 45, not one of %d is seen within 3 degrees of it (the nearest %.1f)" % [old.seen.size(), old.hi])
+
+
+## Straight up is SEEN to leave near straight up (section 2a: 78 to 84 since 28 December; 70 to 80 looked like 67 to 79, so a stick held straight up read as a miss): never under 75, never over 84.
+func _upRow() -> void:
+	var asks: Array = [DirFinish.cfg().riseDeg.up, [70.0, 80.0]]   # what the data asks for; what it was, for the control
+	var tab: Array = _seenThrows("up", asks, [90.0, 80.0, 70.0])
+	var mine: Dictionary = tab[0]
+	var old: Dictionary = tab[1]
+	_ok(mine.fair and mine.bad.is_empty() and mine.lo >= 75.0 and mine.hi <= 84.5,
+		"straight up is seen to leave at 75 to 84 degrees, always a little away: %d of %d throws read, %d met something first, %.1f to %.1f; gone another way or not read: %s" % [mine.seen.size(), mine.n, mine.met, mine.lo, mine.hi, str(mine.bad.slice(0, 4))])
+	_ok(old.fair and old.lo < 72.0, "negative control: asked for 70 to 80, the furthest over is seen at %.1f" % old.lo)
+
+
+const AWAY: Array = [2, 3, 6, 11]   # the planets of these two rows, which no number was picked on
+const SEEN: int = 10   # ticks of flight they read a line over: a sixth of a second
+
+## One way's finishes as they're SEEN to leave, for each number of `asks` in the data's place (riseDeg[way]): the line from where the body leaves to where it is SEEN ticks of flight later. The same 48 throws
+## each time: AWAY's planets, from where a fight starts there, with seeds of their own; X past the cap, B at every charge and the right stick at levels 2 and 3, both sides, three heights, the sticks held at `sticks` degrees.
+## The launch's curve (flight) is on for half the planets: it only paces the body along its path. For each ask: seen (sorted), lo, hi, n (how many there should be), met (stopped by something first), bad (another way, or not read) and fair (enough of them, the weakest and the strongest too, from the starts players get).
+func _seenThrows(way: String, asks: Array, sticks: Array) -> Array:
+	var rise: Dictionary = DirFinish.cfg().riseDeg
+	var was = rise[way]
+	var stood = WorldStarts.data().get("enabled", false)
+	var kept: Dictionary = _base
+	_base = {}
+	_scene(0.0, 3.0)
+	var at: String = _base.keys()[0]   # where the scenes' own match stands: each planet's match takes its place in turn
+	WorldStarts.data()["enabled"] = true   # (the start the game has baked for each planet, whatever the data says)
+	var presses: Array = [["X", 0], ["S", 2], ["B", 0], ["S", 3], ["B", 2], ["B", 3]]   # (X past the cap: the weakest finish there is, thrown here with an empty power bar at tier 1)
+	var baked: int = 0
+	var tab: Array = []
+	for a in asks:
+		tab.append({"seen": [], "off": [], "speed": [], "bad": [], "met": 0, "weak": 0, "strong": 0, "fair": false, "n": 12 * AWAY.size(), "lo": INF, "hi": -INF})
+	for q in range(AWAY.size()):
+		var su: Dictionary = {"planet": int(AWAY[q]), "planetGen": 3, "planetSize": "medium"}
+		var st: Dictionary = WorldStarts.baked(su)
+		su["flight"] = q % 2 == 1
+		if not st.is_empty():   # (no start for this planet, or the baked file is older than the ground: the planet's own first place then)
+			baked += 1
+			su["arena"] = st.arena
+		var B := SimCore.createSim()   # as _scene makes its own, on this planet
+		SimCore.newMatch(B, 21, {"p1": false, "p2": true}, PLAYS.duplicate(true).merged(su, true))
+		for _t in range(40):
+			SimCore.step(B, [SimIntent.new(), null, null, null, null])
+		_base[at] = [B, NetSnapshot.take(B)]
+		var x0: float = B.fighters[0].x   # where its fight starts
+		for m in range(12):
+			var how: Array = presses[m % presses.size()]
+			var face: float = 1.0 if (m + int(m >= 6)) % 2 == 0 else -1.0
+			var tier: float = float(1 + (m + q) % 4)
+			if int(how[1]) == 3:
+				tier = maxf(tier, 2.0)   # (level 3 isn't there at tier 1: DirBeamMove.stageCount)
+			elif how[0] == "X":
+				tier = 1.0
+			var h: float = [2.0, 4.5, 8.0][(m + q) % 3]
+			var x: float = SimWrap.wrap(x0 + float(m - 6) * 1300.0)
+			var stick: float = deg_to_rad(float(sticks[(m + q) % sticks.size()]))
+			for i in range(asks.size()):
+				rise[way] = asks[i]
+				var S: SimState = _scene(x, h, face, tier, false, 700 + 31 * q + m)
+				if how[0] == "X":
+					S.fighters[0].power = 0.0
+					DirHorde._ts(S.fighters[_body(S)], DirHorde.T_JH, int(DirHorde._jc().capBlows))
+				var r: Dictionary = _blow(S, x, h, String(how[0]), int(how[1]), cos(stick) * face, sin(stick), 0, 0, _seenOff)
+				if r.has("met") and String(r.way) == way:
+					tab[i].met += 1   # (the ground or a wall before the line was read: nothing about the angle)
+					continue
+				if String(r.way) != way or not r.has("seen") or float(r.vx) * face <= 0.0:
+					tab[i].bad.append([int(AWAY[q]), m, how, r.way, r.has("seen")])
+					continue
+				tab[i].weak += int(how[0] == "X")   # the slowest throw there is, and the fastest: the spread comes from the speed
+				tab[i].strong += int(int(how[1]) == 3)
+				var a: float = float(r["seen"])
+				tab[i].seen.append(a)
+				tab[i].off.append(absf(a - rad_to_deg(stick)))
+				tab[i].speed.append(SimDetMath.hypot(float(r.vx), float(r.vy)))
+				tab[i].lo = minf(float(tab[i].lo), a)
+				tab[i].hi = maxf(float(tab[i].hi), a)
+	rise[way] = was
+	WorldStarts.data()["enabled"] = stood
+	_base = kept
+	for k in _base:   # the other rows' planet again: a match's first tick sets its size and its ground, and a scene reads the ground before that
+		SimCore.step(_base[k][0], [SimIntent.new(), SimIntent.new() if _base[k][0].fighters[1].ai == null else null, null, null, null])
+	print("      %s on planets %s, %d of them from the start the game bakes" % [way, str(AWAY), baked])
+	for i in range(asks.size()):
+		var t: Dictionary = tab[i]
+		t.fair = baked == AWAY.size() and t.seen.size() >= t.n - 8 and t.weak > 0 and t.strong > 0   # every planet from the start the game bakes, five of six throws read, the weakest and the strongest among them
+		if t.seen.is_empty():
+			continue
+		t.seen.sort()
+		t.off.sort()
+		var near: int = 0
+		for v in t.off:
+			near += int(float(v) <= 15.0)
+		print("      asked for %s: seen at %.1f to %.1f, the middle %.1f; %d of the weakest and %d of the strongest, %.0f to %.0f a second; off the stick, the middle %.1f, %d of %d within 15%s" % [str(asks[i]), t.lo, t.hi, t.seen[t.seen.size() / 2], t.weak, t.strong, t.speed.min(), t.speed.max(),
+			t.off[t.off.size() / 2], near, t.off.size(), " (the data's)" if i == 0 else ""])
+	return tab
+
+
+## For _blow's `each`: SEEN ticks of flight after the body leaves, the angle of the line it has flown, over level on the side it went; then the blow's run ends.
+func _seenOff(S: SimState, b, q: Dictionary) -> void:
+	if b == null or q.has("seen"):
+		return
+	var last: Array = q.get("s_last", [b.x, b.y])
+	if not q.has("s_from"):
+		for e in S.out.fx:
+			if e.type == "launch" and int(e.actor) == S.fighters.find(b):
+				q["s_from"] = last   # where it stood the tick before: this tick may have moved it already
+				q["s_n"] = 0
+	if q.has("s_from") and (b.state != "launched" or float(b.bounces) > 0.0):
+		q["met"] = true
+		q["down"] = S.tick
+	elif q.has("s_from") and (b.x != last[0] or b.y != last[1]):
+		q["s_n"] += 1   # (a tick the fight stands still doesn't count)
+		if int(q["s_n"]) == SEEN:
+			var from: Array = q["s_from"]
+			q["seen"] = rad_to_deg(atan2(b.y - float(from[1]), absf(SimWrap.sdx(float(from[0]), b.x))))
+			q["down"] = S.tick
+	q["s_last"] = [b.x, b.y]
 
 
 ## Straight at 10 degrees off, a diagonal at 45: both sticks, both sides. And with beamAim off, the right stick's four.
@@ -955,6 +1090,10 @@ func _stickRow() -> void:
 	var soil: float = _soilX(S0)
 	var held := func(at: float) -> float:   # where the stick's own angle is held to
 		return clampf(at, -float(k.downDeg), float(k.upDeg))
+	# what an enemy too high to come down in view leaves on: all of the way to the stick's own angle, or with blendBh between the steepest line and that
+	var blend: float = float(k.get("blendBh", 0.0)) * BH
+	var flies := func(deg: float, at: float, whole: bool, slack: float) -> bool:
+		return deg <= float(held.call(at)) + slack and deg >= float(held.call(at if whole else at - float(k.offDeg))) - slack
 	# the right stick's 32 aims, read as whole steps whichever side they point to
 	k.enabled = true
 	var A0 = S0.fighters[0]
@@ -985,14 +1124,21 @@ func _stickRow() -> void:
 					var p0: Dictionary = DirFinish._plan(S, A, M, way, false, 0, rw, S.tick, hx)
 					var deg: float = rad_to_deg(atan2(float(p.plan.uy), absf(float(p.plan.ux))))
 					var far: float = DirFinish._touch(S, M, p.plan, float(p.v), float(k.viewBh) * BH)
+					var whole: bool = blend <= 0.0 or DirFinish._clears(S, M, DirFinish._line(float(held.call(at - float(k.offDeg))), hx), float(p.v), float(k.viewBh) * BH) >= blend
 					n += 1
 					high += 1 if p.high else 0
 					off += 1 if absf(rad_to_deg(atan2(float(p0.plan.uy), absf(float(p0.plan.ux)))) - at) > float(k.offDeg) + 0.01 else 0
-					if float(p.plan.ux) * hx <= 0.0 or p.v != p0.v or p0.high or absf(deg - at) > float(k.offDeg) + 0.01 or deg > float(k.upDeg) + 0.01 or deg < -float(k.downDeg) - 0.01 or (absf(deg - float(held.call(at))) > 0.01 if p.high else far < 0.0):
+					if float(p.plan.ux) * hx <= 0.0 or p.v != p0.v or p0.high or absf(deg - at) > float(k.offDeg) + 0.01 or deg > float(k.upDeg) + 0.01 or deg < -float(k.downDeg) - 0.01 or (not flies.call(deg, at, whole, 0.01) if p.high else far < 0.0):
 						bad.append([h, DirFinish.NAMES[way], rw, at, snappedf(deg, 0.1), p.high, snappedf(far / BH, 0.1)])
-	_ok(bad.is_empty() and high * 5 > n and high * 5 < 4 * n, "%d sends toward and past, 6 heights, 3 charges: each within %.0f degrees of the stick, %.0f up at most; %d come down within %.0f bh, and the %d too high for that go at the stick's own angle; %d not %s" % [n, float(k.offDeg), float(k.upDeg), n - high, float(k.viewBh), high, bad.size(), str(bad.slice(0, 4))])
+	_ok(bad.is_empty() and high * 5 > n and high * 5 < 4 * n, "%d sends toward and past, 6 heights, 3 charges: each within %.0f degrees of the stick, %.0f up at most; %d come down within %.0f bh, and the %d too high for that go at the stick's own angle%s; %d not %s" % [n, float(k.offDeg), float(k.upDeg), n - high, float(k.viewBh), high, ", or on the way to it until the steepest line leaves the picture %.1f bh up" % (blend / BH) if blend > 0.0 else "", bad.size(), str(bad.slice(0, 4))])
 	_ok(off * 10 >= n, "negative control: across's own line is further off the stick than that in %d of %d" % [off, n])
-	# pressed: both sticks, toward and past, and the height kept until the body leaves (the right stick is back in the middle by then)
+	# pressed: both sticks, toward and past, and the height kept until the body leaves (the right stick is back in the middle by then). From 9 bh up even the slowest
+	# of these blows, B, on the steepest line there is, leaves the picture past blendBh: the stick's own angle, nothing between
+	M.y = SimJuggle._surface(S, soil, 1.0e6, 0.0) + 9.0 * BH
+	var nine: bool = blend <= 0.0
+	if not nine:
+		var slow: float = float(c.share[DirFinish.ROWS[1]][0]) * minf(SimPower.fullSpeed(A), float(c.fullMax))
+		nine = [1.0, -1.0].all(func(hx: float) -> bool: return DirFinish._clears(S, M, DirFinish._line(-float(k.downDeg), hx), slow, float(k.viewBh) * BH) >= blend)
 	bad = []
 	n = 0
 	off = 0
@@ -1009,7 +1155,7 @@ func _stickRow() -> void:
 						DirHorde._ts(S1.fighters[0], DirHorde.T_ROOF, S1.tick + 1)   # (no building this once: from high up a far one can be in reach)
 						var r: Dictionary = _blow(S1, soil, float(h), String(q[0]), int(q[1]), cos(deg_to_rad(float(at))) * face * side, sin(deg_to_rad(float(at))), 0)
 						var deg: float = _lineDeg(float(r.vx), float(r.vy))
-						var good: bool = r.way == ("across" if side > 0.0 else "past") and float(r.vx) * face * side > 0.0 and absf(deg - at) <= float(k.offDeg) + 1.5 and deg <= float(k.upDeg) + 1.5 and (h < 9.0 or absf(deg - float(held.call(at))) <= 1.5)
+						var good: bool = r.way == ("across" if side > 0.0 else "past") and float(r.vx) * face * side > 0.0 and absf(deg - at) <= float(k.offDeg) + 1.5 and deg <= float(k.upDeg) + 1.5 and (h < 9.0 or flies.call(deg, at, nine, 1.5))
 						if not on_:
 							off += 0 if good else 1
 							continue
@@ -1033,7 +1179,7 @@ func _stickRow() -> void:
 								continue
 							var r: Dictionary = _charged(soil, float(h), 1.0, 2.0, 120 + n, how, lvl, cos(deg_to_rad(float(at))) * side, sin(deg_to_rad(float(at))))
 							var deg: float = _lineDeg(float(r.vx), float(r.vy))
-							var good: bool = r.at >= 0 and float(r.vx) * side > 0.0 and r.plan in DirFinish.PIECES or r.at >= 0 and float(r.vx) * side > 0.0 and absf(deg - at) <= float(k.offDeg) + 1.5 and deg <= float(k.upDeg) + 1.5 and (h < 9.0 or absf(deg - float(held.call(at))) <= 1.5)
+							var good: bool = r.at >= 0 and float(r.vx) * side > 0.0 and r.plan in DirFinish.PIECES or r.at >= 0 and float(r.vx) * side > 0.0 and absf(deg - at) <= float(k.offDeg) + 1.5 and deg <= float(k.upDeg) + 1.5 and (h < 9.0 or flies.call(deg, at, nine, 1.5))
 							if not on_:
 								off += 0 if good else 1
 								continue
@@ -1072,6 +1218,235 @@ func _stickRow() -> void:
 	k.enabled = was[0]
 	c["sendBack"] = was[1]
 	c["breakAim"] = was[2]
+
+
+## The same press at an enemy a little higher up sends them on nearly the same line (line.stick.blendBh; Game Design, docs/design/rulings-2026-12-22.md section 16,
+## part 3, rule 4): from 1 to 14 bh up, a quarter of one at a time, on level ground, the plans alone. Tier 1's X past the cap is the one the slide loses at a
+## height it would still come down in view from, so both tiers. With the data's own blendBh, or 2.
+func _evenRow() -> void:
+	var c: Dictionary = DirFinish.cfg()
+	var k: Dictionary = c.line.stick
+	var sl: Dictionary = c.line.slide
+	var was: Array = [k.enabled, k.get("blendBh", 0.0), sl.enabled, sl.set]
+	var by: float = float(was[1]) if float(was[1]) > 0.0 else 2.0
+	k.enabled = true
+	sl.set = "near"
+	var soil: float = _soilX(_scene(0.0, 3.0))
+	var view: float = float(k.viewBh) * BH
+	var n: int = 0
+	var most: Array = [0.0, 0.0]     # the most the line turns from one height to the next, one of the two too high to come down in view: with blendBh, and with it 0
+	var jumps: Array = []
+	var today: Array = [0.0, 0.0]    # where both come down in view: the most, and the last height it turns at
+	var differ: Array = []           # what blendBh may never change: a line that comes down in view, any speed, what slides
+	var seen: Array = [0, 0]         # on a line between the steepest and the stick's own; in view at its own speed and not at the slide's
+	for tier in [1.0, 2.0]:
+		var S := _scene(soil, 3.0, 1.0, float(tier))
+		var A = S.fighters[0]
+		var M = S.fighters[_body(S)]
+		var floor_: float = SimJuggle._surface(S, soil, 1.0e6, 0.0) + 0.01   # (a hair over: under 1 bh a body is low, and goes along the ground)
+		for slides in [false, true]:
+			sl.enabled = slides
+			for way in [DirFinish.ACROSS, DirFinish.PAST]:
+				var hx: float = 1.0 if way == DirFinish.ACROSS else -1.0
+				for rw in range(4):
+					for q in range(-1, 3):
+						var t: int = DirFinish.LEVEL + 45 * q
+						var last: Array = []
+						for j in range(53):
+							var h: float = 1.0 + 0.25 * float(j)
+							M.y = floor_ + h * BH
+							var two: Array = []
+							for b in [by, 0.0]:
+								k["blendBh"] = b
+								var p: Dictionary = DirFinish._plan(S, A, M, way, false, 0, rw, S.tick, hx, 0, t)
+								two.append([rad_to_deg(atan2(float(p.plan.uy), absf(float(p.plan.ux)))), p.high, p.v, p.slide, p.plan.ux, p.plan.uy])
+							var now: Array = two[0]
+							n += 1
+							if now.slice(1, 4) != two[1].slice(1, 4) or (not now[1] and now != two[1]):
+								differ.append([tier, slides, DirFinish.NAMES[way], rw, q, h, now, two[1]])
+							if now[1]:
+								var steep: float = DirFinish._tiltRange(t)[0]
+								seen[0] += 1 if float(now[0]) > steep + 0.01 and float(now[0]) < DirFinish._stickDeg(t) - 0.01 else 0
+								seen[1] += 1 if slides and DirFinish._touch(S, M, DirFinish._line(steep, hx), float(now[2]), view) >= 0.0 else 0
+							for e in range(2 if not last.is_empty() else 0):
+								var turn: float = absf(float(two[e][0]) - float(last[e][0]))
+								if two[e][1] or last[e][1]:
+									most[e] = maxf(most[e], turn)
+									if e == 0 and turn > 5.0:
+										jumps.append([tier, slides, DirFinish.NAMES[way], rw, q, h, snappedf(float(last[0][0]), 0.1), snappedf(float(now[0]), 0.1)])
+								elif e == 0 and turn > 0.01:
+									today = [maxf(today[0], turn), maxf(today[1], h)]
+							last = two
+	k.enabled = was[0]
+	k["blendBh"] = was[1]
+	sl.enabled = was[2]
+	sl.set = was[3]
+	print("      where both lines come down in view, blendBh or not, the line turns %.1f degrees at most from one height to the next, and none over %.2f bh up" % today)
+	_ok(jumps.is_empty() and seen[0] > 0 and seen[1] > 0, "%d plans, two tiers, four blows, toward and past, the stick from a step down to two up, with the slide and without, blendBh %.1f: once too high to come down in view the line turns %.1f degrees at most from one height to the next, 5 the bar (%d between the steepest and the stick's own, %d in view and not at the slide's speed); %d turn more %s" % [n, by, most[0], seen[0], seen[1], jumps.size(), str(jumps.slice(0, 3))])
+	_ok(float(most[1]) > 12.0, "negative control: with blendBh 0 it turns %.1f degrees at one height (more than 12)" % most[1])
+	_ok(differ.is_empty(), "blendBh turns only that line: a line that comes down in view is the same to the bit, and so is every speed and what slides %s" % str(differ.slice(0, 2)))
+
+
+## Low as the blow lands is always enough for the ground line; low at the press alone counts up to line.low.pressBh as it lands (Game Design, docs/design/
+## rulings-2026-12-20.md section 2a, "Low at the press, up as the blow lands"). The enemy hangs under 1 bh up until the press is thrown, and then rises evenly to
+## its height for the blow. With the data's own pressBh, or 1.5.
+func _landsRow() -> void:
+	var c: Dictionary = DirFinish.cfg()
+	var l: Dictionary = c.line.low
+	var k: Dictionary = c.line.stick
+	var was: Array = [l.get("pressBh", 0.0), c.get("sendBack", false), k.enabled, c.line.slide.enabled]
+	var top: float = float(was[0]) if float(was[0]) > 0.0 else 1.5
+	c["sendBack"] = true
+	k.enabled = true
+	c.line.slide.enabled = false   # (a slide has a speed of its own, and the speed is what tells the two apart here)
+	var soil: float = _soilX(_scene(0.0, 3.0))
+	var rows: Array = []   # with the limit, and without: [blows that landed that high, along the ground, off the stick, blows no higher than the limit, not along the ground]
+	var said: Array = []
+	for on_ in [true, false]:
+		l["pressBh"] = top if on_ else 0.0
+		var got: Array = [0, 0, 0, 0, 0]
+		for q in [["B", 0], ["S", 2]]:
+			for at in [0.0, 22.5, -22.5, -45.0, 180.0]:   # the stick, degrees over level on the enemy's side; the last one the other way, level
+				for face in [1.0, -1.0]:
+					for up in [[0.5, top + 0.3], [0.9, top + 0.8], [0.5, top - 0.2]]:
+						var back: bool = at > 90.0
+						var S := _scene(soil, float(up[0]), face, 2.0)
+						var A = S.fighters[0]
+						var M = S.fighters[_body(S)]
+						DirHorde._ts(A, DirHorde.T_ROOF, S.tick + 1)   # (no building this once)
+						var sx: float = cos(deg_to_rad(float(at))) * face
+						var sy: float = sin(deg_to_rad(float(at))) if not back else 0.0
+						var hold: int = int(TICKS[int(q[1])])
+						var now: Dictionary = {"h": float(up[0]), "low": false, "at": -1.0, "moved": false}
+						var play := func(i, t: int, since: int) -> void:
+							if q[0] == "B":
+								i.sig = t == 0
+								i.sigHeld = t < hold
+								i.mx = sx if since < 0 else 0.0
+								i.my = sy if since < 0 else 0.0
+							else:
+								i.rsStart = t == 0
+								i.rsHeld = t < hold
+								i.rsRelease = t == hold
+								i.rsDir = SimStrikeRead.quadrant(sx, sy)
+								i.rsAim = SimStrikeRead.sector(sx, sy) if t <= hold else 0
+								i.rsLevel = int(q[1])
+						var each := func(S2: SimState, r: Dictionary, _t: int) -> void:
+							if int(r.hit) < 0 and DirHorde.broken(M):
+								if A.hd.at != 0:
+									now.low = DirHorde._tg(A, DirFinish.F_PLAN) & 8 != 0
+									now.h = float(now.h) + (float(up[1]) - float(now.h)) / float(maxi(1, int(A.hd.at) - S2.tick))
+								_pin(S2, S2.fighters.find(M), soil, float(now.h))
+								now.at = DirFinish.height(S2, M) / BH
+								if A.hd.at == 0:
+									A.x = SimWrap.wrap(soil - A.face * 1.2 * BH)
+									A.y = maxf(M.y, SimFighter.floorFor(S2, A, A.x, 0.0))
+									A.vx = 0.0
+									A.vy = 0.0
+							elif DirFinish.held(M) and not now.moved and float(up[1]) < top:
+								now.moved = true
+								M.y += 0.6 * BH   # over the limit by the time it leaves
+						var r: Dictionary = _feel(S, soil, float(up[0]), 1.2, play, hold + 90, false, each)
+						var want: String = "past" if back else "across"
+						if r.way != want or r.left < 0 or not now.low or absf(float(now.at) - float(up[1])) > 0.15:
+							said.append([q[0], at, face, up, r.way, r.left, now.low, snappedf(float(now.at), 0.01)])
+							continue
+						var side: float = -face if back else face
+						var line: float = _lineDeg(float(r.vx), float(r.vy))
+						var seen: float = rad_to_deg(atan2(float(r.vy) + 1000.0 / 60.0, absf(float(r.vx))))
+						var rw: int = DirFinish.row(3, 0 if q[0] == "B" else SimStrikeRead.quadrant(sx, sy) + 1, int(q[1]))
+						var sp: float = absf(float(r.vx)) / maxf(0.01, cos(deg_to_rad(line)) * WorldSlide.launchTravel(cos(deg_to_rad(line)), sin(deg_to_rad(line))))
+						var air: float = float(c.share[DirFinish.ROWS[rw]][0]) * minf(SimPower.fullSpeed(A), float(c.fullMax))
+						var ground: bool = bool(r.get("low", false)) or absf(sp - float(l.speed[rw])) < absf(sp - air)   # (one sent back past the striker isn't called low: its speed says)
+						if float(up[1]) < top:
+							got[3] += 1
+							got[4] += 0 if ground else 1
+							continue
+						got[0] += 1
+						got[1] += 1 if ground else 0
+						var level: float = 0.0 if back else float(at)
+						var good: bool = float(r.vx) * side > 0.0 and (absf(seen - level) <= 30.0 or (level < -float(k.downDeg) and absf(line + float(k.downDeg)) <= 1.5))
+						got[2] += 0 if good else 1
+						if on_ and (ground or not good):
+							said.append([q[0], at, face, up, "ground" if ground else "air", snappedf(line, 0.1), snappedf(seen, 0.1)])
+		rows.append(got)
+	l["pressBh"] = was[0]
+	c["sendBack"] = was[1]
+	k.enabled = was[2]
+	c.line.slide.enabled = was[3]
+	_ok(rows[0][0] >= 20 and rows[0][1] == 0 and rows[0][2] == 0, "low at the press and over %.1f bh as the blow lands, B and the right stick, four ways toward and one back: %d blows, %d along the ground, %d further than 30 degrees from the stick as seen and not on across's steepest line; not counted or not right: %s" % [top, rows[0][0], rows[0][1], rows[0][2], str(said.slice(0, 5))])
+	_ok(rows[0][3] >= 10 and rows[0][4] == 0, "low at the press and no higher than that as it lands: %d blows, all along the ground, though the body is lifted over the limit before it leaves: what the blow read stands (%d don't)" % [rows[0][3], rows[0][4]])
+	_ok(rows[1][0] >= 20 and rows[1][1] == rows[1][0], "negative control: with no limit %d of those %d go along the ground from there" % [rows[1][1], rows[1][0]])
+
+
+## Straight up after a rising blow (finish.upAgain; Game Design, section 2a): straight up again, at up's own angles, and never with a second rising strike. Without the
+## strikes for it in the fighter's data it stays up and away. Until Combat's are there the switch does nothing in the game, and the row says so instead of passing; the rule is still tried on two of
+## across's, lent, and a fault in it fails.
+func _upAgainRow() -> void:
+	var c: Dictionary = DirFinish.cfg()
+	var was: Array = [c.get("ownLast", false), c.get("upAgain", false)]
+	c["ownLast"] = true
+	var S0 := _scene(0.0, 3.0)
+	var soil: float = _soilX(S0)
+	var pools: Dictionary = DirRecipe.rec().pools[DirRecipe.poolKey(S0.fighters[0])]
+	var own: String = DirHorde.PIECE_POOLS[DirFinish.LAST_UP_AFTER]
+	var had = pools.get(own)
+	var ids := func(list) -> Array:
+		return (list as Array).map(func(q): return String(q.id)) if list is Array else []
+	var rising: Array = ids.call(pools.get("brawl.last.up")) + ids.call(pools.get("brawl.finish.up"))
+	var lent: Array = (pools.get("brawl.last.across", []) as Array).filter(func(q): return not rising.has(String(q.id))).slice(0, 2)
+	var mine: Array = had if had is Array and not (had as Array).is_empty() else lent
+	var span: Array = c.riseDeg.up
+	var rows: Array = []
+	for how in ["on", "no strikes", "off"]:
+		c["upAgain"] = how != "off"
+		if how == "no strikes":
+			pools.erase(own)
+		else:
+			pools[own] = mine
+		var up: int = 0
+		var away: int = 0
+		var rose: int = 0
+		var bad: Array = []
+		var least: float = 999.0
+		var most: float = -999.0
+		for m in range(20):
+			var face: float = 1.0 if m % 2 == 0 else -1.0
+			var h: float = [1.5, 2.5, 4.0, 6.5, 9.0][m % 5]
+			var S := _scene(soil, h, face, 2.0, false, 300 + m)
+			DirHorde._ts(S.fighters[_body(S)], DirHorde.T_JR, 1)
+			var r: Dictionary = _blow(S, soil, h, "B" if m % 4 < 2 else "S", [0, 2, 2, 3][m % 4], 0.0, 1.0, 0)
+			var deg: float = _lineDeg(float(r.vx), float(r.vy))
+			up += 1 if r.way == "up" else 0
+			away += 1 if r.way == "upAway" else 0
+			rose += 1 if rising.has(r.piece) or r.piece == "" else 0
+			if r.way == "up":
+				least = minf(least, deg)
+				most = maxf(most, deg)
+				if deg < float(span[0]) - 1.5 or deg > float(span[1]) + 1.5 or not ids.call(mine).has(r.piece):
+					bad.append([m, r.piece, snappedf(deg, 0.1)])
+		rows.append([up, away, rose, bad, least, most])
+	c["upAgain"] = true
+	pools[own] = mine
+	var S1 := _scene(soil, 3.0)
+	DirHorde._ts(S1.fighters[_body(S1)], DirHorde.T_JR, 1)
+	var r1: Dictionary = _blow(S1, soil, 3.0, "B", 0, 1.0, 1.0, 0)
+	if had == null:
+		pools.erase(own)
+	else:
+		pools[own] = had
+	c["ownLast"] = was[0]
+	c["upAgain"] = was[1]
+	var pool: bool = had is Array and not (had as Array).is_empty()
+	var good: bool = not mine.is_empty() and rows[0][0] == 20 and rows[0][2] == 0 and (rows[0][3] as Array).is_empty()
+	var told: String = "straight up after a rising blow, pointed: %d of 20 go straight up, %.0f to %.0f degrees over level (the data says %.0f to %.0f), %d with a rising strike or none, %s %s" % [rows[0][0], rows[0][4], rows[0][5], float(span[0]), float(span[1]), rows[0][2], "thrown with Combat's strikes for it" if pool else "thrown with two of across's, lent", str((rows[0][3] as Array).slice(0, 4))]
+	if good and not pool:
+		print("no pool yet  finish.upAgain does nothing in the game: this fighter's data has no strikes for it (%s). Not counted as passed. The rule itself, on two lent strikes: %s" % [own, told])
+	else:
+		_ok(good, told)
+	_ok(rows[1][1] == 20 and rows[1][2] == 0, "with no such strikes in the fighter's data: %d of 20 up and away, %d with a rising strike" % [rows[1][1], rows[1][2]])
+	_ok(rows[2][0] == 0 and rows[2][1] == 20, "negative control: with it off %d of 20 go straight up, %d up and away" % [rows[2][0], rows[2][1]])
+	_ok(r1.way == "upAway" and ids.call(pools.get("brawl.last.across")).has(r1.piece), "up and away after a rising blow stays that, with one of across's strikes (%s, %s)" % [r1.way, r1.piece])
 
 
 ## One finish toward at a body h over the soil (row: 0 an X past the cap, 1 B, 2 and 3 the right stick), and the slide it makes, in body heights: how far off it
@@ -1167,7 +1542,10 @@ func _settledRow(soil: float, places: Array, noHouse: Callable) -> void:
 							var p0: Dictionary = DirFinish._plan(S, A, M, DirFinish.ACROSS, false, 0, row, S.tick, hx, 0, t)
 							c.enabled = true
 							var flies: Array = [p.plan.ux, p.plan.uy, p.v]
-							if not p.high or p.v != p0.v or (t == 0 and flies != [p0.plan.ux, p0.plan.uy, p0.v]) or (t != 0 and absf(float(p.plan.uy)) > 0.001):
+							var level: float = 0.0   # with the stick level: level. With blendBh the line it has without the slide, or the steepest where that one comes down in view
+							if t != 0 and float(DirFinish.cfg().line.stick.get("blendBh", 0.0)) > 0.0:
+								level = float(p0.plan.uy) if p0.high else SimDetMath.sin(DirFinish._tiltRange(t)[0] * SimMathx.PI / 180.0)
+							if not p.high or p.v != p0.v or (t == 0 and flies != [p0.plan.ux, p0.plan.uy, p0.v]) or (t != 0 and absf(float(p.plan.uy) - level) > 0.001):
 								odd.append([g, 0.5 * float(q), row, t, flies, [p0.plan.ux, p0.plan.uy, p0.v]])
 							continue
 						slid += 1
@@ -1564,13 +1942,14 @@ func _ownRow() -> void:
 		rows.append([n, twice])
 	_ok(rows[0][0] >= 400 and rows[0][1] == 0, "%d draws, 200 a fighter: the strike of the one before, or none, %d times" % rows[0])
 	_ok(rows[1][1] > 0, "negative control: with nothing remembered %d of %d" % [rows[1][1], rows[1][0]])
-	# after a blow that sent the body up, up goes up and away, and its strike isn't a rising one
+	# after a blow that sent the body up, up goes up and away, or with finish.upAgain straight up, and its strike isn't a rising one
 	var S2 := _scene(soil, 3.0)
 	DirHorde._ts(S2.fighters[_body(S2)], DirHorde.T_JR, 1)
 	var r2: Dictionary = _blow(S2, soil, 3.0, "B", 0, 0.0, 1.0, 0)
 	var key: String = DirRecipe.poolKey(S2.fighters[0])
-	var across: Array = (pools[key].get("brawl.last.across", []) as Array).map(func(q): return String(q.id))
-	_ok(r2.way == "upAway" and across.has(r2.piece), "up after a rising blow: %s, thrown with %s, one of %s" % [r2.way, r2.piece, str(across)])
+	var again: bool = DirFinish.upAgain(S2, S2.fighters[0])
+	var across: Array = (pools[key].get("brawl.last.up.after" if again else "brawl.last.across", []) as Array).map(func(q): return String(q.id))
+	_ok(r2.way == ("up" if again else "upAway") and across.has(r2.piece), "up after a rising blow: %s, thrown with %s, one of %s" % [r2.way, r2.piece, str(across)])
 	# a finish that never lands leaves the memory as it was
 	var S3 := _scene(soil, 3.0)
 	var A3 = S3.fighters[0]
@@ -2183,6 +2562,7 @@ func _feel(S: SimState, x: float, h: float, gap: float, play: Callable, most: in
 				"horde_finish":
 					r.nf = int(e.n)
 					r.way = String(e.text)
+					r["low"] = String(e.cause) == "low"
 				"juggle_slam":
 					r.left = t
 					r.way = "spike"
