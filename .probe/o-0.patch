@@ -1,0 +1,111 @@
+diff --git a/sim/input/test/lb_face_probe.gd b/sim/input/test/lb_face_probe.gd
+new file mode 100644
+--- /dev/null
++++ b/sim/input/test/lb_face_probe.gd
+@@ -0,0 +1,106 @@
++extends SceneTree
++## Is LB + X / LB + Y its own move, one on one, through the pad? For 64846f500 in Orb's state (node tools/orb-state.mjs . first):
++##   godot --headless --path . --script res://docs/controls/pending/stance-check/lb_face_probe.gd
++## A reading, not a test: it prints what each press started, with and without LB, and the same with the stance blows forced off.
++
++const DEV: int = 3
++
++
++func _init() -> void:
++	for forced in [-1, 0]:   # -1: the data's own switch; 0: the control, stance blows off
++		DirStance._force = forced
++		print("== stance blows %s (DirStance.on %s, right stick %s)" % ["as the data has them" if forced < 0 else "FORCED OFF (control)", DirStance.on(), DirStick.on()])
++		for bh in [1.0, 3.0]:
++			for rival in ["standing", "quick blows"]:
++				for btn in ["west", "north"]:
++					var plain: Dictionary = _play(btn, false, bh, rival)
++					var held: Dictionary = _play(btn, true, bh, rival)
++					var name: String = "X" if btn == "west" else "Y"
++					print("%s, rival %s, %.0f body height(s)" % [name, rival, bh])
++					print("   without LB: ", _line(plain))
++					print("   LB held:    ", _line(held))
++					var verdict: String = "the plain blow"
++					if held.cues.has("stance_check") or held.cues.has("stance_push") or held.holds:
++						verdict = "its own move"
++					elif held.started != plain.started:
++						verdict = "differs, but no stance effect seen"
++					if held.started.is_empty():
++						verdict = "no blow at all"
++					print("   LB + %s: %s" % [name, verdict])
++	DirStance._force = -1
++	quit(0)
++
++
++func _line(r: Dictionary) -> String:
++	return "started %s | contact %s frames, damage %.1f, rival moved %.2f bh | guard up through it: %s%s | stance cues %s" % [r.started, str(r.contact) if r.contact >= 0 else "none", r.damage, r.push, r.guard, " (held by the check)" if r.holds else "", r.cues]
++
++
++func _play(btn: String, lb: bool, bh: float, rival: String) -> Dictionary:
++	var hub := SimInputHub.new()
++	hub.pad_button(DEV, "dpad_up", true)
++	hub.pad_button(DEV, "dpad_up", false)
++	hub.set_humans(true, false)
++	hub.intent(0)
++	var su: Dictionary = hub.setup()
++	su.merge({"intro": false, "horde": false, "planet": 7, "planetSize": "big", "planetGen": 3, "touch": 3}, true)
++	var st: Dictionary = WorldStarts.baked(su)
++	if not st.is_empty():
++		su["arena"] = st.arena
++	var S := SimCore.createSim()
++	SimCore.newMatch(S, 7, {"p1": false, "p2": false}, su)
++	var a = S.fighters[0]
++	var b = S.fighters[1]
++	for t in range(150):
++		_step(S, hub, null)
++	for f in S.fighters:
++		f.ai = null
++		f.hp = 100000.0
++		f.ki = 100.0
++		f.vx = 0.0
++		f.vy = 0.0
++	b.x = SimWrap.wrap(a.x + DirBands.BH * bh)
++	b.y = a.y
++	if lb:
++		hub.pad_button(DEV, "lb", true)
++	for t in range(60):
++		_step(S, hub, null)
++	var out: Dictionary = {"started": [], "cues": [], "contact": -1, "damage": 0.0, "push": 0.0, "guard": lb, "holds": false}
++	var hp: float = b.hp
++	var bx: float = b.x
++	hub.pad_button(DEV, btn, true)
++	for t in range(100):
++		if t == 3:
++			hub.pad_button(DEV, btn, false)
++		var r: SimIntent = SimIntent.new()
++		if rival == "quick blows" and t % 24 == 0:
++			r.light = true
++		for e in _step(S, hub, r):
++			if e[0] == 0:
++				if e[1].begins_with("stance_"):
++					out.cues.append(e[1])
++				elif (e[1] == "blow" or e[1] == "horde_blow" or e[1].begins_with("strike") or e[1] == "press_ack") and out.started.size() < 6:
++					out.started.append("%s:%s" % [e[1], e[2]])
++		if DirStance.guardHolds(a):
++			out.holds = true
++		if t < 30 and lb and a.act.guardSince < 0:
++			out.guard = false
++		if b.hp < hp and out.contact < 0:
++			out.contact = t
++			out.damage = hp - b.hp
++	out.push = absf(SimWrap.sdx(bx, b.x)) / DirBands.BH
++	return out
++
++
++## One tick. Returns [actor, name, text] for every effect that has an actor.
++func _step(S: SimState, hub: SimInputHub, rival) -> Array:
++	var mine: SimIntent = hub.intent(0)
++	if SimCore.step(S, [mine, rival if rival != null else SimIntent.new()]):
++		hub.consumed()
++	var got: Array = []
++	for e in S.out.fx:
++		var actor = e.get("actor")
++		if actor != null:
++			got.append([int(actor), str(e.get("kind")) if str(e.type) == "cue" else str(e.type), str(e.get("text"))])
++	S.out.fx.clear()
++	S.out.feed.clear()
++	return got
